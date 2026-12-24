@@ -26521,6 +26521,25 @@ let fillOpenPicker=null;
     return factoryKind456(head)===target&&(target==='candy'?size===6&&!!head.querySelector('.type[data-type]')?.dataset.type:
       target==='bloc'&&size===10);
   }
+  // Native adventure setup can append badges of already cleared gyms on
+  // the first save. Accept only that exact backfill for the open picker.
+  let gyms456;
+  function factoryStory456(story,op){
+    const before=op.badges,now=story?.badges;
+    if(!gyms456||!Array.isArray(before)||!Array.isArray(now)||now.length<=before.length||
+       story.unlocked!==op.unlocked||!before.every((b,i)=>now[i]===b))return story;
+    const seen=new Set(before);
+    if(seen.size!==before.length)return story;
+    for(const {i,gyms} of gyms456){
+      if(i>=story.unlocked)break;
+      for(const {badge} of gyms){
+        if(!badge||seen.has(badge))continue;
+        if(/^Maître(?: |$)/.test(badge)||now[seen.size]!==badge)return story;
+        seen.add(badge);
+      }
+    }
+    return seen.size===now.length?{...story,badges:before}:story;
+  }
   loadDataOnce('species').then(j=>{SP=j.sp||{};PCC.setData({species:j});sig='';kick()}).catch(()=>{});
   document.addEventListener('click',event=>{
     if(!event.isTrusted||paused||pureAFK||document.hidden||dead()||conflict103())return;
@@ -26544,6 +26563,7 @@ let fillOpenPicker=null;
     const factory=target==='candy'||target==='bloc';
     if(factory){
       offerSave('pick',false);DIRTY=true;
+      if(target==='candy'&&!gyms456)loadDataOnce('story').then(data=>{gyms456=data.chapters}).catch(()=>{});
     }
     if(target==='bloc')program8(true);
     if(target==='wb'||target==='zone:493')loadDataOnce('wbstats').then(stats=>{worldStats=stats;sig='';kick()}).catch(()=>{});
@@ -26738,7 +26758,7 @@ let fillOpenPicker=null;
         if(same||(opening.running||awaitingSnapshot||partial)&&slots.every(u=>u==null||op.permitted.has(String(u)))){
           if(op.snap!==SNAP){
             op.snap=SNAP;
-            op.view={...SNAP,eventTeams:{...SNAP.eventTeams,candy:op.before}};
+            op.view={...SNAP,story:factoryStory456(SNAP.story,op),eventTeams:{...SNAP.eventTeams,candy:op.before}};
           }
           source=op.view;
         }
@@ -27553,6 +27573,7 @@ html:has(#evt-pick.open) :is(#pcp-boss-hud-strip[data-pcp-owner="boss-hud"],[dat
     if(f.k==='candy'){
       const before=SNAP.eventTeams?.candy;
       receipt.before=before;
+      receipt.badges=SNAP.story?.badges;receipt.unlocked=SNAP.story?.unlocked;
       receipt.permitted=new Set([...ids,...(before||[]).map(String),
         ...Array.from(pk.querySelectorAll('#evt-team > .slot[data-uid]'),el=>el.dataset.uid)]);
       session.candy315=receipt;
@@ -27622,9 +27643,9 @@ html:has(#evt-pick.open) :is(#pcp-boss-hud-strip[data-pcp-owner="boss-hud"],[dat
           clearTimeout(view.rebuildTimer);view.rebuildWorker?.terminate();
           view.rebuilding=false;view.retryRec=rec;view.rebuildFailed=true;kick();
         };
-        const input={...SNAP,mons:SNAP.mons.filter(mon=>(f.k!=='candy'||!mon.link89)&&(!mon.w||mon.w==='box'||f.k==='bloc'&&mon.w==='candy'))};
+        const input={...SNAP,mons:SNAP.mons.filter(mon=>!mon.w||mon.w==='box')};
         view.rebuildTimer=setTimeout(failed,29000);
-        createPCPWorker(['candy','bloc'].includes(f.k)?'evtworker.js':'worker.js').then(worker=>{
+        createPCPWorker('worker.js').then(worker=>{
           if(pureAFK||paused||view!==cur||!view.rebuilding){worker.terminate();failed();return}
           view.rebuildWorker=worker;
           worker.onerror=worker.onmessageerror=failed;
@@ -27635,7 +27656,7 @@ html:has(#evt-pick.open) :is(#pcp-boss-hud-strip[data-pcp-owner="boss-hud"],[dat
             clearTimeout(view.rebuildTimer);worker.terminate();
             if(view===cur&&view.rebuilding){view.rebuilding=false;view.rebuilt97=true;view.rec=data.res;kick()}
           };
-          worker.postMessage({t:'run',id:1,gen:1,kind:f.k,taste:f.taste,arg:f.k==='candy'?f.type:f.bid,base:B.runtime.getURL('data/'),snap:input,ver:B.runtime.getManifest().version,jobs:[{tag:f.key,job:{k:'boss',bid:f.bid,size,rule,elite:f.elite,noUps:1}}]});
+          worker.postMessage({t:'run',id:1,gen:1,kind:f.k,arg:f.bid,base:B.runtime.getURL('data/'),snap:input,ver:B.runtime.getManifest().version,jobs:[{tag:f.key,job:{k:'boss',bid:f.bid,size,rule,elite:f.elite,noUps:1}}]});
         }).catch(failed);
       }
       return;
