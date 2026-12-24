@@ -105,7 +105,7 @@ require('./page407.cjs')(async(page,errors)=>{
           await page.evaluate(()=>browser.storage.local.set({pcpRem:{mark:false,bossTip:false}}));
           await quiet();await page.evaluate(()=>browser.storage.local.set({pcpRem:{mark:true,bossTip:true}}));await shown();
         }else if(mode==='detach'){
-          await page.evaluate(()=>document.querySelector('[data-pcp=mark]').remove());
+          await page.evaluate(()=>document.querySelector('.pm-chip').parentElement.remove());
           await shown();
         }else if(mode==='overlay'){
           await page.evaluate(()=>{cover420();picker.setAttribute('aria-hidden','true')});await quiet();
