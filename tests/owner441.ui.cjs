@@ -74,6 +74,9 @@ async function launch(page){
   await page.evaluate(()=>document.querySelector('#screen-casino').classList.add('active'));
   await page.waitForSelector('[data-go425]',{state:'attached'});
   return page.evaluate(()=>{
+    // The ownership fixture has no rendered aiming indicator.
+    const aim=document.querySelector('[data-aim440]');
+    if(aim){aim.value='direct';aim.dispatchEvent(new Event('change'))}
     document.querySelector('[data-all425]').click();
     document.querySelector('[data-go425]').click();
   });

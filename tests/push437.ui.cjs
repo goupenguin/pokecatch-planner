@@ -31,7 +31,7 @@ const play=require(process.env.PCP_PLAYWRIGHT||'playwright');
           const r=x.getBoundingClientRect();
           return [r.top,r.width,r.height,x.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))];
         });
-        return box.scrollWidth<=box.clientWidth+1&&row.length===4&&row.every(([y,w,h,hit])=>Math.abs(y-row[0][0])<=2&&w>=36&&h>=36&&hit);
+        return box.scrollWidth<=box.clientWidth+1&&row.length===(box.querySelector('[data-budget474]').hidden?3:6)&&row.every(([y,w,h,hit])=>Math.abs(y-row[0][0])<=2&&w>=36&&h>=36&&hit);
       });
       assert(await verify(),'fit '+width);
       await toggle.tap();assert.equal(await toggle.getAttribute('aria-expanded'),'true');

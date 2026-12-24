@@ -3,6 +3,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),{execFileSync}=require('node:child_process');
 const play=require(process.env.PCP_PLAYWRIGHT||'playwright');
 const previous=execFileSync('git',['show','bc8b424:chrome/push425.js'],{encoding:'utf8'});
+const baseline=execFileSync('git',['show','c64781f:chrome/push425.js'],{encoding:'utf8'});
 const candidate=fs.readFileSync('chrome/push425.js','utf8');
 async function sample(browser,source,width,height){
  const p=await browser.newPage({viewport:{width,height}});
@@ -77,9 +78,14 @@ async function sample(browser,source,width,height){
   const b=await play[engine].launch({headless:true});
   try{
    for(const [w,h] of [[390,844],[820,1180],[1280,800]]){
-    const a=await sample(b,previous,w,h),c=await sample(b,candidate,w,h);
-    assert.deepEqual(c.states,a.states);assert.equal(c.clicks,0);
-    assert(c.screenshot.equals(a.screenshot),'rendered controls differ');
+    const a=await sample(b,previous,w,h),base=await sample(b,baseline,w,h),c=await sample(b,candidate,w,h);
+    assert.deepEqual(base.states,a.states);assert(base.screenshot.equals(a.screenshot),'historical controls differ');
+    // VX474 changes the displayed strategy and progress. Check all old
+    // control states, then check rendering is stable with the new data.
+    assert.deepEqual(c.states.map(x=>x.slice(1)),a.states.map(x=>x.slice(1)));
+    assert.equal(c.clicks,0);assert.match(c.states[0][0],/道具优先/);
+    assert.match(c.states[1][0],/有效投币|3260\/3300/);
+    assert(c.screenshot.equals((await sample(b,candidate,w,h)).screenshot),'unstable current controls');
     console.log(engine,w,JSON.stringify([a,c].map(({closed,opened,cloned})=>({closed,opened,cloned}))));
     for(const key of ['opened','closed']){
      assert.equal(a[key].reads,400);assert.equal(c[key].reads,100);

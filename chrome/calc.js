@@ -551,7 +551,7 @@ C.shinyCtx=snap=>{
       const k=regions.find(([,r])=>b>=r.lo&&b<=r.hi)?.[0]||null;
       regionCache.set(id,k);return k;
     };
-    ctx={reg,regionOf,registered:id=>have.has(+id),bonus:m=>m.s?(reg[regionOf(m.i)]?.bonus||0):0};
+    ctx={reg,regionOf,registered:id=>have.has(+id),bonus:m=>m.s?(m.borrowed ? .1 : reg[regionOf(m.i)]?.bonus||0):0};
     dexMemo174={id:snap.seed?.id,since:snap.seed?.since,ids:[...ids],ctx};
   }
   const story=snap.story,ch=D.story?.chapters?.[story?.chapter],badge={kanto:'Foudre',johto:'Plaine',hoenn:'Dynamo',sinnoh:'Pavé',unova:'Volt',kalos:'Tension'}[ch?.reg];
@@ -2257,11 +2257,12 @@ function bossNight(bid,bi,sh){
   if(zone?.ni||zone?.z===488||zone?.z===491)return true;
   return !dayZones.has(zone?.z)&&!!sh.night}
 function bossModeCfg(bid,bi,team,opt,sh){
-  const z=LZT[bid],zm=bi>=0?zoneMode().get(bi):null;
+  const asDaily=opt?.daily472||opt?.dailyPair;
+  const z=asDaily?null:LZT[bid],zm=!asDaily&&bi>=0?zoneMode().get(bi):null;
   const isZone=!!(z&&!z.mc);
   const tier=zm?zm.tier||0:(z&&z.mg?1:0);
   const isElite=tier>0;
-  const daily=!z&&bid!==493&&bid<=721&&(!D.boss?.kind?.[bid]||D.boss.kind[bid]==='raid'||opt?.dailyPair);
+  const daily=!z&&bid!==493&&bid<=721&&(!D.boss?.kind?.[bid]||D.boss.kind[bid]==='raid'||asDaily);
   const dailyAura=daily&&!opt?.dailyPair?C.auraOf(team,true):1;
   const usesAura=daily||(z&&!z.mc&&!isElite)||(z&&z.mc);
   const night=opt?.night??bossNight(bid,bi,sh);
@@ -2290,7 +2291,7 @@ function compileAlly(m,sh,cfg){
   const o=m._o||{};const lv=Math.min(cfg.bLv,o.level??m.l??100);
   const rk0=Math.min(5,Math.max(0,Math.floor(+(o.rank??m.r)||0)));
   const fRk=cfg.isElite&&rk0>cfg.tier?cfg.tier+(rk0-cfg.tier)*0.1:rk0;
-  const shB=m.s?sh.bonus(m):0;const aYn=(1+shB)*Math.pow(1.15,fRk);
+  const shB=battleBonus472(m,sh);const aYn=(1+shB)*Math.pow(1.15,fRk);
   const tSig=tasteSig(m.taste);
   const oSig=(o.taste||'')+'|'+(m.b&&m.b.length?m.b.join(','):'');
   const ck=cfg.bid+'|'+cfg.bYn.toFixed(6)+'|'+cfg.pwr.toFixed(5)+'|'+(cfg.isZone?1:0)+'|'+(cfg.burstKey||'')+'|'+(cfg.weather||'')+'|'+(cfg.night?1:0)+'|'+m.i+'|'+lv+'|'+aYn.toFixed(6)+'|'+tSig+'|'+oSig;
@@ -2344,7 +2345,7 @@ function compileLite(m,sh,cfg,attackOnly=false){
   const o=m._o||{};const lv=Math.min(cfg.bLv,o.level??m.l??100);
   const rk0=Math.min(5,Math.max(0,Math.floor(+(o.rank??m.r)||0)));
   const fRk=cfg.isElite&&rk0>cfg.tier?cfg.tier+(rk0-cfg.tier)*0.1:rk0;
-  const shB=m.s?sh.bonus(m):0;const aYn=(1+shB)*Math.pow(1.15,fRk);
+  const shB=battleBonus472(m,sh);const aYn=(1+shB)*Math.pow(1.15,fRk);
   const attId=(m.i===132&&cfg.bid!==132)?cfg.bid:m.i;
   const aTy=D.bloc.sp[m.i][1];const aStats=engStatsOf(m.i,lv,aYn,m,o);
   const Et=Math.min(2.5,1+1.5*lv/100),maxHp=Math.floor(aStats.hp*Et*cfg.ss);
@@ -2358,11 +2359,15 @@ function expectedHit458(m){
   const base=m.mhKind===3?m.base.reduce((a,b)=>a+b,0):m.base*(m.mhKind===1?m.mhN:m.mhKind===2?3.1:1);
   return base*(0.925*(1+0.5/24))*(m.acc/100);
 }
+function battleBonus472(m,sh){
+  if(m.borrowed||m.npc)return (m.s?1.1:1)*(m.statMult??1)-1;
+  return m.s?sh.bonus(m):0;
+}
 function engUnitOf(m,bid,bi,sh,o){
   if(!canEngSim(bid)||!D.bloc.sp[m.i])return null;
   const ov=o||m._o||{};
   const lv=Math.min(100,ov.level??m.l??100),rk0=Math.min(5,Math.max(0,Math.floor(+(ov.rank??m.r)||0)));
-  const shB=m.s?sh.bonus(m):0;
+  const shB=battleBonus472(m,sh);
   const tSig=tasteSig(m.taste);
   // Other zones' progress cannot affect this matchup. Avoid hashing the
   // complete tier table for every member of every raid shortlist.
@@ -2391,7 +2396,7 @@ function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false)
   const bi=C.bossIdx(bid);if(!team||!team.length)return {win:0,dealt:0};
   const cfg=bossModeCfg(bid,bi,team,opt,sh);
   const N=Math.max(1,Math.min(n||SIMN,ENG_MAX_N));
-  const tKey=team.map(m=>{const o=m._o||EMPTY_O;return m.i+','+(o.level??m.l)+','+(o.rank??m.r)+','+(m.s?1:0)+','+(m.s?sh.bonus(m):0)+','+tasteSig(m.taste)+','+(o.taste||'')+','+(m.b&&m.b.length?m.b.join('/'):'')}).join(';');
+  const tKey=team.map(m=>{const o=m._o||EMPTY_O;return m.i+','+(o.level??m.l)+','+(o.rank??m.r)+','+(m.s?1:0)+','+battleBonus472(m,sh)+','+tasteSig(m.taste)+','+(o.taste||'')+','+(m.b&&m.b.length?m.b.join('/'):'')}).join(';');
   const seed=opt?.trialSeed??20261210;
   const context=seed+'|'+bid+'|'+cfg.bMaxHp+'|'+(cfg.weather||'')+'|'+cfg.tier+'|'+(cfg.chroma?1:0)+'|'+(cfg.night?1:0)+'|';
   const mk=context+N+'|'+tKey;
@@ -2621,13 +2626,77 @@ const unitsOf=(team,bi,sh)=>{const bid=D.boss&&D.boss.bosses&&D.boss.bosses[bi];
   const hs=(x?x.hs:1)*A*B*B,ps=(x?x.ps:1)*A*A*B;
   const out=[];for(const m of team){const u=unitOf(m,bi,sh);if(u)out.push({off:u.off/hs,def:u.def*defCal/ps})}return out};
 C.unitsOf=unitsOf;
+C.dailyStrength472=(m,bid,sh)=>{
+  const u=engUnitOf(m,+bid,-1,sh,{dailyPair:true});
+  return u?u.off*Math.min(1,u.def):0;
+};
 C.bossWin=(bid,team,sh,n,opt,floorWin,zc,sure)=>{const id=+bid;
-  const rule=LZT[id]?.mg||C.zoneInfo(id)?.tier?C.BOSSRULE.elite:C.BOSSRULE.plain;
-  if(!team?.length||team.length>6||!C.teamLegal(team,rule))return {invalid:true,win:0,dealt:0};
+  const rule=opt?.daily472?C.BOSSRULE.daily:LZT[id]?.mg||C.zoneInfo(id)?.tier?C.BOSSRULE.elite:C.BOSSRULE.plain;
+  if(!team?.length||team.length>6||!C.teamLegal(opt?.daily472?team.filter(m=>!m.npc):team,rule))return {invalid:true,win:0,dealt:0};
   if(canEngSim(id)&&team&&team.length&&team.every(m=>D.bloc.sp[m.i]))return engBossWin(id,team,sh,n,opt,floorWin,zc,sure);
   if(D.bloc||D.moves)return {invalid:true,reason:'missing-combat-data'};
   const bi=C.bossIdx(id);if(bi<0)return {win:0,dealt:0};
   return C.bossSim(unitsOf(team,bi,sh),n)};
+// Anonymous, request-local comparison. Caller sets tiers and shiny context as for bossPlan.
+C.friends472=(bid,own,offers,sh,rule,base)=>{
+  const id=+bid,bi=C.bossIdx(id);
+  if(!canEngSim(id)||!D.species?.sp||!Array.isArray(own)||!Array.isArray(base)||base.length<5||base.length>6)return null;
+  rule=rule||((LZT[id]?.mg||C.zoneInfo(id)?.tier)?C.BOSSRULE.elite:C.BOSSRULE.legend);
+  const family=i=>D.species.sp[i]?.b||i,foe=family(id);
+  const valid=m=>m&&['string','number'].includes(typeof m.u)&&String(m.u).length&&
+    Number.isInteger(m.i)&&D.bloc.sp[m.i]&&m.i!==id&&family(m.i)!==foe;
+  const pool=new Map();
+  for(const m of own)if(valid(m)&&!m.borrowed&&!pool.has(String(m.u)))pool.set(String(m.u),m);
+  const start=base.map(u=>pool.get(String(u)));
+  if(!start.every(Boolean)||!C.teamLegal(start,rule))return null;
+  const run=(t,n,trialSeed)=>C.bossWin(id,t,sh,n,{trialSeed});
+  const n=512,seed=47201,initial=run(start,n,seed);
+  if(initial.invalid||!Number.isFinite(initial.win))return null;
+  const result={team:start.map(m=>m.u),win:initial.win,baseWin:initial.win,borrowed:null,n,seed,screened:0};
+  if(start.length===6&&initial.win===1||!offers?.length)return result;
+  const score=m=>{
+    const x=engUnitOf(m,id,bi,sh);
+    return x?x.off*Math.min(1,x.def):0;
+  };
+  const seen=new Set(pool.keys()),guests=[];
+  for(const m of offers){
+    if(!valid(m)||D.species.sp[m.i]?.L||m.borrowed!==true||seen.has(String(m.u)))continue;
+    seen.add(String(m.u));
+    const {u,i,l,r,s,taste}=m,guest={u,i,l,r,s,taste,borrowed:true};
+    if(C.canAdd([],guest,rule))guests.push({guest,v:score(guest)});
+  }
+  if(!guests.length)return result;
+  const ranked=Array.from(pool.values(),m=>({m,v:score(m)})).sort((a,b)=>b.v-a.v);
+  const trials=[],keys=new Set();
+  function screen(t,guest){
+    if(t.length!==6||!C.teamLegal(t,rule))return;
+    const k=JSON.stringify(t.map(m=>String(m.u)));
+    if(keys.has(k))return;
+    keys.add(k);
+    const q=run(t,48,47202);
+    if(!q.invalid)trials.push({t,guest,win:q.win,dealt:q.dealt});
+  }
+  for(const {guest} of guests.sort((a,b)=>b.v-a.v).slice(0,4)){
+    for(let j=start.length===5?5:0;j<6;j++){
+      const t=start.slice();t[j]=guest;screen(t,guest);
+    }
+    // A guest can conflict with several starters. Refill from the entire roster.
+    const t=[guest];
+    for(const {m} of ranked){
+      if(C.canAdd(t,m,rule))t.push(m);
+      if(t.length===6)break;
+    }
+    screen(t,guest);
+  }
+  result.screened=trials.length;
+  for(const {t,guest} of trials.sort((a,b)=>b.win-a.win||b.dealt-a.dealt).slice(0,3)){
+    const q=run(t,n,seed);
+    if(!q.invalid&&(result.team.length<6||q.win>result.win)){
+      result.team=t.map(m=>m.u);result.win=q.win;result.borrowed=guest.u;
+    }
+  }
+  return result;
+};
 C.savedZoneEstimate=(bid,snap,sh,recommended,elite)=>{
   const zone=LZT[bid];if(!zone||zone.mc||snap.linkSide)return null;
   const saved=snap.eventTeams?.['zone:'+zone.z];
@@ -3606,7 +3675,7 @@ function storyBetter(a,b){
   return (a.turns??200)<(b.turns??200)-1e-6;
 }
 // Use a single ordered team in every healed round. Each opponent has its own matchup cache.
-C.league89=(s,gyms,tier,region)=>{
+C.league89=(s,gyms,tier,region,offers=[])=>{
   const sh=C.shinyCtx(s),rule=C.BOSSRULE.league,start=Date.now();
   const rounds=gyms.map(g=>{
     const opt=storyFoeOpt(g,g.team.length,s,{autoSwitch:s.autoSwitch!==false});
@@ -3616,12 +3685,13 @@ C.league89=(s,gyms,tier,region)=>{
   });
   if(!rounds.length)throw Error('尚未同步联盟名单');
   const best=new Map(),byUid=new Map();
-  for(const m of s.mons){
-    if(m.w!=='box'||(s.league89?.link&&((region===s.league89.link)!==!!m.link89)))continue;
+  const guests=offers.filter(m=>m.borrowed&&!C.isLegend(m.i));
+  for(const m of guests.length?s.mons.concat(guests):s.mons){
+    if(!m.borrowed&&(m.w!=='box'||(s.league89?.link&&((region===s.league89.link)!==!!m.link89))))continue;
     const u=C.storyUnit({...m,r:m.r>tier?tier+(m.r-tier)*.1:m.r},sh);
     if(!u)continue;
     const weight=Math.sqrt(u.hp*(u.def+u.spd))*u.off*Math.pow(1.06,u.l-100)*(1+u.spe/1800);
-    const x={m,u,weight},key=m.i+'|'+(m.b||[]).join(',');
+    const x={m,u,weight},key=(m.borrowed?'guest:':'')+m.i+'|'+(m.b||[]).join(',');
     byUid.set(String(m.u),x);
     if(!best.has(key)||best.get(key).weight<weight)best.set(key,x);
   }
@@ -3634,7 +3704,7 @@ C.league89=(s,gyms,tier,region)=>{
     });
     x.score=x.scores.reduce((a,b)=>a+b)/rounds.length+Math.min(...x.scores)*.4;
   }
-  const legal=(t,x)=>C.canAdd(t.map(y=>y.m),x.m,rule);
+  const legal=(t,x)=>(!x.m.borrowed||!t.some(y=>y.m.borrowed))&&C.canAdd(t.map(y=>y.m),x.m,rule);
   const seed=order=>{const t=[];for(const x of order.concat(base)){if(legal(t,x))t.push(x);if(t.length===6)return t}return null};
   const orders=[pool,[...pool].sort((a,b)=>b.score-a.score),...rounds.map((_,i)=>[...pool].sort((a,b)=>b.scores[i]-a.scores[i]))];
   const evaluate=(t,n)=>{
@@ -3658,7 +3728,7 @@ C.league89=(s,gyms,tier,region)=>{
   const current=(saved.length?saved:s.team||[]).map(u=>byUid.get(String(u)));
   const valid=current.length===6&&current.every(Boolean)&&C.teamLegal(current.map(x=>x.m),rule);
   if(valid)trial(current);
-  for(const order of orders)trial(seed(order));
+  for(const order of orders){trial(seed(order));if(guests.length)trial(seed(order.filter(x=>!x.m.borrowed).concat(base.filter(x=>!x.m.borrowed))))}
   if(!top)throw Error('可上场成员不足，无法组成符合规则的六人队');
   const options=[...new Set(orders.flatMap(a=>a.slice(0,12)))];
   for(let pass=0;pass<3&&Date.now()-start<12000;pass++){
@@ -3674,7 +3744,11 @@ C.league89=(s,gyms,tier,region)=>{
   }
   const candidates=finals.sort((a,b)=>b.score-a.score).slice(0,8).map(v=>evaluate(v.t,1000));
   const prev=valid?evaluate(current,1000):null;if(prev)candidates.push(prev);
-  const result=candidates.sort((a,b)=>b.win-a.win||b.score-a.score)[0];
+  if(guests.length){
+    const solo=finals.find(v=>v.t.every(x=>!x.m.borrowed));
+    if(solo)candidates.push(evaluate(solo.t,1000));
+  }
+  const result=candidates.sort((a,b)=>b.win-a.win||Number(a.t.some(x=>x.m.borrowed))-Number(b.t.some(x=>x.m.borrowed))||b.score-a.score)[0];
   return {team:result.t.map(x=>x.m.u),win:result.win,rows:result.rows,prev:prev?.win??null,checked:seen.size};
 };
 

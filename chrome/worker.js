@@ -46,6 +46,57 @@ async function ensure(b,underground=false,boss=false,needStory=true,generation=n
   f.forEach((n,i)=>{if(got[i]!=null)D[n==='ug-ult'?'ugUlt':n]=got[i]});PCC.validateCombat(D);PCJ.setData(D);base=b;loaded=boss?'boss':underground?(needStory?'ug':'ugLite'):'all'}
 onmessage=async e=>{const m=e.data;if(!m)return;
   if(m.t==='cancel'){cancelGen=Math.max(cancelGen,m.gen||0);return}
+  // These candidates live for one open native editor only. Do not merge
+  // them into the owned roster or reuse a result in a later session.
+  if(m.t==='friends472'){
+    try{
+      await ensure(m.base,false,true);
+      const s=m.snap,bid=+m.bid,blocked=new Set(m.locked||[]),offers=m.offers;
+      const own=PCC.raidPool417(s).filter(x=>!blocked.has(String(x.u)));
+      let result;
+      if(m.kind==='daily'){
+        if(!self.PCMega417)importScripts((self.__PCP_BASE||'')+'raid417.js');
+        const ids=PCC.dailyPair(s,bid,blocked)?.team;
+        const by=new Map(own.map(x=>[String(x.u),x]));
+        const pair=ids?.map(u=>by.get(String(u)));
+        if(!pair?.every(Boolean))throw Error('缺少自有成员');
+        const friends=PCMega417.friends472(s,bid,pair,offers,{npcs:m.npcs||[]});
+        if(!friends)throw Error('好友状态未确认');
+        result={...friends,team:ids.concat(friends.team)};
+      }else if(m.kind==='league'){
+        const data=await fetchJson(m.base+'story.json');
+        const gyms=data.chapters.filter(c=>c.league&&c.reg===m.region).flatMap(c=>c.gyms);
+        if(s.league89?.active||!(m.tier>=1&&m.tier<=5))throw Error('联盟进度已变化');
+        result=PCC.league89({...s,mons:s.mons.filter(x=>!blocked.has(String(x.u)))},gyms,m.tier,m.region,offers);
+      }else if(m.kind==='boss'){
+        PCC.setTiers(s);
+        if(m.normal&&!PCC.setBattleMode(bid,0,false))throw Error('难度未确认');
+        const rule=m.rule,sh=PCC.shinyCtx(s);
+        const rows=new Map(own.concat(offers).map(x=>[String(x.u),x]));
+        const current=m.current.map(u=>rows.get(String(u)));
+        const ready=current.length===6&&current.every(Boolean)&&PCC.teamLegal(current,rule);
+        let base=m.team||[];
+        if(base.length!==6||base.some(u=>!rows.has(String(u))||rows.get(String(u)).borrowed))
+          base=PCC.bossPlan(bid,own,sh,6,rule)?.team?.map(x=>x.u)||[];
+        result=PCC.friends472(bid,own,offers,sh,rule,base);
+        if(!result?.team||result.team.length!==6)throw Error('可上场成员不足');
+        // Retain a complete lineup unless both independent streams improve.
+        if(ready){
+          const keep=()=>Object.assign(result,{team:m.current,retained:true,borrowed:null,
+            win:result.currentWin??(result.team.every(u=>m.current.includes(String(u)))?result.win:null)});
+          if(m.capture||result.team.every(u=>m.current.includes(String(u))))keep();
+          else{
+            const old=PCC.raidReplay91(bid,current,sh);
+            const next=PCC.raidReplay91(bid,result.team.map(u=>rows.get(String(u))),sh);
+            result.currentWin=old.win;result.win=next.win;
+            if(next.win-old.win<.02||!next.streams.every((v,i)=>v>old.streams[i]))keep();
+          }
+        }
+      }
+      postMessage({result});
+    }catch(e){postMessage({error:'未完成好友对比'})}
+    return;
+  }
   if(m.t==='compare91'){
     try{
       await ensure(m.base,false,true);

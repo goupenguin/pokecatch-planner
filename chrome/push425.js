@@ -31,24 +31,46 @@ function casinoStyle438(el){
 #screen-casino:is([data-tab=push],[data-tab=shop]) #cs-sum{font-size:13px;line-height:20px;margin-inline-start:auto}
 #screen-casino:is([data-tab=push],[data-tab=shop]) .cs-fbody{padding-top:6px}
 #screen-casino:is([data-tab=push],[data-tab=shop]) .cs-tabs{margin-bottom:6px}
-#screen-casino[data-tab=push] .cs-stagebox{max-width:max(220px,calc(83svh - 372px));margin-inline:auto}
+#screen-casino[data-tab=push] .cs-stagebox{max-width:max(220px,calc(83svh - 405px));margin-inline:auto}
 #screen-casino[data-tab=push] .cs-uctl button{scroll-margin-block:84px}
-[data-push425] label{gap:2px!important}
 [data-push425]{column-gap:4px!important}
 [data-push425] button{padding-inline:3px!important;font-size:12px!important}
-[data-push425] [data-go425]{min-width:86px!important}
-[data-push425] [data-pcp-cs-toggle]{width:38px;min-height:40px!important}
-[data-push425] input{appearance:textfield;-moz-appearance:textfield}
-[data-push425] input::-webkit-inner-spin-button{display:none}
+[data-push425] [data-pcp-cs-toggle]{width:40px;min-height:40px!important}
 [data-game425=push] [data-sky426],[data-game425=push] [data-note425]{font-size:12px;line-height:18px;min-height:18px;white-space:nowrap;overflow-x:auto;scrollbar-width:none}
 [data-game425=push] [data-sky426]{color:#ffe497!important;cursor:pointer}
-@media(max-width:365px){
-  [data-push425] label{font-size:0}
-  [data-push425] input{max-width:48px!important}
 }
-[data-push425] input{width:clamp(52px,17vw,72px)!important}
-[data-push425] [data-go425]{flex:1.28!important}
-}`;
+[data-budget474]{display:grid;grid-template-columns:repeat(4,minmax(36px,1fr));gap:2px;flex:3 1 auto;min-width:150px}
+[data-budget474][hidden]{display:none}
+[data-budget474] button{background:#151d36;color:#dce6fd;border:1px solid #485575;border-radius:8px;min-width:36px!important;cursor:pointer}
+[data-budget474] button[aria-pressed=true]{background:#174b47;border-color:#55e1ba;color:#beffef;box-shadow:inset 0 0 0 1px #55e1ba40}
+[data-budget474] button:disabled{opacity:.42;cursor:default}
+[data-push425] [data-go425]{min-width:42px!important}
+[data-push425] [data-pcp-cs-toggle]{min-width:38px!important}
+[data-push425] [data-line474] select{min-width:0}
+@media(min-width:621px) and (max-height:900px){
+ [data-game425=push]{display:grid;grid-template-columns:minmax(300px,1.08fr) minmax(248px,1fr);align-items:center;gap:10px}
+ [data-game425=push]:has([data-pcp-cs-toggle][aria-expanded=true]){display:block}
+ [data-game425=push] [data-sky426]{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}
+[data-game425=push] [data-mega474]{display:grid;grid-template-columns:max-content minmax(26px,1fr) max-content;align-items:center;gap:6px;color:#d8dffd;font:600 12px/20px system-ui;font-variant-numeric:tabular-nums}
+[data-mega474] progress{width:100%;height:7px;display:block;border:0;background:#0d1326;border-radius:7px;overflow:hidden;accent-color:#62dbbe}
+[data-mega474] progress::-webkit-progress-bar{background:#0d1326}
+[data-mega474] progress::-webkit-progress-value{background:#62dbbe;border-radius:7px}
+[data-mega474] progress::-moz-progress-bar{background:#62dbbe;border-radius:7px}
+[data-mega474] [data-ready=true]{color:#6ce8c2}
+[data-mega474][hidden]{display:none!important}
+[data-game425=push] [data-awards426]{overscroll-behavior:contain;padding:6px 4px;scrollbar-width:thin}
+[data-game425=push] [data-note425]{font-variant-numeric:tabular-nums;min-width:0;flex:1;text-align:right}
+[data-game425=push] [data-line474]{display:flex;width:100%;align-items:center;gap:7px;min-width:0}
+[data-game425=push] [data-line474] select{flex:0 0 98px!important;width:clamp(90px,24vw,122px);color:#80efce!important;font:700 12px/1.25 system-ui!important;background:#102d37!important;border:1px solid #397975!important;border-radius:7px;min-height:29px!important;padding:2px 4px!important}
+[data-game425=push] [data-line474] select:disabled{display:none}
+[data-game425=push] [data-push425]:has([data-stop425]:not([style*="display: none"])) [data-note425]{text-align:left}
+[data-game425=push] [data-mega474]{cursor:pointer}
+[data-game425=push] [data-sky426]{padding-top:1px}
+[data-game425=push] [data-awards426]>div:nth-child(2){color:#78e8c3}
+[data-game425=push] [data-pcp-cs-toggle][aria-expanded=true]{background:#324975!important}
+@media(max-width:360px){[data-game425=push] [data-mega474]{font-size:11px;gap:3px}}
+`;
   el.append(style);
   return style;
 }
@@ -117,6 +139,77 @@ function pushShop438(screen){
 PCP.pushShop438=pushShop438;
 // The game saves the board every few seconds, independently of charging.
 // Keep confirmed coins ahead of stale saves, then hand off to a newer board.
+// Native board coordinates are in tenths. Only compact visible items cross
+// the worker boundary. The two green exits are [24,104) and [168,248).
+// Each peg deflects a shot, so this steers pressure, not an exact path.
+// Eight rows of pegs produce nine horizontal offsets, weighted by the
+// number of left/right paths. Integrate a local pressure estimate over all
+// integer launch coordinates. Aiming is approximate, landing is random.
+const pegCounts474=[1,8,28,56,70,56,28,8,1];
+function lane474(items){
+  if(!items.length)return null;
+  const pressure=new Float64Array(273);
+  for(let x=7;x<=265;x++){
+    // Wide lanes feed the side holes. Count only the two green exits.
+    const green=x>=24&&x<104||x>=168&&x<248;
+    const edge=Math.max(0,Math.abs(x-136)-44);
+    let score=(green?1:0)-.014*edge*edge;
+    for(const q of items){
+      const d=Math.abs(x-q.aim);
+      if(d<42)score+=q.weight*(1-d/42);
+    }
+    pressure[x]=score;
+  }
+  let target=136,best=-Infinity;
+  for(let launch=9;launch<=263;launch++){
+    let value=0;
+    for(let k=0;k<=8;k++){
+      let x=launch+14*(k-4);
+      if(x<7)x=14-x;else if(x>265)x=530-x;
+      value+=pegCounts474[k]*pressure[x];
+    }
+    if(value>best||value===best&&Math.abs(launch-136)<Math.abs(target-136)){best=value;target=launch}
+  }
+  return target;
+}
+PCP.lane474=lane474;
+function pushAim474(push,previous){
+  const board=push?.board474;
+  if(!board||!Array.isArray(board.items)||!Number.isFinite(board.t))return null;
+  const dt=board.t-previous?.t;
+  const candidates=[];
+  let winner=null,best=-Infinity;
+  const unique=id=>{let n=0;for(const q of board.items)if(q[2]===id&&++n>1)return false;return true};
+  for(const [x,y,id,z] of board.items){
+    if(!(x>=0&&x<=272&&y>=0&&y<=254&&z>=0&&z<=3)||typeof id!=='string'||id==='it:mega:alakazite')continue;
+    const left=x<136,axis=left?64:208;
+    const green=x>=24&&x<104||x>=168&&x<248;
+    // Once past the fences there is no useful lateral correction.
+    if(y>=204&&!green)continue;
+    const rare=/^it:gem:[^.]+\.[23]$|^it:rare-candy/.test(id);
+    const value=(rare?95:0)+y*.55+(green?42:0)-Math.abs(x-axis)*.42-z*3;
+    let drift=0;
+    if(dt>0&&dt<=5.5&&previous.id===id&&Math.abs(x-previous.x)<=40&&
+       Math.abs(y-previous.y)<=55&&previous.unique&&unique(id))
+      drift=x-previous.x;
+    const offset=Math.max(-16,Math.min(16,(x-axis)*.36+drift*.65));
+    // Keep away from the side holes. Push on the outside of a displaced
+    // item, using the centre post to split the stream on the upper deck.
+    const raw=x+(y<204?offset:0);
+    const aim=Math.max(104,Math.min(168,136+(raw-136)*.14));
+    const row={id,x,y,aim,drift,green,left,t:board.t,unique:false,weight:Math.max(12,36+value)};
+    candidates.push(row);
+    if(value>best){winner=row;best=value}
+  }
+  if(winner){
+    // Give the leading reachable item precedence over less valuable stacks.
+    winner.weight*=2;
+    winner.unique=unique(winner.id);
+    winner.target=lane474(candidates);
+  }
+  return winner;
+}
+PCP.pushAim474=pushAim474;
 function forecast426(container){
   const line=document.createElement('div');
   line.style.cssText='display:flex;align-items:center;gap:6px;min-width:0;justify-content:space-between';
@@ -129,13 +222,21 @@ function forecast426(container){
   strategy.dataset.strategy440='';
   strategy.style.cssText='margin:6px 0 4px';
   strategy.hidden=true;
-  strategy.innerHTML='<label style="display:flex;align-items:center;gap:8px;color:#cbdefb">投币策略<select data-aim440 aria-label="投币策略" style="flex:1;min-width:0;min-height:38px;padding:4px 8px;background:#14263e;color:#eafffc;border:1px solid #527896;border-radius:8px;font:600 13px system-ui"><option value="center">回币优先 · 瞄准中线</option><option value="pulse">兼顾道具 · 中间三点</option><option value="direct">快速 · 落下就投</option></select></label><div style="margin-top:5px;font-weight:700;color:#ffdc84">奖励</div>';
+  strategy.innerHTML='<label style="display:flex;align-items:center;gap:8px;color:#cbdefb">投币策略<select data-aim440 aria-label="投币策略" style="flex:1;min-width:0;min-height:38px;padding:4px 8px;background:#14263e;color:#eafffc;border:1px solid #527896;border-radius:8px;font:600 13px system-ui"><option value="items">道具优先 · 跟随盘面</option><option value="center">回币优先 · 瞄准中线</option><option value="pulse">兼顾道具 · 中间三点</option><option value="direct">快速 · 落下就投</option></select></label><div style="margin-top:5px;font-weight:700;color:#ffdc84">奖励</div>';
   const aim=strategy.querySelector('select');
+  const modeInfo=document.createElement('div');
+  modeInfo.style.cssText='color:#b9cee5;line-height:1.45;padding:4px 0';
+  strategy.firstElementChild.after(modeInfo);
   toggle.setAttribute('aria-label','投币策略和奖励');
   toggle.title='投币策略和奖励';
-  line.append(summary,toggle);container.replaceChildren(line,strategy,details);
+  const tracker=document.createElement('div');
+  tracker.dataset.mega474='';tracker.hidden=true;
+  tracker.innerHTML='<span>胡地 <span data-normal474>普通</span> · <span data-shiny474>异色</span></span><progress max="3300" value="0" aria-label="下一颗胡地进化石"></progress><span data-left474></span>';
+  const meter=tracker.querySelector('progress'),normalTag=tracker.querySelector('[data-normal474]'),
+    shinyTag=tracker.querySelector('[data-shiny474]'),leftTag=tracker.querySelector('[data-left474]');
+  line.append(summary,toggle);container.replaceChildren(line,tracker,strategy,details);
   let stamp='',rows=[],base=null,snap=null,session=null,open=false,played=0,mega=false;
-  let reportKey,report;
+  let reportKey,report,trackerKey='',owner474=null,lastBoard=null,target=null,boardAt=0,drawn='';
   const set=(target,value)=>display425(target,'textContent',value);
   const pos=['左侧','中左','中右','右侧'];
   function render(){
@@ -144,36 +245,61 @@ function forecast426(container){
     display425(toggle,'hidden',missing);
     display425(details,'hidden',missing||!open);
     display425(strategy,'hidden',missing||!open);
+    display425(tracker,'hidden',missing);
     if(missing){set(summary,'等待读取推币记录');return}
     const ahead=Math.max(0,played-base.played),sum=base.gg+ahead,skip=Math.floor(sum/50);
     const k=base.k+skip,gg=sum%50,remaining=50-gg;
     // Only a non-sky launch advances the Mega counter.
     const mc=base.mc+ahead-skip,m=3300-mc;
     const ready=p.hasMega||mega;
+    const normal=!!p.alakaziteNormal||!!p.alakaziteDone,shiny=!!p.alakaziteShiny||!!p.alakaziteDone;
+    const done=normal&&shiny;
+    const remain=Math.max(0,m+Math.floor((m+gg-1)/49));
+    const progress=done||ready?3300:Math.max(0,Math.min(3300,mc));
+    const status=done?'已集齐 2/2':ready?mega&&!p.hasMega?'等待上台':'台上待领':'还差 '+remain.toLocaleString('zh-CN')+' 枚';
+    const nextKey=[normal,shiny,progress,status].join('|');
+    if(nextKey!==trackerKey){
+      trackerKey=nextKey;
+      for(const [tag,got,name] of [[normalTag,normal,'普通'],[shinyTag,shiny,'异色']]){
+        set(tag,name+(got?'✓':'○'));display425(tag.dataset,'ready',String(got));
+      }
+      display425(meter,'value',progress);set(leftTag,status);
+      const note='胡地进化石 · 已收 '+(+normal + +shiny)+'/2 · '+(ready||done?status:'有效投币 '+progress+'/3300，'+status);
+      tracker.title=note;meter.setAttribute('aria-valuetext',note);
+    }
     const key=JSON.stringify([snap.seed?.since,snap.seed?.id,snap.linkSide,snap.story?.unlocked,k]);
     if(key!==stamp){
       rows=PCP.prizePreview221({...snap,casino:{push:{k}}},'push');
       stamp=key;
     }
     const name=rows[0]?.name;
-    set(summary,ready?'胡地进化石在台上 · 请手动瞄准':
+    set(summary,ready?(p.hasMega?'胡地进化石在台上 · 请手动瞄准':'胡地进化石等待上台 · 已暂停'):
       '再投 '+remaining+' 枚 · '+(name?pos[k%4]+'落下'+name:'普通空投'));
     if(toggle.getAttribute('aria-expanded')!==String(open))toggle.setAttribute('aria-expanded',String(open));
     set(toggle,open?'收起':'策略');
     if(!open)return;
+    const point=performance.now()-boardAt<=8500?target:null;
+    const aimInfo=aim.value==='items'?point?'瞄准'+(point.left?'左':'右')+'绿槽 · '+(Math.abs(point.drift)>=1?'道具偏移，已修正落点':'跟随台面道具'):'暂无可用位置，先投中间三点':
+      aim.value==='pulse'?'在中间三个位置轮换投币':aim.value==='direct'?'上一枚落下就投，不等待瞄准':'瞄准中线，优先回收代币';
+    set(modeInfo,aimInfo);
     // Exact inputs to the read-only item report. Recheck the live counters
     // and the Mega warning above even on an unchanged or lagging board.
-    const key426=JSON.stringify([key,p.table,session?.items,session?.paid,session?.won]);
+    const key426=JSON.stringify([key,p.table,session?.at,session?.items,session?.paid,session?.won]);
     if(reportKey!==key426){
       report=PCP.pushReport426(p,session);
       reportKey=key426;
     }
+    const signature=key426+'|'+trackerKey+'|'+remaining;
+    if(drawn===signature)return;
+    drawn=signature;
     const net=report.net;
     const facts=['台上　'+(report.board||'暂无道具'),
       '已收　'+(report.received||'暂无道具'),
       '本场　花 '+report.paid+'，收回 '+report.cash+'，'+(net>0?'净赚 '+net:net<0?'净花 '+(-net):'持平')+' 代币',
       ready?'推入绿色奖槽才能拿到胡地进化石':p.alakaziteDone?'胡地进化石已集齐':
-        '胡地进化石　还需 '+Math.max(0,m+Math.floor((m+gg-1)/49)).toLocaleString('zh-CN')+' 枚（含普通空投）'];
+        '胡地进化石　还需 '+remain.toLocaleString('zh-CN')+' 枚（含普通空投）'];
+    if(!done)facts[3]+=' · '+progress+'/3300'+(ready?' · 掉失会回台':normal?' · 下一颗异色':shiny?' · 下一颗普通':' · 首颗异色 10%');
+    facts.push('左、右绿槽才入账。中间、两端和侧洞无回收，金币雨落台不算收入。');
     if(rows.length)facts.push('普通空投 · 推到绿槽才算拿到',...rows.map((r,i)=>'再投 '+(remaining+50*i)+' 枚　'+pos[(k+i)%4]+' · '+r.name));
     const nodes=details.children;
     while(nodes.length<facts.length)details.append(document.createElement('div'));
@@ -181,7 +307,7 @@ function forecast426(container){
     facts.forEach((s,i)=>{
       const row=nodes[i];
       if(row.textContent===s)return;
-      if(i<5){row.style.cssText=i===4?'color:#badbff;margin-top:4px':'';set(row,s);return}
+      if(i<6){row.style.cssText=i===5?'color:#badbff;margin-top:4px':'';set(row,s);return}
       row.style.cssText='display:grid;grid-template-columns:auto 1fr;gap:6px;align-items:center';
       const pair=s.split('　');
       if(!row.children.length)row.append(document.createElement('span'),document.createElement('span'));
@@ -189,16 +315,34 @@ function forecast426(container){
     });
   }
   toggle.onclick=e=>{e.stopPropagation();open=!open;render()};
-  summary.onclick=()=>toggle.click();
+  summary.onclick=tracker.onclick=()=>toggle.click();
   return {
-    toggle,aim,
+    toggle,aim,render,
+    target474(){return performance.now()-boardAt<=8500?target:null},
     settings(){if(!open)toggle.click()},
     update(s,ledger){
       snap=s;session=ledger;
-      const p=s?.casino?.push;
+      const owner=JSON.stringify([s?.seed?.id,s?.seed?.since,s?.linkSide]);
+      if(owner!==owner474){
+        owner474=owner;base=null;played=0;mega=false;lastBoard=null;target=null;boardAt=0;
+      }
+      const p=s?.casino?.push,board=p?.board474;
+      if(!board){lastBoard=null;target=null}
+      else if(board!==lastBoard){
+        const changed=!lastBoard||board.t<lastBoard.t||JSON.stringify(board.items)!==JSON.stringify(lastBoard.items);
+        // An identical snapshot is not evidence that a drifting item stopped.
+        // On the next distinct physics tick drop the old correction exactly once.
+        if(changed||target?.drift&&board.t>lastBoard.t)target=pushAim474(p,target);
+        else if(target&&board.t!==lastBoard.t)target={...target,t:board.t};
+        if(changed||board.t!==lastBoard?.t)boardAt=performance.now();
+        lastBoard=board;
+      }
       if(p&&(!base||p.played>played||p.played===played&&(
         p.k===base.k+Math.floor((base.gg+played-base.played)/50)&&p.gg===(base.gg+played-base.played)%50))){
-        base={played:p.played||0,mc:p.mc||0,k:p.k||0,gg:p.gg||0};played=base.played;mega=false;
+        // At the threshold the counter resets before the stone lands.
+        // Keep the safety stop until a board or inventory confirms delivery.
+        if(mega&&(p.alakaziteNormal!==base.normal||p.alakaziteShiny!==base.shiny||p.alakaziteDone))mega=false;
+        base={played:p.played||0,mc:p.mc||0,k:p.k||0,gg:p.gg||0,normal:p.alakaziteNormal,shiny:p.alakaziteShiny};played=base.played;
       }
       if(p?.hasMega)mega=false;
       render();
@@ -260,7 +404,7 @@ function aimClock427(machine){
       try{x=read()}catch(_){skip=true;return}
       if(++tries>=6){skip=true;return}
       if(x!=null){
-        if(first&&Math.abs(x-first.x)>=5){
+        if(first&&Math.abs(x-first.x)>=5&&Math.abs(Math.abs(x-first.x)-(elapsed-first.t)*speed)<=1.5){
           dir=Math.sign(x-first.x);
           anchor=elapsed-dir*(x-136)/speed;
           expiry=elapsed+16000;
@@ -270,7 +414,7 @@ function aimClock427(machine){
     frame=requestAnimationFrame(tick);
   }
   frame=requestAnimationFrame(tick);
-  return {cancel,delay(target=136){
+  return {cancel,failed:()=>skip,delay(target=136){
     if(skip)return 0;
     if(anchor===null)return 85;
     // Each pass reverses. The offset therefore changes sign at each
@@ -299,7 +443,7 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
   const credit=()=>Math.floor((amount||0)/price);
   if(forecast?.aim){
     if(aimChoice440?.owner!==owner)aimChoice440=null;
-    forecast.aim.value=aimChoice440?.mode||'center';
+    forecast.aim.value=aimChoice440?.mode||'items';
   }
   const native=()=>{
     const button=get('.cs-uauto');
@@ -307,13 +451,24 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
   };
   const el=document.createElement('div');
   el.dataset.push425='';el.style.cssText='display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px;min-width:0;font-variant-numeric:tabular-nums';
-  el.innerHTML='<label style="display:flex;gap:4px;align-items:center">投<input aria-label="本轮投几枚" data-count425 type="number" min="1" step="1" inputmode="numeric" style="width:72px;min-width:0;max-width:21vw;min-height:38px;padding:4px;border-radius:7px;border:1px solid #8ea3c6;background:#141b32;color:#fff;text-align:center;font:600 16px system-ui">枚</label><button type="button" class="btn ghost" data-all425>全部</button><button type="button" class="btn gold" data-go425>一键自动推币</button><button type="button" class="btn red" data-stop425>停止</button><div data-note425 style="width:100%;line-height:1.45;color:#b6defb"></div>';
+  el.innerHTML='<input data-count425 type="hidden">'+
+    '<div data-budget474 role="group" aria-label="按当前代币余额选择预算">'+
+    [10,25,50,100].map(p=>'<button type="button" data-pct474="'+p+'"'+(p===100?' data-all425':'')+'>'+ (p===100?'全部':p+'%')+'</button>').join('')+
+    '</div><button type="button" class="btn gold" data-go425>开始</button><button type="button" class="btn red" data-stop425>停止</button>'+
+    '<div data-note425 role="status" style="width:100%;line-height:1.45;color:#b6defb"></div>';
   for(const b of el.querySelectorAll('button'))b.style.cssText='flex:1;white-space:nowrap;min-width:0;min-height:40px;padding:4px 5px;font:600 13px system-ui';
   box.prepend(el);
-  const q=k=>el.querySelector('[data-'+k+'425]'),input=q('count'),go=q('go'),stop=q('stop'),all=q('all'),note=q('note');
+  const q=k=>el.querySelector('[data-'+k+'425]'),input=q('count'),go=q('go'),stop=q('stop'),note=q('note');
   // Keep the native controls in reach above the mobile navigation bar.
   // The game fits its own canvas on resize. Never scale the touch surface.
   if(forecast?.toggle)note.before(forecast.toggle);
+  if(forecast?.aim){
+    const mode=document.createElement('div');mode.dataset.line474='';
+    const select=forecast.aim,label=select.closest('label');
+    for(const opt of select.options)opt.textContent=opt.textContent.split(' · ')[0];
+    select.options[2].textContent='中间三点';
+    note.before(mode);mode.append(select,note);label?.remove();
+  }
   casinoStyle438(el);
   let run=null,settled=null,timer=null,frame436=0,message='',amount=total(),quit=false,own=false,blocked=false;
   // A new budget can begin before the game's next periodic save. Keep a
@@ -325,7 +480,16 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
     if(!p||c.coins!==amount||![p.played,p.paid,p.won].every(n=>Number.isSafeInteger(n)&&n>=0))return null;
     return {coins:amount,played:p.played,paid:p.paid,won:p.won};
   }
-  input.value=String(Math.max(1,Math.min(credit(),10)));
+  const budgets=el.querySelector('[data-budget474]'),choices=[...budgets.children];
+  const quota=p=>Math.floor((amount||0)*p/(100*price));
+  let selected=10,shownCap=-1;
+  input.value=String(quota(selected));
+  budgets.onclick=e=>{
+    const b=e.target.closest('[data-pct474]');
+    if(!b||b.disabled||run||!valid()||amount!==total())return;
+    settled=null;message='';selected=+b.dataset.pct474;
+    input.value=String(quota(selected));shownCap=-1;view();
+  };
   function valid(){
     return !quit&&screen.isConnected&&screen.classList.contains('active')&&screen.dataset.tab==='push'&&
       el.isConnected&&el.parentNode===box&&screen.contains(box)&&sum===screen.querySelector('#cs-sum')&&machine===screen.querySelector('.cs-push');
@@ -335,21 +499,31 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
     display425(input,'disabled',!!r);
     display425(input,'max',String(r?r.limit:cap));
     if(forecast?.aim)display425(forecast.aim,'disabled',!!r);
-    display425(all.style,'display',r?'none':'');
-    display425(all,'disabled',!cap);
+    display425(budgets,'hidden',!!r);
     display425(stop.style,'display',r?'':'none');
-    const label=!r?'一键自动推币':r.halt?'待结算':r.done===r.limit?'等待中':r.pause?'继续':'暂停';
+    if(!r&&shownCap!==amount){
+      shownCap=amount;
+      for(const b of choices){
+        const pct=+b.dataset.pct474,count=quota(pct);
+        display425(b,'disabled',count<1);
+        const state=String(pct===selected&&count===n&&count>0);
+        if(b.getAttribute('aria-pressed')!==state)b.setAttribute('aria-pressed',state);
+        const label=pct+'% · '+count+' 枚 · '+count*price+' 代币';
+        if(b.title!==label){b.title=label;b.setAttribute('aria-label',label)}
+      }
+    }
+    const label=!r?(settled&&selected&&n?'再投 '+n+' 枚':'开始'):r.halt?'待结算':r.done===r.limit?'等待中':r.pause?'继续':'暂停';
     if(go.textContent!==label)go.textContent=label;
     display425(go,'disabled',r?!!(r.halt||r.done===r.limit||r.pause&&r.wait):!manualReady||!n||n>cap);
     const txt=blocked?'扣款未确认，请重新进入推币机':r?line(r,r.halt|| (r.pause?'已暂停':r.phase||'')):
-      message||(!manualReady?'请先关掉原生自动':amount===null?'正在读余额':!cap?'每枚要 10 代币':!n||n>cap?'最多投 '+cap+' 枚':(forecast?.aim?.value==='direct'?'落下就投':forecast?.aim?.value==='pulse'?'中间三点':'回币优先')+' · '+(n*price).toLocaleString('zh-CN')+' 代币 · 每次 1 枚');
+      message||(!manualReady?'请先关掉原生自动':amount===null?'正在读余额':!cap?'每枚要 10 代币':!n?'请选择预算':n>cap?'最多投 '+cap+' 枚':n.toLocaleString('zh-CN')+' 枚 · '+(n*price).toLocaleString('zh-CN')+' 代币');
     if(note.textContent!==txt)note.textContent=txt;
   }
   function line(r,prefix){
     const coins='已投 '+r.done+'/'+r.limit+' 枚';
-    const net=r.income-r.done*price;
-    return [prefix,coins,r.wait?'等扣款':'已扣 '+r.done*price,r.income?'收回 '+r.income:'',
-      !r.wait&&r.income&&prefix?(net<0?'净花 '+(-net):net>0?'净赚 '+net:'持平'):''].filter(Boolean).join(' · ');
+    const net=r.income-r.done*price,confirmed=r.receipt474===r.done&&r.income===r.confirmedIncome;
+    return [prefix,coins,r.wait?'等扣款':'已扣 '+r.done*price,r.income?(confirmed?'收回 ':'待核收回 ')+r.income:'',
+      !r.wait&&confirmed&&r.done&&prefix?(net<0?'净花 '+(-net):net>0?'净赚 '+net:'持平'):''].filter(Boolean).join(' · ');
   }
   function dropAim(){
     if(frame436){cancelAnimationFrame(frame436);frame436=0}
@@ -363,7 +537,9 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
       settled=run.done>0&&!run.wait&&(!run.halt||run.halt==='已停止')&&
         ['投完了','已停止'].includes(text)?{run,text}:null;
     }
-    run=null;if(!quit)view();
+    run=null;shownCap=-1;
+    if(selected)input.value=String(quota(selected));
+    if(!quit)view();
   }
   function stopNow(why){
     if(why!=='已停止')ledger=null;
@@ -398,6 +574,7 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
     const delta=next-before,r=run;
     if(delta>0&&!r?.wait&&ledger)ledger={...ledger,coins:next,won:ledger.won+delta};
     if(!r){
+      if(selected)input.value=String(quota(selected));
       if(delta===-price){flight436();forecast?.coin()}
       if(delta<0){ledger=null;settled=null}
       if(settled&&delta>0){
@@ -427,6 +604,18 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
   observer.observe(sum,{subtree:true,childList:true,characterData:true});
   const loop=get('.cs-uauto');
   if(loop)observer.observe(loop,{attributes:true,attributeFilter:['class','aria-pressed']});
+  // Wallet changes also include non-pusher rewards. Reconcile against the
+  // native pusher totals before treating a net return as confirmed.
+  function reconcile474(){
+    const r=run||settled?.run,b=r?.base;
+    if(!b||!r.done||r.wait)return;
+    const c=snapshot(),p=c?.push;
+    if(!p||p.played!==b.played+r.done||p.paid!==b.paid+r.done*price||
+      !Number.isSafeInteger(p.won)||p.won<b.won||c.coins!==amount)return;
+    r.receipt474=r.done;r.confirmedIncome=r.income=p.won-b.won;
+    ledger={coins:amount,played:p.played,paid:p.paid,won:p.won};
+    if(!run&&settled)message=line(r,settled.text);
+  }
   function receipt(){
     const r=run;
     if(!r?.wait||!r.base)return;
@@ -512,16 +701,24 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
     if(!r.direct){
       if(!r.clock){
         try{r.clock=aimClock427(machine)}catch(_){}
+        if(!r.clock&&r.items)return finish('读不到投币口，可改选快速');
         if(!r.clock)r.direct=true;
       }
-      const ms=r.clock?.delay(r.pulse?119+17*(r.done%3):136)||0;
+      // Only look at a new board on a guarded launch. No canvas scans for
+      // objects, no background physics loop, no pre-reading the next drop.
+      const item=r.items?forecast?.target474?.():null;
+      const lane=item?.target??(r.pulse||r.items?119+17*(r.done%3):136);
+      const ms=r.clock?.delay(lane)||0;
+      if(r.items&&r.clock?.failed())return finish('读不到投币口，可改选快速');
       if(ms>0){
         r.aimSince??=now;
-        if(now-r.aimSince<4100){
-          const note=r.pulse?'等投币口对准':'等投币口居中';
+        if(now-r.aimSince<6200){
+          const note=item?(item.left?'左槽':'右槽')+(Math.abs(item.drift)>=1?' · 纠偏':' · 对准道具'):
+            r.pulse||r.items?'等投币口对准':'等投币口居中';
           if(r.phase!==note){r.phase=note;view()}
           return schedule(ms);
         }
+        if(r.items)return finish('投币口未对准，已停止');
         dropAim();r.direct=true;
       }
     }
@@ -537,7 +734,7 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
     const why=reasons();
     if(why&&why!=='同步中'){message=why;view();return}
     message='';settled=null;
-    run={limit,direct:forecast?.aim?.value==='direct',pulse:forecast?.aim?.value==='pulse',done:0,income:0,wait:false,phase:'正在核对',base:baseline()};
+    run={limit,items:forecast?.aim?.value==='items',direct:forecast?.aim?.value==='direct',pulse:forecast?.aim?.value==='pulse',done:0,income:0,wait:false,phase:'正在核对',base:baseline()};
     // Select one immediately on a guarded start. Keyboard and native
     // controls can fire during the initial wait. This sends no launch.
     if(!why&&!singleLaunch(run))return;
@@ -547,12 +744,11 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
   }
   if(forecast?.aim)forecast.aim.onchange=()=>{
     if(!run){
-      aimChoice440={owner,mode:forecast.aim.value};
+      aimChoice440={owner,mode:forecast.aim.value};forecast.render?.();
       message='';view();
     }
   };
-  input.oninput=()=>{settled=null;message='';view()};
-  all.onclick=()=>{if(!run){settled=null;input.value=String(credit());message='';view()}};
+  input.oninput=()=>{settled=null;message='';selected=0;shownCap=-1;view()};
   go.onclick=()=>{
     if(!run)return start();
     if(run.halt||run.done===run.limit)return;
@@ -588,8 +784,9 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
     if(!valid()||run)return;
     if(mode==='strategy'){forecast?.settings?.();return}
     if(mode!=='auto'||!Number.isSafeInteger(budget)||budget<1||budget>credit())return;
-    input.value=String(budget);view();start();
+    selected=0;shownCap=-1;input.value=String(budget);view();start();
   },update(){
+    reconcile474();
     if(run){
       const why=reasons();if(why&&why!=='同步中')stopNow(why);
       else receipt();
