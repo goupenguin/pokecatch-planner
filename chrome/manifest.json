@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "4.0.66",
-  "description": "首页合并重复入口，团战按实际抽区收起，展开待办刷新时保留焦点",
+  "version": "4.0.67",
+  "description": "原生借队保留原队也查存档，合计核对同一好友的可借名额",
   "permissions": [
     "alarms",
     "storage",

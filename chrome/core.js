@@ -868,7 +868,11 @@ function lendOffers472(snap,target,fl,rows,selected,sp,day=ugDate()){
   const occupied=new Set([...(snap.zoneTeam218||[]),...(snap.under?.slots||[]).flatMap(r=>r.mons||[]),
     ...Object.entries(snap.eventTeams||{}).flatMap(([k,v])=>k!==target&&(isUg||k.startsWith('under:'))?v:[])].map(String));
   const seen=new Set(),out=[];
-  for(const row of rows.slice(0,94)){
+  // Reserve places in the comparison for guests already shown in team slots.
+  // Native cards precede those slots in the DOM. Keep the worker input bounded.
+  const pool=rows.length>90&&selected.some(u=>lendId440.test(u))?
+    rows.filter(r=>r?.selected).concat(rows.slice(0,94).filter(r=>!r?.selected)):rows;
+  for(const row of pool.slice(0,94)){
     const uid=String(row?.uid),from=uid.match(lendId440)?.[1],key=inputHash(uid);
     if(!from||row.locked||occupied.has(uid)||fl?.used?.[key]||fl?.counts?.[inputHash(from)]>=3||
        isUg&&snap.under?.used?.[uid]||!Number.isInteger(row.tier)||row.tier<0||row.tier>4)continue;
