@@ -2,7 +2,7 @@
 // Offline fixture. Real chapter pools and live drop rules. No player measurements.
 process.env.TZ='Asia/Shanghai';
 const assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs');
-const dir=process.argv[2]?path.resolve(process.argv[2]):__dirname;
+const dir=process.argv[2]?path.resolve(process.argv[2]):path.resolve(__dirname,'../../chrome');
 global.self=global;
 require(dir+'/core.js');
 const D={};for(const f of ['mega','live','wild','route','wx'])D[f]=require(dir+'/data/'+f+'.json');
@@ -23,7 +23,7 @@ window.__pcpFarmNow=()=>({F:{ci:73,list:[]},LIVE:L});
 const tgts=eval('(()=>{'+part(game,'const cnt=(S,g,sh)=>','let QCACHE=[]')+part(game,'function blockWhy(a)','const vis=e=>')+part(game,'let menu185;','function resetOptions')+'return tgts})()');
 const routes=eval('('+part(game,'function routes87(','async function dispatch83')+')');
 const esc=String,nm=String,itemUrl=String,place=String,megaQueueLoad=readQueue87,owner7=()=>null,hostKey7='',windows90=()=>[],stoneTimeline=()=>[],megaForecastEnd=()=>0,raidButton90=()=>'';
-const ui=eval('(()=>{'+part(app,'const MEGA_TAG=', 'function raidPlaceOf(')+part(app,'function megaQueuePanel()', 'let pendingTravel=')+part(app,'function routeBlock(s0)','// ---------- 0.2.9.15')+part(app,'let stoneView84=',"document.addEventListener('click'")+'return {timetable84,routeBlock,megaQueuePanel,rock105,stoneRate108}})()');
+const ui=eval('(()=>{'+part(app,'function ranksForView442()', 'function farm()')+part(app,'const MEGA_TAG=', 'function raidPlaceOf(')+part(app,'function megaQueuePanel()', 'let pendingTravel=')+part(app,'function routeBlock(s0)','// ---------- 0.2.9.15')+part(app,'let stoneView84=',"document.addEventListener('click'")+'return {timetable84,routeBlock,megaQueuePanel,rock105,stoneRate108}})()');
 function check(ci,measured){
  const first=ui.rock105().get(key)[0];
  assert.equal(first.ci,ci);
