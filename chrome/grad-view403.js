@@ -696,8 +696,8 @@ function slot416(job,keys=[]){
 }
 const targetSlot=job=>'pcpGradTarget441_'+job.kind;
 const scopeKey=job=>JSON.stringify([PCP.ugOwner(job.snap),job.kind,job.day,job.arg,job.taste]);
-async function precompute416(job,{plans,store,makeWorker,url,signal,valid,resume}){
-  const slot=slot416(job),key=signature(job)+'|';
+async function precompute416(job,{preparedSig,plans,store,makeWorker,url,signal,valid,resume}){
+  const slot=slot416(job),key=(preparedSig??signature(job))+'|';
   const bloc=job.kind==='bloc',name=bloc&&targetSlot(job);
   const data=await store.get(bloc?[slot,name]:slot),saved=data?.[slot];
   if(!valid())return false;

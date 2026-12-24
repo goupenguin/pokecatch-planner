@@ -32,13 +32,19 @@ require('./page407.cjs')(async(page,errors)=>{
  await page.evaluate(()=>detail429(3,1));
  const waitText=txt=>page.waitForFunction(([q,t])=>document.querySelector(q)?.textContent.includes(t),[q,txt],{timeout:3900});
  await waitText('神奇糖果×1');
- await page.evaluate(()=>browser.storage.local.set({['pcpReserve429-other']:1}));
+ for(const mode of ['yellow','red','yellow']){
+   await page.evaluate(mode=>browser.storage.local.set({['pcpCandyMode441-'+owner429]:mode}),mode);
+   await waitText(mode==='yellow'?'已到黄线':'已到红线');
+ }
+ await page.evaluate(()=>browser.storage.local.set({['pcpReserve429-other']:1,['pcpCandyMode441-other']:'red'}));
+ await waitText('已到黄线');
  await page.waitForTimeout(130);await waitText('神奇糖果×1');
  await page.evaluate(()=>browser.storage.local.set({['pcpReserve429-'+owner429]:1}));
  await waitText('这只先不喂');
  assert(!(await states()).some(t=>t.includes('可喂')));
  await page.evaluate(()=>browser.storage.local.set({['pcpReserve429-'+owner429]:0}));
  await waitText('神奇糖果×1');
+ await waitText('已到黄线');
  await page.evaluate(()=>{document.querySelector('.dc-candy i').textContent='0'});
  await waitText('这只先不喂');
  await page.evaluate(()=>{close429();detail429(1,1)});await waitText('车头');

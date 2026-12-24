@@ -243,7 +243,7 @@ function pensionEstimates(SNAP,D,lines=[]){
     groupEta.set(root,map);
   }
   return deposited.map(mon=>{
-    const line=lines[mon.r||0],base={mon,line,feedMs:mon.l>=line?0:null};
+    const line=lines[mon.r||0],base={mon,line,feedMs:line!=null&&mon.l>=line?0:null};
     if(mon.l>=100)return {...base,status:'已满级'};
     if(+mon.i===132)return {...base,status:'无家族糖'};
     const root=family(mon.i),group=byRoot.get(root);

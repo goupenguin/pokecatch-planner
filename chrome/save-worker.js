@@ -8,6 +8,22 @@ const {Math,JSON,Array,Object,Number,String,Map,Set}=globalThis;
 let LIVE=null,WILD=null,XPD=null,lvPace=null;
 const B={storage:{local:{set:o=>{lvPace=o.pcpLvPace||null}}}};
 let candyData,candyPlan,smartPlan;
+// Decoded and slim arrays are immutable within this worker. Cache only
+// membership, never level estimates, inventory, rules or action eligibility.
+const rosters441=new WeakMap();
+function roster441(rows,ids,owner,field){
+  if(!Array.isArray(rows)||!ids.length)return new Map();
+  const prior=rosters441.get(rows);
+  if(prior&&prior.owner===owner&&prior.field===field&&ids.length===prior.ids.length&&ids.every((id,i)=>id===prior.ids[i]))return prior.members;
+  const members=new Map();
+  for(const m of rows)if(m&&ids.includes(m[field])){
+    members.set(m[field],m);
+    if(members.size===ids.length)break;
+  }
+  rosters441.set(rows,{owner,field,ids:ids.slice(),members});
+  return members;
+}
+
 let loadedData,retryDataAt=0;const dataReady=()=>Date.now()<retryDataAt?null:loadedData ||= Promise.all(['live','wild','species','wx','xp'].map(n=>fetch((self.__PCP_BASE||'')+'data/'+n+'.json').then(r=>r.ok===false?null:r.json()).catch(()=>null))).then(([live,wild,sp,wx,xp])=>{LIVE=live;WILD=wild;self.__pcpSP=sp;self.__pcpWX=wx;XPD=xp;candyData={live,species:sp,xp};
   if(!live||!wild||!sp||!wx||!xp){loadedData=null;retryDataAt=Date.now()+15000}
   wildReady=false;lvKey=null;
@@ -59,16 +75,15 @@ let loadedData,retryDataAt=0;const dataReady=()=>Date.now()<retryDataAt?null:loa
       }
     }
     return {n0,rate,next,up,maps:[],cur:curSp,label:C.label,routeZh:(route.zh&&!/Route\s*\d+|号道路|道路\s*\d+/i.test(route.zh)?route.zh:''),route,ph,wx,ci:C.i,reg:C.reg,done}}
-  const LVY=self.PCC.YELLOW,LVR=self.PCC.RED;
   let lvObservation=null;function noteLv(b,team){lvObservation={b,team}}
   function teamLv(S,by){if(!XPD||!S)return null;const ids=Array.isArray(S.team)?S.team:[];
     const buddy=S.buddy&&S.buddy.uid;const team=[];ids.forEach((u,i)=>{const m=by.get(u);if(m&&(+m.level||1)<100)team.push({uid:u,id:+m.id,sh:!!m.shiny,level:+m.level||1,xp:+m.xp||0,r:Math.max(0,Math.min(5,Math.floor(+m.rank||0))),slot:i,buddy:buddy===u})});
     if(!team.length)return {list:[]};noteLv(S.stats&&S.stats.battles,team);const out={},list=[];
     for(const m of team){const meas=null;const rate=self.PCC.xpRate(candyPlan.rules?.region,m.slot,m.buddy,XPD);
       const t=L=>{if(L==null)return null;if(m.level>=L)return {done:1,L};const xp=self.PCC.candyXpTo({l:m.level,x:m.xp,r:m.r},L,candyPlan.rules);return xp==null?{L,blocked:true}:{L,h:xp/rate}};
-      const o={uid:m.uid,id:m.id,sh:m.sh,l:m.level,r:m.r,est:!meas,rate,lead:m.slot===0,green:m.slot===0?null:t(self.PCC.candyLine429(candyPlan,{u:m.uid,r:m.r})),full:t(100),dose:candyPlan.rows.find(row=>row.uid===m.uid),y:t(LVY[m.r]),red:t(m.r>=2?LVR[m.r]:null)};list.push(o);out[m.uid]={rate,est:!meas}}
+      const o={uid:m.uid,id:m.id,sh:m.sh,l:m.level,r:m.r,est:!meas,rate,lead:m.slot===0,green:m.slot===0?null:t(self.PCC.candyLine429(candyPlan,{u:m.uid,r:m.r})),full:t(100),dose:candyPlan.rows.find(row=>row.uid===m.uid)};list.push(o);out[m.uid]={rate,est:!meas}}
     try{B.storage.local.set({pcpLvPace:{at:Date.now(),r:out}})}catch(_){}
-    return {list,mult:candyPlan.rules?.mult,cap:candyPlan.rules?.cap}}
+    return {list,mode:candyPlan.mode,mult:candyPlan.rules?.mult,cap:candyPlan.rules?.cap}}
 // Only reuse a parsed save if every byte outside the root updatedAt number is
 // identical. A hash alone cannot safely establish that other fields are unchanged.
 // The parser first validates the entire document; this scanner only locates an
@@ -435,13 +450,12 @@ self.onmessage=async event=>{
     let wild=null,lv=null,observation=null,pace=null,party=null;
     if(m.active){await dataReady();lvObservation=null;lvPace=null;try{wild=cachedWild(save)}catch(_){}if(!m.quiet110)try{
       smartPlan??=self.PCC.smartCandyCache();
-      const reserve=m.candy429?.owner&&m.candy429.owner===PCP.ugOwner(snapshot)?m.candy429.n:0;
-      candyPlan=smartPlan(self.PCC.partyView429(snapshot),candyData,reserve);
+      const own=m.candy429?.owner&&m.candy429.owner===PCP.ugOwner(snapshot),reserve=own?m.candy429.n:0,mode=own&&m.candy429.mode==='yellow'?'yellow':'red';
+      candyPlan=smartPlan(self.PCC.partyView429({...snapshot,mons:Array.from(roster441(snapshot.mons,snapshot.team||[],PCP.ugOwner(snapshot),'u').values())}),candyData,reserve,mode);
       const unpacked=decodedSave(save)||{},ids=Array.isArray(unpacked.team)?unpacked.team:[];
-      const members=new Map();
-      for(const m of unpacked.mons||[])if(m&&ids.includes(m.uid)){members.set(m.uid,m);if(members.size===ids.length)break}
+      const members=roster441(unpacked.mons,ids,PCP.ugOwner(snapshot),'uid');
       party=Array.from(members.values(),m=>({uid:m.uid,id:m.id}));
-      const key=JSON.stringify([candyPlan.rules,candyPlan.lines,candyPlan.reserve,candyPlan.rows.filter(row=>ids.includes(row.uid)),unpacked.buddy&&unpacked.buddy.uid,ids.map(u=>{const m=members.get(u);return m?[u,m.uid,m.id,m.shiny,m.level,m.xp,m.rank]:[u]})]);
+      const key=JSON.stringify([mode,candyPlan.rules,candyPlan.lines,candyPlan.reserve,candyPlan.rows.filter(row=>ids.includes(row.uid)),unpacked.buddy&&unpacked.buddy.uid,ids.map(u=>{const m=members.get(u);return m?[u,m.uid,m.id,m.shiny,m.level,m.xp,m.rank]:[u]})]);
       // P-04: lvKey 未变时 pace 返回 null，避免每分钟重复写 pcpLvPace 触发全扩展 storage.onChanged 广播
       if(key===lvKey){lv=lvCached;observation=lvCachedObservation?{b:save.stats&&save.stats.battles,team:lvCachedObservation.team}:null;pace=null}
       else{lv=teamLv(unpacked,members);observation=lvObservation;pace=lvPace;lvKey=key;lvCached=lv;lvCachedObservation=observation;lvCachedPace=pace}
@@ -471,10 +485,7 @@ self.onmessage=async event=>{
     if(save.adv?.zone){pageSave.autoSwitch=D0.autoSwitch!==false;pageSave.linkSide308=D0.link?.side}
     pageSave.team=snapshot.team||[];
     pageSave.stoneParty=party||[];
-    if(!party&&pageSave.team.length)for(const m of snapshot.mons||[])if(pageSave.team.includes(m.u)){
-      pageSave.stoneParty.push({uid:m.u,id:m.i});
-      if(pageSave.stoneParty.length===pageSave.team.length)break;
-    }
+    if(!party&&pageSave.team.length)pageSave.stoneParty=Array.from(roster441(snapshot.mons,pageSave.team,PCP.ugOwner(snapshot),'u').values(),m=>({uid:m.u,id:m.i}));
     pageSave.bag166=D0.items||null;
     pageSave.prizes224=D0.casino?.sess?.pachi?.items||null;
     const push426=D0.casino?.sess?.push;

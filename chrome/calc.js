@@ -411,7 +411,7 @@ function feedStages429(stages,available,rules,xpTotal,balance=false){
 }
 const xpKeys429=['big','xl','m','s'];
 const xpStock429=(stock,rules)=>xpKeys429.reduce((v,k)=>v+stock[k]*rules.amount[k],0);
-C.candyLine429=(plan,m)=>plan.party?.find(r=>r.uid===m.u&&r.rank===m.r)?.start??plan.lines[m.r];
+C.candyLine429=(plan,m)=>plan.mode!=='smart'?plan.lines[m.r]:plan.party?.find(r=>r.uid===m.u&&r.rank===m.r)?.start??plan.lines[m.r];
 function reference429(stock,rules,count){
   if(!rules||rules.cap!==100)return YELLOW.slice();
   // These are box references only. Calculate a fair share of today's supplies
@@ -545,33 +545,37 @@ C.partyView429=snap=>{
     if(!wanted.size)break;
   }
   const {team,buddy,travelTo,story,linkSide,items,under}=snap;
-  return {team,buddy,travelTo,story,linkSide,items,under,mons,partyOnly429:true};
+  return {seed:snap.seed,team,buddy,travelTo,story,linkSide,items,under,mons,partyOnly429:true};
 };
 C.smartCandyCache=()=>{
   let prior,context,plan,source;
-  return (snap,data,reserve=0)=>{
+  return (snap,data,reserve=0,mode='red')=>{
     const mons=snap.mons||[];
-    const next=JSON.stringify([snap.team,snap.buddy,reserve,snap.partyOnly429,snap.travelTo,snap.linkSide,snap.story?.unlocked,snap.story?.badges,
+    const next=JSON.stringify([mode,snap.seed?.id,snap.seed?.since,snap.team,snap.buddy,reserve,snap.partyOnly429,snap.travelTo,snap.linkSide,snap.story?.unlocked,snap.story?.badges,
       snap.under?.gems,...candyNames.map(k=>snap.items?.[k==='rare'?'rare-candy':'exp-candy-'+k])]);
     let dirty=false,same=source===data&&plan&&context===next&&prior.length===mons.length;
     for(let i=0;same&&i<mons.length;i++){
       const a=prior[i],b=mons[i];
       same=a.u===b.u&&a.i===b.i&&a.r===b.r&&a.l===b.l&&a.s===b.s&&a.fav===b.fav&&a.w===b.w;
-      if(a.l<100&&a.x!==b.x&&(snap.partyOnly429||a.l>=plan.lines[a.r]||plan.party.some(row=>row.uid===a.u)))dirty=true;
+      // Below a fixed threshold the recipe starts from zero XP at that level.
+      if(a.l<100&&a.x!==b.x&&(plan.mode==='smart'
+        ?snap.partyOnly429||a.l>=plan.lines[a.r]||plan.party.some(row=>row.uid===a.u)
+        :plan.lines[a.r]!=null&&a.l>=plan.lines[a.r]))dirty=true;
     }
     if(same&&dirty){
       same=snap.partyOnly429&&tickParty429(snap,plan,plan.gate429);
       if(same)for(let i=0;i<mons.length;i++)prior[i].x=mons[i].x;
     }
     if(!same){
-      plan=C.candyPlan(snap,data,'smart',false,reserve);
+      plan=C.candyPlan(snap,data,mode,false,reserve);
       prior=mons.map(({u,i,r,l,s,fav,w,x})=>({u,i,r,l,s,fav,w,x}));
       context=next;source=data;
     }
     return plan;
   };
 };
-C.candyPlan=(snap,data=D,mode='smart',now=false,reserve=0)=>{
+C.candyPlan=(snap,data=D,mode='red',now=false,reserve=0)=>{
+  if(mode!=='yellow'&&mode!=='smart')mode='red';
   const stock=Object.fromEntries(candyNames.map(key=>[key,candyCount(snap.items?.[key==='rare'?'rare-candy':'exp-candy-'+key])]));
   reserve=Math.min(stock.rare,candyCount(reserve));stock.rare-=reserve;
   const left={...stock},rows=[],promote=[],rules=C.candyRules(snap,data);
@@ -579,9 +583,10 @@ C.candyPlan=(snap,data=D,mode='smart',now=false,reserve=0)=>{
   const pool=[],full=[],passengers=[];
   for(const mon of snap.mons||[]){
     if(mon.w!=='box'||mon.r<0||mon.r>5)continue;
-    if(smart&&snap.team?.[0]===mon.u)continue;
+    if(snap.team?.[0]===mon.u)continue;
     if(smart&&mon.l<100&&team.has(mon.u)){if(passengers.length<5)passengers.push(mon);continue}
-    if(snap.partyOnly429)continue;
+    if(snap.partyOnly429&&(!team.has(mon.u)||mon.l>=100))continue;
+    if(mode==='red'&&mon.r<2)continue;
     const stats=data.bloc?.sp?.[mon.i]?.[0];
     const power=stats?stats.reduce((sum,value)=>sum+value,0):data.species?.statTotal?.[mon.i]||0;
     if(power<520&&!mon.fav&&!team.has(mon.u)&&!mon.r)continue;
@@ -590,7 +595,7 @@ C.candyPlan=(snap,data=D,mode='smart',now=false,reserve=0)=>{
     if(mon.l<100)pool.push({mon,priority});
   }
   const lines=smart?passengers.length&&rules?.cap===100?[]:reference429(stock,rules,pool.length):YELLOW.map((level,rank)=>mode==='red'?rank<2?null:RED[rank]:level);
-  const plan={lines,stock,left,rows,promote,rules,reserve,party:[]};
+  const plan={mode,lines,stock,left,rows,promote,rules,reserve,party:[]};
   if(!rules||!data.species?.sp||(!data.bloc?.sp&&!data.species.statTotal)){if(!lines.length)lines.push(...YELLOW);plan.blocked=true;return plan}
   full.sort((first,second)=>second.priority-first.priority);
   for(const {mon} of full.filter(entry=>entry.mon.r===4)){
@@ -613,13 +618,16 @@ C.candyPlan=(snap,data=D,mode='smart',now=false,reserve=0)=>{
       rows.push(row);
     }
   }
-  if(snap.partyOnly429||!candyNames.some(k=>left[k]))return plan;
+  if((smart&&snap.partyOnly429)||!candyNames.some(k=>left[k]))return plan;
   if(!now)for(const {mon,priority} of full.filter(entry=>entry.mon.r<4)){
     const twoSteps=mon.r===2;
     if(payGems(mon.i,twoSteps?12:9,{...gems},data))pool.push({mon:{...mon,r:4,l:5,x:0},priority:priority-(twoSteps?500:0),preRank:true,twoSteps});
   }
   const value=({mon,priority})=>priority+(mon.r===5?0:mon.r*120)-8*Math.max(0,lines[mon.r]-mon.l)+10000*Number(mon.l>=lines[mon.r])+2000*Number(mon.r===4);
-  pool.sort((first,second)=>value(second)-value(first)||first.mon.i-second.mon.i);
+  // A fixed-line party must consume the same bag in both the worker and panel.
+  const passenger=entry=>!entry.preRank&&team.has(entry.mon.u);
+  pool.sort((first,second)=>(smart?0:Number(passenger(second))-Number(passenger(first)))||
+    value(second)-value(first)||first.mon.i-second.mon.i);
   for(const {mon,preRank,twoSteps} of pool){
     const line=lines[mon.r];
     if(line==null||line===100||now&&mon.l<line)continue;
@@ -640,7 +648,14 @@ C.candyPlan=(snap,data=D,mode='smart',now=false,reserve=0)=>{
     if(!dose)continue;
     Object.assign(gems,budget);
     for(const key of candyNames)left[key]=available[key]-dose[key];
-    rows.push({uid:mon.u,id:mon.i,shiny:!!mon.s,rank:mon.r,start,ready:mon.l>=line,...dose,prep,before,pay,after:pay?{r:5,l:5,x:0}:null});
+    const row={uid:mon.u,id:mon.i,shiny:!!mon.s,rank:mon.r,start,ready:mon.l>=line,...dose,prep,before,pay,after:pay?{r:5,l:5,x:0}:null};
+    if(!smart&&!preRank&&team.has(mon.u)){
+      row.party=true;row.slot=snap.team.indexOf(mon.u);
+      const speeds=data.xp||D.xp;
+      row.rate=speeds?.rate_base?C.xpRate(rules.region,row.slot,snap.buddy===mon.u,speeds):0;
+      plan.party.push(row);
+    }
+    rows.push(row);
   }
   return plan;
 };
