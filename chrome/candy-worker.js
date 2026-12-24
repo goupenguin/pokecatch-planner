@@ -111,7 +111,9 @@ function candySummary224(results){
 // and receipts are still recreated for each independent run.
 let batch415=null;
 function batchKey415(x){
-  return JSON.stringify([x.day,x.type,x.seed,x.autoSwitch,x.chapter,x.unlocked,x.badges,
+  // Native candy only. Tower opponents use day/type/floor and both XP rates
+  // use currentRegion(unlocked). Keep chapter for the actual return to story.
+  return JSON.stringify([x.day,x.type,x.seed,x.autoSwitch,x.unlocked,x.badges,
     x.buddy,x.dexCaught,x.dexShiny,x.items,x.buffs,x.roam,x.giantContext]);
 }
 // A storage lookup and a worker message have different trust boundaries.

@@ -508,6 +508,7 @@ F.experiment414=(snap,team,day,type,n=12,prefix)=>{
   if(![12,32,256].includes(n)||!team?.length||team.length>6)throw Error('candy input');
   const mons=team.map(({u,i,l,r,s,taste,b})=>({u,i,l:Math.min(100,l),r,s,taste,b,x:0}));
   return {mode:'candy',day,type,native224:true,floors313:true,paired403:n,light224:n===12,deep224:n===256,
+    // Keep the real return chapter. Candy rewards use unlocked, as in replay404.
     mons,team:mons.map(m=>m.u),prefix404:prefix,seed:snap.seed,chapter:story.chapter||0,
     unlocked:story.unlocked||0,badges:story.badges||[],autoSwitch:snap.autoSwitch!==false,
     dexCaught:snap.dexCaught||[],dexShiny:snap.dexShiny||[],buddy:snap.buddy,items:{},wildN:0,buffs:{},roam:{at:{},caught:[]}};

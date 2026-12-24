@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "4.0.69",
-  "description": "减少界面空转，低电量和野闪优先让路，修复挂机常亮恢复",
+  "version": "4.0.70",
+  "description": "糖厂详情保留计算进度和首次点选，跨章节续算并保护较长复核",
   "permissions": [
     "alarms",
     "storage",
