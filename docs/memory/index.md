@@ -49,3 +49,9 @@
 - 反馈与进度见 [账本](../../REQUESTS.md) 和 [交接](../../HANDOVER.md)，按编号查询默认优先显示最新账本记录。
 - 机制见 [参考](../../AFK-REFERENCE.md) 与 [需求](../../REQUIREMENTS.md)。用 --kind 机制、需求、故障、测试、性能、源码、进度、验收 限定范围。故障与性能为关键词筛选。
 - --check 校验入口并刷新，--stats 查看本机累计输出量，--show 生成离线演示页。详见 [操作说明](usage.md)。
+
+## 三端更新和发布校验（4.0.31 起）
+
+- 照常构建并验收安装包，候选包在 side 分支单独提交一次 `[draft]`。随后运行 `node scripts/classic-build.cjs --pin`，核对该提交里的三份文件和已测安装包完全一致后再写入 `version.json` 的固定下载路径。补交清单和验收记录到 `[ready]`。不要把安装包换掉再沿用旧提交号。
+- 正式合并前后运行 `node scripts/verify-release.cjs --require-pin`。完整克隆会比较指向的提交内的文件，无历史的源代码副本仍可复核本地包及清单。发布后再用 `python scripts/check-downloads.py` 逐个检查固定地址。旧版 Firefox 仍查原来的 updates.json 和主线 XPI，浏览器使用 SHA-256 校验。新面板核对同一版的清单后给出固定地址。脚本管理器的两个自动更新地址继续跟随主线。
+- 运行版本取浏览器或已载入的脚本。解压版只重新载入已替换且版本更高的目录，脚本版在游戏页活动时检查。Firefox Nightly 的未签名包不保证浏览器自动安装。参见 [Firefox 更新](https://extensionworkshop.com/documentation/manage/updating-your-extension/)、[签名和分发](https://extensionworkshop.com/documentation/publish/signing-and-distribution-overview/)、[Chrome runtime](https://developer.chrome.com/docs/extensions/reference/api/runtime) 和 [脚本管理器元数据](https://www.tampermonkey.net/documentation.php#meta:updateURL)。
