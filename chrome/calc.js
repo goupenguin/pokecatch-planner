@@ -3042,13 +3042,15 @@ C.bossUps=(bid,plan,all,sh,rule={},n=SIMN)=>{const out=[];const team=plan.team;
   const add=(kind,m,txt,t,x={})=>{if(!C.teamLegal(t,rule))return;if(baseN>NS&&f2==null){const q=C.bossWin(bid,t,sh,NS,null,f1,2.5);if(q.cut||(q.win<base1.win-0.05&&q.dealt<base1.dealt*1.05))return}const r=C.bossWin(bid,t,sh,baseN,null,f2,2);if(r.cut)return;const pp=C.bossPower(bid,t,sh);const dw=r.win-base.win,dp=bp>0?(pp-bp)/bp:0,dd=base.dealt>0?r.dealt/base.dealt-1:0;
     // 只收真的更好的：胜率至少高 0.5 个点；或者两队都几乎赢不了时，平均多打掉首领至少 2% 的血
     if(dw>=0.005||(base.win<0.02&&r.win<0.02&&r.dealt-base.dealt>=0.02))out.push({kind,u:m.u,i:m.i,txt,w0:base.win,w1:r.win,p0:bp,p1:pp,dw,dp,dd,d0:base.dealt,d1:r.dealt,...x})};
+  // Eligibility against the original team is shared. Each replacement still
+  // checks its own legal team and runs the same simulations in seat order.
+  const pool=team.length?(plan.cand||[]).filter(c=>!team.some(y=>y.u===c.u)).slice(0,useEng?12:24):[];
   team.forEach((m,i)=>{const rep=x=>team.map((y,j)=>j===i?x:y);
     if(m.r<5&&m.l>=100)add('rank',m,`给 ${nm2(m.i)} 升到 ${m.r+1} 阶（升完回到 5 级，要再练回 100 级）`,rep({...m,_o:{...(m._o||{}),rank:m.r+1,level:100}}),{slot:i});
     if(m.l<100)add('level',m,`把 ${nm2(m.i)} 练到 100 级`,rep({...m,_o:{...(m._o||{}),level:100}}),{slot:i});
     const t=C.tasteOf(m);if(t&&t.left>0&&t.ratio>1.002&&(t.stat==='atk'||t.stat==='spa'))add('taste',m,tasteTxt(m,t),rep({...m,_o:{...(m._o||{}),taste:t.ratio}}),{slot:i});
     if(!m.s){const sm=all.find(x=>x.i===m.i&&x.s&&x.u!==m.u&&!team.some(y=>y.u===x.u));if(sm)add('shiny',sm,`把 ${nm2(m.i)} 换成你已有的异色`,rep(sm),{slot:i});
       else add('shinyWish',m,`要是能弄到一只同样等级阶数的异色 ${nm2(m.i)}`,rep({...m,s:1}),{slot:i,hypo:1})}
-    const pool=(plan.cand||[]).filter(c=>!team.some(y=>y.u===c.u)).slice(0,canEngSim(+bid)?12:24);
     for(const c of pool)add('swap',c,`换进 ${nm2(c.i)}，换下 ${nm2(m.i)}`,rep(c),{slot:i,out:m.i})});
   out.sort((a,b)=>(b.dw-a.dw)||((b.dd||0)-(a.dd||0))||(b.dp-a.dp));const seen=new Set(),res=[];for(const o of out){const k=o.kind+'|'+o.u;if(seen.has(k))continue;seen.add(k);res.push(o)}return res};
 const nm2=id=>(D.species&&D.species.sp[id]&&D.species.sp[id].n)||('#'+id);
