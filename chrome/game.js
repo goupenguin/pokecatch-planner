@@ -346,21 +346,29 @@ const onWin=(t,f,o)=>window.addEventListener(t,e=>{if(!dead())f(e)},o);
 // One visible tab drives the game. Never queue a background page indefinitely.
 function actionOwner(env){
   const key='pcp.actions.1';
-  let held=false,pending=false,release=null,away=false,next=0,failed=false;
+  let held=false,pending=false,release=null,away=false,next=0,failed=false,claim=null;
   const eligible=()=>!away&&!env.hidden()&&!env.paused()&&!env.dead();
   function drop(){
-    if(!held)return;
-    held=false;release?.();release=null;
+    if(!held&&!claim)return;
+    const notify=held;
+    claim=null;held=false;release?.();release=null;
     try{if(read()?.id===env.id)env.store().removeItem(key)}catch(_){}
-    env.notify(false);
+    if(notify)env.notify(false);
   }
-  function read(){return JSON.parse(env.store().getItem(key)||'null')}
+  let rawLease,lease;
+  function read(){
+    const raw=env.store().getItem(key);
+    if(raw!==rawLease){lease=JSON.parse(raw||'null');rawLease=raw}
+    return lease;
+  }
   // Both paths use the same short lease. An isolated extension context can
   // have Web Locks while the userscript in another window only has storage.
   function reserve(now){
     const last=read();
-    if(last&&last.id!==env.id&&Number.isFinite(last.end)&&last.end>now&&last.end<=now+15000)return false;
-    if(!last||last.id!==env.id||!Number.isFinite(last.end)||last.end>now+15000||last.end-now<6500){
+    const fresh=last&&Number.isFinite(last.end)&&last.end>now&&last.end<=now+15000;
+    // Losing a lease invalidates the running action even if no peer is left.
+    if((fresh&&last.id!==env.id)||(held&&!fresh))return false;
+    if(!fresh||last.end-now<6500){
       env.store().setItem(key,JSON.stringify({id:env.id,end:now+12500}));
       if(read()?.id!==env.id)return false;
     }
@@ -379,7 +387,22 @@ function actionOwner(env){
       return held;
     }
     try{
+      if(claim)return false;
       if(!reserve(now)){drop();return false}
+      if(!held&&env.defer){
+        // Without Web Locks both tabs may have read an empty slot. Wait a
+        // task and check the winning write before authorizing any action.
+        const ticket=claim={};
+        env.defer(()=>{
+          if(claim!==ticket)return;
+          try{
+            const last=read();
+            if(!eligible()||last?.id!==env.id||!(last.end>env.now()))return drop();
+            claim=null;held=true;env.notify(true);
+          }catch(_){failed=true;drop()}
+        });
+        return false;
+      }
       if(!held){held=true;env.notify(true)}
       return true;
     }catch(_){failed=true;drop();return false}
@@ -387,6 +410,7 @@ function actionOwner(env){
   return {tick,leave(){away=true;drop()},enter(){away=false;next=0;tick()},get blocked(){return !held&&eligible()},get failed(){return failed}};
 }
 const tabOwner=actionOwner({id:INST,locks:navigator.locks,store:()=>localStorage,now:()=>Date.now(),
+  defer:fn=>window.setTimeout(fn,0),
   dead,paused:()=>paused,hidden:()=>document.hidden,busy:()=>AUTO.who&&AUTO.until>Date.now(),
   notify:()=>window.dispatchEvent(new Event('pcp-owner'))});
 function refreshOwner(){tabOwner.tick();window.dispatchEvent(new Event('pcp-owner'))}
