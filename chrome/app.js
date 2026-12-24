@@ -255,6 +255,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b||b.disabled||b.getAttribute('aria-disabled')==='true')return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['4.0.55','同步官方 v0.6.32 圣诞皮卡丘（90125，电/冰双属性，无异色）种族值、招式表与第 25 天圣诞礼物数据，补充中文更新说明。'],
   ['4.0.54','推币简化落点评分，胡地石掉失回台时继续停投，跨轮先核实回币。补地下多队提醒和五档晶洞对账，修正孵蛋形态提示和培养等待计时。'],
   ['4.0.53','原生选队按可借名单比较并自动配队，核对保存后停下。推币默认追踪道具，按库存比例选预算，显示胡地普通和异色进化石进度。'],
   ['4.0.52','手机自动模式错开空闲模拟，收起、隐藏和换页时减少无用计算。复用大箱子和图鉴，首领只生成当前需要的任务。首领当前六格与存档一致时也显示确认。'],
@@ -6508,18 +6509,20 @@ function dexForms(exact){
   if(!exact)for(const m of SNAP.mons||[])(m.s?shiny:normal).add(+m.i);
   const types=[['两色都缺',0],['缺异色',1],['缺普通',2],['两色齐全',3]];
   const groups=types.map(()=>[]),unavailable=[];
-  let single='',missingSingle=false;
+  const singles=[];let missingSingle=false;
   for(const id of ids){
     const state=Number(normal.has(id))+2*Number(shiny.has(id));
     if(!state&&available.size&&!available.has(id))unavailable.push(id);
-    else if(id===90225){
-      missingSingle=!normal.has(id);
-      single=`<p>${esc(nm(id))} · 仅普通色 · ${missingSingle?'未持有':'已持有'}</p>`;
+    else if(id===90125||id===90225){
+      const miss=!normal.has(id);
+      if(miss)missingSingle=true;
+      singles.push(`<p>${esc(nm(id))} · 仅普通色 · ${miss?'未持有':'已持有'}</p>`);
     }
     else groups[state].push(id);
   }
+  const single=singles.join('');
   const list=(label,items)=>items.length?`<details><summary>${label} · ${items.length}</summary><p>${items.map(i=>items===unavailable||items===groups[3]?esc(nm(i)):`<button type="button" class="chip" data-form-how="${i}">${esc(nm(i))} ›</button>`).join(' ')}</p><div class="form-help"></div></details>`:'';
-  const total=ids.length-unavailable.length-Number(!!single);
+  const total=ids.length-unavailable.length-singles.length;
   const complete=groups[3].length>0&&groups[3].length===total&&!missingSingle&&available.size>0;
   return `<details class="card${complete?' done441':''}" data-fold="${complete?'done441-forms':'form-dex'}"><summary>${complete?'已完成 · ':''}特殊形态 · 两色齐全 ${groups[3].length} / ${total}</summary>
     ${types.map(([t,k])=>list(t,groups[k])).join('')}${single}${list('未列入可得清单',unavailable)}
