@@ -538,12 +538,16 @@ self.onmessage=async event=>{
     if(push426)pageSave.push426={at:push426.at,balls:push426.balls,paid:push426.paid,won:push426.won,items:push426.items};
     // The game appends monotonically numbered shots and removes landed ones.
     // No paid queue left iff every outstanding paid ball has a shot record.
-    const shots218=D0.casino?.fly;
+    const shots218=D0.casino?.fly,stash486=D0.link?.stash?.balls;
+    const hand486=key=>Math.max(0,(D0.casino?.[key]||0)-Math.max(0,Math.round(+stash486?.[key]||0)));
+    const paid486=hand486('balls'),free486=hand486('free');
     if(Array.isArray(shots218)&&shots218.length>0&&shots218.length<=109&&
-       D0.casino.balls===shots218.length&&(D0.casino.free??0)===0&&
-       shots218.every((x,i)=>Number.isSafeInteger(x?.n)&&x.n>(i?shots218[i-1].n:0)&&!x.f))
+       paid486===shots218.length&&!free486&&!snapshot.casino?.invalidFly&&
+       shots218.every(x=>!x.f))
       pageSave.airborne218=shots218.length;
-    pageSave.flying166=!!(D0.casino?.balls||D0.casino?.free||D0.casino?.fly?.length);
+    pageSave.flying166=!!(paid486||free486||shots218?.length||snapshot.casino?.invalidFly);
+    if(pageSave.flying166&&!snapshot.casino?.invalidFly&&Number.isSafeInteger(paid486)&&Number.isSafeInteger(free486))
+      pageSave.hand486=paid486+free486;
     pageSave.casinoCount=D0.casino?.push?.mc||0;
     // Keep actual loot in the worker. Only send the first eight fossils per active bay.
     const trips=[];
