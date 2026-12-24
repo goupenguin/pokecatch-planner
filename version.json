@@ -1,11 +1,10 @@
 {
-  "version": "4.0.41",
-  "summary": "喂糖可切红线和黄线，默认红线省糖。减少重复计算。备份绑定查重，双页推币互斥，地下详情新增升档率和剩余石板。",
-  "sha256": "1b889029addec672617957fca880082ecd411f593648b01838a5e9dd5ed55e6c",
-  "firefoxSha256": "a2b41e8095417be14b84153582d75b5de46fb1b5170b4d03e45d9924cf0d160a",
-  "userscriptSha256": "cd04e90a86016766944479ef3c50467a3f78160db59d56032691765746395c08",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/c0fe3f2aa3ef9523e9e410f02f9bb0a267afd89e/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/c0fe3f2aa3ef9523e9e410f02f9bb0a267afd89e/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/c0fe3f2aa3ef9523e9e410f02f9bb0a267afd89e/pcplanner.user.js",
-  "revision": "c0fe3f2aa3ef9523e9e410f02f9bb0a267afd89e"
+  "version": "4.0.42",
+  "summary": "合并重复统计，减少超级石页计算和界面重绘。保留红黄喂糖，移除旧绿线计算。",
+  "sha256": "8de6abdea13da1d67200a58f8105cb3c4710f6dca6f8697759baf858c851a774",
+  "firefoxSha256": "7a2463fc9cc649ea8c651f2d500a67e23f5033dfe496b4e647b17f26f7bb6531",
+  "userscriptSha256": "2a487251ce8c58571575ed1ad49f4ca0a1c4df974f8f55848309a849fa67fa28",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
