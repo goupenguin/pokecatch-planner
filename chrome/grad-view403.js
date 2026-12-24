@@ -18,9 +18,9 @@ function hash(text){
   for(let i=0;i<text.length;i++){a=Math.imul(a^text.charCodeAt(i),16777619);b=Math.imul(b,33)^text.charCodeAt(i)}
   return (a>>>0).toString(36)+'-'+(b>>>0).toString(36);
 }
-function signature(job){
+function signature(job,selected){
   const {snap:s,kind:k,day,arg,taste,used,left,held}=job;
-  return hash(JSON.stringify([k==='bloc'?'moves453':'g481.1',!!job.includeFuture,G.PCP.eventSignature(s,k),k,day,arg,taste,used,left,held,s.eventTeams?.[k],
+  return hash(JSON.stringify([k==='bloc'?'moves453':'g481.1',!!job.includeFuture,G.PCP.eventSignature(s,k,selected),k,day,arg,taste,used,left,held,selected===undefined?s.eventTeams?.[k]:selected,
     k==='candy'?s.candy?.last?.at:[s.bloc?.last?.at,s.bloc?.last?.team],s.story?.badges,s.story?.unlocked,s.under?.slots?.map(x=>x.mons),s.mons.filter(m=>m.td||m.protected).map(m=>[m.u,m.td,!!m.protected])]));
 }
 // The published ranking compares completed builds. Inventory must never decide the result.
@@ -836,7 +836,7 @@ function proof416(j,r,trialCount=0){
   if(j.kind==='candy'){
     const check=PCF.replay404(j.snap,r.team,j.day,j.arg,trialCount);
     if(!check||!r.floors||!r.receipts)return;
-    Object.assign(proof,{key414:check.key,floors:r.floors,receipts:r.receipts});
+    Object.assign(proof,{key414:check.key,floors:r.floors,receipts:r.receipts,before495:j.snap.eventTeams?.candy??null});
   }
   if(PCP.checkedTeam403(j.snap,j.kind,j.arg,j.taste,proof))return {['pcpChecked403_'+j.kind]:proof};
 }
@@ -981,6 +981,22 @@ function fromPlan416(job,plans){
     (job.kind==='candy'?prior.type===job.arg:prior.taste===job.taste&&prior.attempt===job.used+1))job.team=prior.team;
   return job;
 }
+function entry495(job,key,res,exact){
+  const row={key,res,exact};
+  if(job.kind==='candy'&&exact?.n>=12)row.before495=job.snap.eventTeams?.candy??null;
+  return row;
+}
+function savedCard495(job,entry,key){
+  if(!entry||entry.res?.kind!==job.kind)return false;
+  if(entry.key===key)return true;
+  const row=entry.exact?.rows?.[0];
+  if(job.kind!=='candy'||entry.before495===undefined||!Array.isArray(row?.team)||
+     !PCP.savedCandy495?.(job.snap,row.team.map(m=>m?.u)))return false;
+  // Restore only the seed team in the old key. Picks, day, mode, owner and
+  // roster must still match, including details not used for native selection.
+  return entry.key===signature(job,entry.before495)+key.slice(key.indexOf('|'))&&
+    !!proof416(job,row,entry.exact.n);
+}
 function slot416(job,keys=[]){
   return 'pcpGraduate403_'+job.kind+(job.includeFuture?'_all':'')+(keys.length?'_combo':'');
 }
@@ -992,7 +1008,7 @@ async function precompute416(job,{preparedSig,plans,store,makeWorker,url,signal,
   const proofKey='pcpChecked403_'+job.kind;
   const data=await store.get(bloc?[slot,name,proofKey]:[slot,proofKey]),saved=data?.[slot];
   if(!valid())return false;
-  const hit=saved?.key===key&&saved.res?.kind===job.kind?saved:null;
+  const hit=savedCard495(job,saved,key)?saved:null;
   const row=bloc?hit?.res.now:hit?.exact?.rows?.[0];
   if(row?.team?.length&&!PCP.checkedTeam403(job.snap,job.kind,job.arg,job.taste,data?.[proofKey])){
     const patch=proof416(job,row,hit.exact?.n||0);
@@ -1039,7 +1055,7 @@ async function precompute416(job,{preparedSig,plans,store,makeWorker,url,signal,
   if(!valid())return false;
   const proof=proof416(job,exact?.rows?.[0]||res.now,exact?.n||0);
   if(!proof&&res.now)return false;
-  await store.set({[slot]:{key,res,exact},...proof,...extra});
+  await store.set({[slot]:entry495(job,key,res,exact),...proof,...extra});
   if(!bloc&&resume)resume.candy=null;
   return true;
 }
@@ -1308,7 +1324,7 @@ function controller(makeWorker,url,name,portrait){
   }
   function memo(){
     if(!latest)return;
-    const entry={key:storedKey,res:latest,exact};
+    const entry=entry495(context,storedKey,latest,exact);
     if(cache.size>=6)cache.delete(cache.keys().next().value);
     cache.set(storedKey,entry);
     if(!reserve450&&!pending448&&PCP.ugOwner(context.snap))save({[storedSlot]:entry});
@@ -1347,7 +1363,7 @@ function controller(makeWorker,url,name,portrait){
       }catch{}
       if(!current(id))await attached493(id);
       if(!current(id))return;
-      if(hit?.key===storedKey&&hit?.res?.kind===job.kind){
+      if(savedCard495(job,hit,storedKey)){
         latest=hit.res;exact=hit.exact;depth=Math.max(depth,exact?.n||0);hadCache=true;el.dataset.cache476='1';paint();
         if(job.kind==='bloc')writeProof(latest.now);
         else if(exact?.n>=12)writeProof(exact.rows[0],exact.n,known);
@@ -1487,6 +1503,13 @@ function controller(makeWorker,url,name,portrait){
     // never remount a live comparison or reset the active progress indicator.
     fromPlan416(job,plans);
     if(el===node&&node.isConnected)reattach493();
+    if(el===node&&activeKey!==key&&job.kind==='candy'&&context?.kind==='candy'&&
+       !worker&&!pending448&&!reserve450&&exact?.n>=12&&storedKey.startsWith(activeKey+'|')){
+      const next=key+storedKey.slice(activeKey.length);
+      if(savedCard495(job,entry495(context,storedKey,latest,exact),next)){
+        activeKey=key;storedKey=next;
+      }
+    }
     if(activeKey===key&&el===node){
       if(pending448||reserve450)thaw450(node);
       context=job;summary=head;updateClock435(node,job.snap);return;
