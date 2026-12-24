@@ -415,7 +415,8 @@ async function runEvtInline(kind,arg,snap,pace,deadline=Date.now()+28000,taste="
   await calcData();
   const SH=PCC.shinyCtx(snap),shb=x=>SH.bonus(x)||0,t0=Date.now();
   const today=PCF.today(),attempt=snap.bloc?.played===today?Math.min(2,(snap.bloc.runs??1)+1):1;
-  const box=kind==='bloc'&&PCB.pool?PCB.pool(snap.mons):snap.mons.filter(PCF.available141);
+  const roster=kind==='candy'?PCF.candyPool494(snap):snap.mons;
+  const box=kind==='bloc'&&PCB.pool?PCB.pool(roster):roster.filter(PCF.available141);
   const maxDex=kind==='candy'?((PCF.maxDexFromSnap&&PCF.maxDexFromSnap(snap))||721):721;
   let res;
   if(kind==='candy'){
@@ -430,7 +431,7 @@ async function runEvtInline(kind,arg,snap,pace,deadline=Date.now()+28000,taste="
     res={kind,bid:+arg,taste,attempt,team:r.team.map(x=>x.u),step:PCB.stepName(r.res.medStep,taste),dmg:r.res.dmg,got:r.res.got,rb:r.res.rb,dur:r.res.dur,tastes:{}};
     for(const k of [taste]){const s=r.res;if(s)res.tastes[k]={step:PCB.stepName(s.medStep,k),got:s.got,rb:s.rb,dur:s.dur,dmg:s.dmg}}
   }
-  const all=PCF.returning453(snap.mons,box);
+  const all=PCF.returning453(roster,box);
   if(all){
     if(kind==='candy'){const ideal=PCF.best(all,arg,shb,{maxDex,deadline,today:PCF.today(),last:snap.candy?.last});if(ideal&&ideal.payout.mean>res.payout.mean&&ideal.team.some(u=>!box.some(mon=>String(mon.u)===String(u))))res.full={team:ideal.team,avg:ideal.avg}}
     else{const ideal=PCB.best(+arg,taste,all,shb,{days:4,cand:14,deadline,today,attempt});if(ideal&&ideal.team.some(u=>!box.some(mon=>String(mon.u)===String(u))))res.full={team:ideal.team.map(x=>x.u),step:PCB.stepName(ideal.res.medStep,taste)}}
@@ -501,8 +502,13 @@ function verify314(key,entry,snap,tab){
     if(active314===job)active314=null;
   }
   function valid(s){return s&&!s.candy?.run&&PCP.eventSignature(s,'candy')===signature&&day===PCP.ugDate()}
+  let live=snap;
   function changed(c,area){
-    if(area==='local'&&c.pcpSnap&&!valid(c.pcpSnap.newValue))stop();
+    if(area!=='local'||!(c.pcpSnap||c.pcpRaidRelease106||c.pcpEvtDay))return;
+    const latest=c.pcpSnap?c.pcpSnap.newValue:live;
+    const token=c.pcpRaidRelease106?c.pcpRaidRelease106.newValue:live?.release106;
+    live=candySnapshot494(latest,token,c.pcpEvtDay?.newValue,type);
+    if(!valid(live))stop();
   }
   BG_WORKERS.add(interrupt);B.storage.onChanged.addListener(changed);
   async function finish(ok){
@@ -510,7 +516,7 @@ function verify314(key,entry,snap,tab){
     job.ended=true;clearTimeout(timer);w?.terminate();
     if(pendingDisplay462!==undefined){try{progress(pendingDisplay462,true)}catch{}}
     try{
-      const {pcpEvtPlan:cache,pcpSnap:s}=await P(['pcpEvtPlan','pcpSnap']);
+      const {pcpEvtPlan:cache,pcpSnap:s}=await readCandy494(type);
       if(job!==active314||(ok&&BG_PAUSED)||!valid(s)||cache?.['last|candy|'+type]?.key!==key||
          cache[key]?.at!==entry.at||!cache[key]?.res?.pending314)return;
       const result=ok?PCF.final314(base,rows):{...base,pending314:false,failed314:true};
@@ -571,14 +577,28 @@ function verify314(key,entry,snap,tab){
     run();
   })().catch(fail);
 }
+// The release control is stored separately. Removing it restores the
+// reservation even if the last published snapshot still contains the token.
+function candySnapshot494(s,release,info,type){
+  if(!s)return null;
+  const day=PCP.ugDate(),seen=info?.candy;
+  if(type&&((seen?.day===day&&seen.type&&seen.type!==type)||
+    (s.program8?.day===day&&s.program8.candy&&s.program8.candy!==type)))return null;
+  const token=release||'';
+  return s.release106===token?s:{...s,release106:token};
+}
+async function readCandy494(type){
+  const o=await P(['pcpSnap','pcpEvtPlan','pcpEvtDay','pcpRaidRelease106']);
+  return {...o,pcpSnap:candySnapshot494(o.pcpSnap,o.pcpRaidRelease106,o.pcpEvtDay,type)};
+}
 async function applyDeep314(m){
   if(!await bgActive()||m.day!==PCP.ugDate()||!Array.isArray(m.rows)||!m.rows.length||m.rows.length>16)return false;
   await calcData();
-  const {pcpSnap:s,pcpEvtPlan:cache}=await P(['pcpSnap','pcpEvtPlan']);
+  const {pcpSnap:s,pcpEvtPlan:cache}=await readCandy494(m.type);
   const key=cache?.['last|candy|'+m.type]?.key,entry=cache?.[key],res=entry?.res;
   if(BG_PAUSED||!s||s.candy?.run||!res?.trials314||res.type!==m.type||m.key!==key||
      res.eventSignature!==m.signature||m.signature!==PCP.eventSignature(s,'candy'))return false;
-  const by=new Map(s.mons.filter(PCF.available141).map(x=>[String(x.u),x]));
+  const by=new Map(PCF.candyPool494(s).filter(PCF.available141).map(x=>[String(x.u),x]));
   const rows=[];
   for(const row of m.rows){
     const team=row.team.map(u=>by.get(String(u)));
@@ -598,8 +618,9 @@ B.runtime.onMessage.addListener((m,s,send)=>{
   if(m?.pcp==='stop-tab-simulations'&&Number.isInteger(active314?.tab)&&active314.tab===s.tab?.id)active314.stop();
   if(m?.pcp==='retry315'&&s.id===B.runtime.id){
     (async()=>{
-      const {pcpSnap:snap,pcpEvtPlan:cache}=await P(['pcpSnap','pcpEvtPlan']);
-      const row=cache?.[m.key],r=row?.res;
+      const o=await readCandy494(),cache=o.pcpEvtPlan,row=cache?.[m.key],r=row?.res;
+      const snap=candySnapshot494(o.pcpSnap,o.pcpRaidRelease106,o.pcpEvtDay,r?.type);
+      if(!snap)return;
       if(active314?.key===m.key||!r||!(r.failed314||r.pending314)||row.at!==m.at||snap?.candy?.run||
          cache['last|candy|'+r.type]?.key!==m.key||r.eventSignature!==PCP.eventSignature(snap,'candy')||!await bgActive())return;
       const entry={at:Date.now(),res:{...r,failed314:false,pending314:true}};
@@ -613,8 +634,9 @@ B.runtime.onMessage.addListener((m,s,send)=>{
   }
   if(m?.pcp==='resume314'&&s.id===B.runtime.id&&m.key!==active314?.key){
     (async()=>{
-      const {pcpSnap:snap,pcpEvtPlan:cache}=await P(['pcpSnap','pcpEvtPlan']);
-      const entry=cache?.[m.key];
+      const o=await readCandy494(),cache=o.pcpEvtPlan,entry=cache?.[m.key];
+      const snap=candySnapshot494(o.pcpSnap,o.pcpRaidRelease106,o.pcpEvtDay,entry?.res?.type);
+      if(!snap)return;
       if(entry?.res?.pending314&&!snap?.candy?.run&&await bgActive()&&m.key!==active314?.key&&
          cache?.['last|candy|'+entry.res.type]?.key===m.key&&entry.res.eventSignature===PCP.eventSignature(snap,'candy'))
         verify314(m.key,entry,snap,s.tab?.id);
@@ -622,7 +644,8 @@ B.runtime.onMessage.addListener((m,s,send)=>{
   }
   if(m?.pcp==='deepVerify313'&&s.id===B.runtime.id){
     (async()=>{
-      const {pcpSnap:snap,pcpEvtPlan:cache}=await P(['pcpSnap','pcpEvtPlan']);
+      const {pcpSnap:snap,pcpEvtPlan:cache}=await readCandy494(m.type);
+      if(!snap)return;
       const key=cache?.['last|candy|'+m.type]?.key,entry=cache?.[key],r=entry?.res;
       if(!r||snap?.candy?.run||r.eventSignature!==PCP.eventSignature(snap,'candy')||!await bgActive())return;
       if(r.trials314>=32&&!r.pending314||active314?.key===key&&active314.trials>=32)return;
@@ -636,7 +659,11 @@ B.runtime.onMessage.addListener((m,s,send)=>{
 async function evtPlan(m,req){if(!await bgActive())return {err:'paused'};const rev=BG_REV;
   const kind=m.kind==='bloc'?'bloc':m.kind==='tower'?'tower':'candy';
   if(kind!=='tower'&&(typeof PCF==='undefined'||typeof PCB==='undefined'||typeof PCC==='undefined'))return {err:'nocalc'};
-  const o=await P(kind==='tower'?['pcpSnap','pcpEvtPlan','pcpTower418']:['pcpSnap','pcpEvtPlan','pcpEvtDay']);if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};const snap=o.pcpSnap;if(!snap||!Array.isArray(snap.mons))return {err:'nosnap'};
+  const type494=m.preview314?null:m.type;
+  const o=kind==='candy'?await readCandy494(type494):
+    await P(kind==='tower'?['pcpSnap','pcpEvtPlan','pcpTower418']:['pcpSnap','pcpEvtPlan','pcpEvtDay']);
+  if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};
+  const snap=o.pcpSnap;if(!snap||!Array.isArray(snap.mons))return {err:'nosnap'};
   const arg=kind==='bloc'?String(+m.bid||''):kind==='tower'?((m.week&&/^\d{4}-\d{2}-\d{2}$/.test(m.week))?m.week:towerWeekKey(snap.lastTick||Date.now())):String(m.type||'');
   if(kind==='candy'&&(!arg||!PCF.TYPES.includes(arg)))return {err:'noarg'};
   if(kind==='bloc'&&!arg)return {err:'noarg'};
@@ -652,6 +679,8 @@ async function evtPlan(m,req){if(!await bgActive())return {err:'paused'};const r
     if(res?.samples===11)return {ok:1,cached:1,key,res};
     if(C0[key])m={...m,force:true};
   }
+  const held=kind==='candy'?PCP.raidGuard106(snap).held:undefined;
+  if(held?.length&&C0[key]?.res?.team?.some(u=>held.includes(String(u))))delete C0[key];
   const live314=kind==='candy'&&!m.preview314&&snap.seed&&!snap.candy?.run&&(typeof Worker==='function'||Number.isInteger(req?.tab)&&B.tabs?.connect);
   if(live314&&C0[key]?.res?.pending314&&active314?.key===key){
     return {ok:1,cached:1,key,res:C0[key].res,at:C0[key].at};
@@ -683,13 +712,15 @@ async function evtPlan(m,req){if(!await bgActive())return {err:'paused'};const r
       const finish=(err,value,drop)=>{if(done)return;done=true;BG_WORKERS.delete(cancel);if(req?.cancelWorker===cancel)req.cancelWorker=null;clearTimeout(timer);if(w){w.onmessage=null;w.onerror=null}if(drop)BG_W_EVT.drop();else BG_W_EVT.arm();err?reject(err):resolve(value)};
       w.onerror=w.onmessageerror=e=>finish(new Error(e.message||'Worker failed'),null,true);
       w.onmessage=e=>{const x=e.data||{};if(x.t==='progress'&&(kind==='candy'||kind==='tower'))B.storage.local.set({pcpCandyProgress:{kind,type:arg,label:x.label}});if(x.t==='done')finish(null,x.res,false);else if(x.t==='fail')finish(new Error(x.err||'Worker failed'),null,true)};
-      w.postMessage({t:'run',base:B.runtime.getURL('data/'),kind,arg,snap,taste,pace:m.pace,deadline:req?.deadline})});
+      w.postMessage({t:'run',base:B.runtime.getURL('data/'),kind,arg,snap,held,taste,pace:m.pace,deadline:req?.deadline})});
     }catch(workerErr){
       if(kind!=='tower')throw workerErr;
       res=await runEvtInline(kind,arg,snap,m.pace,req?.deadline,taste);
     }
     if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};
-    const o2=await P(['pcpEvtPlan','pcpSnap']);if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};
+    const o2=kind==='candy'?await readCandy494(type494):await P(['pcpEvtPlan','pcpSnap']);
+    if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};
+    if(held?.length&&res?.team?.some(u=>held.includes(String(u))))return {err:'reserved'};
     if(!o2.pcpSnap||PCP.ugOwner(o2.pcpSnap)!==PCP.ugOwner(snap))return {err:'owner'};
     if(signature&&signature!==PCP.eventSignature(o2.pcpSnap,kind))return {err:'stage-changed'};
     if(kind==='tower'&&PCT.signature(snap)!==PCT.signature(o2.pcpSnap))return {err:'stage-changed'};
