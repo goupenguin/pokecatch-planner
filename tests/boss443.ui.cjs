@@ -3,7 +3,7 @@
 // PCP_PLAYWRIGHT may point to an installed playwright package. Same dependencies on both sides.
 const fs=require('node:fs'),assert=require('node:assert/strict'),{execFileSync}=require('node:child_process');
 const play=require(process.env.PCP_PLAYWRIGHT||'playwright');
-const baseline=execFileSync('git',['show','f56c025:chrome/app.js'],{encoding:'utf8',maxBuffer:16000000});
+const baseline=execFileSync('git',['show','bc8b4241c5209b03e24688922ecf5aba0a17fe33:chrome/app.js'],{encoding:'utf8',maxBuffer:16000000});
 function probe(){
   TAB='bosses';BOPEN='';
   const snap=PCP.slim({trainer:{id:22,since:11},mons:Array.from({length:60},(_,i)=>({id:i+1,uid:i+2,level:100,rank:5})),

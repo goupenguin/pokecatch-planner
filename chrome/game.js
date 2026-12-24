@@ -12246,7 +12246,8 @@ const now=Date.now();
       clearTeamNative();return;
     }
     const targets=new Map(saveLv.list.map(m=>[String(m.uid),m]));
-    const missing=new Set(ids.filter(id=>id&&!targets.has(id)));
+    // Only passenger slots have an ETA. A capped leader can be at the very end of the box.
+    const missing=new Set(ids.filter((id,i)=>i>0&&id&&!targets.has(id)));
     const capped=new Map();
     if(missing.size)for(const m of saveSnapshot.mons||[]){
       const uid=String(m.u);
