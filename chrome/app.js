@@ -522,7 +522,7 @@ function ugCare302(m,s){
   if(m.l<100)todo.push(m.l+'→100级');
   if(m.r<5)todo.push(m.r+'→5阶');
   const v=PCP.careStatus95(m,s,D,null,careGoal);
-  if(!v.minus){
+  if(!v.minus&&!v.full){
     const route=C.tasteRoute(m,s.seed,D.live.key,v.goal.plus,v.goal.minus);
     todo.push(route?.first?'🌈 彩虹 ×'+route.first.n:!m.taste?.h?'🌈 彩虹揭晓口味':'🌈 调口味 · 数量待核对');
   }else if(!v.full){
@@ -1082,7 +1082,7 @@ function lineup95(expanded=false){
   const stats=D.taste.rules.stats;
   const rows=team.map(m=>{
     const plan=PCP.plan98(m),v=PCP.careStatus95(m,SNAP,D,plan,careGoal);
-    const flavor=v.full?'彩虹 ✓ 主攻已满':v.flavor?'彩虹 ✓':v.minus?'补'+stats[v.goal.plus]:('目标 +'+stats[v.goal.plus]+' −'+stats[v.goal.minus]);
+    const flavor=v.full?'主攻已满 · 保留口味':v.flavor?'彩虹 ✓':v.minus?'补'+stats[v.goal.plus]:('目标 +'+stats[v.goal.plus]+' −'+stats[v.goal.minus]);
     const moves=v.clean?'技能 ✓':!v.known?'技能未评估':v.left?'待调 '+v.left+' 招':'技能有变化';
     return {v,html:'<div style="padding:5px 0;border-top:1px solid #ffffff1c"><b>'+esc(nm(m.i))+'</b> · '+flavor+' · '+moves+(v.known?'<br><small>技能方案 · '+esc(plan.boss)+'</small>':'')+'</div>'};
   });
