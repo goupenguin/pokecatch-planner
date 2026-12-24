@@ -66,17 +66,42 @@ test('same group retains pity on transfer, score includes one measured trip',()=
 
 test('spot checks count other maps but never consume wild counters',()=>{
   const mega={n:{[spot]:700},nd:{[spot]:220},q:{[spot]:101},qd:{[spot]:34},qb:{[spot]:70}};
+  let survive=1,tail=0;
+  for(let dry=34;dry<=231;dry++){
+    survive*=1-Math.min(1,.01+(dry-33)*.005);
+    tail+=survive;
+  }
   for(let i=0;i<=15;i++){
     const s={...base,mega,battles:70+i,story:{...base.story,chapter:i===15?4:83}};
     const check=PCP.stoneCheck(L,spot,s),plan=PCP.spotForecast2111(L,spot,s,check,null,4);
     assert.equal(check.left,15-i);
     assert.equal(plan.dry,34);
     assert.equal(plan.rate,.015);
-    close(plan.remaining%15,(PCP.spotForecast2111(L,spot,s,{...check,left:0},null,4).remaining+15-i)%15);
+    close(plan.remaining,15-i+15*tail);
   }
   const pending={...base,mega:{...mega,wait:{[spot]:0}}};
   const check=PCP.stoneCheck(L,spot,pending);
   assert(check.waiting);
   assert.equal(PCP.spotForecast2111(L,spot,pending,check,null,4).battles,0);
   assert.equal(PCP.predictSpot(()=>0,spot,.01,101,pending.mega,.1),null);
+  assert.equal(PCP.predictSpot(()=>0,spot,.01,101,{...mega,spot:{key:spot,shiny:true}},.1),null);
+});
+
+test('return after exactly 15 battles, stop on team or trainer change',()=>{
+  const job={key:spot,home:4,id:1,since:10},s={...base,trainer:{id:1,since:10},
+    mega:{qb:{[spot]:70},q:{[spot]:8}},stats:{battles:70},adv:{chapter:4,unlocked:101}};
+  const trip=(save=s)=>PCP.spotTrip(L,job,save,{ok:true});
+  assert.equal(trip().to,83);
+  s.adv.chapter=83;
+  s.stats.battles=84;
+  assert.equal(trip().to,undefined);
+  assert(trip({...s,team:[]}).stop);
+  assert(trip({...s,trainer:{id:2,since:10}}).stop);
+  s.stats.battles=85;
+  assert.equal(trip().to,4);
+  s.adv.chapter=4;
+  job.returned=8;
+  assert(trip().stop);
+  s.mega.wait={[spot]:0};
+  assert.equal(trip().stay,true);
 });
