@@ -855,7 +855,7 @@ async function replay416(job,r,n,options){
   try{return await batch453(job,r,n,options,laneWorker)}
   finally{for(const pending of workers)pending?.then(w=>w.terminate(),()=>{})}
 }
-async function batch453(job,r,n,{store,signal,progress,valid,onCurrent,trialTeams,refine448=false,joint453=false},laneWorker){
+async function batch453(job,r,n,{store,signal,progress,valid,attached,onCurrent,trialTeams,refine448=false,joint453=false},laneWorker){
   const nav=G.navigator;
   let battery=progress&&G.__pcpHealthInput220?.(Date.now())?.battery;
   // The planner iframe doesn't own the HUD. Resolve its battery in parallel
@@ -879,6 +879,7 @@ async function batch453(job,r,n,{store,signal,progress,valid,onCurrent,trialTeam
     }catch{}
   }
   const check=()=>{if(signal.aborted||!valid())throw Error('模拟已停止')};
+  if(attached&&!valid())await attached();
   check();
   let done=0,nextIndex=0,remaining=0,controls=plan.before.size,started=false;
   const queue=[],training=[];
@@ -914,6 +915,7 @@ async function batch453(job,r,n,{store,signal,progress,valid,onCurrent,trialTeam
     const fail=()=>rejectLane?.(Error('模拟中断，已保留算完的部分。'));
     let rejectLane;
     try{
+      if(attached&&!valid())await attached();
       check();
       await new Promise((resolve,reject)=>{
         rejectLane=reject;
@@ -925,8 +927,9 @@ async function batch453(job,r,n,{store,signal,progress,valid,onCurrent,trialTeam
           if(nextIndex>=queue.length||id>=lanes440(n,remaining,!!progress,battery,nav?.hardwareConcurrency))return end();
           const index=queue[nextIndex++],cp=checkpoints[index];
           let prefix=cp?.count||0;
-          w.onmessage=({data})=>{
+          w.onmessage=async({data})=>{
             try{
+              if(attached&&!valid())await attached();
               check();
               if(data.partial){
                 const size=data.floors?.length;
@@ -957,14 +960,14 @@ async function batch453(job,r,n,{store,signal,progress,valid,onCurrent,trialTeam
   if(refine448&&!trialTeams&&(n===12||n===32)){
     // Compare all legal swaps of owned targets on the quick pass. Models wait for 32.
     const extra=plan.refine448(n===12);
-    if(extra.length)await batch453(job,null,n,{store,signal,progress:progress&&((i,m,a)=>progress(i,m,a,'逐位核对')),valid,trialTeams:extra},laneWorker);
+    if(extra.length)await batch453(job,null,n,{store,signal,progress:progress&&((i,m,a)=>progress(i,m,a,'逐位核对')),valid,attached,trialTeams:extra},laneWorker);
     check();
   }
   let focus453;
   if(joint453&&!trialTeams){
     const combo=plan.joint453();
     focus453=combo.focus453;
-    if(combo.extra.length)await batch453(job,null,n,{store,signal,progress:progress&&((i,m,a)=>progress(i,m,a,'核对合练')),valid,trialTeams:combo.extra},laneWorker);
+    if(combo.extra.length)await batch453(job,null,n,{store,signal,progress:progress&&((i,m,a)=>progress(i,m,a,'核对合练')),valid,attached,trialTeams:combo.extra},laneWorker);
     check();
   }
   const result=plan.finish();
@@ -1049,10 +1052,23 @@ function controller(makeWorker,url,name,portrait){
   // calculation. Never relax the event, storage or auto-selection signature.
   function reserveOnly450(job){
     const old=context.snap.mons,next=job.snap.mons;
-    if(!old||!next||old.length!==next.length)return false;
-    const used=new Set([...(context.snap.eventTeams?.candy||[]),...exact.rows[0].team.map(m=>m.u)].map(String));
-    let changes=0;
-    const normalized=next.map((m,i)=>{
+    if(!old||!next||next.length<old.length)return false;
+    const used=new Set([...(context.snap.eventTeams?.candy||[]),...(context.team||[]),
+      ...(exact?.rows?.[0]?.team||latest?.now?.team||[]).map(m=>m.u)].map(String));
+    // Isolate only newly appended low-level duplicates. A new dex entry,
+    // different position, rank, held member or roster order still invalidates.
+    if(next.length>old.length){
+      const known=new Set(old.filter(m=>!m.s&&!m.link89).map(m=>m.i));
+      const seen=new Set(old.map(m=>String(m.u)));
+      for(let i=old.length;i<next.length;i++){
+        const m=next[i],uid=String(m.u);
+        if(m.u==null||seen.has(uid)||!known.has(m.i)||m.link89||m.s||m.protected||m.td||
+           m.w&&m.w!=='box'||m.r!==0||!(m.l>=1&&m.l<=20)||m.taste||m.b?.length||used.has(uid))return false;
+        seen.add(uid);
+      }
+    }
+    let changes=next.length-old.length;
+    const normalized=next.slice(0,old.length).map((m,i)=>{
       const prior=old[i];
       if(m.l===prior.l||m.u!==prior.u||used.has(String(m.u))||m.r>=3||prior.r>=3||
          !Number.isFinite(m.l)||!Number.isFinite(prior.l)||m.l<=prior.l||m.l-prior.l>2)return m;
@@ -1061,15 +1077,10 @@ function controller(makeWorker,url,name,portrait){
     return changes>0&&signature({...job,snap:{...job.snap,mons:normalized}})===activeKey;
   }
   function guard450(e){
-    if(!pending448&&!reserve450)return;
+    if(!pending448)return;
     const target=e.target.closest?.('button,input,select');
     if(!target||target.closest('[data-refresh448],[data-more419]'))return;
     e.stopImmediatePropagation();e.preventDefault();
-    if(reserve450){
-      const {job,head,plans}=reserve450,node=el,deep=target.closest('[data-status403]')&&exact?.n===12;
-      stop();mount(node,job,head,plans);
-      if(deep)depth=32;
-    }
   }
   function listen450(node,active){
     for(const type of ['click','input','change'])node?.[active?'addEventListener':'removeEventListener'](type,guard450,true);
@@ -1078,6 +1089,7 @@ function controller(makeWorker,url,name,portrait){
     const interrupted=pending448&&exact&&depth>exact.n&&!worker;
     listen450(node,false);changedKey450=reserve450=pending448=null;
     node.querySelector('[data-refresh448]')?.remove();
+    node.querySelector('[data-reserve493]')?.remove();
     for(const child of node.querySelectorAll('[data-frozen448]')){child.disabled=false;child.removeAttribute('data-frozen448')}
     if(interrupted){
       depth=exact.n;
@@ -1116,7 +1128,27 @@ function controller(makeWorker,url,name,portrait){
     if(full&&deepStart476!=null)d.deepMs476=String(clock476()-deepStart476);
     else if(full)d.fullMs476=String(ms);
   }
-  function cancel(){serial++;clearTimeout(deadline476);roadControl?.abort();clearTimeout(timer);resume466?.();resume466=null;worker?.terminate();worker=null;if(el)delete el.dataset.comparing405}
+  // The native raid root replaces its children before the open training
+  // card is put back. Hold replies briefly without writing while detached.
+  let detach493;
+  function reattach493(){
+    if(!detach493)return;
+    const {timer,resolve}=detach493;
+    detach493=null;clearTimeout(timer);resolve();
+  }
+  function attached493(id){
+    if(id!==serial||!summary||!el||el.isConnected||document.hidden||context?.day!==PCP.ugDate())return;
+    if(!detach493){
+      let resolve;
+      const wait=new Promise(r=>{resolve=r});
+      detach493={resolve,wait,timer:setTimeout(()=>{
+        if(current(id))reattach493();
+        else if(id===serial)stop();
+      },500)};
+    }
+    return detach493.wait;
+  }
+  function cancel(){serial++;reattach493();clearTimeout(deadline476);roadControl?.abort();clearTimeout(timer);resume466?.();resume466=null;worker?.terminate();worker=null;if(el)delete el.dataset.comparing405}
   function stop(){cancel();listen450(el,false);changedKey450=reserve450=pending448=null;depth=12;picks.clear();activeKey='';el=latest=exact=context=summary=null}
   const current=id=>serial===id&&el?.isConnected&&context&&context.day===PCP.ugDate()&&!document.hidden;
   function save(o){try{store?.set(o)?.catch?.(()=>{})}catch{}}
@@ -1131,8 +1163,22 @@ function controller(makeWorker,url,name,portrait){
     if(targets.size>=6)targets.delete(targets.keys().next().value);
     targets.set(key,target);save({[targetSlot(context)]:target});
   }
-  function writeProof(r,n){
-    const patch=proof416(context,r,n);if(patch)save(patch);
+  function writeProof(r,n,known){
+    if(reserve450||pending448)return;
+    const patch=proof416(context,r,n);
+    if(!patch)return;
+    const job=context,id=serial,key='pcpChecked403_'+job.kind;
+    if(job.kind!=='candy'||!store?.get){save(patch);return}
+    // A quick comparison must not replace a longer verified run. Check the
+    // shared proof too, since another tab can replace it between two opens.
+    const publish=previous=>{
+      if(!current(id)||pending448||reserve450)return;
+      if(previous?.n>=n&&PCP.checkedTeam403(job.snap,job.kind,job.arg,job.taste,previous)&&
+         (previous.n>n||previous.score===r.score&&JSON.stringify(previous.team)===JSON.stringify(patch[key].team)))return;
+      save(patch);
+    };
+    if(known)publish(known[key]);
+    else try{Promise.resolve(store.get(key)).then(data=>publish(data?.[key])).catch(()=>{})}catch{}
   }
   function showExact(status,data){
     status.replaceChildren();
@@ -1145,9 +1191,23 @@ function controller(makeWorker,url,name,portrait){
   }
   function scope(value){
     if(!context||!!context.includeFuture===value)return;
-    picks.clear();
+    picks.clear();depth=12;
+    adopt493();
     context={...context,includeFuture:value};activeKey=signature(context);el.scrollTop=0;
     run();
+  }
+  function adopt493(){
+    if(!reserve450)return;
+    const {job,head}=reserve450;
+    thaw450(el);context=job;summary=head;activeKey=signature(job);
+  }
+  function reserveHint493(){
+    if(!reserve450||!el||el.querySelector('[data-reserve493]'))return;
+    const note=add(el,'后备有变化，保留本次对照 ',soft);
+    note.dataset.reserve493='';
+    button(note,'更新阵容',()=>{if(reserve450)run([...picks],false)});
+    const scroll=el.scrollTop;el.prepend(note);
+    if(scroll)el.scrollTop=scroll+note.offsetHeight;
   }
   function paint(accurate=exact,pending=false){
     if(!latest||!el?.isConnected)return;
@@ -1172,6 +1232,7 @@ function controller(makeWorker,url,name,portrait){
       for(const [key,entry] of cache)if(key.startsWith(activeKey+'|')&&entry.res?.kind===context.kind)yield entry;
     }
     screen(el,latest,context,{snap:()=>context?.snap,name,portrait,picks,run,stop,scope,inspect,road,swap448,showExact,accurate,pending,target,remember,combos,cacheHit:hadCache});
+    reserveHint493();
     if(!latest.now)clearTimeout(deadline476);
     else if(latest.kind==='bloc'||accurate?.rows?.[0])result476(!pending);
     else watch476(serial,el.querySelector('[data-status403]'));
@@ -1250,15 +1311,17 @@ function controller(makeWorker,url,name,portrait){
     const entry={key:storedKey,res:latest,exact};
     if(cache.size>=6)cache.delete(cache.keys().next().value);
     cache.set(storedKey,entry);
-    if(PCP.ugOwner(context.snap))save({[storedSlot]:entry});
+    if(!reserve450&&!pending448&&PCP.ugOwner(context.snap))save({[storedSlot]:entry});
   }
-  function fail(id,text){
+  async function fail(id,text){
+    if(!current(id))await attached493(id);
     if(!current(id))return;
     cancel();el.dataset.graduate403='error';el.replaceChildren();
     add(el,text,warn);button(el,'重试',()=>run([...picks],true));
     if(summary)summary.textContent='培养计算未完成 · 展开重试';
   }
   async function run(keys=[],force=false,automatic=false){
+    adopt493();
     cancel();const id=serial,job=context;
     if(!current(id))return;
     begin476(force&&storedKey===activeKey+'|'+keys.join(','));
@@ -1272,20 +1335,24 @@ function controller(makeWorker,url,name,portrait){
     button(el,'停止计算',()=>fail(id,'已停止'));
     watch476(id,el);
     if(!force){
-      let hit=cache.get(storedKey);
+      let hit=cache.get(storedKey),known;
       if(!hit&&store&&PCP.ugOwner(job.snap))try{
         const k=scopeKey(job),name=targetSlot(job),load=!targets.has(k);
-        const data=await store.get(load?[slot,name]:slot);
+        const fields=load?[slot,name]:[slot];
+        if(job.kind==='candy')fields.push('pcpChecked403_candy');
+        const data=known=await store.get(fields);
+        if(!current(id))await attached493(id);
         if(load&&current(id)&&data?.[name]?.key===k&&Array.isArray(data[name].picked))targets.set(k,data[name]);
         hit=data?.[slot];
       }catch{}
+      if(!current(id))await attached493(id);
       if(!current(id))return;
       if(hit?.key===storedKey&&hit?.res?.kind===job.kind){
         latest=hit.res;exact=hit.exact;depth=Math.max(depth,exact?.n||0);hadCache=true;el.dataset.cache476='1';paint();
         if(job.kind==='bloc')writeProof(latest.now);
-        else if(exact?.n>=12)writeProof(exact.rows[0],exact.n);
+        else if(exact?.n>=12)writeProof(exact.rows[0],exact.n,known);
         if(automatic&&job.kind==='candy'&&latest.now&&(!exact||exact.n<depth))
-          timer=setTimeout(()=>{if(current(id))auto405()},150);
+          timer=setTimeout(async()=>{if(!current(id))await attached493(id);if(current(id))auto405()},150);
         else auto405();
         return;
       }
@@ -1293,15 +1360,18 @@ function controller(makeWorker,url,name,portrait){
     // Let a transient mount disappear before allocating a search worker.
     if(automatic){
       await new Promise(resolve=>{resume466=resolve;timer=setTimeout(()=>{resume466=null;resolve()},150)});
+      if(!current(id))await attached493(id);
       if(!current(id))return;
     }
     timer=setTimeout(()=>fail(id,'本次计算超时，请重试。'),45000);
     try{
       const w=await makeWorker('evtworker.js');
+      if(!current(id))await attached493(id);
       if(!current(id)){w.terminate();return}
       worker=w;
       w.onerror=w.onmessageerror=()=>fail(id,'计算中断，请重试。');
-      w.onmessage=({data})=>{
+      w.onmessage=async({data})=>{
+        if(!current(id))await attached493(id);
         if(!current(id))return;
         if(data.t==='fail')return fail(id,'未能核对活动和阵容，请重试。');
         if(data.t!=='done')return;
@@ -1345,7 +1415,8 @@ function controller(makeWorker,url,name,portrait){
       // Keep the same stop/resume buttons and abort controller across stages.
       el.querySelector('[data-status403]').replaceWith(status);
     };
-    const stalled=()=>{
+    const stalled=async()=>{
+      if(!current(id))await attached493(id);
       if(!current(id))return;
       el.dataset.stall476='1';
       abort('连续 19.5 秒无进展，已暂停。可接着算。');
@@ -1362,13 +1433,17 @@ function controller(makeWorker,url,name,portrait){
     };
     timer=setTimeout(stalled,19500);
     try{
-      const result=await replay416(job,r,n,{store,makeWorker,signal:control.signal,valid:()=>current(id),progress,onCurrent,refine448:true,joint453:true});
+      const result=await replay416(job,r,n,{store,makeWorker,signal:control.signal,valid:()=>current(id),attached:()=>attached493(id),progress,onCurrent,refine448:true,joint453:true});
+      if(!current(id))await attached493(id);
       if(!current(id))return;
       clearTimeout(timer);worker=null;
       delete el.dataset.comparing405;exact=result;
       writeProof(exact.rows[0],n);
       memo();paint();
-    }catch(err){abort(err.message||'无法载入完整战斗。')}
+    }catch(err){
+      if(!current(id))await attached493(id);
+      abort(err.message||'无法载入完整战斗。');
+    }
   }
   // A completed day has no prospective lineup. Read only the last selected
   // target, scoped to this trainer/event. Never start a worker or save a team.
@@ -1411,13 +1486,14 @@ function controller(makeWorker,url,name,portrait){
     // A picker result is optional input for the next comparison. Its arrival must
     // never remount a live comparison or reset the active progress indicator.
     fromPlan416(job,plans);
+    if(el===node&&node.isConnected)reattach493();
     if(activeKey===key&&el===node){
       if(pending448||reserve450)thaw450(node);
       context=job;summary=head;updateClock435(node,job.snap);return;
     }
     // Keep a finished comparison readable until the reader requests a new one.
     // Never transfer a saved result between trainers, attempts or event days.
-    if(el===node&&job.kind==='candy'&&exact&&node.dataset.stage440==='done'&&
+    if(el===node&&job.kind==='candy'&&context?.kind===job.kind&&
        scopeKey(context)===scopeKey(job)&&context.left===job.left&&context.used===job.used&&
        context.snap.candy?.last?.at===job.snap.candy?.last?.at&&
        !job.snap.candy?.run&&PCP.ugOwner(job.snap)&&!job.snap.lockOnly){
@@ -1426,11 +1502,15 @@ function controller(makeWorker,url,name,portrait){
         else pending448=job;
         updateClock435(node,job.snap);return;
       }
-      if(!worker&&!roadControl&&reserveOnly450(job)){
+      if(!roadControl&&reserveOnly450(job)){
         if(pending448)thaw450(node);
-        changedKey450=key;reserve450={job,head,plans};listen450(node,true);
+        changedKey450=key;reserve450={job,head,plans};reserveHint493();
         updateClock435(node,job.snap);return;
       }
+      if(!exact||node.dataset.stage440!=='done'){
+        stop();mount(node,job,head,plans,automatic);return;
+      }
+      node.querySelector('[data-reserve493]')?.remove();
       changedKey450=key;reserve450=null;
       if(node.querySelector('[data-refresh448]')){pending448=job;return}
       cancel();pending448=job;listen450(node,true);
