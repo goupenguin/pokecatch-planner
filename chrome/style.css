@@ -23,7 +23,6 @@ button,select,input{font:inherit;border-radius:var(--r-md);border:2px solid var(
 button{cursor:pointer;font-weight:700;box-shadow:inset 0 -3px #0000004d;transition:transform .08s,filter .15s}
 button:hover{filter:brightness(1.15)}button:active{transform:translateY(2px);box-shadow:inset 0 -1px #0000004d}
 button.primary{background:var(--blue);border-color:#2a55b8;color:#fff}
-#updatebtn{background:var(--yellow);border-color:#c89f00;color:#2a2200}
 #closepanel{background:var(--panel-2)}
 select{padding:6px 10px;font-size:15px}
 label.ctl{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:14px;white-space:nowrap;order:6}
@@ -138,7 +137,6 @@ header{background:linear-gradient(180deg,#1b2036cc,#141726cc);border-bottom:1px 
 #tabs button{transition:background .15s,color .15s,transform .08s}#tabs button:active{transform:scale(.97)}
 #tabs button.on{background:linear-gradient(180deg,#f0474d,var(--red));box-shadow:inset 0 -3px 0 var(--red-dark),0 2px 8px #e3353b55}
 button.primary{background:linear-gradient(180deg,#4f82f0,var(--blue))}
-#updatebtn{background:linear-gradient(180deg,#ffd93d,var(--yellow))}
 table{font-size:15px}th{font-size:14px}
 .spr,.stc .art img,.icn,.brand img{image-rendering:pixelated;image-rendering:crisp-edges;image-rendering:pixelated}
 .card.fresh{border-color:#6f9bff88}
@@ -283,7 +281,10 @@ header{position:sticky;top:0;z-index:40}
 
 header{background:linear-gradient(180deg,#1b2036,#141726)!important}
 #tabs{background:#1a1f33!important}
-#pubbanner{width:100%}
+#pubbanner{width:100%;min-width:0;overflow-wrap:anywhere}
+#pubbanner .pubban{font:500 13px/1.45 var(--ui,sans-serif);text-align:left;padding:6px 10px}
+#pubbanner .pubban small{display:block;color:#ffe9a6;font-size:12px}
+#pubbanner button,#pubbanner a{display:inline-flex;align-items:center;min-height:32px;padding:2px 5px;font:700 13px/1.35 var(--ui,sans-serif)}
 .pubban{margin:6px 0 0;padding:8px 12px;border-radius:10px;border:2px solid #ffcb0577;background:#2a2410;color:#ffe9a6;font-size:14px;line-height:1.45}
 .pubban a{color:#7ec8ff;font-weight:700}
 

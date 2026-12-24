@@ -16,8 +16,6 @@ window.PCP_REFRESH=()=>{if(window.parent!==window)window.parent.postMessage({pcp
 window.PCP_PREF_SAVE=pref=>{try{B.storage.local.set({pcpPref:pref})}catch(e){}if(window.parent!==window)window.parent.postMessage({pcp:'pref',pref},'*')};
 window.PCP_REM=PCR.norm(null);
 try{window.PCP_VERSION=B.runtime.getManifest().version}catch(e){}
-// 「更新」：先记一笔「更新后要重新打开」，再让扩展从电脑上的文件夹重新载入（文件夹里要先放好新版本）
-if(B?.runtime?.getManifest?.().manifest_version===3)window.PCP_UPDATE=()=>{try{B.storage.local.set({pcpReopen:Date.now()},()=>{try{B.runtime.reload()}catch(e){}})}catch(e){try{B.runtime.reload()}catch(e2){}}};
 window.PCP_REM_SAVE=r=>{window.PCP_REM=PCR.norm(r);try{B.storage.local.set({pcpRem:window.PCP_REM})}catch(e){}};
 window.PCP_MEGAQ=[];window.PCP_MEGAQ_SAVE=q=>{window.PCP_MEGAQ=q||[];try{B.storage.local.set({pcpMegaQ:window.PCP_MEGAQ})}catch(e){}};
 

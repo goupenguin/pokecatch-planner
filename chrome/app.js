@@ -198,6 +198,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b)return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['4.0.31','点规划里的检查更新，查看当前版本和新版改动。下载入口会匹配正在用的浏览器或脚本。'],
   ['4.0.30','口味页看接下来三颗彩虹和还缺的方块。主攻已满时提示保留。'],
   ['4.0.29','队伍上方看五只的喂糖时间。扣掉预留后一起分，长按喂糖显示还要喂几颗。'],
   ['4.0.28','交换发布前就能看成交概率和等待时间。两种选择顺序都能看，发布后按实际订单倒计时。'],
@@ -6473,7 +6474,7 @@ document.addEventListener('click',e=>{
   if(btn){
     const delta=Number(btn.dataset.zoom);
     applyPref({fit:'manual',scale:String(delta?Math.min(140,Math.max(70,displayScale+delta*(window.innerWidth<=640?5:10))):100)});savePref();
-  }else if(tools?.open&&(!tools.contains(e.target)||e.target.closest('button')))tools.open=false;
+  }else if(tools?.open&&e.target.id!=='check-pub-update'&&(!tools.contains(e.target)||e.target.closest('button')))tools.open=false;
 });
 document.addEventListener('keydown',e=>{
   const tools=$('#tools');
@@ -8073,29 +8074,54 @@ async function showPubBanner(){const el=document.getElementById('pubbanner');if(
       return 0;
     }
     let html='';
+    const error=o.pcpPubError?'检查失败 · 5分钟后重试':'';
     if(u&&valid(u.version)&&compareVer(u.version,cur)>0){
-      const nightly=manifest.manifest_version===2,file=nightly?'pcplanner-firefox-android-nightly.xpi':'pcplanner-chrome.zip';
-      const label=nightly?'安卓 Firefox Nightly 安装包':'下载电脑 Chrome 版';
-      const hint=nightly?'未签名，按需覆盖安装。':'手动更新后请重新加载扩展。';
-      html=`<div class="pubban">有新版本 <b>v${esc(u.version)}</b>，<a href="https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/${file}" target="_blank" rel="noopener">${label}</a>。${hint}</div>`;
-    }else if(o.pcpPubError)html='<div class="pubban" role="status">更新检查失败 · 5分钟后重试</div>';
+      const script=B.runtime.id==='pcplanner-userscript',nightly=!script&&!!manifest.browser_specific_settings?.gecko;
+      const disk=!script&&!nightly&&valid(u.disk)&&compareVer(u.disk,cur)>0?u.disk:'';
+      const ready=disk&&compareVer(disk,u.version)>=0;
+      const revision=typeof u.revision==='string'&&/^[a-f0-9]{40}$/.test(u.revision)?u.revision:'main';
+      const file=script?'pcplanner.user.js':nightly?'pcplanner-firefox-android-nightly.xpi':'pcplanner-chrome.zip';
+      const href='https://raw.githubusercontent.com/goupenguin/pokecatch-planner/'+revision+'/'+file;
+      const label=script?'更新脚本':nightly?'下载 Firefox Nightly 版':'下载 Chrome 版';
+      const hint=script?'脚本管理器更新后，刷新游戏页。':nightly?'未签名，需支持该安装方式的 Nightly。':
+        ready?'新版已在本机，重新加载后生效。':'解压到原扩展目录，再重新加载。';
+      const download=ready?'':' <a href="'+href+'" target="_blank" rel="noopener noreferrer">'+label+'</a>';
+      const reload=script||nightly?'':' <button type="button" id="reload431">重新加载</button>';
+      const note=typeof u.summary==='string'&&u.summary?'<small>'+esc(u.summary.slice(0,112))+'</small>':'';
+      html='<div class="pubban" role="status">运行中 v'+esc(cur)+' → <b>v'+esc(ready?disk:u.version)+'</b>'+download+reload+
+        note+'<small>'+hint+(error?' '+error:'')+'</small></div>';
+    }else if(error)html='<div class="pubban" role="status">更新'+error+'</div>';
     if(el.innerHTML!==html)el.innerHTML=html;
     el.hidden=!html;
   }catch(_){}}
 try{(window.browser||window.chrome).storage.onChanged.addListener((changes,area)=>{if(area==='local'&&(changes.pcpPubUpdate||changes.pcpPubError))showPubBanner()})}catch(error){}
 function showVer(){
-  const check=$('#check-pub-update');if(check&&!check.onclick)check.onclick=async()=>{check.disabled=true;check.textContent='正在检查…';let result;try{result=await (window.browser||window.chrome).runtime.sendMessage({pcp:'checkPublicVersion',force:true})}catch(_){}check.disabled=false;check.textContent=({update:'发现新版本',current:'已是最新版',paused:'已暂停 · 恢复后检查',busy:'检查进行中',error:'检查失败 · 点击重试'}[result]||'检查更新');showPubBanner()};
+  const api=window.browser||window.chrome,check=$('#check-pub-update'),v=$('#ver');
+  if(check&&!check.onclick)check.onclick=async()=>{
+    check.disabled=true;check.textContent='正在检查…';let result;
+    try{result=await api.runtime.sendMessage({pcp:'checkPublicVersion',force:true})}catch(_){}
+    check.disabled=false;
+    check.textContent=({update:'发现新版本',reload:'新版待加载',current:'已是最新版',paused:'已暂停 · 恢复后检查',busy:'正在检查',error:'检查失败 · 点击重试'}[result]||'检查失败 · 点击重试');
+    await showPubBanner();
+    if(!$('#pubbanner')?.hidden&&$('#tools'))$('#tools').open=false;
+  };
   try{
-    const api=window.browser||window.chrome;
+    const current=api.runtime.getManifest().version;
+    if(v&&current){v.hidden=false;v.textContent='v'+current;v.title='运行中 v'+current}
     api.runtime.sendMessage({pcp:'checkPublicVersion'})?.catch?.(()=>{});
   }catch(_){}
-  const v=$('#ver');if(v&&window.PCP_VERSION){v.hidden=false;v.textContent='v'+String(window.PCP_VERSION).replace(/(\.0)+$/,'')}const u=$('#updatebtn');if(u&&window.PCP_UPDATE&&location.protocol==='chrome-extension:')u.hidden=false;showPubBanner()}
+  showPubBanner();
+}
 document.addEventListener('click',e=>{if(e.target.id==='pcp-backups'){
   const api=window.browser||window.chrome;
   if(api?.tabs?.create)api.tabs.create({url:api.runtime.getURL('backup.html')});
   else api?.runtime?.openOptionsPage?.();
   return;
-}if(e.target.id==='buddy'||e.target.id==='refresh')hopBuddy();if(e.target.id==='updatebtn'&&window.PCP_UPDATE){e.target.textContent='更新中…';window.PCP_UPDATE()}});
+}if(e.target.id==='buddy'||e.target.id==='refresh')hopBuddy();if(e.target.id==='reload431'){
+  const btn=e.target;btn.disabled=true;
+  const done=s=>{btn.disabled=false;btn.textContent=({unchanged:'目录里还没有新版',paused:'请先恢复运行',cooldown:'稍后再试',loading:'正在加载…'}[s]||'加载失败，重试')};
+  try{(window.browser||window.chrome).runtime.sendMessage({pcp:'checkupdate'}).then(done,()=>done())}catch(_){done()}
+}});
 window.PCP_APP={setSnap,render,data:()=>D};
 document.addEventListener('toggle',e=>{if(e.target&&e.target.id==='dailydet')localStorage.setItem('pcp-daily-open',e.target.open?'1':'0')},true);
 document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[data-stop-calc]')){if(window.PCP_CACHE&&PCP_CACHE.stop)PCP_CACHE.stop();render();return}
