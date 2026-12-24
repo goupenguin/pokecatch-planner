@@ -96,12 +96,15 @@ async function capacity(full){
   }
   await new Promise(resolve=>setImmediate(resolve));
   for(let i=0;i<78;i++)assert.equal(checkpoint(i).load(data),32);
-  for(let i=78;i<146;i++)assert(checkpoint(i).record(full));
+  for(let i=78;i<193;i++)assert(checkpoint(i).record(full));
   await new Promise(resolve=>setImmediate(resolve));
-  assert.equal(new Set(data.pcpReplayKeys404).size,128);
-  assert.equal(Object.keys(data).length,129);
+  for(let i=0;i<193;i++)assert.equal(checkpoint(i).load(data),32);
+  for(let i=193;i<338;i++)assert(checkpoint(i).record(full));
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(new Set(data.pcpReplayKeys404).size,320);
+  assert.equal(Object.keys(data).length,321);
   assert.equal(checkpoint(0).load(data),0);
-  assert.equal(checkpoint(145).load(data),32);
+  assert.equal(checkpoint(337).load(data),32);
   console.log('PASS 434 /',trials,'trials,',actions,'actions, all 18 types, paired forms, switches, move bans, transformations, 12 -> 32, bounded cache');
 }
 capacity(main()).catch(e=>{console.error(e);process.exitCode=1});

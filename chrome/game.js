@@ -5238,9 +5238,59 @@ function captureReturn441(reason,trip=captureTrip441){
   home105(reason,null,{capture441:trip});
   return pending105?.detail?.capture441===trip;
 }
+// Only a trusted page exit exports a confirmed Rotom trip. Consume it once
+// on reload so a new tab inheriting sessionStorage cannot adopt a live trip.
+const returnKey452='pcp.return452',returnTTL452=8*3600000;
+let recall452=null;
+try{
+  const raw=sessionStorage.getItem(returnKey452);
+  sessionStorage.removeItem(returnKey452);
+  if(raw&&!paused&&!pureAFK&&performance.getEntriesByType('navigation')[0]?.type==='reload'){
+    const t=JSON.parse(raw);
+    if(t?.owner&&Number.isInteger(t.from)&&t.from>=0&&t.from!==t.to&&
+       Number.isSafeInteger(t.at)&&typeof t.queued==='boolean'&&
+       PCP.rotomRoutes.some(r=>r.id===t.id&&r.chapter===t.to))recall452={...t,epoch:captureEpoch441};
+  }
+}catch(_){}
+function returnValid452(t){
+  const age=Date.now()-t.at,s=saveSnapshot;
+  return age>=0&&age<=returnTTL452&&captureLive441(t)&&s.story?.chapter===t.to&&
+    saveObject?.adv?.chapter===t.to&&s.story.unlocked>=t.from&&s.story.unlocked>=t.to&&
+    !s.story.activity&&!s.rst?.why&&!paused&&!pureAFK;
+}
+onWin('pagehide',e=>{
+  if(!e.isTrusted||e.persisted||travellingHome105||tabOwner.blocked)return;
+  const queued=pending105?.detail?.capture441;
+  const t=queued||recall452||mapActions.capture441.active?.();
+  if(!t?.id||t.from===t.to||!wildFresh()||!returnValid452(t))return;
+  const {owner,from,to,id,at}=t;
+  try{sessionStorage.setItem(returnKey452,JSON.stringify({owner,from,to,id,at,queued:!!queued||!!t.queued}))}catch(_){}
+},true);
+function recallReturn452(){
+  const t=recall452,s=saveSnapshot;
+  if(!s||s.lockOnly||!wildFresh())return;
+  if(!returnValid452(t)||pending105||window.__pcpAutoResetState?.()?.on||window.__pcpFlow108?.waiting()){
+    recall452=null;return;
+  }
+  if(window.__pcpFlow108?.blocked())return;
+  const rule=PCP.rotomRoutes.find(r=>r.id===t.id),a=saveObject.adv;
+  const caught=s.dexCaught?.includes(t.id)||s.dexShiny?.includes(t.id);
+  if(!caught){
+    if(PCP.eventOpen104(rule,s,Date.now())){
+      if(t.queued)recall452=null;
+      return;
+    }
+    if(!a.nodes?.length||a.event||a.pending||
+       a.nodes.some((n,i)=>i>=a.node&&n?.type==='static'&&n.once===rule.key&&+n.id===t.id))return;
+  }
+  recall452=null;
+  captureReturn441(caught?'已捕获':'本时段已结束',t);
+}
 function captureHuman441(e){
-  if(!e.isTrusted||e.target?.closest?.('[data-pcp=shiny306],[data-pcp=autorst]'))return;
-  captureEpoch441++;captureTrip441=null;
+  if(!e.isTrusted)return;
+  if(e.target?.closest?.('[data-a=stop],[data-a=go],[data-a=trip],[data-a=tgt]'))recall452=null;
+  if(e.target?.closest?.('[data-pcp=shiny306],[data-pcp=autorst]'))return;
+  captureEpoch441++;captureTrip441=null;recall452=null;
   if(pending105?.detail?.capture441){if(travellingHome105)routeId106++;cancel105()}
 }
 for(const event of ['pointerdown','keydown','click'])onWin(event,captureHuman441,true);
@@ -5311,12 +5361,13 @@ function suspendRoute108(){
 }
 onWin('visibilitychange',()=>{if(document.hidden)suspendRoute108();else window.__pcpFlow108?.wake()},true);
 onWin('pagehide',suspendRoute108);
-for(const event of ['pcp-pause','pcp-afk'])onWin(event,e=>{if(e.detail)cancelRoute106()});
+for(const event of ['pcp-pause','pcp-afk'])onWin(event,e=>{if(e.detail){recall452=null;cancelRoute106()}});
 function idleTick105(){
+  if(recall452)recallReturn452();
   if(window.__pcpRoamActive222?.())return;
   const p=pending105;
   const trip=p?.detail?.capture441;
-  if(trip&&!captureLive441(trip))return cancel105();
+  if(trip&&(!captureLive441(trip)||trip.id&&(Date.now()<trip.at||Date.now()-trip.at>returnTTL452)))return cancel105();
   if(!p||travellingHome105||Date.now()<p.after||window.__pcpFlow108?.blocked())return;
   const s=saveSnapshot;
   if(paused||dead())return cancel105();
@@ -5361,7 +5412,7 @@ function idleTick105(){
     if(p.tries>=3)return cancel105();
     const valid=()=>ready()&&!window.__pcpAutoResetState?.()?.on&&
       !window.__pcpFlow108?.blocked()&&saveSnapshot.story?.unlocked>=target&&
-      (!trip||captureLive441(trip)&&saveSnapshot.story.chapter===trip.to&&wildFresh());
+      (!trip||captureLive441(trip)&&saveSnapshot.story.chapter===trip.to&&wildFresh()&&(!trip.id||returnValid452(trip)));
     if(!valid())return;
     travellingHome105=true;p.tries++;
     travelToChapter(target,valid,p.reason+(target===83?' · 返回巨人洞窟':' · 返回原挂机点')).then(ok=>{
@@ -9437,7 +9488,7 @@ body:has(#evt-pick.open,#modal-root.open) ~ [data-pcp=minbar],body:has(#modal-ro
       h+=`<div class="pm-r pm-bk">🅰️ 等 ${busy.map(nm2).join('、')} 回来：${wd(rec)} → <b>${pc(rec.full.win)}</b>${(rec.full.win||0)<=0&&(rec.win||0)<=0?`（打掉的血 ${Math.round((rec.dealt||0)*100)}% → ${Math.round((rec.full.dealt||0)*100)}%）`:''}</div>`;
       h+=`<div class="pm-r pm-p">已在队 <b>${have}/${team.length}</b>${have<team.length?' · <i>粉框</i>是现在就能上的队':' · 就是现在能上的队'}${rec.stale?' · 按上次读档算的':''}</div>`;
       return h}
-    if(rec.evt&&rec.full){const B=busyNow(),busy=rec.full.team.filter(u=>B.has(String(u)));if(busy.length)h+=`<div class="pm-r pm-bk">更优主力：${busy.map(u=>esc(nameOf(u))+' '+esc(whyMiss(u))).join('、')}</div>`}
+    if(rec.evt&&rec.full){const B=busyNow(),busy=rec.full.team.filter(u=>{const w=B.get(String(u))?.where;return w&&w!=='team'&&!(rec.evt==='bloc'&&w==='candy')&&!String(u).startsWith('f:')});if(busy.length)h+=`<div class="pm-r pm-bk">更优主力：${busy.map(u=>esc(nameOf(u))+' '+esc(whyMiss(u))).join('、')}</div>`}
     if(miss.length)h+=`<div class="pm-r pm-miss">${miss.map(u=>{const m=monOf(u);
       const other=m&&[...inT].map(monOf).find(v=>v&&v.i===m.i&&!!v.s!==!!m.s);
       const who=other?(m.s?'普通换闪光':'闪光换普通'):whyMiss(u);
@@ -10827,6 +10878,7 @@ let liveEta33;
   });
   // ---- 0.2.9.11：自动重置嵌进悬浮条同一行 ----
   const AR={on:false,user:false,tgt:'',runs:0,fail:0,base:null,why:'',nextAt:0,lastNode:-1,q:[],group:null,pre:0,preKey:'',armed:null,armSkip:null};
+  mapActions.capture441.active=()=>AR.on&&AR.rule&&AR.capture441;
   const ar=document.createElement('div');ar.setAttribute('data-pcp','autorst');ar.style.cssText='display:flex;flex:1;min-width:0;align-items:center;gap:6px;flex-wrap:wrap';
   const cnt=(S,g,sh)=>{const v=((S&&S.mega||{})[sh?'s':'g']||{})[g];return Array.isArray(v)?(+v[0]||0)+(+v[1]||0):(+v||0)};
   let QCACHE=[];
@@ -11380,6 +11432,7 @@ let liveEta33;
     if(t.rule){
       AR.capture441=mapActions.capture441.start({...saveSnapshot,story:S.adv},t.rule.chapter,true);
       if(!AR.capture441){AR.why='请先回到冒险，已保留目标';arPaint();return}
+      Object.assign(AR.capture441,{id:t.rule.id,at:Date.now()});
       AR.rule=t.rule;AR.checkedMons=saveSnapshot.mons;AR.repeat=t.repeat;AR.localOnly=false;
       AR.owner=JSON.stringify(saveSnapshot.seed);
       AR.owned=new Set(saveSnapshot.mons.filter(m=>m.i===t.rule.id).map(m=>m.u));
@@ -14058,7 +14111,7 @@ const now=Date.now();
     }
     function finish(data,n){
       if(!PCF.settle314(mons,data,n))return fail();
-      const result={floors:data.floors,receipts:data.receipts,battle:checkpoint?.key};
+      const result={floors:data.floors,receipts:data.receipts,battle:checkpoint?.key,source450:data.source450,doubles:data.doubles};
       checkpoint?.record(result);
       if(candyCache224.size>=6)candyCache224.delete(candyCache224.keys().next().value);
       candyCache224.set(signature,result);stop224();paint(result);
@@ -14072,7 +14125,7 @@ const now=Date.now();
         if(!valid()){if(job===candyJob224)stop224();return}
         if(count>=requested){
           const n=count>=256?256:count>=32?32:12;
-          return finish({floors:checkpoint.prefix.floors.slice(0,n),receipts:checkpoint.prefix.receipts.slice(0,n)},n);
+          return finish({...checkpoint.prefix,floors:checkpoint.prefix.floors.slice(0,n),receipts:checkpoint.prefix.receipts.slice(0,n)},n);
         }
         set(out,'模拟 '+count+' / '+requested+' 次');
         const w=await createPCPWorker('candy-worker.js');
