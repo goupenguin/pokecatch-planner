@@ -2,6 +2,7 @@
    Event driven: no polling, and independent of panel and calculation pause state. */
 (()=>{
   'use strict';
+  if(document.documentElement?.dataset?.pcpInst&&document.querySelector?.('[data-pcp=wake-status]'))return;
   // A newly injected copy disposes the previous copy, including a pending request.
   window.dispatchEvent(new Event('pcp-wake-replace'));
   let sentinel=null,pending=false,disposed=false,generation=0,retried=false;

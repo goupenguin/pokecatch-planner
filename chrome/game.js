@@ -1,8 +1,19 @@
 /* 游戏页里的只读桥：只读 localStorage 里的存档键 gachamon-save-v1，绝不写、不点、不读登录信息。
    ①「规划」按钮 ②可拖分隔条 + 游戏按实际宽度重排 ③读档记录 ④顶部横幅。 */
-{
-// 扩展更新后旧的这份脚本会变成「孤儿」：它连不上扩展了，但定时器还在跑。每份脚本领一个编号写在页面上，
-// 新的一份注入后编号变了，旧的一份的定时器、观察器、窗口事件就全部自己停下，不会两份一起跑、互相打架。
+// The extension and userscript share a document but not JS globals. Probe the
+// live owner synchronously before replacing its HUD, listeners or action lock.
+if(document.documentElement.dataset.pcpInst&&!window.dispatchEvent(new Event('pcp-probe441',{cancelable:true}))){
+  // A userscript may have loaded first. Answer the extension's installation
+  // check in this world so its background does not keep injecting every file.
+  const runtime=(globalThis.browser||globalThis.chrome)?.runtime;
+  if(runtime?.id&&runtime.id!=='pcplanner-userscript'&&!window.__pcpDiagnostics20&&!window.__pcpPeer441){
+    window.__pcpPeer441=true;
+    runtime.onMessage.addListener((m,s,send)=>{
+      if(m?.pcp==='ping'&&!window.__pcpDiagnostics20&&!window.dispatchEvent(new Event('pcp-probe441',{cancelable:true})))
+        send({v:runtime.getManifest().version,inst:document.documentElement.dataset.pcpInst});
+    });
+  }
+}else{
 // Both the save listener and the independent map reset observer use this hook.
 let resetPulse212=null;
 function conflict103(){
@@ -280,8 +291,8 @@ function runScheduler(){if(dead()){stopScheduler();return}if(paused||document.hi
     if(Date.now()<PERF.until)break;
     if(performance.now()-frameStart>8){if(!schedulerRetry210)schedulerRetry210=window.setTimeout(()=>{schedulerRetry210=0;runScheduler()},32);break}
     job.next=now+job.period;const start=performance.now();try{job.fn(...job.args)}catch(e){console.warn('[PC planner timer]',e)}finally{const ms=performance.now()-start;PERF.lastModule=(job.fn.name||'interval').slice(0,60);PERF.lastMs=ms;if(ms>100)perfTrip('planner-task',ms)}}}
-function setPaused(value){
-  paused=!!value;if(paused&&typeof invalidateSave==='function')invalidateSave();try{localStorage.setItem('pcpPaused',paused?'1':'0');(globalThis.browser||globalThis.chrome).storage.local.set({pcpPaused:paused})}catch(_){}
+function setPaused(value,persist=true){
+  paused=!!value;if(paused&&typeof invalidateSave==='function')invalidateSave();if(persist)try{localStorage.setItem('pcpPaused',paused?'1':'0');(globalThis.browser||globalThis.chrome).storage.local.set({pcpPaused:paused})}catch(_){}
   if(paused){stopScheduler();for(const [key,t] of timers)if(!t.repeat&&t.id){window.clearTimeout(t.id);timers.delete(key)}try{window.__pcpStopFarm&&window.__pcpStopFarm()}catch(_){}obsEach('suspend');for(const id of frames)window.cancelAnimationFrame(id);frames.clear();try{window.__pcpCloseForPause&&window.__pcpCloseForPause()}catch(_){}}
   else {for(const t of timers.values())if(t.repeat)t.next=Date.now()+t.period;startScheduler();obsEach('resume');PERF.until=0;try{window.__pcpBarRefresh&&window.__pcpBarRefresh()}catch(_){}try{if(typeof offerSave==='function')offerSave('resume',true)}catch(_){}}
   document.documentElement.classList.toggle("pcp-night",saving110()&&!paused);
@@ -340,29 +351,35 @@ function actionOwner(env){
   function drop(){
     if(!held)return;
     held=false;release?.();release=null;
-    if(!env.locks)try{if(read()?.id===env.id)env.store().removeItem(key)}catch(_){}
+    try{if(read()?.id===env.id)env.store().removeItem(key)}catch(_){}
     env.notify(false);
   }
   function read(){return JSON.parse(env.store().getItem(key)||'null')}
+  // Both paths use the same short lease. An isolated extension context can
+  // have Web Locks while the userscript in another window only has storage.
+  function reserve(now){
+    const last=read();
+    if(last&&last.id!==env.id&&Number.isFinite(last.end)&&last.end>now&&last.end<=now+15000)return false;
+    if(!last||last.id!==env.id||!Number.isFinite(last.end)||last.end>now+15000||last.end-now<6500){
+      env.store().setItem(key,JSON.stringify({id:env.id,end:now+12500}));
+      if(read()?.id!==env.id)return false;
+    }
+    return true;
+  }
   function tick(){
     if(!eligible()){if(!env.busy()||env.dead())drop();return false}
     const now=env.now();
-    if(env.locks){
-      if(held||pending||now<next)return held;
+    if(env.locks&&!held){
+      if(pending||now<next)return false;
       pending=true;next=now+1500;
       env.locks.request(key,{ifAvailable:true},lock=>{
-        if(!lock||!eligible())return;
+        if(!lock||!eligible()||!reserve(env.now()))return;
         return new Promise(done=>{release=done;held=true;env.notify(true)});
       }).catch(()=>{failed=true}).finally(()=>{pending=false;if(held)next=0});
       return held;
     }
     try{
-      const last=read();
-      if(last&&last.id!==env.id&&Number.isFinite(last.end)&&last.end>now&&last.end<=now+15000){drop();return false}
-      if(!last||last.id!==env.id||!Number.isFinite(last.end)||last.end>now+15000||last.end-now<6500){
-        env.store().setItem(key,JSON.stringify({id:env.id,end:now+12500}));
-        if(read()?.id!==env.id){drop();return false}
-      }
+      if(!reserve(now)){drop();return false}
       if(!held){held=true;env.notify(true)}
       return true;
     }catch(_){failed=true;drop();return false}
@@ -377,6 +394,10 @@ window.addEventListener('pagehide',tabOwner.leave);
 window.addEventListener('pageshow',tabOwner.enter);
 document.addEventListener('visibilitychange',refreshOwner);
 window.addEventListener('pcp-pause',refreshOwner);
+// Stop from either HUD. A resume is local and cannot restart the other page.
+onWin('storage',e=>{
+  if(e.key==='pcpPaused'&&e.newValue==='1'&&!paused&&e.storageArea===localStorage)setPaused(true,false);
+});
 window.addEventListener('pcp-owner',()=>{
   document.documentElement.toggleAttribute('data-pcp-waiting',tabOwner.blocked);
 });
@@ -13742,4 +13763,10 @@ const now=Date.now();
 
 })();
 
+// Only a fully initialized instance can veto reinjection. A stale marker left
+// by an extension reload must not block a fresh copy.
+window.addEventListener('pcp-probe441',e=>{
+  if(dead())tabOwner.leave();
+  else e.preventDefault();
+});
 }
