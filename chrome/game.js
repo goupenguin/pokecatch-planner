@@ -6732,15 +6732,32 @@ function undergroundProgress(data){
       loading222=true;
       get('pcpUgAudit').then(({pcpUgAudit:a})=>{recent222=a?.owner===owner?a:{owner,items:[]};if(node.isConnected&&PCP.ugOwner(saveSnapshot)===owner)draw()}).catch(()=>{}).finally(()=>loading222=false)
     }
+    function geodes476(last){
+      if(!last)return '';
+      const prefix=' · 本趟晶洞',skip=why=>prefix+'无法对照（'+why+'）';
+      if(last.reason)return skip(last.reason==='recall'?'提前召回':last.reason==='swap'?'队员变更':'队伍属性变更');
+      if(last.unverifiedOrder)return skip('派遣顺序未核实');
+      if(!last.done)return skip('未完成');
+      if(last.geoReason476)return skip(last.geoReason476);
+      const {geo218:p,geoActual476:r,geoDelta218:d}=last;
+      if(![p,r,d].every(v=>Array.isArray(v)&&v.length===5))return skip('旧记录缺少五档数据');
+      for(let i=0;i<5;i++){
+        if(!Number.isSafeInteger(p[i])||p[i]<0||!Number.isSafeInteger(r[i])||r[i]<0||r[i]-p[i]!==d[i])
+          return skip('五档数据不一致');
+      }
+      return prefix+'（普通至至尊）预报 '+p.join('/')+' · 实得 '+r.join('/')+' · 差 '+d.map(v=>v>0?'+'+v:v).join('/');
+    }
     function draw(){
       const rows=recent222?.owner===owner?recent222.items.slice(0,30):[],fixed=rows.filter(x=>Number.isFinite(x.fixedDelta)),stat=rows.filter(x=>x.range),last=rows[0];
+      const excluded=recent222?.owner===owner&&recent222.excluded?.[0];
+      const latest=excluded&&(recent222.lastExcluded476??(!last||excluded.start>=last.end))?excluded:last;
       const summary=PCP.ugAudit218(rows);
       const t=rows.length?'最近 '+rows.length+' 趟 · 固定命中 '+fixed.filter(x=>!x.fixedDelta).length+'/'+fixed.length+' · 区间命中 '+stat.filter(x=>x.inside).length+'/'+stat.length+
-        ' · 上次 '+(names[last.b]||last.b)+' '+(last.fixed??'—')+' → '+last.reach+' 层'+(last.firstDiff?' · 首差 '+last.firstDiff+' 层':''):'地下对账 · 等待有效派遣';
+        ' · 最近完成 '+(names[last.b]||last.b)+' '+(last.fixed??'—')+' → '+last.reach+' 层'+(last.firstDiff?' · 首差 '+last.firstDiff+' 层':''):latest?'地下对账':'地下对账 · 等待有效派遣';
       const detail=t+(summary.n?' · 平均绝对误差 '+summary.floor.toFixed(1)+' 层':'')+
         (summary.timed?' · 耗时误差 '+Math.round(summary.seconds)+' 秒（'+summary.timed+' 趟）':'')+
         (summary.drops?' · 五档晶洞全部吻合 '+summary.matched+'/'+summary.drops:'')+
-        (last?.geoDelta218?.some(v=>v)?' · 上次晶洞实收差（普通至至尊） '+last.geoDelta218.map(v=>v>0?'+'+v:v).join('/'):'');
+        geodes476(latest);
       if(node.textContent!==detail)node.textContent=detail;
     }
     draw()
@@ -6815,7 +6832,7 @@ function undergroundProgress(data){
         const excluded=log?.owner===row.owner&&Array.isArray(log.excluded)?log.excluded:[];
         const id=(exception||match).id;
         if(items.some(x=>x.id===id)||excluded.some(x=>x.id===id))return;
-        const updated={owner:row.owner,profile:JSON.stringify([snap.seed.id,snap.seed.since]),
+        const updated={owner:row.owner,lastExcluded476:!!exception,profile:JSON.stringify([snap.seed.id,snap.seed.since]),
           items:exception?items:[match,...items].slice(0,120),
           excluded:exception?[exception,...excluded].slice(0,30):excluded};
         await B.storage.local.set({pcpUgAudit:updated,['pcpUgPending'+slot.bay]:null});recent222=updated;
@@ -7601,6 +7618,7 @@ function undergroundProgress(data){
 })();
 
 (function mountCasino(){
+  const pushMemory475=new Map();
   let manual166=null,notice166='',pending169=null,push425=null,forecast426=null,shop438=null;
   function casinoBattle461(rst){
     if(rst?.battleShiny||wildDomGuard207(rst))return '遇到野生异色，已暂停';
@@ -8481,7 +8499,7 @@ function undergroundProgress(data){
       if(!alive||!push425.valid()||manual166||!snap?.seed||push425.owner!==PCP.ugOwner(snap)||casinoBatch164(snap)?.owns||candyOwns166()){
         push425.destroy();push425=null;forecast426=null;lastSig='';
         box?.remove();box=null;
-      }else push425.update();
+      }else{forecast426.update(snap,saveObject?.push426);push425.update()}
     }
     if(!alive||screen.dataset.tab!=='pachi')screen?.querySelector('[data-report222]')?.remove();
     if(pending169&&(!alive||screen.dataset.tab!=='slots')){clear169();notice166='';lastSig=''}
@@ -8545,9 +8563,7 @@ function undergroundProgress(data){
       try{const v=Number(localStorage.getItem(pref));if([10,25,50,100].includes(v))budgetPct=v}catch(_){}
     }
     if(tab!=='slots')preview105=0;
-    if(tab==='push'&&push425){
-      forecast426.update(snap,saveObject?.push426);return;
-    }
+    if(tab==='push'&&push425)return;
     const c=snap.casino||{},policy213=tab==='slots'?PCP.slotPolicy213(snap):'';
     // Only the opened panel consumes launch counters and session receipts.
     const sig=tab==='pachi'?[
@@ -8587,7 +8603,7 @@ function undergroundProgress(data){
       });
     }
     if(tab==='push'){
-      forecast426=PCP.pushForecast426(box.lastElementChild);
+      forecast426=PCP.pushForecast426(box.lastElementChild,pushMemory475);
       forecast426.update(snap,saveObject?.push426);
       push425=PCP.push425({screen,box,owner:PCP.ugOwner(snap),guard:pushGuard425,forecast:forecast426,
         snapshot:()=>saveSnapshot?.casino,refresh:()=>offerSave('核对推币',false)});
