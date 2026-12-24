@@ -149,11 +149,11 @@ PCP.pushShop438=pushShop438;
 // boundary and the kernel only decreases. Reflected tails end at <=61 or
 // >=211, outside every item's 42 px support. See lane475 for the full sweep.
 const pegCounts474=[1,8,28,56,70,56,28,8,1];
-let exits475,kernel475;
+let exits475,kernel475,scores475;
 function lane474(items){
   if(!items.length)return null;
   if(!kernel475){
-    exits475=new Float64Array(67);kernel475=new Float64Array(68);
+    exits475=new Float64Array(67);kernel475=new Float64Array(68);scores475=new Float64Array(67);
     for(let k=0;k<9;k++){
       const shift=14*(k-4),weight=pegCounts474[k];
       for(let d=0;d<68;d++)kernel475[d]+=weight*Math.max(0,42-Math.abs(d+shift))/42;
@@ -163,7 +163,8 @@ function lane474(items){
       }
     }
   }
-  const scores=exits475.slice();
+  const scores=scores475;
+  scores.set(exits475);
   for(const {aim,weight} of items){
     if(!(aim>=103&&aim<=169&&weight>0&&Number.isFinite(weight)))return null;
     const lo=Math.floor(aim),d=lo-103,f=aim-lo,a=weight*(1-f),b=weight*f;
@@ -211,14 +212,23 @@ function pushAim474(push,previous){
     // Give the leading reachable item precedence over less valuable stacks.
     winner.weight*=2;
     winner.unique=unique(winner.id);
-    winner.target=lane474(candidates);
+    // On the upper deck a leading prize by a side hole benefits from
+    // more outside pressure in paired replays. Re-evaluate each new board.
+    const edge=Math.min(winner.x,272-winner.x);
+    if(winner.y<151&&edge<87){
+      const d=winner.left?1:-1;
+      const drift=Math.max(0,-winner.drift*d);
+      const step=87-edge+Math.min(drift,10)*2;
+      winner.target=Math.round(136-d*Math.min(32,14+step*.27));
+      winner.edge491=true;
+    }else winner.target=lane474(candidates);
   }
   return winner;
 }
 PCP.pushAim474=pushAim474;
 function aimText475(point){
   const lane=point.target<136?'中左':point.target>136?'中右':'中线';
-  return (point.left?'左':'右')+'侧道具 · 投'+lane+(Math.abs(point.drift)>=1?' · 纠偏':'');
+  return (point.left?'左':'右')+'侧道具 · 投'+lane+(point.edge491?' · 侧边纠偏':Math.abs(point.drift)>=1?' · 纠偏':'');
 }
 function sameBoard475(a,b){
   if(a===b)return true;
@@ -302,7 +312,7 @@ function forecast426(container,memory){
     const point=performance.now()-boardAt<=8500?target:null;
     const aimInfo=aim.value==='items'?point?aimText475(point):'暂无可用位置，先投中间三点':
       aim.value==='pulse'?'在中间三个位置轮换投币':aim.value==='direct'?'上一枚落下就投，不等待瞄准':'瞄准中线，优先回收代币';
-    set(modeInfo,aimInfo);
+    set(modeInfo,aim.value==='items'?aimInfo+'。优先拿道具，可能多耗币。':aimInfo);
     // Exact inputs to the read-only item report. Recheck the live counters
     // and the Mega warning above even on an unchanged or lagging board.
     const key426=JSON.stringify([key,p.table,session?.at,session?.items,session?.paid,session?.won]);
