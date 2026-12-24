@@ -90,6 +90,14 @@ require('./page407.cjs')(async(page,errors)=>{
  await page.evaluate(()=>{
    document.documentElement.lang='zh-Hant';
    const key='pidgeotite';
+   // Keep the minute test inside one active weather slot, even when run at :59.
+   const read=Date.now,now=read();
+   let start=Math.floor(now/3600000)*3600000+15*60000;
+   if(start<now)start+=3600000;
+   while(start-now<48*3600000&&!PCP.raidHour445(key,start))start+=3600000;
+   if(!PCP.raidHour445(key,start))throw Error('missing gale window');
+   Date.now=()=>read()+start-now;
+   mock.lastTick=Date.now();
    mock.adv.zone={id:9070181,mch:key,foe:70181};
    mock.adv.battle={megaRaid:key,enemies:[{id:70181,hp:145,maxHp:188,shiny:false}]};
    mock.mega={g:{},s:{},r:{[key]:44},dry:{[key]:{n:29,s:9}}};
@@ -112,9 +120,11 @@ require('./page407.cjs')(async(page,errors)=>{
  await shot('chapter');
  const before=await clock.boundingBox(),firstText=await clock.innerText();
  await page.evaluate(()=>{const read=Date.now;Date.now=()=>read()+60000});
- await page.waitForFunction(t=>document.querySelector('[data-pcp=boss-live] time')?.textContent!==t,firstText,{timeout:12500});
+ await page.waitForFunction(t=>{const next=document.querySelector('[data-pcp=boss-live] time')?.textContent;return next&&next!==t},firstText,{timeout:12500});
  const after=await clock.boundingBox();
  assert(Math.abs(after.y-before.y)<=1&&Math.abs(after.height-before.height)<=1,'clock must not shift on minute update');
+ await page.evaluate(()=>{const read=Date.now;Date.now=()=>read()+3600000;dispatchEvent(new Event("pcp-hud-view"))});
+ await bar.waitFor({state:'detached',timeout:4000});
  assert.deepEqual(errors,[]);
  console.log('PASS',engine,width,height,'daily / chapter / master ball / clock / no duplicate writes');
 },{width,height,economy:false}).catch(err=>{console.error(err.stack.slice(0,1000));process.exitCode=1});
