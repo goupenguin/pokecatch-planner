@@ -14369,7 +14369,7 @@ const now=Date.now();
     el.append(head,body);anchor.after(el);
     x.draw=()=>{
       const result=x.result,rows=mega.price(result.rows,result.rules,x.snap);
-      const cost=JSON.stringify(rows.map(r=>r.list.map(p=>p.big)));
+      const cost=mega.costKey(rows);
       if(cost===x.cost)return;
       x.cost=cost;
       if(!rows.length)head.textContent=title+' · 队员不足';

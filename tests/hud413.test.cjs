@@ -32,7 +32,7 @@ require('./page407.cjs')(async(page,errors)=>{
   window.cover413=()=>{modal.className='open';modal.innerHTML='<div class="modal mon-modal"><div class="mon-card"><div class="dc-sec dc-xp"><div class="dc-candies"><button class="dc-candy">经验糖</button></div></div></div></div>';};
   window.close413=()=>{modal.classList.remove('open');modal.replaceChildren()};
   const s=PCP.slim(mock),tag='boss|717|6|e';
-  const res={team:mock.team.slice(),win:.875,dealt:.9,bossModel:5,bossNight:!!s.bossNight,bossWeather:s.bossWeather?.[717]||null,bossStage:PCC.bossStage(tag,s)};
+  const res={team:mock.team.slice(),win:.875,dealt:.9,bossModel:PCC.BOSS_MODEL,bossNight:!!s.bossNight,bossWeather:s.bossWeather?.[717]||null,bossStage:PCC.bossStage(tag,s)};
   const cache=mode==='late'?{}:{byTag:{[tag]:'known'},byKey:{known:{res}}};
   browser.storage.local.set({...mode==='manual'?{pcpHudMin:false}:{},pcpRem:{mark:true,bossTip:true},pcpSnap:s,pcpCalcCache026:cache});
  },mode);

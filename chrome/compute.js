@@ -148,7 +148,7 @@ J.keyOf=(job,snap,SH,ver,roster,batch={})=>{
   const stage=C().bossStage(J.tagOf(job),snap);
   if(stage)ver+='|stage:'+stage;
   if(J.usesUgRoster(job))return J.tagOf(job)+(job.k==='ugday'&&snap.ugSearch&&snap.ugSearch!=='standard'?'|'+snap.ugSearch:'')+(job.routeOnly?'|route'+(job.fixed252?'|fixed252':''):'')+'|'+(roster||PCP.ugRoster(snap)).stamp()+'|'+hash(ver+'|'+shKey(SH));
-  if(job.k==='theo'){try{C().setTiers(snap)}catch(e){}return 'theo-eng-v1|'+job.scope+'|'+(job.bid||'')+'|'+hash(JSON.stringify(job.rule||{})+'|'+job.size+'|'+job.ids.join(',')+'|'+ver+(job.scope==='boss'?'|'+JSON.stringify(C().tierScaleOf?C().tierScaleOf(job.bid):''):''))}
+  if(job.k==='theo'){try{C().setTiers(snap)}catch(e){}return 'theo-eng-v1|'+job.scope+'|'+(job.bid||'')+'|'+hash(JSON.stringify(job.rule||{})+'|'+job.size+'|'+job.ids.join(',')+'|'+ver+(job.scope==='boss'?'|'+C().BOSS_MODEL+'|'+JSON.stringify(C().tierScaleOf?C().tierScaleOf(job.bid):''):''))}
   const c=snapKeyCtx(snap,SH);
   if(job.k==='ugult'){
     const mode=job.mode||'obtainable';
@@ -165,7 +165,7 @@ J.keyOf=(job,snap,SH,ver,roster,batch={})=>{
     return 'story-v14|'+(job.solo?1:0)+'|'+tid+'|'+hash(JSON.stringify([snap.seed,snap.dexCaught,t.ch])+'|'+C().storyRoster(snap).scope+'|'+ver+'|'+c.shK+'|'+teamK+'|'+snapBoxHash(snap,c)+'|'+(snap.buddy||'')+'|'+(st.unlocked||0)+'|'+JSON.stringify(st.badges||[])+'|'+tid+'|'+(t.leader||'')+'|'+(t.power||1)+'|'+(t.double?1:0)+'|'+asw+'|'+JSON.stringify(t.team||[])+'|'+(job.n||1000)+'|'+(job.gate||0.8));
   }
   const isElBoss=(job.k==='boss'||job.k==='bossAlt'||job.k==='bossUps')&&(job.elite||(job.rule&&job.rule.elite));
-  const phase=job.k.startsWith('boss')||job.goal?.startsWith('boss:')?'|boss-v4:'+(snap.bossNight?1:0)+'|'+weatherFor(job,snap)+raidInput440(job,snap):'';
+  const phase=job.k.startsWith('boss')||job.goal?.startsWith('boss:')?'|boss-v'+C().BOSS_MODEL+':'+(snap.bossNight?1:0)+'|'+weatherFor(job,snap)+raidInput440(job,snap):'';
   const baseNoBusy=ver+'|boss-eng-v2-full-pool|availability-v2|ug-eng-v2|'+c.shK+(isElBoss?'|t'+c.tierKey:'')+phase;
   const base=baseNoBusy+'|b'+c.busyHash;
   if(job.k==='boss'||job.k==='bossAlt'||job.k==='bossUps')batch.poolHash??=bossPoolHash(snap);
@@ -2240,6 +2240,6 @@ J.run=(job,snap,ver,cache)=>{DL=0;partial176=false;
       day211={key:dk,value:structuredClone(r)};
     if(stage&&r){r.bossStage=stage;if(r.alt)r.alt.bossStage=stage}
     if(r&&J.MEGA_RAID_IDS.includes(+job.bid)&&['boss','bossAlt','bossUps'].includes(job.k))r.raidStamp440=raidInput440(job,snap);
-    if(r&&job&&(job.k==='boss'||job.k==='bossAlt'||job.k==='bossUps')){r.bossModel=5;if(J.MEGA_RAID_IDS.includes(+job.bid))r.roster91=C().roster91(snap);r.bossWeather=snap.bossWeather?.[job.bid]||null;r.bossNight=!!snap.bossNight;if(r.alt){r.alt.bossModel=5;r.alt.bossNight=r.bossNight}}if(tk&&r&&!r.err&&!expired){if(theoMemo.size>=128)theoMemo.delete(theoMemo.keys().next().value);theoMemo.set(tk,JSON.stringify(r))}if(jk&&r&&!r.err&&!late()&&!r.quick&&!(r.alt&&r.alt.quick)){remember211(slot,jk,r)}return r}finally{DL=0}};
+    if(r&&job&&(job.k==='boss'||job.k==='bossAlt'||job.k==='bossUps')){r.bossModel=C().BOSS_MODEL;if(J.MEGA_RAID_IDS.includes(+job.bid))r.roster91=C().roster91(snap);r.bossWeather=snap.bossWeather?.[job.bid]||null;r.bossNight=!!snap.bossNight;if(r.alt){r.alt.bossModel=r.bossModel;r.alt.bossNight=r.bossNight;r.alt.bossWeather=r.bossWeather}}if(tk&&r&&!r.err&&!expired){if(theoMemo.size>=128)theoMemo.delete(theoMemo.keys().next().value);theoMemo.set(tk,JSON.stringify(r))}if(jk&&r&&!r.err&&!late()&&!r.quick&&!(r.alt&&r.alt.quick)){remember211(slot,jk,r)}return r}finally{DL=0}};
 J.ugJointPlan=ugJointPlan;J.ugJointUps=ugJointUps;J.todayZones=todayZones;G.PCJ=J;
 })(typeof window!=='undefined'?window:globalThis);

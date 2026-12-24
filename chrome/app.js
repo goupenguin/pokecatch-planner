@@ -2312,7 +2312,7 @@ function refresh417(){
   if(job.live!==SNAP||!job.rows){
     job.live=SNAP;
     const rows=PCMega417.price(job.result.rows,job.result.rules,SNAP);
-    const cost=JSON.stringify(rows.map(r=>r.list.map(p=>p.big)));
+    const cost=PCMega417.costKey(rows);
     if(job.cost!==cost){job.cost=cost;job.rows=rows;job.output=null}
   }
   if(job.output!==out){
