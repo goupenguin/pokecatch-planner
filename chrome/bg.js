@@ -430,8 +430,8 @@ async function runEvtInline(kind,arg,snap,pace,deadline=Date.now()+28000,taste="
     res={kind,bid:+arg,taste,attempt,team:r.team.map(x=>x.u),step:PCB.stepName(r.res.medStep,taste),dmg:r.res.dmg,got:r.res.got,rb:r.res.rb,dur:r.res.dur,tastes:{}};
     for(const k of [taste]){const s=r.res;if(s)res.tastes[k]={step:PCB.stepName(s.medStep,k),got:s.got,rb:s.rb,dur:s.dur,dmg:s.dmg}}
   }
-  if(kind==='bloc'?snap.mons.length>box.length:snap.mons.some(x=>x.w&&x.w!=='box'&&x.w!=='team')){
-    const all=snap.mons.filter(x=>!x.link89).map(x=>({...x,w:'box'}));
+  const all=PCF.returning453(snap.mons,box);
+  if(all){
     if(kind==='candy'){const ideal=PCF.best(all,arg,shb,{maxDex,deadline,today:PCF.today(),last:snap.candy?.last});if(ideal&&ideal.payout.mean>res.payout.mean&&ideal.team.some(u=>!box.some(mon=>String(mon.u)===String(u))))res.full={team:ideal.team,avg:ideal.avg}}
     else{const ideal=PCB.best(+arg,taste,all,shb,{days:4,cand:14,deadline,today,attempt});if(ideal&&ideal.team.some(u=>!box.some(mon=>String(mon.u)===String(u))))res.full={team:ideal.team.map(x=>x.u),step:PCB.stepName(ideal.res.medStep,taste)}}
   }

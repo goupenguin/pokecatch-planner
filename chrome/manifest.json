@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "4.0.47",
-  "description": "进页换队只取可用阵容，地图和超级团战满队先比较，优势不足保留原队。糖厂结算和洛托姆天气预报减少重复计算。",
+  "version": "4.0.48",
+  "description": "糖果、方块优先显示今天练谁、剩余奖励和合练过档。修复推荐缓存未交给选队、好友副本误入、逐位漏选与中断恢复。",
   "permissions": [
     "alarms",
     "storage",
