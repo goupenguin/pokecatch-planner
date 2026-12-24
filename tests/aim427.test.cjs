@@ -1,0 +1,56 @@
+'use strict';
+const assert=require('node:assert/strict');
+global.PCP={};require('../chrome/push425.js');
+let clock=null,frame=null,src=null,t=0,phase=0,reads=0,pixel='normal';
+global.requestAnimationFrame=f=>{assert.equal(frame,null,'overlapping clocks');frame=f;return 1};
+global.cancelAnimationFrame=()=>{frame=null};
+const x=()=>9+254*(1-Math.abs((phase%3200)/1600-1));
+function row(){
+  reads++;
+  if(pixel==='denied')throw Error('unavailable');
+  const gl=src.width===380,b=new Uint8ClampedArray(src.width*4);
+  if(pixel==='blank')return {data:b};
+  const center=Math.round(gl?190+(x()-136)*1.134:28+x()/272*248);
+  const color=phase%400>200?[255,90,90,255]:gl?[90,26,32,255]:[255,255,255,255];
+  for(let i=-1;i<=1;i++)b.set(color,(center+i)*4);
+  if(pixel==='noisy')b.set(color,4);
+  return {data:b};
+}
+global.document={hidden:false,createElement(){return {getContext:()=>({drawImage(){},getImageData:row})}}};
+const machine={querySelector:()=>({querySelector:()=>src})};
+function begin(gl,origin,mode='normal'){
+  src={width:gl?380:304,height:gl?423:338,isConnected:true,classList:{contains:()=>gl}};
+  t=0;reads=0;pixel=mode;phase=origin;
+  clock=PCP.aimClock427(machine);assert(clock);
+}
+function render(dt){
+  t+=dt;phase+=Math.min(33,dt);
+  const cb=frame;frame=null;cb?.(t);
+}
+let total=0,maxReads=0,lo=1000,hi=0;
+for(const gl of [false,true]){
+  for(const hz of [15,20,24,30,60,90,120,144]){
+    for(let i=0;i<28;i++){
+      begin(gl,(103*i+37)%3200);
+      let next=0,n=0,j=0;
+      while(n<26&&t<120000){
+        render(1000/hz+(++j%67===0?103:0));
+        if(t<next)continue;
+        const wait=clock.delay();
+        if(wait){next=t+wait;continue}
+        lo=Math.min(lo,x());hi=Math.max(hi,x());n++;total++;next=t+300;
+        assert.ok(x()>=97&&x()<=175,'outside '+x()+' at '+hz+'Hz');
+      }
+      assert.equal(n,26);assert.ok(reads<=12,'read count '+reads);
+      maxReads=Math.max(maxReads,reads);clock.cancel();assert.equal(frame,null);
+    }
+  }
+  for(const mode of ['blank','noisy','denied']){
+    begin(gl,900,mode);for(let i=0;i<60;i++)render(17);
+    assert.equal(clock.delay(),0);assert.equal(frame,null);assert.ok(reads<=6);
+  }
+  begin(gl,1400);render(17);document.hidden=true;render(17);document.hidden=false;assert.equal(frame,null);
+  begin(gl,1200);render(17);src.isConnected=false;render(17);assert.equal(frame,null);
+}
+assert.equal(PCP.aimClock427({querySelector:()=>null}),null);
+console.log('PASS aim 2 layouts, 8 frame rates, 28 phases',total,'shots, X',lo.toFixed(1),hi.toFixed(1),'max samples per 26',maxReads);
