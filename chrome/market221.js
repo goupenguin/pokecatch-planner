@@ -1,4 +1,4 @@
-// Offline NPC board model, 0.6.29. Only the species and appearance time are
+// Offline NPC board model, 0.6.313. Only the species and appearance time are
 // simulated. The board cannot establish a real trade, a fee or a receipt.
 'use strict';
 if(typeof module!=='undefined'&&!globalThis.PCP){
@@ -7,6 +7,19 @@ if(typeof module!=='undefined'&&!globalThis.PCP){
 }
 const sequence221=key=>globalThis.PCP.marketSequence221(key);
 const climate221=hour=>globalThis.PCP.marketClimate221(hour);
+// SHINY_NEW is a retention curve by tier, not an order acceptance rate.
+const keepCurve440=[[.15,1],[.3,.45],[.5,.23],[.7,.16],[.9,.23]];
+function keepNew440(share){
+  if(share<=keepCurve440[0][0])return keepCurve440[0][1];
+  for(let i=1;i<keepCurve440.length;i++){
+    const [hi,b]=keepCurve440[i];
+    if(share<=hi){
+      const [lo,a]=keepCurve440[i-1];
+      return a+(b-a)*(share-lo)/(hi-lo);
+    }
+  }
+  return keepCurve440[keepCurve440.length-1][1];
+}
 function weighted221(ids,weight){
   if(!ids.length)return null;
   let total=0;
@@ -42,15 +55,24 @@ function schedule221(S,data,market,now,minutes=180){
   const draw=weighted221(ids,id=>density[id]);
   const bins=[0,1,2].map(t=>{
     const group=ids.filter(id=>tiers[id]===t),seen=group.filter(id=>known.has(id));
-    const all=weighted221(group,id=>score[id]);
+    const all=weighted221(group,id=>score[id]),share=group.length?seen.length/group.length:0;
     return {all,missing:weighted221(group.filter(id=>!held.has(id)),id=>score[id])||all,
       box:[...held].filter(id=>tiers[id]===t),shiny:[...bright].filter(id=>tiers[id]===t),
-      accept:.1*Math.max(.15,seen.length/group.length),
+      accept:.1*Math.max(.15,share),keep:keepNew440(share),
       lack:weighted221(group.filter(id=>!known.has(id)),id=>score[id]),registered:weighted221(group.filter(normal),id=>density[id]),
       duplicates:seen.filter(normal)};
   });
   const until=now+minutes*60000,rows=[],hours=[],uid=S.trainer.id;
   const pick=(a,r)=>a[Math.floor(r()*a.length)];
+  // Both pools come from sets. Skip the single excluded slot without
+  // allocating a filtered copy on every quote, preserving order and draws.
+  const hasOther=(a,id)=>a.length>1||a.length===1&&a[0]!==id;
+  function pickOther(a,id,r){
+    const skip=a.indexOf(id);
+    if(skip<0)return pick(a,r);
+    const pos=Math.floor(r()*(a.length-1));
+    return a[pos>=skip?pos+1:pos];
+  }
   for(let h=Math.floor(now/3600000);h*3600000<until;h++)hours.push({at:h*3600000,level:climate221(h)});
   for(let minute=Math.floor(now/60000);minute*60000<until;minute++){
     const level=hours[Math.floor(minute/60)-Math.floor(now/3600000)].level;
@@ -58,9 +80,9 @@ function schedule221(S,data,market,now,minutes=180){
     function one(r,index,id,wish){
       const t=tiers[base(id)],b=bins[t];if(!b)return;
       if(id===666)id=pick(forms[666],r);
-      const family=base(id),box=b.box.filter(x=>x!==family);
+      const family=base(id);
       // The request side consumes draws even when it will not be shown.
-      let ask=box.length&&r()<.1?pick(box,r):b.missing(r);
+      let ask=hasOther(b.box,family)&&r()<.1?pickOther(b.box,family,r):b.missing(r);
       for(let n=0;n<6&&ask===family;n++)ask=(n<3?b.missing:b.all)(r);
       const variants=forms[family],key=minute+':'+index;
       const form=variants&&sequence221('form:'+key+':'+family);
@@ -74,30 +96,32 @@ function schedule221(S,data,market,now,minutes=180){
       let mystery=false;
       if(shiny){
         const tag=key+':'+id,acc=sequence221('sacc:'+tag),any=!swap&&sequence221('any:'+tag)()<.3;
-        const stock=swap?variants.filter(x=>x!==id&&b.shiny.includes(x)):b.shiny.filter(x=>x!==family);
-        const possible=any||stock.length>0;
+        const stock=swap?variants.filter(x=>x!==id&&b.shiny.includes(x)):b.shiny;
+        const possible=any||(swap?stock.length>0:hasOther(stock,family));
         const accepted=acc()<b.accept*boost&&possible;
         const duplicate=!accepted&&!swap&&!wish&&b.duplicates.length>1&&acc()<.08*boost&&possible;
-        if(accepted||duplicate){if(!any)ask=pick(stock,acc)}
+        if(accepted||duplicate){if(!any)ask=swap?pick(stock,acc):pickOther(stock,family,acc)}
         else if(!swap||!variants.some(x=>x!==id&&!known.has(x))){
           if(swap)ask=family;
           if(b.lack)for(let n=0;n<6&&(n===0||base(ask)===family);n++)ask=b.lack(acc);
           if(base(ask)===family)return;
         }
         mystery=!swap&&!wish&&!duplicate&&!(accepted&&any)&&sequence221('myst:'+tag)()<.02;
-        if(!swap&&!wish&&!mystery){
+        if(accepted&&!swap&&!wish&&!mystery&&!normal(id)&&b.registered){
           const lack=sequence221('lack:'+key);
-          if(accepted&&!normal(id)&&b.registered){
-            let next=b.registered(lack);
-            for(let n=0;n<6&&next===base(ask);n++)next=b.registered(lack);
-            const options=(forms[next]||[]).filter(normal);
-            if(options.length)next=pick(options,lack);
-            if(any||base(next)!==base(ask))id=next;
-          }
-          if(duplicate){
-            const list=b.duplicates.filter(x=>x!==base(ask)&&x!==family);
-            if(list.length)id=pick(list,lack);
-          }
+          let next=b.registered(lack);
+          for(let n=0;n<6&&next===base(ask);n++)next=b.registered(lack);
+          const options=(forms[next]||[]).filter(normal);
+          if(options.length)next=pick(options,lack);
+          if(any||base(next)!==base(ask))id=next;
+        }
+        // Test the final offered family after the normal-dex replacement. A
+        // reroll starts its own lack stream, even if we drew from one above.
+        if(duplicate||accepted&&!swap&&!wish&&b.duplicates.length>1&&
+            (mystery||!known.has(base(id)))&&sequence221('new:'+key)()>=b.keep){
+          mystery=false;
+          const list=b.duplicates.filter(x=>x!==base(ask)&&x!==family);
+          if(list.length)id=pick(list,sequence221('lack:'+key));
         }
       }
       rows.push({at,end:Math.floor(at+60000*life),tier:t,id:mystery?0:id,shiny,wish:!!wish,

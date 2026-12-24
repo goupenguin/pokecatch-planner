@@ -9,7 +9,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DOCS = {"HANDOVER.md": "进度", "REQUESTS.md": "需求", "REQUIREMENTS.md": "机制",
-        "AFK-GUIDE.md": "机制", "AFK-REFERENCE.md": "机制", "GUIDE-SOURCES.md": "机制"}
+        "AFK-GUIDE.md": "机制", "AFK-REFERENCE.md": "机制", "GUIDE-SOURCES.md": "机制",
+        "docs/memory/randomness.md": "机制", "docs/memory/parallel.md": "进度"}
 FILTERS = {"故障": "失败|错误|卡死|误操作|丢闪|修复|异常|冲突|复发",
            "性能": "耗时|性能|减算|缓存|负载|毫秒|benchmark|CPU"}
 KINDS = sorted(set(DOCS.values()) | set(FILTERS) | {"测试","源码","验收"})
@@ -26,7 +27,7 @@ def category(path):
         return "验收"
     if re.fullmatch(r"(tests|benchmarks)/[\w./-]+\.(py|js|cjs|mjs)|scripts/(test|bench)[\w.-]+\.(py|js|cjs|mjs)", path):
         return "测试"
-    if re.fullmatch(r"(?:src|chrome)/[\w./-]+\.js|scripts/(build|precompute-static|classic-build|precompute403|combat-table432)\.cjs", path):
+    if re.fullmatch(r"(?:src|chrome)/[\w./-]+\.js|scripts/(build|precompute-static|classic-build|precompute403|combat-table432|game-diff|qa-parallel)\.cjs", path):
         return "源码"
 
 

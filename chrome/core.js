@@ -715,6 +715,62 @@ function ugSelection201(api,apply,listen){
     if(writing)next=value;else write(value);
   };
 }
+// FriendLend is private to the game. A retained fl.copy is never proof of
+// availability. Only compare current native offers or an actual selected slot.
+// Send the picker local combat fields, no display names or friend identifiers.
+const lendId440=/^f:([^:\s]{1,100}):[^:\s]{1,100}$/;
+function ugLendSave440(fl){
+  if(!fl||typeof fl.day!=='string')return null;
+  const used={},counts={},copies={};
+  for(const uid of Object.keys(fl.used||{})){
+    const from=uid.match(lendId440)?.[1];
+    if(!from)continue;
+    const id=inputHash(from);
+    counts[id]=(counts[id]||0)+1;
+    if(fl.used[uid])used[inputHash(uid)]=true;
+  }
+  for(const [uid,m] of Object.entries(fl.copies||{})){
+    if(!lendId440.test(uid)||m?.uid!==uid||uid!=='f:'+m.lent?.from+':'+m.lent?.u)continue;
+    const taste=battleTaste403(m.taste);
+    copies[inputHash(uid)]={i:m.id,l:m.level,r:m.rank||0,s:+!!m.shiny,
+      taste:taste?{h:taste[0],up:{atk:taste[1],def:taste[2],spa:taste[3],spd:taste[4],spe:taste[5]}}:null};
+  }
+  return {day:fl.day,used,counts,copies};
+}
+function ugLendOffers440(snap,bay,fl,visible,selected,sp){
+  const day=ugDate(),under=snap?.under;
+  if(!day||under?.day!==day||fl&&fl.day!==day||!Number.isInteger(bay)||bay<0||
+     !ugOwner(snap)||!Array.isArray(visible)||!Array.isArray(selected)||selected.length>3)return [];
+  const wanted=selected.filter(u=>String(u).startsWith('f:')),own='under:'+bay;
+  const saved=snap.eventTeams?.[own]||[];
+  if(wanted.length>1||saved.length!==selected.length||saved.some((u,i)=>String(u)!==String(selected[i])))return [];
+  const occupied=new Set([...(snap.zoneTeam218||[]),...(under.slots||[]).flatMap(s=>s.mons||[]),
+    ...Object.entries(snap.eventTeams||{}).flatMap(([k,v])=>k===own?[]:v)].map(String));
+  const offers=[],seen=new Set(),limit=ugDexLimit(snap.story);
+  if(!(limit>=493))return [];
+  for(const row of visible.slice(0,90)){
+    const uid=String(row?.uid),from=uid.match(lendId440)?.[1],key=inputHash(uid);
+    if(!from||seen.has(uid)||row.locked||occupied.has(uid)||under.used?.[uid]||
+       fl?.used?.[key]||fl?.counts?.[inputHash(from)]>=3||![0,3,6,10,15].includes(row.bonus))continue;
+    const active=wanted.length===1,copy=fl?.copies?.[key];
+    if(active?uid!==String(wanted[0])||!copy||!row.selected:row.selected)continue;
+    const m=active?copy:row,info=sp?.[m.i];
+    if(!info||info.L||!(+info.b<=limit)||!Number.isInteger(m.i)||!Number.isInteger(m.l)||m.l<1||m.l>100||
+       !Number.isInteger(m.r)||m.r<0||m.r>5||![0,1].includes(m.s)||active&&row.i!==m.i)continue;
+    seen.add(uid);
+    offers.push({u:'lend440-'+key,i:m.i,l:m.l,r:m.r,s:m.s,taste:active?copy.taste:null,
+      bonus:row.bonus,selected:active});
+  }
+  return offers;
+}
+// At collection the game stochastically rounds money, shards and items.
+// Geodes, plates, fossils and depth get no multiplier, even for best friends.
+function ugLendPayout440(goal,ev,floor,bonus){
+  const base=ugPayout161(goal,ev,floor);
+  if(!bonus)return base;
+  if(goal==='value')return base+Math.max(0,base-ev.fossil*10000)*bonus/100;
+  return ['money','shards','rare','exp','berry','evo'].includes(goal)?base*(1+bonus/100):base;
+}
 function ugPayout161(goal,ev,floor){
   if(goal==='legend')return ev.geode3+.03*(ev.geode2+.06*(ev.geode1+.10*ev.geode0));
   if(goal==='direct')return ev.geode3;
@@ -2661,45 +2717,60 @@ function wildEta(p,n,now=Date.now()){
   const clock=(d.slice(0,10)===bj(now).slice(0,10)?'':d.slice(5,10)+' ')+d.slice(11,sec<600?19:16);
   return {duration,clock,text:'约'+duration+'（'+clock+'）'};
 }
-function careDefault(m,snap,careData,careGoal){
-  const token=JSON.stringify([snap.seed,m.u,m.i]);
-  if(careGoal?.token===token)return careGoal;
-  const base=careData.bloc.sp[m.i]?.[0],guide=careData.taste.by[m.i];
-  const plus=guide?.up||(base?.[1]>base?.[3]?'atk':'spa');
-  return {token,plus,minus:plus==='atk'?'spa':'atk',why:guide?'按攻略预选':'按种族值预选'};
+// Game.bestMoveAgainst with neutral effectiveness. Keep the first tie, and
+// ignore the ban list only if it disables every learned damaging move.
+function careDefault(m,snap,careData){
+  const {moves,bloc}=careData,row=moves?.learn?.[m.i],form=bloc?.sp?.[m.i];
+  const [base,types]=form||[],lv=m.l||1;
+  let best=null,score=-1,open=null,openScore=-1,enabled=false;
+  if(row&&base)for(let j=0;j<row.length;j+=2){
+    if(row[j]>lv)continue;
+    const mv=moves.mv[row[j+1]];
+    if(!mv||mv[3]<=0)continue;
+    const allowed=!m.b?.includes(mv[0]);
+    if(allowed)enabled=true;
+    if(mv[5])continue;
+    const v=mv[3]*mv[4]/100*(types.includes(mv[1])?1.5:1)*base[mv[2]==='phys'?1:3];
+    if(v>openScore){open=mv;openScore=v}
+    if(allowed&&v>score){best=mv;score=v}
+  }
+  if(!enabled)best=open;
+  const fallback=careData.taste?.by?.[m.i]?.up||(base?.[1]>base?.[3]?'atk':'spa');
+  const plus=best?(best[2]==='phys'?'atk':'spa'):fallback;
+  return {plus,minus:plus==='atk'?'spa':'atk',move:best?.[0],why:best?.[6]||best?.[0]||'',idle:!!moves&&!best};
 }
 // Check the saved direction and the set of requested switches without running a battle.
-function careStatus95(m,snap,data,plan,selected){
-  const goal=careDefault(m,snap,data,selected),t=m.taste;
+function careStatus95(m,snap,data,plan){
+  const goal=careDefault(m,snap,data),t=m.taste;
   const amount=+(t?.up?.[goal.plus]||0),minus=t?.h===goal.minus;
-  const flavor=minus&&amount>0,full=t?.h!==goal.plus&&amount>=(data.taste.rules.MAX||25)-1e-6;
+  const flavor=!goal.idle&&t?.h!==goal.plus&&amount>0,full=flavor&&amount>=(data.taste.rules.MAX||25)-1e-6;
   const known=!!plan&&plan.id===m.i&&Array.isArray(plan.moves);
   const left=known?plan.moves.filter(x=>!x.optional&&!!m.b?.includes(x.key)===x.enable).length:null;
   const clean=known&&left===0&&(!plan.target||JSON.stringify([...new Set(m.b||[])].filter(k=>!plan.moves.some(x=>x.optional&&x.key===k)).sort())===JSON.stringify(plan.target));
   return {goal,minus,flavor,full,known,left,clean,ready:flavor&&clean};
 }
-function careTaste(m,snap,goal,careData){
+function careTaste(m,snap,goal,careData,show=true){
   const type={atk:'spicy',def:'sour',spa:'dry',spd:'bitter',spe:'sweet'};
   const {plus,minus}=goal,{flavors:f,stats:s,MAX}=careData.taste.rules;
-  const {first,both,preview=[]}=G.PCC.tasteRoute(m,snap.seed,careData.live.key,plus,minus,3)||{};
   const rainbow=+snap.items?.['mystery-candy']||0,color=+snap.items?.['taste-'+type[plus]]||0;
-  const keep=m.taste?.h!==plus&&+(m.taste?.up?.[plus]||0)>=(MAX||25)-1e-6;
+  const level=+(m.taste?.up?.[plus]||0),full=level>=(MAX||25)-1e-6&&m.taste?.h!==plus;
+  const keep=!!goal.idle||m.taste?.h===minus||level>0&&m.taste?.h!==plus;
+  const {first,both,preview=[]}=G.PCC.tasteRoute(m,snap.seed,careData.live?.key,plus,minus,show?3:0,keep)||{};
+  // The first matching penalty reaches the same final pair with colour candy.
+  // Spend more rainbows only if the earlier stop cannot be finished from stock.
+  const exact=both?.fill!=null&&both.n<=rainbow&&both.fill<=color&&first?.fill>color;
+  const route=goal.idle?null:keep?(first||{n:0,fill:full?0:G.PCC.tasteCandies(m,plus).n}):exact?both:first;
   const need=(name,n,have)=>name+' × '+n+(n>have?'（缺 '+(n-have)+'）':'');
-  const cost=r=>[r.n?need('彩虹',r.n,rainbow):'',r.fill?need(f[plus]+'味',r.fill,color):''].filter(Boolean).join(' → ');
-  let short,tip;
-  if(keep){
-    short=s[plus]+'已满，保留口味';tip=short+'。重抽会清空加成。';
-  }else if(first&&first.fill!=null){
-    short=first.n?'第 '+first.n+' 颗彩虹减'+s[minus]:s[plus]+'再喂 '+first.fill+' 颗'+f[plus]+'味';
-    tip=first.n?cost(first)+' · 减'+s[minus]:'保留口味 · '+cost(first);
-  }else{
-    short=preview.length?'256 颗内未抽到减'+s[minus]:'还没读到重抽记录';tip=short;
-  }
-  const lines=[tip,'库存　彩虹 '+rainbow+' · '+f[plus]+'味 '+color];
-  if(!keep&&both&&first&&both.n!==first.n)lines.push('加'+s[plus]+'、减'+s[minus]+'　'+cost(both));
-  if(preview.length)lines.push('接下来　'+preview.map((x,i)=>(i+1)+' ↑'+s[x.up]+' ↓'+s[x.h]).join('　'));
-  if(!keep&&m.taste)lines.push('重抽会清空现在的加成。');
-  return {short,lines,tip,preview,keep,first,both,rainbow,color};
+  const pair='加'+s[plus]+'、减'+s[minus];
+  let short;
+  if(goal.idle)short='保留口味，暂无攻击招式';
+  else if(full)short=s[plus]+'已满，保留口味';
+  else if(keep)short='保留口味 · 补'+s[plus];
+  else if(route)short=pair+' · '+need('彩虹糖',route.n,rainbow);
+  else short=pair+' · '+(preview.length?'256 颗内未命中':'彩虹糖数量待核对');
+  const tip=short+(route?.fill?' → '+need(f[plus]+'糖',route.fill,color):'');
+  const detail=show?[goal.why&&'按'+goal.why,!keep&&both&&both.n!==route?.n?'两项同中在第 '+both.n+' 颗':'',goal.idle?'':'库存 彩虹糖 '+rainbow+'、'+f[plus]+'糖 '+color,saveLabel435(snap)].filter(Boolean).join(' · '):'';
+  return {short,lines:[tip],tip,detail,preview,keep,near:!!route?.n&&route.n<=2,route,first,both,rainbow,color};
 }
 // The planner and the game strip use the same observed samples. Never infer a
 // start counter for older reservations, or show 100% before settlement.
@@ -2752,6 +2823,7 @@ function raidStage103(s,day,zone){
 }
 G.PCP={battleTaste403,checkedTeam403,ugPeak308:r=>r?.trials308?' · 样本最高到 '+r.peak+' 层 · 到达 390 层 '+r.hits390+'/'+r.trials308+' 次':'',roamTarget222,roamStep222,ugAudit218,ugBranch218,spotForecast2111,candyStamp150,candyRecent150,fieldMeter123,panelGate123,eventArrival,programKey106,raidGuard106,raidPriority105,shinyTier105,eventOpen104:(r,s,now)=>rotomActive(r,wildPhaseAt(now),rotomWeather(r.chapter,r.route,now,s.roam)),wildRestriction,form103,stone103,raidStage103,wildGemDry,wildGemChance,wildGemStats,spotChance,raidChance,autoTargets,autoPref,setAutoPref,syncAuto,shinyOwned,huntRescue,rescueReason102,wildFamily102,encounterBest,instruments,instrumentHTML,careDefault,careTaste,careStatus95,huntWish,wildForecastEntry,wildForecast,wildSky,wildPattern,vivGroups,ugSelection201,ugGoals,ugGoal,ugAmount,ugPayout161,wildProgress,wildBattleSource,wildShinyEnemy,spotWindows,wildMeter,wildEta,unlockRule,huntGate,firstEvents,firstEventPlan,wildRouteAt,huntRoutes,huntIds,huntNames,huntBerry,huntCatch,huntBlock,huntMove,huntSearch,wildRegistered,wildRegionDone,lockSnapshot,wildPriority,wildSpecialNames,setWildRareIndex,rotomRoutes,rotomActive,wildGifts,SAVE_KEY,unpack,slim,validTime435,saveLabel435,saveClock435,applyClock435,ugDate,ugRoster,ugOwner,ugTeamKey,ugPair,ugSelection,ugDexLimit,eventSignature,inputHash,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildQueueOrder31,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile};
 
+Object.assign(G.PCP,{ugLendSave440,ugLendOffers440,ugLendPayout440});
 G.PCP.casinoStone='通关卡洛斯后 · 密阿雷市游戏城推币机：每 3,300 次合资格投币排入中央展示位，推入有效奖槽后获得';
 // The game tests teamMons().map(baseOf) when building the map.
 const stoneTeams=new WeakMap();

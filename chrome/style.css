@@ -1133,6 +1133,12 @@ body main .check-grid button,body main button.lo-open{background:#172c48;border:
 body main .check-grid button[aria-pressed=true]{border-color:#66ddc7;background:#154049;color:#a5ffeb}
 .check-home summary,[data-box-care] summary{cursor:pointer;color:var(--mint)}
 .check-home .chip{white-space:normal;overflow-wrap:anywhere}
+.check-grid>.events441{grid-column:1/-1;line-height:1.6}
+.check-home :is(.events441,[data-fold="first441"]) .chip{margin:3px 4px 0 0}
+#main .done441>summary{cursor:pointer;min-height:34px;line-height:1.5;padding:7px 0;color:var(--mint);font-size:13px;overflow-wrap:anywhere}
+#main .done441[open]>summary{margin-bottom:4px}
+#main .done441.card:not([open]){padding-block:2px}
+#main .done441>.check-grid button{min-width:0;overflow-wrap:anywhere}
 body main .lo-open{margin-top:4px}
 #ug-resource{max-width:100%;min-height:38px}
 #boxg [data-box-care]{grid-column:1/-1;margin:6px 0 0;padding:5px 0 0;border-top:1px solid var(--line);font-size:13px;line-height:1.55}

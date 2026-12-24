@@ -1,0 +1,40 @@
+'use strict';
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const source=fs.readFileSync('chrome/game.js','utf8');
+const take=(a,b)=>{
+  const start=source.indexOf(a),end=source.indexOf(b,start);
+  assert(start>=0&&end>start,a);
+  return source.slice(start,end);
+};
+const screen='#screen-underground.active',seed={id:44,since:77};
+const ctx={saveSnapshot:{seed,wildN:10,rst:{}},hunt:{owner:JSON.stringify(seed)},huntBusy:false,huntCache:{},
+  wildNav:false,wildPending84:false,wildLock:null,WL_MARGIN:7,document:{querySelector:s=>s===screen}};
+vm.runInNewContext(take('function queuedHunt423(', 'reason169=')+take('function savedSlots440(','function readFullSaveForTeam()'),ctx);
+assert(!ctx.queuedHunt423());
+assert(ctx.queuedHunt423(screen));
+for(const patch of [{hunt:{owner:'other'}},{huntBusy:true},{wildLock:{}},{wildNav:true},{wildPending84:true},
+  {hunt:{...ctx.hunt,pending:{}}},{saveSnapshot:{seed,rst:{battleShiny:true}}},{huntCache:{hit:{rule:{},at:14,entry:{max:3}}}}]){
+  const prev={...ctx};Object.assign(ctx,patch);assert(!ctx.queuedHunt423(screen));Object.assign(ctx,prev);
+}
+const pk=ids=>({querySelectorAll:()=>ids.map(uid=>({dataset:{uid}}))});
+assert(ctx.savedSlots440(pk(['1','2','']),[1,2]));
+assert(ctx.savedSlots440(pk(['1','2','3']),['1','2','3']));
+for(const data of [null,{},[],[1,2],[2,1,3],[1,2,3,4],[1,2,4]])assert(!ctx.savedSlots440(pk(['1','2','3']),data));
+assert(!ctx.savedSlots440(pk(['1','2']),[1,2]));
+assert(!ctx.savedSlots440(pk(['','','']),[]));
+const run=vm.runInNewContext('(async()=>{'+take('const settle214=target.startsWith','const result=await doSetEventTeam')+'await settle214()})',ctx);
+(async()=>{
+  let checks=0,waits=0;
+  Object.assign(ctx,{target:'under:0',owner:'a',picker:pk(['1','','']),saveApplied:10,saveSequence:11,
+    arReadSave:()=>({trainer:'a',eventTeams:{'under:0':[1]}}),owner179:s=>s?.trainer,
+    check:()=>{checks++},sleep:async()=>{waits++}});
+  await run();assert(checks);assert.equal(waits,0);
+  ctx.arReadSave=()=>({trainer:'b',eventTeams:{'under:0':[1]}});
+  await assert.rejects(run(),/存档已切换/);
+  ctx.arReadSave=()=>({trainer:'a',eventTeams:{'under:0':[2]}});
+  ctx.sleep=async()=>{if(++waits===2)ctx.saveApplied++};
+  await run();assert.equal(waits,2);
+  ctx.saveSequence++;ctx.check=()=>{throw Error('stopped')};
+  await assert.rejects(run(),/stopped/);
+  console.log('PASS underground queued hunt, immediate receipt, mismatch wait, changed owner and stop');
+})().catch(e=>{console.error(e);process.exitCode=1});

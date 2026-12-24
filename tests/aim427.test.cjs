@@ -27,7 +27,7 @@ function render(dt){
   t+=dt;phase+=Math.min(33,dt);
   const cb=frame;frame=null;cb?.(t);
 }
-let total=0,maxReads=0,lo=1000,hi=0;
+let total=0,maxReads=0,lo=1000,hi=0,pulse=0;
 for(const gl of [false,true]){
   for(const hz of [15,20,24,30,60,90,120,144]){
     for(let i=0;i<28;i++)for(const waitFlight of [300,790]){
@@ -45,6 +45,19 @@ for(const gl of [false,true]){
       maxReads=Math.max(maxReads,reads);clock.cancel();assert.equal(frame,null);
     }
   }
+  for(const hz of [15,24,30,60,90,120,144])for(let i=0;i<32;i++){
+    begin(gl,100*i);
+    let next=0,n=0;
+    while(n<30&&t<135000){
+      render(1000/hz);
+      if(t<next)continue;
+      const goal=119+17*(n%3),delay=clock.delay(goal);
+      if(delay){next=t+delay;continue}
+      assert.ok(Math.abs(x()-goal)<=7,'miss '+goal+' at '+x()+' origin '+i+' hz '+hz);
+      pulse++;n++;next=t+790;
+    }
+    assert.equal(n,30);assert(reads<=15);clock.cancel();
+  }
   for(const mode of ['blank','noisy','denied']){
     begin(gl,900,mode);for(let i=0;i<60;i++)render(17);
     assert.equal(clock.delay(),0);assert.equal(frame,null);assert.ok(reads<=6);
@@ -53,4 +66,4 @@ for(const gl of [false,true]){
   begin(gl,1200);render(17);src.isConnected=false;render(17);assert.equal(frame,null);
 }
 assert.equal(PCP.aimClock427({querySelector:()=>null}),null);
-console.log('PASS aim 2 layouts, 8 frame rates, 28 phases',total,'shots, X',lo.toFixed(1),hi.toFixed(1),'max samples per 26',maxReads);
+console.log('PASS aim 2 layouts, 8 frame rates, 28 phases',pulse,'three-lane,',total,'centre shots, X',lo.toFixed(1),hi.toFixed(1),'max samples per 26',maxReads);
