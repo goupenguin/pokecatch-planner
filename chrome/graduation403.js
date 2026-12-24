@@ -611,7 +611,28 @@ function compare405(res,snap,level=12){
     }
     return {...result,rows};
   }
-  return {targets,groups,before,current,finish};
+  // Re-open only a completed plan. Reuse the exact ordered teams and
+  // compare each training result with its untrained counterpart too.
+  function refine448(){
+    const base=pick(before),start=targets.length;
+    if(!base)return [];
+    const singles=[...groups.values()].filter(g=>g.x.keys.length===1);
+    const first=singles.map(g=>({g,row:pick(g.teams.keys())}))
+      .filter(v=>v.row).sort((a,b)=>compare(b.row,a.row))[0];
+    if(!first)return [];
+    const {g,row}=first,m=row.team.find(a=>key(a)===g.x.keys[0]);
+    if(!m||base.team.some(a=>tag(a)===tag(m)))return [];
+    for(let i=0;i<base.team.length;i++){
+      const team=base.team.slice();team[i]=m;
+      if(!legal(team))continue;
+      const control=baseline(team.map(a=>ids.get(tag(a))).filter(Boolean));
+      if(!control&&!g.x.modeled)continue;
+      g.teams.set(enroll(team),control);
+    }
+    checked=null;
+    return targets.slice(start);
+  }
+  return {targets,groups,before,current,finish,refine448};
 }
 function candyPay(F,fs){
   const pays=fs.map(f=>F.predictRewards(f));

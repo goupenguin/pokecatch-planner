@@ -21,6 +21,7 @@ async function run(target,mode,auto){
   const ctx={from:'boss',cat:target==='bloc'?'宝可方块首领':'章节超级团体战',bid:25,
     teamTarget:'event',teamKey:target,size,owner219:owner};
   const env={PCP,dead:no,paused:false,document:{hidden:false},busy:false,setTeamBusy:false,control20:{valid:yes},
+    performance:{now:()=>waits*250},window:new EventTarget(),clearTimeout,setTimeout:fn=>env.sleep().then(fn),
     wildDomGuard207:no,conflict103:no,autoTake:yes,autoFree:()=>{},saveSnapshot:{seed,rst:{}},
     arReadSave:(kick,strict)=>{assert(!kick&&strict);return live},
     owner179:s=>PCP.ugOwner({seed:s.trainer}),readFullSaveForTeam:()=>live,

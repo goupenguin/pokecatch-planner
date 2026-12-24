@@ -186,7 +186,14 @@ function replayTeam(input){
             Adventure.addTime(delay);
             state.lastTick=clock+=delay/Adventure.speed();
           }
-          if(events.some(e=>e.type==='battleStart')){
+          // Both kinds of events can occur in one step. Inspect the batch once.
+          let started=false,ended=false;
+          for(let i=0;i<events.length;i++){
+            const type=events[i].type;
+            if(type==='battleStart')started=true;
+            else if(type==='towerEnd')ended=true;
+          }
+          if(started){
             if(a.battle?.slots===2)doubles++;
             if(!candy){
               if(+a.battle?.enemies?.[0]?.id!==z.id)throw Error('foe');
@@ -194,7 +201,7 @@ function replayTeam(input){
             }
           }
           if(candy){
-            if(events.some(e=>e.type==='towerEnd')){
+            if(ended){
               const floor=state.candy.last?.floor;
               if(!Number.isInteger(floor)||floor!==run.floor-1)throw Error("floor");
               if(input.floors313)receipts.push({...state.candy.last.got});
