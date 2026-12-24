@@ -60,6 +60,23 @@ require('./page407.cjs')(async(page,errors)=>{
  await page.waitForTimeout(1400);
  await show('原始固拉多');
  assert(!(await top.textContent()).includes('拉帝亚斯'));
+ if(!(await panel.evaluate(n=>n.open)))await press(top);
+ await press(tiers.nth(5));
+ const shots=process.env.PCP_RAID_SHOTS;
+ if(shots)await page.screenshot({path:shots+'/native-'+(process.env.ENGINE407||'chromium')+'-'+width+'.png'});
+ assert.equal(await page.locator('[data-raid-team440] img').count(),6);
+ assert(await panel.evaluate(n=>n.scrollWidth<=n.clientWidth+1));
+ const stayed=await page.evaluate(async()=>{
+   const tier=document.querySelector('[data-tier417="6"]'),body=tier.closest('[data-pcp=prep304]').querySelector('[data-raid-team440]');
+   for(let i=0;i<5;i++){
+     render417(73831);
+     await new Promise(r=>requestAnimationFrame(()=>r()));
+     if(!tier.isConnected||!body.isConnected||tier.getAttribute('aria-pressed')!=='true')return false;
+   }
+   return true;
+ });
+ assert(stayed,'native raid panel disappeared before the next frame');
+ assert.equal(await calls(),first+2);
  await active(0);await panel.waitFor({state:'detached',timeout:2400});
  await active(73831);await show('原始固拉多');
  assert.equal(await calls(),first+2,'must use warm result on reopen');
