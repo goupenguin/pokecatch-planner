@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
-const read=f=>fs.readFileSync('chrome/'+f,'utf8');
+const read=f=>fs.readFileSync('chrome/'+f,'utf8').replace(/\r\n/g,'\n');
 const source=read('app.js');
 function slice(text,start,end){
   const a=text.indexOf(start),b=text.indexOf(end,a);assert(a>=0&&b>a,start);return text.slice(a,b);
@@ -88,4 +88,11 @@ function bench(src){
 }
 const before=bench(old),after=bench(source);
 assert.equal(after.repeated,0);assert(after.missing<before.missing);
+const inv=load(source),[first,second,third]=mega.stones;
+inv.SNAP={...full,mega:{g:{[first.k]:1},s:{[second.k]:1}}};
+const mixed=inv.collectionChecklist();
+for(const [st,label] of [[first,'缺异色'],[second,'缺普通'],[third,'两色都缺']])
+  assert(mixed.includes(st.zh+' · '+label));
+inv.SNAP={...full,mega:null};
+assert.doesNotMatch(inv.collectionChecklist(),/缺少的超级石/);
 console.log('PASS doors, local-only state, stable calculation key, forms, table replacement and snapshot refresh', {before,after});
