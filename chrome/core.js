@@ -2649,28 +2649,34 @@ function careDefault(m,snap,careData,careGoal){
 function careStatus95(m,snap,data,plan,selected){
   const goal=careDefault(m,snap,data,selected),t=m.taste;
   const amount=+(t?.up?.[goal.plus]||0),minus=t?.h===goal.minus;
-  const flavor=minus&&amount>0,full=flavor&&amount>=(data.taste.rules.MAX||25)-1e-6;
+  const flavor=minus&&amount>0,full=t?.h!==goal.plus&&amount>=(data.taste.rules.MAX||25)-1e-6;
   const known=!!plan&&plan.id===m.i&&Array.isArray(plan.moves);
   const left=known?plan.moves.filter(x=>!x.optional&&!!m.b?.includes(x.key)===x.enable).length:null;
   const clean=known&&left===0&&(!plan.target||JSON.stringify([...new Set(m.b||[])].filter(k=>!plan.moves.some(x=>x.optional&&x.key===k)).sort())===JSON.stringify(plan.target));
   return {goal,minus,flavor,full,known,left,clean,ready:flavor&&clean};
 }
 function careTaste(m,snap,goal,careData){
-  const careCandy={atk:'spicy',def:'sour',spa:'dry',spd:'bitter',spe:'sweet'};
-  const {plus,minus}=goal,{flavors:f,stats:s}=careData.taste.rules;
-  const {first,both,next}=G.PCC.tasteRoute(m,snap.seed,careData.live.key,plus,minus);
-  const rainbow=+snap.items?.['mystery-candy']||0,color=+snap.items?.['taste-'+careCandy[plus]]||0;
-  const gap=(n,have)=>n>have?'（缺 '+(n-have)+'）':'';
-  const dose=r=>r.fill==null?'暂无法估算':r.fill?f[plus]+'味 × '+r.fill+gap(r.fill,color)+' 喂满':s[plus]+'已满';
-  const route=r=>(r.n?'彩虹 × '+r.n+gap(r.n,rainbow):'保留现在的口味')+' → '+dose(r);
-  const short=first?(first.n?'第 '+first.n+' 颗彩虹减'+s[minus]:'已减'+s[minus]+' · '+dose(first)):next?'前 256 颗未命中':'等待口味数据';
-  const lines=[m.taste?'现在减'+s[m.taste.h]:'尚未揭晓', '库存　彩虹 '+rainbow+' · '+f[plus]+'味 '+color];
-  if(first)lines.push('先减'+s[minus]+'　'+route(first));
-  if(both&&both.n!==first.n)lines.push('同时加'+s[plus]+'、减'+s[minus]+'　'+route(both));
-  if(next)lines.push('下一颗彩虹会加'+s[next.up]+'、减'+s[next.h]+'。'+(!both?'前 256 颗没有同时命中。':''));
-  else lines.push('缺少个体重抽记录，暂不预测。');
-  lines.push('彩虹会重置已喂的加成。先定减项，再连续喂同色，换色会挤掉其他加成。');
-  return {short,lines,tip:first?route(first)+'（减'+s[minus]+'）':short};
+  const type={atk:'spicy',def:'sour',spa:'dry',spd:'bitter',spe:'sweet'};
+  const {plus,minus}=goal,{flavors:f,stats:s,MAX}=careData.taste.rules;
+  const {first,both,preview=[]}=G.PCC.tasteRoute(m,snap.seed,careData.live.key,plus,minus,3)||{};
+  const rainbow=+snap.items?.['mystery-candy']||0,color=+snap.items?.['taste-'+type[plus]]||0;
+  const keep=m.taste?.h!==plus&&+(m.taste?.up?.[plus]||0)>=(MAX||25)-1e-6;
+  const need=(name,n,have)=>name+' × '+n+(n>have?'（缺 '+(n-have)+'）':'');
+  const cost=r=>[r.n?need('彩虹',r.n,rainbow):'',r.fill?need(f[plus]+'味',r.fill,color):''].filter(Boolean).join(' → ');
+  let short,tip;
+  if(keep){
+    short=s[plus]+'已满，保留口味';tip=short+'。重抽会清空加成。';
+  }else if(first&&first.fill!=null){
+    short=first.n?'第 '+first.n+' 颗彩虹减'+s[minus]:s[plus]+'再喂 '+first.fill+' 颗'+f[plus]+'味';
+    tip=first.n?cost(first)+' · 减'+s[minus]:'保留口味 · '+cost(first);
+  }else{
+    short=preview.length?'256 颗内未抽到减'+s[minus]:'还没读到重抽记录';tip=short;
+  }
+  const lines=[tip,'库存　彩虹 '+rainbow+' · '+f[plus]+'味 '+color];
+  if(!keep&&both&&first&&both.n!==first.n)lines.push('加'+s[plus]+'、减'+s[minus]+'　'+cost(both));
+  if(preview.length)lines.push('接下来　'+preview.map((x,i)=>(i+1)+' ↑'+s[x.up]+' ↓'+s[x.h]).join('　'));
+  if(!keep&&m.taste)lines.push('重抽会清空现在的加成。');
+  return {short,lines,tip,preview,keep,first,both,rainbow,color};
 }
 // The planner and the game strip use the same observed samples. Never infer a
 // start counter for older reservations, or show 100% before settlement.
