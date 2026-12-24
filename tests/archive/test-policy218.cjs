@@ -18,6 +18,12 @@ for(let n=4;n<=6;n++){
  weights[0].fill(null);assert.equal(PCJ.assign218(weights),undefined);
 }
 snap.bossNight=true;
+// The current four-bay solver has already taken the whole gain for n=5.
+// Keep it as the zero-gain case. The next sequence exercises a profitable swap.
+const flat=PCJ.run(job,structuredClone(snap),'policy218').search.policy;
+assert.equal(flat.gain,0);
+assert(flat.choices.every(c=>c.after===c.base));
+snap.under.seq=6;
 const before=JSON.stringify(snap);
 for(const fixed252 of [true,false]){
  const result=PCJ.run({...job,fixed252},snap,'policy218');
