@@ -81,7 +81,7 @@ let loadedData,retryDataAt=0;const dataReady=()=>Date.now()<retryDataAt?null:loa
     if(!team.length)return {list:[]};noteLv(S.stats&&S.stats.battles,team);const out={},list=[];
     for(const m of team){const meas=null;const rate=self.PCC.xpRate(candyPlan.rules?.region,m.slot,m.buddy,XPD);
       const t=L=>{if(L==null)return null;if(m.level>=L)return {done:1,L};const xp=self.PCC.candyXpTo({l:m.level,x:m.xp,r:m.r},L,candyPlan.rules);return xp==null?{L,blocked:true}:{L,h:xp/rate}};
-      const o={uid:m.uid,id:m.id,sh:m.sh,l:m.level,r:m.r,est:!meas,rate,lead:m.slot===0,green:m.slot===0?null:t(self.PCC.candyLine429(candyPlan,{u:m.uid,r:m.r})),full:t(100),dose:candyPlan.rows.find(row=>row.uid===m.uid)};list.push(o);out[m.uid]={rate,est:!meas}}
+      const o={uid:m.uid,id:m.id,sh:m.sh,l:m.level,r:m.r,est:!meas,rate,slot:m.slot,buddy:m.buddy,lead:m.slot===0,green:m.slot===0?null:t(self.PCC.candyLine429(candyPlan,{u:m.uid,r:m.r})),full:t(100),dose:candyPlan.rows.find(row=>row.uid===m.uid)};list.push(o);out[m.uid]={rate,est:!meas}}
     try{B.storage.local.set({pcpLvPace:{at:Date.now(),r:out}})}catch(_){}
     return {list,mode:candyPlan.mode,mult:candyPlan.rules?.mult,cap:candyPlan.rules?.cap}}
 // Only reuse a parsed save if every byte outside the root updatedAt number is
