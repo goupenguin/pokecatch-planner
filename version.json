@@ -1,11 +1,11 @@
 {
-  "version": "4.0.65",
-  "summary": "对战塔区分待领和补发，按顺序逐颗预演奖励蛋",
-  "sha256": "3d0715bee3061aba70ef20e7533da817b087d7f03d46cde4b6455da111a39523",
-  "firefoxSha256": "7a3448fac5d5da4c58bae232d44bf308cf017351b73a427e386851f0d786d677",
-  "userscriptSha256": "4914e07af2741b736a2020a179da86b0085710032aa1712418607e9a2e241a1c",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/c4d14a203312658d3fcf87dafc39c0c21c69fb74/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/c4d14a203312658d3fcf87dafc39c0c21c69fb74/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/c4d14a203312658d3fcf87dafc39c0c21c69fb74/pcplanner.user.js",
-  "revision": "c4d14a203312658d3fcf87dafc39c0c21c69fb74"
+  "version": "4.0.66",
+  "summary": "首页合并重复入口，团战按实际抽区收起，展开待办刷新时保留焦点",
+  "sha256": "a008ef1864805c9593ae2096cda70dbb9e968fb161c481bc382b5ef16d8ec10f",
+  "firefoxSha256": "98e128d6df0571c138afe7c6399e2ab1256e7d9b781952963a2324544e3259d2",
+  "userscriptSha256": "972b798260b3ce868b739fd7538598ad766797a3f1c0afeb4db854069ed3c5ad",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/53313feeddd690749e3a2c47d2d09184b217acea/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/53313feeddd690749e3a2c47d2d09184b217acea/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/53313feeddd690749e3a2c47d2d09184b217acea/pcplanner.user.js",
+  "revision": "53313feeddd690749e3a2c47d2d09184b217acea"
 }

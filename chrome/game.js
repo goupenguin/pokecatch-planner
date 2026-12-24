@@ -6249,7 +6249,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
     const s=saveSnapshot,u=s?.under;
     // Local counters may change before a batched write to extension storage.
     const key=JSON.stringify([s?.seed,u?.day,u?.sent,u?.extra,u?.slots?.map(x=>[x.end,x.rc]),
-      s?.eggs?.map(x=>x?.hatchAt),s?.candy?.played,s?.candy?.runs,!!s?.candy?.run,s?.bloc?.played,s?.bloc?.runs,s?.raidDaily?.done,s?.story?.badges,s?.worldLive]);
+      s?.eggs?.map(x=>x?.hatchAt),s?.candy?.played,s?.candy?.runs,!!s?.candy?.run,s?.bloc?.played,s?.bloc?.runs,s?.raidDaily,s?.story?.badges,s?.worldLive]);
     if(key!==resourceKey201){resourceKey201=key;refresh().catch(()=>{})}
   });hudInterval(refreshLoop,15000);setTimeout(()=>refresh().catch(()=>{}),2500);
   MEMSUB.push(c=>{if(c.pcpSnap||c.pcpRem)refresh().catch(()=>{})});
