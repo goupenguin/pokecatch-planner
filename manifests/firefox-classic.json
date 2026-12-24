@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "4.0.58",
-  "description": "野生异色战报分开记录实出、单球估算和捕获回执，转糖缺记录不判失败。撤战清理旧目击，当期已齐优先找下一期可补的形态。",
+  "version": "4.0.59",
+  "description": "糖厂快算补齐已持有成员的合法换位，复用同队结果，分开显示逐位和合练进度。南瓜怪人的持有统计排除借用个体。",
   "browser_specific_settings": {
     "gecko": {
       "id": "pcplanner@519.one",

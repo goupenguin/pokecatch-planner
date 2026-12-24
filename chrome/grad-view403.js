@@ -20,7 +20,7 @@ function hash(text){
 }
 function signature(job){
   const {snap:s,kind:k,day,arg,taste,used,left,held}=job;
-  return hash(JSON.stringify([k==='bloc'?'moves453':'g453.1',!!job.includeFuture,G.PCP.eventSignature(s,k),k,day,arg,taste,used,left,held,s.eventTeams?.[k],
+  return hash(JSON.stringify([k==='bloc'?'moves453':'g481.1',!!job.includeFuture,G.PCP.eventSignature(s,k),k,day,arg,taste,used,left,held,s.eventTeams?.[k],
     k==='candy'?s.candy?.last?.at:[s.bloc?.last?.at,s.bloc?.last?.team],s.story?.badges,s.story?.unlocked,s.under?.slots?.map(x=>x.mons),s.mons.filter(m=>m.td||m.protected).map(m=>[m.u,m.td,!!m.protected])]));
 }
 // The published ranking compares completed builds. Inventory must never decide the result.
@@ -372,11 +372,11 @@ function compare446(box,res,now,job,nm,open){
     add(sizes,'南瓜怪人 · 四种尺寸核对',soft+';min-height:32px;color:#bfeee2','summary');
     sizes.addEventListener('toggle',()=>{
       if(!sizes.open||sizes.childElementCount>1)return;
-      add(sizes,'卡洛斯第 9 章捕捉对应尺寸的南瓜精，用连接线进化。这里只核对持有情况。',soft);
+      add(sizes,'卡洛斯第 9 章 16 号道路，夜间捕捉对应尺寸的南瓜精，再用连接线进化。这里只核对自己的持有情况。',soft);
       const forms=new Map([[711,'中'],[71101,'小'],[71102,'大'],[71103,'特大']]);
       const held=new Map();
       for(const m of job.snap.mons){
-        if(!m||!forms.has(m.i))continue;
+        if(!m||m.u==null||String(m.u).startsWith('f:')||!forms.has(m.i))continue;
         const k=key(m),prev=held.get(k);
         if(!prev||m.r>prev.r||m.r===prev.r&&m.l>prev.l)held.set(k,m);
       }
@@ -500,7 +500,7 @@ function screen(box,res,job,api){
   const metrics=add(summary,'',space+'flex:1');
   const line=add(metrics,'',space+'display:flex;gap:7px;flex-wrap:wrap;align-items:baseline');
   const n=candy?accurate.n:now.n;
-  add(line,'建议队伍 · 平均 '+fmt(now.score)+' '+unit,'font-size:17px;font-weight:750;color:#f3f8ff');
+  add(line,(candy&&api.pending?'暂定队伍':'建议队伍')+' · 平均 '+fmt(now.score)+' '+unit,'font-size:17px;font-weight:750;color:#f3f8ff');
   if(candy)add(line,n+' 趟',soft+';color:#a5e2dc');
   add(metrics,'每'+(candy?'趟 ':'场 ')+reward(now),soft);
   add(base,candy?'过 '+gate+' 层 '+now.hits+'/'+n+' 趟':now.runs.map((v,i)=>'第 '+(job.used+i+1)+' 场 '+v.step+' 档').join(' · '),soft+';color:#a5e2dc;margin-top:6px');
@@ -945,16 +945,17 @@ async function batch453(job,r,n,{store,signal,progress,valid,onCurrent,trialTeam
     await Promise.all(Array.from({length:lanes},(_,i)=>lane(i)));
   }
   check();
-  if(refine448&&!trialTeams&&n===32){
-    const extra=plan.refine448();
-    if(extra.length)await batch453(job,null,n,{store,signal,progress,valid,trialTeams:extra},laneWorker);
+  if(refine448&&!trialTeams&&(n===12||n===32)){
+    // Compare all legal swaps of owned targets on the quick pass. Models wait for 32.
+    const extra=plan.refine448(n===12);
+    if(extra.length)await batch453(job,null,n,{store,signal,progress:progress&&((i,m,a)=>progress(i,m,a,'逐位核对')),valid,trialTeams:extra},laneWorker);
     check();
   }
   let focus453;
   if(joint453&&!trialTeams){
     const combo=plan.joint453();
     focus453=combo.focus453;
-    if(combo.extra.length)await batch453(job,null,n,{store,signal,progress,valid,trialTeams:combo.extra},laneWorker);
+    if(combo.extra.length)await batch453(job,null,n,{store,signal,progress:progress&&((i,m,a)=>progress(i,m,a,'核对合练')),valid,trialTeams:combo.extra},laneWorker);
     check();
   }
   const result=plan.finish();
@@ -1022,7 +1023,7 @@ async function precompute416(job,{preparedSig,plans,store,makeWorker,url,signal,
     // A combined rehearsal must not change the ordinary card or its team.
     if(res.chosen)res={...res,chosen:null};
   }
-  const exact=job.kind==='candy'&&res.now?await replay416(job,res,12,{store,makeWorker,signal,valid,joint453:true}):null;
+  const exact=job.kind==='candy'&&res.now?await replay416(job,res,12,{store,makeWorker,signal,valid,refine448:true,joint453:true}):null;
   if(!valid())return false;
   const proof=proof416(job,exact?.rows?.[0]||res.now,exact?.n||0);
   if(!proof&&res.now)return false;
@@ -1327,7 +1328,7 @@ function controller(makeWorker,url,name,portrait){
     button(status,'停止模拟',()=>abort('已停止，保留已结算的进度。'));
     const control=new AbortController();
     worker={terminate:()=>control.abort()};
-    let last=-1;
+    let last=-1,stage='';
     const onCurrent=exact||el.dataset.stage440==='training'?null:data=>{
       if(!current(id))return;
       status.querySelector?.('[data-late-note476]')?.remove();
@@ -1340,11 +1341,13 @@ function controller(makeWorker,url,name,portrait){
       el.dataset.stall476='1';
       abort('连续 19.5 秒无进展，已暂停。可接着算。');
     };
-    const progress=(count,total,advanced=false)=>{
-      if(!current(id)||count===last&&!advanced)return;
-      if(count!==last){
-        last=count;
-        stat.textContent=(el.dataset.stage440==='training'?'正在算培养':exact?'正在加算':'正在算队伍')+' · '+count+'/'+total;
+    const progress=(count,total,advanced=false,phase='')=>{
+      if(!current(id))return;
+      const label=phase||(el.dataset.stage440==='training'?'正在算培养':exact?'正在加算':'正在算队伍');
+      if(count===last&&label===stage&&!advanced)return;
+      if(count!==last||label!==stage){
+        last=count;stage=label;
+        stat.textContent=label+' · '+count+'/'+total;
       }
       clearTimeout(timer);timer=setTimeout(stalled,19500);
     };

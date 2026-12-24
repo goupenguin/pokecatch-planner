@@ -20,7 +20,12 @@ for(const kind of ['candy','bloc']){
  assert.notEqual(V.signature(j),V.signature({...j,includeFuture:true}));
  const r=G[kind](j,D),catalog=G[kind]({...j,includeFuture:true},D);
  assert(r.rows.length>=10&&catalog.rows.length>=10);
- assert.equal(r.joint.length+r.route.length,0);assert.equal(r.chosen,null);
+ assert.equal(r.route.length,0);assert.equal(r.chosen,null);
+ // Since 453 the bloc panel also shows automatic, paired comparisons.
+ if(kind==='bloc'){
+  assert.deepEqual(r.joint.map(x=>x.keys),r.focus453.slice(1).map((_,i)=>r.focus453.slice(0,i+2)));
+  for(const x of r.joint)assert(x.keys.every(k=>x.after.team.some(m=>G.key(m)===k)));
+ }else assert.equal(r.joint.length,0);
  assert.deepEqual(r.now,catalog.now,'switch must keep the live baseline');
  assert.equal(new Set(r.rows.map(x=>x.key)).size,r.rows.length);
  assert(r.rows.some(x=>x.now)&&r.rows.some(x=>!x.now));
@@ -40,4 +45,4 @@ for(const kind of ['candy','bloc']){
   assert(!G.candy({...j,picks:['49317:1','716:1']},D).chosen,'never silently shorten a requested team');
  }
 }
-console.log('PASS 408 / eligible forms, both scopes, one ranked list, same live baseline, no automatic combinations');
+console.log('PASS 408 / eligible forms, both scopes, one ranked list, same live baseline, paired comparisons without a manual selection');
