@@ -208,7 +208,7 @@ function controller(makeWorker,url,name,portrait){
   let box,body,active,origin,key='',running=null,ctx,failed=false,full=true,expires=0,fold,summary,anchor,shownSnap;
   const cache=new Map(),store=(globalThis.browser||globalThis.chrome)?.storage?.local;
   const graduate=G.PCGraduateView?.controller(makeWorker,url,name,portrait);
-  function cancel(){if(running){clearTimeout(running.timer);running.w?.terminate();running=null}}
+  function cancel(){if(running){clearTimeout(running.timer);running.wake?.();running.w?.terminate();running=null}}
   function stop(){graduate?.stop();cancel();key='';anchor?.removeAttribute('data-pcp-native-tip');fold?.remove();box?.remove();box=body=origin=ctx=fold=summary=anchor=shownSnap=null;full=true}
   function budgetStamp(s){
     return JSON.stringify([s.items?.['exp-candy-big'],s.items?.['exp-candy-xl'],s.items?.['rare-candy'],s.under?.gems]);
@@ -276,7 +276,7 @@ function controller(makeWorker,url,name,portrait){
     if(graduate&&['candy','bloc'].includes(active)&&typeof job!=='string'){
       cancel();key='';expires=Infinity;
       if(fold&&!fold.open){graduate.stop();summary.textContent='今日培养 · 展开对比奖励';return}
-      return graduate.mount(box,job,summary,ctx.plan);
+      return graduate.mount(box,job,summary,ctx.plan,!manual);
     }
     graduate?.stop();
     if(active==='tower'&&typeof job!=='string'&&!full){
@@ -369,6 +369,13 @@ function controller(makeWorker,url,name,portrait){
       if(owner&&store)try{store.set({[slot]:{key:next,res}})?.catch(()=>{})}catch(_){}
       show(res,{...job,snap:job.kind==="candy"?ctx.snap:job.snap,left:ctx.lastLeft});retain();
     }
+    // Keep cached answers and explicit comparisons immediate.
+    if(!manual&&job.kind==='tower'){
+      await new Promise(resolve=>{work.wake=resolve;work.timer=setTimeout(resolve,150)});work.wake=null;
+      if(work!==running)return;
+      if(document.hidden||!box?.isConnected||PCP.ugDate()!==job.day)return stop();
+      if(fold&&!fold.open){cancel();key='';return}
+    }
     const limit=job.kind==='tower'||job.kind==='under'?19300:29000;
     const until=Date.now()+limit-300;
     work.timer=setTimeout(()=>finish(null),limit);
@@ -396,7 +403,9 @@ function controller(makeWorker,url,name,portrait){
       if(!fold){
         fold=document.createElement('details');fold.dataset.pcp='training-fold';fold.dataset.kind304=kind;
         summary=add(fold,'先练谁 · 展开计算','cursor:pointer;min-height:36px;padding:6px;line-height:1.6;white-space:normal;overflow-wrap:anywhere;color:var(--text,inherit);font-weight:650','summary');
-        fold.append(box);fold.ontoggle=()=>{if(fold.open){if(!running&&!body?.childElementCount)key='';run()}else{graduate?.stop();cancel();key='';expires=0;active=origin}};
+        fold.append(box);fold.ontoggle=event=>{
+          if(event.currentTarget!==fold)return;
+          if(fold.open){if(!running&&!body?.childElementCount)key='';run()}else{graduate?.stop();cancel();key='';expires=0;active=origin}};
       }
       if(fold.parentNode!==host){
         if(kind==='tower'){
