@@ -2,7 +2,8 @@
 // only on submission. Existing orders always use npcTime409 instead.
 (function(P){
 'use strict';
-const speed=[.6,1,1.6,2.5],tick=[0,20,8,3],first=[0,.07,.17,.8],floor=[0,.012,.012,.12],target=[0,180,90,30];
+// 0.6.313. These apply only to quotes. A posted order retains its own tf/tp.
+const speed=[.6,1,1.6,2.5],tick=[0,20,8,3],first=[0,.06,.13,.8],floor=[0,.009,.009,.12],target=[0,180,90,30];
 function grade(d){return d>60?0:d<=5?3:d<=20?2:1}
 function delay(give,want,iv){
   // The game sets the requested monster to the same level. Its level
