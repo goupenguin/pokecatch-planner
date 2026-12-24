@@ -191,28 +191,60 @@ async function checkPublic(force=false){
     const manifest=B.runtime.getManifest(),cur=manifest.version,gecko=manifest.browser_specific_settings?.gecko;
     if(!validVersion431(cur))throw Error('invalid local version');
     const signal=AbortSignal.timeout(15000);
-    async function readFeed(url){
-      const r=await fetch(url+'?t='+Date.now(),{cache:'no-cache',credentials:'omit',redirect:'error',signal});
-      if(!r.ok||Number(r.headers?.get('content-length'))>262144)throw Error('invalid feed');
-      return r.json();
+    async function readFeed(url,retry=false){
+      const r=await fetch(url+'?t='+Date.now()+(retry?'&retry=1':''),{cache:'no-cache',credentials:'omit',redirect:'error',signal});
+      const limit=262144;
+      if(!r.ok||Number(r.headers?.get('content-length'))>limit)throw Error('invalid feed');
+      // Count decoded response bytes too. Compressed and chunked responses may
+      // have a small or missing Content-Length.
+      if(!r.body)return r.json();
+      const reader=r.body.getReader(),decoder=new TextDecoder('utf-8',{fatal:true});
+      let bytes=0,text='';
+      try{
+        for(;;){
+          const {done,value}=await reader.read();
+          if(done)break;
+          if((bytes+=value.byteLength)>limit){await reader.cancel();throw Error('oversize feed')}
+          text+=decoder.decode(value,{stream:true});
+        }
+        return JSON.parse(text+decoder.decode());
+      }finally{reader.releaseLock()}
     }
-    let data=await readFeed(gecko?gecko.update_url:PUB_VER),latest,hash;
+    if(!pubState211)pubState211=await P(['pcpPubUpdate','pcpPubError']);
     if(BG_PAUSED||rev!==BG_REV)return 'paused';
-    if(gecko){
+    const old=pubState211.pcpPubUpdate;
+    // Unpinned historical notices can still be withdrawn. A pinned newer
+    // release survives out-of-order CDN responses, even after worker restart.
+    const pending=validVersion431(old?.version)&&compareVer(old.version,cur)>0&&
+      typeof old.revision==='string'&&/^[a-f0-9]{40}$/.test(old.revision);
+    const source=gecko?gecko.update_url||PUB_VER.replace('version.json','updates.json'):PUB_VER;
+    async function readLatest(retry=false){
+      const data=await readFeed(source,retry);
+      if(!gecko)return data;
       const updates=data?.addons?.[gecko.id]?.updates;
       if(!Array.isArray(updates))throw Error('invalid update feed');
       const xpi=PUB_VER.replace('version.json','pcplanner-firefox-android-nightly.xpi');
       let entry=null;
       for(const e of updates)if(e?.update_link===xpi&&validVersion431(e.version)&&(!entry||compareVer(e.version,entry.version)>0))entry=e;
       if(!entry)throw Error('missing update version');
+      return entry;
+    }
+    let data=await readLatest(),latest,hash;
+    if(BG_PAUSED||rev!==BG_REV)return 'paused';
+    if(pending&&validVersion431(data?.version)&&compareVer(data.version,old.version)<0){
+      data=await readLatest(true);
+      if(BG_PAUSED||rev!==BG_REV)return 'paused';
+      if(!validVersion431(data?.version)||compareVer(data.version,old.version)<0)throw Error('stale feed');
+    }
+    if(gecko){
+      const entry=data;
       data={version:entry.version};
       // The Firefox feed stays compatible with older clients. Read the release
       // details only for a newer XPI, and require the two manifests to agree.
       if(compareVer(entry.version,cur)>0&&compareVer(entry.version,'4.0.31')>=0){
         hash=entry.update_hash;
         if(typeof hash!=='string'||!/^sha256:[a-f0-9]{64}$/.test(hash))throw Error('invalid update hash');
-        const old=pubState211?.pcpPubUpdate;
-        if(old?.version===entry.version&&old.hash===hash&&old.revision)data=old;
+        if(force!==true&&pending&&old.version===entry.version&&old.hash===hash)data=old;
         else{
           data=await readFeed(PUB_VER);
           if(data?.version!==entry.version||'sha256:'+data.firefoxSha256!==hash)throw Error('release in progress');
