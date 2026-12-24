@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "4.0.64",
-  "description": "弹珠保留展开预报，分清免费、在途、兑换和购球回执",
+  "version": "4.0.65",
+  "description": "对战塔区分待领和补发，按顺序逐颗预演奖励蛋",
   "permissions": [
     "alarms",
     "storage",

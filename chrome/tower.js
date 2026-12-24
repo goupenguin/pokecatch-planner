@@ -482,11 +482,12 @@
     // Records and milestones pay independently. The one-off
     // Nov 23 catch-up is outside the supported weeks. No historic back pay.
     const valid = f => Number.isSafeInteger(f) && f >= 0 && f <= 1000000;
-    if (week <= '2026-11-23' || !tower || !tower.paid || typeof tower.paid !== 'object' ||
-        Array.isArray(tower.paid) || !valid(floor)) return result;
+    const ledger = tower?.paid ?? {};
+    if (week <= '2026-11-23' || !tower || typeof ledger !== 'object' ||
+        Array.isArray(ledger) || !valid(floor)) return result;
     if (tower.bestWeek !== null && (!monday(tower.bestWeek) || tower.bestWeek > week)) return result;
     const record = tower.bestWeek === week ? tower.bestFloor : 0;
-    const paid = Object.hasOwn(tower.paid,week) ? tower.paid[week] : 0;
+    const paid = Object.hasOwn(ledger,week) ? ledger[week] ?? 0 : 0;
     const base = reference === undefined ? record : reference;
     if (![record,paid,base].every(valid)) return result;
 
@@ -508,8 +509,15 @@
       return Object.keys(units).filter(k=>k==='bp'||p[k])
         .map(k=>(signed && p[k]>0?'+':'')+p[k]+units[k]).join(' ');
     }
-    return {...result, record, paid, total, prior, delta,
-      rewardText:'本周通关 '+floor+' 层预计新增 '+label(total,false)+(base===floor?'':' · 比 '+base+' 层 '+label(delta,true))};
+    const catchUp=base===record?{...prior}:pay(record);
+    // A missing ledger may cover floors already reached. Separate those
+    // milestones before comparing two new runs, including a shorter replay.
+    const after=value=>Object.fromEntries(Object.keys(value).map(k=>[k,Math.max(0,value[k]-catchUp[k])]));
+    const net=catchUp.bp?after(total):total,prev=catchUp.bp?after(prior):prior;
+    const diff=catchUp.bp?Object.fromEntries(Object.keys(net).map(k=>[k,net[k]-prev[k]])):delta;
+    const due=catchUp.bp?'已达标待补发 '+catchUp.bp+'BP，塔蛋按队列核对。补发后':'本周';
+    return {...result, record, paid, total, prior, delta, catchUp,
+      rewardText:due+'通关 '+floor+' 层预计新增 '+label(net,false)+(base===floor?'':' · 比 '+base+' 层 '+label(diff,true))};
   }
   root.PCT = {week477,key418,complete418,report418,trainingSession:sessionC05,nextTarget,group184:id=>(catalog184??=engine252(Math,Date).Game).singleOf(id)||id,checkpoint184,compare184,trainingOrder,bpOf:f=>tower().bpOf(f),steps:f=>tower().steps(f),weekKey, signature, pool, plan, run, RULES:{SPEED_PACE:2.5}, set() {},
     ZH:{normal:'一般',fire:'火',water:'水',grass:'草',electric:'电',ice:'冰',fighting:'格斗',poison:'毒',ground:'地面',flying:'飞行',psychic:'超能力',bug:'虫',rock:'岩石',ghost:'幽灵',dragon:'龙',dark:'恶',steel:'钢',fairy:'妖精'},
