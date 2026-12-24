@@ -828,8 +828,12 @@ function backupTick(now,manual=false){
   try{
     const done=r=>{
       if(seq!==backupSeq421||dead())return;
-      if(manual)backupNotice(r);
-      if(r?.ok)backupDue=Date.now()+Math.max(1000,Math.min(900000,Number(r.nextMs)||900000));
+      if(manual&&!document.hidden&&!paused)backupNotice(r);
+      if(r?.ok){
+        const wait=Math.max(1000,Math.min(900000,Number(r.nextMs)||900000));
+        // A suspended tab can receive the reply well after its deadline.
+        backupDue=Math.min(Date.now()+wait,Number.isSafeInteger(r.nextAt)?r.nextAt:now+wait);
+      }
       if(!saving110()||!nightStats)return;
       if(r?.ok){
         nightStats.lastBackupCheck=Date.now();
@@ -842,9 +846,24 @@ function backupTick(now,manual=false){
 }
 // Native save button: keep the game's own click/confirmation/cooldown intact.
 let manualBackupAt=0,manualBackupMarker=null,backupToast=null,backupToastTimer=0;
+// A previous trainer's outstanding confirmation, toast and timer cannot
+// control the new trainer. Reuse the existing watch, including its owner gate.
+if(typeof onWin==='function'){
+  let previous;
+  const checkTrainer=()=>{
+    const seed=saveSnapshot?.seed;if(!seed)return;
+    if(previous&&previous.id===seed.id&&previous.since===seed.since)return;
+    if(previous){
+      backupSeq421++;saveClick421++;backupDue=0;manualBackupAt=0;
+      clearTimeout(backupToastTimer);backupToast?.remove();backupToast=null;
+    }
+    previous={id:seed.id,since:seed.since};
+  };
+  for(const event of ['pcp-save-ready','pcp-lock-ready'])onWin(event,checkTrainer,true);
+}
 function backupNotice(result){
   if(dead())return;
-  const msg=!result?.ok?'云备份未完成，请稍后重试':({confirmed:'Google Drive 存档已校验',pending:'新存档等待同步',error:'云端未确认，稍后自动重试',disabled:'本机已备份 · 可在设置里绑定网盘',older:'这份存档较旧，已保留较新版本'}[result.cloud]||'本机存档已检查');
+  const msg=!result?.ok?'云备份未完成，请稍后重试':({confirmed:'Google Drive 存档已校验',pending:'新存档等待同步',error:'云端未确认，稍后自动重试',disabled:'本机已备份 · 可在设置里绑定网盘',older:'存档较旧或时间冲突，已保留原备份',invalid:'存档时间异常，未上传',conflict:'网盘配对重复，未上传'}[result.cloud]||'本机存档已检查');
   if(!backupToast){backupToast=document.createElement('div');backupToast.setAttribute('role','status');backupToast.style.cssText='position:fixed;right:8px;top:56px;z-index:2147483647;max-width:calc(100vw - 24px);padding:7px 10px;background:#193044;color:#fff;border-radius:8px;font-size:12px;pointer-events:none';document.body.append(backupToast)}
   backupToast.textContent=msg;clearTimeout(backupToastTimer);backupToastTimer=setTimeout(()=>{backupToast?.remove();backupToast=null},5000);
 }
@@ -866,13 +885,15 @@ document.addEventListener('click',e=>{
   }else if(manualBackupAt>Date.now()&&e.target.closest?.('#modal-root')){
     // The game's confirmation handler records its own save marker. Read after
     // its handler, without intercepting the confirmation or modifying the game.
-    const seq=saveClick421;
+    // A quick cancel can close the modal before the 250 ms fallback fires.
+    // Invalidate that fallback even when the user never confirmed.
+    const seq=++saveClick421;
     setTimeout(()=>{
       if(seq!==saveClick421||dead()||manualBackupAt<=Date.now())return;
       const marker=manualBackupMarkerNow();
       if(marker&&marker!==manualBackupMarker){
         manualBackupMarker=marker;manualBackupAt=0;backupTick(Date.now(),true);
-      }
+      }else if(document.getElementById?.('modal-root')?.classList.contains('open')===false)manualBackupAt=0;
     },600);
   }
 },true);
