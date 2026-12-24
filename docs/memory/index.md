@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|VX490|原生好友 借队 保留原队 即时存档 已用 借宠名额 29 30 31 32|chrome/game.js chrome/core.js|QA-4.0.67.md tests/friend490.test.cjs tests/retain490.ui.cjs tests/friends472.ui.cjs tests/receipt447.test.cjs|
 |VX488|首页 异色团战 抽取 重抽 折叠 进度 待办 24 26 67|chrome/core.js chrome/app.js chrome/reminders.js chrome/game.js|QA-4.0.66.md tests/fold488.test.cjs tests/close441.ui.cjs tests/home488.bench.cjs tests/close441.test.cjs tests/menu445.test.cjs|
 |VX487|塔蛋 待补发 掉落奖励 周一 FIFO 满仓 领取先后 80 63|chrome/core.js chrome/game.js chrome/tower.js|QA-4.0.65.md tests/hatch487.official.cjs tests/hatch487.test.cjs tests/hatch487.bench.cjs tests/eggs444.test.cjs tests/rewards444.ui.cjs tests/week477.test.cjs|
 |VX486|弹珠 购球 免费球 兑换 补结算 神秘奖 保底 74|chrome/core.js chrome/game.js chrome/save-worker.js chrome/push425.js src/core/casino-slot-planner.js|QA-4.0.64.md tests/pachi446.ui.cjs tests/pachi486.official.cjs tests/pachi486.test.cjs tests/pachi486.bench.cjs tests/cycle484.test.cjs|
