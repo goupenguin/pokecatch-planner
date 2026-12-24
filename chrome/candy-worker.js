@@ -130,12 +130,14 @@ function replayTeam(input){
   let doubles=0,aura=null,wx=null;
   const previous=Game.pcpReplay123;
   const fast415=candy&&input.native224&&input.fast415!==false&&input.fast405!==false&&input.fast403!==false;
+  // Deployment choices may be shared by trials of this exact lineup only.
+  const lineup434=fast415&&input.autoSwitch!==false&&input.mons.length<=6&&!input.mons.some(m=>+m.i===132)?[]:null;
   const scope=fast415&&batchKey415(input);
   if(fast415&&batch415?.scope===scope&&batch415.memo.unitNames405.size<768){
     Game.pcpReplay123=batch415.memo;
   }else if(candy&&input.native224){
     Game.pcpReplay123={order408,objects:new WeakMap(),ids:new Map(),table:[],
-      factory415:fast415?[]:null,power415:fast415?[Object.create(null),Object.create(null)]:null,
+      factory415:fast415?[]:null,chosen434:fast415?[]:null,status434:fast415?[]:null,power415:fast415?[Object.create(null),Object.create(null)]:null,
       matchup405:input.fast405!==false?new Map():null,move405:new Map(),unit405:new WeakMap(),unitNames405:new Map()};
     batch415=fast415?{scope,memo:Game.pcpReplay123}:null;
   }
@@ -166,7 +168,7 @@ function replayTeam(input){
         if(candy&&input.fast403!==false){
           state.pcpReady403=state.adv;
           if(input.native224&&input.fast405!==false)state.pcpStats405=new WeakMap();
-          if(fast415)state.pcpFast415={status:new WeakMap(),hp:new WeakMap(),party:new Map(run.mons.map(m=>[m.uid,m]))};
+          if(fast415)state.pcpFast415={lineup434,hp:new WeakMap(),party:new Map(run.mons.map(m=>[m.uid,m]))};
         }
         for(let step=0;step<20000;step++){
           const events=Adventure.step();
