@@ -177,6 +177,23 @@ function rtify(root){if(!root)return;root.querySelectorAll('table:not(.rt):not([
 function meter(value,max,label){
   return Number.isFinite(value)&&max>0?`<progress class="pc-meter" aria-label="${esc(label)}" max="${max}" value="${Math.min(max,Math.max(0,value))}"></progress>`:'';
 }
+function pilotUntil441(now){
+  if(!host7?.on||!hostKey7||hostKey7!==owner7())return 0;
+  return Number.isSafeInteger(host7.end)?host7.end>now?host7.end:0:Infinity;
+}
+function todoData441(now){
+  return {mega:D.mega,species:D.species,pilotUntil441:pilotUntil441(now),
+    canSend441(bay){
+      // Reuse the existing home agenda for empty bays. If all bays are
+      // occupied, stop as soon as three eligible reserves are found.
+      if(bay==null)return dayAgenda123(now).canSend;
+      const roster=ugView();
+      if(!roster.current||!roster.runs)return false;
+      let n=0;
+      for(const m of roster.byUid.values())if(!roster.reason(m.u,bay)&&++n===3)return true;
+      return false;
+    }};
+}
 function dailyDone441(now){
   const rows=[],day=PCP.ugDate(now),u=SNAP.under;
   const add=(tab,label,n)=>rows.push(`<button class="chip" data-t="${tab}">${label} · ${n} 次</button>`);
@@ -189,7 +206,7 @@ function dailyDone441(now){
   }
   return completed441('daily','今日 '+rows.length+' 项',rows.join(''));
 }
-function todoCard(){const now=Date.now();let L=[],known=true;try{L=PCR.todo(SNAP,{mega:D.mega,species:D.species},now)}catch(e){known=false}
+function todoCard(){const now=Date.now();let L=[],known=true;try{L=PCR.todo(SNAP,todoData441(now),now)}catch(e){known=false}
   const act=L.filter(x=>!x.info),info=L.filter(x=>x.info);
   const row=x=>`<li class="td-i${x.info?' tdinfo':''}"><span class="td-ic">${x.icon}</span><span class="td-b"><b>${esc(x.txt)}</b>${x.sub?`<small>${esc(x.sub)}</small>`:''}${x.progress?meter(...x.progress,'今日派遣次数'):''}${x.portraits?`<button class="egg-peek" data-t="breed">${x.portraits.filter(Boolean).map(id=>sprImg(id,false,'ag-face')).join('')} 培育屋 ›</button>`:''}${x.stones?stoneChips(x.stones):''}</span></li>`;
   return `<section class="card todo-card"><h3>今日待办</h3>${act.length?`<ul class="todo">${act.map(row).join('')}</ul>`:`<p class="td-ok">${known?'暂无到期提醒':'待同步'}</p>`}${dailyDone441(now)}${info.length?`<ul class="todo">${info.map(row).join('')}</ul>`:''}</section>`}
@@ -1267,10 +1284,18 @@ function homeQuick105(now){
 // read-only cards. Re-evaluate owner, locks, order, route and buttons live.
 let staticHome163;
 function todoSummary164(now=Date.now()){
-  let items;
-  try{items=PCR.todo(SNAP,{mega:D.mega,species:D.species},now).filter(x=>!x.info)}catch(_){}
+  let items,stamp='';
+  try{
+    const rows=PCR.todo(SNAP,todoData441(now),now);
+    const daily=rows.find(x=>x.close441||x.info);
+    if(daily)stamp=(daily.close441?daily.txt:'')+daily.sub;
+    items=rows.filter(x=>!x.info);
+  }catch(_){}
   const berries=berryStates(SNAP,now);
-  return '<details data-fold="todo164"><summary>今日待办'+(items?.length?' '+items.length+' 项 · '+esc(items[0].txt):items?' · 暂无到期提醒':' · 待同步')+' · 树果 '+berries.length+'</summary></details>';
+  const closing=items?.find(x=>x.close441);
+  const brief=closing&&closing===items[0]?' · 今日收尾 '+closing.close441+' 项':
+    items?.length?' '+items.length+' 项 · '+esc(items[0].txt):items?' · 暂无到期提醒':' · 待同步';
+  return '<details data-fold="todo164" data-close441="'+esc(stamp)+'"><summary>今日待办'+brief+' · 树果 '+berries.length+'</summary></details>';
 }
 // The summary only changes at a countdown boundary or a real task boundary.
 // Keep arbitrary-second save timestamps in the key so a hatch/return/expiry is
@@ -1278,6 +1303,7 @@ function todoSummary164(now=Date.now()){
 function todoTimers220(){
   const out=[],add=(value,...offsets)=>{const at=+value;if(Number.isFinite(at))for(const offset of offsets)out.push(at+offset)};
   for(const slot of SNAP.under?.slots||[])add(slot?.end,0);
+  if(SNAP.program8?.candyReset)add(SNAP.program8.candyReset,0);
   for(const buff of Object.values(SNAP.buffs||{}))add(buff?.until,-60*60000,0,30*60000,36*3600000);
   for(const egg of SNAP.eggs||[])add(egg?.hatchAt,-12*3600000,0);
   for(const at of SNAP.tradeDeadlines214??[SNAP.tradeExp])add(at,-12*3600000,0);
@@ -1292,7 +1318,13 @@ function todoClock220(now,timers){
     timers.reset210=reset;timers.checked210=now;
   }
   const marks=timers.map(at=>(now>=at?1:0)+':'+Math.round((at-now)/60000));
-  if(reset)marks.push('r:'+Math.round((reset-now)/60000));
+  if(reset){
+    marks.push('r:'+Math.round((reset-now)/60000));
+    if(reset-now<=3*3600000){
+      const end=pilotUntil441(now),left=reset-Math.max(now,end);
+      marks.push('c:'+end+':'+(end&&Math.round((end-now)/60000))+':'+(left>=60000)+':'+Math.min(2,Math.floor((left-1)/150000)));
+    }
+  }
   // Scheduled weather/stone windows and Paris reset use minute precision.
   return Math.floor(now/30000)+'|'+marks.join(',');
 }
