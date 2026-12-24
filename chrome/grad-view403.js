@@ -20,7 +20,7 @@ function hash(text){
 }
 function signature(job){
   const {snap:s,kind:k,day,arg,taste,used,left,held}=job;
-  return hash(JSON.stringify([k==='bloc'?'moves433':'g414.1',!!job.includeFuture,G.PCP.eventSignature(s,k),k,day,arg,taste,used,left,held,s.eventTeams?.[k],
+  return hash(JSON.stringify([k==='bloc'?'moves433':'g448.1',!!job.includeFuture,G.PCP.eventSignature(s,k),k,day,arg,taste,used,left,held,s.eventTeams?.[k],
     s.story?.badges,s.story?.unlocked,s.under?.slots?.map(x=>x.mons),s.mons.filter(m=>m.td||m.protected).map(m=>[m.u,m.td,!!m.protected])]));
 }
 // The published ranking compares completed builds. Inventory must never decide the result.
@@ -532,6 +532,33 @@ function screen(box,res,job,api){
       stockDetail(el,x);
     }
     strip(el,r.team);
+    if(candy&&accurate&&!api.pending&&x.keys?.length===1&&matches.has(x.keys[0])&&api.swap448){
+      const candidate=r.team.find(m=>m.i+':'+Number(!!m.s)===x.keys[0]);
+      if(candidate&&!now.team.some(m=>String(m.u)===String(candidate.u))){
+        const out=add(el,'',space);out.dataset.swaps448='';
+        const show=({rows,original,whole,count})=>{
+          out.replaceChildren();
+          const top=rows[0];
+          if(!top){add(out,'没有合法的单换位置。',soft);return}
+          add(out,'只换一只 · 其余五只不动 · 每队 '+count+' 趟',strong);
+          const beats=top.reward>whole.reward||top.reward===whole.reward&&top.score>whole.score;
+          const win=[original,whole,top].sort((a,b)=>b.reward-a.reward||b.score-a.score)[0];
+          add(out,win===original?'本批建议保留原队':beats?'本批建议只换下 '+nm(now.team[top.slot]):'本批建议采用上方整队方案',strong);
+          for(const t of rows){
+            const pay=Object.fromEntries(Object.keys(t.pay).map(k=>[k,t.pay[k]-original.pay[k]]));
+            add(out,(t===top?'单换最佳 · ':'')+'换下 '+(t.slot+1)+'. '+nm(now.team[t.slot])+' · '+gain419(t.score-original.score,'层',original.score,t.score)+' · '+payout(pay),t===top?strong:soft);
+          }
+
+          add(out,'按平均奖励排序，仅比较本批合法队伍。',soft);if(count<256)ask(256);
+        };
+        const ask=(count=n)=>button(out,count===256?'复核到 256 趟':'逐位比较 · 只换这一只',async b=>{
+          b.disabled=true;b.textContent='正在逐位比较…';
+          try{show(await api.swap448(candidate,now,r,count,out))}
+          catch(e){if(out.isConnected&&!pending448){out.replaceChildren();add(out,e.message,soft);ask()}}
+        });
+        ask();
+      }
+    }
     if(x.reuse?.length)add(el,'也适合 '+x.reuse.join('、'),soft);
   }
   if(res.chosen){
@@ -667,7 +694,7 @@ function screen(box,res,job,api){
     const info=add(meta,'',space+'display:flex;align-items:baseline;justify-content:space-between;gap:3px;flex-wrap:wrap;margin-top:2px;column-gap:9px');
     const lost=x.baseline.team.filter(a=>!r.team.some(b=>String(a.u)===String(b.u)));
     const state=x.future?'未开放':!x.now?'未拥有':'';
-    const replace=lost.length?'换下 '+nm(lost[0]).replace('普通 ','')+(lost.length>1?' 等 '+lost.length+' 只':''):(change(x)||'原队提升');
+    const replace=candy&&lost.length>1?'整队重排 · 换下 '+lost.length+' 只':lost.length?'换下 '+nm(lost[0]).replace('普通 ','')+(lost.length>1?' 等 '+lost.length+' 只':''):(change(x)||'原队提升');
     add(info,(state?state+' · ':'')+replace,soft+';flex:1;min-width:106px;font-weight:500');
     const outcome=primary?progress:same?(rank&&!ranked.paid?'到 '+fmt(r.score)+' '+unit:unchanged):gainText;
     add(info,outcome,soft+';text-align:right;font-weight:650;color:'+(same?'#b5c6da':rank?'#87e4c8':'#afc3d8'));
@@ -713,7 +740,7 @@ function lanes440(n,remaining,foreground,battery,cores){
   if(!foreground||!(cores>=4)||remaining<=(n===32?600:240))return 1;
   return battery&&!battery.charging&&!(battery.level>.25)?1:2;
 }
-async function replay416(job,r,n,{store,makeWorker,signal,progress,valid,onCurrent,trialTeams}){
+async function replay416(job,r,n,{store,makeWorker,signal,progress,valid,onCurrent,trialTeams,refine448=false}){
   const nav=G.navigator;
   let battery=progress&&G.__pcpHealthInput220?.(Date.now())?.battery;
   // The planner iframe doesn't own the HUD. Resolve its battery in parallel
@@ -794,6 +821,11 @@ async function replay416(job,r,n,{store,makeWorker,signal,progress,valid,onCurre
     await Promise.all(Array.from({length:lanes},(_,i)=>lane(i)));
   }
   check();
+  if(refine448&&!trialTeams&&n===32){
+    const extra=plan.refine448();
+    if(extra.length)await replay416(job,null,n,{store,makeWorker,signal,progress,valid,trialTeams:extra});
+    check();
+  }
   const result=plan.finish();
   if(!result)throw Error('未能核实完整结算。');
   return result;
@@ -862,9 +894,9 @@ function controller(makeWorker,url,name,portrait){
   const store=(globalThis.browser||globalThis.chrome)?.storage?.local;
   const cache=new Map(),picks=new Set(),roads=new Map(),targets=new Map();
   let depth=12,context,serial=0,worker,timer,el,summary,activeKey='',latest,exact,storedKey='',storedSlot,hadCache=false;
-  let roadControl;
+  let roadControl,pending448;
   function cancel(){serial++;roadControl?.abort();clearTimeout(timer);worker?.terminate();worker=null;if(el)delete el.dataset.comparing405}
-  function stop(){cancel();depth=12;picks.clear();activeKey='';el=latest=exact=context=summary=null}
+  function stop(){cancel();pending448=null;depth=12;picks.clear();activeKey='';el=latest=exact=context=summary=null}
   const current=id=>serial===id&&el?.isConnected&&context&&context.day===PCP.ugDate()&&!document.hidden;
   function save(o){try{store?.set(o)?.catch?.(()=>{})}catch{}}
   function remember(keys,team){
@@ -916,9 +948,42 @@ function controller(makeWorker,url,name,portrait){
     function* combos(){
       for(const [key,entry] of cache)if(key.startsWith(activeKey+'|')&&entry.res?.kind===context.kind)yield entry;
     }
-    screen(el,latest,context,{snap:()=>context?.snap,name,portrait,picks,run,stop,scope,inspect,road,showExact,accurate,pending,target,remember,combos,cacheHit:hadCache});
+    screen(el,latest,context,{snap:()=>context?.snap,name,portrait,picks,run,stop,scope,inspect,road,swap448,showExact,accurate,pending,target,remember,combos,cacheHit:hadCache});
     if(summary)summary.textContent=!latest.now?'查看今日培养':latest.kind==='candy'&&!accurate?'今日培养 · 正在配队…':
       '今日培养 · 建议队伍 '+fmt(accurate?.rows?.[0]?.score??latest.now.score)+(latest.kind==='bloc'?' 档':' 层');
+  }
+  async function swap448(candidate,base,proposal,n,out){
+    if(worker||roadControl&&!roadControl.signal.aborted&&el.querySelector('[data-road441][open]'))throw Error('等当前计算结束再试。');
+    if(pending448)throw Error('阵容已改变，请先重算。');
+    const job=context,id=serial;
+    const control=new AbortController(),valid=()=>current(id)&&out.isConnected&&out.closest('details')?.open;
+    const alternatives=[];
+    for(let slot=0;slot<6;slot++){
+      const team=base.team.slice();team[slot]=candidate;
+      if(PCF.legal(team))alternatives.push({team,slot});
+    }
+    const original={team:base.team},whole={team:proposal.team};
+    const trials=new Map();
+    // This batch shares one save, event, day and sample sequence.
+    const unique=row=>{
+      const k=JSON.stringify(row.team);
+      if(!trials.has(k))trials.set(k,row);
+      return trials.get(k);
+    };
+    alternatives.forEach(unique);
+    const before=unique(original),after=unique(whole);
+    const task=worker={terminate:()=>control.abort()};
+    const details=out.closest('details'),close=()=>{if(!details.open)control.abort()};
+    details.addEventListener('toggle',close);
+    const timer=setTimeout(()=>control.abort(),45000);
+    try{
+      await replay416(job,null,n,{store,makeWorker,signal:control.signal,valid,trialTeams:[...trials.values()]});
+      if(!valid())throw Error('配队已改变');
+      return {original:before,whole:after,count:n,rows:alternatives.sort((a,b)=>b.reward-a.reward||b.score-a.score)};
+    }finally{
+      clearTimeout(timer);details.removeEventListener('toggle',close);
+      if(worker===task)worker=null;
+    }
   }
   async function road(control,now,rows,n,progress){
     if(worker)throw Error('等当前计算结束后再试。');
@@ -1047,7 +1112,7 @@ function controller(makeWorker,url,name,portrait){
     };
     timer=setTimeout(()=>abort('模拟暂停，下次接着算。'),19500);
     try{
-      const result=await replay416(job,r,n,{store,makeWorker,signal:control.signal,valid:()=>current(id),progress,onCurrent});
+      const result=await replay416(job,r,n,{store,makeWorker,signal:control.signal,valid:()=>current(id),progress,onCurrent,refine448:true});
       if(!current(id))return;
       clearTimeout(timer);worker=null;
       delete el.dataset.comparing405;exact=result;
@@ -1062,7 +1127,32 @@ function controller(makeWorker,url,name,portrait){
     // A picker result is optional input for the next comparison. Its arrival must
     // never remount a live comparison or reset the active progress indicator.
     fromPlan416(job,plans);
-    if(activeKey===key&&el===node){context=job;summary=head;updateClock435(node,job.snap);return}
+    if(activeKey===key&&el===node){
+      if(pending448){
+        pending448=null;node.querySelector('[data-refresh448]')?.remove();
+        for(const child of node.querySelectorAll('[data-frozen448]')){child.disabled=false;child.removeAttribute('data-frozen448')}
+      }
+      context=job;summary=head;updateClock435(node,job.snap);return;
+    }
+    // Keep a finished comparison readable until the reader requests a new one.
+    // Never transfer a saved result between trainers, attempts or event days.
+    if(el===node&&job.kind==='candy'&&exact&&node.dataset.stage440==='done'&&
+       scopeKey(context)===scopeKey(job)&&context.left===job.left&&context.used===job.used&&
+       !job.snap.candy?.run&&PCP.ugOwner(job.snap)&&!job.snap.lockOnly){
+      if(node.querySelector('[data-refresh448]')){pending448=job;return}
+      cancel();pending448=job;
+      for(const child of node.querySelectorAll('button:enabled,input:enabled,select:enabled')){
+        child.disabled=true;child.dataset.frozen448='';
+      }
+      const note=add(node,'阵容有变化 · 以下是上次结果 ',warn);note.dataset.refresh448='';
+      note.style.cssText+=';position:sticky;top:0;z-index:4;background:#192d45;padding:6px';
+      const scroll=node.scrollTop;node.prepend(note);if(scroll)node.scrollTop=scroll+note.offsetHeight;
+      button(note,'按新阵容重算',()=>{
+        if(!pending448||!note.isConnected)return;
+        const next=pending448;stop();mount(node,next,head,plans);
+      });
+      return;
+    }
     stop();context=job;summary=head;el=node;activeKey=key;
     node.style.maxHeight=head?'65vh':'none';node.style.overflow=head?'auto':'visible';
     if(head)head.textContent='今日培养 · 正在比较奖励';

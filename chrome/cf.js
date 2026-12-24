@@ -477,15 +477,21 @@ F.summary414=fs=>{
 };
 F.settle314=(team,r,n)=>{
   if(r.floors?.length!==n||r.receipts?.length!==n)return null;
+  const paid=new Map(),totals={'exp-candy-xl':0,'exp-candy-big':0,'rare-candy':0};
   for(let j=0;j<n;j++){
     const f=r.floors[j],got=r.receipts[j];
     if(!Number.isInteger(f)||f<0||!got)return null;
-    const pay=F.predictRewards(f);
-    if(['rare-candy','exp-candy-big','exp-candy-xl'].some(k=>(pay[k]||0)!==(got[k]||0)))return null;
+    if(!paid.has(f))paid.set(f,F.predictRewards(f));
+    const pay=paid.get(f);
+    for(const k in totals){
+      if((pay[k]||0)!==(got[k]||0))return null;
+      totals[k]+=pay[k]||0;
+    }
   }
   const floors=r.floors;
+  for(const k in totals)totals[k]=Math.round(totals[k]*10/n)/10;
   return {team,floors,avg:floors.reduce((a,b)=>a+b,0)/n,lo:Math.min(...floors),hi:Math.max(...floors),
-    rewards:F.predictRewardsAvg(floors),payout:F.rewardScore(floors)};
+    rewards:totals,payout:F.rewardScore(floors)};
 };
 // Shared by the picker and the single training page. A partial row is usable
 // only as a prefix of the identical ordered matchup, never as a recommendation.
