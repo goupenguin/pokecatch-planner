@@ -33,6 +33,7 @@
         "idle416.js",
         "raid417.js",
         "push425.js",
+        "trade428.js",
         "game.js",
         "hud-health.js",
         "wake-lock.js",
