@@ -100,9 +100,9 @@
   function complete418(r,snap,week,pace=2.5,sig=signature(snap)){
     return r?.samples===11&&valid418(r,snap,week,pace,sig);
   }
-  function report418(snap,week,ver,plans,idle,pace=2.5){
+  function report418(snap,week,ver,plans,idle,pace=2.5,preparedSig){
     if(!snap?.mons||snap.lockOnly||(!plans?.['last|tower|'+week]&&!idle))return null;
-    const sig=signature(snap),key=key418(snap,week,ver,pace,sig);
+    const sig=preparedSig??signature(snap),key=key418(snap,week,ver,pace,sig);
     const manual=plans?.[key]?.res;
     if(complete418(manual,snap,week,pace,sig))return manual;
     if(idle?.key===key&&complete418(idle.res,snap,week,pace,sig))return idle.res;
@@ -336,7 +336,7 @@
     const median = runs[Math.floor(samples/2)];
     const floor = (median.floor + quantile(.5))/2;
     return {...median,roster:median.roster.slice(),team:median.team.slice(),ids:median.ids.slice(), kind:'tower', model:4, build, week, samples, floors, first418, range:[quantile(.1),quantile(.9)],
-      autoSwitch:switching(snap), autoOrder:true, signature:signature(snap), pace,
+      autoSwitch:switching(snap), autoOrder:true, pace,
       floor, max:Math.max(...floors), observedBest:snap.tower?.bestWeek===week?(snap.tower.bestFloor||0):0, msCalc:Date.now()-start, at:Date.now()};
   }
   function plan(snap, week = weekKey(snap.lastTick || Date.now()), pace = 2.5, samples = 11, progress, deadline) {

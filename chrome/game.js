@@ -523,7 +523,7 @@ function undergroundSnap106(s){
   return {...s,ugGoal:ugPreference,program8:program8(),release106};
 }
 let quietTeam34=false;
-let reserve429={owner:null,n:0};
+let reserve429={owner:null,n:0,mode:'red'};
 let saveRaw=null,saveObject=null,saveSnapshot=null,saveReason='auto',saveSig='',saveCalcSig='',saveWild=null,saveLv=null,saveLvObservation=null;
 const rawSave=()=>{if(paused)return null;try{return localStorage.getItem('gachamon-save-v1')}catch(e){return null}};
 let lockBase=null;
@@ -1192,22 +1192,35 @@ const B=globalThis.browser||globalThis.chrome;
 document.querySelectorAll('[data-pcp]').forEach(e=>e.remove());
 const stGet=k=>new Promise(r=>{try{const p=globalThis.browser?B.storage.local.get(k):B.storage.local.get(k,o=>r(o||{}));if(p&&p.then)p.then(o=>r(o||{}),()=>r({}))}catch(e){r({})}});
 const stSet=o=>{try{B.storage.local.set(o)}catch(e){}};
-function syncReserve429(owner,n){
+function syncReserve429(owner,n,mode){
   if(!owner||owner!==reserve429.owner||dead())return;
   n=Number.isSafeInteger(+n)&&n>0?+n:0;
-  if(n===reserve429.n)return;
-  reserve429={owner,n};
-  if(!pureAFK&&!paused)offerSave('reserve429',true);
+  mode=mode==='yellow'?'yellow':'red';
+  if(n===reserve429.n&&mode===reserve429.mode)return;
+  reserve429={owner,n,mode};
+  if(!pureAFK&&!paused){
+    window.dispatchEvent(new Event('pcp-candy-settings'));
+    offerSave('reserve429',true);
+  }
 }
 onWin('pcp-save-ready',()=>{
   const owner=PCP.ugOwner(saveSnapshot);
   if(!owner||reserve429.owner===owner)return;
-  const current=reserve429={owner,n:0},key='pcpReserve429-'+owner;
-  stGet(key).then(o=>{if(current===reserve429)syncReserve429(owner,o[key])});
+  const key='pcpReserve429-'+owner,line='pcpCandyMode441-'+owner;
+  reserve429={owner,n:0,mode:'red'};
+  // Re-read both fields if a partial update arrived during the initial read.
+  function read(current){
+    stGet([key,line]).then(o=>{
+      if(current===reserve429)syncReserve429(owner,o[key],o[line]);
+      else if(owner===reserve429.owner&&!dead())read(reserve429);
+    });
+  }
+  read(reserve429);
 });
 window.__pcpOnCh((changes,area)=>{
-  const {owner}=reserve429,key='pcpReserve429-'+owner;
-  if(area==='local'&&owner&&changes[key])syncReserve429(owner,changes[key].newValue);
+  const {owner,n,mode}=reserve429,key='pcpReserve429-'+owner,line='pcpCandyMode441-'+owner;
+  if(area==='local'&&owner&&(changes[key]||changes[line]))
+    syncReserve429(owner,changes[key]?changes[key].newValue:n,changes[line]?changes[line].newValue:mode);
 });
 // Logs accept a sample every four minutes. Do not deserialize either log
 // during that interval. External changes and deletion update the gate.
@@ -1648,10 +1661,10 @@ function profileSnapshot185(view){
   }
   function getPlan(snap,party){
     if(!snap||!dataPack)return null;
-    const reserve=reserve429.owner===PCP.ugOwner(snap)?reserve429.n:0;
-    if(planSnap!==snap||planReserve!==reserve||partyPlan!==party){
+    const own=reserve429.owner===PCP.ugOwner(snap),reserve=own?reserve429.n:0,mode=own?reserve429.mode:'red';
+    if(planSnap!==snap||planReserve!==reserve||partyPlan!==party||planCache?.mode!==mode){
       smartFeed??=calc.smartCandyCache();
-      planCache=smartFeed(party||snap,dataPack,reserve);planReserve=reserve;partyPlan=party;
+      planCache=smartFeed(party||snap,dataPack,reserve,mode);planReserve=reserve;partyPlan=party;
       planSnap=snap;
     }
     return planCache;
@@ -1666,15 +1679,16 @@ function profileSnapshot185(view){
     return loading;
   }
   function setLines(box,reached,head,lines){
-    const sig=(reached?'1':'0')+'|'+head+'|'+lines.join('\n');
+    const yellow=reserve429.mode==='yellow',tint=yellow?'255,207,75':'248,103,103';
+    const sig=tint+(reached?'1':'0')+'|'+head+'|'+lines.join('\n');
     if(box.dataset.sig===sig)return;
     box.dataset.sig=sig;
-    box.style.background=reached?'rgba(78,203,113,.15)':'rgba(78,203,113,.09)';
-    box.style.borderColor=reached?'rgba(78,203,113,.48)':'rgba(78,203,113,.30)';
+    box.style.background='rgba('+tint+','+(reached?'.15':'.09')+')';
+    box.style.borderColor='rgba('+tint+','+(reached?'.48':'.30')+')';
     while(box.childElementCount>lines.length+1)box.lastElementChild.remove();
     while(box.childElementCount<lines.length+1)box.append(document.createElement('div'));
     const h=box.firstElementChild;
-    h.style.cssText='font-weight:700;color:'+(reached?'#7cf29c':'#a8f0bc')+';margin-bottom:'+(lines.length?'3px':'0');
+    h.style.cssText='font-weight:700;color:'+(yellow?'#ffe18c':'#ffabab')+';margin-bottom:'+(lines.length?'3px':'0');
     if(h.textContent!==head)h.textContent=head;
     for(let i=0;i<lines.length;i++){
       const row=box.children[i+1];
@@ -1761,16 +1775,21 @@ function profileSnapshot185(view){
     const key=JSON.stringify([snap.seed?.id,snap.seed?.since,target,away,domLv,xpTxt,stock]);
     if(view.green?.key===key&&view.green.plan===plan)return;
     view.green=null;
-    const line=matched?calc.candyLine429(plan,matched):plan.lines[rank];
+    const line=plan.lines[rank],label=plan.mode==='yellow'?'黄线':'红线';
     const rules=plan.rules;
     view.green={key,plan};
     const level=inferLiveLevel(domLv,domXpInfo,xpTxt,rank,rules,matched);
     const xp=domXp!=null?domXp:(matched&&matched.l===level?(matched.x||0):0);
     const batchRow=matched&&matched.l===level&&Object.keys(stock).every(k=>stock[k]===plan.stock[k])
       ?plan.rows.find(r=>r.uid===matched.u):null;
+    if(level<100&&line==null){
+      view.dose429=null;
+      setLines(box,false,label+' · '+rank+' 阶 Lv.'+level,[away?'当前在其他地区，暂不可喂糖。':'这只先不喂，练到 100 级。'+(!Object.values(stock).some(Boolean)?'没有可用糖果。':'')]);
+      return;
+    }
     if(away){
       view.dose429=null;
-      setLines(box,false,`🟢 ${rank} 阶建议喂糖等级 Lv.${line}`,['当前在其他地区，暂不可喂糖。']);
+      setLines(box,false,`${label} · ${rank} 阶 Lv.${level}`,['当前在其他地区，暂不可喂糖。']);
       return;
     }
     if(level>=100){
@@ -1781,21 +1800,27 @@ function profileSnapshot185(view){
       return;
     }
     if(plan.blocked||!rules){
-      setLines(box,false,`🟢 ${rank} 阶建议喂糖等级参考 Lv.${line}`,['跨区或存档尚未同步完，暂不估算糖果颗数。']);
+      setLines(box,false,`${label} · ${rank} 阶参考 Lv.${line}`,['跨区或存档尚未同步完，暂不估算糖果颗数。']);
       return;
     }
     const cur={l:level,x:xp,r:rank};
     const slot=matched?(snap.team||[]).indexOf(matched.u):-1;
     if(rules.cap===100&&slot>0){
-      const identity=JSON.stringify([snap.seed?.id,snap.seed?.since,snap.team,snap.buddy,rank,matched.u,planReserve,rules.mult,
+      const identity=JSON.stringify([snap.seed?.id,snap.seed?.since,snap.team,snap.buddy,rank,matched.u,plan.mode,planReserve,rules.mult,
         view.party.mons.filter(m=>m.u!==matched.u).map(m=>[m.u,m.i,m.r,m.l,m.x,m.w])]);
       const held=view.dose429;
       const remaining=held?.identity===identity&&calc.remainingCandy429(held,cur,stock,rules);
       const same=matched.l===level&&(matched.x||0)===xp&&Object.keys(stock).every(k=>stock[k]===plan.stock[k]);
       let row=remaining||(same&&plan.party.find(r=>r.uid===matched.u));
+      if(!row&&!same){
+        const mons=view.party.mons.map(m=>m.u===matched.u?{...m,...cur}:m);
+        const items=Object.fromEntries(Object.entries(CANDY_MAP).map(([id,k])=>[id,stock[k]]));
+        row=calc.candyPlan({...view.party,mons,items},dataPack,plan.mode).party.find(r=>r.uid===matched.u);
+      }
       if(!row){
-        const passengers=view.party.mons.filter(m=>m.w==='box'&&m.l<100).map(m=>m.u===matched.u?{...m,...cur}:m);
-        row=calc.partyCandy429(snap,passengers,stock,rules,dataPack).rows.find(r=>r.uid===matched.u);
+        view.dose429=null;
+        setLines(box,false,label+' '+line+' 级 · Lv.'+level,['本批未分到糖，这只先不喂'+(plan.reserve?'，神奇糖果留 '+plan.reserve+' 颗':'')+'。']);
+        return;
       }
       if(row){
         if(!remaining)view.dose429=row.ready?{identity,row,cur,stock}:null;
@@ -1808,9 +1833,9 @@ function profileSnapshot185(view){
         if(row.start===100){
           setLines(box,false,'Lv.'+level+' · 练到 100 级'+more,['这只先不喂'+(plan.reserve?'，神奇糖果留 '+plan.reserve+' 颗':'')+'。']);
         }else if(row.ready){
-          setLines(box,true,'Lv.'+level+' · 已到绿线，可喂到 100 级',['还需 '+dose]);
+          setLines(box,true,'Lv.'+level+' · 已到'+label+'，可喂到 100 级',['还需 '+dose]);
         }else{
-          setLines(box,false,'Lv.'+level+' · 再练 '+(row.start-level)+' 级'+more,['绿线 '+row.start+' 级后喂 '+dose]);
+          setLines(box,false,'Lv.'+level+' · 再练 '+(row.start-level)+' 级'+more,[label+' '+row.start+' 级后喂 '+dose]);
         }
         return;
       }
@@ -1834,16 +1859,8 @@ function profileSnapshot185(view){
     }
     if(level<line){
       const toLine=calc.candyToTarget(cur,line,rules,stock);
-      const afterRef=batchRow||calc.candyRecipeFor({l:line,x:0,r:rank},line,stock,rules,true);
+      const afterRef=batchRow||calc.candyRecipeFor({l:line,x:0,r:rank},line,stock,rules,false);
       const out=[];
-      if(toLine&&!toLine.done){
-        const doseTxt=calc.candyText(toLine.enough?toLine.dose:toLine.ideal);
-        if(toLine.enough){
-          out.push(`直接补到建议等级：${doseTxt}${toLine.endLv>line?`（喂完到 Lv.${toLine.endLv}）`:''}`);
-        }else{
-          out.push(`补到建议等级约需：${doseTxt}（当前经验糖不够，全喂可到 Lv.${toLine.endLv}）`);
-        }
-      }
       if(batchRow){
         out.push(`本批计划 · 到 ${batchRow.start} 级后再喂：${calc.candyText(batchRow)} → 100 级${batchRow.pay?' → 可升 5 阶':''}`);
       }else if(afterRef){
@@ -1851,11 +1868,11 @@ function profileSnapshot185(view){
       }else{
         out.push(`建议先刷级到 Lv.${line}，再喂糖直冲 100 级最省神奇糖果。`);
       }
-      setLines(box,false,`🟢 ${rank} 阶建议喂糖等级 Lv.${line} · 当前 Lv.${level}，还差 ${line-level} 级（${fmtXp(toLine?.xp||0)} 经验）`,out);
+      setLines(box,false,`${label} · ${rank} 阶 Lv.${line} · 当前 Lv.${level}，还差 ${line-level} 级（${fmtXp(toLine?.xp||0)} 经验）`,out);
       return;
     }
     const to100=calc.candyToTarget(cur,100,rules,stock);
-    const liveRec=calc.candyRecipeFor(cur,level,stock,rules,true);
+    const liveRec=calc.candyRecipeFor(cur,level,stock,rules,false);
     const out=[];
     if(liveRec){
       out.push(`直冲 100 级建议：${calc.candyText(liveRec)} → 100 级${batchRow?'（本批优先）':'（参考配方）'}`);
@@ -1867,7 +1884,7 @@ function profileSnapshot185(view){
     if(batchRow?.pay){
       out.push(`满级后可用 5 颗宝石升 5 阶（升后回 5 级，5 阶建议喂糖等级 Lv.${plan.lines[5]}）。`);
     }
-    setLines(box,true,`✅ 已到 ${rank} 阶建议喂糖等级 Lv.${line} · 还差 ${100-level} 级（${fmtXp(to100?.xp||0)} 经验）`,out);
+    setLines(box,true,`✅ 已到${label} · ${rank} 阶 Lv.${line} · 还差 ${100-level} 级（${fmtXp(to100?.xp||0)} 经验）`,out);
   }
   function detach(){
     stopHold(active);
@@ -1921,6 +1938,7 @@ function profileSnapshot185(view){
     syncModal();
   }
   onWin('pcp-pause',bind);onWin('pcp-afk',bind);
+  onWin('pcp-candy-settings',()=>{stopHold(active);scheduleRefresh()});
   onWin('pcp-save-ready',()=>{
     if(active?.hold&&active.member){
       const m=active.member,current=saveSnapshot?.mons?.find(mon=>mon.u===m.u);
@@ -6395,18 +6413,20 @@ function nurseryStrip422(valid){
       }).catch(()=>{loading=null;lastKey='';if(box)box.innerHTML='<button type="button" data-pcp-pen-toggle="1" aria-expanded="true">▾ 寄养资料暂不可用 · 收起后重试</button>'});
       return;
     }
+    const mode=reserve429.owner===PCP.ugOwner(snap)?reserve429.mode:'red';
+    const label=mode==='yellow'?'黄线':'红线';
     const minBucket=Math.floor(now/30000);
-    if(!expanded&&box._etaBelue===belue&&box._etaSlots===slotsCount&&box._etaSnap===snap.mons&&box._etaBucket===minBucket&&box._etaStock===snap.items&&box._etaTeam===snap.team&&box._etaEggs===eggs&&box._etaReady===ready&&box._etaOwner===account&&lastKey)return;
-    box._etaBelue=belue;box._etaSlots=slotsCount;box._etaOwner=account;box._etaSnap=snap.mons;box._etaBucket=minBucket;box._etaStock=snap.items;box._etaTeam=snap.team;box._etaEggs=eggs;box._etaReady=ready;
-    const key=[expanded?1:0,minBucket,JSON.stringify([snap.team,snap.items?.['rare-candy'],snap.items?.['exp-candy-big'],snap.items?.['exp-candy-xl']]),belue,snap.incubators||1,expanded&&snap.eggProgress!=null?Math.round(snap.eggProgress*100):'',
+    if(!expanded&&box._etaMode===mode&&box._etaBelue===belue&&box._etaSlots===slotsCount&&box._etaSnap===snap.mons&&box._etaBucket===minBucket&&box._etaStock===snap.items&&box._etaTeam===snap.team&&box._etaEggs===eggs&&box._etaReady===ready&&box._etaOwner===account&&lastKey)return;
+    box._etaMode=mode;box._etaBelue=belue;box._etaSlots=slotsCount;box._etaOwner=account;box._etaSnap=snap.mons;box._etaBucket=minBucket;box._etaStock=snap.items;box._etaTeam=snap.team;box._etaEggs=eggs;box._etaReady=ready;
+    const key=[mode,expanded?1:0,minBucket,JSON.stringify([snap.team,snap.items?.['rare-candy'],snap.items?.['exp-candy-big'],snap.items?.['exp-candy-xl']]),belue,snap.incubators||1,expanded&&snap.eggProgress!=null?Math.round(snap.eggProgress*100):'',
       eggs.map(e=>`${e.id}:${e.hatchAt}:${e.shiny?1:0}`).join(','),
       (snap.mons||[]).map(mon=>mon.w==='pension'?[mon.u,mon.i,mon.l,mon.r,mon.x,mon.s,mon.penCandy||0].join(':'):mon.l<100?[mon.u,mon.w,mon.i,mon.l,mon.r,mon.x,mon.fav].join(':'):'').join('|')
     ].join('#');
     if(box.isConnected&&lastKey===key)return;
     const spName=id=>archive.species.sp[id]?.n||'#'+id;
-    const estimateKey=account+'|'+key.slice(key.lastIndexOf('#')+1)+'|'+JSON.stringify([snap.team,snap.items?.['rare-candy'],snap.items?.['exp-candy-big'],snap.items?.['exp-candy-xl']]);
+    const estimateKey=mode+'|'+account+'|'+key.slice(key.lastIndexOf('#')+1)+'|'+JSON.stringify([snap.team,snap.items?.['rare-candy'],snap.items?.['exp-candy-big'],snap.items?.['exp-candy-xl']]);
     if(etaKey!==estimateKey){
-      etaRows=penMons.length&&PCP.pensionEstimates?PCP.pensionEstimates(snap,archive,window.PCC.candyPlan(snap,archive).lines):[];
+      etaRows=penMons.length&&PCP.pensionEstimates?PCP.pensionEstimates(snap,archive,mode==='yellow'?window.PCC.YELLOW:[null,null,...window.PCC.RED.slice(2)]):[];
       etaAt=snap.readAt||now;etaKey=estimateKey;
     }
     const entries=etaRows;
@@ -6428,7 +6448,7 @@ function nurseryStrip422(valid){
     let body='';
     if(!expanded){
       body=entries.filter(e=>e.mon.l<100&&+e.mon.i!==132).map(({mon,line,feedMs,ms,status})=>
-        '<div style="font:600 12px/1.6 system-ui;overflow-wrap:anywhere">'+escH(spName(mon.i))+(mon.s?' ✨':'')+' Lv.'+mon.l+' · <span style="color:#95f0b8">'+escH(status||(!line?'喂糖待核':mon.l>=line?'可喂糖':'喂糖 Lv.'+line+' '+remaining(feedMs)))+'</span>'+(status?'':' · 满级 '+remaining(ms))+'</div>').join('');
+        '<div style="font:600 12px/1.6 system-ui;overflow-wrap:anywhere">'+escH(spName(mon.i))+(mon.s?' ✨':'')+' Lv.'+mon.l+' · <span style="color:#95f0b8">'+escH(status||(!line?'红线不喂':mon.l>=line?label+'已到':label+' Lv.'+line+' '+remaining(feedMs)))+'</span>'+(status?'':' · 满级 '+remaining(ms))+'</div>').join('');
       summaryBits.splice(2);
     }
     if(expanded){
@@ -6438,7 +6458,7 @@ function nurseryStrip422(valid){
           const nm=(mon.s?'✨':'')+spName(mon.i);
           const feed=mon.l>=100||status||!line?'—':mon.l>=line?'可喂糖':remaining(feedMs);
           return `<div style="padding:5px 8px;border-radius:7px;background:#ffffff0c"><b>${escH(nm)}</b> · Lv.${mon.l} · ${mon.r} 阶
-            <div style="color:#95f0b8">喂糖${line&&mon.l<100?' · '+line+' 级':''}　${feed}</div>
+            <div style="color:#95f0b8">${!line&&mon.l<100&&!status?'红线不喂':label}${line&&mon.l<100?' · '+line+' 级':''}　${feed}</div>
             <div style="color:#ffd97d">100 级　${escH(status||remaining(ms))}</div>${note?`<small style="display:block;white-space:normal;line-height:1.5">${escH(note)}</small>`:''}</div>`;
         }).join('');
         rows.push(`<div style="margin-top:6px"><div style="font-size:11px;color:#9ec5ff;font-weight:700;margin-bottom:3px">寄养剩余时间</div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(175px,100%),1fr));gap:4px">${items}</div></div>`);
@@ -6460,6 +6480,7 @@ function nurseryStrip422(valid){
     lastKey=key;
     if(!tickTimer)tickTimer=hudInterval(()=>{if(dead()||paused||document.hidden||!document.getElementById('screen-pension')?.classList.contains('active')){clearInterval(tickTimer);tickTimer=0;return}render()},30000);
   }
+  onWin('pcp-candy-settings',render);
   watchScreen('screen-pension',render,'.pen-panel,.pen-top,#pen-pc,.pc-sticky,#pc-search');
   onWin('pcp-save-ready',render);
 })();
@@ -12151,9 +12172,9 @@ const now=Date.now();
   let LVH=[];try{LVH=(JSON.parse(localStorage.getItem('pcpLvHist')||'[]')||[]).slice(-12)}catch(_){LVH=[]}
   function noteLv(b,team,candyFp){b=Math.max(0,Math.floor(+b||0));const last=LVH[LVH.length-1];if(last&&last.b===b&&last.cf===candyFp)return;const m={};for(const x of team)m[x.uid]=[x.level,Math.round(+x.xp||0),x.r];
     LVH.push({t:Date.now(),b,m,cf:candyFp||''});if(LVH.length>12)LVH=LVH.slice(-12);try{localStorage.setItem('pcpLvHist',JSON.stringify(LVH))}catch(_){}}
-  function lvRateFromHist(uid){let dt=0,dx=0,pairs=0;const rem=(l,x,r)=>window.PCC.xpTo({l,x,r},100,saveLv?.mult);
+  function lvRateFromHist(uid){let dt=0,dx=0,pairs=0,prevIndex=-1,prevRem;const rem=(l,x,r)=>window.PCC.xpTo({l,x,r},100,saveLv?.mult);
     for(let i=1;i<LVH.length;i++){const a=LVH[i-1],b=LVH[i];if(!a.m||!b.m||!a.m[uid]||!b.m[uid])continue;if((a.cf||'')!==(b.cf||''))continue;const gap=b.t-a.t;if(gap<=0||gap>15*60000)continue;const ga=a.m[uid],gb=b.m[uid];if(ga[2]!==gb[2]||gb[0]<ga[0])continue;
-      const ra=rem(ga[0],ga[1],ga[2]),rb=rem(gb[0],gb[1],gb[2]);if(ra==null||rb==null)continue;const d=ra-rb;if(!(d>0))continue;dt+=gap;dx+=d;pairs++}
+      const ra=prevIndex===i-1?prevRem:rem(ga[0],ga[1],ga[2]),rb=rem(gb[0],gb[1],gb[2]);prevIndex=i;prevRem=rb;if(ra==null||rb==null)continue;const d=ra-rb;if(!(d>0))continue;dt+=gap;dx+=d;pairs++}
     const mins=dt/60000;if(mins<20||pairs<2)return null;return dx/(dt/3600e3)}
 
   const hmTxt=h=>{const mm=Math.max(0,Math.ceil(h*60));if(mm<1)return '不到1分';const hh=Math.floor(mm/60),m2=mm%60;return hh?(m2?`${hh}小时${m2}分`:`${hh}小时`):`${m2}分`};
@@ -12207,8 +12228,8 @@ const now=Date.now();
       const m=x||capped.get(id);
       if(!m){slots[i].removeAttribute('data-pcp-native-eta');return null}
       const label=window.__pcpSP?.sp?.[x?x.id:m.i]?.n||slots[i].querySelector('.name,.nm,.slot-name')?.textContent||'第 '+(i+1)+' 位';
-      const row=[label+(x?.sh||m.s?' ✨':''),m.l>=100?'可换人':x?.green?.L===100?'练满':eta(x?.green,'可喂'),m.l>=100?'已满级':eta(x?.full,'已满级'),x?.green?.L||'',x?.est,m.l];
-      const tip=m.l>=100?'满级 · 可换人':x?.green?.L===100?'练满 '+row[2]:x?.green?.done?'可以喂糖':x?.green?.L?x.green.L+'级 · '+row[1]:row[2];
+      const row=[label+(x?.sh||m.s?' ✨':''),m.l>=100?'可换人':!x?.green?'不喂':x.green.done&&!x.dose?'未分糖':eta(x.green,'可喂'),m.l>=100?'已满级':eta(x?.full,'已满级'),x?.green?.L||'',x?.est,m.l];
+      const tip=m.l>=100?'满级 · 可换人':!x?.green?'不喂 · 满级 '+row[2]:x.green.done?(x.dose?'可以喂糖':'本批未分糖'):x?.green?.L?x.green.L+'级 · '+row[1]:row[2];
       if(slots[i].dataset.pcpNativeEta!==tip)slots[i].dataset.pcpNativeEta=tip;
       return row;
     }).filter(Boolean);
@@ -12228,7 +12249,7 @@ const now=Date.now();
     }
     if(teamEta.parentNode!==teamFold)teamFold.append(teamEta);
     if(teamFold.parentNode!==host.parentNode||teamFold.nextElementSibling!==host)host.before(teamFold);
-    const sig=JSON.stringify(rows),summary=teamFold.firstElementChild;
+    const sig=saveLv.mode+JSON.stringify(rows),summary=teamFold.firstElementChild;
     if(summary.dataset.sig!==sig){
       summary.dataset.sig=sig;
       summary.style.gridTemplateColumns='repeat('+rows.length+',minmax(0,1fr))';
@@ -12250,7 +12271,7 @@ const now=Date.now();
       const el=document.createElement('span');el.style.color=color;el.style.textAlign=align;
       el.textContent=text;teamEta.append(el);return el;
     };
-    cell('当前等级','#aebfd4','left');cell('何时喂糖','#7fe1b6');cell('不喂到满级','#accbff');
+    cell('当前等级','#aebfd4','left');cell(saveLv.mode==='yellow'?'黄线':'红线',saveLv.mode==='yellow'?'#ffe18c':'#ffabab');cell('不喂到满级','#accbff');
     for(const [name,g,f,line,est,level] of rows){
       const row=document.createElement('div');
       row.style.cssText='grid-column:1 / -1;display:grid;grid-template-columns:subgrid;align-items:center;border-top:1px solid #304357;padding:5px 0';
@@ -12332,8 +12353,8 @@ const now=Date.now();
     let folded=false;try{folded=localStorage.getItem('pcpLvFold')==='1'}catch(_){}
     box.classList.toggle('fold',folded);
     const lvHtml=`<button type="button" class="pcp-lv-toggle" aria-expanded="${!folded}" title="展开或收起练级进度">${folded?'练级 ▸':'练级 ▾'}</button>`+(folded?'':learners.map(x=>{const n=(sp[x.id]&&sp[x.id].n)||'';
-      const dose=x.dose?`${x.dose.ready?'已到':'到线后'}：${window.PCC.candyText(x.dose)} → 100级`:'参考线 · 本批未分糖';
-      return `<span class="pcp-lc" title="${n} ${x.l}级 ${x.r}阶 · ${dose}"><img src="${GAME}pokemon/${x.sh?'shiny/':''}${x.id}.png" alt="${n}"><i class="g">${x.dose?'智':'参'}</i>${cell(x.green,'g')}${x.dose?.ready?`<i class="g">${dose}</i>`:''}</span>`}).join(''));
+      const dose=!x.green?'这只先不喂':x.dose?`${x.dose.ready?'已到':'到线后'}：${window.PCC.candyText(x.dose)} → 100级`:'参考线 · 本批未分糖';
+      return `<span class="pcp-lc" title="${n} ${x.l}级 ${x.r}阶 · ${dose}"><img src="${GAME}pokemon/${x.sh?'shiny/':''}${x.id}.png" alt="${n}"><i style="color:${T.mode==='yellow'?'#ffe18c':'#ffabab'}">${T.mode==='yellow'?'黄':'红'}${x.green?'':' · 不喂'}</i>${cell(x.green,'g')}${x.dose?.ready?`<i class="g">${dose}</i>`:''}</span>`}).join(''));
     if(box.dataset.html===lvHtml)return;box.dataset.html=lvHtml;box.innerHTML=lvHtml;
     box.querySelector('.pcp-lv-toggle').onclick=e=>{e.stopPropagation();try{localStorage.setItem('pcpLvFold',folded?'0':'1')}catch(_){}window.__pcpPaintLv(line);line.dispatchEvent(new Event('pcp-hud-layout'))};};
   // Evaluate on accepted saves, even between battles or while the route worker
@@ -12803,7 +12824,7 @@ const now=Date.now();
     if(same)TS0.farmLite++;else{TS0.farmFull++;try{notePace(S&&S.stats&&S.stats.battles)}catch(_){}
     try{F=farmCached(S)}catch(e){F=null}
     noteStones(S,F);}
-    try{if(saveLvObservation){let cf='';try{const it=(saveSnapshot&&saveSnapshot.items)||{};cf=Object.keys(it).filter(k=>/candy/i.test(k)).sort().map(k=>k+':'+(+it[k]||0)).join('|')}catch(_){}noteLv(saveLvObservation.b,saveLvObservation.team,cf);saveLvObservation=null}(function(){if(saveLv&&Array.isArray(saveLv.list)){for(const x of saveLv.list){const rate=lvRateFromHist(x.uid);if(!(rate>0)||!(x.rate>0))continue;const scale=x.rate/rate;x.est=false;for(const key of ['green','full','y','red']){const target=x[key];if(target?.h!=null&&!target.done)x[key]={L:target.L,h:target.h*scale}} x.rate=rate}}window.__pcpLv=saveLv;window.__pcpLvSig=window.__pcpLv&&window.__pcpLv.list?window.__pcpLv.list.map(x=>x.uid+JSON.stringify([x.green,x.dose])+(x.y&&x.y.h!=null?Math.round(x.y.h*60):'d')+'/'+(x.red?(x.red.h!=null?Math.round(x.red.h*60):'d'):'n')+(x.est?'e':'')).join(','):''})()}catch(e){window.__pcpLv=null}
+    try{if(saveLvObservation){let cf='';try{const it=(saveSnapshot&&saveSnapshot.items)||{};cf=Object.keys(it).filter(k=>/candy/i.test(k)).sort().map(k=>k+':'+(+it[k]||0)).join('|')}catch(_){}noteLv(saveLvObservation.b,saveLvObservation.team,cf);saveLvObservation=null}(function(){if(saveLv&&Array.isArray(saveLv.list)){for(const x of saveLv.list){const rate=lvRateFromHist(x.uid);if(!(rate>0)||!(x.rate>0))continue;const scale=x.rate/rate;x.est=false;for(const key of ['green','full']){const target=x[key];if(target?.h!=null&&!target.done)x[key]={L:target.L,h:target.h*scale}} x.rate=rate}}window.__pcpLv=saveLv;window.__pcpLvSig=window.__pcpLv&&window.__pcpLv.list?window.__pcpLv.list.map(x=>x.uid+JSON.stringify([saveLv.mode,x.green,x.full,x.dose])+(x.est?'e':'')).join(','):''})()}catch(e){window.__pcpLv=null}
     try{window.__pcpWild=saveWild;window.__pcpWildSig=(window.__pcpWild&&window.__pcpWild.next)?JSON.stringify([window.__pcpWild.next,window.__pcpWild.cur,window.__pcpWild.up]):'';}catch(e){window.__pcpWild=null}
     let L=[];try{L=lines(F,S)}catch(e){}
     // Keep only the displayed prediction during a same-chapter worker refresh.
@@ -13963,9 +13984,10 @@ const now=Date.now();
       prepare({snap,program,info,selection}){
         const job=globalThis.PCInvestView.request(kind,snap.program8===program?snap:{...snap,program8:program},info);
         if(!job||typeof job==='string')return;
-        return {key:view.signature(job)+(kind==='bloc'?'|'+selection:''),job};
+        const preparedSig=view.signature(job);
+        return {key:preparedSig+(kind==='bloc'?'|'+selection:''),job,preparedSig};
       },
-      run:({job},signal,valid)=>view.precompute416(job,{plans:PLAN,store,url,makeWorker,signal,valid,resume})
+      run:({job,preparedSig},signal,valid)=>view.precompute416(job,{preparedSig,plans:PLAN,store,url,makeWorker,signal,valid,resume})
     }));
     if(globalThis.PCMega417)jobs.push({
       kind:'raid',

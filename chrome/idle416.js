@@ -22,7 +22,9 @@ function create({now=Date.now,schedule=setTimeout,clear=clearTimeout,allow,snaps
   // remaining time when it fires instead of rescheduling on every move.
   function input(){
     if(stopped)return;
-    last=now();halt();
+    last=now();
+    if(!running&&!batch&&!ready&&timer!==null)return;
+    halt();
     if(ready){ready=false;notify('active')}
     arm(AFTER);
   }
@@ -125,7 +127,13 @@ function execute(makeWorker,file,message,signal){
 function blocPicks441(job,target,rows){
   const picks=target?.picked;
   if(!Array.isArray(picks)||picks.length<2||picks.length>10)return [];
-  const byId=new Map(G.PCB.pool(job.snap.mons).map(m=>[String(m.u),m]));
+  // Retain the original eligibility filter and last-UID-wins behaviour.
+  const byId=new Map();
+  for(const x of picks)if(x?.u)byId.set(x.u,null);
+  for(const m of G.PCB.pool(job.snap.mons)){
+    const id=String(m.u);
+    if(byId.has(id))byId.set(id,m);
+  }
   const team=[];
   for(const x of picks){
     const m=x?.u&&byId.get(x.u);
@@ -140,8 +148,9 @@ function blocPicks441(job,target,rows){
 // An idle route can fill the route panel, never the dispatch ticket.
 function route418(snap,roster,search,fixed,ver){
   if(!roster?.current||!roster.runs||!Number.isInteger(+snap.under?.sent)||
-    snap.under.sent==null||+snap.under.sent<0||!G.PCP.ugOwner(snap)||snap.lockOnly)return;
+    snap.under.sent==null||+snap.under.sent<0||snap.lockOnly)return;
   const day=roster.day,owner=G.PCP.ugOwner(snap);
+  if(!owner)return;
   const mode=fixed&&snap.under.seqKnown252!==false&&Number.isSafeInteger(snap.under.seq);
   const key=[ver,day,owner,search,mode?'sequence':'sample',roster.stamp()].join('|');
   return {key,snap,roster,search,fixed:mode,ver,day,owner};
@@ -182,13 +191,16 @@ function tower418(snap,ver){
   if(!snap?.mons?.length||!snap.tower||snap.lockOnly||!G.PCP.ugOwner(snap)||!T?.key418)return;
   const week=T.weekKey(snap.lastTick||Date.now());
   if(week!==T.weekKey())return;
-  return {snap,week,ver,key:T.key418(snap,week,ver)};
+  const sig=T.signature(snap);
+  return {snap,week,ver,key:T.key418(snap,week,ver,2.5,sig),sig};
 }
 async function prepareTower418(item,{store,makeWorker,url,valid,signal,plans,idle,accept}){
   const {snap,week,ver,key}=item,T=G.PCT;
   const check=()=>{if(signal.aborted||!valid()||week!==T.weekKey())throw Error('塔的队伍或周次已变化')};
   check();
-  const hit=T.report418(snap,week,ver,plans,idle);
+  // The queue prepares and checks the same immutable snapshot synchronously.
+  // After the worker yields, complete418 must compute a fresh signature.
+  const hit=T.report418(snap,week,ver,plans,idle,2.5,item.sig);
   if(hit?.samples===11)return 'hit';
   const data=await execute(makeWorker,'evtworker.js',{t:'run',kind:'tower',arg:week,pace:2.5,
     snap,base:url,deadline:Date.now()+19300},signal);
