@@ -57,6 +57,22 @@ async function planner(){
   assert.match(await p.locator('#result304').innerText(),/4,000 场/);
   assert.equal(await p.locator('#foe304 option').count(),8);
   const original=await team.innerText(),before=await tier.evaluate(el=>el.offsetTop);
+  assert.match(original,/本队场均直接伤害最高/);
+  assert.match(original,/图鉴单击第一/);
+  assert.match(original,/只练一只/);
+  const expand=team.locator('summary').filter({hasText:'查看个人排名'});
+  await tap(expand);
+  for(const [n,label] of ['直接伤害','可用的','普通色'].entries()){
+    await tap(team.locator('[data-rank-tab458="'+n+'"]'));
+    const chart=team.locator('[data-chart458]');
+    assert.match(await chart.innerText(),new RegExp(label));
+    assert.equal(await chart.locator(':scope > div').count(),n?11:7);
+    assert.equal(await team.locator('[data-rank-tab458][aria-pressed=true]').count(),1);
+    assert(await team.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    if(n===2)await shot(p,'dex-rank');
+  }
+  await tap(expand);
+  assert.equal(await p.evaluate(()=>worker440),1);
   for(let n=1;n<=6;n++){
     await tap(p.locator('[data-tier417="'+n+'"]'));
     assert.equal(await p.locator('[data-tier417][aria-pressed="true"]').count(),1);

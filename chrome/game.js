@@ -1569,6 +1569,10 @@ function profileSnapshot185(view){
     h.controller.abort();
     // Native holdEnd listens on the button itself, even if detached.
     if(cancel)h.button.dispatchEvent(new PointerEvent('pointerleave',{pointerId:h.id}));
+    if(h.changed&&view===active&&view.box.isConnected){
+      view.green=null;
+      scheduleRefresh();
+    }
   }
   function target440(card){
     return [card.querySelector('.dc-hero img.art')?.getAttribute('src'),!!card.querySelector('.dc-head .shiny-mk'),
@@ -1612,19 +1616,32 @@ function profileSnapshot185(view){
         button:0,buttons:e.buttons,clientX:e.clientX,clientY:e.clientY,cancelable:true}));
     }
   }
-  const modalObs=new window.MutationObserver(syncModal);
+  const modalObs=new window.MutationObserver(()=>{
+    if(active?.box.isConnected&&active.candiesEl.isConnected)return;
+    syncModal();
+  });
   const rootObs=new window.MutationObserver(syncModal);
   const cardObs=new window.MutationObserver(muts=>{
     if(!active)return;
     if(!active.box.isConnected||!active.candiesEl.isConnected){syncModal();return}
     const h=active.hold;
     if(h&&(!h.button.isConnected||h.button.disabled||h.target!==target440(active.card)))stopHold(active);
+    if(active.hold){
+      // The game updates XP, level and inventory on the same card. Keep its
+      // live counters and all interruption checks, but price one allocation
+      // after release, not one per animation or accelerated dose.
+      if(!h.changed){
+        h.changed=true;active.familySnap=null;
+        setLines(active.box,false,'正在喂糖',['松手后更新剩余用量和分配。']);
+      }
+      return;
+    }
     if(muts.some(m=>m.target.closest?.('.evo-chain')&&!m.target.closest('[data-pcp="family34"]')))active.familySnap=null;
     if(muts.every(m=>active.box.contains(m.target)||m.target.closest?.('[data-pcp="family34"]')||(m.type==="childList"&&[...m.addedNodes,...m.removedNodes].every(n=>n.dataset?.pcp==="family34"))))return;
     scheduleRefresh();
   });
   function scheduleRefresh(){
-    if(rafId||!active)return;
+    if(rafId||!active||active.hold)return;
     rafId=window.requestAnimationFrame(()=>{rafId=0;refresh()});
   }
   function fmtXp(n){
@@ -1705,7 +1722,7 @@ function profileSnapshot185(view){
   }
   function refresh(){
     const view=active;
-    if(pureAFK||!view||!view.box.isConnected||paused||dead())return;
+    if(pureAFK||!view||view.hold||!view.box.isConnected||paused||dead())return;
     try{paint185(view)}catch(error){
       view.green=null;
       setLines(view.box,false,'规划 · 喂糖',['暂时无法核对等级或库存，同步后自动重试。']);
@@ -1947,6 +1964,7 @@ function profileSnapshot185(view){
   onWin('pcp-pause',bind);onWin('pcp-afk',bind);
   onWin('pcp-candy-settings',()=>{stopHold(active);scheduleRefresh()});
   onWin('pcp-save-ready',()=>{
+    if(active?.hold&&active.owner&&PCP.ugOwner(saveSnapshot)!==active.owner)stopHold(active);
     if(active?.hold&&active.member){
       const m=active.member,current=saveSnapshot?.mons?.find(mon=>mon.u===m.u);
       if(!current||current.r!==m.r||current.i!==m.i||current.s!==m.s||current.w!==m.w)stopHold(active);
@@ -7553,13 +7571,20 @@ function undergroundProgress(data){
 
 (function mountCasino(){
   let manual166=null,notice166='',pending169=null,push425=null,forecast426=null,shop438=null;
+  function casinoBattle461(rst){
+    if(rst?.battleShiny||wildDomGuard207(rst))return '遇到野生异色，已暂停';
+    // Candy battles use the tower engine. They never need map navigation,
+    // while a wild encounter, a real tower or a league must still yield.
+    if(rst?.why==='对战塔'&&rst.towerKind==='candy'&&rst.battleKind!=='wild')return '';
+    return rst?.why&&rst.why!=='传说区域'&&!rst.raidBattle?'正在进行'+rst.why+'，已暂停':'';
+  }
   function pushGuard425(owner){
     const s=saveSnapshot;
     if(!s?.seed||s.lockOnly||!owner||PCP.ugOwner(s)!==owner||s.linkSide==='to')return '请核对训练家';
     if(dead()||paused||pureAFK||panelActive||document.hidden||!document.hasFocus()||navigator.onLine===false)return '已暂停操作';
     if(manual166||pending169||casinoBatch164(s)?.owns||!tabOwner.tick()||window.__pcpFlow108?.blocked()||
        AUTO.who&&AUTO.until>Date.now()||document.querySelector('#modal-root.open,#evt-pick.open,#screen-casino.active .cs-auto.on,#screen-casino.active .cs-auto[aria-pressed="true"]'))return '已让出操作';
-    if(s.rst?.battleShiny||s.rst?.why&&s.rst.why!=='传说区域'&&!s.rst.raidBattle||wildDomGuard207(s.rst))return '请先处理战斗';
+    const battle=casinoBattle461(s.rst);if(battle)return battle;
     if(s.casino?.push?.hasMega)return '胡地进化石在台上，请手动瞄准';
     return reason169().replace('老虎机','推币').replace('摇推币','推币');
   }
@@ -7608,6 +7633,7 @@ function undergroundProgress(data){
     const live=saveSnapshot;
     if(!live||!PCP.ugOwner(snap)||PCP.ugOwner(snap)!==PCP.ugOwner(live)||snap.linkSide!==live.linkSide||
       JSON.stringify(snap.seed)!==JSON.stringify(live.seed))return fail('训练家变了，请重新开始');
+    const blocked=casinoBattle461(live.rst);if(blocked)return fail(blocked+'，未下注');
     if(!Number.isSafeInteger(live.money)||live.money<snap.money)return fail('余额减少，请重新确认预算');
     if((snap.casino?.coins||0)!==(live.casino?.coins||0)||JSON.stringify(snap.casino?.sq)!==JSON.stringify(live.casino?.sq))
       return fail('代币或转数变了，请重新开始');
@@ -8040,11 +8066,15 @@ function undergroundProgress(data){
   function spin166(){
     const a=manual166;if(!a)return;
     const screen=document.querySelector('#screen-casino.active'),s=saveSnapshot,now=Date.now();
-    if((!a.phase&&(!screen||screen.dataset.tab!==(a.pachi?'pachi':'slots')))||!s||!s.seed||s.lockOnly||PCP.ugOwner(s)!==a.owner||
-      dead()||paused||pureAFK||panelActive||document.hidden||!document.hasFocus()||navigator.onLine===false||
-      !tabOwner.tick()||conflict103()||window.__pcpFlow108?.blocked()||candyOwns166()||
-      s.linkSide==='to'||s.rst?.battleShiny||(s.rst?.why&&s.rst.why!=='传说区域'&&!s.rst.raidBattle)||(document.querySelector('#modal-root.open,#evt-pick.open')||wildDomGuard207(saveSnapshot?.rst))||
-      (AUTO.who&&AUTO.until>now)||screen?.querySelector('.cs-auto.on,.cs-auto[aria-pressed="true"]'))return end166('已让出操作');
+    if(!a.phase&&(!screen||screen.dataset.tab!==(a.pachi?'pachi':'slots')))return end166('已离开机台');
+    if(!s?.seed||s.lockOnly||PCP.ugOwner(s)!==a.owner||s.linkSide==='to')return end166('请核对训练家');
+    if(dead()||paused||pureAFK||panelActive||document.hidden||!document.hasFocus()||navigator.onLine===false)return end166('页面暂停、离线或已失焦');
+    if(!tabOwner.tick())return end166('本页未取得操作权');
+    if(conflict103())return end166('请先处理存档冲突');
+    if(window.__pcpFlow108?.blocked()||candyOwns166()||AUTO.who&&AUTO.until>now)return end166('其他任务正在操作');
+    const blocked=casinoBattle461(s.rst);if(blocked)return end166(blocked);
+    if(document.querySelector('#modal-root.open,#evt-pick.open'))return end166('弹窗打开，已暂停');
+    if(screen?.querySelector('.cs-auto.on,.cs-auto[aria-pressed="true"]'))return end166('游戏自动模式已开启');
     if(a.wait||a.ballWait){
       const tick=Math.floor((now-a.at)/1000);
       if(tick!==a.tick){
@@ -14335,7 +14365,7 @@ const now=Date.now();
   let native304=null;
   function clear304(){
     const x=native304;native304=null;
-    if(x){x.abort?.abort();x.el.remove()}
+    if(x){clearTimeout(x.detach);x.abort?.abort();x.el.remove()}
   }
   function raid304(root){
     const snap=saveSnapshot,day=PCP.ugDate(),mega=globalThis.PCMega417;
@@ -14344,7 +14374,17 @@ const now=Date.now();
     const live=root.querySelector('[data-mr-team]'),tease=root.querySelector('[data-mr-tease]');
     const anchor=live||tease?.closest('.rh-hb')||root.querySelector('[data-raid-drawer="mega"]');
     const id=live?+live.dataset.mrTeam:event?.id;
-    if(!anchor||!PCP.megaIds417.includes(id)||!live&&tease&&+tease.dataset.mrTease!==id){clear304();return}
+    if(!anchor){
+      // The native drawer replaces its anchor between frames. Detach the
+      // view immediately but let the same verified job survive a redraw.
+      const x=native304;
+      if(x?.overview&&x.abort&&x.day===day&&PCP.ugOwner(x.snap)===PCP.ugOwner(snap)){
+        x.el.remove();
+        x.detach??=setTimeout(()=>{if(native304===x)clear304()},550);
+      }else clear304();
+      return;
+    }
+    if(!PCP.megaIds417.includes(id)||!live&&tease&&+tease.dataset.mrTease!==id){clear304();return}
     const label=live?'本场':event.slot===day?'今天':event.slot.slice(5);
     const same=native304?.id===id&&native304.day===day&&native304.label===label;
     if(same&&native304.snap===snap&&native304.anchor===anchor&&native304.el.isConnected)return;
@@ -14352,6 +14392,7 @@ const now=Date.now();
     if(!key){clear304();return}
     if(same&&native304.key===key){
       const x=native304;
+      clearTimeout(x.detach);x.detach=null;
       if(x.anchor!==anchor||!x.el.isConnected){x.anchor=anchor;anchor.after(x.el)}
       if(x.snap!==snap){x.snap=snap;if(x.result)x.draw()}
       return;
@@ -14367,24 +14408,30 @@ const now=Date.now();
     head.style.cssText='cursor:pointer;padding:4px 0;color:#e1f3ff;font-weight:700;line-height:1.5';
     head.textContent=title+' · 六档胜率';
     el.append(head,body);anchor.after(el);
+    const show=rows=>mega.paint(body,rows,{name,id,snap:x.snap,stage:x.stage,head,title,onSelect:i=>x.stage=i,
+      asset:m=>'https://pokecatch-online.app/assets/pokemon/'+(m.s?'shiny/':'')+Number(m.i)+'.png'});
     x.draw=()=>{
       const result=x.result,rows=mega.price(result.rows,result.rules,x.snap);
-      const cost=JSON.stringify(rows.map(r=>r.list.map(p=>p.big)));
+      const cost=mega.costKey(rows);
       if(cost===x.cost)return;
       x.cost=cost;
       if(!rows.length)head.textContent=title+' · 队员不足';
-      mega.paint(body,rows,{name,id,snap:x.snap,stage:x.stage,head,title,onSelect:i=>x.stage=i,
-        asset:m=>'https://pokecatch-online.app/assets/pokemon/'+(m.s?'shiny/':'')+Number(m.i)+'.png'});
+      show(rows);
     };
     const start=async()=>{
       if(x!==native304||x.abort||x.result)return;
       const abort=x.abort=new AbortController();
       const limit=setTimeout(()=>abort.abort(),19500);
-      const valid=()=>native304===x&&el.isConnected&&root.closest('#screen-raid.active')&&!document.hidden&&!paused&&!pureAFK&&!dead()&&
+      const valid=()=>native304===x&&(el.isConnected||x.detach)&&root.closest('#screen-raid.active')&&!document.hidden&&!paused&&!pureAFK&&!dead()&&
         (x.snap===saveSnapshot||mega.signature(saveSnapshot,id,day)===key);
       body.textContent='正在比较六档胜率…';
       try{
-        const res=await mega.load({snap:x.snap,id,day,key},{store:B.storage.local,makeWorker:f=>createPCPWorker(f),url:B.runtime.getURL('data/'),signal:abort.signal,valid});
+        const res=await mega.load({snap:x.snap,id,day,key},{store:B.storage.local,makeWorker:f=>createPCPWorker(f),url:B.runtime.getURL('data/'),signal:abort.signal,valid,
+          onOverview:rows=>{
+            if(x.abort!==abort||!valid())return;
+            x.overview=true;
+            show(rows);
+          }});
         if(valid()){x.result=res;x.draw()}
       }catch{
         if(x===native304&&x.abort===abort){head.textContent=title+' · 展开重试';body.textContent='没算完，收起再展开可重试'}
@@ -14392,7 +14439,7 @@ const now=Date.now();
     };
     el.ontoggle=()=>{
       if(el.open)start();
-      else if(x.abort){x.abort.abort();x.abort=null;body.replaceChildren();head.textContent=title+' · 六档胜率'}
+      else if(x.abort&&!x.overview){x.abort.abort();x.abort=null;body.replaceChildren();head.textContent=title+' · 六档胜率'}
     };
     if(keepOpen)el.open=true;
     if(live)start();

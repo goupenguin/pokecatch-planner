@@ -132,7 +132,12 @@ const env={PCP,manual166:b,saveSnapshot:state,Date:{now:()=>2000},dead:()=>false
   pureAFK:false,panelActive:false,document:{querySelector:q=>q==='#screen-casino.active'?screen:null,hasFocus:()=>true},
   navigator:{onLine:true},tabOwner:{tick:()=>true},conflict103:()=>false,window:{},candyOwns166:()=>false,
   wildDomGuard207:()=>false,AUTO:{},reason169:()=>'',end166:msg=>{env.manual166=null;return msg}};
-vm.runInNewContext(game.slice(start,end)+'throw Error("unexpected advance")}throw Error("unexpected next spin")}',env);
+vm.runInNewContext(game.slice(game.indexOf('function casinoBattle461('),game.indexOf('function pushGuard425('))+
+  game.slice(start,end)+'throw Error("unexpected advance")}throw Error("unexpected next spin")}',env);
+const factory={tower:{kind:'candy'},battle:{kind:'tower'}};
+assert.equal(env.casinoBattle461(PCP.wildProgress({adv:factory})),'');
+assert.match(env.casinoBattle461(PCP.wildProgress({adv:{...factory,tower:{}}})),/对战塔/);
+assert.match(env.casinoBattle461({...PCP.wildProgress({adv:factory}),battleShiny:true}),/野生异色/);
 assert.equal(env.spin166(),undefined);
 state.casino.sq['1x3']++;
 assert.match(env.spin166(),/进度异常/);

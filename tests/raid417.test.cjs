@@ -53,7 +53,8 @@ assert.equal(PCMega417.signature(snap,25,dayNow),'');
 const q=win=>({win,dealt:win,samples:4000,streams:[win,win],trial:{n:4000,wins:win*4000}});
 const roster=snap.mons.slice(0,6),from=roster[0],m={...from,r:1,l:90},rules={cap:100,mult:1,amount:{big:1000}};
 const cost=PCC.expense304(from,m.r,m.l,rules);
-const rows=['精英 I','精英 II','精英 III','精英 IV','精英 V','异色捕获'].map(stage=>({stage,roster,current:q(.5),base:q(.5),
+const rows=['精英 I','精英 II','精英 III','精英 IV','精英 V','异色捕获'].map(stage=>({stage,roster,current:q(.5),base:{...q(.5),damage:roster.map(()=>.1)},
+ ranking:{boxCount:6,box:roster.map(m=>({...m,hit:.02})),dexCount:0,dex:[],singles:[]},
  list:[{label:'低',q:q(.6),edits:[{from,m,...cost}],big:cost.big,gems:cost.gems}]}));
 assert(PCMega417.validRows(rows,snap));
 const zone=PCC.bossZone(id);
