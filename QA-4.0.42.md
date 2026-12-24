@@ -19,6 +19,8 @@ Firefox 强关副页偶发跳过 pagehide，5 秒时仍持有有效租约，观�
 
 ## 三端验包
 
+固定下载提交 8cae671770ddcaecc12de03c85a542095606d2a7 。
+
 - Chrome SHA-256  8de6abdea13da1d67200a58f8105cb3c4710f6dca6f8697759baf858c851a774
 - Firefox SHA-256  7a2463fc9cc649ea8c651f2d500a67e23f5033dfe496b4e647b17f26f7bb6531
 - 用户脚本 SHA-256  2a487251ce8c58571575ed1ad49f4ca0a1c4df974f8f55848309a849fa67fa28
