@@ -1,11 +1,11 @@
 {
-  "version": "4.0.37",
-  "summary": "推币机的奖励、开始和停止放到同一行。逐枚投一开始就切为 ×1，空格或回车手动发射时停止自动投币。",
-  "sha256": "149edb4b0c54b656613c41bbcab8135903a1797a4428d90855461721faabb2c7",
-  "firefoxSha256": "b517d638f90f8a6662a7f4afffef42b1a62d143ab53c31f124250c7d2d0ce39f",
-  "userscriptSha256": "16fdefe461924eed01df41e9f67f5dda78fe48c613b94d439f62e81b6a3f44e4",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/6ecb1d5075b743b225bc525cc9de549a5efab77d/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/6ecb1d5075b743b225bc525cc9de549a5efab77d/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/6ecb1d5075b743b225bc525cc9de549a5efab77d/pcplanner.user.js",
-  "revision": "6ecb1d5075b743b225bc525cc9de549a5efab77d"
+  "version": "4.0.38",
+  "summary": "游戏厅商店显示兑换后余量或差额。本场推币有净收益时，按每枚实际净赚估算还要投几枚。",
+  "sha256": "9fce9d4c1b8ded51301174af171da41895b61831635c1497657c64724f95b9e5",
+  "firefoxSha256": "5d813d3d2a049803f2a38630c56cfe94a17f7787e4ae91f989772b537ee438db",
+  "userscriptSha256": "2ba4d3fb20701dfb7871a2807d660b5399d79b53cdc93b000acd7e7398952cd3",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/ff49bdd9b0734dc6dc59bd53ce4612a138a0448d/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/ff49bdd9b0734dc6dc59bd53ce4612a138a0448d/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/ff49bdd9b0734dc6dc59bd53ce4612a138a0448d/pcplanner.user.js",
+  "revision": "ff49bdd9b0734dc6dc59bd53ce4612a138a0448d"
 }

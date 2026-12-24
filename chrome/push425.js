@@ -9,6 +9,97 @@ function number(text){
   const n=Number(s.replace(/\D/g,''));
   return Number.isSafeInteger(n)?n:null;
 }
+function casinoStyle438(el){
+  const style=document.createElement('style');
+  style.textContent=`
+#screen-casino[data-tab=shop] .sh-prize:has([data-cash438]){padding:7px 9px}
+#screen-casino[data-tab=shop] .sh-top:has(>[data-cash438]){display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:1px 8px}
+#screen-casino[data-tab=shop] .sh-top:has(>[data-cash438]) .sh-ic{grid-area:1/1/3}
+#screen-casino[data-tab=shop] .sh-top:has(>[data-cash438]) .sh-name h4{white-space:normal;overflow-wrap:anywhere;font-size:16px;line-height:1.18}
+#screen-casino[data-tab=shop] .sh-top:has(>[data-cash438]) button{grid-area:1/3;margin:0}
+#screen-casino[data-tab=shop] [data-cash438]{grid-area:2/2/3/4;min-width:0;white-space:normal;overflow-wrap:anywhere;font:500 12px/1.35 system-ui}
+@media(max-width:620px){
+#screen-casino[data-tab=shop] .cs-shop{padding:10px}
+#screen-casino[data-tab=shop] .sh-top:has(>[data-cash438]) button{padding-inline:7px;gap:4px}
+
+#screen-casino:is([data-tab=push],[data-tab=shop]) .cs-frame>.map-head{padding:6px 10px;gap:6px}
+#screen-casino:is([data-tab=push],[data-tab=shop]) .map-head>img{width:22px;height:22px;margin:0}
+#screen-casino:is([data-tab=push],[data-tab=shop]) #cs-name{font-size:clamp(14px,4.2vw,18px);line-height:1.25;min-width:0;overflow-wrap:anywhere}
+#screen-casino:is([data-tab=push],[data-tab=shop]) #cs-sum{font-size:13px;line-height:20px;margin-inline-start:auto}
+#screen-casino:is([data-tab=push],[data-tab=shop]) .cs-fbody{padding-top:6px}
+#screen-casino:is([data-tab=push],[data-tab=shop]) .cs-tabs{margin-bottom:6px}
+#screen-casino[data-tab=push] .cs-stagebox{max-width:max(220px,calc(83svh - 372px));margin-inline:auto}
+#screen-casino[data-tab=push] .cs-uctl button{scroll-margin-block:84px}
+[data-push425] label{gap:2px!important}
+[data-push425] input{width:clamp(52px,17vw,72px)!important}
+[data-push425] [data-go425]{flex:1.28!important}
+}`;
+  el.append(style);
+  return style;
+}
+// Only use prices on real exchange buttons. Locked catalog entries have
+// no data-price. A board drop is never credited as spendable currency.
+function pushCash438(balance,recorded,session){
+  const count=Number.isSafeInteger;
+  if(!count(balance)||balance<0)return null;
+  const n=session?.balls,paid=session?.paid,won=session?.won??0;
+  const current=balance===recorded&&count(n)&&n>0&&count(paid)&&paid===price*n&&count(won)&&won>=0;
+  const net=current?won-paid:0;
+  const fmt=x=>x.toLocaleString('zh-CN');
+  const summary=current?'本场推币 '+fmt(n)+' 枚 · '+(net>0?'净赚 '+fmt(net)+' 代币':net<0?'净花 '+fmt(-net)+' 代币':'持平'):'';
+  return {summary,quote(cost){
+    if(!count(cost)||cost<1)return '';
+    const gap=cost-balance;
+    if(gap<=0)return '换后余 '+fmt(balance-cost)+' 币';
+    const gross=net>0?gap*n:0,shots=net>0&&balance>=price&&count(gross)?Math.ceil(gross/net):0;
+    return '还差 '+fmt(gap)+' 币'+(shots?' · 约投 '+fmt(shots)+' 枚':'');
+  }};
+}
+PCP.pushCash438=pushCash438;
+function pushShop438(screen){
+  const shop=screen.querySelector('.cs-shop');
+  if(!shop)return null;
+  const style=casinoStyle438(shop),quotes=new Map();
+  let stamp=[],cash=null;
+  function clear(){
+    for(const e of shop.querySelectorAll('[data-cash438],[data-net438]'))e.remove();
+  }
+  return {valid:()=>shop.isConnected&&screen.contains(shop),destroy(){clear();style.remove()},update(recorded,session){
+    const balance=number(screen.querySelector('#cs-sum b')?.textContent);
+    const key=[balance,recorded,session?.balls,session?.paid,session?.won];
+    if(key.some((x,i)=>x!==stamp[i])){
+      stamp=key;quotes.clear();
+      cash=pushCash438(balance,recorded,session);
+    }
+    if(!cash)return clear();
+    let title=shop.querySelector('[data-net438]');
+    if(cash.summary){
+      if(!title){
+        title=document.createElement('div');title.dataset.pcp='exchange';title.dataset.net438='';
+        title.style.cssText='margin:0 0 6px;color:var(--muted,#bed2e4);font:500 12px/1.5 system-ui;overflow-wrap:anywhere';
+        shop.prepend(title);
+      }
+      if(title.textContent!==cash.summary)title.textContent=cash.summary;
+    }else title?.remove();
+    for(const cell of shop.querySelectorAll('.sh-prize')){
+      const button=cell.querySelector('button[data-price]'),name=cell.querySelector('.sh-name');
+      let hint=cell.querySelector('[data-cash438]');
+      const cost=number(button?.dataset.price);
+      if(!quotes.has(cost))quotes.set(cost,cash.quote(cost));
+      const text=quotes.get(cost);
+      if(!name||!text||cell.classList.contains('cs-locked')){hint?.remove();continue}
+      if(!hint){
+        hint=document.createElement('small');hint.dataset.pcp='exchange';hint.dataset.cash438='';
+        name.parentElement.append(hint);
+      }
+      if(hint.textContent!==text){
+        hint.textContent=text;
+        hint.style.color=cost>balance?'color-mix(in srgb,var(--text,#fff) 45%,#ffab23)':'color-mix(in srgb,var(--text,#fff) 45%,#19c18f)';
+      }
+    }
+  }};
+}
+PCP.pushShop438=pushShop438;
 // The game saves the board every few seconds, independently of charging.
 // Keep confirmed coins ahead of stale saves, then hand off to a newer board.
 function forecast426(container){
@@ -177,21 +268,7 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
   // Keep the native controls in reach above the mobile navigation bar.
   // The game fits its own canvas on resize. Never scale the touch surface.
   if(forecast?.toggle)note.before(forecast.toggle);
-  const style=document.createElement('style');
-  style.textContent=`@media(max-width:620px){
-#screen-casino[data-tab=push] .cs-frame>.map-head{padding:6px 10px;gap:6px}
-#screen-casino[data-tab=push] .map-head>img{width:22px;height:22px;margin:0}
-#screen-casino[data-tab=push] #cs-name{font-size:clamp(14px,4.2vw,18px);line-height:1.25;min-width:0;overflow-wrap:anywhere}
-#screen-casino[data-tab=push] #cs-sum{font-size:13px;line-height:20px;margin-inline-start:auto}
-#screen-casino[data-tab=push] .cs-fbody{padding-top:6px}
-#screen-casino[data-tab=push] .cs-tabs{margin-bottom:6px}
-#screen-casino[data-tab=push] .cs-stagebox{max-width:max(220px,calc(83svh - 372px));margin-inline:auto}
-#screen-casino[data-tab=push] .cs-uctl button{scroll-margin-block:84px}
-[data-push425] label{gap:2px!important}
-[data-push425] input{width:clamp(52px,17vw,72px)!important}
-[data-push425] [data-go425]{flex:1.28!important}
-}`;
-  el.append(style);
+  casinoStyle438(el);
   let run=null,settled=null,timer=null,frame436=0,message='',amount=total(),quit=false,own=false,blocked=false;
   // A new budget can begin before the game's next periodic save. Keep a
   // confirmed baseline on this table only, independent of the result label.
