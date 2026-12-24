@@ -126,7 +126,7 @@ function forecast426(container){
   strategy.dataset.strategy440='';
   strategy.style.cssText='margin:6px 0 4px';
   strategy.hidden=true;
-  strategy.innerHTML='<label style="display:flex;align-items:center;gap:8px;color:#cbdefb">投币策略<select data-aim440 aria-label="投币策略" style="flex:1;min-width:0;min-height:38px;padding:4px 8px;background:#14263e;color:#eafffc;border:1px solid #527896;border-radius:8px;font:600 13px system-ui"><option value="center">智能择时 · 瞄准中线</option><option value="direct">快速 · 落下就投</option></select></label><div style="margin-top:5px;font-weight:700;color:#ffdc84">奖励</div>';
+  strategy.innerHTML='<label style="display:flex;align-items:center;gap:8px;color:#cbdefb">投币策略<select data-aim440 aria-label="投币策略" style="flex:1;min-width:0;min-height:38px;padding:4px 8px;background:#14263e;color:#eafffc;border:1px solid #527896;border-radius:8px;font:600 13px system-ui"><option value="center">回币优先 · 瞄准中线</option><option value="pulse">兼顾道具 · 中间三点</option><option value="direct">快速 · 落下就投</option></select></label><div style="margin-top:5px;font-weight:700;color:#ffdc84">奖励</div>';
   const aim=strategy.querySelector('select');
   toggle.setAttribute('aria-label','投币策略和奖励');
   toggle.title='投币策略和奖励';
@@ -228,7 +228,7 @@ function aimClock427(machine){
   const ctx=row.getContext('2d',{willReadFrequently:true});
   if(!ctx)return null;
   const speed=254/1600;
-  let frame=0,prev=null,elapsed=0,anchor=null,first=null,tries=0,skip=false,expiry=0;
+  let frame=0,prev=null,elapsed=0,anchor=null,first=null,tries=0,skip=false,expiry=0,dir=1;
   function cancel(){if(frame)cancelAnimationFrame(frame);frame=0;skip=true}
   function read(){
     ctx.drawImage(source,0,gl?12:4,w,1,0,0,w,1);
@@ -246,7 +246,7 @@ function aimClock427(machine){
       if(++tries>=6){skip=true;return}
       if(x!=null){
         if(first&&Math.abs(x-first.x)>=5){
-          const dir=Math.sign(x-first.x);
+          dir=Math.sign(x-first.x);
           anchor=elapsed-dir*(x-136)/speed;
           expiry=elapsed+16000;
         }else first={x,t:elapsed};
@@ -255,15 +255,17 @@ function aimClock427(machine){
     frame=requestAnimationFrame(tick);
   }
   frame=requestAnimationFrame(tick);
-  return {cancel,delay(){
+  return {cancel,delay(target=136){
     if(skip)return 0;
     if(anchor===null)return 85;
-    // Re-evaluate the next opening only after the last flight ended.
-    const phase=((elapsed-anchor)%1600+2400)%1600-800;
-    // Aim just before the centre line so the next physics frame can
-    // consume the single launch. At native speed a frame advances <=33 ms.
+    // Each pass reverses. The offset therefore changes sign at each
+    // crossing. Use the same clock for all three lanes and only sample
+    // the canvas again on expiry.
+    const dt=elapsed-anchor,pass=Math.floor((dt+800)/1600);
+    const offset=(target-136)*(pass%2?-dir:dir)/speed;
+    const phase=dt-pass*1600-offset;
     if(phase>=-24&&phase<=24)return 0;
-    return Math.max(16,Math.ceil((phase<0?0:1600)-phase-16));
+    return Math.max(16,Math.ceil((phase<0?0:1600-2*offset)-phase-16));
   }};
 }
 PCP.cue427=cue427;
@@ -272,7 +274,7 @@ PCP.aimClock427=aimClock427;
 // coin on the first render frame at least 760 ms later. This deadline
 // survives pause, stop, a fresh budget and remounts of the same page.
 const flightMs436=760;
-let landAt436=0;
+let landAt436=0,aimChoice440=null;
 function flight436(){landAt436=performance.now()+flightMs436}
 function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
   const sum=screen.querySelector('#cs-sum'),machine=screen.querySelector('.cs-push');
@@ -280,6 +282,10 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
   const get=q=>machine.querySelector(q);
   const total=()=>number(sum.querySelector('b')?.textContent);
   const credit=()=>Math.floor((amount||0)/price);
+  if(forecast?.aim){
+    if(aimChoice440?.owner!==owner)aimChoice440=null;
+    forecast.aim.value=aimChoice440?.mode||'center';
+  }
   const native=()=>get('.cs-uauto')?.getAttribute('aria-pressed')==='false'&&!get('.cs-uauto').classList.contains('on');
   const el=document.createElement('div');
   el.dataset.push425='';el.style.cssText='display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px;min-width:0;font-variant-numeric:tabular-nums';
@@ -316,7 +322,7 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
     if(go.textContent!==label)go.textContent=label;
     go.disabled=r?!!(r.halt||r.done===r.limit||r.pause&&r.wait):!!(blocked||!n||n>cap||!native());
     const txt=blocked?'扣款未确认，请重新进入推币机':r?line(r,r.halt|| (r.pause?'已暂停':r.phase||'')):
-      message||(!native()?'请先关掉原生自动':amount===null?'正在读余额':!cap?'每枚要 10 代币':!n||n>cap?'最多投 '+cap+' 枚':(forecast?.aim?.value==='direct'?'落下就投':'智能择时')+' · '+(n*price).toLocaleString('zh-CN')+' 代币 · 每次 1 枚');
+      message||(!native()?'请先关掉原生自动':amount===null?'正在读余额':!cap?'每枚要 10 代币':!n||n>cap?'最多投 '+cap+' 枚':(forecast?.aim?.value==='direct'?'落下就投':forecast?.aim?.value==='pulse'?'中间三点':'回币优先')+' · '+(n*price).toLocaleString('zh-CN')+' 代币 · 每次 1 枚');
     if(note.textContent!==txt)note.textContent=txt;
   }
   function line(r,prefix){
@@ -488,11 +494,12 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
         try{r.clock=aimClock427(machine)}catch(_){}
         if(!r.clock)r.direct=true;
       }
-      const ms=r.clock?.delay()||0;
+      const ms=r.clock?.delay(r.pulse?119+17*(r.done%3):136)||0;
       if(ms>0){
         r.aimSince??=now;
         if(now-r.aimSince<4100){
-          if(r.phase!=='等投币口居中'){r.phase='等投币口居中';view()}
+          const note=r.pulse?'等投币口对准':'等投币口居中';
+          if(r.phase!==note){r.phase=note;view()}
           return schedule(ms);
         }
         dropAim();r.direct=true;
@@ -510,7 +517,7 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
     const why=reasons();
     if(why&&why!=='同步中'){message=why;view();return}
     message='';settled=null;
-    run={limit,direct:forecast?.aim?.value==='direct',done:0,income:0,wait:false,phase:'正在核对',base:baseline()};
+    run={limit,direct:forecast?.aim?.value==='direct',pulse:forecast?.aim?.value==='pulse',done:0,income:0,wait:false,phase:'正在核对',base:baseline()};
     // Select one immediately on a guarded start. Keyboard and native
     // controls can fire during the initial wait. This sends no launch.
     if(!why&&!singleLaunch(run))return;
@@ -518,7 +525,12 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
     // next debit before adding anything, even when the native loop is off.
     view();schedule(455);
   }
-  if(forecast?.aim)forecast.aim.onchange=()=>{if(!run){message='';view()}};
+  if(forecast?.aim)forecast.aim.onchange=()=>{
+    if(!run){
+      aimChoice440={owner,mode:forecast.aim.value};
+      message='';view();
+    }
+  };
   input.oninput=()=>{settled=null;message='';view()};
   all.onclick=()=>{if(!run){settled=null;input.value=String(credit());message='';view()}};
   go.onclick=()=>{
