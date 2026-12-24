@@ -16,6 +16,8 @@ with sync_playwright() as pw:
  for n in json.load(open('chrome/manifest.json'))['content_scripts'][0]['js']:
   if n=='game.js':
    js=Path('chrome/game.js').read_text().replace('const pilotKey7=',"""
+   window.tick454=()=>pilotTick7();
+   window.resume454=()=>pilotCommand7({action:"resume",owner:pilot7.owner});
    window.snapshot454=()=>pilot7&&JSON.parse(JSON.stringify(pilot7));
    window.fixture454=(count=6)=>{
      saveObject={trainer:{id:1,since:1},adv:{chapter:1,unlocked:10,badges:[]},wildN:12,
@@ -59,4 +61,36 @@ with sync_playwright() as pw:
   assert not p.locator('iframe').count()
   assert not errors,errors
   print('PASS',w,h,'start, goal, pause, resume, stop, save unchanged')
+ p.evaluate('fixture454()')
+ p.evaluate("""()=>{const store=browser.storage.local;
+   window.read454=store.get;store.get=async()=>{throw Error('unavailable')}}""")
+ run.click()
+ p.wait_for_function('document.querySelector("[data-night454] [role=status]").textContent.includes("无法核对")')
+ assert not p.evaluate('snapshot454()?.on')
+ p.evaluate("""()=>{browser.storage.local.get=async keys=>({[keys[0]]:{tasks:['xp','home'],minutes:30},
+   [keys[1]]:{cap:2,flash:false,mega:false,rotate:false,back:false,objective:'xp'}})}""")
+ run.click()
+ p.wait_for_function('snapshot454()?.on')
+ snap=p.evaluate('snapshot454()')
+ assert snap['tasks']==['xp','home'] and snap['goal216']=='xp' and snap['cap']==2
+ assert not any(snap[k] for k in ['flash','mega','rotate','back'])
+ p.evaluate("""async()=>{document.body.insertAdjacentHTML('beforeend','<div id="modal-root" class="open"><div class="cl-modal cl-warn"><button>save</button></div></div>');
+ document.querySelector('#modal-root button').onclick=()=>window.chose454=true;
+ await tick454()}""")
+ assert p.evaluate('snapshot454().interrupted&&!snapshot454().on&&!window.chose454')
+ p.evaluate("resume454()")
+ assert p.evaluate('snapshot454().interrupted&&!snapshot454().on&&!window.chose454')
+ p.evaluate("document.querySelector('#modal-root').remove()")
+ if not run.is_visible():p.locator(".pcp-mini-time").click()
+ run.click()
+ p.wait_for_function('snapshot454()?.on')
+ root.locator('[data-stop454]').click()
+ p.evaluate("""()=>{browser.storage.local.get=keys=>new Promise(r=>window.delayed454=r)}""")
+ run.click()
+ p.wait_for_function('typeof delayed454==="function"')
+ root.locator('[data-stop454]').click()
+ p.evaluate('delayed454({})')
+ assert p.evaluate('!snapshot454().on&&!snapshot454().interrupted')
+ assert not errors,errors
+ print('PASS storage failure, limits and opt-outs, save conflict, explicit resume, late start cancellation')
  b.close()

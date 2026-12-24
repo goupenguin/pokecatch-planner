@@ -4198,6 +4198,12 @@ function slots164(p,s,now){
 }
 async function pilotTick7(){
   const now=Date.now(),p=pilot7,s=saveSnapshot;
+  if(p?.on&&p.saved216){
+    if(s?.seed&&p.owner!==PCP.ugOwner(s))return pilotStop7('训练家已切换，本轮结束');
+    if(p.end<=now)return pilotStop7('已到结束时间，保留现有预约');
+    if(conflict103())return hold216(p,conflictMsg103);
+    if(tabOwner.blocked)return hold216(p,'其他标签页已接管，确认当前进度后再恢复');
+  }
   if(window.__pcpRoamActive222?.()||!p?.on||!s?.seed||s.lockOnly||now<pilotLast7||conflict103()||window.__pcpFlow108?.blocked())return;
   if(pilotBusy7&&p.end>now&&p.owner===PCP.ugOwner(s))return;
   pilotLast7=now+4000;
@@ -4333,8 +4339,7 @@ async function pilotTick7(){
       p.nextMap=route?Math.min(now+120000,route.until):now+(p.mega?90000:600000);
       await travelToChapter(dest,()=>p===pilot7&&pilotReady7()&&!hunt&&!wildLock&&(!route||Date.now()<route.until&&(!route.auto163||saveSnapshot.team?.[0]===route.leadUid)),p.mega?'挂机补石':p.resume?'挂机恢复':'挂机练级');
       if(p!==pilot7)return;
-      if(p.saved216&&p.revision216!==plan.revision216)return;
-  const arrived=parsedSave()?.adv?.chapter===dest;
+      const arrived=parsedSave()?.adv?.chapter===dest;
       if(arrived||route)p.resume=false;
       pilotNote7(arrived?'已到 '+(wildData.ch.find(c=>c.i===dest)?.label||PCFarm150.chapter162(dest)?.label||'目标章'):'未确认切图，稍后检查');return;
     }
@@ -4509,6 +4514,7 @@ function handoffBudget216(p){
 function hold216(p,why){
   if(p!==pilot7||!p.on)return;
   interruptClock216(p,Date.now());p.on=false;p.interrupted=true;p.nextMap=0;p.plan=null;
+  if(p.saved216)p.revision216++;
   pilotNote7(why);pilotSave7();
 }
 function pilotCommand7(m,local454=false){
@@ -4523,7 +4529,9 @@ function pilotCommand7(m,local454=false){
   if(m.action==='resume'&&pilot7?.interrupted&&pilot7.owner===m.owner&&pilot7.end>Date.now()&&!pilot7.on){
     if(paused||pureAFK||!wildFresh()||saveSnapshot.lockOnly||document.hidden||!tabOwner.tick()||navigator.onLine===false)return pilotSend7('resume','请先恢复前台同步');
     if(pilot7.saved216){
-      const why=teamBlock216(saveSnapshot,pilot7);if(why)return pilotSend7('resume',why);
+      const why=teamBlock216(saveSnapshot,pilot7)||wait96();if(why)return pilotSend7('resume',why);
+      // Do not revalidate async work issued before a pause.
+      pilot7={...pilot7};
       pilot7.idleBase454=pilot7.clock216?.idle||0;pilot7.failMap83=0;pilot7.nextMap=0;
     }
     pilot7.on=true;pilot7.interrupted=false;pilot7.active=Date.now();pilotNote7('继续上轮 · 保留结束时间和用果次数');return pilotSend7('resume');
@@ -5708,12 +5716,20 @@ function mountNight454(quick){
     const token=opening454={owner};paint();
     try{
       const keys=['pcp.schedule216.','pcp.settings454.','pcp.earn164.'].map(k=>k+owner);
-      const o=await stGet(keys);
+      // Other reads use defaults on storage failure. Starting an unattended
+      // session must distinguish an empty profile from a failed settings read.
+      const o=await (globalThis.browser?B.storage.local.get(keys):
+        new Promise((resolve,reject)=>B.storage.local.get(keys,data=>B.runtime.lastError?reject(Error('storage')):resolve(data))));
       if(opening454!==token)return '';
+      if(!o||typeof o!=='object'||!!o[keys[0]]!==!!o[keys[1]])return '设置同步不完整，未启动';
       if(pilot7?.on||owner!==PCP.ugOwner(saveSnapshot)||!wildFresh()||saveSnapshot.lockOnly||Date.now()-clicked454>10000)return '状态已变化，未启动';
       const why=teamBlock216(saveSnapshot)||wait96();
       if(why)return why;
       const prefs=o[keys[1]]||{},cfg=o[keys[0]]||{};
+      if(o[keys[0]]&&(!Array.isArray(cfg.tasks)||!cfg.tasks.length||cfg.tasks.length>4||
+          cfg.tasks.some(k=>!Object.hasOwn(PCP.tasks83,k))||!Number.isSafeInteger(prefs.cap)||prefs.cap<0||prefs.cap>99))
+        return '挂机设置无效，未启动';
+      if(prefs.objective==='story')return '已指定主线备战，请从原模式启动';
       const tasks=[...new Set(PCP.schedule83(cfg.tasks,cfg.minutes).tasks)].filter(t=>t!=='mega'||prefs.mega!==false);
       if(!tasks.length)return '所选任务均已禁用';
       const target={xp:'xp',resources:'resources',mega:'mega',flash:'dex'}[prefs.objective];
@@ -5733,8 +5749,8 @@ function mountNight454(quick){
     if(p?.on&&p.end>Date.now())hold216(p,'手动暂停，截止时间不变');
     else if(p?.interrupted&&p.end>Date.now()){
       pilotCommand7({action:'resume',owner:p.owner});
-      if(!p.on)notice='未恢复，请先核对前台同步和队伍';
-    }else try{notice=await start()}catch(_){notice='启动未确认，请检查同步'}
+      if(!session()?.on)notice='未恢复，请先核对前台同步和队伍';
+    }else try{notice=await start()}catch(_){notice='无法核对挂机设置，未启动'}
     paint();
   };
   stop.onclick=e=>{
