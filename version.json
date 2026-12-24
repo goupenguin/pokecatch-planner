@@ -1,11 +1,10 @@
 {
-  "version": "4.0.44",
-  "summary": "交换提示区分成交均时和 NPC 接单，培养优先看奖励，糖厂标出实收差值，修正化石预演，减少推币重算。",
-  "sha256": "f796f8ecea922f5b7886204fe83ebb64dd74b738e199690bf3f10738e1ecdbe4",
-  "firefoxSha256": "44f300574a7fa6c1d7690c5aeda03dbd6bb8dba715a0540e09b9b0cb92243f06",
-  "userscriptSha256": "e3792df33b59b0fb4bba17e46d95c65e5e0173e4b8ada1a6f4fc84e969592d3b",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/3e826384a1da6f2a770fb474be6d98468ac1eefc/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/3e826384a1da6f2a770fb474be6d98468ac1eefc/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/3e826384a1da6f2a770fb474be6d98468ac1eefc/pcplanner.user.js",
-  "revision": "3e826384a1da6f2a770fb474be6d98468ac1eefc"
+  "version": "4.0.45",
+  "summary": "首领切时段撤掉过期提示，野外防切号误判，修正宝石路线和图鉴缺项，减少空闲扫描。",
+  "sha256": "03eb58347cb0f37355d241eaf27d92c82144e76b865a0a945462499079739d9d",
+  "firefoxSha256": "6184355edd03d6da54fd806d6a98fdb3b79c3566350dde094bdcb05e1714de6d",
+  "userscriptSha256": "3b9cd820307ebd3ef96b60d77d1d58c67e5ed13ccd21101be7575e8b052107e1",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
