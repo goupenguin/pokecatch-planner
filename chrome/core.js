@@ -664,7 +664,7 @@ function ugPair(row,slot,snap,now=Date.now()){
   const reach=slot.trip.reach,a=row.audit222;
   const valid218=a&&!a.unverifiedOrder&&Number.isFinite(a.fixed);
   const real=slot.loot?.geodes,expected=a?.geo218;
-  const vector=g=>Array.isArray(g)&&g.length===5&&g.every(x=>Number.isInteger(x)&&x>=0);
+  const vector=g=>Array.isArray(g)&&g.length===5&&Array.from(g).every(x=>Number.isSafeInteger(x)&&x>=0);
   const compare=valid218&&vector(expected)&&vector(real)&&real.reduce((n,x)=>n+x,0)===slot.loot.direct;
 
   return {id:inputHash([row.owner,row.bay,slot.start,row.team].join('|')),b:row.b,from:row.from,
@@ -674,7 +674,8 @@ function ugPair(row,slot,snap,now=Date.now()){
     ...(row.audit222?{...row.audit222,statDelta:row.range?reach-row.estimate:null,
       fixedDelta:row.audit222.fixed==null?null:reach-row.audit222.fixed}:{}),
     ...(valid218&&a.fixedSeconds>0?{timeDelta218:Math.round((slot.end-slot.start)/1000-a.fixedSeconds)}:{}),
-    ...(compare?{geoDelta218:real.map((x,i)=>x-expected[i])}:{}),
+    ...(compare?{geo218:expected.slice(),geoActual476:real.slice(),geoDelta218:real.map((x,i)=>x-expected[i])}:
+      {geoReason476:!valid218||!vector(expected)?'缺少有效预报':!vector(real)?'缺少有效实得':'直掉总数无法核实'}),
     range:row.range,estimate:row.estimate,
     ...(row.seconds>0?{expectedSeconds:Math.round(row.seconds),actualSeconds:Math.round((slot.end-slot.start)/1000)}:{}),
     inside:row.range?reach>=row.range[0]&&reach<=row.range[1]:null,delta:row.range?reach-row.estimate:null};

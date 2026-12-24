@@ -91,7 +91,11 @@ const width=+(process.argv[2]||390);
         ok(!go.disabled&&notes.textContent.includes('投完了'),'first budget');
         if(late){setSum(110+late);await tick(5)}
         limit.value='9';limit.dispatchEvent(new Event('input'));go.click();await tick(510);
-        ok(launches.length===2,'second round at stale save');
+        if(late){
+          ok(launches.length===1,'unconfirmed credit must wait for native totals');
+          origin={coins:110+late,push:{played:9,paid:90,won:15+late}};await tick(805);
+        }
+        ok(launches.length===2,'second round only after the previous credit is verified');
         setSum(100+late+reward);await tick(5);stop.click();controller.update();await tick(1600);
         ok(go.disabled&&launches.length===2,'stale receipt must not release stop');
         origin.coins=balance;origin.push={played:9,paid:90,won:15+late+reward-10};
@@ -110,6 +114,22 @@ const width=+(process.argv[2]||390);
       await tick(90);ok(launches.length===3&&/1\/11 枚/.test(notes.textContent),'all + resume exactly once');
       setSum(120);await tick(10);stop.click();await tick(900);
       entries.push('new budget + delayed payout + equal old wallet + composite stop and resume');
+      // First round's +10 was unrelated to the pusher. Do not use it as
+      // confirmed income for the second round, even at the same wallet value.
+      prepare(1,100);go.click();await tick(520);setSum(90);setSum(100);await tick(900);
+      panel.querySelector('[data-pct474="10"]').click();go.click();await tick(530);
+      ok(launches.length===1,'previous wallet alone cannot confirm income');
+      origin={coins:100,push:{played:9,paid:90,won:15}};controller.update();await tick(860);
+      ok(launches.length===2,'verified prior ledger releases exactly one launch');
+      origin={coins:100,push:{played:10,paid:100,won:25}};controller.update();controller.update();await tick(12000);
+      ok(launches.length===2&&!go.disabled&&/投完了.*收回 10/.test(notes.textContent),'masked refund after other income');
+      entries.push('unrelated +10 in previous budget');
+      prepare(4);go.click();await tick(505);
+      why='胡地进化石在台上，请手动瞄准';
+      origin={coins:120,push:{played:9,paid:90,won:25,hasMega:true}};
+      controller.update();await tick(12000);
+      ok(launches.length===1&&/已投 1\/4/.test(notes.textContent)&&/胡地/.test(notes.textContent)&&!queue.size,'first Mega with masked receipt');
+      entries.push('Mega pauses immediately and accepts the in-flight receipt');
       prepare(2);origin.coins=140;go.click();await tick(580);setSum(130);
       await tick(470);ok(!launches.length,'no baseline while save lags the table');
       origin.coins=130;origin.push.won+=10;await tick(500);

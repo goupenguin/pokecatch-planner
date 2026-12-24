@@ -44,7 +44,7 @@ function casinoStyle438(el){
 [data-budget474] button{background:#151d36;color:#dce6fd;border:1px solid #485575;border-radius:8px;min-width:36px!important;cursor:pointer}
 [data-budget474] button[aria-pressed=true]{background:#174b47;border-color:#55e1ba;color:#beffef;box-shadow:inset 0 0 0 1px #55e1ba40}
 [data-budget474] button:disabled{opacity:.42;cursor:default}
-[data-push425] [data-go425]{min-width:42px!important}
+[data-push425] [data-go425]{min-width:42px!important;white-space:normal!important;overflow-wrap:anywhere;line-height:1.15!important}
 [data-push425] [data-pcp-cs-toggle]{min-width:38px!important}
 [data-push425] [data-line474] select{min-width:0}
 @media(min-width:621px) and (max-height:900px){
@@ -142,33 +142,39 @@ PCP.pushShop438=pushShop438;
 // Native board coordinates are in tenths. Only compact visible items cross
 // the worker boundary. The two green exits are [24,104) and [168,248).
 // Each peg deflects a shot, so this steers pressure, not an exact path.
-// Eight rows of pegs produce nine horizontal offsets, weighted by the
-// number of left/right paths. Integrate a local pressure estimate over all
-// integer launch coordinates. Aiming is approximate, landing is random.
+// Exact maximum of the fixed 8-row pressure estimate, not a prediction of
+// the random landing. The reward after the pegs is a shifted triangular
+// kernel with integer knots. Interpolation is exact even for fractional aims.
+// Outside 103..169 the exit score is strictly lower than at the nearest
+// boundary and the kernel only decreases. Reflected tails end at <=61 or
+// >=211, outside every item's 42 px support. See lane475 for the full sweep.
 const pegCounts474=[1,8,28,56,70,56,28,8,1];
+let exits475,kernel475;
 function lane474(items){
   if(!items.length)return null;
-  const pressure=new Float64Array(273);
-  for(let x=7;x<=265;x++){
-    // Wide lanes feed the side holes. Count only the two green exits.
-    const green=x>=24&&x<104||x>=168&&x<248;
-    const edge=Math.max(0,Math.abs(x-136)-44);
-    let score=(green?1:0)-.014*edge*edge;
-    for(const q of items){
-      const d=Math.abs(x-q.aim);
-      if(d<42)score+=q.weight*(1-d/42);
+  if(!kernel475){
+    exits475=new Float64Array(67);kernel475=new Float64Array(68);
+    for(let k=0;k<9;k++){
+      const shift=14*(k-4),weight=pegCounts474[k];
+      for(let d=0;d<68;d++)kernel475[d]+=weight*Math.max(0,42-Math.abs(d+shift))/42;
+      for(let i=0;i<67;i++){
+        const x=103+i+shift,edge=Math.max(0,Math.abs(x-136)-44);
+        exits475[i]+=weight*((x<104||x>=168?1:0)-.014*edge*edge);
+      }
     }
-    pressure[x]=score;
+  }
+  const scores=exits475.slice();
+  for(const {aim,weight} of items){
+    if(!(aim>=103&&aim<=169&&weight>0&&Number.isFinite(weight)))return null;
+    const lo=Math.floor(aim),d=lo-103,f=aim-lo,a=weight*(1-f),b=weight*f;
+    for(let i=0;i<67;i++)scores[i]+=a*kernel475[Math.abs(i-d)]+b*kernel475[Math.abs(i-d-1)];
   }
   let target=136,best=-Infinity;
-  for(let launch=9;launch<=263;launch++){
-    let value=0;
-    for(let k=0;k<=8;k++){
-      let x=launch+14*(k-4);
-      if(x<7)x=14-x;else if(x>265)x=530-x;
-      value+=pegCounts474[k]*pressure[x];
+  for(let i=0;i<67;i++){
+    const x=103+i,v=scores[i];
+    if(v>best+1e-7||Math.abs(v-best)<=1e-7&&Math.abs(x-136)<Math.abs(target-136)){
+      best=v;target=x;
     }
-    if(value>best||value===best&&Math.abs(launch-136)<Math.abs(target-136)){best=value;target=launch}
   }
   return target;
 }
@@ -210,7 +216,17 @@ function pushAim474(push,previous){
   return winner;
 }
 PCP.pushAim474=pushAim474;
-function forecast426(container){
+function aimText475(point){
+  const lane=point.target<136?'中左':point.target>136?'中右':'中线';
+  return (point.left?'左':'右')+'侧道具 · 投'+lane+(Math.abs(point.drift)>=1?' · 纠偏':'');
+}
+function sameBoard475(a,b){
+  if(a===b)return true;
+  if(!a||!b||a.length!==b.length)return false;
+  for(let i=0;i<a.length;i++)for(let j=0;j<4;j++)if(a[i][j]!==b[i][j])return false;
+  return true;
+}
+function forecast426(container,memory){
   const line=document.createElement('div');
   line.style.cssText='display:flex;align-items:center;gap:6px;min-width:0;justify-content:space-between';
   const summary=document.createElement('div'),toggle=document.createElement('button'),details=document.createElement('div');
@@ -237,6 +253,11 @@ function forecast426(container){
   line.append(summary,toggle);container.replaceChildren(line,tracker,strategy,details);
   let stamp='',rows=[],base=null,snap=null,session=null,open=false,played=0,mega=false;
   let reportKey,report,trackerKey='',owner474=null,lastBoard=null,target=null,boardAt=0,drawn='';
+  function remember475(){
+    if(!memory||!owner474||!base)return;
+    if(memory.size>=6&&!memory.has(owner474))memory.delete(memory.keys().next().value);
+    memory.set(owner474,{base,played,mega,lastBoard,target,boardAt});
+  }
   const set=(target,value)=>display425(target,'textContent',value);
   const pos=['左侧','中左','中右','右侧'];
   function render(){
@@ -256,7 +277,7 @@ function forecast426(container){
     const done=normal&&shiny;
     const remain=Math.max(0,m+Math.floor((m+gg-1)/49));
     const progress=done||ready?3300:Math.max(0,Math.min(3300,mc));
-    const status=done?'已集齐 2/2':ready?mega&&!p.hasMega?'等待上台':'台上待领':'还差 '+remain.toLocaleString('zh-CN')+' 枚';
+    const status=done?'已集齐 2/2':ready?p.hasMega?'台上待领':mega==='seen'?'等待回台':'等待上台':'还差 '+remain.toLocaleString('zh-CN')+' 枚';
     const nextKey=[normal,shiny,progress,status].join('|');
     if(nextKey!==trackerKey){
       trackerKey=nextKey;
@@ -273,13 +294,13 @@ function forecast426(container){
       stamp=key;
     }
     const name=rows[0]?.name;
-    set(summary,ready?(p.hasMega?'胡地进化石在台上 · 请手动瞄准':'胡地进化石等待上台 · 已暂停'):
+    set(summary,ready?(p.hasMega?'胡地进化石在台上 · 请手动瞄准':'胡地进化石'+status+' · 已暂停'):
       '再投 '+remaining+' 枚 · '+(name?pos[k%4]+'落下'+name:'普通空投'));
     if(toggle.getAttribute('aria-expanded')!==String(open))toggle.setAttribute('aria-expanded',String(open));
     set(toggle,open?'收起':'策略');
     if(!open)return;
     const point=performance.now()-boardAt<=8500?target:null;
-    const aimInfo=aim.value==='items'?point?'瞄准'+(point.left?'左':'右')+'绿槽 · '+(Math.abs(point.drift)>=1?'道具偏移，已修正落点':'跟随台面道具'):'暂无可用位置，先投中间三点':
+    const aimInfo=aim.value==='items'?point?aimText475(point):'暂无可用位置，先投中间三点':
       aim.value==='pulse'?'在中间三个位置轮换投币':aim.value==='direct'?'上一枚落下就投，不等待瞄准':'瞄准中线，优先回收代币';
     set(modeInfo,aimInfo);
     // Exact inputs to the read-only item report. Recheck the live counters
@@ -321,40 +342,61 @@ function forecast426(container){
     target474(){return performance.now()-boardAt<=8500?target:null},
     settings(){if(!open)toggle.click()},
     update(s,ledger){
-      snap=s;session=ledger;
       const owner=JSON.stringify([s?.seed?.id,s?.seed?.since,s?.linkSide]);
       if(owner!==owner474){
-        owner474=owner;base=null;played=0;mega=false;lastBoard=null;target=null;boardAt=0;
+        owner474=owner;
+        const m=memory?.get(owner);
+        base=m?.base||null;played=m?.played||0;mega=m?.mega||false;
+        lastBoard=m?.lastBoard||null;target=m?.target||null;boardAt=m?.boardAt||0;
+        snap=null;
       }
       const p=s?.casino?.push,board=p?.board474;
-      if(!board){lastBoard=null;target=null}
+      // A save can arrive after its successor. Never renew an old target
+      // or undo an inventory receipt with an older physics tick.
+      if(p&&base&&(p.played<base.played||board&&lastBoard&&board.t<lastBoard.t)){
+        if(!snap)target=null;
+        render();return;
+      }
+      snap=s;session=ledger;
+      if(!board)target=null;
       else if(board!==lastBoard){
-        const changed=!lastBoard||board.t<lastBoard.t||JSON.stringify(board.items)!==JSON.stringify(lastBoard.items);
-        // An identical snapshot is not evidence that a drifting item stopped.
-        // On the next distinct physics tick drop the old correction exactly once.
-        if(changed||target?.drift&&board.t>lastBoard.t)target=pushAim474(p,target);
-        else if(target&&board.t!==lastBoard.t)target={...target,t:board.t};
-        if(changed||board.t!==lastBoard?.t)boardAt=performance.now();
+        const changed=!lastBoard||!sameBoard475(board.items,lastBoard.items);
+        // A duplicate tick says nothing about motion. On the first new
+        // stationary tick, recompute once without the previous correction.
+        if(changed||target?.drift&&board.t>lastBoard.t||!target&&board.t!==lastBoard?.t)
+          target=pushAim474(p,target);
+        else if(target&&target.t!==board.t)target={...target,t:board.t};
+        if(!lastBoard||board.t>lastBoard.t)boardAt=performance.now();
         lastBoard=board;
       }
-      if(p&&(!base||p.played>played||p.played===played&&(
-        p.k===base.k+Math.floor((base.gg+played-base.played)/50)&&p.gg===(base.gg+played-base.played)%50))){
-        // At the threshold the counter resets before the stone lands.
-        // Keep the safety stop until a board or inventory confirms delivery.
-        if(mega&&(p.alakaziteNormal!==base.normal||p.alakaziteShiny!==base.shiny||p.alakaziteDone))mega=false;
-        base={played:p.played||0,mc:p.mc||0,k:p.k||0,gg:p.gg||0,normal:p.alakaziteNormal,shiny:p.alakaziteShiny};played=base.played;
+      if(p){
+        const n=base?p.played-base.played:0;
+        const gained=base&&((p.alakaziteNormal&&!base.normal)||(p.alakaziteShiny&&!base.shiny));
+        // Native mc resets before the two flights are packed. During a
+        // failed drop the stone disappears for another 1.4 s before return.
+        // A fresh inventory flag or resumed effective counter is evidence
+        // that this hold ended. Mere absence from the board is not.
+        if(p.hasMega)mega='seen';
+        else if(p.alakaziteDone||gained||mega&&base&&base.mc===0&&n>0&&p.mc>0)mega=false;
+        else if(!mega&&n>0&&base.mc+n-Math.floor((base.gg+n)/50)>=3300)mega='flight';
+        if(!base||p.played>played||p.played===played&&(
+          p.k===base.k+Math.floor((base.gg+n)/50)&&p.gg===(base.gg+n)%50)){
+          base={played:p.played||0,mc:p.mc||0,k:p.k||0,gg:p.gg||0,normal:!!p.alakaziteNormal,shiny:!!p.alakaziteShiny};
+          played=base.played;
+        }
+        remember475();
       }
-      if(p?.hasMega)mega=false;
       render();
     },
     coin(count){
       if(!base||Number.isSafeInteger(count)&&count<=played)return;
       played++;
       const n=played-base.played;
-      if(!snap?.casino?.push?.alakaziteDone&&base.mc+n-Math.floor((base.gg+n)/50)>=3300)mega=true;
+      if(!mega&&!snap?.casino?.push?.alakaziteDone&&base.mc+n-Math.floor((base.gg+n)/50)>=3300)mega='flight';
+      remember475();
       render();
     },
-    blocked:()=>mega||!!snap?.casino?.push?.hasMega
+    blocked:()=>!!mega||!!snap?.casino?.push?.hasMega
   };
 }
 PCP.pushForecast426=forecast426;
@@ -475,10 +517,13 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
   // confirmed baseline on this table only, independent of the result label.
   let ledger=null;
   function baseline(){
-    if(ledger?.coins===amount)return ledger;
+    if(ledger?.coins===amount&&!ledger.pending)return ledger;
     const c=snapshot(),p=c?.push;
     if(!p||c.coins!==amount||![p.played,p.paid,p.won].every(n=>Number.isSafeInteger(n)&&n>=0))return null;
-    return {coins:amount,played:p.played,paid:p.paid,won:p.won};
+    // A bonus from another activity can mask a debit. A provisional
+    // credit is never part of the next budget's starting win counter.
+    if(ledger&&(p.played<ledger.played||p.paid<ledger.paid||p.won<ledger.won))return null;
+    return ledger={coins:amount,played:p.played,paid:p.paid,won:p.won};
   }
   const budgets=el.querySelector('[data-budget474]'),choices=[...budgets.children];
   const quota=p=>Math.floor((amount||0)*p/(100*price));
@@ -512,11 +557,12 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
         if(b.title!==label){b.title=label;b.setAttribute('aria-label',label)}
       }
     }
-    const label=!r?(settled&&selected&&n?'再投 '+n+' 枚':'开始'):r.halt?'待结算':r.done===r.limit?'等待中':r.pause?'继续':'暂停';
+    const label=!r?(settled&&selected&&n?'再投'+(n<10000?' '+n+' 枚':''):'开始'):r.halt?'待结算':r.done===r.limit?'等待中':r.pause?'继续':'暂停';
     if(go.textContent!==label)go.textContent=label;
-    display425(go,'disabled',r?!!(r.halt||r.done===r.limit||r.pause&&r.wait):!manualReady||!n||n>cap);
+    display425(go,'title',!r&&n?'本轮最多 '+n+' 枚 · '+n*price+' 代币':label);
+    display425(go,'disabled',r?!!(r.halt||r.done===r.limit||r.pause&&r.wait):!manualReady||!!forecast?.blocked?.()||!n||n>cap);
     const txt=blocked?'扣款未确认，请重新进入推币机':r?line(r,r.halt|| (r.pause?'已暂停':r.phase||'')):
-      message||(!manualReady?'请先关掉原生自动':amount===null?'正在读余额':!cap?'每枚要 10 代币':!n?'请选择预算':n>cap?'最多投 '+cap+' 枚':n.toLocaleString('zh-CN')+' 枚 · '+(n*price).toLocaleString('zh-CN')+' 代币');
+      (settled&&selected&&n>=10000?'下轮 '+n.toLocaleString('zh-CN')+' 枚 · '+message:message)||(!manualReady?'请先关掉原生自动':amount===null?'正在读余额':!cap?'每枚要 10 代币':!n?'请选择预算':n>cap?'最多投 '+cap+' 枚':n.toLocaleString('zh-CN')+' 枚 · '+(n*price).toLocaleString('zh-CN')+' 代币');
     if(note.textContent!==txt)note.textContent=txt;
   }
   function line(r,prefix){
@@ -559,7 +605,7 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
     flight436();
     r.wait=false;r.done++;r.phase='等硬币落下';r.sync=0;r.aimSince=null;
     const b=r.base;
-    ledger=b?{coins:amount,played:b.played+r.done,paid:b.paid+price*r.done,won:b.won+r.income}:null;
+    ledger=b?{coins:amount,played:b.played+r.done,paid:b.paid+price*r.done,won:b.won+(r.confirmedIncome||0),pending:r.income!==(r.confirmedIncome||0)}:null;
     forecast?.coin(ledger?.played);
     clearTimeout(timer);
     if(r.halt)return finish(r.halt);
@@ -572,7 +618,7 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
     const before=amount;amount=next;
     if(next===null||before===null){stopNow('余额读不到');return}
     const delta=next-before,r=run;
-    if(delta>0&&!r?.wait&&ledger)ledger={...ledger,coins:next,won:ledger.won+delta};
+    if(delta>0&&!r?.wait&&ledger)ledger={...ledger,coins:next,pending:true};
     if(!r){
       if(selected)input.value=String(quota(selected));
       if(delta===-price){flight436();forecast?.coin()}
@@ -624,13 +670,25 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
     // only when the initial and final ledgers also reconcile to the header.
     if(!p||!Number.isSafeInteger(p.won)||p.played!==b.played+r.done+1||p.paid!==b.paid+price*(r.done+1)||
        p.won<b.won||c.coins!==amount||b.coins+p.won-b.won-price*(r.done+1)!==amount)return;
-    r.income=p.won-b.won;debit(r);
+    r.income=r.confirmedIncome=p.won-b.won;r.receipt474=r.done+1;debit(r);
   }
   function reasons(){
     if(!valid())return '已离开推币机';
     if(!native())return '原生自动已接管';
-    if(forecast?.blocked())return '请手动瞄准胡地进化石';
-    return guard(owner);
+    const why=guard(owner);
+    if(why&&why!=='同步中')return why;
+    return forecast?.blocked()?'请手动瞄准胡地进化石':why;
+  }
+  function checkReceipt475(){
+    const why=reasons();
+    if(why&&why!=='同步中'){
+      // A stone can appear before the same launch's wallet update.
+      // Stop immediately, yet keep its verified account and totals to
+      // settle that one click. All other guards invalidate the baseline.
+      if(!run?.wait||!['请手动瞄准胡地进化石','胡地进化石在台上，请手动瞄准'].includes(why))return stopNow(why);
+      dropAim();run.halt=why;
+    }
+    receipt();
   }
   function singleLaunch(r){
     const qty=get('.cs-uqty'),launch=get('.cs-ulaunch');
@@ -653,9 +711,7 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
   function step(){
     const r=run;if(!r)return;
     if(r.wait){
-      const why=reasons();
-      if(why&&why!=='同步中')stopNow(why);
-      else receipt();
+      checkReceipt475();
       if(run!==r||!r.wait)return;
       const left=r.until-performance.now();
       if(left<=0){blocked=true;r.wait=false;finish('扣款未确认，请重新进入推币机');return}
@@ -713,7 +769,7 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
       if(ms>0){
         r.aimSince??=now;
         if(now-r.aimSince<6200){
-          const note=item?(item.left?'左槽':'右槽')+(Math.abs(item.drift)>=1?' · 纠偏':' · 对准道具'):
+          const note=item?aimText475(item):
             r.pulse||r.items?'等投币口对准':'等投币口居中';
           if(r.phase!==note){r.phase=note;view()}
           return schedule(ms);
@@ -787,10 +843,7 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
     selected=0;shownCap=-1;input.value=String(budget);view();start();
   },update(){
     reconcile474();
-    if(run){
-      const why=reasons();if(why&&why!=='同步中')stopNow(why);
-      else receipt();
-    }
+    if(run)checkReceipt475();
     view();
   },destroy(){
     quit=true;finish('');observer.disconnect();
