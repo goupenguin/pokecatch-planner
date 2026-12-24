@@ -1,11 +1,10 @@
 {
-  "version": "4.0.50",
-  "summary": "团战显示本队、可用和图鉴排名，比较单练或换人的胜率增幅。长按喂糖合并刷新。修复糖厂运行时老虎机启动后停在零把。",
-  "sha256": "32d6ffa1225f4b600f982cb6117ccd86613382f45119e9cd158bdf5bfdaaa0b4",
-  "firefoxSha256": "634acaeeb58e52e0b0224ed3b295d1e55cb2a545a2f52b6a99d813346f6fb708",
-  "userscriptSha256": "0da876e50295f511b98514735c2edd7ca89f0ea03f8799eeceecc86f678734d2",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/905f8be598d1a258c310e16c9d1b15894d355df9/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/905f8be598d1a258c310e16c9d1b15894d355df9/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/905f8be598d1a258c310e16c9d1b15894d355df9/pcplanner.user.js",
-  "revision": "905f8be598d1a258c310e16c9d1b15894d355df9"
+  "version": "4.0.51",
+  "summary": "补位不喂糖也显示到满级还需多久。区分账号与队位测速。减少糖厂进度写入和空闲队列重复检查。",
+  "sha256": "920eda7c074b7720450079754280650a9d1c761e37f451cfda4d9022d444a12a",
+  "firefoxSha256": "7f8c8374dfc9d089ce22f1c42175bc7550d676ddb93c12f5cb2efc0ca74aa48e",
+  "userscriptSha256": "2e5a17179c221100a6adbb4ec0f5711485547612496bf538314ba9ff78ccdb20",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
