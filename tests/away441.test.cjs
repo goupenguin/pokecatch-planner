@@ -32,7 +32,7 @@ async function batch(){
   const jobs=kinds.map(kind=>({kind,prepare(x){checks.push(kind);return {key:kind+(x.snap===snap?'1':'2')}},
     async run(item){runs.push(item.key);return true}}));
   const q=I.create({...t,allow:()=>true,snapshot:()=>s,jobs});
-  await t.advance(899999);assert(!runs.length);
+  await t.advance(299999);assert(!runs.length);
   await t.advance(1+5*900);assert.deepEqual(runs,kinds.map(k=>k+'1'));
   const cold=checks.length;
   await t.advance(300000);assert.equal(runs.length,5);

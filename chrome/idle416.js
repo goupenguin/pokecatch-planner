@@ -1,7 +1,7 @@
 // The active game tab supplies a single queue of read-only, abortable jobs.
 (function(G){
 'use strict';
-const AFTER=15*60*1000,RECHECK=60000;
+const AFTER=5*60*1000,RECHECK=60000;
 function create({now=Date.now,schedule=setTimeout,clear=clearTimeout,allow,snapshot,jobs,notify=()=>{}}){
   let last=now(),timer=null,running=null,stopped=false,cycle='',ready=false;
   const completed=new Map(),retry=new Map(),checked=new Set();

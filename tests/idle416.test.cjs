@@ -26,7 +26,7 @@ function clock(){
   };
 }
 async function main(){
-  assert.equal(AFTER,900000);
+  assert.equal(AFTER,300000);
   const t=clock(),runs=[],end=[],status=[];
   let active=0,ok=true,cycle='a|day1',snap={v:1};
   const job=kind=>({kind,prepare:({snap})=>({key:kind+snap.v}),run(item,signal,valid){
@@ -118,6 +118,6 @@ async function main(){
   const store={async get(k){assert.equal(k,slot);return {[slot]:record}},async set(){assert.fail('a hit must not rewrite the prior result')}};
   const p=await PCGraduateView.precompute416(j,{store,valid:()=>true,makeWorker(){assert.fail('unnecessary replay')}});
   assert.equal(p,'hit');
-  console.log('PASS idle 15 min, one timer/worker, priority, battery, day/owner, signatures, budget, cancellation and cache');
+  console.log('PASS idle 5 min, one timer/worker, priority, battery, day/owner, signatures, budget, cancellation and cache');
 }
 main().catch(e=>{console.error(e);process.exitCode=1});
