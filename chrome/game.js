@@ -14365,7 +14365,7 @@ const now=Date.now();
   let native304=null;
   function clear304(){
     const x=native304;native304=null;
-    if(x){x.abort?.abort();x.el.remove()}
+    if(x){clearTimeout(x.detach);x.abort?.abort();x.el.remove()}
   }
   function raid304(root){
     const snap=saveSnapshot,day=PCP.ugDate(),mega=globalThis.PCMega417;
@@ -14374,7 +14374,17 @@ const now=Date.now();
     const live=root.querySelector('[data-mr-team]'),tease=root.querySelector('[data-mr-tease]');
     const anchor=live||tease?.closest('.rh-hb')||root.querySelector('[data-raid-drawer="mega"]');
     const id=live?+live.dataset.mrTeam:event?.id;
-    if(!anchor||!PCP.megaIds417.includes(id)||!live&&tease&&+tease.dataset.mrTease!==id){clear304();return}
+    if(!anchor){
+      // The native drawer replaces its anchor between frames. Detach the
+      // view immediately but let the same verified job survive a redraw.
+      const x=native304;
+      if(x?.overview&&x.abort&&x.day===day&&PCP.ugOwner(x.snap)===PCP.ugOwner(snap)){
+        x.el.remove();
+        x.detach??=setTimeout(()=>{if(native304===x)clear304()},550);
+      }else clear304();
+      return;
+    }
+    if(!PCP.megaIds417.includes(id)||!live&&tease&&+tease.dataset.mrTease!==id){clear304();return}
     const label=live?'本场':event.slot===day?'今天':event.slot.slice(5);
     const same=native304?.id===id&&native304.day===day&&native304.label===label;
     if(same&&native304.snap===snap&&native304.anchor===anchor&&native304.el.isConnected)return;
@@ -14382,6 +14392,7 @@ const now=Date.now();
     if(!key){clear304();return}
     if(same&&native304.key===key){
       const x=native304;
+      clearTimeout(x.detach);x.detach=null;
       if(x.anchor!==anchor||!x.el.isConnected){x.anchor=anchor;anchor.after(x.el)}
       if(x.snap!==snap){x.snap=snap;if(x.result)x.draw()}
       return;
@@ -14397,20 +14408,21 @@ const now=Date.now();
     head.style.cssText='cursor:pointer;padding:4px 0;color:#e1f3ff;font-weight:700;line-height:1.5';
     head.textContent=title+' · 六档胜率';
     el.append(head,body);anchor.after(el);
+    const show=rows=>mega.paint(body,rows,{name,id,snap:x.snap,stage:x.stage,head,title,onSelect:i=>x.stage=i,
+      asset:m=>'https://pokecatch-online.app/assets/pokemon/'+(m.s?'shiny/':'')+Number(m.i)+'.png'});
     x.draw=()=>{
       const result=x.result,rows=mega.price(result.rows,result.rules,x.snap);
       const cost=mega.costKey(rows);
       if(cost===x.cost)return;
       x.cost=cost;
       if(!rows.length)head.textContent=title+' · 队员不足';
-      mega.paint(body,rows,{name,id,snap:x.snap,stage:x.stage,head,title,onSelect:i=>x.stage=i,
-        asset:m=>'https://pokecatch-online.app/assets/pokemon/'+(m.s?'shiny/':'')+Number(m.i)+'.png'});
+      show(rows);
     };
     const start=async()=>{
       if(x!==native304||x.abort||x.result)return;
       const abort=x.abort=new AbortController();
       const limit=setTimeout(()=>abort.abort(),19500);
-      const valid=()=>native304===x&&el.isConnected&&root.closest('#screen-raid.active')&&!document.hidden&&!paused&&!pureAFK&&!dead()&&
+      const valid=()=>native304===x&&(el.isConnected||x.detach)&&root.closest('#screen-raid.active')&&!document.hidden&&!paused&&!pureAFK&&!dead()&&
         (x.snap===saveSnapshot||mega.signature(saveSnapshot,id,day)===key);
       body.textContent='正在比较六档胜率…';
       try{
@@ -14418,8 +14430,7 @@ const now=Date.now();
           onOverview:rows=>{
             if(x.abort!==abort||!valid())return;
             x.overview=true;
-            mega.paint(body,rows,{name,id,snap:x.snap,stage:x.stage,head,title,onSelect:i=>x.stage=i,
-              asset:m=>'https://pokecatch-online.app/assets/pokemon/'+(m.s?'shiny/':'')+Number(m.i)+'.png'});
+            show(rows);
           }});
         if(valid()){x.result=res;x.draw()}
       }catch{

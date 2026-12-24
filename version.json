@@ -1,11 +1,10 @@
 {
-  "version": "4.0.49",
-  "summary": "糖果工厂满队换人、跨超级进化并核对六格保存。隔离旧版选队提示，手动接管即停。刺刺耳皮丘合排自然闪和用果可闪。",
-  "sha256": "a3f29b50388dd338bf541efe91c680bec65e9a616ec27190adce283e9866cff2",
-  "firefoxSha256": "6db6e390ff7014310576afee6dff09cbaba3bb25bf21df555d0555e83a2a91b6",
-  "userscriptSha256": "92aaaada17df82883f840454b52958e3a384f608762f818dbb0f4ac9b2fce006",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/b4c850751dd4fa61f7ee816982148b5371a8c807/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/b4c850751dd4fa61f7ee816982148b5371a8c807/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/b4c850751dd4fa61f7ee816982148b5371a8c807/pcplanner.user.js",
-  "revision": "b4c850751dd4fa61f7ee816982148b5371a8c807"
+  "version": "4.0.50",
+  "summary": "团战显示本队、可用和图鉴排名，比较单练或换人的胜率增幅。长按喂糖合并刷新。修复糖厂运行时老虎机启动后停在零把。",
+  "sha256": "32d6ffa1225f4b600f982cb6117ccd86613382f45119e9cd158bdf5bfdaaa0b4",
+  "firefoxSha256": "634acaeeb58e52e0b0224ed3b295d1e55cb2a545a2f52b6a99d813346f6fb708",
+  "userscriptSha256": "0da876e50295f511b98514735c2edd7ca89f0ea03f8799eeceecc86f678734d2",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
