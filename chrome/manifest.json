@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "4.0.37",
-  "description": "推币机的奖励、开始和停止放到同一行。逐枚投一开始就切为 ×1，空格或回车手动发射时停止自动投币。",
+  "version": "4.0.38",
+  "description": "游戏厅商店显示兑换后余量或差额。本场推币有净收益时，按每枚实际净赚估算还要投几枚。",
   "permissions": [
     "alarms",
     "storage",

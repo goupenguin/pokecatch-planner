@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|CASH438|游戏厅 商店 兑换 代币 差额 余额 推币 净收益 石头 进化石 24 37 67 70 72|chrome/push425.js chrome/save-worker.js chrome/game.js|tests/shop438.ui.cjs tests/push437.ui.cjs tests/push426.ui.cjs QA-4.0.38.md|
 |UI437|推币机 手机 按键 遮挡 接管 奖励 空格 回车 单枚 24 34 67 69 84|chrome/push425.js chrome/game.js|tests/push437.ui.cjs tests/push425.ui.cjs tests/push426.ui.cjs QA-4.0.37.md|
 |COIN436|推币机 逐枚 落盘 瞄准 中线 飞行时间 扣款 暂停 34 35 36 69 70 71|chrome/push425.js|tests/push425.ui.cjs tests/aim427.test.cjs tests/push426.ui.cjs QA-4.0.36.md|
 |TIME435|存档 日期 昨天 时间 挂机 更新时间 备份 读取时间 13 48 50 67|chrome/core.js chrome/save-worker.js chrome/game.js chrome/glue.js chrome/app.js chrome/grad-view403.js|tests/time435.test.cjs tests/backup421.test.cjs QA-4.0.35.md|
