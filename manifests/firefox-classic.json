@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "4.0.36",
-  "description": "推币机先等上一枚落下，再对准中线投下一枚。暂停、继续或重开一轮也不会连发。",
+  "version": "4.0.37",
+  "description": "推币机的奖励、开始和停止放到同一行。逐枚投一开始就切为 ×1，空格或回车手动发射时停止自动投币。",
   "browser_specific_settings": {
     "gecko": {
       "id": "pcplanner@519.one",

@@ -8023,7 +8023,7 @@ function undergroundProgress(data){
       box.style.cssText='margin:6px 0;padding:9px 11px;border-radius:11px;background:linear-gradient(135deg,#1a1f3c,#23294e);border:1px solid #ffd97d55;color:#eef3ff;font:500 12px/1.5 -apple-system,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;box-sizing:border-box;max-width:100%;overflow-wrap:anywhere';
       box.dataset.game425=tab;
       if(tab==='push'&&tabsBar){
-        box.style.cssText+=';padding:6px 8px;margin:0 0 6px;flex:none;min-width:0';
+        box.style.cssText+=';padding:5px 6px;margin:0 0 6px;flex:none;min-width:0';
         tabsBar.after(box);
       }else (side||root).append(box);
       box.append(document.createElement('div'));
