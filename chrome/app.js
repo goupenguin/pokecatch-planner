@@ -6662,12 +6662,46 @@ function box(){
     <div class="bgrid" id="boxg"></div><div id="box-pages" class="score-pages"></div></section>`}
 
 // ---------- 新捉到 / 新石头提示 ----------
-function daily(s){const k=new Date(s.readAt).toLocaleDateString('sv',{timeZone:'Asia/Shanghai'});const H=JSON.parse(localStorage.getItem('pcp-daily')||'{}');
-  H[k]={mons:s.mons.length,shiny:s.mons.filter(m=>m.s).length,r5:s.mons.filter(m=>m.r>=5).length,lv100:s.mons.filter(m=>m.l>=100).length,mega:Object.keys(s.mega.g).length+Object.keys(s.mega.s).length,dexS:s.dexShiny.length,dex:s.dexCaught.length};
-  const ks=Object.keys(H).sort().slice(-30);const o={};ks.forEach(x=>o[x]=H[x]);localStorage.setItem('pcp-daily',JSON.stringify(o));return o}
-function diffNotify(s){const prev=JSON.parse(localStorage.getItem('pcp-prev')||'null');localStorage.setItem('pcp-prev',JSON.stringify({u:s.mons.map(m=>m.u),g:Object.keys(s.mega.g),s:Object.keys(s.mega.s)}));if(!prev)return [];
-  const pu=new Set(prev.u),msg=[];const nw=s.mons.filter(m=>!pu.has(m.u));if(nw.length)msg.push('新捉到：'+nw.slice(0,8).map(m=>nm(m.i)+(m.s?'✨':'')).join('、')+(nw.length>8?` 等${nw.length}只`:''));
-  const ng=Object.keys(s.mega.g).filter(k=>!prev.g.includes(k)),ns=Object.keys(s.mega.s).filter(k=>!prev.s.includes(k));const zh=k=>(D.mega.stones.find(x=>x.k===k)||{}).zh||k;
+let summaryDate442;
+function summary442(s){
+  summaryDate442??=new Intl.DateTimeFormat('sv',{timeZone:'Asia/Shanghai'});
+  const date=new Date(s.readAt),day=Number.isFinite(+date)?summaryDate442.format(date):'Invalid Date';
+  const u=[],g=Object.keys(s.mega.g),sh=Object.keys(s.mega.s);
+  let shiny=0,r5=0,lv100=0;
+  for(const m of s.mons){
+    u.push(m.u);
+    if(m.s)shiny++;
+    if(m.r>=5)r5++;
+    if(m.l>=100)lv100++;
+  }
+  // Read the live device log so a second panel's updates are preserved.
+  const raw=localStorage.getItem('pcp-daily'),history=JSON.parse(raw||'{}');
+  history[day]={mons:u.length,shiny,r5,lv100,mega:g.length+sh.length,dexS:s.dexShiny.length,dex:s.dexCaught.length};
+  const recent={};
+  for(const key of Object.keys(history).sort().slice(-30))recent[key]=history[key];
+  const log=JSON.stringify(recent);
+  if(raw!==log)localStorage.setItem('pcp-daily',log);
+
+  const owner=PCP.ugOwner(s),prior=localStorage.getItem('pcp-prev');
+  const current=JSON.stringify({u,g,s:sh,owner});
+  if(current===prior)return [];
+  localStorage.setItem('pcp-prev',current);
+  if(!owner||!prior)return [];
+  let prev;
+  try{prev=JSON.parse(prior)}catch(_){return []}
+  if(!Array.isArray(prev?.u)||!Array.isArray(prev.g)||!Array.isArray(prev.s))return [];
+  // Only migrate an untagged baseline if the previous panel snapshot proves its origin.
+  if(!Object.hasOwn(prev,'owner')){
+    try{
+      const old=JSON.parse(localStorage.getItem('pcp-snap'));
+      if(PCP.ugOwner(old)!==owner||prior!==JSON.stringify({u:old.mons.map(m=>m.u),g:Object.keys(old.mega.g),s:Object.keys(old.mega.s)}))return [];
+    }catch(_){return []}
+  }else if(owner!==prev.owner)return [];
+  const pu=new Set(prev.u),msg=[];
+  const nw=s.mons.filter(m=>!pu.has(m.u));
+  if(nw.length)msg.push('新捉到：'+nw.slice(0,8).map(m=>nm(m.i)+(m.s?'✨':'')).join('、')+(nw.length>8?` 等${nw.length}只`:''));
+  const ng=g.filter(k=>!prev.g.includes(k)),ns=sh.filter(k=>!prev.s.includes(k));
+  const zh=k=>(D.mega.stones.find(x=>x.k===k)||{}).zh||k;
   if(ng.length)msg.push('新超级石：'+ng.map(zh).join('、'));if(ns.length)msg.push('新异色超级石：'+ns.map(zh).join('、'));
   if(msg.length&&'Notification' in window&&Notification.permission==='granted')try{new Notification("Poke'Catch 规划器",{body:msg.join('\n')})}catch(e){}
   return msg}
@@ -8327,7 +8361,7 @@ function setSnap(s,src){if(!s||!s.mons)return;if(!dataReady){pendingSnap={s,src}
   if(detail302&&(PCP.ugOwner(SNAP)!==PCP.ugOwner(s)||!s.mons.some(m=>String(m.u)===detail302.dataset.uid&&+m.i===+detail302.dataset.form&&+!!m.s===+detail302.dataset.sh)))detail302.close();
   SNAPSIG=sig;SNAP=s;if(lastReserveOwner429!==owner7())shareReserve429();roamRosterMemo223=null;SH=nextShiny;try{C.setTiers(s)}catch(e){};ugCache=null;BOSS_EXTRA_TRIED.clear();
   SNAP_DIRTY=true;if(!SNAP_SAVE_T)SNAP_SAVE_T=setTimeout(flushSnapSave,5000);
-  daily(s);berryBanner();buddyIcon();const msg=diffNotify(s);$('#notice').innerHTML=msg.map(m=>`<div class="pill new">${esc(m)}</div>`).join('');$('#stamp').textContent=PCP.saveLabel435(s);
+  const msg=summary442(s);berryBanner();buddyIcon();$('#notice').innerHTML=msg.map(m=>`<div class="pill new">${esc(m)}</div>`).join('');$('#stamp').textContent=PCP.saveLabel435(s);
   const csig=s._calcSig?s._calcSig+'|'+daySig:sig;const calcChanged=csig!==LASTCSIG;
   if(calcChanged){LASTCSIG=csig;if(!document.hidden){if(fullRun)scheduleFullRun(false);else scheduleVisible(false)}}
   if(document.hidden){HIDDENDIRTY=true;return}
