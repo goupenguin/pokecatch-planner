@@ -1,11 +1,10 @@
 {
-  "version": "4.0.58",
-  "summary": "野生异色战报分开记录实出、单球估算和捕获回执，转糖缺记录不判失败。撤战清理旧目击，当期已齐优先找下一期可补的形态。",
-  "sha256": "2f221f24c409329fd94554dbfb187a393f1b55d748c1de1d329c039749275f19",
-  "firefoxSha256": "de115a9644a35dc43ec90022f14fcefeb8461dbf498bd4de572a4c0db77e5938",
-  "userscriptSha256": "fef7d665d96d6ac38d3569346b211e0f821dcd77f03080a72b91249354b5178c",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/fc36e23b219bc93c229862542b1c9a802acf3117/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/fc36e23b219bc93c229862542b1c9a802acf3117/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/fc36e23b219bc93c229862542b1c9a802acf3117/pcplanner.user.js",
-  "revision": "fc36e23b219bc93c229862542b1c9a802acf3117"
+  "version": "4.0.59",
+  "summary": "糖厂快算补齐已持有成员的合法换位，复用同队结果，分开显示逐位和合练进度。南瓜怪人的持有统计排除借用个体。",
+  "sha256": "c7640d85e1df22c0d4b8f940a11a8d8b9290ea46de8df60e8b8ca4eb8811af36",
+  "firefoxSha256": "afd7721fd89345849feb9871845097c76f9a5f9c3538330759210937fb452e4b",
+  "userscriptSha256": "cb234e49e8b2e2b87041f1a94960f88153f24bd47b4508f5b69f74c2c61ad925",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }

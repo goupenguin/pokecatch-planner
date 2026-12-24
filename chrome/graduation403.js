@@ -645,13 +645,13 @@ function compare405(res,snap,level=12){
   }
   // Re-open only a completed plan. Reuse the exact ordered teams and
   // compare each training result with its untrained counterpart too.
-  function refine448(){
+  function refine448(heldOnly=false){
     const base=pick(before),start=targets.length;
     if(!base)return [];
     // Freeze the same settled reference for every candidate. A restored
     // control can still win the final comparison, independent of task order.
     for(const g of groups.values()){
-      if(g.x.keys.length!==1)continue;
+      if(g.x.keys.length!==1||heldOnly&&g.x.modeled)continue;
       const variants=new Map();
       for(const row of g.teams.keys()){
         const m=row.team.find(a=>key(a)===g.x.keys[0]);
