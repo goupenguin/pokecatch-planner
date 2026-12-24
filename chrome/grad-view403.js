@@ -828,7 +828,15 @@ function lanes440(n,remaining,foreground,battery,cores){
   if(!foreground||!(cores>=4)||remaining<=(n===32?600:240))return 1;
   return battery&&!battery.charging&&!(battery.level>.25)?1:2;
 }
-async function replay416(job,r,n,{store,makeWorker,signal,progress,valid,onCurrent,trialTeams,refine448=false,joint453=false}){
+async function replay416(job,r,n,options){
+  // Search, every position and the joint-build comparisons run in sequence.
+  // Retain only this request's workers, and release every lane on cancellation.
+  const workers=[];
+  const laneWorker=i=>workers[i]??=Promise.resolve(options.makeWorker('candy-worker.js'));
+  try{return await batch453(job,r,n,options,laneWorker)}
+  finally{for(const pending of workers)pending?.then(w=>w.terminate(),()=>{})}
+}
+async function batch453(job,r,n,{store,signal,progress,valid,onCurrent,trialTeams,refine448=false,joint453=false},laneWorker){
   const nav=G.navigator;
   let battery=progress&&G.__pcpHealthInput220?.(Date.now())?.battery;
   // The planner iframe doesn't own the HUD. Resolve its battery in parallel
@@ -878,12 +886,14 @@ async function replay416(job,r,n,{store,makeWorker,signal,progress,valid,onCurre
   queue.push(...training);
   started=true;showCurrent();
   async function lane(id){
-    const w=await makeWorker('candy-worker.js');
+    const w=await laneWorker(id);
+    const fail=()=>rejectLane?.(Error('模拟中断，已保留算完的部分。'));
+    let rejectLane;
     try{
       check();
       await new Promise((resolve,reject)=>{
-        const fail=()=>reject(Error('模拟中断，已保留算完的部分。'));
-        const end=()=>{signal.removeEventListener('abort',fail);resolve()};
+        rejectLane=reject;
+        const end=resolve;
         signal.addEventListener('abort',fail,{once:true});
         w.onerror=w.onmessageerror=fail;
         function next(){
@@ -901,7 +911,7 @@ async function replay416(job,r,n,{store,makeWorker,signal,progress,valid,onCurre
         }
         next();
       });
-    }finally{w.terminate()}
+    }finally{signal.removeEventListener('abort',fail);w.onmessage=w.onerror=w.onmessageerror=null}
   }
   if(queue.length){
     progress?.(done,targets.length);
@@ -911,14 +921,14 @@ async function replay416(job,r,n,{store,makeWorker,signal,progress,valid,onCurre
   check();
   if(refine448&&!trialTeams&&n===32){
     const extra=plan.refine448();
-    if(extra.length)await replay416(job,null,n,{store,makeWorker,signal,progress,valid,trialTeams:extra});
+    if(extra.length)await batch453(job,null,n,{store,signal,progress,valid,trialTeams:extra},laneWorker);
     check();
   }
   let focus453;
   if(joint453&&!trialTeams){
     const combo=plan.joint453();
     focus453=combo.focus453;
-    if(combo.extra.length)await replay416(job,null,n,{store,makeWorker,signal,progress,valid,trialTeams:combo.extra});
+    if(combo.extra.length)await batch453(job,null,n,{store,signal,progress,valid,trialTeams:combo.extra},laneWorker);
     check();
   }
   const result=plan.finish();

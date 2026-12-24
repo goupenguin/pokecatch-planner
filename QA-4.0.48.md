@@ -15,8 +15,12 @@
 - 结冰洛托姆活动重载后只恢复返程意图，核对账号、地图、时效、手动接管与野闪，不重启活动。return452 合成回归通过。未验真实限时活动、真实借宠、当前手机档、安卓长挂机和正式签名。
 - 反馈 57 追加野闪证据与全收推荐。COMBAT292-HP、COMBAT311-RAGE、COMBAT030-PARA 和 RAID311-AURA 另行核对实际首领计算，不能用另一条引擎的通过记录代替。RAID291-CAPTURE 维持原边界。喂糖红黄线、游戏日、车头乘客、任务恢复、喂糖兑换、野生保护、待机和账户风险说明复查，工厂说明已更新，未动这些开关。
 
+- 核心第一轮 away441 捕获合练另启一个 Worker，计数 11 次，预期 10 次。修为单批各阶段共用已加载的战斗引擎，终止和重试均释放。修后 away441 等五项通过。
+
 ## 52 交付校验
 
-- sha256 714a48be26d5e2d1224a5ee5eb013a15ab96d8bd3e3e0ce71c2b739790a38b0b
-- firefoxSha256 48dfa9f755caf0029f87e6176ec909c481580a3350faa7c01577b8d5d9ad32a8
-- userscriptSha256 4085efd429bff7a0b24201abc96bdf2212241d4991efa5127e526bf75877a180
+固定包 b7af2b64b8e68978736f9242ae346523fddcb7e1。
+
+- sha256 159c671d8deeec01515b733c8de671a0bae9ad3693a08d81b1ec6f4a9562de31
+- firefoxSha256 69dc2d95d61b4d13ea4d9a5bbe79b594e65edd194706381aa1863e15794d7236
+- userscriptSha256 1cf7f38e25f3ff47fd943a17556bbfc47075b35c9ad561519d9c3aabc54ae038
