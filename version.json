@@ -1,11 +1,10 @@
 {
-  "version": "4.0.31",
-  "summary": "点规划里的检查更新，查看当前版本和新版改动。下载入口会匹配正在用的浏览器或脚本。",
-  "sha256": "ecec0638461fae8fad5723d8ca060008bd588f3c4d9256483122deb3f6adace3",
-  "firefoxSha256": "7b24e08aae0aa32c6ec6552668619f1dacdbf228a3972bcf955858f0cddaec80",
-  "userscriptSha256": "90922b715d1d63f59a529e1317ba977de980bdaf65892e7d7166d509eb3c21aa",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/f580acc994b326f6e81b543dedc9a09869e98909/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/f580acc994b326f6e81b543dedc9a09869e98909/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/f580acc994b326f6e81b543dedc9a09869e98909/pcplanner.user.js",
-  "revision": "f580acc994b326f6e81b543dedc9a09869e98909"
+  "version": "4.0.32",
+  "summary": "方块、糖厂和详情页统一招式表，修正 35 种形态的招式和学习等级。",
+  "sha256": "b1fd3bc633ff787c8b991ec3bccd082e3d20d6318ba67772e5ed1d55e205ac75",
+  "firefoxSha256": "5b1357a22d7d781c2cb99784f059fa6d4f0a768c30eb179fb24f6e768bf1d6d2",
+  "userscriptSha256": "9124cad4e89244f6e5047c3f3b97d8143598eaed6b4323e342966ee7dad2425e",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
