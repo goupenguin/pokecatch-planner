@@ -438,6 +438,7 @@ self.onmessage=async event=>{
     let D0=save;try{D0=decodedSave(save)||save}catch(_){}const cxTries={};try{for(const [z,v] of Object.entries(D0.elite||{})){if(v&&v.cx&&typeof v.cx==='object')cxTries[z]={tries:Math.max(0,Math.floor(+v.cx.tries||0)),caught:!!v.cx.caught,won:!!v.cx.won}}}catch(_){}
     // 0.4.20：悬浮条传说统计要读捕捉次数、树果和活动队伍；异色精英捕捉战的次数记在 elite[区域].cx.tries
     const pageSave={adv:save.adv,road:save.adv?.zone?D0.road?.slice(0,6):null,mega:save.mega,trainer:save.trainer,stats:save.stats,legTries:D0.legTries||save.legTries||{},buffs:D0.buffs||save.buffs||null,eventTeams:D0.eventTeams||save.eventTeams||null,cxTries};
+    if(D0.fl)pageSave.ugLend440=PCP.ugLendSave440(D0.fl);
     if(D0.worldOuts?.length||D0.tradeOut?.world){
       const rows=pageSave.npc409=PCP.npcOrders409(D0,snapshot,self.__pcpSP);
       // Only the projected outcome is needed in planner/reminder snapshots.
