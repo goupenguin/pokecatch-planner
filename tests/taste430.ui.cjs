@@ -34,6 +34,13 @@ require('./page407.cjs')(async(page,errors)=>{
    const txt=await page.locator(q).textContent();
    if(i===1)assert.match(txt,/已满，保留口味/);else assert.doesNotMatch(txt,/已满，保留口味/);
    assert.equal(await page.locator(q).count(),1);
+   const fold=page.locator(q+' [data-pcp=taste-preview] > summary');
+   assert.equal(await page.locator(rolls).isVisible(),false);
+   await fold.tap();
+   assert.equal(await page.locator(rolls).isVisible(),true);
+   assert.equal(await page.locator(rolls+' > span').count(),3);
+   await fold.tap();
+   assert.equal(await page.locator(rolls).isVisible(),false);
    const reused=await page.evaluate(async()=>{
      const get=()=>document.querySelector('[data-pcp=taste-rolls]').firstChild;
      const old=get();for(let j=0;j<30;j++)window.dispatchEvent(new CustomEvent('pcp-save-ready'));
