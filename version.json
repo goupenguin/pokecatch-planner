@@ -1,11 +1,10 @@
 {
-  "version": "4.0.46",
-  "summary": "修复洛托姆形态漏筛和禁用重置。换队更快确认保存。糖厂可逐位比较并复核到 256 趟，阅读时保留结果，前台空闲 5 分钟再预算。",
-  "sha256": "afc9fef65e76d358c80de4f2359a09f9910dc386683cbbcc0144c774586b936a",
-  "firefoxSha256": "6f2d7c56d176eb8319c4ff40b2837155cf7f69a419095a3afd2be9b1c6f391e7",
-  "userscriptSha256": "8a361a443cb198f70889afc75019b32d112b3ae3ee4c34d7cc7abd765cb85a95",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/a7b524540e7bbc9a8964a9028b29dd053500d7d4/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/a7b524540e7bbc9a8964a9028b29dd053500d7d4/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/a7b524540e7bbc9a8964a9028b29dd053500d7d4/pcplanner.user.js",
-  "revision": "a7b524540e7bbc9a8964a9028b29dd053500d7d4"
+  "version": "4.0.47",
+  "summary": "进页换队只取可用阵容，地图和超级团战满队先比较，优势不足保留原队。糖厂结算和洛托姆天气预报减少重复计算。",
+  "sha256": "7a2c92c23197c006697d92a6951593bffd264b1825ea37e4a944fb1c4669c0bf",
+  "firefoxSha256": "a010c1b9e49f720cc475d2298de4ee9b60f18eaf9ba4cfa8c1ffe3316641b95e",
+  "userscriptSha256": "30c4322da563da209fa3d97ef415857892e5e3bbd0b71d55f2e0a7925687b84e",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }

@@ -1397,10 +1397,13 @@ function huntMove(s,hit,ch,now){
 
 const rotomByRoute=new Map(huntRoutes.map(rule=>[rule.chapter+'|'+rule.route,rule]));
 function rotomWeather(chapter,name,time,roam){
+  return rotomWeatherAt(chapter,name,time,roam,wildRoamWeather);
+}
+function rotomWeatherAt(chapter,name,time,roam,readRoam){
   const rule=rotomByRoute.get(chapter+'|'+name);
   if(!rule||rule.chapter!==chapter)return undefined;
   if(!rule.climate.length)return 'clear';
-  const override=wildRoamWeather(roam,chapter,time);
+  const override=readRoam(roam,chapter,time);
   if(override)return override;
   if(chapter===37&&name==='Route 120'&&raidHour('absolite',time))return 'storm';
   const raw=chapterSky(chapter,Math.floor(time/3600000),wildIsNight(time),zoneClimates[chapter]);
@@ -1411,10 +1414,19 @@ function rotomWeather(chapter,name,time,roam){
 function rotomSlots(rule,now,roam,hours,split,limit=Infinity){
   const rows=[],hour=3600000,until=now+hours*hour;
   const expires=Object.values(roam?.at||{}).filter(x=>+x?.ch===rule.chapter&&+x.until>now).map(x=>+x.until);
+  // Within this projection only, roaming weather can change only at an expiry.
+  let override;
+  function readRoam(state,ch,time){
+    if(override===undefined)override=wildRoamWeather(state,ch,time);
+    return override;
+  }
   for(let t=now;t<until;){
     let end=Math.min(until,(Math.floor(t/hour)+1)*hour);
-    for(const due of expires)if(due>t&&due<end)end=due;
-    const phase=wildPhaseAt(t),sky=rotomWeather(rule.chapter,rule.route,t,roam);
+    for(const due of expires){
+      if(due===t)override=undefined;
+      if(due>t&&due<end)end=due;
+    }
+    const phase=wildPhaseAt(t),sky=rotomWeatherAt(rule.chapter,rule.route,t,roam,readRoam);
     if(rotomActive(rule,phase,sky)){
       const last=rows.at(-1);
       if(last&&last.end===t&&(!split||last.sky===sky&&last.phase===phase&&wDayParis(last.start)===wDayParis(t)))last.end=end;

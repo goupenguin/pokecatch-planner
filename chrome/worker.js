@@ -51,6 +51,7 @@ onmessage=async e=>{const m=e.data;if(!m)return;
       await ensure(m.base,false,true);
       const s=m.snap,sh=PCC.shinyCtx(s),by=new Map(PCC.raidPool417(s).map(x=>[String(x.u),x]));
       PCC.setTiers(s);
+      if(m.normal&&!PCC.setBattleMode(+m.bid,0,false))throw Error('无法核对普通战斗');
       const evaluate=ids=>{
         const team=ids.map(u=>by.get(String(u)));
         if(ids.length!==6||new Set(team).size!==6||team.some(x=>!x||x.w&&x.w!=='box'))throw Error('队伍已变化');
