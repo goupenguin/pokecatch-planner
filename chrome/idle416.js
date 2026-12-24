@@ -173,7 +173,9 @@ function record418(item,entry){
 async function prepareRoute418(item,{store,makeWorker,url,valid,signal,cached,accept}){
   const check=()=>{if(signal.aborted||!valid()||item.day!==G.PCP.ugDate())throw Error('地下条件已变化')};
   check();
-  if(usable418(item,cached)){accept(cached);return 'hit'}
+  for(const candidate of Array.isArray(cached)?cached:[cached]){
+    if(usable418(item,candidate)){accept(candidate);return 'hit'}
+  }
   let previous;
   try{previous=(await store.get('pcpRoute176v026'))?.pcpRoute176v026}catch{}
   check();

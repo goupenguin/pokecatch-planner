@@ -1075,7 +1075,8 @@ function trip7(result){
 }
 function coach7(){
   const c=config7(),p=hostKey7===owner7()&&host7?.on?host7:null;
-  const lines=p?p.lines:c.line===false?null:[100,...PCFarm150.target(PCFarm150.read162(owner7(),c.earnMode).level).lines];
+  const earn=PCFarm150.read162(owner7(),c.earnMode);
+  const lines=p?p.lines:c.line===false?null:PCFarm150.plan162(earn,SNAP.story?.unlocked)?[100,...PCFarm150.target(earn.level).lines]:currentCandy().lines;
   const change=C.pilotPassengers162(SNAP,lines,t=>C.teamLegal(t,C.BOSSRULE.plain));
   return `<section class="v7-panel"><strong>自动换人预览 · 保留首位</strong><small>收藏优先，同组按潜力 70% ＋ 培养 30% 排。跳过占用及保留成员。</small><p>${change?change.changes.map(r=>esc(nm(r.from))+' → '+esc(nm(r.to))+(r.priority==null?' · 暂无评分':' · 潜力 '+r.base.toFixed(1)+' / 培养 '+r.training.toFixed(1)+' / 综合 '+r.priority.toFixed(1))).join('<br>'):'暂无符合条件的替换'}</p>
   ${select7('reserve',{0:'不保留',5:'5 颗',10:'10 颗',20:'20 颗',50:'50 颗'},c.reserve||0,'喂糖方案保留神奇糖果')}</section>`;
@@ -3767,7 +3768,7 @@ document.addEventListener('click',event=>{
 window.PCP_TRAIN={speciesBossVal,allroundData,typeData,gemGuide,trainPlus};
 
 let trainingView='scores';
-const trainingViews={scores:'评分',plan:'路线',types:'属性',gems:'宝石',boss:'通用'};
+const trainingViews={scores:'评分',feed:'喂糖',plan:'路线',types:'属性',gems:'宝石',boss:'通用'};
 document.addEventListener('click',e=>{
   const btn=e.target.closest?.('[data-training]');
   if(!btn||btn.dataset.training===trainingView||TAB!=='lv')return;
@@ -3780,6 +3781,7 @@ function leveling(){
     `<button data-training="${id}" aria-pressed="${id===trainingView}">${label}</button>`).join('')}</div>`;
   switch(trainingView){
     case 'scores':return tabs+'<section class="card" id="score-card"></section>';
+    case 'feed':return tabs+teamLvCard();
     case 'types':return tabs+typeCard(typeData());
     case 'gems':return tabs+gemCard(gemGuide(allroundData()));
     case 'boss':return tabs+allroundCard(allroundData());
@@ -8048,7 +8050,7 @@ function pageAdvice105(){
     else advise105('按剩余 '+roster.runs+' 趟配队','目标为'+PCP.ugGoals[goal]+'，同一只每天只派一次。');
   }else if(TAB==='lv'||TAB==='box'){
     if(live.active)raid();
-    else if(TAB==='box'||GOAL==='ug:all'){
+    else if(TAB==='box'||trainingView!=='feed'&&GOAL==='ug:all'){
       ug();
       if(!advice105)advise105('先找能提高地下收益的成员','按当天可用队伍比较练满和升阶后的掉落。','ug','算收益');
     }
