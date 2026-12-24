@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "4.0.71",
-  "description": "糖厂选队排除团战留队，放行后重新比较，过期复核立即停止",
+  "version": "4.0.72",
+  "description": "糖厂自动填队后沿用复核结果，合练不再重复计算参考榜",
   "permissions": [
     "alarms",
     "storage",
