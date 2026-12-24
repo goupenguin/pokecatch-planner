@@ -55,6 +55,7 @@ async function run(engine){
             (!submit||submit.top>=r.bottom-1&&submit.bottom<=innerHeight)};
         });
         assert(layout.fits&&layout.lines<=(grid?2:3),JSON.stringify(layout));
+        if(process.env.PCP_SHOTS)await page.screenshot({path:path.join(process.env.PCP_SHOTS,engine+'-trade-'+(grid?'list':'confirm')+'-'+width+'.png')});
         console.log('PASS',engine,width,grid?'list':'confirm',layout.lines,'lines');
       }
     }

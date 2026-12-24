@@ -40,6 +40,7 @@ const s=state(),p={eggs:[],paid:{[past]:200},best:{week:past,floor:200}};
 assert.deepEqual(draw(s,p,past),[]);
 assert.deepEqual(labels(draw(s,p)),floors.map(f=>[week,f,false]));
 assert.equal(PCP.rewards174(s,p,{...data,solo:false},week),null);
+for(const w of [week,null])assert.equal(PCP.rewards174({...s,eggServer:true},p,data,w),null);
 const completed=draw(s,p);
 p.eggs=[record(past,150),record(past,200),record(week,80)];
 p.paid[week]=80;

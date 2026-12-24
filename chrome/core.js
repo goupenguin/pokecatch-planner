@@ -3330,7 +3330,7 @@ function tower174(s,p,d,week){
   });
 }
 G.PCP.rewards174=(s,p,d,week)=>{
-  if(!s?.seed?.id&&s?.seed?.since==null||!s.story||!p||d?.version!=='0.6.252'||!d.solo)return null;
+  if(!s?.seed?.id&&s?.seed?.since==null||s.eggServer||!s.story||!p||d?.version!=='0.6.252'||!d.solo)return null;
   return week?tower174(s,p,d,week):rewardUnderground174(s,p,d);
 };
 G.PCP.eggRoll105=(key,seed,start)=>{
