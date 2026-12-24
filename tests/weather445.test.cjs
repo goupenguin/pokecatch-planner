@@ -52,9 +52,12 @@ function official(path){
  const world={a:{Game:{S:{adv:{unlocked:200}},regionDone:()=>true},Mega:{open:()=>true,found:()=>false},STORY:{CHAPTERS:data.raids.map(r=>({name:r.chapter,reg:r.reg}))},CONFIG:{}}};
  const cfg=range('MEGA_CHAPTER:{','},STALL_ROUNDS:')+'}';
  vm.runInNewContext('a.CONFIG={'+cfg+'}',world,{timeout:1000});
- const hash=range('Y=V=>{let ke=2166136261;',',ia=V=>');
+ const name=code.match(/chance:\(([\w$]+),([\w$]+)\)=>([\w$]+)\(\1\+"\|"\+\2\)/)?.[3];
+ assert(name,'public weather binding');
+ const hash=Array.from(code.matchAll(/([\w$]+)=[\w$]+=>\{let [\w$]+=2166136261;[^{}]+?\/4294967296\}/g)).find(x=>x[1]===name)?.[0];
+ assert(hash,'public weather function');
  const bind=range('a.MegaChapters=function()',',a.Sfx=');
- vm.runInNewContext('const '+hash+';a.WEATHER={chance:(k,t)=>Y(k+"|"+t)};'+bind,world,{timeout:1000});
+ vm.runInNewContext('const '+hash+';a.WEATHER={chance:(k,t)=>'+name+'(k+"|"+t)};'+bind,world,{timeout:1000});
  const api=world.a.MegaChapters,seen=new Set();
  let count=0;
  for(const rule of api.RAIDS){

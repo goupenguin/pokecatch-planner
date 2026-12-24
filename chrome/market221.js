@@ -56,8 +56,9 @@ function schedule221(S,data,market,now,minutes=180){
   const bins=[0,1,2].map(t=>{
     const group=ids.filter(id=>tiers[id]===t),seen=group.filter(id=>known.has(id));
     const all=weighted221(group,id=>score[id]),share=group.length?seen.length/group.length:0;
+    const shinyList=[...bright].filter(id=>tiers[id]===t);
     return {all,missing:weighted221(group.filter(id=>!held.has(id)),id=>score[id])||all,
-      box:[...held].filter(id=>tiers[id]===t),shiny:[...bright].filter(id=>tiers[id]===t),
+      box:[...held].filter(id=>tiers[id]===t),shiny:shinyList,shinySet:new Set(shinyList),
       accept:.1*Math.max(.15,share),keep:keepNew440(share),
       lack:weighted221(group.filter(id=>!known.has(id)),id=>score[id]),registered:weighted221(group.filter(normal),id=>density[id]),
       duplicates:seen.filter(normal)};
@@ -96,7 +97,7 @@ function schedule221(S,data,market,now,minutes=180){
       let mystery=false;
       if(shiny){
         const tag=key+':'+id,acc=sequence221('sacc:'+tag),any=!swap&&sequence221('any:'+tag)()<.3;
-        const stock=swap?variants.filter(x=>x!==id&&b.shiny.includes(x)):b.shiny;
+        const stock=swap?variants.filter(x=>x!==id&&b.shinySet.has(x)):b.shiny;
         const possible=any||(swap?stock.length>0:hasOther(stock,family));
         const accepted=acc()<b.accept*boost&&possible;
         const duplicate=!accepted&&!swap&&!wish&&b.duplicates.length>1&&acc()<.08*boost&&possible;
@@ -136,12 +137,24 @@ function schedule221(S,data,market,now,minutes=180){
   }
   return {now,until,hours,rows:rows.sort((a,b)=>a.at-b.at)};
 }
-if(typeof module!=='undefined')module.exports={schedule221,climate221};
+function clampMinutes221(minutes){
+  if(minutes===undefined||minutes===null||minutes==='')return 180;
+  const n=Number(minutes);
+  return Number.isFinite(n)?Math.max(0,Math.min(2880,n)):180;
+}
+let data221=null;
+if(typeof module!=='undefined')module.exports={schedule221,climate221,clampMinutes221};
 else self.onmessage=async ({data})=>{
   try{
     const root=self.__PCP_BASE||'';
-    importScripts(root+'core.js');
-    const [species,market]=await Promise.all(['species','market221'].map(k=>fetch(root+'data/'+k+'.json').then(x=>x.json())));
-    postMessage(schedule221(PCP.unpack(JSON.parse(data.raw)),species,market,data.now));
-  }catch(e){postMessage({error:/^(跨区|请先)/.test(e.message)?e.message:'未能读取本地交换数据，请重试'})}
+    if(!self.PCP)importScripts(root+'core.js');
+    data221??=Promise.all(['species','market221'].map(k=>fetch(root+'data/'+k+'.json').then(x=>x.json())));
+    const [species,market]=await data221;
+    const now=data?.now!=null&&Number.isFinite(Number(data.now))?Number(data.now):Date.now();
+    postMessage(schedule221(PCP.unpack(JSON.parse(data.raw)),species,market,now,clampMinutes221(data?.minutes)));
+  }catch(e){
+    const msg=e?.message||'';
+    if(!/^(跨区|请先)/.test(msg))data221=null;
+    postMessage({error:/^(跨区|请先)/.test(msg)?msg:'未能读取本地交换数据，请重试'});
+  }
 };
