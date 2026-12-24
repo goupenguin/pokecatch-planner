@@ -1,11 +1,10 @@
 {
-  "version": "4.0.33",
-  "summary": "方块队伍能看改哪招、还剩几场、合计多拿多少。展开对比当前、全开和通用设置。",
-  "sha256": "12b57662d4b23ac649faf22283f8da9d158bb458f6cf9fb38431323efc6e5afa",
-  "firefoxSha256": "ab2f3eb3c1099f946d1af206dc0da2a2179edc9bcc697fe64f117754d7c7390c",
-  "userscriptSha256": "593df558cfda78c010b1f2b7accb455e80e84a2c4cd2cf87dca0f16e47cb507b",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/ed2c1115006054838d40f33f153ba99a6f27a59b/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/ed2c1115006054838d40f33f153ba99a6f27a59b/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/ed2c1115006054838d40f33f153ba99a6f27a59b/pcplanner.user.js",
-  "revision": "ed2c1115006054838d40f33f153ba99a6f27a59b"
+  "version": "4.0.34",
+  "summary": "糖果工厂首算、加算和合练更快，复用上一批算完的队伍。",
+  "sha256": "321e796f9f114d6c6513fb9c7d28bd19ff1020fd6ed51958ba2863299adb666a",
+  "firefoxSha256": "7b6d44c4544c1795faa6ba4a1910e9ae004da024347752015e9b7e60380de934",
+  "userscriptSha256": "78c57552ef02e8c01be2b7702c879f7d0a1aec83142e0abe8925f8e8213541f7",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
