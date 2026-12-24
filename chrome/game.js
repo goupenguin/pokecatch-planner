@@ -1238,8 +1238,8 @@ function careUid(card){
   return careCards.get(card);
 }
 function loadCare(){
-  return careLoading??=Promise.all(['live','taste','species','bloc'].map(loadDataOnce))
-    .then(([live,taste,species,bloc])=>careData={live,taste,species,bloc}).catch(()=>{careLoading=null;throw Error('口味数据未加载')});
+  return careLoading??=Promise.all(['live','taste','species','bloc','moves'].map(loadDataOnce))
+    .then(([live,taste,species,bloc,moves])=>careData={live,taste,species,bloc,moves}).catch(()=>{careLoading=null;throw Error('口味数据未加载')});
 }
 // Profile consumers read a completed snapshot. A save-ready handler must
 // never enqueue the next battle and invalidate its own input.
@@ -1290,14 +1290,19 @@ function profileSnapshot185(view){
     const rolls=document.createElement('div');rolls.dataset.pcp='taste-rolls';
     rolls.style.cssText='display:none;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;font:500 11px/1.4 system-ui;margin:4px 0 0';
     summary.textContent='其他宝可梦的口味';summary.style.cssText='cursor:pointer;font-size:12px;color:var(--muted);margin-top:3px';
+    const forecast=document.createElement('details'),label=document.createElement('summary'),note=document.createElement('div');
+    forecast.hidden=true;forecast.dataset.pcp='taste-preview';
+    label.style.cssText=summary.style.cssText;
+    note.style.cssText='font-size:11px;color:var(--muted);margin:3px 0 0';
+    forecast.append(label,rolls,note);
     list.style.cssText='max-height:min(24vh,180px);overflow:auto;font-size:12px';
     advice.style.cssText='font:600 12px/1.45 system-ui;overflow-anchor:none';
     box.style.cssText+=';flex:none;box-sizing:border-box;overflow-anchor:none;font-variant-numeric:tabular-nums';
     list.style.height='min(24vh,180px)';
-    details.append(summary,list);box.append(advice,rolls,details);
+    details.append(summary,list);box.append(advice,forecast,details);
     (modal.querySelector('.gt-mysbox')||grid).after(box);
     style95();
-    active={modal,grid,box,advice,rolls,details,list,name,shiny,ref};
+    active={modal,grid,box,advice,forecast,label,note,rolls,details,list,name,shiny,ref};
     details.addEventListener('toggle',refresh);
     choices.observe(grid,{childList:true});
     refresh();
@@ -1305,33 +1310,22 @@ function profileSnapshot185(view){
       [guide,species]=data;if(active?.box===box)refresh();
     }).catch(()=>{advice.textContent='口味推荐资料暂时不可用';details.hidden=true});
   }
-  function describe(mon,stat){
-    const {flavors,stats,MAX,DIS0}=guide.rules;
-    const hate=mon?.taste?.h;
-    const avoid=hate?`别喂${flavors[hate]}糖（${stats[hate]} −${DIS0*100}%）。`:'';
-    if(!stat)return `暂无统一推荐。${avoid}`;
-    const label=flavors[stat]+'糖',target=stats[stat];
-    if(hate===stat)return `${avoid}这只嫌弃攻略推荐的口味，喂了无效。`;
-    if(!hate)return `建议方向：${label} · ${target}。先用彩虹宝可方块揭晓口味。`;
-    const sim=calc.tasteCandies(mon,stat);
-    const gain=points=>Math.round(calc.tasteGain(points)*1000)/10+'%';
-    if(sim.cur>=MAX-1e-6)return `${label}已满 · ${target} +${gain(MAX)}。${avoid}`;
-    if(!sim.n||sim.end<MAX-1e-6)return `${label}暂不能喂满。${avoid}`;
-    return `再喂 ${sim.n} 颗${label} · ${target} +${gain(sim.cur)} → +${gain(MAX)}（${+sim.cur.toFixed(2)}/${MAX} 点）。${avoid}`;
-  }
   function advice430(view,m,snap){
-    const {advice,rolls}=view;
+    const {advice,forecast,label,note,rolls}=view;
     const rules=guide.rules;
-    const key=JSON.stringify([snap.seed,m.u,m.i,m.s,m.td,m.taste,snap.items?.['mystery-candy'],
+    const key=JSON.stringify([snap.seed,m.u,m.i,m.s,m.l,m.b,m.td,m.taste,snap.items?.['mystery-candy'],
       ...['spicy','dry','sweet','bitter','sour'].map(k=>snap.items?.['taste-'+k])]);
     if(view.planKey===key)return;
     const goal=PCP.careDefault(m,snap,careData);
     const plan=PCP.careTaste(m,snap,goal,careData);
     view.planKey=key;
     advice.textContent=plan.tip;
-    advice.style.color=plan.keep?'#85edb5':'var(--text)';
+    advice.style.color=plan.keep||plan.near?'#85edb5':'var(--text)';
+    forecast.hidden=!plan.preview.length;
+    label.textContent='接下来三颗 · 已用 '+m.td+' 颗彩虹糖';
+    note.textContent=plan.detail;
     const cards=plan.preview.map(({up,h},i)=>{
-      const hit=!plan.keep&&goal.minus===h;
+      const hit=!plan.keep&&plan.route?.n===i+1;
       const c=document.createElement('span');
       c.style.cssText='display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:0 3px;min-width:0;border-radius:6px;border:1px solid '+(hit?'#66d4a4':'transparent')+';background:'+(hit?'#37be801a':'#10172973')+';padding:3px 1px';
       const num=document.createElement('b'),inc=document.createElement('b'),dec=document.createElement('b');
@@ -1367,6 +1361,7 @@ function profileSnapshot185(view){
       advice430(view,matches[0],snap);
     }else{
       view.planKey=null;
+      view.forecast.hidden=true;view.forecast.open=false;advice.style.color='var(--text)';
       if(rolls.childElementCount)rolls.replaceChildren();
       rolls.style.display='none';
       const msg=matches.length>1?'有多只同名，点开这只的详情再看口味。':!careData?'没有读到口味资料。':'正在核对这只的口味…';
@@ -1434,18 +1429,19 @@ function profileSnapshot185(view){
           if(!view.details.open||!view.box.isConnected){view.ranked=null;return}
           slice=performance.now();
         }
-        const stat=guide.by[mon.i].up,need=C.tasteCandies(mon,stat).n;
-        if(!need)continue;
-        const gains=tasteGains(mon);
+        const goal=PCP.careDefault(mon,snap,careData);
+        if(goal.idle||mon.taste?.up?.[goal.plus]>=guide.rules.MAX-1e-6)continue;
+        const plan=PCP.careTaste(mon,snap,goal,careData,false),need=plan.route?.fill||0;
+        const gains=plan.keep&&goal.plus===guide.by[mon.i].up?tasteGains(mon):{};
         const score=(gains.ug||0)/10+(gains.boss||0)+(gains.bossP||0)*0.1;
-        rows.push({mon,score,need,gains,stat});
+        rows.push({mon,score,need,gains,tip:plan.tip});
       }
       rows.sort((left,right)=>right.score-left.score||Number(right.mon.fav)-Number(left.mon.fav)||right.need-left.need||right.mon.r-left.mon.r);
-      list.textContent=rows.length?'按已有地下、目标首领方案的预计收益排序；无收益数据时按收藏、缺糖数和阶数排序。':'暂无待喂推荐。';
-      for(const {mon,stat,gains} of rows){
+      list.textContent=rows.length?'':'暂无待喂推荐。';
+      for(const {mon,tip,gains} of rows){
         const row=document.createElement('div');row.style.marginTop='6px';
         const chips=[gains.ug?`地下 +${gains.ug.toFixed(1)} 层`:'',gains.boss?`首领胜率 +${(gains.boss*100).toFixed(0)} 个百分点`:'',gains.bossP?`首领每回合伤害 +${(gains.bossP*100).toFixed(0)}%`:''];
-        row.textContent=`${mon.s?'异色 ':''}${species.sp[mon.i].n} · ${mon.l} 级 · ${mon.r} 阶：${describe(mon,stat)} ${chips.filter(Boolean).join(' · ')}`;
+        row.textContent=`${mon.s?'异色 ':''}${species.sp[mon.i].n} · ${mon.l} 级 · ${mon.r} 阶　${tip} ${chips.filter(Boolean).join(' · ')}`;
         list.append(row);
       }
     }catch(error){if(view.rankToken!==token)return;list.textContent='暂时无法比较收益';view.ranked=null;console.warn('[PC规划器] 口味排序',error)}
@@ -4661,7 +4657,7 @@ function paint93(){
       if(!card.dataset.care95){card.dataset.care95='1';loadCare().then(schedule95).catch(()=>{})}
     }else{
       const v=PCP.careStatus95(member,saveSnapshot,careData,row);
-      const candy=v.full?'彩虹 ✓ 主攻满':v.flavor?'彩虹 ✓':v.minus?'待补主攻':'彩虹未达标';
+      const candy=v.goal.idle?'暂时保留口味':v.full?'主攻已满 · 保留口味':v.flavor||v.minus?'保留口味 · 补'+careData.taste.rules.stats[v.goal.plus]:'彩虹未达标';
       cardMsg=candy+' · '+(kind==='ok'?(row.moves.length?'技能 ✓':'技能无需调整'):msg)+(row?' · '+boss:'');
     }
   }
