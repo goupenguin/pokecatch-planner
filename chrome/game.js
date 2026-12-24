@@ -346,7 +346,7 @@ const onWin=(t,f,o)=>window.addEventListener(t,e=>{if(!dead())f(e)},o);
 // One visible tab drives the game. Never queue a background page indefinitely.
 function actionOwner(env){
   const key='pcp.actions.1';
-  let held=false,pending=false,release=null,away=false,next=0,failed=false,claim=null;
+  let held=false,pending=false,release=null,away=false,next=0,failed=false,claim=null,storageOnly=false;
   const eligible=()=>!away&&!env.hidden()&&!env.paused()&&!env.dead();
   function drop(){
     if(!held&&!claim)return;
@@ -390,19 +390,22 @@ function actionOwner(env){
     });
     return false;
   }
+  // Firefox can reject a content-script Promise after granting the lock.
+  // Re-enter the storage protocol from scratch. A busy lock never falls back.
+  function lockRejected(){storageOnly=true;drop();next=0;return tick()}
   function tick(){
     if(!eligible()){if(!env.busy()||env.dead())drop();return false}
     if(claim)return false;
     const now=env.now();
-    if(env.locks&&!held){
+    if(env.locks&&!storageOnly&&!held){
       if(pending||now<next)return false;
       pending=true;next=now+1500;
       try{
         env.locks.request(key,{ifAvailable:true},lock=>{
           if(!lock||!eligible()||!reserve(env.now()))return;
           return new Promise(done=>{release=done;confirm()});
-        }).catch(()=>{failed=true;drop()}).finally(()=>{pending=false;if(held)next=0});
-      }catch(_){pending=false;failed=true;drop()}
+        }).catch(lockRejected).finally(()=>{pending=false;if(held)next=0});
+      }catch(_){pending=false;return lockRejected()}
       return held;
     }
     try{

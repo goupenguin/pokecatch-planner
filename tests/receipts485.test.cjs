@@ -160,3 +160,19 @@ test('84 Web Lock grant stays pending until storage recheck, paused or closed ca
     web.leave();
   }
 });
+
+test('84 Firefox grant followed by permission failure rechecks storage, busy never bypassed',async()=>{
+  for(const kind of ['reject','throw','busy']){
+    const r=race();
+    const web=r.page('web',{request(k,o,f){
+      if(kind==='throw')throw Error('disabled');
+      if(kind==='busy')return Promise.resolve(f(null));
+      f({});return Promise.reject(Error('Permission denied to access property then'));
+    }});
+    const other=r.page('other');
+    assert(!web.tick());await new Promise(resolve=>setImmediate(resolve));
+    assert(!web.tick());r.settle();
+    if(kind==='busy'){assert(!web.tick());assert.equal(r.value,undefined)}
+    else {assert(web.tick());assert(!other.tick());web.leave();other.tick();r.settle();assert(other.tick())}
+  }
+});
