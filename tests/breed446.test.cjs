@@ -1,4 +1,4 @@
-﻿'use strict';
+'use strict';
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 global.self=global;
 require('../chrome/core');
@@ -6,7 +6,7 @@ const key=require('../chrome/data/wild.json').key;
 const source=fs.readFileSync('chrome/pichu.js','utf8');
 const load=code=>{
   const ctx={PCP:{...PCP}};
-  vm.runInNewContext(code.replace('PCP.pichu={','PCP.pichu={getSequence166,slotResult207,'),ctx);
+  vm.runInNewContext(code.replace('PCP.pichu={','PCP.pichu={form446:typeof form446==="function"?form446:null,getSequence166,slotResult207,'),ctx);
   return ctx.PCP.pichu;
 };
 const p=load(source);
@@ -27,7 +27,15 @@ assert.match(p.eggTable166({...s,seed:null,eggs:[{id:1,known:true,shiny:true}]},
 assert.doesNotMatch(p.eggTable166({...s,eggWait165:1},key,true),/data-order303|24 颗内无/);
 const table=p.eggTable166(s,key);
 assert.equal((table.match(/data-current446/g)||[]).length,24);
-for(const line of table.matchAll(/data-current446="(normal|unknown|shiny)"/g))assert(line[1]);
+const visible=snap=>[...p.eggTable166(snap,key).matchAll(/data-current446="(normal|unknown|shiny)"/g)].map(x=>x[1]);
+for(const snap of [s,{...s,mons:[mon(132),mon(442)]},{...s,belue:0},s]){
+  const expected=Array.from(p.futureEggs207(snap,seq,24),x=>x.result===null?'unknown':x.result?'shiny':'normal');
+  assert.deepEqual(visible(snap),expected);
+}
+assert(visible({...s,mons:[mon(132),mon(442)]}).every(x=>x==='unknown'));
+assert.match(p.form446({id:592},seq),/待核/);
+assert.match(p.form446({id:351},seq),/天气/);
+assert.match(p.form446({id:664},seq),/花纹/);
 assert.match(table,/已产|未产/);
 if(process.argv[2]){
   const game=fs.readFileSync(process.argv[2],'utf8');
@@ -61,11 +69,23 @@ if(process.argv[2]){
       assert.equal(!!egg.bx,future[i].boost);
       assert.equal(actual,future[i].result);
       assert.equal(actual,p.slotResult207(egg,q));
-      assert.equal(ie(592,'h'+egg.uid)===59201,q.roll('female','h'+egg.uid,0)<.5);
+      assert.equal(ie(592,'h'+egg.uid)===59201,p.form446({id:592,uid:egg.uid},q).includes('雌'));
       rare+=+(egg.id===17201);stars+=+actual;ladies+=+(ie(592,'h'+egg.uid)===59201);
     }
   }
   assert(rare&&stars&&ladies);
   console.log({rare,stars,ladies});
+}
+if(process.argv[3]){
+  const old=load(require('node:child_process').execFileSync('git',['show',process.argv[3]+':chrome/pichu.js'],{encoding:'utf8'}));
+  const calls=[0,0];
+  for(let id=1;id<=64;id++){
+    const snap={...s,seed:{...s.seed,id}};
+    const q=p.getSequence166(snap,key);
+    const run=(mod,j)=>Array.from(mod.futureEggs207(snap,{...q,roll(...args){calls[j]++;return q.roll(...args)}},24),x=>x.result);
+    assert.deepEqual(run(old,0),run(p,1));
+  }
+  assert(calls[1]<calls[0]*.8);
+  console.log({parentRolls:calls});
 }
 console.log('PASS breed446');
