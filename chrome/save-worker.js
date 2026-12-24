@@ -353,6 +353,20 @@ self.onmessage=async event=>{
     }catch(error){self.postMessage({type:'error',id:m.id,message:String(error&&error.message||error)})}
     return;
   }
+  if(m.type==='quote428'){
+    // Use the already decoded save. Only the requested species and their
+    // IV averages are needed; no second unpack or full roster transfer.
+    const items=[];
+    if(decodedReady&&decodedSource===previousSave&&Array.isArray(m.ids)){
+      const ids=new Set(m.ids);
+      for(const mon of decodedValue.mons||[]){
+        if(!mon||!ids.has(mon.id))continue;
+        const iv=Object.values(mon.ivs||{});
+        items.push([mon.id,mon.level,!!mon.shiny,iv.length?iv.reduce((a,b)=>a+b,0)/(31*iv.length):.5]);
+      }
+    }
+    self.postMessage({type:'quote428',id:m.id,token:m.token,items});return;
+  }
   if(m.type!=='save')return;
   try{
     const save=parseSave(m.raw);let snapshot,signature,calcSignature;
