@@ -1,7 +1,7 @@
 """Render the two reviewed Markdown files into a local phone guide. No network or third-party modules."""
 from pathlib import Path
 import html,re,sys
-base=Path(__file__).resolve().parents[1]
+base=Path(__file__).resolve().parents[2]
 target=Path(sys.argv[1] if len(sys.argv)>1 else 'PokeCatch-挂机机制与报告解读.html')
 escape=html.escape
 doc=(base/'AFK-GUIDE.md').read_text(encoding='utf8').splitlines()
@@ -69,7 +69,7 @@ summary{font-weight:650;cursor:pointer;color:#125f62}details a{display:block;mar
 @media(max-width:700px){main{padding:8px 9px 70px}section{padding:16px 14px}h2{font-size:19px}nav a{padding:7px 10px;font-size:13px}table,tbody,tr,td{display:block}thead{display:none}tr{margin:10px 0 14px;border:1px solid #d9e8e5;border-radius:12px;padding:5px 10px}td{display:grid;grid-template-columns:minmax(70px,32%) 1fr;gap:10px;padding:6px 0}td:before{content:attr(data-key);font-weight:600;color:#4c7773}td:last-child{border:0}td:first-child{font-weight:650;color:#075653}}
 [hidden]{display:none!important}
 @media print{nav,details,.find{display:none}section{border:0;padding:0}tr{break-inside:avoid}}
-</style><main id="top"><header><small>POKE’CATCH　 /　 训练家手册</small><h1>挂机机制与报告解读</h1><small>"""+escape(doc[2])+"""</small><p>先看下一只缺经验还是缺糖，再决定地图。离线阅读，不读取存档。代玩和预读有清档风险。</p></header>
+</style><main id="top"><header><small>POKE’CATCH　 /　 训练家手册</small><h1>挂机机制与报告解读</h1><small>"""+escape(doc[2].replace('**',''))+"""</small><p>先看下一只缺经验还是缺糖，再决定地图。离线阅读，不读取存档。代玩和预读有清档风险。</p></header>
 <nav><a href="#toc">目录</a><a href="#s2">选模式</a><a href="#s6">算收益</a><a href="#s8">看奖励</a><a href="#s10">排故障</a><a href="#lookup">查车头</a></nav>
 <details id="toc" open><summary>正文与附表</summary>"""+''.join(f'<a href="#{k}">{escape(t)}</a>' for k,t in nav)+"""</details>"""+'\n'.join(out)+"""
 <p><a href="#top">返回顶部</a></p></main>
@@ -81,5 +81,8 @@ for(const q of document.querySelectorAll('input'))q.addEventListener('input',()=
 });
 document.querySelector('[href="#toc"]').onclick=()=>document.querySelector('#toc').open=true;
 </script></html>"""
-target.write_text(page,encoding='utf8')
+for label, number in [('选模式','02'),('算收益','06'),('看奖励','08'),('排故障','10')]:
+    key=next(k for k,title in nav if title.startswith(number+'　'))
+    page=re.sub(r'href="#s[0-9]+">'+label, f'href="#{key}">'+label, page)
+target.write_text(page,encoding='utf8',newline='\n')
 print(target,len(nav),'sections',tables,'tables')
