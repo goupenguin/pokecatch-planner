@@ -62,7 +62,12 @@ const need=C.candyXpTo(small.mons[1],100,rules);
 small.mons[1].x=need-rules.amount.s;
 inspect(small,solve(small));assert.equal(solve(small).rows[0].s,1);
 small.mons[1].x-=1;assert.equal(solve(small).rows.length,0);
-const cache=C.smartCandyCache();
+// Historical comparisons must explicitly request the old dynamic solver.
+const historicalCache=()=>{
+  const read=C.smartCandyCache();
+  return (snap,data,reserve)=>read(snap,data,reserve,'smart');
+};
+const cache=historicalCache();
 const same=cache(one,D);
 assert.equal(cache({...one,money:700},D),same);
 assert.notEqual(cache({...one,buddy:3},D),same);
@@ -102,7 +107,7 @@ let reused=0,refresh=0;
 for(let i=0;i<100;i++){
   const mons=[2,3,4,5,6].map(u=>mon(u,rand(5)+1,46+rand(38)));
   const s=make(mons,items(rand(80),rand(53),rand(31),rand(6),rand(15)),rand(5)+2);
-  const read=C.smartCandyCache(),max=mons.map(m=>C.candyXpTo(m,m.l+1,rules));
+  const read=historicalCache(),max=mons.map(m=>C.candyXpTo(m,m.l+1,rules));
   let old=null;
   for(let j=0;j<24;j++){
     mons.forEach((m,k)=>{m.x=Math.floor(max[k]*(k%2?j/24:j/72))});

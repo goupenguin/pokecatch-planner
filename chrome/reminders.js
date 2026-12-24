@@ -2,7 +2,7 @@
    被三处用到：规划器页面（提醒设置页）、后台（闹钟 + Windows 通知）、游戏页（顶部横幅 + 悬浮按钮）。 */
 (function(G){
 'use strict';
-const MIN=60000;
+const MIN=60000,CLOSING441=3*3600000;
 function tradeTimers214(snap,now){
   const rows=Array.isArray(snap.tradeDeadlines214)?snap.tradeDeadlines214:[+snap.tradeExp];
   if(!rows.length||rows.length===1&&!(rows[0]>now))return [];
@@ -42,9 +42,9 @@ function megaWindows(mega){
   if(!windowTimes.has(rows))windowTimes.set(rows,rows.map(w=>({w,st:PAR(w.s),en:PAR(w.e)})));
   return windowTimes.get(rows);
 }
-function nextStones(mega,missing,now){
+function nextStones(nearby,missing,now){
   let cur=null,nx=null;
-  if(missing.length)for(const slot of megaWindows(mega)){
+  if(missing.length)for(const slot of nearby){
     const {st,en,w}=slot;
     if(!(en>now)||st>now+86400000)continue;
     const active=st<=now;
@@ -54,6 +54,23 @@ function nextStones(mega,missing,now){
     if(active)cur={...slot,want};else nx={...slot,want};
   }
   return cur||nx;
+}
+// Cache just the visible time slice. A changed inventory is read on every
+// call. Ignore already expired schedules without filtering all stones.
+let range441;
+function nearbyStones441(mega,now){
+  const all=megaWindows(mega);
+  if(range441?.all===all&&range441.from<=now&&now<range441.until)return range441.rows;
+  const rows=[];let until=Infinity;
+  for(const slot of all){
+    if(!(slot.en>now))continue;
+    const enter=slot.st-86400000;
+    if(enter>now){until=Math.min(until,enter);continue}
+    rows.push(slot);
+    until=Math.min(until,slot.en);
+  }
+  range441={all,from:now,until,rows};
+  return rows;
 }
 const NPC={};function nextParis(dow,h,m,ts){const ck=dow+'|'+h+'|'+m,c=NPC[ck];if(c&&ts>=c.from&&ts<c.at)return c.at;const r=nextParis0(dow,h,m,ts);if(r!=null)NPC[ck]={from:Math.floor(ts/(15*MIN))*15*MIN,at:r};return r}
 function nextParis0(dow,h,m,ts){let t=Math.floor(ts/(15*MIN))*15*MIN+15*MIN;for(let i=0;i<8*96+4;i++,t+=15*MIN){const p=parisAt(t);if((dow==null||p.dow===dow)&&p.h===h&&p.m===m)return t}return null}
@@ -196,7 +213,7 @@ function hud(snap,data,now=Date.now(),prefs){const out=[];if(!snap)return out;co
   try{const U=snap.under||{};const perDay=8+[0,1,2,2][Math.max(0,Math.min(3,+U.extra||0))];const left=Math.max(0,perDay-(U.sent||0));
     if(snap.under&&left>0)out.push({pri:4,at:now+1e9,icon:'⛏️',kind:'under',txt:'地下 还能去 '+left+' 趟'})}catch(e){}
   try{for(const t of ugTeams(snap,now))out.push(t.done?{pri:1,at:t.end,icon:'⛏️',kind:'under',txt:`地下${t.bay+1}号队 已可领取`}:{pri:3,at:t.end,icon:'⛏️',kind:'under',txt:`地下${t.bay+1}号队 ${t.when} 回来${t.depth}（还剩 ${sh(t.end)}）`})}catch(e){}
-  if(ok('daily')){const d=nextParis(null,0,0,now);if(d&&d-now<=3*3600000)out.push({pri:5,at:d,icon:'🔄',kind:'daily',txt:'每日刷新 还剩 '+sh(d)})}
+  if(ok('daily')){const d=nextParis(null,0,0,now);if(d&&d-now<=CLOSING441)out.push({pri:5,at:d,icon:'🔄',kind:'daily',txt:'每日刷新 还剩 '+sh(d)})}
   if(ok('trade')&&snap.trade107?.offers?.length&&G.PCP?.tradeNotes221){
     const notes=G.PCP.tradeNotes221(snap.trade107.offers,now);
     for(const [i,n] of notes.entries())if(n.late)out.push({pri:1,at:n.checkAt,icon:'🔁',kind:'trade',
@@ -209,22 +226,81 @@ function hud(snap,data,now=Date.now(),prefs){const out=[];if(!snap)return out;co
 // 首页「今天还没做的事」：只用存档里能核对的东西（地下次数、树果、蛋、超级石时段、宝可方块首领、交换报价、每日刷新），不估计、不替你做。
 // 每项 {icon,txt,sub,pri}，pri 越小越急
 const parisDay=ts=>{try{const o={};for(const p of IFX('pd','en-CA',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(ts)))o[p.type]=p.value;return o.year+'-'+o.month+'-'+o.day}catch(e){return null}};
+// Align with the HUD's three-hour window. Only a dispatch or a factory
+// entry consumes the quota on start. Never promise its eventual loot.
+function close441(s,data,now,reset,day,quota,sh){
+  if(!day||!reset||reset-now>CLOSING441||s.lockOnly)return null;
+  const at=Math.max(s.savedAt435||0,s.lastTick||0)||s.readAt;
+  if(at&&(!Number.isSafeInteger(at)||at>now||G.PCP.ugDate(at)!==day))return null;
+  const wait=data?.pilotUntil441||0,start=Math.max(now,wait);
+  // Leave a full displayed minute for a manual start, not an estimated run time.
+  if(reset-start<MIN)return null;
+  const names=[],notes=[];
+  if(wait>now)notes.push('挂机还剩 '+sh(wait)+'，结束后再安排');
+  const free=!s.story?.activity&&!s.candy?.run&&!s.bloc?.run&&!s.rst?.battleShiny;
+  if(free)for(const [key,name] of [['bloc','方块'],['candy','糖厂']]){
+    const e=s[key];
+    if(!e||e.played&&(!/^\d{4}-\d{2}-\d{2}$/.test(e.played)||e.played>day)||e.played!==day&&!at||
+      e.played===day&&(!Number.isInteger(e.runs)||e.runs<0))continue;
+    const daily=G.PCP.eventDaily(s,key,now);
+    if(!daily.left||daily.bonus&&!(s.program8.candyReset<=now))continue;
+    if(key==='bloc'){
+      const fits=Math.min(daily.left,Math.floor((reset-start-1)/150000));
+      if(fits)names.push(fits<daily.left?'方块可排 '+fits+' 场':'方块余 '+fits+' 次');
+    }else names.push('糖厂'+(daily.bonus?'额外':'余')+' '+daily.left+' 次');
+  }
+  // Use only the actual draw or reroll. A published regional roster alone
+  // does not tell us which daily raid the player can enter.
+  const r=s.raidDaily,f=s.program8;
+  if(free&&r?.day===day&&f?.day===day&&Array.isArray(r.done)){
+    const reg=r.reroll?.day===day?r.reroll.to:r.draw?.day===day?r.draw.reg:null;
+    const boss=reg&&f.bosses?.[reg],name=boss&&data?.species?.sp?.[boss]?.n;
+    if(name&&!r.done.includes(reg))names.push('异色团战 · '+name);
+  }
+  let progress;
+  if(quota&&Array.isArray(s.under.slots)){
+    const slots=s.under.slots.filter(Boolean),size=1+s.under.extra;
+    const byBay=new Map(slots.map(x=>[x.bay,x]));
+    let first=Infinity,firstBay=null;
+    if(byBay.size===slots.length&&slots.every(x=>Number.isInteger(x.bay)&&x.bay>=0&&x.bay<size)){
+      for(let i=0;i<size;i++){
+        const x=byBay.get(i),back=!x||x.rc!=null?now:Number.isSafeInteger(x.end)&&x.end>0?x.end:Infinity;
+        if(!x){first=now;firstBay=null;break}
+        if(back<first){first=back;firstBay=i}
+      }
+    }
+    if(reset-Math.max(first,start)>=MIN&&data?.canSend441?.(firstBay)){
+      progress=quota;
+      names.push('地下余 '+(quota[1]-quota[0])+' 趟');
+      if(first>start)notes.push('地下等到 '+HM(first)+' 领队');
+      else if(firstBay!=null)notes.push('地下先领队');
+    }
+  }
+  if(!names.length)return null;
+  return {pri:2,icon:'🔄',close441:names.length,progress,txt:'今日收尾 · '+names.join('、'),
+    sub:['北京时间 '+HM(reset)+' 重置',...notes].join(' · ')};
+}
 function todo(snap,data,now=Date.now()){const out=[];if(!snap)return out;
   const sh=at=>{const m=Math.max(0,Math.round((at-now)/MIN));if(m<1)return '不到 1 分钟';if(m<60)return m+' 分钟';const h=Math.floor(m/60),mm=m%60;return mm?h+' 小时 '+mm+' 分':h+' 小时'};
   const reset=nextParis(null,0,0,now);
-  try{const U=snap.under||{};const perDay=8+[0,1,2,2][Math.max(0,Math.min(3,+U.extra||0))];const sent=U.day&&U.day!==parisDay(now)?0:+U.sent||0;const left=Math.max(0,perDay-sent);
+  const day=G.PCP?.ugDate?.(now)||parisDay(now),u=snap.under;
+  const cap=u&&Number.isInteger(u.extra)&&u.extra>=0&&u.extra<=3?8+Math.min(2,u.extra):0;
+  const quota=u?.day===day&&Number.isInteger(u.sent)&&u.sent>=0&&u.sent<cap?[u.sent,cap]:null;
+  const closing=G.PCP?.eventDaily&&close441(snap,data,now,reset,day,quota,sh);
+  try{
     for(const t of ugTeams(snap,now))out.push(t.done?{pri:0,icon:'⛏️',txt:`地下${t.bay+1}号队已经回来了，可以领`,sub:`${t.theme?t.theme+'，':''}${t.n} 只宝可梦`}:{pri:4,icon:'⛏️',txt:`地下${t.bay+1}号队 ${t.when}回来${t.depth}`,sub:`还剩 ${sh(t.end)}${t.theme?'，'+t.theme:''}，${t.n} 只宝可梦`});
-    if(snap.under&&left>0)out.push({pri:3,progress:[sent,perDay],icon:'⛏️',txt:`地下通道还能派 ${left} 趟`,sub:`今天一共 ${perDay} 趟，已经派了 ${sent} 趟${reset?`，${HM(reset)} 重置`:''}`})}catch(e){}
+    if(quota&&(!reset||reset-now>CLOSING441))out.push({pri:3,progress:quota,icon:'⛏️',txt:`地下通道还能派 ${cap-u.sent} 趟`,sub:`今天一共 ${cap} 趟，已经派了 ${u.sent} 趟${reset?`，北京时间 ${HM(reset)} 重置`:''}`})}catch(e){}
   for(const v of Object.values(snap.buffs||{})){if(!v||!Number.isFinite(+v.until))continue;const at=+v.until;const nm=NAMES[v.key]||v.key;const eff=FAM[v.key]||'';
     if(at<=now){if(now-at<36*3600e3)out.push({pri:1,icon:'🍓',txt:`${nm}已经用完`,sub:`${eff?eff+'加成，':''}${HM(at)} 结束的，要的话回游戏续上`})}
     else if(at-now<=60*MIN)out.push({pri:2,icon:'🍓',txt:`${nm}还剩 ${sh(at)}`,sub:`${HM(at)} 结束${eff?'（'+eff+'）':''}`})}
   const eggs=(snap.eggs||[]).filter(e=>e&&Number.isFinite(+e.hatchAt));const ready=eggs.filter(e=>+e.hatchAt<=now);
   if(ready.length){const ns=[...new Set(ready.map(e=>eggName(e.id,data)).filter(Boolean))];out.push({pri:0,portraits:[...new Set(ready.map(e=>e.id))].slice(0,4),icon:'🥚',txt:`培育屋有 ${ready.length} 个蛋可以领了`,sub:ns.length?ns.slice(0,4).join('、')+(ns.length>4?' 等':''):'回培育屋领一下'})}
   else{const nx=eggs.filter(e=>+e.hatchAt>now).sort((a,b)=>a.hatchAt-b.hatchAt)[0];if(nx&&+nx.hatchAt-now<=12*3600e3){const n=eggName(nx.id,data);out.push({pri:6,portraits:[nx.id],icon:'🥚',txt:`下一个蛋 ${sh(+nx.hatchAt)}后孵好`,sub:`${n?n+'蛋，':''}${HM(+nx.hatchAt)}`})}}
-  if(data&&data.mega){const have=(k,t)=>!!((snap.mega||{})[t]||{})[k];const miss=(data.mega.stones||[]).filter(s=>!(have(s.k,'g')&&have(s.k,'s')));
+  const nearby=data?.mega&&nearbyStones441(data.mega,now);
+  if(nearby?.length){const have=(k,t)=>!!((snap.mega||{})[t]||{})[k];const miss=(data.mega.stones||[]).filter(s=>!(have(s.k,'g')&&have(s.k,'s')));
     // 游戏掉落规则：有普通的只会掉异色；有异色的只会掉普通；都没有时两种都可能（异色约 10%）
     const drop=s=>have(s.k,'g')?'能掉异色':have(s.k,'s')?'能掉普通':'普通和异色都能掉';
-    const slot=nextStones(data.mega,miss,now);
+    const slot=nextStones(nearby,miss,now);
     if(slot){
       const {st,en,w,want}=slot;
       const active=st<=now,shown=want.slice(0,3);
@@ -237,8 +313,14 @@ function todo(snap,data,now=Date.now()){const out=[];if(!snap)return out;
   }
 
   for(const {at,label} of tradeTimers214(snap,now))if(at-now<=12*3600e3)out.push({pri:5,icon:'🔁',txt:`${label} ${sh(at)}后到期`,sub:HM(at)});
+  if(closing)out.push(closing);
   out.sort((a,b)=>a.pri-b.pri);
-  if(reset)out.push({pri:9,icon:'🔄',txt:`每日刷新还剩 ${sh(reset)}`,sub:`${HM(reset)}：地下次数、异色团体战、宝可方块首领换新`,info:1});
+  if(reset&&!closing){
+    const end=data?.pilotUntil441;
+    const note=reset-now>CLOSING441?' · 地下次数、异色团体战、宝可方块首领换新':
+      Number.isFinite(end)&&end>=reset?' · 挂机还剩 '+sh(end)+'，会跨过这次重置':'';
+    out.push({pri:9,icon:'🔄',txt:`每日刷新还剩 ${sh(reset)}`,sub:`北京时间 ${HM(reset)}`+note,info:1});
+  }
   return out}
 const leftTxt=(at,now=Date.now())=>{const m=Math.max(0,Math.round((at-now)/MIN));if(m<1)return '不到 1 分钟';if(m<60)return `还有 ${m} 分钟`;const h=Math.floor(m/60),mm=m%60;return mm?`还有 ${h} 小时 ${mm} 分`:`还有 ${h} 小时`};
 G.PCR={ugTeams,bjWhen,todo,parisDay,hud,resetHM,resetNote,parisSummer,gainPush,gains,KINDS,DEFAULTS,norm,events,due,deadlines,leftTxt,nextParis,BJ,HM};
