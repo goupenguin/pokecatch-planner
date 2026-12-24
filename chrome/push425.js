@@ -16,7 +16,7 @@ function forecast426(container){
   line.style.cssText='display:flex;align-items:center;gap:6px;min-width:0;justify-content:space-between';
   const summary=document.createElement('div'),toggle=document.createElement('button'),details=document.createElement('div');
   summary.dataset.sky426='';summary.style.cssText='min-width:0;flex:1;color:#ffe497';
-  toggle.type='button';toggle.dataset.pcpCsToggle='1';toggle.style.cssText='font:inherit;color:#cfe7ff;border:1px solid #829bb477;background:transparent;border-radius:7px;min-height:36px;padding:4px 8px;flex:none';
+  toggle.type='button';toggle.dataset.pcpCsToggle='1';toggle.style.cssText='font:inherit;color:#cfe7ff;border:1px solid #829bb477;background:transparent;border-radius:7px;min-height:40px;min-width:42px;padding:4px 5px;flex:none';
   details.style.cssText='border-top:1px solid #829bb444;padding-top:4px;line-height:1.65;max-height:min(40vh,340px);overflow:auto';
   details.dataset.awards426='';
   line.append(summary,toggle);container.replaceChildren(line,details);
@@ -64,6 +64,7 @@ function forecast426(container){
   }
   toggle.onclick=e=>{e.stopPropagation();open=!open;render()};
   return {
+    toggle,
     update(s,ledger){
       snap=s;session=ledger;
       const p=s?.casino?.push;
@@ -168,11 +169,29 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
   const credit=()=>Math.floor((amount||0)/price);
   const native=()=>get('.cs-uauto')?.getAttribute('aria-pressed')==='false'&&!get('.cs-uauto').classList.contains('on');
   const el=document.createElement('div');
-  el.dataset.push425='';el.style.cssText='display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;min-width:0;padding:0 6px 2px 0;font-variant-numeric:tabular-nums';
+  el.dataset.push425='';el.style.cssText='display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px;min-width:0;font-variant-numeric:tabular-nums';
   el.innerHTML='<label style="display:flex;gap:4px;align-items:center">投<input aria-label="本轮投几枚" data-count425 type="number" min="1" step="1" inputmode="numeric" style="width:72px;min-width:0;max-width:21vw;min-height:38px;padding:4px;border-radius:7px;border:1px solid #8ea3c6;background:#141b32;color:#fff;text-align:center;font:600 16px system-ui">枚</label><button type="button" class="btn ghost" data-all425>全部</button><button type="button" class="btn gold" data-go425>逐枚投</button><button type="button" class="btn red" data-stop425>停止</button><div data-note425 style="width:100%;line-height:1.45;color:#b6defb"></div>';
-  for(const b of el.querySelectorAll('button'))b.style.cssText='flex:1;white-space:nowrap;min-width:0;min-height:40px;padding:5px 6px;font:600 13px system-ui';
+  for(const b of el.querySelectorAll('button'))b.style.cssText='flex:1;white-space:nowrap;min-width:0;min-height:40px;padding:4px 5px;font:600 13px system-ui';
   box.prepend(el);
   const q=k=>el.querySelector('[data-'+k+'425]'),input=q('count'),go=q('go'),stop=q('stop'),all=q('all'),note=q('note');
+  // Keep the native controls in reach above the mobile navigation bar.
+  // The game fits its own canvas on resize. Never scale the touch surface.
+  if(forecast?.toggle)note.before(forecast.toggle);
+  const style=document.createElement('style');
+  style.textContent=`@media(max-width:620px){
+#screen-casino[data-tab=push] .cs-frame>.map-head{padding:6px 10px;gap:6px}
+#screen-casino[data-tab=push] .map-head>img{width:22px;height:22px;margin:0}
+#screen-casino[data-tab=push] #cs-name{font-size:clamp(14px,4.2vw,18px);line-height:1.25;min-width:0;overflow-wrap:anywhere}
+#screen-casino[data-tab=push] #cs-sum{font-size:13px;line-height:20px;margin-inline-start:auto}
+#screen-casino[data-tab=push] .cs-fbody{padding-top:6px}
+#screen-casino[data-tab=push] .cs-tabs{margin-bottom:6px}
+#screen-casino[data-tab=push] .cs-stagebox{max-width:max(220px,calc(83svh - 372px));margin-inline:auto}
+#screen-casino[data-tab=push] .cs-uctl button{scroll-margin-block:84px}
+[data-push425] label{gap:2px!important}
+[data-push425] input{width:clamp(52px,17vw,72px)!important}
+[data-push425] [data-go425]{flex:1.28!important}
+}`;
+  el.append(style);
   let run=null,settled=null,timer=null,frame436=0,message='',amount=total(),quit=false,own=false,blocked=false;
   // A new budget can begin before the game's next periodic save. Keep a
   // confirmed baseline on this table only, independent of the result label.
@@ -298,6 +317,24 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
     if(forecast?.blocked())return '请手动瞄准胡地进化石';
     return guard(owner);
   }
+  function singleLaunch(r){
+    const qty=get('.cs-uqty'),launch=get('.cs-ulaunch');
+    const count=()=>number(qty?.textContent.trim().replace(/^×/,''));
+    const cost=()=>number(launch?.querySelector('.cs-ucost')?.textContent);
+    const usable=b=>b?.isConnected&&!b.disabled&&b.getAttribute('aria-disabled')!=='true';
+    if(!usable(launch)||!usable(qty)||!quantities.includes(count())||cost()!==price*count())return finish('请核对发射单价');
+    if(!r.armed){
+      for(let i=0;i<quantities.length-1&&count()!==1;i++){
+        const before=count();
+        own=true;try{qty.click()}finally{own=false}
+        if(run!==r||r.pause||count()!==quantities[(quantities.indexOf(before)+1)%quantities.length])return finish('切换到 ×1 失败');
+      }
+      r.armed=true;
+    }
+    if(count()!==1||cost()!==price||!usable(launch)||!usable(qty)||launch!==get('.cs-ulaunch')||qty!==get('.cs-uqty'))return finish('只支持 ×1 每枚 10 代币');
+    if(total()!==amount||amount===null||amount<price)return finish('请核对代币余额');
+    return launch;
+  }
   function step(){
     const r=run;if(!r)return;
     if(r.wait){
@@ -344,21 +381,8 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
       }
     }
     r.sync=0;
-    const qty=get('.cs-uqty'),launch=get('.cs-ulaunch');
-    const count=()=>number(qty?.textContent.trim().replace(/^×/,''));
-    const cost=()=>number(launch?.querySelector('.cs-ucost')?.textContent);
-    const usable=b=>b?.isConnected&&!b.disabled&&b.getAttribute('aria-disabled')!=='true';
-    if(!usable(launch)||!usable(qty)||!quantities.includes(count())||cost()!==price*count())return finish('请核对发射单价');
-    if(!r.armed){
-      for(let i=0;i<quantities.length-1&&count()!==1;i++){
-        const before=count();
-        own=true;try{qty.click()}finally{own=false}
-        if(run!==r||r.pause||count()!==quantities[(quantities.indexOf(before)+1)%quantities.length])return finish('切换到 ×1 失败');
-      }
-      r.armed=true;
-    }
-    if(count()!==1||cost()!==price||!usable(launch)||!usable(qty)||launch!==get('.cs-ulaunch')||qty!==get('.cs-uqty'))return finish('只支持 ×1 每枚 10 代币');
-    if(total()!==amount||amount===null||amount<price)return finish('请核对代币余额');
+    const launch=singleLaunch(r);
+    if(!launch)return;
     if(!r.direct){
       if(!r.clock){
         try{r.clock=aimClock427(machine)}catch(_){}
@@ -387,6 +411,9 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
     if(why&&why!=='同步中'){message=why;view();return}
     message='';settled=null;
     run={limit,done:0,income:0,wait:false,phase:'正在核对',base:baseline()};
+    // Select one immediately on a guarded start. Keyboard and native
+    // controls can fire during the initial wait. This sends no launch.
+    if(!why&&!singleLaunch(run))return;
     // Existing native batches must drain independently. Detect their
     // next debit before adding anything, even when the native loop is off.
     view();schedule(455);
@@ -409,7 +436,15 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
   };
   const leave=e=>{if(e?.type!=='blur'||e.target===window)stopNow('已停止')};
   const visibility=()=>{if(document.hidden)leave()};
-  const key=e=>{if(e.key==='Escape')leave();else if(e.key===' '||e.key==='Enter')manual(e)};
+  const key=e=>{
+    if(e.key==='Escape')return leave();
+    if(!run||!valid()||e.repeat||e.ctrlKey||e.metaKey||e.altKey||!['Space','Enter'].includes(e.code))return;
+    // The game launches on keydown even with focus on the page itself.
+    const target=e.target;
+    if(target?.closest?.('input,textarea,select,[contenteditable],#modal-root.open')||box.contains(target))return;
+    if(target?.closest?.('button')&&!target.closest('.cs-scene'))return;
+    settled=null;stopNow('已手动接管');
+  };
   const events=[[window,'blur',leave],[window,'offline',leave],[window,'pagehide',leave],[window,'pcp-pause',leave],
     [document,'visibilitychange',visibility],[document,'pointerdown',manual],[document,'click',manual],[document,'keydown',key]];
   for(const [target,name,fn] of events)target.addEventListener(name,fn,true);
