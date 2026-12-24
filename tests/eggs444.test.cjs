@@ -12,7 +12,7 @@ assert.equal(all.length,307);
 assert.equal(new Set(all).size,307);
 if(source){
  const js=fs.readFileSync(source,'utf8');
- assert(js.includes('0.6.313')&&js.includes('SOLO:!0'));
+ assert(/0\.6\.(313|32)\b/.test(js)&&js.includes('SOLO:!0'));
  assert(js.includes('EGGS:[80,150,200]')&&js.includes('eggs||[])[0]'));
  assert(js.includes('eggServer&&')&&js.includes('.towerEgg({w:'));
  assert(js.includes('.fixedRoll("tower",')&&js.includes('137:[233],233:[474]'));
@@ -27,7 +27,7 @@ if(source){
    !/\b(?:legendary|mythical):!0/.test(x)).map(x=>parseInt(x))
    .filter(id=>!evolved.has(id)&&!banned.has(id)).sort((a,b)=>a-b);
  assert.deepEqual(pool,all);
- console.log('PASS public 0.6.313 solo tower floors and 307 eligible base candidates');
+ console.log('PASS public',js.match(/0\.6\.(313|32)\b/)[0],'solo tower floors and 307 eligible base candidates');
 }
 const monday=Date.parse('2026-12-28T00:00:00Z');
 const past=PCT.weekKey(monday-1),week=PCT.weekKey(monday);
