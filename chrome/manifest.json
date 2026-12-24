@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "4.0.46",
-  "description": "修复洛托姆形态漏筛和禁用重置。换队更快确认保存。糖厂可逐位比较并复核到 256 趟，阅读时保留结果，前台空闲 5 分钟再预算。",
+  "version": "4.0.47",
+  "description": "进页换队只取可用阵容，地图和超级团战满队先比较，优势不足保留原队。糖厂结算和洛托姆天气预报减少重复计算。",
   "permissions": [
     "alarms",
     "storage",
