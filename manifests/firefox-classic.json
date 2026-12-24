@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "4.0.50",
-  "description": "团战显示本队、可用和图鉴排名，比较单练或换人的胜率增幅。长按喂糖合并刷新。修复糖厂运行时老虎机启动后停在零把。",
+  "version": "4.0.51",
+  "description": "补位不喂糖也显示到满级还需多久。区分账号与队位测速。减少糖厂进度写入和空闲队列重复检查。",
   "browser_specific_settings": {
     "gecko": {
       "id": "pcplanner@519.one",
