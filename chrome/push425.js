@@ -9,6 +9,9 @@ function number(text){
   const n=Number(s.replace(/\D/g,''));
   return Number.isSafeInteger(n)?n:null;
 }
+function display425(el,key,value){
+  if(el[key]!==value)el[key]=value;
+}
 function casinoStyle438(el){
   const style=document.createElement('style');
   style.textContent=`
@@ -132,11 +135,16 @@ function forecast426(container){
   toggle.title='投币策略和奖励';
   line.append(summary,toggle);container.replaceChildren(line,strategy,details);
   let stamp='',rows=[],base=null,snap=null,session=null,open=false,played=0,mega=false;
-  const set=(target,value)=>{if(target.textContent!==value)target.textContent=value};
+  let reportKey,report;
+  const set=(target,value)=>display425(target,'textContent',value);
   const pos=['左侧','中左','中右','右侧'];
   function render(){
     const p=snap?.casino?.push;
-    if(!p||!base){set(summary,'等待读取推币记录');toggle.hidden=details.hidden=strategy.hidden=true;return}
+    const missing=!p||!base;
+    display425(toggle,'hidden',missing);
+    display425(details,'hidden',missing||!open);
+    display425(strategy,'hidden',missing||!open);
+    if(missing){set(summary,'等待读取推币记录');return}
     const ahead=Math.max(0,played-base.played),sum=base.gg+ahead,skip=Math.floor(sum/50);
     const k=base.k+skip,gg=sum%50,remaining=50-gg;
     // Only a non-sky launch advances the Mega counter.
@@ -150,10 +158,17 @@ function forecast426(container){
     const name=rows[0]?.name;
     set(summary,ready?'胡地进化石在台上 · 请手动瞄准':
       '再投 '+remaining+' 枚 · '+(name?pos[k%4]+'落下'+name:'普通空投'));
-    toggle.hidden=false;toggle.setAttribute('aria-expanded',String(open));
-    set(toggle,open?'收起':'策略');details.hidden=strategy.hidden=!open;
+    if(toggle.getAttribute('aria-expanded')!==String(open))toggle.setAttribute('aria-expanded',String(open));
+    set(toggle,open?'收起':'策略');
     if(!open)return;
-    const report=PCP.pushReport426(p,session),net=report.net;
+    // Exact inputs to the read-only item report. Recheck the live counters
+    // and the Mega warning above even on an unchanged or lagging board.
+    const key426=JSON.stringify([key,p.table,session?.items,session?.paid,session?.won]);
+    if(reportKey!==key426){
+      report=PCP.pushReport426(p,session);
+      reportKey=key426;
+    }
+    const net=report.net;
     const facts=['台上　'+(report.board||'暂无道具'),
       '已收　'+(report.received||'暂无道具'),
       '本场　花 '+report.paid+'，收回 '+report.cash+'，'+(net>0?'净赚 '+net:net<0?'净花 '+(-net):'持平')+' 代币',
@@ -286,7 +301,10 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
     if(aimChoice440?.owner!==owner)aimChoice440=null;
     forecast.aim.value=aimChoice440?.mode||'center';
   }
-  const native=()=>get('.cs-uauto')?.getAttribute('aria-pressed')==='false'&&!get('.cs-uauto').classList.contains('on');
+  const native=()=>{
+    const button=get('.cs-uauto');
+    return button?.getAttribute('aria-pressed')==='false'&&!button.classList.contains('on');
+  };
   const el=document.createElement('div');
   el.dataset.push425='';el.style.cssText='display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px;min-width:0;font-variant-numeric:tabular-nums';
   el.innerHTML='<label style="display:flex;gap:4px;align-items:center">投<input aria-label="本轮投几枚" data-count425 type="number" min="1" step="1" inputmode="numeric" style="width:72px;min-width:0;max-width:21vw;min-height:38px;padding:4px;border-radius:7px;border:1px solid #8ea3c6;background:#141b32;color:#fff;text-align:center;font:600 16px system-ui">枚</label><button type="button" class="btn ghost" data-all425>全部</button><button type="button" class="btn gold" data-go425>一键自动推币</button><button type="button" class="btn red" data-stop425>停止</button><div data-note425 style="width:100%;line-height:1.45;color:#b6defb"></div>';
@@ -313,16 +331,18 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
       el.isConnected&&el.parentNode===box&&screen.contains(box)&&sum===screen.querySelector('#cs-sum')&&machine===screen.querySelector('.cs-push');
   }
   function view(){
-    const cap=credit(),n=number(input.value),r=run;
-    input.disabled=!!r;input.max=String(r?r.limit:cap);
-    if(forecast?.aim)forecast.aim.disabled=!!r;
-    all.style.display=r?'none':'';all.disabled=!cap;
-    stop.style.display=r?'':'none';
+    const cap=credit(),n=number(input.value),r=run,manualReady=!r&&!blocked&&native();
+    display425(input,'disabled',!!r);
+    display425(input,'max',String(r?r.limit:cap));
+    if(forecast?.aim)display425(forecast.aim,'disabled',!!r);
+    display425(all.style,'display',r?'none':'');
+    display425(all,'disabled',!cap);
+    display425(stop.style,'display',r?'':'none');
     const label=!r?'一键自动推币':r.halt?'待结算':r.done===r.limit?'等待中':r.pause?'继续':'暂停';
     if(go.textContent!==label)go.textContent=label;
-    go.disabled=r?!!(r.halt||r.done===r.limit||r.pause&&r.wait):!!(blocked||!n||n>cap||!native());
+    display425(go,'disabled',r?!!(r.halt||r.done===r.limit||r.pause&&r.wait):!manualReady||!n||n>cap);
     const txt=blocked?'扣款未确认，请重新进入推币机':r?line(r,r.halt|| (r.pause?'已暂停':r.phase||'')):
-      message||(!native()?'请先关掉原生自动':amount===null?'正在读余额':!cap?'每枚要 10 代币':!n||n>cap?'最多投 '+cap+' 枚':(forecast?.aim?.value==='direct'?'落下就投':forecast?.aim?.value==='pulse'?'中间三点':'回币优先')+' · '+(n*price).toLocaleString('zh-CN')+' 代币 · 每次 1 枚');
+      message||(!manualReady?'请先关掉原生自动':amount===null?'正在读余额':!cap?'每枚要 10 代币':!n||n>cap?'最多投 '+cap+' 枚':(forecast?.aim?.value==='direct'?'落下就投':forecast?.aim?.value==='pulse'?'中间三点':'回币优先')+' · '+(n*price).toLocaleString('zh-CN')+' 代币 · 每次 1 枚');
     if(note.textContent!==txt)note.textContent=txt;
   }
   function line(r,prefix){
