@@ -49,6 +49,18 @@ function checkReceipt(){
  assert.equal(status(),'pending');s.mons.push({i:25,wk:19,s:true});assert.equal(status(),'caught');
  s.mons[2].i=26;assert.equal(status(),'pending');
 }
-for(const fn of [checkReview,checkModes,checkReceipt]){
+function checkRescue(){
+ for(const [q,choice,expected] of [[manual,alt,false],[manual,{...alt,id:25},true],[enabled,alt,true]]){
+   let updated;
+   const e={PCP:{...PCP,huntRescue:()=>({...choice}),shinyTier105:()=>1},huntRates:{},huntEvo:{},wildData:null,wildSpecies:{},
+     wildLockQueue:q,wildLock:original,wildFresh:()=>true,saveSnapshot:snap,document:{hidden:false},tabOwner:{tick:()=>true},
+     wildNav:false,huntBusy:false,hunt:null,wildNm:String,noteLockTrail(){},persistWildLockQueue(x){updated=x}};
+   vm.runInNewContext(part('let lastRescue102=','function huntTick(')+part('let review306=','function wildLockTick()'),e);
+   assert.equal(e.tryRescue(original,snap,1000),expected);
+   if(expected){assert.equal(updated.items[0].id,choice.id);assert.equal(updated.items[1].id,7)}
+   else assert.equal(updated,undefined);
+ }
+}
+for(const fn of [checkReview,checkModes,checkReceipt,checkRescue]){
  try{fn();console.log('PASS',fn.name)}catch(e){console.error('FAIL',fn.name,e.message);process.exitCode=1}
 }
