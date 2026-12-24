@@ -1,8 +1,9 @@
 {
-  "version": "4.0.30",
-  "sha256": "5d2a8557251631f15c8d1f571af7ad679b1b43b63a013d75509f96a5ad98b4bf",
-  "firefoxSha256": "07760c16fc145e76cfd5f22af8f056e1149d5de552ea3802308af9e65ca89cb6",
-  "userscriptSha256": "086e67485f178de52c1669244cedcd5bdaf1f7907979bede771a09a13aa5d3d7",
+  "version": "4.0.31",
+  "summary": "点规划里的检查更新，查看当前版本和新版改动。下载入口会匹配正在用的浏览器或脚本。",
+  "sha256": "ecec0638461fae8fad5723d8ca060008bd588f3c4d9256483122deb3f6adace3",
+  "firefoxSha256": "7b24e08aae0aa32c6ec6552668619f1dacdbf228a3972bcf955858f0cddaec80",
+  "userscriptSha256": "90922b715d1d63f59a529e1317ba977de980bdaf65892e7d7166d509eb3c21aa",
   "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
   "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
   "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"

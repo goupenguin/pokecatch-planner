@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "4.0.30",
-  "description": "口味页看接下来三颗彩虹和还缺的方块。主攻已满时提示保留。",
+  "version": "4.0.31",
+  "description": "点规划里的检查更新，查看当前版本和新版改动。下载入口会匹配正在用的浏览器或脚本。",
   "permissions": [
     "alarms",
     "storage",
