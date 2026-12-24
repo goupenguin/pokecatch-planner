@@ -374,11 +374,11 @@ function theoRun(job,ver){const Cc=C();const SHT=J.theoSH();const OK=new Set((jo
   const allIds=Object.keys(D.species.sp).map(Number);const key=t=>t.map(m=>m.i).sort((a,b)=>a-b).join(',');
   if(job.scope==='boss'){const bi=Cc.bossIdx(job.bid);if(bi<0)return {none:1};const R=job.rule||{};
     const powers=new Map();const pw=m=>{if(!powers.has(m.i))powers.set(m.i,Cc.bossPower(job.bid,[m],SHT));return powers.get(m.i)};
-    const mk=ids=>{let p=legendOnce(J.theoMons(ids.filter(i=>D.boss.cand[i]&&D.boss.cand[i][bi])),pw);return p.map(m=>({m,v:pw(m)})).sort((a,b)=>b.v-a.v).slice(0,40).map(x=>x.m)};
+    const mk=mons=>{let p=legendOnce(mons,pw);return p.map(m=>({m,v:pw(m)})).sort((a,b)=>b.v-a.v).slice(0,40).map(x=>x.m)};
     const plan=pool=>{let r=null;budget(9000);try{r=Cc.bossPlan(job.bid,pool,SHT,job.size,R)}catch(e){r=null}
       if(!r||!r.team||!r.team.length){const q=Cc.bossTeam(job.bid,pool,SHT,job.size,[],R);if(!q||!q.team.length)return null;const t=q.team.map(x=>x.m||x);const w=Cc.bossWin(job.bid,t,SHT,2000);r={team:t,win:w.win,dealt:w.dealt}}return r};
-    const poolAll=mk(allIds),poolOk=mk(allIds.filter(i=>OK.has(i)));const best=plan(poolAll);if(!best)return {none:1};
-    const hasClosed=best.team.some(m=>!OK.has(m.i));const bestOk=hasClosed?plan(poolOk):best;
+    const mons=J.theoMons(Cc.theoBossIds(job.bid,allIds)),poolAll=mk(mons);const best=plan(poolAll);if(!best)return {none:1};
+    const hasClosed=best.team.some(m=>!OK.has(m.i));const bestOk=hasClosed?plan(mk(mons.filter(m=>OK.has(m.i)))):best;
     // 前 10 套：从最强队和能拿到的最强队出发，一只只换人，按（胜率、平均打掉的血、总输出）排，不重复
     const seen=new Map();const add=(t,r)=>{const k=key(t);if(!seen.has(k))seen.set(k,{t,win:r.win,dealt:r.dealt,p:Cc.bossPower(job.bid,t,SHT)})};
     add(best.team,best);if(bestOk)add(bestOk.team,bestOk);
