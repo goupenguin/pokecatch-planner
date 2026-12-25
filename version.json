@@ -1,11 +1,10 @@
 {
-  "version": "4.0.84",
-  "summary": "升级统一六阶黄线（98/91/85/79/73/67级），一键提示神奇糖与预留。修闪光团战好友合排与首领借宠缺员误报。接入13项传说及一次性道具自动重置，优化推币边缘纠偏与实收提示。",
-  "sha256": "e30669479bb5220841da56c12dbd00d5c4e501bd47598fb09b50d7c0ed7196e8",
-  "firefoxSha256": "ed508f7c4b7906eaa83a64438968a1fcbea708a32d566add03554e2d4fb7dec7",
-  "userscriptSha256": "ad864108093589a6e91574cd05d5eaa0441e2568c46d987bbaa0441b8900bc63",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/28041fe6395579ab415749973ab3f046ce75807a/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/28041fe6395579ab415749973ab3f046ce75807a/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/28041fe6395579ab415749973ab3f046ce75807a/pcplanner.user.js",
-  "revision": "28041fe6395579ab415749973ab3f046ce75807a"
+  "version": "4.0.85",
+  "summary": "修复战斗中详情页一键喂糖经验未同步与动态补糖；原生冒险页与闪光狙击新增4摇投球门槛原理、星桃果到期跳号、等天气与死号预约提醒。",
+  "sha256": "db61c3ff2da52271b8432e2871c8925f40c4b66edb94511deba8f5cdcfa523e9",
+  "firefoxSha256": "17ec26503d330a79b719dfe5528cb95a7d095637578fbc9884d234d10239f756",
+  "userscriptSha256": "b6c3a695a12c65ff22a671881978e925362f04e10ec2e3991b8e1a26d7996902",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }

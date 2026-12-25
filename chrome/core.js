@@ -2301,6 +2301,16 @@ function wildShakes505(R,at,odds){
   for(let i=0;i<4;i++)if(R('wildcatch',at,i)>=threshold)return i;
   return 4;
 }
+function wildOrdinalInfo556(R,at){
+  if(!R||!Number.isSafeInteger(at)||at<0)return null;
+  const rolls=[R('wildcatch',at,0),R('wildcatch',at,1),R('wildcatch',at,2),R('wildcatch',at,3)];
+  const rMax=Math.max(rolls[0],rolls[1],rolls[2],rolls[3]),need=Math.pow(rMax,4);
+  const minRate=m=>need<.6*m?Math.min(255,Math.max(1,Math.ceil(need*255/(.6*m)+1e-9))):null;
+  const impossible=need>=.9;
+  const band=impossible?'dead':need>=.75?'gold':need>=.6?'razz':need>=.18?'mid':'low';
+  return {at,rolls,rMax,need,impossible,band,capNone:.6,capRazz:.75,capGold:.9,
+    minRateNone:minRate(1),minRateRazz:minRate(1.25),minRateGold:minRate(1.5)};
+}
 function scopeReason508(s,species,ci,nm,id){
   if(ci===4&&nm==='Tour Pokémon'&&!s?.wildGifts?.['silph-scope']&&species?.sp?.[id]?.t?.includes('Ghost'))return 'silph';
   if(ci===37&&id===352&&!s?.wildGifts?.['devon-scope']&&['Route 119','Route 120','Route 123'].includes(nm))return 'devon';
@@ -2448,10 +2458,10 @@ function wildRescue516(s,W,species,capture,opt={}){
   const atSet=new Set();
   for(const r of rows)if(reachable(r)&&Number.isSafeInteger(r.region.next.at))atSet.add(r.region.next.at);
   for(const at of atSet){
-    const rMax=Math.max(R('wildcatch',at,0),R('wildcatch',at,1),R('wildcatch',at,2),R('wildcatch',at,3));
-    const need=Math.pow(rMax,4);
-    out.ats.push({at,need});
-    if(out.minNeed===null||need<out.minNeed)out.minNeed=need;
+    const info=wildOrdinalInfo556(R,at);
+    if(!info)continue;
+    out.ats.push(info);
+    if(out.minNeed===null||info.need<out.minNeed)out.minNeed=info.need;
   }
   out.impossibleAt=out.minNeed!==null&&out.minNeed>=.9;
   const cfg=s.capture505||{on:s.huntCapture!==false,shiny:true};
@@ -2466,6 +2476,20 @@ function wildRescue516(s,W,species,capture,opt={}){
   const curShot=opt.shot||wildCatcher505(s,W,species,capture,{R});
   // Untimed previews describe the current conditions, not an ETA promise.
   out.timed=!!baseForecast?.timed||(!opt.forecast&&typeof opt.arrival==='function');
+  if(opt.qByAtMap instanceof Map&&hasWildN){
+    for(const info of out.ats){
+      const qEntry=opt.qByAtMap.get(info.at);
+      const it=qEntry?.item;
+      if(!it||it.normal506)continue;
+      const qLeft=Math.max(1,it.at-s.wildN+1),qTime=arrival(qLeft),fid=it.formId??it.id;
+      const qRes=curShot(fid,info.at,qTime,it.reg,true,undefined,it);
+      if(!qRes.ok&&qRes.why==='escape'){
+        out.queuedWarn={idx:qEntry.idx,uid:it.uid,id:fid,name:nameOf(fid),at:info.at,need:info.need,
+          impossible:info.impossible,odds:qRes.odds,shakes:qRes.shakes};
+        break;
+      }
+    }
+  }
   const HOUR=3600000;
   const bagOf=key=>{
     const v=s.items?.[key];
@@ -2668,6 +2692,115 @@ function wildRescue516(s,W,species,capture,opt={}){
         hits.sort((a,b)=>Number(a.state!=='miss')-Number(b.state!=='miss')||a.left-b.left);
         out.options.push({kind:'starf',berry:'starf-berry',label:'星桃果 ×2 闪光率',bag:starfBag,
           total:hits.length,miss:hits.filter(x=>x.state==='miss').length,left:hits[0].left,samples:addSamples(hits)});
+      }
+    }
+    // 6. Active Starf berry expiry: pausing wild encounters until curStarf.until drops 2x-only dead ordinals
+    if(hasWildN&&curStarf&&curStarf.until>now&&curStarf.until-now<=8*HOUR+60000&&typeof wxOf==='function'&&starfRegs.length){
+      const tExp=curStarf.until+1000,waitMin=Math.max(1,Math.ceil((curStarf.until-now)/60000));
+      const sExp={...s,buffs:{...(s.buffs||{}),shiny:null}};
+      const paceExp=pace?{...pace,at:pace.at+(tExp-now)}:null;
+      const fExp=wildForecast(R,s.wildN,W,sExp,paceExp,tExp);
+      const predExp=predictWildRegions(R,s.wildN,W,{unlocked,buff:1,phase:phaseAt(tExp),registered,
+        shiny:s.dexShiny||[],shinyState:shIdx,regions:species.regions||{},regs:starfRegs,enterAt:tExp,period,
+        wxOf,forecast:fExp.timed?fExp:null,timeOf:fExp.timed?fExp.timeOf:(()=>tExp),phaseOf:phaseAt,patternZone:s.patternZone,buffOf:baseBuffOf});
+      const tryCaptureModes=[[null,''],...(bagOf('razz-berry')>0?[['razz-berry','蔓莓果 ×1.25']]:[]),...(bagOf('golden-razz-berry')>0?[['golden-razz-berry','金色蔓莓果 ×1.5']]:[])];
+      for(const [ck,clabel] of tryCaptureModes){
+        const shotExp=ck?wildCatcher505({...sExp,buffs:{...(sExp.buffs||{}),capture:{key:ck,until:tExp+HOUR}}},W,species,capture,{R}):
+          wildCatcher505(sExp,W,species,capture,{R});
+        const hits=[];
+        for(const rg of predExp){
+          if(!rg.next||atSet.has(rg.next.at))continue;
+          const t=fExp.timed?(rg.next.time??fExp.timeOf(rg.next.left)):tExp;
+          if(ck&&t>=tExp+berryUntil('capture',ck)-now)continue;
+          for(const m of rg.maps||[]){
+            if(m.ci>unlocked||(m.wildCount&&rg.next.left+rewind<=m.wildBefore))continue;
+            const fid=m.formId??m.id,st=stateOf(fid);
+            if(!matchF(st))continue;
+            const res=shotExp(fid,rg.next.at,t,rg.reg,true,undefined,m);
+            if(res.ok)hits.push({id:fid,name:nameOf(fid),label:m.label,reg:rg.reg,left:rg.next.left,at:rg.next.at,state:st,odds:res.odds});
+          }
+        }
+        if(hits.length){
+          hits.sort((a,b)=>Number(a.state!=='miss')-Number(b.state!=='miss')||a.left-b.left);
+          const ordExp=wildOrdinalInfo556(R,hits[0].at);
+          out.options.push({kind:'starf_expire',waitMin,until:curStarf.until,at:hits[0].at,need:ordExp?.need??null,
+            left:hits[0].left,berry:ck,berryLabel:clabel,total:hits.length,
+            miss:hits.filter(x=>x.state==='miss').length,samples:addSamples(hits)});
+          break;
+        }
+      }
+    }
+    // 7. Waiting 1..6 hours (pausing wilds) for weather / day-night / tide change on a <90% threshold ordinal
+    if(hasWildN&&out.minNeed!==null&&!out.impossibleAt&&poolRegIds.length&&typeof wxOf==='function'){
+      const baseAlreadyOk=rows.some(r=>reachable(r)&&matchF(r.state)&&(r.shot??curShot(r.id,r.region.next.at,rowTime(r),r.region.reg,true,undefined,r.entry))?.ok);
+      if(!baseAlreadyOk){
+        const capModes=[[null,''],...(bagOf('razz-berry')>0?[['razz-berry','蔓莓果 ×1.25']]:[]),...(bagOf('golden-razz-berry')>0?[['golden-razz-berry','金色蔓莓果 ×1.5']]:[])];
+        let foundWait=null;
+        for(let h=1;h<=6&&!foundWait;h++){
+          const startH=now+h*HOUR,buffH=wildShinyBuff(s,startH);
+          const paceH=pace?{...pace,at:pace.at+h*HOUR}:null;
+          const fH=wildForecast(R,s.wildN,W,s,paceH,startH);
+          const predH=predictWildRegions(R,s.wildN,W,{unlocked,buff:buffH,phase:phaseAt(startH),registered,
+            shiny:s.dexShiny||[],shinyState:shIdx,regions:species.regions||{},regs:poolRegIds,enterAt:startH,period,
+            wxOf,forecast:fH.timed?fH:null,timeOf:fH.timed?fH.timeOf:(()=>startH),phaseOf:phaseAt,patternZone:s.patternZone,buffOf:baseBuffOf});
+          for(const [ck,clabel] of capModes){
+            const shotH=ck?wildCatcher505({...s,buffs:{...(s.buffs||{}),capture:{key:ck,until:startH+HOUR}}},W,species,capture,{R}):curShot;
+            const hits=[];
+            for(const rg of predH){
+              if(!rg.next||!atSet.has(rg.next.at))continue;
+              const t=fH.timed?(rg.next.time??fH.timeOf(rg.next.left)):startH;
+              if(ck&&t>=startH+Math.max(HOUR,berryUntil('capture',ck)-now))continue;
+              for(const m of rg.maps||[]){
+                if(m.ci>unlocked||(m.wildCount&&rg.next.left+rewind<=m.wildBefore))continue;
+                const fid=m.formId??m.id,st=stateOf(fid);
+                if(!matchF(st))continue;
+                const res=shotH(fid,rg.next.at,t,rg.reg,true,undefined,m);
+                if(res.ok)hits.push({id:fid,name:nameOf(fid),label:m.label,reg:rg.reg,left:rg.next.left,at:rg.next.at,state:st,odds:res.odds});
+              }
+            }
+            if(hits.length){
+              hits.sort((a,b)=>Number(a.state!=='miss')-Number(b.state!=='miss')||b.odds-a.odds);
+              foundWait={kind:'wait_sky',hours:h,start:startH,at:hits[0].at,left:hits[0].left,
+                berry:ck,berryLabel:clabel,total:hits.length,miss:hits.filter(x=>x.state==='miss').length,samples:addSamples(hits)};
+              break;
+            }
+          }
+        }
+        if(foundWait)out.options.push(foundWait);
+      }
+    }
+    // 8. Preview next catchable period when this period is impossible (>=90%) or has no immediate rescue
+    if(hasWildN&&typeof wxOf==='function'&&starfRegs.length&&(out.impossibleAt||!out.options.length)){
+      const curShinyBuff=wildShinyBuff(s,now);
+      const predForecast=opt.forecast||(baseForecast?.timed?baseForecast:null);
+      const capModes=[[null,''],...(bagOf('razz-berry')>0?[['razz-berry','蔓莓果 ×1.25']]:[]),...(bagOf('golden-razz-berry')>0?[['golden-razz-berry','金色蔓莓果 ×1.5']]:[])];
+      for(let p=period+1;p<=Math.min(19,period+5)&&!out.nextCatchable;p++){
+        const predP=predictWildRegions(R,s.wildN,W,{unlocked,buff:curShinyBuff,phase:phaseAt(now),registered,
+          shiny:s.dexShiny||[],shinyState:shIdx,regions:species.regions||{},regs:starfRegs,enterAt:now,period:p,
+          wxOf,forecast:predForecast,timeOf:predForecast?predForecast.timeOf:arrival,phaseOf:phaseAt,patternZone:s.patternZone,buffOf:baseBuffOf});
+        for(const [ck,clabel] of capModes){
+          const hits=[];
+          for(const rg of predP){
+            if(!rg.next)continue;
+            const ordP=wildOrdinalInfo556(R,rg.next.at);
+            if(ordP?.impossible)continue;
+            const t=predForecast?(rg.next.time??predForecast.timeOf(rg.next.left)):arrival(rg.next.left);
+            const shotP=ck?wildCatcher505({...s,buffs:{...(s.buffs||{}),capture:{key:ck,until:t+HOUR/2}}},W,species,capture,{R}):curShot;
+            for(const m of rg.maps||[]){
+              if(m.ci>unlocked||(m.wildCount&&rg.next.left+rewind<=m.wildBefore))continue;
+              const fid=m.formId??m.id,st=stateOf(fid);
+              if(!matchF(st))continue;
+              const res=shotP(fid,rg.next.at,t,rg.reg,true,undefined,m);
+              if(res.ok)hits.push({id:fid,name:nameOf(fid),label:m.label,reg:rg.reg,left:rg.next.left,at:rg.next.at,need:ordP?.need??null,state:st,odds:res.odds});
+            }
+          }
+          if(hits.length){
+            hits.sort((a,b)=>Number(a.state!=='miss')-Number(b.state!=='miss')||a.left-b.left);
+            out.nextCatchable={period:p,at:hits[0].at,left:hits[0].left,need:hits[0].need,berry:ck,berryLabel:clabel,
+              total:hits.length,miss:hits.filter(x=>x.state==='miss').length,samples:addSamples(hits,2)};
+            break;
+          }
+        }
       }
     }
   }finally{
@@ -4090,7 +4223,7 @@ const exports512={berryVisible510,berryGain510,berryStart510,berryReceipt510,hun
 if(G.PCP?.ugOwner&&G.PCP?.unpack&&G.PCP?.slim)Object.assign(G.PCP,exports512);
 else G.PCP=exports512;
 
-Object.assign(G.PCP,{ugLendSave440,ugLendOffers440,ugLendPayout440,lendOffers472,lowTide555,itemResetRules555,itemResetRows555,itemResetPlan555});
+Object.assign(G.PCP,{ugLendSave440,ugLendOffers440,ugLendPayout440,lendOffers472,lowTide555,itemResetRules555,itemResetRows555,itemResetPlan555,wildOrdinalInfo556});
 G.PCP.casinoStone='通关卡洛斯后 · 密阿雷市游戏城推币机：每 3,300 次合资格投币排入中央展示位，推入有效奖槽后获得';
 // The game tests teamMons().map(baseOf) when building the map.
 const stoneTeams=new WeakMap();
