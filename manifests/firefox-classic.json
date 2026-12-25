@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "4.0.75",
-  "description": "切回游戏时复用有效存档，离开选队与团战页面后停掉空转",
+  "version": "4.0.76",
+  "description": "地下按领取顺序预演化石与晶洞，按队核对召回和石板",
   "browser_specific_settings": {
     "gecko": {
       "id": "pcplanner@519.one",

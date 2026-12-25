@@ -19,7 +19,13 @@ async function check(page,errors){
     window.calls444=0;
     const get=PCP.rewards174;
     PCP.rewards174=(...args)=>{calls444++;return get(...args)};
-    mock.under={opened:[1,3,2,0,7],geodes:[1,2,3,4,5],slots:[]};
+    mock.trainer.id=1;mock.trainer.since=2;
+    mock.fossilN=900;mock.seen={...mock.seen,493:1};
+    const now=Date.now();
+    const slot=(bay,id,n)=>({bay,from:1,start:now-30000,end:now+86400000,theme:'ancient',
+      ...(bay===1?{recalled:now-1000}:{}),mons:[],
+      res:{floors:1,at:[1],hp:{},loot:[Array.from({length:n},()=>({k:'fossil',id,reg:'kanto'}))]}});
+    mock.under={n:2,extra:1,opened:[1,3,2,0,7],geodes:[1,2,3,4,5],slots:[slot(0,138,1),slot(1,140,12)]};
     const current=PCT.weekKey(Date.now()),previous=PCT.weekKey(Date.now()-604800000);
     mock.tower={eggs:[{w:previous,f:80}],best:{week:current,floor:150}};
     mock.stats.battles++;store161();
@@ -30,7 +36,7 @@ async function check(page,errors){
   await page.waitForSelector('#screen-underground [data-pcp=routes169]');
   await page.evaluate(()=>nudge444());
   assert.equal(await ug.count(),0);
-  await page.evaluate(()=>{document.querySelector('#build444').href='/bundle/app.ed54d3cde5.js';nudge444()});
+  await page.evaluate(()=>{document.querySelector('#build444').href='/bundle/app.'+({390:'a209244c0e',820:'d2ae51c7ab',1280:'ed54d3cde5'})[innerWidth]+'.js';nudge444()});
   await ug.waitFor({timeout:5000});
   const flush=()=>page.evaluate(()=>new Promise(end=>requestAnimationFrame(()=>requestAnimationFrame(end))));
   async function repeated(){
@@ -60,6 +66,15 @@ async function check(page,errors){
     if(process.env.PCP_SHOTS)await panel.screenshot({path:path.join(process.env.PCP_SHOTS,engine+'-'+tag+'-'+width+'.png')});
   };
   await open(ug,/化石闪光/,'fossil');
+  await ug.getByText(/共 13 只/).first().waitFor({timeout:7000});
+  const txt=await ug.innerText();
+  assert.match(txt,/第 2 只 .*?(菊石兽|化石盔|#138|#140)/);
+  assert.match(txt,/已召回/);
+  assert.match(txt,/在途/);
+  assert.match(txt,/第 2 至 13 只|第 1 至 12 只/);
+  assert.match(txt,/仍可掉落 17 种石板/);
+  assert.match(txt,/升至|未见升档/);
+  await repeated();
   await ug.locator('summary').click({position:{x:10,y:10}});
   await ug.getByText(/展开预演/).waitFor();
   await repeated();

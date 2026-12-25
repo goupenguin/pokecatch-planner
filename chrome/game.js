@@ -573,7 +573,7 @@ function loadDataOnce(name){
   p=fetch(B.runtime.getURL('data/'+name+'.json'),{signal:AbortSignal.timeout(12000)}).then(r=>{if(!r.ok)throw new Error('data '+name);return r.json()}).catch(err=>{DATA_PROMISES.delete(name);throw err});
   DATA_PROMISES.set(name,p);return p;
 }
-let saveWorker=null,saveBusy=false,savePending=null,saveSequence=0,saveApplied=0,saveFallback=false,saveProcessor=null,saveCurrent=null;
+let saveWorker=null,traceRequest499=null,saveBusy=false,savePending=null,saveSequence=0,saveApplied=0,saveFallback=false,saveProcessor=null,saveCurrent=null;
 let ugPreference='legend',release106='';
 // Optional public signal in game builds exposing Cloud. Never infer the
 // egg resolver from account or sync status, and never query game services.
@@ -757,9 +757,9 @@ function offerSave(why,force,raw=rawSave()){
   if(force&&saveBusy&&raw===saveRaw&&why!=='resync'){
     const last=savePending||saveCurrent;
     if(last&&last.id===saveSequence&&last.raw===raw&&last.lockOnly===pureAFK&&
-       last.active===(!paused&&!pureAFK)&&last.rewards174===rewards174&&last.quiet110===quiet110&&last.candy429===reserve429)return false;
+       last.active===(!paused&&!pureAFK)&&last.rewards174===rewards174&&last.trace499===traceRequest499&&last.quiet110===quiet110&&last.candy429===reserve429)return false;
   }
-  saveRaw=raw;const job={type:'save',candy429:reserve429,pageHour221:new Date().getHours(),id:++saveSequence,raw,delta174:true,rewards174,device:navigator.userAgent.slice(0,60),why:why||'auto',active:!paused&&!pureAFK,lockOnly:pureAFK,quiet110,lockAck:lockBase?.id,patch123:why!=='resync'&&!saveFallback,ack123:saveApplied};
+  saveRaw=raw;const job={type:'save',candy429:reserve429,pageHour221:new Date().getHours(),id:++saveSequence,raw,delta174:true,rewards174,trace499:traceRequest499,device:navigator.userAgent.slice(0,60),why:why||'auto',active:!paused&&!pureAFK,lockOnly:pureAFK,quiet110,lockAck:lockBase?.id,patch123:why!=='resync'&&!saveFallback,ack123:saveApplied};
   if(saveBusy)savePending=job;else sendSave(job);return true
 }
 function snapshot20(full=true){
@@ -6508,7 +6508,7 @@ const rewardNative174=(()=>{
     const script=document.querySelector('script[src*="/bundle/app."],link[as="script"][href*="/bundle/app."]');
     const src=script?.src||script?.href||'';
     const current=/[/]bundle[/]app[.]ed54d3cde5[.]js(?:[?#]|$)/.test(src)||
-      kind==='tower'&&/[/]bundle[/]app[.](?:d2ae51c7ab|a209244c0e)[.]js(?:[?#]|$)/.test(src);
+      /[/]bundle[/]app[.](?:d2ae51c7ab|a209244c0e)[.]js(?:[?#]|$)/.test(src);
     if(eggSource422(s).eggServer||!current&&!/app[.](?:4fd8e4e847|7babe62851|c278bcb03f|a81aa0cb63)[.]js(?:[?#]|$)/.test(src)){
       old?.el.remove();delete slots[kind];return;
     }
@@ -6549,7 +6549,7 @@ const rewardNative174=(()=>{
     if(old?.key&&old.applied===saveApplied&&old.week===week){place(old.el,anchor);return}
     const k=JSON.stringify([s.seed,week,s.story.unlocked,s.story.badges,s.travelTo,
       week?[s.towerInput?.to,s.story.chapter,p.eggs,p.paid,p.best,p.trades,s.mons.filter(m=>m.s).map(m=>[m.i,m.towerRegion||m.reg])]:
-      [p.opened,p.fossil,p.trips,s.under?.stoneDry,s.under?.slots,s.under?.geodes,s.mega?.g,s.mega?.s,s.dexCaught,s.dexLost,s.dexShiny,s.mons.filter(m=>data.facts.arceus[m.i]).map(m=>m.i)]]);
+      [p.opened,p.fossil,p.trips,s.under?.slots?.map(x=>x.end>Date.now()),s.under?.plateOpen,s.under?.plateAvailable441,s.under?.stoneDry,s.under?.slots,s.under?.geodes,s.mega?.g,s.mega?.s,s.dexCaught,s.dexLost,s.dexShiny,s.mons.filter(m=>data.facts.arceus[m.i]).map(m=>m.i)]]);
     if(old?.key===k){old.applied=saveApplied;place(old.el,anchor);return}
     const result=PCP.rewards174(s,p,data.facts,week);
     if(!result){old?.el.remove();return}
@@ -6562,7 +6562,7 @@ const rewardNative174=(()=>{
       for(const x of result)lines.push(phase(x)+' · '+x.w+' · '+x.f+' 层　'+(x.chainId!=null?mon(x.chainId):'等前一颗领取后再核对'));
       lines.push('按上面顺序预演，假设每颗都收入盒子。先领一只会改变候选，重复转化或仓库已满时以游戏回执为准。');
     }else{
-      const {rows,stones:future,missing,unlocked,fossil,double,active,dry,chance}=result;
+      const {rows,stones:future,missing,unlocked,fossil,double,active,fossilQueue:q,dry,chance}=result;
       const item=x=>'第 '+x.at+' 个 '+(x.sh?'异色':'普通')+stones[x.id]+'石';
       title='至尊晶洞 · '+(!unlocked?'卡洛斯通关后可掉石':!missing?'三种石头均已集齐':future.length?item(future[0]):'后 128 个未见额外石');
       if(unlocked&&missing)lines.push('连续未出 '+dry+' 次 · 下一颗至尊晶洞 '+(chance*100).toFixed(1)+'%');
@@ -6573,14 +6573,43 @@ const rewardNative174=(()=>{
         for(const r of settlement.rows)lines.push((r.bay+1)+' 号位 · '+(r.complete?'1000 层通关':'通过 '+r.last+' 层')+' · 至尊 '+r.geo[4]+' · 传说 '+r.geo[3]+' · 神奇糖果 '+r.candy);
         lines.push('待结算合计 · 至尊 '+T.geo[4]+' · 传说 '+T.geo[3]+' · 神奇糖果 '+T.candy+' · 金币 '+T.money+' · 碎片 '+T.shards);
       }
+      const typeName=k=>labels[types.indexOf(k)]||k;
+      if(s.under?.plateOpen){
+        const avail=s.under.plateAvailable441;
+        const waiting=settlement.rows.flatMap(r=>r.plates||[]);
+        if(waiting.length)lines.push('途中石板　'+waiting.map(typeName).join('、')+' · 以领取为准');
+        if(Array.isArray(avail))lines.push(avail.length?'仍可掉落 '+avail.length+' 种石板　'+avail.map(typeName).join('、'):'石板已齐或待领 · 路线不再优先石板');
+      }
       if(future.length)lines.push('额外石　'+future.map(item).join('、'));
-      lines.push('各档从下一颗起算，含未持有的预演。按当前宝石池和已得石推演。');
-      for(const x of rows)lines.push(names[x.tier]+' ×'+x.have+'　'+(x.gems.map(gem).join('、')||'暂无可开宝石'));
       if(fossil){
         const nth=v=>v?'第 '+v+' 只':'后 '+fossil.end+' 只未见';
         lines.push('化石闪光 · 按领取顺序','基础 '+nth(fossil.normal)+'　双倍 '+nth(fossil.boost),'双倍地区　'+(double.map(k=>regions[k]).join('、')||'暂无'));
-        for(const x of active)lines.push('第 '+(x.bay+1)+' 队先领，按完整行程预演　'+x.first.map(([id,hit])=>(hit?'✨':'')+mon(id)).join('、'));
-        lines.push('各队按先领前 8 只预演。同批补齐地区图鉴后，下一只就享受加成。提前召回或改变领取顺序会影响结果。');
+        if(q?.total){
+          const best=q.best,order=ids=>ids.map(b=>(b+1)+' 号').join(' → ');
+          const hits=best.shinyAt.map((i,j)=>'第 '+(i+1)+' 只 '+mon(best.shinyIds[j]));
+          const note=q.orderSensitive?'建议先后顺序':'按当前顺序';
+          lines.push(note+'　'+order(best.order)+' · 共 '+best.total+' 只'+
+            (hits.length?' · 异色 '+hits.length+' 只，预计新收 '+best.newShinies+' 种':' · 未见异色'));
+          if(hits.length)lines.push('预计异色　'+hits.join('、'));
+          if(q.orderSensitive)lines.push('原顺序 '+order(q.steps.map(b=>b.bay))+' · 异色 '+q.shinies+' 只。优先补异色图鉴，再比较异色数量和出现顺序。');
+          if(q.steps.length>4)lines.push('只比较原顺序、槽号顺序和倒序。');
+          for(const step of best.bays){
+            const slot=s.under?.slots?.find(x=>x.bay===step.bay);
+            const tag=slot?.rc!=null?'已召回':!slot?.end?'结束时间待核':slot.end>Date.now()?'在途':'待领';
+            lines.push((step.bay+1)+' 号 · '+tag+' · 第 '+(step.from-q.start+1)+' 至 '+(step.to-q.start)+' 只　'+step.items.map(([id,hit])=>(hit?'✨':'')+mon(id)).join('、'));
+          }
+          if(q.orderSensitive)for(const a of active){
+            const first=a.first.flatMap(([id,hit],i)=>hit?['第 '+(i+1)+' 只 '+mon(id)]:[]);
+            lines.push((a.bay+1)+' 号若先领　'+(first.join('、')||'本队未见异色'));
+          }
+          lines.push('假设在途队伍正常完成，已召回只算通过层。同批补齐地区图鉴从下一只加成。领取、换序或召回后再看。');
+        }
+      }else if(p.trips?.length)lines.push('化石次数待核对，暂不预报异色。');
+      lines.push('各档晶洞独立计数，从下一颗开始，含未持有的预演。');
+      for(const x of rows){
+        const up=x.nextUpgrade;
+        const tip=x.tier>=3?'':up?' · 第 '+up.at+' 颗升至'+names[up.tier]:' · 后 32 颗未见升档';
+        lines.push(names[x.tier]+' ×'+x.have+tip+'　'+(x.gems.map(gem).join('、')||'暂无可开宝石'));
       }
     }
     const summary=document.createElement('summary');summary.textContent=title;summary.style.cssText='cursor:pointer;min-height:32px;padding:5px 0';
@@ -6944,22 +6973,46 @@ function undergroundProgress(data){
   const auditKey='pcp.ug.pending.v1';
   let forecasts={},auditQueue=Promise.resolve();
   try{forecasts=JSON.parse(sessionStorage.getItem(auditKey)||'{}')||{}}catch(_){}
+  function requestTraces499(){
+    const requests=Object.values(forecasts).filter(x=>x?.owner&&!x.bound&&x.trace?.length);
+    traceRequest499=requests.length?requests.map(x=>[x.owner,x.bay,x.at]):null;
+  }
+  requestTraces499();
   function saveForecasts(){
+    requestTraces499();
     try{sessionStorage.setItem(auditKey,JSON.stringify(forecasts))}catch(_){}
   }
-  let recent222=null,loading222=false;
+  let recent222=null,loading222=null;
+  const history488=owner=>'pcpUgAudit:'+owner;
+  function select488(data,owner){
+    const log=data.pcpUgAudit?.owner===owner?data.pcpUgAudit:data[history488(owner)];
+    return log?.owner===owner&&Array.isArray(log.items)?log:{owner,items:[]};
+  }
+  // Keep the active bay alias for the existing in-flight clock.
+  function activate488(owner,bay){
+    const old=forecasts[bay],key=owner+':'+bay;
+    if(old?.owner===owner)return old;
+    if(old)forecasts[old.owner+':'+bay]=old;
+    const row=forecasts[key];
+    delete forecasts[key];delete forecasts[bay];
+    if(row)forecasts[bay]=row;
+    return row;
+  }
   function stats222(host,owner){
     if(!host||!owner)return;
     let node=host.querySelector('[data-ug-audit222]');
     if(!node){node=document.createElement('div');node.dataset.ugAudit222='1';node.style.cssText='color:#b9e6ed;padding:5px 0';host.append(node)}
-    if(!loading222&&recent222?.owner!==owner){
-      loading222=true;
-      get('pcpUgAudit').then(({pcpUgAudit:a})=>{recent222=a?.owner===owner?a:{owner,items:[]};if(node.isConnected&&PCP.ugOwner(saveSnapshot)===owner)draw()}).catch(()=>{}).finally(()=>loading222=false)
+    if(loading222!==owner&&recent222?.owner!==owner){
+      loading222=owner;
+      auditQueue=auditQueue.then(async()=>{
+        const data=await get(['pcpUgAudit',history488(owner)]);
+        if(node.isConnected&&PCP.ugOwner(saveSnapshot)===owner){recent222=select488(data,owner);draw()}
+      }).catch(()=>{}).finally(()=>{if(loading222===owner)loading222=null})
     }
     function geodes476(last){
       if(!last)return '';
       const prefix=' · 本趟晶洞',skip=why=>prefix+'无法对照（'+why+'）';
-      if(last.reason)return skip(last.reason==='recall'?'提前召回':last.reason==='swap'?'队员变更':'队伍属性变更');
+      if(last.reason)return skip(last.reason==='missing'?'槽位已清空，结算未核实':last.reason==='recall'?'提前召回':last.reason==='swap'?'队员变更':'队伍属性变更');
       if(last.unverifiedOrder)return skip('派遣顺序未核实');
       if(!last.done)return skip('未完成');
       if(last.geoReason476)return skip(last.geoReason476);
@@ -6993,14 +7046,17 @@ function undergroundProgress(data){
     const ids=snap.eventTeams?.['under:'+bay];
     if(ids?.length===3)row.uids=ids.map(String);
     const member=u=>byUid?.get(u)||snap.mons.find(m=>String(m.u)===u);
-    const seq=snap.under?.seq,fx=pred.fixed252?.seq===seq?pred.fixed252:null;
-    row.audit222={seq,version:'2.1.18',geo218:fx?.loot?.geo?.slice(),fixed:fx?Math.min(1000,fx.floor+1):null,fixedSeconds:fx?.seconds??null,
+    const base=snap.under?.seq,planned=pred.fixed252?.seq;
+    const fx=snap.under?.seqKnown252!==false&&Number.isSafeInteger(base)&&Number.isSafeInteger(planned)&&planned>=base?pred.fixed252:null;
+    const seq=fx?planned:base;
+    row.audit222={seq,base,version:'2.1.18',geo218:fx?.loot?.geo?.slice(),fixed:fx?Math.min(1000,fx.floor+1):null,fixedSeconds:fx?.seconds??null,
       lineup:row.uids?.map(u=>{const m=member(u);return m?[m.i,m.l,m.r,m.s,m.taste,m.b]:null})};
     if(!pred.range){if(!fx)return;row.model='fixed224';row.range=null;row.estimate=null}
     row.trace=fx?.trace;
     if(pred.growth&&row.uids)row.xp=row.uids.map(u=>member(u)?.x||0);
-    const old=forecasts[bay],now=Date.now();
-    if(old?.model===row.model&&old.audit222?.seq===seq&&old.audit222?.fixed===row.audit222.fixed&&old.audit222?.fixedSeconds===row.audit222.fixedSeconds&&String(old.audit222?.geo218)===String(row.audit222.geo218)&&!!old.trace===!!row.trace&&String(old.xp)===String(row.xp)&&now>=old.at&&now-old.at<60000&&old.team===team&&old.owner===row.owner&&old.b===b&&old.from===from&&
+    const old=activate488(row.owner,bay),now=Date.now();
+    if(old?.bound)return;
+    if(old?.model===row.model&&old.audit222?.base===base&&old.audit222?.seq===seq&&old.audit222?.fixed===row.audit222.fixed&&old.audit222?.fixedSeconds===row.audit222.fixedSeconds&&String(old.audit222?.geo218)===String(row.audit222.geo218)&&JSON.stringify(old.trace)===JSON.stringify(row.trace)&&String(old.xp)===String(row.xp)&&now>=old.at&&now-old.at<60000&&old.team===team&&old.owner===row.owner&&old.b===b&&old.from===from&&
        old.expectedGeodes===row.expectedGeodes&&old.seconds===row.seconds&&old.estimate===row.estimate&&String(old.range)===String(row.range))return;
     forecasts[bay]={...row,at:now};saveForecasts();
   }
@@ -7016,21 +7072,39 @@ function undergroundProgress(data){
     return null;
   }
   function checkTrips(snap){
-    if(!snap?.under||!Object.keys(forecasts).length)return;
-    for(const slot of snap.under.slots){
-      const row=forecasts[slot.bay];
+    if(!Array.isArray(snap?.under?.slots)||!Object.keys(forecasts).length)return;
+    const owner=PCP.ugOwner(snap),slots=snap.under.slots;
+    if(!owner)return;
+    for(const row of Object.values(forecasts)){
+      if(row.owner!==owner||!row.bound||slots.some(s=>+s?.bay===row.bay&&s.start===row.bound))continue;
+      if(snap.under.seqKnown252===false||snap.under.seq<(row.audit222?.base??row.audit222?.seq)+1||Date.now()<row.bound)continue;
+      activate488(owner,row.bay);
+      delete forecasts[row.bay];saveForecasts();
+      // Removal alone cannot distinguish collection from an unseen recall.
+      settle488(row,null,{id:PCP.inputHash([owner,row.bay,row.bound,row.team].join('|')),
+        b:row.b,from:row.from,start:row.bound,reason:'missing',at:Date.now()});
+    }
+    for(const slot of slots){
+      if(!slot)continue;
+      if(forecasts[slot.bay]?.owner!==owner&&!forecasts[owner+':'+slot.bay])continue;
+      const row=activate488(owner,slot.bay);
       if(!row||row.owner!==PCP.ugOwner(snap))continue;
       if(!(slot.start>=row.at)||slot.rc==null&&(!(slot.end>slot.start)||!slot.trip))continue;
       if(row.audit222&&slot.rc==null&&!row.bound){
         const paired=PCP.ugPair(row,slot,snap);
         if(paired){
           row.bound=slot.start;
-          if(row.audit222.seq+1!==snap.under.seq){row.audit222.unverifiedOrder=true;row.audit222.fixed=null}
-          const real=saveObject?.under?.slots?.find(s=>s?.start===slot.start&&+s.bay===+slot.bay)?.res;
-          if(row.audit222.fixed!=null&&row.trace&&real?.at&&real.hp){
+          const a=row.audit222,base=a.base??a.seq;
+          const wave=slots.filter(s=>s?.start>=row.at).sort((x,y)=>x.start-y.start);
+          if(snap.under.seqKnown252===false||!Number.isSafeInteger(base)||base+wave.length!==snap.under.seq||
+             base+wave.indexOf(slot)!==a.seq||wave.some((s,i)=>i&&s.start===wave[i-1].start)){
+            a.unverifiedOrder=true;a.fixed=null
+          }
+          const real=saveObject?.ugTrace488?.find(s=>s.start===slot.start&&+s.bay===+slot.bay);
+          if(a.fixed!=null&&row.trace&&real){
             for(let i=0;i<Math.min(row.trace.length,paired.passed);i++){
-              const k=row.from+i-1,expected=row.trace[i],observed=[real.at[k],...slot.mons.map(u=>Math.round(real.hp[u]?.[k]*100))];
-              if(observed.every(Number.isFinite)&&observed.some((v,j)=>v!==expected[j])){
+              const k=row.from+i-1,expected=row.trace[i],observed=real.rows[i];
+              if(observed&&expected?.length===4&&expected.every(Number.isFinite)&&observed.every(Number.isFinite)&&observed.some((v,j)=>v!==expected[j])){
                 Object.assign(row.audit222,{firstDiff:k+1,expected,observed});break
               }
             }
@@ -7043,23 +7117,41 @@ function undergroundProgress(data){
       const match=PCP.ugPair(row,slot,snap);
       if(slot.rc==null&&slot.end>Date.now()){
         if(match&&!row.pendingLogged){row.pendingLogged=true;saveForecasts();
-          auditQueue=auditQueue.then(()=>B.storage.local.set({['pcpUgPending'+slot.bay]:{...match,owner:row.owner}})).catch(()=>{})
+          const pending={...match,owner,start:slot.start},key='pcpUgPending'+slot.bay;
+          auditQueue=auditQueue.then(()=>B.storage.local.set({[key]:pending,[key+':'+owner]:pending})).catch(()=>{})
         }
         continue
       }
       delete forecasts[slot.bay];saveForecasts();
-      const exception=match?.done?null:tripException(row,slot,snap);
+      const exception=match?.done?null:tripException(row,slot,snap)||(row.bound?{
+        id:PCP.inputHash([owner,row.bay,row.bound,row.team].join('|')),b:row.b,from:row.from,start:row.bound,reason:'stats'
+      }:null);
       if(!match?.done&&!exception)continue;
+      if(exception)exception.at=slot.rc>=slot.start?slot.rc:slot.start;
+      settle488(row,match,exception);
+    }
+    function settle488(row,match,exception){
       auditQueue=auditQueue.then(async()=>{
-        const {pcpUgAudit:log}=await get('pcpUgAudit');
-        const items=log?.owner===row.owner&&Array.isArray(log.items)?log.items:[];
-        const excluded=log?.owner===row.owner&&Array.isArray(log.excluded)?log.excluded:[];
-        const id=(exception||match).id;
-        if(items.some(x=>x.id===id)||excluded.some(x=>x.id===id))return;
-        const updated={owner:row.owner,lastExcluded476:!!exception,profile:JSON.stringify([snap.seed.id,snap.seed.since]),
-          items:exception?items:[match,...items].slice(0,120),
-          excluded:exception?[exception,...excluded].slice(0,30):excluded};
-        await B.storage.local.set({pcpUgAudit:updated,['pcpUgPending'+slot.bay]:null});recent222=updated;
+        const key='pcpUgPending'+row.bay,archive=history488(owner);
+        const data=await get(['pcpUgAudit',archive,key,key+':'+owner]);
+        const log=select488(data,owner),items=log.items,excluded=log.excluded||[];
+        const id=(exception||match).id,write={};
+        for(const k of [key,key+':'+owner]){
+          const p=data[k];
+          if(p?.owner===owner&&p.id===id)write[k]=null;
+        }
+        if(items.some(x=>x.id===id)||excluded.some(x=>x.id===id)){
+          if(Object.keys(write).length)await B.storage.local.set(write);
+          return
+        }
+        const time=x=>x.at??x.end??x.start,latest=(x,y)=>time(y)-time(x)||String(x.id).localeCompare(String(y.id));
+        const updated={owner,profile:JSON.stringify([snap.seed.id,snap.seed.since]),
+          items:(exception?[...items]:[match,...items]).sort(latest).slice(0,120),
+          excluded:(exception?[exception,...excluded]:[...excluded]).sort(latest).slice(0,30)};
+        updated.lastExcluded476=!!updated.excluded.length&&(!updated.items.length||time(updated.excluded[0])>=time(updated.items[0]));
+        const previous=data.pcpUgAudit;
+        if(previous?.owner&&previous.owner!==owner)write[history488(previous.owner)]=previous;
+        await B.storage.local.set({...write,pcpUgAudit:updated,[archive]:updated});recent222=updated;
       }).catch(()=>{});
     }
   }
