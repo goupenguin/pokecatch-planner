@@ -7432,13 +7432,21 @@ function undergroundProgress(data){
   let ticket8=null,note8='',busy8=false,stopped8=false,panel8=null,offer8=null;
   const same8=(a,b)=>a?.length===3&&b?.length===3&&a.every((x,i)=>String(x)===String(b[i]));
   const bay8=row=>document.querySelector('#ug-root .ug-bay.idle[data-bay="'+row.bay+'"]');
+  // Only the current, visible batch owns this decoded copy. Always read the
+  // actual save and day file. Never cache the clock, permissions or receipts.
+  let lastRead535=null;
   const read8=()=>{
     const raw=rawSave();
     if(!raw)throw Error('等待读档');
     program8(true);
-    const state=PCP.unpack(JSON.parse(raw));
+    const prev=raw===lastRead535?.raw?lastRead535:null;
+    const state=prev?.state||PCP.unpack(JSON.parse(raw));
     if(PCP.wildShinyEnemy(state.adv))throw Error('正在遭遇野生异色，停止地下操作');
-    const snap=undergroundSnap106(PCP.slim(state));
+    const snap=undergroundSnap106(PCP.slim(state,undefined,prev?.reuse));
+    if(!prev){
+      const {mons,dexShiny,dexCaught,dexLost,dexHere,dexNormal}=snap;
+      lastRead535={raw,state,reuse:{mons,dex:{dexShiny,dexCaught,dexLost,dexHere,dexNormal}}};
+    }
     if(state.fl)Object.defineProperty(snap,'ugLend440',{value:PCP.ugLendSave440(state.fl)});
     return snap;
   };
@@ -7723,7 +7731,7 @@ function undergroundProgress(data){
       ticket8=ugPinned8=offer8=null;
     }finally{
       if(sending)autoFree('ug-dispatch',lease20);
-      ugRead205=null;busy8=false;show8();offerSave('underground',true);refreshBays();
+      lastRead535=null;ugRead205=null;busy8=false;show8();offerSave('underground',true);refreshBays();
     }
   }
   onWin('click',e=>{
@@ -15087,8 +15095,21 @@ const now=Date.now();
     const sp=window.__pcpSP&&window.__pcpSP.sp||{};const ps=paceSec();const sub=hoursTxt(W.next.left,ps);
     box.classList.toggle('pcp-priority',!!W.cur&&PCP.wildPriority(W.cur.id,W.cur.myth));
     const who=W.cur?((sp[W.cur.id]&&sp[W.cur.id].n)||('#'+W.cur.id))+(W.cur.myth?'（幻兽）':''):'当前章节剩余场次不足，无法确定';
-    const h=`<b>✨ 再打 ${W.next.left} 只出野生异色</b><small>按当前章节剩余路线：${who}${sub?' · '+sub:''} · 点此看换图会出谁</small>`;
-    if(box.dataset.sig!==h){box.dataset.sig=h;box.innerHTML=h}};
+    // Keep both text nodes. Replacing this subtree causes the game's
+    // document-wide :has() selectors to be invalidated on every encounter.
+    let head=box.firstElementChild,detail=box.lastElementChild;
+    if(head?.tagName!=='B'||detail?.tagName!=='SMALL'||box.childNodes.length!==2){
+      head=document.createElement('b');detail=document.createElement('small');
+      box.replaceChildren(head,detail);
+    }
+    const update=(el,text)=>{
+      const node=el.firstChild;
+      if(node?.nodeType!==3||node.nextSibling)el.textContent=text;
+      else if(node.data!==text)node.data=text;
+    };
+    update(head,'✨ 再打 '+W.next.left+' 只出野生异色');
+    update(detail,'按当前章节剩余路线：'+who+(sub?' · '+sub:'')+' · 点此看换图会出谁');
+  };
   // 0.2.9.18 「接下来的野生」点一下折叠/展开，记在本机
   document.addEventListener('click',e=>{let h=e.target;try{const p=document.elementFromPoint(e.clientX,e.clientY);if(p)h=p}catch(_){}const t=h&&h.closest&&h.closest('[data-pcp=wgrid-toggle]');if(!t)return;e.stopPropagation();
     let v='0';try{v=localStorage.getItem('pcpWGridFold')==='1'?'0':'1';localStorage.setItem('pcpWGridFold',v)}catch(_){}
