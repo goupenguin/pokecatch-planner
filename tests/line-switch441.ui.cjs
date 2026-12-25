@@ -14,11 +14,12 @@ window.PCP_APP={sample(id){
   return {lines:plan.lines,ids:plan.rows.map(row=>String(row.uid)),pref:config7().candyMode441};
 },setSnap,`);
 async function run(browser,width,height){
+  const origin=await require("./static454.cjs")();
   const page=await browser.newPage({viewport:{width,height},hasTouch:width<1000,timezoneId:'America/Los_Angeles'});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(8000);
   await page.route('**/*',r=>{
     const u=new URL(r.request().url()),file='chrome'+u.pathname;
-    if(u.origin!=='http://localhost'||!/^\/[\w./-]+$/.test(u.pathname)||!fs.existsSync(file)||!fs.statSync(file).isFile())return r.abort();
+    if(u.origin!==origin||!/^\/[\w./-]+$/.test(u.pathname)||!fs.existsSync(file)||!fs.statSync(file).isFile())return r.abort();
     return u.pathname==='/app.js'?r.fulfill({contentType:'text/javascript',body:app}):r.fulfill({path:file});
   });
   await page.addInitScript(version=>{
@@ -27,7 +28,7 @@ async function run(browser,width,height){
     window.browser={runtime:{id:'fixture',getURL:x=>location.origin+'/'+x,getManifest:()=>({version}),sendMessage:async()=>({}),onMessage:{addListener(){}}},
       storage:{local:{get:async()=>memory,set:async o=>Object.assign(memory,o),remove:async()=>{}},onChanged:{addListener(){}}}};
   },require('../chrome/manifest.json').version);
-  await page.goto('http://localhost/planner.html');
+  await page.goto(origin+'/planner.html');
   await page.waitForFunction(()=>window.PCP_APP?.data()?.moves);
   const card=page.locator('.candy-plan'),select=card.locator('select[data-pref7=candyMode441]');
   const sample=async id=>{
