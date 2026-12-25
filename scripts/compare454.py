@@ -18,13 +18,13 @@ def trial(k,name):
     row=dict(run=name,wall=float(wall),cpu=int(cpu),valid=p.returncode==0,bloc=int(scored),input=sig)
     print(json.dumps(row),flush=True)
     return row
-passed=True
-for k in dirs:trial(k,'warm-'+k)
+warm=[trial(k,'warm-'+k) for k in dirs]
+passed=warmed=all(r['valid'] for r in warm)
 for n in [1,2]:
     rows={k:[] for k in dirs}
     for i,k in enumerate(['old','new','new','old'] if n==1 else ['new','old','old','new']):
         rows[k].append(trial(k,f'{n}-{i}-{k}'))
-    valid=all(v['valid'] for runs in rows.values() for v in runs)
+    valid=warmed and all(v['valid'] for runs in rows.values() for v in runs)
     a,b=[sum(r['cpu'] for r in runs)/len(runs) for runs in rows.values()]
     print('batch',n,'CPU us',a,b,'reduction',100*(1-b/a) if valid else 'invalid workload',flush=True)
     passed &= valid and b<=.8*a
