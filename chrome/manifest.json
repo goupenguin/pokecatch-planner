@@ -30,6 +30,7 @@
         "view140.js",
         "farm150.js",
         "hud-style.js",
+        "render-mode.js",
         "idle416.js",
         "raid417.js",
         "push425.js",

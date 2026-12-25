@@ -53,7 +53,7 @@ function checkNative(log){
   }
   assert.equal(jobs.size,12);assert.equal(expected.size,0,'missing native cases');
 }
-function native(jobs){
+function native(jobs,regressions){
   if(!process.env.PCPSAVE||!process.env.PCP_OFFICIAL||!fs.statSync(process.env.PCPSAVE,{throwIfNoEntry:false})?.isFile()||
       !fs.statSync(process.env.PCP_OFFICIAL,{throwIfNoEntry:false})?.isDirectory())throw Error('Need a local PCPSAVE and PCP_OFFICIAL for offline tests');
   const temp=fs.mkdtempSync(path.join(os.tmpdir(),'pcp-native443-'));
@@ -64,6 +64,7 @@ function native(jobs){
     const tasks=matrix().map(t=>'tests/picker441.ui.cjs packed '+[t.form,t.engine,t.width].join(' '));
     const stdout=run('scripts/qa-parallel.cjs',['--jobs',String(jobs),'--',...tasks],{...process.env,EXT418:temp},true);
     checkNative(stdout);
+    if(regressions)require('./qa-regressions519.cjs').runRegression(run,jobs,temp);
     console.log('PASS 36/36 native views, both browsers and packages');
   }finally{
     assert.equal(path.dirname(temp),path.resolve(os.tmpdir()));
@@ -90,9 +91,10 @@ function main(args){
     run('tests/qa-parallel.test.cjs');
     run('tests/qa-ui443.test.cjs');
     run('tests/qa-release443.test.cjs');
+    run('tests/qa-regressions519.test.cjs');
     run('scripts/qa-ui443.cjs',['--jobs',args[0]||'4']);
   }
-  if(mode!=='--core')native(Number(args[0]||4));
+  if(mode!=='--core')native(Number(args[0]||4),mode==='--all');
   assert.equal(read('version.json'),info,'version changed during testing');
   run('scripts/verify-release.cjs');
   console.log('PASS',mode,JSON.parse(info).version,Math.round(performance.now()-start)+' ms');
