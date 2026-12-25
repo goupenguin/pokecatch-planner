@@ -610,7 +610,7 @@ PCP.aimClock427=aimClock427;
 const flightMs436=760;
 let landAt436=0,aimChoice440=null,budgetChoice502=null;
 function pushBudget502(owner,coins){
-  const pct=budgetChoice502?.owner===owner?budgetChoice502.pct:10;
+  const pct=owner&&budgetChoice502?.owner===owner?budgetChoice502.pct:10;
   return {pct,count:quota502(coins,pct)};
 }
 function quota502(coins,pct){
