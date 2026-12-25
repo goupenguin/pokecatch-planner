@@ -20,13 +20,14 @@ onmessage=async e=>{const m=e.data;if(!m||m.t!=='run')return;try{const deadline=
     importScripts((self.__PCP_BASE||'')+'core.js');
     const more=await Promise.all(['live','boss','taste'].map(k=>fetch(m.base+k+'.json').then(r=>r.json())));
     const C=PCC,id=+m.bid;if(!PCP.megaIds417.includes(id))throw Error('unknown raid');C.setData({live:more[0],boss:more[1],taste:more[2]});C.setTiers(snap);
-    const sh=C.shinyCtx(snap),ids=C.raidIds417(snap,id);
+    const sh=C.shinyCtx(snap),ids=C.raidIds417(snap,id),day=PCP.ugDate();
     const legal=t=>t?.length===6&&new Set(t.map(x=>String(x.u))).size===6&&C.teamLegal(t,C.BOSSRULE.mega)?t:[];
     const pool=C.raidPool417(snap),team=legal(C.zoneTeam164({...snap,mons:pool},ids,id,1));
     const rules=C.candyRules(snap);
     const review=overview=>{
       const rows=[];
       if(pool.length>=6)for(const r of C.trials304(id,snap,sh,team,pool,rules,overview))if(r)rows.push(r.useAlt?{...r,before:team}:r);
+      if(team.some(m=>m.borrowed)&&day!==PCP.ugDate())throw Error('expired-day');
       return rows;
     };
     // Finish the six actual teams first. The second pass reuses the same

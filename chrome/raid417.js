@@ -8,7 +8,7 @@ function signature(s,id,day){
   const zone=PCC.bossZone(+id),owner=PCP.ugOwner(s);
   if(!owner||s.lockOnly||!PCP.megaIds417.includes(+id))return '';
   return PCP.inputHash(JSON.stringify([MODEL,owner,day,+id,PCC.roster91(s),s.mons.map(m=>[m.w||'box',!!m.link89]),
-    PCC.raidIds417(s,+id),s.elite?.[zone]?.r?.t??s.elite?.[zone]?.t,s.elite?.[zone]?.mcCaught,s.elite?.[zone]?.cx?.caught,s.bossWeather?.[id],
+    PCC.raidIds417(s,+id),PCC.zoneStamp507(s,+id),s.elite?.[zone]?.r?.t??s.elite?.[zone]?.t,s.elite?.[zone]?.mcCaught,s.elite?.[zone]?.cx?.caught,s.bossWeather?.[id],
     !!s.bossNight,s.story?.unlocked,s.story?.badges,s.travelTo,s.linkSide,s.under?.slots?.map(x=>x.mons),s.candy?.run?.mons]));
 }
 // Daily draws depend on shiny ownership, not XP, coins or a snapshot timestamp.
@@ -29,46 +29,60 @@ function friends472(snap,bid,own,offers,options={}){
   const C=G.PCC,rule=C?.BOSSRULE?.daily;
   const valid=m=>m&&Number.isInteger(m.i)&&m.i>0&&Number.isInteger(m.l)&&m.l>0&&
     Number.isInteger(m.r??0)&&(m.r??0)>=0&&(m.r??0)<=5&&Number.isFinite(m.statMult??1)&&(m.statMult??1)>=1;
+  const guest=m=>m?.borrowed||m?.npc||m?.bot||/^(?:f:|rl-f-)/.test(m?.u??m?.uid);
   const uid=m=>typeof m?.u==='string'&&m.u.length>0||Number.isSafeInteger(m?.u);
   if(!snap||!rule||!Number.isInteger(+bid)||bid<=0||!Array.isArray(own)||own.length!==2||
-    !own.every(m=>valid(m)&&!m.borrowed&&!m.npc)||!C.teamLegal(own,rule)||!Array.isArray(offers))return null;
+    !own.every(m=>valid(m)&&!guest(m))||!C.teamLegal(own,rule)||!Array.isArray(offers))return null;
   const seen=new Set(own.map(m=>String(m.u))),pool=[];
   for(const m of offers){
-    if(!valid(m)||!uid(m)||C.isLegend(m.i)||m.borrowed!==true||m.locked||m.npc||seen.has(String(m.u)))continue;
+    if(m?.selected&&(!valid(m)||!Number.isFinite(m.statMult)))return null;
+    if(!valid(m)||!uid(m)||m.l>100||C.isLegend(m.i)||m.borrowed!==true||m.locked||m.npc||seen.has(String(m.u))||
+      m.group&&(!Number.isInteger(m.quota)||m.quota<1||m.quota>3))continue;
     seen.add(String(m.u));
-    if(C.canAdd(own,m,rule))pool.push(m);
+    if(C.canAdd([],m,rule))pool.push(m);
   }
   const bots=[];
-  for(const m of options.npcs||options.npc||[]){
+  for(const raw of options.npcs||options.npc||[]){
+    const m=raw?.bot||/^rl-f-/.test(raw?.uid??raw?.u)?{
+      ...raw,i:raw.i??raw.id,l:raw.l??raw.level,r:raw.r??raw.rank??0,s:raw.s??raw.shiny??false
+    }:raw;
     if(!valid(m)||bots.length===4)break;
     bots.push({...m,npc:true,u:'npc472:'+bots.length});
   }
-  const sh=C.shinyCtx(snap);
-  // Score every offer, then spend the combat replay budget on distinct
-  // counters. Do not make runtime proportional to all four-member subsets.
-  let limited=false;
-  if(pool.length>16){
-    const scores=new Map(pool.map(m=>[m,C.dailyStrength472(m,bid,sh)]));
-    const keys=new Set(),best=[];
-    for(const m of pool.sort((a,b)=>scores.get(b)-scores.get(a))){
-      const key=C.teamKey(m.i,m.s,rule);
-      if(keys.has(key))continue;
-      keys.add(key);best.push(m);
-      if(best.length===16)break;
-    }
-    pool.splice(0,pool.length,...best);limited=true;
+  const sh=C.shinyCtx(snap),values=new Map(),eligible=pool.length;
+  function strength(m){
+    if(!values.has(m))values.set(m,C.dailyStrength472(m,bid,sh));
+    return values.get(m);
   }
+  let reserves=null;
+  function pairFor(pick){
+    if(C.teamLegal(own.concat(pick),rule))return own;
+    if(!options.roster)return null;
+    if(!reserves)reserves=[...new Set(own.concat(options.roster.filter(m=>valid(m)&&uid(m)&&!guest(m)&&!m.locked)))].sort((a,b)=>strength(b)-strength(a));
+    // Replace the incompatible starter, keeping both permanent slots player-owned.
+    for(let i=0;i<reserves.length-1;i++){
+      const a=reserves[i];
+      if(!C.canAdd(pick,a,rule))continue;
+      const left=pick.concat(a);
+      for(let j=i+1;j<reserves.length;j++)if(C.canAdd(left,reserves[j],rule))return [a,reserves[j]];
+    }
+    return null;
+  }
+  const screened=new Set(),order=new Map(pool.map((m,i)=>[m,i]));
+  let limited=false;
   function simulate(row,n){
-    const team=own.concat(row.pick,bots.slice(0,4-row.pick.length));
+    const team=row.pair.concat(row.pick,bots.slice(0,4-row.pick.length));
     const q=C.bossWin(+bid,team,sh,n,{trialSeed:472103,daily472:true});
     if(!q?.trial||q.invalid){limited=true;return null}
+    if(row.pick.length===1)screened.add(row.pick[0]);
     return {...row,q,missing:6-team.length};
   }
-  const cmp=(a,b)=>a.missing-b.missing||b.q.win-a.q.win||b.q.dealt-a.q.dealt||
+  const cmp=(a,b)=>a.missing-b.missing||b.q.win-a.q.win||
+    (a.q.win===1?a.pick.length-b.pick.length:0)||b.q.dealt-a.q.dealt||
     a.q.trial.meanTurns-b.q.trial.meanTurns||a.pick.length-b.pick.length;
-  // Bounded beam, not an optimality proof. Keep partial legal teams even
-  // when the current NPC suffix conflicts with the simulator's team check.
-  let beam=[{pick:[],start:0}],finalists=[];
+  // Every legal loan gets its own seeded trial. Only combinations use a beam.
+  // Keep distinct lenders when their quota can change the next legal choice.
+  let beam=[{pick:[],pair:own,start:0}],finalists=[],nextPool=pool;
   for(let depth=0;depth<=4&&beam.length;depth++){
     const scored=[],unscored=[];
     for(const row of beam){
@@ -78,18 +92,38 @@ function friends472(snap,bid,own,offers,options={}){
     scored.sort(cmp);
     finalists.push(...scored.slice(0,3));
     if(depth===4)break;
+    const heads=scored.slice(0,8).concat(unscored.slice(0,2));
+    if(depth===1&&pool.length>16){
+      const keep=new Set(heads.map(row=>row.pick[0])),keys=new Set();
+      for(const m of [...pool].sort((a,b)=>strength(b)-strength(a))){
+        const key=C.teamKey(m.i,m.s,rule);
+        if(keys.has(key))continue;
+        keys.add(key);keep.add(m);
+        if(keys.size===16)break;
+      }
+      for(const m of pool)if(m.selected)keep.add(m);
+      nextPool=pool.filter(m=>keep.has(m));
+      limited=nextPool.length<pool.length;
+    }
     beam=[];
-    for(const row of scored.slice(0,8).concat(unscored.slice(0,2))){
-      const current=own.concat(row.pick);
-      for(let j=row.start;j<pool.length;j++)if(C.canAdd(current,pool[j],rule)&&
-        (!pool[j].group||row.pick.filter(m=>m.group===pool[j].group).length<pool[j].quota))
-        beam.push({pick:row.pick.concat(pool[j]),start:j+1});
+    const queued=new Set();
+    for(const row of heads){
+      for(const m of nextPool){
+        if(!C.canAdd(row.pick,m,rule)||m.group&&row.pick.filter(x=>x.group===m.group).length>=m.quota)continue;
+        const pick=row.pick.concat(m).sort((a,b)=>order.get(a)-order.get(b));
+        const key=JSON.stringify(pick.map(x=>order.get(x)));
+        if(queued.has(key))continue;
+        queued.add(key);
+        const pair=pairFor(pick);
+        if(pair)beam.push({pick,pair});
+      }
     }
   }
   const best=finalists.map(r=>simulate(r,256)).filter(Boolean).sort(cmp)[0];
   if(!best)return null;
-  return {team:best.pick.map(m=>m.u),npcCount:4-best.pick.length-best.missing,
-    unknown:best.missing,limited,approximate:true,...(!best.missing?{estimate:best.q.win,samples:best.q.samples}:{})};
+  return {team:best.pick.map(m=>m.u),own:best.pair.map(m=>m.u),eligible,checked:screened.size,
+    npcCount:4-best.pick.length-best.missing,unknown:best.missing,limited,approximate:true,
+    ...(!best.missing?{estimate:best.q.win,samples:best.q.samples}:{})};
 }
 function validRows(rows,snap,overview=false){
   const available=snap&&new Map(PCC.raidPool417(snap).map(m=>[String(m.u),m]));
@@ -321,7 +355,7 @@ function paint(host,rows,{name,id,snap,stage,asset,head,title,onSelect,teamHTML}
     if(head)head.textContent=title+' · '+(i+1)+' 档胜率 '+pct(r.base)+(next!==r.base?' → '+pct(next):'');
     const detail=document.createDocumentFragment();
     const hero=add(detail,'div',null,'display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin:4px 0;font-variant-numeric:tabular-nums');
-    add(hero,'b',(i+1)+' 档 · '+(r.useAlt?'首选队':'保留现队'),'color:#e3eefe;font-size:14px');
+    add(hero,'b',(i+1)+' 档 · '+(r.before?.some(m=>m.borrowed)?'自有队':r.useAlt?'首选队':'保留现队'),'color:#e3eefe;font-size:14px');
     add(hero,'strong',pct(r.base),'font-size:24px;line-height:1.2;color:#81ebd4');
     add(hero,'span',r.base.trial.wins+' / 4,000 胜','color:#bfcee5');
     if(r.current&&r.useAlt)add(hero,'span','现队 '+pct(r.current)+'（'+r.current.trial.wins+' 胜）'+(r.base.win===r.current.win?' · 胜率持平':' · '+points(r.base,r.current)),'color:#a2e9de');
@@ -339,7 +373,9 @@ function paint(host,rows,{name,id,snap,stage,asset,head,title,onSelect,teamHTML}
         add(cell,'small',m.l+' 级 · '+m.r+' 阶','color:#b7cbe3');
       }
     }
-    if(r.useAlt&&r.before?.length){
+    if(r.before?.some(m=>m.borrowed)){
+      add(detail,'span','现队含好友借宠，培养方案仅按自有队计算。');
+    }else if(r.useAlt&&r.before?.length){
       const out=r.before.filter(m=>!r.roster.some(n=>n.u===m.u)),into=r.roster.filter(m=>!r.before.some(n=>n.u===m.u));
       if(r.current?.win===r.base.win)add(detail,'span','与现队胜率相同，按伤害和回合选队');
       if(out.length)add(detail,'span','换下 '+out.map(nm).join('、')+'，换上 '+into.map(nm).join('、'));

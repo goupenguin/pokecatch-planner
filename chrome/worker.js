@@ -46,8 +46,14 @@ async function ensure(b,underground=false,boss=false,needStory=true,generation=n
   f.forEach((n,i)=>{if(got[i]!=null)D[n==='ug-ult'?'ugUlt':n]=got[i]});PCC.validateCombat(D);PCJ.setData(D);base=b;loaded=boss?'boss':underground?(needStory?'ug':'ugLite'):'all'}
 onmessage=async e=>{const m=e.data;if(!m)return;
   if(m.t==='cancel'){cancelGen=Math.max(cancelGen,m.gen||0);return}
-  // These candidates live for one open native editor only. Do not merge
-  // them into the owned roster or reuse a result in a later session.
+  if(m.t==='ordinary506'){
+    try{
+      const [w,sp,wx,cap]=await Promise.all(['wild','species','wx','capture'].map(n=>fetchJson((self.__PCP_BASE||'')+'data/'+n+'.json')));
+      postMessage(PCP.ordinaryPlan506(m.snap,w,sp,wx,cap,m.queue,m.options));
+    }catch(_){postMessage({rows:[],why:'预测资料未就绪，请重试'})}
+    return;
+  }
+  // Compare the current editor's loan offers without adding them to the player's box.
   if(m.t==='friends472'){
     try{
       await ensure(m.base,false,true);
@@ -60,9 +66,9 @@ onmessage=async e=>{const m=e.data;if(!m)return;
         const by=new Map(own.map(x=>[String(x.u),x]));
         const pair=ids?.map(u=>by.get(String(u)));
         if(!pair?.every(Boolean))throw Error('缺少自有成员');
-        const friends=PCMega417.friends472(s,bid,pair,offers,{npcs:m.npcs||[]});
+        const friends=PCMega417.friends472(s,bid,pair,offers,{npcs:m.npcs||[],roster:own});
         if(!friends)throw Error('好友状态未确认');
-        result={...friends,team:ids.concat(friends.team)};
+        result={...friends,team:friends.own.concat(friends.team)};
       }else if(m.kind==='league'){
         const data=await fetchJson(m.base+'story.json');
         const gyms=data.chapters.filter(c=>c.league&&c.reg===m.region).flatMap(c=>c.gyms);

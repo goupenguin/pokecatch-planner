@@ -35,7 +35,7 @@ async function run(browser,width,height){
    const over=await box.evaluate(x=>Math.max(document.documentElement.scrollWidth-innerWidth,x.scrollWidth-x.clientWidth,
      ...[...x.querySelectorAll('button,.wild-row,.wild-empty-rec')].map(e=>e.scrollWidth-e.clientWidth)));
    assert(over<=1,'overflow '+over);
-   assert.match(await summary.innerText(),/待确认/);
+   assert.match(await summary.innerText(),/记录不足/);
    await summary.click();
    const report=await page.locator('[data-fold="snipe-book"]').innerText();
    assert.match(report,/转糖/);assert.match(report,/15.9%/);assert.doesNotMatch(report,/遇到未捕获/);

@@ -4,6 +4,9 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|VX502|好友 借宠 合排 选队 联盟 原队 保存 双打 战斗 减算 30 31 32 92|chrome/compute.js chrome/game.js chrome/calc.js chrome/evtworker.js chrome/raid417.js|QA-4.0.77.md tests/loans503.test.cjs tests/friendcache507.ui.cjs tests/friendfix502.ui.cjs tests/saved507.test.cjs tests/league507.test.cjs tests/story504.test.cjs tests/zones504.test.cjs tests/bonus505.test.cjs|
+|VX508|普通狙击 数量 首次收录 手动预约 异色 投球 形态 天气 57 79 81 90|chrome/core.js chrome/game.js chrome/app.js chrome/save-worker.js|QA-4.0.77.md tests/ordinary508.official.cjs tests/ordinary506.test.cjs tests/ordinary506.ui.cjs tests/capture505.official.cjs tests/wildfix502.test.cjs tests/period479.test.cjs|
+|VX503|喂糖 红线 升阶 弹珠 推币 车头 收藏 游戏城 闪烁 15 34 38 41 43 91 93 94|chrome/game.js chrome/app.js chrome/giant.js chrome/push425.js|QA-4.0.77.md tests/feed503.ui.cjs tests/sellqa505.test.cjs tests/pachifps503.py tests/stable503.ui.cjs tests/lead503.ui.cjs tests/pushui502.ui.cjs|
 |VX499|连续领取 化石 异色 召回 晶洞 升档 石板 逐队误差 62 75 76 85|chrome/core.js chrome/compute.js chrome/game.js chrome/save-worker.js|QA-4.0.76.md tests/underground499.official.cjs tests/chain499.test.cjs tests/fossil444.test.cjs tests/rewards444.ui.cjs tests/drops476.test.cjs|
 |VX498|恢复读档 离屏 空转 页签 换号 提醒 读档 跨日 唤醒 13 15 23 63|chrome/game.js|QA-4.0.75.md tests/visible498.test.cjs tests/resume498.test.cjs tests/scheduler492.test.cjs tests/hidden441.test.cjs tests/owner441.ui.cjs tests/power492.test.cjs tests/wake492.test.cjs tests/friends472.ui.cjs tests/wild480.ui.cjs|
 |VX497|推币机 侧洞 落点 纠偏 代币 库存 百分比 胡地 进化石 34 35 69 70 71|chrome/push425.js|QA-4.0.74.md tests/edge497.test.cjs tests/edge491.test.cjs tests/lane475.test.cjs tests/aim427.test.cjs tests/aim474.test.cjs tests/edge491.replay.cjs tests/push474.ui.cjs|

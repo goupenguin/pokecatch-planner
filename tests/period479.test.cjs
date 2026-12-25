@@ -74,7 +74,7 @@ function createHarness() {
     'wildOwnerOk479', 'wildReachable479', 'wildRowForms479', 'wildFormState479', 'wildAnalyzeRows479',
     'wildOwnedRarity479', 'wildRankOwned479', 'wildOwnedBasis479', 'findNextWildGap479', 'wildPeriodEmpty479',
     'wildHighlights', 'wildRow', 'wildRoutes', 'wildResults', 'updateWildResults', 'wildEntryText',
-    'previewFor', 'waitTabs312', 'waitWild311', 'wildPanel'
+    'previewFor', 'waitTabs312', 'waitWild311', 'stopOrdinary506', 'ordinaryPanel506', 'wildPanel'
   ];
   const extracted = fnNames.map(n => extractFn(appSource, n)).join('\n');
 
@@ -111,6 +111,8 @@ function createHarness() {
     const wildSpecialNames = PCP.wildSpecialNames;
     let D = { wild: null, species: { regions: {}, sp: {} }, wx: null, evo: null, capture: {} };
     let SNAP = null, MAINHTML = null;
+    // Exercise the complete raw encounter list here. Capture filtering is checked separately below.
+    let WCATCH505=false,ordinary506=null;
     let WMAP = '', WCH = null, WREG = 'all', WFILT = 'miss', WPERIOD = 0;
     let WQUEUE = { v: 1, updatedAt: 0, items: [] }, WLOCK = null, WLOCK_NOTICE = null, WLOCK_MSG = '', WLOCK_TOAST = '', WCHOICES = [];
     let wildMode = 'all', wildEdit = null, guide105 = false, huntByPeriod = true, huntOpen = true, MSCROLL = false;
@@ -147,6 +149,7 @@ function createHarness() {
         if ('WREG' in st) WREG = st.WREG;
         if ('WFILT' in st) WFILT = st.WFILT;
         if ('WPERIOD' in st) WPERIOD = st.WPERIOD;
+        if ('WCATCH505' in st) WCATCH505=st.WCATCH505;
         if ('WQUEUE' in st) WQUEUE = st.WQUEUE;
         if ('WLOCK' in st) WLOCK = st.WLOCK;
         if ('wildMode' in st) wildMode = st.wildMode;
@@ -673,6 +676,32 @@ function makeIdx(monIds = [], dexIds = monIds) {
   assert.equal(predictLog.length, afterAllDone, 'cached null nextGap must cause 0 extra scans');
 
   api.PCP.predictWildRegions = origPredict;
+  // The actual UI starts with only predicted wins. Raw rows remain available
+  // when the player explicitly opens all encounters.
+  assert.match(appSource,/let WCATCH505=true/);
+  const data505={...synthD,capture:Object.fromEntries(allPoolIds.map(id=>[id,[255,0]]))};
+  let shown=0,excluded=0;
+  for(let n=10;n<40;n++){
+    api.setState({D:data505,SNAP:{...snapAEmpty,wildN:n*2401},WCATCH505:true,WPERIOD:0,WFILT:'all'});
+    const html=api.wildPanel(),list=api.getState().wildView.sourceRows();
+    assert.match(html,/data-wcatch505="hit" aria-pressed="true"/);
+    assert.doesNotMatch(html,/data-catch505="escape"/);
+    assert(list.length);
+    const expect=list.filter(r=>api.PCP.huntCatch(RA,r.id,r.region.next.at,1,255));
+    const shownRows=api.getState().wildView.filtered();
+    assert.deepEqual(shownRows.map(r=>r.id),expect.map(r=>r.id));
+    assert(api.getState().WCHOICES.every(r=>r.requireCatch505));
+    shown+=shownRows.length;excluded+=list.length-shownRows.length;
+    api.setState({WCATCH505:false});
+    const full=api.wildPanel();
+    assert.equal(api.getState().wildView.filtered().length,list.length);
+    if(expect.length<list.length)assert.match(full,/预计会挣脱/);
+  }
+  assert(shown>0&&excluded>0);
+  api.setState({WCATCH505:true,SNAP:{...snapAEmpty,capture505:{on:false}}});
+  const disabled=api.wildPanel();
+  assert.match(disabled,/游戏已关闭捕捉/);assert.equal(api.getState().WCHOICES.length,0);
+  console.log('505 visible, excluded',shown,excluded);
 }
 
 console.log('period479 OK: forms/gone/reachability/owned-rank/no-replace/guards/account-isolation/no-resident-scan all passed');

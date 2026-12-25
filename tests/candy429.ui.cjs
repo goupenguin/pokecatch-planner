@@ -5,7 +5,7 @@ require('./page407.cjs')(async(page,errors)=>{
  const fold='[data-pcp="team-eta-fold"]',q='[data-pcp="candy-green"]';
  await page.evaluate(()=>{
    const s=mock;
-   s.team=[1,2,3];s.buddy={uid:2};s.items={'rare-candy':1};
+   s.candyRare=true;s.team=[1,2,3];s.buddy={uid:2};s.items={'rare-candy':1};
    for(let i=0;i<3;i++)Object.assign(s.mons[i],{id:94,rank:3,level:99,xp:0,shiny:i===2});
    s.travelTo=['johto','hoenn','sinnoh','unova','kalos'];
    const screen=document.createElement('section');screen.className='screen active';screen.id='screen-team';
@@ -13,9 +13,11 @@ require('./page407.cjs')(async(page,errors)=>{
    document.body.prepend(screen);store161();
    window.owner429=PCP.ugOwner(PCP.slim(mock,{}));
    const modal=document.createElement('div');modal.id='modal-root';document.body.append(modal);
+   window.rareClicks429=0;
+   modal.addEventListener('click',e=>{if(e.target.closest('button.dc-candy:has(img[src*="rare-candy"])'))rareClicks429++});
    window.detail429=(i,stock)=>{
      document.querySelector('#team-slots [data-uid="'+i+'"]').click();
-     modal.className='open';modal.innerHTML='<div class="modal mon-modal"><div class="mon-card"><div class="dc-head">'+(i===3?'<span class="shiny-mk">✨</span>':'')+'</div><div class="dc-hero"><img class="art" src="/art/94.png"><span class="rk-n">III</span></div><div class="dc-facts"><span class="lvl">Lv.99</span></div><div class="dc-sec dc-xp"><div class="xpbar"><span>0 / 0</span></div><div class="dc-candies"><button class="dc-candy"><img src="/items/rare-candy.png"><i>'+stock+'</i></button></div></div></div></div>';
+     modal.className='open';modal.innerHTML='<div class="modal mon-modal"><div class="mon-card"><div class="dc-head"><h2>耿鬼</h2>'+(i===3?'<span class="shiny-mk">✨</span>':'')+'</div><div class="dc-hero"><img class="art" src="/art/94.png"><span class="rk-n">III</span></div><div class="dc-facts"><span class="lvl">Lv.99</span></div><div class="dc-sec dc-xp"><div class="xpbar"><span>0 / 11,724,270</span></div><div class="dc-candies">'+['big','xl','m','s'].map(k=>'<button class="dc-candy" disabled><img src="/items/exp-candy-'+k+'.png"><i>0</i></button>').join('')+'<button class="dc-candy"><img src="/items/rare-candy.png"><i>'+stock+'</i></button><button class="dc-candy dc-candy-max">最大</button></div></div></div></div>';
    };
    window.close429=()=>{modal.replaceChildren();modal.className=''};
  });
@@ -30,25 +32,43 @@ require('./page407.cjs')(async(page,errors)=>{
  await page.waitForFunction(q=>document.querySelector(q)?.open&&document.querySelector(q+' [data-pcp="team-eta"] > div'),fold,{timeout:3000});
  assert.equal(await page.locator(fold+' [data-pcp="team-eta"] > div').count(),2);
  await page.evaluate(()=>detail429(3,1));
- const waitText=txt=>page.waitForFunction(([q,t])=>document.querySelector(q)?.textContent.includes(t),[q,txt],{timeout:3900});
- await waitText('神奇糖果×1');
+ const waitText=txt=>page.waitForFunction(([q,t])=>document.querySelector('.dc-head h2 + '+q)?.textContent===t,[q,txt],{timeout:3900});
+ const action=page.locator('.dc-candy-max + [data-pcp=feed503]');
+ const result=async text=>{
+   await action.click({timeout:3000});
+   await page.waitForFunction(t=>document.querySelector('[data-pcp=feed503]')?.textContent===t,text,{timeout:3000});
+ };
+ await waitText('红线 89 级');
+ assert.equal(await action.textContent(),'一键');
  for(const mode of ['yellow','red','yellow']){
    await page.evaluate(mode=>browser.storage.local.set({['pcpCandyMode441-'+owner429]:mode}),mode);
-   await waitText(mode==='yellow'?'已到黄线':'已到红线');
+   await waitText(mode==='yellow'?'黄线 79 级':'红线 89 级');
  }
  await page.evaluate(()=>browser.storage.local.set({['pcpReserve429-other']:1,['pcpCandyMode441-other']:'red'}));
- await waitText('已到黄线');
- await page.waitForTimeout(130);await waitText('神奇糖果×1');
+ await page.waitForTimeout(130);await waitText('黄线 79 级');
+ assert.match((await states())[1],/可喂/);
  await page.evaluate(()=>browser.storage.local.set({['pcpReserve429-'+owner429]:1}));
- await waitText('这只先不喂');
+ await result('暂无');
+ assert.equal(await page.evaluate(()=>rareClicks429),0);
  assert(!(await states()).some(t=>t.includes('可喂')));
  await page.evaluate(()=>browser.storage.local.set({['pcpReserve429-'+owner429]:0}));
- await waitText('神奇糖果×1');
- await waitText('已到黄线');
- await page.evaluate(()=>{document.querySelector('.dc-candy i').textContent='0'});
- await waitText('这只先不喂');
- await page.evaluate(()=>{close429();detail429(1,1)});await waitText('车头');
- await page.evaluate(()=>{close429();detail429(2,1)});await waitText('先不喂');
+ await page.waitForFunction(f=>document.querySelectorAll(f+' summary b')[1]?.textContent.includes('可喂'),fold,{timeout:3000});
+ assert.match((await states())[1],/可喂/);
+ // No save receipt in this fixture. One native click must stop without retrying.
+ await result('重试');
+ assert.equal(await page.evaluate(()=>rareClicks429),1);
+ await page.evaluate(()=>{close429();detail429(3,0)});
+ await waitText('黄线 79 级');
+ await result('重试');
+ assert.equal(await page.evaluate(()=>rareClicks429),1);
+ await waitText('黄线 79 级');
+ for(const i of [1,2]){
+   await page.evaluate(i=>{close429();detail429(i,1)},i);
+   await waitText('黄线 79 级');
+   assert.equal(await page.locator('#team-slots [data-uid="1"][data-pcp-native-eta]').count(),0);
+   assert.doesNotMatch((await states())[0],/可喂/);
+   assert.equal(await page.evaluate(()=>rareClicks429),1);
+ }
  await page.evaluate(()=>{close429();document.querySelector('#team-slots').replaceWith(document.querySelector('#team-slots').cloneNode(true))});
  await page.waitForTimeout(330);
  assert.equal(await page.locator(fold).count(),1);

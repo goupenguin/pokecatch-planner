@@ -28,7 +28,7 @@ let loadedData,retryDataAt=0;const dataReady=()=>Date.now()<retryDataAt?null:loa
   if(!live||!wild||!sp||!wx||!xp){loadedData=null;retryDataAt=Date.now()+15000}
   wildReady=false;lvKey=null;
 });
-  function phaseNow(){return PCP.wildPhaseAt()}
+  function phaseNow(unlocked){return PCP.wildPhaseAt(Date.now(),unlocked)}
   function shinyBuff(S){return PCP.wildShinyBuff(S)}
   function wildNOf(S){return S.wildN!=null&&Number.isFinite(+S.wildN)?Math.max(0,Math.floor(+S.wildN)):Math.max(0,Math.floor(+((S.stats&&S.stats.battles)||0)))}
   function regionCaughtDone(S,reg){
@@ -49,7 +49,8 @@ let loadedData,retryDataAt=0;const dataReady=()=>Date.now()<retryDataAt?null:loa
     here466={dex,rows};
     return rows;
   }
-  function wildPredict(S0,done){if(!WILD||!self.__pcpSP?.regions||!S0||!self.PCP)return null;const S=PCP.unpack?PCP.unpack(S0):S0;if(PCP.setWildMeta)PCP.setWildMeta(WILD,S.adv?.gifts||{});const weatherNow=(ci,nm)=>PCP.wildSky(ci,nm,false,Date.now(),S.roam,self.__pcpWX);const tr=S.trainer;if(!tr)return null;
+  function wildPredict(S0,done){if(!WILD||!self.__pcpSP?.regions||!S0||!self.PCP)return null;const S=PCP.unpack?PCP.unpack(S0):S0;if(PCP.setWildMeta)PCP.setWildMeta(WILD,S.adv?.gifts||{});const skyState=PCP.wildRoamSlim?PCP.wildRoamSlim(S.roam,S.adv):S.roam,pattern=PCP.patternZone508?.(S);
+    const weatherNow=(ci,nm)=>PCP.wildSky(ci,nm,false,Date.now(),skyState,self.__pcpWX);const tr=S.trainer;if(!tr)return null;
     const R=PCP.mkRoll(WILD.key||(LIVE&&LIVE.key),tr.since,tr.id);if(!R)return null;
     if(PCP.setWildBuff){
       const now=Date.now(),b=S.buffs||{};
@@ -65,11 +66,11 @@ let loadedData,retryDataAt=0;const dataReady=()=>Date.now()<retryDataAt?null:loa
     const A=S.adv||{},node=+A.node||0,rawNodes=Array.isArray(A.nodes)?A.nodes:[];
     const start=node+(A.battle?1:0);
     const route=PCP.wildRouteAt(C,rawNodes,node)||C.routes[0];if(!route)return null;
-    const ph=phaseNow(),wx=route.indoor?null:weatherNow(C.i,route.nm);
+    const ph=phaseNow(A.unlocked),wx=route.indoor?null:weatherNow(C.i,route.nm);
     // 源码 Ve：SHINY_RATE × (该地区图鉴全捉到 ? 2 : 1)，再 × buffMult("shiny")
     const base=+(WILD.shinyRate||(LIVE&&LIVE.k&&LIVE.k.SHINY_RATE)||1/2048);done??=regionCaughtDone(S,C.reg);const rate=PCP.wildRate(base,done,shinyBuff(S));
     const n0=wildNOf(S);const next=PCP.predictWildShiny(R,n0,rate);
-    const up=PCP.upcomingWildNodes(R,n0,rawNodes,start,C,ph,r=>weatherNow(C.i,r.nm),rate,24,WILD);
+    const up=PCP.upcomingWildNodes(R,n0,rawNodes,start,C,ph,r=>weatherNow(C.i,r.nm),rate,24,WILD,pattern);
     // P-12：先数剩余野生格数量，next.left<=up.length 直接 O(1) 复用，超出剩余格数直接 null，不再整章重算 next.left 格，且删除无用的死代码 maps 循环
     let curSp=null;
     if(next){
@@ -81,7 +82,7 @@ let loadedData,retryDataAt=0;const dataReady=()=>Date.now()<retryDataAt?null:loa
         for(let i=start;i<rawNodes.length;i++){
           const nd=rawNodes[i];
           if(nd?.type!=='wild'||nd.roamer||--remaining)continue;
-          const one=PCP.upcomingWildNodes(R,next.at,rawNodes,i,C,ph,r=>weatherNow(C.i,r.nm),rate,1,WILD)[0];
+          const one=PCP.upcomingWildNodes(R,next.at,rawNodes,i,C,ph,r=>weatherNow(C.i,r.nm),rate,1,WILD,pattern)[0];
           if(one)curSp={...one,step:next.left};
           break;
         }
@@ -238,15 +239,15 @@ function favorites175(rows){
 // byte format for both signatures, including the non-worker comparison path.
 function signatureJSON175(obj,snap,worker){
   if(!worker||!snap.dexHere||!Array.isArray(snap.dexCaught))return JSON.stringify(obj);
-  const {dexShiny,dexCaught,dexLost,dexHere}=snap;
+  const {dexShiny,dexCaught,dexLost,dexHere,dexNormal}=snap;
   const d=dexJSON175;
-  if(!d||d.dexShiny!==dexShiny||d.dexCaught!==dexCaught||d.dexLost!==dexLost||d.dexHere!==dexHere)
-    dexJSON175={dexShiny,dexCaught,dexLost,dexHere,text:JSON.stringify({dexShiny,dexCaught,dexLost,dexHere}).slice(1,-1)};
+  if(!d||d.dexShiny!==dexShiny||d.dexCaught!==dexCaught||d.dexLost!==dexLost||d.dexHere!==dexHere||d.dexNormal!==dexNormal)
+    dexJSON175={dexShiny,dexCaught,dexLost,dexHere,dexNormal,text:JSON.stringify({dexShiny,dexCaught,dexLost,dexHere,dexNormal}).slice(1,-1)};
   const encoded=JSON.stringify(obj),i=encoded.indexOf('"dexShiny":null,');
   if(i<0||i!==encoded.lastIndexOf('"dexShiny":null,')){
     const full={};
     for(const k of Object.keys(obj)){
-      if(k==='dexShiny')Object.assign(full,{dexShiny,dexCaught,dexLost,dexHere});
+      if(k==='dexShiny')Object.assign(full,{dexShiny,dexCaught,dexLost,dexHere,dexNormal});
       else full[k]=obj[k];
     }
     return JSON.stringify(full);
@@ -294,13 +295,13 @@ function fingerprints110(snap,quiet=false,worker174=false){
   }
   if(worker174)rosterHash174={mons,a,b,c,d};
   const all={};for(const k in snap)if(k!=='mons'&&k!=='readAt'&&k!=='savedAt435'&&k!=='src'&&k!=='_sig'&&k!=='_calcSig')all[k]=snap[k];
-  const skip=new Set(['mons','readAt','savedAt435','src','_sig','_calcSig','money','battles','lastTick','pace','rst','wildN','items','buffs','eggs','eggLaid','eggProgress','eggTick','legTries','tradeDeadlines214']);
+  const skip=new Set(['mons','readAt','savedAt435','src','_sig','_calcSig','money','battles','lastTick','pace','rst','wildN','capture505','items','buffs','eggs','eggLaid','eggProgress','eggTick','legTries','tradeDeadlines214']);
   const rest={};for(const k in snap)if(!skip.has(k))rest[k]=snap[k];
   if(snap.story)rest.story={u:snap.story.unlocked,b:(snap.story.badges||[]).length,p:(snap.story.paid||[]).length,g:snap.story.gymLeader,a:snap.story.activity};
   if(worker174&&snap.dexHere&&Array.isArray(snap.dexCaught)){
     for(const v of [all,rest]){
       v.dexShiny=null;
-      delete v.dexCaught;delete v.dexLost;delete v.dexHere;
+      delete v.dexCaught;delete v.dexLost;delete v.dexHere;delete v.dexNormal;
     }
   }
   return [(a>>>0).toString(36)+'.'+(b>>>0).toString(36)+'|'+signatureJSON175(all,snap,worker174),
@@ -339,7 +340,7 @@ function wildSubKey(unpacked,hour,buff,done){
   const dex=unpacked.dex||{};
   const caughtHere=dexK&&region?caught466(dex,region):'';
   const routeKey=nodes.slice(nd).filter(node=>node?.type==='wild'&&!node.roamer).map(node=>node.name).join(',');
-  return [routeKey,caughtHere,JSON.stringify(PCP.wildGifts(A.gifts)),tr.since??'',tr.id??'',ch,nd,A.battle?1:0,nodes.length,nodes[nd]&&nodes[nd].name||'',wildNOf(unpacked),hour,buff,rareK,dexK,unpacked.link&&unpacked.link.side||'',roamW||'',done,b.dex?.side,b.rare?.side].join('|');
+  return [routeKey,caughtHere,A.unlocked,A.badges?.includes?.('Maître Kalos'),PCP.patternZone508?.(unpacked),JSON.stringify(PCP.wildGifts(A.gifts)),tr.since??'',tr.id??'',ch,nd,A.battle?1:0,nodes.length,nodes[nd]&&nodes[nd].name||'',wildNOf(unpacked),hour,buff,rareK,dexK,unpacked.link&&unpacked.link.side||'',roamW||'',done,b.dex?.side,b.rare?.side].join('|');
 }
 function cachedWild(save){
   const unpacked=decodedSave(save),hour=Math.floor(Date.now()/3600000),buff=shinyBuff(unpacked);
@@ -374,15 +375,16 @@ function sameSmall466(a,b){
   return equal(a,b,8);
 }
 function sameIds(a,b){
-  if(a.length!==b.length)return false;
+  if(a===b)return true;
+  if(!a||!b||a.length!==b.length)return false;
   for(let i=0;i<a.length;i++)if(a[i]!==b[i])return false;
   return true;
 }
 function sameCollection(s,b){
-  if(!b||s.mons.length!==b.mons.length||!sameIds(s.dexCaught,b.dexCaught)||!sameIds(s.dexLost,b.dexLost))return false;
+  if(!b||s.mons.length!==b.mons.length||!sameIds(s.dexCaught,b.dexCaught)||!sameIds(s.dexLost,b.dexLost)||!sameIds(s.dexNormal,b.dexNormal))return false;
   for(let i=0;i<s.mons.length;i++){
     const a=s.mons[i],m=b.mons[i];
-    if(a.i!==m.i||a.s!==m.s||a.wk!==m.wk||a.o!==m.o)return false;
+    if(a.i!==m.i||a.s!==m.s||a.wk!==m.wk||a.normalWk!==m.normalWk||a.o!==m.o)return false;
   }
   const keys=Object.keys(s.dexHere);
   if(keys.length!==Object.keys(b.dexHere).length)return false;
@@ -452,9 +454,9 @@ self.onmessage=async event=>{
         emptyOrSame(prev.under?.slots,state.under?.slots)&&emptyOrSame(prev.pension?.mons,state.pension?.mons)&&prev.trainer?.id===state.trainer?.id&&prev.trainer?.since===state.trainer?.since;
       const snapshot=identical?{...lastLockSnapshot,readAt:Date.now()}:PCP.lockSnapshot(state,stable?lastLockSnapshot:null);
       lastLockSource=state;lastLockSnapshot=snapshot;slimSource174=rosterHash174=null;
-      const {mons,dexCaught,dexLost,dexHere,...live}=snapshot;
+      const {mons,dexCaught,dexLost,dexHere,dexNormal,...live}=snapshot;
       const reuse=lockBase&&m.lockAck===lockBase.id&&(identical||stable&&lockBase.mons===snapshot.mons||sameCollection(snapshot,lockBase));
-      if(!reuse)lockBase=m.id>0?{id:m.id,mons,dexCaught,dexLost,dexHere}:null;
+      if(!reuse)lockBase=m.id>0?{id:m.id,mons,dexCaught,dexLost,dexHere,dexNormal}:null;
       // Boss counters only. Lock-only mode never unpacks the box or plans a team.
       const z=state.adv?.zone,b=state.adv?.battle;
       let counters;

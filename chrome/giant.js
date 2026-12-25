@@ -17,7 +17,34 @@ function measure(log,uid,chapter,team,C,now=Date.now()){
  }
  return {ok:ms>=30*60000&&pairs>=2,rate:ms?xp*3600000/ms:0,minutes:ms/60000,pairs,cycleSeconds:runs?cycleMs/runs/1000:null,runs};
 }
-G.PCGIANT={measure};
+// One fixed simulation table for the planner and the native one-tap lead.
+const carryResults=[[64602,7404685,7374604,160,160,33,84,132,336,0,0,122,307],[72571,7303336,7297915,159,158,34,83,136,332,0,0,131,316],[643,7242445,7247600,160,160,33,84,132,336,0,0,120,306],[72141,7217152,7161779,159,155,32,83,128,332,0,0,124,325],[71271,7216746,7215099,159,157,31,82,124,328,0,0,115,310],[409,7182531,7204221,157,157,33,82,132,328,0,0,121,309],[484,7153752,7114197,159,159,33,84,132,336,0,0,120,308],[483,7146618,7097843,160,160,33,83,132,332,0,0,124,306],[74451,7144879,7127493,159,156,32,83,128,332,0,0,117,307],[64601,7097750,7097696,160,159,34,83,136,332,0,0,122,309],[70062,7091740,7080154,158,157,33,82,132,328,0,0,127,308],[384,7057020,7064300,155,157,32,82,128,328,0,0,125,301],[717,6997931,7016845,158,158,31,82,124,328,0,0,116,307],[146,6941355,6919918,158,158,31,79,124,316,0,0,129,306],[250,6931299,6962635,160,160,32,82,128,328,0,0,119,311],[71421,6918997,6917536,159,159,31,80,124,320,0,0,114,298],[72001,6838198,6767978,132,123,32,82,128,328,0,0,118,292],[500,6817265,6749806,159,156,34,85,136,339,0,0,129,332],[644,6804979,6853011,159,160,32,81,128,324,0,0,121,319],[73731,6773433,6815824,149,150,32,81,128,324,0,0,123,311],[720,6771905,6759410,149,149,31,81,124,324,0,0,120,306],[639,6722502,6702057,158,155,33,84,131,333,0,0,122,325],[373,6597437,6587943,153,152,32,80,128,320,0,0,130,316]];
+const carryOrders=[1,2].map(k=>carryResults.slice().sort((a,b)=>b[k]-a[k]));
+function carry503(s,fruit=false){
+  if(!Array.isArray(s?.mons)||![5,6].includes(s.team?.length)||s.story?.unlocked<83||
+     !Number.isInteger(s.story?.unlocked)||new Set(s.team.map(String)).size!==s.team.length)return null;
+  const busy=new Set([...(s.under?.slots||[]).flatMap(x=>x.mons||[]),...(s.candy?.run?.mons||[]),...(s.zoneTeam218||[])].map(String));
+  const held=new Set(G.PCP.raidGuard106(s,G.PCP.ugDate()).held);
+  const by=new Map(),options=new Map(),passengers=s.team.slice(-5).map(String),fixed=new Set(passengers);
+  for(const m of G.PCC.storyRoster(s,true).pool){
+    const id=String(m.u);
+    if(m.w!=='box'||busy.has(id)||m.borrowed||id.startsWith('f:'))continue;
+    if(fixed.has(id)){by.set(id,m);continue}
+    if(m.l!==100||m.r!==5||!m.s||held.has(id)||m.protected)continue;
+    const old=options.get(m.i);
+    if(!old||String(s.team[0])===id||String(old.u)!==String(s.team[0])&&m.fav&&!old.fav)options.set(m.i,m);
+  }
+  if(by.size!==5)return null;
+  const five=passengers.map(id=>by.get(id));
+  const order=carryOrders[fruit?1:0];
+  for(let i=0;i<order.length;i++){
+    const m=options.get(order[i][0]);
+    if(!m||!G.PCC.canAdd(five,m,G.PCC.BOSSRULE.plain)||!G.PCC.teamLegal(five,G.PCC.BOSSRULE.plain))continue;
+    return {team:[m,...five],index:i+1,rate:order[i][fruit?2:1],carry:m.i,leadUid:m.u};
+  }
+  return null;
+}
+G.PCGIANT={measure,carryResults,carry503};
 })(typeof window!=="undefined"?window:globalThis);
 window.PCGIANT.fingerprint=function fingerprint(snapshot,count){
   const stable=v=>Array.isArray(v)?'['+v.map(stable).join(',')+']':v&&typeof v==='object'?'{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+stable(v[k])).join(',')+'}':JSON.stringify(v===undefined?null:v);

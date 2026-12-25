@@ -39,12 +39,13 @@ function casinoStyle438(el){
 [data-game425=push] [data-sky426],[data-game425=push] [data-note425]{font-size:12px;line-height:18px;min-height:18px;white-space:nowrap;overflow-x:auto;scrollbar-width:none}
 [data-game425=push] [data-sky426]{color:#ffe497!important;cursor:pointer}
 }
-[data-budget474]{display:grid;grid-template-columns:repeat(4,minmax(36px,1fr));gap:2px;flex:3 1 auto;min-width:150px}
+[data-budget474]{display:grid;grid-template-columns:auto repeat(4,minmax(36px,1fr));gap:2px;flex:3 1 auto;min-width:178px}
+[data-budget474]::before{content:"库存";align-self:center;color:#cbdefb;font:600 12px system-ui}
 [data-budget474][hidden]{display:none}
 [data-budget474] button{background:#151d36;color:#dce6fd;border:1px solid #485575;border-radius:8px;min-width:36px!important;cursor:pointer}
 [data-budget474] button[aria-pressed=true]{background:#174b47;border-color:#55e1ba;color:#beffef;box-shadow:inset 0 0 0 1px #55e1ba40}
 [data-budget474] button:disabled{opacity:.42;cursor:default}
-[data-push425] [data-go425]{min-width:42px!important;white-space:normal!important;overflow-wrap:anywhere;line-height:1.15!important}
+[data-push425] [data-go425]{min-width:86px!important;line-height:1.15!important}
 [data-push425] [data-pcp-cs-toggle]{min-width:38px!important}
 [data-push425] [data-line474] select{min-width:0}
 @media(min-width:621px) and (max-height:900px){
@@ -531,7 +532,15 @@ PCP.aimClock427=aimClock427;
 // coin on the first render frame at least 760 ms later. This deadline
 // survives pause, stop, a fresh budget and remounts of the same page.
 const flightMs436=760;
-let landAt436=0,aimChoice440=null;
+let landAt436=0,aimChoice440=null,budgetChoice502=null;
+function pushBudget502(owner,coins){
+  const pct=budgetChoice502?.owner===owner?budgetChoice502.pct:10;
+  return {pct,count:quota502(coins,pct)};
+}
+function quota502(coins,pct){
+  return Number.isSafeInteger(coins)&&coins>0?Math.floor(coins*pct/(100*price)):0;
+}
+PCP.pushBudget502=pushBudget502;
 function flight436(){landAt436=performance.now()+flightMs436}
 function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
   const sum=screen.querySelector('#cs-sum'),machine=screen.querySelector('.cs-push');
@@ -552,20 +561,21 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
   el.innerHTML='<input data-count425 type="hidden">'+
     '<div data-budget474 role="group" aria-label="按当前代币余额选择预算">'+
     [10,25,50,100].map(p=>'<button type="button" data-pct474="'+p+'"'+(p===100?' data-all425':'')+'>'+ (p===100?'全部':p+'%')+'</button>').join('')+
-    '</div><button type="button" class="btn gold" data-go425>开始</button><button type="button" class="btn red" data-stop425>停止</button>'+
+    '</div><button type="button" class="btn gold" data-go425>一键自动推币</button><button type="button" class="btn red" data-stop425>停止</button>'+
     '<div data-note425 role="status" style="width:100%;line-height:1.45;color:#b6defb"></div>';
   for(const b of el.querySelectorAll('button'))b.style.cssText='flex:1;white-space:nowrap;min-width:0;min-height:40px;padding:4px 5px;font:600 13px system-ui';
   box.prepend(el);
   const q=k=>el.querySelector('[data-'+k+'425]'),input=q('count'),go=q('go'),stop=q('stop'),note=q('note');
   // Keep the native controls in reach above the mobile navigation bar.
   // The game fits its own canvas on resize. Never scale the touch surface.
-  if(forecast?.toggle)note.before(forecast.toggle);
+  if(forecast?.toggle&&!forecast.aim)note.before(forecast.toggle);
   if(forecast?.aim){
     const mode=document.createElement('div');mode.dataset.line474='';
     const select=forecast.aim,label=select.closest('label');
     for(const opt of select.options)opt.textContent=opt.textContent.split(' · ')[0];
     select.options[2].textContent='中间三点';
     note.before(mode);mode.append(select,note);label?.remove();
+    if(forecast.toggle)mode.append(forecast.toggle);
   }
   casinoStyle438(el);
   let run=null,settled=null,timer=null,frame436=0,message='',amount=total(),quit=false,own=false,blocked=false;
@@ -582,13 +592,15 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
     return ledger={coins:amount,played:p.played,paid:p.paid,won:p.won};
   }
   const budgets=el.querySelector('[data-budget474]'),choices=[...budgets.children];
-  const quota=p=>Math.floor((amount||0)*p/(100*price));
-  let selected=10,shownCap=-1;
+  const quota=p=>quota502(amount,p);
+  if(budgetChoice502?.owner!==owner)budgetChoice502=null;
+  let selected=pushBudget502(owner,amount).pct,shownCap=-1;
   input.value=String(quota(selected));
   budgets.onclick=e=>{
     const b=e.target.closest('[data-pct474]');
     if(!b||b.disabled||run||!valid()||amount!==total())return;
     settled=null;message='';selected=+b.dataset.pct474;
+    budgetChoice502={owner,pct:selected};
     input.value=String(quota(selected));shownCap=-1;view();
   };
   function valid(){
@@ -613,12 +625,12 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
         if(b.title!==label){b.title=label;b.setAttribute('aria-label',label)}
       }
     }
-    const label=!r?(settled&&selected&&n?'再投'+(n<10000?' '+n+' 枚':''):'开始'):r.halt?'待结算':r.done===r.limit?'等待中':r.pause?'继续':'暂停';
+    const label=!r?'一键自动推币':r.halt?'待结算':r.done===r.limit?'等待中':r.pause?'继续':'暂停';
     if(go.textContent!==label)go.textContent=label;
     display425(go,'title',!r&&n?'本轮最多 '+n+' 枚 · '+n*price+' 代币':label);
     display425(go,'disabled',r?!!(r.halt||r.done===r.limit||r.pause&&r.wait):!manualReady||!!forecast?.blocked?.()||!n||n>cap);
     const txt=blocked?'扣款未确认，请重新进入推币机':r?line(r,r.halt|| (r.pause?'已暂停':r.phase||'')):
-      (settled&&selected&&n>=10000?'下轮 '+n.toLocaleString('zh-CN')+' 枚 · '+message:message)||(!manualReady?'请先关掉原生自动':amount===null?'正在读余额':!cap?'每枚要 10 代币':!n?'请选择预算':n>cap?'最多投 '+cap+' 枚':n.toLocaleString('zh-CN')+' 枚 · '+(n*price).toLocaleString('zh-CN')+' 代币');
+      (settled&&selected&&n?'下轮 '+n.toLocaleString('zh-CN')+' 枚 · '+message:message)||(!manualReady?'请先关掉原生自动':amount===null?'正在读余额':!cap?'每枚要 10 代币':!n?'请选择预算':n>cap?'最多投 '+cap+' 枚':n.toLocaleString('zh-CN')+' 枚 · '+(n*price).toLocaleString('zh-CN')+' 代币');
     if(note.textContent!==txt)note.textContent=txt;
   }
   function line(r,prefix){
@@ -896,7 +908,8 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
     if(!valid()||run)return;
     if(mode==='strategy'){forecast?.settings?.();return}
     if(mode!=='auto'||!Number.isSafeInteger(budget)||budget<1||budget>credit())return;
-    selected=0;shownCap=-1;input.value=String(budget);view();start();
+    if(!selected||budget!==quota(selected)||budget!==number(input.value))return;
+    view();start();
   },update(){
     reconcile474();
     if(run)checkReceipt475();
