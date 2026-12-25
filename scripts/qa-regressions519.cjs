@@ -16,6 +16,9 @@ const groups=[
   ['boss518.test.cjs',Array.from({length:6},(_,i)=>'PASS '+(i+1)+'/6 ')],
   ['wild518.test.cjs',Array.from({length:5},(_,i)=>'PASS '+(i+1)+'/5 ')],
   ['period479.test.cjs',['period479 OK']],
+  ['outcomes520.test.cjs',['PASS worker to tracker','PASS egg, NPC','PASS wild and underground evidence']],
+  ...['chromium','firefox'].map(browser=>['outcomes520.ui.cjs '+browser,[
+    'PASS '+browser+' observed egg and NPC','PASS '+browser+' receipt panel 320','PASS '+browser+' receipt panel 820']]),
   ['budget519.test.cjs',['PASS 710 live reserves']],
   ['idle518.test.cjs',['PASS 240 unchanged','PASS 8 capture settings']],
   ['nursery518.official.cjs',['PASS public 0.6.32']],

@@ -780,5 +780,14 @@ function nursery422(s,table){
   }
   return {pen,rows};
 }
-PCP.pichu={eggServerOn,nursery422,eggAdvice300,markNativeSlots208,futureEggs207,pensionParents207,timeline183,eggTable166,owned,plan,planner,mount,updateCountdown};
+// A resolved egg is evidence, never a new prediction.
+function eggForecast520(s,key){
+  if(!s||s.lockOnly||eggServerOn(s)||!s.eggs?.length)return [];
+  const seq=getSequence166(s,key);
+  if(!seq)return [];
+  return s.eggs.filter(e=>Number.isSafeInteger(e.k)&&e.k>=0&&Number.isInteger(e.id)&&e.id>0&&
+    !e.known&&!e.shiny).map(e=>({k:e.k,id:e.id,laid:e.laidAt||0,boost:!!e.bx,
+    parent:e.sp?(+e.sp===2?2:1):0,expect:slotResult207(e,seq)}));
+}
+PCP.pichu={eggForecast520,eggServerOn,nursery422,eggAdvice300,markNativeSlots208,futureEggs207,pensionParents207,timeline183,eggTable166,owned,plan,planner,mount,updateCountdown};
 })(PCP);

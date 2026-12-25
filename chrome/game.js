@@ -2065,6 +2065,19 @@ loadDataOnce('wild').then(data=>{
     try{return eggSource422(PCP.slim(JSON.parse(raw),{}))}catch{return saveSnapshot}
   });
   window.addEventListener('pcp-save-ready',refresh);
+  const api=globalThis.browser||globalThis.chrome;
+  if(PCP.outcomes520&&api?.storage?.local){
+    const record=PCP.outcomes520.createTracker({
+      read:PCP.outcomes520.getLocal,
+      write:values=>api.storage.local.set(values),
+      alive:()=>!dead()&&!paused&&!pureAFK&&!tabOwner.blocked
+    });
+    const observe=()=>{
+      if(saveApplied===saveSequence&&saveSnapshot&&saveObject)record(saveSnapshot,saveObject,data.key);
+    };
+    onWin('pcp-save-ready',observe);
+    observe();
+  }
 }).catch(error=>console.warn('[PC规划器] 培育屋倒计时',error));
 function read(why){if(paused)return null;publishPending=true;const changed=offerSave(why,false);if(!changed&&saveApplied===saveSequence){publishPending=false;publishSnapshot(true);return saveSnapshot}return null}
 
