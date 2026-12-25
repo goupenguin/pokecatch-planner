@@ -322,6 +322,9 @@
         rank: rk,
         s: !!(monObj.shiny || monObj.s) ? 1 : 0,
         shiny: !!(monObj.shiny || monObj.s),
+        ...((monObj.shiny || monObj.s) && Number.isFinite(+monObj.sb) && +monObj.sb >= 0
+          ? { sb: Math.min(20, Math.floor(+monObj.sb)) }
+          : {}),
         taste: monObj.taste || null,
         b: Array.isArray(monObj.ban) ? monObj.ban.slice() : (Array.isArray(monObj.b) ? monObj.b.slice() : null),
         w: awayUnder ? 'under' : 'friend',

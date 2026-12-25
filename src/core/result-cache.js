@@ -50,7 +50,7 @@
     const rows = [];
     for (const m of snap?.borrowedMons || []) {
       if (!m) continue;
-      rows.push(`${m.u}:${m.i}:${m.l}:${m.r || 0}:${m.s ? 1 : 0}:${m.friendshipLevel}:${m.unlocked ? 1 : 0}:${tasteToken(m.taste)}`);
+      rows.push(`${m.u}:${m.i}:${m.l}:${m.r || 0}:${m.s ? 1 : 0}:${m.sb ?? ""}:${m.friendshipLevel}:${m.unlocked ? 1 : 0}:${tasteToken(m.taste)}`);
     }
     rows.sort();
     return RNG.hash64(rows.join(';'));

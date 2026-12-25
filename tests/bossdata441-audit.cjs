@@ -31,6 +31,8 @@ module.exports=function audit(game,zones,source){
     assert.equal(!!z.rm,row.startsWith('{roam:!0'));
     assert.equal(!!z.wb,row.includes('wb:!0'));
     assert.equal(z.w,row.match(/weather:"([^"]+)"/)?.[1],'weather '+id);
+    const wdRaw=row.match(/weatherDamage:(\{[^}]+\})/)?.[1];
+    assert.deepEqual(z.wd,wdRaw?JSON.parse(wdRaw.replace(/([{,])(\w+):/g,'$1"$2":').replace(/([:,])\./g,'$10.')):undefined,'weatherDamage '+id);
     assert.equal(z.b,row.match(/burst:"([^"]+)"/)?.[1],'burst '+id);
     assert.doesNotMatch(row,/\belite:\{/,'check elite overrides '+id);
     for(const [,form,hp,power] of row.matchAll(/(\d{5}):\{hp:([\d.]+),power:([\d.]+)\}/g))verify(form,hp,power,id);
@@ -65,7 +67,7 @@ module.exports=function audit(game,zones,source){
   assert.equal(count,71);
   assert.deepEqual(Object.values(numbers(field(config,/HURT:(\{.+?\})/))),JSON.parse(field(source,/ENG_EL_HURT=(\[.+?\])/)).slice(1));
   assert.deepEqual(Object.values(numbers(field(config,/RESIST:(\{.+?\})/))),JSON.parse(field(source,/ENG_EL_RES=(\[.+?\])/)).slice(1));
-  assert.equal(Object.keys(elite).length,69);
+  assert.equal(Object.keys(elite).length,70);
   assert.equal(Object.keys(chroma).length,56);
   const daily=numbers(field(game,/BOSS:\{HP:3\.3,POWER:\.7,BST_REF:500,HP_EXP:1\.8,POWER_EXP:1,ADJ:(\{.+?\})/));
   assert.deepEqual(daily,JSON.parse(field(source,/const ENG_RADJ=(.+?);/)));
