@@ -30,7 +30,17 @@ const DOW={Sun:0,Mon:1,Tue:2,Wed:3,Thu:4,Fri:5,Sat:6};
 // 蛋的种类名：e.id 是种类编号，用 species.json 的名字；解不出来就不写括号，绝不显示裸编号
 function eggName(id,data){const sp=data&&data.species&&data.species.sp;const n=sp&&sp[String(id)]&&sp[String(id)].n;return (typeof n==='string'&&n&&!/^#?\d+$/.test(n))?n:null}
 function eggBody(e,data,t){const n=eggName(e.id,data);return n?`培育屋里的${n}蛋${e.shiny?'（异色）':''}孵化时间到了，${HM(t)}。`:`培育屋里有一个${e.shiny?'异色':''}蛋孵化时间到了，${HM(t)}。`}
-function parisAt(ts){const o={};for(const p of fm().formatToParts(new Date(ts)))o[p.type]=p.value;return {dow:DOW[o.weekday],h:+o.hour,m:+o.minute}}
+const PARIS_MIN557=new Map();
+function parisAt(ts){
+  const bucket=Math.floor(ts/60000);
+  let v=PARIS_MIN557.get(bucket);
+  if(v!==undefined)return v;
+  const o={};for(const p of fm().formatToParts(new Date(ts)))o[p.type]=p.value;
+  v={dow:DOW[o.weekday],h:+o.hour,m:+o.minute};
+  if(PARIS_MIN557.size>2048)PARIS_MIN557.clear();
+  PARIS_MIN557.set(bucket,v);
+  return v;
+}
 // 0.2.9.6 省电：同一个目标时刻在到点之前答案不变，记住它，不再每 20 秒做几百次时区换算
 // 北京时间字符串换成时刻：同一个字符串只换算一次
 const PARC=new Map();const PAR=x=>{let v=PARC.get(x);if(v===undefined){v=new Date(String(x).replace(' ','T')+':00+08:00').getTime();if(PARC.size>5000)PARC.clear();PARC.set(x,v)}return v};

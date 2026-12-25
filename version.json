@@ -1,11 +1,10 @@
 {
-  "version": "4.0.85",
-  "summary": "修复战斗中详情页一键喂糖经验未同步与动态补糖；原生冒险页与闪光狙击新增4摇投球门槛原理、星桃果到期跳号、等天气与死号预约提醒。",
-  "sha256": "db61c3ff2da52271b8432e2871c8925f40c4b66edb94511deba8f5cdcfa523e9",
-  "firefoxSha256": "17ec26503d330a79b719dfe5528cb95a7d095637578fbc9884d234d10239f756",
-  "userscriptSha256": "b6c3a695a12c65ff22a671881978e925362f04e10ec2e3991b8e1a26d7996902",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/a3af8957aaf4e27a0c813ee391801f7a4259122d/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/a3af8957aaf4e27a0c813ee391801f7a4259122d/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/a3af8957aaf4e27a0c813ee391801f7a4259122d/pcplanner.user.js",
-  "revision": "a3af8957aaf4e27a0c813ee391801f7a4259122d"
+  "version": "4.0.86",
+  "summary": "三页排版与悬浮条减负、全体开放形态培养初筛、主动重算及毒瓦斯55%对齐",
+  "sha256": "169ef45759938d1fdb486db9c188142757f02ea3e93e89dffb60368435790650",
+  "firefoxSha256": "19cf3757904d75a2b9e42ef66472137ff6411e2add34dc881be1547e72b7a0c4",
+  "userscriptSha256": "3d9c8aa9fe1703433207ffbcf51de8e6937a70290a359b33c6e2995bed664b9d",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
