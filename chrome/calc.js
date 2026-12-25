@@ -189,6 +189,27 @@ C.candyRecipeFor=(mon,start,stock,rules)=>{
   const left=Object.fromEntries(candyNames.map(key=>[key,candyCount(stock[key])]));
   return candyRecipe(mon,start,left,rules);
 };
+// Spend whole candies towards the actual target, not just the next level.
+// Keep each possible last candy until we know whether the smaller stock
+// can close the gap more cheaply. A tie keeps the larger size (15 S = M).
+// Four passes at most, independent of the number of candies or levels.
+C.candyFill550=(xp,stock,rules)=>{
+  const dose={big:0,xl:0,m:0,s:0,rare:0};
+  let left=xp,last=-1,waste=Infinity;
+  for(let i=0;i<xpKeys429.length&&left>0;i++){
+    const key=xpKeys429[i],unit=rules.amount[key],have=stock?candyCount(stock[key]):Infinity;
+    if(!(unit>0)||!have)continue;
+    const n=Math.min(have,Math.floor(left/unit));
+    dose[key]=n;left-=n*unit;
+    if(!left)return dose;
+    if(n<have&&unit-left<waste){last=i;waste=unit-left}
+  }
+  if(last>=0){
+    dose[xpKeys429[last]]++;
+    for(let i=last+1;i<xpKeys429.length;i++)dose[xpKeys429[i]]=0;
+  }
+  return dose;
+};
 C.candyToTarget=(mon,target,rules,stock=null)=>{
   if(!mon||!rules||!Number.isInteger(target)||target>rules.cap)return null;
   const lv=Math.max(1,Math.floor(+mon.l||1)),curXp=Math.max(0,Math.floor(+mon.x||0)),rk=Math.max(0,Math.min(5,Math.floor(+mon.r||0)));
@@ -197,39 +218,14 @@ C.candyToTarget=(mon,target,rules,stock=null)=>{
   const xp=C.candyXpTo({l:lv,x:curXp,r:rk},target,rules);
   if(xp==null)return null;
   if(xp<=0)return {done:true,xp:0,target,ideal:{...zero},dose:{...zero},enough:true,endLv:lv,endXp:curXp,shortXp:0};
-  const A=rules.amount||{},ideal={...zero};
-  let rem=xp;
-  for(const key of ['big','xl','m']){const v=A[key];if(v>0){ideal[key]=Math.floor(rem/v);rem-=ideal[key]*v}}
-  if(rem>0&&A.s>0){
-    ideal.s=Math.ceil(rem/A.s);
-    for(const [lo,hi] of [['s','m'],['m','xl'],['xl','big']]){
-      if(A[hi]>0&&ideal[lo]*A[lo]>=A[hi]){
-        const carry=Math.floor(ideal[lo]*A[lo]/A[hi]);
-        ideal[hi]+=carry;
-        ideal[lo]=Math.max(0,Math.ceil((ideal[lo]*A[lo]-carry*A[hi])/A[lo]));
-      }
-    }
-  }
-  const dose={...zero},st={l:lv,x:curXp,r:rk};
+  const A=rules.amount||{},ideal=C.candyFill550(xp,null,rules);
+  const dose=stock?C.candyFill550(xp,stock,rules):{...zero},st={l:lv,x:curXp,r:rk};
   if(stock){
-    let leftXp=xp;
-    for(const key of ['big','xl','m','s']){
-      const v=A[key],have=candyCount(stock[key]);
-      if(!(v>0)||!have||leftXp<=0)continue;
-      const take=Math.min(have,key==='s'?Math.ceil(leftXp/v):Math.floor(leftXp/v));
-      for(let i=0;i<take;i++){if(!C.feedCandy(st,key,rules))break;dose[key]++;leftXp-=v}
+    for(const key of xpKeys429)if(dose[key])st.x+=dose[key]*A[key];
+    while(st.l<rules.cap&&st.x>=candyCost(st.l,st.r,rules)){
+      st.x-=candyCost(st.l,st.r,rules);st.l++;
     }
-    while(st.l<target){
-      const key=['s','m','xl','big'].find(k=>dose[k]<candyCount(stock[k]));
-      if(!key||!C.feedCandy(st,key,rules))break;
-      dose[key]++;
-    }
-    for(const [lo,hi] of [['s','m'],['m','xl'],['xl','big']]){
-      if(A[lo]>0&&A[hi]>0&&A[hi]%A[lo]===0){
-        const ratio=A[hi]/A[lo],canSwap=Math.min(Math.floor(dose[lo]/ratio),Math.max(0,candyCount(stock[hi])-dose[hi]));
-        if(canSwap>0){dose[hi]+=canSwap;dose[lo]-=canSwap*ratio}
-      }
-    }
+    if(st.l>=rules.cap)st.x=0;
   }
   const enough=st.l>=target;
   const shortXp=enough?0:(C.candyXpTo(st,target,rules)||0);

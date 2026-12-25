@@ -11,7 +11,7 @@ const game=fs.readFileSync(process.env.PCP_PUBLIC_APP||'dist/public509-app.js','
 assert(game.includes('window.real440=a'));
 const engine=process.env.ENGINE407||'chromium';
 const content=fs.readFileSync('chrome/game.js','utf8').replace('function doses503(input,line,rules,useRare){','$&window.plans=(window.plans||0)+1;');
-async function run(kind){
+async function run(kind,extra={}){
  const browser=await play[engine].launch({headless:true});
  const page=await browser.newPage({viewport:{width,height},hasTouch:true,serviceWorkers:'block'});
  const errors=[];
@@ -61,6 +61,7 @@ async function run(kind){
    window.at440=[];E.useItem=(...args)=>{const result=orig(...args);if(result)at440.push([performance.now(),...args]);return result};
    window.initial440=E.getMon(2).xp;
   },kind);
+  if(extra.prepare)await page.evaluate(extra.prepare,kind);
   for(const f of require('../chrome/manifest.json').content_scripts[0].js){
    if(f==='game.js'){
      await page.addScriptTag({content});
@@ -79,7 +80,7 @@ async function run(kind){
   await page.waitForTimeout(500);
   const button=page.locator('.dc-candy:has(> img[src*="exp-candy-s"])');
   await button.scrollIntoViewIfNeeded();
-  await probe(page,button,kind);
+  await (extra.probe||probe)(page,button,kind);
   assert.deepEqual(errors,[]);
  }finally{await browser.close()}
 }
@@ -125,7 +126,7 @@ async function probe(page,button,kind){
  }else{
   await page.waitForFunction(()=>window.plans&&document.querySelector('[data-pcp=feed503]').textContent!=='取消喂糖',null,{timeout:kind==="long"?22000:5500});
   const r=await state();assert.equal(r.plans,1);assert.equal(r.calls,0);
-  assert.equal(r.n,{long:151,full:13,delay:13,reserve:7,noRare:2,optout:2,missing:0,unset:13}[kind],JSON.stringify(r));
+  assert.equal(r.n,{long:164,full:13,delay:13,reserve:7,noRare:2,optout:2,missing:0,unset:13}[kind],JSON.stringify(r));
   if(kind==='delay')assert.ok(await page.evaluate(()=>window.delayed));
   if(kind==='missing'){assert.equal(await page.evaluate(()=>clicks),1);assert.match(r.msg,/未确认/)}
   else if(kind==='reserve')assert.equal(r.rare,10);
@@ -139,7 +140,8 @@ async function probe(page,button,kind){
  }
  console.log(kind,await state());
 }
-(async()=>{
+module.exports=run;
+if(require.main===module)(async()=>{
  const kinds=process.argv.slice(3);
  if(!kinds.length)kinds.push('long','full','delay','reserve','missing','owner','config','noRare','unset','cancel','hold','optout');
  if(engine!=='chromium'&&kinds.includes('hold'))kinds.splice(kinds.indexOf('hold'),1);
