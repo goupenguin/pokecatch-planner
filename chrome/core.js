@@ -4267,7 +4267,9 @@ function pushReport426(p,session){
   }
   for(const [key,n] of Object.entries(session?.items||{}))tally(received,pushName426(key),count(n));
   const cash=count(session?.won),paid=count(session?.paid);
-  return {board:format(board),received:format(received),paid,cash,net:cash-paid};
+  let pieces=0;
+  for(const n of received.values())pieces+=n;
+  return {board:format(board),received:format(received),paid,cash,net:cash-paid,pieces};
 }
 G.PCP.pushReport426=pushReport426;
 G.PCP.pushTable426=pushTable426;
