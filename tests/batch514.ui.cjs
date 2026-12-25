@@ -1,0 +1,129 @@
+﻿// From repo root: node tests/batch514.ui.cjs
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const read=f=>fs.readFileSync(path.join(process.env.PCP_OFFICIAL440||process.env.PCP_OFFICIAL||'dist/official453',f),'utf8');
+async function setup(browser,width,kind){
+ const errors=[],n=({one:1,three:3,four:4,stop:4,slow:4,failed:3})[kind]||2;
+ const page=await browser.newPage({viewport:{width,height:width<460?844:width<1000?1180:800},hasTouch:true,serviceWorkers:"block"});
+ page.setDefaultTimeout(7000);
+ const boot=read('fetch440-boot.js'),a=boot.indexOf('d='+String.fromCharCode(96)+'\n  <div id="app">')+3,html=boot.slice(a,boot.indexOf(String.fromCharCode(96),a));
+ page.on('pageerror',e=>errors.push(e.message));
+ await page.route('**/*',r=>{let p=new URL(r.request().url()).pathname;
+ if(r.request().url()==='https://pokecatch-online.app/')return r.fulfill({contentType:'text/html',body:'<!doctype html><html lang="zh-Hans" class="px"><head><meta charset="utf-8"></head><body>'+html+'</body></html>'});
+ if(/^blob:|^data:/.test(r.request().url()))return r.continue();if(/^\/(?:data\/)?[\w.-]+\.(js|css|json)$/.test(p)&&fs.existsSync('chrome'+p))return r.fulfill({path:'chrome'+p});
+ if(/\.(png|gif|webp)$/.test(p))return r.fulfill({status:200,body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=','base64'),contentType:'image/png'});
+ return r.abort();
+ });
+ await page.addInitScript(({day,version})=>{
+ localStorage.setItem('pokecatch.dayfile',day);
+ // All requests are intercepted offline. Simulate the native online flag.
+ Object.defineProperty(navigator,'onLine',{get:()=>true});
+ window.ONLINE=1;window.BUILD='9e78ef7b17';window.LANG_PICK={pref:'zh-Hans',lang:'zh-Hans',LANGS:['zh-Hans','fr']};window.Theme={on(){},get(){return 'dark'},pref:'dark',apply(){}};
+ const sub=[],store={};window.browser={runtime:{id:'simulation',getURL:x=>location.origin+'/'+x,getManifest:()=>({version}),sendMessage:async()=>({}),onMessage:{addListener(){}}},storage:{onChanged:{addListener(f){sub.push(f)}},local:{get:async k=>Object.fromEntries([].concat(k).map(key=>[key,store[key]])),set:async values=>{Object.assign(store,values);for(const f of sub)f(Object.fromEntries(Object.entries(values).map(([k,v])=>[k,{newValue:v}])),'local')},remove:async()=>{}}}};
+
+ window.blocked=[];
+ for(const type of ['pointerdown','click'])document.addEventListener(type,e=>{
+  if(e.target.closest('#evt-go,[data-go425]')){
+   blocked.push(type);e.preventDefault();e.stopImmediatePropagation();
+  }
+ },true);
+ },{version:require("../chrome/manifest.json").version,day:JSON.stringify({day:new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris'}).format(Date.now())})});
+ await page.goto('https://pokecatch-online.app/');
+ await page.addStyleTag({content:read('game440.css')});
+ await page.addScriptTag({content:read('zh440.js')});
+ await page.addScriptTag({content:fs.readFileSync(process.env.PCP_PUBLIC_APP||'dist/public509-app.js','utf8').replace(',qt()}()})();',',window.real440=a}()})();')});
+ const init=await page.evaluate(({kind,n})=>{
+ const a=window.real440,E=a.Game;E.load(); const S=E.S;
+ const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris'}).format(E.time());
+
+ Object.assign(S,{trainer:{id:498,since:651,name:'Demo'},team:[],mons:[],adv:{chapter:0,unlocked:101,badges:['Forêt','Ma\u00eetre Kanto','Ma\u00eetre Sinnoh'],nodes:[{name:'Route 1',type:'wild'}],node:0,gifts:{}}});
+ S.fl={day,under:{},used:{},copies:{}};S.eventTeams={};S.under={day,best:150,extra:n-1,used:{},slots:[],sent:0,n:1,next:['flooded','ancient','crystal','volcanic'].slice(0,n)};
+ S.mons=[1,4,7,65,130,149,3,6,9,74,111,112,93,94,56,55].slice(0,3*n+3).map((id,i)=>({uid:'u'+i,id,level:65,rank:1,xp:0,shiny:false}));
+ const list=kind==='empty'?[]:[{name:'测试',uid:'demo',since:123,pts:10000,status:'accepted',lend:[{u:'a',id:149,level:100,rank:5,shiny:true},{u:'x',id:373,level:100,rank:5,shiny:true},{u:'z',id:6,level:96,rank:4}]}];
+ if(kind==='quota')S.fl.used={'f:demo:b':1,'f:demo:c':1};
+ if(n>2)list.push({name:'样本',uid:'two',since:456,pts:10000,status:'accepted',lend:[{u:'b',id:376,level:100,rank:5,shiny:true},{u:'y',id:248,level:100,rank:5,shiny:true}]});
+ a.Cloud={...a.Cloud,eggServer:false,friends:{...a.Cloud.friends,list,loaded:true,isTest:true}};
+ Object.defineProperty(a.App,'current',{get:()=>'underground'});
+ a.App.refresh=()=>a.Screens.underground.render();
+ document.querySelectorAll('.screen.active').forEach(x=>x.classList.remove('active'));
+ document.querySelector('#screen-underground').classList.add('active');
+ a.Screens.underground.enter();a.Screens.underground.render();E.save();
+ window.times514=[];
+ document.addEventListener('click',e=>{
+   const go=e.target.closest('[data-ug-go]');if(!go||go.dataset.continue514)return;
+   window.times514.push(performance.now());
+   if(kind==='failed'&&window.times514.length===2){e.preventDefault();e.stopImmediatePropagation()}
+   if(kind==='slow'&&window.times514.length===2){
+     e.preventDefault();e.stopImmediatePropagation();
+     setTimeout(()=>{go.dataset.continue514='1';go.click()},1850);
+   }
+ },true);
+ return a.Underground.unlocked();
+ },{kind,n});
+ assert.equal(init,true);
+ for(const f of require('../chrome/manifest.json').content_scripts[0].js)await page.addScriptTag({path:'chrome/'+f});
+ await page.locator('[data-pcp-ug-toggle]').waitFor({state:'visible'});
+ const q=s=>page.locator(s).first(),toggle=q('[data-pcp-ug-toggle]'),goal=q('[data-pcp-maximize] select');
+ const done=()=>page.waitForFunction(()=>/路线详情|收起详情/.test(document.querySelector('[data-pcp-ug-toggle]')?.innerText),null,{timeout:15000});
+
+ await goal.selectOption(kind==='default'?'legend':'money');await toggle.tap();await done();
+ const prepare=q('[data-batch8=prepare]'),send=q('[data-batch8=send]');
+ const state=()=>page.evaluate(()=>{
+  const s=real440.Game.S;
+  return {txt:document.querySelector('[data-pcp-batch8]')?.innerText,selected:s.eventTeams,
+    count:s.under.sent,offers:real440.FriendLend.offers().length,
+    slots:s.under.slots.map(b=>({bay:b.bay,ids:b.mons.map(m=>m.uid),fb:b.fb})),picker:!!document.querySelector('#evt-pick.open'),
+    blocked};
+ });
+ const start=Date.now();await prepare.tap();
+ try{
+ await send.waitFor({state:'visible',timeout:17500});
+ const before=await state();console.log('prepared',width,kind,Date.now()-start);assert.equal(before.count,0);
+ const wanted=kind==='empty'?0:kind==='quota'?1:n;
+ const ids=Object.entries(before.selected).filter(x=>x[0].startsWith('under:')).flatMap(x=>x[1]);
+ assert.equal(ids.length,3*n);assert.equal(new Set(ids).size,3*n);
+ assert.equal(ids.filter(u=>String(u).startsWith('f:')).length,wanted,'valid friends in prepared trios');
+ if(wanted){
+  assert.match(before.txt,/好友.*15%/);assert.match(before.txt,/层.*金币/);
+  await q('[data-pcp-batch8] summary').tap();assert.match((await state()).txt,/碎片/);
+ }
+ assert.ok(await page.locator('[data-pcp-batch8]').evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+ assert.deepEqual(errors,[]);
+ if(kind==='cancel'){
+  await q('[data-batch8=cancel]').tap();assert.equal((await state()).count,0);
+  assert.deepEqual(errors,[]);await page.close();console.log('PASS',kind);return;
+ }
+ if(kind==='changed')await page.evaluate(()=>{const f=document.querySelector('[data-ug-from]');f.value=[...f.options].find(o=>!o.selected).value});
+ if(kind==='used')await page.evaluate(()=>{
+  const s=real440.Game.S,u=Object.values(s.eventTeams).flat().find(u=>u.startsWith('f:'));s.fl.used[u]=1;real440.Game.save();
+ });
+ await send.tap();
+ if(kind==='stop'){
+  await page.waitForFunction(()=>real440.Game.S.under.sent===1);
+  await q('[data-batch8=cancel]').tap();
+ }
+ if(['failed','stop','changed','used'].includes(kind)){
+  await page.locator('[data-batch8=cancel]').waitFor({state:'hidden',timeout:25500});
+  const clicks=await page.evaluate(()=>window.times514.length);
+  assert.equal((await state()).count,kind==='failed'||kind==='stop'?1:0);
+  assert.equal(clicks,kind==='failed'?2:kind==='stop'?1:0);
+  assert.deepEqual(errors,[]);await page.close();console.log('PASS',kind);return;
+ }
+ await page.waitForFunction(n=>real440.Game.S.under.sent===n,n,{timeout:24000});
+ await page.waitForFunction(n=>document.querySelector('[data-pcp-batch8]')?.textContent.includes('已派出 '+n+' 队'),n);
+ if(kind==='slow'){const times=await page.evaluate(()=>window.times514);assert.ok(times[2]-times[1]>2800)}
+ const after=await state();
+ assert.equal(after.slots.filter(x=>x.fb===.15).length,wanted);
+ assert.equal(after.slots.filter(x=>x.ids.some(i=>i.startsWith('f:'))).length,wanted);
+ assert.deepEqual(after.blocked,[]);assert.deepEqual(errors,[]);
+ console.log('PASS batch',width,kind,after.slots.map(x=>x.fb||0));
+ }catch(e){console.log('error',JSON.stringify(await state()),errors.slice(0,4));throw e}
+ await page.close();
+}
+(async()=>{
+ const play=require(process.env.PCP_PLAYWRIGHT||'playwright');
+ for(const engine of (process.env.ENGINE407?[process.env.ENGINE407]:['chromium','firefox'])){
+  const browser=await play[engine].launch();
+  try{for(const kind of (process.env.CASE514?process.env.CASE514.split(','):['normal','quota','empty','default','used','cancel','changed']))await setup(browser,kind==='normal'?390:kind==='four'?320:820,kind)}finally{await browser.close()}
+ }
+})().catch(e=>{console.error(e);process.exitCode=1});

@@ -51,7 +51,8 @@ assert.equal(
 const OFFICIAL_BUNDLES = [
   { label: '0.6.313-440', file: path.join(FIX, 'official', 'game440.js'), sha10: 'ed54d3cde5' },
   { label: '0.6.313-472', file: path.join(FIX, 'public472-app.js'), sha10: 'd2ae51c7ab' },
-  { label: '0.6.32-478',  file: path.join(FIX, 'public478-app.js'), sha10: 'a209244c0e' }
+  { label: '0.6.32-478',  file: path.join(FIX, 'public478-app.js'), sha10: 'a209244c0e' },
+  { label: '0.6.32-509', file: path.join(FIX, 'public509-app.js'), sha10: '84d26a2ecc' }
 ];
 
 function loadOfficialApp(bundle) {
@@ -361,6 +362,74 @@ const makeSlot = ({
     }
 
     // ---------------------------------------------------------------------
+    // Independently rounded receipt items and bay-specific plate conversions.
+    if(label==='0.6.32-509'){
+      const plate=t=>({k:'plate',type:'fire',t});
+      let checks=0;
+      for(const owned of [false,true])for(const order of [[0,1],[1,0]]){
+        const s=setup();s.seen[493]=1;s.under.extra=2;s.under.plates=owned?{fire:1}:{};
+        s.under.slots=[2,0,1].map(bay=>makeSlot({id:'b'+bay,bay,recalled:bay===2?1001:null,
+          loot:[[plate(bay?3:0),{k:'geode',t:bay}],[plate(2)]]}));
+        const {snapshot}=await saveWorker(s);
+        const original=JSON.stringify(snapshot);
+        const known=PCP.ugKnownSettlement252(snapshot,[99,order[0],order[0]]);
+        assert.deepEqual(plain(known.order),order);
+        assert.deepEqual(plain(PCP.ugKnownSettlement252(snapshot).order),[0,1]);
+        assert.equal(known.orderSensitive,!owned);
+        assert.deepEqual(plain(known.duplicatePlates),owned?[]:['fire']);
+        assert.equal(JSON.stringify(snapshot),original);
+        const geo=[0,0,0,0,0];
+        for(const row of known.rows){
+          const got=U.collect('b'+row.bay).loot;
+          assert.deepEqual(plain(row.geo),plain(got.geodes));
+          assert.deepEqual(plain(row.plates),plain(got.plates));
+          got.geodes.forEach((v,i)=>geo[i]+=v);checks++;
+        }
+        assert.deepEqual(plain(known.total.geo),geo);
+      }
+      const item=id=>({k:'item',id});
+      for(const fb of [undefined,0,-.01,.501,.1,.5]){
+        const s=setup();s.under.extra=1;
+        s.under.slots=[0,1].map(bay=>({...makeSlot({id:'i'+bay,bay,from:2,
+          loot:[[item('skip')],[item('rare-candy'),item('a'),item('a'),item('b'),{k:'money',n:7},{k:'shards',n:3}],[item('skip')]]}),fb}));
+        const snap=(await saveWorker(s)).snapshot;
+        const rate=fb>0&&fb<=.5?fb:0;
+        assert.equal(snap.under.slots[0].fb,rate);
+        const {total,rows}=PCP.ugKnownSettlement252(snap);
+        assert.equal(rows.length,2);
+        for(const row of rows){
+          assert.deepEqual(plain(row.base.items),{'rare-candy':1,a:2,b:1});
+          assert.equal(row.candy,row.items['rare-candy']);
+          assert.equal(row.money,7*(1+rate));
+          assert.equal(row.shards,3*(1+rate));
+          assert.equal(row.items.a,2*(1+rate));
+        }
+        for(const [n,read] of [[7,t=>t.money],[3,t=>t.shards],[1,t=>t.candy],[2,t=>t.items.a],[1,t=>t.items.b]]){
+          assert.equal(read(total.min),2*Math.floor(n*(1+rate)));
+          assert.equal(read(total.max),2*Math.ceil(n*(1+rate)));
+          assert.equal(read(total),2*n*(1+rate));
+        }
+      }
+      const s=setup();s.seen[493]=1;
+      const team=[64602,373,716].map((id,i)=>({id,uid:'m'+i,level:100,rank:5,shiny:i===1,xp:0}));
+      const res=await U.simulate(team,U.themeOf('ancient'),150,0);
+      const fb=Math.max(...A.CONFIG.FRIENDS.LOOT);
+      s.under.slots=[{id:'bonus',bay:0,theme:'ancient',from:150,start:1000,end:1e9,lm:1.2,mons:team,res,fb}];
+      const row=PCP.ugKnownSettlement252(PCP.slim(s)).rows[0];
+      const control=plain(s.under.slots[0]);delete control.fb;
+      const got=U.collect('bonus').loot;
+      const fresh=setup();fresh.seen[493]=1;fresh.under.slots=[control];
+      const raw=U.collect('bonus').loot;
+      assert.deepEqual(plain(row.base.items),plain(raw.items));
+      assert.deepEqual(plain(row.geo),plain(got.geodes));
+      assert.equal(row.fossils,got.fossils.length);
+      for(const key of ['money','shards',...Object.keys(raw.items)]){
+        const read=t=>t.items[key]??t[key];
+        assert.equal(read(row),read(raw)*(1+fb));
+        assert([read(row.min),read(row.max)].includes(read(got)));
+      }
+      console.log('receipt514 OK',{checks,bonusCases:6,fb,itemTypes:Object.keys(raw.items).length});
+    }
     // Section A: 多队召回 (Multi-Team Recall + Active Mixed Scenarios)
     // ---------------------------------------------------------------------
     {
