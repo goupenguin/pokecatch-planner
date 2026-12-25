@@ -21,7 +21,7 @@ function familyReport528(entries,name,eta,esc,label){
       for(const m of g.members){
         if(m.levelMs!=null&&(!soonest||m.levelMs<soonest.levelMs))soonest=m;
         const feed=m.line!=null&&m.line<=m.cap?(m.mon.l>=m.line?label+'已到':label+' '+m.line+' 级 '+eta(m.feedMs)):
-          m.line>m.cap?'升上限后再到'+label:label==='红线'?'红线不喂':'';
+          m.line>m.cap?'升上限后再到'+label:'';
         const cap=m.cap===100?'满级 ':'当前上限 '+m.cap+' 级 ';
         const next=m.nextXp==null?'':('下次 +'+m.nextXp.toLocaleString('zh-CN')+' 经验');
         parts.push('<div data-recipient528 style="margin:5px 0"><b>'+who(m.mon)+'</b> '+m.mon.l+' 级 · '+m.mon.r+' 阶 · '+next+

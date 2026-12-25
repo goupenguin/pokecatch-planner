@@ -42,8 +42,8 @@ function inspect(s,p,reserve=0){
   }
   for(const m of s.mons.slice(1)){
     const line=C.candyLine429(p,m);
-    assert.equal(line,p.mode==='red'?(m.r<2?null:C.RED[m.r]):C.YELLOW[m.r]);
-    if(line===null)assert(!seen.has(m.u));
+    assert.equal(p.mode,'yellow');
+    assert.equal(line,C.YELLOW[m.r]);
   }
 }
 let seed=371729;

@@ -1875,7 +1875,6 @@ body main .hours312 button{min-width:0;padding:6px 1px;font-size:13px;line-heigh
 html[data-fit] body #tabs .main-tabs,html body #tabs .main-tabs{grid-template-columns:repeat(5,minmax(0,1fr))!important}
 html[data-fit] body #tabs .main-tabs>button[data-t]{min-width:0!important;padding-inline:2px!important}
 
-[data-line="red"]{--feed441:#ff8585}
 [data-line="yellow"]{--feed441:#ffd25b}
 [data-line] .dot.g{background:var(--feed441)}
 .tlt .tl.g b,.candy-plan[data-line] h3,.candy-plan[data-line] summary,.candy-plan[data-line] .candy-tiers b{color:var(--feed441)}

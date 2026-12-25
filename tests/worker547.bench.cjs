@@ -31,7 +31,9 @@ function make(which,instrument=false){
     reply=null;await handler({data});assert.ok(reply);return reply;
   }};
 }
-const packet=(s,id,more={})=>({type:'save',active:true,patch123:true,delta174:true,ack123:id-1,id,device:'fixture',pageHour221:12,raw:JSON.stringify(s),...more});
+// Compare both workers on the same policy, including when the owner changes.
+const owner547={};new Function('self','globalThis',sources[1][0])(owner547,owner547);
+const packet=(s,id,more={})=>({type:'save',candy429:{owner:owner547.PCP.ugOwner({seed:s.trainer}),mode:'yellow',n:0},active:true,patch123:true,delta174:true,ack123:id-1,id,device:'fixture',pageHour221:12,raw:JSON.stringify(s),...more});
 function series(kind,n,count){
   const s=sample(count);
   return Array.from({length:n},(_,i)=>{
