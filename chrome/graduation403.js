@@ -399,13 +399,47 @@ function bloc(job,D){
   const board=ref.team.slice().sort(sort).map(m=>describe(m,own,D.whole403));
   const usedKeys=new Set(board.map(x=>x.key));
   const extras=refPool.filter(m=>!usedKeys.has(key(m))).map(m=>describe(m,own,D.whole403));
+  const knownKeys=new Set([...usedKeys,...extras.map(x=>x.key)]);
+  const foeTypes=D.bloc.bosses?.[boss]?.t||[],wantKeys=new Set(job.picks||[]);
+  const minBlocDmg=entries.length?Math.min(...entries.map(e=>e[2]))*0.85:0;
+  const extraOpen=[];
+  for(const [k,info] of own.byKey){
+    if(knownKeys.has(k)||!open408(info.m,D.whole403)||!D.bloc.sp[info.m.i]||!D.moves.learn[info.m.i])continue;
+    if(!wantKeys.has(k)&&(!info.can||!(info.m.i>1000||job.deep)))continue;
+    const cat=B.pick(info.m.i,100,[],foeTypes)?.cat==='spec'?'spa':'atk';
+    extraOpen.push(target({i:+info.m.i,s:+!!info.m.s,u:'ref:'+info.m.i+':'+Number(!!info.m.s),w:'box'},cat));
+    knownKeys.add(k);
+  }
+  for(const k of wantKeys){
+    if(knownKeys.has(k))continue;
+    const [iStr,sStr]=String(k).split(':'),id=+iStr,s=+sStr;
+    if(!D.bloc.sp[id]||!D.moves.learn[id])continue;
+    const probe=target({i:id,s,u:'ref:'+id+':'+s,w:'box'},B.pick(id,100,[],foeTypes)?.cat==='spec'?'spa':'atk');
+    if(!job.includeFuture&&!open408(probe,D.whole403))continue;
+    if(!open408(probe,D.whole403))probe.future=true;
+    extraOpen.push(probe);knownKeys.add(k);
+  }
+  if(extraOpen.length){
+    const kept=[];
+    for(const [m,c] of B.templates403(boss,extraOpen,shb)){
+      const mult=foeTypes.reduce((v,t)=>v*(D.bloc.tc[c.mv.type]?.[t]??1),1);
+      const dmg=Math.round(c.mv.power*c.stab*Math.max(.25,mult)*c.st[c.cat]/(D.bloc.bosses?.[boss]?.st?.[c.cat==='atk'?2:4]||1)*100);
+      if(!wantKeys.has(key(m))&&dmg<minBlocDmg)continue;
+      byDamage.set(m.i,Math.max(byDamage.get(m.i)||0,dmg));
+      kept.push(m);
+    }
+    kept.sort(sort);
+    for(const m of kept){refPool.push(m);extras.push(describe(m,own,D.whole403))}
+  }
   const allRows=[...board,...extras],rowMap=new Map(allRows.map(x=>[x.key,x]));
   const todayPool=B.best(boss,taste,own.available,shb,{rankOnly:true})||[];
   const prior=(snap.eventTeams?.bloc||[]).map(u=>own.byId.get(String(u))).filter(Boolean);
+  const fast=(job.team||[]).map(u=>own.byId.get(String(u))).filter(Boolean);
+  const fastValid=fast.length===10&&B.legal(fast)?fast:null;
   const a=blocArena({B,day:spec,shb,used,left:Math.max(1,left)});
-  const primary=uniq([...todayPool.slice(0,36),...prior]);
-  const best0=left?B.best(boss,taste,primary,shb,{today:day,attempt:used+1,cand:14}):null;
-  const start=sortResult([a.evaluate(prior),a.evaluate(best0?.team)].filter(Boolean))[0];
+  const primary=uniq([...todayPool.slice(0,36),...prior,...(fastValid||[])]);
+  const best0=left&&!fastValid?B.best(boss,taste,primary,shb,{today:day,attempt:used+1,cand:14}):null;
+  const start=sortResult([a.evaluate(prior),fastValid&&a.evaluate(fastValid),a.evaluate(best0?.team)].filter(Boolean))[0];
   let base=a.search(primary,start,[],{rounds:3,width:30});
   const sources=board.map(brief);
   if(!base||!left)return {kind:'bloc',left,reference:blocBrief(win,Math.min(win.cap,Math.ceil(win.mean))),sources,rows:[],joint:[],route:[],unavailable:!base};
@@ -746,6 +780,44 @@ function candy(job,D){
   const reference=win?win.team.slice().sort((a,b)=>rank(b)-rank(a)):[];
   const board=reference.map(m=>describe(m,own,D.whole403));
   const extras=worldPool.filter(m=>reused?job.picks.includes(key(m)):!reference.includes(m)).map(m=>describe(m,own,D.whole403));
+  const knownKeys=new Set([...board.map(x=>x.key),...extras.map(x=>x.key)]);
+  const wantKeys=new Set(job.picks||[]);
+  const minCandyWeight=entries.length?Math.min(...entries.map(e=>e[2]))*0.85:0;
+  const buildOpen557=(id,s,forced=false)=>{
+    const stats=D.bloc.sp[id]?.[0];
+    if(!stats||!F.supports140({i:id}))return null;
+    let best=null,bestScore=-1;
+    for(const k of ['atk','spa','spe']){
+      const down=k==='spe'?(stats[1]>=stats[3]?'spa':'atk'):(k==='atk'?'spa':'atk');
+      const m=target({i:id,s,u:'ref:'+id+':'+s,w:'box'},k,down);
+      const sc=F.trainingScore(m,type,shb,maxDex,89);
+      if(sc>bestScore){bestScore=sc;best=m}
+    }
+    const w=Math.round(bestScore*10000);
+    if(!best||!forced&&w<minCandyWeight)return null;
+    weights.set(id,Math.max(weights.get(id)||0,w));
+    return best;
+  };
+  const extraOpen=[];
+  if(!reused){
+    for(const [k,info] of own.byKey){
+      if(knownKeys.has(k)||!open408(info.m,D.whole403))continue;
+      if(!wantKeys.has(k)&&(!info.can||!(info.m.i>1000||job.deep)))continue;
+      const m=buildOpen557(+info.m.i,+!!info.m.s,wantKeys.has(k));
+      if(m){extraOpen.push(m);knownKeys.add(k)}
+    }
+  }
+  for(const k of wantKeys){
+    if(knownKeys.has(k))continue;
+    const [iStr,sStr]=String(k).split(':'),m=buildOpen557(+iStr,+sStr,true);
+    if(!m||!job.includeFuture&&!open408(m,D.whole403))continue;
+    if(!open408(m,D.whole403))m.future=true;
+    extraOpen.push(m);knownKeys.add(k);
+  }
+  if(extraOpen.length){
+    extraOpen.sort((a,b)=>rank(b)-rank(a));
+    for(const m of extraOpen){worldPool.push(m);extras.push(describe(m,own,D.whole403))}
+  }
   const allRows=board.concat(extras),byKey=new Map(allRows.map(x=>[x.key,x]));
   const shown=allRows.slice(0,10).map(brief);
   if(!left||!own.available.length)return {kind:'candy',left,reference:candyBrief(win,Math.max(5,Math.ceil(win.score/5)*5),F),sources:shown,rows:[],joint:[],route:[],unavailable:!own.available.length};
@@ -798,7 +870,8 @@ function candy(job,D){
   const rows=training.filter(x=>!x.ready).map(x=>({...brief(x),...report([x],trial.get(x.key)||test([x]))}))
     .sort((a,b)=>+!!b.paid-+!!a.paid||+b.can-+a.can||+!!b.improves-+!!a.improves||(b.after?.gain??-1e4)-(a.after?.gain??-1e4));
   // Keep alternative existing teams for a paired full-game replay, including non-top bulk specialists.
-  const alternatives=[start,a.evaluate(prior),a.evaluate(last)];
+  const fastChallengers=(job.challengers557||[]).map(ids=>current(ids)).filter(t=>t.length===6&&F.legal(t)).map(t=>a.evaluate(t));
+  const alternatives=[start,a.evaluate(prior),a.evaluate(last),...fastChallengers];
   for(const m of pool.slice(0,14)){
     if(base.team.includes(m))continue;
     const t=a.search(pool,base,[m]);if(t)alternatives.push(t);
@@ -822,8 +895,10 @@ function roadSearch441(job,D){
   const refs=collect(D.shortlist403[job.kind][arg],D.whole403,candy?F.supports140:m=>!!D.bloc.sp[m.i]&&!!D.moves.learn[m.i]);
   const builds=new Map(refs.map(m=>[key(m),m]));
   function resolve(x){
-    const m=current(x.u),b=builds.get(x.key);
-    if(!m||!b||key(m)!==x.key||qualified(m,b.plus)||x.plus!==b.plus||x.minus!==b.minus)return null;
+    const m=current(x.u);
+    if(!m||key(m)!==x.key)return null;
+    const b=builds.get(x.key)||(open408(m,D.whole403)&&(candy?F.supports140(m):!!D.bloc.sp[m.i]&&!!D.moves.learn[m.i])&&x.plus?target({i:m.i,s:+!!m.s,u:'ref:'+m.i+':'+Number(!!m.s),w:'box'},x.plus,x.minus):null);
+    if(!b||qualified(m,b.plus)||x.plus!==b.plus||x.minus!==b.minus)return null;
     return target(m,b.plus,b.minus);
   }
   const done=q.done.map(resolve),initial=q.team.map(current);

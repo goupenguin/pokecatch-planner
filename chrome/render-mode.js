@@ -6,10 +6,12 @@
 // Visibility must still follow dialogs while the planner is paused.
 globalThis.PCP.hudVisibility540=function({line,dead,onVis}){
   const root=document.documentElement;
-  const ids=['modal-root','evt-pick','tabs','screen-raid','screen-tower','screen-underground'];
-  let bound=[],active=[];
-  const flag=(el,key,on)=>el.toggleAttribute(key,!!on);
+  const ids=['modal-root','evt-pick','tabs','screen-raid','screen-tower','screen-underground','screen-pension','screen-adventure','badge-stats','screen-casino'];
+  let bound=[],active=[],csScene=null;
+  const flag=(el,key,on)=>{if(el&&el.hasAttribute(key)!==!!on)el.toggleAttribute(key,!!on)};
   const parents=new window.MutationObserver(bind),classes=new window.MutationObserver(sync);
+  const syncMk=()=>{if(csScene)flag(csScene,'data-pcp-mk557',csScene.querySelector(':scope>.mk-spot'))};
+  const csObs=new window.MutationObserver(syncMk);
   const inside=new window.MutationObserver(records=>{
     // Counters replace text nodes on each save. They cannot open a drawer.
     for(const r of records){
@@ -33,7 +35,7 @@ globalThis.PCP.hudVisibility540=function({line,dead,onVis}){
   }
   function done(){
     if(!dead())return false;
-    for(const o of [parents,classes,inside,rail])o.disconnect();
+    for(const o of [parents,classes,inside,rail,csObs])o.disconnect();
     return true;
   }
   function size(){
@@ -42,11 +44,25 @@ globalThis.PCP.hudVisibility540=function({line,dead,onVis}){
   }
   function paint(){
     if(done())return;
-    const [modal,picker,tabs]=bound,[raid,tower,ug]=active;
+    const [modal,picker,tabs]=bound,[raid,tower,ug,pension]=active;
+    const adv=bound[7],bstats=bound[8],casino=bound[9],app=bound[11];
+    flag(app,'data-pcp-adv557',adv?.classList.contains('active'));
+    if(document.body){
+      const bs=!bstats||bstats.hidden?'':bstats.classList.contains('folded')?'fold':'open';
+      if(bs){if(document.body.getAttribute('data-pcp-bs557')!==bs)document.body.setAttribute('data-pcp-bs557',bs)}
+      else if(document.body.hasAttribute('data-pcp-bs557'))document.body.removeAttribute('data-pcp-bs557');
+    }
+    const nextScene=casino?.classList.contains('active')?casino.querySelector('.cs-scene'):null;
+    if(nextScene!==csScene){
+      csObs.disconnect();csScene=nextScene;
+      if(csScene)csObs.observe(csScene,{childList:true});
+    }
+    syncMk();
     quietCaves(ug);
     const picking=picker?.classList.contains('open');
     flag(root,'data-pcp-pick540',picking);
     flag(line,'data-nav540',tabs?.classList.contains('side-nav')&&tabs.querySelector('[data-pcp=nav408] [aria-expanded=true]'));
+    flag(line,'data-pichu540',pension?.querySelector('#pcp-pichu'));
     flag(line,'data-hide540',picking||modal?.classList.contains('open')||
       raid?.querySelector('#raid-root>.rh-pn:is([data-pn=candy],[data-pn=bloc]),#raid-root [data-pcp=prep304][open]'));
     flag(line,'data-fold540',tower?.querySelector(':is([data-pcp=tower-advice] details,[data-pcp=training-fold])[open]')||
@@ -55,7 +71,7 @@ globalThis.PCP.hudVisibility540=function({line,dead,onVis}){
   }
   function sync(){
     if(done())return;
-    const pages=bound.slice(3,6).map(el=>el?.classList.contains('active')?el:null);
+    const pages=bound.slice(3,7).map(el=>el?.classList.contains('active')?el:null);
     if(pages.some((el,i)=>active[i]!==el)){
       inside.disconnect();active=pages;
       const watch=(el,attributeFilter)=>{
@@ -65,6 +81,7 @@ globalThis.PCP.hudVisibility540=function({line,dead,onVis}){
       watch(pages[0],['open','data-pn','class','data-pcp']);
       watch(pages[1],['open','data-pcp']);
       watch(pages[2],['aria-expanded','data-batch8','data-pcp-ug-toggle']);
+      watch(pages[3],['id']);
     }
     paint();
   }
@@ -80,7 +97,7 @@ globalThis.PCP.hudVisibility540=function({line,dead,onVis}){
     for(let i=0;i<refs.length;i++){
       const el=refs[i];
       if(!el)continue;
-      if(i<ids.length)classes.observe(el,{attributes:true,attributeFilter:['class']});
+      if(i<ids.length)classes.observe(el,{attributes:true,attributeFilter:ids[i]==='badge-stats'?['class','hidden']:['class']});
       else containers.add(el);
       for(let p=el.parentElement;p&&!containers.has(p);p=p.parentElement)containers.add(p);
     }
@@ -96,25 +113,50 @@ globalThis.PCP.hudVisibility540=function({line,dead,onVis}){
 // comes before or after it. Both clauses keep the original specificity.
 // This avoids Blink treating *any* :has() change as a subtree invalidation.
 function raidPanel543(){
-  const before='#raid-root:has(> .rh-pn) > :not(.rh-pn), #raid-root > .rh-pn > .pg-scrim';
   const left='#raid-root > .rh-pn ~ :not(.rh-pn)',right='#raid-root > :not(.rh-pn):has(~ .rh-pn)';
-  const after=left+', '+right+', #raid-root > .rh-pn > .pg-scrim';
-  const memo=new WeakMap(),changed=new Set();
+  const pairs=[
+    ['#raid-root:has(> .rh-pn) > :not(.rh-pn), #raid-root > .rh-pn > .pg-scrim',
+      left+', '+right+', #raid-root > .rh-pn > .pg-scrim',r=>r.style.length===1&&r.style.display==='none'],
+    ['#app:has(#screen-adventure.active) > .topbar',
+      '#app[data-pcp-adv557] > .topbar',r=>r.style.length===1&&r.style.marginBottom==='0px'],
+    ['#app:has(#screen-adventure.active) > .side',
+      '#app[data-pcp-adv557] > .side',r=>r.style.length>=1&&r.style.length<=2],
+    ['#app:has(#screen-adventure.active) > main',
+      '#app[data-pcp-adv557] > main',r=>r.style.length===1&&r.style.paddingTop==='0px'],
+    ['body:has(#badge-stats:not(.folded):not([hidden]))',
+      'body[data-pcp-bs557="open"]',r=>r.style.length===1&&!!r.style.paddingLeft],
+    ['body:has(#badge-stats.folded:not([hidden]))',
+      'body[data-pcp-bs557="fold"]',r=>r.style.length===1&&r.style.paddingLeft==='38px'],
+    ['.cs-scene:has(.mk-spot) .cs-stage',
+      '.cs-scene[data-pcp-mk557] .cs-stage',r=>r.style.length===1&&r.style.marginTop==='70px'],
+    ['.side-chap.adv-trigger:has(+ #tabs > [data-screen="adventure"].active)',
+      '#app[data-pcp-adv557] .side-chap.adv-trigger',r=>r.style.length>=2],
+    ['.side-chap.adv-trigger:has(+ #tabs > [data-screen="adventure"].active):hover',
+      '#app[data-pcp-adv557] .side-chap.adv-trigger:hover',r=>r.style.length===1]
+  ];
+  const byBefore=new Map(pairs.map(p=>[p[0],p]));
+  const memo=new WeakMap(),changed=new Map();
   function find(sheet){
-    // The published rule is the first rule of its mobile media query.
-    // Skip different layouts, inaccessible sheets and alternate game builds.
     const rules=sheet.cssRules;
     if(!rules?.length)return;
-    for(let i=0;i<rules.length;i++){
-      if(rules[i].type!==4)continue;
-      const r=rules[i].cssRules[0];
-      if(r?.selectorText===before&&r.style.length===1&&r.style.display==='none')return r;
-    }
-    return null;
+    const out=[];
+    const scan=list=>{
+      for(let i=0;i<list.length;i++){
+        const rule=list[i];
+        if(rule.type===1){
+          const spec=byBefore.get(rule.selectorText);
+          if(spec&&spec[2](rule))out.push([rule,spec]);
+        }else if(rule.type===4&&rule.cssRules?.length){
+          scan(rule.cssRules);
+        }
+      }
+    };
+    scan(rules);
+    return out;
   }
   return active=>{
     if(!active){
-      for(const r of changed)try{
+      for(const [r,[before,after]] of changed)try{
         if(r.selectorText===after)r.selectorText=before;
       }catch(_){}
       changed.clear();
@@ -123,17 +165,19 @@ function raidPanel543(){
     if(!globalThis.CSS?.supports?.('selector('+right+')')||!document.styleSheets)return;
     for(const sheet of document.styleSheets){
       try{
-        let r=memo.get(sheet);
-        if(r===undefined){
+        let list=memo.get(sheet);
+        if(list===undefined){
           if(sheet.href&&new URL(sheet.href).origin!==location.origin)continue;
-          r=find(sheet);
-          if(r!==undefined)memo.set(sheet,r);
+          list=find(sheet);
+          if(list!==undefined)memo.set(sheet,list);
         }
-        if(!r||r.style.length!==1||r.style.display!=='none')continue;
-        if(r.selectorText!==before)continue;
-        r.selectorText=after;
-        if(r.selectorText===after)changed.add(r);
-        else if(r.selectorText!==before)r.selectorText=before;
+        if(!list?.length)continue;
+        for(const [r,[before,after,ok]] of list){
+          if(!r||!ok(r)||r.selectorText!==before)continue;
+          r.selectorText=after;
+          if(r.selectorText===after)changed.set(r,[before,after]);
+          else if(r.selectorText!==before)r.selectorText=before;
+        }
       }catch(_){/* A protected stylesheet stays untouched. */}
     }
   };
@@ -148,14 +192,23 @@ globalThis.PCP.renderMode519=function({dead,onVis,syncWatch,state}){
   const style=document.createElement('style');
   style.id='pcp-render74';document.getElementById(style.id)?.remove();
   style.textContent=`
-    html[data-pcp-lite] body::before,
+    html[data-pcp-lite] .screen{contain:style}
     html[data-pcp-lite] .screen:not(.active),
-    html[data-pcp-lite] .screen:not(.active) *{animation:none!important;transition:none!important}
-    html[data-pcp-lite] :is(.season-fx,canvas.weather-fx,.ev-fx,.ot-bn-fx,.ng-fx){display:none!important;visibility:hidden!important}
-    html[data-pcp-lite] *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+    html[data-pcp-lite] #screen-casino:not([data-tab=shop]) .cs-shop,
+    html[data-pcp-lite] #screen-casino:not([data-tab=pachi]) .cs-pachi,
+    html[data-pcp-lite] #screen-casino:not([data-tab=push]) .cs-push,
+    html[data-pcp-lite] #screen-casino:not([data-tab=slots]) .cs-slots,
+    html[data-pcp-lite] #ug-root .ug:not([data-tab=geo]) .ug-pg-geo,
+    html[data-pcp-lite] #ug-root .ug:not([data-tab=shop]) .ug-pg-shop,
+    html[data-pcp-lite] #ug-root .ug:not([data-tab=exp]) .ug-pg-exp{content-visibility:hidden}
+    html[data-pcp-lite] body::before,
+    html[data-pcp-lite] .screen:not(.active){animation:none!important;transition:none!important}
+    html[data-pcp-lite] :is(.season-fx,canvas.weather-fx,canvas.shiny-glint,canvas.cs-rays,canvas.cs-fx,.ev-fx,.ot-bn-fx,.ng-fx){display:none!important;visibility:hidden!important}
+    html[data-pcp-lite] .cs-wallet b{font-variant-numeric:tabular-nums}
+    html[data-pcp-lite] :is(.modal-root,.evt-pick-back,.arena-hud,.arena .adv-controls,.sb-pill,.fx-skip,#screen-adventure .newsbar,.weather-strike,.weather-fx,[data-pcp=minbar]){backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
     html[data-pcp-lite] :is(#screen-trade,#screen-team,#screen-pension,#evt-pick,#screen-raid,#screen-adventure,#screen-casino,#screen-underground,#screen-map,#screen-dex,#screen-market,#screen-friends,#screen-tower,#modal-root) :is(.sprbox img,.tglow,.shiny-ico,.shiny-glint,.pc-cell img,.art,.sprite,.tuft,.cb-aura,.ev-card,.ev-mon img,.ev-pin,.ev-pin-mon img,.pen-walker img,.pen-walker .shadow,.pen-egg .egg-ic>img,.wrap>img,.tl-node.spot,.lk-sky,.oc-trophy,.oc-tr-mon img,.oc-pn img,.wb-arc,.wb-arc .glo,.wb-mon img,.wb-tr img,.wb-big,.wb-mini img,.bb-boss,.ug-lava,.ug-scene .wrap,.ug-fire i,.ug-flame,.ug-vgeo img,.gd-mons img,.cs-logo span,.cs-lamp,.tb-online .dot,.statbars .bar>i.rk,.new,.pc-evo){
       animation:none!important;transition:none!important;filter:none!important;box-shadow:none!important}
-    html[data-pcp-lite] :is(#screen-trade,#screen-team,#screen-pension,#evt-pick,#screen-raid,#screen-adventure,#screen-casino,#screen-underground,#screen-map,#screen-dex,#screen-market,#screen-friends,#screen-tower) :is(*::before,*::after){
+    html[data-pcp-lite] :is(.st-sleep .wrap,.st-confusion .wrap,.ev-fx,.ev-card,.statbars .bar>i.rk,.cs-cell.win,.ng-gift,.tw-node.current,.tw-boss.current,.ug-water,.ug-vgeo-art,.mkt-pill.m3):is(::before,::after){
       animation:none!important}
     html[data-pcp-lite] :is(#pc-grid,#evt-pc) .pc-cell{content-visibility:auto;contain-intrinsic-block-size:auto 96px}
     html[data-pcp-lite] [data-pcp=minbar]{backdrop-filter:none!important;box-shadow:none!important}
