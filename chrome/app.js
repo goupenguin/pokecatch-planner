@@ -257,6 +257,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b||b.disabled||b.getAttribute('aria-disabled')==='true')return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['4.0.86','三页排版与悬浮条减负、全体开放形态培养初筛、主动重算及毒瓦斯55%对齐'],
   ['4.0.85','修复战斗中详情页一键喂糖经验未同步与动态补糖；原生冒险页与闪光狙击新增4摇投球门槛原理、星桃果到期跳号、等天气与死号预约提醒。'],
   ['4.0.84','升级统一六阶黄线（98/91/85/79/73/67级），一键提示神奇糖与预留。修闪光团战好友合排与首领借宠缺员误报。接入13项传说及一次性道具自动重置，优化推币边缘纠偏与实收提示。'],
   ['4.0.83','一键喂糖按目标经验从大到小，最后用小糖补差。低阶可临时用黄线，跨页关闭神奇糖就停。减少插件反复读取盒子的计算。'],

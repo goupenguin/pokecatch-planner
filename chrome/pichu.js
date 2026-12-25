@@ -157,7 +157,7 @@ function style(){
     #pcp-pichu summary{cursor:pointer;min-height:32px;display:list-item;padding:5px 0;box-sizing:border-box}
     #pcp-pichu .pp-warning:not(:empty){display:block;flex-basis:100%;font-size:12px}
     #screen-pension #pcp-pichu{margin:10px 12px 0}
-    html:has(#screen-pension.active #pcp-pichu)>[data-pcp="minbar"]{display:none!important}
+    [data-pcp="minbar"][data-pichu540]{display:none!important}
     #screen-pension:not(.active) #pcp-pichu,#pcp-pichu span:empty{display:none}
     #pcp-pichu .pp-top{display:flex;align-items:center;gap:12px;min-width:0;flex-wrap:wrap}
     #pcp-pichu .pp-icon{display:flex;align-items:center;justify-content:center;width:60px;height:60px;overflow:hidden;

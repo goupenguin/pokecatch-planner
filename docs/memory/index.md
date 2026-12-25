@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|VX557|省电 减算 20% has 排版 盒子 开放形态 南瓜怪人 全部重算 跨轮 复用 毒瓦斯 55% 满级 升阶 07 10 11 12 13 15 43 68 82 89 91 93|chrome/render-mode.js chrome/game.js chrome/pichu.js chrome/reminders.js chrome/graduation403.js chrome/grad-view403.js chrome/calc.js chrome/core.js chrome/giant-engine.js scripts/qa-regressions519.cjs|QA-4.0.86.md tests/perf557.test.cjs tests/perf557.ui.cjs tests/heat515.ui.cjs tests/feedthumb551.ui.cjs|
 |VX556|一键喂糖 未同步 后台战斗 动态补糖 野闪 闪光狙击 投球门槛 4摇 90% 星桃果 到期 等天气 预约提醒 41 43 57 67 79 81 91|chrome/core.js chrome/game.js chrome/app.js|QA-4.0.85.md tests/wild556.test.cjs tests/wild556.ui.cjs tests/wild518.test.cjs tests/candy514.ui.cjs tests/feedthumb551.ui.cjs|
 |VX555|首领 借宠 5/6 闪光团体战 异色团体战 好友 合排 传说 一次性 道具 自动重置 宝玉 葛拉西蒂亚花 黑白石 现形镜 基格尔德 推币 外唇 纠偏 27 30 31 32 35 58 70|chrome/core.js chrome/calc.js chrome/game.js chrome/worker.js chrome/app.js chrome/push425.js|QA-4.0.84.md tests/bossloan555.ui.cjs tests/shinyraid555.ui.cjs tests/resetitems555.test.cjs tests/resetitems555.ui.cjs|
 |VX554|黄线 升级 喂糖 预留 寄养 倒计时 成本 41 43 91|chrome/calc.js chrome/game.js chrome/farm150.js chrome/save-worker.js chrome/app.js|QA-4.0.84.md tests/yellow554.test.cjs tests/feedcost554.test.cjs tests/feedthumb551.ui.cjs tests/line-switch441.ui.cjs tests/eta465.ui.cjs|
