@@ -257,6 +257,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b||b.disabled||b.getAttribute('aria-disabled')==='true')return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['4.0.85','修复战斗中详情页一键喂糖经验未同步与动态补糖；原生冒险页与闪光狙击新增4摇投球门槛原理、星桃果到期跳号、等天气与死号预约提醒。'],
   ['4.0.84','升级统一六阶黄线（98/91/85/79/73/67级），一键提示神奇糖与预留。修闪光团战好友合排与首领借宠缺员误报。接入13项传说及一次性道具自动重置，优化推币边缘纠偏与实收提示。'],
   ['4.0.83','一键喂糖按目标经验从大到小，最后用小糖补差。低阶可临时用黄线，跨页关闭神奇糖就停。减少插件反复读取盒子的计算。'],
   ['4.0.82','地下换出旧借宠前跨队核实，联盟全胜先比整轮用时。首页列三项安排，移动端减少重复刷新和洞穴特效。'],
@@ -5188,7 +5189,7 @@ function wildFallback(q){
   if(!ids.length)return '';
   return '<p class="sub">所选范围没有命中。可查看下面目标的出现条件和其他时段。</p><div class="wild-tabs">'+ids.map(id=>'<button type="button" data-special-jump="'+id+'">'+esc(PCP.huntNames.get(id))+' ›</button>').join('')+'</div>';
 }
-function wildOrder(regions,onlySpecial=false,shot){
+function wildOrder(regions,onlySpecial=false,shot,fallbackTime){
   const known=PCP.shinyOwned(SNAP);
   const root=PCP.wildFamily102(D.wild,D.species,D.evo),families=new Set(Array.from(known,root));
   const index=ensureWildRareIndex(),rows=[];
@@ -5207,7 +5208,7 @@ function wildOrder(regions,onlySpecial=false,shot){
       const source=entry.myth?null:wildRareCache.best?.get(id);
       const best=source?.chance;
       const tier=entry.myth?'幻兽':!best?'':best<.01?'极稀有':best<.05?'稀有':best<.15?'少见':'常见';
-      const result=shot?.(id,region.next.at,region.next.time??Date.now(),region.reg,true,undefined,entry);
+      const result=shot?.(id,region.next.at,region.next.time??fallbackTime??Date.now(),region.reg,true,undefined,entry);
       rows.push({region,entry,id,part,state,shot:result,locked:false,score,rare,best,tier,covered,viaEgg,tags,via:source?.via});
     }
   }
@@ -5440,7 +5441,10 @@ function wildRow(row,view){
   const label={miss:'未收集',gone:'曾有',have:'已有'}[state];
   const place=wildLocation(m);
   const odds=capTxt(capRate(id,GOLD_RAZZ));
-  const verdict=row.shot?PCP.wildReason505(row.shot.why)+(Number.isFinite(row.shot.odds)&&row.shot.shakes!=null?' · 单球 '+capTxt(row.shot.odds):''):'';
+  const ord556=row.shot?.shakes!=null&&view?.R&&window.PCP?.wildOrdinalInfo556?PCP.wildOrdinalInfo556(view.R,at):null;
+  const ordCmp556=ord556?' '+(row.shot.ok?'>':'≤')+' 门槛 '+(ord556.need*100).toFixed(1)+'%':'';
+  const shake556=row.shot?.why==='escape'&&Number.isInteger(row.shot.shakes)?'（第 '+(row.shot.shakes+1)+' 摇开）':'';
+  const verdict=row.shot?PCP.wildReason505(row.shot.why)+shake556+(Number.isFinite(row.shot.odds)&&row.shot.shakes!=null?' · 单球 '+capTxt(row.shot.odds)+ordCmp556:''):'';
   const limits=condition103(view.chByIdx.get(m.ci),{...m,part},m.phase,m.wx,view.arrival(rr.next.left));
   return `<article class="wild-row${fresh?' new312':lost?' lost312':''}${exact?' queued':''}" data-wstate="${state}" data-wid="${id}" data-hit-period="${period}">
     ${sprImg(id,true)}
@@ -5475,8 +5479,10 @@ function wildRescueMarkup516(view,srcRows){
   if(!view||!PCP.wildRescue516||!D.wild||!D.species||!D.capture||!SNAP?.seed)return '';
   const info=view.rescue516?.(srcRows,WFILT);
   if(!info)return '';
-  const needTxt=Number.isFinite(info.minNeed)?(info.impossibleAt?'当前序号的投球门槛已达金色蔓莓果上限，换到同序号的地图也抓不到。':'本期最低投球门槛约 '+(info.minNeed*100).toFixed(1)+'%') : '';
+  const needTxt=Number.isFinite(info.minNeed)?(info.impossibleAt?'当前序号的投球门槛（'+(info.minNeed*100).toFixed(1)+'%）已达金色蔓莓果 90% 上限，换到同序号的地图或干等换天气也抓不到，只能改变出闪序号。':'本期最低投球门槛约 '+(info.minNeed*100).toFixed(1)+'%（单球高于此值即必抓）') : '';
   const fmtList=list=>(list||[]).map(x=>esc(x.name)+'（'+esc(x.label)+(x.count&&info.timed?' · 需 '+x.count+' 颗':'')+'）').join('、');
+  const qw=info.queuedWarn;
+  const qAlert=qw?`<p class="sub" data-wqueue-warn556 style="color:#fca5a5"><b>⚠️ 预约提醒　</b>已预约的 #${qw.idx+1} ${esc(qw.name)}（序号 #${qw.at}）门槛 ${(qw.need*100).toFixed(1)}%，当前单球 ${capTxt(qw.odds)} 会在第 ${(qw.shakes??0)+1} 摇挣脱${qw.impossible?'（超金果 90% 上限，同序号必跑）':''}。 <button type="button" class="chip" data-wq-del="${esc(qw.uid)}">移出预约 #${qw.idx+1}</button></p>`:'';
   const lines=[];
   for(const o of info.options){
     if(o.kind==='off'||o.kind==='full')lines.push(`<li>${esc(o.text)}</li>`);
@@ -5485,13 +5491,17 @@ function wildRescueMarkup516(view,srcRows){
     else if(o.kind==='filter')lines.push(`<li><b>改看已有或曾有的目标</b> · 预计可抓 ${o.total} 处 · 如 ${fmtList(o.samples)} <button type="button" class="chip" data-wfilt="all">看全部状态</button></li>`);
     else if(o.kind==='pool')lines.push(`<li><b>吃${esc(o.label)}换出怪池</b>（背包 ${o.bag}） · 同序号预计可抓 ${o.total} 处${o.miss?'（含未收集 '+o.miss+'）':''} · 如 ${fmtList(o.samples)}</li>`);
     else if(o.kind==='starf')lines.push(`<li><b>吃${esc(o.label)}</b>（背包 ${o.bag}） · 新闪点还差 ${o.left} 只，预计可抓 ${o.total} 处${o.miss?'（含未收集 '+o.miss+'）':''} · 如 ${fmtList(o.samples)}</li>`);
+    else if(o.kind==='starf_expire')lines.push(`<li><b>停刷等星桃果到期跳过死序号</b>（约 ${o.waitMin} 分钟后回 ×1 倍率） · 闪点移至 #${o.at}${Number.isFinite(o.need)?'（门槛 '+(o.need*100).toFixed(1)+'%）':''}，还差 ${o.left} 只${o.berryLabel?'，配'+esc(o.berryLabel):''}预计可抓 ${o.total} 处${o.miss?'（含未收集 '+o.miss+'）':''} · 如 ${fmtList(o.samples)}</li>`);
+    else if(o.kind==='wait_sky')lines.push(`<li><b>停刷等 ${o.hours} 小时换天气或昼夜</b>${o.berryLabel?'（并配'+esc(o.berryLabel)+'）':''} · 同序号 #${o.at} 预计可抓 ${o.total} 处${o.miss?'（含未收集 '+o.miss+'）':''} · 如 ${fmtList(o.samples)}${o.hours<=2?` <button type="button" class="chip" data-hour312="${o.hours}">预览晚 ${o.hours} 小时</button>`:''}</li>`);
   }
   const near=info.later;
   if(near)lines.push('<li>现在用果会提前到期。距离 '+esc(near.place)+' 的 '+esc(near.name)+' 还有 '+near.left+' 只，预计到达前一小时内用 1 颗'+esc(near.label)+'，届时再核对。</li>');
-  if(!lines.length&&!needTxt)return '';
+  const nc=info.nextCatchable;
+  if(nc)lines.push(`<li><b>下一期可抓闪点</b> · 第 ${nc.period+1} 期 #${nc.at}${Number.isFinite(nc.need)?'（门槛 '+(nc.need*100).toFixed(1)+'%）':''}，还差 ${nc.left} 只${nc.berryLabel?'，配'+esc(nc.berryLabel):''}预计可抓 ${nc.total} 处${nc.miss?'（含未收集 '+nc.miss+'）':''} · 如 ${fmtList(nc.samples)} <button type="button" class="chip" data-wperiod="${nc.period}">跳到第 ${nc.period+1} 期</button></li>`);
+  if(!lines.length&&!needTxt&&!qAlert)return '';
   const advice=lines.length?'<ul class="sub" style="margin:4px 0 6px;padding-left:18px">'+lines.join('')+'</ul>':
     '<p class="sub">按当前库存和路线，未找到能抓到的换图或单类树果方案。</p>';
-  return `<div class="wild-empty-rec" data-wrescue516>${needTxt?'<p class="sub"><b>本期建议　</b>'+esc(needTxt)+'</p>':''}${advice}${lines.length&&info.options.some(o=>o.berry)?'<small>'+(info.timed?'按当前速度估算，用果前请核对剩余时间。':'还没有稳定速度。仅按当前条件预览，临近目标再核对果效。')+'仅供参考，不会自动用果。</small>':''}</div>`;
+  return `<div class="wild-empty-rec" data-wrescue516>${qAlert}${needTxt?'<p class="sub"><b>本期建议　</b>'+esc(needTxt)+'</p>':''}${advice}${lines.length&&info.options.some(o=>o.berry)?'<small>'+(info.timed?'按当前速度估算，用果前请核对剩余时间。':'还没有稳定速度。仅按当前条件预览，临近目标再核对果效。')+'仅供参考，不会自动用果。</small>':''}</div>`;
 }
 function wildResults(){
   WCHOICES=[];
@@ -5500,6 +5510,7 @@ function wildResults(){
   const tabs=enabled?waitTabs312(wildView):'';
   const f=enabled&&delay312?wildView.frame(delay312):null;
   const view=f?{...wildView,preview:f,...(change312==='lost'?{}:{arrival:n=>f.forecast.timeOf(n),clock:f.clock})}:wildView;
+  const rawList=wildView.sourceRows?wildView.sourceRows():[];
   const rows=wildView.filtered();
   const q=wildQuery.trim().toLowerCase().normalize('NFKC').replace('甜甜秘','甜甜蜜');
   const matches=q?rows.filter(row=>{
@@ -5514,6 +5525,26 @@ function wildResults(){
     const exact=wildView.qExactMap.get(m.ci+'|'+m.nm+'|'+r.part+'|'+r.region.next.at)?.item;
     return !(exact?.uid===wildEdit&&exact.id===m.id&&(exact.formId??exact.id)===r.id);
   });
+  let explain556='';
+  if(!wildEdit&&wildMode==='all'&&wildView.R&&window.PCP?.wildOrdinalInfo556){
+    const seenAt=new Set(),ords=[];
+    for(const rg of (f?.rows?.map(r=>r.region)||wildView.regions||[])){
+      const at=rg?.next?.at;
+      if(Number.isSafeInteger(at)&&!seenAt.has(at)){seenAt.add(at);const inf=PCP.wildOrdinalInfo556(wildView.R,at);if(inf)ords.push(inf)}
+    }
+    if(ords.length){
+      const minNeed=Math.min(...ords.map(x=>x.need)),deadAll=ords.every(x=>x.impossible);
+      const rawMatch=rawList.filter(r=>PCP.wildFilterMatch(r.state,WFILT)&&(!q||(r.search||=[wildName(r.id),r.tags?.search,r.id,r.entry.label,wildLocation(r.entry),'第'+r.part+'段'].join(' ').toLowerCase().normalize('NFKC')).includes(q)));
+      const hiddenN=wildView.onlyHits?Math.max(0,rawMatch.length-found.length):0;
+      const ordSummary=ords.map(x=>'#'+x.at+' 门槛 '+(x.need*100).toFixed(1)+'%').join(' / ');
+      const capSummary=deadAll?'超金果 90% 上限（同序号必挣脱）':minNeed>=.75?'需金色蔓莓果（75%–90%）':minNeed>=.6?'需蔓莓果或金果（60%–75%）':minNeed>=.18?'常规可抓（<60%）':'低门槛稳抓';
+      const hideNote=hiddenN>0?' · 「只看能抓到」已隐藏 '+hiddenN+' 处会挣脱的目标':'';
+      const wxExplain=deadAll
+        ?'<b>过 1 小时或换天气会变吗？不会。</b>当前序号门槛已超过金色蔓莓果 90% 上限；不打野干等换天气/昼夜或换同闪光倍率的地图，遇到这只异色时仍是同一序号，必挣脱（重复家族直接转 30 糖除外）。<b>解法：</b>只有改变出闪序号——① 停刷等星桃果到期或新吃星桃果改变 ×1/×2 闪光率；② 切到图鉴已满/未满倍率不同的地区；③ 直接看下一期。'
+        :'<b>过 1 小时或换天气会变吗？会！</b>当前序号门槛 '+(minNeed*100).toFixed(1)+'% 低于金果 90% 上限。门槛跟野生序号绑定不变，但<b>等整点换天气/昼夜/潮汐</b>、<b>换地图</b>或<b>吃出怪池树果</b>能换成高捕获率物种，再配合蔓莓果（上限 75%）或金色蔓莓果（上限 90%），只要单球概率高于门槛就从 0% 变成 100% 必抓。';
+      explain556=`<details class="why" data-fold="wild-principle556" data-wild-explain556><summary>🎯 本期 ${esc(ordSummary)} · ${esc(capSummary)}${esc(hideNote)}（看原理）</summary><p class="sub"><b>为什么整期全 0% 或全能抓：</b>游戏按<b>野生序号 #序号</b>固定算出 4 次摇球随机数，折算成唯一投球门槛。单球上限：无果 <b>60%</b>、蔓莓果 <b>75%</b>、金色蔓莓果 <b>90%</b>。单球概率 &gt; 门槛就 100% 抓到，否则必挣脱（门槛很低时几乎全能抓，门槛 ≥90% 约占 10% 期数会全员 0%）。</p><p class="sub">${wxExplain}</p></details>`;
+    }
+  }
   const combo=!found.length&&!q&&!f&&!wildEdit&&wildMode==='all'&&wildView.onlyHits?wildView.combo521?.()||'':'';
   if(!combo)PCP.stopWild521?.();
   const pages=Math.max(1,Math.ceil(found.length/WILD_PAGE_SIZE));
@@ -5521,15 +5552,15 @@ function wildResults(){
   const start=wildPage*WILD_PAGE_SIZE;
   const summary=wildEdit?'同次可替换':'';
   const nav=`<div class="wild-pages"><span>${found.length} 处</span>${pages>1?`<button data-wpage="-1" ${wildPage?'':'disabled'} aria-label="上一页">‹</button><span>${wildPage+1} / ${pages}</span><button data-wpage="1" ${wildPage+1<pages?'':'disabled'} aria-label="下一页">›</button>`:''}</div>`;
-  if(!found.length&&!f&&wildView.onlyHits&&wildView.sourceRows?.().some(r=>!r.shot?.ok&&PCP.wildFilterMatch(r.state,WFILT))){
+  if(!found.length&&!f&&wildView.onlyHits&&rawList.some(r=>!r.shot?.ok&&PCP.wildFilterMatch(r.state,WFILT))){
     const next=!q&&!wildEdit&&wildMode==='all'&&WFILT==='miss'&&wildView.nextGap?.();
     const why=SNAP.capture505?.on===false?'游戏已关闭捕捉。':'本期没有符合筛选且预计能抓到的目标。';
-    const rescue=!q&&!wildEdit&&wildMode==='all'?wildRescueMarkup516(wildView,wildView.sourceRows()):'';
-    return tabs+'<p class="wild-none">'+why+(wildEdit?'原预约保留。':'')+'</p>'+combo+rescue+'<div class="wild-tabs">'+(next&&Number.isInteger(next.period)?'<button data-wperiod="'+next.period+'">看第 '+(next.period+1)+' 期</button>':'')+'<button data-wcatch505="all">查看全部及原因</button></div>';
+    const rescue=!q&&!wildEdit&&wildMode==='all'?wildRescueMarkup516(wildView,rawList):'';
+    return tabs+explain556+'<p class="wild-none">'+why+(wildEdit?'原预约保留。':'')+'</p>'+combo+rescue+'<div class="wild-tabs">'+(next&&Number.isInteger(next.period)?'<button data-wperiod="'+next.period+'">看第 '+(next.period+1)+' 期</button>':'')+'<button data-wcatch505="all">查看全部及原因</button></div>';
   }
-  if(!found.length&&f)return tabs+'<p class="wild-none">这个时段没有符合筛选的地点</p>';
-  if(!found.length)return tabs+combo+(wildEdit?'<p class="wild-none">此范围没有同次候选，原预约保留。</p>':wildFallback(q)||wildPeriodEmpty479(rows,view,q)||'<p class="wild-none">当前条件没有匹配地点</p>');
-  return tabs+`<div class="wild-result-head">${wildMode!=='all'?'未来 '+wildView.count+' 期':summary||'第 '+(period+1)+' 期'}${nav}</div>
+  if(!found.length&&f)return tabs+explain556+'<p class="wild-none">这个时段没有符合筛选的地点</p>';
+  if(!found.length)return tabs+explain556+combo+(wildEdit?'<p class="wild-none">此范围没有同次候选，原预约保留。</p>':wildFallback(q)||wildPeriodEmpty479(rows,view,q)||'<p class="wild-none">当前条件没有匹配地点</p>');
+  return tabs+explain556+`<div class="wild-result-head">${wildMode!=='all'?'未来 '+wildView.count+' 期':summary||'第 '+(period+1)+' 期'}${nav}</div>
     <div class="wild-grid">${found.slice(start,start+WILD_PAGE_SIZE).map(r=>wildRow(r,view)).join('')}</div>${pages>1?nav:''}`;
 }
 function updateWildResults(){
@@ -6251,7 +6282,7 @@ function waitWild311({hour=1,shot,onlyHits=false,baseRows,snap,W,R,n0,now,pace,p
     const forecast=PCP.wildForecast(R,n0,W,snap,pace&&{...pace,at:pace.at+delay},start);
     const buff=PCP.wildShinyBuff(snap,start);
     const results=!h&&baseRows?null:PCP.predictWildRegions(R,n0,W,{unlocked,buff,phase:wildPhaseAt(start),registered,shiny:snap.dexShiny||[],shinyState:shIdx,regions:D.species.regions||{},regs,enterAt:start,period,wxOf:wxFn,forecast,phaseOf:wildPhaseAt,patternZone:snap.patternZone,buffOf:bctx});
-    const rows=(results?wildOrder(results,false,shot):baseRows).filter(r=>(!onlyHits||r.shot?.ok)&&(!r.entry.wildCount||r.region.next.left+rewind>r.entry.wildBefore));
+    const rows=(results?wildOrder(results,false,shot,start):baseRows).filter(r=>(!onlyHits||r.shot?.ok)&&(!r.entry.wildCount||r.region.next.left+rewind>r.entry.wildBefore));
     if(!h)return {rows};
     const queue=qItems.map((it,i)=>{
       const ch=chByIdx.get(it.ci),rt=ch?.routes[it.part-1],left=it.at-n0+1;
@@ -6640,7 +6671,7 @@ function wildPanel(){syncSnipeLog();const W=D.wild;if(!W||!SNAP)return '';const 
     const res=PCP.wildRescue516(SNAP,W,D.species,D.capture,{
       R,rows:srcRows,allRows,regs:regs.filter(r=>WREG==='all'||r.reg===WREG),openRegs:openRegIds,
       unlocked,registered,shIdx,wxOf:wxFn,phaseOf:wildPhaseAt,bctx,shot,filter:filt,rewind,
-      period:WPERIOD,forecast,pace,arrival:n=>forecast.timeOf(n),nameOf:wildName,now
+      period:WPERIOD,forecast,pace,arrival:n=>forecast.timeOf(n),nameOf:wildName,now,qByAtMap
     });
     memo.rescue516.set(key,res);
     return res;
@@ -6652,7 +6683,7 @@ function wildPanel(){syncSnipeLog();const W=D.wild;if(!W||!SNAP)return '';const 
         WFILT===filter&&!delay312&&!wildEdit&&wildMode==='all'&&WCATCH505&&!wildQuery.trim(),
       refresh:updateWildResults})||'';
   };
-  wildView={filtered,slots,sourceRows,rescue516,combo521,open521:openRegions.map(([reg])=>reg),onlyHits:WCATCH505,now,frame,chByIdx,arrival:n=>forecast.timeOf(n),count:periodCount,clock:n=>etaFor(n)?.clock||'当前环境',shIdx,regions:regs.filter(r=>WREG==='all'||r.reg===WREG),rows,period:WPERIOD,qExactMap,qByAtMap,qLen,
+  wildView={filtered,slots,sourceRows,rescue516,combo521,open521:openRegions.map(([reg])=>reg),onlyHits:WCATCH505,R,now,frame,chByIdx,arrival:n=>forecast.timeOf(n),count:periodCount,clock:n=>etaFor(n)?.clock||'当前环境',shIdx,regions:regs.filter(r=>WREG==='all'||r.reg===WREG),rows,period:WPERIOD,qExactMap,qByAtMap,qLen,
     rewind,owner,reg:WREG,unlocked,complete,allUnlocked,patternZone:SNAP.patternZone??null,nextGap};
   h+=`<div class="wild-tabs" role="group" aria-label="投球预判"><button data-wcatch505="hit" aria-pressed="${WCATCH505}">只看能抓到</button><button data-wcatch505="all" aria-pressed="${!WCATCH505}">查看全部</button></div><div class="wild-filter">
     <select id="wild-region" aria-label="地区">${[['all','全部地区'],...openRegions].map(([k,z])=>`<option value="${k}" ${WREG===k?'selected':''}>${z}</option>`).join('')}</select>
