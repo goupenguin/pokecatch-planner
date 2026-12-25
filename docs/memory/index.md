@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|VX556|一键喂糖 未同步 后台战斗 动态补糖 野闪 闪光狙击 投球门槛 4摇 90% 星桃果 到期 等天气 预约提醒 41 43 57 67 79 81 91|chrome/core.js chrome/game.js chrome/app.js|QA-4.0.85.md tests/wild556.test.cjs tests/wild556.ui.cjs tests/wild518.test.cjs tests/candy514.ui.cjs tests/feedthumb551.ui.cjs|
 |VX555|首领 借宠 5/6 闪光团体战 异色团体战 好友 合排 传说 一次性 道具 自动重置 宝玉 葛拉西蒂亚花 黑白石 现形镜 基格尔德 推币 外唇 纠偏 27 30 31 32 35 58 70|chrome/core.js chrome/calc.js chrome/game.js chrome/worker.js chrome/app.js chrome/push425.js|QA-4.0.84.md tests/bossloan555.ui.cjs tests/shinyraid555.ui.cjs tests/resetitems555.test.cjs tests/resetitems555.ui.cjs|
 |VX554|黄线 升级 喂糖 预留 寄养 倒计时 成本 41 43 91|chrome/calc.js chrome/game.js chrome/farm150.js chrome/save-worker.js chrome/app.js|QA-4.0.84.md tests/yellow554.test.cjs tests/feedcost554.test.cjs tests/feedthumb551.ui.cjs tests/line-switch441.ui.cjs tests/eta465.ui.cjs|
 |VX552|推币 漏口 红口 空投 预算 实收 效率 34 35 36 70|chrome/core.js chrome/push425.js|QA-4.0.84.md tests/push552.ui.cjs tests/pushui502.ui.cjs tests/push474.ui.cjs tests/aim427.test.cjs|
