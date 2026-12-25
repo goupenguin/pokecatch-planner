@@ -257,6 +257,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b||b.disabled||b.getAttribute('aria-disabled')==='true')return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['4.0.81','地下多队按总收益分好友名额，派出前复核借宠。野闪空期比较换图、用果和等待时间，悬浮条倒数减少重绘'],
   ['4.0.80','每日六区团体战从自有位和好友头像都能合排换队，核对名额和保存顺序。培育屋显示满级带练、刺刺耳两色持有及连续 24 颗无闪后的机会'],
   ['4.0.79','游戏城和地下减少无效重算，首页可核对野闪、孵蛋、地下和 NPC 预报，修正借宠后预报与起始层提示'],
   ['4.0.78','刷新遇到 503 时安全重连，修复地下借宠、喂糖和游戏城文字，补充孵蛋提示、野闪建议和首领用时，减少挂机重算'],
@@ -5498,6 +5499,8 @@ function wildResults(){
     const exact=wildView.qExactMap.get(m.ci+'|'+m.nm+'|'+r.part+'|'+r.region.next.at)?.item;
     return !(exact?.uid===wildEdit&&exact.id===m.id&&(exact.formId??exact.id)===r.id);
   });
+  const combo=!found.length&&!q&&!f&&!wildEdit&&wildMode==='all'&&wildView.onlyHits?wildView.combo521?.()||'':'';
+  if(!combo)PCP.stopWild521?.();
   const pages=Math.max(1,Math.ceil(found.length/WILD_PAGE_SIZE));
   wildPage=Math.max(0,Math.min(pages-1,wildPage));
   const start=wildPage*WILD_PAGE_SIZE;
@@ -5507,10 +5510,10 @@ function wildResults(){
     const next=!q&&!wildEdit&&wildMode==='all'&&WFILT==='miss'&&wildView.nextGap?.();
     const why=SNAP.capture505?.on===false?'游戏已关闭捕捉。':'本期没有符合筛选且预计能抓到的目标。';
     const rescue=!q&&!wildEdit&&wildMode==='all'?wildRescueMarkup516(wildView,wildView.sourceRows()):'';
-    return tabs+'<p class="wild-none">'+why+(wildEdit?'原预约保留。':'')+'</p>'+rescue+'<div class="wild-tabs">'+(next&&Number.isInteger(next.period)?'<button data-wperiod="'+next.period+'">看第 '+(next.period+1)+' 期</button>':'')+'<button data-wcatch505="all">查看全部及原因</button></div>';
+    return tabs+'<p class="wild-none">'+why+(wildEdit?'原预约保留。':'')+'</p>'+combo+rescue+'<div class="wild-tabs">'+(next&&Number.isInteger(next.period)?'<button data-wperiod="'+next.period+'">看第 '+(next.period+1)+' 期</button>':'')+'<button data-wcatch505="all">查看全部及原因</button></div>';
   }
   if(!found.length&&f)return tabs+'<p class="wild-none">这个时段没有符合筛选的地点</p>';
-  if(!found.length)return tabs+(wildEdit?'<p class="wild-none">此范围没有同次候选，原预约保留。</p>':wildFallback(q)||wildPeriodEmpty479(rows,view,q)||'<p class="wild-none">当前条件没有匹配地点</p>');
+  if(!found.length)return tabs+combo+(wildEdit?'<p class="wild-none">此范围没有同次候选，原预约保留。</p>':wildFallback(q)||wildPeriodEmpty479(rows,view,q)||'<p class="wild-none">当前条件没有匹配地点</p>');
   return tabs+`<div class="wild-result-head">${wildMode!=='all'?'未来 '+wildView.count+' 期':summary||'第 '+(period+1)+' 期'}${nav}</div>
     <div class="wild-grid">${found.slice(start,start+WILD_PAGE_SIZE).map(r=>wildRow(r,view)).join('')}</div>${pages>1?nav:''}`;
 }
@@ -6627,7 +6630,14 @@ function wildPanel(){syncSnipeLog();const W=D.wild;if(!W||!SNAP)return '';const 
     memo.rescue516.set(key,res);
     return res;
   };
-  wildView={filtered,slots,sourceRows,rescue516,onlyHits:WCATCH505,now,frame,chByIdx,arrival:n=>forecast.timeOf(n),count:periodCount,clock:n=>etaFor(n)?.clock||'当前环境',shIdx,regions:regs.filter(r=>WREG==='all'||r.reg===WREG),rows,period:WPERIOD,qExactMap,qByAtMap,qLen,
+  const combo521=()=>{
+    const period=wildView.period,filter=WFILT;
+    return PCP.wildPanel521?.({s:SNAP,view:wildView,filter,name:wildName,escape:esc,place:wildLocation,
+      isCurrent:()=>TAB==='wild'&&wildView?.owner===owner&&PCP.ugOwner(SNAP)===owner&&wildView.period===period&&
+        WFILT===filter&&!delay312&&!wildEdit&&wildMode==='all'&&WCATCH505&&!wildQuery.trim(),
+      refresh:updateWildResults})||'';
+  };
+  wildView={filtered,slots,sourceRows,rescue516,combo521,open521:openRegions.map(([reg])=>reg),onlyHits:WCATCH505,now,frame,chByIdx,arrival:n=>forecast.timeOf(n),count:periodCount,clock:n=>etaFor(n)?.clock||'当前环境',shIdx,regions:regs.filter(r=>WREG==='all'||r.reg===WREG),rows,period:WPERIOD,qExactMap,qByAtMap,qLen,
     rewind,owner,reg:WREG,unlocked,complete,allUnlocked,patternZone:SNAP.patternZone??null,nextGap};
   h+=`<div class="wild-tabs" role="group" aria-label="投球预判"><button data-wcatch505="hit" aria-pressed="${WCATCH505}">只看能抓到</button><button data-wcatch505="all" aria-pressed="${!WCATCH505}">查看全部</button></div><div class="wild-filter">
     <select id="wild-region" aria-label="地区">${[['all','全部地区'],...openRegions].map(([k,z])=>`<option value="${k}" ${WREG===k?'selected':''}>${z}</option>`).join('')}</select>
@@ -8299,6 +8309,9 @@ document.addEventListener('click',e=>{
   if(catchBtn&&wildView){
     WCATCH505=catchBtn.dataset.wcatch505==='hit';wildPage=0;render();return;
   }
+  if(e.target.closest?.('#wild-results [data-retry521]')&&wildView&&TAB==='wild'){
+    PCP.retryWild521?.();updateWildResults();return;
+  }
   const regBtn=e.target.closest?.('#wild-results [data-wreg516]');
   if(regBtn&&wildView){
     WREG=regBtn.dataset.wreg516||'all';wildPage=0;render();return;
@@ -9003,7 +9016,7 @@ function trainingPage140(){
   });
   investView140.mount($('#main'),TAB,SNAP,CFST.day,CFST.plan,null,null,TWST.idle);
 }
-function render(){stopBlocAuto();if(TAB!=='raids'&&panel417)end417();if(press225&&TAB==='story'){defer225=true;return}if(TAB!=='tower'||document.hidden)clear184();if(investView140&&(!['candy','bloc','tower'].includes(TAB)||document.hidden))investView140.stop();if(TAB!=='ug'||document.hidden||!ugDemand89)stopCompare108();syncScope89();if(TAB!=='league'||document.hidden)stop89();if(job7&&(document.hidden||job7.tab!==TAB))stop7();if(skillJob&&(document.hidden||skillJob.tab!==TAB))stopSkill();if(TAB!=='candy')stop313();if(replayJob&&replayJob.tab!==TAB)stopReplay();if(document.hidden){HIDDENDIRTY=true;return}if(TAB!=='tower')stopTowerTrial();if(TAB!=='giant'&&giantJob?.worker){giantJob.worker.terminate();giantJob=null}RT0=performance.now();try{if(SNAP)C.ensureTiers(SNAP)}catch(e){}try{const PK={bosses:['bossUps','bossAlt','boss','bossCur'],raids:['bossUps','bossAlt','boss','bossCur'],ug:['ugday','ug','cur'],lv:['ugult','lv','ug'],story:['story']}[TAB];if(PK&&window.PCP_CACHE&&PCP_CACHE.prioritizeKind)PCP_CACHE.prioritizeKind(PK)}catch(e){}document.title="Poke'Catch 规划器";try{let ck=document.getElementById('pcpclock');const b=document.querySelector('header .brand');if(!ck&&b){ck=document.createElement('span');ck.id='pcpclock';b.appendChild(ck);const tk=()=>{if(document.body.classList.contains('embedded-card'))return;const time=PCR.HM(Date.now());if(ck.textContent!==time)ck.textContent=time};tk();pcpEvery(tk,10000)}}catch(e){}const sy=window.scrollY,same=LASTTAB===TAB;const prevTab=LASTTAB;if(!same&&TAB==='wild'){WCATCH505=true;if(huntByPeriod)defaultWild105()}if(!same&&prevTab==='wild'){stopOrdinary506();defaultWild105()}LASTTAB=TAB;if(!same)pcpWakePage();if(!fullRun&&!same&&prevTab!==null&&window.PCP_CACHE&&(PCP_CACHE.busy||PCP_CACHE.pendingArgs))(PCP_CACHE.cancel||PCP_CACHE.stop)();if(!same)scheduleVisible(true);if(!SNAP){MAINHTML=null;$('#main').inert=false;$('#main').innerHTML=`${TAB==='home'?releaseCard()+newsCard():''}<section class="card"><h3>还没有存档数据</h3><p>${window.PCP_HOWTO||'等待游戏页自动同步存档。'}</p></section>`;return}
+function render(){stopBlocAuto();if(TAB!=='wild')PCP.stopWild521?.();if(TAB!=='raids'&&panel417)end417();if(press225&&TAB==='story'){defer225=true;return}if(TAB!=='tower'||document.hidden)clear184();if(investView140&&(!['candy','bloc','tower'].includes(TAB)||document.hidden))investView140.stop();if(TAB!=='ug'||document.hidden||!ugDemand89)stopCompare108();syncScope89();if(TAB!=='league'||document.hidden)stop89();if(job7&&(document.hidden||job7.tab!==TAB))stop7();if(skillJob&&(document.hidden||skillJob.tab!==TAB))stopSkill();if(TAB!=='candy')stop313();if(replayJob&&replayJob.tab!==TAB)stopReplay();if(document.hidden){HIDDENDIRTY=true;return}if(TAB!=='tower')stopTowerTrial();if(TAB!=='giant'&&giantJob?.worker){giantJob.worker.terminate();giantJob=null}RT0=performance.now();try{if(SNAP)C.ensureTiers(SNAP)}catch(e){}try{const PK={bosses:['bossUps','bossAlt','boss','bossCur'],raids:['bossUps','bossAlt','boss','bossCur'],ug:['ugday','ug','cur'],lv:['ugult','lv','ug'],story:['story']}[TAB];if(PK&&window.PCP_CACHE&&PCP_CACHE.prioritizeKind)PCP_CACHE.prioritizeKind(PK)}catch(e){}document.title="Poke'Catch 规划器";try{let ck=document.getElementById('pcpclock');const b=document.querySelector('header .brand');if(!ck&&b){ck=document.createElement('span');ck.id='pcpclock';b.appendChild(ck);const tk=()=>{if(document.body.classList.contains('embedded-card'))return;const time=PCR.HM(Date.now());if(ck.textContent!==time)ck.textContent=time};tk();pcpEvery(tk,10000)}}catch(e){}const sy=window.scrollY,same=LASTTAB===TAB;const prevTab=LASTTAB;if(!same&&TAB==='wild'){WCATCH505=true;if(huntByPeriod)defaultWild105()}if(!same&&prevTab==='wild'){stopOrdinary506();defaultWild105()}LASTTAB=TAB;if(!same)pcpWakePage();if(!fullRun&&!same&&prevTab!==null&&window.PCP_CACHE&&(PCP_CACHE.busy||PCP_CACHE.pendingArgs))(PCP_CACHE.cancel||PCP_CACHE.stop)();if(!same)scheduleVisible(true);if(!SNAP){MAINHTML=null;$('#main').inert=false;$('#main').innerHTML=`${TAB==='home'?releaseCard()+newsCard():''}<section class="card"><h3>还没有存档数据</h3><p>${window.PCP_HOWTO||'等待游戏页自动同步存档。'}</p></section>`;return}
   if(!same||Date.now()-sampleAt7>=300000){sampleAt7=Date.now();auditRecord7()}
   const f={home,trade:()=>tradeGuide107().replace('<details class=', '<details open class='),casino:casino2111,league:leaguePage89,story:storyModes219,bosses,raids:()=>bosses('raid'),bloc:()=>eventPage404('bloc'),candy:()=>eventPage404('candy'),tower:()=>'<section class="v7-panel"><button data-pilot7="tower">跟踪本轮</button></section>'+(towerCard()||'<section class="card">正在读取对战塔数据</section>'),ug:underground,lv:leveling,giant:()=>'<div class="farmLinks162"><button data-t="farm">‹ 挂机收益</button></div>'+giantPage(),mega,wild:wildPanel,farm,breed:()=>breed()+breed7(),dex,box,rem:()=>display162()+reminderPage(),gain:()=>gainPage()+history7()+gainOverview162()}[TAB];if(refreshNav220()){
     for(const row of $('#tabs').children){

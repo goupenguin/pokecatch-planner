@@ -1,0 +1,117 @@
+// Joint choice among fully scored, verified underground rows. No DOM or game actions.
+(function(P){
+'use strict';
+const eps=1e-9;
+const cmp=(a,b)=>Math.abs(a-b)<=eps?0:a-b;
+const better=(a,b)=>cmp(a.gain,b.gain)||cmp(a.floors,b.floors)||cmp(a.loot,b.loot)||
+  b.borrow-a.borrow||b.changed-a.changed||(a.known===b.known&&a.known?cmp(b.seconds,a.seconds):0);
+function jointLoans535(pools,used={}){
+  if(!Array.isArray(pools)||!pools.length||pools.length>4)return null;
+  const choices=[],max=[0,0,0,0,0],held=new Set(),counts=new Map(),picks=[];
+  const zero={gain:0,floors:0,loot:0,borrow:0,changed:0,seconds:0,known:true};
+  let best=null;
+  for(const pool of pools){
+    if(!Array.isArray(pool)||pool.length>17)return null;
+    const rows=[];
+    for(const r of pool){
+      if(!Array.isArray(r?.team))return null;
+      const keys=r.team.map(String),group=r.group;
+      if(keys?.length!==3||new Set(keys).size!==3||r.team.some(x=>x==null||String(x)==='')||
+         ![r.gain,r.floors,r.loot].every(Number.isFinite))return null;
+      const loans=keys.filter(k=>k.startsWith('f:'));
+      if(loans.length!==Number(!!group)||group&&typeof group!=='string')return null;
+      if(group){
+        const n=used?.[group]??0;
+        if(!Number.isInteger(n)||n<0)return null;
+        if(n>=3)continue;
+        counts.set(group,n);
+      }
+      const known=Number.isFinite(r.seconds)&&r.seconds>0;
+      rows.push({r,keys,group,gain:r.gain,floors:r.floors,loot:r.loot,borrow:+!!group,
+        changed:+!r.retained,seconds:known?r.seconds:0,known});
+    }
+    if(!rows.length)return null;
+    choices.push(rows.sort((a,b)=>better(b,a)));
+  }
+  for(let i=choices.length-1;i>=0;i--)max[i]=max[i+1]+Math.max(...choices[i].map(x=>x.gain));
+  function search(i,total){
+    if(best&&total.gain+max[i]<best.gain-eps)return;
+    if(i===choices.length){
+      if(!best||better(total,best)>0)best={...total,picks:picks.slice()};
+      return;
+    }
+    for(const x of choices[i]){
+      const {keys,group}=x;
+      if(keys.some(k=>held.has(k))||group&&counts.get(group)>=3)continue;
+      keys.forEach(k=>held.add(k));
+      if(group)counts.set(group,counts.get(group)+1);
+      picks.push(x.r);
+      search(i+1,{gain:total.gain+x.gain,floors:total.floors+x.floors,loot:total.loot+x.loot,
+        borrow:total.borrow+x.borrow,changed:total.changed+x.changed,seconds:total.seconds+x.seconds,
+        known:total.known&&x.known});
+      picks.pop();
+      if(group)counts.set(group,counts.get(group)-1);
+      keys.forEach(k=>held.delete(k));
+    }
+  }
+  search(0,zero);
+  return best;
+}
+function loanOptions535(row,result,local,current,note){
+  const same=(a,b)=>a.length===b.length&&a.every((u,i)=>String(u)===String(b[i]));
+  const choices=[],hasGuest=current.some(u=>String(u).startsWith('f:'));
+  const base=result?.borrow440?.planned||result?.compared514?.planned;
+  if(!hasGuest)choices.push({team:row.team,group:'',gain:0,floors:0,loot:0,retained:same(row.team,current),
+    seconds:base?.seconds||row.seconds,note});
+  if(result?.borrow440?.better){
+    for(const cmp of result.alternatives535||[result.borrow440]){
+      const guest=local.get(cmp.offer);
+      if(!guest?.borrowed||guest.bonus!==cmp.bonus||!cmp.better||cmp.team[cmp.slot]!==cmp.offer||
+        !cmp.planned?.loot||!cmp.after?.loot)throw Error('好友比较结果不完整，保留原队');
+      const team=cmp.team.map((u,i)=>i===cmp.slot?guest.u:u);
+      if(hasGuest&&cmp.retained&&!same(current,team))throw Error('原队借宠变化，保留原队');
+      choices.push({team,cmp,group:P.inputHash(guest.u.split(':')[1]),retained:!!cmp.retained,
+        gain:cmp.after.value-cmp.planned.value,floors:cmp.after.floor-cmp.planned.floor,
+        loot:cmp.after.loot.value-cmp.planned.loot.value,seconds:cmp.after.seconds});
+    }
+  }
+  if(!choices.length)throw Error('原队借宠无法核实，已保留');
+  return choices;
+}
+// Compare all other game inputs while accounting for only our acknowledged
+// changes in these bays. An unreadable slot, outside edit or quota change stops.
+function loanContext535(s,job,view){
+  for(const r of job.rows){
+    const key='under:'+r.bay,expect=r.applied535?r.team:job.original535[key],now=s.eventTeams?.[key]||[];
+    if(!expect||expect.length!==now.length||now.some((u,i)=>String(u)!==String(expect[i])))
+      throw Error((r.bay+1)+' 号位编队已变化，请重新配队');
+    delete view.eventTeams[key];
+  }
+  const fl=s.ugLend440;
+  return {snap:view,used:fl?.used||{},counts:fl?.counts||{}};
+}
+// An occupied card is never a candidate. In another open underground bay it
+// can corroborate a saved guest omitted by its own list. A cooldown, any
+// ambiguous label or a missing sprite is not proof of continued availability.
+function heldCards535(pk){
+  const cards=new Map();
+  for(const el of pk.querySelectorAll('#evt-lend:not([hidden]) .evt-lend-grid .pc-cell.evt-lock[data-uid]')){
+    const label=el.querySelector('.lvl.evt-cd')?.textContent.trim(),bay=label?.match(/^[^\d:]*([1-4])[^\d:]*$/)?.[1];
+    const title=el.title||'',level=title.match(/\bLv\.?\s*(\d+)\b/i)?.[1];
+    const img=el.querySelector('.sprbox img[data-id]'),src=img?.getAttribute('src')||'';
+    const head=el.closest('.evt-lend-grid')?.previousElementSibling;
+    const tier=head?.matches('.evt-lend-lv')?head.querySelector('.fg-hb span')?.textContent.trim():'';
+    if(!bay||!level||!title.endsWith(label)||!img||!src||!(/^[0-4]$/.test(tier))||
+       !/^(?:队伍|隊伍|team|équipe)\s*[1-4]$/i.test(label)||el.hidden||el.closest('[hidden],[inert]'))continue;
+    const uid=el.dataset.uid;
+    cards.set(uid,cards.has(uid)?null:{bay:+bay-1,i:+img.dataset.id,l:+level,s:+/\/shiny\//.test(src),
+      r:['','I','II','III','IV','V'].indexOf(el.querySelector('.rk-n')?.textContent.trim()||''),bonus:[0,3,6,10,15][+tier]});
+  }
+  return cards;
+}
+function heldMatch535(cards,bay,m){
+  const row=cards?.get(m.u);
+  return !!row&&row.bay===bay&&row.i===m.i&&row.l===m.l&&row.r===m.r&&row.s===+m.s&&row.bonus===m.bonus;
+}
+Object.assign(P,{jointLoans535,loanOptions535,loanContext535,heldCards535,heldMatch535});
+})(PCP);

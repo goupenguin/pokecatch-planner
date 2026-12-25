@@ -68,9 +68,26 @@ try{
   mode=1;
   assert.equal(run({offers:[{...offer,bonus:0}]}).none,1);
   assert.equal(run().borrow440.after.value,23);
+  calls=0;
+  const multi=run({joint535:true,offers:[offer,{...offer,u:'lend440-twin'}]});
+  const paired=calls;calls=0;
+  const single=run({joint535:true,offers:[offer]});
+  assert.equal(paired,calls,'identical loan must reuse all simulations');
+  assert.equal(multi.borrow440.after.value,single.borrow440.after.value);
+  assert.deepEqual([...new Set(multi.alternatives535.map(x=>x.offer))].sort(),['lend440-twin',offer.u]);
+  for(const x of multi.alternatives535){
+    assert.equal(x.team[x.slot],x.offer);assert(x.better);assert.equal(x.after.value,23);
+  }
+  const other=run({joint535:true,offers:[offer,{...offer,bonus:10,u:'lend440-low'}]});
+  assert.equal(other.alternatives535.find(x=>x.offer==='lend440-low').after.value,22);
+  assert.equal(other.alternatives535.find(x=>x.offer===offer.u).after.value,23);
+  assert(!run({joint535:true,offers:[{...offer,bonus:0}]}).alternatives535);
+  console.log('PASS joint aliases reuse',paired,'simulations, different bonus retained');
   const current=[offer.u,'b','d'],held={current,offers:[{...offer,selected:true}]};
   const tied=run(held).borrow440;
   assert.equal(tied.retained,true);assert.deepEqual(tied.team,current);
+  const heldJoint=run({...held,joint535:true,offers:[...held.offers,{...offer,u:'lend440-2'}]});
+  assert.deepEqual(heldJoint.alternatives535.map(c=>c.team),[current]);
   assert.equal(tied.after.value,23);
   for(const [edit,job] of [[{current},{}],[held,{locked:['d']}],[{...held,current:[offer.u,'d','d']},{}]])
     assert.equal(run(edit,job).unverified507,true);
