@@ -26,6 +26,7 @@ const groups=[
   ['outcomes520.test.cjs',['PASS worker to tracker','PASS egg, NPC','PASS wild and underground evidence']],
   ...['chromium','firefox'].map(browser=>['outcomes520.ui.cjs '+browser,[
     'PASS '+browser+' observed egg and NPC','PASS '+browser+' receipt panel 320','PASS '+browser+' receipt panel 820']]),
+  ...['chromium','firefox'].map(engine=>['hud539.ui.cjs '+engine,['open','closed'].map(state=>'PASS HUD counter '+engine+' '+state+' 16')]),
   ['budget519.test.cjs',['PASS 710 live reserves']],
   ['idle518.test.cjs',['PASS 240 unchanged','PASS 8 capture settings']],
   ['nursery518.official.cjs',['PASS public 0.6.32']],
@@ -37,6 +38,7 @@ const groups=[
   ['pension-cost529.test.cjs',['PASS family input all','PASS family input filtered']],
   ['pension529.official.cjs',['PASS original At As','PASS original #830-853',...['four','clocks','tied','link','cap'].map(m=>'PASS pension ticks '+m+' ')]],
   ...['chromium','firefox'].map(engine=>['pension529.ui.cjs '+engine,[320,820].map(w=>'PASS family UI '+engine+' '+w)]),
+  ['read535.test.cjs',['PASS batch 16 reads']],
   ['joint535.test.cjs',['PASS joint last quota','PASS joint vs exhaustive 500']],
   ['ug472.test.cjs',['PASS joint aliases reuse','PASS ug472 joint teams']],
   ['raidmoves530.test.cjs',['PASS split moves 10300','PASS full wins prefer speed']],
