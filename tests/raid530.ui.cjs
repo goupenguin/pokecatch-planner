@@ -34,11 +34,20 @@ async function run(browser,region,entry,width,kind='normal'){
   if(!row.querySelector('[data-raid-'+entry+']'))throw Error('missing native '+entry+' entry');
   a.Screens.raid.bind530(root.querySelector('.rh-pn-box'));
   const selector='[data-raid-'+entry+'="'+region+'"]';
+  if(['late','isolated','stuck'].includes(kind)){
+   window.late530=a.Cloud.friends.list;
+   a.Cloud.friends.list=[];a.Cloud.friends.loaded=false;
+   if(kind!=='isolated')window.Cloud=a.Cloud;
+  }
   const native=a.EventTeam.open;
-  a.EventTeam.open=(id,opt)=>{opens530++;window.opt530={id,key:opt.key,tab:opt.tab||'pc'};return native(id,opt)};
+  a.EventTeam.open=(id,opt)=>{opens530++;window.opt530={id,key:opt.key,tab:opt.tab||'pc'};const ret=native(id,opt);root.querySelector('.rh-pn-box').style.pointerEvents='none';
+    if(window.late530&&kind!=='stuck')setTimeout(()=>{a.Cloud.friends.list=late530;a.Cloud.friends.loaded=true},kind==='late'?770:325);
+    return ret;
+  };
   return {selector,key};
  },{region,entry,kind,cases})};
- const {page,state,errors,key}=await setup(browser,'raid',width,'',fixture);
+ const abort=['used','withdraw','manual','switch','close','day','region'].includes(kind);
+ const {page,state,errors,key}=await setup(browser,'raid',width,abort?kind:'',fixture);
  try{
   const read=()=>page.evaluate(()=>({
    status:document.querySelector('[data-friend472]')?.textContent,
@@ -47,11 +56,29 @@ async function run(browser,region,entry,width,kind='normal'){
    tab:document.querySelector('#evt-seg .on')?.dataset.tab,
    open:opens530,fight:start530,visited:opt530,comparisons,gestures,guests,sentPersonal,debug
   }));
+  if(abort){
+    await page.waitForFunction(()=>comparisons===1);
+    const before=await state();
+    if(kind==='manual')await page.locator('#evt-seg [data-tab=pc]').click();
+    if(kind==='close')await page.locator('#evt-pick [data-evt-close]').first().click();
+    if(kind==='switch')await page.evaluate(()=>{real440.Game.S.trainer.id++;real440.Game.save()});
+    if(kind==='withdraw')await page.evaluate(()=>{real440.Cloud.friends.list[0].lend=[]});
+    if(kind==='used')await page.evaluate(()=>{real440.Game.S.fl.used['f:demo:a']=1;real440.Game.save()});
+    if(kind==='day')await page.evaluate(()=>{PCP.ugDate=()=>'2040-02-01'});
+    if(kind==='region')await page.evaluate(()=>{document.querySelector('#evt-pick-head .evt-leg img[data-id]').dataset.id='160'});
+    await page.waitForTimeout(1940);
+    assert.deepEqual(await state(),before);assert.equal(await page.evaluate(()=>gestures+start530),0);assert.deepEqual(errors,[]);
+    console.log('PASS guard530',kind);return;
+  }
   await page.waitForFunction(()=>{const s=document.querySelector('[data-friend472]')?.textContent;return s&&!s.includes('正在')},null,{timeout:18000});
   const d=await read(),[team,saved,started]=await state();
   console.log(engine,region,entry,kind,Date.now()-t,JSON.stringify(d),JSON.stringify(team),JSON.stringify(saved));
   assert.equal(d.open,1);assert.equal(started+d.fight,0);assert.equal(d.sentPersonal,false);
   assert.equal(d.visited.key,key);assert.equal(d.visited.id,cases[region]);assert.equal(d.tab,entry==='lend'?'lend':'pc');
+  if(kind==='stuck'){
+    assert.equal(d.comparisons,0);assert.equal(d.gestures,0);assert.match(d.status,/好友列表.*保留原队/);
+    assert.deepEqual(team,['u0','u1']);assert.deepEqual(team,saved);assert.deepEqual(errors,[]);console.log('PASS guard530',kind);return;
+  }
   assert.equal(d.comparisons,1);assert.equal(d.guests,4);
   assert.deepEqual(team,saved);assert.deepEqual(team.map(String),d.selected.filter(Boolean));
   assert.equal(team.length,6);assert.equal(new Set(team).size,6);
@@ -69,7 +96,10 @@ async function run(browser,region,entry,width,kind='normal'){
  try{
   for(const [i,region] of Object.keys(cases).entries()){
    if(names.length&&!names.includes(region))continue;
-   await run(browser,region,i%2?'lend':'edit',[320,390,820][i%3],i%3===1?'empty':'normal');
+   for(const entry of ['edit','lend'])await run(browser,region,entry,[320,390,820][(i+(entry==='lend'))%3],i%3===1?'empty':'normal');
   }
+   for(const kind of ['late','isolated','stuck','used','withdraw','manual','switch','close','day','region']){
+     if(!names.length||names.includes(kind))await run(browser,'kanto','lend',390,kind);
+   }
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

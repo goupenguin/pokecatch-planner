@@ -12,7 +12,7 @@ assert.ok(p.plan(one,key).target>=829,'one regular must not stop forecasting');
 assert.ok(p.plan(both,key).target>=829,'later eggs still visible');
 assert.match(p.spikyStatus527(one),/普通 1.*闪光 0.*缺闪光/);
 assert.match(p.spikyStatus527({...one,mons:[mon(1,false)]}),/普通 0.*闪光 1.*缺普通/);
-assert.match(p.spikyStatus527(both),/同色重复转糖/);
+assert.match(p.spikyStatus527(both),/同侧同色判重/);
 assert.match(p.spikyStatus527(base),/曾登记/);
 const split={...both,linkSide:'to',mons:[...both.mons,mon(1,true)]};
 assert.match(p.spikyStatus527(split),/本侧.*普通 0.*闪光 1.*缺普通.*另侧.*普通 1.*闪光 1/);

@@ -298,6 +298,8 @@ function slim(raw,meta,reuse174=null){
       day:S.worldDay?.d,used:S.worldReset1912&&Array.isArray(S.worldDay?.ns)?S.worldDay.ns.slice(0,3):[]},
     wildGifts:wildGifts(S.adv?.gifts),
     ...(S.link?.from?{penFrom528:S.link.from}:{}),
+    ...((S.tradeOut||S.worldOuts?.length||S.tradeIn||S.mktOut?.length)?{spikyHeld527:
+      [S.tradeOut,...(Array.isArray(S.worldOuts)?S.worldOuts:[]),S.tradeIn,...(Array.isArray(S.mktOut)?S.mktOut:[])].filter(o=>o?.mon?.id===17201).length}:{}),
     penSlots107:Math.min(4,Math.max(+S.pension?.open?.slots||1,S.pension?.mons?.length||0)),
     johtoEgg183:Array.isArray(S.travel?.to)?S.travel.to.includes('johto'):null,
     eggWait165:Array.isArray(S.pension?.wait)?S.pension.wait.length:0,
