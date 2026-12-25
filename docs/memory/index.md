@@ -4,6 +4,10 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|VX539|悬浮条 掉帧 倒数 重排 样式 省电 13 15 93|chrome/game.js chrome/hud-style.js|QA-4.0.81.md tests/hud539.ui.cjs tests/heat515.ui.cjs|
+|VX536|每日 团体战 计数 名册 不完整 30 31|chrome/game.js|QA-4.0.81.md tests/raid530.ui.cjs|
+|VX533|地下 借宠 好友 名额 收益 回执 重配 30 31 32|chrome/joint-loans.js chrome/game.js chrome/compute.js|QA-4.0.81.md tests/joint535.test.cjs tests/read535.test.cjs tests/ug472.test.cjs tests/batch514.ui.cjs|
+|VX521|狙击 空期 换图 等待 组合 树果 昼夜 天气 79|chrome/wild-options.js chrome/wild-panel.js chrome/worker.js chrome/core.js chrome/app.js|QA-4.0.81.md tests/wild521.test.cjs tests/wild521.ui.cjs tests/wild518.test.cjs|
 |VX530|每日 六区 团体战 好友 名额 分栏 换队 30 31 32 92|chrome/game.js chrome/raid417.js chrome/worker.js|QA-4.0.80.md tests/raid530.ui.cjs tests/raidmoves530.test.cjs tests/friends472.ui.cjs tests/friend490.test.cjs scripts/qa-regressions519.cjs|
 |VX527|刺刺耳 皮丘 24 颗 连续 孵蛋 满级 家族 带练 寄养 糖 60 80|chrome/pichu.js chrome/pension-view.js chrome/core.js chrome/calc.js chrome/game.js chrome/app.js|QA-4.0.80.md tests/collection527.test.cjs tests/family528.test.cjs tests/pension529.official.cjs tests/pension529.ui.cjs tests/pension-cost529.test.cjs tests/public0632.cjs|
 |VX522|地下 省电 读档 经验 起始层 13 15 93|chrome/game.js|QA-4.0.79.md tests/under522.ui.cjs tests/ugview513.ui.cjs|

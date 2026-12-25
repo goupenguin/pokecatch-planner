@@ -7432,11 +7432,21 @@ function undergroundProgress(data){
   let ticket8=null,note8='',busy8=false,stopped8=false,panel8=null,offer8=null;
   const same8=(a,b)=>a?.length===3&&b?.length===3&&a.every((x,i)=>String(x)===String(b[i]));
   const bay8=row=>document.querySelector('#ug-root .ug-bay.idle[data-bay="'+row.bay+'"]');
+  // Only the current, visible batch owns this decoded copy. Always read the
+  // actual save and day file. Never cache the clock, permissions or receipts.
+  let lastRead535=null;
   const read8=()=>{
     const raw=rawSave();
     if(!raw)throw Error('等待读档');
     program8(true);
-    const state=PCP.unpack(JSON.parse(raw)),snap=undergroundSnap106(PCP.slim(state));
+    const prev=raw===lastRead535?.raw?lastRead535:null;
+    const state=prev?.state||PCP.unpack(JSON.parse(raw));
+    if(PCP.wildShinyEnemy(state.adv))throw Error('正在遭遇野生异色，停止地下操作');
+    const snap=undergroundSnap106(PCP.slim(state,undefined,prev?.reuse));
+    if(!prev){
+      const {mons,dexShiny,dexCaught,dexLost,dexHere,dexNormal}=snap;
+      lastRead535={raw,state,reuse:{mons,dex:{dexShiny,dexCaught,dexLost,dexHere,dexNormal}}};
+    }
     if(state.fl)Object.defineProperty(snap,'ugLend440',{value:PCP.ugLendSave440(state.fl)});
     return snap;
   };
@@ -7523,7 +7533,11 @@ function undergroundProgress(data){
     const order=(job||offer8)?.planEntry?.res?.fixedPlan252?.order224;
     const day=(job||offer8)?.planEntry?.res?.fixedPlan252?.day226;
     const summary=day&&order&&!rows.some(r=>r.guest)&&order.bays.length===rows.length?'<div style="color:#a7f3d0;margin-bottom:6px">本批 '+day.exec.map(b=>(b+1)+'号').join(' → ')+' · '+'余下 '+day.path.length+' 趟预计'+escUg(PCP.ugGoals[(job||offer8).goal])+' '+PCP.ugAmount((job||offer8).goal,day.after)+'</div>':order&&order.bays.length===rows.length?'<div style="color:#a7f3d0;margin-bottom:6px">'+order.bays.map(b=>(b+1)+'号').join(' → ')+' · '+escUg(PCP.ugGoals[(job||offer8).goal])+' '+PCP.ugAmount((job||offer8).goal,order.before)+' → '+PCP.ugAmount((job||offer8).goal,order.after)+'</div>':'';
-    const html=warning+summary+cards+(note8?'<p role="status">'+escUg(note8)+'</p>':'')+buttons;
+    const result=job?.prepared&&job.joint535;
+    const extra=result?'<div data-joint535 style="color:#a7f3d0;margin-bottom:6px">本批 '+rows.length+' 队 · 借 '+result.borrow+' 只 · '+
+      (result.borrow?'预计'+escUg(PCP.ugGoals[job.goal])+' '+(result.gain>1e-9?'+'+PCP.ugAmount(job.goal,result.gain):'持平')+
+       '（与自有方案同层起，比较入围队伍）':'保留好友名额')+'</div>':'';
+    const html=warning+(rows.some(r=>r.guest)?'':summary)+extra+cards+(note8?'<p role="status">'+escUg(note8)+'</p>':'')+buttons;
     const changed=panel8._html!==html||panel8.querySelectorAll('[data-batch8=prepare]').length>1;
     if(changed){panel8._html=html;panel8.innerHTML=html}
     panel8.hidden=!html;
@@ -7545,6 +7559,42 @@ function undergroundProgress(data){
   const interrupt514=e=>{if(e.isTrusted&&busy8)invalidate8()};
   onWin('pointerdown',interrupt514,true);onWin('keydown',interrupt514,true);
   onWin('pcp-interrupt200',invalidate8);
+  async function visitBay535(job,r,source,phase,probe,pick535){
+    const target='under:'+r.bay;
+    if(typeof batchFriends514!=='function'&&same8(source.s.eventTeams?.[target],r.team))return;
+    note8=(phase==='probe'?'只读比较 ':phase==='verify'?'借宠复核 · ':phase==='apply'?'核对并准备 ':'正在准备 ')+(r.bay+1)+' 号位，尚未出发';show8();
+    const slot=bay8(r).querySelector('[data-ug-slot="'+r.bay+'.0"]');
+    if(!slot||!fillOpenPicker)throw Error('未找到地下选队入口');
+    slot.click();
+    const pk=await wait8(job,()=>document.querySelector('#evt-pick.open #evt-team > .slot')?.closest('#evt-pick'),2500,'游戏没有打开地下编队');
+    const valid=()=>fresh8(job)&&(!window.__pcpWildLockOn?.()||undergroundFree204?.())&&pk.classList.contains('open')&&
+      Number(pk.querySelector('#evt-pick-head h2')?.textContent.match(/\d+/)?.[0])===r.bay+1&&
+      pk.querySelector('#evt-pick-head .ug-theme')?.textContent.includes(names[r.b]);
+    if(!valid())throw Error('地下编队窗口与规划不符');
+    const {s:current,roster}=check8(job);
+    const pick=typeof batchFriends514==='function'?await batchFriends514(pk,r,job,current,valid,species,read8,phase,probe,pick535):{};
+    if(!valid())throw Error('已停止地下配队');
+    if(phase!=='probe'&&phase!=='verify'){
+      const team=pick.team||r.team.map(u=>roster.byUid.get(String(u))),wanted=team.map(m=>m.u);
+      const keep=same8(current.eventTeams?.[target],wanted);
+      const msg=keep&&!pick.guest?'':await fillOpenPicker(pk,target,team,valid,team.map(m=>species[m.i]?.n||''),job.owner,null,pick.loan,keep);
+      if(keep&&pick.guest&&pick.loan.unverifiedLoan&&pick.cmp?.retained&&probe?.seen535&&phase==='apply')
+        r.recheck535=true;
+      if(!valid()||pick.guest&&!pick.loan.confirmed&&!r.recheck535||!same8(read8().eventTeams?.[target],wanted))throw Error(ugBlock205||msg||'队员未保存');
+      r.note514=pick.note;r.detail514=pick.detail;
+      if(pick.guest){
+        r.guest=pick.guest;r.team=wanted;r.ids=team.map(m=>m.i);r.stats514=team.map(ugStats514);
+        r.labels=team.map(m=>(m.borrowed?'【借】':'')+(m.s?'✨':'')+(species[m.i]?.n||'#'+m.i)+' Lv.'+m.l+' '+m.r+' 阶');
+        // A fixed roll for the owned trio is invalid as soon as a loan replaces it.
+        const {value,floor,range,seconds,loot,peak,hits390,trials308}=pick.cmp.after;
+        Object.assign(r,{fixed252:null,value,floor,d:floor,range,seconds,expectedGeodes:loot.geodes,peak,hits390,trials308});
+      }
+      r.applied535=true;
+    }
+    pk.querySelector('[data-evt-close]')?.click();
+    await wait8(job,()=>!document.querySelector('#evt-pick.open'),1600,'请关闭选队窗口后重试');
+    return pick;
+  }
   async function batch8(action){
     if(action==='cancel'){invalidate8();if(!busy8)note8='已取消派出，保留已选的成员和层数';refreshBays();return}
     if(busy8)return;
@@ -7562,37 +7612,32 @@ function undergroundProgress(data){
       if(action==='prepare'){
         const initial=check8(job);
         if(initial.roster.stamp()!==job.stamp)throw Error('规划已更新');
-        for(const r of job.rows){
-          note8='正在准备 '+(r.bay+1)+' 号位，尚未出发';show8();
-          const {s:current,roster}=r===job.rows[0]?initial:check8(job),target='under:'+r.bay;
-          // An already filled own trio still needs the live friend comparison.
-          if(typeof batchFriends514==='function'||!same8(current.eventTeams?.[target],r.team)){
-            const slot=bay8(r).querySelector('[data-ug-slot="'+r.bay+'.0"]');
-            if(!slot||!fillOpenPicker)throw Error('未找到地下选队入口');
-            slot.click();
-            const pk=await wait8(job,()=>document.querySelector('#evt-pick.open #evt-team > .slot')?.closest('#evt-pick'),2500,'游戏没有打开地下编队');
-            const valid=()=>fresh8(job)&&(!window.__pcpWildLockOn?.()||undergroundFree204?.())&&pk.classList.contains('open')&&
-              Number(pk.querySelector('#evt-pick-head h2')?.textContent.match(/\d+/)?.[0])===r.bay+1&&
-              pk.querySelector('#evt-pick-head .ug-theme')?.textContent.includes(names[r.b]);
-            if(!valid())throw Error('地下编队窗口与规划不符');
-            note8='正在比较 '+(r.bay+1)+' 号位的好友、层数和奖励';show8();
-            const pick=typeof batchFriends514==='function'?await batchFriends514(pk,r,job,current,valid,species,read8):{};
-            if(!valid())throw Error('已停止地下配队');
-            const team=pick.team||r.team.map(u=>roster.byUid.get(String(u))),wanted=team.map(m=>m.u);
-            const keep=same8(current.eventTeams?.[target],wanted);
-            const msg=keep&&!pick.guest?'':await fillOpenPicker(pk,target,team,valid,team.map(m=>species[m.i]?.n||''),job.owner,null,pick.loan,keep);
-            if(!valid()||pick.guest&&!pick.loan.confirmed||!same8(read8().eventTeams?.[target],wanted))throw Error(ugBlock205||msg||'队员未保存');
-            r.note514=pick.note;r.detail514=pick.detail;
-            if(pick.guest){
-              r.guest=pick.guest;r.team=wanted;r.ids=team.map(m=>m.i);r.stats514=team.map(ugStats514);
-              r.labels=team.map(m=>(m.borrowed?'【借】':'')+(m.s?'✨':'')+(species[m.i]?.n||'#'+m.i)+' Lv.'+m.l+' '+m.r+' 阶');
-              // A fixed roll for the owned trio is invalid as soon as a loan replaces it.
-              const {value,floor,range,seconds,loot,peak,hits390,trials308}=pick.cmp.after;
-              Object.assign(r,{fixed252:null,value,floor,d:floor,range,seconds,expectedGeodes:loot.geodes,peak,hits390,trials308});
-            }
-            pk.querySelector('[data-evt-close]')?.click();
-            await wait8(job,()=>!document.querySelector('#evt-pick.open'),1600,'请关闭选队窗口后重试');
+        const joint=job.rows.length>1&&typeof batchFriends514==='function',probes=[];
+        if(joint){
+          job.original535=Object.fromEntries(job.rows.map(r=>{
+            const key='under:'+r.bay;
+            return [key,initial.s.eventTeams?.[key]||[]];
+          }));
+          for(const r of job.rows){
+            const p=await visitBay535(job,r,probes.length?check8(job):initial,'probe');
+            if(probes.length&&p.state!==probes[0].state)throw Error('比较时队伍或好友次数已变化，保留原队');
+            probes.push(p);
           }
+          const best=PCP.jointLoans535(probes.map(p=>p.choices),initial.s.ugLend440?.counts);
+          if(!best)throw Error('本批借用次数或队员冲突，已保留原队');
+          job.joint535={gain:best.gain,borrow:best.borrow,floors:best.floors};
+          for(const [i,r] of job.rows.entries()){
+            const choice=best.picks[i];
+            if(!choice.cmp?.retained)continue;
+            const guest=probes[i].held;
+            if(!guest||!probes.every((p,j)=>i===j||PCP.heldMatch535(p.witness,r.bay,guest)))
+              throw Error((r.bay+1)+' 号借宠缺少其他队的核对，保留原队');
+            probes[i].seen535=true;
+          }
+          for(const [i,r] of job.rows.entries())await visitBay535(job,r,check8(job),'apply',probes[i],best.picks[i]);
+          delete job.original535;
+        }else{
+          for(const r of job.rows)await visitBay535(job,r,initial,'single');
         }
         // Opening another picker can rebuild the bay DOM. Set floors last.
         for(const r of job.rows){
@@ -7620,6 +7665,20 @@ function undergroundProgress(data){
       }
       if(action==='send'||job.runNow224){
         yieldDispatch84();
+        const held=job.rows.length>1?job.rows.filter(r=>r.guest):[];
+        if(held.length){
+          // After preparation a friend can withdraw a now-hidden card.
+          // Recheck all loans in at most two other bays before dispatch.
+          job.checking535=true;
+          const [first,second]=job.rows;
+          for(const bay of [first,second]){
+            const verify=held.filter(r=>r!==bay);
+            if(verify.length)await visitBay535(job,bay,check8(job,true),'verify',verify);
+            if(!held.includes(first))break;
+          }
+          job.checking535=false;
+          check8(job,true);
+        }
         if(!(lease20=autoTake('ug-dispatch',180000)))throw Error('其他操作进行中');
         sending=true;
         for(const r of job.rows){
@@ -7672,7 +7731,7 @@ function undergroundProgress(data){
       ticket8=ugPinned8=offer8=null;
     }finally{
       if(sending)autoFree('ug-dispatch',lease20);
-      ugRead205=null;busy8=false;show8();offerSave('underground',true);refreshBays();
+      lastRead535=null;ugRead205=null;busy8=false;show8();offerSave('underground',true);refreshBays();
     }
   }
   onWin('click',e=>{
@@ -10731,21 +10790,34 @@ html:has(#evt-pick.open) :is(#pcp-boss-hud-strip[data-pcp-owner="boss-hud"],[dat
   }
   // The day plan has no live lending list. Resolve each row inside its own
   // native picker, reserving every other planned trio and pending lender use.
-  batchFriends514=async(pk,r,job,snap,valid,sp,read)=>{
+  batchFriends514=async(pk,r,job,snap,valid,sp,read,phase='single',probe,pick535)=>{
+    const joint=phase!=='single',applying=phase==='apply';
     const tabButton=pk.querySelector('#evt-seg:not([hidden]) [data-tab="lend"]');
     const current=friendSlots472(pk),target='under:'+r.bay,day=job.day;
     const same=(a,b)=>a.length===b.length&&a.every((u,i)=>String(u)===String(b[i]));
     const hasGuest=current.some(u=>u.startsWith('f:'));
     if(!same(current,snap.eventTeams?.[target]||[]))throw Error('地下队伍尚未同步');
-    if(!tabButton||tabButton.disabled){
+    const context=s=>friendKey507(job.owner,day,'under:batch',PCP.loanContext535(s,job,friendView507(s,anon507)));
+    let witness;
+    const makeProbe=(offers,choices)=>({state:context(snap),current,offers,choices,witness});
+    const ownOnly=note=>{
       if(hasGuest)throw Error('无法核对当前借宠，保留原队');
-      return {note:'未开放好友借位'};
+      if(phase==='probe')return makeProbe([],PCP.loanOptions535(r,null,null,current,note));
+      if(applying&&(pick535.cmp||probe.offers.length||probe.state!==context(snap)||!same(current,probe.current)))throw Error('好友或可用队员变化，请重新配队');
+      return {note};
+    };
+    if(!tabButton||tabButton.disabled){
+      if(phase==='verify')throw Error('无法核对原队借宠，停止派遣');
+      return ownOnly('未开放好友借位');
     }
     const tab=tabButton.classList.contains('on')?'lend':'pc';
     const cards=()=>{
       if(!valid()||!friendTab472(pk,'lend'))throw Error('好友列表未就绪');
-      try{return friendRows472(pk)}
-      finally{if(valid())friendTab472(pk,tab)}
+      try{
+        if(phase==='verify'||phase==='probe'&&Object.values(job.original535).some(a=>a.some(u=>String(u).startsWith('f:'))))
+          witness=PCP.heldCards535(pk);
+        return friendRows472(pk);
+      }finally{if(valid())friendTab472(pk,tab)}
     };
     const others=job.rows.filter(p=>p!==r),reserved=new Set(others.flatMap(p=>p.team.map(String)));
     const pending=new Map();
@@ -10766,14 +10838,57 @@ html:has(#evt-pick.open) :is(#pcp-boss-hud-strip[data-pcp-owner="boss-hud"],[dat
       if(hasGuest&&current.some(u=>u.startsWith('f:')&&!local.has(anon507(u))))throw Error('原队借宠无法核实，已保留');
       return {offers:offers.filter(m=>local.has(m.u)),local};
     };
-    const rows=cards(),{offers,local}=inspect(snap,rows);
-    if(!offers.length){
-      if(!rows.length&&Number(tabButton.querySelector('em')?.textContent)>0)throw Error('好友列表未加载完成');
-      return {note:rows.length?'好友名额已用或队员被占用':'暂无可借好友'};
-    }
     const locked=()=>[...new Set([...reserved,...locks161(pk)])].map(anon507).sort();
+    const complete=rows=>!(Number(pk.querySelector('#evt-seg [data-tab="lend"] em')?.textContent)>rows.filter(x=>!x.selected).length);
+    let rows=cards(),waited=false;
+    for(const delay of [360,540,800,1200,0]){
+      let loaded;
+      try{loaded=(window.wrappedJSObject?.Cloud||window.Cloud)?.friends?.loaded}catch(_){}
+      if(complete(rows)&&loaded!==false&&(rows.length||loaded||waited||applying))break;
+      if(!delay||!await control20.wait(delay)||!valid()||!same(current,friendSlots472(pk)))throw Error('好友列表未加载完成，保留原队');
+      waited=true;rows=cards();
+    }
+    if(waited){
+      const prev=snap;snap=read();
+      if(!same(current,snap.eventTeams?.[target]||[])||PCP.ugOwner(snap)!==job.owner||
+         PCP.ugRoster(snap).stamp()!==PCP.ugRoster(prev).stamp())throw Error('等待好友时队伍有变化，保留原队');
+    }
+    if(phase==='verify'){
+      if(!probe.every(p=>PCP.heldMatch535(witness,p.bay,p.guest)))throw Error('原队借宠或加成已变化，停止派遣');
+      return {};
+    }
+    const {offers,local}=inspect(snap,rows);
+    const resolvePick=(cmp,live)=>{
+      const loan={day,tab,size:3,rule:PCC.BOSSRULE.ug,local,ug:true,bay:r.bay,b:r.b};
+      const own=PCP.ugRoster(live),team=cmp.team.map(u=>local.get(u)||own.byUid.get(String(u)));
+      const guest=team[cmp.slot],blocked=locks161(pk);
+      if(team.length!==3||!guest?.borrowed||team.filter(m=>m?.borrowed).length!==1||
+         team.some(m=>!m||reserved.has(String(m.u))||!m.borrowed&&(blocked.has(String(m.u))||own.reason(m.u,r.bay)))||
+         !PCC.teamLegal(team,PCC.BOSSRULE.ug)||guest.bonus!==cmp.bonus)throw Error('好友推荐未通过队伍核对');
+      return {team,guest,loan,cmp,note:ugGain514(cmp,job.goal,true),detail:
+        ugGain514(cmp,job.goal,true,true)+'。同起点 96 次模拟均值，已计入好友加成。'};
+    };
+    if(applying){
+      if(!same(current,probe.current)||probe.state!==context(snap))throw Error('好友次数或可用队员已变化，请重新配队');
+      const blocked=locks161(pk);
+      if(pick535.team.some(u=>blocked.has(String(u))))throw Error('队员已被占用，停止配队');
+      // Only remove offers that our earlier, acknowledged rows have taken.
+      const listed=new Map(offers.map(m=>[m.u,JSON.stringify(m)])),prior=new Set(probe.offers.map(m=>m.u));
+      const expected=probe.offers.filter(o=>{
+        if(listed.has(o.u))return true;
+        return !others.some(p=>p.applied535&&p.guest&&(anon507(p.guest.u)===o.u||
+          o.from535===PCP.inputHash(p.guest.u.split(':')[1])&&
+          (pending.get(p.guest.u.split(':')[1])||0)+(snap.ugLend440?.counts?.[o.from535]||0)>=3));
+      });
+      const freed=new Set(Object.values(job.original535).flat().map(anon507));
+      if(expected.some(o=>listed.get(o.u)!==o.sig)||offers.some(o=>!freed.has(o.u)&&!prior.has(o.u)))
+        throw Error('好友卡片或加成已变化，停止配队');
+      if(!pick535.cmp)return {note:pick535.note};
+      return resolvePick(pick535.cmp,snap);
+    }
+    if(!offers.length)return ownOnly(rows.length?'好友名额已用或队员被占用':'暂无可借好友');
     const work={k:'ugPicker',bay:r.bay,b:r.b,start:r.start,locked:locked(),
-      lend440:{auto472:true,current:current.map(anon507),base:r.team.slice(),slot:-1,offers}};
+      lend440:{auto472:true,...(joint?{joint535:true}:{}),current:current.map(anon507),base:r.team.slice(),slot:-1,offers}};
     const deadline=Date.now()+14500,view=friendView507(snap,anon507);
     const msg={t:'run',id:1,gen:1,deadline,base:B.runtime.getURL('data/'),snap:view,
       ver:B.runtime.getManifest().version,jobs:[{tag:'ugPicker',job:work}]};
@@ -10803,25 +10918,23 @@ html:has(#evt-pick.open) :is(#pcp-boss-hud-strip[data-pcp-owner="boss-hud"],[dat
       }).catch(fail);
     });
     if(!valid()||!same(current,friendSlots472(pk)))throw Error('比较时队伍发生变化');
-    const live=read(),verified=inspect(live,cards());
+    const live=read(),last=cards(),verified=inspect(live,last);
+    if(!complete(last))throw Error('好友列表未加载完整，请重新配队');
     const again={...msg,snap:friendView507(live,anon507),jobs:[{tag:'ugPicker',job:{...work,locked:locked(),
       lend440:{...work.lend440,offers:verified.offers}}}]};
-    if(!valid()||key!==friendKey507(job.owner,day,target,again))throw Error('好友或可用队员已变化，请重新配队');
-    const cmp=data.res.borrow440;
-    const loan={day,tab,size:3,rule:PCC.BOSSRULE.ug,local,ug:true,bay:r.bay,b:r.b};
+    if(!valid()||key!==friendKey507(job.owner,day,target,again)||joint&&context(snap)!==context(live))throw Error('好友或可用队员已变化，请重新配队');
+    const cmp=data.res.borrow440,note='已比较 '+offers.length+' 只好友 · '+(cmp?.better?'本批优先借给收益更高的队':'自有队更合适');
     if(!cmp?.better){
       if(!data.res.compared514)throw Error('未能完整比较借宠，已停止配队');
       if(hasGuest)throw Error('已选好友未优于自有队，保留原队');
-      return {note:'已比较 '+offers.length+' 只好友 · 自有队更合适'};
     }
-    const own=PCP.ugRoster(live),team=cmp.team.map(u=>local.get(u)||own.byUid.get(String(u)));
-    const guest=team[cmp.slot];
-    if(team.length!==3||!guest?.borrowed||team.filter(m=>m?.borrowed).length!==1||
-       team.some(m=>!m||reserved.has(String(m.u))||!m.borrowed&&own.reason(m.u,r.bay))||
-       !PCC.teamLegal(team,PCC.BOSSRULE.ug)||guest.bonus!==cmp.bonus)throw Error('好友推荐未通过队伍核对');
     if(!memo507.has(key))remember507(key,data);
-    return {team,guest,loan,cmp,note:ugGain514(cmp,job.goal,true),detail:
-      ugGain514(cmp,job.goal,true,true)+'。同起点 96 次模拟均值，已计入好友加成。'};
+    if(joint){
+      const choices=PCP.loanOptions535(r,data.res,local,current,note);
+      return {...makeProbe(offers.map(m=>({u:m.u,sig:JSON.stringify(m),
+        from535:PCP.inputHash(local.get(m.u).u.split(':')[1])})),choices),held:hasGuest&&[...local.values()].find(m=>m.selected)};
+    }
+    return cmp?.better?resolvePick(cmp,live):{note};
   };
   function friendLane472(pk,f,ugRec){
     const s=opening;
@@ -11182,7 +11295,7 @@ html:has(#evt-pick.open) :is(#pcp-boss-hud-strip[data-pcp-owner="boss-hud"],[dat
   function frame(){raf=0;const pk=PKEL;if(press416?.pk===pk&&visible(pk))return;if(filling412(pk)&&!pureAFK&&!paused){progress412(pk);return}if(pureAFK||paused){afkNotice(pureAFK&&visible(pk)?pk:null);return}afkNotice(null);if(defer447(pk)&&pk&&pk.isConnected&&pk.classList.contains('open')){clearTimeout(perfT);perfT=setTimeout(kick,Math.max(2000,PERF.until-Date.now()+50));return}if(!visible(pk)){clearMarks();return}if(defer447(pk)){clearTimeout(perfT);perfT=setTimeout(kick,Math.max(50,PERF.until-Date.now()+50));return}if(!lastOpen){lastOpen=true;offerSave('pick',false);DIRTY=true}if(DIRTY){ensure().then(kick);return}
     // The underground batch has already checked the plan and owns this
     // picker. Its own progress line stays visible on the native screen.
-    if(ugPinned8&&!ugPinned8.prepared&&pk.querySelector('#evt-pick-head .ug-leg')&&document.querySelector('#screen-underground.active')){
+    if(ugPinned8&&(!ugPinned8.prepared||ugPinned8.checking535)&&pk.querySelector('#evt-pick-head .ug-leg')&&document.querySelector('#screen-underground.active')){
       if(chip||cur)clearMarks();
       return;
     }
@@ -14982,8 +15095,21 @@ const now=Date.now();
     const sp=window.__pcpSP&&window.__pcpSP.sp||{};const ps=paceSec();const sub=hoursTxt(W.next.left,ps);
     box.classList.toggle('pcp-priority',!!W.cur&&PCP.wildPriority(W.cur.id,W.cur.myth));
     const who=W.cur?((sp[W.cur.id]&&sp[W.cur.id].n)||('#'+W.cur.id))+(W.cur.myth?'（幻兽）':''):'当前章节剩余场次不足，无法确定';
-    const h=`<b>✨ 再打 ${W.next.left} 只出野生异色</b><small>按当前章节剩余路线：${who}${sub?' · '+sub:''} · 点此看换图会出谁</small>`;
-    if(box.dataset.sig!==h){box.dataset.sig=h;box.innerHTML=h}};
+    // Keep both text nodes. Replacing this subtree causes the game's
+    // document-wide :has() selectors to be invalidated on every encounter.
+    let head=box.firstElementChild,detail=box.lastElementChild;
+    if(head?.tagName!=='B'||detail?.tagName!=='SMALL'||box.childNodes.length!==2){
+      head=document.createElement('b');detail=document.createElement('small');
+      box.replaceChildren(head,detail);
+    }
+    const update=(el,text)=>{
+      const node=el.firstChild;
+      if(node?.nodeType!==3||node.nextSibling)el.textContent=text;
+      else if(node.data!==text)node.data=text;
+    };
+    update(head,'✨ 再打 '+W.next.left+' 只出野生异色');
+    update(detail,'按当前章节剩余路线：'+who+(sub?' · '+sub:'')+' · 点此看换图会出谁');
+  };
   // 0.2.9.18 「接下来的野生」点一下折叠/展开，记在本机
   document.addEventListener('click',e=>{let h=e.target;try{const p=document.elementFromPoint(e.clientX,e.clientY);if(p)h=p}catch(_){}const t=h&&h.closest&&h.closest('[data-pcp=wgrid-toggle]');if(!t)return;e.stopPropagation();
     let v='0';try{v=localStorage.getItem('pcpWGridFold')==='1'?'0':'1';localStorage.setItem('pcpWGridFold',v)}catch(_){}

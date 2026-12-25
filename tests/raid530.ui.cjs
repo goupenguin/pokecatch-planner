@@ -39,6 +39,19 @@ async function run(browser,region,entry,width,kind='normal'){
    a.Cloud.friends.list=[];a.Cloud.friends.loaded=false;
    if(kind!=='isolated')window.Cloud=a.Cloud;
   }
+  if(kind==='partial'){
+   // The native counter is already complete while only one card is mounted.
+   const desc=Object.getOwnPropertyDescriptor(Element.prototype,'innerHTML');
+   const hold=Date.now()+1500;
+   window.incomplete536=0;
+   Object.defineProperty(Element.prototype,'innerHTML',{...desc,set(v){
+     desc.set.call(this,v);
+     if(this.id==='evt-lend'&&Date.now()<hold&&this.querySelectorAll('.pc-cell[data-uid]').length>1){
+       for(const el of [...this.querySelectorAll('.pc-cell[data-uid]')].slice(1))el.remove();
+       window.incomplete536++;
+     }
+   }});
+  }
   const native=a.EventTeam.open;
   a.EventTeam.open=(id,opt)=>{opens530++;window.opt530={id,key:opt.key,tab:opt.tab||'pc'};const ret=native(id,opt);root.querySelector('.rh-pn-box').style.pointerEvents='none';
     if(window.late530&&kind!=='stuck')setTimeout(()=>{a.Cloud.friends.list=late530;a.Cloud.friends.loaded=true},kind==='late'?770:325);
@@ -79,6 +92,7 @@ async function run(browser,region,entry,width,kind='normal'){
     assert.equal(d.comparisons,0);assert.equal(d.gestures,0);assert.match(d.status,/好友列表.*保留原队/);
     assert.deepEqual(team,['u0','u1']);assert.deepEqual(team,saved);assert.deepEqual(errors,[]);console.log('PASS guard530',kind);return;
   }
+  if(kind==='partial')assert(await page.evaluate(()=>incomplete536>0));
   assert.equal(d.comparisons,1);assert.equal(d.guests,4);
   assert.deepEqual(team,saved);assert.deepEqual(team.map(String),d.selected.filter(Boolean));
   assert.equal(team.length,6);assert.equal(new Set(team).size,6);
@@ -98,7 +112,7 @@ async function run(browser,region,entry,width,kind='normal'){
    if(names.length&&!names.includes(region))continue;
    for(const entry of ['edit','lend'])await run(browser,region,entry,[320,390,820][(i+(entry==='lend'))%3],i%3===1?'empty':'normal');
   }
-   for(const kind of ['late','isolated','stuck','used','withdraw','manual','switch','close','day','region']){
+   for(const kind of ['late','isolated','partial','stuck','used','withdraw','manual','switch','close','day','region']){
      if(!names.length||names.includes(kind))await run(browser,'kanto','lend',390,kind);
    }
  }finally{await browser.close()}

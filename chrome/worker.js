@@ -46,6 +46,14 @@ async function ensure(b,underground=false,boss=false,needStory=true,generation=n
   f.forEach((n,i)=>{if(got[i]!=null)D[n==='ug-ult'?'ugUlt':n]=got[i]});PCC.validateCombat(D);PCJ.setData(D);base=b;loaded=boss?'boss':underground?(needStory?'ug':'ugLite'):'all'}
 onmessage=async e=>{const m=e.data;if(!m)return;
   if(m.t==='cancel'){cancelGen=Math.max(cancelGen,m.gen||0);return}
+  if(m.t==='options521'){
+    try{
+      if(!PCP.wildOptions521)importScripts((self.__PCP_BASE||'')+'wild-options.js');
+      const files=await Promise.all(['wild','species','wx','capture'].map(n=>fetchJson((self.__PCP_BASE||'')+'data/'+n+'.json')));
+      postMessage(PCP.wildOptions521(m.snap,...files,m.options));
+    }catch(_){postMessage({rows:[],why:'missing'})}
+    return;
+  }
   if(m.t==='ordinary506'){
     try{
       const [w,sp,wx,cap]=await Promise.all(['wild','species','wx','capture'].map(n=>fetchJson((self.__PCP_BASE||'')+'data/'+n+'.json')));

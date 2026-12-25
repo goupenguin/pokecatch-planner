@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "4.0.80",
-  "description": "每日六区团体战从自有位和好友头像都能合排换队，核对名额和保存顺序。培育屋显示满级带练、刺刺耳两色持有及连续 24 颗无闪后的机会",
+  "version": "4.0.81",
+  "description": "地下多队按总收益分好友名额，派出前复核借宠。野闪空期比较换图、用果和等待时间，悬浮条倒数减少重绘",
   "permissions": [
     "alarms",
     "storage",
@@ -20,6 +20,7 @@
         "core.js",
         "pichu.js",
         "pension-view.js",
+        "joint-loans.js",
         "outcomes.js",
         "calc.js",
         "giant.js",
