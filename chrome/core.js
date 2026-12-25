@@ -22,6 +22,18 @@ function unpack(y,reuse174=null){
 // 树果加成：只挑 key / until 两个字段
 function slimBuffs(b){const o={};if(b&&typeof b==='object')for(const [fam,v] of Object.entries(b)){if(v&&typeof v==='object'&&typeof v.key==='string'&&Number.isFinite(+v.until))o[fam]={key:v.key,until:+v.until,...(v.side?{side:String(v.side)}:{})}}return o}
 // ---- 只挑规划需要的字段（白名单），其余一概不带 ----
+// Match official #screen-underground H(bay): keep the first valid in-range bay,
+// then assign unassigned, duplicate or out-of-range slots to the lowest free bays.
+function ugResolveSlots(slots,size){
+  const list=Array.isArray(slots)?slots:[],taken=new Set(),unassigned=[],bays=new Array(list.length);
+  for(let i=0;i<list.length;i++){
+    const bay=list[i]?.bay;
+    if(Number.isInteger(bay)&&bay>=0&&bay<size&&!taken.has(bay)){taken.add(bay);bays[i]=bay}
+    else unassigned.push(i);
+  }
+  for(let bay=0;bay<size&&unassigned.length;bay++)if(!taken.has(bay)){taken.add(bay);bays[unassigned.shift()]=bay}
+  return {bays,active:taken};
+}
 // Underground records the absolute last cleared floor on departure.
 // Keep it separate from the live floor, personal best and estimates.
 function ugTripResult(slot){
@@ -257,15 +269,11 @@ function slim(raw,meta,reuse174=null){
   });
   const plateAvailable441=plateTypes252.filter(t=>!unavailable252.has(t));
   const plateRemaining252=plateAvailable441.length;
-  const under=S.under?{stoneDry:Number.isFinite(S.under.stoneDry)?Math.max(0,Math.floor(S.under.stoneDry)):null,seq:Number.isSafeInteger(S.under.n)&&S.under.n>=0?S.under.n:0,seqKnown252:Number.isSafeInteger(S.under.n)&&S.under.n>=0,plateRemaining252,plateAvailable441,plateOpen:!!(S.wb?.live||S.seen?.[493]||S.dex?.[493]),geodes:Array.isArray(S.under.geodes)?S.under.geodes.map(x=>+x||0):null,used:S.under.used&&typeof S.under.used==='object'&&!Array.isArray(S.under.used)?S.under.used:null,sent:S.under.sent||0,extra:Math.max(0,Math.min(3,+S.under.extra||0)),day:S.under.day||null,plates:ownPlates,slots:(S.under.slots||[]).map((s,i)=>{const lo=drops499[i];
-    return {fb:Number.isFinite(s?.fb)&&s.fb>0&&s.fb<=.5?s.fb:0,trip:ugTripResult(s),theme:s&&(s.theme||s.key),bay:s?.bay,mons:(s&&s.mons||[]).map(m=>m.uid),floor:s&&(s.floor||s.best||(s.res&&s.res.floors)),from:s&&s.from||1,end:s&&s.end||null,start:s&&s.start||null,rc:s&&s.recalled!=null?+s.recalled||1:null,...(lo?{loot:lo}:{})}}),next:S.under.next||null,gems:S.under.gems||{},shown:S.under.shown||null,best:S.under.best||null}:null;
+  const under=S.under?{stoneDry:Number.isFinite(S.under.stoneDry)?Math.max(0,Math.floor(S.under.stoneDry)):null,seq:Number.isSafeInteger(S.under.n)&&S.under.n>=0?S.under.n:0,seqKnown252:Number.isSafeInteger(S.under.n)&&S.under.n>=0,plateRemaining252,plateAvailable441,plateOpen:!!(S.wb?.live||S.seen?.[493]||S.dex?.[493]),geodes:Array.isArray(S.under.geodes)?S.under.geodes.map(x=>+x||0):null,used:S.under.used&&typeof S.under.used==='object'&&!Array.isArray(S.under.used)?S.under.used:null,sent:S.under.sent||0,extra:Math.max(0,Math.min(3,Math.floor(+S.under.extra||0))),day:S.under.day||null,plates:ownPlates,slots:(S.under.slots||[]).map((s,i)=>{const lo=drops499[i],autoRc=s&&s.recalled==null&&!s.res?.floors&&+s.res?.steps>200000;
+    return {fb:Number.isFinite(s?.fb)&&s.fb>0&&s.fb<=.5?s.fb:0,trip:ugTripResult(s),theme:s&&(s.theme||s.key),bay:s?.bay,mons:(s&&s.mons||[]).map(m=>m.uid),floor:s&&(s.floor||s.best||(s.res&&s.res.floors)),from:s&&s.from||1,end:s&&s.end||null,start:s&&s.start||null,rc:s&&(s.recalled!=null?+s.recalled||1:autoRc?+s.start||1:null),...(lo?{loot:lo}:{})}}),next:S.under.next||null,gems:S.under.gems||{},shown:S.under.shown||null,best:S.under.best||null}:null;
   if(under){
-    const size=Math.max(1+under.extra,under.slots.length),taken=new Set(),unassigned=[];
-    for(const slot of under.slots){
-      if(Number.isInteger(slot.bay)&&slot.bay>=0&&slot.bay<size&&!taken.has(slot.bay))taken.add(slot.bay);
-      else unassigned.push(slot);
-    }
-    for(let bay=0;bay<size&&unassigned.length;bay++)if(!taken.has(bay))unassigned.shift().bay=bay;
+    const size=Math.max(1+under.extra,under.slots.length),{bays}=ugResolveSlots(under.slots,size);
+    for(let i=0;i<under.slots.length;i++)under.slots[i].bay=bays[i];
     const region=reg=>reg==='kanto2'?'johto':['johto','hoenn','sinnoh','unova','kalos'].includes(reg)?reg:'kanto';
     under.regionBlocked=S.link?(S.mons||[]).filter(mon=>(region(mon.reg)===S.link.to)!==('sinnoh'===S.link.to)).map(mon=>mon.uid):[];
   }
@@ -691,7 +699,7 @@ function checkedTeam403(s,kind,arg,taste,p){
 function ugDexLimit(story){
   if(!story||!Number.isInteger(story.unlocked))return null;
   for(const [end,badge,cap] of [[100,'Maître Kalos',721],[82,'Maître Unys',649],[64,'Maître Sinnoh',493],[47,'Maître Hoenn',386],[29,'Maître Johto',251]]){
-    if(story.unlocked>end||story.badges?.includes(badge)||end===100&&story.paid?.includes('100:Dianthéa'))return cap;
+    if(story.unlocked>end||story.badges?.includes(badge))return cap;
   }
   return 151;
 }
@@ -777,7 +785,7 @@ function ugAudit218(rows){
 // Midnight in Paris falls on a UTC hour, including both DST transition days.
 let midnight479;
 function resetAt479(now,day=ugDate(now)){
-  if(!day)return NaN;
+  if(!Number.isFinite(now)||!day||ugDate(now)!==day)return NaN;
   if(midnight479?.day===day)return midnight479.at;
   let lo=Math.floor(now/3600000),hi=lo+27;
   while(hi-lo>1){
@@ -794,25 +802,34 @@ function ugReset479(result,under,now=Date.now(),changeMinutes=0){
   const at=resetAt479(now,under.day),left=(at-now)/1000,fixed=!!result.fixedPlan252;
   const change=Math.min(60,Math.max(0,Number(changeMinutes)||0))*60;
   const ready=[],earliest=[],pending=[],carry=new Map(),departures=[];
-  for(const slot of under.slots||[]){
-    if(!slot||!Number.isInteger(slot.bay))continue;
-    const {bay,end,rc}=slot;
+  const slots=Array.isArray(under.slots)?under.slots:[],extra=Math.max(0,Math.min(3,Math.floor(+under.extra||0)));
+  let maxBay=0;
+  for(const slot of slots)if(Number.isInteger(slot?.bay)&&slot.bay>=0&&slot.bay<4)maxBay=Math.max(maxBay,slot.bay+1);
+  const {bays}=ugResolveSlots(slots,Math.max(1+extra,slots.length,maxBay));
+  for(let i=0;i<slots.length;i++){
+    const slot=slots[i],bay=bays[i];
+    if(!slot||!Number.isInteger(bay))continue;
+    const {end,rc}=slot;
     if(rc==null&&(!Number.isFinite(end)||end<=0)){ready[bay]=Infinity;continue}
     ready[bay]=rc!=null?0:Math.max(0,(end-now)/1000);
     if(rc!=null||end<=now)pending.push(bay);
     if(rc==null&&end>=at)carry.set(bay,(end-at)/1000);
     if(ready[bay]>0)ready[bay]+=change;
   }
+  pending.sort((a,b)=>a-b);
   let clock=0,minClock=0,scheduled=0,count=0,nextAt=at;
   const totals={direct:0,mega:0,legend:0};
   for(const [i,r] of result.route.entries()){
-    const delay=Math.max(fixed?clock:0,ready[r.bay]||0);
-    const min=Math.max(fixed?minClock:0,earliest[r.bay]||0);
+    const hasBay=Number.isInteger(r?.bay)&&r.bay>=0&&r.bay<4;
+    const delay=Math.max(fixed?clock:0,hasBay?ready[r.bay]||0:Infinity);
+    const min=Math.max(fixed?minClock:0,hasBay?earliest[r.bay]||0:Infinity);
     const buffer=fixed?5*(i+1):0,start=delay+buffer;
-    const valid=Number.isInteger(r.bay)&&r.bay>=0&&r.bay<4&&r.team?.length===3&&
+    const valid=hasBay&&r.team?.length===3&&
       Number.isFinite(r.seconds)&&r.seconds>0&&Number.isFinite(r.value);
-    ready[r.bay]=valid?delay+r.seconds+change:Infinity;
-    earliest[r.bay]=valid?min+r.seconds+change:Infinity;
+    if(hasBay){
+      ready[r.bay]=valid?delay+r.seconds+change:Infinity;
+      earliest[r.bay]=valid?min+r.seconds+change:Infinity;
+    }
     if(fixed){clock=valid?delay:Infinity;minClock=valid?min:Infinity}
     const today=valid&&start<left;
     departures.push({bay:r.bay,delay:valid&&Number.isFinite(start)?start:null,today});
@@ -877,11 +894,12 @@ function ugPair(row,slot,snap,now=Date.now()){
     inside:row.range?reach>=row.range[0]&&reach<=row.range[1]:null,delta:row.range?reach-row.estimate:null};
 }
 function ugSelection(snap,roster,bay,theme,start,plan){
-  const ids=snap.eventTeams?.['under:'+bay];
-  if(!theme||!roster.canPick(theme,bay)||!roster.valid(ids,bay)||![1,25,50,75,100,150].includes(start))return null;
+  if(!Number.isInteger(bay)||bay<0||!theme||!roster?.canPick(theme,bay))return null;
+  const ids=snap?.eventTeams?.['under:'+bay];
+  if(!roster.valid(ids,bay)||![1,25,50,75,100,150].includes(start)||start>1&&!(snap?.under?.best>=start))return null;
   const uids=ids.map(u=>roster.byUid.get(String(u)).u);
   const xp=uids.map(u=>roster.byUid.get(String(u))).filter(m=>m.l<100).map(m=>[m.u,m.x]);
-  if(!xp.length&&plan?.b===theme&&plan.start===start&&uids.every((u,i)=>String(u)===String(plan.team[i])))return null;
+  if(!xp.length&&plan?.b===theme&&plan.start===start&&Array.isArray(plan.team)&&plan.team.length===3&&uids.every((u,i)=>String(u)===String(plan.team[i])))return null;
   const job={k:'cur',theme,uids,start,preview:true};
   return {job,key:roster.stamp()+'|'+JSON.stringify([job,xp,snap.story?.badges,snap.travelTo,snap.linkSide])};
 }
@@ -977,15 +995,26 @@ function zoneCopies507(S){
   for(const [k,v] of Object.entries(S.eventTeams||{}))if(/^zone:\d+$/.test(k))collect(v);
   return Object.keys(copies).length?{zoneCopies507:{day:fl.day,copies}}:{};
 }
-function ugLendOffers440(snap,bay,fl,visible,selected,sp){
-  const day=ugDate(),under=snap?.under;
+function ugLendTaste440(t){
+  return !t||['atk','def','spa','spd','spe'].includes(t.h)&&!!t.up&&Object.values(t.up).every(Number.isFinite);
+}
+function ugLendOffers440(snap,bay,fl,visible,selected,sp,day=ugDate()){
+  const under=snap?.under;
   if(!day||under?.day!==day||fl&&fl.day!==day||!Number.isInteger(bay)||bay<0||
      !ugOwner(snap)||!Array.isArray(visible)||!Array.isArray(selected)||selected.length>3)return [];
+  const slots=under.slots||[],extra=Math.max(0,Math.min(3,Math.floor(+under.extra||0))),size=Math.max(1+extra,slots.length);
+  const perDay=8+Math.min(2,extra),sent=Math.max(0,Math.floor(+under.sent||0)),activeBays=ugResolveSlots(slots,size).active;
+  if(bay>=size||activeBays.has(bay)||sent>=perDay)return [];
   const wanted=selected.filter(u=>String(u).startsWith('f:')),own='under:'+bay;
   const saved=snap.eventTeams?.[own]||[];
-  if(wanted.length>1||saved.length!==selected.length||saved.some((u,i)=>String(u)!==String(selected[i])))return [];
-  const occupied=new Set([...(snap.zoneTeam218||[]),...(under.slots||[]).flatMap(s=>s.mons||[]),
-    ...Object.entries(snap.eventTeams||{}).flatMap(([k,v])=>k===own?[]:v)].map(String));
+  if(wanted.length>1||saved.length!==selected.length||saved.some((u,i)=>String(u)!==String(selected[i]))||
+     new Set(selected.map(String)).size!==selected.length)return [];
+  const occupied=new Set([...(snap.zoneTeam218||[]),...slots.flatMap(s=>s?.mons||[]),
+    ...Object.entries(snap.eventTeams||{}).flatMap(([k,v])=>{
+      if(k===own)return [];
+      if(k.startsWith('under:')){const b=Number(k.slice(6));return Number.isInteger(b)&&b>=0&&b<size&&!activeBays.has(b)?v:[]}
+      return v;
+    })].map(String));
   const offers=[],seen=new Set(),limit=ugDexLimit(snap.story);
   if(!(limit>=493))return [];
   for(const row of visible){
@@ -996,7 +1025,7 @@ function ugLendOffers440(snap,bay,fl,visible,selected,sp){
     if(active?uid!==String(wanted[0])||!copy||!row.selected:row.selected)continue;
     const m=active?copy:row,info=sp?.[m.i];
     if(!info||info.L||!(+info.b<=limit)||!Number.isInteger(m.i)||!Number.isInteger(m.l)||m.l<1||m.l>100||
-       !Number.isInteger(m.r)||m.r<0||m.r>5||![0,1].includes(m.s)||active&&row.i!==m.i)continue;
+       !Number.isInteger(m.r)||m.r<0||m.r>5||![0,1].includes(m.s)||active&&(row.i!==m.i||!ugLendTaste440(copy.taste)))continue;
     seen.add(uid);
     offers.push({u:'lend440-'+key,i:m.i,l:m.l,r:m.r,s:m.s,taste:active?copy.taste:null,
       bonus:row.bonus,selected:active,borrowed:true});
@@ -1006,15 +1035,23 @@ function ugLendOffers440(snap,bay,fl,visible,selected,sp){
 // Only native, unlocked cards or a visibly selected copy are usable. Keep
 // the mapping to the real UID in this picker, never in a plan or a backup.
 function lendOffers472(snap,target,fl,rows,selected,sp,day=ugDate()){
-  if(!ugOwner(snap)||!Array.isArray(rows)||!Array.isArray(selected)||selected.length>6||
+  if(!day||!ugOwner(snap)||!Array.isArray(rows)||!Array.isArray(selected)||selected.length>6||
      !/^(?:zone:\d+|(?:league|raid):(?:kanto|johto|hoenn|sinnoh|unova|kalos)|under:\d+)$/.test(target)||
      fl&&fl.day!==day)return [];
   const saved=snap.eventTeams?.[target]||[],isUg=target.startsWith('under:'),raid=target.startsWith('raid:');
-  if(selected.length!==saved.length||saved.some((v,i)=>String(v)!==String(selected[i]))||
-     selected.filter(v=>lendId440.test(v)).length>(raid?4:1))return [];
-  if(isUg&&(snap.under?.day!==day||ugDexLimit(snap.story)<493))return [];
-  const occupied=new Set([...(snap.zoneTeam218||[]),...(snap.under?.slots||[]).flatMap(r=>r.mons||[]),
-    ...Object.entries(snap.eventTeams||{}).flatMap(([k,v])=>k!==target&&(isUg||k.startsWith('under:'))?v:[])].map(String));
+  if(selected.length>(isUg?3:6)||selected.length!==saved.length||saved.some((v,i)=>String(v)!==String(selected[i]))||
+     new Set(selected.map(String)).size!==selected.length||
+     selected.filter(v=>String(v).startsWith('f:')).length>(raid?4:1))return [];
+  const ugSlots=snap.under?.slots||[],ugExtra=Math.max(0,Math.min(3,Math.floor(+snap.under?.extra||0)));
+  const ugSize=Math.max(1+ugExtra,ugSlots.length),ugActive=ugResolveSlots(ugSlots,ugSize).active;
+  const limit=isUg?ugDexLimit(snap.story):null;
+  if(isUg){
+    const bay=Number(target.slice(6)),perDay=8+Math.min(2,ugExtra),sent=Math.max(0,Math.floor(+snap.under?.sent||0));
+    if(snap.under?.day!==day||!(limit>=493)||!Number.isInteger(bay)||bay<0||bay>=ugSize||ugActive.has(bay)||sent>=perDay)return [];
+  }
+  const idleUg=k=>{const b=Number(k.slice(6));return Number.isInteger(b)&&b>=0&&b<ugSize&&!ugActive.has(b)};
+  const occupied=new Set([...(snap.zoneTeam218||[]),...ugSlots.flatMap(r=>r?.mons||[]),
+    ...Object.entries(snap.eventTeams||{}).flatMap(([k,v])=>k!==target&&(k.startsWith('under:')?idleUg(k):isUg)?v:[])].map(String));
   const seen=new Set(),out=[];
   // Filter before ranking. Locked rows and the DOM order cannot exclude later friends.
   for(const row of rows){
@@ -1025,7 +1062,7 @@ function lendOffers472(snap,target,fl,rows,selected,sp,day=ugDate()){
     if(active!==!!row.selected||!m||!sp?.[m.i]||sp[m.i].L||m.i!==row.i||
        !Number.isInteger(m.i)||!Number.isInteger(m.l)||m.l<1||m.l>100||
        !Number.isInteger(m.r)||m.r<0||m.r>5||![0,1].includes(m.s)||
-       isUg&&!(+sp[m.i].b<=ugDexLimit(snap.story)))continue;
+       active&&!ugLendTaste440(copy.taste)||isUg&&!(+sp[m.i].b<=limit))continue;
     if(seen.has(key))return [];
     seen.add(key);
     const bonus=[0,3,6,10,15][row.tier];
@@ -1074,25 +1111,27 @@ function programKey106(file){
 function ugRoster(snap,day=ugDate()){
   const under=snap?.under||{},slots=under.slots||[],mons=snap?.mons||[];
   const current=!!day&&under.day===day&&!!under.used&&Array.isArray(under.regionBlocked);
-  const extra=Math.max(0,Math.min(3,+under.extra||0)),size=Math.max(1+extra,slots.length);
-  const perDay=8+Math.min(2,extra),runs=current?Math.max(0,perDay-(+under.sent||0)):0;
-  const active=new Set(slots.map(slot=>slot.bay).filter(bay=>Number.isInteger(bay)&&bay>=0&&bay<size));
-  const away=new Set(slots.flatMap(slot=>slot.mons||[]).map(String));
+  const extra=Math.max(0,Math.min(3,Math.floor(+under.extra||0))),size=Math.max(1+extra,slots.length);
+  const perDay=8+Math.min(2,extra),sent=Math.max(0,Math.floor(+under.sent||0)),runs=current?Math.max(0,perDay-sent):0;
+  const {bays:slotBays,active}=ugResolveSlots(slots,size);
+  const away=new Set(slots.flatMap(slot=>slot?.mons||[]).map(String));
   const candy=new Set((snap?.candy?.run?.mons||[]).map(String)),blocked=new Set((under.regionBlocked||[]).map(String));
   const guard=raidGuard106(snap,day),held=new Set(guard.held),fighting=new Set(snap?.zoneTeam218||[]);
+  const byUid=new Map(mons.filter(mon=>mon&&mon.u!=null).map(mon=>[String(mon.u),mon]));
   const reserved=new Map(),themes=new Map();
   for(let bay=0;bay<size;bay++){
     if(active.has(bay))continue;
     const theme=under.next?.[bay];
     if(theme)themes.set(theme,themes.has(theme)?null:bay);
     for(const uid of snap?.eventTeams?.['under:'+bay]||[]){
-      const key=String(uid),other=reserved.get(key);
+      const key=String(uid),mon=byUid.get(key);
+      if(!mon||mon.w!=='box'||away.has(key)||candy.has(key)||current&&under.used[key])continue;
+      const other=reserved.get(key);
       reserved.set(key,other!=null&&other!==bay?-1:bay);
     }
   }
-  const byUid=new Map(mons.filter(mon=>mon.u!=null).map(mon=>[String(mon.u),mon]));
   const bayOf=theme=>themes.get(theme)??null;
-  const canPick=(theme,bay)=>runs>0&&(bay==null||(bay>=0&&bay<size&&!active.has(bay)&&(!under.next?.[bay]||under.next[bay]===theme)));
+  const canPick=(theme,bay)=>runs>0&&(bay==null||(Number.isInteger(bay)&&bay>=0&&bay<size&&!active.has(bay)&&(!under.next?.[bay]||under.next[bay]===theme)));
   function reason(uid,bay){
     const key=String(uid),mon=byUid.get(key);
     if(!mon)return '存档里找不到';
@@ -1120,9 +1159,13 @@ function ugRoster(snap,day=ugDate()){
   const valid=(team,bay)=>runs>0&&Array.isArray(team)&&team.length===3&&new Set(team.map(String)).size===3&&team.every(uid=>!reason(uid,bay));
   let signature;
   function stamp(){
-    if(!signature)signature='ug176:'+inputHash(JSON.stringify([ugOwner(snap),!!G.PCP.stoneCheck(null,'',snap).block,ugGoal(snap),guard.held,snap?.zoneTeam218,ugDexLimit(snap?.story),snap?.bossNight,snap?.story?.chapter,snap?.story?.unlocked,snap?.story?.badges,snap?.travelTo,day,under.day,current,Object.keys(under.used||{}).filter(u=>under.used[u]).sort(),under.sent,under.seq,under.seqKnown252,under.plateRemaining252,under.plateOpen,extra,under.best,under.shown,under.next,
-      slots.map(slot=>[slot.bay,slot.theme,slot.mons,slot.from||1,slot.end]),[...reserved],[...candy],[...blocked],snap?.dexShiny||[],snap?.dexCaught||[],
-      mons.map(mon=>[mon.u,mon.i,mon.l,mon.r,!!mon.s,mon.c,!!mon.o,mon.w,battleTaste403(mon.taste),mon.b||null]) ]));
+    if(!signature){
+      const nextThemes=Array.from({length:size},(_,bay)=>under.next?.[bay]||null);
+      const resList=[...reserved].sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0);
+      signature='ug176:'+inputHash(JSON.stringify([ugOwner(snap),!!G.PCP.stoneCheck(null,'',snap).block,ugGoal(snap),guard.held,snap?.zoneTeam218,ugDexLimit(snap?.story),snap?.bossNight,snap?.story?.chapter,snap?.story?.unlocked,snap?.story?.badges,snap?.travelTo,snap?.linkSide??null,day,under.day,current,Object.keys(under.used||{}).filter(u=>under.used[u]).sort(),sent,under.seq,under.seqKnown252,under.plateRemaining252,under.plateOpen,extra,under.best,under.shown,nextThemes,
+        slots.map((slot,i)=>[slotBays[i],slot?.theme,slot?.mons,slot?.from||1,slot?.end,slot?.rc!=null]),resList,[...candy],[...blocked],snap?.dexShiny||[],snap?.dexCaught||[],
+        mons.map(mon=>[mon.u,mon.i,mon.l,mon.r,!!mon.s,mon.c,!!mon.o,mon.w,battleTaste403(mon.taste),mon.b||null]) ]));
+    }
     return signature;
   }
   function matches(entry,tag){
@@ -1133,10 +1176,21 @@ function ugRoster(snap,day=ugDate()){
     if(tag!=='ugday')return true;
     const plan=result.plan;
     if(result.route){
-      const ids=result.route.flatMap(row=>row.team.map(String));
-      if(result.route.length!==runs||new Set(ids).size!==ids.length||result.route.some(row=>row.team.length&&!valid(row.team,row.bay)))return false;
+      if(!Array.isArray(result.route)||result.route.length!==runs)return false;
+      const ids=[];
+      for(const row of result.route){
+        if(!row||!Array.isArray(row.team)||!Number.isInteger(row.bay)||row.bay<0||row.bay>=size)return false;
+        if(row.team.length&&!valid(row.team,row.bay))return false;
+        for(const u of row.team)ids.push(String(u));
+      }
+      if(new Set(ids).size!==ids.length)return false;
     }
-    if(!Array.isArray(plan)||plan.length>runs||!plan.every(item=>item&&canPick(item.b,item.bay)&&valid(item.team,item.bay??bayOf(item.b))))return false;
+    if(!Array.isArray(plan)||plan.length>runs)return false;
+    const planBays=new Set();
+    for(const item of plan){
+      if(!item||!canPick(item.b,item.bay)||!valid(item.team,item.bay??bayOf(item.b)))return false;
+      if(item.bay!=null){if(planBays.has(item.bay))return false;planBays.add(item.bay)}
+    }
     if(new Set(plan.flatMap(item=>item.team.map(String))).size!==3*plan.length)return false;
     return Object.entries(result.zoneExcl||{}).every(([theme,item])=>!item||valid(item.team,item.inPlan?(plan.find(row=>row.b===theme)?.bay??bayOf(theme)):bayOf(theme)))&&
       (result.future||[]).every(step=>Object.values(step.teams||{}).every(item=>!item||valid(item.team,null)));
@@ -1147,7 +1201,7 @@ function ugRoster(snap,day=ugDate()){
     const reset=ugReset479(result,under,Date.now(),changeMinutes);
     const duration=value=>Math.floor(value/3600)+'时'+Math.floor(value%3600/60)+'分';
     const amount=value=>Math.round(value).toLocaleString('zh-CN');
-    for(const slot of slots)rounds.set(0,Math.max(rounds.get(0)||0,slot.rc?0:((slot.end||0)-Date.now())/1000));
+    for(const slot of slots)rounds.set(0,Math.max(rounds.get(0)||0,slot?.rc!=null?0:((slot?.end||0)-Date.now())/1000));
     const lines=route.map((row,i)=>{
       const label=(reset?.departures[i]?.today===false?'预计来不及 · ':'')+'第'+row.number+'场 · '+(row.bay+1)+'号位 · '+(row.b?names[row.b]||row.b:'待抽（'+Object.keys(row.odds).map(key=>names[key]||key).join('/')+'）');
       if(!row.team.length)return label+' · 未排满，请检查可用队员、占用和模拟数据';
@@ -5693,7 +5747,7 @@ P.dailyTiles=(s,now=Date.now())=>{
   const raid=P.raidStatus488(s,day);
   if(raid.open&&!raid.count)add('raid','raids','⚔️','团战','待核',0,'异色团体战 · 当日开放地区以游戏为准');
   if(s.under){
-    const u=s.under,max=8+Math.max(0,Math.min(2,+u.extra||0));
+    const u=s.under,max=8+Math.max(0,Math.min(2,Math.floor(+u.extra||0)));
     const known=u.day===day&&/^\d+$/.test(String(u.sent))&&+u.sent<=max;
     const left=known?max-Number(u.sent):null;
     let ready=0;
