@@ -173,14 +173,14 @@ function snapBoxHash(snap,c){
 J.keyOf=(job,snap,SH,ver,roster,batch={})=>{
   const stage=C().bossStage(J.tagOf(job),snap);
   if(stage)ver+='|stage:'+stage;
-  if(J.usesUgRoster(job))return J.tagOf(job)+(job.k==='ugday'&&snap.ugSearch&&snap.ugSearch!=='standard'?'|'+snap.ugSearch:'')+(job.routeOnly?'|route'+(job.fixed252?'|fixed252':''):'')+'|'+(roster||PCP.ugRoster(snap)).stamp()+'|'+hash(ver+'|'+shKey(SH));
+  if(J.usesUgRoster(job))return J.tagOf(job)+(job.k==='ugday'&&snap.ugSearch&&snap.ugSearch!=='standard'?'|'+snap.ugSearch:'')+(job.routeOnly?'|route'+(job.fixed252?'|fixed252':''):'')+'|'+(roster||PCP.ugRoster(snap)).stamp()+'|'+hash(ver+'|'+shKey(SH)+'|'+(SH.night?1:0));
   if(job.k==='theo'){try{C().setTiers(snap)}catch(e){}return 'theo-eng-v1|'+job.scope+'|'+(job.bid||'')+'|'+hash(JSON.stringify(job.rule||{})+'|'+job.size+'|'+job.ids.join(',')+'|'+ver+(job.scope==='boss'?'|'+C().BOSS_MODEL+'|'+JSON.stringify(C().tierScaleOf?C().tierScaleOf(job.bid):''):''))}
   const c=snapKeyCtx(snap,SH);
   if(job.k==='ugult'){
     const mode=job.mode||'obtainable';
     const oh=mode==='all'?'all':obtainableIds(job.ids).hash;
     const extra=Math.max(0,Math.min(3,+(snap.under&&snap.under.extra)||0));
-    return 'ugult-v5|'+mode+'|'+hash(SH.ugLimit+'|'+ver+'|'+c.shK+'|'+snapNonPenHash(snap,c)+'|'+(snap.mons||[]).filter(m=>m.w==='pension'&&m.s).map(mk).join(';')+'|'+extra+'|'+oh);
+    return 'ugult-v5|'+mode+'|'+hash(SH.ugLimit+'|'+ver+'|'+c.shK+'|'+(SH.night?1:0)+'|'+snapNonPenHash(snap,c)+'|'+(snap.mons||[]).filter(m=>m.w==='pension'&&m.s).map(mk).join(';')+'|'+extra+'|'+oh);
   }
   if(job.k==='story'){
     const t=job.target||{};
@@ -202,7 +202,7 @@ J.keyOf=(job,snap,SH,ver,roster,batch={})=>{
   }
   if(job.k==='bossAlt')return 'bossAlt|'+job.bid+'|'+job.size+'|'+hash(JSON.stringify(job.rule||{})+batch.poolHash+base);
   if(job.k==='bossUps')return 'bossUps|'+job.bid+'|'+job.size+'|'+hash(JSON.stringify(job.rule||{})+batch.poolHash+baseNoBusy);
-  if(job.k==='cur')return 'cur|'+job.theme+(job.preview?'|preview':'')+(job.fixed252?'|local252:'+JSON.stringify([snap.seed,snap.under?.seq,job.offset252||0,!!SH.night,!!SH.ugCoin252,snap.under?.plateOpen,snap.under?.plateRemaining252,snap.travelTo]):'')+(job.start&&job.start>1?'|s'+job.start:'')+'|'+hash(job.uids.map(u=>{const m=snap.mons.find(x=>x.u===u);return m?mk(m)+JSON.stringify([m.b,m._o,m.x]):u}).join(';')+baseNoBusy+'|'+SH.ugLimit+'|'+JSON.stringify(C().candyRules(snap)));
+  if(job.k==='cur')return 'cur|'+job.theme+(job.preview?'|preview':'')+(job.fixed252?'|local252:'+JSON.stringify([snap.seed,snap.under?.seq,job.offset252||0,!!SH.night,!!SH.ugCoin252,snap.under?.plateOpen,snap.under?.plateRemaining252,snap.travelTo]):'')+(job.start&&job.start>1?'|s'+job.start:'')+'|'+hash(job.uids.map(u=>{const m=snap.mons.find(x=>x.u===u);return m?mk(m)+JSON.stringify([m.b,m._o,m.x,!!(m.borrowed||m.lent)]):u}).join(';')+baseNoBusy+'|'+SH.ugLimit+'|'+(SH.night?1:0)+'|'+JSON.stringify(C().candyRules(snap)));
   if(job.k==='bossCur')return 'bossCur|'+job.bid+'|'+hash(job.uids.map(u=>{const m=snap.mons.find(x=>String(x.u)===String(u));return m?mk(m)+','+(m.w||'box')+','+JSON.stringify(m.b||[]):String(u)}).join(';')+base+'|t'+c.tierKey+'|mode:'+JSON.stringify(job.mode||null));
   if(job.k==='lv')return 'lv-eng-v1|'+job.goal+'|'+hash(snapAllHash(snap,c)+base+(job.goal&&job.goal.startsWith('boss:')?'|t'+c.tierKey+'|caught:'+JSON.stringify(snap.dexCaught||[]):''));
   return job.k+'|'+hash(JSON.stringify(job)+base)};
@@ -1581,12 +1581,12 @@ function remember211(slot,key,r){
 function snapBaseIn(snap){
   let s=JOB_IN_WM.get(snap);
   if(s===undefined){
-    s=JSON.stringify([(snap.mons||[]).map(m=>[m.u,m.i,m.l,m.s,m.r,m.c,m.w,m.taste,m.fav,m.o,m.b,m._o]),snap.dexShiny,snap.dexCaught]);
+    s=JSON.stringify([(snap.mons||[]).map(m=>[m.u,m.i,m.l,m.s,m.r,m.c,m.w,m.taste,m.fav,m.o,m.b,m._o,!!(m.borrowed||m.lent)]),snap.dexShiny,snap.dexCaught]);
     JOB_IN_WM.set(snap,s);
   }
   return s;
 }
-function jobInputs(job,snap,ver,roster,frameCache){return JSON.stringify([job,ver,C().compat,J.MOBILE,roster?.stamp(),job.k==='cur'?[PCP.ugDexLimit(snap.story),C().candyRules(snap),job.uids.map(u=>snap.mons.find(m=>m.u===u)?.x),job.fixed252?[snap.seed,snap.under?.seq,snap.under?.plateOpen,snap.under?.plateRemaining252,snap.travelTo,snap.bossNight,snap.story?.chapter,snap.story?.unlocked,snap.story?.badges]:null]:null,
+function jobInputs(job,snap,ver,roster,frameCache){return JSON.stringify([job,ver,C().compat,J.MOBILE,roster?.stamp(),job.k==='cur'?[PCP.ugDexLimit(snap.story),C().candyRules(snap),!!snap.bossNight,job.uids.map(u=>{const m=snap.mons.find(x=>x.u===u);return m?[m.x,!!(m.borrowed||m.lent)]:null}),job.fixed252?[snap.seed,snap.under?.seq,snap.under?.plateOpen,snap.under?.plateRemaining252,snap.travelTo,snap.bossNight,snap.story?.chapter,snap.story?.unlocked,snap.story?.badges]:null]:null,
   job.k==='bossAlt'||job.k==='boss'&&!job.splitAlt?
     (frameCache?(frameCache.busy??=[...J.busyOf(snap).keys()]):[...J.busyOf(snap).keys()]):null,
   (job.k==='boss'||job.k==='bossAlt'||job.k==='bossUps'||job.k==='bossCur'||job.k==='lv'&&job.goal&&job.goal.startsWith('boss:'))?snap.elite:null,raidInput440(job,snap)])}
@@ -1753,7 +1753,7 @@ J.compareMissing=spec=>{
   return result;
 };
 function ugUltimate(job,snap,ver){
-  const Cc=C(),bs=Cc.ugBiomes(),SH=Cc.shinyCtx(snap),shK=shKey(SH)+'|'+SH.ugLimit;
+  const Cc=C(),bs=Cc.ugBiomes(),SH=Cc.shinyCtx(snap),shK=shKey(SH)+'|'+SH.ugLimit+'|'+(SH.night?1:0);
   const mode=job.mode==='all'?'all':'obtainable';
   const poolIds=J.ultimateIds(mode,job.ids);
   const th=ugUltTheory(mode,poolIds,!!job.noPrecomp);
@@ -1837,7 +1837,7 @@ J.ugUltTheory=ugUltTheory;J.ugUltSig=ugUltSig;
 // Worker jobs share the same immutable snapshot until a new generation.
 let lastSource,lastData,lastShiny;
 function sharedShiny(snap){
-  if(snap!==lastSource||lastData!==D){
+  if(snap!==lastSource||lastData!==D||lastShiny?.night!==snap?.bossNight){
     lastShiny=C().shinyCtx(snap);lastData=D;lastSource=snap;
   }
   return lastShiny;
@@ -2361,7 +2361,7 @@ J.combatPool=combatPool;
 function roster212(snap,cache){
   if(!cache)return PCP.ugRoster(snap);
   const day=PCP.ugDate(),guard=PCP.raidGuard106(snap,day);
-  const key=JSON.stringify([day,guard.held,snap.zoneTeam218,PCP.ugGoal(snap),!!PCP.stoneCheck(null,'',snap).block]);
+  const key=JSON.stringify([day,guard.held,snap.zoneTeam218,PCP.ugGoal(snap),!!PCP.stoneCheck(null,'',snap).block,!!snap.bossNight]);
   if(key!==cache.key){
     cache.roster=PCP.ugRoster(snap,day);
     cache.key=key;
@@ -2386,7 +2386,7 @@ J.run=(job,snap,ver,cache)=>{DL=0;partial176=false;
     if(theoMemo.has(tk))return JSON.parse(theoMemo.get(tk))}
   let jk=null,slot=null;if(job&&['ug','cur','boss','bossAlt','bossUps','bossCur','lv'].includes(job.k)){const frame=snapBaseIn(snap);
     if(frame!==frame211){frame211=frame;jobMemo.clear();memoChars211=0}
-    jk=jobInputs(job,snap,ver,roster,frameCache);slot=JSON.stringify([ver,job,job.k.startsWith('boss')||job.goal?.startsWith('boss:')?[!!snap.bossNight,weatherFor(job,snap)]:null]);const hit=jobMemo.get(slot);if(hit&&hit.key===jk)return JSON.parse(hit.value)}
+    jk=jobInputs(job,snap,ver,roster,frameCache);slot=JSON.stringify([ver,job,job.k.startsWith('boss')||job.goal?.startsWith('boss:')?[!!snap.bossNight,weatherFor(job,snap)]:(job.k==='cur'||job.k==='ug'||job.goal?.startsWith('ug:'))?!!snap.bossNight:null]);const hit=jobMemo.get(slot);if(hit&&hit.key===jk)return JSON.parse(hit.value)}
   // Do not retain a search that exhausted its work limit: the next request gets a fresh chance
   // to complete. Validate the whole daily plan even after an exact frame hit.
   const dk=dayKey211(snap,job,ver,roster);

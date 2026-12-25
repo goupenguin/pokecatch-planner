@@ -789,9 +789,20 @@ function ensureSafeCp(e,r,run,nO,lq){
   }
   e.safeCp[r]=cp;return cp;
 }
+const ugIsBorrowed=m=>!!(m&&(m.borrowed||m.lent||typeof m.u==='string'&&(m.u.startsWith('f:')||m.u.startsWith('lend440-'))));
+function ugShinyBonus(m,sh){
+  if(!m?.s||!sh)return 0;
+  if(sh.reg&&typeof sh.regionOf==='function')return sh.reg[sh.regionOf(m.i)]?.bonus||0;
+  if(typeof sh.bonus==='function')return m.borrowed?sh.bonus({...m,borrowed:false}):sh.bonus(m);
+  return 0;
+}
+function ugStatMult(m,sh,o={}){
+  const lv=o.level??m.l,r=o.rank??m.r;
+  return (Math.floor(2*100*lv/100)+5)/205*(1+ugShinyBonus(m,sh))*(Number.isInteger(r)&&r>=0&&r<rankMult.length?rankMult[r]:Math.pow(1.15,r));
+}
 function ugDepthCompat(b,team,sh,start,n,seed,P,samples){
   const nO=P.nO,K=team.length,lq=LQ(),runs=P.runs;
-  const gs=team.map(m=>grid(b,m.i)),lsms=team.map(m=>Math.log(C.statMult(m,sh,m._o||{}))),cms=team.map(m=>(m._o&&m._o.cm)||1);
+  const gs=team.map(m=>grid(b,m.i)),lsms=team.map(m=>Math.log(ugStatMult(m,sh,m._o||{}))),cms=team.map(m=>(m._o&&m._o.cm)||1);
   const hp=new Float64Array(K),c=new Float64Array(K);let tot=0;
   for(let r=0;r<n;r++){const run=runs[r];hp.fill(1);let cleared=0,fi=0;
     for(let q=0;q<run.length;q++){const nfq=run.nf[q],gq=run.gc[q],camp=gq&2;let ok=true;const nl=nfq+(gq&1?2:0);
@@ -828,9 +839,9 @@ C.ugDepthFast=(b,team,sh,start=1,n=200,seed=7,samples=null)=>{
   const nO=P.nO,lq=LQ();
   if(K===3){
     const m0=team[0],m1=team[1],m2=team[2],o0=m0._o||EMPTY_O,o1=m1._o||EMPTY_O,o2=m2._o||EMPTY_O;
-    const e0=costTbl(b,m0.i,C.statMult(m0,sh,o0),ugTasteCm(m0,o0),start,seed,P);if(!e0)return null;
-    const e1=costTbl(b,m1.i,C.statMult(m1,sh,o1),ugTasteCm(m1,o1),start,seed,P);if(!e1)return null;
-    const e2=costTbl(b,m2.i,C.statMult(m2,sh,o2),ugTasteCm(m2,o2),start,seed,P);if(!e2)return null;
+    const e0=costTbl(b,m0.i,ugStatMult(m0,sh,o0),ugTasteCm(m0,o0),start,seed,P);if(!e0)return null;
+    const e1=costTbl(b,m1.i,ugStatMult(m1,sh,o1),ugTasteCm(m1,o1),start,seed,P);if(!e1)return null;
+    const e2=costTbl(b,m2.i,ugStatMult(m2,sh,o2),ugTasteCm(m2,o2),start,seed,P);if(!e2)return null;
     const pk=b+'|'+start+'|'+seed+'|'+e0.id+'|'+e1.id+'|'+e2.id;
     const dk=pk+'|'+n;
     const hit=depthMemo.get(dk);if(!samples&&hit!==undefined){C.ugStats.hits++;return hit}
@@ -906,7 +917,7 @@ C.ugDepthFast=(b,team,sh,start=1,n=200,seed=7,samples=null)=>{
     depthMemo.set(dk,result);if(depthMemo.size>30000)depthMemo.delete(depthMemo.keys().next().value);
     return result;
   }
-  const ents=[];for(let i=0;i<K;i++){const m=team[i],o=m._o||EMPTY_O,e=costTbl(b,m.i,C.statMult(m,sh,o),ugTasteCm(m,o),start,seed,P);if(!e)return null;ents.push(e)}
+  const ents=[];for(let i=0;i<K;i++){const m=team[i],o=m._o||EMPTY_O,e=costTbl(b,m.i,ugStatMult(m,sh,o),ugTasteCm(m,o),start,seed,P);if(!e)return null;ents.push(e)}
   const dk=b+'|'+start+'|'+n+'|'+seed+'|'+ents.map(e=>e.id).join('|');
   const hit=depthMemo.get(dk);if(!samples&&hit!==undefined){C.ugStats.hits++;return hit}
   C.ugStats.simulations++;
@@ -1248,15 +1259,15 @@ function ugFoeBaseOf(fid,fLv=100){
   const lv=fLv>=100?100:fLv,fk=lv===100?fid:-(fid*128+lv);
   let e=engUgFoeCache.get(fk);
   if(!e){const sp=D.bloc.sp[fid],st=ugEngStatsOf(fid,lv,1,null,null);
-    let imm=0;if(sp[1].includes('fire'))imm|=2;if(sp[1].includes('poison')||sp[1].includes('steel'))imm|=4;if(sp[1].includes('ice'))imm|=16;
+    let imm=0;if(sp[1].includes('fire'))imm|=2;if(sp[1].includes('poison')||sp[1].includes('steel'))imm|=4;if(sp[1].includes('ice'))imm|=16;if(sp[1].includes('electric'))imm|=32;
     e={ty:sp[1],st,imm,index:++baseSeq210};if(engUgFoeCache.size>=16384)engUgFoeCache.clear();engUgFoeCache.set(fk,e)}
   return e}
 function ugCompileAlly(m,sh,night=false,local252=false){
   const o=m._o||EMPTY_O,lv=Math.min(100,o.level??m.l??100),rk=Math.min(5,Math.max(0,Math.floor(+(o.rank??m.r)||0)));
-  const shB=m.s?sh.bonus(m):0,Yn=(1+shB)*Math.pow(D.ug.rules.RANK_STAT,rk);
+  const shB=ugShinyBonus(m,sh),Yn=(1+shB)*Math.pow(D.ug.rules.RANK_STAT,rk);
   const sp=D.bloc.sp[m.i],st=ugEngStatsOf(m.i,lv,Yn,m,o);
   const Et=Math.min(2.5,1+1.5*lv/100),maxHp=Math.floor(st.hp*Et*1.1);
-  let imm=0;if(sp[1].includes('fire'))imm|=2;if(sp[1].includes('poison')||sp[1].includes('steel'))imm|=4;if(sp[1].includes('ice'))imm|=16;
+  let imm=0;if(sp[1].includes('fire'))imm|=2;if(sp[1].includes('poison')||sp[1].includes('steel'))imm|=4;if(sp[1].includes('ice'))imm|=16;if(sp[1].includes('electric'))imm|=32;
   // Only effective stats influence combat. Training changes inside the
   // same rounded stat band can safely reuse the previous simulation.
   const key=[m.i,lv,st.hp,st.atk,st.def,st.spa,st.spd,st.spe,(m.b||[]).join(',')].join('|');
@@ -1358,7 +1369,7 @@ C.ugCoverageProbe=(b,sh,team)=>{
   const foes=[...missing.map(i=>ugEncounter([],i,100,1).foe),...bosses.map(i=>ugEncounter([],i,100,2).foe)];
   const cache=new Map();
   function profile(m){
-    const ally=ugCompileAlly(m,sh);
+    const ally=ugCompileAlly(m,sh,!!sh?.night);
     if(!cache.has(ally.key))cache.set(ally.key,foes.map(f=>Math.log1p(ugSwitchScore(ally,f))));
     return cache.get(ally.key);
   }
@@ -1477,14 +1488,15 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
   if(C.tick)C.tick();C.ugStats.calls++;
   const K=team.length;if(!K)return 0;
   const N=Math.max(1,n|0);
-  let allies=team.map(m=>intern176(ugCompileAlly(m,sh,!!(fixed&&sh.night),!!fixed)));
-  const limit=sh.ugLimit??721;
+  const night=!!sh?.night;
+  let allies=team.map(m=>intern176(ugCompileAlly(m,sh,night,!!fixed)));
+  const limit=sh?.ugLimit??721;
   // Each run has an independent seed. When a larger sample is requested
   // for the same inputs, extend its prefix in the same summation order.
-  const rules=sh.ugXp123;
-  const growing=rules&&allies.some(a=>a.lv<rules.cap);
-  const mk=[b,limit,start,seed,...allies.map(al=>al.key)].join(';')+(fixed?'|local252:'+JSON.stringify([fixed.seed.since,fixed.seed.id,fixed.seq,!!sh.ugCoin252]):'')+
-    (growing?'|xp:'+JSON.stringify([rules.mult,rules.cap,team.map(m=>[m.x,m.r,m.taste,m.s,sh.bonus(m)])]):'');
+  const rules=sh?.ugXp123;
+  const growing=!!(rules&&allies.some((a,i)=>a.lv<rules.cap&&!ugIsBorrowed(team[i])));
+  const mk=[b,limit,start,seed,...allies.map(al=>al.key)].join(';')+(fixed?'|local252:'+JSON.stringify([fixed.seed.since,fixed.seed.id,fixed.seq,!!sh?.ugCoin252]):'')+
+    (growing?'|xp:'+JSON.stringify([rules.mult,rules.cap,team.map(m=>ugIsBorrowed(m)?['b']:[m.x,m.r,m.taste,m.s,ugShinyBonus(m,sh)])]):'');
   const hit=engUgMemo.get(mk);
   if(hit?.meta.n===N&&(!samples||hit.floors)&&(!fixed?.trace||hit.meta.trace)){
     C.ugStats.hits++;
@@ -1585,11 +1597,6 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
       }
       while(fHp>0&&aliveN>0){
         if(act<0||aHp[act]<=0){act=pickActive(encounter);steps++;if(act<0)break}
-        if(fixed){
-          if(turn++>0&&++calm>=8){let hp=0,max=0;for(let i=0;i<K;i++)if(aHp[i]>0){hp+=aHp[i];max+=allies[i].maxHp}
-            if(max&&hp/max>fHp/fMaxHp){fHp=0;break}return true}
-          if(turn>200)return true;
-        }else{turn++;if(++calm>8||turn>200)return true;}
         const al=allies[act];
         const sA=al.spe*(aSt[act]===5?0.25:1),sF=fSpe*(fSt===5?0.25:1);
         const allyFirst=sA>sF?true:sF>sA?false:(fixed?fRand()>=0.5:fRand()<0.5);
@@ -1661,13 +1668,23 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
             if(aHp[act]<=0&&aliveN>0){act=pickActive(encounter);steps++;break}
           }
         }
+        if(fHp>0&&aliveN>0){
+          turn++;
+          if(++calm>8||turn>200){
+            steps++;
+            let hp=0,max=0;
+            for(let i=0;i<K;i++){max+=allies[i].maxHp;if(aHp[i]>0)hp+=aHp[i]}
+            if(max&&hp/max>fHp/fMaxHp){fHp=0;break}
+            return true;
+          }
+        }
       }
-      if(fixed&&fHp<=0&&aliveN>0&&sh.ugCoin252)fRand();
+      if(fixed&&fHp<=0&&aliveN>0&&sh?.ugCoin252)fRand();
       if(growing&&fHp<=0&&aliveN>0){
         let changed=false;
         for(let i=0;i<K;i++){
           const old=allies[i],m=team[i];let level=old.lv;
-          if(level>=rules.cap)continue;
+          if(level>=rules.cap||ugIsBorrowed(m))continue;
           progress[i]+=C.ugEarn123(fid,fLv,i===act);
           while(level<rules.cap){
             const need=candyCost(level,m.r||0,rules);
@@ -1676,7 +1693,7 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
           }
           if(level===old.lv)continue;
           changed=true;
-          if(!variants[i].has(level))variants[i].set(level,ugCompileAlly({...m,l:level,_o:{...m._o,level}},sh,!!(fixed&&sh.night),!!fixed));
+          if(!variants[i].has(level))variants[i].set(level,ugCompileAlly({...m,l:level,_o:{...m._o,level}},sh,night,!!fixed));
           allies[i]=variants[i].get(level);
           if(aHp[i]>0)aHp[i]+=allies[i].maxHp-old.maxHp;
         }
@@ -1743,7 +1760,7 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
   return out.floor}
 // Do not present an approximate battle model as an exact official result.
 C.ugFixed252=(b,team,sh,start,seed,seq,trace=false)=>{
-  if(!ugPath252(b,sh.ugLimit??721,start,seed,seq)||!C.canEngUg(b,team))return null;
+  if(!ugPath252(b,sh?.ugLimit??721,start,seed,seq)||!C.canEngUg(b,team))return null;
   const meta={},floor=engUgDepth(b,team,sh,start,1,7,null,meta,{seed,seq,trace:trace?[]:null});
   return {floor,...(trace?{trace:meta.trace}:{}),reach:Math.min(1000,floor+1),seconds:meta.seconds,seq,model:'local252-estimate'};
 };
@@ -1754,7 +1771,7 @@ C.ugDepth=(b,team,sh,start=1,n=200,seed=7,samples=null,metaOut=null)=>{
 C.late=()=>false;
 C.ugPool=(b,mons,sh,top=18,bestByUid=null)=>{const B=D.ug.biomes[b],nO=B.wild.length+B.guards.length,lq=LQ(),invO=1/nO;const byS=new Map();
   for(let mi=0;mi<mons.length;mi++){const m=mons[mi],g=grid(b,m.i);if(!g)continue;
-    const o=m._o||EMPTY_O,sm=C.statMult(m,sh,o),cm=ugTasteCm(m,o),pk=b+'|'+m.i+'|'+sm+'|'+cm;
+    const o=m._o||EMPTY_O,sm=ugStatMult(m,sh,o),cm=ugTasteCm(m,o),pk=b+'|'+m.i+'|'+sm+'|'+cm;
     let u=ugPoolMemo.get(pk);
     if(u===undefined){const lx=Math.log(sm/1.75);let s=0;for(let oi=0;oi<nO;oi++)s+=costX(g,nO,oi,lx,lq)*cm;u=s*invO;if(ugPoolMemo.size>=8192)ugPoolMemo.clear();ugPoolMemo.set(pk,u)}
     // A score belongs to a biome, never to the shared monster snapshot.
