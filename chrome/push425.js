@@ -280,14 +280,20 @@ function pushAim474(push,previous,remaining=0,limit=0){
   const unique=prior?.id===id&&priorOnce!=null?priorOnce:unique497(items,id);
   const winner={id,x,y,aim,drift,green,left,t:board.t,unique,weight};
   // On the upper deck the outside stream reduces losses to the side holes.
-  // Keep the ordinary pressure search on the lower deck and near the centre.
-  const edge=Math.min(x,272-x);
+  // On the lower deck, steer prizes near the outer red mouths [0,24)/(248,272]
+  // through the diagonal bumper funnel (80..90 / 182..192) before y>=204.
+  const edge=Math.min(x,272-x),d=left?1:-1,outDrift=Math.min(Math.max(0,-drift*d),10);
   if(y<151&&edge<87){
-    const d=left?1:-1;
-    const step=87-edge+Math.min(Math.max(0,-drift*d),10)*2;
+    const step=87-edge+outDrift*2;
     winner.target=Math.round(136-d*Math.min(80,56+step*.60));
     winner.edge491=true;
-  }else winner.target=lane474(lanes497,n);
+  }else if(y>=151&&y<204&&(edge<38||edge<45&&outDrift>=2)){
+    winner.target=Math.round(136-d*Math.min(56,46+Math.max(0,40-edge)*.60+outDrift));
+    winner.edge491=true;
+  }else{
+    winner.target=lane474(lanes497,n);
+    if(n<=3&&(winner.target-136)*(-d)<0&&green&&y>=175)winner.target=Math.round(aim);
+  }
   return winner;
 }
 PCP.pushAim474=pushAim474;

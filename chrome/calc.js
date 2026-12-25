@@ -2169,18 +2169,21 @@ C.bossZone=bid=>LZT[bid]?.z||+bid;
 const zoneSaved507=(s,id)=>s.eventTeams?.['zone:'+(LZT[id]?.mc?9000000+Number(id):C.bossZone(id))];
 function zoneGuest507(s,uid,foe){
   const p=G.PCP,fl=s.zoneCopies507;
-  if(!fl||fl.day!==p.ugDate()||s.linkSide)return null;
+  if(!fl||s.linkSide)return null;
+  const onRoad=+s.cur?.foe===+foe&&Array.isArray(s.zoneRoad)&&s.zoneRoad.includes(uid);
+  if(!onRoad&&fl.day!==p.ugDate())return null;
   const saved=zoneSaved507(s,foe);
-  if(!saved?.includes(uid)&&!(+s.cur?.foe===+foe&&C.raidIds417(s,foe)?.includes(uid)&&
-     (s.zoneRoad?.length||s.eventTeams?.['zone:'+s.cur.zone]?.length)))return null;
+  if(!onRoad&&!saved?.includes(uid)&&!(+s.cur?.foe===+foe&&C.raidIds417(s,foe)?.includes(uid)&&
+     s.eventTeams?.['zone:'+s.cur.zone]?.length))return null;
   const key=p.inputHash(uid),m=fl.copies?.[key],sp=D.species?.sp?.[m?.i];
-  if(!sp||sp.L||!Number.isInteger(m.i)||!Number.isInteger(m.l)||m.l<1||m.l>100||
+  if(!m||m.road555&&!onRoad||!sp||sp.L||!Number.isInteger(m.i)||!Number.isInteger(m.l)||m.l<1||m.l>100||
      !Number.isInteger(m.r)||m.r<0||m.r>5||![0,1].includes(m.s)||
      s.under?.slots?.some(slot=>slot?.mons?.includes(uid)))return null;
   const end=(sp.b||m.i),last=end<=151?13:end<=251?29:end<=386?47:end<=493?64:end<=649?82:end<=721?100:0;
   if(!last||!(s.story?.unlocked>last||s.story?.badges?.includes(champions[last])||
       last===100&&s.story?.paid?.includes('100:Dianthéa')))return null;
-  return {...m,u:'lend440-'+key,borrowed:true,x:0};
+  const {road555:_,...clean}=m;
+  return {...clean,u:'lend440-'+key,borrowed:true,x:0};
 }
 C.zoneStamp507=(s,id)=>{
   const uid=C.raidIds417(s,id)?.find(u=>String(u).startsWith('f:'));

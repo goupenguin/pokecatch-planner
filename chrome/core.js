@@ -565,8 +565,9 @@ const rotomRoutes=[
   {id:47904,chapter:49,climate:['storm','rain','sun'],key:'rotom-fan',route:'Les Éoliennes',place:'山谷发电厂',skies:['storm'],hint:'雷暴',band:[18,19]},
   {id:47905,chapter:52,climate:['rain','sun','storm'],key:'rotom-mow',route:'Jardin Trophée',place:'自豪的后院',phase:'day',hint:'非夜间'}
 ];
+const oneTimeLoot555=['adamant-orb','lustrous-orb','gracidea','light-stone','dark-stone','reveal-glass','egg:490','deep-sea-tooth','prism-scale','deep-sea-scale','whipped-dream','sachet'];
 const questById=new Map(rotomRoutes.map(rule=>[rule.id,rule.key]).concat([[442,'spiritomb'],[636,'egg:636'],[610,'axew-nest'],[611,'axew-nest']]));
-function wildGifts(gifts){return Object.fromEntries([...questById.values(),'silph-scope','devon-scope'].filter(key=>gifts?.[key]).map(key=>[key,true]))}
+function wildGifts(gifts){return Object.fromEntries([...questById.values(),'silph-scope','devon-scope',...oneTimeLoot555].filter(key=>gifts?.[key]).map(key=>[key,true]))}
 function rotomActive(rule,phase,weather){
   return (!rule.phase||rule.phase===(phase==='morning'?'day':phase))&&(!rule.skies||rule.skies.includes(weather));
 }
@@ -1007,22 +1008,25 @@ function ugLendSave440(fl){
 }
 // Keep only numerical battle data for referenced guests. Never merge into mons.
 function zoneCopies507(S){
-  if(!S.fl?.copies||S.fl.day!==ugDate())return {};
-  const fl=ugLendSave440(S.fl),copies={};
-  function collect(ids){
-    if(!Array.isArray(ids))return;
+  if(!S.fl?.copies)return {};
+  const fl=ugLendSave440(S.fl);
+  if(!fl)return {};
+  const today=fl.day===ugDate(),copies={};
+  function collect(ids,onRoad){
+    if(!Array.isArray(ids)||!onRoad&&!today)return;
     for(const uid of ids.slice(0,6)){
       const from=String(uid).match(lendId440)?.[1];
       if(!from)continue;
       const key=inputHash(uid),m=fl.copies[key];
-      if(!m||fl.used[key]||fl.counts[inputHash(from)]>=3)continue;
+      if(!m||!onRoad&&(fl.used[key]||fl.counts[inputHash(from)]>=3))continue;
       if(m.taste&&(!['atk','def','spa','spd','spe'].includes(m.taste.h)||
          !Object.values(m.taste.up).every(Number.isFinite)))continue;
-      copies[key]=m;
+      copies[key]=copies[key]&&!copies[key].road555?copies[key]:
+        onRoad&&(!today||fl.used[key]||fl.counts[inputHash(from)]>=3)?{...m,road555:1}:m;
     }
   }
-  if(S.adv?.zone)collect(S.road);
-  for(const [k,v] of Object.entries(S.eventTeams||{}))if(/^zone:\d+$/.test(k))collect(v);
+  for(const [k,v] of Object.entries(S.eventTeams||{}))if(/^zone:\d+$/.test(k))collect(v,false);
+  if(S.adv?.zone&&!S.adv.zone.riddle)collect(S.road,true);
   return Object.keys(copies).length?{zoneCopies507:{day:fl.day,copies}}:{};
 }
 function ugLendTaste440(t){
@@ -1573,6 +1577,207 @@ function firstEventPlan(rule,a,s,now,shiny=false,repeat=false,pairOnly=false){
     return {act:'reset',why:'已过最后一格，重开'};
   }
   return {act:'reset',why:pairOnly?'等本路线双问号，重开':'本轮没有可用的目标事件，重开'};
+}
+const TIDE_MS555=3*3600000;
+function lowTide555(t=Date.now()){return Math.floor(+t/TIDE_MS555)%2===0}
+const itemResetRules555=[
+  {key:'orbs',label:'金刚宝玉＋白玉宝玉',cat:'legend',chapter:50,chapters:[50,57],reg:'sinnoh',routes:['Mont Couronné'],place:'天冠山',keys:['adamant-orb','lustrous-orb'],names:{'adamant-orb':'金刚宝玉','lustrous-orb':'白玉宝玉'},owns:[480,481,482],ownsNote:'需持有由克希、艾姆利多、亚克诺姆',rateNote:'各 5% · 唤醒帝牙卢卡与帕路奇亚'},
+  {key:'gracidea',label:'葛拉西蒂亚花',cat:'legend',chapter:49,chapters:[49],reg:'sinnoh',routes:['Pré de Floraville'],place:'花苑镇花田',keys:['gracidea'],names:{gracidea:'葛拉西蒂亚花'},owns:[492],ownsNote:'需持有谢米',team:[492],teamNote:'请先把谢米放入出战队伍',day:true,rateNote:'白天携谢米必得 · 天空形态'},
+  {key:'unova-stones',label:'光明石＋黑暗石',cat:'legend',chapter:69,chapters:[69],reg:'unova',routes:['Château Enfoui'],place:'古代城堡',keys:['light-stone','dark-stone'],names:{'light-stone':'光明石','dark-stone':'黑暗石'},badge:'Maître Unys',badgeNote:'先成为合众冠军',rateNote:'各 5% · 唤醒莱希拉姆与捷克罗姆'},
+  {key:'reveal-glass',label:'现形镜',cat:'legend',chapter:83,chapters:[83],reg:'unova',routes:['Route 14'],place:'合众14号道路',keys:['reveal-glass'],names:{'reveal-glass':'现形镜'},owns:[645],ownsNote:'需持有土地云',rateNote:'10% · 三云灵兽形态'},
+  {key:'egg:490',label:'玛纳霏的蛋',cat:'legend',chapter:59,chapters:[59,58,65],reg:'sinnoh',routes:['Chenal 223','Chenal 220','Chenal 226'],place:'223号水道',keys:['egg:490'],names:{'egg:490':'玛纳霏的蛋'},badge:'Maître Sinnoh',badgeNote:'先成为神奥冠军',eggs:20,rateNote:'冠军后孵满20蛋出物品格必得'},
+  {key:'egg:636',label:'燃烧虫的蛋',cat:'legend',chapter:69,chapters:[69],reg:'unova',routes:['Désert Délassant'],place:'荒野名胜区',keys:['egg:636'],names:{'egg:636':'燃烧虫的蛋'},badge:'Maître Unys',badgeNote:'先成为合众冠军',skies:['sun'],skyRoute:'Désert Délassant',rateNote:'大晴天必出物品格获得'},
+  {key:'axew-fang',label:'牙牙断牙与巢穴',cat:'once',kind:'axew',chapter:72,chapters:[72],reg:'unova',routes:['Grotte Parsemille'],place:'吹寄洞穴',keys:['axew-nest'],names:{'axew-nest':'牙牙巢穴'},rateNote:'10%刷满10个断牙后触发牙牙'},
+  {key:'zygarde-cell',label:'基格尔德细胞',cat:'legend',kind:'cells',chapter:84,chapters:Array.from({length:18},(_,i)=>84+i),reg:'kalos',place:'卡洛斯第1章草丛',owns:[716,717],ownsNote:'需持有哲尔尼亚斯与伊裴尔塔尔',need:100,rateNote:'卡洛斯野生战 5% · 集齐100个解锁基格尔德'},
+  {key:'deep-sea-tooth',label:'深海之牙',cat:'once',chapter:33,chapters:[33],reg:'hoenn',routes:['Épave'],place:'弃船',keys:['deep-sea-tooth'],names:{'deep-sea-tooth':'深海之牙'},rateNote:'10% · 珍珠贝进化猎斑鱼'},
+  {key:'prism-scale',label:'美丽鳞片',cat:'once',chapter:39,chapters:[39],reg:'hoenn',routes:['Salle de glace'],place:'浅滩洞穴冰之房',keys:['prism-scale'],names:{'prism-scale':'美丽鳞片'},lowTide:true,rateNote:'退潮时段 10% · 丑丑鱼进化美纳斯'},
+  {key:'deep-sea-scale',label:'深海鳞片',cat:'once',chapter:40,chapters:[40],reg:'hoenn',routes:['Fonds marins'],place:'海底',keys:['deep-sea-scale'],names:{'deep-sea-scale':'深海鳞片'},rateNote:'10% · 珍珠贝进化樱花鱼'},
+  {key:'whipped-dream',label:'泡沫奶油',cat:'once',chapter:85,chapters:[85],reg:'kalos',routes:['Illumis (Avenue)'],place:'密阿雷市大道',keys:['whipped-dream'],names:{'whipped-dream':'泡沫奶油'},rateNote:'10% · 绵绵泡芙进化胖甜妮'},
+  {key:'sachet',label:'香袋',cat:'once',chapter:86,chapters:[86],reg:'kalos',routes:['Palais Chaydeuvre'],place:'巴尔法姆香殿',keys:['sachet'],names:{sachet:'香袋'},rateNote:'10% · 粉香香进化芳香精'}
+];
+function itemGiftDone555(key,snap,live){
+  return !!(live?.adv?.gifts?.[key]||snap?.wildGifts?.[key]);
+}
+function itemTotal555(item,snap,live){
+  if(live?.items||live?.link?.stash?.items)
+    return Math.max(0,(+live?.items?.[item]||0)+(+live?.link?.stash?.items?.[item]||0));
+  return Math.max(0,+snap?.items?.[item]||0);
+}
+function itemMonId555(m){
+  return +(m?.id??m?.i??m?.[7]?.id??m?.[1]);
+}
+function itemOwns555(ids,snap,live){
+  const lists=[live?.mons,live?.link?.stash?.mons,snap?.mons].filter(Array.isArray);
+  if(lists.length){
+    return ids.every(target=>lists.some(arr=>arr.some(m=>{
+      const id=itemMonId555(m);
+      return id===target||id>10000&&Math.floor(id/100)===target;
+    })));
+  }
+  return ids.every(target=>snap?.dexCaught?.includes(target));
+}
+function itemInTeam555(ids,snap,live){
+  const teamArr=Array.isArray(live?.team)?live.team:Array.isArray(snap?.team)?snap.team:[];
+  if(!teamArr.length)return false;
+  const uids=new Set(teamArr.map(String));
+  const pool=Array.isArray(live?.mons)?live.mons:Array.isArray(snap?.mons)?snap.mons:[];
+  return ids.every(target=>pool.some(m=>{
+    if(!m||!uids.has(String(m.uid??m.u??m[0])))return false;
+    const id=itemMonId555(m);
+    return id===target||id>10000&&Math.floor(id/100)===target;
+  }));
+}
+function itemHasBadge555(badge,snap,live){
+  const b=live?.adv?.badges??snap?.story?.badges;
+  return Array.isArray(b)?b.includes(badge):!!b?.[badge];
+}
+function itemWindow555(rule,snap,now){
+  if(rule.day&&wildPhaseAt(now)==='night'){
+    const d=new Date(now);
+    if(d.getHours()>=20)d.setDate(d.getDate()+1);
+    d.setHours(8,0,0,0);
+    return {ok:false,reason:'等白天时段（08:00–20:00）携谢米前往'+rule.place,nextAt:d.getTime()};
+  }
+  if(rule.lowTide&&!lowTide555(now)){
+    return {ok:false,reason:'等退潮时段 · '+rule.place,nextAt:(Math.floor(+now/TIDE_MS555)+1)*TIDE_MS555};
+  }
+  if(rule.skies){
+    const route=rule.skyRoute||rule.routes?.[0];
+    const cur=rotomWeather(rule.chapter,route,now,snap?.roam);
+    if(!rule.skies.includes(cur)){
+      const baseHour=Math.floor(+now/3600000)*3600000;
+      let nextAt=null;
+      for(let h=1;h<=72;h++){
+        const at=baseHour+h*3600000;
+        if(rule.skies.includes(rotomWeather(rule.chapter,route,at,snap?.roam))){nextAt=at;break}
+      }
+      return {ok:false,reason:'等大晴天 · '+rule.place,nextAt};
+    }
+  }
+  return {ok:true,reason:'',nextAt:null};
+}
+function itemGate555(rule,snap,live){
+  if(rule.badge&&!itemHasBadge555(rule.badge,snap,live))return rule.badgeNote;
+  if(rule.owns&&!itemOwns555(rule.owns,snap,live))return rule.ownsNote;
+  if(rule.eggs&&Number.isFinite(live?.stats?.hatched)){
+    const qf=live?.adv?.questFrom?.['egg:490'];
+    const hatched=qf==null?0:Math.max(0,live.stats.hatched-qf);
+    if(hatched<rule.eggs)return '成为神奥冠军后再孵 '+rule.eggs+' 颗蛋（'+hatched+'/'+rule.eggs+'）';
+  }
+  if(rule.team&&!itemInTeam555(rule.team,snap,live))return rule.teamNote;
+  return '';
+}
+function itemResetRows555(snap,live,now=Date.now()){
+  const out=[];
+  const unlocked=Number.isInteger(live?.adv?.unlocked)?live.adv.unlocked:snap?.story?.unlocked;
+  if(!Number.isInteger(unlocked))return out;
+  const ci=live?.adv?.chapter;
+  for(const rule of itemResetRules555){
+    if(unlocked<rule.chapter)continue;
+    let missing=null,cells=0,fangs=0;
+    if(rule.kind==='cells'){
+      cells=itemTotal555('zygarde-cell',snap,live);
+      if(cells>=rule.need)continue;
+    }else{
+      missing=rule.keys.filter(k=>!itemGiftDone555(k,snap,live));
+      if(!missing.length)continue;
+      if(rule.kind==='axew')fangs=Math.min(10,itemTotal555('axew-fang',snap,live));
+    }
+    const gate=itemGate555(rule,snap,live);
+    const win=itemWindow555(rule,snap,now);
+    if(gate||!win.ok){
+      out.push({
+        itemKey:rule.key,
+        v:'look:item:'+rule.key,
+        preview304:true,
+        reason:gate||win.reason,
+        nextAt:win.ok?null:win.nextAt,
+        desc:[rule.place,gate,!win.ok?win.reason:'',rule.rateNote].filter(Boolean).join(' · '),
+        rule
+      });
+      continue;
+    }
+    const here=Number.isInteger(ci)&&rule.chapters.includes(ci);
+    const title=rule.kind==='cells'?'基格尔德细胞 '+cells+'/100':
+      rule.kind==='axew'?(fangs<10?'牙牙断牙 '+fangs+'/10':'牙牙巢穴 10/10'):
+      missing.map(k=>rule.names?.[k]||rule.label).join('＋');
+    out.push({
+      itemKey:rule.key,
+      v:'item:'+rule.key,
+      t:'🔑 '+title+' · '+rule.place,
+      desc:rule.place+' · '+rule.rateNote,
+      section:here?'🔑 传说与一次性道具 · 本章':'🔑 传说与一次性道具',
+      here,
+      itemHere555:here,
+      chapter:here?ci:rule.chapter,
+      reg:rule.reg,
+      preview304:false,
+      rule
+    });
+  }
+  return out;
+}
+function itemResetPlan555(targetKey,live,snap,now=Date.now(),shinyNow=false){
+  const wait=(why,extra)=>({act:'wait',why,...extra}),stop=(why,completed=false)=>({act:'stop',why,completed});
+  const rule=itemResetRules555.find(r=>r.key===targetKey);
+  if(!rule)return stop('未识别的道具目标');
+  const a=live?.adv;
+  if(!a||!Array.isArray(a.nodes))return wait('等地图同步');
+  if(rule.kind==='cells'){
+    const cells=itemTotal555('zygarde-cell',snap,live);
+    if(cells>=rule.need)return stop('🎉 基格尔德细胞已集齐 100/100',true);
+  }else{
+    const missing=rule.keys.filter(k=>!itemGiftDone555(k,snap,live));
+    if(!missing.length)return stop('🎉 已获得'+rule.label,true);
+  }
+  if(shinyNow||a.battle?.enemies?.some(m=>m?.shiny)||a.battle?.roam)return wait('正在打异色，打完再继续');
+  if(a.event||a.zone||a.league||a.tower||a.paused||a.pending)return wait('等待冒险恢复');
+  const unlocked=Number.isInteger(a.unlocked)?a.unlocked:snap?.story?.unlocked;
+  if(!Number.isInteger(unlocked)||unlocked<rule.chapter)return stop('目标章节未解锁');
+  const gate=itemGate555(rule,snap,live);
+  if(gate)return stop(gate);
+  const win=itemWindow555(rule,snap,now);
+  if(!win.ok)return wait(win.reason,{nextAt:win.nextAt});
+  if(!rule.chapters.includes(a.chapter)){
+    if(a.battle&&a.battle.kind!=='wild')return wait('等当前战斗结束再前往'+rule.place);
+    return {act:'go',chapter:rule.chapter,reg:rule.reg,why:'前往'+rule.place};
+  }
+  if(!a.nodes.length)return wait('等地图载入');
+  const curNode=Number.isInteger(a.node)?a.node:0;
+  if(rule.kind==='cells'){
+    const cells=itemTotal555('zygarde-cell',snap,live);
+    let wilds=0,cost=0,bestStop=-1,bestRate=-1;
+    for(let i=0;i<a.nodes.length;i++){
+      const tp=a.nodes[i]?.type;
+      if(tp==='wild'){
+        wilds++;cost+=1;
+        const rate=wilds/(cost+1.2);
+        if(rate>=bestRate-1e-9){bestRate=rate;bestStop=i}
+      }else if(tp==='trainer')cost+=2.4;
+      else if(tp==='gym')cost+=3.6;
+      else cost+=0.35;
+    }
+    if(bestStop<0)return a.chapter!==rule.chapter?{act:'go',chapter:rule.chapter,reg:rule.reg,why:'前往'+rule.place}:wait('本轮未识别到野生草丛');
+    if(curNode<=bestStop)return wait('基格尔德细胞 '+cells+'/100 · 第 '+(bestStop+1)+' 格后重开',{stopAt:bestStop,wildStop:true});
+    return {act:'reset',why:'基格尔德细胞 '+cells+'/100 · 已过前段草丛，重开'};
+  }
+  if(rule.kind==='axew'){
+    const fangs=Math.min(10,itemTotal555('axew-fang',snap,live));
+    if(fangs<10){
+      const idx=a.nodes.findIndex((n,i)=>i>=curNode&&n?.type==='item'&&n.find?.item==='axew-fang');
+      if(idx>=0)return wait('断牙 '+fangs+'/10 · 等第 '+(idx+1)+' 格拾取',{stopAt:idx});
+      return {act:'reset',why:'断牙 '+fangs+'/10 · 本轮未出断牙，立即重开'};
+    }
+    const idx=a.nodes.findIndex((n,i)=>i>=curNode&&n?.type==='static'&&n.once==='axew-nest');
+    if(idx>=0)return wait('断牙已齐 10/10 · 等第 '+(idx+1)+' 格牙牙巢穴',{stopAt:idx});
+    return {act:'reset',why:'断牙已齐 10/10 · 重开生成牙牙巢穴'};
+  }
+  const missing=rule.keys.filter(k=>!itemGiftDone555(k,snap,live));
+  const wantLabel=missing.map(k=>rule.names?.[k]||rule.label).join('＋');
+  const idx=a.nodes.findIndex((n,i)=>i>=curNode&&n?.type==='item'&&!n.find&&rule.routes.includes(n.name));
+  if(idx>=0)return wait('刷'+wantLabel+' · 等第 '+(idx+1)+' 格物品结算',{stopAt:idx});
+  const hadItem=a.nodes.some(n=>n?.type==='item'&&!n.find&&rule.routes.includes(n.name));
+  return {act:'reset',why:'还缺'+wantLabel+' · '+(hadItem?'物品格未出，提前重开':'本轮无该路线物品格，立即重开')};
 }
 const huntNames=new Map([...spotNames,...gardenNames,...wildSpecialNames,...huntExtras.map(([id,name])=>[id,name]),[479,'普通洛托姆'],[20126,'未知图腾 ！'],[20127,'未知图腾 ？'],
   [71003,'特大南瓜精'],[71002,'大尺寸南瓜精'],[71001,'小尺寸南瓜精'],[113,'吉利蛋'],[235,'图图犬']]);
@@ -3885,7 +4090,7 @@ const exports512={berryVisible510,berryGain510,berryStart510,berryReceipt510,hun
 if(G.PCP?.ugOwner&&G.PCP?.unpack&&G.PCP?.slim)Object.assign(G.PCP,exports512);
 else G.PCP=exports512;
 
-Object.assign(G.PCP,{ugLendSave440,ugLendOffers440,ugLendPayout440,lendOffers472});
+Object.assign(G.PCP,{ugLendSave440,ugLendOffers440,ugLendPayout440,lendOffers472,lowTide555,itemResetRules555,itemResetRows555,itemResetPlan555});
 G.PCP.casinoStone='通关卡洛斯后 · 密阿雷市游戏城推币机：每 3,300 次合资格投币排入中央展示位，推入有效奖槽后获得';
 // The game tests teamMons().map(baseOf) when building the map.
 const stoneTeams=new WeakMap();
