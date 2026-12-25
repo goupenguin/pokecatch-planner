@@ -4968,7 +4968,7 @@ function wildLockText(g){switch(g.state){
   case 'continueToEnd':return '继续走到目标区域末尾；仍未出现时重新开始本章。';
   default:return '正在等待游戏同步章节进度。';}}
 const WREGZ=[['kanto','关都'],['johto','城都'],['hoenn','丰缘'],['sinnoh','神奥'],['unova','合众'],['kalos','卡洛斯']];
-function wildPhaseAt(t=Date.now()){return PCP.wildPhaseAt(t)}
+function wildPhaseAt(t=Date.now()){return PCP.wildPhaseAt(t,SNAP?.story?.unlocked)}
 // 野生捕获率（照游戏源码 Fn()）：普通=捕获值×CAPTURE_BONUS(0.6)/255，传说/幻兽=固定 3/255；再乘树果倍率；上限 CAPTURE_MAX(0.6)×倍率。
 // 精灵球种类只是外观（源码里按稀有度换球图，不改概率）；等级、是不是异色也不影响。金色蔓莓果倍率 1.5（BUFF_BERRIES.golden-razz-berry.mult）。
 const GOLD_RAZZ=1.5,CAP_BONUS=0.6,CAP_MAX=0.6;
@@ -5183,7 +5183,7 @@ function wildOrder(regions,onlySpecial=false,shot){
       const source=entry.myth?null:wildRareCache.best?.get(id);
       const best=source?.chance;
       const tier=entry.myth?'幻兽':!best?'':best<.01?'极稀有':best<.05?'稀有':best<.15?'少见':'常见';
-      const result=shot?.(id,region.next.at,region.next.time??Date.now(),region.reg);
+      const result=shot?.(id,region.next.at,region.next.time??Date.now(),region.reg,true,undefined,entry);
       rows.push({region,entry,id,part,state,shot:result,locked:false,score,rare,best,tier,covered,viaEgg,tags,via:source?.via});
     }
   }
@@ -6238,8 +6238,8 @@ function ordinaryPanel506(owner){
   const rows=v.rows.filter(r=>r.at>=SNAP.wildN);
   h+='<div class="wild-tabs" role="group" aria-label="普通目标"><button data-normal506="new" aria-pressed="'+(v.mode==='new')+'">首次收录</button><button data-normal506="add" aria-pressed="'+(v.mode==='add')+'">数量 +1</button></div>'+
     '<form id="search506" class="wild-tabs"><input id="query506" aria-label="普通目标" type="search" maxlength="40" style="min-width:0;flex:1" placeholder="名字或编号，留空查全部" value="'+esc0(v.draft??v.query)+'"><button type="submit">查找</button></form>'+
-    '<small class="sub">只列能投中且预计能入箱的普通个体。'+(v.mode==='add'?'重复转糖不计入数量。':'曾收录的目标请选数量 +1。')+'优先保留异色、原预约和活动。</small>';
-  if(v.worker)h+='<p aria-live="polite">正在核对可达地点和投球结果…</p>';
+    '<small class="sub">普通投球现场判定，单球概率见下方。'+(v.mode==='add'?'重复转糖不计入数量。':'曾收录的目标请选数量 +1。')+'优先保留异色、原预约和活动。</small>';
+  if(v.worker)h+='<p aria-live="polite">正在核对可达地点和捕捉条件…</p>';
   else if(!rows.length)h+='<p class="wild-none">'+esc(v.why||'本批目标已走过，请重新查找。')+'</p>';
   else{
     h+='<p class="sub">'+(v.timed?'按当前速度':'尚未测速，按当前环境')+' · '+rows.length+' 个目标 · 每个序号只可选一个</p><div class="wild-grid">';
@@ -6249,7 +6249,7 @@ function ordinaryPanel506(owner){
       h+='<article class="wild-row" data-normal-id="'+id+'">'+sprImg(id,false)+'<div><b>'+esc(wildName(id))+'</b>'+
         '<span class="wild-meta">还差 '+(r.at-SNAP.wildN+1)+' 只 · 单球 '+capTxt(r.odds)+'</span>'+
         '<span class="wild-place">'+esc(r.label)+' · 第'+r.part+'段</span>'+
-        (r.stage<1?'<small>出现此形态约 '+Math.round(r.stage*100)+'%，若出现预计能抓到</small>':'')+
+        (r.stage<1?'<small>出现此形态约 '+Math.round(r.stage*100)+'%</small>':'')+
         '</div><div class="wild-act"><button data-normal506="book" data-row506="'+v.rows.indexOf(r)+'" '+(clash?'disabled':'')+'>'+(selected?'已预约':clash?'有预约':'预约')+'</button></div></article>';
     }
     h+='</div>';
@@ -6274,8 +6274,8 @@ function searchOrdinary506(mode,query){
     worker.onmessage=e=>done(e.data);
     worker.onerror=()=>done({why:'普通预测未完成，请重试'});
     const s=SNAP;
-    const {seed,wildN,story,patternZone,wildPace,wildGifts,buffs,capture505,linkSide,roam,dexCaught,dexLost,dexHere}=s;
-    worker.postMessage({t:'ordinary506',snap:{seed,wildN,story:{unlocked:story?.unlocked},wildPace,patternZone,wildGifts,buffs,capture505,linkSide,roam,dexCaught,dexLost,dexHere,
+    const {seed,wildN,story,patternZone,wildPace,wildGifts,buffs,capture505,linkSide,roam,dexCaught,dexLost,dexHere,dexNormal}=s;
+    worker.postMessage({t:'ordinary506',snap:{seed,wildN,story:{unlocked:story?.unlocked},wildPace,patternZone,wildGifts,buffs,capture505,linkSide,roam,dexCaught,dexLost,dexHere,dexNormal,
       mons:s.mons.map(({i,s,link89,towerRegion})=>({i,s,link89,towerRegion}))},
       queue:{items:WQUEUE.items},options:{mode,query:v.query,limit:v.query?1000:160,now:Date.now()}});
     render();
@@ -6414,8 +6414,8 @@ function wildPanel(){syncSnipeLog();const W=D.wild;if(!W||!SNAP)return '';const 
     const pool=PCP.wildPoolOf(rt,phase,sky,ch.reg,t,bctx(t),SNAP.wildGifts,W);
     const sp=PCP.pickWildAt(R,it.at,pool,ch.myth||W.myth?.[it.reg],W.mew||3e-4);
     if(sp&&sp.id!==it.id)line.push('⚠️ 预计会出 '+wildName(sp.id)+'，原预约保留');
-    const prediction=shot(it.formId||it.id,it.at,t,it.reg,!it.normal506);
-    line.push((prediction.ok?'':'⚠️ ')+PCP.wildReason505(prediction.why)+(prediction.shakes!=null?' · 单球 '+capTxt(prediction.odds):''));
+    const prediction=shot(it.formId||it.id,it.at,t,it.reg,!it.normal506,undefined,it);
+    line.push((prediction.ok?'':'⚠️ ')+PCP.wildReason505(prediction.why)+(prediction.shakes!=null||prediction.why==='random'?' · 单球 '+capTxt(prediction.odds):''));
     if(Number.isInteger(it.period)&&it.period!==byUid.get(it.uid))line.push('排入时第 '+(it.period+1)+' 期');
     return line.join(' · ');
   };
