@@ -49,6 +49,20 @@ const cases=Array.from({length:2600},(_,i)=>Array.from({length:1+(i%7||i%33)},()
 for(let i=0;i<67;i++){
   cases.push([{aim:103+i,weight:34}],[{aim:103+i*.5,weight:111},{aim:169-i*.5,weight:111}]);
 }
+// Prove the smaller interval for any non-negative weighted sum where the
+// total reaches the production lower bound, including fractional knots.
+const val=d=>counts.reduce((s,w,k)=>s+w*Math.max(0,42-Math.abs(d+14*(k-4)))/42,0);
+const gain=Math.max(...risk.slice(103,170))-Math.min(...risk.slice(114,159));
+assert(gain<=56+1e-10);
+for(let i=0;i<=44;i++){
+  assert((val(i)-val(i+1))*40>gain+1e-7);
+  assert((val(i)-val(i+2))*24>gain+1e-7);
+}
+for(let i=114;i<=158;i++)for(const f of [0,.000001,.49,.5,.999999]){
+  for(const weight of [23.99999,24,39.99999,40,72]){
+    cases.push([{aim:i+f,weight}],[{aim:114,weight:weight/2},{aim:i+f,weight:weight/2}]);
+  }
+}
 assert.equal(PCP.lane474([]),null);
 for(const rows of cases)assert.equal(PCP.lane474(rows),reference(rows),JSON.stringify(rows));
 function bench(f){

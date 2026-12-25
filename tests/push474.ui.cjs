@@ -26,6 +26,9 @@ const assert=require('node:assert/strict'),play=require(process.env.PCP_PLAYWRIG
    const ok=await page.evaluate(()=>{
     const p=snap.casino.push,f=forecast,bar=document.querySelector('progress');
     const left=()=>document.querySelector('[data-left474]').textContent;
+    const extra=document.querySelector('[data-other497]');
+    const order=()=>bar.getBoundingClientRect().left<extra.getBoundingClientRect().left;
+    if(!order()||extra.value!==0||bar.value!==3299)throw Error('first stone and unopened second');
     const move=(t,x)=>{p.board474={t,items:[[x,160,'it:gem:water.2',0]]};f.update(snap,{});return f.target474()};
     const shifted=move(5,68),same=move(5,68),still=move(9,68);
     if(shifted.drift!==-14||same.target!==shifted.target||same.drift!==-14||
@@ -33,12 +36,12 @@ const assert=require('node:assert/strict'),play=require(process.env.PCP_PLAYWRIG
     f.settings();
     p.board474={t:13,items:[[56,145,'it:gem:water.2',0]]};f.update(snap,{});
     const mode=document.querySelector('[data-strategy440]');
-    if(!mode.textContent.includes('左侧道具 · 投中左 · 侧边纠偏')||!mode.textContent.includes('可能多耗币'))throw Error('missing edge hint');
+    if(!mode.textContent.includes('左侧道具 · 投左路 · 侧边纠偏')||!mode.textContent.includes('可能多耗币'))throw Error('missing edge hint');
     const outward=f.target474().target;
     p.board474={t:17,items:[[56,145,'it:gem:water.2',0]]};f.update(snap,{});
     if(f.target474().target<=outward||f.target474().drift!==0)throw Error('persistent edge drift');
     p.board474={t:21,items:[[216,145,'it:gem:water.2',0]]};f.update(snap,{});
-    if(!mode.textContent.includes('右侧道具 · 投中右 · 侧边纠偏'))throw Error('mirrored hint');
+    if(!mode.textContent.includes('右侧道具 · 投右路 · 侧边纠偏'))throw Error('mirrored hint');
     const first=left();f.coin(21);const second=left();f.coin(22);const third=f.blocked()&&bar.value===3300;
     p.played=22;p.k=3;p.gg=1;p.mc=0;f.update(snap,{});
     if(!f.blocked()||left()!=='等待上台')throw Error('counter reset while stone in flight');
@@ -47,9 +50,9 @@ const assert=require('node:assert/strict'),play=require(process.env.PCP_PLAYWRIG
     p.hasMega=false;p.alakaziteShiny=true;f.update(snap,{});
     const fifth=!f.blocked()&&bar.value===0&&document.querySelector('[data-shiny474]').dataset.ready==='true';
     p.alakaziteNormal=p.alakaziteDone=true;f.update(snap,{});
-    const complete=bar.value===3300&&left().includes('2/2');
+    const complete=bar.value===3300&&left().includes('2/2')&&extra.value===1&&!order();
     snap.seed.id++;p.alakaziteNormal=p.alakaziteShiny=p.alakaziteDone=false;p.played=0;p.mc=34;p.gg=2;f.update(snap,{});
-    const reset=bar.value===34&&f.target474()?.drift===0;
+    const reset=bar.value===34&&f.target474()?.drift===0&&extra.value===0&&order();
     controller.destroy();return [first,second,third,fourth,fifth,complete,reset,fires];
    });
    assert.deepEqual(ok,['还差 2 枚','还差 1 枚',true,true,true,true,true,0]);

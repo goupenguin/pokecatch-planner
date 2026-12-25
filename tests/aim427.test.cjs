@@ -27,7 +27,7 @@ function render(dt){
   t+=dt;phase+=Math.min(33,dt);
   const cb=frame;frame=null;cb?.(t);
 }
-let total=0,maxReads=0,lo=1000,hi=0,pulse=0;
+let total=0,maxReads=0,lo=1000,hi=0,pulse=0,side=0,worstWait=0,worstMiss=0;
 for(const gl of [false,true]){
   for(const hz of [15,20,24,30,60,90,120,144]){
     for(let i=0;i<28;i++)for(const waitFlight of [300,790]){
@@ -58,6 +58,24 @@ for(const gl of [false,true]){
     }
     assert.equal(n,30);assert(reads<=15);clock.cancel();
   }
+  for(const hz of [15,20,24,30,60,90,120,144])for(let i=0;i<28;i++){
+    begin(gl,(103*i+37)%3200);
+    let next=0,n=0,j=0,ready=0;
+    while(n<50&&t<340000){
+      render(1000/hz+(++j%67===0?103:0));
+      if(t<next)continue;
+      const goal=n%2?216-Math.floor(n/2):56+Math.floor(n/2);
+      const wait=clock.delay(goal);
+      if(wait){next=t+wait;continue}
+      const miss=Math.abs(x()-goal),duration=t-ready;
+      assert(!clock.failed(),'lost clock at '+hz+'Hz');
+      assert(miss<=7,'side '+goal+' miss '+miss+' at '+hz+'Hz');
+      assert(duration<6200,'timed out at '+duration+'ms '+hz+'Hz');
+      worstMiss=Math.max(worstMiss,miss);worstWait=Math.max(worstWait,duration);
+      ready=next=t+790;n++;side++;
+    }
+    assert.equal(n,50);clock.cancel();assert.equal(frame,null);
+  }
   for(const mode of ['blank','noisy','denied']){
     begin(gl,900,mode);for(let i=0;i<60;i++)render(17);
     assert.equal(clock.delay(),0);assert.equal(frame,null);assert.ok(reads<=6);
@@ -66,4 +84,5 @@ for(const gl of [false,true]){
   begin(gl,1200);render(17);src.isConnected=false;render(17);assert.equal(frame,null);
 }
 assert.equal(PCP.aimClock427({querySelector:()=>null}),null);
+console.log('PASS side shots',side,'worst wait ms',worstWait.toFixed(1),'worst absolute error',worstMiss.toFixed(2));
 console.log('PASS aim 2 layouts, 8 frame rates, 28 phases',pulse,'three-lane,',total,'centre shots, X',lo.toFixed(1),hi.toFixed(1),'max samples per 26',maxReads);
