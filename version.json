@@ -1,11 +1,10 @@
 {
-  "version": "4.0.80",
-  "summary": "每日六区团体战从自有位和好友头像都能合排换队，核对名额和保存顺序。培育屋显示满级带练、刺刺耳两色持有及连续 24 颗无闪后的机会",
-  "sha256": "16a0f3aa0c425a57458ab72eba043a293cce7e5c52c0e76e0bc4689e89fabed2",
-  "firefoxSha256": "42dc7c5044ee43266778c7757f923ca757b395848ccdd84398f96ed71734d5a0",
-  "userscriptSha256": "92ea75d52d929dbe40532e783ddbc2b5edb5316cf8aafdbba7dcc9be1f0be7e2",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/15d5720dfa0ce4e031a5c9959cbceeed5124b3ac/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/15d5720dfa0ce4e031a5c9959cbceeed5124b3ac/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/15d5720dfa0ce4e031a5c9959cbceeed5124b3ac/pcplanner.user.js",
-  "revision": "15d5720dfa0ce4e031a5c9959cbceeed5124b3ac"
+  "version": "4.0.81",
+  "summary": "地下多队按总收益分好友名额，派出前复核借宠。野闪空期比较换图、用果和等待时间，悬浮条倒数减少重绘",
+  "sha256": "2d10fb64fb7669ed1bef06114d66708d7df5ca5360ed53b42eaeae7bcc82132d",
+  "firefoxSha256": "05d8f94fd6b063957d663abf0058c4f82352b6ae4e141a9db6758da44160e5d6",
+  "userscriptSha256": "96023d7a0018ffe97bf783255b83e64affc7833958684feac396e2305a2de2bb",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
