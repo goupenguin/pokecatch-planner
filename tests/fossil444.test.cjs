@@ -34,11 +34,20 @@ assert.equal(forecast(fixture(kanto,634),[[pair[0]],other]).active[0].first[0][1
 assert.equal(forecast(fixture([],634),[[pair[0]]]).active[0].first[0][1],false);
 assert.equal(forecast(fixture(kanto,634),[other]).active[0].first[0][1],false);
 assert.deepEqual(forecast(fixture([],901),[other]).active[0].first,[[345,true]]);
-assert.equal(forecast(fixture([],0),[Array(9).fill(pair[0])]).active[0].first.length,8);
+assert.equal(forecast(fixture([],0),[Array(9).fill(pair[0])]).active[0].first.length,9);
 for(const n of [NaN,-1,1.2,Number.MAX_SAFE_INTEGER])assert.equal(forecast(fixture([],n)).fossil,null);
 assert.deepEqual(forecast(almost,[]).active,[]);
 const sample=Array.from({length:4},()=>Array.from({length:8},(_,i)=>pair[i%2]));
+// The second roll is guaranteed in this fixture. A new species breaks a tie on shiny count.
+for(const owned of [138,140]){
+  const entry=fixture([owned],900);entry.dex[owned].shiny=true;
+  const queue=forecast(entry,[[pair[0]],[pair[1]]]).fossilQueue;
+  assert(queue.orders.every(row=>row.shinies===1));
+  assert.deepEqual(queue.best.order,owned===138?[0,1]:[1,0]);
+  assert.equal(queue.best.newShinies,1);
+}
 const reference=forecast(almost,sample),warm=PCP.rewardStats174.draws;
+assert.equal(reference.fossilQueue.orders.length,24);
 for(let i=0;i<25;i++)assert.deepEqual(forecast(almost,sample),reference);
 assert.equal(PCP.rewardStats174.draws,warm);
 console.log('PASS #75 cross-fossil, per-bay isolation, regional completion, non-claim, count boundaries and cache');
@@ -66,7 +75,7 @@ function check(s,rows){
   const fossils=rows.map(([id,reg])=>({id,reg,lv:L.FOSSILS[reg].find(([i])=>i===id)[1]}));
   const result=settle(G,()=>config,{fossils},{fossils:[]});
   const actual=result.fossils.map(({mon})=>[mon.id,!!mon.shiny]);
-  assert.deepEqual(pred.active[0].first,actual.slice(0,8));
+  assert.deepEqual(pred.active[0].first,actual);
   assert.equal(s.fossilN??0,index+rows.length);
   paid+=rows.length;claims++;
   return actual;
