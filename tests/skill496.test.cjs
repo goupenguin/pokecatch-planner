@@ -351,8 +351,14 @@ let suite2 = 0;
   const rDay = refRt.PCC.bossWin(488, gTeam, { night: false, bonus: m => m.bonus }, 2000, { trialSeed: 7353323 });
   const pNight = PCC.bossWin(488, gTeam, { night: true, bonus: m => m.bonus }, 2000, { trialSeed: 7353323 });
   const rNight = refRt.PCC.bossWin(488, gTeam, { night: true, bonus: m => m.bonus }, 2000, { trialSeed: 7353323 });
-  assert.deepEqual(norm(pDay), norm(rDay), 'patched bossWin(488, day) diverged from 4.0.72');
-  assert.deepEqual(norm(pNight), norm(rNight), 'patched bossWin(488, night) diverged from 4.0.72');
+  for(const [kind,actual,reference] of [['day',pDay,rDay],['night',pNight,rNight]]){
+    const result=norm(actual),steps=result.trial.meanWinSteps;
+    assert.ok(Number.isFinite(steps)&&steps>0,'winning steps for '+kind);
+    assert.ok(Math.abs(steps*result.trial.wins-Math.round(steps*result.trial.wins))<1e-8);
+    // 4.0.72 has no action count. All pre-existing fields still match exactly.
+    delete result.trial.meanWinSteps;
+    assert.deepEqual(result,norm(reference),'patched bossWin(488, '+kind+') diverged from 4.0.72');
+  }
   assert.notEqual(pDay.win, pNight.win, 'direct setBattleMode active override must remain intact for live-battle callers');
   PCC.setTiers(null); refRt.PCC.setTiers(null);
   suite2++;
@@ -612,8 +618,9 @@ for(const fragment of ['id:64901+ga','noElite:!0,chromaOf:649','ze[ga.chromaOf]'
   assert(pub.includes(fragment),fragment);
 }
 const drives=[64901,64902,64903,64904];
-const replayRt=createRuntime(baseCalc.replace('function lztElitePair',
-  'for(const id of [64901,64902,64903,64904])LZT[id].c=[5.136,2.16];\nfunction lztElitePair'));
+// The 4.0.72 reference above predates the verified wild roamer and
+// chapter Mega rules (zones504). Replay the full matrix against 4.0.77.
+const replayRt=createRuntime(execFileSync('git',['-C',repo,'show','cc2e04e:chrome/calc.js'],{encoding:'utf8',maxBuffer:32<<20}));
 const ids=[...Object.keys(LZT).map(Number),...data.boss.bosses.filter(id=>data.boss.kind[id]==='raid')];
 assert.equal(new Set(ids).size,98);
 let cases=0,better=0,rejected=0,checked=0,simulated=0;

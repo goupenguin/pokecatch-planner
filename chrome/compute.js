@@ -2212,12 +2212,13 @@ const run0=(job,snap,ver,roster)=>{const Cc=C();J._ver=ver;if(job.k==='theo')ret
     budget(8000);
     const id=+job.bid,pool=Cc.raidPool417(snap),ids=Cc.raidIds417(snap,id);
     const current=Cc.zoneTeam164({...snap,mons:pool},ids,id,1);
-    const pick=Cc.raidPlanner440(id,pool,SH,current,snap)();
+    const pick=Cc.raidPlanner440(id,pool,SH,current,snap,true)();
     if(!pick)return {none:1};
     const {roster:team,base,cand}=pick;
     const ups=job.noUps?[]:Cc.bossUps(id,{...base,team,cand},pool,SH,Cc.BOSSRULE.mega,800);
     for(const u of ups){const delta=u.w1-u.w0;u.w0=base.win;u.w1=Math.min(1,Math.max(0,base.win+delta))}
     return {team:team.map(m=>m.u),win:base.win,dealt:base.dealt,trial:base.trial,
+      ...(pick.savedBest?{savedBest:{win:pick.current.win,trial:pick.current.trial}}:{}),
       cand:cand.map(m=>m.u),ups,quick:false,sure:base.win>=.9995?1:0};
   }
   if(job.k==='boss'){const pool=snap.mons;const quick=Cc.bossTeam(job.bid,pool,SH,job.size,[],job.rule||{});

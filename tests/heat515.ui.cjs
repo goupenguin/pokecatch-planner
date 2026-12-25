@@ -4,13 +4,15 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
 const read=f=>fs.readFileSync(path.join(process.env.PCP_OFFICIAL440||process.env.PCP_OFFICIAL||'dist/official453',f),'utf8');
 async function setup(browser,width){
  const errors=[];
+ const dir=path.resolve(process.env.CHROME515||'chrome');
+ const manifest=JSON.parse(fs.readFileSync(path.join(dir,'manifest.json'),'utf8'));
  const page=await browser.newPage({viewport:{width,height:width<460?844:width<1000?1180:800},hasTouch:true,serviceWorkers:"block"});
  page.setDefaultTimeout(7000);
  const boot=read('fetch440-boot.js'),a=boot.indexOf('d='+String.fromCharCode(96)+'\n  <div id="app">')+3,html=boot.slice(a,boot.indexOf(String.fromCharCode(96),a));
  page.on('pageerror',e=>errors.push(e.message));
  await page.route('**/*',r=>{let p=new URL(r.request().url()).pathname;
  if(r.request().url()==='https://pokecatch-online.app/')return r.fulfill({contentType:'text/html',body:'<!doctype html><html lang="zh-Hans" class="px"><head><meta charset="utf-8"></head><body>'+html+'</body></html>'});
- if(/^blob:|^data:/.test(r.request().url()))return r.continue();if(/^\/(?:data\/)?[\w.-]+\.(js|css|json)$/.test(p)&&fs.existsSync('chrome'+p))return r.fulfill({path:'chrome'+p});
+ if(/^blob:|^data:/.test(r.request().url()))return r.continue();if(/^\/(?:data\/)?[\w.-]+\.(js|css|json)$/.test(p)&&fs.existsSync(dir+p))return r.fulfill({path:dir+p});
  if(/\.(png|gif|webp)$/.test(p))return r.fulfill({status:200,body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=','base64'),contentType:'image/png'});
  return r.abort();
  });
@@ -27,13 +29,13 @@ async function setup(browser,width){
    blocked.push(type);e.preventDefault();e.stopImmediatePropagation();
   }
  },true);
- },{version:require("../chrome/manifest.json").version,day:JSON.stringify({day:new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris'}).format(Date.now())})});
+ },{version:manifest.version,day:JSON.stringify({day:new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris'}).format(Date.now())})});
  await page.goto('https://pokecatch-online.app/',{waitUntil:'domcontentloaded'});
  await page.addStyleTag({content:read('game440.css')});
  await page.addScriptTag({content:read('zh440.js')});
  await page.addScriptTag({content:fs.readFileSync(process.env.PCP_PUBLIC_APP||'dist/public509-app.js','utf8').replace(',qt()}()})();',',window.real440=a}()})();')});
  const mode=process.env.MODE515||'auto';
- const origin=process.env.REF515||'working';
+ const origin=process.env.REF515||(process.env.CHROME515?manifest.version:'working');
  await page.evaluate(({mode})=>{
    localStorage.setItem('pcp-render74',mode);
    Object.defineProperty(navigator,'maxTouchPoints',{get:()=>5});
@@ -59,11 +61,11 @@ async function setup(browser,width){
    Object.defineProperty(a.App,'current',{get:()=>window.current515});
    E.save();visit515('team');
  },{mode});
- if(origin!=='off')for(const f of require('../chrome/manifest.json').content_scripts[0].js){
-   if(origin!=='working'&&f==='game.js'){
+ if(origin!=='off')for(const f of manifest.content_scripts[0].js){
+   if(!process.env.CHROME515&&origin!=='working'&&f==='game.js'){
     const content=require('node:child_process').execFileSync('git',['show',origin+':chrome/game.js'],{encoding:'utf8',maxBuffer:8e6});
     await page.addScriptTag({content});
-   }else await page.addScriptTag({path:'chrome/'+f});
+   }else await page.addScriptTag({path:path.join(dir,f)});
  }
  if(origin!=='off')await page.waitForFunction(()=>window.__pcpFastSave?.(['stats'])?.stats);
  const cdp=browser.browserType().name()==='chromium'?await page.context().newCDPSession(page):null;

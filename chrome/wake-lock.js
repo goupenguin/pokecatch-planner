@@ -3,6 +3,7 @@
 (()=>{
   'use strict';
   const root=document.documentElement;
+  if(document.getElementById?.('pcp-service517'))return;
   const inst=root?.dataset?.pcpInst||'';
   const rt=(globalThis.browser||globalThis.chrome)?.runtime;
   const hasRt=!!(rt&&rt.id);

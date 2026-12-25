@@ -4,6 +4,25 @@ const B=globalThis.browser||globalThis.chrome;const REMOTE=(window.PCP_REMOTE||'
 window.PCP_HOWTO='打开 Poke\'Catch 游戏页面，点右下角「规划」按钮，就会读取这台设备上的存档。';
 window.PCP_DATA_BASE='data/';
 const PCP_TK=new URLSearchParams(window.pcpQuery403||location.search).get('tk')||'';window.PCP_TK=PCP_TK;
+// A load event also fires for browser error pages. Only the bundled planner
+// can confirm that its UI has started, for this particular load of the frame.
+if(window.parent!==window&&PCP_TK){
+  const host='https://pokecatch-online.app';
+  const reply=id=>{if(window.PCP_APP&&B.runtime?.id)
+    window.parent.postMessage({pcp:'panel-ready517',id,tk:PCP_TK,version:B.runtime.getManifest().version},host)};
+  window.addEventListener('message',e=>{
+    if(e.source===parent&&e.origin===host&&e.data?.pcp==='panel-check517')reply(e.data.id);
+  });
+  window.addEventListener('DOMContentLoaded',()=>reply(0),{once:true});
+}
+// srcdoc resolves bare fragments relative to the game URL. Keep them local.
+document.addEventListener('click',e=>{
+  const link=e.target.closest?.('a[href^="#"]');
+  if(!link)return;
+  e.preventDefault();
+  const id=link.getAttribute('href').slice(1);
+  if(id)document.getElementById(id)?.scrollIntoView({block:'start'});
+});
 /* 0.4.23：面板里的「— 缩小」「关闭」走两条路：postMessage 给游戏页 + 扩展消息（后台转发、直接发本标签页），任何一条到了都生效，同一次点击只执行一次 */
 window.PCP_PANEL_CMD=kind=>{if(window.parent===window)return;const id=Date.now().toString(36)+Math.random().toString(36).slice(2,8);
   if(!window.__pcpTestNoPost)try{window.parent.postMessage({pcp:kind,tk:PCP_TK,id},'*')}catch(e){}
