@@ -42,7 +42,11 @@ async function setup(browser,mode='legend',width=390,abort='',fixture={}){
  await page.goto('https://pokecatch-online.app/');
  await page.addStyleTag({content:read('game440.css')});
  await page.addScriptTag({content:read('zh440.js')});
- await page.addScriptTag({content:read('game440.js').replace(',Nt()}()})();',',window.real440=a}()})();')});
+ const client=fixture.current?fs.readFileSync(process.env.PCP_PUBLIC_APP||'dist/public509-app.js','utf8')
+   .replace(',qt()}()})();',',window.real440=a}()})();')
+   .replace('a.Screens.raid={teamLine:Y,','a.Screens.raid={bind530:J,teamLine:Y,'):
+   read('game440.js').replace(',Nt()}()})();',',window.real440=a}()})();');
+ await page.addScriptTag({content:client});
  const init=await page.evaluate(({mode,solo})=>{
  const a=window.real440,E=a.Game;E.load(); const S=E.S;
  const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris'}).format(E.time());
@@ -66,6 +70,7 @@ async function setup(browser,mode='legend',width=390,abort='',fixture={}){
    }else await page.addScriptTag({path:'chrome/'+f});
  }
 
+ if(fixture.beforeOpen)await fixture.beforeOpen(page);
  const open=()=>page.evaluate(mode=>{
    const a=real440,E=a.Game,F=a.FriendLend,C=a.CONFIG,R=C.RAID,reg='kanto',z=a.LegendZones.get(150);
    const options={
@@ -86,9 +91,9 @@ async function setup(browser,mode='legend',width=390,abort='',fixture={}){
    document.body.appendChild(btn);
    return {key:opt.key,size:opt.size,index:opt.split?.own??0};
  },mode);
- const info=await open();
- await page.waitForTimeout(600);
- await page.locator('#try472').click();
+ const info=fixture.open?await fixture.open(page):await open();
+ await page.waitForTimeout(fixture.delay??600);
+ await page.locator(info.selector||'#try472').first().click();
  await page.locator('#evt-pick.open').waitFor();
  const state=()=>page.evaluate(key=>{
    const E=real440.Game;

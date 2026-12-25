@@ -78,7 +78,7 @@ function friends472(snap,bid,own,offers,options={}){
     return {...row,q,missing:6-team.length};
   }
   const cmp=(a,b)=>a.missing-b.missing||b.q.win-a.q.win||
-    (a.q.win===1?a.pick.length-b.pick.length:0)||b.q.dealt-a.q.dealt||
+    (a.q.win===1?(a.q.trial.meanWinSteps-b.q.trial.meanWinSteps||a.pick.length-b.pick.length):0)||b.q.dealt-a.q.dealt||
     a.q.trial.meanTurns-b.q.trial.meanTurns||a.pick.length-b.pick.length;
   // Every legal loan gets its own seeded trial. Only combinations use a beam.
   // Keep distinct lenders when their quota can change the next legal choice.
@@ -123,7 +123,8 @@ function friends472(snap,bid,own,offers,options={}){
   if(!best)return null;
   return {team:best.pick.map(m=>m.u),own:best.pair.map(m=>m.u),eligible,checked:screened.size,
     npcCount:4-best.pick.length-best.missing,unknown:best.missing,limited,approximate:true,
-    ...(!best.missing?{estimate:best.q.win,samples:best.q.samples}:{})};
+    ...(!best.missing?{estimate:best.q.win,samples:best.q.samples,
+       meanWinSteps:best.q.trial.meanWinSteps,meanTurns:best.q.trial.meanTurns}:{})};
 }
 function validRows(rows,snap,overview=false){
   const available=snap&&new Map(PCC.raidPool417(snap).map(m=>[String(m.u),m]));
@@ -406,5 +407,31 @@ function paint(host,rows,{name,id,snap,stage,asset,head,title,onSelect,teamHTML}
   }
   host.replaceChildren(root);select(at);
 }
-G.PCMega417={friends472,signature,load,paint,price,costKey,validRows,daily,rank,training458,points};
+// Native split raids choose the last occupied seat of a full side at
+// pointer-down, regardless of the drop point. Put an outgoing member there
+// first. Otherwise the next drop would evict a member we just installed.
+function raidMove530(before,wanted){
+  const guest=u=>String(u).startsWith('f:');
+  for(const lent of [false,true]){
+    const next=wanted.find(u=>guest(u)===lent&&!before.includes(u));
+    if(!next)continue;
+    const seats=[];
+    for(let i=0;i<before.length;i++)if(before[i]&&guest(before[i])===lent)seats.push(i);
+    const cap=lent?4:2;
+    if(seats.length>cap)throw Error('团战分栏人数发生变化');
+    const out=seats.find(i=>!wanted.includes(before[i]));
+    if(seats.length===cap){
+      const last=seats[cap-1];
+      if(out==null)throw Error('团战名额不足');
+      return {uid:wanted.includes(before[last])?before[out]:next,to:last};
+    }
+    const to=out??before.indexOf('');
+    if(to<0)throw Error('没有可用的团战空位');
+    return {uid:next,to};
+  }
+  // Reordering already seated members is a native insertion, not a replacement.
+  const i=wanted.findIndex((uid,i)=>uid!==before[i]);
+  return i<0?null:{uid:wanted[i],to:i};
+}
+G.PCMega417={raidMove530,friends472,signature,load,paint,price,costKey,validRows,daily,rank,training458,points};
 })(globalThis);

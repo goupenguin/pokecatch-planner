@@ -257,6 +257,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b||b.disabled||b.getAttribute('aria-disabled')==='true')return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['4.0.80','每日六区团体战从自有位和好友头像都能合排换队，核对名额和保存顺序。培育屋显示满级带练、刺刺耳两色持有及连续 24 颗无闪后的机会'],
   ['4.0.79','游戏城和地下减少无效重算，首页可核对野闪、孵蛋、地下和 NPC 预报，修正借宠后预报与起始层提示'],
   ['4.0.78','刷新遇到 503 时安全重连，修复地下借宠、喂糖和游戏城文字，补充孵蛋提示、野闪建议和首领用时，减少挂机重算'],
   ['4.0.77','好友全卡合排与换队复核，野闪捕获筛选、普通开图、喂糖升阶和一键补车头'],
@@ -6818,18 +6819,20 @@ function farm(){
 function penEtaRows(){
   const estimates=PCP.pensionEstimates(SNAP,D,currentCandy().lines);
   if(!estimates.length)return '';
-  const now=Date.now(),start=SNAP.readAt||now;
+  const now=Date.now(),start=SNAP.eggTick||SNAP.readAt||now;
   const eta=ms=>{
     if(ms==null)return '—';
     const end=start+ms;
+    if(end<now)return '待同步';
     return `<b data-pen-end="${end}">${esc(cd(Math.max(0,end-now)))}</b><br><small class="sub">${esc(BJ(end))}</small>`;
   };
+  const family=PCP.familyReport528?.(estimates,nm,eta,esc,currentCandy().mode==='yellow'?'黄线':'红线');
   const rows=estimates.map(({mon,line,feedMs,ms,status,note})=>{
     const label=sprImg(mon.i,mon.s)+esc(nm(mon.i))+(mon.s?' ✨':'');
     const feed=mon.l>=100||status||!line?'—':mon.l>=line?'可喂糖':eta(feedMs);
     return `<tr class="pen-slot"><td>${label}<br><small>${mon.l} 级 · ${mon.r} 阶</small></td><td>${feed}${line&&mon.l<100?'<br><small>'+line+' 级</small>':''}</td><td>${status||eta(ms)}</td></tr>${note?`<tr><td colspan="3" style="white-space:normal;text-align:left"><small>${esc(note)}</small></td></tr>`:''}`;
   }).join('');
-  return `<section class="card"><h3>🍬 饲育屋 · 寄养倒计时</h3><table><tr><th>宝可梦</th><th>喂糖</th><th>100 级</th></tr>${rows}</table><p class="sub">喂糖按${currentCandy().mode==='yellow'?'黄线':'红线'}估算，100 级按继续寄养、不额外喂糖估算。普通和 Mega 共享同族经验，满级后退出分摊。图鉴和亲本按实际形态分别判断。</p></section>`;
+  return `<section class="card"><h3>🍬 饲育屋 · 寄养倒计时</h3>${family?.html||''}<table><tr><th>宝可梦</th><th>喂糖</th><th>100 级</th></tr>${rows}</table><p class="sub">喂糖按${currentCandy().mode==='yellow'?'黄线':'红线'}估算，100 级按继续寄养、不额外喂糖估算。普通和 Mega 共享同族经验，满级后退出分摊。图鉴和亲本按实际形态分别判断。</p></section>`;
 
 }
 
@@ -6965,8 +6968,7 @@ function rareGuide(){
   });
   const rare=[...ensureWildRareIndex()].filter(([id,x])=>x.best&&!SNAP.dexShiny?.includes(id))
     .sort((a,b)=>b[1].score-a[1].score).map(([id,x])=>`<p><b>${esc(wildName(id))}</b> · 指数 ${x.score} · 捕获 ${x.capture}/255<br>${esc(x.best.chapter)} · ${esc(x.best.route)} · 最高 ${(x.best.chance*100).toFixed(2)}%</p>`);
-  if(!special.length&&!rare.length&&PCP.pichu.owned(SNAP))return '';
-  return `<details class="card pcp-notes" data-fold="rare-guide"><summary>稀有图鉴 · ${special.length} 个特殊目标</summary>${special.join('')}${PCP.pichu.owned(SNAP)?'':`<p>${sprImg(17201,false,'ag-face')}<b>刺刺耳皮丘</b> · ${esc(PCP.pichu.plan(SNAP,D.wild?.key).headline)}</p><button class="chip" data-t="breed">查看培育屋</button>`}
+  return `<details class="card pcp-notes" data-fold="rare-guide"><summary>稀有图鉴 · ${special.length} 个特殊目标</summary>${special.join('')}${`<p>${sprImg(17201,false,'ag-face')}<b>${esc(PCP.pichu.spikyStatus527(SNAP))}</b> · ${esc(PCP.pichu.plan(SNAP,D.wild?.key).headline)}</p><button class="chip" data-t="breed">查看培育屋</button>`}
     <details data-fold="rare-list"><summary>低概率池中缺的异色 · ${rare.length}</summary>按最稀有遭遇评分，地点列基础池概率最高的路线。${rare.join('')}</details>
     <button class="chip" data-t="wild">查看闪光狙击</button></details>`;
 }

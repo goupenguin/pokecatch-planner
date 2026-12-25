@@ -9,12 +9,13 @@ function take(x,y,start=0){
   const a=game.indexOf(x,start),b=game.indexOf(y,a);
   assert(a>=0&&b>a,x);return game.slice(a,b);
 }
-const src=take('function friendSlots472','let fillOpenPicker')+
+const src=take('function friendSlots472','let fillOpenPicker')+take('function ugGain514','(function(){')+
  take('function validEntry411','// Several activities')+
  take('function arReadSave(','function advNow')+take('function owner179(','function eligible179')+
  take('fillOpenPicker=async','function nextEventMove')+
  take('const valid=()=>matches()', 'stopFriend472();stopDuel91()',game.indexOf('function friendLane472'))+
- take('worker.onmessage=async','worker.postMessage(msg)',game.indexOf('function friendLane472'));
+ take('const apply=async(data,cached=false)=>','const previous=memo507.get(key);',game.indexOf('function friendLane472'))+
+ 'worker.onmessage=({data})=>apply(data);';
 const modes={legend:'zone:150',elite:'zone:9000150',mega:'zone:73831',league:'league:kanto',under:'under:0',daily:'raid:kanto'};
 async function scenario(mode,change,retain){
  const target=modes[mode],daily=mode==='daily',ug=mode==='under',day=PCP.ugDate(),seed={id:41,since:90};
@@ -44,8 +45,9 @@ async function scenario(mode,change,retain){
  const friend={uid:'q',status:'accepted',lend:change==='withdrawn'?[]:guests.map(m=>({u:m.u.split(':')[2],id:m.i,level:m.l,rank:m.r,shiny:!!m.s}))};
  const c={PCP,window:{Cloud:{friends:{loaded:true,list:[friend]}}},pk,s,a,active472:a,worker,day,target,owner:s.owner,saveSnapshot:{seed},ug,daily,slots,local,
     monOf:u=>own.find(m=>m.u===u),matches:yes,visible:yes,paused:false,pureAFK:false,PREF:{mark:true},ugPinned8:false,
-    dead:no,conflict103:no,wildDomGuard207:no,document:{hidden:false},PCC:{teamLegal:yes},rule:{},msg:{},SP:{},
-    stopFriend472(){},showFriend472(){},finish:t=>status=t,saveRaw:null,arRawStr:null,arRawObj:null,rawSave:()=>{reads++;return JSON.stringify(save)},
+    dead:no,conflict103:no,wildDomGuard207:no,document:{hidden:false},PCC:{teamLegal:yes,bossPace514:()=>''},rule:{},msg:{},SP:{},
+    f:{k:ug?'ug':daily?'pair':mode==='league'?'league':'boss'},key:'fixture',snap:{seed},snapshot20:()=>c.snap,
+    remember507(){},stopFriend472(){},showFriend472(){},finish:t=>status=t,saveRaw:null,arRawStr:null,arRawObj:null,rawSave:()=>{reads++;return JSON.stringify(save)},
     setTeamBusy:false,busy:false,autoTake:yes,control20:{valid:yes},autoFree(){},CSS:{escape:String},performance,
     saveApplied:1,saveSequence:1,async doSetEventTeam(k,n,u,i,names,cb,opts){
       opts.check();moves++;visibleIds=u.slice();save.eventTeams[k]=u.slice();mutate();return {ok:true};

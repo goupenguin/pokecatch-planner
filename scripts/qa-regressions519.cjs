@@ -27,7 +27,19 @@ const groups=[
   ['nursery518.official.cjs',['PASS public 0.6.32']],
   ['npc515.official.cjs',['Official Xe/Gt vs prediction: 1300 matched','10 quota, clock and settlement checks passed']],
   ['clock483.test.cjs',['PASS Paris reset','PASS deliberate wait']],
-  ['clock483.ui.cjs 390',['PASS underground midnight 390']]
+  ['clock483.ui.cjs 390',['PASS underground midnight 390']],
+  ['collection527.test.cjs',['PASS spiky actual counts','PASS 24 dry eggs']],
+  ['family528.test.cjs',['PASS four maxed Mega donors','PASS active-side grouping','PASS separate producer clocks']],
+  ['pension-cost529.test.cjs',['PASS family input all','PASS family input filtered']],
+  ['pension529.official.cjs',['PASS original At As','PASS original #830-853',...['four','clocks','tied','link','cap'].map(m=>'PASS pension ticks '+m+' ')]],
+  ...['chromium','firefox'].map(engine=>['pension529.ui.cjs '+engine,[320,820].map(w=>'PASS family UI '+engine+' '+w)]),
+  ['raidmoves530.test.cjs',['PASS split moves 10300','PASS full wins prefer speed']],
+  ...['chromium','firefox'].map(engine=>['raid530.ui.cjs '+engine,[
+    ...['kanto','johto','hoenn','sinnoh','unova','kalos'].flatMap((r,i)=>['edit','lend'].map(e=>
+      'PASS raid530 '+r+' '+e+' '+(i%3===1?'empty':'normal')+' '+[320,390,820][(i+(e==='lend'))%3])),
+    'PASS raid530 kanto lend late 390','PASS raid530 kanto lend isolated 390',
+    ...['stuck','used','withdraw','manual','switch','close','day','region'].map(k=>'PASS guard530 '+k)
+  ]])
 ];
 const tasks=groups.map(([name])=>'tests/'+name);
 function check(log){

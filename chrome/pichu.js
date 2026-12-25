@@ -18,14 +18,37 @@ function nextChance(seed,start,key){
   return hit;
 }
 
+// Dex entries survive releasing a monster. The game checks duplicate color
+// separately for each side of a live link. Never infer a second slot from a badge.
 function owned(snap){
-  return !!(snap.dexCaught?.includes(17201)||snap.mons?.some(m=>+m.i===17201));
+  return !!snap.mons?.some(m=>+m.i===17201&&!m.borrowed&&!m.lent);
+}
+function spikyStatus527(s){
+  const linked=s.linkSide==='to'||s.linkSide==='from',here=[0,0],there=[0,0];
+  let unknown=0;
+  for(const m of s.mons||[]){
+    if(+m.i!==17201||m.lent||m.borrowed)continue;
+    if(linked&&typeof m.link89!=='boolean'){unknown++;continue}
+    const bucket=linked&&m.link89!==(s.linkSide==='to')?there:here;
+    bucket[m.s?1:0]++;
+  }
+  const queued=(s.eggs||[]).filter(e=>+e.id===17201).length;
+  const counts=a=>'普通 '+a[0]+' · 闪光 '+a[1];
+  const registered=s.dexCaught?.includes(17201)||s.dexShiny?.includes(17201)||s.dexLost?.includes(17201);
+  const need=unknown?'归属待核 '+unknown:here[0]&&here[1]?'同侧同色判重':here[0]?'缺闪光':here[1]?'缺普通':
+    registered&&!there[0]&&!there[1]?'曾登记，当前未持有':'两色均缺';
+  return '刺刺耳皮丘 · '+(linked?'本侧 ':'')+counts(here)+' · '+need+
+    (linked?' · 另侧 '+counts(there):'')+(queued?' · 在槽 '+queued:'')+
+    (s.spikyHeld527?' · 交换或寄售待结算 '+s.spikyHeld527:'');
+}
+function collection527(s){
+  return '<div data-spiky527 style="color:#ffe49d;margin:4px 0;overflow-wrap:anywhere">'+spikyStatus527(s)+'<br><small>蛋跟产蛋亲本归属。同侧同色重复通常转糖。联结两侧各有一只时，合并留一只普通、两只闪光。</small></div>';
 }
 // Compare only a recorded serial. Never infer it from the slot number or hatch order.
 function audit165(eggs,mons,seed,key,start){
   let roll,last=-1,message='';
   function inspect(k,id,parent,where){
-    if(!Number.isSafeInteger(k)||k<0||k>=start||k<=last)return;
+    if(+id===17201||!Number.isSafeInteger(k)||k<0||k>=start||k<=last)return;
     roll??=PCP.mkRoll(key,seed.since,seed.id);
     if(roll('egg',k,2)>=.01)return;
     last=k;
@@ -40,9 +63,6 @@ function audit165(eggs,mons,seed,key,start){
 }
 function plan(snap,key){
   const mons=snap.mons||[], eggs=snap.eggs||[];
-  if(owned(snap)){
-    return {headline:'已拥有',hint:'普通色和闪光分别判重，后续预测仍可查看。'};
-  }
   const ready=eggs.find(egg=>+egg.id===17201);
   if(ready){
     const hatch=+ready.hatchAt;
@@ -113,6 +133,9 @@ function style(){
   const sheet=document.createElement('style');
   sheet.id='pcp-pichu-style';
   sheet.textContent=`
+    /* Obsolete card uses the form roll as shiny and guesses "normal" on missing data. */
+    #screen-pension:has([data-pcp="eggs171"]) .pcp-native-slot[data-pcp-slot="pension-eggs"]{display:none!important}
+    #screen-pension details[open][data-pcp="eggs171"]>summary [data-short527]{display:none}
     #pcp-pichu{box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px;position:static;
       margin:10px 0;padding:12px 16px;border:2px solid #edbd42;border-radius:15px;color:#fff9e6;
       background:var(--panel,var(--card,#242234));font:inherit;font-size:13px;line-height:1.45;
@@ -185,79 +208,118 @@ function penFamRoot(id,D){id=+id;
   const from=(D.evo&&D.evo.from)||{};const seen=new Set();
   while(true){if(seen.has(id))return id;seen.add(id);const arr=from[id]||from[String(id)];if(!arr||!arr.length)return id;const p=+arr[0].from;if(!p||p===id)return id;id=p}}
 function pensionEstimates(SNAP,D,lines=[]){
-  const deposited=(SNAP.mons||[]).filter(m=>m.w==='pension');if(!deposited.length)return [];
-  const all=(SNAP.mons||[]).filter(m=>m&&m.i);
-  const goal=5*60000,R=D.xp&&D.xp.rem_r0,rkMult=D.xp?.rank_xp||1.5;
-  const lvNeed=(lv,rk)=>{
+  const mons=SNAP.mons||[],pens=mons.filter(m=>m.w==='pension'&&!m.lent&&!m.borrowed);
+  if(!pens.length)return [];
+  const calc=globalThis.PCC,rules=calc?.pensionRules528?.(SNAP,D);
+  const R=D.xp?.rem_r0,cycle=300000,groups=new Map(),roots=new Map();
+  const need=(lv,rk)=>{
+    if(rules)return calc.candyXpTo({l:lv,r:rk,x:0},lv+1,{mult:rules.mult,cap:100});
     if(!R||lv>=100)return null;
-    const c=R[Math.max(5,lv)]||R[5],n=lv+1>=100?0:(R[Math.max(5,lv+1)]||0);
-    return Math.max(1,(c-n)*Math.pow(rkMult,rk||0));
+    return Math.max(1,Math.round((R[Math.max(5,lv)]-(R[lv+1]||0))*Math.pow(D.xp.rank_xp||1.5,rk)));
   };
-  const byRoot=new Map(),roots=new Map();
-  const family=id=>{if(!roots.has(id))roots.set(id,penFamRoot(id,D));return roots.get(id)};
-  for(const m of deposited){
-    const r=family(m.i);
-    if(!byRoot.has(r))byRoot.set(r,{pens:[],members:[]});
-    if(+m.i!==132)byRoot.get(r).pens.push(m);
+  function groupKey(m){
+    if(!roots.has(m.i))roots.set(m.i,penFamRoot(m.i,D));
+    return roots.get(m.i)+':'+(SNAP.linkSide?m.link89===true?'to':m.link89===false?'from':'?':'all');
   }
-  for(const m of all)if(m.l<100)byRoot.get(family(m.i))?.members.push(m);
-  // 逐级模拟同族寄养：按等级动态算每颗家族糖经验，扣除初始 penCandy 进度，且同族先满级成员退出分摊
-  const groupEta=new Map();
-  for(const [root,group] of byRoot){
-    if(!R||!group.pens.length)continue;
-    let unitsPer5m=0;for(const p of group.pens)unitsPer5m+=(p.s?10:1);
-    const active=group.members.filter(m=>m.l<100).map(m=>{
-      const need0=lvNeed(m.l,m.r);
-      return {u:m.u,l:m.l,r:m.r||0,x:Math.max(0,m.x||0),need:need0,line:lines[m.r||0],feedMs:null,penCandy:Math.max(0,+m.penCandy||0),doneMs:null};
-    });
-    if(!active.length)continue;
-    // 初始已累积的 penCandy 可折算为首颗糖的提前时间偏移
-    const leadOffset=Math.max(0,...group.pens.map(p=>Math.min(0.99,Math.max(0,(+p.penCandy||0)/(goal)))));
-    let elapsed=0;const maxSteps=500000;
-    for(let step=0;step<maxSteps&&active.some(a=>a.doneMs==null);step++){
-      const alive=active.filter(a=>a.doneMs==null);
-      const nAlive=alive.length;if(!nAlive)break;
-      // 找下一次任意存活成员升级所需的最短时间步（连续精确事件推进，O(100×成员数)）
-      let minTicks=Infinity;
-      for(const a of alive){
-        const xpPerTick=unitsPer5m*penCandyXp(a.l)/nAlive;
-        const left=Math.max(0,a.need-a.x);
-        const ticks=xpPerTick>0?left/xpPerTick:Infinity;
-        if(ticks<minTicks)minTicks=ticks;
-      }
-      if(!Number.isFinite(minTicks))break;
-      const dtTicks=Math.max(1e-6,minTicks);
-      elapsed+=dtTicks*goal;
-      for(const a of alive){
-        const xpPerTick=unitsPer5m*penCandyXp(a.l)/nAlive;
-        a.x+=xpPerTick*dtTicks;
-        while(a.l<100&&a.x>=a.need-1e-6){
-          a.x-=a.need;a.l++;
-          if(a.l===a.line)a.feedMs=Math.max(0,elapsed-leadOffset*goal);
-          if(a.l>=100){a.x=0;a.doneMs=Math.max(0,elapsed-leadOffset*goal);break}
-          a.need=lvNeed(a.l,a.r);
-        }
-      }
+  for(const m of pens){
+    if(+m.i===132)continue;
+    const key=groupKey(m);
+    if(!groups.has(key))groups.set(key,{pens:[],members:[],units:0,approx:!rules});
+    const group=groups.get(key);
+    group.pens.push(m);group.units+=m.s?10:1;
+  }
+  if(groups.size)for(const mon of mons){
+    if(!mon||mon.l>=100||!mon.i||mon.lent||mon.borrowed)continue;
+    const group=groups.get(groupKey(mon));
+    if(!group)continue;
+    const cap=rules?.capFor(mon)??100;
+    if(mon.l>=cap)continue;
+    const line=lines[mon.r||0];
+    group.members.push({mon,cap,line,ms:null,capMs:null,nextMs:null,nextXp:null,levelMs:null,feedMs:line!=null&&mon.l>=line?0:null});
+  }
+  for(const [key,group] of groups){
+    if(key.endsWith('?')||SNAP.linkSide&&!rules){
+      group.unknown='联结归属待核';continue;
     }
-    const map=new Map();for(const a of active)map.set(a.u,a);
-    groupEta.set(root,map);
+    if(!R&&!rules){group.unknown='缺少经验表';continue}
+    // A source fires on its own 5-minute clock, even at max level. At a tie
+    // the game processes sources in deposit order. Apply XP and remove capped
+    // members before the next source. Only skip cycles with no level change.
+    const events=group.pens.map(m=>({at:cycle-Math.min(cycle-1,Math.max(0,Math.floor(+m.penCandy||0))),units:m.s?10:1}))
+      .sort((a,b)=>a.at-b.at);
+    group.nextMs=events[0].at;
+    let active=group.members.map(row=>({row,l:row.mon.l,r:row.mon.r||0,x:Math.max(0,row.mon.x||0),cost:need(row.mon.l,row.mon.r||0)}));
+    let clock=0;
+    while(active.length){
+      let skip=Infinity;
+      for(const a of active){
+        const candy=penCandyXp(a.l);
+        a.total=0;
+        for(const e of events)a.total+=Math.round(candy*e.units/active.length);
+        if(!clock){
+          a.row.nextXp=Math.round(candy*events[0].units/active.length);
+          a.row.nextMs=events[0].at;
+          a.row.perCycle=a.total;
+        }
+        if(a.total>0)skip=Math.min(skip,Math.max(0,Math.ceil((a.cost-a.x)/a.total)-1));
+      }
+      if(!Number.isSafeInteger(skip)){group.unknown='等待经验同步';break}
+      if(skip){
+        for(const a of active)a.x+=skip*a.total;
+        clock+=skip*cycle;
+      }
+      let advanced=false;
+      for(const e of events){
+        const at=clock+e.at;
+        for(const a of active){
+          a.x+=Math.round(penCandyXp(a.l)*e.units/active.length);
+          while(a.l<a.row.cap&&a.x>=a.cost){
+            a.x-=a.cost;a.l++;advanced=true;
+            a.row.levelMs??=at;
+            if(a.l===a.row.line)a.row.feedMs=at;
+            if(a.l===a.row.cap){a.row.capMs=at;if(a.l===100)a.row.ms=at;break}
+            a.cost=need(a.l,a.r);
+          }
+        }
+        active=active.filter(a=>a.l<a.row.cap);
+        if(!active.length)break;
+      }
+      if(!advanced){group.unknown='等待经验同步';break}
+      clock+=cycle;
+    }
   }
-  return deposited.map(mon=>{
+  return pens.map(mon=>{
     const line=lines[mon.r||0],base={mon,line,feedMs:line!=null&&mon.l>=line?0:null};
-    if(mon.l>=100)return {...base,status:'已满级'};
     if(+mon.i===132)return {...base,status:'无家族糖'};
-    const root=family(mon.i),group=byRoot.get(root);
-    const alive=group.members.length;
-    if(!R)return {...base,status:'缺少经验表'};
-    const state=groupEta.get(root)?.get(mon.u);
-    if(state?.doneMs==null)return {...base,status:'暂无家族糖产出'};
-    const ms=state.doneMs;
-    const shiny=group.pens.filter(m=>m.s).length,units=group.pens.length+9*shiny;
-    const note='同族寄养 '+group.pens.length+' 只（异色 '+shiny+'） · 每 5 分钟约 '+units+' 颗家族糖 · 当前 '+alive+' 只分摊 · 这只约 '+Math.round(units*penCandyXp(mon.l)/alive).toLocaleString('zh-CN')+' 经验/5 分钟';
-    return {...base,feedMs:base.feedMs??state.feedMs,ms,note};
+    const family=groups.get(groupKey(mon)),state=family.members.find(m=>m.mon===mon);
+    const cap=rules?.capFor(mon)??100;
+    const note='同族寄养 '+family.pens.length+' 只 · 每 5 分钟 '+family.units+' 点家族糖 · 当前 '+family.members.length+' 只分摊';
+    if(mon.l>=cap)return {...base,family,note,status:mon.l>=100?'已满级':'已达当前上限'};
+    if(!state||family.unknown)return {...base,family,note,status:family.unknown||'暂无家族糖产出'};
+    return {...base,...state,family,note:note+' · 当前约 '+state.perCycle.toLocaleString('zh-CN')+' 经验/5 分钟'};
   });
 }
 PCP.pensionEstimates=pensionEstimates;
+// An unrelated level or a fresh save timestamp cannot change family XP.
+// Cache only immutable species ancestry, never a trainer's members.
+const pensionRoots528=new WeakMap();
+PCP.pensionKey528=(snap,D,pens)=>{
+  let byId=pensionRoots528.get(D);
+  if(!byId){byId=new Map();pensionRoots528.set(D,byId)}
+  const root=id=>{
+    if(!byId.has(id))byId.set(id,penFamRoot(id,D));
+    return byId.get(id);
+  };
+  const active=new Set(pens.filter(m=>+m.i!==132).map(m=>root(m.i)));
+  const rows=[];
+  for(const m of snap.mons||[]){
+    const pen=m.w==='pension';
+    if(!pen&&(m.l>=100||!active.has(root(m.i))))continue;
+    rows.push([m.u,m.i,pen,m.l,m.r,m.x,m.s,m.link89,m.towerRegion,!!m.lent,!!m.borrowed,
+      pen?(snap.eggTick||0)-(m.penCandy||0):null]);
+  }
+  return JSON.stringify(rows);
+};
 
 // Check only the next serial. Never pause the game, mutate the save or auto-choose a parent.
 function guard305(read,key,dead,fresh){
@@ -379,11 +441,16 @@ function mount(getSnapshot,key,dead,fresh){
     const label=eggAdvice300(snap,key).replace(/ · 下一颗 #\d+$/,'')
       .replace('下一颗待确认 · 请只寄放一只百变怪','下一颗待确认 · 需一只百变怪');
     const summary=eggs.firstElementChild;
-    if(summary.textContent!==label)summary.textContent=label;
+    const counts=spikyStatus527(snap);
+    if(summary.textContent!==label+counts){
+      const badge=document.createElement('span');
+      badge.dataset.short527='';badge.style.cssText='display:block;color:#ffe49d';badge.textContent=counts;
+      summary.replaceChildren(label,badge);
+    }
     owner=account;eggSnap=snap;
     if(!sameOwner){eggs.open=wasOpen;stamp='';eggs.lastElementChild.replaceChildren()}
     if(!eggs.open&&!wasOpen)return;
-    const sig=JSON.stringify([account,snap.eggLaid,snap.eggEstimated165,!!snap.eggWait165,snap.belue,snap.johtoEgg183,snap.incubators,moreOpen?Math.floor((snap.eggProgress||0)*240):0,!!snap.lockOnly,nativeSlotMemo208?.snap===snap?nativeSlotMemo208.parents:pensionParents207(snap),
+    const sig=JSON.stringify([account,counts,snap.eggLaid,snap.eggEstimated165,!!snap.eggWait165,snap.belue,snap.johtoEgg183,snap.incubators,moreOpen?Math.floor((snap.eggProgress||0)*240):0,!!snap.lockOnly,nativeSlotMemo208?.snap===snap?nativeSlotMemo208.parents:pensionParents207(snap),
       (snap.eggs||[]).map(e=>[e.uid,e.id,e.k,e.sp,e.bx,e.known,e.shiny,e.hatchAt])]);
     if(stamp===sig)return;
     const html=eggTable166(snap,key,true,nativeSlots);
@@ -708,12 +775,32 @@ function form446(e,seq){
   if(!seq||e.uid==null||e.uid==='')return ' · 雌雄待核';
   return seq.roll('female','h'+e.uid,0)<.5?' · 预计雌性形态':' · 预计雄性形态';
 }
+// The four columns are nested thresholds on a single roll. Search past
+// the visible 24 only for an entirely dry window. No new timer or action.
+function eggWindow527(seq){
+  if(seq.masks.length!==24||seq.masks.some(Boolean))return '';
+  if(seq.extra527!==undefined)return seq.extra527;
+  const start=seq.start;
+  let fruit=0,natural=0;
+  for(let i=24;i<536&&Number.isSafeInteger(start+i+1);i++){
+    const v=seq.roll('egg',start+i,0);
+    if(!fruit&&v<1/8)fruit=start+i+1;
+    if(v<1/16){natural=start+i+1;break}
+  }
+  const options=[];
+  if(fruit&&fruit!==natural)options.push('#'+fruit+' 闪亲＋靛莓果');
+  if(natural)options.push('#'+natural+' 闪亲可自然闪');
+  else options.push('后 512 颗未找到闪亲自然闪');
+  return seq.extra527='<div data-window527 style="color:#ffe49d;margin:5px 0">#'+(start+1)+'～#'+(start+24)+
+    ' 四档都不闪。<br>假设由闪光亲本产蛋，最近机会为 '+options.join(' · ')+
+    '。果效须覆盖产蛋时的序号。</div>';
+}
 function eggTable166(s,key,native=false,nativeSlots=false){
   if(eggServerOn(s)){
     const slots=(s.eggs||[]).map((e,i)=>'<div>槽 '+(i+1)+(+e.id===17201?' · 刺刺耳皮丘':form446(e,null))+' · '+
       (e.shiny?'已记录 ✨ 异色':e.known?'已记录 普通色':'孵化时揭晓')+'</div>').join('');
     const state=plan(s,key);
-    return '<div>'+serverTip422+'</div>'+slots+card(state)+(state.target==null?'<small>'+parentTip422+'</small>':'');
+    return collection527(s)+'<div>'+serverTip422+'</div>'+slots+card(state)+(state.target==null?'<small>'+parentTip422+'</small>':'');
   }
   const seed=s.seed,start=s.eggLaid;
   const seq=getSequence166(s,key);
@@ -724,7 +811,7 @@ function eggTable166(s,key,native=false,nativeSlots=false){
   }).join('');
   const laid=slots?'<details><summary>已产蛋 · 在槽蛋序与记录</summary>'+slots+'</details>':'';
   if(!seq?.masks.length||s.eggEstimated165||s.eggWait165||s.lockOnly)
-    return laid+'<div>未产蛋 · '+(s.eggWait165?'奖励蛋入槽后再确认蛋序':'等待蛋序同步')+'</div>';
+    return collection527(s)+laid+'<div>未产蛋 · '+(s.eggWait165?'奖励蛋入槽后再确认蛋序':'等待蛋序同步')+'</div>';
   const {masks,first}=seq;
   const current=current446(s,seq);
   const head=native?'<div style="display:flex;flex-wrap:wrap;justify-content:space-between;color:#97f1da"><b>🥚 孵蛋预测</b><span>下一颗 #'+(start+1)+' · 靛莓果 ×'+(+s.belue||0)+'</span></div>':'<section class="card"><h3>异色蛋 · 本地推算</h3>';
@@ -742,12 +829,12 @@ function eggTable166(s,key,native=false,nativeSlots=false){
   const sequence=masks.length?rare+eggGrid173(seq,enabled,0,8,current)+
     '<details data-egg-sequence><summary style="cursor:pointer;padding:9px 0;color:#8cdbff">第 9～24 颗'+(later<0?'':' · 第 '+(later+9)+' 颗有皮丘机会')+'</summary>'+
     (native?'':eggGrid173(seq,enabled,8,24,current))+'</details>':'';
-  return head+(native&&!nativeSlots?incubatorGrid207(s,seq,current):'')+
+  return head+collection527(s)+eggWindow527(seq)+(native&&!nativeSlots?incubatorGrid207(s,seq,current):'')+
     laid+'<small>'+(missing?missing+'。右侧四列是不同亲本和用果的假设结果。':'未产蛋 · 序号下按当前亲本和余果预计，右侧四列供对比。')+'</small>'+
     sequence+
     '<details data-rare303><summary>'+(hits.includes(true)?'皮丘倒计时与闪光':next?.count?'刺刺耳皮丘 · 第 '+next.count+' 颗有机会':'皮丘形态与闪光')+'</summary>'+(native?'':planner(s,key)+spiky183(s,key))+'</details>'+
     '<details data-compare300><summary>对比亲本和用果</summary>＋表示用靛莓果，闪亲指闪光亲本。'+preview+future+'</details>'+
-    '<details><summary>蛋序说明</summary>奖励蛋也占序号。闪光预测仅单机/离线有效。天气形态以蛋槽记录为准，仓库满时可能已定。雌性形态需要蛋的唯一编号。彩粉蝶进化前就可能锁定地区，花纹还取决于个体和已收集的花纹。</details>'+(native?'':'</section>');
+    '<details><summary>蛋序说明</summary>同一颗只判一次，四列用同一结果分别对照普通 1/512、普通用果 1/256、闪亲 1/16、闪亲用果 1/8。不能把四列相加。刺刺耳形态另判，联结期间按亲本来源侧核对，同侧同色重复转糖。奖励蛋也占序号。闪光预测仅单机/离线有效。天气形态以蛋槽记录为准，仓库满时可能已定。雌性形态需要蛋的唯一编号。彩粉蝶进化前就可能锁定地区，花纹还取决于个体和已收集的花纹。</details>'+(native?'':'</section>');
 }
 // The native nursery accepts box occupants only. Family membership, baby
 // forms and species restrictions are precomputed in nursery.json.
@@ -789,5 +876,5 @@ function eggForecast520(s,key){
     !e.known&&!e.shiny).map(e=>({k:e.k,id:e.id,laid:e.laidAt||0,boost:!!e.bx,
     parent:e.sp?(+e.sp===2?2:1):0,expect:slotResult207(e,seq)}));
 }
-PCP.pichu={eggForecast520,eggServerOn,nursery422,eggAdvice300,markNativeSlots208,futureEggs207,pensionParents207,timeline183,eggTable166,owned,plan,planner,mount,updateCountdown};
+PCP.pichu={spikyStatus527,eggForecast520,eggServerOn,nursery422,eggAdvice300,markNativeSlots208,futureEggs207,pensionParents207,timeline183,eggTable166,owned,plan,planner,mount,updateCountdown};
 })(PCP);

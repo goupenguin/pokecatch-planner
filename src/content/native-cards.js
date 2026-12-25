@@ -301,7 +301,8 @@
     }
   });
 
-  // 5. Pension Screen (`#screen-pension`): 24-Egg Forecast + Auto-Hide Spiky Pichu + Daycare Countdowns
+  // 5. Delegate forecasts to the current nursery. Legacy snapshots have no
+  // reliable parent, serial or per-donor clock and cannot label a roll.
   registerSlot('pension-eggs', {
     screenSelector: '#screen-pension.active',
     resolveAnchor(doc) {
@@ -311,48 +312,13 @@
       return host ? { anchor: host, position: 'prepend' } : null;
     },
     render(snap) {
-      if (!snap) return '';
-      const ic = ICON();
-      const pen = snap.pension || { mons: [], eggs: [], k: 0 };
-      const pichuDone = (snap.dexCaught || []).includes(17201) || (snap.mons || []).some(m => m.i === 17201);
-      const roll = root.PCP_RNG?.mkRoll ? root.PCP_RNG.mkRoll(root.PCP_RNG.CS_HASH_KEY, snap.seed?.since, snap.seed?.id) : null;
-
-      // Deterministic 24-egg table preview
-      const eggChips = [];
-      const baseK = pen.k || 0;
-      for (let idx = 0; idx < 24; idx++) {
-        const k = baseK + idx;
-        const rSpiky = roll ? roll('egg', k, 1) : 1;
-        const rShiny = roll ? roll('egg', k, 2) : 1;
-        const isSpiky = !pichuDone && rSpiky < 0.01;
-        const isLocalShiny = !snap.eggServer && rShiny < (1 / 512);
-        if (isSpiky || isLocalShiny || idx < 6) {
-          eggChips.push(
-            `<span class="pcp-mon-chip">` +
-            `<span>#${idx + 1}</span>` +
-            (isSpiky ? `<b style="color:var(--pcp-accent-amber)">刺刺耳!</b>` : '') +
-            (isLocalShiny ? `<b style="color:var(--pcp-accent-emerald)">闪光!</b>` : `<span style="color:var(--pcp-text-muted)">普通</span>`) +
-            `</span>`
-          );
-        }
-      }
-
-      const monChips = (pen.mons || []).map((pm) => {
-        const remLv = Math.max(0, 100 - (pm.level || 1));
-        const etaMin = remLv * 8;
-        return ic
-          ? ic.renderMonChipHtml({ id: pm.id, shiny: pm.shiny, level: pm.level, rank: pm.rank, name: `${ic.nameOf(pm.id)} (${remLv ? etaMin + '分满' : '已满'})` }, { showLevel: true })
-          : '';
-      }).join('');
-
-      return (
-        `<div class="pcp-slot-head">` +
-        `<span class="pcp-slot-title">🥚 饲育屋24蛋预测与寄养倒计时 <span style="font-weight:500;color:var(--pcp-text-muted)">(在槽 ${pen.eggs?.length || 0} 颗${snap.eggServer ? ' · 联网蛋闪孵化结算' : ''})</span></span>` +
-        (!pichuDone ? `<span class="pcp-badge-warn">刺刺耳皮丘追踪中</span>` : `<span class="pcp-badge-em">刺刺耳已毕业自动隐藏</span>`) +
-        `</div>` +
-        (monChips ? `<div class="pcp-lineup-wrap">${monChips}</div>` : '') +
-        `<div class="pcp-lineup-wrap" style="margin-top:5px">${eggChips.slice(0, 10).join('')}</div>`
-      );
+      if (!snap || root.document?.querySelector('#screen-pension [data-pcp="eggs171"]')) return '';
+      const p = root.PCP?.pichu, key = root.PCP_RNG?.CS_HASH_KEY;
+      if (p?.spikyStatus527 && p?.eggTable166 && Number.isSafeInteger(snap.eggLaid) && key)
+        return p.eggTable166(snap, key, true);
+      const eggs = snap.eggs || snap.pension?.eggs || [];
+      return '<div class="pcp-slot-head">培育屋 · 在槽 ' + eggs.length +
+        ' 颗 · 请在新版孵蛋预测中查看蛋序和家族带练</div>';
     }
   });
 
