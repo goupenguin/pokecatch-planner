@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "4.0.86",
-  "description": "三页排版与悬浮条减负、全体开放形态培养初筛、主动重算及毒瓦斯55%对齐",
+  "version": "4.0.87",
+  "description": "地下石板串算与未知屏障、六玩法对账与分域错位保护、七日预告、0.6.32自检回退及前十取舍",
   "permissions": [
     "alarms",
     "storage",
