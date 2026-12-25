@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "4.0.74",
-  "description": "推币机加大侧边纠偏，缩小落点搜索，分段显示胡地两颗进化石",
+  "version": "4.0.75",
+  "description": "切回游戏时复用有效存档，离开选队与团战页面后停掉空转",
   "browser_specific_settings": {
     "gecko": {
       "id": "pcplanner@519.one",

@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
-const game=fs.readFileSync(__dirname+'/game.js','utf8');
+const game=fs.readFileSync(process.argv[2]||__dirname+'/game.js','utf8');
 function section(a,b){const i=game.indexOf(a),j=game.indexOf(b,i);assert(i>=0&&j>i,a);return game.slice(i,j)}
 let now=100,id=0,posts=[],stops=0,clock=new Map(),events=new Map(),workers=[];
 const win={setTimeout(f,ms){clock.set(++id,f);return id},clearTimeout:k=>clock.delete(k),
@@ -11,7 +11,7 @@ let raw='',pulses=0;
 const ctx={queueMicrotask,localStorage:{getItem:()=>raw},syncWatch(){},watchPeriod:1000,smooth74:{tick(){}},afkCheck:200,
  backupTick(){},tickPilot:()=>pulses++,mapActions:null,saveHour:0,saveBuffUntil:Infinity,Date:class extends Date{constructor(){super(now)}static now(){return now}},window:win,document:{...win,querySelector:()=>null,hidden:false},paused:false,pureAFK:false,
  economy110:false,panelActive:false,nightStats:null,navigator:{onLine:true,userAgent:''},dead:()=>false,
- tabOwner:{tick:()=>true},onWin:win.addEventListener,conflict103:()=>false,program8:()=>null,
+ tabOwner:{tick:()=>true},onWin:win.addEventListener,onVis:f=>win.addEventListener('visibilitychange',f),conflict103:()=>false,program8:()=>null,
  CustomEvent:class{constructor(type){this.type=type}},PCP:{ugOwner:s=>s.seed.id},
  createPCPWorker:async()=>{const w={postMessage:m=>posts.push(m),terminate(){stops++}};workers.push(w);return w}};
 vm.runInNewContext(section('const AUTO={who:', 'let tickClockAFK')+section('const timers=new Map()', 'function setPaused(')+

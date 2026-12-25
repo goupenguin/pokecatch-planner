@@ -16,7 +16,7 @@ function tab(store=new Map(),time=start){
   const ctx={PCFarm150:{home164:()=>({ci:101,reason:"测试普通空闲",until:ctx.now+60000,day:1,h:12})},s,now:time,events,store,moves,sessionStorage:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)},
     Date:class extends Date{static now(){return ctx.now}},window:{},onWin:(name,f)=>events[name]=f,
     navigator:{onLine:true},document:{hidden:false,querySelector:q=>q==='#screen-adventure.active'},
-    PCP:{ugDate:()=>1,wildPhaseAt:()=>"day",ugOwner:x=>x?.seed?.id},saveSnapshot:s,saveObject:s,saveApplied:1,saveSequence:1,tabOwner:{tick:()=>!ctx.other},
+    PCP:{ugDate:()=>1,wildPhaseAt:()=>"day",ugOwner:x=>x?.seed?.id},saveSnapshot:s,saveObject:s,saveApplied:1,saveSequence:1,saveBusy:false,rawSave:()=>'{"s":1}',saveRaw:'{"s":1}',wildLockRec:null,roamJob222:null,tabOwner:{tick:()=>!ctx.other},
     queueReady:true,paused:false,pureAFK:false,dead:()=>false,conflict103:()=>!!ctx.conflict,wildFresh:()=>!ctx.stale,
     pilotLast7:1,pilotUntil7:0,pilotBusy7:false,pilot7:{on:true,objective:'auto',owner:7,end:start+8*3600000},
     travelling:false,wildLock:null,hunt:null,huntBusy:false,wildNav:false,wlLastTickSig:'init',wlHandoffSig:'init',
