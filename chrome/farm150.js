@@ -226,7 +226,8 @@ function berryChoice208(s,now,day,h){
   // A berry covers one egg, normally one egg per four hours overall, not per slot.
   // Conservatively budget 1 star/hour and .25 belue/hour; acceleration or manual
   // spending is reflected by the next real inventory reading.
-  const covered=Math.max(0,Math.min(left,((s.buffs?.shiny?.until||0)-now)/3600000));
+  const star=PCP.huntActive(s,'shiny',now);
+  const covered=star?.key==='starf-berry'?Math.min(left,(star.until-now)/3600000):0;
   const elapsed=(now-berryDay208.at)/3600000;
   const observed=elapsed>=1&&berryDay208.laid!=null&&!s.eggEstimated165&&Number.isSafeInteger(s.eggLaid)?Math.max(0,(s.eggLaid-berryDay208.laid)/elapsed):0;
   const eggRate=Math.max(.25,observed);

@@ -2983,12 +2983,14 @@ async function huntClick(job,s,hit,move,ch){
         huntAfter=Date.now()+450;return;
       }
       const cell=document.querySelector(`#bag-panel .bag-cell.berry[data-k="${move.key}"]:not(.empty)`);
-      if(!cell||!valid()){if(hunt===job)huntSay('等背包刷新',ch.label);return}
+      if(!cell||cell.disabled||!valid()){if(hunt===job)huntSay('等背包刷新',ch.label);return}
+      const ticket=PCP.berryStart510(s,move.key,Date.now());
+      if(!ticket)return huntSay('树果库存或效果已变化，等待核对');
       if(typeof pilotLive7==='function'&&pilotLive7()){
         if(!pilotReadyBerry7()||pilot7.used>=pilot7.cap)return huntSay('管家树果预算已用完或操作暂停');
         pilot7.used++;pilotSave7();pilotSend7();
       }
-      job.pending={key:move.key,time:Date.now()};huntStore();
+      job.pending=ticket;huntStore();
       cell.click();
       huntAfter=Date.now()+350;return;
     }
@@ -3123,9 +3125,10 @@ function huntTick(){
       persistWildLockQueue({...wildLockQueue,wishes:[...(wildLockQueue.wishes||[]),{id,owner,from,created:Date.now()}]});
     }
     if(hunt.pending){
-      const {key,time}=hunt.pending;
-      if(saveSnapshot?.buffs?.[PCP.huntBerry[key]]?.key!==key){
-        if(Date.now()-time<12000)return;
+      const now=Date.now();
+      if(saveSnapshot?.seed&&JSON.stringify(saveSnapshot.seed)!==hunt.owner)return huntStop('训练家已切换，狙击暂停',true);
+      if(saveApplied!==saveSequence||!PCP.berryReceipt510(saveSnapshot,hunt.pending,now)){
+        if(now-hunt.pending.time<12000)return;
         return huntStop('树果未确认，已停止以免重复使用');
       }
     }
@@ -3161,9 +3164,8 @@ function huntTick(){
   if(block)return huntSay(block);
   if(s.rst.why)return huntSay('等'+s.rst.why+'结束');
   if(hunt.pending){
-    const {key,time}=hunt.pending;
-    if(s.buffs?.[PCP.huntBerry[key]]?.key===key&&s.buffs[PCP.huntBerry[key]].until>now){delete hunt.pending;huntStore()}
-    else if(now-time<12000)return huntSay('等树果生效');
+    if(PCP.berryReceipt510(s,hunt.pending,now)){delete hunt.pending;huntStore()}
+    else if(now-hunt.pending.time<12000)return huntSay('等树果扣除和生效');
     else return huntStop('树果未确认，已停止以免重复使用');
   }
   const prev=huntCache.hit;
@@ -4519,8 +4521,8 @@ async function roamTick222(){
     return;
   }
   if(j.pending){
-    if(S.buffs?.roam?.key==='rowap-berry'&&S.buffs.roam.until>j.pending.at&&Number(S.items?.['rowap-berry']||0)<j.pending.stock){j.pending=null;j.used++}
-    else if(now-j.pending.at>12000){return roamStop222('树果使用未获回执，已停止，避免重复消耗')}
+    if(PCP.berryReceipt510(S,j.pending,now)){j.pending=null;j.used++}
+    else if(now-j.pending.time>12000){return roamStop222('树果使用未获回执，已停止，避免重复消耗')}
     else{roamSchedule222(1000);return}
   }
   if(S.adv?.capture?.on===false){roamPaint222('请先打开游戏捕获');roamSchedule222(5000);return}
@@ -4558,7 +4560,8 @@ async function roamTick222(){
       const cell=document.querySelector('#bag-panel .bag-cell.berry[data-k="rowap-berry"]:not(.empty):not([disabled])');
       if(!cell||!valid()){if(!cell&&++j.berryMissing>=3){j.berry=false;roamPaint222('未找到游走树果入口，继续追踪但不自动用果')}else roamPaint222('等待游走树果入口');return}
       j.berryMissing=0;
-      j.pending={at:Date.now(),stock:Number(S.items['rowap-berry'])};
+      j.pending=PCP.berryStart510(roamRead222(),'rowap-berry',Date.now());
+      if(!j.pending){roamPaint222('树果库存或效果已变化，等待核对');return}
       roamPaint222('使用游走树果，等待游戏回执');cell.click();return;
     }
     roamPaint222(step.type==='restart'?'本章已无目标，重开继续追踪':'追踪到新章节 '+step.ch+'，正在切换');

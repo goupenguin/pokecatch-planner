@@ -2143,8 +2143,8 @@ function legendCaptureInfo(b,T){
     return ownT?'<p class="sub">'+ownT+'精英档打赢不投球，不算捕捉次数。</p>':''}
   const tries=SNAP&&SNAP.legTries;
   const count=tries&&Number.isFinite(+tries[b.bid])?+tries[b.bid]:0;
-  const buff=SNAP&&SNAP.buffs&&SNAP.buffs.capture;
-  const mult=buff&&buff.until>Date.now()?(buff.key==='golden-razz-berry'?1.5:buff.key==='razz-berry'?1.25:1):1;
+  const buff=PCP.huntActive(SNAP,'capture',Date.now());
+  const mult=buff?(buff.key==='golden-razz-berry'?1.5:buff.key==='razz-berry'?1.25:1):1;
   const rate=capRate(b.bid,mult);
   if(rate==null)return '';
   const attempts=q=>rate>=1?1:Math.ceil(Math.log1p(-q)/Math.log1p(-rate));
@@ -4203,7 +4203,7 @@ function giantCatchHint(id){
 }
 function currentGiantRank(mons,team,force=false){
   const total=mons.length,signature=window.PCGIANT.fingerprint({mons,team},total);
-  const buffs=Object.fromEntries(Object.entries(SNAP.buffs||{}).filter(([,b])=>b.until>Date.now()&&b.side===(SNAP.linkSide||undefined)));
+  const checkedAt=Date.now(),buffs=Object.fromEntries(Object.entries(SNAP.buffs||{}).filter(([,b])=>b.until>checkedAt&&PCP.berryVisible510(SNAP,b)));
   const key=JSON.stringify(['electric412',SNAP.seed,total,signature,SNAP.travelTo,buffs,SNAP.autoSwitch,SNAP.dexShiny,SNAP.dexCaught,SNAP.buddy,SNAP.story?.unlocked,SNAP.story?.badges,SNAP.giantContext]);
   const resume=giantJob?.resume&&giantJob.key===key?giantJob:null;
   if(!force&&!resume&&giantJob?.key===key)return giantJob.rank;
@@ -5727,8 +5727,7 @@ function rotomPreview(R,W,now){
     return (slot.start<=now?'现在':a)+'–'+(a.slice(0,5)===b.slice(0,5)?b.slice(6):b);
   };
   const sky={clear:'无天气',storm:'雷暴',rain:'雨',blizzard:'暴风雪',ash:'火山灰',sun:'大晴天',snow:'雪',gale:'大风',breeze:'微风'};
-  const berries=berryStates(SNAP,now).filter(b=>b.left>0&&['shiny','rare','dex'].includes(b.fam)&&
-    !(SNAP.linkSide==='to'&&SNAP.buffs[b.fam]?.side==='from'));
+  const berries=berryStates(SNAP,now).filter(b=>b.left>0&&['shiny','rare','dex'].includes(b.fam));
   const active=berries.map(b=>b.name+' 至 '+stamp(b.until)).join(' · ');
   const card=({rule,chapter,status,slots,hits})=>{
     const first=slots[0],time=first?range(first):'14 天内暂无时段';
@@ -7344,9 +7343,9 @@ const BERRY={min:60,stack:8,belueMax:4,
   fam:{capture:'捕捉率',rare:'稀有种类出现率',dex:'未捕获种类出现率',xp:'战斗经验',money:'金钱',shiny:'野生异色率',roam:'游走宝可梦',horde:'宝可梦群'},
   famOf:{'razz-berry':'capture','golden-razz-berry':'capture','cheri-berry':'rare','bluk-berry':'rare','nanab-berry':'rare','enigma-berry':'dex','pinap-berry':'xp','lansat-berry':'money','starf-berry':'shiny','rowap-berry':'roam','pomeg-berry':'horde'}};
 function berryStates(snap,now=Date.now()){const out=[];const b=(snap&&snap.buffs)||{};const unit=BERRY.min*60000;
-  for(const [fam,v] of Object.entries(b)){if(!v||!Number.isFinite(+v.until))continue;const left=+v.until-now;if(left<=-30*60000)continue;
-    const stacks=Math.max(0,left/unit);const full=left+unit>BERRY.stack*unit;const key=v.key;const f=BERRY.famOf[key]||fam;
-    out.push({fam:f,key,name:BERRY.names[key]||key,effect:BERRY.fam[f]||f,until:+v.until,left,stacks,max:BERRY.stack,full,
+  for(const [fam,v] of Object.entries(b)){if(!PCP.berryVisible510(snap,v)||!Number.isFinite(+v.until))continue;const left=+v.until-now;if(left<=-30*60000)continue;
+    const stacks=Math.max(0,left/unit);const gain=PCP.berryGain510(left),full=!gain;const key=v.key;const f=BERRY.famOf[key]||fam;
+    out.push({fam:f,key,name:BERRY.names[key]||key,effect:BERRY.fam[f]||f,until:+v.until,left,stacks,max:BERRY.stack,full,gain,
       state:left<=0?'gone':left<=10*60000?'soon':'on'})}
   out.sort((a,b)=>a.left-b.left);return out}
 const fmtLeft=ms=>{if(ms<=0)return '已结束';const m=Math.round(ms/60000);return m<60?`${m} 分钟`:`${Math.floor(m/60)} 小时 ${m%60} 分`};
@@ -7354,8 +7353,8 @@ const hhmm=t=>PCR.HM(t);
 function berryCard(){const L=berryStates(SNAP);const bx=SNAP.belue||0;
   const rows=L.map(x=>{const pct=Math.max(0,Math.min(100,x.stacks/x.max*100));
     return `<tr><td><img class="icn" src="${itemUrl(x.key)}" alt=""><b>${esc(x.name)}</b><br><small>${esc(x.effect)}</small></td><td>${x.state==='gone'?'<span class="pill miss">已结束</span>':`还剩 <b>${fmtLeft(x.left)}</b><br><small>${hhmm(x.until)} 结束</small>`}</td>
-    <td><span class="pips${x.full?'':' low'}">${Array.from({length:x.max},(_,i)=>`<i class="${i<Math.round(x.stacks)?'on':''}"></i>`).join('')}</span> 约 ${x.stacks.toFixed(1)} / ${x.max} 层${x.full?' <span class="pill ok">已叠满</span>':' <span class="pill new">没满，可以续</span>'}</td></tr>`}).join('');
-  return `<section class="card"><h3>🫐 树果续期提醒</h3><p class="sub">来源：你的存档（只读）。游戏规则：每种树果管 60 分钟，同一种可以叠加，最多 8 层（8 小时）；同一类效果的不同树果会互相顶替。提醒只提示，不会替你吃树果。</p>
+    <td><span class="pips${x.full?'':' low'}">${Array.from({length:x.max},(_,i)=>`<i class="${i<Math.round(x.stacks)?'on':''}"></i>`).join('')}</span> 约 ${x.stacks.toFixed(1)} / ${x.max} 层${x.full?' <span class="pill ok">暂不能续</span>':' <span class="pill new">可续 '+Math.floor(x.gain/60000)+' 分钟</span>'}</td></tr>`}).join('');
+  return `<section class="card"><h3>🫐 树果续期提醒</h3><p class="sub">同种树果每颗最多续 60 分钟，剩余 7 小时 55 分及以下可续，最多叠到 8 小时。同类换果会重置为 1 小时。此处只提醒。</p>
   <table><tr><th>树果</th><th>剩余时间</th><th>叠加层数</th></tr>${rows||'<tr><td colspan=3>现在没有生效中的树果加成</td></tr>'}</table>
   <p><img class="icn" src="${itemUrl('belue-berry')}" alt="">培育屋靛莓果（提高异色蛋几率）：已叠 <b>${bx}</b> / ${BERRY.belueMax} 层${bx<BERRY.belueMax?'，还没叠满':''}。<small class="sub">靛莓果是按窝算的叠加，没有倒计时。</small></p></section>`}
 let BBDIS={};try{BBDIS=JSON.parse(localStorage.getItem('pcp-bbdis')||'{}')||{}}catch(e){}
