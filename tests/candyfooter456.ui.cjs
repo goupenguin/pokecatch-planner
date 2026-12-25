@@ -64,6 +64,8 @@ async function run(economy) {
         });
         assert.equal(await page.evaluate(()=>legacyClicks),0,'legacy programmatic click');
         assert.equal(await strip.isVisible(),false);
+        assert.equal(await page.locator('#evt-foot').innerText(),(await page.locator('#evt-pick-head h2').innerText())+'原生说明');
+        assert.equal(await page.locator('#evt-pick [data-pcp=feed503],#evt-pick [data-pcp=candy-green]').count(),0);
       }
       await page.evaluate(()=>picker.classList.remove('open'));
       await page.waitForFunction(()=>!document.querySelector('.pm-chip'));

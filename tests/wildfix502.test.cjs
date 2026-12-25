@@ -78,6 +78,8 @@ function check(label,actual,expected){
  fresh();x=step(await frame(8,{...b(16),raid:true}));
  check('raid flag excluded',x.rows[0]?.report.actualId??null,null);
  fresh();x=step(await frame(8,null,[m(16),m(25,10)]));
+ check('head receipt must not validate a future receipt',x.r.settledLater.length,0);
+ fresh();x=step(await frame(11,null,[m(16),m(25,10)]));
  check('two results one transition',[x.rows.length,x.r.missed.length,x.r.settledLater.length,x.q.closed31],[2,1,1,1]);
  fresh();x=step(await frame(8,b(16),[m(25)]),[L]);
  check('single lock live mismatch',[x.rows[0]?.status,x.rows[0]?.report.actualId],['missed',16]);

@@ -1657,6 +1657,7 @@ function profileSnapshot185(view){
     if(cancel)h.button.dispatchEvent(new PointerEvent('pointerleave',{pointerId:h.id}));
     view.card.closest('.mon-modal')?.style.removeProperty('--pcp-feed-height');
     view.candiesEl.style.removeProperty('grid-template-columns');
+    view.candiesEl.style.removeProperty('grid-template-rows');
     scheduleRefresh();
   }
   function target440(card){
@@ -1673,8 +1674,13 @@ function profileSnapshot185(view){
     // dose lands. Keep this card's buttons in place until release.
     const modal=view.card.closest('.mon-modal');
     if(modal&&!modal.style.getPropertyValue('--pcp-feed-height')){
-      modal.style.setProperty('--pcp-feed-height',modal.offsetHeight+'px');
-      view.candiesEl.style.gridTemplateColumns=getComputedStyle(view.candiesEl).gridTemplateColumns;
+      // Max disappears at the cap. Measure once before writing either axis,
+      // otherwise the native grid shrinks vertically under a held finger.
+      const h=modal.offsetHeight,layout=getComputedStyle(view.candiesEl);
+      const cols=layout.gridTemplateColumns,rows=layout.gridTemplateRows;
+      modal.style.setProperty('--pcp-feed-height',h+'px');
+      view.candiesEl.style.gridTemplateColumns=cols;
+      view.candiesEl.style.gridTemplateRows=rows;
     }
     // A close or switch while pressed must not synthesize a click through
     // to a different control underneath the disappearing card.
@@ -2667,6 +2673,16 @@ async function wildTakeover(lock,ch,kind,guide){
       if(stage==='final'){
         const live=readRawWildLive();
         if(!live||!sameSeed(live)||live.battleShiny)return false;
+        if(lock.requireCatch505){
+          // Last check uses the same native save that will authorize the click.
+          if(!huntRates||live.n>lock.at&&!(live.rw&&live.n===lock.at+1))return false;
+          const last=live.raw===saveRaw&&saveApplied===saveSequence&&!saveSnapshot.lockOnly?saveSnapshot:PCP.slim(JSON.parse(live.raw));
+          const stopped=PCP.wildPreflight505(lock,last,wildData,wildSpecies,huntRates,Date.now());
+          if(stopped||localStorage.getItem('gachamon-save-v1')!==live.raw){
+            noteLockTrail(lock,saveSnapshot,stopped||'确认前存档已变化',Date.now(),'drift');
+            return false;
+          }
+        }
         if(wildLockDrift(lock,ch)){
           noteLockTrail(lock,saveSnapshot,'确认切图时目标物种已变化',Date.now(),'drift');
           return false;
@@ -2827,12 +2843,16 @@ function snipeRows(s,res,now){
     const actualId=actual?.i??observed?.battleEnemyId??encounter?.enemy??seen?.seenEnemy;
     if(status==='pending')reason=actualId?'已见异色，未确认投球或收取结果。重复捕获可能直接转糖。':'未记录到本次野生异色，出现与捕获均待确认。';
     const report={target:item.ci,actualId,encounterCh:encounter?.ch??seen?.ci,encounterNode:encounter?.node??seen?.seenNode,steps,
-      ...(seen&&seen.seenEnemy===actualId?{odds:seen.seenOdds,off:seen.seenOff,sighted:seen.seenBattleAt}:{}),
+      ...(seen&&seen.seenEnemy===actualId?{odds:seen.seenOdds,shakes:seen.seenShakes,off:seen.seenOff,sighted:seen.seenBattleAt}:{}),
       version:(globalThis.browser||globalThis.chrome)?.runtime?.getManifest?.()?.version};
     rows.push({at,id,report,when:now,status:caught?'caught':status,place:String(item.label||'').slice(0,90),
       part:+item.part||0,reason:caught?'':String(reason||'').slice(0,200)});
   }
-  for(const x of res.settled||[])add(x.item,'pending','');
+  for(const x of res.settled||[]){
+    const state=x.rec?.outcome;
+    if(['escaped','converted','landed','disabled'].includes(state))add(x.item,state,x.rec.result);
+    else add(x.item,'pending','');
+  }
   for(const x of res.settledLater||[])add(x,'pending','后续闪点已结算，目标待核实');
   for(const x of res.missed||[]){
     const detail=x.item.uid&&typeof describeTrail==='function'?describeTrail(x.item,s):'';
@@ -5998,7 +6018,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
     const lock=rows.find(h=>h.wlActive);
     const recent=env.recent;
     if(recent&&now>=recent.when&&now-recent.when<180000&&!['takeover','handoff','drift_pause','guard','encountered'].includes(lock?.wlStatus)&&!(env.left>0&&env.left<=10)){
-      return (recent.status==='caught'?'✅ 已捕获 ':recent.status==='missed'?'⚠️ 未命中 ':'🔎 待确认 ')+recent.name;
+      return (({caught:'✅ 已捕获 ',escaped:'未抓到 ',converted:'已转糖 ',landed:'已抓到 ',disabled:'未投球 ',missed:'⚠️ 未命中 '})[recent.status]||'🔎 记录不足 ')+recent.name;
     }
     if(lock){
       if(lock.wlStatus==='encountered')return '✨ 闪光战斗中';
@@ -9050,15 +9070,36 @@ function friendSlots472(pk){
   return [...pk.querySelectorAll('#evt-team > .slot[data-uid]')].map(el=>el.dataset.uid).filter(Boolean);
 }
 function friendRows472(pk){
-  const rows=[];
+  const rows=[],tiers=new Map();
+  const line=pk.querySelector('#evt-lendline:not([hidden])');
+  const daily=/\/\s*4\b/.test(line?.querySelector('b')?.textContent||'');
+  const lender=uid=>uid?.match(/^f:([^:\s]+):[^:\s]+$/)?.[1];
+  // Native split raids omit selected cards. Even a locked sibling identifies
+  // its lender's friendship level, but cannot itself become an offer.
   for(const cell of pk.querySelectorAll('#evt-lend:not([hidden]) .evt-lend-grid .pc-cell[data-uid]')){
     const row=friendCard472(cell);if(row)rows.push(row);
+    if(!daily)continue;
+    const from=lender(cell.dataset.uid),head=cell.closest('.evt-lend-grid')?.previousElementSibling;
+    const value=head?.matches('.evt-lend-lv')?head.querySelector('.fg-hb span')?.textContent.trim():'';
+    if(from&&/^[0-4]$/.test(value))tiers.set(from,tiers.has(from)&&tiers.get(from)!==+value?-1:+value);
   }
+  let unknown=false;
   for(const el of pk.querySelectorAll('#evt-team > .slot.lent[data-uid^="f:"]')){
-    const gain=pk.querySelector('#evt-lendline:not([hidden]) .evt-lend-gain')?.textContent||'';
-    const tier=[0,3,6,10,15].indexOf(Number(gain.match(/(3|6|10|15)\s*%/)?.[1]||0));
+    const gain=line?.querySelector('.evt-lend-gain')?.textContent||'';
+    const tier=daily?(tiers.get(lender(el.dataset.uid))??-1):
+      [0,3,6,10,15].indexOf(Number(gain.match(/(3|6|10|15)\s*%/)?.[1]||0));
+    if(tier<0)unknown=true;
+    // lendOffers472 takes level, rank and shiny from the matching saved copy.
     rows.push({uid:el.dataset.uid,selected:true,i:+el.querySelector('.sprbox img[data-id]')?.dataset.id,tier});
   }
+  const warning=line?.querySelector('[data-daily505]');
+  if(daily&&unknown){
+    if(!warning){
+      const note=document.createElement('span');
+      note.dataset.daily505='';note.setAttribute('role','status');
+      note.textContent='已选好友倍率无法核实 · 保留原队';line.append(note);
+    }
+  }else warning?.remove();
   return rows;
 }
 function sameFriend472(a,b){
