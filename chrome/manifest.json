@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "4.0.73",
-  "description": "好友与每日团战客席技能保护，统一卡带异色选队和在战复核",
+  "version": "4.0.74",
+  "description": "推币机加大侧边纠偏，缩小落点搜索，分段显示胡地两颗进化石",
   "permissions": [
     "alarms",
     "storage",

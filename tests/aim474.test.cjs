@@ -28,9 +28,9 @@ function render(dt){
   const cb=frame;frame=null;cb?.(t);
 }
 // Same single-row fixture as aim427. Advance the target only after a shot
-// lands. 67 and 133 are coprime, so every integer X is visited once.
-const goals=Array.from({length:133},(_,i)=>70+(67*i)%133);
-assert.equal(new Set(goals).size,133);
+// lands. 81 and 161 are coprime, so every integer X is visited once.
+const goals=Array.from({length:161},(_,i)=>56+(81*i)%161);
+assert.equal(new Set(goals).size,161);
 const rates=[15,20,24,30,60,90,120,144];
 let failures=0;
 for(const flight of [790,300])for(const gl of [false,true]){
@@ -43,7 +43,7 @@ for(const flight of [790,300])for(const gl of [false,true]){
     while(n<goals.length){
       render(1000/hz+(++j%67===0?103:0));
       // Per-coin wall-time budget, excluding the preceding flight.
-      if(t-ready>10000){timeouts++;break}
+      if(t-ready>6200){timeouts++;break}
       if(t<next)continue;
       const goal=goals[(n+i*17)%goals.length];
       const delay=clock.delay(goal);
@@ -67,6 +67,6 @@ for(const flight of [790,300])for(const gl of [false,true]){
     p95:round(errors[Math.ceil(errors.length*.95)-1]??NaN),worst,miss,timeouts,
     over4500ms:late,maxWaitMs:Math.ceil(longest),reads:sum(counts),
     meanReads:round(sum(counts)/counts.length),maxReads:Math.max(...counts)}));
-  failures+=miss+timeouts+Number(seen.size!==133);
+  failures+=miss+timeouts+Number(seen.size!==161);
 }
-assert.equal(failures,0,'misses >7px, timeouts >10s or incomplete coverage');
+assert.equal(failures,0,'misses >7px, timeouts >6.2s or incomplete coverage');
