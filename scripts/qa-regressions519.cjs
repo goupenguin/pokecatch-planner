@@ -20,6 +20,8 @@ const groups=[
   ['drops476.test.cjs',['PASS drops476 synthetic trip matching']],
   ['boss518.test.cjs',Array.from({length:6},(_,i)=>'PASS '+(i+1)+'/6 ')],
   ['wild518.test.cjs',Array.from({length:5},(_,i)=>'PASS '+(i+1)+'/5 ')],
+  ['wild521.test.cjs',['PASS combo weather','PASS strict end','PASS entry tide','PASS no forecast','PASS production maps replay']],
+  ...['chromium','firefox'].map(engine=>['wild521.ui.cjs '+engine,[320,820].map(w=>'PASS options521 '+engine+' '+w)]),
   ['period479.test.cjs',['period479 OK']],
   ['outcomes520.test.cjs',['PASS worker to tracker','PASS egg, NPC','PASS wild and underground evidence']],
   ...['chromium','firefox'].map(browser=>['outcomes520.ui.cjs '+browser,[
