@@ -252,7 +252,20 @@ function slim(raw,meta,reuse174=null){
   const plateTypes252=['fire','water','grass','electric','ice','fighting','poison','ground','flying','psychic','bug','rock','ghost','dragon','dark','steel','fairy'];
   const ownedPlateSet=new Set(ownPlates);
   const addPlateForm=m=>{const i=(m?.id??m?.i)-49301;if(i>=0&&i<plateTypes252.length)ownedPlateSet.add(plateTypes252[i])};
-  for(const m of S.mons||[])addPlateForm(m);
+  // Only the save worker owns immutable decoded boxes. Cache the box portion
+  // alone. Active trips, other storage, new drops and owned plates stay live.
+  const facts=Array.isArray(S.mons)&&reuse174?.boxFacts547;
+  let box=facts?.get?.(S.mons);
+  if(!box&&facts){
+    const forms=new Set();
+    for(const m of S.mons){
+      const i=(m?.id??m?.i)-49301;
+      if(i>=0&&i<plateTypes252.length)forms.add(plateTypes252[i]);
+    }
+    box={forms};facts.set(S.mons,box);
+  }
+  if(box)for(const type of box.forms)ownedPlateSet.add(type);
+  else for(const m of S.mons||[])addPlateForm(m);
   for(const x of S.pension?.mons||[])addPlateForm(x?.mon);
   for(const sl of S.under?.slots||[])for(const m of sl?.mons||[])if(m&&!m.lent)addPlateForm(m);
   const unavailable252=new Set(ownedPlateSet);
@@ -280,7 +293,11 @@ function slim(raw,meta,reuse174=null){
     const size=Math.max(1+under.extra,under.slots.length),{bays}=ugResolveSlots(under.slots,size);
     for(let i=0;i<under.slots.length;i++)under.slots[i].bay=bays[i];
     const region=reg=>reg==='kanto2'?'johto':['johto','hoenn','sinnoh','unova','kalos'].includes(reg)?reg:'kanto';
-    under.regionBlocked=S.link?(S.mons||[]).filter(mon=>(region(mon.reg)===S.link.to)!==('sinnoh'===S.link.to)).map(mon=>mon.uid):[];
+    if(box?.blocked&&S.link&&box.to===S.link.to)under.regionBlocked=box.blocked;
+    else{
+      under.regionBlocked=S.link?(S.mons||[]).filter(mon=>(region(mon.reg)===S.link.to)!==('sinnoh'===S.link.to)).map(mon=>mon.uid):[];
+      if(box&&S.link){box.to=S.link.to;box.blocked=under.regionBlocked}
+    }
   }
   const zone=S.adv?.zone, battle=S.adv?.battle;
   const zoneBattle=!!(zone&&battle&&battle.zone!=null&&String(battle.zone)===String(zone.id));

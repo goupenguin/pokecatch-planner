@@ -711,7 +711,9 @@ function saveResult(m){
       }
       // Firefox worker replies can be Xray wrappers. Build local objects before
       // patching. A write into the reply would throw after clearing the watchdog.
-      const mons=[...saveSnapshot.mons];
+      // Only a nonempty patch writes rows. All other snapshot fields (including
+      // receipts) are fresh even when the acknowledged roster is unchanged.
+      const mons=m.delta.changes.length?[...saveSnapshot.mons]:saveSnapshot.mons;
       for(const [index,member] of m.delta.changes)mons[index]=member;
       m={...m,snapshot:{...m.snapshot,mons}};
       if(nightStats)nightStats.delta=(nightStats.delta||0)+1;
@@ -1780,8 +1782,8 @@ function profileSnapshot185(view){
 
   }
 
-  function line503(rank){
-    return reserve429.mode==='yellow'?calc.YELLOW[rank]:rank<2?null:calc.RED[rank];
+  function line503(rank,view){
+    return reserve429.mode==='yellow'||rank<2&&view.yellowOnce?calc.YELLOW[rank]:rank<2?null:calc.RED[rank];
   }
   function finish503(view,message=''){
     if(!view)return;
@@ -1794,10 +1796,10 @@ function profileSnapshot185(view){
     const {card,box,action}=view,snap=profileSnapshot185(view);
     const rank=RANKS[card.querySelector('.dc-hero .rk-n')?.textContent.trim()]||0;
     const level=Number(card.querySelector('.dc-facts .lvl')?.textContent.match(/\d+/)?.[0]);
-    const line=line503(rank),label=reserve429.mode==='yellow'?'黄线':'红线';
-    const head=label+' '+(line??100)+' 级';
+    const line=line503(rank,view),yellow=reserve429.mode==='yellow'||rank<2&&view.yellowOnce;
+    const head=line?(yellow?'黄线 ':'红线 ')+line+' 级':'红线不喂';
     if(box.textContent!==head)box.textContent=head;
-    box.style.color=reserve429.mode==='yellow'?'#ffe18c':'#ffabab';
+    if(view.yellow!==!!yellow){view.yellow=!!yellow;box.style.color=yellow?'#ffe18c':'#ffabab'}
     if(snap&&view.familySnap!==snap){
       familyDex34(card,snap);view.familySnap=snap;
     }
@@ -1819,17 +1821,23 @@ function profileSnapshot185(view){
     const reason=!view.owner||!snap||!dataPack?'正在读取资料':!view.member?'无法唯一识别宝可梦':
       view.identity!==target440(card)||view.owner!==PCP.ugOwner(snap)||reserve429.owner!==view.owner?'账号或宝可梦已变更':
       card.querySelector('.dc-tag.away')?'外出中':!level?'等级未同步':full?
-      (rank===5?'已满阶':!rankBtn||rankBtn.disabled||rankBtn.hidden?rankBtn?.title||'暂不可升阶':''):!line?'本阶没有可用目标':'';
+      (rank===5?'已满阶':!rankBtn||rankBtn.disabled||rankBtn.hidden?rankBtn?.title||'暂不可升阶':''):!line?'点上方切黄线 '+calc.YELLOW[rank]+' 级':'';
+    const canSwitch=rank<2&&!full&&reserve429.mode==='red'&&!view.job&&!!view.member&&
+      view.owner===reserve429.owner&&view.identity===target440(card)&&!card.querySelector('.dc-tag.away');
+    if(box.disabled===canSwitch)box.disabled=!canSwitch;
+    const hint=canSwitch?(view.yellowOnce?'本次恢复红线':'本次用黄线 '+calc.YELLOW[rank]+' 级'):'';
+    if(box.title!==hint)box.title=hint;
+    if(box.getAttribute('aria-label')!==(hint||head))box.setAttribute('aria-label',hint||head);
     const text=view.job?'取消喂糖':full?(rank===5?'满级':'升阶'):'一键喂糖';
     if(action.textContent!==text)action.textContent=text;
     const disabled=!view.job&&!!reason;
     if(action.disabled!==disabled)action.disabled=disabled;
-    const target=full?'100 级':head+(view.rare.checked?' → 100 级':'');
+    const target=full?'100 级':!line?rank+' 阶红线不喂':(view.yellowOnce?'本次':'')+head+(view.rare.checked?' → 100 级':'');
     const info=target+' · '+(view.message||reason||(full?'需游戏确认':view.job?'喂糖中':'预留 '+reserve429.n+' 颗'));
     if(view.info.textContent!==info)view.info.textContent=info;
     if(view.rare.disabled!==!!view.job)view.rare.disabled=!!view.job;
-    view.choice.hidden=full;
-    action.title=info;
+    if(view.choice.hidden!==full)view.choice.hidden=full;
+    if(action.title!==info)action.title=info;
   }
   // A native click is issued once. Wait only for its save and UI receipts.
   function read503(view,rules){
@@ -1879,14 +1887,12 @@ function profileSnapshot185(view){
     return {s,cur:{l,x,r:m.r},stock,buttons,state};
   }
   function doses503(input,line,rules,useRare){
-    const {s,stock,cur}=input;
+    const {stock,cur}=input;
     let gap=cur.l>=line?0:calc.candyXpTo(cur,line,rules);
-    const doses=[];
-    for(const k of s.candyBig?['big','xl','m','s']:['s','m','xl','big']){
-      if(gap<=0)break;
-      const n=Math.min(stock[k],Math.ceil(gap/rules.amount[k]));
-      if(n)doses.push({k,n});
-      gap-=n*rules.amount[k];
+    const fill=calc.candyFill550(gap,stock,rules),doses=[];
+    for(const k of ['big','xl','m','s']){
+      const n=fill[k];
+      if(n){doses.push({k,n});gap-=n*rules.amount[k]}
     }
     const rare=Math.max(0,stock.rare-reserve429.n);
     if(gap<=0&&useRare&&rare)doses.push({k:'rare',n:rare});
@@ -1934,7 +1940,7 @@ function profileSnapshot185(view){
         if(cur.r<5&&rank&&!rank.disabled&&!rank.hidden&&rank.getClientRects().length)rank.click();
         return;
       }
-      const snap=PCP.slim(start.s,{}),rules=calc.candyRules(snap,dataPack),line=line503(cur.r);
+      const snap=PCP.slim(start.s,{}),rules=calc.candyRules(snap,dataPack),line=line503(cur.r,view);
       if(!line||rules?.cap!==100)return stop('无法核实满级上限');
       if(!snap.mons.some(m=>m.u===view.member.u&&m.w==='box'))return stop('宝可梦不在盒中');
       const doses=doses503(start,line,rules,useRare);
@@ -1990,9 +1996,9 @@ function profileSnapshot185(view){
     const xpSec=card.querySelector('.dc-sec.dc-xp');
     const candiesEl=xpSec?.querySelector('.dc-candies');
     if(!xpSec||!candiesEl)return;
-    const box=document.createElement('div');
-    box.dataset.pcp='candy-green';
-    box.style.cssText='flex:none;padding:2px 4px;font-size:12px;font-weight:700;white-space:nowrap;pointer-events:none';
+    const box=document.createElement('button');
+    box.type='button';box.disabled=true;box.dataset.pcp='candy-green';
+    box.style.cssText='flex:none;padding:2px 4px;font:700 12px sans-serif;white-space:nowrap;border:0;background:none;opacity:1;touch-action:manipulation';
     const head=card.querySelector('.dc-head'),name=head?.querySelector('h2');
     if(!name)return;
 
@@ -2019,10 +2025,15 @@ function profileSnapshot185(view){
     style95();
     if(!document.getElementById('pcp-feed503-style')){
       const style=document.createElement('style');style.id='pcp-feed503-style';
-      style.textContent='.mon-card .dc-head:has(>[data-pcp=candy-green]) h2{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mon-card [data-pcp=feed503]:disabled{opacity:.55}';
+      style.textContent='.mon-card .dc-head:has(>[data-pcp=candy-green]) h2{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mon-card [data-pcp=feed503]:disabled{opacity:.55}.mon-card [data-pcp=candy-green]:enabled{min-height:36px;border-radius:7px;box-shadow:inset 0 0 0 1px currentColor;cursor:pointer}.mon-card [data-pcp=candy-green]:enabled:after{content:" ⇄"}';
       document.head.append(style);
     }
     const view=active={card,xpSec,candiesEl,box,action,row,info,rare,choice};
+    box.onclick=e=>{
+      if(!e.isTrusted||view!==active||view.job||view.hold||box.disabled||reserve429.mode!=='red'||
+         view.owner!==reserve429.owner||view.identity!==target440(card))return;
+      e.stopPropagation();view.yellowOnce=!view.yellowOnce;view.message='';refresh();
+    };
     action.onclick=e=>{if(e.isTrusted&&view===active&&!action.disabled)run503(view)};
     candiesEl.addEventListener('pointerdown',startHold,true);
     cardObs.observe(card,{childList:true,characterData:true,subtree:true,attributes:true,attributeFilter:['src','class','data-evo','data-uid','disabled']});
@@ -2049,7 +2060,18 @@ function profileSnapshot185(view){
     syncModal();
   }
   onWin('pcp-pause',bind);onWin('pcp-afk',bind);
-  onWin('pcp-candy-settings',()=>{stopHold(active);scheduleRefresh()});
+  onWin('pcp-candy-settings',()=>{if(active)active.yellowOnce=false;stopHold(active);scheduleRefresh()});
+  window.__pcpOnCh((changes,area)=>{
+    const view=active;
+    if(area!=='local'||!view?.owner||view.owner!==reserve429.owner)return;
+    const change=changes['pcpFeedRare514-'+view.owner];
+    if(!change)return;
+    const next=typeof change.newValue==='boolean'?change.newValue:saveObject?.candyRare!==false;
+    view.explicitRare=true;
+    if(view.rare.checked===next)return;
+    view.rare.checked=next;
+    finish503(view,view.job?'神奇糖设置已变化':'');
+  });
   onWin('pcp-save-ready',()=>{
     if(active?.owner&&PCP.ugOwner(saveSnapshot)!==active.owner){stopHold(active);finish503(active,'账号已变化')}
     if(active?.hold&&active.member){

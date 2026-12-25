@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "4.0.82",
-  "description": "地下换出旧借宠前跨队核实，联盟全胜先比整轮用时。首页列三项安排，移动端减少重复刷新和洞穴特效。",
+  "version": "4.0.83",
+  "description": "一键喂糖按目标经验从大到小，最后用小糖补差。低阶可临时用黄线，跨页关闭神奇糖就停。减少插件反复读取盒子的计算。",
   "permissions": [
     "alarms",
     "storage",

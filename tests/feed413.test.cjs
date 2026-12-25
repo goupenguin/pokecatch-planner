@@ -13,7 +13,7 @@ require('./page407.cjs')(async(page,errors)=>{
   };
  });
  const read=()=>page.locator('[data-pcp=candy-green]').allTextContents();
- await page.waitForFunction(()=>document.querySelector('.dc-head h2 + [data-pcp=candy-green]')?.textContent==='红线 100 级',null,{timeout:4500});
+ await page.waitForFunction(()=>document.querySelector('.dc-head h2 + [data-pcp=candy-green]')?.textContent==='红线不喂',null,{timeout:4500});
  const initial=await read();assert.equal(initial.length,1);
  const label=await page.locator('[data-pcp=candy-green]').elementHandle();
  const action=page.locator('[data-pcp=feed503]');assert.equal(await action.innerText(),'一键喂糖');

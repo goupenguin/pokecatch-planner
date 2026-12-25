@@ -57,8 +57,9 @@ async function probe(page,button,touch,kind){
   }else assert.ok(await a.isDisabled());
  }else{
   await page.waitForTimeout(1400);const r=await state();
-  assert.equal(r.n,{missing:0,reserve:8,noRare:3,big:1}[kind]);
+  assert.equal(r.n,{missing:0,reserve:8,noRare:3,big:3}[kind]);
   if(kind==='reserve')assert.equal(r.rare,10);
+  if(kind==='big')assert.equal(await page.evaluate(()=>real440.Game.S.items['exp-candy-big']),2);
  }
  const r=await state();assert.equal(r.plans,1);assert.equal(r.calls,0);console.log(kind,r.n,r.lv);
 }
