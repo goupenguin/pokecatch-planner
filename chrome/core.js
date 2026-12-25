@@ -270,7 +270,12 @@ function slim(raw,meta,reuse174=null){
   const plateAvailable441=plateTypes252.filter(t=>!unavailable252.has(t));
   const plateRemaining252=plateAvailable441.length;
   const under=S.under?{stoneDry:Number.isFinite(S.under.stoneDry)?Math.max(0,Math.floor(S.under.stoneDry)):null,seq:Number.isSafeInteger(S.under.n)&&S.under.n>=0?S.under.n:0,seqKnown252:Number.isSafeInteger(S.under.n)&&S.under.n>=0,plateRemaining252,plateAvailable441,plateOpen:!!(S.wb?.live||S.seen?.[493]||S.dex?.[493]),geodes:Array.isArray(S.under.geodes)?S.under.geodes.map(x=>+x||0):null,used:S.under.used&&typeof S.under.used==='object'&&!Array.isArray(S.under.used)?S.under.used:null,sent:S.under.sent||0,extra:Math.max(0,Math.min(3,Math.floor(+S.under.extra||0))),day:S.under.day||null,plates:ownPlates,slots:(S.under.slots||[]).map((s,i)=>{const lo=drops499[i],autoRc=s&&s.recalled==null&&!s.res?.floors&&+s.res?.steps>200000;
-    return {fb:Number.isFinite(s?.fb)&&s.fb>0&&s.fb<=.5?s.fb:0,trip:ugTripResult(s),theme:s&&(s.theme||s.key),bay:s?.bay,mons:(s&&s.mons||[]).map(m=>m.uid),floor:s&&(s.floor||s.best||(s.res&&s.res.floors)),from:s&&s.from||1,end:s&&s.end||null,start:s&&s.start||null,rc:s&&(s.recalled!=null?+s.recalled||1:autoRc?+s.start||1:null),...(lo?{loot:lo}:{})}}),next:S.under.next||null,gems:S.under.gems||{},shown:S.under.shown||null,best:S.under.best||null}:null;
+    // The guest is never added to the player's roster. Keep just enough
+    // information to match the forecast made before this trip.
+    const guest=s?.mons?.find(m=>m?.lent);
+    const loan=guest&&guest.uid==='f:'+guest.lent.from+':'+guest.lent.u?
+      {u:guest.uid,i:guest.id,l:guest.level,r:guest.rank||0,s:+!!guest.shiny,taste:guest.taste||null}:null;
+    return {...(loan?{loan520:loan}:{}),fb:Number.isFinite(s?.fb)&&s.fb>0&&s.fb<=.5?s.fb:0,trip:ugTripResult(s),theme:s&&(s.theme||s.key),bay:s?.bay,mons:(s&&s.mons||[]).map(m=>m.uid),floor:s&&(s.floor||s.best||(s.res&&s.res.floors)),from:s&&s.from||1,end:s&&s.end||null,start:s&&s.start||null,rc:s&&(s.recalled!=null?+s.recalled||1:autoRc?+s.start||1:null),...(lo?{loot:lo}:{})}}),next:S.under.next||null,gems:S.under.gems||{},shown:S.under.shown||null,best:S.under.best||null}:null;
   if(under){
     const size=Math.max(1+under.extra,under.slots.length),{bays}=ugResolveSlots(under.slots,size);
     for(let i=0;i<under.slots.length;i++)under.slots[i].bay=bays[i];
@@ -873,7 +878,10 @@ function ugPair(row,slot,snap,now=Date.now()){
      row.b!==slot.theme||row.from!==slot.from||slot.rc!=null||!slot.trip||
      !(slot.start>=row.at&&slot.start-row.at<900000&&slot.end>slot.start)||
      !Array.isArray(slot.mons)||slot.mons.length!==3||!row.team)return null;
-  const team=slot.mons.map(u=>snap.mons.find(m=>String(m.u)===String(u)));
+  const bonus=row.audit222?.loanBonus520;
+  if(bonus!=null&&(!slot.loan520||!slot.mons.includes(slot.loan520.u)||
+     !Number.isFinite(slot.fb)||Math.abs(slot.fb*100-bonus)>1e-8))return null;
+  const team=slot.mons.map(u=>slot.loan520?.u===u?slot.loan520:snap.mons.find(m=>String(m.u)===String(u)));
   if(row.team!==ugTeamKey(team))return null;
   if(row.xp&&row.xp.some((v,i)=>v!==(team[i].x||0)))return null;
   const reach=slot.trip.reach,a=row.audit222;

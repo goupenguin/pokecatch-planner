@@ -139,14 +139,20 @@ function wild(r){
   return item('wild',r.when,name,'目击时预计'+(predicted?'捕获':'挣脱')+'，实际'+outcome,predicted===(r.status!=='escaped'));
 }
 function underground(r){
-  const name=(r.from||1)+' 层出发';
+  const name=(r.from||1)+' 层出发'+(r.loanBonus520!=null?' · 好友 +'+r.loanBonus520+'%':'');
   if(!r.done)return item('ug',r.end,name,'派遣未结算');
+  const elapsed=r.actualSeconds>0&&r.expectedSeconds>0?'，预计 '+Math.round(r.expectedSeconds/60)+' 分钟，实际 '+Math.round(r.actualSeconds/60)+' 分钟':'';
+  if(!r.unverifiedOrder&&!Number.isFinite(r.fixed)&&Number.isInteger(r.reach)&&
+     Array.isArray(r.range)&&r.range.length===2&&r.range.every(x=>Number.isInteger(x)&&x>0&&x<=1000)&&r.range[0]<=r.range[1]){
+    const hit=r.reach>=r.range[0]&&r.reach<=r.range[1];
+    return {...item('ug',r.end,name,'预计 80% 在 '+r.range.join('–')+' 层，实际 '+r.reach+' 层'+elapsed),band:hit};
+  }
   const valid=!r.unverifiedOrder&&Number.isFinite(r.fixed)&&Number.isFinite(r.reach);
   if(!valid)return item('ug',r.end,name,r.unverifiedOrder?'出发顺序不明':'缺固定楼层预报');
   const geo=list(r.geoDelta218),delta=geo.length===5&&geo.every(Number.isFinite)?geo.reduce((a,b)=>a+b,0):null;
   const more=delta==null?'，晶洞待核':delta?'，晶洞合计 '+(delta>0?'+':'')+delta:geo.some(Boolean)?'，晶洞档位有变':'，晶洞一致';
   return item('ug',r.end,name,'预计 '+r.fixed+' 层，实际 '+r.reach+' 层'+
-    (r.firstDiff?'，第 '+r.firstDiff+' 层起有偏差':'')+more,r.fixed===r.reach&&!r.firstDiff&&(delta==null||!geo.some(Boolean)));
+    (r.firstDiff?'，第 '+r.firstDiff+' 层起有偏差':'')+more+elapsed,r.fixed===r.reach&&!r.firstDiff&&(delta==null||!geo.some(Boolean)));
 }
 function rowsFor(data,owner){
   const log=data[storeKey(owner)],ug=data['pcpUgAudit:'+owner]||data.pcpUgAudit;
@@ -156,7 +162,7 @@ function rowsFor(data,owner){
   if(ug?.owner===owner){
     for(const r of list(ug.items).slice(0,30))if(r)rows.push(underground(r));
     for(const e of list(ug.excluded).slice(0,8))if(e)rows.push(item('ug',e.at||e.start,'未纳入对照',
-      ({recall:'提前召回',gone:'队伍离开槽位',stats:'缺实战记录',order:'出发顺序不明'})[e.reason]||'条件不完整'));
+      ({recall:'提前召回',gone:'队伍离开槽位',stats:'缺实战记录',order:'出发顺序不明',loan:'借宠或加成有变',swap:'队员有变',missing:'未见领取或召回记录'})[e.reason]||'条件不完整'));
   }
   return rows.filter(r=>positive(r.at)&&r.at<8640000000000000).sort((a,b)=>b.at-a.at);
 }
@@ -183,8 +189,10 @@ function draw(host,rows){
     line.dataset.receipt=key;
     const count=checked.length?'一致 '+(checked.length-off.length)+'/'+checked.length+
       (off.length?' · 偏差 '+off.length:''):'暂无可比记录';
-    const pending=group.length-checked.length;
-    const title=add(line,'summary',kinds[key]+' · '+count+(pending?' · 未计 '+pending:''));
+    const bands=group.filter(r=>r.band!=null),pending=group.length-checked.length-bands.length;
+    const range=bands.length?'区间内 '+bands.filter(r=>r.band).length+'/'+bands.length:'';
+    const tally=bands.length?[checked.length?'精确'+count:'',range].filter(Boolean).join(' · '):count;
+    const title=add(line,'summary',kinds[key]+' · '+tally+(pending?' · 未计 '+pending:''));
     title.style.cssText='cursor:pointer;padding:10px 0;overflow-wrap:anywhere';
     if(!group.length){line.remove();add(wrap,'p',kinds[key]+' · 暂无记录').className='sub';continue}
     const order=[...off,...group.filter(r=>r.result!==false)];
@@ -194,7 +202,7 @@ function draw(host,rows){
     function fill(){
       for(const r of order.slice(limit,limit+5)){
         const el=add(line,'p','');
-        const mark=r.result===null?'未计':r.result?'一致':'偏差';
+        const mark=r.band!=null?(r.band?'区间内':'区间外'):r.result===null?'未计':r.result?'一致':'偏差';
         const stamp=new Date(r.at).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
         add(el,'strong',mark+' · '+r.label);
         const detail=add(el,'span',r.detail+' · '+stamp);detail.className='sub';detail.style.display='block';
@@ -209,7 +217,7 @@ function draw(host,rows){
       do{fill()}while(limit<visible.get(key)&&limit<order.length);
     }
   }
-  add(wrap,'p','仅看本机记录。野闪按目击时的投球条件，地下按固定线路。NPC 比较接单结果，记账时间可能晚于决定时间。缺回执、撤单和条件变化不计。').className='sub';
+  add(wrap,'p','仅看本机记录。野闪按目击时的投球条件，地下分开核对固定预报和模拟区间。NPC 比较接单结果，记账时间可能晚于决定时间。缺回执、撤单和条件变化不计。').className='sub';
   host.replaceChildren(wrap);
 }
 function bindView(currentOwner,read=getLocal){

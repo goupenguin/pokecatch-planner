@@ -1875,10 +1875,10 @@ function compareLend440(job,snap,roster,c,sh,rule){
   }
   const prices=new Map();
   const score=(team,bonus,full)=>{
-    const samples=[],n=full?96:16;
+    const samples=[],n=full?96:16,meta=full?{}:null;
     // The compressed shortlist grid omits some starters and forms.
     const engine=full||team.some(m=>!D.ug.biomes[b].cand[m.i])?c.ugDepth:c.ugDepthFast;
-    const floor=engine(b,team,sh,start,n,full?7:13,samples);
+    const floor=engine(b,team,sh,start,n,full?7:13,samples,meta);
     if(!Number.isFinite(floor)||samples.length!==n)return null;
     let value=0;
     const loot=full?{money:0,shards:0,rare:0,exp:0,evo:0,berry:0,fossil:0,plate:0,geodes:0,legend:0,mega:0,value:0}:null;
@@ -1896,7 +1896,7 @@ function compareLend440(job,snap,roster,c,sh,rule){
       }
     }
     if(loot)for(const k of Object.keys(loot))loot[k]/=n;
-    return Number.isFinite(value)?{value:value/n,floor,...(loot?{loot}:{})}:null;
+    return Number.isFinite(value)?{value:value/n,floor,...(loot?{loot,range:reachRange(samples),seconds:meta.seconds||null,...depthStats308(samples)}:{})}:null;
   };
   if(l.auto472===true&&owned.some(m=>m&&!c.ugSupports(b,m.i)))return {none:1};
   const before=base?score(owned,0,true):null;

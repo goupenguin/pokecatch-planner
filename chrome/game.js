@@ -7173,7 +7173,7 @@ function undergroundProgress(data){
     const base=snap.under?.seq,planned=pred.fixed252?.seq;
     const fx=snap.under?.seqKnown252!==false&&Number.isSafeInteger(base)&&Number.isSafeInteger(planned)&&planned>=base?pred.fixed252:null;
     const seq=fx?planned:base;
-    row.audit222={seq,base,version:'2.1.18',geo218:fx?.loot?.geo?.slice(),fixed:fx?Math.min(1000,fx.floor+1):null,fixedSeconds:fx?.seconds??null,
+    row.audit222={seq,base,version:'2.1.18',...(pred.guest?{loanBonus520:pred.guest.bonus}:{}),geo218:fx?.loot?.geo?.slice(),fixed:fx?Math.min(1000,fx.floor+1):null,fixedSeconds:fx?.seconds??null,
       lineup:row.uids?.map(u=>{const m=member(u);return m?[m.i,m.l,m.r,m.s,m.taste,m.b]:null})};
     if(!pred.range){if(!fx)return;row.model='fixed224';row.range=null;row.estimate=null}
     row.trace=fx?.trace;
@@ -7190,7 +7190,9 @@ function undergroundProgress(data){
     if(slot.rc!=null)return {...base,reason:'recall'};
     if(slot.mons?.length!==3)return null;
     if(row.uids&&row.uids.some((u,i)=>u!==String(slot.mons[i])))return {...base,reason:'swap'};
-    const members=slot.mons.map(uid=>snap.mons.find(m=>String(m.u)===String(uid)));
+    if(row.audit222?.loanBonus520!=null&&(!slot.loan520||Math.abs(slot.fb*100-row.audit222.loanBonus520)>1e-8))
+      return {...base,reason:'loan'};
+    const members=slot.mons.map(uid=>slot.loan520?.u===uid?slot.loan520:snap.mons.find(m=>String(m.u)===String(uid)));
     const team=PCP.ugTeamKey(members);
     if(team&&team!==row.team)return {...base,reason:'stats'};
     return null;
@@ -7577,7 +7579,8 @@ function undergroundProgress(data){
               r.guest=pick.guest;r.team=wanted;r.ids=team.map(m=>m.i);r.stats514=team.map(ugStats514);
               r.labels=team.map(m=>(m.borrowed?'【借】':'')+(m.s?'✨':'')+(species[m.i]?.n||'#'+m.i)+' Lv.'+m.l+' '+m.r+' 阶');
               // A fixed roll for the owned trio is invalid as soon as a loan replaces it.
-              r.fixed252=null;r.value=pick.cmp.after.value;r.floor=pick.cmp.after.floor;
+              const {value,floor,range,seconds,loot,peak,hits390,trials308}=pick.cmp.after;
+              Object.assign(r,{fixed252:null,value,floor,d:floor,range,seconds,expectedGeodes:loot.geodes,peak,hits390,trials308});
             }
             pk.querySelector('[data-evt-close]')?.click();
             await wait8(job,()=>!document.querySelector('#evt-pick.open'),1600,'请关闭选队窗口后重试');
@@ -7627,8 +7630,8 @@ function undergroundProgress(data){
           // A member in any later trio may have been taken since preview.
           // Check the whole batch once, then verify the active row after each receipt.
           const verified=check8(job,true,job.done>0);
-          if(r.fixed252&&r.fixed252.seq===verified.s.under.seq){
-            const members=r.team.map(u=>verified.roster.byUid.get(String(u)));
+          if(r.fixed252?r.fixed252.seq===verified.s.under.seq:r.range?.length===2){
+            const members=r.team.map(u=>r.guest?.u===u?r.guest:verified.roster.byUid.get(String(u)));
             rememberTrip(verified.s,r.bay,r.b,r.start,PCP.ugTeamKey(members),r,verified.roster.byUid);
           }
           if(document.querySelector('#evt-pick.open'))throw Error('编队窗口已打开');
@@ -10426,7 +10429,7 @@ html:has(#evt-pick.open) :is(#pcp-boss-hud-strip[data-pcp-owner="boss-hud"],[dat
       if(f.k==='pair')return f.waiting?'正在计算两只出战成员':'可用队员不足两只';
       if(f.k==='bloc'&&!f.bid)return `<div class="pm-r1">宝可方块 · 未读到今日首领 ${retry97}</div>`;
       if(f.k==='candy'&&!f.type)return `<div class="pm-r1">🍬 糖果工厂${tg}</div>${compact?'':`<div class="pm-r">今天的属性还没读到</div>`}`;
-      if(f.k==='ug')return `<div class="pm-r1" role="status">${esc(f.label)} · ${esc(f.note161||'等待队伍确认')}${f.retry161?retry97:''}${tg}</div>${compact||!f.detail161?'':`<div class="pm-r">${esc(f.detail161)}</div>`}`;
+      if(f.k==='ug')return `<div class="pm-r1" role="status">${esc(f.label)} · ${Number.isInteger(f.bay)&&opening?.running&&opening.picker===pk?pickerFloor514(f.bay)+' 层起 · ':''}${esc(f.note161||'等待队伍确认')}${f.retry161?retry97:''}${tg}</div>${compact||!f.detail161?'':`<div class="pm-r">${esc(f.detail161)}</div>`}`;
       if(ASKED[f.key]?.error)return `<div class="pm-r1">${esc(f.label)} · ${esc(ASKED[f.key].error)}${retry97}</div>`;
       if(f.k==='boss')return '<div class="pm-r1">'+esc(f.label)+' · 正在计算配队'+tg+'</div><progress aria-label="正在计算配队" style="display:block;width:100%;height:8px"></progress>';
       return `<div class="pm-r1">🎯 正在后台计算这一场的配队${tg}</div>${compact?'':`<div class="pm-r">${f.k==='candy'||f.k==='bloc'?'手机上大约要几秒，算好会自动标出推荐队伍':'算好后会自动标出推荐队伍'}</div>`}`}
