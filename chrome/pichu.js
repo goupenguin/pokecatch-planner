@@ -35,13 +35,14 @@ function spikyStatus527(s){
   const queued=(s.eggs||[]).filter(e=>+e.id===17201).length;
   const counts=a=>'普通 '+a[0]+' · 闪光 '+a[1];
   const registered=s.dexCaught?.includes(17201)||s.dexShiny?.includes(17201)||s.dexLost?.includes(17201);
-  const need=unknown?'归属待核 '+unknown:here[0]&&here[1]?'同色重复转糖':here[0]?'缺闪光':here[1]?'缺普通':
+  const need=unknown?'归属待核 '+unknown:here[0]&&here[1]?'同侧同色判重':here[0]?'缺闪光':here[1]?'缺普通':
     registered&&!there[0]&&!there[1]?'曾登记，当前未持有':'两色均缺';
   return '刺刺耳皮丘 · '+(linked?'本侧 ':'')+counts(here)+' · '+need+
-    (linked?' · 另侧 '+counts(there):'')+(queued?' · 在槽 '+queued:'');
+    (linked?' · 另侧 '+counts(there):'')+(queued?' · 在槽 '+queued:'')+
+    (s.spikyHeld527?' · 交换或寄售待结算 '+s.spikyHeld527:'');
 }
 function collection527(s){
-  return '<div data-spiky527 style="color:#ffe49d;margin:4px 0;overflow-wrap:anywhere">'+spikyStatus527(s)+'</div>';
+  return '<div data-spiky527 style="color:#ffe49d;margin:4px 0;overflow-wrap:anywhere">'+spikyStatus527(s)+'<br><small>蛋跟产蛋亲本归属。同侧同色重复通常转糖。联结两侧各有一只时，合并留一只普通、两只闪光。</small></div>';
 }
 // Compare only a recorded serial. Never infer it from the slot number or hatch order.
 function audit165(eggs,mons,seed,key,start){
@@ -133,7 +134,8 @@ function style(){
   sheet.id='pcp-pichu-style';
   sheet.textContent=`
     /* Obsolete card uses the form roll as shiny and guesses "normal" on missing data. */
-    #screen-pension .pcp-native-slot[data-pcp-slot="pension-eggs"]{display:none!important}
+    #screen-pension:has([data-pcp="eggs171"]) .pcp-native-slot[data-pcp-slot="pension-eggs"]{display:none!important}
+    #screen-pension details[open][data-pcp="eggs171"]>summary [data-short527]{display:none}
     #pcp-pichu{box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px;position:static;
       margin:10px 0;padding:12px 16px;border:2px solid #edbd42;border-radius:15px;color:#fff9e6;
       background:var(--panel,var(--card,#242234));font:inherit;font-size:13px;line-height:1.45;
@@ -298,6 +300,26 @@ function pensionEstimates(SNAP,D,lines=[]){
   });
 }
 PCP.pensionEstimates=pensionEstimates;
+// An unrelated level or a fresh save timestamp cannot change family XP.
+// Cache only immutable species ancestry, never a trainer's members.
+const pensionRoots528=new WeakMap();
+PCP.pensionKey528=(snap,D,pens)=>{
+  let byId=pensionRoots528.get(D);
+  if(!byId){byId=new Map();pensionRoots528.set(D,byId)}
+  const root=id=>{
+    if(!byId.has(id))byId.set(id,penFamRoot(id,D));
+    return byId.get(id);
+  };
+  const active=new Set(pens.filter(m=>+m.i!==132).map(m=>root(m.i)));
+  const rows=[];
+  for(const m of snap.mons||[]){
+    const pen=m.w==='pension';
+    if(!pen&&(m.l>=100||!active.has(root(m.i))))continue;
+    rows.push([m.u,m.i,pen,m.l,m.r,m.x,m.s,m.link89,m.towerRegion,!!m.lent,!!m.borrowed,
+      pen?(snap.eggTick||0)-(m.penCandy||0):null]);
+  }
+  return JSON.stringify(rows);
+};
 
 // Check only the next serial. Never pause the game, mutate the save or auto-choose a parent.
 function guard305(read,key,dead,fresh){
@@ -419,11 +441,16 @@ function mount(getSnapshot,key,dead,fresh){
     const label=eggAdvice300(snap,key).replace(/ · 下一颗 #\d+$/,'')
       .replace('下一颗待确认 · 请只寄放一只百变怪','下一颗待确认 · 需一只百变怪');
     const summary=eggs.firstElementChild;
-    if(summary.textContent!==label)summary.textContent=label;
+    const counts=spikyStatus527(snap);
+    if(summary.textContent!==label+counts){
+      const badge=document.createElement('span');
+      badge.dataset.short527='';badge.style.cssText='display:block;color:#ffe49d';badge.textContent=counts;
+      summary.replaceChildren(label,badge);
+    }
     owner=account;eggSnap=snap;
     if(!sameOwner){eggs.open=wasOpen;stamp='';eggs.lastElementChild.replaceChildren()}
     if(!eggs.open&&!wasOpen)return;
-    const sig=JSON.stringify([account,spikyStatus527(snap),snap.eggLaid,snap.eggEstimated165,!!snap.eggWait165,snap.belue,snap.johtoEgg183,snap.incubators,moreOpen?Math.floor((snap.eggProgress||0)*240):0,!!snap.lockOnly,nativeSlotMemo208?.snap===snap?nativeSlotMemo208.parents:pensionParents207(snap),
+    const sig=JSON.stringify([account,counts,snap.eggLaid,snap.eggEstimated165,!!snap.eggWait165,snap.belue,snap.johtoEgg183,snap.incubators,moreOpen?Math.floor((snap.eggProgress||0)*240):0,!!snap.lockOnly,nativeSlotMemo208?.snap===snap?nativeSlotMemo208.parents:pensionParents207(snap),
       (snap.eggs||[]).map(e=>[e.uid,e.id,e.k,e.sp,e.bx,e.known,e.shiny,e.hatchAt])]);
     if(stamp===sig)return;
     const html=eggTable166(snap,key,true,nativeSlots);

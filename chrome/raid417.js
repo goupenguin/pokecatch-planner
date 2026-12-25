@@ -78,7 +78,7 @@ function friends472(snap,bid,own,offers,options={}){
     return {...row,q,missing:6-team.length};
   }
   const cmp=(a,b)=>a.missing-b.missing||b.q.win-a.q.win||
-    (a.q.win===1?a.pick.length-b.pick.length:0)||b.q.dealt-a.q.dealt||
+    (a.q.win===1?(a.q.trial.meanWinSteps-b.q.trial.meanWinSteps||a.pick.length-b.pick.length):0)||b.q.dealt-a.q.dealt||
     a.q.trial.meanTurns-b.q.trial.meanTurns||a.pick.length-b.pick.length;
   // Every legal loan gets its own seeded trial. Only combinations use a beam.
   // Keep distinct lenders when their quota can change the next legal choice.
@@ -123,7 +123,8 @@ function friends472(snap,bid,own,offers,options={}){
   if(!best)return null;
   return {team:best.pick.map(m=>m.u),own:best.pair.map(m=>m.u),eligible,checked:screened.size,
     npcCount:4-best.pick.length-best.missing,unknown:best.missing,limited,approximate:true,
-    ...(!best.missing?{estimate:best.q.win,samples:best.q.samples}:{})};
+    ...(!best.missing?{estimate:best.q.win,samples:best.q.samples,
+       meanWinSteps:best.q.trial.meanWinSteps,meanTurns:best.q.trial.meanTurns}:{})};
 }
 function validRows(rows,snap,overview=false){
   const available=snap&&new Map(PCC.raidPool417(snap).map(m=>[String(m.u),m]));

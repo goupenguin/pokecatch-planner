@@ -6818,10 +6818,11 @@ function farm(){
 function penEtaRows(){
   const estimates=PCP.pensionEstimates(SNAP,D,currentCandy().lines);
   if(!estimates.length)return '';
-  const now=Date.now(),start=SNAP.readAt||now;
+  const now=Date.now(),start=SNAP.eggTick||SNAP.readAt||now;
   const eta=ms=>{
     if(ms==null)return '—';
     const end=start+ms;
+    if(end<now)return '待同步';
     return `<b data-pen-end="${end}">${esc(cd(Math.max(0,end-now)))}</b><br><small class="sub">${esc(BJ(end))}</small>`;
   };
   const family=PCP.familyReport528?.(estimates,nm,eta,esc,currentCandy().mode==='yellow'?'黄线':'红线');
