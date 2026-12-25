@@ -637,7 +637,7 @@ function undergroundSnap106(s){
   if(!s||s.lockOnly)return s;
   return {...s,ugGoal:ugPreference,program8:program8(),release106};
 }
-let quietTeam34=false;
+let quietTeam34=false,boxRevision522=0;
 let reserve429={owner:null,n:0,mode:'red'};
 let saveRaw=null,saveObject=null,saveSnapshot=null,saveReason='auto',saveSig='',saveCalcSig='',saveWild=null,saveLv=null,saveLvObservation=null;
 const rawSave=()=>{if(paused)return null;try{return localStorage.getItem('gachamon-save-v1')}catch(e){return null}};
@@ -702,6 +702,9 @@ function saveResult(m){
   }
   if(m.type==='result'&&m.id===saveSequence&&!paused){
     failedRaw200=null;failCount200=0;
+    // A zero-change patch refers to precisely the already-applied roster.
+    // XP, order and identity changes all force reconsideration.
+    if(!m.delta||m.delta.changes.length)boxRevision522++;
     if(m.delta){
       if(m.delta.ref!==saveApplied||!saveSnapshot?.mons||saveSnapshot.lockOnly){
         saveBusy=false;saveCurrent=null;saveRaw=null;offerSave('resync',true);return;
@@ -8111,7 +8114,34 @@ function undergroundProgress(data){
   },true);
 
   watchScreen('screen-underground',()=>{raidHud416?.();refreshBays()},'#ug-root');
-  window.addEventListener('pcp-save-ready',()=>{checkTrips(saveSnapshot);if(ugActive())refreshBays()});
+  // Only the save notification can be redundant. DOM, date, preference,
+  // worker completion and user events always take their normal refresh path.
+  let rendered522=null;
+  function sameBays522(s){
+    const current=Date.now(),root=observedRoot;
+    if(!s||!root?.isConnected||paused||document.hidden||!saveCalcSig||busy8||ticket8||
+       saveSequence!==saveApplied||current>=deadline35||current>=nextLaunch483||
+       day20!==PCP.ugDate(current)||conflict103()){
+      rendered522=null;return false;
+    }
+    const route=root.querySelector('[data-pcp-ug-route]');
+    if(!route||!panel8?.isConnected||!root.querySelector('[data-pcp-maximize] select')||
+       root.querySelector('[data-pcp-hold226]')){rendered522=null;return false}
+    const detail=JSON.stringify([s.story?.chapter,s.story?.badges,s.items,s.buffs,
+      saveObject?.ugLend440,saveObject?.reward174?.opened?.[4]]);
+    const old=rendered522;
+    if(old&&old.revision===boxRevision522&&old.signature===saveCalcSig&&old.detail===detail&&
+       old.route===route&&old.goal===ugPreference&&old.release===release106&&old.day===day20&&
+       old.program===program8()&&old.search===ugSearch&&old.at<=current&&current-old.at<55000)return true;
+    // Renew pre-departure forecasts before the original matching window elapses.
+    rendered522={revision:boxRevision522,signature:saveCalcSig,detail,route,at:current,
+      goal:ugPreference,release:release106,day:day20,program:program8(),search:ugSearch};
+    return false;
+  }
+  window.addEventListener('pcp-save-ready',()=>{
+    checkTrips(saveSnapshot);
+    if(ugActive()&&!sameBays522(saveSnapshot))refreshBays();
+  });
 })();
 
 (function mountCasino(){
