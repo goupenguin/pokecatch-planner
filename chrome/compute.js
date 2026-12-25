@@ -1868,10 +1868,18 @@ function compareLend440(job,snap,roster,c,sh,rule){
   const legal=(m,i)=>{const team=owned.slice();team[i]=m;return c.teamLegal(team,rule)?team:null};
   // Preserve a representative of each lucrative tier and off-grid forms.
   const indices=open>=0?[open]:[0,1,2];
-  const distinct=new Map();
+  const joint=l.auto472===true&&l.joint535===true,distinct=new Map(),twins=new Map();
   for(const m of offers){
-    const key=JSON.stringify([m.i,m.l,m.r,m.s,m.taste]);
-    if((distinct.get(key)?.bonus??-1)<m.bonus)distinct.set(key,m);
+    if(joint&&(locked.has(m.u)||roster.byUid.has(m.u)))continue;
+    const key=JSON.stringify([m.i,m.l,m.r,m.s,m.taste,joint?m.bonus:null]);
+    // One full simulation can represent several identical offers. They still
+    // use different cards and possibly different final lending allowances.
+    if(joint){
+      if(!distinct.has(key))distinct.set(key,m);
+      const rep=distinct.get(key);
+      if(!twins.has(rep))twins.set(rep,[]);
+      twins.get(rep).push(m);
+    }else if((distinct.get(key)?.bonus??-1)<m.bonus)distinct.set(key,m);
   }
   const prices=new Map();
   const score=(team,bonus,full)=>{
@@ -1922,7 +1930,7 @@ function compareLend440(job,snap,roster,c,sh,rule){
     const friends=[...distinct.values()].filter(m=>Number.isInteger(m.i)&&
       !roster.byUid.has(m.u)&&!locked.has(m.u)).sort((a,b)=>a.i-b.i||a.u.localeCompare(b.u));
     if(!friends.length)return {none:1};
-    const seen=new Set(),own=[],lent=[];
+    const seen=new Set(),own=[],lent=[],perFriend=new Map();
     const order=(a,b)=>b.x.value-a.x.value||b.x.floor-a.x.floor;
     const small=pool.length<=5&&friends.length<=2;
     const consider=(team,m=null)=>{
@@ -1932,8 +1940,9 @@ function compareLend440(job,snap,roster,c,sh,rule){
       seen.add(key);
       const x=score(team,m?.bonus||0,false);
       if(!x)return;
-      const rows=m?lent:own;
-      rows.push({team,m,x});
+      const rows=m?lent:own,row={team,m,x};
+      if(joint&&m&&(!perFriend.has(m)||order(row,perFriend.get(m))<0))perFriend.set(m,row);
+      rows.push(row);
       if(rows.length>24){rows.sort(order);rows.length=12}
     };
     const pair=(a,d,m)=>{
@@ -1991,7 +2000,15 @@ function compareLend440(job,snap,roster,c,sh,rule){
       }
     }
     let baseline=before,baseTeam=ids,winner=prior;
-    for(const row of [...own.sort(order).slice(0,4),...lent.sort(order).slice(0,6)]){
+    const finals=lent.sort(order).slice(0,6),replayed=prior?[prior]:[];
+    if(joint){
+      const included=new Set(finals.map(r=>r.m));
+      for(const alt of [...perFriend.values()].sort(order)){
+        if(included.size>=8)break;
+        if(!included.has(alt.m)){finals.push(alt);included.add(alt.m)}
+      }
+    }
+    for(const row of [...own.sort(order).slice(0,4),...finals]){
       if(late())return {none:1};
       const {team,m}=row;
       if(!m&&team.every((v,i)=>v===owned[i])||prior&&team.every((v,i)=>v===prior.team[i]))continue;
@@ -1999,7 +2016,11 @@ function compareLend440(job,snap,roster,c,sh,rule){
       if(!x||late())return {none:1};
       if(!m){
         if(x.value>baseline.value){baseline=x;baseTeam=team.map(v=>v.u)}
-      }else if(!winner||order({x},winner)<0)winner={team,m,x};
+      }else{
+        const scored={team,m,x};
+        if(!winner||order(scored,winner)<0)winner=scored;
+        if(joint)replayed.push(scored);
+      }
     }
     if(prior&&winner.x.value<=prior.x.value+1e-9)winner=prior;
     if(late())return {none:1,budgetLimited:true};
@@ -2011,10 +2032,33 @@ function compareLend440(job,snap,roster,c,sh,rule){
        winner.x.loot.value>baseline.loot.value+1e-9));
     if(!improves&&(!prior||prior.x.value+1e-9<baseline.value))
       return {none:1,compared514:{before:baseline,planned:before,after:winner?.x,checked:offers.length}};
-    const {team,m,x}=winner,slot=team.indexOf(m);
-    // team / baseTeam are ordered UID arrays. slot indexes offer in team.
-    return {bay,b,start,goal,borrow440:{team:team.map(v=>v.u),baseTeam,before:baseline,planned:before,checked:offers.length,...(winner===prior?{retained:true}:{}),
-      after:x,slot,out:baseTeam[slot],offer:m.u,bonus:m.bonus,selected:m.selected,better:true}};
+    const describe=(row,offer=row.m)=>{
+      const {team,m,x}=row,slot=team.indexOf(m);
+      return {team:team.map(v=>v===m?offer.u:v.u),baseTeam,before:baseline,planned:before,checked:offers.length,
+        ...(row===prior&&offer===m?{retained:true}:{}),after:x,slot,out:baseTeam[slot],offer:offer.u,
+        bonus:offer.bonus,selected:offer.selected,better:true};
+    };
+    const out={bay,b,start,goal,borrow440:describe(winner)};
+    if(joint){
+      // Only fully replayed improvements are eligible for another bay's
+      // trade-off. Never strip an existing loan to free an unverified slot.
+      const expanded=[],seenGuests=new Set(),extra=[];
+      for(const row of replayed.sort(order)){
+        const {x,m}=row;
+        if(row!==prior&&(prior&&x.value<=prior.x.value+1e-9||x.value<baseline.value-1e-9||
+          Math.abs(x.value-baseline.value)<=1e-9&&(x.floor<baseline.floor-1e-9||
+          Math.abs(x.floor-baseline.floor)<=1e-9&&x.loot.value<=baseline.loot.value+1e-9)))continue;
+        for(const alt of row===prior?[m]:twins.get(m)||[m]){
+          if(seenGuests.has(alt.u)){if(extra.length<16)extra.push(describe(row,alt));continue}
+          seenGuests.add(alt.u);expanded.push(describe(row,alt));
+          if(expanded.length>=16)break;
+        }
+        if(expanded.length>=16)break;
+      }
+      if(prior&&!expanded.some(x=>x.retained))expanded.unshift(describe(prior));
+      out.alternatives535=expanded.concat(extra).slice(0,16);
+    }
+    return out;
   }
   const list=[...distinct.values()].filter(m=>indices.some(i=>legal(m,i)));
   // The live borrow tab may contain hundreds of cards. A reserve score
