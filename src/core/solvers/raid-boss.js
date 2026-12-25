@@ -19,7 +19,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (SLIM, STATS, LEGAL, RNG) {
   'use strict';
 
-  // Official v0.6.30 / v0.6.31 Boss & Chapter Mega Raid table (Mega Pidgeot 70181 updated to hp:7.4, power:0.896!)
+  // Official v0.6.33 Boss & Chapter Mega Raid table (incl. Kalos legendaries 717-72001 & Mega Raid zones 71501-77191)
   const BOSS_CONFIGS = Object.freeze({
     144: { n: [9.11, 0.343], e: [6, 1.4], c: [4.98, 1.4], w: 'snow' },
     145: { n: [6.32, 0.35], e: [5.4, 1.05], c: [4.86, 1.1025], w: 'storm' },
@@ -47,22 +47,31 @@
     643: { n: [5.89, 0.245], e: [3.54, 0.6], c: [3.132, 0.551] },
     644: { n: [5.18, 0.282], e: [4.68, 0.7], c: [3.6432, 0.684] },
     646: { n: [4.95, 0.44], e: [3.58, 0.93], c: [3.1152, 0.8184], w: 'snow' },
-    70181: { n: [7.4, 0.896], mc: 1, w: 'gale' }, // v0.6.30 Mega Pidgeot nerf (was [7.56, 1.138])
+    716: { n: [6.05, 0.63], e: [6, 0.97], c: [6, 0.97], b: 'moonblast' },
+    717: { n: [5.62, 0.439], e: [6, 0.58], c: [6, 0.58], b: 'oblivion-wing' },
+    718: { n: [10.01, 0.53], e: [6, 1.54], c: [6, 1.54], b: 'thousand-arrows' },
+    719: { n: [10.07, 0.826], e: [6, 1.92], c: [6, 1.92], b: 'diamond-storm' },
+    720: { n: [19.94, 0.542], e: [11.34, 1.61], c: [11.34, 1.61], b: 'hyperspace-hole' },
+    721: { n: [6.72, 0.332], e: [6, 0.95], c: [6, 0.95], b: 'steam-eruption', w: 'snow' },
+    70181: { n: [7.4, 0.896], mc: 1, w: 'gale' },
     70801: { n: [7.2, 0.6], mc: 1, w: 'rain' },
     71301: { n: [5.07, 0.419], mc: 1, w: 'storm' },
-    71501: { n: [3.6, 0.95], e: [3.6, 0.95], c: [3.6, 0.95], b: 'psystrike', mg: 1 },
-    71502: { n: [4.5, 0.75], e: [4.5, 0.75], c: [4.5, 0.75], b: 'psystrike', mg: 1 },
+    71501: { n: [3, 0.925], e: [[3, 0.96], [3, 0.95], [3, 0.945], [3, 0.935], [3, 0.925]], c: [3, 0.925], b: 'psystrike', mg: 1, w: 'psyche', wd: { psychic: 1.1, flying: 0.75, fairy: 0.75 } },
+    71502: { n: [3.6, 0.87], e: [[3.6, 0.925], [3.6, 0.91], [3.6, 0.9], [3.6, 0.885], [3.6, 0.87]], c: [3.6, 0.87], b: 'psystrike', mg: 1, w: 'psyche', wd: { psychic: 1.1, bug: 0.75, ghost: 0.75 } },
+    72001: { n: [20.17, 0.168], e: [6, 1.19], c: [6, 1.19], b: 'hyperspace-hole' },
     73101: { n: [7.27, 2.15], mc: 1, w: 'storm' },
     73191: { n: [12.19, 0.43], mc: 1, w: 'rain' },
     73341: { n: [5.2, 0.82], mc: 1, w: 'gale' },
     73591: { n: [10.35, 0.575], mc: 1, w: 'storm' },
     73621: { n: [10.21, 0.635], mc: 1, w: 'snow' },
-    73821: { n: [4.5, 0.71], e: [4.5, 0.71], c: [4.5, 0.71], b: 'origin-pulse', w: 'storm', mg: 1 },
-    73831: { n: [4.5, 0.79], e: [4.5, 0.79], c: [4.5, 0.79], b: 'precipice-blades', w: 'sun', mg: 1 },
-    73841: { n: [4.5, 0.68], e: [4.5, 0.68], c: [4.5, 0.68], b: 'dragon-ascent', w: 'gale', mg: 1 },
+    73801: { n: [3.9, 0.89], e: [3.9, 0.89], c: [3.9, 0.89], b: 'mist-ball', w: 'breeze', mg: 1, wd: { ice: 0.75, bug: 0.75 } },
+    73811: { n: [4.2, 0.875], e: [4.2, 0.875], c: [4.2, 0.875], b: 'luster-purge', w: 'breeze', mg: 1, wd: { ice: 0.75, bug: 0.75 } },
+    73821: { n: [3.9, 0.64], e: [3.9, 0.64], c: [3.9, 0.64], b: 'origin-pulse', w: 'storm', mg: 1, wd: { water: 1.1, fire: 0.9, grass: 0.75 } },
+    73831: { n: [3.6, 0.55], e: [3.6, 0.55], c: [3.6, 0.55], b: 'precipice-blades', w: 'sun', mg: 1, wd: { fire: 1.1, water: 0.5 } },
+    73841: { n: [3.6, 0.615], e: [3.6, 0.615], c: [3.6, 0.615], b: 'dragon-ascent', w: 'gale', mg: 1, wd: { flying: 1.1, ice: 0.5, rock: 0.75 } },
     74481: { n: [10, 0.42], mc: 1, sh: 1 },
     74601: { n: [14.68, 0.5], mc: 1, w: 'blizzard' },
-    77191: { n: [6, 1.68], e: [6, 1.68], c: [6, 1.68], b: 'diamond-storm', mg: 1 }
+    77191: { n: [4.5, 1.225], e: [4.5, 1.225], c: [4.5, 1.225], b: 'diamond-storm', mg: 1, w: 'sand', wd: { steel: 0.5 } }
   });
 
   const RAID_WEATHER_BY_TYPE = Object.freeze({
@@ -124,7 +133,7 @@
         const A = phys ? atkStats.atk : atkStats.spa;
         const D = Math.max(1, phys ? defStats.def : defStats.spd);
         const stab = monTypes.includes(mv[1]) ? 1.5 : 1;
-        let wx = WX_TYPE_MULT[weather]?.[mv[1]] || 1;
+        let wx = (weather && typeof weather === 'object' ? weather[mv[1]] : WX_TYPE_MULT[weather]?.[mv[1]]) || 1;
         if (isRaidWeather && weather && defTypes.includes(mv[1])) wx *= 1.2;
         const base = (((2 * level) / 5 + 2) * mv[3] * A / D / 50 + 2) * stab * wx * eff;
         const score = base * (mv[4] / 100);
@@ -196,7 +205,9 @@
       const chroma = !!opts.chroma;
       aura = calcAura(teamForAura, { isRaid: false });
       if (isElite) {
-        const pair = chroma ? (z.c || z.e || z.n) : (z.e || z.n);
+        const rawE = z.e || z.n;
+        const ePair = Array.isArray(rawE[0]) ? rawE[Math.min(rawE.length, tier) - 1] : rawE;
+        const pair = chroma ? (z.c || ePair) : ePair;
         hpMult = pair[0] * aura;
         pwrMult = pair[1] * aura * aura;
         bRank = chroma ? 5 : tier;
@@ -228,6 +239,7 @@
       aura,
       bScale,
       weather,
+      wx: (isZone && z?.wd) || weather,
       isDailyShinyRaid,
       isZone,
       isElite,
@@ -258,8 +270,8 @@
       inZoneNoBoost: bossSpec.isZone
     });
 
-    const allyMove = bestDamagingMove(id, lv, mon.b, aStats, types, bossSpec.bStats, bossSpec.bTypes, data, bossSpec.weather, false);
-    const bossMove = bestDamagingMove(bossSpec.bid, 100, null, bossSpec.bStats, bossSpec.bTypes, aStats, types, data, bossSpec.weather, bossSpec.isDailyShinyRaid);
+    const allyMove = bestDamagingMove(id, lv, mon.b, aStats, types, bossSpec.bStats, bossSpec.bTypes, data, bossSpec.wx ?? bossSpec.weather, false);
+    const bossMove = bestDamagingMove(bossSpec.bid, 100, null, bossSpec.bStats, bossSpec.bTypes, aStats, types, data, bossSpec.wx ?? bossSpec.weather, bossSpec.isDailyShinyRaid);
 
     const gapAlly = Math.pow(1.06, lv - 100);
     const gapBoss = Math.pow(1.06, 100 - lv);

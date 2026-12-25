@@ -34,7 +34,7 @@ J.stat={passRun:0,passHit:0,eliteSkip:0};const passMemo=new Map();let passSource
 J.setData=d=>{if(D===d)return;D=d;route176=null;day211=frame211=null;memoChars211=0;memo.clear();theoMemo.clear();jobMemo.clear();passMemo.clear();ugUltTheoMemo.clear();ugCurMemo.clear();ugStepMemo.clear();C().setData(d);C().late=late};
 const hash=PCP.inputHash;
 J.usesUgRoster=job=>job.k==='ugPicker'||job.k==='ug'||job.k==='ugday'||(job.k==='lv'&&job.goal?.startsWith('ug:'));
-const mk=m=>m.u+','+m.i+','+m.l+','+m.r+','+(m.s?1:0)+(m.taste?','+JSON.stringify(m.taste.up||{})+(m.taste.h||''):'');
+const mk=m=>m.u+','+m.i+','+m.l+','+m.r+','+(m.s?1:0)+(m.sb!=null?':'+m.sb:'')+(m.taste?','+JSON.stringify(m.taste.up||{})+(m.taste.h||''):'');
 // The boss search examines every candidate, including taste and banned moves;
 // changing any of these must invalidate persisted recommendations.
 const bossPoolHash=snap=>hash(JSON.stringify((snap.mons||[]).map(m=>[m.u,m.i,m.l,m.r,m.s,m.taste,m.b,m._o]).sort((a,b)=>String(a[0]).localeCompare(String(b[0])))));
@@ -174,14 +174,14 @@ function snapBoxHash(snap,c){
 J.keyOf=(job,snap,SH,ver,roster,batch={})=>{
   const stage=C().bossStage(J.tagOf(job),snap);
   if(stage)ver+='|stage:'+stage;
-  if(J.usesUgRoster(job))return J.tagOf(job)+(job.k==='ugday'&&snap.ugSearch&&snap.ugSearch!=='standard'?'|'+snap.ugSearch:'')+(job.routeOnly?'|route'+(job.fixed252?'|fixed252':''):'')+'|'+(roster||PCP.ugRoster(snap)).stamp()+'|'+hash(ver+'|'+shKey(SH)+'|'+(SH.night?1:0));
+  if(J.usesUgRoster(job))return J.tagOf(job)+(job.k==='ugday'&&snap.ugSearch&&snap.ugSearch!=='standard'?'|'+snap.ugSearch:'')+(job.routeOnly?'|route'+(job.fixed252?'|fixed252':''):'')+'|'+(roster||PCP.ugRoster(snap)).stamp()+'|'+hash(ver+'|'+shKey(SH));
   if(job.k==='theo'){try{C().setTiers(snap)}catch(e){}return 'theo-eng-v1|'+job.scope+'|'+(job.bid||'')+'|'+hash(JSON.stringify(job.rule||{})+'|'+job.size+'|'+job.ids.join(',')+'|'+ver+(job.scope==='boss'?'|'+C().BOSS_MODEL+'|'+JSON.stringify(C().tierScaleOf?C().tierScaleOf(job.bid):''):''))}
   const c=snapKeyCtx(snap,SH);
   if(job.k==='ugult'){
     const mode=job.mode||'obtainable';
     const oh=mode==='all'?'all':obtainableIds(job.ids).hash;
     const extra=Math.max(0,Math.min(3,+(snap.under&&snap.under.extra)||0));
-    return 'ugult-v5|'+mode+'|'+hash(SH.ugLimit+'|'+ver+'|'+c.shK+'|'+(SH.night?1:0)+'|'+snapNonPenHash(snap,c)+'|'+(snap.mons||[]).filter(m=>m.w==='pension'&&m.s).map(mk).join(';')+'|'+extra+'|'+oh);
+    return 'ugult-v5|'+mode+'|'+hash(SH.ugLimit+'|'+ver+'|'+c.shK+'|'+snapNonPenHash(snap,c)+'|'+(snap.mons||[]).filter(m=>m.w==='pension'&&m.s).map(mk).join(';')+'|'+extra+'|'+oh);
   }
   if(job.k==='story'){
     const t=job.target||{};
@@ -192,7 +192,9 @@ J.keyOf=(job,snap,SH,ver,roster,batch={})=>{
     return 'story-v14|'+(job.solo?1:0)+'|'+tid+'|'+hash(JSON.stringify([snap.seed,snap.dexCaught,t.ch])+'|'+C().storyRoster(snap).scope+'|'+ver+'|'+c.shK+'|'+teamK+'|'+snapBoxHash(snap,c)+'|'+(snap.buddy||'')+'|'+(st.unlocked||0)+'|'+JSON.stringify(st.badges||[])+'|'+tid+'|'+(t.leader||'')+'|'+(t.power||1)+'|'+(t.double?1:0)+'|'+asw+'|'+JSON.stringify(t.team||[])+'|'+(job.n||1000)+'|'+(job.gate||0.8));
   }
   const isElBoss=(job.k==='boss'||job.k==='bossAlt'||job.k==='bossUps')&&(job.elite||(job.rule&&job.rule.elite));
-  const phase=job.k.startsWith('boss')||job.goal?.startsWith('boss:')?'|boss-v'+C().BOSS_MODEL+':'+(snap.bossNight?1:0)+'|'+weatherFor(job,snap)+raidInput440(job,snap):'';
+  const phaseBid=job.goal?.startsWith('boss:')?+job.goal.slice(5):+job.bid;
+  const phaseNight=C().bossUsesClockNight559?.(phaseBid,isElBoss)&&snap.bossNight?1:0;
+  const phase=job.k.startsWith('boss')||job.goal?.startsWith('boss:')?'|boss-v'+C().BOSS_MODEL+':'+phaseNight+'|'+weatherFor(job,snap)+raidInput440(job,snap):'';
   const baseNoBusy=ver+'|boss-eng-v2-full-pool|availability-v2|ug-eng-v2|'+c.shK+(isElBoss?'|t'+c.tierKey:'')+phase;
   const base=baseNoBusy+'|b'+c.busyHash;
   if(job.k==='boss'||job.k==='bossAlt'||job.k==='bossUps')batch.poolHash??=bossPoolHash(snap);
@@ -203,7 +205,7 @@ J.keyOf=(job,snap,SH,ver,roster,batch={})=>{
   }
   if(job.k==='bossAlt')return 'bossAlt|'+job.bid+'|'+job.size+'|'+hash(JSON.stringify(job.rule||{})+batch.poolHash+base);
   if(job.k==='bossUps')return 'bossUps|'+job.bid+'|'+job.size+'|'+hash(JSON.stringify(job.rule||{})+batch.poolHash+baseNoBusy);
-  if(job.k==='cur')return 'cur|'+job.theme+(job.preview?'|preview':'')+(job.fixed252?'|local252:'+JSON.stringify([snap.seed,snap.under?.seq,job.offset252||0,!!SH.night,!!SH.ugCoin252,snap.under?.plateOpen,snap.under?.plateRemaining252,snap.travelTo]):'')+(job.start&&job.start>1?'|s'+job.start:'')+'|'+hash(job.uids.map(u=>{const m=snap.mons.find(x=>x.u===u);return m?mk(m)+JSON.stringify([m.b,m._o,m.x,!!(m.borrowed||m.lent)]):u}).join(';')+baseNoBusy+'|'+SH.ugLimit+'|'+(SH.night?1:0)+'|'+JSON.stringify(C().candyRules(snap)));
+  if(job.k==='cur')return 'cur|'+job.theme+(job.preview?'|preview':'')+(job.fixed252?'|local252:'+JSON.stringify([snap.seed,snap.under?.seq,job.offset252||0,!!SH.ugCoin252,snap.under?.plateOpen,snap.under?.plateRemaining252,snap.travelTo]):'')+(job.start&&job.start>1?'|s'+job.start:'')+'|'+hash(job.uids.map(u=>{const m=snap.mons.find(x=>x.u===u);return m?mk(m)+JSON.stringify([m.b,m._o,m.x,!!(m.borrowed||m.lent)]):u}).join(';')+baseNoBusy+'|'+SH.ugLimit+'|'+JSON.stringify(C().candyRules(snap)));
   if(job.k==='bossCur')return 'bossCur|'+job.bid+'|'+hash(job.uids.map(u=>{const m=snap.mons.find(x=>String(x.u)===String(u));return m?mk(m)+','+(m.w||'box')+','+JSON.stringify(m.b||[]):String(u)}).join(';')+base+'|t'+c.tierKey+'|mode:'+JSON.stringify(job.mode||null));
   if(job.k==='lv')return 'lv-eng-v1|'+job.goal+'|'+hash(snapAllHash(snap,c)+base+(job.goal&&job.goal.startsWith('boss:')?'|t'+c.tierKey+'|caught:'+JSON.stringify(snap.dexCaught||[]):''));
   return job.k+'|'+hash(JSON.stringify(job)+base)};
@@ -1442,7 +1444,7 @@ function dispatchDay(snap,roster,shiny,fixed=false){
     if(row.fixedChoice){
       const f=row.fixedChoice;
       return {number,bay,wave,b,odds,copyNotes:row.copyNotes,team:team.map(m=>m.u),
-        delay226:row.delay226,fixed252:f.known||undefined,conditional252:{seq:f.seq,value:f.value,floor:f.floor,seconds:f.seconds,geo:f.geo,night:!!snap.bossNight},
+        delay226:row.delay226,fixed252:f.known||undefined,conditional252:{seq:f.seq,value:f.value,floor:f.floor,seconds:f.seconds,geo:f.geo},
         direct:f.direct,legend:f.legend,mega:f.mega,floor:f.floor,koFloor:Math.min(1000,f.floor+1),
         range:null,expectedGeodes:f.expectedGeodes,value:f.value,start:f.start,seconds:f.seconds,cleared:Math.max(0,f.floor-f.start+1)};
     }
@@ -1582,12 +1584,12 @@ function remember211(slot,key,r){
 function snapBaseIn(snap){
   let s=JOB_IN_WM.get(snap);
   if(s===undefined){
-    s=JSON.stringify([(snap.mons||[]).map(m=>[m.u,m.i,m.l,m.s,m.r,m.c,m.w,m.taste,m.fav,m.o,m.b,m._o,!!(m.borrowed||m.lent)]),snap.dexShiny,snap.dexCaught]);
+    s=JSON.stringify([(snap.mons||[]).map(m=>[m.u,m.i,m.l,m.s,m.sb,m.r,m.c,m.w,m.taste,m.fav,m.o,m.b,m._o,!!(m.borrowed||m.lent)]),snap.dexShiny,snap.dexCaught]);
     JOB_IN_WM.set(snap,s);
   }
   return s;
 }
-function jobInputs(job,snap,ver,roster,frameCache){return JSON.stringify([job,ver,C().compat,J.MOBILE,roster?.stamp(),job.k==='cur'?[PCP.ugDexLimit(snap.story),C().candyRules(snap),!!snap.bossNight,job.uids.map(u=>{const m=snap.mons.find(x=>x.u===u);return m?[m.x,!!(m.borrowed||m.lent)]:null}),job.fixed252?[snap.seed,snap.under?.seq,snap.under?.plateOpen,snap.under?.plateRemaining252,snap.travelTo,snap.bossNight,snap.story?.chapter,snap.story?.unlocked,snap.story?.badges]:null]:null,
+function jobInputs(job,snap,ver,roster,frameCache){return JSON.stringify([job,ver,C().compat,J.MOBILE,roster?.stamp(),job.k==='cur'?[PCP.ugDexLimit(snap.story),C().candyRules(snap),job.uids.map(u=>{const m=snap.mons.find(x=>x.u===u);return m?[m.x,!!(m.borrowed||m.lent),m.sb]:null}),job.fixed252?[snap.seed,snap.under?.seq,snap.under?.plateOpen,snap.under?.plateRemaining252,snap.travelTo,snap.story?.chapter,snap.story?.unlocked,snap.story?.badges]:null]:null,
   job.k==='bossAlt'||job.k==='boss'&&!job.splitAlt?
     (frameCache?(frameCache.busy??=[...J.busyOf(snap).keys()]):[...J.busyOf(snap).keys()]):null,
   (job.k==='boss'||job.k==='bossAlt'||job.k==='bossUps'||job.k==='bossCur'||job.k==='lv'&&job.goal&&job.goal.startsWith('boss:'))?snap.elite:null,raidInput440(job,snap)])}
@@ -1871,7 +1873,7 @@ function compareLend440(job,snap,roster,c,sh,rule){
   const joint=l.auto472===true&&l.joint535===true,distinct=new Map(),twins=new Map();
   for(const m of offers){
     if(joint&&(locked.has(m.u)||roster.byUid.has(m.u)))continue;
-    const key=JSON.stringify([m.i,m.l,m.r,m.s,m.taste,joint?m.bonus:null]);
+    const key=JSON.stringify([m.i,m.l,m.r,m.s,m.s?c.borrowedShinyBonus559(m):0,m.taste,joint?m.bonus:null]);
     // One full simulation can represent several identical offers. They still
     // use different cards and possibly different final lending allowances.
     if(joint){
@@ -2249,7 +2251,7 @@ const run0=(job,snap,ver,roster)=>{const Cc=C();J._ver=ver;if(job.k==='theo')ret
     // Hold the full roster once instead of copying it into every boss key.
     const rosterKey=snapBaseIn(snap);
     if(passSource!==rosterKey){passSource=rosterKey;passMemo.clear()}
-    const pk=JSON.stringify([job.bid,job.size,job.rule||null,job.elite||0,job.noUps?1:0,!!job.checkBase,ver,Cc.compat,J.MOBILE,!!snap.bossNight,snap.bossWeather?.[job.bid],snap.elite,isEl&&Cc.tierKey?Cc.tierKey():null,raidInput440(job,snap)]);
+    const pk=JSON.stringify([job.bid,job.size,job.rule||null,job.elite||0,job.noUps?1:0,!!job.checkBase,ver,Cc.compat,J.MOBILE,!!(Cc.bossUsesClockNight559?.(job.bid,isEl)&&snap.bossNight),snap.bossWeather?.[job.bid],snap.elite,isEl&&Cc.tierKey?Cc.tierKey():null,raidInput440(job,snap)]);
     const h=passMemo.get(pk);if(h){J.stat.passHit++;return JSON.parse(h)}J.stat.passRun++;const r=run0({...job,_p:1},snap,ver);
     if(r&&!r.err&&!r.quick&&!late()){if(passMemo.size>=256)passMemo.delete(passMemo.keys().next().value);passMemo.set(pk,JSON.stringify(r))}return r}
   if(job.k==='boss'&&job.size===6&&J.MEGA_RAID_IDS.includes(+job.bid)){
@@ -2447,7 +2449,7 @@ J.combatPool=combatPool;
 function roster212(snap,cache){
   if(!cache)return PCP.ugRoster(snap);
   const day=PCP.ugDate(),guard=PCP.raidGuard106(snap,day);
-  const key=JSON.stringify([day,guard.held,snap.zoneTeam218,PCP.ugGoal(snap),!!PCP.stoneCheck(null,'',snap).block,!!snap.bossNight]);
+  const key=JSON.stringify([day,guard.held,snap.zoneTeam218,PCP.ugGoal(snap),!!PCP.stoneCheck(null,'',snap).block]);
   if(key!==cache.key){
     cache.roster=PCP.ugRoster(snap,day);
     cache.key=key;
@@ -2472,7 +2474,7 @@ J.run=(job,snap,ver,cache)=>{DL=0;partial176=false;
     if(theoMemo.has(tk))return JSON.parse(theoMemo.get(tk))}
   let jk=null,slot=null;if(job&&['ug','cur','boss','bossAlt','bossUps','bossCur','lv'].includes(job.k)){const frame=snapBaseIn(snap);
     if(frame!==frame211){frame211=frame;jobMemo.clear();memoChars211=0}
-    jk=jobInputs(job,snap,ver,roster,frameCache);slot=JSON.stringify([ver,job,job.k.startsWith('boss')||job.goal?.startsWith('boss:')?[!!snap.bossNight,weatherFor(job,snap)]:(job.k==='cur'||job.k==='ug'||job.goal?.startsWith('ug:'))?!!snap.bossNight:null]);const hit=jobMemo.get(slot);if(hit&&hit.key===jk)return JSON.parse(hit.value)}
+    jk=jobInputs(job,snap,ver,roster,frameCache);slot=JSON.stringify([ver,job,job.k.startsWith('boss')||job.goal?.startsWith('boss:')?[!!(C().bossUsesClockNight559?.(job.goal?.startsWith('boss:')?+job.goal.slice(5):+job.bid,!!(job.elite||job.rule?.elite))&&snap.bossNight),weatherFor(job,snap)]:null]);const hit=jobMemo.get(slot);if(hit&&hit.key===jk)return JSON.parse(hit.value)}
   // Do not retain a search that exhausted its work limit: the next request gets a fresh chance
   // to complete. Validate the whole daily plan even after an exact frame hit.
   const dk=dayKey211(snap,job,ver,roster);

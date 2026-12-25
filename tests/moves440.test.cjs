@@ -47,7 +47,8 @@ function check(spec){
 const wrong=setup(plain,['bolt-strike']);
 const r=check(wrong);
 assert.deepEqual(r.changes.map(x=>[x.i,x.key,x.enable]),[[0,'bolt-strike',true]]);
-assert(r.to>r.from+.5);
+// 0.6.33 rebalanced Primal Kyogre 73821 ([4.5,0.71] -> [3.9,0.64], grass 0.75x): 0.525 -> 0.916 (+39.1%).
+assert(r.to>r.from+.35);
 assert.deepEqual(check(wrong),r);
 const fixed=check(setup(mixed,['bolt-strike'],true));
 assert(fixed.changes.some(x=>x.key==='bolt-strike'&&x.enable));
