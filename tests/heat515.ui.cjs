@@ -2,7 +2,7 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const read=f=>fs.readFileSync(path.join(process.env.PCP_OFFICIAL440||process.env.PCP_OFFICIAL||'dist/official453',f),'utf8');
-async function setup(browser,width){
+async function setup(browser,width,probe){
  const errors=[];
  const dir=path.resolve(process.env.CHROME515||'chrome');
  const manifest=JSON.parse(fs.readFileSync(path.join(dir,'manifest.json'),'utf8'));
@@ -68,6 +68,11 @@ async function setup(browser,width){
    }else await page.addScriptTag({path:path.join(dir,f)});
  }
  if(origin!=='off')await page.waitForFunction(()=>window.__pcpFastSave?.(['stats'])?.stats);
+ if(probe){
+  try{await probe(page);assert.deepEqual(errors,[]);assert.deepEqual(await page.evaluate(()=>blocked),[])}
+  finally{await page.close()}
+  return;
+ }
  const cdp=browser.browserType().name()==='chromium'?await page.context().newCDPSession(page):null;
  if(cdp){
   await cdp.send('Performance.enable');
@@ -104,7 +109,8 @@ async function setup(browser,width){
  await page.close();
  return result;
 }
-(async()=>{
+module.exports=setup;
+if(require.main===module)(async()=>{
  const play=require(process.env.PCP_PLAYWRIGHT||'playwright');
  const browser=await play[process.env.ENGINE407||'chromium'].launch();
  try{await setup(browser,390)}finally{await browser.close()}

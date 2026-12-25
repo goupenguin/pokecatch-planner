@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "4.0.78",
-  "description": "刷新遇到 503 时安全重连，修复地下借宠、喂糖和游戏城文字，补充孵蛋提示、野闪建议和首领用时，减少挂机重算",
+  "version": "4.0.79",
+  "description": "游戏城和地下减少无效重算，首页可核对野闪、孵蛋、地下和 NPC 预报，修正借宠后预报与起始层提示",
   "permissions": [
     "alarms",
     "storage",
@@ -19,6 +19,7 @@
         "reminders.js",
         "core.js",
         "pichu.js",
+        "outcomes.js",
         "calc.js",
         "giant.js",
         "bloc.js",
@@ -30,6 +31,7 @@
         "view140.js",
         "farm150.js",
         "hud-style.js",
+        "render-mode.js",
         "idle416.js",
         "raid417.js",
         "push425.js",

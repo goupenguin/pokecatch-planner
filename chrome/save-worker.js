@@ -410,6 +410,34 @@ function bossChroma445(state,foe){
   const v=state.elite?.[state.adv?.zone?.id];
   return v?.cxf?v.cxf[foe]:v?.cx;
 }
+// The hatch counter guards this scan even when the party gains XP every tick.
+// No raw transaction IDs, accounts, exchange partners or errors in these rows.
+let hatchProof520=null;
+function outcomeProof520(S,owner){
+  if(!owner)return {};
+  const n=S.stats?.hatched;
+  if(!hatchProof520||hatchProof520.owner!==owner||hatchProof520.n!==n){
+    const rows=[];
+    if(Number.isSafeInteger(n)&&n>0&&Array.isArray(S.mons)){
+      for(const m of S.mons){
+        if(!m?.egg||m.ot||m.lent||!Number.isSafeInteger(m.ek)||m.ek<0||!Number.isInteger(m.id))continue;
+        rows.push({k:m.ek,id:m.id,value:!!m.shiny,boost:!!m.ebx,parent:m.esp?(+m.esp===2?2:1):0});
+      }
+      rows.sort((a,b)=>b.k-a.k);
+    }
+    hatchProof520={owner,n,rows:rows.slice(0,12)};
+  }
+  const out={};
+  if(hatchProof520.rows.length)out.hatched520=hatchProof520.rows;
+  if(Array.isArray(S.tradeLog)){
+    const orders=S.tradeLog.slice(-8).filter(o=>o&&typeof o.step==='string'&&
+      /^world-(?:done|fail|cap|none|withdraw|back)$/.test(o.step)&&o.tid!=null&&
+      Number.isInteger(o.id)&&o.id>0&&Number.isSafeInteger(o.at)&&o.at>0);
+    if(orders.length)out.orders520=orders.map(o=>({ref:PCP.inputHash(String(o.tid)),id:o.id,
+      shiny:!!o.shiny,step:o.step.slice(6),at:o.at}));
+  }
+  return out;
+}
 self.onmessage=async event=>{
   const m=event.data||{};
   // P-04: 轻量时间心跳（存档原串未变时只检查天气/树果整点变化，免传 411KB 与 structuredClone 整包快照）
@@ -539,8 +567,13 @@ self.onmessage=async event=>{
       }
     }
     if(D0.fl)pageSave.ugLend440=PCP.ugLendSave440(D0.fl);
+    Object.assign(pageSave,outcomeProof520(D0,PCP.ugOwner(snapshot)));
     if(D0.worldOuts?.length||D0.tradeOut?.world){
       const rows=pageSave.npc409=PCP.npcOrders409(D0,snapshot,self.__pcpSP);
+      for(const row of rows){
+        const id=row.key||D0.tradeOut?.id;
+        if(id!=null)row.ref520=PCP.inputHash(String(id));
+      }
       // Only the projected outcome is needed in planner/reminder snapshots.
       if(snapshot.trade107?.offers?.length){
         // Match each native order at most once, even for identical species

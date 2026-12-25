@@ -80,7 +80,7 @@ async function setup(browser,width){
  await page.locator('[data-cs-tab=slots]').tap();
  await fast.waitFor();assert.match((await values())[2],/25%.*2 枚/);
  assert.deepEqual(await page.evaluate(()=>window.blocked),[]);
- assert.deepEqual(errors,[]);await page.close();console.log('PASS labels, remount, recovery and tabs',width);
+ assert.deepEqual(errors,[]);await page.close();console.log('PASS labels, remount, recovery and tabs',width,browser.browserType().name());
 }
 (async()=>{const play=require(process.env.PCP_PLAYWRIGHT||'playwright');
  for(const engine of ['chromium','firefox']){
