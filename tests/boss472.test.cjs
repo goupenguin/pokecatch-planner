@@ -30,7 +30,7 @@ for(const [id,kind] of [[145,'legend'],[145,'elite'],[73831,'mega']]){
     calls.push([n,opt.trialSeed]);return real(...args);
   };
   const pick=(o=offers,b=base)=>C.friends472(id,own,o,sh,rule,b);
-  const x=pick();assert(x);assert(calls.length<=32);
+  const x=pick();assert(x);assert(calls.length<=32+Math.max(0,x.eligible-4));assert.equal(x.checked,x.eligible);
   assert(calls.filter(([n])=>n===512).every(([,s])=>s===x.seed));
   const roster=[...own,...offers],team=Array.from(x.team,u=>roster.find(m=>m.u===u));
   const sim=t=>old.bossWin(id,t,old.shinyCtx(snap),x.n,{trialSeed:x.seed}).win;

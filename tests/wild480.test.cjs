@@ -81,3 +81,47 @@ test('57 legacy uncertain results stay pending on display and sync, late matchin
  ctx.saveSnipeResults(s,event,start+10);ctx.saveSnipeResults(shot(8,null,[receipt]),event,start+20);ctx.saveSnipeResults(s,event,start+30);
  await ctx.wait();const log=ctx.data['pcpSnipeLog_'+P.ugOwner(s)];assert.equal(log.length,1);assert.equal(log[0].status,'caught');
 });
+
+test('505 only a single adjacent throw can settle a failed catch, direct conversions and closed capture are separate',()=>{
+ const W0={...W,key:require('../chrome/data/wild.json').key};
+ for(const [balls,caught,opts,status] of [[1,0,{},'escaped'],[0,1,{},'converted'],[1,1,{},'landed'],[0,0,{off:true},'disabled'],
+    [0,0,{},'pending'],[2,0,{},'pending'],[1,0,{after:9},'pending'],[1,0,{node:3},'pending'],[1,0,{late:1},'pending'],[1,0,{otherBattle:1},'pending']]){
+   const adv={capture:{on:!opts.off,shiny:true}};
+   const live=shot(8,battle(),[],{adv}),ctx=create();
+   const o={now:start,capture:{25:[45,0]}};
+   const first=P.wildLockQueueReconcile(q(),live,W0,null,o);
+   const held=first.queue.items[0];
+   assert.equal(held.seenThrows,200);assert.equal(held.seenCaught,100);
+   assert.equal(held.seenShakes,P.wildShakes505(P.mkRoll(W0.key,'','A'),7,45*.6/255));
+   const end=shot(opts.after||8,opts.otherBattle?battle(16,false):null,[],{adv:{...adv,node:opts.node||0}});
+   end.capture505.throws+=balls;end.capture505.caught+=caught;
+   if(opts.otherBattle)end.rst.battleWk=8;
+   const t=start+(opts.late?120001:5000);
+   const res=P.wildLockQueueReconcile(first.queue,end,W0,null,{...o,now:t});
+   assert.equal(res.settled[0]?.rec.outcome,status,JSON.stringify(opts));
+   const rows=ctx.snipeRows(end,res,t);
+   assert.equal(rows[0].status,status);
+   const html=ctx.snipeBook(end,rows);
+   if(status==='escaped'){assert.match(html,/未抓到/);assert.match(html,/已投 1 球/);assert.match(html,/10\.6%/)}
+   if(status==='converted')assert.match(html,/未投球，重复转糖/);
+   if(status==='disabled')assert.match(html,/捕捉关闭，未投球/);
+   if(status==='pending')assert.doesNotMatch(html,/已投 1 球/);
+   assert.equal(ctx.traceRows(rows)[0].status,status);
+ }
+});
+test('505 preflight rechecks the exact ordinal, berry expiry, account and capture switch without cancelling a manual target',()=>{
+ const W0={...W,key:require('../chrome/data/wild.json').key};
+ const R=P.mkRoll(W0.key,'','A'),capture={25:[120,0]};
+ let at=10;while(at<10000&&(P.huntCatch(R,25,at,1,120)||!P.huntCatch(R,25,at,1.5,120)))at++;
+ assert(at<10000);
+ const input={...lock,at,requireCatch505:true};
+ const s=shot(at,null,[],{buffs:{capture:{key:'golden-razz-berry',until:start+1}}});
+ const normalized=P.wildLockQueueNormalize([input],W0,s).items[0];
+ assert.equal(normalized.requireCatch505,true);
+ assert.equal(P.wildPreflight505(normalized,s,W0,null,capture,start),'');
+ assert.match(P.wildPreflight505(normalized,s,W0,null,capture,start+1),/挣脱/);
+ const rec=P.wildLockReconcile(normalized,s,W0,null,{now:start+10,capture,guide:{state:'switch',left:1}});
+ assert.equal(rec.action,'none');assert.equal(rec.unlock,false);assert.equal(rec.status,'drift_pause');
+ s.capture505.on=false;
+ assert.match(P.wildPreflight505(normalized,s,W0,null,capture,start),/已关/);
+});

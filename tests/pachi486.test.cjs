@@ -62,8 +62,8 @@ test('paid totals, free receipts, session reset and mixed records',()=>{
   const n={prizes:10700,mid:2,shiny:4,items:{'rare-candy':8},balls:250,paid:1250,mys:10};
   const sess={pachi:{balls:250,paid:1250,money:20000,mid:1,items:{'rare-candy':4,'exp-candy-s':20,'exp-candy-m':10}}};
   const a=slim({n,sess,shotN:250}),mixed=slim({n,sess,shotN:251});
-  assert.equal(a.casino.ledger.sales,24000);assert.equal(a.casino.ledger.candy,4);
-  assert.equal(env.rate217(a),176);assert.equal(env.rate217(mixed),250);
+  assert.equal(a.casino.ledger.sales,0);assert.equal(a.casino.ledger.candy,34);
+  assert.equal(env.rate217(a),80);assert.equal(env.rate217(mixed),250);
   assert.equal(f(a).observed,true);assert.equal(f(mixed).observed,false);assert.equal(f(a).observed,true);
   assert.equal(PCP.casinoAnalyze(mixed,{tab:'slots'}).slots.portfolio.net,null);
   assert.equal(mixed.casino.ledger.paid,1250);

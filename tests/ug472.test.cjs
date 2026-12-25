@@ -68,6 +68,12 @@ try{
   mode=1;
   assert.equal(run({offers:[{...offer,bonus:0}]}).none,1);
   assert.equal(run().borrow440.after.value,23);
+  const current=[offer.u,'b','d'],held={current,offers:[{...offer,selected:true}]};
+  const tied=run(held).borrow440;
+  assert.equal(tied.retained,true);assert.deepEqual(tied.team,current);
+  assert.equal(tied.after.value,23);
+  for(const [edit,job] of [[{current},{}],[held,{locked:['d']}],[{...held,current:[offer.u,'d','d']},{}]])
+    assert.equal(run(edit,job).unverified507,true);
   assert.equal(run({},{},{...s,ugGoal:'depth'}).none,1);
 }finally{PCC.ugDepth=depth;PCC.ugDepthFast=fast;PCC.ugLootEV=loot}
 console.log('PASS ug472 joint teams, reward replay, bonus, locks, legal fallback, legacy picker');

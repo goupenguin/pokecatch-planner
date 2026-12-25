@@ -17,7 +17,7 @@ const code=fs.readFileSync('tests/feed440.ui.cjs','utf8')
         window.addEventListener('pcp-save-ready',()=>work460('ready'));
       });
       let content=fs.readFileSync(path.join(dir,f),'utf8');
-      for(const name of ['paint185','getPlan','familyDex34','renderTeamEta','publishSnapshot','profileSnapshot185','readLiveStock','offerSave','target440']){
+      for(const name of ['paint185',...(process.env.FEED460?['getPlan','readLiveStock']:['doses503','read503']),'familyDex34','renderTeamEta','publishSnapshot','profileSnapshot185','offerSave','target440']){
         const rx=new RegExp('function '+name+'\\([^{}]*\\)\\s*\\{');
         assert(rx.test(content),name);content=content.replace(rx,'$&work460("'+name+'");');
       }
@@ -37,7 +37,12 @@ const code=fs.readFileSync('tests/feed440.ui.cjs','utf8')
   console.log(JSON.stringify(stats));
   const data=await state();
   assert.deepEqual([data[0],data[1],data[3]],[84,566,0]);
-  assert.match(data[2],/已满级/);
+  if(process.env.FEED460)assert.match(data[2],/已满级/);
+  else {
+    assert.equal(data[2],'红线 89 级');
+    assert.deepEqual([stats.plan,stats.candidates,stats.doses503||0,stats.read503||0],[0,0,0,0]);
+    assert.equal(await page.locator('.mon-modal').evaluate(el=>el.style.getPropertyValue('--pcp-feed-height')),'');
+  }
   assert.deepEqual(errors,[]);
   if(!process.env.FEED460)assert(stats.paint185<=5,'full recipe repeated during one hold');
   return;`);

@@ -29,11 +29,11 @@ function rank(p={},rows=maps){
   const numbers=Object.fromEntries(Object.keys(fields).map(k=>[k,Number(p[k]||0)]));
   if(Object.values(numbers).some(v=>!Number.isFinite(v)||v<0||v>1e10))return {err:'请填写非负的实际数量。'};
   const {spent,back,s,m,xl,big,rare,sale}=numbers;
-  const net=spent-back-(sale+300*s+1800*m)*odds;
+  const net=spent-back-sale*odds;
   if(!spent&&Object.values(numbers).some(Boolean)||spent&&net<=0)return {err:'样本未形成净消耗，请扩大样本再计算。'};
   const list=rows.map(row=>{
     const money=row.cash+row.sales,coins=money*odds,cycles=spent?coins/net:0;
-    const candy=(row.xl+xl*cycles)*202500+(row.big+big*cycles)*810000;
+    const candy=(row.xl+xl*cycles)*202500+(row.big+big*cycles)*810000+(810*s+12150*m)*cycles;
     const direct=row.rare?row.rare*3600/(row.trials*row.sec):0;
     const hourly=direct+cycles*rare,ready=(row.xp+candy)/need;
     const finish=hourly/count,full=spent?Math.min(ready,finish):null;
@@ -347,7 +347,7 @@ function smartHtml163(d,p,s,now){
       '<details data-fold="rare164"><summary>可用车头与地图收益</summary>'+
       d.leads[0].map((r,i)=>'<p>'+(i+1)+'　'+r.name+' · '+yieldText(r)+'</p>').join('')+
       top.slice(1).map(r=>'<p>'+r.map+' · '+r.name+'<br>'+yieldText(r)+'</p>').join('')+
-      '<p>主线的一次性糖不计入循环。保留两种大经验糖，卖掉小糖、非保护树果和进化道具，仅卖本轮净增；星桃果及靛莓果保留。保留初始现金和币。需前台在线，手动接管后本轮停止复投。官方可能清档或封禁。</p>'+
+      '<p>主线的一次性糖不计入循环。保留所有糖果，仅出售本轮净增且未受保护的树果和进化道具；星桃果及靛莓果保留。保留初始现金和币。需前台在线，手动接管后本轮停止复投。官方可能清档或封禁。</p>'+
       '<p>通关卡洛斯后糖果工厂每天可打两次。10、20、30 层各 5 颗，随后每 20 层再给 5 颗。129 到 130 层每趟多 5 颗。</p></details></div>';
   }
   const rows=d.minutes<d.period?[d.a,d.b]:[d.a];
@@ -365,7 +365,7 @@ function smartHtml163(d,p,s,now){
     '<small>按整分钟选段 · '+(loss165(p)?'每次切换扣 '+loss165(p)+' 秒':'未扣切换耗时')+
     (d.measured&&d.minutes<d.period&&d.singleScore?' · 比最佳单图省 '+((1-d.singleScore/d.score)*100).toFixed(2)+'% 时间':'')+'</small>'+
     '<details data-fold="why162"><summary>为什么选这里</summary><p>从有稳定模拟记录、可与乘客组队的五阶 100 级成员中选择。比较单图和所有两段组合的最优整分钟。分时每轮计两次切换。乘客到线按收藏、潜力 70% 和培养 30% 递补。模拟用满级异色车头，普通车头、口味差异和换队时间会影响实收。</p>'+
-    '<p>每阶练到 '+d.goal.lines.join('、')+' 级。保留两种大经验糖和神奇糖，卖小糖与杂物，按老虎机和推币复投估算，不操作背包或游戏城。</p>'+
+    '<p>每阶练到 '+d.goal.lines.join('、')+' 级。保留所有糖果，出售可卖的树果和进化道具，按老虎机和推币复投估算，不操作背包或游戏城。</p>'+
     '<p>同一时段保留当前推荐，遇到占用或切换昼夜时重选。先处理预约、刷石和团战。</p></details></div>';
 }
 
@@ -467,7 +467,7 @@ function preview162(s,p,now,period=60){
     '<small>'+(mismatch?'首位与推荐不完全一致，实际速度可能不同。':'首位与推荐一致。')+'保留首位，不自动更换车头。</small>'+
     '<details data-fold="why162"><summary>为什么选这里</summary><p>'+why+' '+(split?'按本轮整分钟比较，每次切换扣 '+loss165(p)+' 秒。':'')+'</p>'+
     '<p>一至五阶分别练到 '+goal.lines.join('、')+' 级，再用神奇糖果补到 100 级。合计约 '+(goal.need/1e8).toFixed(2)+' 亿经验和 '+goal.count+' 颗神奇糖果。</p>'+
-    '<p>小糖、树果和可卖进化道具换钱，连同现金按老虎机的平均收益估算游戏币。推币返币和卖款继续投入，保留两种大经验糖和神奇糖果。这里只估算，不操作游戏城或背包。</p>'+
+    '<p>可卖的树果和进化道具换钱，连同现金按老虎机的平均收益估算游戏币。推币返币和卖款继续投入，保留所有糖果。这里只估算，不操作游戏城或背包。</p>'+
     (compare.length?'<b>每小时对照</b>'+compare.map(r=>'<p>'+r.map+' · '+r.name+'<br>'+unit(r)+'</p>').join(''):'')+
     '<small>第 17 章固定，第 18 章按游戏日轮换。按设备昼夜重选，早晨按白天估计。晴天、满级五阶异色车头、六区相连的模拟值，未扣切图和投币耗时。</small></details></div>';
 }
@@ -495,7 +495,7 @@ function results(p,unlocked,all=true,short=false){
       '<p>糖够先练经验　'+text(pick)+'<br>只缺神奇糖果，优先攒币　'+text(highest)+'</p>'+
       '<p>两边都缺，按一小时平衡分配<br>'+split+'<br>经验与币至少各保留单项最高值的 '+(plan.score*100).toFixed(1)+'%。有样本后按实际短板重排。</p>';
   }
-  if(spent)msg+='<p>每千初始币复投后约有 '+wan(((+p.xl||0)*202500 + (+p.big||0)*810000)*1000/net)+'经验、'+fmt((+p.rare||0)*1000/net)+' 颗神奇糖。'+(spent<1000?'样本不足千币，小差距不宜据此换图。':'')+'</p>';
+  if(spent)msg+='<p>每千初始币复投后约有 '+wan(((+p.s||0)*810 + (+p.m||0)*12150 + (+p.xl||0)*202500 + (+p.big||0)*810000)*1000/net)+'经验、'+fmt((+p.rare||0)*1000/net)+' 颗神奇糖。'+(spent<1000?'样本不足千币，小差距不宜据此换图。':'')+'</p>';
   if(today)msg+='<p>卡洛斯第 18 章 · '+day+' 好友狩猎区轮到 <b>'+types[today.type]+'系</b>。'+(h===12?'白天':'夜间')+'参考 '+today.name+'。第 17 章阵容固定。</p>'+
     (all?'<details><summary>查看 18 属性轮换与车头</summary>'+daily.filter(r=>r.h===h).map(r=>'<p>'+(today===r?'今天 · ':'')+types[r.type]+'系　'+r.name+'<br>战斗 '+wan(r.xp)+' · '+Math.round((r.cash+r.sales)*odds)+' 币/时</p>').join('')+'</details>':'');
   return msg+'<h4>'+(measured?'按单图练满速度':'按经验速度')+' · '+(h===12?'白天':'夜间')+'每小时</h4>'+
@@ -515,7 +515,7 @@ function form164(root){
     '<label>五阶喂糖 <select data-earn="level"><option value="77">77 级</option><option value="80" '+(+p.level===80?'selected':'')+'>80 级</option></select></label>'+
     (current?'<p>暂停冒险并等存档更新。记下起点后只玩推币机，等掉落结算后再回这里结束。期间不要买卖、领奖、喂糖或用其他机器。</p><button type="button" data-record="start">记下起点</button> <button type="button" data-record="finish">结束并套用</button><p data-status role="status">'+(get(owner+'.start').owner?'有待结算的记录。':'')+'</p>':'')+
     '<label>每次切图和换队合计秒数 <input type="number" min="0" max="3600" step="any" data-earn="switchSec" style="width:75px" value="'+loss165(p)+'"></label><p>分时每轮扣两次切换，填 0 暂不扣。下次启动生效。</p>'+
-    '<p>手填时，投币包括返币再次投入。卖价不含 S、M 糖，它们按每颗 300、1800 自动折算。返币和卖款循环复投，只计算，不操作背包。</p>'+
+    '<p>手填时，投币包括返币再次投入。卖价不含糖果，S、M 糖均计入可用经验。返币和卖款循环复投，只计算，不操作背包。</p>'+
     Object.entries(fields).map(([k,v])=>'<label style="display:flex;align-items:center;justify-content:space-between;margin:5px 0">'+v+'<input type="number" min="0" inputmode="decimal" style="width:86px" data-earn="'+k+'" value="'+(Number(p[k])||'')+'"></label>').join(''));
 }
 function values164(root){
