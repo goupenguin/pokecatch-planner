@@ -711,7 +711,9 @@ function saveResult(m){
       }
       // Firefox worker replies can be Xray wrappers. Build local objects before
       // patching. A write into the reply would throw after clearing the watchdog.
-      const mons=[...saveSnapshot.mons];
+      // Only a nonempty patch writes rows. All other snapshot fields (including
+      // receipts) are fresh even when the acknowledged roster is unchanged.
+      const mons=m.delta.changes.length?[...saveSnapshot.mons]:saveSnapshot.mons;
       for(const [index,member] of m.delta.changes)mons[index]=member;
       m={...m,snapshot:{...m.snapshot,mons}};
       if(nightStats)nightStats.delta=(nightStats.delta||0)+1;

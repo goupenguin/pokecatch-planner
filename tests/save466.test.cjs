@@ -1,11 +1,12 @@
 'use strict';
 const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
-const read=name=>require('node:child_process').execFileSync('git',['show','6dffb9f:chrome/'+name],{encoding:'utf8',maxBuffer:8000000});
-const base=read('save-worker.js'),core=read('core.js');
+const read=(rev,name)=>require('node:child_process').execFileSync('git',['show',rev+':chrome/'+name],{encoding:'utf8',maxBuffer:8000000});
+// Keep the original performance comparison and separately check the current
+// wire format, including Mega defaults and the newer calculation exclusions.
 function patched(){return fs.readFileSync('chrome/save-worker.js','utf8')}
 let now=1800000000000;
 const W={key:[1,2,3,4],shinyRate:.125,ch:[{i:1,reg:'kanto',routes:[{nm:'A',indoor:true}]}]};
-function worker(src){
+function worker(src,core){
   let reply;
   const counts={rows:0,dex:0,dict:0};
   const ctx=vm.createContext({console,counts,clock:()=>now,postMessage:x=>reply=structuredClone(x),
@@ -26,8 +27,9 @@ function worker(src){
   const handler=ctx.__pcpCreateSaveProcessor(ctx);
   return {counts,buff:()=>ctx.PCP.getWildBuff(),async run(data){reply=null;await handler({data});assert.ok(reply);return reply}};
 }
-(async()=>{
-  const a=worker(base),b=worker(patched());
+async function pair(revision,candidate,legacy){
+  const core=read(revision,'core.js');
+  const a=worker(read(revision,'save-worker.js'),core),b=worker(candidate,legacy?core:fs.readFileSync('chrome/core.js','utf8'));
   const s={fmt:2,trainer:{id:42,since:100},team:['uid0'],stats:{battles:100},adv:{chapter:1,nodes:[]},
     mz:{r:['kanto','johto'],w:['place'],dx:1,m:Array.from({length:2400},(_,i)=>['uid'+i,i+1,30,0,0,0,null,{shiny:i===55}])},
     dex:Object.fromEntries(Array.from({length:900},(_,i)=>[i+1,[1,0,1,i===55]])),
@@ -44,7 +46,11 @@ function worker(src){
   for(const w of [a,b])for(const k in w.counts)w.counts[k]=0;
   for(let i=0;i<20;i++){now+=1000;const x=await step();assert.deepEqual(x.delta.changes,[]);assert.equal(x.wild.n0,s.stats.battles)}
   console.log('20 saves',a.counts,b.counts);
-  for(const k in a.counts)assert.ok(a.counts[k]>0&&b.counts[k]===0,k);
+  for(const k in a.counts){
+    if(legacy)assert.ok(a.counts[k]>0,k);
+    else assert.equal(a.counts[k],0,k);
+    assert.equal(b.counts[k],0,k);
+  }
   s.mz.m[0][3]++;assert.equal((await step()).delta.changes.length,1);
   s.pension.mons[0].candy++;assert.ok((await step()).delta.changes.length);
   s.under.slots[0].mons[0].shiny=true;assert.ok((await step()).delta.changes.length);
@@ -60,5 +66,9 @@ function worker(src){
   s.trainer.id++;assert.ok((await step()).snapshot.mons);
   await step({ack123:-1});const lock=await step({lockOnly:true});await step({lockOnly:true,lockAck:lock.id});
   await step();await step({raw:'{'});await step();
-  console.log('parity',id);
+  console.log('parity',revision,id);
+}
+(async()=>{
+  await pair('6dffb9f',read('dbbb765','save-worker.js'),true);
+  await pair('e55029c',patched(),false);
 })().catch(e=>{console.error(e.stack.slice(0,1200));process.exitCode=1});
