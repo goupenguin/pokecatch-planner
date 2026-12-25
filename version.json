@@ -1,11 +1,10 @@
 {
-  "version": "4.0.76",
-  "summary": "地下按领取顺序预演化石与晶洞，按队核对召回和石板",
-  "sha256": "2fcc6219170e9be70dd3d68a3434c6b2250b3fca3bba272abb36d6eda643ca0b",
-  "firefoxSha256": "e024a04ee0c5d8a6a05cb03cbacfd56bb66cc295cb525d3851e8660420ea9a47",
-  "userscriptSha256": "3c3848a83da86e190d485f84570d05f2eb8955aa9031530e66c72e5868ad2517",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/96e4f76f7b46d1acb79a3d995589de5c7dc6bcc0/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/96e4f76f7b46d1acb79a3d995589de5c7dc6bcc0/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/96e4f76f7b46d1acb79a3d995589de5c7dc6bcc0/pcplanner.user.js",
-  "revision": "96e4f76f7b46d1acb79a3d995589de5c7dc6bcc0"
+  "version": "4.0.77",
+  "summary": "好友全卡合排与换队复核，野闪捕获筛选、普通开图、喂糖升阶和一键补车头",
+  "sha256": "f9a0c48d0bd497522d2db98b35f3277c076d68b0bfb85218614bf9e701c45dc0",
+  "firefoxSha256": "27f1744cca75edbbfb0cb3ce8b0e2f137cf946f978d365006fad267727c2441d",
+  "userscriptSha256": "c17e969f383bd45f994f4244a3f50d766f751d3b64e5f1c61b77700bee3219e2",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
