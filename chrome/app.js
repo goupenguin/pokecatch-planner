@@ -1048,7 +1048,7 @@ function dashboard7(){
   const cur=p?.initial?(active&&p.stats||PCP.sessionStats(SNAP)):null;
   const launch=connected?`<div class="pilotLaunch105">
     ${!active&&c.earnMode!=='rare'?'<details data-fold="rare169"><summary>神奇糖果挂机 · 卖出新增道具 → 摇老虎机 → 打弹珠</summary><p>回到冒险页挂机，约半小时后首次检查。只卖符合条件的新增物品，按游戏城预算使用新增资金。自动操作有清档或封号风险。</p><button data-pilot7="rare169">开启神奇糖果挂机 · 8 小时</button></details>':''}
-    <button data-pilot7="train162">${c.earnMode==='rare'?'神奇糖果挂机':(c.earnMode||'smart')==='smart'?'一键智能挂机':'连续练级'} · 8 小时<small>${c.earnMode==='rare'?'自动换队 · 卖新增树果、进化道具和小糖 · 用新增收入摇老虎机，再打弹珠，可能封号':(c.earnMode||'smart')==='smart'?'自动换车头和乘客 · 不新增狙击':'保留首位 · 不新增狙击'}</small></button>
+    <button data-pilot7="train162">${c.earnMode==='rare'?'神奇糖果挂机':(c.earnMode||'smart')==='smart'?'一键智能挂机':'连续练级'} · 8 小时<small>${c.earnMode==='rare'?'自动换队 · 保留所有糖果，仅卖可售新增树果和进化道具 · 用新增收入摇老虎机，再打弹珠，可能封号':(c.earnMode||'smart')==='smart'?'自动换车头和乘客 · 不新增狙击':'保留首位 · 不新增狙击'}</small></button>
     ${c.earnMode&&c.earnMode!=='smart'?'<button data-pilot7="smart163">一键智能挂机 · 8 小时<small>自动选图，替换车头和乘客</small></button>':''}
     <button data-pilot7="auto">自主轮班 · 24 小时<small>智能切换 · ${c.slotIdle164!==true?'不转老虎机':'空闲转老虎机 · 按游戏城预算'}</small></button>
     <button data-pilot7="night">睡前值守 · 8 小时<small>巨人洞窟挂机，优先狙击，间歇补 Mega 石 · 最多用果 3 次</small></button></div>`:'<small>在游戏中打开规划器即可启动</small>';
@@ -4266,7 +4266,7 @@ document.addEventListener('click',event=>{
 });
 // scripts/giant-carry.cjs, precomputed to keep the phone idle.
 // form, per-passenger XP/h without and with Pomeg, clears without and with.
-const carryResults=[[64602,7404685,7374604,160,160,33,84,132,336,0,0,122,307],[72571,7303336,7297915,159,158,34,83,136,332,0,0,131,316],[643,7242445,7247600,160,160,33,84,132,336,0,0,120,306],[72141,7217152,7161779,159,155,32,83,128,332,0,0,124,325],[71271,7216746,7215099,159,157,31,82,124,328,0,0,115,310],[409,7182531,7204221,157,157,33,82,132,328,0,0,121,309],[484,7153752,7114197,159,159,33,84,132,336,0,0,120,308],[483,7146618,7097843,160,160,33,83,132,332,0,0,124,306],[74451,7144879,7127493,159,156,32,83,128,332,0,0,117,307],[64601,7097750,7097696,160,159,34,83,136,332,0,0,122,309],[70062,7091740,7080154,158,157,33,82,132,328,0,0,127,308],[384,7057020,7064300,155,157,32,82,128,328,0,0,125,301],[717,6997931,7016845,158,158,31,82,124,328,0,0,116,307],[146,6941355,6919918,158,158,31,79,124,316,0,0,129,306],[250,6931299,6962635,160,160,32,82,128,328,0,0,119,311],[71421,6918997,6917536,159,159,31,80,124,320,0,0,114,298],[72001,6838198,6767978,132,123,32,82,128,328,0,0,118,292],[500,6817265,6749806,159,156,34,85,136,339,0,0,129,332],[644,6804979,6853011,159,160,32,81,128,324,0,0,121,319],[73731,6773433,6815824,149,150,32,81,128,324,0,0,123,311],[720,6771905,6759410,149,149,31,81,124,324,0,0,120,306],[639,6722502,6702057,158,155,33,84,131,333,0,0,122,325],[373,6597437,6587943,153,152,32,80,128,320,0,0,130,316]];
+const carryResults=window.PCGIANT.carryResults;
 let carryFruit=false;
 document.addEventListener('click',e=>{
   const b=e.target.closest?.('[data-carry-fruit]');
@@ -5607,7 +5607,7 @@ function huntMarkup(){
     <div class="hunt-actions">
     <button id="hunt-act" type="button" ${queued||running||block?'disabled':''}>${queued||running?'已在队列':unlock?'排队解锁':'加入队列'}</button></div>
     ${choices?'<div class="wild-tabs">'+choices+'</div>':''}
-    <small>${choices?'点指定期数只尝试一次。':''}${pref.autoPriority441?'同一期有更稀有的候选时，自动选择。':'优先完成预约。'}等天气、用背包树果，抓到后继续。</small>
+    <small>${choices?'点指定期数只尝试一次。':''}${pref.autoPriority441?'只调整自动补闪，手动预约始终保留。':'优先完成预约。'}等天气、用背包树果，抓到后继续。</small>
     ${running?'':'<div class="rules105">'+info+'</div>'}
     ${cards}
     ${!running&&id===442?'<div>灵魂 '+Number(SNAP.items?.soul||0)+'/108 · 缺少 '+([92,93,94,200,429,302,353,354,355,356,477,292,425,426,478,479].filter(x=>!(SNAP.dexCaught||[]).includes(x)&&!(SNAP.dexLost||[]).includes(x)).map(x=>esc(nm(x))).join('、')||'无')+'</div>':''}
@@ -5643,7 +5643,7 @@ document.addEventListener('click',e=>{
     const autoPriority441=priority.dataset.huntPriority==='auto';
     if(!!PCP.autoPref(WQUEUE,SNAP).autoPriority441===autoPriority441)return;
     const next=PCP.setAutoPref(WQUEUE,SNAP,autoPriority441?{autoPriority441,off:false}:{autoPriority441});
-    commitWildLockQueue(PCP.syncAuto(next,SNAP,D.wild),{toast:autoPriority441?'已开启自动补闪，同一期自动选稀有目标':'已改为优先执行预约'});
+    commitWildLockQueue(PCP.syncAuto(next,SNAP,D.wild),{toast:autoPriority441?'自动补闪优先稀有目标，手动预约不变':'已改为优先执行预约'});
     render();return;
   }
   if(e.target.closest?.('[data-auto-hunt],[data-restore-hunt]')){
@@ -7049,10 +7049,7 @@ document.addEventListener('toggle',e=>{
   const el=e.target;
   if(el.dataset?.fold!=='ug-pool301'||!el.open||!SNAP)return;
   const host=el.querySelector('[data-ug302]');
-  if(host){
-    const html=ugBody302(SNAP);
-    if(host._ugHTML!==html){host.innerHTML=html;host._ugHTML=html}
-  }
+  refreshUg503(host,SNAP);
 },true);
 document.addEventListener('click',e=>{
   const btn=e.target.closest?.('[data-ug-member],[data-ug-target]');
@@ -7065,7 +7062,7 @@ document.addEventListener('click',e=>{
   pane.innerHTML='<button type="button" style="float:right">返回名单</button><h3>'+esc((m?m.s?'✨ ':'普通 ':'目标 · 闪光 ')+nm(id))+'</h3>';
   pane.querySelector('h3').insertAdjacentHTML('afterbegin',sprImg(id,m?m.s:true,'face302'));
   pane.firstChild.onclick=()=>pane.close();
-  pane.onclose=()=>{pane.remove();if(SNAP===s&&btn.isConnected){const host=btn.closest('[data-ug302]');if(host&&ugRanks302?.stamp!==ugStamp302(s,PCP.ugDate())){host.innerHTML=ugBody302(s);host._ugHTML=ugRanks302.html}}};
+  pane.onclose=()=>{pane.remove();if(SNAP===s&&btn.isConnected){const host=btn.closest('[data-ug302]');if(host&&ugRanks302?.stamp!==ugStamp302(s,PCP.ugDate())){refreshUg503(host,s)}}};
   if(m){
     pane.insertAdjacentHTML('beforeend','<p>'+m.l+' 级 · '+m.r+' 阶</p><details open></details>');
     moveNames??=new Map(D.moves.mv.map(m=>[m[0],m[6]]));
@@ -8511,6 +8508,77 @@ function patchHome212(main,html){
   painted212=next;MAINHTML=html;
   return true;
 }
+// Keep an open list on screen while the surrounding page updates. Lazy content
+// is committed in the same task, so an empty fold never reaches a paint.
+function refreshUg503(host,s){
+  if(!host||!s)return;
+  const html=ugBody302(s);
+  if(host._ugHTML===html)return;
+  const key=d=>d.dataset.fold?.replace(/ · \d+(?: 只)?$/,'');
+  const open=new Map([...host.querySelectorAll('details[data-fold]')].map(d=>[key(d),d.open]));
+  const t=document.createElement('template');t.innerHTML=html;
+  for(const d of t.content.querySelectorAll('details[data-fold]'))if(open.has(key(d)))d.open=open.get(key(d));
+  keepImages503(host,t.content);
+  host.replaceChildren(t.content);host._ugHTML=html;
+}
+function keepImages503(host,fresh){
+  const images=new Map();
+  for(const img of host.querySelectorAll('img[src]')){
+    const key=img.getAttribute('src');
+    if(!images.has(key))images.set(key,[]);
+    images.get(key).push(img);
+  }
+  if(!images.size)return;
+  for(const img of fresh.querySelectorAll('img[src]')){
+    const list=images.get(img.getAttribute('src'));
+    const old=list?.pop();
+    if(old&&old.isEqualNode(img))img.replaceWith(old);
+  }
+}
+function paintPage503(main,html,sameContext){
+  if(!sameContext||!MAINHTML||!main.firstChild){main.innerHTML=html;return}
+  // Templates don't start a second wave of image loads during comparison.
+  const t=document.createElement('template');t.innerHTML=html;
+  const oldList=main.querySelector('[data-fold="ug-pool301"]');
+  const next=t.content.querySelector('[data-fold="ug-pool301"]');
+  let retained=null;
+  if(next&&oldList){
+    const host=oldList.querySelector('[data-ug302]');
+    if(host){
+      const before=oldList.querySelector('summary'),after=next.querySelector('summary');
+      if(before&&after&&!before.isEqualNode(after))before.replaceWith(after);
+      if(oldList.open)refreshUg503(host,SNAP);
+      retained=oldList;
+    }
+  }
+  // Keep identical nodes attached, including native focus and open state.
+  // Rebuild changed cards with their actual new data and normal event wiring.
+  const keyed=new Map(),taken=new Set(),children=[...main.childNodes];
+  const identity=n=>n?.nodeType===1?(n.id?'#'+n.id:n.dataset?.fold?'fold:'+n.dataset.fold:''):'';
+  for(const n of children){
+    const key=identity(n);
+    if(key)keyed.set(key,keyed.has(key)?null:n);
+  }
+  let cursor=main.firstChild;
+  for(const fresh of [...t.content.childNodes]){
+    const k=identity(fresh);
+    const old=k?keyed.get(k):!identity(cursor)?cursor:null;
+    let node=fresh;
+    if(fresh===next&&retained)node=retained;
+    else if(old&&!taken.has(old)){
+      if(old.tagName==='DETAILS'&&fresh.tagName==='DETAILS'&&k&&fresh.dataset.fold!=='daily86')fresh.open=old.open;
+      if(old.isEqualNode(fresh))node=old;
+      else if(old.nodeType===1&&fresh.nodeType===1&&old.tagName===fresh.tagName)keepImages503(old,fresh);
+    }
+    if(old&&!taken.has(old)){
+      taken.add(old);
+      if(old!==node&&old===cursor){cursor=old.nextSibling;old.replaceWith(node);continue}
+    }
+    if(node!==cursor)main.insertBefore(node,cursor);
+    cursor=node.nextSibling;
+  }
+  while(cursor){const after=cursor.nextSibling;cursor.remove();cursor=after}
+}
 function paintMain(html,same,sy){
   const main=$('#main');
   if(same&&TAB==='home'&&patchHome212(main,html))return;
@@ -8530,7 +8598,7 @@ function paintMain(html,same,sy){
   const prevDailyKey=prevDaily?.dataset.dailyKey||'',prevDailyOpen=prevDaily?prevDaily.open:undefined;
   const raidOutput=keepRaid&&panel417?.output;
   const raidActions=raidOutput&&main.querySelector('#actions440');
-  main.dataset.page=TAB;main.innerHTML=html;
+  main.dataset.page=TAB;paintPage503(main,html,sameContext);
   const nextDaily=TAB==='raids'?main.querySelector('#dailydet'):null;
   if(nextDaily&&prevDailyKey&&nextDaily.dataset.dailyKey===prevDailyKey){
     nextDaily.open=prevDailyOpen;
@@ -8712,7 +8780,7 @@ function pageAdvice105(){
     if(ready.length)advise105('先领取 '+ready.length+' 枚蛋','空出孵化槽后再配下一组。');
   }else if(TAB==='wild'){
     const x=PCDecisions.nextWild(SNAP,WQUEUE,WLOCK).first;
-    if(PCP.autoPref(WQUEUE,SNAP).autoPriority441)advise105('全自动优先','临近闪光时自动选稀有目标，可手动保留原预约。');
+    if(PCP.autoPref(WQUEUE,SNAP).autoPriority441)advise105('全自动优先','只调整自动补闪。手动预约只允许同种换线。');
     else if(x)advise105('先守 '+wildName(x.formId||x.id),'保留预约目标，条件变化时复核路线。');
     else advise105('先预约稀有形态或家族首闪','有可用期数时，按你排好的顺序执行。');
   }else if(TAB==='bloc'){
@@ -8766,7 +8834,7 @@ function trainingPage140(){
   });
   investView140.mount($('#main'),TAB,SNAP,CFST.day,CFST.plan,null,null,TWST.idle);
 }
-function render(){stopBlocAuto();if(TAB!=='raids'&&panel417)end417();if(press225&&TAB==='story'){defer225=true;return}if(TAB!=='tower'||document.hidden)clear184();if(investView140&&(!['candy','bloc','tower'].includes(TAB)||document.hidden))investView140.stop();if(TAB!=='ug'||document.hidden||!ugDemand89)stopCompare108();syncScope89();if(TAB!=='league'||document.hidden)stop89();if(job7&&(document.hidden||job7.tab!==TAB))stop7();if(skillJob&&(document.hidden||skillJob.tab!==TAB))stopSkill();if(TAB!=='candy')stop313();if(replayJob&&replayJob.tab!==TAB)stopReplay();if(document.hidden){HIDDENDIRTY=true;return}if(TAB!=='tower')stopTowerTrial();if(TAB!=='giant'&&giantJob?.worker){giantJob.worker.terminate();giantJob=null}RT0=performance.now();try{if(SNAP)C.ensureTiers(SNAP)}catch(e){}try{const PK={bosses:['bossUps','bossAlt','boss','bossCur'],raids:['bossUps','bossAlt','boss','bossCur'],ug:['ugday','ug','cur'],lv:['ugult','lv','ug'],story:['story']}[TAB];if(PK&&window.PCP_CACHE&&PCP_CACHE.prioritizeKind)PCP_CACHE.prioritizeKind(PK)}catch(e){}document.title="Poke'Catch 规划器";try{let ck=document.getElementById('pcpclock');const b=document.querySelector('header .brand');if(!ck&&b){ck=document.createElement('span');ck.id='pcpclock';b.appendChild(ck);const tk=()=>{if(document.body.classList.contains('embedded-card'))return;const time=PCR.HM(Date.now());if(ck.textContent!==time)ck.textContent=time};tk();pcpEvery(tk,10000)}}catch(e){}const sy=window.scrollY,same=LASTTAB===TAB;const prevTab=LASTTAB;if(!same&&TAB==='wild'&&huntByPeriod)defaultWild105();if(!same&&prevTab==='wild')defaultWild105();LASTTAB=TAB;if(!same)pcpWakePage();if(!fullRun&&!same&&prevTab!==null&&window.PCP_CACHE&&(PCP_CACHE.busy||PCP_CACHE.pendingArgs))(PCP_CACHE.cancel||PCP_CACHE.stop)();if(!same)scheduleVisible(true);if(!SNAP){MAINHTML=null;$('#main').innerHTML=`${TAB==='home'?releaseCard()+newsCard():''}<section class="card"><h3>还没有存档数据</h3><p>${window.PCP_HOWTO||'等待游戏页自动同步存档。'}</p></section>`;return}
+function render(){stopBlocAuto();if(TAB!=='raids'&&panel417)end417();if(press225&&TAB==='story'){defer225=true;return}if(TAB!=='tower'||document.hidden)clear184();if(investView140&&(!['candy','bloc','tower'].includes(TAB)||document.hidden))investView140.stop();if(TAB!=='ug'||document.hidden||!ugDemand89)stopCompare108();syncScope89();if(TAB!=='league'||document.hidden)stop89();if(job7&&(document.hidden||job7.tab!==TAB))stop7();if(skillJob&&(document.hidden||skillJob.tab!==TAB))stopSkill();if(TAB!=='candy')stop313();if(replayJob&&replayJob.tab!==TAB)stopReplay();if(document.hidden){HIDDENDIRTY=true;return}if(TAB!=='tower')stopTowerTrial();if(TAB!=='giant'&&giantJob?.worker){giantJob.worker.terminate();giantJob=null}RT0=performance.now();try{if(SNAP)C.ensureTiers(SNAP)}catch(e){}try{const PK={bosses:['bossUps','bossAlt','boss','bossCur'],raids:['bossUps','bossAlt','boss','bossCur'],ug:['ugday','ug','cur'],lv:['ugult','lv','ug'],story:['story']}[TAB];if(PK&&window.PCP_CACHE&&PCP_CACHE.prioritizeKind)PCP_CACHE.prioritizeKind(PK)}catch(e){}document.title="Poke'Catch 规划器";try{let ck=document.getElementById('pcpclock');const b=document.querySelector('header .brand');if(!ck&&b){ck=document.createElement('span');ck.id='pcpclock';b.appendChild(ck);const tk=()=>{if(document.body.classList.contains('embedded-card'))return;const time=PCR.HM(Date.now());if(ck.textContent!==time)ck.textContent=time};tk();pcpEvery(tk,10000)}}catch(e){}const sy=window.scrollY,same=LASTTAB===TAB;const prevTab=LASTTAB;if(!same&&TAB==='wild'&&huntByPeriod)defaultWild105();if(!same&&prevTab==='wild')defaultWild105();LASTTAB=TAB;if(!same)pcpWakePage();if(!fullRun&&!same&&prevTab!==null&&window.PCP_CACHE&&(PCP_CACHE.busy||PCP_CACHE.pendingArgs))(PCP_CACHE.cancel||PCP_CACHE.stop)();if(!same)scheduleVisible(true);if(!SNAP){MAINHTML=null;$('#main').inert=false;$('#main').innerHTML=`${TAB==='home'?releaseCard()+newsCard():''}<section class="card"><h3>还没有存档数据</h3><p>${window.PCP_HOWTO||'等待游戏页自动同步存档。'}</p></section>`;return}
   if(!same||Date.now()-sampleAt7>=300000){sampleAt7=Date.now();auditRecord7()}
   const f={home,trade:()=>tradeGuide107().replace('<details class=', '<details open class='),casino:casino2111,league:leaguePage89,story:storyModes219,bosses,raids:()=>bosses('raid'),bloc:()=>eventPage404('bloc'),candy:()=>eventPage404('candy'),tower:()=>'<section class="v7-panel"><button data-pilot7="tower">跟踪本轮</button></section>'+(towerCard()||'<section class="card">正在读取对战塔数据</section>'),ug:underground,lv:leveling,giant:()=>'<div class="farmLinks162"><button data-t="farm">‹ 挂机收益</button></div>'+giantPage(),mega,wild:wildPanel,farm,breed:()=>breed()+breed7(),dex,box,rem:()=>display162()+reminderPage(),gain:()=>gainPage()+history7()+gainOverview162()}[TAB];if(refreshNav220()){
     for(const row of $('#tabs').children){
@@ -8775,7 +8843,8 @@ function render(){stopBlocAuto();if(TAB!=='raids'&&panel417)end417();if(press225
         row.scrollLeft=active.offsetLeft-(row.clientWidth-active.offsetWidth)/2;
     }
   }
-  const seq=++renderSeq,renderTab=TAB;if(!same){MAINHTML=null;$('#main').innerHTML='<div class="busy">...</div>'}clearTimeout(renderTimer);renderTimer=setTimeout(function paint218(){if(seq!==renderSeq||TAB!==renderTab||document.hidden)return;
+  const seq=++renderSeq,renderTab=TAB;if(!same){MAINHTML=null;const main=$('#main');if(!main.firstChild)main.innerHTML='<div class="busy">…</div>';main.inert=true}clearTimeout(renderTimer);renderTimer=setTimeout(function paint218(){if(seq!==renderSeq||TAB!==renderTab||document.hidden)return;
+    $('#main').inert=false;
     const preserve=same&&!BSCROLL&&!MSCROLL&&!pendingJump&&!PJUMP;
     if(preserve&&performance.now()<moving218){renderTimer=setTimeout(paint218,150);return}
     let restore;

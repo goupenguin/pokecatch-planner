@@ -1856,7 +1856,7 @@ function compareLend440(job,snap,roster,c,sh,rule){
   if(!base&&open<0)return {none:1};
   if(l.auto472&&!base&&(ids[open]!=null||roster.available(bay).filter(m=>!locked.has(String(m.u))).length!==2))
     return {none:1};
-  const offers=l.offers.slice(0,90).filter(m=>{
+  const offers=l.offers.filter(m=>{
     const sp=D.species.sp[m?.i];
     return sp&&!sp.L&&sp.b<=sh.ugLimit&&/^lend440-[a-z0-9]+$/.test(m.u)&&
       [0,3,6,10,15].includes(m.bonus)&&Number.isInteger(m.l)&&m.l>=1&&m.l<=100&&

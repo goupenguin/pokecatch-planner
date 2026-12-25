@@ -87,7 +87,7 @@ function wildDex(S){
 }
 // Only map encounters are fleeting. Raid, boss and activity shinies keep their
 // normal battle/settlement guards, but must not take the wild-capture lock.
-function raidBattle207(a){const b=a?.battle;return !!(b&&(b.megaRaid||b.zone!=null||['raid','boss','megaRaid','mega-raid','raidBoss','worldBoss'].includes(b.kind)))}
+function raidBattle207(a){const b=a?.battle;return !!(b&&(b.raid===true||b.megaRaid||b.zone!=null||['raid','boss','megaRaid','mega-raid','raidBoss','worldBoss'].includes(b.kind)))}
 function wildBattleSource(a){
   const b=a?.battle;
   return !!(b&&b.kind==='wild'&&!raidBattle207(a)&&!a.zone&&!a.event&&!a.tower&&!a.league);
@@ -101,7 +101,7 @@ function wildCounter(S){return Number.isSafeInteger(S.wildN)&&S.wildN>=0?S.wildN
 function wildProgress(S){
   const a=S.adv;if(!a)return null;
   const b=a.battle,raid=raidBattle207(a),wild=!!(b&&b.kind==='wild'&&!raid&&!a.zone&&!a.event&&!a.tower&&!a.league),shiny=wild?b.enemies?.find(e=>e?.shiny):null;
-  return {ch:+a.chapter||0,nodeName:a.nodes?.[+a.node||0]?.name||null,node:+a.node||0,nodes:(a.nodes||[]).map(n=>({name:n.name,type:n.type,...(n.roamer?{roamer:true}:{}),...(n.phenom?{phenom:true}:{})})),battle:!!b,battleKind:b?.kind||null,battleWk:Number.isInteger(b?.wk)?b.wk:null,battleShiny:!!shiny,battleEnemyId:shiny?.id??b?.enemies?.[0]?.id??null,wildBattle:wild,raidBattle:raid,...(shiny&&Number.isFinite(b.rate)&&b.rate>=0?{wildRate:b.rate}:{}),...(shiny&&a.capture?.on===false?{captureOff:true}:{}),...(a.tower?.kind==='candy'&&!a.event&&!a.zone&&!a.league?{towerKind:'candy'}:{}),why:a.event?'活动':a.zone?'传说区域':a.tower?'对战塔':a.league?'精英联盟':raid?'团体战':''};
+  return {ch:+a.chapter||0,nodeName:a.nodes?.[+a.node||0]?.name||null,node:+a.node||0,nodes:(a.nodes||[]).map(n=>({name:n.name,type:n.type,...(n.roamer?{roamer:true}:{}),...(n.phenom?{phenom:true}:{})})),battle:!!b,battleKind:b?.kind||null,battleWk:Number.isInteger(b?.wk)?b.wk:null,battleShiny:!!shiny,battleEnemyId:(shiny||b?.enemies?.[0])?.id??null,wildBattle:wild,raidBattle:raid,...(shiny&&Number.isFinite(b.rate)&&b.rate>=0?{wildRate:b.rate}:{}),...(shiny&&a.capture?.on===false?{captureOff:true}:{}),...(a.tower?.kind==='candy'&&!a.event&&!a.zone&&!a.league?{towerKind:'candy'}:{}),why:a.event?'活动':a.zone?'传说区域':a.tower?'对战塔':a.league?'精英联盟':raid?'团体战':''};
 }
 function questItems(S){return {'axew-fang':+S.items?.['axew-fang']||0,'zygarde-cell':(+S.items?.['zygarde-cell']||0)+(+S.link?.stash?.items?.['zygarde-cell']||0)}}
 function lockSnapshot(S,prior174){
@@ -946,7 +946,7 @@ function ugLendOffers440(snap,bay,fl,visible,selected,sp){
     ...Object.entries(snap.eventTeams||{}).flatMap(([k,v])=>k===own?[]:v)].map(String));
   const offers=[],seen=new Set(),limit=ugDexLimit(snap.story);
   if(!(limit>=493))return [];
-  for(const row of visible.slice(0,90)){
+  for(const row of visible){
     const uid=String(row?.uid),from=uid.match(lendId440)?.[1],key=inputHash(uid);
     if(!from||seen.has(uid)||row.locked||occupied.has(uid)||under.used?.[uid]||
        fl?.used?.[key]||fl?.counts?.[inputHash(from)]>=3||![0,3,6,10,15].includes(row.bonus))continue;
@@ -957,7 +957,7 @@ function ugLendOffers440(snap,bay,fl,visible,selected,sp){
        !Number.isInteger(m.r)||m.r<0||m.r>5||![0,1].includes(m.s)||active&&row.i!==m.i)continue;
     seen.add(uid);
     offers.push({u:'lend440-'+key,i:m.i,l:m.l,r:m.r,s:m.s,taste:active?copy.taste:null,
-      bonus:row.bonus,selected:active});
+      bonus:row.bonus,selected:active,borrowed:true});
   }
   return offers;
 }
@@ -974,11 +974,8 @@ function lendOffers472(snap,target,fl,rows,selected,sp,day=ugDate()){
   const occupied=new Set([...(snap.zoneTeam218||[]),...(snap.under?.slots||[]).flatMap(r=>r.mons||[]),
     ...Object.entries(snap.eventTeams||{}).flatMap(([k,v])=>k!==target&&(isUg||k.startsWith('under:'))?v:[])].map(String));
   const seen=new Set(),out=[];
-  // Reserve places in the comparison for guests already shown in team slots.
-  // Native cards precede those slots in the DOM. Keep the worker input bounded.
-  const pool=rows.length>90&&selected.some(u=>lendId440.test(u))?
-    rows.filter(r=>r?.selected).concat(rows.slice(0,94).filter(r=>!r?.selected)):rows;
-  for(const row of pool.slice(0,94)){
+  // Filter before ranking. Locked rows and the DOM order cannot exclude later friends.
+  for(const row of rows){
     const uid=String(row?.uid),from=uid.match(lendId440)?.[1],key=inputHash(uid);
     if(!from||row.locked||occupied.has(uid)||fl?.used?.[key]||fl?.counts?.[inputHash(from)]>=3||
        isUg&&snap.under?.used?.[uid]||!Number.isInteger(row.tier)||row.tier<0||row.tier>4)continue;
@@ -1996,7 +1993,8 @@ function wildLockReconcile(rawLock,snap,wildData,speciesData,opt){
   }
   const a=snap.rst,at=lock.at,left=at-snap.wildN+1;
   const spMatch=actualId=>{if(actualId==null||lock.id==null)return true;const aid=+actualId,lid=+lock.id,lf=lock.formId!=null?+lock.formId:lid;if(lock.rescue102)return aid===lf||lock.alternates102.includes(aid);if(aid===lid||aid===lf)return true;const sp=speciesData&&speciesData.sp;const b1=(sp&&sp[aid]&&sp[aid].b)||aid,b2=(sp&&sp[lid]&&sp[lid].b)||lid;return b1===b2};
-  const caughtMon=opt.caughtByAt?opt.caughtByAt.get(at):Array.isArray(snap.mons)?snap.mons.find(m=>m&&!m.o&&!m.ot&&(m.s||m.shiny)&&m.wk===at):null;
+  // A box entry can survive a rewind or a new battle at the same ordinal.
+  const caughtMon=snap.wildN<=at||(a.battle&&a.battleWk===at)?null:opt.caughtByAt?opt.caughtByAt.get(at):Array.isArray(snap.mons)?snap.mons.find(m=>m&&!m.o&&!m.ot&&(m.s||m.shiny)&&m.wk===at):null;
   const inTargetShiny=!!(a.battleWk===at&&a.battleShiny&&a.ch===ch.i&&a.nodeName===lock.nm&&!a.why&&a.wildBattle!==false);
   const inWrongShiny=inTargetShiny&&a.battleEnemyId!=null&&!spMatch(a.battleEnemyId);
   if(inWrongShiny){
@@ -2076,8 +2074,10 @@ function wildLockReconcile(rawLock,snap,wildData,speciesData,opt){
   const minPossible=bounds.min,maxPossible=bounds.max;
   let basePatch=(!lock.seed&&snapSeed)||(lock.label!==ch.label)||(lock.reg!==ch.reg)?{seed:lock.seed||snapSeed,label:ch.label,reg:ch.reg,part:lock.part}:null;
   // The last ordinary encounter can roll back. Keep the reservation, discard only that attempt.
-  if(lock.seenBattleAt&&opt.allowUnlock!==false&&snap.wildN===at&&(!a.battle||a.battleWk!==at))
-    basePatch={...basePatch,seenBattleAt:null,seenEnemy:null,seenNode:null,seenOff:false,seenOdds:null,armedWildN:at};
+  if((lock.seenBattleAt||lock.armedWildN===at&&snap.wildN<at)&&opt.allowUnlock!==false&&snap.wildN<=at&&(!a.battle||a.battleWk!==at))
+    basePatch={...basePatch,seenBattleAt:null,seenEnemy:null,seenNode:null,seenOff:false,seenOdds:null,armedWildN:snap.wildN===at?at:null,
+      // A deeper rewind starts a new attempt. Isolate the old per-uid encounter trail.
+      ...(snap.wildN<at&&lock.seenBattleAt?{uid:lock.uid.replace(/~rewind-\d+$/,'')+'~rewind-'+now}:{})};
   if(guide.state==='passed'){
     const reason='目标异色 '+who+'（'+place+'，序号 #'+at+'）已经走过（当前野生计数 #'+snap.wildN+'），时机已彻底过期无法挽回，锁定已解除';
     return {status:'expired',action:'unlock_expired',unlock:true,reason,guide,lockPatch:null,left,wait:0,gap:0,yieldAR:false,blockManualReset:false,
@@ -2287,6 +2287,11 @@ function wildLockQueueAdd(rawQueue,rawItem,wildData,snap,opt){
   let replacedItem=null;
   if(sameAtIdx>=0){
     replacedItem=nextItems[sameAtIdx];
+    if(opt.automatic31&&!replacedItem.rescue102){
+      if((replacedItem.formId??replacedItem.id)!==(item.formId??item.id))
+        return {queue:q,added:false,duplicate:false,replaced:false,replacedItem:null,active:prevActive,activeChanged:false,index:sameAtIdx,item:replacedItem,reason:'保留指定物种'};
+      delete item.rescue102;delete item.alternates102;
+    }
     nextItems[sameAtIdx]=item;
   }else{
     nextItems.push(item);
@@ -2427,6 +2432,7 @@ function huntRescue(q,s,W,species,head,now,weather,capture,evo,choices306){
   if(!s?.seed||!s.rst||s.rst.battleShiny||s.huntCapture===false||!Number.isSafeInteger(s.wildN)||
      !Number.isSafeInteger(head?.at)||head.seenBattleAt||!W?.key||!species?.regions||!Number.isInteger(s.story?.unlocked))return null;
   const at=head.at,seed=s.seed.since+':'+s.seed.id,pref=autoPref(q,s);
+  const pinned=head.uid&&!head.rescue102?(head.formId||head.id):0;
   if(pref.off||head.seed&&head.seed!==seed)return null;
   // A stored lock carries a seed. An unseeded provisional encounter must
   // belong to this trainer's actual wish, not merely share a wild index.
@@ -2461,7 +2467,7 @@ function huntRescue(q,s,W,species,head,now,weather,capture,evo,choices306){
       const sp=pickWildAt(R,at,pool,ch.myth||W.myth?.[ch.reg],W.mew);
       if(!sp)continue;
       wildDecorate(R,W,sp,at,ch.reg,ctx,s.patternZone);
-      const viable=(sp.stages||[{id:sp.id,p:1}]).filter(({id,p})=>p>0&&!owned.has(id)&&!skip.has(id)&&
+      const viable=(sp.stages||[{id:sp.id,p:1}]).filter(({id,p})=>p>0&&(!pinned||id===pinned)&&(pinned||!owned.has(id)&&!skip.has(id))&&
         !(id===666&&!vivGroups[s.patternZone])&&(!huntIds.includes(id)||!huntBlock(s,id))&&
         rescueCatch102(R,s,id,at,now,species,capture));
       if(!viable.length)continue;
@@ -2519,14 +2525,20 @@ function wildLockQueueReconcile(rawQueue,snap,wildData,speciesData,opt){
   // Share one receipt lookup for the entire queue, scoped to this snapshot.
   // A different trainer can catch the same species at the same ordinal.
   let caughtByAt;
-  if(items.length>1&&allowUnlock&&snap?.rst&&Number.isInteger(snap.wildN)&&Array.isArray(snap.mons)){
+  const liveAt=snap?.rst?.battle?snap.rst.battleWk:null;
+  if((items.length>1||liveAt===items[0].at)&&allowUnlock&&snap?.rst&&Number.isInteger(snap.wildN)&&Array.isArray(snap.mons)){
     const owner=snap.seed&&(snap.seed.since!==''||snap.seed.id!=='')?snap.seed.since+':'+snap.seed.id:'';
     caughtByAt=new Map(items.map(it=>[it.at,null]));
-    for(const m of snap.mons)if(m&&!m.o&&!m.ot&&(m.s||m.shiny)&&caughtByAt.get(m.wk)===null) caughtByAt.set(m.wk,m);
+    if(items.length>1&&snap.wildN>items[0].at){
+      for(const m of snap.mons)if(m&&!m.o&&!m.ot&&(m.s||m.shiny)&&m.wk!==liveAt&&caughtByAt.get(m.wk)===null) caughtByAt.set(m.wk,m);
+    }
+    // Keep simultaneous box results when this snapshot also confirms the head.
+    // A future receipt alone cannot establish progress after a rewind.
+    const headReceipt=items[0].seed===owner&&caughtByAt.get(items[0].at);
     const kept=[items[0]];
     for(let i=1;i<items.length;i++){
       const item=items[i],mon=caughtByAt.get(item.at);
-      if(mon&&item.seed===owner&&+mon.i===(item.formId??item.id)){
+      if(mon&&(item.at<snap.wildN||headReceipt)&&item.seed===owner&&+mon.i===(item.formId??item.id)){
         settledLater.push(items[i]);
         changed=true;
       }else kept.push(items[i]);
@@ -3475,8 +3487,7 @@ function csLedger(session,source){
   const paid=count(session?.paid),cash=count(session?.money);
   let sales=0,candy=0,unpriced=0;
   for(const [key,num] of Object.entries(session?.items||{})){
-    if(key==='exp-candy-s'||key==='exp-candy-m')sales+=count(num)*(key==='exp-candy-s'?300:1800);
-    else if(key.includes('candy'))candy+=count(num);
+    if(key.includes('candy'))candy+=count(num);
     else if(Object.hasOwn(CS_RESALE,key))sales+=CS_RESALE[key]*count(num);
     else unpriced+=count(num);
   }
