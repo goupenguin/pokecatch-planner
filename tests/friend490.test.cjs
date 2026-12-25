@@ -41,7 +41,8 @@ async function scenario(mode,change,retain){
  }
  if(retain)mutate();
  const no=()=>false,yes=()=>true,worker={};
- const c={PCP,pk,s,a,active472:a,worker,day,target,owner:s.owner,saveSnapshot:{seed},ug,daily,slots,local,
+ const friend={uid:'q',status:'accepted',lend:change==='withdrawn'?[]:guests.map(m=>({u:m.u.split(':')[2],id:m.i,level:m.l,rank:m.r,shiny:!!m.s}))};
+ const c={PCP,window:{Cloud:{friends:{loaded:true,list:[friend]}}},pk,s,a,active472:a,worker,day,target,owner:s.owner,saveSnapshot:{seed},ug,daily,slots,local,
     monOf:u=>own.find(m=>m.u===u),matches:yes,visible:yes,paused:false,pureAFK:false,PREF:{mark:true},ugPinned8:false,
     dead:no,conflict103:no,wildDomGuard207:no,document:{hidden:false},PCC:{teamLegal:yes},rule:{},msg:{},SP:{},
     stopFriend472(){},showFriend472(){},finish:t=>status=t,saveRaw:null,arRawStr:null,arRawObj:null,rawSave:()=>{reads++;return JSON.stringify(save)},
@@ -74,7 +75,7 @@ for(const mode of Object.keys(modes)){
    assert.match((await scenario(mode,'used',false)).status,/借用状态已变化/);
    assert.match((await scenario(mode,'none',true)).status,/已核对当前队/);
  });
- for(const change of ['switch','used','copy','order','stale','wild','missing'])test(mode+' retained '+change,async()=>{
+ for(const change of ['switch','used','copy','order','stale','wild','missing','withdrawn'])test(mode+' retained '+change,async()=>{
    const r=await scenario(mode,change,true);assert.equal(r.moves,0);
    assert.doesNotMatch(r.status,/已核对当前队|优势不足|异色捕捉|未能核对队伍/);
  });

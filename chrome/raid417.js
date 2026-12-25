@@ -29,18 +29,23 @@ function friends472(snap,bid,own,offers,options={}){
   const C=G.PCC,rule=C?.BOSSRULE?.daily;
   const valid=m=>m&&Number.isInteger(m.i)&&m.i>0&&Number.isInteger(m.l)&&m.l>0&&
     Number.isInteger(m.r??0)&&(m.r??0)>=0&&(m.r??0)<=5&&Number.isFinite(m.statMult??1)&&(m.statMult??1)>=1;
+  const guest=m=>m?.borrowed||m?.npc||m?.bot||/^(?:f:|rl-f-)/.test(m?.u??m?.uid);
   const uid=m=>typeof m?.u==='string'&&m.u.length>0||Number.isSafeInteger(m?.u);
   if(!snap||!rule||!Number.isInteger(+bid)||bid<=0||!Array.isArray(own)||own.length!==2||
-    !own.every(m=>valid(m)&&!m.borrowed&&!m.npc)||!C.teamLegal(own,rule)||!Array.isArray(offers))return null;
+    !own.every(m=>valid(m)&&!guest(m))||!C.teamLegal(own,rule)||!Array.isArray(offers))return null;
   const seen=new Set(own.map(m=>String(m.u))),pool=[];
   for(const m of offers){
+    if(m?.selected&&(!valid(m)||!Number.isFinite(m.statMult)))return null;
     if(!valid(m)||!uid(m)||m.l>100||C.isLegend(m.i)||m.borrowed!==true||m.locked||m.npc||seen.has(String(m.u))||
       m.group&&(!Number.isInteger(m.quota)||m.quota<1||m.quota>3))continue;
     seen.add(String(m.u));
     if(C.canAdd([],m,rule))pool.push(m);
   }
   const bots=[];
-  for(const m of options.npcs||options.npc||[]){
+  for(const raw of options.npcs||options.npc||[]){
+    const m=raw?.bot||/^rl-f-/.test(raw?.uid??raw?.u)?{
+      ...raw,i:raw.i??raw.id,l:raw.l??raw.level,r:raw.r??raw.rank??0,s:raw.s??raw.shiny??false
+    }:raw;
     if(!valid(m)||bots.length===4)break;
     bots.push({...m,npc:true,u:'npc472:'+bots.length});
   }
@@ -53,7 +58,7 @@ function friends472(snap,bid,own,offers,options={}){
   function pairFor(pick){
     if(C.teamLegal(own.concat(pick),rule))return own;
     if(!options.roster)return null;
-    if(!reserves)reserves=[...new Set(own.concat(options.roster.filter(m=>valid(m)&&uid(m)&&!m.borrowed&&!m.npc&&!m.locked)))].sort((a,b)=>strength(b)-strength(a));
+    if(!reserves)reserves=[...new Set(own.concat(options.roster.filter(m=>valid(m)&&uid(m)&&!guest(m)&&!m.locked)))].sort((a,b)=>strength(b)-strength(a));
     // Replace the incompatible starter, keeping both permanent slots player-owned.
     for(let i=0;i<reserves.length-1;i++){
       const a=reserves[i];

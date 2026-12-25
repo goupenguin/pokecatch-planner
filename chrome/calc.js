@@ -2162,7 +2162,7 @@ C.roster91=snap=>{
     (snap.mons||[]).map(m=>[m.u,m.i,m.l,m.r,!!m.s,G.PCP.battleTaste403(m.taste),m.b||null,m.c,m.o]) ])));
   return keys91.get(snap);
 };
-C.BOSS_MODEL=6;
+C.BOSS_MODEL=7;
 C.bossMatches=(tag,snap,result)=>{
   const stage=C.bossStage(tag,snap);
   if(stage!==null&&result?.bossStage!==stage)return false;
@@ -2223,7 +2223,7 @@ C.auraOf=(team,daily=false)=>{
   let sum=0;
   for(let i=0;i<team.length;i++){
     const m=team[i];
-    sum+=daily&&(i>=2||m?.borrowed||m?.npc||String(m?.u).startsWith('f:'))?1:entryWeight458(m);
+    sum+=daily&&(i>=2||dailyGuest505(m))?1:entryWeight458(m);
   }
   return sum/team.length;
 };
@@ -2309,51 +2309,59 @@ function engStatusMoves(attId,aLv,dTy,ban){const row=ENG_SM[attId];if(!row)retur
   for(let j=0;j<row.length;j+=2){if(row[j]>aLv)continue;const sz=ENG_SZ[row[j+1]];if((filtered&&ban.includes(sz[0]))||rawEff(sz[3],dTy)===0)continue;
     const imm=ENG_ST_IMM[sz[1]];if(imm&&imm.some(t=>dTy.includes(t)))continue;out.push({code:sz[1],ch:sz[2]})}
   return out.length?out:null}
-const dayZones=new Set([483,643,648,716,49201]);
+const dayZones=new Set([483,643,648,716,49201]),EMPTY_SH={bonus:()=>0};
 function bossNight(bid,bi,sh){
-  if(zoneMode().get(bi)?.active)return !!sh.night;
+  if(zoneMode().get(bi)?.active)return !!sh?.night;
   const zone=LZT[bid];
   if(zone?.ni||zone?.z===488||zone?.z===491)return true;
-  return !dayZones.has(zone?.z)&&!!sh.night}
+  return !dayZones.has(zone?.z)&&!!sh?.night}
 function bossModeCfg(bid,bi,team,opt,sh){
-  const asDaily=opt?.daily472||opt?.dailyPair;
+  const asDaily=!!(opt?.daily472||opt?.dailyPair);
   const z=asDaily?null:LZT[bid],zm=!asDaily&&bi>=0?zoneMode().get(bi):null;
-  const isZone=!!(z&&!z.mc);
-  const tier=zm?zm.tier||0:(z&&z.mg?1:0);
+  const tier=z&&z.mc?0:(zm?zm.tier||0:(z&&z.mg?1:0));
   const isElite=tier>0;
+  const isRoamWild=!!(z&&z.rm&&!isElite);
+  const isChapterMega=!!(z&&z.mc);
+  const isWild=isChapterMega||isRoamWild;
+  const isZone=!!(z&&!isWild);
   const daily=!z&&bid!==493&&bid<=721&&(!D.boss?.kind?.[bid]||D.boss.kind[bid]==='raid'||asDaily);
   const dailyAura=daily&&!opt?.dailyPair?C.auraOf(team,true):1;
-  const usesAura=daily||(z&&!z.mc&&!isElite)||(z&&z.mc);
+  const usesAura=daily||isChapterMega||(isZone&&!isElite);
   const night=opt?.night??bossNight(bid,bi,sh);
-  const ck=ZMODE_SIG+'|'+bid+'|'+(night?1:0)+'|'+(sh.weather?.[bid]||'');
+  const chroma=isElite&&!!(zm&&zm.chroma);
+  const bSp=D.bloc.sp[bid],bTy=bSp[1];
+  const extWx=sh?.weather?.[bid]||null;
+  const weather=z?(isChapterMega||(z.rm&&isElite)?(z.w||null):(z.w||extWx)):(ENG_RPL[bTy[0]]||null);
+  const ck=ZMODE_SIG+'|'+bid+'|'+(asDaily?1:0)+'|'+tier+'|'+(chroma?1:0)+'|'+(isWild?1:0)+'|'+(night?1:0)+'|'+(weather||'');
   if(!usesAura){
     const hit=bossCfgCache.get(ck);if(hit)return hit;
   }
-  const bSp=D.bloc.sp[bid],bTy=bSp[1];
-  const chroma=!!(zm&&zm.chroma);
-  let hpP,pwr,bRank=0,bShiny=false,weather=z?.w||sh.weather?.[bid]||null,raidTypes=null;
-  if(z&&!z.mc){
+  let hpP,pwr,aura=1,bRank=0,bShiny=false,raidTypes=null;
+  if(isZone){
     if(isElite){const k=lztElitePair(z,tier,chroma);hpP=k[0];pwr=k[1];bRank=chroma?5:tier;bShiny=chroma}
-    else{const A=C.auraOf(team);hpP=z.n[0]*A;pwr=z.n[1]*A*A}}
-  else if(z&&z.mc){const A=C.auraOf(team);hpP=z.n[0]*A;pwr=z.n[1]*A*A;bShiny=!!z.sh}
+    else{aura=C.auraOf(team);hpP=z.n[0]*aura;pwr=z.n[1]*aura*aura}}
+  else if(isRoamWild){hpP=4;pwr=0.6}
+  else if(isChapterMega){aura=C.auraOf(team);hpP=z.n[0]*aura;pwr=z.n[1]*aura*aura;bShiny=!!z.sh}
   else{const bst=bSp[0][0]+bSp[0][1]+bSp[0][2]+bSp[0][3]+bSp[0][4]+bSp[0][5];const no=500/bst,bo=ENG_RADJ[bid]??1;
-    hpP=3.3*Math.pow(no,1.8)*bo*dailyAura;pwr=0.7*no*bo;bShiny=true;weather=ENG_RPL[bTy[0]]||null;if(weather)raidTypes=bTy}
+    aura=dailyAura;hpP=3.3*Math.pow(no,1.8)*bo*dailyAura;pwr=0.7*no*bo;bShiny=true;if(weather)raidTypes=bTy}
+  const normPwr=isWild?pwr*0.85:pwr;
   const ss=isZone?1:1.1;
   const bYn=(1+(bShiny?0.1:0))*Math.pow(1.15,bRank);
   const bStats=engStatsOf(bid,100,bYn,null,null);
   const bMaxHp=Math.floor(bStats.hp*2.5*ss*4.5*hpP);
-  const cfg={bid,z,dailyAura,bTy,bLv:100,tier,chroma,isElite,isZone,hpP,pwr,bRank,bShiny,bYn,bStats,bMaxHp,ss,weather,raidTypes,night,
-    hurtDiv:isElite?ENG_EL_HURT[tier]:60,elRes:isElite?ENG_EL_RES[tier]:1,burstKey:z&&z.b||null,ctKey:z&&z.ct||null};
+  const cfg={bid,z,aura,dailyAura,bTy,bLv:100,tier,chroma,isElite,isZone,isWild,hpP,pwr,normPwr,bRank,bShiny,bYn,bStats,bMaxHp,ss,weather,raidTypes,night,
+    hurtDiv:isElite?ENG_EL_HURT[tier]:60,elRes:isElite?ENG_EL_RES[tier]:1,burstKey:isZone&&z.b||null,ctKey:isZone&&z.ct||null};
   if(!usesAura)bossCfgCache.set(ck,cfg);
   return cfg}
 function compileAlly(m,sh,cfg){
   const o=m._o||{};const lv=Math.min(cfg.bLv,o.level??m.l??100);
   const rk0=Math.min(5,Math.max(0,Math.floor(+(o.rank??m.r)||0)));
   const fRk=cfg.isElite&&rk0>cfg.tier?cfg.tier+(rk0-cfg.tier)*0.1:rk0;
-  const shB=battleBonus472(m,sh);const aYn=(1+shB)*Math.pow(1.15,fRk);
+  const shB=battleBonus472(m,typeof sh?.bonus==='function'?sh:EMPTY_SH);const aYn=(1+shB)*Math.pow(1.15,fRk);
   const tSig=tasteSig(m.taste);
   const oSig=(o.taste||'')+'|'+(m.b&&m.b.length?m.b.join(','):'');
-  const ck=cfg.bid+'|'+cfg.bYn.toFixed(6)+'|'+cfg.pwr.toFixed(5)+'|'+(cfg.isZone?1:0)+'|'+(cfg.burstKey||'')+'|'+(cfg.weather||'')+'|'+(cfg.night?1:0)+'|'+m.i+'|'+lv+'|'+aYn.toFixed(6)+'|'+tSig+'|'+oSig;
+  const normPwr=cfg.normPwr??cfg.pwr;
+  const ck=cfg.bid+'|'+cfg.bYn.toFixed(6)+'|'+cfg.pwr.toFixed(5)+'|'+normPwr.toFixed(5)+'|'+(cfg.isZone?1:0)+'|'+(cfg.burstKey||'')+'|'+(cfg.weather||'')+'|'+(cfg.raidTypes?1:0)+'|'+(cfg.night?1:0)+'|'+m.i+'|'+lv+'|'+aYn.toFixed(6)+'|'+tSig+'|'+oSig;
   const hit=engAllyCache.get(ck);if(hit)return hit;
   const attId=(m.i===132&&cfg.bid!==132)?cfg.bid:m.i;
   const aTy=D.bloc.sp[m.i][1];const aStats=engStatsOf(m.i,lv,aYn,m,o);
@@ -2370,7 +2378,7 @@ function compileAlly(m,sh,cfg){
   function lethal(enemy,index,hp){
     const slot=enemy?9+index:index;
     const moves=lethalCache[slot]??=(enemy?
-      engLethalMoves(cfg.bid,cfg.bLv,null,cfg.bStats,cfg.bTy,aStats,aTy,lv,cfg.weather,cfg.night,cfg.raidTypes,cfg.pwr,index):
+      engLethalMoves(cfg.bid,cfg.bLv,null,cfg.bStats,cfg.bTy,aStats,aTy,lv,cfg.weather,cfg.night,cfg.raidTypes,normPwr,index):
       engLethalMoves(attId,lv,m.b,atkStats,atkTy,cfg.bStats,cfg.bTy,cfg.bLv,cfg.weather,cfg.night,cfg.raidTypes,1,index));
     if(moves.length&&moves[moves.length-1].minDmg>=hp){
       let i=0;while(moves[i].minDmg<hp)i++;
@@ -2407,7 +2415,7 @@ function compileLite(m,sh,cfg,attackOnly=false){
   const o=m._o||{};const lv=Math.min(cfg.bLv,o.level??m.l??100);
   const rk0=Math.min(5,Math.max(0,Math.floor(+(o.rank??m.r)||0)));
   const fRk=cfg.isElite&&rk0>cfg.tier?cfg.tier+(rk0-cfg.tier)*0.1:rk0;
-  const shB=battleBonus472(m,sh);const aYn=(1+shB)*Math.pow(1.15,fRk);
+  const shB=battleBonus472(m,typeof sh?.bonus==='function'?sh:EMPTY_SH);const aYn=(1+shB)*Math.pow(1.15,fRk);
   const attId=(m.i===132&&cfg.bid!==132)?cfg.bid:m.i;
   const aTy=D.bloc.sp[m.i][1];const aStats=engStatsOf(m.i,lv,aYn,m,o);
   // Transform applies to outgoing moves only, including guaranteed KOs.
@@ -2423,8 +2431,11 @@ function expectedHit458(m){
   const base=m.mhKind===3?m.base.reduce((a,b)=>a+b,0):m.base*(m.mhKind===1?m.mhN:m.mhKind===2?3.1:1);
   return base*(0.925*(1+0.5/24))*(m.acc/100);
 }
+function dailyGuest505(m){
+  return !!(m?.borrowed||m?.npc||m?.bot||/^(?:f:|rl-f-)/.test(m?.u??m?.uid));
+}
 function battleBonus472(m,sh){
-  if(m.borrowed||m.npc)return (m.s?1.1:1)*(m.statMult??1)-1;
+  if(dailyGuest505(m))return ((m.s??m.shiny)?1.1:1)*(m.statMult??1)-1;
   return m.s?sh.bonus(m):0;
 }
 function engUnitOf(m,bid,bi,sh,o){
@@ -2458,11 +2469,13 @@ function engUnitOf(m,bid,bi,sh,o){
 function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false){
   if(C.tick)C.tick();
   const bi=C.bossIdx(bid);if(!team||!team.length)return {win:0,dealt:0};
-  const cfg=bossModeCfg(bid,bi,team,opt,sh);
+  const shx=typeof sh?.bonus==='function'?sh:(sh&&typeof sh==='object'?{...sh,bonus:EMPTY_SH.bonus}:EMPTY_SH);
+  const cfg=bossModeCfg(bid,bi,team,opt,shx);
+  const normPwr=cfg.normPwr??cfg.pwr;
   const N=Math.max(1,Math.min(n||SIMN,ENG_MAX_N));
-  const tKey=team.map(m=>{const o=m._o||EMPTY_O;return m.i+','+(o.level??m.l)+','+(o.rank??m.r)+','+(m.s?1:0)+','+battleBonus472(m,sh)+','+tasteSig(m.taste)+','+(o.taste||'')+','+(m.b&&m.b.length?m.b.join('/'):'')}).join(';');
+  const tKey=team.map(m=>{const o=m._o||EMPTY_O;return m.i+','+(o.level??m.l)+','+(o.rank??m.r)+','+(m.s?1:0)+','+battleBonus472(m,shx)+','+tasteSig(m.taste)+','+(o.taste||'')+','+(m.b&&m.b.length?m.b.join('/'):'')}).join(';');
   const seed=opt?.trialSeed??20261210;
-  const context=seed+'|'+bid+'|'+cfg.bMaxHp+'|'+(cfg.weather||'')+'|'+cfg.tier+'|'+(cfg.chroma?1:0)+'|'+(cfg.night?1:0)+'|';
+  const context=seed+'|'+bid+'|'+cfg.bMaxHp+'|'+cfg.pwr.toFixed(5)+'|'+normPwr.toFixed(5)+'|'+(cfg.isZone?1:0)+'|'+(cfg.bShiny?1:0)+'|'+(cfg.raidTypes?1:0)+'|'+(cfg.weather||'')+'|'+(cfg.tier||0)+'|'+(cfg.chroma?1:0)+'|'+(cfg.night?1:0)+'|';
   const mk=context+N+'|'+tKey;
   const cached=engWinMemo.get(mk);if(cached){engWinMemo.delete(mk);engWinMemo.set(mk,cached);return {...cached}}
   // A pruning decision only applies to the identical comparison. Never use
@@ -2478,7 +2491,7 @@ function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false)
   // Both denominators are fixed at entry, even after an ally faints.
   let partyHp=0;
   for(let i=0;i<K;i++){
-    const ally=allies[i]=compileAlly(team[i],sh,cfg);
+    const ally=allies[i]=compileAlly(team[i],shx,cfg);
     partyHp+=ally.maxHp;
   }
   const burstPool=buildBossBurstPool(cfg,allies);
@@ -2543,15 +2556,7 @@ function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false)
     let aliveN=K,listed=K;for(let i=0;i<K;i++){aliveIdx[i]=i;aHp[i]=allies[i].maxHp;aSt[i]=0;aSlp[i]=0;aBit[i]=0;aCnf[i]=0;aPity[i]=0;aSR[i]=0}
     let turn=0,calm=0,won=0;
     while(bHp>0&&aliveN>0){
-      turn++;if(bLockCd>0)bLockCd--;
-      if(++calm>8||turn>200){
-        if(!isElite){
-          let left=0;
-          for(let i=0;i<K;i++)if(aHp[i]>0)left+=aHp[i];
-          if(left/partyHp>bHp/bMaxHp)won=1;
-        }
-        break;
-      }
+      turn++;
       let qLen=0;
       let direct=distinct&&bSt!==5;
       if(direct){
@@ -2638,7 +2643,7 @@ function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false)
               const res=smUse.code>=3&&smUse.code<=5?Math.max(0.25,Math.pow(0.6,aSR[ti])):1;
               if(rand()*100<smUse.ch*res){if(smUse.code===6)aCnf[ti]=2+Math.floor(rand()*4);else{aSt[ti]=smUse.code;aBit[ti]=0;if(aSt[ti]===3)aSlp[ti]=1+Math.floor(rand()*3);if(aSt[ti]>=3&&aSt[ti]<=5)aSR[ti]++}calm=0}}
             else if(mv.pow>0){let hit=true;if(bPity)bPity=0;else if(rand()*100>mv.acc){bPity=1;hit=false}
-              if(hit){const d=rollDmg(mv,pwr,aHp[ti]);if(d>0){calm=0;aHp[ti]-=d;if(aHp[ti]<=0){aHp[ti]=0;aliveN--}else{
+              if(hit){const d=rollDmg(mv,normPwr,aHp[ti]);if(d>0){calm=0;aHp[ti]-=d;if(aHp[ti]<=0){aHp[ti]=0;aliveN--}else{
                 if(aSt[ti]===4&&mv.isFire)aSt[ti]=0;
                 if(mv.stCode){const sc=mv.stCode===7?(rand()<1/3?1:rand()<0.5?5:4):mv.stCode;
                   const res=sc>=3&&sc<=5?Math.max(0.25,Math.pow(0.6,aSR[ti])):1;
@@ -2647,6 +2652,17 @@ function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false)
           if(bHp>0){
             if(bSt===5){if(bBit>=(bCap>0?bCap:3)){bSt=0;bBit=0;bCap=0}}
             else if(bSt===1||bSt===2){calm=0;bHp-=Math.max(1,Math.floor(bMaxHp/hurtDiv));if(bHp<=0){bHp=0;won=1;break}if(++bBit>=4){bSt=0;bBit=0}}}}}
+      if(bHp>0&&aliveN>0){
+        if(bLockCd>0)bLockCd--;
+        if(++calm>8||turn>200){
+          if(!isElite){
+            let left=0;
+            for(let i=0;i<K;i++)if(aHp[i]>0)left+=aHp[i];
+            if(left/partyHp>bHp/bMaxHp)won=1;
+          }
+          break;
+        }
+      }
     }
     ran++;totalTurns+=turn;
     if(won){wins++;dealtSum+=1}
@@ -2663,7 +2679,7 @@ function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false)
   // pruning above may return cut:true, but never caches a partial estimate.
   const result={win:wins/ran,dealt:dealtSum/ran,samples:ran,
     trial:{wins,n:ran,meanTurns:totalTurns/ran,...(cfg.z?.mc?{turns:totalTurns/ran,weather:cfg.weather,
-      moves:allies.map(a=>{const m=a.aBest[0];return {id:a.id,key:m.key,type:m.type,eff:m.eff}})}:{}),aura:cfg.z&&!cfg.isElite?C.auraOf(team):cfg.dailyAura??1,hp:cfg.bMaxHp}};
+      moves:allies.map(a=>{const m=a.aBest[0];return {id:a.id,key:m.key,type:m.type,eff:m.eff}})}:{}),aura:cfg.aura??(cfg.z&&!cfg.isElite?C.auraOf(team):cfg.dailyAura??1),hp:cfg.bMaxHp}};
   if(damage)result.damage=Array.from(damage,(d,i)=>d+(prefix?.damage?.[i]||0));
   if(checks&&N<ENG_MAX_N)screening.set(result,{ran,wins,dealtSum,totalTurns,cursor,checks,damage:result.damage});
   engWinMemo.set(mk,result);if(engWinMemo.size>BOSS_MEMO_MAX)engWinMemo.delete(engWinMemo.keys().next().value);
