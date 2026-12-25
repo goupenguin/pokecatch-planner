@@ -39,6 +39,7 @@ const mk=m=>m.u+','+m.i+','+m.l+','+m.r+','+(m.s?1:0)+(m.taste?','+JSON.stringif
 // changing any of these must invalidate persisted recommendations.
 const bossPoolHash=snap=>hash(JSON.stringify((snap.mons||[]).map(m=>[m.u,m.i,m.l,m.r,m.s,m.taste,m.b,m._o]).sort((a,b)=>String(a[0]).localeCompare(String(b[0])))));
 function raidInput440(job,snap){
+  if(job.k==='bossCur')return C().zoneStamp507(snap,job.bid);
   if(!J.MEGA_RAID_IDS.includes(+job.bid)||!['boss','bossAlt','bossUps'].includes(job.k))return '';
   return C().raidStamp440(snap,+job.bid);
 }
@@ -1889,13 +1890,26 @@ function compareLend440(job,snap,roster,c,sh,rule){
   if(l.auto472===true&&owned.some(m=>m&&!c.ugSupports(b,m.i)))return {none:1};
   const before=base?score(owned,0,true):null;
   if(base&&!before)return {none:1};
+  // A selected card disappears from the grid and is appended after its
+  // siblings. Keep this ordering change out of the search and replay the
+  // complete current team even when it fell outside the screening shortlist.
+  let prior=null;
+  if(l.auto472&&l.current?.length===3&&l.current.some(u=>String(u).startsWith('lend440-'))){
+    const old=offers.find(m=>m.selected&&l.current.includes(m.u));
+    const team=l.current.map(u=>old&&u===old.u?old:roster.byUid.get(String(u)));
+    if(!old||team.some(m=>!m||m!==old&&(locked.has(String(m.u))||roster.reason(m.u,bay)))||
+       !c.teamLegal(team,rule))return {none:1,unverified507:true};
+    const x=score(team,old.bonus,true);
+    if(!x||late())return {none:1,unverified507:true};
+    prior={team,m:old,x};
+  }
   if(l.auto472===true&&base){
     // Automatic advice requires a complete, legal owned fallback. Never put
     // a borrowed UID in the top-level dispatch team.
     const pool=roster.available(bay).filter(m=>!locked.has(String(m.u))&&c.ugSupports(b,m.i));
     if(!owned.every(m=>pool.includes(m)))return {none:1};
     const friends=[...distinct.values()].filter(m=>Number.isInteger(m.i)&&
-      !roster.byUid.has(m.u)&&!locked.has(m.u));
+      !roster.byUid.has(m.u)&&!locked.has(m.u)).sort((a,b)=>a.i-b.i||a.u.localeCompare(b.u));
     if(!friends.length)return {none:1};
     const seen=new Set(),own=[],lent=[];
     const order=(a,b)=>b.x.value-a.x.value||b.x.floor-a.x.floor;
@@ -1965,51 +1979,47 @@ function compareLend440(job,snap,roster,c,sh,rule){
         }
       }
     }
-    let baseline=before,baseTeam=ids,winner=null;
+    let baseline=before,baseTeam=ids,winner=prior;
     for(const row of [...own.sort(order).slice(0,4),...lent.sort(order).slice(0,6)]){
       if(late())return {none:1};
       const {team,m}=row;
-      if(!m&&team.every((v,i)=>v===owned[i]))continue;
+      if(!m&&team.every((v,i)=>v===owned[i])||prior&&team.every((v,i)=>v===prior.team[i]))continue;
       const x=score(team,m?.bonus||0,true);
       if(!x||late())return {none:1};
       if(!m){
         if(x.value>baseline.value){baseline=x;baseTeam=team.map(v=>v.u)}
       }else if(!winner||order({x},winner)<0)winner={team,m,x};
     }
-    if(!winner||winner.x.value<=baseline.value+1e-9)return {none:1};
+    if(prior&&winner.x.value<=prior.x.value+1e-9)winner=prior;
+    if(!winner||winner.x.value<=baseline.value+1e-9&&(!prior||prior.x.value+1e-9<baseline.value))return {none:1};
     const {team,m,x}=winner,slot=team.indexOf(m);
     // team / baseTeam are ordered UID arrays. slot indexes offer in team.
-    return {bay,b,start,goal,borrow440:{team:team.map(v=>v.u),baseTeam,before:baseline,
+    return {bay,b,start,goal,borrow440:{team:team.map(v=>v.u),baseTeam,before:baseline,...(winner===prior?{retained:true}:{}),
       after:x,slot,out:baseTeam[slot],offer:m.u,bonus:m.bonus,selected:m.selected,better:true}};
   }
   const list=[...distinct.values()].filter(m=>indices.some(i=>legal(m,i)));
-  const ranks=new Map(),rank=m=>{if(!ranks.has(m))ranks.set(m,c.ugReserveRank(m,sh));return ranks.get(m)};
-  let shortlist=list;
-  if(list.length>12){
-    const chosen=new Set(c.ugPool(b,list,sh,8));
-    const rest=list.filter(m=>!chosen.has(m)).sort((x,y)=>rank(y)-rank(x));
-    for(const m of rest.slice(0,2))chosen.add(m);
-    for(const pct of [15,10,6,3]){
-      const m=rest.find(v=>v.bonus===pct);if(m)chosen.add(m);
-    }
-    shortlist=[...chosen];
-  }
+  // The live borrow tab may contain hundreds of cards. A reserve score
+  // alone does not establish the marginal value of the actual swap.
   const trials=[];
-  for(const m of shortlist)for(const i of indices){
+  for(const m of list)for(const i of indices){
     const team=legal(m,i);if(!team)continue;
     if(late())return {none:1};
-    const fast=shortlist.length<=2?{}:score(team,m.bonus,false);
+    const fast=list.length<=2?{}:score(team,m.bonus,false);
     if(fast)trials.push({m,i,team,fast});
   }
   trials.sort((a,b)=>b.fast.value-a.fast.value||b.fast.floor-a.fast.floor);
   let best=null;
   for(const {m,i,team} of trials.slice(0,6)){
     if(late())return {none:1};
-    const after=score(team,m.bonus,true);if(!after)continue;
+    const after=prior&&team.every((v,i)=>v===prior.team[i])?prior.x:score(team,m.bonus,true);if(!after)continue;
     if(!best||after.value>best.after.value||after.value===best.after.value&&after.floor>best.after.floor)
       best={before,after,slot:i,out:ids[i],offer:m.u,bonus:m.bonus,selected:m.selected,
         ...(l.auto472?{team:team.map(v=>v.u)}:{}),
         better:!before||after.value>before.value+1e-9};
+  }
+  if(prior&&(!best||best.after.value<=prior.x.value+1e-9)){
+    const slot=prior.team.indexOf(prior.m);
+    best={team:l.current,before,after:prior.x,slot,out:ids[slot],offer:prior.m.u,bonus:prior.m.bonus,selected:true,retained:true,better:true};
   }
   return best?{bay,b,start,goal,borrow440:best}:{none:1};
 }
@@ -2168,7 +2178,8 @@ const run0=(job,snap,ver,roster)=>{const Cc=C();J._ver=ver;if(job.k==='theo')ret
     const fixed=job.fixed252&&Number.isSafeInteger(offset)&&offset>=0&&seq>=0&&Number.isSafeInteger(seq+offset)&&D.rewards?.solo&&D.rewards.version==='0.6.252'&&snap.under?.seqKnown252!==false&&Number.isSafeInteger(seq)?Cc.ugFixed252(job.theme,ms,{...SH,ugXp123:Cc.candyRules(snap)},job.start||1,snap.seed,seq+(job.offset252||0),!!job.auditTrace):null;
     const loot=fixed&&(!snap.under.plateOpen||snap.under.plateRemaining252===0||offset===0&&Number.isInteger(snap.under.plateRemaining252))?PCP.ugPreview(snap,job.start||1,fixed.floor,offset):null;
     return {d,...(fixed?{fixed252:{...fixed,loot}}:{}),...(meta.growth?{growth:true}:{}),expectedGeodes:geodeAverage(Cc,samples,job.start||1),range:reachRange(samples),...depthStats308(samples),...(job.start&&job.start>1?{start:+job.start}:{}),...(meta.seconds?{seconds:meta.seconds}:{})}}
-  if(job.k==='bossCur'){const ms=job.uids.map(u=>snap.mons.find(m=>String(m.u)===String(u)&&(!m.w||m.w==='box'))).filter(Boolean);const result=ms.length===job.uids.length?(J.MEGA_RAID_IDS.includes(+job.bid)&&ms.length===6?Cc.raidReplay91(job.bid,ms,SH):Cc.bossWin(job.bid,ms,SH,400)):null;return result&&!result.invalid?result:{none:1}}
+  if(job.k==='bossCur'){const ms=Cc.zoneTeam164(snap,+snap.cur?.foe===+job.bid?undefined:job.uids,job.bid,job.mode?.elite||0);
+    const result=ms.length&&ms.length===job.uids.length&&ms.every((m,i)=>String(m.u)===String(job.uids[i]))?(J.MEGA_RAID_IDS.includes(+job.bid)&&ms.length===6?Cc.raidReplay91(job.bid,ms,SH):Cc.bossWin(job.bid,ms,SH,400)):null;return result&&!result.invalid?result:{none:1}}
   // 0.4.21 偷懒：每一遍首领模拟按「这一遍真正用到的输入」记住结果（不含 m.w：首领模拟不读它，忙不忙只在外层挑队时看）。
   // 挖矿派出去 / 回来时，全员那一遍结果原样复用，只有「排除打工」那一遍要真算；结果与不缓存时逐字节相同。
   if(job.k==='boss'&&!job._p){const isEl=!!(job.elite||(job.rule&&job.rule.elite));

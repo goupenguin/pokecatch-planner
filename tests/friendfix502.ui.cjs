@@ -8,13 +8,19 @@ const src=fs.readFileSync('tests/friends472.ui.cjs','utf8').replace('top:90px;le
 .replace('window.started=0','window.preused=abort==="quota";window.started=0')
 .replace("zone:150,size:", "zone:150,elite:window.eliteTest?1:0,legends:window.eliteTest?1:undefined,size:")
 .replace('window.started=0','window.eliteTest=abort==="elite";window.started=0')
+.replace("if(abort)return setTimeout",`if(abort?.includes('Switch')&&comparisons===2){
+        // Force a second, otherwise legal recommendation which would remove a selected loan.
+        const deliver=this.onmessage;
+        this.onmessage=e=>{if(e.data?.result)e.data.result.team=['u0','u1','u2','u3','u4','u5'];deliver(e)};
+      }
+      if(abort)return setTimeout`)
 .replace("locator('#try472').click()", "locator('#try472').tap()");
 const fixture=new (require('node:module'))(__filename,module);
 fixture.filename=__filename;
 fixture.paths=module.paths;
 fixture._compile(src.replace('comparisons++;','comparisons++;window.normal500=d.normal;'),__filename);
 const {setup}=fixture.exports;
-const cases=['legend','mega','elite','league','under','raid','short','quota','lateQuota','withdraw','expiry','reopen','manual','retainedWithdraw','retainedExpiry','reopenManual','retainedWithdrawSync','retainedSame','retainedDirectWithdraw','retainedDirectOther','retainedDirectSame','retainedHiddenOnly'];
+const cases=['legend','mega','elite','league','under','raid','short','quota','lateQuota','withdraw','expiry','reopen','manual','retainedWithdraw','retainedExpiry','reopenManual','retainedWithdrawSync','retainedSame','retainedDirectWithdraw','retainedDirectOther','retainedDirectSame','retainedHiddenOnly','retainedSwitchDirectWithdraw','retainedSwitchHidden','retainedSwitchDirect'];
 async function one(browser,name){
  const mode=['quota','lateQuota'].includes(name)?'raid':cases.slice(0,7).includes(name)&&name!=='elite'?name:'legend';
  const {page,state,errors,key}=await setup(browser,mode,390,name);
@@ -47,6 +53,13 @@ async function one(browser,name){
  console.log(name,JSON.stringify({team,saved,starts,...r,errors}));
  if(['legend','elite','mega'].includes(name))assert.equal(r.normal,name==='legend');assert.equal(starts,0);assert.deepEqual(errors,[]);assert.equal(r.max,3);
  assert.deepEqual(team,saved);if(!name.endsWith('Sync'))assert.deepEqual(team,r.slots);
+ if(name==='retainedSwitchDirect'){
+   assert.deepEqual(team,['u0','u1','u2','u3','u4','u5']);assert.match(r.caption,/已选自有队/);return;
+ }
+ if(name.startsWith('retainedSwitch')){
+   assert.equal(r.gestures,g);assert.deepEqual(await state(),before);
+   assert.match(r.caption,name.includes('Direct')?/好友借用状态已变化/:/借宠待核实/);return;
+ }
  if(name==='retainedWithdraw')assert.match(r.caption,/好友列表有变化/);
  if(name==='retainedDirectWithdraw')assert.match(r.caption,/好友借用状态已变化/);
  if(guard){

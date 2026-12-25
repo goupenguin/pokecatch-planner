@@ -2145,19 +2145,45 @@ function zoneMode(){if(ZMODE)return ZMODE;ZMODE=new Map();
     else ZMODE.set(bi,{hs:1,ps:1,hp:v.n[0],pwr:v.n[1],aura:1,tier:0,chroma:false,bRank:0,bShiny:!!v.sh})}
   return ZMODE}
 C.bossZone=bid=>LZT[bid]?.z||+bid;
+// Resolve only the copy attached to this saved zone or the active road.
+const zoneSaved507=(s,id)=>s.eventTeams?.['zone:'+(LZT[id]?.mc?9000000+Number(id):C.bossZone(id))];
+function zoneGuest507(s,uid,foe){
+  const p=G.PCP,fl=s.zoneCopies507;
+  if(!fl||fl.day!==p.ugDate()||s.linkSide)return null;
+  const saved=zoneSaved507(s,foe);
+  if(!saved?.includes(uid)&&!(+s.cur?.foe===+foe&&C.raidIds417(s,foe)?.includes(uid)&&
+     (s.zoneRoad?.length||s.eventTeams?.['zone:'+s.cur.zone]?.length)))return null;
+  const key=p.inputHash(uid),m=fl.copies?.[key],sp=D.species?.sp?.[m?.i];
+  if(!sp||sp.L||!Number.isInteger(m.i)||!Number.isInteger(m.l)||m.l<1||m.l>100||
+     !Number.isInteger(m.r)||m.r<0||m.r>5||![0,1].includes(m.s)||
+     s.under?.slots?.some(slot=>slot?.mons?.includes(uid)))return null;
+  const end=(sp.b||m.i),last=end<=151?13:end<=251?29:end<=386?47:end<=493?64:end<=649?82:end<=721?100:0;
+  if(!last||!(s.story?.unlocked>last||s.story?.badges?.includes(champions[last])||
+      last===100&&s.story?.paid?.includes('100:Dianthéa')))return null;
+  return {...m,u:'lend440-'+key,borrowed:true,x:0};
+}
+C.zoneStamp507=(s,id)=>{
+  const uid=C.raidIds417(s,id)?.find(u=>String(u).startsWith('f:'));
+  return uid?JSON.stringify([G.PCP.ugOwner(s),G.PCP.ugDate(),zoneGuest507(s,uid,id)]):'';
+};
 // Actual road wins over the saved preset. For an elite/legendary Mega,
 // apply species/forme conflicts first, then the one-legend rule in slot order.
 C.zoneTeam164=(snap,ids,foe=snap.cur?.foe,elite=snap.cur?.elite)=>{
-  const order=ids|| (snap.zoneRoad?.length?snap.zoneRoad:snap.eventTeams?.['zone:'+snap.cur?.zone]);
+  const order=ids||C.raidIds417(snap,foe);
   if(!Array.isArray(order)||!order.length)return [];
   const limited=!!(+elite||LZT[+foe]?.mg),team=[];
+  const hasGuest=order.some(u=>String(u).startsWith('f:'));
+  if(hasGuest&&(order.length>6||order.filter(u=>String(u).startsWith('f:')).length>1))return [];
   for(const u of order.slice(0,6)){
-    const m=snap.mons?.find(m=>String(m.u)===String(u));
+    const guest=String(u).startsWith('f:');
+    const m=guest?zoneGuest507(snap,u,foe):snap.mons?.find(m=>String(m.u)===String(u));
     if(!m||m.w&&m.w!=='box')continue;
-    if(!limited||C.canAdd(team,m,{elite:1,maxMega:1}))team.push(m);
+    if(!limited&&!hasGuest||C.canAdd(team,m,limited?{elite:1,maxMega:1}:C.BOSSRULE.plain))team.push(m);
   }
   let legends=0;
-  return team.filter(m=>!limited||!C.isLegend(m.i)||++legends<=1);
+  const ready=team.filter(m=>!limited||!C.isLegend(m.i)||++legends<=1);
+  // A stale or missing loan is not evidence of a five-member lineup.
+  return hasGuest&&ready.length!==order.length?[]:ready;
 };
 C.bossStage=(tag,snap)=>{
   const match=/^(?:boss(?:Alt|Ups)?\||theo\|boss\||lv\|boss:)(\d+)/.exec(tag);
@@ -2813,16 +2839,14 @@ C.friends472=(bid,own,offers,sh,rule,base)=>{
   return result;
 };
 C.savedZoneEstimate=(bid,snap,sh,recommended,elite)=>{
-  const zone=LZT[bid];if(!zone||zone.mc||snap.linkSide)return null;
-  const saved=snap.eventTeams?.['zone:'+zone.z];
-  const available=new Map(snap.mons.filter(mon=>!mon.w||mon.w==='box').map(mon=>[mon.u,mon]));
-  const resolve=ids=>(ids||[]).map(uid=>available.get(uid)).filter(Boolean);
-  let team=resolve(saved);const fallback=!team.length;
-  if(fallback)team=resolve(snap.team);
-  if(elite){
-    const unique=[];let legends=0;
-    for(const mon of team)if(C.canAdd(unique,mon,{elite:1,maxMega:1}))unique.push(mon);
-    team=unique.filter(mon=>!C.isLegend(mon.i)||legends++<C.BOSSRULE.elite.maxLeg);
+  const zone=LZT[bid];if(!zone||snap.linkSide)return null;
+  const saved=zoneSaved507(snap,bid);
+  if(saved?.length>6)return null;
+  let team=C.zoneTeam164(snap,saved||[],bid,elite||0);
+  const fallback=!team.length;
+  if(fallback){
+    if(saved?.some(u=>String(u).startsWith('f:'))||snap.team?.length>6)return null;
+    team=C.zoneTeam164(snap,snap.team||[],bid,elite||0);
   }
   if(!team.length||team.length>6)return null;
   const members=new Set(team.map(mon=>mon.u));
@@ -3085,7 +3109,8 @@ C.raidPlanner440=(bid,pool,sh,team,s)=>{
     const mode=C.zoneInfo(id);
     if(!mode?.tier||!LZT[id]?.mg)throw Error('缺少团战档位');
     const key=stageKey(mode.tier,mode.chroma);
-    const currentKey=JSON.stringify(team.map(m=>String(m.u)));
+    const borrowed=team.some(m=>m.borrowed);
+    const currentKey=JSON.stringify(team.map(m=>m.borrowed?m:String(m.u)));
     const hit=rows.get(key);
     if(hit){
       const {ids,cand,other}=hit;
@@ -3095,7 +3120,8 @@ C.raidPlanner440=(bid,pool,sh,team,s)=>{
     function compare(roster,other,cand,memo){
       const same=team.length===6&&team.every((m,i)=>String(m.u)===String(roster[i].u));
       const current=same?other:team.length!==6?null:memo.currentKey===currentKey?memo.current:C.raidReplay91(id,team,sh);
-      const useAlt=!current||raidRank440(other,current)<0;
+      // The current replay may include a guest. Training and inventory never do.
+      const useAlt=borrowed||!current||raidRank440(other,current)<0;
       memo.currentKey=currentKey;memo.current=current;
       return {current:current&&structuredClone(current),useAlt,base:structuredClone(useAlt?other:current),roster:useAlt?roster:team,cand,memo};
     }
@@ -3717,18 +3743,21 @@ function storyWinUnits(allyU,foeU,n=1000,floorWin=-1,pairMap=null,simOpt=null){
   // 同一目标共用固定随机种子，避免换队对比时出现抽样噪声导致单调性翻转
   const seed176=((simOpt&&simOpt.seed!=null)?simOpt.seed:storyTargetSeed(foeU,dbl,autoSw))>>>0;
   let cursor176=0;
-  if(storyTape176.seed!==seed176){storyTape176.seed=seed176;storyTape176.used=0}
-  const words176=storyTape176.words;
+  // League rounds alternate between five seeds. Keep a short, independent
+  // tape per opponent for this calculation only.
+  const tape=simOpt?.leagueTape||storyTape176;
+  if(tape.seed!==seed176){tape.seed=seed176;tape.used=0}
+  const words176=tape.words;
   // Each draw advances by exactly one constant, regardless of the outcome.
   // Outside the retained prefix, evaluate the same word at its absolute index.
   const nextWord176=()=>{
     const pos=cursor176++;
-    if(pos<storyTape176.used)return words176[pos];
+    if(pos<tape.used)return words176[pos];
     const state=seed176+storyImul(pos+1,0x6D2B79F5)|0;
     let t=storyImul(state^state>>>15,1|state);
     t=t+storyImul(t^t>>>7,61|t)^t;
     const word=(t^t>>>14)>>>0;
-    if(pos<words176.length){words176[pos]=word;storyTape176.used=pos+1}
+    if(pos<words176.length){words176[pos]=word;tape.used=pos+1}
     return word;
   };
   const nextRand=()=>nextWord176()/4294967296;
@@ -3757,6 +3786,7 @@ C.league89=(s,gyms,tier,region,offers=[])=>{
     const opt=storyFoeOpt(g,g.team.length,s,{elite:tier,autoSwitch:s.autoSwitch!==false});
     const enemies=g.team.map(([i])=>C.storyUnit({i:region==='unova'&&s.bossNight&&i===643?644:i,l:100,r:tier},null,opt));
     if(enemies.some(x=>!x))throw Error('缺少对手数据');
+    opt.leagueTape={seed:null,used:0,words:new Uint32Array(32768)};
     return {opt,enemies,cache:new Map(),name:g.leaderZh||g.leader};
   });
   if(!rounds.length)throw Error('尚未同步联盟名单');
@@ -3767,12 +3797,16 @@ C.league89=(s,gyms,tier,region,offers=[])=>{
     const u=C.storyUnit({...m,r:m.r>tier?tier+(m.r-tier)*.1:m.r},sh);
     if(!u)continue;
     const weight=Math.sqrt(u.hp*(u.def+u.spd))*u.off*Math.pow(1.06,u.l-100)*(1+u.spe/1800);
-    const x={m,u,weight},key=(m.borrowed?'guest:':'')+m.i+'|'+(m.b||[]).join(',');
+    // An identical battle profile needs one trial. A second friend with
+    // the same species can have a different level, rank, shiny or flavour.
+    const x={m,u,weight},key=m.borrowed?'guest:'+JSON.stringify([m.i,m.l,m.r,!!m.s,tasteSig(m.taste),m.b]):
+      m.i+'|'+(m.b||[]).join(',');
     byUid.set(String(m.u),x);
     if(!best.has(key)||best.get(key).weight<weight)best.set(key,x);
   }
   const base=[...best.values()].sort((a,b)=>b.weight-a.weight);
-  const pool=base.slice(0,120);
+  const own=base.filter(x=>!x.m.borrowed),loans=base.filter(x=>x.m.borrowed);
+  const pool=loans.length?own.slice(0,120).concat(loans).sort((a,b)=>b.weight-a.weight):own.slice(0,120);
   for(const x of pool){
     x.scores=rounds.map(r=>{
       const rec=storyPrepUnit(x.u,r.enemies,r.cache);
@@ -3802,9 +3836,29 @@ C.league89=(s,gyms,tier,region,offers=[])=>{
   }
   const saved=s.eventTeams?.['league:'+region]||[];
   const current=(saved.length?saved:s.team||[]).map(u=>byUid.get(String(u)));
-  const valid=current.length===6&&current.every(Boolean)&&C.teamLegal(current.map(x=>x.m),rule);
+  const valid=current.length===6&&current.every(Boolean)&&current.filter(x=>x.m.borrowed).length<=1&&C.teamLegal(current.map(x=>x.m),rule);
   if(valid)trial(current);
-  for(const order of orders){trial(seed(order));if(guests.length)trial(seed(order.filter(x=>!x.m.borrowed).concat(base.filter(x=>!x.m.borrowed))))}
+  for(const order of orders){trial(seed(order));if(loans.length)trial(seed(order.filter(x=>!x.m.borrowed).concat(own)))}
+  // Every legal loan gets a complete 64-trial series before any local
+  // search. Borrowing can be necessary when only five own slots are usable.
+  const anchor=top?.t,screened=new Set();
+  for(const x of loans){
+    let team=null,weak=Infinity;
+    if(anchor)for(let i=0;i<6;i++){
+      const rank=anchor[i].m.borrowed?-Infinity:anchor[i].score??-1e9;
+      if(rank>=weak||!legal(anchor.filter((_,j)=>j!==i),x))continue;
+      weak=rank;team=anchor.slice();team[i]=x;
+    }
+    if(!team){
+      const t=[x];
+      for(const v of own){if(legal(t,v))t.push(v);if(t.length===6)break}
+      if(t.length===6)team=t.slice(1).concat(x);
+    }
+    if(!team)continue;
+    trial(team);
+    if(!seen.has(JSON.stringify(team.map(v=>v.m.u))))throw Error('好友合排尚未完成，保留原队');
+    screened.add(x);
+  }
   if(!top)throw Error('可上场成员不足，无法组成符合规则的六人队');
   const options=[...new Set(orders.flatMap(a=>a.slice(0,12)))];
   for(let pass=0;pass<3&&Date.now()-start<12000;pass++){
@@ -3818,14 +3872,21 @@ C.league89=(s,gyms,tier,region,offers=[])=>{
     }
     if(old===top)break;
   }
-  const candidates=finals.sort((a,b)=>b.score-a.score).slice(0,8).map(v=>evaluate(v.t,1000));
-  const prev=valid?evaluate(current,1000):null;if(prev)candidates.push(prev);
-  if(guests.length){
-    const solo=finals.find(v=>v.t.every(x=>!x.m.borrowed));
-    if(solo)candidates.push(evaluate(solo.t,1000));
+  const verified=new Map();
+  function replay(t){
+    const key=JSON.stringify(t.map(x=>x.m.u));
+    if(!verified.has(key))verified.set(key,evaluate(t,1000));
+    return verified.get(key);
   }
-  const result=candidates.sort((a,b)=>b.win-a.win||Number(a.t.some(x=>x.m.borrowed))-Number(b.t.some(x=>x.m.borrowed))||b.score-a.score)[0];
-  return {team:result.t.map(x=>x.m.u),win:result.win,rows:result.rows,prev:prev?.win??null,checked:seen.size};
+  for(const v of finals.sort((a,b)=>b.score-a.score).slice(0,8))replay(v.t);
+  const prev=valid?replay(current):null;
+  if(loans.length){
+    const solo=finals.find(v=>v.t.every(x=>!x.m.borrowed));
+    if(solo)replay(solo.t);
+  }
+  const result=[...verified.values()].sort((a,b)=>b.win-a.win||Number(a.t.some(x=>x.m.borrowed))-Number(b.t.some(x=>x.m.borrowed))||b.score-a.score)[0];
+  return {team:result.t.map(x=>x.m.u),win:result.win,rows:result.rows,prev:prev?.win??null,checked:seen.size,
+    eligible:guests.length,screened:screened.size,finalists:verified.size};
 };
 
 C.storyWin=(team,foes,sh,n=1000,foeOpt=null)=>{
@@ -5177,8 +5238,8 @@ function* trials304(bid,s,sh,team,pool,rules,overview=false){
 // A stored event team can include members loaned or dispatched since
 // its last save. Apply the same availability to it and to the new lineup.
 C.raidIds417=(s,id)=>{
-  if(+s.cur?.foe===id&&s.zoneRoad?.length)return s.zoneRoad;
-  const saved=s.eventTeams?.['zone:'+C.bossZone(id)];
+  if(+s.cur?.foe===+id&&s.zoneRoad?.length)return s.zoneRoad;
+  const saved=+s.cur?.foe===+id&&s.cur.zone!=null?s.eventTeams?.['zone:'+s.cur.zone]:zoneSaved507(s,id);
   return saved?.length?saved:s.team;
 };
 // The on-demand worker receives a prefiltered box. Match the caller by the
@@ -5191,13 +5252,13 @@ C.raidStamp440=(s,id)=>{
     memo={day,pool:G.PCP.inputHash(JSON.stringify(['raid440',C.BOSS_MODEL,G.PCP.ugOwner(s),day,C.roster91({...s,mons:C.raidPool417(s)})]))};
     raidStamps440.set(s,memo);
   }
-  return G.PCP.inputHash(memo.pool+'|'+JSON.stringify(C.raidIds417(s,id)));
+  return G.PCP.inputHash(memo.pool+'|'+JSON.stringify(C.raidIds417(s,id))+C.zoneStamp507(s,id));
 };
 C.raidPool417=s=>{
   const busy=new Set();
   for(const sl of s.under?.slots||[])for(const u of sl.mons||[])busy.add(String(u));
   for(const u of s.candy?.run?.mons||[])busy.add(String(u));
-  return (s.mons||[]).filter(m=>(!m.w||m.w==='box')&&!m.link89&&m.u!=null&&!String(m.u).startsWith('f:')&&!busy.has(String(m.u)));
+  return (s.mons||[]).filter(m=>(!m.w||m.w==='box')&&!m.link89&&m.u!=null&&!ugIsBorrowed(m)&&!busy.has(String(m.u)));
 };
 C.trials304=trials304;C.expense304=expense304;
 G.PCC=C;

@@ -262,7 +262,7 @@ function slim(raw,meta,reuse174=null){
   }
   const zone=S.adv?.zone, battle=S.adv?.battle;
   const zoneBattle=!!(zone&&battle&&battle.zone!=null&&String(battle.zone)===String(zone.id));
-  const cur=zone&&typeof zone==='object'?{zone:String(zone.id??''),foe:String((zoneBattle&&battle.enemies?.[0]?.id)??zone.foe??zone.id??''),elite:Math.max(0,Math.min(5,Math.floor(+(zoneBattle?battle.elite:zone.elite)||0))),chroma:Math.max(0,Math.min(2,Math.floor(+(zoneBattle?battle.chroma:zone.chroma)||0))),inBattle:zoneBattle}:null;
+  const cur=zone&&typeof zone==='object'?{zone:String(zone.id??''),foe:String((zoneBattle?battle.enemies?.[0]?.id:null)??zone.foe??(+zone.id>=9000000?+zone.id-9000000:zone.id)??''),elite:Math.max(0,Math.min(5,Math.floor(+(zoneBattle?battle.elite:zone.elite)||0))),chroma:Math.max(0,Math.min(2,Math.floor(+(zoneBattle?battle.chroma:zone.chroma)||0))),inBattle:zoneBattle}:null;
   const readAt=Date.now(),hour=Number.isInteger(meta?.pageHour221)&&meta.pageHour221>=0&&meta.pageHour221<24?meta.pageHour221:new Date(readAt).getHours();
   const bossNight=(hour>=20||hour<8)&&!(S.adv?.chapter===0&&!S.adv?.unlocked);
   const bossWeather=zoneWeather(S.adv?.zone?.back??S.adv?.chapter??0,readAt,bossNight,S.roam);
@@ -288,6 +288,7 @@ function slim(raw,meta,reuse174=null){
     pace:S.stats&&+S.stats.playMs>0&&(+S.stats.battles>0||+S.stats.wins>0)?{b:+S.stats.battles||+S.stats.wins,ms:+S.stats.playMs}:null,
     league89:{link:S.link?.to||null,active:S.adv?.league?.reg||null,tiers:Object.fromEntries(['kanto','johto','hoenn','sinnoh','unova','kalos'].map(k=>[k,+S.eliteLeague?.[k]?.t||0]))},
     rst:wildProgress(S),
+    ...zoneCopies507(S),
     zoneRoad:zone&&Array.isArray(S.road)&&S.road.length?S.road.slice(0,6):null,
     zoneTeam218:zone?.id&&!zone.riddle?(S.road?.length?S.road:S.eventTeams?.['zone:'+zone.id]?.length?S.eventTeams['zone:'+zone.id]:S.team||[]).slice(0,6).map(String):[],
     worldLive:!!S.wb?.live,
@@ -937,6 +938,26 @@ function ugLendSave440(fl){
       taste:taste?{h:taste[0],up:{atk:taste[1],def:taste[2],spa:taste[3],spd:taste[4],spe:taste[5]}}:null};
   }
   return {day:fl.day,used,counts,copies};
+}
+// Keep only numerical battle data for referenced guests. Never merge into mons.
+function zoneCopies507(S){
+  if(!S.fl?.copies||S.fl.day!==ugDate())return {};
+  const fl=ugLendSave440(S.fl),copies={};
+  function collect(ids){
+    if(!Array.isArray(ids))return;
+    for(const uid of ids.slice(0,6)){
+      const from=String(uid).match(lendId440)?.[1];
+      if(!from)continue;
+      const key=inputHash(uid),m=fl.copies[key];
+      if(!m||fl.used[key]||fl.counts[inputHash(from)]>=3)continue;
+      if(m.taste&&(!['atk','def','spa','spd','spe'].includes(m.taste.h)||
+         !Object.values(m.taste.up).every(Number.isFinite)))continue;
+      copies[key]=m;
+    }
+  }
+  if(S.adv?.zone)collect(S.road);
+  for(const [k,v] of Object.entries(S.eventTeams||{}))if(/^zone:\d+$/.test(k))collect(v);
+  return Object.keys(copies).length?{zoneCopies507:{day:fl.day,copies}}:{};
 }
 function ugLendOffers440(snap,bay,fl,visible,selected,sp){
   const day=ugDate(),under=snap?.under;

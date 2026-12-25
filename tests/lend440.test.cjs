@@ -54,10 +54,25 @@ assert(run({lend440:{base:['a','b',null],slot:2,offers}}).borrow440.before===nul
 assert.equal(JSON.stringify(s),before);
 assert.deepEqual(run({}),owned);
 let fast=0,full=0;
+const screened=new Set();
+function track(team){
+  fast++;
+  const i=team.findIndex(m=>m.u.startsWith('lend440-'));assert(i>=0);
+  screened.add(team[i].u+'@'+i);
+}
 const f=PCC.ugDepthFast,g=PCC.ugDepth;
-PCC.ugDepthFast=(...a)=>{fast++;return f(...a)};
-PCC.ugDepth=(...a)=>{if(a[4]===96)full++;else fast++;return g(...a)};
+PCC.ugDepthFast=(...a)=>{track(a[1]);return f(...a)};
+PCC.ugDepth=(...a)=>{if(a[4]===96)full++;else track(a[1]);return g(...a)};
 const all=Array.from({length:90},(_,j)=>({...card,uid:'f:local'+(j/3|0)+':'+j,l:100-(j/10|0),i:[149,3,6,9,18,65,130,376,445,94][j%10],bonus:[3,6,10,15][j%4]}));
 const result=run({lend440:{base,slot:-1,offers:read(all)}});
-assert(result.borrow440&&fast<=42&&full<=7);
+// #30 supersedes the old 14-card shortlist: every legal slot gets one
+// screening pass. Preserve the 96-run replay cap, including the original team.
+const expected=new Set();
+for(const offer of read(all))for(let i=0;i<3;i++){
+  const t=s.mons.slice();t[i]=offer;
+  if(PCC.ugSupports('flooded',offer.i)&&PCC.teamLegal(t,PCC.BOSSRULE.ug))expected.add(offer.u+'@'+i);
+}
+assert.equal(expected.size,270);
+assert.deepEqual(screened,expected);
+assert(result.borrow440&&fast===expected.size&&full===7);
 console.log('PASS lend440 native availability, selection, stale, cap, collisions, payout, owned fallback; 90 offers', {fast,full});

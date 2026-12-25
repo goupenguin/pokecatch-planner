@@ -8,7 +8,7 @@ function signature(s,id,day){
   const zone=PCC.bossZone(+id),owner=PCP.ugOwner(s);
   if(!owner||s.lockOnly||!PCP.megaIds417.includes(+id))return '';
   return PCP.inputHash(JSON.stringify([MODEL,owner,day,+id,PCC.roster91(s),s.mons.map(m=>[m.w||'box',!!m.link89]),
-    PCC.raidIds417(s,+id),s.elite?.[zone]?.r?.t??s.elite?.[zone]?.t,s.elite?.[zone]?.mcCaught,s.elite?.[zone]?.cx?.caught,s.bossWeather?.[id],
+    PCC.raidIds417(s,+id),PCC.zoneStamp507(s,+id),s.elite?.[zone]?.r?.t??s.elite?.[zone]?.t,s.elite?.[zone]?.mcCaught,s.elite?.[zone]?.cx?.caught,s.bossWeather?.[id],
     !!s.bossNight,s.story?.unlocked,s.story?.badges,s.travelTo,s.linkSide,s.under?.slots?.map(x=>x.mons),s.candy?.run?.mons]));
 }
 // Daily draws depend on shiny ownership, not XP, coins or a snapshot timestamp.
@@ -355,7 +355,7 @@ function paint(host,rows,{name,id,snap,stage,asset,head,title,onSelect,teamHTML}
     if(head)head.textContent=title+' · '+(i+1)+' 档胜率 '+pct(r.base)+(next!==r.base?' → '+pct(next):'');
     const detail=document.createDocumentFragment();
     const hero=add(detail,'div',null,'display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin:4px 0;font-variant-numeric:tabular-nums');
-    add(hero,'b',(i+1)+' 档 · '+(r.useAlt?'首选队':'保留现队'),'color:#e3eefe;font-size:14px');
+    add(hero,'b',(i+1)+' 档 · '+(r.before?.some(m=>m.borrowed)?'自有队':r.useAlt?'首选队':'保留现队'),'color:#e3eefe;font-size:14px');
     add(hero,'strong',pct(r.base),'font-size:24px;line-height:1.2;color:#81ebd4');
     add(hero,'span',r.base.trial.wins+' / 4,000 胜','color:#bfcee5');
     if(r.current&&r.useAlt)add(hero,'span','现队 '+pct(r.current)+'（'+r.current.trial.wins+' 胜）'+(r.base.win===r.current.win?' · 胜率持平':' · '+points(r.base,r.current)),'color:#a2e9de');
@@ -373,7 +373,9 @@ function paint(host,rows,{name,id,snap,stage,asset,head,title,onSelect,teamHTML}
         add(cell,'small',m.l+' 级 · '+m.r+' 阶','color:#b7cbe3');
       }
     }
-    if(r.useAlt&&r.before?.length){
+    if(r.before?.some(m=>m.borrowed)){
+      add(detail,'span','现队含好友借宠，培养方案仅按自有队计算。');
+    }else if(r.useAlt&&r.before?.length){
       const out=r.before.filter(m=>!r.roster.some(n=>n.u===m.u)),into=r.roster.filter(m=>!r.before.some(n=>n.u===m.u));
       if(r.current?.win===r.base.win)add(detail,'span','与现队胜率相同，按伤害和回合选队');
       if(out.length)add(detail,'span','换下 '+out.map(nm).join('、')+'，换上 '+into.map(nm).join('、'));
