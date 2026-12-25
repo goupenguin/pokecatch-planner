@@ -1,7 +1,7 @@
 // One six-tier comparison for the native raid entry, planner and idle queue.
 (function(G){
 'use strict';
-const slot='pcpRaid417',MODEL='mega6-458.1',SAMPLES=4000;
+const slot='pcpRaid417',MODEL='mega6-518.1',SAMPLES=4000;
 const pct=q=>q&&Number.isFinite(q.win)?(Math.round(q.win*10000)/100)+'%':'缺员';
 function signature(s,id,day){
   if(!s?.mons?.length)return '';
@@ -352,13 +352,15 @@ function paint(host,rows,{name,id,snap,stage,asset,head,title,onSelect,teamHTML}
       toggle.style.border='1px solid '+(i===j?'#61ddbe':'#445470');
     }
     const r=rows[i],{best,plans,next}=tabs[i];
-    if(head)head.textContent=title+' · '+(i+1)+' 档胜率 '+pct(r.base)+(next!==r.base?' → '+pct(next):'');
+    const saved=r.savedBest&&r.current&&r.before?.some(m=>m.borrowed);
+    if(head)head.textContent=title+' · '+(i+1)+' 档胜率 '+(saved?pct(r.current)+' · 保留好友预设':pct(r.base)+(next!==r.base?' → '+pct(next):''));
     const detail=document.createDocumentFragment();
     const hero=add(detail,'div',null,'display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin:4px 0;font-variant-numeric:tabular-nums');
+    if(saved)add(hero,'b','建议保留好友预设 · '+pct(r.current)+PCC.bossPace514(r.current),'color:#a2e9de;flex-basis:100%');
     add(hero,'b',(i+1)+' 档 · '+(r.before?.some(m=>m.borrowed)?'自有队':r.useAlt?'首选队':'保留现队'),'color:#e3eefe;font-size:14px');
     add(hero,'strong',pct(r.base),'font-size:24px;line-height:1.2;color:#81ebd4');
-    add(hero,'span',r.base.trial.wins+' / 4,000 胜','color:#bfcee5');
-    if(r.current&&r.useAlt)add(hero,'span','现队 '+pct(r.current)+'（'+r.current.trial.wins+' 胜）'+(r.base.win===r.current.win?' · 胜率持平':' · '+points(r.base,r.current)),'color:#a2e9de');
+    add(hero,'span',r.base.trial.wins+' / 4,000 胜'+PCC.bossPace514(r.base),'color:#bfcee5');
+    if(r.current&&r.useAlt&&!saved)add(hero,'span','现队 '+pct(r.current)+PCC.bossPace514(r.current)+'（'+r.current.trial.wins+' 胜）'+(r.base.win===r.current.win?' · 胜率持平':' · '+points(r.base,r.current)),'color:#a2e9de');
     advice458(detail,r,add,nm);
     if(best)add(detail,'div','组合培养可达 '+pct(best.q)+' · '+points(best.q,r.base)+'，详见队伍下方','color:#aaf2dc');
     add(detail,'b','出战顺序','font-size:13px;color:#ceddf2;margin-top:3px');
@@ -377,7 +379,7 @@ function paint(host,rows,{name,id,snap,stage,asset,head,title,onSelect,teamHTML}
       add(detail,'span','现队含好友借宠，培养方案仅按自有队计算。');
     }else if(r.useAlt&&r.before?.length){
       const out=r.before.filter(m=>!r.roster.some(n=>n.u===m.u)),into=r.roster.filter(m=>!r.before.some(n=>n.u===m.u));
-      if(r.current?.win===r.base.win)add(detail,'span','与现队胜率相同，按伤害和回合选队');
+      if(r.current?.win===r.base.win)add(detail,'span',PCC.bossFaster514(r.base,r.current,SAMPLES)?'两队模拟均全胜，首选队平均更快':'与现队胜率相同，按伤害和回合选队');
       if(out.length)add(detail,'span','换下 '+out.map(nm).join('、')+'，换上 '+into.map(nm).join('、'));
       else add(detail,'span','按上图顺序出战');
     }

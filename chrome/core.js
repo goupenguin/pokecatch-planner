@@ -757,7 +757,9 @@ function panelGate123(){
   let key='',at=0;
   return (s,calc,file,now,quiet)=>{
     const r=s.rst;
+    const cfg=s.capture505;
     const next=calc&&JSON.stringify([calc,file,s.story?.chapter,s.story?.badges,s.story?.paid,
+      s.linkSide,cfg?.on,cfg?.target,cfg?.shiny,cfg?.full,cfg?.open,cfg?.keep,cfg?.trades,cfg?.to,
       s.story?.pending,r?.why,r?.battleShiny,s.items,s.buffs,s.eggs,s.eggLaid,s.eggWait165,s.legTries]);
     const defer=!!(quiet&&next&&key===next&&now>=at&&now-at<60000&&
       !r?.battleShiny&&!r?.why&&!s.story?.activity&&!s.story?.pending&&!s.training?.paused);
@@ -2199,11 +2201,12 @@ function wildPreflight505(lock,s,W,species,capture,now){
 // Analyze which legitimate in-game changes (capture berries, region/map, pool berries, time/weather,
 // shiny-rate berry, or capture/PC toggles) can turn an uncatchable period into a catchable one.
 function wildRescue516(s,W,species,capture,opt={}){
-  const now=opt.now||Date.now(),rows=Array.isArray(opt.rows)?opt.rows:[];
+  const now=Number.isFinite(+opt.now)?+opt.now:Date.now(),rows=Array.isArray(opt.rows)?opt.rows:[];
   const R=opt.R||(s?.seed&&W?.key?mkRoll(W.key,s.seed.since,s.seed.id):null);
   const out={minNeed:null,maxCap:.9,impossibleAt:false,options:[],ats:[]};
   if(!s?.seed||!W?.key||!species?.sp||!capture||!R)return out;
   const rewind=+opt.rewind||0,unlocked=Number.isInteger(opt.unlocked)?opt.unlocked:(s.story?.unlocked??999);
+  const period=Number.isInteger(+opt.period)&&+opt.period>0?Math.min(19,+opt.period):0;
   const filter=opt.filter||'all',nameOf=opt.nameOf||(id=>species.sp[id]?.n||'#'+id);
   const shIdx=opt.shIdx||wildShinyIndex(s);
   const reachable=r=>r?.entry&&r.region?.next&&r.entry.ci<=unlocked&&!(r.entry.wildCount&&r.region.next.left+rewind<=r.entry.wildBefore);
@@ -2222,9 +2225,38 @@ function wildRescue516(s,W,species,capture,opt={}){
   if(cfg.on===false)out.options.push({kind:'off',text:'游戏已关闭捕捉，先在冒险页开启捕捉开关。'});
   if(cfg.full===true)out.options.push({kind:'full',text:'PC 仓库已满，先腾出至少 1 个空位。'});
   if(cfg.on===false||cfg.full===true)return out;
-  const arrival=opt.arrival||(left=>now);
-  const curCap=huntActive(s,'capture',now)?.key||'';
-  const curMult=curCap==='golden-razz-berry'?1.5:curCap==='razz-berry'?1.25:1;
+  const hasWildN=Number.isSafeInteger(s.wildN)&&s.wildN>=0;
+  const pace=opt.pace!==undefined?opt.pace:s.wildPace;
+  const baseForecast=opt.forecast||(hasWildN?wildForecast(R,s.wildN,W,s,pace,now):null);
+  const arrival=typeof opt.arrival==='function'?opt.arrival:(baseForecast?left=>baseForecast.timeOf(left):()=>now);
+  const rowTime=r=>typeof opt.arrival==='function'?arrival(r.region.next.left):(Number.isFinite(+r.region.next.time)?+r.region.next.time:arrival(r.region.next.left));
+  const curShot=opt.shot||wildCatcher505(s,W,species,capture,{R});
+  // Untimed previews describe the current conditions, not an ETA promise.
+  out.timed=!!baseForecast?.timed||(!opt.forecast&&typeof opt.arrival==='function');
+  const HOUR=3600000;
+  const bagOf=key=>{
+    const v=s.items?.[key];
+    return Number.isSafeInteger(v)&&v>0?v:(Number.isFinite(+v)&&+v>0?Math.floor(+v):0);
+  };
+  // Official berry duration: 1h per berry, same-berry top-up via berryGain510 up to 8h cap; switching resets to 1h.
+  const berryUntil=(fam,key)=>{
+    const bag=bagOf(key);
+    if(bag<=0)return 0;
+    const cur=huntActive(s,fam,now);
+    let left=cur&&cur.key===key?cur.until-now:0,used=0;
+    if(!cur||cur.key!==key){left=HOUR;used=1;}
+    while(used<bag){
+      const gain=berryGain510(left);
+      if(!(gain>0))break;
+      left+=gain;used++;
+    }
+    return used>0?now+left:0;
+  };
+  const countAt=(fam,key,t)=>{
+    const cur=huntActive(s,fam,now);
+    const start=cur?.key===key?cur.until:now;
+    return Math.max(1,Math.floor((t-start)/HOUR)+1);
+  };
   const addSamples=(list,limit=3)=>{
     const seen=new Set(),res=[];
     for(const item of list){
@@ -2238,29 +2270,54 @@ function wildRescue516(s,W,species,capture,opt={}){
   if(out.minNeed!==null&&out.minNeed<.9){
     const live=rows.filter(r=>reachable(r)&&matchF(r.state));
     const checkBerry=(key,mult,label)=>{
-      if(curMult>=mult)return null;
-      const virt={...s,buffs:{...(s.buffs||{}),capture:{key,until:now+86400000}}};
+      const bag=bagOf(key);
+      if(bag<=0)return null;
+      const until=berryUntil('capture',key);
+      if(!(until>now))return null;
+      const virt={...s,buffs:{...(s.buffs||{}),capture:{key,until}}};
       const test=wildCatcher505(virt,W,species,capture,{R});
-      const hits=[];
+      const hits=[],hitKeys=new Set();
+      const later=new Map();
       for(const r of live){
-        const t=arrival(r.region.next.left);
-        const res=test(r.id,r.region.next.at,t,r.region.reg,true,undefined,r.entry);
-        if(res.ok)hits.push({id:r.id,name:nameOf(r.id),label:r.entry.label,state:r.state,at:r.region.next.at,odds:res.odds});
+        const t=rowTime(r);
+        if(!Number.isFinite(t))continue;
+        const delayed=t>=until;
+        if(delayed&&(!out.timed||t<now+HOUR))continue;
+        const baseRes=r.shot??curShot(r.id,r.region.next.at,t,r.region.reg,true,undefined,r.entry);
+        if(baseRes?.ok)continue;
+        const activeAt=huntActive(s,'capture',t)?.key||'';
+        const activeMult=activeAt==='golden-razz-berry'?1.5:activeAt==='razz-berry'?1.25:1;
+        if(activeMult>=mult)continue;
+        // A single berry used shortly before the throw is a separate,
+        // conditional suggestion. Never count it as a hit with today's buff.
+        if(delayed&&!later.has(t)){
+          const near={...virt,buffs:{...virt.buffs,capture:{key,until:t+HOUR/2}}};
+          later.set(t,wildCatcher505(near,W,species,capture,{R}));
+        }
+        const res=(delayed?later.get(t):test)(r.id,r.region.next.at,t,r.region.reg,true,undefined,r.entry);
+        if(res.ok){
+          if(delayed){
+            if(!out.later)out.later={berry:key,label,id:r.id,name:nameOf(r.id),place:r.entry.label,left:r.region.next.left};
+            continue;
+          }
+          hits.push({id:r.id,name:nameOf(r.id),label:r.entry.label,state:r.state,at:r.region.next.at,odds:res.odds,count:countAt('capture',key,t)});
+          hitKeys.add(r.region.reg+'|'+r.entry.ci+'|'+(r.part??r.entry.part??r.entry.nm)+'|'+r.region.next.at);
+        }
       }
       if(!hits.length)return null;
       hits.sort((a,b)=>Number(a.state!=='miss')-Number(b.state!=='miss')||b.odds-a.odds);
-      return {kind:'berry',berry:key,label,mult,bag:+(s.items?.[key]||0),total:hits.length,
-        miss:hits.filter(x=>x.state==='miss').length,samples:addSamples(hits)};
+      return {opt:{kind:'berry',berry:key,label,mult,bag,total:hits.length,
+        miss:hits.filter(x=>x.state==='miss').length,samples:addSamples(hits)},keys:hitKeys};
     };
     const razz=checkBerry('razz-berry',1.25,'蔓莓果 ×1.25');
-    if(razz)out.options.push(razz);
+    if(razz)out.options.push(razz.opt);
     const gold=checkBerry('golden-razz-berry',1.5,'金色蔓莓果 ×1.5');
-    if(gold&&(!razz||gold.total>razz.total||gold.miss>razz.miss))out.options.push(gold);
+    if(gold&&(!razz||gold.opt.total>razz.opt.total||gold.opt.miss>razz.opt.miss||[...gold.keys].some(k=>!razz.keys.has(k))))out.options.push(gold.opt);
   }
   // 2. Switching to another unlocked region (different region completion -> different shiny ordinal or species)
   if(Array.isArray(opt.allRows)&&opt.allRows.length>rows.length){
     const curIds=new Set(rows.map(r=>r.region?.reg));
-    const other=opt.allRows.filter(r=>reachable(r)&&!curIds.has(r.region?.reg)&&r.shot?.ok&&matchF(r.state));
+    const other=opt.allRows.filter(r=>reachable(r)&&!curIds.has(r.region?.reg)&&(r.shot??curShot(r.id,r.region.next.at,rowTime(r),r.region.reg,true,undefined,r.entry))?.ok&&matchF(r.state));
     if(other.length){
       other.sort((a,b)=>Number(a.state!=='miss')-Number(b.state!=='miss')||a.region.next.left-b.region.next.left);
       out.options.push({kind:'region',total:other.length,miss:other.filter(x=>x.state==='miss').length,
@@ -2269,78 +2326,119 @@ function wildRescue516(s,W,species,capture,opt={}){
   }
   // 3. Relaxing filter (if filtered to miss, check if gone/have are catchable on the same period)
   if(filter==='miss'){
-    const anyCatch=rows.filter(r=>reachable(r)&&r.shot?.ok&&r.state!=='miss');
+    const anyCatch=rows.filter(r=>reachable(r)&&(r.shot??curShot(r.id,r.region.next.at,rowTime(r),r.region.reg,true,undefined,r.entry))?.ok&&r.state!=='miss');
     if(anyCatch.length){
       out.options.push({kind:'filter',total:anyCatch.length,
         samples:addSamples(anyCatch.map(r=>({id:r.id,name:nameOf(r.id),label:r.entry.label,state:r.state})))});
     }
   }
-  // 4. Pool-changing berries (cheri/bluk/nanab/enigma) re-rolling species on the SAME ordinal `at`
-  const curShot=opt.shot||wildCatcher505(s,W,species,capture,{R});
-  const regsList=Array.isArray(opt.regs)?opt.regs:[];
-  const wxOf=opt.wxOf,phaseOf=opt.phaseOf||wildPhaseAt,registered=opt.registered||wildRegistered(species,s);
-  const tierOf=id=>+(species.sp[id]?.y||0),linkSide=s.link?.side;
-  if(out.minNeed!==null&&out.minNeed<.6*curMult&&regsList.length&&wxOf){
+  // 4 & 5 reuse predictWildRegions so route wild counts, tide/day/night gates, forms and periods match the game.
+  const wxOf=opt.wxOf,rawPhaseOf=typeof opt.phaseOf==='function'?opt.phaseOf:wildPhaseAt;
+  const phaseAt=t=>rawPhaseOf(t,unlocked);
+  const registered=opt.registered||wildRegistered(species,s);
+  const tierOf=id=>+(species.sp[id]?.y||0),linkSide=s.linkSide||s.link?.side||'';
+  const baseBuffOf=typeof opt.bctx==='function'?opt.bctx:(t=>wildBuffCtx({buffs:s.buffs||{},dexHere:s.dexHere||{},tierOf,linkSide,W,now:t}));
+  const poolRegIds=[],seenPoolReg=new Set();
+  const pushPoolReg=rg=>{const id=typeof rg==='string'?rg:rg?.reg;if(id&&!seenPoolReg.has(id)){seenPoolReg.add(id);poolRegIds.push(id);}};
+  if(Array.isArray(opt.regs)){
+    for(const rg of opt.regs)if(typeof rg==='string'||rg?.next)pushPoolReg(rg);
+  }else{
+    for(const r of rows)if(r?.region?.next)pushPoolReg(r.region.reg);
+  }
+  const prevMeta=WMETA,prevQuests=wildQuests;
+  if(s.wildGifts)setWildMeta(W,s.wildGifts);
+  try{
+    // 4. Pool-changing berries (cheri/bluk/nanab/enigma) re-rolling species on the SAME ordinal `at`
     const poolBerries=[['cheri-berry','樱子果（普通池）','rare'],['bluk-berry','墨莓果（罕见池）','rare'],
-      ['nanab-berry','蕉香果（稀有池）','rare'],['enigma-berry','谜芝果（未图鉴池）','dex']];
-    const seenReg=new Set();
-    const regionPoints=regsList.filter(rg=>rg?.next&&!seenReg.has(rg.reg)&&seenReg.add(rg.reg));
-    for(const [bk,blabel,family] of poolBerries){
-      const vb={...(s.buffs||{}),[family]:{key:bk,until:now+86400000}};
-      const bctxObj=wildBuffCtx({buffs:vb,dexHere:s.dexHere||{},tierOf,linkSide,W,now});
-      const hits=[];
-      for(const rg of regionPoints){
-        const at=rg.next.at,left=rg.next.left,t=arrival(left),ph=phaseOf(t,unlocked);
-        for(const ch of W.ch||[]){
-          if(ch.reg!==rg.reg||ch.i>unlocked)continue;
-          let wildBefore=0;
-          for(let pi=0;pi<(ch.routes||[]).length;pi++){
-            const rt=ch.routes[pi],wc=rt.wc||0;
-            if(wc&&left+rewind<=wildBefore){wildBefore+=wc;continue}
-            wildBefore+=wc;
-            const sky=wxOf(ch.i,rt.nm,rt.indoor,t);
-            const pool=wildPoolOf(rt,ph,sky,ch.reg,t,bctxObj,s.wildGifts,W);
-            const pick=pickWildAt(R,at,pool,ch.myth||W.myth?.[ch.reg],W.mew||3e-4);
-            if(!pick)continue;
-            const fid=pick.id===666?wildPattern(s.patternZone,ch.reg):pick.id;
+      ['nanab-berry','蕉香果（稀有池）','rare'],['enigma-berry','谜芝果（未图鉴池）','dex']].filter(([key])=>bagOf(key)>0);
+    if(poolBerries.length&&hasWildN&&out.minNeed!==null&&!out.impossibleAt&&poolRegIds.length&&typeof wxOf==='function'){
+      const curShinyBuff=wildShinyBuff(s,now);
+      const predForecast=opt.forecast||(baseForecast?.timed?baseForecast:null);
+      const basePred=predictWildRegions(R,s.wildN,W,{unlocked,buff:curShinyBuff,phase:phaseAt(now),registered,
+        shiny:s.dexShiny||[],shinyState:shIdx,regions:species.regions||{},regs:poolRegIds,enterAt:now,period,
+        wxOf,forecast:predForecast,timeOf:predForecast?predForecast.timeOf:arrival,phaseOf:phaseAt,patternZone:s.patternZone,buffOf:baseBuffOf});
+      const baseFid=new Map(),baseOk=new Set();
+      for(const rg of basePred){
+        if(!rg.next||!atSet.has(rg.next.at))continue;
+        const t=predForecast?(rg.next.time??predForecast.timeOf(rg.next.left)):arrival(rg.next.left);
+        for(const m of rg.maps||[]){
+          if(m.ci>unlocked||(m.wildCount&&rg.next.left+rewind<=m.wildBefore))continue;
+          const fid=m.formId??m.id,key=rg.reg+'|'+m.ci+'|'+m.part+'|'+rg.next.at;
+          baseFid.set(key,fid);
+          if(matchF(stateOf(fid))&&curShot(fid,rg.next.at,t,rg.reg,true,undefined,m).ok)baseOk.add(key);
+        }
+      }
+      for(const [bk,blabel,family] of poolBerries){
+        const bag=bagOf(bk);
+        if(bag<=0)continue;
+        const until=berryUntil(family,bk);
+        if(!(until>now))continue;
+        const vb={...(s.buffs||{}),[family]:{key:bk,until}};
+        const buffCache=new Map();
+        const buffOf=t=>{if(!buffCache.has(t))buffCache.set(t,wildBuffCtx({buffs:vb,dexHere:s.dexHere||{},tierOf,linkSide,W,now:t}));return buffCache.get(t);};
+        const pred=predictWildRegions(R,s.wildN,W,{unlocked,buff:curShinyBuff,phase:phaseAt(now),registered,
+          shiny:s.dexShiny||[],shinyState:shIdx,regions:species.regions||{},regs:poolRegIds,enterAt:now,period,
+          wxOf,forecast:predForecast,timeOf:predForecast?predForecast.timeOf:arrival,phaseOf:phaseAt,patternZone:s.patternZone,buffOf});
+        const hits=[];
+        for(const rg of pred){
+          if(!rg.next||!atSet.has(rg.next.at))continue;
+          const t=predForecast?(rg.next.time??predForecast.timeOf(rg.next.left)):arrival(rg.next.left);
+          if(!(until>t)||huntActive(s,family,t)?.key===bk)continue;
+          for(const m of rg.maps||[]){
+            if(m.ci>unlocked||(m.wildCount&&rg.next.left+rewind<=m.wildBefore))continue;
+            const fid=m.formId??m.id,key=rg.reg+'|'+m.ci+'|'+m.part+'|'+rg.next.at;
+            if(baseOk.has(key)||baseFid.get(key)===fid)continue;
             const st=stateOf(fid);
             if(!matchF(st))continue;
-            const res=curShot(fid,at,t,ch.reg,true,undefined,{ci:ch.i,nm:rt.nm});
-            if(res.ok)hits.push({id:fid,name:nameOf(fid),label:ch.label,state:st,odds:res.odds});
+            const res=curShot(fid,rg.next.at,t,rg.reg,true,undefined,m);
+            if(res.ok)hits.push({id:fid,name:nameOf(fid),label:m.label,state:st,odds:res.odds,count:countAt(family,bk,t)});
           }
+        }
+        if(hits.length){
+          hits.sort((a,b)=>Number(a.state!=='miss')-Number(b.state!=='miss')||b.odds-a.odds);
+          out.options.push({kind:'pool',berry:bk,label:blabel,bag,
+            total:hits.length,miss:hits.filter(x=>x.state==='miss').length,samples:addSamples(hits)});
+        }
+      }
+    }
+    // 5. Starf berry (x2 shiny rate) -> unlocks a genuinely new shiny ordinal for this period within real duration
+    const starfBag=bagOf('starf-berry');
+    const curStarf=huntActive(s,'shiny',now);
+    const starfUntil=starfBag>0?berryUntil('shiny','starf-berry'):0;
+    const starfExtends=starfUntil>now&&(!curStarf||(baseForecast?.timed&&Number.isFinite(baseForecast.cut)&&starfUntil>curStarf.until));
+    const starfRegs=Array.isArray(opt.openRegs)&&opt.openRegs.length?opt.openRegs:poolRegIds;
+    if(hasWildN&&starfExtends&&typeof wxOf==='function'&&starfRegs.length){
+      const s2={...s,buffs:{...(s.buffs||{}),shiny:{key:'starf-berry',until:starfUntil}}};
+      const f2=wildForecast(R,s.wildN,W,s2,pace,now);
+      const curCut=curStarf?(baseForecast?.timed?baseForecast.cut:Infinity):s.wildN;
+      const pred2=predictWildRegions(R,s.wildN,W,{unlocked,buff:2,phase:phaseAt(now),registered,
+        shiny:s.dexShiny||[],shinyState:shIdx,regions:species.regions||{},regs:starfRegs,enterAt:now,period,
+        wxOf,forecast:f2.timed?f2:null,timeOf:f2.timed?f2.timeOf:arrival,phaseOf:phaseAt,patternZone:s.patternZone,buffOf:baseBuffOf});
+      const hits=[];
+      for(const rg of pred2){
+        if(!rg.next)continue;
+        const at=rg.next.at;
+        if(atSet.has(at)||!(at>=curCut&&at<f2.cut))continue;
+        const baseRate=wildRate(W.shinyRate||1/2048,rg.done,1);
+        if(R('wild',at,0)<baseRate)continue;
+        const t=f2.timed?(rg.next.time??f2.timeOf(rg.next.left)):arrival(rg.next.left);
+        if(!(starfUntil>t))continue;
+        for(const m of rg.maps||[]){
+          if(m.ci>unlocked||(m.wildCount&&rg.next.left+rewind<=m.wildBefore))continue;
+          const fid=m.formId??m.id,st=stateOf(fid);
+          if(!matchF(st))continue;
+          const res=curShot(fid,at,t,rg.reg,true,undefined,m);
+          if(res.ok)hits.push({id:fid,name:nameOf(fid),label:m.label,reg:rg.reg,left:rg.next.left,at,state:st,odds:res.odds,count:countAt('shiny','starf-berry',t)});
         }
       }
       if(hits.length){
-        hits.sort((a,b)=>Number(a.state!=='miss')-Number(b.state!=='miss')||b.odds-a.odds);
-        out.options.push({kind:'pool',berry:bk,label:blabel,bag:+(s.items?.[bk]||0),
-          total:hits.length,miss:hits.filter(x=>x.state==='miss').length,samples:addSamples(hits)});
+        hits.sort((a,b)=>Number(a.state!=='miss')-Number(b.state!=='miss')||a.left-b.left);
+        out.options.push({kind:'starf',berry:'starf-berry',label:'星桃果 ×2 闪光率',bag:starfBag,
+          total:hits.length,miss:hits.filter(x=>x.state==='miss').length,left:hits[0].left,samples:addSamples(hits)});
       }
     }
-  }
-  // 5. Starf berry (x2 shiny rate) -> unlocks an earlier shiny ordinal `at'` with brand-new wildcatch rolls!
-  if(wildShinyBuff(s,now)<2&&wxOf&&opt.openRegs?.length){
-    const s2={...s,buffs:{...(s.buffs||{}),shiny:{key:'starf-berry',until:now+86400000}}};
-    const f2=wildForecast(R,s.wildN,W,s2,s.wildPace,now);
-    const pred2=predictWildRegions(R,s.wildN,W,{unlocked,buff:2,phase:phaseOf(now,unlocked),registered,
-      shiny:s.dexShiny||[],shinyState:shIdx,regions:species.regions||{},regs:opt.openRegs,enterAt:now,period:0,
-      wxOf,forecast:f2,phaseOf,patternZone:s.patternZone,buffOf:opt.bctx});
-    const hits=[];
-    for(const rg of pred2){
-      if(!rg.next||atSet.has(rg.next.at))continue;
-      const t=f2.timeOf(rg.next.left);
-      for(const m of rg.maps||[]){
-        if(m.ci>unlocked||(m.wildCount&&rg.next.left+rewind<=m.wildBefore))continue;
-        const fid=m.formId??m.id,st=stateOf(fid);
-        if(!matchF(st))continue;
-        const res=curShot(fid,rg.next.at,t,rg.reg,true,undefined,m);
-        if(res.ok)hits.push({id:fid,name:nameOf(fid),label:m.label,reg:rg.reg,left:rg.next.left,at:rg.next.at,state:st,odds:res.odds});
-      }
-    }
-    if(hits.length){
-      hits.sort((a,b)=>Number(a.state!=='miss')-Number(b.state!=='miss')||a.left-b.left);
-      out.options.push({kind:'starf',berry:'starf-berry',label:'星桃果 ×2 闪光率',bag:+(s.items?.['starf-berry']||0),
-        total:hits.length,miss:hits.filter(x=>x.state==='miss').length,left:hits[0].left,samples:addSamples(hits)});
-    }
+  }finally{
+    WMETA=prevMeta;wildQuests=prevQuests;
   }
   return out;
 }
