@@ -55,6 +55,7 @@ const engine=process.env.ENGINE407||'chromium';
         await tap(button);
         await result.waitFor({state:'visible',timeout:20000});
         const ms=Date.now()-start;
+        assert.deepEqual(await page.evaluate(()=>[runs440[0].bid,runs440[0].mode,runs440[0].active93]),[73821,{tier:5,chroma:false},true]);
         const text=await result.innerText();
         assert.match(text,/开 雷击/);assert.match(text,/当前 .*%.*全开 .*%.*通用 .*%.*搜索 .*%/);
         assert.match(text,/异色捷克罗姆/);
@@ -74,7 +75,14 @@ const engine=process.env.ENGINE407||'chromium';
         assert.match(await result.innerText(),/保留当前招式/);
         assert.equal(await page.evaluate(()=>runs440.length),2);
         await page.evaluate(()=>push440(false,88));
+        // Fold state is private to the account. Reopen it with the same
+        // interactions and verify no result from the previous player leaks.
+        assert.equal(await shelf.evaluate(e=>e.open),false);
+        assert.equal(await result.count(),0);
+        await tap(toggle);
+        await tap(shelf.locator('[data-fold=compare99]>summary'));
         await button.waitFor({state:'visible'});
+        assert.equal(await page.evaluate(()=>runs440.length),2);
         assert.equal(await result.count(),0);
         assert.deepEqual(errors,[]);
         console.log('PASS moves440 UI',engine,width,ms+' ms',text.split('\n').slice(0,4).join(' '));

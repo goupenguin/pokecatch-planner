@@ -2073,7 +2073,41 @@ const TASTE_SIG_WM=typeof WeakMap!=='undefined'?new WeakMap():null;
 function tasteSig(ta){if(!ta)return '';if(TASTE_SIG_WM){let s=TASTE_SIG_WM.get(ta);if(s===undefined){s=(ta.h||'')+':'+JSON.stringify(ta.up||'');TASTE_SIG_WM.set(ta,s)}return s}return (ta.h||'')+':'+JSON.stringify(ta.up||'')}
 function resetBossCaches(){raidFrame440=null;raidPrefix440.clear();recentPairs.clear();engMvMap=null;engMvSrc=null;engAllyCache.clear();engWinMemo.clear();cutMemo.clear();engUnitCache.clear();engLearnCache.clear();bossCfgCache.clear();engCounterCache.clear();bossSimMemo.clear()}
 function mvByKey(k){if(!D.moves||!D.moves.mv)return null;if(engMvSrc!==D.moves){engMvSrc=D.moves;engMvMap=Object.create(null);for(let i=0;i<D.moves.mv.length;i++)engMvMap[D.moves.mv[i][0]]=D.moves.mv[i]}return engMvMap[k]||null}
-function lztElitePair(v,tier,chroma){if(chroma)return v.c||v.n;if(!v.e)return v.n;return Array.isArray(v.e[0])?v.e[tier-1]:v.e}
+// Drive modules have no elite ladder, but inherit Genesect's chroma multipliers.
+const NO_DAILY_BOSS93=new Set([137,233,556,707,412,415,420,421,442,446]);
+C.dailyBoss93=(id,requested)=>Number.isInteger(id)&&id>=1&&id<=721&&!LZT[id]&&!C.isLegend(id)&&
+  !NO_DAILY_BOSS93.has(id)&&(!!requested||D.boss?.kind?.[id]!=='bloc');
+C.skillGuest93=(m,i,daily)=>!!(m?.npc||m?.borrowed||m?.lent||m?.bot||
+  /^(?:f:|f-|rl-|npc\d*:)/.test(String(m?.u??''))||daily&&i>=2);
+C.isDrive93=bid=>bid>=64901&&bid<=64904&&Number.isInteger(bid);
+function driveChroma(v){return v.ne&&C.isDrive93(+v.z)}
+// The game checks both the zone's dex record and current ownership. Compute
+// all four bits in a single pass so a changed roster invalidates panel tiers.
+C.driveMask496=snap=>{
+  if(Number.isInteger(snap?.driveOwned496))return snap.driveOwned496&15;
+  if(!Array.isArray(snap?.mons)||!snap.mons.length||snap.lockOnly)return 0;
+  let registered=0,owned=0;
+  for(const list of [snap.dexCaught,snap.dexLost])for(const id of list||[]){
+    if(C.isDrive93(+id))registered|=1<<(+id-64901);
+  }
+  if(!registered)return 0;
+  for(const m of snap.mons){
+    if(!C.isDrive93(+m?.i)||C.skillGuest93(m,0,false))continue;
+    owned|=registered&(1<<(+m.i-64901));
+    if(owned===registered)break;
+  }
+  return owned;
+};
+// A temporary subset of available fighters must not hide a zone owner
+// currently working underground or in the nursery. This never touches saves.
+C.availableBoss496=(snap,mons,bid)=>C.isDrive93(+bid)?
+  {...snap,mons,driveOwned496:C.driveMask496(snap)}:{...snap,mons};
+C.driveStage496=(bid,snap,mask=C.driveMask496(snap))=>{
+  if(!(mask&(1<<(+bid-64901))))return 'normal';
+  if(snap.elite?.[bid]?.cx?.caught)return 'done';
+  return snap.elite?.[649]?.cx?.caught?'capture':'locked';
+};
+function lztElitePair(v,tier,chroma){if(chroma)return driveChroma(v)?LZT[649].c:v.c||v.n;if(!v.e)return v.n;return Array.isArray(v.e[0])?v.e[tier-1]:v.e}
 function zoneMode(){if(ZMODE)return ZMODE;ZMODE=new Map();
   for(const [id,v] of Object.entries(LZT)){const bi=C.bossIdx(+id);if(bi<0)continue;
     if(v.mg){const k=lztElitePair(v,1,false);ZMODE.set(bi,{hs:k[0]/v.n[0],ps:k[1]/v.n[1],hp:k[0],pwr:k[1],aura:0,tier:1,chroma:false,bRank:1,bShiny:false})}
@@ -2099,6 +2133,7 @@ C.bossStage=(tag,snap)=>{
   if(!match)return null;
   const bid=+match[1],zone=LZT[bid];
   if(!snap)return null;
+  if(zone&&driveChroma(zone))return bid+':'+C.driveStage496(bid,snap);
   if(!zone||zone.mc||zone.ne||zone.wb)return null;
   const caught=zone.mg||snap?.dexCaught?.some(id=>+id===+zone.z||+id===bid);
   if(!caught||(!zone.mg&&!tag.endsWith('|e')&&!tag.startsWith('lv|')))return bid+':normal';
@@ -2125,15 +2160,21 @@ C.bossMatches=(tag,snap,result)=>{
 // force a reset, even when a temporary mode has the same tier and colour.
 C.ensureTiers=snap=>{
   if(!snap)return C.setTiers(null);
-  const key=JSON.stringify([snap.seed,snap.dexCaught,snap.elite]);
+  const drives=snap.elite?.[649]?.cx?.caught?C.driveMask496(snap):0;
+  const key=JSON.stringify([snap.seed,snap.dexCaught,snap.elite,drives]);
   if(panelTiers?.snap===snap&&panelTiers.key===key)return;
-  C.setTiers(snap);
+  C.setTiers(snap,drives);
   panelTiers={snap,key};
 };
-C.setTiers=snap=>{panelTiers=null;ZMODE=null;const zm=zoneMode();
+C.setTiers=(snap,drives)=>{panelTiers=null;ZMODE=null;const zm=zoneMode();
   if(!snap){const prev=ZMODE_SIG;ZMODE_SIG='0';if(prev!=='0'){bossCfgCache.clear();if(engUnitCache.size>32768)engUnitCache.clear()}return}
   const E=snap.elite||{};const caught=new Set((snap.dexCaught||[]).map(Number));
-  for(const [id,v] of Object.entries(LZT)){const bi=C.bossIdx(+id);if(bi<0||v.wb||v.ne||v.mc)continue;
+  if(drives==null)drives=E[649]?.cx?.caught?C.driveMask496(snap):0;
+  for(const [id,v] of Object.entries(LZT)){const bi=C.bossIdx(+id);if(bi<0||v.wb||v.mc)continue;
+    if(v.ne){
+      if(drives&&driveChroma(v)&&C.driveStage496(+id,snap,drives)==='capture')zm.set(bi,battleMode496(v,5,true));
+      continue;
+    }
     if(!v.mg&&!caught.has(+v.z)&&!caught.has(+id))continue;
     const e=E[v.z]||E[String(v.z)]||{};const best=+((e.r&&e.r.t!=null)?e.r.t:e.t)||0;
     const tier=Math.min(5,best+1);const chroma=best>=5;const k=lztElitePair(v,tier,chroma);
@@ -2146,13 +2187,16 @@ C.tierKey=()=>JSON.stringify([...zoneMode()].filter(x=>!x[1].aura).map(x=>[x[0],
 // snapshot's future-challenge modes. Unknown/non-zone bosses are untouched.
 C.setBattleMode=(bid,tier,chroma)=>{const v=LZT[+bid],bi=C.bossIdx(+bid);
   if(!v||v.mc||bi<0||!Number.isInteger(+tier)||+tier<0||+tier>5)return false;
+  if(v.ne&&(chroma?+tier!==5||!driveChroma(v):+tier!==0))return false;
   panelTiers=null;
   tier=+tier;chroma=!!chroma&&tier>0;
-  const k=tier?lztElitePair(v,tier,chroma):v.n;
-  zoneMode().set(bi,{hs:k[0]/v.n[0],ps:k[1]/v.n[1],hp:k[0],pwr:k[1],aura:tier?0:1,tier,chroma,bRank:chroma?5:tier,bShiny:chroma||!!(!tier&&v.sh)});
-  zoneMode().get(bi).active=true;
+  zoneMode().set(bi,{...battleMode496(v,tier,chroma),active:true});
   const sig=C.tierKey();if(sig!==ZMODE_SIG){ZMODE_SIG=sig;bossCfgCache.clear()}
   return true};
+function battleMode496(v,tier,chroma){
+  const k=tier?lztElitePair(v,tier,chroma):v.n;
+  return {hs:k[0]/v.n[0],ps:k[1]/v.n[1],hp:k[0],pwr:k[1],aura:tier?0:1,tier,chroma,bRank:chroma?5:tier,bShiny:chroma||!!(!tier&&v.sh)};
+}
 C.tierScaleOf=bid=>{const x=zoneMode().get(C.bossIdx(+bid));return x?[x.hs,x.ps,x.aura,x.tier||0,x.chroma?1:0]:null};
 C.zoneInfo=bid=>{const x=zoneMode().get(C.bossIdx(+bid));return x?{...x}:null};
 function entryWeight458(m){
@@ -2719,18 +2763,53 @@ C.savedZoneEstimate=(bid,snap,sh,recommended,elite)=>{
 // 选队（贪心）+ 用真实引擎胜率换人爬山；只用他拥有的；返回队伍和胜率
 // Assess one switch at a time. Only numerical combat inputs enter the worker.
 C.skillAudit=spec=>{
-  const {team,bid,biome,start,limit,night,weather,mode}=spec,ug=!!biome;
-  const sh={night,weather:{[bid]:weather},ugLimit:limit,bonus:m=>m.bonus};
-  if(ug?(!limit||!C.canEngUg(biome,team)):!canEngSim(bid))throw Error('模型不可用');
-  C.setTiers(null);
-  if(mode?.tier&&!C.setBattleMode(bid,mode.tier,!!mode.chroma))throw Error('难度未知');
+  if(!spec||!Array.isArray(spec.team)||!spec.team.length)throw Error('模型不可用');
+  const {team,bid,biome,limit,night,weather,mode}=spec,ug=!!biome;
+  const validBid=!ug&&(typeof bid==='number'||typeof bid==='string'&&/^\s*\d+\s*$/.test(bid));
+  const id=validBid?+bid:0,z=validBid?LZT[id]:null,bi=validBid?C.bossIdx(id):-1;
+  const isDaily=validBid&&C.dailyBoss93(id,spec.daily472);
+  const sh={night:!!night,weather:ug?{}:{[id]:weather},ugLimit:limit,bonus:m=>m.bonus||0};
+  if(ug){
+    if(!limit||team.length>3||!C.canEngUg(biome,team)||!C.teamLegal(team,C.BOSSRULE.ug))throw Error('模型不可用');
+    if(mode!=null&&(typeof mode!=='object'||mode.tier||mode.chroma))throw Error('难度未知');
+  }else{
+    if(!validBid||!Number.isInteger(id)||id<=0||team.length>6||!canEngSim(id)||!team.every(m=>m&&D.bloc.sp[m.i]))throw Error('模型不可用');
+    if(spec.daily472&&z||!z&&!isDaily)throw Error('模型不可用');
+    if(mode!=null&&(typeof mode!=='object'||Array.isArray(mode)||mode.chroma!=null&&typeof mode.chroma!=='boolean'))throw Error('难度未知');
+    const hasTier=mode?.tier!=null,tier=hasTier?mode.tier:0,chroma=!!mode?.chroma;
+    if(!Number.isInteger(tier)||tier<0||tier>5||chroma&&tier!==5)throw Error('难度未知');
+    if(z?.mg){if(hasTier&&tier===0)throw Error('难度未知')}
+    else if(tier>0&&(!z||z.mc||z.wb||z.ne&&!(chroma&&driveChroma(z))))throw Error('难度未知');
+  }
+  if(ug)return runSkillAudit496(spec,sh,id,bi,false);
+  const prevPanel=panelTiers,prevZMode=ZMODE,prevSig=ZMODE_SIG;
+  try{
+    // This synchronous comparison uses one matchup. Never rebuild every
+    // other zone or leave a temporary matchup active in the shared panel.
+    const tier=mode?.tier||(z?.mg?1:0),chroma=!!mode?.chroma;
+    panelTiers=null;ZMODE=new Map();ZMODE_SIG='skill|'+tier+'|'+Number(chroma);
+    if(z&&bi>=0){
+      const scoped=battleMode496(z,tier,chroma);
+      if(spec.active93)scoped.active=true;
+      ZMODE.set(bi,scoped);
+    }
+    return runSkillAudit496(spec,sh,id,bi,isDaily);
+  }finally{
+    panelTiers=prevPanel;ZMODE=prevZMode;ZMODE_SIG=prevSig;
+  }
+};
+function runSkillAudit496(spec,sh,id,bi,isDaily){
+  const {team,biome,start}=spec,ug=!!biome;
+  const isGuest=(m,i)=>C.skillGuest93(m,i,isDaily);
+  const bossOpt=isDaily?{daily472:true}:null;
   if(spec.status93&&!ug){
     // Work only on these teammates. Never touch the player's switches or the
     // roster chosen by the boss planner. The game requires a damage move.
-    const cfg=bossModeCfg(bid,C.bossIdx(bid),team,null,sh);
+    const cfg=bossModeCfg(id,bi,team,bossOpt,sh);
     const choices=[],active=[],open=[],general=[],restore=[],status=[];
     const damage=team.map((m,i)=>{
-      const lv=Math.min(100,m.l),plan=G.PCP.plan98(m),banned=new Set(m.b||[]);
+      if(isGuest(m,i)||m.i===132)return new Set();
+      const lv=Math.max(1,Math.min(100,+m.l||1)),plan=G.PCP.plan98(m),banned=new Set(m.b||[]);
       if(!plan)throw Error('缺少招式表');
       const hit=new Set(engLearnOf(m.i,lv,null).filter(([l,mv])=>l<=lv&&mv[3]>0&&!mv[5]).map(([,mv])=>mv[0]));
       if(!hit.size)return hit;
@@ -2758,7 +2837,7 @@ C.skillAudit=spec=>{
       return hit;
     });
     const evalTeam=(t,n,trialSeed)=>{
-      const r=C.bossWin(bid,t,sh,n,{trialSeed});
+      const r=C.bossWin(id,t,sh,n,bossOpt?{...bossOpt,trialSeed}:{trialSeed});
       if(r.trial?.n!==n||r.invalid)throw Error('战斗复核未完成');
       return r.win;
     };
@@ -2768,7 +2847,7 @@ C.skillAudit=spec=>{
     const tried=new Map(),profiles=new Map();
     function profile(m,i){
       const result=[...damage[i]].filter(key=>!m.b.includes(key));
-      const skills=engStatusMoves(m.i,Math.min(100,m.l),cfg.bTy,m.b);
+      const skills=engStatusMoves(m.i,Math.max(1,Math.min(100,+m.l||1)),cfg.bTy,m.b);
       let seen=0;
       for(let j=(skills?.length||0)-1;j>=0;j--){
         const {code,ch}=skills[j],kind=code===6?1:code===3||code===4?2:4;
@@ -2853,14 +2932,15 @@ C.skillAudit=spec=>{
       if(!Number.isFinite(floor))throw Error('楼层未知');
       return {floor};
     }
-    const r=C.bossWin(bid,t,sh,full?2000:192);
-    if(!r.trial?.meanTurns)throw Error('战斗不可用');
+    const r=C.bossWin(id,t,sh,full?2000:192,bossOpt);
+    if(r.invalid||!r.trial?.meanTurns)throw Error('战斗不可用');
     return {win:r.win,turns:r.trial.meanTurns};
   }
   const base=run(team,true),probe=run(team,false),tests=[];
-  const cfg=!ug&&bossModeCfg(bid,C.bossIdx(bid),team,null,sh);
+  const cfg=!ug&&bossModeCfg(id,bi,team,bossOpt,sh);
   for(const [i,m] of team.entries()){
-    const ban=new Set(m.b||[]),level=Math.min(100,m.l);
+    if(isGuest(m,i)||m.i===132)continue;
+    const ban=new Set(m.b||[]),level=Math.max(1,Math.min(100,+m.l||1));
     const known=new Map(engLearnOf(m.i,level,null).filter(([l])=>l<=level).map(([,mv])=>[mv[0],mv]));
     const actions=new Map();
     for(const [k,mv] of known)if(mv[3]>0&&!mv[5])actions.set(k,mv[6]||k);
@@ -2870,6 +2950,7 @@ C.skillAudit=spec=>{
       const key=ENG_SZ[status[j+1]][0];
       actions.set(key,known.get(key)?.[6]||D.moves.mv.find(x=>x?.[0]===key)?.[6]||labels[status[j+1]]||key);
     }
+    if(!actions.size)continue;
     const main=ug?null:compileAlly(m,sh,cfg).aBest[0].key;
     for(const [key,name] of actions){
       const enable=ban.has(key),next=new Set(ban);
@@ -2892,7 +2973,7 @@ C.skillAudit=spec=>{
   }
   changes.sort((a,b)=>ug?b.result.floor-a.result.floor:b.result.win-a.result.win||a.result.turns-b.result.turns);
   return {base,count:tests.length,checked:Math.min(tests.length,ug?4:6),changes:changes.slice(0,3)};
-};
+}
 // Repeatable chapter raids: compare completion time only after checking wins.
 // Legendary Mega raids. Search the two restricted slots together, including
 // a single Mega legend consuming both. Always keep the completed incumbent.

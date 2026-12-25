@@ -100,7 +100,8 @@ module.exports={setup};
 if(require.main===module)(async()=>{
  const play=require(process.env.PCP_PLAYWRIGHT||require('node:os').homedir()+'/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
  const exe=process.env.PCP_CHROMIUM||path.join(process.env.LOCALAPPDATA||'.','ms-playwright/chromium-1255/chrome-win64/chrome.exe');
- const browser=await play.chromium.launch({executablePath:fs.existsSync(exe)?exe:undefined});
+ const engine=process.env.ENGINE407||'chromium';
+ const browser=await play[engine].launch({executablePath:engine==='chromium'&&fs.existsSync(exe)?exe:undefined});
  try{
  const width=+process.argv[2]||390;
  for(const mode of (process.argv[3]||'legend,mega,raid,under,short,league').split(',')){

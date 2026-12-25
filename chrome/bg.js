@@ -365,7 +365,7 @@ async function bossPlan(m,req){if(!await bgActive())return {err:'paused'};const 
   if(m.available88){
     if(!m.owner||PCP.ugOwner(snap)!==m.owner)return {err:'owner'};
     const busy=PCJ.busyOf(snap);
-    snap={...snap,mons:snap.mons.filter(x=>!busy.has(String(x.u)))};
+    snap=PCC.availableBoss496(snap,snap.mons.filter(x=>!busy.has(String(x.u))),m.bid);
     if(snap.mons.length<6)return {err:'roster'};
   }
   const reply88=res=>res.quick?{err:'incomplete'}:{ok:1,team:res.team,win:res.win,dealt:res.dealt,owner:PCP.ugOwner(snap)};

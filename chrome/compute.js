@@ -83,7 +83,13 @@ J.battleJobs466=(snap,guides,only=null,tiers=null)=>{
   }
   const ids=snap.dexCaught||[],caught=only===null?new Set(ids):null;
   const has=id=>caught?caught.has(id):ids.includes(id);
+  let drives;
   const boss=J.bossJobs(guides,only,tiers).filter(j=>{
+    if(C().isDrive93(j.bid)){
+      drives??=C().driveMask496(snap);
+      const stage=C().driveStage496(j.bid,snap,drives);
+      return stage===(j.elite?'capture':'normal');
+    }
     if(Object.hasOwn(guides.legends||{},j.bid)){
       if(j.elite&&!has(j.bid)&&!has(+(D?.species?.sp?.[j.bid]?.b||j.bid))){J.stat.eliteSkip++;return false}
       if(!j.elite&&j.rule===C().BOSSRULE.legend&&has(j.bid))return false;
@@ -241,7 +247,7 @@ function levelCands(goal,snap,SH,roster){const Cc=C(),all=snap.mons;const low=al
       out.push({u:p.u,g:best.g,kind:'ug',mode,why:best.why,to:mode==='rank'?5:100,lv:res.level||null,rk:res.rank||null})}}
   else{const bid=+goal.slice(5);const kind=(D.boss.kind||{})[bid]||'legend';
     const caught=new Set((snap.dexCaught||[]).map(Number)),baseId=+(D.species.sp[bid]&&D.species.sp[bid].b||bid);
-    const elite=kind==='legend'&&(caught.has(bid)||caught.has(baseId));
+    const elite=kind==='legend'&&(Cc.isDrive93(bid)?Cc.driveStage496(bid,snap)==='capture':caught.has(bid)||caught.has(baseId));
     const R=kind==='legend'?(elite?Cc.BOSSRULE.elite:Cc.BOSSRULE.legend):(Cc.BOSSRULE[kind]||Cc.BOSSRULE.legend);
     // A first capture uses the ordinary legend fight, not the elite tier.
     if(kind==='legend'&&!elite)Cc.setTiers(null);
@@ -2337,6 +2343,12 @@ J.run=(job,snap,ver,cache)=>{DL=0;partial176=false;
   const roster=J.usesUgRoster(job)?roster212(snap,frameCache):null;
   const stage=C().bossStage(J.tagOf(job),snap);
   if(stage)ver+='|stage:'+stage;
+  // Stale scheduled work may outlive a release, a capture or a save change.
+  if(stage&&C().isDrive93(+stage.split(':')[0])){
+    if(stage.endsWith(':locked')||stage.endsWith(':done')||
+      job.k!=='lv'&&!!(job.elite||job.rule?.elite)!==stage.endsWith(':capture'))
+      return {none:true,bossStage:stage};
+  }
   const S=(roster||job.k==='lv'||job.k==='theo'||job.k==='cur'||job.k==='bossCur'||job.k==='ugult'||job.k==='story'||job.k==='boss'||job.k==='bossAlt'||job.k==='bossUps')?snap:combatPool(snap);try{C().setTiers(job&&(job.k==='boss'||job.k==='bossAlt'||job.k==='bossUps')&&!J.MEGA_RAID_IDS.includes(+job.bid)&&!job.elite&&!(job.rule&&job.rule.elite)?null:S);if(job&&job.k==='bossCur'&&job.mode)C().setBattleMode(job.bid,job.mode.elite,job.mode.chroma)}catch(e){}
   // Use the complete job, version and actual tier rather than a save revision or
   // a lossy hash. Results are plain data, so callers cannot mutate the cache.

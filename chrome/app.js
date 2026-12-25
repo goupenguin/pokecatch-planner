@@ -257,6 +257,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b||b.disabled||b.getAttribute('aria-disabled')==='true')return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['4.0.73','好友与每日团战客席技能保护，统一卡带异色选队和在战复核'],
   ['4.0.72','糖厂自动填队后沿用复核结果，合练不再重复计算参考榜'],
   ['4.0.71','糖厂选队排除团战留队，放行后重新比较，过期复核立即停止'],
   ['4.0.70','糖厂详情保留计算进度和首次点选，跨章节续算并保护较长复核'],
@@ -1681,7 +1682,118 @@ function stopSkill(){
 }
 // Keep one selected plan per owned Pokémon. The simulation itself remains matchup-specific.
 let picked94=null;
+const GUEST_UID93=/^(f:|f-|rl-|npc\d*:)/;
+const skillGuest93=C.skillGuest93;
+function skillMember93(m,i){
+  const rawUid=String(m.u??''),gp=GUEST_UID93.exec(rawUid);
+  const row={u:gp?gp[1]+i:String(i),i:+m.i,l:+m.l,r:m.r||0,s:!!m.s,taste:m.taste||null,
+    b:[...new Set((Array.isArray(m.b)?m.b:[]).filter(k=>typeof k==='string'))].sort(),
+    bonus:m.s?SH.bonus(m):0};
+  if(m.npc||/^npc\d*:/.test(rawUid))row.npc=true;
+  if(m.borrowed)row.borrowed=true;
+  if(m.lent)row.lent=true;
+  if(m.bot)row.bot=true;
+  if(Number.isFinite(m.statMult)&&m.statMult>=1)row.statMult=m.statMult;
+  return row;
+}
+function parseSkillMode93(raw){
+  if(!raw||typeof raw!=='object'||Array.isArray(raw))return null;
+  const hasTier=raw.tier!=null,tier=hasTier?raw.tier:0;
+  if(typeof tier!=='number'||!Number.isInteger(tier)||tier<0||tier>5)return null;
+  const rc=raw.chroma;
+  if(rc!=null&&typeof rc!=='boolean'&&!(typeof rc==='number'&&Number.isInteger(rc)&&rc>=0&&rc<=2))return null;
+  const chroma=!!rc;
+  if(chroma&&tier!==5)return null;
+  return {tier,chroma};
+}
+function skillTarget93(rawBid,opts){
+  if(!(typeof rawBid==='number'||typeof rawBid==='string'&&/^\s*\d+\s*$/.test(rawBid)))return null;
+  const bid=+rawBid;
+  if(!Number.isInteger(bid)||bid<=0)return null;
+  if(D.bloc?.sp&&!D.bloc.sp[bid])return null;
+  const isMega=!!D.guides?.megaRaids?.some(x=>+x.foe===bid);
+  const isChapter=!!D.live?.raids?.some(x=>+x.mega===bid);
+  const isWorld=D.guides?.world?.boss!=null&&+D.guides.world.boss===bid;
+  const isDrive=C.isDrive93(bid);
+  const isLegend=!!D.guides?.legends?.[bid]&&!isDrive;
+  const isLzt=isMega||isChapter||isWorld||isDrive||isLegend;
+  const wantDaily=!!opts?.daily472;
+  const isDaily=!isLzt&&C.dailyBoss93(bid,wantDaily);
+  if(wantDaily&&!isDaily||!isLzt&&!isDaily)return null;
+  let unlocked=null;
+  if(isDaily||isChapter||isWorld){
+    unlocked={tier:0,chroma:false};
+  }else if(isDrive){
+    const st=C.driveStage496(bid,SNAP);
+    unlocked=st==='normal'?{tier:0,chroma:false}:st==='capture'?{tier:5,chroma:true}:null;
+  }else if(isMega){
+    const e=SNAP?.elite?.[C.bossZone(bid)]||SNAP?.elite?.[bid]||null;
+    const best=Math.max(0,Math.min(5,+(e?.r?.t??e?.t)||0));
+    unlocked=e?.cx?.caught?null:!e?.mcCaught&&!best?{tier:1,chroma:false}:best<5?{tier:best+1,chroma:false}:{tier:5,chroma:true};
+  }else if(isLegend){
+    const zone=C.bossZone(bid),caught=new Set((SNAP?.dexCaught||[]).map(Number));
+    if(!caught.has(bid)&&!caught.has(zone))unlocked={tier:0,chroma:false};
+    else{
+      const e=SNAP?.elite?.[zone]||SNAP?.elite?.[bid]||null;
+      const best=Math.max(0,Math.min(5,+(e?.r?.t??e?.t)||0));
+      unlocked=best<5?{tier:best+1,chroma:false}:e?.cx?.caught?null:{tier:5,chroma:true};
+    }
+  }
+  const hasLive=opts?.live!==undefined&&opts?.live!==null;
+  let chosen,active93=false;
+  if(hasLive){
+    chosen=parseSkillMode93(opts.live);
+    if(!chosen)return null;
+    if(isMega){if(chosen.tier===0)return null}
+    else if(isDrive){if(chosen.tier>0&&!(chosen.tier===5&&chosen.chroma))return null}
+    else if(isDaily||isChapter||isWorld){if(chosen.tier>0||chosen.chroma)return null}
+    // The route in progress may still be fighting a different tier from
+    // the next unlocked challenge. A preview cannot claim to be that route.
+    active93=!opts?.preview&&!isDaily&&+SNAP?.cur?.foe===bid&&
+      chosen.tier===(SNAP.cur.elite||0)&&chosen.chroma===!!SNAP.cur.chroma;
+    if(!active93&&!(opts?.preview&&isMega)&&
+      (!unlocked||chosen.tier!==unlocked.tier||chosen.chroma!==unlocked.chroma))return null;
+  }else{
+    if(!unlocked)return null;
+    chosen=unlocked;
+  }
+  const mode=chosen.tier?{tier:chosen.tier,chroma:chosen.chroma}:null;
+  const rule=isDaily?C.BOSSRULE.daily:isMega||mode?C.BOSSRULE.elite:C.BOSSRULE.plain;
+  return {bid,daily:isDaily,mode,rule,isDrive,active93};
+}
+function skillChangesValid93(team,changes,daily){
+  if(!Array.isArray(changes))return false;
+  const seen=new Set(),bySlot=new Map();
+  for(const x of changes){
+    if(!x||!Number.isInteger(x.i)||x.i<0||x.i>=team.length)return false;
+    const m=team[x.i];
+    if(skillGuest93(m,x.i,daily)||m.i===132)return false;
+    if(typeof x.key!=='string'||!x.key||typeof x.name!=='string'||!x.name||typeof x.enable!=='boolean')return false;
+    if(m.b.includes(x.key)!==x.enable)return false;
+    const tag=x.i+':'+x.key;
+    if(seen.has(tag))return false;
+    seen.add(tag);
+    const plan=PCP.plan98?.(m);
+    if(plan&&!plan.moves.some(mv=>mv.key===x.key&&mv.name===x.name))return false;
+    (bySlot.get(x.i)||bySlot.set(x.i,[]).get(x.i)).push(x);
+  }
+  if(D.moves?.learn&&D.moves?.mv){
+    for(const [i,list] of bySlot){
+      const m=team[i],lv=Math.max(1,Math.min(100,+m.l||1)),ban=new Set(m.b);
+      for(const x of list)if(x.enable)ban.delete(x.key);else ban.add(x.key);
+      const learn=D.moves.learn[m.i]||[];
+      let hasHit=false;
+      for(let j=1;j<learn.length;j+=2){
+        const mv=D.moves.mv[learn[j]];
+        if(learn[j-1]<=lv&&mv&&mv[3]>0&&!mv[5]&&!ban.has(mv[0])){hasHit=true;break}
+      }
+      if(!hasHit)return false;
+    }
+  }
+  return true;
+}
 function stored94(m){
+  if(skillGuest93(m,0,false))return '';
   const p=PCP.plan98(m);if(!p)return '';
   const rows=p.moves.filter(x=>x.optional||!x.enable||m.b?.includes(x.key)).map(x=>{
     if(x.optional)return '<span style="color:#a6ceed">'+x.optional+' '+esc(x.name)+'</span>';
@@ -1699,12 +1811,16 @@ function shelf94(){
   const fixed=pick?.ids,actual=live&&SNAP.zoneRoad?.length?SNAP.zoneRoad:null;
   const preset=SNAP.eventTeams?.['zone:'+zone]||SNAP.eventTeams?.['zone:'+(9000000+bid)];
   const sourceIds=fixed||actual||(preset?.length?preset:SNAP.team)||[];
-  const ids=C.zoneTeam164(SNAP,sourceIds,bid,live?SNAP.cur.elite:0).map(m=>m.u);
-  const mons=ids.map(u=>SNAP.mons.find(m=>String(m.u)===String(u)));
-  const source=fixed?'选队窗口':actual?'出战队':ids===preset?'已存阵容':'当前主队';
+  const liveMode=live?{tier:SNAP.cur.elite||0,chroma:SNAP.cur.chroma||0}:null;
+  const target=skillTarget93(bid,{live:liveMode});
+  const mons=C.zoneTeam164(SNAP,sourceIds,bid,live?SNAP.cur.elite:(target?.mode?.tier||0));
+  const ids=mons.map(m=>m.u);
+  const source=fixed?'选队窗口':actual?'出战队':sourceIds===preset?'已存阵容':'当前主队';
   const choices=[...new Set([bid,...opts])].filter(x=>x&&D.species.sp[x]);
-  const body=bid&&mons.length>0&&mons.length<=6&&mons.every(Boolean)&&new Set(ids.map(String)).size===mons.length?
-    (ids.length<sourceIds.length?'<p class="sub">按出战限制与占用筛选，实际可用 '+ids.length+' 只。</p>':'')+'<div class="names94">'+mons.map(m=>esc(nm(m.i))).join(' · ')+'</div>'+skill93(mons,{bid,label:source,live:live?{tier:SNAP.cur.elite||0,chroma:SNAP.cur.chroma||0}:null,shelf:true}):
+  const okTeam=bid&&mons.length>0&&mons.length<=6&&mons.every(Boolean)&&new Set(ids.map(String)).size===mons.length;
+  const card=okTeam?skill93(mons,{bid,label:source,live:liveMode,shelf:true}):'';
+  const body=okTeam?
+    (ids.length<sourceIds.length?'<p class="sub">按出战限制与占用筛选，实际可用 '+ids.length+' 只。</p>':'')+'<div class="names94">'+mons.map(m=>esc(nm(m.i))).join(' · ')+'</div>'+(card||'<p class="sub">当前首领未解锁可复核的合法档位或队伍不合规。</p>'):
     '<p>请在游戏选齐 6 只，或打开首领详情优化推荐队。</p>';
   return '<details id="skills94" class="card" data-fold="skills94"><summary>通用技能 · 首领与对战塔共用</summary>'+
     '<p class="sub">红关、黄开、绿✓。满级后「备」可补少数对局，建议留着。「随」在样本中未被选用，可关。两者都不影响达标。换首领或打塔无需重调。</p>'+
@@ -1722,23 +1838,48 @@ document.addEventListener('click',e=>{
   render();
 });
 
+function skillTeam496(members,ug){
+  if(!SH||!Array.isArray(members)||!members.length||members.length>(ug?3:6))return null;
+  const seen=new Set(),team=[];
+  for(const m of members){
+    if(!m||typeof m!=='object'||!Number.isInteger(+m.i)||+m.i<=0||!Number.isFinite(+m.l)||+m.l<=0||
+      m.r!=null&&(!Number.isInteger(+m.r)||+m.r<0||+m.r>5)||D.bloc?.sp&&!D.bloc.sp[+m.i])return null;
+    if(m.u!=null){
+      const u=String(m.u);
+      if(seen.has(u))return null;
+      seen.add(u);
+    }
+    team.push(skillMember93(m,team.length));
+  }
+  return team;
+}
 function skill93(members,opts){
-  if(!SH||!members?.length||members.some(m=>!m?.i||!m.l))return '';
-  const bid=+opts.bid,mode=opts.live||C.zoneInfo(bid);
-  const team=members.map((m,i)=>({u:String(i),i:m.i,l:m.l,r:m.r||0,s:!!m.s,taste:m.taste||null,b:[...new Set(m.b||[])].sort(),bonus:m.s?SH.bonus(m):0}));
-  const spec={status93:true,moves440:true,bid,team,night:!!SH.night,weather:SH.weather?.[bid]||null,
-    mode:mode?.tier?{tier:+mode.tier,chroma:!!mode.chroma}:null};
+  const team=skillTeam496(members,false);
+  if(!team)return '';
+  const targetInfo=skillTarget93(opts?.bid,opts);
+  if(!targetInfo)return '';
+  const {bid,daily,mode,rule}=targetInfo;
+  if(!C.teamLegal(daily?team.filter(m=>!m.npc):team,rule))return '';
+  const spec={status93:true,moves440:true,bid,team,night:!!SH.night,weather:SH.weather?.[bid]||null,mode,
+    ...(targetInfo.active93?{active93:true}:{}),...(daily?{daily472:true}:{})};
   const key=PCDecisions.skillKey(SNAP,D,PCP_VERSION_SAFE(),93,spec);
   const r=readSkill123(key,spec);
   const tools94='<div class="tools94"><button class="chip" data-redo94="'+key+'">重新评估</button></div>';
   if(skillSpecs.size>=48)skillSpecs.delete(skillSpecs.keys().next().value);
   skillSpecs.set(key,spec);
-  const label=opts.label||(opts.live?'出战队':opts.saved?'已存阵容':'推荐队');
+  const label=esc(opts.label||(opts.live?'出战队':opts.saved?'已存阵容':'推荐队'));
   const rows=['current','open','general','search','best'];
-  const valid=r&&rows.every(k=>r[k]?.n===4000&&Number.isFinite(r[k].win)&&r[k].win>=0&&r[k].win<=1);
+  const hasGuest=team.some((m,i)=>skillGuest93(m,i,daily));
+  const valid=!!(r&&rows.every(k=>r[k]?.n===4000&&Number.isFinite(r[k].win)&&r[k].win>=0&&r[k].win<=1)&&
+    skillChangesValid93(team,r.changes,daily)&&
+    (r.changes.length?r.best.win-r.current.win>=0.02-1e-12&&
+      (!Array.isArray(r.best.streams)||!Array.isArray(r.current.streams)||
+        r.best.streams.length===r.current.streams.length&&r.best.streams.every((v,k)=>v>r.current.streams[k])):
+      Math.abs(r.best.win-r.current.win)<1e-12));
+  if(r&&!valid)skillResults.delete(key);
   if(!valid)return '<button class="chip opt93" data-skill="'+key+'">'+(skillJob?.key===key?'对比中 · 点此停止':skillFailed===key?'重新对比招式':label+' · 对比禁招')+'</button>';
   const rate=x=>(100*x).toFixed(1)+'%';
-  const target=esc(nm(bid))+(spec.mode?.chroma?' · 闪光档':spec.mode?.tier?' · '+spec.mode.tier+' 档':'');
+  const target=esc(nm(bid))+(spec.daily472?' · 每日团战':spec.mode?.chroma?' · 闪光档':spec.mode?.tier?' · '+spec.mode.tier+' 档':'');
   const action=r.changes.length?'改 '+r.changes.length+' 招 · 胜率 '+rate(r.current.win)+' → '+rate(r.best.win):'保留当前招式 · 胜率 '+rate(r.current.win);
   const summary='<b>'+label+' · '+action+'</b><div>'+target+' · 同队模拟</div>';
   const values='<div class="sub">当前 '+rate(r.current.win)+' · 全开 '+rate(r.open.win)+' · 通用 '+rate(r.general.win)+' · 搜索 '+rate(r.search.win)+'</div>';
@@ -1750,22 +1891,28 @@ function skill93(members,opts){
     return '<div>'+(i+1)+'. '+(m.s?'异色':'普通')+esc(nm(m.i))+' · <strong>'+line+'</strong></div>';
   }).join('');
   return '<section class="opt93" data-tip93="'+key+'">'+summary+steps+values+
-    '<small>各 2 组，每组 2000 场。两组都提高且平均至少多 2 个百分点才建议改。只供本场参考，不自动改招。</small>'+tools94+'</section>';
+    '<small>各 2 组，每组 2000 场。两组都提高且平均至少多 2 个百分点才建议改。只供本场参考，不自动改招。'+(hasGuest?'客席/盟友仅参与模拟，不改其招式。':'')+'</small>'+tools94+'</section>';
 }
 document.addEventListener('toggle',e=>{
   if(e.target.id==='skills94'&&!e.target.open&&skillJob&&e.target.querySelector('[data-skill="'+skillJob.key+'"]')){stopSkill();render()}
 },true);
 function skillCard(members,opts){
-  if(!SH||!members?.length||members.some(m=>!m?.i||!m.l))return '';
-  const team=members.map((m,index)=>({u:String(index),i:m.i,l:m.l,r:m.r||0,s:!!m.s,taste:m.taste||null,
-    b:[...new Set(m.b||[])].sort(),bonus:m.s?SH.bonus(m):0}));
-  const ug=!!opts.biome,bid=+opts.bid,mode=ug||!opts.elite?null:C.zoneInfo(bid);
-  const spec={team,...opts,...(ug?{limit:SH.ugLimit}:{night:!!SH.night,weather:SH.weather?.[bid]||null,
-    mode:mode?{tier:mode.tier,chroma:mode.chroma}:null})};
+  const ug=!!opts?.biome,team=skillTeam496(members,ug);
+  if(!team)return '';
+  const target=ug?null:skillTarget93(opts?.bid,opts);
+  if(!ug&&!target)return '';
+  const daily=!!target?.daily;
+  if(ug&&(!SH.ugLimit||!C.canEngUg(opts.biome,team)||opts.mode!=null&&(typeof opts.mode!=='object'||opts.mode.tier||opts.mode.chroma)))return '';
+  if(ug?!C.teamLegal(team,C.BOSSRULE.ug):!C.teamLegal(daily?team.filter(m=>!m.npc):team,target.rule))return '';
+  const bid=ug?+opts.bid:target.bid;
+  const spec=ug?{...opts,team,limit:SH.ugLimit}:{...opts,team,bid,night:!!SH.night,weather:SH.weather?.[bid]||null,
+    mode:target.mode,...(target.active93?{active93:true}:{}),...(daily?{daily472:true}:{})};
   const key=PCDecisions.skillKey(SNAP,D,PCP_VERSION_SAFE(),2,spec);
   if(skillSpecs.size>=48)skillSpecs.delete(skillSpecs.keys().next().value);
   skillSpecs.set(key,spec);
-  const r=readSkill123(key,spec);
+  const r0=readSkill123(key,spec);
+  const r=r0&&r0.changes.every(x=>Number.isInteger(x.i)&&x.i>=0&&x.i<team.length&&!skillGuest93(team[x.i],x.i,daily)&&team[x.i].i!==132)?r0:null;
+  if(r0&&!r)skillResults.delete(key);
   if(!r)return `<button class="chip" data-skill="${key}">${skillJob?.key===key?'计算中 · 点此停止':skillFailed===key?'重试技能对比':'对比技能开关'}</button>`;
   const fmt=v=>ug?'平均通过至 '+v.floor.toFixed(1)+' 层':(100*v.win).toFixed(2)+'% · '+v.turns.toFixed(2)+' 回合';
   const describe=x=>esc(nm(team[x.i].i))+' · '+(x.enable?'开启':'关闭')+esc(x.name);
@@ -1942,7 +2089,8 @@ function bossDetail(b){const p=b.plan;if(p&&p.quick&&window.PCP_CACHE&&PCP_CACHE
     const elite=!!(b.rule?.elite||b.tier?.elite||b.cat==='传说超级团体战');
     const card=skill93(team,{bid:b.bid});
     h=h.replace('<!--/HERO-->',()=>card+'<!--/HERO-->');
-    if(trial)h+='<details class="why" data-fold="single-'+b.bid+'"><summary>单项技能对比</summary>'+skillCard(team,{bid:+b.bid,elite})+'</details>';
+    const single93=trial?skillCard(team,{bid:+b.bid,elite}):'';
+    if(single93)h+='<details class="why" data-fold="single-'+b.bid+'"><summary>单项技能对比</summary>'+single93+'</details>';
   }
   if(trial?.turns&&!p.stale){
     const nameByMove=new Map(Object.values(D.moves.mv).map(row=>[row[0],row[6]]));
@@ -1959,7 +2107,15 @@ function bossDetail(b){const p=b.plan;if(p&&p.quick&&window.PCP_CACHE&&PCP_CACHE
 // 5 档打完后是「捕捉 ✨」那一场，也按精英 5 打）。所以这里不让你选模式，直接读存档里你现在要打的那一档。
 // 游戏源码（variants/live.js）：LegendZones.eliteBest = S.elite[id].r.t（或 .t）；eliteCan(id,tier) 要 tier === eliteBest+1；chromaStage：5 档打完、捕捉 ✨ 没赢/没抓 = 1/2，抓到 = 3；
 // 精英战每队最多 1 只传说或幻兽（CONFIG.ELITE.LEGENDS = 1）。还没抓到的传说，打的是普通捕捉战，传说数量不限。
-function bossTier(bid,caught=new Set(SNAP?.dexCaught||[])){const base=(D.species.sp[bid]&&D.species.sp[bid].b)||bid;
+function bossTier(bid,caught=new Set((SNAP?.dexCaught||[]).map(Number)),drives){
+  if(C.isDrive93(+bid)){
+    const st=C.driveStage496(+bid,SNAP,drives);
+    if(st==='normal')return {elite:0,drive:st,txt:'卡带无精英档：现在打的是普通捕捉战，队伍里传说数量不限'};
+    if(st==='locked')return {elite:0,drive:st,txt:'卡带无精英档：普通形态已捕获，需先捕获本体盖诺赛克特异色才解锁异色捕捉'};
+    if(st==='capture')return {elite:5,best:5,chroma:1,drive:'chroma',txt:'卡带无精英档：本体异色已捕获且卡带区域已完成，现在是「捕捉 ✨」那一场（按本体异色倍率与精英 V 规则），每队最多 1 只传说或幻兽'};
+    return {elite:5,best:5,done:1,drive:st,txt:'卡带无精英档：普通与「捕捉 ✨」都已捕获'};
+  }
+  const base=(D.species.sp[bid]&&D.species.sp[bid].b)||bid;
   if(!caught.has(+bid)&&!caught.has(+base))return {elite:0,txt:'你还没抓到它：现在打的是捕捉战，队伍里传说数量不限'};
   const E=(SNAP&&SNAP.elite)||null;const e=E&&(E[C.bossZone(bid)]||E[bid]||E[base]);const best=e?(e.r&&e.r.t!=null?+e.r.t:+e.t)||0:0;
   if(best<5)return {elite:best+1,best,txt:`你现在打的是第 ${best+1} 档（精英 ${['I','II','III','IV','V'][best]}）${best?`，前 ${best} 档已经打过了`:''}，每队最多 1 只传说或幻兽`};
@@ -1967,6 +2123,7 @@ function bossTier(bid,caught=new Set(SNAP?.dexCaught||[])){const base=(D.species
   return {elite:5,best,txt:'5 档都打过了，现在是「捕捉 ✨」那一场（按精英 V 打），每队最多 1 只传说或幻兽'}}
 // 读取存档中的传说捕获尝试次数。
 function legendCaptureInfo(b,T){
+  if(T.drive==='locked')return '<p class="sub">卡带无精英档：需先捕获本体盖诺赛克特异色后才解锁卡带异色捕捉。</p>';
   if(T.elite){const E=(SNAP&&SNAP.elite)||{};const zone=C.bossZone(b.bid)??b.bid;const e=E[zone]||E[b.bid]||{};const cx=e.cx||{};const ct=SNAP?.cxTries?.[zone]||SNAP?.cxTries?.[b.bid];const n=Math.max(0,Math.floor(+((ct&&ct.tries)??cx.tries)||0));
     const own=(SNAP.mons||[]).filter(m=>+m.i===+b.bid);const ownT=own.length?'你箱子里有 '+own.length+' 只'+esc(nm(b.bid))+(own.some(m=>m.s)?'（含异色 ✨）':'')+'。':'';
     if(T.best>=5){if(cx.caught)return '<p class="sub">异色已经抓到了。'+ownT+'</p>';return '<p class="sub">异色捕捉：本阶段已经打赢并掷捕捉 '+n+' 次（游戏里显示「第 '+(n+1)+' 次尝试」），每次打赢固定 1% 抓到，树果没用。'+ownT+'</p>'}
@@ -1985,18 +2142,19 @@ function legendCaptureInfo(b,T){
 // 精英 V 后进入异色捕获，保留已有阶段编号。
 const LSTG={}; let LEGPL=null; function legPlaceOf(bid){if(!LEGPL&&D.legplaces)LEGPL=D.legplaces;if(!LEGPL){LEGPL={}; fetch((window.PCP_DATA_BASE||'data/')+'legplaces.json').then(r=>r.json()).then(j=>{LEGPL=j;D.legplaces=j; try{if(TAB==='bosses')render()}catch(_){}}).catch(()=>{}); return '';} const x=LEGPL[bid]||LEGPL[String(bid)]; return x&&x.place?x.place:'';}
 
-function legStage(bid){const k=C.bossStage('boss|'+bid+'|6|e',SNAP)+'|'+(SNAP&&SNAP.readAt);if(LSTG[bid]&&LSTG[bid].k===k)return LSTG[bid].v;const T=bossTier(bid);let v;
-  if(!T.elite)v={n:0,lab:'普通捕捉',tip:'还没抓到：打普通捕捉战'};
+function legStage(bid){const T=bossTier(bid);const k=(T.drive||C.bossStage('boss|'+bid+'|6|e',SNAP))+'|'+(SNAP&&SNAP.readAt)+'|'+(T.elite||0)+'|'+(T.best||0)+'|'+(T.done||0);if(LSTG[bid]&&LSTG[bid].k===k)return LSTG[bid].v;let v;
+  if(T.drive==='locked')v={n:6,lab:'待本体异色',tip:'卡带无精英档：需先捕获本体盖诺赛克特异色才解锁异色捕获'};
+  else if(!T.elite)v={n:0,lab:'普通捕捉',tip:T.drive?'卡带无精英档：打普通捕捉战':'还没抓到：打普通捕捉战'};
   else if(T.best<5)v={n:T.best+1,lab:'精英 '+(T.best+1),tip:'精英 '+(T.best+1)+' 档（通过 V 后进入异色捕获）'};
   else{const E=(SNAP&&SNAP.elite)||{};const e=E[C.bossZone(bid)]||{};const cx=e.cx||{};
-  v=cx.caught?{n:8,lab:'已通关',tip:'异色已经抓到'}:{n:7,lab:'异色捕获 · 1%',tip:'每胜投球一次，固定 1%，不吃莓果加成'}}
+  v=T.done||cx.caught?{n:8,lab:'已通关',tip:'异色已经抓到'}:{n:7,lab:'异色捕获 · 1%',tip:'每胜投球一次，固定 1%，不吃莓果加成'}}
   LSTG[bid]={k,v};return v}
 function legStageTag(bid){const s=legStage(bid);return ' <span class="lstg" title="'+esc(s.tip)+'">'+esc(s.lab)+'</span>'}
 let LEGORD=null;
 function legOrderCard(L,filtered=false){try{const ex=localStorage.getItem('pcp-legex')!=='0';const B=window.PCJ?PCJ.busyOf(SNAP):new Map();let nb=0;for(const v of B.values())if(v.where==='under')nb++;
   const legs=L.filter(b=>b.isLeg&&!b.cleared);const key=[filtered,SNAP&&SNAP.readAt,ex,legs.map(b=>b.bid+':'+legStage(b.bid).n+':'+(b.plan?b.plan.win:'-')).join(','),[...B.keys()].join(',')].join('|');
   if(LEGORD&&LEGORD.key===key)return LEGORD.html;
-  const rows=[];for(const b of legs){const st=legStage(b.bid);if(st.n===8)continue;const hit=cacheGet('boss|'+b.bid+'|6'+(b.tier&&b.tier.elite?'|e':''));const res=hit&&hit.res&&!hit.res.err?hit.res:null;if(!res||!Array.isArray(res.team))continue;
+  const rows=[];for(const b of legs){const st=legStage(b.bid);if(st.n===8||b.tier?.drive==='locked')continue;const hit=cacheGet('boss|'+b.bid+'|6'+(b.tier&&b.tier.elite?'|e':''));const res=hit&&hit.res&&!hit.res.err?hit.res:null;if(!res||!Array.isArray(res.team))continue;
     const busy=res.team.some(u=>B.has(String(u)));const full={win:+res.win||0,team:res.team};const suf=b.bid+'|6'+(b.tier&&b.tier.elite?'|e':'');let ra=res.alt;if(busy&&(!ra||!ra.team||ra.team.some(u=>B.has(String(u))))){const ah=cacheGet('bossAlt|'+suf);if(ah&&ah.res&&ah.res.team&&!ah.res.team.some(u=>B.has(String(u))))ra=ah.res}if(busy&&(!ra||!ra.team||ra.team.some(u=>B.has(String(u)))))ra=fallbackAlt(b.bid,6,b.rule,B,'boss|'+suf);const rest=busy?(ra&&ra.team?{win:+ra.win||0,team:ra.team}:{win:0,team:[]}):full;
     const use=ex?rest:full;rows.push({b,st,full,rest,use,wait:busy&&full.win-rest.win>0.05})}
   const tierOf=w=>w>=0.99?0:w>=0.9?1:w>=0.5?2:3;
@@ -2227,6 +2385,7 @@ function bossDetailMode(b){BOSS_LAST_REC=null;const roaming=b.cat==='传说首�
     return '<div class="hero-mini">'+phase+'</div>'+raidWindow84(b,step)+currentBossTeamInfo(b)+bossDetail(b)+theoBossSection(b);
   }
   if(!b.isLeg)return (b.raidKey&&raidWinInfo(b.raidKey).live?raidButton90(b.raidKey):'')+currentBossTeamInfo(b)+bossDetail(b)+theoBossSection(b);const T=b.tier||bossTier(b.bid);const ST0=legStage(b.bid);
+  if(T.drive==='locked')return '<p class="tier-chip">'+esc(ST0.lab)+'</p>'+legendCaptureInfo(b,T);
   return currentBossTeamInfo(b)+`<p class="tier-chip">🎚️ ${esc(ST0.lab)}：${esc(ST0.tip)} · ${esc(T.txt)}</p>`+legendCaptureInfo(b,T)+bossDetail(b)+theoBossSection(b)}
 // 0.4.21：首领清单（含每个首领的阶段和队伍）按「快照 + 后台结果版本」缓存，切回首领页、重绘都直接复用
 let BLC=null;function bossList(){const rev=window.PCP_CACHE?PCP_CACHE.rev||0:0;const lex=[localStorage.getItem('pcp-legex'),TAB,BOPEN].join('|');if(BLC&&BLC.s===SNAP&&BLC.rev===rev&&BLC.d===D&&BLC.lex===lex){(window.__pcpBLStat=window.__pcpBLStat||{hit:0,miss:0}).hit++;return BLC.L}(window.__pcpBLStat=window.__pcpBLStat||{hit:0,miss:0}).miss++;const L=bossList0();BLC={s:SNAP,rev,d:D,lex,L};return L}
@@ -2241,15 +2400,15 @@ function bossList0(){const G=D.guides,L=[];
     L.push({bid,title,cat:'章节超级团体战',size:6,rule:bossRule('plain'),raidKey:r.key,gen:REG2GEN[r.reg]||''})}
   for(const b of G.bloc.bosses)L.push({bid:+b.id,title:b.zh,cat:'宝可方块首领',size:10,rule:bossRule('plain')});
   if(G.world&&G.world.boss!=null)L.push({bid:+G.world.boss,title:'阿尔宙斯（世界首领）',cat:'世界首领',size:6,rule:bossRule('plain')});
-  const EL=SNAP?.elite||{},caught=new Set(SNAP?.dexCaught||[]);
+  const EL=SNAP?.elite||{},caught=new Set((SNAP?.dexCaught||[]).map(Number)),drives=C.driveMask496(SNAP);
   for(const b of L){const e=EL[C.bossZone(b.bid)];const cx=e&&e.cx;
     if(b.cat==='传说超级团体战')b.cleared=!!(cx&&cx.caught);
     else if(b.isLeg){
-      b.tier=bossTier(b.bid,caught);
-      if(b.tier.elite)b.cleared=!!(e&&((e.r&&e.r.t!=null?+e.r.t:+e.t)||0)>=5&&cx&&cx.caught);
+      b.tier=bossTier(b.bid,caught,drives);
+      if(b.tier.elite)b.cleared=!!(b.tier.done||e&&((e.r&&e.r.t!=null?+e.r.t:+e.t)||0)>=5&&cx&&cx.caught);
     }
   }
-  for(const b of L){b.gen=genOf(b.bid);b.roaming222=b.cat==='传说首领'&&!!PCP.roamTarget222(SNAP,b.bid);if(b.roaming222){b.tier={elite:0,txt:'游走捕获 · 使用冒险主队'};b.rule=C.BOSSRULE.plain;b.plan=null;b.model=true;continue}if(b.isLeg){if(!b.tier.elite){b.rule=b.ruleN;b.plan=bossPlanFor(b.bid,b.size,b.ruleN,0)}else b.plan=b.cleared?null:bossPlanFor(b.bid,b.size,b.rule,1)}else b.plan=b.cleared?null:bossPlanFor(b.bid,b.size,b.rule,0);b.model=C.canBossModel?C.canBossModel(b.bid):C.bossIdx(b.bid)>=0}
+  for(const b of L){b.gen=genOf(b.bid);b.roaming222=b.cat==='传说首领'&&!!PCP.roamTarget222(SNAP,b.bid);if(b.roaming222){b.tier={elite:0,txt:'游走捕获 · 使用冒险主队'};b.rule=C.BOSSRULE.plain;b.plan=null;b.model=true;continue}if(b.isLeg){if(b.tier.drive==='locked'){b.rule=b.ruleN;b.plan=null}else if(!b.tier.elite){b.rule=b.ruleN;b.plan=bossPlanFor(b.bid,b.size,b.ruleN,0)}else b.plan=b.cleared?null:bossPlanFor(b.bid,b.size,b.rule,1)}else b.plan=b.cleared?null:bossPlanFor(b.bid,b.size,b.rule,0);b.model=C.canBossModel?C.canBossModel(b.bid):C.bossIdx(b.bid)>=0}
   return L}
 const RAIDCATS=['传说超级团体战','宝可方块首领','章节超级团体战'];
 function bossScope(list,isRaid,F){
@@ -2314,7 +2473,7 @@ function actions440(job,r){
   const actions=bossTeamActions(b,p);
   const variant={tier:Math.min(5,job.stage+1),chroma:job.stage===5};
   const advanced='<details data-fold="raid-skill440"><summary>队伍技能与对战详情</summary>'+
-    skill93(team,{bid:b.bid,live:variant,label:'第 '+(job.stage+1)+' 档'})+
+    skill93(team,{bid:b.bid,live:variant,label:'第 '+(job.stage+1)+' 档',preview:true})+
     (live?skillCard(team,{bid:b.bid,elite:true})+currentBossTeamInfo({...b,plan:p}):'')+
     '<p class="sub">'+esc(ruleTxt(b.rule))+'</p></details>'+
     (live?'<details data-fold="raid-review440"><summary>当前阶段的培养复核与理论队伍</summary><div data-extra440></div></details>':'');
