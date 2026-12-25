@@ -554,6 +554,32 @@ function refresh479(result,under){
     return {...result,search,fixedPlan252:{...plan,day226:{...plan.day226,miss:reset.miss}}};
   return {...result,search};
 }
+// A later trip only inherits a plate pool when every earlier dispatch,
+// biome and floor is known. Never bridge an unknown trip with a guessed offset.
+function linkLoot499(snap,route,score){
+  const u=snap?.under;
+  if(!u?.plateOpen||!(u.plateRemaining252>0)||u.seqKnown252===false||!Number.isSafeInteger(u.seq))return 0;
+  const steps=[];
+  for(const row of route){
+    const f=row.fixed252;
+    if(!row.b||row.team?.length!==3||!f||f.seq!==u.seq+steps.length||!Number.isInteger(f.floor))break;
+    steps.push({start:row.start,last:f.floor});
+  }
+  if(steps.length<2)return 0;
+  const chain=PCP.ugPreviewChain(snap,steps);
+  if(!chain)return 0;
+  for(let i=0;i<chain.length;i++){
+    const row=route[i],loot=chain[i],geo=loot.geo;
+    row.fixed252={...row.fixed252,loot};
+    if(row.conditional252&&score){
+      row.direct=geo[3];row.mega=geo[4];row.legend=geo[3]+.03*(geo[2]+.06*(geo[1]+.1*geo[0]));
+      row.expectedGeodes=geo.reduce((a,b)=>a+b,0);
+      row.value=score(row,loot);
+      row.conditional252={...row.conditional252,geo:geo.slice(),value:row.value};
+    }
+  }
+  return chain.length;
+}
 function dispatchDay(snap,roster,shiny,fixed=false){
   const megaReady=!PCP.stoneCheck(null,'',snap).block;
   const goal=PCP.ugGoal(snap);
@@ -1454,6 +1480,10 @@ function dispatchDay(snap,roster,shiny,fixed=false){
     return {number,bay,wave,b,odds,copyNotes:row.copyNotes,...(row.fixedChoice?{fixed252:row.fixedChoice.known||undefined,conditional252:{seq:row.fixedChoice.seq,value:row.fixedChoice.value,floor:row.fixedChoice.floor,seconds:row.fixedChoice.seconds,geo:row.fixedChoice.geo}}:{}),alternative,direct:result.direct,legend:result.legend,mega:result.mega,team:team.map(mon=>mon.u),floor:result.floor,koFloor,range:result.range,...result.stats308,expectedGeodes:result.expectedGeodes,value:result.mean,start:result.start,seconds,cleared};
   };
   const route=best.map(evaluate);
+  if(fixedComplete){
+    const n=linkLoot499(snap,route,(r,loot)=>reward218(payout(r.floor,r.start),r.floor,loot));
+    if(n)search.chained499=n;
+  }
   if(rounds&&!fixedComplete&&best.length&&best.every(r=>r.team.length===3)&&!late()){
     search.before=sum(route);
     const screen=r=>score(r,r.team,12,r.start,83).value;
@@ -2120,8 +2150,8 @@ const run0=(job,snap,ver,roster)=>{const Cc=C();J._ver=ver;if(job.k==='theo')ret
   if(job.k==='cur'){const ms=job.uids.map(u=>snap.mons.find(m=>m.u===u)).filter(Boolean);if(!ms.length||ms.length!==job.uids.length||!SH.ugLimit)return {none:1};
     if(job.fixedOnly252){
       if(snap.under?.seqKnown252===false||D.rewards?.version!=='0.6.252'||!D.rewards?.solo)return null;
-      const seq=snap.under?.seq,offset=job.offset252||0,sh={...SH,ugXp123:Cc.candyRules(snap)};
-      if(!job.fixed252||!Number.isSafeInteger(seq))return {none:1};
+      const seq=snap.under?.seq,offset=job.offset252??0,sh={...SH,ugXp123:Cc.candyRules(snap)};
+      if(!job.fixed252||!Number.isSafeInteger(seq)||seq<0||!Number.isSafeInteger(offset)||offset<0||!Number.isSafeInteger(seq+offset))return {none:1};
       const opts=[job.start||1,...(job.compare252&&job.compare252!==job.start?[job.compare252]:[])].map(start=>{
         const f=Cc.ugFixed252(job.theme,ms,sh,start,snap.seed,seq+offset);
         return f&&{...f,start,loot:(!snap.under.plateOpen||snap.under.plateRemaining252===0||offset===0&&Number.isInteger(snap.under.plateRemaining252))?PCP.ugPreview(snap,start,f.floor,offset):null};
@@ -2134,9 +2164,8 @@ const run0=(job,snap,ver,roster)=>{const Cc=C();J._ver=ver;if(job.k==='theo')ret
     }
     const meta={},samples=[],d=Cc.ugDepth(job.theme,ms,{...SH,ugXp123:Cc.candyRules(snap)},job.start||1,job.preview?128:200,7,samples,meta);
     if(d==null||!samples.length)return {none:1};
-    const seq=snap.under?.seq;
-    const fixed=job.fixed252&&D.rewards?.solo&&D.rewards.version==='0.6.252'&&snap.under?.seqKnown252!==false&&Number.isSafeInteger(seq)?Cc.ugFixed252(job.theme,ms,{...SH,ugXp123:Cc.candyRules(snap)},job.start||1,snap.seed,seq+(job.offset252||0),!!job.auditTrace):null;
-    const offset=job.offset252||0;
+    const seq=snap.under?.seq,offset=job.offset252??0;
+    const fixed=job.fixed252&&Number.isSafeInteger(offset)&&offset>=0&&seq>=0&&Number.isSafeInteger(seq+offset)&&D.rewards?.solo&&D.rewards.version==='0.6.252'&&snap.under?.seqKnown252!==false&&Number.isSafeInteger(seq)?Cc.ugFixed252(job.theme,ms,{...SH,ugXp123:Cc.candyRules(snap)},job.start||1,snap.seed,seq+(job.offset252||0),!!job.auditTrace):null;
     const loot=fixed&&(!snap.under.plateOpen||snap.under.plateRemaining252===0||offset===0&&Number.isInteger(snap.under.plateRemaining252))?PCP.ugPreview(snap,job.start||1,fixed.floor,offset):null;
     return {d,...(fixed?{fixed252:{...fixed,loot}}:{}),...(meta.growth?{growth:true}:{}),expectedGeodes:geodeAverage(Cc,samples,job.start||1),range:reachRange(samples),...depthStats308(samples),...(job.start&&job.start>1?{start:+job.start}:{}),...(meta.seconds?{seconds:meta.seconds}:{})}}
   if(job.k==='bossCur'){const ms=job.uids.map(u=>snap.mons.find(m=>String(m.u)===String(u)&&(!m.w||m.w==='box'))).filter(Boolean);const result=ms.length===job.uids.length?(J.MEGA_RAID_IDS.includes(+job.bid)&&ms.length===6?Cc.raidReplay91(job.bid,ms,SH):Cc.bossWin(job.bid,ms,SH,400)):null;return result&&!result.invalid?result:{none:1}}
@@ -2219,6 +2248,7 @@ const run0=(job,snap,ver,roster)=>{const Cc=C();J._ver=ver;if(job.k==='theo')ret
           if(f)row.fixed252={...f,loot:(!snap.under.plateOpen||snap.under.plateRemaining252===0||offset===0&&Number.isInteger(snap.under.plateRemaining252))?PCP.ugPreview(snap,row.start,f.floor,offset):null};
           offset++;
         }
+        linkLoot499(snap,route);
         return {...joint,route,plan:route.filter(r=>!r.wave&&r.b&&r.team?.length),runs,perDay};
       }
       return {...joint,runs,perDay}

@@ -218,6 +218,7 @@ function parseSave(raw){
 // from time, reuse the parsed save only after an exact
 // byte-for-byte comparison excluding validated root updatedAt.
 let slimSource174,rosterHash174,slimHour221,slimEpoch221;
+const traces488=new WeakMap(),drops499=new WeakMap();
 let slimSave=null,slimDevice=null,slimSnapshot=null,slimSignature=null,slimCalcSig=null;
 // 0.4.21 轻量内容指纹 + 0.4.25 P-21 拆分 calcSig（剔除仅影响显示的 XP/钱/场次/节点，避免挂机练级触发重算调度）
 const strH=new Map();
@@ -481,7 +482,7 @@ self.onmessage=async event=>{
 
       const sameRun=match&&old.link?.to===now.link?.to&&sameSmall466(old.candy?.run,now.candy?.run);
       const sameBox=sameRun&&old.mons===now.mons&&sameSmall466(old.pension?.mons,now.pension?.mons)&&sameSmall466(old.under?.slots,now.under?.slots);
-      snapshot=PCP.slim(now,{device:m.device,pageHour221:m.pageHour221},{mons:sameBox?slimSnapshot.mons:null,
+      snapshot=PCP.slim(now,{device:m.device,pageHour221:m.pageHour221},{drops499,mons:sameBox?slimSnapshot.mons:null,
         old:sameRun?old.mons:null,rows:slimSnapshot?.mons,dex:match&&now.dex===old.dex?slimSnapshot:null});
       snapshot.savedAt435=saveTime435;
       slimSource174=now;
@@ -510,6 +511,28 @@ self.onmessage=async event=>{
       cxTries[z445.id]={tries:cx?.tries??0,caught:!!cx?.caught,won:!!cx?.won};
     }
     if(z445||save.adv?.battle)Object.assign(pageSave,bossCounters441(D0));
+    // Only the numeric trace needed for first-difference checks, never raw slots.
+    const audit=m.trace499;
+    const owner499=audit?.length&&PCP.ugOwner(snapshot);
+    if(owner499)for(const [i,slot] of (D0.under?.slots||[]).entries()){
+      const r=slot?.res,from=slot?.from??1;
+      if(slot?.recalled!=null||!Array.isArray(r?.at)||!r.hp||(!Array.isArray(slot.mons)||slot.mons.length!==3)||
+         !Number.isInteger(from)||from<1||from>1000)continue;
+      const bay=snapshot?.under?.slots?.[i]?.bay??slot.bay;
+      if(!audit.some(([owner,b,at])=>owner===owner499&&b===bay&&slot.start>=at&&slot.start-at<900000))continue;
+      const cached=traces488.get(slot);
+      if(cached){(pageSave.ugTrace488??=[]).push(cached.bay===bay?cached:{bay,start:cached.start,rows:cached.rows});continue}
+      const rows=[];
+      for(let k=from-1;k<Math.min(1000,r.at.length);k++){
+        const hp=slot.mons.map(m=>r.hp[m?.uid]?.[k]);
+        if(!Number.isFinite(r.at[k])||!hp.every(Number.isFinite))break;
+        rows.push([r.at[k],...hp.map(v=>Math.round(v*100))]);
+      }
+      if(rows.length){
+        const trace={bay,start:slot.start,rows};
+        traces488.set(slot,trace);(pageSave.ugTrace488??=[]).push(trace);
+      }
+    }
     if(D0.fl)pageSave.ugLend440=PCP.ugLendSave440(D0.fl);
     if(D0.worldOuts?.length||D0.tradeOut?.world){
       const rows=pageSave.npc409=PCP.npcOrders409(D0,snapshot,self.__pcpSP);
@@ -549,17 +572,13 @@ self.onmessage=async event=>{
     if(pageSave.flying166&&!snapshot.casino?.invalidFly&&Number.isSafeInteger(paid486)&&Number.isSafeInteger(free486))
       pageSave.hand486=paid486+free486;
     pageSave.casinoCount=D0.casino?.push?.mc||0;
-    // Keep actual loot in the worker. Only send the first eight fossils per active bay.
+    // Keep actual loot in the worker. Extract all cleared-floor fossils per bay (including recalled slots)
+    // using the same cleared-floor cap and free-bay assignment as slim().
     const trips=[];
     if(m.rewards174)for(const [i,slot] of (D0.under?.slots||[]).entries()){
-      if(!slot?.res?.loot||slot.recalled!=null)continue;
-      const list=[];
-      for(const floor of slot.res.loot){
-        if(!Array.isArray(floor))continue;
-        for(const x of floor)if(x?.k==='fossil'&&list.length<8)list.push([x.id,x.reg]);
-        if(list.length>=8)break;
-      }
-      if(list.length)trips.push([slot.bay??i,list]);
+      if(!Array.isArray(slot?.res?.loot))continue;
+      const {list}=PCP.ugDrops499(slot,drops499);
+      if(list.length)trips.push([snapshot?.under?.slots?.[i]?.bay??slot.bay??i,list]);
     }
     pageSave.reward174={loaded:!!m.rewards174,trips,opened:D0.under?.opened||[],fossil:D0.fossilN??0,
       eggs:(D0.tower?.eggs||[]).map(({w,f})=>({w,f})),paid:snapshot.tower?.paid,best:D0.tower?.best?{week:D0.tower.best.week,floor:D0.tower.best.floor}:null,

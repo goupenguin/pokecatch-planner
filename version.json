@@ -1,11 +1,11 @@
 {
-  "version": "4.0.75",
-  "summary": "切回游戏时复用有效存档，离开选队与团战页面后停掉空转",
-  "sha256": "292d4a707c8f02ae2a941a0e09af56c0c6af6ecadcba98d557cd25b2797b20a9",
-  "firefoxSha256": "8f272fe5881aa0b318009a2a142d8f1132cf7827c46521276fcdf534f4814740",
-  "userscriptSha256": "eb6d8933d52d11be30cc45fbca50c81f6d589e0d87bdc5519147e8ba6c1da86e",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/78bd552f077e2fe386778a8ff33b81c0835f7e6f/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/78bd552f077e2fe386778a8ff33b81c0835f7e6f/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/78bd552f077e2fe386778a8ff33b81c0835f7e6f/pcplanner.user.js",
-  "revision": "78bd552f077e2fe386778a8ff33b81c0835f7e6f"
+  "version": "4.0.76",
+  "summary": "地下按领取顺序预演化石与晶洞，按队核对召回和石板",
+  "sha256": "2fcc6219170e9be70dd3d68a3434c6b2250b3fca3bba272abb36d6eda643ca0b",
+  "firefoxSha256": "e024a04ee0c5d8a6a05cb03cbacfd56bb66cc295cb525d3851e8660420ea9a47",
+  "userscriptSha256": "3c3848a83da86e190d485f84570d05f2eb8955aa9031530e66c72e5868ad2517",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/96e4f76f7b46d1acb79a3d995589de5c7dc6bcc0/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/96e4f76f7b46d1acb79a3d995589de5c7dc6bcc0/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/96e4f76f7b46d1acb79a3d995589de5c7dc6bcc0/pcplanner.user.js",
+  "revision": "96e4f76f7b46d1acb79a3d995589de5c7dc6bcc0"
 }
