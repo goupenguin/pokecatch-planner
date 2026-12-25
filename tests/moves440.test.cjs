@@ -19,6 +19,10 @@ function check(spec){
   const before=structuredClone(spec),at=performance.now(),r=PCC.skillAudit(spec);
   longest=Math.max(longest,performance.now()-at);
   assert.deepEqual(spec,before,'must never change the owned lineup');
+  // The audit restores the caller's mode. Set the independent replay
+  // difficulty explicitly instead of relying on a leaked panel setting.
+  PCC.setTiers(null);
+  assert(PCC.setBattleMode(bid,spec.mode.tier,spec.mode.chroma));
   const team=structuredClone(spec.team);
   for(const {i,key,enable,name} of r.changes){
     const m=team[i],moves=PCP.plan98(m).moves;

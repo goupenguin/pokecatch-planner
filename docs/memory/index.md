@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|VX496|好友 借队 每日团战 首领 招式 禁招 同队 卡带 异色 29 31 89|chrome/calc.js chrome/compute.js chrome/app.js chrome/game.js chrome/bg.js|QA-4.0.73.md tests/skill496.test.cjs tests/skillview496.test.cjs tests/drive496.test.cjs tests/skillcost496.test.cjs tests/moves440.ui.cjs tests/friends472.ui.cjs|
 |VX495|糖厂 选队 合练 原生 保存 顺序 回执 重复运算 11 68 82|chrome/core.js chrome/grad-view403.js chrome/graduation403.js|QA-4.0.72.md tests/share495.test.cjs tests/joint495.test.cjs tests/grad440.test.cjs tests/guard494.test.cjs|
 |VX494|周二 团战 留队 糖果工厂 预留 回队 11 68 82|chrome/core.js chrome/cf.js chrome/bg.js chrome/evtworker.js chrome/game.js chrome/app.js|QA-4.0.71.md tests/guard494.test.cjs tests/guard494.ui.cjs tests/guard494.bench.cjs tests/full456.ui.cjs|
 |VX493|糖果工厂 重算 闪烁 重画 复用 跨章节 断点 11 17 68|chrome/grad-view403.js chrome/candy-worker.js chrome/cf.js|QA-4.0.70.md tests/candy493.test.cjs tests/candy493.ui.cjs tests/chapter493.test.cjs tests/candy448.test.cjs|

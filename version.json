@@ -1,11 +1,11 @@
 {
-  "version": "4.0.72",
-  "summary": "糖厂自动填队后沿用复核结果，合练不再重复计算参考榜",
-  "sha256": "6ff7a3a1e9f5e7545a37b45c5d165bf9c775181e7f8fc233d3ba577f44f55f79",
-  "firefoxSha256": "a4d7ce57ffabef2e29709e98ade3c627845cf7d455c94fae1c5eb646b2dc90e6",
-  "userscriptSha256": "be07d3e662f0c22ba87d8207f3a9e587e4df7323a3f68d268a6c81ee5bccede4",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/399efccb9a9058b07a3ef2c6444c760f65ea185b/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/399efccb9a9058b07a3ef2c6444c760f65ea185b/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/399efccb9a9058b07a3ef2c6444c760f65ea185b/pcplanner.user.js",
-  "revision": "399efccb9a9058b07a3ef2c6444c760f65ea185b"
+  "version": "4.0.73",
+  "summary": "好友与每日团战客席技能保护，统一卡带异色选队和在战复核",
+  "sha256": "f3a767602c087f39cbf5e3512afbb4b805e601a244375f4ace54d708a28db00c",
+  "firefoxSha256": "de64a5953dd37c8b755cd38b93b6dd69879f36a845b6075724cf3546c58a8336",
+  "userscriptSha256": "ec6e6a876c3646ee1d8bee11f93db028c1281172c254733987dca6eb777fa7d5",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/a21b20e9fb4ac6bc2dc13f31bc23afa51a396ce3/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/a21b20e9fb4ac6bc2dc13f31bc23afa51a396ce3/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/a21b20e9fb4ac6bc2dc13f31bc23afa51a396ce3/pcplanner.user.js",
+  "revision": "a21b20e9fb4ac6bc2dc13f31bc23afa51a396ce3"
 }
