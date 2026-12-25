@@ -280,20 +280,42 @@ function pushAim474(push,previous,remaining=0,limit=0){
   const unique=prior?.id===id&&priorOnce!=null?priorOnce:unique497(items,id);
   const winner={id,x,y,aim,drift,green,left,t:board.t,unique,weight};
   // On the upper deck the outside stream reduces losses to the side holes.
-  // Keep the ordinary pressure search on the lower deck and near the centre.
-  const edge=Math.min(x,272-x);
+  // On the lower deck, steer prizes near the outer red mouths [0,24)/(248,272]
+  // through the diagonal bumper funnel (80..90 / 182..192) before y>=204.
+  const edge=Math.min(x,272-x),d=left?1:-1,outDrift=Math.min(Math.max(0,-drift*d),10);
   if(y<151&&edge<87){
-    const d=left?1:-1;
-    const step=87-edge+Math.min(Math.max(0,-drift*d),10)*2;
+    const step=87-edge+outDrift*2;
     winner.target=Math.round(136-d*Math.min(80,56+step*.60));
     winner.edge491=true;
-  }else winner.target=lane474(lanes497,n);
+  }else if(y>=151&&y<204&&(edge<38||edge<45&&outDrift>=2)){
+    winner.target=Math.round(136-d*Math.min(56,46+Math.max(0,40-edge)*.60+outDrift));
+    winner.edge491=true;
+  }else{
+    winner.target=lane474(lanes497,n);
+    if(n<=3&&(winner.target-136)*(-d)<0&&green&&y>=175)winner.target=Math.round(aim);
+  }
   return winner;
 }
 PCP.pushAim474=pushAim474;
 function aimText475(point){
   const lane=point.target<104?'左路':point.target>=168?'右路':point.target<136?'中左':point.target>136?'中右':'中线';
+  if((point.target-136)*(point.left?-1:1)<0)return '两侧都有道具 · 合投'+lane;
   return (point.left?'左':'右')+'侧道具 · 投'+lane+(point.edge491?' · 侧边纠偏':Math.abs(point.drift)>=1?' · 纠偏':'');
+}
+// The snapshot contains prize centres, never the loose coins. The lower
+// dividers end any useful lateral correction, but the item is still on the
+// board until the native game resolves it. This is not a loss receipt.
+function risk552(items){
+  let row=-1,note='';
+  for(const q of items||[]){
+    const x=q[0],y=q[1],tag=q[2];
+    if(!Number.isFinite(x)||!Number.isFinite(y)||x<0||x>272||y<151||y>254||y<=row||
+       typeof tag!=='string'||!tag.startsWith('it:')||tag==='it:mega:alakazite'||!(q[3]>=0&&q[3]<=3))continue;
+    const pos=x<24?'左端':x>=248?'右端':x>=104&&x<168?'中间':'';
+    if(!pos)continue;
+    row=y;note=y>=204?'道具在'+pos+'红口 · 不追':'道具靠近'+pos+'漏口';
+  }
+  return note;
 }
 function sameBoard475(a,b){
   if(a===b)return true;
@@ -331,10 +353,23 @@ function forecast426(container,memory){
   const steps=tracker.querySelector('[data-steps497]'),other=tracker.querySelector('[data-other497]');
   const meter=tracker.querySelector('progress'),normalTag=tracker.querySelector('[data-normal474]'),
     shinyTag=tracker.querySelector('[data-shiny474]'),leftTag=tracker.querySelector('[data-left474]');
-  line.append(summary,toggle);container.replaceChildren(line,tracker,strategy,details);
+  const risk=document.createElement('div');risk.dataset.risk552='';risk.hidden=true;
+  risk.style.cssText='color:#ffb69e;font-size:12px;line-height:1.4';
+  line.append(summary,toggle);container.replaceChildren(line,risk,tracker,strategy,details);
   let stamp='',rows=[],base=null,snap=null,session=null,open=false,played=0,mega=false;
   let reportKey,report,trackerKey='',owner474=null,lastBoard=null,target=null,boardAt=0,drawn='';
-  let limit510=0,left510=0,prior510=null;
+  let limit510=0,left510=0,prior510=null,warning='',expiry552=0,preview552=0;
+  const fresh552=()=>performance.now()-boardAt<=8500;
+  function expire552(){
+    expiry552=0;
+    if(!container.isConnected||!container.contains(summary))return;
+    if(fresh552())watch552();
+    else render();
+  }
+  function watch552(){
+    if(!expiry552&&(warning||open&&target)&&fresh552())
+      expiry552=setTimeout(expire552,Math.ceil(8501-(performance.now()-boardAt)));
+  }
   function setLeft510(left,limit){
     const before=boost510(left510,limit510);
     limit510=limit;left510=left;
@@ -355,20 +390,25 @@ function forecast426(container,memory){
   function render(){
     const p=snap?.casino?.push;
     const missing=!p||!base;
-    // The collapsed header uses no board coordinates or wallet history.
+    const alert=!missing&&!mega&&!p.hasMega&&warning&&fresh552()?warning:'';
+    // The closed header only depends on the exit warning and remaining
+    // budget, never the detailed table coordinates or wallet history.
     // Always reconcile the board and Mega receipts before this display check.
     if(missing||open)closed510=null;
     else{
       const c=closed510;
-      if(c&&c.owner===owner474&&c.played===played&&c.saved===base.played&&
+      if(c&&c.alert===alert&&c.left510===left510&&c.limit510===limit510&&c.preview552===preview552&&
+         c.owner===owner474&&c.played===played&&c.saved===base.played&&
          c.gg===base.gg&&c.k===base.k&&c.mc===base.mc&&c.mega===mega&&
          c.ready===p.hasMega&&c.normal===p.alakaziteNormal&&c.shiny===p.alakaziteShiny&&
          c.done===p.alakaziteDone&&c.lock===snap.lockOnly&&c.travel===snap.travelTo&&
          c.unlocked===snap.story?.unlocked)return;
-      closed510={owner:owner474,played,saved:base.played,gg:base.gg,k:base.k,mc:base.mc,mega,
+      closed510={alert,left510,limit510,preview552,owner:owner474,played,saved:base.played,gg:base.gg,k:base.k,mc:base.mc,mega,
         ready:p.hasMega,normal:p.alakaziteNormal,shiny:p.alakaziteShiny,done:p.alakaziteDone,
         lock:snap.lockOnly,travel:snap.travelTo,unlocked:snap.story?.unlocked};
     }
+    display425(risk,'hidden',!alert);set(risk,alert);
+    if(alert||open&&target)watch552();
     display425(toggle,'hidden',missing);
     display425(details,'hidden',missing||!open);
     display425(strategy,'hidden',missing||!open);
@@ -407,15 +447,19 @@ function forecast426(container,memory){
       stamp=key;
     }
     const name=rows[0]?.name;
+    const available=limit510?left510:preview552;
+    const gap=(limit510||available)&&remaining>available?' · '+(limit510?'本轮':'预算')+'差 '+(remaining-available)+' 枚':'';
     set(summary,ready?(p.hasMega?'胡地进化石在台上 · 请手动瞄准':'胡地进化石'+status+' · 已暂停'):
-      '再投 '+remaining+' 枚 · '+(name?pos[k%4]+'落下'+name:'普通空投'));
+      '再投 '+remaining+' 枚 · '+(name?pos[k%4]+'落下'+name:'普通空投')+gap);
+    if(gap)display425(summary.style,'whiteSpace','normal');
+    else if(summary.style.whiteSpace)summary.style.removeProperty('white-space');
     if(toggle.getAttribute('aria-expanded')!==String(open)){
       toggle.setAttribute('aria-expanded',String(open));
       tracker.setAttribute('aria-expanded',String(open));
     }
     set(toggle,open?'收起':'策略');
     if(!open)return;
-    const point=performance.now()-boardAt<=8500?target:null;
+    const point=fresh552()?target:null;
     const aimInfo=aim.value==='items'?point?aimText475(point):'暂无可用位置，先投中间三点':
       aim.value==='pulse'?'在中间三个位置轮换投币':aim.value==='direct'?'上一枚落下就投，不等待瞄准':'瞄准中线，优先回收代币';
     set(modeInfo,aim.value==='items'?aimInfo+(limit510>=protectAt510?
@@ -432,9 +476,13 @@ function forecast426(container,memory){
     if(drawn===signature)return;
     drawn=signature;
     const net=report.net;
+    const known=session&&Number.isSafeInteger(session.paid)&&session.paid>0&&session.paid%price===0&&
+      Number.isSafeInteger(session.won)&&session.won>=0;
+    const efficiency=known?' · 回币 '+(100*report.cash/report.paid).toFixed(1)+'%'+
+      (session.items?' · 每百投实收 '+(100*price*report.pieces/report.paid).toFixed(1)+' 件':''):'';
     const facts=['台上　'+(report.board||'暂无道具'),
-      '已收　'+(report.received||'暂无道具'),
-      '本场　花 '+report.paid+'，收回 '+report.cash+'，'+(net>0?'净赚 '+net:net<0?'净花 '+(-net):'持平')+' 代币',
+      session?.items?'本场实收 '+report.pieces+' 件　'+(report.received||'暂无道具'):'本场实收待同步',
+      known?'本场　花 '+report.paid+'，收回 '+report.cash+'，'+(net>0?'净赚 '+net:net<0?'净花 '+(-net):'持平')+' 代币'+efficiency:'本场暂无已核对的投币记录',
       ready?'推入绿色奖槽才能拿到胡地进化石':p.alakaziteDone?'胡地进化石已集齐':
         '胡地进化石　还需 '+remain.toLocaleString('zh-CN')+' 枚（含普通空投）'];
     if(!done)facts[3]+=' · '+progress+'/3300'+(ready?' · 掉失会回台':normal?' · 下一颗异色':shiny?' · 下一颗普通':' · 首颗异色 10%');
@@ -460,20 +508,24 @@ function forecast426(container,memory){
   };
   return {
     toggle,aim,render,
+    preview552(n){if(preview552!==n){preview552=n;render()}},
+    destroy552(){clearTimeout(expiry552);expiry552=0},
     budget510(limit=0){
+      preview552=0;
       setLeft510(limit,limit);
       remember475();
-      if(open)render();
+      render();
     },
-    target474(){return performance.now()-boardAt<=8500?target:null},
+    target474(){return fresh552()?target:null},
     settings(){if(!open)toggle.click()},
     update(s,ledger){
       const owner=JSON.stringify([s?.seed?.id,s?.seed?.since,s?.linkSide]);
       if(owner!==owner474){
-        owner474=owner;limit510=left510=0;prior510=null;
+        owner474=owner;limit510=left510=preview552=0;prior510=null;warning='';
         const m=memory?.get(owner);
         base=m?.base||null;played=m?.played||0;mega=m?.mega||false;
         lastBoard=m?.lastBoard||null;target=m?.target||null;boardAt=m?.boardAt||0;prior510=m?.prior510||null;
+        warning=risk552(lastBoard?.items);
         if(m?.boosted&&target&&lastBoard)target=pushAim474({board474:lastBoard},prior510);
         snap=null;
       }
@@ -485,9 +537,10 @@ function forecast426(container,memory){
         render();return;
       }
       snap=s;session=ledger;
-      if(!board)target=null;
+      if(!board){target=null;warning=''}
       else if(board!==lastBoard){
         const changed=!lastBoard||!sameBoard475(board.items,lastBoard.items);
+        if(changed||!warning&&board.t!==lastBoard?.t&&!target)warning=risk552(board.items);
         // A duplicate tick says nothing about motion. On the first new
         // stationary tick, recompute once without the previous correction.
         if(changed||target?.drift&&board.t>lastBoard.t||!target&&board.t!==lastBoard?.t){
@@ -520,7 +573,7 @@ function forecast426(container,memory){
       const updated=limit510&&Number.isSafeInteger(left)&&left>=0&&left<left510;
       if(updated)setLeft510(left,limit510);
       if(!base||Number.isSafeInteger(count)&&count<=played){
-        if(updated){remember475();if(open)render()}
+        if(updated){remember475();render()}
         return;
       }
       played++;
@@ -685,6 +738,7 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
   }
   function view(){
     const cap=credit(),n=number(input.value),r=run,manualReady=!r&&!blocked&&native();
+    if(!r)forecast?.preview552?.(n>0&&n<=cap?n:0);
     display425(input,'disabled',!!r);
     display425(input,'max',String(r?r.limit:cap));
     if(forecast?.aim)display425(forecast.aim,'disabled',!!r);
@@ -723,7 +777,7 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
   function finish(text){
     dropAim();clearTimeout(timer);timer=null;
     if(run){
-      if(run.items)forecast?.budget510?.();
+      forecast?.budget510?.();
       message=line(run,text);
       settled=run.done>0&&!run.wait&&(!run.halt||run.halt==='已停止')&&
         ['投完了','已停止'].includes(text)?{run,text}:null;
@@ -936,7 +990,7 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
     if(why&&why!=='同步中'){message=why;view();return}
     message='';settled=null;
     run={limit,items:forecast?.aim?.value==='items',direct:forecast?.aim?.value==='direct',pulse:forecast?.aim?.value==='pulse',done:0,income:0,wait:false,phase:'正在核对',base:baseline()};
-    if(run.items)forecast?.budget510?.(limit);
+    forecast?.budget510?.(limit);
     // Select one immediately on a guarded start. Keyboard and native
     // controls can fire during the initial wait. This sends no launch.
     if(!why&&!singleLaunch(run))return;
@@ -993,7 +1047,7 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
     if(run)checkReceipt475();
     view();
   },destroy(){
-    quit=true;finish('');observer.disconnect();
+    quit=true;finish('');forecast?.destroy552?.();observer.disconnect();
     for(const [target,name,fn] of events)target.removeEventListener(name,fn,true);
     el.remove();
   }};

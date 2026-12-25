@@ -39,7 +39,7 @@ const code=fs.readFileSync('tests/feed440.ui.cjs','utf8')
   assert.deepEqual([data[0],data[1],data[3]],[84,566,0]);
   if(process.env.FEED460)assert.match(data[2],/已满级/);
   else {
-    assert.equal(data[2],'红线 89 级');
+    assert.equal(data[2],'黄线 79 级');
     assert.deepEqual([stats.plan,stats.candidates,stats.doses503||0,stats.read503||0],[0,0,0,0]);
     assert.equal(await page.locator('.mon-modal').evaluate(el=>el.style.getPropertyValue('--pcp-feed-height')),'');
   }

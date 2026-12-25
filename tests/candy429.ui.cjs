@@ -38,11 +38,11 @@ require('./page407.cjs')(async(page,errors)=>{
    await action.click({timeout:3000});
    await page.waitForFunction(t=>document.querySelector('[data-pcp=feed514] [role=status]')?.textContent.includes(t),text,{timeout:4600});
  };
- await waitText('红线 89 级');
+ await waitText('黄线 79 级');
  assert.equal(await action.textContent(),'一键喂糖');
  for(const mode of ['yellow','red','yellow']){
    await page.evaluate(mode=>browser.storage.local.set({['pcpCandyMode441-'+owner429]:mode}),mode);
-   await waitText(mode==='yellow'?'黄线 79 级':'红线 89 级');
+   await page.waitForTimeout(80);await waitText('黄线 79 级');
  }
  await page.evaluate(()=>browser.storage.local.set({['pcpReserve429-other']:1,['pcpCandyMode441-other']:'red'}));
  await page.waitForTimeout(130);await waitText('黄线 79 级');

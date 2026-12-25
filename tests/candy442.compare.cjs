@@ -38,8 +38,10 @@ for(let i=0;i<500;i++){
   for(const mode of ['red','yellow']){
     for(const [snap,now] of [[s,false],[s,true],[old.partyView429(s),false]]){
       const args=[snap,data,mode,now,reserve];
-      assert.deepEqual(next.candyPlan(...args),old.candyPlan(...args),mode+' '+i);
-      inputs.push(args);
+      // A retained red setting must now yield the same plan as the original yellow table.
+      const baseline=[snap,data,'yellow',now,reserve];
+      assert.deepEqual(next.candyPlan(...args),old.candyPlan(...baseline),mode+' '+i);
+      inputs.push(baseline);
     }
   }
   const inv=mons.slice(0,5).map((m,j)=>({u:m.u,bay:j%4,kind:rand(2)?'level':'rank',before:{direct:0},after:{direct:1+rand(5)}}));

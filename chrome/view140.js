@@ -125,7 +125,7 @@ function paint(body,res,job,name,portrait){
         const gems=option.steps.reduce((n,x)=>{const r=by.get(x.u)?.r||0;return n+15-r*(r+1)/2},0);
         const price=joint.price;
         add(d,'合计需 '+gems+' 颗升阶宝石'+(price?.missing==null?'，需核对属性和品级':price.missing?'，按顺序还缺 '+price.missing+' 颗':'，库存足够')+'。升阶后从 5 级重练。');
-        if(price)add(d,'按上次库存依次喂 · 特大 '+price.big+'、XL '+price.xl+'、神奇糖果 '+price.rare+'。'+(price.short?'还要练约 '+Math.ceil(price.short/10000)+' 万经验。':'预计糖够。')+'不提前计入挑战奖励。');
+        if(price)add(d,'按上次库存依次喂 · 特大 '+price.big+'、XL '+price.xl+'、M '+(price.m||0)+'、S '+(price.s||0)+'、神奇糖果 '+price.rare+'。'+(price.short?'还要练约 '+Math.ceil(price.short/10000)+' 万经验。':'预计糖够。')+'不提前计入挑战奖励。');
 
       }
     }

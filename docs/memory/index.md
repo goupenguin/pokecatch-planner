@@ -4,6 +4,9 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|VX555|首领 借宠 5/6 闪光团体战 异色团体战 好友 合排 传说 一次性 道具 自动重置 宝玉 葛拉西蒂亚花 黑白石 现形镜 基格尔德 推币 外唇 纠偏 27 30 31 32 35 58 70|chrome/core.js chrome/calc.js chrome/game.js chrome/worker.js chrome/app.js chrome/push425.js|QA-4.0.84.md tests/bossloan555.ui.cjs tests/shinyraid555.ui.cjs tests/resetitems555.test.cjs tests/resetitems555.ui.cjs|
+|VX554|黄线 升级 喂糖 预留 寄养 倒计时 成本 41 43 91|chrome/calc.js chrome/game.js chrome/farm150.js chrome/save-worker.js chrome/app.js|QA-4.0.84.md tests/yellow554.test.cjs tests/feedcost554.test.cjs tests/feedthumb551.ui.cjs tests/line-switch441.ui.cjs tests/eta465.ui.cjs|
+|VX552|推币 漏口 红口 空投 预算 实收 效率 34 35 36 70|chrome/core.js chrome/push425.js|QA-4.0.84.md tests/push552.ui.cjs tests/pushui502.ui.cjs tests/push474.ui.cjs tests/aim427.test.cjs|
 |VX550|喂糖 一键 智能 大糖 小糖 填缝 红线 黄线 41 43 91|chrome/calc.js chrome/game.js|QA-4.0.83.md tests/doses550.test.cjs tests/feedthumb551.ui.cjs tests/candy514.ui.cjs tests/feed503.ui.cjs|
 |VX547|省电 存档 盒子 分段 经验 队伍 读档 13 15 93|chrome/save-worker.js chrome/core.js chrome/game.js|QA-4.0.83.md tests/worker547.test.cjs tests/worker547.bench.cjs tests/worker547.ui.cjs tests/alias549.test.cjs tests/save466.test.cjs|
 |VX546|地下 选队 借宠 卡住 中断 换出 旧队 27 30 31 32|chrome/game.js chrome/joint-loans.js|QA-4.0.82.md tests/batch514.ui.cjs tests/friend490.test.cjs tests/friends472.ui.cjs|

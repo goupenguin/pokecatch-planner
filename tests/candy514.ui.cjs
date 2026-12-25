@@ -49,11 +49,11 @@ async function run(kind,extra={}){
    const m=E.getMon(2);m.level=53;m.shiny=true;m.rank=4;m.xp=969460;m.hp=0;s.adv.chapter=81;s.travel={to:['johto','hoenn','sinnoh','unova','kalos']};s.candyBig=true;s.candyRare=true;
    s.items={'exp-candy-s':241,'exp-candy-m':101,'exp-candy-xl':122,'exp-candy-big':143,'rare-candy':232};
    if(kind!=='long'){
-    s.adv.chapter=0;m.rank=3;m.level=88;m.xp=E.xpForNext(88,m)-(kind==='hold'?50000:1500);
-    s.candyBig=false;s.candyRare=kind==='unset'?undefined:kind!=='noRare';s.items={'exp-candy-s':650,'rare-candy':15};
+    s.adv.chapter=0;m.rank=3;m.level=78;m.xp=E.xpForNext(78,m)-(kind==='hold'?50000:1500);
+    s.candyBig=false;s.candyRare=kind==='unset'?undefined:kind!=='noRare';s.items={'exp-candy-s':650,'rare-candy':kind==='reserve'?15:25};
    }
    s.under.gems={[a.Underground.rankOf(m).key]:kind==='long'?5:4};E.save(); E.load();
-   if(kind!=='long'){const cur=E.getMon(2);cur.xp=E.xpForNext(88,cur)-(kind==='hold'?50000:1500);E.save()}
+   if(kind!=='long'){const cur=E.getMon(2);cur.xp=E.xpForNext(78,cur)-(kind==='hold'?50000:1500);E.save()}
    document.querySelectorAll('.screen.active').forEach(el=>el.classList.remove('active'));
    document.getElementById('screen-team').classList.add('active');
    a.App.refresh=()=>a.Screens.team.render();a.Screens.team.init();a.Screens.team.enter();a.Screens.team.render();
@@ -90,7 +90,7 @@ async function probe(page,button,kind){
  const rect=await a.boundingBox(),grid=await page.locator('.dc-candies').boundingBox();
  assert.ok(rect.height>=44&&rect.y+rect.height<=grid.y&&rect.x+rect.width<=page.viewportSize().width);
  assert.equal(await page.locator('.dc-candies').evaluate(g=>getComputedStyle(g).gridTemplateColumns.split(' ').length),6);
- assert.match(await row.innerText(),kind==='long'?/红线 83/:/红线 89/);
+ assert.match(await row.innerText(),kind==='long'?/黄线 73/:/黄线 79/);
  if(kind==='optout')await row.locator('input').uncheck();
  if(kind==='hold'){
   const cdp=await page.context().newCDPSession(page),b=await button.boundingBox();
@@ -126,11 +126,11 @@ async function probe(page,button,kind){
  }else{
   await page.waitForFunction(()=>window.plans&&document.querySelector('[data-pcp=feed503]').textContent!=='取消喂糖',null,{timeout:kind==="long"?22000:5500});
   const r=await state();assert.equal(r.plans,1);assert.equal(r.calls,0);
-  assert.equal(r.n,{long:164,full:13,delay:13,reserve:7,noRare:2,optout:2,missing:0,unset:13}[kind],JSON.stringify(r));
+  assert.equal(r.n,{long:104,full:23,delay:23,reserve:7,noRare:2,optout:2,missing:0,unset:23}[kind],JSON.stringify(r));
   if(kind==='delay')assert.ok(await page.evaluate(()=>window.delayed));
   if(kind==='missing'){assert.equal(await page.evaluate(()=>clicks),1);assert.match(r.msg,/未确认/)}
   else if(kind==='reserve')assert.equal(r.rare,10);
-  else if(['noRare','optout'].includes(kind))assert.equal(r.rare,15);
+  else if(['noRare','optout'].includes(kind))assert.equal(r.rare,25);
   else assert.equal(r.lv,100);
   if(kind==='full'||kind==='long'){
    await page.waitForFunction(()=>document.querySelector('[data-pcp=feed503]:enabled')?.textContent==='升阶');
