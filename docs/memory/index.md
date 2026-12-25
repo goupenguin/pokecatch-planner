@@ -4,6 +4,8 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|VX550|喂糖 一键 智能 大糖 小糖 填缝 红线 黄线 41 43 91|chrome/calc.js chrome/game.js|QA-4.0.83.md tests/doses550.test.cjs tests/feedthumb551.ui.cjs tests/candy514.ui.cjs tests/feed503.ui.cjs|
+|VX547|省电 存档 盒子 分段 经验 队伍 读档 13 15 93|chrome/save-worker.js chrome/core.js chrome/game.js|QA-4.0.83.md tests/worker547.test.cjs tests/worker547.bench.cjs tests/worker547.ui.cjs tests/alias549.test.cjs tests/save466.test.cjs|
 |VX546|地下 选队 借宠 卡住 中断 换出 旧队 27 30 31 32|chrome/game.js chrome/joint-loans.js|QA-4.0.82.md tests/batch514.ui.cjs tests/friend490.test.cjs tests/friends472.ui.cjs|
 |VX540|省电 掉帧 重绘 水波 游戏城 余额 避让 13 15 93|chrome/game.js chrome/render-mode.js chrome/hud-style.js|QA-4.0.82.md tests/overlay540.ui.cjs tests/water544.ui.cjs tests/casino540.ui.cjs tests/panel543.ui.cjs tests/heat515.ui.cjs|
 |VX541|联盟 速度 全胜 借宠 92|chrome/calc.js chrome/game.js|QA-4.0.82.md tests/league541.test.cjs tests/league507.test.cjs|

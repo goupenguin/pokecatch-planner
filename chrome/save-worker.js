@@ -125,6 +125,50 @@ function updatedAtSpan(raw){
 // Reuse large, exactly matched top-level JSON values. Only splice a verified
 // earlier canonical value; a nested key or a non-canonical document falls back.
 const fragments174=new Map();
+// A party need not be the first six entries. Keep the fast prefix path,
+// then compare canonical runs of 12 rows anywhere in the box. Delimiters
+// only locate candidates. Accept a change after parsing the complete run,
+// checking its size, and matching both dictionaries and the outer document.
+function changedBox547(raw,start,chunk){
+  const rows=chunk.value.m,step=12;
+  let groups=chunk.groups;
+  if(!groups){
+    groups=[];
+    for(let i=0;i<rows.length;i+=step)groups.push(JSON.stringify(rows.slice(i,i+step)).slice(1,-1));
+    if(chunk.head+groups.join(',')+chunk.close!==chunk.text)return;
+  }
+  let cursor=start+chunk.head.length,copy;
+  const next=groups.slice();
+  for(let i=0;i<groups.length;i++){
+    if(i&&raw[cursor++]!==',')return;
+    const text=groups[i];
+    if(raw.startsWith(text,cursor)){cursor+=text.length;continue}
+    // Bound the work on insertions, reordered boxes and unrelated saves.
+    let j=i+1,end=-1;
+    for(;j<=Math.min(i+3,groups.length);j++){
+      const marker=j===groups.length?chunk.close:','+groups[j].slice(0,80);
+      end=raw.indexOf(marker,cursor);
+      if(end>cursor)break;
+    }
+    if(end<=cursor)return;
+    const part=raw.slice(cursor,end);
+    if(part.includes('\\u')||part.includes('@pc174'))return;
+    let changed;
+    try{changed=JSON.parse('['+part+']')}catch{return}
+    if(changed.length!==Math.min(rows.length,j*step)-i*step)return;
+    const encoded=[];
+    for(let k=0;k<changed.length;k+=step)encoded.push(JSON.stringify(changed.slice(k,k+step)).slice(1,-1));
+    if(encoded.join(',')!==part)return;
+    copy??=rows.slice();
+    for(let k=0;k<changed.length;k++)copy[i*step+k]=changed[k];
+    for(let k=0;k<encoded.length;k++)next[i+k]=encoded[k];
+    cursor=end;i=j-1;
+  }
+  if(!copy||!raw.startsWith(chunk.close,cursor))return;
+  const end=cursor+chunk.close.length;
+  if(raw[end]!==','&&raw[end]!=='}')return;
+  return {key:'mz',start,end,value:{...chunk.value,m:copy},groups:next};
+}
 function parseBlocks174(raw){
   if(raw.length<8192||!raw.startsWith('{'))return JSON.parse(raw);
   const found=[],pieces=[];let cursor=0;
@@ -138,8 +182,8 @@ function parseBlocks174(raw){
     const start=at+x.prefix.length;
     if(raw.slice(start,start+x.text.length)===x.text&&',}'.includes(raw[start+x.text.length]))
       found.push({key,start,end:start+x.text.length,value:x.value});
-    else if(key==='mz'&&chunk.suffix&&raw.slice(start,start+chunk.head.length)===chunk.head){
-      const from=raw.indexOf(chunk.suffix.slice(0,80),start+chunk.head.length);
+    else if(key==='mz'&&chunk.head&&raw.startsWith(chunk.head,start)){
+      const from=chunk.suffix?raw.indexOf(chunk.suffix.slice(0,80),start+chunk.head.length):-1;
       if(from>start&&raw.slice(from,from+chunk.suffix.length)===chunk.suffix){
         const head=raw.slice(start,from);
         try{
@@ -150,6 +194,10 @@ function parseBlocks174(raw){
             tail=test;
           }
         }catch{}
+      }
+      if(!tail){
+        const patch=changedBox547(raw,start,chunk);
+        if(patch){found.push(patch);tail=patch.value}
       }
     }
   }
@@ -174,6 +222,7 @@ function parseBlocks174(raw){
       // decode the same twelve rows and walk the rest of the box again.
       const part=found.find(x=>x.key==='mz');
       old.text=raw.slice(part.start,part.end);old.value=tail;
+      if(part.groups){old.groups=part.groups;old.suffix=null}
       continue;
     }
     if(!value||typeof value!=='object'||old?.value===value)continue;
@@ -184,7 +233,7 @@ function parseBlocks174(raw){
       const chunk={text,value,prefix:'"'+key+'":',cooldown:old?8:0};
       if(key==='mz'&&Array.isArray(value.m)&&value.m.length>32){
         const rows=JSON.stringify(value.m),at=text.indexOf('"m":'+rows);
-        if(at>=0){
+        if(at>=0&&text.indexOf('"m":'+rows,at+1)<0){
           chunk.head=text.slice(0,at+5);
           chunk.close=text.slice(at+4+rows.length-1);
           chunk.suffix=text.slice(at+4+JSON.stringify(value.m.slice(0,12)).length-1);
@@ -219,7 +268,7 @@ function parseSave(raw){
 // from time, reuse the parsed save only after an exact
 // byte-for-byte comparison excluding validated root updatedAt.
 let slimSource174,rosterHash174,slimHour221,slimEpoch221;
-const traces488=new WeakMap(),drops499=new WeakMap();
+const traces488=new WeakMap(),drops499=new WeakMap(),boxFacts547=new WeakMap();
 let slimSave=null,slimDevice=null,slimSnapshot=null,slimSignature=null,slimCalcSig=null;
 // 0.4.21 轻量内容指纹 + 0.4.25 P-21 拆分 calcSig（剔除仅影响显示的 XP/钱/场次/节点，避免挂机练级触发重算调度）
 const strH=new Map();
@@ -269,31 +318,47 @@ function fingerprints110(snap,quiet=false,worker174=false){
   const full=(x,y)=>{a=imul(a^x,16777619)+y|0;b=imul(b^y,2246822519)+x|0;b^=b>>>15};
   const calc=(x,y)=>{c=imul(c^x,16777619)+y|0;d=imul(d^y,2246822519)+x|0;d^=d>>>15};
   const mons=snap.mons||[];full(mons.length,7);calc(mons.length,11);
-  if(!worker174)hashRows123=[];
+  if(!worker174){hashRows123=[];rosterHash174=null}
   hashRows123.length=worker174?mons.length:0;
-  if(worker174&&rosterHash174?.mons===mons){
-    ({a,b,c,d}=rosterHash174);
-  }else for(let i=0;i<mons.length;i++){
-    const m=mons[i],cached=hashRows123[i];
-    if(cached&&(cached.m===m||sameMon123(cached.m,m))){
-      const t=cached.stream;
-      for(let j=0;j<t.length;j+=3){full(t[j],t[j+1]);if(t[j+2])calc(t[j],t[j+1])}
+  const prior=worker174&&rosterHash174;
+  if(prior?.mons===mons){
+    ({a,b,c,d}=prior);
+  }else{
+    // A change near the end of a large roster need not rehash its entire
+    // prefix. Only reuse a checkpoint after proving equal length and exactly
+    // the same immutable rows, in order. Never compare digests for equality.
+    let begin=0;
+    const marks=worker174?[]:null;
+    if(prior&&prior.mons.length===mons.length){
+      let k=0;
+      while(k<mons.length&&mons[k]===prior.mons[k])k++;
+      begin=k-k%64;
+      for(let j=0;j<begin;j+=64)marks.push(prior.marks[j/64]);
+      if(begin)({a,b,c,d}=marks[marks.length-1]);
+    }
+    for(let i=begin;i<mons.length;i++){
+      const m=mons[i],cached=hashRows123[i];
+      if(cached&&(cached.m===m||sameMon123(cached.m,m))){
+        const t=cached.stream;
+        for(let j=0;j<t.length;j+=3){full(t[j],t[j+1]);if(t[j+2])calc(t[j],t[j+1])}
+        mons[i]=cached.m;
+      }else{
+        const stream=worker174?[]:null;
+        for(const k in m){
+          const v=m[k],kh=hs(k);let x=kh[0],y=kh[1];
+          if(typeof v==='number'){x^=v|0;y^=floor(v/4294967296)|0}
+          else if(v==null)y^=v===null?1:2;
+          else{const h=hs(typeof v==='string'?v:JSON.stringify(v));x^=h[0];y^=h[1]}
+          full(x,y);if(k!=='x')calc(x,y);if(stream)stream.push(x,y,k!=='x');
+          if(typeof v==='number'&&v!==floor(v)){const h=hs(String(v));full(h[0],h[1]);if(stream)stream.push(h[0],h[1],false)}
+        }
+        if(stream)hashRows123[i]={m,stream};
+      }
       full(0x55,0xaa);calc(0x55,0xaa);
-      mons[i]=cached.m;continue;
+      if(marks&&i%64===63)marks.push({a,b,c,d});
     }
-    const stream=worker174?[]:null;
-    for(const k in m){
-      const v=m[k],kh=hs(k);let x=kh[0],y=kh[1];
-      if(typeof v==='number'){x^=v|0;y^=floor(v/4294967296)|0}
-      else if(v==null)y^=v===null?1:2;
-      else{const h=hs(typeof v==='string'?v:JSON.stringify(v));x^=h[0];y^=h[1]}
-      full(x,y);if(k!=='x')calc(x,y);if(stream)stream.push(x,y,k!=='x');
-      if(typeof v==='number'&&v!==floor(v)){const h=hs(String(v));full(h[0],h[1]);if(stream)stream.push(h[0],h[1],false)}
-    }
-    if(stream)hashRows123[i]={m,stream};
-    full(0x55,0xaa);calc(0x55,0xaa);
+    if(worker174)rosterHash174={mons,a,b,c,d,marks};
   }
-  if(worker174)rosterHash174={mons,a,b,c,d};
   const all={};for(const k in snap)if(k!=='mons'&&k!=='readAt'&&k!=='savedAt435'&&k!=='src'&&k!=='_sig'&&k!=='_calcSig')all[k]=snap[k];
   const skip=new Set(['mons','readAt','savedAt435','src','_sig','_calcSig','money','battles','lastTick','pace','rst','wildN','capture505','items','buffs','eggs','eggLaid','eggProgress','eggTick','legTries','tradeDeadlines214','casino']);
   const rest={};for(const k in snap)if(!skip.has(k))rest[k]=snap[k];
@@ -515,7 +580,7 @@ self.onmessage=async event=>{
 
       const sameRun=match&&old.link?.to===now.link?.to&&sameSmall466(old.candy?.run,now.candy?.run);
       const sameBox=sameRun&&old.mons===now.mons&&sameSmall466(old.pension?.mons,now.pension?.mons)&&sameSmall466(old.under?.slots,now.under?.slots);
-      snapshot=PCP.slim(now,{device:m.device,pageHour221:m.pageHour221},{drops499,mons:sameBox?slimSnapshot.mons:null,
+      snapshot=PCP.slim(now,{device:m.device,pageHour221:m.pageHour221},{drops499,boxFacts547,mons:sameBox?slimSnapshot.mons:null,
         old:sameRun?old.mons:null,rows:slimSnapshot?.mons,dex:match&&now.dex===old.dex?slimSnapshot:null});
       snapshot.savedAt435=saveTime435;
       slimSource174=now;
