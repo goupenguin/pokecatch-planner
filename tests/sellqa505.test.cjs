@@ -38,6 +38,7 @@ function loadCoreAndFarm() {
   ctx.self = ctx;
   vm.createContext(ctx);
   vm.runInContext(CORE_SRC, ctx, { filename: 'chrome/core.js' });
+  vm.runInContext(readChrome('calc.js'), ctx, { filename: 'chrome/calc.js' });
   vm.runInContext(FARM_SRC, ctx, { filename: 'chrome/farm150.js' });
   return { PCP: ctx.PCP, PCFarm150: ctx.PCFarm150, store };
 }

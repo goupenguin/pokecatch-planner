@@ -590,12 +590,12 @@ self.onmessage=async event=>{
     let wild=null,lv=null,observation=null,pace=null,party=null;
     if(m.active){await dataReady();lvObservation=null;lvPace=null;try{wild=cachedWild(save)}catch(_){}if(!m.quiet110)try{
       smartPlan??=self.PCC.smartCandyCache();
-      const own=m.candy429?.owner&&m.candy429.owner===PCP.ugOwner(snapshot),reserve=own?m.candy429.n:0,mode=own&&m.candy429.mode==='yellow'?'yellow':'red';
-      candyPlan=smartPlan(self.PCC.partyView429({...snapshot,mons:Array.from(roster441(snapshot.mons,snapshot.team||[],PCP.ugOwner(snapshot),'u').values())}),candyData,reserve,mode);
+      const own=m.candy429?.owner&&m.candy429.owner===PCP.ugOwner(snapshot),reserve=own?m.candy429.n:0;
+      candyPlan=smartPlan(self.PCC.partyView429({...snapshot,mons:Array.from(roster441(snapshot.mons,snapshot.team||[],PCP.ugOwner(snapshot),'u').values())}),candyData,reserve);
       const unpacked=decodedSave(save)||{},ids=Array.isArray(unpacked.team)?unpacked.team:[];
       const members=roster441(unpacked.mons,ids,PCP.ugOwner(snapshot),'uid');
       party=Array.from(members.values(),m=>({uid:m.uid,id:m.id}));
-      const key=JSON.stringify([mode,candyPlan.rules,candyPlan.lines,candyPlan.reserve,candyPlan.rows.filter(row=>ids.includes(row.uid)),unpacked.buddy&&unpacked.buddy.uid,ids.map(u=>{const m=members.get(u);return m?[u,m.uid,m.id,m.shiny,m.level,m.xp,m.rank]:[u]})]);
+      const key=JSON.stringify([candyPlan.rules,candyPlan.lines,candyPlan.reserve,candyPlan.rows.filter(row=>ids.includes(row.uid)),unpacked.buddy&&unpacked.buddy.uid,ids.map(u=>{const m=members.get(u);return m?[u,m.uid,m.id,m.shiny,m.level,m.xp,m.rank]:[u]})]);
       // P-04: lvKey 未变时 pace 返回 null，避免每分钟重复写 pcpLvPace 触发全扩展 storage.onChanged 广播
       if(key===lvKey){lv=lvCached;observation=lvCachedObservation?{b:save.stats&&save.stats.battles,team:lvCachedObservation.team}:null;pace=null}
       else{lv=teamLv(unpacked,members);observation=lvObservation;const paceSig=lvPace?JSON.stringify(lvPace.r):'';pace=paceSig&&paceSig!==lvCachedPaceSig?(lvCachedPaceSig=paceSig,lvPace):null;lvKey=key;lvCached=lv;lvCachedObservation=observation;lvCachedPace=lvPace}

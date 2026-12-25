@@ -37,16 +37,17 @@ C.setData=d=>{
     shinyForms174=new Map(d.species.shinyForms251||(d.species.forms||[]).filter(([id])=>!(id>=20101&&id<=20127)&&id!==90025&&id!==90125&&id!==90225));
     dexMemo174=null;
   }};
-const YELLOW=[98,91,85,79,73,67], RED=[100,100,96,89,83,77];
-C.YELLOW=YELLOW;C.RED=RED;
+// One table for profile feeding, party ETA, pension, and route costs.
+const YELLOW=Object.freeze([98,91,85,79,73,67]);
+C.YELLOW=YELLOW;
 const candyNames=['big','xl','m','s','rare'];
 C.candyText=dose=>candyNames.map((key,index)=>dose[key]?['特大','XL','M','S','神奇糖果'][index]+'×'+dose[key]:'').filter(Boolean).join(' → ');
 // Reserve both candidates against the same stock, including intermediate rank resets.
 C.trainingPrice172=function(team,snap,reserve=0){
   const rules=C.candyRules(snap);
   if(rules?.cap!==100||!snap.items)return null;
-  const out={big:0,xl:0,rare:0,short:0,missing:0};
-  const left={big:+snap.items['exp-candy-big']||0,xl:+snap.items['exp-candy-xl']||0,rare:+snap.items['rare-candy']||0};
+  const out={big:0,xl:0,m:0,s:0,rare:0,short:0,missing:0};
+  const left=Object.fromEntries(candyNames.map(k=>[k,candyCount(snap.items[k==='rare'?'rare-candy':'exp-candy-'+k])]));
   left.rare=Math.max(0,left.rare-Math.max(0,Math.floor(+reserve||0)));
   const gems={...snap.under?.gems};
   for(const m of team){
@@ -58,11 +59,11 @@ C.trainingPrice172=function(team,snap,reserve=0){
     }
     for(let r=m.r;r<=5;r++){
       const at=r===m.r?{l:m.l,x:m.x||0,r}:{l:5,x:0,r};
-      const line=Math.max(C.RED[r],at.l,100-left.rare);
+      const line=Math.max(YELLOW[r],at.l,100-left.rare);
       let need=C.candyXpTo(at,line,rules);
-      for(const k of ['big','xl','big']){
-        const use=Math.min(left[k],k==='big'&&left.xl?Math.floor(need/rules.amount[k]):Math.ceil(need/rules.amount[k]));
-        left[k]-=use;out[k]+=use;need=Math.max(0,need-use*rules.amount[k]);
+      const dose=C.candyFill550(need,left,rules);
+      for(const k of xpKeys429){
+        left[k]-=dose[k];out[k]+=dose[k];need=Math.max(0,need-dose[k]*rules.amount[k]);
       }
       out.short+=need;out.rare+=100-line;left.rare-=100-line;
     }
@@ -157,7 +158,7 @@ function candyRecipe(mon,start,left,rules){
   let best=null;
   while(true){
     const rare=100-state.l;
-    // Both fixed lines minimize rare candies. Keep only the first dose
+    // The shared plan minimizes rare candies. Keep only the first dose
     // reaching each level, so partial XP after the last level is not spent.
     if(rare<=left.rare&&best?.until!==state.l){
       best??={};
@@ -455,9 +456,9 @@ C.partyView429=snap=>{
 };
 C.smartCandyCache=()=>{
   let prior,context,plan,source;
-  return (snap,data,reserve=0,mode='red')=>{
+  return (snap,data,reserve=0)=>{
     const mons=snap.mons||[];
-    const next=JSON.stringify([mode,snap.seed?.id,snap.seed?.since,snap.team,snap.buddy,reserve,snap.partyOnly429,snap.travelTo,snap.linkSide,snap.story?.unlocked,snap.story?.badges,
+    const next=JSON.stringify([snap.seed?.id,snap.seed?.since,snap.team,snap.buddy,reserve,snap.partyOnly429,snap.travelTo,snap.linkSide,snap.story?.unlocked,snap.story?.badges,
       snap.under?.gems,...candyNames.map(k=>snap.items?.[k==='rare'?'rare-candy':'exp-candy-'+k])]);
     let same=source===data&&plan&&context===next&&prior.length===mons.length;
     for(let i=0;same&&i<mons.length;i++){
@@ -467,15 +468,17 @@ C.smartCandyCache=()=>{
       if(a.l<100&&a.x!==b.x&&plan.lines[a.r]!=null&&a.l>=plan.lines[a.r])same=false;
     }
     if(!same){
-      plan=C.candyPlan(snap,data,mode,false,reserve);
+      plan=C.candyPlan(snap,data,'yellow',false,reserve);
       prior=mons.map(({u,i,r,l,s,fav,w,x})=>({u,i,r,l,s,fav,w,x}));
       context=next;source=data;
     }
     return plan;
   };
 };
-C.candyPlan=(snap,data=D,mode='red',now=false,reserve=0)=>{
-  if(mode!=='yellow')mode='red';
+// Keep the positional argument for older callers. A stored policy must
+// never change the new level targets or bypass the rare-candy reserve.
+C.candyPlan=(snap,data=D,_legacy,now=false,reserve=0)=>{
+  const mode='yellow';
   const stock=Object.fromEntries(candyNames.map(key=>[key,candyCount(snap.items?.[key==='rare'?'rare-candy':'exp-candy-'+key])]));
   reserve=Math.min(stock.rare,candyCount(reserve));stock.rare-=reserve;
   const left={...stock},rows=[],promote=[],rules=C.candyRules(snap,data);
@@ -485,7 +488,6 @@ C.candyPlan=(snap,data=D,mode='red',now=false,reserve=0)=>{
     if(mon.w!=='box'||mon.r<0||mon.r>5)continue;
     if(snap.team?.[0]===mon.u)continue;
     if(snap.partyOnly429&&(!team.has(mon.u)||mon.l>=100))continue;
-    if(mode==='red'&&mon.r<2)continue;
     const stats=data.bloc?.sp?.[mon.i]?.[0];
     const power=stats?stats.reduce((sum,value)=>sum+value,0):data.species?.statTotal?.[mon.i]||0;
     if(power<520&&!mon.fav&&!team.has(mon.u)&&!mon.r)continue;
@@ -493,7 +495,7 @@ C.candyPlan=(snap,data=D,mode='red',now=false,reserve=0)=>{
     if(mon.l===100&&[2,3,4].includes(mon.r))full.push({mon,priority});
     if(mon.l<100)pool.push({mon,priority});
   }
-  const lines=mode==='yellow'?YELLOW.slice():[null,null,...RED.slice(2)];
+  const lines=YELLOW.slice();
   const plan={mode,lines,stock,left,rows,promote,rules,reserve,party:[]};
   if(!rules||!data.species?.sp||(!data.bloc?.sp&&!data.species.statTotal)){plan.blocked=true;return plan}
   full.sort((first,second)=>second.priority-first.priority);

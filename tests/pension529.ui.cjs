@@ -30,7 +30,7 @@ async function test(width){
    await families.first().waitFor();
    assert.equal(await families.count(),4);
    assert.equal(await root.locator('[data-recipient528]').count(),4);
-   assert.match(await root.innerText(),/下次 \+[\d,]+ 经验[\s\S]+红线[\s\S]+满级 约/);
+   assert.match(await root.innerText(),/下次 \+[\d,]+ 经验[\s\S]+黄线[\s\S]+满级 约/);
    const fit=async()=>assert(await root.evaluate(el=>[...el.querySelectorAll('[data-family528],summary,[data-recipient528]')].filter(e=>e.getClientRects().length).every(e=>{const r=e.getBoundingClientRect();return r.left>=-1&&r.right<=innerWidth+1})));
    await fit();
    if(process.env.PCP_SHOTS)await page.screenshot({path:path.join(process.env.PCP_SHOTS,'pension529-'+engine+'-'+width+'.png')});

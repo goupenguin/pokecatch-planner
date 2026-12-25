@@ -80,7 +80,7 @@ assert(game.includes('window.real440=a'));
   const state=()=>page.evaluate(q=>[at440.length,real440.Game.S.items['exp-candy-s'],document.querySelector(q)?.textContent,real440.Game.getMon(2).xp,document.querySelector('.xpbar.big span')?.innerText],q);
   const line=page.locator('.dc-head h2 + '+q),action=page.locator('[data-pcp=feed514] [data-pcp=feed503]');
   if(!process.env.PCP_BASELINE440&&!process.env.FEED460){
-    assert.equal(await line.textContent(),'红线 89 级');
+    assert.equal(await line.textContent(),'黄线 79 级');
     assert.equal(await action.textContent(),'一键喂糖');
     assert.ok(await action.isEnabled());
   }
@@ -105,7 +105,7 @@ assert(game.includes('window.real440=a'));
   await steady('release');
   assert.equal((await state())[1],650-second);
   assert.equal(await page.evaluate(()=>real440.Game.getMon(2).xp-initial440),second*600);
-  assert.equal(await line.textContent(),'红线 89 级');
+  assert.equal(await line.textContent(),'黄线 79 级');
   assert.deepEqual(await page.evaluate(()=>work440),{calls:0,count:0});
   await shot('again');
   const interrupted=async(label,act)=>{
@@ -135,7 +135,7 @@ assert(game.includes('window.real440=a'));
   await touch('End');await steady('max');assert.equal(await count(),84);
   assert.equal((await state())[1],566);assert.equal((await state())[3],0);
   assert.doesNotMatch((await state())[2],/S×|还需/);await shot('max');
-  assert.equal(await line.textContent(),'红线 89 级');
+  assert.equal(await line.textContent(),'黄线 79 级');
   await page.waitForFunction(()=>document.querySelector('[data-pcp=feed503]')?.textContent==='升阶');
   assert.deepEqual(await page.evaluate(()=>work440),{calls:0,count:0});
   await page.locator('[data-pcp=feed503]').tap();

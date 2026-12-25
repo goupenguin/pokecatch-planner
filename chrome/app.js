@@ -876,7 +876,7 @@ function talk7(action){
   window.parent.postMessage({pcp:'pilot7',tk:window.PCP_TK,action,owner:owner7(),objective:c.objective||'custom',
     ...PCP.schedule83([c.task0??'mega',c.task1??'dex',c.task2??'xp',c.task3??'resources'],c.minutes),
     reinvest166:focus&&!smart&&earn162?.mode==='rare',night301,slotIdle164:night301?config7().nightSlots301!==false:action==='start'&&c.objective==='auto'&&config7().slotIdle164===true,earn162,farm:action==='start'&&(c.objective==='story'||c.objective==='auto'&&!PCFarm150.plan162(earn162,SNAP.story?.unlocked))?storyFarm8():null,hours:+c.hours||8,
-    back:c.back!==false,rotate:!!c.rotate,lines:c.rotate&&c.line?(PCFarm150.plan162(earn162,SNAP.story?.unlocked)?[100,...PCFarm150.target(earn162.level).lines]:currentCandy().lines):null,flash:!!c.flash,mega:!!c.mega,cap:+c.cap||0},'*');
+    back:c.back!==false,rotate:!!c.rotate,lines:c.rotate&&c.line?C.YELLOW:null,flash:!!c.flash,mega:!!c.mega,cap:+c.cap||0},'*');
 }
 window.addEventListener('message',e=>{
   const m=e.data;
@@ -899,8 +899,8 @@ document.addEventListener('change',e=>{
   }
   if(prefs.objective!=='auto'&&['flash','mega','rotate','back','line'].includes(k))prefs.objective='custom';
   localStorage.setItem('pcp7-'+owner7(),JSON.stringify(prefs));
-  if(k==='reserve'||k==='candyMode441')shareReserve429();
-  if(['nightSlots301','slotIdle164','earnMode','reserve','candyMode441','both','objective','flash','mega','rotate','back','line','task0','task1','task2','task3','minutes'].includes(k))render();
+  if(k==='reserve')shareReserve429();
+  if(['nightSlots301','slotIdle164','earnMode','reserve','both','objective','flash','mega','rotate','back','line','task0','task1','task2','task3','minutes'].includes(k))render();
 });
 function auditRecord7(event){
   if(!SNAP||!owner7()||SNAP.lockOnly)return;
@@ -1156,8 +1156,7 @@ function trip7(result){
 }
 function coach7(){
   const c=config7(),p=hostKey7===owner7()&&host7?.on?host7:null;
-  const earn=PCFarm150.read162(owner7(),c.earnMode);
-  const lines=p?p.lines:c.line===false?null:PCFarm150.plan162(earn,SNAP.story?.unlocked)?[100,...PCFarm150.target(earn.level).lines]:currentCandy().lines;
+  const lines=(p?p.lines:c.line)?C.YELLOW:null;
   const change=C.pilotPassengers162(SNAP,lines,t=>C.teamLegal(t,C.BOSSRULE.plain));
   return `<section class="v7-panel"><strong>自动换人预览 · 保留首位</strong><small>收藏优先，同组按潜力 70% ＋ 培养 30% 排。跳过占用及保留成员。</small><p>${change?change.changes.map(r=>esc(nm(r.from))+' → '+esc(nm(r.to))+(r.priority==null?' · 暂无评分':' · 潜力 '+r.base.toFixed(1)+' / 培养 '+r.training.toFixed(1)+' / 综合 '+r.priority.toFixed(1))).join('<br>'):'暂无符合条件的替换'}</p>
   ${select7('reserve',{0:'不保留',5:'5 颗',10:'10 颗',20:'20 颗',50:'50 颗'},c.reserve||0,'喂糖方案保留神奇糖果')}</section>`;
@@ -4145,7 +4144,6 @@ const SLOTZ=['领队','第 2 位','第 3 位','后排','后排','后排'];
 function slotOf(m){const t=SNAP.team||[];const i=t.indexOf(m.u);return {slot:i,buddy:SNAP.buddy===m.u}}
 const fh=h=>h<0.05?'不到 3 分钟':h<1?Math.round(h*60)+' 分钟':h<48?h.toFixed(1)+' 小时':(h/24).toFixed(1)+' 天';
 let candySnapshot,candyBatch,smartFeed,lastReserveOwner429;
-function candyMode441(){return config7().candyMode441==='yellow'?'yellow':'red'}
 function shareReserve429(){
   candySnapshot=null;
   const owner=owner7();
@@ -4153,7 +4151,7 @@ function shareReserve429(){
   const value=Number(config7().reserve)||0;
   try{
     const storage=(globalThis.browser||globalThis.chrome)?.storage?.local;
-    storage?.set({['pcpReserve429-'+owner]:value,['pcpCandyMode441-'+owner]:candyMode441()})?.catch?.(()=>{});
+    storage?.set({['pcpReserve429-'+owner]:value,['pcpCandyMode441-'+owner]:'yellow'})?.catch?.(()=>{});
     lastReserveOwner429=owner;
   }catch(_){}
 }
@@ -4161,7 +4159,7 @@ function currentCandy(){
   if(candySnapshot!==SNAP){
     const reserve=Number(config7().reserve)||0;
     smartFeed??=C.smartCandyCache();
-    candyBatch=smartFeed(SNAP,D,reserve,candyMode441());
+    candyBatch=smartFeed(SNAP,D,reserve);
     candyBatch.byUid=new Map(candyBatch.rows.map(row=>[row.uid,row]));
     candySnapshot=SNAP;
   }
@@ -4181,35 +4179,19 @@ function candyPlanCard(){
   const list=entries=>entries.map(row=>`<li><b>${esc(nm(row.id))}${row.shiny?' ✨':''}</b> · ${row.prep?`先用 3 石升 3 阶，回 5 级练到 ${row.prep.start} 级：${C.candyText(row.prep)} → 100 级；`:''}${row.before?'先用 4 石升 4 阶，回 5 级再练 → ':''}${row.rank} 阶 ${row.start} 级起：${C.candyText(row)} → 100 级${row.pay?' → 用 5 石升 5 阶（5 级，经验归零）':row.rank===4?'（尚缺升阶宝石）':''}</li>`).join('');
   const names=entries=>entries.map(entry=>esc(nm(entry.id))).join('、');
   const first=names(promote.filter(entry=>entry.ready)),wait=names(promote.filter(entry=>!entry.ready));
-  return `<section class="card candy-plan" data-line="${plan.mode}"><h3>喂糖 · ${ready.length} 只可喂</h3>
-    <label>方案 <select data-pref7="candyMode441"><option value="red" ${plan.mode==='red'?'selected':''}>红线 · 省糖</option><option value="yellow" ${plan.mode==='yellow'?'selected':''}>黄线 · 早喂</option></select></label>
+  return `<section class="card candy-plan" data-line="${plan.mode}"><h3>喂糖 · 黄线 · ${ready.length} 只可喂</h3>
     <div class="candy-tiers" aria-label="起喂等级">${lines.map((level,rank)=>`<span>${rank} 阶<b>${level==null?'不喂':level+' 级'}</b></span>`).join('')}</div>
     <div class="stock-line">特大 ${stock.big} · XL ${stock.xl} · 神奇糖果 ${stock.rare}${reserve?'（另留 '+plan.reserve+' 颗）':''} · M ${stock.m} · S ${stock.s}</div>
     ${plan.blocked?'<p>跨区或资料不全，仅显示参考线，不分糖。旧快照请重新读档。</p>':plan.rules.cap<100?`<p>当前剧情上限 ${plan.rules.cap} 级，暂不分配冲满级用糖。</p>`:`
     ${first?`<p>先升 5 阶，不用糖：${first}（各用 5 颗宝石，升后回到 5 级）。</p>`:''}
     ${wait?`<p class="sub">待补升阶宝石 · ${wait}</p>`:''}
-    ${ready.length?'<p class="sub">按顺序喂，神奇糖果只补本级。宝石已按顺序预留。</p>':''}
+    ${ready.length?'<p class="sub">全队方案优先省神奇糖。详情页一键喂糖只算当前这只，到黄线后按勾选使用神奇糖。</p>':''}
     ${saving8.length&&farm8?.xpPerHour?'<details><summary>喂糖能省多少练级时间</summary><p>按 '+esc(farm8.place)+' 的单只经验估算，不含升阶重练。多人同练时长不可相加。</p>'+saving8.slice(0,6).map(x=>'<p>'+esc(nm(x.id))+' · '+storyFh(x.xp/farm8.xpPerHour)+'</p>').join('')+'</details>':''}
     ${ready.length?`<ol>${list(ready)}</ol>`:''}
-    <details data-fold="candy-compare"><summary>对比红线和黄线</summary><div data-candy-comparison></div></details>
     <details data-fold="candy-later"><summary>后续分配 · ${later.length} 只</summary>
     <p class="sub">预案按练到线时经验为零计算，使用前请核对游戏内等级。优先已到线、接近升阶和高种族值的宝可梦。未分配糖果时，建议等级仅供参考。</p>
     <ol>${list(later)}</ol><p>整批后剩余：特大 ${left.big}、XL ${left.xl}、神奇糖果 ${left.rare}、M ${left.m}、S ${left.s}。</p></details>`}</section>`;
 }
-document.addEventListener('toggle',event=>{
-  const panel=event.target;
-  if(!panel.open||panel.dataset?.fold!=='candy-compare'||!panel.isConnected)return;
-  const body=panel.querySelector('[data-candy-comparison]');
-  if(!body||body.childElementCount)return;
-  const smart=currentCandy();
-  if(!smart.comparison)smart.comparison=[['红线','red'],['黄线','yellow']].map(([label,mode])=>{
-    const plan=mode===smart.mode?smart:C.candyPlan(SNAP,D,mode,false,Number(config7().reserve)||0);
-    const levels=plan.lines.map(level=>level??'—').join(' / ');
-    const left=plan.left;
-    return `<p><b>${label}</b>（0 → 5 阶）：${levels} 级。现在可喂 ${plan.rows.filter(row=>row.ready).length} 只，含预案共 ${plan.rows.length} 只。整批后剩特大 ${left.big}、XL ${left.xl}、神奇糖果 ${left.rare}、M ${left.m}、S ${left.s}。</p>`;
-  }).join('');
-  body.innerHTML='<p class="sub">各方案从同一背包起算，不能叠加。</p>'+smart.comparison;
-},true);
 function levelTimes(m){const {slot,buddy}=slotOf(m),batch=currentCandy(),dose=batch.byUid.get(m.u);
   const sim=C.simRate(slot,buddy,batch.rules?.region);const lg=window.PCP_XPLOG;const me=lg?C.measure(lg,m.u,Date.now(),6,batch.rules?.mult):{ok:false};
   const tg=[['g',C.candyLine429(batch,m)],['f',100]];const out={slot,buddy,sim,me,dose,t:{}};
@@ -4386,14 +4368,14 @@ function teamLvCard(){const list=(SNAP.team||[]).slice(1).map(monBy).filter(Bool
     return `<tr><td class="tl-m"><div class="tlm">${sprImg(m.i,m.s,'sm')}<span><b>${esc(nm(m.i))}</b><small>${m.l} 级 · ${m.r} 阶${T.buddy?' · 拍档':''}</small><small>${T.dose?'已分糖':'仅参考'}</small></span></div></td>${cell('g','g')}${cell('f','f')}<td class="tl-src">${est?'<span class="est">按规则估</span>':pc.src==='recent'?'最近几场':'最近几小时'}</td></tr>`}).join('');
   const together=['g','f'].map(k=>{
     const group=k==='g'?batch123.filter(r=>r.t.g!=null):batch123;
-    if(!group.length)return '<p>红线 · 当前乘客不喂糖</p>';
+    if(!group.length)return '<p>黄线 · 暂无可用的乘客等级</p>';
     const x=PCDecisions.trainingHours(group,k);
     const label=k==='g'?'喂糖':'100 级';
     if(!x.n)return '<p>'+label+' · '+(x.blocked?x.blocked+' 只待确认上限、门槛或速度':k==='g'?'适用的乘客都已到线':'全队已达到')+'</p>';
     return '<p><b>'+label+' · '+x.n+' 只</b>　同时练 '+hmZ(x.parallel)+'，逐只练 '+hmZ(x.sum)+
       (x.n>1?'，约省 '+hmZ(x.sum-x.parallel):'')+(x.blocked?'。另有 '+x.blocked+' 只数据不足，未计入':'')+'</p>';
   }).join('');
-  return coach7()+candyPlanCard()+`<section class="card tlv" data-line="${currentCandy().mode}"><h3>队伍练级</h3>${together}<p class="sub">按当前站位、拍档和各自速度不变比较，同时练取最慢一只，逐只练累加。喂糖算到建议等级。实测速率包含期间捕捉和停顿，规则估算不另计捕捉、换队或找怪时间。</p><div class="candy-scroll"><table class="tlt"><thead><tr><th></th><th><i class="dot g"></i>喂糖</th><th>满级</th><th>速度</th></tr></thead><tbody>${rows}</tbody></table></div>
+  return coach7()+candyPlanCard()+`<section class="card tlv" data-line="${currentCandy().mode}"><h3>队伍练级</h3>${together}<p class="sub">按当前站位、拍档和各自速度不变比较，同时练取最慢一只，逐只练累加。喂糖算到建议等级。实测速率包含期间捕捉和停顿，规则估算不另计捕捉、换队或找怪时间。</p><div class="candy-scroll"><table class="tlt"><thead><tr><th></th><th><i class="dot g"></i>黄线</th><th>满级</th><th>速度</th></tr></thead><tbody>${rows}</tbody></table></div>
   ${anyEst?'<details data-fold="speed"><summary>估算条件</summary>关动画、开凰梨果、在线、不跳过阿戴克、关自动换人。</details>':''}${finished}</section>`}
 // 总览上的「快到线了」小条：队伍里（或最近实测在涨经验）的宝可梦，下一个要到的线
 function levelStrip(){
@@ -6866,13 +6848,13 @@ function penEtaRows(){
     if(end<now)return '待同步';
     return `<b data-pen-end="${end}">${esc(cd(Math.max(0,end-now)))}</b><br><small class="sub">${esc(BJ(end))}</small>`;
   };
-  const family=PCP.familyReport528?.(estimates,nm,eta,esc,currentCandy().mode==='yellow'?'黄线':'红线');
+  const family=PCP.familyReport528?.(estimates,nm,eta,esc,'黄线');
   const rows=estimates.map(({mon,line,feedMs,ms,status,note})=>{
     const label=sprImg(mon.i,mon.s)+esc(nm(mon.i))+(mon.s?' ✨':'');
     const feed=mon.l>=100||status||!line?'—':mon.l>=line?'可喂糖':eta(feedMs);
     return `<tr class="pen-slot"><td>${label}<br><small>${mon.l} 级 · ${mon.r} 阶</small></td><td>${feed}${line&&mon.l<100?'<br><small>'+line+' 级</small>':''}</td><td>${status||eta(ms)}</td></tr>${note?`<tr><td colspan="3" style="white-space:normal;text-align:left"><small>${esc(note)}</small></td></tr>`:''}`;
   }).join('');
-  return `<section class="card"><h3>🍬 饲育屋 · 寄养倒计时</h3>${family?.html||''}<table><tr><th>宝可梦</th><th>喂糖</th><th>100 级</th></tr>${rows}</table><p class="sub">喂糖按${currentCandy().mode==='yellow'?'黄线':'红线'}估算，100 级按继续寄养、不额外喂糖估算。普通和 Mega 共享同族经验，满级后退出分摊。图鉴和亲本按实际形态分别判断。</p></section>`;
+  return `<section class="card"><h3>🍬 饲育屋 · 寄养倒计时</h3>${family?.html||''}<table><tr><th>宝可梦</th><th>喂糖</th><th>100 级</th></tr>${rows}</table><p class="sub">喂糖按黄线估算，100 级按继续寄养、不额外喂糖估算。普通和 Mega 共享同族经验，满级后退出分摊。图鉴和亲本按实际形态分别判断。</p></section>`;
 
 }
 
@@ -7715,7 +7697,7 @@ function findTask218(training=false){
   const source=[
     ['培养','地下十队先练谁','ug:roster','晶洞 宝石 过渡 最终 闪光 彩虹'],['培养','对战塔先练谁','tower:train','爬塔'],['培养','练级与升阶顺序','lv','喂糖 潜力'],
     ['挑战','宝可方块 · 培养与配队','bloc','十人队 方块队伍 先练谁 能量方块 宝可梦块'],['挑战','糖果工厂 · 培养与配队','candy','糖工 糖厂 先练谁'],['挑战','对战塔配队','tower','爬塔 24只'],['挑战','阿尔宙斯世界首领','bosses:target-493','世界boss 世界BOSS'],['挑战','首领配队和培养','bosses','传说 boss'],['挑战','团体战配队','raids','团战'],['挑战','地下派遣与收益','ug','探险'],['挑战','主线通关','story','推图'],['挑战','联盟精英','league',''],
-    ['饲育屋','闪光亲本补图鉴','breed','生蛋 异色 繁殖'],['饲育屋','孵蛋闪光预测','breed:eggs','孵化器 蛋序 生蛋 闪光蛋'],['饲育屋','多久能喂糖和满级','breed:eta','寄养 红线 黄线'],
+    ['饲育屋','闪光亲本补图鉴','breed','生蛋 异色 繁殖'],['饲育屋','孵蛋闪光预测','breed:eggs','孵化器 蛋序 生蛋 闪光蛋'],['饲育屋','多久能喂糖和满级','breed:eta','寄养 黄线'],
     ['收集','闪光狙击','wild','异色'],['收集','指定狙击与自动重置','wild:hunt','洛托姆 双问号'],['收集','狙击战报','wild:results','闪光记录'],['收集','刷超级石','mega','mega 巨石 刷石 mega石'],['收集','查图鉴缺口','dex',''],['活动','交换','trade','npc 心愿'],['活动','游戏城','casino','老虎机 弹珠机 推币机 复投'],['收集','我的盒子','box',''],
     ['挂机','挂机与轮班','home:pilot','自动 空闲轮班'],['挂机','挂机地点和车头','farm','一拖五'],['挂机','最近收获','gain',''],['挂机','设置','rem','省电']];
   const tasks=source.map(([old,title,to,alias])=>{
@@ -9495,8 +9477,7 @@ function factoryFeed108(){
   if(activeRaid105().active)return '先给限时团战留糖。<button class="chip" data-live105>查看团战投入</button>';
   const u=price106(cacheGet('ugday')?.res)?.picks?.[0];
   if(u&&monBy(u.u)?.w==='box')return '地下优先 · '+esc(name106(u))+'<br>'+esc(u.cost)+' · 预计多 '+esc(String(size106(u.gain)))+' '+esc(PCP.ugGoals[PCP.ugGoal(SNAP)]);
-  const safe={...SNAP,items:{...SNAP.items,'rare-candy':Math.max(0,(SNAP.items?.['rare-candy']||0)-reserve)}};
-  const plan=C.candyPlan(safe,D,candyMode441(),true),row=plan.rows.find(x=>x.ready);
+  const plan=C.candyPlan(SNAP,D,'yellow',true,reserve),row=plan.rows.find(x=>x.ready);
   if(!row)return plan.blocked?'等待等级和经验表同步。':'先存糖，暂无达到起喂等级且库存够练满的对象。';
   return '常规培养 · '+esc((row.shiny?'✨ ':'')+nm(row.id)+' · '+row.rank+' 阶 '+row.start+' → 100 级')+'<br>'+esc(C.candyText(row));
 }
@@ -9836,7 +9817,7 @@ async function compare170(snap,plan,type,date,teams,progress){
       const days=plan.ranked?.find(x=>x.m.u===m.u)?.dates||[];
       lines.push(label170(m)+' '+m.r+'阶 Lv.'+m.l+' → 5阶 Lv.100 · '+(m===best.t[r.i]?'原位':(r.i+1)+'号位替换'+label170(best.t[r.i]))+'\n'+fmt(r)+'（'+delta(r)+'）'+[...new Set([line,110,130])].filter(k=>hit(r,k)>hit(best,k)).map(k=>' · '+k+'层 '+hit(best,k)+'→'+hit(r,k)+'/12').join(''));
       lines.push('需 '+gems+' 颗升阶宝石'+(price?.missing!=null?'（缺 '+price.missing+'）':'')+
-        (price?' · 特大 '+price.big+'、XL '+price.xl+'、神奇糖 '+price.rare+(price.short?' · 另练 '+Math.ceil(price.short/10000)+' 万经验':''):' · 库存待核'));
+        (price?' · 特大 '+price.big+'、XL '+price.xl+'、M '+price.m+'、S '+price.s+'、神奇糖 '+price.rare+(price.short?' · 另练 '+Math.ceil(price.short/10000)+' 万经验':''):' · 库存待核'));
       if(days.length)lines.push('已公布参考队覆盖 '+days.map(i=>days166(PCP.ugDate())[i].slice(5)).join('、')+'，收益仅按所选日计算。');
     }
   }
