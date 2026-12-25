@@ -377,6 +377,31 @@ class NativeObserver {
 }
 const obsEach=m=>{for(const o of [...observers])if(m!=='resume'||panelActive||o instanceof NativeObserver)try{typeof o[m]==='function'&&o[m]()}catch(_){}};
 const onWin=(t,f,o)=>window.addEventListener(t,e=>{if(!dead())f(e)},o);
+const visPre494=[],visPost494=[];
+let visPreBound494=false,visPostBound494=false;
+function teardownVis494(){
+  if(visPreBound494){document.removeEventListener('visibilitychange',runVisPre494);visPreBound494=false}
+  if(visPostBound494){document.removeEventListener('visibilitychange',runVisPost494);visPostBound494=false}
+  const deadList=[...visPre494,...visPost494];
+  visPre494.length=0;visPost494.length=0;
+  for(const item of deadList)if(item.onDead)try{item.fn()}catch(_){}
+}
+function runVisList494(list,e){
+  if(dead()){teardownVis494();return}
+  for(const item of [...list])try{item.fn(e)}catch(_){}
+}
+function runVisPre494(e){runVisList494(visPre494,e)}
+function runVisPost494(e){runVisList494(visPost494,e)}
+const onVis=(fn,opts)=>{
+  const item={fn,onDead:!!opts?.onDead};
+  if(opts?.pre){
+    visPre494.push(item);
+    if(!visPreBound494){visPreBound494=true;document.addEventListener('visibilitychange',runVisPre494)}
+  }else{
+    visPost494.push(item);
+    if(!visPostBound494){visPostBound494=true;document.addEventListener('visibilitychange',runVisPost494)}
+  }
+};
 // One visible tab drives the game. Never queue a background page indefinitely.
 function actionOwner(env){
   const key='pcp.actions.1';
@@ -456,7 +481,7 @@ const tabOwner=actionOwner({id:INST,locks:navigator.locks,store:()=>localStorage
 function refreshOwner(){tabOwner.tick();window.dispatchEvent(new Event('pcp-owner'))}
 window.addEventListener('pagehide',tabOwner.leave);
 window.addEventListener('pageshow',tabOwner.enter);
-document.addEventListener('visibilitychange',refreshOwner);
+onVis(refreshOwner,{pre:true});
 window.addEventListener('pcp-pause',refreshOwner);
 // Stop from either HUD. A resume is local and cannot restart the other page.
 onWin('storage',e=>{
@@ -842,7 +867,7 @@ function noteNightState(s,now,hidden,offline){
 function nightEvent(){
   if(saving110()&&!dead()&&nightStats)sampleNight(Date.now(),false,true);
 }
-document.addEventListener('visibilitychange',nightEvent);
+onVis(nightEvent,{pre:true});
 window.addEventListener('online',nightEvent);
 window.addEventListener('offline',nightEvent);
 
@@ -1081,7 +1106,7 @@ const smooth74=(()=>{
     }
   }catch{po=null}
   const reset=()=>{prev=0;apply()};
-  document.addEventListener('visibilitychange',reset);
+  onVis(reset,{pre:true});
   window.addEventListener('pcp-pause',reset);
   apply();
   return {
@@ -1194,7 +1219,7 @@ function watchTick(){
   if(hr!==saveHour||buffExpired){
     const crossedHour221=saveHour!==-1&&hr!==saveHour;
     saveHour=hr;
-    if(crossedHour221&&!saveBusy&&!pureAFK&&offerSave('clock',true,raw))return;
+    if(crossedHour221&&!saveBusy&&!pureAFK&&Math.floor(saveSnapshot?.readAt/3600000)!==hr&&offerSave('clock',true,raw))return;
     let mn=Infinity;try{for(const v of Object.values((saveObject&&saveObject.buffs)||{}))if(v&&+v.until>now&&+v.until<mn)mn=+v.until}catch(_){}
     saveBuffUntil=mn;
     if(!saveBusy&&saveWorker&&!saveFallback){try{saveWorker.postMessage({type:'timeTick',id:-saveApplied,active:!paused})}catch(_){}}
@@ -1221,7 +1246,7 @@ onWin('pcp-pause',e=>{if(e.detail)boundary200('已暂停')});
 onWin('pcp-afk',e=>{if(e.detail)boundary200('切到仅锁闪')});
 onWin('offline',()=>boundary200('已断网'));
 onWin('pagehide',()=>boundary200('页面已离开'));
-document.addEventListener('visibilitychange',()=>{if(document.hidden)boundary200('页面已隐藏')});
+onVis(()=>{if(document.hidden)boundary200('页面已隐藏')},{pre:true});
 onWin('pcp-owner',()=>{if(tabOwner.blocked&&AUTO.who)boundary200('控制权已转移')});
 // Coalesce delayed pulses. A game writing every tick must not starve the pilot.
 onWin('pcp-save-ready',()=>{
@@ -1310,7 +1335,7 @@ let lastSig='',lastPublished=0,publishPending=false,lastMinute435=0;
 const panelGate123=PCP.panelGate123(),field123=PCP.fieldMeter123();
 onWin('pcp-pause',field123.reset);onWin('pagehide',field123.reset);
 onWin('offline',field123.reset);
-document.addEventListener('visibilitychange',field123.reset);
+onVis(field123.reset);
 function publishSnapshot(force=false){
   if(pureAFK||saveSnapshot?.lockOnly||!saveSnapshot||saveApplied===lastPublished&&!force)return;
   lastPublished=saveApplied;
@@ -1366,7 +1391,7 @@ function measureWild(){
 }
 function resetWildMeter(){stoneMeter108.reset();wildMeter.reset();wildPace=null;if(saveSnapshot)saveSnapshot.wildPace=null}
 onWin('pcp-pause',resetWildMeter);onWin('pagehide',resetWildMeter);
-document.addEventListener('visibilitychange',resetWildMeter);
+onVis(resetWildMeter);
 window.addEventListener('pcp-save-ready',measureWild);
 window.addEventListener('pcp-lock-ready',measureWild);
 window.addEventListener('pcp-save-ready',()=>{publishSnapshot();publishPending=false});
@@ -3769,14 +3794,14 @@ window.__pcpHealthInput220=(now,detail)=>{
     team:detail&&s?.team?.filter(u=>u!=null&&s.mons?.some(m=>m.u===u)).length,
     deadlines:()=>PCR.deadlines(s,window.__pcpMEGA||null,now)};
 };
-function recheck220(){
+function recheck220(fromVis=false){
   if(dead()||document.hidden||paused||pureAFK||conflict103()||navigator.onLine===false||!tabOwner.tick())return;
-  offerSave('resume220',false);
+  if(!fromVis||!watchPeriod)offerSave('resume220',false);
   if(pilot7?.on&&!pilotBusy7&&pilotReady7()&&saveSnapshot?.team?.length&&
      !window.__pcpWildHandoff?.().yield&&!AUTO.who)tickPilot?.();
 }
-window.addEventListener('online',recheck220);
-document.addEventListener('visibilitychange',recheck220);
+onWin('online',()=>recheck220(false));
+onVis(()=>recheck220(true));
 function pilotLive7(){
   return !!(pilot7?.on&&pilot7.end>Date.now()&&pilot7.owner===PCP.ugOwner(saveSnapshot));
 }
@@ -4933,7 +4958,7 @@ onWin('click',e=>{
   if(e.target.closest?.('.mvd-mv,.dc-move,.mvd-root .dc-x'))schedule95();
 },true);
 onWin('mon-moves',e=>{if(e.detail!=null)focus93=String(e.detail);schedule95()});
-document.addEventListener('visibilitychange',schedule95);
+onVis(schedule95);
 restore95();
 onWin('message',e=>{if(!pcpFromPanel(e)||!e.data||typeof e.data!=='object')return;
   if(e.data.pcp==='tower-live184'&&e.data.tk===PCP_TK&&fr&&e.source===fr.contentWindow){
@@ -5008,7 +5033,7 @@ onWin('message',e=>{if(!pcpFromPanel(e)||!e.data||typeof e.data!=='object')retur
 });
 
 let XPT=null;loadDataOnce('xp').then(j=>{XPT=j;window.__pcpXPT=j}).catch(()=>{});
-let MEGA=null;Promise.all([loadDataOnce('mega'),loadDataOnce('species').catch(()=>null)]).then(([j,sj])=>{MEGA={mega:j,species:sj?{sp:Object.fromEntries(Object.entries(sj.sp||{}).map(([k,v])=>[k,{n:v&&v.n}]))}:null};window.__pcpMEGA=MEGA}).catch(()=>{});
+let MEGA=null;Promise.all([loadDataOnce('mega'),loadDataOnce('species').catch(()=>null)]).then(([j,sj])=>{MEGA={mega:j,species:sj?{sp:Object.fromEntries(Object.entries(sj.sp||{}).map(([k,v])=>[k,{n:v&&v.n}]))}:null};window.__pcpMEGA=MEGA;syncBanner494()}).catch(()=>{});
 function dexMegaRows(id,save,mega,live,routes,now){
   const state=save.mega||{},trainer=save.trainer;
   const roll=trainer?.since!=null&&trainer.id!=null?PCP.mkRoll(live.key,trainer.since,trainer.id):null;
@@ -5145,14 +5170,28 @@ const bar=document.createElement('div');bar.setAttribute('data-pcp','banner');
 Object.assign(bar.style,{position:'fixed',top:'6px',left:'50%',transform:'translateX(-50%)',zIndex:2147483645,display:'flex',flexDirection:'column',gap:'6px',maxWidth:'min(560px,94vw)',pointerEvents:'none'});
 document.documentElement.appendChild(bar);window.__pcpBar=bar;layout();
 let BMINI={};
-let DIS={};stGet('pcpDismiss').then(o=>{DIS=o.pcpDismiss||{}});
+let DIS={};stGet('pcpDismiss').then(o=>{DIS=o.pcpDismiss||{};syncBanner494()});
 let TSIG='',bannerTimer=0,TIN={};async function tick(force){const o=await MEMP;if(!panelActive||paused||document.hidden||dead())return;const now=Date.now();
   // 0.4.21 偷懒：快照、提醒设置、已关掉的提醒和分钟数都没变时，不重算全部提醒（边界时刻另有定时器 force 触发）
   const tk=Math.floor(now/60000)+'|'+Object.keys(DIS).length;if(!force&&o.pcpSnap===TIN.snap&&o.pcpRem===TIN.rem&&tk===TIN.k){window.__pcpTickStats.remSkip++;return}TIN={snap:o.pcpSnap,rem:o.pcpRem,k:tk};window.__pcpTickStats.remRun++;const P=PCR.norm(o.pcpRem);
   const ev=PCR.events(o.pcpSnap,P,MEGA,now);const due=PCR.due(ev,now).filter(e=>!DIS[e.key]);
-  clearTimeout(bannerTimer);const boundary=ev.flatMap(e=>[e.at,e.startMs,e.endMs]).filter(t=>Number.isFinite(t)&&t>now).sort((a,b)=>a-b)[0];if(boundary)bannerTimer=setTimeout(()=>tick(true).catch(()=>{}),Math.min(2147483647,boundary-now+10));
+  // PCR.events is sorted. Include the lead-in countdown as well as active windows.
+  const next0=ev.find(e=>e.at>now);
+  clearTimeout(bannerTimer);bannerTimer=0;
+  let nextAt=next0?.at??Infinity;
+  for(const e of ev){
+    if(e.startMs>now&&e.startMs<nextAt)nextAt=e.startMs;
+    if(e.endMs>now&&e.endMs<nextAt)nextAt=e.endMs;
+  }
+  // Future Mega windows only enter PCR.events within 48 hours. A quiet panel
+  // with every other reminder disabled still needs to discover them in time.
+  if(P.on.mega&&MEGA?.mega&&o.pcpSnap)nextAt=Math.min(nextAt,now+86400000);
+  const liveCountdown=P.banner&&due.slice(0,3).some(e=>e.kind==='mega');
+  if(liveCountdown||P.ring&&next0&&next0.at-now<60*60000)nextAt=Math.min(nextAt,now+(60000-now%60000));
+  else if(P.ring&&next0)nextAt=Math.min(nextAt,next0.at-60*60000);
+  if(Number.isFinite(nextAt))bannerTimer=setTimeout(()=>{bannerTimer=0;tick(true).catch(()=>{})},Math.max(10,Math.min(2147483647,nextAt-now+10)));
   // 0.2.9.6：要显示的提醒和上次一样就什么都不动（以前每 20 秒把顶部提醒整块删掉重画）
-  const next0=ev.filter(e=>e.at>now).sort((a,b)=>a.at-b.at)[0];const sig=(P.banner?due.slice(0,3).map(e=>e.key+'|'+e.title+'|'+e.body+(BMINI[e.key]===true?'m':'')).join(','):'')+'|'+due.length+'|'+(next0?next0.key+Math.floor((next0.at-now)/60000):'');
+  const sig=(P.banner?due.slice(0,3).map(e=>e.key+'|'+e.title+'|'+e.body+(BMINI[e.key]===true?'m':'')).join(','):'')+'|'+due.length+'|'+(next0?next0.key+Math.floor((next0.at-now)/60000):'');
   if(!force&&sig===TSIG)return;TSIG=sig;
   bar.textContent='';
   // 0.2.9.2：顶部提醒改成一行小胶囊，约 6 秒后缩成小圆标（点一下展开），✕ 关掉后按提醒记住
@@ -5162,14 +5201,19 @@ let TSIG='',bannerTimer=0,TIN={};async function tick(force){const o=await MEMP;i
     if(mini){Object.assign(d.style,{minWidth:'44px',minHeight:'44px',boxSizing:'border-box',justifyContent:'center',fontSize:'21px'});d.textContent=ic;d.title=e.title+' · '+e.body;d.addEventListener('click',()=>{BMINI[e.key]=false;tick(1).catch(()=>{})})}
     else{const t2=document.createElement('span');t2.textContent=ic+' '+e.title+' · '+e.body;t2.style.cssText='white-space:nowrap;overflow:hidden;text-overflow:ellipsis';d.appendChild(t2);
       const x=document.createElement('button');x.textContent='✕';x.title='关掉这条提醒（不影响游戏）';x.style.cssText='border:0;background:transparent;color:#fff;font:bold 14px sans-serif;cursor:pointer;padding:0 4px';
-      x.addEventListener('click',ev2=>{ev2.stopPropagation();DIS[e.key]=now;const ks=Object.keys(DIS);if(ks.length>200)for(const k of ks.slice(0,ks.length-200))delete DIS[k];stSet({pcpDismiss:DIS});d.remove()});d.appendChild(x);
+      x.addEventListener('click',ev2=>{ev2.stopPropagation();DIS[e.key]=now;const ks=Object.keys(DIS);if(ks.length>200)for(const k of ks.slice(0,ks.length-200))delete DIS[k];stSet({pcpDismiss:DIS});d.remove();tick(true).catch(()=>{})});d.appendChild(x);
       setTimeout(()=>{BMINI[e.key]=true;if(d.isConnected)tick(1).catch(()=>{})},6000)}
     bar.appendChild(d)}
   badge.style.display=due.length?'block':'none';badge.textContent=due.length;try{window.__pcpBallN&&window.__pcpBallN(due.length)}catch(e){}
-  const next=ev.filter(e=>e.at>now).sort((a,b)=>a.at-b.at)[0];let fill=0;if(P.ring&&next&&next.at-now<60*60000)fill=Math.round((1-(next.at-now)/(60*60000))*100);
+  const next=next0;let fill=0;if(P.ring&&next&&next.at-now<60*60000)fill=Math.round((1-(next.at-now)/(60*60000))*100);
   btn.style.background=fill>0?`linear-gradient(to top,#ffb84d ${fill}%,#6ab0ff ${fill}%)`:'#6ab0ff';btn.title=next?`最近一条提醒：${next.title}（北京时间 ${PCR.HM(next.at)}）`:'';}
-setInterval(()=>tick().catch(()=>{}),20000);
 MEMSUB.push(()=>{if(panelActive)tick().catch(()=>{})});
+const syncBanner494=()=>{
+  clearTimeout(bannerTimer);bannerTimer=0;
+  if(panelActive&&!paused&&!document.hidden&&!dead())tick(true).catch(()=>{});
+};
+onVis(syncBanner494,{onDead:true});
+onWin('pcp-pause',syncBanner494);
 onWin('pcp-panel-change',()=>{
   clearTimeout(bannerTimer);bannerTimer=0;
   if(panelActive)tick(true).catch(()=>{});
@@ -5235,6 +5279,29 @@ function routeSession108(){
   function flush(){try{sessionStorage.setItem(key,JSON.stringify({ticket,history}))}catch(_){}}
   const owner=()=>PCP.ugOwner(saveSnapshot);
   const blocked=()=>dead()||paused||document.hidden||navigator.onLine===false||!queueReady||conflict103()||!tabOwner.tick();
+  let seenApplied=0,seenOwner=null,seenAt=0;
+  function noteState(now){
+    // Only remember a fresh generation. Never derive the clock from an old event schedule.
+    if(seenApplied===saveApplied||saveApplied!==saveSequence||!saveSnapshot||!saveObject)return;
+    seenApplied=saveApplied;seenOwner=owner();seenAt=now;
+  }
+  function resumeClock498(s,now){
+    const at=Number.isFinite(s.readAt)?s.readAt:seenAt||prior;
+    if(!at||now<at)return true;
+    const before=new Date(at),after=new Date(now);
+    if(before.getDate()!==after.getDate()||before.getMonth()!==after.getMonth()||
+       before.getFullYear()!==after.getFullYear())return true;
+    // Paris midnight is on a UTC hour. The full snapshot also contains hourly
+    // weather, local day/night and timed buffs. Lock-only mode has no such plan.
+    const newHour=Math.floor(at/3600000)!==Math.floor(now/3600000);
+    if(pureAFK)return newHour&&PCP.ugDate(at)!==PCP.ugDate(now);
+    if(newHour||before.getHours()!==after.getHours())return true;
+    for(const key in saveObject.buffs){
+      const end=+saveObject.buffs[key]?.until;
+      if(end>at&&end<=now)return true;
+    }
+    return false;
+  }
   function keep(p){
     if(!p?.resume&&!ticket&&!sleeping)return;
     ticket=p?.owner&&p.resume?{at:Date.now(),owner:p.owner,resume:p.resume,detail:p.detail}:null;
@@ -5242,15 +5309,31 @@ function routeSession108(){
     flush();
   }
   function suspend(){
-    epoch++;resetClock=true;
+    epoch++;resetClock=true;noteState(Date.now());
     const job=pending105?.resume?pending105:window.__pcpResetTicket108?.();
     const saved=job?.resume?{owner:job.owner,resume:job.resume,detail:job.detail,at:Date.now()}:sleeping;
     cancelRoute106();
     if(saved){ticket=sleeping=saved;flush()}
   }
-  function wake(){
+  function wake(source){
     epoch++;resetClock=true;
-    if(!document.hidden&&!paused&&navigator.onLine!==false&&!conflict103())offerSave('resume-108',true);
+    if(dead()||document.hidden||paused||navigator.onLine===false||conflict103())return;
+    const raw=rawSave();
+    if(!raw)return;
+    const now=Date.now(),s=saveSnapshot,last=history.at(-1);
+    const mustRefresh=!saveObject||!s||!saveApplied||!saveRaw||!!s.lockOnly!==pureAFK||
+      saveBusy||saveApplied!==saveSequence||sleeping||pending105?.resume||
+      (last&&pending(last))||wildLockRec?.status==='sync31'||hunt?.pending||roamJob222?.pending||
+      (AUTO.who&&AUTO.until>now);
+    // The parsed object and the snapshot must still belong to this generation.
+    const trainer=saveObject?.trainer,id=owner();
+    const mismatch=(seenApplied===saveApplied&&seenOwner&&id!==seenOwner)||
+      (trainer&&PCP.ugOwner({seed:{since:trainer.since??'',id:trainer.id??''}})!==id);
+    const force=!!(mustRefresh||mismatch||resumeClock498(s,now));
+    if(force||raw!==saveRaw){offerSave('resume-108',force,raw);return}
+    noteState(now);
+    // A visibility change already delivered the separate high-priority wild check.
+    if(source!=='vis'&&wildLock)wildLockTick();
   }
   function recall(){
     if(!sleeping)return;
@@ -5279,6 +5362,7 @@ function routeSession108(){
   function pulse(){
     const now=Date.now();
     if(blocked())return;
+    noteState(now);
     if(resetClock||now-prior>45000||now<prior||Math.floor(now/3600000)!==Math.floor(prior/3600000)){
       resetClock=false;wlLastTickSig='';wlHandoffSig='';pilotLast7=0;
       if(pilot7?.on&&pilot7.objective==='auto'){pilot7.nextMap=0;pilot7.plan=null}
@@ -5319,8 +5403,8 @@ function routeSession108(){
 }
 window.__pcpFlow108=routeSession108();
 onWin('offline',()=>window.__pcpFlow108.suspend());
-onWin('online',()=>window.__pcpFlow108.wake());
-onWin('pageshow',e=>{if(e.persisted)window.__pcpFlow108.wake()});
+onWin('online',()=>window.__pcpFlow108.wake('online'));
+onWin('pageshow',e=>{if(e.persisted)window.__pcpFlow108.wake('pageshow')});
 // One small numeric receipt per trainer, shared by the extension panel and content script.
 let receipt164;
 function idleReceipt164(owner){
@@ -5485,7 +5569,7 @@ onWin('pointerdown',e=>{
 function suspendRoute108(){
   if(window.__pcpFlow108)window.__pcpFlow108.suspend();else cancelRoute106();
 }
-onWin('visibilitychange',()=>{if(document.hidden)suspendRoute108();else window.__pcpFlow108?.wake()},true);
+onWin('visibilitychange',()=>{if(document.hidden)suspendRoute108();else window.__pcpFlow108?.wake('vis')},true);
 onWin('pagehide',suspendRoute108);
 for(const event of ['pcp-pause','pcp-afk'])onWin(event,e=>{if(e.detail){recall452=null;cancelRoute106()}});
 function idleTick105(){
@@ -6060,7 +6144,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
   }
   onWin('pcp-save-ready',()=>{if(MINI&&!paused)renderMini(Date.now())});
   for(const ev of ['pcp-hud-view','pcp-owner','pcp-pause','online','offline','pageshow'])onWin(ev,syncMini);
-  document.addEventListener('visibilitychange',syncMini);
+  onVis(syncMini);
   window.addEventListener('pagehide',()=>window.clearTimeout(pauseClock));
   let clockMinute=-1;
   const tickClock=()=>{const now=Date.now();try{window.__pcpHealth220?.(now)}catch(_){}const minute=Math.floor(now/60000);if(minute===clockMinute)return;clockMinute=minute;renderMini(now);const t=bjHM(now);if(clock.textContent!==t)clock.textContent=t;tickBoss441?.(now)};
@@ -6128,13 +6212,13 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
     const text=r=>esc(r.name+' · '+r.place+(r.end?' · 余 '+Math.ceil((r.end-now)/60000)+' 分钟':''));
     return '<details data-window300 style="width:100%;box-sizing:border-box;color:#ffe49a;font:600 12px/1.5 system-ui;white-space:normal"><summary style="cursor:pointer;padding:5px 2px">'+text(rows[0])+(rows.length>1?'　另 '+(rows.length-1)+' 项':'')+'</summary>'+rows.map((r,i)=>'<div style="padding:3px;color:#d8efff">'+(i?text(r)+'　':'')+esc(r.action)+'</div>').join('')+'</details>';
   }
-  let HSIG='',HIN={};async function refresh(){
+  let HSIG='',HIN={},loopSig='';async function refresh(){
     if(paused)return;
     if(window.__pcpIsOpen&&window.__pcpIsOpen()){if(line.style.display!=='none'){line.style.display='none';try{window.__pcpPlaceReset&&window.__pcpPlaceReset()}catch(_){}}return}
     const o=await MEMP;const hudStart=performance.now();try{const snap=saveSnapshot?.lockOnly?null:saveSnapshot;const now=Date.now(),meterLock=window.__pcpInstrumentLock?.();
     const guide107=MINI?null:window.__pcpHudGuide107?.(now);
     // 0.4.21 偷懒：快照、提醒设置、各模块的悬浮条行、窗口大小和分钟数都没变，就不重新组装悬浮条（倒计时按分钟显示，跨分钟才需要重排）
-    {let wr='';try{const w=window.__pcpWildReminder&&window.__pcpWildReminder();wr=w?JSON.stringify(w):''}catch(_){}let wlh='';try{const w=window.__pcpWildLockHud&&window.__pcpWildLockHud();wlh=w?JSON.stringify(w):''}catch(_){}let wlnh='';try{const w=window.__pcpWildLockNoticeHud&&window.__pcpWildLockNoticeHud();wlnh=w?JSON.stringify(w):''}catch(_){}let lw='';try{const w=window.__pcpLoopWarning&&window.__pcpLoopWarning();lw=w?w.txt:''}catch(_){}
+    {let wr='';try{const w=window.__pcpWildReminder&&window.__pcpWildReminder();wr=w?JSON.stringify(w):''}catch(_){}let wlh='';try{const w=window.__pcpWildLockHud&&window.__pcpWildLockHud();wlh=w?JSON.stringify(w):''}catch(_){}let wlnh='';try{const w=window.__pcpWildLockNoticeHud&&window.__pcpWildLockNoticeHud();wlnh=w?JSON.stringify(w):''}catch(_){}let lw='';try{const w=window.__pcpLoopWarning&&window.__pcpLoopWarning();lw=w?w.txt:''}catch(_){}loopSig=lw;
      const ik=[guide107?.join('|'),window.__pcpIdle105?.(),raidNote88(),MINI,document.documentElement.hasAttribute('data-pcp-safe'),window.__pcpMode8?.(),saveSnapshot?.wildN,saveSnapshot?.wildPace?.at,meterLock?.startN,window.__pcpStoneTarget?.()?.key,pureAFK,economy110,Math.floor(now/60000),HSZ?HSZ.w+'x'+HSZ.h:'',HMAN,innerWidth,OP,hudMode,window.__pcpWildSig||'',window.__pcpLvSig||'',lw,wr,wlh,wlnh,!!STORYDATA,!!window.__pcpMEGA].join('|');
      if(snap===HIN.snap&&o.pcpRem===HIN.rem&&window.__pcpFarm===HIN.farm&&ik===HIN.k&&line.style.display==='flex'){window.__pcpTickStats.hudSkip++;return}
      HIN={snap,rem:o.pcpRem,farm:window.__pcpFarm,k:ik};window.__pcpTickStats.hudRun++}
@@ -6283,7 +6367,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
    for(const ev of ['pointerdown','pointerup','mousedown','touchstart'])document.addEventListener(ev,e=>{if(warnHit(e)){e.stopPropagation();window.__pcpResettingUntil=Math.max(window.__pcpResettingUntil||0,Date.now()+1500)}},true);
    document.addEventListener('click',e=>{const b=warnHit(e);if(!b)return;e.stopPropagation();e.preventDefault();const kind=b.getAttribute('data-pcp');try{if(kind==='wlcancel')window.__pcpWildLockCancel&&window.__pcpWildLockCancel();else if(kind==='wlnotice-x')window.__pcpWildLockNoticeDismiss&&window.__pcpWildLockNoticeDismiss();else window.__pcpWarnX(b.getAttribute('data-t'))}catch(_){}},true)}
   hudInterval(()=>{if(pcpDead()||document.hidden)return;refresh().catch(()=>{})},30000);
-  let loopSig='';function refreshLoop(){if(pcpDead()||paused||document.hidden)return;const w=window.__pcpLoopWarning&&window.__pcpLoopWarning();const sig=w?w.txt:'';if(sig!==loopSig){loopSig=sig;refresh().catch(()=>{})}}
+  function refreshLoop(){if(pcpDead()||paused||document.hidden)return;const w=window.__pcpLoopWarning&&window.__pcpLoopWarning();const sig=w?w.txt:'';if(sig!==loopSig){loopSig=sig;refresh().catch(()=>{})}}
   onWin('pcp-interrupt200',()=>{
     if(!saveSnapshot||paused){body.querySelector('.pcp-daily')?.remove();body._last=null;HSIG='';HIN={}}
   });
@@ -6295,7 +6379,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
     const key=JSON.stringify([s?.seed,u?.day,u?.sent,u?.extra,u?.slots?.map(x=>[x.end,x.rc]),
       s?.eggs?.map(x=>x?.hatchAt),s?.candy?.played,s?.candy?.runs,!!s?.candy?.run,s?.bloc?.played,s?.bloc?.runs,s?.raidDaily,s?.story?.badges,s?.worldLive]);
     if(key!==resourceKey201){resourceKey201=key;refresh().catch(()=>{})}
-  });hudInterval(refreshLoop,15000);setTimeout(()=>refresh().catch(()=>{}),2500);
+  });onVis(()=>{if(!document.hidden)refreshLoop()});setTimeout(()=>refresh().catch(()=>{}),2500);
   MEMSUB.push(c=>{if(c.pcpSnap||c.pcpRem)refresh().catch(()=>{})});
 })();
 
@@ -6306,7 +6390,42 @@ function casinoManualGesture207(e){
   return !!e.target?.closest?.('button,a[href],input,select,textarea,[role=button],[data-screen],[data-tab],.cs-start,.cs-mult,.cs-auto,.cs-tabs > *');
 }
 function watchScreen(id,refresh,anchor){
-  let screen,watching=false;
+  const hub=watchScreen._hub494||(watchScreen._hub494=(()=>{
+    const entries=new Set();
+    let bound=false;
+    function teardown(){
+      if(bound){
+        document.removeEventListener('visibilitychange',onVis);
+        window.removeEventListener('pcp-pause',onPause);
+        window.removeEventListener('pcp-afk',onAfk);
+        bound=false;
+      }
+      for(const e of [...entries])e.stop();
+      entries.clear();
+    }
+    function run(kind){
+      if(dead()){teardown();return}
+      for(const e of [...entries])try{
+        if(kind==='afk'&&!e.anchor)e.syncAfk();
+        else e.bind(kind);
+      }catch(_){/* One detached screen must not disable the other observers. */}
+    }
+    const onVis=()=>run('vis'),onPause=()=>run('pause'),onAfk=()=>run('afk');
+    return {
+      add(entry){
+        entries.add(entry);
+        if(!bound){
+          bound=true;
+          document.addEventListener('visibilitychange',onVis);
+          window.addEventListener('pcp-pause',onPause);
+          window.addEventListener('pcp-afk',onAfk);
+        }
+      },
+      remove(entry){entries.delete(entry)},
+      teardown
+    };
+  })());
+  let screen,watching=false,engaged=false;
   // Only listen while the page is open. Ignore changes inside our own cards.
   const layout=anchor&&new NativeObserver(records=>{
     if(!screen?.isConnected||!screen.classList.contains('active')||document.hidden)return;
@@ -6322,10 +6441,15 @@ function watchScreen(id,refresh,anchor){
   const observer=new NativeObserver(records=>{
     // Other pages add and remove siblings on every battle. Only rebind on a screen change.
     if(screen?.isConnected&&!records.some(r=>r.target===screen))return;
-    bind();
+    bind('dom');
   });
-  function bind(){
-    if(dead()){observer.disconnect();layout?.disconnect();return}
+  function stop(){observer.disconnect();layout?.disconnect();watching=false;engaged=false}
+  function syncAfk(){
+    if(dead()){stop();hub.remove(entry);return}
+    engaged=!!document.getElementById(id)?.classList.contains('active')&&!paused&&!pureAFK&&!document.hidden;
+  }
+  function bind(reason){
+    if(dead()){stop();hub.remove(entry);return}
     const current=document.getElementById(id);
     if(!screen||screen!==current){
       observer.disconnect();layout?.disconnect();watching=false;screen=current;
@@ -6337,12 +6461,12 @@ function watchScreen(id,refresh,anchor){
       watching=active;layout.disconnect();
       if(active)layout.observe(screen,{childList:true,subtree:anchor!=='nav'});
     }
-    refresh();
+    const was=engaged;engaged=active;
+    if(reason==='init'||active||was)refresh();
   }
-  document.addEventListener('visibilitychange',bind);
-  window.addEventListener('pcp-pause',bind);
-  if(anchor)window.addEventListener('pcp-afk',bind);
-  bind();
+  const entry={anchor:!!anchor,bind,stop,syncAfk};
+  hub.add(entry);
+  bind('init');
 }
 
 // Keep navigation outside the game's frequently replaced content roots.
@@ -6529,13 +6653,12 @@ const rewardNative174=(()=>{
     if(name==='underground'){
       const update=()=>rewardNative174('ug',bar?.closest('#screen-underground.active')?bar:null);
       window.addEventListener('pcp-save-ready',update);window.addEventListener('pcp-afk',update);
-      document.addEventListener('visibilitychange',update);
     }
     watchScreen('screen-'+name,()=>{
       if(name==='pension')raidHud416?.();
       const root=document.getElementById('screen-'+name);
-      if(!root?.classList.contains('active')||document.hidden||paused||pureAFK||dead()){bar?.remove();return}
-      if(bar?.parentElement===root)return;
+      if(!root?.classList.contains('active')||document.hidden||paused||pureAFK||dead()){bar?.remove();if(name==='underground')rewardNative174('ug',null);return}
+      if(bar?.parentElement===root){if(name==='underground')rewardNative174('ug',bar);return}
       if(!bar){
         bar=document.createElement('nav');bar.dataset.pcp='routes169';bar.setAttribute('aria-label','本页规划');
         for(const [dest,label] of links){
@@ -7008,7 +7131,6 @@ function undergroundProgress(data){
   onWin('pcp-afk',()=>{if(pureAFK){cancelBays();stopPreview()}});
   onWin('pcp-pause',()=>{if(paused){cancelBays();stopPreview()}});
   document.addEventListener('change',e=>{if(e.target?.matches?.('select[data-ug-from]'))refreshBays()});
-  document.addEventListener('visibilitychange',refreshBays);
   function cancelBays(){
     if(!bayTask)return;
     clearTimeout(bayTask.timer);bayTask.worker?.terminate();bayTask=null;
@@ -10566,7 +10688,21 @@ html:has(#evt-pick.open) :is(#pcp-boss-hud-strip[data-pcp-owner="boss-hud"],[dat
       opening.painted20=true;
     if(!PREF.mark){clearTimeout(tipT);hideTip();return}
     if(cur.f.k==='boss'){const ts=[...pk.querySelectorAll('#evt-team .slot[data-uid]')].map(e=>e.dataset.uid).join(',');if(ts!==teamSig){teamSig=ts;clearTimeout(tipT);tipT=setTimeout(()=>bossTip(pk),900)}}placeTip(pk)}
+  let pkTimer494=0;
+  function stopPkTimer494(){if(pkTimer494){clearInterval(pkTimer494);pkTimer494=0}}
+  function syncPkTimer494(){
+    const on=!dead()&&!paused&&!pureAFK&&!document.hidden&&!!PKEL?.isConnected&&PKEL.classList.contains('open');
+    if(on){
+      if(!pkTimer494)pkTimer494=hudInterval(()=>{
+        if(dead()||paused||pureAFK||document.hidden){stopPkTimer494();return}
+        bindPk();
+        if(!PKEL?.isConnected||!PKEL.classList.contains('open')){stopPkTimer494();return}
+        if(visible(PKEL))kick();
+      },5000);
+    }else stopPkTimer494();
+  }
   function hidePicker413(){
+    stopPkTimer494();
     if(opening?.picker===PKEL&&opening.running)opening.cancelled=true;
     const refresh=lastOpen&&['candy','bloc'].includes(cur?.f.k);
     if(lastOpen||cur||chip||AFKN||tipEl)clearMarks();
@@ -10598,11 +10734,12 @@ html:has(#evt-pick.open) :is(#pcp-boss-hud-strip[data-pcp-owner="boss-hud"],[dat
   }
   const kick=()=>{
     if(!PKEL?.classList.contains('open')||!PKEL.isConnected||PKEL.hidden||covered413()){hidePicker413();return}
+    if(pureAFK||paused){stopPkTimer494();afkNotice(pureAFK&&visible(PKEL)?PKEL:null);return}
+    syncPkTimer494();
     if(!opening)previewNative440(PKEL);
     if(opening?.viewOnly440&&!preview414(PKEL)){clearMarks();return}
     if(filling412(PKEL)&&!pureAFK&&!paused)return;
     if(economy110&&(opening?.painted20||!manualBoss20(PKEL)&&!preview414(PKEL)&&!previewFactory456(PKEL)))return;
-    if(pureAFK||paused){afkNotice(pureAFK&&visible(PKEL)?PKEL:null);return}
     if(!visible(PKEL)){clearMarks();return}
     if(defer447(PKEL)){clearTimeout(perfT);perfT=setTimeout(kick,PERF.until-Date.now()+50);return}
     if(!raf)raf=requestAnimationFrame(frame);
@@ -10669,7 +10806,7 @@ html:has(#evt-pick.open) :is(#pcp-boss-hud-strip[data-pcp-owner="boss-hud"],[dat
     const el=document.getElementById('evt-pick');
     if(el&&el===PKEL)return;
     if(PKEL!==el){
-      clearMarks();pkObs.disconnect();parentObs.disconnect();
+      stopPkTimer494();clearMarks();pkObs.disconnect();parentObs.disconnect();
       PKEL?.removeEventListener('scroll',kick,true);
       PKEL?.removeEventListener('animationend',settled440);
       PKEL?.removeEventListener('animationcancel',settled440);PKEL=el;
@@ -10689,23 +10826,28 @@ html:has(#evt-pick.open) :is(#pcp-boss-hud-strip[data-pcp-owner="boss-hud"],[dat
     if(opening)opening.painted20=false;
     kick();
   });
-  document.addEventListener('visibilitychange',()=>{
+  onVis(()=>{
+    if(dead()){stopPkTimer494();pkObs.disconnect();parentObs.disconnect();return}
     if(document.hidden){
+      stopPkTimer494();
       visit447=null;
       if(opening?.boss414&&opening.picker===PKEL)opening.cancelled=true;
       else opening=null;
-      hidePicker413();
-    }else{bindPk();kick()}
-  });
-  document.addEventListener('click',()=>{if(Date.now()<PERF.until&&PKEL&&PKEL.isConnected&&PKEL.classList.contains('open'))return;if(lastOpen&&!visible(PKEL))clearMarks();else if(!PKEL||!PKEL.isConnected)bindPk();else if(visible(PKEL))kick()},true);
-  onWin('pcp-interrupt200',()=>{visit447=null;if(opening)opening.cancelled=true;clearMarks()});
-  window.addEventListener('pcp-pause',()=>{if(paused){raf=0;clearMarks()}else kick()});
+      if(lastOpen||cur||chip||AFKN||tipEl)hidePicker413();
+    }else{
+      if(!PKEL||!PKEL.isConnected)bindPk();
+      if(PKEL?.isConnected&&PKEL.classList.contains('open')||lastOpen||opening||chip)kick();
+    }
+  },{onDead:true});
+  document.addEventListener('click',()=>{if(Date.now()<PERF.until&&PKEL&&PKEL.isConnected&&PKEL.classList.contains('open'))return;if(lastOpen&&!visible(PKEL)){stopPkTimer494();clearMarks()}else if(!PKEL||!PKEL.isConnected)bindPk();else if(visible(PKEL))kick()},true);
+  onWin('pcp-interrupt200',()=>{stopPkTimer494();visit447=null;if(opening)opening.cancelled=true;clearMarks()});
+  onWin('pcp-pause',()=>{if(paused){stopPkTimer494();raf=0;clearMarks()}else if(PKEL?.isConnected&&PKEL.classList.contains('open'))kick()});
   window.addEventListener('pcp-save-ready',()=>{
     // A save may still be in flight on tab restore. Retry only on the
     // completed read; do not poll or restart automatic team selection.
     if(lastOpen&&cur||!chip&&opening?.boss414&&preview414(PKEL)||!opening&&PKEL?.classList.contains('open'))kick();
   });
-  bindPk();hudInterval(()=>{bindPk();if(visible(PKEL))kick()},5000);
+  bindPk();
 })();
 // 0.4.14：恢复 0.4.2 的「重置当前关卡」和自动重置（0.4.3 起被换成空壳，按钮点了一直卡在「正在点游戏的进度」）
 // ---- 0.2.9.4：一键「重置当前关卡」----
@@ -12049,7 +12191,7 @@ let liveEta33;
     }catch(_){try{closeProgressSync()}catch(__){}return false}
     finally{autoFree('reset',lease20)}
   }
-  function arStop(why,completed=false){AR.checkedMons=null;AR.moving=0;mapActions.remember?.();if(AR.on&&AR.x&&completed)mapActions.home('刷石完成',null,{giant83:true});AR.epoch=(AR.epoch||0)+1;disarmMap(true);AR.on=false;AR.armSkip=null;arObsOff();arIvOff();AR.why=why;arPaint();window.__pcpRetargetHUD?.()}
+  function arStop(why,completed=false){AR.checkedMons=null;AR.moving=0;mapActions.remember?.();if(AR.on&&AR.x&&completed)mapActions.home('刷石完成',null,{giant83:true});AR.epoch=(AR.epoch||0)+1;disarmMap(true);AR.on=false;AR.armSkip=null;arObsOff();arIvOff();AR.why=why;arPaint();window.__pcpRetargetHUD?.();window.__pcpBarRefresh?.()}
   // Compare the trainer and the selected stone, not the entire counter stream.
   function owner179(live){
     const tr=live?.trainer;
@@ -12257,7 +12399,7 @@ let liveEta33;
     if(trip&&AR.x?.kind==='spot'&&!AR.group&&S.trainer&&S.adv.unlocked>=83){
       AR.trip={key:AR.x.tag,home:S.adv.chapter,id:S.trainer.id,since:S.trainer.since};
     }
-    window.__pcpRetargetHUD?.();
+    window.__pcpRetargetHUD?.();window.__pcpBarRefresh?.();
     window.__pcpFlow108?.keep(window.__pcpResetTicket108());
     AR.nextAt=AR.tgt==='loop'?Date.now()+jitter(30000,45000):0;arPaint();arFastCheck()}
   ar.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;e.stopPropagation();if(b.dataset.a==='roamOff'){mapActions.roam224.roamStop222('已手动停止');arPaint();return}
@@ -12279,7 +12421,7 @@ let liveEta33;
     }}};
   for(const name of ['input','change'])ar.addEventListener(name,chooseReset201,true);
   ar.addEventListener('pointerdown',e=>e.stopPropagation(),true);
-  document.addEventListener('visibilitychange',()=>{if(dead()){arObsOff();arIvOff();return}if(document.hidden){if(AR.on)arStop('切到别的页面了，已经停下');else{arObsOff();arIvOff()}}});
+  onVis(()=>{if(dead()){arObsOff();arIvOff();return}if(document.hidden){if(AR.on)arStop('切到别的页面了，已经停下');else{arObsOff();arIvOff()}}},{onDead:true});
   let arBusy=false;
   function advanceQueue(gotK,S0){const B=globalThis.browser||globalThis.chrome;let q=loadQ().slice();
     const i=q.findIndex(x=>x.k===gotK);if(i<0)return {keep:null,next:null,done:false};
@@ -13723,7 +13865,7 @@ const now=Date.now();
       return {ok:true,elapsed:j.retry?null:d.elapsed,balls:d.balls};
     }finally{w.terminate()}
   }
-  document.addEventListener('visibilitychange',()=>{
+  onVis(()=>{
     const j=search310;
     if(!j)return;
     if(document.hidden){j.hidden=performance.now();j.turn++}
@@ -14032,7 +14174,7 @@ const now=Date.now();
   onWin('pcp-interrupt200',clearBoss201);
   onWin('pcp-afk',clearBoss201);
   onWin('pcp-hud-view',bossLive201);
-  document.addEventListener('visibilitychange',()=>{if(!dead())bossLive201()});
+  onVis(()=>{if(!dead())bossLive201()});
   let farmOwner='',displayTarget=null;
   // Reuse only the current save's prediction. Never run automation from a HUD change.
   window.__pcpRetargetHUD=()=>{
@@ -14706,7 +14848,7 @@ const now=Date.now();
 // Loop state is stored in adv.loops. The regional all-switch is only a bulk control.
 (function(){
   let chapters=[],loopFingerprint='',loopResult=null,chapterRevision=0;const B=globalThis.browser||globalThis.chrome;
-  loadDataOnce('live').then(d=>{chapters=d.ch||[];chapterRevision++}).catch(()=>{});
+  loadDataOnce('live').then(d=>{chapters=d.ch||[];chapterRevision++;window.__pcpBarRefresh?.()}).catch(()=>{});
   window.__pcpLoopWarning=()=>{const S=fastSave(['adv']);const A=S&&S.adv;if(!A)return null;
     const keys=[...new Set(keysOf(A))];
     const ar=window.__pcpAutoResetState&&window.__pcpAutoResetState();const fingerprint=JSON.stringify([keys,!!(ar&&ar.on),chapterRevision]);if(fingerprint===loopFingerprint)return loopResult;loopFingerprint=fingerprint;
@@ -15299,7 +15441,10 @@ const now=Date.now();
   }
   function queueRaid8(){
     if(document.hidden||paused||saving110()||!document.querySelector('#screen-raid.active')){clear224();clear304()}
-    if(paused||saving110()||document.hidden||!document.querySelector('#screen-raid.active,#screen-tower.active'))return invest140?.stop();
+    if(paused||saving110()||document.hidden||!document.querySelector('#screen-raid.active,#screen-tower.active')){
+      if(raidTimer8){clearTimeout(raidTimer8);raidTimer8=0}
+      return invest140?.stop();
+    }
     if(raidTimer8)return;
     raidTimer8=setTimeout(()=>{raidTimer8=0;renderRaid8()},140);
   }
@@ -15309,9 +15454,19 @@ const now=Date.now();
     if(!document.querySelector('#screen-raid.active')||paused||saving110()||document.hidden)return;
     offerSave('picker-close',false);queueRaid8();
   });
-  onWin('pcp-economy110',()=>{ASK.clear();showTower();queueRaid8();if(economy110)raidBox8?.remove()});
-  document.addEventListener('visibilitychange',queueRaid8);
-  hudInterval(()=>{if(document.querySelector('#screen-raid.active'))renderRaid8()},15000);
+  let raidRefreshTimer8=0;
+  function stopRaidRefresh8(){if(raidRefreshTimer8){clearInterval(raidRefreshTimer8);raidRefreshTimer8=0}}
+  function syncRaidRefresh8(){
+    const on=!dead()&&!paused&&!saving110()&&!document.hidden&&!!document.querySelector('#screen-raid.active');
+    if(on){
+      if(!raidRefreshTimer8)raidRefreshTimer8=hudInterval(()=>{
+        if(dead()||paused||saving110()||document.hidden||!document.querySelector('#screen-raid.active')){stopRaidRefresh8();return}
+        renderRaid8();
+      },15000);
+    }else stopRaidRefresh8();
+  }
+  onWin('pcp-economy110',()=>{ASK.clear();syncRaidRefresh8();showTower();queueRaid8();if(economy110)raidBox8?.remove()});
+  onVis(()=>{if(dead()){stopRaidRefresh8();raidObserver.disconnect();towerObserver.disconnect();if(raidTimer8){clearTimeout(raidTimer8);raidTimer8=0}}},{onDead:true});
   const raidObserver=new NativeObserver(records=>{
     if(records.every(r=>r.target.closest?.('[data-pcp]')||[...r.addedNodes,...r.removedNodes].every(n=>n===raidBox8||n===towerBox)))return;
     // The game replaces the raid home with innerHTML. Reattach the
@@ -15330,6 +15485,7 @@ const now=Date.now();
     raidObserver.disconnect();
     const root=document.getElementById('raid-root');
     raidHud416?.();
+    syncRaidRefresh8();
     if(root&&!document.hidden&&!paused&&!pureAFK&&root.closest('#screen-raid.active'))raidObserver.observe(root,{childList:true});
     showTower();scanRaid();queueRaid8();
   }
@@ -15461,8 +15617,14 @@ const now=Date.now();
 
 // Only a fully initialized instance can veto reinjection. A stale marker left
 // by an extension reload must not block a fresh copy.
-window.addEventListener('pcp-probe441',e=>{
-  if(dead())tabOwner.leave();
-  else e.preventDefault();
-});
+function onProbe441(e){
+  if(dead()){
+    window.removeEventListener('pcp-probe441',onProbe441);
+    tabOwner.leave();
+    stopScheduler();
+    teardownVis494();
+    watchScreen._hub494?.teardown?.();
+  }else e.preventDefault();
+}
+window.addEventListener('pcp-probe441',onProbe441);
 }
