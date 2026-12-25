@@ -11,7 +11,7 @@ function reusableRoute176(snap,roster,sh,ver,fixed=false){
   // Full ordered input for dispatch, including per-bay eligibility and
   // reserved fighters. A fixed schedule also depends on remaining time.
   if(typeof structuredClone!=='function')return dispatchDay(snap,roster,sh,fixed);
-  const {money,readAt,lastTick,battles,wildN,pace,wildPace,stonePace108,_sig,_calcSig,...state}=snap;
+  const {money,readAt,savedAt435,lastTick,battles,wildN,pace,wildPace,stonePace108,casino,capture505,tradeDeadlines214,_sig,_calcSig,...state}=snap;
   const key=JSON.stringify([ver,J.MOBILE,C().compat,roster.stamp(),fixed,state]);
   const now=Date.now();
   const fresh=!fixed||route176&&now>=route176.at&&now-route176.at<30000&&
@@ -1566,7 +1566,7 @@ let frame211,day211,memoChars211=0;
 function dayKey211(snap,job,ver,roster){
   if(job.k!=='ugday'||job.fixed252||job.routeOnly||job.warm||
      !roster.current||typeof structuredClone!=='function'||cancelFn?.()||expired)return;
-  const {money,readAt,lastTick,battles,wildN,pace,wildPace,stonePace108,_sig,_calcSig,...state}=snap;
+  const {money,readAt,savedAt435,lastTick,battles,wildN,pace,wildPace,stonePace108,casino,capture505,tradeDeadlines214,_sig,_calcSig,...state}=snap;
   return JSON.stringify([ver,job,J.MOBILE,C().compat,roster.stamp(),state]);
 }
 function remember211(slot,key,r){
@@ -1881,11 +1881,22 @@ function compareLend440(job,snap,roster,c,sh,rule){
     const floor=engine(b,team,sh,start,n,full?7:13,samples);
     if(!Number.isFinite(floor)||samples.length!==n)return null;
     let value=0;
+    const loot=full?{money:0,shards:0,rare:0,exp:0,evo:0,berry:0,fossil:0,plate:0,geodes:0,legend:0,mega:0,value:0}:null;
+    // Report the *same* sampled floors as the decision. Do not price a
+    // fractional mean floor, or apply friendship to geodes, plates or fossils.
     for(const f of samples){
       if(!prices.has(f))prices.set(f,c.ugLootEV(f,start));
-      value+=PCP.ugLendPayout440(goal,prices.get(f),f,bonus);
+      const ev=prices.get(f);
+      value+=PCP.ugLendPayout440(goal,ev,f,bonus);
+      if(loot){
+        for(const k of ['money','shards','rare','exp','evo','berry','fossil','plate','value'])
+          loot[k]+=PCP.ugLendPayout440(k,ev,f,bonus)||0;
+        loot.geodes+=(ev.geode0||0)+(ev.geode1||0)+(ev.geode2||0)+(ev.geode3||0)+(ev.geode4||0);
+        loot.legend+=ev.geode3||0;loot.mega+=ev.geode4||0;
+      }
     }
-    return Number.isFinite(value)?{value:value/n,floor}:null;
+    if(loot)for(const k of Object.keys(loot))loot[k]/=n;
+    return Number.isFinite(value)?{value:value/n,floor,...(loot?{loot}:{})}:null;
   };
   if(l.auto472===true&&owned.some(m=>m&&!c.ugSupports(b,m.i)))return {none:1};
   const before=base?score(owned,0,true):null;
@@ -1991,10 +2002,18 @@ function compareLend440(job,snap,roster,c,sh,rule){
       }else if(!winner||order({x},winner)<0)winner={team,m,x};
     }
     if(prior&&winner.x.value<=prior.x.value+1e-9)winner=prior;
-    if(!winner||winner.x.value<=baseline.value+1e-9&&(!prior||prior.x.value+1e-9<baseline.value))return {none:1};
+    if(late())return {none:1,budgetLimited:true};
+    // Keep the selected goal first. Equal depth or equal geodes can still
+    // yield more resources. Do not spend a loan on an exact tie.
+    const improves=winner&&(winner.x.value>baseline.value+1e-9||
+      Math.abs(winner.x.value-baseline.value)<=1e-9&&
+      (winner.x.floor>baseline.floor+1e-9||Math.abs(winner.x.floor-baseline.floor)<=1e-9&&
+       winner.x.loot.value>baseline.loot.value+1e-9));
+    if(!improves&&(!prior||prior.x.value+1e-9<baseline.value))
+      return {none:1,compared514:{before:baseline,planned:before,after:winner?.x,checked:offers.length}};
     const {team,m,x}=winner,slot=team.indexOf(m);
     // team / baseTeam are ordered UID arrays. slot indexes offer in team.
-    return {bay,b,start,goal,borrow440:{team:team.map(v=>v.u),baseTeam,before:baseline,...(winner===prior?{retained:true}:{}),
+    return {bay,b,start,goal,borrow440:{team:team.map(v=>v.u),baseTeam,before:baseline,planned:before,checked:offers.length,...(winner===prior?{retained:true}:{}),
       after:x,slot,out:baseTeam[slot],offer:m.u,bonus:m.bonus,selected:m.selected,better:true}};
   }
   const list=[...distinct.values()].filter(m=>indices.some(i=>legal(m,i)));
@@ -2193,12 +2212,13 @@ const run0=(job,snap,ver,roster)=>{const Cc=C();J._ver=ver;if(job.k==='theo')ret
     budget(8000);
     const id=+job.bid,pool=Cc.raidPool417(snap),ids=Cc.raidIds417(snap,id);
     const current=Cc.zoneTeam164({...snap,mons:pool},ids,id,1);
-    const pick=Cc.raidPlanner440(id,pool,SH,current,snap)();
+    const pick=Cc.raidPlanner440(id,pool,SH,current,snap,true)();
     if(!pick)return {none:1};
     const {roster:team,base,cand}=pick;
     const ups=job.noUps?[]:Cc.bossUps(id,{...base,team,cand},pool,SH,Cc.BOSSRULE.mega,800);
     for(const u of ups){const delta=u.w1-u.w0;u.w0=base.win;u.w1=Math.min(1,Math.max(0,base.win+delta))}
     return {team:team.map(m=>m.u),win:base.win,dealt:base.dealt,trial:base.trial,
+      ...(pick.savedBest?{savedBest:{win:pick.current.win,trial:pick.current.trial}}:{}),
       cand:cand.map(m=>m.u),ups,quick:false,sure:base.win>=.9995?1:0};
   }
   if(job.k==='boss'){const pool=snap.mons;const quick=Cc.bossTeam(job.bid,pool,SH,job.size,[],job.rule||{});
@@ -2403,7 +2423,7 @@ J.run=(job,snap,ver,cache)=>{DL=0;partial176=false;
   const dk=dayKey211(snap,job,ver,roster);
   if(dk&&dk===day211?.key&&(!deadline||Date.now()<deadline)&&
      roster.matches({tag:'ugday',res:day211.value},'ugday'))return refresh479(structuredClone(day211.value),snap.under);
-  try{let r=run0(job,S,ver,roster);if(job.k==='ugday')r=refresh479(r,snap.under);if(expired&&r)r.budgetLimited=true;if(roster)r.ugSig=roster.stamp();
+  try{let r=run0(job,S,ver,roster);if(job.k==='ugday')r=refresh479(r,snap.under);if((expired||job.lend440&&partial176)&&r)r.budgetLimited=true;if(roster)r.ugSig=roster.stamp();
     if(dk&&r&&!r.err&&!r.over&&!r.none&&!expired&&!partial176&&!cancelFn?.()&&(!deadline||Date.now()<deadline))
       day211={key:dk,value:structuredClone(r)};
     if(stage&&r){r.bossStage=stage;if(r.alt)r.alt.bossStage=stage}

@@ -13,14 +13,14 @@ function load(root){
 }
 const strategies={current:load('.')};
 if(previous)strategies.previous=load(previous);
-function plan(mode){
+function plan(mode,total){
   const p=strategies[mode];
   let at=-1,prev;
   return ({coins,paid,t})=>{
     const time=Math.floor(t/4)*4;
     if(at!==time){
       const items=coins.filter(c=>c.item).map(c=>[Math.round(c.x*10)/10,Math.round(c.y*10)/10,'it:'+c.item,c.z||0]);
-      prev=p.pushAim474({board474:{t:time,items}},prev);at=time;
+      prev=p.pushAim474({board474:{t:time,items}},prev,total-paid,total);at=time;
     }
     return prev?.target??old.pulse({paid});
   };
@@ -56,7 +56,7 @@ function run(seed,mode,total){
     q.k=k;q.delta=o.x-q.x;item[k]++;dx[k]+=q.delta;abs[k]+=Math.abs(q.delta);
   }
   const sim=new Function('ref','aim','assert','trace','const P=ref.DEF,fps=60,flight=46,tail=360;return ('+old.simulate.toString().replace('({x,y,item,z})=>({x,y,item,z})','({x,y,item,z,g})=>({x,y,item:item?trace[g].tag:null,z})')+')')(ref,old.aim,assert,trace);
-  const r=sim(seed,plan(mode),total,seed*.153);
+  const r=sim(seed,plan(mode,total),total,seed*.153);
   for(const c of st.coins)record(c,7);
   for(const c of st.air)record(c,8);
   const sum=a=>a.reduce((x,y)=>x+y,0);

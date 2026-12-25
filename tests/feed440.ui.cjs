@@ -78,10 +78,10 @@ assert(game.includes('window.real440=a'));
    await cdp.send('Input.dispatchTouchEvent',{type:'touch'+type,touchPoints:b?[{x:b.x+b.width/2+dx,y:b.y+b.height/2}]:[]});
   };
   const state=()=>page.evaluate(q=>[at440.length,real440.Game.S.items['exp-candy-s'],document.querySelector(q)?.textContent,real440.Game.getMon(2).xp,document.querySelector('.xpbar.big span')?.innerText],q);
-  const line=page.locator('.dc-head h2 + '+q),action=page.locator('.dc-candy-max + [data-pcp=feed503]');
+  const line=page.locator('.dc-head h2 + '+q),action=page.locator('[data-pcp=feed514] [data-pcp=feed503]');
   if(!process.env.PCP_BASELINE440&&!process.env.FEED460){
     assert.equal(await line.textContent(),'红线 89 级');
-    assert.equal(await action.textContent(),'一键');
+    assert.equal(await action.textContent(),'一键喂糖');
     assert.ok(await action.isEnabled());
   }
   const count=()=>page.evaluate(()=>at440.length);

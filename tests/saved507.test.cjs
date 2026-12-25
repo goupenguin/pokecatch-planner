@@ -63,6 +63,29 @@ const rows=[...C.trials304(id,s,sh,C.zoneTeam164(s),C.raidPool417(s),rules,true)
 assert.equal(rows.length,6);assert(P.validRows(rows,s,true));
 assert(rows.every(r=>r.current?.trial.n===4000&&r.useAlt&&r.roster.every(m=>!m.borrowed)));
 console.log('PASS six stages, 4000 samples each, owned recommendations only');
+// A better valid six-member preset must win the battle recommendation,
+ // while the training copy may only contain owned members.
+{
+ const real=C.raidReplay91;
+ try{
+  for(const [wins,steps,guestBetter] of [[4000,10,true],[4000,30,false],[3999,8,false]]){
+   const x=sample(id,r=>r.trainer.id='compare-'+wins+'-'+steps);
+   const own=C.raidPool417(x),current=C.zoneTeam164(x);
+   C.raidReplay91=(_,squad)=>{
+    const guest=squad.some(m=>m.borrowed),w=guest?wins:4000;
+    return {win:w/4000,dealt:1,trial:{n:4000,wins:w,meanWinSteps:guest?steps:20,meanTurns:10}};
+   };
+   C.setTiers(x);C.setBattleMode(id,1,false);
+   const fight=C.raidPlanner440(id,own,sh,current,x)();
+   assert.equal(fight.roster.some(m=>m.borrowed),guestBetter);
+   assert.equal(fight.savedBest,guestBetter);
+   const training=C.raidPlanner440(id,own,sh,current,x,true)();
+   assert.equal(training.savedBest,guestBetter);
+   assert.ok(training.roster.every(m=>!m.borrowed));
+  }
+ }finally{C.raidReplay91=real;C.setTiers(s)}
+ console.log('PASS guest battle ranking and separate owned training');
+}
 async function eventWorker(){
  const messages=[];
  const load=file=>fs.readFileSync(path.join(root,'chrome',file),'utf8');

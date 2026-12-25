@@ -30,7 +30,7 @@ const run=vm.runInNewContext('(async()=>{'+take('const settle214=target.startsWi
     dead:()=>false,conflict103:()=>false,control20:{valid:()=>true},lease20:1,PCP:{wildShinyEnemy:()=>false},
     valid:()=>{checks++;return true},sleep:async()=>{waits++}});
   const guard=take('  fillOpenPicker=async(', 'const settle214=target.startsWith');
-  const makeCheck=vm.runInNewContext(take('function canBorrow472(', 'let fillOpenPicker=null;')+
+  const makeCheck=vm.runInNewContext(take('function canBorrow472(', 'let fillOpenPicker=null')+
     '(friend472,team,keep=false)=>{'+guard.slice(guard.indexOf('const byFriend='),guard.indexOf('    try{'))+'return check}',ctx);
   ctx.check=makeCheck();
   const uid='f:demo:one',day='2026-12-25';

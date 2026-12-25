@@ -22,6 +22,12 @@ const assert=require('node:assert/strict'),pw=require(process.env.PCP_PLAYWRIGHT
    assert.match(await box.innerText(),/已记录.*异色/);
    assert(await box.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
    if(process.env.PCP_SHOTS)await box.screenshot({path:process.env.PCP_SHOTS+'/breed-'+engine+width+'.png'});
+   await p.evaluate(()=>{window.residents=window.s.mons;window.s={...window.s,mons:[],eggLaid:829};window.refresh()});
+   await box.getByText(/百变怪.*亲本/).first().waitFor({state:'attached'});
+   assert.match(await rows.first().textContent(),/未放亲本/);
+   assert(await box.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+   await p.evaluate(()=>{window.s={...window.s,mons:window.residents};window.refresh()});
+   assert.match(await rows.first().textContent(),/预计[普闪]/);
    await p.evaluate(()=>{window.s={...window.s,seed:{id:4,since:5},eggs:[]};window.refresh()});
    assert.equal(await rows.count(),0);
    assert.doesNotMatch(await box.textContent(),/已记录/);

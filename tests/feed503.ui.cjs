@@ -22,7 +22,7 @@ async function probe(page,button,touch,kind){
   assert.equal((await state()).calls,0);
   assert.equal((await state()).line,kind==='v'?'红线 77 级':'红线 89 级');
   const rect=await a.boundingBox(),max=await page.locator('.dc-candy-max').boundingBox();
-  assert.ok(max.x+max.width<=rect.x&&rect.y===max.y&&rect.x+rect.width<=page.viewportSize().width);
+  assert.ok(rect.height>=44&&rect.y+rect.height<=max.y&&rect.x+rect.width<=page.viewportSize().width);
  }
  if(['baseline','hold'].includes(kind)){
   await touch('Start');await page.waitForFunction(()=>at440.length>=5);await touch('End');
@@ -64,7 +64,7 @@ async function probe(page,button,touch,kind){
 }
 async function run(kind){
  const v=process.env.FEED503_V==='478'?478:453;
- const content=(kind==='baseline'?native:source).replace('function doses503(input,line,rules){','$&window.plans=(window.plans||0)+1;');
+ const content=(kind==='baseline'?native:source).replace('function doses503(input,line,rules,useRare){','$&window.plans=(window.plans||0)+1;');
  let code=fixture.slice(0,fixture.indexOf('  const state='))
  .replace("require(process.env.PCP_PLAYWRIGHT||'playwright')","require(playPath)")
  .replace('headless:true','headless:true,executablePath:exe')

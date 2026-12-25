@@ -79,9 +79,26 @@ const assert=require('node:assert/strict'),play=require(process.env.PCP_PLAYWRIG
     v.update(sample(12,1,16,{alakaziteNormal:true}));a.push(!v.blocked());
     const next=sample(12,1,16,{hasMega:true});v.update(next);
     const guest=sample(1,1,2);guest.seed.id=42;v.update(guest);a.push(!v.blocked()&&v.target474().t===2);
+    const both=sample(100,1,123,{board474:{t:123,items:[[51,105,'it:fire-stone',0],[177,227,'it:moon-stone',0]]}});
+    v.update(both);v.settings();
+    a.push(v.target474().id==='it:moon-stone');
+    v.budget510(400);
+    a.push(v.target474().id==='it:fire-stone'&&host.textContent.includes('长局'));
+    v.coin(101,399);v.update(both);
+    a.push(v.target474().id==='it:fire-stone');
+    v.coin(101,64);
+    a.push(v.target474().id==='it:moon-stone'&&host.textContent.includes('收尾'));
+    v.budget510(600);v.update(guest);v.update(both);
+    a.push(v.target474().id==='it:moon-stone');
+    v.budget510(600);v=open();v.update(both);
+    a.push(v.target474().id==='it:moon-stone');
+    v.budget510(600);v.budget510();
+    a.push(v.target474().id==='it:moon-stone');
+    now+=8600;v.budget510(600);v.coin(102,63);
+    a.push(!v.target474());
     return a;
    });
-   assert.deepEqual(checks,Array(13).fill(true));
+   assert.deepEqual(checks,Array(21).fill(true));
    console.log('PASS',engine,'percentage budgets, no keyboard, no launches, air drop, protection, Mega and account reset');
   }finally{await browser.close()}
  }
