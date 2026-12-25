@@ -13,13 +13,21 @@ globalThis.PCP.hudVisibility540=function({line,dead,onVis}){
   const syncMk=()=>{if(csScene)flag(csScene,'data-pcp-mk557',csScene.querySelector(':scope>.mk-spot'))};
   const csObs=new window.MutationObserver(syncMk);
   const inside=new window.MutationObserver(records=>{
-    // Counters replace text nodes on each save. They cannot open a drawer.
+    // Counters replace text nodes on each save. Decorative cave pool canvases
+    // are detached directly without re-scanning all ten HUD containers.
+    let poolAdded=false;
     for(const r of records){
       if(r.type==='attributes'){paint();return}
-      for(const nodes of [r.addedNodes,r.removedNodes]){
-        for(const node of nodes)if(node.nodeType===1){paint();return}
+      for(const node of r.addedNodes)if(node.nodeType===1){
+        if(node.tagName==='CANVAS'&&node.classList.contains('ug-pool')){poolAdded=true;continue}
+        paint();return;
+      }
+      for(const node of r.removedNodes)if(node.nodeType===1){
+        if(node.tagName==='CANVAS'&&node.classList.contains('ug-pool'))continue;
+        paint();return;
       }
     }
+    if(poolAdded)quietCaves(active[2]);
   });
   const rail=new window.MutationObserver(size);
   // In the native underground page the scene (not the canvas) is observed.

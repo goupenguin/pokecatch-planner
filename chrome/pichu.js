@@ -764,14 +764,22 @@ function markNativeSlots208(panel,s,key){
   }
   return slots.length>0;
 }
+const eggFormLabels558=Object.freeze({
+  35101:'已定晴天形态',35102:'已定雨天形态',35103:'已定雪天形态',
+  412:'已定草木蓑衣 · 进化分雌雄',41201:'已定砂土蓑衣 · 进化分雌雄',41202:'已定垃圾蓑衣 · 进化分雌雄',
+  519:'进化至高傲雉鸡时优先补未持有雌雄形态',520:'进化至高傲雉鸡时优先补未持有雌雄形态',
+  59201:'已定雌性形态',
+  664:'进化时确认花纹，地区可能已锁定，优先补未持有',665:'进化时确认花纹，地区可能已锁定，优先补未持有',
+  667:'进化至火炎狮时优先补未持有雌雄形态',
+  669:'已定红花形态',66901:'已定黄花形态',66902:'已定橙花形态',66903:'已定蓝花形态',66904:'已定白花形态',
+  676:'野生造型（美容更换）',677:'进化时自选雄/雌分支',
+  710:'已定普通尺寸',71001:'已定小尺寸',71002:'已定大尺寸',71003:'已定特大尺寸'
+});
 function form446(e,seq){
-  if(+e.id===351)return ' · 孵化时看天气';
-  // The native hatch can set a weather form before a full box rejects it.
-  if(+e.id===35101)return ' · 已定晴天形态';
-  if(+e.id===35102)return ' · 已定雨天形态';
-  if(+e.id===35103)return ' · 已定雪天形态';
-  if(+e.id===664||+e.id===665)return ' · 进化时确认花纹，地区可能已锁定';
-  if(+e.id!==592)return '';
+  const id=+e?.id;
+  if(id===351)return ' · 孵化时看天气';
+  if(Object.hasOwn(eggFormLabels558,id))return ' · '+eggFormLabels558[id];
+  if(id!==592)return '';
   if(!seq||e.uid==null||e.uid==='')return ' · 雌雄待核';
   return seq.roll('female','h'+e.uid,0)<.5?' · 预计雌性形态':' · 预计雄性形态';
 }
@@ -876,5 +884,5 @@ function eggForecast520(s,key){
     !e.known&&!e.shiny).map(e=>({k:e.k,id:e.id,laid:e.laidAt||0,boost:!!e.bx,
     parent:e.sp?(+e.sp===2?2:1):0,expect:slotResult207(e,seq)}));
 }
-PCP.pichu={spikyStatus527,eggForecast520,eggServerOn,nursery422,eggAdvice300,markNativeSlots208,futureEggs207,pensionParents207,timeline183,eggTable166,owned,plan,planner,mount,updateCountdown};
+PCP.pichu={spikyStatus527,eggForecast520,eggServerOn,nursery422,eggAdvice300,markNativeSlots208,futureEggs207,pensionParents207,timeline183,eggTable166,form446,owned,plan,planner,mount,updateCountdown};
 })(PCP);
