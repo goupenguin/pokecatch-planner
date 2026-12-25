@@ -116,6 +116,15 @@ const run=(rows,f)=>O.reduce(owner,{owner,v:1,rows},frame(f),clock).rows;
     assert.equal(hist([{...sight,status:'caught',report:{...sight.report,...report}}])[0].result,null);
   }
   assert.equal(hist([],[ug])[0].result,true);
+  const interval={...ug,fixed:null,range:[74,91],loanBonus520:15};
+  for(const reach of [70,74,88,91,99]){
+    const row=hist([],[{...interval,reach}])[0];
+    assert.equal(row.band,reach>=74&&reach<=91);
+    assert.equal(row.result,null);
+    assert.match(row.label,/好友 \+15%/);
+  }
+  assert.equal(hist([],[{...interval,unverifiedOrder:true}])[0].band,undefined);
+  assert.equal(hist([],[{...interval,range:[91,74]}])[0].band,undefined);
   for(const values of [{reach:99},{firstDiff:74},{geoDelta218:[1,-1,0,0,0]}])assert.equal(hist([],[{...ug,...values}])[0].result,false);
   for(const values of [{unverifiedOrder:true},{fixed:null},{done:false}])assert.equal(hist([],[{...ug,...values}])[0].result,null);
   assert.equal(O.rowsFor({pcpUgAudit:{owner:'other',items:[ug]}},owner).length,0);
