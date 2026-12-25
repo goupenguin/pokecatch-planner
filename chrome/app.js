@@ -1428,6 +1428,7 @@ function staticCards163(now){
   return staticHome163={snap:SNAP,data:D,token:{},ug:ugPreference,release:SNAP.release106,todoTimers,todoKey,
     team:lineup95(),goals:'<details data-order="收集与地下进度" data-fold="goals164" class="card"><summary>持有进度与地下培养 · 最佳 '+(Number(SNAP.under?.best)||0)+' 层</summary></details>',todo:todoSummary164(now)};
 }
+PCP.outcomes520?.bindView(()=>PCP.ugOwner(SNAP));
 function home(){
   const now=Date.now(),age=saveAge435(SNAP,now);
   const blocks=staticCards163(now);
@@ -1443,6 +1444,7 @@ function home(){
   return `<details class="card" data-fold="latest311"><summary>规划器更新 · v${plannerNotes[0][0]}</summary><p>${esc0(plannerNotes[0][1])}</p><p>v${plannerNotes[1][0]} · ${esc0(plannerNotes[1][1])}</p></details>${blocks.quick}<section class="card dashboard" data-order="常用入口">${cockpit}</section>
     ${agendaHtml}
     ${blocks.team}
+    <details class="card" data-fold="checks520"><summary>预测对账 · 野闪、孵蛋、地下、NPC</summary><div data-checks520></div></details>
     <details class="card" data-local-summary="pcpNight" data-fold="night" hidden></details>${blocks.goals}
     <div class="card card-group" data-order="待办与树果">${blocks.todo}</div>${window.parent!==window?resetCard():''}
     <details class="card" data-fold="more300"><summary>快捷操作、培养和资讯</summary></details>`;
@@ -8650,7 +8652,7 @@ function patchHome212(main,html){
   }
   // A changed chapter layout, warning, team or other card requires full paint.
   if(expected!==html)return false;
-  if(prev.snap!==next.snap&&[...main.querySelectorAll('[data-fold][open]:not(.card-order)')].some(el=>!el.closest(homeDrawers488)))return false;
+  if(prev.snap!==next.snap&&[...main.querySelectorAll('[data-fold][open]:not(.card-order)')].some(el=>el.dataset.fold!=='checks520'&&!el.closest(homeDrawers488)))return false;
   for(const [el,body,field] of changes){
     if(field==='todo'){
       const node=el.querySelector('[data-fold="todo164"]');
@@ -8731,7 +8733,7 @@ function paintPage503(main,html,sameContext){
     if(fresh===next&&retained)node=retained;
     else if(old&&!taken.has(old)){
       if(old.tagName==='DETAILS'&&fresh.tagName==='DETAILS'&&k&&fresh.dataset.fold!=='daily86')fresh.open=old.open;
-      if(old.isEqualNode(fresh))node=old;
+      if(k==='fold:checks520'||old.isEqualNode(fresh))node=old;
       else if(old.nodeType===1&&fresh.nodeType===1&&old.tagName===fresh.tagName)keepImages503(old,fresh);
     }
     if(old&&!taken.has(old)){
