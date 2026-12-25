@@ -98,7 +98,8 @@ onmessage=async e=>{const m=e.data;if(!m)return;
         if(ready){
           const keep=()=>Object.assign(result,{team:m.current,retained:true,borrowed:null,
             win:result.currentWin??(result.team.every(u=>m.current.includes(String(u)))?result.win:null)});
-          if(m.capture||result.team.every(u=>m.current.includes(String(u))))keep();
+          const hasBorrow=result.team.some(u=>rows.get(String(u))?.borrowed);
+          if(m.capture&&!hasBorrow||result.team.every(u=>m.current.includes(String(u))))keep();
           else{
             const old=PCC.raidReplay91(bid,current,sh);
             const next=PCC.raidReplay91(bid,result.team.map(u=>rows.get(String(u))),sh);

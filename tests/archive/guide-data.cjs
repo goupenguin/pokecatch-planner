@@ -25,6 +25,10 @@ function route(o){
  return o.minutes===60?row(o.a):row(o.a)+' '+o.minutes+' 分 ＋ '+row(o.b)+' '+(60-o.minutes)+' 分';
 }
 const sample=[],rotations=[],raw=[],choices=[];
+const guide=fs.readFileSync(path.join(dir,'AFK-GUIDE.md'),'utf8'),goal=f.target();
+const amount=x=>x.toLocaleString('en-US');
+goal.lines.forEach((l,i)=>assert(guide.includes(line('一二三四五'[i],l,amount(goal.xp[i]),100-l)),'guide rank '+(i+1)));
+assert(guide.includes(line('合计','一至五阶',amount(goal.need),goal.count)));
 for(const {d,h,day,now,rows,type} of phases){
  const o=f.smart163(p,s,now),home=f.home164(s,p,now);
  assert(o&&home?.team);assert.equal(o.teams.size,pool.size);
@@ -39,6 +43,15 @@ for(const {d,h,day,now,rows,type} of phases){
   for(const [title,receipt] of [['未填实收',{}],['假设 10＋10',{spent:1000,big:10,rare:10}],['假设 10＋4',{spent:1000,big:10,rare:4}]]){
    const ref=f.smart163(f.config162(receipt,'smart'),s,now);
    sample.push([hour(h),title,route(ref),ref.score>0?(1/ref.score).toFixed(2):'不估算']);
+   if(receipt.rare===(h===12?10:4)){
+     const limited=f.rank(receipt,f.phaseRows(day,h).filter(r=>[93,95,101,83].includes(r.ch))).list;
+     const four=f.whole165(limited,true,60,0);
+     for(const plan of [four,ref]){
+       const time=plan.minutes===60?'':' '+plan.minutes+' 分＋10 章 '+(60-plan.minutes)+' 分';
+       assert.equal(plan.a.ch,h===12?101:93);assert.equal(plan.b.ch,93);
+       assert(guide.includes('卡洛斯 '+(h===12?18:10)+' 章'+time+'，'+(1/plan.score).toFixed(2)+' 小时/只'));
+     }
+   }
   }
   for(const x of f.rank(p,rows).list.sort((a,b)=>a.ch-b.ch||b.coins-a.coins)){
    const shared=f.phaseRows(day,22).find(y=>y.ch===x.ch).h===f.phaseRows(day,12).find(y=>y.ch===x.ch).h;
@@ -53,8 +66,8 @@ const body=[title,'[返回挂机机制解读](AFK-GUIDE.md) · 数据直接取�
 '## 怎么读',
 '合成队伍有五名乘客，可选车头 '+pool.size+' 种，全部五阶 100 级、异色、可用。六区已连通，地图解锁到卡洛斯第 18 章。参与比较的车头为 '+[...pool.values()].join('、')+'。',
 '按北京时间 2026 年 12 月 16 日起连续 18 天，取每天 12 点和 22 点。只用于复现模型。日期和昼夜边界另见主文。每小时经验单位为万，含五位乘客和地图保留经验糖。币按长期换币均值估算。未扣换图、换人、投币及喂糖时间。约数显示相同不代表原值相同。',
-'## 四图计算器与完整智能方案为什么不同',
-'下表跑完整候选。假设 10＋4 表示每净消耗 1,000 币取得 10 颗特大经验糖和 4 颗神奇糖。五阶从 77 级收尾。小时数是稳定连续刷图的等价资源耗时，不保证一轮就养满。',
+'## 黄线下的地图与练满时间',
+'下表跑完整候选。假设 10＋4 表示每净消耗 1,000 币取得 10 颗特大经验糖和 4 颗神奇糖。一至五阶按黄线补满，共计 '+amount(goal.need)+' 经验和 '+goal.count+' 颗神奇糖。小时数是稳定连续刷图的等价资源耗时，不保证一轮就养满。',
 table(['时段','实收条件','一小时内的选择','小时/只'],sample),
 '## 空闲固定回卡洛斯第 18 章',
 '不填推币实收，按综合平衡挑车头。偏移 0 是 2026 年 12 月 16 日，后续按 18 天循环。每行只在本图比较。替补为当前表内次选，实战中占用、队伍变化和实收会改变排序。',
@@ -68,7 +81,7 @@ table(['属性与时段','综合平衡方案'],choices),
 '## 毒属性样例的全部可比较车头',
 '按地图与时段分组，组内按币量降序。共用表示模型没有拆分昼夜。列出样本规模，避免把短测全胜当成必胜。当前轮仅更新卡洛斯 10、12、18 与合众 18 的毒属性日对照，其他沿用既有数据。',
 table(['地图','时段','车头','经验万/时','币/时','胜/趟','车头倒下'],raw),
-'由 src/guide-data.cjs 在本地生成。执行时不会读取玩家存档、访问网络或操作游戏。更新方法见主文。'].join('\n\n')+'\n';
+'由 tests/archive/guide-data.cjs 在本地生成。执行时不会读取玩家存档、访问网络或操作游戏。更新方法见主文。'].join('\n\n')+'\n';
 // Keep hand-reviewed release notes above the generated tables.
 const link='[返回挂机机制解读]';
 const old=fs.readFileSync(file,'utf8').replace(/\r\n/g,'\n');

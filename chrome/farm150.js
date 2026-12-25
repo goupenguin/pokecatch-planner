@@ -17,15 +17,17 @@ function phaseRows(date,h){
   const d=cycleDay(date);
   return fixed.filter(x=>![30,65,83,93,95].includes(x.ch)||x.h===h).concat(daily.filter(x=>x.day===d&&x.h===h));
 }
-function target(level=77){
-  const lines=[100,96,89,83,+level===80?80:77];
-  // Precomputed using PCC.candyXpTo, all six regions linked. Checked at build time.
-  const xp=[112223541,129673479,121512808,119856357,lines[4]===80?144878879:116212516];
-  return {lines,xp,need:xp.reduce((a,b)=>a+b,0),count:lines.reduce((n,l)=>n+100-l,0)};
+// This report starts after the first promotion. Each rank resets to
+// level 5, and its XP cost uses the guide's fully unlocked multiplier.
+let goal554;
+function target(){
+  if(goal554)return goal554;
+  const lines=Object.freeze(G.PCC.YELLOW.slice(1)),rules={cap:100,mult:G.PCC.REGION_XP.kalos};
+  const xp=Object.freeze(lines.map((l,i)=>G.PCC.candyXpTo({l:5,x:0,r:i+1},l,rules)));
+  return goal554=Object.freeze({lines,xp,need:xp.reduce((a,b)=>a+b,0),count:lines.reduce((n,l)=>n+100-l,0)});
 }
 function rank(p={},rows=maps){
-  const level=+p.level===80?80:77;
-  const goal=target(level),{need,count}=goal;
+  const goal=target(),level=goal.lines[4],{need,count}=goal;
   const numbers=Object.fromEntries(Object.keys(fields).map(k=>[k,Number(p[k]||0)]));
   if(Object.values(numbers).some(v=>!Number.isFinite(v)||v<0||v>1e10))return {err:'请填写非负的实际数量。'};
   const {spent,back,s,m,xl,big,rare,sale}=numbers;
@@ -131,7 +133,7 @@ function chapter162(i){
 const modes162={smart:'自动选图补树果',rare:'神奇糖果优先 · 智能切换',single:'综合练满 · 单图',split:'综合练满 · 分时',kalos:'卡洛斯 · 打败联盟后',xp:'只补经验',coin:'只攒游戏币',history:'沿用历史实测'};
 function config162(data={},mode='single'){
   if(!Object.hasOwn(modes162,mode))mode='single';
-  const p={level:+data?.level===80?80:77,mode,switchSec:loss165(data)};
+  const p={level:target().lines[4],mode,switchSec:loss165(data)};
   for(const k of Object.keys(fields))p[k]=Number(data?.[k]||0);
   if(rank(p,[]).err)return {level:p.level,mode,invalid:true};
   if(data?.invalid)p.invalid=true;
@@ -513,7 +515,7 @@ function form164(root){
   const owner=root.dataset.owner,p=get(owner);
   node.insertAdjacentHTML('beforeend',
     '<label>对照时段 <select data-earn="phase"><option value="0">跟随当前</option><option value="12" '+(+p.phase===12?'selected':'')+'>白天</option><option value="22" '+(+p.phase===22?'selected':'')+'>夜间</option></select></label> '+
-    '<label>五阶喂糖 <select data-earn="level"><option value="77">77 级</option><option value="80" '+(+p.level===80?'selected':'')+'>80 级</option></select></label>'+
+    '<p>黄线 · 五阶 '+target().lines[4]+' 级起用神奇糖果</p>'+
     (current?'<p>暂停冒险并等存档更新。记下起点后只玩推币机，等掉落结算后再回这里结束。期间不要买卖、领奖、喂糖或用其他机器。</p><button type="button" data-record="start">记下起点</button> <button type="button" data-record="finish">结束并套用</button><p data-status role="status">'+(get(owner+'.start').owner?'有待结算的记录。':'')+'</p>':'')+
     '<label>每次切图和换队合计秒数 <input type="number" min="0" max="3600" step="any" data-earn="switchSec" style="width:75px" value="'+loss165(p)+'"></label><p>分时每轮扣两次切换，填 0 暂不扣。下次启动生效。</p>'+
     '<p>手填时，投币包括返币再次投入。卖价不含糖果，S、M 糖均计入可用经验。返币和卖款循环复投，只计算，不操作背包。</p>'+

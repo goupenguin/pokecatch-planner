@@ -4,7 +4,9 @@ const play=require(process.env.PCP_PLAYWRIGHT||'playwright');
 const root=path.resolve(__dirname,'..');
 const file=name=>path.join(root,'chrome',name+'.js');
 const game=fs.readFileSync(file('game'),'utf8');
-const lobby=game.slice(game.indexOf('const row440=strip.querySelector'),game.indexOf('if(manual166?.refresh218?.(strip))'));
+const lobby=game.slice(game.indexOf('function text519('),game.indexOf('function time222('))+
+  game.slice(game.indexOf('const set519='),game.indexOf('if(manual166?.refresh218?.(strip))'));
+assert.ok(lobby.includes('function text519(')&&lobby.includes('const set519='));
 assert.ok(lobby.includes('push425.enter440'));
 (async()=>{
  for(const engine of ['chromium','firefox']){

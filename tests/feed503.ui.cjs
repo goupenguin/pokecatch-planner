@@ -20,7 +20,7 @@ async function probe(page,button,touch,kind){
  }));
  if(kind!=='baseline'){
   assert.equal((await state()).calls,0);
-  assert.equal((await state()).line,kind==='v'?'红线 77 级':'红线 89 级');
+  assert.equal((await state()).line,kind==='v'?'黄线 67 级':'黄线 79 级');
   const rect=await a.boundingBox(),max=await page.locator('.dc-candy-max').boundingBox();
   assert.ok(rect.height>=44&&rect.y+rect.height<=max.y&&rect.x+rect.width<=page.viewportSize().width);
  }
@@ -51,7 +51,7 @@ async function probe(page,button,touch,kind){
   await page.waitForTimeout(850);
   const r=await state();assert.equal(r.action,kind==='v'?'满级':'升阶');
   if(kind==='full'){
-   assert.equal(r.n,14);assert.equal(r.rare,4);
+   assert.equal(r.n,24);assert.equal(r.rare,4);
    await a.tap();await page.waitForSelector('.rk-modal');
    assert.equal(await page.evaluate(()=>real440.Game.getMon(2).rank),3);
   }else assert.ok(await a.isDisabled());
@@ -72,9 +72,9 @@ async function run(kind){
  .replace("read('game440.js')",v===478?"fs.readFileSync(path.join(__dirname,'../dist/public478-app.js'),'utf8')":"read('game453.js')")
  .replace('Gt|Nt','Gt|Nt|qt')
  .replace('E.save(); E.load();',`
- s.candyRare=${!['noRare','big'].includes(kind)};s.items['rare-candy']=15;
+ s.candyRare=${!['noRare','big'].includes(kind)};s.items['rare-candy']=${kind==='reserve'?15:25};
  if('${kind}'==='big'){s.items['exp-candy-big']=2;s.candyBig=true}
- const m=E.getMon(2);m.level=${kind==='v'?99:88};m.rank=${kind==='v'?5:3};
+ const m=E.getMon(2);m.level=${kind==='v'?99:78};m.rank=${kind==='v'?5:3};
  m.xp=E.xpForNext(m.level,m)-${['baseline','hold'].includes(kind)?50000:1500};
  const key=a.Underground.rankOf(m).key;s.under.gems={[key]:4};
  if(${["baseline","hold"].includes(kind)})for(let i=0;i<900;i++)s.mons.push({...E.makeMon(1,60,{shiny:false}),rank:3,uid:i+10});
