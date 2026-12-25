@@ -20,6 +20,7 @@
         "core.js",
         "pichu.js",
         "pension-view.js",
+        "joint-loans.js",
         "outcomes.js",
         "calc.js",
         "giant.js",
