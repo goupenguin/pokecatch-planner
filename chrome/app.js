@@ -6824,12 +6824,13 @@ function penEtaRows(){
     const end=start+ms;
     return `<b data-pen-end="${end}">${esc(cd(Math.max(0,end-now)))}</b><br><small class="sub">${esc(BJ(end))}</small>`;
   };
+  const family=PCP.familyReport528?.(estimates,nm,eta,esc,currentCandy().mode==='yellow'?'黄线':'红线');
   const rows=estimates.map(({mon,line,feedMs,ms,status,note})=>{
     const label=sprImg(mon.i,mon.s)+esc(nm(mon.i))+(mon.s?' ✨':'');
     const feed=mon.l>=100||status||!line?'—':mon.l>=line?'可喂糖':eta(feedMs);
     return `<tr class="pen-slot"><td>${label}<br><small>${mon.l} 级 · ${mon.r} 阶</small></td><td>${feed}${line&&mon.l<100?'<br><small>'+line+' 级</small>':''}</td><td>${status||eta(ms)}</td></tr>${note?`<tr><td colspan="3" style="white-space:normal;text-align:left"><small>${esc(note)}</small></td></tr>`:''}`;
   }).join('');
-  return `<section class="card"><h3>🍬 饲育屋 · 寄养倒计时</h3><table><tr><th>宝可梦</th><th>喂糖</th><th>100 级</th></tr>${rows}</table><p class="sub">喂糖按${currentCandy().mode==='yellow'?'黄线':'红线'}估算，100 级按继续寄养、不额外喂糖估算。普通和 Mega 共享同族经验，满级后退出分摊。图鉴和亲本按实际形态分别判断。</p></section>`;
+  return `<section class="card"><h3>🍬 饲育屋 · 寄养倒计时</h3>${family?.html||''}<table><tr><th>宝可梦</th><th>喂糖</th><th>100 级</th></tr>${rows}</table><p class="sub">喂糖按${currentCandy().mode==='yellow'?'黄线':'红线'}估算，100 级按继续寄养、不额外喂糖估算。普通和 Mega 共享同族经验，满级后退出分摊。图鉴和亲本按实际形态分别判断。</p></section>`;
 
 }
 
@@ -6965,8 +6966,7 @@ function rareGuide(){
   });
   const rare=[...ensureWildRareIndex()].filter(([id,x])=>x.best&&!SNAP.dexShiny?.includes(id))
     .sort((a,b)=>b[1].score-a[1].score).map(([id,x])=>`<p><b>${esc(wildName(id))}</b> · 指数 ${x.score} · 捕获 ${x.capture}/255<br>${esc(x.best.chapter)} · ${esc(x.best.route)} · 最高 ${(x.best.chance*100).toFixed(2)}%</p>`);
-  if(!special.length&&!rare.length&&PCP.pichu.owned(SNAP))return '';
-  return `<details class="card pcp-notes" data-fold="rare-guide"><summary>稀有图鉴 · ${special.length} 个特殊目标</summary>${special.join('')}${PCP.pichu.owned(SNAP)?'':`<p>${sprImg(17201,false,'ag-face')}<b>刺刺耳皮丘</b> · ${esc(PCP.pichu.plan(SNAP,D.wild?.key).headline)}</p><button class="chip" data-t="breed">查看培育屋</button>`}
+  return `<details class="card pcp-notes" data-fold="rare-guide"><summary>稀有图鉴 · ${special.length} 个特殊目标</summary>${special.join('')}${`<p>${sprImg(17201,false,'ag-face')}<b>${esc(PCP.pichu.spikyStatus527(SNAP))}</b> · ${esc(PCP.pichu.plan(SNAP,D.wild?.key).headline)}</p><button class="chip" data-t="breed">查看培育屋</button>`}
     <details data-fold="rare-list"><summary>低概率池中缺的异色 · ${rare.length}</summary>按最稀有遭遇评分，地点列基础池概率最高的路线。${rare.join('')}</details>
     <button class="chip" data-t="wild">查看闪光狙击</button></details>`;
 }
