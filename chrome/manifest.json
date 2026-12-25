@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "4.0.77",
-  "description": "好友全卡合排与换队复核，野闪捕获筛选、普通开图、喂糖升阶和一键补车头",
+  "version": "4.0.78",
+  "description": "刷新遇到 503 时安全重连，修复地下借宠、喂糖和游戏城文字，补充孵蛋提示、野闪建议和首领用时，减少挂机重算",
   "permissions": [
     "alarms",
     "storage",
