@@ -74,7 +74,7 @@ function createHarness() {
     'wildOwnerOk479', 'wildReachable479', 'wildRowForms479', 'wildFormState479', 'wildAnalyzeRows479',
     'wildOwnedRarity479', 'wildRankOwned479', 'wildOwnedBasis479', 'findNextWildGap479', 'wildPeriodEmpty479',
     'wildHighlights', 'wildRow', 'wildRoutes', 'wildResults', 'updateWildResults', 'wildEntryText',
-    'previewFor', 'waitTabs312', 'waitWild311', 'wildPanel'
+    'previewFor', 'waitTabs312', 'waitWild311', 'stopOrdinary506', 'ordinaryPanel506', 'wildPanel'
   ];
   const extracted = fnNames.map(n => extractFn(appSource, n)).join('\n');
 
@@ -112,7 +112,7 @@ function createHarness() {
     let D = { wild: null, species: { regions: {}, sp: {} }, wx: null, evo: null, capture: {} };
     let SNAP = null, MAINHTML = null;
     // Exercise the complete raw encounter list here. Capture filtering is checked separately below.
-    let WCATCH505=false;
+    let WCATCH505=false,ordinary506=null;
     let WMAP = '', WCH = null, WREG = 'all', WFILT = 'miss', WPERIOD = 0;
     let WQUEUE = { v: 1, updatedAt: 0, items: [] }, WLOCK = null, WLOCK_NOTICE = null, WLOCK_MSG = '', WLOCK_TOAST = '', WCHOICES = [];
     let wildMode = 'all', wildEdit = null, guide105 = false, huntByPeriod = true, huntOpen = true, MSCROLL = false;

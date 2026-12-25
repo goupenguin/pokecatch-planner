@@ -495,7 +495,7 @@ function results(p,unlocked,all=true,short=false){
       '<p>糖够先练经验　'+text(pick)+'<br>只缺神奇糖果，优先攒币　'+text(highest)+'</p>'+
       '<p>两边都缺，按一小时平衡分配<br>'+split+'<br>经验与币至少各保留单项最高值的 '+(plan.score*100).toFixed(1)+'%。有样本后按实际短板重排。</p>';
   }
-  if(spent)msg+='<p>每千初始币复投后约有 '+wan(((+p.xl||0)*202500 + (+p.big||0)*810000)*1000/net)+'经验、'+fmt((+p.rare||0)*1000/net)+' 颗神奇糖。'+(spent<1000?'样本不足千币，小差距不宜据此换图。':'')+'</p>';
+  if(spent)msg+='<p>每千初始币复投后约有 '+wan(((+p.s||0)*810 + (+p.m||0)*12150 + (+p.xl||0)*202500 + (+p.big||0)*810000)*1000/net)+'经验、'+fmt((+p.rare||0)*1000/net)+' 颗神奇糖。'+(spent<1000?'样本不足千币，小差距不宜据此换图。':'')+'</p>';
   if(today)msg+='<p>卡洛斯第 18 章 · '+day+' 好友狩猎区轮到 <b>'+types[today.type]+'系</b>。'+(h===12?'白天':'夜间')+'参考 '+today.name+'。第 17 章阵容固定。</p>'+
     (all?'<details><summary>查看 18 属性轮换与车头</summary>'+daily.filter(r=>r.h===h).map(r=>'<p>'+(today===r?'今天 · ':'')+types[r.type]+'系　'+r.name+'<br>战斗 '+wan(r.xp)+' · '+Math.round((r.cash+r.sales)*odds)+' 币/时</p>').join('')+'</details>':'');
   return msg+'<h4>'+(measured?'按单图练满速度':'按经验速度')+' · '+(h===12?'白天':'夜间')+'每小时</h4>'+
