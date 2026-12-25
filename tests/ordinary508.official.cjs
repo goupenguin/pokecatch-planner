@@ -14,11 +14,14 @@ const ROOT = path.resolve(__dirname, '..');
 const readDisk = rel => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 
 function loadOfficial0632() {
-  const appSrc = readDisk('dist/public478-app.js');
+  const name=process.env.PCP_PUBLIC508||'public478-app.js';
+  const hashes={'public478-app.js':'a209244c0ee7265284ae49e44d7bfd1a301a923fc2432ec23890ff89291ccbf5',
+    'public509-app.js':'84d26a2ecc717f1928f64b7470f8b66652a7e8346cae6fb7f8c07fb768cbfe40'};
+  assert.ok(Object.hasOwn(hashes,name));
+  const appSrc=readDisk('dist/'+name);
   assert.equal(
     crypto.createHash('sha256').update(appSrc).digest('hex'),
-    'a209244c0ee7265284ae49e44d7bfd1a301a923fc2432ec23890ff89291ccbf5',
-    'dist/public478-app.js 0.6.32 sha256 mismatch'
+    hashes[name],name+' 0.6.32 sha256 mismatch'
   );
   const sfxCut = appSrc.indexOf(',a.Sfx=new Proxy');
   assert.ok(sfxCut > 0, 'public478-app.js headless cut marker not found');
@@ -47,12 +50,13 @@ function loadOfficial0632() {
   const patched = appSrc.slice(0, sfxCut)
     .replace(
       'function Kn(l){return{mon:l,level:l.level}}',
-      'globalThis.e4={Kn,Ra,ue,wo,$o,H,Q,_,Ie,ee,Ae,Ge,Fa,Ta,Y,z,Re,y,ce,Te,ls,Se,oa,get Me(){return Me}};function Kn(l){return{mon:l,level:l.level}}'
+      'globalThis.e4={Ra,wo:'+(name==='public509-app.js'?'vo':'wo')+',$o,H,ee,Ae,ls};function Kn(l){return{mon:l,level:l.level}}'
     )
     .replace(
-      'function qe(){const Q=t.now()+V;return Be?Math.max(Q,G):Q<G?(V+=G-Q,G):G=Q}',
-      'function qe(){if(globalThis.__SIM_NOW!=null)return globalThis.__SIM_NOW;const Q=t.now()+V;return Be?Math.max(Q,G):Q<G?(V+=G-Q,G):G=Q}'
+      '(){const Q=t.now()+V;return Be?Math.max(Q,G):Q<G?(V+=G-Q,G):G=Q}',
+      '(){if(globalThis.__SIM_NOW!=null)return globalThis.__SIM_NOW;const Q=t.now()+V;return Be?Math.max(Q,G):Q<G?(V+=G-Q,G):G=Q}'
     );
+  assert(patched.includes('globalThis.__SIM_NOW!=null')&&patched.includes('globalThis.e4='),'missing public test hooks');
   vm.runInContext(patched + ';globalThis.__APP=a})();', ctx);
   return {
     APP: win.__APP,
@@ -63,6 +67,7 @@ function loadOfficial0632() {
     setNow(t) {
       win.__SIM_NOW = t;
       win.__APP.Game.setClock(t);
+      assert.equal(win.__APP.Game.time(),t,'sandbox clock');
     }
   };
 }
