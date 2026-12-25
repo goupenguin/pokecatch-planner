@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|VX499|连续领取 化石 异色 召回 晶洞 升档 石板 逐队误差 62 75 76 85|chrome/core.js chrome/compute.js chrome/game.js chrome/save-worker.js|QA-4.0.76.md tests/underground499.official.cjs tests/chain499.test.cjs tests/fossil444.test.cjs tests/rewards444.ui.cjs tests/drops476.test.cjs|
 |VX498|恢复读档 离屏 空转 页签 换号 提醒 读档 跨日 唤醒 13 15 23 63|chrome/game.js|QA-4.0.75.md tests/visible498.test.cjs tests/resume498.test.cjs tests/scheduler492.test.cjs tests/hidden441.test.cjs tests/owner441.ui.cjs tests/power492.test.cjs tests/wake492.test.cjs tests/friends472.ui.cjs tests/wild480.ui.cjs|
 |VX497|推币机 侧洞 落点 纠偏 代币 库存 百分比 胡地 进化石 34 35 69 70 71|chrome/push425.js|QA-4.0.74.md tests/edge497.test.cjs tests/edge491.test.cjs tests/lane475.test.cjs tests/aim427.test.cjs tests/aim474.test.cjs tests/edge491.replay.cjs tests/push474.ui.cjs|
 |VX496|好友 借队 每日团战 首领 招式 禁招 同队 卡带 异色 29 31 89|chrome/calc.js chrome/compute.js chrome/app.js chrome/game.js chrome/bg.js|QA-4.0.73.md tests/skill496.test.cjs tests/skillview496.test.cjs tests/drive496.test.cjs tests/skillcost496.test.cjs tests/moves440.ui.cjs tests/friends472.ui.cjs|
