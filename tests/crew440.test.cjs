@@ -31,11 +31,11 @@ const run=vm.runInNewContext('(async()=>{'+take('const settle214=target.startsWi
     valid:()=>{checks++;return true},sleep:async()=>{waits++}});
   const guard=take('  fillOpenPicker=async(', 'const settle214=target.startsWith');
   const makeCheck=vm.runInNewContext(take('function canBorrow472(', 'let fillOpenPicker=null;')+
-    '(friend472,team)=>{'+guard.slice(guard.indexOf('const byFriend='),guard.indexOf('    try{'))+'return check}',ctx);
+    '(friend472,team,keep=false)=>{'+guard.slice(guard.indexOf('const byFriend='),guard.indexOf('    try{'))+'return check}',ctx);
   ctx.check=makeCheck();
   const uid='f:demo:one',day='2026-12-25';
   ctx.PCP.inputHash=u=>u;ctx.PCP.ugDate=()=>day;
-  const checkLoan=makeCheck({day},[{u:uid,borrowed:true}]);
+  const checkLoan=makeCheck({day,local:new Map()},[{u:uid,borrowed:true}]);
   const read=ctx.arReadSave;
   for(const fl of [{day,used:{[uid]:1}},{day,counts:{demo:3}},{day:'2026-12-24'}]){
     ctx.arReadSave=()=>({...read(),ugLend440:fl});
