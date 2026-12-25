@@ -144,9 +144,33 @@ async function setup(browser,width,kind){
  }
  assert.ok(await page.locator('[data-pcp-batch8]').evaluate(e=>e.scrollWidth<=e.clientWidth+1));
  assert.deepEqual(errors,[]);
+ if(kind==='retain'||kind==='retired'){
+  await q('[data-batch8=cancel]').tap();
+  await page.waitForTimeout(450);
+  if(!await prepare.isVisible())await toggle.tap();
+  await prepare.tap();await send.waitFor({state:'visible',timeout:15500});
+  assert.deepEqual((await state()).selected,before.selected);
+  assert.equal(await page.evaluate(()=>probe535.edits),trace.edits);
+  assert.equal((await state()).count,0);
+  if(kind==='retired'){
+    await page.evaluate(()=>{real440.Cloud.friends.list[0].lend=real440.Cloud.friends.list[0].lend.filter(l=>l.u!=='a')});
+    await send.tap();
+    await page.locator('[data-batch8=cancel]').waitFor({state:'hidden',timeout:6000});
+    const after=await state();
+    assert.deepEqual(after.selected,before.selected);assert.equal(after.count,0);
+    assert.equal(await page.evaluate(()=>times514.length),0);assert.match(after.txt,/借宠.*变化/);
+    assert.deepEqual(errors,[]);await page.close();console.log('PASS withdrawn after reselect');return;
+  }
+ }
  if(kind==='cancel'){
   await q('[data-batch8=cancel]').tap();assert.equal((await state()).count,0);
   assert.deepEqual(errors,[]);await page.close();console.log('PASS',kind);return;
+ }
+ if(kind==='gone'){
+  await page.evaluate(()=>{real440.Cloud.friends.list[0].lend=[]});await send.tap();
+  await page.locator('[data-batch8=cancel]').waitFor({state:'hidden',timeout:6500});
+  assert.equal((await state()).count,0);assert.equal(await page.evaluate(()=>times514.length),0);
+  assert.deepEqual(errors,[]);await page.close();console.log('PASS withdrawn before dispatch');return;
  }
  if(kind==='changed')await page.evaluate(()=>{const f=document.querySelector('[data-ug-from]');f.value=[...f.options].find(o=>!o.selected).value});
  if(kind==='used')await page.evaluate(()=>{
@@ -189,6 +213,6 @@ async function setup(browser,width,kind){
  if(selected)assert.ok(['chromium','firefox'].includes(selected));
  for(const engine of (selected?[selected]:['chromium','firefox'])){
   const browser=await play[engine].launch();
-  try{for(const kind of (process.env.CASE514?process.env.CASE514.split(','):['normal','quota','empty','default','used','cancel','changed','four','slow','failed','stop','withdraw','limit','switch','manual','wild','level']))await setup(browser,kind==='normal'?390:kind==='four'?320:820,kind)}finally{await browser.close()}
+  try{for(const kind of (process.env.CASE514?process.env.CASE514.split(','):['normal','quota','empty','default','used','cancel','changed','four','slow','failed','stop','withdraw','limit','switch','manual','wild','level','retain','retired','gone']))await setup(browser,kind==='normal'?390:kind==='four'?320:820,kind)}finally{await browser.close()}
  }
 })().catch(e=>{console.error(e);process.exitCode=1});

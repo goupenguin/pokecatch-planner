@@ -6,7 +6,8 @@ const groups=[
   ...['chromium','firefox'].map(browser=>[
     'batch514.ui.cjs '+browser,
     ['batch 390 normal','batch 820 quota','batch 820 empty','batch 820 default','used','cancel','changed',
-     'batch 320 four','batch 820 slow','failed','stop','joint quota goes to second bay',
+     'batch 320 four','batch 820 slow','failed','stop','joint quota goes to second bay','batch 820 retain',
+     'withdrawn after reselect','withdrawn before dispatch',
      ...['withdraw','limit','switch','manual','wild','level'].map(k=>'joint guard '+k)].map(x=>'PASS '+x)]),
   ...['chromium','firefox'].flatMap(browser=>['extension','script'].map(form=>[
     'reconnect517.ui.cjs '+browser+' '+form,['PASS '+browser+' '+form+' 503, bounded retry']])),

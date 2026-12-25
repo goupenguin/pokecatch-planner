@@ -7554,7 +7554,7 @@ function undergroundProgress(data){
   async function visitBay535(job,r,source,phase,probe,pick535){
     const target='under:'+r.bay;
     if(typeof batchFriends514!=='function'&&same8(source.s.eventTeams?.[target],r.team))return;
-    note8=(phase==='probe'?'只读比较 ':phase==='apply'?'核对并准备 ':'正在准备 ')+(r.bay+1)+' 号位，尚未出发';show8();
+    note8=(phase==='probe'?'只读比较 ':phase==='verify'?'借宠复核 · ':phase==='apply'?'核对并准备 ':'正在准备 ')+(r.bay+1)+' 号位，尚未出发';show8();
     const slot=bay8(r).querySelector('[data-ug-slot="'+r.bay+'.0"]');
     if(!slot||!fillOpenPicker)throw Error('未找到地下选队入口');
     slot.click();
@@ -7566,11 +7566,13 @@ function undergroundProgress(data){
     const {s:current,roster}=check8(job);
     const pick=typeof batchFriends514==='function'?await batchFriends514(pk,r,job,current,valid,species,read8,phase,probe,pick535):{};
     if(!valid())throw Error('已停止地下配队');
-    if(phase!=='probe'){
+    if(phase!=='probe'&&phase!=='verify'){
       const team=pick.team||r.team.map(u=>roster.byUid.get(String(u))),wanted=team.map(m=>m.u);
       const keep=same8(current.eventTeams?.[target],wanted);
       const msg=keep&&!pick.guest?'':await fillOpenPicker(pk,target,team,valid,team.map(m=>species[m.i]?.n||''),job.owner,null,pick.loan,keep);
-      if(!valid()||pick.guest&&!pick.loan.confirmed||!same8(read8().eventTeams?.[target],wanted))throw Error(ugBlock205||msg||'队员未保存');
+      if(keep&&pick.guest&&pick.loan.unverifiedLoan&&pick.cmp?.retained&&probe?.seen535&&phase==='apply')
+        r.recheck535=true;
+      if(!valid()||pick.guest&&!pick.loan.confirmed&&!r.recheck535||!same8(read8().eventTeams?.[target],wanted))throw Error(ugBlock205||msg||'队员未保存');
       r.note514=pick.note;r.detail514=pick.detail;
       if(pick.guest){
         r.guest=pick.guest;r.team=wanted;r.ids=team.map(m=>m.i);r.stats514=team.map(ugStats514);
@@ -7616,6 +7618,14 @@ function undergroundProgress(data){
           const best=PCP.jointLoans535(probes.map(p=>p.choices),initial.s.ugLend440?.counts);
           if(!best)throw Error('本批借用次数或队员冲突，已保留原队');
           job.joint535={gain:best.gain,borrow:best.borrow,floors:best.floors};
+          for(const [i,r] of job.rows.entries()){
+            const choice=best.picks[i];
+            if(!choice.cmp?.retained)continue;
+            const guest=probes[i].held;
+            if(!guest||!probes.every((p,j)=>i===j||PCP.heldMatch535(p.witness,r.bay,guest)))
+              throw Error((r.bay+1)+' 号借宠缺少其他队的核对，保留原队');
+            probes[i].seen535=true;
+          }
           for(const [i,r] of job.rows.entries())await visitBay535(job,r,check8(job),'apply',probes[i],best.picks[i]);
           delete job.original535;
         }else{
@@ -7647,6 +7657,20 @@ function undergroundProgress(data){
       }
       if(action==='send'||job.runNow224){
         yieldDispatch84();
+        const held=job.rows.length>1?job.rows.filter(r=>r.guest):[];
+        if(held.length){
+          // After preparation a friend can withdraw a now-hidden card.
+          // Recheck all loans in at most two other bays before dispatch.
+          job.checking535=true;
+          const [first,second]=job.rows;
+          for(const bay of [first,second]){
+            const verify=held.filter(r=>r!==bay);
+            if(verify.length)await visitBay535(job,bay,check8(job,true),'verify',verify);
+            if(!held.includes(first))break;
+          }
+          job.checking535=false;
+          check8(job,true);
+        }
         if(!(lease20=autoTake('ug-dispatch',180000)))throw Error('其他操作进行中');
         sending=true;
         for(const r of job.rows){
@@ -10766,19 +10790,26 @@ html:has(#evt-pick.open) :is(#pcp-boss-hud-strip[data-pcp-owner="boss-hud"],[dat
     const hasGuest=current.some(u=>u.startsWith('f:'));
     if(!same(current,snap.eventTeams?.[target]||[]))throw Error('地下队伍尚未同步');
     const context=s=>friendKey507(job.owner,day,'under:batch',PCP.loanContext535(s,job,friendView507(s,anon507)));
-    const makeProbe=(offers,choices)=>({state:context(snap),current,offers,choices});
+    let witness;
+    const makeProbe=(offers,choices)=>({state:context(snap),current,offers,choices,witness});
     const ownOnly=note=>{
       if(hasGuest)throw Error('无法核对当前借宠，保留原队');
       if(phase==='probe')return makeProbe([],PCP.loanOptions535(r,null,null,current,note));
       if(applying&&(pick535.cmp||probe.offers.length||probe.state!==context(snap)||!same(current,probe.current)))throw Error('好友或可用队员变化，请重新配队');
       return {note};
     };
-    if(!tabButton||tabButton.disabled)return ownOnly('未开放好友借位');
+    if(!tabButton||tabButton.disabled){
+      if(phase==='verify')throw Error('无法核对原队借宠，停止派遣');
+      return ownOnly('未开放好友借位');
+    }
     const tab=tabButton.classList.contains('on')?'lend':'pc';
     const cards=()=>{
       if(!valid()||!friendTab472(pk,'lend'))throw Error('好友列表未就绪');
-      try{return friendRows472(pk)}
-      finally{if(valid())friendTab472(pk,tab)}
+      try{
+        if(phase==='verify'||phase==='probe'&&Object.values(job.original535).some(a=>a.some(u=>String(u).startsWith('f:'))))
+          witness=PCP.heldCards535(pk);
+        return friendRows472(pk);
+      }finally{if(valid())friendTab472(pk,tab)}
     };
     const others=job.rows.filter(p=>p!==r),reserved=new Set(others.flatMap(p=>p.team.map(String)));
     const pending=new Map();
@@ -10813,6 +10844,10 @@ html:has(#evt-pick.open) :is(#pcp-boss-hud-strip[data-pcp-owner="boss-hud"],[dat
       const prev=snap;snap=read();
       if(!same(current,snap.eventTeams?.[target]||[])||PCP.ugOwner(snap)!==job.owner||
          PCP.ugRoster(snap).stamp()!==PCP.ugRoster(prev).stamp())throw Error('等待好友时队伍有变化，保留原队');
+    }
+    if(phase==='verify'){
+      if(!probe.every(p=>PCP.heldMatch535(witness,p.bay,p.guest)))throw Error('原队借宠或加成已变化，停止派遣');
+      return {};
     }
     const {offers,local}=inspect(snap,rows);
     const resolvePick=(cmp,live)=>{
@@ -10888,8 +10923,8 @@ html:has(#evt-pick.open) :is(#pcp-boss-hud-strip[data-pcp-owner="boss-hud"],[dat
     if(!memo507.has(key))remember507(key,data);
     if(joint){
       const choices=PCP.loanOptions535(r,data.res,local,current,note);
-      return makeProbe(offers.map(m=>({u:m.u,sig:JSON.stringify(m),
-        from535:PCP.inputHash(local.get(m.u).u.split(':')[1])})),choices);
+      return {...makeProbe(offers.map(m=>({u:m.u,sig:JSON.stringify(m),
+        from535:PCP.inputHash(local.get(m.u).u.split(':')[1])})),choices),held:hasGuest&&[...local.values()].find(m=>m.selected)};
     }
     return cmp?.better?resolvePick(cmp,live):{note};
   };
@@ -11252,7 +11287,7 @@ html:has(#evt-pick.open) :is(#pcp-boss-hud-strip[data-pcp-owner="boss-hud"],[dat
   function frame(){raf=0;const pk=PKEL;if(press416?.pk===pk&&visible(pk))return;if(filling412(pk)&&!pureAFK&&!paused){progress412(pk);return}if(pureAFK||paused){afkNotice(pureAFK&&visible(pk)?pk:null);return}afkNotice(null);if(defer447(pk)&&pk&&pk.isConnected&&pk.classList.contains('open')){clearTimeout(perfT);perfT=setTimeout(kick,Math.max(2000,PERF.until-Date.now()+50));return}if(!visible(pk)){clearMarks();return}if(defer447(pk)){clearTimeout(perfT);perfT=setTimeout(kick,Math.max(50,PERF.until-Date.now()+50));return}if(!lastOpen){lastOpen=true;offerSave('pick',false);DIRTY=true}if(DIRTY){ensure().then(kick);return}
     // The underground batch has already checked the plan and owns this
     // picker. Its own progress line stays visible on the native screen.
-    if(ugPinned8&&!ugPinned8.prepared&&pk.querySelector('#evt-pick-head .ug-leg')&&document.querySelector('#screen-underground.active')){
+    if(ugPinned8&&(!ugPinned8.prepared||ugPinned8.checking535)&&pk.querySelector('#evt-pick-head .ug-leg')&&document.querySelector('#screen-underground.active')){
       if(chip||cur)clearMarks();
       return;
     }

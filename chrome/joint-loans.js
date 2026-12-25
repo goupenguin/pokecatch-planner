@@ -90,5 +90,28 @@ function loanContext535(s,job,view){
   const fl=s.ugLend440;
   return {snap:view,used:fl?.used||{},counts:fl?.counts||{}};
 }
-Object.assign(P,{jointLoans535,loanOptions535,loanContext535});
+// An occupied card is never a candidate. In another open underground bay it
+// can corroborate a saved guest omitted by its own list. A cooldown, any
+// ambiguous label or a missing sprite is not proof of continued availability.
+function heldCards535(pk){
+  const cards=new Map();
+  for(const el of pk.querySelectorAll('#evt-lend:not([hidden]) .evt-lend-grid .pc-cell.evt-lock[data-uid]')){
+    const label=el.querySelector('.lvl.evt-cd')?.textContent.trim(),bay=label?.match(/^[^\d:]*([1-4])[^\d:]*$/)?.[1];
+    const title=el.title||'',level=title.match(/\bLv\.?\s*(\d+)\b/i)?.[1];
+    const img=el.querySelector('.sprbox img[data-id]'),src=img?.getAttribute('src')||'';
+    const head=el.closest('.evt-lend-grid')?.previousElementSibling;
+    const tier=head?.matches('.evt-lend-lv')?head.querySelector('.fg-hb span')?.textContent.trim():'';
+    if(!bay||!level||!title.endsWith(label)||!img||!src||!(/^[0-4]$/.test(tier))||
+       !/^(?:队伍|隊伍|team|équipe)\s*[1-4]$/i.test(label)||el.hidden||el.closest('[hidden],[inert]'))continue;
+    const uid=el.dataset.uid;
+    cards.set(uid,cards.has(uid)?null:{bay:+bay-1,i:+img.dataset.id,l:+level,s:+/\/shiny\//.test(src),
+      r:['','I','II','III','IV','V'].indexOf(el.querySelector('.rk-n')?.textContent.trim()||''),bonus:[0,3,6,10,15][+tier]});
+  }
+  return cards;
+}
+function heldMatch535(cards,bay,m){
+  const row=cards?.get(m.u);
+  return !!row&&row.bay===bay&&row.i===m.i&&row.l===m.l&&row.r===m.r&&row.s===+m.s&&row.bonus===m.bonus;
+}
+Object.assign(P,{jointLoans535,loanOptions535,loanContext535,heldCards535,heldMatch535});
 })(PCP);
