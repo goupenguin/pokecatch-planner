@@ -5027,11 +5027,11 @@ function dexMegaRows(id,save,mega,live,routes,now){
     row.members=drop?.fam||spot?.team||[raid.mega];
     const names=row.members.map(member=>live.fz[member]).filter(Boolean);
     const action=raid?`超级团体战 · ${raid.shiny||PCP.ownCnt(state,key,false)?'固定异色':`首领异色率 ${live.raidShiny*100}%`}，胜利后按首领颜色掉落`:spot?`${names.join('和')}${names.length>1?'必须同时上场':'必须在出战队'}，看见金色问号就走到那里捡。没出现可以去别的图练级，每隔至少 ${live.spotGap} 场，重新生成路线时出现石头的概率为`:`击败野生 ${names.join('／')}${drop.tag?'（Ｘ／Ｙ共享判定）':''}`;
-    const dry=state.dry?.[key],hasOrd=PCP.ownCnt(state,key,false)>0;
-    const chance=sh=>PCP.raidChance(rate,sh?(dry?.s??Math.floor(count*live.raidShiny)):(dry?.n??count),sh,raid?.gem!=null);
+    const hasOrd=PCP.ownCnt(state,key,false)>0,hasSh=PCP.ownCnt(state,key,true)>0;
+    const raidOdds=raid?PCP.chapterOdds441(raid,state,live):null;
     const pct=v=>+(v*100).toFixed(3)+'%';
     const wildDry=drop?PCP.wildGemDry(state,tag,[].concat(drop.gem),count):0;
-    const odds=raid?[!hasOrd&&!raid.shiny?'普通首领 '+pct(chance(false)):'','异色首领 '+pct(chance(true))].filter(Boolean).join(' / '):spot?pct(PCP.spotChance(rate,state.qd?.[key]??(hasOrd||PCP.ownCnt(state,key,true)?0:count))):pct(PCP.wildGemChance(rate,wildDry))+'（下次有效击败）';
+    const odds=raid?(raidOdds?[raidOdds.n?'普通首领 '+pct(raidOdds.n.rate):'',raidOdds.s?'异色首领 '+pct(raidOdds.s.rate):''].filter(Boolean).join(' / '):'团战进度待同步'):spot?pct(PCP.spotChance(rate,state.qd?.[key]??(hasOrd||hasSh?0:count))):pct(PCP.wildGemChance(rate,wildDry))+'（下次有效击败）';
     lines.push(['通关卡洛斯后',condition,action,odds].filter(Boolean).join(' · '));
     if(places.length)lines.push('📍 '+places.join('；'));
     if(raid){
@@ -5055,9 +5055,10 @@ function dexMegaRows(id,save,mega,live,routes,now){
       if(check.left)lines.push('距下次可判定还差 '+check.left+' 场战斗');
       continue;
     }
+    if(raid&&!raidOdds){row.progress+=' · 团战进度待同步';continue}
     if(!roll){row.progress+=' · 缺训练家数据，暂不能预测';continue}
     let hit;
-    if(raid)hit=PCP.predictRaid(roll,key,count,rate,live.raidShiny,state,raid.shiny,raid.gem!=null)?.stone;
+    if(raid)hit=PCP.predictRaid(roll,key,raidOdds.attempts,rate,live.raidShiny,state,raid.shiny,raid.gem!=null)?.stone;
     else{
       const pool=[].concat(drop.gem),owned={g:{},s:{},nd:state.nd};
       for(const gem of pool)for(const color of ['g','s'])owned[color][gem]=PCP.ownCnt(state,gem,color==='s');
@@ -13326,8 +13327,8 @@ const now=Date.now();
     for(const p of LIVE.spots){const [r,nm]=p.at.split(':');if(r!==reg||!nodes.includes(nm))continue;if(own(S,p.gem,false)&&own(S,p.gem,true))continue;
       const q=Math.max(0,Math.floor(+((S.mega||{}).q||{})[p.gem]||0));
       out.push({kind:'spot',tag:p.gem,gems:[p.gem],rate:LIVE.spotRate,when:p.when||null,n:q,pred:null,pred2:null,idx:[nodes.indexOf(nm)],here:nodes[+A.node||0]===nm,team:p.team.map(f=>LIVE.fz[f]).filter(Boolean),place:[(C[2]||{})[nm]].filter(Boolean),label:C[0]})}
-    const activeRaid=A.battle?.megaRaid||A.zone?.mch||null;let raidPred=null;if(R&&LIVE.raids&&activeRaid){for(const rd of LIVE.raids){if(rd.key!==activeRaid)continue;if(own(S,rd.key,false)&&own(S,rd.key,true))continue;const rn=Math.max(0,Math.floor(+((S.mega||{}).r||{})[rd.key]||0));const rate=rd.gem!=null?+rd.gem:(LIVE.raidGem||0.03);
-      const next=PCP.predictRaid(R,rd.key,rn,rate,LIVE.raidShiny||.1,S.mega,rd.shiny,rd.gem!=null)?.stone;
+    const activeRaid=A.battle?.megaRaid||A.zone?.mch||null;let raidPred=null;if(R&&LIVE.raids&&activeRaid){for(const rd of LIVE.raids){if(rd.key!==activeRaid)continue;if(own(S,rd.key,false)&&own(S,rd.key,true))continue;const rn=S.mega?.r?.[rd.key]??0;const rate=rd.gem??LIVE.raidGem??0.03;
+      const next=PCP.predictRaid(R,rd.key,rn,rate,LIVE.raidShiny??.1,S.mega,rd.shiny,rd.gem!=null)?.stone;
       if(next)raidPred={...next,n:rn};
       if(raidPred)break}}
     return {label:C[0],ci:ch,cur,nodeNames:nodes,node:+A.node||0,nodes:nodes.length,list:out,raidPred,mode:A.event?'活动':A.zone?'传说区域':A.tower?'对战塔':A.league?'精英联盟':'',battle:A.battle||null}}
@@ -13499,14 +13500,18 @@ const now=Date.now();
   // 0.4.20：赢 = 掷过捕捉。普通传说/世界首领读 legTries[对手]，异色精英捕捉战（chroma 2）读 elite[区域].cx.tries（存档里的 cxTries）
   function legCnt(S,h){
     const c=(h.mcap?S?.mcTries:S?.cxTries)?.[h.zid],special=h.c2||h.mcap;
-    return {v:Math.max(0,Math.floor(+(special?c?.tries:S?.legTries?.[h.foe])||0)),caught:!!(special&&c?.caught)};
+    const z=S?.adv?.zone,b=S?.adv?.battle;
+    const activeFoe=z||b?.zone!=null?String(b?.enemies?.[0]?.id??z?.foe??z?.id??b?.zone):'';
+    const known=h.mcap?c!=null:h.c2?(c!=null||Boolean(S?.cxTries&&String(z?.id??'')===String(h.zid))):
+      Boolean(S?.legTries&&(Object.hasOwn(S.legTries,h.foe)||!z||activeFoe===String(h.foe)));
+    return {v:Math.max(0,Math.floor(+(special?c?.tries:S?.legTries?.[h.foe])||0)),caught:!!(special&&c?.caught),known};
   }
   function legKey(zid,foe,elite,chroma){return zid+':'+foe+(elite?':e'+elite:'')+(chroma===2?':c2':'')}
   // Count only observed transitions. Game increments battles at start, wins at
   // victory, and cx.tries only when a ball is actually rolled.
   function settle92(S,h,Z,uid){
     const b=S.stats?.battles,w=S.stats?.wins,turn=+(Z.tries||1);
-    const ids=S.road?.length?S.road:S.eventTeams?.['zone:'+h.zid]||S.team;
+    const ids=S.road?.length?S.road:S.eventTeams?.['zone:'+h.zid]?.length?S.eventTeams['zone:'+h.zid]:S.team;
     const team=Array.isArray(ids)&&ids.length?JSON.stringify([S.trainer?.id,S.trainer?.since,ids.map(String)]):null;
     const prev=h.pending92;
     if(prev&&prev.uid!==uid){
@@ -13541,7 +13546,7 @@ const now=Date.now();
     if(!S||!S.adv)return;const A=S.adv,Z=A.zone&&typeof A.zone==='object'?A.zone:null,bt=A.battle&&typeof A.battle==='object'?A.battle:null;
     const now=Date.now();
     syncLeg201(S);
-    for(const key of Object.keys(LEG)){const h=LEG[key];if(!h||h.foe==null)continue;const c=legCnt(S,h),v=c.v;
+    for(const key of Object.keys(LEG)){const h=LEG[key];if(!h||h.foe==null)continue;const c=legCnt(S,h);if(!c.known)continue;const v=c.v;
       if(h.prev==null){h.prev=v;h.base=v;h.rolls=h.rolls||0;h.wasCaught=c.caught;continue}
       if(v>h.prev){h.rolls=(h.rolls||0)+(v-h.prev);h.prev=v;h.changed=now}
       else if(v<h.prev){if(v===0&&!h.c2&&!h.mcap){h.rolls=(h.rolls||0)+1;h.caught=(h.caught||0)+1;h.base=0}h.prev=v;h.changed=now}
@@ -13557,7 +13562,7 @@ const now=Date.now();
     }
     const info=encounter201(S);if(!info)return;
     const {zid,foe,chroma,key}=info;
-    let h=LEG[key];if(!h){h=LEG[key]={foe,zid,c2:chroma===2,mcap:info.mcap,attempts:0,rolls:0,cyc:[]};const c=legCnt(S,h);h.prev=c.v;h.base=c.v;h.wasCaught=c.caught}
+    let h=LEG[key];if(!h){h=LEG[key]={foe,zid,c2:chroma===2,mcap:info.mcap,attempts:0,rolls:0,cyc:[]};const c=legCnt(S,h);if(c.known){h.prev=c.v;h.base=c.v;h.wasCaught=c.caught}}
     const inBattle=!!(bt&&bt.zone!=null&&String(bt.zone)===zid);
     const uid=inBattle?String(info.enemy?.uid??(Number.isFinite(S.stats?.battles)?'b'+S.stats.battles:'')):'';
     settle92(S,h,Z,uid);
@@ -13618,7 +13623,9 @@ const now=Date.now();
     const a=S.adv,b=a.battle,z=a.zone,key=b?.megaRaid||z?.mch;
     const tick=Number.isSafeInteger(S.lastTick)&&S.lastTick>0?S.lastTick:0;
     if(key){
-      if(z?.mch&&b&&(z.mch!==b.megaRaid||rule&&b.enemies?.[0]?.id!=null&&+b.enemies[0].id!==rule.mega))return {stale:true};
+      if(z?.mch&&b&&z.mch!==b.megaRaid)return {stale:true};
+      if(b&&rule&&b.enemies?.[0]?.id!=null&&+b.enemies[0].id!==rule.mega)return {stale:true};
+      if(rule?.shiny&&PCP.ownCnt(S.mega,rule.key,true)>0)return {stale:true};
       const slot=Math.floor(now/3600000);
       if(tick&&Math.floor(tick/3600000)!==slot||rule&&(rule.key!==key||!PCP.raidHour445(key,now)))return {stale:true};
       if(!tick||!rule)return {stale:true,pending:true};
@@ -14351,6 +14358,7 @@ const now=Date.now();
   function chapterLine441(info,raid,S,b,rules,rule){
     const odds=PCP.chapterOdds441(rule,S.mega,rules);
     if(!odds){info.push('团战进度待同步');return}
+    if(rule.shiny&&!odds.s){info.push('异色石已有');return}
     const enemy=b?.megaRaid===raid?b.enemies?.[0]:null;
     const weather={rain:'下雨',storm:'雷暴',blizzard:'暴风雪',gale:'狂风',snow:'下雪'}[rule.when];
     if(weather)info.push(weather);
