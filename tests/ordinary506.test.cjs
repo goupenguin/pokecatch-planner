@@ -9,7 +9,7 @@ function seed(n=32000,opts={}){
 }
 const snap=o=>P.slim(seed(32000,o)),book={items:[]},plan=(s,opts,q=book)=>P.ordinaryPlan506(s,W,SP,wx,cap,q,{now,...opts});
 const run=(s,q,opt={})=>P.wildLockQueueReconcile(q,s,W,SP,{now,capture:cap,...opt});
-test('ordinary: never match a shiny, failed roll, conversion or locked route',()=>{
+test('ordinary: reject shinies and conversions without applying the shiny-only throw stream',()=>{
  const s=snap(),R=P.mkRoll(W.key,9,'test-506');
  const result=plan(s,{mode:'new'}),seen=new Set();
  assert(result.rows.length>3,result.why);
@@ -17,8 +17,7 @@ test('ordinary: never match a shiny, failed roll, conversion or locked route',()
    assert(!seen.has(r.formId));seen.add(r.formId);
    const ch=W.ch.find(c=>c.i===r.ci),rt=ch.routes[r.part-1];assert.equal(rt.nm,r.nm);
    assert(R('wild',r.at,0)>=W.shinyRate);
-   const cr=cap[r.formId]||cap[SP.sp[r.formId]?.b];
-   assert(P.huntCatch(R,r.formId,r.at,1,cr[1]?5:cr[0]));
+   assert.equal(r.odds,P.wildChance505(s,r.formId,r.time,cap,SP));
    assert.equal(r.normal506,'new');assert(r.requireCatch505);
    assert(r.at-s.wildN+1===r.left&&r.left>=5);
  }
@@ -119,5 +118,5 @@ test('ordinary: active manual hunts, shiny reservations, events and owner take p
  assert.equal(run(s,q,{guide,drift:{id:22}}).rec.status,'drift_pause');
  assert.equal(run(s,q,{guide,capture:null}).rec.action,'none');
  assert.equal(run({...s,capture505:{...s.capture505,on:false}},q,{guide:{state:'continue'}}).rec.status,'drift_pause');
- assert.equal(run({...s,dexCaught:[id]},q,{guide}).settled[0].rec.outcome,'registered');
+ assert.equal(run({...s,dexCaught:[id],dexNormal:[id]},q,{guide}).settled[0].rec.outcome,'registered');
 });

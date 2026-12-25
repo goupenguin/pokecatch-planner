@@ -89,7 +89,8 @@ g.sandbox(st,()=>{
         const m={id,level:25,shiny},paid=!g.isDup(m,null)&&!g.overRoom(m,null);
         const expected=!paid?'candy':!appWin.e4.$o(m)?'target':'throw';
         const outcome=shot(id,17,5,'kanto',shiny);
-        const got=outcome.why==='hit'||outcome.why==='escape'?'throw':outcome.why;
+        if(!shiny&&paid&&expected==='throw'){assert.equal(outcome.why,'random');assert.equal(outcome.shakes,null)}
+        const got=['hit','escape','random'].includes(outcome.why)?'throw':outcome.why;
         assert.equal(got,expected,JSON.stringify({id,amount,all,shiny,target,expected,got}));
         count++;
       }

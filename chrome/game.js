@@ -671,8 +671,8 @@ function saveResult(m){
       m={...m,snapshot:{...m.snapshot,...lockBase.fields}};
       if(nightStats){nightStats.reused++;if(m.identical)nightStats.identical=(nightStats.identical||0)+1}
     }else if(m.snapshot?.lockOnly){
-      const {mons,dexCaught,dexLost,dexHere}=m.snapshot;
-      lockBase={id:m.id,fields:{mons,dexCaught,dexLost,dexHere}};
+      const {mons,dexCaught,dexLost,dexHere,dexNormal}=m.snapshot;
+      lockBase={id:m.id,fields:{mons,dexCaught,dexLost,dexHere,dexNormal}};
     }else lockBase=null;
     if(nightStats&&m.snapshot?.lockOnly)nightStats.saves++;
     if(nightStats&&m.quiet110)nightStats.quietSaves=(nightStats.quietSaves||0)+1;
@@ -2777,7 +2777,7 @@ async function wildTakeover(lock,ch,kind,guide){
 }
 // 0.4.24（POK-17）+ 0.4.26 修复：从 saveSnapshot 读取 dexHere/roam/linkSide/buffs（原 0.4.25 误读 saveObject.dex 恒为空）
 function wildLockSpeciesAt(lock,ch,t){try{const S=saveSnapshot,raw=saveObject;const seed=(S&&S.seed)||(raw&&raw.trainer);if(!seed||!wildData||!PCP.wildBuffCtx)return null;const routes=ch.routes||[];const rt=(Number.isInteger(lock.part)&&lock.part>=1&&routes[lock.part-1]&&routes[lock.part-1].nm===lock.nm)?routes[lock.part-1]:routes.find(r=>r.nm===lock.nm);if(!rt)return null;
-  const R=PCP.mkRoll(wildData.key,seed.since,seed.id);const ph=PCP.wildPhaseAt(t);
+  const R=PCP.mkRoll(wildData.key,seed.since,seed.id);const ph=PCP.wildPhaseAt(t,S?.story?.unlocked);
   const wx=PCP.wildSky(ch.i,rt.nm,rt.indoor,t,S?.roam||raw?.roam,window.__pcpWX);
   if(PCP.setWildMeta)PCP.setWildMeta(wildData,S?.wildGifts||raw?.adv?.gifts);
   const dexHere=(S&&S.dexHere)||{};const buffs=(S&&S.buffs)||(raw&&raw.buffs)||{};const linkSide=(S&&S.linkSide)||(raw&&raw.link&&raw.link.side)||null;
@@ -2836,7 +2836,7 @@ function snipeRows(s,res,now){
     if(!item||item.at==null||item.seed&&item.seed!==s.seed.since+':'+s.seed.id)return;
     const at=+item.at,id=+(item.formId||item.id);
     if(!Number.isInteger(at)||at<0||!Number.isInteger(id)||id<=0)return;
-    const actual=item.normal506?PCP.ordinaryRecord506(s,at):held?held.get(at):s.mons?.find(m=>m?.s&&!m.o&&!m.ot&&m.wk===at);
+    const actual=item.normal506?PCP.ordinaryRecord506(s,at,item):held?held.get(at):s.mons?.find(m=>m?.s&&!m.o&&!m.ot&&m.wk===at);
     const caught=actual&&+actual.i===id;
     const steps=typeof lockTrail!=='undefined'&&lockTrail?.key===PCP.ugOwner(s)+'|'+item.uid+'|'+item.at?lockTrail.steps.slice():[];
     const observed=s.rst?.battleWk===at&&!!s.rst.battleShiny===!item.normal506&&!s.rst.why&&s.rst.wildBattle!==false&&(!s.rst.battleKind||s.rst.battleKind==='wild')?s.rst:null;
