@@ -53,7 +53,10 @@ function casinoStyle438(el){
  [data-game425=push] [data-sky426]{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 }
 [data-game425=push] [data-mega474]{display:grid;grid-template-columns:max-content minmax(26px,1fr) max-content;align-items:center;gap:6px;color:#d8dffd;font:600 12px/20px system-ui;font-variant-numeric:tabular-nums}
-[data-mega474] progress{width:100%;height:7px;display:block;border:0;background:#0d1326;border-radius:7px;overflow:hidden;accent-color:#62dbbe}
+[data-steps497]{display:flex;gap:3px;min-width:0}
+[data-steps497] [data-other497]{order:1}
+[data-steps497][data-first=true] [data-other497]{order:-1}
+[data-mega474] progress{min-width:0;flex:1;width:100%;height:8px;display:block;border:0;background:#0d1326;border-radius:7px;overflow:hidden;accent-color:#62dbbe}
 [data-mega474] progress::-webkit-progress-bar{background:#0d1326}
 [data-mega474] progress::-webkit-progress-value{background:#62dbbe;border-radius:7px}
 [data-mega474] progress::-moz-progress-bar{background:#62dbbe;border-radius:7px}
@@ -150,8 +153,8 @@ PCP.pushShop438=pushShop438;
 // >=211, outside every item's 42 px support. See lane475 for the full sweep.
 const pegCounts474=[1,8,28,56,70,56,28,8,1];
 let exits475,kernel475,scores475;
-function lane474(items){
-  if(!items.length)return null;
+function lane474(items,n=items.length){
+  if(!n)return null;
   if(!kernel475){
     exits475=new Float64Array(67);kernel475=new Float64Array(68);scores475=new Float64Array(67);
     for(let k=0;k<9;k++){
@@ -163,15 +166,30 @@ function lane474(items){
       }
     }
   }
-  const scores=scores475;
-  scores.set(exits475);
-  for(const {aim,weight} of items){
+  let low=169,high=103,total=0;
+  for(let j=0;j<n;j++){
+    const {aim,weight}=items[j];
     if(!(aim>=103&&aim<=169&&weight>0&&Number.isFinite(weight)))return null;
-    const lo=Math.floor(aim),d=lo-103,f=aim-lo,a=weight*(1-f),b=weight*f;
-    for(let i=0;i<67;i++)scores[i]+=a*kernel475[Math.abs(i-d)]+b*kernel475[Math.abs(i-d-1)];
+    low=Math.min(low,aim);high=Math.max(high,aim);total+=weight;
+  }
+  // On the live board all item centres lie in [114,158]. At either
+  // outer integer bound, every item is at most 44 units away. The first
+  // two steps out lose >=31/21 per unit of weight. The exit score can
+  // gain at most 56. With total weight >=40 even one step cannot win,
+  // and >=24 excludes two. Retain the full search for other callers.
+  let from=0,to=66;
+  if(low>=114&&high<=158&&total>=24&&total<=1e9){
+    const pad=total>=40?0:1;
+    from=Math.floor(low)-103-pad;to=Math.ceil(high)-103+pad;
+  }
+  const scores=scores475;
+  for(let j=0;j<n;j++){
+    const {aim,weight}=items[j],lo=Math.floor(aim),d=lo-103,f=aim-lo,a=weight*(1-f),b=weight*f;
+    const prior=j?scores:exits475;
+    for(let i=from;i<=to;i++)scores[i]=prior[i]+(a*kernel475[Math.abs(i-d)]+b*kernel475[Math.abs(i-d-1)]);
   }
   let target=136,best=-Infinity;
-  for(let i=0;i<67;i++){
+  for(let i=from;i<=to;i++){
     const x=103+i,v=scores[i];
     if(v>best+1e-7||Math.abs(v-best)<=1e-7&&Math.abs(x-136)<Math.abs(target-136)){
       best=v;target=x;
@@ -179,55 +197,64 @@ function lane474(items){
   }
   return target;
 }
-PCP.lane474=lane474;
+PCP.lane474=items=>lane474(items);
+const rare497=/^it:gem:[^.]+\.[23]$|^it:rare-candy/;
+function unique497(items,id){
+  let n=0;
+  for(let i=0;i<items.length;i++)if(items[i][2]===id&&++n>1)return false;
+  return true;
+}
+// Scratch space contains only numeric scores. Never return a reference to
+// it or retain a board, a prize or a trainer between calls.
+const lanes497=[];
 function pushAim474(push,previous){
   const board=push?.board474;
   if(!board||!Array.isArray(board.items)||!Number.isFinite(board.t))return null;
-  const dt=board.t-previous?.t;
-  const candidates=[];
-  let winner=null,best=-Infinity;
-  const unique=id=>{let n=0;for(const q of board.items)if(q[2]===id&&++n>1)return false;return true};
-  for(const [x,y,id,z] of board.items){
-    if(!(x>=0&&x<=272&&y>=0&&y<=254&&z>=0&&z<=3)||typeof id!=='string'||id==='it:mega:alakazite')continue;
-    const left=x<136,axis=left?64:208;
-    const green=x>=24&&x<104||x>=168&&x<248;
+  const items=board.items,dt=board.t-previous?.t;
+  const prior=dt>0&&dt<=5.5&&previous.unique?previous:null;
+  let n=0,lead=-1,best=-Infinity,priorOnce;
+  let id,x,y,drift,green,left;
+  for(let i=0;i<items.length;i++){
+    const q=items[i],px=q[0],py=q[1],tag=q[2],z=q[3];
+    if(!(px>=0&&px<=272&&py>=0&&py<=254&&z>=0&&z<=3)||typeof tag!=='string'||tag==='it:mega:alakazite')continue;
+    const onLeft=px<136,axis=onLeft?64:208;
+    const open=px>=24&&px<104||px>=168&&px<248;
     // Once past the fences there is no useful lateral correction.
-    if(y>=204&&!green)continue;
-    const rare=/^it:gem:[^.]+\.[23]$|^it:rare-candy/.test(id);
-    const value=(rare?95:0)+y*.55+(green?42:0)-Math.abs(x-axis)*.42-z*3;
-    let drift=0;
-    if(dt>0&&dt<=5.5&&previous.id===id&&Math.abs(x-previous.x)<=40&&
-       Math.abs(y-previous.y)<=55&&previous.unique&&unique(id))
-      drift=x-previous.x;
-    const offset=Math.max(-16,Math.min(16,(x-axis)*.36+drift*.65));
-    // Keep away from the side holes. Push on the outside of a displaced
-    // item, using the centre post to split the stream on the upper deck.
-    const raw=x+(y<204?offset:0);
-    const aim=Math.max(104,Math.min(168,136+(raw-136)*.14));
-    const row={id,x,y,aim,drift,green,left,t:board.t,unique:false,weight:Math.max(12,36+value)};
-    candidates.push(row);
-    if(value>best){winner=row;best=value}
+    if(py>=204&&!open)continue;
+    const value=(rare497.test(tag)?95:0)+py*.55+(open?42:0)-Math.abs(px-axis)*.42-z*3;
+    let dx=0;
+    if(prior&&prior.id===tag&&Math.abs(px-prior.x)<=40&&Math.abs(py-prior.y)<=55&&
+       (priorOnce??=unique497(items,tag)))dx=px-prior.x;
+    const offset=Math.max(-16,Math.min(16,(px-axis)*.36+dx*.65));
+    const raw=px+(py<204?offset:0);
+    const row=lanes497[n]??={aim:0,weight:0};
+    row.aim=Math.max(104,Math.min(168,136+(raw-136)*.14));
+    row.weight=Math.max(12,36+value);
+    if(value>best){
+      lead=n;best=value;id=tag;x=px;y=py;drift=dx;green=open;left=onLeft;
+    }
+    n++;
   }
-  if(winner){
-    // Give the leading reachable item precedence over less valuable stacks.
-    winner.weight*=2;
-    winner.unique=unique(winner.id);
-    // On the upper deck a leading prize by a side hole benefits from
-    // more outside pressure in paired replays. Re-evaluate each new board.
-    const edge=Math.min(winner.x,272-winner.x);
-    if(winner.y<151&&edge<87){
-      const d=winner.left?1:-1;
-      const drift=Math.max(0,-winner.drift*d);
-      const step=87-edge+Math.min(drift,10)*2;
-      winner.target=Math.round(136-d*Math.min(32,14+step*.27));
-      winner.edge491=true;
-    }else winner.target=lane474(candidates);
-  }
+  if(lead<0)return null;
+  const row=lanes497[lead];
+  row.weight*=2;
+  const {aim,weight}=row;
+  const unique=prior?.id===id&&priorOnce!=null?priorOnce:unique497(items,id);
+  const winner={id,x,y,aim,drift,green,left,t:board.t,unique,weight};
+  // On the upper deck the outside stream reduces losses to the side holes.
+  // Keep the ordinary pressure search on the lower deck and near the centre.
+  const edge=Math.min(x,272-x);
+  if(y<151&&edge<87){
+    const d=left?1:-1;
+    const step=87-edge+Math.min(Math.max(0,-drift*d),10)*2;
+    winner.target=Math.round(136-d*Math.min(80,56+step*.60));
+    winner.edge491=true;
+  }else winner.target=lane474(lanes497,n);
   return winner;
 }
 PCP.pushAim474=pushAim474;
 function aimText475(point){
-  const lane=point.target<136?'中左':point.target>136?'中右':'中线';
+  const lane=point.target<104?'左路':point.target>=168?'右路':point.target<136?'中左':point.target>136?'中右':'中线';
   return (point.left?'左':'右')+'侧道具 · 投'+lane+(point.edge491?' · 侧边纠偏':Math.abs(point.drift)>=1?' · 纠偏':'');
 }
 function sameBoard475(a,b){
@@ -257,7 +284,13 @@ function forecast426(container,memory){
   toggle.title='投币策略和奖励';
   const tracker=document.createElement('div');
   tracker.dataset.mega474='';tracker.hidden=true;
-  tracker.innerHTML='<span>胡地 <span data-normal474>普通</span> · <span data-shiny474>异色</span></span><progress max="3300" value="0" aria-label="下一颗胡地进化石"></progress><span data-left474></span>';
+  // The shared counter advances only the next stone. The other segment is
+  // pending or collected, never a second independently advancing gauge.
+  tracker.setAttribute('role','button');tracker.tabIndex=0;
+  tracker.innerHTML='<span>胡地 <span data-normal474>普通</span> · <span data-shiny474>异色</span></span>'+
+    '<span data-steps497><progress max="3300" value="0" aria-label="下一颗胡地进化石"></progress>'+
+    '<progress data-other497 max="1" value="0" aria-label="第二颗待解锁"></progress></span><span data-left474></span>';
+  const steps=tracker.querySelector('[data-steps497]'),other=tracker.querySelector('[data-other497]');
   const meter=tracker.querySelector('progress'),normalTag=tracker.querySelector('[data-normal474]'),
     shinyTag=tracker.querySelector('[data-shiny474]'),leftTag=tracker.querySelector('[data-left474]');
   line.append(summary,toggle);container.replaceChildren(line,tracker,strategy,details);
@@ -294,11 +327,18 @@ function forecast426(container,memory){
       for(const [tag,got,name] of [[normalTag,normal,'普通'],[shinyTag,shiny,'异色']]){
         set(tag,name+(got?'✓':'○'));display425(tag.dataset,'ready',String(got));
       }
+      const first=normal||shiny;
+      if(steps.dataset.first!==String(first)){
+        steps.dataset.first=String(first);
+        display425(other,'value',Number(first));
+        other.setAttribute('aria-label',first?'第一颗已收':'第二颗待解锁');
+        meter.setAttribute('aria-label',first?'第二颗胡地进化石':'第一颗胡地进化石');
+      }
       display425(meter,'value',progress);set(leftTag,status);
       const note='胡地进化石 · 已收 '+(+normal + +shiny)+'/2 · '+(ready||done?status:'有效投币 '+progress+'/3300，'+status);
-      tracker.title=note;meter.setAttribute('aria-valuetext',note);
+      tracker.title=note;tracker.setAttribute('aria-label',note+'，查看策略和奖励');meter.setAttribute('aria-valuetext',note);
     }
-    const key=JSON.stringify([snap.seed?.since,snap.seed?.id,snap.linkSide,!!snap.lockOnly,snap.travelTo,snap.story?.unlocked,k]);
+    const key=JSON.stringify([owner474,!!snap.lockOnly,snap.travelTo,snap.story?.unlocked,k]);
     if(key!==stamp){
       rows=PCP.prizePreview221({...snap,casino:{push:{k}}},'push');
       stamp=key;
@@ -306,7 +346,10 @@ function forecast426(container,memory){
     const name=rows[0]?.name;
     set(summary,ready?(p.hasMega?'胡地进化石在台上 · 请手动瞄准':'胡地进化石'+status+' · 已暂停'):
       '再投 '+remaining+' 枚 · '+(name?pos[k%4]+'落下'+name:'普通空投'));
-    if(toggle.getAttribute('aria-expanded')!==String(open))toggle.setAttribute('aria-expanded',String(open));
+    if(toggle.getAttribute('aria-expanded')!==String(open)){
+      toggle.setAttribute('aria-expanded',String(open));
+      tracker.setAttribute('aria-expanded',String(open));
+    }
     set(toggle,open?'收起':'策略');
     if(!open)return;
     const point=performance.now()-boardAt<=8500?target:null;
@@ -347,6 +390,9 @@ function forecast426(container,memory){
   }
   toggle.onclick=e=>{e.stopPropagation();open=!open;render()};
   summary.onclick=tracker.onclick=()=>toggle.click();
+  tracker.onkeydown=e=>{
+    if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();if(!e.repeat)toggle.click()}
+  };
   return {
     toggle,aim,render,
     target474(){return performance.now()-boardAt<=8500?target:null},
