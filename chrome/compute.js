@@ -11,7 +11,7 @@ function reusableRoute176(snap,roster,sh,ver,fixed=false){
   // Full ordered input for dispatch, including per-bay eligibility and
   // reserved fighters. A fixed schedule also depends on remaining time.
   if(typeof structuredClone!=='function')return dispatchDay(snap,roster,sh,fixed);
-  const {money,readAt,lastTick,battles,wildN,pace,wildPace,stonePace108,_sig,_calcSig,...state}=snap;
+  const {money,readAt,savedAt435,lastTick,battles,wildN,pace,wildPace,stonePace108,casino,capture505,tradeDeadlines214,_sig,_calcSig,...state}=snap;
   const key=JSON.stringify([ver,J.MOBILE,C().compat,roster.stamp(),fixed,state]);
   const now=Date.now();
   const fresh=!fixed||route176&&now>=route176.at&&now-route176.at<30000&&
@@ -1566,7 +1566,7 @@ let frame211,day211,memoChars211=0;
 function dayKey211(snap,job,ver,roster){
   if(job.k!=='ugday'||job.fixed252||job.routeOnly||job.warm||
      !roster.current||typeof structuredClone!=='function'||cancelFn?.()||expired)return;
-  const {money,readAt,lastTick,battles,wildN,pace,wildPace,stonePace108,_sig,_calcSig,...state}=snap;
+  const {money,readAt,savedAt435,lastTick,battles,wildN,pace,wildPace,stonePace108,casino,capture505,tradeDeadlines214,_sig,_calcSig,...state}=snap;
   return JSON.stringify([ver,job,J.MOBILE,C().compat,roster.stamp(),state]);
 }
 function remember211(slot,key,r){

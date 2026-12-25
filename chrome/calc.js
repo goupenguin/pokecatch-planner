@@ -2205,7 +2205,7 @@ C.roster91=snap=>{
     (snap.mons||[]).map(m=>[m.u,m.i,m.l,m.r,!!m.s,G.PCP.battleTaste403(m.taste),m.b||null,m.c,m.o]) ])));
   return keys91.get(snap);
 };
-C.BOSS_MODEL=7;
+C.BOSS_MODEL=8;
 C.bossMatches=(tag,snap,result)=>{
   const stage=C.bossStage(tag,snap);
   if(stage!==null&&result?.bossStage!==stage)return false;
@@ -2585,19 +2585,19 @@ function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false)
     let hits=mv.mhN;if(mv.mhKind===2){let u=rand();hits=2;for(let j=0;j<4;j++){u-=ENG_MH_ODDS[j];if(u<=0)break;hits=j+3}}
     let tot=0,rem=tHp;for(let h=0;h<hits&&rem>0;h++){const b=mv.mhKind===3?mv.base[h]:mv.base;let d=Math.floor(b*(rand()<1/24?1.5:1)*(0.85+rand()*0.15));if(d<1)d=1;if(sc!==1){d=Math.round(d*sc);if(d<1)d=1}tot+=d;rem-=d}return tot};
 
-  let wins=prefix?prefix.wins:0,dealtSum=prefix?prefix.dealtSum:0,ran=prefix?prefix.ran:0,totalTurns=prefix?prefix.totalTurns:0;
+  let wins=prefix?prefix.wins:0,dealtSum=prefix?prefix.dealtSum:0,ran=prefix?prefix.ran:0,totalTurns=prefix?prefix.totalTurns:0,winSteps=prefix?.winSteps||0;
   function checkpoint440(slot){
     if(!parts){
       if(raidPrefix440.size>=BOSS_MEMO_MAX)raidPrefix440.delete(raidPrefix440.keys().next().value);
       raidPrefix440.set(raidKey,parts=new Map());
     }
-    parts.set(slot,{ran,wins,dealtSum,totalTurns,cursor,checks:checks.slice(0,(ran>>4)+1)});
+    parts.set(slot,{ran,wins,dealtSum,totalTurns,winSteps,cursor,checks:checks.slice(0,(ran>>4)+1)});
   }
   for(let run=ran;run<N;run++){
     if(C.tick&&(run&63)===63)C.tick();
     let bHp=bMaxHp,bSt=0,bSlp=0,bLost=0,bBit=0,bCap=0,bCnf=0,bLockCd=0,bRage=0,bPity=0,bSR=0;
     let aliveN=K,listed=K;for(let i=0;i<K;i++){aliveIdx[i]=i;aHp[i]=allies[i].maxHp;aSt[i]=0;aSlp[i]=0;aBit[i]=0;aCnf[i]=0;aPity[i]=0;aSR[i]=0}
-    let turn=0,calm=0,won=0;
+    let turn=0,calm=0,won=0,steps=0;
     while(bHp>0&&aliveN>0){
       turn++;
       let qLen=0;
@@ -2617,6 +2617,9 @@ function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false)
       }
       for(let qi=0;qi<qLen&&bHp>0&&aliveN>0;qi++){
         const act=qAct[qi];
+        // One Adventure.step per live queue entry (including status skips).
+        // Dead entries recurse immediately. Rage/counter is part of the same action.
+        if(act===K||aHp[act]>0)steps++;
         if(act<K){
           if(aHp[act]<=0)continue;
           const al=allies[act];let skip=false;
@@ -2708,7 +2711,7 @@ function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false)
       }
     }
     ran++;totalTurns+=turn;
-    if(won){wins++;dealtSum+=1}
+    if(won){wins++;winSteps+=steps;dealtSum+=1}
     else dealtSum+=(bMaxHp-bHp)/bMaxHp;
     if(checks&&(ran&15)===0)checks[ran>>4]=wins;
     if(raidKey&&(ran===64||ran===160||ran===320))checkpoint440(ran);
@@ -2721,10 +2724,10 @@ function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false)
   // A completed estimate must use all requested (capped) trials. Candidate
   // pruning above may return cut:true, but never caches a partial estimate.
   const result={win:wins/ran,dealt:dealtSum/ran,samples:ran,
-    trial:{wins,n:ran,meanTurns:totalTurns/ran,...(cfg.z?.mc?{turns:totalTurns/ran,weather:cfg.weather,
+    trial:{wins,n:ran,...(wins?{meanWinSteps:winSteps/wins}:{}),meanTurns:totalTurns/ran,...(cfg.z?.mc?{turns:totalTurns/ran,weather:cfg.weather,
       moves:allies.map(a=>{const m=a.aBest[0];return {id:a.id,key:m.key,type:m.type,eff:m.eff}})}:{}),aura:cfg.aura??(cfg.z&&!cfg.isElite?C.auraOf(team):cfg.dailyAura??1),hp:cfg.bMaxHp}};
   if(damage)result.damage=Array.from(damage,(d,i)=>d+(prefix?.damage?.[i]||0));
-  if(checks&&N<ENG_MAX_N)screening.set(result,{ran,wins,dealtSum,totalTurns,cursor,checks,damage:result.damage});
+  if(checks&&N<ENG_MAX_N)screening.set(result,{ran,wins,dealtSum,totalTurns,winSteps,cursor,checks,damage:result.damage});
   engWinMemo.set(mk,result);if(engWinMemo.size>BOSS_MEMO_MAX)engWinMemo.delete(engWinMemo.keys().next().value);
   return {...result}}
 
@@ -2760,6 +2763,20 @@ C.bossWin=(bid,team,sh,n,opt,floorWin,zc,sure)=>{const id=+bid;
   if(D.bloc||D.moves)return {invalid:true,reason:'missing-combat-data'};
   const bi=C.bossIdx(id);if(bi<0)return {win:0,dealt:0};
   return C.bossSim(unitsOf(team,bi,sh),n)};
+// Public Adventure: ACTION_MS=2800, SPEED_PACE[4]=2.5. Visible animations,
+ // entry and wall-clock delays vary. Report a normalized estimate only.
+C.bossTime514=(res,speed=1)=>{
+  const t=res?.trial;
+  if(!t||res.cut||res.invalid||!(t.wins>0)||!Number.isFinite(t.meanWinSteps)||t.meanWinSteps<=0)return null;
+  return t.meanWinSteps*2800/(speed===4?2.5:1);
+};
+C.bossFaster514=(next,old,n=ENG_MAX_N)=>{
+  const full=r=>r?.win===1&&r.trial?.n===n&&r.trial.wins===n&&C.bossTime514(r)!=null;
+  return n>0&&full(next)&&full(old)&&next.trial.meanWinSteps<old.trial.meanWinSteps;
+};
+// Worker passes both complete raidReplay91 results, never just streams.
+C.bossUpgrade514=(next,old)=>C.bossFaster514(next,old,2*ENG_MAX_N)||
+  (next.win-old.win>=.02&&next.streams.length===2&&next.streams.every((v,i)=>v>old.streams[i]));
 // Anonymous, request-local comparison. Caller sets tiers and shiny context as for bossPlan.
 C.friends472=(bid,own,offers,sh,rule,base)=>{
   const id=+bid,bi=C.bossIdx(id);
@@ -2775,7 +2792,7 @@ C.friends472=(bid,own,offers,sh,rule,base)=>{
   const run=(t,n,trialSeed)=>C.bossWin(id,t,sh,n,{trialSeed});
   const n=512,seed=47201,initial=run(start,n,seed);
   if(initial.invalid||!Number.isFinite(initial.win))return null;
-  const result={team:start.map(m=>m.u),win:initial.win,baseWin:initial.win,borrowed:null,n,seed,screened:0,eligible:0,checked:0};
+  const result={team:start.map(m=>m.u),win:initial.win,baseWin:initial.win,trial:initial.trial,baseTrial:initial.trial,borrowed:null,n,seed,screened:0,eligible:0,checked:0};
   if(!offers?.length)return result;
   const score=m=>{
     const x=engUnitOf(m,id,bi,sh);
@@ -2805,7 +2822,7 @@ C.friends472=(bid,own,offers,sh,rule,base)=>{
     if(keys.has(k))return;
     keys.add(k);
     const q=run(t,48,47202);
-    if(!q.invalid)trials.push({t,guest,win:q.win,dealt:q.dealt});
+    if(!q.invalid)trials.push({t,guest,win:q.win,dealt:q.dealt,trial:q.trial});
   }
   guests.sort((a,b)=>b.v-a.v);
   for(let k=0;k<guests.length;k++){
@@ -2829,11 +2846,11 @@ C.friends472=(bid,own,offers,sh,rule,base)=>{
     if(trials.length!==before)result.checked+=count;
   }
   result.screened=trials.length;
-  if(start.length===6&&initial.win===1)return result;
-  for(const {t,guest} of trials.sort((a,b)=>b.win-a.win||b.dealt-a.dealt).slice(0,3)){
+  // Full wins still compete on completion time.
+  for(const {t,guest} of trials.sort((a,b)=>b.win-a.win||tempoRank514(a,b)||b.dealt-a.dealt).slice(0,3)){
     const q=run(t,n,seed);
-    if(!q.invalid&&(result.team.length<6||q.win>result.win)){
-      result.team=t.map(m=>m.u);result.win=q.win;result.borrowed=guest.u;
+    if(!q.invalid&&(result.team.length<6||q.win>result.win||C.bossFaster514(q,result,n))){
+      result.team=t.map(m=>m.u);result.win=q.win;result.trial=q.trial;result.borrowed=guest.u;
     }
   }
   return result;
@@ -3079,12 +3096,15 @@ C.raidReplay91=(bid,team,sh)=>{
   const [a,b]=runs,wins=a.trial.wins+b.trial.wins,n=2*ENG_MAX_N;
   return {win:wins/n,dealt:(a.dealt+b.dealt)/2,samples:n,streams:runs.map(r=>r.win),
     ...(a.damage&&b.damage?{damage:a.damage.map((d,i)=>(d+b.damage[i])/(n*a.trial.hp))}:{}),
-    trial:{...a.trial,wins,n,meanTurns:(a.trial.meanTurns+b.trial.meanTurns)/2}};
+    trial:{...a.trial,wins,n,meanWinSteps:wins?((a.trial.meanWinSteps||0)*a.trial.wins+
+      (b.trial.meanWinSteps||0)*b.trial.wins)/wins:null,meanTurns:(a.trial.meanTurns+b.trial.meanTurns)/2}};
 };
 // All six previews and the actual picker use the same legal pool, ordered
 // search and independent final trials. Never carry a winner from one tier
 // to another without testing it at the target tier.
-const raidRank440=(a,b)=>b.win-a.win||b.dealt-a.dealt||a.trial.meanTurns-b.trial.meanTurns;
+const tempoRank514=(a,b)=>a.win===1&&b.win===1&&a.trial?.n===b.trial?.n&&
+  C.bossTime514(a)!=null&&C.bossTime514(b)!=null?a.trial.meanWinSteps-b.trial.meanWinSteps:0;
+const raidRank440=(a,b)=>b.win-a.win||(a.win===1?tempoRank514(a,b):b.dealt-a.dealt||a.trial.meanTurns-b.trial.meanTurns);
 function raidOrder440(a,b){
   return a.i-b.i||Number(!!a.s)-Number(!!b.s)||(String(a.u)<String(b.u)?-1:String(a.u)>String(b.u)?1:0);
 }
@@ -3267,9 +3287,10 @@ C.legendRaid=(bid,mons,sh,initial,baseline)=>{
 C.raidTempo=(bid,mons,sh,rule,initial,initialResult)=>{
   const id=+bid;
   const fallback={team:initial,result:initialResult};
-  if(!LZT[id]?.mc||!initialResult?.trial?.turns||initialResult.trial.n!==ENG_MAX_N||initial.length!==6)return fallback;
+  const perfect=C.bossTime514(initialResult)!=null&&initialResult.win===1;
+  if((!perfect&&(!LZT[id]?.mc||!initialResult?.trial?.turns))||initialResult.trial.n!==ENG_MAX_N||!initial.length||C.late())return fallback;
   const bi=C.bossIdx(id),base=i=>D.species.sp[i]?.b||+i;
-  const type=LZT[id].w==='storm'?'electric':null;
+  const type=LZT[id]?.w==='storm'?'electric':null;
   const scores=[],weather=[];
   for(const m of mons){
     if(base(m.i)===base(id)||!D.bloc.sp[m.i])continue;
@@ -3281,12 +3302,14 @@ C.raidTempo=(bid,mons,sh,rule,initial,initialResult)=>{
   seen.add(key(initial));
   const candidates=[];
   function screen(t){
-    if(t.length!==6||!C.teamLegal(t,rule)||seen.has(key(t))||new Set(t.map(m=>m.u)).size!==6)return;
+    if(C.late()||t.length!==initial.length||!C.teamLegal(t,rule)||seen.has(key(t))||new Set(t.map(m=>m.u)).size!==t.length)return;
     seen.add(key(t));
     const test=C.bossWin(id,t,sh,96);
-    if(test.win>=.98&&test.trial?.turns)candidates.push({team:t,turns:test.trial.turns,win:test.win});
+    if(perfect){
+      if(test.win===1&&C.bossTime514(test)!=null)candidates.push({team:t,turns:test.trial.meanWinSteps,win:test.win});
+    }else if(test.win>=.98&&test.trial?.turns)candidates.push({team:t,turns:test.trial.turns,win:test.win});
   }
-  if(weather.length>=6)screen(C.bossTeam(id,weather,sh,6,[],rule).team.map(x=>x.m));
+  if(initial.length===6&&weather.length>=6)screen(C.bossTeam(id,weather,sh,6,[],rule).team.map(x=>x.m));
   const bench=new Set();
   for(const {m} of scores.sort((a,b)=>b.v-a.v)){
     if(initial.some(x=>x.u===m.u)||bench.has(m.i))continue;
@@ -3298,9 +3321,10 @@ C.raidTempo=(bid,mons,sh,rule,initial,initialResult)=>{
   }
   let best=fallback;
   for(const item of candidates.sort((a,b)=>b.win-a.win||a.turns-b.turns).slice(0,3)){
+    if(C.late())break;
     const r=C.bossWin(id,item.team,sh,ENG_MAX_N,null,best.result.win,999);
     if(r.cut||!r.trial||r.trial.n!==ENG_MAX_N)continue;
-    if(r.win>best.result.win||r.win===best.result.win&&r.trial.turns<best.result.trial.turns-.02)best={team:item.team,result:r};
+    if(r.win>best.result.win||(perfect?C.bossFaster514(r,best.result):r.win===best.result.win&&r.trial.turns<best.result.trial.turns-.02))best={team:item.team,result:r};
   }
   return best;
 };
@@ -3320,7 +3344,11 @@ C.bossPlan=(bid,mons,sh,size=6,rule={},g0=null)=>{const id=+bid,bi=C.bossIdx(id)
     const r=C.bossWin(id,t2,sh,HILL_N,null,best.win,2);if(r.win>best.win+1e-9||(r.win===best.win&&r.dealt>best.dealt+0.005)){team=t2;best=r;imp=true}}}
   let fin=C.bossWin(id,team,sh,SIMN,null,null,null,true);
   // 爬山用的模拟次数少，最后用满次数和起点队伍比一下，不让它越爬越差
-  if(team.some((m,i)=>m!==team0[i])){const f0=C.bossWin(id,team0,sh,SIMN,null,fin.win);if(!f0.cut&&(f0.win>fin.win+1e-9||(f0.win===fin.win&&f0.dealt>fin.dealt))){team=team0;fin=f0}}
+  if(team.some((m,i)=>m!==team0[i])){const f0=C.bossWin(id,team0,sh,SIMN,null,fin.win);if(!f0.cut&&(f0.win>fin.win+1e-9||(f0.win===fin.win&&(C.bossFaster514(f0,fin)||f0.dealt>fin.dealt)))){team=team0;fin=f0}}
+  if(fin.win===1&&useEng&&!LZT[id]?.mg){
+    const pick=C.raidTempo(id,mons,sh,rule,team,fin);
+    team=pick.team;fin=pick.result;
+  }
   return {team,win:fin.win,dealt:fin.dealt,trial:fin.trial,cand}};
 // 想更稳先升谁：每一项都重新模拟，只列胜率（没胜率就看打掉的血）真的变高的
 C.bossUpgrades=(bid,plan,all,sh,rule={})=>{const team=plan.team;const base=plan.win,baseD=plan.dealt;const out=[];

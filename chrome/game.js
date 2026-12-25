@@ -741,19 +741,25 @@ function sendSave(job){
     }).catch(failed);
   }catch(_){failed()}
 }
+function hudNeedsLv516(){
+  if(economy110||pureAFK)return false;
+  const b=document.querySelector('[data-pcp=minbar]');
+  return !!(b&&!b.classList.contains('mini')&&!b.hasAttribute('data-disabled408')&&
+    b.dataset.compact!=='1'&&b.dataset.story!=='1'&&b.dataset.mode!=='small');
+}
 function offerSave(why,force,raw=rawSave()){
   if(paused||!raw)return false;
   if(!force&&failedRaw200===raw&&why!=='手动摇老虎机'){
     const left=retryAt200-Date.now();if(left>0&&left<=30000)return false;
   }
-  // A quiet snapshot lacks team estimates. Opening the full panel must
-  // upgrade it even when the game has not changed a single byte.
+  // A quiet snapshot lacks team estimates. Opening the full panel or team
+  // view must upgrade it even when the game has not changed a single byte.
+  const rewards174=!!document.querySelector('#screen-underground.active');
+  const quiet110=!panelActive&&!document.querySelector('#screen-team.active')&&!hudNeedsLv516();
   if(!force&&raw===saveRaw){
-    if(why!=='panel'||pureAFK||!(saveBusy?(savePending||saveCurrent)?.quiet110:quietTeam34))return false;
+    if(pureAFK||quiet110||!(saveBusy?(savePending||saveCurrent)?.quiet110:quietTeam34))return false;
     force=true;
   }
-  const rewards174=!!document.querySelector('#screen-underground.active');
-  const quiet110=economy110&&!panelActive&&!document.querySelector('#screen-team.active');
   if(force&&saveBusy&&raw===saveRaw&&why!=='resync'){
     const last=savePending||saveCurrent;
     if(last&&last.id===saveSequence&&last.raw===raw&&last.lockOnly===pureAFK&&
@@ -1052,9 +1058,17 @@ function makeClock212(host,now,version){
 }
 const automation212=makeClock212(window,()=>performance.now(),()=>saveSequence+'|'+AUTO.serial);
 let watchTimer=0,watchPeriod=0;
+function watchBusy516(){
+  return !!(panelActive||AUTO.who||roamJob222||window.__pcpWildLockOn?.()||
+    window.__pcpAutoResetState?.()?.on||window.__pcpStoneTravel105?.()||
+    window.__pcpFlow108?.waiting?.()||window.__pcpScheduled110?.()||
+    document.querySelector('#screen-casino.active,#evt-pick.open'));
+}
 function syncWatch(){
   if(dead())tabOwner.leave();
-  const period=dead()||paused||document.hidden?0:pureAFK&&!window.__pcpWildLockOn?.()?5000:1000;
+  const lite=document.documentElement.hasAttribute('data-pcp-quiet');
+  const period=dead()||paused||document.hidden?0:pureAFK&&!window.__pcpWildLockOn?.()?5000:
+    lite&&!pureAFK&&!watchBusy516()?2500:1000;
   if(period===watchPeriod)return;
   automation212.stop(watchTimer);
   watchPeriod=period;watchTimer=period?automation212.start('watch',period,watchTick):0;
@@ -1062,16 +1076,23 @@ function syncWatch(){
 // Visuals and speculative work can yield. Never skip the encounter clock,
 // an explicit comparison, a queued action, or a team or receipt check.
 const smooth74=(()=>{
-  let mode='auto',until=0,timeout=0,po=null,prev=0;
-  const history=[],root=document.documentElement;
+  let mode='auto',until=0,timeout=0,po=null,prev=0,sweepTimer=0;
+  const history=[],root=document.documentElement,pausedAnims=new WeakSet();
   const mobile=/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)||navigator.maxTouchPoints>1;
   const limited=()=>mode==='lite'||mode==='safe'||mode==='auto'&&(mobile||until>Date.now());
   try{const saved=localStorage.getItem('pcp-render74');if(['lite','full','safe'].includes(saved))mode=saved}catch{}
   const style=document.createElement('style');
   style.id='pcp-render74';document.getElementById(style.id)?.remove();
   style.textContent=`
-    html[data-pcp-lite] :is(#screen-trade,#screen-team,#screen-pension,#evt-pick,#screen-raid,#screen-adventure) :is(.sprbox img,.tglow,.shiny-ico,.shiny-glint,.pc-cell img,.art,.sprite){
+    html[data-pcp-lite] body::before,
+    html[data-pcp-lite] .screen:not(.active),
+    html[data-pcp-lite] .screen:not(.active) *{animation:none!important;transition:none!important}
+    html[data-pcp-lite] :is(.season-fx,canvas.weather-fx,.ev-fx,.ot-bn-fx,.ng-fx){display:none!important;visibility:hidden!important}
+    html[data-pcp-lite] *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+    html[data-pcp-lite] :is(#screen-trade,#screen-team,#screen-pension,#evt-pick,#screen-raid,#screen-adventure,#screen-casino,#screen-underground,#screen-map,#screen-dex,#screen-market,#screen-friends,#screen-tower,#modal-root) :is(.sprbox img,.tglow,.shiny-ico,.shiny-glint,.pc-cell img,.art,.sprite,.tuft,.cb-aura,.ev-card,.ev-mon img,.ev-pin,.ev-pin-mon img,.pen-walker img,.pen-walker .shadow,.pen-egg .egg-ic>img,.wrap>img,.tl-node.spot,.lk-sky,.oc-trophy,.oc-tr-mon img,.oc-pn img,.wb-arc,.wb-arc .glo,.wb-mon img,.wb-tr img,.wb-big,.wb-mini img,.bb-boss,.ug-lava,.ug-scene .wrap,.ug-fire i,.ug-flame,.ug-vgeo img,.gd-mons img,.cs-logo span,.cs-lamp,.tb-online .dot,.statbars .bar>i.rk,.new,.pc-evo){
       animation:none!important;transition:none!important;filter:none!important;box-shadow:none!important}
+    html[data-pcp-lite] :is(#screen-trade,#screen-team,#screen-pension,#evt-pick,#screen-raid,#screen-adventure,#screen-casino,#screen-underground,#screen-map,#screen-dex,#screen-market,#screen-friends,#screen-tower) :is(*::before,*::after){
+      animation:none!important}
     html[data-pcp-lite] :is(#pc-grid,#evt-pc) .pc-cell{content-visibility:auto;contain-intrinsic-block-size:auto 96px}
     html[data-pcp-lite] [data-pcp=minbar]{backdrop-filter:none!important;box-shadow:none!important}
     html[data-pcp-quiet] [data-pcp=minbar]{backdrop-filter:none!important}
@@ -1080,20 +1101,43 @@ const smooth74=(()=>{
     html[data-pcp-lite] [data-pcp=clock]::before{content:"⚡ ";color:#72edca}
   `;
   (document.head||root).append(style);
+  function syncAnimations(active){
+    if(typeof document.getAnimations!=='function')return;
+    try{
+      for(const anim of document.getAnimations()){
+        const inf=anim.effect?.getTiming?.().iterations===Infinity;
+        if(!inf)continue;
+        if(active){
+          if(anim.playState==='running'){anim.pause();pausedAnims.add(anim)}
+        }else if(pausedAnims.has(anim)){
+          pausedAnims.delete(anim);
+          if(anim.playState==='paused')anim.play();
+        }
+      }
+    }catch(_){}
+  }
+  function sweep(){
+    if(dead()||!root.hasAttribute('data-pcp-lite')||paused)return;
+    window.clearTimeout(sweepTimer);
+    sweepTimer=window.setTimeout(()=>{sweepTimer=0;if(!dead()&&root.hasAttribute('data-pcp-lite')&&!paused)syncAnimations(true)},40);
+  }
   function apply(){
     window.clearTimeout(timeout);
     if(dead())return;
     root.toggleAttribute('data-pcp-safe',mode==='safe'&&!paused);
     root.toggleAttribute('data-pcp-quiet',limited()&&!paused);
-    const active=mode==='safe'||mode==='lite'||mode==='auto'&&until>Date.now();
+    const active=limited();
     root.toggleAttribute('data-pcp-lite',active&&!paused);
-    if(active&&mode==='auto')timeout=window.setTimeout(apply,Math.max(100,until-Date.now()+50));
+    syncAnimations(active&&!paused);
+    if(active&&!paused)sweep();
+    if(active&&mode==='auto'&&!mobile&&until>Date.now())timeout=window.setTimeout(apply,Math.max(100,until-Date.now()+50));
+    syncWatch();
   }
   function record(ms){
     if(dead()||document.hidden||paused||pureAFK||ms<100)return;
     const now=Date.now(),screen=document.querySelector('[id^="screen-"].active')?.id||'';
     history.push({at:now,ms:Math.round(ms),screen});if(history.length>24)history.shift();
-    if(mode==='auto'&&(ms>=350||history.filter(x=>x.at>=now-10000).length>=3)){
+    if(mode==='auto'&&!mobile&&(ms>=350||history.filter(x=>x.at>=now-10000).length>=3)){
       until=now+90000;apply();
     }
   }
@@ -1105,12 +1149,24 @@ const smooth74=(()=>{
       });po.observe({entryTypes:['longtask']});
     }
   }catch{po=null}
+  document.addEventListener('animationstart',e=>{
+    if(dead()||paused||!root.hasAttribute('data-pcp-lite'))return;
+    try{
+      for(const anim of e.target.getAnimations?.({subtree:true})||[]){
+        if(anim.playState==='running'&&anim.effect?.getTiming?.().iterations===Infinity){
+          anim.pause();pausedAnims.add(anim);
+        }
+      }
+    }catch(_){}
+  },true);
+  document.addEventListener('click',()=>{if(!dead()&&!paused&&root.hasAttribute('data-pcp-lite'))sweep()},true);
   const reset=()=>{prev=0;apply()};
   onVis(reset,{pre:true});
   window.addEventListener('pcp-pause',reset);
   apply();
   return {
     limited,
+    sweep,
     noPrecompute:()=>mode==='safe',
     tick(){
       if(po)return;
@@ -1132,6 +1188,10 @@ const smooth74=(()=>{
     }
   };
 })();
+onWin('pcp-panel-change',syncWatch);
+onWin('pcp-mode8',syncWatch);
+onWin('pcp-hud-view',()=>{if(quietTeam34&&hudNeedsLv516()&&saveApplied===saveSequence&&!saveBusy)offerSave('hud-lv',true)});
+onWin('pcp-save-ready',()=>{if(smooth74.limited())smooth74.sweep()});
 let ugRead205=null,undergroundFree204=null,ugBlock205='';
 function wildDomGuard207(rst){
   if(rst?.battleShiny)return true;
@@ -1367,7 +1427,7 @@ function publishSnapshot(force=false){
   }
   if(!force)field123.sample(s,file,Date.now(),!paused&&!document.hidden&&navigator.onLine!==false&&!tabOwner.blocked);
   logXp(s);logGain(s);
-  const quiet=!force&&economy110&&!panelActive&&saveReason==='auto'&&!publishPending;
+  const quiet=!force&&!panelActive&&saveReason==='auto'&&!publishPending;
   if(panelGate123(s,saveCalcSig,program,Date.now(),quiet)){
     if(nightStats)nightStats.batched=(nightStats.batched||0)+1;
     return;
@@ -6395,7 +6455,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
   {const warnHit=e=>{let h=e.target;try{if(e.clientX!=null){const p=document.elementFromPoint(e.clientX,e.clientY);if(p&&p.closest&&p.closest('[data-pcp=warnx],[data-pcp=wlcancel],[data-pcp=wlnotice-x]'))h=p}}catch(_){}return h&&h.closest&&h.closest('[data-pcp=warnx],[data-pcp=wlcancel],[data-pcp=wlnotice-x]')};
    for(const ev of ['pointerdown','pointerup','mousedown','touchstart'])document.addEventListener(ev,e=>{if(warnHit(e)){e.stopPropagation();window.__pcpResettingUntil=Math.max(window.__pcpResettingUntil||0,Date.now()+1500)}},true);
    document.addEventListener('click',e=>{const b=warnHit(e);if(!b)return;e.stopPropagation();e.preventDefault();const kind=b.getAttribute('data-pcp');try{if(kind==='wlcancel')window.__pcpWildLockCancel&&window.__pcpWildLockCancel();else if(kind==='wlnotice-x')window.__pcpWildLockNoticeDismiss&&window.__pcpWildLockNoticeDismiss();else window.__pcpWarnX(b.getAttribute('data-t'))}catch(_){}},true)}
-  hudInterval(()=>{if(pcpDead()||document.hidden)return;refresh().catch(()=>{})},30000);
+  hudInterval(()=>{if(pcpDead()||document.hidden||line.hasAttribute('data-disabled408')||window.__pcpIsOpen?.())return;refresh().catch(()=>{})},60000);
   function refreshLoop(){if(pcpDead()||paused||document.hidden)return;const w=window.__pcpLoopWarning&&window.__pcpLoopWarning();const sig=w?w.txt:'';if(sig!==loopSig){loopSig=sig;refresh().catch(()=>{})}}
   onWin('pcp-interrupt200',()=>{
     if(!saveSnapshot||paused){body.querySelector('.pcp-daily')?.remove();body._last=null;HSIG='';HIN={}}
@@ -6499,6 +6559,7 @@ function watchScreen(id,refresh,anchor){
       if(active)layout.observe(screen,{childList:true,subtree:anchor!=='nav'});
     }
     const was=engaged;engaged=active;
+    if(active!==was){if(typeof smooth74!=='undefined'&&smooth74.limited())smooth74.sweep();if(typeof syncWatch==='function')syncWatch()}
     if(reason==='init'||active||was)refresh();
   }
   const entry={anchor:!!anchor,bind,stop,syncAfk};
@@ -10791,8 +10852,9 @@ html:has(#evt-pick.open) :is(#pcp-boss-hud-strip[data-pcp-owner="boss-hud"],[dat
           }
           if(!cached&&(!ug||cmp?.better)&&!data.res?.partial)remember507(key,data);
           const q=cmp?.win??cmp?.estimate;
+          const sec514=!ug&&q>=.9995&&PCC.bossTime514?PCC.bossTime514(cmp,4):null;
           const rate=ug&&cmp?.better?' · '+ugGain514(cmp,PCP.ugGoal(snap)):
-            Number.isFinite(q)?' · 估胜 '+(q*100).toFixed(1)+'%':'';
+            Number.isFinite(q)?' · 估胜 '+(q*100).toFixed(1)+'%'+(sec514!=null?' · 4×约 '+(sec514/1000).toFixed(1)+'秒':''):'';
           if(team.length===slots.length&&team.every((m,i)=>String(m.u)===slots[i])){
             const result=await fillOpenPicker(pk,target,team,valid,null,owner,null,a,true);
             if(a.unverifiedLoan){
@@ -13471,7 +13533,7 @@ const now=Date.now();
   watchScreen('screen-map',bindMap);
   onWin('pcp-afk',bindMap);
   onWin('pcp-save-ready',queueMap);
-  window.__pcpRouteReady=()=>{arSig='';arPaint();queueMap()};let arSig='';let arSlow=0;function refreshReset(){if(dead()||paused||document.hidden)return;if((pureAFK||Date.now()<PERF.until)&&(++arSlow%3))return;if(!AR.on){const targets=tgts();const s=JSON.stringify([PCP.ugOwner(saveSnapshot),parsedSave()?.adv?.chapter,parsedSave()?.team,parsedSave()?.mega?.qb,AR.look304?parsedSave()?.stats?.battles:null])+'|'+targets.map(t=>t.v+t.t).join('|')+AR.why+JSON.stringify(QCACHE)+Math.floor(Date.now()/60000);if(s!==arSig){arSig=s;arPaint(targets)}}}
+  window.__pcpRouteReady=()=>{arSig='';arPaint();queueMap()};let arSig='';let arSlow=0;function refreshReset(){if(dead()||paused||document.hidden)return;if(!AR.on){const bar=ar.closest?.('[data-pcp=minbar]');if(!bar||bar.classList.contains('mini')||bar.hasAttribute('data-disabled408')||window.__pcpIsOpen?.())return}if((pureAFK||Date.now()<PERF.until)&&(++arSlow%3))return;if(!AR.on){const targets=tgts();const s=JSON.stringify([PCP.ugOwner(saveSnapshot),parsedSave()?.adv?.chapter,parsedSave()?.team,parsedSave()?.mega?.qb,AR.look304?parsedSave()?.stats?.battles:null])+'|'+targets.map(t=>t.v+t.t).join('|')+AR.why+JSON.stringify(QCACHE)+Math.floor(Date.now()/60000);if(s!==arSig){arSig=s;arPaint(targets)}}}
   onWin('pcp-roam226',()=>arPaint());
   window.addEventListener('pcp-save-ready',refreshReset);
   hudInterval(refreshReset,60000);
@@ -14748,9 +14810,11 @@ const now=Date.now();
     }catch(_){FSIG='';window.__pcpFarm=[]}
     window.__pcpBarRefresh?.();
   };
-  let RAW0=null,RAWL=null,F=null,FSIG='',WSIG='',READYRAW=null;window.addEventListener('pcp-save-ready',()=>{/* 性能线：每分钟一次的定时重读（why=auto）如果存档原文没变，就不当成存档变化，RAW0/RAWL 保留，后面的 tick 只在跨分钟时走轻量重排，不再每分钟整套重算超级石/传说统计 */const raw=saveRaw;if(!(saveReason==='auto'&&raw===READYRAW)){RAW0=null;RAWL=null}READYRAW=raw;try{tick()}catch(_){}});
+  let RAW0=null,RAWL=null,F=null,FSIG='',WSIG='',READYRAW=null,farmDep516='';window.addEventListener('pcp-save-ready',()=>{/* 性能线：存档原文没变，或仅变了不影响石头/野生/等级的数值，就不清空缓存重算整套农田/悬浮条 */const raw=saveRaw;const S=parsedSave();const dep=JSON.stringify([saveCalcSig,S?.adv?.chapter,S?.adv?.node,S?.mega?.n,S?.mega?.q,S?.mega?.qb,saveWild?.n0,saveWild?.next?.at,saveLv?.list?.length,window.__pcpStoneTarget?.()?.key]);if(!(saveReason==='auto'&&(raw===READYRAW||dep===farmDep516&&F))){RAW0=null;RAWL=null}READYRAW=raw;farmDep516=dep;try{tick()}catch(_){}});
   function tick(lite){if(paused||pureAFK)return;
-    if(economy110&&!panelActive&&!document.querySelector('#screen-team.active'))lite=true;if(!LIVE){loadLive();return}if(!WILD){loadWild();return}if(saveApplied!==saveSequence)return;const raw=saveRaw;
+    const bar516=document.querySelector('[data-pcp=minbar]');
+    const hudHidden516=!bar516||bar516.classList.contains('mini')||bar516.hasAttribute('data-disabled408')||!!window.__pcpIsOpen?.();
+    if((economy110&&!panelActive&&!document.querySelector('#screen-team.active'))||(hudHidden516&&!window.__pcpAutoResetState?.()?.on&&!window.__pcpStoneTarget?.()))lite=true;if(!LIVE){loadLive();return}if(!WILD){loadWild();return}if(saveApplied!==saveSequence)return;const raw=saveRaw;
     // 0.4.1.5：省电值守/让路期间也要把「这一章能刷什么石头」算新（自动重置栏要用），只算这一项，不算练级/野生预测/悬浮条文字
     if(lite){if(raw===RAWL)return;RAWL=raw;const S1=parsedSave(raw);try{F=farmCached(S1)}catch(e){F=null}noteStones(S1,F);
       if(economy110){
@@ -14821,7 +14885,7 @@ const now=Date.now();
   loadDataOnce('species').then(j=>{window.__pcpSP=j}).catch(()=>{});
   loadDataOnce('mega').then(j=>{window.__pcpMegaD=j;window.__pcpRouteReady?.()}).catch(()=>{});
   loadDataOnce('wx').then(j=>{window.__pcpWX=j;window.__pcpRouteReady?.()}).catch(()=>{});
-  hudInterval(()=>tick(),15000);
+  hudInterval(()=>tick(),60000);
   // 0.4.15：开局要连着几次（读 live.json、读野生表、算超级石）才有结果，只等 15 秒一轮会让悬浮条的超级石行半分钟后才出现
   for(const ms of [700,1800,3500,7000])setTimeout(()=>{try{tick()}catch(_){}},ms);
   window.__pcpFarmTick=()=>{try{tick()}catch(_){}};

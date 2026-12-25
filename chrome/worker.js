@@ -95,7 +95,8 @@ onmessage=async e=>{const m=e.data;if(!m)return;
             const old=PCC.raidReplay91(bid,current,sh);
             const next=PCC.raidReplay91(bid,result.team.map(u=>rows.get(String(u))),sh);
             result.currentWin=old.win;result.win=next.win;
-            if(next.win-old.win<.02||!next.streams.every((v,i)=>v>old.streams[i]))keep();
+            result.currentTrial=old.trial;result.trial=next.trial;
+            if(!PCC.bossUpgrade514(next,old)){keep();result.trial=old.trial}
           }
         }
       }
@@ -112,11 +113,11 @@ onmessage=async e=>{const m=e.data;if(!m)return;
       const evaluate=ids=>{
         const team=ids.map(u=>by.get(String(u)));
         if(ids.length!==6||new Set(team).size!==6||team.some(x=>!x||x.w&&x.w!=='box'))throw Error('队伍已变化');
-        return PCC.raidReplay91(m.bid,team,sh).streams;
+        return PCC.raidReplay91(m.bid,team,sh);
       };
       const a=evaluate(m.current),same=m.plan.length===6&&m.plan.every((u,i)=>String(u)===String(m.current[i]));
-      const b=same?a:evaluate(m.plan),current=(a[0]+a[1])/2,plan=(b[0]+b[1])/2;
-      postMessage({result:{current,plan,upgrade:plan-current>=.02&&b.every((v,i)=>v>a[i])}});
+      const b=same?a:evaluate(m.plan),current=a.win,plan=b.win;
+      postMessage({result:{current,plan,currentTrial:a.trial,planTrial:b.trial,upgrade:!same&&PCC.bossUpgrade514(b,a)}});
     }catch(e){postMessage({error:e.message})}
     return;
   }

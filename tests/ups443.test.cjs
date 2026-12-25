@@ -70,7 +70,8 @@ function replay(source){
     const original=C[key];
     C[key]=(...args)=>{
       const result=original(...args);
-      calls.push([key,key==='teamLegal'?args:[args[0],args[1],...args.slice(3)],result]);
+      const clean=key==='bossWin'&&result?.trial?{...result,trial:Object.fromEntries(Object.entries(result.trial).filter(([k])=>k!=='meanWinSteps'))}:result;
+      calls.push([key,key==='teamLegal'?args:[args[0],args[1],...args.slice(3)],clean]);
       return result;
     };
   }

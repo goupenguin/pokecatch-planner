@@ -2194,6 +2194,156 @@ function wildPreflight505(lock,s,W,species,capture,now){
   const shot=wildCatcher505(s,W,species,capture)(lock.formId||lock.id,at,time,lock.reg,!lock.normal506,undefined,lock);
   return shot.ok?'':wildReason505(shot.why);
 }
+// Official wild catch math (vo + Ra + Ve):
+// For a shiny ordinal `at`, catch succeeds iff max(R('wildcatch',at,0..3))^4 < min(0.6*mult, rate/255*mult).
+// Analyze which legitimate in-game changes (capture berries, region/map, pool berries, time/weather,
+// shiny-rate berry, or capture/PC toggles) can turn an uncatchable period into a catchable one.
+function wildRescue516(s,W,species,capture,opt={}){
+  const now=opt.now||Date.now(),rows=Array.isArray(opt.rows)?opt.rows:[];
+  const R=opt.R||(s?.seed&&W?.key?mkRoll(W.key,s.seed.since,s.seed.id):null);
+  const out={minNeed:null,maxCap:.9,impossibleAt:false,options:[],ats:[]};
+  if(!s?.seed||!W?.key||!species?.sp||!capture||!R)return out;
+  const rewind=+opt.rewind||0,unlocked=Number.isInteger(opt.unlocked)?opt.unlocked:(s.story?.unlocked??999);
+  const filter=opt.filter||'all',nameOf=opt.nameOf||(id=>species.sp[id]?.n||'#'+id);
+  const shIdx=opt.shIdx||wildShinyIndex(s);
+  const reachable=r=>r?.entry&&r.region?.next&&r.entry.ci<=unlocked&&!(r.entry.wildCount&&r.region.next.left+rewind<=r.entry.wildBefore);
+  const stateOf=id=>wildShinyState(id,shIdx);
+  const matchF=st=>wildFilterMatch(st,filter);
+  const atSet=new Set();
+  for(const r of rows)if(reachable(r)&&Number.isSafeInteger(r.region.next.at))atSet.add(r.region.next.at);
+  for(const at of atSet){
+    const rMax=Math.max(R('wildcatch',at,0),R('wildcatch',at,1),R('wildcatch',at,2),R('wildcatch',at,3));
+    const need=Math.pow(rMax,4);
+    out.ats.push({at,need});
+    if(out.minNeed===null||need<out.minNeed)out.minNeed=need;
+  }
+  out.impossibleAt=out.minNeed!==null&&out.minNeed>=.9;
+  const cfg=s.capture505||{on:s.huntCapture!==false,shiny:true};
+  if(cfg.on===false)out.options.push({kind:'off',text:'游戏已关闭捕捉，先在冒险页开启捕捉开关。'});
+  if(cfg.full===true)out.options.push({kind:'full',text:'PC 仓库已满，先腾出至少 1 个空位。'});
+  if(cfg.on===false||cfg.full===true)return out;
+  const arrival=opt.arrival||(left=>now);
+  const curCap=huntActive(s,'capture',now)?.key||'';
+  const curMult=curCap==='golden-razz-berry'?1.5:curCap==='razz-berry'?1.25:1;
+  const addSamples=(list,limit=3)=>{
+    const seen=new Set(),res=[];
+    for(const item of list){
+      const key=item.id+'|'+item.label;
+      if(seen.has(key))continue;seen.add(key);
+      res.push(item);if(res.length>=limit)break;
+    }
+    return res;
+  };
+  // 1. Capture berries (razz-berry x1.25, golden-razz-berry x1.5) on the same period's reachable routes
+  if(out.minNeed!==null&&out.minNeed<.9){
+    const live=rows.filter(r=>reachable(r)&&matchF(r.state));
+    const checkBerry=(key,mult,label)=>{
+      if(curMult>=mult)return null;
+      const virt={...s,buffs:{...(s.buffs||{}),capture:{key,until:now+86400000}}};
+      const test=wildCatcher505(virt,W,species,capture,{R});
+      const hits=[];
+      for(const r of live){
+        const t=arrival(r.region.next.left);
+        const res=test(r.id,r.region.next.at,t,r.region.reg,true,undefined,r.entry);
+        if(res.ok)hits.push({id:r.id,name:nameOf(r.id),label:r.entry.label,state:r.state,at:r.region.next.at,odds:res.odds});
+      }
+      if(!hits.length)return null;
+      hits.sort((a,b)=>Number(a.state!=='miss')-Number(b.state!=='miss')||b.odds-a.odds);
+      return {kind:'berry',berry:key,label,mult,bag:+(s.items?.[key]||0),total:hits.length,
+        miss:hits.filter(x=>x.state==='miss').length,samples:addSamples(hits)};
+    };
+    const razz=checkBerry('razz-berry',1.25,'蔓莓果 ×1.25');
+    if(razz)out.options.push(razz);
+    const gold=checkBerry('golden-razz-berry',1.5,'金色蔓莓果 ×1.5');
+    if(gold&&(!razz||gold.total>razz.total||gold.miss>razz.miss))out.options.push(gold);
+  }
+  // 2. Switching to another unlocked region (different region completion -> different shiny ordinal or species)
+  if(Array.isArray(opt.allRows)&&opt.allRows.length>rows.length){
+    const curIds=new Set(rows.map(r=>r.region?.reg));
+    const other=opt.allRows.filter(r=>reachable(r)&&!curIds.has(r.region?.reg)&&r.shot?.ok&&matchF(r.state));
+    if(other.length){
+      other.sort((a,b)=>Number(a.state!=='miss')-Number(b.state!=='miss')||a.region.next.left-b.region.next.left);
+      out.options.push({kind:'region',total:other.length,miss:other.filter(x=>x.state==='miss').length,
+        samples:addSamples(other.map(r=>({id:r.id,name:nameOf(r.id),label:r.entry.label,reg:r.region.reg,state:r.state})))});
+    }
+  }
+  // 3. Relaxing filter (if filtered to miss, check if gone/have are catchable on the same period)
+  if(filter==='miss'){
+    const anyCatch=rows.filter(r=>reachable(r)&&r.shot?.ok&&r.state!=='miss');
+    if(anyCatch.length){
+      out.options.push({kind:'filter',total:anyCatch.length,
+        samples:addSamples(anyCatch.map(r=>({id:r.id,name:nameOf(r.id),label:r.entry.label,state:r.state})))});
+    }
+  }
+  // 4. Pool-changing berries (cheri/bluk/nanab/enigma) re-rolling species on the SAME ordinal `at`
+  const curShot=opt.shot||wildCatcher505(s,W,species,capture,{R});
+  const regsList=Array.isArray(opt.regs)?opt.regs:[];
+  const wxOf=opt.wxOf,phaseOf=opt.phaseOf||wildPhaseAt,registered=opt.registered||wildRegistered(species,s);
+  const tierOf=id=>+(species.sp[id]?.y||0),linkSide=s.link?.side;
+  if(out.minNeed!==null&&out.minNeed<.6*curMult&&regsList.length&&wxOf){
+    const poolBerries=[['cheri-berry','樱子果（普通池）','rare'],['bluk-berry','墨莓果（罕见池）','rare'],
+      ['nanab-berry','蕉香果（稀有池）','rare'],['enigma-berry','谜芝果（未图鉴池）','dex']];
+    const seenReg=new Set();
+    const regionPoints=regsList.filter(rg=>rg?.next&&!seenReg.has(rg.reg)&&seenReg.add(rg.reg));
+    for(const [bk,blabel,family] of poolBerries){
+      const vb={...(s.buffs||{}),[family]:{key:bk,until:now+86400000}};
+      const bctxObj=wildBuffCtx({buffs:vb,dexHere:s.dexHere||{},tierOf,linkSide,W,now});
+      const hits=[];
+      for(const rg of regionPoints){
+        const at=rg.next.at,left=rg.next.left,t=arrival(left),ph=phaseOf(t,unlocked);
+        for(const ch of W.ch||[]){
+          if(ch.reg!==rg.reg||ch.i>unlocked)continue;
+          let wildBefore=0;
+          for(let pi=0;pi<(ch.routes||[]).length;pi++){
+            const rt=ch.routes[pi],wc=rt.wc||0;
+            if(wc&&left+rewind<=wildBefore){wildBefore+=wc;continue}
+            wildBefore+=wc;
+            const sky=wxOf(ch.i,rt.nm,rt.indoor,t);
+            const pool=wildPoolOf(rt,ph,sky,ch.reg,t,bctxObj,s.wildGifts,W);
+            const pick=pickWildAt(R,at,pool,ch.myth||W.myth?.[ch.reg],W.mew||3e-4);
+            if(!pick)continue;
+            const fid=pick.id===666?wildPattern(s.patternZone,ch.reg):pick.id;
+            const st=stateOf(fid);
+            if(!matchF(st))continue;
+            const res=curShot(fid,at,t,ch.reg,true,undefined,{ci:ch.i,nm:rt.nm});
+            if(res.ok)hits.push({id:fid,name:nameOf(fid),label:ch.label,state:st,odds:res.odds});
+          }
+        }
+      }
+      if(hits.length){
+        hits.sort((a,b)=>Number(a.state!=='miss')-Number(b.state!=='miss')||b.odds-a.odds);
+        out.options.push({kind:'pool',berry:bk,label:blabel,bag:+(s.items?.[bk]||0),
+          total:hits.length,miss:hits.filter(x=>x.state==='miss').length,samples:addSamples(hits)});
+      }
+    }
+  }
+  // 5. Starf berry (x2 shiny rate) -> unlocks an earlier shiny ordinal `at'` with brand-new wildcatch rolls!
+  if(wildShinyBuff(s,now)<2&&wxOf&&opt.openRegs?.length){
+    const s2={...s,buffs:{...(s.buffs||{}),shiny:{key:'starf-berry',until:now+86400000}}};
+    const f2=wildForecast(R,s.wildN,W,s2,s.wildPace,now);
+    const pred2=predictWildRegions(R,s.wildN,W,{unlocked,buff:2,phase:phaseOf(now,unlocked),registered,
+      shiny:s.dexShiny||[],shinyState:shIdx,regions:species.regions||{},regs:opt.openRegs,enterAt:now,period:0,
+      wxOf,forecast:f2,phaseOf,patternZone:s.patternZone,buffOf:opt.bctx});
+    const hits=[];
+    for(const rg of pred2){
+      if(!rg.next||atSet.has(rg.next.at))continue;
+      const t=f2.timeOf(rg.next.left);
+      for(const m of rg.maps||[]){
+        if(m.ci>unlocked||(m.wildCount&&rg.next.left+rewind<=m.wildBefore))continue;
+        const fid=m.formId??m.id,st=stateOf(fid);
+        if(!matchF(st))continue;
+        const res=curShot(fid,rg.next.at,t,rg.reg,true,undefined,m);
+        if(res.ok)hits.push({id:fid,name:nameOf(fid),label:m.label,reg:rg.reg,left:rg.next.left,at:rg.next.at,state:st,odds:res.odds});
+      }
+    }
+    if(hits.length){
+      hits.sort((a,b)=>Number(a.state!=='miss')-Number(b.state!=='miss')||a.left-b.left);
+      out.options.push({kind:'starf',berry:'starf-berry',label:'星桃果 ×2 闪光率',bag:+(s.items?.['starf-berry']||0),
+        total:hits.length,miss:hits.filter(x=>x.state==='miss').length,left:hits[0].left,samples:addSamples(hits)});
+    }
+  }
+  return out;
+}
 // Ordinary reservations share the map controller, never the shiny eligibility
 // test. Keep a guard interval on both sides of a higher-priority reservation.
 function ordinaryOverlap506(item,other,W){
@@ -3605,7 +3755,7 @@ function raidStage103(s,day,zone){
 }
 // Firefox can stop sequential injection between core.js and the feature
 // modules. Keep their exports and the references held by the active page.
-const exports512={berryVisible510,berryGain510,berryStart510,berryReceipt510,huntActive,wildRoamSlim,patternZone508,normalCaught508,manualHunt506,ordinaryPlan506,ordinaryRecord506,ordinaryOverlap506,wildPreflight505,wildCatcher505,wildChance505,wildShakes505,wildReason505,battleTaste403,checkedTeam403,savedCandy495,ugPeak308:r=>r?.trials308?' · 样本最高到 '+r.peak+' 层 · 到达 390 层 '+r.hits390+'/'+r.trials308+' 次':'',roamTarget222,roamStep222,ugAudit218,ugBranch218,resetAt479,ugReset479,ugDayLabel483,spotForecast2111,candyStamp150,candyRecent150,fieldMeter123,panelGate123,eventArrival,programKey106,raidGuard106,raidPriority105,shinyTier105,eventOpen104:(r,s,now)=>rotomActive(r,wildPhaseAt(now),rotomWeather(r.chapter,r.route,now,s.roam)),wildRestriction,form103,stone103,raidStage103,wildGemDry,wildGemChance,wildGemStats,spotChance,raidChance,autoTargets,autoPref,setAutoPref,syncAuto,shinyOwned,huntRescue,rescueReason102,wildFamily102,encounterBest,instruments,instrumentHTML,careDefault,careTaste,careStatus95,huntWish,wildForecastEntry,wildForecast,wildSky,wildPattern,vivGroups,ugSelection201,ugGoals,ugGoal,ugAmount,ugPayout161,wildProgress,wildBattleSource,wildShinyEnemy,spotWindows,wildMeter,wildEta,unlockRule,huntGate,firstEvents,firstEventPlan,wildRouteAt,huntRoutes,huntIds,huntNames,huntBerry,huntCatch,huntBlock,huntMove,huntSearch,wildRegistered,wildRegionDone,lockSnapshot,wildPriority,wildSpecialNames,setWildRareIndex,rotomRoutes,rotomActive,wildGifts,SAVE_KEY,unpack,slim,validTime435,saveLabel435,saveClock435,applyClock435,ugDate,ugRoster,ugOwner,ugTeamKey,ugPair,ugSelection,ugDexLimit,eventSignature,inputHash,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildQueueOrder31,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile};
+const exports512={berryVisible510,berryGain510,berryStart510,berryReceipt510,huntActive,wildRoamSlim,patternZone508,normalCaught508,manualHunt506,ordinaryPlan506,ordinaryRecord506,ordinaryOverlap506,wildPreflight505,wildRescue516,wildCatcher505,wildChance505,wildShakes505,wildReason505,battleTaste403,checkedTeam403,savedCandy495,ugPeak308:r=>r?.trials308?' · 样本最高到 '+r.peak+' 层 · 到达 390 层 '+r.hits390+'/'+r.trials308+' 次':'',roamTarget222,roamStep222,ugAudit218,ugBranch218,resetAt479,ugReset479,ugDayLabel483,spotForecast2111,candyStamp150,candyRecent150,fieldMeter123,panelGate123,eventArrival,programKey106,raidGuard106,raidPriority105,shinyTier105,eventOpen104:(r,s,now)=>rotomActive(r,wildPhaseAt(now),rotomWeather(r.chapter,r.route,now,s.roam)),wildRestriction,form103,stone103,raidStage103,wildGemDry,wildGemChance,wildGemStats,spotChance,raidChance,autoTargets,autoPref,setAutoPref,syncAuto,shinyOwned,huntRescue,rescueReason102,wildFamily102,encounterBest,instruments,instrumentHTML,careDefault,careTaste,careStatus95,huntWish,wildForecastEntry,wildForecast,wildSky,wildPattern,vivGroups,ugSelection201,ugGoals,ugGoal,ugAmount,ugPayout161,wildProgress,wildBattleSource,wildShinyEnemy,spotWindows,wildMeter,wildEta,unlockRule,huntGate,firstEvents,firstEventPlan,wildRouteAt,huntRoutes,huntIds,huntNames,huntBerry,huntCatch,huntBlock,huntMove,huntSearch,wildRegistered,wildRegionDone,lockSnapshot,wildPriority,wildSpecialNames,setWildRareIndex,rotomRoutes,rotomActive,wildGifts,SAVE_KEY,unpack,slim,validTime435,saveLabel435,saveClock435,applyClock435,ugDate,ugRoster,ugOwner,ugTeamKey,ugPair,ugSelection,ugDexLimit,eventSignature,inputHash,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildQueueOrder31,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile};
 if(G.PCP?.ugOwner&&G.PCP?.unpack&&G.PCP?.slim)Object.assign(G.PCP,exports512);
 else G.PCP=exports512;
 

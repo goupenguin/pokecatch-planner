@@ -17,7 +17,7 @@
   let lastCount=null,lastCountAt=0,bpm=null,lastStatsAt=-Infinity;
   let fps=null,lastFpsAt=-Infinity,longMs=null,longAt=0,po=null,raf=0,timer=0;
   const fpsSupported=typeof requestAnimationFrame==='function'&&typeof cancelAnimationFrame==='function';
-  const disconnect=()=>{window.removeEventListener?.('pcp-economy110',recheck);window.removeEventListener?.('pcp-hud-view',recheck);document.removeEventListener?.('visibilitychange',recheck);if(obs)obs.disconnect();if(po)po.disconnect();if(raf)cancelAnimationFrame(raf);clearInterval(timer);row.remove();style.remove()};
+  const disconnect=()=>{window.removeEventListener?.('pcp-mode8',recheck);window.removeEventListener?.('pcp-economy110',recheck);window.removeEventListener?.('pcp-hud-view',recheck);document.removeEventListener?.('visibilitychange',recheck);if(obs)obs.disconnect();if(po)po.disconnect();if(raf)cancelAnimationFrame(raf);clearInterval(timer);row.remove();style.remove()};
   function startObserver(){try{po=new PerformanceObserver(list=>{if(!alive()){po.disconnect();return}for(const e of list.getEntries()){if(e.duration>=50){longMs=Math.round(e.duration);longAt=Date.now();if(e.duration>450&&window.__pcpPerfTrip)window.__pcpPerfTrip('long-task',e.duration)}}});po.observe({entryTypes:['longtask']})}catch(_){po=null}}
   function bindLog(){
     const el=document.getElementById('battle-log');
@@ -77,7 +77,7 @@
     if(row.style.color!==color)row.style.color=color;
   }
   function stop(){if(timer)clearInterval(timer);timer=0;if(obs)obs.disconnect();obs=null;log=null;if(po)po.disconnect();po=null;if(raf)cancelAnimationFrame(raf);raf=0}
-  function start(){if(timer||!alive()||document.hidden||bar.dataset.hideperf!==undefined||bar.dataset.compact==='1'||bar.classList?.contains('mini')||window.__pcpAFK?.()||window.__pcpEconomy110?.()||window.__pcpPaused?.())return;startObserver();timer=setInterval(update,2000);update()}
+  function start(){if(timer||!alive()||document.hidden||bar.dataset.hideperf!==undefined||bar.dataset.compact==='1'||bar.classList?.contains('mini')||bar.hasAttribute?.('data-disabled408')||document.documentElement.hasAttribute('data-pcp-lite')||window.__pcpAFK?.()||window.__pcpEconomy110?.()||window.__pcpPaused?.())return;startObserver();timer=setInterval(update,2000);update()}
   if(window.addEventListener)window.addEventListener('pcp-pause',e=>{if(e.detail)stop();else start()});
   if(window.addEventListener)window.addEventListener('pcp-afk',e=>{row.hidden=e.detail;if(e.detail)stop();else start()});
   const recheck=()=>{
@@ -86,6 +86,7 @@
     lastStatsAt=lastFpsAt=-Infinity;
     start();
   };
+  window.addEventListener?.('pcp-mode8',recheck);
   window.addEventListener?.('pcp-economy110',recheck);
   window.addEventListener?.('pcp-hud-view',recheck);
   document.addEventListener?.('visibilitychange',recheck);
