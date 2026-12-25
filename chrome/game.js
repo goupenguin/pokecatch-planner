@@ -6065,6 +6065,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
     if(jump){window.__pcpOpenJump=jump;window.__pcpOpen?.(true)}
   },true);
   document.documentElement.appendChild(line);if(MINI)line.classList.add('mini');
+  PCP.hudVisibility540({line,dead,onVis});
   const clock=document.createElement('span');clock.setAttribute('data-pcp','clock');
   let hudMode=1;
   function applyHudMode(){line.dataset.mode=['small','medium','large'][hudMode];clock.title='缩成时钟';clock.setAttribute('aria-label',clock.title);}applyHudMode();
@@ -6279,8 +6280,6 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
   window.__pcpWarnX=t=>{const e=WARNX.get(t);if(e)e.x=true;HSIG='';refresh().catch(()=>{})};
 
   let STORYDATA=null,STORYLIVE=null;Promise.all(['story','live'].map(loadDataOnce)).then(([story,live])=>{STORYDATA=story;STORYLIVE=live;refresh().catch(()=>{})}).catch(()=>{});
-  // Reserve enough space above or below a centered confirmation on narrow screens.
-  mcss.textContent+='html:has(#screen-underground.active [data-batch8]) [data-pcp=minbar]{min-height:0!important;max-height:calc(50dvh - 48px)!important;overflow-y:auto!important}';
   const routes300=new Map([
     ['hoenn:Route 112',{chapter:34,route:'Route 112',place:'112号道路'}],
     ['hoenn:Sommet du Mont Mémoria',{chapter:38,route:'Sommet du Mont Mémoria',place:'送神山顶'}]
@@ -7628,11 +7627,25 @@ function undergroundProgress(data){
           job.joint535={gain:best.gain,borrow:best.borrow,floors:best.floors};
           for(const [i,r] of job.rows.entries()){
             const choice=best.picks[i];
-            if(!choice.cmp?.retained)continue;
             const guest=probes[i].held;
+            if(!guest&&!choice.cmp?.retained)continue;
             if(!guest||!probes.every((p,j)=>i===j||PCP.heldMatch535(p.witness,r.bay,guest)))
               throw Error((r.bay+1)+' 号借宠缺少其他队的核对，保留原队');
             probes[i].seen535=true;
+          }
+          // An isolated extension cannot read Cloud. The native grid omits
+          // its own selected card but identifies it in every other bay.
+          // Recheck outgoing cards before any edits, including when the
+          // replacement is a different guest or changes only the owned pair.
+          const replacing=job.rows.flatMap((r,i)=>probes[i].held&&!best.picks[i].cmp?.retained?
+            [{bay:r.bay,guest:probes[i].held,probe:probes[i]}]:[]);
+          if(replacing.length){
+            for(const other of job.rows.slice(0,2)){
+              const targets=replacing.filter(x=>x.bay!==other.bay&&!x.probe.verified546);
+              if(!targets.length)continue;
+              const proof=await visitBay535(job,other,check8(job),'verify',targets);
+              for(const x of targets)x.probe.verified546=proof.witness;
+            }
           }
           for(const [i,r] of job.rows.entries())await visitBay535(job,r,check8(job),'apply',probes[i],best.picks[i]);
           delete job.original535;
@@ -8093,7 +8106,7 @@ function undergroundProgress(data){
     if(records.some(r=>r.type==='attributes'&&r.target.matches('.ug-bay')&&r.oldValue!==r.target.getAttribute('class'))){
       offerSave('underground',false);refreshBays();return;
     }
-    if(records.some(record=>[...record.addedNodes].some(node=>node.nodeType===1&&!node.closest?.('[data-pcp-ug-clock],[data-pcp-ug-plan],[data-pcp-ug-route],[data-pcp-maximize],[data-pcp-batch8],[data-pcp-hold226],[data-pcp=training140]'))))refreshBays();
+    if(records.some(record=>[...record.addedNodes].some(node=>node.nodeType===1&&!node.matches?.('canvas.ug-pool')&&!node.closest?.('[data-pcp-ug-clock],[data-pcp-ug-plan],[data-pcp-ug-route],[data-pcp-maximize],[data-pcp-batch8],[data-pcp-hold226],[data-pcp=training140]'))))refreshBays();
   });
   function refreshBays(){
     if(dead()||paused||document.hidden||!ugActive()){
@@ -10125,8 +10138,6 @@ function ugGain514(cmp,goal,planned=false,detail=false){
 [data-pcp=picker-marks] .pm-chip .pm-r{margin-top:4px;padding-top:4px}
 }
 @media (max-width:340px){[data-pcp=picker-marks] .pm-chip .pm-miss{grid-template-columns:1fr}}
-html:has(#modal-root.open) [data-pcp=minbar]{visibility:hidden!important;pointer-events:none!important}
-html:has(#evt-pick.open) :is(#pcp-boss-hud-strip[data-pcp-owner="boss-hud"],[data-pcp=mark]),
 #evt-pick.open [data-pcp-slot="evt-picker"]{display:none!important}
 #evt-pick.open [data-pcp-frame]{outline:none!important;box-shadow:none!important}
 [data-pcp=bosstip]{position:fixed;left:50%;transform:translateX(-50%);z-index:2147483601;width:min(420px,94vw);box-sizing:border-box;padding:10px 40px 10px 14px;border-radius:14px;
@@ -10855,11 +10866,12 @@ html:has(#evt-pick.open) :is(#pcp-boss-hud-strip[data-pcp-owner="boss-hud"],[dat
     }
     if(phase==='verify'){
       if(!probe.every(p=>PCP.heldMatch535(witness,p.bay,p.guest)))throw Error('原队借宠或加成已变化，停止派遣');
-      return {};
+      return {witness};
     }
     const {offers,local}=inspect(snap,rows);
     const resolvePick=(cmp,live)=>{
-      const loan={day,tab,size:3,rule:PCC.BOSSRULE.ug,local,ug:true,bay:r.bay,b:r.b};
+      const loan={day,tab,size:3,rule:PCC.BOSSRULE.ug,local,ug:true,bay:r.bay,b:r.b,
+        verified546:applying?probe.verified546:null};
       const own=PCP.ugRoster(live),team=cmp.team.map(u=>local.get(u)||own.byUid.get(String(u)));
       const guest=team[cmp.slot],blocked=locks161(pk);
       if(team.length!==3||!guest?.borrowed||team.filter(m=>m?.borrowed).length!==1||
@@ -11068,7 +11080,9 @@ html:has(#evt-pick.open) :is(#pcp-boss-hud-strip[data-pcp-owner="boss-hud"],[dat
           }
           if(!cached&&(!ug||cmp?.better)&&!data.res?.partial)remember507(key,data);
           const q=cmp?.win??cmp?.estimate;
-          const pace514=f.k==='boss'?PCC.bossPace514(cmp):daily&&q===1&&cmp.meanWinSteps>0?' · 平均 '+cmp.meanWinSteps.toFixed(1)+' 次行动':'';
+          const pace514=f.k==='boss'?PCC.bossPace514(cmp):
+            f.k==='league'&&q===1&&Number.isFinite(cmp.turns)?' · 整轮平均 '+cmp.turns.toFixed(1)+' 回合':
+            daily&&q===1&&cmp.meanWinSteps>0?' · 平均 '+cmp.meanWinSteps.toFixed(1)+' 次行动':'';
           const rate=ug&&cmp?.better?' · '+ugGain514(cmp,PCP.ugGoal(snap)):
             Number.isFinite(q)?' · 估胜 '+bossPct(q)+pace514:'';
           if(team.length===slots.length&&team.every((m,i)=>String(m.u)===slots[i])){
@@ -12166,6 +12180,8 @@ let liveEta33;
     // Selected cards disappear from the native grid. A proposal can remove
     // one of them, so validate the outgoing side as well as the winner.
     const selected=friend472?[...friend472.local.values()].filter(m=>m.selected):[];
+    const witnessed546=()=>friend472?.ug&&friend472.verified546&&selected.length===1&&
+      target==='under:'+friend472.bay&&PCP.heldMatch535(friend472.verified546,friend472.bay,selected[0]);
     const liveList=()=>{
       const friends=(window.wrappedJSObject?.Cloud||window.Cloud)?.friends;
       return friends?.loaded&&Array.isArray(friends.list)?friends.list:null;
@@ -12194,8 +12210,8 @@ let liveEta33;
         if(friend472.day!==PCP.ugDate())throw Error('好友借用日期已变化');
         if(!keep&&selected.length){
           const list=liveList();
-          if(!list)throw Error('借宠待核实');
-          for(const m of selected)verifyOffer(list,m);
+          if(list){for(const m of selected)verifyOffer(list,m)}
+          else if(!witnessed546())throw Error('借宠待核实');
         }
         for(const [group,guests] of byFriend){
           if(guests.some(uid=>!canBorrow472(uid,fl,friend472.day)))throw Error('好友借用状态已变化');
@@ -12226,7 +12242,7 @@ let liveEta33;
       // A matching picker is not proof of the saved order or current borrowing rights.
       if(!keep){
         if(selected.length){
-          if(!liveList())return '借宠待核实 · 保留原队';
+          if(!liveList()&&!witnessed546())return '借宠待核实 · 保留原队';
           const live=check();
           for(const m of selected){
             if(!live.eventTeams?.[target]?.includes(m.u)||!canBorrow472(m.u,live.ugLend440,friend472.day)||

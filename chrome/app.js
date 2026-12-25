@@ -257,6 +257,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b||b.disabled||b.getAttribute('aria-disabled')==='true')return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['4.0.82','地下换出旧借宠前跨队核实，联盟全胜先比整轮用时。首页列三项安排，移动端减少重复刷新和洞穴特效。'],
   ['4.0.81','地下多队按总收益分好友名额，派出前复核借宠。野闪空期比较换图、用果和等待时间，悬浮条倒数减少重绘'],
   ['4.0.80','每日六区团体战从自有位和好友头像都能合排换队，核对名额和保存顺序。培育屋显示满级带练、刺刺耳两色持有及连续 24 颗无闪后的机会'],
   ['4.0.79','游戏城和地下减少无效重算，首页可核对野闪、孵蛋、地下和 NPC 预报，修正借宠后预报与起始层提示'],
@@ -1227,26 +1228,53 @@ function name106(x){
 }
 const size106=n=>n>0&&n<.005?'<0.01':n.toFixed(2);
 function route106(day,extras){
-  const {guard,latest,raidBack,back,best,wild,candy,eggs,goal,end}=day;
+  const {guard,latest,raidBack,back,dueOnly,best,wild,candy,eggs,goal,end,raid}=day;
   const target=wild.first||wild.wanted;
+  const pay=goal==='direct'?'传说晶洞':PCP.ugGoals[goal];
+  const battle=raid?(raid.assigned?'原队':'自有候选')+(raid.win===1?'模拟全胜':'模拟胜率 '+(raid.win>.999?'>99.9':raid.win>0&&raid.win<.001?'<0.1':+(raid.win*100).toFixed(1))+'%')+
+    (raid.steps?' · 平均 '+raid.steps.toFixed(1)+' 次行动':'')+(/捕获/.test(guard.stage)?' · 捕捉另算':''):'';
+  const timing=latest>=end&&latest?'主力赶不上，查看替补':latest?'主力约 '+BJ(latest)+' 归队':
+    guard.held.length?'已留 '+guard.held.length+' 只':guard.released?'允许主力下矿':'先确认出战队';
   const names={
-    catch:[SNAP.rst?.battleShiny?'先完成当前异色战':target?'先守 '+wildName(target.formId||target.id):'守住本期异色',wild.left>0?'还差 '+wild.left+' 只 · 结算后继续下一项':'等游戏保存捕获结果'],
-    return:['领回 '+back+' 支地下队',raidBack?'团战成员已归来，领回后再配队':'领回后就能重新派队'],
-    raid:[nm(guard.id)+' · '+guard.stage, (latest>=end?'主力赶不上，查看替补':latest?'主力约 '+BJ(latest)+' 归队':guard.held.length?'已留 '+guard.held.length+' 只主力':guard.released?'本阶段已允许主力下矿':'先确认出战队')+' · '+BJ(end)+' 截止'],
+    catch:[SNAP.rst?.battleShiny?'先完成当前异色战':target?'先守 '+wildName(target.formId||target.id):'守住本期异色',
+      !SNAP.rst?.battleShiny&&wild.left>0?'还差 '+wild.left+' 只 · 结算后继续下一项':'等游戏保存捕获结果'],
+    return:[(dueOnly?'查看到时的 ':'领回 ')+back+' 支地下队',dueOnly?'有 '+dueOnly+' 队到时，奖励以实际领取为准':raidBack?'团战成员已归来，领回后再配队':'领回后再分配空闲队员'],
+    raid:[nm(guard.id)+' · '+guard.stage, timing+' · '+BJ(end)+' 截止'+(battle?'。'+battle:'')],
     running:['继续糖果工厂','按实收奖励更新今天的培养预算'],
-    dispatch:[best?'先派 '+(BIOME[best.b]||best.b)+' · '+best.start+' 层起':'安排地下队 · 还可派 '+ugView().runs+' 趟',best?'预计 '+PCP.ugGoals[goal]+' '+PCP.ugAmount(goal,best.value):'按'+PCP.ugGoals[goal]+'收益比较队伍'],
+    dispatch:[best?'先看 '+(BIOME[best.b]||best.b)+' · '+best.start+' 层起':'比较地下队 · 今日余 '+ugView().runs+' 趟',best?(day.ordered?'按当前顺序估算，':'')+'自有队预计 '+pay+' '+PCP.ugAmount(goal,best.value)+(Number.isFinite(best.seconds)&&best.seconds>0?' · 约 '+fmtDur(best.seconds):'')+'。选队时再核对好友名额':'按'+pay+'比较收益，选队时再核对好友名额'],
     factory:['糖果工厂 · 剩 '+candy.left+' 次','查看今日属性和推荐出场顺序'],
     egg:['领取 '+eggs+' 枚蛋','腾出位置继续生蛋'],
     book:['查看闪光队列',target?wildName(target.formId||target.id):'选择未收集目标'],
     stone:['刷缺少的超级石','查看当前限时与兼刷路线'],
-    sync:['打开地下探险','看看谁还能出发'],
+    sync:['打开地下探险','先同步今日区域、次数和已用成员'],
     dex:['查看异色图鉴缺口','优先补还没有异色的家族']
   };
   const list=day.actions.slice(0,3);
   return '<div class="route106">'+list.map(({kind,tab},i)=>{
     const [title,hint]=names[kind],tag=kind==='raid'?'data-live105':'data-t="'+tab+'"';
-    return `<button type="button" ${tag} class="${i?'after106':'focus105'}"><span class="index106">${['现在','随后','再做'][i]}</span><span><b>${esc(title)}</b>${i?'':'<small>'+esc(hint)+'</small>'}${extras?.has(tab)?'<small class="merged2113">'+esc(extras.get(tab))+'</small>':''}</span><span aria-hidden="true">›</span></button>`;
+    const urgent=i&&kind==='raid'?BJ(end)+' 截止':i&&kind==='return'&&raidBack?'领回后可配团战队':'';
+    return `<button type="button" ${tag} class="${i?'after106':'focus105'}"><span class="index106">${['现在','随后','再做'][i]}</span><span><b>${esc(title)}</b>${!i||urgent?'<small>'+esc(urgent||hint)+'</small>':''}${extras?.has(tab)?'<small class="merged2113">'+esc(extras.get(tab))+'</small>':''}</span><span aria-hidden="true">›</span></button>`;
   }).join('')+'</div>';
+}
+function teamNotes542(day){
+  const {best,goal,training,raid,guard}=day;
+  if(!best&&!raid)return '';
+  const members=ids=>ids.map(monBy).filter(Boolean).map(m=>(m.s?'✨':'')+nm(m.i)).join('、');
+  const row=(label,line)=>'<div><b>'+esc(label)+'</b><small>'+esc(line)+'</small></div>';
+  const amount=n=>(goal==='direct'?'传说晶洞':PCP.ugGoals[goal])+' '+PCP.ugAmount(goal,n);
+  let body='';
+  if(raid){
+    const result=raid.win===1?'4,000 场模拟全胜'+(raid.steps?'，平均 '+raid.steps.toFixed(1)+' 次行动':''):
+      '4,000 场模拟赢 '+Math.round(raid.win*4000)+' 场';
+    body+=row(nm(guard.id)+' · '+(raid.assigned?'当前队伍':'自有候选'),members(raid.team)+'。'+result+(/捕获/.test(guard.stage)?'。战斗胜率不代表捕捉率':''));
+  }
+  if(best){
+    const depth=Number.isFinite(best.floor)?'，预计到 '+best.floor.toFixed(1)+' 层':'';
+    body+=row((BIOME[best.b]||best.b)+' · 自有队',members(best.team)+'。从 '+best.start+' 层起'+depth+(day.ordered?'，按当前顺序估算':'，预计')+amount(best.value)+
+      (Number.isFinite(best.seconds)&&best.seconds>0?'，约 '+fmtDur(best.seconds):'')+'。选队时再核对可借好友和剩余次数。');
+    if(training)body+=row('培养预估',name106(training)+'，本趟预计多得'+amount(training.gain)+'。'+(training.cost?training.cost+'。':'')+(guard.active?'团战主力优先，':'')+'未用糖。');
+  }
+  return '<details class="basis542" data-fold="basis542"><summary>队员与收益'+(training?' · 有培养建议':'')+'</summary>'+body+'</details>';
 }
 function guardCard106(g){
   if(!g.active)return '';
@@ -1275,7 +1303,8 @@ function investment106(result,goal){
 
 let renderAgenda123;
 function dayAgenda123(now){
-  return renderAgenda123||=PCDecisions.agenda(SNAP,{now,queue:WQUEUE,lock:WLOCK,roster:ugView(),result:cacheGet('ugday')?.res},D.mega?.stones);
+  return renderAgenda123||=PCDecisions.agenda(SNAP,{now,queue:WQUEUE,lock:WLOCK,roster:ugView(),read:cacheGet,
+    budget:(result,s)=>budget106(s,result,Number(config7().reserve)||0,D,true)},D.mega?.stones);
 }
 // The daily order is rendered on demand. Keep time-critical encounters visible.
 let today2112=null;
@@ -1364,7 +1393,7 @@ function homeQuick105(now){
   return `<section class="home105" aria-label="常用功能">
     <div class="where105"><b>${esc(ch?.label||'冒险进度')}</b><span>${phase==='night'?'🌙 夜间':phase==='morning'?'🌅 清晨':'☀️ 白天'}${weather&&!r.indoor?' · '+weather:''}</span></div>
     ${all.length&&counts.shiny===all.length?completed441('shiny','异色图鉴',progress):progress}
-    ${route106(dayPlan,extras)}
+    ${route106(dayPlan,extras)}${teamNotes542(dayPlan)}
     <div class="quick302"><button data-action302="ug:roster">地下先练谁</button><button data-action302="tower:train">冲塔培养</button><button data-action302="candy:train">工厂培养</button><button data-action302="bloc:train">方块培养</button></div>
     <div class="tiles105">${items.filter(([k])=>!primary.has(k)).map(([key,title,sub,path])=>`<button type="button" data-t="${key}"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${path}"/></svg><b>${title}</b><small>${esc(sub)}</small></button>`).join('')}</div>
 
@@ -7580,7 +7609,7 @@ function leaguePage89(){
   const reg=region89||ls.active||Object.keys(regions89).find(r=>!(tiers[r]>=5))||'kanto';
   const next=(tiers[reg]||0)+1,tier=preview89||Math.min(next,5);
   const gyms=D.story.chapters.filter(c=>c.league&&c.reg===reg).flatMap(c=>c.gyms);
-  const key=planKey89(reg,tier),cacheKey94=memo94.key('league',[key,gyms]);
+  const key=planKey89(reg,tier),cacheKey94=memo94.key('league',[541,key,gyms]);
   if(job89?.key!==key){
     stop89();
     const task=job89={key,reg,tier};
@@ -7611,14 +7640,14 @@ function leaguePage89(){
   const weak=r.rows.reduce((a,b)=>a.win<b.win||a.win===b.win&&a.margin<b.margin?a:b);
   if(team[0])advise105((allowed?'首发 ':'预演首发 ')+nm(team[0].i),'先看 '+weak.name+' · 最低单场胜率 '+pct(weak.win));
   const reason=active?'已在挑战中，结束后可换队':!ls.tiers?'等待游戏同步联盟进度':next>5?'本地区已通关，当前为复盘':!allowed?'模拟预览，只有下一档能放队':same?'已按推荐顺序放好':window.parent===window||!window.PCP_TK?'从游戏内打开可直接放队':'';
-  return head+`<div class="lg89line"><span>整轮预计 <b>${esc(pct(r.win))}</b></span>${r.prev!=null?`<small>${saved.length?'原联盟队':'原冒险队'} ${esc(pct(r.prev))}</small>`:''}</div>
+  return head+`<div class="lg89line"><span>整轮预计 <b>${esc(pct(r.win))}</b>${Number.isFinite(r.turns)?` · 平均 ${r.turns.toFixed(1)} 回合`:''}</span>${r.prev!=null?`<small>${saved.length?'原联盟队':'原冒险队'} ${esc(pct(r.prev))}${Number.isFinite(r.prevTurns)?` · ${r.prevTurns.toFixed(1)} 回合`:''}</small>`:''}</div>
     <div class="lg89team">${team.map((m,i)=>`<div ${member302(m)}><small>${i+1}</small>${sprImg(m.i,m.s)}<span>${m.s?'✨':''}${esc(nm(m.i))}<small>Lv.${m.l} · ${m.r} 阶</small></span></div>`).join('')}</div>
     ${reason?`<p>${reason}</p>`:`<button data-fill89 class="chip lg89fill" ${sending89?'disabled':''}>${sending89?'正在换队…':'放入'+regions89[reg]+'联盟队'}</button>`}
     ${msg89?`<p role="status">${esc(msg89)}</p>`:''}
     <div class="lg89line"><strong>逐场胜率</strong><small>重点 · ${esc(weak.name)}</small></div>
     ${r.rows.map((x,i)=>`<details data-fold="lg89-${reg}-${i}"><summary>${i+1} · ${esc(x.name)}<b style="float:right">${esc(pct(x.win))}</b></summary><p>${gyms[i].team.map(([id])=>esc(nm(id===643&&reg==='unova'&&SNAP.bossNight?644:id))).join(' · ')}</p></details>`).join('')}
     <details data-fold="lg89-info"><summary>配队依据 · 比较了 ${r.checked} 种阵容和顺序</summary>
-    <p>同一支队伍连战，每场前恢复。排除占用成员，传说或幻兽合计最多一只，超级进化最多一只。高出档位的阶数仅计 10%。整轮按各场模拟胜率相乘，异常状态与游戏实战可能有差异。未解锁地区可预演。</p></details></section>`;
+    <p>同一支队伍连战，每场前恢复。排除占用成员，传说或幻兽合计最多一只，超级进化最多一只。高出档位的阶数仅计 10%。整轮按各场模拟胜率相乘。入围队伍若各场模拟全胜，优先选整轮平均回合更少的。异常状态与游戏实战可能有差异。未解锁地区可预演。</p></details></section>`;
 }
 document.addEventListener('change',e=>{if(e.target.id==='tier89'){preview89=+e.target.value;msg89='';render()}});
 document.addEventListener('click',e=>{

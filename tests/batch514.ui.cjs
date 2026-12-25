@@ -40,6 +40,14 @@ async function setup(browser,width,kind){
  S.fl={day,under:{},used:{},copies:{}};S.eventTeams={};S.under={day,best:150,extra:n-1,used:{},slots:[],sent:0,n:1,next:['flooded','ancient','crystal','volcanic'].slice(0,n)};
  S.mons=[1,4,7,65,130,149,3,6,9,74,111,112,93,94,56,55].slice(0,3*n+3).map((id,i)=>({uid:'u'+i,id,level:65,rank:1,xp:0,shiny:false}));
  const list=kind==='empty'?[]:[{name:'测试',uid:'demo',since:123,pts:10000,status:'accepted',lend:[{u:'a',id:149,level:100,rank:5,shiny:true},{u:'x',id:373,level:100,rank:5,shiny:true},{u:'z',id:6,level:96,rank:4}]}];
+ if(kind.startsWith('prior')){
+   // The picker hides its own guest. No window.Cloud bridge in Chrome.
+   const m=list[0].lend.find(m=>m.u==='z'),key='f:demo:z';
+   S.fl.copies[key]={...m,uid:key,shiny:false,xp:0,lent:{from:'demo',u:'z'}};
+   S.eventTeams['under:0']=['u0','u2'];
+   S.eventTeams['under:0'].splice(+kind.at(-1)||0,0,key);
+ }
+ if(kind==='partial')S.eventTeams={'under:0':['u0'],'under:1':['u3','u4']};
  if(kind==='quota')S.fl.used={'f:demo:b':1,'f:demo:c':1};
  if(n>2)list.push({name:'样本',uid:'two',since:456,pts:10000,status:'accepted',lend:[{u:'b',id:376,level:100,rank:5,shiny:true},{u:'y',id:248,level:100,rank:5,shiny:true}]});
  a.Cloud={...a.Cloud,eggServer:false,friends:{...a.Cloud.friends,list,loaded:true,isTest:true}};
@@ -69,6 +77,9 @@ async function setup(browser,width,kind){
  a.EventTeam.open=(id,opt)=>{
    trace.opened.push({target:opt.key,edits:trace.edits,selected:Object.values(S.eventTeams).flat().length});
    if(trace.opened.length===n+1&&n>1){
+     if(kind==='priorGone')a.Cloud.friends.list[0].lend=a.Cloud.friends.list[0].lend.filter(m=>m.u!=='z');
+     if(kind==='priorChanged')a.Cloud.friends.list[0].lend.find(m=>m.u==='z').level--;
+     if(kind==='reorder')a.Cloud.friends.list[0].lend.reverse();
      if(kind==='withdraw')a.Cloud.friends.list[0].lend=[];
      if(kind==='limit'){S.fl.used['f:demo:removed']=1;E.save()}
      if(kind==='switch'){S.trainer.id++;E.save()}
@@ -107,12 +118,13 @@ async function setup(browser,width,kind){
  });
  const start=Date.now();await prepare.tap();
  try{
- if(['withdraw','limit','switch','manual','wild','level'].includes(kind)){
+ if(['withdraw','limit','switch','manual','wild','level','priorGone','priorChanged'].includes(kind)){
    await page.waitForFunction(n=>probe535.opened.length===n+1,n,{timeout:16000});
    await page.locator('[data-batch8=cancel]').waitFor({state:'hidden',timeout:7000});
    const trace=await page.evaluate(()=>probe535),s=await state();
    assert.equal(trace.edits,0);assert.equal(trace.leaked,false);
-   assert.equal(Object.values(s.selected).flat().length,0);
+   if(kind.startsWith('prior'))assert.deepEqual(Object.values(s.selected).flat(),['f:demo:z','u0','u2']);
+   else assert.equal(Object.values(s.selected).flat().length,0);
    assert.equal(s.count,0);assert.equal(await send.count(),0);assert.deepEqual(errors,[]);
    await page.close();console.log('PASS joint guard',kind);return;
  }
@@ -121,8 +133,14 @@ async function setup(browser,width,kind){
  const wanted=kind==='empty'?0:kind==='quota'?1:n;
  const trace=await page.evaluate(()=>probe535);
  assert.equal(trace.leaked,false);
- assert.equal(trace.opened.length,n===1?1:2*n);
- assert(trace.opened.slice(0,n+1).every(x=>x.edits===0&&x.selected===0));
+ const prior=kind.startsWith('prior');
+ assert.equal(trace.opened.length,n===1?1:2*n+Number(prior));
+ assert(trace.opened.slice(0,n+1+Number(prior)).every(x=>x.edits===0&&x.selected===(prior||kind==='partial'?3:0)));
+ if(prior){
+   assert.equal(before.picker,false);
+   assert(!Object.values(before.selected).flat().includes('f:demo:z'));
+   assert.deepEqual(await page.evaluate(()=>Object.keys(real440.Game.S.fl.used)),[]);
+ }
  assert.deepEqual(trace.sent.slice().sort(),kind==='empty'?[]:Array.from({length:n},(_,i)=>i));
  if(n>1)assert.match(before.txt,new RegExp('本批 '+n+' 队 · 借 '+wanted+' 只'));
  if(kind==='quota'){
@@ -213,6 +231,6 @@ async function setup(browser,width,kind){
  if(selected)assert.ok(['chromium','firefox'].includes(selected));
  for(const engine of (selected?[selected]:['chromium','firefox'])){
   const browser=await play[engine].launch();
-  try{for(const kind of (process.env.CASE514?process.env.CASE514.split(','):['normal','quota','empty','default','used','cancel','changed','four','slow','failed','stop','withdraw','limit','switch','manual','wild','level','retain','retired','gone']))await setup(browser,kind==='normal'?390:kind==='four'?320:820,kind)}finally{await browser.close()}
+  try{for(const kind of (process.env.CASE514?process.env.CASE514.split(','):['normal','quota','empty','default','used','cancel','changed','four','slow','failed','stop','withdraw','limit','switch','manual','wild','level','retain','retired','gone','prior0','prior1','prior2','priorGone','priorChanged','partial','reorder']))await setup(browser,kind==='normal'?390:kind==='four'?320:820,kind)}finally{await browser.close()}
  }
 })().catch(e=>{console.error(e);process.exitCode=1});
