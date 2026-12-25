@@ -1,6 +1,6 @@
 (function (root) {
   'use strict';
-  const build = 'c06-tower459';
+  const build = 'c06-tower510';
   if (!root.createTowerEngine && typeof module !== 'undefined' && module.exports) require('./tower-engine.js');
 
   // Version 0.6.252: inherited moves for alternate forms and fairy Arceus.
@@ -116,7 +116,7 @@
     for(const id of snap.dexShiny||[])state.dex[id]={caught:1,shiny:true};
     for(const m of snap.mons)if(m.s)state.dex[m.i]={caught:1,shiny:true};
     state.autoSwitch = switching(snap);
-    state.mons = pool(snap).map(mon => ({uid:mon.u, id:mon.i, level:mon.l, rank:mon.r,
+    state.mons = pool(snap).filter(mon => !engine.Game.DEX[mon.i]?.unique).map(mon => ({uid:mon.u, id:mon.i, level:mon.l, rank:mon.r,
       shiny:!!mon.s, taste:mon.taste, ban:mon.towerBan || mon.b, reg:mon.towerRegion}));
     engine.Game.sandbox(state, () => {
       const adventure = engine.Adventure.ensure();
