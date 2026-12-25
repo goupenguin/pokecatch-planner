@@ -1,11 +1,10 @@
 {
-  "version": "4.0.82",
-  "summary": "地下换出旧借宠前跨队核实，联盟全胜先比整轮用时。首页列三项安排，移动端减少重复刷新和洞穴特效。",
-  "sha256": "f5b163ab2f7bf5159958df5428fb26319c660a8e870dbb7f0a5751076800220d",
-  "firefoxSha256": "c5603cb002685b4e27285a7945f4c755daaf2c9ef85ec582516cdd9ab739aefc",
-  "userscriptSha256": "f8a1585e771b36e3d2b655b598c4aefa6ab4b8d2c84eefefa9cb0801b7ed31e8",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/1cd5ea54a8daa4b2cb649b5d669732580099314b/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/1cd5ea54a8daa4b2cb649b5d669732580099314b/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/1cd5ea54a8daa4b2cb649b5d669732580099314b/pcplanner.user.js",
-  "revision": "1cd5ea54a8daa4b2cb649b5d669732580099314b"
+  "version": "4.0.83",
+  "summary": "一键喂糖按目标经验从大到小，最后用小糖补差。低阶可临时用黄线，跨页关闭神奇糖就停。减少插件反复读取盒子的计算。",
+  "sha256": "c118ed6d07295e40bdb26652a25b3fbb22edcc05d446383afae52344b398135d",
+  "firefoxSha256": "106ba1eb6182e11ec2e74fb49d49fbe1677cdfcd86e3a61353432c962bebd253",
+  "userscriptSha256": "baf2657ce8583f58e523a8346ef01c2c77a3ceb6ae3c08fd5a94e47ec9104c5d",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
