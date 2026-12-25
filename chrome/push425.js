@@ -68,6 +68,23 @@ function casinoStyle438(el){
 [data-game425=push] [data-line474]{display:flex;width:100%;align-items:center;gap:7px;min-width:0}
 [data-game425=push] [data-line474] select{flex:0 0 98px!important;width:clamp(90px,24vw,122px);color:#80efce!important;font:700 12px/1.25 system-ui!important;background:#102d37!important;border:1px solid #397975!important;border-radius:7px;min-height:29px!important;padding:2px 4px!important}
 [data-game425=push] [data-line474] select:disabled{display:none}
+[data-game425=push] [data-push425]:has([data-line474]){
+  container:push510 / inline-size;display:grid!important;width:100%;
+  grid-template-columns:minmax(86px,1fr) minmax(86px,1fr) auto
+}
+[data-push425] [data-budget474]{grid-column:1/3}
+[data-push425] [data-line474]{grid-column:1/-1}
+[data-game425=push] [data-line474] :is(select,button){min-height:40px!important}
+[data-push425] [data-budget474][hidden]~[data-go425]{grid-column:1/3}
+[data-push425] [data-stop425]{min-width:60px!important}
+@container push510 (max-width:290px){
+  [data-push425] [data-budget474]:not([hidden]){grid-column:1/-1}
+  [data-budget474]:not([hidden])~[data-go425]{grid-area:2/2}
+  [data-game425=push] [data-budget474]:not([hidden])~[data-line474]{display:contents}
+  [data-budget474]:not([hidden])~[data-line474] select{grid-area:2/1;width:100%!important}
+  [data-budget474]:not([hidden])~[data-line474] button{grid-area:2/3}
+  [data-game425=push] [data-budget474]:not([hidden])~[data-line474] [data-note425]{grid-area:3/1/4/-1;text-align:center}
+}
 [data-game425=push] [data-push425]:has([data-stop425]:not([style*="display: none"])) [data-note425]{text-align:left}
 [data-game425=push] [data-mega474]{cursor:pointer}
 [data-game425=push] [data-sky426]{padding-top:1px}
@@ -157,15 +174,18 @@ let exits475,kernel475,scores475;
 function lane474(items,n=items.length){
   if(!n)return null;
   if(!kernel475){
-    exits475=new Float64Array(67);kernel475=new Float64Array(68);scores475=new Float64Array(67);
+    exits475=new Float64Array(67);kernel475=new Float64Array(135);scores475=new Float64Array(67);
     for(let k=0;k<9;k++){
       const shift=14*(k-4),weight=pegCounts474[k];
-      for(let d=0;d<68;d++)kernel475[d]+=weight*Math.max(0,42-Math.abs(d+shift))/42;
+      for(let d=0;d<68;d++)kernel475[67+d]+=weight*Math.max(0,42-Math.abs(d+shift))/42;
       for(let i=0;i<67;i++){
         const x=103+i+shift,edge=Math.max(0,Math.abs(x-136)-44);
         exits475[i]+=weight*((x<104||x>=168?1:0)-.014*edge*edge);
       }
     }
+    // Mirror the same 68 values once, avoiding two absolute distances
+    // for every lane of every item on each new board.
+    for(let d=1;d<68;d++)kernel475[67-d]=kernel475[67+d];
   }
   let low=169,high=103,total=0;
   for(let j=0;j<n;j++){
@@ -183,11 +203,20 @@ function lane474(items,n=items.length){
     const pad=total>=40?0:1;
     from=Math.floor(low)-103-pad;to=Math.ceil(high)-103+pad;
   }
+  if(from===to)return from+103;
+  // With one prize of sufficient weight only the two adjacent integers
+  // survive the same bound. Preserve the centre tie-break and sum order.
+  if(n===1&&to===from+1){
+    const f=low-Math.floor(low),a=total*(1-f),b=total*f;
+    const x=exits475[from]+(a*kernel475[67]+b*kernel475[68]);
+    const y=exits475[to]+(a*kernel475[68]+b*kernel475[67]);
+    return 103+(y>x+1e-7||Math.abs(x-y)<=1e-7&&from<33?to:from);
+  }
   const scores=scores475;
   for(let j=0;j<n;j++){
     const {aim,weight}=items[j],lo=Math.floor(aim),d=lo-103,f=aim-lo,a=weight*(1-f),b=weight*f;
-    const prior=j?scores:exits475;
-    for(let i=from;i<=to;i++)scores[i]=prior[i]+(a*kernel475[Math.abs(i-d)]+b*kernel475[Math.abs(i-d-1)]);
+    const prior=j?scores:exits475,k=67-d;
+    for(let i=from;i<=to;i++)scores[i]=prior[i]+(a*kernel475[k+i]+b*kernel475[k+i-1]);
   }
   let target=136,best=-Infinity;
   for(let i=from;i<=to;i++){
@@ -208,10 +237,16 @@ function unique497(items,id){
 // Scratch space contains only numeric scores. Never return a reference to
 // it or retain a board, a prize or a trainer between calls.
 const lanes497=[];
-function pushAim474(push,previous){
+// Paired 0.6.32 boards show a benefit from protecting drifting prizes at
+// 400+ paid launches. Retain the short strategy at the end of a long run.
+const protectAt510=400;
+function boost510(left,limit){
+  return limit>=protectAt510&&left>64&&left<=limit?Math.min(1,(left-64)/100):0;
+}
+function pushAim474(push,previous,remaining=0,limit=0){
   const board=push?.board474;
   if(!board||!Array.isArray(board.items)||!Number.isFinite(board.t))return null;
-  const items=board.items,dt=board.t-previous?.t;
+  const items=board.items,dt=board.t-previous?.t,boost=boost510(remaining,limit);
   const prior=dt>0&&dt<=5.5&&previous.unique?previous:null;
   let n=0,lead=-1,best=-Infinity,priorOnce;
   let id,x,y,drift,green,left;
@@ -222,7 +257,7 @@ function pushAim474(push,previous){
     const open=px>=24&&px<104||px>=168&&px<248;
     // Once past the fences there is no useful lateral correction.
     if(py>=204&&!open)continue;
-    const value=(rare497.test(tag)?95:0)+py*.55+(open?42:0)-Math.abs(px-axis)*.42-z*3;
+    const rare=rare497.test(tag),value=(rare?95:0)+py*.55+(open?42:0)-Math.abs(px-axis)*.42-z*3;
     let dx=0;
     if(prior&&prior.id===tag&&Math.abs(px-prior.x)<=40&&Math.abs(py-prior.y)<=55&&
        (priorOnce??=unique497(items,tag)))dx=px-prior.x;
@@ -231,8 +266,10 @@ function pushAim474(push,previous){
     const row=lanes497[n]??={aim:0,weight:0};
     row.aim=Math.max(104,Math.min(168,136+(raw-136)*.14));
     row.weight=Math.max(12,36+value);
-    if(value>best){
-      lead=n;best=value;id=tag;x=px;y=py;drift=dx;green=open;left=onLeft;
+    // Do not inflate lane pressure. Only the lead prize changes.
+    const score=boost?value+boost*((py<151&&(px<87||px>185)?120:0)+(py>=204?-150:rare?120:0)):value;
+    if(score>best){
+      lead=n;best=score;id=tag;x=px;y=py;drift=dx;green=open;left=onLeft;
     }
     n++;
   }
@@ -297,16 +334,41 @@ function forecast426(container,memory){
   line.append(summary,toggle);container.replaceChildren(line,tracker,strategy,details);
   let stamp='',rows=[],base=null,snap=null,session=null,open=false,played=0,mega=false;
   let reportKey,report,trackerKey='',owner474=null,lastBoard=null,target=null,boardAt=0,drawn='';
+  let limit510=0,left510=0,prior510=null;
+  function setLeft510(left,limit){
+    const before=boost510(left510,limit510);
+    limit510=limit;left510=left;
+    // Only the lead ranking is sensitive to the budget. Re-evaluate it on
+    // the existing board without ever refreshing its timestamp or motion.
+    if(before!==boost510(left,limit)&&lastBoard&&target){
+      target=pushAim474({board474:lastBoard},prior510,left,limit);
+    }
+  }
   function remember475(){
     if(!memory||!owner474||!base)return;
     if(memory.size>=6&&!memory.has(owner474))memory.delete(memory.keys().next().value);
-    memory.set(owner474,{base,played,mega,lastBoard,target,boardAt});
+    memory.set(owner474,{base,played,mega,lastBoard,target,boardAt,prior510,boosted:boost510(left510,limit510)>0});
   }
   const set=(target,value)=>display425(target,'textContent',value);
   const pos=['左侧','中左','中右','右侧'];
+  let closed510=null;
   function render(){
     const p=snap?.casino?.push;
     const missing=!p||!base;
+    // The collapsed header uses no board coordinates or wallet history.
+    // Always reconcile the board and Mega receipts before this display check.
+    if(missing||open)closed510=null;
+    else{
+      const c=closed510;
+      if(c&&c.owner===owner474&&c.played===played&&c.saved===base.played&&
+         c.gg===base.gg&&c.k===base.k&&c.mc===base.mc&&c.mega===mega&&
+         c.ready===p.hasMega&&c.normal===p.alakaziteNormal&&c.shiny===p.alakaziteShiny&&
+         c.done===p.alakaziteDone&&c.lock===snap.lockOnly&&c.travel===snap.travelTo&&
+         c.unlocked===snap.story?.unlocked)return;
+      closed510={owner:owner474,played,saved:base.played,gg:base.gg,k:base.k,mc:base.mc,mega,
+        ready:p.hasMega,normal:p.alakaziteNormal,shiny:p.alakaziteShiny,done:p.alakaziteDone,
+        lock:snap.lockOnly,travel:snap.travelTo,unlocked:snap.story?.unlocked};
+    }
     display425(toggle,'hidden',missing);
     display425(details,'hidden',missing||!open);
     display425(strategy,'hidden',missing||!open);
@@ -356,7 +418,9 @@ function forecast426(container,memory){
     const point=performance.now()-boardAt<=8500?target:null;
     const aimInfo=aim.value==='items'?point?aimText475(point):'暂无可用位置，先投中间三点':
       aim.value==='pulse'?'在中间三个位置轮换投币':aim.value==='direct'?'上一枚落下就投，不等待瞄准':'瞄准中线，优先回收代币';
-    set(modeInfo,aim.value==='items'?aimInfo+'。优先拿道具，可能多耗币。':aimInfo);
+    set(modeInfo,aim.value==='items'?aimInfo+(limit510>=protectAt510?
+      left510>64?'。长局优先救偏移和稀有道具，可能多耗币。':'。收尾优先推近处道具。':
+      '。道具优先，满 '+protectAt510+' 投加强侧边纠偏，可能多耗币。'):aimInfo);
     // Exact inputs to the read-only item report. Recheck the live counters
     // and the Mega warning above even on an unchanged or lagging board.
     const key426=JSON.stringify([key,p.table,session?.at,session?.items,session?.paid,session?.won]);
@@ -396,15 +460,21 @@ function forecast426(container,memory){
   };
   return {
     toggle,aim,render,
+    budget510(limit=0){
+      setLeft510(limit,limit);
+      remember475();
+      if(open)render();
+    },
     target474(){return performance.now()-boardAt<=8500?target:null},
     settings(){if(!open)toggle.click()},
     update(s,ledger){
       const owner=JSON.stringify([s?.seed?.id,s?.seed?.since,s?.linkSide]);
       if(owner!==owner474){
-        owner474=owner;
+        owner474=owner;limit510=left510=0;prior510=null;
         const m=memory?.get(owner);
         base=m?.base||null;played=m?.played||0;mega=m?.mega||false;
-        lastBoard=m?.lastBoard||null;target=m?.target||null;boardAt=m?.boardAt||0;
+        lastBoard=m?.lastBoard||null;target=m?.target||null;boardAt=m?.boardAt||0;prior510=m?.prior510||null;
+        if(m?.boosted&&target&&lastBoard)target=pushAim474({board474:lastBoard},prior510);
         snap=null;
       }
       const p=s?.casino?.push,board=p?.board474;
@@ -420,9 +490,10 @@ function forecast426(container,memory){
         const changed=!lastBoard||!sameBoard475(board.items,lastBoard.items);
         // A duplicate tick says nothing about motion. On the first new
         // stationary tick, recompute once without the previous correction.
-        if(changed||target?.drift&&board.t>lastBoard.t||!target&&board.t!==lastBoard?.t)
-          target=pushAim474(p,target);
-        else if(target&&target.t!==board.t)target={...target,t:board.t};
+        if(changed||target?.drift&&board.t>lastBoard.t||!target&&board.t!==lastBoard?.t){
+          prior510=target;
+          target=pushAim474(p,prior510,left510,limit510);
+        }else if(target&&target.t!==board.t){prior510=null;target={...target,t:board.t}}
         if(!lastBoard||board.t>lastBoard.t)boardAt=performance.now();
         lastBoard=board;
       }
@@ -445,8 +516,13 @@ function forecast426(container,memory){
       }
       render();
     },
-    coin(count){
-      if(!base||Number.isSafeInteger(count)&&count<=played)return;
+    coin(count,left){
+      const updated=limit510&&Number.isSafeInteger(left)&&left>=0&&left<left510;
+      if(updated)setLeft510(left,limit510);
+      if(!base||Number.isSafeInteger(count)&&count<=played){
+        if(updated){remember475();if(open)render()}
+        return;
+      }
       played++;
       const n=played-base.played;
       if(!mega&&!snap?.casino?.push?.alakaziteDone&&base.mc+n-Math.floor((base.gg+n)/50)>=3300)mega='flight';
@@ -534,7 +610,7 @@ PCP.aimClock427=aimClock427;
 const flightMs436=760;
 let landAt436=0,aimChoice440=null,budgetChoice502=null;
 function pushBudget502(owner,coins){
-  const pct=budgetChoice502?.owner===owner?budgetChoice502.pct:10;
+  const pct=owner&&budgetChoice502?.owner===owner?budgetChoice502.pct:10;
   return {pct,count:quota502(coins,pct)};
 }
 function quota502(coins,pct){
@@ -647,6 +723,7 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
   function finish(text){
     dropAim();clearTimeout(timer);timer=null;
     if(run){
+      if(run.items)forecast?.budget510?.();
       message=line(run,text);
       settled=run.done>0&&!run.wait&&(!run.halt||run.halt==='已停止')&&
         ['投完了','已停止'].includes(text)?{run,text}:null;
@@ -674,7 +751,7 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
     r.wait=false;r.done++;r.phase='等硬币落下';r.sync=0;r.aimSince=null;
     const b=r.base;
     ledger=b?{coins:amount,played:b.played+r.done,paid:b.paid+price*r.done,won:b.won+(r.confirmedIncome||0),pending:r.income!==(r.confirmedIncome||0)}:null;
-    forecast?.coin(ledger?.played);
+    forecast?.coin(ledger?.played,r.limit-r.done);
     clearTimeout(timer);
     if(r.halt)return finish(r.halt);
     if(r.done===r.limit)r.pause=false;
@@ -859,6 +936,7 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
     if(why&&why!=='同步中'){message=why;view();return}
     message='';settled=null;
     run={limit,items:forecast?.aim?.value==='items',direct:forecast?.aim?.value==='direct',pulse:forecast?.aim?.value==='pulse',done:0,income:0,wait:false,phase:'正在核对',base:baseline()};
+    if(run.items)forecast?.budget510?.(limit);
     // Select one immediately on a guarded start. Keyboard and native
     // controls can fire during the initial wait. This sends no launch.
     if(!why&&!singleLaunch(run))return;

@@ -45,10 +45,13 @@ let BMEM=null;try{B.storage.onChanged.addListener((c,a)=>{if(a!=='local'||!BMEM)
 async function load(){if(!BMEM){const o=await P(['pcpSnap','pcpRem']);if(!BMEM)BMEM={pcpSnap:o.pcpSnap,pcpRem:o.pcpRem}}return {snap:BMEM.pcpSnap,prefs:PCR.norm(BMEM.pcpRem),data:await megaData()}}
 // 0.2.9.6：存档快照变了但提醒时刻没变，就不再把几百个闹钟全删了重建
 // P-14：删除 1 分钟轮询 pcp|tick（省下每天 1,440 次无意义后台唤醒），事件本身已按精确时刻 pcp|ev| 调度。
-let RSIG=null;async function reschedule(){if(!B.notifications||!B.alarms||!await bgActive())return;const rev=BG_REV;const {snap,prefs,data}=await load();if(BG_PAUSED||rev!==BG_REV)return;const now=Date.now();
+let RSIG=null,RDEP=null;async function reschedule(){if(!B.notifications||!B.alarms||!await bgActive())return;const rev=BG_REV;const {snap,prefs,data}=await load();if(BG_PAUSED||rev!==BG_REV)return;const now=Date.now();
+  const dep=JSON.stringify([prefs,snap?.seed,snap?.linkSide??snap?.link?.side,snap?.under,snap?.eggs,snap?.trade107,snap?.tradeDeadlines214,snap?.raidDaily,snap?.candy,snap?.bloc,snap?.buffs,snap?.story?.unlocked,snap?.story?.badges,snap?.mega,Math.floor(now/3600000)]);
+  if(dep===RDEP&&RSIG!==null)return;
   const want=prefs.notify?PCR.events(snap,prefs,data,now).slice(0,200).filter(e=>e.at>now&&e.at<now+7*864e5):[];
   const sig=want.map(e=>e.key+'@'+e.at).join(',');const all=await B.alarms.getAll();if(BG_PAUSED||rev!==BG_REV)return;
   if(all.some(a=>a.name==='pcp|tick'))await B.alarms.clear('pcp|tick');
+  RDEP=dep;
   if(sig===RSIG)return;RSIG=sig;
   const keep=new Set(want.map(e=>'pcp|ev|'+e.key));for(const a of all)if(!BG_PAUSED&&rev===BG_REV&&a.name.startsWith('pcp|ev|')&&!keep.has(a.name))await B.alarms.clear(a.name);
   if(BG_PAUSED||rev!==BG_REV)return;

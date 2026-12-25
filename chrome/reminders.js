@@ -14,7 +14,7 @@ function tradeTimers214(snap,now){
   });
 }
 const KINDS=[
- ['berry','树果快用完 / 已用完',true,'每种生效中的树果：快结束时提醒一次，结束时再提醒一次。树果没叠满 8 层的，提醒会更醒目，提示「没满就要续上」。'],
+ ['berry','树果快用完 / 已用完',true,'生效中的树果快结束和刚结束时各提醒一次。同种树果剩余 7 小时 55 分及以下可续。'],
  ['egg','培育屋的蛋孵好了',true,'培育屋里每个蛋到了孵化时间就提醒。'],
  ['daily','每日刷新（北京时间每天 07:00 左右）',true,'今日异色团体战换新、地下探险次数重置。'],
  ['weekly','每周二轮换（北京时间周二 07:00 左右）',true,'传说超级团体战换首领。'],
@@ -86,15 +86,18 @@ const BJ=t=>IFX('bj','zh-CN',{timeZone:'Asia/Shanghai',hour12:false,month:'2-dig
 const HM=t=>IFX('hm','zh-CN',{timeZone:'Asia/Shanghai',hour12:false,hour:'2-digit',minute:'2-digit'}).format(new Date(t));
 const NAMES={'razz-berry':'蔓莓果','golden-razz-berry':'金色蔓莓果','cheri-berry':'樱子果','bluk-berry':'墨莓果','nanab-berry':'蕉香果','enigma-berry':'谜芝果','pinap-berry':'凰梨果','lansat-berry':'兰萨果','starf-berry':'星桃果','rowap-berry':'雾莲果','pomeg-berry':'榴石果'};
 const FAM={'razz-berry':'捕捉率','golden-razz-berry':'捕捉率','cheri-berry':'只出现常见种类','bluk-berry':'少见种类出现率','nanab-berry':'稀有种类出现率','enigma-berry':'未捕获种类出现率','pinap-berry':'战斗经验','lansat-berry':'金钱','starf-berry':'野生异色率','rowap-berry':'游走宝可梦','pomeg-berry':'宝可梦群'};
-const UNIT=60*MIN,STACK=8;
+// Also used by the standalone reminder page before core.js is available.
+function visibleBerry510(s,v){
+  return !!v&&Number.isFinite(+v.until)&&(G.PCP?.berryVisible510?G.PCP.berryVisible510(s,v):!(v.side==='from'&&(s.linkSide||s.link?.side)==='to'));
+}
 // 返回提醒列表：每项 {key,kind,at(提醒时刻),title,body,urgent,span(显示多久)}
 function events(snap,prefs,data,now=Date.now()){const P=norm(prefs),out=[];if(!snap)return out;const lead=P.leadMin*MIN;
   const add=e=>{if(P.on[e.kind]){if(e.startMs==null)e.startMs=e.at;if(e.endMs==null)e.endMs=e.at+(e.span||30*MIN);out.push(e)}};
-  if(P.on.berry)for(const [fam,v] of Object.entries(snap.buffs||{})){if(!v||!Number.isFinite(+v.until))continue;const until=+v.until;if(until<now-30*MIN)continue;
-    const nm=NAMES[v.key]||v.key,eff=FAM[v.key]||fam;const left0=until-now;const stacks=Math.max(0,left0/UNIT);const full=left0+UNIT>STACK*UNIT;
+  if(P.on.berry)for(const [fam,v] of Object.entries(snap.buffs||{})){if(!visibleBerry510(snap,v))continue;const until=+v.until;if(until<now-30*MIN)continue;
+    const nm=NAMES[v.key]||v.key,eff=FAM[v.key]||fam;
     const tag=`${nm}（${eff}）`;
     add({key:`berry|lead|${fam}|${v.key}|${until}`,kind:'berry',at:until-lead,startMs:until,endMs:until,span:lead,urgent:true,
-      title:`没满就要续上：${nm}快用完了`,body:`${tag}还剩约 ${P.leadMin} 分钟，${HM(until)} 结束。叠加最多 8 层，现在不到 1 层，续上最划算。只提醒，不会替你吃。`});
+      title:`${nm}快用完了`,body:`${tag}还剩约 ${P.leadMin} 分钟，${HM(until)} 结束。同种最多续到 8 小时。只提醒，不会替你吃。`});
     add({key:`berry|end|${fam}|${v.key}|${until}`,kind:'berry',at:until,span:30*MIN,urgent:true,
       title:`${nm}已经用完`,body:`${tag}在${HM(until)} 结束了。需要的话回游戏续上。只提醒，不会替你吃。`})}
   if(P.on.egg)for(const e of snap.eggs||[]){if(!e||!Number.isFinite(+e.hatchAt))continue;const t=+e.hatchAt;if(t<now-30*MIN)continue;
@@ -190,7 +193,7 @@ function megaEnds(snap,data,now,push){
 function deadlines(snap,data,now=Date.now()){const out=[];if(!snap)return out;
   const push=(at,kind,title)=>{if(!Number.isFinite(+at)||at<now-5*MIN)return;out.push({at:+at,kind,title})};
   for(const e of snap.eggs||[])if(e&&Number.isFinite(+e.hatchAt)){const n=eggName(e.id,data);push(+e.hatchAt,'egg',n?`${n}蛋孵好`:'培育屋的蛋孵好')}
-  for(const [fam,v] of Object.entries(snap.buffs||{})){if(!v||!Number.isFinite(+v.until))continue;
+  for(const v of Object.values(snap.buffs||{})){if(!visibleBerry510(snap,v))continue;
     const nm=NAMES[v.key]||v.key;push(+v.until,'berry',`${nm}用完`)}
   for(const {at,label} of tradeTimers214(snap,now))push(at,'trade',label+'到期');
   const d=nextParis(null,0,0,now);if(d)push(d,'daily','每日刷新（异色团体战 / 地下次数）');
@@ -202,7 +205,7 @@ function deadlines(snap,data,now=Date.now()){const out=[];if(!snap)return out;
 function hud(snap,data,now=Date.now(),prefs){const out=[];if(!snap)return out;const P=norm(prefs),on=P.on||{};
   const ok=k=>on[k]!==false;
   const sh=at=>{const m=Math.max(0,Math.round((at-now)/MIN));if(m<1)return '不到 1 分';if(m<60)return m+' 分';const h=Math.floor(m/60),mm=m%60;return mm?h+' 小时 '+mm+' 分':h+' 小时'};
-  if(ok('berry')){const berries={};for(const v of Object.values(snap.buffs||{})){if(v&&Number.isFinite(+v.until))berries[v.key]=+v.until}
+  if(ok('berry')){const berries={};for(const v of Object.values(snap.buffs||{})){if(visibleBerry510(snap,v))berries[v.key]=+v.until}
     for(const [k,at] of Object.entries(berries)){const nm=NAMES[k]||k;
       if(at<=now){if(now-at<36*3600000)out.push({pri:0,at,icon:'🍓',kind:'berry',txt:nm+' 已用完'})}
       else if(at-now<=45*MIN)out.push({pri:2,at,icon:'🍓',kind:'berry',txt:nm+' 还剩 '+sh(at)})}}

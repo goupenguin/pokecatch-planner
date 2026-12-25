@@ -405,7 +405,20 @@ function inventorySource(src) {
   const totalWatchScreens = watchScreenCalls - 1 + routeScreens;
   const hasHubWatchScreen = src.includes('watchScreen._hub494');
   // Exclude per-port candy replay listener and watchScreen's template registration
-  const permanentDocDirect = docVisDirect - 2;
+  // One-click feeding cancels on hide only for the lifetime of a pending dose.
+  const feedDuringAction = src.includes("document.addEventListener('visibilitychange',stop,opts);");
+  if (feedDuringAction) {
+    const run = sliceBetween(src, 'async function run503(view)', "document.addEventListener('visibilitychange',stop,opts);");
+    assert(run.includes('opts={signal:controller.signal,capture:true}') && run.includes('view.job=job;'));
+    assert(sliceBetween(src, 'function finish503(', 'async function run503(view)').includes('view.job?.controller.abort()'));
+  }
+  // The one-shot server-error handler and the normal game are mutually exclusive.
+  const outage=src.includes("document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()},{once:true});");
+  if(outage){
+    const boot=sliceBetween(src,"if((()=>{","}else if(document.documentElement.dataset.pcpInst");
+    assert(boot.includes("if(auto){")&&boot.includes("if(document.hidden)stop()},{once:true}"));
+  }
+  const permanentDocDirect = docVisDirect - 2 - Number(feedDuringAction) - Number(outage);
   const watchScreenVisListeners = hasHubWatchScreen ? 1 : totalWatchScreens;
   const permanentTotal = permanentDocDirect + watchScreenVisListeners + winVisDirect;
   return {

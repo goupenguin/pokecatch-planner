@@ -59,8 +59,11 @@ for(const mask of [0,1,2,3])for(const roll of [.0999,.1]){
   assert.deepEqual(got,['alakazite',mask===0?roll<.1:mask===1]);
 }
 const itemFn=ui.slice(ui.indexOf('function El('),ui.indexOf('const nl='));
-const evo=JSON.parse(ui.match(/nr=(\[.*?\])/)[1]);
-const pick=new Function('V','De','Ae','nr',itemFn+'return El(7)');
+// The two public 0.6.32 builds changed the local binding of the evolution list.
+const [,name,items]=ui.match(/Pi="alakazite",(\w+)=(\["kings-rock",.*?\])/);
+const evo=JSON.parse(items);
+assert(itemFn.includes('item:'+name+'['));
+const pick=new Function('V','De','Ae',name,itemFn+'return El(7)');
 for(const [roll,expected] of [[.2,{item:'gem',g:'normal.3'}],[.7,{item:'fire-stone'}],[.95,{item:'kings-rock'}]]){
   assert.deepEqual(pick({fixedRoll:(k,n,i)=>{assert.equal(k,'pushsky');assert.equal(n,7);return [roll,.999,0,0][i]}},ref,()=>['fire-stone'],evo),expected);
 }

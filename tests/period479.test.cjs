@@ -73,7 +73,7 @@ function createHarness() {
     'wildTabs', 'wildFallback', 'wildOrder',
     'wildOwnerOk479', 'wildReachable479', 'wildRowForms479', 'wildFormState479', 'wildAnalyzeRows479',
     'wildOwnedRarity479', 'wildRankOwned479', 'wildOwnedBasis479', 'findNextWildGap479', 'wildPeriodEmpty479',
-    'wildHighlights', 'wildRow', 'wildRoutes', 'wildResults', 'updateWildResults', 'wildEntryText',
+    'wildHighlights', 'wildRow', 'wildRoutes', 'wildRescueMarkup516', 'wildResults', 'updateWildResults', 'wildEntryText',
     'previewFor', 'waitTabs312', 'waitWild311', 'stopOrdinary506', 'ordinaryPanel506', 'wildPanel'
   ];
   const extracted = fnNames.map(n => extractFn(appSource, n)).join('\n');
@@ -700,6 +700,26 @@ function makeIdx(monIds = [], dexIds = monIds) {
   assert(shown>0&&excluded>0);
   api.setState({WCATCH505:true,SNAP:{...snapAEmpty,capture505:{on:false}}});
   const disabled=api.wildPanel();
+  assert.match(disabled,/data-wrescue516/);
+  let advice=0;
+  for(let n=10;n<60&&!advice;n++){
+    const snap={...snapAEmpty,wildN:n*2401,items:{'razz-berry':1,'golden-razz-berry':1}};
+    api.setState({D:data505,SNAP:snap,WCATCH505:true,WPERIOD:0,WFILT:'all'});
+    const markup=api.wildPanel();
+    if(!markup.includes('data-wrescue516')||!markup.includes('蔓莓果 ×'))continue;
+    advice++;
+    assert.match(markup,/临近目标再核对果效/);
+    assert.equal(api.getState().WCHOICES.length,0);
+    assert.equal(api.getState().WQUEUE.items.length,0);
+    const view=api.getState().wildView;
+    const cached=view.rescue516(view.sourceRows(),'all');
+    assert.equal(view.rescue516(view.sourceRows(),'all'),cached);
+    api.setState({SNAP:snapB});
+    assert.equal(view.rescue516(view.sourceRows(),'all'),null);
+    api.setState({SNAP:{...snap,items:{}}});
+    assert.doesNotMatch(api.wildPanel(),/蔓莓果 ×/);
+  }
+  assert.equal(advice,1,'empty-period remedies rendered once, no auto actions');
   assert.match(disabled,/游戏已关闭捕捉/);assert.equal(api.getState().WCHOICES.length,0);
   console.log('505 visible, excluded',shown,excluded);
 }

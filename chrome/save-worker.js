@@ -295,7 +295,7 @@ function fingerprints110(snap,quiet=false,worker174=false){
   }
   if(worker174)rosterHash174={mons,a,b,c,d};
   const all={};for(const k in snap)if(k!=='mons'&&k!=='readAt'&&k!=='savedAt435'&&k!=='src'&&k!=='_sig'&&k!=='_calcSig')all[k]=snap[k];
-  const skip=new Set(['mons','readAt','savedAt435','src','_sig','_calcSig','money','battles','lastTick','pace','rst','wildN','capture505','items','buffs','eggs','eggLaid','eggProgress','eggTick','legTries','tradeDeadlines214']);
+  const skip=new Set(['mons','readAt','savedAt435','src','_sig','_calcSig','money','battles','lastTick','pace','rst','wildN','capture505','items','buffs','eggs','eggLaid','eggProgress','eggTick','legTries','tradeDeadlines214','casino']);
   const rest={};for(const k in snap)if(!skip.has(k))rest[k]=snap[k];
   if(snap.story)rest.story={u:snap.story.unlocked,b:(snap.story.badges||[]).length,p:(snap.story.paid||[]).length,g:snap.story.gymLeader,a:snap.story.activity};
   if(worker174&&snap.dexHere&&Array.isArray(snap.dexCaught)){
@@ -323,7 +323,7 @@ function decodedSave(save){
   }
   return decodedValue;
 }
-let lvKey=null,lvCached=null,lvCachedObservation=null,lvCachedPace=null;
+let lvKey=null,lvCached=null,lvCachedObservation=null,lvCachedPace=null,lvCachedPaceSig='';
 // P-12: 按真实依赖子集缓存 wildPredict（非野生战/仅涨 XP 时 O(1) 命中，不重跑 wildPredict）
 let done174;
 let wildDepKey=null,wildHour=null,wildBuff=null,wildCached=null,wildReady=false;
@@ -463,11 +463,14 @@ self.onmessage=async event=>{
       if(z||b?.megaRaid||b?.raid||b?.zone!=null||b?.roam){
         const foe=b?.enemies?.[0]?.id??z?.foe??z?.id,cx=bossChroma445(state,foe);
         const key=b?.megaRaid||z?.mch,m=state.mega;
+        const zid=z?.id??b?.zone,etKey=zid!=null?'zone:'+zid:null;
+        const et=etKey&&Array.isArray(state.eventTeams?.[etKey])?{[etKey]:state.eventTeams[etKey].slice(0,6)}:null;
         counters={...bossCounters441(state),team:state.team?.slice(0,6),road:state.road?.slice(0,6),
+          ...(et?{eventTeams:et}:{}),
           ...(b?.roam?{bag166:{'master-ball':state.items?.['master-ball']}}:{}),
-          legTries:{[foe]:state.legTries?.[foe]},mega:key&&m?{
+          legTries:{[foe]:state.legTries?.[foe]},mega:key&&m&&typeof m==='object'?{
             r:{[key]:m.r?.[key]},g:{[key]:m.g?.[key]},s:{[key]:m.s?.[key]},dry:{[key]:m.dry?.[key]}
-          }:{r:m?.r},
+          }:m!=null&&typeof m!=='object'?m:{r:m?.r},
           cxTries:cx?{[z.id]:{tries:cx.tries,caught:cx.caught}}:{}};
       }
       self.postMessage({type:'result',id:m.id,why:m.why,identical,...(reuse?{lockRef:lockBase.id,snapshot:live}:{snapshot}),
@@ -502,11 +505,11 @@ self.onmessage=async event=>{
       const key=JSON.stringify([mode,candyPlan.rules,candyPlan.lines,candyPlan.reserve,candyPlan.rows.filter(row=>ids.includes(row.uid)),unpacked.buddy&&unpacked.buddy.uid,ids.map(u=>{const m=members.get(u);return m?[u,m.uid,m.id,m.shiny,m.level,m.xp,m.rank]:[u]})]);
       // P-04: lvKey 未变时 pace 返回 null，避免每分钟重复写 pcpLvPace 触发全扩展 storage.onChanged 广播
       if(key===lvKey){lv=lvCached;observation=lvCachedObservation?{b:save.stats&&save.stats.battles,team:lvCachedObservation.team}:null;pace=null}
-      else{lv=teamLv(unpacked,members);observation=lvObservation;pace=lvPace;lvKey=key;lvCached=lv;lvCachedObservation=observation;lvCachedPace=pace}
+      else{lv=teamLv(unpacked,members);observation=lvObservation;const paceSig=lvPace?JSON.stringify(lvPace.r):'';pace=paceSig&&paceSig!==lvCachedPaceSig?(lvCachedPaceSig=paceSig,lvPace):null;lvKey=key;lvCached=lv;lvCachedObservation=observation;lvCachedPace=lvPace}
     }catch(_){}}
     let D0=save;try{D0=decodedSave(save)||save}catch(_){}const cxTries={};try{for(const [z,v] of Object.entries(D0.elite||{})){if(v&&v.cx&&typeof v.cx==='object')cxTries[z]={tries:Math.max(0,Math.floor(+v.cx.tries||0)),caught:!!v.cx.caught,won:!!v.cx.won}}}catch(_){}
     // 0.4.20：悬浮条传说统计要读捕捉次数、树果和活动队伍；异色精英捕捉战的次数记在 elite[区域].cx.tries
-    const pageSave={adv:save.adv,road:save.adv?.zone?D0.road?.slice(0,6):null,mega:save.mega,trainer:save.trainer,stats:save.stats,legTries:D0.legTries||save.legTries||{},buffs:D0.buffs||save.buffs||null,eventTeams:D0.eventTeams||save.eventTeams||null,cxTries};
+    const pageSave={candyRare:D0.candyRare,adv:save.adv,road:save.adv?.zone?D0.road?.slice(0,6):null,mega:save.mega??{},trainer:save.trainer,stats:save.stats,legTries:D0.legTries||save.legTries||{},buffs:D0.buffs||save.buffs||null,eventTeams:D0.eventTeams||save.eventTeams||null,cxTries};
     const z445=save.adv?.zone;
     if(z445&&D0.elite?.[z445.id]?.cxf){
       const cx=bossChroma445(D0,save.adv.battle?.enemies?.[0]?.id??z445.foe??z445.id);
@@ -540,8 +543,12 @@ self.onmessage=async event=>{
       const rows=pageSave.npc409=PCP.npcOrders409(D0,snapshot,self.__pcpSP);
       // Only the projected outcome is needed in planner/reminder snapshots.
       if(snapshot.trade107?.offers?.length){
+        // Match each native order at most once, even for identical species
+        // and timestamps. Neither the order ID nor the trainer leaves this worker.
+        const remaining=rows.filter(r=>r.shiny);
         const offers=snapshot.trade107.offers.map(o=>{
-          const row=rows.find(r=>r.shiny&&r.id===o.id&&r.expires===o.expires&&(r.sourceAt||0)===o.at);
+          const i=remaining.findIndex(r=>r.id===o.id&&r.expires===o.expires&&(r.sourceAt||0)===o.at);
+          const row=i<0?null:remaining.splice(i,1)[0];
           return row&&row.state!=='unknown'?{...o,npc409:{state:row.state,at:row.at,expires:row.expires}}:o;
         });
         snapshot={...snapshot,trade107:{...snapshot.trade107,offers}};

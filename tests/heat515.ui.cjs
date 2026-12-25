@@ -1,0 +1,111 @@
+// From repo root: node tests/heat515.ui.cjs
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const read=f=>fs.readFileSync(path.join(process.env.PCP_OFFICIAL440||process.env.PCP_OFFICIAL||'dist/official453',f),'utf8');
+async function setup(browser,width){
+ const errors=[];
+ const dir=path.resolve(process.env.CHROME515||'chrome');
+ const manifest=JSON.parse(fs.readFileSync(path.join(dir,'manifest.json'),'utf8'));
+ const page=await browser.newPage({viewport:{width,height:width<460?844:width<1000?1180:800},hasTouch:true,serviceWorkers:"block"});
+ page.setDefaultTimeout(7000);
+ const boot=read('fetch440-boot.js'),a=boot.indexOf('d='+String.fromCharCode(96)+'\n  <div id="app">')+3,html=boot.slice(a,boot.indexOf(String.fromCharCode(96),a));
+ page.on('pageerror',e=>errors.push(e.message));
+ await page.route('**/*',r=>{let p=new URL(r.request().url()).pathname;
+ if(r.request().url()==='https://pokecatch-online.app/')return r.fulfill({contentType:'text/html',body:'<!doctype html><html lang="zh-Hans" class="px"><head><meta charset="utf-8"></head><body>'+html+'</body></html>'});
+ if(/^blob:|^data:/.test(r.request().url()))return r.continue();if(/^\/(?:data\/)?[\w.-]+\.(js|css|json)$/.test(p)&&fs.existsSync(dir+p))return r.fulfill({path:dir+p});
+ if(/\.(png|gif|webp)$/.test(p))return r.fulfill({status:200,body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=','base64'),contentType:'image/png'});
+ return r.abort();
+ });
+ await page.addInitScript(({day,version})=>{
+ localStorage.setItem('pokecatch.dayfile',day);
+ // All requests are intercepted offline. Simulate the native online flag.
+ Object.defineProperty(navigator,'onLine',{get:()=>true});
+ window.ONLINE=1;window.BUILD='9e78ef7b17';window.LANG_PICK={pref:'zh-Hans',lang:'zh-Hans',LANGS:['zh-Hans','fr']};window.Theme={on(){},get(){return 'dark'},pref:'dark',apply(){}};
+ const sub=[],store={};window.browser={runtime:{id:'simulation',getURL:x=>location.origin+'/'+x,getManifest:()=>({version}),sendMessage:async()=>({}),onMessage:{addListener(){}}},storage:{onChanged:{addListener(f){sub.push(f)}},local:{get:async k=>Object.fromEntries([].concat(k).map(key=>[key,store[key]])),set:async values=>{Object.assign(store,values);for(const f of sub)f(Object.fromEntries(Object.entries(values).map(([k,v])=>[k,{newValue:v}])),'local')},remove:async()=>{}}}};
+
+ window.blocked=[];
+ for(const type of ['pointerdown','click'])document.addEventListener(type,e=>{
+  if(e.target.closest('.cs-ulaunch,.cs-uauto,[data-go425]')){
+   blocked.push(type);e.preventDefault();e.stopImmediatePropagation();
+  }
+ },true);
+ },{version:manifest.version,day:JSON.stringify({day:new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris'}).format(Date.now())})});
+ await page.goto('https://pokecatch-online.app/',{waitUntil:'domcontentloaded'});
+ await page.addStyleTag({content:read('game440.css')});
+ await page.addScriptTag({content:read('zh440.js')});
+ await page.addScriptTag({content:fs.readFileSync(process.env.PCP_PUBLIC_APP||'dist/public509-app.js','utf8').replace(',qt()}()})();',',window.real440=a}()})();')});
+ const mode=process.env.MODE515||'auto';
+ const origin=process.env.REF515||(process.env.CHROME515?manifest.version:'working');
+ await page.evaluate(({mode})=>{
+   localStorage.setItem('pcp-render74',mode);
+   Object.defineProperty(navigator,'maxTouchPoints',{get:()=>5});
+   const st=browser.storage.local,write=st.set;
+   window.writes515=0;
+   st.set=async v=>{if(v.pcpSnap){writes515++;v=structuredClone(v)}return write(v)};
+   const a=real440,E=a.Game;E.load();const s=E.S;
+   Object.assign(s,{trainer:{id:498,since:651,name:'Demo'},money:4567000,team:[1,2,3,4,5,6],
+    adv:{chapter:0,unlocked:101,badges:['Forêt','Maître Kanto','Maître Sinnoh'],nodes:[{name:'Route 1',type:'wild'}],node:0,gifts:{}},
+    travel:{to:['johto','hoenn','sinnoh','unova','kalos']},travelTo:['johto','hoenn','sinnoh','unova','kalos']});
+   s.under={best:150,extra:1,used:{},slots:[],sent:0,seq:1,next:['flooded','flooded']};
+   s.mons=Array.from({length:800},(_,i)=>({...E.makeMon([1,4,7,65,130,149,3,6,9][i%9],88,{shiny:i%7===0}),uid:i+1,rank:3}));
+   s.casino={bonus:0,balls:0,free:0,push:{played:8,k:1,tb:a.CoinPusher.pack(a.CoinPusher.create({},474))}};
+   E.addItem('coin',111);a.CoinPusher3D.webgl=()=>false;
+   window.visit515=id=>{
+    window.current515=id;
+    a.App.refresh=()=>a.Screens[id].render();
+    document.querySelectorAll('.screen.active').forEach(x=>x.classList.remove('active'));
+    document.getElementById('screen-'+id).classList.add('active');
+    if(id!=='underground')a.Screens[id].init();
+    a.Screens[id].enter();a.Screens[id].render();
+   };
+   Object.defineProperty(a.App,'current',{get:()=>window.current515});
+   E.save();visit515('team');
+ },{mode});
+ if(origin!=='off')for(const f of manifest.content_scripts[0].js){
+   if(!process.env.CHROME515&&origin!=='working'&&f==='game.js'){
+    const content=require('node:child_process').execFileSync('git',['show',origin+':chrome/game.js'],{encoding:'utf8',maxBuffer:8e6});
+    await page.addScriptTag({content});
+   }else await page.addScriptTag({path:path.join(dir,f)});
+ }
+ if(origin!=='off')await page.waitForFunction(()=>window.__pcpFastSave?.(['stats'])?.stats);
+ const cdp=browser.browserType().name()==='chromium'?await page.context().newCDPSession(page):null;
+ if(cdp){
+  await cdp.send('Performance.enable');
+  await cdp.send('Emulation.setCPUThrottlingRate',{rate:+process.env.CPU515||4});
+ }
+ const metrics=async()=>cdp?Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map(m=>[m.name,m.value])):{};
+ const result={};
+ for(const id of (process.env.PAGES515||'team,underground,casino').split(',')){
+  if(id!=='team')await page.evaluate(id=>visit515(id),id);
+  if(id==='casino')await page.locator('[data-cs-tab=slots]').evaluate(b=>b.click());
+  await page.waitForTimeout(1000);
+  const before=await metrics();
+  const info=await page.evaluate(async ms=>{
+   const anim=()=>document.getAnimations().filter(a=>a.playState==='running'&&a.effect?.getTiming().iterations===Infinity);
+   const total=anim().length,names=[...new Set(anim().map(x=>x.animationName||[x.effect.target.tagName,x.effect.target.className,x.effect.target.parentElement?.className,x.effect.target.closest('.screen')?.id].join(':')))];
+   const stats=[],E=real440.Game,writes=writes515;
+   let last=performance.now(),start=last,n=0;
+   while(last-start<ms){
+     const t=await new Promise(r=>requestAnimationFrame(()=>r(performance.now())));
+     stats.push(t-last);last=t;
+     if(t-start>=n*550){n++;E.S.money++;E.S.stats.battles=(E.S.stats.battles||0)+1;E.save()}
+   }
+   stats.sort((a,b)=>a-b);
+   return {total,names,n,writes:writes515-writes,frames:stats.length,over25:stats.filter(v=>v>25).length,p95:Math.round(stats[Math.floor(.95*stats.length)]),lite:document.documentElement.hasAttribute('data-pcp-lite')};
+  },+process.env.MS515||3600);
+  const after=await metrics();
+  for(const k of ['TaskDuration','ScriptDuration','RecalcStyleDuration','LayoutDuration'])if(after[k]!=null)info[k]=Math.round((after[k]-before[k])*1000);
+  result[id]=info;
+  console.log(origin,mode,id,JSON.stringify(info));
+  if(origin==='working'&&mode!=='full')assert.ok(info.lite);
+  assert.deepEqual(errors,[]);
+ }
+ assert.deepEqual(await page.evaluate(()=>blocked),[]);
+ await page.close();
+ return result;
+}
+(async()=>{
+ const play=require(process.env.PCP_PLAYWRIGHT||'playwright');
+ const browser=await play[process.env.ENGINE407||'chromium'].launch();
+ try{await setup(browser,390)}finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});
