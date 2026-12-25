@@ -7580,7 +7580,7 @@ function leaguePage89(){
   const reg=region89||ls.active||Object.keys(regions89).find(r=>!(tiers[r]>=5))||'kanto';
   const next=(tiers[reg]||0)+1,tier=preview89||Math.min(next,5);
   const gyms=D.story.chapters.filter(c=>c.league&&c.reg===reg).flatMap(c=>c.gyms);
-  const key=planKey89(reg,tier),cacheKey94=memo94.key('league',[key,gyms]);
+  const key=planKey89(reg,tier),cacheKey94=memo94.key('league',[541,key,gyms]);
   if(job89?.key!==key){
     stop89();
     const task=job89={key,reg,tier};
@@ -7611,14 +7611,14 @@ function leaguePage89(){
   const weak=r.rows.reduce((a,b)=>a.win<b.win||a.win===b.win&&a.margin<b.margin?a:b);
   if(team[0])advise105((allowed?'首发 ':'预演首发 ')+nm(team[0].i),'先看 '+weak.name+' · 最低单场胜率 '+pct(weak.win));
   const reason=active?'已在挑战中，结束后可换队':!ls.tiers?'等待游戏同步联盟进度':next>5?'本地区已通关，当前为复盘':!allowed?'模拟预览，只有下一档能放队':same?'已按推荐顺序放好':window.parent===window||!window.PCP_TK?'从游戏内打开可直接放队':'';
-  return head+`<div class="lg89line"><span>整轮预计 <b>${esc(pct(r.win))}</b></span>${r.prev!=null?`<small>${saved.length?'原联盟队':'原冒险队'} ${esc(pct(r.prev))}</small>`:''}</div>
+  return head+`<div class="lg89line"><span>整轮预计 <b>${esc(pct(r.win))}</b>${Number.isFinite(r.turns)?` · 平均 ${r.turns.toFixed(1)} 回合`:''}</span>${r.prev!=null?`<small>${saved.length?'原联盟队':'原冒险队'} ${esc(pct(r.prev))}${Number.isFinite(r.prevTurns)?` · ${r.prevTurns.toFixed(1)} 回合`:''}</small>`:''}</div>
     <div class="lg89team">${team.map((m,i)=>`<div ${member302(m)}><small>${i+1}</small>${sprImg(m.i,m.s)}<span>${m.s?'✨':''}${esc(nm(m.i))}<small>Lv.${m.l} · ${m.r} 阶</small></span></div>`).join('')}</div>
     ${reason?`<p>${reason}</p>`:`<button data-fill89 class="chip lg89fill" ${sending89?'disabled':''}>${sending89?'正在换队…':'放入'+regions89[reg]+'联盟队'}</button>`}
     ${msg89?`<p role="status">${esc(msg89)}</p>`:''}
     <div class="lg89line"><strong>逐场胜率</strong><small>重点 · ${esc(weak.name)}</small></div>
     ${r.rows.map((x,i)=>`<details data-fold="lg89-${reg}-${i}"><summary>${i+1} · ${esc(x.name)}<b style="float:right">${esc(pct(x.win))}</b></summary><p>${gyms[i].team.map(([id])=>esc(nm(id===643&&reg==='unova'&&SNAP.bossNight?644:id))).join(' · ')}</p></details>`).join('')}
     <details data-fold="lg89-info"><summary>配队依据 · 比较了 ${r.checked} 种阵容和顺序</summary>
-    <p>同一支队伍连战，每场前恢复。排除占用成员，传说或幻兽合计最多一只，超级进化最多一只。高出档位的阶数仅计 10%。整轮按各场模拟胜率相乘，异常状态与游戏实战可能有差异。未解锁地区可预演。</p></details></section>`;
+    <p>同一支队伍连战，每场前恢复。排除占用成员，传说或幻兽合计最多一只，超级进化最多一只。高出档位的阶数仅计 10%。整轮按各场模拟胜率相乘。入围队伍若各场模拟全胜，优先选整轮平均回合更少的。异常状态与游戏实战可能有差异。未解锁地区可预演。</p></details></section>`;
 }
 document.addEventListener('change',e=>{if(e.target.id==='tier89'){preview89=+e.target.value;msg89='';render()}});
 document.addEventListener('click',e=>{

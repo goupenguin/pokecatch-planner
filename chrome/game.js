@@ -11068,7 +11068,9 @@ html:has(#evt-pick.open) :is(#pcp-boss-hud-strip[data-pcp-owner="boss-hud"],[dat
           }
           if(!cached&&(!ug||cmp?.better)&&!data.res?.partial)remember507(key,data);
           const q=cmp?.win??cmp?.estimate;
-          const pace514=f.k==='boss'?PCC.bossPace514(cmp):daily&&q===1&&cmp.meanWinSteps>0?' · 平均 '+cmp.meanWinSteps.toFixed(1)+' 次行动':'';
+          const pace514=f.k==='boss'?PCC.bossPace514(cmp):
+            league&&q===1&&Number.isFinite(cmp.turns)?' · 整轮平均 '+cmp.turns.toFixed(1)+' 回合':
+            daily&&q===1&&cmp.meanWinSteps>0?' · 平均 '+cmp.meanWinSteps.toFixed(1)+' 次行动':'';
           const rate=ug&&cmp?.better?' · '+ugGain514(cmp,PCP.ugGoal(snap)):
             Number.isFinite(q)?' · 估胜 '+bossPct(q)+pace514:'';
           if(team.length===slots.length&&team.every((m,i)=>String(m.u)===slots[i])){
