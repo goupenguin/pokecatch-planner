@@ -14,21 +14,61 @@ function nextWild(s,q,lock){
   const wanted=wishes.find(w=>!w.auto)||wishes[0];
   return {first,wanted,left:first&&Number.isSafeInteger(s.wildN)?first.at-s.wildN+1:null};
 }
-function plan(s,{now=Date.now(),queue,lock,roster=P.ugRoster(s,P.ugDate(now)),result,missingStones=0}={}){
+// Keep this read-only. Only the owner of the cache can validate its model,
+// weather and roster stamps. A hit is still unusable until it is complete.
+function completed542(read,tag){
+  const entry=read?.(tag),r=entry?.res;
+  return entry?.tag===tag&&!entry.stale&&!entry.partial&&r&&!r.err&&!r.none&&
+    !r.over&&!r.quick&&!r.budgetLimited&&!r.partial&&!r.invalid&&!r.cut?r:null;
+}
+function nextTeam542(s,result,roster,goal,now){
+  if(!roster.current||!roster.runs||result?.goal!==goal||!Array.isArray(result.plan)||
+     result.search?.reset?.at<=now||result.ugSig!==roster.stamp())return null;
+  // For a fixed route, a later cave's outcome belongs to its departure
+  // number. Sorting those rewards independently gives the wrong first team.
+  const ordered=!!result.fixedPlan252||result.plan.some(p=>p?.conditional252||p?.fixed252);
+  const first=Number(s.under?.sent||0)+1;
+  let best=null;
+  for(const p of result.plan){
+    if(!p?.b||p.wave||ordered&&p.number!==first||!Number.isInteger(p.bay)||
+       s.under?.next?.[p.bay]!==p.b||!roster.canPick(p.b,p.bay)||!roster.valid(p.team,p.bay)||
+       !Number.isInteger(p.start)||p.start<1||!Number.isFinite(p.value)||p.value<0)continue;
+    const seq=p.conditional252?.seq??p.fixed252?.seq;
+    if(ordered&&(s.under?.seqKnown252===false||seq!=null&&s.under?.seq!==seq||
+       p.conditional252?.night!=null&&p.conditional252.night!==!!s.bossNight))continue;
+    if(!best||p.value>best.value||p.value===best.value&&Number.isFinite(p.seconds)&&p.seconds>0&&
+       (!(best.seconds>0)||p.seconds<best.seconds))best=p;
+  }
+  return best;
+}
+function battle542(s,guard,slots,roster,read){
+  const r=completed542(read,'boss|'+guard.id+'|6'),t=r?.trial;
+  if(!r?.raidStamp440||!r.roster91||r.savedBest||!Array.isArray(r.team)||r.team.length!==6||
+    new Set(r.team.map(String)).size!==6||t?.n!==4000||!Number.isInteger(t.wins)||
+    t.wins<0||t.wins>t.n||t.wins/t.n!==r.win)return null;
+  const busy=new Set([...slots.flatMap(x=>x.mons||[]),...(s.candy?.run?.mons||[])].map(String));
+  if(r.team.some(u=>busy.has(String(u))||roster.byUid.get(String(u))?.w!=='box'))return null;
+  const assigned=guard.ids.length===6&&r.team.every((u,i)=>String(u)===guard.ids[i]);
+  const steps=r.win===1&&Number.isFinite(t.meanWinSteps)&&t.meanWinSteps>0?t.meanWinSteps:null;
+  return {assigned,steps,win:r.win,team:r.team};
+}
+function plan(s,{now=Date.now(),queue,lock,roster=P.ugRoster(s,P.ugDate(now)),result,read,budget,missingStones=0}={}){
   const day=P.ugDate(now),guard=roster.guard,slots=(s.under?.slots||[]).filter(Boolean);
-  const due=x=>x.rc!=null||x.end>0&&x.end<=now;
+  const due=x=>x.rc!=null||Number.isFinite(x.end)&&x.end>0&&x.end<=now;
   const back=slots.filter(due),inRaid=x=>x.mons?.some(u=>guard.held.includes(String(u)));
   const raidBack=back.some(inRaid),away=slots.filter(x=>inRaid(x)&&!due(x));
+  const dueOnly=back.filter(x=>x.rc==null).length;
   const end=guard.active?G.PCR.nextParis(null,0,0,now):null;
   const latest=away.length?Math.max(...away.map(x=>x.end||Infinity)):0;
   const wild=nextWild(s,queue,lock);
   const candy=P.eventDaily(s,'candy',now),eggs=(s.eggs||[]).filter(e=>e.hatchAt>0&&e.hatchAt<=now);
-  const goal=P.ugGoal(s),best=result?.goal===goal&&result.plan?.filter(r=>r.team?.length===3&&
-    roster.canPick(r.b,r.bay)&&roster.valid(r.team,r.bay)).sort((a,b)=>b.value-a.value||a.seconds-b.seconds)[0];
+  const goal=P.ugGoal(s);
+  if(read)result=roster.current&&roster.runs&&!back.length?completed542(read,'ugday'):null;
+  const best=nextTeam542(s,result,roster,goal,now);
   const open=[];
   if(roster.current&&roster.runs)for(let i=0;i<roster.size;i++){
     const b=s.under?.next?.[i];
-    if(roster.canPick(b,i))open.push(i);
+    if(b&&roster.canPick(b,i))open.push(i);
   }
   const canSend=!!best||open.some(bay=>{
     let n=0;
@@ -36,34 +76,39 @@ function plan(s,{now=Date.now(),queue,lock,roster=P.ugRoster(s,P.ugDate(now)),re
     return false;
   });
   const actions=[],add=(kind,tab)=>actions.push({kind,tab});
-  if(s.rst?.battleShiny||wild.left>0&&wild.left<=6)add('catch','wild');
+  if(s.rst?.battleShiny||wild.left>0&&wild.left<=20)add('catch','wild');
   if(raidBack)add('return','ug');
   if(guard.active)add('raid','raids');
   if(back.length&&!raidBack)add('return','ug');
   if(s.candy?.run)add('running','candy');
-  if(wild.left>6&&wild.left<=20)add('catch','wild');
+  if(eggs.length)add('egg','breed');
   if(canSend)add('dispatch','ug');
   if(candy.left)add('factory','candy');
-  if(eggs.length)add('egg','breed');
   if(!actions.some(a=>a.tab==='wild')&&(wild.first||wild.wanted))add('book','wild');
   if(missingStones>0&&!P.stoneCheck(null,'',s).block)add('stone','mega');
   if(!roster.current&&s.under)add('sync','ug');
   add('dex','dex');
-  return {day,guard,end,latest,raidBack,back:back.length,open,canSend,best,wild,candy,eggs:eggs.length,goal,
-    actions:actions.filter((a,i)=>actions.findIndex(x=>x.tab===a.tab)===i)};
+  const raid=guard.active&&now<end?battle542(s,guard,slots,roster,read):null;
+  const training=best&&budget?.(result,s)?.picks?.find(p=>p.bay===best.bay&&p.b===best.b&&
+    Number.isFinite(p.gain)&&p.gain>0&&best.team.some(u=>String(u)===String(p.u)))||null;
+  const seen=new Set();
+  return {day,guard,end,latest,raidBack,back:back.length,dueOnly,open,canSend,best,wild,candy,eggs:eggs.length,goal,
+    raid,training,ordered:!!(best&&(result.fixedPlan252||best.conditional252||best.fixed252)),actions:actions.filter(a=>!seen.has(a.tab)&&seen.add(a.tab))};
 }
 // No dependency on gold, HUD clock or adventure counters. Cache the last
 // priced result only, and re-price on changes to XP, rules or inventory.
 function makeBudget(calc){
   let previous=null;
-  return (s,result,reserve,data)=>{
+  return (s,result,reserve,data,readOnly=false)=>{
     const goal=P.ugGoal(s),list=result?.investments;
     if(!measured.has(goal)||result?.goal!==goal||!list?.length)return null;
+    if(readOnly&&(previous?.list!==list||previous.data!==data))return null;
     const ids=new Set(list.map(x=>String(x.u)));
     const sign=JSON.stringify([P.ugOwner(s),goal,reserve,s.under?.gems,s.story?.badges,s.story?.unlocked,s.linkSide,s.travelTo,
       ['rare-candy','exp-candy-big','exp-candy-xl','exp-candy-m','exp-candy-s'].map(k=>s.items?.[k]),
       s.mons.filter(m=>ids.has(String(m.u))).map(m=>[m.u,m.i,m.l,m.r,m.x,m.w])]);
     if(previous?.list===list&&previous.data===data&&previous.sign===sign)return previous.value;
+    if(readOnly)return null;
     const value=calc(s,list,goal,reserve,data);
     previous={list,data,sign,value};
     return value;
