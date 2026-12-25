@@ -122,8 +122,10 @@ async function setup(browser,width,kind){
 }
 (async()=>{
  const play=require(process.env.PCP_PLAYWRIGHT||'playwright');
- for(const engine of (process.env.ENGINE407?[process.env.ENGINE407]:['chromium','firefox'])){
+ const selected=process.argv[2]||process.env.ENGINE407;
+ if(selected)assert.ok(['chromium','firefox'].includes(selected));
+ for(const engine of (selected?[selected]:['chromium','firefox'])){
   const browser=await play[engine].launch();
-  try{for(const kind of (process.env.CASE514?process.env.CASE514.split(','):['normal','quota','empty','default','used','cancel','changed']))await setup(browser,kind==='normal'?390:kind==='four'?320:820,kind)}finally{await browser.close()}
+  try{for(const kind of (process.env.CASE514?process.env.CASE514.split(','):['normal','quota','empty','default','used','cancel','changed','four','slow','failed','stop']))await setup(browser,kind==='normal'?390:kind==='four'?320:820,kind)}finally{await browser.close()}
  }
 })().catch(e=>{console.error(e);process.exitCode=1});
