@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "4.0.85",
-  "description": "修复战斗中详情页一键喂糖经验未同步与动态补糖；原生冒险页与闪光狙击新增4摇投球门槛原理、星桃果到期跳号、等天气与死号预约提醒。",
+  "version": "4.0.86",
+  "description": "三页排版与悬浮条减负、全体开放形态培养初筛、主动重算及毒瓦斯55%对齐",
   "permissions": [
     "alarms",
     "storage",

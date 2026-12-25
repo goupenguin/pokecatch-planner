@@ -29,6 +29,15 @@ const groups=[
     'PASS native #screen-adventure wild threshold guide & HUD '+engine,
     'PASS planner 5499.jpg explain556, starf_expire, queuedWarn, nextCatchable & per-row shakes '+engine
   ]]),
+  ['perf557.test.cjs',[
+    'PASS 1/4 combat557 poison-gas 55%',
+    'PASS 2/4 open557 34 arenas',
+    'PASS 3/4 reuse557 native fast-calc',
+    'PASS 4/4 recalc557 explicit full-recalc'
+  ]],
+  ...['chromium','firefox'].map(engine=>['perf557.ui.cjs '+engine,[
+    'PASS perf557-ui '+engine+' scoped :has('
+  ]]),
   ['pushui502.ui.cjs',['chromium','firefox'].flatMap(e=>[320,390,768].map(w=>'PASS '+e+' '+w))],
   ['aim427.test.cjs',['PASS side shots','PASS aim 2 layouts']],
   ['feedcost554.test.cjs',['PASS feedcost554 shared XP']],

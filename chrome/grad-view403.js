@@ -269,7 +269,7 @@ async function road441(job,now,rows,n,{search,verify,progress,valid}){
     if(!x.can||x.future||x.modeled||x.ready||!x.now||seen.has(x.key)||x.after?.screen||
       !x.after?.team?.some(m=>String(m.u)===String(x.now.u)))continue;
     seen.add(x.key);
-    queue.push({key:x.key,u:x.now.u,plus:x.plus,minus:x.minus,reuse:x.reuse||[]});
+    queue.push({key:x.key,u:x.now.u,plus:x.plus,minus:x.minus,reuse:x.reuse||[],input:x.input||null,gemUsers:x.gemUsers||[]});
   }
   // Use only today’s screened rosters, including their alternative fillers.
   const pool=[...new Set(rows.filter(x=>x.can&&!x.modeled).flatMap(x=>x.after?.team?.map(m=>m.u)||[]))].slice(0,24);
@@ -481,7 +481,13 @@ function screen(box,res,job,api){
   const top=add(box,'',space+'display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap');
   const heading=candy?'糖果工厂 · '+(G.PCF?.ZH?.[job.arg]||job.arg)+'系':'方块 · '+name(+job.arg);
   add(top,heading,'font-size:16px;font-weight:760');
-  const scope=add(top,'',soft+';display:flex;align-items:center;gap:6px;min-height:34px;cursor:pointer;color:#d8e7fa','label');
+  const topTools=add(top,'','display:flex;align-items:center;gap:6px;flex-wrap:wrap');
+  if(!waiting&&!api.pending&&api.recalc557){
+    const rb=button(topTools,'全部重算',()=>api.recalc557());
+    rb.dataset.recalc557='1';
+    rb.style.cssText+=';font-size:12px;padding:4px 8px;min-height:30px';
+  }
+  const scope=add(topTools,'',soft+';display:flex;align-items:center;gap:6px;min-height:34px;cursor:pointer;color:#d8e7fa','label');
   const toggle=add(scope,'','','input');toggle.type='checkbox';toggle.setAttribute('role','switch');toggle.dataset.future408='';
   toggle.checked=!!job.includeFuture;toggle.onchange=()=>api.scope(toggle.checked);
   add(scope,'包含未开放','','span');
@@ -721,13 +727,28 @@ function screen(box,res,job,api){
     add(road,'每轮最多练两只 · 已拥有',soft+';min-height:33px;color:#bfeee2;font-weight:650','summary');
     const panel=add(road,'',space+'padding:1px 0 6px');
     let active,ready=false;
+    function sumRecipe557(list){
+      const acc={},seenU=new Set();
+      for(const x of list){
+        const id=String(x.u??x.key);
+        if(seenU.has(id)||!x.input)continue;
+        seenU.add(id);
+        for(const [k,v] of Object.entries(x.input)){
+          if(!v)continue;
+          acc[k]=typeof v==='number'?(acc[k]||0)+v:v;
+        }
+      }
+      return Object.keys(acc).length?acc:null;
+    }
     function paint({steps,empty}){
       panel.replaceChildren();
       if(!steps.length){
         add(panel,empty?'暂时没有可上场的培养对象。':'这批组合没有多拿奖励，先保留材料。',soft);return;
       }
-      add(panel,(candy?'今天的属性 · 每趟平均（模拟 '+n+' 趟）':'今天剩下 '+n+' 场的总奖励')+'。练过的继续上场。',soft);
+      add(panel,(candy?'今天的属性 · 每趟平均（模拟 '+n+' 趟）':'今天剩下 '+n+' 场的总奖励')+'。练过的继续上场，已投资源不重复计入。',soft);
+      const invested=[];
       for(const [i,s] of steps.entries()){
+        invested.push(...s.xs);
         const line=add(panel,'',space+'padding:6px 0;border-top:1px solid #345067;margin-top:5px');
         line.dataset.round441=String(i+1);
         const keys=s.xs.map(x=>x.key);
@@ -738,6 +759,14 @@ function screen(box,res,job,api){
         const [a,b]=s.hits;
         add(line,'平均 '+fmt(s.baseline.score)+' → '+fmt(s.after.score)+' '+unit+' · 过 '+s.gate+' '+unit+' '+a+'/'+n+' → '+b+'/'+n,soft);
         add(line,'本轮 '+payout(s.gain)+(i?' · 累计 '+payout(s.total):''),'color:#9de9df;font-size:12px');
+        const stepCost=sumRecipe557(s.xs),cumCost=i?sumRecipe557(invested):null;
+        if(stepCost){
+          const stepTxt=input406(stepCost).replace(/^投入　/,'本轮投入　');
+          const cumTxt=cumCost?input406(cumCost).replace(/^投入　/,'累计投入（不重复计）　'):'';
+          add(line,stepTxt+(cumTxt?' · '+cumTxt:''),soft).dataset.roadCost557=String(i+1);
+        }
+        const crossReuse=[...new Set(s.xs.flatMap(x=>x.reuse||[]))];
+        if(crossReuse.length)add(line,'未来轮换复用 · '+crossReuse.slice(0,5).join('、')+(crossReuse.length>5?' 等 '+crossReuse.length+' 场':''),soft+';color:#bfe5ff').dataset.roadReuse557=String(i+1);
         add(line,next441(job,s.after),soft);
         const view=add(line,'',space,'details');
         add(view,'上场顺序和其他用途',soft+';min-height:30px','summary');
@@ -747,13 +776,13 @@ function screen(box,res,job,api){
         }
         if(s.initial!==now)add(view,'累计对照重新排好的初始队伍 · 平均 '+fmt(s.initial.score)+' '+unit,soft);
         for(const x of s.xs){
-          const plus=tastes[x.plus].split(' / ')[0],also=x.reuse.slice(0,3);
-          add(view,names([x.key])+' · '+plus+' 25'+(also.length?' · 同样口味可用在 '+also.join('、'):''),soft);
+          const plus=tastes[x.plus].split(' / ')[0],also=x.reuse.slice(0,4);
+          add(view,names([x.key])+' · '+plus+' 25'+(also.length?' · 未来轮换同样口味可用在 '+also.join('、'):''),soft);
         }
         if(!candy)add(view,rounds406(s.baseline,s.after,job.used),soft);
         strip(view,s.after.team);
       }
-      add(panel,'最多试'+(candy?'三':'五')+'轮。累计按整队重算，跨属性只看口味。',soft);
+      add(panel,'最多试'+(candy?'三':'五')+'轮。累计按整队重算，已投入成员后续轮次不重复计算资源，跨属性复用同口味满配。',soft);
     }
     async function start(){
       const ctl=active=new AbortController();
@@ -978,7 +1007,10 @@ async function batch453(job,r,n,{store,signal,progress,valid,attached,onCurrent,
 function fromPlan416(job,plans){
   const prior=plans?.[plans?.['last|'+job.kind+'|'+job.arg]?.key]?.res;
   if(prior?.eventSignature===PCP.eventSignature(job.snap,job.kind)&&!prior.preview314&&
-    (job.kind==='candy'?prior.type===job.arg:prior.taste===job.taste&&prior.attempt===job.used+1))job.team=prior.team;
+    (job.kind==='candy'?prior.type===job.arg:prior.taste===job.taste&&prior.attempt===job.used+1)){
+    job.team=prior.team;
+    if(job.kind==='candy'&&Array.isArray(prior.rows))job.challengers557=prior.rows.slice(0,4).map(r=>r?.team).filter(Array.isArray);
+  }
   return job;
 }
 function entry495(job,key,res,exact){
@@ -1225,6 +1257,15 @@ function controller(makeWorker,url,name,portrait){
     const scroll=el.scrollTop;el.prepend(note);
     if(scroll)el.scrollTop=scroll+note.offsetHeight;
   }
+  function recalc557(){
+    if(!context||!el?.isConnected)return;
+    adopt493();
+    for(const k of [...cache.keys()])if(k.startsWith(activeKey+'|'))cache.delete(k);
+    roads.clear();depth=12;
+    const keys=[...picks],rm=[slot416(context),slot416(context,keys),'pcpChecked403_'+context.kind];
+    try{store?.remove?.([...new Set(rm)])?.catch?.(()=>{})}catch{}
+    run(keys,true,false);
+  }
   function paint(accurate=exact,pending=false){
     if(!latest||!el?.isConnected)return;
     const key=scopeKey(context);
@@ -1247,7 +1288,7 @@ function controller(makeWorker,url,name,portrait){
     function* combos(){
       for(const [key,entry] of cache)if(key.startsWith(activeKey+'|')&&entry.res?.kind===context.kind)yield entry;
     }
-    screen(el,latest,context,{snap:()=>context?.snap,name,portrait,picks,run,stop,scope,inspect,road,swap448,showExact,accurate,pending,target,remember,combos,cacheHit:hadCache});
+    screen(el,latest,context,{snap:()=>context?.snap,name,portrait,picks,run,recalc557,stop,scope,inspect,road,swap448,showExact,accurate,pending,target,remember,combos,cacheHit:hadCache});
     reserveHint493();
     if(!latest.now)clearTimeout(deadline476);
     else if(latest.kind==='bloc'||accurate?.rows?.[0])result476(!pending);
