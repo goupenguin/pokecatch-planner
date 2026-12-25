@@ -4,6 +4,12 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|VX517|503 刷新 重连 面板 更新 52 54|chrome/game.js chrome/glue.js|QA-4.0.78.md tests/reconnect517.ui.cjs tests/update431.test.cjs|
+|VX518|首领 全胜 速度 培育屋 亲本 待核 野闪 换图 树果 29 79 80 92|chrome/core.js chrome/calc.js chrome/compute.js chrome/pichu.js chrome/app.js|QA-4.0.78.md tests/boss518.test.cjs tests/nursery518.official.cjs tests/wild518.test.cjs tests/saved507.test.cjs|
+|VX516|省电 掉帧 空闲 重算 提醒 13 15 93|chrome/game.js chrome/hud-perf.js chrome/wake-lock.js chrome/reminders.js|QA-4.0.78.md tests/idle518.test.cjs tests/power516.test.cjs tests/heat515.ui.cjs|
+|VX514|地下 好友 批量 派遣 起始层 收益 加成 27 30 31 32 62 85|chrome/game.js chrome/core.js chrome/compute.js|QA-4.0.78.md tests/batch514.ui.cjs tests/ugteam513.official.cjs tests/ugview513.ui.cjs tests/underground499.official.cjs|
+|VX515|喂糖 红线 升阶 长按 游戏城 丢字 推币 NPC 配额 巴黎 换日 34 41 43 61 65 91|chrome/game.js chrome/trade428.js chrome/push425.js chrome/core.js|QA-4.0.78.md tests/candy514.ui.cjs tests/labels512.ui.cjs tests/npc515.official.cjs tests/aim510.test.cjs|
+|VX510|塔 树果 首领 双石 保底 77|chrome/tower.js chrome/core.js chrome/game.js chrome/save-worker.js|QA-4.0.78.md tests/mega510.official.cjs tests/berries510.official.cjs tests/tower510.official.cjs|
 |VX502|好友 借宠 合排 选队 联盟 原队 保存 双打 战斗 减算 30 31 32 92|chrome/compute.js chrome/game.js chrome/calc.js chrome/evtworker.js chrome/raid417.js|QA-4.0.77.md tests/loans503.test.cjs tests/friendcache507.ui.cjs tests/friendfix502.ui.cjs tests/saved507.test.cjs tests/league507.test.cjs tests/story504.test.cjs tests/zones504.test.cjs tests/bonus505.test.cjs|
 |VX508|普通狙击 数量 首次收录 手动预约 异色 投球 形态 天气 57 79 81 90|chrome/core.js chrome/game.js chrome/app.js chrome/save-worker.js|QA-4.0.77.md tests/ordinary508.official.cjs tests/ordinary506.test.cjs tests/ordinary506.ui.cjs tests/capture505.official.cjs tests/wildfix502.test.cjs tests/period479.test.cjs|
 |VX503|喂糖 红线 升阶 弹珠 推币 车头 收藏 游戏城 闪烁 15 34 38 41 43 91 93 94|chrome/game.js chrome/app.js chrome/giant.js chrome/push425.js|QA-4.0.77.md tests/feed503.ui.cjs tests/sellqa505.test.cjs tests/pachifps503.py tests/stable503.ui.cjs tests/lead503.ui.cjs tests/pushui502.ui.cjs|
