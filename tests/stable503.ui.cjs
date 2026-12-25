@@ -3,7 +3,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
 const play=require(process.env.PCP_PLAYWRIGHT||'playwright'),engine=process.env.ENGINE407||'chromium';
 const shots=process.env.PCP_SHOTS;
 const source=fs.readFileSync('chrome/app.js','utf8');
-const app=source.replace('window.PCP_APP={setSnap,',`window.PCP_APP={fixture:(kind,tab)=>{
+const app=source.replace('function ugBuild302(s,pool,day){','function ugBuild302(s,pool,day){ window.calls507=(window.calls507||0)+1;').replace('window.PCP_APP={setSnap,',`window.PCP_APP={fixture:(kind,tab)=>{
     const all=kind==='all',unknown=kind==='unknown',species=D.species,day=PCP.ugDate();
     const forms=Object.keys(species.sp).map(Number),base=forms.filter(id=>id<=721);
     const plates=['fire','water','grass','electric','ice','fighting','poison','ground','flying','psychic','bug','rock','ghost','dragon','dark','steel','fairy'];
@@ -21,6 +21,7 @@ const app=source.replace('window.PCP_APP={setSnap,',`window.PCP_APP={fixture:(ki
     SNAP=s;SH=C.shinyCtx(s);TAB=tab;MAINHTML=null;MSEL=null;DEXF='normal';dexDone=false;
     paintMain(ugList301()+'<section class="card"><h3>本轮计划</h3><b id="count503">收益 0</b></section>',false,0);
   },tick503:(step,changed,account)=>{
+    SNAP={...SNAP,battles:step,wildN:step,readAt:Date.now()};
     if(account)SNAP={...SNAP,seed:{id:31,since:11}};
     if(changed)SNAP={...SNAP,under:{...SNAP.under,geodes:[step,0,0,0,0]}};
     paintMain(ugList301()+'<section class="card"><h3>本轮计划</h3><b id="count503">收益 '+step+'</b></section>',true,0);
@@ -52,7 +53,7 @@ async function run(browser,width,height){
     const folds=[...body.querySelectorAll('details')];folds[0].open=false;folds[1].open=true;
     const count=body.childElementCount;
     let lost=0,empty=0;
-    const at=performance.now();
+    const at=performance.now(),before=window.calls507;
     for(let i=1;i<=12;i++){
       PCP_APP.tick503(i,false,false);
       if(document.querySelector(sel)!==node||!img.isConnected)lost++;
@@ -63,10 +64,10 @@ async function run(browser,width,height){
     const changed=document.querySelector('[data-ug302]').textContent.includes('灰 ×17');
     const changedOpen=document.querySelectorAll('[data-ug302] details')[1]?.open;
     PCP_APP.tick503(18,false,true);
-    return {lost,empty,count,kept,elapsed,changed,changedOpen,cleared:!node.isConnected&&!document.querySelector(sel).open};
+    return {rebuilds:window.calls507-before,lost,empty,count,kept,elapsed,changed,changedOpen,cleared:!node.isConnected&&!document.querySelector(sel).open};
   },sel);
   console.log(engine,width,proof);
-  assert(proof.count>0);assert.equal(proof.empty,0);assert.equal(proof.lost,0);assert(proof.kept&&proof.changed&&proof.changedOpen&&proof.cleared);
+  assert.equal(proof.rebuilds,1);assert(proof.count>0);assert.equal(proof.empty,0);assert.equal(proof.lost,0);assert(proof.kept&&proof.changed&&proof.changedOpen&&proof.cleared);
   const result=await page.evaluate(()=>{
     const failed=[];
     for(const tab of ['home','story','ug','bosses','wild','gain','candy','bloc','casino','league','tower','rem','giant','farm','trade','settings']){

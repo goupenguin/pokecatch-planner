@@ -7,7 +7,7 @@ const read=f=>fs.readFileSync(path.join(process.env.PCP_OFFICIAL440||'dist/offic
 (async()=>{
  const width=+process.argv[2]||390,errors=[];
  fs.mkdirSync('dist/ux440lend',{recursive:true});
- const browser=await play.chromium.launch({headless:true});
+ const browser=await play[process.env.ENGINE407||"chromium"].launch({headless:true});
  try{
  const page=await browser.newPage({viewport:{width,height:width<460?844:width<1000?1180:800},hasTouch:true});
  page.setDefaultTimeout(7000);
@@ -53,9 +53,16 @@ const read=f=>fs.readFileSync(path.join(process.env.PCP_OFFICIAL440||'dist/offic
  assert.equal(await page.locator('#evt-lend .pc-cell').count(),3);
  assert.equal(await page.locator('#evt-lend .evt-lock').count(),1);
  const chip=page.locator('.pm-chip');
+ const saved=['u0','u1','u2'],names=['妙蛙种子','小火龙','杰尼龟'];
+ let slot;
  const check=async text=>{
    await page.waitForFunction(text=>document.querySelector('.pm-chip')?.innerText.includes(text),text);
-   assert.match(await chip.innerText(),/换下妙蛙种子[\s\S]*→/);
+   const hint=await chip.innerText();
+   if(slot==null){
+     const match=hint.match(/拖到第 (\d) 位/);assert(match,hint);slot=Number(match[1])-1;
+     assert(slot>=0&&slot<3);
+   }
+   assert.match(hint,new RegExp('换下'+names[slot]+'[\\s\\S]*→'));
    const clear=await page.evaluate(()=>{
      const box=x=>document.querySelector(x).getBoundingClientRect();
      const c=box('.pm-chip'),d=box('#evt-pick .evt-pick'),g=box('#evt-go button'),w=box('[data-pcp="wake-status"]');
@@ -79,13 +86,13 @@ const read=f=>fs.readFileSync(path.join(process.env.PCP_OFFICIAL440||'dist/offic
  await check('可借 异色快龙');
  assert.equal(await page.evaluate(()=>comparisons),1);
  await page.screenshot({path:'dist/ux440lend/pick'+width+'.png'});
- const src=await page.locator('#evt-lend [data-uid="f:demo:a"]').boundingBox(),dest=await page.locator('#evt-team .slot').first().boundingBox();
+ const src=await page.locator('#evt-lend [data-uid="f:demo:a"]').boundingBox(),dest=await page.locator('#evt-team .slot').nth(slot).boundingBox();
  await page.mouse.move(src.x+src.width/2,src.y+src.height/2);
  await page.mouse.down();
  await page.mouse.move(dest.x+dest.width/2,dest.y+dest.height/2,{steps:12});
  await page.mouse.up();
  await check('已选借宠 异色快龙');
- assert.deepEqual(await page.evaluate(()=>real440.Game.S.eventTeams['under:0']),['f:demo:a','u1','u2']);
+ saved[slot]='f:demo:a';assert.deepEqual(await page.evaluate(()=>real440.Game.S.eventTeams['under:0']),saved);
  await page.screenshot({path:'dist/ux440lend/selected'+width+'.png'});
  await page.evaluate(()=>{document.querySelector('#evt-go button').disabled=true});
  await page.waitForFunction(()=>document.querySelector('.pm-chip')?.innerText.includes('借位待游戏确认'));

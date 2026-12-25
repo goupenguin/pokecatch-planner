@@ -632,11 +632,20 @@ function ugCare302(m,s){
   return todo;
 }
 function ugStamp302(s,day){
-  return JSON.stringify([day,s.release106,s.program8,s.under?.used,s.under?.sent,s.under?.next,s.under?.gems,s.under?.geodes,s.eventTeams,s.zoneTeam218]);
+  // A save tick changes counters and the snapshot object even while every
+  // member, slot and training cost is unchanged. Compare the inputs used by
+  // ugBuild302 / ugCare302, not the object identity or elapsed battle time.
+  const u=s.under,stock=s.items||{};
+  return JSON.stringify([PCP.ugOwner(s),day,s.release106,s.program8,s.ugGoal,s.story?.unlocked,s.story?.badges,
+    s.travelTo,s.linkSide,s.bossNight,s.dexShiny,s.dexCaught,s.mega?.ready,s.elite,s.zoneTeam218,s.eventTeams,
+    !!PCP.stoneCheck(null,'',s).block,s.candy?.run?.mons,u?.day,u?.used,u?.sent,u?.extra,u?.regionBlocked,
+    u?.slots?.map(x=>[x.bay,x.theme,x.mons]),u?.next,u?.gems,u?.geodes,
+    ['mystery-candy','taste-spicy','taste-sour','taste-dry','taste-bitter','taste-sweet'].map(k=>stock[k]),
+    s.mons.map(m=>[m.u,m.i,m.l,m.r,m.s,m.c,m.w,m.o,m.taste,m.td,m.b,m._o])]);
 }
 function ugBody302(s){
   const pool=ugPool301(ugSource301()),day=PCP.ugDate(),stamp=ugStamp302(s,day);
-  if(ugRanks302?.s===s&&ugRanks302.pool===pool&&ugRanks302.stamp===stamp)return ugRanks302.html;
+  if(ugRanks302?.pool===pool&&ugRanks302.stamp===stamp)return ugRanks302.html;
   const {teams,index,roster,used}=ugBuild302(s,pool,day);
   const stock=s.under?.gems,free={...stock},geo=s.under?.geodes;
   const colors=['灰','绿','蓝','紫','金'],tier=i=>GEODES_ZH[i]?colors[i]+'色'+GEODES_ZH[i]:'晶洞档位待核对';
@@ -700,7 +709,7 @@ function ugBody302(s){
   const html=(steps.length?'':'<p>当前没有可直接投入的闪光主力，查看缺口或替补。</p>')+'<p>晶洞库存 · '+(geo?colors.map((c,i)=>c+' ×'+(+geo[i]||0)).join('　'):'待同步')+'<br>升阶只算已开出的属性宝石。按闪光主力、材料和等级推荐，每只只预留下一阶。</p>'+
     group('优先培养 · '+steps.length,steps.slice(0,3).join('')+group('其余可练',steps.slice(3).join('')),true)+group('过渡版 · 现有 '+used.size+' 只',roster.current?'<p>剩 '+roster.runs+' 趟。同形态先用闪光，再用普通，空位按分区战力补。只作培养参考，出发以下方派遣计划为准。</p>'+lines(false):'<p>只看盒子。今日出发和留队状态待同步，不能据此直接派遣。</p>'+lines(false))+
     group('最终版 · 全闪光 10 队',lines(true))+group('缺材料、外出或替补 · '+later.length,later.join(''))+group('等神兽 Mega 活动',events.join(''))+group('查看全部属性宝石',inventory)+group('其他形态与替补',extra.map(m=>row(m,m.i)).join('')+[...pool.reserve.keys()].filter(id=>!index.has(id+':1')).map(id=>row(null,id)).join(''));
-  ugRanks302={s,pool,stamp,html};return html;
+  ugRanks302={pool,stamp,html};return html;
 }
 const collectionCache=new WeakMap();
 function collection(snap){
@@ -2269,10 +2278,12 @@ function currentBossTeamInfo(b){
     const zid=b.raidKey?9000000+Number(b.bid):C.bossZone(b.bid);
     const ids=SNAP.eventTeams?.['zone:'+zid];
     if(ids?.length!==6||new Set(ids.map(String)).size!==6)return '';
-    const team=ids.map(u=>SNAP.mons.find(m=>String(m.u)===String(u)&&(!m.w||m.w==='box')));
+    const team=C.zoneTeam164(SNAP,ids,b.bid,b.tier?.elite||0);
+    if(team.length!==6)return ids.some(u=>String(u).startsWith('f:'))?'<p class="sub">预设借宠或队员未核实，暂不估算这支队伍。</p>':'';
     if(team.some(m=>!m)||!C.teamLegal(team,b.rule||{}))return '';
     if(b.plan?.team?.length===6&&b.plan.team.every((m,i)=>String(m.u)===String(ids[i]))&&!b.plan.quick&&!b.plan.stale&&!b.plan.alt)return '';
-    return skill93(team,{bid:b.bid,saved:true});
+    const chapter=b.raidKey&&team.some(m=>m.borrowed)&&C.savedZoneEstimate(b.bid,SNAP,SH,[],0);
+    return (chapter?'<p class="sub">章节预设队（含好友借宠） · 满血模拟胜率 '+pcW(chapter.win)+'</p>':'')+skill93(team,{bid:b.bid,saved:true});
   }
   const team=C.zoneTeam164(SNAP),ids=team.map(m=>m.u);
   if(!Array.isArray(ids)||!ids.length)return '<p class="sub">\u5f53\u524d\u4e0a\u573a\u961f\u4f0d\u6682\u65f6\u65e0\u6cd5\u8bfb\u53d6\u3002</p>';

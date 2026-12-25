@@ -24,7 +24,7 @@ const script = new vm.Script(source.replace('G.PCC=C;', `
   };
 `), {filename:'calc.js'});
 
-const move = (base, extra={}) => ({base, eff:base ? 1 : 0, acc:100, ...extra});
+const move = (base, extra={}) => ({base, pow:base ? 1 : 0, eff:base ? 1 : 0, acc:100, ...extra});
 function fight({size=1, elite=false, hp=1000, allyTypes=['normal'], bossTypes=['normal'],
                 attack=move(1), boss=move(0), counter=move(0), burst=move(10000),
                 status, samples=1}={}) {
@@ -44,9 +44,10 @@ function fight({size=1, elite=false, hp=1000, allyTypes=['normal'], bossTypes=['
 function stall(hp, elite=false) {
   // One point of damage, one fatal counter, then neither side can deal damage.
   let first = true;
-  const attack = {base:1,acc:100,get eff(){const hit=first; first=false; return +hit;}};
+  const attack = {base:1,pow:1,acc:100,get eff(){const hit=first; first=false; return +hit;}};
   const result = fight({size:2,hp,elite,attack,counter:move(10000)});
-  assert.equal(result.trial.meanTurns,10);
+  // 0.6.32 increments calm at turn end, including the opening damage turn.
+  assert.equal(result.trial.meanTurns,9);
   return result.win;
 }
 test('stall counts fallen members and a tied HP fraction loses', () => {
@@ -57,9 +58,9 @@ test('stall requires a strict lead and never awards an elite victory', () => {
   // Give the opening hit enough damage for a lead, without killing the boss.
   for (const elite of [false,true]) {
     let first=true;
-    const attack={base:70,acc:100,get eff(){const hit=first; first=false; return +hit;}};
+    const attack={base:70,pow:1,acc:100,get eff(){const hit=first; first=false; return +hit;}};
     const r=fight({size:2,hp:100,elite,attack,counter:move(10000)});
-    assert.equal(r.trial.meanTurns,10);
+    assert.equal(r.trial.meanTurns,9);
     assert.equal(r.win,+!elite);
   }
 });
@@ -74,7 +75,7 @@ for (const size of [1,2,3,4,5,6]) {
 }
 test('rage divisor stays fixed after first counter knocks out one ally', () => {
   let first=true;
-  const counter={acc:100,eff:1,get base(){const hit=first; first=false; return hit?10000:1;}};
+  const counter={pow:1,acc:100,eff:1,get base(){const hit=first; first=false; return hit?10000:1;}};
   assert.equal(Math.round(fight({size:3,counter}).dealt*1000),4);
 });
 
