@@ -60,9 +60,9 @@ onmessage=async e=>{const m=e.data;if(!m)return;
         const by=new Map(own.map(x=>[String(x.u),x]));
         const pair=ids?.map(u=>by.get(String(u)));
         if(!pair?.every(Boolean))throw Error('缺少自有成员');
-        const friends=PCMega417.friends472(s,bid,pair,offers,{npcs:m.npcs||[]});
+        const friends=PCMega417.friends472(s,bid,pair,offers,{npcs:m.npcs||[],roster:own});
         if(!friends)throw Error('好友状态未确认');
-        result={...friends,team:ids.concat(friends.team)};
+        result={...friends,team:friends.own.concat(friends.team)};
       }else if(m.kind==='league'){
         const data=await fetchJson(m.base+'story.json');
         const gyms=data.chapters.filter(c=>c.league&&c.reg===m.region).flatMap(c=>c.gyms);

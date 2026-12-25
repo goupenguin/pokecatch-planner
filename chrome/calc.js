@@ -2696,18 +2696,26 @@ C.friends472=(bid,own,offers,sh,rule,base)=>{
   const run=(t,n,trialSeed)=>C.bossWin(id,t,sh,n,{trialSeed});
   const n=512,seed=47201,initial=run(start,n,seed);
   if(initial.invalid||!Number.isFinite(initial.win))return null;
-  const result={team:start.map(m=>m.u),win:initial.win,baseWin:initial.win,borrowed:null,n,seed,screened:0};
-  if(start.length===6&&initial.win===1||!offers?.length)return result;
+  const result={team:start.map(m=>m.u),win:initial.win,baseWin:initial.win,borrowed:null,n,seed,screened:0,eligible:0,checked:0};
+  if(!offers?.length)return result;
   const score=m=>{
     const x=engUnitOf(m,id,bi,sh);
     return x?x.off*Math.min(1,x.def):0;
   };
-  const seen=new Set(pool.keys()),guests=[];
+  const seen=new Set(pool.keys()),guests=[],equivalent=new Map();
   for(const m of offers){
     if(!valid(m)||D.species.sp[m.i]?.L||m.borrowed!==true||seen.has(String(m.u)))continue;
     seen.add(String(m.u));
     const {u,i,l,r,s,taste}=m,guest={u,i,l,r,s,taste,borrowed:true};
-    if(C.canAdd([],guest,rule))guests.push({guest,v:score(guest)});
+    if(!C.canAdd([],guest,rule))continue;
+    result.eligible++;
+    // A single guest slot makes identical guest combat stats interchangeable.
+    // Never merge the caller's roster, permissions or daily quota across owners.
+    const key=JSON.stringify([i,l,r,!!s,tasteSig(taste)]);
+    const copy=equivalent.get(key);
+    if(copy){copy.count++;continue}
+    const row={guest,v:score(guest),count:1};
+    equivalent.set(key,row);guests.push(row);
   }
   if(!guests.length)return result;
   const ranked=Array.from(pool.values(),m=>({m,v:score(m)})).sort((a,b)=>b.v-a.v);
@@ -2720,9 +2728,13 @@ C.friends472=(bid,own,offers,sh,rule,base)=>{
     const q=run(t,48,47202);
     if(!q.invalid)trials.push({t,guest,win:q.win,dealt:q.dealt});
   }
-  for(const {guest} of guests.sort((a,b)=>b.v-a.v).slice(0,4)){
-    for(let j=start.length===5?5:0;j<6;j++){
-      const t=start.slice();t[j]=guest;screen(t,guest);
+  guests.sort((a,b)=>b.v-a.v);
+  for(let k=0;k<guests.length;k++){
+    const {guest,count}=guests[k],before=trials.length;
+    if(k<4||start.length===5){
+      for(let j=start.length===5?5:0;j<6;j++){
+        const t=start.slice();t[j]=guest;screen(t,guest);
+      }
     }
     // A guest can conflict with several starters. Refill from the entire roster.
     const t=[guest];
@@ -2731,8 +2743,14 @@ C.friends472=(bid,own,offers,sh,rule,base)=>{
       if(t.length===6)break;
     }
     screen(t,guest);
+    // A greedy refill can be blocked by a mutually exclusive form.
+    if(trials.length===before&&start.length===6)for(let j=0;j<6&&trials.length===before;j++){
+      const candidate=start.slice();candidate[j]=guest;screen(candidate,guest);
+    }
+    if(trials.length!==before)result.checked+=count;
   }
   result.screened=trials.length;
+  if(start.length===6&&initial.win===1)return result;
   for(const {t,guest} of trials.sort((a,b)=>b.win-a.win||b.dealt-a.dealt).slice(0,3)){
     const q=run(t,n,seed);
     if(!q.invalid&&(result.team.length<6||q.win>result.win)){
