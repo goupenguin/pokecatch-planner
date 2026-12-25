@@ -92,6 +92,28 @@ C.candyRules=(snap,data=D)=>{
   }
   return {region,mult,cap,amount};
 };
+// Pension points use the same XP costs, but a linked game gates each
+// recipient by its own region while the XP multiplier follows the frontier.
+C.pensionRules528=(s,data=D)=>{
+  if(!s.linkSide){
+    const rules=C.candyRules(s,data);
+    return rules?{mult:rules.mult,capFor:()=>rules.cap}:null;
+  }
+  const chapters=data.live?.ch,front=s.story?.unlocked;
+  if(!chapters?.[front]||chapterCaps[front]==null)return null;
+  const region=s.linkSide==='from'?s.penFrom528:chapters[front][1];
+  if(!region||region!=='kanto'&&!C.REGION_XP[region])return null;
+  const caps=new Map();
+  for(let i=front;i<chapterCaps.length;i++){
+    const reg=chapters[i]?.[1];
+    if(!reg||caps.has(reg)||!chapterCaps[i]||champions[i]&&s.story.badges?.includes(champions[i]))continue;
+    caps.set(reg,chapterCaps[i]);
+  }
+  return {mult:C.regionXpMult(region),capFor:m=>{
+    const reg=m.towerRegion||m.reg||(m.link89?s.towerInput?.to:'kanto');
+    return caps.get(reg==='kanto2'?'johto':reg)??100;
+  }};
+};
 const candyCost=(level,rank,rules)=>Math.floor(candyBase[level]*rules.mult*1.5**rank);
 const xpTables=new Map();
 function candyTable429(rank,rules){

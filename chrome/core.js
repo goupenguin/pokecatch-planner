@@ -218,8 +218,8 @@ function slim(raw,meta,reuse174=null){
   const add=(m,where)=>{if(m&&m.uid&&m.id){mons.push({u:m.uid,i:m.id,...(S.link?.to?{link89:(m.reg==='kanto2'?'johto':m.reg||'kanto')===S.link.to}:{}),...(m.noEgg?{noEgg:true}:{}),...((m.id===172||m.id===17201)&&Number.isSafeInteger(m.ek)?{eggK165:m.ek,eggParent165:m.pa?.id}:{}),l:m.level||1,x:m.xp||0,s:m.shiny?1:0,r:Math.max(0,Math.min(5,Math.floor(+m.rank||0))),c:m.caughtAt||0,w:where,td:Math.max(0,Math.floor(+m.td||0)),taste:m.taste||null,fav:m.fav?1:0,...(m.shiny&&m.wk!=null&&Number.isInteger(+m.wk)?{wk:+m.wk}:{}),...(Number.isFinite(+m.penCandy)?{penCandy:+m.penCandy}:{}),...(m.ot?{o:1}:{}),...(Number.isFinite(+m.tries)&&+m.tries>0?{tries:Math.floor(+m.tries)}:{}),...(Array.isArray(m.ban)&&m.ban.length?{b:m.ban.filter(x=>typeof x==='string')}:{})});
     const mon=mons[mons.length-1];
     if(!m.shiny&&!m.ot&&!m.lent&&Number.isSafeInteger(m.wk))mon.normalWk=m.wk;
+    if(m.reg&&(where!=='pension'||S.link?.to))mon.towerRegion=m.reg;
     if(where!=='pension'){
-      if(m.reg)mon.towerRegion=m.reg;
       if(m.ban?.length>40)mon.towerBan=m.ban.slice();
     }
   }};
@@ -297,6 +297,7 @@ function slim(raw,meta,reuse174=null){
         at:Number.isSafeInteger(o.at)?o.at:0,expires:Number.isSafeInteger(o.expires)?o.expires:0})),
       day:S.worldDay?.d,used:S.worldReset1912&&Array.isArray(S.worldDay?.ns)?S.worldDay.ns.slice(0,3):[]},
     wildGifts:wildGifts(S.adv?.gifts),
+    ...(S.link?.from?{penFrom528:S.link.from}:{}),
     penSlots107:Math.min(4,Math.max(+S.pension?.open?.slots||1,S.pension?.mons?.length||0)),
     johtoEgg183:Array.isArray(S.travel?.to)?S.travel.to.includes('johto'):null,
     eggWait165:Array.isArray(S.pension?.wait)?S.pension.wait.length:0,

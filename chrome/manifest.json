@@ -19,6 +19,7 @@
         "reminders.js",
         "core.js",
         "pichu.js",
+        "pension-view.js",
         "outcomes.js",
         "calc.js",
         "giant.js",
