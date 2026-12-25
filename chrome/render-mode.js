@@ -1,6 +1,83 @@
 // The content script owns the game lifecycle. This module owns only rendering,
 // slow-frame diagnostics and animations it paused itself.
 (()=>{'use strict';
+// Restrict HUD visibility to the few elements that can cover it. A :has()
+// on html lets a native wallet text replacement invalidate the whole game.
+// Visibility must still follow dialogs while the planner is paused.
+globalThis.PCP.hudVisibility540=function({line,dead,onVis}){
+  const root=document.documentElement;
+  const ids=['modal-root','evt-pick','tabs','screen-raid','screen-tower','screen-underground'];
+  let bound=[],active=[];
+  const flag=(el,key,on)=>el.toggleAttribute(key,!!on);
+  const parents=new window.MutationObserver(bind),classes=new window.MutationObserver(sync);
+  const inside=new window.MutationObserver(records=>{
+    // Counters replace text nodes on each save. They cannot open a drawer.
+    for(const r of records){
+      if(r.type==='attributes'){paint();return}
+      for(const nodes of [r.addedNodes,r.removedNodes]){
+        for(const node of nodes)if(node.nodeType===1){paint();return}
+      }
+    }
+  });
+  const rail=new window.MutationObserver(size);
+  function done(){
+    if(!dead())return false;
+    for(const o of [parents,classes,inside,rail])o.disconnect();
+    return true;
+  }
+  function size(){
+    if(done())return;
+    flag(root,'data-pcp-rail540',line.matches('[data-event416].mini')&&line.parentElement===root);
+  }
+  function paint(){
+    if(done())return;
+    const [modal,picker,tabs]=bound,[raid,tower,ug]=active;
+    const picking=picker?.classList.contains('open');
+    flag(root,'data-pcp-pick540',picking);
+    flag(line,'data-nav540',tabs?.classList.contains('side-nav')&&tabs.querySelector('[data-pcp=nav408] [aria-expanded=true]'));
+    flag(line,'data-hide540',picking||modal?.classList.contains('open')||
+      raid?.querySelector('#raid-root>.rh-pn:is([data-pn=candy],[data-pn=bloc]),#raid-root [data-pcp=prep304][open]'));
+    flag(line,'data-fold540',tower?.querySelector(':is([data-pcp=tower-advice] details,[data-pcp=training-fold])[open]')||
+      ug?.querySelector('[data-pcp-ug-toggle][aria-expanded=true]'));
+    flag(line,'data-batch540',ug?.querySelector('[data-batch8]'));
+  }
+  function sync(){
+    if(done())return;
+    const pages=bound.slice(3,6).map(el=>el?.classList.contains('active')?el:null);
+    if(pages.some((el,i)=>active[i]!==el)){
+      inside.disconnect();active=pages;
+      const watch=(el,attributeFilter)=>{
+        if(el)inside.observe(el,{attributes:true,attributeFilter,childList:true,subtree:true});
+      };
+      watch(bound[2],['aria-expanded']);
+      watch(pages[0],['open','data-pn','class','data-pcp']);
+      watch(pages[1],['open','data-pcp']);
+      watch(pages[2],['aria-expanded','data-batch8','data-pcp-ug-toggle']);
+    }
+    paint();
+  }
+  function bind(){
+    if(done())return;
+    const refs=ids.map(id=>document.getElementById(id));
+    refs.push(document.body,document.getElementById('app'),document.querySelector('#app>main'));
+    if(refs.every((el,i)=>bound[i]===el))return;
+    bound=refs;active=[];
+    parents.disconnect();classes.disconnect();
+    const containers=new Set([root]);
+    for(let i=0;i<refs.length;i++){
+      const el=refs[i];
+      if(!el)continue;
+      if(i<ids.length)classes.observe(el,{attributes:true,attributeFilter:['class']});
+      else containers.add(el);
+      for(let p=el.parentElement;p&&!containers.has(p);p=p.parentElement)containers.add(p);
+    }
+    for(const el of containers)parents.observe(el,{childList:true});
+    sync();
+  }
+  rail.observe(line,{attributes:true,attributeFilter:['class','data-event416']});
+  bind();size();
+  onVis(()=>{if(!done()&&!document.hidden){bind();sync();size()}},{onDead:true});
+};
 globalThis.PCP.renderMode519=function({dead,onVis,syncWatch,state}){
   let mode='auto',until=0,timeout=0,po=null,prev=0,sweepTimer=0;
   const history=[],root=document.documentElement,pausedAnims=new WeakSet();

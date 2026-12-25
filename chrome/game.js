@@ -6065,6 +6065,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
     if(jump){window.__pcpOpenJump=jump;window.__pcpOpen?.(true)}
   },true);
   document.documentElement.appendChild(line);if(MINI)line.classList.add('mini');
+  PCP.hudVisibility540({line,dead,onVis});
   const clock=document.createElement('span');clock.setAttribute('data-pcp','clock');
   let hudMode=1;
   function applyHudMode(){line.dataset.mode=['small','medium','large'][hudMode];clock.title='缩成时钟';clock.setAttribute('aria-label',clock.title);}applyHudMode();
@@ -6279,8 +6280,6 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
   window.__pcpWarnX=t=>{const e=WARNX.get(t);if(e)e.x=true;HSIG='';refresh().catch(()=>{})};
 
   let STORYDATA=null,STORYLIVE=null;Promise.all(['story','live'].map(loadDataOnce)).then(([story,live])=>{STORYDATA=story;STORYLIVE=live;refresh().catch(()=>{})}).catch(()=>{});
-  // Reserve enough space above or below a centered confirmation on narrow screens.
-  mcss.textContent+='html:has(#screen-underground.active [data-batch8]) [data-pcp=minbar]{min-height:0!important;max-height:calc(50dvh - 48px)!important;overflow-y:auto!important}';
   const routes300=new Map([
     ['hoenn:Route 112',{chapter:34,route:'Route 112',place:'112号道路'}],
     ['hoenn:Sommet du Mont Mémoria',{chapter:38,route:'Sommet du Mont Mémoria',place:'送神山顶'}]
@@ -10125,8 +10124,6 @@ function ugGain514(cmp,goal,planned=false,detail=false){
 [data-pcp=picker-marks] .pm-chip .pm-r{margin-top:4px;padding-top:4px}
 }
 @media (max-width:340px){[data-pcp=picker-marks] .pm-chip .pm-miss{grid-template-columns:1fr}}
-html:has(#modal-root.open) [data-pcp=minbar]{visibility:hidden!important;pointer-events:none!important}
-html:has(#evt-pick.open) :is(#pcp-boss-hud-strip[data-pcp-owner="boss-hud"],[data-pcp=mark]),
 #evt-pick.open [data-pcp-slot="evt-picker"]{display:none!important}
 #evt-pick.open [data-pcp-frame]{outline:none!important;box-shadow:none!important}
 [data-pcp=bosstip]{position:fixed;left:50%;transform:translateX(-50%);z-index:2147483601;width:min(420px,94vw);box-sizing:border-box;padding:10px 40px 10px 14px;border-radius:14px;
