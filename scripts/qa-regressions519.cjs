@@ -1,0 +1,74 @@
+'use strict';
+// Historical failures are part of --all, including tests that require local
+// public game files. Verify scenario receipts, not just process exit codes.
+const assert=require('node:assert/strict');
+const groups=[
+  ...['chromium','firefox'].map(browser=>[
+    'batch514.ui.cjs '+browser,
+    ['batch 390 normal','batch 820 quota','batch 820 empty','batch 820 default','used','cancel','changed',
+     'batch 320 four','batch 820 slow','failed','stop'].map(x=>'PASS '+x)]),
+  ...['chromium','firefox'].flatMap(browser=>['extension','script'].map(form=>[
+    'reconnect517.ui.cjs '+browser+' '+form,['PASS '+browser+' '+form+' 503, bounded retry']])),
+  ...[390,820].map(width=>['candy514.ui.cjs '+width,
+    ['long','full','delay','reserve','missing','owner','config','noRare','unset','cancel','hold','optout'].map(x=>x+' ')]),
+  ['labels512.ui.cjs',[320,390,820].flatMap(w=>['chromium','firefox'].map(e=>'PASS labels, remount, recovery and tabs '+w+' '+e))],
+  ...['chromium','firefox'].map(browser=>['lite519.ui.cjs '+browser,['PASS '+browser+' stable controls']]),
+  ...['chromium','firefox'].map(engine=>['under522.ui.cjs '+engine,['PASS '+engine+' underground stable saves']]),
+  ['ugview513.ui.cjs',[320,360,390,820].map(w=>w+' after scroll true')],
+  ['drops476.test.cjs',['PASS drops476 synthetic trip matching']],
+  ['boss518.test.cjs',Array.from({length:6},(_,i)=>'PASS '+(i+1)+'/6 ')],
+  ['wild518.test.cjs',Array.from({length:5},(_,i)=>'PASS '+(i+1)+'/5 ')],
+  ['period479.test.cjs',['period479 OK']],
+  ['outcomes520.test.cjs',['PASS worker to tracker','PASS egg, NPC','PASS wild and underground evidence']],
+  ...['chromium','firefox'].map(browser=>['outcomes520.ui.cjs '+browser,[
+    'PASS '+browser+' observed egg and NPC','PASS '+browser+' receipt panel 320','PASS '+browser+' receipt panel 820']]),
+  ['budget519.test.cjs',['PASS 710 live reserves']],
+  ['idle518.test.cjs',['PASS 240 unchanged','PASS 8 capture settings']],
+  ['nursery518.official.cjs',['PASS public 0.6.32']],
+  ['npc515.official.cjs',['Official Xe/Gt vs prediction: 1300 matched','10 quota, clock and settlement checks passed']],
+  ['clock483.test.cjs',['PASS Paris reset','PASS deliberate wait']],
+  ['clock483.ui.cjs 390',['PASS underground midnight 390']]
+];
+const tasks=groups.map(([name])=>'tests/'+name);
+function check(log){
+  const cases=new Map();
+  assert.equal(new Set(tasks).size,tasks.length,'duplicate regression test');
+  for(const line of log.split(/\r?\n/)){
+    const start=line.match(/^\[START\] #(\d+) (.+)$/);
+    if(start){
+      const i=Number(start[1])-1;
+      assert.equal(tasks[i],start[2],'wrong regression task');
+      assert(!cases.has(i),'duplicate start');
+      cases.set(i,{expected:[...groups[i][1]],done:false});
+      continue;
+    }
+    const row=line.match(/^\[#(\d+)\] (.*)$/);
+    if(row){
+      const record=cases.get(Number(row[1])-1);
+      assert(record&&!record.done,'unexpected test output');
+      assert(!/^\s*(?:SKIP|FAIL)\b/i.test(row[2]),'skip or failure in regression suite');
+      const i=record.expected.findIndex(p=>row[2].startsWith(p));
+      if(i!==-1)record.expected.splice(i,1);
+      continue;
+    }
+    const pass=line.match(/^\[PASS\] #(\d+) (.+) \d+ms$/);
+    if(pass){
+      const i=Number(pass[1])-1,record=cases.get(i);
+      assert(record&&!record.done&&tasks[i]===pass[2],'wrong regression completion');
+      assert.equal(record.expected.length,0,pass[2]+' missing '+record.expected.join(', '));
+      record.done=true;
+    }
+    assert(!line.startsWith('[FAIL]'),'regression failed');
+  }
+  assert.equal(cases.size,tasks.length,'missing regression task');
+  for(const r of cases.values())assert(r.done,'unfinished regression task');
+  return groups.reduce((sum,[,expected])=>sum+expected.length,0);
+}
+function runRegression(run,jobs,temp){
+  const env={...process.env,EXT517:temp,PCP_OFFICIAL440:process.env.PCP_OFFICIAL440||process.env.PCP_OFFICIAL};
+  // Single-case selectors and baseline overrides are for exploratory runs only.
+  for(const k of ['CASE514','ENGINE407','CHROME515','REF515','MODE515'])delete env[k];
+  const log=run('scripts/qa-parallel.cjs',['--jobs',String(jobs),'--timeout-ms','300000','--',...tasks],env,true);
+  console.log('PASS',check(log),'historical checks in',tasks.length,'tasks');
+}
+module.exports={groups,tasks,check,runRegression};

@@ -637,7 +637,7 @@ function undergroundSnap106(s){
   if(!s||s.lockOnly)return s;
   return {...s,ugGoal:ugPreference,program8:program8(),release106};
 }
-let quietTeam34=false;
+let quietTeam34=false,boxRevision522=0;
 let reserve429={owner:null,n:0,mode:'red'};
 let saveRaw=null,saveObject=null,saveSnapshot=null,saveReason='auto',saveSig='',saveCalcSig='',saveWild=null,saveLv=null,saveLvObservation=null;
 const rawSave=()=>{if(paused)return null;try{return localStorage.getItem('gachamon-save-v1')}catch(e){return null}};
@@ -702,6 +702,9 @@ function saveResult(m){
   }
   if(m.type==='result'&&m.id===saveSequence&&!paused){
     failedRaw200=null;failCount200=0;
+    // A zero-change patch refers to precisely the already-applied roster.
+    // XP, order and identity changes all force reconsideration.
+    if(!m.delta||m.delta.changes.length)boxRevision522++;
     if(m.delta){
       if(m.delta.ref!==saveApplied||!saveSnapshot?.mons||saveSnapshot.lockOnly){
         saveBusy=false;saveCurrent=null;saveRaw=null;offerSave('resync',true);return;
@@ -1125,123 +1128,14 @@ function syncWatch(){
 }
 // Visuals and speculative work can yield. Never skip the encounter clock,
 // an explicit comparison, a queued action, or a team or receipt check.
-const smooth74=(()=>{
-  let mode='auto',until=0,timeout=0,po=null,prev=0,sweepTimer=0;
-  const history=[],root=document.documentElement,pausedAnims=new WeakSet();
-  const mobile=/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)||navigator.maxTouchPoints>1;
-  const limited=()=>mode==='lite'||mode==='safe'||mode==='auto'&&(mobile||until>Date.now());
-  try{const saved=localStorage.getItem('pcp-render74');if(['lite','full','safe'].includes(saved))mode=saved}catch{}
-  const style=document.createElement('style');
-  style.id='pcp-render74';document.getElementById(style.id)?.remove();
-  style.textContent=`
-    html[data-pcp-lite] body::before,
-    html[data-pcp-lite] .screen:not(.active),
-    html[data-pcp-lite] .screen:not(.active) *{animation:none!important;transition:none!important}
-    html[data-pcp-lite] :is(.season-fx,canvas.weather-fx,.ev-fx,.ot-bn-fx,.ng-fx){display:none!important;visibility:hidden!important}
-    html[data-pcp-lite] *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
-    html[data-pcp-lite] :is(#screen-trade,#screen-team,#screen-pension,#evt-pick,#screen-raid,#screen-adventure,#screen-casino,#screen-underground,#screen-map,#screen-dex,#screen-market,#screen-friends,#screen-tower,#modal-root) :is(.sprbox img,.tglow,.shiny-ico,.shiny-glint,.pc-cell img,.art,.sprite,.tuft,.cb-aura,.ev-card,.ev-mon img,.ev-pin,.ev-pin-mon img,.pen-walker img,.pen-walker .shadow,.pen-egg .egg-ic>img,.wrap>img,.tl-node.spot,.lk-sky,.oc-trophy,.oc-tr-mon img,.oc-pn img,.wb-arc,.wb-arc .glo,.wb-mon img,.wb-tr img,.wb-big,.wb-mini img,.bb-boss,.ug-lava,.ug-scene .wrap,.ug-fire i,.ug-flame,.ug-vgeo img,.gd-mons img,.cs-logo span,.cs-lamp,.tb-online .dot,.statbars .bar>i.rk,.new,.pc-evo){
-      animation:none!important;transition:none!important;filter:none!important;box-shadow:none!important}
-    html[data-pcp-lite] :is(#screen-trade,#screen-team,#screen-pension,#evt-pick,#screen-raid,#screen-adventure,#screen-casino,#screen-underground,#screen-map,#screen-dex,#screen-market,#screen-friends,#screen-tower) :is(*::before,*::after){
-      animation:none!important}
-    html[data-pcp-lite] :is(#pc-grid,#evt-pc) .pc-cell{content-visibility:auto;contain-intrinsic-block-size:auto 96px}
-    html[data-pcp-lite] [data-pcp=minbar]{backdrop-filter:none!important;box-shadow:none!important}
-    html[data-pcp-quiet] [data-pcp=minbar]{backdrop-filter:none!important}
-    html[data-pcp-quiet] [data-pcp=minbar] .pcp-priority::before{animation:none!important}
-    html[data-pcp-quiet] :is(#pc-grid,#evt-pc) .pc-cell{content-visibility:auto;contain-intrinsic-block-size:auto 96px}
-    html[data-pcp-lite] [data-pcp=clock]::before{content:"⚡ ";color:#72edca}
-  `;
-  (document.head||root).append(style);
-  function syncAnimations(active){
-    if(typeof document.getAnimations!=='function')return;
-    try{
-      for(const anim of document.getAnimations()){
-        const inf=anim.effect?.getTiming?.().iterations===Infinity;
-        if(!inf)continue;
-        if(active){
-          if(anim.playState==='running'){anim.pause();pausedAnims.add(anim)}
-        }else if(pausedAnims.has(anim)){
-          pausedAnims.delete(anim);
-          if(anim.playState==='paused')anim.play();
-        }
-      }
-    }catch(_){}
-  }
-  function sweep(){
-    if(dead()||!root.hasAttribute('data-pcp-lite')||paused)return;
-    window.clearTimeout(sweepTimer);
-    sweepTimer=window.setTimeout(()=>{sweepTimer=0;if(!dead()&&root.hasAttribute('data-pcp-lite')&&!paused)syncAnimations(true)},40);
-  }
-  function apply(){
-    window.clearTimeout(timeout);
-    if(dead())return;
-    root.toggleAttribute('data-pcp-safe',mode==='safe'&&!paused);
-    root.toggleAttribute('data-pcp-quiet',limited()&&!paused);
-    const active=limited();
-    root.toggleAttribute('data-pcp-lite',active&&!paused);
-    syncAnimations(active&&!paused);
-    if(active&&!paused)sweep();
-    if(active&&mode==='auto'&&!mobile&&until>Date.now())timeout=window.setTimeout(apply,Math.max(100,until-Date.now()+50));
-    syncWatch();
-  }
-  function record(ms){
-    if(dead()||document.hidden||paused||pureAFK||ms<100)return;
-    const now=Date.now(),screen=document.querySelector('[id^="screen-"].active')?.id||'';
-    history.push({at:now,ms:Math.round(ms),screen});if(history.length>24)history.shift();
-    if(mode==='auto'&&!mobile&&(ms>=350||history.filter(x=>x.at>=now-10000).length>=3)){
-      until=now+90000;apply();
-    }
-  }
-  try{
-    if(window.PerformanceObserver?.supportedEntryTypes?.includes('longtask')){
-      po=new window.PerformanceObserver(batch=>{
-        if(dead()){po.disconnect();return}
-        for(const e of batch.getEntries())record(e.duration);
-      });po.observe({entryTypes:['longtask']});
-    }
-  }catch{po=null}
-  document.addEventListener('animationstart',e=>{
-    if(dead()||paused||!root.hasAttribute('data-pcp-lite'))return;
-    try{
-      for(const anim of e.target.getAnimations?.({subtree:true})||[]){
-        if(anim.playState==='running'&&anim.effect?.getTiming?.().iterations===Infinity){
-          anim.pause();pausedAnims.add(anim);
-        }
-      }
-    }catch(_){}
-  },true);
-  document.addEventListener('click',()=>{if(!dead()&&!paused&&root.hasAttribute('data-pcp-lite'))sweep()},true);
-  const reset=()=>{prev=0;apply()};
-  onVis(reset,{pre:true});
-  window.addEventListener('pcp-pause',reset);
-  apply();
-  return {
-    limited,
-    sweep,
-    noPrecompute:()=>mode==='safe',
-    tick(){
-      if(po)return;
-      const now=performance.now();
-      if(prev&&now-prev<6000)record(now-prev-1000);
-      prev=now;
-    },
-    change(value){
-      if(!['auto','lite','full','safe'].includes(value))return;
-      mode=value;until=0;apply();window.dispatchEvent(new Event('pcp-mode8'));
-      try{localStorage.setItem('pcp-render74',mode)}catch{}
-    },
-    info(){
-      const rows=history.filter(x=>Date.now()-x.at<60000);
-      const slow=rows.reduce((a,b)=>b.ms>a.ms?b:a,{ms:0,screen:''});
-      return {mode,limited:limited(),lite:root.hasAttribute('data-pcp-lite'),count:rows.length,peak:slow.ms,screen:slow.screen,
-        timing:po?'长任务':'定时延迟',online:navigator.onLine!==false,paused,waiting:!!tabOwner.blocked,
-        synced:!!saveSnapshot&&saveSequence===saveApplied};
-    }
-  };
-})();
+const smooth74=PCP.renderMode519({dead,onVis,syncWatch,state:{
+  get paused(){return paused},get pureAFK(){return pureAFK},
+  get waiting(){return !!tabOwner.blocked},get synced(){return !!saveSnapshot&&saveSequence===saveApplied}
+}});
 onWin('pcp-panel-change',syncWatch);
 onWin('pcp-mode8',syncWatch);
 onWin('pcp-hud-view',()=>{if(quietTeam34&&hudNeedsLv516()&&saveApplied===saveSequence&&!saveBusy)offerSave('hud-lv',true)});
-onWin('pcp-save-ready',()=>{if(smooth74.limited())smooth74.sweep()});
+onWin('pcp-save-ready',()=>{if(smooth74.limited())smooth74.sweep(true)});
 let ugRead205=null,undergroundFree204=null,ugBlock205='';
 function wildDomGuard207(rst){
   if(rst?.battleShiny)return true;
@@ -2174,6 +2068,19 @@ loadDataOnce('wild').then(data=>{
     try{return eggSource422(PCP.slim(JSON.parse(raw),{}))}catch{return saveSnapshot}
   });
   window.addEventListener('pcp-save-ready',refresh);
+  const api=globalThis.browser||globalThis.chrome;
+  if(PCP.outcomes520&&api?.storage?.local){
+    const record=PCP.outcomes520.createTracker({
+      read:PCP.outcomes520.getLocal,
+      write:values=>api.storage.local.set(values),
+      alive:()=>!dead()&&!paused&&!pureAFK&&!tabOwner.blocked
+    });
+    const observe=()=>{
+      if(saveApplied===saveSequence&&saveSnapshot&&saveObject)record(saveSnapshot,saveObject,data.key);
+    };
+    onWin('pcp-save-ready',observe);
+    observe();
+  }
 }).catch(error=>console.warn('[PC规划器] 培育屋倒计时',error));
 function read(why){if(paused)return null;publishPending=true;const changed=offerSave(why,false);if(!changed&&saveApplied===saveSequence){publishPending=false;publishSnapshot(true);return saveSnapshot}return null}
 
@@ -7269,7 +7176,7 @@ function undergroundProgress(data){
     const base=snap.under?.seq,planned=pred.fixed252?.seq;
     const fx=snap.under?.seqKnown252!==false&&Number.isSafeInteger(base)&&Number.isSafeInteger(planned)&&planned>=base?pred.fixed252:null;
     const seq=fx?planned:base;
-    row.audit222={seq,base,version:'2.1.18',geo218:fx?.loot?.geo?.slice(),fixed:fx?Math.min(1000,fx.floor+1):null,fixedSeconds:fx?.seconds??null,
+    row.audit222={seq,base,version:'2.1.18',...(pred.guest?{loanBonus520:pred.guest.bonus}:{}),geo218:fx?.loot?.geo?.slice(),fixed:fx?Math.min(1000,fx.floor+1):null,fixedSeconds:fx?.seconds??null,
       lineup:row.uids?.map(u=>{const m=member(u);return m?[m.i,m.l,m.r,m.s,m.taste,m.b]:null})};
     if(!pred.range){if(!fx)return;row.model='fixed224';row.range=null;row.estimate=null}
     row.trace=fx?.trace;
@@ -7286,7 +7193,9 @@ function undergroundProgress(data){
     if(slot.rc!=null)return {...base,reason:'recall'};
     if(slot.mons?.length!==3)return null;
     if(row.uids&&row.uids.some((u,i)=>u!==String(slot.mons[i])))return {...base,reason:'swap'};
-    const members=slot.mons.map(uid=>snap.mons.find(m=>String(m.u)===String(uid)));
+    if(row.audit222?.loanBonus520!=null&&(!slot.loan520||Math.abs(slot.fb*100-row.audit222.loanBonus520)>1e-8))
+      return {...base,reason:'loan'};
+    const members=slot.mons.map(uid=>slot.loan520?.u===uid?slot.loan520:snap.mons.find(m=>String(m.u)===String(uid)));
     const team=PCP.ugTeamKey(members);
     if(team&&team!==row.team)return {...base,reason:'stats'};
     return null;
@@ -7673,7 +7582,8 @@ function undergroundProgress(data){
               r.guest=pick.guest;r.team=wanted;r.ids=team.map(m=>m.i);r.stats514=team.map(ugStats514);
               r.labels=team.map(m=>(m.borrowed?'【借】':'')+(m.s?'✨':'')+(species[m.i]?.n||'#'+m.i)+' Lv.'+m.l+' '+m.r+' 阶');
               // A fixed roll for the owned trio is invalid as soon as a loan replaces it.
-              r.fixed252=null;r.value=pick.cmp.after.value;r.floor=pick.cmp.after.floor;
+              const {value,floor,range,seconds,loot,peak,hits390,trials308}=pick.cmp.after;
+              Object.assign(r,{fixed252:null,value,floor,d:floor,range,seconds,expectedGeodes:loot.geodes,peak,hits390,trials308});
             }
             pk.querySelector('[data-evt-close]')?.click();
             await wait8(job,()=>!document.querySelector('#evt-pick.open'),1600,'请关闭选队窗口后重试');
@@ -7723,8 +7633,8 @@ function undergroundProgress(data){
           // A member in any later trio may have been taken since preview.
           // Check the whole batch once, then verify the active row after each receipt.
           const verified=check8(job,true,job.done>0);
-          if(r.fixed252&&r.fixed252.seq===verified.s.under.seq){
-            const members=r.team.map(u=>verified.roster.byUid.get(String(u)));
+          if(r.fixed252?r.fixed252.seq===verified.s.under.seq:r.range?.length===2){
+            const members=r.team.map(u=>r.guest?.u===u?r.guest:verified.roster.byUid.get(String(u)));
             rememberTrip(verified.s,r.bay,r.b,r.start,PCP.ugTeamKey(members),r,verified.roster.byUid);
           }
           if(document.querySelector('#evt-pick.open'))throw Error('编队窗口已打开');
@@ -8204,7 +8114,34 @@ function undergroundProgress(data){
   },true);
 
   watchScreen('screen-underground',()=>{raidHud416?.();refreshBays()},'#ug-root');
-  window.addEventListener('pcp-save-ready',()=>{checkTrips(saveSnapshot);if(ugActive())refreshBays()});
+  // Only the save notification can be redundant. DOM, date, preference,
+  // worker completion and user events always take their normal refresh path.
+  let rendered522=null;
+  function sameBays522(s){
+    const current=Date.now(),root=observedRoot;
+    if(!s||!root?.isConnected||paused||document.hidden||!saveCalcSig||busy8||ticket8||
+       saveSequence!==saveApplied||current>=deadline35||current>=nextLaunch483||
+       day20!==PCP.ugDate(current)||conflict103()){
+      rendered522=null;return false;
+    }
+    const route=root.querySelector('[data-pcp-ug-route]');
+    if(!route||!panel8?.isConnected||!root.querySelector('[data-pcp-maximize] select')||
+       root.querySelector('[data-pcp-hold226]')){rendered522=null;return false}
+    const detail=JSON.stringify([s.story?.chapter,s.story?.badges,s.items,s.buffs,
+      saveObject?.ugLend440,saveObject?.reward174?.opened?.[4]]);
+    const old=rendered522;
+    if(old&&old.revision===boxRevision522&&old.signature===saveCalcSig&&old.detail===detail&&
+       old.route===route&&old.goal===ugPreference&&old.release===release106&&old.day===day20&&
+       old.program===program8()&&old.search===ugSearch&&old.at<=current&&current-old.at<55000)return true;
+    // Renew pre-departure forecasts before the original matching window elapses.
+    rendered522={revision:boxRevision522,signature:saveCalcSig,detail,route,at:current,
+      goal:ugPreference,release:release106,day:day20,program:program8(),search:ugSearch};
+    return false;
+  }
+  window.addEventListener('pcp-save-ready',()=>{
+    checkTrips(saveSnapshot);
+    if(ugActive()&&!sameBays522(saveSnapshot))refreshBays();
+  });
 })();
 
 (function mountCasino(){
@@ -8331,9 +8268,17 @@ function undergroundProgress(data){
   // Keep these read-only results local to select217; only copies go to play.
   const budgetMemo424=new Map();
   function budget424(s,cash){
+    // Every stake is an integer multiple of 2,500. Both affordable units
+    // and the lookahead (ceil) must match. Reserve always uses the live
+    // balance, including unspent fractions of a stake.
+    if(!Number.isSafeInteger(s.money)||!Number.isSafeInteger(cash)||cash<2500||cash>s.money||s.lockOnly)return null;
     const c=s.casino||{};
-    const k=JSON.stringify([s.seed,s.linkSide,s.money,cash,PCP.slotPolicy213(s),c.sq,c.coins,c.ledger,...slotState484(s)]);
-    if(budgetMemo424.has(k))return budgetMemo424.get(k);
+    const k=JSON.stringify([s.seed,s.linkSide,Math.floor(cash/2500),Math.max(40,Math.min(400,Math.ceil(cash/2500))),
+      PCP.slotPolicy213(s),c.sq,c.coins,c.ledger,...slotState484(s)]);
+    if(budgetMemo424.has(k)){
+      const p=budgetMemo424.get(k);
+      return p&&p.reserve!==s.money-cash?{...p,reserve:s.money-cash}:p;
+    }
     const p=PCP.slotBudget212(s,cash);
     if(budgetMemo424.size>=48)budgetMemo424.delete(budgetMemo424.keys().next().value);
     budgetMemo424.set(k,p);
@@ -8678,12 +8623,14 @@ function undergroundProgress(data){
     const sec=Math.max(0,Math.ceil(ms/1000));
     return (sec>=60?Math.floor(sec/60)+'分':'')+sec%60+'秒';
   }
+  function text519(node,value){
+    if(node.textContent!==value)node.textContent=value;
+  }
   function time222(a,choice,snap,badge){
-    if(badge)badge.textContent='';
-    if(!a&&!choice?.turns)return '';
+    if(!a&&!choice?.turns){if(badge)text519(badge,'');return ''}
     const balls=a?a.autoBalls:enabled222(),loop=a?a.loop:balls&&loop224();
     const f=a?a.forecast229:forecast229(snap,choice,preview105||Math.floor(snap.money*budgetPct/100),quick225(),balls,loop);
-    if(!f)return '正在估算';
+    if(!f){if(badge)text519(badge,'');return '正在估算'}
     const spins=Math.max(0,f.spins-(a?.turns||0)),batches=Math.max(0,f.batches-(a?.batches229||0));
     const spin=a?.spinMs||f.spinTime/Math.max(1,f.spins),ball=a?.ballMs||9600;
     let ms=(a?.spinMs?spins*spin:f.spinTime)+batches*ball+f.overhead;
@@ -8697,7 +8644,7 @@ function undergroundProgress(data){
     const spread=1.282*Math.sqrt(mean+(.30*mean)**2);
     const lo=Math.max(0,Math.round(mean-spread)),hi=Math.min(n,Math.max(Math.ceil(mean),Math.round(mean+spread)));
     if(badge){
-      badge.textContent=balls?'🍬 '+(a?'已得 '+a.sugar+' 颗 · 预计再得 ':'预计升级糖 ')+lo+'～'+hi+' 颗':'';
+      text519(badge,balls?'🍬 '+(a?'已得 '+a.sugar+' 颗 · 预计再得 ':'预计升级糖 ')+lo+'～'+hi+' 颗':'');
       return (a?'预计剩余 ':'预计用时 ')+duration229(Math.max(1000,ms))+(loop?(f.rounds>=12?' · 前 12 轮':' · 含复投'):'');
     }
     const candy=balls?' · '+(a?'预计再得升级糖 ':'预计升级糖 ')+lo+'～'+hi+' 颗（约 '+Math.round(mean)+' 颗 · '+(f.observed?'本次记录校准':'历史样本粗估')+'）'+(a?.sugar?' · 已得 '+a.sugar+' 颗':''):'';
@@ -8995,12 +8942,14 @@ function undergroundProgress(data){
       for(const select of strip.querySelectorAll('select'))select.style.cssText='width:100%;min-width:0;font-size:13px;min-height:36px';
       if(host.classList.contains('cs-tabs'))host.after(strip);else host.prepend(strip);
     }
+    const set519=(el,key,v)=>{if(el[key]!==v)el[key]=v};
     // Both entry points share the single native push controller.
     const row440=strip.querySelector('[data-coin440]');
     if(row440){
       const tab=screen.querySelector('[data-cs-tab=push]'),auto=row440.querySelector('[data-lobby440=auto]');
       const show=!!tab&&!manual166&&!pending169;
-      row440.style.display=show?'grid':'none';
+      const display=show?'grid':'none';
+      if(row440.style.display!==display)row440.style.display=display;
       row440.onclick=null;
       if(show&&auto){
         try{
@@ -9012,8 +8961,8 @@ function undergroundProgress(data){
             delete strip.dataset.pushRetry512;
             row440.querySelector('[data-lobby440=strategy]')?.removeAttribute('disabled');
           }
-          auto.disabled=!cap;
-          auto.textContent='一键自动推币 · 库存 '+pct+'% · '+cap+' 枚';
+          set519(auto,'disabled',!cap);
+          text519(auto,'一键自动推币 · 库存 '+pct+'% · '+cap+' 枚');
           row440.onclick=e=>{
             const mode=e.target.closest('[data-lobby440]')?.dataset.lobby440;
             if(!mode||!e.isTrusted||owner!==PCP.ugOwner(saveSnapshot)||!tab.isConnected||
@@ -9027,7 +8976,7 @@ function undergroundProgress(data){
         }catch{
           // One optional module must never prevent the slot controls from binding.
           strip.dataset.pushRetry512='1';
-          auto.disabled=true;
+          set519(auto,'disabled',true);
           if(auto.textContent!=='推币暂不可用')auto.textContent='推币暂不可用';
           row440.querySelector('[data-lobby440=strategy]')?.setAttribute('disabled','');
         }
@@ -9044,30 +8993,30 @@ function undergroundProgress(data){
     const b=strip.querySelector('[data-fast166]'),pct=strip.querySelector('[data-pct166]'),msg=strip.querySelector('[data-result166]');
     const a=manual166;
     const check=strip.querySelector('[data-auto222]'),time=strip.querySelector('[data-time222]');
-    check.checked=a?a.autoBalls:enabled222();check.disabled=!!(a||pending169);
+    set519(check,'checked',a?a.autoBalls:enabled222());set519(check,'disabled',!!(a||pending169));
     const loop=strip.querySelector('[data-loop224]');
-    loop.checked=a?a.loop:check.checked&&loop224();loop.disabled=check.disabled||!check.checked;
+    set519(loop,'checked',a?a.loop:check.checked&&loop224());set519(loop,'disabled',check.disabled||!check.checked);
     const mode=strip.querySelector('[data-mode225]'),sugar=strip.querySelector('[data-sugar225]');
-    mode.disabled=check.disabled;mode.value=a?.mode217||mode217(snap);
+    set519(mode,'disabled',check.disabled);set519(mode,'value',a?.mode217||mode217(snap));
     mode.onchange=()=>{
       try{localStorage.setItem(key217(snap),mode.value)}catch(_){}
       notice166='';lastSig='';render();
     };
     const policy=strip.querySelector('[data-policy213]'),odds=strip.querySelector('[data-odds213]');
-    policy.value=a?.policy||choice?.policy||PCP.slotPolicy213(snap);
-    policy.disabled=check.disabled;
+    set519(policy,'value',a?.policy||choice?.policy||PCP.slotPolicy213(snap));
+    set519(policy,'disabled',check.disabled);
     policy.onchange=()=>{
       if(manual166||pending169)return;
       notice166=PCP.setSlotPolicy213(snap,policy.value)?'':'倍率设置未保存，保持原方案';
       lastSig='';render();
     };
-    time.style.cssText='font-size:12px;color:var(--muted,inherit)';
+    if(!time.style.fontSize)time.style.cssText='font-size:12px;color:var(--muted,inherit)';
     let detail=strip.querySelector('[data-detail229]');
     if(!detail){
       detail=document.createElement('details');detail.dataset.detail229='1';
       detail.innerHTML='<summary style="padding:7px 0">弹珠记录</summary><span></span>';strip.querySelector('[data-summary217]').after(detail);
     }
-    detail.hidden=!!a||!check.checked||!choice?.out;
+    set519(detail,'hidden',!!a||!check.checked||!choice?.out);
     detail.ontoggle=()=>{if(detail.open&&!detail.hidden)detail.querySelector('span').textContent=sugar225(snap)};
     if(detail.open)detail.ontoggle();
     loop.onchange=()=>{
@@ -9075,7 +9024,7 @@ function undergroundProgress(data){
       lastSig='';notice166='';render();
     };
     check.onchange=()=>{
-      loop.disabled=!check.checked;loop.checked=check.checked&&loop224();
+      set519(loop,'disabled',!check.checked);set519(loop,'checked',check.checked&&loop224());
       try{localStorage.setItem(budgetKey100+'-balls',check.checked?'1':'0')}catch(_){check.checked=enabled222()}
       lastSig='';notice166='';render();
     };
@@ -9085,7 +9034,7 @@ function undergroundProgress(data){
       if(live!==strip||!b.isConnected||!time.isConnected)return false;
       const settings=strip.querySelector('[data-settings303]');
       const target=strip.querySelector('[data-plan424]');
-      strip.querySelector('[data-rule424]').hidden=!check.checked;
+      set519(strip.querySelector('[data-rule424]'),'hidden',!check.checked);
       settings.ontoggle=()=>{
         if(!settings.open){
           target.replaceChildren();
@@ -9097,13 +9046,13 @@ function undergroundProgress(data){
         else target.replaceChildren();
       };
       if(settings.open)settings.ontoggle();
-      time.textContent=time222(a,choice,snap,sugar);
+      text519(time,time222(a,choice,snap,sugar));
       const mult=screen.querySelector('.cs-slots .cs-mult');
       const first=(a?.picks||choice?.picks)?.[0];
       const tiny=policy.value==='split'&&(a?.cost||choice?.cost||0)<25000;
       const mixed=(a?.picks||choice?.picks)?.length>1;
-      odds.textContent=first?((mixed?(a?'当前 ×':'先 ×'):'×')+first.mult+' · 单把 '+fmtN(first.mult*2500)+' ₽ · '+(a?'余':'本轮共 ')+(a?a.picks.reduce((n,x)=>n+x.steps,0):choice.turns)+' 把'+
-        (tiny&&!a?' · 最低档':'')):'';
+      text519(odds,first?((mixed?(a?'当前 ×':'先 ×'):'×')+first.mult+' · 单把 '+fmtN(first.mult*2500)+' ₽ · '+(a?'余':'本轮共 ')+(a?a.picks.reduce((n,x)=>n+x.steps,0):choice.turns)+' 把'+
+        (tiny&&!a?' · 最低档':'')):'');
 
       if(mult){
         if(first&&!preview105&&!pending169){
@@ -9111,18 +9060,24 @@ function undergroundProgress(data){
           if(mult.dataset.pcpNativeTip!==label)mult.dataset.pcpNativeTip=label;
         }else mult.removeAttribute('data-pcp-native-tip');
       }
-      b.disabled=!pending169&&!a&&!!(preview105||!choice?.turns||!choice.out);
-      b.className=a?'btn red':'btn gold';
-      b.textContent=pending169?'取消':a?.pachi?'停止 · 已投 '+a.played+' 颗':a?'停止 · 已摇 '+a.turns+' 把':preview105?'模拟本金 · 仅预览':'一键摇老虎机';
-      msg.textContent=a?.loop?'第 '+a.round+' 轮 · 已投 '+a.played+' 颗 · 已卖 '+a.sold+' 件 · 回款 '+a.proceeds+' ₽':a?.pachi?'剩余 '+a.balance+' 枚游戏币 · 等待弹珠结算':a?'已收 '+fmtN(a.won)+' / '+fmtN(a.out)+' 枚':notice166||(preview105?'模拟 '+fmtMoney(preview105)+' · 预计 '+fmtN(choice?.out||0)+' 枚':choice?.out?'花费 '+fmtN(choice.cost)+' ₽ → '+fmtN(choice.out)+' 枚':'当前预算内暂无可执行组合');
+      set519(b,'disabled',!pending169&&!a&&!!(preview105||!choice?.turns||!choice.out));
+      const cls=a?'btn red':'btn gold';
+      if(b.className!==cls)b.className=cls;
+      text519(b,pending169?'取消':a?.pachi?'停止 · 已投 '+a.played+' 颗':a?'停止 · 已摇 '+a.turns+' 把':preview105?'模拟本金 · 仅预览':'一键摇老虎机');
+      text519(msg,a?.loop?'第 '+a.round+' 轮 · 已投 '+a.played+' 颗 · 已卖 '+a.sold+' 件 · 回款 '+a.proceeds+' ₽':a?.pachi?'剩余 '+a.balance+' 枚游戏币 · 等待弹珠结算':a?'已收 '+fmtN(a.won)+' / '+fmtN(a.out)+' 枚':notice166||(preview105?'模拟 '+fmtMoney(preview105)+' · 预计 '+fmtN(choice?.out||0)+' 枚':choice?.out?'花费 '+fmtN(choice.cost)+' ₽ → '+fmtN(choice.out)+' 枚':'当前预算内暂无可执行组合'));
       return true;
     };
     refresh218(strip);
     if(a)a.refresh218=refresh218;
     const icon=screen.querySelector('.cs-slots img.cs-koban,.cs-pcost img.cs-koban');
-    if(icon&&!a){const coin=icon.cloneNode(false);coin.alt='';coin.style.cssText='width:18px;height:18px;image-rendering:pixelated';b.prepend(coin)}
-    pct.disabled=!!a||!!pending169;
-    pct.textContent=preview105?'现有余额':'预算 '+budgetPct+'%';
+    const prior=b.querySelector('img');
+    if(prior&&(!icon||a||icon.src!==prior.src))prior.remove();
+    if(icon&&!a&&!prior?.isConnected){
+      const coin=icon.cloneNode(false);coin.alt='';
+      coin.style.cssText='width:18px;height:18px;image-rendering:pixelated';b.prepend(coin);
+    }
+    set519(pct,'disabled',!!a||!!pending169);
+    text519(pct,preview105?'现有余额':'预算 '+budgetPct+'%');
     pct.onclick=e=>{
       e.stopPropagation();if(manual166)return;
       if(preview105)preview105=0;
@@ -10504,7 +10459,7 @@ html:has(#evt-pick.open) :is(#pcp-boss-hud-strip[data-pcp-owner="boss-hud"],[dat
       if(f.k==='pair')return f.waiting?'正在计算两只出战成员':'可用队员不足两只';
       if(f.k==='bloc'&&!f.bid)return `<div class="pm-r1">宝可方块 · 未读到今日首领 ${retry97}</div>`;
       if(f.k==='candy'&&!f.type)return `<div class="pm-r1">🍬 糖果工厂${tg}</div>${compact?'':`<div class="pm-r">今天的属性还没读到</div>`}`;
-      if(f.k==='ug')return `<div class="pm-r1" role="status">${esc(f.label)} · ${esc(f.note161||'等待队伍确认')}${f.retry161?retry97:''}${tg}</div>${compact||!f.detail161?'':`<div class="pm-r">${esc(f.detail161)}</div>`}`;
+      if(f.k==='ug')return `<div class="pm-r1" role="status">${esc(f.label)} · ${Number.isInteger(f.bay)&&opening?.running&&opening.picker===pk?pickerFloor514(f.bay)+' 层起 · ':''}${esc(f.note161||'等待队伍确认')}${f.retry161?retry97:''}${tg}</div>${compact||!f.detail161?'':`<div class="pm-r">${esc(f.detail161)}</div>`}`;
       if(ASKED[f.key]?.error)return `<div class="pm-r1">${esc(f.label)} · ${esc(ASKED[f.key].error)}${retry97}</div>`;
       if(f.k==='boss')return '<div class="pm-r1">'+esc(f.label)+' · 正在计算配队'+tg+'</div><progress aria-label="正在计算配队" style="display:block;width:100%;height:8px"></progress>';
       return `<div class="pm-r1">🎯 正在后台计算这一场的配队${tg}</div>${compact?'':`<div class="pm-r">${f.k==='candy'||f.k==='bloc'?'手机上大约要几秒，算好会自动标出推荐队伍':'算好后会自动标出推荐队伍'}</div>`}`}

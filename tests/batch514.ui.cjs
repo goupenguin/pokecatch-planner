@@ -19,7 +19,7 @@ async function setup(browser,width,kind){
  // All requests are intercepted offline. Simulate the native online flag.
  Object.defineProperty(navigator,'onLine',{get:()=>true});
  window.ONLINE=1;window.BUILD='9e78ef7b17';window.LANG_PICK={pref:'zh-Hans',lang:'zh-Hans',LANGS:['zh-Hans','fr']};window.Theme={on(){},get(){return 'dark'},pref:'dark',apply(){}};
- const sub=[],store={};window.browser={runtime:{id:'simulation',getURL:x=>location.origin+'/'+x,getManifest:()=>({version}),sendMessage:async()=>({}),onMessage:{addListener(){}}},storage:{onChanged:{addListener(f){sub.push(f)}},local:{get:async k=>Object.fromEntries([].concat(k).map(key=>[key,store[key]])),set:async values=>{Object.assign(store,values);for(const f of sub)f(Object.fromEntries(Object.entries(values).map(([k,v])=>[k,{newValue:v}])),'local')},remove:async()=>{}}}};
+ const sub=[],store=window.receipts520={};window.browser={runtime:{id:'simulation',getURL:x=>location.origin+'/'+x,getManifest:()=>({version}),sendMessage:async()=>({}),onMessage:{addListener(){}}},storage:{onChanged:{addListener(f){sub.push(f)}},local:{get:async k=>Object.fromEntries([].concat(k).map(key=>[key,store[key]])),set:async values=>{Object.assign(store,values);for(const f of sub)f(Object.fromEntries(Object.entries(values).map(([k,v])=>[k,{newValue:v}])),'local')},remove:async()=>{}}}};
 
  window.blocked=[];
  for(const type of ['pointerdown','click'])document.addEventListener(type,e=>{
@@ -116,14 +116,24 @@ async function setup(browser,width,kind){
  assert.equal(after.slots.filter(x=>x.fb===.15).length,wanted);
  assert.equal(after.slots.filter(x=>x.ids.some(i=>i.startsWith('f:'))).length,wanted);
  assert.deepEqual(after.blocked,[]);assert.deepEqual(errors,[]);
+ const receipts=await page.evaluate(()=>real440.Game.S.under.slots.map(s=>{
+   const p=receipts520['pcpUgPending'+s.bay];
+   return {bay:s.bay,friend:p?.loanBonus520,range:p?.range,checked:p?.start===s.start&&p?.end===s.end,
+     valid:!p?.unverifiedOrder&&!p?.done&&p?.expectedSeconds>0&&p?.reach>=s.from};
+ }));
+ assert.equal(receipts.length,n);
+ assert.ok(receipts.every(r=>r.range?.length===2&&r.checked&&r.valid),JSON.stringify(receipts));
+ assert.equal(receipts.filter(r=>r.friend===15).length,wanted);
  console.log('PASS batch',width,kind,after.slots.map(x=>x.fb||0));
  }catch(e){console.log('error',JSON.stringify(await state()),errors.slice(0,4));throw e}
  await page.close();
 }
 (async()=>{
  const play=require(process.env.PCP_PLAYWRIGHT||'playwright');
- for(const engine of (process.env.ENGINE407?[process.env.ENGINE407]:['chromium','firefox'])){
+ const selected=process.argv[2]||process.env.ENGINE407;
+ if(selected)assert.ok(['chromium','firefox'].includes(selected));
+ for(const engine of (selected?[selected]:['chromium','firefox'])){
   const browser=await play[engine].launch();
-  try{for(const kind of (process.env.CASE514?process.env.CASE514.split(','):['normal','quota','empty','default','used','cancel','changed']))await setup(browser,kind==='normal'?390:kind==='four'?320:820,kind)}finally{await browser.close()}
+  try{for(const kind of (process.env.CASE514?process.env.CASE514.split(','):['normal','quota','empty','default','used','cancel','changed','four','slow','failed','stop']))await setup(browser,kind==='normal'?390:kind==='four'?320:820,kind)}finally{await browser.close()}
  }
 })().catch(e=>{console.error(e);process.exitCode=1});
