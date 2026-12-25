@@ -295,7 +295,7 @@ function fingerprints110(snap,quiet=false,worker174=false){
   }
   if(worker174)rosterHash174={mons,a,b,c,d};
   const all={};for(const k in snap)if(k!=='mons'&&k!=='readAt'&&k!=='savedAt435'&&k!=='src'&&k!=='_sig'&&k!=='_calcSig')all[k]=snap[k];
-  const skip=new Set(['mons','readAt','savedAt435','src','_sig','_calcSig','money','battles','lastTick','pace','rst','wildN','capture505','items','buffs','eggs','eggLaid','eggProgress','eggTick','legTries','tradeDeadlines214']);
+  const skip=new Set(['mons','readAt','savedAt435','src','_sig','_calcSig','money','battles','lastTick','pace','rst','wildN','capture505','items','buffs','eggs','eggLaid','eggProgress','eggTick','legTries','tradeDeadlines214','casino']);
   const rest={};for(const k in snap)if(!skip.has(k))rest[k]=snap[k];
   if(snap.story)rest.story={u:snap.story.unlocked,b:(snap.story.badges||[]).length,p:(snap.story.paid||[]).length,g:snap.story.gymLeader,a:snap.story.activity};
   if(worker174&&snap.dexHere&&Array.isArray(snap.dexCaught)){
@@ -323,7 +323,7 @@ function decodedSave(save){
   }
   return decodedValue;
 }
-let lvKey=null,lvCached=null,lvCachedObservation=null,lvCachedPace=null;
+let lvKey=null,lvCached=null,lvCachedObservation=null,lvCachedPace=null,lvCachedPaceSig='';
 // P-12: 按真实依赖子集缓存 wildPredict（非野生战/仅涨 XP 时 O(1) 命中，不重跑 wildPredict）
 let done174;
 let wildDepKey=null,wildHour=null,wildBuff=null,wildCached=null,wildReady=false;
@@ -505,7 +505,7 @@ self.onmessage=async event=>{
       const key=JSON.stringify([mode,candyPlan.rules,candyPlan.lines,candyPlan.reserve,candyPlan.rows.filter(row=>ids.includes(row.uid)),unpacked.buddy&&unpacked.buddy.uid,ids.map(u=>{const m=members.get(u);return m?[u,m.uid,m.id,m.shiny,m.level,m.xp,m.rank]:[u]})]);
       // P-04: lvKey 未变时 pace 返回 null，避免每分钟重复写 pcpLvPace 触发全扩展 storage.onChanged 广播
       if(key===lvKey){lv=lvCached;observation=lvCachedObservation?{b:save.stats&&save.stats.battles,team:lvCachedObservation.team}:null;pace=null}
-      else{lv=teamLv(unpacked,members);observation=lvObservation;pace=lvPace;lvKey=key;lvCached=lv;lvCachedObservation=observation;lvCachedPace=pace}
+      else{lv=teamLv(unpacked,members);observation=lvObservation;const paceSig=lvPace?JSON.stringify(lvPace.r):'';pace=paceSig&&paceSig!==lvCachedPaceSig?(lvCachedPaceSig=paceSig,lvPace):null;lvKey=key;lvCached=lv;lvCachedObservation=observation;lvCachedPace=lvPace}
     }catch(_){}}
     let D0=save;try{D0=decodedSave(save)||save}catch(_){}const cxTries={};try{for(const [z,v] of Object.entries(D0.elite||{})){if(v&&v.cx&&typeof v.cx==='object')cxTries[z]={tries:Math.max(0,Math.floor(+v.cx.tries||0)),caught:!!v.cx.caught,won:!!v.cx.won}}}catch(_){}
     // 0.4.20：悬浮条传说统计要读捕捉次数、树果和活动队伍；异色精英捕捉战的次数记在 elite[区域].cx.tries

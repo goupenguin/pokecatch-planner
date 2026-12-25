@@ -453,12 +453,12 @@ function marks303(seq){
 }
 function eggGrid173(seq,enabled,from,to,current){
   const key='table'+from+enabled;
-  const status=current.slice(from,to).map(x=>x.result===null?'?':x.result?'1':'0').join('');
+  const status=current.slice(from,to).map(x=>x.result===null?'?'+(x.why||''):x.result?'1':'0').join('|');
   if(seq[key]?.status===status)return seq[key].html;
   const rows=seq.masks.slice(from,to).map((mask,j)=>{
     const i=from+j,rare=enabled&&marks303(seq)[i];
     const value=current[i].result;
-    const forecast='<small style="display:block" data-current446="'+(value===null?'unknown':value?'shiny':'normal')+'">'+(value===null?'待核':value?'预计闪':'预计普')+'</small>';
+    const forecast='<small style="display:block" data-current446="'+(value===null?'unknown':value?'shiny':'normal')+'">'+(value===null?(current[i].why||'待核'):value?'预计闪':'预计普')+'</small>';
     const cells=[1,2,4,8].map(bit=>'<td'+(mask&bit?' style="background:#165145;color:#ffed9a;font-weight:bold"':'')+'>'+(mask&bit?'✨':'普')+'</td>').join('');
     return '<tr data-order303="'+(i+1)+'"'+(rare?' data-pichu303 style="outline:2px solid #f4c63f;outline-offset:-1px;border-radius:12px;background:#f4c63f22"':'')+'><td style="overflow-wrap:anywhere;white-space:normal">'+'#'+(seq.start+i+1)+forecast+(rare?'<b style="display:inline-block;border-radius:20px;background:#ffdb61;color:#443000;padding:1px 5px">皮丘</b>':'')+'</td>'+cells+'</tr>';
   }).join('');
@@ -540,7 +540,8 @@ function pensionParents207(s){
   return {questOnly:possible.length>0&&possible.every(m=>+m.i===442||+m.i===479||(+m.i>=47901&&+m.i<=47905)),ditto:pen.filter(m=>+m.i===132).length,colors:possible.map(m=>!!m.s),verified:possible.every(m=>[25,26].includes(+m.i))};
 }
 function futureEggs207(s,seq,count=4,p=pensionParents207(s)){
-  if(eggServerOn(s))return Array.from({length:Math.min(count,24)},(_,i)=>({n:i+1,result:null}));
+  if(eggServerOn(s))return Array.from({length:Math.min(count,24)},(_,i)=>({n:i+1,result:null,why:'待核'}));
+  const missingParent=!p.questOnly&&(p.ditto!==1||!p.colors.length);
   const known=!p.questOnly&&p.ditto===1&&p.colors.length>0&&!s.eggEstimated165&&!s.eggWait165&&!s.lockOnly;
   return seq.masks.slice(0,count).map((mask,i)=>{
     const boost=i<Math.max(0,+s.belue||0),normal=!!(mask&(boost?2:1)),shiny=!!(mask&(boost?8:4));
@@ -550,7 +551,8 @@ function futureEggs207(s,seq,count=4,p=pensionParents207(s)){
       else if(p.verified){const parent=p.colors[Math.floor(seq.roll('egg',seq.start+i,1)*p.colors.length)];result=parent?shiny:normal}
       else if(p.colors.every(x=>x===p.colors[0]))result=p.colors[0]?shiny:normal;
     }
-    return {n:i+1,result,boost,normal,shiny};
+    const why=result!==null?'':s.eggEstimated165||s.eggWait165||s.lockOnly?'待核':missingParent?'未放亲本':known?'混亲':'待核';
+    return {n:i+1,result,why,boost,normal,shiny};
   });
 }
 function current446(s,seq){
