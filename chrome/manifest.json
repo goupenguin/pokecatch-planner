@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "4.0.72",
-  "description": "糖厂自动填队后沿用复核结果，合练不再重复计算参考榜",
+  "version": "4.0.73",
+  "description": "好友与每日团战客席技能保护，统一卡带异色选队和在战复核",
   "permissions": [
     "alarms",
     "storage",

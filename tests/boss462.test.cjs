@@ -9,7 +9,7 @@ function slice(s,a,b){
   assert(i>=0&&j>i,a);
   return s.slice(i,j);
 }
-const C={BOSSRULE:{plain:1,legend:2,elite:3,mega:4},bossZone:id=>id,ugBiomes:()=>['x','y'],zoneTeam164:s=>s.team};
+const C={isDrive93:()=>false,BOSSRULE:{plain:1,legend:2,elite:3,mega:4},bossZone:id=>id,ugBiomes:()=>['x','y'],zoneTeam164:s=>s.team};
 const D={species:{sp:{102:{b:101}}},live:{raids:[{mega:200},{mega:300}]},guides:{
   legends:Object.fromEntries(Array.from({length:60},(_,i)=>[101+i,{}])),
   dailyRaids:{latest:1,days:{1:{a:200,b:201}}},megaRaids:[{foe:200},{foe:71501}],
