@@ -49,6 +49,36 @@ async function setup(browser,width,kind){
  document.querySelector('#screen-underground').classList.add('active');
  a.Screens.underground.enter();a.Screens.underground.render();E.save();
  window.times514=[];
+ // Observe the real comparison and both native passes. Simulate changes
+ // exactly after the last probe, before the first slot may move.
+ window.probe535={edits:0,opened:[],sent:[],leaked:false,scored:[]};
+ const trace=probe535,open=a.EventTeam.open,post=Worker.prototype.postMessage;
+ Worker.prototype.postMessage=function(x,...args){
+   const request=x.jobs?.[0]?.job;
+   if(request?.lend440){
+     trace.sent.push(request.bay);
+     if(/f:demo:|f:two:|测试|样本/.test(JSON.stringify(x)))trace.leaked=true;
+     this.addEventListener('message',({data:d})=>{
+       if(d.t!=='done')return;
+       const b=d.res.borrow440;
+       if(b)trace.scored.push([request.bay,b.after.value-b.planned.value]);
+     });
+   }
+   return post.call(this,x,...args);
+ };
+ a.EventTeam.open=(id,opt)=>{
+   trace.opened.push({target:opt.key,edits:trace.edits,selected:Object.values(S.eventTeams).flat().length});
+   if(trace.opened.length===n+1&&n>1){
+     if(kind==='withdraw')a.Cloud.friends.list[0].lend=[];
+     if(kind==='limit'){S.fl.used['f:demo:removed']=1;E.save()}
+     if(kind==='switch'){S.trainer.id++;E.save()}
+     if(kind==='manual')window.dispatchEvent(new Event('pcp-interrupt200'));
+     if(kind==='wild'){S.adv.battle={kind:'wild',enemies:[{uid:'wild',id:19,shiny:true}]};E.save()}
+     if(kind==='level'){S.mons[0].level--;E.save()}
+   }
+   return open(id,opt);
+ };
+ document.addEventListener('pointerdown',e=>{if(!e.isTrusted&&e.target.closest('#evt-pick'))trace.edits++},true);
  document.addEventListener('click',e=>{
    const go=e.target.closest('[data-ug-go]');if(!go||go.dataset.continue514)return;
    window.times514.push(performance.now());
@@ -77,9 +107,34 @@ async function setup(browser,width,kind){
  });
  const start=Date.now();await prepare.tap();
  try{
+ if(['withdraw','limit','switch','manual','wild','level'].includes(kind)){
+   await page.waitForFunction(n=>probe535.opened.length===n+1,n,{timeout:16000});
+   await page.locator('[data-batch8=cancel]').waitFor({state:'hidden',timeout:7000});
+   const trace=await page.evaluate(()=>probe535),s=await state();
+   assert.equal(trace.edits,0);assert.equal(trace.leaked,false);
+   assert.equal(Object.values(s.selected).flat().length,0);
+   assert.equal(s.count,0);assert.equal(await send.count(),0);assert.deepEqual(errors,[]);
+   await page.close();console.log('PASS joint guard',kind);return;
+ }
  await send.waitFor({state:'visible',timeout:17500});
  const before=await state();console.log('prepared',width,kind,Date.now()-start);assert.equal(before.count,0);
  const wanted=kind==='empty'?0:kind==='quota'?1:n;
+ const trace=await page.evaluate(()=>probe535);
+ assert.equal(trace.leaked,false);
+ assert.equal(trace.opened.length,n===1?1:2*n);
+ assert(trace.opened.slice(0,n+1).every(x=>x.edits===0&&x.selected===0));
+ assert.deepEqual(trace.sent.slice().sort(),kind==='empty'?[]:Array.from({length:n},(_,i)=>i));
+ if(n>1)assert.match(before.txt,new RegExp('本批 '+n+' 队 · 借 '+wanted+' 只'));
+ if(kind==='quota'){
+   const sorted=trace.scored.sort((a,b)=>b[1]-a[1]);
+   assert.equal(sorted.length,2);
+   assert(sorted[0][1]>sorted[1][1]+100);
+   const top='under:'+sorted[0][0];
+   assert.notEqual(top,trace.opened[0].target,'the higher payoff bay must be visited second in this fixture');
+   assert(before.selected[top].some(u=>String(u).startsWith('f:')));
+   assert(before.txt.includes(Math.round(sorted[0][1]).toLocaleString('zh-CN')));
+   console.log('PASS joint quota goes to second bay',sorted.map(x=>Math.round(x[1])));
+ }
  const ids=Object.entries(before.selected).filter(x=>x[0].startsWith('under:')).flatMap(x=>x[1]);
  assert.equal(ids.length,3*n);assert.equal(new Set(ids).size,3*n);
  assert.equal(ids.filter(u=>String(u).startsWith('f:')).length,wanted,'valid friends in prepared trios');
@@ -134,6 +189,6 @@ async function setup(browser,width,kind){
  if(selected)assert.ok(['chromium','firefox'].includes(selected));
  for(const engine of (selected?[selected]:['chromium','firefox'])){
   const browser=await play[engine].launch();
-  try{for(const kind of (process.env.CASE514?process.env.CASE514.split(','):['normal','quota','empty','default','used','cancel','changed','four','slow','failed','stop']))await setup(browser,kind==='normal'?390:kind==='four'?320:820,kind)}finally{await browser.close()}
+  try{for(const kind of (process.env.CASE514?process.env.CASE514.split(','):['normal','quota','empty','default','used','cancel','changed','four','slow','failed','stop','withdraw','limit','switch','manual','wild','level']))await setup(browser,kind==='normal'?390:kind==='four'?320:820,kind)}finally{await browser.close()}
  }
 })().catch(e=>{console.error(e);process.exitCode=1});

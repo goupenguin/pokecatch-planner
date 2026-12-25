@@ -57,5 +57,38 @@ function jointLoans535(pools,used={}){
   search(0,zero);
   return best;
 }
-P.jointLoans535=jointLoans535;
+function loanOptions535(row,result,local,current,note){
+  const same=(a,b)=>a.length===b.length&&a.every((u,i)=>String(u)===String(b[i]));
+  const choices=[],hasGuest=current.some(u=>String(u).startsWith('f:'));
+  const base=result?.borrow440?.planned||result?.compared514?.planned;
+  if(!hasGuest)choices.push({team:row.team,group:'',gain:0,floors:0,loot:0,retained:same(row.team,current),
+    seconds:base?.seconds||row.seconds,note});
+  if(result?.borrow440?.better){
+    for(const cmp of result.alternatives535||[result.borrow440]){
+      const guest=local.get(cmp.offer);
+      if(!guest?.borrowed||guest.bonus!==cmp.bonus||!cmp.better||cmp.team[cmp.slot]!==cmp.offer||
+        !cmp.planned?.loot||!cmp.after?.loot)throw Error('好友比较结果不完整，保留原队');
+      const team=cmp.team.map((u,i)=>i===cmp.slot?guest.u:u);
+      if(hasGuest&&cmp.retained&&!same(current,team))throw Error('原队借宠变化，保留原队');
+      choices.push({team,cmp,group:P.inputHash(guest.u.split(':')[1]),retained:!!cmp.retained,
+        gain:cmp.after.value-cmp.planned.value,floors:cmp.after.floor-cmp.planned.floor,
+        loot:cmp.after.loot.value-cmp.planned.loot.value,seconds:cmp.after.seconds});
+    }
+  }
+  if(!choices.length)throw Error('原队借宠无法核实，已保留');
+  return choices;
+}
+// Compare all other game inputs while accounting for only our acknowledged
+// changes in these bays. An unreadable slot, outside edit or quota change stops.
+function loanContext535(s,job,view){
+  for(const r of job.rows){
+    const key='under:'+r.bay,expect=r.applied535?r.team:job.original535[key],now=s.eventTeams?.[key]||[];
+    if(!expect||expect.length!==now.length||now.some((u,i)=>String(u)!==String(expect[i])))
+      throw Error((r.bay+1)+' 号位编队已变化，请重新配队');
+    delete view.eventTeams[key];
+  }
+  const fl=s.ugLend440;
+  return {snap:view,used:fl?.used||{},counts:fl?.counts||{}};
+}
+Object.assign(P,{jointLoans535,loanOptions535,loanContext535});
 })(PCP);

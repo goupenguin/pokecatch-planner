@@ -6,7 +6,8 @@ const groups=[
   ...['chromium','firefox'].map(browser=>[
     'batch514.ui.cjs '+browser,
     ['batch 390 normal','batch 820 quota','batch 820 empty','batch 820 default','used','cancel','changed',
-     'batch 320 four','batch 820 slow','failed','stop'].map(x=>'PASS '+x)]),
+     'batch 320 four','batch 820 slow','failed','stop','joint quota goes to second bay',
+     ...['withdraw','limit','switch','manual','wild','level'].map(k=>'joint guard '+k)].map(x=>'PASS '+x)]),
   ...['chromium','firefox'].flatMap(browser=>['extension','script'].map(form=>[
     'reconnect517.ui.cjs '+browser+' '+form,['PASS '+browser+' '+form+' 503, bounded retry']])),
   ...[390,820].map(width=>['candy514.ui.cjs '+width,
@@ -33,11 +34,13 @@ const groups=[
   ['pension-cost529.test.cjs',['PASS family input all','PASS family input filtered']],
   ['pension529.official.cjs',['PASS original At As','PASS original #830-853',...['four','clocks','tied','link','cap'].map(m=>'PASS pension ticks '+m+' ')]],
   ...['chromium','firefox'].map(engine=>['pension529.ui.cjs '+engine,[320,820].map(w=>'PASS family UI '+engine+' '+w)]),
+  ['joint535.test.cjs',['PASS joint last quota','PASS joint vs exhaustive 500']],
+  ['ug472.test.cjs',['PASS joint aliases reuse','PASS ug472 joint teams']],
   ['raidmoves530.test.cjs',['PASS split moves 10300','PASS full wins prefer speed']],
   ...['chromium','firefox'].map(engine=>['raid530.ui.cjs '+engine,[
     ...['kanto','johto','hoenn','sinnoh','unova','kalos'].flatMap((r,i)=>['edit','lend'].map(e=>
       'PASS raid530 '+r+' '+e+' '+(i%3===1?'empty':'normal')+' '+[320,390,820][(i+(e==='lend'))%3])),
-    'PASS raid530 kanto lend late 390','PASS raid530 kanto lend isolated 390',
+    'PASS raid530 kanto lend late 390','PASS raid530 kanto lend isolated 390','PASS raid530 kanto lend partial 390',
     ...['stuck','used','withdraw','manual','switch','close','day','region'].map(k=>'PASS guard530 '+k)
   ]])
 ];
