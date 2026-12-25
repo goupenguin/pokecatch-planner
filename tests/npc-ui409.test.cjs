@@ -25,7 +25,7 @@ async function test(page,errors){
  const labels=await tags.allTextContents();
  assert.equal(await page.locator('[data-pcp="hours409"] [data-mood]').count(),6);
  assert.equal(await page.locator('[data-pcp="hours409"]').evaluate(n=>n.scrollWidth<=n.clientWidth+1),true);
- assert.match(labels[0],/预计.*接单.*分钟/);assert.match(labels[1],/不会有 NPC/);
+ assert.match(labels[0],/预计.*接单.*分 .*秒/);assert.match(labels[1],/不会有 NPC/);
  assert.equal(await page.locator('[data-pcp=market72]').count(),0);
  assert.equal(await page.evaluate(()=>localStorage.getItem('gachamon-save-v1')),original);
  assert.equal(await page.evaluate(()=>window.callbacks),0);

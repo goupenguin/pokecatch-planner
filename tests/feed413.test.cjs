@@ -16,7 +16,7 @@ require('./page407.cjs')(async(page,errors)=>{
  await page.waitForFunction(()=>document.querySelector('.dc-head h2 + [data-pcp=candy-green]')?.textContent==='红线 100 级',null,{timeout:4500});
  const initial=await read();assert.equal(initial.length,1);
  const label=await page.locator('[data-pcp=candy-green]').elementHandle();
- const action=page.locator('[data-pcp=feed503]');assert.equal(await action.innerText(),'一键');
+ const action=page.locator('[data-pcp=feed503]');assert.equal(await action.innerText(),'一键喂糖');
  await page.evaluate(()=>setLevel413(31,55,399));await page.waitForTimeout(190);
  const next=await read();assert.deepEqual(next,initial);
  await page.evaluate(()=>setLevel413(31,55,0));await page.waitForTimeout(190);
@@ -24,7 +24,7 @@ require('./page407.cjs')(async(page,errors)=>{
  assert(await label.evaluate(el=>el.isConnected));
  await page.evaluate(()=>document.querySelector('.dc-hero .rk-n').textContent='III');
  await page.waitForFunction(()=>document.querySelector('[data-pcp=candy-green]')?.textContent==='红线 89 级');
- assert.equal(await action.innerText(),'一键');
+ assert.equal(await action.innerText(),'一键喂糖');
  await page.evaluate(()=>{for(let i=32;i<=100;i++)setLevel413(i,0,0)});await page.waitForTimeout(230);
  const last=await read();assert.deepEqual(last,['红线 89 级']);assert.equal(await action.innerText(),'升阶');
  assert(await action.isDisabled(),'wrong rank and missing native rank-up cannot trigger a promotion');

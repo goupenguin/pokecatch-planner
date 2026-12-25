@@ -103,7 +103,7 @@ function tradeDialog428({Observer,idOf,shiny,load,snapshot,request,active}){
     const give=idOf(offer),want=idOf(target),isShiny=shiny(offer),level=tradeLevel(offer.closest('.ot-cell')||offer);
     const base=id=>data.sp[id]?.b||id;
     const price=id=>m.special?.[id]||m.score[base(id)];
-    const tier=data.market72.tiers[base(give)],available=caps.left[tier];
+    const tier=Math.min(2,data.market72.tiers[base(give)]),available=caps.left[tier];
     const result=new Set();
     if(give&&want&&band>0){
       for(const [l,bright,iv] of stock.get(give)||[]){

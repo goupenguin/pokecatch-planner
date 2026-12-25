@@ -290,7 +290,7 @@ function slim(raw,meta,reuse174=null){
       offers:posted214.filter(o=>o!==S.tradeOut||o.world).filter(o=>o?.mon?.shiny&&Number.isInteger(o.mon.id)).map(o=>({id:o.mon.id,want:Number(o.want)||0,day:o.day||null,
         dem:Number.isInteger(o.dem)&&o.dem>=0&&o.dem<=3?o.dem:null,
         at:Number.isSafeInteger(o.at)?o.at:0,expires:Number.isSafeInteger(o.expires)?o.expires:0})),
-      day:S.worldDay?.d,used:Array.isArray(S.worldDay?.ns)?S.worldDay.ns.slice(0,3):[]},
+      day:S.worldDay?.d,used:S.worldReset1912&&Array.isArray(S.worldDay?.ns)?S.worldDay.ns.slice(0,3):[]},
     wildGifts:wildGifts(S.adv?.gifts),
     penSlots107:Math.min(4,Math.max(+S.pension?.open?.slots||1,S.pension?.mons?.length||0)),
     johtoEgg183:Array.isArray(S.travel?.to)?S.travel.to.includes('johto'):null,
@@ -5412,8 +5412,9 @@ function tradeState107(s,data,now=Date.now()){
   const counts=caps.map((_,i)=>state.day===day?Math.max(0,Math.floor(+state.used?.[i]||0)):0);
   const pending=[0,0,0],check=[];
   for(const o of offers){
-    const b=data.sp?.[o.id]?.b||o.id,t=data.market72?.tiers?.[b];
-    if(!Number.isInteger(t)||t<0||t>2){check.push(o.id);continue}
+    const b=data.sp?.[o.id]?.b||o.id,raw=data.market72?.tiers?.[b];
+    if(!Number.isInteger(raw)||raw<0||raw>5){check.push(o.id);continue}
+    const t=Math.min(2,raw);
     if(o.day&&o.day!==day)continue;
     pending[t]++;
     if(counts[t]+pending[t]>caps[t])check.push(o.id);
@@ -5504,7 +5505,6 @@ function decision409(o){
 P.npcTime409=decision409;
 P.npcOrders409=function(S,s,data,now=Date.now()){
   const rows=[],active=new Set(),quota=new Map();
-  const day=paris107.format(now);
   for(const o of [...(Array.isArray(S.worldOuts)?S.worldOuts:[]),S.tradeOut]){
     if(!o?.world||!o.mon||o.sending||o.accepted||o.rejected||o.cancelled||o.settled||
       ['accepted','rejected','declined','cancelled','canceled','settled','expired'].includes(o.status)||
@@ -5517,7 +5517,7 @@ P.npcOrders409=function(S,s,data,now=Date.now()){
       else if(!data?.sp?.[target])state='unknown';
     }
     rows.push({key:o===S.tradeOut?'':String(o.id),id:o.mon.id,shiny:!!o.mon.shiny,
-      state,at,expires:o.expires,day:o.day||day,sourceAt:o.at});
+      state,at,expires:o.expires,day:o.day||null,sourceAt:o.at});
   }
   if(!rows.some(r=>r.shiny&&r.state==='match'))return rows;
   const caps=tradeState107(s,data,now).caps;
@@ -5525,10 +5525,10 @@ P.npcOrders409=function(S,s,data,now=Date.now()){
   const queue=rows.filter(r=>r.shiny&&r.state==='match').sort((a,b)=>Math.max(now,a.at)-Math.max(now,b.at));
   for(const row of queue){
     const when=paris107.format(Math.max(now,row.at));
-    if(row.day!==when)continue;
-    const base=data.sp[row.id]?.b||row.id,tier=data.market72?.tiers?.[base];
-    if(!Number.isInteger(tier)||tier<0||tier>2){row.state='unknown';continue}
-    const key=when+'|'+tier,used=S.worldDay?.d===when?S.worldDay?.ns?.[tier]:0;
+    if(row.day&&row.day!==when)continue;
+    const base=data.sp[row.id]?.b||row.id,raw=data.market72?.tiers?.[base];
+    if(!Number.isInteger(raw)||raw<0||raw>5){row.state='unknown';continue}
+    const tier=Math.min(2,raw),key=when+'|'+tier,used=S.worldReset1912&&S.worldDay?.d===when?S.worldDay?.ns?.[tier]:0;
     if(!Number.isInteger(used)||used<0){row.state='unknown';continue}
     const n=quota.get(key)??used;
     if(n>=caps[tier])row.state='cap';
@@ -5539,15 +5539,17 @@ P.npcOrders409=function(S,s,data,now=Date.now()){
 const orderClock409=new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
 P.npcText409=(row,now=Date.now())=>{
   if(!row)return '';
-  if(row.expires>0&&now>=row.expires)return '已到期，等游戏结算';
+  // The game checks a due match before handling expiry, even after catch-up.
+  if(row.expires>0&&now>=row.expires&&row.state!=='match')return '已到期，等游戏结算';
   if(row.state==='none')return '到期前不会有 NPC 接单';
   if(row.state==='cap')return '今天这档次数已用完，预计退回';
   if(row.state==='target')return '没有可换的目标，预计退回';
   if(row.state!=='match'||!(row.at>0))return '暂时算不出接单时间';
   const left=Math.ceil((row.at-now)/1000);
   if(left<=0)return '已到预计接单时间，等游戏结算';
-  const wait=left>=60?Math.ceil(left/60)+' 分钟':left+' 秒';
-  return '预计 '+orderClock409.format(row.at)+' 接单 · 还剩 '+wait;
+  const wait=(left>=60?Math.floor(left/60)+' 分 ':'')+left%60+' 秒';
+  const tomorrow=Math.floor((row.at+28800000)/86400000)>Math.floor((now+28800000)/86400000);
+  return '预计 '+(tomorrow?'明天 ':'')+orderClock409.format(row.at)+' 接单 · 还剩 '+wait;
 };
 
 // Use only the posted label and clock. Older clients may remain open after the

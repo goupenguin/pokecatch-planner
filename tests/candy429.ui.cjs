@@ -33,13 +33,13 @@ require('./page407.cjs')(async(page,errors)=>{
  assert.equal(await page.locator(fold+' [data-pcp="team-eta"] > div').count(),2);
  await page.evaluate(()=>detail429(3,1));
  const waitText=txt=>page.waitForFunction(([q,t])=>document.querySelector('.dc-head h2 + '+q)?.textContent===t,[q,txt],{timeout:3900});
- const action=page.locator('.dc-candy-max + [data-pcp=feed503]');
+ const action=page.locator('[data-pcp=feed514] [data-pcp=feed503]');
  const result=async text=>{
    await action.click({timeout:3000});
-   await page.waitForFunction(t=>document.querySelector('[data-pcp=feed503]')?.textContent===t,text,{timeout:3000});
+   await page.waitForFunction(t=>document.querySelector('[data-pcp=feed514] [role=status]')?.textContent.includes(t),text,{timeout:4600});
  };
  await waitText('红线 89 级');
- assert.equal(await action.textContent(),'一键');
+ assert.equal(await action.textContent(),'一键喂糖');
  for(const mode of ['yellow','red','yellow']){
    await page.evaluate(mode=>browser.storage.local.set({['pcpCandyMode441-'+owner429]:mode}),mode);
    await waitText(mode==='yellow'?'黄线 79 级':'红线 89 级');
@@ -48,18 +48,18 @@ require('./page407.cjs')(async(page,errors)=>{
  await page.waitForTimeout(130);await waitText('黄线 79 级');
  assert.match((await states())[1],/可喂/);
  await page.evaluate(()=>browser.storage.local.set({['pcpReserve429-'+owner429]:1}));
- await result('暂无');
+ await result('已预留');
  assert.equal(await page.evaluate(()=>rareClicks429),0);
  assert(!(await states()).some(t=>t.includes('可喂')));
  await page.evaluate(()=>browser.storage.local.set({['pcpReserve429-'+owner429]:0}));
  await page.waitForFunction(f=>document.querySelectorAll(f+' summary b')[1]?.textContent.includes('可喂'),fold,{timeout:3000});
  assert.match((await states())[1],/可喂/);
  // No save receipt in this fixture. One native click must stop without retrying.
- await result('重试');
+ await result('未确认');
  assert.equal(await page.evaluate(()=>rareClicks429),1);
  await page.evaluate(()=>{close429();detail429(3,0)});
  await waitText('黄线 79 级');
- await result('重试');
+ await result('未同步');
  assert.equal(await page.evaluate(()=>rareClicks429),1);
  await waitText('黄线 79 级');
  for(const i of [1,2]){
