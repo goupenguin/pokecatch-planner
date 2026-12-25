@@ -120,7 +120,9 @@
 
     function bonus(mon) {
       if (!mon || !(mon.s || mon.shiny)) return 0;
-      if (mon.borrowed) return 0.10; // Official Game: non-mine shiny gets SHINY_STAT_BONUS (0.10)
+      if (mon.borrowed || mon.lent) {
+        return Number.isFinite(+mon.sb) && +mon.sb >= 0 ? Math.min(20, +mon.sb) / 100 : 0.10;
+      }
       const reg = SLIM.regionOfDexId(mon.i ?? mon.id);
       return bonusByRegion[reg] ?? 0;
     }

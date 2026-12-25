@@ -257,6 +257,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b||b.disabled||b.getAttribute('aria-disabled')==='true')return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['4.0.88','0.6.33适配：传说与超级团战重调、专属招式加强、夜晚与借宠异色sb修正、群战五连判石、雾莲果2h团战、推币宝石重抽与传说250球保底'],
   ['4.0.87','地下石板串算与未知屏障、六玩法对账与分域错位保护、七日预告、0.6.32自检回退及前十取舍'],
   ['4.0.86','三页排版与悬浮条减负、全体开放形态培养初筛、主动重算及毒瓦斯55%对齐'],
   ['4.0.85','修复战斗中详情页一键喂糖经验未同步与动态补糖；原生冒险页与闪光狙击新增4摇投球门槛原理、星桃果到期跳号、等天气与死号预约提醒。'],
@@ -2215,14 +2216,18 @@ function legendCaptureInfo(b,T){
     if(T.best>=5){if(cx.caught)return '<p class="sub">异色已经抓到了。'+ownT+'</p>';return '<p class="sub">异色捕捉：本阶段已经打赢并掷捕捉 '+n+' 次（游戏里显示「第 '+(n+1)+' 次尝试」），每次打赢固定 1% 抓到，树果没用。'+ownT+'</p>'}
     return ownT?'<p class="sub">'+ownT+'精英档打赢不投球，不算捕捉次数。</p>':''}
   const tries=SNAP&&SNAP.legTries;
-  const count=tries&&Number.isFinite(+tries[b.bid])?+tries[b.bid]:0;
+  const count=tries&&Number.isFinite(+tries[b.bid])?Math.max(0,Math.floor(+tries[b.bid])):0;
   const buff=PCP.huntActive(SNAP,'capture',Date.now());
   const mult=buff?(buff.key==='golden-razz-berry'?1.5:buff.key==='razz-berry'?1.25:1):1;
-  const rate=capRate(b.bid,mult);
+  const isWb=+b.bid===493,isMega=Array.isArray(PCP.megaIds417)&&PCP.megaIds417.includes(+b.bid);
+  if(isWb)return `<p class="sub">已投 ${count} 次 · 世界首领单次固定 1%（树果与保底不生效）。再投 69 次累计约达 50%，230 次约达 90%。</p>`;
+  const lc=PCP.legendCatch559?PCP.legendCatch559(count,mult,{wb:isWb,mega:isMega,elite:!!T.elite}):null;
+  const rate=lc?lc.rate:capRate(b.bid,mult);
   if(rate==null)return '';
+  const pityNote=lc?.eligible?(lc.pity>0?`（含保底 +${+(lc.pity*100).toFixed(1)}%）`:'（满 250 次未中后每次 +0.1% 保底）'):'';
   const attempts=q=>rate>=1?1:Math.ceil(Math.log1p(-q)/Math.log1p(-rate));
-  const odds=rate>=1?'必定捕获':rate>0?'同等条件下，再投 '+attempts(.5)+' 次累计约达 50%，'+attempts(.9)+' 次约达 90%。无固定必中次数。':'';
-  return `<p class="sub">已投 ${count} 次 · 单次 ${capTxt(rate)}${mult>1?'（含树果）':''}。${odds}</p>`;
+  const odds=rate>=1?'必定捕获':lc?.eligible?`计入 250 次未中后递增保底，再投 ${lc.q50} 次累计约达 50%，${lc.q90} 次约达 90%（平均约 ${lc.mean} 次）。`:rate>0?'同等条件下，再投 '+attempts(.5)+' 次累计约达 50%，'+attempts(.9)+' 次约达 90%。无固定必中次数。':'';
+  return `<p class="sub">已投 ${count} 次 · 单次 ${capTxt(rate)}${mult>1?'（含树果）':''}${pityNote}。${odds}</p>`;
 }
 
 // 精英 V 后进入异色捕获，保留已有阶段编号。
@@ -4647,19 +4652,20 @@ function megaQueueSave(q){try{localStorage.setItem('pcp-mega-q',JSON.stringify(q
 const raidHours90=new Map();
 function windows90(key,now=Date.now()){
   if(!D.live?.raids?.some(r=>r.key===key))return [];
-  const H=3600000,hour=Math.floor(now/H)*H,hit=raidHours90.get(key);
-  if(hit?.hour===hour)return hit.list;
+  const H=3600000,hour=Math.floor(now/H)*H,roamSig=JSON.stringify(SNAP?.roam?.roamBuff559||SNAP?.buffs?.roam||null),hit=raidHours90.get(key);
+  if(hit?.hour===hour&&hit?.roamSig===roamSig)return hit.list;
   const list=[];
   for(let at=hour;at<=hour+24*H;){
-    const s=PCP.nextMegaHour(key,at);
+    const s=PCP.nextMegaHour(key,at,SNAP);
     if(s==null||s<at)break;
-    list.push({s,e:s+H});at=s+H;
+    const e=PCP.raidEnd445?.(key,s,SNAP)||(s+H);
+    list.push({s,e});at=e;
   }
-  raidHours90.set(key,{hour,list});return list;
+  raidHours90.set(key,{hour,roamSig,list});return list;
 }
 function raidButton90(key,slot=windows90(key)[0]?.s){
-  const now=Date.now();
-  if(!(slot<=now&&now<slot+3600000))return '<button type="button" class="pcp-go" data-raid84="'+esc(key)+'">预配队</button>';
+  const now=Date.now(),end=slot!=null?(PCP.raidEnd445?.(key,slot,SNAP)||slot+3600000):0;
+  if(!(slot<=now&&now<end))return '<button type="button" class="pcp-go" data-raid84="'+esc(key)+'">预配队</button>';
   return '<button type="button" class="pcp-go" data-raid90="'+esc(key)+'" data-slot90="'+slot+'">配队开战</button>';
 }
 document.addEventListener('click',e=>{
@@ -4667,8 +4673,9 @@ document.addEventListener('click',e=>{
   e.preventDefault();e.stopPropagation();
   if(pendingTravel)return travelNotice('正在处理上一次操作');
   if(window.parent===window||!window.PCP_TK)return travelNotice('请从游戏内的规划面板开战');
-  const key=b.dataset.raid90,slot=Number(b.dataset.slot90);
-  if(!Number.isSafeInteger(slot)||PCP.nextMegaHour(key,Date.now())!==slot||Date.now()<slot)return travelNotice('该场已结束，请刷新日程');
+  const key=b.dataset.raid90,slot=Number(b.dataset.slot90),now90=Date.now();
+  const curSlot=Math.floor(now90/3600000)*3600000,end90=Number.isSafeInteger(slot)?(PCP.raidEnd445?.(key,slot,SNAP)||slot+3600000):0;
+  if(!Number.isSafeInteger(slot)||now90<slot||now90>=end90||PCP.nextMegaHour(key,now90,SNAP)!==curSlot)return travelNotice('该场已结束，请刷新日程');
   pendingTravel=setTimeout(()=>{pendingTravel=null;travelNotice('未确认团战结果，请查看游戏')},66000);
   travelNotice('正在核对开放时间和首领…',true);
   window.parent.postMessage({pcp:'raid-go90',key,slot,owner:PCP.ugOwner(SNAP),tk:window.PCP_TK},'*');

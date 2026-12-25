@@ -134,7 +134,7 @@ function replayTeam(input){
   const candy=input.mode==='candy',n=candy?(input.native224?(input.deep224?256:input.light224||input.paired403===12?12:32):16):96;
   const z=candy?null:giantEngine.LegendZones.get(+input.bid);
   if(!candy&&(!z||z.mc||z.wb||z.mch||!z.level))throw Error('zone');
-  const night=z?.when==='night'||(z?.when!=='day'&&!!input.night);
+  const night=!!(z?.night||z?.when==='night'||z?.moon);
   const baseTime=candy?Date.parse(input.day+'T12:00:00'):noon+(night?10:0)*3600000;
   if(!Number.isFinite(baseTime))throw Error('day');
   const native=candy&&input.native224,scope=native&&batchKey415(input);

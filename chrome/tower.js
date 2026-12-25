@@ -67,7 +67,7 @@
   const switchAt=snap=>Number.isSafeInteger(snap.towerSwitchAt)&&snap.towerSwitchAt>=1?snap.towerSwitchAt:null;
   const switching = snap => (snap.autoSwitch ?? snap.training?.autoSwitch) !== false;
   const inputs = snap => JSON.stringify([build, snap.seed?.id, snap.seed?.since, switching(snap), switchAt(snap), snap.tower?.bestWeek,Math.floor((snap.tower?.bestFloor||0)/10),
-      snap.towerInput?.chapter,snap.towerInput?.unlocked,snap.towerInput?.to,snap.dexShiny, snap.mons.filter(m=>m.s).map(m=>m.i), new Date(snap.lastTick || Date.now()).getHours(),
+      snap.towerInput?.chapter,snap.towerInput?.unlocked,snap.towerInput?.to,snap.dexShiny, snap.mons.filter(m=>m.s).map(m=>m.i),
       pool(snap).map(mon => [mon.u, mon.i, mon.l, mon.r, mon.s, mon.taste?.h,
         ...['atk','def','spa','spd','spe'].map(k=>mon.taste?.up?.[k]||0), mon.towerBan || mon.b, mon.towerRegion, mon.w])]);
   const signature = snap => {

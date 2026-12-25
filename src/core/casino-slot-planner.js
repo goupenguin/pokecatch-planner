@@ -62,7 +62,7 @@
     'exp-candy-s': '经验糖S', 'exp-candy-m': '经验糖M', 'exp-candy-xl': '经验糖XL', 'exp-candy-big': '经验糖大',
     'rare-candy': '神奇糖果', 'berry-oran': '橙橙果', 'berry-pecha': '桃桃果', 'cheri-berry': '樱子果',
     'berry-sitrus': '文柚果', 'pinap-berry': '凰梨果', 'lansat-berry': '兰萨果', 'golden-razz-berry': '金蔓莓果',
-    'nanab-berry': '蕉香果', 'enigma-berry': '谜芝果', 'rowap-berry': '嘉珍果', 'starf-berry': '星桃果',
+    'nanab-berry': '蕉香果', 'enigma-berry': '谜芝果', 'rowap-berry': '雾莲果', 'pomeg-berry': '榴石果', 'starf-berry': '星桃果',
     'belue-berry': '靛蓝果', 'fire-stone': '火之石', 'water-stone': '水之石', 'thunder-stone': '雷之石',
     'leaf-stone': '叶之石', 'moon-stone': '月之石', 'sun-stone': '日之石', 'shiny-stone': '光之石',
     'dusk-stone': '暗之石', 'dawn-stone': '觉醒之石', 'ice-stone': '冰之石', 'kings-rock': '王者之证',
@@ -406,8 +406,14 @@
         let r1 = roll('pushsky', k, 1);
         let tier = 0;
         for (; tier < CS_GEM_TIERS.length - 1 && (r1 -= CS_GEM_TIERS[tier]) >= 0;) tier++;
-        const type = CS_GEM_TYPES[Math.floor(roll('pushsky', k, 2) * CS_GEM_TYPES.length)];
-        out.push({ k, kind: 'gem', tier, type, name: `${CS_TIER_ZH[tier]}${CS_TYPE_ZH[type]}宝石` });
+        let type = CS_GEM_TYPES[Math.floor(roll('pushsky', k, 2) * CS_GEM_TYPES.length)];
+        const hasPoisonArceus = Array.isArray(snap.mons) && snap.mons.some(m => +(m?.i ?? m?.id) === 49307);
+        const usable = t => tier < 3 || t !== 'poison' || hasPoisonArceus;
+        if (!usable(type)) {
+          const pool = CS_GEM_TYPES.filter(usable);
+          if (pool.length) type = pool[Math.floor(roll('pushsky', k, 4) * pool.length)];
+        }
+        out.push({ k, kind: 'gem', tier, type, shards: [5, 10, 20, 50][tier] || 0, name: `${CS_TIER_ZH[tier]}${CS_TYPE_ZH[type]}宝石` });
       } else if (r0 < 0.85 && stones.length) {
         const item = stones[Math.floor(roll('pushsky', k, 3) * stones.length)];
         out.push({ k, kind: 'stone', tier: 1, item, name: CS_ITEM_ZH[item] || item });

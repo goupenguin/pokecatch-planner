@@ -98,7 +98,17 @@ const groups=[
     'PASS forecast558 7-day confirmed vs unknown and egg forms',
     'PASS forecast558 clean recovery drill and all-mode <15s check'
   ]],
-  ...['chromium','firefox'].map(engine=>['forecast558.ui.cjs '+engine,[390,820].map(w=>'PASS forecast558 '+engine+' '+w)])
+  ...['chromium','firefox'].map(engine=>['forecast558.ui.cjs '+engine,[390,820].map(w=>'PASS forecast558 '+engine+' '+w)]),
+  ['v0633_559.test.cjs',[
+    'PASS 1/8 v0633 species, signature powers, Darkrai dark-void & De learnsets',
+    'PASS 2/8 v0633 LegendZones 717-72001 & MegaRaid weatherDamage',
+    'PASS 3/8 v0633 night bonus scope & 4-mode cache stability',
+    'PASS 4/8 v0633 borrowed shiny sb retention across UG, Raids & League',
+    'PASS 5/8 v0633 horde 5x Mega Stone rolls & pomeg-berry',
+    'PASS 6/8 v0633 rowap-berry (雾莲果) 2h Chapter Mega Raid & weather',
+    'PASS 7/8 v0633 pushsky gemUsable reroll & GEM_SHARDS [5,10,20,50]',
+    'PASS 8/8 v0633 LEGEND_PITY (250/+0.1%), bundle 109dfe8b29 & news-zh'
+  ]]
 ];
 const tasks=groups.map(([name])=>'tests/'+name);
 function check(log){
