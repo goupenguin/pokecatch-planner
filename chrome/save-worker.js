@@ -49,7 +49,7 @@ let loadedData,retryDataAt=0;const dataReady=()=>Date.now()<retryDataAt?null:loa
     here466={dex,rows};
     return rows;
   }
-  function wildPredict(S0,done){if(!WILD||!self.__pcpSP?.regions||!S0||!self.PCP)return null;const S=PCP.unpack?PCP.unpack(S0):S0;if(PCP.setWildMeta)PCP.setWildMeta(WILD,S.adv?.gifts||{});const skyState=PCP.wildRoamSlim?PCP.wildRoamSlim(S.roam,S.adv):S.roam,pattern=PCP.patternZone508?.(S);
+  function wildPredict(S0,done){if(!WILD||!self.__pcpSP?.regions||!S0||!self.PCP)return null;const S=PCP.unpack?PCP.unpack(S0):S0;if(PCP.setWildMeta)PCP.setWildMeta(WILD,S.adv?.gifts||{});const skyState=PCP.wildRoamSlim?PCP.wildRoamSlim(S.roam,S.adv,S.buffs,S.link?.side):S.roam,pattern=PCP.patternZone508?.(S);
     const weatherNow=(ci,nm)=>PCP.wildSky(ci,nm,false,Date.now(),skyState,self.__pcpWX);const tr=S.trainer;if(!tr)return null;
     const R=PCP.mkRoll(WILD.key||(LIVE&&LIVE.key),tr.since,tr.id);if(!R)return null;
     if(PCP.setWildBuff){

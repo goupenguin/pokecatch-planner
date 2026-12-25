@@ -37,6 +37,13 @@ PCC.setData(D);
 
 // 1. #55, #56: Client bundle audit, 8-table self-check, and safe drift fallback
 {
+  const c0633=PCP.auditClient558('https://pokecatch-online.app/bundle/app.109dfe8b29.js','2c808b8f01',true);
+  assert.equal(c0633.known,true);
+  assert.equal(c0633.version,'0.6.33');
+  assert.equal(c0633.rewardsCurrent,true);
+  assert.equal(c0633.oddsKnown,true);
+  assert.equal(c0633.driftBlock,false);
+
   const c0632=PCP.auditClient558('https://pokecatch-online.app/bundle/app.84d26a2ecc.js','9e78ef7b17',true);
   assert.equal(c0632.known,true);
   assert.equal(c0632.version,'0.6.32');
