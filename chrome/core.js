@@ -6004,18 +6004,264 @@ function audit7(s,log,now){
     if(now-event.t>86400000){event.closed='expired';continue}
     if(event.kind==='story'){
       if(s.story?.unlocked>event.ch){event.closed='cleared';event.elapsed=now-event.t}
-    }else if(event.kind==='tower'&&s.tower?.bestFloor>event.base){
-      event.closed='record';event.actual=s.tower.bestFloor;
-    }else if(event.kind==='candy'&&s.candy?.last?.day&&(s.candy.last.at||s.candy.last.day)!==event.base&&s.candy.last.type===event.type&&
-      (!event.day||event.day===s.candy.last.day)&&JSON.stringify((s.candy.last.team||[]).map(String))===event.team){
-      event.actualAt=s.candy.last.at;
-      event.closed='result';event.actual=s.candy.last.floor;
+    }else if(event.kind==='tower'){
+      if(event.week&&s.tower?.bestWeek&&s.tower.bestWeek!==event.week){
+        event.closed='mismatch';event.reason='跨周重置，旧周预报停用';
+      }else if(s.tower?.bestFloor>event.base&&(!event.week||!s.tower.bestWeek||s.tower.bestWeek===event.week)){
+        event.closed='record';event.actual=s.tower.bestFloor;
+        if(Number.isFinite(event.expected))event.deltaFloor=event.actual-event.expected;
+        if(Array.isArray(event.range)&&event.range.length===2&&event.range[0]<=event.range[1])
+          event.inBand=event.actual>=event.range[0]&&event.actual<=event.range[1];
+        event.actualAt=now;
+      }
+    }else if(event.kind==='candy'&&s.candy?.last?.day&&(s.candy.last.at||s.candy.last.day)!==event.base){
+      const sameDay=!event.day||event.day===s.candy.last.day;
+      const sameType=s.candy.last.type===event.type;
+      const sameTeam=JSON.stringify((s.candy.last.team||[]).map(String))===event.team;
+      const runJump=Number.isInteger(event.runs)&&Number.isInteger(s.candy.runs)&&s.candy.runs>event.runs+1;
+      if(sameDay&&sameType&&sameTeam&&!runJump){
+        event.actualAt=s.candy.last.at||now;
+        event.closed='result';event.actual=s.candy.last.floor;
+        if(Number.isFinite(event.expected)&&Number.isFinite(event.actual))event.deltaFloor=event.actual-event.expected;
+      }else if(!sameDay||runJump||sameType&&!sameTeam){
+        event.actualAt=s.candy.last.at||now;
+        event.closed='mismatch';
+        event.reason=!sameDay?'跨日换场':runJump?'场次跳变':'上阵阵容已变';
+      }
     }
   }
   log.events=log.events.slice(-60);log.samples=log.samples.slice(-300);
   return log;
 }
-Object.assign(P,{routes7,passengers,sessionStats,audit7});
+const AUDITED_BUNDLES558=Object.freeze({
+  '84d26a2ecc':{ver:'0.6.32',rewards:true,odds:true,solo:false},
+  '9e78ef7b17':{ver:'0.6.313',rewards:true,odds:true,solo:false},
+  'ed54d3cde5':{ver:'0.6.313',rewards:true,odds:true,solo:false},
+  'd2ae51c7ab':{ver:'0.6.312',rewards:true,odds:false,solo:false},
+  '2c1dc664ea':{ver:'0.6.27',rewards:false,odds:false,solo:false},
+  'a209244c0e':{ver:'0.6.252',rewards:true,odds:false,solo:false},
+  '4fd8e4e847':{ver:'0.6.252-solo',rewards:false,odds:false,solo:true},
+  '7babe62851':{ver:'0.6.252-solo',rewards:false,odds:false,solo:true},
+  'c278bcb03f':{ver:'0.6.252-solo',rewards:false,odds:false,solo:true},
+  'a81aa0cb63':{ver:'0.6.252-solo',rewards:false,odds:false,solo:true}
+});
+function auditClient558(src='',buildTag='',domOk=true){
+  const m=/(?:^|[/])app[.]([0-9a-zA-Z_-]+)[.]js(?:[?#]|$)/.exec(String(src||''));
+  const hash=m?m[1]:'';
+  const rec=hash&&Object.hasOwn(AUDITED_BUNDLES558,hash)?AUDITED_BUNDLES558[hash]:null;
+  const knownBuild=buildTag==='9e78ef7b17';
+  const known=!!rec||knownBuild;
+  const driftBlock=!!hash&&!known&&domOk===false;
+  return {
+    hash,
+    build:String(buildTag||''),
+    version:rec?.ver||(knownBuild?'0.6.32':hash?'未登记':'本地环境'),
+    known,
+    rewardsCurrent:!!rec?.rewards,
+    rewardsAllowed:!!(rec?.rewards||rec?.solo),
+    oddsKnown:!!rec?.odds,
+    solo252:!!rec?.solo,
+    domOk:domOk!==false,
+    driftBlock,
+    label:rec?`${rec.ver} (${hash})`:knownBuild?'0.6.32 (9e78ef7b17)':hash?`未核构建 (${hash})`:'离线环境'
+  };
+}
+function selfCheck558(data,snap,health){
+  const d=data||{};
+  const spCount=d.species?.sp?Object.keys(d.species.sp).length:0;
+  const checks=[
+    ['species',spCount>=721],
+    ['moves',!!(Array.isArray(d.moves?.mv)&&d.moves.mv.length>=400&&d.moves.learn&&Object.keys(d.moves.learn).length>=721)],
+    ['bloc',!!(d.bloc&&(d.bloc.bosses||d.bloc.steps)&&d.bloc.sp&&Object.keys(d.bloc.sp).length>=721)],
+    ['ug',!!(d.ug?.biomes&&Object.keys(d.ug.biomes).length>=6)],
+    ['wild',!!(Array.isArray(d.wild?.ch)&&d.wild.ch.length>=40)],
+    ['wx',!!(d.wx&&typeof d.wx==='object'&&Object.keys(d.wx).length>0)],
+    ['taste',!!(d.taste?.rules?.stats&&Object.keys(d.taste.rules.stats).length>=5)],
+    ['meta',!!(d.meta?.game&&Array.isArray(d.meta?.sources))]
+  ];
+  const passed=checks.filter(([,ok])=>ok).length;
+  const yellow=globalThis.PCC?.YELLOW;
+  const yellowOk=Array.isArray(yellow)&&yellow.join(',')==='98,91,85,79,73,67';
+  const compat=health?.compat558||auditClient558('','',true);
+  const ok=passed===checks.length&&yellowOk&&!compat.driftBlock;
+  const failed=checks.filter(([,v])=>!v).map(([k])=>k);
+  const fallback=compat.driftBlock?'检测到未核客户端且关键节点变动，已回退只读建议并暂停自动点击':
+    !ok?`数据表缺项（${failed.join('、')||'黄线表'}），已启用安全回退`:
+    compat.hash&&!compat.known?`客户端 ${compat.label} 未在预演白名单，确定性预演自动收起，基础建议与锁闪正常`:'只读校验通过，不执行任何远程脚本';
+  return {
+    ok,
+    passed,
+    total:checks.length,
+    spCount,
+    yellowOk,
+    compat,
+    failed,
+    fallback,
+    line:`自检 ${passed}/${checks.length} 表${ok?' ✓':' ⚠'} · 黄线 98–67 ${yellowOk?'✓':'⚠'} · 客户端 ${compat.label}`
+  };
+}
+function rechainUgRoute558(snap,rows,overrides=null){
+  if(!Array.isArray(rows)||!rows.length)return [];
+  const u=snap?.under;
+  const open=!!u?.plateOpen;
+  const hasPool=open&&Number.isInteger(u?.plateRemaining252)&&u.plateRemaining252>0;
+  const seqOk=u?.seqKnown252!==false&&Number.isSafeInteger(u?.seq)&&u.seq>=0;
+  const byBay=overrides instanceof Map?overrides:overrides&&typeof overrides==='object'?new Map(Object.entries(overrides).map(([k,v])=>[+k,v])):null;
+  const steps=[];
+  let barrier=null;
+  const meta=rows.map((row,ix)=>{
+    const ov=row&&Number.isInteger(row.bay)&&byBay?byBay.get(+row.bay):null;
+    const team=Array.isArray(ov?.team)?ov.team:row?.team;
+    const start=Number.isInteger(ov?.start)&&ov.start>=1?ov.start:(row?.start||1);
+    const b=ov?.b!==undefined?ov.b:row?.b;
+    const edited=!!ov&&(ov.edited===true||start!==(row?.start||1)||
+      Array.isArray(row?.team)&&Array.isArray(team)&&(team.length!==row.team.length||team.some((x,j)=>String(x)!==String(row.team[j]))));
+    const hasLoan=!!row?.guest||Array.isArray(team)&&team.some(x=>String(x).startsWith('f:'));
+    const floor=Number.isInteger(ov?.floor)?ov.floor:(!edited&&!hasLoan&&row?.fixed252?.seq===(seqOk?u.seq+ix:-1)&&Number.isInteger(row?.fixed252?.floor)?row.fixed252.floor:null);
+    if(!barrier){
+      if(!seqOk)barrier={at:ix,reason:'缺派遣序号'};
+      else if(!b)barrier={at:ix,reason:'洞穴主题待抽'};
+      else if(!Array.isArray(team)||team.length!==3)barrier={at:ix,reason:'队伍未排满'};
+      else if(hasLoan)barrier={at:ix,reason:'含好友借宠，不套自有固定序列'};
+      else if(!Number.isInteger(floor)||floor<start-1)barrier={at:ix,reason:edited?'改队或起始层待重算楼层':'缺确定楼层'};
+      else steps.push({start,last:floor});
+    }
+    return {bay:row?.bay,ix,b,start,floor,edited,hasLoan};
+  });
+  const chain=seqOk&&steps.length?P.ugPreviewChain(snap,steps):null;
+  let remaining=hasPool?u.plateRemaining252:0;
+  return meta.map((m,ix)=>{
+    if(chain&&ix<chain.length){
+      const loot=chain[ix];
+      const before=hasPool?remaining:null;
+      if(hasPool)remaining=Math.max(0,remaining-loot.plateRolls);
+      return {...m,chained:true,plateStopped:false,plateBefore:before,plateRolls:loot.plateRolls,plateAfter:hasPool?remaining:null,loot};
+    }
+    return {
+      ...m,
+      chained:false,
+      plateStopped:!!(hasPool&&barrier&&ix>=barrier.at),
+      barrierReason:barrier?.reason||'条件待核',
+      plateBefore:null,
+      plateRolls:null,
+      plateAfter:null,
+      loot:null
+    };
+  });
+}
+function guardMismatch558(snap,prevSnap=null,compat=null){
+  const domains={ug:null,candy:null,bloc:null,tower:null,casino:null};
+  let staleSave=false;
+  if(snap&&prevSnap&&P.ugOwner(snap)&&P.ugOwner(snap)===P.ugOwner(prevSnap)){
+    const curAt=+snap.updatedAt||0,oldAt=+prevSnap.updatedAt||0;
+    if(curAt>0&&oldAt>0&&curAt+1000<oldAt)staleSave=true;
+    if(snap.under&&prevSnap.under&&snap.under.day===prevSnap.under.day){
+      if(Number.isInteger(snap.under.sent)&&Number.isInteger(prevSnap.under.sent)&&snap.under.sent<prevSnap.under.sent)
+        domains.ug='地下已派次数回退，暂停本批自动派遣';
+    }
+    for(const k of ['candy','bloc']){
+      const a=snap[k],b=prevSnap[k];
+      if(a?.played&&b?.played&&a.played===b.played&&Number.isInteger(a.runs)&&Number.isInteger(b.runs)&&a.runs<b.runs)
+        domains[k]=(k==='candy'?'糖果工厂':'宝可方块')+'场次记录回退，暂停自动填队';
+    }
+    if(snap.tower?.bestWeek&&prevSnap.tower?.bestWeek&&snap.tower.bestWeek<prevSnap.tower.bestWeek)
+      domains.tower='对战塔周记录早于上次读数，暂停采用旧周缓存';
+    if(Number.isInteger(snap.casino?.coins)&&Number.isInteger(prevSnap.casino?.coins)&&
+       Number.isInteger(snap.casino?.slotN)&&Number.isInteger(prevSnap.casino?.slotN)&&snap.casino.slotN<prevSnap.casino.slotN)
+      domains.casino='游戏城局数回退，暂停当前机台批处理';
+  }
+  const clientDrift=!!compat?.driftBlock;
+  const active=Object.entries(domains).filter(([,v])=>v);
+  const summary=clientDrift?'客户端关键节点变动：已暂停自动操作，保留只读建议与野闪提醒':
+    staleSave?'检测到较早时间戳旧档：暂停自动扣费操作，不回滚新记录':
+    active.length?active.map(([,v])=>v).join('；'):'';
+  return {staleSave,clientDrift,domains,activeCount:active.length+(staleSave?1:0)+(clientDrift?1:0),summary};
+}
+const SAFARI_TYPES558=['normal','fire','water','electric','grass','ice','fighting','poison','ground','flying','psychic','bug','rock','ghost','dragon','dark','steel','fairy'];
+const TYPE_ZH558={normal:'一般',fire:'火',water:'水',electric:'电',grass:'草',ice:'冰',fighting:'格斗',poison:'毒',ground:'地面',flying:'飞行',psychic:'超能力',bug:'虫',rock:'岩石',ghost:'幽灵',dragon:'龙',dark:'恶',steel:'钢',fairy:'妖精'};
+function parisResetUtc558(dayStr){
+  for(const h of [22,23,0]){
+    const base=Date.parse(dayStr+'T00:00:00Z')+(h===0?0:(h-24)*3600000);
+    for(const delta of [-3600000,0,3600000,7200000]){
+      const t=base+delta;
+      if(P.ugDate(t)===dayStr&&P.ugDate(t-1000)!==dayStr)return t;
+    }
+  }
+  return Date.parse(dayStr+'T00:00:00Z')-3600000;
+}
+function weekForecast558(snap,data,weekMap,now=Date.now()){
+  const today=P.ugDate(now);
+  const baseMs=Date.parse(today+'T12:00:00Z');
+  const nextReset=parisResetUtc558(P.ugDate(baseMs+86400000));
+  const resetBj=new Date(nextReset+28800000).toISOString().slice(11,16);
+  const leftMs=Math.max(0,nextReset-now);
+  const pct=globalThis.PCT;
+  const curWeek=pct?.weekKey?pct.weekKey(now):today;
+  const towerInfo=pct?.week477?pct.week477(curWeek,snap?.tower||null,snap?.tower?.bestFloor||0):null;
+  const getSynced=day=>{
+    const m=typeof weekMap?.get==='function'?weekMap.get(day):weekMap?.[day];
+    if(m?.type&&Object.hasOwn(TYPE_ZH558,m.type))return {candy:TYPE_ZH558[m.type]+'系',synced:true};
+    if(day===today&&snap?.program8?.day===today&&Object.hasOwn(TYPE_ZH558,snap.program8.candy))
+      return {candy:TYPE_ZH558[snap.program8.candy]+'系',synced:true};
+    return {candy:null,synced:false};
+  };
+  const days=[];
+  for(let i=0;i<7;i++){
+    const date=new Date(baseMs+i*86400000).toISOString().slice(0,10);
+    const wd=new Date(date+'T12:00:00Z').getUTCDay();
+    const wdLabel=['周日','周一','周二','周三','周四','周五','周六'][wd];
+    const sy=getSynced(date);
+    const blocToday=i===0&&snap?.program8?.day===today&&snap.program8.bloc?.boss?
+      (data?.species?.sp?.[snap.program8.bloc.boss]?.n||('#'+snap.program8.bloc.boss)):null;
+    const confirmed=[`巴黎零点换日（北京 ${resetBj}）`];
+    const unknown=[];
+    if(wd===2)confirmed.push('周二传说超级团体战轮换日（留意留队保护）');
+    if(wd===1)confirmed.push('UTC 08:00（北京）对战塔换周重置'+(towerInfo?.themeText&&towerInfo.nextWeek===date?' · '+towerInfo.themeText.replace(/^下周 [^·]+· /,''):''));
+    if(sy.synced)confirmed.push('糖果工厂：'+sy.candy+'（已同步）');
+    else unknown.push('糖果工厂属性：待官方当日公布');
+    if(blocToday)confirmed.push('宝可方块：'+blocToday+'（今日已同步）');
+    else unknown.push('宝可方块首领与口味：待官方当日公布');
+    unknown.push('六区日常与每日异色团战：换日后服务端刷新及个人抽取');
+    days.push({offset:i,date,wd,wdLabel,tag:['今天','明天','后天'][i]||wdLabel,confirmed,unknown,syncedCandy:sy.candy});
+  }
+  let weatherHint='地区每小时天气与野生超级石窗口可按本地时钟确定推算（详见超级石与地图页）。';
+  if(data?.wild?.ch&&data?.wx&&snap?.story?.unlocked!=null){
+    const ch=data.wild.ch.find(c=>c.i===(snap.story.chapter??0))||data.wild.ch[0];
+    const r=ch?.routes?.find(x=>x.wild);
+    if(ch&&r){
+      const skyNow=P.wildSky(ch.i,r.nm,r.indoor,now,snap.roam,data.wx)||'常规';
+      const skyNext=P.wildSky(ch.i,r.nm,r.indoor,now+3600000,snap.roam,data.wx)||'常规';
+      const zh={rain:'雨天',storm:'雷暴',sun:'晴天',snow:'下雪',breeze:'微风',gale:'强风',fog:'浓雾'};
+      weatherHint=`当前章节（${ch.label}）本小时天气：${zh[skyNow]||skyNow} → 下小时：${zh[skyNext]||skyNext}（固定序列可确认）。`;
+    }
+  }
+  const yellow=globalThis.PCC?.YELLOW||[98,91,85,79,73,67];
+  const mons=Array.isArray(snap?.mons)?snap.mons:[];
+  const trainCand=mons.filter(m=>m&&!String(m.u).startsWith('f:')&&Number.isInteger(m.r)&&m.r>=0&&m.r<=5&&(m.r<5||(m.l||1)<100))
+    .sort((a,b)=>(b.r||0)-(a.r||0)||(b.l||1)-(a.l||1))[0];
+  const spName=m=>data?.species?.sp?.[m.i]?.n||('#'+m.i);
+  const trainLine=trainCand?
+    `提前培养备战：优先储备高阶主力（如 ${(trainCand.s?'✨':'')+spName(trainCand)} 现 ${trainCand.r||0} 阶 Lv.${trainCand.l||1}，本阶黄线 ${yellow[trainCand.r||0]} 级），等当日糖厂/方块公布或周二团战核实阵容后再定向投糖，不盲喂未公布属性。`:
+    '提前培养备战：主力已满阶满级或待同步，建议保留神奇糖预留额，待新一日属性公布后再按需分配。';
+  const nearReset=leftMs<=3*3600000;
+  const hasTueSoon=days.slice(0,2).some(d=>d.wd===2);
+  const lendUsed=snap?.ugLend440?.counts?Object.values(snap.ugLend440.counts).reduce((a,b)=>a+(+b||0),0):0;
+  const giftLine=(nearReset?`距巴黎换日仅剩约 ${Math.max(1,Math.ceil(leftMs/60000))} 分钟（北京 ${resetBj}）：`:hasTueSoon?'临近周二传说超级团体战：':'每日好友礼物与借宠额度提醒：')+
+    `每位好友每日最多可借 3 次${lendUsed?`（今日已记录借用 ${lendUsed} 次）`:''}；建议优先保留好友礼物互动与高亲密好友借宠名额给高难团战（第 6 档异色捕捉/精英）或地下冲层，未确认阵容前勿提前耗尽同好友额度。`;
+  const arceusNote='世界首领（阿尔宙斯）：官方 12 月 25 日已确认延期至下周，具体开启钟点与异色规则尚未公告，暂列未知排期且不混入当前已开放培养榜。';
+  return {
+    today,
+    resetBj,
+    leftMs,
+    weatherHint,
+    towerTheme:towerInfo?.themeText||'对战塔下周主题按 UTC 周一规则推算',
+    arceusNote,
+    trainLine,
+    giftLine,
+    days
+  };
+}
+Object.assign(P,{routes7,passengers,sessionStats,audit7,AUDITED_BUNDLES558,auditClient558,selfCheck558,rechainUgRoute558,guardMismatch558,weekForecast558});
 })(typeof window!=='undefined'?window.PCP:globalThis.PCP);
 
 // World trade v0.6.26. Public tier statistics and inventory only.

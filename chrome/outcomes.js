@@ -5,7 +5,7 @@ const P=globalThis.PCP;
 const list=x=>Array.isArray(x)?x:[],positive=n=>Number.isSafeInteger(n)&&n>0;
 const outcomes=Object.freeze({match:'接单',none:'到期退回',target:'无目标',cap:'名额已满'});
 const actual=Object.freeze({done:'match',back:'none',none:'target',cap:'cap'});
-const kinds={wild:'野闪',egg:'孵蛋',ug:'地下',npc:'NPC'};
+const kinds={wild:'野闪',egg:'孵蛋',ug:'地下',npc:'NPC',candy:'糖果工厂',tower:'对战塔'};
 const colour=x=>x?'异色':'普通';
 const item=(kind,at,label,detail,result=null)=>({kind,at,label,detail,result});
 const label=state=>Object.hasOwn(outcomes,state)?outcomes[state]:'条件待确认';
@@ -154,7 +154,42 @@ function underground(r){
   return item('ug',r.end,name,'预计 '+r.fixed+' 层，实际 '+r.reach+' 层'+
     (r.firstDiff?'，第 '+r.firstDiff+' 层起有偏差':'')+more+elapsed,r.fixed===r.reach&&!r.firstDiff&&(delta==null||!geo.some(Boolean)));
 }
-function rowsFor(data,owner){
+const candyTypeZh558={normal:'一般',fire:'火',water:'水',electric:'电',grass:'草',ice:'冰',fighting:'格斗',poison:'毒',ground:'地面',flying:'飞行',psychic:'超能力',bug:'虫',rock:'岩石',ghost:'幽灵',dragon:'龙',dark:'恶',steel:'钢',fairy:'妖精'};
+function candyAudit558(e){
+  const ty=candyTypeZh558[e.type]||e.type||'糖厂';
+  const name=ty+'属性 · 预计 '+e.expected+' 层';
+  const at=positive(e.actualAt)?e.actualAt:e.t;
+  if(!e.closed)return item('candy',at,name,'等待本场结算');
+  if(e.closed==='expired')return item('candy',at,name,'超时未见匹配回执，不计偏差');
+  if(e.closed==='mismatch')return item('candy',at,name,'未纳入对照（'+(e.reason||'场次或阵容已变')+'）');
+  if(e.closed==='result'&&Number.isFinite(e.actual)&&Number.isFinite(e.expected)){
+    const d=e.actual-e.expected,s=d>0?'+'+d:String(d);
+    if(Array.isArray(e.range)&&e.range.length===2&&e.range[0]<=e.range[1]){
+      return {...item('candy',at,name,'预计区间 '+e.range.join('–')+' 层，实得 '+e.actual+' 层（差值 '+s+' 层）'),band:e.actual>=e.range[0]&&e.actual<=e.range[1]};
+    }
+    return item('candy',at,name,'实得 '+e.actual+' 层（比预报 '+s+' 层）',d===0);
+  }
+  return item('candy',at,name,'缺少完整结算楼层');
+}
+function towerAudit558(e){
+  const head=(e.week?e.week+' 周 · ':'')+(Number.isFinite(e.expected)?'预计中位 '+e.expected+' 层':'原纪录 '+(e.base||0)+' 层');
+  const at=positive(e.actualAt)?e.actualAt:e.t;
+  if(!e.closed)return item('tower',at,head,'等待本周结算刷新纪录');
+  if(e.closed==='expired')return item('tower',at,head,'超时未刷新纪录，不计偏差');
+  if(e.closed==='mismatch')return item('tower',at,head,'未纳入对照（'+(e.reason||'跨周重置')+'）');
+  if(e.closed==='record'&&Number.isFinite(e.actual)){
+    if(Number.isFinite(e.expected)){
+      const d=e.actual-e.expected,s=d>0?'+'+d:String(d);
+      if(Array.isArray(e.range)&&e.range.length===2&&e.range[0]<=e.range[1]){
+        return {...item('tower',at,head,'预计 P10–P90 为 '+e.range.join('–')+' 层，实得 '+e.actual+' 层（差值 '+s+' 层）'),band:e.actual>=e.range[0]&&e.actual<=e.range[1]};
+      }
+      return item('tower',at,head,'实得 '+e.actual+' 层（比预报 '+s+' 层）',d===0);
+    }
+    return item('tower',at,head,'刷新至 '+e.actual+' 层（原纪录 '+(e.base||0)+' 层）');
+  }
+  return item('tower',at,head,'缺少完整对战塔回执');
+}
+function rowsFor(data,owner,extraAudit=null){
   const log=data[storeKey(owner)],ug=data['pcpUgAudit:'+owner]||data.pcpUgAudit;
   const rows=log?.owner===owner&&log.v===1?list(log.rows).filter(r=>r?.kind==='npc'||r?.kind==='egg').map(describe):[];
   for(const r of list(data['pcpSnipeLog_'+owner]).slice(0,50))
@@ -163,6 +198,14 @@ function rowsFor(data,owner){
     for(const r of list(ug.items).slice(0,30))if(r)rows.push(underground(r));
     for(const e of list(ug.excluded).slice(0,8))if(e)rows.push(item('ug',e.at||e.start,'未纳入对照',
       ({recall:'提前召回',gone:'队伍离开槽位',stats:'缺实战记录',order:'出发顺序不明',loan:'借宠或加成有变',swap:'队员有变',missing:'未见领取或召回记录'})[e.reason]||'条件不完整'));
+  }
+  const hist=extraAudit||data['pcp7-history-'+owner];
+  if(hist?.owner===owner){
+    for(const e of list(hist.events).slice(-30)){
+      if(!e||!positive(e.t))continue;
+      if(e.kind==='candy'&&Number.isFinite(e.expected))rows.push(candyAudit558(e));
+      else if(e.kind==='tower')rows.push(towerAudit558(e));
+    }
   }
   return rows.filter(r=>positive(r.at)&&r.at<8640000000000000).sort((a,b)=>b.at-a.at);
 }
@@ -174,7 +217,7 @@ function getLocal(keys){
   });
 }
 function keysFor(owner){return [storeKey(owner),'pcpUgAudit:'+owner,'pcpUgAudit','pcpSnipeLog_'+owner]}
-function draw(host,rows){
+function draw(host,rows,guard=null){
   const doc=host.ownerDocument;
   function add(parent,tag,text){
     const node=doc.createElement(tag);node.textContent=text;parent.append(node);return node;
@@ -182,6 +225,11 @@ function draw(host,rows){
   const visible=new Map([...host.querySelectorAll('details[data-receipt][open]')]
     .map(el=>[el.dataset.receipt,el.querySelectorAll('[data-result]').length]));
   const wrap=doc.createDocumentFragment();
+  if(guard?.summary){
+    const warn=add(wrap,'p','安全暂停 · '+guard.summary);
+    warn.dataset.guard558='1';
+    warn.style.cssText='color:#ffcd75;font-weight:700;margin:4px 0';
+  }
   const groups=Object.keys(kinds).map(key=>[key,rows.filter(r=>r.kind===key)]);
   for(const [key,group] of groups){
     const checked=group.filter(r=>r.result!==null),off=checked.filter(r=>!r.result);
@@ -217,10 +265,10 @@ function draw(host,rows){
       do{fill()}while(limit<visible.get(key)&&limit<order.length);
     }
   }
-  add(wrap,'p','仅看本机记录。野闪按目击时的投球条件，地下分开核对固定预报和模拟区间。NPC 比较接单结果，记账时间可能晚于决定时间。缺回执、撤单和条件变化不计。').className='sub';
+  add(wrap,'p','仅看本机记录。野闪按目击时的投球条件，地下与糖厂、塔分开核对固定预报、差值和模拟区间。NPC 比较接单结果。遇游戏改版、次数错位或旧档仅暂停对应自动操作，缺回执与条件变化不补零、不计。').className='sub';
   host.replaceChildren(wrap);
 }
-function bindView(currentOwner,read=getLocal){
+function bindView(currentOwner,read=getLocal,extra=null){
   const api=globalThis.browser||globalThis.chrome;
   let rev=0;
   async function refresh(node){
@@ -229,7 +277,8 @@ function bindView(currentOwner,read=getLocal){
     const token=++rev,active=()=>rev===token&&node.isConnected&&node.open&&owner===currentOwner();
     try{
       const data=await read(keysFor(owner));
-      if(active())draw(host,rowsFor(data,owner));
+      const info=typeof extra==='function'?extra(owner):null;
+      if(active())draw(host,rowsFor(data,owner,info?.audit||null),info?.guard||null);
     }catch{if(active())host.textContent='暂时读不到本机记录，收起后可重试。'}
   }
   document.addEventListener('toggle',e=>{
