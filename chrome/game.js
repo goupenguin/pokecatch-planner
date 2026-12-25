@@ -8665,8 +8665,8 @@ function undergroundProgress(data){
       strip=document.createElement('section');strip.dataset.strip166='1';
       strip.style.cssText='display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 8px;margin:0 0 10px;min-width:0;color:var(--text,inherit);font:600 13px/1.45 system-ui;font-variant-numeric:tabular-nums';
       strip.innerHTML=`
-        <button type="button" data-fast166 class="btn gold" style="min-width:0;min-height:44px;padding:6px;font-size:14px;display:flex;justify-content:center;align-items:center;gap:6px"></button>
-        <button type="button" class="btn ghost" data-pct166 style="min-height:44px;padding:5px 10px;font-size:13px" aria-label="切换游戏币预算"></button>
+        <button type="button" data-fast166 class="btn gold" style="min-width:0;min-height:44px;padding:6px;font-size:14px;display:flex;justify-content:center;align-items:center;gap:6px" disabled>一键摇老虎机</button>
+        <button type="button" class="btn ghost" data-pct166 style="min-height:44px;padding:5px 10px;font-size:13px" aria-label="切换游戏币预算" disabled>预算 ${budgetPct}%</button>
         <div style="grid-column:1/-1;min-width:0;display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;column-gap:8px">
           <span data-result166 role="status" style="font-weight:700;overflow-wrap:anywhere"></span><span data-time222></span>
         </div>
@@ -8674,7 +8674,7 @@ function undergroundProgress(data){
           <div data-odds213></div><span data-sugar225></span>
         </div>
         <div data-coin440 style="grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px">
-          <button type="button" class="btn" style="color:#fff!important;min-height:42px;font:700 14px system-ui;padding:4px" data-lobby440="auto">一键自动推币</button>
+          <button type="button" class="btn" style="color:#fff!important;min-height:42px;font:700 14px system-ui;padding:4px" data-lobby440="auto" disabled>一键自动推币</button>
           <button type="button" class="btn ghost" style="min-height:42px;font:600 13px system-ui" data-lobby440="strategy">策略</button>
         </div>
         <div style="grid-column:1/-1;display:flex;flex-wrap:wrap;gap:0 8px;align-items:center;font-size:12px">
@@ -8697,23 +8697,39 @@ function undergroundProgress(data){
     // Both entry points share the single native push controller.
     const row440=strip.querySelector('[data-coin440]');
     if(row440){
-      const tab=screen.querySelector('[data-cs-tab=push]'),owner=PCP.ugOwner(snap||saveSnapshot);
-      const {pct,count:cap}=PCP.pushBudget502(owner,snap?.casino?.coins);
-      const auto=row440.querySelector('[data-lobby440=auto]');
+      const tab=screen.querySelector('[data-cs-tab=push]'),auto=row440.querySelector('[data-lobby440=auto]');
       const show=!!tab&&!manual166&&!pending169;
       row440.style.display=show?'grid':'none';
-      if(show){
-        auto.disabled=!cap;
-        auto.textContent='一键自动推币 · 库存 '+pct+'% · '+cap+' 枚';
-        row440.onclick=e=>{
-          const mode=e.target.closest('[data-lobby440]')?.dataset.lobby440;
-          if(!mode||!e.isTrusted||!owner||owner!==PCP.ugOwner(saveSnapshot)||!tab.isConnected||
-             manual166||pending169||dead()||paused||pureAFK||document.hidden||screen.dataset.tab!=='slots')return;
-          e.stopPropagation();
-          tab.click();
-          render();
-          if(push425?.owner===owner)push425.enter440(mode,cap);
-        };
+      row440.onclick=null;
+      if(show&&auto){
+        try{
+          const owner=PCP.ugOwner(snap),coins=snap?.casino?.coins;
+          const {pct,count:cap}=PCP.pushBudget502(owner,coins);
+          if(!owner||typeof PCP.push425!=='function'||![10,25,50,100].includes(pct)||
+             !Number.isSafeInteger(coins)||coins<0||cap!==Math.floor(coins*pct/1000))throw Error('quota');
+          if(strip.dataset.pushRetry512){
+            delete strip.dataset.pushRetry512;
+            row440.querySelector('[data-lobby440=strategy]')?.removeAttribute('disabled');
+          }
+          auto.disabled=!cap;
+          auto.textContent='一键自动推币 · 库存 '+pct+'% · '+cap+' 枚';
+          row440.onclick=e=>{
+            const mode=e.target.closest('[data-lobby440]')?.dataset.lobby440;
+            if(!mode||!e.isTrusted||owner!==PCP.ugOwner(saveSnapshot)||!tab.isConnected||
+               manual166||pending169||dead()||paused||pureAFK||document.hidden||screen.dataset.tab!=='slots')return;
+            if(mode==='auto'&&(!cap||coins!==saveSnapshot?.casino?.coins))return;
+            e.stopPropagation();
+            tab.click();
+            render();
+            if(push425?.owner===owner)push425.enter440(mode,cap);
+          };
+        }catch{
+          // One optional module must never prevent the slot controls from binding.
+          strip.dataset.pushRetry512='1';
+          auto.disabled=true;
+          if(auto.textContent!=='推币暂不可用')auto.textContent='推币暂不可用';
+          row440.querySelector('[data-lobby440=strategy]')?.setAttribute('disabled','');
+        }
       }
     }
     if(manual166?.refresh218?.(strip))return;
@@ -9017,7 +9033,10 @@ function undergroundProgress(data){
     if(tab==='slots'){
       box?.remove();box=null;
       const old=screen.querySelector('[data-strip166]');
-      if(lastSig===sig&&old?.querySelector('[data-fast166]')?.onclick)return;
+      if(lastSig===sig&&old&&!old.dataset.pushRetry512){
+        const fast=old.querySelector('[data-fast166]'),pct=old.querySelector('[data-pct166]');
+        if(fast?.onclick&&fast.textContent&&pct?.onclick&&pct.textContent)return;
+      }
       // Only the native strip initiates a slot plan. Its details are lazy.
       draw166(screen,shown217(snap),snap);
       lastSig=sig;return;
