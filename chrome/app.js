@@ -257,6 +257,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b||b.disabled||b.getAttribute('aria-disabled')==='true')return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['4.0.84','升级统一六阶黄线（98/91/85/79/73/67级），一键提示神奇糖与预留。修闪光团战好友合排与首领借宠缺员误报。接入13项传说及一次性道具自动重置，优化推币边缘纠偏与实收提示。'],
   ['4.0.83','一键喂糖按目标经验从大到小，最后用小糖补差。低阶可临时用黄线，跨页关闭神奇糖就停。减少插件反复读取盒子的计算。'],
   ['4.0.82','地下换出旧借宠前跨队核实，联盟全胜先比整轮用时。首页列三项安排，移动端减少重复刷新和洞穴特效。'],
   ['4.0.81','地下多队按总收益分好友名额，派出前复核借宠。野闪空期比较换图、用果和等待时间，悬浮条倒数减少重绘'],
@@ -2788,8 +2789,10 @@ function bosses(mode){const G=D.guides;const isBloc=mode==='bloc',isRaid=mode===
   const RZ=Object.fromEntries(GENZ);
   const dailyKey=dailyRaidKey486(report);
   const dailyOpen486=report?(dailyFold486?.key===dailyKey?dailyFold486.open:!report.finished):false;
+  const dailyLoans555=report?.current?(SNAP?.eventTeams?.['raid:'+report.current]||[]).filter(u=>String(u).startsWith('f:')).length:0;
+  const dailyAlly555=dailyLoans555?'已借入 '+dailyLoans555+'/4 只好友（进闪光团体战自动合排）':'进闪光团体战自动合排最多 4 只好友';
   let h=report?`<details id="dailydet" data-fold="daily86" data-daily-key="${esc(dailyKey)}"${report.finished?' class="done441"':''}${dailyOpen486?' open':''} style="margin-top:9px;border-top:1px solid #42506a;padding-top:5px"><summary>✨ ${esc(report.text)} · ${esc(report.action)}</summary>
-    ${pair?`<p>自选 2 只 · ${pair.ids.map(i=>esc(nm(i))).join(' ＋ ')} · 盟友另计</p>`:''}
+    ${pair?`<p>自选 2 只 · ${pair.ids.map(i=>esc(nm(i))).join(' ＋ ')} · ${dailyAlly555}</p>`:''}
     <details data-fold="regions86"><summary>六区名单与缺口</summary><div class="dgrid">${report.rows.map(x=>`<span class="dmini">${x.id?sprImg(x.id,true):''}<small>${x.region}${x.k===report.current?' · 本次':x.k===report.next?' · 重抽':x.eligible?'':' · 未入池'}</small><b>${x.id?esc(nm(x.id))+(x.has?' ✓':' 缺'):'待同步'}</b><small>${x.id?(x.missing.length?'家族缺 '+x.missing.map(i=>esc(nm(i))).join('、'):'家族已齐'):''}</small></span>`).join('')}</div></details></details>`:'<p class="sub">今日名单待游戏同步</p>';
   if(!isRaid||isBloc)h='';
   const L=bossList().filter(b=>isBloc?b.cat==='宝可方块首领':isRaid?RAIDCATS.includes(b.cat)&&b.cat!=='宝可方块首领':b.cat!=='宝可方块首领');

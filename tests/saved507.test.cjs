@@ -55,6 +55,9 @@ for(const id of [144,70181,73831]){
  const road=sample(id,r=>{r.road=ids.slice().reverse();r.eventTeams={}});
  assert(C.zoneTeam164(road)[0].borrowed);
  assert.deepEqual(C.raidIds417(road,id),ids.slice().reverse());
+ const activeUsed=sample(id,r=>{r.road=ids.slice();r.fl.used[uid]=1;r.eventTeams={['zone:'+r.adv.zone.id]:team.slice(0,5)}});
+ assert.equal(C.zoneTeam164(activeUsed).length,6);
+ assert(C.zoneTeam164(activeUsed)[5].borrowed);
  console.log('PASS current/saved, missing, stale, invalid, occupied quota and worker cache',id);
 }
 const id=73831,s=sample(id),sh=C.shinyCtx(s),rules=C.candyRules(s);
