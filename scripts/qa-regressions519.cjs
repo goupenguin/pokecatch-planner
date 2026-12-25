@@ -22,6 +22,13 @@ const groups=[
   ['shinyraid555.ui.cjs',['PASS shinyraid555 chromium','PASS shinyraid555 firefox']],
   ['resetitems555.test.cjs',['PASS resetitems555 all 13 legendary-unlock & one-time chapter item loops']],
   ['resetitems555.ui.cjs',['PASS resetitems555-ui chromium','PASS resetitems555-ui firefox']],
+  ['wild556.test.cjs',['PASS 1/3 wildOrdinalInfo556','PASS 2/3 starf_expire','PASS 3/3 wait_sky']],
+  ...['chromium','firefox'].map(engine=>['wild556.ui.cjs '+engine,[
+    'PASS 5502.jpg unflushed Game.S battle XP feed '+engine,
+    'PASS live background battle drift + mid-feed dynamic replan '+engine,
+    'PASS native #screen-adventure wild threshold guide & HUD '+engine,
+    'PASS planner 5499.jpg explain556, starf_expire, queuedWarn, nextCatchable & per-row shakes '+engine
+  ]]),
   ['pushui502.ui.cjs',['chromium','firefox'].flatMap(e=>[320,390,768].map(w=>'PASS '+e+' '+w))],
   ['aim427.test.cjs',['PASS side shots','PASS aim 2 layouts']],
   ['feedcost554.test.cjs',['PASS feedcost554 shared XP']],

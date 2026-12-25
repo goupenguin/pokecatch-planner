@@ -1882,8 +1882,13 @@ function profileSnapshot185(view){
     if(view.choice.hidden!==full)view.choice.hidden=full;
     if(action.title!==info)action.title=info;
   }
+  const atLeast503=(a,b)=>a.l!==b.l?a.l>b.l:a.x>=b.x;
+  const shown503=n=>n>=1e9?+(n/1e9).toFixed(1)+'Md':n>=1e6?+(n/1e6).toFixed(1)+'M':n>=1e3?+(n/1e3).toFixed(1)+'k':String(n);
   // A native click is issued once. Wait only for its save and UI receipts.
-  function read503(view,rules){
+  // When adventure battles run behind an open detail modal, team/buddy/family
+  // XP in Game.S advances every step and flushes to localStorage every 3s while
+  // the open modal's XP bar stays frozen until a candy button is clicked.
+  function read503(view,rules,allowDrift=false){
     const {card,member:m,owner}=view;
     if(!m||!owner||active!==view||paused||pureAFK||dead()||document.hidden||view.hold||
        !card.isConnected||!view.action.isConnected||!card.closest('#modal-root.open:not([hidden])')||
@@ -1912,22 +1917,40 @@ function profileSnapshot185(view){
     }
     if(job){job.raw=raw;job.save=s;job.mon=mon}
     const l=mon.level,x=mon.xp||0;
+    const domLv=Number(card.querySelector('.dc-facts .lvl')?.textContent.match(/\d+/)?.[0]);
     // The native level label trails the XP bar during level-up animations.
     const xp=parseLiveXp(card.querySelector('.xpbar > span')?.textContent);
-    if((!rules||l===100)&&l!==Number(card.querySelector('.dc-facts .lvl')?.textContent.match(/\d+/)?.[0]))return;
-    if(l<100&&(xp?.xp!==x||rules&&xp.max!==calc.candyXpTo({l,x:0,r:m.r},l+1,rules)))return;
+    let cur={l,x:l>=100?0:x,r:m.r},saveCur=cur,domCur=null;
+    if(!allowDrift){
+      if((!rules||l===100)&&l!==domLv)return;
+      if(l<100&&(xp?.xp!==x||rules&&xp.max!==calc.candyXpTo({l,x:0,r:m.r},l+1,rules)))return;
+    }else{
+      const checkRules=rules||calc.candyRules(PCP.slim(s,{}),dataPack);
+      if(checkRules?.cap!==100||!Number.isInteger(l)||l<1||l>100)return;
+      const saveMax=l<100?calc.candyXpTo({l,x:0,r:m.r},l+1,checkRules):-1;
+      if(l<100&&(x<0||x>=saveMax))return;
+      if(!xp){
+        if(l!==100&&domLv!==100)return;
+        domCur={l:100,x:0,r:m.r};
+      }else{
+        const domMax=Number.isInteger(domLv)&&domLv>=1&&domLv<100?calc.candyXpTo({l:domLv,x:0,r:m.r},domLv+1,checkRules):-1;
+        if(xp.xp<0||xp.xp>=xp.max||(xp.max!==saveMax&&xp.max!==domMax))return;
+        const barLv=xp.max===saveMax?l:domLv;
+        domCur={l:barLv,x:xp.xp,r:m.r};
+      }
+      cur=atLeast503(saveCur,domCur)?saveCur:domCur;
+    }
     const stock={},buttons={};
     for(const [id,k] of Object.entries(CANDY_MAP)){
       const b=view.candiesEl.querySelector('button.dc-candy:has(> img[src*="'+id+'"])');
       const n=s.items?.[id]??0;
       if(!b||!Number.isSafeInteger(n)||n<0)return;
       const count=b.querySelector('i')?.textContent.trim();
-      const shown=n>=1e9?+(n/1e9).toFixed(1)+'Md':n>=1e6?+(n/1e6).toFixed(1)+'M':n>=1e3?+(n/1e3).toFixed(1)+'k':String(n);
-      if(count!==shown)return;
+      if(count!==shown503(n))return;
       stock[k]=n;buttons[k]=b;
     }
     const state=JSON.stringify([s.team,s.travel?.to,s.travelTo,s.adv?.unlocked,s.adv?.badges,s.linkSide,s.candyBig,s.candyRare,mon.where,mon.reg||'kanto',mon.region]);
-    return {s,cur:{l,x,r:m.r},stock,buttons,state};
+    return {s,cur:{...cur},saveCur,domCur:domCur||saveCur,stock,buttons,state};
   }
   function doses503(input,line,rules,useRare){
     const {stock,cur}=input;
@@ -1940,6 +1963,17 @@ function profileSnapshot185(view){
     const rare=Math.max(0,stock.rare-reserve429.n);
     if(gap<=0&&useRare&&rare)doses.push({k:'rare',n:rare});
     return doses;
+  }
+  function replan556(cur,stock,line,rules,useRare){
+    let gap=cur.l>=line?0:calc.candyXpTo(cur,line,rules);
+    const fill=calc.candyFill550(gap,stock,rules),next=[];
+    for(const k of ['big','xl','m','s']){
+      const n=fill[k];
+      if(n){next.push({k,n});gap-=n*rules.amount[k]}
+    }
+    const rare=Math.min(Math.max(0,stock.rare-reserve429.n),100-Math.max(cur.l,line));
+    if(gap<=0&&useRare&&rare>0)next.push({k:'rare',n:rare});
+    return next;
   }
   async function run503(view){
     if(view.job){finish503(view,'已取消');return}
@@ -1966,11 +2000,11 @@ function profileSnapshot185(view){
       if(view.job!==job)return;
       if(config!==reserve429||owner!==reserve429.owner||!Number.isSafeInteger(+(settings[key]??0))||
          +(settings[key]??0)!==reserve429.n)return stop('神奇糖预留未同步');
-      let start=read503(view);
+      let start=read503(view)||read503(view,null,true);
       for(let i=0;view.job===job&&!start&&i<20;i++){
         await wait(75);
         if(view.job!==job)return;
-        start=read503(view);
+        start=read503(view)||read503(view,null,true);
       }
       if(view.job!==job)return;
       if(!start)return stop('账号、经验或库存未同步');
@@ -1986,34 +2020,48 @@ function profileSnapshot185(view){
       const snap=PCP.slim(start.s,{}),rules=calc.candyRules(snap,dataPack),line=calc.YELLOW[cur.r];
       if(!line||rules?.cap!==100)return stop('无法核实满级上限');
       if(!snap.mons.some(m=>m.u===view.member.u&&m.w==='box'))return stop('宝可梦不在盒中');
-      const doses=doses503(start,line,rules,useRare);
+      let queue=doses503(start,line,rules,useRare).map(d=>({...d}));
       const shortage=()=>cur.l<line?'经验糖不足':!useRare?'已到线，未选神奇糖':'神奇糖不足或已预留';
-      if(!doses.length)return stop(shortage());
+      if(!queue.length)return stop(shortage());
       view.message='';paint185(view);
-      const matches=r=>r&&r.state===state&&r.cur.l===cur.l&&r.cur.x===cur.x&&
-        Object.keys(stock).every(k=>stock[k]===r.stock[k]&&buttons[k]===r.buttons[k]);
-      for(const dose of doses){
-        const {k}=dose;
-        while(dose.n--&&cur.l<100){
-          if(view.job!==job)return;
-          const b=buttons[k];
-          if(config!==reserve429||!matches(read503(view,rules))||b.disabled||b.hidden||!b.getClientRects().length||
-             stock[k]<=(k==='rare'?reserve429.n:0)||k==='rare'&&cur.l<line)return stop('目标、库存或按钮状态已变化');
-          if(!calc.feedCandy(cur,k,rules))return stop('无法核实经验值');
-          stock[k]--;
-          const before=job.raw;
-          b.click();
-          for(let i=0;view.job===job;i++){
-            if(config!==reserve429||view.identity!==target440(view.card))return stop('目标或配置已变化');
-            const receipt=read503(view,rules);
-            if(matches(receipt))break;
-            if(receipt&&job.raw!==before)return stop('实际库存或经验与预计不符');
-            if(i>=30)return stop('未确认扣糖或经验变化，已停止');
-            await wait(80);
-          }
-          if(view.job!==job)return;
-          if(cur.l<100)await new Promise(resolve=>setTimeout(resolve,k==='rare'?145:60));
+      const sameStock=r=>r&&r.state===state&&Object.keys(stock).every(k=>stock[k]===r.stock[k]&&buttons[k]===r.buttons[k]);
+      while(queue.length&&cur.l<100){
+        if(view.job!==job)return;
+        const head=queue[0];
+        if(!(head?.n>0)){queue.shift();continue}
+        const {k}=head,b=buttons[k];
+        const pre=read503(view,rules)||read503(view,rules,true);
+        if(config!==reserve429||!sameStock(pre)||!atLeast503(pre.cur,cur)||b.disabled||b.hidden||!b.getClientRects().length||
+           stock[k]<=(k==='rare'?reserve429.n:0))return stop('目标、库存或按钮状态已变化');
+        if(pre.cur.l!==cur.l||pre.cur.x!==cur.x){
+          cur.l=pre.cur.l;cur.x=pre.cur.x;
+          queue=replan556(cur,stock,line,rules,useRare);
+          continue;
         }
+        if(k==='rare'&&cur.l<line)return stop('目标、库存或按钮状态已变化');
+        const pred={l:cur.l,x:cur.x,r:cur.r};
+        if(!calc.feedCandy(pred,k,rules))return stop('无法核实经验值');
+        head.n--;if(!head.n)queue.shift();
+        stock[k]--;
+        const before=job.raw;
+        b.click();
+        for(let i=0;view.job===job;i++){
+          if(config!==reserve429||view.identity!==target440(view.card))return stop('目标或配置已变化');
+          if(rawSave()!==before){
+            const receipt=read503(view,rules)||read503(view,rules,true);
+            if(sameStock(receipt)&&atLeast503(receipt.saveCur,receipt.domCur)&&atLeast503(receipt.saveCur,pred)){
+              const drifted=receipt.saveCur.l!==pred.l||receipt.saveCur.x!==pred.x;
+              cur.l=receipt.saveCur.l;cur.x=receipt.saveCur.x;
+              if(drifted&&cur.l<100)queue=replan556(cur,stock,line,rules,useRare);
+              break;
+            }
+            if(receipt)return stop('实际库存或经验与预计不符');
+          }
+          if(i>=30)return stop('未确认扣糖或经验变化，已停止');
+          await wait(80);
+        }
+        if(view.job!==job)return;
+        if(cur.l<100&&queue.length)await new Promise(resolve=>setTimeout(resolve,k==='rare'?145:60));
       }
       if(view.job===job)finish503(view,cur.l===100?'':shortage());
     }catch(e){stop(e?.message?.startsWith('配置')?e.message:'读取存档或喂糖失败')}
@@ -15371,7 +15419,112 @@ const now=Date.now();
     try{window.__pcpAutoTick&&window.__pcpAutoTick(S,F)}catch(_){}}
   liveEta33=(x,left,S,ci)=>WILD&&LIVE?stoneEta('n:'+x.tag,left,'',x,{ci},null,S):'正在读取遇敌数据';
   window.__pcpFarmNow=()=>({F,LIVE});window.__pcpLiveIdx=(x,S)=>pcpLiveIdx(LIVE,x,S);window.__pcpFarmLabel=g=>LIVE&&LIVE.gz[g]||g;
+  let nativeWildSig556='',nativeWildCap556=null,nativeWildCapP556=null,wildOrdMemo556=null;
+  function ensureNativeCap556(){
+    if(nativeWildCap556)return nativeWildCap556;
+    if(!nativeWildCapP556)nativeWildCapP556=loadDataOnce('capture').then(c=>{nativeWildCap556=c;try{window.__pcpPaintWildNative556?.()}catch(_){}}).catch(()=>{nativeWildCapP556=null});
+    return null;
+  }
+  function wildOrdFor556(W,snap){
+    const key=WILD?.key||LIVE?.key,seed=snap?.seed;
+    if(!W?.next||!key||!seed||!PCP.wildOrdinalInfo556)return null;
+    const now=Date.now(),starfNow=PCP.huntActive?PCP.huntActive(snap,'shiny',now):null;
+    const mKey=[seed.since,seed.id,W.next.at,W.rate,W.done?1:0,starfNow?.until||0].join('|');
+    if(wildOrdMemo556?.key===mKey)return wildOrdMemo556.val;
+    const R=PCP.mkRoll(key,seed.since,seed.id);
+    if(!R)return null;
+    const ord=PCP.wildOrdinalInfo556(R,W.next.at);
+    const hits2=Number.isFinite(W.rate)&&W.rate>0?PCP.predictWildShinies(R,W.next.at+1,W.rate,1):[];
+    const next2=hits2[0]?{at:hits2[0].at,left:W.next.left+hits2[0].left}:null;
+    const ord2=next2?PCP.wildOrdinalInfo556(R,next2.at):null;
+    const base=+(WILD?.shinyRate||LIVE?.k?.SHINY_RATE||1/2048);
+    const baseRate=PCP.wildRate(base,!!W.done,1);
+    const starfOnly=!!(starfNow&&R('wild',W.next.at,0)>=baseRate);
+    const val={ord,next2,ord2,starfOnly,starfUntil:starfNow?.until||0};
+    wildOrdMemo556={key:mKey,val};
+    return val;
+  }
+  window.__pcpPaintWildNative556=()=>{
+    const adv=document.getElementById('screen-adventure');
+    if(!adv||!adv.classList.contains('active'))return;
+    const host=adv.querySelector('.zone-panel');
+    let card=host?.querySelector('[data-pcp="wild-native-guide"]');
+    const W=window.__pcpWild,snap=typeof saveSnapshot!=='undefined'?saveSnapshot:null;
+    const meta=!pureAFK&&!paused&&!dead()&&W?.next?wildOrdFor556(W,snap):null;
+    if(!host||!meta?.ord){
+      if(card){card.remove();nativeWildSig556=''}
+      return;
+    }
+    const now=Date.now(),capMap=ensureNativeCap556();
+    const capBuff=snap&&PCP.huntActive?PCP.huntActive(snap,'capture',now)?.key||'':'';
+    const starfBag=+(snap?.items?.['starf-berry']||0),goldBag=+(snap?.items?.['golden-razz-berry']||0),razzBag=+(snap?.items?.['razz-berry']||0);
+    const owner=snap&&PCP.ugOwner?PCP.ugOwner(snap):'';
+    const sig=[owner,W.next.at,W.ci,W.cur?.id??'',capBuff,meta.starfOnly?1:0,meta.starfUntil||0,meta.next2?.at??'',W.done?1:0,!!capMap,starfBag>0?1:0,goldBag>0?1:0,razzBag>0?1:0].join('|');
+    if(!card){
+      card=document.createElement('details');
+      card.dataset.pcp='wild-native-guide';
+      card.style.cssText='margin:6px 0;padding:7px 10px;border-radius:10px;background:rgba(16,25,46,.82);border:1px solid rgba(148,163,184,.26);color:var(--text,#e5e7eb);font:500 12px/1.45 system-ui,sans-serif;overflow-wrap:anywhere';
+      const bag=host.querySelector('#bag-panel');
+      if(bag&&bag.nextSibling)host.insertBefore(card,bag.nextSibling);
+      else if(bag)host.appendChild(card);
+      else host.prepend(card);
+      card.addEventListener('click',e=>{
+        const btn=e.target.closest?.('[data-pcp-open-wild556]');
+        if(!btn||!e.isTrusted)return;
+        e.preventDefault();e.stopPropagation();
+        try{
+          window.__pcpOpenJump='wild';window.__pcpOpen?.();
+          setTimeout(()=>{try{document.querySelector('iframe[data-pcp=panel]')?.contentWindow?.postMessage({pcp:'jump',to:'wild'},'*')}catch(_){}},700);
+        }catch(_){}
+      });
+    }
+    if(nativeWildSig556===sig){
+      const leftEl=card.querySelector('[data-pcp-wleft]');
+      const leftTxt=String(W.next.left);
+      if(leftEl&&leftEl.textContent!==leftTxt)leftEl.textContent=leftTxt;
+      return;
+    }
+    nativeWildSig556=sig;
+    const sp=window.__pcpSP?.sp||{},ord=meta.ord,needPct=(ord.need*100).toFixed(1)+'%';
+    const curName=W.cur?((sp[W.cur.id]?.n)||('#'+W.cur.id))+(W.cur.myth?'（幻兽）':''):'当前章剩余野生格不足';
+    let curLine='';
+    if(W.cur&&capMap&&snap){
+      const odds=PCP.wildChance505(snap,W.cur.id,now,capMap,window.__pcpSP);
+      if(Number.isFinite(odds)){
+        const threshold=Math.pow(odds,.25);
+        let shakes=0;while(shakes<4&&ord.rolls[shakes]<threshold)shakes++;
+        const ok=shakes===4;
+        curLine='当前路线 '+curName+'：单球 '+(odds*100).toFixed(1)+'% '+(ok?'> 门槛 '+needPct+'（预计必抓）':'≤ 门槛 '+needPct+'（预计第 '+(shakes+1)+' 摇挣脱）');
+      }
+    }
+    const tone=ord.impossible?'#fca5a5':ord.need>=.6?'#fde68a':'#86efac';
+    const badge=ord.impossible?'超金果 90% 上限 · 同序号必挣脱':ord.need>=.75?'门槛偏高 · 需金色蔓莓果':ord.need>=.6?'门槛中等偏高 · 需蔓莓果/金果':ord.need>=.18?'常规门槛 · 换图/天气/果效可抓':'低门槛 · 绝大多数目标稳抓';
+    const next2Txt=meta.next2&&meta.ord2?'第 2 期 #'+meta.next2.at+'（差 '+meta.next2.left+' 只）门槛 '+(meta.ord2.need*100).toFixed(1)+'%（'+(meta.ord2.impossible?'仍超90%上限':meta.ord2.need>=.6?'配果可抓':'常规可抓')+'）':'';
+    const starfLeftMin=meta.starfUntil>now?Math.max(1,Math.ceil((meta.starfUntil-now)/60000)):0;
+    const weatherAnswer=ord.impossible
+      ?'<b>不会变。</b>当前序号 #'+W.next.at+' 的固定 4 摇门槛为 '+needPct+'，已超过金色蔓莓果 90% 上限；不打野干等整点换天气、换昼夜或切同倍率地图，遇到这只异色时仍用同一序号判定，结果还是挣脱（已集齐家族重复直接转 30 糖除外）。<b>只有改变「哪一个序号出闪」才能破局：</b>'
+        +(meta.starfOnly&&starfLeftMin?'<br>・<b>停刷等星桃果到期</b>（约 '+starfLeftMin+' 分钟后回 ×1 倍率）：当前死序号是星桃果翻倍才出的闪，到期后会直接跳过它！':'')
+        +(!meta.starfUntil&&starfBag>0?'<br>・<b>吃星桃果（×2 闪光率）</b>：背包有 '+starfBag+' 颗，可在中间插入新闪点序号（点下方进闪光狙击核对新序号门槛）。':'')
+        +'<br>・<b>切换图鉴完成度不同的地区</b>（已满 ×2 ↔ 未满 ×1 闪光率不同，闪点序号不同）。'
+        +(next2Txt?'<br>・<b>直接看下一期</b>：'+next2Txt+'。':'')
+      :'<b>会变！</b>当前序号 #'+W.next.at+' 的 4 摇门槛为 '+needPct+'（低于金果 90% 上限）。门槛跟着序号走，而单球概率跟着物种捕获率与树果走：'
+        +'<br>・<b>等整点换天气 / 换昼夜 / 潮汐</b>，或<b>换其他地图 / 吃出怪池树果</b>，只要刷出高捕获率宝可梦让「单球概率 &gt; '+needPct+'」，就能从 0% 变成 100% 必抓！'
+        +(ord.need>=.6?'<br>・本期门槛 ≥ 60%，不吃果上限仅 60%，<b>必须配合'+(ord.need>=.75?'金色蔓莓果（上限 90%'+(goldBag?'，背包 '+goldBag+' 颗':'，当前背包 0 颗')+'）':'蔓莓果（上限 75%）或金色蔓莓果（上限 90%）')+'</b>。':'');
+    const wasOpen=card.open;
+    card.innerHTML='<summary style="cursor:pointer;font-weight:700;color:'+tone+'">🎯 本期异色 #'+W.next.at+'（差 <span data-pcp-wleft>'+W.next.left+'</span> 只）· 门槛 '+needPct+' · '+badge+'</summary>'
+      +'<div style="margin-top:6px;color:var(--text,#e5e7eb)">'
+      +(curLine?'<div style="margin-bottom:4px;font-weight:600">'+curLine+'</div>':'')
+      +'<div style="margin-bottom:4px"><b>原理：</b>游戏按每个<b>野生序号 #'+W.next.at+'</b> 固定生成 4 次摇球随机数，折算成唯一投球门槛 <b>'+needPct+'</b>。单球上限为：无果 <b>60%</b>、蔓莓果 <b>75%</b>、金色蔓莓果 <b>90%</b>。单球概率 &gt; 门槛就 100% 抓到，否则必挣脱（所以低门槛期几乎全能抓，≥90% 期约占 10% 会全员 0%）。</div>'
+      +'<div style="margin-bottom:6px"><b>过 1 小时或换天气会变吗？</b>'+weatherAnswer+'</div>'
+      +'<button type="button" data-pcp-open-wild556="1" class="btn small ghost" style="min-height:30px;padding:3px 10px;border-radius:7px;cursor:pointer">打开闪光狙击看各图方案</button>'
+      +'</div>';
+    card.open=wasOpen;
+  };
+  document.addEventListener('click',e=>{
+    if(e.target?.closest?.('[data-screen="adventure"],#side-chapter'))setTimeout(()=>{try{window.__pcpPaintWildNative556?.()}catch(_){}},0);
+  },true);
   window.__pcpPaintWildMod=(line)=>{
+    try{window.__pcpPaintWildNative556?.()}catch(_){}
     if(!line||line.classList.contains('mini'))return;let box=line.querySelector('[data-pcp=wildmod]');
     const W=window.__pcpWild;if(window.__pcpWildLockOn?.()||window.__pcpWildReminder?.()||!W||!W.next){if(box)box.remove();return}
     if(!box){box=document.createElement('div');box.setAttribute('data-pcp','wildmod');box.className='pcp-wildmod';box.setAttribute('data-pcp-jump','wild');
@@ -15380,6 +15533,8 @@ const now=Date.now();
     const sp=window.__pcpSP&&window.__pcpSP.sp||{};const ps=paceSec();const sub=hoursTxt(W.next.left,ps);
     box.classList.toggle('pcp-priority',!!W.cur&&PCP.wildPriority(W.cur.id,W.cur.myth));
     const who=W.cur?((sp[W.cur.id]&&sp[W.cur.id].n)||('#'+W.cur.id))+(W.cur.myth?'（幻兽）':''):'当前章节剩余场次不足，无法确定';
+    const meta=wildOrdFor556(W,typeof saveSnapshot!=='undefined'?saveSnapshot:null);
+    const ordTag=meta?.ord?' · 门槛 '+(meta.ord.need*100).toFixed(1)+'%'+(meta.ord.impossible?' 超金果上限':meta.ord.need>=.75?' 需金果':meta.ord.need>=.6?' 需蔓莓果':''):'';
     // Keep both text nodes. Replacing this subtree causes the game's
     // document-wide :has() selectors to be invalidated on every encounter.
     let head=box.firstElementChild,detail=box.lastElementChild;
@@ -15392,7 +15547,7 @@ const now=Date.now();
       if(node?.nodeType!==3||node.nextSibling)el.textContent=text;
       else if(node.data!==text)node.data=text;
     };
-    update(head,'✨ 再打 '+W.next.left+' 只出野生异色');
+    update(head,'✨ 再打 '+W.next.left+' 只出野生异色'+ordTag);
     update(detail,'按当前章节剩余路线：'+who+(sub?' · '+sub:'')+' · 点此看换图会出谁');
   };
   // 0.2.9.18 「接下来的野生」点一下折叠/展开，记在本机
