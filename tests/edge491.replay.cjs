@@ -72,5 +72,5 @@ for(let i=0;i<Number(count);i++){
     for(const k of ['initial','paid','rain','sky'])assert.equal(r[k],rows[0][k]);
     assert.deepEqual(r.trace.map(t=>t.tag),rows[0].trace.map(t=>t.tag));
   }
-  console.log(JSON.stringify(rows.map(({trace,dx,abs,...totals})=>totals)));
+  console.log(JSON.stringify(process.env.AIM_ROWS?rows:rows.map(({trace,dx,abs,...totals})=>totals)));
 }

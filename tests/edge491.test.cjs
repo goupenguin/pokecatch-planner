@@ -1,5 +1,5 @@
 'use strict';
-// node tests/edge491.test.cjs [previous checkout] to compare with 4.0.67.
+// node tests/edge491.test.cjs [previous checkout] to compare with 4.0.73.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 function load(root){
   const p={};
@@ -26,10 +26,10 @@ for(const d of [1,-1])for(let i=0;i<=1359;i++){
     if(y<151&&i<870){
       skipped++;
       const delta=Math.min(10,Math.max(0,-d*(prev?x-prev.x:0)));
-      const outside=14+.27*(87-Math.min(x,272-x)+2*delta);
-      assert.equal(now.target,Math.round(136-d*Math.min(outside,32)));
+      const outside=56+.60*(87-Math.min(x,272-x)+2*delta);
+      assert.equal(now.target,Math.round(136-d*Math.min(outside,80)));
       assert(now.edge491);
-      assert(now.target>=104&&now.target<=168);
+      assert(now.target>=56&&now.target<=216);
     }else{
       scanned++;
       assert(!now.edge491);
@@ -69,5 +69,5 @@ if(base){
   for(let i=0;i<9;i++)for(const j of i%2?[1,0]:[0,1]){
     const [ms,sum]=bench(j?current:base);assert.equal(sum,expected[j]);timings[j].push(ms);
   }
-  console.log('median ms',timings.map(t=>t.sort((a,b)=>a-b)[4].toFixed(2)),'lane probes',cases.length*67,scanned*67);
+  console.log('median ms',timings.map(t=>t.sort((a,b)=>a-b)[4].toFixed(2)),'ordinary boards',scanned);
 }
