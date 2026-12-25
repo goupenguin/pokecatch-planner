@@ -222,8 +222,11 @@ function slim(raw,meta,reuse174=null){
   // 只读：超级石判定次数。n = 打倒对应家族时的判定次数（Mega.drop），q = 拾取点石头判定次数。不读登录信息。
   for(const [k,v] of Object.entries((S.mega&&S.mega.n)||{})){const n=Math.max(0,Math.floor(+v||0));if(n>0)mega.n[k]=n}
   for(const [k,v] of Object.entries((S.mega&&S.mega.q)||{})){const n=Math.max(0,Math.floor(+v||0));if(n>0)mega.q[k]=n}
-  for(const [k,v] of Object.entries((S.mega&&S.mega.r)||{})){const n=Math.max(0,Math.floor(+v||0));if(n>0)(mega.r||={})[k]=n}
-  mega.nd={...S.mega?.nd};mega.qd={...S.mega?.qd};mega.dry=Object.fromEntries(Object.entries(S.mega?.dry||{}).map(([k,v])=>[k,{n:+v?.n||0,s:+v?.s||0}]));mega.qb={...S.mega?.qb};mega.wait={...S.mega?.wait};
+  for(const [k,v] of Object.entries(S.mega?.r||{}))if(v!=null&&v!==0)mega.r[k]=Number.isSafeInteger(v)&&v>0?v:-1;
+  mega.nd={...S.mega?.nd};mega.qd={...S.mega?.qd};mega.dry=Object.fromEntries(Object.entries(S.mega?.dry||{}).map(([k,v])=>{
+    if(!v||typeof v!=='object'||Array.isArray(v))return [k,v];
+    const row={};if(v.n!==undefined)row.n=v.n;if(v.s!==undefined)row.s=v.s;return [k,row];
+  }));mega.qb={...S.mega?.qb};mega.wait={...S.mega?.wait};
   if(S.mega?.spot?.key)mega.wait[S.mega.spot.key]=Number(!!S.mega.spot.shiny);
   const battles=Math.max(0,Math.floor(+((S.stats&&S.stats.battles)||0)));const wildN=wildCounter(S);
   const items=questItems(S);for(const [k,v] of Object.entries(S.items||{}))if(/candy|berry|ball|gem|shard|geode|taste|^soul$/i.test(k))items[k]=v;
@@ -434,7 +437,11 @@ function spotForecast2111(L,key,S,check,snap,ci){
     '下次 '+(+(rate*100).toFixed(2))+'%';
   return {progress,battles,remaining,rate,dry,seconds,brief,title,detail,observed:!!observed};
 }
-function raidChance(rate,dry,sh,fixed){return fixed?rate:Math.min(1,rate+Math.max(0,dry+2-(sh?10:30))*(sh?.01:.005))}
+function raidChance(rate,dry,sh,fixed){
+  if(fixed)return Number.isFinite(rate)&&rate>=0?Math.min(1,rate):NaN;
+  if(!Number.isFinite(rate)||rate<0||!Number.isSafeInteger(dry)||dry<0)return NaN;
+  return Math.min(1,rate+Math.max(0,dry+2-(sh?10:30))*(sh?.01:.005));
+}
 function predictSpot(R,gem,rate,n,mega,shinyFirst){
   if(!R||Object.hasOwn(mega?.wait||{},gem)||mega?.spot?.key===gem)return null;
   const hits=[];let hasN=ownCnt(mega,gem,false)>0,hasS=ownCnt(mega,gem,true)>0;
@@ -449,18 +456,23 @@ function predictSpot(R,gem,rate,n,mega,shinyFirst){
   }
   return hits.length?{n,hits,next:hits[0],after:hits[1]||null}:null}
 function predictRaid(R,key,n,gemRate,shinyRate,mega,forcedShiny,fixed=false){
-  if(!R)return null;
+  if(!R||!key||!Number.isSafeInteger(n)||n<0||n>Number.MAX_SAFE_INTEGER-50000||!Number.isFinite(gemRate)||gemRate<0||gemRate>1||!Number.isFinite(shinyRate)||shinyRate<0||shinyRate>1)return null;
+  if(mega!=null&&(typeof mega!=='object'||Array.isArray(mega)))return null;
+  const counters=mega?.dry?.[key];
+  if(counters!=null&&(typeof counters!=='object'||Array.isArray(counters)||['n','s'].some(c=>counters[c]!=null&&(!Number.isSafeInteger(counters[c])||counters[c]<0))))return null;
   const hasN=ownCnt(mega,key,false)>0,hasS=ownCnt(mega,key,true)>0;
   let stone=null,nextN=null,nextS=null,shinyBoss=null;
   let normal=hasN,shiny=hasS;
-  const dry={n:mega?.dry?.[key]?.n??n,s:mega?.dry?.[key]?.s??Math.floor(n*shinyRate)};
+  const dry={n:counters?.n??n,s:counters?.s??Math.floor(n*shinyRate)};
   for(let k=n;k<n+50000;k++){
     const sh=!!forcedShiny||normal||R('mraid:'+key,k,0)<shinyRate;
     if(sh&&!shinyBoss)shinyBoss={left:k-n+1,at:k};
     if((normal||forcedShiny)&&shiny&&shinyBoss)break;
     if(sh?shiny:normal)continue;
     const col=sh?'s':'n';
-    if(R('mraid:'+key,k,1)>=raidChance(gemRate,dry[col],sh,fixed)){dry[col]++;continue}
+    const chance=raidChance(gemRate,dry[col],sh,fixed);
+    if(!Number.isFinite(chance))return null;
+    if(R('mraid:'+key,k,1)>=chance){dry[col]++;continue}
     const hit={left:k-n+1,at:k,g:key,sh};
     if(!stone)stone=hit;
     if(sh){nextS=hit;shiny=true}else{nextN=hit;normal=true}
@@ -3600,14 +3612,15 @@ G.PCP.raidHour445=function(key,time){
 // color can change its stone counter. Old saves may lack both counters.
 G.PCP.chapterOdds441=function(raid,mega,live){
   const key=raid?.key;
-  if(!key||!mega)return null;
+  if(!key||!mega||typeof mega!=='object'||Array.isArray(mega))return null;
   const attempts=mega.r?.[key]??0,base=live.raidShiny??.1,rate=raid.gem??live.raidGem??.03;
-  if(!Number.isSafeInteger(attempts)||attempts<0)return null;
+  if(!Number.isSafeInteger(attempts)||attempts<0||attempts>Number.MAX_SAFE_INTEGER-50000||
+     !Number.isFinite(rate)||rate<0||rate>1||!Number.isFinite(base)||base<0||base>1)return null;
   const owned=ownCnt(mega,key,false)>0,forced=raid.shiny||owned;
   const counters=mega.dry?.[key];
-  if(counters&&['n','s'].some(k=>counters[k]!=null&&(!Number.isSafeInteger(counters[k])||counters[k]<0)))return null;
+  if(counters!=null&&(typeof counters!=='object'||Array.isArray(counters)||['n','s'].some(k=>counters[k]!=null&&(!Number.isSafeInteger(counters[k])||counters[k]<0))))return null;
   const color=sh=>{
-    const recorded=mega.dry?.[key]?.[sh?'s':'n'];
+    const recorded=counters?.[sh?'s':'n'];
     const dry=recorded??(sh?Math.floor(attempts*base):attempts);
     return {dry,legacy:recorded==null&&attempts>0,rate:raidChance(rate,dry,sh,raid.gem!=null)};
   };

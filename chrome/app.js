@@ -4495,10 +4495,11 @@ function spotBar2111(plan){
   return '<div class="mq-mini">'+bar+'<span>'+esc(plan.title)+'</span></div>';
 }
 function megaNextOf(s0){if(MEGA_SPOTS.has(s0.k))return null;const R=megaRoll();if(!R)return null;const M=(SNAP&&SNAP.mega)||{};const L=D.live||{};const cnt=megaCount(s0);
-  const key=[R._seedTag,s0.k,cnt.n,M.nd?.[MEGA_TAG[s0.k]||s0.k],M.qd?.[s0.k],M.dry?.[s0.k]?.n,M.dry?.[s0.k]?.s,(M.r||{})[s0.k]||0,!!(M.g||{})[s0.k],!!(M.s||{})[s0.k],JSON.stringify(M.g||{}),JSON.stringify(M.s||{})].join('|');if(MCD.has(key))return MCD.get(key);
+  const dk=M.dry?.[s0.k],rn=M.r?.[s0.k]??0,dryKey=Array.isArray(dk)?'invalid':dk&&typeof dk==='object'?typeof dk.n+':'+dk.n+','+typeof dk.s+':'+dk.s:typeof dk+':'+dk;
+  const key=[R._seedTag,s0.k,cnt.n,M.nd?.[MEGA_TAG[s0.k]||s0.k],M.qd?.[s0.k],dryKey,typeof rn,rn,L.raidGem,L.raidShiny,!!(M.g||{})[s0.k],!!(M.s||{})[s0.k],JSON.stringify(M.g||{}),JSON.stringify(M.s||{})].join('|');if(MCD.has(key))return MCD.get(key);
   let out=null;try{
   if(+s0.rate){const tag=MEGA_TAG[s0.k]||s0.k;const p=PCP.predictGem(R,'gem:',tag,MEGA_GROUP[tag]||[s0.k],+s0.rate,cnt.n,M,L.shinyFirst||0.1,2,(MEGA_GROUP[tag]||[s0.k]).length*2);const h=p&&(p.hits||[]).find(x=>x.g===s0.k);if(h)out={left:h.left,sh:h.sh,u:'wild'}}
-  if(!out){const raid=(L.raids||[]).find(r=>r.key===s0.k);if(raid){const rn=Math.max(0,Math.floor(+((M.r||{})[s0.k]||0)));const pr=PCP.predictRaid(R,s0.k,rn,raid.gem!=null?+raid.gem:(L.raidGem||0.03),L.raidShiny||0.1,M,!!raid.shiny,raid.gem!=null);if(pr&&pr.stone)out={left:pr.stone.left,sh:pr.stone.sh,u:'raid'}}}
+  if(!out){const raid=(L.raids||[]).find(r=>r.key===s0.k);if(raid){const pr=PCP.predictRaid(R,s0.k,rn,raid.gem??L.raidGem??0.03,L.raidShiny??0.1,M,!!raid.shiny,raid.gem!=null);if(pr&&pr.stone)out={left:pr.stone.left,sh:pr.stone.sh,u:'raid'}}}
   }catch(e){out=null}
   if(MCD.size>300)MCD.clear();MCD.set(key,out);return out}
 function megaCardCd(r){if(r.done)return '';
@@ -4533,7 +4534,7 @@ function megaRaidBars(s0,raid,R,M,L){
     h+='<div class="mq-next2">'+(sh?'异色':'普通')+'首领 · '+(raid.gem!=null?'胜后固定 ':progress+' · 下次同色胜后 ')+(+(next.rate*100).toFixed(3))+'%</div>';
   }
   if(!R)return h+'</div>';
-  const pr=PCP.predictRaid(R,s0.k,rn,rate,L.raidShiny||0.1,M,!!raid.shiny,raid.gem!=null);if(!pr)return h+'</div>';
+  const pr=PCP.predictRaid(R,s0.k,rn,rate,L.raidShiny??0.1,M,!!raid.shiny,raid.gem!=null);if(!pr)return h+'</div>';
   const row=(lab,cls,hit,owned)=>{if(owned)return `<div class="mq-raid-row ${cls} got"><div class="mq-prog-h">${lab}</div><div class="mq-prog-m"><span class="gchip up">已经有了 ✓</span></div></div>`;
     if(!hit)return `<div class="mq-raid-row ${cls}"><div class="mq-prog-h">${lab}</div><div class="mq-prog-m">往后 5 万把还没判中（极少见）</div></div>`;
     const pct=Math.min(100,Math.round(rn/Math.max(1,rn+hit.left)*100));const eta=raidEta(hit.left,s0.k);
@@ -4543,7 +4544,7 @@ function megaRaidBars(s0,raid,R,M,L){
   h+=row('✨ 异色石','ms',pr.nextS||(raid.shiny?pr.stone:null),hasS);
   if(hasN&&!hasS)h+=`<div class="mq-next2">已有普通石，后续首领固定异色。异色石有独立未掉落计数，固定掉率关卡除外。</div>`;
   if(pr.stone){const eta=raidEta(pr.stone.left,s0.k);h+=`<div class="mq-next2">按连胜估算 · 再 <b>${pr.stone.left}</b> 场 → ${pr.stone.sh?'✨ 异色':'⚪ 普通'}石${eta.txt} · 输后重算</div>`}
-  if(pr.shinyBoss&&!raid.shiny)h+=`<div class="mq-next2">按连续获胜推算，下一场异色首领：再 ${pr.shinyBoss.left} 把</div>`;
+  if(pr.shinyBoss&&!raid.shiny&&!hasN&&!hasS)h+=`<div class="mq-next2">按连续获胜推算，下一场异色首领：再 ${pr.shinyBoss.left} 把</div>`;
   return h+'</div>'}
 function megaFarmLine(s0,spotU){const cnt=megaCount(s0);const n=cnt.n;const M=(SNAP&&SNAP.mega)||{};
   const hasN=!!PCP.ownCnt(M,s0.k,false),hasS=!!PCP.ownCnt(M,s0.k,true);
@@ -4617,7 +4618,7 @@ document.addEventListener('click',e=>{
 function raidLeft103(key){
   const r=D.live?.raids?.find(r=>r.key===key),M=SNAP.mega,R=megaRoll();
   if(!r||!M||!R)return Infinity;
-  return PCP.predictRaid(R,key,M.r?.[key]||0,r.gem??D.live.raidGem??.03,D.live.raidShiny??.1,M,r.shiny,r.gem!=null)?.stone?.left??Infinity;
+  return PCP.predictRaid(R,key,M.r?.[key]??0,r.gem??D.live.raidGem??.03,D.live.raidShiny??.1,M,r.shiny,r.gem!=null)?.stone?.left??Infinity;
 }
 function raidWinInfo(key,now=Date.now()){
   const ws=windows90(key,now);
@@ -4632,7 +4633,7 @@ function megaRaidOverview(){const L=D.live||{},M=(SNAP&&SNAP.mega)||{},R=megaRol
   if(!list.length)return '';
   for(const x of list){
     const r=x.raid;
-    x.left=R?PCP.predictRaid(R,r.key,M.r?.[r.key]||0,r.gem??L.raidGem??.03,L.raidShiny??.1,M,r.shiny,r.gem!=null)?.stone?.left??Infinity:Infinity;
+    x.left=R?PCP.predictRaid(R,r.key,M.r?.[r.key]??0,r.gem??L.raidGem??.03,L.raidShiny??.1,M,r.shiny,r.gem!=null)?.stone?.left??Infinity:Infinity;
   }
   list.sort((a,b)=>(b.w.live-a.w.live)||(a.w.key-b.w.key)||(a.left-b.left));
   const card=x=>{const raid=x.raid;const s0=stoneOf(raid.key)||{k:raid.key,zh:(L.gz&&L.gz[raid.key])||raid.key,megaZh:''};

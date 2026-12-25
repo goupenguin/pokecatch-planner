@@ -463,11 +463,14 @@ self.onmessage=async event=>{
       if(z||b?.megaRaid||b?.raid||b?.zone!=null||b?.roam){
         const foe=b?.enemies?.[0]?.id??z?.foe??z?.id,cx=bossChroma445(state,foe);
         const key=b?.megaRaid||z?.mch,m=state.mega;
+        const zid=z?.id??b?.zone,etKey=zid!=null?'zone:'+zid:null;
+        const et=etKey&&Array.isArray(state.eventTeams?.[etKey])?{[etKey]:state.eventTeams[etKey].slice(0,6)}:null;
         counters={...bossCounters441(state),team:state.team?.slice(0,6),road:state.road?.slice(0,6),
+          ...(et?{eventTeams:et}:{}),
           ...(b?.roam?{bag166:{'master-ball':state.items?.['master-ball']}}:{}),
-          legTries:{[foe]:state.legTries?.[foe]},mega:key&&m?{
+          legTries:{[foe]:state.legTries?.[foe]},mega:key&&m&&typeof m==='object'?{
             r:{[key]:m.r?.[key]},g:{[key]:m.g?.[key]},s:{[key]:m.s?.[key]},dry:{[key]:m.dry?.[key]}
-          }:{r:m?.r},
+          }:m!=null&&typeof m!=='object'?m:{r:m?.r},
           cxTries:cx?{[z.id]:{tries:cx.tries,caught:cx.caught}}:{}};
       }
       self.postMessage({type:'result',id:m.id,why:m.why,identical,...(reuse?{lockRef:lockBase.id,snapshot:live}:{snapshot}),
@@ -506,7 +509,7 @@ self.onmessage=async event=>{
     }catch(_){}}
     let D0=save;try{D0=decodedSave(save)||save}catch(_){}const cxTries={};try{for(const [z,v] of Object.entries(D0.elite||{})){if(v&&v.cx&&typeof v.cx==='object')cxTries[z]={tries:Math.max(0,Math.floor(+v.cx.tries||0)),caught:!!v.cx.caught,won:!!v.cx.won}}}catch(_){}
     // 0.4.20：悬浮条传说统计要读捕捉次数、树果和活动队伍；异色精英捕捉战的次数记在 elite[区域].cx.tries
-    const pageSave={adv:save.adv,road:save.adv?.zone?D0.road?.slice(0,6):null,mega:save.mega,trainer:save.trainer,stats:save.stats,legTries:D0.legTries||save.legTries||{},buffs:D0.buffs||save.buffs||null,eventTeams:D0.eventTeams||save.eventTeams||null,cxTries};
+    const pageSave={adv:save.adv,road:save.adv?.zone?D0.road?.slice(0,6):null,mega:save.mega??{},trainer:save.trainer,stats:save.stats,legTries:D0.legTries||save.legTries||{},buffs:D0.buffs||save.buffs||null,eventTeams:D0.eventTeams||save.eventTeams||null,cxTries};
     const z445=save.adv?.zone;
     if(z445&&D0.elite?.[z445.id]?.cxf){
       const cx=bossChroma445(D0,save.adv.battle?.enemies?.[0]?.id??z445.foe??z445.id);
