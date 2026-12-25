@@ -7,6 +7,7 @@ const bytes=fs.readFileSync(input),raw=JSON.parse(bytes);
 require('../chrome/core.js');require('../chrome/tower.js');
 const s=PCP.slim(raw),week=PCT.weekKey(s.lastTick||Date.now());
 const plan=PCT.plan(s,week,2.5,11);
+assert.equal(plan.samples,11,'incomplete timed tower plan');
 assert(PCT.complete418(plan,s,week));
 const mons=new Map(s.mons.map(m=>[m.u,m]));
 const first24=plan.roster.slice(0,24);assert.equal(first24.length,24);

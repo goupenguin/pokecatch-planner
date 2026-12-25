@@ -2,18 +2,19 @@
 const fs=require('node:fs'),assert=require('node:assert/strict'),play=require(process.env.PCP_PLAYWRIGHT||'playwright');
 const engine=process.argv[2]||'chromium',shots=process.env.PCP_SHOTS;
 async function run(browser,width,height){
+ const fixtureOrigin=engine==='firefox'?await require('./static454.cjs')():'http://localhost';
  const page=await browser.newPage({viewport:{width,height},hasTouch:width<1000,timezoneId:'Asia/Shanghai'});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(9000);
  await page.route('**/*',r=>{
   const u=new URL(r.request().url()),file='chrome'+u.pathname;
-  if(u.origin==='http://localhost'&&/^\/(?:data\/)?[\w.-]+$/.test(u.pathname)&&fs.existsSync(file))return r.fulfill({path:file});
+  if(u.origin===fixtureOrigin&&/^\/(?:data\/)?[\w.-]+$/.test(u.pathname)&&fs.existsSync(file))return r.fulfill({path:file});
   return r.abort();
  });
  await page.addInitScript(()=>{
   const store=window.huntStore441={};
   window.browser={runtime:{id:'offline',getURL:t=>location.origin+'/'+t,getManifest:()=>({version:'4.0.39'}),sendMessage:async()=>({}),onMessage:{addListener(){}}},storage:{local:{get:async()=>store,set:async m=>Object.assign(store,m),remove:async()=>{}},onChanged:{addListener(){}}}};
  });
- await page.goto('http://localhost/planner.html');
+ await page.goto(fixtureOrigin+'/planner.html');
  await page.waitForFunction(()=>window.PCP_APP?.data()?.wild);
  await page.evaluate(()=>{
   window.queries521=0;window.unsafe521=false;

@@ -1156,10 +1156,14 @@ function sellable224(k,s){
 let advisor217;
 let reason169=()=> '功能初始化中',candyOwns166=()=>false,manualSafe166=()=>false;
 let casinoBatch164=()=>null,stopBatch164=()=>{},raidNote88=()=>null,fillRaid88,tickPilot,checkPilot,pilotTeam7,idleTeam164,readQueue87=()=>[];
-let deferredWatch200=false;
+let deferredWatch200=false,reviewPilot216;
 function runReady200(){
   const alreadyRan=deferredWatch200;deferredWatch200=false;
-  if(paused||pureAFK||document.hidden||dead()||navigator.onLine===false||conflict103()||!snapshot20())return;
+  if(paused||pureAFK||document.hidden||dead())return;
+  if(navigator.onLine===false||conflict103()||!snapshot20()){
+    reviewPilot216?.();
+    return;
+  }
   // A preceding actor may take ownership, pause or request a fresh save.
   const current=saveSequence,serial=AUTO.serial,frame=snapshot20();
   const valid=()=>current===saveSequence&&frame===snapshot20()&&serial===AUTO.serial&&
@@ -1213,10 +1217,12 @@ function watchTick(){
       invalidateSave();saveSnapshot=saveObject=saveWild=saveLv=saveLvObservation=null;
       saveError20='本页暂时没有存档';boundary200('等待读档恢复');
     }
+    reviewPilot216?.();
     return;
   }
   if(raw!==saveRaw||saveApplied!==saveSequence){
     deferredWatch200=true;
+    if(raw===saveRaw)reviewPilot216?.();
     if(raw!==saveRaw)offerSave('auto',false,raw);
     return;
   }
@@ -3695,6 +3701,27 @@ checkPilot=p=>!stoneBusy106()&&!conflict103()&&p===pilot7&&pilotLive7()&&gap83(p
 // Explicitly started per-tab sessions. No save writes. Re-check ownership,
 // activity and human input before every action, including after async work.
 let opening454=null,pilot7=null,pilotBusy7=false,pilotLast7=0,pilotUntil7=0,pilotAuto7=0,live7=null;
+// The normal action pulse requires a complete snapshot. Its early exits must
+// still observe the clock and conflict state, without dispatching any action.
+reviewPilot216=()=>{
+  const p=pilot7;
+  if(!p?.on||!p.saved216)return;
+  const now=Date.now();
+  if(p.end<=now)return pilotStop7('已到结束时间，保留现有预约');
+  if(conflict103())return hold216(p,conflictMsg103);
+  if(tabOwner.blocked)return hold216(p,'其他标签页已接管，确认当前进度后再恢复');
+  if(saveApplied===saveSequence&&saveSnapshot?.seed&&PCP.ugOwner(saveSnapshot)!==p.owner)
+    return pilotStop7('训练家已切换，本轮结束');
+  if(now<p.nextReview552&&p.nextReview552-now<=4000)return;
+  p.nextReview552=now+4000;
+  const why=wait96()||'等待游戏进度同步';
+  measure216(p,now,null,why);
+  waitForSync216(p,now,why);
+};
+onWin('pcp-interrupt200',()=>{
+  opening454=null;
+  if(pilot7?.on&&pilot7.saved216)interruptClock216(pilot7,Date.now());
+});
 // A manual casino visit owns the screen until the player actually leaves.
 activeShift216=s=>pilot7?.on&&(pilot7.night301||pilot7.objective==='auto')&&
   pilot7.end>Date.now()&&pilot7.owner===PCP.ugOwner(s)?pilot7:null;
@@ -4483,15 +4510,7 @@ async function pilotTick7(){
     if(p.end<=now)return pilotStop7('已到结束时间，保留现有预约');
     if(conflict103())return hold216(p,conflictMsg103);
     if(tabOwner.blocked)return hold216(p,'其他标签页已接管，确认当前进度后再恢复');
-    // A lock-only snapshot can protect a shiny but cannot confirm progress.
-    if(!s?.seed||s.lockOnly){
-      if(now<pilotLast7)return;
-      pilotLast7=now+4000;
-      const why=wait96()||'等待游戏进度同步';
-      measure216(p,now,null,why);
-      waitForSync216(p,now,why);
-      return;
-    }
+    if(!s?.seed||!snapshot20())return reviewPilot216();
   }
   if(window.__pcpRoamActive222?.()||!p?.on||!s?.seed||s.lockOnly||now<pilotLast7||conflict103()||window.__pcpFlow108?.blocked())return;
   if(pilotBusy7&&p.end>now&&p.owner===PCP.ugOwner(s))return;
@@ -4783,7 +4802,7 @@ function clockReport216(p,now){
     ' · 暂停或未核实 '+span(unknown)+' · 已观察 '+m.fights+' 战 / '+m.wild+' 次野生计数。仅计连续采样，未推算收益。';
 }
 function waitForSync216(p,now,reason){
-  if(reason!=='等待游戏进度同步'||!wildData){
+  if(reason!=='等待游戏进度同步'||!wildData&&snapshot20()){
     p.sync216=null;return;
   }
   let mark=p.sync216;
@@ -4811,7 +4830,7 @@ function pilotCommand7(m,local454=false){
   if(!saveSnapshot?.seed||m.owner!==PCP.ugOwner(saveSnapshot))return;
   if(m.action==='display'){smooth74.change(m.mode);return pilotSend7('display')}
   if(m.action==='stop'&&pending105?.owner===m.owner&&!pending105.resume){
-    cancel105();if(!pilot7?.on)return pilotSend7('stop');
+    cancel105();if(!pilot7?.on&&!pilot7?.interrupted)return pilotSend7('stop');
   }
   if(m.action==='stop'&&pilot7?.owner!==m.owner)return;
   if(m.action==='stop'){pilotStop7('手动结束，保留原有队列');return pilotSend7('stop')}
@@ -13361,6 +13380,9 @@ let liveEta33;
       return;
     }
     if(!AR.on&&!AR.moving&&AR.pickChapter!=null&&parsedSave()?.adv?.chapter!=null&&AR.pickChapter!==parsedSave().adv.chapter){
+      // The player may already have changed chapter when the select event
+      // fires. Do not reinterpret an older worker frame as a second move.
+      if(AR.user&&AR.tgt?.startsWith('rotom:')&&AR.eventOwner227===PCP.ugOwner(saveSnapshot)&&rawSave()!==saveRaw)return;
       const prev=AR.display177;
       const same=prev?.owner===PCP.ugOwner(saveSnapshot)&&prev?.t?.k&&
         (prepared||tgts()).find(t=>t.k===prev.t.k&&t.kind===prev.t.kind&&t.x&&t.ci===parsedSave().adv.chapter&&t.want===prev.t.want&&t.keys?.join()===prev.t.keys?.join());
@@ -13635,6 +13657,8 @@ let liveEta33;
     }
     mapActions.cancel();AR.epoch=(AR.epoch||0)+1;AR.tgt=e.target.value;AR.eventOwner227=AR.tgt.startsWith('rotom:')?PCP.ugOwner(saveSnapshot):null;AR.user=true;AR.pickChapter=parsedSave()?.adv?.chapter;AR.why='';arPaint();
     const live=arReadSave(false,true),shown=AR.display177;
+    if(AR.eventOwner227&&AR.eventOwner227===owner179(live)&&Number.isInteger(live?.adv?.chapter))
+      AR.pickChapter=live.adv.chapter;
     if(shown&&shown.owner===owner179(live)&&live?.adv&&shown.t.kind==='drop'&&!shown.t.x){
       // A deliberate destination chosen after a manual move belongs to the new origin.
       shown.chapter=live.adv.chapter;

@@ -1,7 +1,7 @@
 from playwright.sync_api import sync_playwright
 from legacy_browser216 import launch216
 from pathlib import Path
-import json
+import json, os
 with sync_playwright() as pw:
  b=launch216(pw,executable_path=__import__('os').environ.get('CHROMIUM_PATH'),args=['--no-sandbox'])
  p=b.new_page(has_touch=True,viewport={'width':350,'height':720});p.set_default_timeout(4000)
@@ -22,7 +22,7 @@ with sync_playwright() as pw:
      try{
        saveSnapshot.lockOnly=true;pilotLast7=0;
        offerSave=(reason,force)=>reads.push([reason,force]);
-       for(let t=0;t<=180000;t+=20000){Date.now=()=>first+t; await pilotTick7()}
+       for(let t=0;t<=180000;t+=20000){Date.now=()=>first+t; runReady200()}
        return [pilot7.on,pilot7.interrupted,pilot7.note,(pilot7.clock216?.run||0)-before,reads];
      }finally{Date.now=clock;delete saveSnapshot.lockOnly;pilotLast7=0;offerSave=original}
    };
@@ -50,7 +50,7 @@ with sync_playwright() as pw:
  run.click()
  p.wait_for_function('document.querySelector("[data-night454] [role=status]").textContent.includes("未满")')
  assert not p.evaluate('snapshot454()?.on')
- for w,h in [(320,730),(780,360),(390,844)]:
+ for w,h in [(320,730),(780,360),(820,1180),(1280,800),(390,844)]:
   p.set_viewport_size({'width':w,'height':h})
   p.evaluate('fixture454()')
   assert root.evaluate('(e)=>e.scrollWidth<=e.clientWidth+1')
@@ -58,6 +58,15 @@ with sync_playwright() as pw:
   run.click()
   p.wait_for_function('snapshot454()?.on')
   value=p.evaluate('snapshot454()')
+  if os.getenv('PCP_SHOTS'):
+   destination=Path(os.environ['PCP_SHOTS'])
+   destination.mkdir(parents=True,exist_ok=True)
+   p.screenshot(path=destination/f"night-{b.browser_type.name}-{w}.png")
+  assert root.evaluate('e=>e.scrollWidth<=e.clientWidth+1')
+  assert root.evaluate('''e=>[...e.querySelectorAll("button,select")].every(el=>{
+    const b=el.getBoundingClientRect(),x=b.left+b.width/2,y=b.top+b.height/2;
+    return b.width>0&&b.height>0&&el.contains(document.elementFromPoint(x,y))
+  })''')
   assert value['end']-value['start']==28800000 and value['cap']==0 and not value.get('slots164')
   picker=root.locator('[data-goal454]');picker.focus();picker.press('End');picker.press('ArrowUp');picker.press('Enter')
   assert p.evaluate('snapshot454().goal216')=='xp'

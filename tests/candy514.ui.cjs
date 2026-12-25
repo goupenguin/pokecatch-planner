@@ -13,6 +13,9 @@ const engine=process.env.ENGINE407||'chromium';
 const content=fs.readFileSync('chrome/game.js','utf8').replace('function doses503(input,line,rules,useRare){','$&window.plans=(window.plans||0)+1;');
 async function run(kind,extra={}){
  const browser=await play[engine].launch({headless:true});
+ // Firefox fetches worker dependencies outside page.route. Serve identical
+ // checked-in files on an isolated loopback origin, with no live fallback.
+ const fixtureURL=engine==='firefox'?(await require('./static454.cjs')())+'/':'https://pokecatch-online.app/';
  const page=await browser.newPage({viewport:{width,height},hasTouch:true,serviceWorkers:'block'});
  const errors=[];
  page.on('pageerror',e=>{console.warn('pageerror',e.stack?.slice(0,390));errors.push(e.message)});
@@ -21,12 +24,12 @@ async function run(kind,extra={}){
  try{
   await page.route('**/*',r=>{
    const p=new URL(r.request().url()).pathname;
-   if(r.request().url()==='https://pokecatch-online.app/')return r.fulfill({contentType:'text/html',body:'<!doctype html><html lang="zh-Hans" class="px"><head><meta charset="utf-8"></head><body>'+html+'</body></html>'});
+   if(r.request().url()===fixtureURL)return r.fulfill({contentType:'text/html',body:'<!doctype html><html lang="zh-Hans" class="px"><head><meta charset="utf-8"></head><body>'+html+'</body></html>'});
    if(/^\/(?:data\/)?[\w.-]+\.(js|css|json)$/.test(p)&&fs.existsSync('chrome'+p))return r.fulfill({path:'chrome'+p});
    if(/\.(?:png|gif|webp)$/.test(p))return r.fulfill({contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=','base64')});
    return r.abort();
   });
-  await page.goto('https://pokecatch-online.app/',{waitUntil:'domcontentloaded'});
+  await page.goto(fixtureURL,{waitUntil:'domcontentloaded'});
   await page.evaluate(()=>{
    const sub=[],store={};
    window.browser={runtime:{id:'simulation',getURL:x=>location.origin+'/'+x,getManifest:()=>({version:'4.0.39'}),sendMessage:async()=>({}),onMessage:{addListener(){}}},storage:{onChanged:{addListener(f){sub.push(f)}},local:{get:async k=>Object.fromEntries([].concat(k).map(key=>[key,store[key]])),set:async values=>{Object.assign(store,values);for(const f of sub)f(Object.fromEntries(Object.entries(values).map(([k,v])=>[k,{newValue:v}])),'local')},remove:async()=>{}}}};
