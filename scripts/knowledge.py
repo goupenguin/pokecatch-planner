@@ -15,7 +15,7 @@ DOCS = {"HANDOVER.md": "进度", "REQUESTS.md": "需求", "REQUIREMENTS.md": "�
 FILTERS = {"故障": "失败|错误|卡死|误操作|丢闪|修复|异常|冲突|复发",
            "性能": "耗时|性能|减算|缓存|负载|毫秒|benchmark|CPU"}
 KINDS = sorted(set(DOCS.values()) | set(FILTERS) | {"测试","源码","验收"})
-REQUEST_IDS = tuple(f"{i:02d}" for i in range(1, 90))
+REQUEST_IDS = tuple(f"{i:02d}" for i in range(1, 95))
 BASELINE = "QA-UX440-status.md"
 INDEX = "docs/memory/index.md"
 
@@ -134,7 +134,7 @@ def ledger(docs, files):
             ids = release_ids.get(parts[0], set(parts[1].split()).intersection(rows))
             for key in ids:
                 rows[key]["模块"].append(f"{parts[0]} ({INDEX}:{i})")
-    return rows
+    return dict(sorted(rows.items(), key=lambda pair: int(pair[1]["当前"][0][-1].split(":")[-1]) if pair[1]["当前"] else 10**9))
 
 
 STATES = ("复发", "部分实现", "待实测", "离线通过")
@@ -285,7 +285,7 @@ def main():
     sys.stdout.reconfigure(encoding="utf-8")
     p = argparse.ArgumentParser()
     p.add_argument("terms", nargs="*", help="单独输入需求编号，如 09 87，或全文检索关键词")
-    p.add_argument("--coverage", action="store_true", help="列出 01–89 缺少或重复的记录")
+    p.add_argument("--coverage", action="store_true", help="列出 01–94 缺少或重复的记录")
     p.add_argument("--progress", action="store_true", help="按当前验收清单汇总状态")
     p.add_argument("--open", action="store_true", help="列出复发、部分实现和待实测项")
     p.add_argument("--kind", choices=KINDS)
@@ -297,7 +297,7 @@ def main():
     if exact:
         keys = list(dict.fromkeys(t.zfill(2) for t in a.terms))
         if not set(keys).issubset(REQUEST_IDS):
-            p.error("清单编号为 01–89")
+            p.error("清单编号为 01–94")
     folder = Path(git("rev-parse","--absolute-git-dir"))/"planner-knowledge"
     folder.mkdir(exist_ok=True)
     tracked = set(git("ls-files","-z").split("\0"))
