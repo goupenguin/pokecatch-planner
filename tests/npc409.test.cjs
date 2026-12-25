@@ -25,7 +25,7 @@ a.equal(prediction({mon:{id:2},ready:at+1.25}),at+1.25);
 a.equal(prediction({tp:1,t0:1}),at+Math.round(M/[.6,1,1.6,2.5][PCP.marketClimate221(Math.floor(at/3600000))]));
 a.equal(PCP.marketClimate221(Date.UTC(2026,11,19,15)/3600000),3);
 const data={sp:{1:{b:1},4:{b:4}},market72:{tiers:{1:0,4:1}}};
-const raw={worldDay:{d:day,ns:[1,0,0]},worldOuts:[{...o,...one},{...o,id:'ex-02',ready:at+1000}]};
+const raw={worldReset1912:1,worldDay:{d:day,ns:[1,0,0]},worldOuts:[{...o,...one},{...o,id:'ex-02',ready:at+1000}]};
 const read=(raw,when=at)=>PCP.npcOrders409(raw,PCP.slim(raw,{}),data,when);
 const before=JSON.stringify(raw);
 a.deepEqual(read(raw).map(r=>r.state),['cap','match']);
@@ -39,7 +39,7 @@ for(const status of ['expired','cancelled','accepted','settled'])a.equal(read({w
 const match=read(raw)[1];
 a.match(PCP.npcText409(match,at),/10:36:01.*1 秒/);
 a.match(PCP.npcText409(match,at+1000),/等游戏结算/);
-a.match(PCP.npcText409(match,o.expires),/到期/);
+a.match(PCP.npcText409(match,o.expires),/等游戏结算/);
 a.equal(PCP.tradeNotes221([{id:1,dem:3,at,expires:o.expires,npc409:{state:'none'}}],at+40*M)[0].late,false);
 a.equal(JSON.stringify(raw),before);
 const hours=PCP.tradeHours409(Date.parse('2026-12-23T15:50:00Z'));

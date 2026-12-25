@@ -248,7 +248,7 @@ function testParisDayAndCoreCaches(){
   const rawOrderBase={world:true,at:beforeMid-60*MIN,expires:beforeMid+120*MIN,day:'2026-12-24',
     tx:8,tp:0,tf:0,t0:1,want:4,mon:{id:10,shiny:true}};
   const rawSave={
-    trainer:{id:'paris-1',since:1},
+    trainer:{id:'paris-1',since:1},worldReset1912:1,
     adv:{badges:['Maître Johto']},
     worldDay:{d:'2026-12-24',ns:[2,2,1]},
     worldOuts:[
@@ -275,7 +275,7 @@ function testParisDayAndCoreCaches(){
   // Summer CEST midnight (22:00Z)
   const summerBefore=Date.parse('2026-07-01T21:59:59.999Z');
   const summerAt=Date.parse('2026-07-01T22:00:00.000Z');
-  const sSummer=PCP.slim({trainer:{id:'s',since:1},worldDay:{d:'2026-07-01',ns:[2,2,1]},worldOuts:[]},{});
+  const sSummer=PCP.slim({trainer:{id:'s',since:1},worldReset1912:1,worldDay:{d:'2026-07-01',ns:[2,2,1]},worldOuts:[]},{});
   assert.deepEqual(PCP.tradeState107(sSummer,species,summerBefore).left,[0,0,0]);
   assert.deepEqual(PCP.tradeState107(sSummer,species,summerAt).left,[2,2,1]);
 
@@ -592,6 +592,7 @@ function mountGameTradeHarness(gameSource,market221Source,{startNow,manualWorker
     loadDataOnce:async name=>({species,evo,market221:market}[name]),
     createPCPWorker:async file=>new FakeWorker(file),
     watchScreen:(_id,fn)=>{screenBind=fn},
+    onVis:fn=>winListeners.set('visibilitychange',[fn]),
     onWin:(t,fn)=>{if(!winListeners.has(t))winListeners.set(t,[]);winListeners.get(t).push(fn)},
     dead:()=>false,
     rawSave:()=>saveRaw,snapshot20:()=>saveSnapshot,tradeIV428:async()=>[],
