@@ -174,7 +174,10 @@ onmessage=async e=>{const m=e.data;if(!m)return;
       PCC.ugStage(0,1,j.job.k==='ug'?60:j.expected||300);
       PCC.storyPreview=j.job.k==='story'&&!m.background?
         preview=>postMessage({t:'storyPreview',tag:j.tag,gen:m.gen,preview}):null;
-      let res;try{res=PCJ.run(j.job,snapshot,m.ver,frame212)}catch(err){res={err:String(err&&err.message||err)}}
+      let res;try{
+        if(j.job.k==='boss'&&j.job.size===10&&typeof PCB==='undefined')
+          importScripts((self.__PCP_BASE||'')+'bloc.js');
+        res=PCJ.run(j.job,snapshot,m.ver,frame212)}catch(err){res={err:String(err&&err.message||err)}}
       if(m.gen<cancelGen)break;
       postMessage({t:'done',key:j.key,tag:j.tag,res,gen:m.gen,calls,elapsed:(self.performance?.now()??Date.now())-jobStart,th:!!ia})}
     postMessage({t:'idle',id:m.id,gen:m.gen})}catch(err){postMessage({t:'fail',id:m.id,err:String(err&&err.message||err)})}};
