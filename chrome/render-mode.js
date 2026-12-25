@@ -20,6 +20,17 @@ globalThis.PCP.hudVisibility540=function({line,dead,onVis}){
     }
   });
   const rail=new window.MutationObserver(size);
+  // In the native underground page the scene (not the canvas) is observed.
+  // CSS hiding the canvas leaves the water/particle renderer running at the
+  // display refresh rate. Only the decorative pool is disposable. The game
+  // retires detached pools and supplies a new layer on its next screen tick.
+  const reduced=window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  function quietCaves(ug){
+    if(!ug||!root.hasAttribute('data-pcp-lite')||root.classList.contains('no-weather')||reduced?.matches)return;
+    for(const canvas of ug.querySelectorAll('#ug-root .ug-bay[data-bay]>.ug-scene[data-ug-follow]>.ug-water+canvas.ug-pool')){
+      if(!canvas.id&&canvas.classList.length===1&&!canvas.hasAttribute('tabindex')&&!canvas.childNodes.length)canvas.remove();
+    }
+  }
   function done(){
     if(!dead())return false;
     for(const o of [parents,classes,inside,rail])o.disconnect();
@@ -32,6 +43,7 @@ globalThis.PCP.hudVisibility540=function({line,dead,onVis}){
   function paint(){
     if(done())return;
     const [modal,picker,tabs]=bound,[raid,tower,ug]=active;
+    quietCaves(ug);
     const picking=picker?.classList.contains('open');
     flag(root,'data-pcp-pick540',picking);
     flag(line,'data-nav540',tabs?.classList.contains('side-nav')&&tabs.querySelector('[data-pcp=nav408] [aria-expanded=true]'));
@@ -63,6 +75,7 @@ globalThis.PCP.hudVisibility540=function({line,dead,onVis}){
     if(refs.every((el,i)=>bound[i]===el))return;
     bound=refs;active=[];
     parents.disconnect();classes.disconnect();
+    classes.observe(root,{attributes:true,attributeFilter:['data-pcp-lite']});
     const containers=new Set([root]);
     for(let i=0;i<refs.length;i++){
       const el=refs[i];
@@ -78,7 +91,55 @@ globalThis.PCP.hudVisibility540=function({line,dead,onVis}){
   bind();size();
   onVis(()=>{if(!done()&&!document.hidden){bind();sync();size()}},{onDead:true});
 };
+// In the mobile game sheet, #raid-root hides every non-panel child if a
+// panel exists. A non-panel is a sibling of such a panel iff the panel
+// comes before or after it. Both clauses keep the original specificity.
+// This avoids Blink treating *any* :has() change as a subtree invalidation.
+function raidPanel543(){
+  const before='#raid-root:has(> .rh-pn) > :not(.rh-pn), #raid-root > .rh-pn > .pg-scrim';
+  const left='#raid-root > .rh-pn ~ :not(.rh-pn)',right='#raid-root > :not(.rh-pn):has(~ .rh-pn)';
+  const after=left+', '+right+', #raid-root > .rh-pn > .pg-scrim';
+  const memo=new WeakMap(),changed=new Set();
+  function find(sheet){
+    // The published rule is the first rule of its mobile media query.
+    // Skip different layouts, inaccessible sheets and alternate game builds.
+    const rules=sheet.cssRules;
+    if(!rules?.length)return;
+    for(let i=0;i<rules.length;i++){
+      if(rules[i].type!==4)continue;
+      const r=rules[i].cssRules[0];
+      if(r?.selectorText===before&&r.style.length===1&&r.style.display==='none')return r;
+    }
+    return null;
+  }
+  return active=>{
+    if(!active){
+      for(const r of changed)try{
+        if(r.selectorText===after)r.selectorText=before;
+      }catch(_){}
+      changed.clear();
+      return;
+    }
+    if(!globalThis.CSS?.supports?.('selector('+right+')')||!document.styleSheets)return;
+    for(const sheet of document.styleSheets){
+      try{
+        let r=memo.get(sheet);
+        if(r===undefined){
+          if(sheet.href&&new URL(sheet.href).origin!==location.origin)continue;
+          r=find(sheet);
+          if(r!==undefined)memo.set(sheet,r);
+        }
+        if(!r||r.style.length!==1||r.style.display!=='none')continue;
+        if(r.selectorText!==before)continue;
+        r.selectorText=after;
+        if(r.selectorText===after)changed.add(r);
+        else if(r.selectorText!==before)r.selectorText=before;
+      }catch(_){/* A protected stylesheet stays untouched. */}
+    }
+  };
+}
 globalThis.PCP.renderMode519=function({dead,onVis,syncWatch,state}){
+  const panelStyle=raidPanel543();
   let mode='auto',until=0,timeout=0,po=null,prev=0,sweepTimer=0;
   const history=[],root=document.documentElement,pausedAnims=new WeakSet();
   const mobile=/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)||navigator.maxTouchPoints>1;
@@ -136,6 +197,7 @@ globalThis.PCP.renderMode519=function({dead,onVis,syncWatch,state}){
     root.toggleAttribute('data-pcp-quiet',limited()&&!state.paused);
     const active=limited();
     root.toggleAttribute('data-pcp-lite',active&&!state.paused);
+    panelStyle(active&&!state.paused);
     syncAnimations(active&&!state.paused);
     if(active&&!state.paused)sweep();
     if(active&&mode==='auto'&&!mobile&&until>Date.now())timeout=window.setTimeout(apply,Math.max(100,until-Date.now()+50));
@@ -170,6 +232,9 @@ globalThis.PCP.renderMode519=function({dead,onVis,syncWatch,state}){
   document.addEventListener('click',()=>{if(!dead()&&!state.paused&&root.hasAttribute('data-pcp-lite'))sweep()},true);
   const reset=()=>{prev=0;apply()};
   onVis(reset,{pre:true});
+  if(document.readyState!=='complete')window.addEventListener('load',()=>{
+    if(!dead())panelStyle(limited()&&!state.paused);
+  },{once:true});
   window.addEventListener('pcp-pause',reset);
   apply();
   return {

@@ -2,7 +2,7 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const read=f=>fs.readFileSync(path.join(process.env.PCP_OFFICIAL440||process.env.PCP_OFFICIAL||'dist/official453',f),'utf8');
-async function setup(browser,width,probe){
+async function setup(browser,width,probe,beforeGame){
  const errors=[];
  const dir=path.resolve(process.env.CHROME515||'chrome');
  const manifest=JSON.parse(fs.readFileSync(path.join(dir,'manifest.json'),'utf8'));
@@ -46,7 +46,9 @@ async function setup(browser,width,probe){
    Object.assign(s,{trainer:{id:498,since:651,name:'Demo'},money:4567000,team:[1,2,3,4,5,6],
     adv:{chapter:0,unlocked:101,badges:['Forêt','Maître Kanto','Maître Sinnoh'],nodes:[{name:'Route 1',type:'wild'}],node:0,gifts:{}},
     travel:{to:['johto','hoenn','sinnoh','unova','kalos']},travelTo:['johto','hoenn','sinnoh','unova','kalos']});
-   s.under={best:150,extra:1,used:{},slots:[],sent:0,seq:1,next:['flooded','flooded']};
+   // Distinct themes avoid random re-rolls on native entry. Dark uses a
+   // different decorative canvas than flooded and costs much more per frame.
+   s.under={best:150,extra:1,used:{},slots:[],sent:0,seq:1,next:['flooded','dark']};
    s.mons=Array.from({length:800},(_,i)=>({...E.makeMon([1,4,7,65,130,149,3,6,9][i%9],88,{shiny:i%7===0}),uid:i+1,rank:3}));
    s.casino={bonus:0,balls:0,free:0,push:{played:8,k:1,tb:a.CoinPusher.pack(a.CoinPusher.create({},474))}};
    E.addItem('coin',111);a.CoinPusher3D.webgl=()=>false;
@@ -65,7 +67,10 @@ async function setup(browser,width,probe){
    if(!process.env.CHROME515&&origin!=='working'&&f==='game.js'){
     const content=require('node:child_process').execFileSync('git',['show',origin+':chrome/game.js'],{encoding:'utf8',maxBuffer:8e6});
     await page.addScriptTag({content});
-   }else await page.addScriptTag({path:path.join(dir,f)});
+   }else{
+     if(f==='game.js'&&beforeGame)await beforeGame(page);
+     await page.addScriptTag({path:path.join(dir,f)});
+   }
  }
  if(origin!=='off')await page.waitForFunction(()=>window.__pcpFastSave?.(['stats'])?.stats);
  if(probe){

@@ -6,6 +6,8 @@ const done=tasks.map((t,i)=>'[PASS] #'+(i+1)+' '+t+' 2000ms');
 const batch=(logs,starts=start,ends=done)=>[...starts,...logs,...ends].join('\r\n');
 assert.equal(check(batch(log.slice().reverse())),log.length);
 for(const variant of [
+ batch(log.filter(x=>!x.includes('PASS batch 820 prior1'))),
+ batch(log.filter(x=>!x.includes('PASS joint guard priorGone'))),
  batch(log.slice(1)),batch([log[1],...log.slice(1)]),batch([...log,'[#1] SKIP fixture missing']),
  batch([...log,'[#2] FAIL diagnostic']),batch(log,start.slice(1)),batch(log,start,done.slice(1)),
  batch(log,start,[...done,done[0]]),batch(log).replace('batch514.ui.cjs chromium','batch514.ui.cjs firefox'),

@@ -37,6 +37,11 @@ const setup=require('./heat515.ui.cjs');
    assert.ok(counts.length>=result.length,'missing native updates');
    console.log('wallet540',result.length,'native',game,'root',documentRoot,'elements',Math.max(...counts));
    assert.equal(documentRoot,0);
+   const selector=await page.evaluate(()=>[...document.styleSheets].some(sheet=>{
+     try{return [...sheet.cssRules].some(r=>r.cssRules?.[0]?.selectorText?.includes('#raid-root > .rh-pn ~ :not(.rh-pn)'))}
+     catch(_){return false}
+   }));
+   assert.ok(selector,'scoped mobile panel rule active');
    console.log('PASS casino540 native wallet changes without document invalidation');
   });
  }finally{await browser.close()}
