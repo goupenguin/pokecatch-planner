@@ -1,11 +1,10 @@
 {
-  "version": "4.0.79",
-  "summary": "游戏城和地下减少无效重算，首页可核对野闪、孵蛋、地下和 NPC 预报，修正借宠后预报与起始层提示",
-  "sha256": "aaa27a76ba02635ae7ab74164a14cf4b5df9666daa4f9a3979be32b6d2599fbe",
-  "firefoxSha256": "108c2e51aaf7c967d10ded85590303f90afe121f2804fecdd4fbabd04917c626",
-  "userscriptSha256": "2c96f682a9ed6a5f57ce5cb4f1ac51add22684fc3d80ef70d1ca84af5a35ba10",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/b07a842c74a3228e85f7a8bd5b95f495c9ddbdc2/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/b07a842c74a3228e85f7a8bd5b95f495c9ddbdc2/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/b07a842c74a3228e85f7a8bd5b95f495c9ddbdc2/pcplanner.user.js",
-  "revision": "b07a842c74a3228e85f7a8bd5b95f495c9ddbdc2"
+  "version": "4.0.80",
+  "summary": "每日六区团体战从自有位和好友头像都能合排换队，核对名额和保存顺序。培育屋显示满级带练、刺刺耳两色持有及连续 24 颗无闪后的机会",
+  "sha256": "16a0f3aa0c425a57458ab72eba043a293cce7e5c52c0e76e0bc4689e89fabed2",
+  "firefoxSha256": "42dc7c5044ee43266778c7757f923ca757b395848ccdd84398f96ed71734d5a0",
+  "userscriptSha256": "92ea75d52d929dbe40532e783ddbc2b5edb5316cf8aafdbba7dcc9be1f0be7e2",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }

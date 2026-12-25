@@ -4,6 +4,8 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|VX530|每日 六区 团体战 好友 名额 分栏 换队 30 31 32 92|chrome/game.js chrome/raid417.js chrome/worker.js|QA-4.0.80.md tests/raid530.ui.cjs tests/raidmoves530.test.cjs tests/friends472.ui.cjs tests/friend490.test.cjs scripts/qa-regressions519.cjs|
+|VX527|刺刺耳 皮丘 24 颗 连续 孵蛋 满级 家族 带练 寄养 糖 60 80|chrome/pichu.js chrome/pension-view.js chrome/core.js chrome/calc.js chrome/game.js chrome/app.js|QA-4.0.80.md tests/collection527.test.cjs tests/family528.test.cjs tests/pension529.official.cjs tests/pension529.ui.cjs tests/pension-cost529.test.cjs tests/public0632.cjs|
 |VX522|地下 省电 读档 经验 起始层 13 15 93|chrome/game.js|QA-4.0.79.md tests/under522.ui.cjs tests/ugview513.ui.cjs|
 |VX520|预测对账 回执 野闪 地下 好友 孵蛋 NPC 32 61 80 81 85|chrome/outcomes.js chrome/pichu.js chrome/save-worker.js chrome/game.js chrome/app.js chrome/core.js chrome/compute.js|QA-4.0.79.md tests/outcomes520.test.cjs tests/outcomes520.ui.cjs tests/batch514.ui.cjs tests/drops476.test.cjs|
 |VX519|省电 历史故障 掉帧 游戏城 预算 动画 13 15 56 93|chrome/render-mode.js chrome/game.js scripts/qa-regressions519.cjs scripts/qa-release443.cjs|QA-4.0.79.md tests/lite519.ui.cjs tests/budget519.test.cjs tests/qa-regressions519.test.cjs tests/heat515.ui.cjs|
