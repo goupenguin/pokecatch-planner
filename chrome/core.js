@@ -56,7 +56,7 @@ function ugDrops499(s,cache){
   if(!Array.isArray(loot))return null;
   const previous=cache?.get(s);
   if(previous)return previous;
-  const geo=[0,0,0,0,0],reserved=[],plates=[],list=[];
+  const geo=[0,0,0,0,0],reserved=[],plates=[],list=[],items=Object.create(null);
   let shards=0,direct=0,money=0,candy=0;
   const cleared=ugClearedFloors(s),from=Math.max(0,Math.floor(+s.from||1)-1);
   for(let i=0;i<loot.length;i++){
@@ -72,12 +72,15 @@ function ugDrops499(s,cache){
         if(it.k==='geode'&&it.t!=null){geo[Math.max(0,Math.min(4,it.t|0))]++;direct++}
         else if(it.k==='shards')shards+=Math.max(0,+it.n||0);
         else if(it.k==='money')money+=Math.max(0,+it.n||0);
-        else if(it.k==='item'&&it.id==='rare-candy')candy++;
+        else if(it.k==='item'&&typeof it.id==='string'){
+          if(it.id==='rare-candy')candy++;
+          items[it.id]=(items[it.id]||0)+1;
+        }
         else if(it.k==='fossil')list.push([it.id,it.reg]);
       }
     }
   }
-  const result={geo,shards,direct,money,candy,list,reserved,plates};
+  const result={geo,shards,direct,money,candy,list,reserved,plates,items};
   cache?.set(s,result);
   return result;
 }
@@ -250,11 +253,12 @@ function slim(raw,meta,reuse174=null){
       if(ownedPlateSet.has(type)||plates.some(p=>p[0]===type))plateGeodes[t]++;
       else plates.push([type,t]);
     }
-    return {geodes:x.geo.slice(),plateGeodes,plates,shards:x.shards,direct:x.direct,money:x.money,candy:x.candy,fossils:x.list.length};
+    return {geodes:x.geo.slice(),plateGeodes,plates,shards:x.shards,direct:x.direct,money:x.money,candy:x.candy,items:{...x.items},fossils:x.list.length};
   });
   const plateAvailable441=plateTypes252.filter(t=>!unavailable252.has(t));
   const plateRemaining252=plateAvailable441.length;
-  const under=S.under?{stoneDry:Number.isFinite(S.under.stoneDry)?Math.max(0,Math.floor(S.under.stoneDry)):null,seq:Number.isSafeInteger(S.under.n)&&S.under.n>=0?S.under.n:0,seqKnown252:Number.isSafeInteger(S.under.n)&&S.under.n>=0,plateRemaining252,plateAvailable441,plateOpen:!!(S.wb?.live||S.seen?.[493]||S.dex?.[493]),geodes:Array.isArray(S.under.geodes)?S.under.geodes.map(x=>+x||0):null,used:S.under.used&&typeof S.under.used==='object'&&!Array.isArray(S.under.used)?S.under.used:null,sent:S.under.sent||0,extra:Math.max(0,Math.min(3,+S.under.extra||0)),day:S.under.day||null,plates:ownPlates,slots:(S.under.slots||[]).map((s,i)=>{const lo=drops499[i];return {trip:ugTripResult(s),theme:s&&(s.theme||s.key),bay:s?.bay,mons:(s&&s.mons||[]).map(m=>m.uid),floor:s&&(s.floor||s.best||(s.res&&s.res.floors)),from:s&&s.from||1,end:s&&s.end||null,start:s&&s.start||null,rc:s&&s.recalled!=null?+s.recalled||1:null,...(lo?{loot:lo}:{})}}),next:S.under.next||null,gems:S.under.gems||{},shown:S.under.shown||null,best:S.under.best||null}:null;
+  const under=S.under?{stoneDry:Number.isFinite(S.under.stoneDry)?Math.max(0,Math.floor(S.under.stoneDry)):null,seq:Number.isSafeInteger(S.under.n)&&S.under.n>=0?S.under.n:0,seqKnown252:Number.isSafeInteger(S.under.n)&&S.under.n>=0,plateRemaining252,plateAvailable441,plateOpen:!!(S.wb?.live||S.seen?.[493]||S.dex?.[493]),geodes:Array.isArray(S.under.geodes)?S.under.geodes.map(x=>+x||0):null,used:S.under.used&&typeof S.under.used==='object'&&!Array.isArray(S.under.used)?S.under.used:null,sent:S.under.sent||0,extra:Math.max(0,Math.min(3,+S.under.extra||0)),day:S.under.day||null,plates:ownPlates,slots:(S.under.slots||[]).map((s,i)=>{const lo=drops499[i];
+    return {fb:Number.isFinite(s?.fb)&&s.fb>0&&s.fb<=.5?s.fb:0,trip:ugTripResult(s),theme:s&&(s.theme||s.key),bay:s?.bay,mons:(s&&s.mons||[]).map(m=>m.uid),floor:s&&(s.floor||s.best||(s.res&&s.res.floors)),from:s&&s.from||1,end:s&&s.end||null,start:s&&s.start||null,rc:s&&s.recalled!=null?+s.recalled||1:null,...(lo?{loot:lo}:{})}}),next:S.under.next||null,gems:S.under.gems||{},shown:S.under.shown||null,best:S.under.best||null}:null;
   if(under){
     const size=Math.max(1+under.extra,under.slots.length),taken=new Set(),unassigned=[];
     for(const slot of under.slots){
@@ -3669,24 +3673,51 @@ G.PCP.ugDice252=(seed,seq,kind)=>{
   let [a,b,c,d]=[0,1,2,3].map(j=>Math.floor(r('away','under|'+seq+'|'+kind,j)*4294967296)|0);
   return ()=>{const n=((a+b)|0)+d|0;d=d+1|0;a=b^(b>>>9);b=c+(c<<3)|0;c=((c<<21)|(c>>>11))+n|0;return (n>>>0)/4294967296};
 };
-G.PCP.ugKnownSettlement252=(s)=>{
+G.PCP.ugKnownSettlement252=(s,order=[])=>{
   const plateTypes=['fire','water','grass','electric','ice','fighting','poison','ground','flying','psychic','bug','rock','ghost','dragon','dark','steel','fairy'];
   const fallbackOwned=new Set(s?.under?.plates||[]);
   for(const m of s?.mons||[]){const i=(m?.i??m?.id)-49301;if(i>=0&&i<plateTypes.length)fallbackOwned.add(plateTypes[i])}
-  const claimed=new Set();
-  const rows=(s?.under?.slots||[]).filter(x=>x.trip&&x.rc==null&&x.loot).map(x=>{
+  const claimed=new Set(),duplicates=new Set();
+  const slots=(s?.under?.slots||[]).filter(x=>x.trip&&x.rc==null&&x.loot);
+  // A partial bay order leaves the remaining slots in snapshot order.
+  if(Array.isArray(order)&&order.length){
+    const rank=b=>{const i=order.indexOf(b);return i<0?Infinity:i};
+    slots.sort((a,b)=>rank(a.bay)-rank(b.bay));
+  }
+  const amounts=()=>({money:0,shards:0,candy:0,items:Object.create(null)});
+  const total={...amounts(),geo:[0,0,0,0,0],plates:[],fossils:0,min:amounts(),max:amounts()};
+  const rows=slots.map(x=>{
     const geo=(x.loot.geodes||[0,0,0,0,0]).map(v=>+v||0),hasPlateGeo=Array.isArray(x.loot.plateGeodes);
     if(hasPlateGeo)for(let i=0;i<5;i++)geo[i]+=+x.loot.plateGeodes[i]||0;
     const plates=[];
     if(Array.isArray(x.loot.plates))for(const pair of x.loot.plates){
       if(!Array.isArray(pair)||pair[0]==null)continue;
       const type=String(pair[0]),t=Math.max(0,Math.min(4,+(pair[1]??0)|0));
+      if(claimed.has(type))duplicates.add(type);
       if(claimed.has(type)||(!hasPlateGeo&&fallbackOwned.has(type)))geo[t]++;
       else{claimed.add(type);plates.push(type)}
     }
-    return {bay:x.bay,reach:x.trip.reach,last:x.trip.last,complete:x.trip.complete,end:x.end,geo,plates,shards:x.loot.shards,money:x.loot.money,candy:x.loot.candy,fossils:x.loot.fossils};
+    const fb=Number.isFinite(x.fb)&&x.fb>0&&x.fb<=.5?x.fb:0;
+    const base={money:+x.loot.money||0,shards:+x.loot.shards||0,items:{...x.loot.items}};
+    if(x.loot.candy&&!Object.hasOwn(base.items,'rare-candy'))base.items['rare-candy']=x.loot.candy;
+    base.candy=base.items['rare-candy']||0;
+    const row={bay:x.bay,reach:x.trip.reach,last:x.trip.last,complete:x.trip.complete,end:x.end,geo,plates,
+      fossils:+x.loot.fossils||0,fb,base,...amounts(),min:amounts(),max:amounts()};
+    // Aggregate within a bay before rounding, then add independent bay bounds.
+    const add=(key,n,item=false)=>{
+      const expected=n*(1+fb);
+      for(const [r,t,v] of [[row,total,expected],[row.min,total.min,Math.floor(expected)],[row.max,total.max,Math.ceil(expected)]]){
+        const dest=item?r.items:r,sum=item?t.items:t;
+        dest[key]=v;sum[key]=(sum[key]||0)+v;
+      }
+    };
+    for(const k of ['money','shards','candy'])add(k,base[k]);
+    for(const [k,n] of Object.entries(base.items))add(k,n,true);
+    for(let i=0;i<5;i++)total.geo[i]+=geo[i]||0;
+    total.plates.push(...plates);total.fossils+=row.fossils;
+    return row;
   });
-  return {rows,total:rows.reduce((a,r)=>{for(let i=0;i<5;i++)a.geo[i]+=+r.geo[i]||0;for(const k of ['money','candy','shards','fossils'])a[k]+=+r[k]||0;return a},{geo:[0,0,0,0,0],money:0,candy:0,shards:0,fossils:0})};
+  return {rows,total,order:rows.map(r=>r.bay),orderSensitive:duplicates.size>0,duplicatePlates:[...duplicates]};
 };
 // The online game reports inventory and pity counters. These figures do
 // not require advance access to loot or the order of future random draws.
