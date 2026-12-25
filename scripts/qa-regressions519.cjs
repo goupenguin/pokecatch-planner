@@ -8,6 +8,8 @@ const groups=[
     ['batch 390 normal','batch 820 quota','batch 820 empty','batch 820 default','used','cancel','changed',
      'batch 320 four','batch 820 slow','failed','stop','joint quota goes to second bay','batch 820 retain',
      'withdrawn after reselect','withdrawn before dispatch',
+     ...['prior0','prior1','prior2','partial','reorder'].map(x=>'batch 820 '+x),
+     'joint guard priorGone','joint guard priorChanged',
      ...['withdraw','limit','switch','manual','wild','level'].map(k=>'joint guard '+k)].map(x=>'PASS '+x)]),
   ...['chromium','firefox'].flatMap(browser=>['extension','script'].map(form=>[
     'reconnect517.ui.cjs '+browser+' '+form,['PASS '+browser+' '+form+' 503, bounded retry']])),
@@ -39,6 +41,17 @@ const groups=[
   ['pension529.official.cjs',['PASS original At As','PASS original #830-853',...['four','clocks','tied','link','cap'].map(m=>'PASS pension ticks '+m+' ')]],
   ...['chromium','firefox'].map(engine=>['pension529.ui.cjs '+engine,[320,820].map(w=>'PASS family UI '+engine+' '+w)]),
   ['read535.test.cjs',['PASS batch 16 reads']],
+  ['friend490.test.cjs',['ℹ pass 57','ℹ fail 0','ℹ skipped 0']],
+  ['league541.test.cjs',['faster guest','one slow round','slower series','equal saves quota','one loss costs the series',
+    'screen gain lost on verification'].map(x=>'PASS league541 '+x)],
+  ['today542.test.cjs',['route order','raid proof','wild, reservation','budget reuse'].map(x=>'PASS today542 '+x)],
+  ...['chromium','firefox'].flatMap(engine=>[
+    ['today542.ui.cjs '+engine,[320,820].map(w=>'PASS today542 '+engine+' '+w)],
+    ['overlay540.ui.cjs '+engine,[320,820].map(w=>'PASS overlay540 '+engine+' '+w)],
+    ['panel543.ui.cjs '+engine,['PASS panel543 '+engine+' 96']],
+    ['water544.ui.cjs '+engine,['PASS water544 '+engine+' six themes']]
+  ]),
+  ['casino540.ui.cjs',['PASS casino540 native wallet changes']],
   ['joint535.test.cjs',['PASS joint last quota','PASS joint vs exhaustive 500']],
   ['ug472.test.cjs',['PASS joint aliases reuse','PASS ug472 joint teams']],
   ['raidmoves530.test.cjs',['PASS split moves 10300','PASS full wins prefer speed']],

@@ -1844,6 +1844,10 @@ button.ug302{display:block;text-align:left;white-space:normal;font:inherit;color
 [data-ug-member]:focus-visible{outline:2px solid #7cd8ff;outline-offset:2px}
 img.spr.face302{display:inline-block;width:36px;height:36px;vertical-align:middle;object-fit:contain;image-rendering:pixelated;margin-right:4px}
 button.inline302{display:inline-flex;align-items:center;padding:1px 3px;vertical-align:middle}
+.home105 .basis542{margin:6px 0;font-size:13px;color:#e1eeff;overflow-wrap:anywhere}
+.home105 .basis542 summary{padding:10px 5px;cursor:pointer;font-weight:650;color:#a9d4ff}
+.home105 .basis542>div{padding:7px 6px;border-top:1px solid #ffffff20}
+#main .home105 .basis542 small{display:block;margin-top:3px;font-size:12px;line-height:1.6;color:#c3d6ec}
 .quick302{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:6px 0}
 .quick302 button{min-height:36px;border:1px solid #465572;background:#203249;color:#bce4ff;border-radius:8px;font:inherit;padding:4px 1px;white-space:normal}
 @media(max-width:420px){.quick302{grid-template-columns:1fr 1fr}.ug302row small{flex-basis:100%}}

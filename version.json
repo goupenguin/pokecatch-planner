@@ -1,11 +1,10 @@
 {
-  "version": "4.0.81",
-  "summary": "地下多队按总收益分好友名额，派出前复核借宠。野闪空期比较换图、用果和等待时间，悬浮条倒数减少重绘",
-  "sha256": "2d10fb64fb7669ed1bef06114d66708d7df5ca5360ed53b42eaeae7bcc82132d",
-  "firefoxSha256": "05d8f94fd6b063957d663abf0058c4f82352b6ae4e141a9db6758da44160e5d6",
-  "userscriptSha256": "96023d7a0018ffe97bf783255b83e64affc7833958684feac396e2305a2de2bb",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/9d2220de117975cf5faf4e893575371b3f656044/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/9d2220de117975cf5faf4e893575371b3f656044/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/9d2220de117975cf5faf4e893575371b3f656044/pcplanner.user.js",
-  "revision": "9d2220de117975cf5faf4e893575371b3f656044"
+  "version": "4.0.82",
+  "summary": "地下换出旧借宠前跨队核实，联盟全胜先比整轮用时。首页列三项安排，移动端减少重复刷新和洞穴特效。",
+  "sha256": "f5b163ab2f7bf5159958df5428fb26319c660a8e870dbb7f0a5751076800220d",
+  "firefoxSha256": "c5603cb002685b4e27285a7945f4c755daaf2c9ef85ec582516cdd9ab739aefc",
+  "userscriptSha256": "f8a1585e771b36e3d2b655b598c4aefa6ab4b8d2c84eefefa9cb0801b7ed31e8",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }

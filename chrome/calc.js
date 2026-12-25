@@ -3890,15 +3890,24 @@ C.league89=(s,gyms,tier,region,offers=[])=>{
       return {name:r.name,win:z.win,margin:z.hpMargin,turns:z.turns}});
     const win=rows.reduce((v,x)=>v*x.win,1),slow=rows.reduce((v,x)=>v+x.turns,0);
     const score=rows.reduce((v,x)=>v+Math.log(x.win+.001),0)+Math.min(...rows.map(x=>x.margin))*.01-slow*.00001;
-    return {t,rows,win,score,slow};
+    return {t,rows,win,score,slow,loan:Number(t.some(x=>x.m.borrowed)),
+      changes:valid?t.reduce((count,x,i)=>count+Number(x!==current[i]),0):0};
   };
+  // The whole series must be perfect before pace can outweigh the margin.
+  // Rows are means of the same n trials. Ignore floating-point summation noise.
+  function pace(a,b){
+    if(a.win!==1||b.win!==1)return 0;
+    const delta=a.slow-b.slow;
+    return (Math.abs(delta)>1e-8?delta:0)||a.loan-b.loan||a.changes-b.changes;
+  }
+  const screenRank=(a,b)=>a.win===1||b.win===1?b.win-a.win||pace(a,b)||b.score-a.score:b.score-a.score;
   const seen=new Set(),finals=[];
   let top=null;
   function trial(t){
     if(!t||Date.now()-start>12000)return;
     const key=JSON.stringify(t.map(x=>x.m.u));if(seen.has(key))return;seen.add(key);
     const v=evaluate(t,64);
-    if(!top||v.score>top.score)top=v;
+    if(!top||screenRank(v,top)<0)top=v;
     finals.push(v);
   }
   const saved=s.eventTeams?.['league:'+region]||[];
@@ -3945,14 +3954,15 @@ C.league89=(s,gyms,tier,region,offers=[])=>{
     if(!verified.has(key))verified.set(key,evaluate(t,1000));
     return verified.get(key);
   }
-  for(const v of finals.sort((a,b)=>b.score-a.score).slice(0,8))replay(v.t);
+  for(const v of finals.sort(screenRank).slice(0,8))replay(v.t);
   const prev=valid?replay(current):null;
   if(loans.length){
     const solo=finals.find(v=>v.t.every(x=>!x.m.borrowed));
     if(solo)replay(solo.t);
   }
-  const result=[...verified.values()].sort((a,b)=>b.win-a.win||Number(a.t.some(x=>x.m.borrowed))-Number(b.t.some(x=>x.m.borrowed))||b.score-a.score)[0];
+  const result=[...verified.values()].sort((a,b)=>b.win-a.win||pace(a,b)||a.loan-b.loan||b.score-a.score)[0];
   return {team:result.t.map(x=>x.m.u),win:result.win,rows:result.rows,prev:prev?.win??null,checked:seen.size,
+    turns:result.win===1?result.slow:null,prevTurns:prev?.win===1?prev.slow:null,
     eligible:guests.length,screened:screened.size,finalists:verified.size};
 };
 
