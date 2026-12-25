@@ -90,7 +90,15 @@ const groups=[
       'PASS raid530 '+r+' '+e+' '+(i%3===1?'empty':'normal')+' '+[320,390,820][(i+(e==='lend'))%3])),
     'PASS raid530 kanto lend late 390','PASS raid530 kanto lend isolated 390','PASS raid530 kanto lend partial 390',
     ...['stuck','used','withdraw','manual','switch','close','day','region'].map(k=>'PASS guard530 '+k)
-  ]])
+  ]]),
+  ['forecast558.test.cjs',[
+    'PASS forecast558 client audit and 8-table self-check',
+    'PASS forecast558 ug sequential plate deduction and barriers',
+    'PASS forecast558 cross-mode outcomes and mismatch guards',
+    'PASS forecast558 7-day confirmed vs unknown and egg forms',
+    'PASS forecast558 clean recovery drill and all-mode <15s check'
+  ]],
+  ...['chromium','firefox'].map(engine=>['forecast558.ui.cjs '+engine,[390,820].map(w=>'PASS forecast558 '+engine+' '+w)])
 ];
 const tasks=groups.map(([name])=>'tests/'+name);
 function check(log){

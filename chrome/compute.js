@@ -1481,7 +1481,7 @@ function dispatchDay(snap,roster,shiny,fixed=false){
     return {number,bay,wave,b,odds,copyNotes:row.copyNotes,...(row.fixedChoice?{fixed252:row.fixedChoice.known||undefined,conditional252:{seq:row.fixedChoice.seq,value:row.fixedChoice.value,floor:row.fixedChoice.floor,seconds:row.fixedChoice.seconds,geo:row.fixedChoice.geo}}:{}),alternative,direct:result.direct,legend:result.legend,mega:result.mega,team:team.map(mon=>mon.u),floor:result.floor,koFloor,range:result.range,...result.stats308,expectedGeodes:result.expectedGeodes,value:result.mean,start:result.start,seconds,cleared};
   };
   const route=best.map(evaluate);
-  if(fixedComplete){
+  if(fixedComplete||route.length>=2&&route[0]?.fixed252&&route[1]?.fixed252){
     const n=linkLoot499(snap,route,(r,loot)=>reward218(payout(r.floor,r.start),r.floor,loot));
     if(n)search.chained499=n;
   }
@@ -2323,7 +2323,18 @@ const run0=(job,snap,ver,roster)=>{const Cc=C();J._ver=ver;if(job.k==='theo')ret
           if(f)row.fixed252={...f,loot:(!snap.under.plateOpen||snap.under.plateRemaining252===0||offset===0&&Number.isInteger(snap.under.plateRemaining252))?PCP.ugPreview(snap,row.start,f.floor,offset):null};
           offset++;
         }
-        linkLoot499(snap,route);
+        const goal=PCP.ugGoal(snap);
+        linkLoot499(snap,route,(r,loot)=>{
+          const ev=Cc.ugLootEV(r.floor,r.start),g=loot?.geo;
+          if(g){
+            if(goal==='mega')return g[4];
+            if(goal==='direct')return g[3];
+            if(goal==='legend')return g[3]+.03*(g[2]+.06*(g[1]+.1*g[0]));
+            if(/^geode[0-4]$/.test(goal))return g[+goal.at(-1)];
+            if(loot.totals252&&Object.hasOwn(loot.totals252,goal))return loot.totals252[goal];
+          }
+          return PCP.ugPayout161(goal,ev,r.floor);
+        });
         return {...joint,route,plan:route.filter(r=>!r.wave&&r.b&&r.team?.length),runs,perDay};
       }
       return {...joint,runs,perDay}

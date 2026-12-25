@@ -1,11 +1,10 @@
 {
-  "version": "4.0.86",
-  "summary": "三页排版与悬浮条减负、全体开放形态培养初筛、主动重算及毒瓦斯55%对齐",
-  "sha256": "169ef45759938d1fdb486db9c188142757f02ea3e93e89dffb60368435790650",
-  "firefoxSha256": "19cf3757904d75a2b9e42ef66472137ff6411e2add34dc881be1547e72b7a0c4",
-  "userscriptSha256": "3d9c8aa9fe1703433207ffbcf51de8e6937a70290a359b33c6e2995bed664b9d",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/27a20f908ebb3cb427823e257874d567d8027279/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/27a20f908ebb3cb427823e257874d567d8027279/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/27a20f908ebb3cb427823e257874d567d8027279/pcplanner.user.js",
-  "revision": "27a20f908ebb3cb427823e257874d567d8027279"
+  "version": "4.0.87",
+  "summary": "地下石板串算与未知屏障、六玩法对账与分域错位保护、七日预告、0.6.32自检回退及前十取舍",
+  "sha256": "204a523978b3a47e141756b2977d611469944ce3b344082aeafa7a074a114b24",
+  "firefoxSha256": "881c84e795ea46815fdc96d85596093fcbd74c12ddb2f25ead6087735909f8fe",
+  "userscriptSha256": "07ee180d26a129625a08409dc89b4ab24103152d9f540f49120228e4ffea3aa0",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }

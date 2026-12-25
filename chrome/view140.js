@@ -50,25 +50,60 @@ function towerGoal215(body,res,job,by,label,portrait){
       add(body,complete?'这是已试方案中可达标的路线，模拟不保证实战；换周或练完后再核对。':'尚不能保证达标，继续比较候选或合练后再投入资源。','font-size:12px;color:#b4c9e0');
     }
   }
+  const wk477=typeof PCT!=='undefined'&&PCT.week477&&job?.arg?PCT.week477(job.arg,job.snap?.tower,Math.floor(res.base.mean),target):null;
+  if(wk477?.themeText&&wk477.themeText!=='下周主题未知')add(body,wk477.themeText+' · 按整趟重打评估，不假设中途分层换队','font-size:12px;color:#9ed4ff');
   add(body,'已比较 '+res.checked+'/'+res.total+' 只候选 · '+n+' 个配对种子','font-size:12px;color:#c6d6e9');
+}
+function splitCandidates558(res,by){
+  const tower=res.kind==='tower';
+  const target=res.next?.f||200;
+  const baseHits=tower&&Array.isArray(res.base?.values)?res.base.values.filter(f=>f>=target).length:0;
+  const strict=[],tradeoff=[];
+  for(const x of res.rows||[]){
+    if(!by.has(x.u)||!Number.isFinite(x.mean))continue;
+    const rewardUp=Number(x.score)>0.001;
+    const floorUp=Number(x.gain)>1e-6;
+    const hitDrop=tower&&Number.isInteger(x.hits)&&x.hits<baseHits;
+    if(tower){
+      if((rewardUp||floorUp)&&!hitDrop)strict.push(x);
+      else if(floorUp||rewardUp||x.hits>baseHits)tradeoff.push({...x,why558:hitDrop?'平均增层但达标趟数下降':'增幅未跨下一奖励档'});
+    }else{
+      if(rewardUp&&x.gain>=-1e-6)strict.push(x);
+      else if(floorUp||rewardUp)tradeoff.push({...x,why558:rewardUp?'单项奖励提高但平均层数略降':'层数提高但未跨奖励档'});
+    }
+  }
+  strict.sort((a,b)=>(Number(b.score)||0)-(Number(a.score)||0)||(Number(b.hits)||0)-(Number(a.hits)||0)||(Number(b.gain)||0)-(Number(a.gain)||0)||(Number(a.need)||0)-(Number(b.need)||0));
+  const top10=strict.slice(0,10);
+  const extra=strict.slice(10).map(x=>({...x,why558:'排名前十以外的可提升候选'})).concat(tradeoff);
+  return {top10,strictCount:strict.length,tradeoffs:extra,baseHits};
 }
 function shortlist304(body,res,job,name,portrait,by){
   const unit=res.kind==='bloc'?'档':'层',all=job.snap.mons,shiny=new Set();
   for(const m of all){if(m.s)shiny.add(+m.i)}
-  const good=res.rows.filter(x=>x.gain>0&&by.has(x.u)&&Number.isFinite(x.mean));
+  const {top10:good,strictCount,tradeoffs}=splitCandidates558(res,by);
   const count=good.length;
-  add(body,'单练能提高 '+count+' 只 · 已试 '+res.checked+' / '+res.total,'font-weight:750;color:#8cebd0');
-  if(!count){add(body,'五阶 100 级试算暂无提升');return}
-  add(body,'当前 '+fmt(res.base.mean)+unit+' · 各自练到五阶 100 级，提升不能相加','font-size:12px;color:#c5d6ed');
-  let wrap=body;
-  for(const [index,x] of good.entries()){
-    if(index===3){wrap=add(body,'','margin-top:5px','details');add(wrap,'另 '+(count-3)+' 只可提升','cursor:pointer;color:#a9d9ff','summary')}
+  add(body,'单练能提高 '+strictCount+' 只'+(strictCount>10?'（列前 10）':'')+' · 已试 '+res.checked+' / '+res.total,'font-weight:750;color:#8cebd0');
+  if(!count&&!tradeoffs.length){add(body,'五阶 100 级试算暂无提升');return}
+  if(count)add(body,'当前 '+fmt(res.base.mean)+unit+' · 按实际奖励排前十，各自练到五阶 100 级，提升不能相加','font-size:12px;color:#c5d6ed');
+  else add(body,'当前 '+fmt(res.base.mean)+unit+' · 暂无无损跨档方案，可展开下方有取舍候选','font-size:12px;color:#ffda88');
+  const drawMini=(host,x,note='')=>{
     const m=by.get(x.u),v=Math.max(0,...Object.values(m.taste?.up||{}).map(Number));
-    const card=add(wrap,'','border-bottom:1px solid #ffffff24;padding:6px 0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 6px;align-items:center');
+    const card=add(host,'','border-bottom:1px solid #ffffff24;padding:6px 0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 6px;align-items:center');
     const head=add(card,(m.s?'✨':'')+name(m.i)+' · '+(m.r||0)+'阶 '+m.l+'级','font-weight:700');
     portrait?.(head,m);
-    add(card,fmt(x.mean)+unit+' (+'+fmt(x.gain)+')','color:#8cebd0;font-weight:700');
-    add(card,[m.s?'异色':shiny.has(+m.i)?'普通 · 另有异色':'普通 · 无异色',!m.taste?'口味未揭晓':v>=25-1e-6?'🌈 单项已满':'🌈 '+fmt(v)+'/25',x.need?'宝石 ×'+x.need+(x.lack>0?' 缺'+x.lack:''):'只需练级',m.w&&m.w!=='box'?'占用中':''].filter(Boolean).join(' · '),'grid-column:1/-1;font-size:12px;color:#c5d6ed');
+    add(card,fmt(x.mean)+unit+' ('+signed(x.gain)+')','color:'+(note?'#ffda88':'#8cebd0')+';font-weight:700');
+    add(card,[note,m.s?'异色':shiny.has(+m.i)?'普通 · 另有异色':'普通 · 无异色',!m.taste?'口味未揭晓':v>=25-1e-6?'🌈 单项已满':'🌈 '+fmt(v)+'/25',x.need?'宝石 ×'+x.need+(x.lack>0?' 缺'+x.lack:''):'只需练级',m.w&&m.w!=='box'?'占用中':''].filter(Boolean).join(' · '),'grid-column:1/-1;font-size:12px;color:#c5d6ed');
+  };
+  let wrap=body;
+  for(const [index,x] of good.entries()){
+    if(index===3){wrap=add(body,'','margin-top:5px','details');add(wrap,'另 '+(count-3)+' 只可提升（前十内）','cursor:pointer;color:#a9d9ff','summary')}
+    drawMini(wrap,x);
+  }
+  if(tradeoffs.length){
+    const tf=add(body,'','margin-top:5px','details');
+    tf.dataset.tradeoff558='short';
+    add(tf,'查看有取舍或未跨档的方案（'+tradeoffs.length+' 只）','cursor:pointer;color:#ffda88','summary');
+    for(const x of tradeoffs.slice(0,10))drawMini(tf,x,x.why558||'有取舍');
   }
 }
 function paint(body,res,job,name,portrait){
@@ -136,12 +171,15 @@ function paint(body,res,job,name,portrait){
   if(!rows.length){
     add(body,tower&&res.total?'这批单练没有提高平均层数，先留资源。':kind==='candy'?'已试 '+res.checked+' 只 · 单只练到五阶 100 级未找到有效提升。'+(res.extra?.joint?'可比较上方合练方案。':'先留糖。'):'可用成员均已五阶满级。');return
   }
-  if(rows[0].score<=.001)add(body,'这批候选单练一只都没有增加预期奖励。','color:#ffda88');
-  let i=0;
-  for(const row of rows){
+  const split558=splitCandidates558(res,by);
+  const topRows558=split558.top10;
+  const restRows558=rows.filter(r=>by.has(r.u)&&!topRows558.some(t=>t.u===r.u));
+  if(!topRows558.length)add(body,'这批候选单练一只都没有增加无损预期奖励，可按需展开下方有取舍或持平方案对照。','color:#ffda88');
+  const drawDetailCard=(host,row,rankIdx,tag558='')=>{
     const m=by.get(row.u),g=row.gate;
-    const card=add(body,'','margin-top:7px;border-radius:9px;background:#0e1e34;padding:7px 9px');
-    add(card,(++i)+'　'+label(m)+' · '+(m.r||0)+' 阶 '+m.l+' 级 → 五阶 100 级','color:#fff;font-weight:700');
+    if(!m)return;
+    const card=add(host,'','margin-top:7px;border-radius:9px;background:#0e1e34;padding:7px 9px');
+    add(card,rankIdx+'　'+label(m)+' · '+(m.r||0)+' 阶 '+m.l+' 级 → 五阶 100 级'+(tag558?' · '+tag558:''),'color:#fff;font-weight:700');
     portrait?.(card.lastElementChild,m);
     if(tower){const target=next?.f||200;add(card,'通过 '+target+' 层 '+row.hits+'/'+base.values.length+' 趟 · '+(row.mean>=target?'均值达标':'均值还差 '+fmt(target-row.mean)+' 层')+(row.hits<base.values.filter(f=>f>=target).length?' · 达标次数下降，慎投':''),'color:#ffda88');}
     if(row.rating)add(card,'潜力 '+fmt(row.rating[0])+' · 培养 '+fmt(row.rating[1]),'color:#b4c9e0');
@@ -156,6 +194,18 @@ function paint(body,res,job,name,portrait){
     if(row.lineups){
       const d=add(card,'','','details');add(d,'查看培养后站位','cursor:pointer','summary');
       row.lineups.forEach((ids,j)=>add(d,'第 '+(job.used+j+1)+' 趟 · '+ids.map(u=>label(by.get(u))).join(' / ')));
+    }
+  };
+  let i=0;
+  for(const row of topRows558)drawDetailCard(body,row,++i);
+  if(restRows558.length){
+    const more558=add(body,'','margin-top:8px','details');
+    more558.dataset.tradeoff558='detail';
+    add(more558,'主动对照：有取舍、未跨档或前十外方案（'+restRows558.length+' 只）','cursor:pointer;color:#ffda88','summary');
+    let j=0;
+    for(const row of restRows558){
+      const tf=split558.tradeoffs.find(t=>t.u===row.u);
+      drawDetailCard(more558,row,++j,tf?.why558||(row.gain<0?'平均层数退步':'无额外奖励'));
     }
   }
   add(body,'已试 '+res.checked+' / '+res.total+' 只候选 · '+(tower?'全名单筛选，按满阶能力、后备上场和提升量交替试算。同种子各跑 '+base.values.length+' 趟，按平均增层排序，单练结果不可相加。':bloc?'按剩余各场的顺序和口味模拟，按方块总数排序。':'按今日属性模拟 12 种战况，按糖果折算经验增量排序，神奇糖不减。')+'单只榜独立试算，合练另算。默认开打前练完。跨档奖励已计入。','color:#a9bbd4;margin-top:6px');
