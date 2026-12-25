@@ -4,6 +4,10 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|VX546|地下 选队 借宠 卡住 中断 换出 旧队 27 30 31 32|chrome/game.js chrome/joint-loans.js|QA-4.0.82.md tests/batch514.ui.cjs tests/friend490.test.cjs tests/friends472.ui.cjs|
+|VX540|省电 掉帧 重绘 水波 游戏城 余额 避让 13 15 93|chrome/game.js chrome/render-mode.js chrome/hud-style.js|QA-4.0.82.md tests/overlay540.ui.cjs tests/water544.ui.cjs tests/casino540.ui.cjs tests/panel543.ui.cjs tests/heat515.ui.cjs|
+|VX541|联盟 速度 全胜 借宠 92|chrome/calc.js chrome/game.js|QA-4.0.82.md tests/league541.test.cjs tests/league507.test.cjs|
+|VX542|首页 今日安排 估算 优先级 预约 团战 名额 培养 24 67|chrome/decisions.js chrome/app.js|QA-4.0.82.md tests/today542.test.cjs tests/today542.ui.cjs|
 |VX539|悬浮条 掉帧 倒数 重排 样式 省电 13 15 93|chrome/game.js chrome/hud-style.js|QA-4.0.81.md tests/hud539.ui.cjs tests/heat515.ui.cjs|
 |VX536|每日 团体战 计数 名册 不完整 30 31|chrome/game.js|QA-4.0.81.md tests/raid530.ui.cjs|
 |VX533|地下 借宠 好友 名额 收益 回执 重配 30 31 32|chrome/joint-loans.js chrome/game.js chrome/compute.js|QA-4.0.81.md tests/joint535.test.cjs tests/read535.test.cjs tests/ug472.test.cjs tests/batch514.ui.cjs|
