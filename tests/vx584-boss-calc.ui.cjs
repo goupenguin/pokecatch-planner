@@ -1,0 +1,152 @@
+'use strict';
+// VX584 Dual-browser E2E UI Test on real chrome/planner.html (Chromium + Firefox × 320/390/1280px)
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const http = require('node:http');
+const path = require('node:path');
+const play = require(process.env.PCP_PLAYWRIGHT || 'playwright');
+
+const ROOT = path.resolve(__dirname, '..');
+const CHROME = path.join(ROOT, 'chrome');
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.png': 'image/png', '.woff2': 'font/woff2' };
+
+function serveChrome() {
+  return new Promise(resolve => {
+    const srv = http.createServer((req, res) => {
+      const p = path.join(CHROME, decodeURIComponent(req.url.split('?')[0]).replace(/^\/+/, ''));
+      if (p.startsWith(CHROME) && fs.existsSync(p) && fs.statSync(p).isFile()) {
+        res.writeHead(200, { 'Content-Type': MIME[path.extname(p)] || 'application/octet-stream' });
+        fs.createReadStream(p).pipe(res);
+      } else {
+        res.writeHead(404); res.end('Not Found');
+      }
+    });
+    srv.listen(0, '127.0.0.1', () => resolve({ srv, url: 'http://127.0.0.1:' + srv.address().port + '/planner.html' }));
+  });
+}
+
+const RAW_SAVE = {
+  seed: { id: 88, since: 2000 },
+  money: 500000,
+  story: { unlocked: 95, chapter: 90, badges: ['Maître Kanto', 'Maître Johto', 'Maître Hoenn', 'Maître Sinnoh', 'Maître Unys', 'Maître Kalos'] },
+  dex: { 150: 1, 248: 1, 257: 1, 376: 1, 384: 1, 445: 1, 448: 1, 635: 1 },
+  shinyDex: { 248: 1, 445: 1, 448: 1, 635: 1 },
+  elite: { 150: { t: 2 } },
+  mega: { g: {}, s: {} },
+  items: { 'rare-candy': 10 },
+  mons: [
+    { uid: 'm1', id: 248, level: 82, rank: 2, shiny: false },
+    { uid: 'm2', id: 635, level: 80, rank: 2, shiny: true },
+    { uid: 'm3', id: 445, level: 85, rank: 3, shiny: true },
+    { uid: 'm4', id: 376, level: 84, rank: 2, shiny: false },
+    { uid: 'm5', id: 448, level: 82, rank: 2, shiny: true },
+    { uid: 'm6', id: 257, level: 78, rank: 1, shiny: false }
+  ],
+  ugLend440: {
+    day: '2026-12-27',
+    copies: {
+      c1: { i: 635, l: 100, r: 5, s: 1, sb: 18, tier: 4, bonus: 15 },
+      c2: { i: 248, l: 100, r: 5, s: 1, sb: 12, tier: 3, bonus: 10 },
+      c3: { i: 448, l: 100, r: 5, s: 1, sb: 20, tier: 4, bonus: 15 }
+    }
+  }
+};
+
+(async () => {
+  const { srv, url } = await serveChrome();
+  try {
+    for (const engine of ['chromium', 'firefox']) {
+      const browser = await play[engine].launch({ headless: true });
+      try {
+        for (const width of [320, 390, 1280]) {
+          const page = await browser.newPage({ viewport: { width, height: 860 }, hasTouch: width <= 420 });
+          const errors = [];
+          page.on('pageerror', e => errors.push(e.message));
+          await page.route('https://pokecatch-online.app/**', r => r.fulfill({ status: 200, body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=', 'base64'), contentType: 'image/png' }));
+          await page.addInitScript(() => {
+            const store = {};
+            window.browser = {
+              runtime: {
+                id: 'sim584',
+                getURL: x => location.origin + '/' + x,
+                getManifest: () => ({ version: '5.7.0' }),
+                onMessage: { addListener() {} },
+                sendMessage: async m => m?.pcp === 'readFriendsAnyTab584' ? ({
+                  ok: true,
+                  cards: [
+                    { key: 'live-0', i: 635, l: 100, r: 5, s: 1, sb: 20, tier: 4, bonus: 15, source: '在线好友' },
+                    { key: 'live-1', i: 461, l: 100, r: 5, s: 1, sb: 15, tier: 4, bonus: 15, source: '在线好友' }
+                  ]
+                }) : ({})
+              },
+              storage: {
+                onChanged: { addListener() {} },
+                local: {
+                  get: async () => ({ ...store }),
+                  set: async v => { Object.assign(store, v); },
+                  remove: async () => {}
+                }
+              }
+            };
+            window.chrome = window.browser;
+          });
+
+          await page.goto(url, { waitUntil: 'domcontentloaded' });
+          await page.waitForFunction(() => window.PCP_APP?.data()?.species && window.PCP_APP?.data()?.boss);
+          await page.evaluate(raw => { const snap = PCP.slim(raw); snap.ugLend440 = raw.ugLend440; PCP_APP.setSnap(snap, 'local'); }, RAW_SAVE);
+          await page.waitForSelector('#tabs button[data-t="raids"]', { timeout: 15000 });
+          await page.click('#tabs button[data-t="raids"]');
+          await page.waitForSelector('.hub-nav567 button[data-t="bosscalc"]', { timeout: 10000 });
+          await page.click('.hub-nav567 button[data-t="bosscalc"]');
+          await page.waitForSelector('#bc584-root .bc584-res b', { timeout: 10000 });
+
+          // Check layout zero horizontal overflow
+          const ov1 = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+          assert.ok(ov1 <= 1, `${engine} ${width}px overflow: ${ov1}`);
+
+          // Pick Mewtwo 150 and normal mode, set 400 samples for fast deterministic test with non-saturated win-rate jump
+          await page.selectOption('#bc584-boss', '150');
+          await page.selectOption('#bc584-mode', 'normal');
+          await page.selectOption('#bc584-samples', '400');
+          const winBefore = await page.locator('#bc584-res-host .bc584-win b').textContent();
+
+          // Adjust slot 0..4 to Lv.100 R5 shiny -> win rate updates and shows diff badge
+          for (let si = 0; si < 5; si++) {
+            await page.click(`[data-bc584-maxlv="${si}"]`);
+            await page.selectOption(`[data-bc584-rk="${si}"]`, '5');
+            await page.check(`[data-bc584-sh="${si}"]`);
+          }
+          const diff0 = await page.locator('[data-bc584-slot="0"] .bc584-diff').textContent();
+          assert.match(diff0, /100|5阶|异色/, `${engine} ${width}px slot diff indicator`);
+
+          // Switch slot 5 to friend loan, run auto-rank loans, apply Top 1 loan
+          await page.click('[data-bc584-role="5:loan"]');
+          await page.click('[data-bc584-act="rank-loans"]');
+          await page.waitForSelector('[data-bc584-apply-loan="0"]', { timeout: 10000 });
+          await page.click('[data-bc584-apply-loan="0"]');
+          const slot5Class = await page.locator('[data-bc584-slot="5"]').getAttribute('class');
+          assert.ok(slot5Class.includes('is-loan'), `${engine} ${width}px slot 5 marked as loan`);
+
+          // Adjust friendship tier on slot 5 & verify real win-rate jump, no pageerror and zero overflow
+          await page.selectOption('[data-bc584-tier="5"]', '0');
+          await page.selectOption('[data-bc584-tier="5"]', '4');
+          const winAfter = await page.locator('#bc584-res-host .bc584-win b').textContent();
+          assert.ok(parseFloat(winAfter) > parseFloat(winBefore), `${engine} ${width}px win rate must increase: ${winBefore} -> ${winAfter}`);
+          const ov2 = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+          assert.ok(ov2 <= 1, `${engine} ${width}px overflow after rank+edit: ${ov2}`);
+
+          // Test move & reset-orig
+          await page.click('[data-bc584-move="1:-1"]');
+          await page.click('[data-bc584-act="reset-orig"]');
+          assert.deepEqual(errors, [], `${engine} ${width}px pageerrors: ${errors.join('; ')}`);
+          console.log(`PASS vx584-ui ${engine} ${width}px (Mewtwo normal ${winBefore} -> ${winAfter}, 0 overflow, 0 errors)`);
+          await page.close();
+        }
+      } finally {
+        await browser.close();
+      }
+    }
+  } finally {
+    srv.close();
+  }
+})().catch(e => { console.error(e); process.exitCode = 1; });

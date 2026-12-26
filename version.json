@@ -1,11 +1,11 @@
 {
-  "version": "5.6.1",
-  "summary": "推币机零偏边锁中线保橙超+实帧拦截(兼保留智能变速)与全场景换队提速及73好友防卡死",
-  "sha256": "cf4b07073081aa227b6bace10818a46f14068682eb6631cdcf40acca8040ac37",
-  "firefoxSha256": "78dcf44e824e19ad4e38d9f100af74e666dec74d96dbbe6012acd8a644505b4e",
-  "userscriptSha256": "8d7127acb9df47653f3beccfc57451bae930327b1e29c12e3e896eafa7a85264",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/55e7880f6e8485bd8e93e2faaf54fb1438c801e0/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/55e7880f6e8485bd8e93e2faaf54fb1438c801e0/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/55e7880f6e8485bd8e93e2faaf54fb1438c801e0/pcplanner.user.js",
-  "revision": "55e7880f6e8485bd8e93e2faaf54fb1438c801e0"
+  "version": "5.7.1",
+  "summary": "八大战斗模拟器算法偷懒与全链路降算至25%(-75%冷态负载)：地下快引擎初筛+对战塔检查点分叉+首领16场早停与bossPoolHash域名去重",
+  "sha256": "abe143425fed5e3edf23e4745f8e200d7afe5830b468f3f1405fb92ebf886831",
+  "firefoxSha256": "adfd22359a4644455e6e590be3a9e5ac194d8647f8f63aaad50a286e5a6ba664",
+  "userscriptSha256": "8f6e75c7e71f6f6763c5579a06054e98440e90781fe65d5a1e855a6f8458a800",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/642588bfd96cb7c438c2c4565acfd83e5e46ce20/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/642588bfd96cb7c438c2c4565acfd83e5e46ce20/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/642588bfd96cb7c438c2c4565acfd83e5e46ce20/pcplanner.user.js",
+  "revision": "642588bfd96cb7c438c2c4565acfd83e5e46ce20"
 }
