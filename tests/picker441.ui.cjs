@@ -84,9 +84,11 @@ function fixture(){
   const game=official('game440.js');
   const hash=require('node:crypto').createHash('sha256').update(game).digest('hex').slice(0,10);
   const bundle=origin+'/bundle/app.'+hash+'.js';
-  const entry={ed54d3cde5:',Gt()}()})();',d2ae51c7ab:',Nt()}()})();'}[hash];
+  const current=hash==='c66a5bfb29';
+  if(current)must(require('node:crypto').createHash('sha256').update(game).digest('hex')==='c66a5bfb2905558a9461b7262ca97c0689b6693031aa5c8d346c11de140b5734','0.6.332 SHA');
+  const entry={c66a5bfb29:',Ea().catch(Lt)}()})();','84d26a2ecc':',qt()}()})();',ed54d3cde5:',Gt()}()})();',d2ae51c7ab:',Nt()}()})();'}[hash];
   must(entry&&boot.includes(bundle)&&game.trimEnd().endsWith(entry),'native bootstrap signature');
-  return {daily,day,source,body,bundle,game:game.replace(entry,',window.native441=a}()})();')};
+  return {daily,day,source,body,bundle,game:game.replace(entry,current?',window.native441=t}()})();':',window.native441=a}()})();')};
 }
 const blank=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=','base64');
 async function mount(context,page,fixture,script){

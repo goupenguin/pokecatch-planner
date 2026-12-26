@@ -1,0 +1,148 @@
+from playwright.sync_api import sync_playwright
+from legacy_browser216 import launch216
+from pathlib import Path
+import json, os
+with sync_playwright() as pw:
+ b=launch216(pw,executable_path=__import__('os').environ.get('CHROMIUM_PATH'),args=['--no-sandbox'])
+ p=b.new_page(has_touch=True,viewport={'width':350,'height':720});p.set_default_timeout(4000)
+ errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
+ def route(r):
+  n=r.request.url.split('invalid/')[-1].split('?')[0]
+  if n.startswith('data/') and Path('chrome',n).is_file():r.fulfill(path=Path('chrome',n),content_type='application/json')
+  else:r.fulfill(body='<html><body style="background:#b3e4cc"></body></html>',content_type='text/html')
+ p.route('**/*',route);p.goto('https://test.invalid/')
+ p.evaluate("""()=>{localStorage.pcpHudMini='1';const ev={addListener(){},removeListener(){}};
+ window.browser={runtime:{id:'test',getManifest:()=>({version:'0.5.36'}),getURL:path=>location.origin+'/'+path,onMessage:ev,sendMessage:async()=>({})},storage:{onChanged:{addListener:f=>window.changed576=f},local:{get:async()=>({}),set:async()=>{},remove:async()=>{}}}}}""")
+ for n in json.load(open('chrome/manifest.json'))['content_scripts'][0]['js']:
+  if n=='game.js':
+   js=Path('chrome/game.js').read_text().replace('const pilotKey7=',"""
+   window.testTimeout552=async()=>{
+     const clock=Date.now,first=clock(),before=pilot7.clock216?.run||0,original=offerSave;
+     let reads=[];
+     try{
+       saveSnapshot.lockOnly=true;pilotLast7=0;
+       offerSave=(reason,force)=>reads.push([reason,force]);
+       for(let t=0;t<=180000;t+=20000){Date.now=()=>first+t; runReady200()}
+       return [pilot7.on,pilot7.interrupted,pilot7.note,(pilot7.clock216?.run||0)-before,reads];
+     }finally{Date.now=clock;delete saveSnapshot.lockOnly;pilotLast7=0;offerSave=original}
+   };
+   window.tick454=()=>pilotTick7();
+   window.resume454=()=>pilotCommand7({action:"resume",owner:pilot7.owner});
+   window.snapshot454=()=>pilot7&&JSON.parse(JSON.stringify(pilot7));
+   window.fixture454=(count=6)=>{
+     saveObject={trainer:{id:1,since:1},adv:{chapter:1,unlocked:10,badges:[]},wildN:12,
+       team:Array.from({length:count},(_,i)=>i+1),mons:Array.from({length:6},(_,i)=>({uid:i+1,id:1+i,level:40,rank:0}))};
+     saveRaw=JSON.stringify(saveObject);localStorage.setItem('gachamon-save-v1',saveRaw);
+     saveSnapshot=PCP.slim(saveObject);saveApplied=saveSequence;
+     wildData||={ch:[]};
+   };
+   const pilotKey7=""")
+   p.add_script_tag(content=js)
+  else:p.add_script_tag(path='chrome/'+n)
+ p.wait_for_timeout(1000)
+ assert not errors,errors
+ p.locator('.pcp-mini-time').click()
+ root=p.locator('[data-night454]')
+ run=root.locator('[data-run454]')
+ run.wait_for()
+ assert root.count()==1
+ p.evaluate('fixture454(5)')
+ run.click()
+ p.wait_for_function('document.querySelector("[data-night454] [role=status]").textContent.includes("未满")')
+ assert not p.evaluate('snapshot454()?.on')
+ for w,h in [(320,730),(780,360),(820,1180),(1280,800),(390,844)]:
+  p.set_viewport_size({'width':w,'height':h})
+  p.evaluate('fixture454()')
+  assert root.evaluate('(e)=>e.scrollWidth<=e.clientWidth+1')
+  before=p.evaluate("localStorage.getItem('gachamon-save-v1')")
+  run.click()
+  p.wait_for_function('snapshot454()?.on')
+  value=p.evaluate('snapshot454()')
+  if os.getenv('PCP_SHOTS'):
+   destination=Path(os.environ['PCP_SHOTS'])
+   destination.mkdir(parents=True,exist_ok=True)
+   p.screenshot(path=destination/f"night-{b.browser_type.name}-{w}.png")
+  assert root.evaluate('e=>e.scrollWidth<=e.clientWidth+1')
+  assert root.evaluate('''e=>[...e.querySelectorAll("button,select")].every(el=>{
+    const b=el.getBoundingClientRect(),x=b.left+b.width/2,y=b.top+b.height/2;
+    return b.width>0&&b.height>0&&el.contains(document.elementFromPoint(x,y))
+  })''')
+  assert value['end']-value['start']==28800000 and value['cap']==0 and not value.get('slots164')
+  picker=root.locator('[data-goal454]');picker.focus();picker.press('End');picker.press('ArrowUp');picker.press('Enter')
+  assert p.evaluate('snapshot454().goal216')=='xp'
+  run.click()
+  assert p.evaluate('!snapshot454().on&&snapshot454().interrupted')
+  run.click()
+  assert p.evaluate('snapshot454().on&&snapshot454().end')==value['end'],p.evaluate('[snapshot454()?.note,document.querySelector("[data-night454] [role=status]").innerText]')
+  root.locator('[data-stop454]').click()
+  assert p.evaluate('!snapshot454().on&&!snapshot454().interrupted')
+  assert before==p.evaluate("localStorage.getItem('gachamon-save-v1')")
+  assert not p.locator('iframe').count()
+  assert not errors,errors
+  print('PASS',w,h,'start, goal, pause, resume, stop, save unchanged')
+ p.evaluate('fixture454()')
+ p.evaluate("""()=>{const store=browser.storage.local;
+   window.read454=store.get;store.get=async()=>{throw Error('unavailable')}}""")
+ run.click()
+ p.wait_for_function('document.querySelector("[data-night454] [role=status]").textContent.includes("无法核对")')
+ assert not p.evaluate('snapshot454()?.on')
+ p.evaluate("""()=>{browser.storage.local.get=async keys=>({[keys[0]]:{tasks:['xp','home'],minutes:30},
+   [keys[1]]:{cap:2,flash:false,mega:false,rotate:false,back:false,objective:'xp'}})}""")
+ run.click()
+ p.wait_for_function('snapshot454()?.on')
+ snap=p.evaluate('snapshot454()')
+ assert snap['tasks']==['xp','home'] and snap['goal216']=='xp' and snap['cap']==2
+ assert not any(snap[k] for k in ['flash','mega','rotate','back'])
+ p.evaluate("""async()=>{document.body.insertAdjacentHTML('beforeend','<div id="modal-root" class="open"><div class="cl-modal cl-warn"><button>save</button></div></div>');
+ document.querySelector('#modal-root button').onclick=()=>window.chose454=true;
+ await tick454()}""")
+ assert p.evaluate('snapshot454().interrupted&&!snapshot454().on&&!window.chose454')
+ p.evaluate("resume454()")
+ assert p.evaluate('snapshot454().interrupted&&!snapshot454().on&&!window.chose454')
+ p.evaluate("document.querySelector('#modal-root').remove()")
+ if not run.is_visible():p.locator(".pcp-mini-time").click()
+ run.click()
+ p.wait_for_function('snapshot454()?.on')
+ timeout=p.evaluate('testTimeout552()')
+ assert timeout[:2]==[False,True] and '同步超时' in timeout[2] and timeout[3:]==[0,[['pilot-review',True]]*2],timeout
+ print('PASS lock-only sync: two reads, interrupt, no running credit')
+ root.locator('[data-stop454]').click()
+ p.evaluate("""()=>{browser.storage.local.get=keys=>new Promise(r=>window.delayed454=r)}""")
+ run.click()
+ p.wait_for_function('typeof delayed454==="function"')
+ root.locator('[data-stop454]').click()
+ p.evaluate('delayed454({})')
+ assert p.evaluate('!snapshot454().on&&!snapshot454().interrupted')
+ assert not errors,errors
+ p.evaluate('delete window.delayed454')
+ run.click()
+ p.wait_for_function('typeof delayed454==="function"')
+ p.evaluate('document.activeElement.blur()')
+ p.keyboard.press('ArrowLeft')
+ p.evaluate('delayed454({})')
+ assert p.evaluate('!snapshot454().on&&!snapshot454().interrupted')
+ assert not errors,errors
+ print('PASS manual action cancels pending start')
+ p.evaluate("""()=>{browser.storage.local.get=keys=>{
+    if(!Array.isArray(keys)||!keys[0]?.startsWith('pcp.schedule216.'))return Promise.resolve({});
+    window.keys576=keys;return new Promise((ok,fail)=>window.pending576={ok,fail});
+ }}""")
+ for i in range(3):
+  p.evaluate('fixture454();delete window.pending576')
+  run.click()
+  p.wait_for_function('!!window.pending576')
+  p.evaluate("""i=>{const k=keys576[i],change={oldValue:{cap:3},newValue:{cap:0}};
+   changed576({[k+'other']:change},'local');
+   changed576({[k]:change},'sync');
+   changed576({[k]:{oldValue:{cap:0},newValue:{cap:0}}},'local');
+  }""",i)
+  assert root.locator('[data-stop454]').is_visible()
+  p.evaluate("i=>changed576({[keys576[i]]:{oldValue:{cap:3},newValue:i===2?undefined:{cap:0}}},'local')",i)
+  p.evaluate("i=>i===1?pending576.fail(Error('stale')):pending576.ok({})",i)
+  assert not p.evaluate('snapshot454()?.on')
+  assert '设置已变更' in root.locator('[role=status]').inner_text()
+  assert not root.locator('[data-stop454]').is_visible()
+ assert not errors,errors
+ print('PASS changed schedule, preferences and earnings invalidate pending reads, ignore unrelated notifications')
+ print('PASS storage failure, limits and opt-outs, save conflict, explicit resume, late start cancellation')
+ b.close()
