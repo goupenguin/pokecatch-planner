@@ -118,7 +118,7 @@ label.tg{display:flex;align-items:flex-start;gap:10px;padding:8px 0;border-botto
 @keyframes hop{0%{transform:translateY(0)}40%{transform:translateY(-12px)}100%{transform:translateY(0)}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 /* ---- 质感：半透明玻璃面板（只有顶栏和标签栏做模糊，其余用半透明+细边，保证不卡）---- */
-body{background:radial-gradient(900px 420px at 85% -80px,#2a3f8a55,transparent 70%),radial-gradient(700px 400px at -10% 30%,#e3353b1f,transparent 70%),linear-gradient(#12141c,#0f111a) fixed;background-color:var(--bg)}
+body{background:radial-gradient(900px 420px at 85% -80px,#2a3f8a55,transparent 70%),radial-gradient(700px 400px at -10% 30%,#e3353b1f,transparent 70%),linear-gradient(#12141c,#0f111a);background-color:var(--bg)}
 header{background:linear-gradient(180deg,#1b2036cc,#141726cc);border-bottom:1px solid #ffffff1f;box-shadow:0 8px 24px #0006}
 #tabs{background:#1a1f33b8;border:1px solid #ffffff24;box-shadow:0 10px 24px #0008,inset 0 1px 0 #ffffff14}
 .card h4{font-size:16px;color:var(--yellow);font-weight:700}
@@ -710,7 +710,7 @@ details[data-fold]>summary{cursor:pointer;padding-block:9px;font-weight:650;line
 }
 
 /* Planner card */
-:root{--bg:#10151f;--panel:#1a2331;--line:#2c394d;--text:#f2f6ff;--muted:#a6b5cc;--mint:#76e5c2}
+:root{--bg:#10151f;--panel:#1a2331;--line:#2c394d;--text:#f2f6ff;--muted:#a6b5cc;--mint:#76e5c2;--surface-0:#0d131d;--surface-1:#161f2e;--surface-2:#1e293b;--border-1:#2b3a52;--border-2:#3d5273;--touch-min:40px}
 body{font-size:15px;line-height:1.48;font-variant-numeric:tabular-nums;background:var(--bg)!important;color:var(--text)}
 body header{padding:5px 9px;gap:5px;border:0;background:#161e2c!important;box-shadow:none;overflow:visible}
 body header .brand{flex:1 1 0;gap:6px;flex-wrap:nowrap;margin:0}
@@ -1891,4 +1891,36 @@ html[data-fit] body #tabs .main-tabs>button[data-t]{min-width:0!important;paddin
   .wild-empty-rec{padding:8px 9px}
   .wild-empty-rec ul{padding-left:16px;margin:4px 0}
   .wild-empty-rec li{margin:4px 0;line-height:1.45}
+}
+
+/* VX566: Unified token rhythm, Home drawer-stack accordion & mobile 390px header/subtabs polish */
+.drawer-stack{background:var(--panel);border:1px solid var(--border-1);border-radius:14px;overflow:hidden;margin:0 0 10px}
+.drawer-stack>details.card,.drawer-stack>.card-group{margin:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;padding:0 12px!important}
+.drawer-stack>details.card+details.card,.drawer-stack>details.card+.card-group,.drawer-stack>.card-group+details.card{border-top:1px solid var(--border-1)!important}
+.drawer-stack>details.card>summary{min-height:44px;padding:10px 0;font-size:14.5px;font-weight:650;color:var(--text);align-items:center}
+.drawer-stack>details.card[open]{padding-bottom:10px!important}
+.drawer-stack>.card-group{padding:4px 12px!important}
+.drawer-stack>.card-group>details>summary{min-height:44px;padding:10px 0;font-size:14.5px;font-weight:650}
+@media (max-width:620px){
+  html body #tabs .subtabs[data-group86],html[data-fit] body #tabs .subtabs[data-group86]{
+    display:flex!important;flex-flow:row nowrap!important;overflow-x:auto!important;overflow-y:hidden!important;
+    gap:5px;padding:4px 0 2px;scrollbar-width:none;-webkit-overflow-scrolling:touch;scroll-snap-type:x proximity
+  }
+  html body #tabs .subtabs[data-group86]>button,html[data-fit] body #tabs .subtabs[data-group86]>button{
+    flex:0 0 auto!important;min-height:36px!important;padding:4px 11px!important;border-radius:999px!important;
+    background:var(--surface-2);border:1px solid var(--border-1)!important;scroll-snap-align:start
+  }
+  html body #tabs .subtabs[data-group86]>button.on,html[data-fit] body #tabs .subtabs[data-group86]>button.on{
+    background:#1b3e44!important;border-color:#448f85!important;color:var(--mint)!important
+  }
+}
+@media (max-width:560px){
+  body header{padding:4px 8px;gap:5px;border-bottom:1px solid var(--border-1);flex-wrap:nowrap}
+  body header .brand{flex:1 1 auto;min-width:0;gap:5px}
+  body header .brand img{width:28px;height:28px}
+  body header .brand h1{font-size:15.5px;overflow:hidden;text-overflow:ellipsis}
+  body header>button,body header #tools summary{width:38px;min-height:38px;line-height:38px;border-radius:10px}
+  body header #berrybanner,body header #notice,body header #pubbanner{flex-basis:100%}
+  body header:has(#berrybanner:not(:empty)),body header:has(#notice:not(:empty)),body header:has(#pubbanner:not([hidden])){flex-wrap:wrap}
+  .drawer-stack>details.card,.drawer-stack>.card-group{padding-inline:10px!important}
 }

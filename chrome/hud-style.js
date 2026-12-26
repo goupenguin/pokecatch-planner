@@ -1,16 +1,16 @@
 globalThis.pcpHudStyle220=`
 /* Leave room for the forecast above the original Start button. */
-#candy-root .cr-body:has(> [data-pcp=cf224]){gap:6px}
+#candy-root .cr-body[data-pcp-cf224]{gap:6px}
 #candy-root [data-pcp=training-fold]>summary{font:650 15px/1.45 system-ui;box-sizing:border-box}
 @media(max-width:560px),(max-height:880px){
-  #candy-root .cr-body:has(> [data-pcp=cf224]) .cr-hero{height:clamp(70px,10vh,110px)}
+  #candy-root .cr-body[data-pcp-cf224] .cr-hero{height:clamp(70px,10vh,110px)}
 }
 /* The 4.0.1 launcher can run in another extension world and redraw after us.
    Suppress just its own HUD and overlapping planner slots, never native controls. */
 html[data-pcp-inst] #pcp-v4-hud.pcp-hud-root[data-pcp-owner=hud],
 html[data-pcp-inst] .pcp-native-slot:is([data-pcp-slot=casino],[data-pcp-slot=raid-hub],[data-pcp-slot=team-green],[data-pcp-slot=evt-picker],[data-pcp-slot=taste-modal]),
 html[data-pcp-inst] #tabs>[data-pcp-hud="1"],
-html[data-pcp-inst] #tabs>.nav-grp[data-grp=hitech]:has([data-pcp-nav]),
+html[data-pcp-inst] #tabs>.nav-grp[data-grp=hitech]:not([data-pcp=nav408]),
 html[data-pcp-inst] [data-pcp=minbar][data-disabled408],
 #tabs [data-pcp=nav408] [hidden]{display:none!important}
 #tabs>[data-pcp=hud408],#tabs [data-pcp=nav408] button{display:flex;align-items:center;gap:7px;padding:7px 9px;width:100%;box-sizing:border-box;text-align:left;color:inherit;font:inherit;font-weight:650;cursor:pointer;border:0;border-radius:9px;background:transparent;min-height:36px}
@@ -174,7 +174,7 @@ html.pcp-night [data-pcp=minbar] :is(.pcp-lv,.pcp-wgrid,.pcp-wgrid-h,[data-pcp=p
 [data-pcp=minbar] .pcp-foot .pcp-go{background:#176052;border-color:#47bc9d;padding:4px 8px}
 [data-pcp=minbar] .pcp-foot .pcp-stop{background:#862d42;border-color:#e7808a;padding:4px 8px}
 [data-pcp=minbar] [data-pcp=autorst] span{flex:1 1 78px}
-[data-pcp=minbar] [data-pcp=autorst] span:has(+span),[data-pcp=minbar] [data-pcp=autorst] label~span{flex-basis:100%}
+[data-pcp=minbar] [data-pcp=autorst] span+span,[data-pcp=minbar] [data-pcp=autorst] label~span{flex-basis:100%}
 
 [data-pcp=minbar][data-mode]:not(.mini){box-sizing:border-box!important;border:1px solid #91a9c04a!important;border-radius:17px!important;background:rgba(14,26,40,var(--pcp-op,.86))!important;padding:7px 10px 10px!important;gap:4px!important;box-shadow:0 5px 18px #020b1638!important;max-height:min(58dvh,540px)!important;overflow:auto!important;scrollbar-width:thin;align-items:center!important}
 [data-pcp=minbar]:not(.mini) [data-pcp=hud-drag]{display:flex;align-items:center;justify-content:center;min-width:26px;flex:1;cursor:grab;touch-action:none;height:36px}
@@ -291,4 +291,5 @@ html[data-pcp-waiting] [data-pcp=minbar].mini{outline:2px solid #ffcd73}
   [data-pcp=minbar][data-mode].mini[data-event416] .pcp-mini-copy{gap:0}
 }
 [data-pcp=minbar][data-mode] .guide107{display:flex;flex-direction:column;align-items:flex-start;box-sizing:border-box;width:100%;order:-5;gap:3px;border:1px solid #295454;background:#133238;border-radius:10px;color:#8de9d6;padding:7px 10px;font:650 13px/1.4 system-ui;overflow-wrap:anywhere;white-space:normal}
-[data-pcp=minbar][data-mode] .guide107 small{font:500 12px/1.4 system-ui;color:#c2d8e2}`;
+[data-pcp=minbar][data-mode] .guide107 small{font:500 12px/1.4 system-ui;color:#c2d8e2}
+@media(max-width:430px){[data-pcp=minbar][data-mode]:not(.mini){max-height:min(52dvh,460px)!important;border-radius:14px!important}}`;

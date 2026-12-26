@@ -1456,7 +1456,7 @@ function todoTimers220(){
   if(SNAP.program8?.candyReset)add(SNAP.program8.candyReset,0);
   for(const buff of Object.values(SNAP.buffs||{}))add(buff?.until,-60*60000,0,30*60000,36*3600000);
   for(const egg of SNAP.eggs||[])add(egg?.hatchAt,-12*3600000,0);
-  for(const at of SNAP.tradeDeadlines214??[SNAP.tradeExp])add(at,-12*3600000,0);
+  for(const at of SNAP.tradeDeadlines214??[SNAP.tradeExp,...(SNAP.trade107?.offers||[]).map(o=>o?.expires)])add(at,-12*3600000,0);
   return out.sort((a,b)=>a-b);
 }
 function todoClock220(now,timers){
@@ -1509,14 +1509,17 @@ function home(){
     ${dashboard7()}`;
   const agendaHtml=forecastCard();
   homeParts212={token:blocks.token,quick:blocks.quick,cockpit,agendaHtml,todo:blocks.todo,owner:owner7(),day:PCP.ugDate(now),snap:SNAP};
-  return `<details class="card" data-fold="latest311"><summary>规划器更新 · v${plannerNotes[0][0]}</summary><p>${esc0(plannerNotes[0][1])}</p><p>v${plannerNotes[1][0]} · ${esc0(plannerNotes[1][1])}</p></details>${blocks.quick}<section class="card dashboard" data-order="常用入口">${cockpit}</section>
+  return `${blocks.quick}<section class="card dashboard" data-order="常用入口">${cockpit}</section>
     ${agendaHtml}
     ${blocks.team}
+    <div class="drawer-stack">
     <details class="card" data-fold="checks520"><summary>预测对账 · 野闪、孵蛋、地下、NPC、糖厂、对战塔</summary><div data-checks520></div></details>
     <details class="card" data-fold="forecast558"><summary>📅 未来七天预告 · 已确认日程、待公布轮换与备战</summary><div data-forecast558></div></details>
     <details class="card" data-local-summary="pcpNight" data-fold="night" hidden></details>${blocks.goals}
-    <div class="card card-group" data-order="待办与树果">${blocks.todo}</div>${window.parent!==window?resetCard():''}
-    <details class="card" data-fold="more300"><summary>快捷操作、培养和资讯</summary></details>`;
+    <div class="card card-group" data-order="待办与树果">${blocks.todo}</div>
+    <details class="card" data-fold="latest311"><summary>规划器更新 · v${plannerNotes[0][0]}</summary><p>${esc0(plannerNotes[0][1])}</p><p>v${plannerNotes[1][0]} · ${esc0(plannerNotes[1][1])}</p></details>
+    <details class="card" data-fold="more300"><summary>快捷操作、培养和资讯</summary></details>
+    </div>${window.parent!==window?resetCard():''}`;
 }
 function moreHome300(node){
   if(node?.dataset?.fold==='more300'&&node.childElementCount===1){
@@ -6298,11 +6301,12 @@ function snipeBook(snap,log){
   function detail(r){
     const d=r.report;if(!d)return '';
     const label=ch=>Number.isInteger(ch)?(typeof D!=='undefined'&&D.wild?.ch?.find(c=>c.i===ch)?.label||'章节 #'+ch):'未记录章节';
-    const observed=Number.isInteger(d.encounterCh)?label(d.encounterCh)+(Number.isInteger(d.encounterNode)?' 第 '+(d.encounterNode+1)+' 步':''):'未记录到战斗地点';
+    const observed=Number.isInteger(d.encounterCh)?label(d.encounterCh)+(d.encounterNodeName?' '+d.encounterNodeName:'')+(Number.isInteger(d.encounterNode)?' 第 '+(d.encounterNode+1)+' 步':''):'未记录到战斗地点';
     const actual=d.actualId?'实出 '+nm(d.actualId)+(d.actualId===r.id?'（目标一致）':'（与目标不同）'):'物种未确认';
     const odds=Number.isFinite(d.odds)&&d.odds>=0&&d.odds<=1?'目击时单球估算 '+(Math.round(d.odds*1000)/10)+'%':'';
+    const cond566=[d.phase&&({day:'昼',night:'夜',morning:'晨'})[d.phase],Array.isArray(d.buffs)&&d.buffs.length?'树果 '+d.buffs.join('+'):''].filter(Boolean).join(' · ');
     const lines=[stamp(r.when)+' · v'+(d.version||'?')+' · #'+r.at+' '+nm(r.id)+' · '+status[r.status],
-      '目标 '+r.place+' 第 '+r.part+' 段',actual+' · '+observed];
+      '目标 '+r.place+(d.targetRoute?' ('+d.targetRoute+')':'')+' 第 '+r.part+' 段',actual+' · '+observed+(cond566?' · '+cond566:'')];
     if(d.off)lines.push('目击时捕捉开关关闭。');
     if(Number.isInteger(d.shakes)&&!d.off)lines.push(d.shakes===4?'按目击时条件预判，若投球能抓到。':'按目击时条件预判，若投球会挣脱。');
     if(['escaped','converted','disabled','landed'].includes(r.status))lines.push(r.reason);
@@ -8604,12 +8608,12 @@ function tradeGuide107(){
   if(!SNAP.trade107||!PCP.tradeState107)return '<section class="card">打开游戏同步交换进度</section>';
   const t=PCP.tradeState107(SNAP,D.species),names=a=>a.map(x=>esc(D.species.sp[x.id??x]?.n||('#'+(x.id??x)))).join('、');
   const row=(label,items)=>'<p>'+label+' '+items.length+'/5　'+(names(items)||'暂无')+'</p>';
-  return `<details class="card" data-fold="trade107"><summary>交换心愿 · 普通 ${t.normal.length}/5　异色 ${t.shiny.length}/5</summary>
+  return `<details class="card" data-fold="trade107"><summary>交换心愿 · 普通 ${t.normal.length}/5　异色 ${t.shiny.length}/5 · 在途 ${t.concurrentUsed}/${t.concurrentMax}</summary>
     ${row('普通',t.normal)}${row('异色',t.shiny)}
-    <b>世界交换 · 今日异色剩余</b>
+    <b>世界交换 · 今日异色剩余（在途挂单 ${t.concurrentUsed}/${t.concurrentMax}）</b>
     <p>${PCP.tradeQuota221(t).join('<br>')}</p>
     ${PCP.tradeNotes221(SNAP.trade107.offers).map(n=>'<p class="'+(n.late?'warn':'sub')+'">'+names([n.id])+' · '+esc(n.text)+'</p>').join('')}
-    <small>${PCP.tradeRule221} 同档不等于等值，请核对当前报价。</small>
+    <small>${PCP.tradeRule221}</small>
     ${t.check.length?'<p class="warn">核对退回 · '+names(t.check)+'，等游戏结算后再划入可用成员。</p>':''}
     ${t.patterns.length?'<p>彩粉蝶指定花纹 · '+names(t.patterns)+'</p>':''}
     <p class="sub">游戏 → 交换 → 异色，展开助手看同档统计、按形态补缺和挂单建议。只核对当前可见报价。</p>

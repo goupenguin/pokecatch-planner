@@ -7,7 +7,7 @@ const PCP=self.PCP;
 const {Math,JSON,Array,Object,Number,String,Map,Set}=globalThis;
 let LIVE=null,WILD=null,XPD=null,lvPace=null;
 const B={storage:{local:{set:o=>{lvPace=o.pcpLvPace||null}}}};
-let candyData,candyPlan,smartPlan;
+let candyData,candyPlan,smartPlan,lastLvAck566=0,lastLvVal566=null,lastWildAck566=0,lastWildVal566=null;
 // Decoded and slim arrays are immutable within this worker. Cache only
 // membership, never level estimates, inventory, rules or action eligibility.
 const rosters441=new WeakMap();
@@ -15,10 +15,10 @@ function roster441(rows,ids,owner,field){
   if(!Array.isArray(rows)||!ids.length)return new Map();
   const prior=rosters441.get(rows);
   if(prior&&prior.owner===owner&&prior.field===field&&ids.length===prior.ids.length&&ids.every((id,i)=>id===prior.ids[i]))return prior.members;
-  const members=new Map();
-  for(const m of rows)if(m&&ids.includes(m[field])){
+  const want=new Set(ids),members=new Map();
+  for(const m of rows)if(m&&want.has(m[field])){
     members.set(m[field],m);
-    if(members.size===ids.length)break;
+    if(members.size===want.size)break;
   }
   rosters441.set(rows,{owner,field,ids:ids.slice(),members});
   return members;
@@ -180,11 +180,11 @@ function parseBlocks174(raw){
     const at=raw.indexOf(x.prefix);
     if(at<0)continue;
     const start=at+x.prefix.length;
-    if(raw.slice(start,start+x.text.length)===x.text&&',}'.includes(raw[start+x.text.length]))
+    if(raw.startsWith(x.text,start)&&',}'.includes(raw[start+x.text.length]))
       found.push({key,start,end:start+x.text.length,value:x.value});
     else if(key==='mz'&&chunk.head&&raw.startsWith(chunk.head,start)){
       const from=chunk.suffix?raw.indexOf(chunk.suffix.slice(0,80),start+chunk.head.length):-1;
-      if(from>start&&raw.slice(from,from+chunk.suffix.length)===chunk.suffix){
+      if(from>start&&raw.startsWith(chunk.suffix,from)){
         const head=raw.slice(start,from);
         try{
           const test=JSON.parse(head+chunk.close);
@@ -539,7 +539,7 @@ self.onmessage=async event=>{
     if(m.lockOnly){
       decodedReady=wildReady=false;
       decodedSource=decodedValue=slimSnapshot=slimSave=slimSignature=slimCalcSig=null;
-      wildCached=smartPlan=candyPlan=null;
+      wildCached=smartPlan=candyPlan=null;lastLvAck566=0;lastLvVal566=null;lastWildAck566=0;lastWildVal566=null;
       const state=save,identical=lastLockSource===state;
       // parseSave compares every byte except the top-level updatedAt number.
       const prev=lastLockSource;
@@ -704,7 +704,11 @@ self.onmessage=async event=>{
         }
       }
     }
-    self.postMessage({type:'result',id:m.id,why:m.why,save:pageSave,snapshot,...(delta?{delta}:{}),signature,calcSignature,wild,lv,observation,pace,...(m.quiet110?{quiet110:true}:{})});
+    const lvReuse=!!(lv&&m.ack123&&m.ack123===lastLvAck566&&lv===lastLvVal566);
+    const wildReuse=!!(wild&&m.ack123&&m.ack123===lastWildAck566&&wild===lastWildVal566);
+    lastLvAck566=lv?m.id:0;lastLvVal566=lv||null;
+    lastWildAck566=wild?m.id:0;lastWildVal566=wild||null;
+    self.postMessage({type:'result',id:m.id,why:m.why,save:pageSave,snapshot,...(delta?{delta}:{}),signature,calcSignature,...(wildReuse?{wildRef:m.ack123}:{wild}),...(lvReuse?{lvRef:m.ack123}:{lv}),observation,pace,...(m.quiet110?{quiet110:true}:{})});
   }catch(error){self.postMessage({type:'error',id:m.id,message:String(error&&error.message||error)})}
 };
 

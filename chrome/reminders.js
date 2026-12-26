@@ -4,11 +4,22 @@
 'use strict';
 const MIN=60000,CLOSING441=3*3600000;
 function tradeTimers214(snap,now){
-  const rows=Array.isArray(snap.tradeDeadlines214)?snap.tradeDeadlines214:[+snap.tradeExp];
-  if(!rows.length||rows.length===1&&!(rows[0]>now))return [];
+  let raw;
+  if(Array.isArray(snap.tradeDeadlines214)){
+    raw=snap.tradeDeadlines214;
+  }else{
+    const seen=new Set(),list=[];
+    for(const v of [snap.tradeExp,...(snap.trade107?.offers||[]).map(o=>o?.expires)]){
+      const at=Math.round(+v);
+      if(Number.isSafeInteger(at)&&at>0&&!seen.has(at)){seen.add(at);list.push(at)}
+    }
+    raw=list;
+  }
+  const rows=raw.map(v=>Math.round(+v)).filter(at=>Number.isSafeInteger(at)&&at>now).sort((a,b)=>a-b);
+  if(!rows.length)return [];
   const owner=G.PCP?.ugOwner?.(snap)||JSON.stringify([snap.seed?.since,snap.seed?.id]);
   let prior=0,duplicate=0;
-  return rows.filter(at=>Number.isSafeInteger(at)&&at>now).map((at,i,a)=>{
+  return rows.map((at,i,a)=>{
     duplicate=at===prior?duplicate+1:0;prior=at;
     return {at,key:`trade|${owner}|${at}|${duplicate}`,label:'交换报价'+(a.length>1?' '+(i+1)+' 号':'')};
   });
@@ -230,7 +241,7 @@ function hud(snap,data,now=Date.now(),prefs){const out=[];if(!snap)return out;co
   if(ok('trade')&&snap.trade107?.offers?.length&&G.PCP?.tradeNotes221){
     const notes=G.PCP.tradeNotes221(snap.trade107.offers,now);
     for(const [i,n] of notes.entries())if(n.late)out.push({pri:1,at:n.checkAt,icon:'🔁',kind:'trade',
-      txt:'高需求异色 '+(data?.species?.sp?.[n.id]?.n||'#'+n.id)+(notes.length>1?'（第 '+(i+1)+' 笔）':'')+' 已满 30 分钟，请核对成交'});
+      txt:'高需求异色 '+(data?.species?.sp?.[n.id]?.n||'#'+n.id)+(notes.length>1?'（第 '+(i+1)+' 笔）':'')+' 已满 '+(n.winTxt||'30 分钟')+'，请核对成交'});
   }
   if(ok('trade'))for(const {at,label} of tradeTimers214(snap,now))if(at-now<=12*3600e3)
     out.push({pri:5,at,icon:'🔁',kind:'trade',txt:`${label} ${sh(at)}后到期`});

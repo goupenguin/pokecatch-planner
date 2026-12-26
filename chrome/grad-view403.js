@@ -40,7 +40,7 @@ function add(el,text='',css='',tag='div'){
   const node=document.createElement(tag);node.style.cssText=css;node.textContent=text;el.append(node);return node;
 }
 function button(el,text,onClick){
-  const b=add(el,text,space+'font:inherit;line-height:1.35;font-weight:650;border:1px solid #568b98;border-radius:9px;padding:5px 9px;background:#163f4f;color:#cff9f4;cursor:pointer;min-height:34px','button');
+  const b=add(el,text,space+'font:inherit;line-height:1.35;font-weight:650;border:1px solid var(--border-2,#568b98);border-radius:10px;padding:6px 10px;background:#163f4f;color:#cff9f4;cursor:pointer;min-height:40px','button');
   b.type='button';b.onclick=e=>{e.stopPropagation();onClick(b)};return b;
 }
 function hash(text){
