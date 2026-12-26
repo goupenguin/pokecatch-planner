@@ -214,6 +214,7 @@ function blocArena({B,day,shb,used=0,left=1,world=false,samples=8}){
     for(let i=0;i<team.length;i++)if(!templates.has(team[i]))(fresh??=[]).push(team[i]);
     if(fresh)for(const [m,t] of B.templates403(day.boss,fresh,shb)){templates.set(m,t);ids.set(m,ids.size)}
   };
+  const dayObj575={day:day.day,boss:day.boss,taste:day.taste,attempt:1};
   function evaluate(team,n=world?samples:left){
     if(!team?.length||!B.legal(team)||n<1)return null;
     prepare(team);
@@ -223,11 +224,13 @@ function blocArena({B,day,shb,used=0,left=1,world=false,samples=8}){
       if(tid===undefined)return null;
       id+=(i?',':'')+tid;
     }
-    if(memo.has(id))return memo.get(id);
+    const hit=memo.get(id);
+    if(hit)return hit;
     const values=new Array(n);
     let gSum=0,rbSum=0,sSum=0,stSum=0;
     for(let j=0;j<n;j++){
-      const r=B.plan(team,{...day,attempt:j+used+1},shb,world?Math.imul(j+113,29461771)>>>0:undefined,templates,true);
+      dayObj575.attempt=j+used+1;
+      const r=B.plan(team,dayObj575,shb,world?Math.imul(j+113,29461771)>>>0:undefined,templates,true,true);
       if(!r)return null;
       const progress=Math.min(cap,r.step+1-r.pct);
       values[j]={step:r.step,progress,got:r.got,rb:r.rb,dmg:r.dmg};

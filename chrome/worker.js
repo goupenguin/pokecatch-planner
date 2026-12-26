@@ -84,22 +84,27 @@ onmessage=async e=>{const m=e.data;if(!m)return;
         result=PCC.league89({...s,mons:s.mons.filter(x=>!blocked.has(String(x.u)))},gyms,m.tier,m.region,offers);
       }else if(m.kind==='boss'){
         PCC.setTiers(s);
-        if(m.normal&&!PCC.setBattleMode(bid,0,false))throw Error('难度未确认');
+        const mode575=m.mode575&&Number.isInteger(m.mode575.tier)?m.mode575:null;
+        if(m.normal){if(!PCC.setBattleMode(bid,0,false))throw Error('难度未确认')}
+        else if(mode575)PCC.setBattleMode(bid,mode575.tier,!!mode575.chroma);
         const rule=m.rule,sh=PCC.shinyCtx(s);
         const rows=new Map(own.concat(offers).map(x=>[String(x.u),x]));
         const current=m.current.map(u=>rows.get(String(u)));
         const ready=current.length===6&&current.every(Boolean)&&PCC.teamLegal(current,rule);
         let base=m.team||[];
         if(base.length!==6||base.some(u=>!rows.has(String(u))||rows.get(String(u)).borrowed)){
-          const job560={k:'boss',bid,size:6,rule,...(rule?.elite?{elite:1}:{}),noUps:1};
+          const job560={k:'boss',bid,size:6,rule,...(rule?.elite?{elite:1}:{}),...(mode575?{mode575}:{}),noUps:1};
           const unified560=PCJ.run(job560,PCC.availableBoss496(s,own,bid),m.ver||'unified560');
           PCC.setTiers(s);
-          if(m.normal&&!PCC.setBattleMode(bid,0,false))throw Error('难度未确认');
+          if(m.normal){if(!PCC.setBattleMode(bid,0,false))throw Error('难度未确认')}
+          else if(mode575)PCC.setBattleMode(bid,mode575.tier,!!mode575.chroma);
           base=unified560?.team?.length===6&&unified560.team.every(u=>rows.has(String(u))&&!rows.get(String(u)).borrowed)?
             unified560.team:PCC.bossPlan(bid,own,sh,6,rule)?.team?.map(x=>x.u)||[];
         }
         result=PCC.friends472(bid,own,offers,sh,rule,base);
         if(!result?.team||result.team.length!==6)throw Error('可上场成员不足');
+        const zi575=PCC.zoneInfo(bid);
+        if(zi575)result.mode575={tier:zi575.tier||0,chroma:!!zi575.chroma};
         const baseTeam560=base.length===6&&base.every(u=>rows.has(String(u)))?base.map(u=>rows.get(String(u))):null;
         const baseReplay560=baseTeam560?PCC.raidReplay91(bid,baseTeam560,sh):null;
         if(baseReplay560){
@@ -154,7 +159,8 @@ onmessage=async e=>{const m=e.data;if(!m)return;
       await ensure(m.base,false,true);
       const s=m.snap,sh=PCC.shinyCtx(s),by=new Map(PCC.raidPool417(s).map(x=>[String(x.u),x]));
       PCC.setTiers(s);
-      if(m.normal&&!PCC.setBattleMode(+m.bid,0,false))throw Error('无法核对普通战斗');
+      if(m.normal){if(!PCC.setBattleMode(+m.bid,0,false))throw Error('无法核对普通战斗')}
+      else if(m.mode575&&Number.isInteger(m.mode575.tier))PCC.setBattleMode(+m.bid,m.mode575.tier,!!m.mode575.chroma);
       const evaluate=ids=>{
         const team=ids.map(u=>by.get(String(u)));
         if(ids.length!==6||new Set(team).size!==6||team.some(x=>!x||x.w&&x.w!=='box'))throw Error('队伍已变化');

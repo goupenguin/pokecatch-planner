@@ -15,10 +15,32 @@ const EV_SB=new Set([386,479,487,492,493,641,642,645,646,648,649,720]);
 const EV_MEGA=new Set([70031,70061,70062,70091,70151,70181,70651,70801,70941,71151,71271,71301,71421,71501,71502,71811,72081,72121,72141,72291,72481,72541,72571,72601,72821,73021,73031,73061,73081,73101,73191,73231,73341,73541,73591,73621,73731,73761,73801,73811,73821,73831,73841,74281,74451,74481,74601,74751,75311,77191]);
 const evSingle=id=>{const b=id>=1000?Math.floor(id/100):id;return EV_SB.has(b)?b:0};
 const evKey=m=>EV_MEGA.has(m.i)?'mega':(evSingle(m.i)?'single:'+evSingle(m.i):(m.s?'shiny:':'mon:')+m.i);
-const EV_APART=[[643,[64602]],[644,[64601]]];
-const evApart=(a,b)=>EV_MEGA.has(a)&&Math.floor((a-70000)/10)===b||EV_MEGA.has(b)&&Math.floor((b-70000)/10)===a||EV_APART.some(([x,ys])=>(a===x&&ys.includes(b))||(b===x&&ys.includes(a)));
-const evLegal=team=>{const ks=new Set();for(let i=0;i<team.length;i++){const k=evKey(team[i]);if(ks.has(k))return false;ks.add(k);for(let j=0;j<i;j++)if(evApart(team[i].i,team[j].i))return false}return true};
-F.legal=team=>team.length<=R.TEAM&&new Set(team.filter(m=>m.u!=null).map(m=>String(m.u))).size===team.filter(m=>m.u!=null).length&&evLegal(team);
+const evKeyNum575=m=>{const id=m.i;if(EV_MEGA.has(id))return -1;const b=id>=1000?(id/100)|0:id;if(EV_SB.has(b))return -10-b;return (id<<1)|(m.s?1:0)};
+const EV_KBUF575=new Int32Array(12);
+const evLegal=team=>{
+  const n=team.length;
+  const ks=n<=12?EV_KBUF575:new Int32Array(n);
+  for(let i=0;i<n;i++){
+    const m=team[i],k=evKeyNum575(m);
+    for(let j=0;j<i;j++)if(ks[j]===k)return false;
+    ks[i]=k;
+    const id=m.i;
+    if(k===-1){const base=((id-70000)/10)|0;for(let j=0;j<n;j++)if(team[j].i===base)return false}
+    else if(id===643){for(let j=0;j<n;j++)if(team[j].i===64602)return false}
+    else if(id===644){for(let j=0;j<n;j++)if(team[j].i===64601)return false}
+  }
+  return true;
+};
+F.legal=team=>{
+  const n=team.length;
+  if(n>R.TEAM)return false;
+  for(let i=0;i<n;i++){
+    const u=team[i].u;if(u==null)continue;
+    const su=String(u);
+    for(let j=i+1;j<n;j++){const uj=team[j].u;if(uj!=null&&String(uj)===su)return false}
+  }
+  return evLegal(team);
+};
 F.own453=m=>!!m&&!m.link89&&!String(m.u).startsWith('f:');
 F.available141=m=>(!m.w||m.w==='box'||m.w==='team')&&F.own453(m);
 // Holdouts never enter a return-from-underground comparison either.
@@ -41,8 +63,30 @@ F.DEEP314=32;
 // Do not extrapolate a previous type's calibration to today's run.
 F.CAL=1;
 F.today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
-const best176=new Map();
-F.set=(bloc,moves,species,evo)=>{best176.clear();X=bloc;MD=moves;SP=species&&species.sp||species||{};EV=evo||{from:{}};POOL={};CACHE=new WeakMap();FOES.clear();enemyCache.clear()};
+const best176=new Map(),movesCache575=new Map();
+let tcMat575=null,spT1_575=null,spT2_575=null,typeIdx575=null;
+const gapPow575=new Float64Array(201);
+for(let d=-100;d<=100;d++)gapPow575[100+d]=Math.pow(R.GAP,d);
+F.set=(bloc,moves,species,evo)=>{
+  best176.clear();movesCache575.clear();X=bloc;MD=moves;SP=species&&species.sp||species||{};EV=evo||{from:{}};POOL={};CACHE=new WeakMap();FOES.clear();enemyCache.clear();
+  typeIdx575=Object.create(null);
+  F.TYPES.forEach((t,i)=>{typeIdx575[t]=i});
+  tcMat575=new Float64Array(18*18).fill(1);
+  if(X?.tc){
+    for(let i=0;i<18;i++){
+      const row=X.tc[F.TYPES[i]];if(!row)continue;
+      for(let j=0;j<18;j++){const v=row[F.TYPES[j]];if(v!==undefined)tcMat575[i*18+j]=v}
+    }
+  }
+  spT1_575=Object.create(null);spT2_575=Object.create(null);
+  if(X?.sp){
+    for(const k in X.sp){
+      const tys=X.sp[k][1];
+      spT1_575[k]=typeIdx575[tys[0]]??-1;
+      spT2_575[k]=tys.length>1?(typeIdx575[tys[1]]??-1):-1;
+    }
+  }
+};
 F.ready=()=>!!(X&&MD);
 const fnv=s=>{let h=2166136261;for(const c of String(s))h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0};
 const rng=seed=>{let r=seed%2147483647||1;return()=>(r=r*16807%2147483647)/2147483647};
@@ -73,20 +117,59 @@ const tmult=(ta,k)=>{if(!ta||k==='hp')return 1;const u=Math.min(Math.max(+(ta.up
 F.tasteMult=tmult;
 function stats(id,lv,mult,taste){const b=X.sp[id][0],o={};SK.forEach((k,i)=>{o[k]=k==='hp'?Math.floor((Math.floor(2*b[0]*lv/100)+lv+10)*mult):Math.floor((Math.floor(2*b[i]*lv/100)+5)*mult*tmult(taste,k))});
   o.max=Math.floor(o.hp*Math.min(R.HPMAX,1+R.HPSC*lv/100)*R.HPB);return o}
-function moves(id,lv,ban){const row=MD.learn[id]||[];const bs=new Set(ban||[]);const out=[];for(let j=0;j<row.length;j+=2){if(row[j]>lv)continue;const mv=MD.mv[row[j+1]];if(!mv||mv[5]||!(mv[3]>0)||bs.has(mv[0]))continue;out.push(mv)}
-  if(!out.length&&bs.size)return moves(id,lv,null);return out}
+const CRIT_FACTOR575=1+R.CRIT*(R.CRITX-1);
+function moves(id,lv,ban){
+  const hasBan=!!(ban&&ban.length);
+  if(!hasBan){
+    const ck=id*128+lv;
+    const hit=movesCache575.get(ck);
+    if(hit)return hit;
+    const row=MD.learn[id]||[],out=[],tys=X.sp[id]?.[1]||[];
+    for(let j=0;j<row.length;j+=2){
+      if(row[j]>lv)continue;
+      const mv=MD.mv[row[j+1]];if(!mv||mv[5]||!(mv[3]>0))continue;
+      out.push({ti:typeIdx575[mv[1]]??-1,phys:mv[2]==='phys',pow:mv[3],stab:tys.includes(mv[1])?1.5:1,acc:Math.min(1,(mv[4]||100)/100),raw:mv});
+    }
+    if(movesCache575.size>8192)movesCache575.clear();
+    movesCache575.set(ck,out);return out;
+  }
+  const row=MD.learn[id]||[],bs=new Set(ban),out=[],tys=X.sp[id]?.[1]||[];
+  for(let j=0;j<row.length;j+=2){
+    if(row[j]>lv)continue;
+    const mv=MD.mv[row[j+1]];if(!mv||mv[5]||!(mv[3]>0)||bs.has(mv[0]))continue;
+    out.push({ti:typeIdx575[mv[1]]??-1,phys:mv[2]==='phys',pow:mv[3],stab:tys.includes(mv[1])?1.5:1,acc:Math.min(1,(mv[4]||100)/100),raw:mv});
+  }
+  if(!out.length)return moves(id,lv,null);
+  return out;
+}
 // 一次出手的期望伤害（含命中、会心、乱数平均）：挑对这只对手最痛的招（游戏每次出招按真实能力挑伤害最高的）
-function hit(a,d,mvs,mul){let best=0;const ta=X.sp[a.id][1],td=X.sp[d.id][1],gap=Math.pow(R.GAP,a.lv-d.lv);
-  for(const mv of mvs){const e=eff(mv[1],td);if(!e)continue;const phys=mv[2]==='phys';const A=phys?a.st.atk:a.st.spa,D=phys?d.st.def:d.st.spd;
-    const base=((2*a.lv/5+2)*mv[3]*A/D/50+2)*(ta.includes(mv[1])?1.5:1)*e*gap;
-    const v=Math.max(1,base*.925)*(1+R.CRIT*(R.CRITX-1))*Math.min(1,(mv[4]||100)/100)*mul;if(v>best)best=v}
-  return best||1}
+function hit(a,d,mvs,mul){
+  let best=0;
+  const dt1=spT1_575[d.id],dt2=spT2_575[d.id];
+  const diff=a.lv-d.lv,gap=diff>=-100&&diff<=100?gapPow575[100+diff]:Math.pow(R.GAP,diff);
+  const c2=2*a.lv/5+2,aAtk=a.st.atk,aSpa=a.st.spa,dDef=d.st.def,dSpd=d.st.spd;
+  const scale=CRIT_FACTOR575*mul;
+  for(let i=0;i<mvs.length;i++){
+    const m=mvs[i],ti=m.ti;
+    let e=1;
+    if(ti>=0){
+      const row=ti*18;
+      if(dt1>=0)e=tcMat575[row+dt1];
+      if(dt2>=0)e*=tcMat575[row+dt2];
+    }
+    if(!e)continue;
+    const base=(c2*m.pow*(m.phys?aAtk:aSpa)/(m.phys?dDef:dSpd)/50+2)*m.stab*e*gap;
+    const v=(base*.925>1?base*.925:1)*scale*m.acc;
+    if(v>best)best=v;
+  }
+  return best||1;
+}
 let CACHE=new WeakMap();
 function foeUnit(id,floor){const lv=F.levelOf(floor),m=Math.pow(R.RANK_STAT,F.rankOf(floor))*F.multOf(floor);const st=stats(id,lv,m,null);return {id,lv,st,mvs:moves(id,lv,null)}}
 function allyUnit(m,shb){const lv=Math.min(100,m.l||1),rk=Math.min(R.RANK_MAX,Math.max(0,Math.floor(+m.r||0)));const mult=(1+(m.s?shb(m):0))*Math.pow(R.RANK_STAT,rk);
-  return {u:m.u,id:m.i,lv,st:stats(m.i,lv,mult,m.taste),mvs:moves(m.i,lv,m.b)}}
+  return {u:m.u,id:m.i,lv,st:stats(m.i,lv,mult,m.taste),mvs:moves(m.i,lv,m.b),memo575:new Map()}}
 function duelK(a,foeId,floor){
-  let memo=CACHE.get(a);if(!memo){memo=new Map();CACHE.set(a,memo)}const k=floor*1000000+Number(foeId);let v=memo.get(k);if(v)return v;
+  let memo=a.memo575;if(!memo){memo=CACHE.get(a);if(!memo){memo=new Map();CACHE.set(a,memo)}}const k=floor*1000000+Number(foeId);let v=memo.get(k);if(v)return v;
   let e=enemyCache.get(k);
   if(!e){e=foeUnit(foeId,floor);if(enemyCache.size>=4096)enemyCache.clear();enemyCache.set(k,e)}
   v={dA:hit(a,e,a.mvs,R.ALLY_K||1),dE:hit(e,a,e.mvs,R.FOE_DMG),eHp:e.st.max,aFirst:a.st.spe>e.st.spe?1:a.st.spe<e.st.spe?0:.5};memo.set(k,v);return v}
@@ -98,68 +181,154 @@ F.DOUBLE=0.3;
 // choice depends on which equal hitter comes first, not on the other slots.
 // In one search, each floor and opponent slot names exactly one foe.
 // Do not keep a second table for general-purpose runs or forecasts.
+const CF_HP575=new Float64Array(8);
 function duel176(a,id,f,index){
   if(!a.table176||index==null)return duelK(a,id,f);
   const key=f*R.SIZE+index;
-  return a.table176[key]??=duelK(a,id,f);
+  let v=a.table176[key];
+  if(v===undefined){
+    v=duelK(a,id,f);a.table176[key]=v;
+    if(a.dA575&&key<a.dA575.length){a.dA575[key]=v.dA;a.dE575[key]=v.dE;a.eHp575[key]=v.eHp;a.aF575[key]=v.aFirst}
+  }
+  return v;
 }
 function pickBest(units,hp,foeId,floor,skip=-1,proof=null,index){
   let bi=-1,bd=-1,ties=0;
-  for(let i=0;i<units.length;i++){
+  const nU=units.length,key=index!=null?floor*R.SIZE+index:-1;
+  for(let i=0;i<nU;i++){
     if(i===skip||hp[i]<=0)continue;
-    const v=duel176(units[i],foeId,floor,index).dA;
+    const u=units[i];
+    let v;
+    if(key>=0&&u.dA575&&key<u.dA575.length){
+      v=u.dA575[key];
+      if(v<0)v=duel176(u,foeId,floor,index).dA;
+    }else v=duel176(u,foeId,floor,index).dA;
     if(v>bd){bd=v;bi=i;ties=0}
-    else if(proof&&v===bd)ties|=1<<units[i].index;
+    else if(proof&&v===bd)ties|=1<<u.index;
   }
   if(ties)proof[units[bi].index]|=ties;
   return bi;
 }
 // 0.4.22-acc2：TT 统计模拟回合数，SS 统计源码 Adventure.Gs() 步数（糖果层 1 步；训练家层 battleStart+floorClear 2 步 + 每次单方出手 1 步 + 每次补位换人 1 步），只给耗时估算用，不影响层数结果。
 let TT=0,SS=0;
-function duel1(units,hp,id,f,slot,proof,index){let eh=null,firstAlly=true;while(true){const i=slot&&hp[slot.i]>0?slot.i:pickBest(units,hp,id,f,-1,proof,index);if(slot)slot.i=i;if(i<0)return false;if(!firstAlly)SS++;firstAlly=false;const d=duel176(units[i],id,f,index);if(eh==null)eh=d.eHp;
-  const nA=Math.ceil(eh/d.dA),nE=Math.ceil(hp[i]/d.dE);const first=d.aFirst>=.5;const win=first?nA<=nE:nA<nE;
-  if(win){TT+=nA;SS+=first?(2*nA-1):(2*nA);hp[i]-=(first?nA-1:nA)*d.dE;if(hp[i]<1)hp[i]=0.5;return true}TT+=nE;SS+=first?(2*nE):(2*nE-1);const done=first?nE:nE-1;eh-=done*d.dA;hp[i]=0}}
+function duel1(units,hp,id,f,slot,proof,index){
+  let eh=-1,firstAlly=true;
+  const key=index!=null?f*R.SIZE+index:-1;
+  while(true){
+    const i=slot&&slot.i>=0&&hp[slot.i]>0?slot.i:pickBest(units,hp,id,f,-1,proof,index);
+    if(slot)slot.i=i;
+    if(i<0)return false;
+    if(!firstAlly)SS++;
+    firstAlly=false;
+    const u=units[i];
+    let dA,dE,eHp,aFirst;
+    if(key>=0&&u.dA575&&key<u.dA575.length&&u.dA575[key]>=0){
+      dA=u.dA575[key];dE=u.dE575[key];eHp=u.eHp575[key];aFirst=u.aF575[key];
+    }else{
+      const d=duel176(u,id,f,index);dA=d.dA;dE=d.dE;eHp=d.eHp;aFirst=d.aFirst;
+    }
+    if(eh<0)eh=eHp;
+    const nA=Math.ceil(eh/dA),nE=Math.ceil(hp[i]/dE);
+    const first=aFirst>=.5;
+    if(first?nA<=nE:nA<nE){
+      TT+=nA;SS+=first?(2*nA-1):(2*nA);
+      const nh=hp[i]-(first?nA-1:nA)*dE;
+      hp[i]=nh<1?0.5:nh;
+      return true;
+    }
+    TT+=nE;SS+=first?(2*nE):(2*nE-1);
+    eh-=(first?nE:nE-1)*dA;
+    hp[i]=0;
+  }
+}
 function duel2(units,hp,idA,idB,f,proof,index){// 2v2：两名不同存活我方并行各打一只，先手击倒免反伤，倒下再补人
-  const foes=[{id:idA,eh:null},{id:idB,eh:null}];
-  while(foes.some(x=>x.eh===null||x.eh>0)){let alive=false;for(let i=0;i<units.length;i++)if(hp[i]>0){alive=true;break}if(!alive)return false;
-    TT++;let koAlly=false;let used=-1;
-    for(const fo of foes){if(fo.eh!=null&&fo.eh<=0)continue;const bi=pickBest(units,hp,fo.id,f,used,proof,fo===foes[0]?index:index+1);
-      // A sole survivor cannot take two actions in one turn.
+  let ehA=-1,ehB=-1,needA=true,needB=true;
+  const nU=units.length,keyA=index!=null?f*R.SIZE+index:-1,keyB=keyA>=0?keyA+1:-1;
+  let biA=-1,biB=-1,prevNeedA=true,hadKo=true;
+  while(needA||needB){
+    let alive=false;for(let i=0;i<nU;i++)if(hp[i]>0){alive=true;break}
+    if(!alive)return false;
+    TT++;let koAlly=false,used=-1;
+    if(needA){
+      const bi=(!hadKo&&biA>=0&&hp[biA]>0)?biA:(biA=pickBest(units,hp,idA,f,used,proof,index));
       if(bi<0){
-        if(!hp.some(v=>v>0))return false;
-        const target=hp.findIndex(v=>v>0),hit=duelK(units[target],fo.id,f);
-        hp[target]=Math.max(0,hp[target]-hit.dE);SS++;continue;
+        let target=-1;for(let i=0;i<nU;i++)if(hp[i]>0){target=i;break}
+        if(target<0)return false;
+        const h=duelK(units[target],idA,f);hp[target]=hp[target]>h.dE?hp[target]-h.dE:0;SS++;
+      }else{
+        used=bi;const u=units[bi];
+        let dA,dE,eHp,aFirst;
+        if(keyA>=0&&u.dA575&&keyA<u.dA575.length&&u.dA575[keyA]>=0){dA=u.dA575[keyA];dE=u.dE575[keyA];eHp=u.eHp575[keyA];aFirst=u.aF575[keyA]}
+        else{const d=duel176(u,idA,f,index);dA=d.dA;dE=d.dE;eHp=d.eHp;aFirst=d.aFirst}
+        if(ehA<0)ehA=eHp;
+        if(aFirst>=.5){ehA-=dA;if(ehA<=0){needA=false;SS++}else{SS+=2;hp[bi]-=dE;if(hp[bi]<1){hp[bi]=0;koAlly=true}}}
+        else{hp[bi]-=dE;if(hp[bi]<1){hp[bi]=0;koAlly=true;SS++}else{ehA-=dA;if(ehA<=0)needA=false;SS+=2}}
       }
-      used=bi;
-      const d=duel176(units[bi],fo.id,f,fo===foes[0]?index:index+1);if(fo.eh==null)fo.eh=d.eHp;
-      if(d.aFirst>=.5){fo.eh-=d.dA;if(fo.eh<=0){SS++;continue}SS+=2;hp[bi]-=d.dE;if(hp[bi]<1){hp[bi]=0;koAlly=true}}
-      else{hp[bi]-=d.dE;if(hp[bi]<1){hp[bi]=0;koAlly=true;SS++;continue}fo.eh-=d.dA;SS+=2}}
-    if(koAlly&&foes.some(x=>x.eh>0))SS++}
-  return true}
+    }
+    if(needB){
+      const bi=(!hadKo&&prevNeedA===needA&&biB>=0&&biB!==used&&hp[biB]>0)?biB:(biB=pickBest(units,hp,idB,f,used,proof,index+1));
+      if(bi<0){
+        let target=-1;for(let i=0;i<nU;i++)if(hp[i]>0){target=i;break}
+        if(target<0)return false;
+        const h=duelK(units[target],idB,f);hp[target]=hp[target]>h.dE?hp[target]-h.dE:0;SS++;
+      }else{
+        used=bi;const u=units[bi];
+        let dA,dE,eHp,aFirst;
+        if(keyB>=0&&u.dA575&&keyB<u.dA575.length&&u.dA575[keyB]>=0){dA=u.dA575[keyB];dE=u.dE575[keyB];eHp=u.eHp575[keyB];aFirst=u.aF575[keyB]}
+        else{const d=duel176(u,idB,f,index+1);dA=d.dA;dE=d.dE;eHp=d.eHp;aFirst=d.aFirst}
+        if(ehB<0)ehB=eHp;
+        if(aFirst>=.5){ehB-=dA;if(ehB<=0){needB=false;SS++}else{SS+=2;hp[bi]-=dE;if(hp[bi]<1){hp[bi]=0;koAlly=true}}}
+        else{hp[bi]-=dE;if(hp[bi]<1){hp[bi]=0;koAlly=true;SS++}else{ehB-=dA;if(ehB<=0)needB=false;SS+=2}}
+      }
+    }
+    prevNeedA=needA;hadKo=koAlly;
+    if(koAlly&&(needA||needB))SS++;
+  }
+  return true;
+}
 // o.trace：传入数组时逐层记录 {f,turns,steps,camp}（糖果层 turns=0,steps=1）；o.through：输了也不停（全队回满后重打这只），
 // 只用于「打到指定层要多少步/回合」的耗时估算，正常预测层数不要开。
-F.run=(units,day,type,o={})=>{const maxDex=o.maxDex||721,cap=o.cap||300;const hp=units.map(u=>u.st.max);let cleared=(o.safeStart||1)-1;
+F.run=(units,day,type,o={})=>{const maxDex=o.maxDex||721,cap=o.cap||300,nU=units.length;
+  const hp=nU<=8&&!o.trace&&!o.through?CF_HP575:new Float64Array(nU);
+  for(let j=0;j<nU;j++)hp[j]=units[j].st.max;
+  let cleared=(o.safeStart||1)-1;
   const dbl=o.double==null?F.DOUBLE:o.double;const tr=Array.isArray(o.trace)?o.trace:null,thr=!!o.through;
-  const heal=()=>{for(let j=0;j<units.length;j++)hp[j]=units[j].st.max};
-  // through 模式最多回满重打 3 次，防止「满血也打不动」时死循环
-  let slot;const one=(id,index)=>{for(let k=0;!duel1(units,hp,id,f0,slot,o.proof,index);k++){if(!thr)return false;heal();if(k>=2)return true}return true};
-  const two=(a,b,index)=>{for(let k=0;!duel2(units,hp,a,b,f0,o.proof,index);k++){if(!thr)return false;heal();if(k>=2)return true}return true};
-  let f0=0;
-  for(let f=o.safeStart||1;f<=cap;f++){f0=f;if(f%R.STEP===0){cleared=f;heal();SS++;if(tr)tr.push({f,turns:0,steps:1,camp:1});continue}
-    slot=o.sticky?{i:hp.findIndex(v=>v>0)}:null;const foes=o.waves?(o.waves[f]??=floorFoes(day,f,type,maxDex)):floorFoes(day,f,type,maxDex);const t0=TT,s0=SS;SS+=2;// battleStart(1) + 过层结算(1)
-    // 期望混合：以 dbl 概率整层按双打对处理（两两一组），否则逐只 1v1
-    const useDbl=dbl>0&&foes.length>=2;let ok=true;
-    if(o.proof&&slot&&slot.i>=0&&(!useDbl||(foes.doubleRoll+(o.shift||0))%1>=dbl)){
-      for(let j=slot.i+1;j<hp.length;j++)if(hp[j]>0)o.proof[units[slot.i].index]|=1<<units[j].index;
+  const sticky=!!o.sticky,shift=o.shift||0,proof=o.proof||null,waves=o.waves||null;
+  const slotObj=sticky?{i:0}:null;
+  const heal=()=>{for(let j=0;j<nU;j++)hp[j]=units[j].st.max};
+  for(let f=o.safeStart||1;f<=cap;f++){
+    if(f%R.STEP===0){cleared=f;for(let j=0;j<nU;j++)hp[j]=units[j].st.max;SS++;if(tr)tr.push({f,turns:0,steps:1,camp:1});continue}
+    let slot=null;
+    if(sticky){let fi=-1;for(let j=0;j<nU;j++)if(hp[j]>0){fi=j;break}slotObj.i=fi;slot=slotObj}
+    const foes=waves?(waves[f]??=floorFoes(day,f,type,maxDex)):floorFoes(day,f,type,maxDex);
+    const t0=TT,s0=SS;SS+=2;
+    const fLen=foes.length,useDbl=dbl>0&&fLen>=2;let ok=true;
+    if(proof&&slot&&slot.i>=0&&(!useDbl||(foes.doubleRoll+shift)%1>=dbl)){
+      for(let j=slot.i+1;j<nU;j++)if(hp[j]>0)proof[units[slot.i].index]|=1<<units[j].index;
     }
-    if(useDbl){// 为保持确定性：用 floor 种子决定本层模式
-      const r=(foes.doubleRoll+(o.shift||0))%1;const mode=r<dbl?'dbl':'1v1';
-      if(mode==='dbl'){for(let k=0;k<foes.length&&ok;k+=2){if(k>0)SS++;const a=foes[k],b=foes[k+1];ok=b!=null?two(a,b,k):one(a,k)}}
-      else{for(let k=0;k<foes.length;k++){if(k>0)SS++;if(!(ok=one(foes[k],k)))break}}
-    }else{for(let k=0;k<foes.length;k++){if(k>0)SS++;if(!(ok=one(foes[k],k)))break}}
+    if(useDbl&&((foes.doubleRoll+shift)%1)<dbl){
+      for(let k=0;k<fLen&&ok;k+=2){
+        if(k>0)SS++;
+        const a=foes[k],b=foes[k+1];
+        if(b!=null){
+          if(!thr)ok=duel2(units,hp,a,b,f,proof,k);
+          else{ok=true;for(let r=0;!duel2(units,hp,a,b,f,proof,k);r++){heal();if(r>=2)break}}
+        }else{
+          if(!thr)ok=duel1(units,hp,a,f,slot,proof,k);
+          else{ok=true;for(let r=0;!duel1(units,hp,a,f,slot,proof,k);r++){heal();if(r>=2)break}}
+        }
+      }
+    }else{
+      for(let k=0;k<fLen;k++){
+        if(k>0)SS++;
+        if(!thr){if(!duel1(units,hp,foes[k],f,slot,proof,k)){ok=false;break}}
+        else{for(let r=0;!duel1(units,hp,foes[k],f,slot,proof,k);r++){heal();if(r>=2)break}}
+      }
+    }
     if(tr)tr.push({f,turns:TT-t0,steps:SS-s0,camp:0});
     if(!ok)return cleared;
-    cleared=f}
+    cleared=f;
+  }
   return cleared};
 F.DAYS=n=>{const o=[];const t0=Date.UTC(2026,10,1);for(let i=0;i<n;i++)o.push(new Date(t0+i*86400000*7+i*86400000).toISOString().slice(0,10));return o};
 F.evalTeam=(team,type,shb,o={})=>{const us=team.map(m=>allyUnit(m,shb));const days=o.days||F.DAYS(o.nDays||6);const fl=days.map((d,i)=>F.run(us,d,type,{...o,shift:o.today?i/days.length:0,sticky:o.today&&i%2===0})).sort((a,b)=>a-b);
@@ -208,7 +377,15 @@ function search176(mons,type,shb,o){if(!F.ready())return null;const maxDex=o.max
   const cand=[];for(const x of sc){if(seen.has(x.m.u))continue;seen.add(x.m.u);cand.push(x);if(cand.length>=(o.cand||24))break}
   if(!cand.length)return null;
   const targets=F.pool(type,maxDex);
-  const counters=(a,id)=>a.mvs.some(m=>eff(m[1],X.sp[id][1])>1);
+  const counters=(a,id)=>{
+    const dt1=spT1_575[id],dt2=spT2_575[id];
+    for(let i=0;i<a.mvs.length;i++){
+      const ti=a.mvs[i].ti;if(ti<0)continue;
+      const row=ti*18;let e=dt1>=0?tcMat575[row+dt1]:1;if(dt2>=0)e*=tcMat575[row+dt2];
+      if(e>1)return true;
+    }
+    return false;
+  };
   // Keep a specialist against each dual type even if its overall solo rank is low.
   const groups=new Map();
   for(const id of targets)groups.set(X.sp[id][1].slice().sort().join('/'),id);
@@ -221,12 +398,26 @@ function search176(mons,type,shb,o){if(!F.ready())return null;const maxDex=o.max
     }
     if(best&&!cand.includes(best))cand.push(best);
   }
-  if(o.today)for(const x of sc)x.a.table176=[];
-  for(const x of cand)x.cover=targets.map(id=>counters(x.a,id));
-    return {sc,cand,targets,counters,safe:new WeakMap(),waves:[]};
+  const nWords=(targets.length+31)>>5;
+  const ensureTab575=x=>{
+    if(o.today&&!x.a.dA575){
+      x.a.table176=[];
+      x.a.dA575=new Float64Array(1206).fill(-1);
+      x.a.dE575=new Float64Array(1206);
+      x.a.eHp575=new Float64Array(1206);
+      x.a.aF575=new Float64Array(1206);
+    }
+    if(!x.coverBits){
+      const bits=new Uint32Array(nWords);
+      for(let i=0;i<targets.length;i++)if(counters(x.a,targets[i]))bits[i>>5]|=1<<(i&31);
+      x.coverBits=bits;
+    }
+  };
+  for(const x of cand)ensureTab575(x);
+    return {sc,cand,targets,counters,safe:new WeakMap(),waves:[],ensureTab575,nWords};
   })();
   if(!prepared)return null;
-  const {sc,cand,targets,counters,safe}=prepared;
+  const {sc,cand,targets,counters,safe,ensureTab575,nWords}=prepared;
   const scores=new Map();
   const waves=o.today?prepared.waves:null;
   let certificate=null,skipped=0;
@@ -234,31 +425,51 @@ function search176(mons,type,shb,o){if(!F.ready())return null;const maxDex=o.max
   // one-shots every foe in this model. Never skip traces, timing or live HP.
 
   const safeStart=a=>F.safeStart311(a,safe,waves,o.today,type,maxDex);
+  const opt575={maxDex,safeStart:1,shift:0,sticky:false,waves,proof:null};
   function scenario(us,d,i){
-    const opt={maxDex,safeStart:o.today&&!o.exhaustive?Math.min(...us.map(safeStart)):1,shift:o.today?i/days.length:0,sticky:o.today&&i%2===0,waves};
-    if(!certificate)return F.run(us,d,type,opt);
+    let ss=1;
+    if(o.today&&!o.exhaustive){
+      ss=1000;
+      for(let k=0;k<us.length;k++){const s=safeStart(us[k]);if(s<ss)ss=s}
+    }
+    opt575.safeStart=ss;opt575.shift=o.today?i/days.length:0;opt575.sticky=!!(o.today&&i%2===0);opt575.proof=null;
+    if(!certificate)return F.run(us,d,type,opt575);
     // A previous run is valid iff every order-dependent decision is unchanged.
     // No cross-team, cross-scenario, time-trace or persistent cache reuse.
-    for(const entry of certificate[i]){
+    const certI=certificate[i];
+    for(let ci=0;ci<certI.length;ci++){
+      const entry=certI[ci];
       let seen=0,valid=true;
-      for(const unit of us){
-        if(entry.proof[unit.index]&seen){valid=false;break}
-        seen|=1<<unit.index;
+      for(let ui=0;ui<us.length;ui++){
+        const idx=us[ui].index;
+        if(entry.proof[idx]&seen){valid=false;break}
+        seen|=1<<idx;
       }
       if(valid){skipped++;return entry.floor}
     }
     const proof=new Uint8Array(us.length);
-    const floor=F.run(us,d,type,{...opt,proof});
-    certificate[i].push({proof,floor});
+    opt575.proof=proof;
+    const floor=F.run(us,d,type,opt575);
+    certI.push({proof,floor});
     return floor;
   }
+  const pop32=v=>{v=v-((v>>>1)&0x55555555);v=(v&0x33333333)+((v>>>2)&0x33333333);return Math.imul((v+(v>>>4))&0x0f0f0f0f,0x01010101)>>>24};
   const ev=t=>{
     if(o.deadline&&Date.now()>o.deadline-350)throw Error('timeout');
-    const key=JSON.stringify(t.map(x=>x.m.u));if(scores.has(key))return scores.get(key);
-    const us=t.map(x=>x.a);
-    const fl=days.map((d,i)=>scenario(us,d,i));
-    const avg=fl.reduce((a,b)=>a+b,0)/fl.length,lo=Math.min(...fl);
-    const gaps=targets.filter((id,i)=>!t.some(x=>x.cover?.[i]??counters(x.a,id))).length;
+    let key=String(t[0].m.u);for(let i=1;i<t.length;i++)key+='|'+t[i].m.u;
+    const hitScore=scores.get(key);if(hitScore!==undefined)return hitScore;
+    const nT=t.length,us=new Array(nT);
+    for(let i=0;i<nT;i++){ensureTab575(t[i]);us[i]=t[i].a}
+    const nD=days.length,fl=new Array(nD);
+    let sum=0,lo=1e9;
+    for(let i=0;i<nD;i++){const v=scenario(us,days[i],i);fl[i]=v;sum+=v;if(v<lo)lo=v}
+    const avg=sum/nD;
+    let covered=0;
+    for(let w=0;w<nWords;w++){
+      let m=0;for(let i=0;i<nT;i++)m|=t[i].coverBits[w];
+      covered+=pop32(m);
+    }
+    const gaps=targets.length-covered;
     const score=o.baseline ? .55*lo+.45*avg-3*gaps/Math.max(1,targets.length):F.teamScore(fl,gaps,targets.length);
     scores.set(key,score);return score
   };
