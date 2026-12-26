@@ -221,7 +221,161 @@
     doubleWeakPenalty: DOUBLE_WEAK_PENALTY
   });
 
+  // Integer ranks are common. Elite over-cap scaling can give a fractional rank.
+  const rankPowers590 = Float64Array.from({length: 6}, (_, r) => 1.15 ** r);
+  function rankScale590(base, rank) {
+    return base === 1.15 && rank >= 0 && rank <= 5 && Number.isInteger(rank)
+      ? rankPowers590[rank] : base ** rank;
+  }
+
+  function chapterIndex590(chapters) {
+    const gyms = [], eggs = [];
+    chapters.forEach((chapter, i) => {
+      for (const step of chapter.steps || []) {
+        if (step.kind === 'gym' && step.badge) gyms.push([i, step.badge]);
+        for (const [key, item] of Object.entries(step.loot || {}))
+          if (item?.eggs && item.badge) eggs.push([key, item.badge]);
+      }
+    });
+    let unlocked, checked = [];
+    function ensureBadges(state) {
+      const badges = state.badges;
+      if (unlocked === state.unlocked && badges.length === checked.length) {
+        let i = 0;
+        while (i < badges.length && badges[i] === checked[i]) i++;
+        if (i === badges.length) return;
+      }
+      for (const [idx, badge] of gyms) {
+        if (idx >= (state.unlocked || 0)) break;
+        if (!badges.includes(badge)) badges.push(badge);
+      }
+      checked = badges.slice();
+      unlocked = state.unlocked;
+    }
+    return {gyms, eggs, ensureBadges};
+  }
+
+  // Chapter definitions are static in a worker. Unlocking a region and changing
+  // badges (even a same-length replacement) both affect the next gym.
+  function levelCap590(story, cfg) {
+    const original = story.levelCap;
+    const open = [];
+    let unlocked, badges, value;
+    return function levelCap(adv) {
+      const regions = story.REGIONS, list = adv?.badges;
+      if (!Array.isArray(list)) return original.call(story, adv);
+      if (badges && unlocked === adv.unlocked && open.length === regions.length && badges.length === list.length &&
+          open.max === cfg.MAX_LEVEL && open.done === cfg.LEAGUE_DONE_CAP &&
+          open.margin === cfg.LEVEL_CAP_MARGIN && open.league === cfg.LEAGUE_CAP_MARGIN) {
+        let i = 0, j = 0;
+        while (i < list.length && badges[i] === list[i]) i++;
+        while (j < open.length && open[j] === regions[j].open) j++;
+        if (i === list.length && j === open.length) return value;
+      }
+      value = original.call(story, adv);
+      badges = list.slice();
+      unlocked = adv.unlocked;
+      open.length = regions.length;
+      for (let i = 0; i < open.length; i++) open[i] = regions[i].open;
+      open.max = cfg.MAX_LEVEL;
+      open.done = cfg.LEAGUE_DONE_CAP;
+      open.margin = cfg.LEVEL_CAP_MARGIN;
+      open.league = cfg.LEAGUE_CAP_MARGIN;
+      return value;
+    };
+  }
+
+  // Per engine, never per player. Only immutable move metadata goes in this table.
+  // learnOf(m, true) returns the DEX array by identity only for unrestricted units.
+  // Read the live level, status, HP, battle multiplier and weather on each call.
+  function battleMoves590(a, stat, ratioFirst) {
+    const game = a.Game, cfg = a.CONFIG, matrix = buildEffMatrix(a.TYPE_CHART);
+    const lists = new Map();
+    function moves(m) {
+      if (m.learn || !Number.isInteger(m.level) || m.level < 0 || m.level > 100) return null;
+      const dex = game.DEX[m.id], rows = game.learnOf(m, true);
+      if (rows !== dex.learnAll) return null;
+      const code = m.id * 128 + m.level;
+      let list = lists.get(code);
+      if (list && list.rows === rows) return list;
+      list = [];
+      list.rows = rows;
+      for (let i = 0; i < rows.length; i++) {
+        const row = rows[i], key = row[1];
+        if (row[0] > m.level || cfg.MOVE_BLACKLIST.includes(key)) continue;
+        const move = a.MOVES[key], power = move ? game.movePower(key, m) : 0;
+        if (power <= 0) continue;
+        const {type, cat, name} = move;
+        const acc = game.moveAcc(key, m), stab = dex.types.includes(type) ? 1.5 : 1;
+        list.push({obj:{key,name,type,cat,power,acc}, phys:cat === 'phys', min:game.minPower(key),
+          ti:TYPE_ID[type] ?? -1, stab, accStab:acc / 100 * stab});
+      }
+      if (lists.size >= 4096) lists.clear();
+      lists.set(code, list);
+      return list;
+    }
+    // A null result here requests the original path, including struggle and custom moves.
+    function best(m, target, node) {
+      if (Array.isArray(target)) return null;
+      const list = moves(m);
+      if (!list || a.WEATHER?.current?.(node) ||
+          (!ratioFirst && (node?.weatherDamage || a.WEATHER?.nightHere?.(node)))) return null;
+      const types = game.DEX[target.id].types;
+      const d0 = TYPE_ID[types[0]] ?? -1, d1 = TYPE_ID[types[1]] ?? -1;
+      const x = game.statsOf(m), y = game.statsOf(target), level = 2 * game.lvl(m) / 5 + 2;
+      const atk = x.atk * stat(m,'atk'), spa = x.spa * stat(m,'spa');
+      const def = Math.max(1, y.def * stat(target,'def')), spd = Math.max(1, y.spd * stat(target,'spd'));
+      const ra = atk / def, rs = spa / spd;
+      let score = 0, winner = null;
+      for (let i = 0; i < list.length; i++) {
+        const v = list[i], p = level * v.obj.power;
+        // The giant engine divides after multiplying. Changing the order can break ties.
+        const hit = ratioFirst ? p * (v.phys ? ra : rs) : p * (v.phys ? atk : spa) / (v.phys ? def : spd);
+        const value = (hit / 50 + 2) * v.accStab * clampEff(effByIds(matrix, v.ti, d0, d1));
+        if (value > score) { score = value; winner = v.obj; }
+      }
+      return winner && {...winner};
+    }
+    // undefined means unsupported, null means no guaranteed KO. In replay mode
+    // keep the ordered thresholds instead of choosing against the current HP.
+    function finish(m, target, node, ally, scale, hp, thresholds) {
+      const list = moves(m);
+      if (!list) return undefined;
+      // Sort once per learnset. Stable ties keep the original learn order.
+      const order = list.priority ??= list.slice().sort((x, y) =>
+        y.obj.acc - x.obj.acc || y.obj.power - x.obj.power);
+      const types = game.DEX[target.id].types;
+      const d0 = TYPE_ID[types[0]] ?? -1, d1 = TYPE_ID[types[1]] ?? -1;
+      const x = game.statsOf(m), y = game.statsOf(target), lv = game.lvl(m), dl = game.lvl(target);
+      const level = 2 * lv / 5 + 2, gap = cfg.LEVEL_GAP === 1.06 && Number.isInteger(lv - dl)
+        ? levelGap(lv, dl) : cfg.LEVEL_GAP ** (lv - dl);
+      const atk = x.atk * stat(m,'atk'), spa = x.spa * stat(m,'spa');
+      const def = y.def * stat(target,'def'), spd = y.spd * stat(target,'spd');
+      const weather = node?.weatherDamage || a.WEATHER?.nightHere?.(node) || a.WEATHER?.current?.(node);
+      let high = -Infinity;
+      for (let i = 0; i < order.length; i++) {
+        const v = order[i], mv = v.obj;
+        const eff = clampEff(effByIds(matrix, v.ti, d0, d1));
+        if (eff === 0) continue;
+        const stab = weather ? v.stab * (a.WEATHER.damageMult(node, mv.type) ?? 1) : v.stab;
+        const base = level * v.min * (v.phys ? atk : spa) / (v.phys ? def : spd) / 50 + 2;
+        const raw = Math.max(1, Math.floor(base * stab * eff * gap * .85));
+        const min = ally ? raw : Math.max(1, Math.round(raw * scale));
+        if (thresholds) {
+          // Lower-priority moves with no additional reach cannot be selected.
+          if (min > high) { thresholds.push({mv:{...mv}, min}); high = min; }
+        } else if (min >= hp) return {att:m, mv:{...mv}};
+      }
+      return null;
+    }
+    return {best, finish};
+  }
+
   const api = Object.freeze({
+    rankScale590,
+    chapterIndex590,
+    levelCap590,
+    battleMoves590,
     VERSION: '5.5.0-core581',
     TYPES,
     TYPE_ID,
