@@ -11,12 +11,6 @@ global.self = global;
 for (const f of ['core.js', 'calc.js', 'compute.js', 'tower-engine.js', 'tower.js', 'candy-engine.js', 'giant-engine.js']) {
   require(path.join(root, 'chrome', f));
 }
-const SLIM4 = require(path.join(root, 'src/core/save-slim.js'));
-const STATS4 = require(path.join(root, 'src/core/stats-candy.js'));
-const CACHE4 = require(path.join(root, 'src/core/result-cache.js'));
-const CASINO4 = require(path.join(root, 'src/core/casino-slot-planner.js'));
-const RAID4 = require(path.join(root, 'src/core/solvers/raid-boss.js'));
-const ENG4 = require(path.join(root, 'src/engine/engine-core.js'));
 
 const D = Object.fromEntries(
   ['species', 'moves', 'bloc', 'wbstats', 'evo', 'boss', 'xp', 'live', 'ug', 'wild', 'wx', 'taste', 'meta', 'story', 'route', 'rewards']
@@ -97,10 +91,8 @@ if (fs.existsSync(officialPath)) {
   }
 
   if (APP) {
-    const e4 = ENG4.getSharedEngine();
     for (const id of Object.keys(APP.Game.DEX)) {
       assert.equal(JSON.stringify(eng.Game.DEX[id].stats), JSON.stringify(APP.Game.DEX[id].stats), 'stats ' + id);
-      assert.equal(JSON.stringify(e4.Game.DEX[id].stats), JSON.stringify(APP.Game.DEX[id].stats), 'e4 stats ' + id);
     }
   }
   console.log('PASS 1/8 v0633 species, signature powers, Darkrai dark-void & De learnsets');
@@ -129,12 +121,6 @@ if (fs.existsSync(officialPath)) {
   PCC.setBattleMode(72001, 1, false);
   const hoopaE = PCC.bossWin(72001, snap.mons, sh, 64, { trialSeed: 55902 });
   assert.ok(hoopaN.trial.hp > hoopaE.trial.hp * 2.5, '72001 normal HP (20.17x aura) >> elite I HP (6x)');
-
-  // v4 raid-boss solver also carries 720 & 72001 & 73831 wd
-  const spec73831 = RAID4.buildBossSpec(73831, 'zone', snap.mons, D, { tier: 1 });
-  assert.deepEqual(spec73831.wx, { fire: 1.1, water: 0.5 });
-  const spec720 = RAID4.buildBossSpec(720, 'zone', snap.mons, D, { tier: 0 });
-  assert.ok(spec720.hpMult > 19);
   console.log('PASS 2/8 v0633 LegendZones 717-72001 & MegaRaid weatherDamage');
 }
 
@@ -227,17 +213,6 @@ if (fs.existsSync(officialPath)) {
   const raidLow = PCC.bossWin(130, [snap.mons[0], snap.mons[1], { u: 'f:a:1', i: 135, l: 85, r: 2, s: 1, sb: 0, statMult: 1.15, borrowed: true }], sh, 256, { daily472: true, trialSeed: 77 });
   const raidHigh = PCC.bossWin(130, [snap.mons[0], snap.mons[1], { u: 'f:a:1', i: 135, l: 85, r: 2, s: 1, sb: 20, statMult: 1.15, borrowed: true }], sh, 256, { daily472: true, trialSeed: 77 });
   assert.ok(raidHigh.dealt > raidLow.dealt, 'Daily raid guest with sb=20 deals more damage than sb=0');
-
-  // v4 save-slim, stats-candy & result-cache also preserve & hash sb
-  const slim4 = SLIM4.slimSave(raw);
-  assert.equal(slim4.borrowedMons[0].sb, 18);
-  const sh4 = STATS4.createShinyBonusContext(slim4, D.species);
-  assert.equal(sh4.bonus(slim4.borrowedMons[0]), 0.18);
-  const h18 = CACHE4.domainFingerprint('raid', slim4, { bid: 130 });
-  const slim4Zero = structuredClone(slim4);
-  slim4Zero.borrowedMons[0].sb = 2;
-  const h02 = CACHE4.domainFingerprint('raid', slim4Zero, { bid: 130 });
-  assert.notEqual(h18, h02);
   console.log('PASS 4/8 v0633 borrowed shiny sb retention across UG, Raids & League');
 }
 
@@ -273,7 +248,7 @@ if (fs.existsSync(officialPath)) {
 // 6. rowap-berry (雾莲果) 2h Chapter Mega Raid & weather
 {
   const H = 3600000;
-  assert.equal(CASINO4.CS_ITEM_ZH['rowap-berry'], '雾莲果');
+  assert.ok(fs.readFileSync(path.join(root, 'chrome/core.js'), 'utf8').includes("'rowap-berry':'雾莲果'"), 'chrome item ZH name for rowap-berry');
   const baseT = Date.parse('2026-12-22T00:00:00Z');
   // Find a natural 1-hour raid slot where slot0 is active and slot0+1 is NOT naturally active
   let raidKey = 'pidgeotite', slot0 = null;
@@ -341,7 +316,7 @@ if (fs.existsSync(officialPath)) {
   const pickWith49307 = PCP._csPushSkyPick(fakeRoll, 42, ['fire-stone'], [{ i: 49307 }]);
   assert.equal(pickWith49307.type, 'poison', 'poison:3 kept when Poison Arceus 49307 is owned');
 
-  // Verify live prizePreview221 & CASINO4.predictNextPushSkyDrops agree across 200 sequential drops
+  // Verify live prizePreview221 drop stream & poison:3 guard across 200 sequential drops
   const snapNo49307 = {
     seed: { id: 'push559', since: 99 },
     story: { unlocked: 101 },
@@ -351,13 +326,9 @@ if (fs.existsSync(officialPath)) {
   for (let start = 0; start < 200; start += 8) {
     const s = { ...snapNo49307, casino: { push: { k: start } } };
     const a = PCP.prizePreview221(s, 'push');
-    const b = CASINO4.predictNextPushSkyDrops(s, 8);
     assert.equal(a.length, 8);
     for (let j = 0; j < 8; j++) {
-      assert.equal(a[j].kind, b[j].kind);
       if (a[j].kind === 'gem') {
-        assert.equal(a[j].type, b[j].type);
-        assert.equal(a[j].tier, b[j].tier);
         assert.ok(!(a[j].tier === 3 && a[j].type === 'poison'), 'never drops unusable poison:3 without 49307');
       }
     }

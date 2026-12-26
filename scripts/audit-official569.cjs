@@ -99,7 +99,7 @@ function auditBundle(bundlePath) {
   const liveData = readJson('chrome/data/live.json');
   const coreJs = read('chrome/core.js');
   const calcJs = read('chrome/calc.js');
-  const srcEngineJs = read('src/engine/engine-core.js');
+  const combatCoreJs = read('chrome/combat-core569.js');
 
   const diffs = [];
   const summary = {};
@@ -165,16 +165,16 @@ function auditBundle(bundlePath) {
       diffs.push({ area: 'move.power', key, hasSrcOverride, local: locEntry.m[3], expected: expectedPow });
     }
   }
-  // Darkrai #491 learnset check: official runtime movesOf(491,28) + calc.js ENG_SM["491"] + src/engine-core.js
+  // Darkrai #491 learnset check: official runtime movesOf(491,28) + calc.js ENG_SM["491"] + combat-core569.js
   const off491Lv28 = typeof win.Game?.movesOf === 'function' ? win.Game.movesOf(491, 28) : [];
   const offHasDarkVoid28 = off491Lv28.some(m => (m?.key || m) === 'dark-void') || src.includes('"dark-void"');
   const offHasHypnosis = off491Lv28.some(m => (m?.key || m) === 'hypnosis');
   const calcHasDarkVoid28 = calcJs.includes('"491":[28,15]');
   const fb491 = movesData.fallback432?.rows?.['491'];
   const fbOk = !fb491 || (String(fb491).includes('28') && !JSON.stringify(movesData.learn?.['491'] || []).includes('hypnosis'));
-  if (!offHasDarkVoid28 || offHasHypnosis || !calcHasDarkVoid28 || !srcEngineJs.includes('dark-void') || !fbOk) {
+  if (!offHasDarkVoid28 || offHasHypnosis || !calcHasDarkVoid28 || !combatCoreJs.includes('dark-void') || !fbOk) {
     moveDiffs++;
-    diffs.push({ area: 'darkrai.learnset', offHasDarkVoid28, offHasHypnosis, calcHasDarkVoid28, srcOk: srcEngineJs.includes('dark-void'), fbOk });
+    diffs.push({ area: 'darkrai.learnset', offHasDarkVoid28, offHasHypnosis, calcHasDarkVoid28, engineOk: combatCoreJs.includes('dark-void'), fbOk });
   }
   const offPoisonGasAcc = offMoveOf('poison-gas')?.acc ?? offMoveOf('poison-gas')?.accuracy;
   if (offPoisonGasAcc != null && Math.min(75, offPoisonGasAcc) !== core569.RULES.poisonGasAcc) {
