@@ -23,9 +23,9 @@ run(async(page,errors)=>{
   };
  });
  await page.waitForFunction(()=>setup407.pcpSnap?.mons?.some(m=>m.i===599),null,{timeout:6900});
- await page.evaluate(()=>{market428.classList.add('active');offer428(25,1);window.orig428=localStorage.getItem('gachamon-save-v1')});
+ await page.evaluate(()=>{market428.classList.add('active');offer428(25,2);window.orig428=localStorage.getItem('gachamon-save-v1')});
  const label=page.locator(q);await label.waitFor({state:'visible',timeout:5000});
- assert.match(await label.innerText(),/能成|不会成交/);
+ assert.match(await label.innerText(),/能成|必成|不会成交/);
  await page.evaluate(()=>offer428(1,0));await page.waitForFunction(q=>document.querySelector(q)?.textContent.includes('不会成交'),q,{timeout:2000});
  await page.evaluate(()=>back428());
  await page.waitForFunction(q=>document.querySelector(q)?.textContent.includes('%'),q,{timeout:2000});

@@ -2,9 +2,31 @@
 // only on submission. Existing orders always use npcTime409 instead.
 (function(P){
 'use strict';
-// 0.6.313. These apply only to quotes. A posted order retains its own tf/tp.
-const speed=[.6,1,1.6,2.5],tick=[0,20,8,3],first=[0,.06,.13,.8],floor=[0,.009,.009,.12],target=[0,180,90,30];
+// 0.6.332. These apply only to quotes before posting. A posted order retains its own tf/tp/tt.
+const speed=[.6,1,1.6,2.5],tick=[0,20,8,12],slow=[0,3,3,12],min0=[0,3,3,12],first=[0,.06,.13,.8],floor=[0,.009,.009,.12],target=[0,180,90,120];
+const SHINY_BANDS=[.45,.8,2.5],SHINY_WAIT=1.5,SHINY_LAST=3,SHINY_LAST_HALF=18,KALOS_SINCE=Date.parse('2026-12-07');
+const B62='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+const WORLD_SHINY563='gLWI9HhNPYPWXQSLLJVgVWaWYORSSLFfZWNLZWKLIJTQSYaVVZYZbMNdWdXeZZXULUTSZRXOOFL7URhgcdccdUVhkQVSQJnbYXZUWbgXXVVfTQfVcbXeZOWQMXSbeTdWABKnSQNSNTRSOZe---SFN--WNRIHCNFPZdXZcdbZFYaTMLbXZaedZXRPbNZVXbMSZckJQYVXgZeZabZdefiPUgUbUadUMUVXcZWggRWVAcadSVXUeS---WGV---aKMPFITKMSYTYdZWXgTPOcWYccKOYXZZXUaeFgUYaXXXWVOZSWfihebVOklYeeaUVabaVQXPZcZbYTJYVPKWZSQbXZgYWOMQKKHSabYaVLTeXcVPOSUWYfYaHLaDU----------ZLOJEAVHOTLLVaYgZRMSXeSLLaUVTXZLPaaUTWTMSNUXcYVfnRSWWWZgXFRXecYYVVQSXebRhdQbZcVVQaYRWOLIOUTZf---------------XIKOEEZMMVZbYZVYVVVVUVaaXMJWUcUSVTcPccaakQTOQdKTUNKOROKZMIIUWTbScfaQNPMYOMMMJLJNHJMLISdUQLYVXYoKRWUQVVejXRRdWUTSVXbaIMWPSYLbLRRYXdTTOOKXOXWDPVS------------VTTaRJdVVYTQUJWVVVWYVTTVaVUYVgWURTUSOPYVSKXVSRaRZUJTVUjWUTeZVSYWRN------';
+const shinyPop563=new Map();
+function shinyLast563(now=Date.now()){
+  const days=Math.max(0,Math.floor((now-KALOS_SINCE)/864e5));
+  return 1+(SHINY_LAST-1)*Math.pow(.5,days/SHINY_LAST_HALF);
+}
+function shinyScore563(baseId,now=Date.now()){
+  const id=+baseId;
+  if(!shinyPop563.has(id)){
+    const idx=B62.indexOf(WORLD_SHINY563[id-1]||'-');
+    shinyPop563.set(id,idx<0?1:Math.exp(idx/61*3.6-1.8));
+  }
+  return shinyPop563.get(id)*(id>=650&&id<=721?shinyLast563(now):1);
+}
 function grade(d){return d>60?0:d<=5?3:d<=20?2:1}
+function shinyQuote563(giveScore,wantScore,iv){
+  if(!(giveScore>0&&wantScore>0&&iv>=0&&iv<=1)||!Number.isFinite(iv))return null;
+  const ratio=giveScore/wantScore*(.9+.2*iv);
+  const band=SHINY_BANDS.filter(v=>ratio>=v).length;
+  return band?{band,ratio,d:Math.max(1,8*Math.pow(SHINY_WAIT/1.2/ratio,2.5))}:{band:0,ratio,d:null};
+}
 function delay(give,want,iv){
   // The game sets the requested monster to the same level. Its level
   // multiplier therefore cancels; the offered specimen's IVs still matter.
@@ -15,9 +37,9 @@ function climate(now){
   const start=Math.floor(now/3600000);
   return {minute:(now/60000)%60,speeds:Array.from({length:4},(_,i)=>speed[P.marketClimate221(start+i)])};
 }
-function chance(d,shiny,weather){
-  const level=grade(d);
-  if(!level)return {p:0,avg:null};
+function chance(d,shiny,weather,bandOverride){
+  const level=bandOverride??grade(d);
+  if(!level||!(d>0))return {p:0,avg:null};
   if(!shiny){
     const lo=.8*d,hi=Math.min(1.2*d,60);
     return {p:Math.min(1,(hi-lo)/(.4*d)),avg:(lo+hi)/2,lo,hi};
@@ -25,7 +47,7 @@ function chance(d,shiny,weather){
   // Integrate the uniform ±20% first delay. Split the interval at every
   // hour, target and last check. The next interval uses the current mood,
   // even if a different one starts before that check completes.
-  const {minute,speeds}=weather,end=175,goal=target[level],base=3*d/speeds[0];
+  const {minute,speeds}=weather,end=175,goal=target[level],base=Math.max(min0[level],slow[level]*d)/speeds[0];
   let p=0,moment=0;
   function add(t,mass){p+=mass;moment+=t*mass}
   function visit(lo,hi,mass,i){
@@ -42,18 +64,17 @@ function chance(d,shiny,weather){
     if(edge<hi)visit(edge,hi,mass-part,i);
   }
   visit(.8*base,1.2*base,1,0);
-  return {p:level===3?1:Math.max(0,Math.min(1,p)),avg:p?moment/p:null,by:level===3?30:null};
+  return {p:level===3?1:Math.max(0,Math.min(1,p)),avg:p?moment/p:null,by:level===3?120:null};
 }
 function label(level,shiny,ds,weather,compact){
   if(level===0)return compact?'不会成交':(shiny?'3 小时内':'1 小时内')+'不会成交';
-  const quote=text=>text+'\n发布后可查 NPC 预计接单时间';
   if(!ds.length){
-    if(shiny&&level===3)return compact?'30 分内成交':quote('30 分钟内能成');
-    if(shiny)return compact?'暂无法估算':quote('暂无法估算成交概率和等待时间');
+    if(shiny&&level===3)return compact?'100% · ≤2h':'2 小时内必成';
+    if(shiny)return compact?'暂无法估算':'暂无法估算成交率';
     const range=['','16–60','4–24','1–6'][level];
-    return compact?'约 '+range+' 分':quote('若成交，预计等 '+range+' 分钟');
+    return compact?'约 '+range+' 分':'若成交约等 '+range+' 分钟';
   }
-  const rows=ds.map(d=>chance(d,shiny,weather));
+  const rows=ds.map(d=>chance(d,shiny,weather,level));
   const low=Math.min(...rows.map(x=>x.p)),high=Math.max(...rows.map(x=>x.p));
   if(high<=0)return compact?'不会成交':'到期前不会成交';
   const pct=p=>p<=0?'0':p>=.999999999?'100':p<.005?'<1':p>=.995?'>99':String(Math.round(p*100));
@@ -62,15 +83,15 @@ function label(level,shiny,ds,weather,compact){
   const min=Math.min(...times),max=Math.max(...times);
   const time=(min===max?min:min+'–'+max)+' 分';
   if(compact)return percent+'% · 均'+time.replace(' ','');
-  if(shiny&&level===3)return quote('30 分钟内能成 · 平均等 '+time+'钟');
+  const howLong=min===max&&min>=60?Math.floor(min/60)+' 小时'+(min%60?' '+min%60+' 分':''):time+'钟';
+  if(shiny&&level===3)return '2 小时内必成 · 平均等 '+howLong;
   if(!shiny&&low>.99999999){
     const a=Math.max(1,Math.round(Math.min(...rows.map(x=>x.lo)))),b=Math.ceil(Math.max(...rows.map(x=>x.hi)));
-    return quote('能成 · 预计等 '+a+(a===b?'':'–'+b)+' 分钟');
+    return '能成 · 预计等 '+a+(a===b?'':'–'+b)+' 分钟';
   }
-  const howLong=min===max&&min>=60?Math.floor(min/60)+' 小时'+(min%60?' '+min%60+' 分':''):time+'钟';
-  return quote((shiny?'3 小时内':'1 小时内')+'约 '+percent+'% 能成 · 成交时平均等 '+howLong);
+  return (shiny?'3 小时内':'1 小时内')+'约 '+percent+'% 能成 · 平均等 '+howLong;
 }
-P.tradeMath428={chance,climate,delay,grade,label};
+P.tradeMath428={chance,climate,delay,grade,label,shinyScore563,shinyQuote563,shinyLast563};
 // The picked monster is not tagged with a UID in the native dialog.
 // Keep every matching specimen and show a range when IVs differ.
 function tradeDialog428({Observer,idOf,shiny,load,snapshot,request,active}){
@@ -92,7 +113,7 @@ function tradeDialog428({Observer,idOf,shiny,load,snapshot,request,active}){
     return +(t.match(/\d{1,3}(?!.*\d)/)?.[0]||0);
   }
   function compose(node,ctx){
-    const {data,m,weather,caps,stock,short,intro}=ctx;
+    const {data,m,weather,caps,stock,short,intro,now}=ctx;
     const demand=node.querySelector('.ot-dem');
     if(!demand)return;
     const band=[0,1,2,3].find(i=>demand.classList.contains('d'+i));
@@ -103,18 +124,26 @@ function tradeDialog428({Observer,idOf,shiny,load,snapshot,request,active}){
     const give=idOf(offer),want=idOf(target),isShiny=shiny(offer),level=tradeLevel(offer.closest('.ot-cell')||offer);
     const base=id=>data.sp[id]?.b||id;
     const price=id=>m.special?.[id]||m.score[base(id)];
+    const sPrice=id=>m?.shinyScore?.[base(id)]??shinyScore563(base(id),now);
     const tier=Math.min(2,data.market72.tiers[base(give)]),available=caps.left[tier];
+    const concurrentFull=isShiny&&caps.concurrentLeft===0;
     const result=new Set();
     if(give&&want&&band>0){
       for(const [l,bright,iv] of stock.get(give)||[]){
         if(isShiny!==bright||level&&level!==l)continue;
-        const d=delay(price(give),price(want),iv);
-        if(d!==null&&grade(d)===band)result.add(d);
+        if(isShiny){
+          const q=shinyQuote563(sPrice(give),sPrice(want),iv);
+          if(q&&q.band===band&&q.d!==null)result.add(q.d);
+        }else{
+          const d=delay(price(give),price(want),iv);
+          if(d!==null&&grade(d)===band)result.add(d);
+        }
       }
     }
     const exhausted=isShiny&&available===0;
-    const text=exhausted?(short?'名额已满':'今天这一档的异色名额已满'):
-      target.classList.contains('any')&&band>0?(short?'目标随机':'目标随机，发布后可查 NPC 预计接单时间'):
+    const text=exhausted?(short?'名额已满':'本档今日异色名额已满'):
+      concurrentFull?(short?'已满 3 单':'同时在途异色单已满 3 笔'):
+      target.classList.contains('any')&&band>0?(short?'目标随机':'目标随机 · 发布后显示接单时间'):
       label(band,isShiny,[...result],weather,short);
     const host=short?node:demand.closest('.ot-facts');
     if(!host)return;
@@ -125,16 +154,16 @@ function tradeDialog428({Observer,idOf,shiny,load,snapshot,request,active}){
       if(!short)tag.style.gridColumn='1 / -1';
       host.append(tag);marked.add(tag);
     }
-    tag.style.color=exhausted||band===0||text.includes('不会成交')?'var(--caution,#ffc66c)':'var(--trade,#64d7ff)';
+    tag.style.color=exhausted||concurrentFull||band===0||text.includes('不会成交')?'var(--caution,#ffc66c)':'var(--trade,#64d7ff)';
     if(tag.textContent!==text)tag.textContent=text;
-    if(short)tag.title=text.includes('%')?'预估成交概率 · 只算成交单的平均等待时间':text;
+    if(short)tag.title=text.includes('%')?'预估成交率 · 成交单平均耗时':text;
   }
   function draw(){
     if(!modal?.isConnected||!active()||!prices||!cache)return;
     const s=snapshot();
     if(!s||s.linkSide||P.ugOwner(s)!==cache.owner)return;
     const [data,m]=prices,now=Date.now(),weather=climate(now),caps=P.tradeState107(s,data,now);
-    const ctx={data,m,weather,caps,stock:cache.stock,short:!!grid,intro:modal.querySelector('.ot-pick-give')};
+    const ctx={data,m,weather,caps,stock:cache.stock,short:!!grid,intro:modal.querySelector('.ot-pick-give'),now};
     if(!grid)compose(modal,ctx);
     else for(const node of seen)if(node.isConnected)compose(node,ctx);
     if(!timer)timer=setTimeout(()=>{timer=null;draw()},60100-now%60000);

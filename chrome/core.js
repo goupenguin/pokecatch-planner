@@ -302,7 +302,7 @@ function slim(raw,meta,reuse174=null){
   }
   const zone=S.adv?.zone, battle=S.adv?.battle;
   const zoneBattle=!!(zone&&battle&&battle.zone!=null&&String(battle.zone)===String(zone.id));
-  const cur=zone&&typeof zone==='object'?{zone:String(zone.id??''),foe:String((zoneBattle?battle.enemies?.[0]?.id:null)??zone.foe??(+zone.id>=9000000?+zone.id-9000000:zone.id)??''),elite:Math.max(0,Math.min(5,Math.floor(+(zoneBattle?battle.elite:zone.elite)||0))),chroma:Math.max(0,Math.min(2,Math.floor(+(zoneBattle?battle.chroma:zone.chroma)||0))),inBattle:zoneBattle}:null;
+  const cur=zone&&typeof zone==='object'?{zone:String(zone.id??''),foe:String((zoneBattle?battle.enemies?.[0]?.id:null)??zone.foe??(+zone.id>=9000000?+zone.id-9000000:zone.id)??''),elite:Math.max(0,Math.min(5,Math.floor(+(zoneBattle?battle.elite:zone.elite)||0))),chroma:Math.max(0,Math.min(2,Math.floor(+(zoneBattle?battle.chroma:zone.chroma)||0))),inBattle:zoneBattle,...(zone.again?{again:true}:{})}:null;
   const readAt=Date.now(),hour=Number.isInteger(meta?.pageHour221)&&meta.pageHour221>=0&&meta.pageHour221<24?meta.pageHour221:new Date(readAt).getHours();
   const bossNight=(hour>=20||hour<8)&&!(S.adv?.chapter===0&&!S.adv?.unlocked);
   const bossWeather=zoneWeather(S.adv?.zone?.back??S.adv?.chapter??0,readAt,bossNight,S.roam);
@@ -312,6 +312,7 @@ function slim(raw,meta,reuse174=null){
     trade107:{wishes:(Array.isArray(S.tradeWish)?S.tradeWish:[]).filter(w=>w&&Number.isInteger(w.id)).map(w=>({id:w.id,shiny:!!w.shiny})),
       offers:posted214.filter(o=>o!==S.tradeOut||o.world).filter(o=>o?.mon?.shiny&&Number.isInteger(o.mon.id)).map(o=>({id:o.mon.id,want:Number(o.want)||0,day:o.day||null,
         dem:Number.isInteger(o.dem)&&o.dem>=0&&o.dem<=3?o.dem:null,
+        ...(Number.isFinite(o.tt)&&o.tt>0?{tt:o.tt}:{}),
         at:Number.isSafeInteger(o.at)?o.at:0,expires:Number.isSafeInteger(o.expires)?o.expires:0})),
       day:S.worldDay?.d,used:S.worldReset1912&&Array.isArray(S.worldDay?.ns)?S.worldDay.ns.slice(0,3):[]},
     wildGifts:wildGifts(S.adv?.gifts),
@@ -333,7 +334,7 @@ function slim(raw,meta,reuse174=null){
     rst:wildProgress(S),
     ...zoneCopies507(S),
     zoneRoad:zone&&Array.isArray(S.road)&&S.road.length?S.road.slice(0,6):null,
-    zoneTeam218:zone?.id&&!zone.riddle?(S.road?.length?S.road:S.eventTeams?.['zone:'+zone.id]?.length?S.eventTeams['zone:'+zone.id]:S.team||[]).slice(0,6).map(String):[],
+    zoneTeam218:zone?.id&&!zone.riddle?(S.road?.length?S.road:S.eventTeams?.['zone:'+zone.id]?.length?S.eventTeams['zone:'+zone.id]:S.team||[]).filter(u=>!zone.again||!String(u).startsWith('f:')).slice(0,6).map(String):[],
     worldLive:!!S.wb?.live,
     raidDaily:{day:ugDate(),draw:S.dayDraw?.reg?{day:S.dayDraw.day,reg:S.dayDraw.reg,regs:Array.isArray(S.dayDraw.regs)?S.dayDraw.regs.slice(0,6):[],rerolled:S.dayDraw.rerolled}:null,
       reroll:S.raids?.reroll?.to?{day:S.raids.reroll.day,from:S.raids.reroll.from,to:S.raids.reroll.to}:null,open:!!S.raids?.ignoreLock,done:['kanto','johto','hoenn','sinnoh','unova','kalos'].filter(k=>S.raids?.done?.[k+'|'+ugDate()])},
@@ -1089,7 +1090,7 @@ function ugLendOffers440(snap,bay,fl,visible,selected,sp,day=ugDate()){
 function lendOffers472(snap,target,fl,rows,selected,sp,day=ugDate()){
   if(!day||!ugOwner(snap)||!Array.isArray(rows)||!Array.isArray(selected)||selected.length>6||
      !/^(?:zone:\d+|(?:league|raid):(?:kanto|johto|hoenn|sinnoh|unova|kalos)|under:\d+)$/.test(target)||
-     fl&&fl.day!==day)return [];
+     fl&&fl.day!==day||snap?.cur?.again&&target==='zone:'+snap.cur.zone)return [];
   const saved=snap.eventTeams?.[target]||[],isUg=target.startsWith('under:'),raid=target.startsWith('raid:');
   const ownSet560=new Set((snap?.mons||[]).map(m=>String(m.u)));
   if(selected.length>(isUg?3:6)||!syncedEventSlots560(saved,selected,ownSet560)||
@@ -4477,10 +4478,17 @@ G.PCP.spotTrip=function(live,job,s,condition){
   if(here)return x.left?{to:83,msg:'没出金色问号，去巨人洞窟练级'}:{stay:true};
   return x.left?{msg:'巨人洞窟练级 · 再打 '+x.left+' 场回去看金色问号'}:{to:job.home,msg:'场次已够，回去查看金色问号'};
 };
+const NATURAL_MRAID563=Object.freeze({slowbronite:[4,'rain'],glalitite:[38,'snow'],sharpedonite:[39,'rain']});
+function naturalRaidSlot563(key,slot){
+  const spec=Object.hasOwn(NATURAL_MRAID563,key)?NATURAL_MRAID563[key]:null;
+  if(!spec)return false;
+  const [ci,when]=spec,climate=zoneClimates[ci];
+  return !!climate&&chapterSky(ci,slot,wildIsNight(slot*3600000),climate)===when;
+}
 function rawRaidSlot559(key,slot){
   let n=0;
   while(n<16&&zoneChance('mraid:'+key+'|'+(slot-n))<0.075)n++;
-  return n%2===1;
+  return n%2===1||naturalRaidSlot563(key,slot);
 }
 function extractRoamBuff559(x){
   if(!x||typeof x!=='object')return null;
@@ -6103,7 +6111,7 @@ function routeYield175(P,s,W,wx,c,d,route,source,now,ph,ctx,parts){
         for(const r of c.routes){
           if(!r.wild||!route.places.has(r.nm)||!P.wildRouteActive(r,now))continue;
           const sky=P.wildSky(c.i,r.nm,r.indoor,now,s.roam,wx);
-          if(d.when&&r.indoor)continue;
+          if(d.when&&r.indoor&&!d.inside&&d.gem!=='houndoominite')continue;
           if(d.when&&(['day','night'].includes(d.when)?(ph==='night'?'night':'day'):(P.stoneSky(c.i,r.nm,now,s.roam)??sky))!==d.when)continue;
           const pool=P.wildPoolOf(r,ph,sky,c.reg,now,ctx,s.wildGifts,W);
           let sum=0,hit=0;
@@ -6261,7 +6269,7 @@ function routes7(s,W,L,wx,now=Date.now(),both=false){
       const sum=pool.reduce((a,b)=>a+b.w,0);
       if(!sum)continue;
       for(const {d,want,chance,hordeChance} of new Set(rules)){
-        if(d.when&&r.indoor)continue;
+        if(d.when&&r.indoor&&!d.inside&&d.gem!=='houndoominite')continue;
         if(d.when&&(['day','night'].includes(d.when)?(ph==='night'?'night':'day'):(P.stoneSky(c.i,r.nm,now,s.roam)??sky))!==d.when)continue;
         let hitExp=0;
         for(const b of pool){
@@ -6345,7 +6353,7 @@ function audit7(s,log,now){
 }
 const AUDITED_BUNDLES558=Object.freeze({
   'c66a5bfb29':{ver:'0.6.332',rewards:true,odds:true,solo:false},
-  '6c8ff59690':{ver:'0.6.331',rewards:true,odds:true,solo:false},
+  '6c8ff59690':{ver:'0.6.332',rewards:true,odds:true,solo:false},
   '109dfe8b29':{ver:'0.6.33',rewards:true,odds:true,solo:false},
   '84d26a2ecc':{ver:'0.6.32',rewards:true,odds:true,solo:false},
   '9e78ef7b17':{ver:'0.6.313',rewards:true,odds:true,solo:false},
@@ -6598,7 +6606,8 @@ function tradeState107(s,data,now=Date.now()){
   const wishes=state.wishes||[];
   const normal=wishes.filter(x=>!x.shiny),shiny=wishes.filter(x=>x.shiny);
   const patterns=offers.map(o=>o.want).filter(id=>id!==666&&data.sp?.[id]?.b===666);
-  return {day,caps,counts,pending,check,patterns,normal,shiny,left:caps.map((n,i)=>Math.max(0,n-counts[i]-pending[i]))};
+  const concurrentMax=3,concurrentUsed=offers.length,concurrentLeft=Math.max(0,concurrentMax-concurrentUsed);
+  return {day,caps,counts,pending,check,patterns,normal,shiny,concurrentMax,concurrentUsed,concurrentLeft,left:caps.map((n,i)=>Math.max(0,n-counts[i]-pending[i]))};
 }
 P.tradeState107=tradeState107;
 function sequence221(key){
@@ -6731,17 +6740,20 @@ P.npcText409=(row,now=Date.now())=>{
 // Use only the posted label and clock. Older clients may remain open after the
 // announcement, so even for newer timestamps this is a check, never a receipt.
 const announcement221=Date.parse('2026-12-20T05:11:51+08:00');
-P.tradeNotes221=(offers,now=Date.now())=>(offers||[]).map(({id,dem,at,expires,npc409})=>{
+const announcement563=Date.parse('2026-12-26T05:20:00+08:00');
+P.tradeNotes221=(offers,now=Date.now())=>(offers||[]).map(({id,dem,tt,at,expires,npc409})=>{
   if(npc409)return {id,checkAt:0,late:false,text:P.npcText409(npc409,now)};
   const label=['无人需求','低需求','有需求','高需求'][dem]||'需求未知';
-  const checkAt=dem===3&&at>=announcement221&&at<=now&&expires-at===180*MINUTE?at+30*MINUTE:0;
+  const mins=Number.isFinite(tt)&&tt>0?tt:(at>=announcement563?120:30);
+  const checkAt=dem===3&&at>=announcement221&&at<=now&&expires-at===180*MINUTE?at+mins*MINUTE:0;
   const expired=expires>0&&expires<=now,late=!!checkAt&&now>=checkAt&&!expired;
-  const text=expired?'已到期，核对退回与手续费':late?'已满 30 分钟，请核对成交记录':
-    checkAt?'待成交 · 新版规则为 30 分钟内成交':'待成交 · 用时未知';
+  const winTxt=mins===120?'2 小时':mins+' 分钟';
+  const text=expired?'已到期，核对退回与手续费':late?'已满 '+winTxt+'，请核对成交记录':
+    checkAt?'待成交 · 新版规则为 '+winTxt+'内成交':'待成交 · 用时未知';
   return {id,checkAt,late,text:label+' · '+text};
 });
 P.tradeQuota221=t=>t.left.map((v,i)=>(i+1)+' 档　剩 '+v+'/'+t.caps[i]+' · 成交 '+t.counts[i]+' · 暂占 '+t.pending[i]);
-P.tradeRule221='按巴黎日期刷新。待成交暂占发布日额度，成交才计次。自然到期请核对退回与退款，主动撤单不保证退费。';
+P.tradeRule221='巴黎零点刷新 · 最多同挂 3 笔异色单，成交才扣当日额度，自然到期退回。';
 
 // Compare mutually exclusive offers jointly. Search is bounded on large markets.
 function choose140(entries,left,slots,now){
