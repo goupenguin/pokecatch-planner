@@ -1,11 +1,11 @@
 {
-  "version": "4.1.1",
-  "summary": "地下极速换队版：免掀窗直读内存好友名册/隔离环境单开复用、双核并行合排与零冗余切页，4队换队大幅提速并完整保留防撤回与存档安全守卫",
-  "sha256": "69d60b9cbfd37c5b73934663bf29575f444816f7adc5ba27548cbb7c70402848",
-  "firefoxSha256": "3d4ce71212c771f98563fd7fd144653a878a5142d6136eca7b0ea984c83abcac",
-  "userscriptSha256": "d6b85808e7e4efaa49954f14e8a8c41690704f45bfc2aca3471fa45ca07ba4e0",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/523cb9c5e6b34d1c7f0c35b6eb67be2998a85e7a/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/523cb9c5e6b34d1c7f0c35b6eb67be2998a85e7a/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/523cb9c5e6b34d1c7f0c35b6eb67be2998a85e7a/pcplanner.user.js",
-  "revision": "523cb9c5e6b34d1c7f0c35b6eb67be2998a85e7a"
+  "version": "4.2.0",
+  "summary": "修复手机版Firefox自动换队配队资料加载失败（后台原生moz-extension线程代理＋延迟释放Blob）并大合并精简导航（今日6栏/培养3栏直达终极毕业/挂机与首领团战合一）",
+  "sha256": "fbed03da42bcf8d29008f7eb5e2646f2c4fd32eb5becf91bd733ba7fbcc595d0",
+  "firefoxSha256": "1768e08c6a29926eda608d6bcf96aefeea6e8f93ff998485d57dd6493d0ca9f8",
+  "userscriptSha256": "8251cac6b75c6f0555888174f63f606a157bd882544f27ee744bc8a771a26eba",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/98be6532fdd6d87d1bb45be463eb9bace4831fe6/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/98be6532fdd6d87d1bb45be463eb9bace4831fe6/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/98be6532fdd6d87d1bb45be463eb9bace4831fe6/pcplanner.user.js",
+  "revision": "98be6532fdd6d87d1bb45be463eb9bace4831fe6"
 }
