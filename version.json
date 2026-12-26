@@ -1,11 +1,11 @@
 {
-  "version": "5.6.1",
-  "summary": "推币机零偏边锁中线保橙超+实帧拦截(兼保留智能变速)与全场景换队提速及73好友防卡死",
-  "sha256": "cf4b07073081aa227b6bace10818a46f14068682eb6631cdcf40acca8040ac37",
-  "firefoxSha256": "78dcf44e824e19ad4e38d9f100af74e666dec74d96dbbe6012acd8a644505b4e",
-  "userscriptSha256": "8d7127acb9df47653f3beccfc57451bae930327b1e29c12e3e896eafa7a85264",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/55e7880f6e8485bd8e93e2faaf54fb1438c801e0/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/55e7880f6e8485bd8e93e2faaf54fb1438c801e0/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/55e7880f6e8485bd8e93e2faaf54fb1438c801e0/pcplanner.user.js",
-  "revision": "55e7880f6e8485bd8e93e2faaf54fb1438c801e0"
+  "version": "5.6.2",
+  "summary": "VX585夜间与常规挂机运算负载降至~10%(35-40s深休眠轮询+12项实时安全护栏+按需野闪滑动窗口+单轮闲时止抖)+补车头23只车头榜任意阶数/等级/异色择优与giant.js流式减算(-37.9%)",
+  "sha256": "86ba8070df9002e8cdfdb79f459b8f0434596960c08858c21978d4171c02d14b",
+  "firefoxSha256": "dd67e2305073bd1102a6c4dacdd3a58a09fd60bf2249773eb2e4c0680991360b",
+  "userscriptSha256": "a46208726325976fa6a490d2db736d99fe0fea08f954257c546e61710abbb3df",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/b756956be9976d5d2814894282bfe8febbb7c98e/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/b756956be9976d5d2814894282bfe8febbb7c98e/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/b756956be9976d5d2814894282bfe8febbb7c98e/pcplanner.user.js",
+  "revision": "b756956be9976d5d2814894282bfe8febbb7c98e"
 }

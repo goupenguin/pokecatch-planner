@@ -257,6 +257,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b||b.disabled||b.getAttribute('aria-disabled')==='true')return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['5.6.2','VX585夜间与常规挂机运算负载降至~10%(单调时钟深休眠35-40s轮询+12项实时安全护栏、隐藏/深休眠零野生预演与活跃态1步滑动窗口、单轮闲时预热止抖及HUD/桌面自动极简全链路降频)，并集成补车头23只车头榜任意阶数/等级/异色择优与giant.js流式减算(-37.9%)'],
   ['5.6.1','推币机零偏边锁中线保橙超+实帧拦截(兼保留智能变速)与全场景换队提速及73好友防卡死'],
   ['5.6.0','VX583推币机统一智能自适应变速(×1/×5/×10提速4–10倍)、中口防漏/台面密度/推板相位/1帧提前量四项优化及求解器减算64.8%'],
   ['5.5.1','战斗模拟器全链路100%逐比特无损减算与后台闲时预热：地下通道（单刷检查点跳过/直连个体花费缓存/零颠簸pairsArr579/单入口紧凑fightStat3）、首领团战（含光环配置缓存/通用raidPrefix440截断续算）与对战塔（整数相克矩阵/learn579/noWx579/Ut稳定性快跳/昼夜跨次缓存复用）冷态减算超20%且结果逐比特零差异；闲时自动预热扩展至前3位未捕传说/精英首领并直通规划器与原生选队窗0ms命中，活跃页签Worker热驻留延长至180秒（切后台仍立即释放）'],
@@ -4404,8 +4405,13 @@ document.addEventListener('click',e=>{
 });
 function carryTable(){
   const k=carryFruit?2:1;
-  const carry105=carryResults.filter(r=>SNAP.mons.some(m=>m.w==='box'&&m.s&&m.i===r[0]&&m.l===100&&m.r===5)).sort((a,b)=>b[k]-a[k])[0];
-  if(carry105)advise105('一拖五候选 · '+nm(carry105[0]),'满培养参考 · 每位学员约 '+(carry105[k]/10000).toFixed(1)+' 万经验/小时。');
+  const pick=window.PCGIANT?.bestCarry585?.(SNAP,carryFruit);
+  if(pick){
+    const lead=pick.lead;
+    const sub=pick.full?'满培养参考 · 每位学员约 '+(pick.rate/10000).toFixed(1)+' 万经验/小时。':
+      '当前可用 '+lead.l+'级'+lead.r+'阶'+(lead.s?'异色':'普通')+' · 满培养参考约 '+(pick.rate/10000).toFixed(1)+' 万经验/小时。';
+    advise105('一拖五候选 · '+nm(pick.carry),sub);
+  }
   const list=carryResults.slice().sort((a,b)=>b[k]-a[k]).slice(0,10);
   const cell=(r,j)=>`<td style="text-align:right;${j===k?'color:#8ae4c6;font-weight:700':''}">${(r[j]/1e4).toFixed(1)}<br><small>${r[j+2]}/160</small></td>`;
   return `<p>每只学员经验（万/小时） · 通关趟数</p>
@@ -9550,7 +9556,12 @@ function saveTime435(clock){
 }
 const HEAVY_PLAN_TABS572=new Set(['bloc','candy','tower','bosses','raids','league','ug','lv','story']);
 const RECALC_COOLDOWN572=5*60*1000;
-let lastLiveCalcAt572=0,deferredSnap572=null,deferredTimer572=0;
+let lastLiveCalcAt572=0,deferredSnap572=null,deferredTimer572=0,lastPanelInput583=Date.now();
+for(const ev of ['pointerdown','keydown','click','wheel'])window.addEventListener(ev,e=>{
+  if(!e||e.isTrusted===false)return;
+  lastPanelInput583=Date.now();
+  if(deferredSnap572&&!HEAVY_PLAN_TABS572.has(TAB))flushDeferred572(false);
+},{capture:true,passive:true});
 function clearDeferred572(){clearTimeout(deferredTimer572);deferredTimer572=0;deferredSnap572=null;const st=$('#stamp');if(st)delete st.dataset.deferred572}
 function fundamentalChange572(prev,next,tab){
   if(!prev||!next)return true;
@@ -9586,8 +9597,9 @@ function setSnap(s,src){if(!s||!s.mons)return;if(!dataReady){pendingSnap={s,src}
     refreshStamp435(SNAP);
     return;
   }
-  // VX572：重计算规划页后台同步默认 5 分钟冷却节流（切号/换日/打完场次/锁闪/手动刷新/切页立即穿透）
-  if(SNAP&&src==='live572'&&HEAVY_PLAN_TABS572.has(TAB)&&!document.hidden&&!fundamentalChange572(SNAP,s,TAB)){
+  // VX572/583：重计算规划页（或超过3分钟无人操作的任意标签页）后台同步默认 5 分钟冷却节流（切号/换日/打完场次/锁闪/手动刷新/切页/触屏立即穿透）
+  const idlePanel583=Date.now()-lastPanelInput583>=180000;
+  if(SNAP&&src==='live572'&&(HEAVY_PLAN_TABS572.has(TAB)||idlePanel583)&&!document.hidden&&!fundamentalChange572(SNAP,s,TAB)){
     const elapsed=Date.now()-lastLiveCalcAt572;
     if(elapsed>=0&&elapsed<RECALC_COOLDOWN572){
       deferredSnap572=s;
