@@ -15674,32 +15674,35 @@ const now=Date.now();
       }
     }
     const tone=ord.impossible?'#fca5a5':ord.need>=.6?'#fde68a':'#86efac';
-    const badge=ord.impossible?'超金果 90% 上限 · 同序号必挣脱':ord.need>=.75?'门槛偏高 · 需金色蔓莓果':ord.need>=.6?'门槛中等偏高 · 需蔓莓果/金果':ord.need>=.18?'常规门槛 · 换图/天气/果效可抓':'低门槛 · 绝大多数目标稳抓';
-    const next2Txt=meta.next2&&meta.ord2?'第 2 期 #'+meta.next2.at+'（差 '+meta.next2.left+' 只）门槛 '+(meta.ord2.need*100).toFixed(1)+'%（'+(meta.ord2.impossible?'仍超90%上限':meta.ord2.need>=.6?'配果可抓':'常规可抓')+'）':'';
-    const starfLeftMin=meta.starfUntil>now?Math.max(1,Math.ceil((meta.starfUntil-now)/60000)):0;
     const dcTop=meta.deadCandyTop;
     const esc561=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-    const candyTip=dcTop?'<br>・<b>🍬 死号转糖止损（不投球必成）</b>：可去 '+esc561(dcTop.label)+'·第'+dcTop.part+'段 撞 <b>'+esc561(dcTop.name)+'</b>（Lv.'+dcTop.lv+'，'+esc561(dcTop.summary)+'），共 '+meta.deadCandyTotal+' 处可转糖，点下方一键预约！':'';
-    const weatherAnswer=ord.impossible
-      ?'<b>不会变。</b>当前序号 #'+W.next.at+' 的固定 4 摇门槛为 '+needPct+'，已超过金色蔓莓果 90% 上限；不打野干等整点换天气、换昼夜或切同倍率地图，遇到新异色时仍用同一序号判定，结果还是挣脱（已集齐家族重复不投球，直接转 1 份同族经验糖/0阶同名直升除外）。<b>破局或止损方案：</b>'
-        +candyTip
-        +(meta.starfOnly&&starfLeftMin?'<br>・<b>停刷等星桃果到期</b>（约 '+starfLeftMin+' 分钟后回 ×1 倍率）：当前死序号是星桃果翻倍才出的闪，到期后会直接跳过它！':'')
-        +(!meta.starfUntil&&starfBag>0?'<br>・<b>吃星桃果（×2 闪光率）</b>：背包有 '+starfBag+' 颗，可在中间插入新闪点序号（点下方进闪光狙击核对新序号门槛）。':'')
-        +'<br>・<b>切换图鉴完成度不同的地区</b>（已满 ×2 ↔ 未满 ×1 闪光率不同，闪点序号不同）。'
-        +(next2Txt?'<br>・<b>直接看下一期</b>：'+next2Txt+'。':'')
-      :'<b>会变！</b>当前序号 #'+W.next.at+' 的 4 摇门槛为 '+needPct+'（低于金果 90% 上限）。门槛跟着序号走，而单球概率跟着物种捕获率与树果走：'
-        +'<br>・<b>等整点换天气 / 换昼夜 / 潮汐</b>，或<b>换其他地图 / 吃出怪池树果</b>，只要刷出高捕获率宝可梦让「单球概率 &gt; '+needPct+'」，就能从 0% 变成 100% 必抓！'
-        +(ord.need>=.6?'<br>・本期门槛 ≥ 60%，不吃果上限仅 60%，<b>必须配合'+(ord.need>=.75?'金色蔓莓果（上限 90%'+(goldBag?'，背包 '+goldBag+' 颗':'，当前背包 0 颗')+'）':'蔓莓果（上限 75%）或金色蔓莓果（上限 90%）')+'</b>。':'');
+    const badge=ord.impossible?(meta.deadCandyTotal>0?'必逃 · 🍬 可转糖 '+meta.deadCandyTotal+' 处':'超 90% 上限 · 必逃'):ord.need>=.75?'需金果':ord.need>=.6?'需蔓莓/金果':'常规可抓';
+    const next2Txt=meta.next2&&meta.ord2?'下期 #'+meta.next2.at+'（差 '+meta.next2.left+' 只）门槛 '+(meta.ord2.need*100).toFixed(1)+'%'+(meta.ord2.impossible?' 仍必逃':' 可抓'):'';
+    const starfLeftMin=meta.starfUntil>now?Math.max(1,Math.ceil((meta.starfUntil-now)/60000)):0;
+    const tips=[];
+    if(ord.impossible){
+      if(dcTop)tips.push('🍬 <b>转糖止损：</b>去 '+esc561(dcTop.label)+'·第'+dcTop.part+'段 撞 <b>'+esc561(dcTop.name)+'</b>（'+esc561(dcTop.summary)+'）');
+      if(meta.starfOnly&&starfLeftMin)tips.push('⏳ 停刷约 '+starfLeftMin+' 分钟等星桃果到期可跳过此死号');
+      else if(!meta.starfUntil&&starfBag>0)tips.push('⭐ 吃星桃果（余 '+starfBag+'）可在前面插入新闪点');
+      if(next2Txt)tips.push('⏭ '+next2Txt);
+    }else{
+      tips.push('💡 换高捕获率路线或等天气/昼夜'+(ord.need>=.75?'，配金果（余 '+goldBag+'）':ord.need>=.6?'，配蔓莓/金果':'')+'即可稳抓');
+    }
+    const wxShort=ord.impossible
+      ?'<b>过 1 小时或换天气会变吗？</b>不会（门槛 '+needPct+' 超金果 90% 上限，同序号新闪必逃）。'
+      :'<b>过 1 小时或换天气会变吗？</b>会（低于金果 90% 上限，换高捕获率物种即可抓）。';
     const wasOpen=card.open;
-    card.innerHTML='<summary style="cursor:pointer;font-weight:700;color:'+tone+'">🎯 本期异色 #'+W.next.at+'（差 <span data-pcp-wleft>'+W.next.left+'</span> 只）· 门槛 '+needPct+' · '+badge+'</summary>'
-      +'<div style="margin-top:6px;color:var(--text,#e5e7eb)">'
-      +(curLine?'<div style="margin-bottom:4px;font-weight:600">'+curLine+'</div>':'')
-      +'<div style="margin-bottom:4px"><b>原理：</b>游戏按每个<b>野生序号 #'+W.next.at+'</b> 固定生成 4 次摇球随机数，折算成唯一投球门槛 <b>'+needPct+'</b>。单球上限为：无果 <b>60%</b>、蔓莓果 <b>75%</b>、金色蔓莓果 <b>90%</b>。单球概率 &gt; 门槛就 100% 抓到，否则必挣脱（所以低门槛期几乎全能抓，≥90% 期约占 10% 会全员 0%）。</div>'
-      +'<div style="margin-bottom:6px"><b>过 1 小时或换天气会变吗？</b>'+weatherAnswer+'</div>'
-      +'<div style="display:flex;flex-wrap:wrap;gap:6px">'
+    card.innerHTML='<summary style="cursor:pointer;font-weight:700;color:'+tone+'">🎯 #'+W.next.at+'（差 <span data-pcp-wleft>'+W.next.left+'</span> 只）· 门槛 '+needPct+' · '+badge+'</summary>'
+      +'<div style="margin-top:6px;display:flex;flex-direction:column;gap:4px;color:var(--text,#e5e7eb)">'
+      +(curLine?'<div style="font-weight:600">'+curLine+'</div>':'')
+      +tips.map(t=>'<div>'+t+'</div>').join('')
+      +'<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:2px">'
       +(ord.impossible&&meta.deadCandyTotal>0?'<button type="button" data-pcp-open-candy561="1" class="btn small" style="min-height:30px;padding:3px 10px;border-radius:7px;cursor:pointer">🍬 预约死号转糖（'+meta.deadCandyTotal+' 处）</button>':'')
-      +'<button type="button" data-pcp-open-wild556="1" class="btn small ghost" style="min-height:30px;padding:3px 10px;border-radius:7px;cursor:pointer">打开闪光狙击看各图方案</button>'
-      +'</div></div>';
+      +'<button type="button" data-pcp-open-wild556="1" class="btn small ghost" style="min-height:30px;padding:3px 10px;border-radius:7px;cursor:pointer">查看各图方案</button>'
+      +'</div>'
+      +'<details style="margin-top:2px;opacity:.82;font-size:11px"><summary style="cursor:pointer">'+wxShort+'（展开原理）</summary>'
+      +'<div style="margin-top:4px">每个野生序号固定 4 摇门槛（无果上限 60%、蔓莓 75%、金果 90%），单球 &gt; 门槛必抓否则必逃；已集齐异色家族重复不投球，直接转 1 份同族经验糖（低级 0 阶同名异色可直升野怪等级）。</div></details>'
+      +'</div>';
     card.open=wasOpen;
   };
   document.addEventListener('click',e=>{

@@ -116,7 +116,7 @@ process.env.ENGINE407=engine;
         }
         window.__pcpPaintWildNative556?.();
       },{deadAt,startWildN,allDex,completedMons});
-      await npage.waitForFunction(()=>document.querySelector('[data-pcp="wild-native-guide"]')?.textContent?.includes('死号转糖止损'));
+      await npage.waitForFunction(()=>document.querySelector('[data-pcp="wild-native-guide"]')?.textContent?.includes('转糖止损'));
       const nInfo=await npage.evaluate(()=>{
         const card=document.querySelector('[data-pcp="wild-native-guide"]');
         const summary=card.querySelector('summary');
@@ -133,7 +133,7 @@ process.env.ENGINE407=engine;
       assert.equal(nInfo.sameSummary,true,'countdown preserves summary DOM node');
       assert.equal(nInfo.left,'80');
       assert.doesNotMatch(nInfo.text,/30 糖/);
-      assert.match(nInfo.text,/死号转糖止损（不投球必成）/);
+      assert.match(nInfo.text,/转糖止损：/);
       assert.equal(nInfo.hasBtn,true,'native card shows jump-to-candy button');
       console.log('PASS native #screen-adventure dead-shiny candy stop-loss guide',engine);
     });
