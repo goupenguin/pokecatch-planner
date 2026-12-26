@@ -1390,7 +1390,7 @@ function ugRoster(snap,day=ugDate()){
     if(!signature){
       const nextThemes=Array.from({length:size},(_,bay)=>under.next?.[bay]||null);
       const resList=[...reserved].sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0);
-      signature='ug176:'+inputHash(JSON.stringify([ugOwner(snap),!!G.PCP.stoneCheck(null,'',snap).block,ugGoal(snap),guard.held,snap?.zoneTeam218,snap?.nightTeam216,ugDexLimit(snap?.story),snap?.bossNight,snap?.story?.chapter,snap?.story?.unlocked,snap?.story?.badges,snap?.travelTo,snap?.linkSide??null,day,under.day,current,Object.keys(under.used||{}).filter(u=>under.used[u]).sort(),sent,under.seq,under.seqKnown252,under.plateRemaining252,under.plateOpen,extra,under.best,under.shown,nextThemes,
+      signature='ug176:'+inputHash(JSON.stringify([ugOwner(snap),!!G.PCP.stoneCheck(null,'',snap).block,ugGoal(snap),guard.held,snap?.zoneTeam218,snap?.nightTeam216,ugDexLimit(snap?.story),snap?.story?.unlocked,snap?.story?.badges,snap?.travelTo,snap?.linkSide??null,day,under.day,current,Object.keys(under.used||{}).filter(u=>under.used[u]).sort(),sent,under.seq,under.seqKnown252,under.plateRemaining252,under.plateOpen,extra,under.best,under.shown,nextThemes,
         slots.map((slot,i)=>[slotBays[i],slot?.theme,slot?.mons,slot?.from||1,slot?.end,slot?.rc!=null]),resList,[...candy],[...blocked],snap?.dexShiny||[],snap?.dexCaught||[],
         mons.map(mon=>[mon.u,mon.i,mon.l,mon.r,!!mon.s,mon.c,!!mon.o,mon.w,battleTaste403(mon.taste),mon.b||null]) ]));
     }

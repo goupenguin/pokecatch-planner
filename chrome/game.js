@@ -8140,8 +8140,7 @@ function undergroundProgress(data){
     const summary=day&&order&&!rows.some(r=>r.guest)&&order.bays.length===rows.length?'<div style="color:#a7f3d0;margin-bottom:6px">本批 '+day.exec.map(b=>(b+1)+'号').join(' → ')+' · '+'余下 '+day.path.length+' 趟预计'+escUg(PCP.ugGoals[(job||offer8).goal])+' '+PCP.ugAmount((job||offer8).goal,day.after)+'</div>':order&&order.bays.length===rows.length?'<div style="color:#a7f3d0;margin-bottom:6px">'+order.bays.map(b=>(b+1)+'号').join(' → ')+' · '+escUg(PCP.ugGoals[(job||offer8).goal])+' '+PCP.ugAmount((job||offer8).goal,order.before)+' → '+PCP.ugAmount((job||offer8).goal,order.after)+'</div>':'';
     const result=job?.prepared&&job.joint535;
     const extra=result?'<div data-joint535 style="color:#a7f3d0;margin-bottom:6px">本批 '+rows.length+' 队 · 借 '+result.borrow+' 只 · '+
-      (result.borrow?'预计'+escUg(PCP.ugGoals[job.goal])+' '+(result.gain>1e-9?'+'+PCP.ugAmount(job.goal,result.gain):'持平')+
-       '（与自有方案同层起，比较入围队伍）':'保留好友名额')+'</div>':'';
+      (result.borrow?'预计'+escUg(PCP.ugGoals[job.goal])+' '+(result.gain>1e-9?'+'+PCP.ugAmount(job.goal,result.gain):'持平'):'保留好友名额')+'</div>':'';
     let horizon='';
     if(shift&&!rows.some(r=>r.guest)&&!job&&offer8?.rows?.length&&offer8.rows.length===offer8.planEntry?.res?.plan?.length){
       const projection=PCP.ugWindow216(undergroundSnap106(saveSnapshot),shift,offer8.planEntry.res);

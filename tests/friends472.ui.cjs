@@ -42,13 +42,21 @@ async function setup(browser,mode='legend',width=390,abort='',fixture={}){
  await page.goto('https://pokecatch-online.app/');
  await page.addStyleTag({content:read('game440.css')});
  await page.addScriptTag({content:read('zh440.js')});
- const client=fixture.current?fs.readFileSync(process.env.PCP_PUBLIC_APP||'dist/public509-app.js','utf8')
-   .replace(',qt()}()})();',',window.real440=a}()})();')
-   .replace('a.Screens.raid={teamLine:Y,','a.Screens.raid={bind530:J,teamLine:Y,'):
-   read('game440.js').replace(',Nt()}()})();',',window.real440=a}()})();');
+ let client;
+ if(fixture.current){
+   client=require('./bootstrap576.cjs')(process.env.PCP_PUBLIC_APP||'dist/public509-app.js')
+     .replace('a.Screens.raid={teamLine:Y,','a.Screens.raid={bind530:J,teamLine:Y,')
+     .replace('t.Screens.raid={teamLine:U,','t.Screens.raid={bind530:W,teamLine:U,');
+   assert(client.includes('Screens.raid={bind530:'),'Missing native raid binder');
+ }else{
+   const legacy=read('game440.js');
+   client=legacy.trimEnd().endsWith(',Nt()}()})();')
+     ? legacy.replace(',Nt()}()})();',',window.real440=a,window.real440.Game.load()}()})();')
+     : require('./bootstrap576.cjs')(path.join(process.env.PCP_OFFICIAL440||'dist/official453','game440.js'));
+ }
  await page.addScriptTag({content:client});
  const init=await page.evaluate(({mode,solo})=>{
- const a=window.real440,E=a.Game;E.load(); const S=E.S;
+ const a=window.real440,E=a.Game;const S=E.S;
  const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris'}).format(E.time());
  Object.assign(S,{trainer:{id:498,since:651,name:'样本'},team:[],mons:(mode==="legend"?[9,130,134,365,389,272]:(mode==="league"||mode==="mega")?[1,4,7,11,12]:mode==="short"?[1,4]:[1,4,7,11,12,13]).map((id,i)=>({id,uid:'u'+i,level:mode==="legend"?100:70,rank:1,shiny:false,xp:0})),eventTeams:{'under:0':mode==='short'?['u0','u1']:['u0','u1','u2']},under:{day,extra:1,best:150,used:{},sent:1,next:['flooded','ancient'],slots:[]},fl:{day,under:{},used:{'f:demo:z':1},copies:{}}});
  S.adv={chapter:0,unlocked:101,badges:['Maître Sinnoh',a.CONFIG.UNDERGROUND.OPEN_BADGE],nodes:[{name:'Route 1',type:'wild'}],node:0,gifts:{}};

@@ -35,7 +35,7 @@ async function setup(browser,width){
  await page.addScriptTag({content:read('zh440.js')});
  await page.addScriptTag({content:require('./bootstrap576.cjs')(process.env.PCP_PUBLIC_APP||'dist/public509-app.js')});
  const init=await page.evaluate(()=>{
- const a=window.real440,E=a.Game;E.load(); const S=E.S;
+ const a=window.real440,E=a.Game; const S=E.S;
  const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris'}).format(E.time());
 
  Object.assign(S,{trainer:{id:498,since:651,name:'Demo'},money:4567000,team:[],mons:[],adv:{chapter:0,unlocked:101,badges:['Ma\u00eetre Kanto','Ma\u00eetre Sinnoh'],nodes:[{name:'Route 1',type:'wild'}],node:0,gifts:{}}});
