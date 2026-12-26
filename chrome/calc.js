@@ -797,6 +797,70 @@ C.ugLootEV=(floorReached,start=1,opts=null)=>{
     for(let i=0;i<keys.length;i++){const k=keys[i];out[k]+=sn*vn[k]+sg*vg[k]}
   }
   out.value=out.money+priced;return out};
+// UG-SALVAGE-633 (0.6.332): read-only comparison of two ways to reach legendary
+// gems from a day plan. Strategy A is the existing direct + cascade upgrade EV
+// (see ugPayout161('legend')). Strategy B salvages only non-needed opened
+// lower-tier gems into shards and adds direct run shards, then buys legendary
+// gems at 1000 shards each when the target colour is shop-listed. Supreme
+// (tier 4) gems can never be bought or salvaged. Gems are uniform over 18 types.
+const UG_GEM_TYPES633=Object.freeze(['normal','fire','water','grass','electric','ice','fighting','poison','ground','flying','psychic','bug','rock','ghost','dragon','dark','steel','fairy']);
+const UG_GEM_SHARDS633=Object.freeze([5,10,20,50]);
+const UG_GEM_UP633=Object.freeze([0.10,0.06,0.03]);
+const UG_GEM_LEGEND_PRICE633=1000;
+C.ugSalvageCompare=(snap,dayPlan,opts={})=>{
+  const rows=Array.isArray(dayPlan)?dayPlan:(dayPlan&&(dayPlan.route||dayPlan.plan))||[];
+  if(!rows.length)return null;
+  const shards633=G.PCP?.GEM_SHARDS559||UG_GEM_SHARDS633;
+  const fbOf=r=>{
+    const fb=+r.fb;
+    if(Number.isFinite(fb)&&fb>0&&fb<=0.5)return fb;
+    const ob=+opts.friendBonus;
+    return Number.isFinite(ob)&&ob>0&&ob<=0.5?ob:0;
+  };
+  let geo=[0,0,0,0,0],directShards=0,directLeg=0;
+  for(const r of rows){
+    if(!r)continue;
+    let g,sh;
+    if(Array.isArray(r.geo)){
+      g=Array.from({length:5},(_,t)=>Math.max(0,+r.geo[t]||0));
+      sh=Math.max(0,+r.shards||0);
+    }else if(Number.isFinite(+r.floor)){
+      const ev=C.ugLootEV(+r.floor,Number.isFinite(+r.start)?+r.start:1);
+      g=[ev.geode0||0,ev.geode1||0,ev.geode2||0,ev.geode3||0,ev.geode4||0];
+      sh=ev.shards||0;
+    }else continue;
+    const fb=fbOf(r);
+    for(let t=0;t<5;t++)geo[t]+=g[t];
+    // Friendship multiplies only boostable shards/cash/items, never geodes.
+    directShards+=sh*(1+fb);
+    directLeg+=g[3];
+  }
+  // Final gem tier distribution after the cascading upgrade odds. A gem that
+  // upgrades is counted once at its final tier, never again as its lower tier.
+  const up=UG_GEM_UP633,final=[0,0,0,0,0];
+  final[0]=geo[0]*(1-up[0]);
+  final[1]=geo[0]*up[0]*(1-up[1])+geo[1]*(1-up[1]);
+  final[2]=geo[0]*up[0]*up[1]*(1-up[2])+geo[1]*up[1]*(1-up[2])+geo[2]*(1-up[2]);
+  final[3]=geo[0]*up[0]*up[1]*up[2]+geo[1]*up[1]*up[2]+geo[2]*up[2]+geo[3];
+  final[4]=geo[4];
+  // Salvage only non-needed lower-tier gems (0..2). Legendary (3) gems are kept
+  // and Supreme (4) gems are non-salvageable, so neither contributes shards.
+  const targetColor=opts.color!=null?String(opts.color):null;
+  const targetFraction=(targetColor&&UG_GEM_TYPES633.includes(targetColor))?1/UG_GEM_TYPES633.length:0;
+  const salvageShards=(final[0]*shards633[0]+final[1]*shards633[1]+final[2]*shards633[2])*(1-targetFraction);
+  const totalShards=salvageShards+directShards;
+  const purchasableInt=Math.floor(totalShards/UG_GEM_LEGEND_PRICE633);
+  const shardRemainder=totalShards-UG_GEM_LEGEND_PRICE633*purchasableInt;
+  let shopAvailable;
+  if(targetColor==null)shopAvailable='unknown';
+  else if(opts.shop==null)shopAvailable='unknown';
+  else shopAvailable=Array.isArray(opts.shop)&&opts.shop.includes(targetColor);
+  return {directLegEV:directLeg,salvageShardsEV:salvageShards,directShardsEV:directShards,
+    totalShardsEV:totalShards,purchasableInt,shardRemainder,shopAvailable,
+    upgradeLegEV:final[3]-geo[3],strategyALegendary:final[3],
+    strategyBLegendary:directLeg+(shopAvailable===true?purchasableInt:0),
+    targetColor,targetFraction,supremeNonSalvageable:final[4],finalTiers:final};
+};
 C.ugBiomes=()=>Object.keys(D.ug.biomes);
 C.ugSupports=(b,id)=>Boolean(D.ug?.biomes?.[b]&&(D.ug.biomes[b].cand[id]||(D.bloc&&D.bloc.sp&&D.bloc.sp[id]&&D.moves&&D.moves.mv&&D.moves.learn)));
 C.compat=false;
@@ -6607,5 +6671,19 @@ C.raidPool417=s=>{
   return (s.mons||[]).filter(m=>(!m.w||m.w==='box')&&!m.link89&&m.u!=null&&!ugIsBorrowed(m)&&!busy.has(String(m.u)));
 };
 C.trials304=trials304;C.expense304=expense304;
+// LEAGUE029 (0.6.332): League trainers pay a one-time 1.8x first-clear bonus and
+// 0.5x on repeat. A trainer is repeatable once its key is in story.paid, or once
+// its chapter is already unlocked (cleared region). Without story.paid the result
+// is 'unknown' unless the chapter alone proves it cleared.
+C.leagueMoneyMult=(story,ch,trainerKey)=>{
+  const hasCh=ch!=null&&Number.isFinite(+ch);
+  const unlocked=story&&Number.isFinite(+story.unlocked)?+story.unlocked:null;
+  const clearedByChapter=hasCh&&unlocked!=null&&(+ch)<unlocked;
+  const paid=story&&story.paid;
+  const key=trainerKey==null?(hasCh?String(+ch):''):(String(trainerKey).includes(':')?String(trainerKey):`${ch??''}:${trainerKey}`);
+  if(paid==null)return clearedByChapter?0.5:'unknown';
+  const list=Array.isArray(paid)?paid:(typeof paid==='object'?Object.keys(paid).filter(k=>paid[k]):[]);
+  return (list.includes(key)||clearedByChapter)?0.5:1.8;
+};
 G.PCC=C;
 })(typeof window!=='undefined'?window:globalThis);
