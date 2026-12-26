@@ -22,7 +22,7 @@ async function main(){
  const read=f=>ref==='WORKTREE'?require('node:fs').readFileSync(__dirname+'/../chrome/'+f,'utf8'):require('node:child_process').execFileSync('git',['show',ref+':chrome/'+f],{cwd:__dirname,encoding:'utf8',maxBuffer:32<<20});
  const assets=list=>Object.fromEntries(list.split(' ').map(f=>[f,read(f)]));
  const evt=assets('evtworker.js calc.js bloc.js cf.js core.js graduation403.js data/species.json data/evo.json data/bloc.json data/moves.json data/live.json data/taste.json data/whole403.json data/shortlist403.json');
- const candy=assets('candy-worker.js turn-order.js candy-engine.js');
+ const candy=assets('candy-worker.js turn-order.js candy-engine.js'+(ref==='WORKTREE'?' engine-data570.js':''));
  const files=assets('core.js cf.js graduation403.js grad-view403.js');
  files['grad-view403.js']=files['grad-view403.js'].replace('function screen(box,res,job,api){','function screen(box,res,job,api){return report(res,api);');
  files['grad-view403.js']=files['grad-view403.js'].replace('const combo=plan.joint453();','markJoint();const combo=plan.joint453();');

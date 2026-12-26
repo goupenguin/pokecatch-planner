@@ -995,6 +995,16 @@ function ugSelection(snap,roster,bay,theme,start,plan){
 }
 const ugGoals=Object.freeze({legend:'传说宝石',direct:'仅算直掉的传说晶洞',mega:'至尊晶洞',geode2:'稀有晶洞',geode1:'少见晶洞',geode0:'普通晶洞',
   shards:'碎片',money:'金币',rare:'神奇糖果',exp:'经验糖果',berry:'树果',evo:'进化道具',fossil:'化石',plate:'石板',value:'综合折价',depth:'冲层'});
+// VX570: Clean user-facing underground goals — keep only Orange (legend) & Super/Mega geodes,
+// unified monetary conversion (value), Arceus plates, and floor push; remove low-tier geode clutter.
+const ugVisibleGoals570=Object.freeze({
+  legend:'🟠 橙色晶洞（传说宝石）',
+  mega:'💎 超级晶洞（至尊晶洞）',
+  value:'💰 综合折钱（全道具折钱）',
+  money:'🪙 金币',
+  plate:'🪨 阿尔宙斯石板',
+  depth:'🧗 单洞冲层'
+});
 function ugGoal(s){
   const goal=s?.ugGoal;
   if(goal==='mega'&&s.story&&G.PCP.stoneCheck(null,'',s).block)return 'legend';
@@ -5006,6 +5016,43 @@ function pushReport426(p,session){
   for(const n of received.values())pieces+=n;
   return {board:format(board),received:format(received),paid,cash,net:cash-paid,pieces};
 }
+// VX570: Official 0.6.332 unified coin-to-money & item sell-price economy (SELL.RATE=0.25, Slots EV=2500/2.310625).
+const COIN_MONEY_EV570=CS_BASE_BET/CS_BASE_EV;
+const SELL_PRICE570=Object.freeze({
+  'kings-rock':125000,'metal-coat':125000,'dragon-scale':125000,'prism-scale':125000,
+  'deep-sea-tooth':125000,'deep-sea-scale':125000,'link-cable':125000,'soothe-bell':125000,
+  'fire-stone':25000,'water-stone':25000,'thunder-stone':25000,'leaf-stone':25000,'moon-stone':25000,
+  'sun-stone':25000,'shiny-stone':25000,'dusk-stone':25000,'dawn-stone':25000,'ice-stone':25000,
+  'exp-candy-big':24000,'exp-candy-xl':12000,'exp-candy-m':1800,'exp-candy-s':300,
+  'belue-berry':10000,'starf-berry':10000,'rare-candy':5000,
+  'bluk-berry':3000,'nanab-berry':3000,'golden-razz-berry':3000,'lansat-berry':3000,
+  'enigma-berry':3000,'rowap-berry':3000,'pomeg-berry':3000,
+  'berry-sitrus':1000,'razz-berry':1000,'pinap-berry':1000,'cheri-berry':1000,
+  'berry-oran':500,'berry-pecha':500,
+  'helix-fossil':10000,'dome-fossil':10000,'old-amber':10000,'root-fossil':10000,'claw-fossil':10000,
+  'skull-fossil':10000,'armor-fossil':10000,'cover-fossil':10000,'plume-fossil':10000,'jaw-fossil':10000,'sail-fossil':10000
+});
+function pushItemEconomy570(keyOrTag){
+  const raw=String(keyOrTag||'');
+  const id=raw.startsWith('it:')?raw.slice(3):raw;
+  if(id==='mega:alakazite'||id==='mega'||id==='alakazite'){
+    return {sellMoney:0,coinEq:999,mustKeep:true,kind:'mega-stone'};
+  }
+  if(id.startsWith('gem:')){
+    const dot=id.lastIndexOf('.');
+    const tier=dot>0?+id.slice(dot+1):-1;
+    // Only orange (legend, tier 3) and super/mega (tier 4) gems are mandatory upgrade targets.
+    if(tier===4)return {sellMoney:0,coinEq:260,mustKeep:true,kind:'mega-gem'};
+    if(tier===3)return {sellMoney:0,coinEq:180,mustKeep:true,kind:'orange-gem'};
+    return {sellMoney:0,coinEq:tier===2?2:0.5,mustKeep:false,kind:'low-gem'};
+  }
+  const sellMoney=Object.hasOwn(SELL_PRICE570,id)?SELL_PRICE570[id]:0;
+  return {sellMoney,coinEq:sellMoney/COIN_MONEY_EV570,mustKeep:false,kind:sellMoney?'sellable':'other'};
+}
+G.PCP.COIN_MONEY_EV570=COIN_MONEY_EV570;
+G.PCP.SELL_PRICE570=SELL_PRICE570;
+G.PCP.pushItemEconomy570=pushItemEconomy570;
+G.PCP.ugVisibleGoals570=ugVisibleGoals570;
 G.PCP.pushReport426=pushReport426;
 G.PCP.pushTable426=pushTable426;
 // Only the re-entry settlement uses fly[].n. A normal landing is physical.

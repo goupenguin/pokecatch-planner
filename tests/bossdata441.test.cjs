@@ -35,7 +35,7 @@ assert.equal(expected.find(r=>r[1]===pidgeot)[0],'pidgeotite');
 for(const f of ['giant-engine.js','candy-engine.js']){
   const env={console,performance};
   env.self=env.window=env;
-  const api=vm.runInNewContext(read(f)+';giantEngine.MegaChapters;',env);
+  const api=vm.runInNewContext(read('engine-data570.js')+'\n'+read(f)+';giantEngine.MegaChapters;',env);
   assert.equal(api.RAIDS.length,10);
   for(const r of data.live.raids){
     const pair=api.knobs(r.key);

@@ -65,7 +65,7 @@ function makeSandboxWin(rng) {
 
 const officialSrc = hasOfficial ? fs.readFileSync(bundlePath, 'utf8') : null;
 const officialCut = hasOfficial ? officialSrc.indexOf(',t.Sfx=new Proxy') : -1;
-const candyEngineSrc = fs.readFileSync(candyEnginePath, 'utf8');
+const candyEngineSrc = fs.readFileSync(path.join(repo, 'chrome', 'engine-data570.js'), 'utf8') + '\n' + fs.readFileSync(candyEnginePath, 'utf8');
 
 function loadOfficial(rng) {
   assert.ok(officialCut > 0, 'expected headless marker in public-0633-app.js');

@@ -116,7 +116,8 @@
     const txt=parts.filter((v,i)=>v&&!hidden.includes(labels[i])).concat('睡前检查 ›').join(' · ');
     if(button.textContent!==txt)button.textContent=txt;
     if(panel){
-      const info=[state,time,...power,speed.text,'主力已匹配 '+(s.team??'未知')+' 只',
+      const exp570=window.PCP_DIAG570?.explainReason?.(s.blocked||state);
+      const info=[state,exp570&&exp570.tone!=='ok'?'说明：'+exp570.hint:'',time,...power,speed.text,'主力已匹配 '+(s.team??'未知')+' 只',
         '自动重置 '+(s.reset?'已开启':'未开启'),'野生锁闪任务 '+(s.lock?'已设置':'未设置'),
         '精灵球外观不影响捕捉概率','近期提醒',...events.slice(0,6).map(left)];
       if(next&&!events.slice(0,6).includes(next))info.push(left(next));
@@ -149,6 +150,23 @@
         perf();window.dispatchEvent(new Event('pcp-hud-view'));changed();
       };
       el.append(box,label);panel.append(el);
+    }
+    if(window.PCP_DIAG570){
+      const tools=document.createElement('div');
+      tools.style.cssText='margin-top:10px;padding-top:8px;border-top:1px solid #2b4c5e;display:flex;flex-wrap:wrap;gap:6px;align-items:center';
+      const samp=window.__pcpSampler570;
+      const sBtn=document.createElement('button');sBtn.type='button';sBtn.style.cssText='min-height:34px;padding:4px 10px;border-radius:8px;background:#173545;color:#9ef2d2;border:1px solid #3c7585;cursor:pointer;font:600 12px system-ui';
+      const syncS=()=>{const st=samp?.status();sBtn.textContent=st?.active?'⏹ 停止采样（'+st.elapsedSec+'s）':'🩺 5分钟实机采样'};
+      syncS();
+      sBtn.onclick=()=>{if(samp?.status().active)samp.stop();else samp?.start();syncS()};
+      const cBtn=document.createElement('button');cBtn.type='button';cBtn.textContent='📋 复制脱敏诊断码';
+      cBtn.style.cssText='min-height:34px;padding:4px 10px;border-radius:8px;background:#1b2c44;color:#d6e8ff;border:1px solid #3c587a;cursor:pointer;font:600 12px system-ui';
+      cBtn.onclick=async()=>{
+        const code=window.PCP_DIAG570.buildAnonDiagCode({reason:details?.textContent?.split('\n')[0]||''});
+        try{await navigator.clipboard.writeText(code);cBtn.textContent='✓ 已复制诊断码'}catch(_){cBtn.textContent='已生成（控制台查看）';console.info(code)}
+        setTimeout(()=>{cBtn.textContent='📋 复制脱敏诊断码'},2200);
+      };
+      tools.append(sBtn,cBtn);panel.append(tools);
     }
     panel.onclose=()=>{panel.remove();panel=null;details=null};
     document.body.append(panel);changed();panel.showModal();

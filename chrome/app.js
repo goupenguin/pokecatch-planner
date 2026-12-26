@@ -257,6 +257,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b||b.disabled||b.getAttribute('aria-disabled')==='true')return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['4.3.0','大重构：三引擎去重减重1.7MB、推币机币钱统一终极标准、精简仅留橙/超级晶洞、Chrome免掀窗好友桥、今日5项驾驶舱与实机诊断'],
   ['4.2.3','地下推荐页进页免掀窗自动合入好友与四区派队零重算同源对齐、手动开槽friendLane472/solveLend440直通复用、单槽极速内存合排、关窗出发按钮竞态修复及synthGrid/ugSupports冷态减算33.4%'],
   ['4.2.2','推币机算回币净花/投光预算控制、地下推荐与四区自动配队同源对齐及更新失败原因细化'],
   ['4.2.1','3槽交换提醒、0.6.332对战塔与糖厂双打全对齐、野闪诊断、slim降耗64.5%及390px手机UI重排'],
@@ -747,8 +748,8 @@ function ugBody302(s){
   const row=(m,id)=>'<div class="ug302row">'+(m?link(m)+'<small>'+esc(notes.get(m)+(m.s?'':' · 过渡，不预留宝石'))+'</small>':missing(id))+'<small>'+esc(have(id))+'</small></div>';
   const lines=final=>teams.map(({b,team,ids},i)=>'<section><b>'+(i+1)+' · '+esc(BIOME[b]||b)+'</b>'+(final?ids.map(id=>row(index.get(id+':1'),id)):team.map(m=>row(m,m.i))).join('')+(!final&&team.length<3?'<small>还缺 '+(3-team.length)+' 只</small>':'')+'</section>').join('');
   const group=(title,body,open=false)=>body?'<details data-fold="ug302-'+title+'"'+(open?' open':'')+'><summary>'+title+'</summary>'+body+'</details>':'';
-  const inventory=colors.map((c,i)=>'<div>'+tier(i)+' · '+(geo?geo[i]||0:'待同步')+' 个<br><small>'+esc(stock?Object.entries(stock).filter(([k,n])=>k.endsWith(':'+i)&&n>0).map(([k,n])=>(TYPEZ[k.split(':')[0]]||k)+'×'+n).join(' · ')||'暂无宝石':'宝石待同步')+'</small></div>').join('');
-  const html=(steps.length?'':'<p>当前没有可直接投入的闪光主力，查看缺口或替补。</p>')+'<p>晶洞库存 · '+(geo?colors.map((c,i)=>c+' ×'+(+geo[i]||0)).join('　'):'待同步')+'<br>升阶只算已开出的属性宝石。按闪光主力、材料和等级推荐，每只只预留下一阶。</p>'+
+  const inventory=[3,4].map(i=>'<div>'+(i===3?'🟠 橙色晶洞（传说）':'💎 超级晶洞（至尊）')+' · '+(geo?geo[i]||0:'待同步')+' 个<br><small>'+esc(stock?Object.entries(stock).filter(([k,n])=>k.endsWith(':'+i)&&n>0).map(([k,n])=>(TYPEZ[k.split(':')[0]]||k)+'×'+n).join(' · ')||'暂无宝石':'宝石待同步')+'</small></div>').join('');
+  const html=(steps.length?'':'<p>当前没有可直接投入的闪光主力，查看缺口或替补。</p>')+'<p>核心晶洞库存 · '+(geo?'🟠 橙色 ×'+(+geo[3]||0)+'　💎 超级 ×'+(+geo[4]||0):'待同步')+'<br>升级只看橙色与超级晶洞，其余道具统一折算成钱；升阶只算已开出的属性宝石。</p>'+
     group('优先培养 · '+steps.length,steps.slice(0,3).join('')+group('其余可练',steps.slice(3).join('')),true)+group('过渡版 · 现有 '+used.size+' 只',roster.current?'<p>剩 '+roster.runs+' 趟。同形态先用闪光，再用普通，空位按分区战力补。只作培养参考，出发以下方派遣计划为准。</p>'+lines(false):'<p>只看盒子。今日出发和留队状态待同步，不能据此直接派遣。</p>'+lines(false))+
     group('最终版 · 全闪光 10 队',lines(true))+group('缺材料、外出或替补 · '+later.length,later.join(''))+group('等神兽 Mega 活动',events.join(''))+group('查看全部属性宝石',inventory)+group('其他形态与替补',extra.map(m=>row(m,m.i)).join('')+[...pool.reserve.keys()].filter(id=>!index.has(id+':1')).map(id=>row(null,id)).join(''));
   ugRanks302={pool,stamp,html};return html;
@@ -1513,8 +1514,9 @@ function home(){
     ${age>30?`<div class="warn" data-save-age435>上次更新于 ${ago(age)}，请检查同步</div>`:''}
     ${dashboard7()}`;
   const agendaHtml=forecastCard();
+  const cockpit570=window.PCP_UI570?.dailyCockpit?.(SNAP,D,{now,name:nm,lock:WLOCK})||'';
   homeParts212={token:blocks.token,quick:blocks.quick,cockpit,agendaHtml,todo:blocks.todo,owner:owner7(),day:PCP.ugDate(now),snap:SNAP};
-  return `${blocks.quick}<section class="card dashboard" data-order="常用入口">${cockpit}</section>
+  return `${cockpit570}${blocks.quick}<section class="card dashboard" data-order="常用入口">${cockpit}</section>
     ${agendaHtml}
     ${blocks.team}
     <div class="drawer-stack">
@@ -2946,10 +2948,12 @@ document.addEventListener('click',e=>{
 });
 function ugOptions(s){
   const locked=PCP.stoneCheck(null,'',s).block;
-  const goal=PCP.ugGoal(s),empty=s?.under?.plateRemaining252===0;
-  return Object.entries(PCP.ugGoals).map(([k,name])=>{
+  const rawGoal=PCP.ugGoal(s),empty=s?.under?.plateRemaining252===0;
+  const visGoals=PCP.ugVisibleGoals570||PCP.ugGoals;
+  const goal=Object.hasOwn(visGoals,rawGoal)?rawGoal:'legend';
+  return Object.entries(visGoals).map(([k,name])=>{
     const done=k==='plate'&&empty;
-    return `<option value="${k}" ${k===goal?'selected':''} ${done||locked&&k==='mega'?'disabled':''}>${name}${done?'（已齐或待领）':k==='mega'?' (Mega)':''}</option>`;
+    return `<option value="${k}" ${k===goal?'selected':''} ${done||locked&&k==='mega'?'disabled':''}>${name}${done?'（已齐或待领）':''}</option>`;
   }).join('');
 }
 for(const name of ['input','change'])document.addEventListener(name,e=>{
@@ -4122,7 +4126,7 @@ window.PCP_TRAIN={speciesBossVal,allroundData,typeData,gemGuide,trainPlus};
 
 let trainingView='endgame';
 const trainingMain567={endgame:'🏆 终极毕业',resources:'🍬 喂糖与宝石',advanced:'📊 进阶明细'};
-const trainingAdv567={scores:'评分',plan:'路线',feed:'喂糖',types:'属性',boss:'通用'};
+const trainingAdv567={scores:'评分',plan:'路线',feed:'单宠喂糖',types:'属性',boss:'通用'};
 const trainingViews={...trainingMain567,...trainingAdv567,gems:'宝石'};
 if(window.PCEndgameView565)PCEndgameView565.openFromPlanner=()=>{TAB='lv';trainingView='endgame';MAINHTML=null;render();window.scrollTo(0,0)};
 document.addEventListener('click',e=>{
@@ -7299,7 +7303,8 @@ function dex(){
   dexPage=Math.min(pages-1,Math.max(0,dexPage));
   for(const {id,region,zone} of missing.slice(dexPage*36,dexPage*36+36)){
     const gap=DEXF==='both'&&!dexDone?(stock.held.has(id)?'缺异色':stock.spark.has(id)?'缺普通':'两色都缺'):'';
-    rows.push(`<div class="dex-row">${dexDone?sprImg(id,DEXF==='shiny'||DEXF==='spark')+`<span class="dex-n">${esc(nm(id))}</span><span class="dex-how">✓ 已完成</span>`:howToGet(id)}<span class="dex-rg">${[region,zone?'地下·'+zone:'',gap].filter(Boolean).join(' / ')}</span></div>`);
+    const chan570=!dexDone&&window.PCP_UI570?.dexChannelHtml?window.PCP_UI570.dexChannelHtml(id,D,SNAP,DEXF):'';
+    rows.push(`<div class="dex-row">${dexDone?sprImg(id,DEXF==='shiny'||DEXF==='spark')+`<span class="dex-n">${esc(nm(id))}</span><span class="dex-how">✓ 已完成</span>`:howToGet(id)+chan570}<span class="dex-rg">${[region,zone?'地下·'+zone:'',gap].filter(Boolean).join(' / ')}</span></div>`);
   }
   const opts=(obj,key)=>Object.entries(obj).map(([k,label])=>`<option value="${k}"${key===k?' selected':''}>${esc(label)}</option>`).join('');
   const pager=pages>1?`<div class="pcp-pager"><button class="chip" data-dex-step="-1" ${!dexPage?'disabled':''}>上一页</button> ${dexPage+1} / ${pages} <button class="chip" data-dex-step="1" ${dexPage+1>=pages?'disabled':''}>下一页</button></div>`:'';
@@ -7666,7 +7671,8 @@ function reminderPage(){if(owner7()&&(Date.now()-requested7>30000||hostKey7&&hos
   }).join('');
   const opv=Math.round((+localStorage.getItem('pcpHudOp')||0.78)*100);
   const toggle=(id,label,on)=>`<label class="tg"><input type="checkbox" id="${id}" ${on?'checked':''}><span>${label}</span></label>`;
-  return `<section class="card upcoming"><h3>即将提醒</h3>${list||'<p class="sub">暂无提醒</p>'}</section><section class="card prefs"><h3>提醒</h3>
+  const quick570=window.PCP_UI570?.settingsQuickHub?.(SNAP,{})||'';
+  return `${quick570}<section class="card upcoming"><h3>即将提醒</h3>${list||'<p class="sub">暂无提醒</p>'}</section><section class="card prefs"><h3>提醒</h3>
     <label class="tg">提前提醒<select id="leadmin">${[5,10,20,30].map(v=>`<option value="${v}"${R.leadMin===v?' selected':''}>${v} 分钟</option>`).join('')}</select></label>
     <details data-fold="kinds"><summary>提醒项目 <small id="rem-count">${PCR.KINDS.filter(([k])=>R.on[k]).length} / ${PCR.KINDS.length}</small></summary><div class="tgl">${rows}</div></details>
     <details data-fold="alerts"><summary>通知方式</summary>
@@ -7687,7 +7693,43 @@ document.addEventListener('change',e=>{const t=e.target;if(!window.PCP_REM_SAVE)
     const count=$('#rem-count');if(count)count.textContent=PCR.KINDS.filter(([k])=>R.on[k]).length+' / '+PCR.KINDS.length}
   else if(t.id==='leadmin'){R.leadMin=+t.value;window.PCP_REM_SAVE(R)}
   else if(t.id==='r-notify'){R.notify=t.checked;window.PCP_REM_SAVE(R)}else if(t.id==='r-banner'){R.banner=t.checked;window.PCP_REM_SAVE(R)}else if(t.id==='r-ring'){R.ring=t.checked;window.PCP_REM_SAVE(R)}else if(t.id==='r-mark'){R.mark=t.checked;window.PCP_REM_SAVE(R)}else if(t.id==='r-bosstip'){R.bossTip=t.checked;window.PCP_REM_SAVE(R)}});
-document.addEventListener('click',e=>{if(e.target.id==='r-test'&&window.PCP_TEST_NOTIFY)window.PCP_TEST_NOTIFY()});
+document.addEventListener('click',e=>{
+  if(e.target.id==='r-test'&&window.PCP_TEST_NOTIFY){window.PCP_TEST_NOTIFY();return}
+  const rBtn=e.target.closest?.('[data-s570-render]');
+  if(rBtn){
+    try{localStorage.setItem('pcp-render74',rBtn.dataset.s570Render)}catch(_){}
+    render();return;
+  }
+  if(e.target.closest?.('[data-s570-export]')&&window.PCP_UI570){
+    const txt=window.PCP_UI570.exportPrefs(),msg=$('[data-s570-prefmsg]');
+    if(navigator.clipboard?.writeText)navigator.clipboard.writeText(txt).then(()=>{if(msg)msg.textContent='✓ 已复制偏好配置 JSON'},()=>{if(msg)msg.textContent='复制受限，已输出到控制台';console.info(txt)});
+    else{if(msg)msg.textContent='已输出到控制台';console.info(txt)}
+    return;
+  }
+  if(e.target.closest?.('[data-s570-import]')&&window.PCP_UI570){
+    const raw=typeof prompt==='function'?prompt('请粘贴之前导出的 pcp-prefs-v1 JSON 配置：'):'';
+    const msg=$('[data-s570-prefmsg]');
+    if(!raw)return;
+    try{
+      const n=window.PCP_UI570.importPrefs(raw);
+      if(msg)msg.textContent=`✓ 已导入 ${n} 项偏好配置`;
+      render();
+    }catch(err){if(msg)msg.textContent='导入失败：'+(err?.message||err)}
+    return;
+  }
+  if(e.target.closest?.('[data-s570-sample]')&&window.__pcpSampler570){
+    const s=window.__pcpSampler570;
+    if(s.status().active)s.stop();else s.start();
+    render();return;
+  }
+  if(e.target.closest?.('[data-s570-diag]')&&window.PCP_DIAG570){
+    const code=window.PCP_DIAG570.buildAnonDiagCode({tab:TAB});
+    const msg=$('[data-s570-diagmsg]');
+    if(navigator.clipboard?.writeText)navigator.clipboard.writeText(code).then(()=>{if(msg)msg.textContent='✓ 已复制脱敏诊断码'},()=>{if(msg)msg.textContent=code});
+    else if(msg)msg.textContent=code;
+    return;
+  }
+});
 
 // 口味糖建议写清楚：喂哪种、再喂几颗、加哪项能力、别喂哪种、手里有几颗（只读存档里的物品数）
 const TASTE_ITEM={atk:'taste-spicy',def:'taste-sour',spa:'taste-dry',spd:'taste-bitter',spe:'taste-sweet'};
@@ -8649,6 +8691,7 @@ function tradeGuide107(){
     <small>${PCP.tradeRule221}</small>
     ${t.check.length?'<p class="warn">核对退回 · '+names(t.check)+'，等游戏结算后再划入可用成员。</p>':''}
     ${t.patterns.length?'<p>彩粉蝶指定花纹 · '+names(t.patterns)+'</p>':''}
+    ${window.PCP_UI570?.tradeListingAdvisor?.(SNAP,D)||''}
     <p class="sub">游戏 → 交换 → 异色，展开助手看同档统计、按形态补缺和挂单建议。只核对当前可见报价。</p>
   </details>`;
 }

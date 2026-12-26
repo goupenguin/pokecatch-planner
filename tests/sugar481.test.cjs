@@ -22,7 +22,7 @@ async function main(){
  const cores=6;
  const read=f=>require('node:fs').readFileSync(__dirname+'/../chrome/'+f,'utf8');
  const assets=list=>Object.fromEntries(list.split(' ').map(f=>[f,read(f)]));
- const candy=assets('candy-worker.js turn-order.js candy-engine.js');
+ const candy=assets('candy-worker.js turn-order.js engine-data570.js candy-engine.js');
  const files=assets('core.js calc.js cf.js graduation403.js grad-view403.js');
  const {ctx,load}=sandbox(files);
  ctx.navigator={hardwareConcurrency:cores};

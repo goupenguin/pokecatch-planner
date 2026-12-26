@@ -1,0 +1,286 @@
+/* v4.3.0 Modular UI & Smart Assistants (VX570):
+   1. Home 5-Row Daily Readiness Cockpit (dailyCockpit)
+   2. Inventory-Aware Endgame Top 3 ROI Strip (endgameStockRoi)
+   3. Missing-Dex Optimal Acquisition Channel Badges (dexChannel)
+   4. Read-Only Smart World Trade Listing Advisor Top 5 (tradeListingAdvisor)
+   5. Settings Quick-5 Hub + Pref Export/Import + Cloud vs Local Read-Only Diff Bar (settingsQuickHub)
+*/
+(function(G){
+'use strict';
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const T_SHORT = { atk: '红·辣', spa: '蓝·涩', def: '黄·酸', spd: '绿·苦', spe: '粉·甜' };
+const T_ITEM = { atk: 'taste-spicy', spa: 'taste-dry', def: 'taste-sour', spd: 'taste-bitter', spe: 'taste-sweet' };
+const TYPE_ZH = { normal:'一般', fire:'火', water:'水', electric:'电', grass:'草', ice:'冰', fighting:'格斗', poison:'毒', ground:'地面', flying:'飞行', psychic:'超能力', bug:'虫', rock:'岩石', ghost:'幽灵', dragon:'龙', dark:'恶', steel:'钢', fairy:'妖精' };
+
+const PREF_ALLOWLIST = [
+  'pcp-dexf', 'pcp-boxf', 'pcp-boxsort', 'pcp-render74', 'pcpHudOp', 'pcpHud220',
+  'pcpHudMini', 'pcp-goal', 'pcp-skin', 'pcp-zoom', 'pcp-text224', 'pcp-fit'
+];
+
+/* ---------- 1. Inventory-Aware Endgame Top 3 ROI ---------- */
+function endgameStockRoi(summary, snap){
+  if(!summary || !Array.isArray(summary.todo) || !summary.todo.length) return [];
+  const items = snap?.items || {};
+  const rare = +items['rare-candy'] || 0;
+  const rb = +items['mystery-candy'] || 0;
+  const scored = [];
+  for(const x of summary.todo){
+    const needColor = x.fill || 0;
+    const needRb = x.rainbow || 0;
+    const haveColor = +(items[T_ITEM[x.plus]] ?? -1);
+    const colorOk = needColor === 0 || (haveColor >= 0 && haveColor >= needColor);
+    const rbOk = needRb === 0 || rb >= needRb;
+    const levelGap = Math.max(0, 100 - (x.m?.l || 0));
+    const rankGap = Math.max(0, 5 - (x.m?.r || 0));
+    const canFinishTasteNow = colorOk && rbOk;
+    const readyNow = canFinishTasteNow && rankGap === 0 && (levelGap === 0 || rare >= Math.min(levelGap, 25));
+    const roiScore = (readyNow ? 1000 : 0) + (canFinishTasteNow ? 300 : 0) + (x.todayHit?.length ? 180 : 0) + x.total * 18 - rankGap * 40 - levelGap * 0.6 - needRb * 12;
+    let tag = readyNow ? '🟢 库存已齐·立即可毕业' : canFinishTasteNow ? '🟡 口味糖够·差练级升阶' : '🔵 高通用核心·待补口味';
+    if(x.todayHit?.length) tag = '⭐ 今日上场 · ' + tag;
+    scored.push({ x, roiScore, readyNow, canFinishTasteNow, tag });
+  }
+  scored.sort((a, b) => b.roiScore - a.roiScore || b.x.total - a.x.total);
+  return scored.slice(0, 3);
+}
+
+/* ---------- 2. Home 5-Row Daily Readiness Cockpit ---------- */
+function dailyCockpit(snap, D, ctx = {}){
+  if(!snap) return '';
+  const now = ctx.now || Date.now();
+  const today = G.PCP?.ugDate?.(now) || '';
+  const nm = ctx.name || (id => D?.species?.sp?.[id]?.n || ('#' + id));
+
+  // Row 1: Underground slots
+  const u = snap.under || {};
+  const maxSlots = 4;
+  const activeSlots = Array.isArray(u.slots) ? u.slots.length : 0;
+  const claimable = Array.isArray(u.slots) ? u.slots.filter(s => s && s.end && s.end <= now).length : 0;
+  const idleSlots = Math.max(0, maxSlots - activeSlots);
+  const ugTone = claimable > 0 ? 'warn' : idleSlots > 0 ? 'info' : 'ok';
+  const ugText = claimable > 0
+    ? `${claimable} 队已回城可领奖 · 空槽 ${idleSlots}`
+    : idleSlots > 0
+      ? `空闲 ${idleSlots} 槽可派 · 在途 ${activeSlots} 队`
+      : `4 队全部在途中 · 无需操作`;
+
+  // Row 2: Candy Factory & Pokébloc Boss
+  const candyLeft = Math.max(0, +(snap.candy?.left ?? (snap.candy?.last?.day === today ? 0 : 1)));
+  const blocLeft = Math.max(0, +(snap.bloc?.left ?? (snap.bloc?.last?.day === today ? 0 : 1)));
+  const todayType = snap.program8?.day === today ? snap.program8.candy : snap.candy?.run?.type;
+  const dailyDone = candyLeft === 0 && blocLeft === 0;
+  const dailyTone = dailyDone ? 'ok' : 'info';
+  const dailyText = dailyDone
+    ? '今日糖厂与宝可方块已全部完成 ✓'
+    : `糖厂${todayType ? '（' + (TYPE_ZH[todayType] || todayType) + '）' : ''}余 ${candyLeft} 次 · 方块余 ${blocLeft} 次`;
+
+  // Row 3: Shiny / Weather Raid / 3-Slot Trade
+  const trade = G.PCP?.tradeState107 && snap.trade107 ? G.PCP.tradeState107(snap, D.species) : null;
+  const offersUsed = trade ? trade.concurrentUsed : 0;
+  const offersMax = trade ? trade.concurrentMax : 3;
+  const expiringTrade = (snap.trade107?.offers || []).some(o => o && o.end && o.end > now && o.end - now < 30 * 60000);
+  const hasLock = !!(ctx.lock && ctx.lock.id);
+  const evtTone = expiringTrade ? 'warn' : hasLock ? 'info' : 'muted';
+  const evtParts = [];
+  if(hasLock) evtParts.push('锁闪 ' + nm(ctx.lock.id));
+  if(expiringTrade) evtParts.push('有交换单 30 分钟内到期');
+  else if(trade) evtParts.push(`交换在途 ${offersUsed}/${offersMax}`);
+  const evtText = evtParts.join(' · ') || '暂无临近到期提醒';
+
+  // Row 4: Nursery Eggs & Spiky-Eared Pichu
+  const eggs = Array.isArray(snap.eggs) ? snap.eggs : [];
+  const readyEggs = eggs.filter(e => e && e.at && e.at <= now).length;
+  const nextEgg = eggs.filter(e => e && e.at && e.at > now).sort((a, b) => a.at - b.at)[0];
+  const eggTone = readyEggs > 0 ? 'warn' : eggs.length ? 'info' : 'muted';
+  const eggText = readyEggs > 0
+    ? `${readyEggs} 颗蛋可领孵化 · 在槽 ${eggs.length}`
+    : nextEgg
+      ? `在槽 ${eggs.length} 颗 · 最快 ${Math.max(1, Math.ceil((nextEgg.at - now) / 60000))} 分钟后孵出`
+      : '培育屋暂无在槽蛋';
+
+  // Row 5: Today's Highest-ROI Endgame Core (cached via PCEndgameView565.summarize)
+  let roiTone = 'muted', roiText = '进入「终极培养」查看 125 只毕业路线';
+  try{
+    const sum = G.PCEndgameView565?.summarize?.(snap, D, G.PCC);
+    const top = endgameStockRoi(sum, snap)[0];
+    if(top){
+      roiTone = top.readyNow ? 'ok' : 'info';
+      roiText = `${top.x.s ? '✨' : ''}${nm(top.x.i)}（通用 ${top.x.total} 场）· ${top.readyNow ? '库存已齐可毕业' : top.x.deficit}`;
+    }else if(sum && !sum.todo.length){
+      roiTone = 'ok'; roiText = '已持有终极核心全毕业 ✓';
+    }
+  }catch(_){}
+
+  const rows = [
+    { icon: '⛏️', name: '地下通道', tone: ugTone, text: ugText, btn: '<button type="button" class="chip" data-t="ug">去地下 ›</button>' },
+    { icon: '🍬', name: '糖厂 / 方块', tone: dailyTone, text: dailyText, btn: '<button type="button" class="chip" data-t="candy">糖厂</button><button type="button" class="chip" data-t="bloc">方块</button>' },
+    { icon: '✨', name: '狙击 / 交换', tone: evtTone, text: evtText, btn: '<button type="button" class="chip" data-t="wild">狙击</button><button type="button" class="chip" data-t="trade">交换</button>' },
+    { icon: '🥚', name: '饲育屋蛋槽', tone: eggTone, text: eggText, btn: '<button type="button" class="chip" data-t="breed">看蛋 ›</button>' },
+    { icon: '🏆', name: '今日最优培养', tone: roiTone, text: roiText, btn: '<button type="button" class="chip" data-t="lv">去毕业表 ›</button>' }
+  ];
+
+  const doneN = rows.filter(r => r.tone === 'ok').length;
+  return `<section class="card cockpit570" data-cockpit570="1" data-order="今日体检">
+    <div class="ck570-head"><strong>🧭 今日 5 项速检</strong><span class="ck570-stat">${doneN}/5 就绪</span></div>
+    <div class="ck570-rows">${rows.map(r =>
+      `<div class="ck570-row tone-${r.tone}"><span class="ck570-dot" aria-hidden="true"></span><div class="ck570-main"><b>${r.icon} ${r.name}</b><small>${esc(r.text)}</small></div><div class="ck570-acts">${r.btn}</div></div>`
+    ).join('')}</div>
+  </section>`;
+}
+
+/* ---------- 3. Missing-Dex Optimal Acquisition Channel Advisor ---------- */
+const dexChannelCache = new WeakMap();
+function getOwnedBaseSet(snap, D){
+  let cached = dexChannelCache.get(snap);
+  if(cached) return cached;
+  const ownedIds = new Set(), ownedBases = new Set(), shinyBases = new Set();
+  for(const m of snap?.mons || []){
+    if(!m || String(m.u).startsWith('f:')) continue;
+    const id = +m.i;
+    ownedIds.add(id);
+    const b = +(D?.species?.sp?.[id]?.b || id);
+    ownedBases.add(b);
+    if(m.s) shinyBases.add(b);
+  }
+  cached = { ownedIds, ownedBases, shinyBases };
+  dexChannelCache.set(snap, cached);
+  return cached;
+}
+
+function dexChannel(id, D, snap, dexMode = 'normal'){
+  const numId = +id;
+  const info = getOwnedBaseSet(snap, D);
+  const wantShiny = dexMode === 'shiny' || dexMode === 'spark' || dexMode === 'both';
+  const loc = D?.dex?.loc?.[numId];
+  const huntIds = G.PCP?.huntIds || [];
+  const isRaid = !!(D?.boss?.kind?.[numId] === 'raid' || D?.boss?.kind?.[numId] === 'legend' || D?.boss?.kind?.[numId] === 'mega');
+  const prevList = D?.evo?.from?.[numId] || D?.evo?.from?.[String(numId)] || [];
+  const hasPrev = Array.isArray(prevList) && prevList.some(e => e && info.ownedIds.has(+e.from));
+
+  if(hasPrev){
+    return { key: 'evo', cls: 'c-evo', label: '💎 已有进化前·直接进化', jump: 'box' };
+  }
+  if(wantShiny && huntIds.includes(numId)){
+    return { key: 'snipe', cls: 'c-snipe', label: '✨ 预约野闪狙击', jump: 'wild', special: numId };
+  }
+  if(Array.isArray(loc) && loc.length){
+    const pct = Math.round((+loc[0][1] || 0) * 100);
+    return { key: 'wild', cls: 'c-wild', label: `🌿 野外直刷${pct > 0 ? ' ' + pct + '%' : ''}`, jump: 'wild' };
+  }
+  if(isRaid){
+    return { key: 'raid', cls: 'c-raid', label: '🔥 等团战/传说开放', jump: 'raids' };
+  }
+  const base = +(D?.species?.sp?.[numId]?.b || numId);
+  if(info.ownedBases.has(base)){
+    return { key: 'breed', cls: 'c-breed', label: '🥚 培育屋亲本孵蛋', jump: 'breed' };
+  }
+  return { key: 'trade', cls: 'c-trade', label: '🤝 世界交换/特殊途径', jump: 'trade' };
+}
+
+function dexChannelHtml(id, D, snap, dexMode){
+  const ch = dexChannel(id, D, snap, dexMode);
+  const attr = ch.special ? `data-special-jump="${ch.special}"` : `data-t="${ch.jump}"`;
+  return `<button type="button" class="chan570 ${ch.cls}" ${attr} title="点击直达对应补缺页面">${esc(ch.label)}</button>`;
+}
+
+/* ---------- 4. Read-Only Smart World Trade Listing Advisor Top 5 ---------- */
+function tradeListingAdvisor(snap, D){
+  if(!snap?.mons?.length || !D?.species?.sp) return '';
+  const teamSet = new Set((snap.team || []).map(String));
+  const coreKeys = new Set((D.endgame565?.cores || []).map(([i, s]) => i + ':' + s));
+  const counts = new Map();
+  for(const m of snap.mons){
+    if(!m || String(m.u).startsWith('f:') || m.w === 'pension') continue;
+    const key = m.i + ':' + Number(!!m.s);
+    const rec = counts.get(key) || { i: +m.i, s: +!!m.s, total: 0, spare: 0 };
+    rec.total++;
+    if(!teamSet.has(String(m.u)) && !m.fav && (m.r || 0) <= 1 && (m.l || 0) < 95) rec.spare++;
+    counts.set(key, rec);
+  }
+  const mkt = D.market221 || {};
+  const hotSet = new Set([...(mkt.hot || []), ...(mkt.high || []), ...(mkt.rare || [])].map(Number));
+  const candidates = [];
+  for(const [key, rec] of counts){
+    const keepMin = coreKeys.has(key) ? 2 : 1;
+    const surplus = Math.min(rec.spare, rec.total - keepMin);
+    if(surplus <= 0) continue;
+    const sp = D.species.sp[rec.i];
+    if(!sp || sp.x) continue; // skip legend/mythical/special lock
+    const stat = +(D.species.statTotal?.[rec.i] || 0);
+    const isHot = hotSet.has(rec.i) || rec.s === 1 || stat >= 500;
+    const score = (rec.s ? 400 : 0) + (isHot ? 180 : 0) + Math.min(surplus, 8) * 22 + stat * 0.15;
+    candidates.push({ ...rec, name: sp.n, surplus, isHot, score });
+  }
+  candidates.sort((a, b) => b.score - a.score || b.surplus - a.surplus);
+  const top = candidates.slice(0, 5);
+  if(!top.length) return '';
+  return `<div class="trade-adv570" data-trade-adv570="1">
+    <div class="ta570-h"><b>📦 推荐挂单 Top ${top.length}（只读建议 · 仓库冗余 × 易成交）</b><small>0.6.332 高需求 2h 兜底，仅列出非主力/非收藏冗余</small></div>
+    <div class="ta570-list">${top.map(x =>
+      `<span class="ta570-item ${x.s ? 'shiny' : ''}">${x.s ? '✨' : ''}${esc(x.name)} <b>余 ${x.surplus}</b>${x.isHot ? '<em>高需</em>' : ''}</span>`
+    ).join('')}</div>
+  </div>`;
+}
+
+/* ---------- 5. Settings Quick-5 Hub + Pref Export/Import + Cloud Diff Bar ---------- */
+function exportPrefs(){
+  const out = { format: 'pcp-prefs-v1', exportedAt: new Date().toISOString(), prefs: {} };
+  try{
+    for(const k of PREF_ALLOWLIST){
+      const v = localStorage.getItem(k);
+      if(v !== null) out.prefs[k] = v;
+    }
+  }catch(_){}
+  return JSON.stringify(out, null, 2);
+}
+
+function importPrefs(jsonText){
+  const obj = JSON.parse(String(jsonText || ''));
+  if(!obj || obj.format !== 'pcp-prefs-v1' || !obj.prefs || typeof obj.prefs !== 'object')
+    throw Error('无效的偏好配置格式（需要 pcp-prefs-v1）');
+  let applied = 0;
+  for(const k of PREF_ALLOWLIST){
+    if(Object.hasOwn(obj.prefs, k) && typeof obj.prefs[k] === 'string' && obj.prefs[k].length <= 2000){
+      localStorage.setItem(k, obj.prefs[k]);
+      applied++;
+    }
+  }
+  return applied;
+}
+
+function settingsQuickHub(snap, ctx = {}){
+  const renderMode = (() => { try{ return localStorage.getItem('pcp-render74') || 'auto'; }catch(_){ return 'auto'; } })();
+  const localDex = Array.isArray(snap?.dexCaught) ? snap.dexCaught.length : (snap?.mons?.length || 0);
+  const localShiny = Array.isArray(snap?.dexShiny) ? snap.dexShiny.length : (snap?.mons?.filter(m => m.s).length || 0);
+  const localWild = snap?.wildN ?? '—';
+  const cloud = ctx.cloudMeta || null;
+  const syncDiff = cloud
+    ? `本机 图鉴 ${localDex} / 异色 ${localShiny} / 野序 #${localWild} ⇄ 云端 ${esc(cloud.label || '已记录')}`
+    : `本机 图鉴 ${localDex} / 异色 ${localShiny} / 野序 #${localWild} · 云端差异将在下次同步后自动对照`;
+  const sampler = G.__pcpSampler570;
+  const st = sampler ? sampler.status() : { active: false, elapsedSec: 0 };
+  const sampleLabel = st.active ? `⏹ 停止采样（已采 ${st.elapsedSec}s）` : '🩺 启动 5 分钟实机耗电/卡顿采样';
+
+  return `<section class="card settings570" data-settings570="1">
+    <div class="ck570-head"><strong>⚡ 常用设置直达</strong><span class="ck570-stat">v4.3.0</span></div>
+    <div class="s570-grid">
+      <div class="s570-tile"><span>⚡ 渲染与省电模式</span><div class="s570-row"><button type="button" class="chip ${renderMode === 'auto' ? 'on' : ''}" data-s570-render="auto">自动</button><button type="button" class="chip ${renderMode === 'lite' ? 'on' : ''}" data-s570-render="lite">轻量省电</button><button type="button" class="chip ${renderMode === 'full' ? 'on' : ''}" data-s570-render="full">完整效果</button></div></div>
+      <div class="s570-tile"><span>☁️ 本机 vs 云端只读对照</span><small data-s570-syncdiff>${syncDiff}</small></div>
+      <div class="s570-tile"><span>🧰 偏好备份（不含存档隐私）</span><div class="s570-row"><button type="button" class="chip" data-s570-export>导出配置</button><button type="button" class="chip" data-s570-import>导入配置</button></div><small data-s570-prefmsg></small></div>
+      <div class="s570-tile"><span>🩺 真机健康诊断</span><div class="s570-row"><button type="button" class="chip" data-s570-sample>${sampleLabel}</button><button type="button" class="chip" data-s570-diag>复制脱敏诊断码</button></div><small data-s570-diagmsg></small></div>
+    </div>
+  </section>`;
+}
+
+G.PCP_UI570 = {
+  endgameStockRoi,
+  dailyCockpit,
+  dexChannel,
+  dexChannelHtml,
+  tradeListingAdvisor,
+  exportPrefs,
+  importPrefs,
+  settingsQuickHub,
+  PREF_ALLOWLIST
+};
+})(typeof globalThis !== 'undefined' ? globalThis : self);

@@ -44,7 +44,7 @@ const vm=require('node:vm'),fs=require('node:fs');
 for(const mod of ['candy-engine','giant-engine']){
   const e=vm.createContext(vm.constants.DONT_CONTEXTIFY);
   Object.assign(e,{self:e,onmessage:null,postMessage(){},CustomEvent,structuredClone,performance,console});
-  vm.runInContext(fs.readFileSync(__dirname+'/../chrome/'+mod+'.js','utf8')+';self.A=giantEngine;',e);
+  vm.runInContext(fs.readFileSync(__dirname+'/../chrome/engine-data570.js','utf8')+'\n'+fs.readFileSync(__dirname+'/../chrome/'+mod+'.js','utf8')+';self.A=giantEngine;',e);
   const game=e.A.Game;
   assert.equal(Object.keys(game.DEX).length,Object.keys(G.DEX).length);
   const rows=g=>g.learnAll.map(([lv,k])=>lv+':'+k).join(',');

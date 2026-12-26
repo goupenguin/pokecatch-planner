@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "4.2.3",
-  "description": "地下免掀窗自动四区好友合排与零重算派队、手动单槽同源直通、关窗按钮竞态修复及synthGrid冷态减算33.4%",
+  "version": "4.3.0",
+  "description": "大重构：三引擎去重减重1.7MB、推币机币钱统一终极标准、精简仅留橙/超级晶洞、Chrome免掀窗好友桥、今日5项驾驶舱与实机诊断",
   "permissions": [
     "alarms",
     "storage",
@@ -39,6 +39,7 @@
         "push425.js",
         "trade428.js",
         "game.js",
+        "vx570-diag.js",
         "hud-health.js",
         "wake-lock.js",
         "hud-perf.js"

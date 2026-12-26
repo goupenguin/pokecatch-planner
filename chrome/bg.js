@@ -5,7 +5,7 @@ try{importScripts('reminders.js')}catch(e){}
 if(typeof importScripts==='function'&&typeof document==='undefined')try{importScripts('drive-auto.js','vault.js')}catch(_){}
 try{if(typeof PCJ==='undefined')importScripts('core.js','calc.js','compute.js')}catch(e){}
 try{if(typeof PCF==='undefined'||typeof PCB==='undefined')importScripts('bloc.js','cf.js')}catch(e){}
-try{if(typeof PCT==='undefined')importScripts('tower-engine.js','tower.js')}catch(e){}
+try{if(typeof PCT==='undefined')importScripts('engine-data570.js','tower-engine.js','tower.js')}catch(e){}
 try{if(typeof PCP_SYNC==='undefined'&&typeof importScripts==='function')importScripts('sync.js')}catch(e){}
 (B.browserAction||B.action).onClicked.addListener(()=>B.tabs.create({url:B.runtime.getURL('planner.html')}));
 const P=k=>new Promise(r=>{try{const q=globalThis.browser?B.storage.local.get(k):B.storage.local.get(k,o=>r(o||{}));if(q&&q.then)q.then(o=>r(o||{}),()=>r({}))}catch(e){r({})}});
@@ -785,6 +785,53 @@ B.runtime.onMessage.addListener((m,s,send)=>{
   return true;
 });
 
+B.runtime.onMessage.addListener((m,s,send)=>{
+  if(m?.pcp!=='readFriends570'||!s.tab?.id||!s.url?.startsWith('https://pokecatch-online.app/'))return;
+  if(typeof B.scripting?.executeScript!=='function'){send({ok:false,reason:'no-scripting'});return}
+  B.scripting.executeScript({
+    target:{tabId:s.tab.id,frameIds:[0]},
+    world:'MAIN',
+    func:()=>{
+      try{
+        if(navigator.onLine===false||window.ONLINE===0)return {ok:false,reason:'offline'};
+        const fr=window.Cloud?.friends;
+        if(!fr?.loaded||!Array.isArray(fr.list))return {ok:false,reason:'not-loaded'};
+        if(!window.Cloud?.user&&!fr.isTest)return {ok:false,reason:'no-user'};
+        const levels=Array.from(window.CONFIG?.FRIENDS?.LEVELS||[1,15,40,80],Number);
+        const list=[];
+        for(const f of fr.list){
+          if(!f||f.status!=='accepted'||!Array.isArray(f.lend)||!f.lend.length)continue;
+          let tier=-1;
+          if(typeof window.FriendLend?.total==='function'&&typeof window.FriendGifts?.level==='function'){
+            const lv=+window.FriendGifts.level(window.FriendLend.total(f));
+            if(Number.isInteger(lv)&&lv>=0&&lv<=4)tier=lv;
+          }
+          const lend=[];
+          for(const o of f.lend){
+            if(!o||o.u==null||!Number.isInteger(+o.id)||!Number.isInteger(+o.level))continue;
+            const entry={u:o.u,id:+o.id,level:+o.level,rank:+o.rank||0,shiny:!!o.shiny};
+            if(entry.shiny&&Number.isFinite(+o.sb)&&+o.sb>=0)entry.sb=Math.min(20,Math.floor(+o.sb));
+            lend.push(entry);
+          }
+          if(!lend.length)continue;
+          list.push({
+            uid:String(f.uid),status:'accepted',tier570:tier,
+            pts:Number.isFinite(+f.pts)?+f.pts:null,
+            since:f.since||null,
+            fpIn:Array.isArray(f.fpIn)?[+f.fpIn[0]||0,f.fpIn[1]]:null,
+            levels570:levels,lend
+          });
+        }
+        return {ok:true,list};
+      }catch(e){return {ok:false,reason:String(e?.message||e)}}
+    }
+  }).then(res=>{
+    const payload=res?.[0]?.result;
+    send(payload&&payload.ok?payload:{ok:false,reason:payload?.reason||'empty'});
+  },e=>send({ok:false,reason:String(e?.message||e)}));
+  return true;
+});
+
 // VX567: Native moz-extension:// worker proxy for Firefox MV2 / Firefox Android Nightly.
 // Content-script blob:https:// workers in Gecko cannot reliably importScripts/fetch
 // moz-extension:// scripts/JSONs and can race synchronous URL.revokeObjectURL.
@@ -813,8 +860,8 @@ if(typeof Worker==='function'&&B.runtime?.onConnect?.addListener){
       const base=B.runtime.getURL('');
       const r1=await fetch(B.runtime.getURL(file));if(!r1.ok)throw Error('worker '+file);
       let source=await r1.text();
-      const r2=await fetch(B.runtime.getURL(candy313?'candy-engine.js':'giant-engine.js'));if(!r2.ok)throw Error('engine');
-      let code=await r2.text();
+      const [r0,r2]=await Promise.all([fetch(B.runtime.getURL('engine-data570.js')),fetch(B.runtime.getURL(candy313?'candy-engine.js':'giant-engine.js'))]);if(!r0.ok||!r2.ok)throw Error('engine');
+      let code=(await r0.text())+'\n'+(await r2.text());
       if(file==='away306.js'){
         const marker='Rs.type==="victory"&&Oe.battles++';
         const startMark='function Xn(r){const h=un(r);';
