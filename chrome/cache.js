@@ -222,16 +222,20 @@ Cache.invalidateAll=()=>{
 };
 Cache.gen=0;Cache.deb=0;Cache.pendingArgs=null;
 // 存档变了：如果后台正在算，先停掉旧的（不让两个计算同时跑），短暂合并相邻的存档更新
-const schedule0=(snap,guides,meta,codeVer,opts={})=>{
+const schedule0=(snap,guides,meta,codeVer,opts={},prepared=null)=>{
   if(!snap||!G.PCJ)return {need:0,cached:0};
   clearTimeout(retryTimer);Cache.lastArgs={snap,guides,meta,codeVer,opts:{...opts,force:0}};if((Cache.failCount>=2||Cache.prog.limited&&Cache.runSig===Cache.nextSig)&&!opts.force)return {need:0,cached:0,stopped:1};
   const ver=PCJ.verOf(meta,codeVer);PCJ._ver=ver;Cache.runSig=Cache.nextSig||sigOf(snap,meta,codeVer);
   const jobs=opts.jobs||PCJ.allJobs(snap,guides);
-  const need=[];const SH=PCC.shinyCtx(snap),roster=jobs.some(PCJ.usesUgRoster)?PCP.ugRoster(snap):null;
+  // Only the synchronous call below supplies prepared keys. Debounce, retry
+  // and subsequent snapshots always recompute from their own current inputs.
+  if(prepared&&(prepared.ver!==ver||prepared.day!==G.PCP?.ugDate?.()))prepared=null;
+  const need=[],SH=prepared?null:PCC.shinyCtx(snap);
+  const roster=prepared?prepared.roster:jobs.some(PCJ.usesUgRoster)?PCP.ugRoster(snap):null;
   const batch={};
-  for(const job of jobs){
+  for(const [i,job] of jobs.entries()){
     if(roster&&!roster.current&&PCJ.usesUgRoster(job))continue;
-    const key=PCJ.keyOf(job,snap,SH,ver,roster,batch);const tag=PCJ.tagOf(job);
+    const [tag,key]=prepared?prepared.pairs[i]:[PCJ.tagOf(job),PCJ.keyOf(job,snap,SH,ver,roster,batch)];
     const sameRoute=e=>e&&(!e.res?.route||
       (e.res.search?.mode||'standard')===(snap.ugSearch||'standard')&&
       !!e.res.fixedPlan252===!!(job.fixed252&&snap.under?.seqKnown252!==false&&Number.isSafeInteger(snap.under?.seq)));
@@ -295,11 +299,15 @@ Cache.schedule=(snap,guides,meta,codeVer,opts={})=>{
   // On the boss page, incidental snapshot changes (XP, wild counter) should
   // leave a running batch alone when every simulation input is identical.
   const bosses=opts.jobs?.length&&opts.jobs.every(j=>j.k.startsWith('boss'));
-  let sg;
+  let sg,prepared;
   if(opts.jobs?.length){
+    const day=G.PCP?.ugDate?.();
     const roster=opts.jobs.some(PCJ.usesUgRoster)?PCP.ugRoster(snap):null;
     const sh=PCC.shinyCtx(snap),v=PCJ.verOf(meta,codeVer),batch={};
-    sg=JSON.stringify(opts.jobs.map(j=>[PCJ.tagOf(j),PCJ.keyOf(j,snap,sh,v,roster,batch)]));
+    const pairs=opts.jobs.map(j=>[PCJ.tagOf(j),PCJ.keyOf(j,snap,sh,v,roster,batch)]);
+    sg=JSON.stringify(pairs);
+    // Theoretical jobs also set battle tiers as a side effect of keyOf.
+    if(!opts.jobs.some(j=>j.k==='theo'))prepared={day,ver:v,roster,pairs};
   }else sg=sigOf(snap,meta,codeVer);
   if(Cache.busy&&Cache.prog.running&&!Cache.pendingArgs&&!opts.debounced&&sg&&sg===Cache.runSig&&(!opts.force||bosses||opts.jobs?.every(j=>j.k==='story')))return {need:0,cached:0,same:1};
   Cache.nextSig=sg;
@@ -320,7 +328,7 @@ Cache.schedule=(snap,guides,meta,codeVer,opts={})=>{
     Cache.pendingArgs=[snap,guides,meta,codeVer,opts];clearTimeout(Cache.deb);Cache.prog.label='存档变了，等一会儿重新算';emit();
     Cache.deb=setTimeout(()=>{const a=Cache.pendingArgs;Cache.pendingArgs=null;if(a)schedule0(a[0],a[1],a[2],a[3],{...(a[4]||{}),debounced:1})},320);
     return {need:0,cached:0,debounced:1}}
-  return schedule0(snap,guides,meta,codeVer,opts)};
+  return schedule0(snap,guides,meta,codeVer,opts,prepared)};
 // 你正在看的那只首领：把它的后台任务挪到队伍最前面，下一个就算它
 Cache.prioritize=tag=>{const i=Cache.queue.findIndex(b=>b.jobs&&b.jobs.some(j=>j.tag===tag));if(i>0){const [x]=Cache.queue.splice(i,1);Cache.queue.unshift(x);const J=Cache.prog.jobs||[];const k=J.findIndex(j=>j.tag===tag&&!j.done);if(k>0){const [y]=J.splice(k,1);J.unshift(y)}}return i>=0};
 // 换到哪一页，就先算那一页要的（首领页先算首领，地下页先算地下）；正在算的那一个不打断

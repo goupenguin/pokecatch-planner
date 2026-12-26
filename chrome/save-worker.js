@@ -601,6 +601,25 @@ function bossChroma445(state,foe){
   const v=state.elite?.[state.adv?.zone?.id];
   return v?.cxf?v.cxf[foe]:v?.cx;
 }
+// Native postMessage clones its payload. The local fallback hands objects to
+// the page directly, so it must build a fresh counter map on every message.
+let eliteMemo588=null;
+function eliteCounters588(state,epoch,device,version){
+  const elite=state.elite;
+  if(!elite){eliteMemo588=null;return {}}
+  const id=state.trainer?.id,since=state.trainer?.since;
+  const cacheable=typeof importScripts==='function'&&id!=null&&since!=null;
+  const memo=eliteMemo588;
+  // Paris midnight (including DST) always falls on a UTC hour boundary.
+  if(cacheable&&memo?.elite===elite&&memo.epoch===epoch&&memo.device===device&&
+     memo.id===id&&memo.since===since&&memo.version===version)return memo.rows;
+  const rows={};
+  for(const [z,v] of Object.entries(elite)){
+    if(v?.cx&&typeof v.cx==='object')rows[z]={tries:Math.max(0,Math.floor(+v.cx.tries||0)),caught:!!v.cx.caught,won:!!v.cx.won};
+  }
+  eliteMemo588=cacheable?{elite,epoch,device,id,since,version,rows}:null;
+  return rows;
+}
 // The hatch counter guards this scan even when the party gains XP every tick.
 // No raw transaction IDs, accounts, exchange partners or errors in these rows.
 let hatchProof520=null;
@@ -663,6 +682,7 @@ self.onmessage=async event=>{
     if(!m.quiet110&&!m.delta174||m.lockOnly)quietBase123=null;
     if(m.lockOnly)hashRows123=[];
     if(m.lockOnly){
+      eliteMemo588=null;
       decodedReady=wildReady=false;
       decodedSource=decodedValue=slimSnapshot=slimSave=slimSignature=slimCalcSig=null;
       wildCached=smartPlan=candyPlan=null;lastLvAck566=0;lastLvVal566=null;lastWildAck566=0;lastWildVal566=null;
@@ -726,13 +746,14 @@ self.onmessage=async event=>{
       if(key===lvKey){lv=lvCached;observation=lvCachedObservation?{b:save.stats&&save.stats.battles,team:lvCachedObservation.team}:null;pace=null}
       else{lv=teamLv(unpacked,members);observation=lvObservation;const paceSig=lvPace?JSON.stringify(lvPace.r):'';pace=paceSig&&paceSig!==lvCachedPaceSig?(lvCachedPaceSig=paceSig,lvPace):null;lvKey=key;lvCached=lv;lvCachedObservation=observation;lvCachedPace=lvPace}
     }catch(_){}}
-    let D0=save;try{D0=decodedSave(save)||save}catch(_){}const cxTries={};try{for(const [z,v] of Object.entries(D0.elite||{})){if(v&&v.cx&&typeof v.cx==='object')cxTries[z]={tries:Math.max(0,Math.floor(+v.cx.tries||0)),caught:!!v.cx.caught,won:!!v.cx.won}}}catch(_){}
+    let D0=save;try{D0=decodedSave(save)||save}catch(_){}
+    const cxTries=eliteCounters588(D0,epoch221,m.device,m.version);
     // 0.4.20：悬浮条传说统计要读捕捉次数、树果和活动队伍；异色精英捕捉战的次数记在 elite[区域].cx.tries
     const pageSave={candyRare:D0.candyRare,adv:save.adv,road:save.adv?.zone?D0.road?.slice(0,6):null,mega:save.mega??{},trainer:save.trainer,stats:save.stats,legTries:D0.legTries||save.legTries||{},buffs:D0.buffs||save.buffs||null,eventTeams:D0.eventTeams||save.eventTeams||null,cxTries};
     const z445=save.adv?.zone;
     if(z445&&D0.elite?.[z445.id]?.cxf){
       const cx=bossChroma445(D0,save.adv.battle?.enemies?.[0]?.id??z445.foe??z445.id);
-      cxTries[z445.id]={tries:cx?.tries??0,caught:!!cx?.caught,won:!!cx?.won};
+      pageSave.cxTries={...cxTries,[z445.id]:{tries:cx?.tries??0,caught:!!cx?.caught,won:!!cx?.won}};
     }
     if(z445||save.adv?.battle)Object.assign(pageSave,bossCounters441(D0));
     // Only the numeric trace needed for first-difference checks, never raw slots.
