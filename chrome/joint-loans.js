@@ -100,12 +100,12 @@ function heldCards535(pk){
   const cards=new Map();
   for(const el of pk.querySelectorAll('#evt-lend:not([hidden]) .evt-lend-grid .pc-cell.evt-lock[data-uid]')){
     const label=el.querySelector('.lvl.evt-cd')?.textContent.trim(),bay=label?.match(/^[^\d:]*([1-4])[^\d:]*$/)?.[1];
-    const title=el.title||'',level=title.match(/\bLv\.?\s*(\d+)\b/i)?.[1];
+    const title=el.title||'',level=title.match(/(?:\b(?:Lv|Nv)\.?|等级|等級)\s*(\d+)\b/i)?.[1];
     const img=el.querySelector('.sprbox img[data-id]'),src=img?.getAttribute('src')||'';
     const head=el.closest('.evt-lend-grid')?.previousElementSibling;
     const tier=head?.matches('.evt-lend-lv')?head.querySelector('.fg-hb span')?.textContent.trim():'';
     if(!bay||!level||!title.endsWith(label)||!img||!src||!(/^[0-4]$/.test(tier))||
-       !/^(?:队伍|隊伍|team|équipe)\s*[1-4]$/i.test(label)||el.hidden||el.closest('[hidden],[inert]'))continue;
+       !/^(?:队伍|隊伍|team|équipe|éq\.?)\s*[1-4]$/i.test(label)||el.hidden||el.closest('[hidden],[inert]'))continue;
     const uid=el.dataset.uid;
     cards.set(uid,cards.has(uid)?null:{bay:+bay-1,i:+img.dataset.id,l:+level,s:+/\/shiny\//.test(src),
       r:['','I','II','III','IV','V'].indexOf(el.querySelector('.rk-n')?.textContent.trim()||''),bonus:[0,3,6,10,15][+tier]});

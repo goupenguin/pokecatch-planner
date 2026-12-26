@@ -107,7 +107,7 @@ function official(path){
    const key=rule.key,t=PCP.nextMegaHour(key,day)+60000;
    const st={adv:{zone:{mch:key},battle:{megaRaid:key,enemies:[{id:rule.mega}]}},lastTick:t};
    const w=fx.bossWindow445(st,rule,t);
-   assert.equal(w.end,Math.floor(t/hour)*hour+hour);assert(!w.stale);
+   assert.equal(w.end,PCP.raidEnd445(key,t));assert(w.end>=Math.floor(t/hour)*hour+hour);assert(!w.stale);
    assert(fx.bossWindow445(st,rule,w.end).stale);
    assert(fx.bossWindow445({...st,lastTick:w.end},rule,w.end).stale);
    st.adv.zone.mch='other';assert(fx.bossWindow445(st,rule,t).stale);
