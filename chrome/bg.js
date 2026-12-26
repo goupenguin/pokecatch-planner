@@ -1,14 +1,21 @@
 /* 后台：工具栏图标打开规划器；到点提醒（chrome.alarms + 系统通知 = Windows 右下角弹窗）。
    只读扩展自己存的快照和提醒设置；不碰游戏、不点、不吃树果。 */
 const B=globalThis.browser||globalThis.chrome;
-try{importScripts('reminders.js')}catch(e){}
-if(typeof importScripts==='function'&&typeof document==='undefined')try{importScripts('drive-auto.js','vault.js')}catch(_){}
-try{if(typeof PCJ==='undefined')importScripts('combat-core569.js','core.js','calc.js','compute.js')}catch(e){}
-try{if(typeof PCF==='undefined'||typeof PCB==='undefined')importScripts('bloc.js','cf.js')}catch(e){}
-try{if(typeof PCT==='undefined')importScripts('engine-data570.js','tower-engine.js','tower.js')}catch(e){}
-try{if(typeof PCP_SYNC==='undefined'&&typeof importScripts==='function')importScripts('sync.js')}catch(e){}
+if(typeof importScripts==='function')try{importScripts('reminders.js')}catch(e){bgSwallow588('import.reminders',e)}
+if(typeof importScripts==='function'&&typeof document==='undefined')try{importScripts('drive-auto.js','vault.js')}catch(e){bgSwallow588('import.vault',e)}
+if(typeof importScripts==='function')try{if(typeof PCJ==='undefined')importScripts('combat-core569.js','core.js','calc.js','compute.js')}catch(e){bgSwallow588('import.calc',e)}
+if(typeof importScripts==='function')try{if(typeof PCF==='undefined'||typeof PCB==='undefined')importScripts('bloc.js','cf.js')}catch(e){bgSwallow588('import.candy',e)}
+if(typeof importScripts==='function')try{if(typeof PCT==='undefined')importScripts('engine-data570.js','tower-engine.js','tower.js')}catch(e){bgSwallow588('import.tower',e)}
+try{if(typeof PCP_SYNC==='undefined'&&typeof importScripts==='function')importScripts('sync.js')}catch(e){bgSwallow588('import.sync',e)}
 (B.browserAction||B.action).onClicked.addListener(()=>B.tabs.create({url:B.runtime.getURL('planner.html')}));
-const P=k=>new Promise(r=>{try{const q=globalThis.browser?B.storage.local.get(k):B.storage.local.get(k,o=>r(o||{}));if(q&&q.then)q.then(o=>r(o||{}),()=>r({}))}catch(e){r({})}});
+const P=k=>new Promise(resolve=>{
+  const fail=e=>{bgSwallow588('storage.get',e);resolve({})};
+  try{
+    const cb=o=>{const e=B.runtime.lastError;if(e)fail(e);else resolve(o||{})};
+    const q=globalThis.browser?B.storage.local.get(k):B.storage.local.get(k,cb);
+    if(q?.then)q.then(o=>resolve(o||{}),fail);
+  }catch(e){fail(e)}
+});
 const script431=B.runtime.id==='pcplanner-userscript';
 const diskBuild431=!script431&&B.runtime.getManifest().manifest_version!==2;
 const validVersion431=v=>typeof v==='string'&&/^\d{1,5}(?:\.\d{1,5}){1,3}$/.test(v);
@@ -19,7 +26,7 @@ let fetchingNotes=false,notesAttempt211=-Infinity;
 let BG_PAUSED=true,BG_REV=0,RQ=0;const BG_TIMERS=new Set(),BG_WORKERS=new Set();
 const bgTimer=(fn,ms)=>{if(BG_PAUSED)return 0;const id=setTimeout(()=>{BG_TIMERS.delete(id);if(!BG_PAUSED)fn()},ms);BG_TIMERS.add(id);return id};
 const cancelBgTimer=id=>{clearTimeout(id);BG_TIMERS.delete(id)};
-async function clearPlannerAlarms(){if(!B.alarms)return;const rev=BG_REV;try{const all=await B.alarms.getAll();if(!BG_PAUSED||rev!==BG_REV)return;for(const a of all)if(BG_PAUSED&&rev===BG_REV&&(a.name==='pcp-upd'||a.name==='pcp-pubver'||a.name.startsWith('pcp|')))await B.alarms.clear(a.name)}catch(_){}}
+async function clearPlannerAlarms(){if(!B.alarms)return;const rev=BG_REV;try{const all=await B.alarms.getAll();if(!BG_PAUSED||rev!==BG_REV)return;for(const a of all)if(BG_PAUSED&&rev===BG_REV&&(a.name==='pcp-upd'||a.name==='pcp-pubver'||a.name.startsWith('pcp|')))await B.alarms.clear(a.name)}catch(e){bgSwallow588('alarms.clear',e)}}
 async function startBackground(){
   if(BG_PAUSED)return;
   const rev=BG_REV;
@@ -27,25 +34,28 @@ async function startBackground(){
   if(script431||!B.alarms){bgTimer(pollPublic,8000);return}
   const alarms=await B.alarms.getAll();
   if(BG_PAUSED||rev!==BG_REV)return;
-  if(diskBuild431&&!alarms.some(alarm=>alarm.name==='pcp-upd'))B.alarms.create('pcp-upd',{periodInMinutes:5});
-  if(!alarms.some(alarm=>alarm.name==='pcp-pubver'&&alarm.periodInMinutes===5))B.alarms.create('pcp-pubver',{periodInMinutes:5});
+  if(diskBuild431&&!alarms.some(alarm=>alarm.name==='pcp-upd'))bgWatch588('alarms.disk.create',()=>B.alarms.create('pcp-upd',{periodInMinutes:5}));
+  if(!alarms.some(alarm=>alarm.name==='pcp-pubver'&&alarm.periodInMinutes===5))bgWatch588('alarms.public.create',()=>B.alarms.create('pcp-pubver',{periodInMinutes:5}));
   bgTimer(checkPublic,8000);
   reschedule();
 }
 function pollPublic(){bgTimer(pollPublic,5*60*1000);checkPublic()}
-function applyBackgroundPause(value){if(BG_REV&&BG_PAUSED===!!value)return;BG_PAUSED=!!value;BG_REV++;if(BG_PAUSED){for(const req of [...simRequests])req.stop('paused');for(const id of BG_TIMERS)clearTimeout(id);BG_TIMERS.clear();RQ=0;for(const cancel of [...BG_WORKERS])cancel();if(typeof killBgWorkers==='function')killBgWorkers();clearPlannerAlarms()}else startBackground()}
-try{B.storage.onChanged.addListener((c,a)=>{if(a==='local'&&c.pcpPaused)applyBackgroundPause(!!c.pcpPaused.newValue);if(a==='local'&&pubState211)for(const k of ['pcpPubUpdate','pcpPubError'])if(c[k])pubState211[k]=c[k].newValue})}catch(_){}
+function applyBackgroundPause(value){if(BG_REV&&BG_PAUSED===!!value)return;BG_PAUSED=!!value;BG_REV++;if(BG_PAUSED){for(const req of [...simRequests])req.stop('paused');for(const id of BG_TIMERS)clearTimeout(id);BG_TIMERS.clear();RQ=0;for(const cancel of [...BG_WORKERS])cancel();if(typeof killBgWorkers==='function')killBgWorkers();clearPlannerAlarms()}else startBackground().catch(e=>bgSwallow588('alarms.start',e))}
+try{B.storage.onChanged.addListener((c,a)=>{if(a==='local'&&c.pcpPaused)applyBackgroundPause(!!c.pcpPaused.newValue);if(a==='local'&&pubState211)for(const k of ['pcpPubUpdate','pcpPubError'])if(c[k])pubState211[k]=c[k].newValue})}catch(e){bgSwallow588('storage.pause',e)}
 const pauseAtBoot=BG_REV;const BG_READY=P('pcpPaused').then(o=>{if(BG_REV===pauseAtBoot)applyBackgroundPause(!!o.pcpPaused)});
 async function bgActive(){await BG_READY;return !BG_PAUSED}
 
 
-let MEGA=null;async function megaData(){if(MEGA)return MEGA;try{const r=await fetch(B.runtime.getURL('data/mega.json'));const m=await r.json();let sp=null;try{const r2=await fetch(B.runtime.getURL('data/species.json'));const j=await r2.json();sp={sp:Object.fromEntries(Object.entries(j.sp||{}).map(([k,v])=>[k,{n:v&&v.n}]))}}catch(e){}MEGA={mega:m,species:sp}}catch(e){MEGA=null}return MEGA}
+let MEGA=null;async function megaData(){if(MEGA)return MEGA;try{const r=await fetch(B.runtime.getURL('data/mega.json'));const m=await r.json();let sp=null;try{const r2=await fetch(B.runtime.getURL('data/species.json'));const j=await r2.json();sp={sp:Object.fromEntries(Object.entries(j.sp||{}).map(([k,v])=>[k,{n:v&&v.n}]))}}catch(e){bgSwallow588('data.species',e)}MEGA={mega:m,species:sp}}catch(e){bgSwallow588('data.mega',e);MEGA=null}return MEGA}
 // 0.2.9.6：快照和提醒设置读一次放内存，之后只靠变化通知更新（以前每分钟都从存储里整包取一次）
-let BMEM=null;try{B.storage.onChanged.addListener((c,a)=>{if(a!=='local'||!BMEM)return;if(c.pcpSnap)BMEM.pcpSnap=c.pcpSnap.newValue;if(c.pcpRem)BMEM.pcpRem=c.pcpRem.newValue})}catch(e){}
+let BMEM=null;try{B.storage.onChanged.addListener((c,a)=>{if(a!=='local'||!BMEM)return;if(c.pcpSnap)BMEM.pcpSnap=c.pcpSnap.newValue;if(c.pcpRem)BMEM.pcpRem=c.pcpRem.newValue})}catch(e){bgSwallow588('storage.reminders',e)}
 async function load(){if(!BMEM){const o=await P(['pcpSnap','pcpRem']);if(!BMEM)BMEM={pcpSnap:o.pcpSnap,pcpRem:o.pcpRem}}return {snap:BMEM.pcpSnap,prefs:PCR.norm(BMEM.pcpRem),data:await megaData()}}
 // 0.2.9.6：存档快照变了但提醒时刻没变，就不再把几百个闹钟全删了重建
 // P-14：删除 1 分钟轮询 pcp|tick（省下每天 1,440 次无意义后台唤醒），事件本身已按精确时刻 pcp|ev| 调度。
-let RSIG=null,RDEP=null;async function reschedule(){if(!B.notifications||!B.alarms||!await bgActive())return;const rev=BG_REV;const {snap,prefs,data}=await load();if(BG_PAUSED||rev!==BG_REV)return;const now=Date.now();
+let RSIG=null,RDEP=null;async function reschedule(){
+  try{await scheduleAlarms588()}catch(e){RDEP=RSIG=null;bgSwallow588('alarms.schedule',e)}
+}
+async function scheduleAlarms588(){if(!B.notifications||!B.alarms||!await bgActive())return;const rev=BG_REV;const {snap,prefs,data}=await load();if(BG_PAUSED||rev!==BG_REV)return;const now=Date.now();
   const dep=JSON.stringify([prefs,snap?.seed,snap?.linkSide??snap?.link?.side,snap?.under,snap?.eggs,snap?.trade107,snap?.tradeDeadlines214,snap?.raidDaily,snap?.candy,snap?.bloc,snap?.buffs,snap?.story?.unlocked,snap?.story?.badges,snap?.mega,Math.floor(now/3600000)]);
   if(dep===RDEP&&RSIG!==null)return;
   const want=prefs.notify?PCR.events(snap,prefs,data,now).slice(0,200).filter(e=>e.at>now&&e.at<now+7*864e5):[];
@@ -55,16 +65,23 @@ let RSIG=null,RDEP=null;async function reschedule(){if(!B.notifications||!B.alar
   if(sig===RSIG)return;RSIG=sig;
   const keep=new Set(want.map(e=>'pcp|ev|'+e.key));for(const a of all)if(!BG_PAUSED&&rev===BG_REV&&a.name.startsWith('pcp|ev|')&&!keep.has(a.name))await B.alarms.clear(a.name);
   if(BG_PAUSED||rev!==BG_REV)return;
-  const have=new Map(all.map(a=>[a.name,a.scheduledTime]));for(const e of want){const n='pcp|ev|'+e.key;if(have.get(n)!==e.at)B.alarms.create(n,{when:e.at})}}
-function bgNotify(id,opts){try{const p=B.notifications.create(id,opts);if(p&&p.catch)p.catch(()=>{const o2={...opts};delete o2.requireInteraction;try{B.notifications.create(id,o2)}catch(_){}})}catch(_){const o2={...opts};delete o2.requireInteraction;try{B.notifications.create(id,o2)}catch(__){}}}
+  const have=new Map(all.map(a=>[a.name,a.scheduledTime]));for(const e of want){const n='pcp|ev|'+e.key;if(have.get(n)!==e.at)B.alarms.create(n,{when:e.at})?.catch?.(e=>{RDEP=RSIG=null;bgSwallow588('alarms.event',e)})}}
+function bgNotify(id,opts){
+  const retry=e=>{
+    bgSwallow588('notify.create',e);
+    const fallback={...opts};delete fallback.requireInteraction;
+    bgWatch588('notify.retry',()=>B.notifications.create(id,fallback));
+  };
+  try{B.notifications.create(id,opts)?.catch?.(retry)}catch(e){retry(e)}
+}
 async function fire(){if(!await bgActive())return;const rev=BG_REV;const {snap,prefs,data}=await load();if(BG_PAUSED||rev!==BG_REV)return;if(!prefs.notify||!snap)return;const now=Date.now();
   const o=await P('pcpSent');if(BG_PAUSED||rev!==BG_REV)return;const sent=o.pcpSent||{};let ch=false;
   for(const e of PCR.due(PCR.events(snap,prefs,data,now),now)){if(sent[e.key])continue;if(now-e.at>20*60000)continue;sent[e.key]=now;ch=true;
     bgNotify('pcp-'+e.key,{type:'basic',iconUrl:B.runtime.getURL('icon-96.png'),title:e.title,message:e.body,priority:e.urgent?2:0,requireInteraction:!!e.urgent})}
   for(const k of Object.keys(sent))if(now-sent[k]>3*864e5){delete sent[k];ch=true}
-  if(ch)B.storage.local.set({pcpSent:sent})}
-if(B.alarms)B.alarms.onAlarm.addListener(a=>{if(a.name&&a.name.startsWith('pcp|'))fire()});
-try{B.storage.onChanged.addListener((c,a)=>{if(!BG_PAUSED&&a==='local'&&(c.pcpSnap||c.pcpRem)){cancelBgTimer(RQ);RQ=bgTimer(reschedule,2000)}})}catch(e){}
+  if(ch)await B.storage.local.set({pcpSent:sent})}
+if(B.alarms)B.alarms.onAlarm.addListener(a=>{if(a.name&&a.name.startsWith('pcp|'))fire().catch(e=>bgSwallow588('alarms.fire',e))});
+try{B.storage.onChanged.addListener((c,a)=>{if(!BG_PAUSED&&a==='local'&&(c.pcpSnap||c.pcpRem)){cancelBgTimer(RQ);RQ=bgTimer(reschedule,2000)}})}catch(e){bgSwallow588('storage.reschedule',e)}
 // 扩展刚装上/重新载入后：把新版本脚本注入已经打开的游戏页（不刷新游戏页）；如果是点「更新」触发的，再让页面把规划器打开
 // 更新或重新载入后，已经开着的游戏页里还是旧脚本（连不上扩展了）。这里先问一声「你还在吗」，没人应答才把脚本重新放进去；
 // 刚更新完会隔几秒再查两次，之后切回游戏页、每 5 分钟也会顺手查一次，所以不用重启浏览器、也不用刷新游戏页。
@@ -73,7 +90,7 @@ function gameFiles200(manifest){
   return manifest.content_scripts?.find(x=>x.matches?.includes('https://pokecatch-online.app/*'))?.js||[];
 }
 const pendingTabs200=new Map();
-async function alive(id){try{const r=await B.tabs.sendMessage(id,{pcp:'ping'});return !!(r&&r.v===B.runtime.getManifest().version)}catch(e){return false}}
+async function alive(id){try{const r=await B.tabs.sendMessage(id,{pcp:'ping'});return !!(r&&r.v===B.runtime.getManifest().version)}catch(e){bgSwallow588('tabs.ping',e);return false}}
 async function ensureTab(t){
   if(!t||t.id==null||t.discarded||t.status==='loading'||!/^https:\/\/pokecatch-online\.app\//.test(t.url||''))return false;
   if(pendingTabs200.has(t.id))return pendingTabs200.get(t.id);
@@ -89,20 +106,20 @@ async function ensureTab(t){
       await B.tabs.executeScript(t.id,{file});
     }
     return current()&&await alive(t.id);
-  })().catch(()=>false);
+  })().catch(e=>{bgSwallow588('tabs.inject',e);return false});
   pendingTabs200.set(t.id,job);
   try{return await job}finally{if(pendingTabs200.get(t.id)===job)pendingTabs200.delete(t.id)}
 }
-async function ensureAll(){if(!await bgActive())return;try{const tabs=await B.tabs.query({url:'https://pokecatch-online.app/*'});for(const t of tabs)await ensureTab(t)}catch(e){}}
+async function ensureAll(){if(!await bgActive())return;try{const tabs=await B.tabs.query({url:'https://pokecatch-online.app/*'});for(const t of tabs)await ensureTab(t)}catch(e){bgSwallow588('tabs.ensure',e)}}
 async function reinject(){if(!await bgActive())return;try{const o=await P('pcpReopen');const fresh=o.pcpReopen&&Date.now()-o.pcpReopen<2*60000;
-  if(o.pcpReopen)B.storage.local.remove('pcpReopen');
-  const tabs=await B.tabs.query({url:'https://pokecatch-online.app/*'});if(!tabs.length)return;if(fresh)B.storage.local.set({pcpOpenOnLoad:Date.now()});
-  await ensureAll();bgTimer(ensureAll,4000);bgTimer(ensureAll,15000)}catch(e){}}
-try{B.tabs.onActivated.addListener(i=>{if(BG_PAUSED)return;B.tabs.get(i.tabId).then(ensureTab).catch(()=>{})})}catch(e){}
-try{B.runtime.onInstalled.addListener(()=>{reinject()})}catch(e){}
-try{B.runtime.onInstalled.addListener(reschedule);B.runtime.onStartup&&B.runtime.onStartup.addListener(reschedule)}catch(e){}
+  if(o.pcpReopen)bgWatch588('storage.reopen',()=>B.storage.local.remove('pcpReopen'));
+  const tabs=await B.tabs.query({url:'https://pokecatch-online.app/*'});if(!tabs.length)return;if(fresh)bgWatch588('storage.open',()=>B.storage.local.set({pcpOpenOnLoad:Date.now()}));
+  await ensureAll();bgTimer(ensureAll,4000);bgTimer(ensureAll,15000)}catch(e){bgSwallow588('tabs.reinject',e)}}
+try{B.tabs.onActivated.addListener(i=>{if(BG_PAUSED)return;B.tabs.get(i.tabId).then(ensureTab).catch(e=>bgSwallow588('tabs.get',e))})}catch(e){bgSwallow588('tabs.activate',e)}
+try{B.runtime.onInstalled.addListener(()=>{reinject()})}catch(e){bgSwallow588('install.reinject',e)}
+try{B.runtime.onInstalled.addListener(reschedule);B.runtime.onStartup&&B.runtime.onStartup.addListener(reschedule)}catch(e){bgSwallow588('install.alarms',e)}
 // 规划器里点「发一条测试通知」才会发（用户点的）
-try{B.runtime.onMessage.addListener(m=>{if(m&&m.pcp==='test'&&B.notifications?.create){B.notifications.create('pcp-test-'+Date.now(),{type:'basic',iconUrl:B.runtime.getURL('icon-96.png'),title:'规划器提醒测试',message:'能看到这条，说明 Windows 右下角通知是通的。',priority:2})}})}catch(e){}
+try{B.runtime.onMessage.addListener(m=>{if(m&&m.pcp==='test'&&B.notifications?.create){B.notifications.create('pcp-test-'+Date.now(),{type:'basic',iconUrl:B.runtime.getURL('icon-96.png'),title:'规划器提醒测试',message:'能看到这条，说明 Windows 右下角通知是通的。',priority:2})}})}catch(e){bgSwallow588('notify.test',e)}
 // Initial scheduling occurs after BG_READY.
 
 // 解压版只能重新载入已替换的本地目录。磁盘版本和当前运行版分开核对。
@@ -113,7 +130,7 @@ async function diskVersion431(){
     if(r.ok===false)return '';
     const d=await r.json();
     if(d?.manifest_version===3&&validVersion431(d.version))return d.version;
-  }catch(_){}
+  }catch(e){bgSwallow588('update.manifest',e)}
   return '';
 }
 function checkDisk(){
@@ -129,14 +146,14 @@ function checkDisk(){
     await B.storage.local.set({pcpReopen:now,pcpLastReload:now});
     if(BG_PAUSED||rev!==BG_REV)return 'paused';
     B.runtime.reload();return 'loading';
-  })().catch(()=>'error').finally(()=>{diskJob431=null});
+  })().catch(e=>{bgSwallow588('update.disk',e);return 'error'}).finally(()=>{diskJob431=null});
   return diskJob431;
 }
-try{B.alarms&&B.alarms.onAlarm.addListener(a=>{if(a.name==='pcp-upd'){checkDisk();ensureAll()}})}catch(e){}
+try{B.alarms&&B.alarms.onAlarm.addListener(a=>{if(a.name==='pcp-upd'){checkDisk();ensureAll()}})}catch(e){bgSwallow588('alarms.disk',e)}
 try{B.runtime.onMessage.addListener((m,s,send)=>{
   if(m?.pcp!=='checkupdate'||s?.id!==B.runtime.id)return;
   checkDisk().then(send);return true;
-})}catch(e){}
+})}catch(e){bgSwallow588('update.listen',e)}
 
 // ---- 公开仓库版本检查（不用令牌）----
 const PUB_VER='https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/version.json';
@@ -161,7 +178,7 @@ async function gameNotes(force=false){
     const patch={pcpNotesAt:now};
     if(JSON.stringify(prev)!==JSON.stringify(rows))patch.pcpGameNews=rows;
     await B.storage.local.set(patch);
-  }catch(_){}finally{fetchingNotes=false}
+  }catch(e){bgSwallow588('update.notes',e)}finally{fetchingNotes=false}
 }
 B.runtime.onMessage.addListener((m,s,send)=>{
   if(m?.pcp!=='game-news'||s?.id!==B.runtime.id)return;
@@ -293,19 +310,20 @@ async function checkPublic(force=false){
     publicErrReason568='';
     return publicResult211=latest?.disk&&compareVer(latest.disk,latest.version)>=0?'reload':latest?'update':'current';
   }catch(e){
+    bgSwallow588('update.check',e);
     const reason568=classifyPubErr568(e);
     publicErrReason568=reason568;
-    if(!BG_PAUSED&&rev===BG_REV)try{await updateState211(null,true,rev,reason568)}catch(_){}
+    if(!BG_PAUSED&&rev===BG_REV)try{await updateState211(null,true,rev,reason568)}catch(e){bgSwallow588('update.state',e)}
     return publicResult211='error';
   }finally{publicBusy211=false}
 }
 function compareVer(a,b){const x=a.split('.').map(n=>+n||0),y=b.split('.').map(n=>+n||0);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0}
 
-try{B.alarms&&B.alarms.onAlarm.addListener(a=>{if(a.name==='pcp-pubver')checkPublic()})}catch(e){}
+try{B.alarms&&B.alarms.onAlarm.addListener(a=>{if(a.name==='pcp-pubver')checkPublic()})}catch(e){bgSwallow588('alarms.public',e)}
 try{B.runtime.onMessage.addListener((m,sender,send)=>{
   if(m?.pcp!=='checkPublicVersion'||sender?.id!==B.runtime.id)return;
   checkPublic(m.force===true).then(send,()=>send('error'));return true;
-})}catch(_){}
+})}catch(e){bgSwallow588('update.public',e)}
 
 
 // ---- 首领选队提示：游戏页发来「现在队里是哪几只」，这里在后台把这队模拟一遍，算出胜率（只读存档快照，不碰游戏）----
@@ -325,6 +343,7 @@ async function queueBackgroundCompute(run,sender,until){
     req.stop=reason=>{
       if(req.stopped)return;
       req.stopped=true;
+      if(reason==='timeout')bgSwallow588('compute.timeout',Error(reason));
       resolve({err:reason});
       if(req.active)req.cancelWorker?.();
     };
@@ -344,7 +363,7 @@ async function queueBackgroundCompute(run,sender,until){
     // Only release a timed-out job once its queue position is reached.
     const bounded=()=>req.stopped?{err:'timeout'}:Promise.race([invoke(),timeout]);
     const result=BG_COMPUTE_TAIL.then(bounded,bounded);
-    BG_COMPUTE_TAIL=result.catch(()=>{});
+    BG_COMPUTE_TAIL=result.catch(e=>bgSwallow588('compute.queue',e));
     return await Promise.race([result,timeout]);
   }finally{clearTimeout(timer);simRequests.delete(req)}
 }
@@ -367,7 +386,7 @@ let CALCD=null;async function calcData(){if(CALCD)return CALCD;const f=['species
 const BG_W_IDLE=60000;
 function makeBgPool(file){
   let w=null,idleT=0;
-  const drop=()=>{clearTimeout(idleT);idleT=0;if(w){try{w.terminate()}catch(_){}w=null}};
+  const drop=()=>{clearTimeout(idleT);idleT=0;if(w){try{w.terminate()}catch(e){bgSwallow588('pool.terminate',e)}w=null}};
   const arm=()=>{clearTimeout(idleT);idleT=setTimeout(drop,BG_W_IDLE)};
   const acquire=()=>{clearTimeout(idleT);idleT=0;if(!w){if(typeof Worker!=='function')throw Error('Worker unavailable');w=new Worker(B.runtime.getURL(file))}return w};
   return {acquire,arm,drop};
@@ -379,12 +398,8 @@ async function bossEval(m,req){if(!await bgActive())return {err:'paused'};const 
   const o=await P('pcpSnap');if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};const snap=o.pcpSnap;if(!snap||!Array.isArray(snap.mons))return {err:'nosnap'};
   if(typeof Worker!=='function'){await calcData();if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};const SH=PCC.shinyCtx(snap);PCC.setTiers(snap);if(m.mode&&!PCC.setBattleMode(+m.bid,+m.mode.elite,!!m.mode.chroma))return {err:'invalid-battle-mode'};const team=(m.uids||[]).map(u=>snap.mons.find(x=>String(x.u)===String(u))).filter(Boolean);if(!team.length||team.length!==m.uids.length)return {err:'队伍信息不全'};
     const r=PCC.bossWin(+m.bid,team,SH,800);return r&&!r.invalid?{win:r.win,dealt:r.dealt,n:team.length}:{err:'队伍或战斗参数无效'}}
-  return new Promise((resolve,reject)=>{let w;try{w=BG_W_CALC.acquire()}catch(e){reject(e);return}
-    let done=false;const finish=(err,value,drop)=>{if(done)return;done=true;BG_WORKERS.delete(cancel);if(req?.cancelWorker===cancel)req.cancelWorker=null;clearTimeout(timer);if(w){w.onmessage=null;w.onerror=null}if(drop)BG_W_CALC.drop();else BG_W_CALC.arm();err?reject(err):resolve(value)};
-    const cancel=()=>finish(new Error('paused'),null,true);BG_WORKERS.add(cancel);if(req)req.cancelWorker=cancel;const timer=setTimeout(()=>finish(new Error('timeout'),null,true),29000);
-    w.onerror=w.onmessageerror=e=>finish(new Error(e.message||'Worker 失败'),null,true);w.onmessage=e=>{const x=e.data||{};if(x.t==='evalDone')finish(null,x.res,false);else if(x.t==='fail')finish(new Error(x.err||'Worker 失败'),null,true)};
-    w.postMessage({t:'bossEval',base:B.runtime.getURL('data/'),snap,bid:+m.bid,uids:m.uids||[],mode:m.mode||null})})}
-try{B.runtime.onMessage.addListener((m,s,send)=>{if(m&&m.pcp==='bossEval'){queueBackgroundCompute(req=>bossEval(m,req),s,m.deadline).then(send,e=>send({err:String(e&&e.message||e)}));return true}})}catch(e){}
+  return runWorker588(BG_W_CALC,req,{t:'bossEval',base:B.runtime.getURL('data/'),snap,bid:+m.bid,uids:m.uids||[],mode:m.mode||null},'evalDone')}
+try{B.runtime.onMessage.addListener((m,s,send)=>{if(m&&m.pcp==='bossEval'){queueBackgroundCompute(req=>bossEval(m,req),s,m.deadline).then(send,e=>send({err:String(e&&e.message||e)}));return true}})}catch(e){bgSwallow588('boss.eval.listen',e)}
 
 // ---- 游戏里打开选队框时，如果这一场还没算过（比如超级团体战），后台现算一次，存进缓存（只读存档快照）----
 async function bossPlan(m,req){if(!await bgActive())return {err:'paused'};const rev=BG_REV;if(typeof PCJ==='undefined')return {err:'nocalc'};await calcData();if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};
@@ -399,7 +414,7 @@ async function bossPlan(m,req){if(!await bgActive())return {err:'paused'};const 
   const reply88=res=>res.quick?{err:'incomplete'}:{ok:1,team:res.team,win:res.win,dealt:res.dealt,owner:PCP.ugOwner(snap)};
   const job={k:'boss',bid:+m.bid,size:+m.size||6,rule:m.mega?(PCJ.MEGA_RAID_IDS.includes(+m.bid)?PCC.BOSSRULE.mega:PCC.BOSSRULE.plain):(m.elite?PCC.BOSSRULE.elite:PCC.BOSSRULE.legend),...(m.elite?{elite:1}:{}),...(m.mode575&&Number.isInteger(m.mode575.tier)?{mode575:m.mode575}:{})};
   if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};const SH=PCC.shinyCtx(snap);
-  let meta={};try{meta=await (await fetch(B.runtime.getURL('data/meta.json'))).json()}catch(_){}
+  let meta={};try{meta=await (await fetch(B.runtime.getURL('data/meta.json'))).json()}catch(e){bgSwallow588('data.meta',e)}
   if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:"paused"};
   const codeVer=(B.runtime&&B.runtime.getManifest&&B.runtime.getManifest().version)||'ondemand';
   const ver=PCJ.verOf?PCJ.verOf(meta,codeVer):codeVer;
@@ -415,24 +430,55 @@ async function bossPlan(m,req){if(!await bgActive())return {err:'paused'};const 
     PCJ.setDeadline?.((req?.deadline||Date.now()+28700)-500);
     try{res=PCJ.run(job,snap,ver)}finally{PCJ.setDeadline?.(0)}
   }
-  else res=await new Promise((resolve,reject)=>{let w;try{w=BG_W_CALC.acquire()}catch(e){reject(e);return}
-    let done=false;const timer=setTimeout(()=>finish(new Error('timeout'),null,true),29000);
-    const cancel=()=>finish(new Error('paused'),null,true);BG_WORKERS.add(cancel);if(req)req.cancelWorker=cancel;
-    const finish=(err,value,drop)=>{if(done)return;done=true;BG_WORKERS.delete(cancel);if(req?.cancelWorker===cancel)req.cancelWorker=null;clearTimeout(timer);if(w){w.onmessage=null;w.onerror=null}if(drop)BG_W_CALC.drop();else BG_W_CALC.arm();err?reject(err):resolve(value)};
-    w.onerror=w.onmessageerror=e=>finish(new Error(e.message||'Worker 失败'),null,true);
-    w.onmessage=e=>{const x=e.data||{};if(x.t==='done')finish(null,x.res,false);else if(x.t==='fail')finish(new Error(x.err||'Worker 失败'),null,true)};
-    w.postMessage({t:'run',base:B.runtime.getURL('data/'),jobs:[{job,key,tag}],snap,ver,deadline:req?.deadline})});
+  else res=await runWorker588(BG_W_CALC,req,{t:'run',base:B.runtime.getURL('data/'),jobs:[{job,key,tag}],snap,ver,deadline:req?.deadline});
   if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};if(!res||res.err||res.none)return {err:res&&res.err||'nores'};
   const o2=direct36?{pcpSnap:m.picker36}:await P(['pcpCalcCache026','pcpSnap']);if(!o2.pcpSnap||PCP.ugOwner(o2.pcpSnap)!==PCP.ugOwner(snap))return {err:'owner'};if(!PCC.bossMatches(tag,o2.pcpSnap,res))return {err:'stage-changed'};if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};const C1=o2.pcpCalcCache026&&typeof o2.pcpCalcCache026==='object'?o2.pcpCalcCache026:{};
   if(m.available88)return reply88(res);
   C1.byKey=C1.byKey||{};C1.byTag=C1.byTag||{};
   C1.byKey[key]={tag,res,at:Date.now(),ms:Date.now()-t0,onDemand:1};C1.byTag[tag]=key;
   await B.storage.local.set({pcpCalcCache026:C1});return {ok:1,ms:Date.now()-t0}}
-try{B.runtime.onMessage.addListener((m,s,send)=>{if(m&&m.pcp==='bossPlan'){queueBackgroundCompute(req=>bossPlan(m,req),s,m.deadline).then(send,e=>send({err:String(e&&e.message||e)}));return true}})}catch(e){}
+try{B.runtime.onMessage.addListener((m,s,send)=>{if(m&&m.pcp==='bossPlan'){queueBackgroundCompute(req=>bossPlan(m,req),s,m.deadline).then(send,e=>send({err:String(e&&e.message||e)}));return true}})}catch(e){bgSwallow588('boss.plan.listen',e)}
 
 // ---- 0.4.1/0.4.25：糖果工厂、宝可方块首领与对战塔（P-10 L2 每周按 weekKey 自动重置）----
 const evtHash=t=>{let h=0x811c9dc5;for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619)>>>0}return h.toString(36)};
 const EVT_BUSY={};
+// Fire-and-forget API calls may throw synchronously or return a rejected promise.
+function bgWatch588(tag,run){
+  try{run()?.catch?.(e=>bgSwallow588(tag,e))}catch(e){bgSwallow588(tag,e)}
+}
+// The compute queue serializes pool use. Every exit (including clone errors)
+// releases its cancellation hook and only successful requests keep the worker.
+function runWorker588(pool,req,message,reply='done',progress){
+  return new Promise((resolve,reject)=>{
+    let w,timer,done=false;
+    const cancel=()=>finish(Error('paused'));
+    function finish(err,value){
+      if(done)return;
+      done=true;clearTimeout(timer);BG_WORKERS.delete(cancel);
+      if(req?.cancelWorker===cancel)req.cancelWorker=null;
+      if(w)w.onmessage=w.onerror=w.onmessageerror=null;
+      if(err){
+        if(err.message!=='paused')bgSwallow588('worker.'+message.t,err);
+        pool.drop();reject(err);
+      }else{pool.arm();resolve(value)}
+    }
+    try{
+      w=pool.acquire();
+      BG_WORKERS.add(cancel);if(req)req.cancelWorker=cancel;
+      timer=setTimeout(()=>finish(Error('timeout')),29000);
+      const fallback=message.kind?'Worker failed':'Worker 失败';
+      w.onerror=w.onmessageerror=e=>finish(Error(e?.message||fallback));
+      w.onmessage=e=>{
+        if(done)return;
+        const x=e.data||{};
+        if(x.t===reply)finish(null,x.res);
+        else if(x.t==='fail')finish(Error(x.err||fallback));
+        else if(x.t==='progress')progress?.(x);
+      };
+      w.postMessage(message);
+    }catch(e){finish(e||Error('Worker failed'))}
+  });
+}
 async function runEvtInline(kind,arg,snap,pace,deadline=Date.now()+28000,taste="atk"){
   if(kind==='tower'){
     if(typeof PCT==='undefined')throw new Error('noPCT');
@@ -451,7 +497,7 @@ async function runEvtInline(kind,arg,snap,pace,deadline=Date.now()+28000,taste="
     const r=PCF.best(box,arg,shb,{maxDex,deadline,today:PCF.today(),last:snap.candy?.last});if(!r)throw new Error('nores');
     const cal=PCF.CAL||1,predF=Math.round(r.avg*cal);
     const rew=PCF.predictRewardsAvg&&Array.isArray(r.floors)&&r.floors.length?PCF.predictRewardsAvg(r.floors.map(x=>x*cal)):(PCF.predictRewards?PCF.predictRewards(predF):null);
-    let time=null;try{if(PCF.estimateTime){const last=snap.candy&&snap.candy.last,spd=(snap.training&&+snap.training.speed)||1;const byU=new Map(snap.mons.map(x=>[String(x.u),x]));const lt=last&&Array.isArray(last.team)?last.team.map(u=>byU.get(String(u))).filter(Boolean):[];const p0=last?.type===arg&&PCF.paceFromLast?PCF.paceFromLast(last,lt.map(x=>PCF._ally(x,shb)),{maxDex}):null;const recU=r.team.map(u=>byU.get(String(u))).filter(Boolean).map(x=>PCF._ally(x,shb));time=PCF.estimateTime(recU,PCF.today(),arg,predF,{maxDex,pace:p0,speed:spd});if(time&&p0)time.last={floor:p0.floor,ms:p0.ms,gameMin:p0.ms/60000,min:p0.ms/(time.speedPace||1)/60000,day:p0.day,type:p0.type}}}catch(_){time=null}
+    let time=null;try{if(PCF.estimateTime){const last=snap.candy&&snap.candy.last,spd=(snap.training&&+snap.training.speed)||1;const byU=new Map(snap.mons.map(x=>[String(x.u),x]));const lt=last&&Array.isArray(last.team)?last.team.map(u=>byU.get(String(u))).filter(Boolean):[];const p0=last?.type===arg&&PCF.paceFromLast?PCF.paceFromLast(last,lt.map(x=>PCF._ally(x,shb)),{maxDex}):null;const recU=r.team.map(u=>byU.get(String(u))).filter(Boolean).map(x=>PCF._ally(x,shb));time=PCF.estimateTime(recU,PCF.today(),arg,predF,{maxDex,pace:p0,speed:spd});if(time&&p0)time.last={floor:p0.floor,ms:p0.ms,gameMin:p0.ms/60000,min:p0.ms/(time.speedPace||1)/60000,day:p0.day,type:p0.type}}}catch(e){bgSwallow588('candy.estimate',e);time=null}
     const taste=PCF.tasteGain?PCF.tasteGain(r.team.map(u=>box.find(m=>String(m.u)===String(u))).filter(Boolean),arg,shb,{maxDex,today:PCF.today()}):null;
     res={kind,type:arg,top314:r.top.map(x=>x.u),team:r.team,avg:r.avg,lo:r.lo,hi:r.hi,cal:PCF.CAL,edge:r.edge,payout:r.payout,gaps:r.gaps,wave:r.wave,orders:r.orders,coverage:r.coverage,poolSize:r.poolSize,maxDex,rewards:rew,taste,time,floors:r.floors};
   }else{
@@ -478,7 +524,7 @@ function candyWorker412(tab){
   let closed=false;
   const proxy={
     postMessage(msg){if(!closed)port.postMessage(msg)},
-    terminate(){if(closed)return;closed=true;try{port.disconnect()}catch{}}
+    terminate(){if(closed)return;closed=true;try{port.disconnect()}catch(e){bgSwallow588('candy.disconnect',e)}}
   };
   port.onMessage.addListener(data=>{if(!closed)proxy.onmessage?.({data})});
   port.onDisconnect.addListener(()=>{
@@ -505,8 +551,7 @@ function verify314(key,entry,snap,tab){
   const memoKey=t=>JSON.stringify([signature,day,type,t,trials]);
   function interrupt(){
     if(job!==active314||job.ended)return;
-    w?.terminate();
-    finish(false).catch(()=>{});
+    finish(false).catch(e=>bgSwallow588('candy.interrupt',e));
   }
   // Only coalesce display updates. Replay records and watchdogs still run per message.
   let lastDisplay462=-Infinity,pendingDisplay462;
@@ -519,13 +564,17 @@ function verify314(key,entry,snap,tab){
     }
     pendingDisplay462=undefined;
     lastDisplay462=now;
-    B.storage.local.set({pcpCandyProgress:{kind:'candy',type,key,at:entry.at,done,total,label:(trials>=32?'深度复核 ':'轻量复核 ')+done+' / '+total+' 趟'}});
+    B.storage.local.set({pcpCandyProgress:{kind:'candy',type,key,at:entry.at,done,total,label:(trials>=32?'深度复核 ':'轻量复核 ')+done+' / '+total+' 趟'}})?.catch?.(e=>bgSwallow588('candy.progress',e));
   }
   function arm(){
     clearTimeout(timer);timer=setTimeout(fail,45000);
   }
+  function release(){
+    const current=w;w=null;
+    try{current?.terminate()}catch(e){bgSwallow588('candy.terminate',e)}
+  }
   function stop(){
-    clearTimeout(timer);clearTimeout(deadline);w?.terminate();BG_WORKERS.delete(interrupt);
+    clearTimeout(timer);clearTimeout(deadline);release();BG_WORKERS.delete(interrupt);
     B.storage.onChanged.removeListener(changed);
     if(active314===job)active314=null;
   }
@@ -541,8 +590,8 @@ function verify314(key,entry,snap,tab){
   BG_WORKERS.add(interrupt);B.storage.onChanged.addListener(changed);
   async function finish(ok){
     if(job!==active314||job.ended)return;
-    job.ended=true;clearTimeout(timer);w?.terminate();
-    if(pendingDisplay462!==undefined){try{progress(pendingDisplay462,true)}catch{}}
+    job.ended=true;clearTimeout(timer);release();
+    if(pendingDisplay462!==undefined){try{progress(pendingDisplay462,true)}catch(e){bgSwallow588('candy.progress',e)}}
     try{
       const {pcpEvtPlan:cache,pcpSnap:s}=await readCandy494(type);
       if(job!==active314||(ok&&BG_PAUSED)||!valid(s)||cache?.['last|candy|'+type]?.key!==key||
@@ -557,10 +606,13 @@ function verify314(key,entry,snap,tab){
       await B.storage.local.set({pcpEvtPlan:cache});
     }finally{stop()}
   }
-  const fail=()=>finish(false).catch(()=>{});
+  const fail=e=>{
+    if(e)bgSwallow588('candy.worker',e);
+    return finish(false).catch(err=>bgSwallow588('candy.finish',err));
+  };
   function run(){
     while(rows.length<teams.length&&completed315.has(memoKey(teams[rows.length])))rows.push(completed315.get(memoKey(teams[rows.length])));
-    if(rows.length===teams.length){finish(true).catch(()=>{});return}
+    if(rows.length===teams.length){finish(true).catch(e=>bgSwallow588('candy.finish',e));return}
     const team=teams[rows.length];
     const mons=team.map(u=>{
       const {i,l,r,s,taste,b}=snap.mons.find(m=>String(m.u)===String(u));
@@ -575,7 +627,7 @@ function verify314(key,entry,snap,tab){
       if(count===trials)return w.onmessage({data:resume404.prefix});
       w.postMessage({experiment:PCF.experiment414(snap,mons,day,type,trials,resume404?.prefix)});
     };
-    if(resume404&&B.storage.local.get)P([resume404.name]).then(dispatch,()=>dispatch(null));else dispatch(null);
+    if(resume404&&B.storage.local.get)P([resume404.name]).then(dispatch,()=>dispatch(null)).catch(fail);else dispatch(null);
   }
   timer=setTimeout(fail,30000);deadline=setTimeout(fail,180000);
   (async()=>{
@@ -587,20 +639,20 @@ function verify314(key,entry,snap,tab){
     w.onerror=w.onmessageerror=fail;
     w.onmessage=({data:r})=>{
       if(job!==active314||job.ended)return;
-      if(r.partial){
-        resume404?.record(r);arm();progress(rows.length*trials+r.n);
-        return;
-      }
       try{
+        if(r.partial){
+          resume404?.record(r);arm();progress(rows.length*trials+r.n);
+          return;
+        }
         const row=PCF.settle314(teams[rows.length],r,trials);
         if(!row)return fail();
         resume404?.record(r);
         if(completed315.size>=24)completed315.delete(completed315.keys().next().value);
         completed315.set(memoKey(row.team),row);
         rows.push(row);
-        if(rows.length===teams.length)finish(true).catch(()=>{});
+        if(rows.length===teams.length)finish(true).catch(e=>bgSwallow588('candy.finish',e));
         else run();
-      }catch{fail()}
+      }catch(e){fail(e)}
     };
     run();
   })().catch(fail);
@@ -655,7 +707,7 @@ B.runtime.onMessage.addListener((m,s,send)=>{
       cache[m.key]=entry;
       await B.storage.local.set({pcpEvtPlan:cache});
       if(!BG_PAUSED)verify314(m.key,entry,snap,s.tab?.id);
-    })().catch(()=>{});
+    })().catch(e=>bgSwallow588('candy.retry',e));
   }
   if(m?.pcp==='deep314'&&s.id===B.runtime.id&&s.url?.startsWith(B.runtime.getURL('planner.html'))){
     applyDeep314(m).then(send,()=>send(false));return true;
@@ -668,7 +720,7 @@ B.runtime.onMessage.addListener((m,s,send)=>{
       if(entry?.res?.pending314&&!snap?.candy?.run&&await bgActive()&&m.key!==active314?.key&&
          cache?.['last|candy|'+entry.res.type]?.key===m.key&&entry.res.eventSignature===PCP.eventSignature(snap,'candy'))
         verify314(m.key,entry,snap,s.tab?.id);
-    })().catch(()=>{});
+    })().catch(e=>bgSwallow588('candy.resume',e));
   }
   if(m?.pcp==='deepVerify313'&&s.id===B.runtime.id){
     (async()=>{
@@ -681,7 +733,7 @@ B.runtime.onMessage.addListener((m,s,send)=>{
       cache[key]=next;
       await B.storage.local.set({pcpEvtPlan:cache});
       if(!BG_PAUSED)verify314(key,next,snap,s.tab?.id);
-    })().catch(()=>{});
+    })().catch(e=>bgSwallow588('candy.deep',e));
   }
 });
 async function evtPlan(m,req){if(!await bgActive())return {err:'paused'};const rev=BG_REV;
@@ -734,15 +786,12 @@ async function evtPlan(m,req){if(!await bgActive())return {err:'paused'};const r
   return EVT_BUSY[key]=(async()=>{try{
     let res;
     if(typeof Worker!=='function'){res=await runEvtInline(kind,arg,snap,m.pace,req?.deadline,taste)}
-    else try{res=await new Promise((resolve,reject)=>{let w;try{w=BG_W_EVT.acquire()}catch(e){reject(e);return}
-      let done=false;const timer=setTimeout(()=>finish(new Error('timeout'),null,true),29000);
-      const cancel=()=>finish(new Error('paused'),null,true);BG_WORKERS.add(cancel);if(req)req.cancelWorker=cancel;
-      const finish=(err,value,drop)=>{if(done)return;done=true;BG_WORKERS.delete(cancel);if(req?.cancelWorker===cancel)req.cancelWorker=null;clearTimeout(timer);if(w){w.onmessage=null;w.onerror=null}if(drop)BG_W_EVT.drop();else BG_W_EVT.arm();err?reject(err):resolve(value)};
-      w.onerror=w.onmessageerror=e=>finish(new Error(e.message||'Worker failed'),null,true);
-      w.onmessage=e=>{const x=e.data||{};if(x.t==='progress'&&(kind==='candy'||kind==='tower'))B.storage.local.set({pcpCandyProgress:{kind,type:arg,label:x.label}});if(x.t==='done')finish(null,x.res,false);else if(x.t==='fail')finish(new Error(x.err||'Worker failed'),null,true)};
-      w.postMessage({t:'run',base:B.runtime.getURL('data/'),kind,arg,snap,held,taste,pace:m.pace,deadline:req?.deadline})});
+    else try{
+      res=await runWorker588(BG_W_EVT,req,{t:'run',base:B.runtime.getURL('data/'),kind,arg,snap,held,taste,pace:m.pace,deadline:req?.deadline},'done',x=>{
+        if(kind==='candy'||kind==='tower')bgWatch588('event.progress',()=>B.storage.local.set({pcpCandyProgress:{kind,type:arg,label:x.label}}));
+      });
     }catch(workerErr){
-      if(kind!=='tower')throw workerErr;
+      if(kind!=='tower'||req?.stopped||BG_PAUSED||rev!==BG_REV)throw workerErr;
       res=await runEvtInline(kind,arg,snap,m.pace,req?.deadline,taste);
     }
     if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};
@@ -762,10 +811,10 @@ async function evtPlan(m,req){if(!await bgActive())return {err:'paused'};const r
     if(res.pending314)verify314(key,C1[key],snap,req?.tab);
     return {ok:1,key,res}}
   catch(e){return {err:String(e&&e.message||e)}}finally{delete EVT_BUSY[key]}})()}
-try{B.runtime.onMessage.addListener((m,s,send)=>{if(m&&m.pcp==='evtPlan'){queueBackgroundCompute(req=>evtPlan(m,req),s,m.kind==='tower'?Math.min(Date.now()+19500,m.deadline||Infinity):m.deadline).then(send,e=>send({err:String(e&&e.message||e)}));return true}})}catch(e){}
+try{B.runtime.onMessage.addListener((m,s,send)=>{if(m&&m.pcp==='evtPlan'){queueBackgroundCompute(req=>evtPlan(m,req),s,m.kind==='tower'?Math.min(Date.now()+19500,m.deadline||Infinity):m.deadline).then(send,e=>send({err:String(e&&e.message||e)}));return true}})}catch(e){bgSwallow588('event.listen',e)}
 
 // 0.4.23：面板里的「— 缩小」「关闭」双保险——面板发来的扩展消息，原样转给它所在标签页的游戏页脚本
-try{B.runtime.onMessage.addListener((m,s)=>{if(!m||(m.pcp!=='panel-collapse'&&m.pcp!=='panel-close'))return;const id=s&&s.tab&&s.tab.id;if(id==null)return;try{const r=B.tabs.sendMessage(id,m,{frameId:0});if(r&&r.catch)r.catch(()=>{})}catch(e){}})}catch(e){}
+try{B.runtime.onMessage.addListener((m,s)=>{if(!m||(m.pcp!=='panel-collapse'&&m.pcp!=='panel-close'))return;const id=s&&s.tab&&s.tab.id;if(id==null)return;bgWatch588('panel.send',()=>B.tabs.sendMessage(id,m,{frameId:0}))})}catch(e){bgSwallow588('panel.listen',e)}
 
 B.runtime.onMessage.addListener((m,s,send)=>{
   if(m?.pcp!=='away309'||!s.tab||!s.url?.startsWith('https://pokecatch-online.app/')||![5,10].includes(m.minutes))return;
@@ -790,7 +839,7 @@ B.runtime.onMessage.addListener((m,s,send)=>{
 B.runtime.onMessage.addListener((m,s,send)=>{
   if(m?.pcp!=='readFriends570'||!s.tab?.id||!s.url?.startsWith('https://pokecatch-online.app/'))return;
   if(typeof B.scripting?.executeScript!=='function'){send({ok:false,reason:'no-scripting'});return}
-  B.scripting.executeScript({
+  Promise.resolve().then(()=>B.scripting.executeScript({
     target:{tabId:s.tab.id,frameIds:[0]},
     world:'MAIN',
     func:()=>{
@@ -827,20 +876,21 @@ B.runtime.onMessage.addListener((m,s,send)=>{
         return {ok:true,list};
       }catch(e){return {ok:false,reason:String(e?.message||e)}}
     }
-  }).then(res=>{
+  })).then(res=>{
     const payload=res?.[0]?.result;
     send(payload&&payload.ok?payload:{ok:false,reason:payload?.reason||'empty'});
-  },e=>send({ok:false,reason:String(e?.message||e)}));
+  },e=>{bgSwallow588('friends570.inject',e);send({ok:false,reason:String(e?.message||e)})});
   return true;
 });
 
 B.runtime.onMessage.addListener((m,s,send)=>{
   if(m?.pcp!=='readFriendsAnyTab584')return;
   if(typeof B.scripting?.executeScript!=='function'||typeof B.tabs?.query!=='function'){send({ok:false,cards:[]});return}
-  B.tabs.query({url:'https://pokecatch-online.app/*'}).then(tabs=>{
+  (async()=>{
+    const tabs=await B.tabs.query({url:'https://pokecatch-online.app/*'});
     const tab=tabs?.[0];
-    if(!tab?.id)return send({ok:false,cards:[]});
-    return B.scripting.executeScript({
+    if(!tab?.id)return {ok:false,cards:[]};
+    const res=await B.scripting.executeScript({
       target:{tabId:tab.id,frameIds:[0]},
       world:'MAIN',
       func:()=>{
@@ -869,10 +919,14 @@ B.runtime.onMessage.addListener((m,s,send)=>{
             fi++;
           }
           return {ok:cards.length>0,cards};
-        }catch(_){return {ok:false,cards:[]}}
+        }catch(_){return {ok:false,cards:[],failed584:true}}
       }
-    }).then(res=>send(res?.[0]?.result||{ok:false,cards:[]}),()=>send({ok:false,cards:[]}));
-  },()=>send({ok:false,cards:[]}));
+
+    });
+    const payload=res?.[0]?.result;
+    if(!payload||payload.failed584)throw Error('friend bridge');
+    return payload;
+  })().then(send,e=>{bgSwallow588('friends584.read',e);send({ok:false,cards:[]})});
   return true;
 });
 
@@ -880,32 +934,67 @@ B.runtime.onMessage.addListener((m,s,send)=>{
 // Content-script blob:https:// workers in Gecko cannot reliably importScripts/fetch
 // moz-extension:// scripts/JSONs and can race synchronous URL.revokeObjectURL.
 const BG_PORT_FILES567=new Set(['worker.js','evtworker.js','candy-worker.js','save-worker.js','farm-worker.js','market221.js','blocworker.js','giant-worker.js','away306.js']);
+// Keep only fixed call-site tags and error classes, never payloads or URLs.
+// Lazily allocated so early import failures can be recorded too.
+function bgSwallow588(tag,err){
+  const ring=bgSwallow588.ring??=[],at=Date.now();
+  if(ring.some(x=>x.tag===tag&&at>=x.at&&at-x.at<30000))return;
+  const name=err?.name;
+  const type=['TypeError','RangeError','SyntaxError','AbortError','DataCloneError','QuotaExceededError','SecurityError'].includes(name)?name:'Error';
+  const i=bgSwallow588.next||0;
+  ring[i]={tag,at,type};bgSwallow588.next=(i+1)%64;
+}
+const bgPorts588=new Set();
 if(typeof Worker==='function'&&B.runtime?.onConnect?.addListener){
   B.runtime.onConnect.addListener(port=>{
     if(port.name!=='pcp-worker567'||port.sender?.id!==B.runtime.id)return;
-    let w=null,dead=false,queue=[];
-    const cleanup=()=>{dead=true;queue.length=0;if(w){try{w.terminate()}catch(_){}w=null}};
-    const send=obj=>{if(!dead)try{port.postMessage(obj)}catch(_){cleanup()}};
+    let w=null,dead=false,queue=[],generation=0,url=null,revokeTimer,initTimer;
+    const revoke=()=>{
+      clearTimeout(revokeTimer);
+      if(url)try{URL.revokeObjectURL(url)}catch(e){bgSwallow588('port.revoke',e)}
+      url=null;
+    };
+    const release=()=>{
+      generation++;clearTimeout(initTimer);
+      const old=w;w=null;
+      if(old){
+        old.onmessage=old.onerror=old.onmessageerror=null;
+        try{old.terminate()}catch(e){bgSwallow588('port.terminate',e)}
+      }
+      revoke();
+    };
+    const cleanup=()=>{
+      if(dead)return;
+      dead=true;queue.length=0;bgPorts588.delete(cleanup);release();
+    };
+    const send=obj=>{if(!dead)try{port.postMessage(obj)}catch(e){bgSwallow588('port.send',e);cleanup()}};
+    const fail=e=>{
+      bgSwallow588('port.worker',e);
+      send({t:'err567',message:String(e?.message||e||'Worker error')});cleanup();
+    };
+    bgPorts588.add(cleanup);
     port.onDisconnect.addListener(cleanup);
     const bind=worker=>{
-      if(dead){try{worker.terminate()}catch(_){}return}
-      w=worker;
-      w.onmessage=e=>send({t:'msg567',data:e.data});
-      w.onerror=e=>send({t:'err567',message:e?.message||'Worker error'});
-      w.onmessageerror=()=>send({t:'err567',message:'Worker message error'});
-      while(queue.length&&!dead)w.postMessage(queue.shift());
+      clearTimeout(initTimer);w=worker;
+      w.onmessage=e=>{if(w===worker)send({t:'msg567',data:e.data})};
+      w.onerror=e=>{if(w===worker)fail(Error(e?.message||'Worker error'))};
+      w.onmessageerror=()=>{if(w===worker)fail(Error('Worker message error'))};
+      const pending=queue;queue=[];
+      for(const item of pending)if(w===worker)worker.postMessage(item);
     };
-    const start=async(file,candy313)=>{
+    const start=async(file,candy313,gen)=>{
       if(!BG_PORT_FILES567.has(file))throw Error('Unsupported worker: '+file);
       if(file!=='giant-worker.js'&&file!=='away306.js'){
         bind(new Worker(B.runtime.getURL(file)));
         return;
       }
+      initTimer=setTimeout(()=>{if(gen===generation)fail(Error('Worker init timeout'))},30000);
       const base=B.runtime.getURL('');
       const r1=await fetch(B.runtime.getURL(file));if(!r1.ok)throw Error('worker '+file);
-      let source=await r1.text();
+      let source=await r1.text();if(gen!==generation)return;
       const [r0,r2]=await Promise.all([fetch(B.runtime.getURL('engine-data570.js')),fetch(B.runtime.getURL(candy313?'candy-engine.js':'giant-engine.js'))]);if(!r0.ok||!r2.ok)throw Error('engine');
       let code=(await r0.text())+'\n'+(await r2.text());
+      if(gen!==generation)return;
       if(file==='away306.js'){
         const marker='Rs.type==="victory"&&Oe.battles++';
         const startMark='function Xn(r){const h=un(r);';
@@ -913,15 +1002,29 @@ if(typeof Worker==='function'&&B.runtime?.onConnect?.addListener){
         code=code.replace(startMark,'function Xn(r){Wt=null;const h=un(r);').replace(marker,'observe306(Rs,qt+r-lt),'+marker);
       }
       source=source.replace("importScripts('giant-engine.js');",()=>code);
-      const url=URL.createObjectURL(new Blob(['self.__PCP_BASE='+JSON.stringify(base)+';\n',source],{type:'text/javascript'}));
-      const worker=new Worker(url);
-      setTimeout(()=>{try{URL.revokeObjectURL(url)}catch(_){}},15000);
-      bind(worker);
+      url=URL.createObjectURL(new Blob(['self.__PCP_BASE='+JSON.stringify(base)+';\n',source],{type:'text/javascript'}));
+      revokeTimer=setTimeout(revoke,15000);
+      bind(new Worker(url));
     };
     port.onMessage.addListener(m=>{
       if(dead||!m)return;
-      if(m.t==='init567'){start(m.file,!!m.candy313).catch(e=>send({t:'err567',message:String(e?.message||e)}));return}
-      if(m.t==='post567'){if(w)w.postMessage(m.data);else queue.push(m.data)}
+      if(m.t==='init567'){
+        if(generation)queue.length=0;
+        release();
+        const gen=generation;
+        start(m.file,!!m.candy313,gen).catch(e=>{if(gen===generation)fail(e)});
+      }else if(m.t==='post567'){
+        if(!w)queue.push(m.data);
+        else try{w.postMessage(m.data)}catch(e){fail(e)}
+      }
     });
   });
 }
+function shutdownWorkers588(){
+  for(const req of [...simRequests])req.stop('paused');
+  for(const cancel of [...BG_WORKERS])cancel();
+  killBgWorkers();
+  for(const cleanup of [...bgPorts588])cleanup();
+}
+B.runtime.onSuspend?.addListener(shutdownWorkers588);
+globalThis.addEventListener?.('pagehide',shutdownWorkers588);
