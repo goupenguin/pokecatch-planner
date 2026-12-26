@@ -4,7 +4,7 @@
 const C={};
 const D={}; // 数据
 // Static indices are shared by all jobs in a long-lived worker.
-let bossIndex=new Map(), shinyForms174=new Map(),dexMemo174=null;
+let bossIndex=new Map(), shinyForms174=new Map(),dexMemo174=null,effMat569=null;
 // Runtime entry points validate a complete dataset before publishing it.
 // Standalone grid benchmarks can still explicitly load just the grid tables.
 C.validateCombat=d=>{
@@ -31,6 +31,7 @@ C.setData=d=>{
   panelTiers=null;
   if(['bloc','moves','species','taste','evo','live','farm','xp','story'].some(k=>k in d&&d[k]!==D[k]))storyCache.clear();
   if(d.ug&&d.ug!==D.ug){for(const k of Object.keys(grids))delete grids[k];plans.clear();costMemo.clear();sharedCosts176.clear();depthMemo.clear();depthPre.clear();depthSamples.clear();ugPoolMemo.clear();ugTblSrc=null;if(typeof resetUgEngCaches==='function')resetUgEngCaches()}if(['bloc','moves','boss','taste','species','evo'].some(k=>k in d&&d[k]!==D[k])){if(typeof resetBossCaches==='function')resetBossCaches();if(typeof resetUgEngCaches==='function')resetUgEngCaches()}Object.assign(D,d);if(d.boss)bossIndex=new Map(d.boss.bosses.map((id,i)=>[+id,i]));
+  if(d.bloc?.tc)effMat569=G.PCPCombatCore569?.buildEffMatrix?G.PCPCombatCore569.buildEffMatrix(d.bloc.tc):null;
   if(d.species){
     // The ordinary regional dex also recognises Unown letters. The stat
     // counter only merges IDs explicitly listed in FORMS.LIST.
@@ -2518,7 +2519,11 @@ C.CHROMA_SHINY=1.1;
 
 function canEngSim(bid){return !!(D.bloc&&D.bloc.sp&&D.bloc.tc&&D.moves&&D.moves.mv&&D.moves.learn&&D.bloc.sp[bid])}
 C.canBossModel=bid=>C.bossIdx(+bid)>=0||canEngSim(+bid);
-function rawEff(t,tys){const r=D.bloc.tc[t];if(!r)return 1;let e=1;for(let i=0;i<tys.length;i++){const v=r[tys[i]];if(v!==undefined)e*=v}return e}
+function rawEff(t,tys){
+  const m=effMat569,K=G.PCPCombatCore569;
+  if(m&&K)return K.rawEffMatrix(m,t,tys);
+  const r=D.bloc.tc[t];if(!r)return 1;let e=1;for(let i=0;i<tys.length;i++){const v=r[tys[i]];if(v!==undefined)e*=v}return e;
+}
 function clampEff(t,tys){const e=rawEff(t,tys);return e>4?4:e<0?0:e}
 function wxMult(w,night,t,raidTypes){let m=1;const d=w&&typeof w==='object'?w:(w&&ENG_WX[w]);if(d&&d[t])m*=d[t];if(raidTypes&&w&&raidTypes.includes(t))m*=1.2;if(night&&(t==='ghost'||t==='dark'))m*=1.1;return m}
 function tasteMultOf(m,stat,o){
@@ -2540,7 +2545,7 @@ function engMoveSpec(mv,aSt,aTy,aLv,dSt,dTy,dLv,w,ni,rTy,aDeb,dDeb){
   const key=mv[0],type=mv[1],phys=mv[2]==='phys',pow=mv[3],acc=mv[4],tl=key==='struggle';
   const eff=tl?1:clampEff(type,dTy);
   const atk=(phys?aSt.atk:aSt.spa)*(aDeb?0.75:1),def=Math.max(1,(phys?dSt.def:dSt.spd)*(dDeb?0.75:1));
-  const stab=tl?1:(aTy.includes(type)?1.5:1),wm=tl?1:wxMult(w,ni,type,rTy),lg=Math.pow(1.06,aLv-dLv);
+  const stab=tl?1:(aTy.includes(type)?1.5:1),wm=tl?1:wxMult(w,ni,type,rTy),dLvDiff=aLv-dLv,lg=dLvDiff>=-100&&dLvDiff<=100?ugGaps[100+dLvDiff]:Math.pow(1.06,dLvDiff);
   const mh=tl?null:ENG_MH[key];let mhKind=0,mhN=1,mhArr=null,hPow=pow,mPow=pow;
   if(typeof mh==='number'){mhKind=1;mhN=mh;hPow=pow/mh;mPow=pow}
   else if(mh==='2-5'){mhKind=2;mhN=0;hPow=Math.round(pow/3.1);mPow=2*hPow}

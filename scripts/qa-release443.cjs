@@ -17,7 +17,8 @@ function syncVersion(version,summary){
   const parts=current.version.split('.').map(Number);
   const nextPatch=[parts[0],parts[1],parts[2]+1].join('.');
   const nextMinor=[parts[0],parts[1]+1,0].join('.');
-  assert(version===nextPatch||version===nextMinor,`Only next patch (${nextPatch}) or minor (${nextMinor}) version is accepted`);
+  const nextMajor=[parts[0]+1,0,0].join('.');
+  assert(version===nextPatch||version===nextMinor||version===nextMajor,`Only next patch (${nextPatch}), minor (${nextMinor}), or major (${nextMajor}) version is accepted`);
   assert.equal(JSON.parse(read('version.json')).version,current.version);
   assert(typeof summary==='string'&&summary.trim()===summary&&summary.length>0&&summary.length<=120&&!/[\r\n]/.test(summary));
   const changes=[chrome,ff].map(f=>{

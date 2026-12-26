@@ -1,0 +1,33 @@
+{
+  "schema": "5.0.0-event-rules569",
+  "gameVersion": "0.6.332",
+  "loanQuota": {
+    "perFriendPerDay": 3,
+    "maxBonusPct": 15
+  },
+  "bossRuleModes": {
+    "chapterMega": "plain",
+    "legend": "plain",
+    "elite": "elite",
+    "dailyRaid": "daily",
+    "leagueAgainAllowsBorrow": false
+  },
+  "chapterMegaNatural": [
+    { "gem": "slowbronite", "chapter": 4, "weather": "rain", "excludeStorm": true, "rowapHours": 2 },
+    { "gem": "glalitite", "chapter": 38, "weather": "snow", "excludeStorm": true, "rowapHours": 2 },
+    { "gem": "sharpedonite", "chapter": 39, "weather": "rain", "excludeStorm": true, "rowapHours": 2 }
+  ],
+  "indoorNightMegas": [
+    { "gem": "houndoominite", "chapter": 22, "when": "night", "inside": true }
+  ],
+  "upcomingEvents": [
+    {
+      "id": "world-boss-arceus-rotating-2027",
+      "title": "世界首领多期轮换挑战",
+      "status": "announced_unreleased",
+      "effectiveFrom": "2027-01-01",
+      "source": "0.6.33 官方公告",
+      "note": "捕获阿尔宙斯后不再结束，每期开放不同挑战与新奖励；完整限制与奖励表待实装后按配置接入，当前不做预排。"
+    }
+  ]
+}
