@@ -249,11 +249,15 @@
       }
       return r;
     }
-    const stats=game.statsOf,max=game.maxHp,cur=game.curHp;
-    const inTower=()=>!!game.S.adv?.tower;
-    game.statsOf=m=>inTower()?(row(m).stats??=stats(m)):stats(m);
-    game.maxHp=m=>inTower()?(row(m).max??=max(m)):max(m);
-    game.curHp=m=>inTower()?(m.hp==null?game.maxHp(m):Math.min(m.hp,game.maxHp(m))):cur(m);
+    const stats=game.statsOf,max=game.maxHp,cur=game.curHp,lvlOrig=game.lvl;
+    game.statsOf=m=>game.S.adv?.tower?(row(m).stats??=stats(m)):stats(m);
+    game.maxHp=m=>game.S.adv?.tower?(row(m).max??=max(m)):max(m);
+    game.curHp=m=>{
+      if(!game.S.adv?.tower)return cur(m);
+      const r=row(m),mx=r.max??=max(m);
+      return m.hp==null?mx:(m.hp<mx?m.hp:mx);
+    };
+    game.lvl=m=>game.S.adv?.tower?m.level:lvlOrig(m);
   }
   // Training and combined training can request an identical trial. A trace
   // must still emit every event. Include shiny bench members excluded by pool.

@@ -4574,7 +4574,7 @@ C.bossUps=(bid,plan,all,sh,rule={},n=SIMN)=>{const out=[];const team=plan.team;
   if(base.win>0.995)return [];
   const NS=useEng?Math.min(160,baseN):Math.min(1000,baseN);const base1=baseN>NS?C.bossWin(bid,team,sh,NS):base;
   const f1=base1.dealt*1.05>1?base1.win-0.05:null,f2=base.win>=0.02?base.win+0.005:null; // 精确的提前判负阈值（见 engBossWin floorWin）
-  const add=(kind,m,txt,t,x={})=>{if(!C.teamLegal(t,rule))return;if(baseN>NS&&f2==null){const q=C.bossWin(bid,t,sh,NS,null,f1,2.5);if(q.cut||(base1.win<0.05?(q.win===0&&q.dealt<base1.dealt):(q.win<base1.win-0.05&&q.dealt<base1.dealt*1.05)))return}const r=C.bossWin(bid,t,sh,baseN,null,f2,2);if(r.cut)return;const pp=C.bossPower(bid,t,sh);const dw=r.win-base.win,dp=bp>0?(pp-bp)/bp:0,dd=base.dealt>0?r.dealt/base.dealt-1:0;
+  const add=(kind,m,txt,t,x={})=>{if(!C.teamLegal(t,rule))return;if(baseN>NS&&f2==null){const q=C.bossWin(bid,t,sh,NS,null,f1,2.5);if(q.cut||(q.win<base1.win-0.05&&q.dealt<base1.dealt*1.05))return}const r=C.bossWin(bid,t,sh,baseN,null,f2,2);if(r.cut)return;const pp=C.bossPower(bid,t,sh);const dw=r.win-base.win,dp=bp>0?(pp-bp)/bp:0,dd=base.dealt>0?r.dealt/base.dealt-1:0;
     // 只收真的更好的：胜率至少高 0.5 个点；或者两队都几乎赢不了时，平均多打掉首领至少 2% 的血
     if(dw>=0.005||(base.win<0.02&&r.win<0.02&&r.dealt-base.dealt>=0.02))out.push({kind,u:m.u,i:m.i,txt,w0:base.win,w1:r.win,p0:bp,p1:pp,dw,dp,dd,d0:base.dealt,d1:r.dealt,...x})};
   // Eligibility against the original team is shared. Each replacement still

@@ -177,7 +177,8 @@ const groups=[
   ['vx572.test.cjs',['PASS 1/3 ','PASS 2/3 ','PASS 3/3 ']],
   ...['chromium','firefox'].map(engine=>['vx572.ui.cjs '+engine,[
     'PASS vx572-ui '+engine+' '
-  ]])
+  ]]),
+  ['vx575.test.cjs',['PASS 1/5 ','PASS 2/5 ','PASS 3/5 ','PASS 4/5 ','PASS 5/5 ']]
 ];
 const tasks=groups.map(([name])=>'tests/'+name);
 function check(log){

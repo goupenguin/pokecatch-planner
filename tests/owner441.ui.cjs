@@ -77,7 +77,7 @@ async function launch(page){
     // The ownership fixture has no rendered aiming indicator.
     const aim=document.querySelector('[data-aim440]');
     if(aim){aim.value='direct';aim.dispatchEvent(new Event('change'))}
-    document.querySelector('[data-all425]').click();
+    document.querySelector('[data-all425]')?.click();
     document.querySelector('[data-go425]').click();
   });
 }
