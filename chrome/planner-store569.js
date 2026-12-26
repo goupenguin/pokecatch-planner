@@ -251,11 +251,380 @@
       '</section>';
   }
 
+  // ===== VX600: Cross-Mode "Today's Top ROI" Priority Engine =====
+  // Pure & read-only. `ctx` may be the precomputed mode summaries directly
+  // (`{ ug, raid, cf, bloc, tower, push }`) or wrapped as `{ modes: {...} }`.
+  // Each mode value is either:
+  //   * an array of candidate envelopes [{ title, delta, priority?, id? }]
+  //   * a single envelope { title, delta, priority?, id? }
+  //   * an object with a `.candidates` array of the same envelopes
+  //   * a structured summary the concrete parser below understands.
+  // Missing / malformed summaries are silently skipped (graceful). The result
+  // is a deterministic Top-3 with concrete reward-delta text, never an abstract
+  // score, never an auto-perform action, and `snap` is never mutated.
+  const MODE_WEIGHT600 = Object.freeze({ ug: 50, raid: 48, cf: 46, bloc: 45, tower: 44, push: 40 });
+  const MODE_ORDER600 = Object.freeze({ ug: 0, raid: 1, cf: 2, bloc: 3, tower: 4, push: 5 });
+  const TYPE_ZH600 = Object.freeze({
+    normal: '一般', fire: '火', water: '水', electric: '电', grass: '草', ice: '冰',
+    fighting: '格斗', poison: '毒', ground: '地面', flying: '飞行', psychic: '超能力', bug: '虫',
+    rock: '岩石', ghost: '幽灵', dragon: '龙', dark: '恶', steel: '钢', fairy: '妖精'
+  });
+
+  function num600(v) { const n = +v; return Number.isFinite(n) ? n : 0; }
+
+  function modeSummaries600(ctx) {
+    if (!ctx || typeof ctx !== 'object') return {};
+    if (ctx.modes && typeof ctx.modes === 'object') return ctx.modes;
+    if (ctx.summaries && typeof ctx.summaries === 'object') return ctx.summaries;
+    return ctx;
+  }
+
+  function pushCand600(list, mode, weight, title, delta, priority, id) {
+    const t = String(title ?? '').trim();
+    const d = String(delta ?? '').trim();
+    if (!t || !d) return;
+    const p = +priority;
+    list.push({
+      mode,
+      id: id != null ? String(id) : t,
+      title: t,
+      delta: d,
+      score: Number.isFinite(p) ? p : weight
+    });
+  }
+
+  function envelopes600(s) {
+    if (Array.isArray(s)) return s;
+    if (s && typeof s === 'object' && Array.isArray(s.candidates)) return s.candidates;
+    if (s && typeof s === 'object' && typeof s.title === 'string' && typeof s.delta === 'string') return [s];
+    return null;
+  }
+
+  // Underground runs remaining (mirrors dailyCockpit's per-day model).
+  function ugRunsLeft600(snap) {
+    const u = snap && snap.under;
+    if (!u) return 0;
+    const extra = Math.max(0, Math.min(3, Math.floor(num600(u.extra))));
+    const perDay = 8 + Math.min(2, extra);
+    const day = snap && snap.program8 ? snap.program8.day : null;
+    const sent = (day != null && day !== '' && u.day === day) ? Math.max(0, Math.floor(num600(u.sent))) : 0;
+    return Math.max(0, perDay - sent);
+  }
+
+  function candyRunsLeft600(snap) {
+    const c = snap && snap.candy;
+    if (c && c.left != null) return Math.max(0, Math.floor(num600(c.left)));
+    return c && c.run ? 0 : 1;
+  }
+
+  function blocRunsLeft600(snap) {
+    const b = snap && snap.bloc;
+    if (b && b.left != null) return Math.max(0, Math.floor(num600(b.left)));
+    return b && b.run ? 0 : 1;
+  }
+
+  const concreteParsers600 = {
+    ug(cands, snap, s, weight) {
+      const o = (s && typeof s === 'object') ? s : {};
+      const runsLeft = o.runsLeft != null ? num600(o.runsLeft) : ugRunsLeft600(snap);
+      if (runsLeft <= 0) return;
+      const ev = o.salvageLegendEv != null ? num600(o.salvageLegendEv) : null;
+      const money = o.salvageMoney != null ? num600(o.salvageMoney) : null;
+      let delta;
+      if (ev != null && ev > 0) delta = '预计打捞传说 EV ≈ +' + ev + ' 颗';
+      else if (money != null && money > 0) delta = '预计卖钱 ≈ ' + money + ' 金币';
+      else delta = '把今日 ' + runsLeft + ' 趟全部派满';
+      pushCand600(cands, 'ug', weight, '地下通道还剩 ' + runsLeft + ' 趟未派', delta, weight + Math.min(runsLeft, 10), 'ug-runs');
+    },
+    cf(cands, snap, s, weight) {
+      const o = (s && typeof s === 'object') ? s : {};
+      const type = o.today || (snap && snap.program8 && snap.program8.day ? snap.program8.candy : null) || null;
+      if (o.floorNext != null && o.floorNow != null) {
+        const floorNow = Math.floor(num600(o.floorNow));
+        const floorNext = Math.floor(num600(o.floorNext));
+        const gap = Math.max(1, floorNext - floorNow);
+        const reward = o.reward != null ? String(o.reward).trim() : '';
+        const delta = reward
+          ? '从 ' + floorNow + ' 层再冲 ' + gap + ' 层到 ' + floorNext + ' 层 → ' + reward
+          : '再冲 ' + gap + ' 层到 ' + floorNext + ' 层';
+        pushCand600(cands, 'cf', weight, '今日糖厂冲下一档奖励', delta, weight + Math.min(gap, 10), 'cf-tier');
+        return;
+      }
+      const runsLeft = o.runsLeft != null ? num600(o.runsLeft) : candyRunsLeft600(snap);
+      if (runsLeft <= 0) return;
+      const label = type ? '（' + (TYPE_ZH600[type] || type) + '）' : '';
+      const reward = o.reward != null ? String(o.reward).trim() : '';
+      const delta = reward ? '冲档奖励：' + reward : '把今日 ' + runsLeft + ' 次糖厂打完';
+      pushCand600(cands, 'cf', weight, '糖厂今日剩 ' + runsLeft + ' 次' + label, delta, weight + Math.min(runsLeft, 10), 'cf-runs');
+    },
+    bloc(cands, snap, s, weight) {
+      const o = (s && typeof s === 'object') ? s : {};
+      if (o.tierGap != null && num600(o.tierGap) > 0) {
+        const gap = Math.floor(num600(o.tierGap));
+        const reward = o.reward != null ? String(o.reward).trim() : '';
+        const delta = reward ? '再拿 ' + gap + ' 档到 ' + reward : '再冲 ' + gap + ' 档奖励';
+        pushCand600(cands, 'bloc', weight, '今日宝可方块奖励跳档', delta, weight + gap, 'bloc-tier');
+        return;
+      }
+      const runsLeft = o.runsLeft != null ? num600(o.runsLeft) : blocRunsLeft600(snap);
+      if (runsLeft <= 0) return;
+      const bossName = o.bossName != null ? String(o.bossName).trim() : '';
+      const label = bossName ? '（' + bossName + '）' : '';
+      const reward = o.reward != null ? String(o.reward).trim() : '';
+      const delta = reward ? '冲档奖励：' + reward : '把今日 ' + runsLeft + ' 次方块打完';
+      pushCand600(cands, 'bloc', weight, '方块今日剩 ' + runsLeft + ' 次' + label, delta, weight + Math.min(runsLeft, 10), 'bloc-runs');
+    },
+    tower(cands, snap, s, weight) {
+      const o = (s && typeof s === 'object') ? s : {};
+      const winsNeeded = o.winsNeeded != null ? num600(o.winsNeeded) : null;
+      if (winsNeeded != null && winsNeeded > 0) {
+        const w = Math.floor(winsNeeded);
+        const tier = o.nextTier != null ? String(o.nextTier).trim() : '';
+        const reward = o.reward != null ? String(o.reward).trim() : '';
+        const delta = (tier ? '再赢 ' + w + ' 场到 ' + tier + ' 档' : '再赢 ' + w + ' 场') + (reward ? ' → ' + reward : '');
+        pushCand600(cands, 'tower', weight, '对战塔本周冲下一档', delta, weight + Math.min(w, 10), 'tower-tier');
+      }
+    },
+    raid(cands, snap, s, weight) {
+      const o = (s && typeof s === 'object') ? s : {};
+      const unplayed = Array.isArray(o.unplayed) ? o.unplayed.filter(x => x != null && String(x).trim()) : [];
+      if (unplayed.length) {
+        pushCand600(cands, 'raid', weight, '今日团战/传说还没打：' + unplayed.join('、'), '打完拿到今日限定奖励', weight + Math.min(unplayed.length, 10), 'raid-unplayed');
+      }
+      const mega = o.mega;
+      if (mega && typeof mega === 'object') {
+        const name = mega.name != null ? String(mega.name).trim() : (mega.gem != null ? String(mega.gem).trim() : '');
+        if (name) {
+          const delta = mega.proximity ? '临近双连点 · 今天可多收一次' : '今日超级团战窗口，别错过';
+          pushCand600(cands, 'raid', weight, '超级团战「' + name + '」' + (mega.proximity ? '临近' : '可打'), delta, weight + (mega.proximity ? 6 : 2), 'raid-mega');
+        }
+      }
+    },
+    push(cands, snap, s, weight) {
+      const o = (s && typeof s === 'object') ? s : {};
+      if (o.prize != null && o.gap != null && num600(o.gap) > 0) {
+        const gap = Math.floor(num600(o.gap));
+        pushCand600(cands, 'push', weight, '推币机再推 ' + gap + ' 币', '拿下奖品「' + String(o.prize).trim() + '」', weight + Math.min(gap, 10), 'push-prize');
+      }
+    }
+  };
+
+  function dailyPriority600(snap, ctx = {}) {
+    const M = modeSummaries600(ctx);
+    const cands = [];
+    for (const mode of ['ug', 'raid', 'cf', 'bloc', 'tower', 'push']) {
+      const s = M[mode];
+      if (s == null) continue;
+      const weight = MODE_WEIGHT600[mode] || 40;
+      const env = envelopes600(s);
+      if (env) {
+        for (const e of env) {
+          if (!e || typeof e !== 'object') continue;
+          pushCand600(cands, mode, weight, e.title, e.delta, e.priority, e.id);
+        }
+        continue;
+      }
+      const parser = concreteParsers600[mode];
+      if (parser) parser(cands, snap, s, weight);
+    }
+    cands.sort((a, b) =>
+      (b.score - a.score) ||
+      (((MODE_ORDER600[a.mode] ?? 9) - (MODE_ORDER600[b.mode] ?? 9))) ||
+      (a.title < b.title ? -1 : a.title > b.title ? 1 : 0)
+    );
+    const items = cands.slice(0, 3);
+    const summary = items.map(it => it.title + '：' + it.delta).join('\n');
+    return { items, count: items.length, summary };
+  }
+
+  // ===== VX600: Multi-Team Disjoint Roster Planner =====
+  // Pure & read-only. Assigns owned mons (uid `m.u`) across an arbitrary number
+  // of squads so no UID is duplicated, respecting per-squad legality, then runs
+  // a 1-swap improvement pass. Never fabricates boss stats — squads are defined
+  // purely by the caller's `specs`.
+  function megaBase600(id) {
+    const n = +id;
+    if (n >= 70000 && n < 80000) {
+      const base = Math.floor((n - 70000) / 10);
+      return base > 0 && base < 1000 ? base : null;
+    }
+    return null;
+  }
+
+  function defaultScore600(m) {
+    return (m.l || 0) + (m.r || 0) * 10 + (m.s ? 5 : 0);
+  }
+
+  function squadInternallyLegal600(squad, opts) {
+    const species = opts.species !== false;
+    const mega = opts.mega !== false;
+    const megaBase = opts.megaBasePair !== false;
+    if (species) {
+      const seen = new Map();
+      for (const m of squad) {
+        const key = m.i;
+        const shiny = !!m.s;
+        const rec = seen.get(key);
+        if (rec) {
+          if (shiny) { if (rec.shiny) return false; rec.shiny = true; }
+          else { if (rec.normal) return false; rec.normal = true; }
+        } else {
+          seen.set(key, shiny ? { normal: false, shiny: true } : { normal: true, shiny: false });
+        }
+      }
+    }
+    if (mega || megaBase) {
+      let megaCount = 0;
+      const bases = new Set();
+      const megas = [];
+      for (const m of squad) {
+        const b = megaBase600(m.i);
+        if (b != null) { megaCount++; megas.push(b); }
+        else bases.add(m.i);
+      }
+      if (mega && megaCount > 1) return false;
+      if (megaBase) for (const b of megas) if (bases.has(b)) return false;
+    }
+    return true;
+  }
+
+  function buildRule600(rule) {
+    const strict = (rest, m) => squadInternallyLegal600([...rest, m], { species: true, mega: true, megaBasePair: true });
+    if (typeof rule === 'function') return (rest, m) => !!rule(m, rest);
+    if (rule == null) return strict;
+    if (typeof rule === 'string') {
+      switch (rule) {
+        case 'basic':
+        case 'none': return () => true;
+        case 'species': return (rest, m) => squadInternallyLegal600([...rest, m], { species: true, mega: false, megaBasePair: false });
+        case 'mega': return (rest, m) => squadInternallyLegal600([...rest, m], { species: false, mega: true, megaBasePair: true });
+        default: return strict;
+      }
+    }
+    if (typeof rule === 'object') {
+      const opts = {
+        species: rule.species !== false,
+        mega: rule.mega !== false,
+        megaBasePair: rule.megaBasePair !== false
+      };
+      return (rest, m) => squadInternallyLegal600([...rest, m], opts);
+    }
+    return strict;
+  }
+
+  function uidKey600(u) { return String(u); }
+
+  function planDisjointTeams600(mons, specs, opts = {}) {
+    const owned = (Array.isArray(mons) ? mons : []).filter(m => m && m.u != null && !String(m.u).startsWith('f:'));
+    if (!Array.isArray(specs) || !specs.length) {
+      return { squads: [], unassignedCount: owned.length, totalScore: 0, gaps: [] };
+    }
+    const squads = specs.map((sp, idx) => {
+      const id = sp && sp.id != null ? String(sp.id) : ('squad' + idx);
+      const label = sp && sp.label != null ? String(sp.label) : id;
+      const size = Math.max(0, Math.floor(num600(sp && sp.size)));
+      const scoreFn = sp && typeof sp.scoreFn === 'function' ? sp.scoreFn : defaultScore600;
+      const targetScore = sp && (sp.targetScore != null || sp.minScore != null)
+        ? num600(sp.targetScore != null ? sp.targetScore : sp.minScore) : null;
+      return { id, label, size, scoreFn, targetScore, legal: buildRule600(sp && sp.rule), members: [] };
+    });
+    const used = new Set();
+    // Fast greedy pass (squads in spec order, best-fit legal mon first).
+    for (const squad of squads) {
+      const pool = owned
+        .filter(m => !used.has(m.u))
+        .sort((a, b) => (squad.scoreFn(b, squad) - squad.scoreFn(a, squad)) ||
+          (uidKey600(a.u) < uidKey600(b.u) ? -1 : uidKey600(a.u) > uidKey600(b.u) ? 1 : 0));
+      for (const m of pool) {
+        if (squad.members.length >= squad.size) break;
+        if (squad.legal(squad.members, m)) {
+          squad.members.push(m);
+          used.add(m.u);
+        }
+      }
+    }
+    // 1-swap improvement pass (mon ↔ unassigned and mon ↔ other-squad).
+    let improved = true;
+    while (improved) {
+      improved = false;
+      for (let si = 0; si < squads.length && !improved; si++) {
+        const squad = squads[si];
+        for (let mi = 0; mi < squad.members.length && !improved; mi++) {
+          const cur = squad.members[mi];
+          const curScore = squad.scoreFn(cur, squad);
+          for (const cand of owned) {
+            if (used.has(cand.u)) continue;
+            const candScore = squad.scoreFn(cand, squad);
+            if (candScore <= curScore) continue;
+            const rest = squad.members.slice(0, mi).concat(squad.members.slice(mi + 1));
+            if (!squad.legal(rest, cand)) continue;
+            squad.members[mi] = cand;
+            used.delete(cur.u); used.add(cand.u);
+            improved = true; break;
+          }
+          if (improved) break;
+          for (let tj = 0; tj < squads.length && !improved; tj++) {
+            if (tj === si) continue;
+            const other = squads[tj];
+            for (let mj = 0; mj < other.members.length && !improved; mj++) {
+              const cand = other.members[mj];
+              const gain = (squad.scoreFn(cand, squad) - curScore) +
+                (other.scoreFn(cur, other) - other.scoreFn(cand, other));
+              if (gain <= 0) continue;
+              const restS = squad.members.slice(0, mi).concat(squad.members.slice(mi + 1));
+              const restO = other.members.slice(0, mj).concat(other.members.slice(mj + 1));
+              if (!squad.legal(restS, cand)) continue;
+              if (!other.legal(restO, cur)) continue;
+              squad.members[mi] = cand;
+              other.members[mj] = cur;
+              improved = true; break;
+            }
+          }
+        }
+      }
+    }
+    // Compose results + exact gap reporting.
+    const results = squads.map(squad => {
+      const members = squad.members;
+      const score = members.reduce((sum, m) => sum + squad.scoreFn(m, squad), 0);
+      const filled = members.length;
+      const missing = Math.max(0, squad.size - filled);
+      const target = squad.targetScore;
+      return {
+        id: squad.id,
+        label: squad.label,
+        size: squad.size,
+        members,
+        score: Math.round(score * 100) / 100,
+        filled,
+        missing,
+        targetScore: target,
+        metTarget: target == null ? true : score >= target
+      };
+    });
+    const totalScore = results.reduce((sum, r) => sum + r.score, 0);
+    const unassignedCount = owned.filter(m => !used.has(m.u)).length;
+    const gaps = results
+      .filter(r => r.missing > 0 || (r.targetScore != null && r.score < r.targetScore))
+      .map(r => {
+        const short = Math.round((r.targetScore - r.score) * 100) / 100;
+        const reason = r.missing > 0 && r.targetScore != null && r.score < r.targetScore
+          ? '缺 ' + r.missing + ' 只未填满 · 且低于目标分 ' + short
+          : r.missing > 0
+            ? '缺 ' + r.missing + ' 只未填满'
+            : '低于目标分 ' + short;
+        return { id: r.id, label: r.label, size: r.size, filled: r.filled, missing: r.missing, score: r.score, targetScore: r.targetScore, reason };
+      });
+    return { squads: results, unassignedCount, totalScore: Math.round(totalScore * 100) / 100, gaps };
+  }
+
   const api = Object.freeze({
     VERSION: '5.5.0-store581',
     globalPlan,
     project,
-    renderGlobalCard
+    renderGlobalCard,
+    dailyPriority600,
+    planDisjointTeams600
   });
 
   G.PCPStore569 = api;

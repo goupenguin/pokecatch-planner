@@ -217,6 +217,18 @@ function render(box,snap,D,api={}){
   }else{
     el(spot,'🎉 手里已有的终极核心已全部毕业！可切到「未拥有待补」继续集齐剩余图鉴。','font-size:13.5px;font-weight:750;color:#8ff2d5');
   }
+  // VX600: compact collapsible cross-mode priority surface inside the unified card
+  // (no new top-level card, so the VX581 consolidation invariants stay intact).
+  const pri600=G.PCPStore569?.dailyPriority600?.(snap,api.modeSummaries||api.summaries||{});
+  if(pri600&&Array.isArray(pri600.items)&&pri600.items.length){
+    const priBox=el(spot,'',space+'margin-top:7px;padding:6px 8px;border-radius:8px;background:#123033;border:1px solid #2b5860','details');
+    priBox.dataset.pri600='1';
+    el(priBox,'📈 今日跨玩法最优行动 Top '+pri600.items.length,space+'cursor:pointer;font-size:12.5px;font-weight:700;color:#8ff2d5','summary');
+    for(const it of pri600.items){
+      el(priBox,it.title+' · '+it.delta,soft+';color:#d0e6f5');
+    }
+  }
+
   if(api.jump){
     const acts=el(spot,'','display:flex;gap:6px;flex-wrap:wrap;margin-top:7px');
     btn(acts,'去今日糖厂看多打几层',false,()=>api.jump('candy'));
