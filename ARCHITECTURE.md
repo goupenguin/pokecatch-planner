@@ -1,36 +1,30 @@
-# Poke'Catch Planner v4.0.0 — Clean Architecture & Non-Negotiable Contributor Rules
+﻿# Poke’Catch Planner 5.8.x / 5.9.x 生产架构
 
-This document defines the mandatory architectural guardrails for **all human and AI contributors** (Carbon, Codex, Grok Bot, Cursor) working on `pokecatch-planner`.
+以 5.8.0 已交付代码为基线。5.9.x 的改动沿用以下入口，实际版本看 `chrome/manifest.json` 和发布清单。
 
----
+## 从哪里改
 
-## 1. Single Source of Truth Battle Engine (`src/engine/engine-core.js`)
-- **ONE battle engine only**: `src/engine/engine-core.js` (aligned 100% to official Poke'Catch `v0.6.31`: Electric paralysis immunity, `TOWER.ABOVE = 10` over-level reserve, `k = 6` fainted-slot stall tie-break, `DUP_XP_GAP_POW = 1.5` duplicate-catch XP, Mega Pidgeot `0.896 / 7.4`, `BlocBoss` `cardStats` zone isolation, and `CONFIG.FRIENDS` `1/15/40/80` tiers).
-- **NEVER duplicate engine bundles**: Do NOT reintroduce `candy-engine.js`, `giant-engine.js`, `tower-engine.js`, or `sim-engine.js`. `scripts/build.cjs` and `scripts/verify-release.cjs` hard-fail if duplicate engines exist.
-- **ONE resident compute worker**: `src/workers/sim-worker.js` (hosted via `src/workers/offscreen.html` on Chrome MV3 and background worker on Firefox MV2), communicating exclusively via typed actions in `src/bridge/actions.js`.
+- `chrome/` 是三端共用的运行源码。Chrome MV3 入口和加载顺序见 `chrome/manifest.json`，Firefox Android Nightly 使用 MV2 清单 `manifests/firefox-classic.json`。
+- `scripts/classic-build.cjs` 从同一套源码构建 `pcplanner-chrome.zip`、`pcplanner-firefox-android-nightly.xpi`，再配合 `scripts/classic-user.template.js` 生成单文件 `pcplanner.user.js`。直接改生成物会在下次构建时丢失。
+- `src/` 仅供旧测试和审计迁移期间对照。`scripts/audit-official569.cjs` 仍读取 `src/engine/engine-core.js`。迁完依赖再清理。新运行功能一律写在生产入口。
 
-## 2. Strict Single-Ownership DOM Rendering (`SLOT_REGISTRY`)
-- Every embedded card mounted inside a native Poke'Catch screen (`#screen-team`, `#screen-adventure`, `#screen-map`, `#screen-raid`, `#screen-tower`, `#screen-underground`, `#screen-pension`, `#screen-casino`, `#screen-trade`, `#evt-pick`) MUST be registered in **`SLOT_REGISTRY` (`src/content/native-cards.js`)** with **exactly ONE owner**.
-- **NEVER remove-and-reinsert another module's DOM** (eliminates the legacy POK-94 `game.js` vs `hitech319.js` `raid8` ~326px jump). Update mounted slots idempotently via content-fingerprint diffing.
-- **Fixed-height single-line HUD (`src/content/hud.js`)**: Never inject dynamic `padding-bottom` onto game containers, never toggle HUD between 1 and 2 lines, and NEVER apply `pointer-events: none` or bare `.evt-pick` lockout selectors.
-- **Zero-CLS Pokémon sprites (`src/ui/mon-icon.js`)**: Always render Pokémon sprites through `PCP_MON_ICON` with explicit `width` and `height`, `loading="lazy"`, `decoding="async"`, and `image-rendering: pixelated`.
+## 从游戏页到面板
 
-## 3. Delete / Merge Before Adding — Zero Legacy Parallel Paths
-- **Zero parallel monoliths**: Never revive `game.js`, `hitech319.js`, `app.js`, or numbered patch functions (`*169`, `*319`, `*321`).
-- **Zero 8-Hour Full-Auto AFK code**: The old 8-hour Full-Auto AFK module is permanently removed. Keep only read-only planning, deterministic PRNG helpers, and the user-triggered Casino Auto Slot Machine (`src/content/slot-turbo.js` + `src/core/casino-slot-planner.js`).
-- **Keep `src/` strictly runtime-only**: Put all tests in `tests/` and build/verification tooling in `scripts/`.
-- **Strict Read-Only Save Safety**: Read `gachamon-save-v1` via `src/core/save-slim.js` and back up locally via `src/storage/local-vault.js`. **NEVER** write to `gachamon-save-v1` and **NEVER** execute remote JavaScript (`src/core/remote-config.js` accepts validated JSON data/theme tokens only).
+1. `chrome/game.js` 在游戏页读取状态。`pcpGameLifecycle588` 负责全局监听和重复注入前的清理，`pcpDomCache588` 复用热点节点，节点替换后须重新定位。深度闲置仅用于可见、面板关闭、无紧急任务的页面，通常无输入 90 秒后进入，节能状态为 30 秒。夜间约 10% 是降载目标，不能当成真机耗电承诺。用户操作、临近野闪、换图和待确认操作优先，不能为省电延后保护。
+2. `chrome/app.js` 管理面板。`pcpAppBus588` 统一登记事件、暂停与恢复，`pcpWorkerPool588` 按标签跟踪并回收 Worker。换号、重注入和销毁面板都要检查旧任务和监听器是否还在运行。
+3. 计算先筛选候选，再做精算。`chrome/combat-core569.js` 提供共用战斗公式，`chrome/engine-data570.js` 用工厂为糖厂、巨人和对战塔引擎提供独立数据，避免共享可变状态。
+4. 用户脚本的好友借宠桥在 `scripts/classic-user.template.js`。核对消息来源和令牌后，只读已加载的好友列表，向面板返回匿名借宠卡片和亲密度加成。保留原生好友页面。
 
-## 4. Volatile Combat-Tick Cache Isolation & Concrete Rewards
-- Domain fingerprints in `src/core/result-cache.js` MUST exclude volatile per-battle fields (`money`, `battles`, `wildN`, `readAt`, intra-level `xp` / `x`) so 1–2.8s combat ticks cause **0 solver recomputations**.
-- Heavy background precomputation runs through `src/core/idle-scheduler.js`, yielding immediately on any pointer/touch/key interaction and respecting low discharging battery.
-- All cultivation and solver UIs MUST display **concrete reward deltas** (exact Pokéblocks, Mystery Candies, Rare/XP Candies, Battle Tower reward tiers, or `当前胜率 X% → 胜率 Y% (+Z%)`), NEVER vague abstract score numbers.
+**存档与诊断**　`gachamon-save-v1` 严格只读，禁止写入、删除或用测试夹具覆盖。实际操作通过游戏界面完成并核对回执。同步只用授权白名单字段。异常降级调用 `chrome/diag569.js` 的 `PCPD.swallow`，仅保留时间、静态标签和允许的错误类型，同标签 30 秒限流，最多 64 条。禁止记录错误原文、堆栈、存档、身份、种子或令牌。
 
-## 5. Mandatory Release Gates & 3-Viewport QA
-Before any release:
-1. Run `node scripts/build.cjs` and `node scripts/verify-release.cjs` — verifying all **3 artifacts**:
-   - `pcplanner-chrome.zip` (`dist/chrome`, Chrome MV3 `4.0.0`)
-   - `pcplanner-firefox-android-nightly.xpi` (`dist/firefox`, Firefox MV2 `4.0.0`, `gecko >= 142.0`)
-   - `pcplanner.user.js` (single-file Tampermonkey / Violentmonkey userscript `4.0.0`)
-2. Run `node tests/m0-m2.test.cjs`, `node tests/perf-benchmark.test.cjs`, and `node tests/batch-b-m3-m7.test.cjs` (all must pass 100%).
-3. Perform 3-viewport real-save visual QA across Desktop (`1280×800`), Tablet (`820×1180`), and Phone (`390×844`) verifying zero layout jump and zero overlap with native controls.
+## 验收与发布
+
+从仓库根目录执行 `node scripts/qa-tier590.cjs --tier smoke`，按改动范围替换档位。需要 Playwright 与浏览器，可用 `NODE_PATH` 或 `PCP_PLAYWRIGHT` 指定本机安装。
+
+| 档位 | 增量覆盖 |
+| --- | --- |
+| smoke | 解析 Chrome 脚本，跑 VX588、VX587、VX581 收敛、VX569 和 Firefox Worker 契约 |
+| core | 加跑 `scripts/qa-core441.cjs`、VX590 单测和七项恢复回归，仓库检查另用 `node --check` 逐文件复核 |
+| deep | 加跑 `scripts/qa-domain569.cjs`、`scripts/qa-ui443.cjs` 双浏览器矩阵、skillview496（120 秒）和 `scripts/audit-official569.cjs --check`。缺少本地 `dist/` 官方样本时报告 SKIP，离线通过不能证明官方一致性 |
+
+发布负责人先用 `node scripts/classic-build.cjs` 构建，运行 `node scripts/verify-release.cjs` 并提交核验过的三端产物。再执行 `node scripts/classic-build.cjs --pin` 将下载链接固定到已有产物的 HEAD，运行 `node scripts/verify-release.cjs --require-pin` 后提交清单。发布后复核下载版本与 SHA-256。
