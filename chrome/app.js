@@ -257,6 +257,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b||b.disabled||b.getAttribute('aria-disabled')==='true')return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['5.7.2','推币机胡地最省币零折扣极限提速(×1双连中线2.3×/41.3%与三连3.3×/38.8%)+投前漂移拦截'],
   ['5.7.1','八大战斗模拟器算法偷懒与全链路降算至 25%（-75% 冷态负载）：地下快引擎初筛/策略评估、首领 16 场早停与低胜率收口、对战塔无头批步与安全检查点分叉及 bossPoolHash 域名去重'],
   ['5.7.0','规划页新增首领与好友借宠交互式胜率计算器：6槽自有与借宠自由调参、自动排最强借宠(两阶段减算超55%)及实时95%置信区间'],
   ['5.6.2','VX585夜间与常规挂机运算负载降至~10%(单调时钟深休眠35-40s轮询+12项实时安全护栏、隐藏/深休眠零野生预演与活跃态1步滑动窗口、单轮闲时预热止抖及HUD/桌面自动极简全链路降频)，并集成补车头23只车头榜任意阶数/等级/异色择优与giant.js流式减算(-37.9%)'],

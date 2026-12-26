@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "5.7.1",
-  "description": "八大战斗模拟器算法偷懒与全链路降算至25%(-75%冷态负载)：地下快引擎初筛+对战塔检查点分叉+首领16场早停与bossPoolHash域名去重",
+  "version": "5.7.2",
+  "description": "推币机胡地最省币零折扣极限提速(×1双连中线2.3×/41.3%与三连3.3×/38.8%)+投前漂移拦截",
   "permissions": [
     "alarms",
     "storage",
