@@ -1197,10 +1197,11 @@ function controller(makeWorker,url,name,portrait){
   function reserveOnly450(job){
     const old=context.snap.mons,next=job.snap.mons;
     if(!old||!next||next.length<old.length)return false;
-    const used=new Set([...(context.snap.eventTeams?.candy||[]),...(context.team||[]),
+    const used=new Set([...(context.snap.eventTeams?.[job.kind]||[]),...(context.team||[]),
       ...(exact?.rows?.[0]?.team||latest?.now?.team||[]).map(m=>m.u)].map(String));
-    // Isolate only newly appended low-level duplicates. A new dex entry,
-    // different position, rank, held member or roster order still invalidates.
+    // Isolate only newly appended low-level duplicates and non-active bench level-ups
+    // (including rank 0..5 Giant Chasm passengers below Lv.100). A new dex entry,
+    // Lv.100 graduation, rank change, held member or roster order still invalidates.
     if(next.length>old.length){
       const known=new Set(old.filter(m=>!m.s&&!m.link89).map(m=>m.i));
       const seen=new Set(old.map(m=>String(m.u)));
@@ -1214,8 +1215,8 @@ function controller(makeWorker,url,name,portrait){
     let changes=next.length-old.length;
     const normalized=next.slice(0,old.length).map((m,i)=>{
       const prior=old[i];
-      if(m.l===prior.l||m.u!==prior.u||used.has(String(m.u))||m.r>=3||prior.r>=3||
-         !Number.isFinite(m.l)||!Number.isFinite(prior.l)||m.l<=prior.l||m.l-prior.l>2)return m;
+      if(m.l===prior.l||m.u!==prior.u||used.has(String(m.u))||m.r!==prior.r||
+         !Number.isFinite(m.l)||!Number.isFinite(prior.l)||m.l<=prior.l||m.l>=100||m.l-prior.l>5)return m;
       changes++;return {...m,l:prior.l};
     });
     return changes>0&&signature({...job,snap:{...job.snap,mons:normalized}})===activeKey;
@@ -1341,9 +1342,15 @@ function controller(makeWorker,url,name,portrait){
     run();
   }
   function adopt493(){
-    if(!reserve450)return;
-    const {job,head}=reserve450;
-    thaw450(el);context=job;summary=head;activeKey=signature(job);
+    if(reserve450){
+      const {job,head}=reserve450;
+      thaw450(el);context=job;summary=head;activeKey=signature(job);
+      return;
+    }
+    if(pending448){
+      const job=pending448;
+      thaw450(el);context=job;activeKey=signature(job);
+    }
   }
   function reserveHint493(){
     if(!reserve450||!el||el.querySelector('[data-reserve493]'))return;
@@ -1652,11 +1659,14 @@ function controller(makeWorker,url,name,portrait){
       context=job;summary=head;updateClock435(node,job.snap);return;
     }
     // Keep a finished comparison readable until the reader requests a new one.
+    // Applies to both candy and bloc so background Giant Chasm leveling never wipes the page.
     // Never transfer a saved result between trainers, attempts or event days.
-    if(el===node&&job.kind==='candy'&&context?.kind===job.kind&&
+    const sameAttempt572=job.kind==='candy'
+      ?context?.snap?.candy?.last?.at===job.snap.candy?.last?.at&&!job.snap.candy?.run
+      :job.kind==='bloc'&&context?.snap?.bloc?.last?.at===job.snap.bloc?.last?.at&&!job.snap.bloc?.run;
+    if(el===node&&(job.kind==='candy'||job.kind==='bloc')&&context?.kind===job.kind&&
        scopeKey(context)===scopeKey(job)&&context.left===job.left&&context.used===job.used&&
-       context.snap.candy?.last?.at===job.snap.candy?.last?.at&&
-       !job.snap.candy?.run&&PCP.ugOwner(job.snap)&&!job.snap.lockOnly){
+       sameAttempt572&&PCP.ugOwner(job.snap)&&!job.snap.lockOnly){
       if(changedKey450===key){
         if(reserve450)reserve450={job,head,plans};
         else pending448=job;
@@ -1667,7 +1677,8 @@ function controller(makeWorker,url,name,portrait){
         changedKey450=key;reserve450={job,head,plans};reserveHint493();
         updateClock435(node,job.snap);return;
       }
-      if(!exact||node.dataset.stage440!=='done'){
+      const finished572=(job.kind==='candy'?!!exact:!!latest?.now)&&node.dataset.stage440==='done';
+      if(!finished572){
         stop();mount(node,job,head,plans,automatic);return;
       }
       node.querySelector('[data-reserve493]')?.remove();
