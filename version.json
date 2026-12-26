@@ -1,11 +1,10 @@
 {
-  "version": "5.6.2",
-  "summary": "VX585夜间与常规挂机运算负载降至~10%(35-40s深休眠轮询+12项实时安全护栏+按需野闪滑动窗口+单轮闲时止抖)+补车头23只车头榜任意阶数/等级/异色择优与giant.js流式减算(-37.9%)",
-  "sha256": "86ba8070df9002e8cdfdb79f459b8f0434596960c08858c21978d4171c02d14b",
-  "firefoxSha256": "dd67e2305073bd1102a6c4dacdd3a58a09fd60bf2249773eb2e4c0680991360b",
-  "userscriptSha256": "a46208726325976fa6a490d2db736d99fe0fea08f954257c546e61710abbb3df",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/b756956be9976d5d2814894282bfe8febbb7c98e/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/b756956be9976d5d2814894282bfe8febbb7c98e/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/b756956be9976d5d2814894282bfe8febbb7c98e/pcplanner.user.js",
-  "revision": "b756956be9976d5d2814894282bfe8febbb7c98e"
+  "version": "5.7.0",
+  "summary": "规划页新增首领与好友借宠交互式胜率计算器：6槽自有与借宠自由调参、自动排最强借宠(两阶段减算超55%)及实时95%置信区间",
+  "sha256": "2acbcd1ad42d342f2635058e00c59746eb5aff018ed2c6ad86abc9694fc4f6c0",
+  "firefoxSha256": "b34878b960b7783db237c71882da2e75724a51beafd122c56bea8ebc18f6cb88",
+  "userscriptSha256": "9cd5d398e5d19049ff63d053daf29666bc9a7daa4fe4979852089f01f3f086c7",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
