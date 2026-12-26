@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "4.2.3",
-  "description": "地下免掀窗自动四区好友合排与零重算派队、手动单槽同源直通、关窗按钮竞态修复及synthGrid冷态减算33.4%",
+  "version": "4.2.4",
+  "description": "地下实时战斗与排班引擎无损减算31.4%：招式Pareto剪枝、斩杀阈值常驻缓存、全局对手池复用与单态战斗内核",
   "browser_specific_settings": {
     "gecko": {
       "id": "pcplanner@519.one",
