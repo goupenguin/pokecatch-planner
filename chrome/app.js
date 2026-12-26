@@ -257,6 +257,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b||b.disabled||b.getAttribute('aria-disabled')==='true')return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['5.2.2','NPC 异色交换推算全面对齐 0.6.332（预告补齐 SHINY_NEW 15%/身价带 1.8×/要给谁与可换筛选、挂单前新增 6 小时最佳行情时机对比、挂单推荐 Top 5 改用真实异色身价）；对战塔清除低战力杂鱼并自动算目标层合练路线、收起调试文字；空闲 5–10 分钟静默预热塔培养与 NPC 预告'],
   ['5.2.1','一键喂糖提速7–13倍：改用轻量切片回执与MessageChannel零钳位节拍，彻底清除喂糖中每颗糖整档JSON解析(-99.1%)、多余界面重绘(-99.2%)与后台读档风暴，满100级即时切「升阶」并完整保留全部安全守卫'],
   ['5.2.0','推币机精简为「一键投完所有」并新增实时耗时/预计回币/空投实收/折现₽/胡地石触发预测，根治iPad/WebGL未对准中途停投；同步完成糖果工厂(-24.7%)、对战塔(-43.9%)与巨人洞窟三引擎100%无损减算'],
   ['5.1.2','重计算规划页5分钟后台重算节流、宝可方块/糖厂免打断稳定保护与非基本面存档零重绘跳过（解决看页反复卡顿）'],

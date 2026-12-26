@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "5.2.1",
-  "description": "一键喂糖提速7–13倍（去除每颗糖整档解析、多余重绘与后台读档风暴），同步保留推币机一键投完与三引擎无损减算",
+  "version": "5.2.2",
+  "description": "NPC 异色交换推算 0.6.332 100% 校准（含最佳时机对比与真实身价推荐）、对战塔去杂鱼直达目标合练减噪，以及空闲 5–10 分钟后台静默全量预热",
   "browser_specific_settings": {
     "gecko": {
       "id": "pcplanner@519.one",
