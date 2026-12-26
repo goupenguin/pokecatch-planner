@@ -11828,10 +11828,51 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       }
     });
   }
-  let active472=null;
-  function stopFriend472(){
+  let active472=null,friendWorker582=null,friendWorkerTimer582=0,friendReqSeq582=0;
+  function dropFriendWorker582(){
+    clearTimeout(friendWorkerTimer582);friendWorkerTimer582=0;
+    try{friendWorker582?.terminate()}catch(_){}
+    friendWorker582=null;
+  }
+  function touchFriendWorker582(){
+    clearTimeout(friendWorkerTimer582);
+    if(friendWorker582)friendWorkerTimer582=setTimeout(dropFriendWorker582,180000);
+  }
+  window.addEventListener('pagehide',dropFriendWorker582);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden&&!active472)dropFriendWorker582()});
+  function stopFriend472(terminateWorker582=false){
     const a=active472;if(!a)return;
-    clearTimeout(a.timer);a.worker?.terminate();a.worker=null;active472=null;
+    clearTimeout(a.timer);
+    if(a.worker){
+      if(terminateWorker582||a.worker!==friendWorker582){
+        try{a.worker.terminate()}catch(_){}
+        if(a.worker===friendWorker582)dropFriendWorker582();
+      }else{
+        a.worker.onmessage=a.worker.onerror=a.worker.onmessageerror=null;
+        touchFriendWorker582();
+      }
+      a.worker=null;
+    }
+    active472=null;
+  }
+  function bossTeamStable582(nextSnap,prevSnap,target,teamUids,slots,owner,day,f){
+    if(!nextSnap||!prevSnap||PCP.ugOwner(nextSnap)!==owner||PCP.ugDate()!==day)return false;
+    if(PCP.wildShinyEnemy(parsedSave()?.adv))return false;
+    const prevSlots=(prevSnap.eventTeams?.[target]||[]).map(String);
+    const nextSlots=(nextSnap.eventTeams?.[target]||[]).map(String);
+    if(prevSlots.length!==nextSlots.length||prevSlots.some((u,i)=>u!==nextSlots[i]))return false;
+    if(f?.k==='boss'&&(nextSnap.bossNight!==prevSnap.bossNight||
+       (nextSnap.bossWeather?.[f.bid]||null)!==(prevSnap.bossWeather?.[f.bid]||null)))return false;
+    if(f?.k==='league'&&(!!nextSnap.league89?.active||
+       (nextSnap.league89?.tiers?.[f.region]||0)!==(prevSnap.league89?.tiers?.[f.region]||0)))return false;
+    const prevBy=new Map((prevSnap.mons||[]).map(m=>[String(m.u),m]));
+    const nextBy=new Map((nextSnap.mons||[]).map(m=>[String(m.u),m]));
+    const checkUids=new Set([...(teamUids||[]),...(slots||[])].map(String).filter(u=>u&&!u.startsWith('f:')&&!u.startsWith('lend440-')));
+    for(const u of checkUids){
+      const a=prevBy.get(u),b=nextBy.get(u);
+      if(!a||!b||a.i!==b.i||a.l!==b.l||a.r!==b.r||!!a.s!==!!b.s||a.w!==b.w||a.link89!==b.link89)return false;
+    }
+    return true;
   }
   function ugBayStable565(nextSnap,prevSnap,bay,watchUids,slots,owner,day){
     if(!nextSnap||!prevSnap||PCP.ugOwner(nextSnap)!==owner||PCP.ugGoal(nextSnap)!==PCP.ugGoal(prevSnap))return false;
@@ -11855,6 +11896,9 @@ function ugGain514(cmp,goal,planned=false,detail=false){
   }
   function showFriend472(a){
     pool.forEach(d=>d.style.display='none');
+    if(String(a?.text||'').startsWith('正在')&&active472!==a&&opening?.friend472===a&&!opening.running){
+      a.text='合排已中断 · 请重试';opening.done=true;
+    }
     const canRetry560=opening&&(opening.friend472===a||opening.cancelled)&&opening.done&&!opening.running&&!a.confirmed&&!a.unverifiedLoan&&!String(a.text||'').includes('正在');
     const btn560=canRetry560?' <button type="button" class="pm-tg" data-pcp-resume="1">继续换队</button>':'';
     setChip('<div role="status" data-friend472>'+esc(a.text)+'</div>'+btn560);
@@ -12557,9 +12601,11 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     const a=s.friend472={matches,tab,day,size:s.size,rule,region:f.region,local,ug,bay,b:f.b,daily,
       text:offers.length?'正在合排 · 好友可借 '+offers.length+' 只':'正在核对可上场队员'};
     const finish=text=>{
-      if(active472===a)stopFriend472();
+      if(active472===a)stopFriend472(text==='合排未完成 · 保留原队');
       s.running=false;s.done=true;a.text=text;
-      if(valid()){showFriend472(a);s.painted20=true}
+      if(valid()||(s===opening&&!s.cancelled&&pk.isConnected&&pk.classList.contains('open'))){
+        showFriend472(a);s.painted20=true;
+      }
     };
     const ownSet560=new Set((snap.mons||[]).map(m=>String(m.u)));
     if(!valid()||!PCP.syncedEventSlots560(saved,slots,ownSet560)||slots.some((u,i)=>u.startsWith('f:')&&!local.has(current[i]))){
@@ -12569,18 +12615,20 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     const plain=f.k==='boss'&&recOf(f);
     // Avoid copying the display name and serialized signatures into the comparison.
     const view=friendView507(snap,anon);
-    const base=B.runtime.getURL('data/'),deadline=Date.now()+15000;
+    const base=B.runtime.getURL('data/'),deadline=Date.now()+15000,reqId582=++friendReqSeq582;
+    a.reqId582=reqId582;
     const job=ug?{k:'ugPicker',b:f.b,bay,start,locked,lend440:{auto472:true,current,base:ugRec.team,slot:ugRec.vacant472?2:-1,offers}}:null;
-    const msg=ug?{t:'run',id:1,gen:1,deadline,base,snap:view,ver:B.runtime.getManifest().version,jobs:[{tag:'ugPicker',job}]}:
-      {t:'friends472',base,kind:daily?'daily':f.k,snap:view,offers,bid:f.bid,locked,region:f.region,tier:f.tier,
+    const msg=ug?{t:'run',id:reqId582,gen:reqId582,deadline,base,snap:view,ver:B.runtime.getManifest().version,jobs:[{tag:'ugPicker',job}]}:
+      {t:'friends472',reqId582,deadline,base,kind:daily?'daily':f.k,snap:view,offers,bid:f.bid,locked,region:f.region,tier:f.tier,
        npcs:daily?allies472(target.slice(5),f.bid):[],normal:!f.mega&&!f.elite,...(f.mode575?{mode575:f.mode575}:{}),rule,current,team:plain&&!plain.stale?plain.team:[],
        capture:f.k==='boss'&&(f.mode575?!!f.mode575.chroma:PCC.bossStage('boss|'+f.bid+'|6'+(f.elite?'|e':''),snap)?.endsWith(':capture'))};
     const key=friendKey507(owner,day,target,msg);
     const fail=()=>{if(a===active472)finish('合排未完成 · 保留原队')};
     const apply=async(data,cached=false)=>{
-        if(a!==active472||data.t==='prog')return;
-        if(data.error||data.t==='fail'||ug&&(data.res?.budgetLimited||data.res?.unverified507)){fail();return}
-        if(ug&&data.t!=='done'||!ug&&!data.result)return;
+        if(a!==active472||!data||data.t==='prog'||data.t==='warmed566'||data.t==='idle')return;
+        if(!cached&&(ug?(data.gen!=null&&data.gen!==a.reqId582):(data.reqId582!=null&&data.reqId582!==a.reqId582)))return;
+        if(data.error||data.t==='fail'||ug&&(data.res?.budgetLimited||data.res?.unverified507||data.res?.err)||(!ug&&!data.result)){fail();return}
+        if(ug&&data.t!=='done')return;
         stopFriend472();
         try{
           const cmp=ug?data.res?.borrow440:data.result;
@@ -12598,7 +12646,8 @@ function ugGain514(cmp,goal,planned=false,detail=false){
             currentSnap=snapshot20();
           }
           if(!currentSnap||currentSnap!==snap&&key!==friendKey507(owner,day,target,{...msg,snap:friendView507(currentSnap,anon)})&&
-             !(ug&&ugBayStable565(currentSnap,snap,bay,[...(ugRec?.team||[]),...(ids||[])],slots,owner,day))){
+             !(ug&&ugBayStable565(currentSnap,snap,bay,[...(ugRec?.team||[]),...(ids||[])],slots,owner,day))&&
+             !(!ug&&typeof bossTeamStable582==='function'&&bossTeamStable582(currentSnap,snap,target,team.map(m=>m.u),slots,owner,day,f))){
             finish('战斗条件已变化 · 保留原队');return;
           }
           if(!cached&&(!ug||cmp?.better)&&!data.res?.partial)remember507(key,data);
@@ -12613,6 +12662,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
             Number.isFinite(q)?' · '+(modeTag575?modeTag575+' ':'')+'估胜 '+bossPct(q)+ownedNote560+pace514:'';
           const saved560=(currentSnap.eventTeams?.[target]||slots).map(String);
           if(team.length===slots.length&&saved560.length===slots.length&&team.every((m,i)=>String(m.u)===slots[i]&&slots[i]===saved560[i])){
+            a.text='正在核对当前队';showFriend472(a);
             const result=await fillOpenPicker(pk,target,team,valid,null,owner,null,a,true);
             if(a.unverifiedLoan){
               finish((msg.capture?'异色捕捉 · ':cmp?.retained?'模拟优势不足 · ':'')+result);return;
@@ -12634,12 +12684,20 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     }
     if(previous){apply(previous,true);return true}
     a.timer=setTimeout(fail,Math.max(1,deadline-Date.now()));
-    createPCPWorker('worker.js').then(worker=>{
-      if(a!==active472||!valid()){worker.terminate();fail();return}
-      a.worker=worker;worker.onerror=worker.onmessageerror=fail;
+    const getFriendWorker582=friendWorker582?Promise.resolve(friendWorker582):
+      createPCPWorker('worker.js').then(w=>{friendWorker582=w;return w});
+    getFriendWorker582.then(worker=>{
+      if(a!==active472||!valid()){
+        if(worker!==friendWorker582)try{worker.terminate()}catch(_){}
+        else touchFriendWorker582();
+        fail();return;
+      }
+      clearTimeout(friendWorkerTimer582);
+      a.worker=worker;
+      worker.onerror=worker.onmessageerror=()=>{dropFriendWorker582();fail()};
       worker.onmessage=({data})=>apply(data);
       worker.postMessage(msg);
-    }).catch(fail);
+    }).catch(()=>{dropFriendWorker582();fail()});
     return true;
   }
   function preparePicker(pk){
@@ -13468,14 +13526,21 @@ let liveEta33;
   async function setTeamDrag(srcEl,dstEl,check,step,zoneReceipt){
     if(!srcEl||!dstEl||!srcEl.isConnected||!dstEl.isConnected)return false;
     if(!check)try{window.scrollTo(0,0);const sc=document.querySelector('#screen-team.active');if(sc)sc.scrollTop=0}catch(_){}
-    // Event slots are synchronous. Yield after each native receipt, never
-    // in the middle of an active pointer gesture. Story team timing is separate.
+    // Both official #evt-pick (ls) and #screen-team (b/X) drag handlers are
+    // 100% synchronous for pointerType='mouse' once movement >= 6px.
+    // Ensure rects are non-zero and inside visible bounds before dispatching.
     const event=Number.isInteger(step);
-    if(!event)await sleep(24);
     let sr=srcEl.getBoundingClientRect(),dr=dstEl.getBoundingClientRect();
-    if(!sr.width||!sr.height||!dr.width||!dr.height){
+    if(!sr.width||!sr.height){
       try{srcEl.scrollIntoView({block:'nearest'})}catch(_){}
-      await sleep(24);
+      sr=srcEl.getBoundingClientRect();
+    }
+    if(!dr.width||!dr.height){
+      try{dstEl.scrollIntoView({block:'nearest'})}catch(_){}
+      dr=dstEl.getBoundingClientRect();
+    }
+    if(!sr.width||!sr.height||!dr.width||!dr.height){
+      await yieldFast566();
       sr=srcEl.getBoundingClientRect();dr=dstEl.getBoundingClientRect();
     }
     if(!sr.width||!sr.height||!dr.width||!dr.height)return false;
@@ -13489,16 +13554,17 @@ let liveEta33;
     }
     const sx=sr.left+sr.width/2,sy=sr.top+sr.height/2;
     const dx=dr.left+dr.width/2,dy=dr.top+dr.height/2;
+    const srcUid582=srcEl.dataset?.uid||'';
     const pid=200+(++setTeamDragSeq);
     const mk=(type,x,y,btns)=>new PointerEvent(type,{bubbles:true,cancelable:true,pointerId:pid,pointerType:'mouse',isPrimary:true,button:0,buttons:btns,clientX:x,clientY:y});
     if(check)check();
     if(!srcEl.isConnected||!dstEl.isConnected)return false;
     srcEl.dispatchEvent(mk('pointerdown',sx,sy,1));
-    if(!event)await sleep(12);
-    if(!event)document.dispatchEvent(mk('pointermove',sx+(dx>=sx?8:-8),sy+(dy>=sy?8:-8),1));
-    if(!event)await sleep(16);
+    // Guarantee >= 6px displacement even when src & dst centers are adjacent.
+    if(Math.hypot(dx-sx,dy-sy)<8){
+      document.dispatchEvent(mk('pointermove',sx+8,sy+8,1));
+    }
     document.dispatchEvent(mk('pointermove',dx,dy,1));
-    if(!event)await sleep(20);
     if(check)try{
       check();
       if(!dstEl.isConnected||!srcEl.isConnected){
@@ -13511,17 +13577,30 @@ let liveEta33;
       document.dispatchEvent(mk('pointercancel',-10000,-10000,0));throw error;
     }
     document.dispatchEvent(mk('pointerup',dx,dy,0));
-    // Confirm the changed slot in the caller instead of delaying every successful drag.
-    if(event){
-      const accepted=dstEl.dataset.uid&&dstEl.dataset.uid===srcEl.dataset.uid;
-      // A zone or underground picker replaces the row synchronously. Yield via
-      // a zero-clamp macrotask once the live slot confirms this UID.
-      if(zoneReceipt?.())await yieldFast566();
-      else await sleep(accepted?(step===0?16:4):(step===0?60:12));
+    // Confirm the changed slot immediately; yield via zero-clamp MessageChannel
+    // when synchronous native drop succeeded (0.2ms instead of 16-100ms sleep!).
+    const accepted=!!(zoneReceipt?.()||(srcUid582&&dstEl.dataset?.uid===srcUid582));
+    if(accepted){
+      await yieldFast566();
+    }else if(event){
+      await sleep(step===0?12:4);
+    }else{
+      await yieldFast566();
     }
-    else if(!check)await sleep(100);
     return true;
   }
+    const waitSlots582=(container,changed,maxMs=260)=>{
+      if(changed())return Promise.resolve();
+      return new Promise(resolve=>{
+        let done=false,obs=null,t=0;
+        const fin=()=>{if(done)return;done=true;clearTimeout(t);obs?.disconnect();resolve()};
+        if(container?.isConnected){
+          obs=new NativeObserver(()=>{if(changed())fin()});
+          obs.observe(container,{childList:true,subtree:true,attributes:true,attributeFilter:['data-uid','class']});
+        }
+        t=setTimeout(fin,maxMs);
+      });
+    };
   function setTeamReadSlots(){
     return [...document.querySelectorAll('#team-slots > .slot')].map(el=>el.dataset&&el.dataset.uid?String(el.dataset.uid):null);
   }
@@ -13559,6 +13638,32 @@ let liveEta33;
     if(dlg565&&dlg565.scrollTop>0)dlg565.scrollTop=0;
     if(parent.scrollTop>0){parent.scrollTop=0;parent.dispatchEvent(new Event('scroll'))}
     const afterClear560=find();if(afterClear560)return afterClear560;
+    // Fast VGrid probe before touching debounced #pc-search (150ms): most Lv.100
+    // battle mons live in the top 3 screens of #pc-grid!
+    const quickVGrid582=async(maxPages)=>{
+      if(!parent.isConnected)return null;
+      const viewH=Math.max(120,parent.clientHeight||160),maxY=Math.max(0,parent.scrollHeight-viewH);
+      if(maxY<=4)return null;
+      const stepY=Math.max(140,Math.floor(viewH*0.85));
+      for(let y=stepY,n=0;y<=maxY+stepY&&n<maxPages;y+=stepY,n++){
+        check?.();
+        if(!parent.isConnected)return null;
+        parent.scrollTop=Math.min(y,maxY);
+        parent.dispatchEvent(new Event('scroll'));
+        let hit=find();
+        if(hit)return hit;
+        await yieldFast566();
+        hit=find();
+        if(hit)return hit;
+        if(parent.scrollTop>=maxY)break;
+      }
+      parent.scrollTop=0;parent.dispatchEvent(new Event('scroll'));
+      return null;
+    };
+    if(!eventSearch){
+      const fast582=await quickVGrid582(4);
+      if(fast582)return fast582;
+    }
     // A visible UID wins. Search the dex number once, and only retry by
     // localized name when that number actually failed on the native grid.
     let number=spId;
@@ -13571,15 +13676,22 @@ let liveEta33;
       const hit0=find();if(hit0)return hit0;
       const viewH=Math.max(120,parent.clientHeight||160),maxY=Math.max(0,parent.scrollHeight-viewH);
       if(maxY<=4)return null;
-      const stepY=Math.max(120,Math.floor(viewH*0.75));
-      for(let y=stepY,n=0;y<=maxY+stepY&&n<16;y+=stepY,n++){
+      const stepY=Math.max(140,Math.floor(viewH*0.85));
+      for(let y=stepY,n=0;y<=maxY+stepY&&n<64;y+=stepY,n++){
         check?.();
         if(!parent.isConnected)return null;
         parent.scrollTop=Math.min(y,maxY);
         parent.dispatchEvent(new Event('scroll'));
-        await sleep(16);
-        const hit=find();
+        let hit=find();
         if(hit)return hit;
+        await yieldFast566();
+        hit=find();
+        if(hit)return hit;
+        if(typeof requestAnimationFrame==='function'){
+          await new Promise(r=>requestAnimationFrame(r));
+          hit=find();
+          if(hit)return hit;
+        }
         if(parent.scrollTop>=maxY)break;
       }
       parent.scrollTop=0;parent.dispatchEvent(new Event('scroll'));
@@ -13603,7 +13715,7 @@ let liveEta33;
         }catch(error){finish(null,error)}};
         observer=new NativeObserver(ready);
         observer.observe(parent,{childList:true,subtree:true,attributes:true,attributeFilter:['data-uid','class']});
-        timer=setTimeout(()=>finish(null),eventSearch?48:900);ready();
+        timer=setTimeout(()=>finish(null),eventSearch?180:900);ready();
       });
       if(tile)return tile;
       const scrolled565=await scanVGrid565();
@@ -13672,7 +13784,7 @@ let liveEta33;
       const saved=await mapActions.wait(()=>{
         const t=check().eventTeams?.[target];
         return Array.isArray(t)&&t.length===uids.length&&uids.every((u,i)=>String(t[i])===String(u));
-      },4500,120);
+      },4500,25);
       if(!saved)throw Error('尚未确认队伍保存，请检查 '+uids.length+' 个位置和顺序');
       if(league)return {ok:true,msg:'已核对联盟队伍和顺序，等待你开战'};
       return result;
@@ -13738,18 +13850,18 @@ let liveEta33;
       selector='[data-mr-team="'+bid+'"]';
       if(!root.querySelector(selector)){
         const panel=root.querySelector('.rh-pn[data-pn]:not([data-pn="mega"])');
-        if(panel){click(panel.querySelector('[data-raid-close]'));await sleep(350)}
+        if(panel){click(panel.querySelector('[data-raid-close]'));await waitSel(['#screen-raid.active [data-raid-drawer="mega"]'],400)}
         const drawer=root.querySelector('[data-raid-drawer="mega"]');
-        if(drawer){click(drawer);await sleep(350)}
+        if(drawer){click(drawer);await waitSel(['#screen-raid.active '+selector],500)}
       }
     }else if(teamKey==='bloc'){
       selector='[data-bb-team]:not([data-bb-go])';
       const panel=root.querySelector('.rh-pn[data-pn]');
-      if(panel&&panel.dataset.pn!=='bloc'){const x=panel.querySelector('[data-raid-close]');if(x){click(x);await sleep(350)}}
+      if(panel&&panel.dataset.pn!=='bloc'){const x=panel.querySelector('[data-raid-close]');if(x){click(x);await waitSel(['#screen-raid.active [data-raid-page="bloc"]'],400)}}
       if(!root.querySelector('#bloc-root')&&!root.querySelector(selector)){
         const banner=root.querySelector('[data-raid-page="bloc"]');
         if(!banner)throw Error('团体战页面没有宝可方块入口，请确认活动已解锁');
-        click(banner);await sleep(400);
+        click(banner);await waitSel(['#screen-raid.active '+selector,'#bloc-root'],500);
       }
     }else{
       throw Error('未知的事件队伍类型：'+teamKey+' / '+cat);
@@ -13774,8 +13886,8 @@ let liveEta33;
     for(let attempt=0;;attempt++){
       if(!valid()||dead()||document.hidden)return '已停止自动选队';
       if(!setTeamBusy&&!busy&&(lease20=autoTake('set-team',60000)))break;
-      if(attempt>=12)return '其他操作进行中，请点继续换队';
-      await sleep(100);
+      if(attempt>=48)return '其他操作进行中，请点继续换队';
+      await sleep(25);
     }
     const byFriend=new Map();
     // Selected cards disappear from the native grid. A proposal can remove
@@ -13838,7 +13950,7 @@ let liveEta33;
             if(typeof closing566!=='undefined'&&closing566&&savedSlots440(picker,check().eventTeams?.[target]))return;
             if(dead()||document.hidden||conflict103()||!control20.valid(lease20)||
                !picker.isConnected||!picker.classList.contains('open'))throw Error('已停止自动选队');
-            await waitSave479(32);
+            await waitSave479(16);
             continue;
           }
           const live=check();
@@ -13906,7 +14018,7 @@ let liveEta33;
         if(attempt>=15&&performance.now()>=deadline448)break;
         if(attempt>=15){await sleep(125);continue}
         // A decoded save can arrive before the fallback interval expires.
-        await waitSave479(attempt<4?40:160);
+        await waitSave479(attempt<4?20:80);
       }
       return '格子已核对，存档尚未确认';
     }catch(error){return '换队暂停 · '+error.message}
@@ -14019,7 +14131,7 @@ let liveEta33;
         check();
       }
       const grid=turboStartLend566?picker.querySelector('#evt-pc'):await waitSel(['#evt-pick.open #evt-pc'],1500);
-      for(let i=0;i<30&&(slots().length!==size||!picker.querySelector('#evt-search'));i++){check();await sleep(40)}
+      for(let i=0;i<30&&(slots().length!==size||!picker.querySelector('#evt-search'));i++){check();await sleep(16)}
       const search=picker.querySelector('#evt-search');
       check();
       if(!grid||!search||slots().length!==size)throw Error('活动编队格数或搜索区域不正确，预期 '+size+' 格');
@@ -14034,9 +14146,32 @@ let liveEta33;
         switchTab('lend');
         if(search.value)await setTeamSetSearch('',search);
         check();
+        const lendBox582=picker.querySelector('#evt-lend'),dlg582=picker.querySelector('.evt-pick');
         const sel='#evt-lend .pc-cell[data-uid="'+CSS.escape(m.u)+'"]';
         let tile=picker.querySelector(sel);
         if(!tile&&clearPickerFilters560(picker))tile=picker.querySelector(sel);
+        if(!tile&&lendBox582){
+          if(dlg582&&dlg582.scrollTop>0)dlg582.scrollTop=0;
+          if(lendBox582.scrollTop>0){lendBox582.scrollTop=0;lendBox582.dispatchEvent(new Event('scroll'))}
+          tile=picker.querySelector(sel);
+        }
+        if(!tile&&m.i){
+          await setTeamSetSearch(String(m.i),search);
+          tile=picker.querySelector(sel);
+          if(!tile&&search.value)await setTeamSetSearch('',search);
+        }
+        if(!tile&&lendBox582&&lendBox582.scrollHeight>(lendBox582.clientHeight||160)+4){
+          const vh=Math.max(120,lendBox582.clientHeight||160),maxY=lendBox582.scrollHeight-vh;
+          for(let y=Math.floor(vh*0.8),n=0;y<=maxY+vh&&n<40;y+=Math.floor(vh*0.8),n++){
+            check();
+            lendBox582.scrollTop=Math.min(y,maxY);lendBox582.dispatchEvent(new Event('scroll'));
+            tile=picker.querySelector(sel);
+            if(tile)break;
+            await yieldFast566();
+            tile=picker.querySelector(sel);
+            if(tile||lendBox582.scrollTop>=maxY)break;
+          }
+        }
         const row=friendCard472(tile);
         if(!sameFriend472(m,row)||m.bonus!==[0,3,6,10,15][row.tier]||!tile.getClientRects().length)
           throw Error('好友已撤回或借位已锁定');
@@ -14121,7 +14256,7 @@ let liveEta33;
           switchTab('pc');
           await setTeamDrag(slots()[clear],picker.querySelector('#evt-pc'),check,step);
           if(opts.settle214)await opts.settle214();
-          for(let i=0;i<12&&JSON.stringify(read())===signature;i++){await sleep(50);check()}
+          for(let i=0;i<16&&JSON.stringify(read())===signature;i++){await sleep(16);check()}
           continue;
         }
         const move=direct?{uid:direct,to:clear}:loan?.daily?PCMega417.raidMove530(before,uids):
@@ -14138,7 +14273,7 @@ let liveEta33;
         check();
         if(JSON.stringify(read())!==signature)continue;
         if((!cell||cell.classList.contains('evt-lock'))&&seen.get(signature)<2){
-          await sleep(220);check();continue;
+          await sleep(32);check();continue;
         }
         if(!cell||cell.classList.contains('evt-lock'))throw Error('找不到可上场的「'+label+'」，请检查筛选、占用和组队限制');
         if(!cell.isConnected||cell.dataset.uid!==uid)continue;
@@ -14146,8 +14281,9 @@ let liveEta33;
         await setTeamDrag(cell,slots()[to],check,step,zoneReceipt);
         if(opts.settle214)await opts.settle214();
         check();
-        for(let wait=0;wait<10&&JSON.stringify(read())===signature;wait++){
-          await sleep(50);check();
+        if(JSON.stringify(read())===signature){
+          await waitSlots582(picker.querySelector('#evt-team'),()=>JSON.stringify(read())!==signature,260);
+          check();
         }
         if(position>=0&&Math.abs(position-to)>1){
           const expected=before.slice();
@@ -14262,17 +14398,18 @@ let liveEta33;
       window.scrollTo(0,0);document.querySelector('#screen-team.active').scrollTop=0;
       search=document.querySelector('#screen-team.active #pc-search');oldQuery=search?.value||'';
       const clear=document.querySelector('#screen-team.active #pc-active [data-clear="all"]');
-      if(clear&&!ctx.roamGuard222){clear.click();await sleep(160);check()}
+      if(clear&&!ctx.roamGuard222){clear.click();await yieldFast566();check()}
       if(oldQuery)await setTeamSetSearch('');
       const seen=new Map();
       for(let step=0;step<30;step++){
         check();
         const current=setTeamReadSlots(),sig=JSON.stringify(current);
-        if(!current.length||current.length<wanted.length&&current.every(Boolean)){await sleep(90);continue}
+        if(!current.length||current.length<wanted.length&&current.every(Boolean)){await sleep(25);continue}
         if(same(current.filter(Boolean))){
+          if(same(readFullSaveForTeam()?.team||[]))return {ok:true,msg:'已核对 '+wanted.length+' 只主线队员及出战顺序'};
           offerSave('set-team',true);
-          for(let k=0;k<=40;k++){
-            if(k)await sleep(120);check();
+          for(let k=0;k<=80;k++){
+            if(k)await sleep(25);check();
             if(signature()!==sig)break;
             if(same(readFullSaveForTeam()?.team||[]))return {ok:true,msg:'已核对 '+wanted.length+' 只主线队员及出战顺序'};
           }
@@ -14295,7 +14432,10 @@ let liveEta33;
         if(!dst)throw Error('目标位置已变化');
         changed=true;
         await setTeamDrag(cell,dst,check);
-        for(let k=0;k<10&&signature()===sig;k++){await sleep(50);check()}
+        if(signature()===sig){
+          await waitSlots582(document.querySelector('#team-slots'),()=>signature()!==sig,260);
+          check();
+        }
       }
       throw Error('未能确认最终顺序，请核对队伍');
     }catch(err){return {ok:false,msg:String(err.message||err).slice(0,80)}}

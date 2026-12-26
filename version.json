@@ -1,11 +1,11 @@
 {
-  "version": "5.6.0",
-  "summary": "VX583推币机统一智能自适应变速(×1/×5/×10提速4–10倍)、中口防漏/台面密度/推板相位/1帧提前量四项优化及求解器减算64.8%",
-  "sha256": "f10096e3e0e795084d59c76d5898712a3a06eccc597596e0b89b209c096d7521",
-  "firefoxSha256": "ac06f977118bdede92faedcc1f3497c5c6a1def167813640b1ad326889e7d659",
-  "userscriptSha256": "2d44b9a80fdcd07b45273dbbf8a441e7b118a220579b9109e455103ec26bc10c",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/6b4d724ee2e69a72d68cde35d42f768f69dc0eee/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/6b4d724ee2e69a72d68cde35d42f768f69dc0eee/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/6b4d724ee2e69a72d68cde35d42f768f69dc0eee/pcplanner.user.js",
-  "revision": "6b4d724ee2e69a72d68cde35d42f768f69dc0eee"
+  "version": "5.6.1",
+  "summary": "推币机零偏边锁中线保橙超+实帧拦截(兼保留智能变速)与全场景换队提速及73好友防卡死",
+  "sha256": "cf4b07073081aa227b6bace10818a46f14068682eb6631cdcf40acca8040ac37",
+  "firefoxSha256": "78dcf44e824e19ad4e38d9f100af74e666dec74d96dbbe6012acd8a644505b4e",
+  "userscriptSha256": "8d7127acb9df47653f3beccfc57451bae930327b1e29c12e3e896eafa7a85264",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/55e7880f6e8485bd8e93e2faaf54fb1438c801e0/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/55e7880f6e8485bd8e93e2faaf54fb1438c801e0/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/55e7880f6e8485bd8e93e2faaf54fb1438c801e0/pcplanner.user.js",
+  "revision": "55e7880f6e8485bd8e93e2faaf54fb1438c801e0"
 }
