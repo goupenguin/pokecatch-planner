@@ -179,7 +179,9 @@ const groups=[
     'PASS vx572-ui '+engine+' '
   ]]),
   ['vx575.test.cjs',['PASS 1/5 ','PASS 2/5 ','PASS 3/5 ','PASS 4/5 ','PASS 5/5 ']],
-  ['vx582.test.cjs',['PASS 1/5 ','PASS 2/5 ','PASS 3/5 ','PASS 4/5 ','PASS 5/5 ']]
+  ['vx582.test.cjs',['PASS 1/5 ','PASS 2/5 ','PASS 3/5 ','PASS 4/5 ','PASS 5/5 ']],
+  ['vx582-push-smart.test.cjs',['PASS vx582-push-smart ']],
+  ['vx582-push-smart.ui.cjs',['PASS vx582-ui chromium 320px','PASS vx582-ui firefox 320px']]
 ];
 const tasks=groups.map(([name])=>'tests/'+name);
 function check(log){
