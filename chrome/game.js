@@ -1208,7 +1208,8 @@ let watchTimer=0,watchPeriod=0,candyOwns166=()=>false,casinoBatch164=()=>null;
 // Slows polling & non-essential UI churn to 15-20s once the player is idle (>=90s)
 // or in economy/watch mode, while snapping back to 1s immediately for any shiny
 // approach, auto-reset, casino spin, boss zone, pilot deadline, or user input.
-let lastUserInput583=Date.now(),deepIdleActive583=false;
+const monoNow583=()=>typeof performance!=='undefined'&&typeof performance.now==='function'?performance.now():Date.now();
+let lastUserInput583=monoNow583(),deepIdleActive583=false;
 const DEEP_IDLE_AFTER583=90000;
 function isOvernightHour583(now){
   const h=new Date(now).getHours();
@@ -1218,9 +1219,10 @@ function urgentRealtime583(now){
   if(AUTO.who&&AUTO.until>now)return true;
   if(wildFastTimer||typeof wildNav!=='undefined'&&wildNav||typeof wildPending84!=='undefined'&&wildPending84||typeof huntBusy!=='undefined'&&huntBusy||typeof travelling!=='undefined'&&travelling||roamJob222)return true;
   if(saveSnapshot?.rst?.battleShiny||typeof wildDomGuard207==='function'&&wildDomGuard207(saveSnapshot?.rst))return true;
-  if(window.__pcpAutoResetState?.()?.on||window.__pcpStoneTravel105?.()||window.__pcpFlow108?.waiting?.())return true;
+  if(window.__pcpAutoResetState?.()?.on||window.__pcpStoneTravel105?.()||window.__pcpFlow108?.waiting?.()||window.__pcpIdle105?.())return true;
   if(globalThis.__pcpCasinoHold164?.()||candyOwns166()||casinoBatch164(saveSnapshot)?.owns)return true;
-  if(saveSnapshot?.story?.pending||saveObject?.adv?.zone)return true;
+  const adv583=saveObject?.adv,bt583=adv583?.battle;
+  if(saveSnapshot?.story?.pending||adv583?.zone||bt583?.raid||bt583?.megaRaid||bt583?.roam||bt583?.boss||bt583?.kind==='boss')return true;
   if(typeof hunt!=='undefined'&&hunt&&(typeof queuedHunt423!=='function'||!queuedHunt423()))return true;
   if(typeof wildLock!=='undefined'&&wildLock){
     const rec=typeof wildLockRec!=='undefined'?wildLockRec:null;
@@ -1242,7 +1244,10 @@ function urgentRealtime583(now){
 }
 function isDeepIdle583(now=Date.now()){
   if(dead()||paused||document.hidden||panelActive)return false;
-  if(!saving110()&&now-lastUserInput583<DEEP_IDLE_AFTER583)return false;
+  const mNow=monoNow583();
+  if(mNow<lastUserInput583)lastUserInput583=mNow;
+  const idleWait583=saving110()?30000:DEEP_IDLE_AFTER583;
+  if(mNow-lastUserInput583<idleWait583)return false;
   return !urgentRealtime583(now);
 }
 window.__pcpDeepIdle583=()=>deepIdleActive583||isDeepIdle583();
@@ -1255,9 +1260,11 @@ function watchBusy516(){
 }
 function syncWatch(){
   if(dead())tabOwner.leave();
-  const now=Date.now();
+  const now=Date.now(),mNow=monoNow583();
+  if(mNow<lastUserInput583)lastUserInput583=mNow;
   const urgent=urgentRealtime583(now);
-  const deep=!dead()&&!paused&&!document.hidden&&!panelActive&&(saving110()||now-lastUserInput583>=DEEP_IDLE_AFTER583)&&!urgent;
+  const idleWait583=saving110()?30000:DEEP_IDLE_AFTER583;
+  const deep=!dead()&&!paused&&!document.hidden&&!panelActive&&(mNow-lastUserInput583>=idleWait583)&&!urgent;
   if(deep!==deepIdleActive583){
     deepIdleActive583=deep;
     document.documentElement?.toggleAttribute?.('data-pcp-deep-idle583',deep);
@@ -1267,7 +1274,7 @@ function syncWatch(){
   let period;
   if(dead()||paused||document.hidden)period=0;
   else if(pureAFK){
-    if(!window.__pcpWildLockOn?.())period=saveObject?.adv?.zone?5000:40000;
+    if(!window.__pcpWildLockOn?.())period=deep?40000:5000;
     else period=deep?(isOvernightHour583(now)?35000:25000):1000;
   }else if(deep){
     const hasLock583=!!window.__pcpWildLockOn?.();
@@ -1285,7 +1292,7 @@ function syncWatch(){
 for(const ev of ['pointerdown','keydown','touchstart','wheel','click']){
   window.addEventListener(ev,e=>{
     if(dead()||e&&e.isTrusted===false)return;
-    lastUserInput583=Date.now();
+    lastUserInput583=monoNow583();
     if(deepIdleActive583){
       syncWatch();
       if(!paused&&!document.hidden&&typeof offerSave==='function'&&!saveBusy&&rawSave()!==saveRaw)offerSave('wake583',false);
