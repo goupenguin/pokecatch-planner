@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
   "version": "4.1.0",
-  "description": "死号转糖止损、战斗与地下求解器根治（910图鉴0差、减算35.6%）、0.6.332全规则与手机UI瘦身",
+  "description": "0.6.332黑鲁加石室内夜间/交换3异色槽与721物种衰减/精英V重战不借宠、招式审计防噪、全界面文案大瘦身与390px手机排版优化",
   "permissions": [
     "alarms",
     "storage",

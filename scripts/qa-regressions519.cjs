@@ -129,7 +129,13 @@ const groups=[
   ]]),
   ['regret562.official.cjs',['PASS 1/6 ','PASS 2/6 ','PASS 3/6 ','PASS 4/6 ','PASS 5/6 ','PASS 6/6 ']],
   ['v06332_563.test.cjs',['PASS 1/4 ','PASS 2/4 ','PASS 3/4 ','PASS 4/4 ']],
-  ['slim563.test.cjs',['PASS slim563 ']]
+  ['slim563.test.cjs',['PASS slim563 ']],
+  ['v06332_565.test.cjs',['PASS slowbronite ','PASS sharpedonite ','PASS glalitite ','PASS 0.6.332 MegaChapters ','PASS v06332_565']],
+  ...['chromium','firefox'].map(engine=>['autoswitch565.ui.cjs '+engine,[
+    'PASS '+engine+' isolated-world active loan replacement + Giant Chasm level-up/catch resilience:',
+    'PASS '+engine+' owned-only underground preparePicker survives rapid 180ms Giant Chasm saves + scrolled VGrid',
+    'PASS '+engine+' French UI multi-bay batch survives pre-tap Giant Chasm catch & isolated world'
+  ]])
 ];
 const tasks=groups.map(([name])=>'tests/'+name);
 function check(log){
