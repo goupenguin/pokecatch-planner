@@ -1,11 +1,11 @@
 {
-  "version": "5.5.1",
-  "summary": "战斗模拟器全链路100%逐比特无损减算与后台闲时预热：地下通道/首领团战/对战塔三大求解器冷态减算20%+（单刷检查点跳过、单入口fightStat3、通用首领前缀复用、对战塔零分配相克与Ut快跳），闲时多首领(前3名)静默预热命中0ms直出、Worker 180s热驻留与塔昼夜缓存跨次复用（完整保留5.5.0架构大收敛、5.4.1防闪烁与5.4.0游戏原生渲染提帧降载）",
-  "sha256": "e83e643fc092d605b1531f287eb6b72db02931f3b789dc6860136ba0892457c7",
-  "firefoxSha256": "cdf91cf73597b70e6465a336e0e2d2f2fa443ad7167e14d359bcbf3f1651379e",
-  "userscriptSha256": "6d4d1e903acc61c203003bb71c07eae6d28893405ea7fecfb2c72d8fcb19b084",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/218b70a3512877eeb38e59da7ab712d929edea4e/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/218b70a3512877eeb38e59da7ab712d929edea4e/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/218b70a3512877eeb38e59da7ab712d929edea4e/pcplanner.user.js",
-  "revision": "218b70a3512877eeb38e59da7ab712d929edea4e"
+  "version": "5.6.0",
+  "summary": "VX583推币机统一智能自适应变速(×1/×5/×10提速4–10倍)、中口防漏/台面密度/推板相位/1帧提前量四项优化及求解器减算64.8%",
+  "sha256": "f10096e3e0e795084d59c76d5898712a3a06eccc597596e0b89b209c096d7521",
+  "firefoxSha256": "ac06f977118bdede92faedcc1f3497c5c6a1def167813640b1ad326889e7d659",
+  "userscriptSha256": "2d44b9a80fdcd07b45273dbbf8a441e7b118a220579b9109e455103ec26bc10c",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/6b4d724ee2e69a72d68cde35d42f768f69dc0eee/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/6b4d724ee2e69a72d68cde35d42f768f69dc0eee/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/6b4d724ee2e69a72d68cde35d42f768f69dc0eee/pcplanner.user.js",
+  "revision": "6b4d724ee2e69a72d68cde35d42f768f69dc0eee"
 }

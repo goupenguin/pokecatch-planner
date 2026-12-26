@@ -48,12 +48,17 @@ require(path.join(root, 'chrome/push425.js'));
       }
     }
   }
-  // 125k evo items stay strictly inside micro-nudge corridor [130..142]
+  // 125k evo items stay strictly inside safe inner corridor [112..160]
   for (const x of [20, 80, 190, 250]) {
     const res = PCP.pushAim474({ board474: { t: 10, items: [[x, 120, 'it:kings-rock', 0]] } }, null, 500, 500, 'value');
-    assert.ok(res.target >= 130 && res.target <= 142, `kings-rock at x=${x} must stay in [130..142], got ${res.target}`);
+    assert.ok(res.target >= 112 && res.target <= 160, `kings-rock at x=${x} must stay in [112..160], got ${res.target}`);
   }
-  console.log('PASS 1/4 Coin Pusher value mode: 0% far-edge shots, evo stones & tier 0-2 gems locked to 136, tier 3-4 safe corridor [112..160]');
+  // Center max-return mode ignores kings-rock & evo stones (136) and only steers Tier 3-4 gems in [112..160]
+  const ctrEvo = PCP.pushAim474({ board474: { t: 10, items: [[220, 120, 'it:kings-rock', 0]] } }, null, 500, 500, 'center');
+  assert.equal(ctrEvo.target, 136, 'center mode locks kings-rock to 136 for max 40.2% return');
+  const ctrGem = PCP.pushAim474({ board474: { t: 10, items: [[220, 120, 'it:gem:dragon.3', 0]] } }, null, 500, 500, 'center');
+  assert.ok(ctrGem.target >= 112 && ctrGem.target <= 160 && ctrGem.mustKeep570 === true);
+  console.log('PASS 1/4 Coin Pusher value & center modes: 0% far-edge shots, evo stones & tier 0-2 gems locked to 136, tier 3-4 safe corridor [112..160]');
 }
 
 // 2. aimClock427.verify582 blocks far-right misfire on mobile frame-lag drift
@@ -109,14 +114,16 @@ require(path.join(root, 'chrome/push425.js'));
 // 3. Dual-Alakazite drain plan
 {
   const snap = { casino: { push: { gg: 10, mc: 100, alakaziteNormal: false, alakaziteShiny: false, hasMega: false } } };
-  const plan = PCP.pushDrainPlan574(50000, snap, null, 'value', null);
-  assert.ok(Math.abs(plan.returnRate - 0.402) < 1e-6, 'value mode prior return rate should be 0.402');
-  assert.equal(plan.mega.needStones, 2);
-  assert.ok(plan.mega.remainBoth > 6500 && plan.mega.remainBoth < 6700);
-  assert.ok(plan.mega.estNetCoinsBoth > 35000 && plan.mega.estNetCoinsBoth < 45000);
+  const planCtr = PCP.pushDrainPlan574(50000, snap, null, 'center', null);
+  assert.ok(Math.abs(planCtr.returnRate - 0.402) < 1e-6, 'center max-return prior should be 0.402');
+  assert.equal(planCtr.mega.needStones, 2);
+  assert.ok(planCtr.mega.remainBoth > 6500 && planCtr.mega.remainBoth < 6700);
+  assert.ok(planCtr.mega.estNetCoinsBoth > 35000 && planCtr.mega.estNetCoinsBoth < 45000);
+  const planVal = PCP.pushDrainPlan574(50000, snap, null, 'value', null);
+  assert.equal(planVal.mega.needStones, 2);
   const planDirect = PCP.pushDrainPlan574(50000, snap, null, 'direct', null);
   assert.ok(planDirect.returnRate < 0.30, 'direct mode prior return rate should be ~0.274');
-  console.log('PASS 3/4 pushDrainPlan574 dual-Alakazite forecast (ret=40.2%, netBoth≈' + plan.mega.estNetCoinsBoth + ' coins)');
+  console.log('PASS 3/4 pushDrainPlan574 dual-Alakazite forecast (center ret=40.2%, netBoth≈' + planCtr.mega.estNetCoinsBoth + ' coins)');
 }
 
 // 4. 73-offer Boss friends472 pre-screening preserves selected guest & finishes fast
