@@ -5,7 +5,20 @@ const key=m=>m.i+':'+Number(!!m.s), tag=m=>String(m.u), sum=a=>a.reduce((s,x)=>s
   mean=a=>sum(a)/Math.max(1,a.length),uniq=a=>[...new Set(a)],
   item={atk:'taste-spicy',spa:'taste-dry',spe:'taste-sweet',def:'taste-sour',spd:'taste-bitter'};
 const compact=m=>({i:m.i,s:+!!m.s,u:m.u,l:m.l,r:m.r,w:m.w});
-const qualified=(m,k)=>m?.l>=100&&m?.r>=5&&m?.taste?.up?.[k]>=25;
+const TASTE_FULL=25-1e-6,TASTE_FED=9.5;
+const qualified=(m,k)=>m?.l>=100&&m?.r>=5&&+(m?.taste?.up?.[k]||0)>=TASTE_FULL;
+// Detect player-invested taste (> initial free 9.0377 roll) on another stat.
+function otherTaste564(m,plus){
+  const up=m?.taste?.up;
+  if(!up)return null;
+  let best=null;
+  for(const [k,raw] of Object.entries(up)){
+    if(k===plus)continue;
+    const v=+raw||0;
+    if(v>TASTE_FED&&(!best||v>best.v))best={k,v,full:v>=TASTE_FULL};
+  }
+  return best;
+}
 function target(m,k,h){
   const down=h||(k==='atk'?'spa':'atk');
   return {...m,l:100,r:5,taste:{h:down,up:{[k]:25},sw:{},n:25},plus:k,minus:down};
@@ -111,7 +124,7 @@ function buildCost406(snap,C,D){
     }
     if(!x.ready){
       const {plus,minus}=x.full;
-      const route=C.tasteRoute(m,snap.seed,D.live?.key,plus,minus)?.first;
+      const route=C.tasteRoute(m,snap.seed,D.live?.key,plus,minus,0,false,true)?.first;
       if(route?.fill!=null){put(item[plus],route.fill);put('mystery-candy',route.n)}
       else q.unknownTaste=!Number.isSafeInteger(m.td)?'还没读到这只的口味重抽次数':!D.live?.key||!snap.seed?'还没读到口味抽取记录':'没找到能练满的口味组合';
     }
@@ -132,7 +145,10 @@ function describe(ref,own,whole){
   const full=now?target(now,ref.plus,ref.minus):ref;
   return {key:key(ref),ref,now,full,can:!!x?.can,ready:qualified(now,ref.plus),where:whole.mons[ref.i]?.where||''};
 }
-function brief(x){return {key:x.key,i:x.ref.i,s:x.ref.s,future:!!x.ref.future,now:x.now&&compact(x.now),can:x.can,ready:x.ready,where:x.where,plus:x.full.plus,minus:x.full.minus,level:+x.now?.taste?.up?.[x.full.plus]||0,h:x.now?.taste?.h}}
+function brief(x){
+  const otherTaste=x.now?otherTaste564(x.now,x.full.plus):null;
+  return {key:x.key,i:x.ref.i,s:x.ref.s,future:!!x.ref.future,now:x.now&&compact(x.now),can:x.can,ready:x.ready,where:x.where,plus:x.full.plus,minus:x.full.minus,level:+x.now?.taste?.up?.[x.full.plus]||0,h:x.now?.taste?.h,otherTaste,rewash:!!otherTaste};
+}
 function legalAdd(team,pool,legal,size){
   const out=team.slice();
   if(!legal(out))return null;
@@ -151,7 +167,7 @@ function trainingSet453(rows,candy){
   const candidates=[],legal=candy?G.PCF.legal:G.PCB.legal;
   for(const x of rows){
     const a=x.after;
-    if(!x.can||!x.now||x.ready||x.future||x.modeled||!a||a.screen||!Number.isFinite(a.score))continue;
+    if(!x.can||!x.now||x.ready||x.rewash||x.future||x.modeled||!a||a.screen||!Number.isFinite(a.score))continue;
     const m=a.team.find(m=>key(m)===x.key&&tag(m)===tag(x.now));
     if(!m||m.l!==100||m.r!==5||candy&&!qualified(m,x.plus))continue;
     const gain=candy?a.reward-x.baseline.reward:a.reward+a.rainbow;
@@ -176,22 +192,31 @@ function blocArena({B,day,shb,used=0,left=1,world=false,samples=8}){
   const memo=new Map(),templates=new Map(),ids=new Map();
   const steps=B.steps(day.taste),cap=steps.length-1;
   const prepare=team=>{
-    const fresh=team.filter(m=>!templates.has(m));
-    if(fresh.length)for(const [m,t] of B.templates403(day.boss,fresh,shb)){templates.set(m,t);ids.set(m,ids.size)}
+    let fresh=null;
+    for(let i=0;i<team.length;i++)if(!templates.has(team[i]))(fresh??=[]).push(team[i]);
+    if(fresh)for(const [m,t] of B.templates403(day.boss,fresh,shb)){templates.set(m,t);ids.set(m,ids.size)}
   };
   function evaluate(team,n=world?samples:left){
     if(!team?.length||!B.legal(team)||n<1)return null;
-    prepare(team);if(team.some(m=>!templates.has(m)))return null;
-    const id=n+'|'+team.map(m=>ids.get(m)).join(',');
-    if(memo.has(id))return memo.get(id);
-    const values=[];
-    for(let j=0;j<n;j++){
-      const r=B.plan(team,{...day,attempt:j+used+1},shb,world?Math.imul(j+113,29461771)>>>0:undefined,templates);
-      if(!r)return null;
-      values.push({step:r.step,progress:Math.min(cap,r.step+1-r.pct),got:r.got,rb:r.rb,dmg:r.dmg});
+    prepare(team);
+    let id=String(n)+'|';
+    for(let i=0;i<team.length;i++){
+      const tid=ids.get(team[i]);
+      if(tid===undefined)return null;
+      id+=(i?',':'')+tid;
     }
-    const got=mean(values.map(r=>r.got)),rb=mean(values.map(r=>r.rb));
-    const out={team,values,got,rb,reward:got+rb,score:mean(values.map(r=>r.progress)),mean:mean(values.map(r=>r.step)),cap};
+    if(memo.has(id))return memo.get(id);
+    const values=new Array(n);
+    let gSum=0,rbSum=0,sSum=0,stSum=0;
+    for(let j=0;j<n;j++){
+      const r=B.plan(team,{...day,attempt:j+used+1},shb,world?Math.imul(j+113,29461771)>>>0:undefined,templates,true);
+      if(!r)return null;
+      const progress=Math.min(cap,r.step+1-r.pct);
+      values[j]={step:r.step,progress,got:r.got,rb:r.rb,dmg:r.dmg};
+      gSum+=r.got;rbSum+=r.rb;sSum+=progress;stSum+=r.step;
+    }
+    const got=gSum/n,rb=rbSum/n;
+    const out={team,values,got,rb,reward:got+rb,score:sSum/n,mean:stSum/n,cap};
     if(memo.size<12000)memo.set(id,out);
     return out;
   }
@@ -382,6 +407,7 @@ function diffBloc(after,base,next){
   if(!after)return null;
   return {...blocBrief(after,next),gain:after.score-base.score,reward:after.got-base.got,rainbow:after.rb-base.rb};
 }
+const worldRef564=new Map();
 function bloc(job,D){
   const {snap,boss,taste,day,left=1,used=0}=job,{PCB:B,PCC:C}=G;
   const entries=D.shortlist403.bloc[boss],byDamage=new Map(entries.map(([i,k,s])=>[i,s]));
@@ -390,10 +416,18 @@ function bloc(job,D){
   if(!all.length||!day||!taste)throw Error('missing-day');
   const rank=m=>(byDamage.get(m.i)||0)*(m.s?1.2:1),sort=(a,b)=>rank(b)-rank(a);
   const refPool=all.slice().sort(sort);
-  const world=blocArena({B,day:spec,shb:()=>.2,world:true,samples:job.deep?16:6});
-  const ref=world.search(refPool,null,[],{width:26,rounds:2});
-  if(!ref)throw Error('no-catalog-team');
-  const win=world.evaluate(ref.team,job.deep?192:64);
+  const refKey=boss+'|'+taste+'|'+Number(!!job.includeFuture)+'|'+Number(!!job.deep)+'|'+all.length;
+  let cachedRef=worldRef564.get(refKey),worldCount=0;
+  if(!cachedRef){
+    const world=blocArena({B,day:spec,shb:()=>.2,world:true,samples:job.deep?16:6});
+    const ref=world.search(refPool,null,[],{width:26,rounds:2});
+    if(!ref)throw Error('no-catalog-team');
+    const win=world.evaluate(ref.team,job.deep?192:64);
+    worldCount=world.count;
+    if(worldRef564.size>=16)worldRef564.delete(worldRef564.keys().next().value);
+    cachedRef={ref,win};worldRef564.set(refKey,cachedRef);
+  }
+  const {ref,win}=cachedRef;
   const own=owned(snap,m=>B.available453(m)&&!!D.bloc.sp[m.i]);
   const ctx=C.shinyCtx(snap),shb=m=>ctx.bonus(m)||0;
   const board=ref.team.slice().sort(sort).map(m=>describe(m,own,D.whole403));
@@ -491,7 +525,7 @@ function bloc(job,D){
     skills433:compareMoves433(base,boss,a),
     reference:blocBrief(win,Math.min(win.cap,Math.ceil(win.mean))),sources,rows:rows.filter(x=>x.after),alternates:[],joint,route:[],chosen,
     focus453:focus.map(x=>x.key),
-    examined:training.length,simulations:a.count+world.count};
+    examined:training.length,simulations:a.count+worldCount};
 }
 
 // The cheap model screens candidate rosters. Only the separate full replay supplies probabilities.
@@ -685,7 +719,7 @@ function compare405(res,snap,level=12){
     // Freeze the same settled reference for every candidate. A restored
     // control can still win the final comparison, independent of task order.
     for(const g of groups.values()){
-      if(g.x.keys.length!==1||heldOnly&&g.x.modeled)continue;
+      if(g.x.keys.length!==1||g.x.rewash||heldOnly&&g.x.modeled)continue;
       const variants=new Map();
       for(const row of g.teams.keys()){
         const m=row.team.find(a=>key(a)===g.x.keys[0]);
@@ -945,5 +979,5 @@ function roadSearch441(job,D){
   return {targets,tests,simulations:a.count};
 }
 const train441=fn=>(job,D)=>job.road441?roadSearch441(job,D):annotate(fn(job,D),D,job);
-G.PCGraduate={compareMoves433,open408,candy:train441(candy),candyArena,candyPay,bloc:train441(bloc),blocArena,brief,buildCost406,freeOrder406,collect,owned,describe,qualified,target,key,compact,trainablePairs,gateTeam404,place405,compare405};
+G.PCGraduate={compareMoves433,open408,candy:train441(candy),candyArena,candyPay,bloc:train441(bloc),blocArena,brief,buildCost406,freeOrder406,collect,owned,describe,qualified,otherTaste564,target,key,compact,trainablePairs,gateTeam404,place405,compare405};
 })(globalThis);

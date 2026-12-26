@@ -33,7 +33,21 @@ B.pool=mons=>(mons||[]).filter(B.available453);
 // 游戏 loot()：每打空一档给当天口味的宝可方块 g 个，彩虹宝可方块 rb 个；全口味日分到 5 种颜色
 B.ITEM={atk:'红色宝可方块',def:'黄色宝可方块',spa:'蓝色宝可方块',spd:'绿色宝可方块',spe:'粉红色宝可方块',all:'所有颜色宝可方块',rb:'彩虹宝可方块'};
 const stages=new Map();
-B.set=d=>{stages.clear();X=d;X._tk={};d.tk.forEach((k,i)=>X._tk[k]=i);X._mv={};for(const b of Object.keys(d.bosses))for(const m of d.bosses[b].mv)X._mv[m[0]]=m};
+B.set=d=>{
+  stages.clear();X=d;X._tk={};d.tk.forEach((k,i)=>X._tk[k]=i);X._mv={};X._bmv={};
+  const spSet=new Set(d.cfg?.SPREAD||[]);
+  for(const b of Object.keys(d.bosses)){
+    const bt=d.bosses[b].t;
+    X._bmv[b]=d.bosses[b].mv.map(m=>{X._mv[m[0]]=m;return {type:m[1],spec:m[2]==='spec',pw:m[3],spread:spSet.has(m[0]),stab:bt.includes(m[1])?1.5:1}});
+  }
+  for(const arr of [d.steps,d.msteps]){
+    if(!arr)continue;
+    let cg=0,cr=0;
+    const got=[0],rb=[0];
+    for(let i=1;i<arr.length;i++){cg+=(arr[i].g||0);cr+=(arr[i].rb||0);got[i]=cg;rb[i]=cr}
+    arr._got564=got;arr._rb564=rb;
+  }
+};
 B.ready=()=>!!X;
 const fnv=s=>{let h=2166136261;for(const c of String(s))h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0};
 const rng=seed=>{let r=seed%2147483647||1;return()=>(r=r*16807%2147483647)/2147483647};
@@ -118,40 +132,95 @@ B.templates403=(boss,mons,shb)=>{
   return out;
 };
 const {round:round406,max:max406,min:min406,floor:floor406}=Math;
-B.plan=(team,day,shb,seed,prepared)=>{if(!team.length||!B.legal(team))return null;const pe=X.cfg,boss=day.boss,taste=day.taste;const oe=rng(seed??fnv(day.day+'|'+team.map(m=>m.u).join()+(day.attempt>1?'|'+day.attempt:'')));const ne=team.length,Te=steps(taste);
-  let ze=0,M=bossAt(boss,0,taste),W=M.hp,J=0,last=0;
-  const ce=team.map(m=>{
-    const c=prepared?.get(m);
-    if(!c)return unit(m,shb,M.types);
-    if(!c.hits)return {...c};
-    // Search-private units are used synchronously. Reset every mutable battle field.
-    c.hp=c.max;c.ko=null;c.stage=-1;return c;
-  });if(ce.some(x=>!x))return null;
-  const Ee=pe.BOSS_S/(taste==='spe'?1+pe.LIKE:1),Gm=X.bosses[boss].mv;let _e=Ee,u=floor406(oe()*Gm.length);
-  const Be=ce.map((s,i)=>({hit:.3+i*pe.HIT_S/ne,sp:pe.SPECIAL_S*(.35+.65*i/ne)}));
-  const He=(t,a,x)=>{const q=a.cat==='atk'?M.stats.def:M.stats.spd,we=oe()<1/16,Pe=.85+.15*oe();
+B.plan=(team,day,shb,seed,prepared,skipLegal=false)=>{if(!team.length||!skipLegal&&!B.legal(team))return null;const pe=X.cfg,boss=day.boss,taste=day.taste;
+  let rState=(seed??fnv(day.day+'|'+team.map(m=>m.u).join()+(day.attempt>1?'|'+day.attempt:'')))%2147483647||1;
+  const ne=team.length,Te=steps(taste),teLast=Te.length-1;
+  const sKey=boss+'|'+taste;
+  let sRows=stages.get(sKey);if(!sRows)stages.set(sKey,sRows=[]);
+  let ze=0,M=sRows[0]??=compileStage(boss,0,taste),W=M.hp,J=0,last=0;
+  const ce=new Array(ne);
+  for(let i=0;i<ne;i++){
+    const m=team[i],c=prepared?.get(m);
+    if(!c){const u0=unit(m,shb,M.types);if(!u0)return null;ce[i]=u0}
+    else if(!c.hits)ce[i]={...c};
+    else{c.hp=c.max;c.ko=null;c.stage=-1;ce[i]=c}
+  }
+  const Ee=pe.BOSS_S/(taste==='spe'?1+pe.LIKE:1),bmv=X._bmv[boss],bmvLen=bmv.length;
+  rState=rState*16807%2147483647;let _e=Ee,u=floor406((rState/2147483647)*bmvLen);
+  const hitS=pe.HIT_S,spS=pe.SPECIAL_S,spX=pe.SPECIAL_X,teamK=pe.TEAM_K,bossK=pe.BOSS_K,spreadX=pe.SPREAD_X,riposteS=pe.RIPOSTE_S;
+  const bHit=new Float64Array(ne),bSp=new Float64Array(ne),next=new Float64Array(ne),alive=new Array(ne);
+  for(let i=0;i<ne;i++){
+    const h=.3+i*hitS/ne,s=spS*(.35+.65*i/ne);
+    bHit[i]=h;bSp[i]=s;next[i]=h<s?h:s;ce[i].slot406=i;alive[i]=ce[i];
+  }
+  let aliveLen=ne;
+  const He=(t,a,x)=>{
+    rState=rState*16807%2147483647;const we=(rState/2147483647)<1/16;
+    rState=rState*16807%2147483647;const Pe=.85+.15*(rState/2147483647);
     if(a.stage!==ze){
       a.stage=ze;
-      a.hitBase=a.hits?.[ze]??dmgF(a.L,a.mv.power,a.st[a.cat],q)*a.stab*max406(.25,eff(a.mv.type,M.types));if(a.hits)a.hits[ze]=a.hitBase;
+      let hb=a.hits?.[ze];
+      if(hb===undefined){
+        const q=a.cat==='atk'?M.stats.def:M.stats.spd;
+        hb=dmgF(a.L,a.mv.power,a.st[a.cat],q)*a.stab*max406(.25,eff(a.mv.type,M.types));
+        if(a.hits)a.hits[ze]=hb;
+      }
+      a.hitBase=hb;
     }
-    const Ce=round406(a.hitBase*Pe*(we?1.5:1)*x*pe.TEAM_K);J+=Ce;let r=Ce;
-    while(r>=W&&ze<Te.length-1){r-=W;ze++;M=bossAt(boss,ze,taste);W=M.hp;last=t}W=max406(0,W-r)};
-  // Only one combatant changes its next attack per tick. Keep the original
-  // boss / lower slot / special tie breaks while scanning a single clock.
-  const alive=ce.slice(),next=Be.map((a,i)=>{ce[i].slot406=i;return min406(a.hit,a.sp)});
-  for(let it=0;it<2e4&&alive.length;it++){let ya=_e,q=-1,we='boss';
+    const Ce=round406(a.hitBase*Pe*(we?1.5:1)*x*teamK);J+=Ce;let r=Ce;
+    while(r>=W&&ze<teLast){r-=W;ze++;M=sRows[ze]??=compileStage(boss,ze,taste);W=M.hp;last=t}W=max406(0,W-r)};
+  for(let it=0;it<2e4&&aliveLen;it++){let ya=_e,q=-1;
     for(let i=0;i<ne;i++)if(next[i]<ya){ya=next[i];q=i}
-    if(q>=0)we=Be[q].sp<=Be[q].hit?'sp':'hit';
-    if(ya>=pe.RIPOSTE_S)break;last=ya;
-    if(we==='hit'){He(ya,ce[q],1);Be[q].hit=ya+pe.HIT_S*(.92+.16*oe());next[q]=min406(Be[q].hit,Be[q].sp)}
-    else if(we==='sp'){He(ya,ce[q],pe.SPECIAL_X);Be[q].sp=ya+pe.SPECIAL_S;Be[q].hit=max406(Be[q].hit,ya+1);next[q]=min406(Be[q].hit,Be[q].sp)}
-    else{const mv=Gm[u++%Gm.length],k=mv[0],pw=mv[3],sp=pe.SPREAD.includes(k),ka=mv[2]==='spec'?M.stats.spa:M.stats.atk,Ua=X.bosses[boss].t.includes(mv[1])?1.5:1;
-      const tg=sp?alive:[alive[floor406(oe()*alive.length)]];
-      for(const c of tg){const Qa=mv[2]==='spec'?c.st.spd:c.st.def;const idx=ze*Gm.length+(u-1)%Gm.length,base=c.incoming?.[idx]??dmgF(M.level,pw,ka,Qa)*Ua*eff(mv[1],c.types);if(c.incoming)c.incoming[idx]=base;const Mt=round406(base*(.85+.15*oe())*(sp?pe.SPREAD_X:1)*pe.BOSS_K);c.hp=max406(0,c.hp-Mt);if(!c.hp){c.ko=ya;next[c.slot406]=Infinity}}
-      for(let i=alive.length-1;i>=0;i--)if(alive[i].ko!=null)alive.splice(i,1);
-      _e=ya+Ee}}
-  const allKo=ce.every(c=>c.ko!=null);const got=Te.slice(1,ze+1).reduce((a,s)=>a+(s.g||0),0),rb=Te.slice(1,ze+1).reduce((a,s)=>a+(s.rb||0),0);
-  return {step:ze,pct:W/M.hp,dmg:J,allKo,dur:allKo?last:pe.RIPOSTE_S,got,rb,moves:ce.map(c=>c.mv.key),hpMax:ce.map(c=>c.max)}};
+    if(ya>=riposteS)break;last=ya;
+    if(q>=0){
+      if(bSp[q]<=bHit[q]){
+        He(ya,ce[q],spX);const ns=ya+spS,nh=bHit[q]>ya+1?bHit[q]:ya+1;
+        bSp[q]=ns;bHit[q]=nh;next[q]=nh<ns?nh:ns;
+      }else{
+        He(ya,ce[q],1);rState=rState*16807%2147483647;
+        const nh=ya+hitS*(.92+.16*(rState/2147483647));
+        bHit[q]=nh;next[q]=nh<bSp[q]?nh:bSp[q];
+      }
+    }else{
+      const mi=u++%bmvLen,mv=bmv[mi],sp=mv.spread,ka=mv.spec?M.stats.spa:M.stats.atk,idx=ze*bmvLen+mi;
+      if(sp){
+        let write=0;
+        for(let i=0;i<aliveLen;i++){
+          const c=alive[i];
+          let base=c.incoming?.[idx];
+          if(base===undefined){
+            base=dmgF(M.level,mv.pw,ka,mv.spec?c.st.spd:c.st.def)*mv.stab*eff(mv.type,c.types);
+            if(c.incoming)c.incoming[idx]=base;
+          }
+          rState=rState*16807%2147483647;
+          const Mt=round406(base*(.85+.15*(rState/2147483647))*spreadX*bossK);
+          c.hp=c.hp>Mt?c.hp-Mt:0;
+          if(!c.hp){c.ko=ya;next[c.slot406]=Infinity}
+          else alive[write++]=c;
+        }
+        aliveLen=write;
+      }else{
+        rState=rState*16807%2147483647;
+        const pickIdx=floor406((rState/2147483647)*aliveLen),c=alive[pickIdx];
+        let base=c.incoming?.[idx];
+        if(base===undefined){
+          base=dmgF(M.level,mv.pw,ka,mv.spec?c.st.spd:c.st.def)*mv.stab*eff(mv.type,c.types);
+          if(c.incoming)c.incoming[idx]=base;
+        }
+        rState=rState*16807%2147483647;
+        const Mt=round406(base*(.85+.15*(rState/2147483647))*bossK);
+        c.hp=c.hp>Mt?c.hp-Mt:0;
+        if(!c.hp){
+          c.ko=ya;next[c.slot406]=Infinity;
+          aliveLen--;
+          for(let i=pickIdx;i<aliveLen;i++)alive[i]=alive[i+1];
+        }
+      }
+      _e=ya+Ee;
+    }
+  }
+  const allKo=aliveLen===0;const got=Te._got564?Te._got564[ze]:Te.slice(1,ze+1).reduce((a,s)=>a+(s.g||0),0),rb=Te._rb564?Te._rb564[ze]:Te.slice(1,ze+1).reduce((a,s)=>a+(s.rb||0),0);
+  return {step:ze,pct:W/M.hp,dmg:J,allKo,dur:allKo?last:riposteS,got,rb,moves:ce.map(c=>c.mv.key),hpMax:ce.map(c=>c.max)}};
 B.stepName=(step,taste)=>{const s=steps(taste)[step];if(!s)return '';const R=['I','II','III','IV','V','VI','VII','VIII','IX','X'];return s.r?'等阶'+R[Math.floor(s.r)-1]+(s.r%1?'+':''):'Lv.'+s.lv};
 // 每天的随机种子不同：拿 n 天的日期算一遍，给中位数和最差/最好
 const DAYS=n=>{const o=[];const t0=Date.UTC(2026,0,1);for(let i=0;i<n;i++)o.push(new Date(t0+i*86400000).toISOString().slice(0,10));return o};
