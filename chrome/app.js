@@ -374,6 +374,7 @@ pcpAppBus588.on(document,'click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;pcpAppBus588.on(document,'click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b||b.disabled||b.getAttribute('aria-disabled')==='true')return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(e){report588('bridge.reset',e)}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   pcpAppBus588.on(window,'message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['5.9.0','修复73好友借宠预筛漏强克制Bug（找回g111胜率6.84%→15.04%）、三引擎12759步逐比特提速56%、规划页冷启-24.6%~-29.2%与四视口打磨、地下碎片回收/交易承诺/静默异常健康胶囊界面直出、辅助模块空catch清零(35→0)与全门禁脱钩旧src/'],
   ['5.8.0','根治长挂事件与Worker泄漏（面板监听141→6/点击-54.8%、游戏离页246→0/混合DOM查询-91.7%、后台与读档缓存减算-46%~-60%）、补齐油猴实时匿名借宠桥与0.6.332地下碎片回收/交换需求/联盟首胜三项P1'],
   ['5.7.2','推币机胡地最省币零折扣极限提速(×1双连中线2.3×/41.3%与三连3.3×/38.8%)+投前漂移拦截'],
   ['5.7.1','八大战斗模拟器算法偷懒与全链路降算至 25%（-75% 冷态负载）：地下快引擎初筛/策略评估、首领 16 场早停与低胜率收口、对战塔无头批步与安全检查点分叉及 bossPoolHash 域名去重'],

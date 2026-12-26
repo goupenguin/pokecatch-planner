@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "5.8.0",
-  "description": "根治长挂事件与Worker泄漏(面板监听141→6/游戏离页246→0)、热点DOM查询-91.3%、油猴实时借宠桥补齐与0.6.332三项经济P1闭环",
+  "version": "5.9.0",
+  "description": "修复73好友借宠漏强克制Bug(胜率6.84%→15.04%)、三引擎100%逐比特提速56%、面板冷启-29%与0.6.332经济/异常健康界面直出",
   "permissions": [
     "alarms",
     "storage",
