@@ -4887,8 +4887,9 @@ async function pilotTick7(){
 }
 function pilotCommand7(m){
   if(m.action==='status')return pilotSend7();
-  if(!saveSnapshot?.seed||m.owner!==PCP.ugOwner(saveSnapshot))return;
   if(m.action==='display'){smooth74.change(m.mode);return pilotSend7('display')}
+  if(m.action==='boost'){smooth74.changeBoost(m.on);return pilotSend7('boost')}
+  if(!saveSnapshot?.seed||m.owner!==PCP.ugOwner(saveSnapshot))return;
   if(m.action==='stop'&&pending105?.owner===m.owner&&!pending105.resume){
     cancel105();if(!pilot7?.on)return pilotSend7('stop');
   }
