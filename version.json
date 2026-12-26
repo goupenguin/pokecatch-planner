@@ -1,9 +1,9 @@
 {
   "version": "5.3.0",
-  "summary": "根治精英✦/精英V难度错配并新增95%置信区间与偏离预警、闲时5分钟后台预热补齐首领与设置状态卡、求解器100%位级无损减算(-54%)及诊断/死代码瘦身",
-  "sha256": "9d5ad1761ac8461b767d3b62a08bf4f3ed9c8363212b5d524485f5a8f12f4101",
-  "firefoxSha256": "6b6b3c378e6a9af1a699f8958eef44d338d7c9aeb93d2e75232631b4711c33aa",
-  "userscriptSha256": "90c6a40ec349aad8c2926eef4ec62cefbe99600869d2ca1badf95b396392e399",
+  "summary": "根治精英✦/精英V难度错配并新增95%置信区间与偏离预警、闲时5分钟后台预热补齐首领与设置状态卡、求解器100%位级无损减算(-50.5%)及诊断/死代码瘦身",
+  "sha256": "4b4556a3fd8e7923ab57ee90d00aa8214ed437c5e82744779a2b09d3fda15240",
+  "firefoxSha256": "007c3061915ac7681e6fe827ede3a82ecf6f7889469dc3995d7ea4e7b8c47ab0",
+  "userscriptSha256": "a2e89edcc6e351d82bcdf426591ce3b4dd3c6f11b4b81d37471a8f0906936c57",
   "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
   "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
   "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"

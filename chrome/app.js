@@ -257,7 +257,9 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b||b.disabled||b.getAttribute('aria-disabled')==='true')return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
-  ['5.3.0','根治精英✦/精英V难度错配(解决99.7%估胜却9胜4负)并上线Wilson 95%置信区间与实测偏离预警、闲时5分钟自动后台预热补齐首领任务与设置状态卡、宝可方块/糖厂/首领/对战塔100%位级无损减算(-54%)、合并诊断模块并清理22KB死代码'],
+  ['5.3.0','根治精英✦/精英V难度错配(解决99.7%估胜却9胜4负)并上线Wilson 95%置信区间与实测偏离预警、闲时5分钟自动后台预热补齐首领任务与设置状态卡、宝可方块/糖厂/首领/对战塔100%位级无损减算(-50.5%)、合并诊断模块并清理22KB死代码'],
+  ['5.2.2','NPC 异色交换推算全面对齐 0.6.332（预告补齐 SHINY_NEW 15%/身价带 1.8×/要给谁与可换筛选、挂单前新增 6 小时最佳行情时机对比、挂单推荐 Top 5 改用真实异色身价）；对战塔清除低战力杂鱼并自动算目标层合练路线、收起调试文字；空闲 5–10 分钟静默预热塔培养与 NPC 预告'],
+  ['5.2.1','一键喂糖提速7–13倍：改用轻量切片回执与MessageChannel零钳位节拍，彻底清除喂糖中每颗糖整档JSON解析(-99.1%)、多余界面重绘(-99.2%)与后台读档风暴，满100级即时切「升阶」并完整保留全部安全守卫'],
   ['5.2.0','推币机精简为「一键投完所有」并新增实时耗时/预计回币/空投实收/折现₽/胡地石触发预测，根治iPad/WebGL未对准中途停投；同步完成糖果工厂(-24.7%)、对战塔(-43.9%)与巨人洞窟三引擎100%无损减算'],
   ['5.1.2','重计算规划页5分钟后台重算节流、宝可方块/糖厂免打断稳定保护与非基本面存档零重绘跳过（解决看页反复卡顿）'],
   ['5.1.1','首领/精英/超级团战战斗模拟引擎无损减算38%：bossOptions571招式Pareto支配剪枝、accU32整数命中阈值、compileAlly紧凑懒编译、burstPool同属性预剪枝、紧凑零闭包bossRunTrials571与小样本检查点零重算命中（逐比特0差异）'],
@@ -8698,15 +8700,17 @@ function tradeGuide107(){
   const t=PCP.tradeState107(SNAP,D.species),names=a=>a.map(x=>esc(D.species.sp[x.id??x]?.n||('#'+(x.id??x)))).join('、');
   const row=(label,items)=>'<p>'+label+' '+items.length+'/5　'+(names(items)||'暂无')+'</p>';
   return `<details class="card" data-fold="trade107"><summary>交换心愿 · 普通 ${t.normal.length}/5　异色 ${t.shiny.length}/5 · 在途 ${t.concurrentUsed}/${t.concurrentMax}</summary>
-    ${row('普通',t.normal)}${row('异色',t.shiny)}
-    <b>世界交换 · 今日异色剩余（在途挂单 ${t.concurrentUsed}/${t.concurrentMax}）</b>
+    <b>今日异色额度（同挂 ${t.concurrentUsed}/${t.concurrentMax}）</b>
     <p>${PCP.tradeQuota221(t).join('<br>')}</p>
     ${PCP.tradeNotes221(SNAP.trade107.offers).map(n=>'<p class="'+(n.late?'warn':'sub')+'">'+names([n.id])+' · '+esc(n.text)+'</p>').join('')}
-    <small>${PCP.tradeRule221}</small>
     ${t.check.length?'<p class="warn">核对退回 · '+names(t.check)+'，等游戏结算后再划入可用成员。</p>':''}
     ${t.patterns.length?'<p>彩粉蝶指定花纹 · '+names(t.patterns)+'</p>':''}
     ${window.PCP_UI570?.tradeListingAdvisor?.(SNAP,D)||''}
-    <p class="sub">游戏 → 交换 → 异色，展开助手看同档统计、按形态补缺和挂单建议。只核对当前可见报价。</p>
+    <details><summary>心愿清单与规则说明</summary>
+      ${row('普通',t.normal)}${row('异色',t.shiny)}
+      <small>${PCP.tradeRule221}</small>
+      <p class="sub">游戏 → 交换 → 异色，可直接看挂单成交率、最佳时段建议与 48 小时 NPC 上架预告（含可换缺闪筛选）。</p>
+    </details>
   </details>`;
 }
 let TRADEANNO=null;function tradeAnnoCard(){if(TRADEANNO==null){TRADEANNO=true;try{const B0=globalThis.browser||globalThis.chrome;const f=o=>{const v=!(o&&o.pcpTradeAnno===false);if(v!==TRADEANNO){TRADEANNO=v;render()}};const q=B0.storage.local.get('pcpTradeAnno',f);if(q&&q.then)q.then(f)}catch(_){}}
@@ -9232,7 +9236,7 @@ function pageAdvice105(){
   }
   const fallback={
     story:['先核对当前挑战','按剧情上限试算，不足时再换人或练级。'],league:['先选未通关的联盟档位','按整轮连战比较队伍。'],
-    bloc:['先同步今天的方块首领','选择今日口味后查看阵容。'],tower:['先同步本周规则','按可上场的成员估算开局与替补。'],
+    bloc:['先同步今天的方块首领','选择今日口味后查看阵容。'],tower:SNAP?.tower||SNAP?.mons?.length?null:['先同步本周规则','按可上场的成员估算开局与替补。'],
     candy:['先确认今天的工厂属性','手选属性仅供预演，等当天名单同步后再派。'],
 
     breed:['先找可配对的亲本','优先能补新异色的家族。','dex','查缺口'],lv:['按要打的目标选培养对象','先看提升收益，再投入宝石。'],

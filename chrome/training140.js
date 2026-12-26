@@ -330,7 +330,7 @@ function calculate(job,deadline,progress=()=>{}){
       return {...summarize(kind,values,o),lineups};
     };
   }
-  const rows=[],limit=tower?Math.min(order.length,(resume?.checked||0)+5):bloc?16:12,start=resume?.checked||0;
+  const rows=[],limit=tower?Math.min(order.length,(resume?.checked||0)+12):bloc?16:12,start=resume?.checked||0;
   for(const m of order.slice(start,limit)){
     if(Date.now()>deadline-550||!tower&&rows.length>=2&&Date.now()>deadline-3200)break;
     let after;
@@ -340,7 +340,7 @@ function calculate(job,deadline,progress=()=>{}){
     rows.push({u:m.u,need,lack,...(tower?{group184:PCT.group184(m.i),hits:after.values.filter(f=>f>=towerTarget).length}:{}),lineups:after.lineups,...compare(kind,base,after,o)});
     if(tower){
       progress(start+rows.length);
-      if(Date.now()>=deadline-8500)break;
+      if(Date.now()>=deadline-6000)break;
     }
   }
   if(!rows.length&&order.length)throw Error('timeout');

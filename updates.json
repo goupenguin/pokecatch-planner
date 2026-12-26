@@ -813,9 +813,24 @@
           "update_hash": "sha256:012c966af6b63be6daef5b019bb092cdb96808ea668cddc4be4b5ef32c425e71"
         },
         {
+          "version": "5.2.1",
+          "update_link": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+          "update_hash": "sha256:8c876fdc17abab96e3b14e3735e5cb7b60f4c616b9eb733fd760411afc7ae801"
+        },
+        {
+          "version": "5.2.2",
+          "update_link": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+          "update_hash": "sha256:054785283d9b836545999f6616dfe5ffc4d367b98d702905df7906ed3152edff"
+        },
+        {
+          "version": "5.2.2",
+          "update_link": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+          "update_hash": "sha256:054785283d9b836545999f6616dfe5ffc4d367b98d702905df7906ed3152edff"
+        },
+        {
           "version": "5.3.0",
           "update_link": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
-          "update_hash": "sha256:6b6b3c378e6a9af1a699f8958eef44d338d7c9aeb93d2e75232631b4711c33aa"
+          "update_hash": "sha256:007c3061915ac7681e6fe827ede3a82ecf6f7889469dc3995d7ea4e7b8c47ab0"
         }
       ]
     }
