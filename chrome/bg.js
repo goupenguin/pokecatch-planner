@@ -167,37 +167,59 @@ B.runtime.onMessage.addListener((m,s,send)=>{
   if(m?.pcp!=='game-news'||s?.id!==B.runtime.id)return;
   gameNotes(m.afterReload===true).then(()=>send(true),()=>send(false));return true;
 });
-async function updateState211(latest,error,rev){
+let publicErrReason568='';
+async function updateState211(latest,error,rev,reason=''){
   if(BG_PAUSED||rev!==BG_REV)return;
-  if(!pubState211)pubState211=await P(['pcpPubUpdate','pcpPubError']);
+  if(!pubState211)pubState211=await P(['pcpPubUpdate','pcpPubError','pcpPubErrorReason']);
   if(BG_PAUSED||rev!==BG_REV)return;
   // Only write on changes, not every five minutes. A failed request never hides
   // a previously verified update.
   if(error){
-    if(!pubState211.pcpPubError){await B.storage.local.set({pcpPubError:true});pubState211.pcpPubError=true;}
+    const nextReason=typeof reason==='string'?reason:'';
+    if(!pubState211.pcpPubError||pubState211.pcpPubErrorReason!==nextReason){
+      const patch={pcpPubError:true};
+      if(nextReason)patch.pcpPubErrorReason=nextReason;
+      await B.storage.local.set(patch);
+      pubState211.pcpPubError=true;
+      if(nextReason)pubState211.pcpPubErrorReason=nextReason;
+    }
     return;
   }
   const old=pubState211.pcpPubUpdate;
   if(latest&&['version','revision','summary','disk','hash'].some(k=>latest[k]!==old?.[k])){await B.storage.local.set({pcpPubUpdate:latest});pubState211.pcpPubUpdate=latest;}
   else if(!latest&&old!==undefined){await B.storage.local.remove('pcpPubUpdate');delete pubState211.pcpPubUpdate;}
   if(pubState211.pcpPubError){await B.storage.local.remove('pcpPubError');delete pubState211.pcpPubError;}
+  if(pubState211.pcpPubErrorReason!==undefined){await B.storage.local.remove('pcpPubErrorReason');delete pubState211.pcpPubErrorReason;}
+}
+function classifyPubErr568(e){
+  const msg=String(e?.message||'');
+  if(msg==='offline')return 'offline';
+  if(msg==='release in progress')return 'sync';
+  if(msg==='stale feed')return 'stale';
+  if(e?.name==='TimeoutError'||e?.name==='AbortError'||/timeout|aborted/i.test(msg))return 'timeout';
+  if(/^http \d{3}$/.test(msg))return msg;
+  if(e instanceof TypeError||/fetch|network|redirect/i.test(msg))return 'network';
+  return 'invalid';
 }
 async function checkPublic(force=false){
   if(!await bgActive())return 'paused';
   if(publicBusy211)return 'busy';
   // Five-minute alarms and opening UI share one request; a manual refresh may
-  // retry after one minute. Allow 5s scheduling jitter on five-minute alarms.
-  if(Date.now()-publicCheckedAt<(force===true?(publicResult211==='error'?5000:60000):295000))return publicResult211;
+  // retry after one minute. Allow 5s scheduling jitter on five-minute alarms,
+  // and recover in 1 min when Firefox detects a transient CDN sync window.
+  const minGap=force===true?(publicResult211==='error'?5000:60000):(publicResult211==='error'&&publicErrReason568==='sync'?55000:295000);
+  if(Date.now()-publicCheckedAt<minGap)return publicResult211;
   const rev=BG_REV;publicBusy211=true;publicCheckedAt=Date.now();gameNotes();
   try{
     if(globalThis.navigator?.onLine===false)throw Error('offline');
     const manifest=B.runtime.getManifest(),cur=manifest.version,gecko=manifest.browser_specific_settings?.gecko;
     if(!validVersion431(cur))throw Error('invalid local version');
-    const signal=AbortSignal.timeout(15000);
+    const signal=AbortSignal.timeout(20000);
     async function readFeed(url,retry=false){
       const r=await fetch(url+'?t='+Date.now()+(retry?'&retry=1':''),{cache:'no-cache',credentials:'omit',redirect:'error',signal});
       const limit=262144;
-      if(!r.ok||Number(r.headers?.get('content-length'))>limit)throw Error('invalid feed');
+      if(!r.ok)throw Error(r.status?'http '+r.status:'invalid feed');
+      if(Number(r.headers?.get('content-length'))>limit)throw Error('invalid feed');
       // Count decoded response bytes too. Compressed and chunked responses may
       // have a small or missing Content-Length.
       if(!r.body)return r.json();
@@ -213,7 +235,7 @@ async function checkPublic(force=false){
         return JSON.parse(text+decoder.decode());
       }finally{reader.releaseLock()}
     }
-    if(!pubState211)pubState211=await P(['pcpPubUpdate','pcpPubError']);
+    if(!pubState211)pubState211=await P(['pcpPubUpdate','pcpPubError','pcpPubErrorReason']);
     if(BG_PAUSED||rev!==BG_REV)return 'paused';
     const old=pubState211.pcpPubUpdate;
     // Unpinned historical notices can still be withdrawn. A pinned newer
@@ -268,9 +290,12 @@ async function checkPublic(force=false){
     }
     if(BG_PAUSED||rev!==BG_REV)return 'paused';
     await updateState211(latest,false,rev);
+    publicErrReason568='';
     return publicResult211=latest?.disk&&compareVer(latest.disk,latest.version)>=0?'reload':latest?'update':'current';
-  }catch(_){
-    if(!BG_PAUSED&&rev===BG_REV)try{await updateState211(null,true,rev)}catch(_){}
+  }catch(e){
+    const reason568=classifyPubErr568(e);
+    publicErrReason568=reason568;
+    if(!BG_PAUSED&&rev===BG_REV)try{await updateState211(null,true,rev,reason568)}catch(_){}
     return publicResult211='error';
   }finally{publicBusy211=false}
 }

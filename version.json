@@ -1,11 +1,10 @@
 {
-  "version": "4.2.1",
-  "summary": "3槽交换提醒、0.6.332对战塔与糖厂双打全对齐、野闪诊断、slim降耗64.5%及390px手机UI重排",
-  "sha256": "8e617f8ea75472179502272076af51924db78ab7ca1ca27014ef472759ee3c9c",
-  "firefoxSha256": "ac421e8c5c14c779537967c9b286945d0a1af61422aa1183488d889b5fc41f66",
-  "userscriptSha256": "5c1a9858a075fe8208f2932f51d86b0ccdd84e25a01a5b3e19e1319925db0084",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/6675927aed7732babe1da5242f1b86dff263f44b/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/6675927aed7732babe1da5242f1b86dff263f44b/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/6675927aed7732babe1da5242f1b86dff263f44b/pcplanner.user.js",
-  "revision": "6675927aed7732babe1da5242f1b86dff263f44b"
+  "version": "4.2.2",
+  "summary": "推币机算回币净花/投光预算控制、地下推荐与四区自动配队同源对齐及更新失败原因细化",
+  "sha256": "0063fc5f72b06396461305e8fe2f7bc9bd82011b62e66f810fbe2ac59fd63c42",
+  "firefoxSha256": "362d29c35ee488824008f950e1137aa7d6bf0fb7768d4a7edfcc8d690de7fe0d",
+  "userscriptSha256": "41d161e14355b92e141b2b6e6409eabbd28db21f04fa7e4e7ff90a1009688a46",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }

@@ -257,6 +257,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b||b.disabled||b.getAttribute('aria-disabled')==='true')return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['4.2.2','推币机算回币净花/投光预算控制、地下推荐与四区自动配队同源对齐及更新失败原因细化'],
   ['4.2.1','3槽交换提醒、0.6.332对战塔与糖厂双打全对齐、野闪诊断、slim降耗64.5%及390px手机UI重排'],
   ['4.2.0','紧急修复手机版Firefox自动换队报「配队资料加载失败」（改走后台页原生moz-extension线程代理并取消同步释放Blob竞态、补Xray安全读取）；同步完成全界面3大组页签合并精简：今日8栏→6栏（团体战/传说首领/联盟合入「首领团战」）、培养直达「🏆 终极毕业」且7子页→3主栏（终极毕业/喂糖与宝石/进阶明细）、冒险5栏→2栏（挂机收益/巨人一拖五/最近收获合入「挂机练级」，游戏城并入总览挂机卡）'],
   ['4.1.1','地下自动换队极速版：用户脚本与Firefox免掀窗直读内存好友名册（Pass 1/2及派出前复核0次开窗）、Chrome隔离环境1窗共享探测并原地复用填队、已对齐槽位0开窗跳过、双Worker并行与预热合排、借宠置末格单次切栏且关闭前免清空搜索重绘，4队换队与复配提速2.2×–3.7×（开窗8–9次→1–4次）'],
@@ -3281,11 +3282,11 @@ function underground(){const all=SNAP.mons,roster=ugView();ugEnsure();
   const status86=roster.current?'<div class="status86"><b>今日可派 '+roster.runs+' 趟</b><span>'+(first86?(BIOME[first86.theme]||'地下')+' · '+ugTripStatus(first86):'暂无归来时间')+'</span></div>':'';
   let h=status86+ugList301()+ugGoalCard(day?.res)+(roster.current?`<button type="button" class="chip" data-ug-demand aria-expanded="${ugDemand89}">${ugDemand89?'收起规划':roster.runs?'展开计算地下路线':'展开计算在途预测'}</button>`:'')+`<details class="card ug-audit" data-local-summary="pcpUgAudit" data-fold="audit" hidden></details><button class="chip" data-jump="lv" data-goal="ug:all">地下培养路线</button>`+ugFailBox()+progFor(['ug','cur'],'正在算地下各区');let hDay='';
   const monTagS=m=>`${esc(nm(m.i))}（${m.l} 级 · ${m.r} 阶${m.s?' · 异色':''}）`;
-  if(day?.res.route?.length){hDay+=`<section class='card hero-card' style='white-space:pre-line'><label>每轮换队 <input id="ug-delay" type="number" min="0" max="60" inputmode="numeric" style="width:4em" value="${ugDelay()}"> 分钟</label><br>${esc(roster.itinerary(day.res,BIOME,mon=>nm(mon.i)+(mon.s?'✨':''),ugDelay()))}</section>`}
+  if(day?.res.route?.length){hDay+=`<section class='card hero-card' style='white-space:pre-line'><p class="sub" style="margin:0 0 6px">纯自有全天最优底稿 · 游戏内地下页点「自动配队」将自动合入好友 +15% 联合升级</p><label>每轮换队 <input id="ug-delay" type="number" min="0" max="60" inputmode="numeric" style="width:4em" value="${ugDelay()}"> 分钟</label><br>${esc(roster.itinerary(day.res,BIOME,mon=>nm(mon.i)+(mon.s?'✨':''),ugDelay()))}</section>`}
   else if(day&&day.res&&day.res.plan&&day.res.plan.length){const P=day.res.plan;const tot=P.reduce((a,p)=>a+(p.floor||0),0);
     const ztxt=(day.res.zones||P.map(p=>p.b)).map(b=>BIOME[b]||b).join('、');
     hDay+=`<section class="card hero-card"><h3>🗓️ 今天地下全天计划</h3>
-    <p class="sub">${day.res.zonesKnown?`今日可选：${esc(ztxt)}`:`按全部 ${(day.res.zones||[]).length} 区排`} · 每日每宠 1 次 · ${day.res.joint?`联合优化 +<b>${Math.max(0,day.res.total-day.res.greedyTotal).toFixed(0)}</b> 层`:'逐区贪心'}</p>
+    <p class="sub">纯自有全天底稿（游戏内地下页点「自动配队」将自动合入好友 +15% 联合升级）· ${day.res.zonesKnown?`今日可选：${esc(ztxt)}`:`按全部 ${(day.res.zones||[]).length} 区排`} · 每日每宠 1 次 · ${day.res.joint?`联合优化 +<b>${Math.max(0,day.res.total-day.res.greedyTotal).toFixed(0)}</b> 层`:'逐区贪心'}</p>
     <table class="uptab"><tr><th>区</th><th>平均到</th><th>队伍（和上面「这一轮地下怎么走」里的一样）</th></tr>${P.map(p=>{const ms=p.team.map(monBy).filter(Boolean);return `<tr><td>${UG_ICON[p.b]||''} <b>${BIOME[p.b]||p.b}</b></td><td>第 <b>${p.floor.toFixed(0)}</b> 层</td><td>${ms.map(m=>esc(nm(m.i))+(m.s?'✨':'')).join('、')}</td></tr>`}).join('')}</table>
     <div class="daytot">全天合计：平均 <b>${tot.toFixed(0)}</b> 层</div>
     <p class="sub">今天还能派 ${day.res.runs} 趟（每天 ${day.res.perDay} 趟，已经派了 ${(SNAP.under&&SNAP.under.sent)||0} 趟）。</p>`;
@@ -9428,7 +9429,7 @@ function buddyIcon(){const b=$('#buddy');if(!b||!SNAP)return;const m=(SNAP.mons|
 function hopBuddy(){const b=$('#buddy');if(!b)return;b.classList.remove('hop');void b.offsetWidth;b.classList.add('hop')}
 async function showPubBanner(){const el=document.getElementById('pubbanner');if(!el)return;
   try{const B=window.browser||window.chrome;if(!B?.storage?.local)return;
-    const o=await B.storage.local.get(['pcpPubUpdate','pcpPubError']),u=o.pcpPubUpdate;
+    const o=await B.storage.local.get(['pcpPubUpdate','pcpPubError','pcpPubErrorReason']),u=o.pcpPubUpdate;
     const manifest=B.runtime.getManifest(),cur=manifest.version;
     const valid=version=>typeof version==='string'&&/^\d+(?:\.\d+){1,3}$/.test(version);
     if(!valid(cur))return;
@@ -9437,8 +9438,19 @@ async function showPubBanner(){const el=document.getElementById('pubbanner');if(
       for(let index=0;index<Math.max(next.length,running.length);index++){const diff=(next[index]||0)-(running[index]||0);if(diff)return diff}
       return 0;
     }
+    function pubErrText568(reason){
+      if(reason==='sync')return '新版本同步中 · 1分钟后重试';
+      if(reason==='offline')return '网络离线 · 5分钟后重试';
+      if(reason==='timeout')return '连接 GitHub 超时 · 5分钟后重试';
+      if(reason==='network')return '连不上 GitHub（网络/代理受限）· 5分钟后重试';
+      if(reason==='stale')return 'CDN 缓存同步中 · 5分钟后重试';
+      const hm=/^http (\d{3})$/.exec(String(reason||''));
+      if(hm)return 'GitHub 暂忙（HTTP '+hm[1]+'）· 5分钟后重试';
+      return '检查失败 · 5分钟后重试';
+    }
     let html='';
-    const error=o.pcpPubError?'检查失败 · 5分钟后重试':'';
+    const error=o.pcpPubError?pubErrText568(o.pcpPubErrorReason):'';
+    const retryBtn=error?' <button type="button" id="retry-pub431">立即重试</button>':'';
     if(u&&valid(u.version)&&compareVer(u.version,cur)>0){
       const script=B.runtime.id==='pcplanner-userscript',nightly=!script&&!!manifest.browser_specific_settings?.gecko;
       const disk=!script&&!nightly&&valid(u.disk)&&compareVer(u.disk,cur)>0?u.disk:'';
@@ -9452,13 +9464,13 @@ async function showPubBanner(){const el=document.getElementById('pubbanner');if(
       const download=ready?'':' <a href="'+href+'" target="_blank" rel="noopener noreferrer">'+label+'</a>';
       const reload=script||nightly?'':' <button type="button" id="reload431">重新加载</button>';
       const note=typeof u.summary==='string'&&u.summary?'<small>'+esc(u.summary.slice(0,112))+'</small>':'';
-      html='<div class="pubban" role="status">运行中 v'+esc(cur)+' → <b>v'+esc(ready?disk:u.version)+'</b>'+download+reload+
+      html='<div class="pubban" role="status">运行中 v'+esc(cur)+' → <b>v'+esc(ready?disk:u.version)+'</b>'+download+reload+retryBtn+
         note+'<small>'+hint+(error?' '+error:'')+'</small></div>';
-    }else if(error)html='<div class="pubban" role="status">更新'+error+'</div>';
+    }else if(error)html='<div class="pubban" role="status">更新'+error+retryBtn+'</div>';
     if(el.innerHTML!==html)el.innerHTML=html;
     el.hidden=!html;
   }catch(_){}}
-try{(window.browser||window.chrome).storage.onChanged.addListener((changes,area)=>{if(area==='local'&&(changes.pcpPubUpdate||changes.pcpPubError))showPubBanner()})}catch(error){}
+try{(window.browser||window.chrome).storage.onChanged.addListener((changes,area)=>{if(area==='local'&&(changes.pcpPubUpdate||changes.pcpPubError||changes.pcpPubErrorReason))showPubBanner()})}catch(error){}
 function showVer(){
   const api=window.browser||window.chrome,check=$('#check-pub-update'),v=$('#ver');
   if(check&&!check.onclick)check.onclick=async()=>{
@@ -9481,7 +9493,12 @@ document.addEventListener('click',e=>{if(e.target.id==='pcp-backups'){
   if(api?.tabs?.create)api.tabs.create({url:api.runtime.getURL('backup.html')});
   else api?.runtime?.openOptionsPage?.();
   return;
-}if(e.target.id==='buddy'||e.target.id==='refresh')hopBuddy();if(e.target.id==='reload431'){
+}if(e.target.id==='buddy'||e.target.id==='refresh')hopBuddy();if(e.target.id==='retry-pub431'){
+  const btn=e.target;btn.disabled=true;btn.textContent='重试中…';
+  try{(window.browser||window.chrome).runtime.sendMessage({pcp:'checkPublicVersion',force:true}).finally(()=>showPubBanner())}catch(_){btn.disabled=false;btn.textContent='立即重试'}
+  return;
+}
+if(e.target.id==='reload431'){
   const btn=e.target;btn.disabled=true;
   const done=s=>{btn.disabled=false;btn.textContent=({unchanged:'目录里还没有新版',paused:'请先恢复运行',cooldown:'稍后再试',loading:'正在加载…'}[s]||'加载失败，重试')};
   try{(window.browser||window.chrome).runtime.sendMessage({pcp:'checkupdate'}).then(done,()=>done())}catch(_){done()}

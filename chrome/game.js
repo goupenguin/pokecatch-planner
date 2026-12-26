@@ -7799,6 +7799,7 @@ function undergroundProgress(data){
     if(pk?.isConnected&&pk.classList.contains('open'))pk.querySelector('[data-evt-close]')?.click();
     await wait8(job,()=>!document.querySelector('#evt-pick.open'),1600,'请关闭选队窗口后重试');
   }
+  let ugUnified568=null;
   function commitRow566(r,pick,team,wanted){
     r.note514=pick.note;r.detail514=pick.detail;
     if(pick.guest){
@@ -7919,6 +7920,9 @@ function undergroundProgress(data){
           }
         }
         job.prepared=true;note8='已配好，请核对层数和队员。尚未派出。';
+        ugUnified568={owner:job.owner,day:PCP.ugDate(),goal:job.goal,
+          byBay:new Map(job.rows.map(r=>[r.bay,{bay:r.bay,b:r.b,start:r.start,team:r.team.slice(),ids:(r.ids||[]).slice(),
+            guest:r.guest?{...r.guest}:null,value:r.value,floor:r.floor,note514:r.note514||''}]))};
       }
       if(action==='send'||job.runNow224){
         yieldDispatch84();
@@ -8180,12 +8184,30 @@ function undergroundProgress(data){
       const reward=goal==='direct'?'直掉传说晶洞':PCP.ugGoals[goal];
       // A route is immutable. A native redraw or a different set of pickable bays can
       // change its visible rows without changing the saved route.
-      const rowKey=rows.map(r=>r.bay).join(',');
+      const ownerNow568=PCP.ugOwner(snap),dayNow568=PCP.ugDate();
+      const unified568=ugUnified568&&ugUnified568.owner===ownerNow568&&ugUnified568.day===dayNow568&&ugUnified568.goal===goal?ugUnified568:null;
+      const unifiedRows568=rows.map(r=>{
+        const uRow=unified568?.byBay?.get(r.bay);
+        return uRow&&uRow.b===r.b&&uRow.start===r.start?{...r,team:uRow.team,ids:uRow.ids,guest:uRow.guest,value:uRow.value,floor:uRow.floor,unified568:true}:r;
+      });
+      const anyUnified568=unifiedRows568.some(r=>r.unified568);
+      const rowKey=unifiedRows568.map(r=>r.bay+':'+r.team.join(',')+':'+(r.unified568?1:0)).join('|');
       if(teams._result!==result||teams._rowKey!==rowKey||teams._species!==species){
         teams._result=result;teams._rowKey=rowKey;teams._species=species;
-        teams.innerHTML=rows.map(r=>{
-          const team=r.team.map(u=>{
-            const m=box.get(String(u)),name=species[m.i]?.n||'#'+m.i;
+        const syncTag568=rows.length?'<div data-ug-sync568 style="font-size:11.5px;color:'+(anyUnified568?'#8de8cf':'#9ec2e6')+';padding:2px 0 3px">'+(anyUnified568?'✓ 已合入好友 · 与四区自动配队同源':'纯自有底稿 · 点自动配队将合入好友联合升级')+'</div>':'';
+        teams.innerHTML=syncTag568+unifiedRows568.map(r=>{
+          const team=r.team.map((u,idx)=>{
+            const su=String(u);
+            if(su.startsWith('f:')){
+              const gi=r.guest?.i||r.ids?.[idx]||0,gs=!!r.guest?.s;
+              const gName=gi?(species[gi]?.n||'#'+gi):'好友宠';
+              const gIcon=gi?'<img alt="" width="18" height="18" style="vertical-align:middle;image-rendering:pixelated" src="https://pokecatch-online.app/assets/pokemon/'+(gs?'shiny/':'')+(+gi)+'.png">':'';
+              const gBonus=r.guest?.bonus?'+'+r.guest.bonus+'%':'';
+              return '<span style="display:inline-block;max-width:100%;color:#ffdf90">'+gIcon+'🤝'+(gs?'✨':'')+escUg(gName)+gBonus+'</span>';
+            }
+            const m=box.get(su);
+            if(!m)return '<span style="display:inline-block;max-width:100%">'+escUg(su)+'</span>';
+            const name=species[m.i]?.n||'#'+m.i;
             const icon='<img alt="" width="18" height="18" style="vertical-align:middle;image-rendering:pixelated" src="https://pokecatch-online.app/assets/pokemon/'+(m.s?'shiny/':'')+(+m.i)+'.png">';
             return '<span style="display:inline-block;max-width:100%">'+icon+(m.s?'✨':'')+escUg(name)+'</span>';
           }).join(' ');
@@ -9319,7 +9341,7 @@ function undergroundProgress(data){
       if(show&&auto){
         try{
           const owner=PCP.ugOwner(snap),coins=snap?.casino?.coins;
-          const {pct,count:cap}=PCP.pushBudget502(owner,coins);
+          const {pct,count:cap,recycle}=PCP.pushBudget502(owner,coins);
           if(!owner||typeof PCP.push425!=='function'||![10,25,50,100].includes(pct)||
              !Number.isSafeInteger(coins)||coins<0||cap!==Math.floor(coins*pct/1000))throw Error('quota');
           if(strip.dataset.pushRetry512){
@@ -9327,7 +9349,7 @@ function undergroundProgress(data){
             row440.querySelector('[data-lobby440=strategy]')?.removeAttribute('disabled');
           }
           set519(auto,'disabled',!cap);
-          text519(auto,'一键自动推币 · 库存 '+pct+'% · '+cap+' 枚');
+          text519(auto,'一键自动推币 · 库存 '+pct+'% · '+(recycle?(pct===100?'投光(含回币)':'净花(含回币)'):cap+' 枚'));
           row440.onclick=e=>{
             const mode=e.target.closest('[data-lobby440]')?.dataset.lobby440;
             if(!mode||!e.isTrusted||owner!==PCP.ugOwner(saveSnapshot)||!tab.isConnected||
@@ -10789,10 +10811,32 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     const availList560=r.available(bay),availSet560=new Set(availList560.map(m=>String(m.u)));
     const rawLocked=locks161(pk);
     const locked=new Set([...rawLocked].filter(u=>availSet560.has(String(u))));
+    const owner=PCP.ugOwner(SNAP),day568=PCP.ugDate(),goal568=PCP.ugGoal(SNAP);
+    // Align single-bay fallback with the global 4-bay ugday assignment:
+    // reserve other planned idle bays' aces whenever >=3 legal mons remain for this bay.
+    if(r.runs>1){
+      const dayCand568=[ugShared8,localDayPlan,lastUgDay560?.owner===owner&&lastUgDay560?.day===day568?lastUgDay560.entry:null]
+        .find(e=>e?.tag==='ugday'&&e.res&&!e.res.err&&e.res.goal===goal568&&Array.isArray(e.res.plan));
+      if(dayCand568){
+        const dayReserved568=new Set();
+        for(const item of dayCand568.res.plan){
+          if(item?.bay==null||item.bay===bay||!Array.isArray(item.team))continue;
+          if(!r.canPick(item.b,item.bay))continue;
+          for(const u of item.team){
+            const su=String(u);
+            if(availSet560.has(su)&&!locked.has(su))dayReserved568.add(su);
+          }
+        }
+        const freeBefore568=availList560.reduce((n,m)=>n+(!locked.has(String(m.u))?1:0),0);
+        if(dayReserved568.size&&freeBefore568-dayReserved568.size>=3){
+          for(const u of dayReserved568)locked.add(u);
+        }
+      }
+    }
     const start=pickerFloor514(bay);
     const valid=rec=>rec&&(rec.start||1)===start&&r.valid(rec.team,bay)&&!rec.team.some(u=>locked.has(String(u)));
     if(!cur.rec?.solo161&&valid(cur.rec)){stop161();return}
-    const stamp=r.bayStamp560?r.bayStamp560(bay):r.stamp(),owner=PCP.ugOwner(SNAP);
+    const stamp=r.bayStamp560?r.bayStamp560(bay):r.stamp();
     const key=JSON.stringify([owner,stamp,bay,f.b,start,[...locked].sort()]);
     const old=cache161.get(key);
     if(old&&Date.now()>=old.at&&Date.now()-old.at<1800000&&valid(old.rec)){
