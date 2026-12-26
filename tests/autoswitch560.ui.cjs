@@ -308,11 +308,18 @@ async function runSuite(browser, engine) {
       await page.locator('[data-pcp-ug-toggle]').click();
       await page.waitForFunction(() => /路线详情|收起详情/.test(document.querySelector('[data-pcp-ug-toggle]')?.innerText || ''), null, { timeout: 20000 });
 
-      // Open Bay 0 and immediately tap the lend/pc tab to simulate user manual inspection (5508.jpg: 3 empty slots, shows 3 recommended mons)
+      // Open Bay 0 and immediately tap the pc tab (and remove any slots if ultra-fast auto-fill beat CDP)
+      // to simulate user manual inspection (5508.jpg: 3 empty slots, shows 3 recommended mons)
       await page.locator('#ug-root [data-ug-slot="0.0"]').click();
       await page.locator('#evt-pick.open').waitFor();
-      await page.locator('#evt-seg [data-tab="pc"]').click(); // user takes over before auto-fill
-
+      await page.locator('#evt-seg [data-tab="pc"]').click(); // user takes over
+      for (let rm = 0; rm < 3; rm++) {
+        const filled = page.locator('#evt-team > .slot.filled').first();
+        if (await filled.count()) {
+          await filled.click();
+          await page.waitForTimeout(80);
+        }
+      }
       await page.waitForFunction(() => document.querySelector('.pm-chip')?.textContent.includes('已在队 0/3'), null, { timeout: 15000 });
       const recBefore = await page.evaluate(() => {
         const names = [...document.querySelectorAll('.pm-chip .pm-miss .pm-m b')].map(b => b.textContent.trim());

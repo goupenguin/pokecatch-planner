@@ -4431,7 +4431,7 @@ const exports512={berryVisible510,berryGain510,berryStart510,berryReceipt510,hun
 if(G.PCP?.ugOwner&&G.PCP?.unpack&&G.PCP?.slim)Object.assign(G.PCP,exports512);
 else G.PCP=exports512;
 
-Object.assign(G.PCP,{ugLendSave440,ugLendOffers440,ugLendPayout440,lendOffers472,syncedEventSlots560,lowTide555,itemResetRules555,itemResetRows555,itemResetPlan555,wildOrdinalInfo556,wildDeadCandy561});
+Object.assign(G.PCP,{ugLendSave440,ugLendOffers440,ugLendPayout440,lendOffers472,syncedEventSlots560,ugResolveSlots,lowTide555,itemResetRules555,itemResetRows555,itemResetPlan555,wildOrdinalInfo556,wildDeadCandy561});
 G.PCP.casinoStone='通关卡洛斯后 · 密阿雷市游戏城推币机：每 3,300 次合资格投币排入中央展示位，推入有效奖槽后获得';
 // The game tests teamMons().map(baseOf) when building the map.
 const stoneTeams=new WeakMap();
@@ -4477,10 +4477,28 @@ G.PCP.spotTrip=function(live,job,s,condition){
   if(here)return x.left?{to:83,msg:'没出金色问号，去巨人洞窟练级'}:{stay:true};
   return x.left?{msg:'巨人洞窟练级 · 再打 '+x.left+' 场回去看金色问号'}:{to:job.home,msg:'场次已够，回去查看金色问号'};
 };
+const weatherRaidRoutes565={
+  slowbronite:{ci:4,name:'Route 12-13',when:'rain'},
+  sharpedonite:{ci:39,name:'Route 124',when:'rain'},
+  glalitite:{ci:38,name:'Sommet du Mont Mémoria',when:'snow'}
+};
+const raidSkyTrans565={rain:['snow'],storm:['rain','snow'],snow:['rain','blizzard'],blizzard:['snow','rain']};
+function naturalRaidSlot565(key,slot){
+  const cfg=weatherRaidRoutes565[key];
+  if(!cfg)return false;
+  const climate=zoneClimates[cfg.ci];
+  if(!climate)return false;
+  const night=wildIsNight(slot*3600000);
+  const raw=chapterSky(cfg.ci,slot,night,climate);
+  if(!raw)return false;
+  const allowed=(routeClimate[cfg.ci+'|'+cfg.name]??'rain sun storm').split(' ');
+  const rolled=[raw,...(raidSkyTrans565[raw]||[])].find(x=>allowed.includes(x)&&!(night&&x==='sun'))||null;
+  return rolled===cfg.when;
+}
 function rawRaidSlot559(key,slot){
   let n=0;
   while(n<16&&zoneChance('mraid:'+key+'|'+(slot-n))<0.075)n++;
-  return n%2===1;
+  return n%2===1||naturalRaidSlot565(key,slot);
 }
 function extractRoamBuff559(x){
   if(!x||typeof x!=='object')return null;
@@ -4510,8 +4528,9 @@ function raidHour(key,time,roamOrSnap){
   const slot=Math.floor(time/3600000);
   return rawRaidSlot559(key,slot)||(!!roamOrSnap&&rawRaidSlot559(key,slot-1)&&roamBuffSlot559(roamOrSnap,slot-1));
 }
-// A chapter's event roll is public and fixed for the whole hour. In v0.6.33,
-// rowap-berry (雾莲果, buffs.roam) extends an active chapter Mega Raid to 2h.
+// A chapter's event roll is public and fixed for the whole hour. In v0.6.332,
+// slowbronite/sharpedonite (rain) and glalitite (snow) also open on natural
+// route weather, rowap-berry (buffs.roam) extends by 1h, and contiguous slots merge.
 let hour445,key445,roamSig445,active445;
 G.PCP.raidHour445=function(key,time,roamOrSnap){
   const hour=Math.floor(time/3600000),sig=roamBuffSig559(roamOrSnap);
@@ -4523,8 +4542,16 @@ G.PCP.raidHour445=function(key,time,roamOrSnap){
 G.PCP.raidEnd445=function(key,time,roamOrSnap){
   const slot=Math.floor(time/3600000);
   if(!raidHour(key,time,roamOrSnap))return null;
-  const extend=rawRaidSlot559(key,slot)&&(rawRaidSlot559(key,slot+1)||roamBuffSlot559(roamOrSnap,slot));
-  return (slot+(extend?2:1))*3600000;
+  let h=0;
+  while(h<12&&raidHour(key,(slot+h+1)*3600000,roamOrSnap))h++;
+  return (slot+h+1)*3600000;
+};
+G.PCP.raidSpanStart565=function(key,time,roamOrSnap){
+  const slot=Math.floor(time/3600000);
+  if(!raidHour(key,time,roamOrSnap))return null;
+  let y=slot;
+  while(slot-y<12&&raidHour(key,(y-1)*3600000,roamOrSnap))y--;
+  return y*3600000;
 };
 G.PCP.roamBuffSlot559=roamBuffSlot559;
 // Chapter battles advance on a win or loss. Only a win of the matching

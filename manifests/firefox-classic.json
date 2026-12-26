@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "4.0.89",
-  "description": "统一首领推荐与原生自动配队引擎，修复全场景78+好友借宠合排、0.6.332虚拟列表选队、地下防抖锁队及空闲预计算",
+  "version": "4.0.90",
+  "description": "修复地下自动换队与0.6.332虚拟列表/隔离环境/后台存盘中断，同步0.6.332天气超级团战、达克莱伊与死号转糖",
   "browser_specific_settings": {
     "gecko": {
       "id": "pcplanner@519.one",
