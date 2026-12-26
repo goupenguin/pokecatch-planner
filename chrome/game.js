@@ -9396,7 +9396,7 @@ function undergroundProgress(data){
           <div data-odds213></div><span data-sugar225></span>
         </div>
         <div data-coin440 style="grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px">
-          <button type="button" class="btn" style="color:#fff!important;min-height:42px;font:700 14px system-ui;padding:4px" data-lobby440="auto" disabled>一键自动推币</button>
+          <button type="button" class="btn" style="color:#fff!important;min-height:42px;font:700 14px system-ui;padding:4px" data-lobby440="auto" disabled>一键投完所有</button>
           <button type="button" class="btn ghost" style="min-height:42px;font:600 13px system-ui" data-lobby440="strategy">策略</button>
         </div>
         <div style="grid-column:1/-1;display:flex;flex-wrap:wrap;gap:0 8px;align-items:center;font-size:12px">
@@ -9436,7 +9436,7 @@ function undergroundProgress(data){
             row440.querySelector('[data-lobby440=strategy]')?.removeAttribute('disabled');
           }
           set519(auto,'disabled',!cap);
-          text519(auto,'一键自动推币 · 库存 '+pct+'% · '+(recycle?(pct===100?'投光(含回币)':'净花(含回币)'):cap+' 枚'));
+          text519(auto,cap?'一键投完所有 · '+coins.toLocaleString('zh-CN')+' 币（含回币）':'一键投完所有 · 余额不足 10 币');
           row440.onclick=e=>{
             const mode=e.target.closest('[data-lobby440]')?.dataset.lobby440;
             if(!mode||!e.isTrusted||owner!==PCP.ugOwner(saveSnapshot)||!tab.isConnected||
@@ -9684,7 +9684,7 @@ function undergroundProgress(data){
       if(!alive||!push425.valid()||manual166||!snap?.seed||push425.owner!==PCP.ugOwner(snap)||casinoBatch164(snap)?.owns||candyOwns166()){
         push425.destroy();push425=null;forecast426=null;lastSig='';
         box?.remove();box=null;
-      }else{forecast426.update(snap,saveObject?.push426);push425.update()}
+      }else{forecast426.update(snap,saveObject?.push426);push425.update(snap,saveObject?.push426)}
     }
     if(!alive||screen.dataset.tab!=='pachi')screen?.querySelector('[data-report222]')?.remove();
     if(pending169&&(!alive||screen.dataset.tab!=='slots')){clear169();notice166='';lastSig=''}
@@ -9813,6 +9813,7 @@ function undergroundProgress(data){
       forecast426.update(snap,saveObject?.push426);
       push425=PCP.push425({screen,box,owner:PCP.ugOwner(snap),guard:pushGuard425,forecast:forecast426,
         snapshot:()=>saveSnapshot?.casino,refresh:()=>offerSave('核对推币',false)});
+      push425.update(snap,saveObject?.push426);
       lastSig=sig;return;
     }
     const host=box.lastElementChild;

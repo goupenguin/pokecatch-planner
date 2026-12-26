@@ -257,6 +257,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b||b.disabled||b.getAttribute('aria-disabled')==='true')return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['5.2.0','推币机精简为「一键投完所有」并新增实时耗时/预计回币/空投实收/折现₽/胡地石触发预测，根治iPad/WebGL未对准中途停投；同步完成糖果工厂(-24.7%)、对战塔(-43.9%)与巨人洞窟三引擎100%无损减算'],
   ['5.1.2','重计算规划页5分钟后台重算节流、宝可方块/糖厂免打断稳定保护与非基本面存档零重绘跳过（解决看页反复卡顿）'],
   ['5.1.1','首领/精英/超级团战战斗模拟引擎无损减算38%：bossOptions571招式Pareto支配剪枝、accU32整数命中阈值、compileAlly紧凑懒编译、burstPool同属性预剪枝、紧凑零闭包bossRunTrials571与小样本检查点零重算命中（逐比特0差异）'],
   ['5.1.0','5.1大升级：三引擎去重减重1.72MB、推币机币钱统一终极标准、仅留橙/超级晶洞、Chrome免掀窗好友桥、今日5项驾驶舱与实机诊断'],

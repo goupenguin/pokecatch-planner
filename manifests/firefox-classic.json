@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "5.1.2",
-  "description": "重计算规划页5分钟后台重算节流、宝可方块/糖厂免打断稳定保护与非基本面存档零重绘跳过（解决看页反复卡顿）",
+  "version": "5.2.0",
+  "description": "推币机「一键投完所有」与实时耗时/回报/胡地石预测、根治未对准中途停投，叠加糖果工厂(-24.7%)与对战塔(-43.9%)无损减算",
   "browser_specific_settings": {
     "gecko": {
       "id": "pcplanner@519.one",

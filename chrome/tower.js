@@ -220,13 +220,14 @@
   // A tower has no external level cap or HP-zone modifier. Cache immutable
   // combat inputs per sandbox; HP, status, damage and dice remain live.
   function cacheStats252(game){
-    let state,cache=new WeakMap();
     function row(m){
-      if(state!==game.S){state=game.S;cache=new WeakMap()}
-      let r=cache.get(m);
-      if(!r||r.id!==m.id||r.level!==m.level||r.rank!==m.rank||r.shiny!==m.shiny||
+      const s=game.S;
+      let r=m._cs574;
+      if(!r||r.s!==s||r.id!==m.id||r.level!==m.level||r.rank!==m.rank||r.shiny!==m.shiny||
          r.taste!==m.taste||r.statMult!==m.statMult||r.hpMult!==m.hpMult||r.uid!==m.uid||r.src!==m.src||r.foe!==m.foe){
-        r={id:m.id,level:m.level,rank:m.rank,shiny:m.shiny,taste:m.taste,statMult:m.statMult,hpMult:m.hpMult,uid:m.uid,src:m.src,foe:m.foe};cache.set(m,r);
+        r={s,id:m.id,level:m.level,rank:m.rank,shiny:m.shiny,taste:m.taste,statMult:m.statMult,hpMult:m.hpMult,uid:m.uid,src:m.src,foe:m.foe};
+        if('_cs574' in m)m._cs574=r;
+        else Object.defineProperty(m,'_cs574',{value:r,writable:true,configurable:true,enumerable:false});
       }
       return r;
     }
@@ -271,10 +272,11 @@
     indexTeam(engine);
     cacheTowerMoves140(Game);
     cacheStats252(Game);
-    return {engine,clock,reset:seed=>{stream=seed},stream:()=>stream};
+    const cache574={unitNames:new Map(),direct:[],moveMap:new Map(),matchup:new Map(),status:[],singleMv:[]};
+    return {engine,clock,cache574,reset:seed=>{stream=seed},stream:()=>stream};
   }
   function trial176(snap, week, seed, observe, until=Infinity,lookup=null,live=null,session=null) {
-    const {engine,clock,reset,stream}=session||sessionC05(snap,week);
+    const {engine,clock,cache574,reset,stream}=session||sessionC05(snap,week);
     reset(seed);
     const {Game, Tower, Adventure, DAYTIME} = engine;
     const state = stateOf(engine, snap);
@@ -294,6 +296,8 @@
       }else if(!Adventure.startTower(true))throw new Error('tower start');
       const repeated=lookup?.(Tower.run(),clock,state);
       if(repeated)return repeated;
+      state.pcpReady574=state.adv;
+      state.pcpTower574=cache574;
       const roster = Tower.run().mons.map(mon => mon.src);
       const firstFloor=new Map(),losses=new Set();
       let floor=Tower.run().floor;
