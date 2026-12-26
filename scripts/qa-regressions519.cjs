@@ -182,6 +182,10 @@ const groups=[
   ['vx582.test.cjs',['PASS 1/5 ','PASS 2/5 ','PASS 3/5 ','PASS 4/5 ','PASS 5/5 ']],
   ['vx582-push-smart.test.cjs',['PASS vx582-push-smart ']],
   ['vx582-push-smart.ui.cjs',['PASS vx582-ui chromium 320px','PASS vx582-ui firefox 320px']],
+  ['vx582-pusher-teamswitch.test.cjs',['PASS 1/4 ','PASS 2/4 ','PASS 3/4 ','PASS 4/4 ']],
+  ...['chromium','firefox'].map(engine=>['vx582-pusher-teamswitch.ui.cjs '+engine,[
+    'PASS vx582-ui '+engine+' '
+  ]]),
   ['vx585-lead503.test.cjs',['PASS 1/7 ','PASS 2/7 ','PASS 3/7 ','PASS 4/7 ','PASS 5/7 ','PASS 6/7 ','PASS 7/7 ']],
   ...['chromium','firefox'].map(engine=>['vx585-lead503.ui.cjs '+engine,['PASS vx585-lead503 '+engine+' 390']])
 ];
