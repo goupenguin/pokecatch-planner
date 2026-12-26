@@ -1,4 +1,4 @@
-'use strict';
+﻿'use strict';
 // Historical failures are part of --all, including tests that require local
 // public game files. Verify scenario receipts, not just process exit codes.
 const assert=require('node:assert/strict');
@@ -178,7 +178,8 @@ const groups=[
   ...['chromium','firefox'].map(engine=>['vx572.ui.cjs '+engine,[
     'PASS vx572-ui '+engine+' '
   ]]),
-  ['vx575.test.cjs',['PASS 1/5 ','PASS 2/5 ','PASS 3/5 ','PASS 4/5 ','PASS 5/5 ']]
+  ['vx575.test.cjs',['PASS 1/5 ','PASS 2/5 ','PASS 3/5 ','PASS 4/5 ','PASS 5/5 ']],
+  ['vx582.test.cjs',['PASS 1/5 ','PASS 2/5 ','PASS 3/5 ','PASS 4/5 ','PASS 5/5 ']]
 ];
 const tasks=groups.map(([name])=>'tests/'+name);
 function check(log){

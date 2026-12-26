@@ -229,46 +229,79 @@ async function prepareTower418(item,{store,makeWorker,url,valid,signal,plans,idl
   try{await store.set({pcpTower418:report})}catch{}
   return true;
 }
-// VX575: Idle precomputation for active legendary zone or highest-priority pending Elite/Chroma boss.
-function boss575(snap,ver){
+// VX575/VX579: Idle precomputation for active legendary zone + top pending Elite/Chroma bosses.
+const BOSS_PRIORITY579=[72001,720,721,719,718,717,716,649,648,647,646,645,644,643,491,488,487,486,485,484,483,386,384,383,382,250,249,150];
+function bossIdleKey579(tag,snap,ver,mode575){
   const C=G.PCC,P=G.PCP;
-  if(!snap?.mons?.length||snap.lockOnly||!C||!P?.ugOwner(snap))return null;
+  if(!C||!P||!snap||!tag)return '';
+  const owner=P.ugOwner(snap),day=P.ugDate();
+  if(!owner)return '';
+  const bid=+String(tag).split('|')[1]||0;
+  const stage=C.bossStage(tag,snap)||'';
+  const mKey=mode575&&Number.isInteger(mode575.tier)?mode575.tier+':'+(mode575.chroma?1:0):'';
+  const wx=snap.bossWeather?.[bid]||'';
+  const ni=snap.bossNight?1:0;
+  return [ver,day,owner,tag,stage,mKey,C.roster91(snap),wx,ni].join('|');
+}
+function bossTargets579(snap,ver,limit=3){
+  const C=G.PCC,P=G.PCP;
+  if(!snap?.mons?.length||snap.lockOnly||!C||!P?.ugOwner(snap))return [];
   const owner=P.ugOwner(snap),day=P.ugDate();
   const caught=new Set((snap.dexCaught||[]).map(Number));
-  let bid=0,elite=false,mode575=null;
+  const out=[],seen=new Set();
+  const push=(bid,elite,mode575)=>{
+    if(!bid||seen.has(bid)||out.length>=limit)return;
+    seen.add(bid);
+    const tag='boss|'+bid+'|6'+(elite?'|e':'');
+    const key=bossIdleKey579(tag,snap,ver,mode575);
+    if(key)out.push({key,snap,bid,elite,mode575,tag,ver,day,owner});
+  };
   const curFoe=+(snap.cur?.foe||0);
   if(curFoe>0&&C.bossIdx(curFoe)>=0){
-    bid=curFoe;
     const curE=+(snap.cur?.elite||0),curC=!!snap.cur?.chroma;
-    elite=curE>0||curC;
-    if(curE>0)mode575={tier:Math.min(5,curE),chroma:curC};
-  }else{
-    // Pick the first incomplete high-value Elite/Chroma legendary zone (prioritizing Kalos/Unova/Sinnoh/Hoenn/Johto/Kanto).
-    const priority=[72001,720,721,719,718,717,716,649,648,647,646,645,644,643,491,488,487,486,485,484,483,386,384,383,382,250,249,150];
-    for(const id of priority){
-      const z=C.bossZone(id);
-      if(!caught.has(id)&&!caught.has(z))continue;
-      const e=snap.elite?.[z]||snap.elite?.[String(z)];
-      if(e?.cx?.caught)continue;
-      bid=id;elite=true;
-      const best=+((e?.r&&e.r.t!=null)?e.r.t:e?.t)||0;
-      mode575={tier:Math.min(5,best+1),chroma:best>=5};
-      break;
-    }
+    const elite=curE>0||curC;
+    const mode575=curE>0?{tier:Math.min(5,curE),chroma:curC}:null;
+    push(curFoe,elite,mode575);
   }
-  if(!bid)return null;
-  const tag='boss|'+bid+'|6'+(elite?'|e':'');
-  const stage=C.bossStage(tag,snap)||'';
-  const key=[ver,day,owner,tag,stage,mode575?mode575.tier+':'+(mode575.chroma?1:0):'',C.roster91(snap)].join('|');
-  return {key,snap,bid,elite,mode575,tag,ver,day,owner};
+  for(const id of BOSS_PRIORITY579){
+    if(out.length>=limit)break;
+    const z=C.bossZone(id);
+    if(!caught.has(id)&&!caught.has(z))continue;
+    const e=snap.elite?.[z]||snap.elite?.[String(z)];
+    if(e?.cx?.caught)continue;
+    const best=+((e?.r&&e.r.t!=null)?e.r.t:e?.t)||0;
+    push(id,true,{tier:Math.min(5,best+1),chroma:best>=5});
+  }
+  return out;
 }
-async function prepareBoss575(item,{store,makeWorker,url,valid,signal,accept}){
+function boss575(snap,ver){
+  return bossTargets579(snap,ver,1)[0]||null;
+}
+function matchBossCache579(cacheObj,idleObj,tag,snap,ver,mode575){
+  const C=G.PCC;
+  if(!C||!snap||!tag)return null;
+  const expected=bossIdleKey579(tag,snap,ver,mode575);
+  if(!expected)return null;
+  const cand=cacheObj?.entries?.[tag]?.key===expected?cacheObj.entries[tag]
+    :(idleObj?.key===expected?idleObj:null);
+  if(!cand?.res||cand.res.err||cand.res.none||!Array.isArray(cand.res.team)||cand.res.team.length!==6)return null;
+  if(typeof C.bossMatches==='function'&&!C.bossMatches(tag,snap,cand.res))return null;
+  return cand;
+}
+async function prepareBoss575(item,{store,makeWorker,url,valid,signal,accept,mirrorPrimary=true}){
   const check=()=>{if(signal.aborted||!valid()||item.day!==G.PCP.ugDate())throw Error('首领条件已变化')};
   check();
-  let prev;
-  try{prev=(await store.get('pcpBossIdle575'))?.pcpBossIdle575}catch{}
+  let prevCache=null,prevSingle=null;
+  try{
+    const got=await store.get(['pcpBossCache579','pcpBossIdle575']);
+    prevCache=got?.pcpBossCache579||null;
+    prevSingle=got?.pcpBossIdle575||null;
+  }catch{}
   check();
-  if(prev?.key===item.key&&prev.res?.team?.length===6){accept?.(prev);return 'hit'}
+  const hit=prevCache?.entries?.[item.tag]?.key===item.key&&prevCache.entries[item.tag]?.res?.team?.length===6
+    ?prevCache.entries[item.tag]
+    :(prevSingle?.key===item.key&&prevSingle.res?.team?.length===6?prevSingle:null);
+  if(hit){accept?.(hit);return 'hit'}
   const rule=item.elite?G.PCC.BOSSRULE.elite:G.PCC.BOSSRULE.legend;
   const job={k:'boss',bid:item.bid,size:6,rule,...(item.elite?{elite:1}:{}),...(item.mode575?{mode575:item.mode575}:{}),noUps:1};
   const data=await execute(makeWorker,'worker.js',{t:'run',id:1,gen:1,base:url,deadline:Date.now()+19300,
@@ -278,7 +311,17 @@ async function prepareBoss575(item,{store,makeWorker,url,valid,signal,accept}){
   if(!res||res.err||res.none||!Array.isArray(res.team)||res.team.length!==6)throw Error('首领预热未完成');
   const entry={key:item.key,bid:item.bid,tag:item.tag,mode575:item.mode575,res,at:Date.now()};
   accept?.(entry);
-  try{await store.set({pcpBossIdle575:entry})}catch{}
+  const sameScope=prevCache&&prevCache.version===item.ver&&prevCache.day===item.day&&prevCache.owner===item.owner;
+  const entries=sameScope?{...prevCache.entries}:{};
+  entries[item.tag]=entry;
+  const ks=Object.keys(entries);
+  if(ks.length>8){
+    ks.sort((a,b)=>(+(entries[b]?.at||0))-(+(entries[a]?.at||0)));
+    for(const k of ks.slice(8))delete entries[k];
+  }
+  const payload={pcpBossCache579:{version:item.ver,day:item.day,owner:item.owner,entries}};
+  if(mirrorPrimary)payload.pcpBossIdle575=entry;
+  try{await store.set(payload)}catch{}
   return true;
 }
 function towerInvest577(snap,ver){
@@ -336,5 +379,5 @@ async function prepareMarketIdle577(item,{store,makeWorker,valid,signal}){
   try{await store.set({[slot]:{key:item.key,hour:item.hour,owner:item.owner,stamp:item.stamp,at:Date.now(),data}})}catch{}
   return true;
 }
-G.PCPIdle416={create,execute,AFTER,blocPicks441,route418,request418,usable418,record418,prepareRoute418,tower418,prepareTower418,boss575,prepareBoss575,towerInvest577,prepareTowerInvest577,marketIdle577,prepareMarketIdle577};
+G.PCPIdle416={create,execute,AFTER,blocPicks441,route418,request418,usable418,record418,prepareRoute418,tower418,prepareTower418,boss575,bossTargets579,bossIdleKey579,matchBossCache579,prepareBoss575,towerInvest577,prepareTowerInvest577,marketIdle577,prepareMarketIdle577};
 })(globalThis);
