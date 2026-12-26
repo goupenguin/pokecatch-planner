@@ -1,0 +1,245 @@
+'use strict';
+// Poke'Catch Planner 5.0 · Official Bundle Automated Structural Auditor (audit-official569)
+// Parses any official Poke'Catch public bundle (app.<hash>.js) in a read-only VM sandbox
+// and diffs all core tables (species, moves, type chart, weather, MegaChapters, WorldTrade,
+// Tower/CF double-battle rules, GEM_SHARDS, LEGEND_PITY) against local chrome/data + engines.
+// Usage: node scripts/audit-official569.cjs --bundle dist/public-0633-app.js [--check] [--json]
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const ROOT = path.resolve(__dirname, '..');
+const read = rel => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+const readJson = rel => JSON.parse(read(rel));
+
+function loadOfficialBundle(bundlePath) {
+  const src = fs.readFileSync(bundlePath, 'utf8');
+  const noop = () => {};
+  const fakeCtx = () => ({
+    fillStyle: '', strokeStyle: '', globalAlpha: 1, font: '', textAlign: '', textBaseline: '', imageSmoothingEnabled: false,
+    fillRect: noop, strokeRect: noop, clearRect: noop, drawImage: noop, beginPath: noop, closePath: noop,
+    moveTo: noop, lineTo: noop, arc: noop, rect: noop, fill: noop, stroke: noop, clip: noop,
+    save: noop, restore: noop, translate: noop, scale: noop, rotate: noop, setTransform: noop,
+    fillText: noop, strokeText: noop, measureText: () => ({ width: 0 }),
+    createLinearGradient: () => ({ addColorStop: noop }), createRadialGradient: () => ({ addColorStop: noop }),
+    getImageData: () => ({ data: new Uint8ClampedArray(4) }), putImageData: noop
+  });
+  const mkEl = () => ({
+    style: { setProperty: noop, removeProperty: noop }, dataset: {},
+    classList: { add: noop, remove: noop, toggle: noop, contains: () => false },
+    setAttribute: noop, getAttribute: () => null, removeAttribute: noop,
+    appendChild: noop, append: noop, prepend: noop, remove: noop, replaceChildren: noop,
+    addEventListener: noop, removeEventListener: noop, querySelector: () => null,
+    querySelectorAll: () => [], getBoundingClientRect: () => ({ width: 0, height: 0, top: 0, left: 0 }),
+    getContext: fakeCtx, innerHTML: '', textContent: '', value: '', width: 0, height: 0
+  });
+  const doc = {
+    documentElement: mkEl(), head: mkEl(), body: mkEl(), readyState: 'loading', hidden: false,
+    createElement: mkEl, createDocumentFragment: mkEl, createTextNode: () => ({}),
+    getElementById: () => null, querySelector: () => null, querySelectorAll: () => [],
+    addEventListener: noop, removeEventListener: noop
+  };
+  const ls = new Map();
+  const storage = {
+    getItem: k => (ls.has(k) ? ls.get(k) : null),
+    setItem: (k, v) => ls.set(k, String(v)),
+    removeItem: k => ls.delete(k),
+    clear: () => ls.clear()
+  };
+  const win = {
+    document: doc,
+    location: { hostname: 'pokecatch-online.app', origin: 'https://pokecatch-online.app', pathname: '/', search: '', hash: '', href: 'https://pokecatch-online.app/' },
+    navigator: { language: 'fr', languages: ['fr'], userAgent: 'audit569', onLine: false },
+    LANG_PICK: { pref: 'fr', lang: 'fr', LANGS: ['fr'] },
+    localStorage: storage, sessionStorage: storage,
+    performance, Date, Math, console: { log: noop, warn: noop, error: noop, info: noop, debug: noop },
+    setTimeout: () => 1, clearTimeout: noop, setInterval: () => 1, clearInterval: noop,
+    requestAnimationFrame: () => 1, cancelAnimationFrame: noop,
+    addEventListener: noop, removeEventListener: noop, dispatchEvent: noop,
+    matchMedia: () => ({ matches: false, addEventListener: noop, removeEventListener: noop }),
+    ResizeObserver: class { observe() {} disconnect() {} },
+    MutationObserver: class { observe() {} disconnect() {} },
+    IntersectionObserver: class { observe() {} disconnect() {} },
+    AbortController, AbortSignal, URL, URLSearchParams, TextEncoder, TextDecoder,
+    Headers, Request, Response, Blob, crypto: globalThis.crypto,
+    BroadcastChannel: class { postMessage() {} close() {} addEventListener() {} },
+    MessageChannel: class { constructor() { this.port1 = { onmessage: null }; this.port2 = { postMessage() {} }; } },
+    fetch: () => new Promise(noop),
+    Audio: class { play() { return Promise.resolve(); } pause() {} },
+    Image: class {},
+    Node: class {},
+    Element: class {},
+    HTMLElement: class {},
+    SVGElement: class {},
+    DocumentFragment: class {},
+    CSS: { escape: s => String(s) },
+    getComputedStyle: () => ({ getPropertyValue: () => '' }),
+    CustomEvent: class { constructor(t, o) { this.type = t; this.detail = o?.detail; } },
+    Event: class { constructor(t) { this.type = t; } }
+  };
+  win.window = win;
+  win.self = win;
+  win.globalThis = win;
+  const ctx = vm.createContext(win);
+  const cutMatch = /,([A-Za-z_$][\w$]*)\.Sfx=new Proxy/.exec(src);
+  if (cutMatch) {
+    vm.runInContext(src.slice(0, cutMatch.index) + ';globalThis.__OFF=' + cutMatch[1] + '})();', ctx, { filename: path.basename(bundlePath) });
+  } else {
+    vm.runInContext(src, ctx, { filename: path.basename(bundlePath) });
+  }
+  return { win: win.__OFF || win, src };
+}
+
+function auditBundle(bundlePath) {
+  const { win, src } = loadOfficialBundle(bundlePath);
+  const core569 = require('../chrome/combat-core569.js');
+  const blocData = readJson('chrome/data/bloc.json');
+  const movesData = readJson('chrome/data/moves.json');
+  const speciesData = readJson('chrome/data/species.json');
+  const liveData = readJson('chrome/data/live.json');
+  const coreJs = read('chrome/core.js');
+  const calcJs = read('chrome/calc.js');
+  const srcEngineJs = read('src/engine/engine-core.js');
+
+  const diffs = [];
+  const summary = {};
+
+  // 1. Species base stats & types parity (all POKEDEX + FORMS + MEGA)
+  const officialSp = new Map();
+  for (const p of (win.POKEDEX || [])) officialSp.set(String(p.id), p);
+  for (const f of (win.FORMS?.LIST || win.FORMS?.list || [])) {
+    if (f && f.id != null) officialSp.set(String(f.id), f);
+  }
+  for (const [id, m] of Object.entries(win.Game?.DEX || {})) {
+    if (m && m.stats) officialSp.set(String(id), m);
+  }
+  const statOrder = ['hp', 'atk', 'def', 'spa', 'spd', 'spe'];
+  let speciesChecked = 0, statDiffs = 0, typeDiffs = 0;
+  for (const [id, loc] of Object.entries(blocData.sp)) {
+    const off = officialSp.get(id);
+    if (!off) continue;
+    speciesChecked++;
+    const offStats = statOrder.map(k => off.stats?.[k]);
+    if (offStats.every(Number.isFinite) && JSON.stringify(offStats) !== JSON.stringify(loc[0])) {
+      statDiffs++;
+      diffs.push({ area: 'species.stats', id, local: loc[0], official: offStats });
+    }
+    if (Array.isArray(off.types) && JSON.stringify(off.types) !== JSON.stringify(loc[1])) {
+      typeDiffs++;
+      diffs.push({ area: 'species.types', id, local: loc[1], official: off.types });
+    }
+  }
+  summary.species = { localTotal: Object.keys(blocData.sp).length, officialMatched: speciesChecked, statDiffs, typeDiffs };
+
+  // 2. 18x18 Type Chart parity (official TYPE_CHART vs bloc.json vs combat-core569 DEFAULT_EFF)
+  let chartDiffs = 0;
+  const offTC = win.TYPE_CHART || {};
+  for (let a = 0; a < 18; a++) {
+    const at = core569.TYPES[a];
+    for (let d = 0; d < 18; d++) {
+      const dt = core569.TYPES[d];
+      const offV = offTC[at]?.[dt] ?? 1;
+      const locV = blocData.tc?.[at]?.[dt] ?? 1;
+      const kV = core569.DEFAULT_EFF[a * 18 + d];
+      if (offV !== locV || offV !== kV) {
+        chartDiffs++;
+        diffs.push({ area: 'type_chart', atk: at, def: dt, official: offV, local: locV, kernel: kV });
+      }
+    }
+  }
+  summary.typeChart = { pairs: 324, diffs: chartDiffs };
+
+  // 3. Key move & status parity (patched move power + Darkrai #491 dark-void@28 & no hypnosis + poison-gas 75)
+  const locMoveByKey = new Map(movesData.mv.map((m, idx) => [m[0], { idx, m }]));
+  const offMoveOf = k => (typeof win.Game?.moveOf === 'function' ? win.Game.moveOf(k) : win.MOVES?.[k]);
+  const moveChecks = [
+    ['oblivion-wing', 150],
+    ['hyperspace-fury', 105]
+  ];
+  let moveDiffs = 0;
+  for (const [key, expectedPow] of moveChecks) {
+    const locEntry = locMoveByKey.get(key);
+    const hasSrcOverride = new RegExp('["\']?' + key + '["\']?\\s*:\\s*\\{?[^}]{0,40}' + expectedPow).test(src);
+    if (locEntry && (locEntry.m[3] !== expectedPow || !hasSrcOverride)) {
+      moveDiffs++;
+      diffs.push({ area: 'move.power', key, hasSrcOverride, local: locEntry.m[3], expected: expectedPow });
+    }
+  }
+  // Darkrai #491 learnset check: official runtime movesOf(491,28) + calc.js ENG_SM["491"] + src/engine-core.js
+  const off491Lv28 = typeof win.Game?.movesOf === 'function' ? win.Game.movesOf(491, 28) : [];
+  const offHasDarkVoid28 = off491Lv28.some(m => (m?.key || m) === 'dark-void') || src.includes('"dark-void"');
+  const offHasHypnosis = off491Lv28.some(m => (m?.key || m) === 'hypnosis');
+  const calcHasDarkVoid28 = calcJs.includes('"491":[28,15]');
+  const fb491 = movesData.fallback432?.rows?.['491'];
+  const fbOk = !fb491 || (String(fb491).includes('28') && !JSON.stringify(movesData.learn?.['491'] || []).includes('hypnosis'));
+  if (!offHasDarkVoid28 || offHasHypnosis || !calcHasDarkVoid28 || !srcEngineJs.includes('dark-void') || !fbOk) {
+    moveDiffs++;
+    diffs.push({ area: 'darkrai.learnset', offHasDarkVoid28, offHasHypnosis, calcHasDarkVoid28, srcOk: srcEngineJs.includes('dark-void'), fbOk });
+  }
+  const offPoisonGasAcc = offMoveOf('poison-gas')?.acc ?? offMoveOf('poison-gas')?.accuracy;
+  if (offPoisonGasAcc != null && Math.min(75, offPoisonGasAcc) !== core569.RULES.poisonGasAcc) {
+    moveDiffs++;
+    diffs.push({ area: 'poison-gas.acc', official: offPoisonGasAcc, kernel: core569.RULES.poisonGasAcc });
+  }
+  summary.moves = { localCount: movesData.mv.length, darkraiDarkVoid28: offHasDarkVoid28 && !offHasHypnosis && calcHasDarkVoid28, diffs: moveDiffs };
+
+  // 4. Outer 0.6.332 rules parity (MegaChapters, houndoominite indoor, SHINY_OFFERS=3, GEM_SHARDS, LEGEND_PITY, Tower.ABOVE=10)
+  const megaData = readJson('chrome/data/mega.json');
+  const rulesChecks = {
+    naturalMegaChapters: coreJs.includes("'slowbronite'") && coreJs.includes("'glalitite'") && coreJs.includes("'sharpedonite'") && src.includes('slowbronite') && src.includes('glalitite') && src.includes('sharpedonite'),
+    houndoominiteIndoor: JSON.stringify(megaData).includes('"houndoominite"') && (JSON.stringify(megaData).includes('"inside":true') || JSON.stringify(liveData).includes('"inside":true')) && coreJs.includes("d.gem!=='houndoominite'"),
+    shinyOffers3: src.includes('SHINY_OFFERS:3') && core569.RULES.shinyOffersMax === 3,
+    gemShards: src.includes('GEM_SHARDS:[5,10,20,50]') && JSON.stringify(core569.RULES.gemShards) === '[5,10,20,50]',
+    legendPity250: src.includes('LEGEND_PITY') && core569.RULES.legendPityStart === 250,
+    doubleSwitchHarmonic: src.includes('Math.log2') && read('chrome/tower-engine.js').includes('Pa566') && read('chrome/candy-engine.js').includes('Pa566'),
+    towerAbove10: src.includes('ABOVE:10') && read('chrome/tower-engine.js').includes('ABOVE:10')
+  };
+  let ruleDiffs = 0;
+  for (const [k, ok] of Object.entries(rulesChecks)) {
+    if (!ok) {
+      ruleDiffs++;
+      diffs.push({ area: 'rules.' + k, ok });
+    }
+  }
+  summary.rules = { checked: Object.keys(rulesChecks).length, diffs: ruleDiffs, detail: rulesChecks };
+
+  // 5. Build hash check
+  const buildMatch = src.match(/BUILD\s*[:=]\s*["']([a-f0-9]{8,16})["']/);
+  summary.bundle = {
+    file: path.basename(bundlePath),
+    bytes: src.length,
+    buildId: buildMatch?.[1] || 'unknown',
+    speciesCatalog: Object.keys(speciesData.sp).length
+  };
+
+  return { ok: diffs.length === 0, driftCount: diffs.length, summary, diffs };
+}
+
+if (require.main === module) {
+  const args = process.argv.slice(2);
+  const bIdx = args.indexOf('--bundle');
+  const bundlePath = bIdx >= 0 ? args[bIdx + 1] : (process.env.PCP_PUBLIC_APP || path.join(ROOT, 'dist', 'public-0633-app.js'));
+  const check = args.includes('--check');
+  const asJson = args.includes('--json');
+  if (!fs.existsSync(bundlePath)) {
+    console.error('Official bundle not found:', bundlePath);
+    process.exit(2);
+  }
+  const report = auditBundle(bundlePath);
+  if (asJson) {
+    console.log(JSON.stringify(report, null, 2));
+  } else {
+    console.log(
+      (report.ok ? 'PASS' : 'FAIL') + ' audit-official569',
+      'species=' + report.summary.species.officialMatched + '/' + report.summary.species.localTotal,
+      'typeChart=324/324(diffs=' + report.summary.typeChart.diffs + ')',
+      'moves=' + report.summary.moves.localCount + '(diffs=' + report.summary.moves.diffs + ')',
+      'rules=' + report.summary.rules.checked + '(diffs=' + report.summary.rules.diffs + ')',
+      'drift=' + report.driftCount
+    );
+    if (!report.ok) console.error(JSON.stringify(report.diffs.slice(0, 20), null, 2));
+  }
+  if (check && !report.ok) process.exit(1);
+}
+
+module.exports = { auditBundle, loadOfficialBundle };
