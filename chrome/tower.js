@@ -253,9 +253,15 @@
     game.statsOf=m=>game.S.adv?.tower?(row(m).stats??=stats(m)):stats(m);
     game.maxHp=m=>game.S.adv?.tower?(row(m).max??=max(m)):max(m);
     game.curHp=m=>{
-      if(!game.S.adv?.tower)return cur(m);
+      const s=game.S;
+      if(!s.adv?.tower)return cur(m);
+      const hp=m.hp;
+      if(hp!=null){
+        const r=m._cs574;
+        if(r&&r.s===s&&r.id===m.id&&r.level===m.level&&r.rank===m.rank&&r.hpMult===m.hpMult&&r.statMult===m.statMult&&r.max!=null&&hp<=r.max)return hp;
+      }
       const r=row(m),mx=r.max??=max(m);
-      return m.hp==null?mx:(m.hp<mx?m.hp:mx);
+      return hp==null?mx:(hp<mx?hp:mx);
     };
     game.lvl=m=>game.S.adv?.tower?m.level:lvlOrig(m);
   }
@@ -299,10 +305,15 @@
       indexTeam(engine);
       cacheTowerMoves140(Game);
       cacheStats252(Game);
-      sharedTower575={engine,ctrl};
+      sharedTower575={engine,ctrl,caches579:new Map()};
     }
     sharedTower575.ctrl.clock=clock;
-    const cache574={unitNames:new Map(),direct:[],moveMap:new Map(),matchup:new Map(),status:[],singleMv:[]};
+    const phaseKey=sharedTower575.engine.DAYTIME?.phase?.().key||'day';
+    let cache574=sharedTower575.caches579.get(phaseKey);
+    if(!cache574||cache574.unitNames.size>2048){
+      cache574={unitNames:new Map(),direct:[],moveMap:new Map(),matchup:new Map(),status:[],singleMv:[]};
+      sharedTower575.caches579.set(phaseKey,cache574);
+    }
     return {engine:sharedTower575.engine,clock,cache574,reset:seed=>{sharedTower575.ctrl.stream=seed},stream:()=>sharedTower575.ctrl.stream};
   }
   function trial176(snap, week, seed, observe, until=Infinity,lookup=null,live=null,session=null) {

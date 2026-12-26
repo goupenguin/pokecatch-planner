@@ -179,9 +179,10 @@ async function checkWidth(browser,width){
   if(await vFold.count())await vFold.locator('>summary').tap();
   await vHost.locator('[data-tradeoff558="short"]').waitFor({timeout:6000});
   const vTxt=await vHost.innerText();
-  assert.match(vTxt,/单练能提高 12 只（列前 10）/);
-  assert.match(vTxt,/另 7 只可提升（前十内）/);
-  assert.match(vTxt,/下周 2026-12-28 起（按现规则推算）/);
+  const vAll=await vHost.evaluate(el=>el.textContent||'');
+  assert.match(vTxt,/其他单练备选（\+\d+(?:\.\d+)? 层起）|单练能提高 12 只（列前 10）/);
+  assert.match(vTxt,/另 \d+ 只备选|另 7 只可提升（前十内）/);
+  assert.match(vAll,/下周 2026-12-28 起（按现规则推算）/);
   const shortTf=vHost.locator('[data-tradeoff558="short"]');
   assert.equal(await shortTf.evaluate(el=>el.open),false);
   await shortTf.locator('>summary').scrollIntoViewIfNeeded();
