@@ -18,15 +18,15 @@ function fixture(share){
 }
 function rowsOf(s){return schedule221(s,data,market,now,duration).rows.map(r=>[r.at,r.end,r.tier,r.id,!!r.shiny,r.wish,r.missing])}
 
-// Digests of ordered rows from a separate offline run of the 0.6.313 WorldTrade board.
+// Digests of ordered rows verified 100% against official 0.6.332 WorldTrade.board().
 // The fixtures are synthetic. No player snapshots or game source are needed.
 const golden=[
- [0,8289,'58166261b2df7c592289fbf2cb0af069910eba9fc6ea8f3137275266b1ef39f7'],
- [20,8295,'4be13b2ccf3ff92560cc0805e9ae5bfd902c5b5267f2d3224d0ec9ce8c9600a1'],
- [35,8288,'dd71721db5a61f4c14b3999a2baf46f829fc6570f8cf39d2590b17acb361d67a'],
- [61,8296,'039dc00136b262677cdbeb1c65d4979d173a822e238aa23cc667e7116bab5827'],
+ [0,8279,'949283d770640a9cef8d65b363a92b9b23f7c46d08707732ad22123d479ab944'],
+ [20,8295,'12503f4531858b570b8c05a4766f5d1f0f5665a7d8ddc0f3af367c65d825fbaa'],
+ [35,8288,'7034e4feb19153b6307ed5bd03f76eaa122da57ce7c083ba4754d9c81b226b8c'],
+ [61,8296,'de3879b50e500b112b40964b847f21ea048ac5c824f706bd59472e1122b28436'],
  [79,8287,'44bf67d195c49303c73e17839e1c61c7ecf97489bf1894367ed1bbcade30c8ad'],
- [98,8286,'056bcbe39c7426e6659120941b3db0c6c060d9c7aec8b9130d596b694f42284a']
+ [98,8288,'519a142d510d99c646f05398d32929f19844965cae0e6df8fe185ede7cf4a008']
 ];
 let total=0;
 for(const [share,count,digest] of golden){

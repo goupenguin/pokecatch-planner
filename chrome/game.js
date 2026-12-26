@@ -17078,7 +17078,7 @@ const now=Date.now();
       open.setAttribute('aria-expanded',String(panel.hidden));
       if(!panel.hidden){stopPreview221();segCache.clear();panel.hidden=true;panel.replaceChildren();return}
       filt.tier=0;filt.color=0;filt.goal=0;filt.q='';
-      panel.hidden=false;start(0,true);
+      panel.hidden=false;start(0,false);
     });
     open.style.color='#9ad8ff';open.setAttribute('aria-expanded','false');
     add(section,'small','　每段 3 小时 · 预读有清档风险');
@@ -17106,6 +17106,15 @@ const now=Date.now();
       const from=baseNow+segIdx*SEG_MIN*60000,until=from+SEG_MIN*60000;
       const cached=segCache.get(segIdx);
       if(cached&&cached.now===from&&cached.until===until&&now<until){show(cached);return}
+      if(!force&&segIdx===0&&B?.storage?.local){
+        try{
+          const idle=(await B.storage.local.get('pcpMarket221Idle'))?.pcpMarket221Idle;
+          if(idle?.owner===state.owner&&idle.hour===state.hour&&idle.stamp===state.stamp&&Array.isArray(idle.data?.rows)&&idle.data.until>Date.now()){
+            const sliced={...idle.data,now:from,until:idle.data.until,rows:idle.data.rows.filter(r=>r.end>from)};
+            segCache.set(0,sliced);show(sliced);return;
+          }
+        }catch(_){}
+      }
       panel.textContent='正在本机计算…';
       function valid(){return preview221===state&&section.isConnected&&state.owner===PCP.ugOwner(saveSnapshot)&&state.stamp===stamp72&&isShiny75(screen72())}
       const fail=msg=>{if(valid()){refresh();add(panel,'div',msg)}if(preview221===state)stopPreview221()};
@@ -17149,7 +17158,7 @@ const now=Date.now();
         s.selectedIndex=init;s.setAttribute('aria-label',options[0]);
         s.onchange=filter;return s;
       };
-      const tier=select(['全部档位',...labels],filt.tier),color=select(['全部颜色','异色','非异色'],filt.color),goal=select(['全部目标','缺图鉴','心愿触发'],filt.goal);
+      const tier=select(['全部档位',...labels],filt.tier),color=select(['全部颜色','异色','非异色'],filt.color),goal=select(['全部目标','缺图鉴','可换缺闪','心愿触发'],filt.goal);
       const search=add(controls,'input','');search.type='search';search.placeholder='名字或图鉴编号';search.setAttribute('aria-label',search.placeholder);search.value=filt.q;search.style.cssText='min-width:90px;flex:1;width:8em;min-height:32px;font:inherit';search.oninput=filter;
       const bar=add(panel,'div','');bar.style.cssText='display:flex;gap:5px;align-items:center;flex-wrap:wrap';
       const prev=button(bar,'上页',()=>{page--;paint()}),count=add(bar,'span',''),next=button(bar,'下页',()=>{page++;paint()});
@@ -17178,7 +17187,7 @@ const now=Date.now();
           };
           rows=data.rows.filter(r=>(!tIdx||r.tier===tIdx-1)&&
             (!cIdx||r.shiny===(cIdx===1))&&
-            (!gIdx||(gIdx===1?r.missing:r.wish))&&
+            (!gIdx||(gIdx===1?r.missing:gIdx===2?(r.shiny&&r.missing&&r.can):r.wish))&&
             (!q||hitQ(r.id)));
         }
         page=0;paint();
@@ -17206,7 +17215,10 @@ const now=Date.now();
             unk.style.cssText='flex:none;width:24px;height:24px;display:inline-grid;place-items:center;border-radius:6px;background:#829bb426;font-weight:700';
           }
           const badge=add(line,'span',labels[r.tier]);badge.style.cssText='flex:none;color:'+['inherit','#82cfff','#ffcb69'][r.tier];
-          add(line,'b',(r.shiny?'✨':'')+name(r.id)+(r.missing?' · 缺':'')+(r.wish?' · 愿':'')).style.flex='1';
+          const askTxt=r.any?(r.minScore?'任意闪≥'+r.minScore:'任意闪'):(r.want?'给'+name(r.want):'');
+          const mid=add(line,'div','');mid.style.cssText='flex:1;min-width:0';
+          add(mid,'b',(r.shiny?'✨':'')+name(r.id)+(r.missing?' · 缺':'')+(r.wish?' · 愿':'')+(r.can?' · ✅可换':'')).style.cssText='display:block;'+(r.can&&r.missing?'color:#7ef2c8':'');
+          if(askTxt)add(mid,'small',askTxt).style.cssText='display:block;color:#a8c1db;font-size:11px';
           add(line,'small',r.end<=now?'已下架':(Math.floor((r.at+28800000)/86400000)!==Math.floor((r.end+28800000)/86400000)?'次日 ':'')+hm(r.end)+' 下架').style.flex='none';
           nodes.push(line);
         }
@@ -18115,13 +18127,13 @@ const now=Date.now();
       battery=b;
       for(const ev of powerEvents)battery?.addEventListener?.(ev,changed);
     }
-    function allow(){
+    function allow(idleMs=0){
       if(dead()){idleQueue416?.stop();return false}
       if(typeof smooth74!=='undefined'&&smooth74.noPrecompute())return false;
       const afk560=typeof pureAFK!=='undefined'?pureAFK:saving110();
-      if(away||document.hidden||paused||afk560||tabOwner.blocked||panelActive||towerBusy||
-         // Ordinary hunts can spend their whole lease waiting for map DOM.
-         // Read-only work does not take that lease. Imminent shiny locks still win.
+      if(away||document.hidden||paused||afk560||tabOwner.blocked||(panelActive&&idleMs<10*60*1000)||towerBusy||
+         // While actively using the panel (<10m idle), defer; after >=10m untouched,
+         // silently precompute even if the floating panel remains open.
          wildFastTimer||roamBusy222||AUTO.who&&AUTO.who!=='hunt'&&AUTO.until>Date.now()||conflict103()||
          document.querySelector('#evt-pick.open,#modal-root.open,#screen-casino.active,#screen-raid.active .rh-pn[data-pn],#screen-underground.active'))return false;
       const bat=readBattery220();
@@ -18170,6 +18182,15 @@ const now=Date.now();
       },
       run:(item,signal,valid)=>PCPIdle416.prepareTower418(item,{store,makeWorker,url,signal,valid,
         plans:PLAN,idle:towerIdle418,accept:report=>{towerIdle418=report}})
+    });
+    if(globalThis.PCPIdle416.towerInvest577)jobs.push({
+      kind:'tower-invest',prepare:({snap})=>PCPIdle416.towerInvest577(snap,B.runtime.getManifest().version),
+      run:(item,signal,valid)=>PCPIdle416.prepareTowerInvest577(item,{store,makeWorker,url,signal,valid,
+        plans:PLAN,idle:towerIdle418})
+    });
+    if(globalThis.PCPIdle416.marketIdle577)jobs.push({
+      kind:'market',prepare:({snap})=>PCPIdle416.marketIdle577(snap,saveRaw,stamp72||String(saveApplied)),
+      run:(item,signal,valid)=>PCPIdle416.prepareMarketIdle577(item,{store,makeWorker,valid,signal})
     });
     const root=document.documentElement;
     function notify(status,kind){

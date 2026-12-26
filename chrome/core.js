@@ -6785,6 +6785,24 @@ function climate221(hour){
 // The hourly market and posted orders use the same board mood.
 P.marketSequence221=sequence221;
 P.marketClimate221=climate221;
+const WORLD_SHINY563='gLWI9HhNPYPWXQSLLJVgVWaWYORSSLFfZWNLZWKLIJTQSYaVVZYZbMNdWdXeZZXULUTSZRXOOFL7URhgcdccdUVhkQVSQJnbYXZUWbgXXVVfTQfVcbXeZOWQMXSbeTdWABKnSQNSNTRSOZe---SFN--WNRIHCNFPZdXZcdbZFYaTMLbXZaedZXRPbNZVXbMSZckJQYVXgZeZabZdefiPUgUbUadUMUVXcZWggRWVAcadSVXUeS---WGV---aKMPFITKMSYTYdZWXgTPOcWYccKOYXZZXUaeFgUYaXXXWVOZSWfihebVOklYeeaUVabaVQXPZcZbYTJYVPKWZSQbXZgYWOMQKKHSabYaVLTeXcVPOSUWYfYaHLaDU----------ZLOJEAVHOTLLVaYgZRMSXeSLLaUVTXZLPaaUTWTMSNUXcYVfnRSWWWZgXFRXecYYVVQSXebRhdQbZcVVQaYRWOLIOUTZf---------------XIKOEEZMMVZbYZVYVVVVUVaaXMJWUcUSVTcPccaakQTOQdKTUNKOROKZMIIUWTbScfaQNPMYOMMMJLJNHJMLISdUQLYVXYoKRWUQVVejXRRdWUTSVXbaIMWPSYLbLRRYXdTTOOKXOXWDPVS------------VTTaRJdVVYTQUJWVVVWYVTTVaVUYVgWURTUSOPYVSKXVSRaRZUJTVUjWUTeZVSYWRN------';
+const B62_563='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+const KALOS_SINCE563=Date.parse('2026-12-07');
+const shinyPop563=new Map();
+function shinyLast563(now=Date.now()){
+  const days=Math.max(0,Math.floor((now-KALOS_SINCE563)/864e5));
+  return 1+2*Math.pow(.5,days/18);
+}
+function shinyScore563(baseId,now=Date.now()){
+  const id=+baseId;
+  if(!shinyPop563.has(id)){
+    const idx=B62_563.indexOf(WORLD_SHINY563[id-1]||'-');
+    shinyPop563.set(id,idx<0?1:Math.exp(idx/61*3.6-1.8));
+  }
+  return shinyPop563.get(id)*(id>=650&&id<=721?shinyLast563(now):1);
+}
+P.shinyLast563=shinyLast563;
+P.shinyScore563=shinyScore563;
 const speeds409=[.6,1,1.6,2.5],levels409=['冷清','平稳','活跃','火爆'];
 P.tradeHours409=(now=Date.now())=>{
   const start=Math.floor(now/3600000);
