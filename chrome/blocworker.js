@@ -1,5 +1,5 @@
 /* 0.2.9.5：宝可方块的推荐队伍和各口味结果放到后台线程算，不卡界面。只读存档副本，纯计算。 */
-importScripts('bloc.js');
+importScripts('combat-core569.js','bloc.js');
 let ready=false;
 onmessage=e=>{const m=e.data;if(!m)return;
   if(m.t==='data'){PCB.set(m.bloc);if(m.moves)PCB.setMoves(m.moves);ready=true;return}

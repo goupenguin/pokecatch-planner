@@ -4850,7 +4850,7 @@ function pachiGauge446(c,unlocked){
 const CS_EVO_ITEMS=['kings-rock','metal-coat','dragon-scale','prism-scale','deep-sea-tooth','deep-sea-scale'];
 const CS_GEM_TIERS=[0.6,0.28,0.1,0.02];
 const CS_GEM_TYPES=['normal','fire','water','grass','electric','ice','fighting','poison','ground','flying','psychic','bug','rock','ghost','dragon','dark','steel','fairy'];
-const CS_TYPE_ZH={normal:'一般',fire:'火',water:'水',grass:'草',electric:'电',ice:'冰',fighting:'格斗',poison:'毒',ground:'地面',flying:'飞行',psychic:'超能力',bug:'虫',rock:'岩石',ghost:'幽灵',dragon:'龙',dark:'恶',steel:'钢',fairy:'妖精'};
+const CS_TYPE_ZH=G.PCPCombatCore569?.TYPE_ZH||{normal:'一般',fire:'火',water:'水',grass:'草',electric:'电',ice:'冰',fighting:'格斗',poison:'毒',ground:'地面',flying:'飞行',psychic:'超能力',bug:'虫',rock:'岩石',ghost:'幽灵',dragon:'龙',dark:'恶',steel:'钢',fairy:'妖精'};
 const CS_TIER_ZH=['普通','少见','稀有','传说'];
 const CS_ITEM_ZH={
   'exp-candy-s':'经验糖果S','exp-candy-m':'经验糖果M','exp-candy-xl':'经验糖果XL','exp-candy-big':'经验糖果大',
@@ -6655,7 +6655,7 @@ function guardMismatch558(snap,prevSnap=null,compat=null){
   return {staleSave,clientDrift,domains,activeCount:active.length+(staleSave?1:0)+(clientDrift?1:0),summary};
 }
 const SAFARI_TYPES558=['normal','fire','water','electric','grass','ice','fighting','poison','ground','flying','psychic','bug','rock','ghost','dragon','dark','steel','fairy'];
-const TYPE_ZH558={normal:'一般',fire:'火',water:'水',electric:'电',grass:'草',ice:'冰',fighting:'格斗',poison:'毒',ground:'地面',flying:'飞行',psychic:'超能力',bug:'虫',rock:'岩石',ghost:'幽灵',dragon:'龙',dark:'恶',steel:'钢',fairy:'妖精'};
+const TYPE_ZH558=globalThis.PCPCombatCore569?.TYPE_ZH||{normal:'一般',fire:'火',water:'水',grass:'草',electric:'电',ice:'冰',fighting:'格斗',poison:'毒',ground:'地面',flying:'飞行',psychic:'超能力',bug:'虫',rock:'岩石',ghost:'幽灵',dragon:'龙',dark:'恶',steel:'钢',fairy:'妖精'};
 function parisResetUtc558(dayStr){
   for(const h of [22,23,0]){
     const base=Date.parse(dayStr+'T00:00:00Z')+(h===0?0:(h-24)*3600000);
@@ -7477,7 +7477,12 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
    const effRate=n===0?(hasSim?sim:1):(mismatch||n>=25||!hasSim)?obs:(w+6*sim)/(n+6);
    return {w,n,obs,ciLo,ciHi,sim:hasSim?sim:null,pVal,mismatch,effRate};
  }
- Object.assign(P,{parsePickerMode575,simPct575,winAudit575});
+ Object.assign(P,{
+   parsePickerMode575,simPct575,winAudit575,
+   TYPE_ZH:globalThis.PCPCombatCore569?.TYPE_ZH||{normal:'一般',fire:'火',water:'水',grass:'草',electric:'电',ice:'冰',fighting:'格斗',poison:'毒',ground:'地面',flying:'飞行',psychic:'超能力',bug:'虫',rock:'岩石',ghost:'幽灵',dragon:'龙',dark:'恶',steel:'钢',fairy:'妖精'},
+   TASTE_ITEM:globalThis.PCPCombatCore569?.TASTE_ITEM||{atk:'红色宝可方块',def:'黄色宝可方块',spa:'蓝色宝可方块',spd:'绿色宝可方块',spe:'粉红色宝可方块',all:'所有颜色宝可方块',rb:'彩虹宝可方块'},
+   esc:s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+ });
 })(typeof window!=='undefined'?window.PCP:globalThis.PCP);
 // Expand a static default only for the open card or the current lineup.
 globalThis.PCP.plan98=function(m){

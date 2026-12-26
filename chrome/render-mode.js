@@ -1,6 +1,17 @@
 // The content script owns the game lifecycle. This module owns only rendering,
 // slow-frame diagnostics and animations it paused itself.
 (()=>{'use strict';
+// VX581: Single shared PerformanceObserver('longtask') hub so diag569 / hud-health / render-mode never stack 3 observers.
+const longTaskSubs581=new Set();
+let longTaskActive581=false;
+if(globalThis.PCP){
+  globalThis.PCP.onLongTask581=fn=>{
+    if(typeof fn!=='function')return ()=>{};
+    longTaskSubs581.add(fn);
+    return ()=>longTaskSubs581.delete(fn);
+  };
+  globalThis.PCP.hasLongTaskObs581=()=>longTaskActive581;
+}
 // Restrict HUD visibility to the few elements that can cover it. A :has()
 // on html lets a native wallet text replacement invalidate the whole game.
 // Visibility must still follow dialogs while the planner is paused.
@@ -421,11 +432,14 @@ globalThis.PCP.renderMode519=function({dead,onVis,syncWatch,state}){
   try{
     if(window.PerformanceObserver?.supportedEntryTypes?.includes('longtask')){
       po=new window.PerformanceObserver(batch=>{
-        if(dead()){po.disconnect();return}
-        for(const e of batch.getEntries())record(e.duration);
-      });po.observe({entryTypes:['longtask']});
+        if(dead()){po.disconnect();longTaskActive581=false;return}
+        for(const e of batch.getEntries()){
+          record(e.duration);
+          if(longTaskSubs581.size)for(const fn of longTaskSubs581)try{fn(e.duration,e)}catch(_){}
+        }
+      });po.observe({entryTypes:['longtask']});longTaskActive581=true;
     }
-  }catch{po=null}
+  }catch{po=null;longTaskActive581=false}
   document.addEventListener('animationstart',e=>{
     if(dead()||state.paused||!root.hasAttribute('data-pcp-lite'))return;
     try{

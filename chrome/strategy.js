@@ -1,6 +1,6 @@
 // On-demand counterfactuals. This worker has no storage or game controls.
 'use strict';
-if(typeof importScripts==='function')importScripts('core.js','calc.js','compute.js','decisions.js');
+if(typeof importScripts==='function')importScripts('combat-core569.js','core.js','calc.js','compute.js','decisions.js');
 (function(G){
 const C=G.PCC,J=G.PCJ,P=G.PCP;
 function timeline(rows,s,now,delay,ids){

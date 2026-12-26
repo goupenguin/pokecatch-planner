@@ -1,8 +1,25 @@
 /* Isolated event-team calculations. The caller owns cache and worker lifetime. */
 importScripts(...['combat-core569.js','calc.js','bloc.js','cf.js'].map(file=>(self.__PCP_BASE||'')+file));
-let loaded=null,base=null,tables403;
+let loaded=null,base=null,tables403,blocDirect581=false;
 async function ensure(b){if(loaded&&base===b)return;const names=['species','evo','bloc','moves'];const values=await Promise.all(names.map(n=>fetch(b+n+'.json').then(r=>{if(!r.ok)throw new Error('data '+n);return r.json()})));const D=Object.fromEntries(names.map((n,i)=>[n,values[i]]));PCC.validateCombat(D);tables403=D;PCC.setData(D);PCB.set(D.bloc);PCB.setMoves(D.moves);PCF.set(D.bloc,D.moves,D.species,D.evo);base=b;loaded=true}
-onmessage=async e=>{const m=e.data;if(!m||m.t!=='run')return;try{const deadline=Math.min(Date.now()+28000,m.deadline||Infinity),snap=m.snap;if(!snap||!Array.isArray(snap.mons))throw new Error('nosnap');
+onmessage=async e=>{const m=e.data;if(!m)return;
+  // VX581: Unified bloc summary path inside evtworker.js (consolidates legacy blocworker.js worker).
+  if(m.t==='data'){PCB.set(m.bloc);if(m.moves)PCB.setMoves(m.moves);blocDirect581=true;return}
+  if(m.t==='blocSummary581'){
+    if(!blocDirect581&&!PCB.ready())return;
+    try{
+      const bon=m.bonus||{};const shb=x=>bon[x.u]||0;
+      postMessage({t:'progress',key:m.key,label:'\u8ba1\u7b97\u4e2d\uff1a\u63a8\u8350\u961f\u4f0d'});
+      const pool=PCB.pool?PCB.pool(m.mons):m.mons;
+      const t=PCB.best(m.bid,m.taste||'atk',pool,shb,{days:4,cand:14,today:m.today,attempt:m.attempt});
+      if(!t){postMessage({t:'done',key:m.key,r:null});return}
+      const rows=m.tastes.map(([k,zh],i)=>{postMessage({t:'progress',key:m.key,label:`\u8ba1\u7b97\u4e2d ${i+1}/${m.tastes.length}`});return {k,zh,s:k===m.taste?t.res:PCB.todayResult(t.team,m.bid,k,shb,m.today,m.attempt)}});
+      let adv=[];try{adv=PCB.banAdvice(pool.filter(x=>(x.l||0)>=50||(x.r||0)>=4),shb)}catch(_){}
+      postMessage({t:'done',key:m.key,r:{team:t.team.map(x=>x.u),rows,adv}});
+    }catch(err){postMessage({t:'done',key:m.key,err:String(err&&err.message||err)})}
+    return;
+  }
+  if(m.t!=='run')return;try{const deadline=Math.min(Date.now()+28000,m.deadline||Infinity),snap=m.snap;if(!snap||!Array.isArray(snap.mons))throw new Error('nosnap');
   if(m.graduate403){
     if(!['bloc','candy'].includes(m.kind)||!/^\d{4}-\d{2}-\d{2}$/.test(m.day))throw Error('invalid-event');
     if(!self.PCP)importScripts((self.__PCP_BASE||'')+'core.js');

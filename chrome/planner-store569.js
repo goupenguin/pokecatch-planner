@@ -238,30 +238,21 @@
     const view = project(snap, D, cache);
     if (!view) return '';
     const g = view.global;
-    const rows = g.actions.length
-      ? g.actions.map((a, idx) =>
-        '<div class="gs569-row">' +
-          '<div class="gs569-h"><b>' + (idx + 1) + '. ' + escHtml(a.name) + '</b>' +
-          '<span class="gs569-tag' + (a.hitsToday ? ' hot' : '') + '">🏆 终极·' + a.coverage + '场' + (a.hitsToday ? ' · 今日生效' : '') + '</span></div>' +
-          '<div class="gs569-sub">' + escHtml(a.steps.join(' → ')) + '</div>' +
-        '</div>'
-      ).join('')
-      : '<p class="sub">' + escHtml(g.summary) + '</p>';
+    // VX581: Top-N core list is now unified inside #endgame565-card; keep cross-mode loan quota & upcoming schedule here without duplication.
     const upcomingHtml = g.upcoming.length
       ? '<div class="gs569-up">' + g.upcoming.map(ev =>
         '<span>📅 <b>' + escHtml(ev.title) + '</b>（' + escHtml(ev.effectiveFrom || '待定') + ' · 未开放预告）：' + escHtml(ev.note) + '</span>'
       ).join('') + '</div>'
       : '';
     return '<section class="card gs569-card" data-global569="1">' +
-      '<h3>🧭 全局资源优先级（跨玩法边际收益）</h3>' +
-      '<p class="sub">' + escHtml(g.loanPlan.note) + '</p>' +
-      '<div class="gs569-list">' + rows + '</div>' +
+      '<h3>🧭 全局资源优先级（跨玩法名额与预告）</h3>' +
+      '<p class="sub">' + escHtml(g.loanPlan.note) + (g.readyCount ? ' · 当前库存立即可练 ' + g.readyCount + ' 只（见上方 Top 列表）' : '') + '</p>' +
       upcomingHtml +
       '</section>';
   }
 
   const api = Object.freeze({
-    VERSION: '5.0.0-store569',
+    VERSION: '5.5.0-store581',
     globalPlan,
     project,
     renderGlobalCard

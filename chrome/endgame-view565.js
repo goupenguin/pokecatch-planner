@@ -179,17 +179,36 @@ function render(box,snap,D,api={}){
   el(hero,'已有待练 '+todo.length+' 只 · 待收集 '+missing.length+' 只 · 覆盖 18 系糖厂 + 16 方块首领 + 6 地下生态',soft+';color:#d0e6f5');
   el(hero,'每只全游戏只定一套唯一口味，练满一次永久毕业、永不洗口味；每练完一只，下次循环直接少练一只。',soft+';margin-top:3px;color:#9cc2db');
 
-  // 2. Today's immediate spotlight
+  // 2. VX581: Unified Today + Inventory-Aware Top-3 Priority Card (merges spot + roi570 into 1 card)
+  const stockRoi=G.PCP_UI570?.endgameStockRoi?.(data,snap)||[];
+  const roiByKey=new Map(stockRoi.map(r=>[r.x.key,r]));
+  const mergedTop=[],seenTop=new Set();
+  for(const x of todayFocus){
+    if(seenTop.has(x.key))continue;
+    seenTop.add(x.key);
+    mergedTop.push({x,tag:roiByKey.get(x.key)?.tag||'',isToday:true});
+    if(mergedTop.length>=3)break;
+  }
+  for(const item of stockRoi){
+    if(mergedTop.length>=3)break;
+    if(seenTop.has(item.x.key))continue;
+    seenTop.add(item.x.key);
+    mergedTop.push({x:item.x,tag:item.tag,isToday:item.x.todayHit?.length>0});
+  }
   const spot=el(box,'',space+'padding:9px 10px;border-radius:10px;background:#153337;border:1px solid #315862;margin-bottom:8px');
+  spot.className='roi570';
   spot.dataset.endgameToday565='1';
-  if(todayFocus.length){
-    el(spot,'🎯 今天最值得先练的终极核心（今晚多拿 + 以后省最多场）','font-size:13.5px;font-weight:750;color:#8ff2d5;margin-bottom:5px');
-    for(const x of todayFocus){
+  spot.dataset.roi570='1';
+  if(mergedTop.length){
+    el(spot,'🎯 今日 + 背包库存最值得先练 Top '+mergedTop.length+'（今晚多拿 · 立刻可喂）','font-size:13.5px;font-weight:750;color:#8ff2d5;margin-bottom:5px');
+    for(const item of mergedTop){
+      const x=item.x;
       const row=el(spot,'',space+'display:flex;align-items:center;gap:8px;padding:5px 0;border-top:1px solid #2b4c53');
       chip(row,x.i,x.s,nm,36);
       const info=el(row,'',space+'flex:1');
-      el(info,(x.s?'异色 ':'普通 ')+nm(x.i)+' · 通用 '+x.total+' 场（'+x.todayHit.join('、')+'）','font-weight:700;font-size:13px;color:'+(x.s?'#ffdf87':'#eef6ff'));
-      el(info,x.deficit+(x.stockNote?' · '+x.stockNote:''),soft+';color:#ffd98a');
+      const todayBadge=x.todayHit?.length?' · ⭐ '+x.todayHit.join('、'):'';
+      el(info,(x.s?'✨':'普通 ')+nm(x.i)+' · 通用 '+x.total+' 场'+todayBadge,'font-weight:700;font-size:13px;color:'+(x.s?'#ffdf87':'#eef6ff'));
+      el(info,(item.tag?item.tag+' · ':'')+x.deficit+(x.stockNote?' · '+x.stockNote:''),soft+';color:'+(item.tag?'#9ef2d2':'#ffd98a'));
     }
   }else if(todo.length){
     const top=todo[0];
@@ -202,23 +221,6 @@ function render(box,snap,D,api={}){
     const acts=el(spot,'','display:flex;gap:6px;flex-wrap:wrap;margin-top:7px');
     btn(acts,'去今日糖厂看多打几层',false,()=>api.jump('candy'));
     btn(acts,'去今日方块看多拿几个',false,()=>api.jump('bloc'));
-  }
-
-  // 2b. Inventory-aware immediate ROI strip (VX570)
-  const stockRoi=G.PCP_UI570?.endgameStockRoi?.(data,snap)||[];
-  if(stockRoi.length){
-    const roiBox=el(box,'',space+'padding:9px 10px;border-radius:10px;background:#162b3d;border:1px solid #356080;margin-bottom:8px');
-    roiBox.className='roi570';
-    roiBox.dataset.roi570='1';
-    el(roiBox,'📦 按当前背包库存 · 立刻最值得喂的 Top '+stockRoi.length,'font-size:13.5px;font-weight:750;color:#ffe48d;margin-bottom:4px');
-    for(const item of stockRoi){
-      const x=item.x;
-      const row=el(roiBox,'',space+'display:flex;align-items:center;gap:8px;padding:5px 0;border-top:1px solid #2b4860');
-      chip(row,x.i,x.s,nm,34);
-      const info=el(row,'',space+'flex:1');
-      el(info,(x.s?'✨':'普通 ')+nm(x.i)+' · 通用 '+x.total+' 场','font-weight:700;font-size:13px;color:'+(x.s?'#ffdf87':'#eef6ff'));
-      el(info,item.tag+' · '+x.deficit+(x.stockNote?' · '+x.stockNote:''),soft+';color:#9ef2d2');
-    }
   }
 
   // 3. Sub-view tabs

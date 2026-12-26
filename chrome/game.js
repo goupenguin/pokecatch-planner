@@ -7108,7 +7108,7 @@ const rewardNative174=(()=>{
     pension:[['breed:eggs','孵蛋预测'],['breed:eta','寄养倒计时'],['breed','饲育屋详情'],['lv','培养路线']],
     underground:[['ug:plan','今日计划'],['ug','地下配队'],['lv','战力培养']],
     raid:[['raids','首领备战'],['raids','团战'],['candy','糖工七日'],['tower','对战塔'],['bloc','方块'],['raids:skills','技能方案']],
-    trade:[['trade','交换统计'],['dex:trade','交换心愿'],['dex:gaps','图鉴补缺']],
+    trade:[['trade','交换统计与挂单'],['dex:gaps','图鉴补缺']],
     shop:[['home:rare','神奇糖果挂机'],['farm','收益比较']],
     casino:[['casino','本次收益'],['home:pilot','挂机设置'],['home:rare','神奇糖果挂机'],['farm','收益比较']]
   };
@@ -7117,7 +7117,7 @@ const rewardNative174=(()=>{
     team:['练级详情','[data-pcp=team-eta-fold]'],
     pension:['寄养倒计时','[data-pcp-pen-toggle]'],
     underground:['今日计划','[data-pcp-ug-route]'],
-    trade:['交换统计','[data-pcp=market72] details']
+    trade:['交换统计与挂单','[data-pcp=market72] details']
   };
   const inline300={
     pension:{'孵蛋预测':'[data-pcp=eggs171]'},
@@ -17034,8 +17034,9 @@ const now=Date.now();
       if(node?.nodeType!==3||node.nextSibling)el.textContent=text;
       else if(node.data!==text)node.data=text;
     };
+    const hasNativeWild581=!!document.querySelector('#screen-adventure.active [data-pcp="wild-native-guide"]');
     update(head,'✨ 再打 '+W.next.left+' 只出野生异色'+ordTag);
-    update(detail,'按当前章节剩余路线：'+who+(sub?' · '+sub:'')+' · 点此看换图会出谁');
+    update(detail,hasNativeWild581?('当前路线：'+who+(sub?' · '+sub:'')):('按当前章节剩余路线：'+who+(sub?' · '+sub:'')+' · 点此看换图会出谁'));
   };
   // 0.2.9.18 「接下来的野生」点一下折叠/展开，记在本机
   document.addEventListener('click',e=>{let h=e.target;try{const p=document.elementFromPoint(e.clientX,e.clientY);if(p)h=p}catch(_){}const t=h&&h.closest&&h.closest('[data-pcp=wgrid-toggle]');if(!t)return;e.stopPropagation();

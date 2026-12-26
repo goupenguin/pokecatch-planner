@@ -125,6 +125,85 @@
     return (allyHpRatioSum / scale) >= (foeHpRatioSum / scale);
   }
 
+  // VX581: Single-source shared constants & primitives (deduplicated from bloc.js / cf.js / calc.js / core.js).
+  const TYPE_ZH = Object.freeze({
+    normal: '一般', fire: '火', water: '水', grass: '草', electric: '电', ice: '冰',
+    fighting: '格斗', poison: '毒', ground: '地面', flying: '飞行', psychic: '超能力', bug: '虫',
+    rock: '岩石', ghost: '幽灵', dragon: '龙', dark: '恶', steel: '钢', fairy: '妖精'
+  });
+
+  const TASTE_ITEM = Object.freeze({
+    atk: '红色宝可方块', def: '黄色宝可方块', spa: '蓝色宝可方块',
+    spd: '绿色宝可方块', spe: '粉红色宝可方块', all: '所有颜色宝可方块', rb: '彩虹宝可方块'
+  });
+
+  // Event-team legality (Candy Factory & Pokébloc Boss): 1 Mega, 1 per FORMS.single group, Reshiram/Zekrom/Kyurem pair locks.
+  const EV_SB = new Set([386, 479, 487, 492, 493, 641, 642, 645, 646, 648, 649, 720]);
+  const EV_MEGA = new Set([70031, 70061, 70062, 70091, 70151, 70181, 70651, 70801, 70941, 71151, 71271, 71301, 71421, 71501, 71502, 71811, 72081, 72121, 72141, 72291, 72481, 72541, 72571, 72601, 72821, 73021, 73031, 73061, 73081, 73101, 73191, 73231, 73341, 73541, 73591, 73621, 73731, 73761, 73801, 73811, 73821, 73831, 73841, 74281, 74451, 74481, 74601, 74751, 75311, 77191]);
+  const EV_KBUF = new Int32Array(12);
+
+  function evSingle(id) {
+    const b = id >= 1000 ? (id / 100) | 0 : id;
+    return EV_SB.has(b) ? b : 0;
+  }
+
+  function evKey(m) {
+    if (EV_MEGA.has(m.i)) return 'mega';
+    const sg = evSingle(m.i);
+    return sg ? 'single:' + sg : (m.s ? 'shiny:' : 'mon:') + m.i;
+  }
+
+  function evKeyNum(m) {
+    const id = m.i;
+    if (EV_MEGA.has(id)) return -1;
+    const b = id >= 1000 ? (id / 100) | 0 : id;
+    if (EV_SB.has(b)) return -10 - b;
+    return (id << 1) | (m.s ? 1 : 0);
+  }
+
+  function evLegal(team) {
+    const n = team.length;
+    const ks = n <= 12 ? EV_KBUF : new Int32Array(n);
+    for (let i = 0; i < n; i++) {
+      const m = team[i], k = evKeyNum(m);
+      for (let j = 0; j < i; j++) if (ks[j] === k) return false;
+      ks[i] = k;
+      const id = m.i;
+      if (k === -1) {
+        const base = ((id - 70000) / 10) | 0;
+        for (let j = 0; j < n; j++) if (team[j].i === base) return false;
+      } else if (id === 643) {
+        for (let j = 0; j < n; j++) if (team[j].i === 64602) return false;
+      } else if (id === 644) {
+        for (let j = 0; j < n; j++) if (team[j].i === 64601) return false;
+      }
+    }
+    return true;
+  }
+
+  function fnv1a(s) {
+    let h = 2166136261;
+    for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+    return h >>> 0;
+  }
+
+  function pmRng(seed) {
+    let r = seed % 2147483647 || 1;
+    return () => (r = r * 16807 % 2147483647) / 2147483647;
+  }
+
+  // Official TASTES.eff continuous curve (MAX=25, CAP=0.2, LIN=0.4).
+  function tasteCurve(n) {
+    const o = Math.min(Math.max(+n || 0, 0), 25) / 25;
+    return 0.2 * ((1 - 0.4) * (1 - (1 - o) ** 2) + 0.4 * o);
+  }
+
+  function tasteMult(ta, k, dis) {
+    if (!ta || k === 'hp') return 1;
+    const d = dis === undefined ? 0.2 : dis;
+    return 1 + tasteCurve((ta.up && ta.up[k]) || 0) - (k === ta.h ? d : 0);
+  }
+
   const RULES = Object.freeze({
     gameVersion: '0.6.332',
     auditedBuilds: Object.freeze(['109dfe8b29', 'c66a5bfb29', '6c8ff59690', 'e2057e16bb']),
@@ -143,11 +222,15 @@
   });
 
   const api = Object.freeze({
-    VERSION: '5.0.0-core569',
+    VERSION: '5.5.0-core581',
     TYPES,
     TYPE_ID,
+    TYPE_ZH,
+    TASTE_ITEM,
     DEFAULT_EFF,
     LEVEL_GAP,
+    EV_SB,
+    EV_MEGA,
     RULES,
     levelGap,
     buildEffMatrix,
@@ -155,7 +238,15 @@
     effByIds,
     clampEff,
     doubleSwitchScore,
-    stallTiebreak
+    stallTiebreak,
+    evSingle,
+    evKey,
+    evKeyNum,
+    evLegal,
+    fnv1a,
+    pmRng,
+    tasteCurve,
+    tasteMult
   });
 
   G.PCPCombatCore569 = api;

@@ -1,11 +1,10 @@
 {
-  "version": "5.4.1",
-  "summary": "全面根治14处原生/规划器界面闪烁与折叠自动收起、修复Firefox Android 10处API崩溃与地下对比崩溃、补齐首领爆发招式跨系剪枝/推币校准/Chrome借宠桥/闲时NPC预告缓存命中与首页5项体检字段（完整保留5.4.0游戏原生渲染提帧降载引擎）",
-  "sha256": "90e7976c5c88ffb107cf62d706ac491ce44064f3df7570e05ac4aac14fff6ed0",
-  "firefoxSha256": "19e88b43503e901e7f38c0d1f79280242b0f38f7bdb5aa2266d97f5a1c2aa2a3",
-  "userscriptSha256": "d939de2275f7735b9e0701a4254d0613144570163644f821c050025f056ba897",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/e536cd3f4d9ffe81e5cdf29663a1a7b13d7cb5e6/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/e536cd3f4d9ffe81e5cdf29663a1a7b13d7cb5e6/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/e536cd3f4d9ffe81e5cdf29663a1a7b13d7cb5e6/pcplanner.user.js",
-  "revision": "e536cd3f4d9ffe81e5cdf29663a1a7b13d7cb5e6"
+  "version": "5.5.0",
+  "summary": "VX581架构大收敛：三套模拟引擎14模块与栖息/章节数据合一减重474KB、单源战斗内核统一全Worker与工具函数、3路长任务监控合一且hud-perf并入hud-health、清理死文件与冗余页面注入、方块Worker并入evtworker，并全面合并设置/终局培养/首页/图鉴交换/收益/对战塔/原生野闪重复卡片",
+  "sha256": "6828827c2e53c9fad23466f873ce33a5c4382a910424f2241a4035424b5fecb5",
+  "firefoxSha256": "97e4e853faab309d4b63c5f10d778de28a11ca675425b44aa45bec72b384c80b",
+  "userscriptSha256": "1380091604b0f6102a1df0f99cb13096bc4ff4b491ac285e529a1e8106b95068",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }

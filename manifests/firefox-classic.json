@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "5.4.1",
-  "description": "全面根治14处原生/规划器界面闪烁与折叠自动收起、修复Firefox Android 10处API崩溃与地下对比崩溃、补齐首领爆发招式跨系剪枝/推币校准/Chrome借宠桥/闲时NPC预告缓存命中与首页5项体检字段（完整保留5.4.0游戏原生渲染提帧降载引擎）",
+  "version": "5.5.0",
+  "description": "VX581架构大收敛：三套模拟引擎14模块与栖息/章节数据合一减重474KB、单源战斗内核统一全Worker与工具函数、3路长任务监控合一且hud-perf并入hud-health、清理死文件与冗余页面注入、方块Worker并入evtworker，并全面合并设置/终局培养/首页/图鉴交换/收益/对战塔/原生野闪重复卡片",
   "browser_specific_settings": {
     "gecko": {
       "id": "pcplanner@519.one",
@@ -35,8 +35,6 @@
         "reminders.js",
         "diag569.js",
         "combat-core569.js",
-        "action-guard569.js",
-        "planner-store569.js",
         "core.js",
         "pichu.js",
         "pension-view.js",
@@ -60,8 +58,7 @@
         "trade428.js",
         "game.js",
         "hud-health.js",
-        "wake-lock.js",
-        "hud-perf.js"
+        "wake-lock.js"
       ],
       "run_at": "document_idle"
     }
@@ -95,9 +92,7 @@
     "planner.html",
     "*.js",
     "*.css",
-    "data/*",
-    "save-worker.js",
-    "farm-worker.js"
+    "data/*"
   ],
   "icons": {
     "48": "icon-48.png",
