@@ -258,6 +258,7 @@ if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
   ['4.3.0','大重构：三引擎去重减重1.7MB、推币机币钱统一终极标准、精简仅留橙/超级晶洞、Chrome免掀窗好友桥、今日5项驾驶舱与实机诊断'],
+  ['4.2.4','地下战斗与排班引擎无损减算31.4%：ugOptions招式Pareto剪枝、ugFinisher常驻l0缓存、全局对手池跨区跨起始层复用、单态零闭包fightStat3与ugRoute规范队键（逐比特0差异）'],
   ['4.2.3','地下推荐页进页免掀窗自动合入好友与四区派队零重算同源对齐、手动开槽friendLane472/solveLend440直通复用、单槽极速内存合排、关窗出发按钮竞态修复及synthGrid/ugSupports冷态减算33.4%'],
   ['4.2.2','推币机算回币净花/投光预算控制、地下推荐与四区自动配队同源对齐及更新失败原因细化'],
   ['4.2.1','3槽交换提醒、0.6.332对战塔与糖厂双打全对齐、野闪诊断、slim降耗64.5%及390px手机UI重排'],

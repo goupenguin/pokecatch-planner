@@ -63,3 +63,16 @@
    - `ugUnified568` 按 `(owner, day, goal)` 缓存四区好友合排终稿，原生 `[data-ug-teams]` 优先展示合排终稿并在未合排时明确标示「纯自有底稿」；单槽回退 `solve161` 通过 `dayReserved568` 预留 `ugday` 其余待派槽位主力。
 3. **更新检查失败分级与 1 分钟 CDN 同步恢复（`chrome/bg.js` / `chrome/app.js`）**：
    - 保持 `pcpPubError: true` 布尔兼容，新增独立键 `pcpPubErrorReason`（`sync`/`offline`/`timeout`/`network`/`stale`/`http xxx`）；`sync` 退避缩至 55s，请求超时 20s，横幅内置 `#retry-pub431` 立即重试按钮。
+
+## 7. 4.3.0（VX571）持久化架构契约
+1. **三引擎公共数据工厂（`chrome/engine-data570.js`）**：
+   - `__pcpEngineData570()`、`__pcpEngineHabitats570()`、`__pcpEngineScenes570(a)`、`__pcpEngineChapters570(a, Il, Bu, Cl)` 每次调用均返回全新对象副本，严禁跨引擎共享可变引用。
+   - `giant-engine.js`、`candy-engine.js`、`tower-engine.js` 均依赖先行加载 `engine-data570.js`（已同步接入 `bg.js`、`game.js`、`classic-user.template.js` 及所有裸 VM 引擎测试）。
+2. **推币机币钱统一标准与地下精简（`chrome/core.js`、`chrome/push425.js`、`chrome/game.js`、`chrome/app.js`）**：
+   - `PCP.COIN_MONEY_EV570 = 2500 / 2.310625`（官方老虎机数学期望 `≈ 1,081.96 ₽/币`），`PCP.SELL_PRICE570` 对齐官方 `SELL.RATE = 0.25`，`PCP.pushItemEconomy570` 仅将 `gem:*.3`（橙色）、`gem:*.4`（超级）与 `alakazite` 标为 `mustKeep: true`。
+   - `PCP.ugVisibleGoals570` 锁定为 `legend` / `mega` / `value` / `money` / `plate` / `depth` 六项，禁止重新暴露 `geode0`/`geode1`/`geode2`/`direct`。
+3. **Chrome MV3 只读 MAIN-world 好友桥（`chrome/bg.js`、`chrome/game.js`）**：
+   - `readFriends570` 仅经 `chrome.scripting.executeScript({ world: 'MAIN' })` 读取内存 `Cloud.friends` 已接受好友的借宠与友谊档，严禁透传玩家姓名、UID、邮箱或登录令牌，严禁落盘，客户端 `bridgeFriends570` 固定 4s TTL，失败自动静默回退单窗复用。
+4. **模块化 UI 与隐私安全诊断（`chrome/vx570-ui.js`、`chrome/vx570-diag.js`、`chrome/endgame-view565.js`）**：
+   - `PCEndgameView565.summarize` 使用 `WeakMap` 按 `(snap, options)` 记忆化缓存，不可在调用方原地修改返回数组/对象。
+   - 偏好导入/导出 `pcp-prefs-v1` 严格按静态白名单过滤键名，绝不导出存档、备份令牌或账号标识；`PCP-DIAG-570` 诊断码仅含版本、设备视口、采样耗时、报错计数与纯中文暂停原因。
