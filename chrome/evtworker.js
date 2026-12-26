@@ -8,8 +8,8 @@ onmessage=async e=>{const m=e.data;if(!m||m.t!=='run')return;try{const deadline=
     if(!self.PCP)importScripts((self.__PCP_BASE||'')+'core.js');
     if(!self.PCGraduate)importScripts((self.__PCP_BASE||'')+'graduation403.js');
     await ensure(m.base);
-    const keys=['live','taste','whole403','shortlist403'];
-    const extra=await Promise.all(keys.map(k=>fetch(m.base+k+'.json').then(r=>{if(!r.ok)throw Error('asset '+k);return r.json()})));
+    const keys=['live','taste','whole403','shortlist403','endgame565'];
+    const extra=await Promise.all(keys.map(k=>fetch(m.base+k+'.json').then(r=>r.ok?r.json():k==='endgame565'?null:Promise.reject(Error('asset '+k)))));
     const tables={...tables403,...Object.fromEntries(keys.map((k,i)=>[k,extra[i]]))};PCC.setData(tables);
     if(PCP.ugDate()!==m.day)throw Error('expired-day');
     const result=PCGraduate[m.kind]({...m,boss:+m.arg},tables);
