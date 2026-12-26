@@ -42,11 +42,15 @@ async function run(browser,region,entry,width,kind='normal'){
   if(kind==='partial'){
    // The native counter is already complete while only one card is mounted.
    const desc=Object.getOwnPropertyDescriptor(Element.prototype,'innerHTML');
-   const hold=Date.now()+1500;
+   // Start the same 1500ms partial render at the first mounted list.
+   // The fixture's pre-click wait and browser scheduling must not consume it.
+   let hold;
    window.incomplete536=0;
    Object.defineProperty(Element.prototype,'innerHTML',{...desc,set(v){
      desc.set.call(this,v);
-     if(this.id==='evt-lend'&&Date.now()<hold&&this.querySelectorAll('.pc-cell[data-uid]').length>1){
+     if(this.id==='evt-lend'&&this.querySelectorAll('.pc-cell[data-uid]').length>1){
+       hold??=Date.now()+1500;
+       if(Date.now()>=hold)return;
        for(const el of [...this.querySelectorAll('.pc-cell[data-uid]')].slice(1))el.remove();
        window.incomplete536++;
      }

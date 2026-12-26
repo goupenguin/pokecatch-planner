@@ -58,14 +58,15 @@ async function openHarness(browser, lang = 'zh-Hans', width = 390) {
     : readOff('zh440.js');
   const appCode = loadClientCode();
 
+  const fixtureOrigin=browser.browserType().name()==='firefox'?await require('./static454.cjs')(extDir):'https://pokecatch-online.app';
   await page.route('**/*', r => {
     const u = r.request().url();
     const p = new URL(u).pathname;
-    if (u === 'https://pokecatch-online.app/') {
+    if (u === fixtureOrigin+'/') {
       return r.fulfill({
         contentType: 'text/html',
         body: '<!doctype html><html lang="' + lang + '" class="px"><head><meta charset="utf-8">' +
-          '<script src="https://pokecatch-online.app/bundle/' + (has0633 ? 'app.c66a5bfb29.js' : 'app.84d26a2ecc.js') + '"></script>' +
+          '<script src="'+fixtureOrigin+'/bundle/' + (has0633 ? 'app.c66a5bfb29.js' : 'app.84d26a2ecc.js') + '"></script>' +
           '</head><body>' + html + '</body></html>'
       });
     }
@@ -118,7 +119,7 @@ async function openHarness(browser, lang = 'zh-Hans', width = 390) {
     langCode: lang
   });
 
-  await page.goto('https://pokecatch-online.app/');
+  await page.goto(fixtureOrigin+'/');
   await page.addStyleTag({ content: css });
   if (lang === 'zh-Hans') await page.addScriptTag({ content: zh });
   await page.addScriptTag({ content: appCode });

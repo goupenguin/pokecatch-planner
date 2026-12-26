@@ -7,12 +7,13 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
 const read=f=>fs.readFileSync(path.join(process.env.PCP_OFFICIAL440||'dist/official453',f),'utf8');
 async function setup(browser,mode='legend',width=390,abort='',fixture={}){
  const errors=[];
- const page=await browser.newPage({viewport:{width,height:width<460?844:width<1000?1180:800},hasTouch:true,serviceWorkers:"block",...(browser.browserType().name()==='firefox'?{proxy:{server:'http://127.0.0.1:9'}}:{offline:true})});
+ const page=await browser.newPage({viewport:{width,height:width<460?844:width<1000?1180:800},hasTouch:true,serviceWorkers:"block",...(browser.browserType().name()==='firefox'?{proxy:{server:'http://127.0.0.1:9',bypass:'127.0.0.1'}}:{offline:true})});
  page.setDefaultTimeout(7000);
  const boot=read('fetch440-boot.js'),a=boot.indexOf('d='+String.fromCharCode(96)+'\n  <div id="app">')+3,html=boot.slice(a,boot.indexOf(String.fromCharCode(96),a));
  page.on('pageerror',e=>errors.push(e.message));
+ const fixtureOrigin=browser.browserType().name()==='firefox'?await require('./static454.cjs')():'https://pokecatch-online.app';
  await page.route('**/*',r=>{let p=new URL(r.request().url()).pathname;
- if(r.request().url()==='https://pokecatch-online.app/')return r.fulfill({contentType:'text/html',body:'<!doctype html><html lang="zh-Hans" class="px"><head><meta charset="utf-8"></head><body>'+html+'</body></html>'});
+ if(r.request().url()===fixtureOrigin+'/')return r.fulfill({contentType:'text/html',body:'<!doctype html><html lang="zh-Hans" class="px"><head><meta charset="utf-8"></head><body>'+html+'</body></html>'});
  if(/^blob:|^data:/.test(r.request().url()))return r.continue();if(/^\/(?:data\/)?[\w.-]+\.(js|css|json)$/.test(p)&&fs.existsSync('chrome'+p))return r.fulfill({path:'chrome'+p});
  if(/\.(png|gif|webp)$/.test(p))return r.fulfill({status:200,body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=','base64'),contentType:'image/png'});
  return r.abort();
@@ -39,7 +40,7 @@ async function setup(browser,mode='legend',width=390,abort='',fixture={}){
     }return super.postMessage(d,...rest)}};
  document.addEventListener('click',e=>{if(e.target.closest('[data-ug-go],[data-batch8=send],[data-batch8=quick],[data-evt-go]')){started++;e.preventDefault();e.stopImmediatePropagation()}},true);
  },{abort,saveDelay:fixture.saveDelay,version:require("../chrome/manifest.json").version,day:JSON.stringify({day:new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris'}).format(Date.now())})});
- await page.goto('https://pokecatch-online.app/');
+ await page.goto(fixtureOrigin+'/');
  await page.addStyleTag({content:read('game440.css')});
  await page.addScriptTag({content:read('zh440.js')});
  let client;
