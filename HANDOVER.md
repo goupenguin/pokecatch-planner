@@ -779,9 +779,9 @@ Poke'Catch 规划器是给网页游戏 Poke'Catch（https://pokecatch-online.app
 
 ## 2. Windows 本地开发与发布环境
 
-机器：DESKTOP-U9KM4C4（Windows）。
+机器：<LOCAL_DEV_MACHINE>（Windows）。
 
-根目录：C:\Users\WINDOWS\pokecatch-gemini-handoff\v042\
+根目录：<LOCAL_WORKSPACE>\pokecatch-handoff\v042\
 
 | 本地路径（相对 v042） | 用途 |
 |---|---|
@@ -794,7 +794,7 @@ Poke'Catch 规划器是给网页游戏 Poke'Catch（https://pokecatch-online.app
 | package-042.py | 打包脚本：从 work-042 生成 out\pcplanner-firefox-android-nightly.xpi 和 out\pcplanner-chrome.zip，并做完整性检查 |
 | out\ | 打包输出 |
 | TASK.md、OVERNIGHT_RESULT.md、WAVE*_RESULT.md、*-*.md | 历史任务说明和各轮结果 |
-| 上一级目录 C:\Users\WINDOWS\pokecatch-gemini-handoff\交接说明.md | 2026-12-11 起的旧交接说明（0.2.9.18 到 0.3.0 时期），历史需求可参考 |
+| 上一级目录 <LOCAL_WORKSPACE>\pokecatch-handoff\交接说明.md | 2026-12-11 起的旧交接说明（0.2.9.18 到 0.3.0 时期），历史需求可参考 |
 
 ### 打包与发布步骤
 1. 在 work-042 改代码，把 manifest.json 的 version 改成新版本号。

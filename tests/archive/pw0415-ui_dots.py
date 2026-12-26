@@ -1,4 +1,4 @@
-exec(open(r'C:\Users\WINDOWS\pokecatch-gemini-handoff\v042\tmp0415\h.py',encoding='utf-8').read())
+exec(open(r'<LOCAL_WORKSPACE>\pokecatch-handoff\v042\tmp0415\h.py',encoding='utf-8').read())
 
 RES=[]
 def chk(name, ok, info=''):

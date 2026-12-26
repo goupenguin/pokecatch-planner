@@ -1,7 +1,7 @@
 
 import asyncio, json, shutil, pathlib, sys, time, zipfile
 from playwright.async_api import async_playwright
-ROOT=pathlib.Path(r'C:\Users\WINDOWS\pokecatch-gemini-handoff\v042')
+ROOT=pathlib.Path(r'<LOCAL_WORKSPACE>\pokecatch-handoff\v042')
 EXT=ROOT/'pw-ext-0415'
 if EXT.exists(): shutil.rmtree(EXT)
 shutil.copytree(ROOT/'work-042', EXT)
@@ -15,7 +15,7 @@ ST='''()=>{const q=s=>document.querySelector(s);const rc=e=>e?(()=>{const r=e.ge
 const bar=q('[data-pcp=minbar]');const fb=q('[data-pcp=fbar]');const pn=q('iframe[data-pcp=panel]');const btn=q('button[data-pcp=btn]');
 return {panel:!!pn,fbar:!!fb,fbarRect:rc(fb),hud:bar?getComputedStyle(bar).display:null,hudMode:bar&&bar.dataset.mode,hudRect:rc(bar),hudClass:bar&&bar.className,btn:btn?getComputedStyle(btn).display:null,btnText:btn&&btn.textContent}}'''
 async def launch(p, save=None):
-    ctx=await p.chromium.launch_persistent_context(str(PROF), headless=False, executable_path=r'C:\Users\WINDOWS\AppData\Local\ms-playwright\chromium-1248\chrome-win64\chrome.exe', args=[f'--disable-extensions-except={EXT}', f'--load-extension={EXT}', '--headless=new'], timeout=60000, viewport={'width':400,'height':850}, is_mobile=True, has_touch=True)
+    ctx=await p.chromium.launch_persistent_context(str(PROF), headless=False, executable_path=r'<LOCAL_PLAYWRIGHT_CHROMIUM_EXE>', args=[f'--disable-extensions-except={EXT}', f'--load-extension={EXT}', '--headless=new'], timeout=60000, viewport={'width':400,'height':850}, is_mobile=True, has_touch=True)
     page=await ctx.new_page()
     page.errs=[]
     page.on('pageerror', lambda e: page.errs.append('pageerror: '+str(e)[:300]))

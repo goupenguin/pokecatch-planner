@@ -1,7 +1,7 @@
 # src/ 源码快照说明
 
 快照时间：2026-12-12 11:44:59 北京时间。
-来源：Windows 开发机 DESKTOP-U9KM4C4 的 C:\Users\WINDOWS\pokecatch-gemini-handoff\v042\work-042\，逐文件复制，哈希一致。
+来源：Windows 开发机 <LOCAL_DEV_MACHINE> 的 <LOCAL_WORKSPACE>\pokecatch-handoff\v042\work-042\，逐文件复制，哈希一致。
 
 这是开发中的 0.4.14 源码，尚未发布。快照时已经包含：
 - calc.js：地下通道第 1～99 层对手等级缩放修正（lvK）。

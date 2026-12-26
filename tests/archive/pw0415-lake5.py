@@ -1,5 +1,5 @@
-exec(open(r'C:\Users\WINDOWS\pokecatch-gemini-handoff\v042\tmp0415\h.py',encoding='utf-8').read())
-exec(open(r'C:\Users\WINDOWS\pokecatch-gemini-handoff\v042\tmp0415\lakefn.py',encoding='utf-8').read())
+exec(open(r'<LOCAL_WORKSPACE>\pokecatch-handoff\v042\tmp0415\h.py',encoding='utf-8').read())
+exec(open(r'<LOCAL_WORKSPACE>\pokecatch-handoff\v042\tmp0415\lakefn.py',encoding='utf-8').read())
 
 async def main():
     async with async_playwright() as p:

@@ -1,7 +1,7 @@
 
 import asyncio, json, pathlib, sys, time, re
 from playwright.async_api import async_playwright
-ROOT=pathlib.Path(r'C:\Users\WINDOWS\pokecatch-gemini-handoff\v042')
+ROOT=pathlib.Path(r'<LOCAL_WORKSPACE>\pokecatch-handoff\v042')
 PROF=ROOT/('pw-prof-eng-'+str(time.time_ns()))
 SAVE=(ROOT/'save'/'save-real.json').read_text(encoding='utf-8')
 JS=(ROOT/sys.argv[1]).read_text(encoding='utf-8')
