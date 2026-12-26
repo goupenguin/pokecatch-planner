@@ -18,6 +18,22 @@ function gitShow(relPath, rev = BASE_REV) {
   }).replace(/\r\n/g, '\n');
 }
 
+function vx588VmStubs(win, doc, Obs) {
+  return {
+    onGlobal588(t, ev, fn, o) { t?.addEventListener?.(ev, fn, o); },
+    offGlobal588(t, ev, fn, o) { t?.removeEventListener?.(ev, fn, o); },
+    observe588(Type, fn) { return new (Type || Obs)(fn); },
+    rawTimer588(fn, ms) { return win.setTimeout(fn, ms); },
+    cancelRaw588(id) { win.clearTimeout(id); },
+    rawFrame588(fn) { return win.requestAnimationFrame ? win.requestAnimationFrame(fn) : win.setTimeout(fn, 16); },
+    cancelFrame588(id) { win.cancelAnimationFrame ? win.cancelAnimationFrame(id) : win.clearTimeout(id); },
+    swallow588() {},
+    cleanup588() { return () => {}; },
+    el588(id) { return doc.getElementById(id); },
+    qs588(sel) { return doc.querySelector(sel); },
+    pcpGameLifecycle588: { options: {} }
+  };
+}
 function sliceBetween(src, startNeedle, endNeedle, includeEnd = false) {
   const i = src.indexOf(startNeedle);
   assert(i >= 0, `start not found: ${startNeedle}`);
@@ -397,7 +413,7 @@ function makeScreenDom() {
 }
 
 function inventorySource(src) {
-  const docVisDirect = (src.match(/document\.addEventListener\(\s*['"]visibilitychange['"]/g) || []).length;
+  const docVisDirect = (src.match(/(?:document\.addEventListener\(|onGlobal588\(\s*document\s*,)\s*['"]visibilitychange['"]/g) || []).length;
   const winVisDirect = (src.match(/onWin\(\s*['"]visibilitychange['"]/g) || []).length;
   const watchScreenCalls = (src.match(/watchScreen\(/g) || []).length - 1;
   const rowsBlock = sliceBetween(src, 'const rows={', '};', true);
@@ -406,9 +422,12 @@ function inventorySource(src) {
   const hasHubWatchScreen = src.includes('watchScreen._hub494');
   // Exclude per-port candy replay listener and watchScreen's template registration
   // One-click feeding cancels on hide only for the lifetime of a pending dose.
-  const feedDuringAction = src.includes("document.addEventListener('visibilitychange',stop,opts);");
+  const feedNeedle = src.includes("onGlobal588(document,'visibilitychange',stop,opts);")
+    ? "onGlobal588(document,'visibilitychange',stop,opts);"
+    : "document.addEventListener('visibilitychange',stop,opts);";
+  const feedDuringAction = src.includes(feedNeedle);
   if (feedDuringAction) {
-    const run = sliceBetween(src, 'async function run503(view)', "document.addEventListener('visibilitychange',stop,opts);");
+    const run = sliceBetween(src, 'async function run503(view)', feedNeedle);
     assert(run.includes('opts={signal:controller.signal,capture:true}') && run.includes('view.job=job;'));
     assert(sliceBetween(src, 'function finish503(', 'async function run503(view)').includes('view.job?.controller.abort()'));
   }
@@ -500,7 +519,8 @@ async function main() {
       const ctx = {
         window: dom.win, document: dom.doc, NativeObserver: dom.FakeObserver,
         paused: false, pureAFK: false, dead: () => false, raidHud416: null,
-        Object, Array, Set, Map, JSON, Math, Number, String, Promise, Error
+        Object, Array, Set, Map, JSON, Math, Number, String, Promise, Error,
+        ...vx588VmStubs(dom.win, dom.doc, dom.FakeObserver)
       };
       vm.runInNewContext(routesSlice, ctx);
       for (const k of names) {
@@ -543,7 +563,10 @@ async function main() {
   const cleanupHooks = ['flushPace566()', 'flushLvh566()', 'dropFriendWorker582()'];
   for (const hook of cleanupHooks) {
     const guard = hook === 'dropFriendWorker582()' ? 'document.hidden&&!active472' : 'document.hidden';
-    assert.ok(patchedSrc.includes("document.addEventListener('visibilitychange',()=>{if(" + guard + ")" + hook + "});"));
+    assert.ok(
+      patchedSrc.includes("document.addEventListener('visibilitychange',()=>{if(" + guard + ")" + hook + "});") ||
+      patchedSrc.includes("onGlobal588(document,'visibilitychange',()=>{if(" + guard + ")" + hook + "});")
+    );
   }
   assert.equal(invPatched.permanentTotal - cleanupHooks.length, 7, 'off494 listener budget excluding verified cleanup hooks');
   assert.equal(invPatched.watchScreenVisListeners, 1);
@@ -899,13 +922,17 @@ async function main() {
         offerSave: () => {},
         renderRaid8: () => { raidRenderCalls++; },
         refreshBays: () => { bayCalls++; },
-        Set, Map, Array, Object, Promise
+        Set, Map, Array, Object, Promise,
+        ...vx588VmStubs(dom.win, dom.doc, dom.FakeObserver)
       };
       const onVisCode = isPatched
         ? sliceBetween(source, 'const onWin=', '// One visible tab drives')
         : 'const onWin=(t,f,o)=>window.addEventListener(t,e=>{if(!dead())f(e)},o);';
       const wsCode = sliceBetween(source, 'function watchScreen(', '\n// Keep navigation outside');
-      const raidCode = sliceBetween(source, '  function queueRaid8(){', "  document.addEventListener('click',event=>{if(event.target.closest?.('#screen-raid'))");
+      const raidEnd = source.includes("  onGlobal588(document,'click',event=>{if(event.target.closest?.('#screen-raid'))")
+        ? "  onGlobal588(document,'click',event=>{if(event.target.closest?.('#screen-raid'))"
+        : "  document.addEventListener('click',event=>{if(event.target.closest?.('#screen-raid'))";
+      const raidCode = sliceBetween(source, '  function queueRaid8(){', raidEnd);
       const ugVisLine = source.includes("document.addEventListener('visibilitychange',refreshBays);")
         ? "document.addEventListener('visibilitychange',refreshBays);" : '';
 
@@ -1031,7 +1058,8 @@ async function main() {
       watchWake440: () => {},
       placeChip440: () => {},
       paint: () => {},
-      CustomEvent: FakeEvent
+      CustomEvent: FakeEvent,
+      ...vx588VmStubs(dom.win, dom.doc, dom.FakeObserver)
     };
     const onVisCode = isPatched
       ? sliceBetween(source, 'const onWin=', '// One visible tab drives')
@@ -1120,7 +1148,8 @@ async function main() {
       refresh: async () => { refreshCalls++; ctx.loopSig = loopTxt; },
       hudInterval: () => assert.fail('refreshLoop must not register a 15s hudInterval'),
       setTimeout: () => 0,
-      MEMSUB: []
+      MEMSUB: [],
+      ...vx588VmStubs(dom.win, dom.doc, dom.FakeObserver)
     };
     dom.win.__pcpLoopWarning = () => (loopTxt ? { txt: loopTxt } : null);
     const onVisCode = sliceBetween(patchedSrc, 'const onWin=', '// One visible tab drives');
@@ -1146,7 +1175,11 @@ async function main() {
     // 3. Verify arStart, arStop, and live.json load all call window.__pcpBarRefresh?.()
     assert(patchedSrc.includes('arPaint();window.__pcpRetargetHUD?.();window.__pcpBarRefresh?.()}'), 'arStop calls __pcpBarRefresh');
     assert(patchedSrc.includes('window.__pcpRetargetHUD?.();window.__pcpBarRefresh?.();'), 'arStart calls __pcpBarRefresh');
-    assert(patchedSrc.includes("loadDataOnce('live').then(d=>{chapters=d.ch||[];chapterRevision++;window.__pcpBarRefresh?.()}).catch(()=>{});"), 'live.json load calls __pcpBarRefresh');
+    assert(
+      patchedSrc.includes("loadDataOnce('live').then(d=>{chapters=d.ch||[];chapterRevision++;window.__pcpBarRefresh?.()}).catch(()=>{});") ||
+      patchedSrc.includes("loadDataOnce('live').then(d=>{chapters=d.ch||[];chapterRevision++;window.__pcpBarRefresh?.()}).catch(err=>swallow588("),
+      'live.json load calls __pcpBarRefresh'
+    );
   }
 
   // T4d: Banner 20s setInterval -> Exact bannerTimer (C15.4) with real chrome/reminders.js
@@ -1176,7 +1209,8 @@ async function main() {
         stSet: () => {},
         setTimeout: clk.setTimeout, clearTimeout: clk.clear,
         setInterval(fn, ms) { intervalRegs++; return clk.setInterval(() => { intervalWakes++; fn(); }, ms); },
-        clearInterval: clk.clear
+        clearInterval: clk.clear,
+        ...vx588VmStubs(dom.win, dom.doc, dom.FakeObserver)
       };
       const onVisCode = isPatched
         ? sliceBetween(source, 'const onWin=', '// One visible tab drives')

@@ -249,9 +249,10 @@ function makeSandbox(extra = {}) {
   assert.ok(src.includes("const aimKey582=lane+':'+effectiveLead;"));
   assert.ok(src.includes('if(r.aimPrevLane574!==aimKey582||!ready578){r.aimPrevLane574=aimKey582;r.aimPrevMs574=0}'));
   assert.ok(src.includes('const crossed=ready578&&r.aimPrevLane574===aimKey582&&r.aimPrevMs574>0&&r.aimPrevMs574<=90&&ms>900'));
-  const guard = src.slice(src.indexOf("if((r.unified570||r.center584)&&batchQty===1&&ready578&&typeof r.clock.verify582==='function'){"),
-                          src.indexOf('r.aimRetries582=0;'));
-  assert.ok(guard.includes('const v582=r.clock.verify582(lane,22);'));
+  const guardStart = src.indexOf("if((r.unified570||r.center584||r.fastAla585)&&batchQty===1&&ready578){");
+  const guard = src.slice(guardStart, src.indexOf('r.aimRetries582=0;', guardStart));
+  assert.ok(guard.includes('r.clock.verifyLead582(lane,effectiveLead,24)'), 'calibrated burst must verify lead');
+  assert.ok(guard.includes('r.clock.verify582(lane,22)'), 'calibrated single drop must verify lane');
   assert.ok(guard.includes('if(!v582.ok&&v582.drifted&&(r.aimRetries582||0)<4){'));
   assert.ok(guard.includes('r.aimRetries582=(r.aimRetries582||0)+1;'));
   assert.ok(guard.includes('r.aimSince=null;r.aimPrevMs574=0;'));
