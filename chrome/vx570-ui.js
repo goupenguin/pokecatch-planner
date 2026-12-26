@@ -205,13 +205,37 @@ function dexChannelHtml(id, D, snap, dexMode){
 }
 
 /* ---------- 4. Read-Only Smart World Trade Listing Advisor Top 5 (0.6.332 shinyScore) ---------- */
+function tradeStatus590(snap,data,now){
+  const t=snap?.trade107;
+  if(!Array.isArray(t?.offers))return '';
+  const ledger=G.PCTradeView590?.ledger(snap,data,now);
+  const total=values=>values.reduce((sum,n)=>sum+n,0);
+  const known=ledger&&ledger.offers.length===t.offers.length&&ledger.offers.every(o=>o.tier>=0);
+  const held=known?total(ledger.active):'待核';
+  const used=ledger&&t.day&&ledger.used.length===3?total(ledger.used):'待核';
+  const quota=ledger?'今日异色 · 暂占 '+held+' · 已扣 '+used:'异色挂单暂占 · 成交后才计入已扣';
+  const expiry=ledger&&total(ledger.expired)?'到期退费待核对':'自然到期退费';
+  const offers=t.offers.map((o,i)=>{
+    if(!o||ledger&&ledger.offers[i]?.status!=='active'||o.expires>0&&o.expires<=now)return '';
+    const demand=G.PCP?.tradeDemand107?.(o.dem,o.at,now);
+    let label=({none:'无需求',low:'低需求',demand:'有需求'})[demand?.demand]||'未知需求';
+    if(demand?.known&&Number.isSafeInteger(o.at)&&o.at>0&&o.at<=now){
+      const mins=o.tt??demand.commitMin;
+      if(mins===30||mins===120)label=mins+' 分钟高需求承诺';
+    }
+    return esc(data.sp[o.id]?.n||'挂单')+' '+label;
+  }).filter(Boolean);
+  return `<small data-trade-status590 style="display:block;overflow-wrap:anywhere">${quota} · ${expiry}${offers.length?'<br>'+offers.join(' · '):''}</small>`;
+}
 function tradeListingAdvisor(snap, D){
-  if(!snap?.mons?.length || !D?.species?.sp) return '';
+  if(!D?.species?.sp) return '';
+  const now = Date.now();
+  const status = tradeStatus590(snap,D.species,now);
+  if(!snap?.mons?.length) return status;
   const teamSet = new Set((snap.team || []).map(String));
   const coreKeys = new Set((D.endgame565?.cores || []).map(([i, s]) => i + ':' + s));
   const tiersMap = D.species.market72?.tiers || {};
   const baseOf = id => D.species.sp[id]?.b || id;
-  const now = Date.now();
   const sScoreFn = G.PCP?.shinyScore563;
   // Build per-tier shinyScore arrays once for exact high-demand (>=2.5x) coverage %
   const tierScores = [[], [], []];
@@ -257,11 +281,11 @@ function tradeListingAdvisor(snap, D){
   }
   candidates.sort((a, b) => b.score - a.score || b.surplus - a.surplus);
   const top = candidates.slice(0, 5);
-  if(!top.length) return '';
+  if(!top.length) return status;
   return `<div class="trade-adv570" data-trade-adv570="1">
-    <div class="ta570-h"><b>📦 推荐挂单 Top ${top.length}（0.6.332 真实身价 · 易换出）</b><small>仅列非主力冗余；按各档真实 NPC 身价排序</small></div>
+    <div class="ta570-h">${status}<b>📦 推荐挂单 Top ${top.length}</b><small>只列非主力余量 · 按身价估算，需求以游戏为准</small></div>
     <div class="ta570-list">${top.map(x =>
-      `<span class="ta570-item ${x.s ? 'shiny' : ''}">${x.s ? '✨' : ''}${esc(x.name)}<small>[${x.tierTxt}]</small> <b>余 ${x.surplus}</b>${x.s && x.dem3Pct > 0 ? `<em>必成${x.dem3Pct}%</em>` : (x.isHot ? '<em>高需</em>' : '')}</span>`
+      `<span class="ta570-item ${x.s ? 'shiny' : ''}">${x.s ? '✨' : ''}${esc(x.name)}<small>[${x.tierTxt}]</small> <b>余 ${x.surplus}</b>${x.s && x.dem3Pct > 0 ? `<em>估高需覆盖${x.dem3Pct}%</em>` : (x.isHot ? '<em>高身价</em>' : '')}</span>`
     ).join('')}</div>
   </div>`;
 }
@@ -290,6 +314,51 @@ function importPrefs(jsonText){
     }
   }
   return applied;
+}
+
+// Explicit call sites only. A syntactically valid tag can still be a player
+// name or an account identifier. Never interpolate messages or stacks.
+const diagTags590=new Set(`berry.read berry.write bloc.cache.read bloc.cache.write bloc.init bloc.render bloc.stop boost.set boost.write
+boss.load boss.priority boss.render bridge bridge.panel bridge.ping bridge.raid bridge.reset bridge.story
+bridge.summary bridge.team clipboard.write copy.focus diag.download duel.spawn event.retry factory.ask
+factory.listen factory.refresh factory.render factory.resume factory.select factory.send filter.read
+filter.write friend.bridge friend.cancel friend.close friend.list friend.loaded friend.loan.extra
+friend.loan.stop friend.loan.warm friend.read friend.release friend.reply584 friend.request584 friend.stop
+game.cleanup game.reinject giant.read giant.write hud.compact hud.compact.store hud.dismiss hud.fold
+hud.footer hud.health hud.keep hud.lock hud.mini hud.mini.store hud.notice hud.paint hud.pause hud.refresh
+hud.reminder hud.reset hud.store hud.sync hud.warning hud.wild hud.write hunt.panel hunt.store idle.recall
+idle.restore idle.return idle.route idle.store idle.travel job.stop lock.alert lock.bridge lock.changed
+lock.check lock.commit lock.dismiss lock.fast lock.hud lock.listen lock.notice lock.notice.changed
+lock.notice.clear lock.notice.store lock.notice.sync lock.panel lock.pauseReset lock.queue lock.read
+lock.receive lock.recheck lock.refresh lock.request lock.restore lock.retry lock.subscribe lock.sync
+lock.takeover lock.write mega.bridge mega.sync mega.write memo.clear memo.read memo.write mode.read mode.set
+mode.sync mode.write name.read news.read news.request news.sync notice.bridge notice.clear notice.read
+notice.receive notice.restore notice.sync notify order.read order.write pause.read pause.store pref.read
+pref.restore pref.write rare.read rare.write render render.clock render.priority render.tiers replay.spawn
+replay.write reserve.write reset.close reset.disconnect reset.finish reset.observe reset.progress reset.queue
+reset.reply reset.save reset.subscribe save.broadcast save.changed save.continue save.eggServer save.fallback
+save.listen save.pace save.post save.read save.subscribe save.terminate save.worker skill.clear skill.send
+skill.spawn skill.write snap.tiers snap.write snipe.listen snipe.read snipe.sync storage story.send
+story.spawn style.read tab.jump tab.message tab.scroll tab.team tab.url taste.write team.cleanup team.refresh
+team.reply team.save team.scroll team.search team.sync theory.init theory.priority todo.render tower.ask
+trade.read trade.write underground.cache underground.read version.check version.listen version.read
+version.request worker.candy.close worker.candy.connect worker.candy.post worker.candy.reply
+worker.disconnect worker.event worker.listener worker.stop world.render`.split(/\s+/));
+const diagNames590=new Set('Error TypeError RangeError SyntaxError ReferenceError AbortError QuotaExceededError SecurityError DataCloneError InvalidStateError NetworkError TimeoutError'.split(' '));
+function healthPill590(){
+  let entries;
+  try{ entries=G.PCPD?.exportBundle?.()?.swallowed }catch{ return '' }
+  if(!Array.isArray(entries))return '';
+  const pill='align-self:flex-start;max-width:100%;box-sizing:border-box;padding:2px 7px;border-radius:9px;font-size:12px;line-height:1.5;overflow-wrap:anywhere;';
+  if(!entries.length)return `<small data-health590 style="${pill}background:#12382e;color:#84efbc">后台静默异常: 0</small>`;
+  const labels=new Map();
+  for(const e of entries){
+    const tag=diagTags590.has(e?.tag)?e.tag:'未收录标签';
+    const name=diagNames590.has(e?.name)?e.name:'Error';
+    const label=tag+' · '+name;
+    labels.set(label,(labels.get(label)||0)+1);
+  }
+  return `<details data-health590 style="${pill}background:#392e20;color:#ffda90"><summary style="cursor:pointer">后台静默异常: ${entries.length} 项（展开查看标签）</summary><div style="max-height:9em;overflow:auto">${[...labels].map(([k,n])=>k+(n>1?' ×'+n:'')).join('<br>')}</div></details>`;
 }
 
 function settingsQuickHub(snap, ctx = {}){
@@ -330,7 +399,7 @@ function settingsQuickHub(snap, ctx = {}){
       <div class="s570-tile" data-s575-idle><span>🌙 闲时自动预热（5 分钟无操作）</span><small>${esc(idleTxt)}</small></div>
       <div class="s570-tile"><span>☁️ 本机 vs 云端只读对照</span><small data-s570-syncdiff>${syncDiff}</small></div>
       <div class="s570-tile"><span>🧰 偏好与存档备份（不含隐私）</span><div class="s570-row"><button type="button" class="chip" data-s570-export>导出配置</button><button type="button" class="chip" data-s570-import>导入配置</button>${backupBtn}</div><small data-s570-prefmsg></small></div>
-      <div class="s570-tile"><span>🩺 真机健康诊断</span><div class="s570-row"><button type="button" class="chip" data-s570-sample>${sampleLabel}</button><button type="button" class="chip" data-s570-diag>复制脱敏诊断码</button></div><small data-s570-diagmsg></small></div>
+      <div class="s570-tile"><span>🩺 真机健康诊断</span>${healthPill590()}<div class="s570-row"><button type="button" class="chip" data-s570-sample>${sampleLabel}</button><button type="button" class="chip" data-s570-diag>复制脱敏诊断码</button></div><small data-s570-diagmsg></small></div>
     </div>
   </section>`;
 }

@@ -78,10 +78,10 @@ function chance(d,shiny,weather,bandOverride){
   visit(.8*base,1.2*base,1,0);
   return {p:level===3?1:Math.max(0,Math.min(1,p)),avg:p?moment/p:null,by:level===3?120:null};
 }
-function label(level,shiny,ds,weather,compact){
+function label(level,shiny,ds,weather,compact,commitment='2 小时内必成'){
   if(level===0)return compact?'不会成交':(shiny?'3 小时内':'1 小时内')+'不会成交';
   if(!ds.length){
-    if(shiny&&level===3)return compact?'100% · ≤2h':'2 小时内必成';
+    if(shiny&&level===3)return compact?'100% · ≤2h':commitment;
     if(shiny)return compact?'暂无法估算':'暂无法估算成交率';
     const range=['','16–60','4–24','1–6'][level];
     return compact?'约 '+range+' 分':'若成交约等 '+range+' 分钟';
@@ -96,7 +96,7 @@ function label(level,shiny,ds,weather,compact){
   const time=(min===max?min:min+'–'+max)+' 分';
   if(compact)return percent+'% · 均'+time.replace(' ','');
   const howLong=min===max&&min>=60?Math.floor(min/60)+' 小时'+(min%60?' '+min%60+' 分':''):time+'钟';
-  if(shiny&&level===3)return '2 小时内必成 · 平均等 '+howLong;
+  if(shiny&&level===3)return commitment+' · 平均等 '+howLong;
   if(!shiny&&low>.99999999){
     const a=Math.max(1,Math.round(Math.min(...rows.map(x=>x.lo)))),b=Math.ceil(Math.max(...rows.map(x=>x.hi)));
     return '能成 · 预计等 '+a+(a===b?'':'–'+b)+' 分钟';
@@ -125,11 +125,10 @@ function tradeDialog428({Observer,idOf,shiny,load,snapshot,request,active,syncin
     return +(t.match(/\d{1,3}(?!.*\d)/)?.[0]||0);
   }
   function compose(node,ctx){
-    const {data,m,weather,caps,stock,short,intro,now}=ctx;
+    const {data,m,weather,caps,ledger,stock,short,intro,now}=ctx;
     const demand=node.querySelector('.ot-dem');
     if(!demand)return;
     const band=[0,1,2,3].find(i=>demand.classList.contains('d'+i));
-    if(band===undefined)return;
     const offer=node.querySelector('.ot-box.give')||intro?.querySelector('.ot-box.give');
     const target=node.querySelector('.ot-box.get')||intro?.querySelector('.ot-box.get');
     if(!offer||!target)return;
@@ -140,7 +139,8 @@ function tradeDialog428({Observer,idOf,shiny,load,snapshot,request,active,syncin
     const tier=Math.min(2,data.market72.tiers[base(give)]),available=caps.left[tier];
     const concurrentFull=caps.concurrentLeft===0;
     const result=new Set();
-    if(give&&want&&band>0){
+    const offline=globalThis.navigator?.onLine===false;
+    if(!offline&&give&&want&&band>0){
       for(const [l,bright,iv] of stock.get(give)||[]){
         if(isShiny!==bright||level&&level!==l)continue;
         if(isShiny){
@@ -153,10 +153,17 @@ function tradeDialog428({Observer,idOf,shiny,load,snapshot,request,active,syncin
       }
     }
     const exhausted=isShiny&&available===0;
+    const demandInfo=isShiny?P.tradeDemand107?.(band,now,now):null;
+    const commitment=demandInfo?.known&&[30,120].includes(demandInfo.commitMin)?
+      demandInfo.commitMin+' 分钟高需求承诺':'';
+    const unknown=offline||band===undefined||isShiny&&band===3&&!commitment;
     const text=exhausted?(short?'名额已满':'本档今日异色名额已满'):
       concurrentFull?(short?'已满 3 单':(isShiny?'同时在途异色单已满 3 笔':'同时在途挂单已满 3 笔')):
+      unknown?'未知需求':
       target.classList.contains('any')&&band>0?(short?'目标随机':'目标随机 · 发布后显示接单时间'):
-      label(band,isShiny,[...result],weather,short);
+      commitment&&short?'100% · ≤'+demandInfo.commitMin+'分':
+      commitment&&demandInfo.commitMin!==120?commitment:
+      label(band,isShiny,[...result],weather,short,commitment);
     const host=short?node:demand.closest('.ot-facts');
     if(!host)return;
     let tag=host.querySelector(own);
@@ -170,14 +177,16 @@ function tradeDialog428({Observer,idOf,shiny,load,snapshot,request,active,syncin
     if(tag.textContent!==text)tag.textContent=text;
     if(short)tag.title=text.includes('%')?'预估成交率 · 成交单平均耗时':text;
     if(!short){
-      const dsArr=[...result];
       let tipText='';
-      if(!exhausted&&!concurrentFull&&isShiny&&!target.classList.contains('any')){
-        if(band===3)tipText='身价达标 · 放前即可确定 2 小时内必成';
-        else if(band===1||band===2){
-          const bw=bestWindow577(dsArr,true,now,band);
-          tipText=bw?'稍等 '+bw.time+' '+bw.mood+'挂：约 '+Math.round(bw.p*100)+'% 能成'+(bw.avg?' · 均'+bw.avg+'分':'')+'（发布后自动精确倒推）':'放前受毫秒随机影响无法算死 · 发布后自动精确到秒倒推';
-        }
+      if(!unknown&&!exhausted&&!concurrentFull&&isShiny&&!target.classList.contains('any')&&(band===1||band===2)){
+        const bw=bestWindow577([...result],true,now,band);
+        tipText=bw?'稍等 '+bw.time+' '+bw.mood+'挂：约 '+Math.round(bw.p*100)+'% 能成'+(bw.avg?' · 均'+bw.avg+'分':''):'实际接单时间待发布后核对';
+      }
+      if(isShiny){
+        const held=ledger?.active[tier],used=ledger?.used[tier];
+        const quota=Number.isInteger(held)&&Number.isInteger(used)?
+          '本档暂占 '+held+' · 已扣 '+used:'挂单暂占 · 成交才扣';
+        tipText+=(tipText?' · ':'')+quota+' · '+(ledger?.expired[tier]?'到期退费待核对':'自然到期退费');
       }
       let tip=host.querySelector('[data-pcp="quote428-tip"]');
       if(tipText){
@@ -195,7 +204,8 @@ function tradeDialog428({Observer,idOf,shiny,load,snapshot,request,active,syncin
     const s=snapshot();
     if(!s||s.linkSide||P.ugOwner(s)!==cache.owner)return;
     const [data,m]=prices,now=Date.now(),weather=climate(now),caps=P.tradeState107(s,data,now);
-    const ctx={data,m,weather,caps,stock:cache.stock,short:!!grid,intro:modal.querySelector('.ot-pick-give'),now};
+    const ledger=grid?null:globalThis.PCTradeView590?.ledger(s,data,now);
+    const ctx={data,m,weather,caps,ledger,stock:cache.stock,short:!!grid,intro:modal.querySelector('.ot-pick-give'),now};
     if(!grid)compose(modal,ctx);
     else for(const node of seen)if(node.isConnected)compose(node,ctx);
     if(!timer)timer=setTimeout(()=>{timer=null;draw()},60100-now%60000);
