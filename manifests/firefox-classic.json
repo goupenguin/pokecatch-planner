@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "5.2.0",
-  "description": "推币机「一键投完所有」与实时耗时/回报/胡地石预测、根治未对准中途停投，叠加糖果工厂(-24.7%)与对战塔(-43.9%)无损减算",
+  "version": "5.3.0",
+  "description": "根治精英✦/精英V难度错配并新增95%置信区间与偏离预警、闲时5分钟后台预热补齐首领与设置状态卡、求解器100%位级无损减算(-54%)及诊断/死代码瘦身",
   "browser_specific_settings": {
     "gecko": {
       "id": "pcplanner@519.one",
