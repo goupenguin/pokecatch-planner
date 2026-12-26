@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "4.2.0",
-  "description": "修复手机版Firefox自动换队配队资料加载失败（后台原生moz-extension线程代理＋延迟释放Blob）并大合并精简导航（今日6栏/培养3栏直达终极毕业/挂机与首领团战合一）",
+  "version": "4.2.1",
+  "description": "3槽交换提醒、0.6.332对战塔与糖厂双打全对齐、野闪诊断、slim降耗64.5%及390px手机UI重排",
   "permissions": [
     "alarms",
     "storage",

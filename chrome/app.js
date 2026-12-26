@@ -257,6 +257,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b||b.disabled||b.getAttribute('aria-disabled')==='true')return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['4.2.1','3槽交换提醒、0.6.332对战塔与糖厂双打全对齐、野闪诊断、slim降耗64.5%及390px手机UI重排'],
   ['4.2.0','紧急修复手机版Firefox自动换队报「配队资料加载失败」（改走后台页原生moz-extension线程代理并取消同步释放Blob竞态、补Xray安全读取）；同步完成全界面3大组页签合并精简：今日8栏→6栏（团体战/传说首领/联盟合入「首领团战」）、培养直达「🏆 终极毕业」且7子页→3主栏（终极毕业/喂糖与宝石/进阶明细）、冒险5栏→2栏（挂机收益/巨人一拖五/最近收获合入「挂机练级」，游戏城并入总览挂机卡）'],
   ['4.1.1','地下自动换队极速版：用户脚本与Firefox免掀窗直读内存好友名册（Pass 1/2及派出前复核0次开窗）、Chrome隔离环境1窗共享探测并原地复用填队、已对齐槽位0开窗跳过、双Worker并行与预热合排、借宠置末格单次切栏且关闭前免清空搜索重绘，4队换队与复配提速2.2×–3.7×（开窗8–9次→1–4次）'],
   ['4.1.0','0.6.332黑鲁加石室内夜间/交换3异色槽与721物种衰减/精英V重战不借宠、招式审计防噪、全界面文案大瘦身与390px手机排版优化'],
@@ -4119,8 +4120,8 @@ window.PCP_TRAIN={speciesBossVal,allroundData,typeData,gemGuide,trainPlus};
 
 let trainingView='endgame';
 const trainingMain567={endgame:'🏆 终极毕业',resources:'🍬 喂糖与宝石',advanced:'📊 进阶明细'};
-const trainingAdv567={scores:'评分',plan:'路线',types:'属性',boss:'通用'};
-const trainingViews={...trainingMain567,...trainingAdv567,feed:'喂糖',gems:'宝石'};
+const trainingAdv567={scores:'评分',plan:'路线',feed:'喂糖',types:'属性',boss:'通用'};
+const trainingViews={...trainingMain567,...trainingAdv567,gems:'宝石'};
 if(window.PCEndgameView565)PCEndgameView565.openFromPlanner=()=>{TAB='lv';trainingView='endgame';MAINHTML=null;render();window.scrollTo(0,0)};
 document.addEventListener('click',e=>{
   const btn=e.target.closest?.('[data-training]');
@@ -4132,7 +4133,7 @@ document.addEventListener('click',e=>{
   scheduleVisible(true);render();window.scrollTo(0,0);
 });
 function leveling(){
-  const isRes=trainingView==='resources'||trainingView==='feed'||trainingView==='gems';
+  const isRes=trainingView==='resources'||trainingView==='gems';
   const isAdv=!!trainingAdv567[trainingView];
   const tabs=`<div class="train-nav" role="group" aria-label="培养建议">${Object.entries(trainingMain567).map(([id,label])=>{
     const on=id==='resources'?isRes:id==='advanced'?isAdv:id===trainingView;
