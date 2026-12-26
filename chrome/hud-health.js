@@ -90,20 +90,23 @@
   function paint(t=Date.now(),force=false){
     if(id!==root.dataset.pcpInst||!bar.isConnected){teardown581();return}
     if(document.hidden){interrupted=true;return}
-    if(!force&&t>=last&&t-last<5000)return;
+    const quietPaint583=!panel&&(bar.classList.contains('mini')||window.__pcpDeepIdle583?.()||window.__pcpAFK?.()||window.__pcpEconomy110?.());
+    const minGap583=quietPaint583?30000:5000;
+    if(!force&&t>=last&&t-last<minGap583)return;
     const s=window.__pcpHealthInput220(t,!!panel);
     const owner=s.owner+'|'+(s.start||'');
     if(!session||owner!==session.owner||t<last||s.count<session.count)
       session={owner,start:t,points:[]};
     if(interrupted||t-last>90000){
       session.points=[];session.key=null;session.lag=undefined;session.next=0;interrupted=true;
-    }else if(last&&t-last>20000&&!force)session.lag=t;
+    }else if(last&&t-last>Math.max(20000,minGap583+15000)&&!force)session.lag=t;
     last=t;session.count=s.count;window.__pcpCount220=s.count;
     if(bat!==s.battery){
       unbind();bat=s.battery;interrupted=true;
       for(const e of ['chargingchange','levelchange'])bat?.addEventListener?.(e,changed);
     }
     const power=energy(bat,t),speed=pace(s,t),state=status(s,t,speed);
+    if(bar.classList.contains('mini')&&!panel)return;
     if(force||!session.next||t>=session.next){
       session.events=s.deadlines().filter(x=>x.at>t);
       session.next=Math.min(t+minute,session.events[0]?.at||Infinity);
@@ -270,7 +273,7 @@
     if(perfRow.style.color!==color)perfRow.style.color=color;
   }
   function pStart(){
-    if(!hasTimers||pTimer||!alive581()||document.hidden||bar.dataset.hideperf!==undefined||bar.dataset.compact==='1'||bar.classList?.contains('mini')||(bar.hasAttribute?bar.hasAttribute('data-disabled408'):bar.getAttribute?.('data-disabled408')!==null)||(root.hasAttribute?root.hasAttribute('data-pcp-lite'):root.getAttribute?.('data-pcp-lite')!==null)||window.__pcpAFK?.()||window.__pcpEconomy110?.()||window.__pcpPaused?.())return;
+    if(!hasTimers||pTimer||!alive581()||document.hidden||bar.dataset.hideperf!==undefined||bar.dataset.compact==='1'||bar.classList?.contains('mini')||(bar.hasAttribute?bar.hasAttribute('data-disabled408'):bar.getAttribute?.('data-disabled408')!==null)||(root.hasAttribute?root.hasAttribute('data-pcp-lite'):root.getAttribute?.('data-pcp-lite')!==null)||window.__pcpAFK?.()||window.__pcpEconomy110?.()||window.__pcpDeepIdle583?.()||window.__pcpPaused?.())return;
     pStartObs();pTimer=setInterval(pUpdate,2000);pUpdate();
   }
   const pRecheck=()=>{
@@ -283,7 +286,7 @@
   const onPause581=e=>{changed();if(e&&e.detail)pStop();else pStart()};
   const onAfk581=e=>{perfRow.hidden=!!(e&&e.detail);if(e&&e.detail)pStop();else pStart()};
   const hudEvents=['online','offline','pageshow','pcp-probe441'];
-  const perfEvents=['pcp-mode8','pcp-economy110','pcp-hud-view'];
+  const perfEvents=['pcp-mode8','pcp-economy110','pcp-hud-view','pcp-deep-idle583'];
   function teardown581(){
     unbind();pStop();panel?.remove();button.remove();perfRow.remove();style.remove();
     document.removeEventListener('visibilitychange',onVis581);
