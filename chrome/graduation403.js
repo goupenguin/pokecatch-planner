@@ -290,7 +290,7 @@ function blocArena({B,day,shb,used=0,left=1,world=false,samples=8}){
 // Spend a bounded search here before asking for an upgrade, and stop at the
 // first lineup that clears the missing payout on both attempts. No save IDs
 // or species are baked into the order generator.
-function freeOrder406(base,pool,evaluate,limit=3072){
+function freeOrder406(base,pool,evaluate,limit=384){
   const slots=base?.team?.length;
   if(!slots||base.values.length!==2)return base;
   const [a,b]=base.values,gate=Math.min(a.step,b.step)+1;
@@ -441,10 +441,10 @@ function bloc(job,D){
   const refKey=boss+'|'+taste+'|'+Number(!!job.includeFuture)+'|'+Number(!!job.deep)+'|'+all.length+'|'+(tastes565?'eg':'sl');
   let cachedRef=worldRef564.get(refKey),worldCount=0;
   if(!cachedRef){
-    const world=blocArena({B,day:spec,shb:()=>.2,world:true,samples:job.deep?16:6});
-    const ref=world.search(refPool,null,[],{width:26,rounds:2});
+    const world=blocArena({B,day:spec,shb:()=>.2,world:true,samples:job.deep?12:2});
+    const ref=world.search(refPool,null,[],{width:job.deep?20:10,rounds:1});
     if(!ref)throw Error('no-catalog-team');
-    const win=world.evaluate(ref.team,job.deep?192:64);
+    const win=world.evaluate(ref.team,job.deep?96:24);
     worldCount=world.count;
     if(worldRef564.size>=16)worldRef564.delete(worldRef564.keys().next().value);
     cachedRef={ref,win};worldRef564.set(refKey,cachedRef);
@@ -494,14 +494,14 @@ function bloc(job,D){
   const fastValid=fast.length===10&&B.legal(fast)?fast:null;
   const a=blocArena({B,day:spec,shb,used,left:Math.max(1,left)});
   const primary=uniq([...todayPool.slice(0,36),...prior,...(fastValid||[])]);
-  const best0=left&&!fastValid?B.best(boss,taste,primary,shb,{today:day,attempt:used+1,cand:14}):null;
+  const best0=left&&!fastValid?B.best(boss,taste,primary,shb,{today:day,attempt:used+1,cand:10}):null;
   const start=sortResult([a.evaluate(prior),fastValid&&a.evaluate(fastValid),a.evaluate(best0?.team)].filter(Boolean))[0];
-  let base=a.search(primary,start,[],{rounds:3,width:30});
+  let base=a.search(primary,start,[],{rounds:1,width:12});
   const sources=board.map(x=>brief(x,egIdx));
   if(!base||!left)return {kind:'bloc',left,reference:blocBrief(win,Math.min(win.cap,Math.ceil(win.mean))),sources,rows:[],joint:[],route:[],unavailable:!base};
   
   const training=list408(board,refPool.map(m=>rowMap.get(key(m))),rowMap,job);
-  const options={width:job.deep?20:12,rounds:1};
+  const options={width:job.deep?10:6,rounds:1};
   function test(selected,source=base){
     if(!selected.length)return {reason:'empty'};
     const required=selected.map(x=>x.full);
@@ -513,7 +513,7 @@ function bloc(job,D){
     return {val,missing};
   }
   const trials=new Map();
-  const controls=allRows.filter(x=>x.can&&!x.ready&&!x.ref.future).sort((x,y)=>sort(x.ref,y.ref)).slice(0,16);
+  const controls=allRows.filter(x=>x.can&&!x.ready&&!x.ref.future).sort((x,y)=>sort(x.ref,y.ref)).slice(0,10);
   for(const x of controls){
     const r=test([x]);trials.set(x.key,r);
     if(r.val){

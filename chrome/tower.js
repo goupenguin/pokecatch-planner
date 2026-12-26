@@ -110,14 +110,25 @@
     // Keep its actual sample count visible. Idle work still requires eleven.
     return manual?.samples<11&&valid418(manual,snap,week,pace,sig)?manual:null;
   }
-  function stateOf(engine, snap) {
+  function stateOf(engine, snap, prep583=null) {
     const state = engine.Game.freshState();
     state.trainer = {...snap.seed};
-    for(const id of snap.dexShiny||[])state.dex[id]={caught:1,shiny:true};
-    for(const m of snap.mons)if(m.s)state.dex[m.i]={caught:1,shiny:true};
-    state.autoSwitch = switching(snap);
-    state.mons = pool(snap).filter(mon => !engine.Game.DEX[mon.i]?.unique).map(mon => ({uid:mon.u, id:mon.i, level:mon.l, rank:mon.r,
-      shiny:!!mon.s, taste:mon.taste, ban:mon.towerBan || mon.b, reg:mon.towerRegion}));
+    if (prep583) {
+      state.dex = {...prep583.dex};
+      state.autoSwitch = prep583.autoSwitch;
+      const src = prep583.mons, out = new Array(src.length);
+      for (let i = 0; i < src.length; i++) {
+        const m = src[i];
+        out[i] = {uid:m.uid, id:m.id, level:m.level, rank:m.rank, shiny:m.shiny, taste:m.taste, ban:m.ban, reg:m.reg};
+      }
+      state.mons = out;
+    } else {
+      for(const id of snap.dexShiny||[])state.dex[id]={caught:1,shiny:true};
+      for(const m of snap.mons)if(m.s)state.dex[m.i]={caught:1,shiny:true};
+      state.autoSwitch = switching(snap);
+      state.mons = pool(snap).filter(mon => !engine.Game.DEX[mon.i]?.unique).map(mon => ({uid:mon.u, id:mon.i, level:mon.l, rank:mon.r,
+        shiny:!!mon.s, taste:mon.taste, ban:mon.towerBan || mon.b, reg:mon.towerRegion}));
+    }
     engine.Game.sandbox(state, () => {
       const adventure = engine.Adventure.ensure();
       adventure.chapter = snap.towerInput?.chapter ?? 0;
@@ -215,6 +226,21 @@
       available(CONFIG.TEAM_SIZE);
       return cachedTeamMons.slice();
     };
+    engine.Game.hasTeam583 = () => {
+      if (!engine.Game.S.adv?.tower) return origTeamMons().length > 0;
+      const run = Tower.run();
+      if (run && run === rosterRef && run.floor === rosterFloor && cachedTeamMons.length &&
+          !(forms.length && forms.some(([mon, id]) => mon.id !== id))) {
+        let ok = true;
+        for (let i = 0; i < cachedTeamMons.length; i++) {
+          const m = cachedTeamMons[i];
+          if (m.hp != null && !(m.hp > 0)) { ok = false; break; }
+        }
+        if (ok) return true;
+      }
+      available(CONFIG.TEAM_SIZE);
+      return cachedTeamMons.length > 0;
+    };
   }
   // One engine per tower trial. Reuse only stable move inputs in this run.
   // Damage, targeting, HP, effects and dice are always evaluated by the engine.
@@ -250,8 +276,20 @@
       return r;
     }
     const stats=game.statsOf,max=game.maxHp,cur=game.curHp,lvlOrig=game.lvl;
-    game.statsOf=m=>game.S.adv?.tower?(row(m).stats??=stats(m)):stats(m);
-    game.maxHp=m=>game.S.adv?.tower?(row(m).max??=max(m)):max(m);
+    game.statsOf=m=>{
+      const s=game.S;
+      if(!s.adv?.tower)return stats(m);
+      const r=m._cs574;
+      if(r&&r.s===s&&r.id===m.id&&r.level===m.level&&r.rank===m.rank&&r.statMult===m.statMult&&r.stats)return r.stats;
+      return row(m).stats??=stats(m);
+    };
+    game.maxHp=m=>{
+      const s=game.S;
+      if(!s.adv?.tower)return max(m);
+      const r=m._cs574;
+      if(r&&r.s===s&&r.id===m.id&&r.level===m.level&&r.rank===m.rank&&r.statMult===m.statMult&&r.hpMult===m.hpMult&&r.max!=null)return r.max;
+      return row(m).max??=max(m);
+    };
     game.curHp=m=>{
       const s=game.S;
       if(!s.adv?.tower)return cur(m);
@@ -268,26 +306,28 @@
   // Training and combined training can request an identical trial. A trace
   // must still emit every event. Include shiny bench members excluded by pool.
   const trials176=new Map(),openings176=new Map();
-  function run(snap,week,seed,observe,until=Infinity,session=null){
+  function run(snap,week,seed,observe,until=Infinity,session=null,preKey583=null,prep583=null,branch583=null){
     if(observe||!snap.lastTick||!Number.isSafeInteger(seed)||typeof structuredClone!=='function')
-      return trial176(snap,week,seed,observe,until,null,null,session);
+      return trial176(snap,week,seed,observe,until,null,null,session,prep583,branch583);
     if(Date.now()>=until)throw Error('timeout');
-    const key=JSON.stringify([snap.seed,week,seed,snap.lastTick,inputs(snap),snap.mons.filter(m=>m.s).map(m=>m.i)]);
-    if(trials176.has(key))return structuredClone(trials176.get(key));
+    const key=preKey583?(preKey583+'|'+seed):JSON.stringify([snap.seed,week,seed,snap.lastTick,inputs(snap),snap.mons.filter(m=>m.s).map(m=>m.i)]);
+    if(!branch583&&trials176.has(key))return structuredClone(trials176.get(key));
     // Re-run official selection after an upgrade. An unchanged starting
     // roster, dex, chapter, phase and seed gives the very same trial.
     let opening;
-    const result=trial176(snap,week,seed,observe,until,(run,clock,state)=>{
+    const result=trial176(snap,week,seed,observe,until,(preKey583||branch583)?null:(run,clock,state)=>{
       opening=JSON.stringify([snap.seed,week,seed,clock,switching(snap),switchAt(snap),snap.towerInput,state.dex,run.mons]);
       const hit=openings176.get(opening);
       return hit&&structuredClone(hit);
-    },null,session);
+    },null,session,prep583,branch583);
     if(opening&&!openings176.has(opening)){
       if(openings176.size>=12)openings176.delete(openings176.keys().next().value);
       openings176.set(opening,structuredClone(result));
     }
-    if(trials176.size>=16)trials176.delete(trials176.keys().next().value);
-    trials176.set(key,structuredClone(result));
+    if(!branch583?.ckpt){
+      if(trials176.size>=16)trials176.delete(trials176.keys().next().value);
+      trials176.set(key,structuredClone(result));
+    }
     return result;
   }
   let sharedTower575=null;
@@ -311,18 +351,19 @@
     const phaseKey=sharedTower575.engine.DAYTIME?.phase?.().key||'day';
     let cache574=sharedTower575.caches579.get(phaseKey);
     if(!cache574||cache574.unitNames.size>2048){
-      cache574={unitNames:new Map(),direct:[],moveMap:new Map(),matchup:new Map(),status:[],singleMv:[]};
+      cache574={unitNames:new Map(),direct:[],moveMap:new Map(),matchup:new Map(),matchupArr:[],status:[],singleMv:[]};
       sharedTower575.caches579.set(phaseKey,cache574);
     }
     return {engine:sharedTower575.engine,clock,cache574,reset:seed=>{sharedTower575.ctrl.stream=seed},stream:()=>sharedTower575.ctrl.stream};
   }
-  function trial176(snap, week, seed, observe, until=Infinity,lookup=null,live=null,session=null) {
+  function trial176(snap, week, seed, observe, until=Infinity,lookup=null,live=null,session=null,prep583=null,branch583=null) {
     const {engine,clock,cache574,reset,stream}=session||sessionC05(snap,week);
     reset(seed);
     const {Game, Tower, Adventure, DAYTIME} = engine;
-    const state = stateOf(engine, snap);
+    const state = stateOf(engine, snap, prep583);
     return Game.sandbox(state, () => {
       if(Tower.weekKey()!==week)throw Error('tower week');
+      const ckpt583 = !live && !observe ? branch583?.ckpt : null;
       if(live){
         const point=structuredClone(live);
         state.tower={run:point.run};
@@ -334,13 +375,25 @@
           Object.assign(state.adv,point.adv,{paused:false});
           Tower.resume();
         }
+      }else if(ckpt583){
+        const monsCopy = new Array(ckpt583.mons.length);
+        for (let i = 0; i < ckpt583.mons.length; i++) {
+          const m = ckpt583.mons[i];
+          monsCopy[i] = {...m, ...(m.forms ? {forms: m.forms.slice()} : {}), ...(m.ban ? {ban: m.ban.slice()} : {})};
+        }
+        const logCopy = ckpt583.log.map(x => ({f: x.f, ms: x.ms, ko: x.ko.slice(), hp: x.hp.map(p => p.slice()), dr: x.dr.map(p => p.slice())}));
+        state.tower = {run: {week, floor: ckpt583.floor, ms: ckpt583.ms, mons: monsCopy, log: logCopy, plated: 1}};
+        if (!Adventure.startTower(true)) throw Error('tower branch resume');
       }else if(!Adventure.startTower(true))throw new Error('tower start');
       const repeated=lookup?.(Tower.run(),clock,state);
       if(repeated)return repeated;
       state.pcpReady574=state.adv;
       state.pcpTower574=cache574;
-      const roster = Tower.run().mons.map(mon => mon.src);
-      const firstFloor=new Map(),losses=new Set(),seenUid=new Set();
+      state.pcpHeadless583=!observe;
+      const roster = ckpt583 ? ckpt583.roster.slice() : Tower.run().mons.map(mon => mon.src);
+      const firstFloor=ckpt583 ? new Map(ckpt583.firstFloor) : new Map();
+      const losses=ckpt583 ? new Set(ckpt583.losses) : new Set();
+      const seenUid=ckpt583 ? new Set(ckpt583.seenUid) : new Set();
       let floor=Tower.run().floor;
       const enter=uid=>{
         if(seenUid.has(uid))return;
@@ -348,39 +401,83 @@
         const src=Tower.runMon(uid)?.src;
         if(src!=null&&!firstFloor.has(src))firstFloor.set(src,floor);
       };
-      const team = Tower.team().map(uid => Tower.runMon(uid).src);
-      const ids = Tower.team().map(uid => Tower.runMon(uid).id);
-      const eligible = Tower.fit(), eligibleAlive=Tower.left(), phase = DAYTIME.phase().key, theme = Tower.themeOf(1);
-      let actions = 0, doubles = 0, bossDoubles = 0, endStream;
+      const team = ckpt583 ? ckpt583.team.slice() : Tower.team().map(uid => Tower.runMon(uid).src);
+      const ids = ckpt583 ? ckpt583.ids.slice() : Tower.team().map(uid => Tower.runMon(uid).id);
+      const eligible = ckpt583 ? ckpt583.eligible : Tower.fit();
+      const eligibleAlive = ckpt583 ? ckpt583.eligibleAlive : Tower.left();
+      const phase = ckpt583 ? ckpt583.phase : DAYTIME.phase().key;
+      const theme = ckpt583 ? ckpt583.theme : Tower.themeOf(1);
+      let actions = ckpt583 ? ckpt583.actions : 0;
+      let doubles = ckpt583 ? ckpt583.doubles : 0;
+      let bossDoubles = ckpt583 ? ckpt583.bossDoubles : 0;
+      let endStream;
       const threshold=switchAt(snap);
-      const milestones=[];
+      const milestones=ckpt583 ? ckpt583.milestones.map(x => ({...x})) : [];
+      const capture583 = !ckpt583 && !observe && Array.isArray(branch583?.capture) ? branch583.capture : null;
       if (observe) {
         const finish = Tower.finish;
         Tower.finish = () => {endStream = stream(); return finish();};
       }
       reset(seed);
+      const batchFn = !observe && Adventure.tickBatchHeadless583;
+      let nextCheck583 = 64;
       while (state.adv.tower) {
-        if(!(actions%64)&&Date.now()>=until)throw Error('timeout');
-        if (++actions > 100000) throw new Error('tower tick limit');
-        if(threshold!=null)state.autoSwitch=Tower.run().floor>=threshold;
-        const events = Adventure.tick();
-        if (observe) observe(events, engine, endStream ?? stream());
-        for (const event of events) {
-          if(event.type==='battleStart'){
+        if (actions >= nextCheck583) {
+          if (Date.now() >= until) throw Error('timeout');
+          nextCheck583 = actions + 64;
+        }
+        if (actions >= 100000) throw new Error('tower tick limit');
+        if (threshold != null) state.autoSwitch = Tower.run().floor >= threshold;
+        let events;
+        if (batchFn) {
+          const cap = Math.min(64, 100001 - actions);
+          const br = batchFn(cap, enter);
+          actions += br.steps;
+          if (actions > 100000) throw new Error('tower tick limit');
+          events = br.events;
+        } else {
+          if (++actions > 100000) throw new Error('tower tick limit');
+          events = Adventure.tick();
+          if (observe) observe(events, engine, endStream ?? stream());
+        }
+        for (let ei = 0; ei < events.length; ei++) {
+          const event = events[ei];
+          const et = event.type;
+          if (et === 'attack') {
+            if (event.side === 'ally') enter(event.uid);
+            continue;
+          }
+          if(et==='battleStart'){
             floor=event.node?.tower||floor;
             for(const uid of event.allies||[])enter(uid);
-          }
-          if((event.type==='send'||event.type==='attack')&&event.side==='ally')enter(event.uid);
-          if(event.type==='allyKo'){enter(event.uid);losses.add(event.uid)}
-          if(event.type==='towerFloor'&&event.floor%10===0){
-            const log=Tower.run()?.log?.at(-1);
+            if (event.slots === 2) {
+              doubles++;
+              if (event.node.boss) bossDoubles++;
+            }
+          }else if(et==='send'&&event.side==='ally'){
+            enter(event.uid);
+          }else if(et==='allyKo'){
+            enter(event.uid);losses.add(event.uid);
+          }else if(et==='towerFloor'&&event.floor%10===0){
+            const tr583=Tower.run();
+            const log=tr583?.log?.at(-1);
             if(log?.f===event.floor)milestones.push({floor:log.f,ko:log.ko?.length||0,injured:log.hp?.length||0});
-          }
-          if (event.type === 'battleStart' && event.slots === 2) {
-            doubles++;
-            if (event.node.boss) bossDoubles++;
-          }
-          if (event.type === 'towerEnd') return {floor:event.floor, seed, actions, doubles, bossDoubles,
+            if(capture583&&event.floor>=40&&event.floor%20===0&&tr583){
+              let topTotal583=0,topAlive583=0;
+              for(let mi=0;mi<tr583.mons.length;mi++){
+                const m=tr583.mons[mi];
+                if(m.level>=90){topTotal583++;if(m.hp==null||m.hp>0)topAlive583++}
+              }
+              capture583.push({
+                cleared:event.floor,floor:tr583.floor,ms:tr583.ms,topTotal583,topAlive583,
+                mons:tr583.mons.map(m=>({...m,...(m.forms?{forms:m.forms.slice()}:{}),...(m.ban?{ban:m.ban.slice()}:{})})),
+                log:tr583.log.map(x=>({f:x.f,ms:x.ms,ko:x.ko.slice(),hp:x.hp.map(p=>p.slice()),dr:x.dr.map(p=>p.slice())})),
+                actions,doubles,bossDoubles,roster,team,ids,eligible,eligibleAlive,phase,theme,
+                firstFloor:[...firstFloor],losses:[...losses],seenUid:[...seenUid],
+                milestones:milestones.map(x=>({...x}))
+              });
+            }
+          }else if (et === 'towerEnd') return {floor:event.floor, seed, actions, doubles, bossDoubles,
             ms:actions * engine.CONFIG.STEP_MS, gameMs:actions * (engine.CONFIG.ACTION_MS || 2800), roster, team, ids, eligible, eligibleAlive, bench:eligible-team.length,
             entered:[...firstFloor],knockedOut:losses.size,openingLimit:engine.CONFIG.TEAM_SIZE,
             phase, theme, maxDex:Tower.maxDex(),milestones};
@@ -394,15 +491,49 @@
   function simulate(snap, week, pace, samples, progress, deadline=Infinity) {
     const start = Date.now();
     if (!Number.isSafeInteger(samples) || samples < 1) throw new Error('invalid samples');
-    const key=week+'|'+(snap.lastTick||Date.now())+'|'+inputs(snap);
+    const inp583=inputs(snap);
+    const key=week+'|'+(snap.lastTick||Date.now())+'|'+inp583;
     if(key!==recentKey){recentKey=key;recent=[]}
-    let session;
+    const preKey583=snap.lastTick?JSON.stringify([snap.seed,week,snap.lastTick,inp583,snap.mons.filter(m=>m.s).map(m=>m.i)]):null;
+    let session, prep583, branchCkpt583 = null;
     const runs = [], clock=()=>root.performance?.now?.()??Date.now(), t0=clock();
     for(let index=0;index<samples;index++){
       // Only count complete runs. Leave room for the final simulation.
       if(index>0&&(clock()-t0)*(index+1)/index>18600)break;
       if(index&&Date.now()+(clock()-t0)/index>=deadline-450)break;
-      const result = recent[index] || run(snap, week, index+1,null,deadline-200,session||=sessionC05(snap,week));
+      if (!recent[index] && !session) {
+        session = sessionC05(snap, week);
+        const dex = {};
+        for (const id of snap.dexShiny || []) dex[id] = {caught: 1, shiny: true};
+        for (const m of snap.mons) if (m.s) dex[m.i] = {caught: 1, shiny: true};
+        const DEX = session.engine.Game.DEX;
+        prep583 = {
+          dex,
+          autoSwitch: switching(snap),
+          mons: pool(snap).filter(mon => !DEX[mon.i]?.unique).map(mon => ({uid:mon.u, id:mon.i, level:mon.l, rank:mon.r,
+            shiny:!!mon.s, taste:mon.taste, ban:mon.towerBan || mon.b, reg:mon.towerRegion}))
+        };
+      }
+      let result = recent[index];
+      if (!result) {
+        if (index === 0 && samples > 1) {
+          const capture = [];
+          result = run(snap, week, 1, null, deadline-200, session, null, prep583, {capture});
+          if (result.floor >= 65 && capture.length) {
+            const maxKo = Math.max(4, Math.floor((result.knockedOut || 0) * 0.25));
+            for (let ci = capture.length - 1; ci >= 0; ci--) {
+              const cp = capture[ci];
+              const endgameIntact = cp.topTotal583 >= 12 ? cp.topAlive583 >= Math.ceil(cp.topTotal583 * 0.70) : cp.losses.length <= maxKo;
+              if (cp.cleared <= result.floor - 30 && endgameIntact) {
+                branchCkpt583 = cp;
+                break;
+              }
+            }
+          }
+        } else {
+          result = run(snap, week, index+1, null, deadline-200, session, index>0?preKey583:null, prep583, branchCkpt583 ? {ckpt: branchCkpt583} : null);
+        }
+      }
       if(index<32)recent[index]=result;
       progress?.(index+1);
       runs.push(result);
