@@ -1455,8 +1455,8 @@ window.addEventListener('pcp-save-ready',()=>{publishSnapshot();publishPending=f
 // Only the separate taste dialog needs advice. Do not change the native candy layout.
 let careData,careLoading;
 function loadCare(){
-  return careLoading??=Promise.all(['live','taste','species','bloc','moves'].map(loadDataOnce))
-    .then(([live,taste,species,bloc,moves])=>careData={live,taste,species,bloc,moves}).catch(()=>{careLoading=null;throw Error('口味数据未加载')});
+  return careLoading??=Promise.all(['live','taste','species','bloc','moves','endgame565'].map(k=>loadDataOnce(k).catch(e=>k==='endgame565'?null:Promise.reject(e))))
+    .then(([live,taste,species,bloc,moves,endgame565])=>careData={live,taste,species,bloc,moves,endgame565}).catch(()=>{careLoading=null;throw Error('口味数据未加载')});
 }
 // Profile consumers read a completed snapshot. A save-ready handler must
 // never enqueue the next battle and invalidate its own input.
@@ -11411,8 +11411,10 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       const now=Date.now();
       s.loanSince530??=now;
       if(now-s.loanSince530>=3600){
-        clearTimeout(s.retry472);s.retry472=null;s.done=true;s.cancelled=true;
-        showFriend472({text:'好友列表未就绪 · 保留原队'});return true;
+        clearTimeout(s.retry472);s.retry472=null;s.done=true;
+        const msg565={matches:()=>validEntry411(s)&&manualBoss20(pk),text:'好友列表未就绪 · 保留原队'};
+        s.friend472=msg565;
+        showFriend472(msg565);return true;
       }
       if(!s.retry472){
         showFriend472({text:'正在等好友列表'});

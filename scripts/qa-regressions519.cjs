@@ -30,7 +30,7 @@ const groups=[
     'PASS planner 5499.jpg explain556, starf_expire, queuedWarn, nextCatchable & per-row shakes '+engine
   ]]),
   ['perf557.test.cjs',[
-    'PASS 1/4 combat557 poison-gas 55%',
+    'PASS 1/4 combat557 poison-gas 75%',
     'PASS 2/4 open557 34 arenas',
     'PASS 3/4 reuse557 native fast-calc',
     'PASS 4/4 recalc557 explicit full-recalc'

@@ -1,9 +1,9 @@
 {
   "version": "4.1.0",
   "summary": "0.6.332黑鲁加石室内夜间/交换3异色槽与721物种衰减/精英V重战不借宠、招式审计防噪、全界面文案大瘦身与390px手机排版优化",
-  "sha256": "bc30a9554ef90089bb41688c6d095a2c891cd2d82a3d7922163e9fc06a931fac",
-  "firefoxSha256": "e5ee2082a0cdb0845abef58c94b1bc22138786e92d57ec242d3a072424cf310e",
-  "userscriptSha256": "30edef4fef8ca8b50c88432bd01513ddacb283a1af1dfafb84230f582df84915",
+  "sha256": "4c2f621d7d1414b10e20ce3ce0bf8e72b76786d60e040c464f0217f2f260b52b",
+  "firefoxSha256": "c561282500747d80e17c49a3f04d14e9b6e3a1c12f94ee52d5b53625ed04876d",
+  "userscriptSha256": "baebd9885cb466296d15b036075078d407cd3f5766b559ec218115f2c32a2ef7",
   "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
   "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
   "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"

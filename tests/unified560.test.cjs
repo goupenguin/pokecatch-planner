@@ -71,7 +71,7 @@ const mon = (i, u, l = 100, r = 5, s = true) => ({ u: String(u), i, l, r, s: s ?
   assert.equal(PCP.syncedEventSlots560(['f:fr:old', 'a', 'b'], ['a', 'b'], ownSet), true);
   assert.equal(PCP.syncedEventSlots560(['a', 'b', 'c'], ['a', 'b'], ownSet), false, 'unpruned owned mon mismatch must still reject');
   assert.equal(PCP.syncedEventSlots560(['a', 'b'], ['b', 'a'], ownSet), false, 'reordered owned slots must still reject');
-  assert.equal(PCP.auditClient558('app.6c8ff59690.js', 'e2057e16bb', true).version, '0.6.331');
+  assert.equal(PCP.auditClient558('app.6c8ff59690.js', 'e2057e16bb', true).version, '0.6.332');
   assert.equal(PCP.auditClient558('app.c66a5bfb29.js', 'e2057e16bb', true).version, '0.6.332');
 
   const today = PCP.ugDate();
