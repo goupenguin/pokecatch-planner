@@ -5450,6 +5450,40 @@ onWin('message',e=>{if(!pcpFromPanel(e)||!e.data||typeof e.data!=='object')retur
     if(document.querySelector('#screen-casino.active'))panelCmd('collapse');
     return;
   }
+  if(e.data.pcp==='request-friends584'&&fr&&e.source===fr.contentWindow&&e.data.tk===PCP_TK){
+    (async()=>{
+      try{
+        let list=cloudLiveList566();
+        if(!list&&typeof refreshFriendBridge570==='function')list=await refreshFriendBridge570(false);
+        const cards=[];
+        if(Array.isArray(list)){
+          const bonusMap=[0,3,6,10,15];
+          let fi=0;
+          for(const f of list){
+            if(!f||f.status!=='accepted'||!Array.isArray(f.lend)||!f.lend.length)continue;
+            const from=String(f.uid||'');
+            let tier=Number.isInteger(f.tier570)&&f.tier570>=0&&f.tier570<=4?f.tier570:(typeof cloudFriendTier555==='function'&&from?cloudFriendTier555(from):0);
+            if(!Number.isInteger(tier)||tier<0||tier>4)tier=0;
+            const bonus=bonusMap[tier];
+            let oi=0;
+            for(const o of f.lend){
+              if(!o||!Number.isInteger(+o.id)||!Number.isInteger(+o.level))continue;
+              const s=+!!o.shiny;
+              const sb=s&&Number.isFinite(+o.sb)&&+o.sb>=0?Math.min(20,Math.floor(+o.sb)):10;
+              // Anonymized memory-only payload: zero friend UID/nickname, zero storage persistence.
+              cards.push({key:'live584-'+fi+'-'+oi,i:+o.id,l:+o.level,r:+o.rank||0,s,...(s?{sb}:{}),tier,bonus,source:'在线好友'});
+              oi++;
+            }
+            fi++;
+          }
+        }
+        fr.contentWindow?.postMessage({pcp:'friends584',tk:PCP_TK,ok:cards.length>0,cards},'*');
+      }catch(_){
+        fr.contentWindow?.postMessage({pcp:'friends584',tk:PCP_TK,ok:false,cards:[]},'*');
+      }
+    })();
+    return;
+  }
   // Navigate to the existing controls. Never start a reset from a navigation request.
   if(e.data.pcp==='show-autoreset'&&fr&&e.source===fr.contentWindow&&e.data.tk===PCP_TK){
     panelCmd('collapse');
