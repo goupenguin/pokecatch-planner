@@ -15,7 +15,8 @@ async function run(fx){
     createElement:()=>({setAttribute(){},style:{},set textContent(t){toasts.push(t)},remove(){}}),
     addEventListener:(kind,fn)=>{if(kind==='click')click=fn}};
   const env={Date:class extends Date{static now(){return now}},paused:false,dead:()=>false,document,tabOwner:{tick:()=>true},
-    onWin:(t,f)=>listeners[t]=f,saveSnapshot:{seed:{id:1,since:2}},wildFastTimer:0,rawSave:()=>raw,conflict103:()=>false,
+    onWin:(t,f)=>listeners[t]=f,onGlobal588:(t,k,fn,o)=>t?.addEventListener?.(k,fn,o),swallow588:()=>{},el588:id=>document.getElementById(id),qs588:s=>document.querySelector?.(s)||null,
+    saveSnapshot:{seed:{id:1,since:2}},wildFastTimer:0,rawSave:()=>raw,conflict103:()=>false,
     saving110:()=>false,nightStats:null,localStorage:{getItem:()=>marker},[fx?'browser':'chrome']:{runtime},
     setTimeout:(fn,ms)=>{if(ms<1500)timers.push(fn);return 1},clearTimeout(){}};
   vm.createContext(env);vm.runInContext(code,env);
