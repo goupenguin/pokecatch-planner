@@ -1,5 +1,5 @@
-exec(open(__import__('pathlib').Path(__file__).with_name('h.py'),encoding='utf-8').read())
-exec(open(__import__('pathlib').Path(__file__).with_name('lakefn.py'),encoding='utf-8').read())
+exec(open(r'<LOCAL_WORKSPACE>\pokecatch-handoff\v042\tmp0415\h.py',encoding='utf-8').read())
+exec(open(r'<LOCAL_WORKSPACE>\pokecatch-handoff\v042\tmp0415\lakefn.py',encoding='utf-8').read())
 
 async def main():
     async with async_playwright() as p:

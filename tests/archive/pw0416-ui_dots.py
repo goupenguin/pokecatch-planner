@@ -1,5 +1,5 @@
 
-exec(open(__import__('pathlib').Path(__file__).with_name('h.py'),encoding='utf-8').read())
+exec(open(r'<LOCAL_WORKSPACE>\pokecatch-handoff\v042\tmp0416\h.py',encoding='utf-8').read())
 RES=[]
 def chk(name, ok, info=''):
     RES.append((name,bool(ok))); print(('PASS ' if ok else 'FAIL ')+name, info)
