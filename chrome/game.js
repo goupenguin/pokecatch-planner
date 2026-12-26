@@ -10338,18 +10338,18 @@ function ugGain514(cmp,goal,planned=false,detail=false){
   const THEME=[['flooded',[NB.flooded,'Inondés','Flooded']],['volcanic',[NB.volcanic,'Volcaniques','Volcanic']],['crystal',[NB.crystal,'Cristaux','Crystal']],
     ['dark',[NB.dark,'Obscurs','Dark']],['ancient',[NB.ancient,'Anciens','Ancient']],['galleries',[NB.galleries,'Galeries','Galleries','Tunnels']]];
   const themeOf=t=>{t=String(t||'').trim();for(const [k,ns] of THEME)if(ns.some(n=>n&&t.includes(n)))return k;return null};
-  let PREF={mark:true,bossTip:true},SNAP=null,CACHE=null,SP=null;
+  let PREF={mark:true,bossTip:true},SNAP=null,CACHE=null,SP=null,IDLE_BOSS579=null,IDLE_BOSS_ONE579=null;
   let EVTP=null,EVTD=null,verified403={},HUDMIN=false,hudExplicit414=false;
   const load=async()=>{
     const light=/^(candy|bloc)$/.test(opening?.target)&&!!snapshot20();
     const o=await stGet(['pcpRem','pcpHudMin','pcpEvtPlan','pcpEvtDay','pcpChecked403_candy','pcpChecked403_bloc',
-      ...(light?[]:['pcpSnap','pcpCalcCache026'])]);
+      ...(light?[]:['pcpSnap','pcpCalcCache026','pcpBossCache579','pcpBossIdle575'])]);
     verified403={candy:o.pcpChecked403_candy,bloc:o.pcpChecked403_bloc};
     if(!hudExplicit414&&typeof o.pcpHudMin==='boolean'){HUDMIN=o.pcpHudMin;hudExplicit414=true}
     const r=o.pcpRem||{};
     PREF={mark:r.mark!==false,bossTip:r.bossTip!==false};
     SNAP=snapshot20()||undergroundSnap106(o.pcpSnap);
-    if(!light)CACHE=o.pcpCalcCache026||null;
+    if(!light){CACHE=o.pcpCalcCache026||null;IDLE_BOSS579=o.pcpBossCache579||null;IDLE_BOSS_ONE579=o.pcpBossIdle575||null}
     EVTP=o.pcpEvtPlan||null;EVTD=o.pcpEvtDay||null;
   };
   // 0.2.9.6：算好的缓存可能很大，只在选队框真的打开时才去取；平时有变化只记一笔「要重新取」
@@ -10360,7 +10360,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     return LOADING=load().then(()=>{sig='';LOADING=null;if(DIRTY&&lastOpen)return ensure()},()=>{LOADING=null;DIRTY=true})
   };
   try{window.__pcpOnCh((c,a)=>{
-    if(a!=='local'||!(c.pcpRaidRelease106||c.pcpUgGoal||c.pcpRem||c.pcpSnap||c.pcpCalcCache026||c.pcpEvtPlan||c.pcpEvtDay||c.pcpChecked403_candy||c.pcpChecked403_bloc))return;
+    if(a!=='local'||!(c.pcpRaidRelease106||c.pcpUgGoal||c.pcpRem||c.pcpSnap||c.pcpCalcCache026||c.pcpBossCache579||c.pcpBossIdle575||c.pcpEvtPlan||c.pcpEvtDay||c.pcpChecked403_candy||c.pcpChecked403_bloc))return;
     DIRTY=true;
     if(c.pcpRem?.newValue?.mark===false)visit447=null;
     if(c.pcpRem&&opening){
@@ -10887,7 +10887,13 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       }
       const live=new Set(((SNAP&&SNAP.mons)||[]).filter(m=>!m.link89&&(!m.w||m.w==='box'||m.w==='team'||f.k==='bloc'&&m.w==='candy')).map(m=>String(m.u)));if(r.team.some(u=>!live.has(String(u))))return null;return {team:r.team,key315:l.key,at315:e.at,quick:!!(r.pending314||r.failed314),pending314:r.pending314,failed314:r.failed314,trials314:r.trials314,floor:r.avg,floors:r.floors,cal:r.cal||1,lo:r.lo,hi:r.hi,step:r.step,got:r.got,tastes:r.tastes||null,evt:f.k,full:r.full,time:r.time||null,rewards:r.rewards||null}}
     if(f.k==='boss'){
-      const suffix=f.bid+'|6'+(f.elite?'|e':''),e=byTag('boss|'+suffix);
+      const suffix=f.bid+'|6'+(f.elite?'|e':''),tag='boss|'+suffix;
+      let e=byTag(tag);
+      if((!e||e.stale)&&typeof PCPIdle416!=='undefined'&&typeof PCPIdle416.matchBossCache579==='function'){
+        const ver579=B?.runtime?.getManifest?.()?.version||'';
+        const idleHit=PCPIdle416.matchBossCache579(IDLE_BOSS579,IDLE_BOSS_ONE579,tag,SNAP,ver579,f.mode575||null);
+        if(idleHit)e={res:idleHit.res,at:idleHit.at,tag,stale:false};
+      }
 
       const live=new Set(SNAP.mons.filter(m=>!m.w||m.w==='box').map(m=>String(m.u)));
       const ready=x=>x?.team?.length===6&&new Set(x.team.map(String)).size===6&&x.team.every(u=>live.has(String(u)));
@@ -18503,6 +18509,14 @@ const now=Date.now();
       run:(item,signal,valid)=>PCPIdle416.prepareBoss575(item,{store,makeWorker,url,signal,valid,
         accept:entry=>{try{if(entry?.tag&&entry?.res)PLAN[entry.tag]={tag:entry.tag,res:entry.res,at:entry.at||Date.now()}}catch(_){}}})
     });
+    if(typeof PCPIdle416.bossTargets579==='function'&&typeof PCPIdle416.prepareBoss575==='function'&&typeof PCC!=='undefined'){
+      for(const rankIdx of [1,2])jobs.push({
+        kind:'boss-'+(rankIdx+1),
+        prepare:({snap})=>PCPIdle416.bossTargets579(snap,B.runtime.getManifest().version,3)[rankIdx]||null,
+        run:(item,signal,valid)=>PCPIdle416.prepareBoss575(item,{store,makeWorker,url,signal,valid,mirrorPrimary:false,
+          accept:entry=>{try{if(entry?.tag&&entry?.res)PLAN[entry.tag]={tag:entry.tag,res:entry.res,at:entry.at||Date.now()}}catch(_){}}})
+      });
+    }
     if(globalThis.PCT?.report418)jobs.push({
       kind:'tower',prepare:({snap})=>{
         if(typeof PCInvestView.request('tower',snap)==='string')return;

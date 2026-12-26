@@ -336,8 +336,10 @@ function ugJointPlan(snap,SH,zones,runsLeft,usedToday,roster=PCP.ugRoster(snap))
   const used=new Set((usedToday||[]).map(String));
   const Z=zones.filter(b=>D.ug.biomes[b]);const nRuns=Math.max(0,Math.min(runsLeft,roster.runs,Z.length));
   if(!Z.length||!nRuns)return {plan:[],total:0,greedyTotal:0,zones:Z,runs:nRuns};
-  const memo=new Map(),fastDep=Cc.ugDepthFast||Cc.ugDepth;const dep=(b,t)=>{const k=b+'|'+JSON.stringify(t.map(m=>m.u));let v=memo.get(k);if(v===undefined){v=fastDep(b,t,SH,1,60,5);memo.set(k,v)}return v};
-  const qmemo=new Map();const qd=(b,t)=>{const k=b+'|'+JSON.stringify(t.map(m=>m.u));let v=qmemo.get(k);if(v===undefined){v=fastDep(b,t,SH,1,20,5);qmemo.set(k,v)}return v};
+  const memo=new Map(),fastDep=Cc.ugDepthFast||Cc.ugDepth;
+  const tKey579=(b,t)=>t.length===3?b+'|'+t[0].u+'|'+t[1].u+'|'+t[2].u:b+'|'+JSON.stringify(t.map(m=>m.u));
+  const dep=(b,t)=>{const k=tKey579(b,t);let v=memo.get(k);if(v===undefined){v=fastDep(b,t,SH,1,60,5);memo.set(k,v)}return v};
+  const qmemo=new Map();const qd=(b,t)=>{const k=tKey579(b,t);let v=qmemo.get(k);if(v===undefined){v=fastDep(b,t,SH,1,20,5);qmemo.set(k,v)}return v};
   const pools={};for(const b of Z)pools[b]=Cc.ugPool(b,roster.pool(b).filter(mon=>!used.has(String(mon.u))),SH,24);
   const climb=(b,pool,start)=>{let team=start.slice();while(team.length<3){const p=pool.find(x=>!team.some(t=>t.u===x.u)&&Cc.canAdd(team,x,R));if(!p)return null;team.push(p)}
     let bv=qd(b,team),imp=true,g=0;while(imp&&g++<4&&!late()){imp=false;for(let s=0;s<3;s++)for(const p of pool.slice(0,16)){if(team.some(t=>t.u===p.u))continue;const t=team.slice();t[s]=p;if(!Cc.teamLegal(t,R))continue;const v=qd(b,t);if(v>bv+1e-9){team=t;bv=v;imp=true}}}
@@ -690,14 +692,18 @@ function dispatchDay(snap,roster,shiny,fixed=false){
   function score(row,team,count=12,start=row.start||1,seed=5){
     let floor=0,value=0;
     const tk=teamKey570(team);
-    for(const [biome,weight] of Object.entries(row.odds)){
+    const entries=row._odds579||(row._odds579=Object.entries(row.odds));
+    for(let ei=0;ei<entries.length;ei++){
+      const biome=entries[ei][0],weight=entries[ei][1];
       const key=biome+'|'+count+'|'+start+'|'+seed+'|'+tk;
-      if(!memo.has(key)){
+      let result=memo.get(key);
+      if(!result){
         const samples=[],depth=fastDep(biome,team,shiny,start,count,seed,samples);
         const sum=loot(samples,start);
-        memo.set(key,{floor:depth||0,value:samples.length?robust(samples,start,sum)/samples.length:0});
+        result={floor:depth||0,value:samples.length?robust(samples,start,sum)/samples.length:0};
+        memo.set(key,result);
       }
-      const result=memo.get(key);floor+=weight*result.floor;value+=weight*result.value;
+      floor+=weight*result.floor;value+=weight*result.value;
     }
     return {floor,value,start};
   }
