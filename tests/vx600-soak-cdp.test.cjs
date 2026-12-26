@@ -109,8 +109,9 @@ async function roots(cdp,owned) {
 }
 
 async function measure(page,cdp,name,cycle) {
-  // Sweep detached Blink subtrees after the V8 collection drops wrappers.
+  // Sweep detached Blink/Oilpan subtrees after the V8 collection drops wrappers.
   await cdp.send('HeapProfiler.collectGarbage');
+  await new Promise(r=>setTimeout(r,20));
   await cdp.send('HeapProfiler.collectGarbage');
   const {metrics} = await cdp.send('Performance.getMetrics');
   const row = {};

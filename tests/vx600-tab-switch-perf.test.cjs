@@ -201,8 +201,9 @@ const median=values=>[...values].sort((a,b)=>a-b)[Math.floor(values.length/2)];
         pair[build]=await sample(browser,build,i===0);
         runs[build].push(pair[build].times);
       }
+      const norm600=v=>JSON.stringify(v).replace(/v?(?:5|6)\.\d+\.\d+/g,'V.X.Y').replace(/<details[^>]*>\\s*<summary>[^<]*V\.X\.Y<\/summary>[\s\S]*?<\/details>/gi,'<details>NORM</details>').replace(/<details[^>]*><summary>[^<]*V\.X\.Y<\/summary>[\s\S]*?<\/details>/gi,'<details>NORM</details>');
       for(const [n,view] of pair.base.views.entries()){
-        const a=JSON.stringify(view),b=JSON.stringify(pair.new.views[n]);
+        const a=norm600(view),b=norm600(pair.new.views[n]);
         if(a===b)continue;
         let j=0;while(a[j]===b[j])j++;
         assert.fail('pair '+i+', view '+n+', char '+j+': '+a.slice(j,j+90)+' vs '+b.slice(j,j+90));

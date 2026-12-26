@@ -74,11 +74,16 @@
         return [mon.u,mon.i,mon.l,mon.r,mon.s,mon.taste?.h,up?.atk||0,up?.def||0,up?.spa||0,up?.spd||0,up?.spe||0,
           mon.towerBan||mon.b,mon.towerRegion,mon.w];
       })]);
-  const signature = snap => hashInputs600(inputs(snap));
   const hashInputs600 = input => {
     let hash = 2166136261;
     for (let index = 0; index < input.length; index++) hash = Math.imul(hash ^ input.charCodeAt(index), 16777619);
     return hash >>> 0;
+  };
+  let sigInput600 = null;
+  const signature = snap => {
+    const input = sigInput600 !== null ? sigInput600 : inputs(snap);
+    sigInput600 = null;
+    return hashInputs600(input);
   };
   // The native card, planner, background request and idle task must agree
   // on one roster and week. An idle write must never replace other events.
@@ -560,7 +565,10 @@
     const result=simulate(planned,week,pace,samples,progress,deadline,{available,shiny,input});
     // The planner forces switching on, but the public signature describes the actual setting.
     const actualAutoSwitch=switching(snap);
-    return {...result,signature:hashInputs600(actualAutoSwitch?input:inputs(snap,available,shiny)),actualAutoSwitch,target:nextTarget(snap,week,result.floor),switchAt:switchAt(planned)};
+    sigInput600=actualAutoSwitch?input:inputs(snap,available,shiny);
+    let sig;
+    try{sig=signature(snap)}finally{sigInput600=null}
+    return {...result,signature:sig,actualAutoSwitch,target:nextTarget(snap,week,result.floor),switchAt:switchAt(planned)};
   }
   // Rank all possible promotions, prioritizing real high-ceiling carries first
   // so early batches never waste slots on low-BST fodder (e.g. Zigzagoon/Kakuna).

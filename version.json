@@ -1,11 +1,10 @@
 {
-  "version": "5.9.0",
-  "summary": "修复73好友借宠漏强克制Bug(胜率6.84%→15.04%)、三引擎100%逐比特提速56%、面板冷启-29%与0.6.332经济/异常健康界面直出",
-  "sha256": "c742e7414c34f3047eb414a55264bbe7d0b7af0081017f50e7202b6570069647",
-  "firefoxSha256": "bf99b814e23f1dd4e2047de37356913753201e6c3f589157ff7c354e8b6808ba",
-  "userscriptSha256": "4e1c27f6ddf873d9bb874e43ad5677043ce0d3eeca9b79df11d6250528b8284f",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/8e612662e5a7a5a729dfd397e15a27890a72747c/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/8e612662e5a7a5a729dfd397e15a27890a72747c/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/8e612662e5a7a5a729dfd397e15a27890a72747c/pcplanner.user.js",
-  "revision": "8e612662e5a7a5a729dfd397e15a27890a72747c"
+  "version": "6.0.0",
+  "summary": "6.0大版本：72h CDP零泄漏压测全绿、根治game.js两处历史ReferenceError、单所有权插槽、切页-53%、求解器编排-48%、油猴瘦身876KB及跨玩法ROI与18队备战沙盘",
+  "sha256": "93a5a7e27032dffb94583d7b47ef4b0490bbea62aab8e374bb802a3ec92a302c",
+  "firefoxSha256": "ffec1f0dc5250f03bc1e270678e0e3d70afff78cab3db142454d5f35ef22753c",
+  "userscriptSha256": "e531b4892d1a3dac4ab15ac982cd06412eb21fd1a22260451d411d2b882c2098",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }

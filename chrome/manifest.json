@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "5.9.0",
-  "description": "修复73好友借宠漏强克制Bug(胜率6.84%→15.04%)、三引擎100%逐比特提速56%、面板冷启-29%与0.6.332经济/异常健康界面直出",
+  "version": "6.0.0",
+  "description": "6.0大版本：72h CDP零泄漏压测全绿、根治game.js两处历史ReferenceError、单所有权插槽、切页-53%、求解器编排-48%、油猴瘦身876KB及跨玩法ROI与18队备战沙盘",
   "permissions": [
     "alarms",
     "storage",
