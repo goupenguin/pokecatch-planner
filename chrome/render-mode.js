@@ -211,7 +211,11 @@ globalThis.PCP.renderMode519=function({dead,onVis,syncWatch,state}){
     html[data-pcp-lite] #ug-root .ug:not([data-tab=exp]) .ug-pg-exp{content-visibility:hidden}
     html[data-pcp-lite] body::before,
     html[data-pcp-lite] .screen:not(.active){animation:none!important;transition:none!important}
-    html[data-pcp-lite] :is(.season-fx,canvas.weather-fx,canvas.shiny-glint,canvas.cs-rays,canvas.cs-fx,.ev-fx,.ot-bn-fx,.ng-fx){display:none!important;visibility:hidden!important}
+    html[data-pcp-lite] :is(.season-fx,canvas.weather-fx,canvas.shiny-glint,canvas.cs-rays,canvas.cs-fx,canvas.cs-bulbs,.ev-fx,.ot-bn-fx,.ng-fx){display:none!important;visibility:hidden!important}
+    html[data-pcp-lite] .cs-mrow .cs-wallet{contain:layout style paint}
+    html[data-pcp-lite] :is(.cs-lcd.pop b,.cs-wallet.pop b,.cs-pgauge.pop b){animation:none!important}
+    html[data-pcp-lite] .ug-scene,html[data-pcp-lite] #screen-casino .cs-machine{contain:layout style}
+    html[data-pcp-lite] #team-rail .sprbox img{animation:none!important}
     html[data-pcp-lite] .cs-wallet b{font-variant-numeric:tabular-nums}
     html[data-pcp-lite] :is(.modal-root,.evt-pick-back,.arena-hud,.arena .adv-controls,.sb-pill,.fx-skip,#screen-adventure .newsbar,.weather-strike,.weather-fx,[data-pcp=minbar]){backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
     html[data-pcp-lite] :is(#screen-trade,#screen-team,#screen-pension,#evt-pick,#screen-raid,#screen-adventure,#screen-casino,#screen-underground,#screen-map,#screen-dex,#screen-market,#screen-friends,#screen-tower,#modal-root) :is(.sprbox img,.tglow,.shiny-ico,.shiny-glint,.pc-cell img,.art,.sprite,.tuft,.cb-aura,.ev-card,.ev-mon img,.ev-pin,.ev-pin-mon img,.pen-walker img,.pen-walker .shadow,.pen-egg .egg-ic>img,.wrap>img,.tl-node.spot,.lk-sky,.oc-trophy,.oc-tr-mon img,.oc-pn img,.wb-arc,.wb-arc .glo,.wb-mon img,.wb-tr img,.wb-big,.wb-mini img,.bb-boss,.ug-lava,.ug-scene .wrap,.ug-fire i,.ug-flame,.ug-vgeo img,.gd-mons img,.cs-logo span,.cs-lamp,.tb-online .dot,.statbars .bar>i.rk,.new,.pc-evo){

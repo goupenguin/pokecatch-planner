@@ -135,6 +135,14 @@ const groups=[
     'PASS '+engine+' isolated-world active loan replacement + Giant Chasm level-up/catch resilience:',
     'PASS '+engine+' owned-only underground preparePicker survives rapid 180ms Giant Chasm saves + scrolled VGrid',
     'PASS '+engine+' French UI multi-bay batch survives pre-tap Giant Chasm catch & isolated world'
+  ]]),
+  ['trade566.test.cjs',['PASS 1/4 ','PASS 2/4 ','PASS 3/4 ','PASS 4/4 ']],
+  ['towercf566.official.cjs',['PASS 1/3 ','PASS 2/3 ','PASS 3/3 ']],
+  ...['chromium','firefox'].map(engine=>['ui566.ui.cjs '+engine,[
+    'PASS ui566 '+engine+' 320x844 ',
+    'PASS ui566 '+engine+' 390x844 ',
+    'PASS ui566 '+engine+' 820x1180 ',
+    'PASS ui566 '+engine+' 1280x800 '
   ]])
 ];
 const tasks=groups.map(([name])=>'tests/'+name);

@@ -15,15 +15,15 @@ function display425(el,key,value){
 function casinoStyle438(el){
   const style=document.createElement('style');
   style.textContent=`
-#screen-casino[data-tab=shop] .sh-prize:has([data-cash438]){padding:7px 9px}
-#screen-casino[data-tab=shop] .sh-top:has(>[data-cash438]){display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:1px 8px}
-#screen-casino[data-tab=shop] .sh-top:has(>[data-cash438]) .sh-ic{grid-area:1/1/3}
-#screen-casino[data-tab=shop] .sh-top:has(>[data-cash438]) .sh-name h4{white-space:normal;overflow-wrap:anywhere;font-size:16px;line-height:1.18}
-#screen-casino[data-tab=shop] .sh-top:has(>[data-cash438]) button{grid-area:1/3;margin:0}
+#screen-casino[data-tab=shop] .sh-prize[data-has-cash438]{padding:7px 9px}
+#screen-casino[data-tab=shop] .sh-top[data-has-cash438]{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:1px 8px}
+#screen-casino[data-tab=shop] .sh-top[data-has-cash438] .sh-ic{grid-area:1/1/3}
+#screen-casino[data-tab=shop] .sh-top[data-has-cash438] .sh-name h4{white-space:normal;overflow-wrap:anywhere;font-size:16px;line-height:1.18}
+#screen-casino[data-tab=shop] .sh-top[data-has-cash438] button{grid-area:1/3;margin:0}
 #screen-casino[data-tab=shop] [data-cash438]{grid-area:2/2/3/4;min-width:0;white-space:normal;overflow-wrap:anywhere;font:500 12px/1.35 system-ui}
 @media(max-width:620px){
 #screen-casino[data-tab=shop] .cs-shop{padding:10px}
-#screen-casino[data-tab=shop] .sh-top:has(>[data-cash438]) button{padding-inline:7px;gap:4px}
+#screen-casino[data-tab=shop] .sh-top[data-has-cash438] button{padding-inline:7px;gap:4px}
 
 #screen-casino:is([data-tab=push],[data-tab=shop]) .cs-frame>.map-head{padding:6px 10px;gap:6px}
 #screen-casino:is([data-tab=push],[data-tab=shop]) .map-head>img{width:22px;height:22px;margin:0}
@@ -50,7 +50,7 @@ function casinoStyle438(el){
 [data-push425] [data-line474] select{min-width:0}
 @media(min-width:621px) and (max-height:900px){
  [data-game425=push]{display:grid;grid-template-columns:minmax(300px,1.08fr) minmax(248px,1fr);align-items:center;gap:10px}
- [data-game425=push]:has([data-pcp-cs-toggle][aria-expanded=true]){display:block}
+ [data-game425=push][data-expanded425]{display:block}
  [data-game425=push] [data-sky426]{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 }
 [data-game425=push] [data-mega474]{display:grid;grid-template-columns:max-content minmax(26px,1fr) max-content;align-items:center;gap:6px;color:#d8dffd;font:600 12px/20px system-ui;font-variant-numeric:tabular-nums}
@@ -68,7 +68,7 @@ function casinoStyle438(el){
 [data-game425=push] [data-line474]{display:flex;width:100%;align-items:center;gap:7px;min-width:0}
 [data-game425=push] [data-line474] select{flex:0 0 98px!important;width:clamp(90px,24vw,122px);color:#80efce!important;font:700 12px/1.25 system-ui!important;background:#102d37!important;border:1px solid #397975!important;border-radius:7px;min-height:29px!important;padding:2px 4px!important}
 [data-game425=push] [data-line474] select:disabled{display:none}
-[data-game425=push] [data-push425]:has([data-line474]){
+[data-game425=push] [data-push425][data-has-line474]{
   container:push510 / inline-size;display:grid!important;width:100%;
   grid-template-columns:minmax(86px,1fr) minmax(86px,1fr) auto
 }
@@ -85,7 +85,7 @@ function casinoStyle438(el){
   [data-budget474]:not([hidden])~[data-line474] button{grid-area:2/3}
   [data-game425=push] [data-budget474]:not([hidden])~[data-line474] [data-note425]{grid-area:3/1/4/-1;text-align:center}
 }
-[data-game425=push] [data-push425]:has([data-stop425]:not([style*="display: none"])) [data-note425]{text-align:left}
+[data-game425=push] [data-push425][data-running425] [data-note425]{text-align:left}
 [data-game425=push] [data-mega474]{cursor:pointer}
 [data-game425=push] [data-sky426]{padding-top:1px}
 [data-game425=push] [data-awards426]>div:nth-child(2){color:#78e8c3}
@@ -121,6 +121,7 @@ function pushShop438(screen){
   let stamp=[],cash=null;
   function clear(){
     for(const e of shop.querySelectorAll('[data-cash438],[data-net438]'))e.remove();
+    for(const e of shop.querySelectorAll('[data-has-cash438]'))e.removeAttribute('data-has-cash438');
   }
   return {valid:()=>shop.isConnected&&screen.contains(shop),destroy(){clear();style.remove()},update(recorded,session){
     const balance=number(screen.querySelector('#cs-sum b')?.textContent);
@@ -145,11 +146,13 @@ function pushShop438(screen){
       const cost=number(button?.dataset.price);
       if(!quotes.has(cost))quotes.set(cost,cash.quote(cost));
       const text=quotes.get(cost);
-      if(!name||!text||cell.classList.contains('cs-locked')){hint?.remove();continue}
+      if(!name||!text||cell.classList.contains('cs-locked')){hint?.remove();cell.removeAttribute('data-has-cash438');name?.parentElement?.removeAttribute('data-has-cash438');continue}
       if(!hint){
         hint=document.createElement('small');hint.dataset.pcp='exchange';hint.dataset.cash438='';
         name.parentElement.append(hint);
       }
+      cell.setAttribute('data-has-cash438','');
+      name.parentElement.setAttribute('data-has-cash438','');
       if(hint.textContent!==text){
         hint.textContent=text;
         hint.style.color=cost>balance?'color-mix(in srgb,var(--text,#fff) 45%,#ffab23)':'color-mix(in srgb,var(--text,#fff) 45%,#19c18f)';
@@ -456,6 +459,7 @@ function forecast426(container,memory){
     if(toggle.getAttribute('aria-expanded')!==String(open)){
       toggle.setAttribute('aria-expanded',String(open));
       tracker.setAttribute('aria-expanded',String(open));
+      container.closest?.('[data-game425=push]')?.toggleAttribute('data-expanded425',open);
     }
     set(toggle,open?'收起':'策略');
     if(!open)return;
@@ -705,6 +709,7 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
     select.options[2].textContent='中间三点';
     note.before(mode);mode.append(select,note);label?.remove();
     if(forecast.toggle)mode.append(forecast.toggle);
+    el.dataset.hasLine474='';
   }
   casinoStyle438(el);
   let run=null,settled=null,timer=null,frame436=0,message='',amount=total(),quit=false,own=false,blocked=false;
@@ -744,6 +749,7 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
     if(forecast?.aim)display425(forecast.aim,'disabled',!!r);
     display425(budgets,'hidden',!!r);
     display425(stop.style,'display',r?'':'none');
+    el.toggleAttribute('data-running425',!!r);
     if(!r&&shownCap!==amount){
       shownCap=amount;
       for(const b of choices){

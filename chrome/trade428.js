@@ -126,7 +126,7 @@ function tradeDialog428({Observer,idOf,shiny,load,snapshot,request,active}){
     const price=id=>m.special?.[id]||m.score[base(id)];
     const sPrice=id=>m?.shinyScore?.[base(id)]??shinyScore563(base(id),now);
     const tier=Math.min(2,data.market72.tiers[base(give)]),available=caps.left[tier];
-    const concurrentFull=isShiny&&caps.concurrentLeft===0;
+    const concurrentFull=caps.concurrentLeft===0;
     const result=new Set();
     if(give&&want&&band>0){
       for(const [l,bright,iv] of stock.get(give)||[]){
@@ -142,7 +142,7 @@ function tradeDialog428({Observer,idOf,shiny,load,snapshot,request,active}){
     }
     const exhausted=isShiny&&available===0;
     const text=exhausted?(short?'名额已满':'本档今日异色名额已满'):
-      concurrentFull?(short?'已满 3 单':'同时在途异色单已满 3 笔'):
+      concurrentFull?(short?'已满 3 单':(isShiny?'同时在途异色单已满 3 笔':'同时在途挂单已满 3 笔')):
       target.classList.contains('any')&&band>0?(short?'目标随机':'目标随机 · 发布后显示接单时间'):
       label(band,isShiny,[...result],weather,short);
     const host=short?node:demand.closest('.ot-facts');

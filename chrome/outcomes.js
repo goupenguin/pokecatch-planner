@@ -128,15 +128,22 @@ function describe(r){
 }
 function wild(r){
   const d=r.report||{},name='#'+r.id+' · 序号 '+r.at;
-  if(d.actualId&&+d.actualId!==r.id)return item('wild',r.when,name,'实际遇到 #'+d.actualId+'，跳过投球比较');
+  const routeNote=Number.isInteger(d.encounterCh)&&Number.isInteger(d.target)&&d.encounterCh!==d.target?'（切图不符：章 #'+d.encounterCh+' ≠ #'+d.target+'）':
+    d.encounterNodeName&&d.targetRoute&&d.encounterNodeName!==d.targetRoute?'（路段不符：'+d.encounterNodeName+' ≠ '+d.targetRoute+'）':'';
+  const condNote=[d.phase&&({day:'昼',night:'夜',morning:'晨'})[d.phase],Array.isArray(d.buffs)&&d.buffs.length?'果:'+d.buffs.join('+'):''].filter(Boolean).join(' · ');
+  if(d.actualId&&+d.actualId!==r.id){
+    const sameSpot=!routeNote&&Number.isInteger(d.encounterCh)&&Number.isInteger(d.target)&&d.encounterCh===d.target;
+    return item('wild',r.when,name,'实际遇到 #'+d.actualId+(routeNote||'，跳过投球比较')+(condNote?' · '+condNote:''),sameSpot&&r.status!=='missed'?false:null);
+  }
   if(r.status==='converted')return item('wild',r.when,name,'重复转糖，未核实投球');
   if(r.status==='disabled'||d.off)return item('wild',r.when,name,'目击时捕捉已关闭');
-  if(r.status==='missed')return item('wild',r.when,name,'未赶上目标，不计投球偏差');
+  if(r.status==='missed')return item('wild',r.when,name,'未赶上目标，不计投球偏差'+routeNote);
   const outcome=({caught:'入箱',landed:'捕获',escaped:'挣脱'})[r.status];
   const canCompare=!!d.sighted&&d.actualId===r.id&&Number.isInteger(d.shakes)&&d.shakes>=0&&d.shakes<=4;
   if(!outcome||!canCompare)return item('wild',r.when,name,outcome?'已'+outcome+'，缺目击时预判':'缺少明确投球结果');
   const predicted=d.shakes===4;
-  return item('wild',r.when,name,'目击时预计'+(predicted?'捕获':'挣脱')+'，实际'+outcome,predicted===(r.status!=='escaped'));
+  const oddsTxt=Number.isFinite(d.odds)?'（单球 '+(Math.round(d.odds*1000)/10)+'%）':'';
+  return item('wild',r.when,name,'目击时预计'+(predicted?'捕获':'挣脱')+oddsTxt+'，实际'+outcome+(condNote?' · '+condNote:''),predicted===(r.status!=='escaped'));
 }
 function underground(r){
   const name=(r.from||1)+' 层出发'+(r.loanBonus520!=null?' · 好友 +'+r.loanBonus520+'%':'');

@@ -1,6 +1,6 @@
 (function (root) {
   'use strict';
-  const build = 'c06-tower510';
+  const build = 'c06-tower566';
   if (!root.createTowerEngine && typeof module !== 'undefined' && module.exports) require('./tower-engine.js');
 
   // Version 0.6.252: inherited moves for alternate forms and fairy Arceus.
@@ -42,7 +42,7 @@
   }
   // The offline compiler uses the same corrected inheritance and form rules.
   if(typeof module==='object'&&module.exports)Object.assign(module.exports,{
-    combatEngine432:()=>engine252(Math,Date),setForms432,formLearn252
+    combatEngine432:(math=Math,date=Date)=>engine252(math,date),setForms432,formLearn252
   });
   let catalog,catalog184;
   const tower = () => (catalog ||= engine252(Math, Date).Tower);

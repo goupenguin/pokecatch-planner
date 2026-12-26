@@ -15,11 +15,29 @@ const soft='color:#b5c6da;font-size:12px;line-height:1.42';
 let subView='todo'; // todo | all | missing | teams
 let teamKind='candy'; // candy | bloc | ug
 
+function ensureStyle566(){
+  if(typeof document==='undefined'||document.getElementById('pcp-eg565-style'))return;
+  const s=document.createElement('style');
+  s.id='pcp-eg565-style';
+  s.textContent=`
+    [data-endgame565]{font-variant-numeric:tabular-nums;color:var(--text,#eef5ff)}
+    [data-endgame565] .eg565-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:9px}
+    [data-endgame565] .eg565-tabs>button{min-height:44px!important;padding:6px 10px!important;font-size:13px!important;border-radius:10px!important;transition:background .15s,border-color .15s}
+    [data-endgame565] .eg565-team-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(94px,1fr));gap:6px;margin-top:7px}
+    [data-endgame565] .eg565-badge{display:inline-block;padding:1px 7px;border-radius:999px;font-size:12px;font-weight:700;background:#102534;border:1px solid #2b4a62}
+    @media (max-width:480px){
+      [data-endgame565] .eg565-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+      [data-endgame565] .eg565-tabs>button{width:100%;min-height:48px!important;text-align:center;padding:7px 6px!important}
+      [data-endgame565] .eg565-team-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+    }
+  `;
+  (document.head||document.documentElement).append(s);
+}
 function el(parent,text='',css='',tag='div'){
   const n=document.createElement(tag);n.style.cssText=css;n.textContent=text;parent.append(n);return n;
 }
 function btn(parent,text,active,onClick){
-  const b=el(parent,text,space+'font:inherit;font-size:12px;font-weight:650;padding:6px 9px;min-height:33px;border-radius:9px;cursor:pointer;border:1px solid '+(active?'#61d9b4':'#3e5673')+';background:'+(active?'#154c49':'#17293f')+';color:'+(active?'#e8fff8':'#c5d7ec'),'button');
+  const b=el(parent,text,space+'font:inherit;font-size:12.5px;font-weight:650;padding:6px 10px;min-height:40px;border-radius:10px;cursor:pointer;border:1px solid '+(active?'var(--mint,#61d9b4)':'var(--border-2,#3e5673)')+';background:'+(active?'#154c49':'var(--surface-2,#17293f)')+';color:'+(active?'#e8fff8':'#c5d7ec'),'button');
   b.type='button';b.setAttribute('aria-pressed',String(!!active));b.onclick=onClick;return b;
 }
 function bestOwnedMap(snap){
@@ -116,6 +134,7 @@ function chip(parent,i,s,nm,size=38){
 }
 function render(box,snap,D,api={}){
   if(!box)return;
+  ensureStyle566();
   box._snap=snap;
   const nm=api.name||(id=>D?.species?.sp?.[id]?.n||('#'+id));
   const data=summarize(snap,D,G.PCC,api);
@@ -164,7 +183,8 @@ function render(box,snap,D,api={}){
   }
 
   // 3. Sub-view tabs
-  const nav=el(box,'','display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px');
+  const nav=el(box,'','margin-bottom:9px');
+  nav.className='eg565-tabs';
   const setView=v=>{subView=v;render(box,snap,D,api)};
   btn(nav,'🔥 待练优先 ('+todo.length+')',subView==='todo',()=>setView('todo'));
   btn(nav,'✅ 全部核心 ('+items.length+')',subView==='all',()=>setView('all'));
@@ -201,7 +221,8 @@ function render(box,snap,D,api={}){
       const sum=el(card,'','display:flex;justify-content:space-between;align-items:center;gap:6px;cursor:pointer;list-style:none','summary');
       el(sum,(g.today?'⭐ 今天 · ':'')+g.title,'font-weight:750;font-size:13.5px;color:'+(g.today?'#8ff2d5':'#eaf4ff'),'span');
       el(sum,doneN+'/'+members.length+' 已毕业','font-size:12px;font-weight:700;color:'+(doneN===members.length?'#7ee8c3':'#ffd98a'),'span');
-      const grid=el(card,'','display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px;margin-top:7px');
+      const grid=el(card,'','');
+      grid.className='eg565-team-grid';
       for(const m of members){
         const cell=el(grid,'',space+'display:flex;flex-direction:column;align-items:center;gap:3px;padding:5px 4px;border-radius:8px;background:#0f1b2c;text-align:center');
         chip(cell,m.i,m.s,nm,38);

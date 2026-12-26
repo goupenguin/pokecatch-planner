@@ -97,8 +97,21 @@ function ugDrops499(s,cache){
   cache?.set(s,result);
   return result;
 }
+const EVO_ITEMS566=["water-stone","thunder-stone","fire-stone","leaf-stone","moon-stone","sun-stone","shiny-stone","dusk-stone","dawn-stone","ice-stone","oval-stone","kings-rock","metal-coat","dragon-scale","protector","electirizer","magmarizer","reaper-cloth","up-grade","dubious-disc","prism-scale","sachet","whipped-dream","razor-claw","razor-fang","deep-sea-tooth","deep-sea-scale","link-cable","soothe-bell","shed-shell","peat-block","black-augurite"];
+const PLATE_TYPES252=['fire','water','grass','electric','ice','fighting','poison','ground','flying','psychic','bug','rock','ghost','dragon','dark','steel','fairy'];
+const REGS566=['kanto','johto','hoenn','sinnoh','unova','kalos'];
+const ITEM_KEEP566=/candy|berry|ball|gem|shard|geode|taste|^soul$/i;
 function wildDex(S){
-  const dexShiny=[],dexCaught=[],dexLost=[],dexHere={},dexNormal=[];for(const [id,d] of Object.entries(S.dex||{})){if(d&&d.shiny)dexShiny.push(+id);if(d&&(d.n===1||d.n==null&&!d.shiny))dexNormal.push(+id);if(d&&((d.caught||0)>0||d.shiny))dexCaught.push(+id);else if(d)dexLost.push(+id);if(d&&d.regs&&typeof d.regs==='object')for(const rg of Object.keys(d.regs))if(d.regs[rg])(dexHere[rg]||(dexHere[rg]=[])).push(+id)}
+  const dexShiny=[],dexCaught=[],dexLost=[],dexHere={},dexNormal=[],dex=S.dex;
+  if(dex)for(const k in dex){
+    const d=dex[k];if(!d)continue;
+    const id=+k;
+    if(d.shiny)dexShiny.push(id);
+    if(d.n===1||d.n==null&&!d.shiny)dexNormal.push(id);
+    if((d.caught||0)>0||d.shiny)dexCaught.push(id);else dexLost.push(id);
+    const regs=d.regs;
+    if(regs&&typeof regs==='object')for(const rg in regs)if(regs[rg])(dexHere[rg]||(dexHere[rg]=[])).push(id);
+  }
   return {dexShiny,dexCaught,dexLost,dexHere,dexNormal};
 }
 // Only map encounters are fleeting. Raid, boss and activity shinies keep their
@@ -215,42 +228,79 @@ function doorFlags445(doors){
 function slim(raw,meta,reuse174=null){
   const S=unpack(raw)||{};const mons=reuse174?.mons||[];
   const posted214=S.worldOuts?.length||S.tradeOut?currentOffers214(S):[];
+  const linkTo=S.link?.to||null;
   if(!reuse174?.mons){
-  const add=(m,where)=>{if(m&&m.uid&&m.id){mons.push({u:m.uid,i:m.id,...(S.link?.to?{link89:(m.reg==='kanto2'?'johto':m.reg||'kanto')===S.link.to}:{}),...(m.noEgg?{noEgg:true}:{}),...((m.id===172||m.id===17201)&&Number.isSafeInteger(m.ek)?{eggK165:m.ek,eggParent165:m.pa?.id}:{}),l:m.level||1,x:m.xp||0,s:m.shiny?1:0,r:Math.max(0,Math.min(5,Math.floor(+m.rank||0))),c:m.caughtAt||0,w:where,td:Math.max(0,Math.floor(+m.td||0)),taste:m.taste||null,fav:m.fav?1:0,...(m.shiny&&m.wk!=null&&Number.isInteger(+m.wk)?{wk:+m.wk}:{}),...(Number.isFinite(+m.penCandy)?{penCandy:+m.penCandy}:{}),...(m.ot?{o:1}:{}),...(Number.isFinite(+m.tries)&&+m.tries>0?{tries:Math.floor(+m.tries)}:{}),...(Array.isArray(m.ban)&&m.ban.length?{b:m.ban.filter(x=>typeof x==='string')}:{})});
-    const mon=mons[mons.length-1];
-    if(!m.shiny&&!m.ot&&!m.lent&&Number.isSafeInteger(m.wk))mon.normalWk=m.wk;
-    if(m.reg&&(where!=='pension'||S.link?.to))mon.towerRegion=m.reg;
-    if(where!=='pension'){
-      if(m.ban?.length>40)mon.towerBan=m.ban.slice();
+  const add=(m,where)=>{
+    if(!m||!m.uid||!m.id)return;
+    const r0=+m.rank||0,r=r0<=0?0:r0>=5?5:Math.floor(r0);
+    const td0=+m.td||0,td=td0>0?Math.floor(td0):0;
+    const mon={u:m.uid,i:m.id,l:m.level||1,x:m.xp||0,s:m.shiny?1:0,r,c:m.caughtAt||0,w:where,td,taste:m.taste||null,fav:m.fav?1:0};
+    if(linkTo)mon.link89=(m.reg==='kanto2'?'johto':m.reg||'kanto')===linkTo;
+    if(m.noEgg)mon.noEgg=true;
+    if((m.id===172||m.id===17201)&&Number.isSafeInteger(m.ek)){mon.eggK165=m.ek;mon.eggParent165=m.pa?.id}
+    if(m.shiny&&m.wk!=null&&Number.isInteger(+m.wk))mon.wk=+m.wk;
+    if(m.penCandy!=null&&Number.isFinite(+m.penCandy))mon.penCandy=+m.penCandy;
+    if(m.ot)mon.o=1;
+    if(m.tries!=null&&Number.isFinite(+m.tries)&&+m.tries>0)mon.tries=Math.floor(+m.tries);
+    if(Array.isArray(m.ban)&&m.ban.length){
+      const bn=[];for(let bi=0;bi<m.ban.length;bi++)if(typeof m.ban[bi]==='string')bn.push(m.ban[bi]);
+      mon.b=bn;
+      if(where!=='pension'&&m.ban.length>40)mon.towerBan=m.ban.slice();
     }
-  }};
-  const candyAway=new Set(((S.candy&&S.candy.run&&S.candy.run.mons)||[]).map(m=>String(m&&m.src)).filter(x=>x!=='undefined'&&x!=='null'));
-  (S.mons||[]).forEach((m,i)=>{
-    const prev=reuse174?.old?.[i];
-    if(m===prev&&m?.uid&&reuse174.rows[i]?.u===m.uid)mons.push(reuse174.rows[i]);
-    else add(m,candyAway.has(String(m.uid))?'candy':'box');
-  });
-  ((S.pension&&S.pension.mons)||[]).forEach(x=>{const m=x&&x.mon;if(!m)return;const mm={...m};if(Number.isFinite(+x.candy))mm.penCandy=+x.candy;add(mm,'pension')});
-  ((S.under&&S.under.slots)||[]).forEach((sl,j)=>(sl&&sl.mons||[]).forEach(m=>{if(!m?.lent)add(m,'under'+j)}));
+    if(!m.shiny&&!m.ot&&!m.lent&&Number.isSafeInteger(m.wk))mon.normalWk=m.wk;
+    if(m.reg&&(where!=='pension'||linkTo))mon.towerRegion=m.reg;
+    mons.push(mon);
+  };
+  const crMons=S.candy?.run?.mons;
+  let candyAway=null;
+  if(crMons?.length){
+    candyAway=new Set();
+    for(let ci=0;ci<crMons.length;ci++){const src=crMons[ci]?.src;if(src!=null)candyAway.add(String(src))}
+  }
+  const sMons=S.mons;
+  if(sMons?.length){
+    const old=reuse174?.old,rows=reuse174?.rows;
+    for(let i=0;i<sMons.length;i++){
+      const m=sMons[i];
+      if(old&&m===old[i]&&m?.uid&&rows[i]?.u===m.uid)mons.push(rows[i]);
+      else add(m,candyAway&&candyAway.has(String(m.uid))?'candy':'box');
+    }
+  }
+  const penMons=S.pension?.mons;
+  if(penMons?.length)for(let i=0;i<penMons.length;i++){const x=penMons[i],m=x&&x.mon;if(!m)continue;const mm={...m};if(Number.isFinite(+x.candy))mm.penCandy=+x.candy;add(mm,'pension')}
+  const uSlots=S.under?.slots;
+  if(uSlots?.length)for(let j=0;j<uSlots.length;j++){const sm=uSlots[j]?.mons;if(sm?.length)for(let k=0;k<sm.length;k++)if(!sm[k]?.lent)add(sm[k],'under'+j)}
   }
   const {dexShiny,dexCaught,dexLost,dexHere,dexNormal}=reuse174?.dex||wildDex(S);
-  const mega={ready:{g:{},s:{}},g:{},s:{},n:{},q:{},r:{}};for(const t of ['g','s'])for(const [k,v] of Object.entries((S.mega&&S.mega[t])||{})){const n=Array.isArray(v)?(+v[0]||0)+(+v[1]||0):(+v||0);if(n>0)mega[t][k]=n;if(Array.isArray(v))mega.ready[t][k]=Math.max(0,Math.floor(+v[0]||0))}
-  // 只读：超级石判定次数。n = 打倒对应家族时的判定次数（Mega.drop），q = 拾取点石头判定次数。不读登录信息。
-  for(const [k,v] of Object.entries((S.mega&&S.mega.n)||{})){const n=Math.max(0,Math.floor(+v||0));if(n>0)mega.n[k]=n}
-  for(const [k,v] of Object.entries((S.mega&&S.mega.q)||{})){const n=Math.max(0,Math.floor(+v||0));if(n>0)mega.q[k]=n}
-  for(const [k,v] of Object.entries(S.mega?.r||{}))if(v!=null&&v!==0)mega.r[k]=Number.isSafeInteger(v)&&v>0?v:-1;
-  mega.nd={...S.mega?.nd};mega.qd={...S.mega?.qd};mega.dry=Object.fromEntries(Object.entries(S.mega?.dry||{}).map(([k,v])=>{
-    if(!v||typeof v!=='object'||Array.isArray(v))return [k,v];
-    const row={};if(v.n!==undefined)row.n=v.n;if(v.s!==undefined)row.s=v.s;return [k,row];
-  }));mega.qb={...S.mega?.qb};mega.wait={...S.mega?.wait};
-  if(S.mega?.spot?.key)mega.wait[S.mega.spot.key]=Number(!!S.mega.spot.shiny);
+  const mega={ready:{g:{},s:{}},g:{},s:{},n:{},q:{},r:{}};
+  const sMega=S.mega;
+  if(sMega){
+    for(const t of ['g','s']){const src=sMega[t];if(src)for(const k in src){const v=src[k],n=Array.isArray(v)?(+v[0]||0)+(+v[1]||0):(+v||0);if(n>0)mega[t][k]=n;if(Array.isArray(v))mega.ready[t][k]=Math.max(0,Math.floor(+v[0]||0))}}
+    // 只读：超级石判定次数。n = 打倒对应家族时的判定次数（Mega.drop），q = 拾取点石头判定次数。不读登录信息。
+    if(sMega.n)for(const k in sMega.n){const n=Math.max(0,Math.floor(+sMega.n[k]||0));if(n>0)mega.n[k]=n}
+    if(sMega.q)for(const k in sMega.q){const n=Math.max(0,Math.floor(+sMega.q[k]||0));if(n>0)mega.q[k]=n}
+    if(sMega.r)for(const k in sMega.r){const v=sMega.r[k];if(v!=null&&v!==0)mega.r[k]=Number.isSafeInteger(v)&&v>0?v:-1}
+  }
+  mega.nd={...sMega?.nd};mega.qd={...sMega?.qd};
+  const dry={};
+  if(sMega?.dry)for(const k in sMega.dry){
+    const v=sMega.dry[k];
+    if(!v||typeof v!=='object'||Array.isArray(v))dry[k]=v;
+    else{const row={};if(v.n!==undefined)row.n=v.n;if(v.s!==undefined)row.s=v.s;dry[k]=row}
+  }
+  mega.dry=dry;mega.qb={...sMega?.qb};mega.wait={...sMega?.wait};
+  if(sMega?.spot?.key)mega.wait[sMega.spot.key]=Number(!!sMega.spot.shiny);
   const battles=Math.max(0,Math.floor(+((S.stats&&S.stats.battles)||0)));const wildN=wildCounter(S);
-  const items=questItems(S);for(const [k,v] of Object.entries(S.items||{}))if(/candy|berry|ball|gem|shard|geode|taste|^soul$/i.test(k))items[k]=v;
-  for(const k of ["water-stone","thunder-stone","fire-stone","leaf-stone","moon-stone","sun-stone","shiny-stone","dusk-stone","dawn-stone","ice-stone","oval-stone","kings-rock","metal-coat","dragon-scale","protector","electirizer","magmarizer","reaper-cloth","up-grade","dubious-disc","prism-scale","sachet","whipped-dream","razor-claw","razor-fang","deep-sea-tooth","deep-sea-scale","link-cable","soothe-bell","shed-shell","peat-block","black-augurite"])if(+S.items?.[k]>0)items[k]=+S.items[k];
-  const ownPlates=S.under&&S.under.plates&&typeof S.under.plates==='object'?Object.keys(S.under.plates).filter(k=>S.under.plates[k]):[];
+  const items=questItems(S),sItems=S.items;
+  if(sItems){
+    for(const k in sItems)if(ITEM_KEEP566.test(k))items[k]=sItems[k];
+    for(let i=0;i<EVO_ITEMS566.length;i++){const k=EVO_ITEMS566[i],v=+sItems[k];if(v>0)items[k]=v}
+  }
+  const ownPlates=[];
+  if(S.under?.plates&&typeof S.under.plates==='object')for(const k in S.under.plates)if(S.under.plates[k])ownPlates.push(k);
   // Plate availability affects random-draw consumption (empty pool consumes
   // no extra rolls). Owned forms and all pending expedition plates reserve it.
-  const plateTypes252=['fire','water','grass','electric','ice','fighting','poison','ground','flying','psychic','bug','rock','ghost','dragon','dark','steel','fairy'];
+  const plateTypes252=PLATE_TYPES252;
   const ownedPlateSet=new Set(ownPlates);
   const addPlateForm=m=>{const i=(m?.id??m?.i)-49301;if(i>=0&&i<plateTypes252.length)ownedPlateSet.add(plateTypes252[i])};
   // Only the save worker owns immutable decoded boxes. Cache the box portion
@@ -303,17 +353,18 @@ function slim(raw,meta,reuse174=null){
   const zone=S.adv?.zone, battle=S.adv?.battle;
   const zoneBattle=!!(zone&&battle&&battle.zone!=null&&String(battle.zone)===String(zone.id));
   const cur=zone&&typeof zone==='object'?{zone:String(zone.id??''),foe:String((zoneBattle?battle.enemies?.[0]?.id:null)??zone.foe??(+zone.id>=9000000?+zone.id-9000000:zone.id)??''),elite:Math.max(0,Math.min(5,Math.floor(+(zoneBattle?battle.elite:zone.elite)||0))),chroma:Math.max(0,Math.min(2,Math.floor(+(zoneBattle?battle.chroma:zone.chroma)||0))),inBattle:zoneBattle,...(zone.again?{again:true}:{})}:null;
-  const readAt=Date.now(),hour=Number.isInteger(meta?.pageHour221)&&meta.pageHour221>=0&&meta.pageHour221<24?meta.pageHour221:new Date(readAt).getHours();
+  const readAt=Date.now(),todayDay=ugDate(readAt),hour=Number.isInteger(meta?.pageHour221)&&meta.pageHour221>=0&&meta.pageHour221<24?meta.pageHour221:new Date(readAt).getHours();
   const bossNight=(hour>=20||hour<8)&&!(S.adv?.chapter===0&&!S.adv?.unlocked);
   const bossWeather=zoneWeather(S.adv?.zone?.back??S.adv?.chapter??0,readAt,bossNight,S.roam);
   return {v:1,capture505:captureSettings505(S),patternZone:patternZone508(S),huntCapture:S.adv?.capture?.on!==false&&S.adv?.capture?.shiny!==false,towerInput:{chapter:S.adv?.chapter??0,unlocked:S.adv?.unlocked??0,to:S.link?.to||null},autoSwitch:S.autoSwitch!==false,readAt,bossNight,bossWeather,money:Number.isFinite(+S.money)?+S.money:null,lastTick:S.lastTick||null,savedAt435:validTime435(S.updatedAt),device:(meta&&meta.device)||'',mons,dexShiny,dexCaught,dexLost,dexHere,dexNormal,linkSide:(S.link&&S.link.side)||null,travelTo:Array.isArray(S.travel?.to)?S.travel.to.slice():[],roam:wildRoamSlim(S.roam,S.adv,S.buffs,S.link?.side),mega,battles,wildN,items,
     giantContext:{gifts:S.adv?.gifts||{},stones:S.stonesFound||{},townAt:S.adv?.townAt,townAny:S.adv?.townAny,keepDup:S.keepDup,buddyKo:S.buddy?.ko||0},
-    ...((S.worldOuts?.length||S.tradeOut)?{tradeDeadlines214:posted214.map(o=>+o.expires).filter(t=>Number.isSafeInteger(t)&&t>0).sort((a,b)=>a-b)}:{}),
+    ...((S.worldOuts?.length||S.tradeOut)?{tradeDeadlines214:posted214.map(o=>Math.round(+o.expires)).filter(t=>Number.isSafeInteger(t)&&t>0).sort((a,b)=>a-b)}:{}),
     trade107:{wishes:(Array.isArray(S.tradeWish)?S.tradeWish:[]).filter(w=>w&&Number.isInteger(w.id)).map(w=>({id:w.id,shiny:!!w.shiny})),
       offers:posted214.filter(o=>o!==S.tradeOut||o.world).filter(o=>o?.mon?.shiny&&Number.isInteger(o.mon.id)).map(o=>({id:o.mon.id,want:Number(o.want)||0,day:o.day||null,
         dem:Number.isInteger(o.dem)&&o.dem>=0&&o.dem<=3?o.dem:null,
         ...(Number.isFinite(o.tt)&&o.tt>0?{tt:o.tt}:{}),
-        at:Number.isSafeInteger(o.at)?o.at:0,expires:Number.isSafeInteger(o.expires)?o.expires:0})),
+        at:Number.isSafeInteger(Math.round(+o.at))&&+o.at>0?Math.round(+o.at):0,expires:Number.isSafeInteger(Math.round(+o.expires))&&+o.expires>0?Math.round(+o.expires):0})),
+      totalOffers:posted214.length,
       day:S.worldDay?.d,used:S.worldReset1912&&Array.isArray(S.worldDay?.ns)?S.worldDay.ns.slice(0,3):[]},
     wildGifts:wildGifts(S.adv?.gifts),
     ...(S.link?.from?{penFrom528:S.link.from}:{}),
@@ -325,7 +376,7 @@ function slim(raw,meta,reuse174=null){
     eggEstimated165:!Number.isFinite(S.pension?.laid),
     eggProgress:Number.isFinite(S.pension?.egg)?Math.min(1,Math.max(0,S.pension.egg/(Number.isFinite(S.pension.eggGoal)&&S.pension.eggGoal>0?S.pension.eggGoal:14400000))):null,
     eggTick:S.pension?.tick||S.updatedAt||S.lastTick||null,
-    eggLaid:Number.isFinite(S.pension?.laid)?Math.max(0,Math.floor(S.pension.laid)):Math.max(0,(+S.stats?.hatched||0)+(S.pension?.eggs||[]).length),incubators:Math.min(4,Math.max(S.pension?.open?.eggs??1,(S.pension?.eggs||[]).length,1)),team:S.team||[],teamSets:S.teamSets||null,buddy:(S.buddy&&S.buddy.uid)||null,buffs:slimBuffs(S.buffs),tradeExp:(S.tradeOut&&Number.isFinite(+S.tradeOut.expires))?+S.tradeOut.expires:null,belue:Math.max(0,Math.min(4,+((S.pension&&S.pension.bx)||0))),eggs:((S.pension&&S.pension.eggs)||[]).map(e=>({uid:e.uid,id:e.id||e.mon&&e.mon.id,k:e.k,sp:e.sp,bx:!!e.bx,known:Number.isInteger(e.so)||'shiny' in e||!!e.mon,parent:e.pa?.id,hatchAt:e.hatchAt,laidAt:e.laidAt,shiny:Number.isInteger(e.so)?e.so===1:!!(e.shiny||e.mon&&e.mon.shiny)})),under,
+    eggLaid:Number.isFinite(S.pension?.laid)?Math.max(0,Math.floor(S.pension.laid)):Math.max(0,(+S.stats?.hatched||0)+(S.pension?.eggs||[]).length),incubators:Math.min(4,Math.max(S.pension?.open?.eggs??1,(S.pension?.eggs||[]).length,1)),team:S.team||[],teamSets:S.teamSets||null,buddy:(S.buddy&&S.buddy.uid)||null,buffs:slimBuffs(S.buffs),tradeExp:(posted214.includes(S.tradeOut)&&Number.isFinite(+S.tradeOut?.expires)&&+S.tradeOut.expires>0)?Math.round(+S.tradeOut.expires):null,belue:Math.max(0,Math.min(4,+((S.pension&&S.pension.bx)||0))),eggs:((S.pension&&S.pension.eggs)||[]).map(e=>({uid:e.uid,id:e.id||e.mon&&e.mon.id,k:e.k,sp:e.sp,bx:!!e.bx,known:Number.isInteger(e.so)||'shiny' in e||!!e.mon,parent:e.pa?.id,hatchAt:e.hatchAt,laidAt:e.laidAt,shiny:Number.isInteger(e.so)?e.so===1:!!(e.shiny||e.mon&&e.mon.shiny)})),under,
     story:S.adv?{unlocked:Math.max(0,+S.adv.unlocked||0),chapter:Math.max(0,+S.adv.chapter||0),node:Math.max(0,+S.adv.node||0),nodeType:S.adv.nodes?.[+S.adv.node||0]?.type||null,gymLeader:S.adv.nodes?.[+S.adv.node||0]?.gym?.leader||null,battleKind:S.adv.battle?.kind||null,activity:S.adv.event?'event':S.adv.zone?'zone':S.adv.tower?'tower':S.adv.league?'league':null,pending:!!S.adv.pending,badges:Array.isArray(S.adv.badges)?S.adv.badges.slice():Object.keys(S.adv.badges||{}).filter(k=>S.adv.badges[k]),paid:Object.keys(S.adv.paidLeaders||{}).filter(k=>S.adv.paidLeaders[k]),
       doors445:doorFlags445(S.zoneDoors)}:null,
     training:S.adv?{speed:+S.adv.speed||1,paused:!!S.adv.paused,loops:Array.isArray(S.adv.loops)?S.adv.loops.map(String).slice(0,100):(S.adv.repeat?[String(S.adv.chapter)]:[]),runs:Math.max(0,+S.adv.runs||0),autoSwitch:S.autoSwitch!==false}:null,
@@ -336,8 +387,8 @@ function slim(raw,meta,reuse174=null){
     zoneRoad:zone&&Array.isArray(S.road)&&S.road.length?S.road.slice(0,6):null,
     zoneTeam218:zone?.id&&!zone.riddle?(S.road?.length?S.road:S.eventTeams?.['zone:'+zone.id]?.length?S.eventTeams['zone:'+zone.id]:S.team||[]).filter(u=>!zone.again||!String(u).startsWith('f:')).slice(0,6).map(String):[],
     worldLive:!!S.wb?.live,
-    raidDaily:{day:ugDate(),draw:S.dayDraw?.reg?{day:S.dayDraw.day,reg:S.dayDraw.reg,regs:Array.isArray(S.dayDraw.regs)?S.dayDraw.regs.slice(0,6):[],rerolled:S.dayDraw.rerolled}:null,
-      reroll:S.raids?.reroll?.to?{day:S.raids.reroll.day,from:S.raids.reroll.from,to:S.raids.reroll.to}:null,open:!!S.raids?.ignoreLock,done:['kanto','johto','hoenn','sinnoh','unova','kalos'].filter(k=>S.raids?.done?.[k+'|'+ugDate()])},
+    raidDaily:{day:todayDay,draw:S.dayDraw?.reg?{day:S.dayDraw.day,reg:S.dayDraw.reg,regs:Array.isArray(S.dayDraw.regs)?S.dayDraw.regs.slice(0,6):[],rerolled:S.dayDraw.rerolled}:null,
+      reroll:S.raids?.reroll?.to?{day:S.raids.reroll.day,from:S.raids.reroll.from,to:S.raids.reroll.to}:null,open:!!S.raids?.ignoreLock,done:REGS566.filter(k=>S.raids?.done?.[k+'|'+todayDay])},
     wbUsed:Object.keys(S.wb?.used||{}).filter(uid=>S.wb.used[uid]),
     eventTeams:S.eventTeams&&typeof S.eventTeams==='object'?Object.fromEntries(Object.entries(S.eventTeams).filter(([k,v])=>/^(league:[a-z]+|zone:\d+|under:\d+|raid:[a-z]+|wb|bloc|candy)$/.test(k)&&Array.isArray(v)).map(([k,v])=>[k,v.slice(0,k.startsWith('under:')?3:10)])): {},
     legTries:Object.fromEntries(Object.entries(S.legTries||{}).filter(([k,v])=>/^\d+$/.test(k)&&Number.isFinite(+v)&&+v>=0).map(([k,v])=>[k,Math.floor(+v)])),
@@ -2468,7 +2519,10 @@ function wildProof505(lock,snap,now){
 function wildObserved505(s,a,id,now,W,capture,species){
   const odds=wildShot480(s,id,now,capture,species);
   const R=W?.key&&s.seed?mkRoll(W.key,s.seed.since,s.seed.id):null;
-  return {seenEnemy:id,seenNode:a.node??null,seenOff:!!a.captureOff,seenOdds:odds,seenWildN:s.wildN,
+  const buffs=Object.values(s.buffs||{}).filter(b=>b&&b.key&&(!b.until||+b.until>now)).map(b=>b.key).sort();
+  return {seenEnemy:id,seenCh:a.ch??null,seenNode:a.node??null,seenNodeName:a.nodeName||null,
+    seenPhase:wildPhaseAt(now,s.story?.unlocked),seenBuffs:buffs.length?buffs:null,
+    seenOff:!!a.captureOff,seenOdds:odds,seenWildN:s.wildN,
     seenThrows:s.capture505?.throws??null,seenCaught:s.capture505?.caught??null,
     seenShakes:a.battleShiny?wildShakes505(R,a.battleWk,odds):null};
 }
@@ -3231,6 +3285,10 @@ function wildLockNormalize(raw,wildData,snap){
     ...(raw.seenBattleAt>0&&Number.isSafeInteger(raw.seenEnemy)&&raw.seenEnemy>0?{
       ...(raw.normal506&&typeof raw.seenTag508==='string'&&/^[a-z0-9]{2,14}$/.test(raw.seenTag508)?{seenTag508:raw.seenTag508}:{}),
       seenEnemy:raw.seenEnemy,seenNode:Number.isSafeInteger(raw.seenNode)?raw.seenNode:null,
+      seenCh:Number.isSafeInteger(raw.seenCh)?raw.seenCh:null,
+      seenNodeName:typeof raw.seenNodeName==='string'&&raw.seenNodeName?raw.seenNodeName.slice(0,80):null,
+      seenPhase:['day','night','morning'].includes(raw.seenPhase)?raw.seenPhase:null,
+      seenBuffs:Array.isArray(raw.seenBuffs)&&raw.seenBuffs.length?raw.seenBuffs.filter(x=>typeof x==='string'&&x).slice(0,8):null,
       seenWildN:Number.isSafeInteger(raw.seenWildN)?raw.seenWildN:null,
       seenThrows:Number.isSafeInteger(raw.seenThrows)?raw.seenThrows:null,
       seenCaught:Number.isSafeInteger(raw.seenCaught)?raw.seenCaught:null,
@@ -3274,12 +3332,21 @@ function wildLockReconcile(rawLock,snap,wildData,speciesData,opt){
   // A box entry can survive a rewind or a new battle at the same ordinal.
   const caughtMon=snap.wildN<=at||(a.battle&&a.battleWk===at)?null:opt.caughtByAt?opt.caughtByAt.get(at):Array.isArray(snap.mons)?snap.mons.find(m=>m&&!m.o&&!m.ot&&(m.s||m.shiny)&&m.wk===at):null;
   const inTargetShiny=!!(a.battleWk===at&&a.battleShiny&&a.ch===ch.i&&a.nodeName===lock.nm&&!a.why&&a.wildBattle!==false);
+  const inAnyOrdShiny=!!(a.battleWk===at&&a.battleShiny&&!a.why&&a.wildBattle!==false);
   const inWrongShiny=inTargetShiny&&a.battleEnemyId!=null&&!spMatch(a.battleEnemyId);
   if(inWrongShiny){
     const actualName=spName(a.battleEnemyId);
+    const sighting=Number.isSafeInteger(a.battleEnemyId)&&a.battleEnemyId>0?wildObserved505(snap,a,a.battleEnemyId,now,wildData,opt.capture,speciesData):{};
     const reason='⚠️ 当前遇到的异色是 '+actualName+'，不是原锁定的 '+who+'（'+place+'），锁定已自动解除';
-    return {status:'expired',action:'unlock_expired',unlock:true,reason,guide:{state:'done',left},lockPatch:null,left:0,wait:0,gap:0,yieldAR:false,blockManualReset:false,
+    return {status:'expired',action:'unlock_expired',unlock:true,reason,guide:{state:'done',left},lockPatch:{seenBattleAt:lock.seenBattleAt||now,...sighting},left:0,wait:0,gap:0,yieldAR:false,blockManualReset:false,
       hudText:'⚠️ 实出 '+actualName+'（非目标 '+who+'）',hudSub:place+' · 锁定已解除',panelText:reason};
+  }
+  if(inAnyOrdShiny&&!inTargetShiny&&Number.isSafeInteger(a.battleEnemyId)&&a.battleEnemyId>0&&a.battleEnemyId!==lock.seenEnemy){
+    const sighting=wildObserved505(snap,a,a.battleEnemyId,now,wildData,opt.capture,speciesData);
+    const actualName=spName(a.battleEnemyId);
+    const reason='⚠️ 序号 #'+at+' 在其他地点遇到异色 '+actualName+'（非目标 '+place+'），锁定已自动解除';
+    return {status:'expired',action:'unlock_expired',unlock:true,reason,guide:{state:'done',left},lockPatch:{seenBattleAt:lock.seenBattleAt||now,...sighting},left:0,wait:0,gap:0,yieldAR:false,blockManualReset:false,
+      hudText:'⚠️ 切图外实出 '+actualName,hudSub:place+' · 锁定已解除',panelText:reason};
   }
   const caughtTarget=!!caughtMon&&(lock.rescue102?spMatch(caughtMon.i):+caughtMon.i===+(lock.formId??lock.id));
   if(caughtMon&&!spMatch(caughtMon.i)){
@@ -6640,8 +6707,10 @@ function tradeState107(s,data,now=Date.now()){
   const wishes=state.wishes||[];
   const normal=wishes.filter(x=>!x.shiny),shiny=wishes.filter(x=>x.shiny);
   const patterns=offers.map(o=>o.want).filter(id=>id!==666&&data.sp?.[id]?.b===666);
-  const concurrentMax=3,concurrentUsed=offers.length,concurrentLeft=Math.max(0,concurrentMax-concurrentUsed);
-  return {day,caps,counts,pending,check,patterns,normal,shiny,concurrentMax,concurrentUsed,concurrentLeft,left:caps.map((n,i)=>Math.max(0,n-counts[i]-pending[i]))};
+  const shinyConcurrentUsed=offers.length,concurrentMax=3;
+  const concurrentUsed=Number.isInteger(state.totalOffers)&&state.totalOffers>=0?Math.max(shinyConcurrentUsed,state.totalOffers):shinyConcurrentUsed;
+  const concurrentLeft=Math.max(0,concurrentMax-concurrentUsed);
+  return {day,caps,counts,pending,check,patterns,normal,shiny,concurrentMax,concurrentUsed,concurrentLeft,shinyConcurrentUsed,left:caps.map((n,i)=>Math.max(0,n-counts[i]-pending[i]))};
 }
 P.tradeState107=tradeState107;
 function sequence221(key){
@@ -6776,7 +6845,7 @@ P.npcText409=(row,now=Date.now())=>{
 const announcement221=Date.parse('2026-12-20T05:11:51+08:00');
 const announcement563=Date.parse('2026-12-26T05:20:00+08:00');
 P.tradeNotes221=(offers,now=Date.now())=>(offers||[]).map(({id,dem,tt,at,expires,npc409})=>{
-  if(npc409)return {id,checkAt:0,late:false,text:P.npcText409(npc409,now)};
+  if(npc409)return {id,checkAt:0,late:false,mins:0,winTxt:'',text:P.npcText409(npc409,now)};
   const label=['无人需求','低需求','有需求','高需求'][dem]||'需求未知';
   const mins=Number.isFinite(tt)&&tt>0?tt:(at>=announcement563?120:30);
   const checkAt=dem===3&&at>=announcement221&&at<=now&&expires-at===180*MINUTE?at+mins*MINUTE:0;
@@ -6784,10 +6853,10 @@ P.tradeNotes221=(offers,now=Date.now())=>(offers||[]).map(({id,dem,tt,at,expires
   const winTxt=mins===120?'2 小时':mins+' 分钟';
   const text=expired?'已到期，核对退回与手续费':late?'已满 '+winTxt+'，请核对成交记录':
     checkAt?'待成交 · 新版规则为 '+winTxt+'内成交':'待成交 · 用时未知';
-  return {id,checkAt,late,text:label+' · '+text};
+  return {id,checkAt,late,mins,winTxt,text:label+' · '+text};
 });
 P.tradeQuota221=t=>t.left.map((v,i)=>(i+1)+' 档　剩 '+v+'/'+t.caps[i]+' · 成交 '+t.counts[i]+' · 暂占 '+t.pending[i]);
-P.tradeRule221='巴黎零点刷新 · 最多同挂 3 笔异色单，成交才扣当日额度，自然到期退回。';
+P.tradeRule221='巴黎零点刷新 · 最多同挂 3 笔（含普通），当日在途暂占额度，成交才扣次；撤回或到期退回不扣额度，跨日成交不占新日额度。';
 
 // Compare mutually exclusive offers jointly. Search is bounded on large markets.
 function choose140(entries,left,slots,now){

@@ -134,7 +134,7 @@ function style(){
   sheet.id='pcp-pichu-style';
   sheet.textContent=`
     /* Obsolete card uses the form roll as shiny and guesses "normal" on missing data. */
-    #screen-pension:has([data-pcp="eggs171"]) .pcp-native-slot[data-pcp-slot="pension-eggs"]{display:none!important}
+    #screen-pension[data-pcp-eggs171] .pcp-native-slot[data-pcp-slot="pension-eggs"]{display:none!important}
     #screen-pension details[open][data-pcp="eggs171"]>summary [data-short527]{display:none}
     #pcp-pichu{box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px;position:static;
       margin:10px 0;padding:12px 16px;border:2px solid #edbd42;border-radius:15px;color:#fff9e6;
@@ -151,8 +151,8 @@ function style(){
     #screen-pension #pen-eggs .pen-egg[data-pcp-egg-shiny]::after{color:#332400;background:#ffe28a}
     #screen-pension #pen-eggs .pen-egg[data-pcp-egg-mark="普"]::after,#screen-pension #pen-eggs .pen-egg.empty[data-pcp-egg-mark]::after{visibility:hidden}
     #screen-pension #pen-eggs .pen-egg.empty[data-pcp-egg-shiny]{outline:none}
-    #screen-pension #pcp-pichu:has(.pp-warning:empty) {padding:5px 8px;margin:4px 0;border:1px solid #ffffff30;gap:4px 12px}
-    #screen-pension #pcp-pichu:has(.pp-warning:empty) .pp-icon{display:none}
+    #screen-pension #pcp-pichu[data-no-warn] {padding:5px 8px;margin:4px 0;border:1px solid #ffffff30;gap:4px 12px}
+    #screen-pension #pcp-pichu[data-no-warn] .pp-icon{display:none}
     #pcp-pichu details{flex-basis:100%;font-size:12px;line-height:1.4}
     #pcp-pichu summary{cursor:pointer;min-height:32px;display:list-item;padding:5px 0;box-sizing:border-box}
     #pcp-pichu .pp-warning:not(:empty){display:block;flex-basis:100%;font-size:12px}
@@ -182,7 +182,7 @@ function card(state){
   style();
   const text=fields(state);
   const slot=name=>`<span class="pp-${name}">${text[name]}</span>`;
-  return `<div id="pcp-pichu" data-pcp="pichu" data-eta="${state.warning?'':state.eta??''}" role="group" aria-label="刺刺耳皮丘倒计时">
+  return `<div id="pcp-pichu" data-pcp="pichu"${text.warning?'':' data-no-warn'} data-eta="${state.warning?'':state.eta??''}" role="group" aria-label="刺刺耳皮丘倒计时">
     <div class="pp-top"><div class="pp-icon"><img src="https://pokecatch-online.app/assets/pokemon/17201.png" alt=""></div>
       <div><span class="pp-name">刺刺耳皮丘</span>${slot('serial')}${slot('headline')}</div></div>
     <div class="pp-time">${slot('duration')}${slot('eta')}</div>
@@ -326,7 +326,7 @@ function guard305(read,key,dead,fresh){
   let cachedTag='',hit=false,noticed='',dialog=null,permit=null,drag=null;
   function next(s){
     if(!s?.seed||!key||s.lockOnly||s.johtoEgg183===false||s.eggEstimated165||!Number.isSafeInteger(s.eggLaid)||s.eggLaid<0)return '';
-    const tag=JSON.stringify([s.seed.since,s.seed.id,s.eggLaid]);
+    const tag=(s.seed.since||'')+':'+(s.seed.id||'')+':'+s.eggLaid;
     if(tag!==cachedTag){cachedTag=tag;hit=PCP.mkRoll(key,s.seed.since,s.seed.id)('egg',s.eggLaid,2)<.01}
     return hit?tag:'';
   }
@@ -411,9 +411,9 @@ function guard305(read,key,dead,fresh){
 }
 function mount(getSnapshot,key,dead,fresh){
   const check305=guard305(getSnapshot,key,dead,fresh);
-  let screen,panel,eggs,owner,eggSnap,stamp,grid,lastNativeSlots;
-  const clearMarks=()=>{for(const el of panel?.querySelectorAll('[data-pcp-egg-mark],[data-pcp-egg-shiny]')||[]){el.removeAttribute('data-pcp-egg-mark');el.removeAttribute('data-pcp-egg-shiny')}};
-  function clearEggs(){eggs?.remove();eggs=null;stamp='';eggSnap=null}
+  let screen,panel,eggs,owner,eggSnap,stamp,grid,lastNativeSlots,marked566=false;
+  const clearMarks=()=>{if(!marked566)return;marked566=false;for(const el of panel?.querySelectorAll('[data-pcp-egg-mark],[data-pcp-egg-shiny]')||[]){el.removeAttribute('data-pcp-egg-mark');el.removeAttribute('data-pcp-egg-shiny')}};
+  function clearEggs(){eggs?.remove();eggs=null;stamp='';eggSnap=null;screen?.removeAttribute('data-pcp-eggs171')}
   function showEggs(snap,top,nativeSlots){
     const account=JSON.stringify([snap.seed?.id,snap.seed?.since,eggServerOn(snap)]);
     const sameOwner=owner===account;
@@ -438,6 +438,7 @@ function mount(getSnapshot,key,dead,fresh){
       eggs.addEventListener('toggle',e=>{if(e.target===eggs&&eggs.open){eggSnap=null;refresh()}});
       panel.append(eggs);eggs.open=!!wasOpen;
     }
+    screen?.setAttribute('data-pcp-eggs171','');
     const label=eggAdvice300(snap,key).replace(/ · 下一颗 #\d+$/,'')
       .replace('下一颗待确认 · 请只寄放一只百变怪','下一颗待确认 · 需一只百变怪');
     const summary=eggs.firstElementChild;
@@ -502,7 +503,7 @@ function mount(getSnapshot,key,dead,fresh){
     const snap=getSnapshot();
     if(!snap){clearMarks();clearEggs();return}
     if(grid!==panel.querySelector('#pen-eggs'))bind();
-    style();const nativeSlots=markNativeSlots208(panel,snap,key);
+    style();const nativeSlots=markNativeSlots208(panel,snap,key);if(nativeSlots)marked566=true;
     showEggs(snap,top,nativeSlots);
     const countdown=eggs.querySelector('#pcp-pichu');
     if(countdown)updateCountdown(countdown);

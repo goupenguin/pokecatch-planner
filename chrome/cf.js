@@ -356,7 +356,7 @@ F.week166=(mons,rows,confirmed,ty,away=new Set())=>{
 };
 F.maxDexFromSnap=snap=>{
   const story=snap?.story||{},badges=new Set(story.badges||[]);
-  for(const [chapter,badge,limit] of [[100,'Maître Kalos',721],[82,'Maître Unys',649],[64,'Maître Sinnoh',493],[47,'Maître Hoenn',386],[29,'Maître Johto',251]]){
+  for(const [chapter,badge,limit] of [[96,'Maître Kalos',721],[77,'Maître Unys',649],[60,'Maître Sinnoh',493],[43,'Maître Hoenn',386],[25,'Maître Johto',251]]){
     if(story.unlocked>chapter||badges.has(badge))return limit;
   }
   return 151};
@@ -581,7 +581,7 @@ F.replay404=(snap,mons,day,type,n,storage)=>{
   const P=G.PCP,owner=P?.ugOwner(snap);
   if(!owner||!Array.isArray(mons)||mons.length!==6||!F.legal(mons)||![12,32,256].includes(n))return null;
   const stats=['atk','def','spa','spd','spe'];
-  const sig=JSON.stringify(['candy-replay412.ff1',owner,day,type,F.maxDexFromSnap(snap),snap.autoSwitch!==false,
+  const sig=JSON.stringify(['candy-replay566.ff1',owner,day,type,F.maxDexFromSnap(snap),snap.autoSwitch!==false,
     snap.buddy,snap.story?.unlocked,snap.story?.badges,snap.dexCaught,snap.dexShiny,
     mons.map(m=>[m.u,m.i,m.l,m.r,!!m.s,m.b||[],m.taste?.h,stats.map(k=>m.taste?.up?.[k]||0)])]);
   const key=P.inputHash(sig)+'-'+P.inputHash([...sig].reverse().join(''));
