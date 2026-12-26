@@ -62,3 +62,77 @@ A、B 均有 queue 与 ug-batch 失败。C、D 是定位修复后的两轮分项
 1. 继续 P0。先测真实设备休眠与恢复、断网重连、慢同步、切号、跨设备冲突和整夜异常。复核限时抢占、异色首领与野闪、预约更换、洛托姆回洞、刷石恢复和重置、地下第二轮与世界首领分阶段换队。不得重放未确认的消耗或代选存档。
 2. 继续 P1。实际在途与已到账对账，补齐天气、喂糖线、替补和复投的长时净收益。塔 195 与冲 200、地下十趟跳洞、12 人团战、糖厂跳档、十人方块、各图三种换队、老虎机六档与弹珠、复投保护和孵蛋特殊形态须逐个核验。缺原档如实保留。按 NATIVE552.md 继续补原生和 HUD 搜索、修改、停用、异常恢复及首屏结论。
 3. 地下首算继续定位，保持完整精度和限时。恢复完整扩展环境，保留 market72 例外。历史、交叉、性能、双包必须以同一最终候选连过两轮，整体 CPU 下降至少 20%，每轮手机 125 项有效且低于 30 秒，再复核远端、签名与实机。任一不足仍留草稿。
+
+## 12 月 26 日晚 · 首轮中止和补测
+
+1. 隔离试包 2e9249e7 / 0a50bc4c 在脚本修正后一轮 extra-1 完成。all-1 内部两次核心各 36/36、附加各 6/6，UI 20/20。整包 5/12 组完成，36 个子项出现 20 次通过回执，含未跑完组中的子项。Chromium 三尺寸扩展启动受限。Firefox 390 扩展和脚本、820 扩展满 120 秒，820 脚本方块入口超时。全量第一轮失败，未进入第二轮。不得与单项通过拼接。
+2. 在该代码上单独跑历史清单 67/106，原始失败见下表。使用原时限。补回 e55029c 后 yellow554、doses550、worker547、alias549 通过。旧版公开客户端补齐后 nursery518 在原环境核 9216 项和 24 个预测，npc515 核 1300 项和 10 个预测。旧客户端结果不能代替当前。ugview513 原环境路径缺失，补路径后交互仍超时。
+3. 后续修复另计。原生模拟器 0.6.332 入口已变化，按公开脚本摘要严格匹配，离线初始化与读合成档合并在同一次调用。batch514 的 Firefox 派遣失败场景通过，labels512 的 7000 毫秒点击仍超时。candy514 的 390 普通场景通过，5500 毫秒延迟场景未过。wild556 Chromium 通过，Firefox 有初始化错误。lite519 两端复测首次求解 8 次，5 次无关保存重算 0 次。under522 两端曾触发重绘，同输入另一次探针 6 次保存零重绘，仍需定位。
+4. 2866026 移除接续旧分支时带回的地下缓存无关章节和首领昼夜字段，保留车头、留队和首领占用。恢复主线借队短提示。unified560、v0633_559、slim563、night576 与新增留队和分洞失效断言通过。8 小时同种子回放与前表一致。重建后双包和用户脚本仅做隔离校验，SHA-256 分别为 a622ebaa8187d0bbc3adc261568376ccea951ceeda28bfb1e5e06abaedeae8e8、dfad1dce5fef518a1aa2186b28691dd873a6a2f330fec83b9c1008717a9f9a46、b56fd7b3016f58e320b2be74a92c6650df9f7b4b1a6a49bb1f63cc39b86d08a9。未修改发行文件、版本号或更新通道。再次核对 main、交接、82 个 side、开放 PR #13 和 #4、官网启动脚本，来源无新增。
+5. 切换到正确的 0.6.332 离线目录后 autoswitch560 Chromium 通过，Firefox 仍卡在 25 秒内未满三人。shinyraid555 Chromium 通过，Firefox 点击入口超 7 秒。raid530 Chromium 前 14 项通过，模拟好友卡分批挂载未触发，Firefox 首项合排未完成、原队保留。未认定为环境问题放行。
+
+<details><summary>历史回归原始失败 39 组，保留编号、参数和耗时</summary>
+
+|编号|原用例|毫秒|退出状态|
+|---|---|---:|---|
+|1|batch514.ui.cjs chromium|300065|timeout 300000ms|
+|2|batch514.ui.cjs firefox|292154|exit 1|
+|3|reconnect517.ui.cjs chromium extension|1520|exit 1|
+|7|candy514.ui.cjs 390|714|exit 1|
+|8|candy514.ui.cjs 820|1213|exit 1|
+|9|feedthumb551.ui.cjs 390 chromium|1071|exit 1|
+|10|feedthumb551.ui.cjs 820 firefox|1502|exit 1|
+|13|shinyraid555.ui.cjs|10234|exit 1|
+|17|wild556.ui.cjs chromium|1157|exit 1|
+|18|wild556.ui.cjs firefox|1516|exit 1|
+|22|pushui502.ui.cjs|43459|exit 1|
+|25|yellow554.test.cjs|364|exit 1|
+|26|doses550.test.cjs|407|exit 1|
+|27|worker547.test.cjs|253|exit 1|
+|28|alias549.test.cjs|383|exit 1|
+|29|labels512.ui.cjs|89986|exit 1|
+|30|lite519.ui.cjs chromium|49606|exit 1|
+|31|lite519.ui.cjs firefox|54275|exit 1|
+|32|under522.ui.cjs chromium|77399|exit 1|
+|33|under522.ui.cjs firefox|79464|exit 1|
+|34|ugview513.ui.cjs|403|exit 1|
+|39|wild521.ui.cjs chromium|19264|exit 1|
+|44|outcomes520.ui.cjs firefox|51283|exit 1|
+|49|nursery518.official.cjs|296|exit 1|
+|50|npc515.official.cjs|193|exit 1|
+|71|casino540.ui.cjs|57173|exit 1|
+|75|raid530.ui.cjs chromium|16546|exit 1|
+|76|raid530.ui.cjs firefox|25741|exit 1|
+|79|forecast558.ui.cjs firefox|21106|exit 1|
+|80|v0633_559.test.cjs|6706|exit 1|
+|81|unified560.test.cjs|778|exit 1|
+|82|autoswitch560.ui.cjs chromium|10767|exit 1|
+|83|autoswitch560.ui.cjs firefox|22004|exit 1|
+|86|wild561.ui.cjs firefox|18483|exit 1|
+|89|slim563.test.cjs|434|exit 1|
+|91|autoswitch565.ui.cjs chromium|65115|exit 1|
+|92|autoswitch565.ui.cjs firefox|77401|exit 1|
+|96|ui566.ui.cjs firefox|21496|exit 1|
+|106|vx572.ui.cjs firefox|10284|exit 1|
+
+</details>
+
+### 新试包的限时结果
+
+2866026 代码的手机配置在同一台主机 CPU 0–3、同一输入签名和精度下两次独立运行。同期有其他回归负载。两次均有 125 个回调，方块均为 0/16，均有 budgetLimited。进程 CPU 仅用于排查该批处理。整机同负载有效对照 0 轮，不能报降幅。
+
+|手机模拟|秒|批处理 CPU 微秒|判定|
+|---|---:|---:|---|
+|1|67.992727|88234424|失败|
+|2|73.916452|96181580|失败|
+
+### 好友卡分批挂载复现
+
+raid530 的 1500 毫秒从首批好友卡真正出现开始计时，保留 600 毫秒点按前等待、原页面时限和缺卡断言。Chromium 通过，Firefox 点击后 worker 导入脚本报 NetworkError，2/6 原队未开战。仅对 Firefox 的离线模拟页，使用项目内 classic-user.template.js 的本地加载器供应同版本计算文件，保留真实 Worker 和消息观测。首次和压缩资源后的 partial 均 6/6、无开战、回读一致。仅验证此交互，原生扩展仍须独立复测。
+
+最终保留更简单的 static454 本机只读文件服务，让 Firefox 从临时回环地址加载未经改写的 Worker 和依赖。只提供测试目录内的 JS 与 JSON，拒绝非本地游戏请求。旧模拟加载器实验不进入产品。复核结果如下。
+
+- 原生 raid530 的 partial 390 两端 6/6，Firefox 只让 127.0.0.1 绕过阻断代理后再次通过。不能抵扣整套 raid530。
+- autoswitch560 两端通过。包含 800 只、82 好友、过期借员、400 毫秒保存和传说、团战、联盟换人。autoswitch565 Chromium 通过，Firefox 25 秒等待曾超时。shinyraid555 Firefox 本地加载器实验通过，回环测试中有 7 秒点击超时，须留失败。
+- ui566 Firefox 320、390、820、1280 横向溢出为 0。wild561 Firefox 狙击止损和预约、原生冒险页提示通过。casino540 独立 Chromium 复测钱包六次余额更新、根节点失效 0 次。
+- 两次手机地下日程、六洞和理论计算分别已用 13.959 + 17.015 + 7.295 和 16.682 + 15.777 + 9.844 秒。在首领前已超过 29 秒截止，后续受限结果不能复用。地下培养完整精度的独立提速无法解决首算耗时。先分析六洞共享前的队伍筛选和战斗路径，不能缓存不完整试算。

@@ -2,8 +2,8 @@
 // Firefox may load importScripts directly rather than through Playwright's page route.
 // Serve the same unmodified local resources on a fresh loopback origin for each test.
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path');
-module.exports=async function serve454(){
-  const root=fs.realpathSync('chrome');
+module.exports=async function serve454(dir='chrome'){
+  const root=fs.realpathSync(dir);
   const server=http.createServer((req,res)=>{
     const name=req.url.split('?')[0];
     if(req.method==='GET'&&/^\/(?:data\/)?[\w.-]+\.(js|json)$/.test(name)){

@@ -30,9 +30,10 @@ process.env.ENGINE407=engine;
     // 1. Planner「闪光狙击」dead-ordinal candy stop-loss rescue, dedicated tab & one-click booking
     const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,timezoneId:'Asia/Shanghai'});
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
+    const fixtureOrigin=browser.browserType().name()==='firefox'?await require('./static454.cjs')():'http://localhost';
     await page.route('**/*',r=>{
       const u=new URL(r.request().url()),file='chrome'+u.pathname;
-      if(u.origin==='http://localhost'&&/^\/(?:data\/)?[\w.-]+$/.test(u.pathname)&&fs.existsSync(file))return r.fulfill({path:file});
+      if(u.origin===fixtureOrigin&&/^\/(?:data\/)?[\w.-]+$/.test(u.pathname)&&fs.existsSync(file))return r.fulfill({path:file});
       return r.abort();
     });
     await page.addInitScript(()=>{
@@ -40,7 +41,7 @@ process.env.ENGINE407=engine;
       window.browser={runtime:{id:'offline',getURL:t=>location.origin+'/'+t,getManifest:()=>({version:'4.0.89'}),sendMessage:async()=>({}),onMessage:{addListener(){}}},
         storage:{local:{get:async()=>store,set:async m=>Object.assign(store,m),remove:async()=>{}},onChanged:{addListener(){}}}};
     });
-    await page.goto('http://localhost/planner.html');
+    await page.goto(fixtureOrigin+'/planner.html');
     await page.waitForFunction(()=>window.PCP_APP?.data()?.wild&&window.PCP_APP?.data()?.capture);
     await page.evaluate(({startWildN,allDex,completedMons})=>{
       const now=Date.now();
