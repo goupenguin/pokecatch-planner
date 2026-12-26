@@ -704,8 +704,8 @@ self.onmessage=async event=>{
         }
       }
     }
-    const lvReuse=!!(lv&&m.ack123&&m.ack123===lastLvAck566&&lv===lastLvVal566);
-    const wildReuse=!!(wild&&m.ack123&&m.ack123===lastWildAck566&&wild===lastWildVal566);
+    const lvReuse=!!(m.ref566&&lv&&m.ack123&&m.ack123===lastLvAck566&&lv===lastLvVal566);
+    const wildReuse=!!(m.ref566&&wild&&m.ack123&&m.ack123===lastWildAck566&&wild===lastWildVal566);
     lastLvAck566=lv?m.id:0;lastLvVal566=lv||null;
     lastWildAck566=wild?m.id:0;lastWildVal566=wild||null;
     self.postMessage({type:'result',id:m.id,why:m.why,save:pageSave,snapshot,...(delta?{delta}:{}),signature,calcSignature,...(wildReuse?{wildRef:m.ack123}:{wild}),...(lvReuse?{lvRef:m.ack123}:{lv}),observation,pace,...(m.quiet110?{quiet110:true}:{})});

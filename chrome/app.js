@@ -257,6 +257,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b||b.disabled||b.getAttribute('aria-disabled')==='true')return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['4.2.0','3槽交换提醒、0.6.332对战塔与糖厂双打全对齐、野闪诊断、slim降耗64.5%及390px手机UI重排'],
   ['4.1.1','地下自动换队极速版：用户脚本与Firefox免掀窗直读内存好友名册（Pass 1/2及派出前复核0次开窗）、Chrome隔离环境1窗共享探测并原地复用填队、已对齐槽位0开窗跳过、双Worker并行与预热合排、借宠置末格单次切栏且关闭前免清空搜索重绘，4队换队与复配提速2.2×–3.7×（开窗8–9次→1–4次）'],
   ['4.1.0','0.6.332黑鲁加石室内夜间/交换3异色槽与721物种衰减/精英V重战不借宠、招式审计防噪、全界面文案大瘦身与390px手机排版优化'],
   ['4.0.91','新增「培养 → 🏆 终极毕业」总表（18系糖厂/16方块/6地下最终最强队与125只全玩法核心进度），详情页/糖厂/方块统一唯一口味并保护已满原口味不重洗，卡片直出缺项（缺吃哪色方块/彩虹/经验糖/升阶）与终极核心标记，并优化方块与口味计算速度'],

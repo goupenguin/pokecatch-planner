@@ -291,5 +291,4 @@ html[data-pcp-waiting] [data-pcp=minbar].mini{outline:2px solid #ffcd73}
   [data-pcp=minbar][data-mode].mini[data-event416] .pcp-mini-copy{gap:0}
 }
 [data-pcp=minbar][data-mode] .guide107{display:flex;flex-direction:column;align-items:flex-start;box-sizing:border-box;width:100%;order:-5;gap:3px;border:1px solid #295454;background:#133238;border-radius:10px;color:#8de9d6;padding:7px 10px;font:650 13px/1.4 system-ui;overflow-wrap:anywhere;white-space:normal}
-[data-pcp=minbar][data-mode] .guide107 small{font:500 12px/1.4 system-ui;color:#c2d8e2}
-@media(max-width:430px){[data-pcp=minbar][data-mode]:not(.mini){max-height:min(52dvh,460px)!important;border-radius:14px!important}}`;
+[data-pcp=minbar][data-mode] .guide107 small{font:500 12px/1.4 system-ui;color:#c2d8e2}`;

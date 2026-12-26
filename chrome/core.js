@@ -234,10 +234,16 @@ function slim(raw,meta,reuse174=null){
     if(!m||!m.uid||!m.id)return;
     const r0=+m.rank||0,r=r0<=0?0:r0>=5?5:Math.floor(r0);
     const td0=+m.td||0,td=td0>0?Math.floor(td0):0;
-    const mon={u:m.uid,i:m.id,l:m.level||1,x:m.xp||0,s:m.shiny?1:0,r,c:m.caughtAt||0,w:where,td,taste:m.taste||null,fav:m.fav?1:0};
-    if(linkTo)mon.link89=(m.reg==='kanto2'?'johto':m.reg||'kanto')===linkTo;
-    if(m.noEgg)mon.noEgg=true;
-    if((m.id===172||m.id===17201)&&Number.isSafeInteger(m.ek)){mon.eggK165=m.ek;mon.eggParent165=m.pa?.id}
+    let mon;
+    if(!linkTo&&!m.noEgg&&!(m.id===172||m.id===17201)){
+      mon={u:m.uid,i:m.id,l:m.level||1,x:m.xp||0,s:m.shiny?1:0,r,c:m.caughtAt||0,w:where,td,taste:m.taste||null,fav:m.fav?1:0};
+    }else{
+      mon={u:m.uid,i:m.id};
+      if(linkTo)mon.link89=(m.reg==='kanto2'?'johto':m.reg||'kanto')===linkTo;
+      if(m.noEgg)mon.noEgg=true;
+      if((m.id===172||m.id===17201)&&Number.isSafeInteger(m.ek)){mon.eggK165=m.ek;mon.eggParent165=m.pa?.id}
+      mon.l=m.level||1;mon.x=m.xp||0;mon.s=m.shiny?1:0;mon.r=r;mon.c=m.caughtAt||0;mon.w=where;mon.td=td;mon.taste=m.taste||null;mon.fav=m.fav?1:0;
+    }
     if(m.shiny&&m.wk!=null&&Number.isInteger(+m.wk))mon.wk=+m.wk;
     if(m.penCandy!=null&&Number.isFinite(+m.penCandy))mon.penCandy=+m.penCandy;
     if(m.ot)mon.o=1;
@@ -245,10 +251,10 @@ function slim(raw,meta,reuse174=null){
     if(Array.isArray(m.ban)&&m.ban.length){
       const bn=[];for(let bi=0;bi<m.ban.length;bi++)if(typeof m.ban[bi]==='string')bn.push(m.ban[bi]);
       mon.b=bn;
-      if(where!=='pension'&&m.ban.length>40)mon.towerBan=m.ban.slice();
     }
     if(!m.shiny&&!m.ot&&!m.lent&&Number.isSafeInteger(m.wk))mon.normalWk=m.wk;
     if(m.reg&&(where!=='pension'||linkTo))mon.towerRegion=m.reg;
+    if(where!=='pension'&&m.ban?.length>40)mon.towerBan=m.ban.slice();
     mons.push(mon);
   };
   const crMons=S.candy?.run?.mons;
@@ -364,7 +370,7 @@ function slim(raw,meta,reuse174=null){
         dem:Number.isInteger(o.dem)&&o.dem>=0&&o.dem<=3?o.dem:null,
         ...(Number.isFinite(o.tt)&&o.tt>0?{tt:o.tt}:{}),
         at:Number.isSafeInteger(Math.round(+o.at))&&+o.at>0?Math.round(+o.at):0,expires:Number.isSafeInteger(Math.round(+o.expires))&&+o.expires>0?Math.round(+o.expires):0})),
-      totalOffers:posted214.length,
+      ...(posted214.length?{totalOffers:posted214.length}:{}),
       day:S.worldDay?.d,used:S.worldReset1912&&Array.isArray(S.worldDay?.ns)?S.worldDay.ns.slice(0,3):[]},
     wildGifts:wildGifts(S.adv?.gifts),
     ...(S.link?.from?{penFrom528:S.link.from}:{}),
