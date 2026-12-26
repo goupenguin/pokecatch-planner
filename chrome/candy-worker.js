@@ -130,6 +130,17 @@ function source450(x,scope){
   }
   return (a>>>0).toString(36)+'-'+(b>>>0).toString(36);
 }
+function cloneInput574(input){
+  return {
+    ...input,
+    team:Array.isArray(input.team)?input.team.slice():input.team,
+    badges:Array.isArray(input.badges)?input.badges.slice():input.badges,
+    buffs:input.buffs?Object.fromEntries(Object.entries(input.buffs).map(([k,v])=>[k,v&&typeof v==='object'?{...v}:v])):input.buffs,
+    items:input.items?{...input.items}:input.items,
+    roam:input.roam?{...input.roam}:input.roam,
+    giantContext:input.giantContext?{...input.giantContext,stones:input.giantContext.stones?{...input.giantContext.stones}:undefined,gifts:input.giantContext.gifts?{...input.giantContext.gifts}:undefined}:input.giantContext
+  };
+}
 function replayTeam(input){
   const candy=input.mode==='candy',n=candy?(input.native224?(input.deep224?256:input.light224||input.paired403===12?12:32):16):96;
   const z=candy?null:giantEngine.LegendZones.get(+input.bid);
@@ -164,7 +175,7 @@ function replayTeam(input){
   try{
     for(let seed=results.length+1;seed<=n;seed++){
       clock=baseTime;
-      const state=prepare(structuredClone(input)),a=state.adv;
+      const state=prepare(fast415?cloneInput574(input):structuredClone(input)),a=state.adv;
       // batchKey415 includes both dex lists. Candy battles cannot add captures.
       if(fast415)state.dex481=Game.pcpReplay123.dex481;
       a.unlocked=input.unlocked;a.chapter=input.chapter;
