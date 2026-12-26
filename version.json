@@ -1,11 +1,10 @@
 {
-  "version": "5.8.0",
-  "summary": "根治长挂事件与Worker泄漏(面板监听141→6/游戏离页246→0)、热点DOM查询-91.3%、油猴实时借宠桥补齐与0.6.332三项经济P1闭环",
-  "sha256": "12a96d6e10b37af925317bde8c7d80dad67e69a3bdd6801b64b0cdb7060a3607",
-  "firefoxSha256": "cbe45f9a9c1f193b7e29439597e5358d255dd1d9883cceeb1a6b47caf3378473",
-  "userscriptSha256": "bfa018ef9807fa833987f5941254fcfc7dd3723a01bd1d88fd0ffcd8ddf75f2b",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/99d3df7c6f5a06aa85a88ae7cc0ada5f3025e46d/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/99d3df7c6f5a06aa85a88ae7cc0ada5f3025e46d/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/99d3df7c6f5a06aa85a88ae7cc0ada5f3025e46d/pcplanner.user.js",
-  "revision": "99d3df7c6f5a06aa85a88ae7cc0ada5f3025e46d"
+  "version": "5.9.0",
+  "summary": "修复73好友借宠漏强克制Bug(胜率6.84%→15.04%)、三引擎100%逐比特提速56%、面板冷启-29%与0.6.332经济/异常健康界面直出",
+  "sha256": "c742e7414c34f3047eb414a55264bbe7d0b7af0081017f50e7202b6570069647",
+  "firefoxSha256": "bf99b814e23f1dd4e2047de37356913753201e6c3f589157ff7c354e8b6808ba",
+  "userscriptSha256": "4e1c27f6ddf873d9bb874e43ad5677043ce0d3eeca9b79df11d6250528b8284f",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
