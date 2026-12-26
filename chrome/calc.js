@@ -858,7 +858,7 @@ C.ugSalvageCompare=(snap,dayPlan,opts={})=>{
   return {directLegEV:directLeg,salvageShardsEV:salvageShards,directShardsEV:directShards,
     totalShardsEV:totalShards,purchasableInt,shardRemainder,shopAvailable,
     upgradeLegEV:final[3]-geo[3],strategyALegendary:final[3],
-    strategyBLegendary:directLeg+(shopAvailable===true?purchasableInt:0),
+    strategyBLegendary:final[3]+(shopAvailable===true?purchasableInt:0),
     targetColor,targetFraction,supremeNonSalvageable:final[4],finalTiers:final};
 };
 C.ugBiomes=()=>Object.keys(D.ug.biomes);

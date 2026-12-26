@@ -91,10 +91,11 @@ const near = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-9, `${msg}: ${a} != $
   near(up.salvageShardsEV, up.finalTiers[0] * 5 + up.finalTiers[1] * 10 + up.finalTiers[2] * 20, 'salvage = sum over final tiers 0..2');
 
   // 8. Strategy A vs Strategy B reporting matches the existing upgrade EV model.
-  const mixed = PCC.ugSalvageCompare({}, [{ geo: [10, 20, 30, 40, 0], shards: 0 }], { color: 'fire', shop: ['fire'] });
+  const mixed = PCC.ugSalvageCompare({}, [{ geo: [10, 20, 30, 40, 0], shards: 1500 }], { color: 'fire', shop: ['fire'] });
   assert.equal(mixed.directLegEV, 40);
   near(mixed.strategyALegendary, 40 + 0.03 * (30 + 0.06 * (20 + 0.10 * 10)), 'strategy A = existing direct + upgrade legendary EV');
   assert.equal(mixed.upgradeLegEV, mixed.strategyALegendary - 40);
+  near(mixed.strategyBLegendary, mixed.strategyALegendary + mixed.purchasableInt, 'strategy B keeps all final legendary gems (direct + upgraded) plus shop-bought gems');
 
   // 9. Read-only: inputs are never mutated.
   const inputRows = [{ geo: [10, 0, 0, 0, 0], shards: 20, fb: 0.1 }];
