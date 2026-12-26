@@ -11804,6 +11804,8 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     clearTimeout(friendWorkerTimer582);
     if(friendWorker582)friendWorkerTimer582=setTimeout(dropFriendWorker582,180000);
   }
+  window.addEventListener('pagehide',dropFriendWorker582);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden&&!active472)dropFriendWorker582()});
   function stopFriend472(terminateWorker582=false){
     const a=active472;if(!a)return;
     clearTimeout(a.timer);
@@ -13919,7 +13921,7 @@ let liveEta33;
           }
           const live=check();
           if(savedSlots440(picker,live.eventTeams?.[target]))return;
-          await yieldFast566();
+          await sleep(16);
         }
         if(!friend472&&saveApplied!==saveSequence&&!(typeof closing566!=='undefined'&&closing566&&savedSlots440(picker,arReadSave(false,true)?.eventTeams?.[target])))
           throw Error('存档同步超时，请核对当前格子');
