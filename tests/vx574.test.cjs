@@ -38,7 +38,7 @@ const vm = require('node:vm');
   const planVal = PCP.pushDrainPlan574(11006, snap, null, 'value');
   assert.ok(planVal.remainShots >= 1600 && planVal.remainShots <= 1900, `expected ~1725 recycled drops, got ${planVal.remainShots}`);
   assert.ok(planVal.estReturnCoins >= 5000 && planVal.estReturnCoins <= 8000, `expected ~6250 returned coins, got ${planVal.estReturnCoins}`);
-  assert.ok(planVal.etaSec > 2000 && planVal.etaSec < 4500, `expected ~53m ETA in value mode, got ${planVal.etaSec}s`);
+  assert.ok(planVal.etaSec > 400 && planVal.etaSec < 1200, `expected ~11m ETA in VX582 smart value mode, got ${planVal.etaSec}s`);
   assert.ok(planVal.skyDrops >= 30, `expected >=30 sky drops, got ${planVal.skyDrops}`);
   assert.ok(planVal.estItems >= 10, `expected >=10 pushed items, got ${planVal.estItems}`);
   assert.ok(planVal.estSellMoney >= 250000, `expected >=250k ₽ sell value, got ${planVal.estSellMoney}`);
@@ -47,10 +47,11 @@ const vm = require('node:vm');
   assert.equal(planVal.mega.willTrigger, true, 'Alakazite triggers within full drain');
   assert.ok(planVal.mega.etaText.length > 0, 'Alakazite ETA text present');
 
-  // Mode speed ordering: direct < center < value
+  // Mode speed ordering: VX582 smart value < direct < center < items
   const planDir = PCP.pushDrainPlan574(11006, snap, null, 'direct');
   const planCtr = PCP.pushDrainPlan574(11006, snap, null, 'center');
-  assert.ok(planDir.etaSec < planCtr.etaSec && planCtr.etaSec < planVal.etaSec, 'direct < center < value ETA');
+  const planItm = PCP.pushDrainPlan574(11006, snap, null, 'items');
+  assert.ok(planVal.etaSec < planDir.etaSec && planDir.etaSec < planCtr.etaSec && planCtr.etaSec < planItm.etaSec, 'value < direct < center < items ETA');
 
   // Live session Bayesian return-rate blending: higher live return -> more projected total drops
   const hotSession = { paid: 2000, won: 1100 }; // 55% live return vs 36.2% prior
