@@ -2,7 +2,7 @@
    设计规则参考：anthropics/skills frontend-design（一处重点、动效只回应操作、避免千篇一律的卡片）、nextlevelbuilder/ui-ux-pro-max-skill（对比度≥4.5、点按反馈、44px 触控、语义色变量、4/8 间距）。 */
 :root{--bg:#12141c;--panel:#1c2030;--panel-2:#252a3d;--line:#333a52;--text:#eef1f8;--muted:#aab2c8;--red:#e3353b;--red-dark:#a8202a;--yellow:#ffcb05;--blue:#3b6fe0;--blue-2:#6f9bff;--green:#4cc96a;--pink:#ff7ab8;
   --card:var(--panel);--fg:var(--text);--sub:var(--muted);--ok:var(--green);--miss:#ff8a8a;--acc:var(--blue-2);--shiny:var(--yellow);--r-lg:16px;--r-md:12px;--r-sm:8px;
-  --px:"Jersey 10","Jersey 15",ui-monospace,monospace;--ui:-apple-system,"PingFang SC","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif}
+  --px:"Jersey 10","Jersey 15",ui-monospace,monospace;--ui:-apple-system,"PingFang SC","Microsoft YaHei UI","Segoe UI Emoji","Segoe UI Symbol","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 var(--ui);-webkit-font-smoothing:antialiased}
 b,strong{font-weight:700}
@@ -147,8 +147,6 @@ details.card>summary{min-height:36px}
 .spr{width:68px;height:56px}.slot .spr{width:68px;height:56px}
 .brand img{width:68px;height:56px;margin:-6px 0}
 .mon{padding:0 12px 0 2px}.slot{padding:0 12px 0 2px}
-#tabs{display:grid;grid-template-columns:repeat(6,1fr)}
-#tabs button{padding:6px 2px}
 .stc.none .mgs,.stc.none .stn{filter:grayscale(1) brightness(.7)}
 .stc .art img.stn{width:32px;height:32px}
 details.card>summary .spr{margin:-6px 0}
@@ -185,7 +183,7 @@ details.card>summary .spr{margin:-6px 0}
 .rotom-slot>div+div{display:flex;flex-wrap:wrap;gap:0 20px;font-variant-numeric:tabular-nums;color:var(--muted)}
 .rotom-slot span{white-space:nowrap}
 .dex-list{display:flex;flex-direction:column;gap:8px}
-.dex-row{display:grid;grid-template-columns:68px 1fr auto;gap:8px 10px;align-items:center;padding:8px;border-radius:12px;background:#ffffff0a;border:1px solid #ffffff18}
+.dex-row{contain:layout style;display:grid;grid-template-columns:68px minmax(0,1fr) auto;gap:8px 10px;align-items:center;padding:8px;border-radius:12px;background:#ffffff0a;border:1px solid #ffffff18}
 .dex-row .spr{grid-row:1/3}
 .dex-n{font-weight:700}
 .dex-id{color:#8b93a8;font-size:12px;margin-left:6px}
@@ -368,7 +366,6 @@ header #ver{font-size:15px;padding:2px 8px 0;margin-left:2px;flex:none;white-spa
 .card,main,section{min-width:0;overflow-wrap:anywhere}
 }
 @media (max-width:400px){
-#tabs{grid-template-columns:repeat(3,minmax(0,1fr))}
 header{gap:4px 6px}
 header button{min-height:38px;padding:4px 10px;font-size:14px}
 header #stamp{flex:1 1 100%;order:6}
@@ -438,7 +435,7 @@ ol.t10 li.dim{opacity:.45;filter:grayscale(.9)}
 
 .p2-sub{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:4px 0}.p2-sub img{width:32px;height:32px;image-rendering:pixelated}.p2-full{margin-top:6px}
 /* 0.2.9.2：标签排成整齐的几行，最后一行不落单 */
-#tabs{display:flex!important;flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
+#tabs{display:flex!important;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
 #tabs button{flex:0 0 auto!important;white-space:nowrap!important;padding:6px 10px!important}
 .td-b{min-width:0;flex:1 1 auto}
 /* 地下通道每队 3 只：三列排开，不再挤成六列里的窄条 */
@@ -1474,8 +1471,6 @@ html[data-fit] body #main[data-page] :is(.chip,.pill,.bcard,.bmini,.ccard) img{o
 html[data-fit] body #main[data-page] button:focus-visible{outline:2px solid var(--mint);outline-offset:1px}
 }
 @media(max-width:345px){
-html[data-fit] body #main[data-page] .bgrid2>.bmini{grid-template-columns:25px minmax(0,1fr);padding:5px}
-html[data-fit] body #main[data-page] .bgrid2>.bmini>img{width:25px;height:25px}
 html[data-fit] body #main[data-page] #score-type{grid-template-columns:repeat(5,minmax(0,1fr))}
 html[data-fit] body #main[data-page] #score-type button:first-child{grid-column:span 2}
 }
@@ -1594,7 +1589,7 @@ body #main .home105 .tiles105 button[data-t=wild]{--a:#ffd98d}
 body #main .home105 .tiles105 button[data-t=ug]{--a:#a9b1ff}
 body #main .home105 .tiles105 button[data-t=breed]{--a:#ffadc4}
 .home105 .tiles105 svg{color:var(--a)}
-body #main .home105 .tiles105 small{grid-column:1/-1;font:500 12px/1.35 system-ui;color:#c0d6e7;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+body #main .home105 .tiles105 small{grid-column:1/-1;font:500 12px/1.35 var(--ui);color:#c0d6e7;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 body #main .home105 .links105{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:0}
 body #main .home105 .links105 button[data-t],body #main .home105 .daily105 button[data-t]{border-radius:9px;color:#d8e8f6;background:#1a3046;min-height:38px;margin:0;font-size:13px;font-weight:600;padding:4px 2px;min-width:0;text-align:center;border:0}
 body #main .home105 .daily105 button[data-t]{padding:4px 8px;min-height:32px;color:#8ee6d6;background:#14323b;font-size:12px}
@@ -1752,7 +1747,7 @@ body #main .route106 button:focus-visible,body #main .route106 button:hover{outl
 
 /* Game navigation, with a separate planner shortcut row. */
 html body #tabs .tools2111{display:grid;grid-template-columns:minmax(0,1fr) minmax(56px,19%);width:100%;flex:1 0 100%;gap:5px}
-html body #tabs .tools2111 button{min-height:36px!important;min-width:0;padding:3px!important;border:1px solid #424c69;border-radius:10px;font:600 13px/1.2 system-ui;color:#eef1f8;background:#252a3d}
+html body #tabs .tools2111 button{min-width:0;padding:3px!important;border:1px solid #424c69;border-radius:10px;font:600 13px/1.2 var(--ui);color:#eef1f8;background:#252a3d}
 html body #tabs .tools2111 button:last-child{color:#ffdc56}
 html body #tabs .main-tabs button{position:relative}
 html body #tabs [data-ug-mark]{position:absolute;right:1px;top:0;color:#ffcb05;font-size:10px;line-height:1}
@@ -1772,7 +1767,7 @@ html[data-skin=native] dialog.task2111{background:#1c2030!important;border:2px s
 html[data-skin=native] body #main :is(h2,h3),html[data-skin=native] dialog.task2111 [data-tasks]>div:not([style*="grid"]){color:#ffda55!important}
 html[data-skin=native] dialog.task2111 input{background:#141826;color:#eef1f8;border:2px solid #414960}
 html[data-skin=native] dialog.task2111::backdrop{background:#090b14b8}
-@media(max-width:360px){html[data-fit][data-skin=native] body #tabs :is(.main-tabs,.subtabs)>button[data-t]{font-size:12px!important;padding-inline:0!important}}
+@media(max-width:360px){html[data-fit][data-skin=native] body #tabs :is(.main-tabs,.subtabs)>button[data-t]{font-size:12px!important}html[data-fit][data-skin=native] body #tabs .main-tabs>button[data-t]{padding-inline:0!important}}
 html[data-skin=native] body #main .home105 .route106{background:#1c2030;border:2px solid #414960;border-radius:12px}
 html[data-skin=native] body #main .home105 .focus105 .index106{background:#ffcb05;color:#241e0a}
 html[data-skin=native] body #main .home105 .tiles105 button[data-t]{background:#252a3d!important;border:1px solid #424c69;border-radius:10px;box-shadow:0 2px #101321}
@@ -1782,7 +1777,6 @@ html[data-skin=native] body #main .home105 .progress106 i{background:#ffcb05}
 
 /* Planner sheets and action hierarchy. Keep group controls outside the scroll area. */
 html body #tabs .tools2111{grid-template-columns:minmax(0,1fr) repeat(2,minmax(54px,20%));gap:5px}
-html body #tabs .tools2111 button{min-height:38px!important}
 html body #tabs .tools2111 [data-find218]{text-align:left;padding-inline:10px!important}
 html body #tabs .tools2111 [data-find218]::before{content:"";display:inline-block;vertical-align:middle;width:16px;height:16px;margin-right:6px;background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23c3c9d8' stroke-width='2'%3E%3Ccircle cx='8' cy='8' r='6'/%3E%3Cpath d='M12 12L18 18'/%3E%3C/svg%3E")}
 dialog.task2111{box-sizing:border-box;width:min(94vw,460px);max-width:96vw;max-height:90vh;max-height:90dvh;overflow:hidden;padding:12px;border:2px solid #435474;border-radius:14px;background:#102538;color:#eef1f8;overscroll-behavior:contain}
@@ -1874,6 +1868,7 @@ body main .hours312 button{min-width:0;padding:6px 1px;font-size:13px;line-heigh
 /* Five destinations, with both daily reward guides on the first row. */
 html[data-fit] body #tabs .main-tabs,html body #tabs .main-tabs{grid-template-columns:repeat(5,minmax(0,1fr))!important}
 html[data-fit] body #tabs .main-tabs>button[data-t]{min-width:0!important;padding-inline:2px!important}
+html[data-fit] body #tabs :is(.main-tabs,.subtabs)>button[data-t],html[data-fit] body #tabs .tools2111>button{min-height:var(--hit590,44px)!important;touch-action:manipulation}
 
 [data-line="yellow"]{--feed441:#ffd25b}
 [data-line] .dot.g{background:var(--feed441)}
@@ -1906,7 +1901,7 @@ html[data-fit] body #tabs .main-tabs>button[data-t]{min-width:0!important;paddin
     gap:5px;padding:4px 0 2px;scrollbar-width:none;-webkit-overflow-scrolling:touch;scroll-snap-type:x proximity
   }
   html body #tabs .subtabs[data-group86]>button,html[data-fit] body #tabs .subtabs[data-group86]>button{
-    flex:0 0 auto!important;min-height:36px!important;padding:4px 11px!important;border-radius:999px!important;
+    flex:0 0 auto!important;min-width:var(--hit590,44px)!important;padding:4px 11px!important;border-radius:999px!important;
     background:var(--surface-2);border:1px solid var(--border-1)!important;scroll-snap-align:start
   }
   html body #tabs .subtabs[data-group86]>button.on,html[data-fit] body #tabs .subtabs[data-group86]>button.on{
@@ -1930,12 +1925,12 @@ html[data-fit] body #tabs .main-tabs>button[data-t]{min-width:0!important;paddin
 .hub-nav567 button[aria-pressed="true"],.train-sub567 button[aria-pressed="true"]{background:#233554;border-color:#ffd66699;color:#ffe28a}
 
 /* VX570: v5.1.0 Unified Design System — 5-Row Daily Cockpit, Missing-Dex Channel Pills, Trade Advisor & Quick-5 Settings */
-.cockpit570{background:linear-gradient(160deg,#182438,#141b2c);border:1px solid #355072;border-radius:14px;padding:10px 12px;margin:0 0 10px}
+.cockpit570{contain:layout style;min-width:0;overflow-wrap:anywhere;background:linear-gradient(160deg,#182438,#141b2c);border:1px solid #355072;border-radius:14px;padding:10px 12px;margin:0 0 10px}
 .ck570-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:7px}
 .ck570-head strong{font-size:15px;color:#ffe48d;letter-spacing:.01em}
 .ck570-stat{font-size:12px;font-weight:700;padding:2px 9px;border-radius:999px;background:#14363a;color:#8cf2d4;border:1px solid #2f6c72}
 .ck570-rows{display:flex;flex-direction:column;gap:5px}
-.ck570-row{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:10px;background:#101829;border:1px solid #26354e}
+.ck570-row{min-width:0;display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:10px;background:#101829;border:1px solid #26354e}
 .ck570-dot{width:8px;height:8px;border-radius:50%;flex:none;background:#6d819c}
 .ck570-row.tone-ok .ck570-dot{background:#4cc96a;box-shadow:0 0 6px #4cc96a88}
 .ck570-row.tone-warn .ck570-dot{background:#ffcb05;box-shadow:0 0 6px #ffcb0588}
@@ -1945,7 +1940,7 @@ html[data-fit] body #tabs .main-tabs>button[data-t]{min-width:0!important;paddin
 .ck570-main b{font-size:13.5px;color:#edf4ff;line-height:1.3}
 .ck570-main small{font-size:12px;color:#b4c6de;line-height:1.35;overflow-wrap:anywhere}
 .ck570-acts{display:flex;gap:4px;flex:none;flex-wrap:wrap;justify-content:flex-end}
-.ck570-acts .chip{min-height:32px;padding:3px 9px;font-size:12px;border-radius:8px;margin:0}
+#main .ck570-acts .chip{min-height:var(--hit590,44px);min-width:var(--hit590,44px);padding:3px 9px;font-size:12px;border-radius:8px;margin:0}
 .chan570{display:inline-flex;align-items:center;min-height:28px;padding:2px 8px;border-radius:999px;font-size:11.5px;font-weight:700;border:1px solid #355070;background:#14253a;color:#cce6ff;margin:2px 4px 0 0;cursor:pointer;box-shadow:none}
 .chan570.c-evo{background:#2d2248;border-color:#7f5fd4;color:#e0cfff}
 .chan570.c-snipe{background:#3c3114;border-color:#d4a738;color:#ffe694}
@@ -1971,7 +1966,8 @@ html[data-fit] body #tabs .main-tabs>button[data-t]{min-width:0!important;paddin
 @media (max-width:560px){
   .s570-grid{grid-template-columns:1fr}
   .ck570-row{flex-wrap:wrap}
-  .ck570-acts{width:100%;justify-content:flex-start;padding-left:16px}
+  .ck570-main{flex-basis:10em}
+  .ck570-acts{max-width:100%;margin-inline-start:auto}
 }
 /* VX569: Symmetric 3x2 tablet/desktop home subtabs (fixes 5543.jpg 4+2 ragged wrap) & Global Optimizer card */
 @media (min-width:621px){
