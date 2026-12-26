@@ -826,7 +826,7 @@ function offerSave(why,force,raw=rawSave()){
     if(last&&last.id===saveSequence&&last.raw===raw&&last.lockOnly===pureAFK&&
        last.active===(!paused&&!pureAFK)&&last.rewards174===rewards174&&last.trace499===traceRequest499&&last.quiet110===quiet110&&last.candy429===reserve429)return false;
   }
-  saveRaw=raw;const job={type:'save',candy429:reserve429,pageHour221:new Date().getHours(),id:++saveSequence,raw,delta174:true,rewards174,trace499:traceRequest499,device:navigator.userAgent.slice(0,60),why:why||'auto',active:!paused&&!pureAFK,lockOnly:pureAFK,quiet110,lockAck:lockBase?.id,patch123:why!=='resync'&&!saveFallback,ack123:saveApplied};
+  saveRaw=raw;const job={type:'save',candy429:reserve429,pageHour221:new Date().getHours(),id:++saveSequence,raw,delta174:true,ref566:true,rewards174,trace499:traceRequest499,device:navigator.userAgent.slice(0,60),why:why||'auto',active:!paused&&!pureAFK,lockOnly:pureAFK,quiet110,lockAck:lockBase?.id,patch123:why!=='resync'&&!saveFallback,ack123:saveApplied};
   if(saveBusy)savePending=job;else sendSave(job);return true
 }
 function snapshot20(full=true){

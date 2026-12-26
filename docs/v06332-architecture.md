@@ -41,3 +41,14 @@
 - 离线回归一键命令：`node scripts/qa-release443.cjs --all 4`（双轮核心 + 20 路 UI + 36 路三端解包原生视图 + `qa-regressions519.cjs` 全量回归）。
 - 版本递增：`node scripts/qa-release443.cjs --next <版本> "<摘要>"`（已同时支持补丁位 `X.Y.Z+1` 与次版本 `X.Y+1.0`）。
 - 知识库索引校验：`python scripts/knowledge.py --check`（校验 94 项需求台账并刷新本地 SQLite FTS5 数据库）。
+
+## 5. `4.2.0`（`VX566`）新增持久契约
+1. **对战塔（`C05`）与糖果工厂（`#09`）双打/僵局公式**：
+   - 2+ 非群战对手时，自动换人评分走调和公式 `Math.log2(max(1/out) / sum(1/in)) - weaknessPenalty`（`Aa566 = {4: 1.5, 2: 0.5}`），并在 `candy-engine.js` 慢路径、`pcpFast415` 快路径与 `tower-engine.js` 同步生效；僵局判胜分母在塔/糖厂模式按 `TEAM_SIZE` 缩放。
+   - `tower-engine.js` 内置 `ABOVE: 10` 超等后备排序与 `unique` 过滤；`cf.js` 联盟图鉴上限章节阈值为 `[96, 77, 60, 43, 25]`，缓存版本号 `c06-tower566` / `candy-replay566.ff1`。
+2. **3 槽并发交换提醒（`TRADE027-REM` / `TRADE271`）**：
+   - 普通+异色世界挂单共用 `OFFERS = 3` 上限（`trade107.totalOffers` 仅在非空时写入，保证空挂单下与 `worker547` 基线逐字节一致）；`tradeDeadlines214` 过滤已结/发送中/撤销单并取整排序；HUD/面板动态显示 `winTxt`（`0.6.332` `2 小时内成交` vs 旧档 `30 分钟`）。
+3. **野生异色偏差全维诊断（`#81`）**：
+   - `wildObserved505` / `wildLockNormalize` / `wildLockReconcile` 在错物种与切图错路异色目击时均保留 `seenCh`、`seenNodeName`、`seenPhase`、`seenBuffs`，由 `outcomes.js` 与 `app.js` 明确标示「切图不符」「路段不符」。
+4. **常驻性能与 390px 布局红线**：
+   - `slim()` 必须保持 `mon` 字段插入顺序（`u, i, link89, noEgg, eggK165, eggParent165, l, x, s, r, c, w, td, taste, fav, ...`）以确保 `worker547` 哈希兼容；游戏页热路径禁用跨子树 `:has()`；手机端浮动 HUD 维持 `≤40vh` 避免遮挡原生编队按钮；规划器首页 `.home105` 置顶，次级抽屉统一 `.drawer-stack` 手风琴且 `[data-fold=todo164]`/`[data-fold=goals164]` 直达 `#main`。
