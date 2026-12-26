@@ -1883,27 +1883,51 @@ function compareLend440(job,snap,roster,c,sh,rule){
       twins.get(rep).push(m);
     }else if((distinct.get(key)?.bonus??-1)<m.bonus)distinct.set(key,m);
   }
-  const prices=new Map();
+  const prices=new Map(),simMemo568=l.auto472===true?new Map():null,payMemo568=new Map();
+  let small568=false;
+  const monSig568=m=>m.i+':'+m.l+':'+m.r+':'+(m.s?1:0)+':'+(m.s&&m.borrowed?c.borrowedShinyBonus559(m):0)+':'+(m.taste?JSON.stringify(m.taste):'');
   const score=(team,bonus,full)=>{
-    const samples=[],n=full?96:16,meta=full?{}:null;
-    // Uniform screening engine: ugDepthFast now synthesizes calibrated grids for
-    // all D.bloc.sp forms, eliminating apples-to-oranges bias against off-grid friends.
-    const engine=full?c.ugDepth:c.ugDepthFast;
-    const floor=engine(b,team,sh,start,n,full?7:13,samples,meta);
-    if(!Number.isFinite(floor)||samples.length!==n)return null;
+    const n=full?96:16;
+    let floor,samples,meta=null;
+    if(simMemo568&&!small568){
+      let a=monSig568(team[0]),d=monSig568(team[1]),v=monSig568(team[2]);
+      if(!full){if(a>d){const t=a;a=d;d=t}if(d>v){const t=d;d=v;v=t}if(a>d){const t=a;a=d;d=t}}
+      const sk=(full?'1|':'0|')+a+'|'+d+'|'+v;
+      let hit=simMemo568.get(sk);
+      if(!hit){
+        const sArr=[],mObj=full?{}:null;
+        const engine=full?c.ugDepth:c.ugDepthFast;
+        const fl=engine(b,team,sh,start,n,full?7:13,sArr,mObj);
+        if(!Number.isFinite(fl)||sArr.length!==n)return null;
+        hit={floor:fl,samples:sArr,meta:mObj};
+        simMemo568.set(sk,hit);
+      }
+      floor=hit.floor;samples=hit.samples;meta=hit.meta;
+    }else{
+      samples=[];meta=full?{}:null;
+      const engine=full?c.ugDepth:c.ugDepthFast;
+      floor=engine(b,team,sh,start,n,full?7:13,samples,meta);
+      if(!Number.isFinite(floor)||samples.length!==n)return null;
+    }
     let value=0;
     const loot=full?{money:0,shards:0,rare:0,exp:0,evo:0,berry:0,fossil:0,plate:0,geodes:0,legend:0,mega:0,value:0}:null;
     // Report the *same* sampled floors as the decision. Do not price a
     // fractional mean floor, or apply friendship to geodes, plates or fossils.
-    for(const f of samples){
-      if(!prices.has(f))prices.set(f,c.ugLootEV(f,start));
-      const ev=prices.get(f);
-      value+=PCP.ugLendPayout440(goal,ev,f,bonus);
+    for(let si=0;si<n;si++){
+      const f=samples[si];
+      let ev=prices.get(f);
+      if(!ev){ev=c.ugLootEV(f,start);prices.set(f,ev)}
       if(loot){
+        value+=PCP.ugLendPayout440(goal,ev,f,bonus);
         for(const k of ['money','shards','rare','exp','evo','berry','fossil','plate','value'])
           loot[k]+=PCP.ugLendPayout440(k,ev,f,bonus)||0;
         loot.geodes+=(ev.geode0||0)+(ev.geode1||0)+(ev.geode2||0)+(ev.geode3||0)+(ev.geode4||0);
         loot.legend+=ev.geode3||0;loot.mega+=ev.geode4||0;
+      }else{
+        const pk=f*32+bonus;
+        let pv=payMemo568.get(pk);
+        if(pv===undefined){pv=PCP.ugLendPayout440(goal,ev,f,bonus);payMemo568.set(pk,pv)}
+        value+=pv;
       }
     }
     if(loot)for(const k of Object.keys(loot))loot[k]/=n;
@@ -1947,7 +1971,7 @@ function compareLend440(job,snap,roster,c,sh,rule){
     }
     const seen=new Set(),own=[],lent=[],perFriend=new Map();
     const order=(a,b)=>b.x.value-a.x.value||b.x.floor-a.x.floor;
-    const small=pool.length<=5&&friends.length<=2;
+    const small=small568=pool.length<=5&&friends.length<=2;
     const consider=(team,m=null)=>{
       if(late()||!c.teamLegal(team,rule))return;
       const key=small?JSON.stringify(team.map(v=>v.u)):team.map(v=>String(v.u)).sort().join('|');
@@ -1974,9 +1998,10 @@ function compareLend440(job,snap,roster,c,sh,rule){
     };
     // Screen by biome and include strong reserves outside the grid before
     // replaying swaps. Keep the verified owned team in every search.
-    let eligible=pool;
+    let eligible=pool,pool24=null;
     if(pool.length>36){
-      const short=new Set([...owned,...c.ugPool(b,pool,sh,24)]);
+      pool24=c.ugPool(b,pool,sh,24);
+      const short=new Set([...owned,...pool24]);
       const reserves=[];
       for(const m of pool)if(!short.has(m)){
         const score=c.ugReserveRank(m,sh);
@@ -1988,7 +2013,7 @@ function compareLend440(job,snap,roster,c,sh,rule){
       for(const {m} of reserves)short.add(m);
       eligible=[...short];
     }
-    const anchors=small?pool:[...new Set([...owned,...c.ugPool(b,eligible,sh,3)])];
+    const anchors=small?pool:[...new Set([...owned,...(pool24?pool24.slice(0,3):c.ugPool(b,eligible,sh,3))])];
     if(small){
       for(const a of anchors)for(const d of anchors){
         if(late())return {none:1};
@@ -2036,10 +2061,12 @@ function compareLend440(job,snap,roster,c,sh,rule){
           if(cur.team[i]===cur.m)continue;
           for(const v of rebuildPool){
             if(late())return {none:1};
+            if(v===cur.team[0]||v===cur.team[1]||v===cur.team[2])continue;
             const t=cur.team.slice();t[i]=v;consider(t,cur.m);
           }
           const rows=cur.m?lent:own;
-          const next=rows.filter(r=>r.m===cur.m).sort(order)[0];
+          let next=null;
+          for(const r of rows)if(r.m===cur.m&&(!next||order(r,next)<0))next=r;
           if(next)cur=next;
         }
       }

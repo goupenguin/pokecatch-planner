@@ -257,6 +257,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b||b.disabled||b.getAttribute('aria-disabled')==='true')return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['4.2.3','地下推荐页进页免掀窗自动合入好友与四区派队零重算同源对齐、手动开槽friendLane472/solveLend440直通复用、单槽极速内存合排、关窗出发按钮竞态修复及synthGrid/ugSupports冷态减算33.4%'],
   ['4.2.2','推币机算回币净花/投光预算控制、地下推荐与四区自动配队同源对齐及更新失败原因细化'],
   ['4.2.1','3槽交换提醒、0.6.332对战塔与糖厂双打全对齐、野闪诊断、slim降耗64.5%及390px手机UI重排'],
   ['4.2.0','紧急修复手机版Firefox自动换队报「配队资料加载失败」（改走后台页原生moz-extension线程代理并取消同步释放Blob竞态、补Xray安全读取）；同步完成全界面3大组页签合并精简：今日8栏→6栏（团体战/传说首领/联盟合入「首领团战」）、培养直达「🏆 终极毕业」且7子页→3主栏（终极毕业/喂糖与宝石/进阶明细）、冒险5栏→2栏（挂机收益/巨人一拖五/最近收获合入「挂机练级」，游戏城并入总览挂机卡）'],

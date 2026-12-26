@@ -1,11 +1,10 @@
 {
-  "version": "4.2.2",
-  "summary": "推币机算回币净花/投光预算控制、地下推荐与四区自动配队同源对齐及更新失败原因细化",
-  "sha256": "0063fc5f72b06396461305e8fe2f7bc9bd82011b62e66f810fbe2ac59fd63c42",
-  "firefoxSha256": "362d29c35ee488824008f950e1137aa7d6bf0fb7768d4a7edfcc8d690de7fe0d",
-  "userscriptSha256": "41d161e14355b92e141b2b6e6409eabbd28db21f04fa7e4e7ff90a1009688a46",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/b1ef10ea358c43e34367f6610469685a239e9299/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/b1ef10ea358c43e34367f6610469685a239e9299/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/b1ef10ea358c43e34367f6610469685a239e9299/pcplanner.user.js",
-  "revision": "b1ef10ea358c43e34367f6610469685a239e9299"
+  "version": "4.2.3",
+  "summary": "地下免掀窗自动四区好友合排与零重算派队、手动单槽同源直通、关窗按钮竞态修复及synthGrid冷态减算33.4%",
+  "sha256": "7205ee5fbb109af6d679d45a5106e3a37cce12c1f937203e8d09bf845e20c2a4",
+  "firefoxSha256": "cde5d4b47e10e4376d3ffc41719ffa3623354532a76d2766fe3c09fc79c89b9d",
+  "userscriptSha256": "4c69d54368e1cfa7f4c819695fe768040c2375831d63efa717977ad0ccf91a10",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }

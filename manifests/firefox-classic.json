@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "4.2.2",
-  "description": "推币机算回币净花/投光预算控制、地下推荐与四区自动配队同源对齐及更新失败原因细化",
+  "version": "4.2.3",
+  "description": "地下免掀窗自动四区好友合排与零重算派队、手动单槽同源直通、关窗按钮竞态修复及synthGrid冷态减算33.4%",
   "browser_specific_settings": {
     "gecko": {
       "id": "pcplanner@519.one",
