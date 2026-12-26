@@ -343,7 +343,13 @@ story.spawn style.read tab.jump tab.message tab.scroll tab.team tab.url taste.wr
 team.reply team.save team.scroll team.search team.sync theory.init theory.priority todo.render tower.ask
 trade.read trade.write underground.cache underground.read version.check version.listen version.read
 version.request worker.candy.close worker.candy.connect worker.candy.post worker.candy.reply
-worker.disconnect worker.event worker.listener worker.stop world.render`.split(/\s+/));
+worker.disconnect worker.event worker.listener worker.sleep worker.stop worker.warm world.render
+boss.daily boss.friends.bridge boss.friends.post boss.mode boss.recommend boss.tiers
+grad.cache.load grad.cache.remove grad.cache.save grad.checkpoint.read grad.proof.read
+idle.boss.read idle.boss.store idle.invest.read idle.invest.store idle.market.read idle.market.store
+idle.route.read idle.route.store idle.tower.store raid.load.read raid.load.store
+render.animations render.animstart render.boost.read render.boost.store render.images
+render.longtask.sub render.mode.read render.mode.store render.style.protected render.style.restore`.split(/\s+/));
 const diagNames590=new Set('Error TypeError RangeError SyntaxError ReferenceError AbortError QuotaExceededError SecurityError DataCloneError InvalidStateError NetworkError TimeoutError'.split(' '));
 function healthPill590(){
   let entries;
