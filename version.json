@@ -1,9 +1,9 @@
 {
-  "version": "4.3.0",
-  "summary": "大重构：三引擎去重减重1.7MB、推币机币钱统一终极标准、精简仅留橙/超级晶洞、Chrome免掀窗好友桥、今日5项驾驶舱与实机诊断",
-  "sha256": "189de8d6fe91ad50ef001f36ed41d5fa366cceb1eb50a74ed5cea3b97515f7b1",
-  "firefoxSha256": "8a6c60131b5e5b8e3f9b0e08343eff67b27eb5c19a48cc3cf8b2754ebc1e65d2",
-  "userscriptSha256": "b2877db5294761076dc4552584640eb65e5d0bb9cd28df4fccd0f5cfb8f38064",
+  "version": "5.1.0",
+  "summary": "5.1大升级：三引擎去重减重1.72MB、推币机币钱统一终极标准、仅留橙/超级晶洞、Chrome免掀窗好友桥、今日5项驾驶舱与实机诊断",
+  "sha256": "507859ed88728b67460a5115f7ef50fc6fa28a0342c8cd2b45d22b85687705f4",
+  "firefoxSha256": "898c32ffdf0f84fcbd4c8c35537b539acb8f3bbf2bf36df8d31319bab4b0ebe5",
+  "userscriptSha256": "12dc28e923d49758517f4010aa117bf6bc70890c99fc229fb31b3634f68b0a85",
   "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
   "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
   "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"

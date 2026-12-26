@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "4.3.0",
-  "description": "大重构：三引擎去重减重1.7MB、推币机币钱统一终极标准、精简仅留橙/超级晶洞、Chrome免掀窗好友桥、今日5项驾驶舱与实机诊断",
+  "version": "5.1.0",
+  "description": "5.1大升级：三引擎去重减重1.72MB、推币机币钱统一终极标准、仅留橙/超级晶洞、Chrome免掀窗好友桥、今日5项驾驶舱与实机诊断",
   "browser_specific_settings": {
     "gecko": {
       "id": "pcplanner@519.one",
@@ -33,6 +33,10 @@
       ],
       "js": [
         "reminders.js",
+        "diag569.js",
+        "combat-core569.js",
+        "action-guard569.js",
+        "planner-store569.js",
         "core.js",
         "pichu.js",
         "pension-view.js",
@@ -66,6 +70,7 @@
   "background": {
     "scripts": [
       "reminders.js",
+      "combat-core569.js",
       "core.js",
       "calc.js",
       "compute.js",

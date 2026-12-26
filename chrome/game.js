@@ -7870,7 +7870,27 @@ function undergroundProgress(data){
     return pick;
   }
   async function batch8(action){
-    if(action==='cancel'){invalidate8();if(!busy8){note8='已取消派出，保留已选的成员和层数';if(ugUnified568)ugRequested=true}refreshBays();return}
+    if(action==='cancel'){
+      const prev570=!busy8&&ticket8?.prepared&&ticket8?.planEntry?.res?ticket8:null;
+      invalidate8();
+      if(!busy8){
+        note8='已取消派出，保留已选的成员和层数';
+        if(ugUnified568){
+          if(prev570){
+            const snapC570=undergroundSnap106(saveSnapshot||MEM.pcpSnap);
+            const rC570=snapC570?roster35(saveSnapshot||MEM.pcpSnap,snapC570):null;
+            ugUnified568.planEntry570=prev570.planEntry;
+            ugUnified568.core570=prev570.core565;
+            ugUnified568.rows570=(prev570.planEntry.res.plan||[]).filter(r=>!r.wave&&Number.isInteger(r.bay)).map(r=>({
+              bay:r.bay,b:r.b,team:(r.team||[]).slice(),
+              stats514:(r.team||[]).map(u=>{const m=rC570?.byUid?.get(String(u));return m?ugStats514(m):null})
+            }));
+          }
+          ugRequested=true;
+        }
+      }
+      refreshBays();return;
+    }
     if(busy8)return;
     if(action==='prepare'&&!ticket8&&offer8?.rows.length){
       if(!snapshot20()||conflict103())return;
@@ -8116,7 +8136,13 @@ function undergroundProgress(data){
     const live252=ready&&local252(),useFixed=live252&&snap.under.seqKnown252!==false;
     const currentSearch=e=>(e?.res?.search?.mode||'standard')===ugSearch;
     const candidate=ready&&currentSearch(entry)&&roster.matches(entry,'ugday')&&(useFixed?entry.res.fixedPlan252?.order224:!entry.res.fixedPlan252)?entry:null;
-    const result=ready&&(candidate||(currentSearch(localDayPlan)&&roster.matches(localDayPlan,'ugday')&&(useFixed||!localDayPlan.res.fixedPlan252)?localDayPlan:null));
+    const coreNow570=ready&&!candidate&&ugUnified568?.planEntry570&&ugUnified568.core570?JSON.stringify([PCP.ugOwner(snap),PCP.ugGoal(snap),snap?.under?.day,snap?.under?.sent,snap?.under?.seq,snap?.under?.extra,snap?.under?.best,snap?.under?.plateOpen,snap?.under?.next,Object.keys(snap?.under?.used||{}).filter(k=>snap.under.used[k]).sort(),(snap?.under?.slots||[]).map(x=>[x?.bay,x?.theme,x?.mons,x?.from||1,x?.end,x?.rc!=null]),snap?.zoneTeam218,snap?.candy?.run?.mons]):'';
+    const cancelPlan570=coreNow570&&coreNow570===ugUnified568.core570&&currentSearch(ugUnified568.planEntry570)&&
+      (useFixed||!ugUnified568.planEntry570.res?.fixedPlan252)&&(ugUnified568.rows570||[]).length>0&&
+      ugUnified568.rows570.every(r=>roster.canPick(r.b,r.bay)&&roster.valid(r.team,r.bay)&&
+        r.team.every((u,idx)=>{const m=roster.byUid.get(String(u));return m&&JSON.stringify(ugStats514(m))===JSON.stringify(r.stats514?.[idx])}))?
+      ugUnified568.planEntry570:null;
+    const result=ready&&(candidate||(currentSearch(localDayPlan)&&roster.matches(localDayPlan,'ugday')&&(useFixed||!localDayPlan.res.fixedPlan252)?localDayPlan:cancelPlan570));
     if(ticket8&&(ticket8.owner!==PCP.ugOwner(snap)||ticket8.day!==PCP.ugDate()))invalidate8();
     const plan=ticket8?.rows||result?.res?.plan||[];
     const daily226=result?.res?.fixedPlan252?.day226;

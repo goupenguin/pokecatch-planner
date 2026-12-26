@@ -3,7 +3,7 @@
 const B=globalThis.browser||globalThis.chrome;
 try{importScripts('reminders.js')}catch(e){}
 if(typeof importScripts==='function'&&typeof document==='undefined')try{importScripts('drive-auto.js','vault.js')}catch(_){}
-try{if(typeof PCJ==='undefined')importScripts('core.js','calc.js','compute.js')}catch(e){}
+try{if(typeof PCJ==='undefined')importScripts('combat-core569.js','core.js','calc.js','compute.js')}catch(e){}
 try{if(typeof PCF==='undefined'||typeof PCB==='undefined')importScripts('bloc.js','cf.js')}catch(e){}
 try{if(typeof PCT==='undefined')importScripts('engine-data570.js','tower-engine.js','tower.js')}catch(e){}
 try{if(typeof PCP_SYNC==='undefined'&&typeof importScripts==='function')importScripts('sync.js')}catch(e){}
