@@ -1,6 +1,8 @@
 // The content script owns the game lifecycle. This module owns only rendering,
 // slow-frame diagnostics and animations it paused itself.
 (()=>{'use strict';
+// VX590: route a swallowed error into diag569's zero-PII telemetry (best-effort).
+function swallowRender(tag,err){try{globalThis.PCPD?.swallow?.(tag,err)}catch{return}}
 // VX581: Single shared PerformanceObserver('longtask') hub so diag569 / hud-health / render-mode never stack 3 observers.
 const longTaskSubs581=new Set();
 let longTaskActive581=false;
@@ -196,7 +198,7 @@ function raidPanel543(){
     if(!active){
       for(const [r,[before,after]] of changed)try{
         if(r.selectorText===after)r.selectorText=before;
-      }catch(_){}
+      }catch(_){swallowRender('render.style.restore',_)}
       changed.clear();
       return;
     }
@@ -217,7 +219,7 @@ function raidPanel543(){
           if(r.selectorText===after)changed.set(r,[orig,after]);
           else if(r.selectorText!==orig)r.selectorText=orig;
         }
-      }catch(_){/* A protected stylesheet stays untouched. */}
+      }catch(_){swallowRender('render.style.protected',_)/* A protected stylesheet stays untouched. */}
     }
   };
   applyPanel.count=()=>changed.size;
@@ -270,8 +272,8 @@ globalThis.PCP.renderMode519=function({dead,onVis,syncWatch,state}){
   const addedRootCls=new Set(),addedBodyCls=new Set();
   const mobile=/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)||navigator.maxTouchPoints>1;
   const limited=()=>mode==='lite'||mode==='safe'||mode==='auto'&&(mobile||until>Date.now()||!!state.deepIdle);
-  try{const saved=localStorage.getItem('pcp-render74');if(['lite','full','safe'].includes(saved))mode=saved}catch{}
-  try{const sb=localStorage.getItem('pcp-game-boost579');if(sb==='0')boost=false;else if(sb==='1')boost=true}catch{}
+  try{const saved=localStorage.getItem('pcp-render74');if(['lite','full','safe'].includes(saved))mode=saved}catch(err){swallowRender('render.mode.read',err)}
+  try{const sb=localStorage.getItem('pcp-game-boost579');if(sb==='0')boost=false;else if(sb==='1')boost=true}catch(err){swallowRender('render.boost.read',err)}
   const style=document.createElement('style');
   style.id='pcp-render74';document.getElementById(style.id)?.remove();
   style.textContent=`
@@ -365,7 +367,7 @@ globalThis.PCP.renderMode519=function({dead,onVis,syncWatch,state}){
         if(!img.getAttribute('loading')&&!img.complete){img.loading='lazy'}
       }
       lazyCount+=updated;
-    }catch(_){}
+    }catch(_){swallowRender('render.images',_)}
     return updated;
   }
   function scheduleImages(){
@@ -389,7 +391,7 @@ globalThis.PCP.renderMode519=function({dead,onVis,syncWatch,state}){
           if(anim.playState==='paused')anim.play();
         }
       }
-    }catch(_){}
+    }catch(_){swallowRender('render.animations',_)}
   }
   function sweep(fromSave=false){
     if(fromSave&&(sweepTimer||document.hidden||performance.now()-checkedAt<15000))return;
@@ -435,7 +437,7 @@ globalThis.PCP.renderMode519=function({dead,onVis,syncWatch,state}){
         if(dead()){po.disconnect();longTaskActive581=false;return}
         for(const e of batch.getEntries()){
           record(e.duration);
-          if(longTaskSubs581.size)for(const fn of longTaskSubs581)try{fn(e.duration,e)}catch(_){}
+          if(longTaskSubs581.size)for(const fn of longTaskSubs581)try{fn(e.duration,e)}catch(_){swallowRender('render.longtask.sub',_)}
         }
       });po.observe({entryTypes:['longtask']});longTaskActive581=true;
     }
@@ -448,7 +450,7 @@ globalThis.PCP.renderMode519=function({dead,onVis,syncWatch,state}){
           anim.pause();pausedAnims.add(anim);
         }
       }
-    }catch(_){}
+    }catch(_){swallowRender('render.animstart',_)}
   },true);
   document.addEventListener('click',()=>{
     if(dead()||state.paused)return;
@@ -477,11 +479,11 @@ globalThis.PCP.renderMode519=function({dead,onVis,syncWatch,state}){
     change(value){
       if(!['auto','lite','full','safe'].includes(value))return;
       mode=value;until=0;apply();window.dispatchEvent(new Event('pcp-mode8'));
-      try{localStorage.setItem('pcp-render74',mode)}catch{}
+      try{localStorage.setItem('pcp-render74',mode)}catch(err){swallowRender('render.mode.store',err)}
     },
     changeBoost(value){
       boost=!!value;
-      try{localStorage.setItem('pcp-game-boost579',boost?'1':'0')}catch{}
+      try{localStorage.setItem('pcp-game-boost579',boost?'1':'0')}catch(err){swallowRender('render.boost.store',err)}
       apply();window.dispatchEvent(new Event('pcp-mode8'));
     },
     info(){

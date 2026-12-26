@@ -1,6 +1,8 @@
 // The active game tab supplies a single queue of read-only, abortable jobs.
 (function(G){
 'use strict';
+// VX590: route a swallowed error into diag569's zero-PII telemetry (best-effort).
+function swallow416(tag,err){try{globalThis.PCPD?.swallow?.(tag,err)}catch{return}}
 const AFTER=5*60*1000,RECHECK=60000;
 function create({now=Date.now,schedule=setTimeout,clear=clearTimeout,allow,snapshot,jobs,notify=()=>{},limited=()=>false,idle=null}){
   let last=now(),timer=null,running=null,stopped=false,cycle='',ready=false;
@@ -193,7 +195,7 @@ async function prepareRoute418(item,{store,makeWorker,url,valid,signal,cached,ac
     if(usable418(item,candidate)){accept(candidate);return 'hit'}
   }
   let previous;
-  try{previous=(await store.get('pcpRoute176v026'))?.pcpRoute176v026}catch{}
+  try{previous=(await store.get('pcpRoute176v026'))?.pcpRoute176v026}catch(err){swallow416('idle.route.read',err)}
   check();
   if(previous?.key===item.key&&usable418(item,previous.entry)){accept(previous.entry);return 'hit'}
   const data=await execute(makeWorker,'worker.js',request418(item,url),signal);
@@ -201,7 +203,7 @@ async function prepareRoute418(item,{store,makeWorker,url,valid,signal,cached,ac
   const entry={tag:'ugday',res:data?.res};
   if(!usable418(item,entry))throw Error('地下路线未算完');
   accept(entry);
-  try{await store.set({pcpRoute176v026:record418(item,entry)})}catch{}
+  try{await store.set({pcpRoute176v026:record418(item,entry)})}catch(err){swallow416('idle.route.store',err)}
   return true;
 }
 function tower418(snap,ver){
@@ -226,7 +228,7 @@ async function prepareTower418(item,{store,makeWorker,url,valid,signal,plans,idl
   if(!T.complete418(data?.res,snap,week))throw Error('塔的战报未算完');
   const report={key,res:data.res};
   accept(report);
-  try{await store.set({pcpTower418:report})}catch{}
+  try{await store.set({pcpTower418:report})}catch(err){swallow416('idle.tower.store',err)}
   return true;
 }
 // VX575/VX579: Idle precomputation for active legendary zone + top pending Elite/Chroma bosses.
@@ -296,7 +298,7 @@ async function prepareBoss575(item,{store,makeWorker,url,valid,signal,accept,mir
     const got=await store.get(['pcpBossCache579','pcpBossIdle575']);
     prevCache=got?.pcpBossCache579||null;
     prevSingle=got?.pcpBossIdle575||null;
-  }catch{}
+  }catch(err){swallow416('idle.boss.read',err)}
   check();
   const hit=prevCache?.entries?.[item.tag]?.key===item.key&&prevCache.entries[item.tag]?.res?.team?.length===6
     ?prevCache.entries[item.tag]
@@ -321,7 +323,7 @@ async function prepareBoss575(item,{store,makeWorker,url,valid,signal,accept,mir
   }
   const payload={pcpBossCache579:{version:item.ver,day:item.day,owner:item.owner,entries}};
   if(mirrorPrimary)payload.pcpBossIdle575=entry;
-  try{await store.set(payload)}catch{}
+  try{await store.set(payload)}catch(err){swallow416('idle.boss.store',err)}
   return true;
 }
 function towerInvest577(snap,ver){
@@ -339,7 +341,7 @@ async function prepareTowerInvest577(item,{store,makeWorker,url,valid,signal,pla
   check();
   const slot='pcpInvest150_tower';
   let saved;
-  try{saved=(await store.get(slot))?.[slot]}catch{}
+  try{saved=(await store.get(slot))?.[slot]}catch(err){swallow416('idle.invest.read',err)}
   check();
   if(saved?.key===key&&saved.res?.signature===sig&&saved.res?.at)return 'hit';
   const msg={...job,base:url,deadline:Date.now()+19000};
@@ -356,7 +358,7 @@ async function prepareTowerInvest577(item,{store,makeWorker,url,valid,signal,pla
     if(ids.has(String(u)))members.push({u,i,l,r,w,s:!!s,index172,t304:JSON.stringify(snap.mons[index172].taste||null)});
   });
   const res={...data.res,members,signature:sig,at:Date.now()};
-  try{await store.set({[slot]:{key,res}})}catch{}
+  try{await store.set({[slot]:{key,res}})}catch(err){swallow416('idle.invest.store',err)}
   return true;
 }
 function marketIdle577(snap,raw,stamp,now=Date.now()){
@@ -370,13 +372,13 @@ async function prepareMarketIdle577(item,{store,makeWorker,valid,signal}){
   check();
   const slot='pcpMarket221Idle';
   let saved;
-  try{saved=(await store.get(slot))?.[slot]}catch{}
+  try{saved=(await store.get(slot))?.[slot]}catch(err){swallow416('idle.market.read',err)}
   check();
   if(saved?.key===item.key&&Array.isArray(saved.data?.rows))return 'hit';
   const data=await execute(makeWorker,'market221.js',{raw:item.raw,now:item.now,minutes:240},signal);
   check();
   if(!data||data.error||!Array.isArray(data.rows))throw Error(data?.error||'NPC 上架预告未算完');
-  try{await store.set({[slot]:{key:item.key,hour:item.hour,owner:item.owner,stamp:item.stamp,at:Date.now(),data}})}catch{}
+  try{await store.set({[slot]:{key:item.key,hour:item.hour,owner:item.owner,stamp:item.stamp,at:Date.now(),data}})}catch(err){swallow416('idle.market.store',err)}
   return true;
 }
 G.PCPIdle416={create,execute,AFTER,blocPicks441,route418,request418,usable418,record418,prepareRoute418,tower418,prepareTower418,boss575,bossTargets579,bossIdleKey579,matchBossCache579,prepareBoss575,towerInvest577,prepareTowerInvest577,marketIdle577,prepareMarketIdle577};

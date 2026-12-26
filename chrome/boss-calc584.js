@@ -2,6 +2,8 @@
 // Poke'Catch Planner 5.7.0 (VX584) — Interactive Boss Team & Friend-Loan Win-Rate Calculator
 // Reuses the official single-source battle simulator (C.bossWin / engBossWin) with zero save mutation.
 (function(G){
+  // VX590: route a swallowed error into diag569's zero-PII telemetry (best-effort).
+  function swallow584(tag,err){try{globalThis.PCPD?.swallow?.(tag,err)}catch{return}}
   const FRIENDS_BONUS=[0,3,6,10,15];
   const TASTES=[['','原口味'],['sweet','甜'],['sour','酸'],['bitter','苦'],['spicy','辣'],['dry','涩'],['umami','鲜']];
   const MODE_LABELS={
@@ -55,7 +57,7 @@
       if(st.endsWith(':capture'))return 'chroma';
       const m=/:([1-5])$/.exec(st);
       if(m)return 'elite'+m[1];
-    }catch(_){}
+    }catch(_){swallow584('boss.mode',_)}
     return 'normal';
   }
 
@@ -83,7 +85,7 @@
       for(const r of dailyRows){
         if(r?.id&&!seen.has(+r.id))add({bid:+r.id,title:label(+r.id)+'（每日闪光）',cat:'每日闪光团体战',size:6,ruleKind:'daily'});
       }
-    }catch(_){}
+    }catch(_){swallow584('boss.daily',_)}
     return out;
   }
 
@@ -227,7 +229,7 @@
         };
       }
     }finally{
-      try{if(snap&&C.ensureTiers)C.ensureTiers(snap);else C.setTiers?.(snap||null)}catch(_){}
+      try{if(snap&&C.ensureTiers)C.ensureTiers(snap);else C.setTiers?.(snap||null)}catch(_){swallow584('boss.tiers',_)}
     }
     const ms=performance.now()-t0;
     const ci=wilson95(res.wins,res.samples);
@@ -313,7 +315,7 @@
       }
       ranked.sort((a,b)=>(b.win-a.win)||(b.dealt-a.dealt));
     }finally{
-      try{if(snap&&C.ensureTiers)C.ensureTiers(snap);else C.setTiers?.(snap||null)}catch(_){}
+      try{if(snap&&C.ensureTiers)C.ensureTiers(snap);else C.setTiers?.(snap||null)}catch(_){swallow584('boss.tiers',_)}
     }
     return {
       ok:true,
@@ -400,7 +402,7 @@
     try{
       const cached=typeof bossPlanFor==='function'?bossPlanFor(entry.bid,6,rule,elite):null;
       if(cached?.team?.length)team=cached.team.map(m=>typeof m==='string'?monBy(m):m).filter(Boolean);
-    }catch(_){}
+    }catch(_){swallow584('boss.recommend',_)}
     if(!team.length&&C?.bossTeam){
       try{
         const pool=(SNAP.mons||[]).filter(m=>m&&!m.borrowed&&D?.bloc?.sp?.[m.i]);
@@ -408,8 +410,8 @@
         if(state.mode!=='daily'&&state.mode!=='chapter')C.setBattleMode?.(entry.bid,tier,chroma);
         const q=C.bossTeam(entry.bid,pool,SH,6,[],rule);
         if(q?.team?.length)team=q.team.map(x=>x.m||x).filter(Boolean);
-      }catch(_){}
-      finally{try{C.ensureTiers?.(SNAP)}catch(_){}}
+      }catch(_){swallow584('boss.recommend',_)}
+      finally{try{C.ensureTiers?.(SNAP)}catch(_){swallow584('boss.tiers',_)}}
     }
     state.slots=[0,1,2,3,4,5].map(i=>team[i]?makeOwnSlot(team[i]):null);
     state.loanRank=null;
@@ -459,7 +461,7 @@
         finish(e.data.ok?e.data.cards:null);
       };
       G.addEventListener('message',onMsg);
-      try{G.parent.postMessage({pcp:'request-friends584',tk:G.PCP_TK},'*')}catch(_){G.removeEventListener('message',onMsg);clearTimeout(timer);finish(null)}
+      try{G.parent.postMessage({pcp:'request-friends584',tk:G.PCP_TK},'*')}catch(_){swallow584('boss.friends.post',_);G.removeEventListener('message',onMsg);clearTimeout(timer);finish(null)}
       return;
     }
     // Path 2: Standalone extension tab -> ask background worker to read open game tab
@@ -470,7 +472,7 @@
         if(p&&typeof p.then==='function'){
           p.then(res=>{clearTimeout(timer);finish(res?.ok?res.cards:null)},()=>{clearTimeout(timer);finish(null)});
         }else{clearTimeout(timer);finish(null)}
-      }catch(_){clearTimeout(timer);finish(null)}
+      }catch(_){swallow584('boss.friends.bridge',_);clearTimeout(timer);finish(null)}
       return;
     }
     clearTimeout(timer);finish(null);

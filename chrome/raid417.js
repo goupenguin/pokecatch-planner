@@ -1,6 +1,8 @@
 // One six-tier comparison for the native raid entry, planner and idle queue.
 (function(G){
 'use strict';
+// VX590: route a swallowed error into diag569's zero-PII telemetry (best-effort).
+function swallow417(tag,err){try{globalThis.PCPD?.swallow?.(tag,err)}catch{return}}
 const slot='pcpRaid417',MODEL='mega6-518.1',SAMPLES=4000;
 const pct=q=>q&&Number.isFinite(q.win)?(Math.round(q.win*10000)/100)+'%':'缺员';
 function signature(s,id,day){
@@ -176,7 +178,7 @@ const costKey=rows=>JSON.stringify(rows.map(r=>[r.list.map(p=>p.big),r.ranking?.
 async function load({snap,id,day,key},{store,makeWorker,url,signal,valid,onOverview}){
   const check=()=>{if(signal.aborted||day!==PCP.ugDate()||!valid())throw Error('过期')};
   let old;
-  if(key)try{old=(await store?.get(slot))?.[slot]}catch{}
+  if(key)try{old=(await store?.get(slot))?.[slot]}catch(err){swallow417('raid.load.read',err)}
   check();
   // Keep one validated entry per selectable boss. An A → B → A switch
   // must not evict A or overwrite its price with B's squad.
@@ -197,7 +199,7 @@ async function load({snap,id,day,key},{store,makeWorker,url,signal,valid,onOverv
       byBoss[old.id]={key:old.key,rows:old.rows,rules:old.rules};
     delete byBoss[id];
     await store?.set({[slot]:{model:MODEL,owner:PCP.ugOwner(snap),day,id,key,rows,rules:data.rules,byBoss}});
-  }catch{}
+  }catch(err){swallow417('raid.load.store',err)}
   check();
   return {rows,rules:data.rules,hit:false};
 }

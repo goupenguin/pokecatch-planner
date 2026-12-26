@@ -1,6 +1,8 @@
 // A single training card shared by the native event sheet and the planner.
 (function(G){
 'use strict';
+// VX590: route a swallowed error into diag569's zero-PII telemetry (best-effort).
+function swallow403(tag,err){try{globalThis.PCPD?.swallow?.(tag,err)}catch{return}}
 const fmt=n=>Number.isFinite(n)?(+n.toFixed(2)).toString():'—',signed=n=>(n>0?'+':'')+fmt(n);
 const tastes={atk:'红·辣 / 物攻',spa:'蓝·涩 / 特攻',def:'黄·酸 / 防御',spd:'绿·苦 / 特防',spe:'粉·甜 / 速度',all:'五色'};
 const tasteShort564={atk:'红·辣',spa:'蓝·涩',def:'黄·酸',spd:'绿·苦',spe:'粉·甜'};
@@ -1001,7 +1003,7 @@ async function batch453(job,r,n,{store,signal,progress,valid,attached,onCurrent,
     try{
       const saved=await store.get(checkpoints.filter(Boolean).map(x=>x.name));
       for(const record of checkpoints)record?.load(saved);
-    }catch{}
+    }catch(err){swallow403('grad.checkpoint.read',err)}
   }
   const check=()=>{if(signal.aborted||!valid())throw Error('模拟已停止')};
   if(attached&&!valid())await attached();
@@ -1296,7 +1298,7 @@ function controller(makeWorker,url,name,portrait){
   function cancel(){serial++;reattach493();clearTimeout(deadline476);roadControl?.abort();clearTimeout(timer);resume466?.();resume466=null;worker?.terminate();worker=null;if(el)delete el.dataset.comparing405}
   function stop(){cancel();listen450(el,false);changedKey450=reserve450=pending448=null;depth=12;picks.clear();activeKey='';el=latest=exact=context=summary=null}
   const current=id=>serial===id&&el?.isConnected&&context&&context.day===PCP.ugDate()&&!document.hidden;
-  function save(o){try{store?.set(o)?.catch?.(()=>{})}catch{}}
+  function save(o){try{store?.set(o)?.catch?.(()=>{})}catch(err){swallow403('grad.cache.save',err)}}
   function remember(keys,team){
     if(!context||!PCP.ugOwner(context.snap))return;
     const key=scopeKey(context);
@@ -1323,7 +1325,7 @@ function controller(makeWorker,url,name,portrait){
       save(patch);
     };
     if(known)publish(known[key]);
-    else try{Promise.resolve(store.get(key)).then(data=>publish(data?.[key])).catch(()=>{})}catch{}
+    else try{Promise.resolve(store.get(key)).then(data=>publish(data?.[key])).catch(()=>{})}catch(err){swallow403('grad.proof.read',err)}
   }
   function showExact(status,data){
     status.replaceChildren();
@@ -1366,7 +1368,7 @@ function controller(makeWorker,url,name,portrait){
     for(const k of [...cache.keys()])if(k.startsWith(activeKey+'|'))cache.delete(k);
     roads.clear();depth=12;
     const keys=[...picks],rm=[slot416(context),slot416(context,keys),'pcpChecked403_'+context.kind];
-    try{store?.remove?.([...new Set(rm)])?.catch?.(()=>{})}catch{}
+    try{store?.remove?.([...new Set(rm)])?.catch?.(()=>{})}catch(err){swallow403('grad.cache.remove',err)}
     run(keys,true,false);
   }
   function paint(accurate=exact,pending=false){
@@ -1514,7 +1516,7 @@ function controller(makeWorker,url,name,portrait){
         if(!current(id))await attached493(id);
         if(load&&current(id)&&data?.[name]?.key===k&&Array.isArray(data[name].picked))targets.set(k,data[name]);
         hit=data?.[slot];
-      }catch{}
+      }catch(err){swallow403('grad.cache.load',err)}
       if(!current(id))await attached493(id);
       if(!current(id))return;
       if(savedCard495(job,hit,storedKey)){
