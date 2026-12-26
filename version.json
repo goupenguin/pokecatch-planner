@@ -1,9 +1,9 @@
 {
   "version": "4.1.0",
-  "summary": "死号转糖止损、战斗与地下求解器根治（910图鉴0差、减算35.6%）、0.6.332全规则与手机UI瘦身",
-  "sha256": "59a77c8f5c10d738fa8d89bf86d512a6db0275cd91850d4fedf1607aab6a5d1e",
-  "firefoxSha256": "58d98e8bfe2301766080218e26832ceaa65f721c88783cd945eb507618eb828b",
-  "userscriptSha256": "93c0e46ea35207917f93e4a61f10aaf6a7e64efbd90af74f9072990cf9f69959",
+  "summary": "0.6.332黑鲁加石室内夜间/交换3异色槽与721物种衰减/精英V重战不借宠、招式审计防噪、全界面文案大瘦身与390px手机排版优化",
+  "sha256": "bc30a9554ef90089bb41688c6d095a2c891cd2d82a3d7922163e9fc06a931fac",
+  "firefoxSha256": "e5ee2082a0cdb0845abef58c94b1bc22138786e92d57ec242d3a072424cf310e",
+  "userscriptSha256": "30edef4fef8ca8b50c88432bd01513ddacb283a1af1dfafb84230f582df84915",
   "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
   "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
   "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"

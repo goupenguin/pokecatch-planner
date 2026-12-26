@@ -75,10 +75,10 @@ const H = 3600000;
         while (streak < 16 && APP.WEATHER.chance('mraid:' + key, slot - streak) < 0.075) streak++;
         const expected = (streak % 2 === 1) || nat;
         assert.equal(active, expected, `${key} 0.6.332 parity mismatch at slot ${slot}`);
-        if (nat && streak % 2 === 0 && !PCP.raidHour445(key, (slot + 1) * H + 1000, null) && natOnlySlot < 0) {
+        if (nat && streak % 2 === 0 && !PCP.raidHour445(key, (slot + 1) * H + 1000, null) && !PCP.raidHour445(key, (slot + 2) * H + 1000, null) && natOnlySlot < 0) {
           natOnlySlot = slot;
         }
-      } else if (active && !PCP.raidHour445(key, (slot + 1) * H + 1000, null) && natOnlySlot < 0) {
+      } else if (active && !PCP.raidHour445(key, (slot + 1) * H + 1000, null) && !PCP.raidHour445(key, (slot + 2) * H + 1000, null) && natOnlySlot < 0) {
         natOnlySlot = slot;
       }
     }
