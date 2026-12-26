@@ -1,11 +1,10 @@
 {
-  "version": "5.1.0",
-  "summary": "5.1大升级：三引擎去重减重1.72MB、推币机币钱统一终极标准、仅留橙/超级晶洞、Chrome免掀窗好友桥、今日5项驾驶舱与实机诊断",
-  "sha256": "507859ed88728b67460a5115f7ef50fc6fa28a0342c8cd2b45d22b85687705f4",
-  "firefoxSha256": "898c32ffdf0f84fcbd4c8c35537b539acb8f3bbf2bf36df8d31319bab4b0ebe5",
-  "userscriptSha256": "12dc28e923d49758517f4010aa117bf6bc70890c99fc229fb31b3634f68b0a85",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/bfc212ef605c61174aa3f9b8dd8285984b972ade/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/bfc212ef605c61174aa3f9b8dd8285984b972ade/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/bfc212ef605c61174aa3f9b8dd8285984b972ade/pcplanner.user.js",
-  "revision": "bfc212ef605c61174aa3f9b8dd8285984b972ade"
+  "version": "5.1.1",
+  "summary": "5.1.1：首领/精英/超级团战与联盟战斗求解器无损减算38%（招式Pareto剪枝、uint32精准命中、紧凑零闭包模拟与小样本检查点零重算命中），完整保留5.1.0五大升级",
+  "sha256": "25fbe2824680739ef9b0281b0da221b163d89ef61071dc863550d8e2af2e14fd",
+  "firefoxSha256": "147e617c96a06b9ec6972cdb9086fcf187dad26a073747beef12d1827fe592aa",
+  "userscriptSha256": "7bae290e4eda753b8eb79227291d6151046e5e32566250b57e26affdf88670f5",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
