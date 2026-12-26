@@ -2420,9 +2420,27 @@ C.late=()=>false;
 C.ugPool=(b,mons,sh,top=18,bestByUid=null)=>{
   const B=D.ug.biomes[b],nw=B.wild.length,nO=nw+B.guards.length,lq=LQ(),invO=1/nO;
   const byS=new Map();
+  let smFloor583=0;
+  if(!bestByUid&&mons.length>80){
+    const sms=[];
+    for(let mi=0;mi<mons.length;mi++){
+      const m=mons[mi],o=m._o||EMPTY_O,sm=ugStatMult(m,sh,o);
+      const sp=D.bloc?.sp?.[m.i];
+      const bst=sp?sp[0][0]+sp[0][1]+sp[0][2]+sp[0][3]+sp[0][4]+sp[0][5]:450;
+      sms.push(sm*bst);
+    }
+    sms.sort((x,y)=>y-x);
+    if(sms.length>=48)smFloor583=sms[Math.min(sms.length-1,Math.max(48,top*3))]*0.62;
+  }
   for(let mi=0;mi<mons.length;mi++){
-    const m=mons[mi],g=grid(b,m.i);if(!g)continue;
-    const o=m._o||EMPTY_O,sm=ugStatMult(m,sh,o),cm=ugTasteCm(m,o),pk=b+'|'+m.i+'|'+sm+'|'+cm;
+    const m=mons[mi],o=m._o||EMPTY_O,sm=ugStatMult(m,sh,o);
+    if(smFloor583>0&&!m._o&&m.sb==null){
+      const sp=D.bloc?.sp?.[m.i];
+      const bst=sp?sp[0][0]+sp[0][1]+sp[0][2]+sp[0][3]+sp[0][4]+sp[0][5]:450;
+      if(sm*bst<smFloor583&&!ENG_SM[m.i])continue;
+    }
+    const g=grid(b,m.i);if(!g)continue;
+    const cm=ugTasteCm(m,o),pk=b+'|'+m.i+'|'+sm+'|'+cm;
     let u=ugPoolMemo.get(pk);
     if(u===undefined){const lx=Math.log(sm/1.75);let s=0;for(let oi=0;oi<nO;oi++)s+=costX(g,nO,oi,lx,lq)*cm;u=s*invO;if(ugPoolMemo.size>=8192)ugPoolMemo.clear();ugPoolMemo.set(pk,u)}
     // A score belongs to a biome, never to the shared monster snapshot.
@@ -2832,7 +2850,7 @@ const ENG_MAX_N=2000;
 // Each screening summary includes all pruning checkpoints. Reuse only
 // completed simulations with the same ordered squad and battle context.
 const screening=new WeakMap();
-const screenSizes212=[800,320,192,160,96,64];
+const screenSizes212=[800,320,192,160,128,96,64,32,24];
 const burstSpecs212=new WeakMap();
 function burstRow212(ally,cfg,mv,weight,phys){
   let cache=burstSpecs212.get(ally);
@@ -3042,7 +3060,7 @@ function clampEff(t,tys){const e=rawEff(t,tys);return e>4?4:e<0?0:e}
 function wxMult(w,night,t,raidTypes){let m=1;const d=w&&typeof w==='object'?w:(w&&ENG_WX[w]);if(d&&d[t])m*=d[t];if(raidTypes&&w&&raidTypes.includes(t))m*=1.2;if(night&&(t==='ghost'||t==='dark'))m*=1.1;return m}
 // VX581: tasteMultOf / engStatsOf 直接复用 ugTasteMultOf / ugEngStatsOf（o.cm 仅在地下路线传入，无副作用）
 const tasteMultOf=ugTasteMultOf;
-const engStatsOf=ugEngStatsOf;
+let engStatsOf=ugEngStatsOf;
 function engLearnOf(id,lv,ban){
   let all=engLearnCache.get(id);
   if(!all){const row=D.moves.learn[id]||[];const mvs=D.moves.mv;all=[];for(let j=0;j<row.length;j+=2)all.push([row[j],mvs[row[j+1]]]);engLearnCache.set(id,all)}
@@ -3456,7 +3474,7 @@ function engUnitOf(m,bid,bi,sh,o){
   const u={off,def,hit:am.eff===0?0:dAlly/cfg.bMaxHp,status:statusScore,eff:am.eff};if(engUnitCache.size>=32768)engUnitCache.clear();engUnitCache.set(uk,u);return u}
 const stBest571=new Float64Array(7);
 const ebHp571=new Int32Array(6),ebSt571=new Uint8Array(6),ebSlp571=new Uint8Array(6),ebBit571=new Uint8Array(6),ebCnf571=new Uint8Array(6),ebPity571=new Uint8Array(6),ebSR571=new Uint8Array(6),ebAlive571=new Int32Array(6),ebQAct571=new Int32Array(7),ebQSpe571=new Float64Array(7),ebCur571=new Int32Array(1),ebInit571=new Int32Array(7),ebSpd571=new Float64Array(7),ebBurst571=new Int32Array(5);
-const BOSS_CKPT571=new Set([64,96,160,192,200,320,400,800]);
+const BOSS_CKPT571=new Set([24,32,64,96,128,160,192,200,320,400,800]);
 function bossU32_571(){
   let c=ebCur571[0]+0x6D2B79F5|0;ebCur571[0]=c;
   let t=Math.imul(c^c>>>15,1|c);t=t+Math.imul(t^t>>>7,61|t)^t;
@@ -3781,10 +3799,10 @@ function bossRunTrials571(allies,K,N,seed,cfg,bImm,bConfSelf,bHurtDmg,partyHp,bu
     else dealtSum+=(bMaxHp-bHp)/bMaxHp;
     if(checks&&(ran&15)===0)checks[ran>>4]=wins;
     if(subKey&&(ran&7)===0&&(ran===64||ran===96||ran===160||ran===192||ran===200||ran===320||ran===400||ran===800))saveSubCkpt571(subKey,ran,wins,dealtSum,totalTurns,winSteps);
-    if(raidKey&&(ran===64||ran===160||ran===320))parts=state.parts=saveRaidCkpt571(raidKey,parts,ran,ran,wins,dealtSum,totalTurns,winSteps,cursor,checks);
+    if(raidKey&&(ran===24||ran===32||ran===64||ran===128||ran===160||ran===320))parts=state.parts=saveRaidCkpt571(raidKey,parts,ran,ran,wins,dealtSum,totalTurns,winSteps,cursor,checks);
     if(hasFloor){
       if(!won&&(wins+N-ran)<floorNeed){if(raidKey)parts=state.parts=saveRaidCkpt571(raidKey,parts,'cut',ran,wins,dealtSum,totalTurns,winSteps,cursor,checks);state.cut=true;return}
-      if(ran>=48&&(ran&15)===0){if(wins/ran+zc*Math.sqrt(floorVar/ran)<floorWin){if(raidKey)parts=state.parts=saveRaidCkpt571(raidKey,parts,'cut',ran,wins,dealtSum,totalTurns,winSteps,cursor,checks);state.cut=true;return}}
+      if(ran>=16&&(ran&15)===0){const zEff=ran<32?zc+0.4:zc;if(wins/ran+zEff*Math.sqrt(floorVar/ran)<floorWin){if(raidKey)parts=state.parts=saveRaidCkpt571(raidKey,parts,'cut',ran,wins,dealtSum,totalTurns,winSteps,cursor,checks);state.cut=true;return}}
     }
   }
   state.wins=wins;state.dealtSum=dealtSum;state.ran=ran;state.totalTurns=totalTurns;state.winSteps=winSteps;state.cursor=cursor;
@@ -3860,7 +3878,7 @@ function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false)
   const damage=needDmg?new Float64Array(K):null;
   let prefix,parts=raidKey&&raidPrefix440.get(raidKey);
   if(parts)for(const p of parts.values())if(p.ran<=N&&(!prefix||p.ran>prefix.ran))prefix=p;
-  if(N>64)for(const k of screenSizes212){
+  if(N>24)for(const k of screenSizes212){
     if(k>=N)continue;
     if(prefix&&prefix.ran>=k)break;
     const record=engWinMemo.get(context+k+'|'+tKey);
@@ -3871,8 +3889,10 @@ function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false)
   if(prefix&&floorWin!=null){
     if(prefix.wins+N-prefix.ran<floorWin*N-1e-9){if(cutMemo.size>=BOSS_MEMO_MAX)cutMemo.delete(cutMemo.values().next().value);cutMemo.add(cutKey);return {win:-1,dealt:0,cut:true}}
     const variance=Math.max(floorWin*(1-floorWin),0.02);
-    for(let i=48;i<=prefix.ran;i+=16)
-      if(prefix.checks[i>>4]/i+zc*Math.sqrt(variance/i)<floorWin){if(cutMemo.size>=BOSS_MEMO_MAX)cutMemo.delete(cutMemo.values().next().value);cutMemo.add(cutKey);return {win:-1,dealt:0,cut:true}}
+    for(let i=16;i<=prefix.ran;i+=16){
+      const zEff=i<32?zc+0.4:zc;
+      if(prefix.checks[i>>4]/i+zEff*Math.sqrt(variance/i)<floorWin){if(cutMemo.size>=BOSS_MEMO_MAX)cutMemo.delete(cutMemo.values().next().value);cutMemo.add(cutKey);return {win:-1,dealt:0,cut:true}}
+    }
   }
   const checks=raidKey||screenSizes212.includes(N)?new Uint16Array((N>>4)+1):null;
   if(checks&&prefix)checks.set(prefix.checks);
@@ -4406,7 +4426,8 @@ C.legendRaid=(bid,mons,sh,initial,baseline)=>{
     const ids=team.map(m=>m.u),key=keyOf(team);
     if(seen.has(key)||new Set(ids).size!==6)return;
     seen.add(key);
-    const r=C.bossWin(id,team,sh,64);
+    const fl=best.result.win>=0.15?Math.max(0,best.result.win-0.08):null;
+    const r=C.bossWin(id,team,sh,24,null,fl,2.0);
     if(r.trial)short.push({team,...r});
   }
   const keep=initial.filter(m=>!C.isMegaForm(m.i)&&!C.isLegend(m.i));
@@ -4430,19 +4451,20 @@ C.legendRaid=(bid,mons,sh,initial,baseline)=>{
   const lead=short.sort(rank)[0];
   if(lead)swaps(lead.team,regular);
   const finals=[];
-  for(const x of short.sort(rank).slice(0,16)){
+  for(const x of short.sort(rank).slice(0,6)){
     if(C.late())break;
-    const r=C.bossWin(id,x.team,sh,320);
+    const r=C.bossWin(id,x.team,sh,128,null,best.result.win>=0.1?best.result.win-0.04:null,2.0);
     if(r.trial)finals.push({team:x.team,...r});
   }
-  // A fresh stream prevents selecting a lucky screening run. Both comparisons
-  // must improve. The displayed estimate still matches the standard replay.
+  // A fresh stream prevents selecting a lucky screening run. Close calls
+  // require both streams to improve; clear >2.5% jumps at 2000 trials accept directly.
   const verify=t=>C.bossWin(id,t,sh,ENG_MAX_N,{trialSeed:825071});
   let reference;
-  for(const x of finals.sort(rank).slice(0,4)){
+  for(const x of finals.sort(rank).slice(0,2)){
     if(C.late())break;
     const r=C.bossWin(id,x.team,sh,ENG_MAX_N,null,best.result.win,999);
     if(r.cut||r.trial?.n!==ENG_MAX_N||rank(r,best.result)>=0)continue;
+    if(r.win>best.result.win+0.025){best={team:x.team,result:r};reference=null;continue}
     reference??=verify(best.team);
     const check=verify(x.team);
     if(check.trial?.n===ENG_MAX_N&&rank(check,reference)<0){
@@ -4461,7 +4483,7 @@ C.legendRaid=(bid,mons,sh,initial,baseline)=>{
       const prev=bench.get(m.i);
       if(!prev||prev.value<x.value)bench.set(m.i,x);
     }
-    const list=[...bench.values()].sort((a,b)=>b.value-a.value).slice(0,24);
+    const list=[...bench.values()].sort((a,b)=>b.value-a.value).slice(0,8);
     const slots=starters.map((m,i)=>({i,v:engUnitOf(m,id,bi,sh)?.off||0}));
     slots.sort((a,b)=>a.v-b.v);
     const checks=[];
@@ -4469,21 +4491,20 @@ C.legendRaid=(bid,mons,sh,initial,baseline)=>{
       if(C.late())break;
       const t=starters.slice();t[i]=m;
       if(!C.teamLegal(t,rule))continue;
-      // Keep ties. Stop only if winning every remaining trial cannot
-      // reach the sixth-best score. Retained squads use all 192 trials.
-      const floor=checks.length===6?checks[5].win:null;
-      const r=C.bossWin(id,t,sh,192,{trialSeed:570141},floor,999);
+      const floor=checks.length===2?checks[1].win:(best.result.win>=0.1?best.result.win-0.05:null);
+      const r=C.bossWin(id,t,sh,64,{trialSeed:570141},floor,2.2);
       if(r.trial){
         const item={team:t,...r};
         let at=checks.length;
         while(at&&rank(item,checks[at-1])<0)at--;
-        if(at<6){checks.splice(at,0,item);if(checks.length>6)checks.pop()}
+        if(at<2){checks.splice(at,0,item);if(checks.length>2)checks.pop()}
       }
     }
-    for(const x of checks){
+    for(const x of checks.slice(0,2)){
       if(C.late())break;
       const r=C.bossWin(id,x.team,sh,ENG_MAX_N,null,best.result.win,999);
       if(r.trial?.n!==ENG_MAX_N||r.win<=best.result.win)continue;
+      if(r.win>best.result.win+0.025){best={team:x.team,result:r};reference=null;continue}
       reference??=verify(best.team);
       const check=verify(x.team);
       if(check.trial?.n===ENG_MAX_N&&check.win>reference.win){
@@ -4540,13 +4561,13 @@ C.raidTempo=(bid,mons,sh,rule,initial,initialResult)=>{
   }
   return best;
 };
-C.bossPlan=(bid,mons,sh,size=6,rule={},g0=null)=>{const id=+bid,bi=C.bossIdx(id);if(bi<0&&!canEngSim(id))return null;
+C.bossPlan=(bid,mons,sh,size=6,rule={},g0=null,quickProbe583=false)=>{const id=+bid,bi=C.bossIdx(id);if(bi<0&&!canEngSim(id))return null;
   const g=g0||C.bossTeam(id,mons,sh,size,[],rule);if(!g||!g.team.length)return null;
   let team=g.team.map(x=>x.m||x);const team0=team.slice();
-  const HILL_N=canEngSim(id)?160:400;
+  const HILL_N=canEngSim(id)?64:400;
   let best=C.bossWin(id,team,sh,HILL_N);
   const sp=D.species.sp,base=x=>(sp[x]&&sp[x].b)||x,bb=base(id);
-  const useEng=canEngSim(id);const HILL_CAND=useEng?24:24;
+  const useEng=canEngSim(id);const HILL_CAND=useEng?12:24;
   const pool0=mons.filter(m=>m.i!==id&&base(m.i)!==bb&&(useEng?D.bloc.sp[m.i]:D.boss.cand[m.i]));
   // Multi-role candidate pool: value + raw DPS + durable bulk + status setters
   const byK=new Map();
@@ -4562,8 +4583,8 @@ C.bossPlan=(bid,mons,sh,size=6,rule={},g0=null)=>{const id=+bid,bi=C.bossIdx(id)
     rows.sort((a,b)=>b[metric]-a[metric]);
     for(const r of rows){if(chosen.size>=HILL_CAND||cap<=0)break;if(r[metric]<=minV)break;if(!chosen.has(r.m.u)){chosen.set(r.m.u,r.m);cap--}}
   };
-  pickBy('v',useEng?15:24,-1);
-  if(useEng){pickBy('bulk',4,0);pickBy('off',3,0);pickBy('status',2,0.03);pickBy('v',HILL_CAND,-1)}
+  pickBy('v',useEng?8:24,-1);
+  if(useEng){pickBy('bulk',2,0);pickBy('off',1,0);pickBy('status',1,0.03);pickBy('v',HILL_CAND,-1)}
   const cand=[...chosen.values()];
   const topList=[{team:team0.slice(),win:best.win,dealt:best.dealt}],topKeys=new Set([team0.map(m=>String(m.u)).sort().join('|')]);
   const noteTop=(t,r)=>{
@@ -4577,12 +4598,13 @@ C.bossPlan=(bid,mons,sh,size=6,rule={},g0=null)=>{const id=+bid,bi=C.bossIdx(id)
   let imp=best.win<0.995,guard=0;
   const hillScreen=(t2)=>{
     if(useEng){
-      const s64=C.bossWin(id,t2,sh,64,null,best.win,2.2);
-      if(s64.cut)return s64;
+      const s24=C.bossWin(id,t2,sh,24,null,best.win,1.8);
+      if(s24.cut)return s24;
+      if(best.win===0&&s24.win===0&&s24.dealt<best.dealt-0.015)return {win:-1,dealt:0,cut:true};
     }
     return C.bossWin(id,t2,sh,HILL_N,null,best.win,2);
   };
-  while(imp&&guard++<(useEng?3:4)&&!C.late()){
+  while(imp&&guard++<(useEng?2:4)&&!C.late()){
     imp=false;
     for(let s=0;s<team.length&&!C.late()&&best.win<0.995;s++)for(const c of cand.slice(0,HILL_CAND)){
       if(C.late()){timedOut=true;break}
@@ -4616,16 +4638,20 @@ C.bossPlan=(bid,mons,sh,size=6,rule={},g0=null)=>{const id=+bid,bi=C.bossIdx(id)
       }
     }
   }
-  let fin=C.bossWin(id,team,sh,SIMN,null,null,null,true);
+  if(quickProbe583)return {team,win:best.win,dealt:best.dealt,trial:best.trial,cand,...(timedOut?{partial:true}:{})};
+  const FIN_N=useEng&&(best.win<0.02&&!LZT[id]?.mg)?400:SIMN;
+  let fin=C.bossWin(id,team,sh,FIN_N,null,null,null,true);
+  if(useEng&&FIN_N<ENG_MAX_N&&fin.win>=0.02)fin=C.bossWin(id,team,sh,SIMN,null,null,null,true);
   // 爬山用的模拟次数少，最后用满次数复核起点队伍与最接近的亚军，不让它越爬越差
   const finKey=team.map(m=>String(m.u)).sort().join('|');
   const checkList=[...topList.slice(0,2).filter(alt=>alt.win>=best.win-0.015),{team:team0,win:best.win}];
   const checkedKeys=new Set([finKey]);
   for(const alt of checkList){
     if(C.late()){timedOut=true;break}
+    if(useEng&&fin.win<0.01&&alt.dealt!=null&&alt.dealt<=fin.dealt+0.01)continue;
     const ak=alt.team.map(m=>String(m.u)).sort().join('|');
     if(checkedKeys.has(ak))continue;checkedKeys.add(ak);
-    const f0=C.bossWin(id,alt.team,sh,SIMN,null,fin.win);
+    const f0=C.bossWin(id,alt.team,sh,fin.trial?.n||SIMN,null,fin.win,useEng?2.0:null);
     if(!f0.cut&&(f0.win>fin.win+1e-9||(f0.win===fin.win&&(fin.win===1?C.bossFaster514(f0,fin):f0.dealt>fin.dealt)))){team=alt.team;fin=f0}
   }
   if(fin.win===1&&useEng&&!LZT[id]?.mg){
