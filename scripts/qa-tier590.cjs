@@ -58,16 +58,21 @@ for (const file of scripts) {
   new vm.Script(fs.readFileSync(filename,'utf8'), {filename});
 }
 console.log('PASS syntax: ' + scripts.length + ' chrome/*.js');
-const smoke = ['vx587','vx581-consolidation','vx569','ff-worker567'].map(unit);
+// Wall-clock benchmarks and the Long Tasks observer need an uncontended browser/CPU.
+const timed = ['vx590-loan-filter-perf','vx590-panel-coldstart','vx590-engine-turbo','vx600-soak-cdp'].map(unit);
+const suites = new Set(['vx587','vx581-consolidation','vx569','ff-worker567'].map(unit));
 for (const file of tests) {
-  if (/^vx588[.-]/.test(file) || (tier !== 'smoke' && /^vx590[.-]/.test(file))) smoke.push('tests/' + file);
+  if (/^vx588[.-]/.test(file) || (tier !== 'smoke' && /^vx590[.-]/.test(file))) suites.add('tests/' + file);
 }
 if (tier !== 'smoke') {
   run('scripts/qa-core441.cjs');
-  smoke.push(...['vx585-lead503','vx582-push-smart','vx578-audit-flicker','combat432',
-    'forecast472','resume498','visible498'].map(unit));
+  // Keep discovery for new suites, but fail if a required release test disappears.
+  for (const name of ['vx585-lead503','vx582-push-smart','vx578-audit-flicker','combat432',
+    'forecast472','resume498','visible498','loans503','vx590-ui-econ-insights',
+    'vx590-repo-hygiene','vx590-auxiliary-hygiene']) suites.add(unit(name));
 }
-batch(smoke);
+batch([...suites].filter(file => !timed.includes(file)));
+if (tier !== 'smoke') for (const file of timed) run(file);
 
 function deep() {
   const {DOMAINS} = require('./qa-domain569.cjs');
