@@ -38,7 +38,9 @@ function localWorker403(url,candy=false){
     text=text.replace("importScripts('giant-engine.js');",()=>engine);
   }
   const script=blob(header+text);
-  try{return new NativeWorker(script)}finally{URL.revokeObjectURL(script)}
+  const w=new NativeWorker(script);
+  setTimeout(()=>{try{URL.revokeObjectURL(script)}catch(_){}},15000);
+  return w;
 }
 const event=()=>{const listeners=new Set();return {listeners,addListener:f=>listeners.add(f),removeListener:f=>listeners.delete(f),hasListener:f=>listeners.has(f)}};
 const store=Object.create(null),change=event(),messages=event();

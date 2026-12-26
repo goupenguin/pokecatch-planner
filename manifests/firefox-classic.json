@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "4.1.1",
-  "description": "地下极速换队版：免掀窗直读内存好友名册/隔离环境单开复用、双核并行合排与零冗余切页，4队换队大幅提速并完整保留防撤回与存档安全守卫",
+  "version": "4.2.0",
+  "description": "修复手机版Firefox自动换队配队资料加载失败（后台原生moz-extension线程代理＋延迟释放Blob）并大合并精简导航（今日6栏/培养3栏直达终极毕业/挂机与首领团战合一）",
   "browser_specific_settings": {
     "gecko": {
       "id": "pcplanner@519.one",

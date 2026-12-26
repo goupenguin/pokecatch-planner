@@ -257,7 +257,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b||b.disabled||b.getAttribute('aria-disabled')==='true')return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
-  ['4.2.0','3槽交换提醒、0.6.332对战塔与糖厂双打全对齐、野闪诊断、slim降耗64.5%及390px手机UI重排'],
+  ['4.2.0','紧急修复手机版Firefox自动换队报「配队资料加载失败」（改走后台页原生moz-extension线程代理并取消同步释放Blob竞态、补Xray安全读取）；同步完成全界面3大组页签合并精简：今日8栏→6栏（团体战/传说首领/联盟合入「首领团战」）、培养直达「🏆 终极毕业」且7子页→3主栏（终极毕业/喂糖与宝石/进阶明细）、冒险5栏→2栏（挂机收益/巨人一拖五/最近收获合入「挂机练级」，游戏城并入总览挂机卡）'],
   ['4.1.1','地下自动换队极速版：用户脚本与Firefox免掀窗直读内存好友名册（Pass 1/2及派出前复核0次开窗）、Chrome隔离环境1窗共享探测并原地复用填队、已对齐槽位0开窗跳过、双Worker并行与预热合排、借宠置末格单次切栏且关闭前免清空搜索重绘，4队换队与复配提速2.2×–3.7×（开窗8–9次→1–4次）'],
   ['4.1.0','0.6.332黑鲁加石室内夜间/交换3异色槽与721物种衰减/精英V重战不借宠、招式审计防噪、全界面文案大瘦身与390px手机排版优化'],
   ['4.0.91','新增「培养 → 🏆 终极毕业」总表（18系糖厂/16方块/6地下最终最强队与125只全玩法核心进度），详情页/糖厂/方块统一唯一口味并保护已满原口味不重洗，卡片直出缺项（缺吃哪色方块/彩虹/经验糖/升阶）与终极核心标记，并优化方块与口味计算速度'],
@@ -1118,7 +1118,7 @@ function dashboard7(){
     ${active&&!p.night301?training162(true,p,c,now):''}
     ${active&&p.cycle166?'<small>神奇糖果 · '+(p.cycle166.off?'自动复投已停':('新增现金预算 '+p.cycle166.pct+'%'))+' · 卖出 '+p.cycle166.sold+' 件 · 投出 '+p.cycle166.balls+' 球</small>':''}
     ${active&&p.slots164?'<small>老虎机 · 预算 '+p.slots164.pct+'% · '+esc(p.slots164.status)+' · '+p.slots164.turns+' 把，支出 '+p.slots164.spent+' ₽，实收 '+p.slots164.won+' 枚</small>':''}
-    ${connected&&!active&&!pending?'<div class="v7-options">'+check7('nightSlots301','睡前空闲转老虎机，沿用游戏城预算',c.nightSlots301!==false)+check7('slotIdle164','自主轮班空闲时前台转老虎机，代币最多',c.slotIdle164===true)+'</div><small>官方将代玩、预读列为作弊，可能清档或永久封禁。摇老虎机使用游戏内 ₽，沿用游戏城预算（默认 100%），关面板后在前台运行。</small>':''}
+    ${connected&&!active&&!pending?'<div class="v7-options">'+check7('nightSlots301','睡前空闲转老虎机，沿用游戏城预算',c.nightSlots301!==false)+check7('slotIdle164','自主轮班空闲时前台转老虎机，代币最多',c.slotIdle164===true)+'</div><div class="chips-row" style="margin:6px 0"><button type="button" class="chip" data-game2111>🎰 打开游戏城</button><button type="button" class="chip" data-t="farm">挂机收益与一拖五</button></div><small>官方将代玩、预读列为作弊，可能清档或永久封禁。摇老虎机使用游戏内 ₽，沿用游戏城预算（默认 100%），关面板后在前台运行。</small>':''}
     ${active&&metrics?'<div class="pilotGain105">'+esc(metrics)+'</div>':''}
     ${routeReceipts108(owner)}
     <details data-fold="v7-pilot" data-config163="${esc(JSON.stringify(c))}"><summary>${active?'本轮设置与记录':'自定义挂机'}</summary>
@@ -4117,21 +4117,31 @@ document.addEventListener('click',event=>{
 });
 window.PCP_TRAIN={speciesBossVal,allroundData,typeData,gemGuide,trainPlus};
 
-let trainingView='scores';
-const trainingViews={endgame:'🏆 终极毕业',scores:'评分',feed:'喂糖',plan:'路线',types:'属性',gems:'宝石',boss:'通用'};
+let trainingView='endgame';
+const trainingMain567={endgame:'🏆 终极毕业',resources:'🍬 喂糖与宝石',advanced:'📊 进阶明细'};
+const trainingAdv567={scores:'评分',plan:'路线',types:'属性',boss:'通用'};
+const trainingViews={...trainingMain567,...trainingAdv567,feed:'喂糖',gems:'宝石'};
 if(window.PCEndgameView565)PCEndgameView565.openFromPlanner=()=>{TAB='lv';trainingView='endgame';MAINHTML=null;render();window.scrollTo(0,0)};
 document.addEventListener('click',e=>{
   const btn=e.target.closest?.('[data-training]');
-  if(!btn||btn.dataset.training===trainingView||TAB!=='lv')return;
-  trainingView=btn.dataset.training;
+  if(!btn||TAB!=='lv')return;
+  const next=btn.dataset.training==='advanced'?(trainingAdv567[trainingView]?trainingView:'scores'):btn.dataset.training;
+  if(next===trainingView)return;
+  trainingView=next;
   if(!fullRun&&window.PCP_CACHE&&(PCP_CACHE.busy||PCP_CACHE.pendingArgs))(PCP_CACHE.cancel||PCP_CACHE.stop)();
   scheduleVisible(true);render();window.scrollTo(0,0);
 });
 function leveling(){
-  const tabs=`<div class="train-nav" role="group" aria-label="培养建议">${Object.entries(trainingViews).map(([id,label])=>
-    `<button data-training="${id}" aria-pressed="${id===trainingView}">${label}</button>`).join('')}</div>`;
+  const isRes=trainingView==='resources'||trainingView==='feed'||trainingView==='gems';
+  const isAdv=!!trainingAdv567[trainingView];
+  const tabs=`<div class="train-nav" role="group" aria-label="培养建议">${Object.entries(trainingMain567).map(([id,label])=>{
+    const on=id==='resources'?isRes:id==='advanced'?isAdv:id===trainingView;
+    return `<button data-training="${id}" aria-pressed="${on}">${label}</button>`;
+  }).join('')}</div>`+(isAdv?`<div class="train-sub567" role="group" aria-label="进阶明细">${Object.entries(trainingAdv567).map(([id,label])=>
+    `<button data-training="${id}" aria-pressed="${id===trainingView}">${label}</button>`).join('')}</div>`:'');
   switch(trainingView){
     case 'endgame':return tabs+'<section class="card" id="endgame565-card"></section>';
+    case 'resources':return tabs+teamLvCard()+gemCard(gemGuide(allroundData()));
     case 'scores':return tabs+'<section class="card" id="score-card"></section>';
     case 'feed':return tabs+teamLvCard();
     case 'types':return tabs+typeCard(typeData());
@@ -7792,16 +7802,32 @@ window.addEventListener('message',e=>{
   msg89=d.msg;if(d.done){clearTimeout(timer89);sending89=''}if(TAB==='league')render();
 });
 
-// Native order. Planner-only entries stay under their related game screen.
+// Consolidated 4.2.0 navigation: 6 daily tabs (3x2), training defaults to Endgame,
+// adventure merges AFK收益/巨人一拖五/最近收获 into one hub and embeds Casino into Home.
 const GROUPS=[
- ['home','今日',['home','bloc','candy','ug','raids','bosses','tower','league']],
- ['box','培养',['box','lv','breed']],
+ ['home','今日',['home','bloc','candy','ug','raids','tower']],
+ ['lv','培养',['lv','breed','box']],
  ['dex','收集',['dex','mega','wild','trade']],
- ['story','冒险',['story','casino','farm','giant','gain']],
+ ['farm','冒险',['farm','story']],
  ['rem','设置',['rem']]
 ];
-const TABLABEL={home:'总览',gain:'最近收获',rem:'设置',story:'主线通关',bosses:'传说首领',league:'联盟精英',box:'我的宝可梦',lv:'练级与升阶',dex:'图鉴',mega:'超级石',wild:'闪光狙击',breed:'饲育屋',trade:'交换',casino:'游戏城',ug:'地下派遣',raids:'团体战',candy:'糖果工厂',tower:'对战塔',bloc:'宝可方块',farm:'挂机收益',giant:'巨人洞窟一拖五'};
-const group2111=k=>GROUPS.find(g=>g[2].includes(k))||GROUPS[0];
+const TABLABEL={home:'总览',gain:'最近收获',rem:'设置',story:'主线通关',bosses:'传说首领',league:'联盟精英',box:'我的宝可梦',lv:'终极培养',dex:'图鉴',mega:'超级石',wild:'闪光狙击',breed:'饲育屋',trade:'交换',casino:'游戏城',ug:'地下派遣',raids:'首领与团战',candy:'糖果工厂',tower:'对战塔',bloc:'宝可方块',farm:'挂机与练级',giant:'巨人洞窟一拖五'};
+const group2111=k=>{
+  if(k==='bosses'||k==='league')return GROUPS[0];
+  if(k==='giant'||k==='gain'||k==='casino')return GROUPS[3];
+  return GROUPS.find(g=>g[2].includes(k))||GROUPS[0];
+};
+function battleHub567(){
+  const allLeagueDone=SNAP?.league89?.tiers&&['kanto','johto','hoenn','sinnoh','unova','kalos'].every(r=>(SNAP.league89.tiers[r]||0)>=5);
+  const items=[['raids','🔥 团体战'],['bosses','👑 传说首领'],['league',allLeagueDone?'🏆 联盟 ✓':'🏆 联盟精英']];
+  return `<div class="hub-nav567" role="group" aria-label="首领与团战">${items.map(([k,label])=>
+    `<button type="button" data-t="${k}" aria-pressed="${TAB===k}">${label}</button>`).join('')}</div>`;
+}
+function farmHub567(){
+  const items=[['farm','📈 挂机收益'],['giant','⚡ 巨人一拖五'],['gain','📦 最近收获']];
+  return `<div class="hub-nav567" role="group" aria-label="挂机与练级">${items.map(([k,label])=>
+    `<button type="button" data-t="${k}" aria-pressed="${TAB===k}">${label}</button>`).join('')}</div>`;
+}
 function casino2111(){
   const c=SNAP.casino;
   return '<section class="card"><h3>游戏城</h3><p>现金　<b>'+ (Number.isFinite(SNAP.money)?fN(SNAP.money):'待同步')+'</b>　代币　<b>'+(Number.isFinite(c?.coins)?fN(c.coins):'待同步')+'</b></p>'+
@@ -7810,7 +7836,7 @@ function casino2111(){
     '<button class="chip" data-t="home" data-pilot-jump105>空闲时摇老虎机 · 挂机设置</button> <button class="chip" data-t="farm">挂机收益</button></section>';
 }
 document.addEventListener('click',e=>{
-  if(!e.isTrusted||!e.target.closest?.('[data-game2111]')||TAB!=='casino')return;
+  if(!e.isTrusted||!e.target.closest?.('[data-game2111]')||!['casino','home','farm','giant','gain'].includes(TAB))return;
   const note=document.querySelector('[data-game-note]');
   if(note)note.textContent='若未打开，请在游戏「活动」中查看游戏城是否已解锁。';
   if(window.parent!==window&&window.PCP_TK)window.parent.postMessage({pcp:'open-casino2111',tk:window.PCP_TK},'*');
@@ -7917,10 +7943,12 @@ function refreshMark220(){
 }
 function navHtml(){
   const group=group2111(TAB);
-  const short={home:'总览',gain:'收获',farm:'收益',story:'主线',bosses:'首领',league:'联盟',box:'盒子',lv:'练级升阶',ug:'地下',bloc:'宝可方块',candy:'糖果工厂'};
+  const kalosDone=!!SNAP?.story?.badges?.includes('Maître Kalos');
+  const short={home:'总览',farm:'挂机练级',story:kalosDone?'主线(已通)':'主线',raids:'首领团战',box:'盒子',lv:'终极培养',ug:'地下',bloc:'宝可方块',candy:'糖果工厂'};
   const btn=(k,label,active,title,extra='')=>'<button type="button" data-t="'+k+'" aria-label="'+title+'" title="'+title+'" class="'+(active?'on':'')+'"'+(active?' aria-current="page"':'')+'>'+label+extra+'</button>';
   const main=GROUPS.map(g=>btn(g[0],g[1],g===group,g[1],g[0]==='home'?'<span data-ug-mark></span>':'')).join('');
-  const sub=group[2].filter(k=>k!=='giant').map(k=>btn(k,short[k]||TABLABEL[k],k===TAB||k==='farm'&&TAB==='giant',TABLABEL[k])).join('');
+  const isSubOn=k=>k===TAB||k==='raids'&&(TAB==='bosses'||TAB==='league')||k==='farm'&&(TAB==='giant'||TAB==='gain'||TAB==='casino');
+  const sub=group[2].map(k=>btn(k,short[k]||TABLABEL[k],isSubOn(k),TABLABEL[k])).join('');
   return '<div class="main-tabs">'+main+'</div>'+(group[2].length>1?'<div class="subtabs" data-group86="'+group[0]+'">'+sub+'</div>':'')+
     '<div class="tools2111"><button type="button" data-find218>搜索功能或首领</button><button type="button" data-today2112 aria-haspopup="dialog">待办</button><button type="button" data-t="home" data-pilot-jump105>挂机</button></div>';
 }
@@ -9179,7 +9207,7 @@ function trainingPage140(){
 }
 function render(){stopBlocAuto();if(TAB!=='wild')PCP.stopWild521?.();if(TAB!=='raids'&&panel417)end417();if(press225&&TAB==='story'){defer225=true;return}if(TAB!=='tower'||document.hidden)clear184();if(investView140&&(!['candy','bloc','tower'].includes(TAB)||document.hidden))investView140.stop();if(TAB!=='ug'||document.hidden||!ugDemand89)stopCompare108();syncScope89();if(TAB!=='league'||document.hidden)stop89();if(job7&&(document.hidden||job7.tab!==TAB))stop7();if(skillJob&&(document.hidden||skillJob.tab!==TAB))stopSkill();if(TAB!=='candy')stop313();if(replayJob&&replayJob.tab!==TAB)stopReplay();if(document.hidden){HIDDENDIRTY=true;return}if(TAB!=='tower')stopTowerTrial();if(TAB!=='giant'&&giantJob?.worker){giantJob.worker.terminate();giantJob=null}RT0=performance.now();try{if(SNAP)C.ensureTiers(SNAP)}catch(e){}try{const PK={bosses:['bossUps','bossAlt','boss','bossCur'],raids:['bossUps','bossAlt','boss','bossCur'],ug:['ugday','ug','cur'],lv:['ugult','lv','ug'],story:['story']}[TAB];if(PK&&window.PCP_CACHE&&PCP_CACHE.prioritizeKind)PCP_CACHE.prioritizeKind(PK)}catch(e){}document.title="Poke'Catch 规划器";try{let ck=document.getElementById('pcpclock');const b=document.querySelector('header .brand');if(!ck&&b){ck=document.createElement('span');ck.id='pcpclock';b.appendChild(ck);const tk=()=>{if(document.body.classList.contains('embedded-card'))return;const time=PCR.HM(Date.now());if(ck.textContent!==time)ck.textContent=time};tk();pcpEvery(tk,10000)}}catch(e){}const sy=window.scrollY,same=LASTTAB===TAB;const prevTab=LASTTAB;if(!same&&TAB==='wild'){WCATCH505=true;if(huntByPeriod)defaultWild105()}if(!same&&prevTab==='wild'){stopOrdinary506();defaultWild105()}LASTTAB=TAB;if(!same)pcpWakePage();if(!fullRun&&!same&&prevTab!==null&&window.PCP_CACHE&&(PCP_CACHE.busy||PCP_CACHE.pendingArgs))(PCP_CACHE.cancel||PCP_CACHE.stop)();if(!same)scheduleVisible(true);if(!SNAP){MAINHTML=null;$('#main').inert=false;$('#main').innerHTML=`${TAB==='home'?releaseCard()+newsCard():''}<section class="card"><h3>还没有存档数据</h3><p>${window.PCP_HOWTO||'等待游戏页自动同步存档。'}</p></section>`;return}
   if(!same||Date.now()-sampleAt7>=300000){sampleAt7=Date.now();auditRecord7()}
-  const f={home,trade:()=>tradeGuide107().replace('<details class=', '<details open class='),casino:casino2111,league:leaguePage89,story:storyModes219,bosses,raids:()=>bosses('raid'),bloc:()=>eventPage404('bloc'),candy:()=>eventPage404('candy'),tower:()=>'<section class="v7-panel"><button data-pilot7="tower">跟踪本轮</button></section>'+(towerCard()||'<section class="card">正在读取对战塔数据</section>'),ug:underground,lv:leveling,giant:()=>'<div class="farmLinks162"><button data-t="farm">‹ 挂机收益</button></div>'+giantPage(),mega,wild:wildPanel,farm,breed:()=>breed()+breed7(),dex,box,rem:()=>display162()+reminderPage(),gain:()=>gainPage()+history7()+gainOverview162()}[TAB];if(refreshNav220()){
+  const f={home,trade:()=>tradeGuide107().replace('<details class=', '<details open class='),casino:casino2111,league:()=>battleHub567()+leaguePage89(),story:storyModes219,bosses:()=>battleHub567()+bosses(),raids:()=>battleHub567()+bosses('raid'),bloc:()=>eventPage404('bloc'),candy:()=>eventPage404('candy'),tower:()=>'<section class="v7-panel"><button data-pilot7="tower">跟踪本轮</button></section>'+(towerCard()||'<section class="card">正在读取对战塔数据</section>'),ug:underground,lv:leveling,giant:()=>farmHub567()+giantPage(),mega,wild:wildPanel,farm:()=>farmHub567()+farm(),breed:()=>breed()+breed7(),dex,box,rem:()=>display162()+reminderPage(),gain:()=>farmHub567()+gainPage()+history7()+gainOverview162()}[TAB];if(refreshNav220()){
     for(const row of $('#tabs').children){
       const active=row.querySelector('button.on');
       if(active&&active.offsetLeft+active.offsetWidth>row.clientWidth)
@@ -9479,7 +9507,7 @@ document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[da
   if(TAB==='dex'&&(t.dataset.collection||t.closest('.shortcuts'))){
     DEXF=t.dataset.collection||'both';dexPage=0;dexDone=!!t.closest('.done441');dexRegion='';dexQuery='';dexPriority=!!t.dataset.priority;
   }
-  if(t.closest('.shortcuts')&&TAB==='lv')trainingView='scores';if(t.closest('.check-grid')&&TAB==='dex')pendingJump={page:'dex',key:'gaps'};render();window.scrollTo(0,0)}if(e.target.id==='refresh'){if(window.PCP_REFRESH)window.PCP_REFRESH();else alert('网站版没法直接读游戏存档：请回到游戏页面，再点一次书签「PC规划器」。')}});
+  if(t.closest('.shortcuts')&&TAB==='lv')trainingView='endgame';if(t.closest('.check-grid')&&TAB==='dex')pendingJump={page:'dex',key:'gaps'};render();window.scrollTo(0,0)}if(e.target.id==='refresh'){if(window.PCP_REFRESH)window.PCP_REFRESH();else alert('网站版没法直接读游戏存档：请回到游戏页面，再点一次书签「PC规划器」。')}});
 async function fromHash(){const m=location.hash.match(/#d=([A-Za-z0-9_-]+)/);if(!m)return false;
   const b=atob(m[1].replace(/-/g,'+').replace(/_/g,'/'));const u8=Uint8Array.from(b,c=>c.charCodeAt(0));
   const txt=await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();history.replaceState(null,'',location.pathname);setSnap(JSON.parse(txt),'书签读取');return true}
