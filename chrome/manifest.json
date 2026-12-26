@@ -43,7 +43,6 @@
         "push425.js",
         "trade428.js",
         "game.js",
-        "vx570-diag.js",
         "hud-health.js",
         "wake-lock.js",
         "hud-perf.js"

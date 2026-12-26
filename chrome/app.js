@@ -7675,7 +7675,15 @@ function reminderPage(){if(owner7()&&(Date.now()-requested7>30000||hostKey7&&hos
   }).join('');
   const opv=Math.round((+localStorage.getItem('pcpHudOp')||0.78)*100);
   const toggle=(id,label,on)=>`<label class="tg"><input type="checkbox" id="${id}" ${on?'checked':''}><span>${label}</span></label>`;
-  const quick570=window.PCP_UI570?.settingsQuickHub?.(SNAP,{})||'';
+  let idle575=window.__pcpIdleStatus575||null;
+  try{
+    const stg=(window.browser||window.chrome)?.storage?.local;
+    if(stg?.get){
+      const p=stg.get('pcpIdleStatus575',r=>{if(r&&r.pcpIdleStatus575){window.__pcpIdleStatus575=r.pcpIdleStatus575;const el=$('[data-s575-idle] small');if(el&&TAB==='rem'){const fresh=window.PCP_UI570?.settingsQuickHub?.(SNAP,{idle575:r.pcpIdleStatus575,version:PCP_VERSION_SAFE()});if(fresh){const cur=$('[data-settings570]');if(cur)cur.outerHTML=fresh}}}});
+      if(p&&typeof p.then==='function')p.then(r=>{if(r&&r.pcpIdleStatus575)window.__pcpIdleStatus575=r.pcpIdleStatus575}).catch(()=>{});
+    }
+  }catch(_){}
+  const quick570=window.PCP_UI570?.settingsQuickHub?.(SNAP,{idle575,version:PCP_VERSION_SAFE()})||'';
   return `${quick570}<section class="card upcoming"><h3>即将提醒</h3>${list||'<p class="sub">暂无提醒</p>'}</section><section class="card prefs"><h3>提醒</h3>
     <label class="tg">提前提醒<select id="leadmin">${[5,10,20,30].map(v=>`<option value="${v}"${R.leadMin===v?' selected':''}>${v} 分钟</option>`).join('')}</select></label>
     <details data-fold="kinds"><summary>提醒项目 <small id="rem-count">${PCR.KINDS.filter(([k])=>R.on[k]).length} / ${PCR.KINDS.length}</small></summary><div class="tgl">${rows}</div></details>

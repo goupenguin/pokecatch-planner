@@ -260,11 +260,21 @@ function settingsQuickHub(snap, ctx = {}){
   const sampler = G.__pcpSampler570;
   const st = sampler ? sampler.status() : { active: false, elapsedSec: 0 };
   const sampleLabel = st.active ? `⏹ 停止采样（已采 ${st.elapsedSec}s）` : '🩺 启动 5 分钟实机耗电/卡顿采样';
+  const idle = ctx.idle575 || null;
+  const idleAgeMin = idle?.at ? Math.max(0, Math.round((Date.now() - idle.at) / 60000)) : null;
+  const idleMap = { ug:'地下', bloc:'方块', candy:'糖厂', raid:'团战', boss:'首领', tower:'对战塔' };
+  const idleTxt = idle && idle.total > 0
+    ? (idle.status === 'running'
+        ? `后台预热中 · 正在算 ${idleMap[idle.kind] || idle.kind || '任务'}（${idle.done || 0}/${idle.total}）`
+        : `已预热 ${idle.done || 0}/${idle.total} 项（地下/方块/糖厂/团战/首领/对战塔）· ${idleAgeMin === 0 ? '刚刚' : idleAgeMin + ' 分钟前'}`)
+    : '已开启 · 无操作满 5 分钟后自动后台单线程预热（低电量/前台自动礼让）';
+  const verLabel = esc(ctx.version || G.PCP_VERSION || '5.2.0');
 
   return `<section class="card settings570" data-settings570="1">
-    <div class="ck570-head"><strong>⚡ 常用设置直达</strong><span class="ck570-stat">v4.3.0</span></div>
+    <div class="ck570-head"><strong>⚡ 常用设置直达</strong><span class="ck570-stat">v${verLabel}</span></div>
     <div class="s570-grid">
       <div class="s570-tile"><span>⚡ 渲染与省电模式</span><div class="s570-row"><button type="button" class="chip ${renderMode === 'auto' ? 'on' : ''}" data-s570-render="auto">自动</button><button type="button" class="chip ${renderMode === 'lite' ? 'on' : ''}" data-s570-render="lite">轻量省电</button><button type="button" class="chip ${renderMode === 'full' ? 'on' : ''}" data-s570-render="full">完整效果</button></div></div>
+      <div class="s570-tile" data-s575-idle><span>🌙 闲时自动预热（5 分钟无操作）</span><small>${esc(idleTxt)}</small></div>
       <div class="s570-tile"><span>☁️ 本机 vs 云端只读对照</span><small data-s570-syncdiff>${syncDiff}</small></div>
       <div class="s570-tile"><span>🧰 偏好备份（不含存档隐私）</span><div class="s570-row"><button type="button" class="chip" data-s570-export>导出配置</button><button type="button" class="chip" data-s570-import>导入配置</button></div><small data-s570-prefmsg></small></div>
       <div class="s570-tile"><span>🩺 真机健康诊断</span><div class="s570-row"><button type="button" class="chip" data-s570-sample>${sampleLabel}</button><button type="button" class="chip" data-s570-diag>复制脱敏诊断码</button></div><small data-s570-diagmsg></small></div>

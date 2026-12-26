@@ -200,7 +200,8 @@ J.keyOf=(job,snap,SH,ver,roster,batch={})=>{
   if(job.k==='boss'||job.k==='bossAlt'||job.k==='bossUps')batch.poolHash??=bossPoolHash(snap);
   if(job.k==='boss'){
     // P-06: 拆出 busyOf！当 splitAlt 开启（页面调度）时主首领缓存不含 busyHash，地下收发不触发无关首领失效
-    const bStr=(job.splitAlt?baseNoBusy:base)+(J.MEGA_RAID_IDS.includes(+job.bid)?'|'+C().roster91(snap):'');
+    const m575=job.mode575?'|m'+job.mode575.tier+':'+(job.mode575.chroma?1:0):'';
+    const bStr=(job.splitAlt?baseNoBusy:base)+(J.MEGA_RAID_IDS.includes(+job.bid)?'|'+C().roster91(snap):'')+m575;
     return 'boss|'+job.bid+'|'+job.size+(job.noUps?'|nu':'')+'|'+hash(JSON.stringify(job.rule||{})+batch.poolHash+bStr);
   }
   if(job.k==='bossAlt')return 'bossAlt|'+job.bid+'|'+job.size+'|'+hash(JSON.stringify(job.rule||{})+batch.poolHash+base);
@@ -2367,7 +2368,9 @@ const run0=(job,snap,ver,roster)=>{const Cc=C();J._ver=ver;if(job.k==='theo')ret
       ...(pick.savedBest?{savedBest:{win:pick.current.win,trial:pick.current.trial}}:{}),
       cand:cand.map(m=>m.u),ups,quick:false,sure:base.win>=.9995?1:0};
   }
-  if(job.k==='boss'){const pool=snap.mons;const quick=Cc.bossTeam(job.bid,pool,SH,job.size,[],job.rule||{});
+  if(job.k==='boss'){
+    if(job.mode575&&Number.isInteger(job.mode575.tier))Cc.setBattleMode(job.bid,job.mode575.tier,!!job.mode575.chroma);
+    const pool=snap.mons;const quick=Cc.bossTeam(job.bid,pool,SH,job.size,[],job.rule||{});
     // P-09: 合并 400→2000 重复模拟为单次 2000 带精确 2 败早停（zc=999 禁用统计剪枝，与原逻辑 100% 等价）
     if(quick&&quick.team.length){const qt=quick.team.map(x=>x.m||x);const q1=Cc.bossWin(job.bid,qt,SH,2000,null,0.9995,999);if(!q1.cut&&q1.win>=0.9995){
       const {team,result:verified}=Cc.raidTempo(job.bid,pool,SH,job.rule||{},qt,q1);
@@ -2388,7 +2391,7 @@ const run0=(job,snap,ver,roster)=>{const Cc=C();J._ver=ver;if(job.k==='theo')ret
         const byUid=new Map(pool.map(m=>[m.u,m]));
         const t=plan?.team?.map(u=>byUid.get(u));
         if(t?.length===6&&t.every(Boolean)&&Cc.teamLegal(t,job.rule||{}))alternative=t;
-      }finally{Cc.setTiers(snap)}
+      }finally{Cc.setTiers(snap);if(job.mode575&&Number.isInteger(job.mode575.tier))Cc.setBattleMode(job.bid,job.mode575.tier,!!job.mode575.chroma)}
       if(alternative?.some((m,i)=>m.u!==r.team[i]?.u)){
         const replay=Cc.bossWin(job.bid,alternative,SH,2000,null,null,null,true);
         if(!replay.invalid&&replay.win>r.win)r={...r,team:alternative,win:replay.win,dealt:replay.dealt,trial:replay.trial};

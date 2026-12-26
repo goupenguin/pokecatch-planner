@@ -7398,6 +7398,67 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
      text:(used?'已重抽 ':draw?'本次 ':'首抽预计 ')+label(a)+(b?.id?' → 重抽 '+label(b):'')};
  }
  Object.assign(P,{day8,order8,raids8,raidStatus488,family8,megaIds417,megaEvent417});
+ // VX575: Explicit #evt-pick difficulty parser (精英✦ vs 精英 I..V) + statistically rigorous win-rate auditor.
+ const ROMAN575={I:1,II:2,III:3,IV:4,V:5,'Ⅰ':1,'Ⅱ':2,'Ⅲ':3,'Ⅳ':4,'Ⅴ':5};
+ function parsePickerMode575(h2,marked,elite){
+   const txt=String(h2||'').trim();
+   if(!txt&&!marked&&!elite)return null;
+   if(/精英\s*[✦✨★⭐]|(?:Élite|Elite)\s*[✦✨★⭐]|(?:异色|闪光|Chroma|Shiny)\s*(?:精英|团体战|捕捉|Capture)?/i.test(txt)){
+     return {tier:5,chroma:true,label:'精英✦'};
+   }
+   const m=/(?:精英|Élite|Elite)\s*(IV|III|II|I|V|[ⅠⅡⅢⅣⅤ]|[1-5])(?![A-Za-z0-9])/i.exec(txt);
+   if(m){
+     const raw=m[1].toUpperCase();
+     const tier=ROMAN575[raw]||Number(raw)||0;
+     if(tier>=1&&tier<=5)return {tier,chroma:false,label:'精英 '+['','I','II','III','IV','V'][tier]};
+   }
+   return null;
+ }
+ function simPct575(x,n=4000){
+   x=Number(x)||0;
+   if(x>=1)return '100%';
+   if(x<=0)return '0%';
+   const y=x*100;
+   if(y<0.05)return '<0.1%';
+   if(y>=99.95)return n>=2000?((Math.round(y*100)/100).toFixed(2)+'%'):'>99.9%';
+   return (Math.round(y*10)/10)+'%';
+ }
+ function logFact575(k){
+   if(k<=1)return 0;
+   let s=0;for(let i=2;i<=k;i++)s+=Math.log(i);return s;
+ }
+ function binomLowerP575(w,n,p){
+   if(!(n>0&&p>0&&p<1))return p>=1?(w<n?0:1):1;
+   if(w>=n)return 1;
+   if(w<0)return 0;
+   const lfN=logFact575(n),lp=Math.log(p),lq=Math.log(1-p);
+   let sum=0;
+   for(let k=0;k<=w;k++){
+     const logP=lfN-logFact575(k)-logFact575(n-k)+k*lp+(n-k)*lq;
+     if(logP>-700)sum+=Math.exp(logP);
+   }
+   return Math.min(1,sum);
+ }
+ function winAudit575(w,n,sim){
+   w=Math.max(0,Math.floor(+w||0));
+   n=Math.max(0,Math.floor(+n||0));
+   if(w>n)w=n;
+   const obs=n>0?w/n:null;
+   let ciLo=0,ciHi=1;
+   if(n>0){
+     const z=1.96,z2=z*z,ph=w/n,den=1+z2/n;
+     const ctr=(ph+z2/(2*n))/den;
+     const rad=z*Math.sqrt((ph*(1-ph)+z2/(4*n))/n)/den;
+     ciLo=Math.max(0,ctr-rad);ciHi=Math.min(1,ctr+rad);
+   }
+   const hasSim=Number.isFinite(sim)&&sim>=0&&sim<=1;
+   const pVal=hasSim&&n>=5?binomLowerP575(w,n,Math.min(0.9995,Math.max(0.0005,sim))):1;
+   const mismatch=Boolean(hasSim&&n>=5&&sim>=0.5&&obs!==null&&obs<sim-0.10&&pVal<0.005);
+   // Empirical-Bayes smoothed rate for small samples (k=6 prior weight) unless mismatch detected.
+   const effRate=n===0?(hasSim?sim:1):(mismatch||n>=25||!hasSim)?obs:(w+6*sim)/(n+6);
+   return {w,n,obs,ciLo,ciHi,sim:hasSim?sim:null,pVal,mismatch,effRate};
+ }
+ Object.assign(P,{parsePickerMode575,simPct575,winAudit575});
 })(typeof window!=='undefined'?window.PCP:globalThis.PCP);
 // Expand a static default only for the open card or the current lineup.
 globalThis.PCP.plan98=function(m){

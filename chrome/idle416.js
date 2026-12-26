@@ -229,5 +229,57 @@ async function prepareTower418(item,{store,makeWorker,url,valid,signal,plans,idl
   try{await store.set({pcpTower418:report})}catch{}
   return true;
 }
-G.PCPIdle416={create,execute,AFTER,blocPicks441,route418,request418,usable418,record418,prepareRoute418,tower418,prepareTower418};
+// VX575: Idle precomputation for active legendary zone or highest-priority pending Elite/Chroma boss.
+function boss575(snap,ver){
+  const C=G.PCC,P=G.PCP;
+  if(!snap?.mons?.length||snap.lockOnly||!C||!P?.ugOwner(snap))return null;
+  const owner=P.ugOwner(snap),day=P.ugDate();
+  const caught=new Set((snap.dexCaught||[]).map(Number));
+  let bid=0,elite=false,mode575=null;
+  const curFoe=+(snap.cur?.foe||0);
+  if(curFoe>0&&C.bossIdx(curFoe)>=0){
+    bid=curFoe;
+    const curE=+(snap.cur?.elite||0),curC=!!snap.cur?.chroma;
+    elite=curE>0||curC;
+    if(curE>0)mode575={tier:Math.min(5,curE),chroma:curC};
+  }else{
+    // Pick the first incomplete high-value Elite/Chroma legendary zone (prioritizing Kalos/Unova/Sinnoh/Hoenn/Johto/Kanto).
+    const priority=[72001,720,721,719,718,717,716,649,648,647,646,645,644,643,491,488,487,486,485,484,483,386,384,383,382,250,249,150];
+    for(const id of priority){
+      const z=C.bossZone(id);
+      if(!caught.has(id)&&!caught.has(z))continue;
+      const e=snap.elite?.[z]||snap.elite?.[String(z)];
+      if(e?.cx?.caught)continue;
+      bid=id;elite=true;
+      const best=+((e?.r&&e.r.t!=null)?e.r.t:e?.t)||0;
+      mode575={tier:Math.min(5,best+1),chroma:best>=5};
+      break;
+    }
+  }
+  if(!bid)return null;
+  const tag='boss|'+bid+'|6'+(elite?'|e':'');
+  const stage=C.bossStage(tag,snap)||'';
+  const key=[ver,day,owner,tag,stage,mode575?mode575.tier+':'+(mode575.chroma?1:0):'',C.roster91(snap)].join('|');
+  return {key,snap,bid,elite,mode575,tag,ver,day,owner};
+}
+async function prepareBoss575(item,{store,makeWorker,url,valid,signal,accept}){
+  const check=()=>{if(signal.aborted||!valid()||item.day!==G.PCP.ugDate())throw Error('首领条件已变化')};
+  check();
+  let prev;
+  try{prev=(await store.get('pcpBossIdle575'))?.pcpBossIdle575}catch{}
+  check();
+  if(prev?.key===item.key&&prev.res?.team?.length===6){accept?.(prev);return 'hit'}
+  const rule=item.elite?G.PCC.BOSSRULE.elite:G.PCC.BOSSRULE.legend;
+  const job={k:'boss',bid:item.bid,size:6,rule,...(item.elite?{elite:1}:{}),...(item.mode575?{mode575:item.mode575}:{}),noUps:1};
+  const data=await execute(makeWorker,'worker.js',{t:'run',id:1,gen:1,base:url,deadline:Date.now()+19300,
+    ver:item.ver,snap:item.snap,jobs:[{tag:item.tag,job}]},signal);
+  check();
+  const res=data?.res;
+  if(!res||res.err||res.none||!Array.isArray(res.team)||res.team.length!==6)throw Error('首领预热未完成');
+  const entry={key:item.key,bid:item.bid,tag:item.tag,mode575:item.mode575,res,at:Date.now()};
+  accept?.(entry);
+  try{await store.set({pcpBossIdle575:entry})}catch{}
+  return true;
+}
+G.PCPIdle416={create,execute,AFTER,blocPicks441,route418,request418,usable418,record418,prepareRoute418,tower418,prepareTower418,boss575,prepareBoss575};
 })(globalThis);

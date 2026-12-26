@@ -17,7 +17,7 @@ const root = path.resolve(__dirname, '..');
 const read = f => fs.readFileSync(path.join(root, 'chrome', f), 'utf8');
 
 global.self = global;
-for (const f of ['core.js', 'calc.js', 'push425.js', 'endgame-view565.js', 'vx570-diag.js', 'vx570-ui.js', 'tower-engine.js']) {
+for (const f of ['core.js', 'calc.js', 'push425.js', 'endgame-view565.js', 'diag569.js', 'vx570-ui.js', 'tower-engine.js']) {
   require(path.join(root, 'chrome', f));
 }
 

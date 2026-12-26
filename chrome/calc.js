@@ -3482,6 +3482,7 @@ function bossRunTrials571(allies,K,N,seed,cfg,bImm,bConfSelf,bHurtDmg,partyHp,bu
   const floorVar=hasFloor?Math.max(floorWin*(1-floorWin),0.02):0;
   const floorNeed=hasFloor?floorWin*N-1e-9:0;
   const stepInitK1=Math.imul(K+1,0x6D2B79F5);
+  for(let i=0;i<K;i++){const al=allies[i];if(al.lMax[0]<0)al.lethal(false,0,bMaxHp+1);if(al.lMax[9]<0)al.lethal(true,0,al.maxHp+1)}
   let wins=state.wins,dealtSum=state.dealtSum,ran=state.ran,totalTurns=state.totalTurns,winSteps=state.winSteps,cursor=state.cursor,parts=state.parts;
   let t;
   for(let run=ran;run<N;run++){
@@ -3553,7 +3554,7 @@ function bossRunTrials571(allies,K,N,seed,cfg,bImm,bConfSelf,bHurtDmg,partyHp,bu
                   const cr=((t^t>>>14)>>>0)<178956971?1.5:1;
                   cursor=cursor+0x6D2B79F5|0;t=Math.imul(cursor^cursor>>>15,1|cursor);t=t+Math.imul(t^t>>>7,61|t)^t;
                   const rl=0.85+(((t^t>>>14)>>>0)*2.3283064365386963e-10)*0.15;
-                  d=Math.floor(mv.base*cr*rl);if(d<1)d=1;
+                  d=(mv.base*cr*rl)|0;if(d<1)d=1;
                 }else{ebCur571[0]=cursor;d=bossRollMulti571(mv,1,bHp);cursor=ebCur571[0]}
                 if(d>0){
                   calm=0;dealtHit=true;if(damage)damage[act]+=d<bHp?d:bHp;bHp-=d;if(bHp<=0){bHp=0;won=1;break}
@@ -3604,7 +3605,7 @@ function bossRunTrials571(allies,K,N,seed,cfg,bImm,bConfSelf,bHurtDmg,partyHp,bu
                     const cr=((t^t>>>14)>>>0)<178956971?1.5:1;
                     cursor=cursor+0x6D2B79F5|0;t=Math.imul(cursor^cursor>>>15,1|cursor);t=t+Math.imul(t^t>>>7,61|t)^t;
                     const rl=0.85+(((t^t>>>14)>>>0)*2.3283064365386963e-10)*0.15;
-                    d=Math.floor(cm.base*cr*rl);if(d<1)d=1;if(pwrCnt!==1){d=Math.round(d*pwrCnt);if(d<1)d=1}
+                    d=(cm.base*cr*rl)|0;if(d<1)d=1;if(pwrCnt!==1){d=(d*pwrCnt+.5)|0;if(d<1)d=1}
                   }else{ebCur571[0]=cursor;d=bossRollMulti571(cm,pwrCnt,aHp[ti]);cursor=ebCur571[0]}
                   if(d>0){calm=0;aHp[ti]-=d;if(aHp[ti]<=0){if(aSt[ti]===5)anyPara--;aHp[ti]=0;aliveN--}}}}}}
         }else{
@@ -3655,7 +3656,7 @@ function bossRunTrials571(allies,K,N,seed,cfg,bImm,bConfSelf,bHurtDmg,partyHp,bu
                   const cr=((t^t>>>14)>>>0)<178956971?1.5:1;
                   cursor=cursor+0x6D2B79F5|0;t=Math.imul(cursor^cursor>>>15,1|cursor);t=t+Math.imul(t^t>>>7,61|t)^t;
                   const rl=0.85+(((t^t>>>14)>>>0)*2.3283064365386963e-10)*0.15;
-                  d=Math.floor(mv.base*cr*rl);if(d<1)d=1;if(normPwr!==1){d=Math.round(d*normPwr);if(d<1)d=1}
+                  d=(mv.base*cr*rl)|0;if(d<1)d=1;if(normPwr!==1){d=(d*normPwr+.5)|0;if(d<1)d=1}
                 }else{ebCur571[0]=cursor;d=bossRollMulti571(mv,normPwr,aHp[ti]);cursor=ebCur571[0]}
                 if(d>0){
                   calm=0;aHp[ti]-=d;
@@ -4573,7 +4574,7 @@ C.bossUps=(bid,plan,all,sh,rule={},n=SIMN)=>{const out=[];const team=plan.team;
   if(base.win>0.995)return [];
   const NS=useEng?Math.min(160,baseN):Math.min(1000,baseN);const base1=baseN>NS?C.bossWin(bid,team,sh,NS):base;
   const f1=base1.dealt*1.05>1?base1.win-0.05:null,f2=base.win>=0.02?base.win+0.005:null; // 精确的提前判负阈值（见 engBossWin floorWin）
-  const add=(kind,m,txt,t,x={})=>{if(!C.teamLegal(t,rule))return;if(baseN>NS&&f2==null){const q=C.bossWin(bid,t,sh,NS,null,f1,2.5);if(q.cut||(q.win<base1.win-0.05&&q.dealt<base1.dealt*1.05))return}const r=C.bossWin(bid,t,sh,baseN,null,f2,2);if(r.cut)return;const pp=C.bossPower(bid,t,sh);const dw=r.win-base.win,dp=bp>0?(pp-bp)/bp:0,dd=base.dealt>0?r.dealt/base.dealt-1:0;
+  const add=(kind,m,txt,t,x={})=>{if(!C.teamLegal(t,rule))return;if(baseN>NS&&f2==null){const q=C.bossWin(bid,t,sh,NS,null,f1,2.5);if(q.cut||(base1.win<0.05?(q.win===0&&q.dealt<base1.dealt):(q.win<base1.win-0.05&&q.dealt<base1.dealt*1.05)))return}const r=C.bossWin(bid,t,sh,baseN,null,f2,2);if(r.cut)return;const pp=C.bossPower(bid,t,sh);const dw=r.win-base.win,dp=bp>0?(pp-bp)/bp:0,dd=base.dealt>0?r.dealt/base.dealt-1:0;
     // 只收真的更好的：胜率至少高 0.5 个点；或者两队都几乎赢不了时，平均多打掉首领至少 2% 的血
     if(dw>=0.005||(base.win<0.02&&r.win<0.02&&r.dealt-base.dealt>=0.02))out.push({kind,u:m.u,i:m.i,txt,w0:base.win,w1:r.win,p0:bp,p1:pp,dw,dp,dd,d0:base.dealt,d1:r.dealt,...x})};
   // Eligibility against the original team is shared. Each replacement still

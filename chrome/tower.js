@@ -157,14 +157,8 @@
   }
   function indexTeam(engine) {
     const {Tower, CONFIG} = engine;
-    // The original de-duplicates by legal form family before applying its level
-    // gate. Level is fixed within a floor and HP is checked on each call.
-    let rosterRef,ordered,rosterFloor,forms=[],eligible=[];
-    const available = limit => {
-      const run=Tower.run(),count=limit===Infinity;
-      if(!run)return count?0:[];
-      // Only plate holders can change form inside a run, including while
-      // automatic switching is off. Rebuild the order before taking a slot.
+    let rosterRef,ordered,rosterFloor,forms=[],eligible=[],cachedTeam=[],cachedTeamMons=[];
+    const syncEligible = run => {
       const changed=run!==rosterRef||forms.length&&forms.some(([mon,id])=>mon.id!==id);
       if(changed||run.floor!==rosterFloor){
         if(changed){
@@ -174,21 +168,33 @@
         }
         rosterRef=run;rosterFloor=run.floor;
         eligible=ordered(Tower.levelOf(run.floor));
+        cachedTeamMons.length=0;cachedTeam.length=0;
       }
-      // For a legal tower entrant max HP is positive. The engine's
-      // min(hp,maxHp) > 0 therefore needs no stats lookup or UID array
-      // when the caller only counts survivors. Never cache current HP.
+    };
+    const available = limit => {
+      const run=Tower.run(),count=limit===Infinity;
+      if(!run)return count?0:[];
+      syncEligible(run);
+      if(!count&&cachedTeamMons.length){
+        let ok=true;
+        for(let i=0;i<cachedTeamMons.length;i++){const m=cachedTeamMons[i];if(m.hp!=null&&!(m.hp>0)){ok=false;break}}
+        if(ok)return cachedTeam.slice();
+      }
       const active=count?null:[];
       let n=0;
-      for(const mon of eligible){
+      if(!count)cachedTeamMons.length=0;
+      for(let i=0;i<eligible.length;i++){
+        const mon=eligible[i];
         if(mon.hp!=null&&!(mon.hp>0))continue;
         if(count)n++;
-        else if(active.push(mon.uid)===limit)break;
+        else{
+          cachedTeamMons.push(mon);
+          if(active.push(mon.uid)===limit)break;
+        }
       }
+      if(!count)cachedTeam=active.slice();
       return count?n:active;
     };
-    // The engine's private UID map survives an interrupted sandbox. Bind it to
-    // the actual isolated run object, not the previous trial.
     let lastRun, byUid;
     Tower.runMon = uid => {
       const run=Tower.run();
@@ -197,6 +203,12 @@
     };
     Tower.team = () => available(CONFIG.TEAM_SIZE);
     Tower.left = () => available(Infinity);
+    const origTeamMons = engine.Game.teamMons;
+    engine.Game.teamMons = () => {
+      if (!engine.Game.S.adv?.tower) return origTeamMons();
+      available(CONFIG.TEAM_SIZE);
+      return cachedTeamMons.slice();
+    };
   }
   // One engine per tower trial. Reuse only stable move inputs in this run.
   // Damage, targeting, HP, effects and dice are always evaluated by the engine.
@@ -218,23 +230,38 @@
     };
   }
   // A tower has no external level cap or HP-zone modifier. Cache immutable
-  // combat inputs per sandbox; HP, status, damage and dice remain live.
+  // combat inputs directly via non-enumerable WeakMap/fast-stamp; HP, status, damage and dice remain live.
   function cacheStats252(game){
-    let state,cache=new WeakMap();
     function row(m){
-      if(state!==game.S){state=game.S;cache=new WeakMap()}
-      let r=cache.get(m);
-      if(!r||r.id!==m.id||r.level!==m.level||r.rank!==m.rank||r.shiny!==m.shiny||
-         r.taste!==m.taste||r.statMult!==m.statMult||r.hpMult!==m.hpMult||r.uid!==m.uid||r.src!==m.src||r.foe!==m.foe){
-        r={id:m.id,level:m.level,rank:m.rank,shiny:m.shiny,taste:m.taste,statMult:m.statMult,hpMult:m.hpMult,uid:m.uid,src:m.src,foe:m.foe};cache.set(m,r);
-      }
+      const s=game.S;
+      let r=m._pcpR575;
+      if(r&&r.s===s&&r.id===m.id&&r.level===m.level&&r.rank===m.rank&&r.shiny===m.shiny&&
+         r.taste===m.taste&&r.statMult===m.statMult&&r.hpMult===m.hpMult)return r;
+      r={s,id:m.id,level:m.level,rank:m.rank,shiny:m.shiny,taste:m.taste,statMult:m.statMult,hpMult:m.hpMult,stats:null,max:0};
+      Object.defineProperty(m,'_pcpR575',{value:r,writable:true,configurable:true});
       return r;
     }
-    const stats=game.statsOf,max=game.maxHp,cur=game.curHp;
-    const inTower=()=>!!game.S.adv?.tower;
-    game.statsOf=m=>inTower()?(row(m).stats??=stats(m)):stats(m);
-    game.maxHp=m=>inTower()?(row(m).max??=max(m)):max(m);
-    game.curHp=m=>inTower()?(m.hp==null?game.maxHp(m):Math.min(m.hp,game.maxHp(m))):cur(m);
+    const stats=game.statsOf,max=game.maxHp,cur=game.curHp,lvlOrig=game.lvl;
+    game.statsOf=m=>{
+      if(!game.S.adv?.tower)return stats(m);
+      const r=row(m);
+      return r.stats||(r.stats=stats(m));
+    };
+    game.maxHp=m=>{
+      if(!game.S.adv?.tower)return max(m);
+      const r=row(m);
+      return r.max||(r.max=max(m));
+    };
+    game.curHp=m=>{
+      if(!game.S.adv?.tower)return cur(m);
+      const r=row(m);
+      const mx=r.max||(r.max=max(m));
+      return m.hp==null?mx:(m.hp<mx?m.hp:mx);
+    };
+    game.lvl=m=>{
+      if(game.S.adv?.tower)return m.level;
+      return lvlOrig(m);
+    };
   }
   // Training and combined training can request an identical trial. A trace
   // must still emit every event. Include shiny bench members excluded by pool.
@@ -261,17 +288,26 @@
     trials176.set(key,structuredClone(result));
     return result;
   }
+  // Reuse the compiled tower engine singleton across sessions while updating clock & RNG stream.
+  let sharedTower575=null;
   function sessionC05(snap,week){
     const time=snap.lastTick||Date.now(),clock=time+Date.parse(week)-Date.parse(weekKey(time));
-    let stream=1;
-    const dice=Object.create(Math);
-    dice.random=()=> (stream=(Math.imul(stream,1664525)+1013904223)>>>0)/4294967296;
-    const engine=engine252(dice,class extends Date{static now(){return clock;}});
-    const {Game}=engine;
-    indexTeam(engine);
-    cacheTowerMoves140(Game);
-    cacheStats252(Game);
-    return {engine,clock,reset:seed=>{stream=seed},stream:()=>stream};
+    if(!sharedTower575){
+      const ctrl={stream:1,clock};
+      const dice=Object.create(Math);
+      dice.random=()=> (ctrl.stream=(Math.imul(ctrl.stream,1664525)+1013904223)>>>0)/4294967296;
+      const engine=engine252(dice,class extends Date{
+        constructor(...a){if(!a.length)super(ctrl.clock);else super(...a)}
+        static now(){return ctrl.clock;}
+      });
+      const {Game}=engine;
+      indexTeam(engine);
+      cacheTowerMoves140(Game);
+      cacheStats252(Game);
+      sharedTower575={engine,ctrl};
+    }
+    sharedTower575.ctrl.clock=clock;
+    return {engine:sharedTower575.engine,clock,reset:seed=>{sharedTower575.ctrl.stream=seed},stream:()=>sharedTower575.ctrl.stream};
   }
   function trial176(snap, week, seed, observe, until=Infinity,lookup=null,live=null,session=null) {
     const {engine,clock,reset,stream}=session||sessionC05(snap,week);
@@ -295,9 +331,11 @@
       const repeated=lookup?.(Tower.run(),clock,state);
       if(repeated)return repeated;
       const roster = Tower.run().mons.map(mon => mon.src);
-      const firstFloor=new Map(),losses=new Set();
+      const firstFloor=new Map(),losses=new Set(),seenUid=new Set();
       let floor=Tower.run().floor;
       const enter=uid=>{
+        if(seenUid.has(uid))return;
+        seenUid.add(uid);
         const src=Tower.runMon(uid)?.src;
         if(src!=null&&!firstFloor.has(src))firstFloor.set(src,floor);
       };
