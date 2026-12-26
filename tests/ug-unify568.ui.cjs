@@ -1,0 +1,350 @@
+'use strict';
+const fs = require('node:fs');
+const path = require('node:path');
+const assert = require('node:assert/strict');
+
+const ROOT = path.resolve(__dirname, '..');
+const OFFICIAL_DIR = process.env.PCP_OFFICIAL440 || 'dist/official453';
+const readOff = f => fs.readFileSync(path.join(ROOT, OFFICIAL_DIR, f), 'utf8');
+const has0633 = fs.existsSync(path.join(ROOT, 'dist/public-0633-app.js')) &&
+  fs.existsSync(path.join(ROOT, 'dist/public-0633-boot.js')) &&
+  fs.existsSync(path.join(ROOT, 'dist/public-0633.css'));
+
+function extractHtml() {
+  const boot = has0633
+    ? fs.readFileSync(path.join(ROOT, 'dist/public-0633-boot.js'), 'utf8')
+    : readOff('fetch440-boot.js');
+  const marker = 'd=' + String.fromCharCode(96) + '\n  <div id="app">';
+  const a = boot.indexOf(marker) + 3;
+  return boot.slice(a, boot.indexOf(String.fromCharCode(96), a));
+}
+function loadApp() {
+  const appPath = path.join(ROOT, has0633 ? 'dist/public-0633-app.js' : 'dist/public509-app.js');
+  const raw = fs.readFileSync(appPath, 'utf8');
+  if (has0633) {
+    const anchor = ',t.__seal()}()})();';
+    if (raw.includes(anchor)) return raw.replace(anchor, ',t.__seal(),window.real440=t}()})();');
+    return raw.slice(0, raw.lastIndexOf('}()})();')) + ';window.real440=t}()})();';
+  }
+  return raw.replace(',qt()}()})();', ',window.real440=a}()})();');
+}
+
+async function setupPage(browser, { isolated = false, bayCount = 4, withdrawAfterPreview = false }) {
+  const errors = [];
+  const extDir = path.join(ROOT, 'chrome');
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, serviceWorkers: 'block' });
+  page.setDefaultTimeout(15000);
+  const html = extractHtml();
+  page.on('pageerror', e => errors.push(e.message));
+  await page.route('**/*', r => {
+    const u = r.request().url();
+    const p = new URL(u).pathname;
+    if (u === 'https://pokecatch-online.app/') return r.fulfill({ contentType: 'text/html', body: '<!doctype html><html lang="zh-Hans" class="px"><head><meta charset="utf-8"></head><body>' + html + '</body></html>' });
+    if (/^blob:|^data:/.test(u)) return r.continue();
+    if (/^\/(?:data\/)?[\w.-]+\.(js|css|json)$/.test(p) && fs.existsSync(path.join(extDir, p))) return r.fulfill({ path: path.join(extDir, p) });
+    if (/\.(png|gif|webp)$/.test(p)) return r.fulfill({ status: 200, body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=', 'base64'), contentType: 'image/png' });
+    return r.abort();
+  });
+  const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(Date.now());
+  const ver = JSON.parse(fs.readFileSync(path.join(extDir, 'manifest.json'), 'utf8')).version;
+  await page.addInitScript(({ day, version }) => {
+    localStorage.setItem('pokecatch.dayfile', JSON.stringify({ day }));
+    Object.defineProperty(navigator, 'onLine', { get: () => true });
+    window.ONLINE = 1; window.BUILD = '6c8ff59690';
+    window.LANG_PICK = { pref: 'zh-Hans', lang: 'zh-Hans', LANGS: ['zh-Hans', 'fr'] };
+    window.Theme = { on() {}, get() { return 'dark'; }, pref: 'dark', apply() {} };
+    const sub = [], store = {};
+    window.browser = {
+      runtime: { id: 'sim568', getURL: x => location.origin + '/' + x, getManifest: () => ({ version }), sendMessage: async () => ({}), onMessage: { addListener() {} } },
+      storage: {
+        onChanged: { addListener(f) { sub.push(f); } },
+        local: {
+          get: async k => Object.fromEntries([].concat(k).map(key => [key, store[key]])),
+          set: async v => { Object.assign(store, v); for (const f of sub) f(Object.fromEntries(Object.entries(v).map(([k, val]) => [k, { newValue: val }])), 'local'); },
+          remove: async () => {}
+        }
+      }
+    };
+  }, { day, version: ver });
+
+  await page.goto('https://pokecatch-online.app/');
+  await page.addStyleTag({ content: has0633 ? fs.readFileSync(path.join(ROOT, 'dist/public-0633.css'), 'utf8') : readOff('game440.css') });
+  await page.addScriptTag({ content: has0633 ? fs.readFileSync(path.join(ROOT, 'dist/public-0633-zh.js'), 'utf8') : readOff('zh440.js') });
+  await page.addScriptTag({ content: loadApp() });
+
+  await page.evaluate(({ day, isolated, bayCount }) => {
+    const a = window.real440, E = a.Game;
+    E.load();
+    const S = E.S;
+    const pool = [1, 4, 7, 9, 6, 3, 65, 94, 130, 131, 143, 149, 196, 212, 248, 254, 257, 260, 282, 306, 330, 373, 376, 445, 448, 462, 468, 475, 530, 553, 609, 612, 635, 637, 658, 681];
+    const mons = [];
+    for (let i = 0; i < 600; i++) {
+      const id = pool[i % pool.length];
+      mons.push({ uid: 'u' + i, id, level: i < 16 ? 78 : 55 + (i % 20), rank: i < 16 ? 2 : (i % 2), shiny: i % 9 === 0, xp: 0 });
+    }
+    const zones = ['flooded', 'volcanic', 'crystal', 'dark'].slice(0, bayCount);
+    const et = {};
+    for (let i = 0; i < bayCount; i++) et['under:' + i] = [];
+    Object.assign(S, {
+      trainer: { ...(S.trainer || {}), id: 568, since: 651, name: 'Test568' },
+      team: [], mons, eventTeams: et,
+      under: { day, extra: bayCount === 1 ? 0 : 3, best: 150, used: {}, sent: bayCount === 1 ? 7 : 0, n: 1, next: zones, slots: [] },
+      fl: { day, under: {}, used: {}, copies: {} },
+      adv: { ...(S.adv || {}), chapter: 0, unlocked: 101, paused: true, badges: ['Forêt', 'Maître Kanto', 'Maître Johto', 'Maître Hoenn', 'Maître Sinnoh', 'Maître Unys', 'Maître Kalos'], nodes: [{ name: 'Route 1', type: 'wild' }], node: 0, gifts: {} }
+    });
+    const list = [
+      { name: '好友甲', uid: 'fA', since: 101, pts: 10000, status: 'accepted', lend: [
+        { u: 'a1', id: 149, level: 100, rank: 5, shiny: true, sb: 20 },
+        { u: 'a2', id: 376, level: 100, rank: 5, shiny: true, sb: 20 },
+        { u: 'a3', id: 445, level: 100, rank: 5, shiny: true, sb: 20 },
+        { u: 'a4', id: 248, level: 100, rank: 5, shiny: false }
+      ]},
+      { name: '好友乙', uid: 'fB', since: 102, pts: 10000, status: 'accepted', lend: [
+        { u: 'b1', id: 373, level: 100, rank: 5, shiny: true, sb: 20 },
+        { u: 'b2', id: 130, level: 100, rank: 5, shiny: true, sb: 20 },
+        { u: 'b3', id: 6, level: 100, rank: 5, shiny: true, sb: 20 },
+        { u: 'b4', id: 94, level: 100, rank: 5, shiny: false }
+      ]},
+      { name: '好友丙', uid: 'fC', since: 103, pts: 10000, status: 'accepted', lend: [
+        { u: 'c1', id: 635, level: 100, rank: 5, shiny: true, sb: 20 },
+        { u: 'c2', id: 637, level: 100, rank: 5, shiny: true, sb: 20 }
+      ]}
+    ];
+    E.save();
+    if (typeof a.Cloud?.friends?.test === 'function') a.Cloud.friends.test(list);
+    else a.Cloud = { ...a.Cloud, user: { uid: 'me568' }, friends: { ...a.Cloud.friends, list, loaded: true, isTest: true } };
+    if (!isolated) window.Cloud = a.Cloud;
+    else { try { delete window.Cloud; } catch (_) {} window.Cloud = undefined; }
+    document.body.classList.remove('titled');
+    Object.defineProperty(a.App, 'current', { get: () => 'underground' });
+    a.App.refresh = () => a.Screens.underground.render();
+    document.querySelectorAll('.title-fx,#screen-title').forEach(x => x.remove());
+    document.querySelectorAll('.screen.active').forEach(x => x.classList.remove('active'));
+    document.querySelector('#screen-underground').classList.add('active');
+    a.Screens.underground.enter();
+    a.Screens.underground.render();
+    E.save();
+
+    window.__t568 = { opens: 0, workers: 0, lendWorkers: 0, soloWorkers: 0, leaked: false };
+    let wasOpen = false;
+    new MutationObserver(() => {
+      const isOpen = !!document.getElementById('evt-pick')?.classList.contains('open');
+      if (isOpen && !wasOpen) window.__t568.opens++;
+      wasOpen = isOpen;
+    }).observe(document.body, { attributes: true, subtree: true, childList: true, attributeFilter: ['class'] });
+    const origPost = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function(x, ...args) {
+      if (x?.jobs?.some(j => j.job?.lend440)) {
+        window.__t568.lendWorkers++;
+        if (/f:fA:|f:fB:|好友甲/.test(JSON.stringify(x))) window.__t568.leaked = true;
+      } else if (x?.jobs?.some(j => j.job?.k === 'ugPicker')) {
+        window.__t568.soloWorkers++;
+      }
+      if (x?.jobs?.length) window.__t568.workers++;
+      return origPost.call(this, x, ...args);
+    };
+  }, { day, isolated, bayCount });
+
+  for (const f of JSON.parse(fs.readFileSync(path.join(extDir, 'manifest.json'), 'utf8')).content_scripts[0].js) {
+    await page.addScriptTag({ path: path.join(extDir, f) });
+  }
+  await page.locator('[data-pcp-ug-toggle]').waitFor({ state: 'visible' });
+  await page.locator('[data-pcp-ug-toggle]').tap();
+  await page.waitForFunction(() => /路线详情|收起详情/.test(document.querySelector('[data-pcp-ug-toggle]')?.innerText), null, { timeout: 20000 });
+  await page.locator('[data-batch8=prepare]').first().waitFor({ state: 'visible' });
+  return { page, errors };
+}
+
+async function runEngine(browser, engine) {
+  // 1. MEM 4-bay: unified preview matches batch dispatch 100% with 0 extra worker compute on click!
+  {
+    const { page, errors } = await setupPage(browser, { isolated: false, bayCount: 4 });
+    await page.waitForFunction(() => /已合入好友/.test(document.querySelector('[data-ug-unified568]')?.innerText || ''), null, { timeout: 18000 });
+    const pre = await page.evaluate(() => {
+      const rows = [...document.querySelectorAll('[data-ug-team]')].map(el => ({
+        bay: Number(el.dataset.ugBay),
+        uids: (el.dataset.ugUids || '').split(',').filter(Boolean),
+        text: el.innerText
+      }));
+      return {
+        rows,
+        banner: document.querySelector('[data-ug-unified568]')?.innerText || '',
+        opens: window.__t568.opens,
+        lendWorkers: window.__t568.lendWorkers,
+        leaked: window.__t568.leaked
+      };
+    });
+    assert.equal(pre.opens, 0, engine + ' MEM preview uses 0 picker opens');
+    assert.equal(pre.leaked, false, engine + ' MEM preview 0 privacy leak');
+    assert.equal(pre.rows.length, 4, engine + ' 4 bays previewed');
+    const previewGuests = pre.rows.flatMap(r => r.uids).filter(u => u.startsWith('f:'));
+    assert.ok(previewGuests.length >= 3, engine + ' preview includes borrowed friends (' + previewGuests.length + ')');
+    assert.ok(pre.rows.some(r => r.text.includes('🤝') || r.text.includes('【借】')), engine + ' UI marks borrowed mons');
+
+    // Manual Bay 0 open uses friendLane472 -> reuses ugUnified568 with 0 extra workers and fills the exact same unified team!
+    const bay0Want = pre.rows.find(r => r.bay === 0).uids;
+    await page.locator('[data-ug-slot="0.0"]').tap();
+    await page.locator('#evt-pick.open').waitFor({ state: 'visible' });
+    await page.waitForFunction((want) => {
+      const cur = window.real440.Game.S.eventTeams['under:0'] || [];
+      return cur.length === 3 && cur.every((u, i) => String(u) === String(want[i]));
+    }, bay0Want, { timeout: 10000 });
+    const manualCheck = await page.evaluate(() => ({
+      lendWorkers: window.__t568.lendWorkers,
+      bay0: (window.real440.Game.S.eventTeams['under:0'] || []).slice()
+    }));
+    assert.equal(manualCheck.lendWorkers, pre.lendWorkers, engine + ' manual bay open reuses ugUnified568 with 0 extra workers');
+    assert.deepEqual(manualCheck.bay0, bay0Want, engine + ' manual bay 0 === unified bay 0');
+    await page.locator('[data-evt-close]').tap();
+    await page.locator('#evt-pick.open').waitFor({ state: 'hidden' });
+
+    // Now tap prepare and verify batch preserves manually-filled Bay 0 and fills all 4 bays cleanly!
+    const t0 = Date.now();
+    await page.locator('[data-batch8=prepare]').first().tap();
+    await page.locator('[data-batch8=send]').first().waitFor({ state: 'visible', timeout: 20000 });
+    const prepMs = Date.now() - t0;
+    const post = await page.evaluate(() => ({
+      lendWorkers: window.__t568.lendWorkers,
+      teams: Object.fromEntries([0, 1, 2, 3].map(b => [b, (window.real440.Game.S.eventTeams['under:' + b] || []).slice()])),
+      leaked: window.__t568.leaked
+    }));
+    assert.equal(post.leaked, false);
+    assert.deepEqual(post.teams[0], bay0Want, engine + ' batch preserves manual unified bay 0');
+    const all12 = Object.values(post.teams).flat();
+    assert.equal(all12.length, 12);
+    assert.equal(new Set(all12).size, 12);
+    assert.deepEqual(errors, []);
+    await page.close();
+    console.log('PASS', engine, 'MEM 4-bay manual bay0 === unified + batch follow-up', prepMs + 'ms');
+  }
+
+  // 1b. Clean MEM 4-bay: preview -> direct prepare with ZERO extra lendWorkers (100% memo507 hit!)
+  {
+    const { page, errors } = await setupPage(browser, { isolated: false, bayCount: 4 });
+    await page.waitForFunction(() => /已合入好友/.test(document.querySelector('[data-ug-unified568]')?.innerText || ''), null, { timeout: 18000 });
+    const pre = await page.evaluate(() => ({
+      rows: [...document.querySelectorAll('[data-ug-team]')].map(el => ({
+        bay: Number(el.dataset.ugBay),
+        uids: (el.dataset.ugUids || '').split(',').filter(Boolean)
+      })),
+      lendWorkers: window.__t568.lendWorkers
+    }));
+    const t0 = Date.now();
+    await page.locator('[data-batch8=prepare]').first().tap();
+    await page.locator('[data-batch8=send]').first().waitFor({ state: 'visible', timeout: 20000 });
+    const prepMs = Date.now() - t0;
+    const post = await page.evaluate(() => ({
+      lendWorkers: window.__t568.lendWorkers,
+      teams: Object.fromEntries([0, 1, 2, 3].map(b => [b, (window.real440.Game.S.eventTeams['under:' + b] || []).slice()]))
+    }));
+    assert.equal(post.lendWorkers, pre.lendWorkers, engine + ' direct prepare gets 100% memo507 hit (0 extra workers)');
+    for (const r of pre.rows) {
+      assert.deepEqual(post.teams[r.bay], r.uids, engine + ' direct bay ' + r.bay + ' recommended === dispatched');
+    }
+    assert.deepEqual(errors, []);
+    await page.close();
+    console.log('PASS', engine, 'MEM 4-bay direct prepare 0-worker memo507 hit', prepMs + 'ms');
+  }
+
+  // 2. Single-bay floor override (solve161) does NOT steal mons planned for other idle bays!
+  {
+    const { page, errors } = await setupPage(browser, { isolated: true, bayCount: 4 });
+    const origPlans = await page.evaluate(() =>
+      Object.fromEntries([...document.querySelectorAll('[data-ug-team]')].map(el => [Number(el.dataset.ugBay), (el.dataset.ugUids || '').split(',')]))
+    );
+    const otherMons = new Set([...origPlans[0], ...origPlans[2], ...origPlans[3]]);
+    assert.equal(otherMons.size, 9);
+    // Change bay 1 starting floor to force solve161 recomputation + friendLane472 auto-fill
+    await page.locator('.ug-bay[data-bay="1"] select[data-ug-from]').selectOption('50');
+    await page.locator('[data-ug-slot="1.0"]').tap();
+    await page.locator('#evt-pick.open').waitFor({ state: 'visible' });
+    await page.waitForFunction(() => window.__t568.soloWorkers >= 1 && (window.real440.Game.S.eventTeams['under:1'] || []).length === 3, null, { timeout: 15000 });
+    const picked = await page.evaluate(() => ({
+      bay1: (window.real440.Game.S.eventTeams['under:1'] || []).slice(),
+      soloWorkers: window.__t568.soloWorkers
+    }));
+    assert.ok(picked.soloWorkers >= 1, engine + ' solve161 ran on floor override');
+    assert.equal(picked.bay1.filter(u => otherMons.has(u)).length, 0, engine + ' solve161+friendLane472 never steals mons planned for other idle bays');
+    await page.locator('[data-evt-close]').tap();
+    await page.locator('#evt-pick.open').waitFor({ state: 'hidden' });
+    // Clear bay 1 & restore floor 1 to verify ISO hint -> prepare -> cancel sync cleanly
+    await page.evaluate(() => {
+      window.real440.Game.S.eventTeams['under:1'] = [];
+      window.real440.Game.save();
+      window.real440.Screens.underground.render();
+    });
+    await page.locator('.ug-bay[data-bay="1"] select[data-ug-from]').selectOption('1');
+    await page.waitForFunction(() => /纯自有底稿|自有底稿/.test(document.querySelector('[data-ug-unified568]')?.innerText || ''), null, { timeout: 8000 });
+    await page.locator('[data-batch8=prepare]').first().tap();
+    await page.locator('[data-batch8=send]').first().waitFor({ state: 'visible', timeout: 20000 });
+    const dispatched = await page.evaluate(() =>
+      Object.fromEntries([0, 1, 2, 3].map(b => [b, (window.real440.Game.S.eventTeams['under:' + b] || []).slice()]))
+    );
+    await page.locator('[data-batch8=cancel]').first().tap();
+    await page.waitForFunction(() => /已合入好友/.test(document.querySelector('[data-ug-unified568]')?.innerText || ''), null, { timeout: 8000 });
+    const syncedIso = await page.evaluate(() =>
+      Object.fromEntries([...document.querySelectorAll('[data-ug-team]')].map(el => [Number(el.dataset.ugBay), (el.dataset.ugUids || '').split(',')]))
+    );
+    for (let b = 0; b < 4; b++) {
+      assert.deepEqual(syncedIso[b], dispatched[b], engine + ' ISO bay ' + b + ' synced after batch');
+    }
+    assert.deepEqual(errors, []);
+    await page.close();
+    console.log('PASS', engine, 'ISO hint + post-batch sync + solve161 floor override');
+  }
+
+  // 3. MEM 1-bay unified preview + turbo dispatch (0 extra workers)
+  {
+    const { page, errors } = await setupPage(browser, { isolated: false, bayCount: 1 });
+    await page.waitForFunction(() => /已合入好友/.test(document.querySelector('[data-ug-unified568]')?.innerText || ''), null, { timeout: 15000 });
+    const pre = await page.evaluate(() => ({
+      uids: (document.querySelector('[data-ug-team]')?.dataset.ugUids || '').split(','),
+      lendWorkers: window.__t568.lendWorkers,
+      opens: window.__t568.opens
+    }));
+    assert.equal(pre.opens, 0);
+    assert.ok(pre.uids.some(u => u.startsWith('f:')), engine + ' 1-bay preview borrows friend');
+    const t0 = Date.now();
+    await page.locator('[data-batch8=prepare]').first().tap();
+    await page.locator('[data-batch8=send]').first().waitFor({ state: 'visible', timeout: 15000 });
+    const prepMs = Date.now() - t0;
+    const post = await page.evaluate(() => ({
+      team: window.real440.Game.S.eventTeams['under:0'] || [],
+      lendWorkers: window.__t568.lendWorkers,
+      opens: window.__t568.opens
+    }));
+    assert.deepEqual(post.team, pre.uids, engine + ' 1-bay recommended === dispatched');
+    assert.equal(post.lendWorkers, pre.lendWorkers, engine + ' 1-bay 0 extra worker compute');
+    assert.equal(post.opens, 1, engine + ' 1-bay opens exactly once');
+    assert.deepEqual(errors, []);
+    await page.close();
+    console.log('PASS', engine, 'MEM 1-bay unified === dispatched (1 open, 0 extra workers)', prepMs + 'ms');
+  }
+
+  // 4. Friend withdrawal between preview and prepare: batchTurbo566 recomputes safely without withdrawn friend!
+  {
+    const { page, errors } = await setupPage(browser, { isolated: false, bayCount: 4 });
+    await page.waitForFunction(() => /已合入好友/.test(document.querySelector('[data-ug-unified568]')?.innerText || ''), null, { timeout: 18000 });
+    await page.evaluate(() => { window.real440.Cloud.friends.list[0].lend = []; });
+    await page.locator('[data-batch8=prepare]').first().tap();
+    await page.locator('[data-batch8=send]').first().waitFor({ state: 'visible', timeout: 20000 });
+    const teams = await page.evaluate(() =>
+      Object.values(window.real440.Game.S.eventTeams).flat()
+    );
+    assert.ok(!teams.some(u => String(u).startsWith('f:fA:')), engine + ' withdrawn friend never dispatched');
+    assert.equal(teams.length, 12);
+    assert.deepEqual(errors, []);
+    await page.close();
+    console.log('PASS', engine, 'MEM withdrawal between preview & prepare handled safely');
+  }
+}
+
+(async () => {
+  const pw = require(process.env.PCP_PLAYWRIGHT || 'playwright');
+  const selected = process.argv[2] || process.env.ENGINE407;
+  const engines = selected ? [selected] : ['chromium', 'firefox'];
+  for (const engine of engines) {
+    const browser = await pw[engine].launch({ headless: true });
+    try { await runEngine(browser, engine); } finally { await browser.close(); }
+  }
+})().catch(e => { console.error(e); process.exitCode = 1; });

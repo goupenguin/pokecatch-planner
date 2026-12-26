@@ -1,9 +1,9 @@
 {
   "version": "5.0.0",
   "summary": "5.0架构升级：单源战斗内核(-58.8%)、官方自动对拍、全局资源优化器、零隐私诊断包与糖厂方块排版大瘦身",
-  "sha256": "071b52161b2def883f23399a674857daea49c61ae0906f504fef44fe2e49f352",
-  "firefoxSha256": "093db70c68ef148cb1d7f823e36484c6425ed0ce3e4f3d559f9220692dc6755f",
-  "userscriptSha256": "1c05ab2354719901c8891d4cea29f6e2068076bc96797975cda80ca4f8ef3644",
+  "sha256": "cb3b29bc9454671d9511374c3e70989dd9bd21699c4364888d34b1b3403791f8",
+  "firefoxSha256": "02eb20aaad844ef3461aa79d384860bda1705c4fbb449c3f8f224c3f4fa2d0f9",
+  "userscriptSha256": "ebd910e7433e7cba5df8748f994d2d4beedf5464b7654e6e8c77b49696936d0d",
   "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
   "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
   "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"

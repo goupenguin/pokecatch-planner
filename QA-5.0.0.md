@@ -1,10 +1,10 @@
-# QA-5.0.0 · VX569（单源战斗内核提速 58.8%、官方构建零漂移自动对拍、全局动作锁与资源优化器、零隐私诊断包、12 领域高速回归与糖厂/方块排版大瘦身）
+# QA-5.0.0 · VX570（单源战斗内核提速 58.8%、官方构建零漂移自动对拍、全局动作锁与资源优化器、零隐私诊断包、12 领域高速回归与糖厂/方块排版大瘦身）
 
-- **版本**：`5.0.0`（基线 `4.2.2` / `1c692d7`，资讯交接 `origin/handoff/discord-intel:DISCORD-HANDOFF.md` `6ec2df3`）
+- **版本**：`5.0.0`（基线 `4.2.3` / `01d0ee3`，资讯交接 `origin/handoff/discord-intel:DISCORD-HANDOFF.md` `6ec2df3`）
 - **安装包 SHA-256**：
-  - `pcplanner-chrome.zip`（`4,306,542` B，105 文件）：`071b52161b2def883f23399a674857daea49c61ae0906f504fef44fe2e49f352`
-  - `pcplanner-firefox-android-nightly.xpi`（`4,306,704` B，105 文件）：`093db70c68ef148cb1d7f823e36484c6425ed0ce3e4f3d559f9220692dc6755f`
-  - `pcplanner.user.js`（`8,300,483` B）：`1c05ab2354719901c8891d4cea29f6e2068076bc96797975cda80ca4f8ef3644`
+  - `pcplanner-chrome.zip`（`4,311,273` B，105 文件）：`cb3b29bc9454671d9511374c3e70989dd9bd21699c4364888d34b1b3403791f8`
+  - `pcplanner-firefox-android-nightly.xpi`（`4,311,435` B，105 文件）：`02eb20aaad844ef3461aa79d384860bda1705c4fbb449c3f8f224c3f4fa2d0f9`
+  - `pcplanner.user.js`（`8,320,227` B）：`ebd910e7433e7cba5df8748f994d2d4beedf5464b7654e6e8c77b49696936d0d`
 
 ## 1. 六大架构重塑与 `5543.jpg` 界面大瘦身验收
 
@@ -38,8 +38,9 @@
 
 ## 3. 全量回归门禁结果
 
-- `node scripts/audit-official569.cjs`：**PASS**（`species=910/910`, `typeChart=324/324 diffs=0`, `moves=437 diffs=0`, `rules=7 diffs=0`, `drift=0`）
-- `node scripts/qa-domain569.cjs --jobs 4`：**PASS**（12 域 `27/27` 全绿，`39.0s`）
+- `node scripts/audit-official569.cjs --bundle dist/public-0633-app.js`：**PASS**（`species=910/910`, `typeChart=324/324 diffs=0`, `moves=437 diffs=0`, `rules=7 diffs=0`, `drift=0`）
+- `node tests/ug-unify568.ui.cjs chromium` + `firefox`：**10/10 PASS**（保留 `4.2.3` 地下免掀窗自动四区好友预合排、手动单槽同源直通、0 额外 Worker `memo507` 命中与好友撤回守卫）
+- `node scripts/qa-domain569.cjs --jobs 4`：**PASS**（12 域 `27/27` 全绿，`39.7s`）
 - `node scripts/qa-release443.cjs --all 4`：**PASS（426.5s）**
   - 双轮核心回归：`36/36 × 2` + `6/6 × 2`（441–443）全绿
   - 双端 UI 回归：`20/20` 全绿
