@@ -5,7 +5,9 @@ const old=cp.execFileSync('git',['show','c64781f:chrome/core.js'],{encoding:'utf
 const hour=3600000,t=Date.parse('2026-12-22T12:00:00Z');
 function load(src,none=false){
   const c=vm.createContext({scans:0});c.self=c;
-  vm.runInContext(src.replace('function raidHour(key,time){','$&scans++;'+(none?'return false;':'')),c);
+  const signature=/function raidHour\(key,time(?:,roamOrSnap)?\)\{/;
+  assert.match(src,signature);
+  vm.runInContext(src.replace(signature,'$&scans++;'+(none?'return false;':'')),c);
   return c;
 }
 const a=load(old),b=load(current),empty=load(current,true);

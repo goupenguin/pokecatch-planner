@@ -50,6 +50,7 @@ for(const mod of ['candy-engine','giant-engine']){
   const rows=g=>g.learnAll.map(([lv,k])=>lv+':'+k).join(',');
   const ids=Object.keys(G.DEX).filter(i=>rows(game.DEX[i])!==rows(G.DEX[i]));
   assert.deepEqual(ids,[],mod+' move list');
-  assert.equal(game.bestMoveAgainst({id:49317,level:100},['dragon']).key,'judgment-fairy');
+  const move=game.sandbox(game.freshState(),()=>game.bestMoveAgainst({id:49317,level:100},['dragon']));
+  assert.equal(move.key,'judgment-fairy');
   console.log(mod,Object.keys(game.DEX).length,'forms match');
 }

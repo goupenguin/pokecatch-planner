@@ -232,7 +232,7 @@ const makeSnap = (extraMons, opts = {}) => ({
 
 // 7. Performance benchmark (alternating old baseline vs new on 480-mon box).
 {
-  const oldCode = require('node:child_process').execFileSync('git', ['show', 'origin/main:chrome/giant.js'], { cwd: root, encoding: 'utf8' });
+  const oldCode = require('node:child_process').execFileSync('git', ['show', 'a9f4851319a78bdcdf5953a0b2c059d0c0f0799e:chrome/giant.js'], { cwd: root, encoding: 'utf8' });
   const makeEnv = (giantSrc) => {
     const ctx = {
       console, Math, Date, Number, String, Boolean, Array, Object, Map, Set,
