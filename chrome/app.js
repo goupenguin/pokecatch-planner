@@ -9522,7 +9522,12 @@ function saveTime435(clock){
 }
 const HEAVY_PLAN_TABS572=new Set(['bloc','candy','tower','bosses','raids','league','ug','lv','story']);
 const RECALC_COOLDOWN572=5*60*1000;
-let lastLiveCalcAt572=0,deferredSnap572=null,deferredTimer572=0;
+let lastLiveCalcAt572=0,deferredSnap572=null,deferredTimer572=0,lastPanelInput583=Date.now();
+for(const ev of ['pointerdown','keydown','click','wheel'])window.addEventListener(ev,e=>{
+  if(!e||e.isTrusted===false)return;
+  lastPanelInput583=Date.now();
+  if(deferredSnap572&&!HEAVY_PLAN_TABS572.has(TAB))flushDeferred572(false);
+},{capture:true,passive:true});
 function clearDeferred572(){clearTimeout(deferredTimer572);deferredTimer572=0;deferredSnap572=null;const st=$('#stamp');if(st)delete st.dataset.deferred572}
 function fundamentalChange572(prev,next,tab){
   if(!prev||!next)return true;
@@ -9558,8 +9563,9 @@ function setSnap(s,src){if(!s||!s.mons)return;if(!dataReady){pendingSnap={s,src}
     refreshStamp435(SNAP);
     return;
   }
-  // VX572：重计算规划页后台同步默认 5 分钟冷却节流（切号/换日/打完场次/锁闪/手动刷新/切页立即穿透）
-  if(SNAP&&src==='live572'&&HEAVY_PLAN_TABS572.has(TAB)&&!document.hidden&&!fundamentalChange572(SNAP,s,TAB)){
+  // VX572/583：重计算规划页（或超过3分钟无人操作的任意标签页）后台同步默认 5 分钟冷却节流（切号/换日/打完场次/锁闪/手动刷新/切页/触屏立即穿透）
+  const idlePanel583=Date.now()-lastPanelInput583>=180000;
+  if(SNAP&&src==='live572'&&(HEAVY_PLAN_TABS572.has(TAB)||idlePanel583)&&!document.hidden&&!fundamentalChange572(SNAP,s,TAB)){
     const elapsed=Date.now()-lastLiveCalcAt572;
     if(elapsed>=0&&elapsed<RECALC_COOLDOWN572){
       deferredSnap572=s;

@@ -269,7 +269,7 @@ globalThis.PCP.renderMode519=function({dead,onVis,syncWatch,state}){
   const history=[],root=document.documentElement,pausedAnims=new WeakSet(),seenImgs=new WeakSet();
   const addedRootCls=new Set(),addedBodyCls=new Set();
   const mobile=/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)||navigator.maxTouchPoints>1;
-  const limited=()=>mode==='lite'||mode==='safe'||mode==='auto'&&(mobile||until>Date.now());
+  const limited=()=>mode==='lite'||mode==='safe'||mode==='auto'&&(mobile||until>Date.now()||!!state.deepIdle);
   try{const saved=localStorage.getItem('pcp-render74');if(['lite','full','safe'].includes(saved))mode=saved}catch{}
   try{const sb=localStorage.getItem('pcp-game-boost579');if(sb==='0')boost=false;else if(sb==='1')boost=true}catch{}
   const style=document.createElement('style');
@@ -461,6 +461,7 @@ globalThis.PCP.renderMode519=function({dead,onVis,syncWatch,state}){
     if(!dead()){panelStyle((limited()||boost)&&!state.paused);if(boost&&!state.paused)enhanceImages(true)}
   },{once:true});
   window.addEventListener('pcp-pause',reset);
+  window.addEventListener('pcp-deep-idle583',apply);
   apply();
   return {
     limited,

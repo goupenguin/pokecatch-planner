@@ -840,13 +840,15 @@ function fieldMeter123(){
 // Only batch panel/storage writes. All game-side readers see every new save.
 function panelGate123(){
   let key='',at=0;
-  return (s,calc,file,now,quiet)=>{
+  return (s,calc,file,now,quiet,windowMs=60000,deepIdle=false)=>{
     const r=s.rst;
     const cfg=s.capture505;
+    // VX583: In unattended/overnight deep-idle (panel closed), ignore wild item drop churn
+    // and extend storage.local write batching window (default 60s -> caller-supplied 300s).
     const next=calc&&JSON.stringify([calc,file,s.story?.chapter,s.story?.badges,s.story?.paid,
       s.linkSide,cfg?.on,cfg?.target,cfg?.shiny,cfg?.full,cfg?.open,cfg?.keep,cfg?.trades,cfg?.to,
-      s.story?.pending,r?.why,r?.battleShiny,s.items,s.buffs,s.eggs,s.eggLaid,s.eggWait165,s.legTries]);
-    const defer=!!(quiet&&next&&key===next&&now>=at&&now-at<60000&&
+      s.story?.pending,r?.why,r?.battleShiny,deepIdle?null:s.items,s.buffs,s.eggs,s.eggLaid,s.eggWait165,s.legTries]);
+    const defer=!!(quiet&&next&&key===next&&now>=at&&now-at<windowMs&&
       !r?.battleShiny&&!r?.why&&!s.story?.activity&&!s.story?.pending&&!s.training?.paused);
     if(!defer){at=now;key=next}
     return defer;
