@@ -1,11 +1,10 @@
 {
-  "version": "5.2.0",
-  "summary": "推币机「一键投完所有」与实时耗时/回报/胡地石预测、根治未对准中途停投，叠加糖果工厂(-24.7%)与对战塔(-43.9%)无损减算",
-  "sha256": "c1ac4f26ce18a7c6c5570ab58beecf5ffe1d4a529576f552a41a6cb085c8d476",
-  "firefoxSha256": "012c966af6b63be6daef5b019bb092cdb96808ea668cddc4be4b5ef32c425e71",
-  "userscriptSha256": "06376e5172a7f884eee7f800b91c2ab0a9617a8c6769e9da770d45fcc9313a18",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/87893392e60d7bc41632225060bd8b7e4d1e428b/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/87893392e60d7bc41632225060bd8b7e4d1e428b/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/87893392e60d7bc41632225060bd8b7e4d1e428b/pcplanner.user.js",
-  "revision": "87893392e60d7bc41632225060bd8b7e4d1e428b"
+  "version": "5.2.1",
+  "summary": "一键喂糖提速7–13倍（去除每颗糖整档解析、多余重绘与后台读档风暴），同步保留推币机一键投完与三引擎无损减算",
+  "sha256": "a36ce8cde89d7c895bf21f8e30af6b062b0dc883359dc7627b80d99cc769c893",
+  "firefoxSha256": "8c876fdc17abab96e3b14e3735e5cb7b60f4c616b9eb733fd760411afc7ae801",
+  "userscriptSha256": "ee90b8b07d0c34bec735307e64897dca2ec261d2fb72bbb8c70b09057fdb4bf4",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
