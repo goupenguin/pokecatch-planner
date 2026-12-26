@@ -678,10 +678,19 @@ function dispatchDay(snap,roster,shiny,fixed=false){
   };
   const better=(a,b)=>a&&(!b||a.value>b.value+1e-8||Math.abs(a.value-b.value)<=1e-8&&a.seconds<b.seconds);
   const fastDep=calc.ugDepthFast||calc.ugDepth;
+  const teamKey570=team=>{
+    if(team.length===3){
+      let a=team[0].u,b=team[1].u,c=team[2].u;
+      if(a>b){const t=a;a=b;b=t}if(b>c){const t=b;b=c;c=t}if(a>b){const t=a;a=b;b=t}
+      return a+'|'+b+'|'+c;
+    }
+    return team.map(mon=>mon.u).join('|');
+  };
   function score(row,team,count=12,start=row.start||1,seed=5){
     let floor=0,value=0;
+    const tk=teamKey570(team);
     for(const [biome,weight] of Object.entries(row.odds)){
-      const key=[biome,count,start,seed,...team.map(mon=>mon.u)].join('|');
+      const key=biome+'|'+count+'|'+start+'|'+seed+'|'+tk;
       if(!memo.has(key)){
         const samples=[],depth=fastDep(biome,team,shiny,start,count,seed,samples);
         const sum=loot(samples,start);
@@ -694,8 +703,9 @@ function dispatchDay(snap,roster,shiny,fixed=false){
   const exactMemo=new Map();
   function scoreExact(row,team,count,start,seed=5){
     let direct=0,mega=0,legend=0,floor=0,value=0,mean=0,seconds=0,hasSec=true,range=null,stats308=null,expectedGeodes=null;
+    const tk=shiny?.ugXp123?team.map(mon=>mon.u).join('|'):teamKey570(team);
     for(const [biome,weight] of Object.entries(row.odds)){
-      const key=[biome,count,start,seed,...team.map(mon=>mon.u)].join('|');
+      const key=biome+'|'+count+'|'+start+'|'+seed+'|'+tk;
       if(!exactMemo.has(key)){
         const samples=[],meta={},depth=calc.ugDepth(biome,team,shiny,start,count,seed,samples,meta);
         const sum=loot(samples,start);

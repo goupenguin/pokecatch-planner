@@ -1,10 +1,10 @@
-# QA-5.0.0 · VX570（单源战斗内核提速 58.8%、官方构建零漂移自动对拍、全局动作锁与资源优化器、零隐私诊断包、12 领域高速回归与糖厂/方块排版大瘦身）
+# QA-5.0.0 · VX571（单源战斗内核提速 58.8%、官方构建零漂移自动对拍、全局动作锁与资源优化器、零隐私诊断包、12 领域高速回归与糖厂/方块排版大瘦身）
 
-- **版本**：`5.0.0`（基线 `4.2.3` / `01d0ee3`，资讯交接 `origin/handoff/discord-intel:DISCORD-HANDOFF.md` `6ec2df3`）
+- **版本**：`5.0.0`（基线 `4.2.4` / `d97c732`，资讯交接 `origin/handoff/discord-intel:DISCORD-HANDOFF.md` `6ec2df3`）
 - **安装包 SHA-256**：
-  - `pcplanner-chrome.zip`（`4,311,273` B，105 文件）：`cb3b29bc9454671d9511374c3e70989dd9bd21699c4364888d34b1b3403791f8`
-  - `pcplanner-firefox-android-nightly.xpi`（`4,311,435` B，105 文件）：`02eb20aaad844ef3461aa79d384860bda1705c4fbb449c3f8f224c3f4fa2d0f9`
-  - `pcplanner.user.js`（`8,320,227` B）：`ebd910e7433e7cba5df8748f994d2d4beedf5464b7654e6e8c77b49696936d0d`
+  - `pcplanner-chrome.zip`（`4,315,087` B，105 文件）：`769dd8241a916122777cc18b692764b3357802f1f07594cface119a6fec7adb3`
+  - `pcplanner-firefox-android-nightly.xpi`（`4,315,249` B，105 文件）：`1dbd3c7703b9f90fa56cf1daebbe38c162c47c454505ad11ec2ceb46da59f84b`
+  - `pcplanner.user.js`（`8,349,788` B）：`a57f196572e6154f0efa0167bb2f5d942a45a2df6df65d83392e92a42f8dd03c`
 
 ## 1. 六大架构重塑与 `5543.jpg` 界面大瘦身验收
 
