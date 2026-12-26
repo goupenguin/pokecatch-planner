@@ -143,6 +143,13 @@ const groups=[
     'PASS ui566 '+engine+' 390x844 ',
     'PASS ui566 '+engine+' 820x1180 ',
     'PASS ui566 '+engine+' 1280x800 '
+  ]]),
+  ...['chromium','firefox'].map(engine=>['vx568.ui.cjs '+engine,engine==='chromium'?[
+    'PASS vx568-push chromium ',
+    'PASS vx568-update ',
+    'PASS vx568-ug '
+  ]:[
+    'PASS vx568-push firefox '
   ]])
 ];
 const tasks=groups.map(([name])=>'tests/'+name);

@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "4.2.1",
-  "description": "3槽交换提醒、0.6.332对战塔与糖厂双打全对齐、野闪诊断、slim降耗64.5%及390px手机UI重排",
+  "version": "4.2.2",
+  "description": "推币机算回币净花/投光预算控制、地下推荐与四区自动配队同源对齐及更新失败原因细化",
   "browser_specific_settings": {
     "gecko": {
       "id": "pcplanner@519.one",

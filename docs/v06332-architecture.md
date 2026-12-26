@@ -55,3 +55,11 @@
    - `wildObserved505` / `wildLockNormalize` / `wildLockReconcile` 在错物种与切图错路异色目击时均保留 `seenCh`、`seenNodeName`、`seenPhase`、`seenBuffs`，由 `outcomes.js` 与 `app.js` 明确标示「切图不符」「路段不符」。
 5. **常驻性能与 390px 布局红线**：
    - `slim()` 必须保持 `mon` 字段插入顺序（`u, i, link89, noEgg, eggK165, eggParent165, l, x, s, r, c, w, td, taste, fav, ...`）以确保 `worker547` 哈希兼容；游戏页热路径禁用跨子树 `:has()`；手机端浮动 HUD 维持 `≤40vh` 避免遮挡原生编队按钮；规划器首页 `.home105` 置顶，次级抽屉统一 `.drawer-stack` 手风琴且 `[data-fold=todo164]`/`[data-fold=goals164]` 直达 `#main`。
+
+## 6. `4.2.2`（`VX568`）新增持久契约
+1. **推币机「算回币」净花额度与投光续投（`chrome/push425.js`）**：
+   - `[data-budget474]` 保留原 4 档百分比按钮并在同格尾端新增 `[data-recycle568]` 开关（默认关，零影响旧单测）；开启后锁定起手余额与保底线 `keepCoins = pct===100 ? 0 : startCoins - floor(startCoins*pct/100)`，推回代币自动续投至 `amount - keepCoins < 10` 并带 2.2s 落袋缓冲窗，完整保留胡地进化石停投/手动接管/异常扣款守卫。
+2. **地下推荐与四区自动配队同源对齐（`chrome/game.js` / `chrome/app.js`）**：
+   - `ugUnified568` 按 `(owner, day, goal)` 缓存四区好友合排终稿，原生 `[data-ug-teams]` 优先展示合排终稿并在未合排时明确标示「纯自有底稿」；单槽回退 `solve161` 通过 `dayReserved568` 预留 `ugday` 其余待派槽位主力。
+3. **更新检查失败分级与 1 分钟 CDN 同步恢复（`chrome/bg.js` / `chrome/app.js`）**：
+   - 保持 `pcpPubError: true` 布尔兼容，新增独立键 `pcpPubErrorReason`（`sync`/`offline`/`timeout`/`network`/`stale`/`http xxx`）；`sync` 退避缩至 55s，请求超时 20s，横幅内置 `#retry-pub431` 立即重试按钮。

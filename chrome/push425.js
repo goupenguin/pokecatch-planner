@@ -39,11 +39,13 @@ function casinoStyle438(el){
 [data-game425=push] [data-sky426],[data-game425=push] [data-note425]{font-size:12px;line-height:18px;min-height:18px;white-space:nowrap;overflow-x:auto;scrollbar-width:none}
 [data-game425=push] [data-sky426]{color:#ffe497!important;cursor:pointer}
 }
-[data-budget474]{display:grid;grid-template-columns:auto repeat(4,minmax(36px,1fr));gap:2px;flex:3 1 auto;min-width:178px}
+[data-budget474]{display:grid;grid-template-columns:auto repeat(4,minmax(34px,1fr)) auto;gap:2px;flex:3 1 auto;min-width:196px}
 [data-budget474]::before{content:"库存";align-self:center;color:#cbdefb;font:600 12px system-ui}
 [data-budget474][hidden]{display:none}
-[data-budget474] button{background:#151d36;color:#dce6fd;border:1px solid #485575;border-radius:8px;min-width:36px!important;cursor:pointer}
+[data-budget474] button{background:#151d36;color:#dce6fd;border:1px solid #485575;border-radius:8px;min-width:34px!important;cursor:pointer}
 [data-budget474] button[aria-pressed=true]{background:#174b47;border-color:#55e1ba;color:#beffef;box-shadow:inset 0 0 0 1px #55e1ba40}
+[data-budget474] button[data-recycle568]{padding-inline:5px!important}
+[data-budget474] button[data-recycle568][aria-pressed=true]{background:#4d3512;border-color:#ffca57;color:#fff2c6;box-shadow:inset 0 0 0 1px #ffca5788}
 [data-budget474] button:disabled{opacity:.42;cursor:default}
 [data-push425] [data-go425]{min-width:86px!important;line-height:1.15!important}
 [data-push425] [data-pcp-cs-toggle]{min-width:38px!important}
@@ -231,7 +233,16 @@ function lane474(items,n=items.length){
   return target;
 }
 PCP.lane474=items=>lane474(items);
-const rare497=/^it:gem:[^.]+\.[23]$|^it:rare-candy/;
+function isRare568(tag){
+  if(tag.charCodeAt(0)!==105||tag.charCodeAt(1)!==116||tag.charCodeAt(2)!==58)return false;
+  const c3=tag.charCodeAt(3);
+  if(c3===114)return tag.startsWith('it:rare-candy');
+  if(c3!==103||!tag.startsWith('it:gem:'))return false;
+  const dot=tag.indexOf('.',7);
+  if(dot<8||dot!==tag.length-2)return false;
+  const tier=tag.charCodeAt(dot+1);
+  return tier===50||tier===51;
+}
 function unique497(items,id){
   let n=0;
   for(let i=0;i<items.length;i++)if(items[i][2]===id&&++n>1)return false;
@@ -260,7 +271,7 @@ function pushAim474(push,previous,remaining=0,limit=0){
     const open=px>=24&&px<104||px>=168&&px<248;
     // Once past the fences there is no useful lateral correction.
     if(py>=204&&!open)continue;
-    const rare=rare497.test(tag),value=(rare?95:0)+py*.55+(open?42:0)-Math.abs(px-axis)*.42-z*3;
+    const rare=isRare568(tag),value=(rare?95:0)+py*.55+(open?42:0)-Math.abs(px-axis)*.42-z*3;
     let dx=0;
     if(prior&&prior.id===tag&&Math.abs(px-prior.x)<=40&&Math.abs(py-prior.y)<=55&&
        (priorOnce??=unique497(items,tag)))dx=px-prior.x;
@@ -573,9 +584,9 @@ function forecast426(container,memory){
       }
       render();
     },
-    coin(count,left){
-      const updated=limit510&&Number.isSafeInteger(left)&&left>=0&&left<left510;
-      if(updated)setLeft510(left,limit510);
+    coin(count,left,recycle568){
+      const updated=limit510&&Number.isSafeInteger(left)&&left>=0&&(recycle568?left!==left510:left<left510);
+      if(updated)setLeft510(left,recycle568?Math.max(limit510,left):limit510);
       if(!base||Number.isSafeInteger(count)&&count<=played){
         if(updated){remember475();render()}
         return;
@@ -594,11 +605,14 @@ PCP.pushForecast426=forecast426;
 // pointer event there: touching it is itself a paid action.
 function cue427(bytes,gl){
   let lo=-1,hi=-1;
-  for(let i=0;i<bytes.length;i+=4){
-    const r=bytes[i],g=bytes[i+1],b=bytes[i+2];
+  const len=bytes.length,altR=gl?90:255,altG=gl?26:255,altB=gl?32:255;
+  for(let i=0;i<len;i+=4){
+    const r=bytes[i];
+    if(r!==255&&r!==altR)continue;
     if(bytes[i+3]!==255)continue;
-    if(!(r===255&&g===90&&b===90)&&!(gl?r===90&&g===26&&b===32:r===255&&g===255&&b===255))continue;
-    const x=i/4;
+    const g=bytes[i+1],b=bytes[i+2];
+    if(!(r===255&&g===90&&b===90)&&!(r===altR&&g===altG&&b===altB))continue;
+    const x=i>>>2;
     if(lo<0)lo=x;
     else if(hi+1!==x)return null;
     hi=x;
@@ -667,8 +681,11 @@ PCP.aimClock427=aimClock427;
 const flightMs436=760;
 let landAt436=0,aimChoice440=null,budgetChoice502=null;
 function pushBudget502(owner,coins){
-  const pct=owner&&budgetChoice502?.owner===owner?budgetChoice502.pct:10;
-  return {pct,count:quota502(coins,pct)};
+  const cur=owner&&budgetChoice502?.owner===owner?budgetChoice502:null;
+  const pct=cur?cur.pct:10,recycle=!!cur?.recycle;
+  const spend=Number.isSafeInteger(coins)&&coins>0?(pct===100?coins:Math.floor(coins*pct/100)):0;
+  const keep=Number.isSafeInteger(coins)&&coins>0?Math.max(0,coins-spend):0;
+  return {pct,count:quota502(coins,pct),recycle,keep,spend};
 }
 function quota502(coins,pct){
   return Number.isSafeInteger(coins)&&coins>0?Math.floor(coins*pct/(100*price)):0;
@@ -694,6 +711,7 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
   el.innerHTML='<input data-count425 type="hidden">'+
     '<div data-budget474 role="group" aria-label="按当前代币余额选择预算">'+
     [10,25,50,100].map(p=>'<button type="button" data-pct474="'+p+'"'+(p===100?' data-all425':'')+'>'+ (p===100?'全部':p+'%')+'</button>').join('')+
+    '<button type="button" data-recycle568 aria-pressed="false" title="把推币掉回来的币也算进预算：选百分比按净花上限保底停，选全部投光到余额不足 10 币为止">算回币</button>'+
     '</div><button type="button" class="btn gold" data-go425>一键自动推币</button><button type="button" class="btn red" data-stop425>停止</button>'+
     '<div data-note425 role="status" style="width:100%;line-height:1.45;color:#b6defb"></div>';
   for(const b of el.querySelectorAll('button'))b.style.cssText='flex:1;white-space:nowrap;min-width:0;min-height:40px;padding:4px 5px;font:600 13px system-ui';
@@ -725,16 +743,29 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
     if(ledger&&(p.played<ledger.played||p.paid<ledger.paid||p.won<ledger.won))return null;
     return ledger={coins:amount,played:p.played,paid:p.paid,won:p.won};
   }
-  const budgets=el.querySelector('[data-budget474]'),choices=[...budgets.children];
+  const budgets=el.querySelector('[data-budget474]'),choices=[...budgets.querySelectorAll('[data-pct474]')],recycleBtn=budgets.querySelector('[data-recycle568]');
   const quota=p=>quota502(amount,p);
+  const netSpend568=p=>Number.isSafeInteger(amount)&&amount>0?(p===100?amount:Math.floor(amount*p/100)):0;
+  const keepFloor568=p=>Number.isSafeInteger(amount)&&amount>0?Math.max(0,amount-netSpend568(p)):0;
+  const leftDrops568=r=>amount===null?0:Math.max(0,Math.floor((amount-(r.keepCoins||0))/price));
+  const done568=r=>r.recycle?leftDrops568(r)<1:r.done===r.limit;
   if(budgetChoice502?.owner!==owner)budgetChoice502=null;
-  let selected=pushBudget502(owner,amount).pct,shownCap=-1;
+  const init568=pushBudget502(owner,amount);
+  let selected=init568.pct,recycle568=init568.recycle,shownCap=-1,shownRecycle=null;
   input.value=String(quota(selected));
   budgets.onclick=e=>{
+    const rec=e.target.closest('[data-recycle568]');
+    if(rec){
+      if(rec.disabled||run||!valid()||amount!==total())return;
+      settled=null;message='';recycle568=!recycle568;
+      if(!selected)selected=100;
+      budgetChoice502={owner,pct:selected,recycle:recycle568};
+      input.value=String(quota(selected));shownCap=-1;shownRecycle=null;view();return;
+    }
     const b=e.target.closest('[data-pct474]');
     if(!b||b.disabled||run||!valid()||amount!==total())return;
     settled=null;message='';selected=+b.dataset.pct474;
-    budgetChoice502={owner,pct:selected};
+    budgetChoice502={owner,pct:selected,recycle:recycle568};
     input.value=String(quota(selected));shownCap=-1;view();
   };
   function valid(){
@@ -743,34 +774,44 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
   }
   function view(){
     const cap=credit(),n=number(input.value),r=run,manualReady=!r&&!blocked&&native();
-    if(!r)forecast?.preview552?.(n>0&&n<=cap?n:0);
+    const recMode=!!(recycle568&&selected);
+    const spend568=recMode?netSpend568(selected):0,keep568=recMode?keepFloor568(selected):0;
+    const recReady=recMode&&spend568>=price&&amount!==null&&amount-keep568>=price;
+    if(!r)forecast?.preview552?.(recMode?(recReady?Math.floor((amount-keep568)/price):0):(n>0&&n<=cap?n:0));
     display425(input,'disabled',!!r);
     display425(input,'max',String(r?r.limit:cap));
     if(forecast?.aim)display425(forecast.aim,'disabled',!!r);
     display425(budgets,'hidden',!!r);
     display425(stop.style,'display',r?'':'none');
     el.toggleAttribute('data-running425',!!r);
-    if(!r&&shownCap!==amount){
-      shownCap=amount;
+    if(!r&&(shownCap!==amount||shownRecycle!==recycle568)){
+      shownCap=amount;shownRecycle=recycle568;
       for(const b of choices){
         const pct=+b.dataset.pct474,count=quota(pct);
         display425(b,'disabled',count<1);
         const state=String(pct===selected&&count===n&&count>0);
         if(b.getAttribute('aria-pressed')!==state)b.setAttribute('aria-pressed',state);
-        const label=pct+'% · '+count+' 枚 · '+count*price+' 代币';
+        const label=recycle568?(pct===100?'全部 · 回币续投到余额不足 10 代币':'净花上限 '+pct+'%（保底留 '+keepFloor568(pct)+' 代币 · 含回币）'):(pct+'% · '+count+' 枚 · '+count*price+' 代币');
         if(b.title!==label){b.title=label;b.setAttribute('aria-label',label)}
       }
+      if(recycleBtn){
+        display425(recycleBtn,'disabled',cap<1);
+        const rState=String(!!recycle568);
+        if(recycleBtn.getAttribute('aria-pressed')!==rState)recycleBtn.setAttribute('aria-pressed',rState);
+      }
     }
-    const label=!r?'一键自动推币':r.halt?'待结算':r.done===r.limit?'等待中':r.pause?'继续':'暂停';
+    const waitingDone=r&&(r.recycle?(done568(r)&&!r.drainUntil568):r.done===r.limit);
+    const label=!r?'一键自动推币':r.halt?'待结算':waitingDone?'等待中':r.pause?'继续':'暂停';
     if(go.textContent!==label)go.textContent=label;
-    display425(go,'title',!r&&n?'本轮最多 '+n+' 枚 · '+n*price+' 代币':label);
-    display425(go,'disabled',r?!!(r.halt||r.done===r.limit||r.pause&&r.wait):!manualReady||!!forecast?.blocked?.()||!n||n>cap);
-    const txt=blocked?'扣款未确认，请重新进入推币机':r?line(r,r.halt|| (r.pause?'已暂停':r.phase||'')):
-      (settled&&selected&&n?'下轮 '+n.toLocaleString('zh-CN')+' 枚 · '+message:message)||(!manualReady?'请先关掉原生自动':amount===null?'正在读余额':!cap?'每枚要 10 代币':!n?'请选择预算':n>cap?'最多投 '+cap+' 枚':n.toLocaleString('zh-CN')+' 枚 · '+(n*price).toLocaleString('zh-CN')+' 代币');
+    display425(go,'title',!r&&recReady?(selected===100?'回币续投 · 投光全部 '+amount+' 代币（含推回币）':'回币续投 · 净花上限 '+spend568+' 代币（保底留 '+keep568+'）'):!r&&n?'本轮最多 '+n+' 枚 · '+n*price+' 代币':label);
+    display425(go,'disabled',r?!!(r.halt||waitingDone||r.pause&&r.wait):!manualReady||!!forecast?.blocked?.()||(recMode?!recReady:(!n||n>cap)));
+    const idlePlanTxt=recMode?(recReady?(selected===100?'回币续投 · 投光全部 '+amount.toLocaleString('zh-CN')+' 代币（含回币，直到 <10 币）':'回币续投 · 净花上限 '+spend568.toLocaleString('zh-CN')+' 代币（保底留 '+keep568.toLocaleString('zh-CN')+' · 含回币）'):'余额不足 10 代币'):(n.toLocaleString('zh-CN')+' 枚 · '+(n*price).toLocaleString('zh-CN')+' 代币');
+    const txt=blocked?'扣款未确认，请重新进入推币机':r?line(r,r.halt||(r.pause?'已暂停':r.phase||'')):
+      (settled&&selected&&(recReady||n)?(recMode?'下轮 '+idlePlanTxt:'下轮 '+n.toLocaleString('zh-CN')+' 枚')+' · '+message:message)||(!manualReady?'请先关掉原生自动':amount===null?'正在读余额':!cap?'每枚要 10 代币':!recMode&&!n?'请选择预算':!recMode&&n>cap?'最多投 '+cap+' 枚':idlePlanTxt);
     if(note.textContent!==txt)note.textContent=txt;
   }
   function line(r,prefix){
-    const coins='已投 '+r.done+'/'+r.limit+' 枚';
+    const coins=r.recycle?('已投 '+r.done+' 枚'+(r.keepCoins?'（保底留 '+r.keepCoins+'）':'（投光）')):('已投 '+r.done+'/'+r.limit+' 枚');
     const net=r.income-r.done*price,confirmed=r.receipt474===r.done&&r.income===r.confirmedIncome;
     return [prefix,coins,r.wait?'等扣款':'已扣 '+r.done*price,r.income?(confirmed?'收回 ':'待核收回 ')+r.income:'',
       !r.wait&&confirmed&&r.done&&prefix?(net<0?'净花 '+(-net):net>0?'净赚 '+net:'持平'):''].filter(Boolean).join(' · ');
@@ -808,13 +849,13 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
   function debit(r){
     if(!r.wait||r!==run)return;
     flight436();
-    r.wait=false;r.done++;r.phase='等硬币落下';r.sync=0;r.aimSince=null;
+    r.wait=false;r.done++;r.phase='等硬币落下';r.sync=0;r.aimSince=null;r.drainUntil568=0;
     const b=r.base;
     ledger=b?{coins:amount,played:b.played+r.done,paid:b.paid+price*r.done,won:b.won+(r.confirmedIncome||0),pending:r.income!==(r.confirmedIncome||0)}:null;
-    forecast?.coin(ledger?.played,r.limit-r.done);
+    forecast?.coin(ledger?.played,r.recycle?leftDrops568(r):r.limit-r.done,r.recycle);
     clearTimeout(timer);
     if(r.halt)return finish(r.halt);
-    if(r.done===r.limit)r.pause=false;
+    if(!r.recycle&&r.done===r.limit)r.pause=false;
     if(!r.pause)schedule(flightMs436);
     view();
   }
@@ -834,7 +875,16 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
       }
       return;
     }
-    if(delta>0){if(r.base)r.income+=delta;return}
+    if(delta>0){
+      if(r.base)r.income+=delta;
+      if(r.recycle){
+        forecast?.coin(ledger?.played,leftDrops568(r),true);
+        if(r.drainUntil568&&!r.pause&&!r.halt&&!r.wait&&leftDrops568(r)>=1){
+          r.drainUntil568=0;r.phase='';schedule(80);
+        }
+      }
+      return;
+    }
     if(delta===-price&&r.wait){debit(r);return}
     if(delta===-price)flight436();
     stopNow('还有别的扣款');
@@ -941,7 +991,22 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
       });
       return;
     }
-    if(r.done===r.limit)return finish('投完了');
+    if(done568(r)){
+      if(r.recycle){
+        const nowDrain=performance.now();
+        if(!r.drainUntil568){
+          r.drainUntil568=nowDrain+2200;r.phase='等回币落袋';view();
+          return schedule(350);
+        }
+        const leftDrain=r.drainUntil568-nowDrain;
+        if(leftDrain>0){
+          if(r.phase!=='等回币落袋'){r.phase='等回币落袋';view()}
+          return schedule(Math.min(350,leftDrain));
+        }
+      }
+      return finish('投完了');
+    }
+    if(r.drainUntil568)r.drainUntil568=0;
     const why=reasons(),now=performance.now();
     if(why==='同步中'){
       if(!r.sync)r.sync=now;
@@ -990,12 +1055,14 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
   }
   function start(){
     if(!valid()||blocked)return;
-    const limit=number(input.value);
+    const recMode=!!(recycle568&&selected);
+    const keepCoins=recMode?keepFloor568(selected):0;
+    const limit=recMode?Math.max(0,Math.floor((amount-keepCoins)/price)):number(input.value);
     if(!limit||limit>credit()||go.disabled||total()!==amount)return;
     const why=reasons();
     if(why&&why!=='同步中'){message=why;view();return}
     message='';settled=null;
-    run={limit,items:forecast?.aim?.value==='items',direct:forecast?.aim?.value==='direct',pulse:forecast?.aim?.value==='pulse',done:0,income:0,wait:false,phase:'正在核对',base:baseline()};
+    run={limit,recycle:recMode,keepCoins,startCoins:amount,drainUntil568:0,items:forecast?.aim?.value==='items',direct:forecast?.aim?.value==='direct',pulse:forecast?.aim?.value==='pulse',done:0,income:0,wait:false,phase:'正在核对',base:baseline()};
     forecast?.budget510?.(limit);
     // Select one immediately on a guarded start. Keyboard and native
     // controls can fire during the initial wait. This sends no launch.
@@ -1013,7 +1080,7 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
   input.oninput=()=>{settled=null;message='';selected=0;shownCap=-1;view()};
   go.onclick=()=>{
     if(!run)return start();
-    if(run.halt||run.done===run.limit)return;
+    if(run.halt||(!run.recycle&&run.done===run.limit))return;
     if(run.pause){if(run.wait)return;run.pause=false;run.phase='';schedule(300)}
     else{run.pause=true;dropAim();if(!run.wait)clearTimeout(timer)}
     view();
