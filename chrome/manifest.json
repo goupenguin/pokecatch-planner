@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "5.6.1",
-  "description": "推币机零偏边锁中线保橙超+实帧拦截(兼保留智能变速)与全场景换队提速及73好友防卡死",
+  "version": "5.7.1",
+  "description": "八大战斗模拟器算法偷懒与全链路降算至25%(-75%冷态负载)：地下快引擎初筛+对战塔检查点分叉+首领16场早停与bossPoolHash域名去重",
   "permissions": [
     "alarms",
     "storage",
