@@ -13458,7 +13458,7 @@ let liveEta33;
     if(!sum||head.querySelector('[data-pcp="lead503"]')||paused||pureAFK||dead())return;
     const button=document.createElement('button'),info=document.createElement('div');
     button.type='button';button.dataset.pcp='lead503';button.textContent='补车头';
-    button.title='巨人洞窟 · 选当前可用的满培养异色车头并收藏，保留后五位顺序';
+    button.title='巨人洞窟 · 从车头榜选当前最好用的空闲车头并收藏，保留后五位顺序';
     button.setAttribute('aria-label',button.title);
     info.dataset.pcp='lead503-note';info.hidden=true;info.setAttribute('role','status');
     if(!document.getElementById('pcp-lead503')){
@@ -13504,11 +13504,12 @@ let liveEta33;
         !setTeamBlockWhy(live.adv)&&!PCP.wildShinyEnemy(live.adv);
       if(!safe(raw)||document.querySelector('#modal-root.open'))return note('请先结束当前操作，再补车头');
       const pick=PCGIANT.carry503(s);
-      if(!pick)return note(s.story?.unlocked<83?'巨人洞窟尚未解锁':'需五名可用乘客和榜上空闲的满培养异色车头');
+      if(!pick)return note(s.story?.unlocked<83?'巨人洞窟尚未解锁':'需五名可用乘客和车头榜上空闲的可用车头');
       const sp=window.__pcpSP?.sp;
       const {team}=pick,m=team[0],ids=team.map(x=>String(x.u)),name=sp?.[m.i]?.n||'车头';
       const check=live=>safe(live)&&live.team?.length===6&&live.team.every((u,j)=>String(u)===ids[j]);
-      const status='第 '+pick.index+' 名 · '+name+' 已到首位';
+      const tag=pick.full===false?'（'+m.l+'级'+m.r+'阶'+(m.s?'':'普通')+'）':'';
+      const status='第 '+pick.index+' 名 · '+name+tag+' 已到首位';
       button.disabled=true;button.textContent='选队中';
       try{
         const r=await doSetTeam(team.map(x=>x.u),team.map(x=>x.i),team.map(x=>sp?.[x.i]?.n||String(x.i)),note,

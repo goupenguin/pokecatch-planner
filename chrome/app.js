@@ -4404,8 +4404,13 @@ document.addEventListener('click',e=>{
 });
 function carryTable(){
   const k=carryFruit?2:1;
-  const carry105=carryResults.filter(r=>SNAP.mons.some(m=>m.w==='box'&&m.s&&m.i===r[0]&&m.l===100&&m.r===5)).sort((a,b)=>b[k]-a[k])[0];
-  if(carry105)advise105('一拖五候选 · '+nm(carry105[0]),'满培养参考 · 每位学员约 '+(carry105[k]/10000).toFixed(1)+' 万经验/小时。');
+  const pick=window.PCGIANT?.bestCarry585?.(SNAP,carryFruit);
+  if(pick){
+    const lead=pick.lead;
+    const sub=pick.full?'满培养参考 · 每位学员约 '+(pick.rate/10000).toFixed(1)+' 万经验/小时。':
+      '当前可用 '+lead.l+'级'+lead.r+'阶'+(lead.s?'异色':'普通')+' · 满培养参考约 '+(pick.rate/10000).toFixed(1)+' 万经验/小时。';
+    advise105('一拖五候选 · '+nm(pick.carry),sub);
+  }
   const list=carryResults.slice().sort((a,b)=>b[k]-a[k]).slice(0,10);
   const cell=(r,j)=>`<td style="text-align:right;${j===k?'color:#8ae4c6;font-weight:700':''}">${(r[j]/1e4).toFixed(1)}<br><small>${r[j+2]}/160</small></td>`;
   return `<p>每只学员经验（万/小时） · 通关趟数</p>

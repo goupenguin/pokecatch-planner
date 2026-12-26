@@ -185,7 +185,10 @@ const groups=[
   ['vx582-pusher-teamswitch.test.cjs',['PASS 1/4 ','PASS 2/4 ','PASS 3/4 ','PASS 4/4 ']],
   ...['chromium','firefox'].map(engine=>['vx582-pusher-teamswitch.ui.cjs '+engine,[
     'PASS vx582-ui '+engine+' '
-  ]])
+  ]]),
+  ['vx585-lead503.test.cjs',['PASS 1/7 ','PASS 2/7 ','PASS 3/7 ','PASS 4/7 ','PASS 5/7 ','PASS 6/7 ','PASS 7/7 ']],
+  ...['chromium','firefox'].map(engine=>['vx585-lead503.ui.cjs '+engine,['PASS vx585-lead503 '+engine+' 390']]),
+  ['vx584-overnight-load.test.cjs',['PASS 1/6 ','PASS 2/6 ','PASS 3/6 ','PASS 4/6 ','PASS 5/6 ','PASS 6/6 ']]
 ];
 const tasks=groups.map(([name])=>'tests/'+name);
 function check(log){
