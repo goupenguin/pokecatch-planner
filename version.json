@@ -1,11 +1,10 @@
 {
-  "version": "5.7.2",
-  "summary": "推币机胡地最省币零折扣极限提速(×1双连中线2.3×/41.3%与三连3.3×/38.8%)+投前漂移拦截",
-  "sha256": "16ca2ca6c869d96ca2a278ae032b2876c47913191c79d08afdb54f5251e16133",
-  "firefoxSha256": "b9c384e9d9fd538ef2896d529a891c9df840bfaf7943b6e8aaf04d198661531a",
-  "userscriptSha256": "1d4126b5e59b7e03dab7158ae0bb9bf14e2d770f46f5b95b6baac80bc0c11191",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/783b67aab9ec403ca270ff32b7d1e881d4b98679/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/783b67aab9ec403ca270ff32b7d1e881d4b98679/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/783b67aab9ec403ca270ff32b7d1e881d4b98679/pcplanner.user.js",
-  "revision": "783b67aab9ec403ca270ff32b7d1e881d4b98679"
+  "version": "5.8.0",
+  "summary": "根治长挂事件与Worker泄漏(面板监听141→6/游戏离页246→0)、热点DOM查询-91.3%、油猴实时借宠桥补齐与0.6.332三项经济P1闭环",
+  "sha256": "12a96d6e10b37af925317bde8c7d80dad67e69a3bdd6801b64b0cdb7060a3607",
+  "firefoxSha256": "cbe45f9a9c1f193b7e29439597e5358d255dd1d9883cceeb1a6b47caf3378473",
+  "userscriptSha256": "bfa018ef9807fa833987f5941254fcfc7dd3723a01bd1d88fd0ffcd8ddf75f2b",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
