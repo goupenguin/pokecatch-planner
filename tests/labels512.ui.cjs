@@ -56,7 +56,7 @@ async function setup(browser,width){
  await fast.waitFor({state:'visible'});
  const values=async()=>Promise.all([fast,pct,lobby].map(x=>x.innerText()));
  const first=await values();
- assert.match(first[0],/一键摇老虎机/);assert.match(first[1],/预算 100%/);assert.match(first[2],/10%.*1 枚/);
+ assert.match(first[0],/一键摇老虎机/);assert.match(first[1],/预算 100%/);assert.match(first[2],/一键投完所有.*111 币/);
  await page.evaluate(()=>{window.initial=PCP;window.plugins=['push425','pushBudget502','pichu','pensionEstimates','tradeDialog428'].map(k=>PCP[k])});
  await page.addScriptTag({path:'chrome/core.js'});
  assert.ok(await page.evaluate(()=>window.initial===PCP&&[PCP.push425,PCP.pushBudget502,PCP.pichu,PCP.pensionEstimates,PCP.tradeDialog428].every((v,i)=>v&&v===plugins[i])),'partial reinjection must retain attached modules');
@@ -69,16 +69,16 @@ async function setup(browser,width){
   },broken);
   await fast.waitFor();
   const text=await values();assert.match(text[0],/一键摇老虎机/);assert.match(text[1],/预算 10%/);
-  if(broken==='normal'){assert.match(text[2],/10%.*1 枚/);assert.ok(await lobby.isEnabled())}
+  if(broken==='normal'){assert.match(text[2],/一键投完所有.*111 币/);assert.ok(await lobby.isEnabled())}
   else assert.ok(await lobby.isDisabled());
  }
  await page.evaluate(()=>{document.querySelector('[data-pct166]').textContent='';window.dispatchEvent(new Event('pcp-save-ready'))});
  assert.match((await values())[1],/预算 10%/);
  await page.locator('[data-cs-tab=push]').tap();
  await page.locator('[data-push425]').waitFor();
- await page.locator('[data-pct474="25"]').tap();
+ assert.equal(await page.locator('[data-go425]').textContent(),'一键投完所有');
  await page.locator('[data-cs-tab=slots]').tap();
- await fast.waitFor();assert.match((await values())[2],/25%.*2 枚/);
+ await fast.waitFor();assert.match((await values())[2],/一键投完所有.*111 币/);
  assert.deepEqual(await page.evaluate(()=>window.blocked),[]);
  assert.deepEqual(errors,[]);await page.close();console.log('PASS labels, remount, recovery and tabs',width,browser.browserType().name());
 }
