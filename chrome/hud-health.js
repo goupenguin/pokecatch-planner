@@ -1,7 +1,9 @@
 /* Session-only observations. No save reads, independent timers or game actions. */
 (()=>{
   'use strict';
-  const bar=document.querySelector('[data-pcp=minbar]');
+  const el588=window.pcpDomCache588?.el588||(id=>document.getElementById(id));
+  const qs588=window.pcpDomCache588?.qs588||(sel=>document.querySelector(sel));
+  const bar=qs588('[data-pcp=minbar]');
   if(!bar||!window.__pcpHealthInput220||bar.querySelector('[data-pcp=health220]'))return;
   const root=document.documentElement,id=root.dataset.pcpInst,minute=60000;
   const style=document.createElement('style');
@@ -88,7 +90,7 @@
   const duration=ms=>[Math.floor(ms/3600000),Math.floor(ms/minute)%60,Math.floor(ms/1000)%60].map(v=>String(v).padStart(2,'0')).join(':');
   function changed(){paint(Date.now(),true)}
   function paint(t=Date.now(),force=false){
-    if(id!==root.dataset.pcpInst||!bar.isConnected){teardown581();return}
+    if(!alive581()){teardown581();return}
     if(document.hidden){interrupted=true;return}
     const quietPaint583=!panel&&(bar.classList.contains('mini')||window.__pcpDeepIdle583?.()||window.__pcpAFK?.()||window.__pcpEconomy110?.());
     const minGap583=quietPaint583?30000:5000;
@@ -169,7 +171,9 @@
       cBtn.onclick=async()=>{
         const code=window.PCP_DIAG570.buildAnonDiagCode({reason:details?.textContent?.split('\n')[0]||''});
         try{await navigator.clipboard.writeText(code);cBtn.textContent='✓ 已复制诊断码'}catch(_){cBtn.textContent='已生成（控制台查看）';console.info(code)}
-        setTimeout(()=>{cBtn.textContent='📋 复制脱敏诊断码'},2200);
+        if(!alive581())return;
+        if(copyTimer588)clearTimeout(copyTimer588);
+        copyTimer588=setTimeout(()=>{copyTimer588=0;cBtn.textContent='📋 复制脱敏诊断码'},2200);
       };
       tools.append(sBtn,cBtn);panel.append(tools);
     }
@@ -177,7 +181,8 @@
     document.body.append(panel);changed();panel.showModal();
   };
   window.__pcpHealth220=paint;
-  const alive581=()=>id===root.dataset.pcpInst&&bar.isConnected;
+  let disposed588=false,copyTimer588=0,release588;
+  const alive581=()=>!disposed588&&id===root.dataset.pcpInst&&bar.isConnected;
   let pLog=null,pObs=null,pLastLog=0,pStepMs=0,pHasSteps=false;
   let pLastCount=null,pLastCountAt=0,pBpm=null,pLastStatsAt=-Infinity;
   let pFps=null,pLastFpsAt=-Infinity,pLongMs=null,pLongAt=0,pPo=null,pUnsubLt=null,pRaf=0,pTimer=0,pHasLtObs=false;
@@ -217,7 +222,7 @@
   }
   function pBindLog(){
     if(typeof MutationObserver!=='function'||typeof document.getElementById!=='function')return;
-    const el=document.getElementById('battle-log');
+    const el=el588('battle-log');
     if(el===pLog)return;
     if(pObs)pObs.disconnect();pLog=el;pLastLog=0;pStepMs=0;pHasSteps=false;
     if(!el)return;
@@ -259,7 +264,7 @@
       pFps=null;pLastLog=0;pLastCount=null;pLastCountAt=0;return;
     }
     pBindLog();const now=Date.now();pSampleFps(now);pSampleBattles(now);
-    const active=!!(pLog&&pLog.isConnected&&document.querySelector('#screen-adventure.active #arena'));
+    const active=!!(pLog&&pLog.isConnected&&qs588('#screen-adventure.active #arena'));
     const pNow=typeof performance!=='undefined'?performance.now():now;
     const elapsed=pLastLog?pNow-pLastLog:0;
     const gap=active&&pHasSteps&&elapsed<60000?Math.max(pStepMs,elapsed):null;
@@ -288,6 +293,9 @@
   const hudEvents=['online','offline','pageshow','pcp-probe441'];
   const perfEvents=['pcp-mode8','pcp-economy110','pcp-hud-view','pcp-deep-idle583'];
   function teardown581(){
+    if(disposed588)return;
+    disposed588=true;release588?.();
+    if(copyTimer588)clearTimeout(copyTimer588);
     unbind();pStop();panel?.remove();button.remove();perfRow.remove();style.remove();
     document.removeEventListener('visibilitychange',onVis581);
     window.removeEventListener('pcp-pause',onPause581);
@@ -301,6 +309,7 @@
   window.addEventListener('pcp-afk',onAfk581);
   for(const e of hudEvents)window.addEventListener(e,changed);
   for(const e of perfEvents)window.addEventListener(e,pRecheck);
+  release588=window.pcpGameLifecycle588?.cleanup588(teardown581);
   perfRow.hidden=!!window.__pcpAFK?.();
   changed();
   if(!window.__pcpPaused||!window.__pcpPaused())pStart();
