@@ -81,7 +81,8 @@ if (fs.existsSync(officialPath)) {
 
   const { combatEngine432 } = require(path.join(root, 'chrome/tower.js'));
   const eng = combatEngine432();
-  assert.ok(eng.Game.DEX[491].learnAll.some(([lv, k]) => lv === 69 && k === 'dark-void'));
+  assert.ok(eng.Game.DEX[491].learnAll.some(([lv, k]) => lv === 28 && k === 'dark-void'));
+  assert.ok(!eng.Game.DEX[491].learnAll.some(([, k]) => k === 'hypnosis'));
   assert.equal(eng.MOVES['dark-void'].acc, 60);
   assert.ok(eng.Game.DEX[72001].learnAll.some(([, k]) => k === 'hyperspace-fury'));
   for (const [id, lv, mv] of [

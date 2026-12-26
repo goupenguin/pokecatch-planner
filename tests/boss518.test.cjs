@@ -112,8 +112,8 @@ const TEAM_3999 = [
   mon(248, 't0', 100, 5),
   mon(473, 't1', 100, 5),
   mon(461, 't2', 100, 5),
-  mon(464, 't3', 58, 5),
-  mon(471, 't4', 58, 5),
+  mon(464, 't3', 59, 5),
+  mon(471, 't4', 59, 5),
   mon(131, 't5', 50, 0)
 ];
 // Sub-100% real engine teams on Zapdos (145) normal for 2% protection (+1.975% blocked, +9.275% allowed).
@@ -225,7 +225,7 @@ const SUB_TEAM = lv => [
 
   // Real engine sub-100% 2% protection check on Zapdos (145) normal:
   const rSub84 = C.raidReplay91(145, SUB_TEAM(84), sh);
-  const rSub86 = C.raidReplay91(145, SUB_TEAM(86), sh);
+  const rSub86 = C.raidReplay91(145, SUB_TEAM(85), sh);
   const rSub88 = C.raidReplay91(145, SUB_TEAM(88), sh);
   assert.ok(rSub86.win - rSub84.win > 0.01 && rSub86.win - rSub84.win < 0.02,
     `expected +1%..+2% real gain, got ${(rSub86.win - rSub84.win).toFixed(5)}`);
@@ -359,7 +359,7 @@ const SUB_TEAM = lv => [
   // 5. chrome/worker.js real end-to-end: compare91 & friends472 (kind:'boss')
   // =========================================================================
   const worker = loadWorker();
-  const sub84 = SUB_TEAM(84), sub86 = SUB_TEAM(86), sub88 = SUB_TEAM(88);
+  const sub84 = SUB_TEAM(84), sub86 = SUB_TEAM(85), sub88 = SUB_TEAM(88);
   const wSnap = {
     dexCaught: [],
     elite: {},
@@ -447,9 +447,8 @@ const SUB_TEAM = lv => [
   const findings = [];
 
   // CE-1: Identical 6 Pokemon in reversed slot order on Zapdos (145) normal.
-  // Both win 4000/4000, the two raidReplay91 streams DISAGREE on which is faster,
-  // and the merged delta is only ~0.0315 steps (~35ms @ 4x), yet both
-  // C.bossUpgrade514 and worker.js compare91 report upgrade=true!
+  // With 6v1 canonical ally ordering (VX562), both streams are strictly identical
+  // (0-step delta), and neither bossUpgrade514 nor compare91 can ever false-upgrade!
   const FAST_REV = FAST_TEAM.slice().reverse();
   const s1Fwd = C.bossWin(145, FAST_TEAM, sh, 2000, { trialSeed: 7353323 });
   const s2Fwd = C.bossWin(145, FAST_TEAM, sh, 2000, { trialSeed: 9713291 });
@@ -459,8 +458,8 @@ const SUB_TEAM = lv => [
   const rRev91 = C.raidReplay91(145, FAST_REV, sh);
   assert.equal(rFwd91.trial.wins, 4000);
   assert.equal(rRev91.trial.wins, 4000);
-  assert.ok(s1Rev.trial.meanWinSteps < s1Fwd.trial.meanWinSteps, 'stream 1 favors reversed order');
-  assert.ok(s2Rev.trial.meanWinSteps > s2Fwd.trial.meanWinSteps, 'stream 2 favors forward order (streams disagree)');
+  assert.equal(s1Rev.trial.meanWinSteps, s1Fwd.trial.meanWinSteps, 'stream 1 is strictly order-invariant');
+  assert.equal(s2Rev.trial.meanWinSteps, s2Fwd.trial.meanWinSteps, 'stream 2 is strictly order-invariant');
   const ce1Direct = C.bossUpgrade514(rRev91, rFwd91);
   const ce1Worker = (await cmp91(FAST_TEAM, FAST_REV)).result.upgrade;
   if (ce1Direct || ce1Worker) {

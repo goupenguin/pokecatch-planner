@@ -581,9 +581,87 @@ C.shinyCtx=snap=>{
 // 能力倍率：等级（近似，按 Lv/100）× 异色 × 1.15^R
 const rankMult=Array.from({length:6},(_,r)=>Math.pow(1.15,r));
 C.statMult=(m,sh,o={})=>{const lv=o.level??m.l,r=o.rank??m.r;return (Math.floor(2*100*lv/100)+5)/205*(1+sh.bonus(m))*(Number.isInteger(r)&&r>=0&&r<rankMult.length?rankMult[r]:Math.pow(1.15,r))};
-// ---- 地下：预算好的花费网格 ----
+// ---- 地下：预算好的花费网格（未预建形态自动由真实战斗表即时合成校准网格） ----
 const grids={};
-function grid(b,id){const key=b+':'+id;if(key in grids)return grids[key];const s=D.ug.biomes[b].cand[id];if(!s)return grids[key]=null;
+const synthBiomeCache562=new Map();
+function synthBiome562(b){
+  let bc=synthBiomeCache562.get(b);
+  if(bc&&bc.ug===D.ug&&bc.bloc===D.bloc)return bc;
+  const B=D.ug?.biomes?.[b],R=D.ug?.rules,mvs=D.moves?.mv;
+  if(!B||!mvs||!D.moves?.learn||!D.bloc?.sp)return null;
+  const foes=[...B.wild,...B.guards],nO=foes.length,gMult=R?.GUARD_MULT||2,fDmg=R?.FOE_DAMAGE||0.8;
+  const rows=new Array(nO);
+  for(let o=0;o<nO;o++){
+    const fid=foes[o],fSp=D.bloc.sp[fid];
+    if(!fSp){rows[o]=null;continue}
+    const sf=o>=B.wild.length?gMult:1,fb=fSp[0],fTy=fSp[1];
+    const fSt={hp:Math.floor((2*fb[0]+110)*sf),atk:Math.floor((2*fb[1]+5)*sf),def:Math.floor((2*fb[2]+5)*sf),spa:Math.floor((2*fb[3]+5)*sf),spd:Math.floor((2*fb[4]+5)*sf),spe:Math.floor((2*fb[5]+5)*sf)};
+    const lr=D.moves.learn[fid]||[],fm=[];
+    for(let j=0;j<lr.length;j+=2){
+      const mv=mvs[lr[j+1]];if(!mv||mv[5]||mv[3]<=0)continue;
+      const phys=mv[2]==='phys',stab=fTy.includes(mv[1])?1.5:1;
+      fm.push([mv[1],phys,mv[3],mv[4],stab,(42*mv[3]*(phys?fSt.atk:fSt.spa)/50)*stab*(mv[4]/100)]);
+    }
+    rows[o]={fid,fSt,fTy,fMaxHp:Math.max(1,Math.floor(fSt.hp*2.5*1.1)),fSpe:fSt.spe,fm,fDmg};
+  }
+  bc={ug:D.ug,bloc:D.bloc,nO,rows};
+  synthBiomeCache562.set(b,bc);
+  return bc;
+}
+function synthGrid562(b,id){
+  const Q=D.ug?.Q,sp=D.bloc?.sp?.[id],bc=synthBiome562(b);
+  if(!bc||!Q||!sp)return null;
+  const nO=bc.nO,nQ=Q.length,rows=bc.rows,mvs=D.moves.mv;
+  const aBase=sp[0],aTy=sp[1],aMaxHp0=Math.floor(Math.floor(2*aBase[0]+110)*2.5*1.1);
+  const aSt0={hp:Math.floor(2*aBase[0]+110),atk:Math.floor(2*aBase[1]+5),def:Math.floor(2*aBase[2]+5),spa:Math.floor(2*aBase[3]+5),spd:Math.floor(2*aBase[4]+5),spe:Math.floor(2*aBase[5]+5)};
+  const lrA=D.moves.learn[id]||[],am=[];
+  for(let j=0;j<lrA.length;j+=2){
+    const mv=mvs[lrA[j+1]];if(!mv||mv[5]||mv[3]<=0)continue;
+    const phys=mv[2]==='phys',stab=aTy.includes(mv[1])?1.5:1;
+    am.push([mv[1],phys,mv[3],mv[4],stab]);
+  }
+  const baseDa=new Float64Array(nO),baseAcc=new Float64Array(nO),baseDf=new Float64Array(nO),baseFhp=new Float64Array(nO),baseFspe=new Float64Array(nO);
+  const critAvg=0.925*(1+0.5/24);
+  for(let o=0;o<nO;o++){
+    const row=rows[o];
+    if(!row){baseDa[o]=1;baseAcc[o]=1;baseDf[o]=1;baseFhp[o]=aMaxHp0;baseFspe[o]=aSt0.spe;continue}
+    const {fSt,fTy,fMaxHp,fSpe,fm,fDmg}=row;
+    let bestA=0,accA=100;
+    const srcA=id===132&&row.fid!==132?fm:am;
+    const aAtk=id===132&&row.fid!==132?fSt.atk:aSt0.atk,aSpa=id===132&&row.fid!==132?fSt.spa:aSt0.spa;
+    for(let i=0;i<srcA.length;i++){
+      const mv=srcA[i],eff=clampEff(mv[0],fTy);if(!eff)continue;
+      const phys=mv[1],sc=((42*mv[2]*(phys?aAtk:aSpa)/Math.max(1,phys?fSt.def:fSt.spd)/50)+2)*mv[4]*eff*(mv[3]/100);
+      if(sc>bestA){bestA=sc;accA=mv[3]}
+    }
+    if(!bestA){bestA=((42*50*aAtk/Math.max(1,fSt.def)/50)+2)*0.98;accA=98}
+    let bestF=0;
+    for(let i=0;i<fm.length;i++){
+      const mv=fm[i],eff=clampEff(mv[0],aTy);if(!eff)continue;
+      const phys=mv[1],sc=((42*mv[2]*(phys?fSt.atk:fSt.spa)/Math.max(1,phys?aSt0.def:aSt0.spd)/50)+2)*mv[4]*eff*(mv[3]/100);
+      if(sc>bestF)bestF=sc;
+    }
+    if(!bestF)bestF=((42*50*fSt.atk/Math.max(1,aSt0.def)/50)+2)*0.98;
+    baseDa[o]=Math.max(1,bestA*critAvg);baseAcc[o]=accA/100;
+    baseDf[o]=Math.max(0.5,bestF*critAvg*fDmg);baseFhp[o]=fMaxHp;baseFspe[o]=fSpe;
+  }
+  const out=new Float32Array(nQ*nO);
+  for(let q=0;q<nQ;q++){
+    const r=Q[q],aHp=Math.max(1,aMaxHp0*r),aSpe=aSt0.spe*r,off=q*nO;
+    for(let o=0;o<nO;o++){
+      const da=baseDa[o]*r,df=baseDf[o]/r,acc=baseAcc[o];
+      const rawTurns=baseFhp[o]/Math.max(1,da);
+      let foeHits;
+      if(aSpe>baseFspe[o])foeHits=rawTurns<=0.85?Math.max(0,(1-acc)*0.85):Math.max(0,rawTurns-0.75)+(1-acc);
+      else if(aSpe<baseFspe[o])foeHits=Math.max(1,rawTurns+0.25)+(1-acc);
+      else foeHits=Math.max(0.5,rawTurns-0.25)+(1-acc);
+      out[off+o]=Math.log(Math.max(1e-4,Math.min(25,(foeHits*df)/aHp)));
+    }
+  }
+  return out;
+}
+function grid(b,id){const key=b+':'+id;if(key in grids)return grids[key];const s=D.ug.biomes[b].cand[id];
+  if(!s)return grids[key]=synthGrid562(b,id);
   const bin=atob(s),a=new Float32Array(bin.length);for(let i=0;i<bin.length;i++)a[i]=(bin.charCodeAt(i)-190)/20;return grids[key]=a}
 let LQc=null,LQd=null,LQinv=null;
 const LQ=()=>{if(LQd!==D.ug){LQd=D.ug;LQc=D.ug.Q.map(Math.log);LQinv=new Float64Array(LQc.length-1);for(let i=0;i<LQinv.length;i++)LQinv[i]=1/(LQc[i+1]-LQc[i])}return LQc};
@@ -600,27 +678,37 @@ const UG_EV_TABLE=(()=>{
   // 游戏源码 SELL.RATE=0.25：商店价×0.25；rare-candy=20000×0.25=5000，berry(cheri/pinap/lansat)=均5000/3，berry2=12000×0.25=3000，starf=40000×0.25=10000，fossil=40000×0.25=10000
   const sellPrices=[0,0,5000,300,1800,12000,24000,25000,25000,125000,125000,5000/3,3000,10000,0,0,0,0,0,10000,0];
   const keys=['money','shards','rare','exp','geode0','geode1','geode2','geode3','geode4','fossil','plate','berry','evo'];
-  const norm=[],grd=[];
-  for(let b=0;b<7;b++){
-    for(const isG of [false,true]){
-      const vec={};for(const k of keys)vec[k]=0;let pr=0;
-      const pool=entries.filter(e=>e[1][b]>0&&(!isG||e[2]));
-      const sum=pool.reduce((a,e)=>a+e[1][b],0);
-      for(const e of pool){
-        let v=2*e[1][b]/sum;
-        pr+=v*(sellPrices[entries.indexOf(e)]||0);
-        if(e[0]==='money')v*=money[b]*(isG?3:1);
-        if(e[0]==='shards')v*=shards[b]*(isG?3:1);
-        vec[e[0]]+=v;
-      }
-      vec._priced=pr;
-      if(isG)grd.push(vec);else norm.push(vec);
+  const norm=[],normNoPlate=[],normNoMega=[],normNoBoth=[],grd=[],grdNoPlate=[],grdNoMega=[],grdNoBoth=[];
+  const buildVec=(b,isG,noPlate,noMega)=>{
+    const vec={};for(const k of keys)vec[k]=0;let pr=0;
+    const pool=entries.filter(e=>e[1][b]>0&&(!isG||e[2])&&!(noPlate&&e[0]==='plate')&&!(noMega&&e[0]==='geode4'));
+    const sum=pool.reduce((a,e)=>a+e[1][b],0);
+    for(const e of pool){
+      let v=2*e[1][b]/sum;
+      pr+=v*(sellPrices[entries.indexOf(e)]||0);
+      if(e[0]==='money')v*=money[b]*(isG?3:1);
+      if(e[0]==='shards')v*=shards[b]*(isG?3:1);
+      vec[e[0]]+=v;
     }
+    vec._priced=pr;return vec;
+  };
+  for(let b=0;b<7;b++){
+    norm.push(buildVec(b,false,false,false));
+    normNoPlate.push(buildVec(b,false,true,false));
+    normNoMega.push(buildVec(b,false,false,true));
+    normNoBoth.push(buildVec(b,false,true,true));
+    grd.push(buildVec(b,true,false,false));
+    grdNoPlate.push(buildVec(b,true,true,false));
+    grdNoMega.push(buildVec(b,true,false,true));
+    grdNoBoth.push(buildVec(b,true,true,true));
   }
-  return {fight,guard,norm,grd,keys};
+  return {fight,guard,norm,normNoPlate,normNoMega,normNoBoth,grd,grdNoPlate,grdNoMega,grdNoBoth,keys};
 })();
-C.ugLootEV=(floorReached,start=1)=>{
-  const {fight,guard,norm,grd,keys}=UG_EV_TABLE;
+C.ugLootEV=(floorReached,start=1,opts=null)=>{
+  const {fight,guard,norm,normNoPlate,normNoMega,normNoBoth,grd,grdNoPlate,grdNoMega,grdNoBoth,keys}=UG_EV_TABLE;
+  const noP=opts?.plateOpen===false,noM=opts?.megaReady===false;
+  const nTbl=!opts?norm:(noP&&noM?normNoBoth:noP?normNoPlate:noM?normNoMega:norm);
+  const gTbl=!opts?grd:(noP&&noM?grdNoBoth:noP?grdNoPlate:noM?grdNoMega:grd);
   const out={money:0,shards:0,rare:0,exp:0,geode0:0,geode1:0,geode2:0,geode3:0,geode4:0,fossil:0,plate:0,berry:0,evo:0};
   let priced=0;
   const mult=1.2*({50:1.05,75:1.1,100:1.15,150:1.3}[start]||1),rollMult=1+Math.min(1,Math.max(0,mult-1));
@@ -637,7 +725,7 @@ C.ugLootEV=(floorReached,start=1)=>{
     if(hi===ceilF){const part=Math.min(1,Math.max(0,fracF));wNorm+=part;if(ceilF%10===0)wGuard+=part}
     out.money+=wNorm*fight[b]*mult;
     out.shards+=wGuard*guard[b]*mult;
-    const vn=norm[b],vg=grd[b],sn=wNorm*rollMult,sg=wGuard*rollMult;
+    const vn=nTbl[b],vg=gTbl[b],sn=wNorm*rollMult,sg=wGuard*rollMult;
     priced+=sn*vn._priced+sg*vg._priced;
     for(let i=0;i<keys.length;i++){const k=keys[i];out[k]+=sn*vn[k]+sg*vg[k]}
   }
@@ -810,7 +898,7 @@ function ensureSafeCp(e,r,run,nO,lq){
   e.safeCp[r]=cp;return cp;
 }
 const ugIsBorrowed=m=>!!(m&&(m.borrowed||m.lent||typeof m.u==='string'&&(m.u.startsWith('f:')||m.u.startsWith('lend440-'))));
-const borrowedShinyBonus559=m=>Number.isFinite(+m?.sb)&&+m.sb>=0?Math.min(20,+m.sb)/100:.1;
+const borrowedShinyBonus559=m=>m?.sb!=null&&m.sb!==''&&Number.isFinite(+m.sb)&&+m.sb>=0?Math.min(20,+m.sb)/100:.1;
 C.borrowedShinyBonus559=borrowedShinyBonus559;
 function ugShinyBonus(m,sh){
   if(!m?.s)return 0;
@@ -866,7 +954,9 @@ C.ugDepthFast=(b,team,sh,start=1,n=200,seed=7,samples=null)=>{
     const e0=costTbl(b,m0.i,ugStatMult(m0,sh,o0),ugTasteCm(m0,o0),start,seed,P);if(!e0)return null;
     const e1=costTbl(b,m1.i,ugStatMult(m1,sh,o1),ugTasteCm(m1,o1),start,seed,P);if(!e1)return null;
     const e2=costTbl(b,m2.i,ugStatMult(m2,sh,o2),ugTasteCm(m2,o2),start,seed,P);if(!e2)return null;
-    const pk=b+'|'+start+'|'+seed+'|'+e0.id+'|'+e1.id+'|'+e2.id;
+    let a0=e0.id,a1=e1.id,a2=e2.id;
+    if(a0>a1){const t=a0;a0=a1;a1=t}if(a1>a2){const t=a1;a1=a2;a2=t}if(a0>a1){const t=a0;a0=a1;a1=t}
+    const pk=b+'|'+start+'|'+seed+'|'+a0+'|'+a1+'|'+a2;
     const dk=pk+'|'+n;
     const hit=depthMemo.get(dk);if(!samples&&hit!==undefined){C.ugStats.hits++;return hit}
     const previous=depthSamples.get(pk);
@@ -1060,7 +1150,7 @@ function intern176(al){
   allies176.set(al.key,al);
   return al;
 }
-function resetUgEngCaches(){fixedMaps218.clear();simMap210=null;ugPaths252.clear();ugPathOwner252=null;allies176.clear();ugMoves.clear();regionalWild.clear();regionalGuards.clear();engUgMemo.clear();ugLastTeam=null;engUgFoeCache.clear()}
+function resetUgEngCaches(){fixedMaps218.clear();simMaps210.clear();ugPaths252.clear();ugPathOwner252=null;allies176.clear();ugMoves.clear();regionalWild.clear();regionalGuards.clear();engUgMemo.clear();ugLastTeam=null;engUgFoeCache.clear()}
 C.canEngUg=(b,team)=>!!(!C.compat&&D.ug&&D.ug.biomes&&D.ug.biomes[b]&&D.bloc&&D.bloc.sp&&D.bloc.tc&&D.moves&&D.moves.mv&&D.moves.learn&&Array.isArray(team)&&team.length>0&&team.every(m=>m&&D.bloc.sp[m.i]));
 function ugTasteMultOf(m,stat,o){
   const ta=m&&m.taste;let tm=1;
@@ -1425,8 +1515,9 @@ function pair210(encounter,i,ally){
 }
 // Simulation-only paths. The map stream is independent of the fight stream.
 // Reuse the same ordered opponents across substitutions, never current HP or status.
-// Keep one biome in memory. Live fixed expeditions still use their own path.
-let simMap210=null;
+// Keep up to 24 (biome, limit, start, seed) simulation maps warm in LRU memory.
+// Eliminates cache thrashing across 6 biomes and paired CRN streams.
+const simMaps210=new Map();
 // Share immutable foe stats and matchup rows across all teams on a cave.
 // Scale participates in the exact index. Never cache HP, RNG or turn state.
 const fixedMaps218=new Map();
@@ -1434,17 +1525,21 @@ function fixedMap218(b,limit,wild,guards,R,rankPow){
   const key=b+'|'+limit;
   let m=fixedMaps218.get(key);
   if(!m||m.foes.length>=4096){
-    const prior=simMap210;
-    m=trialMap210(b,limit,1,'fixed218',wild,guards,R,rankPow);
-    simMap210=prior;
+    m=trialMap210(b,limit,1,'fixed218',wild,guards,R,rankPow,true);
     if(fixedMaps218.size>=6)fixedMaps218.delete(fixedMaps218.keys().next().value);
     fixedMaps218.set(key,m);
   }
   return m;
 }
-function trialMap210(b,limit,start,seed,wild,guards,R,rankPow){
+function trialMap210(b,limit,start,seed,wild,guards,R,rankPow,noStore=false){
   const key=[b,limit,start,seed].join('|');
-  if(simMap210?.key===key&&simMap210.wild===wild&&simMap210.rules===R)return simMap210;
+  if(!noStore){
+    const old=simMaps210.get(key);
+    if(old&&old.wild===wild&&old.rules===R){
+      simMaps210.delete(key);simMaps210.set(key,old);
+      return old;
+    }
+  }
   const byKey=new Map(),scales=new Map(),foes=[],paths=[];
   const F=R.FOE_RANKS,E=R.EXTRA_FIGHTS,mx=R.RANK_MAX,last=F.FROM+mx*F.EVERY;
   function index(id,lv,sf){
@@ -1475,7 +1570,12 @@ function trialMap210(b,limit,start,seed,wild,guards,R,rankPow){
     }};
     paths[run]=path;return path
   }
-  return simMap210={cache:new WeakMap(),key,wild,rules:R,foes,path,index}
+  const built={cache:new WeakMap(),key,wild,rules:R,foes,path,index};
+  if(!noStore){
+    if(simMaps210.size>=24)simMaps210.delete(simMaps210.keys().next().value);
+    simMaps210.set(key,built);
+  }
+  return built;
 }
 // Only skip a guaranteed first strike. Account for accuracy, crit and
 // damage draws, even when damage cannot affect the surviving side.
@@ -1505,7 +1605,7 @@ function pair211(row,i,al,units){
   const old=table[row.idx];
   if(old)return old;
   const item=ugCompilePair(al,row.foe);
-  if(row.foe.lv===100)table[row.idx]=item;
+  if(row.idx<4096)table[row.idx]=item;
   return item;
 }
 function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixed=null){
@@ -1519,6 +1619,9 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
   // for the same inputs, extend its prefix in the same summation order.
   const rules=sh?.ugXp123;
   const growing=!!(rules&&allies.some((a,i)=>a.lv<rules.cap&&!ugIsBorrowed(team[i])));
+  // Statistical (non-fixed, non-growing) UG shuffles order every fight, so ally
+  // slot order cannot affect outcomes. Canonicalize order for full cache reuse.
+  if(!fixed&&!growing&&K>1)allies.sort((a,b)=>a.key<b.key?-1:a.key>b.key?1:0);
   const mk=[b,limit,start,seed,...allies.map(al=>al.key)].join(';')+(fixed?'|local252:'+JSON.stringify([fixed.seed.since,fixed.seed.id,fixed.seq,!!sh?.ugCoin252]):'')+
     (growing?'|xp:'+JSON.stringify([rules.mult,rules.cap,team.map(m=>ugIsBorrowed(m)?['b']:[m.x,m.r,m.taste,m.s,ugShinyBonus(m,sh)])]):'');
   const hit=engUgMemo.get(mk);
@@ -1548,7 +1651,7 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
   const wallBase=(UG_WALL_FROM[start]??45000)/2800;
   const rankPow=new Float64Array(RMAX+1);for(let r=0;r<=RMAX;r++)rankPow[r]=Math.pow(RSTAT,r);
   const sharedFixed=fixedPath&&K===3&&!growing;
-  const map=sharedFixed?fixedMap218(b,limit,wild,guards,R,rankPow):K===3&&!fixed&&!growing&&N<=128&&N>=24&&Number.isInteger(start)&&start>0&&start<=UG_MAX_F&&E.MAX<=2?trialMap210(b,limit,start,seed,wild,guards,R,rankPow):null;
+  const map=sharedFixed?fixedMap218(b,limit,wild,guards,R,rankPow):K===3&&!fixed&&!growing&&N<=256&&N>=1&&Number.isInteger(start)&&start>0&&start<=UG_MAX_F&&E.MAX<=2?trialMap210(b,limit,start,seed,wild,guards,R,rankPow):null;
   const units=map?allies.map(a=>{
     let unit=map.cache.get(a);
     if(!unit){unit={scores:[],pairs:[],instant:[]};map.cache.set(a,unit)}
@@ -1575,7 +1678,7 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
     const pRand=()=>{pa=pa+0x6D2B79F5|0;let t=Math.imul(pa^pa>>>15,1|pa);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
     const fRand=fixed?G.PCP.ugDice252(fixed.seed,fixed.seq,'fight'):()=>{fa=fa+0x6D2B79F5|0;let t=Math.imul(fa^fa>>>15,1|fa);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
     for(let i=0;i<K;i++){aHp[i]=allies[i].maxHp;aSt[i]=0;aSlp[i]=0;aBit[i]=0;aCnf[i]=0;aPity[i]=0;order[i]=teamOrder252[i]=i}
-    let aliveN=K,prevAlive=K,cleared=start-1,steps=0,wallExtra=0,lastAt=0;
+    let aliveN=K,prevAlive=K,cleared=start-1,steps=0,wallExtra=0,lastAt=0,fCur=start,fightIdx=0;
     const shuffle252=arr=>{for(let i=K-1;i>0;i--){const j=(fRand()*(i+1))|0,t=arr[i];arr[i]=arr[j];arr[j]=t}};
     const healTeam=()=>{steps++;if(fixed){shuffle252(teamOrder252);shuffle252(order);order.set(teamOrder252)}for(let i=0;i<K;i++){aHp[i]=allies[i].maxHp;aSt[i]=0;aSlp[i]=0;aBit[i]=0;aCnf[i]=0}aliveN=K};
     const pickActive=encounter=>{
@@ -1585,6 +1688,11 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
       return best};
     const fight=(fid,fLv,sf,index)=>{
       steps++;
+      // Per-fight Common Random Numbers (CRN) in statistical mode: prevent an
+      // early crit/miss on floor k from desynchronizing all subsequent floors.
+      if(!fixed){
+        fa=(((seed>>>0)^Math.imul(run+1,2654435761)^Math.imul(fCur,2246822519)^Math.imul(++fightIdx,3266489917))>>>0)||2;
+      }
       if(fixed){shuffle252(teamOrder252);shuffle252(order);fRand()}else shuffle252(order);
       let encounter;
       if(map){
@@ -1734,6 +1842,7 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
     const path=!fixed&&map?.path(run);
     let pos=0;
     floors210:for(let f=start;f<=UG_MAX_F;f++){
+      fCur=f;fightIdx=0;
       if(path){
         if(f>path.until)path.extend(Math.min(UG_MAX_F,f+15));
         for(;;){
@@ -1793,28 +1902,133 @@ C.ugDepth=(b,team,sh,start=1,n=200,seed=7,samples=null,metaOut=null)=>{
   if(!C.compat&&(D.bloc||D.moves))return null;
   return C.ugDepthFast(b,team,sh,start,n,seed,samples)};
 C.late=()=>false;
-C.ugPool=(b,mons,sh,top=18,bestByUid=null)=>{const B=D.ug.biomes[b],nO=B.wild.length+B.guards.length,lq=LQ(),invO=1/nO;const byS=new Map();
-  for(let mi=0;mi<mons.length;mi++){const m=mons[mi],g=grid(b,m.i);if(!g)continue;
+C.ugPool=(b,mons,sh,top=18,bestByUid=null)=>{
+  const B=D.ug.biomes[b],nw=B.wild.length,nO=nw+B.guards.length,lq=LQ(),invO=1/nO;
+  const byS=new Map();
+  for(let mi=0;mi<mons.length;mi++){
+    const m=mons[mi],g=grid(b,m.i);if(!g)continue;
     const o=m._o||EMPTY_O,sm=ugStatMult(m,sh,o),cm=ugTasteCm(m,o),pk=b+'|'+m.i+'|'+sm+'|'+cm;
     let u=ugPoolMemo.get(pk);
     if(u===undefined){const lx=Math.log(sm/1.75);let s=0;for(let oi=0;oi<nO;oi++)s+=costX(g,nO,oi,lx,lq)*cm;u=s*invO;if(ugPoolMemo.size>=8192)ugPoolMemo.clear();ugPoolMemo.set(pk,u)}
     // A score belongs to a biome, never to the shared monster snapshot.
     if(bestByUid)bestByUid[m.u]=Math.min(bestByUid[m.u]??1e9,u);
     const e=byS.get(m.i);
-    if(!e)byS.set(m.i,{m1:m,u1:u,m2:null,u2:Infinity});
-    else if(u<e.u1){e.m2=e.m1;e.u2=e.u1;e.m1=m;e.u1=u}
+    if(!e)byS.set(m.i,{m1:m,u1:u,m2:null,u2:Infinity,g,sm,cm});
+    else if(u<e.u1){e.m2=e.m1;e.u2=e.u1;e.m1=m;e.u1=u;e.sm=sm;e.cm=cm}
     else if(u<e.u2){e.m2=m;e.u2=u}
   }
-  const pool=[];for(const e of byS.values()){pool.push([e.u1,e.m1]);if(e.m2)pool.push([e.u2,e.m2])}
-  return pool.sort((a,b)=>a[0]-b[0]).slice(0,top).map(x=>x[1])};
+  const pool=[];
+  for(const e of byS.values()){pool.push({u:e.u1,m:e.m1,g:e.g,sm:e.sm,cm:e.cm});if(e.m2)pool.push({u:e.u2,m:e.m2,g:e.g,sm:ugStatMult(e.m2,sh,e.m2._o||EMPTY_O),cm:ugTasteCm(e.m2,e.m2._o||EMPTY_O)})}
+  pool.sort((a,b)=>a.u-b.u);
+  if(top<=3||pool.length<=top)return pool.slice(0,top).map(x=>x.m);
+  // Multi-role pool: ~65% generalists + greedy marginal coverage specialists (2x guard weight) + status specialists.
+  const genN=Math.max(3,Math.floor(top*0.65));
+  const chosen=pool.slice(0,genN),used=new Set(chosen.map(x=>x.m.u));
+  const bestU=chosen[0]?.u||1;
+  const vecOf=x=>{
+    if(x._v)return x._v;
+    const lx=Math.log(x.sm/1.75),v=new Float64Array(nO);
+    for(let oi=0;oi<nO;oi++)v[oi]=costX(x.g,nO,oi,lx,lq)*x.cm;
+    return x._v=v;
+  };
+  // Track minimum cost per opponent across the leading 6 generalists
+  const cover=new Float64Array(nO).fill(Infinity);
+  for(let k=0;k<Math.min(6,chosen.length);k++){
+    const v=vecOf(chosen[k]);
+    for(let oi=0;oi<nO;oi++)if(v[oi]<cover[oi])cover[oi]=v[oi];
+  }
+  // Reserve up to floor(top/6) slots (max 3) for competitive status setters (Sleep/Burn/Poison/Paralysis)
+  const stCap=Math.min(3,Math.floor(top/6));
+  const stCands=[];
+  if(stCap>0&&D.bloc?.sp){
+    for(let k=genN;k<pool.length&&stCands.length<stCap;k++){
+      const x=pool[k];if(x.u>bestU*2.4)break;
+      const smRow=ENG_SM[x.m.i];if(!smRow)continue;
+      const lv=Math.min(100,x.m._o?.level??x.m.l??100);
+      let hasSt=false;
+      for(let j=0;j<smRow.length;j+=2){
+        if(smRow[j]>lv)continue;
+        const code=ENG_SZ[smRow[j+1]]?.[1];
+        if(code===1||code===2||code===3||code===5){hasSt=true;break}
+      }
+      if(hasSt)stCands.push(x);
+    }
+  }
+  const remPool=pool.slice(genN,Math.min(pool.length,Math.max(top*3,72)));
+  const covCap=top-chosen.length-stCands.length;
+  for(let pick=0;pick<covCap;pick++){
+    let bestIdx=-1,bestGain=0;
+    for(let ci=0;ci<remPool.length;ci++){
+      const x=remPool[ci];if(used.has(x.m.u))continue;
+      const v=vecOf(x);let gain=0;
+      for(let oi=0;oi<nO;oi++){
+        if(v[oi]<cover[oi])gain+=(cover[oi]-v[oi])*(oi>=nw?2:1);
+      }
+      if(gain>bestGain){bestGain=gain;bestIdx=ci}
+    }
+    if(bestIdx<0)break;
+    const picked=remPool[bestIdx];
+    chosen.push(picked);used.add(picked.m.u);
+    const v=vecOf(picked);
+    for(let oi=0;oi<nO;oi++)if(v[oi]<cover[oi])cover[oi]=v[oi];
+  }
+  for(const x of stCands){if(chosen.length>=top)break;if(!used.has(x.m.u)){chosen.push(x);used.add(x.m.u)}}
+  for(let k=genN;k<pool.length&&chosen.length<top;k++){const x=pool[k];if(!used.has(x.m.u)){chosen.push(x);used.add(x.m.u)}}
+  return chosen.map(x=>x.m);
+};
 C.LV_CAP=100;// 各处队伍等级上限都是 100（源码 RAID.LEVEL、MAX_LEVEL），上限只会把等级往下调
-C.ugBest=(b,mons,sh,start=1)=>{const pool=C.ugPool(b,mons,sh);if(pool.length<3)return null;const R=C.BOSSRULE.ug;
-  const tried=new Map();const sc=t=>{const k=JSON.stringify(t.map(m=>m.u));if(!tried.has(k))tried.set(k,C.ugDepthFast(b,t,sh,start,120));return tried.get(k)};
-  let team=[];for(const p of pool){if(team.length<3&&C.canAdd(team,p,R))team.push(p)}if(team.length<3)return null;let best=sc(team),imp=true;
-  let gd=0;while(imp&&gd++<12&&!C.late()){imp=false;for(let s=0;s<3;s++)for(const p of pool){if(C.late())break;if(team.some(m=>m.u===p.u))continue;const t=team.slice();t[s]=p;if(!C.teamLegal(t,R))continue;const v=sc(t);if(v>best+1e-9){team=t;best=v;imp=true}}}
+C.ugBest=(b,mons,sh,start=1)=>{const pool=C.ugPool(b,mons,sh,22);if(pool.length<3)return null;const R=C.BOSSRULE.ug;
+  const tried40=new Map(),tried120=new Map();const keyOf=t=>t.map(m=>String(m.u)).sort().join('|');
+  const sc40=t=>{const k=keyOf(t);if(!tried40.has(k))tried40.set(k,{t:t.slice(),v:C.ugDepthFast(b,t,sh,start,40)});return tried40.get(k).v};
+  const sc120=t=>{const k=keyOf(t);if(!tried120.has(k))tried120.set(k,{t:t.slice(),v:C.ugDepthFast(b,t,sh,start,120)});return tried120.get(k).v};
+  let team=[];for(const p of pool){if(team.length<3&&C.canAdd(team,p,R))team.push(p)}if(team.length<3)return null;let best=sc40(team),imp=true;
+  let gd=0;while(imp&&gd++<12&&!C.late()){imp=false;for(let s=0;s<3;s++)for(const p of pool){if(C.late())break;if(team.some(m=>m.u===p.u))continue;const t=team.slice();t[s]=p;if(!C.teamLegal(t,R))continue;const v=sc40(t);if(v>best+1e-9){team=t;best=v;imp=true}}}
+  // 2-swap Mega check: if team has a Mega, check replacing Mega + 1 slot with another Mega + filler
+  const megaIdx=team.findIndex(m=>C.isMegaForm(m.i));
+  if(megaIdx>=0&&!C.late()){
+    const otherMegas=pool.filter(p=>C.isMegaForm(p.i)&&!team.some(m=>m.u===p.u)).slice(0,3);
+    for(const mg of otherMegas){
+      for(let s=0;s<3&&!C.late();s++){
+        if(s===megaIdx)continue;
+        for(const p of pool.slice(0,8)){
+          if(C.late()||p.u===mg.u||team.some((m,idx)=>idx!==megaIdx&&idx!==s&&m.u===p.u))continue;
+          const t=team.slice();t[megaIdx]=mg;t[s]=p;
+          if(!C.teamLegal(t,R))continue;
+          const v=sc40(t);if(v>best+1e-9){team=t;best=v}
+        }
+      }
+    }
+  }
+  // Promote top-8 screening finalists from 40 -> 120 runs (reuses prefix 0..39)
+  const topFast=[...tried40.values()].sort((a,b)=>b.v-a.v).slice(0,8);
+  for(const x of topFast)sc120(x.t);
+  const finalists=[...tried120.values()].sort((a,b)=>b.v-a.v);
+  if(finalists.length)team=finalists[0].t;
   if(C.canEngUg(b,team)&&!C.late()){
+    // Engine-verify top-6 fast finalists + best status/diversity swap via paired CRN
     let ev=C.ugDepth(b,team,sh,start,32,7);
-    for(let s=0;s<3&&!C.late();s++)for(const p of pool.slice(0,10)){if(C.late()||team.some(m=>m.u===p.u))continue;const t=team.slice();t[s]=p;if(!C.teamLegal(t,R))continue;const v=C.ugDepth(b,t,sh,start,32,7);if(v>ev+1e-9){team=t;ev=v}}
+    const engSeen=new Set([keyOf(team)]);
+    for(const x of finalists.slice(1,6)){
+      if(C.late())break;
+      const k=keyOf(x.t);if(engSeen.has(k))continue;engSeen.add(k);
+      const v=C.ugDepth(b,x.t,sh,start,32,7);
+      if(v>ev+1e-9){team=x.t;ev=v}
+    }
+    // Check top-4 fast-ranked 1-swap neighbors of the engine winner not yet verified
+    const polish=[];
+    for(let s=0;s<3;s++)for(const p of pool.slice(0,12)){
+      if(team.some(m=>m.u===p.u))continue;
+      const t=team.slice();t[s]=p;const k=keyOf(t);
+      if(engSeen.has(k)||!C.teamLegal(t,R))continue;
+      polish.push({t,k,v:sc40(t)});
+    }
+    polish.sort((a,b)=>b.v-a.v);
+    for(const x of polish.slice(0,4)){
+      if(C.late())break;
+      if(engSeen.has(x.k))continue;engSeen.add(x.k);
+      const v=C.ugDepth(b,x.t,sh,start,32,7);
+      if(v>ev+1e-9){team=x.t;ev=v}
+    }
   }
   const fin=C.ugDepth(b,team,sh,start,64,11);return {team,floor:fin,pool}};
 // ---- 首领 ----
@@ -2073,13 +2287,13 @@ C.bossSim=(units,n=SIMN)=>{if(C.tick)C.tick();const key=n+'|'+units.map(u=>u.off
 // 暴击 1/24、命中与防连空 eo、多段攻击、斩杀选招 Ds、状态招式与附加状态（含 ELITE.RESIST / ELITE.HURT / FADE / LOCK_CD）、
 // 区域固定天气与夜间限定加成。无 bloc/moves 数据时退回修正后的 bossSim（同样补齐等阶/异色/压缩/光环/口味缩放）。
 const LZT={"144":{"z":144,"n":[9.11,0.343],"e":[6,1.4],"c":[4.98,1.4],"w":"snow"},"145":{"z":145,"n":[6.32,0.35],"e":[5.4,1.05],"c":[4.86,1.1025],"w":"storm"},"146":{"z":146,"n":[11.84,0.268],"e":[6,1.01],"c":[4.8,1.01],"w":"ash"},"150":{"z":150,"n":[5.29,0.324],"e":[6,0.6],"c":[5.1,0.6],"b":"psystrike"},"151":{"z":151,"n":[4.59,0.509],"e":[6,1],"c":[5.1,1]},"243":{"z":243,"n":[10,0.6],"e":[6,1.5],"c":[5.1,1.5],"w":"storm","rm":1},"244":{"z":244,"n":[10,0.6],"e":[6.12,1],"c":[4.896,1],"w":"sun","rm":1},"245":{"z":245,"n":[10,0.6],"e":[4.8,0.97],"c":[4.08,0.97],"w":"rain","rm":1},"249":{"z":249,"n":[4.33,0.494],"e":[3.78,1],"c":[3.024,1],"b":"aeroblast"},"250":{"z":250,"n":[10.89,0.409],"e":[6.12,1.43],"c":[4.896,1.43],"b":"sacred-fire"},"251":{"z":251,"n":[6.76,0.52],"e":[6,1.5],"c":[4.8,1.5]},"377":{"z":377,"n":[5.07,0.784],"e":[[6.78,1.05],[6.66,1.05],[6.6,1.05],[6.6,1.05],[5.64,1.17]],"c":[5.64,0.9594],"b":"rock-slide"},"378":{"z":378,"n":[7.79,0.53],"e":[[7.14,1.1],[7.02,1.1],[7.08,1.1],[7.08,1.1],[7.02,1.1]],"c":[7.02,0.902],"b":"blizzard"},"379":{"z":379,"n":[5.59,0.7],"e":[[8.76,1.19],[8.7,1.19],[8.58,1.19],[8.46,1.2],[7.5,1.29]],"c":[6.675,1.1481],"b":"iron-head"},"380":{"z":380,"n":[10,0.6],"e":[[5.82,1],[5.7,0.98],[5.7,0.98],[5.52,0.99],[5.46,0.98]],"c":[4.368,0.98],"w":"breeze","rm":1},"381":{"z":381,"n":[10,0.6],"e":[[5.82,0.97],[5.76,0.97],[5.7,0.95],[5.58,0.96],[5.58,0.93]],"c":[4.5756,0.93],"w":"breeze","rm":1},"382":{"z":382,"n":[5.7,0.38],"e":[[4.98,0.78],[4.92,0.77],[4.8,0.78],[4.62,0.77],[4.62,0.75]],"c":[3.696,0.75],"b":"origin-pulse","w":"storm"},"383":{"z":383,"n":[6.81,0.4],"e":[3.12,1],"c":[3.12,0.93],"b":"precipice-blades","w":"sun"},"384":{"z":384,"n":[8.44,0.288],"e":[[5.16,0.95],[5.1,0.94],[4.92,0.97],[4.98,0.92],[4.8,0.93]],"c":[3.984,0.93],"b":"dragon-ascent"},"385":{"z":385,"n":[6.86,0.49],"e":[[6.84,1.12],[6.78,1.11],[6.78,1.11],[6.72,1.1],[6.72,1.1]],"c":[5.376,1.067],"b":"doom-desire"},"386":{"z":386,"n":[14.43,0.549],"e":[12,1.03],"c":[11.64,0.8755],"b":"psycho-boost"},"480":{"z":480,"n":[4.54,1.094],"e":[5.94,2],"c":[3.564,2.6],"b":"mystical-power","w":"snow"},"481":{"z":481,"n":[5,2.2],"e":[[6,1.66],[5.94,1.66],[5.88,1.64],[5.82,1.63],[4.5,2.04]],"c":[3.825,2.04],"rm":1},"482":{"z":482,"n":[8.36,0.555],"e":[6.96,1.41],"c":[5.7768,1.41],"b":"mystical-power"},"483":{"z":483,"n":[4.92,0.239],"e":[3.48,0.5],"c":[2.7144,0.5],"b":"roar-of-time"},"484":{"z":484,"n":[4.72,0.218],"e":[3.72,0.55],"c":[2.418,0.66],"b":"spacial-rend","ni":1},"485":{"z":485,"n":[6.93,0.517],"e":[[6.24,1.04],[6.24,1.04],[6.24,1.02],[6.24,1.02],[6.18,1]],"c":[5.9328,0.8],"b":"magma-storm","w":"ash"},"486":{"z":486,"n":[6.81,0.262],"e":[2.16,1.06],"c":[1.9224,0.9434],"b":"giga-impact"},"487":{"z":487,"n":[3.03,0.52],"e":[1.38,1.46],"c":[1.2696,1.314],"b":"shadow-force"},"488":{"z":488,"n":[4.41,0.69],"e":[[5.64,1.35],[5.7,1.35],[5.7,1.35],[5.58,1.35],[4.86,1.5]],"c":[3.888,1.485],"b":"moonblast"},"491":{"z":491,"n":[8.68,0.77],"e":[[6,1.54],[6,1.53],[6,1.51],[6,1.5],[6,1.59]],"c":[4.98,1.59],"b":"dark-pulse"},"492":{"z":492,"n":[6.35,1.483],"e":[[5.94,2.47],[5.88,2.46],[5.88,2.45],[5.82,2.44],[5.82,2.43]],"c":[4.947,2.43],"b":"seed-flare","ni":1},"493":{"z":493,"n":[3.9,0.8],"e":[6,1],"c":[6,1],"b":"judgment","wb":1},"494":{"z":494,"n":[4.5,0.71],"e":[[4.74,0.99],[4.8,0.99],[4.74,0.98],[4.68,0.98],[4.68,0.97]],"c":[3.744,0.97]},"638":{"z":638,"n":[6.72,0.51],"e":[[6,1.7],[6,1.71],[6,1.7],[5.94,1.68],[5.88,1.67]],"c":[4.2336,1.837]},"639":{"z":639,"n":[8.19,0.43],"e":[[6,1],[5.94,0.99],[5.94,0.99],[5.88,0.98],[5.82,0.97]],"c":[6.693,0.679]},"640":{"z":640,"n":[12.81,0.81],"e":[[10.2,1.74],[10.14,1.73],[10.14,1.73],[10.08,1.72],[10.02,1.7]],"c":[8.9178,1.513]},"641":{"z":641,"n":[10,0.6],"e":[6.06,1.06],"c":[5.6358,0.9858],"w":"gale","rm":1},"642":{"z":642,"n":[10,0.6],"e":[[6,1.09],[6,1.07],[6,1.07],[6,1.06],[6,1.05]],"c":[5.1,0.9975],"w":"storm","rm":1},"643":{"z":643,"n":[5.89,0.245],"e":[[3.72,0.62],[3.6,0.6],[3.54,0.59],[3.54,0.59],[3.48,0.58]],"c":[3.132,0.551]},"644":{"z":644,"n":[5.18,0.282],"e":[[4.8,0.7],[4.74,0.69],[4.74,0.69],[4.68,0.68],[4.14,0.76]],"c":[3.6432,0.684],"ni":1},"645":{"z":645,"n":[9.87,0.35],"e":[[6.18,1.27],[6.18,1.28],[6.18,1.23],[6.18,1.2],[6.18,1.17]],"c":[4.6968,1.2285]},"646":{"z":646,"n":[4.95,0.44],"e":[[3.6,0.94],[3.6,0.93],[3.6,0.93],[3.54,0.93],[3.54,0.93]],"c":[3.1152,0.8184],"w":"snow"},"647":{"z":647,"n":[6.78,0.69],"e":[[6.24,1.32],[6.18,1.3],[6.06,1.28],[6.12,1.28],[5.94,1.26]],"c":[4.158,1.386]},"648":{"z":648,"n":[5.15,0.47],"e":[4.86,1.33],"c":[4.131,1.33]},"649":{"z":649,"n":[16.59,0.45],"e":[6.42,2.16],"c":[5.136,2.16]},"716":{"z":716,"n":[6.05,0.63],"e":[6,0.97],"c":[6,0.97],"b":"moonblast"},"717":{"z":717,"n":[5.62,0.439],"e":[6,0.58],"c":[6,0.58],"b":"oblivion-wing","ni":1},"718":{"z":718,"n":[10.01,0.53],"e":[6,1.54],"c":[6,1.54],"b":"thousand-arrows"},"719":{"z":719,"n":[10.07,0.826],"e":[6,1.92],"c":[6,1.92],"b":"diamond-storm"},"720":{"z":720,"n":[19.94,0.542],"e":[11.34,1.61],"c":[11.34,1.61],"b":"hyperspace-hole"},"721":{"z":721,"n":[6.72,0.332],"e":[6,0.95],"c":[6,0.95],"b":"steam-eruption","w":"snow"},"38601":{"z":386,"n":[17.61,0.866],"e":[10.2,2.39],"c":[8.16,2.4856],"b":"psycho-boost"},"38602":{"z":386,"n":[4.96,1.048],"e":[3.54,2.4],"c":[3.54,2.04],"b":"psycho-boost"},"38603":{"z":386,"n":[6.16,1.152],"e":[6.78,1.51],"c":[6.102,1.51],"b":"psycho-boost"},"48701":{"z":48701,"n":[4.06,0.38],"e":[1.86,1.06],"c":[1.488,1.113],"b":"shadow-force"},"49201":{"z":49201,"n":[9.11,0.826],"e":[[6,2.03],[6,2.07],[6,2],[6,2],[6,1.96]],"c":[4.8,2.058],"b":"seed-flare"},"64101":{"z":64101,"n":[7.7,0.59],"e":[[6.12,1.2],[6.12,1.18],[6.12,1.17],[6.12,1.17],[6.12,1.15]],"c":[5.3856,1.0235]},"64201":{"z":64201,"n":[9.22,0.36],"e":[6.12,1],"c":[4.896,1]},"64501":{"z":64501,"n":[10.73,0.269],"e":[[5.94,1.25],[5.94,1.16],[5.94,1.17],[5.94,1.13],[5.94,1.09]],"c":[6.6528,0.7848]},"64601":{"z":64601,"n":[4.39,0.4],"e":[3.6,0.72],"c":[3.204,0.6408],"w":"snow"},"64602":{"z":64602,"n":[6.12,0.218],"e":[[3,0.68],[3,0.66],[3,0.67],[3,0.64],[3,0.64]],"c":[2.7,0.576],"w":"snow"},"64801":{"z":64801,"n":[6.69,0.69],"e":[[6,1.36],[6,1.35],[6,1.35],[6,1.33],[5.28,1.46]],"c":[4.3296,1.46],"ni":1},"64901":{"z":64901,"n":[17.58,0.213],"e":[6,1],"c":[6,1],"ne":1},"64902":{"z":64902,"n":[16.41,0.46],"e":[6,1],"c":[6,1],"ne":1},"64903":{"z":64903,"n":[16.15,0.46],"e":[6,1],"c":[6,1],"ne":1},"64904":{"z":64904,"n":[16.72,0.43],"e":[6,1],"c":[6,1],"ne":1},"70181":{"z":70181,"n":[7.4,0.896],"mc":1,"w":"gale"},"70801":{"z":70801,"n":[7.2,0.6],"mc":1,"w":"rain"},"71301":{"z":71301,"n":[5.07,0.419],"mc":1,"w":"storm"},"71501":{"z":71501,"n":[3,0.925],"e":[[3,0.96],[3,0.95],[3,0.945],[3,0.935],[3,0.925]],"c":[3,0.925],"b":"psystrike","mg":1,"w":"psyche","wd":{"psychic":1.1,"flying":0.75,"fairy":0.75}},"71502":{"z":71502,"n":[3.6,0.87],"e":[[3.6,0.925],[3.6,0.91],[3.6,0.9],[3.6,0.885],[3.6,0.87]],"c":[3.6,0.87],"b":"psystrike","mg":1,"w":"psyche","wd":{"psychic":1.1,"bug":0.75,"ghost":0.75}},"72001":{"z":72001,"n":[20.17,0.168],"e":[6,1.19],"c":[6,1.19],"b":"hyperspace-hole"},"73101":{"z":73101,"n":[7.27,2.15],"mc":1,"w":"storm"},"73191":{"z":73191,"n":[12.19,0.43],"mc":1,"w":"rain"},"73341":{"z":73341,"n":[5.2,0.82],"mc":1,"w":"gale"},"73591":{"z":73591,"n":[10.35,0.575],"mc":1,"w":"storm"},"73621":{"z":73621,"n":[10.21,0.635],"mc":1,"w":"snow"},"73801":{"z":73801,"n":[3.9,0.89],"e":[3.9,0.89],"c":[3.9,0.89],"b":"mist-ball","w":"breeze","mg":1,"wd":{"ice":0.75,"bug":0.75}},"73811":{"z":73811,"n":[4.2,0.875],"e":[4.2,0.875],"c":[4.2,0.875],"b":"luster-purge","w":"breeze","mg":1,"wd":{"ice":0.75,"bug":0.75}},"73821":{"z":73821,"n":[3.9,0.64],"e":[3.9,0.64],"c":[3.9,0.64],"b":"origin-pulse","w":"storm","mg":1,"wd":{"water":1.1,"fire":0.9,"grass":0.75}},"73831":{"z":73831,"n":[3.6,0.55],"e":[3.6,0.55],"c":[3.6,0.55],"b":"precipice-blades","w":"sun","mg":1,"wd":{"fire":1.1,"water":0.5}},"73841":{"z":73841,"n":[3.6,0.615],"e":[3.6,0.615],"c":[3.6,0.615],"b":"dragon-ascent","w":"gale","mg":1,"wd":{"flying":1.1,"ice":0.5,"rock":0.75}},"74481":{"z":74481,"n":[10,0.42],"mc":1,"sh":1},"74601":{"z":74601,"n":[14.68,0.5],"mc":1,"w":"blizzard"},"77191":{"z":77191,"n":[4.5,1.225],"e":[4.5,1.225],"c":[4.5,1.225],"b":"diamond-storm","mg":1,"w":"sand","wd":{"steel":0.5}}};
-const ENG_SZ=[["will-o-wisp",1,75,"fire"],["toxic",2,75,"poison"],["sleep-powder",3,75,"grass"],["spore",3,75,"grass"],["hypnosis",3,60,"psychic"],["sing",3,55,"normal"],["lovely-kiss",3,75,"normal"],["stun-spore",5,75,"grass"],["thunder-wave",5,75,"electric"],["glare",5,75,"normal"],["poison-powder",2,75,"poison"],["poison-gas",2,55,"poison"],["confuse-ray",6,75,"ghost"],["supersonic",6,55,"normal"],["sweet-kiss",6,75,"fairy"],["dark-void",3,60,"dark"]];
+const ENG_SZ=[["will-o-wisp",1,75,"fire"],["toxic",2,75,"poison"],["sleep-powder",3,75,"grass"],["spore",3,75,"grass"],["hypnosis",3,60,"psychic"],["sing",3,55,"normal"],["lovely-kiss",3,75,"normal"],["stun-spore",5,75,"grass"],["thunder-wave",5,75,"electric"],["glare",5,75,"normal"],["poison-powder",2,75,"poison"],["poison-gas",2,75,"poison"],["confuse-ray",6,75,"ghost"],["supersonic",6,55,"normal"],["sweet-kiss",6,75,"fairy"],["dark-void",3,60,"dark"]];
 const ENG_SD={"ember":[1,10],"fire-punch":[1,10],"flamethrower":[1,10],"fire-blast":[1,10],"flame-wheel":[1,10],"sacred-fire":[1,50],"fire-fang":[1,10],"lava-plume":[1,30],"heat-wave":[1,10],"flare-blitz":[1,10],"blaze-kick":[1,10],"inferno":[1,75],"thunder-fang":[5,10],"discharge":[5,30],"nuzzle":[5,75],"bounce":[5,30],"dragon-breath":[5,30],"scald":[1,30],"steam-eruption":[1,30],"searing-shot":[1,30],"scorching-sands":[1,30],"ice-burn":[1,30],"blue-flare":[1,20],"sandsear-storm":[1,20],"freeze-shock":[5,30],"bolt-strike":[5,20],"force-palm":[5,30],"wildbolt-storm":[5,20],"relic-song":[3,10],"chatter":[6,30],"rock-climb":[6,20],"signal-beam":[6,10],"axe-kick":[6,30],"poison-jab":[2,30],"poison-fang":[2,30],"cross-poison":[2,10],"gunk-shot":[2,30],"sludge-wave":[2,10],"poison-tail":[2,10],"ice-fang":[4,10],"freeze-dry":[4,10],"dynamic-punch":[6,75],"hurricane":[6,30],"water-pulse":[6,20],"thunder-shock":[5,10],"thunder-punch":[5,10],"thunderbolt":[5,10],"thunder":[5,30],"spark":[5,30],"zap-cannon":[5,75],"body-slam":[5,30],"lick":[5,30],"poison-sting":[2,30],"sludge":[2,30],"sludge-bomb":[2,30],"smog":[2,30],"twineedle":[2,20],"ice-beam":[4,10],"ice-punch":[4,10],"blizzard":[4,10],"powder-snow":[4,10],"confusion":[6,10],"psybeam":[6,10],"dizzy-punch":[6,20],"tri-attack":[7,20]};
-const ENG_SM={"1":[30,10,34,2],"2":[30,10,35,2],"3":[30,10,35,2],"12":[5,13,18,10,22,7,27,2],"23":[14,9,38,1],"24":[15,9,43,1],"25":[5,8,14,14],"26":[10,8,23,14],"29":[43,1],"30":[50,1],"31":[79,1],"32":[40,1],"33":[50,1],"34":[69,1],"35":[10,5,15,14],"36":[9,5,14,14],"37":[29,12,38,0],"38":[29,12,37,0],"39":[6,5,15,14],"40":[5,5,23,14],"41":[5,13,28,1,53,12],"42":[6,13,28,1,55,12],"43":[16,10,30,7,34,2,44,1],"44":[17,10,31,7,35,2,44,1],"45":[17,10,30,7,39,2,48,1],"46":[5,2,9,10,14,7,45,3],"47":[6,2,10,10,14,7,46,3],"48":[11,13,19,10,47,7,60,2],"49":[10,13,19,10,42,7,55,2],"60":[5,4],"61":[6,4],"62":[6,4],"69":[15,2,42,10,46,7],"70":[15,2,42,10,46,7],"71":[15,2,42,10,47,7],"72":[24,13],"73":[23,13],"81":[11,13,15,8],"82":[10,13,15,8],"88":[5,11,33,1],"89":[6,11,34,1],"90":[33,13],"91":[24,13],"92":[10,12,15,4,19,11,28,0,41,1],"93":[9,12,14,4,19,11,32,0,45,1],"94":[10,12,14,4,19,11,32,0,46,1],"96":[5,4,19,11],"97":[5,4,19,11],"102":[9,4,34,7,38,10,47,2],"103":[9,4,35,7,39,10,43,2],"108":[14,13],"109":[6,11,38,1],"110":[6,11,42,1],"113":[14,14,28,5],"114":[11,7,29,10,46,2],"118":[6,13],"119":[6,13],"120":[15,12],"121":[14,12],"124":[33,5,55,14,60,6],"125":[35,8],"126":[30,12],"131":[5,5,33,12],"135":[33,8],"137":[28,8],"142":[24,13],"145":[5,8],"147":[11,8],"148":[10,8],"149":[10,8],"150":[9,12],"152":[11,10],"153":[11,10],"154":[10,10],"163":[59,4],"164":[50,4],"165":[6,13],"166":[6,13],"169":[5,13,28,1,59,12],"170":[6,13,14,8,24,12],"171":[6,13,15,8,24,12],"172":[8,14,28,8],"173":[5,5,9,14],"174":[6,5,10,14],"175":[6,14],"176":[6,14],"177":[20,12],"178":[20,12],"179":[6,8,38,12],"180":[11,8,37,12],"181":[11,8,42,12],"182":[17,10,30,7,35,2,43,1],"186":[5,4],"187":[15,10,19,7,23,2],"188":[19,10,24,7,28,2],"189":[19,10,24,7,29,2],"193":[31,13,59,4],"194":[47,1],"195":[46,1],"197":[24,12],"200":[15,12],"206":[19,9],"211":[55,1],"213":[101,1],"226":[24,13,28,12],"233":[28,8],"234":[12,4,25,12],"238":[32,5,46,14],"239":[35,8],"240":[35,12],"242":[15,14,29,5],"258":[27,13],"259":[37,13],"260":[42,13],"267":[33,7],"269":[24,10,42,1],"278":[10,13],"279":[10,13],"280":[11,4],"281":[11,4],"282":[10,4],"284":[55,7,73,13],"285":[11,7,29,10,42,1,51,3],"286":[10,7,41,10,59,1,69,3],"292":[25,12],"293":[39,13],"294":[39,13],"295":[42,13],"299":[15,8],"300":[8,5],"301":[8,5],"302":[10,12],"309":[5,8],"310":[5,8],"311":[9,8],"312":[10,8],"313":[8,12],"315":[5,7,40,1],"316":[8,11,25,1],"317":[10,11,25,1],"325":[22,12],"326":[22,12],"327":[23,4],"329":[36,13],"330":[35,13],"333":[37,5],"334":[37,5],"336":[25,9],"337":[24,4],"338":[15,4],"345":[14,12],"346":[15,12],"353":[16,0],"354":[16,0],"355":[13,12,26,0],"356":[13,12,26,0],"370":[46,14],"402":[24,5],"403":[34,8],"404":[42,8],"405":[48,8],"406":[6,7],"407":[6,7,40,1],"414":[37,10],"416":[19,12,64,1],"417":[30,14,43,8],"429":[14,12],"431":[13,4],"432":[13,4],"434":[5,11,41,1],"435":[6,11,42,1],"436":[11,12,24,4],"437":[10,12,28,4],"440":[8,14],"441":[13,5],"442":[10,12,58,4],"451":[39,1],"452":[43,1],"453":[69,1],"454":[74,1],"458":[10,13,19,12],"462":[9,13,14,8],"463":[14,13],"465":[10,7,32,10,59,2],"466":[35,8],"467":[26,12],"468":[6,14],"469":[32,13,54,4],"474":[28,8],"475":[11,4],"476":[20,8],"477":[12,12,26,0],"478":[52,12,62,0],"479":[10,12,33,8],"486":[23,12],"489":[29,13],"490":[29,13],"491":[28,4,69,15],"492":[82,14],"504":[25,4],"505":[25,4,29,12],"517":[10,4],"518":[10,4],"522":[16,8],"523":[15,8],"535":[15,13],"536":[15,13],"537":[14,13],"543":[47,1],"544":[48,1],"545":[52,1],"546":[10,7,28,10],"547":[9,7,32,10],"548":[6,7,20,2],"549":[11,7,18,2],"561":[10,4],"562":[16,0],"563":[17,0],"568":[6,11,38,1],"569":[5,11,47,1],"572":[12,5],"573":[12,5],"574":[30,4],"575":[31,4],"576":[30,4],"590":[9,7,45,1,55,3],"591":[10,7,46,1,55,3],"595":[19,8],"596":[19,8],"602":[14,8],"603":[15,8],"604":[14,8],"607":[15,12,32,0],"608":[14,12,32,0],"609":[14,12,37,0],"615":[11,12],"617":[52,1],"648":[14,5],"653":[48,0],"654":[53,0],"655":[62,0],"664":[6,7],"665":[6,7],"666":[6,7,33,13],"682":[6,14],"683":[5,14],"686":[11,4],"687":[11,4],"690":[37,1],"691":[56,1],"694":[51,8],"695":[51,8],"698":[30,8],"699":[30,8],"702":[38,8],"708":[14,12,32,0],"709":[14,12,32,0],"710":[11,12],"711":[10,12],"714":[19,13],"715":[19,13],"718":[56,9],"17201":[8,14,29,8],"47901":[10,12,33,8],"47902":[10,12,33,8],"47903":[10,12,33,8],"47904":[11,12,33,8],"47905":[10,12,33,8],"49201":[82,14],"64801":[14,5],"66601":[6,7,33,13],"66602":[6,7,34,13],"66603":[6,7,33,13],"66604":[6,7,33,13],"66605":[6,7,33,13],"66606":[6,7,33,13],"66607":[6,7,34,13],"66608":[6,7,33,13],"66609":[6,7,33,13],"66610":[6,7,32,13],"66611":[6,7,33,13],"66612":[6,7,34,13],"66613":[6,7,33,13],"66614":[6,7,33,13],"66615":[6,7,33,13],"66616":[6,7,34,13],"66617":[6,7,34,13],"66618":[6,7,33,13],"66619":[6,7,33,13],"70031":[30,10,35,2],"70941":[9,12,14,4,19,11,32,0,45,1],"71001":[10,12],"71002":[9,12],"71003":[10,12],"71101":[9,12],"71102":[10,12],"71103":[10,12],"71421":[24,13],"71501":[11,12],"71502":[10,12],"71811":[10,8,42,12],"72601":[41,13],"72821":[11,4],"73021":[10,12],"73101":[5,8],"73341":[37,5],"73541":[16,0],"74751":[11,4],"90025":[4,8],"90125":[9,8],"90225":[4,8]};
+const ENG_SM={"1":[30,10,34,2],"2":[30,10,35,2],"3":[30,10,35,2],"12":[5,13,18,10,22,7,27,2],"23":[14,9,38,1],"24":[15,9,43,1],"25":[5,8,14,14],"26":[10,8,23,14],"29":[43,1],"30":[50,1],"31":[79,1],"32":[40,1],"33":[50,1],"34":[69,1],"35":[10,5,15,14],"36":[9,5,14,14],"37":[29,12,38,0],"38":[29,12,37,0],"39":[6,5,15,14],"40":[5,5,23,14],"41":[5,13,28,1,53,12],"42":[6,13,28,1,55,12],"43":[16,10,30,7,34,2,44,1],"44":[17,10,31,7,35,2,44,1],"45":[17,10,30,7,39,2,48,1],"46":[5,2,9,10,14,7,45,3],"47":[6,2,10,10,14,7,46,3],"48":[11,13,19,10,47,7,60,2],"49":[10,13,19,10,42,7,55,2],"60":[5,4],"61":[6,4],"62":[6,4],"69":[15,2,42,10,46,7],"70":[15,2,42,10,46,7],"71":[15,2,42,10,47,7],"72":[24,13],"73":[23,13],"81":[11,13,15,8],"82":[10,13,15,8],"88":[5,11,33,1],"89":[6,11,34,1],"90":[33,13],"91":[24,13],"92":[10,12,15,4,19,11,28,0,41,1],"93":[9,12,14,4,19,11,32,0,45,1],"94":[10,12,14,4,19,11,32,0,46,1],"96":[5,4,19,11],"97":[5,4,19,11],"102":[9,4,34,7,38,10,47,2],"103":[9,4,35,7,39,10,43,2],"108":[14,13],"109":[6,11,38,1],"110":[6,11,42,1],"113":[14,14,28,5],"114":[11,7,29,10,46,2],"118":[6,13],"119":[6,13],"120":[15,12],"121":[14,12],"124":[33,5,55,14,60,6],"125":[35,8],"126":[30,12],"131":[5,5,33,12],"135":[33,8],"137":[28,8],"142":[24,13],"145":[5,8],"147":[11,8],"148":[10,8],"149":[10,8],"150":[9,12],"152":[11,10],"153":[11,10],"154":[10,10],"163":[59,4],"164":[50,4],"165":[6,13],"166":[6,13],"169":[5,13,28,1,59,12],"170":[6,13,14,8,24,12],"171":[6,13,15,8,24,12],"172":[8,14,28,8],"173":[5,5,9,14],"174":[6,5,10,14],"175":[6,14],"176":[6,14],"177":[20,12],"178":[20,12],"179":[6,8,38,12],"180":[11,8,37,12],"181":[11,8,42,12],"182":[17,10,30,7,35,2,43,1],"186":[5,4],"187":[15,10,19,7,23,2],"188":[19,10,24,7,28,2],"189":[19,10,24,7,29,2],"193":[31,13,59,4],"194":[47,1],"195":[46,1],"197":[24,12],"200":[15,12],"206":[19,9],"211":[55,1],"213":[101,1],"226":[24,13,28,12],"233":[28,8],"234":[12,4,25,12],"238":[32,5,46,14],"239":[35,8],"240":[35,12],"242":[15,14,29,5],"258":[27,13],"259":[37,13],"260":[42,13],"267":[33,7],"269":[24,10,42,1],"278":[10,13],"279":[10,13],"280":[11,4],"281":[11,4],"282":[10,4],"284":[55,7,73,13],"285":[11,7,29,10,42,1,51,3],"286":[10,7,41,10,59,1,69,3],"292":[25,12],"293":[39,13],"294":[39,13],"295":[42,13],"299":[15,8],"300":[8,5],"301":[8,5],"302":[10,12],"309":[5,8],"310":[5,8],"311":[9,8],"312":[10,8],"313":[8,12],"315":[5,7,40,1],"316":[8,11,25,1],"317":[10,11,25,1],"325":[22,12],"326":[22,12],"327":[23,4],"329":[36,13],"330":[35,13],"333":[37,5],"334":[37,5],"336":[25,9],"337":[24,4],"338":[15,4],"345":[14,12],"346":[15,12],"353":[16,0],"354":[16,0],"355":[13,12,26,0],"356":[13,12,26,0],"370":[46,14],"402":[24,5],"403":[34,8],"404":[42,8],"405":[48,8],"406":[6,7],"407":[6,7,40,1],"414":[37,10],"416":[19,12,64,1],"417":[30,14,43,8],"429":[14,12],"431":[13,4],"432":[13,4],"434":[5,11,41,1],"435":[6,11,42,1],"436":[11,12,24,4],"437":[10,12,28,4],"440":[8,14],"441":[13,5],"442":[10,12,58,4],"451":[39,1],"452":[43,1],"453":[69,1],"454":[74,1],"458":[10,13,19,12],"462":[9,13,14,8],"463":[14,13],"465":[10,7,32,10,59,2],"466":[35,8],"467":[26,12],"468":[6,14],"469":[32,13,54,4],"474":[28,8],"475":[11,4],"476":[20,8],"477":[12,12,26,0],"478":[52,12,62,0],"479":[10,12,33,8],"486":[23,12],"489":[29,13],"490":[29,13],"491":[28,15],"492":[82,14],"504":[25,4],"505":[25,4,29,12],"517":[10,4],"518":[10,4],"522":[16,8],"523":[15,8],"535":[15,13],"536":[15,13],"537":[14,13],"543":[47,1],"544":[48,1],"545":[52,1],"546":[10,7,28,10],"547":[9,7,32,10],"548":[6,7,20,2],"549":[11,7,18,2],"561":[10,4],"562":[16,0],"563":[17,0],"568":[6,11,38,1],"569":[5,11,47,1],"572":[12,5],"573":[12,5],"574":[30,4],"575":[31,4],"576":[30,4],"590":[9,7,45,1,55,3],"591":[10,7,46,1,55,3],"595":[19,8],"596":[19,8],"602":[14,8],"603":[15,8],"604":[14,8],"607":[15,12,32,0],"608":[14,12,32,0],"609":[14,12,37,0],"615":[11,12],"617":[52,1],"648":[14,5],"653":[48,0],"654":[53,0],"655":[62,0],"664":[6,7],"665":[6,7],"666":[6,7,33,13],"682":[6,14],"683":[5,14],"686":[11,4],"687":[11,4],"690":[37,1],"691":[56,1],"694":[51,8],"695":[51,8],"698":[30,8],"699":[30,8],"702":[38,8],"708":[14,12,32,0],"709":[14,12,32,0],"710":[11,12],"711":[10,12],"714":[19,13],"715":[19,13],"718":[56,9],"17201":[8,14,29,8],"47901":[10,12,33,8],"47902":[10,12,33,8],"47903":[10,12,33,8],"47904":[11,12,33,8],"47905":[10,12,33,8],"49201":[82,14],"64801":[14,5],"66601":[6,7,33,13],"66602":[6,7,34,13],"66603":[6,7,33,13],"66604":[6,7,33,13],"66605":[6,7,33,13],"66606":[6,7,33,13],"66607":[6,7,34,13],"66608":[6,7,33,13],"66609":[6,7,33,13],"66610":[6,7,32,13],"66611":[6,7,33,13],"66612":[6,7,34,13],"66613":[6,7,33,13],"66614":[6,7,33,13],"66615":[6,7,33,13],"66616":[6,7,34,13],"66617":[6,7,34,13],"66618":[6,7,33,13],"66619":[6,7,33,13],"70031":[30,10,35,2],"70941":[9,12,14,4,19,11,32,0,45,1],"71001":[10,12],"71002":[9,12],"71003":[10,12],"71101":[9,12],"71102":[10,12],"71103":[10,12],"71421":[24,13],"71501":[11,12],"71502":[10,12],"71811":[10,8,42,12],"72601":[41,13],"72821":[11,4],"73021":[10,12],"73101":[5,8],"73341":[37,5],"73541":[16,0],"74751":[11,4],"90025":[4,8],"90125":[9,8],"90225":[4,8]};
 const ENG_MH={"double-kick":2,"bonemerang":2,"twineedle":2,"double-hit":2,"dual-chop":2,"gear-grind":2,"twin-beam":2,"double-iron-bash":2,"dragon-darts":2,"dual-wingbeat":2,"surging-strikes":3,"triple-dive":3,"triple-kick":[10,20,30],"triple-axel":[20,40,60],"fury-attack":"2-5","fury-swipes":"2-5","pin-missile":"2-5","bullet-seed":"2-5","icicle-spear":"2-5","rock-blast":"2-5","arm-thrust":"2-5","bone-rush":"2-5","double-slap":"2-5","comet-punch":"2-5","spike-cannon":"2-5","barrage":"2-5","tail-slap":"2-5","water-shuriken":"2-5","scale-shot":"2-5"};
 const ENG_RADJ={"1":0.88,"19":0.9,"23":0.83,"24":0.86,"29":0.79,"30":0.84,"31":0.77,"32":0.79,"33":0.79,"34":0.79,"39":0.88,"40":0.89,"43":0.73,"44":0.82,"45":0.89,"56":0.83,"57":0.9,"66":0.74,"67":0.73,"68":0.88,"73":0.84,"80":0.89,"83":0.87,"84":0.87,"86":0.81,"88":0.66,"89":0.85,"96":0.74,"97":0.77,"103":0.86,"107":0.84,"108":0.78,"115":0.76,"118":0.92,"122":0.88,"128":0.83,"130":0.94,"133":0.83,"143":0.84,"147":0.88,"161":0.71,"162":0.87,"185":0.68,"199":0.89,"206":0.8,"209":0.83,"210":0.85,"211":0.86,"216":0.84,"217":0.71,"218":0.83,"220":0.86,"221":0.84,"224":0.85,"230":0.74,"236":0.88,"241":0.78,"261":0.76,"262":0.89,"287":0.76,"288":0.9,"289":0.76,"294":0.92,"295":0.89,"296":0.79,"297":0.87,"300":0.84,"302":0.81,"327":0.92,"328":0.74,"335":0.89,"338":0.83,"348":0.92,"355":0.84,"356":0.79,"363":0.89,"371":0.91,"372":0.95,"374":0.91,"375":0.93,"393":0.82,"394":0.86,"395":0.88,"398":0.84,"399":0.84,"438":0.86,"442":0.93,"452":0.88,"463":0.88,"473":0.89,"477":0.83,"499":0.9,"506":0.88,"507":0.94,"517":0.86,"518":0.91,"554":0.79,"559":0.81,"562":0.78,"563":0.86,"590":0.93,"607":0.73,"608":0.84,"609":0.89,"610":0.89,"618":0.92,"621":0.69,"622":0.79,"626":0.78,"628":0.85,"674":0.95,"690":0.65,"691":0.93,"692":0.92,"696":0.78,"697":0.84,"708":0.81,"709":0.81};
 const ENG_RPL={"water":"rain","electric":"storm","fire":"sun","grass":"sun","ice":"snow","ground":"sand","rock":"sand","steel":"sand"};
-const ENG_WX={rain:{water:1.1,fire:0.9},storm:{water:1.1,electric:1.1,fire:0.9},sun:{fire:1.1,water:0.9},fog:{ghost:1.1},blizzard:{ice:1.1,fire:0.9},gale:{flying:1.1}};
+const ENG_WX={rain:{water:1.1,fire:0.9},storm:{water:1.1,electric:1.1,fire:0.9},sun:{fire:1.1,water:0.9},fog:{ghost:1.1},blizzard:{ice:1.1,fire:0.9},gale:{flying:1.1},psyche:{psychic:1.1}};
 const ENG_EL_HURT=[60,44,48,52,56,60],ENG_EL_RES=[1,0.92,0.84,0.76,0.68,0.6];
 const ENG_FADE_SL=[2,1],ENG_FADE_PA=[3,2,1],ENG_MH_ODDS=[0.35,0.35,0.15,0.15];
 const ENG_ST_IMM=[null,['fire'],['poison','steel'],[],['ice'],['electric'],[]];
@@ -2398,13 +2612,14 @@ function bossModeCfg(bid,bi,team,opt,sh){
   const isWild=isChapterMega||isRoamWild;
   const isZone=!!(z&&!isWild);
   const daily=!z&&bid!==493&&bid<=721&&(!D.boss?.kind?.[bid]||D.boss.kind[bid]==='raid'||asDaily);
-  const dailyAura=daily&&!opt?.dailyPair?C.auraOf(team,true):1;
+  const unitAura=opt?.unitAura562;
+  const dailyAura=unitAura!=null?unitAura:(daily&&!opt?.dailyPair?C.auraOf(team,true):1);
   const usesAura=daily||isChapterMega||(isZone&&!isElite);
   const night=opt?.night??bossNight(bid,bi,sh);
   const chroma=isElite&&!!(zm&&zm.chroma);
   const bSp=D.bloc.sp[bid],bTy=bSp[1];
   const extWx=sh?.weather?.[bid]||null;
-  const weather=z?(isChapterMega||(z.rm&&isElite)?(z.w||null):(z.w||extWx)):(ENG_RPL[bTy[0]]||null);
+  const weather=z?(isChapterMega||(z.rm&&isElite)?(z.w||null):(z.w||extWx)):(bTy.map(t=>ENG_RPL[t]).find(Boolean)||null);
   const ck=ZMODE_SIG+'|'+bid+'|'+(asDaily?1:0)+'|'+tier+'|'+(chroma?1:0)+'|'+(isWild?1:0)+'|'+(night?1:0)+'|'+(weather||'');
   if(!usesAura){
     const hit=bossCfgCache.get(ck);if(hit)return hit;
@@ -2412,9 +2627,9 @@ function bossModeCfg(bid,bi,team,opt,sh){
   let hpP,pwr,aura=1,bRank=0,bShiny=false,raidTypes=null;
   if(isZone){
     if(isElite){const k=lztElitePair(z,tier,chroma);hpP=k[0];pwr=k[1];bRank=chroma?5:tier;bShiny=chroma}
-    else{aura=C.auraOf(team);hpP=z.n[0]*aura;pwr=z.n[1]*aura*aura}}
+    else{aura=unitAura??C.auraOf(team);hpP=z.n[0]*aura;pwr=z.n[1]*aura*aura}}
   else if(isRoamWild){hpP=4;pwr=0.6}
-  else if(isChapterMega){aura=C.auraOf(team);hpP=z.n[0]*aura;pwr=z.n[1]*aura*aura;bShiny=!!z.sh}
+  else if(isChapterMega){aura=unitAura??C.auraOf(team);hpP=z.n[0]*aura;pwr=z.n[1]*aura*aura;bShiny=!!z.sh}
   else{const bst=bSp[0][0]+bSp[0][1]+bSp[0][2]+bSp[0][3]+bSp[0][4]+bSp[0][5];const no=500/bst,bo=ENG_RADJ[bid]??1;
     aura=dailyAura;hpP=3.3*Math.pow(no,1.8)*bo*dailyAura;pwr=0.7*no*bo;bShiny=true;if(weather)raidTypes=bTy}
   const normPwr=isWild?pwr*0.85:pwr;
@@ -2524,23 +2739,45 @@ function engUnitOf(m,bid,bi,sh,o){
   const mode=zoneMode().get(bi);
   const uk=(ov.dailyPair?'daily|':'')+(mode?.tier||0)+'|'+(+!!mode?.chroma)+'|'+(sh.weather?.[bid]||'')+'|'+(bossNight(bid,bi,sh)?1:0)+'|'+bid+'|'+m.i+'|'+lv+'|'+rk0+'|'+shB+'|'+(m.s?1:0)+'|'+tSig+'|'+(ov.taste||'')+'|'+(m.b&&m.b.length?m.b.join(','):'');
   const hit=engUnitCache.get(uk);if(hit)return hit;
-  // Evaluate individual unit against boss (in normal mode use individual aura; in elite aura=1)
-  const cfg=bossModeCfg(bid,bi,[m],ov.dailyPair?ov:null,sh);
+  // Evaluate individual unit using marginal 6-slot aura (1 + (w-1)/6) so a
+  // single non-shiny R5 mon is not penalized 4x as if 6 clones were fielded.
+  const unitAura562=ov.dailyPair?1:(1+(entryWeight458(m)-1)/6);
+  const cfg=bossModeCfg(bid,bi,[m],ov.dailyPair?ov:{...ov,unitAura562},sh);
   const al=compileLite(m,sh,cfg);
   const am=al.aBest[0];
   const dAlly=expectedHit458(am);
-  // Modest credit for DoT/status capability (weighted by eliteResist & hurtDiv)
+  // Credit full status utility (Sleep, Freeze, Paralysis, Confusion, Burn, Poison)
   const bSpA=cfg.bStats.spa>=cfg.bStats.atk;
-  let dotBonus=0,debuffDef=1;
-  const hasPois=(al.aSm&&al.aSm.some(s=>s.code===2))||(am.stCode===2);
-  const hasBurn=(al.aSm&&al.aSm.some(s=>s.code===1))||(am.stCode===1);
-  if(hasPois&&!cfg.bTy.includes('poison')&&!cfg.bTy.includes('steel')){dotBonus+=0.25*cfg.elRes*(4/cfg.hurtDiv)/12;if(bSpA)debuffDef*=1.12}
-  else if(hasBurn&&!cfg.bTy.includes('fire')){dotBonus+=0.25*cfg.elRes*(4/cfg.hurtDiv)/12;if(!bSpA)debuffDef*=1.12}
+  const bImm=statusMask455(cfg.bTy);
+  let dotBonus=0,debuffDef=1,statusScore=0;
+  const stBest=new Float64Array(7);
+  if(al.aSm){
+    for(const s of al.aSm){
+      if(s.code!==6&&(bImm&(1<<s.code)))continue;
+      const p=(s.ch/100)*cfg.elRes*0.3;
+      if(p>stBest[s.code])stBest[s.code]=p;
+    }
+  }
+  if(am.stCode&&am.eff>0){
+    const codes=am.stCode===7?[1,5,4]:[am.stCode];
+    const scale=am.stCode===7?1/3:1;
+    for(const c of codes){
+      if(c!==6&&(bImm&(1<<c)))continue;
+      const p=(am.stCh/100)*(am.acc/100)*cfg.elRes*scale;
+      if(p>stBest[c])stBest[c]=p;
+    }
+  }
+  if(stBest[2]>0){const v=stBest[2]*(4/cfg.hurtDiv)/3;dotBonus+=v;statusScore+=v*2;if(bSpA)debuffDef*=1.12}
+  else if(stBest[1]>0){const v=stBest[1]*(4/cfg.hurtDiv)/3;dotBonus+=v;statusScore+=v*2;if(!bSpA)debuffDef*=1.12}
+  if(stBest[3]>0){statusScore+=stBest[3]*0.18;debuffDef*=1+stBest[3]*0.35}
+  if(stBest[4]>0){statusScore+=stBest[4]*0.16;debuffDef*=1+stBest[4]*0.30}
+  if(stBest[5]>0){statusScore+=stBest[5]*0.10;debuffDef*=1+stBest[5]*0.20}
+  if(stBest[6]>0){statusScore+=stBest[6]*0.08;debuffDef*=1+stBest[6]*0.15}
   const dNorm=expectedHit458(al.bBest[0]),dCnt=expectedHit458(al.bCnt[0]),dBst=expectedHit458(al.bBst[0]);
   const dBoss=(dNorm/6+0.3*dCnt+0.75*dBst)*cfg.pwr;
   const off=dAlly/cfg.bMaxHp+dotBonus;
   const def=(al.maxHp/Math.max(1,dBoss))*debuffDef;
-  const u={off,def,hit:am.eff===0?0:dAlly/cfg.bMaxHp};if(engUnitCache.size>=32768)engUnitCache.clear();engUnitCache.set(uk,u);return u}
+  const u={off,def,hit:am.eff===0?0:dAlly/cfg.bMaxHp,status:statusScore,eff:am.eff};if(engUnitCache.size>=32768)engUnitCache.clear();engUnitCache.set(uk,u);return u}
 function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false){
   if(C.tick)C.tick();
   const bi=C.bossIdx(bid);if(!team||!team.length)return {win:0,dealt:0};
@@ -2548,11 +2785,40 @@ function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false)
   const cfg=bossModeCfg(bid,bi,team,opt,shx);
   const normPwr=cfg.normPwr??cfg.pwr;
   const N=Math.max(1,Math.min(n||SIMN,ENG_MAX_N));
-  const tKey=team.map(m=>{const o=m._o||EMPTY_O;return m.i+','+(o.level??m.l)+','+(o.rank??m.r)+','+(m.s?1:0)+','+battleBonus472(m,shx)+','+tasteSig(m.taste)+','+(o.taste||'')+','+(m.b&&m.b.length?m.b.join('/'):'')}).join(';');
+  const K=team.length;
+  const rawParts=team.map(m=>{const o=m._o||EMPTY_O;return m.i+','+(o.level??m.l)+','+(o.rank??m.r)+','+(m.s?1:0)+','+battleBonus472(m,shx)+','+tasteSig(m.taste)+','+(o.taste||'')+','+(m.b&&m.b.length?m.b.join('/'):'')});
+  // Non-daily 6v1 boss battles are completely slot-order invariant. Canonicalize
+  // ally ordering so permutations hit cache and yield identical outcomes.
+  const isDailyOrder=!!(opt?.daily472||opt?.dailyPair||(!cfg.z&&bid!==493&&bid<=721&&(!D.boss?.kind?.[bid]||D.boss.kind[bid]==='raid')));
+  let simTeam=team,perm=null;
+  if(!isDailyOrder&&K>1){
+    const order=Array.from({length:K},(_,i)=>i);
+    order.sort((a,b)=>rawParts[a]<rawParts[b]?-1:rawParts[a]>rawParts[b]?1:a-b);
+    if(order.some((v,i)=>v!==i)){
+      perm=order;
+      simTeam=order.map(i=>team[i]);
+    }
+  }
+  const tKey=(perm?perm.map(i=>rawParts[i]):rawParts).join(';');
+  const remapResult=res=>{
+    if(!perm)return {...res};
+    const out={...res};
+    if(res.damage){
+      const d=new Array(K);
+      for(let i=0;i<K;i++)d[perm[i]]=res.damage[i];
+      out.damage=d;
+    }
+    if(res.trial?.moves){
+      const mv=new Array(K);
+      for(let i=0;i<K;i++)mv[perm[i]]=res.trial.moves[i];
+      out.trial={...res.trial,moves:mv};
+    }
+    return out;
+  };
   const seed=opt?.trialSeed??20261210;
   const context=seed+'|'+bid+'|'+cfg.bMaxHp+'|'+cfg.pwr.toFixed(5)+'|'+normPwr.toFixed(5)+'|'+(cfg.isZone?1:0)+'|'+(cfg.bShiny?1:0)+'|'+(cfg.raidTypes?1:0)+'|'+(cfg.weather||'')+'|'+(cfg.tier||0)+'|'+(cfg.chroma?1:0)+'|'+(cfg.night?1:0)+'|';
   const mk=context+N+'|'+tKey;
-  const cached=engWinMemo.get(mk);if(cached){engWinMemo.delete(mk);engWinMemo.set(mk,cached);return {...cached}}
+  const cached=engWinMemo.get(mk);if(cached){engWinMemo.delete(mk);engWinMemo.set(mk,cached);return remapResult(cached)}
   // A pruning decision only applies to the identical comparison. Never use
   // it as a completed win rate or across different pruning thresholds.
   const cutKey=floorWin!=null?mk+'|'+floorWin+'|'+zc:null;
@@ -2562,11 +2828,11 @@ function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false)
     cutMemo.add(cutKey);
     return {win:-1,dealt:0,cut:true};
   }
-  const K=team.length,allies=new Array(K),rageStep=6/K;
+  const allies=new Array(K),rageStep=6/K;
   // Both denominators are fixed at entry, even after an ally faints.
   let partyHp=0;
   for(let i=0;i<K;i++){
-    const ally=allies[i]=compileAlly(team[i],shx,cfg);
+    const ally=allies[i]=compileAlly(simTeam[i],shx,cfg);
     partyHp+=ally.maxHp;
   }
   const burstPool=buildBossBurstPool(cfg,allies);
@@ -2627,6 +2893,8 @@ function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false)
   }
   for(let run=ran;run<N;run++){
     if(C.tick&&(run&63)===63)C.tick();
+    // Per-trial CRN: pair trial k across candidate teams while keeping 96->2000 prefix reuse bit-identical.
+    cursor=(((seed|0)^Math.imul(run+1,0x9e3779b1))>>>0)||1;
     let bHp=bMaxHp,bSt=0,bSlp=0,bLost=0,bBit=0,bCap=0,bCnf=0,bLockCd=0,bRage=0,bPity=0,bSR=0;
     let aliveN=K,listed=K;for(let i=0;i<K;i++){aliveIdx[i]=i;aHp[i]=allies[i].maxHp;aSt[i]=0;aSlp[i]=0;aBit[i]=0;aCnf[i]=0;aPity[i]=0;aSR[i]=0}
     let turn=0,calm=0,won=0,steps=0;
@@ -2761,7 +3029,7 @@ function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false)
   if(damage)result.damage=Array.from(damage,(d,i)=>d+(prefix?.damage?.[i]||0));
   if(checks&&N<ENG_MAX_N)screening.set(result,{ran,wins,dealtSum,totalTurns,winSteps,cursor,checks,damage:result.damage});
   engWinMemo.set(mk,result);if(engWinMemo.size>BOSS_MEMO_MAX)engWinMemo.delete(engWinMemo.keys().next().value);
-  return {...result}}
+  return remapResult(result)}
 
 // Fallback (Tier B, when D.bloc/D.moves are not loaded): still fixes boss rank/shiny, player fightRank, taste, aura, and boss.json def calibration!
 const unitOf=(m,bi,sh,o)=>{const r=D.boss&&D.boss.cand&&D.boss.cand[m.i];if(!r||bi<0||!r[bi])return null;
@@ -2841,18 +3109,18 @@ C.friends472=(bid,own,offers,sh,rule,base)=>{
   if(!offers?.length)return result;
   const score=m=>{
     const x=engUnitOf(m,id,bi,sh);
-    return x?x.off*Math.min(1,x.def):0;
+    return x?x.off*Math.min(4,x.def)+(x.status||0)*0.4:0;
   };
   const seen=new Set(pool.keys()),guests=[],equivalent=new Map();
   for(const m of offers){
     if(!valid(m)||D.species.sp[m.i]?.L||m.borrowed!==true||seen.has(String(m.u)))continue;
     seen.add(String(m.u));
-    const {u,i,l,r,s,sb,taste}=m,guest={u,i,l,r,s,taste,...(sb!==undefined?{sb}:{}),borrowed:true};
+    const {u,i,l,r,s,sb,taste,b,statMult}=m,guest={u,i,l,r,s,taste,...(sb!==undefined?{sb}:{}),...(b?.length?{b}:{}),...(statMult!==undefined?{statMult}:{}),borrowed:true};
     if(!C.canAdd([],guest,rule))continue;
     result.eligible++;
     // A single guest slot makes identical guest combat stats interchangeable.
     // Never merge the caller's roster, permissions or daily quota across owners.
-    const key=JSON.stringify([i,l,r,!!s,s?borrowedShinyBonus559(guest):0,tasteSig(taste)]);
+    const key=JSON.stringify([i,l,r,!!s,s?borrowedShinyBonus559(guest):0,tasteSig(taste),b?.length?b:[],statMult??1]);
     const copy=equivalent.get(key);
     if(copy){copy.count++;continue}
     const row={guest,v:score(guest),count:1};
@@ -3182,12 +3450,29 @@ C.raidPlanner440=(bid,pool,sh,team,s,training=false)=>{
       return compare(roster,other,cand.map(u=>by.get(u)),hit);
     }
     function compare(roster,other,cand,memo){
-      const same=team.length===6&&team.every((m,i)=>String(m.u)===String(roster[i].u));
+      const rSet=new Set(roster.map(m=>String(m.u)));
+      const same=team.length===6&&rSet.size===6&&team.every(m=>rSet.has(String(m.u)));
       const current=same?other:team.length!==6?null:memo.currentKey===currentKey?memo.current:C.raidReplay91(id,team,sh);
+      // Require both independent 2000-trial streams to agree before replacing
+      // an owned 6-mon lineup, eliminating single-stream Monte Carlo jitter.
+      const dualBeats=(a,b)=>{
+        if(!a||!b)return false;
+        if(a.win===1&&b.win===1){
+          if(a.stepStreams?.length===2&&b.stepStreams?.length===2)
+            return a.stepStreams[0]<b.stepStreams[0]&&a.stepStreams[1]<b.stepStreams[1];
+          return tempoRank514(a,b)<0;
+        }
+        if(a.win>b.win){
+          if(a.streams?.length===2&&b.streams?.length===2)
+            return a.streams[0]>=b.streams[0]&&a.streams[1]>=b.streams[1];
+          return true;
+        }
+        return a.win===b.win&&a.dealt>b.dealt+0.002;
+      };
       // A valid saved guest can win the fight comparison. Only owned
       // members are eligible for training, pricing and editable presets.
       const savedBest=!!(borrowed&&current&&raidRank440(current,other)<0);
-      const useAlt=!current||borrowed&&(training||!savedBest)||raidRank440(other,current)<0;
+      const useAlt=!current||borrowed&&(training||!savedBest)||dualBeats(other,current);
       memo.currentKey=currentKey;memo.current=current;
       return {current:current&&structuredClone(current),savedBest,useAlt,base:structuredClone(useAlt?other:current),roster:useAlt?roster:team,cand,memo};
     }
@@ -3224,14 +3509,17 @@ C.legendRaid=(bid,mons,sh,initial,baseline)=>{
     if(base(m.i)===base(id))continue;
     const u=engUnitOf(m,id,bi,sh);if(!u)continue;
     const kind=+!!C.isLegend(m.i)+2*!!C.isMegaForm(m.i);
-    groups[kind].push({m,value:u.off*Math.min(1,u.def),off:u.off,bulk:u.off*Math.min(6,u.def)});
+    groups[kind].push({m,u,value:u.off*Math.min(2,u.def)+(u.status||0)*0.35,off:u.off,bulk:u.off*Math.min(6,u.def),tank:u.def*(u.hit>0?1:0.25),status:u.status||0});
   }
-  // Include fast attackers and durable counters outside the raw score top 20.
+  // Include fast attackers, durable counters, resist tanks and status setters outside the raw score top 20.
   const pools=groups.map((group,k)=>{
     const chosen=new Map();
-    for(const metric of ['value','off','bulk']){
+    for(const [metric,cap] of [['value',k?4:10],['off',2],['bulk',2],['tank',k?1:2],['status',k?1:2]]){
       group.sort((a,b)=>b[metric]-a[metric]);
-      for(const x of group.slice(0,metric==='value'?(k?4:10):2))chosen.set(x.m.u,x.m);
+      for(const x of group.slice(0,cap)){
+        if(metric==='status'&&!(x.status>0.03))continue;
+        chosen.set(x.m.u,x.m);
+      }
     }
     return [...chosen.values()];
   });
@@ -3268,7 +3556,7 @@ C.legendRaid=(bid,mons,sh,initial,baseline)=>{
   const lead=short.sort(rank)[0];
   if(lead)swaps(lead.team,regular);
   const finals=[];
-  for(const x of short.sort(rank).slice(0,12)){
+  for(const x of short.sort(rank).slice(0,16)){
     if(C.late())break;
     const r=C.bossWin(id,x.team,sh,320);
     if(r.trial)finals.push({team:x.team,...r});
@@ -3292,9 +3580,10 @@ C.legendRaid=(bid,mons,sh,initial,baseline)=>{
   if(best.result.win<.995&&!C.late()){
     const starters=best.team,bench=new Map();
     for(const x of groups.flat()){
-      const m=x.m;
-      if(m.r!==5||m.l<100||starters.some(a=>a.u===m.u))continue;
-      if(!D.bloc.sp[m.i]?.[1].some(t=>rawEff(t,D.bloc.sp[id][1])>1))continue;
+      const m=x.m,u=x.u;
+      if(m.r<3||m.l<90||starters.some(a=>a.u===m.u))continue;
+      // Check actual move effectiveness or status utility rather than species type alone
+      if(!((u?.eff>1)||(u?.status>0.04)||D.bloc.sp[m.i]?.[1].some(t=>rawEff(t,D.bloc.sp[id][1])>1)))continue;
       const prev=bench.get(m.i);
       if(!prev||prev.value<x.value)bench.set(m.i,x);
     }
@@ -3383,22 +3672,93 @@ C.bossPlan=(bid,mons,sh,size=6,rule={},g0=null)=>{const id=+bid,bi=C.bossIdx(id)
   const HILL_N=canEngSim(id)?160:400;
   let best=C.bossWin(id,team,sh,HILL_N);
   const sp=D.species.sp,base=x=>(sp[x]&&sp[x].b)||x,bb=base(id);
-  const useEng=canEngSim(id);const HILL_CAND=useEng?20:24;
+  const useEng=canEngSim(id);const HILL_CAND=useEng?24:24;
   const pool0=mons.filter(m=>m.i!==id&&base(m.i)!==bb&&(useEng?D.bloc.sp[m.i]:D.boss.cand[m.i]));
-  // Deduplicate by species+shiny so candidate pool spans diverse counters
-  const byK=new Map();for(const m of pool0){const u=useEng?engUnitOf(m,id,bi,sh):unitsOf([m],bi,sh)[0];const v=u?u.off*Math.min(1,u.def):0;
-    const k=m.i+'|'+(rule.elite?0:!!m.s);const prev=byK.get(k);if(!prev||v>prev.v)byK.set(k,{m,v})}
-  const cand=[...byK.values()].sort((a,b)=>b.v-a.v).slice(0,useEng?20:24).map(x=>x.m);
-  let imp=best.win<0.995,guard=0;while(imp&&guard++<(useEng?3:4)&&!C.late()){imp=false;for(let s=0;s<team.length&&!C.late()&&best.win<0.995;s++)for(const c of cand.slice(0,HILL_CAND)){if(C.late()||best.win>=0.995)break;if(team.some(t=>t.u===c.u))continue;const t2=team.slice();t2[s]=c;const rest=t2.filter((_,j)=>j!==s);if(!C.canAdd(rest,c,rule)||!C.teamLegal(t2,rule))continue;
-    const r=C.bossWin(id,t2,sh,HILL_N,null,best.win,2);if(r.win>best.win+1e-9||(r.win===best.win&&r.dealt>best.dealt+0.005)){team=t2;best=r;imp=true}}}
+  // Multi-role candidate pool: value + raw DPS + durable bulk + status setters
+  const byK=new Map();
+  for(const m of pool0){
+    const u=useEng?engUnitOf(m,id,bi,sh):unitsOf([m],bi,sh)[0];if(!u)continue;
+    const v=u.off*Math.min(2,u.def)+(u.status||0)*0.35;
+    const row={m,v,off:u.off,bulk:u.off*Math.min(6,u.def),status:u.status||0};
+    const k=m.i+'|'+(rule.elite?0:!!m.s);const prev=byK.get(k);if(!prev||v>prev.v)byK.set(k,row);
+  }
+  const rows=[...byK.values()];
+  const chosen=new Map();
+  const pickBy=(metric,cap,minV=0)=>{
+    rows.sort((a,b)=>b[metric]-a[metric]);
+    for(const r of rows){if(chosen.size>=HILL_CAND||cap<=0)break;if(r[metric]<=minV)break;if(!chosen.has(r.m.u)){chosen.set(r.m.u,r.m);cap--}}
+  };
+  pickBy('v',useEng?15:24,-1);
+  if(useEng){pickBy('bulk',4,0);pickBy('off',3,0);pickBy('status',2,0.03);pickBy('v',HILL_CAND,-1)}
+  const cand=[...chosen.values()];
+  const topList=[{team:team0.slice(),win:best.win,dealt:best.dealt}],topKeys=new Set([team0.map(m=>String(m.u)).sort().join('|')]);
+  const noteTop=(t,r)=>{
+    const k=t.map(m=>String(m.u)).sort().join('|');
+    if(topKeys.has(k))return;topKeys.add(k);
+    topList.push({team:t.slice(),win:r.win,dealt:r.dealt});
+    topList.sort((a,b)=>b.win-a.win||b.dealt-a.dealt);
+    if(topList.length>4)topList.length=4;
+  };
+  let timedOut=false;
+  let imp=best.win<0.995,guard=0;
+  const hillScreen=(t2)=>{
+    if(useEng){
+      const s64=C.bossWin(id,t2,sh,64,null,best.win,2.2);
+      if(s64.cut)return s64;
+    }
+    return C.bossWin(id,t2,sh,HILL_N,null,best.win,2);
+  };
+  while(imp&&guard++<(useEng?3:4)&&!C.late()){
+    imp=false;
+    for(let s=0;s<team.length&&!C.late()&&best.win<0.995;s++)for(const c of cand.slice(0,HILL_CAND)){
+      if(C.late()){timedOut=true;break}
+      if(best.win>=0.995)break;
+      if(team.some(t=>t.u===c.u))continue;
+      const t2=team.slice();t2[s]=c;const rest=t2.filter((_,j)=>j!==s);
+      if(!C.canAdd(rest,c,rule)||!C.teamLegal(t2,rule))continue;
+      const r=hillScreen(t2);
+      if(r.cut)continue;
+      noteTop(t2,r);
+      if(r.win>best.win+1e-9||(r.win===best.win&&r.dealt>best.dealt+0.005)){team=t2;best=r;imp=true}
+    }
+    if(C.late())timedOut=true;
+  }
+  // Joint 2-slot swap for Elite/Mega rules ({maxLeg:1, maxMega:1}): allow replacing
+  // separate Legend + Mega with a Mega-Legend + regular filler (or vice versa).
+  if(useEng&&size===6&&(rule.elite||rule.maxLeg===1&&rule.maxMega===1)&&best.win<0.995&&!C.late()){
+    const legIdx=team.findIndex(m=>C.isLegend(m.i));
+    const megaIdx=team.findIndex(m=>C.isMegaForm(m.i));
+    const megaLegs=cand.filter(m=>C.isLegend(m.i)&&C.isMegaForm(m.i)&&!team.some(x=>x.u===m.u));
+    const regs=cand.filter(m=>!C.isLegend(m.i)&&!C.isMegaForm(m.i)&&!team.some(x=>x.u===m.u));
+    if(legIdx>=0&&megaIdx>=0&&legIdx!==megaIdx&&megaLegs.length&&regs.length){
+      for(const ml of megaLegs.slice(0,3))for(const rg of regs.slice(0,3)){
+        if(C.late()){timedOut=true;break}
+        const t2=team.slice();t2[legIdx]=ml;t2[megaIdx]=rg;
+        if(!C.teamLegal(t2,rule))continue;
+        const r=C.bossWin(id,t2,sh,HILL_N,null,best.win,2);
+        if(r.cut)continue;
+        noteTop(t2,r);
+        if(r.win>best.win+1e-9||(r.win===best.win&&r.dealt>best.dealt+0.005)){team=t2;best=r}
+      }
+    }
+  }
   let fin=C.bossWin(id,team,sh,SIMN,null,null,null,true);
-  // 爬山用的模拟次数少，最后用满次数和起点队伍比一下，不让它越爬越差
-  if(team.some((m,i)=>m!==team0[i])){const f0=C.bossWin(id,team0,sh,SIMN,null,fin.win);if(!f0.cut&&(f0.win>fin.win+1e-9||(f0.win===fin.win&&(fin.win===1?C.bossFaster514(f0,fin):f0.dealt>fin.dealt)))){team=team0;fin=f0}}
+  // 爬山用的模拟次数少，最后用满次数复核起点队伍与最接近的亚军，不让它越爬越差
+  const finKey=team.map(m=>String(m.u)).sort().join('|');
+  const checkList=[...topList.slice(0,2).filter(alt=>alt.win>=best.win-0.015),{team:team0,win:best.win}];
+  const checkedKeys=new Set([finKey]);
+  for(const alt of checkList){
+    if(C.late()){timedOut=true;break}
+    const ak=alt.team.map(m=>String(m.u)).sort().join('|');
+    if(checkedKeys.has(ak))continue;checkedKeys.add(ak);
+    const f0=C.bossWin(id,alt.team,sh,SIMN,null,fin.win);
+    if(!f0.cut&&(f0.win>fin.win+1e-9||(f0.win===fin.win&&(fin.win===1?C.bossFaster514(f0,fin):f0.dealt>fin.dealt)))){team=alt.team;fin=f0}
+  }
   if(fin.win===1&&useEng&&!LZT[id]?.mg){
     const pick=C.raidTempo(id,mons,sh,rule,team,fin);
     team=pick.team;fin=pick.result;
   }
-  return {team,win:fin.win,dealt:fin.dealt,trial:fin.trial,cand}};
+  return {team,win:fin.win,dealt:fin.dealt,trial:fin.trial,cand,...(timedOut?{partial:true}:{})}};
 // 想更稳先升谁：每一项都重新模拟，只列胜率（没胜率就看打掉的血）真的变高的
 C.bossUpgrades=(bid,plan,all,sh,rule={})=>{const team=plan.team;const base=plan.win,baseD=plan.dealt;const out=[];
   const sim=t=>C.bossWin(bid,t,sh,400);
@@ -3817,31 +4177,20 @@ function storyWinUnits(allyU,foeU,n=1000,floorWin=-1,pairMap=null,simOpt=null){
   const dbl=!!(simOpt&&simOpt.double&&nf>=2);
   const autoSw=!!(simOpt&&simOpt.autoSwitch);
   // Status, finishers and residual damage invalidate fixed-move bounds.
-  // 同一目标共用固定随机种子，避免换队对比时出现抽样噪声导致单调性翻转
+  // 同一目标共用固定随机种子，并按试次独立重置状态（CRN），避免单次暴击导致后续所有试次失配
   const seed176=((simOpt&&simOpt.seed!=null)?simOpt.seed:storyTargetSeed(foeU,dbl,autoSw))>>>0;
-  let cursor176=0;
-  // League rounds alternate between five seeds. Keep a short, independent
-  // tape per opponent for this calculation only.
-  const tape=simOpt?.leagueTape||storyTape176;
-  if(tape.seed!==seed176){tape.seed=seed176;tape.used=0}
-  const words176=tape.words;
-  // Each draw advances by exactly one constant, regardless of the outcome.
-  // Outside the retained prefix, evaluate the same word at its absolute index.
-  const nextWord176=()=>{
-    const pos=cursor176++;
-    if(pos<tape.used)return words176[pos];
-    const state=seed176+storyImul(pos+1,0x6D2B79F5)|0;
-    let t=storyImul(state^state>>>15,1|state);
+  let state176=seed176||1;
+  const nextRand=()=>{
+    state176=state176+0x6D2B79F5|0;
+    let t=storyImul(state176^state176>>>15,1|state176);
     t=t+storyImul(t^t>>>7,61|t)^t;
-    const word=(t^t>>>14)>>>0;
-    if(pos<words176.length){words176[pos]=word;tape.used=pos+1}
-    return word;
+    return ((t^t>>>14)>>>0)/4294967296;
   };
-  const nextRand=()=>nextWord176()/4294967296;
   const minWinsNeeded=floorWin>=0?storyFloor(floorWin*N+1e-9)+1:0;
   let w=0,marginSum=0,turnSum=0;
   const run=dbl?storyRun2v2Trial:storySingleTrial,elite=simOpt?.elite??foeU[0].elite;
   for(let trial=0;trial<N;trial++){
+    state176=((seed176^storyImul(trial+1,0x9e3779b1))>>>0)||1;
     const r=run(allyU,foeU,na,nf,autoSw,nextRand,elite);
     if(r.won)w++;marginSum+=r.hpMargin;turnSum+=r.turns;
     if(floorWin>=0&&w+(N-1-trial)<minWinsNeeded)return {win:-1,hpMargin:-1,turns:200,n:N,ally:na,foe:nf};
