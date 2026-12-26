@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "4.1.0",
-  "description": "0.6.332黑鲁加石室内夜间/交换3异色槽与721物种衰减/精英V重战不借宠、招式审计防噪、全界面文案大瘦身与390px手机排版优化",
+  "version": "4.1.1",
+  "description": "地下极速换队版：免掀窗直读内存好友名册/隔离环境单开复用、双核并行合排与零冗余切页，4队换队大幅提速并完整保留防撤回与存档安全守卫",
   "permissions": [
     "alarms",
     "storage",
