@@ -6778,6 +6778,50 @@ function tradeState107(s,data,now=Date.now()){
   return {day,caps,counts,pending,check,patterns,normal,shiny,concurrentMax,concurrentUsed,concurrentLeft,shinyConcurrentUsed,left:caps.map((n,i)=>Math.max(0,n-counts[i]-pending[i]))};
 }
 P.tradeState107=tradeState107;
+// TRADE-MARKET / TRADE027 (0.6.332): separate public high-demand commitment from
+// unknown/no-demand listings, and classify every posted order for quota
+// accounting. active = provisional quota hold; completed = final consumed;
+// expired = natural expiry (fee refunded); cancelled = withdrawn/rejected (fee
+// refunded). sending is in transit and holds no quota. Never fabricate a future
+// quote for a demand level that has no deterministic commitment window.
+function tradeDemand107(dem,at,now=Date.now()){
+  if(dem===3)return {demand:'high',commitMin:(Number.isFinite(at)&&at>=announcement563)?120:30,known:true};
+  if(dem==null)return {demand:'unknown',commitMin:0,known:false};
+  return {demand:['none','low','demand','high'][dem]||'unknown',commitMin:0,known:false};
+}
+function tradeLedger107(S,data,now=Date.now()){
+  const day=paris107.format(now);
+  const badges=(S&&S.adv&&Array.isArray(S.adv.badges))?S.adv.badges:[];
+  const caps=[2+['Maître Johto','Maître Sinnoh','Maître Kalos'].filter(k=>badges.includes(k)).length,2,1];
+  const tierOf=id=>{const b=data?.sp?.[id]?.b||id,raw=data?.market72?.tiers?.[b];return Number.isInteger(raw)&&raw>=0&&raw<=5?Math.min(2,raw):-1};
+  const sameDay=(S&&S.worldDay&&S.worldDay.d)===day;
+  const used=sameDay&&S&&S.worldReset1912&&Array.isArray(S.worldDay?.ns)?S.worldDay.ns.slice(0,3).map(x=>Math.max(0,Math.floor(+x||0))):[0,0,0];
+  const active=[0,0,0],completed=[0,0,0],expired=[0,0,0],cancelled=[0,0,0],sending=[0,0,0];
+  const offers=[];
+  for(const o of [...(Array.isArray(S&&S.worldOuts)?S.worldOuts:[]),...(S&&S.tradeOut?[S.tradeOut]:[])]){
+    if(!o||!o.mon||!Number.isInteger(o.mon.id))continue;
+    const t=tierOf(o.mon.id),statusRaw=typeof o.status==='string'?o.status:'';
+    let status;
+    if(o.sending)status='sending';
+    else if(o.settled||o.accepted||statusRaw==='settled'||statusRaw==='accepted')status='completed';
+    else if(o.cancelled||o.rejected||['cancelled','canceled','rejected','declined','withdrawn'].includes(statusRaw))status='cancelled';
+    else if(statusRaw==='expired'||(Number.isFinite(o.expires)&&o.expires>0&&o.expires<=now))status='expired';
+    else status='active';
+    if(t>=0){
+      const oDay=typeof o.day==='string'?o.day:null;
+      if(status==='active'){if(oDay==null||oDay===day)active[t]++}
+      else if(status==='completed')completed[t]++;
+      else if(status==='expired')expired[t]++;
+      else if(status==='cancelled')cancelled[t]++;
+      else sending[t]++;
+    }
+    offers.push({id:o.id!=null?String(o.id):'',monId:o.mon.id,status,tier:t,day:o.day||null,expires:Number.isFinite(o.expires)?Math.round(+o.expires):0});
+  }
+  const left=caps.map((n,i)=>Math.max(0,n-used[i]-active[i]));
+  return {day,caps,used,completed,active,expired,cancelled,sending,pending:active.slice(),left,offers,concurrentUsed:offers.filter(x=>x.status==='active').length};
+}
+P.tradeDemand107=tradeDemand107;
+P.tradeLedger107=tradeLedger107;
 function sequence221(key){
   let n=2166136261;
   for(let i=0;i<key.length;i++)n=Math.imul(n^key.charCodeAt(i),16777619);
