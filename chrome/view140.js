@@ -26,33 +26,37 @@ function towerRoute303(res){
 function towerGoal215(body,res,job,by,label,portrait){
   const n=res.base.values.length,target=res.next?.f||200,h=res.base.values.filter(f=>f>=target).length;
   add(body,'冲击 '+target+' 层','font-size:19px;font-weight:800;color:#ffda88');
-  add(body,'当前阵容：'+h+'/'+n+' 趟通过 · 平均 '+fmt(res.base.mean)+' 层','color:#c6d6e9');
-  add(body,job.snap.tower?.runFloor?'仅模拟下一轮从第 1 层重打，不改变本轮。':'从第 1 层重打 · 自动换人开启（不改游戏设置）','font-size:12px;color:#b4c9e0');
-  if(res.uncalibrated184){add(body,'本周已过 '+res.record+' 层，高于本批重打最高 '+Math.max(...res.base.values)+' 层。暂不能可靠推荐；请重算。','color:#ffcd75');return;}
+  add(body,'当前 '+fmt(res.base.mean)+' 层 · '+h+'/'+n+' 趟达标','color:#c6d6e9;margin-bottom:4px');
+  if(res.uncalibrated184){add(body,'本周已过 '+res.record+' 层，高于本批重打最高 '+Math.max(...res.base.values)+' 层。请重算。','color:#ffcd75');return;}
   if(h===n){
-    add(body,'当前阵容在本批样本中已全部达标，建议先打，不必急着花糖。','font-weight:700;color:#82e4c4');
-  }else{
-    const chosen=towerRoute303(res);
-    const result=chosen.at(-1);
-    if(!result)add(body,res.checked<res.total?'本批尚未找到有效培养对象，可继续比较余下候选。':'已比较全部候选，未找到有效单练提升。','color:#ffda88');
-    else{
-      const complete=result.hits===n;
-      add(body,complete?'推荐先练 '+chosen.length+' 只 · 本批样本全部通过': '暂定方案 · 先练 '+chosen.length+' 只（尚未全部达标）','font-weight:800;color:'+(complete?'#82e4c4':'#ffda88'));
-      for(const [i,row] of chosen.entries()){
-        const m=by.get(row.u);if(!m)continue;
-        const card=add(body,'','margin-top:6px;padding:8px;border-radius:8px;background:#0e1e34');
-        add(card,(i+1)+'　'+label(m)+' · '+m.r+' 阶 '+m.l+' 级 → 五阶 100 级','font-weight:800;color:#fff');
-        portrait?.(card.lastElementChild,m);
-        add(card,'练后 '+row.hits+'/'+n+' 趟通过 '+target+' 层 · 平均 '+fmt(row.mean)+' 层','color:#82e4c4');
-        const cost=res.rows.find(x=>x.u===row.u);
-        if(cost)add(card,(cost.need?'升阶宝石 '+cost.need+' 颗'+(cost.lack==null?'':cost.lack?'（缺 '+cost.lack+'）':'（库存够）'):'只需练级')+(m.w&&m.w!=='box'?' · 当前占用中':''),'font-size:12px;color:#b4c9e0');
-      }
-      add(body,complete?'模拟可达标 · 换周后复核':'尚不稳 · 建议合练或看其他候选','font-size:12px;color:#b4c9e0');
+    add(body,'当前阵容已达标，直接打即可，不必急着花糖。','font-weight:700;color:#82e4c4');
+    return;
+  }
+  const chosen=towerRoute303(res);
+  const result=chosen.at(-1);
+  if(!result){
+    add(body,res.checked<res.total?'这批强力主力尚未找到单只提层，点下方继续深搜或等后台静默算完。':'已搜完全部候选，暂未找到有效提升。','color:#ffda88');
+    return;
+  }
+  const complete=result.hits===n;
+  const gap=Math.max(0,target-result.mean);
+  const headText=complete
+    ?(chosen.length===1?'练这 1 只即可冲到 '+target+' 层':'按顺序合练这 '+chosen.length+' 只即可冲到 '+target+' 层')
+    :'先练这 '+chosen.length+' 只可到 '+fmt(result.mean)+' 层'+(gap>0?'（距 '+target+' 层还差 '+fmt(gap)+' 层）':'（部分趟达标）');
+  add(body,headText,'font-weight:800;color:'+(complete?'#82e4c4':'#ffda88'));
+  for(const [i,row] of chosen.entries()){
+    const m=by.get(row.u);if(!m)continue;
+    const card=add(body,'','margin-top:6px;padding:8px;border-radius:8px;background:#0e1e34');
+    add(card,(i+1)+'　'+label(m)+' · '+(m.r||0)+'阶 '+m.l+'级 → 五阶 100级','font-weight:800;color:#fff');
+    portrait?.(card.lastElementChild,m);
+    const stepGain=i===0?row.mean-res.base.mean:(row.mean-chosen[i-1].mean);
+    add(card,'练后 '+fmt(row.mean)+' 层（'+signed(stepGain)+'）· '+row.hits+'/'+n+' 趟过 '+target+' 层','color:#82e4c4');
+    const cost=res.rows.find(x=>x.u===row.u);
+    if(cost){
+      const gemTxt=cost.need?'宝石 '+cost.need+' 颗'+(cost.lack==null?'':cost.lack?'（缺 '+cost.lack+'）':'（够用）'):'只需练级';
+      add(card,gemTxt+(m.w&&m.w!=='box'?' · 占用中':''),'font-size:12px;color:#b4c9e0');
     }
   }
-  const wk477=typeof PCT!=='undefined'&&PCT.week477&&job?.arg?PCT.week477(job.arg,job.snap?.tower,Math.floor(res.base.mean),target):null;
-  if(wk477?.themeText&&wk477.themeText!=='下周主题未知')add(body,wk477.themeText+' · 按整趟重打评估，不假设中途分层换队','font-size:12px;color:#9ed4ff');
-  add(body,'已比较 '+res.checked+'/'+res.total+' 只候选 · '+n+' 个配对种子','font-size:12px;color:#c6d6e9');
 }
 function splitCandidates558(res,by){
   const tower=res.kind==='tower';
@@ -78,31 +82,51 @@ function splitCandidates558(res,by){
   return {top10,strictCount:strict.length,tradeoffs:extra,baseHits};
 }
 function shortlist304(body,res,job,name,portrait,by){
-  const unit=res.kind==='bloc'?'档':'层',all=job.snap.mons,shiny=new Set();
-  for(const m of all){if(m.s)shiny.add(+m.i)}
+  const unit=res.kind==='bloc'?'档':'层',tower=res.kind==='tower';
   const {top10:good,strictCount,tradeoffs}=splitCandidates558(res,by);
-  const count=good.length;
-  add(body,'单练能提高 '+strictCount+' 只'+(strictCount>10?'（列前 10）':'')+' · 已试 '+res.checked+' / '+res.total,'font-weight:750;color:#8cebd0');
-  if(!count&&!tradeoffs.length){add(body,'五阶 100 级试算暂无提升');return}
-  if(count)add(body,'当前 '+fmt(res.base.mean)+unit+' · 单练五阶 100 级按奖励排前十','font-size:12px;color:#c5d6ed');
-  else add(body,'当前 '+fmt(res.base.mean)+unit+' · 暂无无损跨档方案，可展开下方有取舍候选','font-size:12px;color:#ffda88');
+  const chosenU=tower?new Set(towerRoute303(res).map(x=>x.u)):new Set();
+  // On tower, skip candidates already featured in the top goal route & hide tiny <0.5 floor noise into fold
+  const visible=tower?good.filter(x=>!chosenU.has(x.u)&&x.gain>=0.5):good;
+  const folded=tower?good.filter(x=>!chosenU.has(x.u)&&x.gain<0.5):[];
   const drawMini=(host,x,note='')=>{
-    const m=by.get(x.u),v=Math.max(0,...Object.values(m.taste?.up||{}).map(Number));
+    const m=by.get(x.u);
     const card=add(host,'','border-bottom:1px solid #ffffff24;padding:6px 0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 6px;align-items:center');
     const head=add(card,(m.s?'✨':'')+name(m.i)+' · '+(m.r||0)+'阶 '+m.l+'级','font-weight:700');
     portrait?.(head,m);
     add(card,fmt(x.mean)+unit+' ('+signed(x.gain)+')','color:'+(note?'#ffda88':'#8cebd0')+';font-weight:700');
-    add(card,[note,m.s?'异色':shiny.has(+m.i)?'普通 · 另有异色':'普通 · 无异色',!m.taste?'口味未揭晓':v>=25-1e-6?'🌈 单项已满':'🌈 '+fmt(v)+'/25',x.need?'宝石 ×'+x.need+(x.lack>0?' 缺'+x.lack:''):'只需练级',m.w&&m.w!=='box'?'占用中':''].filter(Boolean).join(' · '),'grid-column:1/-1;font-size:12px;color:#c5d6ed');
+    const tags=[note,x.need?'宝石 ×'+x.need+(x.lack>0?'（缺'+x.lack+'）':'（够）'):'只需练级',m.w&&m.w!=='box'?'占用中':''].filter(Boolean);
+    if(tags.length)add(card,tags.join(' · '),'grid-column:1/-1;font-size:12px;color:#c5d6ed');
   };
+  if(tower){
+    if(visible.length){
+      add(body,'其他单练备选（+'+fmt(visible[0].gain)+' 层起）','margin-top:8px;font-weight:750;color:#8cebd0');
+      let wrap=body;
+      for(const [index,x] of visible.entries()){
+        if(index===3){wrap=add(body,'','margin-top:4px','details');add(wrap,'另 '+(visible.length-3)+' 只备选','cursor:pointer;color:#a9d9ff','summary')}
+        drawMini(wrap,x);
+      }
+    }
+    if(folded.length||tradeoffs.length){
+      const tf=add(body,'','margin-top:5px','details');
+      tf.dataset.tradeoff558='short';
+      add(tf,'微幅提升或有取舍（'+(folded.length+tradeoffs.length)+' 只）','cursor:pointer;color:#b4c9e0','summary');
+      for(const x of folded.slice(0,8))drawMini(tf,x,'微幅提升');
+      for(const x of tradeoffs.slice(0,8))drawMini(tf,x,x.why558||'有取舍');
+    }
+    return;
+  }
+  const count=good.length;
+  add(body,'单练能提高 '+strictCount+' 只'+(strictCount>10?'（列前 10）':''),'font-weight:750;color:#8cebd0');
+  if(!count&&!tradeoffs.length){add(body,'五阶 100 级试算暂无提升');return}
   let wrap=body;
   for(const [index,x] of good.entries()){
-    if(index===3){wrap=add(body,'','margin-top:5px','details');add(wrap,'另 '+(count-3)+' 只可提升（前十内）','cursor:pointer;color:#a9d9ff','summary')}
+    if(index===3){wrap=add(body,'','margin-top:5px','details');add(wrap,'另 '+(count-3)+' 只可提升','cursor:pointer;color:#a9d9ff','summary')}
     drawMini(wrap,x);
   }
   if(tradeoffs.length){
     const tf=add(body,'','margin-top:5px','details');
     tf.dataset.tradeoff558='short';
-    add(tf,'查看有取舍或未跨档的方案（'+tradeoffs.length+' 只）','cursor:pointer;color:#ffda88','summary');
+    add(tf,'有取舍方案（'+tradeoffs.length+' 只）','cursor:pointer;color:#ffda88','summary');
     for(const x of tradeoffs.slice(0,10))drawMini(tf,x,x.why558||'有取舍');
   }
 }
@@ -129,10 +153,12 @@ function paint(body,res,job,name,portrait){
   if(kind==='candy'&&res.team?.length)add(body,'不花糖基准 · '+res.team.map(u=>label(by.get(u))).join(' → '));
   if(next)add(body,'下一档 '+mark(next)+' · 现状 '+next.before+'/'+next.n+' 达标','color:#ffda88');
   if(tower){
+    const wk477=typeof PCT!=='undefined'&&PCT.week477&&job?.arg?PCT.week477(job.arg,job.snap?.tower,Math.floor(res.base.mean),next?.f||200):null;
+    if(wk477?.themeText&&wk477.themeText!=='下周主题未知')add(body,wk477.themeText,'font-size:12px;color:#9ed4ff');
     const t=res.rotation,n=base.values.length,target=next?.f||200,h=base.values.filter(x=>x>=target).length;
     const gap=x=>x>=target?'均值达标':'均值还差 '+fmt(target-x)+' 层';
     add(body,'冲击 '+target+' 层 · 自动换人开启重打 · 现状 '+h+'/'+n+' 趟通过 · '+gap(base.mean),'color:#ffda88;font-weight:bold');
-    add(body,'已比较 '+res.checked+'/'+res.total+' 只 · 仅列每趟参战且平均增层的个体。同名额只留一个，样本全部达标时优先少用宝石。');
+    add(body,'已比较 '+res.checked+'/'+res.total+' 只强力候选（'+n+' 个配对种子）· 仅列每趟参战且平均增层的个体。');
     if(res.path174){
       add(body,'合练路线 · 每步重新模拟全队，未提升或通过次数下降则跳过','color:#81dbff');
       res.path174.forEach((x,i)=>add(body,(i+1)+' '+label(by.get(x.u))+' → '+fmt(x.mean)+' 层（本步 '+signed(x.gain)+'） · '+x.hits+'/'+n+' 趟通过 · '+gap(x.mean)));
@@ -261,6 +287,11 @@ async function progress150(host,snap){
 }
 
 
+function towerKey577(s,job){
+  const owner=PCP.ugOwner(s);
+  return JSON.stringify(['v418',owner,'tower',null,[job.day,job.arg,job.taste,job.used,job.bay,job.start,job.b,job.team,job.goal,job.choices,null,
+    ['goal215',PCT.signature(job.snap),job.snap.under?.gems,!!job.quick,s.tower?.bestWeek,s.tower?.bestFloor,s.tower?.paid]]]);
+}
 const HOUR=3600000;
 function controller(makeWorker,url,name,portrait){
   let box,body,active,origin,key='',running=null,ctx,failed=false,full=true,expires=0,fold,summary,anchor,shownSnap;
@@ -320,11 +351,18 @@ function controller(makeWorker,url,name,portrait){
     }else if(job.kind==='candy'&&res.stock172!==budgetStamp(job.snap)){
       body.replaceChildren();add(body,'库存已变化，旧用糖和宝石方案已隐藏。请按当前阵容重算。');
     }else paint(body,res,saved,name,portrait);
-    add(body,new Date(res.at).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})+(job.kind==='tower'?' 估算 · 同周同阵容及时段复用':' 估算 · 1 小时复用')+(changed&&job.kind!=='candy'?' · 成员已变化，显示上次方案':''),'color:#ffda88');
-    if(job.kind==='tower'&&!changed&&res.rows.length>1&&!res.done174&&res.signature===PCT.signature(job.snap))
-      button(body,res.path174?'继续合练模拟':'比较合练方案 · 冲 '+(res.next?.f||200)+' 层',false,()=>run(true,false,false,true));
-    if(res.resume&&!changed&&res.signature===PCT.signature(job.snap))button(body,'继续比较余下 '+(res.total-res.checked)+' 只',false,()=>run(true,true));
-    button(body,'按当前阵容重算',false,()=>run(true,false,true));
+    const target577=res.next?.f||200;
+    const towerDone577=job.kind==='tower'&&res.base?.values?.every(f=>f>=target577)||towerRoute303(res).at(-1)?.hits===res.base?.values?.length;
+    const actBar=add(body,'','display:flex;gap:6px;flex-wrap:wrap;margin-top:8px');
+    if(job.kind==='tower'&&!changed&&!towerDone577&&res.rows.length>1&&!res.done174&&res.signature===PCT.signature(job.snap))
+      button(actBar,res.path174?'继续合练冲 '+target577+' 层':'算合练冲 '+target577+' 层',true,()=>run(true,false,false,true));
+    if(res.resume&&!changed&&res.signature===PCT.signature(job.snap)&&(!towerDone577||job.kind!=='tower'))
+      button(actBar,'继续深搜（余 '+(res.total-res.checked)+' 只）',false,()=>run(true,true));
+    if(!actBar.childElementCount)actBar.remove();
+    const tools=add(body,'','margin-top:6px','details');
+    add(tools,'刷新与估算时间 · '+new Date(res.at).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'}),'cursor:pointer;font-size:12px;color:#9db4cf','summary');
+    add(tools,(job.kind==='tower'?'同周同阵容自动复用 · 后台空闲自动更新':'1 小时内复用')+(changed&&job.kind!=='candy'?' · 成员已变化':''),'font-size:12px;color:#b4c9e0;margin:4px 0');
+    button(tools,'按当前阵容重算',false,()=>run(true,false,true));
   }
   async function run(manual=false,more=false,refresh=false,route=false){
     if(document.hidden||!box?.isConnected||!ctx)return stop();
@@ -346,9 +384,8 @@ function controller(makeWorker,url,name,portrait){
       const max=PCT.pool(s).filter(x=>x.l===100);
       if(max.length){job.snap={...s,mons:max};job.quick=true}
     }
-    const next=JSON.stringify([active==='tower'?'v418':'v304',owner,active,active==='bloc'||active==='candy'?[s.mons.map(m=>[m.u,m.i,m.r,m.l,m.s,m.w,m.taste,m.b]),s.under?.gems,s.dexShiny,s.eventTeams?.[active],job.used]:null,typeof job==='string'?job:[job.day,job.arg,job.taste,
-      active==='candy'?['gain311',job.held,s.under?.slots?.map(x=>x?.mons),s.mons.filter(m=>m.protected||m.link89||m.w&&m.w!=='box').map(m=>m.u),s.dexShiny,s.story?.unlocked]:job.used,job.bay,job.start,job.b,job.team,job.goal,job.choices,active==='under'?s.mons.map(m=>m.u):null,
-      active==='tower'?['goal215',PCT.signature(job.snap),job.snap.under?.gems,!!job.quick,s.tower?.bestWeek,s.tower?.bestFloor,s.tower?.paid]:null]]);
+    const next=active==='tower'&&typeof job!=='string'?towerKey577(s,job):JSON.stringify(['v304',owner,active,active==='bloc'||active==='candy'?[s.mons.map(m=>[m.u,m.i,m.r,m.l,m.s,m.w,m.taste,m.b]),s.under?.gems,s.dexShiny,s.eventTeams?.[active],job.used]:null,typeof job==='string'?job:[job.day,job.arg,job.taste,
+      active==='candy'?['gain311',job.held,s.under?.slots?.map(x=>x?.mons),s.mons.filter(m=>m.protected||m.link89||m.w&&m.w!=='box').map(m=>m.u),s.dexShiny,s.story?.unlocked]:job.used,job.bay,job.start,job.b,job.team,job.goal,job.choices,active==='under'?s.mons.map(m=>m.u):null,null]]);
     if(!manual&&key===next&&Date.now()<expires){
       if(active==='candy'&&cache.has(next)){
         const hit=cache.get(next);
@@ -368,7 +405,7 @@ function controller(makeWorker,url,name,portrait){
     const priorTop=manual?0:box.scrollTop;
     cancel();key=next;expires=Date.now()+HOUR;box.replaceChildren();box.scrollTop=0;
     const retain=()=>{if(priorTop&&box?.isConnected&&!box.scrollTop)box.scrollTop=priorTop};
-    add(box,active==='under'?'地下培养 · 先看能多走几层':active==='tower'?'对战塔 · 下一轮培养推荐':'五阶培养 · 先看能跨哪一档','font-size:14px;font-weight:750');
+    if(active!=='tower')add(box,active==='under'?'地下培养 · 先看能多走几层':'五阶培养 · 先看能跨哪一档','font-size:14px;font-weight:750');
     if(active==='under'&&job.choices?.length>1){
       const bar=add(box,'','display:flex;gap:5px;margin:6px 0');
       for(const bay of job.choices)button(bar,'队伍 '+(bay+1),job.bay===bay,e=>{
@@ -376,13 +413,13 @@ function controller(makeWorker,url,name,portrait){
       });
     }
     if(active!=='under'){
-      const holder=add(box,'','margin:6px 0','details');
-      holder.open=origin!==active||failed;
-      add(holder,'对比其他赛事 · 当前看'+titles[active],'cursor:pointer;line-height:38px;color:inherit','summary');
-      const bar=add(holder,'','display:flex;gap:5px;margin:6px 0');
+      const moreOpts=add(box,'','margin:6px 0','details');
+      moreOpts.open=origin!==active||failed;
+      add(moreOpts,'切换赛事与高级选项','cursor:pointer;font-size:12px;line-height:32px;color:#9db4cf','summary');
+      const bar=add(moreOpts,'','display:flex;gap:5px;margin:4px 0');
       for(const k of Object.keys(titles))button(bar,titles[k],active===k,()=>{if(k!==active||failed){active=k;run(true)}});
+      if(active==='tower'&&typeof job!=='string')button(moreOpts,job.quick?'当前仅算满级 · 切换全名单':full?'当前全名单 · 切换仅算满级':'暂无满级成员 · 全名单',full,()=>{full=!full;run(true)});
     }
-    if(active==='tower'&&typeof job!=='string'){const advanced=add(box,'','','details');add(advanced,'高级选项','cursor:pointer;color:#b4c9e0','summary');button(advanced,job.quick?'仅算 100 级 · 切换全名单':full?'全名单 · 切换满级估算':'暂无满级成员 · 全名单',full,()=>{full=!full;run(true)});}
     body=add(box,'');body.setAttribute('aria-live','polite');
     if(active!=='under')box.insertBefore(body,box.firstChild);
     window.dispatchEvent(new Event('pcp-panel140'));failed=false;
@@ -491,5 +528,5 @@ function controller(makeWorker,url,name,portrait){
   document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
   return {mount,stop};
 }
-G.PCInvestView={track150,controller,request,items,paint};
+G.PCInvestView={track150,controller,request,items,paint,towerKey577};
 })(globalThis);

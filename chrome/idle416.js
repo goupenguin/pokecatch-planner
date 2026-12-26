@@ -12,7 +12,7 @@ function create({now=Date.now,schedule=setTimeout,clear=clearTimeout,allow,snaps
     if(stopped||timer!==null||idleId!==null)return;
     timer=schedule(()=>{
       timer=null;
-      if(idle&&limited()&&now()-last>=AFTER&&allow()){
+      if(idle&&limited()&&now()-last>=AFTER&&allow(now()-last)){
         idleId=idle.request(()=>{idleId=null;tick()});
       }else tick();
     },Math.max(1,ms));
@@ -36,7 +36,7 @@ function create({now=Date.now,schedule=setTimeout,clear=clearTimeout,allow,snaps
   }
   function changed(){
     if(stopped)return;
-    if(idleId!==null&&!allow()){halt();ready=false;arm(RECHECK);return}
+    if(idleId!==null&&!allow(now()-last)){halt();ready=false;arm(RECHECK);return}
     if(running&&!running.valid()){
       halt();ready=false;notify('stop');arm(RECHECK);
     }
@@ -52,7 +52,7 @@ function create({now=Date.now,schedule=setTimeout,clear=clearTimeout,allow,snaps
     const idle=now()-last;
     if(idle<0){last=now();arm(AFTER);return}
     if(idle<AFTER){arm(AFTER-idle);return}
-    if(!allow()){batch=null;arm(RECHECK);return}
+    if(!allow(idle)){batch=null;arm(RECHECK);return}
     const state=snapshot();
     if(!state?.cycle){batch=null;arm(RECHECK);return}
     // Only skip a completed prefix within this pass over one immutable save.
@@ -70,7 +70,7 @@ function create({now=Date.now,schedule=setTimeout,clear=clearTimeout,allow,snaps
       const r=running={cycle,abort,kind:job.kind};
       let previous=state;
       const valid=r.valid=()=>{
-        if(running!==r||abort.signal.aborted||!allow())return false;
+        if(running!==r||abort.signal.aborted||!allow(now()-last))return false;
         const live=snapshot();
         if(live?.cycle!==state.cycle)return false;
         if(!same(previous,live)){
@@ -281,5 +281,60 @@ async function prepareBoss575(item,{store,makeWorker,url,valid,signal,accept}){
   try{await store.set({pcpBossIdle575:entry})}catch{}
   return true;
 }
-G.PCPIdle416={create,execute,AFTER,blocPicks441,route418,request418,usable418,record418,prepareRoute418,tower418,prepareTower418,boss575,prepareBoss575};
+function towerInvest577(snap,ver){
+  const T=G.PCT,V=G.PCInvestView;
+  if(!snap?.mons?.length||snap.lockOnly||!G.PCP.ugOwner(snap)||!T?.key418||!V?.request||!V?.towerKey577)return;
+  const job=V.request('tower',snap);
+  if(!job||typeof job==='string')return;
+  const week=job.arg;
+  if(week!==T.weekKey())return;
+  return {snap,job,week,ver,key:V.towerKey577(snap,job),sig:T.signature(snap)};
+}
+async function prepareTowerInvest577(item,{store,makeWorker,url,valid,signal,plans,idle}){
+  const {snap,job,week,ver,key,sig}=item,T=G.PCT;
+  const check=()=>{if(signal.aborted||!valid()||week!==T.weekKey())throw Error('塔的队伍或周次已变化')};
+  check();
+  const slot='pcpInvest150_tower';
+  let saved;
+  try{saved=(await store.get(slot))?.[slot]}catch{}
+  check();
+  if(saved?.key===key&&saved.res?.signature===sig&&saved.res?.at)return 'hit';
+  const msg={...job,base:url,deadline:Date.now()+19000};
+  const report=T.report418?.(snap,week,ver,plans,idle);
+  if(report?.samples===11&&report.first418?.floor===report.floors[0]&&report.first418?.seed===1){
+    msg.baseline418={first:report.first418,values:report.floors.slice(0,5)};
+  }
+  const data=await execute(makeWorker,'evtworker.js',msg,signal);
+  check();
+  if(!data?.res||!Array.isArray(data.res.rows))throw Error('塔的培养方案未算完');
+  const ids=new Set([...(data.res.rotation?.roster||[]),...data.res.rows.map(x=>x.u),...(data.res.path174||[]).map(x=>x.u)].map(String));
+  const members=[];
+  snap.mons.forEach(({u,i,l,r,w,s},index172)=>{
+    if(ids.has(String(u)))members.push({u,i,l,r,w,s:!!s,index172,t304:JSON.stringify(snap.mons[index172].taste||null)});
+  });
+  const res={...data.res,members,signature:sig,at:Date.now()};
+  try{await store.set({[slot]:{key,res}})}catch{}
+  return true;
+}
+function marketIdle577(snap,raw,stamp,now=Date.now()){
+  const owner=G.PCP.ugOwner(snap);
+  if(!owner||!raw||!stamp||snap.lockOnly||snap.linkSide)return;
+  const hour=Math.floor(now/3600000);
+  return {owner,raw,stamp,hour,now:hour*3600000,key:owner+'|'+hour+'|'+stamp};
+}
+async function prepareMarketIdle577(item,{store,makeWorker,valid,signal}){
+  const check=()=>{if(signal.aborted||!valid()||Math.floor(Date.now()/3600000)!==item.hour)throw Error('时段或存档已变化')};
+  check();
+  const slot='pcpMarket221Idle';
+  let saved;
+  try{saved=(await store.get(slot))?.[slot]}catch{}
+  check();
+  if(saved?.key===item.key&&Array.isArray(saved.data?.rows))return 'hit';
+  const data=await execute(makeWorker,'market221.js',{raw:item.raw,now:item.now,minutes:180},signal);
+  check();
+  if(!data||data.error||!Array.isArray(data.rows))throw Error(data?.error||'NPC 上架预告未算完');
+  try{await store.set({[slot]:{key:item.key,hour:item.hour,owner:item.owner,stamp:item.stamp,at:Date.now(),data}})}catch{}
+  return true;
+}
+G.PCPIdle416={create,execute,AFTER,blocPicks441,route418,request418,usable418,record418,prepareRoute418,tower418,prepareTower418,boss575,prepareBoss575,towerInvest577,prepareTowerInvest577,marketIdle577,prepareMarketIdle577};
 })(globalThis);
