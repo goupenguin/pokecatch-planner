@@ -1,11 +1,10 @@
 {
-  "version": "4.0.89",
-  "summary": "统一首领推荐与原生自动配队引擎，修复全场景78+好友借宠合排、0.6.332虚拟列表选队、地下防抖锁队及空闲预计算",
-  "sha256": "07d66bb146f20e64e0d5deb64406a9e8ae55a51e95c805af8e4df69e5b080d32",
-  "firefoxSha256": "8b5f33753cb1a2013682546f1e66ff37e52cabf0e3e327f3d909a3acb0dda5ca",
-  "userscriptSha256": "de66d9567d836beb99a44f7aac2ce9f1942f8b9163922c7e91a8f104a6d7e07a",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/5100471c16f2592c1c21b95d9b276a045dbf7415/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/5100471c16f2592c1c21b95d9b276a045dbf7415/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/5100471c16f2592c1c21b95d9b276a045dbf7415/pcplanner.user.js",
-  "revision": "5100471c16f2592c1c21b95d9b276a045dbf7415"
+  "version": "4.1.0",
+  "summary": "死号转糖止损、战斗与地下求解器根治（910图鉴0差、减算35.6%）、0.6.332全规则与手机UI瘦身",
+  "sha256": "59a77c8f5c10d738fa8d89bf86d512a6db0275cd91850d4fedf1607aab6a5d1e",
+  "firefoxSha256": "58d98e8bfe2301766080218e26832ceaa65f721c88783cd945eb507618eb828b",
+  "userscriptSha256": "93c0e46ea35207917f93e4a61f10aaf6a7e64efbd90af74f9072990cf9f69959",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }

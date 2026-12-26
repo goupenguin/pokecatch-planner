@@ -190,8 +190,8 @@ async function verifyNativeAndPlannerWildUI(){
     await box.locator('[data-wild-explain556]').waitFor();
     const txt=await box.innerText();
     assert.match(txt,new RegExp('#'+deadAt+' 门槛 \\d+\\.\\d+%'));
-    assert.match(txt,/已隐藏 \d+ 处会挣脱的目标/);
-    assert.match(txt,/预约提醒/);
+    assert.match(txt,/隐藏 \d+ 处必逃/);
+    assert.match(txt,/预约 #\d+ 必逃/);
     assert.match(txt,/停刷等星桃果到期跳过死序号/);
     assert.match(txt,new RegExp('#'+rescueAt));
     assert.match(txt,/下一期可抓闪点/);

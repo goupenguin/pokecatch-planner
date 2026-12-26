@@ -35,8 +35,7 @@ function familyReport528(entries,name,eta,esc,label){
   const summary=count?(maxed?maxed+' 只满级仍产糖 · ':'')+'带练 '+count+' 只'+
     (soonest?' · '+who(soonest.mon)+' 升级 '+eta(soonest.levelMs):''):groups.size?'展开看家族收益':'';
   return {summary,html:!groups.size?'':'<section data-pen-family528 style="white-space:normal;overflow-wrap:anywhere"><b>家族带练</b>'+
-    output.join('')+'<small>按连续在线估算，离线最多结算 8 小时，未计额外战斗或喂糖。每只单独计时，升级后重新分配。'+
-    ([...groups].some(g=>g.approx&&!g.unknown)?'地区未同步，经验按参考表估算。':'')+'</small></section>'};
+    output.join('')+([...groups].some(g=>g.approx&&!g.unknown)?'<small>离线最多结算 8 小时 · 经验按参考表估算</small>':'')+'</section>'};
 }
 PCP.familyReport528=familyReport528;
 })(PCP);

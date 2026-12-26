@@ -265,7 +265,7 @@ function draw(host,rows,guard=null){
       do{fill()}while(limit<visible.get(key)&&limit<order.length);
     }
   }
-  add(wrap,'p','仅看本机记录。野闪按目击时的投球条件，地下与糖厂、塔分开核对固定预报、差值和模拟区间。NPC 比较接单结果。遇游戏改版、次数错位或旧档仅暂停对应自动操作，缺回执与条件变化不补零、不计。').className='sub';
+  add(wrap,'p','仅统计本机回执 · 缺回执或改版不计入').className='sub';
   host.replaceChildren(wrap);
 }
 function bindView(currentOwner,read=getLocal,extra=null){

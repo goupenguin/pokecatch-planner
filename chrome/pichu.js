@@ -592,8 +592,7 @@ function spiky183(s,key){
     (blocked?'<div>槽已满，腾位后重新计时。</div>':'')+
     (s.eggEstimated165||s.eggWait165?'<div>蛋序待核实，以下仅为假设。</div>':'')+
     t.forms.map(form).join('')+'<b style="color:#97f1da">✨ 接下来能闪的刺刺耳</b>'+
-    t.fruit.map(opportunity).join('')+(t.fruit.length<3?'<div>未来 10 万颗内只找到 '+t.fruit.length+' 次。</div>':'')+
-    '<small>从存档进度起算，假设持续有空槽、亲本不变、无插入蛋和加速。按本地规则推演，实际记录优先。</small></div>';
+    t.fruit.map(opportunity).join('')+(t.fruit.length<3?'<div>未来 10 万颗内只找到 '+t.fruit.length+' 次。</div>':'')+'</div>';
 }
 
 // Four chronological *future* eggs, independent of the occupied incubators.
@@ -669,7 +668,7 @@ function futureGrid207(current){
   if(!rows.length)return '';
   const hits=rows.filter(x=>x.result===true).map(x=>x.n);
   const unknown=rows.some(x=>x.result===null);
-  return '<div style="margin:8px 0 3px;font-weight:700">接下来 '+rows.length+' 颗蛋</div><div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px">'+rows.map(x=>eggCard207('第 '+x.n+' 颗',x.result===true,'<small style="display:block;color:'+(x.result===true?'#e9bb42':'var(--muted,inherit)')+'">'+(x.result===true?'预计异色':x.result===false?'普通色':x.why||'待同步')+(x.boost?' · 果':'')+'</small>','data-egg-next="'+x.n+'" data-egg-result="'+(x.result===null?'unknown':x.result?'shiny':'normal')+'"')).join('')+'</div><small style="display:block;margin:5px 0">'+(hits.length?'预计第 '+hits.join('、')+' 颗为异色':unknown?parentHint518(rows.find(x=>x.result===null)?.why)||'等待同步':'接下来四颗暂无异色')+(unknown&&hits.length?' · 其余亲本未定':'')+'。按当前亲本、果量和产蛋顺序预测，奖励蛋插入后重新核对。</small>';
+  return '<div style="margin:8px 0 3px;font-weight:700">接下来 '+rows.length+' 颗蛋</div><div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px">'+rows.map(x=>eggCard207('第 '+x.n+' 颗',x.result===true,'<small style="display:block;color:'+(x.result===true?'#e9bb42':'var(--muted,inherit)')+'">'+(x.result===true?'预计异色':x.result===false?'普通色':x.why||'待同步')+(x.boost?' · 果':'')+'</small>','data-egg-next="'+x.n+'" data-egg-result="'+(x.result===null?'unknown':x.result?'shiny':'normal')+'"')).join('')+'</div><small style="display:block;margin:5px 0">'+(hits.length?'预计第 '+hits.join('、')+' 颗异色':unknown?parentHint518(rows.find(x=>x.result===null)?.why)||'等待同步':'接下来 4 颗暂无异色')+(unknown&&hits.length?' · 其余待定':'')+'</small>';
 }
 function incubatorGrid207(s,seq,future){
   const eggs=s.eggs||[],count=Math.min(4,Math.max(1,s.incubators||1,eggs.length));
@@ -681,7 +680,7 @@ function incubatorGrid207(s,seq,future){
     }
     const x=future[i-eggs.length];
     return eggCard207('空槽 '+(i+1),x?.result===true,'<small>'+(x?.result===true?'预计第 '+x.n+' 颗闪':x?.result===false?'预计普通':'待入槽')+'</small>','data-egg-slot="'+(i+1)+'"');
-  }).join('')+'</div><small style="display:block;margin:4px 0">空槽标记表示按当前顺序预计填入的蛋，不代表已经产出。</small>';
+  }).join('')+'</div>';
 }
 function getSequence166(s,key){
   const seed=s.seed,start=s.eggLaid;
@@ -838,7 +837,7 @@ function eggTable166(s,key,native=false,nativeSlots=false){
     '<details data-egg-sequence><summary style="cursor:pointer;padding:9px 0;color:#8cdbff">第 9～24 颗'+(later<0?'':' · 第 '+(later+9)+' 颗有皮丘机会')+'</summary>'+
     (native?'':eggGrid173(seq,enabled,8,24,current))+'</details>':'';
   return head+collection527(s)+eggWindow527(seq)+(native&&!nativeSlots?incubatorGrid207(s,seq,current):'')+
-    laid+'<small>'+(missing?missing+'。右侧四列是不同亲本和用果的假设结果。':'未产蛋 · 序号下按当前亲本和余果预计，右侧四列供对比。')+'</small>'+
+    laid+(missing?'<small>'+missing+'</small>':'')+
     sequence+
     '<details data-rare303><summary>'+(hits.includes(true)?'皮丘倒计时与闪光':next?.count?'刺刺耳皮丘 · 第 '+next.count+' 颗有机会':'皮丘形态与闪光')+'</summary>'+(native?'':planner(s,key)+spiky183(s,key))+'</details>'+
     '<details data-compare300><summary>对比亲本和用果</summary>＋表示用靛莓果，闪亲指闪光亲本。'+preview+future+'</details>'+

@@ -37,7 +37,7 @@ async function setup(browser,width,kind){
  const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris'}).format(E.time());
 
  Object.assign(S,{trainer:{id:498,since:651,name:'Demo'},team:[],mons:[],adv:{chapter:0,unlocked:101,badges:['Forêt','Ma\u00eetre Kanto','Ma\u00eetre Sinnoh'],nodes:[{name:'Route 1',type:'wild'}],node:0,gifts:{}}});
- S.fl={day,under:{},used:{},copies:{}};S.eventTeams={};S.under={day,best:150,extra:n-1,used:{},slots:[],sent:0,n:1,next:['flooded','ancient','crystal','volcanic'].slice(0,n)};
+ S.fl={day,under:{},used:{},copies:{}};S.eventTeams={};S.under={day,best:150,extra:n-1,used:{},slots:[],sent:0,n:1,next:(kind==='quota'?['volcanic','dark']:['flooded','ancient','crystal','volcanic']).slice(0,n)};
  S.mons=[1,4,7,65,130,149,3,6,9,74,111,112,93,94,56,55].slice(0,3*n+3).map((id,i)=>({uid:'u'+i,id,level:65,rank:1,xp:0,shiny:false}));
  const list=kind==='empty'?[]:[{name:'测试',uid:'demo',since:123,pts:10000,status:'accepted',lend:[{u:'a',id:149,level:100,rank:5,shiny:true},{u:'x',id:373,level:100,rank:5,shiny:true},{u:'z',id:6,level:96,rank:4}]}];
  if(kind.startsWith('prior')){
