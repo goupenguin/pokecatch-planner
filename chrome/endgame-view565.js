@@ -83,9 +83,11 @@ function analyzeMon(entry,ownedMap,snap,C,D){
   if(curTaste<TASTE_FULL&&!other){
     const blk=T_SHORT[plus]+(fill>0?'×'+fill:'方块');
     parts.push(rainbow>0?'彩虹×'+rainbow+'+'+blk:blk);
+  }else if(curTaste<TASTE_FULL&&other&&!other.full){
+    parts.push('补满'+(T_SHORT[other.k]||other.k)+'或重洗'+T_SHORT[plus]);
   }
   const cur=l>=100&&r>=5?'已满级满阶':l+'级'+r+'阶';
-  const verb=parts.length===1&&parts[0]!=='升5阶'?'缺吃':'缺';
+  const verb=parts.length===1&&parts[0]!=='升5阶'&&!parts[0].startsWith('补满')?'缺吃':'缺';
   let deficit=cur+' · '+verb+parts.join('+');
   if(other&&!other.full)deficit+='（原喂过'+T_SHORT[other.k]+'）';
   const stock=snap.items||{};
@@ -143,15 +145,27 @@ function chip(parent,i,s,nm,size=38){
 function render(box,snap,D,api={}){
   if(!box)return;
   ensureStyle566();
-  box._snap=snap;
-  const nm=api.name||(id=>D?.species?.sp?.[id]?.n||('#'+id));
   const data=summarize(snap,D,G.PCC,api);
+  const rKey578=data?[snap,subView,teamKind,data.todayCandy||'',data.todayBloc||0].join('|'):'loading';
+  if(box._snap===snap&&box._rKey578===rKey578&&box.childElementCount)return;
+  const openFolds578=new Set([...box.querySelectorAll('details[open]')].map(d=>d.querySelector('summary')?.textContent?.trim()).filter(Boolean));
+  const hadContent578=box.childElementCount>0&&box._subView578===subView&&box._teamKind578===teamKind;
+  box._snap=snap;box._rKey578=rKey578;box._subView578=subView;box._teamKind578=teamKind;
+  const nm=api.name||(id=>D?.species?.sp?.[id]?.n||('#'+id));
   box.replaceChildren();
   box.dataset.endgame565='1';
   if(!data){
     el(box,'正在载入全游戏终极毕业表…',soft);
     return;
   }
+  const restoreFolds578=()=>{
+    if(!hadContent578)return;
+    for(const d of box.querySelectorAll('details')){
+      const t=d.querySelector('summary')?.textContent?.trim();
+      if(t&&openFolds578.has(t))d.open=true;
+    }
+  };
+  queueMicrotask(restoreFolds578);
   const {eg,items,byKey,done,todo,missing,todayFocus,todayCandy,todayBloc}=data;
   const pct=Math.round(done.length*100/Math.max(1,items.length));
 

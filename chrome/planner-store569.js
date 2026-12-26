@@ -54,8 +54,9 @@
     const tier = gemTierOf(m.i, D);
     if (tier == null) return { needed: need, have: 0, tier: null, ready: false };
     const types = D?.bloc?.sp?.[m.i]?.[1] || D?.species?.sp?.[m.i]?.t || [];
+    const keys = G.PCC?.gemKeys ? G.PCC.gemKeys(m.i) : [...new Set(types.map(ty => String(ty).toLowerCase() + ':' + tier))];
     let have = 0;
-    for (const ty of types) have += itemQty(gems, ty + '.' + tier);
+    for (const k of keys) have += itemQty(gems, k);
     return { needed: need, have, tier, ready: have >= need && (m.l || 1) >= 100 };
   }
 

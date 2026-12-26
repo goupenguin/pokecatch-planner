@@ -14,7 +14,7 @@ const T_ITEM = { atk: 'taste-spicy', spa: 'taste-dry', def: 'taste-sour', spd: '
 const TYPE_ZH = { normal:'一般', fire:'火', water:'水', electric:'电', grass:'草', ice:'冰', fighting:'格斗', poison:'毒', ground:'地面', flying:'飞行', psychic:'超能力', bug:'虫', rock:'岩石', ghost:'幽灵', dragon:'龙', dark:'恶', steel:'钢', fairy:'妖精' };
 
 const PREF_ALLOWLIST = [
-  'pcp-dexf', 'pcp-boxf', 'pcp-boxsort', 'pcp-render74', 'pcpHudOp', 'pcpHud220',
+  'pcp-pref', 'pcp-dexf', 'pcp-boxf', 'pcp-boxsort', 'pcp-render74', 'pcpHudOp', 'pcpHud220',
   'pcpHudMini', 'pcp-goal', 'pcp-skin', 'pcp-zoom', 'pcp-text224', 'pcp-fit'
 ];
 
@@ -33,10 +33,11 @@ function endgameStockRoi(summary, snap){
     const rbOk = needRb === 0 || rb >= needRb;
     const levelGap = Math.max(0, 100 - (x.m?.l || 0));
     const rankGap = Math.max(0, 5 - (x.m?.r || 0));
-    const canFinishTasteNow = colorOk && rbOk;
+    const hasOtherPartial = !!(x.other && !x.other.full);
+    const canFinishTasteNow = !hasOtherPartial && colorOk && rbOk;
     const readyNow = canFinishTasteNow && rankGap === 0 && (levelGap === 0 || rare >= Math.min(levelGap, 25));
     const roiScore = (readyNow ? 1000 : 0) + (canFinishTasteNow ? 300 : 0) + (x.todayHit?.length ? 180 : 0) + x.total * 18 - rankGap * 40 - levelGap * 0.6 - needRb * 12;
-    let tag = readyNow ? '🟢 库存已齐·立即可毕业' : canFinishTasteNow ? '🟡 口味糖够·差练级升阶' : '🔵 高通用核心·待补口味';
+    let tag = readyNow ? '🟢 库存已齐·立即可毕业' : canFinishTasteNow ? '🟡 口味糖够·差练级升阶' : hasOtherPartial ? '🟠 需补满原口味或重洗' : '🔵 高通用核心·待补口味';
     if(x.todayHit?.length) tag = '⭐ 今日上场 · ' + tag;
     scored.push({ x, roiScore, readyNow, canFinishTasteNow, tag });
   }
@@ -52,33 +53,48 @@ function dailyCockpit(snap, D, ctx = {}){
   const nm = ctx.name || (id => D?.species?.sp?.[id]?.n || ('#' + id));
 
   // Row 1: Underground slots
-  const u = snap.under || {};
-  const maxSlots = 4;
-  const activeSlots = Array.isArray(u.slots) ? u.slots.length : 0;
-  const claimable = Array.isArray(u.slots) ? u.slots.filter(s => s && s.end && s.end <= now).length : 0;
+  const u = snap.under || null;
+  const extraSlots = Math.max(0, Math.min(3, Math.floor(+(u?.extra || 0))));
+  const maxSlots = 1 + extraSlots;
+  const perDay = 8 + Math.min(2, extraSlots);
+  const sentToday = u && u.day === today ? Math.max(0, Math.floor(+u.sent || 0)) : 0;
+  const runsLeft = Math.max(0, perDay - sentToday);
+  const activeSlots = Array.isArray(u?.slots) ? u.slots.length : 0;
+  const claimable = Array.isArray(u?.slots) ? u.slots.filter(s => s && (s.rc != null || (s.end && s.end <= now))).length : 0;
   const idleSlots = Math.max(0, maxSlots - activeSlots);
-  const ugTone = claimable > 0 ? 'warn' : idleSlots > 0 ? 'info' : 'ok';
-  const ugText = claimable > 0
-    ? `${claimable} 队已回城可领奖 · 空槽 ${idleSlots}`
-    : idleSlots > 0
-      ? `空闲 ${idleSlots} 槽可派 · 在途 ${activeSlots} 队`
-      : `4 队全部在途中 · 无需操作`;
+  const ugTone = !u ? 'muted' : claimable > 0 ? 'warn' : (idleSlots > 0 && runsLeft > 0) ? 'info' : 'ok';
+  const ugText = !u
+    ? '暂未读取到地下通道数据'
+    : claimable > 0
+      ? `${claimable} 队已回城可领奖 · 空槽 ${idleSlots}`
+      : runsLeft === 0
+        ? `今日 ${perDay} 趟已派满${activeSlots ? ` · 在途 ${activeSlots} 队` : ''}`
+        : idleSlots > 0
+          ? `空闲 ${idleSlots} 槽可派 · 今日余 ${runsLeft} 趟`
+          : `${maxSlots} 队全部在途中 · 无需操作`;
 
   // Row 2: Candy Factory & Pokébloc Boss
-  const candyLeft = Math.max(0, +(snap.candy?.left ?? (snap.candy?.last?.day === today ? 0 : 1)));
-  const blocLeft = Math.max(0, +(snap.bloc?.left ?? (snap.bloc?.last?.day === today ? 0 : 1)));
+  const evCandy = G.PCP?.eventDaily ? G.PCP.eventDaily(snap, 'candy', now, today) : null;
+  const evBloc = G.PCP?.eventDaily ? G.PCP.eventDaily(snap, 'bloc', now, today) : null;
+  const candyLeft = evCandy ? Math.max(0, +evCandy.left || 0) : Math.max(0, +(snap.candy?.left ?? (snap.candy?.last?.day === today ? 0 : 1)));
+  const blocLeft = evBloc ? Math.max(0, +evBloc.left || 0) : Math.max(0, +(snap.bloc?.left ?? (snap.bloc?.last?.day === today ? 0 : 1)));
+  const candyRunning = !!snap.candy?.run;
+  const blocRunning = !!snap.bloc?.run;
   const todayType = snap.program8?.day === today ? snap.program8.candy : snap.candy?.run?.type;
-  const dailyDone = candyLeft === 0 && blocLeft === 0;
+  const dailyDone = !candyRunning && !blocRunning && candyLeft === 0 && blocLeft === 0;
   const dailyTone = dailyDone ? 'ok' : 'info';
   const dailyText = dailyDone
     ? '今日糖厂与宝可方块已全部完成 ✓'
-    : `糖厂${todayType ? '（' + (TYPE_ZH[todayType] || todayType) + '）' : ''}余 ${candyLeft} 次 · 方块余 ${blocLeft} 次`;
+    : `糖厂${todayType ? '（' + (TYPE_ZH[todayType] || todayType) + '）' : ''}${candyRunning ? '进行中' : '余 ' + candyLeft + ' 次'} · 方块${blocRunning ? '进行中' : '余 ' + blocLeft + ' 次'}`;
 
   // Row 3: Shiny / Weather Raid / 3-Slot Trade
   const trade = G.PCP?.tradeState107 && snap.trade107 ? G.PCP.tradeState107(snap, D.species) : null;
   const offersUsed = trade ? trade.concurrentUsed : 0;
   const offersMax = trade ? trade.concurrentMax : 3;
-  const expiringTrade = (snap.trade107?.offers || []).some(o => o && o.end && o.end > now && o.end - now < 30 * 60000);
+  const expiringTrade = (snap.trade107?.offers || []).some(o => {
+    const exp = o && (o.expires || o.end);
+    return exp && exp > now && exp - now < 30 * 60000;
+  });
   const hasLock = !!(ctx.lock && ctx.lock.id);
   const evtTone = expiringTrade ? 'warn' : hasLock ? 'info' : 'muted';
   const evtParts = [];
@@ -89,14 +105,17 @@ function dailyCockpit(snap, D, ctx = {}){
 
   // Row 4: Nursery Eggs & Spiky-Eared Pichu
   const eggs = Array.isArray(snap.eggs) ? snap.eggs : [];
-  const readyEggs = eggs.filter(e => e && e.at && e.at <= now).length;
-  const nextEgg = eggs.filter(e => e && e.at && e.at > now).sort((a, b) => a.at - b.at)[0];
+  const eggAt = e => e && (e.hatchAt || e.at || 0);
+  const readyEggs = eggs.filter(e => eggAt(e) > 0 && eggAt(e) <= now).length;
+  const nextEgg = eggs.filter(e => eggAt(e) > now).sort((a, b) => eggAt(a) - eggAt(b))[0];
   const eggTone = readyEggs > 0 ? 'warn' : eggs.length ? 'info' : 'muted';
   const eggText = readyEggs > 0
     ? `${readyEggs} 颗蛋可领孵化 · 在槽 ${eggs.length}`
     : nextEgg
-      ? `在槽 ${eggs.length} 颗 · 最快 ${Math.max(1, Math.ceil((nextEgg.at - now) / 60000))} 分钟后孵出`
-      : '培育屋暂无在槽蛋';
+      ? `在槽 ${eggs.length} 颗 · 最快 ${Math.max(1, Math.ceil((eggAt(nextEgg) - now) / 60000))} 分钟后孵出`
+      : eggs.length
+        ? `在槽 ${eggs.length} 颗蛋 · 孵化计时同步中`
+        : '培育屋暂无在槽蛋';
 
   // Row 5: Today's Highest-ROI Endgame Core (cached via PCEndgameView565.summarize)
   let roiTone = 'muted', roiText = '进入「终极培养」查看 125 只毕业路线';
@@ -133,16 +152,17 @@ const dexChannelCache = new WeakMap();
 function getOwnedBaseSet(snap, D){
   let cached = dexChannelCache.get(snap);
   if(cached) return cached;
-  const ownedIds = new Set(), ownedBases = new Set(), shinyBases = new Set();
+  const ownedIds = new Set(), shinyIds = new Set(), ownedBases = new Set(), shinyBases = new Set();
   for(const m of snap?.mons || []){
     if(!m || String(m.u).startsWith('f:')) continue;
     const id = +m.i;
     ownedIds.add(id);
+    if(m.s) shinyIds.add(id);
     const b = +(D?.species?.sp?.[id]?.b || id);
     ownedBases.add(b);
     if(m.s) shinyBases.add(b);
   }
-  cached = { ownedIds, ownedBases, shinyBases };
+  cached = { ownedIds, shinyIds, ownedBases, shinyBases };
   dexChannelCache.set(snap, cached);
   return cached;
 }
@@ -155,7 +175,8 @@ function dexChannel(id, D, snap, dexMode = 'normal'){
   const huntIds = G.PCP?.huntIds || [];
   const isRaid = !!(D?.boss?.kind?.[numId] === 'raid' || D?.boss?.kind?.[numId] === 'legend' || D?.boss?.kind?.[numId] === 'mega');
   const prevList = D?.evo?.from?.[numId] || D?.evo?.from?.[String(numId)] || [];
-  const hasPrev = Array.isArray(prevList) && prevList.some(e => e && info.ownedIds.has(+e.from));
+  const evoPool = wantShiny ? info.shinyIds : info.ownedIds;
+  const hasPrev = Array.isArray(prevList) && prevList.some(e => e && evoPool.has(+e.from));
 
   if(hasPrev){
     return { key: 'evo', cls: 'c-evo', label: '💎 已有进化前·直接进化', jump: 'box' };
@@ -227,10 +248,11 @@ function tradeListingAdvisor(snap, D){
     const dem3Pct = rec.s && pool.length > 1
       ? Math.round(100 * pool.filter(v => sScore / v >= 2.5).length / (pool.length - 1))
       : 0;
-    const isHot = rec.s ? (sScore >= 1.85 || dem3Pct >= 20) : (+(D.market221?.score?.[bId] || 0) >= 2.2);
+    const nScore = +(D.market221?.score?.[bId] ?? D.species?.market72?.score?.[bId] ?? 0);
+    const isHot = rec.s ? (sScore >= 1.85 || dem3Pct >= 20) : (nScore >= 2.2);
     const score = rec.s
       ? (500 + sScore * 120 + dem3Pct * 2 + Math.min(surplus, 6) * 8)
-      : (Math.min(surplus, 8) * 18 + (+(D.market221?.score?.[bId] || 0)) * 40);
+      : (Math.min(surplus, 8) * 18 + nScore * 40);
     candidates.push({ ...rec, name: sp.n, surplus, tier, tierTxt: tierLabel[tier], sScore, dem3Pct, isHot, score });
   }
   candidates.sort((a, b) => b.score - a.score || b.surplus - a.surplus);
@@ -271,7 +293,7 @@ function importPrefs(jsonText){
 }
 
 function settingsQuickHub(snap, ctx = {}){
-  const renderMode = (() => { try{ return localStorage.getItem('pcp-render74') || 'auto'; }catch(_){ return 'auto'; } })();
+  const renderMode = ctx.renderMode || (() => { try{ return localStorage.getItem('pcp-render74') || 'auto'; }catch(_){ return 'auto'; } })();
   const localDex = Array.isArray(snap?.dexCaught) ? snap.dexCaught.length : (snap?.mons?.length || 0);
   const localShiny = Array.isArray(snap?.dexShiny) ? snap.dexShiny.length : (snap?.mons?.filter(m => m.s).length || 0);
   const localWild = snap?.wildN ?? '—';

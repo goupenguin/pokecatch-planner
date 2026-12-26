@@ -147,7 +147,7 @@
   }
 
   function createSampler(durationMs = 300000){
-    let active = false, startAt = 0, timer = 0, raf = 0, po = null;
+    let active = false, startAt = 0, endAt = 0, timer = 0, raf = 0, po = null;
     let longTasks = 0, longMaxMs = 0, longSumMs = 0;
     let frames = 0, slowFrames = 0, lastFrame = 0;
     let batStart = null, batEnd = null, charging = null;
@@ -190,6 +190,7 @@
       if(active) return status();
       active = true;
       startAt = Date.now();
+      endAt = 0;
       longTasks = 0; longMaxMs = 0; longSumMs = 0;
       frames = 0; slowFrames = 0; lastFrame = 0;
       batStart = null; batEnd = null; charging = null;
@@ -219,6 +220,7 @@
     function stop(){
       if(!active) return status();
       active = false;
+      endAt = Date.now();
       if(timer){ clearTimeout(timer); timer = 0; }
       if(raf && typeof cancelAnimationFrame === 'function'){ cancelAnimationFrame(raf); raf = 0; }
       if(po){ try{ po.disconnect(); }catch(_){} po = null; }
@@ -229,7 +231,7 @@
     }
 
     function status(){
-      const elapsedMs = startAt ? Math.max(0, Date.now() - startAt) : 0;
+      const elapsedMs = startAt ? Math.max(0, (active ? Date.now() : (endAt || Date.now())) - startAt) : 0;
       const elapsedSec = Math.round(elapsedMs / 1000);
       const fps = frames > 1 && elapsedMs > 500 ? +(frames * 1000 / Math.min(elapsedMs, durationMs)).toFixed(1) : null;
       const batDelta = batStart != null && batEnd != null ? batStart - batEnd : null;

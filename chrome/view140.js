@@ -352,7 +352,7 @@ function controller(makeWorker,url,name,portrait){
       body.replaceChildren();add(body,'库存已变化，旧用糖和宝石方案已隐藏。请按当前阵容重算。');
     }else paint(body,res,saved,name,portrait);
     const target577=res.next?.f||200;
-    const towerDone577=job.kind==='tower'&&res.base?.values?.every(f=>f>=target577)||towerRoute303(res).at(-1)?.hits===res.base?.values?.length;
+    const towerDone577=job.kind==='tower'&&(res.base?.values?.every(f=>f>=target577)||towerRoute303(res).at(-1)?.hits===res.base?.values?.length);
     const actBar=add(body,'','display:flex;gap:6px;flex-wrap:wrap;margin-top:8px');
     if(job.kind==='tower'&&!changed&&!towerDone577&&res.rows.length>1&&!res.done174&&res.signature===PCT.signature(job.snap))
       button(actBar,res.path174?'继续合练冲 '+target577+' 层':'算合练冲 '+target577+' 层',true,()=>run(true,false,false,true));
@@ -403,6 +403,15 @@ function controller(makeWorker,url,name,portrait){
     box.style.maxHeight=active==='tower'&&!anchor?'none':'60vh';
     box.style.overflow=active==='tower'&&!anchor?'visible':'auto';
     const priorTop=manual?0:box.scrollTop;
+    const memHit578=!refresh&&!more&&!route&&typeof job!=='string'?cache.get(next):null;
+    const memValid578=memHit578&&Date.now()>=memHit578.at&&(job.kind==='tower'||Date.now()-memHit578.at<HOUR)&&
+      !(active==='under'&&memHit578.rows?.some(x=>!s.mons.some(y=>String(y.u)===String(x.u))));
+    if(memValid578&&body?.isConnected&&box.contains(body)&&key&&active!=='under'){
+      cancel();key=next;expires=active==='tower'?Infinity:memHit578.at+HOUR;
+      show(memHit578,job);
+      if(priorTop&&box.isConnected&&!box.scrollTop)box.scrollTop=priorTop;
+      return;
+    }
     cancel();key=next;expires=Date.now()+HOUR;box.replaceChildren();box.scrollTop=0;
     const retain=()=>{if(priorTop&&box?.isConnected&&!box.scrollTop)box.scrollTop=priorTop};
     if(active!=='tower')add(box,active==='under'?'地下培养 · 先看能多走几层':'五阶培养 · 先看能跨哪一档','font-size:14px;font-weight:750');

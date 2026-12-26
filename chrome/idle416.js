@@ -330,7 +330,7 @@ async function prepareMarketIdle577(item,{store,makeWorker,valid,signal}){
   try{saved=(await store.get(slot))?.[slot]}catch{}
   check();
   if(saved?.key===item.key&&Array.isArray(saved.data?.rows))return 'hit';
-  const data=await execute(makeWorker,'market221.js',{raw:item.raw,now:item.now,minutes:180},signal);
+  const data=await execute(makeWorker,'market221.js',{raw:item.raw,now:item.now,minutes:240},signal);
   check();
   if(!data||data.error||!Array.isArray(data.rows))throw Error(data?.error||'NPC 上架预告未算完');
   try{await store.set({[slot]:{key:item.key,hour:item.hour,owner:item.owner,stamp:item.stamp,at:Date.now(),data}})}catch{}

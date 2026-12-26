@@ -2588,7 +2588,8 @@ function wildDeadCandy561(s,W,species,capture,opt={}){
   const to=cfg.to;
   const side=reg=>!!to&&(reg==='kanto2'?'johto':reg||'kanto')===to?1:0;
   const teamSet=new Set((s.team||[]).map(String));
-  const buddyUid=s.buddy?.uid!=null?String(s.buddy.uid):'';
+  const rawBuddy578=s.buddy&&typeof s.buddy==='object'?s.buddy.uid:s.buddy;
+  const buddyUid=rawBuddy578!=null&&rawBuddy578!==''?String(rawBuddy578):'';
   // Group owned mons by (collection side, family root) once — O(N) over s.mons
   const famMons=new Map();
   const sameShinyR0=new Map();

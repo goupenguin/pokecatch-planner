@@ -74,12 +74,12 @@ const localStore={
   async remove(keys,cb){update(Object.fromEntries((Array.isArray(keys)?keys:[keys]).map(k=>[k,{oldValue:store[k]}])));cb?.()}
 };
 const noop=()=>{},id='pcplanner-userscript',tab={id:1,active:true,url:location.href};
-function sendMessage(msg,cb){
+function sendMessage(msg,cb,senderUrl){
   return new Promise(resolve=>{
     let sent=false,wait=false;
     const respond=value=>{if(sent)return;sent=true;if(typeof cb==='function')cb(value);resolve(value)};
     for(const fn of messages.listeners)try{
-      const r=fn(msg,{id,tab,url:location.href,frameId:0},respond);
+      const r=fn(msg,{id,tab,url:senderUrl||location.href,frameId:0},respond);
       if(r===true)wait=true;else if(r?.then){wait=true;r.then(x=>{if(x!==undefined)respond(x)},()=>respond())}
     }catch{}
     if(!wait)respond();else if(!sent)setTimeout(respond,45000);
@@ -93,7 +93,7 @@ runtime.openPlanner403=(frame,params)=>{
   const hooks=[],ev={addListener(fn){hooks.push(fn);change.addListener(fn)},removeListener(fn){change.removeListener(fn)}};
   const frameApi={...api,storage:{local:localStore,onChanged:ev}};
   const frameEvent=event();
-  frameApi.runtime={...runtime,onMessage:{addListener(fn){frameEvent.addListener(fn);messages.addListener(fn)},removeListener(fn){messages.removeListener(fn)}}};
+  frameApi.runtime={...runtime,sendMessage:(msg,cb)=>sendMessage(msg,cb,base+'planner.html'),onMessage:{addListener(fn){frameEvent.addListener(fn);messages.addListener(fn)},removeListener(fn){messages.removeListener(fn)}}};
   const off=()=>{for(const fn of hooks)change.removeListener(fn);for(const fn of frameEvent.listeners)messages.removeListener(fn)};
   Object.defineProperty(frame,'_pcpLocal',{configurable:true,value:{api:frameApi,params,localWorker403,get,off}});
   const setup=blob('(()=>{const a=frameElement._pcpLocal;window.browser=a.api;window.chrome=a.api;window.fetch=a.get;window.Worker=a.localWorker403;window.pcpQuery403=a.params;window.addEventListener("pagehide",a.off,{once:true})})()');
