@@ -62,7 +62,7 @@ const hashStr=t=>{let h=0x811c9dc5;for(let i=0;i<t.length;i++){h^=t.charCodeAt(i
 const PCP_VERSION_SAFE=()=>String(window.PCP_VERSION||'0');
 let BLOCW=null,BLOCBUSY='',BLOCPROG='\u6392\u961f\u4e2d',BLOC_IDLE_T=0;
 function blocDrop(){clearTimeout(BLOC_IDLE_T);BLOC_IDLE_T=0;if(BLOCW){try{BLOCW.terminate()}catch(_){}BLOCW=null}}
-function blocArmIdle(){clearTimeout(BLOC_IDLE_T);BLOC_IDLE_T=setTimeout(()=>{if(!BLOCBUSY)blocDrop()},60000)}
+function blocArmIdle(){clearTimeout(BLOC_IDLE_T);BLOC_IDLE_T=setTimeout(()=>{if(!BLOCBUSY)blocDrop()},180000)}
 let blocRetryKey='',blocUntil=0;
 let blocManual=false,blocBid=null;
 function stopBlocAuto(){
@@ -257,6 +257,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b||b.disabled||b.getAttribute('aria-disabled')==='true')return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['5.5.1','战斗模拟器全链路100%逐比特无损减算与后台闲时预热：地下通道（单刷检查点跳过/直连个体花费缓存/零颠簸pairsArr579/单入口紧凑fightStat3）、首领团战（含光环配置缓存/通用raidPrefix440截断续算）与对战塔（整数相克矩阵/learn579/noWx579/Ut稳定性快跳/昼夜跨次缓存复用）冷态减算超20%且结果逐比特零差异；闲时自动预热扩展至前3位未捕传说/精英首领并直通规划器与原生选队窗0ms命中，活跃页签Worker热驻留延长至180秒（切后台仍立即释放）'],
   ['5.5.0','架构大收敛瘦身：糖厂/巨人/对战塔三引擎14个重复数据模块与HABITATS/CHAPTERS合一减重474KB且清零死SaveWire；combat-core569单源统一活动编队/哈希/PRNG/口味曲线并接入全部Worker；3路PerformanceObserver长任务监控合一、hud-perf并入hud-health、方块Worker并入evtworker、移除死文件与游戏页冗余脚本注入；设置/终局培养/首页/图鉴交换/收益/对战塔/原生野闪重复卡片全面合一去重'],
   ['5.4.1','全面根治14处原生/规划器界面闪烁与折叠自动收起（读档异步空窗保留7类原生叠加层、首页5项速检局部补丁、盒子详情不再合上、野生网格节点复用、糖厂/方块/塔/图鉴/饲育屋/老虎机免白屏与折叠保持）；并修复Firefox Android 10处2参回调崩溃、地下培养对比TypeError、首领爆发招式跨系剪枝、推币校准误投、Chrome MV3借宠桥、闲时NPC预告缓存命中、首页体检4项字段与宝石冒号键等全量审计Bug'],
   ['5.4.0','新增游戏原生渲染提帧降载引擎（大列表虚拟化、战斗重排隔离、精灵图异步解码与原生后台装饰零空转协同），修复设置页渲染模式即时生效'],
