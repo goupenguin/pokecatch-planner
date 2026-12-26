@@ -47,8 +47,8 @@ async function retryRead(load){
     return load();
   }
 }
-async function loadData(){await (window.PCP_DATA_PROBE||Promise.resolve());const BASE=(window.PCP_DATA_BASE||'data/');const f=['meta','species','ug','boss','xp','mega','guides','dex','farm','taste','breed','evo','route','wx','bloc','moves','live','wild','capture','story','obtainable','legplaces','ug-ult','atlas','special'];
-  const opt=new Set(['obtainable','legplaces','ug-ult','atlas','special']);
+async function loadData(){await (window.PCP_DATA_PROBE||Promise.resolve());const BASE=(window.PCP_DATA_BASE||'data/');const f=['meta','species','ug','boss','xp','mega','guides','dex','farm','taste','breed','evo','route','wx','bloc','moves','live','wild','capture','story','obtainable','legplaces','ug-ult','atlas','special','whole403','endgame565'];
+  const opt=new Set(['obtainable','legplaces','ug-ult','atlas','special','whole403','endgame565']);
   const got=await Promise.all(f.map(n=>{const fetchData=()=>fetch(BASE+n+'.json',{cache:'no-cache'}).then(r=>r.ok?r.json():(opt.has(n)?null:Promise.reject(new Error('HTTP '+r.status))));return opt.has(n)?fetchData().catch(()=>null):retryRead(fetchData)}));
   f.forEach((n,i)=>{if(n==='ug-ult')D.ugUlt=got[i];else D[n]=got[i]});
   C.validateCombat(D);
@@ -257,6 +257,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b||b.disabled||b.getAttribute('aria-disabled')==='true')return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['4.0.91','新增「培养 → 🏆 终极毕业」总表（18系糖厂/16方块/6地下最终最强队与125只全玩法核心进度），详情页/糖厂/方块统一唯一口味并保护已满原口味不重洗，卡片直出缺项（缺吃哪色方块/彩虹/经验糖/升阶）与终极核心标记，并优化方块与口味计算速度'],
   ['4.0.90','修复地下自动换队与0.6.332虚拟列表/隔离环境/后台存盘中断，同步0.6.332天气超级团战、达克莱伊与死号转糖'],
   ['4.0.89','统一规划面板与原生选队首领推荐引擎（同源4000次双流评估与章节超级团战多传说规则），修复地下及全活动自动配队与78+好友借宠合排、0.6.332虚拟列表选队、每3秒刷新与放入首推怪变队，恢复轻量模式5分钟空闲预计算'],
   ['4.0.88','0.6.33适配：传说与超级团战重调、专属招式加强、夜晚与借宠异色sb修正、群战五连判石、雾莲果2h团战、推币宝石重抽与传说250球保底'],
@@ -4112,7 +4113,8 @@ document.addEventListener('click',event=>{
 window.PCP_TRAIN={speciesBossVal,allroundData,typeData,gemGuide,trainPlus};
 
 let trainingView='scores';
-const trainingViews={scores:'评分',feed:'喂糖',plan:'路线',types:'属性',gems:'宝石',boss:'通用'};
+const trainingViews={endgame:'🏆 终极毕业',scores:'评分',feed:'喂糖',plan:'路线',types:'属性',gems:'宝石',boss:'通用'};
+if(window.PCEndgameView565)PCEndgameView565.openFromPlanner=()=>{TAB='lv';trainingView='endgame';MAINHTML=null;render();window.scrollTo(0,0)};
 document.addEventListener('click',e=>{
   const btn=e.target.closest?.('[data-training]');
   if(!btn||btn.dataset.training===trainingView||TAB!=='lv')return;
@@ -4124,6 +4126,7 @@ function leveling(){
   const tabs=`<div class="train-nav" role="group" aria-label="培养建议">${Object.entries(trainingViews).map(([id,label])=>
     `<button data-training="${id}" aria-pressed="${id===trainingView}">${label}</button>`).join('')}</div>`;
   switch(trainingView){
+    case 'endgame':return tabs+'<section class="card" id="endgame565-card"></section>';
     case 'scores':return tabs+'<section class="card" id="score-card"></section>';
     case 'feed':return tabs+teamLvCard();
     case 'types':return tabs+typeCard(typeData());
@@ -8944,10 +8947,11 @@ function paintMain(html,same,sy){
   if(TAB==='dex'){const input=main.querySelector('#dex-find');if(input)input.value=dexQuery}
   if(TAB==='box'){fillBox();const q=main.querySelector('#q');if(q)q.parentElement.prepend(q)}
   if(TAB==='lv'){
-    const card=main.querySelector('#score-card');
+    const card=main.querySelector('#score-card'),egCard=main.querySelector('#endgame565-card');
     if(shown)fillSuggestions(main.querySelector('[data-fold="suggestions"] .lvlist'),shown);
     if(retained&&retained._snapshot===SNAP&&retained._job===scoreJob&&card)card.replaceWith(retained);
     else if(card)mountScores(card);
+    if(egCard&&window.PCEndgameView565)PCEndgameView565.render(egCard,SNAP,D,{name:nm,todayCandy:CFST.day?.candy?.type,todayBloc:CFST.day?.bloc?.boss,jump:tab=>{TAB=tab;MAINHTML=null;render();window.scrollTo(0,0)}});
   }
   if(TAB==='ug'||TAB==='breed'){updateUgCountdown();pcpWakePage(updateUgCountdown)}
   arrangeCards(main);
@@ -9183,7 +9187,7 @@ function render(){stopBlocAuto();if(TAB!=='wild')PCP.stopWild521?.();if(TAB!=='r
     let restore;
     try{renderAgenda123=null;
     if(today2112?.open)try{paintToday2112()}catch(err){console.warn('今日安排',err)}
-    advice105=null;const page=(['bosses','box'].includes(TAB)?shelf94():'')+f();let tip='';try{if(TAB!=='candy'&&TAB!=='bloc'){if(TAB!=='raids')tip=pageAdvice105();tip=nextRoute123()+tip}}catch(e){console.warn('next105',e)}const html=tip+page;if(html!==MAINHTML||TAB==='home'&&homeParts212?.token!==painted212?.token&&$('#main').querySelector('[data-fold="todo164"][open],[data-fold="goals164"][open]')||TAB==='lv'&&trainingView==='scores'&&$('#score-card')?._snapshot!==SNAP){if(preserve)restore=anchor218($('#main'));paintMain(html,same,sy)}if(TAB==='raids')refresh417();trainingPage140()}catch(e){MAINHTML=null;$('#main').innerHTML='<section class="card warn">这一页算的时候出错了：'+esc(e.message)+'</section>';console.error(e)}
+    advice105=null;const page=(['bosses','box'].includes(TAB)?shelf94():'')+f();let tip='';try{if(TAB!=='candy'&&TAB!=='bloc'){if(TAB!=='raids')tip=pageAdvice105();tip=nextRoute123()+tip}}catch(e){console.warn('next105',e)}const html=tip+page;if(html!==MAINHTML||TAB==='home'&&homeParts212?.token!==painted212?.token&&$('#main').querySelector('[data-fold="todo164"][open],[data-fold="goals164"][open]')||TAB==='lv'&&trainingView==='scores'&&$('#score-card')?._snapshot!==SNAP||TAB==='lv'&&trainingView==='endgame'&&$('#endgame565-card')?._snap!==SNAP){if(preserve)restore=anchor218($('#main'));paintMain(html,same,sy)}if(TAB==='raids')refresh417();trainingPage140()}catch(e){MAINHTML=null;$('#main').innerHTML='<section class="card warn">这一页算的时候出错了：'+esc(e.message)+'</section>';console.error(e)}
     const g=$('#goal');if(g)g.oninput=g.onchange=()=>{if(!g.isConnected||GOAL===g.value)return;GOAL=g.value;saveGoal();if(!fullRun&&window.PCP_CACHE)(PCP_CACHE.cancel||PCP_CACHE.stop)();scheduleVisible(true);render()};const df=$('#dexf');if(df)df.oninput=df.onchange=()=>{if(!df.isConnected||DEXF===df.value)return;DEXF=df.value;dexPage=0;localStorage.setItem('pcp-dexf',DEXF);render()};
     const bf=$('#boxf');if(bf)bf.oninput=bf.onchange=()=>{if(!bf.isConnected||BOXF===bf.value)return;boxPage=0;BOXF=bf.value;localStorage.setItem('pcp-boxf',BOXF);render()};placeBossDetail(BSCROLL);BSCROLL=false;placeMegaDetail(MSCROLL);MSCROLL=false;restore?.();finishJump();if(PJUMP){PJUMP='';setTimeout(pcpScrollWild,60)}const bs=$('#boxsort');if(bs)bs.oninput=bs.onchange=()=>{if(!bs.isConnected||BOXSORT===bs.value)return;boxPage=0;BOXSORT=bs.value;localStorage.setItem('pcp-boxsort',BOXSORT);render()};
     },0)}
