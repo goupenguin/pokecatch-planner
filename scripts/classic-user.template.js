@@ -82,19 +82,140 @@ function sendMessage(msg,cb,senderUrl){
       const r=fn(msg,{id,tab,url:senderUrl||location.href,frameId:0},respond);
       if(r===true)wait=true;else if(r?.then){wait=true;r.then(x=>{if(x!==undefined)respond(x)},()=>respond())}
     }catch{}
-    if(!wait)respond();else if(!sent)setTimeout(respond,45000);
+    // A background listener can claim the request asynchronously (notably the
+    // underground reader, whose private list must stay in memory).
+    if(!sent&&!wait&&(msg?.pcp==='readFriends570'||msg?.pcp==='readFriendsAnyTab584')){
+      respond({ok:true,cards:readBattleLoans588()});
+    }else if(!wait)respond();else if(!sent)setTimeout(respond,45000);
   });
 }
 const runtime={id,onMessage:messages,onInstalled:event(),onStartup:event(),getManifest:()=>({version,manifest_version:2}),reload:noop,
   getURL:k=>k.endsWith('.png')?assets[k]:base+k,localWorker403,sendMessage};
 const api={storage:{local:localStore,onChanged:change},runtime,tabs:{getCurrent:async()=>tab,get:async()=>tab,query:async()=>[tab],create:async()=>null,onActivated:event(),sendMessage:(_,q)=>sendMessage(q)},
   action:{onClicked:event()},browserAction:{onClicked:event()},alarms:{create:noop,clear:async()=>{},getAll:async()=>[],onAlarm:event()},notifications:{create:async()=>null}};
+
+const saveKey588='gachamon-save-v1',bonuses588=[0,3,6,10,15];
+const sandbox588=page.window||page;
+function roots588(){
+  const roots=new Set();
+  try{if(typeof unsafeWindow!=='undefined'&&unsafeWindow)roots.add(unsafeWindow)}catch{}
+  try{if(sandbox588.wrappedJSObject)roots.add(sandbox588.wrappedJSObject)}catch{}
+  roots.add(sandbox588);roots.add(page);
+  return [...roots];
+}
+function readBattleLoans588(){
+  const roots=roots588(),cards=[];
+  try{
+    if(page.navigator?.onLine!==false&&sandbox588.ONLINE!==0)for(const root of roots){
+      if(root.ONLINE===0||root.navigator?.onLine===false)break;
+      const friends=root.Cloud?.friends;
+      if(!friends?.loaded||!Array.isArray(friends.list))continue;
+      for(const [fi,f] of friends.list.entries()){
+        if(f?.status!=='accepted'||!Array.isArray(f.lend)||!f.lend.length)continue;
+        let tier=0;
+        if(typeof root.FriendLend?.total==='function'&&typeof root.FriendGifts?.level==='function'){
+          const level=+root.FriendGifts.level(root.FriendLend.total(f));
+          if(Number.isInteger(level)&&level>=0&&level<=4)tier=level;
+        }
+        for(const [oi,o] of f.lend.entries()){
+          if(!o||!Number.isInteger(+o.id)||!Number.isInteger(+o.level))continue;
+          const s=+!!o.shiny;
+          const sb=s&&o.sb!=null&&Number.isFinite(+o.sb)?Math.min(20,Math.max(0,Math.floor(+o.sb))):10;
+          cards.push({key:'live588-'+fi+'-'+oi,i:+o.id,l:+o.level,r:+o.rank||0,s,sb,tier,bonus:bonuses588[tier]});
+        }
+      }
+      return cards;
+    }
+  }catch{cards.length=0}
+  try{
+    let raw;
+    for(const root of roots){
+      try{raw=root.localStorage?.getItem(saveKey588)}catch{continue}
+      if(raw!=null)break;
+    }
+    if(!raw)return [];
+    const save=JSON.parse(raw);
+    // Raw game saves use fl. Reuse the core's anonymizer for those copies.
+    const copies=save?.ugLend440?.copies??page.PCP?.ugLendSave440?.(save?.fl)?.copies;
+    const clamp=(x,lo,hi)=>Math.max(lo,Math.min(hi,Number.isFinite(+x)?+x:lo));
+    for(const [k,c] of Object.entries(copies||{})){
+      // Only snapshot keys are anonymous. Never echo a raw f:<uid>:<slot>.
+      if(!/^[\w-]+$/.test(k)||!c||!Number.isInteger(+c.i))continue;
+      const tier=Math.round(clamp(c.tier,0,4));
+      const bonus=Number.isFinite(+c.bonus)?clamp(c.bonus,0,15):bonuses588[tier];
+      cards.push({key:'snap:'+k,i:+c.i,l:Math.round(clamp(c.l??100,1,100)),r:Math.round(clamp(c.r,0,5)),
+        s:+!!c.s,sb:c.sb!=null&&Number.isFinite(+c.sb)?clamp(c.sb,0,20):10,tier,bonus});
+    }
+    return cards;
+  }catch{return []}
+}
+page.__pcpLoanBridge588=Object.freeze({readBattleLoans588});
+
+// Storage is a WebIDL named-property object. Guard the method where it is
+// defined, never assign to a storage key. Overlapping calls share the guard.
+const guards588=new WeakMap();
+function guardSave588(storage){
+  let owner=storage;
+  while(owner&&!Object.hasOwn(owner,'setItem'))owner=Object.getPrototypeOf(owner);
+  if(!owner)return noop;
+  let guard=guards588.get(owner);
+  if(!guard){
+    const desc=Object.getOwnPropertyDescriptor(owner,'setItem');
+    const guarded=function(key,...args){
+      if(String(key)===saveKey588)throw Error('Read-only game save');
+      return desc.value.call(this,key,...args);
+    };
+    Object.defineProperty(owner,'setItem',{...desc,value:guarded});
+    guard={desc,guarded,count:0};guards588.set(owner,guard);
+  }
+  guard.count++;
+  return ()=>{
+    if(--guard.count)return;
+    guards588.delete(owner);
+    if(owner.setItem===guard.guarded)Object.defineProperty(owner,'setItem',guard.desc);
+  };
+}
+// The bundled MAIN readers close over this local binding. Select the page
+// window only during their call, without eval or writing globals to the game.
+let window=sandbox588;
+async function execute588({func,args,files,file}={}){
+  if(files||file||typeof func!=='function')return [];
+  const roots=roots588(),restore=[];
+  try{
+    for(const storage of new Set(roots.map(root=>root.localStorage)))if(storage)restore.push(guardSave588(storage));
+    const previous=window;
+    let result;
+    try{
+      window=roots[0];
+      if(roots.length>1)for(const root of roots){
+        try{if(root.Cloud?.friends?.loaded){window=root;break}}catch{}
+      }
+      result=func(...(args||[]));
+    }finally{window=previous}
+    if(result?.then)result=await result;
+    return [{result}];
+  }finally{for(const release of restore)release()}
+}
+api.scripting={executeScript:execute588};
+api.tabs.executeScript=async (id,details)=> (await execute588(details??id)).map(x=>x.result);
+
+let planner588;
+window.addEventListener('message',e=>{
+  if(e.data?.pcp!=='request-friends584'||!planner588?.tk||e.data.tk!==planner588.tk||
+     e.source!==planner588.frame.contentWindow||!e.source||e.origin!==location.origin)return;
+  // game.js also handles this message in extensions. Reply only once here.
+  e.stopImmediatePropagation();
+  const cards=readBattleLoans588();
+  e.source.postMessage({pcp:'friends584',tk:planner588.tk,ok:cards.length>0,cards},location.origin);
+},true);
 runtime.openPlanner403=(frame,params)=>{
+  const panel={frame,tk:new URLSearchParams(params).get('tk')};
+  planner588=panel;
   const hooks=[],ev={addListener(fn){hooks.push(fn);change.addListener(fn)},removeListener(fn){change.removeListener(fn)}};
   const frameApi={...api,storage:{local:localStore,onChanged:ev}};
   const frameEvent=event();
   frameApi.runtime={...runtime,sendMessage:(msg,cb)=>sendMessage(msg,cb,base+'planner.html'),onMessage:{addListener(fn){frameEvent.addListener(fn);messages.addListener(fn)},removeListener(fn){messages.removeListener(fn)}}};
-  const off=()=>{for(const fn of hooks)change.removeListener(fn);for(const fn of frameEvent.listeners)messages.removeListener(fn)};
+  const off=()=>{if(planner588===panel)planner588=null;for(const fn of hooks)change.removeListener(fn);for(const fn of frameEvent.listeners)messages.removeListener(fn)};
   Object.defineProperty(frame,'_pcpLocal',{configurable:true,value:{api:frameApi,params,localWorker403,get,off}});
   const setup=blob('(()=>{const a=frameElement._pcpLocal;window.browser=a.api;window.chrome=a.api;window.fetch=a.get;window.Worker=a.localWorker403;window.pcpQuery403=a.params;window.addEventListener("pagehide",a.off,{once:true})})()');
   let html=files['planner.html'].replace(/(src|href)="([\w.\/-]+)"/g,(m,attr,k)=>Object.hasOwn(assets,k)?attr+'="'+assets[k]+'"':m);
