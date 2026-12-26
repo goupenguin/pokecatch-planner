@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "4.0.88",
-  "description": "0.6.33适配：传说与超级团战重调、专属招式加强、夜晚与借宠异色sb修正、群战五连判石、雾莲果2h团战、推币宝石重抽与传说250球保底",
+  "version": "4.0.89",
+  "description": "统一首领推荐与原生自动配队引擎，修复全场景78+好友借宠合排、0.6.332虚拟列表选队、地下防抖锁队及空闲预计算",
   "permissions": [
     "alarms",
     "storage",

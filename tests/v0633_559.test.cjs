@@ -402,7 +402,13 @@ if (fs.existsSync(officialPath)) {
   assert.equal(cBuildOnly.version, '0.6.33');
   assert.equal(cBuildOnly.label, '0.6.33 (2c808b8f01)');
 
+  const c06332 = PCP.auditClient558('https://pokecatch-online.app/bundle/app.c66a5bfb29.js', 'e2057e16bb', true);
+  assert.equal(c06332.known, true);
+  assert.equal(c06332.version, '0.6.332');
+  assert.equal(c06332.rewardsCurrent, true);
+  assert.equal(c06332.oddsKnown, true);
+
   const news = readJson('news-zh.json');
-  assert.equal(news[0]?.version, '0.6.33');
-  console.log('PASS 8/8 v0633 LEGEND_PITY (250/+0.1%), bundle 109dfe8b29 & news-zh');
+  assert.ok(news.some(x => x?.version === '0.6.33'));
+  console.log('PASS 8/8 v0633 LEGEND_PITY (250/+0.1%), bundle 109dfe8b29/c66a5bfb29 & news-zh');
 }

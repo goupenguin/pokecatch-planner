@@ -1,11 +1,10 @@
 {
-  "version": "4.0.88",
-  "summary": "0.6.33适配：传说与超级团战重调、专属招式加强、夜晚与借宠异色sb修正、群战五连判石、雾莲果2h团战、推币宝石重抽与传说250球保底",
-  "sha256": "52dfe1695a3bf57b0c10205dceb97d1cc97338054345c05e89ee315167ca36b1",
-  "firefoxSha256": "2c2677742c4a249db4c3406eafd0a9f36a319dec956e3e6b417cef5e5fa70301",
-  "userscriptSha256": "c5c0fc998f1ea8c330089e18e99cfa284825a35217484d7019a3668444392710",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/566b718f47f30f164ba46ffdae53b87cb75f996e/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/566b718f47f30f164ba46ffdae53b87cb75f996e/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/566b718f47f30f164ba46ffdae53b87cb75f996e/pcplanner.user.js",
-  "revision": "566b718f47f30f164ba46ffdae53b87cb75f996e"
+  "version": "4.0.89",
+  "summary": "统一首领推荐与原生自动配队引擎，修复全场景78+好友借宠合排、0.6.332虚拟列表选队、地下防抖锁队及空闲预计算",
+  "sha256": "07d66bb146f20e64e0d5deb64406a9e8ae55a51e95c805af8e4df69e5b080d32",
+  "firefoxSha256": "8b5f33753cb1a2013682546f1e66ff37e52cabf0e3e327f3d909a3acb0dda5ca",
+  "userscriptSha256": "de66d9567d836beb99a44f7aac2ce9f1942f8b9163922c7e91a8f104a6d7e07a",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }

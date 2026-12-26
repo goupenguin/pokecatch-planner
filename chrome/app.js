@@ -257,6 +257,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b||b.disabled||b.getAttribute('aria-disabled')==='true')return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['4.0.89','统一规划面板与原生选队首领推荐引擎（同源4000次双流评估与章节超级团战多传说规则），修复地下及全活动自动配队与78+好友借宠合排、0.6.332虚拟列表选队、每3秒刷新与放入首推怪变队，恢复轻量模式5分钟空闲预计算'],
   ['4.0.88','0.6.33适配：传说与超级团战重调、专属招式加强、夜晚与借宠异色sb修正、群战五连判石、雾莲果2h团战、推币宝石重抽与传说250球保底'],
   ['4.0.87','地下石板串算与未知屏障、六玩法对账与分域错位保护、七日预告、0.6.32自检回退及前十取舍'],
   ['4.0.86','三页排版与悬浮条减负、全体开放形态培养初筛、主动重算及毒瓦斯55%对齐'],
@@ -1644,7 +1645,7 @@ function bossPlanFor(bid,size,rule,elite){const suf=bid+'|'+size+(elite?'|e':'')
     const team=ideal.map(monBy).filter(Boolean);
     let ups=hit.res.ups!=null?hit.res.ups:null;
     if(ups==null){const uh=cacheGet('bossUps|'+suf);if(uh&&uh.res&&Array.isArray(uh.res.ups))ups=uh.res.ups}
-    if(team.length)return {team,alt:alt?{team:(alt.team||[]).map(monBy).filter(Boolean),win:alt.win,dealt:alt.dealt,trial:alt.trial,quick:!!(alt.quick||altQuick)}:null,win:hit.res.win,dealt:hit.res.dealt,trial:hit.res.trial,savedBest:hit.res.savedBest,cached:1,cand:(hit.res.cand||[]).map(monBy).filter(Boolean),ups,anyBusy,altQuick,quick:!!hit.res.quick,stale:!!(hit.stale||(anyBusy&&alt&&alt.stale))}}
+    if(team.length)return {team,alt:alt?{team:(alt.team||[]).map(monBy).filter(Boolean),win:alt.win,dealt:alt.dealt,trial:alt.trial,quick:!!(alt.quick||altQuick)}:null,win:hit.res.win,dealt:hit.res.dealt,trial:hit.res.trial,savedBest:hit.res.savedBest,swapApplied560:!!hit.res.swapApplied560,cached:1,cand:(hit.res.cand||[]).map(monBy).filter(Boolean),ups,anyBusy,altQuick,quick:!!hit.res.quick,stale:!!(hit.stale||(anyBusy&&alt&&alt.stale))}}
   return null}
 
 function winText(p){if(!p)return '';const ms=p.win>=1&&C.bossTime514?.(p,4);return p.win>=1?'模拟场次全部打赢'+(ms!=null?'（4×约 '+(ms/1000).toFixed(1)+' 秒）':''):p.win<=0?`模拟场次一次都没赢（平均打掉首领 ${(p.dealt*100).toFixed(0)}% 的血）`:`模拟胜率 <b>${pct(p.win)}</b>`}
@@ -2131,8 +2132,17 @@ function bossDetail(b){const p=b.plan;if(p&&p.quick&&window.PCP_CACHE&&PCP_CACHE
   if(b.isLeg&&!p.stale&&!p.quick&&!b.tier?.elite)
     h+=replayCard(SI?p.alt.team:p.team,{mode:'legend',bid:+b.bid});
   if(b.isLeg&&!p.stale&&String(SNAP.cur?.foe)!==String(b.bid)){
-    const saved=C.savedZoneEstimate(b.bid,SNAP,SH,SI?p.alt.team:p.team,b.tier?.elite);
-    if(saved)h+=`<p class="stale-note">${saved.fallback?'区域未设可用队伍，回退主队':'区域预设队'}与推荐队不同。按预设进入：${saved.team.map(mon=>esc(nm(mon.i))).join('、')}（${saved.team.length} 只），满血模拟胜率 ${pcW(saved.win)}${C.bossPace514(saved)}。开启选人标记后，打开首领选人窗口可自动放入推荐队，不会开战。</p>`}
+    const activeOwn560=SI?p.alt:p;
+    const saved=C.savedZoneEstimate(b.bid,SNAP,SH,activeOwn560.team,b.tier?.elite);
+    if(saved){
+      const hasLoan560=saved.team.some(m=>m?.borrowed);
+      if(hasLoan560&&saved.win>=(+activeOwn560.win||0)-1e-9){
+        h=`<p class="stale-note">🏆 已同步自动选队最优阵容（5 自有＋1 好友借宠）：${saved.team.map(mon=>esc(nm(mon.i))).join('、')}，满血模拟胜率 <b>${pcW(saved.win)}</b>${C.bossPace514(saved)}。下方为纯自有队与培养建议。</p>`+h;
+      }else{
+        h+=`<p class="stale-note">${saved.fallback?'区域未设可用队伍，回退主队':'区域预设队'}与推荐队不同。按预设进入：${saved.team.map(mon=>esc(nm(mon.i))).join('、')}（${saved.team.length} 只），满血模拟胜率 ${pcW(saved.win)}${C.bossPace514(saved)}。开启选人标记后，打开首领选人窗口可自动放入推荐队，不会开战。</p>`;
+      }
+    }
+  }
   if(p.quick)h+=`<p class="stale-note">⏳ 还在找更好的：这队是先按每只的输出和耐打程度挑出来的，可以直接用；后台算出更好的会自动换上。</p>`;
   if(p.stale)h+=`<p class="stale-note">⏳ 这是上一次存档的结果，新结果在后台算，算好会自动换上。</p>`;
   const stable=p.win>=0.9995;
@@ -2146,7 +2156,7 @@ function bossDetail(b){const p=b.plan;if(p&&p.quick&&window.PCP_CACHE&&PCP_CACHE
   // 换人步骤直接套到上面的队伍格子里：从推荐队伍出发，按步骤顺序逐个试着套用换人，每次都重新模拟，
   // 只保留让结果更好、又不违反组队规则的换人；同一个位置被两条换人抢时，只留先列的、更好的那条。
   const swapSteps=steps.filter(u=>u.kind==='swap');let finTeam=p.team.slice(),finWin=p.win,finDealt=p.dealt;let applied=new Set(),trial=SI?p.alt.trial:p.trial;
-  if(!SI&&swapSteps.length){
+  if(!SI&&!p.swapApplied560&&swapSteps.length){
     // 所有换人步骤的每一种组合都试一遍（最多 3 步 = 7 种），不同位置才能叠加，同一位置只能二选一；
     // 每种组合都重新模拟，并要符合组队规则，最后挑最好的那一种
     const n=swapSteps.length;let best={win:p.win,dealt:p.dealt,set:null,team:null};
@@ -2361,8 +2371,8 @@ function currentBossTeamInfo(b){
     if(team.length!==6)return ids.some(u=>String(u).startsWith('f:'))?'<p class="sub">预设借宠或队员未核实，暂不估算这支队伍。</p>':'';
     if(team.some(m=>!m)||!C.teamLegal(team,b.rule||{}))return '';
     if(b.plan?.team?.length===6&&b.plan.team.every((m,i)=>String(m.u)===String(ids[i]))&&!b.plan.quick&&!b.plan.stale&&!b.plan.alt)return '';
-    const chapter=b.raidKey&&team.some(m=>m.borrowed)&&C.savedZoneEstimate(b.bid,SNAP,SH,[],0);
-    return (chapter?'<p class="sub">章节预设队（含好友借宠） · 满血模拟胜率 '+pcW(chapter.win)+C.bossPace514(chapter)+'</p>':'')+skill93(team,{bid:b.bid,saved:true});
+    const savedLoan560=(b.raidKey||b.isLeg)&&team.some(m=>m.borrowed)&&C.savedZoneEstimate(b.bid,SNAP,SH,[],b.tier?.elite||0);
+    return (savedLoan560&&b.raidKey?'<p class="sub">章节已配阵容（含好友借宠） · 满血模拟胜率 '+pcW(savedLoan560.win)+C.bossPace514(savedLoan560)+'</p>':'')+skill93(team,{bid:b.bid,saved:true});
   }
   const team=C.zoneTeam164(SNAP),ids=team.map(m=>m.u);
   if(!Array.isArray(ids)||!ids.length)return '<p class="sub">\u5f53\u524d\u4e0a\u573a\u961f\u4f0d\u6682\u65f6\u65e0\u6cd5\u8bfb\u53d6\u3002</p>';
