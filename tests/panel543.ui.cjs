@@ -46,6 +46,7 @@ const file=path.resolve(process.env.CHROME540||'chrome','render-mode.js');
    let protectedSheet=false;
    try{void document.styleSheets[1].cssRules}catch(_){protectedSheet=true}
    const mode=PCP.renderMode519({dead:()=>false,onVis(){},syncWatch(){},state});
+   mode.changeBoost?.(false);
    mode.change('lite');
    const revised=rule.selectorText,after=record();
    mode.change('full');const full=rule.selectorText,untouched=original.selectorText===other;
