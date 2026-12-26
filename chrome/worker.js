@@ -1,6 +1,22 @@
 /* 后台计算线程：不占用界面。只读存档副本，纯计算。按任务让出时间并报告进度。 */
 importScripts(...['combat-core569.js','core.js','calc.js','compute.js'].map(file=>(self.__PCP_BASE||'')+file));
 let marketData72,loaded=null,base=null;
+// VX590: zero-PII, zero-spam error telemetry. diag569's PCPD lives in the page and
+// is normally absent in this Web Worker, so fall back to a bounded ring of {time,
+// tag} only — never messages, stacks, saves or paths.
+const workerLastError590=new Map();
+function swallowWorker(tag,err){
+  try{
+    const now=Date.now(),last=workerLastError590.get(tag);
+    if(last!==undefined&&now-last<30000)return;
+    if(workerLastError590.size>=64&&!workerLastError590.has(tag))workerLastError590.delete(workerLastError590.keys().next().value);
+    workerLastError590.set(tag,now);
+    if(typeof globalThis.PCPD?.swallow==='function'){globalThis.PCPD.swallow(tag,err);return}
+    const ring=self.__pcpWorkerErrors590??(self.__pcpWorkerErrors590=[]);
+    ring.push({t:now,tag});
+    if(ring.length>32)ring.splice(0,ring.length-32);
+  }catch{return}
+}
 const MOBILE=/Android|iPhone|iPad|iPod|Mobile/i.test((self.navigator&&navigator.userAgent)||'');
 let phone=MOBILE, snapshot=null, frame212=null;
 let ia=null;{try{ia=new Int32Array(new WebAssembly.Memory({initial:1,maximum:1,shared:true}).buffer)}catch(e){try{ia=new Int32Array(new SharedArrayBuffer(4))}catch(e2){ia=null}}}
@@ -21,7 +37,7 @@ PCC.tick=()=>{
     const fraction=stage+(stageEnd-stage)*work/(work+estimate);
     postMessage({t:'prog',tag:curTag,calls,fraction,elapsed:now-started,th:!!ia,gen:curGen});
   }
-  if(now-last>=RUN_MS){if(ia){try{Atomics.wait(ia,0,0,SLEEP_MS)}catch(e){}}last=Date.now()}
+  if(now-last>=RUN_MS){if(ia){try{Atomics.wait(ia,0,0,SLEEP_MS)}catch(e){swallowWorker('worker.sleep',e)}}last=Date.now()}
 };
 const OPT_FILES=new Set(['obtainable','ug-ult']);
 async function fetchJson(url,optional){
@@ -214,7 +230,7 @@ onmessage=async e=>{const m=e.data;if(!m)return;
     catch(_){postMessage({t:'fail'})}
     return;
   }
-  if(m.t==='warm566'){try{await ensure(m.base,true,false,false,0);postMessage({t:'warmed566'})}catch(_){}return}
+  if(m.t==='warm566'){try{await ensure(m.base,true,false,false,0);postMessage({t:'warmed566'})}catch(_){swallowWorker('worker.warm',_)}return}
   if(!['run','bossEval'].includes(m.t))return;
   if(m.t==='bossEval'){try{await ensure(m.base,false,true);const snap=m.snap,SH=PCC.shinyCtx(snap);PCC.setTiers(snap);if(m.mode&&!PCC.setBattleMode(+m.bid,+m.mode.elite,!!m.mode.chroma))throw new Error('invalid-battle-mode');const team=(m.uids||[]).map(u=>snap.mons.find(x=>String(x.u)===String(u))).filter(Boolean);if(!team.length||team.length!==m.uids.length)throw Error('队伍信息不全');
     const r=PCJ.MEGA_RAID_IDS.includes(+m.bid)&&team.length===6?PCC.raidReplay91(+m.bid,team,SH):PCC.bossWin(+m.bid,team,SH,800);if(!r||r.invalid)throw Error('队伍或战斗参数无效');
