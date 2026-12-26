@@ -1,11 +1,10 @@
 {
-  "version": "5.3.0",
-  "summary": "根治精英✦/精英V难度错配并新增95%置信区间与偏离预警、闲时5分钟后台预热补齐首领与设置状态卡、求解器100%位级无损减算(-50.5%)及诊断/死代码瘦身",
-  "sha256": "4b4556a3fd8e7923ab57ee90d00aa8214ed437c5e82744779a2b09d3fda15240",
-  "firefoxSha256": "007c3061915ac7681e6fe827ede3a82ecf6f7889469dc3995d7ea4e7b8c47ab0",
-  "userscriptSha256": "a2e89edcc6e351d82bcdf426591ce3b4dd3c6f11b4b81d37471a8f0906936c57",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/8fe2b32826dfc8300aabb4ac48534887937db04f/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/8fe2b32826dfc8300aabb4ac48534887937db04f/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/8fe2b32826dfc8300aabb4ac48534887937db04f/pcplanner.user.js",
-  "revision": "8fe2b32826dfc8300aabb4ac48534887937db04f"
+  "version": "5.4.1",
+  "summary": "全面根治14处原生/规划器界面闪烁与折叠自动收起、修复Firefox Android 10处API崩溃与地下对比崩溃、补齐首领爆发招式跨系剪枝/推币校准/Chrome借宠桥/闲时NPC预告缓存命中与首页5项体检字段（完整保留5.4.0游戏原生渲染提帧降载引擎）",
+  "sha256": "90e7976c5c88ffb107cf62d706ac491ce44064f3df7570e05ac4aac14fff6ed0",
+  "firefoxSha256": "19e88b43503e901e7f38c0d1f79280242b0f38f7bdb5aa2266d97f5a1c2aa2a3",
+  "userscriptSha256": "d939de2275f7735b9e0701a4254d0613144570163644f821c050025f056ba897",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }

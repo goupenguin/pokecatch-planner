@@ -257,7 +257,8 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b||b.disabled||b.getAttribute('aria-disabled')==='true')return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
-  ['5.3.1','全面根治多处原生/规划器界面闪烁（读档异步空窗保留7类原生叠加层、首页5项速检局部补丁、盒子详情不再自动合上、野生网格节点复用、糖厂/方块/塔/图鉴/饲育屋/老虎机免白屏与折叠保持）；并修复Firefox Android 10处2参回调崩溃、地下培养对比TypeError、首领爆发招式跨系剪枝、推币机校准误投、Chrome MV3借宠桥、闲时NPC预告缓存命中、首页体检4项字段与宝石冒号键等全量审计Bug'],
+  ['5.4.1','全面根治14处原生/规划器界面闪烁与折叠自动收起（读档异步空窗保留7类原生叠加层、首页5项速检局部补丁、盒子详情不再合上、野生网格节点复用、糖厂/方块/塔/图鉴/饲育屋/老虎机免白屏与折叠保持）；并修复Firefox Android 10处2参回调崩溃、地下培养对比TypeError、首领爆发招式跨系剪枝、推币校准误投、Chrome MV3借宠桥、闲时NPC预告缓存命中、首页体检4项字段与宝石冒号键等全量审计Bug'],
+  ['5.4.0','新增游戏原生渲染提帧降载引擎（大列表虚拟化、战斗重排隔离、精灵图异步解码与原生后台装饰零空转协同），修复设置页渲染模式即时生效'],
   ['5.3.0','根治精英✦/精英V难度错配(解决99.7%估胜却9胜4负)并上线Wilson 95%置信区间与实测偏离预警、闲时5分钟自动后台预热补齐首领任务与设置状态卡、宝可方块/糖厂/首领/对战塔100%位级无损减算(-50.5%)、合并诊断模块并清理22KB死代码'],
   ['5.2.2','NPC 异色交换推算全面对齐 0.6.332（预告补齐 SHINY_NEW 15%/身价带 1.8×/要给谁与可换筛选、挂单前新增 6 小时最佳行情时机对比、挂单推荐 Top 5 改用真实异色身价）；对战塔清除低战力杂鱼并自动算目标层合练路线、收起调试文字；空闲 5–10 分钟静默预热塔培养与 NPC 预告'],
   ['5.2.1','一键喂糖提速7–13倍：改用轻量切片回执与MessageChannel零钳位节拍，彻底清除喂糖中每颗糖整档JSON解析(-99.1%)、多余界面重绘(-99.2%)与后台读档风暴，满100级即时切「升阶」并完整保留全部安全守卫'],
@@ -552,11 +553,13 @@ function health74(){
   const pages={'screen-trade':'交换','screen-raid':'团战','screen-team':'队伍','screen-adventure':'冒险','screen-pension':'饲育屋','screen-map':'地图'};
   const compat=r.compat558;
   const issue=!r.online?'离线':compat?.driftBlock?'客户端改版保护':r.paused?'已暂停':r.waiting?'其他标签页操作中':!r.synced?'同步中':'已同步';
-  return `<details class="pcp-health" data-fold="health74"><summary><b>${issue==='已同步'?'●':'◷'} ${issue}</b><span>${r.lite?'⚡ 轻量':r.limited?'手机节能':'标准显示'} · ${r.peak?esc(pages[r.screen]||'页面')+' '+Number(r.peak)+' ms':'未见明显卡顿'}</span></summary>
-    <div class="pcp-mode">${['auto','lite','full','safe'].map((x,i)=>`<button type="button" data-mode74="${x}" aria-pressed="${r.mode===x}">${['自动降载','持续轻量','标准显示','极简'][i]}</button>`).join('')}</div>
+  const boostTxt=r.boost===false?'':' · 🚀 游戏加速';
+  return `<details class="pcp-health" data-fold="health74"><summary><b>${issue==='已同步'?'●':'◷'} ${issue}</b><span>${r.lite?'⚡ 轻量':r.limited?'手机节能':'标准显示'}${boostTxt} · ${r.peak?esc(pages[r.screen]||'页面')+' '+Number(r.peak)+' ms':'未见明显卡顿'}</span></summary>
+    <div class="pcp-mode">${['auto','lite','full','safe'].map((x,i)=>`<button type="button" data-mode74="${x}" aria-pressed="${r.mode===x}">${['自动降载','持续轻量','标准显示','极简'][i]}</button>`).join('')}<button type="button" data-boost579="${r.boost===false?'1':'0'}" aria-pressed="${r.boost!==false}">🚀 游戏加速${r.boost===false?'(关)':'(开)'}</button></div>
     <p>近一分钟${esc(r.timing)} ≥100 ms 共 ${Number(r.count)} 次，最多保留 24 次。<button data-mode74="status">刷新</button></p>
+    ${r.nativePerfRestartHint?'<p><b>🚀 原生零空转配置已同步</b>：刷新游戏页面后，后台闪光全页扫描与天气粒子循环将彻底归零。</p>':''}
     ${selfCheckLine558()}
-    <small>手机自动错开空闲计算，优先响应操作。卡顿时精简特效 90 秒。极简还会暂停预计算、交换助手和悬浮仪表。已跳过 ${+r.hud||0} 次重复绘制。锁闪和队伍校验照常运行。</small></details>`;
+    <small>已启用大列表虚拟渲染、战斗重排隔离与精灵图异步解码（已处理 ${+r.lazyImgs||0} 张图、已作用域化 ${+r.scopedRules||0} 条样式）。卡顿时精简特效 90 秒。极简还会暂停预计算、交换助手和悬浮仪表。已跳过 ${+r.hud||0} 次重复绘制。锁闪和队伍校验照常运行，绝不修改存档或游戏时钟。</small></details>`;
 }
 document.addEventListener('click',e=>{
   if(e.target.closest?.('[data-selfcheck558]')){
@@ -566,6 +569,14 @@ document.addEventListener('click',e=>{
     for(const el of document.querySelectorAll('[data-selfcheck-status558]'))el.outerHTML=selfCheckLine558();
     render();
     return;
+  }
+  const boostBtn=e.target.closest?.('[data-boost579]');
+  if(boostBtn&&window.parent!==window&&window.PCP_TK){
+    const on=boostBtn.dataset.boost579==='1';
+    try{localStorage.setItem('pcp-game-boost579',on?'1':'0')}catch(_){}
+    if(status74)status74={...status74,boost:on};
+    window.parent.postMessage({pcp:'pilot7',tk:window.PCP_TK,action:'boost',on,owner:owner7()},'*');
+    render();return;
   }
   const mode=e.target.closest?.('[data-mode74]')?.dataset.mode74;
   if(!mode||!SNAP||window.parent===window||!window.PCP_TK)return;
@@ -7713,7 +7724,7 @@ function reminderPage(){if(owner7()&&(Date.now()-requested7>30000||hostKey7&&hos
         }
         if(r&&r.pcpIdleStatus575){
           window.__pcpIdleStatus575=r.pcpIdleStatus575;
-          if(TAB==='rem'){const fresh=window.PCP_UI570?.settingsQuickHub?.(SNAP,{idle575:r.pcpIdleStatus575,renderMode:window.__pcpRenderMode578,version:PCP_VERSION_SAFE()});if(fresh){const cur=$('[data-settings570]');if(cur&&cur.outerHTML!==fresh)cur.outerHTML=fresh}}
+          if(TAB==='rem'){const fresh=window.PCP_UI570?.settingsQuickHub?.(SNAP,{idle575:r.pcpIdleStatus575,health74:status74,renderMode:window.__pcpRenderMode578,version:PCP_VERSION_SAFE()});if(fresh){const cur=$('[data-settings570]');if(cur&&cur.outerHTML!==fresh)cur.outerHTML=fresh}}
         }
       };
       const keys578=['pcpIdleStatus575','pcpRender74'];
@@ -7721,7 +7732,7 @@ function reminderPage(){if(owner7()&&(Date.now()-requested7>30000||hostKey7&&hos
       if(p&&typeof p.then==='function')p.then(onIdle575,()=>{});
     }
   }catch(_){}
-  const quick570=window.PCP_UI570?.settingsQuickHub?.(SNAP,{idle575,renderMode:window.__pcpRenderMode578,version:PCP_VERSION_SAFE()})||'';
+  const quick570=window.PCP_UI570?.settingsQuickHub?.(SNAP,{idle575,health74:status74,renderMode:window.__pcpRenderMode578,version:PCP_VERSION_SAFE()})||'';
   return `${quick570}<section class="card upcoming"><h3>即将提醒</h3>${list||'<p class="sub">暂无提醒</p>'}</section><section class="card prefs"><h3>提醒</h3>
     <label class="tg">提前提醒<select id="leadmin">${[5,10,20,30].map(v=>`<option value="${v}"${R.leadMin===v?' selected':''}>${v} 分钟</option>`).join('')}</select></label>
     <details data-fold="kinds"><summary>提醒项目 <small id="rem-count">${PCR.KINDS.filter(([k])=>R.on[k]).length} / ${PCR.KINDS.length}</small></summary><div class="tgl">${rows}</div></details>
@@ -7751,6 +7762,18 @@ document.addEventListener('click',e=>{
     window.__pcpRenderMode578=mode;
     try{localStorage.setItem('pcp-render74',mode)}catch(_){}
     try{(globalThis.browser||globalThis.chrome)?.storage?.local?.set?.({pcpRender74:mode})}catch(_){}
+    if(status74)status74={...status74,mode};
+    if(window.parent!==window&&window.PCP_TK)
+      window.parent.postMessage({pcp:'pilot7',tk:window.PCP_TK,action:'display',mode,owner:owner7()},'*');
+    render();return;
+  }
+  const bBtn=e.target.closest?.('[data-s570-boost]');
+  if(bBtn){
+    const on=bBtn.dataset.s570Boost==='1';
+    try{localStorage.setItem('pcp-game-boost579',on?'1':'0')}catch(_){}
+    if(status74)status74={...status74,boost:on};
+    if(window.parent!==window&&window.PCP_TK)
+      window.parent.postMessage({pcp:'pilot7',tk:window.PCP_TK,action:'boost',on,owner:owner7()},'*');
     render();return;
   }
   if(e.target.closest?.('[data-s570-export]')&&window.PCP_UI570){
