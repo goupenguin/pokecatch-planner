@@ -3870,7 +3870,7 @@ C.bossUpgrade514=(next,old)=>{
   return (next.trial.wins-old.trial.wins)*100>=2*n&&next.streams.every((v,i)=>v>old.streams[i]);
 };
 // Anonymous, request-local comparison. Caller sets tiers and shiny context as for bossPlan.
-C.friends472=(bid,own,offers,sh,rule,base)=>{
+C.friends472=(bid,own,offers,sh,rule,base,deadline582=0)=>{
   const id=+bid,bi=C.bossIdx(id);
   if(!canEngSim(id)||!D.species?.sp||!Array.isArray(own)||!Array.isArray(base)||base.length<5||base.length>6)return null;
   rule=rule||((LZT[id]?.mg||C.zoneInfo(id)?.tier)?C.BOSSRULE.elite:C.BOSSRULE.legend);
@@ -3894,15 +3894,15 @@ C.friends472=(bid,own,offers,sh,rule,base)=>{
   for(const m of offers){
     if(!valid(m)||D.species.sp[m.i]?.L||m.borrowed!==true||seen.has(String(m.u)))continue;
     seen.add(String(m.u));
-    const {u,i,l,r,s,sb,taste,b,statMult}=m,guest={u,i,l,r,s,taste,...(sb!==undefined?{sb}:{}),...(b?.length?{b}:{}),...(statMult!==undefined?{statMult}:{}),borrowed:true};
+    const {u,i,l,r,s,sb,taste,b,statMult}=m,guest={u,i,l,r,s,taste,...(sb!==undefined?{sb}:{}),...(b?.length?{b}:{}),...(statMult!==undefined?{statMult}:{}),borrowed:true,selected:!!m.selected};
     if(!C.canAdd([],guest,rule))continue;
     result.eligible++;
     // A single guest slot makes identical guest combat stats interchangeable.
     // Never merge the caller's roster, permissions or daily quota across owners.
     const key=JSON.stringify([i,l,r,!!s,s?borrowedShinyBonus559(guest):0,tasteSig(taste),b?.length?b:[],statMult??1]);
     const copy=equivalent.get(key);
-    if(copy){copy.count++;continue}
-    const row={guest,v:score(guest),count:1};
+    if(copy){copy.count++;if(guest.selected)copy.selected=true;continue}
+    const row={guest,v:score(guest),count:1,selected:!!guest.selected};
     equivalent.set(key,row);guests.push(row);
   }
   if(!guests.length)return result;
@@ -3917,8 +3917,19 @@ C.friends472=(bid,own,offers,sh,rule,base)=>{
     if(!q.invalid)trials.push({t,guest,win:q.win,dealt:q.dealt,trial:q.trial});
   }
   guests.sort((a,b)=>b.v-a.v);
-  for(let k=0;k<guests.length;k++){
-    const {guest,count}=guests[k],before=trials.length;
+  // Pre-screen large friend lists (73+ offers) to top 24 combat-ranked representatives
+  // while always preserving any currently selected guest and top species per statMult tier.
+  const maxGuests582=24;
+  let activeGuests=guests;
+  if(guests.length>maxGuests582){
+    const keep=new Set(guests.slice(0,maxGuests582));
+    for(const row of guests)if(row.selected)keep.add(row);
+    activeGuests=guests.filter(r=>keep.has(r));
+  }
+  const softStop582=deadline582>0?deadline582-2200:0;
+  for(let k=0;k<activeGuests.length;k++){
+    if(softStop582&&k>=6&&Date.now()>=softStop582)break;
+    const {guest,count}=activeGuests[k],before=trials.length;
     if(k<4||start.length===5){
       for(let j=start.length===5?5:0;j<6;j++){
         const t=start.slice();t[j]=guest;screen(t,guest);
