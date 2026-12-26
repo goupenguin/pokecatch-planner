@@ -53,9 +53,9 @@ async function testCoinPusherRecycle() {
           }
         };
       });
-      // Layout check: zero horizontal overflow even at 320px with [data-recycle568]
+      // Layout check: zero horizontal overflow even at 320px with streamlined one-click bar + forecast
       assert.equal(await page.evaluate(() => {
-        const els = [...document.querySelectorAll('[data-pct474],[data-recycle568],[data-go425],[data-aim440]')];
+        const els = [...document.querySelectorAll('[data-go425],[data-aim440],[data-plan574]')];
         return els.every(el => {
           const r = el.getBoundingClientRect();
           return r.height > 0 && r.left >= 0 && r.right <= innerWidth + 1 && el.scrollWidth <= el.clientWidth + 1;
@@ -63,55 +63,31 @@ async function testCoinPusherRecycle() {
       }), true, 'layout overflow at ' + width + 'px');
 
       if (width === 390) {
-        // Test A: 100% + recycle (push until empty including returned coins!)
-        await page.locator('[data-aim440]').selectOption('direct');
-        await page.locator('[data-pct474="100"]').tap();
-        await page.locator('[data-recycle568]').tap();
-        assert.equal(await page.locator('[data-recycle568]').getAttribute('aria-pressed'), 'true');
-        assert.match(await page.locator('[data-note425]').textContent(), /回币续投.*投光全部 30 代币/);
+        // Test A: Default one-click drain (push until empty including returned coins!) — zero %/recycle buttons
+        assert.equal(await page.locator('[data-pct474]').count(), 0);
+        assert.equal(await page.locator('[data-recycle568]').count(), 0);
+        assert.equal(await page.locator('[data-go425]').textContent(), '一键投完所有');
+        assert.match(await page.locator('[data-plan574]').textContent(), /投完 30 币.*预计/);
         assert.equal(await page.evaluate(() => PCP.pushBudget502('u568', 30).recycle), true);
-        assert.equal(await page.evaluate(() => PCP.pushBudget502('other', 30).recycle), false);
+        assert.equal(await page.evaluate(() => PCP.pushBudget502('other', 30).recycle), true);
+        // Even in default "value" (综合最优) mode with NO canvas/unreadable clock, it must NEVER abort and must finish all 6 drops!
         await page.locator('[data-go425]').tap();
         // Wait for all 6 drops (30 initial + 20 mid-run + 10 during drain = 60 = 6 drops) + drain finish
-        await page.waitForFunction(() => document.querySelector('[data-note425]').textContent.includes('投完了'), { timeout: 15000 });
-        const stA = await page.evaluate(() => ({ launches: window.launches, coins: window.snap.casino.coins, note: document.querySelector('[data-note425]').textContent }));
-        assert.equal(stA.launches, 6, 'must drop all initial + returned coins (6 drops), got ' + JSON.stringify(stA));
+        await page.waitForFunction(() => document.querySelector('[data-note425]').textContent.includes('投完了'), { timeout: 18000 });
+        const stA = await page.evaluate(() => ({ launches: window.launches, coins: window.snap.casino.coins, note: document.querySelector('[data-note425]').textContent, receipt: document.querySelector('[data-receipt570]')?.textContent || '' }));
+        assert.equal(stA.launches, 6, 'must drop all initial + returned coins (6 drops) even without canvas clock, got ' + JSON.stringify(stA));
         assert.equal(stA.coins, 0);
-        assert.match(stA.note, /已投 6 枚（投光）/);
+        assert.match(stA.note, /已投 6 枚（剩 0 币）/);
+        assert.match(stA.receipt, /本局小结：投 6 枚.*用时/);
 
-        // Test B: 50% + recycle (net spend budget = 50, keep floor = 50)
-        await page.evaluate(() => {
-          window.launches = 0;
-          window.snap.casino.push = { played: 20, paid: 200, won: 0, mc: 20, gg: 20, k: 0 };
-          window.setCoins(100);
-          window.ctrl.update();
-          document.querySelector('.cs-ulaunch').onclick = () => {
-            window.launches++;
-            const p = window.snap.casino.push;
-            p.played++; p.paid += 10;
-            window.setCoins(window.snap.casino.coins - 10);
-            if (window.launches === 2) {
-              setTimeout(() => { p.won += 20; window.setCoins(window.snap.casino.coins + 20); window.ctrl.update(); }, 100);
-            }
-          };
-        });
-        await page.locator('[data-pct474="50"]').tap();
-        assert.match(await page.locator('[data-note425]').textContent(), /净花上限 50 代币（保底留 50/);
-        await page.locator('[data-go425]').tap();
-        await page.waitForFunction(() => document.querySelector('[data-note425]').textContent.includes('投完了'), { timeout: 15000 });
-        const stB = await page.evaluate(() => ({ launches: window.launches, coins: window.snap.casino.coins, note: document.querySelector('[data-note425]').textContent }));
-        assert.equal(stB.launches, 7, '100 start + 20 returned - 70 spent = 50 floor (7 drops), got ' + JSON.stringify(stB));
-        assert.equal(stB.coins, 50, 'must stop strictly at keep floor 50');
-        assert.match(stB.note, /已投 7 枚（保底留 50）/);
-
-        // Test C: Alakazite stone still halts recycle mode immediately
+        // Test B: Alakazite stone still halts one-click drain immediately
         await page.evaluate(() => {
           window.snap.casino.push.hasMega = true;
           window.setCoins(100);
           window.f.update(window.snap, {});
-          window.ctrl.update();
+          window.ctrl.update(window.snap, {});
         });
-        assert.equal(await page.locator('[data-go425]').isDisabled(), true, 'Alakazite stone must block recycle launch');
+        assert.equal(await page.locator('[data-go425]').isDisabled(), true, 'Alakazite stone must block one-click drain');
       }
       assert.deepEqual(errors, []);
       await page.close();

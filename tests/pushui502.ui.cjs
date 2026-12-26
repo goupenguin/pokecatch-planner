@@ -34,22 +34,24 @@ assert.ok(lobby.includes('push425.enter440'));
     window.stale=()=>push425.enter440('auto',10);
     render();
    },lobby);
-   const go=page.locator('[data-go425]'),aim=page.locator('[data-aim440]'),note=page.locator('[data-note425]');
-   assert.equal(await go.textContent(),'一键自动推币');
-   assert.ok(await page.evaluate(()=>[...document.querySelectorAll('[data-pct474],[data-go425],[data-aim440]')].every(el=>{
+   const go=page.locator('[data-go425]'),aim=page.locator('[data-aim440]'),note=page.locator('[data-note425]'),plan=page.locator('[data-plan574]');
+   assert.equal(await go.textContent(),'一键投完所有');
+   assert.equal(await page.locator('[data-pct474]').count(),0);
+   assert.match(await plan.textContent(),/投完.*预计.*预计.*空投/);
+   assert.ok(await page.evaluate(()=>[...document.querySelectorAll('[data-go425],[data-aim440]')].every(el=>{
     const r=el.getBoundingClientRect();return r.top>=0&&r.bottom<innerHeight&&r.left>=0&&r.right<=innerWidth&&r.height>0&&el.scrollWidth<=el.clientWidth+1;
    })&&scrollY===0&&document.documentElement.scrollWidth<=innerWidth));
-   await page.locator('[data-pct474="25"]').tap();await aim.selectOption('direct');
-   await page.evaluate(()=>stale());assert.equal(await go.textContent(),'一键自动推币');
-   await go.tap();assert.match(await note.textContent(),/0\/30/);
+   await aim.selectOption('direct');
+   await page.evaluate(()=>stale());assert.equal(await go.textContent(),'一键投完所有');
+   await go.tap();assert.match(await note.textContent(),/已投 0 枚/);
    await go.tap();assert.equal(await go.textContent(),'继续');
    await go.tap();await page.locator('[data-stop425]').tap();assert.match(await note.textContent(),/已停止/);
    await page.evaluate(()=>slots());
    const auto=page.locator('[data-lobby440=auto]');
-   assert.match(await auto.textContent(),/库存 25% · 30 枚/);await auto.tap();
-   assert.equal(await go.count(),1);assert.equal(await aim.inputValue(),'direct');assert.match(await note.textContent(),/0\/30/);
+   assert.match(await auto.textContent(),/一键投完所有 · 1,237 币（含回币）/);await auto.tap();
+   assert.equal(await go.count(),1);assert.equal(await aim.inputValue(),'direct');assert.match(await note.textContent(),/已投 0 枚/);
    await page.locator('.cs-uqty').tap();assert.match(await note.textContent(),/手动接管/);
-   assert.equal(await page.evaluate(()=>PCP.pushBudget502('guest',1237).count),12);
+   assert.equal(await page.evaluate(()=>PCP.pushBudget502('guest',1237).count),123);
    assert.equal(await page.evaluate(()=>fires),0);assert.deepEqual(errors,[]);
    await page.close();console.log('PASS',engine,width);
   }}finally{await browser.close()}
