@@ -1,9 +1,9 @@
 {
   "version": "4.3.0",
   "summary": "大重构：三引擎去重减重1.7MB、推币机币钱统一终极标准、精简仅留橙/超级晶洞、Chrome免掀窗好友桥、今日5项驾驶舱与实机诊断",
-  "sha256": "cbe0d59e8d1fb22c23ba82a75f6b55350be1f1e41a9e66296458dbe2cfc3d69f",
-  "firefoxSha256": "c6e0c75e97e92457a3d9758847f5f98c888d00cc5055b34b70355cd20fe3c180",
-  "userscriptSha256": "3bbc04b97834da6016ea93d9a645c87162f690c3ebe4fc349d6573d161494d8f",
+  "sha256": "189de8d6fe91ad50ef001f36ed41d5fa366cceb1eb50a74ed5cea3b97515f7b1",
+  "firefoxSha256": "8a6c60131b5e5b8e3f9b0e08343eff67b27eb5c19a48cc3cf8b2754ebc1e65d2",
+  "userscriptSha256": "b2877db5294761076dc4552584640eb65e5d0bb9cd28df4fccd0f5cfb8f38064",
   "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
   "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
   "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
