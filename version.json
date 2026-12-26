@@ -1,11 +1,10 @@
 {
-  "version": "5.7.0",
-  "summary": "规划页新增首领与好友借宠交互式胜率计算器：6槽自有与借宠自由调参、自动排最强借宠(两阶段减算超55%)及实时95%置信区间",
-  "sha256": "2acbcd1ad42d342f2635058e00c59746eb5aff018ed2c6ad86abc9694fc4f6c0",
-  "firefoxSha256": "b34878b960b7783db237c71882da2e75724a51beafd122c56bea8ebc18f6cb88",
-  "userscriptSha256": "9cd5d398e5d19049ff63d053daf29666bc9a7daa4fe4979852089f01f3f086c7",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/94a02a690bb22db76c5b4ac4a2bfec731d11bb4c/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/94a02a690bb22db76c5b4ac4a2bfec731d11bb4c/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/94a02a690bb22db76c5b4ac4a2bfec731d11bb4c/pcplanner.user.js",
-  "revision": "94a02a690bb22db76c5b4ac4a2bfec731d11bb4c"
+  "version": "5.7.1",
+  "summary": "八大战斗模拟器算法偷懒与全链路降算至25%(-75%冷态负载)：地下快引擎初筛+对战塔检查点分叉+首领16场早停与bossPoolHash域名去重",
+  "sha256": "abe143425fed5e3edf23e4745f8e200d7afe5830b468f3f1405fb92ebf886831",
+  "firefoxSha256": "adfd22359a4644455e6e590be3a9e5ac194d8647f8f63aaad50a286e5a6ba664",
+  "userscriptSha256": "8f6e75c7e71f6f6763c5579a06054e98440e90781fe65d5a1e855a6f8458a800",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
