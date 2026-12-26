@@ -231,8 +231,55 @@ async function runSuite(browser, engine) {
     assert.equal(storyRes.ok, true, 'story doSetTeam must succeed: ' + JSON.stringify(storyRes));
     assert.deepEqual(storyRes.team, storyRes.wanted, 'story team order must match exactly');
     assert.ok(storyRes.ms < 1200, 'story 6-slot switch must be ultra-fast (<1200ms), got ' + storyRes.ms + 'ms');
+
+    // 3. VX585 fast-Alakazite ('alakazite' x1 2-tap & 'alakazite3' x1 3-tap) live FIFO verification
+    const alaRes = await page.evaluate(async () => {
+      const host = document.createElement('main');
+      host.id = 'ala585'; host.className = 'active'; host.dataset.tab = 'push';
+      host.innerHTML = '<div id="cs-sum"><b>200</b> 代币</div><div class="cs-push">' +
+        '<button class="cs-uqty">×1</button><button class="cs-uauto" aria-pressed="false">自动</button>' +
+        '<button class="cs-ulaunch"><small class="cs-ucost">10</small></button>' +
+        '<div class="cs-ubox"><canvas class="cs-u3d" width="380" height="423"></canvas></div></div><section><aside></aside></section>';
+      document.body.append(host);
+      const sum = host.querySelector('#cs-sum'), launch = host.querySelector('.cs-ulaunch');
+      const snap = { seed: { id: 1, since: 1 }, story: { unlocked: 99 }, casino: { coins: 200, push: { played: 100, paid: 1000, won: 400, mc: 100, gg: 5, k: 0, board474: { t: 10, items: [[60, 120, 'it:fire-stone', 0]], dens582: [100, 100, 100, 2, 300] } } } };
+      let bal = 200, clicks = 0, debits = 0, maxBurst = 0, curBurst = 0, burstTimer = 0;
+      const setBal = n => { bal = n; snap.casino.coins = n; sum.innerHTML = '<b>' + n + '</b> 代币'; };
+      const fc = PCP.pushForecast426(host.querySelector('aside'));
+      fc.update(snap, {});
+      const ctrl = PCP.push425({ screen: host, box: host.querySelector('section'), owner: 'ala585', forecast: fc, guard: () => '', snapshot: () => snap.casino, refresh() {} });
+      fc.aim.value = 'alakazite';
+      fc.aim.onchange?.();
+      ctrl.update(snap, {});
+      let doneResolve;
+      const doneP = new Promise(r => { doneResolve = r; });
+      launch.onclick = () => {
+        clicks++; curBurst++;
+        if (curBurst > maxBurst) maxBurst = curBurst;
+        clearTimeout(burstTimer);
+        burstTimer = setTimeout(() => { curBurst = 0; }, 40);
+        const delay = (curBurst - 1) * 15;
+        setTimeout(() => {
+          if (bal < 10) return;
+          debits++; snap.casino.push.played++; snap.casino.push.paid += 10; snap.casino.push.mc++;
+          setBal(bal - 10);
+          ctrl.update(snap, {});
+          if (bal === 0) setTimeout(() => doneResolve(), 30);
+        }, delay);
+      };
+      host.querySelector('[data-go425]').click();
+      await Promise.race([doneP, new Promise((_, rej) => setTimeout(() => rej(new Error('ala585 timeout bal=' + bal)), 10000))]);
+      ctrl.destroy();
+      host.remove();
+      return { bal, clicks, debits, maxBurst };
+    });
+    assert.equal(alaRes.bal, 0, 'alakazite drained 200 coins: ' + JSON.stringify(alaRes));
+    assert.equal(alaRes.debits, 20, 'exact 20 debits');
+    assert.equal(alaRes.clicks, 20, 'exact 20 x1 clicks');
+    assert.equal(alaRes.maxBurst, 2, 'must fire symmetric x1 double-tap bursts (maxBurst=2)');
+
     assert.deepEqual(errors, [], 'zero page errors: ' + errors.join('; '));
-    console.log(`PASS vx582-ui ${engine} | 5600.png 73-friend boss=${res1.ms}ms (${res1.caption}) | story 6-slot switch=${storyRes.ms}ms`);
+    console.log(`PASS vx582-ui ${engine} | 5600.png 73-friend boss=${res1.ms}ms (${res1.caption}) | story 6-slot switch=${storyRes.ms}ms | alakazite 2-tap=${alaRes.debits}/20`);
   } finally {
     await page.close();
   }
