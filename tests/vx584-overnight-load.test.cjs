@@ -20,7 +20,7 @@ const DAY_NOW = Date.UTC(2026, 11, 26, 6, 0, 0);    // 14:00 Beijing
 // Helper to run game.js's VX583 deep-idle + syncWatch block in isolation
 function makeWatchHarness(overrides = {}) {
   const gameSrc = read('chrome/game.js');
-  const start = gameSrc.indexOf('let lastUserInput583=');
+  const start = gameSrc.indexOf('const monoNow583=');
   const end = gameSrc.indexOf('// Visuals and speculative work can yield.', start);
   assert.ok(start > 0 && end > start, 'VX583 syncWatch block present in chrome/game.js');
   const state = {
@@ -44,6 +44,8 @@ function makeWatchHarness(overrides = {}) {
     stoneTravel: false,
     casinoHold: false,
     bossZone: false,
+    raidBattle: false,
+    idle105: '',
     storyPending: false,
     modalOpen: false,
     wildLock: null,
@@ -92,7 +94,7 @@ function makeWatchHarness(overrides = {}) {
     WL_MARGIN: 12,
     PCP: { wildMaxEntry: () => 20 },
     get saveSnapshot() { return { wildN: 5000, rst: { battleShiny: state.battleShiny }, story: { pending: state.storyPending } }; },
-    get saveObject() { return { adv: { zone: state.bossZone ? { id: 150 } : null } }; },
+    get saveObject() { return { adv: { zone: state.bossZone ? { id: 150 } : null, battle: state.raidBattle ? { raid: true } : null } }; },
     get pilot7() { return state.pilot7; },
     saveBusy: false,
     saveRaw: 'old',
@@ -104,6 +106,7 @@ function makeWatchHarness(overrides = {}) {
       __pcpAutoResetState: () => ({ on: state.autoReset }),
       __pcpStoneTravel105: () => state.stoneTravel,
       __pcpFlow108: { waiting: () => false },
+      __pcpIdle105: () => state.idle105,
       __pcpScheduled110: () => !!state.pilot7?.on,
       addEventListener(ev, fn) { (listeners.get(ev) || listeners.set(ev, []).get(ev)).push(fn); },
       dispatchEvent(ev) { events.push(ev); }
@@ -164,13 +167,17 @@ function makeWatchHarness(overrides = {}) {
   const h4 = makeWatchHarness({ now: DAY_NOW, idleMs: 10000, lite: false });
   assert.equal(h4.getPeriod(), 1000, 'daytime active full stays 1s');
 
-  // Economy110 daytime -> 40s when safe & no lock
-  const h5 = makeWatchHarness({ now: DAY_NOW, idleMs: 1000, economy110: true });
-  assert.equal(h5.getPeriod(), 40000, 'economy110 safe without lock polls at 40s');
+  // Economy110 stays snappy for 30s after interaction, then enters 40s overnight/deep-idle
+  const h5a = makeWatchHarness({ now: DAY_NOW, idleMs: 1000, economy110: true });
+  assert.equal(h5a.getPeriod(), 2500, 'economy110 stays responsive during first 30s after page load/click');
+  const h5 = makeWatchHarness({ now: DAY_NOW, idleMs: 35000, economy110: true });
+  assert.equal(h5.getPeriod(), 40000, 'economy110 safe without lock polls at 40s after 30s idle');
 
-  // pureAFK without wildLock -> 40s; with boss zone -> 5s
-  const h6 = makeWatchHarness({ now: NIGHT_NOW, pureAFK: true });
-  assert.equal(h6.getPeriod(), 40000, 'pureAFK idle polls at 40s');
+  // pureAFK without wildLock -> 5s initially, 40s after 30s idle; with boss zone -> 5s
+  const h6a = makeWatchHarness({ now: NIGHT_NOW, idleMs: 1000, pureAFK: true });
+  assert.equal(h6a.getPeriod(), 5000, 'pureAFK stays 5s for first 30s after click/switch');
+  const h6 = makeWatchHarness({ now: NIGHT_NOW, idleMs: 35000, pureAFK: true });
+  assert.equal(h6.getPeriod(), 40000, 'pureAFK idle polls at 40s after 30s untouched');
   h6.state.bossZone = true;
   assert.equal(h6.sync(), 5000, 'pureAFK in boss zone stays 5s');
 
@@ -195,6 +202,8 @@ function makeWatchHarness(overrides = {}) {
     ['autoReset', { autoReset: true }],
     ['casinoHold', { casinoHold: true }],
     ['bossZone', { bossZone: true }],
+    ['raidBattle', { raidBattle: true }],
+    ['idle105 return', { idle105: '返回巨人洞窟' }],
     ['modalOpen', { modalOpen: true }],
     ['panelActive', { panelActive: true }],
     ['wildFastTimer', { wildFastTimer: 1 }],

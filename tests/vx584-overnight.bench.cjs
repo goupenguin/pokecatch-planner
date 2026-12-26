@@ -139,7 +139,7 @@ function measureWatchPeriod(useBase, scenario) {
     return 1000;
   }
   // Extract actual syncWatch + deepIdle helper from game.js via VM
-  const start = gameSrc.indexOf('let lastUserInput583=');
+  const start = gameSrc.indexOf('const monoNow583=');
   const end = gameSrc.indexOf('// Visuals and speculative work can yield.', start);
   assert.ok(start > 0 && end > start, 'VX583 watch block not found');
   let chosen = 0;
