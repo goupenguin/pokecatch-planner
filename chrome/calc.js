@@ -1823,12 +1823,13 @@ function fightStat3(al0,al1,al2,encounter,seed,curRun,fCur,fightIdx,aHp,aSt,aSlp
           }else if(mv.pow>0){
             let hit=true;
             if(aPity[act])aPity[act]=0;
+            else if(mv.acc>=100){fa=fa+0x6D2B79F5|0}
             else{fa=fa+0x6D2B79F5|0;t=Math.imul(fa^fa>>>15,1|fa);t=t+Math.imul(t^t>>>7,61|t)^t;if((((t^t>>>14)>>>0)*2.3283064365386963e-10)*100>mv.acc){aPity[act]=1;hit=false}}
             if(hit&&mv.eff!==0){
               let d=0;const m=mv.mult*p.a.gap;
               if(mv.mhKind===0){
                 fa=fa+0x6D2B79F5|0;t=Math.imul(fa^fa>>>15,1|fa);t=t+Math.imul(t^t>>>7,61|t)^t;
-                const crit=(((t^t>>>14)>>>0)*2.3283064365386963e-10)<1/24?1.5:1;
+                const crit=((t^t>>>14)>>>0)<178956971?1.5:1;
                 fa=fa+0x6D2B79F5|0;t=Math.imul(fa^fa>>>15,1|fa);t=t+Math.imul(t^t>>>7,61|t)^t;
                 const roll=0.85+(((t^t>>>14)>>>0)*2.3283064365386963e-10)*0.15;
                 d=Math.floor((spec.k+2)*m*crit*roll);if(d<1)d=1;
@@ -1906,12 +1907,13 @@ function fightStat3(al0,al1,al2,encounter,seed,curRun,fCur,fightIdx,aHp,aSt,aSlp
           }else if(mv.pow>0){
             let hit=true;
             if(fPity)fPity=0;
+            else if(mv.acc>=100){fa=fa+0x6D2B79F5|0}
             else{fa=fa+0x6D2B79F5|0;t=Math.imul(fa^fa>>>15,1|fa);t=t+Math.imul(t^t>>>7,61|t)^t;if((((t^t>>>14)>>>0)*2.3283064365386963e-10)*100>mv.acc){fPity=1;hit=false}}
             if(hit&&mv.eff!==0){
               let d=0;const m=mv.mult*p.f.gap;
               if(mv.mhKind===0){
                 fa=fa+0x6D2B79F5|0;t=Math.imul(fa^fa>>>15,1|fa);t=t+Math.imul(t^t>>>7,61|t)^t;
-                const crit=(((t^t>>>14)>>>0)*2.3283064365386963e-10)<1/24?1.5:1;
+                const crit=((t^t>>>14)>>>0)<178956971?1.5:1;
                 fa=fa+0x6D2B79F5|0;t=Math.imul(fa^fa>>>15,1|fa);t=t+Math.imul(t^t>>>7,61|t)^t;
                 const roll=0.85+(((t^t>>>14)>>>0)*2.3283064365386963e-10)*0.15;
                 d=Math.floor((spec.k+2)*m*crit*roll);if(d<1)d=1;d=Math.round(d*FOE_DMG);if(d<1)d=1;
@@ -2768,10 +2770,10 @@ const cutMemo=new Set(),raidPrefix440=new Map();
 
 let panelTiers=null,ZMODE=null,ZMODE_SIG='0';
 let engMvMap=null,engMvSrc=null;
-const engAllyCache=new Map(),engWinMemo=new Map(),engUnitCache=new Map(),engLearnCache=new Map(),bossCfgCache=new Map(),engCounterCache=new Map();
+const engAllyCache=new Map(),engWinMemo=new Map(),engUnitCache=new Map(),engLearnCache=new Map(),bossCfgCache=new Map(),engCounterCache=new Map(),bossOptionsCache571=new Map(),bossSubCkpt571=new Map(),bossBurstMovesCache571=new Map();
 const TASTE_SIG_WM=typeof WeakMap!=='undefined'?new WeakMap():null;
 function tasteSig(ta){if(!ta)return '';if(TASTE_SIG_WM){let s=TASTE_SIG_WM.get(ta);if(s===undefined){s=(ta.h||'')+':'+JSON.stringify(ta.up||'');TASTE_SIG_WM.set(ta,s)}return s}return (ta.h||'')+':'+JSON.stringify(ta.up||'')}
-function resetBossCaches(){raidFrame440=null;raidPrefix440.clear();recentPairs.clear();engMvMap=null;engMvSrc=null;engAllyCache.clear();engWinMemo.clear();cutMemo.clear();engUnitCache.clear();engLearnCache.clear();bossCfgCache.clear();engCounterCache.clear();bossSimMemo.clear()}
+function resetBossCaches(){raidFrame440=null;raidPrefix440.clear();recentPairs.clear();engMvMap=null;engMvSrc=null;engAllyCache.clear();engWinMemo.clear();cutMemo.clear();engUnitCache.clear();engLearnCache.clear();bossCfgCache.clear();engCounterCache.clear();bossOptionsCache571.clear();bossSubCkpt571.clear();bossBurstMovesCache571.clear();bossSimMemo.clear()}
 function mvByKey(k){if(!D.moves||!D.moves.mv)return null;if(engMvSrc!==D.moves){engMvSrc=D.moves;engMvMap=Object.create(null);for(let i=0;i<D.moves.mv.length;i++)engMvMap[D.moves.mv[i][0]]=D.moves.mv[i]}return engMvMap[k]||null}
 // Drive modules have no elite ladder, but inherit Genesect's chroma multipliers.
 const NO_DAILY_BOSS93=new Set([137,233,556,707,412,415,420,421,442,446]);
@@ -2970,6 +2972,15 @@ function engLearnOf(id,lv,ban){
   if(!all){const row=D.moves.learn[id]||[];const mvs=D.moves.mv;all=[];for(let j=0;j<row.length;j+=2)all.push([row[j],mvs[row[j+1]]]);engLearnCache.set(id,all)}
   if(!ban||!ban.length)return all;const bs=new Set(ban);const f=all.filter(([,mv])=>!bs.has(mv[0]));
   return f.some(([l,mv])=>l<=lv&&mv[3]>0)?f:all}
+function accCutoffU32_571(acc){
+  if(acc>=100)return 4294967295;
+  if(acc<=0)return acc<0?-1:0;
+  let lim=Math.floor(acc*42949672.96);
+  if(lim>4294967295)lim=4294967295;
+  while(lim<4294967295&&((lim+1)*2.3283064365386963e-10)*100<=acc)lim++;
+  while(lim>=0&&(lim*2.3283064365386963e-10)*100>acc)lim--;
+  return lim;
+}
 function engMoveSpec(mv,aSt,aTy,aLv,dSt,dTy,dLv,w,ni,rTy,aDeb,dDeb){
   const key=mv[0],type=mv[1],phys=mv[2]==='phys',pow=mv[3],acc=mv[4],tl=key==='struggle';
   const eff=tl?1:clampEff(type,dTy);
@@ -2979,27 +2990,132 @@ function engMoveSpec(mv,aSt,aTy,aLv,dSt,dTy,dLv,w,ni,rTy,aDeb,dDeb){
   if(typeof mh==='number'){mhKind=1;mhN=mh;hPow=pow/mh;mPow=pow}
   else if(mh==='2-5'){mhKind=2;mhN=0;hPow=Math.round(pow/3.1);mPow=2*hPow}
   else if(Array.isArray(mh)){mhKind=3;mhN=mh.length;mhArr=mh;mPow=pow}
-  const bOf=p=>pow<=0?0:((2*aLv/5+2)*p*atk/def/50+2)*stab*wm*eff*lg;
+  const c=2*aLv/5+2;
+  const bOf=p=>pow<=0?0:(c*p*atk/def/50+2)*stab*wm*eff*lg;
   const se=ENG_SD[key];
-  return {key,type,phys,pow,acc,eff,tl,mhKind,mhN,base:mhKind===3?mhArr.map(bOf):bOf(hPow),minBase:bOf(mPow),stCode:se?se[0]:0,stCh:se?se[1]:0,isFire:!tl&&type==='fire'}}
+  return {key,type,phys,pow,acc,accU32:accCutoffU32_571(acc),eff,tl,mhKind,mhN,base:mhKind===3?mhArr.map(bOf):bOf(hPow),minBase:bOf(mPow),stCode:se?se[0]:0,stCh:se?se[1]:0,isFire:!tl&&type==='fire'}}
+function bossDomOpt571(k,m,strict){
+  if(k.phys!==m.phys)return false;
+  if(k.pow>=m.pow&&k.accF>=m.accF&&k.stab>=m.stab&&k.wm>=m.wm&&k.eff>=m.eff){
+    if(!strict||k.pow>m.pow||k.accF>m.accF||k.stab>m.stab||k.wm>m.wm||k.eff>m.eff)return true;
+  }
+  return k.powFE>m.powFE*UG_DOM_EPS&&k.fe>m.fe*UG_DOM_EPS;
+}
+function bossDomLethal571(k,m){
+  if(k.phys!==m.phys)return false;
+  if(k.mPow>=m.mPow&&k.stab>=m.stab&&k.wm>=m.wm&&k.eff>=m.eff)return true;
+  return k.minM>m.minM*UG_DOM_EPS&&k.mult>m.mult*UG_DOM_EPS;
+}
+function bossOptions571(attId,lv,ban,aTy,dTy,w,ni,rTy){
+  const wk=w&&typeof w==='object'?JSON.stringify(w):(w||'');
+  const rk=rTy?rTy.join(','):'';
+  const bk=ban?.length?lv+'|'+ban.join(',')+'|':'';
+  const ck=bk+attId+'|'+aTy.join(',')+'|'+dTy.join(',')+'|'+wk+'|'+(ni?1:0)+'|'+rk;
+  let opts=bossOptionsCache571.get(ck);
+  if(opts)return opts;
+  const raw=[];
+  let firstAttack=Infinity,maxLv=0;
+  const firstLearn=firstLearn504(attId);
+  for(const [level,mv] of engLearnOf(attId,lv,ban)){
+    if(mv[5]||mv[3]<=0)continue;
+    if(level<firstAttack)firstAttack=level;
+    const eff=clampEff(mv[1],dTy);
+    if(!eff)continue;
+    if(level>maxLv)maxLv=level;
+    const key=mv[0],type=mv[1],pow=mv[3],acc=mv[4],accF=acc/100;
+    const stab=aTy.includes(type)?1.5:1,wm=wxMult(w,ni,type,rTy);
+    const mh=ENG_MH[key],se=ENG_SD[key];
+    let mhKind=0,mhN=1,mhArr=null,hPow=pow,mPow=pow;
+    if(typeof mh==='number'){mhKind=1;mhN=mh;hPow=pow/mh;mPow=pow}
+    else if(mh==='2-5'){mhKind=2;mhN=0;hPow=Math.round(pow/3.1);mPow=2*hPow}
+    else if(Array.isArray(mh)){mhKind=3;mhN=mh.length;mhArr=mh;mPow=pow}
+    const mult=stab*wm*eff,fe=accF*mult;
+    raw.push({level,key,type,phys:mv[2]==='phys',pow,acc,accU32:accCutoffU32_571(acc),accF,stab,wm,eff,mult,fe,powFE:pow*fe,
+      mhKind,mhN,mhArr,hPow,mPow,minM:mPow*mult,stCode:se?se[0]:0,stCh:se?se[1]:0,isFire:type==='fire'});
+  }
+  const options=[];
+  for(let i=0;i<raw.length;i++){
+    const m=raw[i];let dom=false;
+    for(let j=0;j<options.length;j++){const k=options[j];if(k.level<=m.level&&bossDomOpt571(k,m,false)){dom=true;break}}
+    if(!dom)options.push(m);
+  }
+  const optionsMax=[];
+  for(let i=0;i<options.length;i++){
+    const m=options[i];let dom=false;
+    for(let j=0;j<options.length;j++){if(j===i)continue;if(bossDomOpt571(options[j],m,j>i)){dom=true;break}}
+    if(!dom)optionsMax.push(m);
+  }
+  const sortedLethal=raw.slice().sort((a,b)=>(b.acc-a.acc)||(b.pow-a.pow));
+  const lethal=[];
+  for(let i=0;i<sortedLethal.length;i++){
+    const m=sortedLethal[i];let dom=false;
+    for(let j=0;j<lethal.length;j++){const k=lethal[j];if(k.level<=m.level&&bossDomLethal571(k,m)){dom=true;break}}
+    if(!dom)lethal.push(m);
+  }
+  const lethalMax=[];
+  for(let i=0;i<lethal.length;i++){
+    const m=lethal[i];let dom=false;
+    for(let j=0;j<lethalMax.length;j++){if(bossDomLethal571(lethalMax[j],m)){dom=true;break}}
+    if(!dom)lethalMax.push(m);
+  }
+  opts={options,optionsMax,lethal,lethalMax,maxLv,firstAttack,firstLearn};
+  if(bossOptionsCache571.size>=8192)bossOptionsCache571.delete(bossOptionsCache571.keys().next().value);
+  bossOptionsCache571.set(ck,opts);return opts;
+}
+function engSpecFromOpt571(opt,c,atk,def,lg){
+  const stab=opt.stab,wm=opt.wm,eff=opt.eff;
+  let base;
+  if(opt.mhKind===3){
+    const arr=opt.mhArr,out=new Array(arr.length);
+    for(let i=0;i<arr.length;i++)out[i]=(c*arr[i]*atk/def/50+2)*stab*wm*eff*lg;
+    base=out;
+  }else base=(c*opt.hPow*atk/def/50+2)*stab*wm*eff*lg;
+  const minBase=(c*opt.mPow*atk/def/50+2)*stab*wm*eff*lg;
+  return {key:opt.key,type:opt.type,phys:opt.phys,pow:opt.pow,acc:opt.acc,accU32:opt.accU32,eff,tl:false,
+    mhKind:opt.mhKind,mhN:opt.mhN,base,minBase,stCode:opt.stCode,stCh:opt.stCh,isFire:opt.isFire};
+}
 function engBestMove(attId,aLv,ban,aSt,aTy,dSt,dTy,dLv,w,ni,rTy,aBn,aPs,dSl,dFz){
-  const learn=engLearnOf(attId,aLv,ban);let best=null,bv=0;
-  for(let i=0;i<learn.length;i++){const [lv,mv]=learn[i];if(lv>aLv||mv[5]||mv[3]<=0)continue;
-    const phys=mv[2]==='phys',atk=(phys?aSt.atk:aSt.spa)*((phys&&aBn)||(!phys&&aPs)?0.75:1),def=Math.max(1,(phys?dSt.def:dSt.spd)*((phys&&dSl)||(!phys&&dFz)?0.75:1));
-    const sc=((2*aLv/5+2)*mv[3]*atk/def/50+2)*(mv[4]/100)*(aTy.includes(mv[1])?1.5:1)*wxMult(w,ni,mv[1],rTy)*clampEff(mv[1],dTy);
-    if(sc>bv){bv=sc;best=mv}}
-  if(!best)best=fallback504(attId,aLv,learn)?ENG_STRUGGLE:ENG_NOTHING;const phys=best[2]==='phys';
-  return engMoveSpec(best,aSt,aTy,aLv,dSt,dTy,dLv,w,ni,rTy,(phys&&aBn)||(!phys&&aPs),(phys&&dSl)||(!phys&&dFz))}
+  const opts=bossOptions571(attId,aLv,ban,aTy,dTy,w,ni,rTy);
+  const list=aLv>=opts.maxLv?opts.optionsMax:opts.options;
+  const c=2*aLv/5+2;
+  const atkP=aSt.atk*(aBn?0.75:1),atkS=aSt.spa*(aPs?0.75:1);
+  const defP=Math.max(1,dSt.def*(dSl?0.75:1)),defS=Math.max(1,dSt.spd*(dFz?0.75:1));
+  let best=null,bv=0;
+  for(let i=0;i<list.length;i++){
+    const m=list[i];
+    if(m.level>aLv)continue;
+    const sc=(c*m.pow*(m.phys?atkP:atkS)/(m.phys?defP:defS)/50+2)*m.accF*m.stab*m.wm*m.eff;
+    if(sc>bv){bv=sc;best=m}
+  }
+  if(!best){
+    const mv=(aLv<opts.firstLearn||opts.firstAttack<=aLv)?ENG_STRUGGLE:ENG_NOTHING;
+    const phys=mv[2]==='phys';
+    return engMoveSpec(mv,aSt,aTy,aLv,dSt,dTy,dLv,w,ni,rTy,(phys&&aBn)||(!phys&&aPs),(phys&&dSl)||(!phys&&dFz));
+  }
+  const diff=aLv-dLv,lg=diff>=-100&&diff<=100?ugGaps[100+diff]:Math.pow(1.06,diff);
+  return engSpecFromOpt571(best,c,best.phys?atkP:atkS,best.phys?defP:defS,lg);
+}
 function engLethalMoves(attId,aLv,ban,aSt,aTy,dSt,dTy,dLv,w,ni,rTy,scale,index){
-  const learn=engLearnOf(attId,aLv,ban),out=[];
-  for(let i=0;i<learn.length;i++){const [lv,mv]=learn[i];if(lv>aLv||mv[5]||mv[3]<=0)continue;
-    if(clampEff(mv[1],dTy)===0)continue;
-    const category=mv[2]==='phys'?1:2;
-    const sp=engMoveSpec(mv,aSt,aTy,aLv,dSt,dTy,dLv,w,ni,rTy,Math.floor(index/3)===category,index%3===category);
-    const r0=Math.max(1,Math.floor(sp.minBase*0.85)),md=scale===1?r0:Math.max(1,Math.round(r0*scale));
-    out.push({minDmg:md,acc:sp.acc,pow:sp.pow,sp})}
-  out.sort((a,b)=>(b.acc-a.acc)||(b.pow-a.pow));
-  const fr=[];let mx=0;for(let i=0;i<out.length;i++)if(out[i].minDmg>mx){fr.push(out[i]);mx=out[i].minDmg}return fr}
+  const opts=bossOptions571(attId,aLv,ban,aTy,dTy,w,ni,rTy);
+  const list=aLv>=opts.maxLv?opts.lethalMax:opts.lethal;
+  const c=2*aLv/5+2,ac=(index/3)|0,dc=index%3;
+  const atkP=aSt.atk*(ac===1?0.75:1),atkS=aSt.spa*(ac===2?0.75:1);
+  const defP=Math.max(1,dSt.def*(dc===1?0.75:1)),defS=Math.max(1,dSt.spd*(dc===2?0.75:1));
+  const diff=aLv-dLv,lg=diff>=-100&&diff<=100?ugGaps[100+diff]:Math.pow(1.06,diff);
+  const fr=[];let mx=0;
+  for(let i=0;i<list.length;i++){
+    const m=list[i];
+    if(m.level>aLv)continue;
+    const atk=m.phys?atkP:atkS,def=m.phys?defP:defS;
+    const minBase=(c*m.mPow*atk/def/50+2)*m.stab*m.wm*m.eff*lg;
+    const r0=Math.max(1,Math.floor(minBase*0.85)),md=scale===1?r0:Math.max(1,Math.round(r0*scale));
+    if(md>mx){
+      mx=md;
+      fr.push({minDmg:md,acc:m.acc,pow:m.pow,sp:engSpecFromOpt571(m,c,atk,def,lg)});
+    }
+  }
+  return fr;
+}
 function engCounterMove(bid,bLv,bSt,bTy,dSt,dTy,dLv,w,ni,rTy,isZone,ctKey,bBn,bPs,aSl,aFz){
   if(ctKey){const cm=mvByKey(ctKey);if(cm&&rawEff(cm[1],dTy)!==0){const ph=cm[2]==='phys';return engMoveSpec(cm,bSt,bTy,bLv,dSt,dTy,dLv,w,ni,rTy,(ph&&bBn)||(!ph&&bPs),(ph&&aSl)||(!ph&&aFz))}}
   if(isZone){
@@ -3055,8 +3171,8 @@ function bossModeCfg(bid,bi,team,opt,sh){
   const bSp=D.bloc.sp[bid],bTy=bSp[1];
   const extWx=sh?.weather?.[bid]||null;
   const weather=z?(isChapterMega||(z.rm&&isElite)?(z.w||null):(z.w||extWx)):(bTy.map(t=>ENG_RPL[t]).find(Boolean)||null);
-  const ck=ZMODE_SIG+'|'+bid+'|'+(asDaily?1:0)+'|'+tier+'|'+(chroma?1:0)+'|'+(isWild?1:0)+'|'+(night?1:0)+'|'+(weather||'');
-  if(!usesAura){
+  const ck=ZMODE_SIG+'|'+bid+'|'+(asDaily?1:0)+'|'+tier+'|'+(chroma?1:0)+'|'+(isWild?1:0)+'|'+(night?1:0)+'|'+(weather||'')+(unitAura!=null?'|u'+unitAura:'');
+  if(!usesAura||unitAura!=null){
     const hit=bossCfgCache.get(ck);if(hit)return hit;
   }
   let hpP,pwr,aura=1,bRank=0,bShiny=false,raidTypes=null;
@@ -3074,7 +3190,7 @@ function bossModeCfg(bid,bi,team,opt,sh){
   const bMaxHp=Math.floor(bStats.hp*2.5*ss*4.5*hpP);
   const cfg={bid,z,aura,dailyAura,bTy,bLv:100,tier,chroma,isElite,isZone,isWild,hpP,pwr,normPwr,bRank,bShiny,bYn,bStats,bMaxHp,ss,weather,wx:(isZone&&z.wd)||weather,raidTypes,night,
     hurtDiv:isElite?ENG_EL_HURT[tier]:60,elRes:isElite?ENG_EL_RES[tier]:1,burstKey:isZone&&z.b||null,ctKey:isZone&&z.ct||null};
-  if(!usesAura)bossCfgCache.set(ck,cfg);
+  if(!usesAura||unitAura!=null){if(bossCfgCache.size>=4096)bossCfgCache.clear();bossCfgCache.set(ck,cfg)}
   return cfg}
 function compileAlly(m,sh,cfg){
   const o=m._o||{};const lv=Math.min(cfg.bLv,o.level??m.l??100);
@@ -3092,45 +3208,88 @@ function compileAlly(m,sh,cfg){
   // Transform applies to outgoing moves only, including guaranteed KOs.
   const atkStats=attId===m.i?aStats:engStatsOf(attId,lv,aYn,m,o),atkTy=D.bloc.sp[attId][1];
   const Et=Math.min(2.5,1+1.5*lv/100),maxHp=Math.floor(aStats.hp*Et*cfg.ss);
-  const aBest=new Array(9),bBest=new Array(9),bCnt=new Array(9),bBst=new Array(9);
-  for(let a=0;a<3;a++)for(let b=0;b<3;b++){const idx=a*3+b;
-    aBest[idx]=engBestMove(attId,lv,m.b,atkStats,atkTy,cfg.bStats,cfg.bTy,cfg.bLv,wx,cfg.night,cfg.raidTypes,a===1,a===2,b===1,b===2);
-    bBest[idx]=engBestMove(cfg.bid,cfg.bLv,null,cfg.bStats,cfg.bTy,aStats,aTy,lv,wx,cfg.night,cfg.raidTypes,a===1,a===2,b===1,b===2);
-    bCnt[idx]=engCounterMove(cfg.bid,cfg.bLv,cfg.bStats,cfg.bTy,aStats,aTy,lv,wx,cfg.night,cfg.raidTypes,cfg.isZone,cfg.ctKey,a===1,a===2,b===1,b===2);
-    bBst[idx]=engBurstMove(cfg.bid,cfg.bLv,cfg.bStats,cfg.bTy,aStats,aTy,lv,wx,cfg.night,cfg.raidTypes,cfg.burstKey,a===1,a===2,b===1,b===2)}
-  const lethalCache=[];
+  const ban=m.b||null,bStats=cfg.bStats,bTy=cfg.bTy,bLv=cfg.bLv,night=cfg.night,raidTypes=cfg.raidTypes,isZone=cfg.isZone,ctKey=cfg.ctKey,burstKey=cfg.burstKey,bid=cfg.bid;
+  const aBest=[engBestMove(attId,lv,ban,atkStats,atkTy,bStats,bTy,bLv,wx,night,raidTypes,false,false,false,false),null,null,null,null,null,null,null,null];
+  const bBest=[engBestMove(bid,bLv,null,bStats,bTy,aStats,aTy,lv,wx,night,raidTypes,false,false,false,false),null,null,null,null,null,null,null,null];
+  const bCnt=[engCounterMove(bid,bLv,bStats,bTy,aStats,aTy,lv,wx,night,raidTypes,isZone,ctKey,false,false,false,false),null,null,null,null,null,null,null,null];
+  const bBst=[burstKey?engBurstMove(bid,bLv,bStats,bTy,aStats,aTy,lv,wx,night,raidTypes,burstKey,false,false,false,false):null,null,null,null,null,null,null,null,null];
+  function getA(idx){const a=(idx/3)|0,b=idx%3;return aBest[idx]=engBestMove(attId,lv,ban,atkStats,atkTy,bStats,bTy,bLv,wx,night,raidTypes,a===1,a===2,b===1,b===2)}
+  function getB(idx){const a=(idx/3)|0,b=idx%3;return bBest[idx]=engBestMove(bid,bLv,null,bStats,bTy,aStats,aTy,lv,wx,night,raidTypes,a===1,a===2,b===1,b===2)}
+  function getCnt(idx){const a=(idx/3)|0,b=idx%3;return bCnt[idx]=engCounterMove(bid,bLv,bStats,bTy,aStats,aTy,lv,wx,night,raidTypes,isZone,ctKey,a===1,a===2,b===1,b===2)}
+  function getBst(idx){const a=(idx/3)|0,b=idx%3;return bBst[idx]=engBurstMove(bid,bLv,bStats,bTy,aStats,aTy,lv,wx,night,raidTypes,burstKey,a===1,a===2,b===1,b===2)}
+  const lList=[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null],lMax=new Int32Array(18).fill(-1);
+  function lethalHit(slot,hp){
+    const moves=lList[slot];
+    let i=0;while(moves[i].minDmg<hp)i++;
+    return moves[i].sp;
+  }
   function lethal(enemy,index,hp){
     const slot=enemy?9+index:index;
-    const moves=lethalCache[slot]??=(enemy?
-      engLethalMoves(cfg.bid,cfg.bLv,null,cfg.bStats,cfg.bTy,aStats,aTy,lv,wx,cfg.night,cfg.raidTypes,normPwr,index):
-      engLethalMoves(attId,lv,m.b,atkStats,atkTy,cfg.bStats,cfg.bTy,cfg.bLv,wx,cfg.night,cfg.raidTypes,1,index));
-    if(moves.length&&moves[moves.length-1].minDmg>=hp){
-      let i=0;while(moves[i].minDmg<hp)i++;
-      return moves[i].sp;
+    let max=lMax[slot];
+    if(max<0){
+      const moves=lList[slot]=enemy?
+        engLethalMoves(bid,bLv,null,bStats,bTy,aStats,aTy,lv,wx,night,raidTypes,normPwr,index):
+        engLethalMoves(attId,lv,ban,atkStats,atkTy,bStats,bTy,bLv,wx,night,raidTypes,1,index);
+      max=lMax[slot]=moves.length?moves[moves.length-1].minDmg:0;
     }
+    if(hp<=max)return lethalHit(slot,hp);
     return null}
   const aImm=statusMask455(aTy);
-  const res={id:m.i,lv,spe:aStats.spe,maxHp,aStats,aTy,aBest,bBest,bCnt,bBst,
-    lethal,aSm:engStatusMoves(m.i,lv,cfg.bTy,m.b),bSm:engStatusMoves(cfg.bid,cfg.bLv,aTy),aImm,
+  const res={id:m.i,lv,spe:aStats.spe,maxHp,dotDmg:Math.max(1,Math.floor(maxHp/8)),aStats,aTy,aBest,bBest,bCnt,bBst,
+    getA,getB,getCnt,getBst,lMax,lethalHit,lethal,aSm:engStatusMoves(m.i,lv,bTy,ban),bSm:engStatusMoves(bid,bLv,aTy),aImm,
     confSelf:Math.max(1,Math.floor((2*lv/5+2)*40*aStats.atk/Math.max(1,aStats.def)/50+2))};
   if(engAllyCache.size>=8192)engAllyCache.clear();engAllyCache.set(ck,res);return res}
 // Bosses without fixed zone.burst choose one team-wide move via jn(boss, aliveAllies) on Rage Burst.
+function bossBurstMoves571(cfg){
+  const wx=cfg.wx??cfg.weather;
+  const wk=wx&&typeof wx==='object'?JSON.stringify(wx):(wx||'');
+  const rk=cfg.raidTypes?cfg.raidTypes.join(','):'';
+  const ck=cfg.bid+'|'+cfg.bLv+'|'+wk+'|'+(cfg.night?1:0)+'|'+rk;
+  let list=bossBurstMovesCache571.get(ck);
+  if(list!==undefined)return list;
+  const learn=engLearnOf(cfg.bid,cfg.bLv,null),seen=new Set(),raw=[];
+  for(let i=0;i<learn.length;i++){const [lv,mv]=learn[i];if(lv>cfg.bLv||mv[5]||mv[3]<=0||seen.has(mv[0]))continue;seen.add(mv[0]);raw.push(mv)}
+  if(!raw.length){bossBurstMovesCache571.set(ck,null);return null}
+  // Exact same-type same-category dominance pruning: for identical (type, phys),
+  // eff/stab/wm/atk/def are identical across every ally and status mask.
+  const kept=[];
+  for(let i=0;i<raw.length;i++){
+    const m=raw[i];let dom=false;
+    for(let j=0;j<raw.length;j++){
+      if(j===i)continue;
+      const k=raw[j];
+      if(k[1]===m[1]&&k[2]===m[2]&&k[3]>=m[3]&&k[4]>=m[4]&&(j<i||k[3]>m[3]||k[4]>m[4])){dom=true;break}
+    }
+    if(!dom)kept.push(m);
+  }
+  kept.push(ENG_STRUGGLE);
+  list=kept.map((mv,idx)=>({mv,phys:mv[2]==='phys',isLast:idx===kept.length-1,
+    weight:mv[4]/100*(cfg.bTy.includes(mv[1])?1.5:1)*wxMult(wx,cfg.night,mv[1],cfg.raidTypes)}));
+  if(bossBurstMovesCache571.size>=1024)bossBurstMovesCache571.clear();
+  bossBurstMovesCache571.set(ck,list);return list;
+}
 function buildBossBurstPool(cfg,allies){
   if(cfg.burstKey)return null;
-  const learn=engLearnOf(cfg.bid,cfg.bLv,null),seen=new Set(),mvs=[];
-  for(let i=0;i<learn.length;i++){const [lv,mv]=learn[i];if(lv>cfg.bLv||mv[5]||mv[3]<=0||seen.has(mv[0]))continue;seen.add(mv[0]);mvs.push(mv)}
-  if(!mvs.length)return null;
-  mvs.push(ENG_STRUGGLE);
-  const K=allies.length;
-  const pool=[],wx=cfg.wx??cfg.weather;
-  for(const mv of mvs){
-    const phys=mv[2]==='phys',specs=[],sc=new Float64Array(4*K);
-    const weight=mv[4]/100*(cfg.bTy.includes(mv[1])?1.5:1)*wxMult(wx,cfg.night,mv[1],cfg.raidTypes);
+  const mvs=bossBurstMoves571(cfg);
+  if(!mvs)return null;
+  const K=allies.length,pool=[],nSc=4*K;
+  for(let mi=0;mi<mvs.length;mi++){
+    const entry=mvs[mi],mv=entry.mv,phys=entry.phys,weight=entry.weight,isLast=entry.isLast;
+    const specs=new Array(nSc),sc=new Float64Array(nSc);
     for(let j=0;j<K;j++){
       const row=burstRow212(allies[j],cfg,mv,weight,phys);
       for(let mask=0;mask<4;mask++){
         const k=mask*K+j;specs[k]=row.specs[mask];sc[k]=row.score[mask];
       }
+    }
+    if(!isLast){
+      let dom=false;
+      for(let pi=0;pi<pool.length;pi++){
+        const prev=pool[pi].sc;let ge=true;
+        for(let q=0;q<nSc;q++){if(prev[q]<sc[q]){ge=false;break}}
+        if(ge){dom=true;break}
+      }
+      if(dom)continue;
     }
     pool.push({specs,sc,phys})}
   return pool}
@@ -3185,7 +3344,7 @@ function engUnitOf(m,bid,bi,sh,o){
   const bSpA=cfg.bStats.spa>=cfg.bStats.atk;
   const bImm=statusMask455(cfg.bTy);
   let dotBonus=0,debuffDef=1,statusScore=0;
-  const stBest=new Float64Array(7);
+  const stBest=stBest571;stBest.fill(0);
   if(al.aSm){
     for(const s of al.aSm){
       if(s.code!==6&&(bImm&(1<<s.code)))continue;
@@ -3213,226 +3372,315 @@ function engUnitOf(m,bid,bi,sh,o){
   const off=dAlly/cfg.bMaxHp+dotBonus;
   const def=(al.maxHp/Math.max(1,dBoss))*debuffDef;
   const u={off,def,hit:am.eff===0?0:dAlly/cfg.bMaxHp,status:statusScore,eff:am.eff};if(engUnitCache.size>=32768)engUnitCache.clear();engUnitCache.set(uk,u);return u}
-function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false){
-  if(C.tick)C.tick();
-  const bi=C.bossIdx(bid);if(!team||!team.length)return {win:0,dealt:0};
-  const shx=typeof sh?.bonus==='function'?sh:(sh&&typeof sh==='object'?{...sh,bonus:EMPTY_SH.bonus}:EMPTY_SH);
-  const cfg=bossModeCfg(bid,bi,team,opt,shx);
-  const normPwr=cfg.normPwr??cfg.pwr;
-  const N=Math.max(1,Math.min(n||SIMN,ENG_MAX_N));
-  const K=team.length;
-  const rawParts=team.map(m=>{const o=m._o||EMPTY_O;return m.i+','+(o.level??m.l)+','+(o.rank??m.r)+','+(m.s?1:0)+','+battleBonus472(m,shx)+','+tasteSig(m.taste)+','+(o.taste||'')+','+(m.b&&m.b.length?m.b.join('/'):'')});
-  // Non-daily 6v1 boss battles are completely slot-order invariant. Canonicalize
-  // ally ordering so permutations hit cache and yield identical outcomes.
-  const isDailyOrder=!!(opt?.daily472||opt?.dailyPair||(!cfg.z&&bid!==493&&bid<=721&&(!D.boss?.kind?.[bid]||D.boss.kind[bid]==='raid')));
-  let simTeam=team,perm=null;
-  if(!isDailyOrder&&K>1){
-    const order=Array.from({length:K},(_,i)=>i);
-    order.sort((a,b)=>rawParts[a]<rawParts[b]?-1:rawParts[a]>rawParts[b]?1:a-b);
-    if(order.some((v,i)=>v!==i)){
-      perm=order;
-      simTeam=order.map(i=>team[i]);
+const stBest571=new Float64Array(7);
+const ebHp571=new Int32Array(6),ebSt571=new Uint8Array(6),ebSlp571=new Uint8Array(6),ebBit571=new Uint8Array(6),ebCnf571=new Uint8Array(6),ebPity571=new Uint8Array(6),ebSR571=new Uint8Array(6),ebAlive571=new Int32Array(6),ebQAct571=new Int32Array(7),ebQSpe571=new Float64Array(7),ebCur571=new Int32Array(1),ebInit571=new Int32Array(7),ebSpd571=new Float64Array(7),ebBurst571=new Int32Array(5);
+const BOSS_CKPT571=new Set([64,96,160,192,200,320,400,800]);
+function bossU32_571(){
+  let c=ebCur571[0]+0x6D2B79F5|0;ebCur571[0]=c;
+  let t=Math.imul(c^c>>>15,1|c);t=t+Math.imul(t^t>>>7,61|t)^t;
+  return (t^t>>>14)>>>0;
+}
+function bossRollMulti571(mv,sc,tHp){
+  let cursor=ebCur571[0],t;
+  let hits=mv.mhN;
+  if(mv.mhKind===2){
+    cursor=cursor+0x6D2B79F5|0;t=Math.imul(cursor^cursor>>>15,1|cursor);t=t+Math.imul(t^t>>>7,61|t)^t;
+    let u=((t^t>>>14)>>>0)*2.3283064365386963e-10;
+    hits=2;for(let j=0;j<4;j++){u-=ENG_MH_ODDS[j];if(u<=0)break;hits=j+3}
+  }
+  let tot=0,rem=tHp;
+  for(let h=0;h<hits&&rem>0;h++){
+    const b=mv.mhKind===3?mv.base[h]:mv.base;
+    cursor=cursor+0x6D2B79F5|0;t=Math.imul(cursor^cursor>>>15,1|cursor);t=t+Math.imul(t^t>>>7,61|t)^t;
+    const cr=((t^t>>>14)>>>0)<178956971?1.5:1;
+    cursor=cursor+0x6D2B79F5|0;t=Math.imul(cursor^cursor>>>15,1|cursor);t=t+Math.imul(t^t>>>7,61|t)^t;
+    const rl=0.85+(((t^t>>>14)>>>0)*2.3283064365386963e-10)*0.15;
+    let d=Math.floor(b*cr*rl);if(d<1)d=1;
+    if(sc!==1){d=Math.round(d*sc);if(d<1)d=1}
+    tot+=d;rem-=d;
+  }
+  ebCur571[0]=cursor;return tot;
+}
+function bossBuildQueue571(allies,K,bSpe,bSt,aHp,aSt,qAct,qSpe){
+  let cursor=ebCur571[0],t,qLen=0;
+  for(let i=0;i<K;i++)if(aHp[i]>0){
+    qAct[qLen]=i;
+    cursor=cursor+0x6D2B79F5|0;t=Math.imul(cursor^cursor>>>15,1|cursor);t=t+Math.imul(t^t>>>7,61|t)^t;
+    qSpe[qLen]=allies[i].spe*(aSt[i]===5?0.25:1)+(((t^t>>>14)>>>0)*2.3283064365386963e-10-0.5)*1e-4;qLen++;
+  }
+  qAct[qLen]=K;
+  cursor=cursor+0x6D2B79F5|0;t=Math.imul(cursor^cursor>>>15,1|cursor);t=t+Math.imul(t^t>>>7,61|t)^t;
+  qSpe[qLen]=bSpe*(bSt===5?0.25:1)+(((t^t>>>14)>>>0)*2.3283064365386963e-10-0.5)*1e-4;qLen++;
+  for(let i=1;i<qLen;i++){const a0=qAct[i],s0=qSpe[i];let j=i-1;while(j>=0&&qSpe[j]<s0){qAct[j+1]=qAct[j];qSpe[j+1]=qSpe[j];j--}qAct[j+1]=a0;qSpe[j+1]=s0}
+  ebCur571[0]=cursor;return qLen;
+}
+function bossDoBurst571(allies,K,burstPool,aliveIdx,nAl,bDeb,pwr,aHp,aSt){
+  let cursor=ebBurst571[0],bPity=ebBurst571[1],calm=ebBurst571[2],aliveN=ebBurst571[3],anyPara=ebBurst571[4],t;
+  let burst=null,offset=0;
+  if(burstPool){
+    let bestScore=0;burst=burstPool[burstPool.length-1];
+    for(let pi=0;pi<burstPool.length-1;pi++){
+      const move=burstPool[pi],base=bDeb===(move.phys?1:2)?2*K:0;
+      let score=0;
+      for(let ai=0;ai<nAl;ai++){const target=aliveIdx[ai];score+=move.sc[base+target+(aSt[target]===(move.phys?3:4)?K:0)]}
+      if(score>bestScore){bestScore=score;burst=move;offset=base}
+    }
+    if(!bestScore&&bDeb===(burst.phys?1:2))offset=2*K;
+  }
+  for(let ai=0;ai<nAl;ai++){
+    const ti=aliveIdx[ai],tAl=allies[ti];
+    let bm;
+    if(burst)bm=burst.specs[offset+ti+(aSt[ti]===(burst.phys?3:4)?K:0)];
+    else{const bi0=(bDeb===0&&aSt[ti]===0)?0:bDeb*3+(aSt[ti]===3?1:aSt[ti]===4?2:0);bm=bi0===0?tAl.bBst[0]:(tAl.bBst[bi0]||tAl.getBst(bi0))}
+    let hit=bm.pow>0;
+    if(hit){if(bPity)bPity=0;else if(bm.acc>=100){cursor=cursor+0x6D2B79F5|0}else{cursor=cursor+0x6D2B79F5|0;t=Math.imul(cursor^cursor>>>15,1|cursor);t=t+Math.imul(t^t>>>7,61|t)^t;if(((t^t>>>14)>>>0)>bm.accU32){bPity=1;hit=false}}}
+    if(hit&&bm.eff!==0){
+      let d;
+      if(bm.mhKind===0){
+        cursor=cursor+0x6D2B79F5|0;t=Math.imul(cursor^cursor>>>15,1|cursor);t=t+Math.imul(t^t>>>7,61|t)^t;
+        const cr=((t^t>>>14)>>>0)<178956971?1.5:1;
+        cursor=cursor+0x6D2B79F5|0;t=Math.imul(cursor^cursor>>>15,1|cursor);t=t+Math.imul(t^t>>>7,61|t)^t;
+        const rl=0.85+(((t^t>>>14)>>>0)*2.3283064365386963e-10)*0.15;
+        d=Math.floor(bm.base*cr*rl);if(d<1)d=1;if(pwr!==1){d=Math.round(d*pwr);if(d<1)d=1}
+      }else{ebCur571[0]=cursor;d=bossRollMulti571(bm,pwr,aHp[ti]);cursor=ebCur571[0]}
+      if(d>0){calm=0;aHp[ti]-=d;if(aHp[ti]<=0){if(aSt[ti]===5)anyPara--;aHp[ti]=0;aliveN--}}
     }
   }
-  const tKey=(perm?perm.map(i=>rawParts[i]):rawParts).join(';');
-  const remapResult=res=>{
-    if(!perm)return {...res};
-    const out={...res};
-    if(res.damage){
-      const d=new Array(K);
-      for(let i=0;i<K;i++)d[perm[i]]=res.damage[i];
-      out.damage=d;
-    }
-    if(res.trial?.moves){
-      const mv=new Array(K);
-      for(let i=0;i<K;i++)mv[perm[i]]=res.trial.moves[i];
-      out.trial={...res.trial,moves:mv};
-    }
-    return out;
-  };
-  const seed=opt?.trialSeed??20261210;
-  const context=seed+'|'+bid+'|'+cfg.bMaxHp+'|'+cfg.pwr.toFixed(5)+'|'+normPwr.toFixed(5)+'|'+(cfg.isZone?1:0)+'|'+(cfg.bShiny?1:0)+'|'+(cfg.raidTypes?1:0)+'|'+(cfg.weather||'')+'|'+(cfg.tier||0)+'|'+(cfg.chroma?1:0)+'|'+(cfg.night?1:0)+'|';
-  const mk=context+N+'|'+tKey;
-  const cached=engWinMemo.get(mk);if(cached){engWinMemo.delete(mk);engWinMemo.set(mk,cached);return remapResult(cached)}
-  // A pruning decision only applies to the identical comparison. Never use
-  // it as a completed win rate or across different pruning thresholds.
-  const cutKey=floorWin!=null?mk+'|'+floorWin+'|'+zc:null;
-  if(cutKey&&cutMemo.has(cutKey))return {win:-1,dealt:0,cut:true};
-  function prune(){
-    if(cutMemo.size>=BOSS_MEMO_MAX)cutMemo.delete(cutMemo.values().next().value);
-    cutMemo.add(cutKey);
-    return {win:-1,dealt:0,cut:true};
+  ebBurst571[0]=cursor;ebBurst571[1]=bPity;ebBurst571[2]=calm;ebBurst571[3]=aliveN;ebBurst571[4]=anyPara;
+}
+function saveRaidCkpt571(raidKey,parts,slot,ran,wins,dealtSum,totalTurns,winSteps,cursor,checks){
+  if(!parts){
+    if(raidPrefix440.size>=BOSS_MEMO_MAX)raidPrefix440.delete(raidPrefix440.keys().next().value);
+    raidPrefix440.set(raidKey,parts=new Map());
   }
-  const allies=new Array(K),rageStep=6/K;
-  // Both denominators are fixed at entry, even after an ally faints.
-  let partyHp=0;
-  for(let i=0;i<K;i++){
-    const ally=allies[i]=compileAlly(simTeam[i],shx,cfg);
-    partyHp+=ally.maxHp;
+  parts.set(slot,{ran,wins,dealtSum,totalTurns,winSteps,cursor,checks:checks.slice(0,(ran>>4)+1)});
+  return parts;
+}
+function saveSubCkpt571(baseKey,ran,wins,dealtSum,totalTurns,winSteps){
+  let map=bossSubCkpt571.get(baseKey);
+  if(!map){
+    if(bossSubCkpt571.size>=BOSS_MEMO_MAX)bossSubCkpt571.delete(bossSubCkpt571.keys().next().value);
+    bossSubCkpt571.set(baseKey,map=new Map());
   }
-  const burstPool=buildBossBurstPool(cfg,allies);
-  const bImm=statusMask455(cfg.bTy);
-  const bConfSelf=Math.max(1,Math.floor((2*cfg.bLv/5+2)*40*cfg.bStats.atk/Math.max(1,cfg.bStats.def)/50+2));
-  const bMaxHp=cfg.bMaxHp,bSpe=cfg.bStats.spe,pwr=cfg.pwr,isElite=cfg.isElite,hurtDiv=cfg.hurtDiv,elRes=cfg.elRes;
-
-  const aHp=new Int32Array(K),aSt=new Uint8Array(K),aSlp=new Uint8Array(K),aBit=new Uint8Array(K),aCnf=new Uint8Array(K),aPity=new Uint8Array(K),aSR=new Uint8Array(K);
-  const aliveIdx=new Int32Array(K),qAct=new Int32Array(K+1),qSpe=new Float64Array(K+1);
-  // A rejected 2,000-run candidate can be requested again by a 64/160-run
-  // screen. Save the exact stream cursor, never a partial win estimate.
-  const raidKey=cfg.z?.mg&&opt?.trialSeed==null?context+tKey:null;
-  // Count direct damage on the two final replay streams, without extra
-  // battles or random draws. Overkill, self-hits and status ticks stay out.
-  const damage=cfg.z?.mg&&(seed===7353323||seed===9713291)?new Float64Array(K):null;
-  let prefix,parts=raidKey&&raidPrefix440.get(raidKey);
-  if(parts)for(const p of parts.values())if(p.ran<=N&&(!prefix||p.ran>prefix.ran))prefix=p;
-  if(N>64)for(const k of screenSizes212){
-    if(k>=N)continue;
-    if(prefix&&prefix.ran>=k)break;
-    const record=engWinMemo.get(context+k+'|'+tKey);
-    if(!record||!screening.has(record))continue;
-    prefix=screening.get(record);
-    break;
-  }
-  if(prefix&&floorWin!=null){
-    if(prefix.wins+N-prefix.ran<floorWin*N-1e-9)return prune();
-    const variance=Math.max(floorWin*(1-floorWin),0.02);
-    for(let i=48;i<=prefix.ran;i+=16)
-      if(prefix.checks[i>>4]/i+zc*Math.sqrt(variance/i)<floorWin)return prune();
-  }
-  const checks=raidKey||screenSizes212.includes(N)?new Uint16Array((N>>4)+1):null;
-  if(checks&&prefix)checks.set(prefix.checks);
-  let cursor=prefix?prefix.cursor:seed|0;
-  const rand=()=>{cursor=cursor+0x6D2B79F5|0;let t=Math.imul(cursor^cursor>>>15,1|cursor);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
-  // With distinct speeds and no paralysis, initiative jitter cannot
-  // change the order. Advance the identical stream without sorting.
-  const initiative=Array.from({length:K+1},(_,i)=>i),speeds=allies.map(a=>a.spe).concat(bSpe);
-  initiative.sort((a,b)=>speeds[b]-speeds[a]);
-  const distinct=initiative.every((x,i)=>!i||speeds[initiative[i-1]]-speeds[x]>.0001);
-  const rollDmg=(mv,sc,tHp)=>{
-    if(mv.eff===0)return 0;
-    if(mv.mhKind)return multiple(mv,sc,tHp);
-    const d=Math.max(1,Math.floor(mv.base*(rand()<1/24?1.5:1)*(0.85+rand()*0.15)));
-    return sc===1?d:Math.max(1,Math.round(d*sc));
-  };
-  function multiple(mv,sc,tHp){
-    let hits=mv.mhN;if(mv.mhKind===2){let u=rand();hits=2;for(let j=0;j<4;j++){u-=ENG_MH_ODDS[j];if(u<=0)break;hits=j+3}}
-    let tot=0,rem=tHp;for(let h=0;h<hits&&rem>0;h++){const b=mv.mhKind===3?mv.base[h]:mv.base;let d=Math.floor(b*(rand()<1/24?1.5:1)*(0.85+rand()*0.15));if(d<1)d=1;if(sc!==1){d=Math.round(d*sc);if(d<1)d=1}tot+=d;rem-=d}return tot};
-
-  let wins=prefix?prefix.wins:0,dealtSum=prefix?prefix.dealtSum:0,ran=prefix?prefix.ran:0,totalTurns=prefix?prefix.totalTurns:0,winSteps=prefix?.winSteps||0;
-  function checkpoint440(slot){
-    if(!parts){
-      if(raidPrefix440.size>=BOSS_MEMO_MAX)raidPrefix440.delete(raidPrefix440.keys().next().value);
-      raidPrefix440.set(raidKey,parts=new Map());
-    }
-    parts.set(slot,{ran,wins,dealtSum,totalTurns,winSteps,cursor,checks:checks.slice(0,(ran>>4)+1)});
-  }
+  map.set(ran,{ran,wins,dealtSum,totalTurns,winSteps});
+}
+function remapBossRes571(res,perm,K){
+  if(!perm)return {...res};
+  const out={...res};
+  if(res.damage){const d=new Array(K);for(let i=0;i<K;i++)d[perm[i]]=res.damage[i];out.damage=d}
+  if(res.trial?.moves){const mv=new Array(K);for(let i=0;i<K;i++)mv[perm[i]]=res.trial.moves[i];out.trial={...res.trial,moves:mv}}
+  return out;
+}
+// Compact, closure-free trial loop for engBossWin. Cold paths (burst, tie-sort,
+// status rolls, multi-hit) delegate to tiny helpers so bytecode stays compact
+// (~5 KB) and TurboFan keeps cursor/accumulators in registers without spilling.
+function bossRunTrials571(allies,K,N,seed,cfg,bImm,bConfSelf,bHurtDmg,partyHp,burstPool,initiative,distinct,damage,checks,floorWin,zc,raidKey,subKey,state){
+  const bMaxHp=cfg.bMaxHp,bSpe=cfg.bStats.spe,pwr=cfg.pwr,normPwr=cfg.normPwr??pwr,isElite=cfg.isElite,elRes=cfg.elRes;
+  const aHp=K<=6?ebHp571:new Int32Array(K),aSt=K<=6?ebSt571:new Uint8Array(K),aSlp=K<=6?ebSlp571:new Uint8Array(K),aBit=K<=6?ebBit571:new Uint8Array(K),aCnf=K<=6?ebCnf571:new Uint8Array(K),aPity=K<=6?ebPity571:new Uint8Array(K),aSR=K<=6?ebSR571:new Uint8Array(K);
+  const aliveIdx=K<=6?ebAlive571:new Int32Array(K),qAct=K<=6?ebQAct571:new Int32Array(K+1),qSpe=K<=6?ebQSpe571:new Float64Array(K+1);
+  const rageStep=6/K,pwrCnt=pwr*0.3,hasFloor=floorWin!=null;
+  const floorVar=hasFloor?Math.max(floorWin*(1-floorWin),0.02):0;
+  const floorNeed=hasFloor?floorWin*N-1e-9:0;
+  const stepInitK1=Math.imul(K+1,0x6D2B79F5);
+  let wins=state.wins,dealtSum=state.dealtSum,ran=state.ran,totalTurns=state.totalTurns,winSteps=state.winSteps,cursor=state.cursor,parts=state.parts;
+  let t;
   for(let run=ran;run<N;run++){
     if(C.tick&&(run&63)===63)C.tick();
-    // Per-trial CRN: pair trial k across candidate teams while keeping 96->2000 prefix reuse bit-identical.
     cursor=(((seed|0)^Math.imul(run+1,0x9e3779b1))>>>0)||1;
     let bHp=bMaxHp,bSt=0,bSlp=0,bLost=0,bBit=0,bCap=0,bCnf=0,bLockCd=0,bRage=0,bPity=0,bSR=0;
-    let aliveN=K,listed=K;for(let i=0;i<K;i++){aliveIdx[i]=i;aHp[i]=allies[i].maxHp;aSt[i]=0;aSlp[i]=0;aBit[i]=0;aCnf[i]=0;aPity[i]=0;aSR[i]=0}
+    let aliveN=K,listed=K,anyPara=0;
+    for(let i=0;i<K;i++){aliveIdx[i]=i;aHp[i]=allies[i].maxHp;aSt[i]=0;aSlp[i]=0;aBit[i]=0;aCnf[i]=0;aPity[i]=0;aSR[i]=0}
     let turn=0,calm=0,won=0,steps=0;
     while(bHp>0&&aliveN>0){
       turn++;
-      let qLen=0;
-      let direct=distinct&&bSt!==5;
-      if(direct){
-        for(let j=0;j<=K;j++){
-          const i=initiative[j];if(i!==K){if(aHp[i]<=0)continue;if(aSt[i]===5){direct=false;break}}
-          qAct[qLen++]=i;
+      let qLen,qArr;
+      if(distinct&&bSt!==5&&!anyPara){
+        if(aliveN===K){
+          qLen=K+1;qArr=initiative;cursor=cursor+stepInitK1|0;
+        }else{
+          qLen=0;qArr=qAct;
+          for(let j=0;j<=K;j++){const i=initiative[j];if(i===K||aHp[i]>0)qAct[qLen++]=i}
+          cursor=cursor+Math.imul(qLen,0x6D2B79F5)|0;
         }
-      }
-      if(direct)cursor=cursor+Math.imul(qLen,0x6D2B79F5)|0;
-      else{
-      qLen=0;
-      for(let i=0;i<K;i++)if(aHp[i]>0){qAct[qLen]=i;qSpe[qLen]=allies[i].spe*(aSt[i]===5?0.25:1)+(rand()-0.5)*1e-4;qLen++}
-      qAct[qLen]=K;qSpe[qLen]=bSpe*(bSt===5?0.25:1)+(rand()-0.5)*1e-4;qLen++;
-      for(let i=1;i<qLen;i++){const a0=qAct[i],s0=qSpe[i];let j=i-1;while(j>=0&&qSpe[j]<s0){qAct[j+1]=qAct[j];qSpe[j+1]=qSpe[j];j--}qAct[j+1]=a0;qSpe[j+1]=s0}
+      }else{
+        qArr=qAct;ebCur571[0]=cursor;qLen=bossBuildQueue571(allies,K,bSpe,bSt,aHp,aSt,qAct,qSpe);cursor=ebCur571[0];
       }
       for(let qi=0;qi<qLen&&bHp>0&&aliveN>0;qi++){
-        const act=qAct[qi];
-        // One Adventure.step per live queue entry (including status skips).
-        // Dead entries recurse immediately. Rage/counter is part of the same action.
-        if(act===K||aHp[act]>0)steps++;
+        const act=qArr[qi];
         if(act<K){
           if(aHp[act]<=0)continue;
+          steps++;
           const al=allies[act];let skip=false;
-          if(aSt[act]===3){if(aSlp[act]>0){aSlp[act]--;skip=true}else aSt[act]=0}
-          else if(aSt[act]===4){if(rand()>=0.2)skip=true;else aSt[act]=0}
-          else if(aSt[act]===5){aBit[act]++;if(rand()<0.25)skip=true}
-          if(!skip&&aCnf[act]>0){if(--aCnf[act]>0&&rand()<0.33){calm=0;aHp[act]-=al.confSelf;if(aHp[act]<=0){aHp[act]=0;aliveN--}skip=true}}
+          let ast=aSt[act];
+          if(ast!==0){
+            if(ast===3){if(aSlp[act]>0){aSlp[act]--;skip=true}else{aSt[act]=0;ast=0}}
+            else if(ast===4){ebCur571[0]=cursor;const u=bossU32_571();cursor=ebCur571[0];if(u>=858993460)skip=true;else{aSt[act]=0;ast=0}}
+            else if(ast===5){aBit[act]++;ebCur571[0]=cursor;const u=bossU32_571();cursor=ebCur571[0];if(u<1073741824)skip=true}
+          }
+          if(!skip&&aCnf[act]>0){if(--aCnf[act]>0){ebCur571[0]=cursor;const u=bossU32_571();cursor=ebCur571[0];if(u<1417339208){calm=0;aHp[act]-=al.confSelf;if(aHp[act]<=0){if(ast===5)anyPara--;aHp[act]=0;aliveN--}skip=true}}}
           let dealtHit=false;
           if(!skip&&aHp[act]>0){
-            const aIdx=(aSt[act]===1?1:aSt[act]===2?2:0)*3+(bSt===3?1:bSt===4?2:0);
-            const lMv=al.lethal(false,aIdx,bHp);
+            const aIdx=(ast===0&&bSt===0)?0:(ast===1?1:ast===2?2:0)*3+(bSt===3?1:bSt===4?2:0);
+            let lMv=null;
+            const lmA=al.lMax[aIdx];
+            if(lmA>=0){if(bHp<=lmA)lMv=al.lethalHit(aIdx,bHp)}
+            else lMv=al.lethal(false,aIdx,bHp);
             let smUse=null;
             if(!lMv&&al.aSm){for(let si=al.aSm.length-1;si>=0;si--){const sm=al.aSm[si];if(sm.code===6?bCnf===0:(bSt===0&&!((sm.code===3||sm.code===4)&&bLockCd>0))){smUse=sm;break}}}
-            const mv=lMv||al.aBest[aIdx];
-            if(smUse&&(rand()<0.3||mv.tl)){
-              const res=elRes*(smUse.code>=3&&smUse.code<=5?Math.max(0.25,Math.pow(0.6,bSR)):1);
-              if(rand()*100<smUse.ch*res){if(smUse.code===6)bCnf=2+Math.floor(rand()*4);else{bSt=smUse.code;bLost=0;bBit=0;bCap=0;if(bSt===3)bSlp=1+Math.floor(rand()*3);
-                if(bSt>=3&&bSt<=5){bSR++;bCap=bSt===5?ENG_FADE_PA[Math.min(bSR,3)-1]:ENG_FADE_SL[Math.min(bSR,2)-1];if(bSt===3)bSlp=1+Math.floor(rand()*bCap)}}calm=0}}
-            else if(mv.pow>0){let hit=true;if(aPity[act])aPity[act]=0;else if(rand()*100>mv.acc){aPity[act]=1;hit=false}
-              if(hit){const d=rollDmg(mv,1,bHp);if(d>0){calm=0;dealtHit=true;if(damage)damage[act]+=Math.min(d,bHp);bHp-=d;if(bHp<=0){bHp=0;won=1;break}
-                if(bSt===4&&mv.isFire){bSt=0;bSlp=0;bLost=0;bCap=0;bLockCd=3}
-                if(mv.stCode){const sc=mv.stCode===7?(rand()<1/3?1:rand()<0.5?5:4):mv.stCode;
-                  const res=elRes*(sc>=3&&sc<=5?Math.max(0.25,Math.pow(0.6,bSR)):1);
-                  if(rand()*100<mv.stCh*res&&(sc===6?bCnf===0:(bSt===0&&!((sc===3||sc===4)&&bLockCd>0)&&!(bImm&(1<<sc))))){
-                    if(sc===6)bCnf=2+Math.floor(rand()*4);else{bSt=sc;bLost=0;bBit=0;bCap=0;if(bSt===3)bSlp=1+Math.floor(rand()*3);
-                      if(bSt>=3&&bSt<=5){bSR++;bCap=bSt===5?ENG_FADE_PA[Math.min(bSR,3)-1]:ENG_FADE_SL[Math.min(bSR,2)-1];if(bSt===3)bSlp=1+Math.floor(rand()*bCap)}}}}}}}}
-          if(bHp>0&&aHp[act]>0){
-            if(aSt[act]===5){if(aBit[act]>=3){aSt[act]=0;aBit[act]=0}}
-            else if(aSt[act]===1||aSt[act]===2){calm=0;aHp[act]-=Math.max(1,Math.floor(al.maxHp/8));if(aHp[act]<=0){aHp[act]=0;aliveN--}else if(++aBit[act]>=5){aSt[act]=0;aBit[act]=0}}}
+            const mv=lMv||(aIdx===0?al.aBest[0]:(al.aBest[aIdx]||al.getA(aIdx)));
+            let doSm=false;
+            if(smUse){ebCur571[0]=cursor;const u=bossU32_571();cursor=ebCur571[0];if(u<1288490189||mv.tl)doSm=true}
+            if(doSm){
+              const res=elRes*(smUse.code>=3&&smUse.code<=5?(bSR<3?UG_SR_RES[bSR]:0.25):1);
+              ebCur571[0]=cursor;
+              if((bossU32_571()*2.3283064365386963e-10)*100<smUse.ch*res){
+                if(smUse.code===6)bCnf=2+((bossU32_571()*2.3283064365386963e-10*4)|0);
+                else{bSt=smUse.code;bLost=0;bBit=0;bCap=0;
+                  if(bSt===3)bSlp=1+((bossU32_571()*2.3283064365386963e-10*3)|0);
+                  if(bSt>=3&&bSt<=5){bSR++;bCap=bSt===5?ENG_FADE_PA[bSR<3?bSR-1:2]:ENG_FADE_SL[bSR<2?bSR-1:1];if(bSt===3)bSlp=1+((bossU32_571()*2.3283064365386963e-10*bCap)|0)}}
+                calm=0;
+              }
+              cursor=ebCur571[0];
+            }else if(mv.pow>0){
+              let hit=true;
+              if(aPity[act])aPity[act]=0;
+              else if(mv.acc>=100){cursor=cursor+0x6D2B79F5|0}
+              else{cursor=cursor+0x6D2B79F5|0;t=Math.imul(cursor^cursor>>>15,1|cursor);t=t+Math.imul(t^t>>>7,61|t)^t;if(((t^t>>>14)>>>0)>mv.accU32){aPity[act]=1;hit=false}}
+              if(hit&&mv.eff!==0){
+                let d;
+                if(mv.mhKind===0){
+                  cursor=cursor+0x6D2B79F5|0;t=Math.imul(cursor^cursor>>>15,1|cursor);t=t+Math.imul(t^t>>>7,61|t)^t;
+                  const cr=((t^t>>>14)>>>0)<178956971?1.5:1;
+                  cursor=cursor+0x6D2B79F5|0;t=Math.imul(cursor^cursor>>>15,1|cursor);t=t+Math.imul(t^t>>>7,61|t)^t;
+                  const rl=0.85+(((t^t>>>14)>>>0)*2.3283064365386963e-10)*0.15;
+                  d=Math.floor(mv.base*cr*rl);if(d<1)d=1;
+                }else{ebCur571[0]=cursor;d=bossRollMulti571(mv,1,bHp);cursor=ebCur571[0]}
+                if(d>0){
+                  calm=0;dealtHit=true;if(damage)damage[act]+=d<bHp?d:bHp;bHp-=d;if(bHp<=0){bHp=0;won=1;break}
+                  if(bSt===4&&mv.isFire){bSt=0;bSlp=0;bLost=0;bCap=0;bLockCd=3}
+                  if(mv.stCode){
+                    ebCur571[0]=cursor;
+                    let sc=mv.stCode;
+                    if(sc===7)sc=(bossU32_571()*2.3283064365386963e-10)<1/3?1:(bossU32_571()<2147483648?5:4);
+                    const res=elRes*(sc>=3&&sc<=5?(bSR<3?UG_SR_RES[bSR]:0.25):1);
+                    if((bossU32_571()*2.3283064365386963e-10)*100<mv.stCh*res&&(sc===6?bCnf===0:(bSt===0&&!((sc===3||sc===4)&&bLockCd>0)&&!(bImm&(1<<sc))))){
+                      if(sc===6)bCnf=2+((bossU32_571()*2.3283064365386963e-10*4)|0);
+                      else{bSt=sc;bLost=0;bBit=0;bCap=0;
+                        if(bSt===3)bSlp=1+((bossU32_571()*2.3283064365386963e-10*3)|0);
+                        if(bSt>=3&&bSt<=5){bSR++;bCap=bSt===5?ENG_FADE_PA[bSR<3?bSR-1:2]:ENG_FADE_SL[bSR<2?bSR-1:1];if(bSt===3)bSlp=1+((bossU32_571()*2.3283064365386963e-10*bCap)|0)}}
+                    }
+                    cursor=ebCur571[0];
+                  }
+                }
+              }
+            }
+          }
+          if(ast!==0&&bHp>0&&aHp[act]>0){
+            if(ast===5){if(aBit[act]>=3){aSt[act]=0;aBit[act]=0;anyPara--}}
+            else if(ast===1||ast===2){calm=0;aHp[act]-=al.dotDmg;if(aHp[act]<=0){aHp[act]=0;aliveN--}else if(++aBit[act]>=5){aSt[act]=0;aBit[act]=0}}
+          }
           if(dealtHit&&bHp>0&&aliveN>0&&!skip&&bSt!==3&&bSt!==4){
-            if(!(bSt===5&&rand()<0.2)){bRage=Math.min(8,bRage+rageStep);if(listed!==aliveN){listed=0;for(let i=0;i<K;i++)if(aHp[i]>0)aliveIdx[listed++]=i}
-              const nAl=listed;
-              const bDeb=bSt===1?1:bSt===2?2:0;
+            let paraSkip=false;
+            if(bSt===5){ebCur571[0]=cursor;const u=bossU32_571();cursor=ebCur571[0];if(u<858993460)paraSkip=true}
+            if(!paraSkip){
+              bRage=bRage+rageStep;if(bRage>8)bRage=8;
+              if(listed!==aliveN){listed=0;for(let i=0;i<K;i++)if(aHp[i]>0)aliveIdx[listed++]=i}
+              const nAl=listed,bDeb=bSt===1?1:bSt===2?2:0;
               if(bRage>=8-1e-9){bRage=0;
-                let burst=null,offset=0;
-                if(burstPool){let bestScore=0;burst=burstPool[burstPool.length-1];
-                  for(let pi=0;pi<burstPool.length-1;pi++){
-                    const move=burstPool[pi],base=bDeb===(move.phys?1:2)?2*K:0;
-                    let score=0;
-                    for(let ai=0;ai<nAl;ai++){const target=aliveIdx[ai];score+=move.sc[base+target+(aSt[target]===(move.phys?3:4)?K:0)]}
-                    if(score>bestScore){bestScore=score;burst=move;offset=base}}
-                  if(!bestScore&&bDeb===(burst.phys?1:2))offset=2*K}
-                for(let ai=0;ai<nAl;ai++){const ti=aliveIdx[ai],tAl=allies[ti];
-                  const bm=burst?burst.specs[offset+ti+(aSt[ti]===(burst.phys?3:4)?K:0)]:tAl.bBst[bDeb*3+(aSt[ti]===3?1:aSt[ti]===4?2:0)];
-                  let hit=bm.pow>0;if(hit&&bPity)bPity=0;else if(hit&&rand()*100>bm.acc){bPity=1;hit=false}
-                  if(hit){const d=rollDmg(bm,pwr,aHp[ti]);if(d>0){calm=0;aHp[ti]-=d;if(aHp[ti]<=0){aHp[ti]=0;aliveN--}}}}}
-              else if(nAl>0){const ti=aliveIdx[Math.floor(rand()*nAl)],tAl=allies[ti];
-                const cm=tAl.bCnt[bDeb*3+(aSt[ti]===3?1:aSt[ti]===4?2:0)];
-                let hit=cm.pow>0;if(hit&&bPity)bPity=0;else if(hit&&rand()*100>cm.acc){bPity=1;hit=false}
-                if(hit){const d=rollDmg(cm,pwr*0.3,aHp[ti]);if(d>0){calm=0;aHp[ti]-=d;if(aHp[ti]<=0){aHp[ti]=0;aliveN--}}}}}}
+                ebBurst571[0]=cursor;ebBurst571[1]=bPity;ebBurst571[2]=calm;ebBurst571[3]=aliveN;ebBurst571[4]=anyPara;
+                bossDoBurst571(allies,K,burstPool,aliveIdx,nAl,bDeb,pwr,aHp,aSt);
+                cursor=ebBurst571[0];bPity=ebBurst571[1];calm=ebBurst571[2];aliveN=ebBurst571[3];anyPara=ebBurst571[4];
+              }else if(nAl>0){
+                cursor=cursor+0x6D2B79F5|0;t=Math.imul(cursor^cursor>>>15,1|cursor);t=t+Math.imul(t^t>>>7,61|t)^t;
+                const ti=aliveIdx[(((t^t>>>14)>>>0)*2.3283064365386963e-10*nAl)|0],tAl=allies[ti];
+                const ci0=(bDeb===0&&aSt[ti]===0)?0:bDeb*3+(aSt[ti]===3?1:aSt[ti]===4?2:0);
+                const cm=ci0===0?tAl.bCnt[0]:(tAl.bCnt[ci0]||tAl.getCnt(ci0));
+                let hit=cm.pow>0;
+                if(hit){if(bPity)bPity=0;else if(cm.acc>=100){cursor=cursor+0x6D2B79F5|0}else{cursor=cursor+0x6D2B79F5|0;t=Math.imul(cursor^cursor>>>15,1|cursor);t=t+Math.imul(t^t>>>7,61|t)^t;if(((t^t>>>14)>>>0)>cm.accU32){bPity=1;hit=false}}}
+                if(hit&&cm.eff!==0){
+                  let d;
+                  if(cm.mhKind===0){
+                    cursor=cursor+0x6D2B79F5|0;t=Math.imul(cursor^cursor>>>15,1|cursor);t=t+Math.imul(t^t>>>7,61|t)^t;
+                    const cr=((t^t>>>14)>>>0)<178956971?1.5:1;
+                    cursor=cursor+0x6D2B79F5|0;t=Math.imul(cursor^cursor>>>15,1|cursor);t=t+Math.imul(t^t>>>7,61|t)^t;
+                    const rl=0.85+(((t^t>>>14)>>>0)*2.3283064365386963e-10)*0.15;
+                    d=Math.floor(cm.base*cr*rl);if(d<1)d=1;if(pwrCnt!==1){d=Math.round(d*pwrCnt);if(d<1)d=1}
+                  }else{ebCur571[0]=cursor;d=bossRollMulti571(cm,pwrCnt,aHp[ti]);cursor=ebCur571[0]}
+                  if(d>0){calm=0;aHp[ti]-=d;if(aHp[ti]<=0){if(aSt[ti]===5)anyPara--;aHp[ti]=0;aliveN--}}}}}}
         }else{
-          if(bHp<=0||aliveN<=0)continue;
+          steps++;
           let skip=false;
-          if(bSt===3||bSt===4){const cap=bCap>0?Math.min(2,bCap):2;if(bLost<cap&&(bSt===3?bLost<bSlp:rand()>=0.2)){bLost++;skip=true}else{bSt=0;bSlp=0;bLost=0;bCap=0;bLockCd=3}}
-          else if(bSt===5){bBit++;if(rand()<0.25)skip=true}
-          if(!skip&&bCnf>0){if(--bCnf>0&&rand()<0.33){calm=0;bHp-=bConfSelf;if(bHp<=0){bHp=0;won=1;break}skip=true}}
+          if(bSt!==0){
+            if(bSt===3||bSt===4){const cap=bCap>0?(bCap<2?bCap:2):2;
+              let keep=false;
+              if(bLost<cap){if(bSt===3)keep=bLost<bSlp;else{ebCur571[0]=cursor;keep=bossU32_571()>=858993460;cursor=ebCur571[0]}}
+              if(keep){bLost++;skip=true}else{bSt=0;bSlp=0;bLost=0;bCap=0;bLockCd=3}}
+            else if(bSt===5){bBit++;ebCur571[0]=cursor;if(bossU32_571()<1073741824)skip=true;cursor=ebCur571[0]}
+          }
+          if(!skip&&bCnf>0){if(--bCnf>0){ebCur571[0]=cursor;const u=bossU32_571();cursor=ebCur571[0];if(u<1417339208){calm=0;bHp-=bConfSelf;if(bHp<=0){bHp=0;won=1;break}skip=true}}}
           if(!skip&&bHp>0&&aliveN>0){
             if(listed!==aliveN){listed=0;for(let i=0;i<K;i++)if(aHp[i]>0)aliveIdx[listed++]=i}
-              const nAl=listed;
-            const ti=aliveIdx[Math.floor(rand()*nAl)],tAl=allies[ti];
-            const bIdx=(bSt===1?1:bSt===2?2:0)*3+(aSt[ti]===3?1:aSt[ti]===4?2:0);
-            const lMv=tAl.lethal(true,bIdx,aHp[ti]);
+            const nAl=listed;
+            cursor=cursor+0x6D2B79F5|0;t=Math.imul(cursor^cursor>>>15,1|cursor);t=t+Math.imul(t^t>>>7,61|t)^t;
+            const ti=aliveIdx[(((t^t>>>14)>>>0)*2.3283064365386963e-10*nAl)|0],tAl=allies[ti];
+            const tSt=aSt[ti];
+            const bIdx=(bSt===0&&tSt===0)?0:(bSt===1?1:bSt===2?2:0)*3+(tSt===3?1:tSt===4?2:0);
+            let lMv=null;
+            const bSlot=9+bIdx,lmB=tAl.lMax[bSlot];
+            if(lmB>=0){if(aHp[ti]<=lmB)lMv=tAl.lethalHit(bSlot,aHp[ti])}
+            else lMv=tAl.lethal(true,bIdx,aHp[ti]);
             let smUse=null;
-            if(!lMv&&tAl.bSm){for(let si=tAl.bSm.length-1;si>=0;si--){const sm=tAl.bSm[si];if(sm.code===6?aCnf[ti]===0:aSt[ti]===0){smUse=sm;break}}}
-            const mv=lMv||tAl.bBest[bIdx];
-            if(smUse&&(rand()<0.3||mv.tl)){
-              const res=smUse.code>=3&&smUse.code<=5?Math.max(0.25,Math.pow(0.6,aSR[ti])):1;
-              if(rand()*100<smUse.ch*res){if(smUse.code===6)aCnf[ti]=2+Math.floor(rand()*4);else{aSt[ti]=smUse.code;aBit[ti]=0;if(aSt[ti]===3)aSlp[ti]=1+Math.floor(rand()*3);if(aSt[ti]>=3&&aSt[ti]<=5)aSR[ti]++}calm=0}}
-            else if(mv.pow>0){let hit=true;if(bPity)bPity=0;else if(rand()*100>mv.acc){bPity=1;hit=false}
-              if(hit){const d=rollDmg(mv,normPwr,aHp[ti]);if(d>0){calm=0;aHp[ti]-=d;if(aHp[ti]<=0){aHp[ti]=0;aliveN--}else{
-                if(aSt[ti]===4&&mv.isFire)aSt[ti]=0;
-                if(mv.stCode){const sc=mv.stCode===7?(rand()<1/3?1:rand()<0.5?5:4):mv.stCode;
-                  const res=sc>=3&&sc<=5?Math.max(0.25,Math.pow(0.6,aSR[ti])):1;
-                  if(rand()*100<mv.stCh*res&&(sc===6?aCnf[ti]===0:(aSt[ti]===0&&!(tAl.aImm&(1<<sc))))){
-                    if(sc===6)aCnf[ti]=2+Math.floor(rand()*4);else{aSt[ti]=sc;aBit[ti]=0;if(aSt[ti]===3)aSlp[ti]=1+Math.floor(rand()*3);if(aSt[ti]>=3&&aSt[ti]<=5)aSR[ti]++}}}}}}}}
-          if(bHp>0){
+            if(!lMv&&tAl.bSm){for(let si=tAl.bSm.length-1;si>=0;si--){const sm=tAl.bSm[si];if(sm.code===6?aCnf[ti]===0:tSt===0){smUse=sm;break}}}
+            const mv=lMv||(bIdx===0?tAl.bBest[0]:(tAl.bBest[bIdx]||tAl.getB(bIdx)));
+            let doSm=false;
+            if(smUse){ebCur571[0]=cursor;const u=bossU32_571();cursor=ebCur571[0];if(u<1288490189||mv.tl)doSm=true}
+            if(doSm){
+              const sr=aSR[ti],res=smUse.code>=3&&smUse.code<=5?(sr<3?UG_SR_RES[sr]:0.25):1;
+              ebCur571[0]=cursor;
+              if((bossU32_571()*2.3283064365386963e-10)*100<smUse.ch*res){
+                if(smUse.code===6)aCnf[ti]=2+((bossU32_571()*2.3283064365386963e-10*4)|0);
+                else{aSt[ti]=smUse.code;aBit[ti]=0;if(aSt[ti]===5)anyPara++;if(aSt[ti]===3)aSlp[ti]=1+((bossU32_571()*2.3283064365386963e-10*3)|0);if(aSt[ti]>=3&&aSt[ti]<=5)aSR[ti]++}
+                calm=0;
+              }
+              cursor=ebCur571[0];
+            }else if(mv.pow>0){
+              let hit=true;
+              if(bPity)bPity=0;
+              else if(mv.acc>=100){cursor=cursor+0x6D2B79F5|0}
+              else{cursor=cursor+0x6D2B79F5|0;t=Math.imul(cursor^cursor>>>15,1|cursor);t=t+Math.imul(t^t>>>7,61|t)^t;if(((t^t>>>14)>>>0)>mv.accU32){bPity=1;hit=false}}
+              if(hit&&mv.eff!==0){
+                let d;
+                if(mv.mhKind===0){
+                  cursor=cursor+0x6D2B79F5|0;t=Math.imul(cursor^cursor>>>15,1|cursor);t=t+Math.imul(t^t>>>7,61|t)^t;
+                  const cr=((t^t>>>14)>>>0)<178956971?1.5:1;
+                  cursor=cursor+0x6D2B79F5|0;t=Math.imul(cursor^cursor>>>15,1|cursor);t=t+Math.imul(t^t>>>7,61|t)^t;
+                  const rl=0.85+(((t^t>>>14)>>>0)*2.3283064365386963e-10)*0.15;
+                  d=Math.floor(mv.base*cr*rl);if(d<1)d=1;if(normPwr!==1){d=Math.round(d*normPwr);if(d<1)d=1}
+                }else{ebCur571[0]=cursor;d=bossRollMulti571(mv,normPwr,aHp[ti]);cursor=ebCur571[0]}
+                if(d>0){
+                  calm=0;aHp[ti]-=d;
+                  if(aHp[ti]<=0){if(aSt[ti]===5)anyPara--;aHp[ti]=0;aliveN--}
+                  else{
+                    if(aSt[ti]===4&&mv.isFire)aSt[ti]=0;
+                    if(mv.stCode){
+                      ebCur571[0]=cursor;
+                      let sc=mv.stCode;
+                      if(sc===7)sc=(bossU32_571()*2.3283064365386963e-10)<1/3?1:(bossU32_571()<2147483648?5:4);
+                      const sr=aSR[ti],res=sc>=3&&sc<=5?(sr<3?UG_SR_RES[sr]:0.25):1;
+                      if((bossU32_571()*2.3283064365386963e-10)*100<mv.stCh*res&&(sc===6?aCnf[ti]===0:(aSt[ti]===0&&!(tAl.aImm&(1<<sc))))){
+                        if(sc===6)aCnf[ti]=2+((bossU32_571()*2.3283064365386963e-10*4)|0);
+                        else{aSt[ti]=sc;aBit[ti]=0;if(aSt[ti]===5)anyPara++;if(aSt[ti]===3)aSlp[ti]=1+((bossU32_571()*2.3283064365386963e-10*3)|0);if(aSt[ti]>=3&&aSt[ti]<=5)aSR[ti]++}
+                      }
+                      cursor=ebCur571[0];
+                    }
+                  }
+                }
+              }
+            }
+          }
+          if(bSt!==0&&bHp>0){
             if(bSt===5){if(bBit>=(bCap>0?bCap:3)){bSt=0;bBit=0;bCap=0}}
-            else if(bSt===1||bSt===2){calm=0;bHp-=Math.max(1,Math.floor(bMaxHp/hurtDiv));if(bHp<=0){bHp=0;won=1;break}if(++bBit>=4){bSt=0;bBit=0}}}}}
+            else if(bSt===1||bSt===2){calm=0;bHp-=bHurtDmg;if(bHp<=0){bHp=0;won=1;break}if(++bBit>=4){bSt=0;bBit=0}}}}}
       if(bHp>0&&aliveN>0){
         if(bLockCd>0)bLockCd--;
         if(++calm>8||turn>200){
@@ -3449,13 +3697,114 @@ function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false)
     if(won){wins++;winSteps+=steps;dealtSum+=1}
     else dealtSum+=(bMaxHp-bHp)/bMaxHp;
     if(checks&&(ran&15)===0)checks[ran>>4]=wins;
-    if(raidKey&&(ran===64||ran===160||ran===320))checkpoint440(ran);
-    // 提前判负（精确 + 统计）：移出 !won 之外，劣质候选不再错过第 48/64/80 场检查点（P-23）
-    if(floorWin!=null){
-      if(!won&&(wins+N-ran)<floorWin*N-1e-9){if(raidKey)checkpoint440('cut');return prune()}
-      if(ran>=48&&(ran&15)===0){const f=floorWin,sd=Math.sqrt(Math.max(f*(1-f),0.02)/ran);if(wins/ran+zc*sd<f){if(raidKey)checkpoint440('cut');return prune()}}
+    if(subKey&&(ran&7)===0&&(ran===64||ran===96||ran===160||ran===192||ran===200||ran===320||ran===400||ran===800))saveSubCkpt571(subKey,ran,wins,dealtSum,totalTurns,winSteps);
+    if(raidKey&&(ran===64||ran===160||ran===320))parts=state.parts=saveRaidCkpt571(raidKey,parts,ran,ran,wins,dealtSum,totalTurns,winSteps,cursor,checks);
+    if(hasFloor){
+      if(!won&&(wins+N-ran)<floorNeed){if(raidKey)parts=state.parts=saveRaidCkpt571(raidKey,parts,'cut',ran,wins,dealtSum,totalTurns,winSteps,cursor,checks);state.cut=true;return}
+      if(ran>=48&&(ran&15)===0){if(wins/ran+zc*Math.sqrt(floorVar/ran)<floorWin){if(raidKey)parts=state.parts=saveRaidCkpt571(raidKey,parts,'cut',ran,wins,dealtSum,totalTurns,winSteps,cursor,checks);state.cut=true;return}}
     }
   }
+  state.wins=wins;state.dealtSum=dealtSum;state.ran=ran;state.totalTurns=totalTurns;state.winSteps=winSteps;state.cursor=cursor;
+}
+function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false){
+  if(C.tick)C.tick();
+  const bi=C.bossIdx(bid);if(!team||!team.length)return {win:0,dealt:0};
+  const shx=typeof sh?.bonus==='function'?sh:(sh&&typeof sh==='object'?{...sh,bonus:EMPTY_SH.bonus}:EMPTY_SH);
+  const cfg=bossModeCfg(bid,bi,team,opt,shx);
+  const normPwr=cfg.normPwr??cfg.pwr;
+  const N=Math.max(1,Math.min(n||SIMN,ENG_MAX_N));
+  const K=team.length;
+  const rawParts=new Array(K);
+  for(let i=0;i<K;i++){
+    const m=team[i],o=m._o||EMPTY_O;
+    rawParts[i]=m.i+','+(o.level??m.l)+','+(o.rank??m.r)+','+(m.s?1:0)+','+battleBonus472(m,shx)+','+tasteSig(m.taste)+','+(o.taste||'')+','+(m.b&&m.b.length?m.b.join('/'):'');
+  }
+  // Non-daily 6v1 boss battles are completely slot-order invariant. Canonicalize
+  // ally ordering so permutations hit cache and yield identical outcomes.
+  const isDailyOrder=!!(opt?.daily472||opt?.dailyPair||(!cfg.z&&bid!==493&&bid<=721&&(!D.boss?.kind?.[bid]||D.boss.kind[bid]==='raid')));
+  let simTeam=team,perm=null,tKey;
+  if(!isDailyOrder&&K>1){
+    let sorted=true;
+    for(let i=1;i<K;i++)if(rawParts[i]<rawParts[i-1]){sorted=false;break}
+    if(!sorted){
+      const order=new Array(K);for(let i=0;i<K;i++)order[i]=i;
+      order.sort((a,b)=>rawParts[a]<rawParts[b]?-1:rawParts[a]>rawParts[b]?1:a-b);
+      perm=order;simTeam=new Array(K);
+      const sp=new Array(K);
+      for(let i=0;i<K;i++){simTeam[i]=team[order[i]];sp[i]=rawParts[order[i]]}
+      tKey=sp.join(';');
+    }else tKey=rawParts.join(';');
+  }else tKey=rawParts.join(';');
+  const seed=opt?.trialSeed??20261210;
+  const context=seed+'|'+bid+'|'+cfg.bMaxHp+'|'+cfg.pwr.toFixed(5)+'|'+normPwr.toFixed(5)+'|'+(cfg.isZone?1:0)+'|'+(cfg.bShiny?1:0)+'|'+(cfg.raidTypes?1:0)+'|'+(cfg.weather||'')+'|'+(cfg.tier||0)+'|'+(cfg.chroma?1:0)+'|'+(cfg.night?1:0)+'|';
+  const mk=context+N+'|'+tKey;
+  const cached=engWinMemo.get(mk);if(cached){engWinMemo.delete(mk);engWinMemo.set(mk,cached);return perm?remapBossRes571(cached,perm,K):{...cached}}
+  // Exact smaller-N hit from a previously completed larger run's checkpoint.
+  const subKey=context+tKey;
+  const needDmg=!!(cfg.z?.mg&&(seed===7353323||seed===9713291));
+  if(!needDmg&&floorWin==null&&BOSS_CKPT571.has(N)){
+    const sub=bossSubCkpt571.get(subKey)?.get(N);
+    if(sub){
+      const result={win:sub.wins/sub.ran,dealt:sub.dealtSum/sub.ran,samples:sub.ran,
+        trial:{wins:sub.wins,n:sub.ran,...(sub.wins?{meanWinSteps:sub.winSteps/sub.wins}:{}),meanTurns:sub.totalTurns/sub.ran,...(cfg.z?.mc?{turns:sub.totalTurns/sub.ran,weather:cfg.weather,
+          moves:simTeam.map(m=>{const a=compileAlly(m,shx,cfg).aBest[0];return {id:m.i,key:a.key,type:a.type,eff:a.eff}})}:{}),aura:cfg.aura??(cfg.z&&!cfg.isElite?C.auraOf(team):cfg.dailyAura??1),hp:cfg.bMaxHp}};
+      engWinMemo.set(mk,result);if(engWinMemo.size>BOSS_MEMO_MAX)engWinMemo.delete(engWinMemo.keys().next().value);
+      return perm?remapBossRes571(result,perm,K):{...result};
+    }
+  }
+  // A pruning decision only applies to the identical comparison. Never use
+  // it as a completed win rate or across different pruning thresholds.
+  const cutKey=floorWin!=null?mk+'|'+floorWin+'|'+zc:null;
+  if(cutKey&&cutMemo.has(cutKey))return {win:-1,dealt:0,cut:true};
+  const allies=new Array(K);
+  // Both denominators are fixed at entry, even after an ally faints.
+  let partyHp=0;
+  for(let i=0;i<K;i++){
+    const ally=allies[i]=compileAlly(simTeam[i],shx,cfg);
+    partyHp+=ally.maxHp;
+  }
+  const burstPool=buildBossBurstPool(cfg,allies);
+  const bImm=statusMask455(cfg.bTy);
+  const bConfSelf=Math.max(1,Math.floor((2*cfg.bLv/5+2)*40*cfg.bStats.atk/Math.max(1,cfg.bStats.def)/50+2));
+  const bHurtDmg=Math.max(1,Math.floor(cfg.bMaxHp/cfg.hurtDiv));
+
+  // A rejected 2,000-run candidate can be requested again by a 64/160-run
+  // screen. Save the exact stream cursor, never a partial win estimate.
+  const raidKey=cfg.z?.mg&&opt?.trialSeed==null?context+tKey:null;
+  // Count direct damage on the two final replay streams, without extra
+  // battles or random draws. Overkill, self-hits and status ticks stay out.
+  const damage=needDmg?new Float64Array(K):null;
+  let prefix,parts=raidKey&&raidPrefix440.get(raidKey);
+  if(parts)for(const p of parts.values())if(p.ran<=N&&(!prefix||p.ran>prefix.ran))prefix=p;
+  if(N>64)for(const k of screenSizes212){
+    if(k>=N)continue;
+    if(prefix&&prefix.ran>=k)break;
+    const record=engWinMemo.get(context+k+'|'+tKey);
+    if(!record||!screening.has(record))continue;
+    prefix=screening.get(record);
+    break;
+  }
+  if(prefix&&floorWin!=null){
+    if(prefix.wins+N-prefix.ran<floorWin*N-1e-9){if(cutMemo.size>=BOSS_MEMO_MAX)cutMemo.delete(cutMemo.values().next().value);cutMemo.add(cutKey);return {win:-1,dealt:0,cut:true}}
+    const variance=Math.max(floorWin*(1-floorWin),0.02);
+    for(let i=48;i<=prefix.ran;i+=16)
+      if(prefix.checks[i>>4]/i+zc*Math.sqrt(variance/i)<floorWin){if(cutMemo.size>=BOSS_MEMO_MAX)cutMemo.delete(cutMemo.values().next().value);cutMemo.add(cutKey);return {win:-1,dealt:0,cut:true}}
+  }
+  const checks=raidKey||screenSizes212.includes(N)?new Uint16Array((N>>4)+1):null;
+  if(checks&&prefix)checks.set(prefix.checks);
+  // With distinct speeds and no paralysis, initiative jitter cannot
+  // change the order. Advance the identical stream without sorting.
+  const initiative=K<=6?ebInit571:new Int32Array(K+1),speeds=K<=6?ebSpd571:new Float64Array(K+1);
+  for(let i=0;i<K;i++){initiative[i]=i;speeds[i]=allies[i].spe}
+  initiative[K]=K;speeds[K]=cfg.bStats.spe;
+  for(let i=1;i<=K;i++){const id0=initiative[i],sp0=speeds[id0];let j=i-1;while(j>=0&&speeds[initiative[j]]<sp0){initiative[j+1]=initiative[j];j--}initiative[j+1]=id0}
+  let distinct=true;
+  for(let i=1;i<=K;i++)if(speeds[initiative[i-1]]-speeds[initiative[i]]<=.0001){distinct=false;break}
+
+  const state={wins:prefix?prefix.wins:0,dealtSum:prefix?prefix.dealtSum:0,ran:prefix?prefix.ran:0,totalTurns:prefix?prefix.totalTurns:0,winSteps:prefix?.winSteps||0,cursor:prefix?prefix.cursor:seed|0,parts,cut:false};
+  bossRunTrials571(allies,K,N,seed,cfg,bImm,bConfSelf,bHurtDmg,partyHp,burstPool,initiative,distinct,damage,checks,floorWin,zc,raidKey,!damage&&N>64?subKey:null,state);
+  if(state.cut){if(cutMemo.size>=BOSS_MEMO_MAX)cutMemo.delete(cutMemo.values().next().value);cutMemo.add(cutKey);return {win:-1,dealt:0,cut:true}}
+  const {wins,dealtSum,ran,totalTurns,winSteps,cursor}=state;
   // A completed estimate must use all requested (capped) trials. Candidate
   // pruning above may return cut:true, but never caches a partial estimate.
   const result={win:wins/ran,dealt:dealtSum/ran,samples:ran,
@@ -3464,7 +3813,7 @@ function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false)
   if(damage)result.damage=Array.from(damage,(d,i)=>d+(prefix?.damage?.[i]||0));
   if(checks&&N<ENG_MAX_N)screening.set(result,{ran,wins,dealtSum,totalTurns,winSteps,cursor,checks,damage:result.damage});
   engWinMemo.set(mk,result);if(engWinMemo.size>BOSS_MEMO_MAX)engWinMemo.delete(engWinMemo.keys().next().value);
-  return remapResult(result)}
+  return perm?remapBossRes571(result,perm,K):{...result}}
 
 // Fallback (Tier B, when D.bloc/D.moves are not loaded): still fixes boss rank/shiny, player fightRank, taste, aura, and boss.json def calibration!
 const unitOf=(m,bi,sh,o)=>{const r=D.boss&&D.boss.cand&&D.boss.cand[m.i];if(!r||bi<0||!r[bi])return null;
