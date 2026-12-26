@@ -56,9 +56,8 @@ function panel({s,view,filter,escape:esc,name,place,isCurrent,refresh,force=fals
         '<br>约 '+time(r.end)+' 遇到 · '+({day:'白天',night:'夜间',morning:'清晨'})[r.phase]+' / '+esc(skies[r.sky||'clear']||r.sky)+
         ' · 还差 '+r.left+' 只'+(changes?' · 序号变为 #':' · 序号 #')+r.at+'</div>';
     });
-    return card('<b>本期可试</b> · 预计能抓并保留'+lines[0]+(lines.length>1?'<details><summary>其他选法</summary>'+lines.slice(1).join('')+'</details>':'')+
-      '<small>北京时间，等候期间不刷野。按当前速度估算，换速或换图后再核对。各选法互斥，不会自动用果。'+
-      (req.options.reserved.length?'后面仍有预约，改条件前请核对。':'')+'</small>');
+    return card('<b>本期可试</b>'+lines[0]+(lines.length>1?'<details><summary>其他选法（'+(lines.length-1)+'）</summary>'+lines.slice(1).join('')+'</details>':'')+
+      (req.options.reserved.length?'<small>已有预约 · 改条件前请核对</small>':''));
   }
   if(!active&&(force||attempt!==req.identity)&&!document.hidden){
     attempt=req.identity;

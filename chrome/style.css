@@ -1879,3 +1879,16 @@ html[data-fit] body #tabs .main-tabs>button[data-t]{min-width:0!important;paddin
 [data-line] .dot.g{background:var(--feed441)}
 .tlt .tl.g b,.candy-plan[data-line] h3,.candy-plan[data-line] summary,.candy-plan[data-line] .candy-tiers b{color:var(--feed441)}
 .candy-plan[data-line] select{max-width:100%;font:inherit;padding:6px 10px;margin-bottom:6px}
+
+/* VX563: 390px mobile card readability, hierarchy, pill spacing & action button alignment */
+@media (max-width:480px){
+  .card,.hero-card,.hero-mini,.remz,.ugq,.steps,.plan2,.okbest{padding:8px 10px;border-radius:10px}
+  .hm-t,.remz-h,.ugq-h,.steps-h{font-size:14.5px;font-weight:750;line-height:1.35;margin-bottom:5px}
+  .card p,.card .sub,.hero-mini .sub,.stale-note{font-size:13px;line-height:1.45;margin:4px 0}
+  .pill,.rule-chip,.rchip,.gchip,.wchip{padding:2px 7px;font-size:12px;line-height:1.35}
+  .chips-row,.wild-tabs,.bmode{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+  .chips-row .chip,.wild-tabs button,.bmode button{min-height:34px;padding:4px 10px;font-size:13px;max-width:100%}
+  .wild-empty-rec{padding:8px 9px}
+  .wild-empty-rec ul{padding-left:16px;margin:4px 0}
+  .wild-empty-rec li{margin:4px 0;line-height:1.45}
+}

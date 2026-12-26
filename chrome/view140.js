@@ -47,7 +47,7 @@ function towerGoal215(body,res,job,by,label,portrait){
         const cost=res.rows.find(x=>x.u===row.u);
         if(cost)add(card,(cost.need?'升阶宝石 '+cost.need+' 颗'+(cost.lack==null?'':cost.lack?'（缺 '+cost.lack+'）':'（库存够）'):'只需练级')+(m.w&&m.w!=='box'?' · 当前占用中':''),'font-size:12px;color:#b4c9e0');
       }
-      add(body,complete?'这是已试方案中可达标的路线，模拟不保证实战；换周或练完后再核对。':'尚不能保证达标，继续比较候选或合练后再投入资源。','font-size:12px;color:#b4c9e0');
+      add(body,complete?'模拟可达标 · 换周后复核':'尚不稳 · 建议合练或看其他候选','font-size:12px;color:#b4c9e0');
     }
   }
   const wk477=typeof PCT!=='undefined'&&PCT.week477&&job?.arg?PCT.week477(job.arg,job.snap?.tower,Math.floor(res.base.mean),target):null;
@@ -84,7 +84,7 @@ function shortlist304(body,res,job,name,portrait,by){
   const count=good.length;
   add(body,'单练能提高 '+strictCount+' 只'+(strictCount>10?'（列前 10）':'')+' · 已试 '+res.checked+' / '+res.total,'font-weight:750;color:#8cebd0');
   if(!count&&!tradeoffs.length){add(body,'五阶 100 级试算暂无提升');return}
-  if(count)add(body,'当前 '+fmt(res.base.mean)+unit+' · 按实际奖励排前十，各自练到五阶 100 级，提升不能相加','font-size:12px;color:#c5d6ed');
+  if(count)add(body,'当前 '+fmt(res.base.mean)+unit+' · 单练五阶 100 级按奖励排前十','font-size:12px;color:#c5d6ed');
   else add(body,'当前 '+fmt(res.base.mean)+unit+' · 暂无无损跨档方案，可展开下方有取舍候选','font-size:12px;color:#ffda88');
   const drawMini=(host,x,note='')=>{
     const m=by.get(x.u),v=Math.max(0,...Object.values(m.taste?.up||{}).map(Number));
@@ -208,7 +208,7 @@ function paint(body,res,job,name,portrait){
       drawDetailCard(more558,row,++j,tf?.why558||(row.gain<0?'平均层数退步':'无额外奖励'));
     }
   }
-  add(body,'已试 '+res.checked+' / '+res.total+' 只候选 · '+(tower?'全名单筛选，按满阶能力、后备上场和提升量交替试算。同种子各跑 '+base.values.length+' 趟，按平均增层排序，单练结果不可相加。':bloc?'按剩余各场的顺序和口味模拟，按方块总数排序。':'按今日属性模拟 12 种战况，按糖果折算经验增量排序，神奇糖不减。')+'单只榜独立试算，合练另算。默认开打前练完。跨档奖励已计入。','color:#a9bbd4;margin-top:6px');
+  add(body,'已试 '+res.checked+' / '+res.total+' 只候选 · 同种子 '+base.values.length+' 趟单练比较','color:#a9bbd4;margin-top:6px');
 }
 function request(kind,snap,info,allowReceipt=false){
   const day=PCP.ugDate(),p=snap.program8?.day===day?snap.program8:{};

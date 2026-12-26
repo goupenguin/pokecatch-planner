@@ -3322,14 +3322,18 @@ function runSkillAudit496(spec,sh,id,bi,isDaily){
     }
     // Reduce noisy 192-battle ties before selecting the single search finalist.
     // The two final streams never enter the search or its pruning.
-    let top=[...profiles.values()].map(g=>g.shortest).sort(order).slice(0,4).map(row=>({
+    let topPick=[...profiles.values()].map(g=>g.shortest).sort(order).slice(0,4).map(row=>({
       row,win:evalTeam(row.t,768,5271403),ids:row.ids
-    })).sort(order)[0].row;
-    for(const i of top.ids){
+    })).sort(order)[0];
+    let top=topPick.row,top768=topPick.win;
+    for(const i of [...top.ids]){
       const shorter=top.ids.filter(j=>j!==i);
       if(tried.size>=100&&!tried.has(shorter.join(',')))continue;
       const simpler=check(shorter);
-      if(simpler&&simpler.win>=top.win&&evalTeam(simpler.t,768,5271403)>=evalTeam(top.t,768,5271403))top=simpler;
+      if(simpler){
+        const s768=evalTeam(simpler.t,768,5271403);
+        if(s768>=top768-.01){top=simpler;top768=s768}
+      }
     }
     function verify(row){
       if(!row.group.result){
@@ -3340,10 +3344,12 @@ function runSkillAudit496(spec,sh,id,bi,isDaily){
     }
     const current=verify(base),from=current.win;
     let best=current,winner=base;
-    for(const row of new Set([all,usual,top].map(x=>x.group.shortest))){
+    const cands=[...new Set([all,usual,top].map(x=>x.group.shortest))].sort((a,b)=>a.ids.length-b.ids.length);
+    for(const row of cands){
       const result=verify(row);
       if(result.win-from<.02-1e-12||!result.streams.every((v,i)=>v>current.streams[i]))continue;
-      if(result.win>best.win||result.win===best.win&&row.ids.length<winner.ids.length){
+      const need=winner!==base&&row.ids.length>winner.ids.length?.01-1e-12:0;
+      if(result.win-best.win>need||!need&&result.win===best.win&&row.ids.length<winner.ids.length){
         best=result;winner=row;
       }
     }

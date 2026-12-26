@@ -1,0 +1,43 @@
+# Poke'Catch `0.6.33` / `0.6.332` 机制与 `4.1.0` 工程架构记忆（持久化文档）
+
+> 本文档自动纳入 `scripts/knowledge.py` 的 SQLite FTS5 知识库索引，所有关键底层规则、求解器契约、界面红线与本地回归环境全部固化在此，不依赖对话上下文。
+
+## 1. 官方 `0.6.331` / `0.6.332` 核实机制（对照公开构建 `c66a5bfb29` / `6c8ff59690`）
+1. **地下联机种子（`Cloud.underSeed`）**：
+   - `0.6.27+` 至 `0.6.332` 开启 `eggServer` 时，点击「出发」调用服务端 RPC `under_seed({ n: seq, t: "theme|start|sorted_3_UIDs" })` 返回 32 位服务端私盐 `gn.s` 拼接种子 `As = n + "." + s.slice(0,32)`。
+   - **推论**：更换任意 1 只队员或改起始层都会改变服务端种子，出发前客户端拿不到 `gn.s`；因此线上正式服最优解必须走 **CRN 固定敌方流 + 多角色覆盖/状态池 + 门控收益目标 + 确定性预算**，`ugPath252(seq)` 仅保留给单机 `0.6.252-solo` 分支。
+2. **战斗表与招式（910 形态 0 差异）**：
+   - 达克莱伊 `#491`：`0.6.331/0.6.332` 在 `De` 中改为 **28 级习得 `dark-void`（60% 睡眠）**，并在 `Fe` 中删除 `hypnosis`；同步覆盖 `tower-engine.js`、`giant-engine.js`、`candy-engine.js`、`src/engine/engine-core.js`、`chrome/data/moves.json`、`chrome/calc.js`（`ENG_SM["491"]=[28,15]`）与 `chrome/core.js`（`skills98`）。
+   - `poison-gas` 命中上限按 `Math.min(90, 75) = 75`（修复旧表 `55`）；`ENG_WX` 补齐 `psyche: { psychic: 1.1 }`。
+   - 每日团战双属性天气：按 `bTy.map(t => ENG_RPL[t]).find(Boolean) || null` 取主/副属性天气（修复 50 个双属性首领漏天气与 `1.2×` 加成）。
+   - 好友借宠异色加成：`mon.sb / 100`，`borrowedShinyBonus559` 严格判空（`null`/`""`/`undefined` 回退 `0.1`，`0` 保留 `0`）。
+3. **野生异色死号转糖规则（`VX561`）**：
+   - 官方 `he() → sr() → uo()/lo()`：当野生序号 `#n` 固定 4 摇门槛 `≥ 90%`（超过金色蔓莓果 `90%` 单球上限），同序号必挣脱。
+   - 若目标异色**整个进化家族已全部收集异色**：跳过摇球必成；已有同形态 0 阶且等级低于当前野生等级的异色 → 直升至该野生等级；否则发放 1 份同族经验糖（`expShare` 分配给同族未满级成员，并非旧版误写的「固定 30 颗糖」）。
+4. **超级石、团战与交换外围规则（`VX563`）**：
+   - **三场章节超级团体战自然雨雪连场**：`slowbronite`（关都第 5 章 `rain`）、`glalitite`（丰缘第 8 章 `snow`）、`sharpedonite`（丰缘第 9 章 `rain`）除固定团战时段外，自然雨/雪直接触发（雷暴/暴风雪不算），并与 `rowap-berry` 雾莲果 2h 延续合并连续时段。
+   - **黑鲁加石室内夜间掉落**：`live.json`/`mega.json` 标记 `"inside": true`，`route.json` 补城都第 9 章广播塔 `ci:22`（`loopB:17`），仅放行夜间室内。
+   - **NPC / 世界异色交换**：`SHINY_OFFERS = 3`（同时挂单上限 3 槽），`0.6.33+` 高需求倒计时 120 分钟（`2 小时内成交`），`trade428.js` 同步 721 物种 `WORLD_SHINY` 热度表与卡洛斯 `2026-12-07` 18 天半衰期衰减，最新脚本 `c66a5bfb29` 单步缺图保留参数为 `15%`。
+   - **已通关精英 V 重战**：`cur.again === true` 时禁用好友借宠（`zoneTeam218` 与 `lendOffers472` 自动排除）。
+   - **已审计构建号**：`AUDITED_BUNDLES558` 已登记 `109dfe8b29` / `c66a5bfb29` / `6c8ff59690`（`0.6.33`–`0.6.332`）。
+
+## 2. 战斗与地下求解器硬契约（`VX562`）
+- **地下**：
+  - `synthGrid562(b, id)` 为未预建 `D.ug.biomes[b].cand` 的 555 种形态实时合成 10 节点校准网格并缓存；
+  - `C.ugPool` 采用 65% 主力 + 2× 守卫加权覆盖专才 + 状态手多角色池，并保持 `bestByUid` 借宠与自有同值；
+  - `engUgDepth` 非固定模式使用逐场 CRN + 24 槽 LRU `simMaps210` + `trialMap210` 放开至 `1..256` + `pair211` 缓存全等级（`idx < 4096`）+ 统计模式队序规范化；
+  - `compareLend440` 表内/表外统一 `ugDepthFast` 初筛、`ugDepth(96)` 终审，非小盒模式 `pair()` 去 6× 排列冗余并支持前 3 友伙伴重建；
+  - `C.ugLootEV(floor, start, opts)` 2 参保持逐字节兼容，3 参支持 `{ plateOpen, megaReady }` 门控。
+- **首领 / 团战 / 联盟**：
+  - `engUnitOf` 使用边际 6 格光环 `1 + (entryWeight458(m) - 1) / 6` 与全 6 种异常状态评分；
+  - `engBossWin` 对非每日 6v1 队序规范化（精确回映 `damage[]` 与 `trial.moves[]`）+ 逐试次 CRN（保持 `96 → 2000` 前缀缓存逐比特一致）；`storyWinUnits` 同步逐试次 CRN（严禁修改 `C.league89` 中 `const z=storyWinUnits(units,r.enemies,n,-1,r.cache,r.opt)` 桩点行）；
+  - `bossPlan` 含多角色池、Elite `{maxLeg:1, maxMega:1}` Mega-传说双换、超时返回 `partial: true` 阻断半成品落盘；`raidPlanner440` 要求双 2000 试次独立流一致。
+
+## 3. UI / 文案瘦身红线与关键测试锚点（`VX563`）
+- **原生卡红线**：`1 短标题 + ≤2 行结论 + 1~2 按钮`，长原理与免责声明全部折叠进 `<details class="why">` 或删除冗余套话；`@media (max-width:480px)` 保证 390px 手机端零横向溢出与清晰字重对比。
+- **`tests/mega510.official.cjs` 切片锚点（切勿改动签名行）**：`game.js` 中的 `dexMegaRows` / `installDexMega` / `syncLeg201` / `legSimAsk` / `catchOdds305` / `legLines` / `lines` / `chapterLine441` / `clearBoss201` / `bossWindow445` / `drop306` / `preview312` / `show306` / `bossLive201`，以及 `app.js` 中 `megaNextOf` 至 `megaFarmLine` 边界。
+
+## 4. 本地发版与 QA 校验入口
+- 离线回归一键命令：`node scripts/qa-release443.cjs --all 4`（双轮核心 + 20 路 UI + 36 路三端解包原生视图 + `qa-regressions519.cjs` 全量回归）。
+- 版本递增：`node scripts/qa-release443.cjs --next <版本> "<摘要>"`（已同时支持补丁位 `X.Y.Z+1` 与次版本 `X.Y+1.0`）。
+- 知识库索引校验：`python scripts/knowledge.py --check`（校验 94 项需求台账并刷新本地 SQLite FTS5 数据库）。

@@ -88,7 +88,7 @@ async function check(page,errors){
   const tower=page.locator('#screen-raid [data-pcp=rewards174]');
   await tower.waitFor({timeout:8000});
   assert.equal(await page.evaluate(()=>calls444),total);
-  await open(tower,/先领一只/,'tower');
+  await open(tower,/待领/,'tower');
   assert.match(await tower.innerText(),/待领.*80 层.*达标待补发.*80 层.*达标待补发.*150 层.*未来奖励.*200 层/s);
   assert(await tower.evaluate(n=>n.nextElementSibling.dataset.pcp==='tower-advice'));
   assert.equal(await tower.count(),1);

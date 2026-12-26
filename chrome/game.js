@@ -6825,8 +6825,7 @@ const rewardNative174=(()=>{
     if(week){
       const phase=x=>x.waiting?'待领':x.catchUp?'达标待补发':'未来奖励';
       title=result.length?'塔蛋 · '+phase(result[0])+' '+result[0].f+' 层预计异色'+mon(result[0].id):'塔蛋 · 本周奖励层已过';
-      for(const x of result)lines.push(phase(x)+' · '+x.w+' · '+x.f+' 层　'+(x.chainId!=null?mon(x.chainId):'等前一颗领取后再核对'));
-      lines.push('按上面顺序预演，假设每颗都收入盒子。先领一只会改变候选，重复转化或仓库已满时以游戏回执为准。');
+      for(const x of result)lines.push(phase(x)+' · '+x.w+' · '+x.f+' 层　'+(x.chainId!=null?mon(x.chainId):'待前一颗领取后核对'));
     }else{
       const {rows,stones:future,missing,unlocked,fossil,double,active,fossilQueue:q,dry,chance}=result;
       const item=x=>'第 '+x.at+' 个 '+(x.sh?'异色':'普通')+stones[x.id]+'石';
@@ -6873,10 +6872,8 @@ const rewardNative174=(()=>{
             const first=a.first.flatMap(([id,hit],i)=>hit?['第 '+(i+1)+' 只 '+mon(id)]:[]);
             lines.push((a.bay+1)+' 号若先领　'+(first.join('、')||'本队未见异色'));
           }
-          lines.push('假设在途队伍正常完成，已召回只算通过层。同批补齐地区图鉴从下一只加成。领取、换序或召回后再看。');
         }
       }else if(p.trips?.length)lines.push('化石次数待核对，暂不预报异色。');
-      lines.push('各档晶洞独立计数，从下一颗开始，含未持有的预演。');
       for(const x of rows){
         const up=x.nextUpgrade;
         const tip=x.tier>=3?'':up?' · 第 '+up.at+' 颗升至'+names[up.tier]:' · 后 32 颗未见升档';
@@ -7679,8 +7676,7 @@ function undergroundProgress(data){
     const summary=day&&order&&!rows.some(r=>r.guest)&&order.bays.length===rows.length?'<div style="color:#a7f3d0;margin-bottom:6px">本批 '+day.exec.map(b=>(b+1)+'号').join(' → ')+' · '+'余下 '+day.path.length+' 趟预计'+escUg(PCP.ugGoals[(job||offer8).goal])+' '+PCP.ugAmount((job||offer8).goal,day.after)+'</div>':order&&order.bays.length===rows.length?'<div style="color:#a7f3d0;margin-bottom:6px">'+order.bays.map(b=>(b+1)+'号').join(' → ')+' · '+escUg(PCP.ugGoals[(job||offer8).goal])+' '+PCP.ugAmount((job||offer8).goal,order.before)+' → '+PCP.ugAmount((job||offer8).goal,order.after)+'</div>':'';
     const result=job?.prepared&&job.joint535;
     const extra=result?'<div data-joint535 style="color:#a7f3d0;margin-bottom:6px">本批 '+rows.length+' 队 · 借 '+result.borrow+' 只 · '+
-      (result.borrow?'预计'+escUg(PCP.ugGoals[job.goal])+' '+(result.gain>1e-9?'+'+PCP.ugAmount(job.goal,result.gain):'持平')+
-       '（与自有方案同层起，比较入围队伍）':'保留好友名额')+'</div>':'';
+      (result.borrow?'预计'+escUg(PCP.ugGoals[job.goal])+' '+(result.gain>1e-9?'+'+PCP.ugAmount(job.goal,result.gain):'持平'):'保留好友名额')+'</div>':'';
     const bodyHtml=warning+(rows.some(r=>r.guest)?'':summary)+extra+cards+(note8?'<p role="status">'+escUg(note8)+'</p>':'');
     const html=bodyHtml+buttons;
     const dup=panel8.querySelectorAll('[data-batch8=prepare]').length>1;
@@ -10896,7 +10892,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       if(f.k==='ug')return `<div class="pm-r1" role="status">${esc(f.label)} · ${Number.isInteger(f.bay)&&opening?.running&&opening.picker===pk?pickerFloor514(f.bay)+' 层起 · ':''}${esc(f.note161||'等待队伍确认')}${f.retry161?retry97:''}${tg}</div>${compact||!f.detail161?'':`<div class="pm-r">${esc(f.detail161)}</div>`}`;
       if(ASKED[f.key]?.error)return `<div class="pm-r1">${esc(f.label)} · ${esc(ASKED[f.key].error)}${retry97}</div>`;
       if(f.k==='boss')return '<div class="pm-r1">'+esc(f.label)+' · 正在计算配队'+tg+'</div><progress aria-label="正在计算配队" style="display:block;width:100%;height:8px"></progress>';
-      return `<div class="pm-r1">🎯 正在后台计算这一场的配队${tg}</div>${compact?'':`<div class="pm-r">${f.k==='candy'||f.k==='bloc'?'手机上大约要几秒，算好会自动标出推荐队伍':'算好后会自动标出推荐队伍'}</div>`}`}
+      return `<div class="pm-r1">🎯 后台配队中${tg}</div>`}
     const dailyTeam555=f.k==='pair'&&f.split&&dailyLend555?.team;
     const n=f.k==='ug'?3:f.k==='bloc'?10:dailyTeam555?dailyTeam555.length:f.k==='pair'?2:6;const team=(dailyTeam555||rec.team).slice(0,n);const inT=new Set([...pk.querySelectorAll('#evt-team .slot[data-uid]')].map(e=>String(e.dataset.uid)));
     const have=team.filter(u=>inT.has(String(u))).length;const miss=team.filter(u=>!inT.has(String(u)));
@@ -10931,7 +10927,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       h+=compareRow91(f,rec,inT);
       h+=`<div class="pm-r pm-si"><div class="pm-sl">🅱️ 现在替补上：</div><div class="pm-miss">${subs.map(u=>{const m=monOf(u);return `<span class="pm-m">${m?`<img src="${SPR(m.i,!!m.s)}" alt="">`:''}<span><b>${esc(nameOf(u))}</b><small>${inT.has(String(u))?'已在队':'现在就能上'}</small></span></span>`}).join('')||'<small>不用换</small>'}</div></div>`;
       h+=`<div class="pm-r pm-bk">🅰️ 等 ${busy.map(nm2).join('、')} 回来：${wd(rec)} → <b>${pc(rec.full.win)}</b>${(rec.full.win||0)<=0&&(rec.win||0)<=0?`（打掉的血 ${Math.round((rec.dealt||0)*100)}% → ${Math.round((rec.full.dealt||0)*100)}%）`:''}</div>`;
-      h+=`<div class="pm-r pm-p">已在队 <b>${have}/${team.length}</b>${have<team.length?' · <i>粉框</i>是现在就能上的队':' · 就是现在能上的队'}${rec.stale?' · 按上次读档算的':''}</div>`;
+      h+=`<div class="pm-r pm-p">已在队 <b>${have}/${team.length}</b>${have<team.length?' · <i>粉框</i>可上阵':' · 已是最优'}${rec.stale?' · 旧档':''}</div>`;
       return h}
     if(rec.evt&&rec.full){const B=busyNow(),busy=rec.full.team.filter(u=>{const w=B.get(String(u))?.where;return w&&w!=='team'&&!(rec.evt==='bloc'&&w==='candy')&&!String(u).startsWith('f:')});if(busy.length)h+=`<div class="pm-r pm-bk">更优主力：${busy.map(u=>esc(nameOf(u))+' '+esc(whyMiss(u))).join('、')}</div>`}
     if(miss.length)h+=`<div class="pm-r pm-miss">${miss.map(u=>{const guest555=dailyLend555?.byUid?.get(String(u));const m=guest555||monOf(u);
@@ -10939,7 +10935,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       const who=guest555?'好友借出 · '+m.l+'级'+(m.r?' '+m.r+'阶':''):other?(m.s?'普通换闪光':'闪光换普通'):whyMiss(u);
       const label555=guest555?(SP?.[m.i]?.n||'#'+m.i):nameOf(u);
       return `<span class="pm-m">${m?`<img src="${SPR(m.i,!!m.s)}" alt="">`:''}<span><b>${m?.s?'✨ ':''}${esc(label555)}</b><small>${esc(who)}</small></span></span>`}).join('')}</div>`;
-    h+=`<div class="pm-r pm-p">已在队 <b>${have}/${team.length}</b>${have<team.length?' · <i>粉框</i>还没放进队，绿框已在队':order414?' · 出战顺序不同':' · 就是推荐的队伍'}${rec.stale?' · 按上次读档算的':''}</div>`;
+    h+=`<div class="pm-r pm-p">已在队 <b>${have}/${team.length}</b>${have<team.length?' · <i>粉框</i>待换入，绿框已在队':order414?' · 顺序不同':' · 已是推荐队'}${rec.stale?' · 旧档':''}</div>`;
     return h}
   // 玩家自己点「换成方案一/二」：只换粉框标的队伍，不替玩家点游戏里的任何东西
   const tgStop=e=>{if(dead())return;const b=e.target&&e.target.closest&&e.target.closest('[data-pcp-tg],[data-pcp-min],[data-pcp-resume],[data-duel91],[data-movejump94],[data-retry97]');if(!b)return;e.stopPropagation();
@@ -11067,9 +11063,9 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     const pc=bossPct;
     SEEN[key]=Date.now();const ks=Object.keys(SEEN);if(ks.length>200)for(const k of ks.slice(0,ks.length-200))delete SEEN[k];stSet({pcpBossTip:SEEN});
     hideTip();tipEl=document.createElement('div');tipEl.setAttribute('data-pcp','bosstip');
-    tipEl.innerHTML=`<b class="t">💡 这一场的队伍还能更好</b><div class="w">${now.length?'照规划器推荐的换':'照规划器推荐的选'}，模拟胜率 ${pc(w0)} → <em>${pc(w1)}</em></div>`+
-      (add.length?`<small>换进：${esc(add.join('、'))}${out.length?`；换下：${esc(out.join('、'))}`:''}</small>`:'')+
-      (w1-w0<0.02?`<small>胜率都很低，但推荐的队平均多打掉首领 ${Math.round(((rec.dealt||0)-(ev.dealt||0))*100)}% 的血</small>`:'')+`<small>粉框标出的就是要换进的。手动调整后不会再次替换。</small>`;
+    tipEl.innerHTML=`<b class="t">💡 有更优阵容</b><div class="w">模拟胜率 ${pc(w0)} → <em>${pc(w1)}</em></div>`+
+      (add.length?`<small>换入：${esc(add.join('、'))}${out.length?` · 换下：${esc(out.join('、'))}`:''}</small>`:'')+
+      (w1-w0<0.02?`<small>平均多打 ${Math.round(((rec.dealt||0)-(ev.dealt||0))*100)}% 血</small>`:'');
     const x=document.createElement('button');x.textContent='✕';x.title='关掉这条提示';x.addEventListener('click',e=>{e.stopPropagation();hideTip()});tipEl.appendChild(x);
     document.documentElement.appendChild(tipEl);placeTip(pk);try{tipEl.animate([{opacity:0,transform:'translate(-50%,8px)'},{opacity:1,transform:'translate(-50%,0)'}],{duration:220,easing:'ease-out'})}catch(e){}}finally{tipBusy=false}}
   // 提示放在电脑格子列表的上沿（那里只是宝可梦列表，不压住标题、关闭键和出发键）
@@ -11271,7 +11267,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
          team.some(m=>!m||reserved.has(String(m.u))||!m.borrowed&&(blocked.has(String(m.u))||own.reason(m.u,r.bay)))||
          !PCC.teamLegal(team,PCC.BOSSRULE.ug)||guest.bonus!==cmp.bonus)throw Error('好友推荐未通过队伍核对');
       return {team,guest,loan,cmp,note:ugGain514(cmp,job.goal,true),detail:
-        ugGain514(cmp,job.goal,true,true)+'。同起点 96 次模拟均值，已计入好友加成。'};
+        ugGain514(cmp,job.goal,true,true)};
     };
     if(applying){
       if(!same(current,probe.current)||probe.state!==context(snap))throw Error('好友次数或可用队员已变化，请重新配队');
@@ -16230,7 +16226,7 @@ const now=Date.now();
         }
         list.replaceChildren(...nodes);
       }
-      add(panel,'small','✨ 异色，愿表示心愿触发。按本次存档推算，盒子、心愿或游戏版本变化后请重算。能否交换以当时报价为准。');
+      add(panel,'small','✨ 异色 · 愿=心愿触发 · 以当时报价为准');
       filter();
     }
   }
@@ -17055,7 +17051,7 @@ const now=Date.now();
       add(card,'small',!x.id?'—':x.missing.length?'家族 '+(x.family.length-x.missing.length)+'/'+x.family.length:'家族已齐','color:#c6d5e9');
     }
     for(const x of rows)if(x.missing.length)add(details,'div',x.region+' · 缺 '+x.missing.map(nm).join('、'));
-    add(details,'small','按异色图鉴和持有记录统计常规进化分支。优先补空白家族，其次补本体。同档保留。只提供建议，是否重抽以游戏按钮为准。');
+    add(details,'small','优先补空白家族，其次补本体，仅供参考。');
     const extra=[TZH[program.candy]&&'工厂 '+TZH[program.candy],program.bloc?.boss&&'方块 '+nm(program.bloc.boss),program.mega&&'本周 '+nm(program.mega)].filter(Boolean);
     if(extra.length)add(details,'div',extra.join(' · '));
     box.replaceChildren(body);

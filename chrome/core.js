@@ -1281,7 +1281,7 @@ function ugRoster(snap,day=ugDate()){
     const delay=changes*Math.min(60,Math.max(0,Number(changeMinutes)||0))*60;
     const elapsed=[...rounds.values()].reduce((sum,value)=>sum+value,0)+delay;
     const efficiency=elapsed?' · 每小时约 '+reward(result.income*3600/elapsed):'';
-    return [ugDayLabel483(result,reset),(reset?.miss?'全路线（含来不及的场次） · ':'')+'预计通过 '+amount(floors)+' 层 · 累计 '+duration(seconds)+' · 并行约 '+duration(elapsed)+(delay?'（含换队 '+delay/60+' 分）':'')+efficiency,...lines,(result.fixedPlan252?'请按顺序派出。':'按各队领回后续派估计。')+'待抽按概率估算，揭晓后重排。'].join('\n\n');
+    return [ugDayLabel483(result,reset),(reset?.miss?'全路线 · ':'')+'预计 '+amount(floors)+' 层 · 并行约 '+duration(elapsed)+(delay?'（含换队 '+delay/60+' 分）':'')+efficiency,...lines].join('\n\n');
   }
   return {day,current,perDay,runs,size,guard,byUid,bayOf,canPick,reason,can,pool,available,valid,stamp,bayStamp560,matches,itinerary};
 }
