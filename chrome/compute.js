@@ -1929,9 +1929,21 @@ function compareLend440(job,snap,roster,c,sh,rule){
     // a borrowed UID in the top-level dispatch team.
     const pool=roster.available(bay).filter(m=>!locked.has(String(m.u))&&c.ugSupports(b,m.i));
     if(!owned.every(m=>pool.includes(m)))return {none:1};
-    const friends=[...distinct.values()].filter(m=>Number.isInteger(m.i)&&
+    let friends=[...distinct.values()].filter(m=>Number.isInteger(m.i)&&
       !roster.byUid.has(m.u)&&!locked.has(m.u)).sort((a,b)=>a.i-b.i||a.u.localeCompare(b.u));
     if(!friends.length)return {none:1};
+    // Large friend lists (e.g. 70-120 cards) previously exceeded the 3500-call
+    // worker budget. Screen down to the biome-strongest 24 distinct offers plus
+    // any currently selected loan so large rosters finish quickly and deterministically.
+    if(friends.length>24){
+      const picked=new Set(c.ugPool(b,friends,sh,18));
+      for(const m of friends)if(m.selected)picked.add(m);
+      const rest=friends.filter(m=>!picked.has(m))
+        .map(m=>({m,v:c.ugReserveRank(m,sh)*(1+(m.bonus||0)/100)}))
+        .sort((a,d)=>d.v-a.v);
+      for(const {m} of rest){if(picked.size>=24)break;picked.add(m)}
+      friends=friends.filter(m=>picked.has(m));
+    }
     const seen=new Set(),own=[],lent=[],perFriend=new Map();
     const order=(a,b)=>b.x.value-a.x.value||b.x.floor-a.x.floor;
     const small=pool.length<=5&&friends.length<=2;
@@ -2024,7 +2036,8 @@ function compareLend440(job,snap,roster,c,sh,rule){
         if(joint)replayed.push(scored);
       }
     }
-    if(prior&&winner.x.value<=prior.x.value+1e-9)winner=prior;
+    const beatsPrior560=(x,m)=>!prior||x.value>prior.x.value*(m===prior.m?1.01:1)+1e-9;
+    if(prior&&!beatsPrior560(winner.x,winner.m))winner=prior;
     if(late())return {none:1,budgetLimited:true};
     // Keep the selected goal first. Equal depth or equal geodes can still
     // yield more resources. Do not spend a loan on an exact tie.
@@ -2047,7 +2060,7 @@ function compareLend440(job,snap,roster,c,sh,rule){
       const expanded=[],seenGuests=new Set(),extra=[];
       for(const row of replayed.sort(order)){
         const {x,m}=row;
-        if(row!==prior&&(prior&&x.value<=prior.x.value+1e-9||x.value<baseline.value-1e-9||
+        if(row!==prior&&(!beatsPrior560(x,m)||x.value<baseline.value-1e-9||
           Math.abs(x.value-baseline.value)<=1e-9&&(x.floor<baseline.floor-1e-9||
           Math.abs(x.floor-baseline.floor)<=1e-9&&x.loot.value<=baseline.loot.value+1e-9)))continue;
         for(const alt of row===prior?[m]:twins.get(m)||[m]){
@@ -2098,7 +2111,7 @@ function picker161(job,snap,roster){
   const locked=new Set((job.locked||[]).map(String));
   if(job.lend440)return compareLend440(job,snap,roster,c,sh,rule);
   const list=roster.available(bay).filter(m=>!locked.has(String(m.u))&&c.ugSupports(b,m.i));
-  const goal=PCP.ugGoal(snap),budgetPool=c.ugPool(b,list,sh,24);
+  const goal=PCP.ugGoal(snap),budgetPool=c.ugPool(b,list,sh,32);
   const seed=[];
   const fill=pool=>{
     for(const m of pool){
@@ -2118,7 +2131,7 @@ function picker161(job,snap,roster){
     const ids=team.map(m=>m.u),key=JSON.stringify([final,ids]);
     if(scores.has(key))return scores.get(key);
     const samples=[],depth=final?c.ugDepth:c.ugDepthFast;
-    const floor=depth(b,team,sh,start,final?96:16,final?7:13,samples);
+    const floor=depth(b,team,sh,start,final?128:32,final?7:13,samples);
     if(!samples.length||!Number.isFinite(floor))return null;
     let value=0;
     if(goal==='depth')value=floor*samples.length;
@@ -2134,18 +2147,22 @@ function picker161(job,snap,roster){
     scores.set(key,row);
     return row;
   };
-  const better=(a,b)=>a&&(!b||a.value>b.value||a.value===b.value&&a.floor>b.floor);
+  const better=(a,b)=>a&&(!b||a.value>b.value+1e-12||Math.abs(a.value-b.value)<=1e-12&&a.floor>b.floor);
   const finalists=[seed];let team=seed,best=evaluate(seed);
-  for(let i=0;i<3&&!late();i++){
-    let next=team;
-    for(const mon of budgetPool.slice(0,14)){
-      if(late()||team.includes(mon))continue;
-      const trial=team.slice();trial[i]=mon;
-      if(!c.teamLegal(trial,rule))continue;
-      const x=evaluate(trial);
-      if(better(x,best)){next=trial;best=x}
+  for(let pass=0;pass<2&&!late();pass++){
+    let moved=false;
+    for(let i=0;i<3&&!late();i++){
+      let next=team;
+      for(const mon of budgetPool.slice(0,20)){
+        if(late()||team.includes(mon))continue;
+        const trial=team.slice();trial[i]=mon;
+        if(!c.teamLegal(trial,rule))continue;
+        const x=evaluate(trial);
+        if(better(x,best)){next=trial;best=x}
+      }
+      if(next!==team){finalists.push(team=next);moved=true}
     }
-    if(next!==team)finalists.push(team=next);
+    if(!moved)break;
   }
   let winner=null;
   for(const candidate of finalists){
@@ -2219,7 +2236,7 @@ const run0=(job,snap,ver,roster)=>{const Cc=C();J._ver=ver;if(job.k==='theo')ret
       if(r&&Array.isArray(r.team)&&r.team.some(u=>B.has(String(u)))){const s2={...snap,mons:snap.mons.filter(m=>!B.has(String(m.u)))};
         try{const a=run0({...job,_a:1},s2,ver);if(a&&a.team)r.alt={team:a.team,win:a.win,dealt:a.dealt,trial:a.trial,ups:a.ups||[],quick:!!a.quick}}catch(e){}}}
     return r}const SH=sharedShiny(snap);
-  if(job.k==='ugPicker'){budget(3500);return picker161(job,snap,roster)}
+  if(job.k==='ugPicker'){budget(job.lend440?9000:5000);return picker161(job,snap,roster)}
   if(job.k==='ug'){Cc.ugStage?.(0,.72,32);budget(8000);const key=J.keyOf(job,snap,SH,ver,roster);const r=ugBestMemo(job.b,roster,SH,key);if(!r)return {none:1};
     Cc.ugStage?.(.72,1,16);return {floor:r.floor,team:r.team.map(m=>m.u),up:upgrades(job.b,r.team,roster.pool(job.b),SH)}}
   if(job.k==='cur'){const ms=job.uids.map(u=>snap.mons.find(m=>m.u===u)).filter(Boolean);if(!ms.length||ms.length!==job.uids.length||!SH.ugLimit)return {none:1};
@@ -2294,15 +2311,55 @@ const run0=(job,snap,ver,roster)=>{const Cc=C();J._ver=ver;if(job.k==='theo')ret
         if(!replay.invalid&&replay.win>r.win)r={...r,team:alternative,win:replay.win,dealt:replay.dealt,trial:replay.trial};
       }
     }
-    const bad=!r||(late()&&r.trial?.n!==2000);const team=bad?qteam:r.team;const cand=bad?[]:(r.cand||[]);
+    const bad=!r||(late()&&r.trial?.n!==2000);let team=bad?qteam:r.team;const cand=bad?[]:(r.cand||[]);
     let ups=null;
     if(!job.noUps){try{ups=Cc.bossUps(job.bid,{team,win:r&&r.win,dealt:r&&r.dealt,cand},snap.mons,SH,job.rule||{},bad?300:800)}catch(e){ups=[]}}
-    const fin=(!bad&&r)?r:Cc.bossWin(job.bid,team,SH,1000);
+    let fin=(!bad&&r)?r:Cc.bossWin(job.bid,team,SH,1000);
+    let swapApplied560=false;
+    if(!bad&&r&&ups?.length&&!late()){
+      const byUid560=new Map(pool.map(m=>[String(m.u),m]));
+      const seen560=new Set(),swaps560=[];
+      for(const u of ups){
+        if(u.hypo||u.kind!=='swap'||u.slot==null)continue;
+        const c=byUid560.get(String(u.u));
+        if(!c)continue;
+        const k='swap|'+c.i+'|'+(u.out||'');
+        if(seen560.has(k))continue;
+        seen560.add(k);
+        if(fin.win<0.9995&&(u.w1-u.w0>=0.005||(u.w0<0.02&&u.w1<0.02&&(u.d1||0)-(u.d0||0)>=0.02))){
+          swaps560.push({u,c});
+          if(swaps560.length>=3)break;
+        }
+      }
+      if(swaps560.length){
+        let best560={win:fin.win,dealt:fin.dealt,trial:fin.trial,team:null,used:null};
+        for(let mask=1;mask<(1<<swaps560.length)&&!late();mask++){
+          const pick560=swaps560.filter((_,i)=>mask>>i&1);
+          const slots560=new Set(),us560=new Set(),t560=team.slice();
+          let ok560=true;
+          for(const {u,c} of pick560){
+            if(slots560.has(u.slot)||us560.has(String(c.u))||team.some(x=>String(x.u)===String(c.u))){ok560=false;break}
+            slots560.add(u.slot);us560.add(String(c.u));t560[u.slot]=c;
+          }
+          if(!ok560||!Cc.teamLegal(t560,job.rule||{}))continue;
+          const ev560=Cc.bossWin(job.bid,t560,SH,2000);
+          if(!ev560.invalid&&(ev560.win>best560.win+1e-9||Math.abs(ev560.win-best560.win)<=1e-9&&ev560.dealt>best560.dealt*1.01)){
+            best560={win:ev560.win,dealt:ev560.dealt,trial:ev560.trial,team:t560,used:new Set(pick560.map(x=>x.u))};
+          }
+        }
+        if(best560.team){
+          team=best560.team;
+          fin={...fin,team,win:best560.win,dealt:best560.dealt,trial:best560.trial};
+          ups=ups.filter(u=>!best560.used.has(u)&&!(u.kind==='swap'&&team.some(x=>String(x.u)===String(u.u))));
+        }
+      }
+      swapApplied560=true;
+    }
     // 建议里的「从 X% 升到 Y%」和上面队伍的胜率用同一个起点（建议是少量模拟算的，只取它的提升幅度）
     if(r&&ups)for(const u of ups){if(u.w0==null||u.w1==null)continue;const d=u.w1-u.w0;u.w0=fin.win;u.w1=Math.min(1,Math.max(0,fin.win+d))}
 
     const slim=ups?ups.map(u=>({kind:u.kind,u:u.u,i:u.i,txt:u.txt,w0:u.w0,w1:u.w1,d0:u.d0,d1:u.d1,dw:u.dw,dp:u.dp,dd:u.dd,hypo:!!u.hypo,slot:u.slot,out:u.out,need:u.need})):null;
-    return {team:team.map(m=>m.u),win:fin.win,dealt:fin.dealt,trial:fin.trial,cand:cand.map(m=>m.u),ups:slim,quick:!!bad}}
+    return {team:team.map(m=>m.u),win:fin.win,dealt:fin.dealt,trial:fin.trial,cand:cand.map(m=>m.u),ups:slim,quick:!!bad,...(swapApplied560?{swapApplied560:true}:{})}}
   if(job.k==='lv'){const c=levelCands(job.goal,snap,SH,roster);return {c,meta:J._lvMeta||null}}
   if(job.k==='ugday'){
     const {perDay,runs}=roster;

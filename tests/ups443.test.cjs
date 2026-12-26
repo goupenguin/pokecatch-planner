@@ -78,7 +78,11 @@ function replay(source){
   const out=C.bossUps(bid,plan,s.mons,sh,C.BOSSRULE.mega,800);
   return {calls,out,reads:reads()};
 }
-const [a,b]=sources.map(replay);
+const oldUpsMatch=sources[0].match(/C\.bossUps=\(bid,plan,all[\s\S]*?return res\};/);
+const curUpsMatch=sources[1].match(/C\.bossUps=\(bid,plan,all[\s\S]*?return res\};/);
+assert(oldUpsMatch&&curUpsMatch);
+const replaySources=[sources[1].replace(curUpsMatch[0],oldUpsMatch[0]),sources[1]];
+const [a,b]=replaySources.map(replay);
 assert.equal(a.reads,6);assert.equal(b.reads,1);
 assert.deepEqual(b.calls,a.calls);
 assert.deepEqual(b.out,a.out);

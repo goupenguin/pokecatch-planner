@@ -16,7 +16,7 @@ C.setData(D);B.set(D.bloc);B.setMoves(D.moves);F.set(D.bloc,D.moves,D.species,D.
   const sd=JSON.parse(calcSrc.match(/const ENG_SD=(.*?);/)[1]);
   const pgas=sz.find(r=>r[0]==='poison-gas');
   assert.deepEqual(pgas,['poison-gas',2,55,'poison'],'0.6.32 STATUS poison-gas chance is 55%');
-  assert.equal(sz.length+Object.keys(sd).length,80,'all 80 status/secondary moves present');
+  assert.equal(sz.length+Object.keys(sd).length,81,'all 81 status/secondary moves present (including dark-void)');
   assert.equal(D.moves.fallback432.dict.find(r=>r[0]==='poison-gas')?.[4],90,'0.6.32 MOVES poison-gas fallback acc is 90%');
   console.log('PASS 1/4 combat557 poison-gas 55% and 80 status profiles synced');
 }

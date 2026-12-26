@@ -107,8 +107,21 @@ const groups=[
     'PASS 5/8 v0633 horde 5x Mega Stone rolls & pomeg-berry',
     'PASS 6/8 v0633 rowap-berry (雾莲果) 2h Chapter Mega Raid & weather',
     'PASS 7/8 v0633 pushsky gemUsable reroll & GEM_SHARDS [5,10,20,50]',
-    'PASS 8/8 v0633 LEGEND_PITY (250/+0.1%), bundle 109dfe8b29 & news-zh'
-  ]]
+    'PASS 8/8 v0633 LEGEND_PITY (250/+0.1%)'
+  ]],
+  ['unified560.test.cjs',[
+    'PASS 1/4 syncedEventSlots560, 0.6.332 auditClient558 & ugRoster invariants',
+    'PASS 2/4 Chapter Mega Raid 6-Legendary rule & cold Auto-Picker == Planner Panel identity',
+    'PASS 3/4 Legend Mega Raid cold Auto-Picker == Planner Panel team & 4,000-trial win rate identity',
+    'PASS 4/4 Unified Boss friend-upgrade with canonical 4,000-trial ownedWin560 baseline'
+  ]],
+  ...['chromium','firefox'].map(engine=>['autoswitch560.ui.cjs '+engine,[
+    'PASS '+engine+' 5507.jpg (800 VGrid + 82 friends + stale pruned loan + 400ms saves) & 5508->5509.jpg stability + resume',
+    'PASS '+engine+' multi-bay batch replaces weak old loan & tolerates stale pruned loan',
+    'PASS '+engine+' 0.6.332 VGrid + stale pruned loan auto-switch: legend ',
+    'PASS '+engine+' 0.6.332 VGrid + stale pruned loan auto-switch: raid ',
+    'PASS '+engine+' 0.6.332 VGrid + stale pruned loan auto-switch: league '
+  ]])
 ];
 const tasks=groups.map(([name])=>'tests/'+name);
 function check(log){

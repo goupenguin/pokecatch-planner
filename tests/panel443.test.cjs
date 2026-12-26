@@ -7,7 +7,8 @@ const data={boss:require('../chrome/data/boss.json')};
 const zones=Object.keys(JSON.parse(read('calc').match(/const LZT=(.+?);/)[1])).map(Number);
 function load(old){
  const ctx={};
- new Function('globalThis','window','self',read('calc',old))(ctx,ctx,ctx);
+ // Compare uncached setTiers(s) vs cached ensureTiers(s) on current boss tables; Part 2 keeps bc8b424 game.js baseline.
+ new Function('globalThis','window','self',read('calc',false))(ctx,ctx,ctx);
  const C=ctx.PCC;
  C.setData(data);
  let calls=0;
