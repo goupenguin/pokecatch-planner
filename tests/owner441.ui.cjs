@@ -77,8 +77,11 @@ async function launch(page){
     // The ownership fixture has no rendered aiming indicator.
     const aim=document.querySelector('[data-aim440]');
     if(aim){aim.value='direct';aim.dispatchEvent(new Event('change'))}
-    document.querySelector('[data-all425]').click();
-    document.querySelector('[data-go425]').click();
+    const all=document.querySelector('[data-all425]'),go=document.querySelector('[data-go425]');
+    // 5.2.0 combines selection and launch. Both paths must explicitly spend all.
+    if(all)all.click();
+    else if(go?.textContent.trim()!=='一键投完所有')throw Error('missing all-coins launch');
+    go.click();
   });
 }
 const hide=(page,on)=>page.evaluate(on=>{window.hidden441=on;document.dispatchEvent(new Event('visibilitychange'))},on);
