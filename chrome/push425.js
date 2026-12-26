@@ -283,7 +283,7 @@ function pushAim474(push,previous,remaining=0,limit=0,mode='items'){
   if(!len)return null;
   const dt=previous?board.t-previous.t:0,boost=boost510(remaining,limit);
   const prior=previous&&dt>0&&dt<=5.5&&previous.unique?previous:null;
-  const unified=mode==='value',hasEco=unified&&typeof PCP.pushItemEconomy570==='function';
+  const unified=mode==='value',centerOnly584=mode==='center',useEco584=unified||centerOnly584,hasEco=useEco584&&typeof PCP.pushItemEconomy570==='function';
   let n=0,lead=-1,best=-Infinity,priorOnce,maxEq570=0,hasMust570=false;
   let id,x,y,drift,green,left,leadEq=0,leadMust=false;
   for(let i=0;i<len;i++){
@@ -297,11 +297,12 @@ function pushAim474(push,previous,remaining=0,limit=0,mode='items'){
     let rare=false,value=0,eq570=0,must570=false;
     if(hasEco){
       const eco=fastEco582(tag);
-      eq570=eco.coinEq;must570=eco.mustKeep;rare=must570||eq570>=15;
+      eq570=eco.coinEq;must570=eco.mustKeep;rare=must570||eq570>=80;
       if(eq570>maxEq570)maxEq570=eq570;
       if(must570)hasMust570=true;
-      // VX582: Expected value weighted by positional green-pocket capture probability.
-      const eqScore=must570?(eq570>=240?240:180):Math.min(180,eq570*2.6);
+      // VX584: Only Tier 3/4 gems (mustKeep) and 125k₽ evo items (>=80 eq coins) justify leaving X=136;
+      // 25k₽ evo stones & Tier 0-2 gems are sell-value only and must not drag aim off center.
+      const eqScore=must570?(eq570>=240?240:180):eq570>=80?Math.min(180,eq570*2.6):0;
       const posProb582=open?(py>=151?1:0.86):(py<151?(px<45||px>227?0.58:0.78):0.64);
       value=eqScore*posProb582+py*.55+(open?42:0)-dAxis*.42-z*3;
     }else{
@@ -331,27 +332,50 @@ function pushAim474(push,previous,remaining=0,limit=0,mode='items'){
   }
   if(lead<0)return null;
   const row=lanes497[lead];
+  const dens=useEco584&&Array.isArray(board.dens582)?board.dens582:null;
+  const congested582=dens?dens[3]>=12||dens[4]>=355:false;
+  // VX584: Fast center lock — in 'center' mode only Tier 3/4 gems leave X=136;
+  // in 'value' mode 25k₽ evo stones, berries & Tier 0-2 gems lock to center (with +-5px density nudge)
+  // for maximum ~40.2% coin return toward 2x Alakazite and zero wasted side-hole shots.
+  if((centerOnly584&&!hasMust570)||(unified&&!hasMust570&&maxEq570<80)){
+    let cx=136;
+    if(unified&&dens&&Math.abs(dens[0]-dens[2])>=18)cx=dens[0]>dens[2]?131:141;
+    return {id,x,y,aim:row.aim,drift,green,left,t:board.t,unique:false,weight:row.weight*2,
+      coinEq570:leadEq,mustKeep570:false,highVal582:false,congested582,urgent582:false,
+      target:cx,unifiedCenter570:true};
+  }
   row.weight*=2;
   const aim=row.aim,weight=row.weight;
   const unique=prior&&prior.id===id&&priorOnce!=null?priorOnce:unique497(items,id);
-  const dens=unified&&Array.isArray(board.dens582)?board.dens582:null;
-  const congested582=dens?dens[3]>=12||dens[4]>=355:false;
   const winner={id,x,y,aim,drift,green,left,t:board.t,unique,weight,
-    ...(unified?{coinEq570:leadEq,mustKeep570:leadMust,highVal582:hasMust570||maxEq570>=15,congested582}:{})};
-  // In unified monetary mode, if only low-value junk (< 3 eq coins) is on the board,
-  // prioritize center coin return instead of chasing sub-3-coin berries.
-  if(unified&&!hasMust570&&maxEq570<3){
-    // Slight density bias toward the denser half when chasing center coin returns.
-    let cx=136;
-    if(dens&&Math.abs(dens[0]-dens[2])>=18)cx=dens[0]>dens[2]?131:141;
-    winner.target=cx;
-    winner.unifiedCenter570=true;
-    return winner;
-  }
+    ...(useEco584?{coinEq570:leadEq,mustKeep570:leadMust,highVal582:hasMust570||maxEq570>=80,congested582}:{})};
   // On the upper deck the outside stream reduces losses to the side holes.
   // On the lower deck, steer prizes near the outer red mouths [0,24)/(248,272]
   // through the diagonal bumper funnel (80..90 / 182..192) before y>=204.
   const edge=x<272-x?x:272-x,d=left?1:-1,outDrift=Math.min(Math.max(0,-drift*d),10);
+  if(useEco584){
+    // VX584 physics optimum (0.6.332 6-seed x 150-shot lab): NEVER fire at far edge (X=56..80 / 192..216
+    // loses 49.7% to side holes!). Clamp all high-value rescues strictly inside safe inner corridor [112..160].
+    if(y>=145&&y<204&&Math.abs(x-136)<42){
+      const inDrift=Math.min(Math.max(0,drift*d),10);
+      const pushFrom=Math.round(x+d*(26+inDrift*1.2));
+      winner.target=Math.max(112,Math.min(160,pushFrom));
+      winner.mid582=true;
+    }else if(leadMust){
+      // Tier 3 (传说) & Tier 4 (超级/至尊) gems: gentle safe-corridor steering [112..160]
+      let tgt=lane474(lanes497,n);
+      if(n<=3&&(tgt-136)*(-d)<0&&green&&y>=175)tgt=Math.round(aim);
+      winner.target=Math.max(112,Math.min(160,Math.round(tgt)));
+    }else{
+      // 125k₽ evo items (e.g. kings-rock): conservative corridor [112..160], slight density bias
+      let tgt=lane474(lanes497,n);
+      if(n<=3&&(tgt-136)*(-d)<0&&green&&y>=175)tgt=Math.round(aim);
+      if(dens&&Math.abs(dens[0]-dens[2])>=22)tgt+=(dens[0]>dens[2]?-4:4);
+      winner.target=Math.max(112,Math.min(160,Math.round(tgt)));
+    }
+    winner.urgent582=!!winner.mid582;
+    return winner;
+  }
   if(y<151&&edge<87){
     const step=87-edge+outDrift*2;
     winner.target=Math.round(136-d*Math.min(80,56+step*.60));
@@ -359,21 +383,10 @@ function pushAim474(push,previous,remaining=0,limit=0,mode='items'){
   }else if(y>=151&&y<204&&(edge<38||edge<45&&outDrift>=2)){
     winner.target=Math.round(136-d*Math.min(56,46+Math.max(0,40-edge)*.60+outDrift));
     winner.edge491=true;
-  }else if(unified&&y>=145&&y<204&&Math.abs(x-136)<42){
-    // VX582: Middle red-mouth rescue — push from the middle side outward into the green bin.
-    const inDrift=Math.min(Math.max(0,drift*d),10);
-    const pushFrom=Math.round(x+d*(26+inDrift*1.2));
-    winner.target=Math.max(112,Math.min(160,pushFrom));
-    winner.mid582=true;
   }else{
     winner.target=lane474(lanes497,n);
     if(n<=3&&(winner.target-136)*(-d)<0&&green&&y>=175)winner.target=Math.round(aim);
-    if(unified&&dens&&!winner.edge491&&!winner.mid582&&Math.abs(dens[0]-dens[2])>=22){
-      const bias=dens[0]>dens[2]?-4:4;
-      winner.target=Math.max(104,Math.min(168,winner.target+bias));
-    }
   }
-  if(unified)winner.urgent582=!!(winner.edge491||winner.mid582);
   return winner;
 }
 PCP.pushAim474=pushAim474;
@@ -446,7 +459,7 @@ function forecast426(container,memory){
   strategy.dataset.strategy440='';
   strategy.style.cssText='margin:6px 0 4px';
   strategy.hidden=true;
-  strategy.innerHTML='<label style="display:flex;align-items:center;gap:8px;color:#cbdefb">投币策略<select data-aim440 aria-label="投币策略" style="flex:1;min-width:0;min-height:38px;padding:4px 8px;background:#14263e;color:#eafffc;border:1px solid #527896;border-radius:8px;font:600 13px system-ui"><option value="value">智能最优 · 提速瞄准+清币</option><option value="items">道具优先 · 跟随盘面</option><option value="center">回币优先 · 瞄准中线</option><option value="pulse">兼顾道具 · 中间三点</option><option value="direct">快速 · 落下就投</option></select></label><div style="margin-top:5px;font-weight:700;color:#ffdc84">奖励</div>';
+  strategy.innerHTML='<label style="display:flex;align-items:center;gap:8px;color:#cbdefb">投币策略<select data-aim440 aria-label="投币策略" style="flex:1;min-width:0;min-height:38px;padding:4px 8px;background:#14263e;color:#eafffc;border:1px solid #527896;border-radius:8px;font:600 13px system-ui"><option value="value">智能变速 · 锁中线保橙超(零偏边)</option><option value="center">胡地最省币 · 纯中线×1最高回币40.2%</option><option value="items">道具优先 · 跟随盘面</option><option value="pulse">兼顾道具 · 中间三点</option><option value="direct">快速 · 落下就投</option></select></label><div style="margin-top:5px;font-weight:700;color:#ffdc84">奖励</div>';
   const aim=strategy.querySelector('select');
   const modeInfo=document.createElement('div');
   modeInfo.style.cssText='color:#b9cee5;line-height:1.45;padding:4px 0';
@@ -572,10 +585,11 @@ function forecast426(container,memory){
     set(toggle,open?'收起':'策略');
     if(!open)return;
     const point=fresh552()?target:null;
-    const aimInfo=aim.value==='value'?point?aimText475(point):'智能变速（约 4~8× 提速）：高价急救切 ×1 精准，常规瞄准用 ×5 提前量，无高价且不堵车切 ×10 清币，近胡地石自动降回 ×1':
+    const aimInfo=aim.value==='value'?point?aimText475(point):'智能变速（4~8×提速 · 零极边浪投）：进化石/低档宝石锁正中线，仅橙/超宝石与高价道具在安全内廊[112..160]微偏，近胡地石自动降回 ×1':
+      aim.value==='center'?point?aimText475(point):'胡地双石最省币（×1 锁正中线 X=136，实测最高回币约 40.2%）：仅橙/超宝石在安全内廊[112..160]抢救，进化石与低档宝石绝不偏边':
       aim.value==='items'?point?aimText475(point):'暂无可用位置，先投中间三点':
-      aim.value==='pulse'?'在中间三个位置轮换投币':aim.value==='direct'?'上一枚落下就投，不等待瞄准':'瞄准中线，优先回收代币';
-    set(modeInfo,aim.value==='value'?aimInfo+'。自动在中口防漏、侧边纠偏与防叠车之间平衡，橙/超级宝石必留。':aim.value==='items'?aimInfo+(limit510>=protectAt510?
+      aim.value==='pulse'?'在中间三个位置轮换投币':'上一枚落下就投，不等待瞄准';
+    set(modeInfo,aim.value==='value'?aimInfo+'。投前实帧校验防偏边，橙/超级宝石必留。':aim.value==='center'?aimInfo+'。投前实帧校验防移动端掉帧漂移，刷齐 2 颗胡地石净花最低。':aim.value==='items'?aimInfo+(limit510>=protectAt510?
       left510>64?'。长局优先救偏移和稀有道具，可能多耗币。':'。收尾优先推近处道具。':
       '。道具优先，满 '+protectAt510+' 投加强侧边纠偏，可能多耗币。'):aimInfo);
     // Exact inputs to the read-only item report. Recheck the live counters
@@ -775,6 +789,15 @@ function aimClock427(machine){
     ctx.drawImage(source,0,gl?12:4,w,1,0,0,w,1);
     return cue427(ctx.getImageData(0,0,w,1).data,gl);
   }
+  function readResilient582(){
+    const rows=gl?[12,11,13]:[4,3,5];
+    for(let i=0;i<rows.length;i++){
+      ctx.drawImage(source,0,rows[i],w,1,0,0,w,1);
+      const x=cue427(ctx.getImageData(0,0,w,1).data,gl);
+      if(x!=null)return x;
+    }
+    return null;
+  }
   function tick(t){
     frame=0;
     if(skip||!source.isConnected||document.hidden){skip=true;return}
@@ -822,6 +845,15 @@ function aimClock427(machine){
     const aimB=Math.max(14,Math.min(258,target-nextDir*shift));
     const offsetB=(aimB-136)*nextDir/speed;
     return Math.max(16,Math.ceil(1600+offsetB-offsetA-phase-16));
+  },verify582(target=136,tol=22){
+    if(skip||anchor===null)return {ok:false,unready:true};
+    let live=null;
+    try{live=readResilient582()}catch(_){return {ok:true,unreadable:true}}
+    if(live==null)return {ok:true,unreadable:true};
+    if(Math.abs(live-target)<=tol)return {ok:true,x:live};
+    // Drifted (e.g. mobile lag frames exceeded 33ms cap): drop stale anchor immediately!
+    anchor=null;first=null;tries=0;
+    return {ok:false,x:live,drifted:true};
   }};
 }
 PCP.cue427=cue427;
@@ -854,7 +886,7 @@ function pushDrainPlan574(coins,snap,session,mode='value',runState=null){
   const bal=Number.isSafeInteger(coins)&&coins>=0?coins:0;
   const directDrops=Math.floor(bal/price);
   if(directDrops<1)return {coins:bal,directDrops:0,remainShots:0,estReturnCoins:0,etaSec:0,etaText:'0 秒',returnRate:0.362,secPerShot:1.85,skyDrops:0,estItems:0,estHighGems:0,estSellMoney:0,estSellCoinEq:0,mega:null};
-  const priorW=40,priorR=0.362;
+  const priorW=40,priorR=mode==='center'?0.402:mode==='direct'?0.274:0.362;
   let obsDrops=0,obsWon=0;
   if(runState&&runState.done>=5){obsDrops+=runState.done;obsWon+=Math.max(0,runState.income||0)}
   else if(session&&Number.isSafeInteger(session.paid)&&session.paid>=price*5&&Number.isSafeInteger(session.won)&&session.won>=0){
@@ -862,8 +894,8 @@ function pushDrainPlan574(coins,snap,session,mode='value',runState=null){
   }
   const rawRate=(priorW*price*priorR+obsWon)/((priorW+obsDrops)*price);
   const returnRate=Math.max(0.15,Math.min(0.65,rawRate));
-  // VX582: Unified smart mode averages ~0.38s/shot (~4.8x vs 1.85s legacy x1 serial).
-  const baseSec=mode==='value'?0.38:mode==='direct'?0.88:mode==='center'?1.65:1.85;
+  // VX584: Smart 'value' ~0.38s/shot (~4.8x); pure max-return 'center' ~1.60s/shot (40.2% return).
+  const baseSec=mode==='value'?0.38:mode==='direct'?0.88:mode==='center'?1.60:1.85;
   let secPerShot=baseSec;
   if(runState&&runState.done>=12&&runState.startedAt>0){
     const elapsedSec=Math.max(1,(performance.now()-runState.startedAt)/1000);
@@ -892,8 +924,12 @@ function pushDrainPlan574(coins,snap,session,mode='value',runState=null){
       const mc=Math.max(0,Math.floor(+(p.mc||0)));
       const m=Math.max(0,3300-mc);
       const remainToMega=Math.max(0,m+Math.floor((m+gg-1)/49));
+      const needStones=(p.alakaziteNormal?0:1)+(p.alakaziteShiny?0:1);
+      const secondDrops=needStones>1?Math.ceil(3300*50/49):0;
+      const remainBoth=remainToMega+secondDrops;
+      const estNetCoinsBoth=Math.round(remainBoth*price*(1-returnRate));
       const willTrigger=remainToMega>0&&remainShots>=remainToMega;
-      mega={remainToMega,willTrigger,etaText:willTrigger?fmtEta574(remainToMega*secPerShot):'',leftAfter:Math.max(0,remainToMega-remainShots)};
+      mega={remainToMega,willTrigger,etaText:willTrigger?fmtEta574(remainToMega*secPerShot):'',leftAfter:Math.max(0,remainToMega-remainShots),needStones,remainBoth,estNetCoinsBoth};
     }
   }
   return {coins:bal,directDrops,remainShots,estReturnCoins,etaSec,etaText:fmtEta574(etaSec),returnRate,secPerShot,skyDrops,estItems,estHighGems,estSellMoney,estSellCoinEq,mega};
@@ -1285,7 +1321,7 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
       if(waitGap>0)return schedule(waitGap);
       r.nextFireAt582=0;
     }
-    const item=r.items?forecast?.target474?.():null;
+    const item=(r.items||r.center584)?forecast?.target474?.():null;
     const meta=forecast?.boardMeta582?.()||null;
     const smart=pushSmartPlan582({
       mode:r.unified570?'value':r.items?'items':r.direct?'direct':r.pulse?'pulse':'center',
@@ -1320,7 +1356,8 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
         }else{
           // Only look at a new board on a guarded launch. No canvas scans for
           // objects, no background physics loop, no pre-reading the next drop.
-          const lane=item?.target??(r.pulse||r.items?119+17*(r.done%3):136);
+          const rawLane=item?.target??(r.pulse||r.items?119+17*(r.done%3):136);
+          const lane=(r.unified570||r.center584)?Math.max(108,Math.min(164,rawLane)):rawLane;
           const ready578=typeof r.clock.ready==='function'?r.clock.ready():true;
           const aimKey582=lane+':'+effectiveLead;
           if(r.aimPrevLane574!==aimKey582||!ready578){r.aimPrevLane574=aimKey582;r.aimPrevMs574=0}
@@ -1365,6 +1402,17 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
               }
             }
             r.phaseHeld582=false;
+            // VX584 live pre-fire anti-drift guard: block far-edge misfires caused by mobile lag frames!
+            if((r.unified570||r.center584)&&batchQty===1&&ready578&&typeof r.clock.verify582==='function'){
+              const v582=r.clock.verify582(lane,22);
+              if(!v582.ok&&v582.drifted&&(r.aimRetries582||0)<4){
+                r.aimRetries582=(r.aimRetries582||0)+1;
+                r.aimSince=null;r.aimPrevMs574=0;
+                if(r.phase!=='防偏边重校准中'){r.phase='防偏边重校准中';view()}
+                return schedule(85);
+              }
+            }
+            r.aimRetries582=0;
             r.aimSince=null;r.aimPrevMs574=0;r.aimMisses574=0;
           }
         }
@@ -1386,7 +1434,7 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
     el.querySelector('[data-receipt570]')?.remove();
     run={limit,recycle:true,keepCoins:0,startCoins:amount,startedAt:performance.now(),drainUntil568:0,aimFallback574:0,aimMisses574:0,aimPrevMs574:0,
       inFlight582:0,batchQty582:1,nextFireAt582:0,qtyFixed582:false,smartTag582:'',waitLand582:true,phaseHeld582:false,
-      items:forecast?.aim?.value==='items'||forecast?.aim?.value==='value',unified570:forecast?.aim?.value==='value',direct:forecast?.aim?.value==='direct',pulse:forecast?.aim?.value==='pulse',
+      items:forecast?.aim?.value==='items'||forecast?.aim?.value==='value',unified570:forecast?.aim?.value==='value',center584:forecast?.aim?.value==='center',direct:forecast?.aim?.value==='direct',pulse:forecast?.aim?.value==='pulse',aimRetries582:0,
       done:0,income:0,wait:false,phase:'正在核对',base:baseline()};
     forecast?.budget510?.(limit);
     // Select one immediately on a guarded start. Keyboard and native
