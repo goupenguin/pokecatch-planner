@@ -1,11 +1,10 @@
 {
-  "version": "4.2.0",
-  "summary": "修复手机版Firefox自动换队配队资料加载失败（后台原生moz-extension线程代理＋延迟释放Blob）并大合并精简导航（今日6栏/培养3栏直达终极毕业/挂机与首领团战合一）",
-  "sha256": "fbed03da42bcf8d29008f7eb5e2646f2c4fd32eb5becf91bd733ba7fbcc595d0",
-  "firefoxSha256": "1768e08c6a29926eda608d6bcf96aefeea6e8f93ff998485d57dd6493d0ca9f8",
-  "userscriptSha256": "8251cac6b75c6f0555888174f63f606a157bd882544f27ee744bc8a771a26eba",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/98be6532fdd6d87d1bb45be463eb9bace4831fe6/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/98be6532fdd6d87d1bb45be463eb9bace4831fe6/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/98be6532fdd6d87d1bb45be463eb9bace4831fe6/pcplanner.user.js",
-  "revision": "98be6532fdd6d87d1bb45be463eb9bace4831fe6"
+  "version": "4.2.1",
+  "summary": "3槽交换提醒、0.6.332对战塔与糖厂双打全对齐、野闪诊断、slim降耗64.5%及390px手机UI重排",
+  "sha256": "8e617f8ea75472179502272076af51924db78ab7ca1ca27014ef472759ee3c9c",
+  "firefoxSha256": "ac421e8c5c14c779537967c9b286945d0a1af61422aa1183488d889b5fc41f66",
+  "userscriptSha256": "5c1a9858a075fe8208f2932f51d86b0ccdd84e25a01a5b3e19e1319925db0084",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
