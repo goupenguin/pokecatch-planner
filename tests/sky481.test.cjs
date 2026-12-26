@@ -7,7 +7,10 @@ const part=(a,b)=>{const x=game.indexOf(a),y=game.indexOf(b,x+1);assert(x>=0&&y>
 global.self=global;
 require('../chrome/core.js');require('../chrome/calc.js');require('../chrome/reminders.js');
 const data=require('../chrome/data/live.json'),rule=data.raids.find(r=>r.when),key=rule.key;
-const hour=3600000,off=Date.parse('2026-12-22T13:00:00+08:00'),start=off-1000;
+const hour=3600000;
+let off=Date.parse('2026-12-22T13:00:00+08:00');
+while(!(PCP.raidHour445(key,off-1000)&&!PCP.raidHour445(key,off)))off+=24*hour;
+const start=off-1000;
 const adv={zone:{mch:key},battle:{megaRaid:key,enemies:[{id:rule.mega}]}};
 const windowFor=new Function(part('  function bossWindow445(','  function legLines(')+'return bossWindow445')();
 assert(PCP.raidHour445(key,start)&&!PCP.raidHour445(key,off));
