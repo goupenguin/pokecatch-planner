@@ -63,7 +63,13 @@ onmessage=async e=>{const m=e.data;if(!m)return;
   }
   // Compare the current editor's loan offers without adding them to the player's box.
   if(m.t==='friends472'){
+    const prevRun582=RUN_MS,prevSleep582=SLEEP_MS,reqId582=m.reqId582;
+    const reply582=payload=>postMessage(reqId582!=null?{...payload,reqId582}:payload);
     try{
+      // User is actively waiting on an open picker: avoid background 8ms/20ms phone throttle!
+      RUN_MS=120;SLEEP_MS=1;
+      const dl582=Number.isFinite(m.deadline)?m.deadline:Date.now()+14000;
+      PCJ.setDeadline?.(dl582);
       await ensure(m.base,false,true);
       const s=m.snap,bid=+m.bid,blocked=new Set(m.locked||[]),offers=m.offers;
       const own=PCC.raidPool417(s).filter(x=>!blocked.has(String(x.u)));
@@ -92,6 +98,7 @@ onmessage=async e=>{const m=e.data;if(!m)return;
         const current=m.current.map(u=>rows.get(String(u)));
         const ready=current.length===6&&current.every(Boolean)&&PCC.teamLegal(current,rule);
         let base=m.team||[];
+        let unifiedReplay582=null;
         if(base.length!==6||base.some(u=>!rows.has(String(u))||rows.get(String(u)).borrowed)){
           const job560={k:'boss',bid,size:6,rule,...(rule?.elite?{elite:1}:{}),...(mode575?{mode575}:{}),noUps:1};
           const unified560=PCJ.run(job560,PCC.availableBoss496(s,own,bid),m.ver||'unified560');
@@ -100,13 +107,26 @@ onmessage=async e=>{const m=e.data;if(!m)return;
           else if(mode575)PCC.setBattleMode(bid,mode575.tier,!!mode575.chroma);
           base=unified560?.team?.length===6&&unified560.team.every(u=>rows.has(String(u))&&!rows.get(String(u)).borrowed)?
             unified560.team:PCC.bossPlan(bid,own,sh,6,rule)?.team?.map(x=>x.u)||[];
+          if(unified560?.team?.length===6&&unified560.team.every((u,i)=>String(u)===String(base[i]))&&
+             unified560.trial?.n===4000&&Array.isArray(unified560.streams)&&unified560.streams.length===2){
+            unifiedReplay582={win:unified560.win,trial:unified560.trial,streams:unified560.streams,samples:4000};
+          }
         }
-        result=PCC.friends472(bid,own,offers,sh,rule,base);
+        result=PCC.friends472(bid,own,offers,sh,rule,base,dl582);
         if(!result?.team||result.team.length!==6)throw Error('可上场成员不足');
         const zi575=PCC.zoneInfo(bid);
         if(zi575)result.mode575={tier:zi575.tier||0,chroma:!!zi575.chroma};
+        const replayMemo582=new Map();
+        const replayOnce582=(uids,teamObjs)=>{
+          const rk=uids.map(String).join('|');
+          if(replayMemo582.has(rk))return replayMemo582.get(rk);
+          const rr=PCC.raidReplay91(bid,teamObjs,sh);
+          replayMemo582.set(rk,rr);
+          return rr;
+        };
+        if(unifiedReplay582)replayMemo582.set(base.map(String).join('|'),unifiedReplay582);
         const baseTeam560=base.length===6&&base.every(u=>rows.has(String(u)))?base.map(u=>rows.get(String(u))):null;
-        const baseReplay560=baseTeam560?PCC.raidReplay91(bid,baseTeam560,sh):null;
+        const baseReplay560=baseTeam560?replayOnce582(base,baseTeam560):null;
         if(baseReplay560){
           result.ownedWin560=baseReplay560.win;
           result.ownedTrial560=baseReplay560.trial;
@@ -115,7 +135,7 @@ onmessage=async e=>{const m=e.data;if(!m)return;
         const candHasBorrow560=candTeam560.some(m=>m?.borrowed);
         let nextReplay560=null;
         if(candHasBorrow560&&baseReplay560){
-          nextReplay560=PCC.raidReplay91(bid,candTeam560,sh);
+          nextReplay560=replayOnce582(result.team,candTeam560);
           const beatsOwned560=nextReplay560.win>baseReplay560.win&&nextReplay560.streams?.every((w,i)=>w>=baseReplay560.streams[i])||
             PCC.bossUpgrade514(nextReplay560,baseReplay560)&&
             (!PCC.bossPerfect514(baseReplay560,4000)||(nextReplay560.trial?.meanTurns??Infinity)<=(baseReplay560.trial?.meanTurns??0)+1e-6);
@@ -140,18 +160,18 @@ onmessage=async e=>{const m=e.data;if(!m)return;
             }
             keep();
           }else{
-            const old=base.length===6&&m.current.every((u,i)=>String(u)===String(base[i]))&&baseReplay560?
-              baseReplay560:PCC.raidReplay91(bid,current,sh);
-            const next=nextReplay560&&result.team.every((u,i)=>String(u)===String(candTeam560[i]?.u))?
-              nextReplay560:PCC.raidReplay91(bid,result.team.map(u=>rows.get(String(u))),sh);
+            const old=replayOnce582(m.current,current);
+            const next=replayOnce582(result.team,result.team.map(u=>rows.get(String(u))));
             result.currentWin=old.win;result.win=next.win;
             result.currentTrial=old.trial;result.trial=next.trial;
             if(!PCC.bossUpgrade514(next,old)){keep();result.trial=old.trial}
           }
         }
       }
-      postMessage({result});
-    }catch(e){postMessage({error:'未完成好友对比'})}
+      if(!result)throw Error('未完成好友对比');
+      reply582({result});
+    }catch(e){reply582({error:e?.message||'未完成好友对比'})}
+    finally{RUN_MS=prevRun582;SLEEP_MS=prevSleep582;PCJ.setDeadline?.(0)}
     return;
   }
   if(m.t==='compare91'){
