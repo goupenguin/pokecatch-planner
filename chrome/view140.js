@@ -4,6 +4,44 @@
 const titles={candy:'糖果工厂',tower:'对战塔',bloc:'方块'};
 const labels={'exp-candy-xl':'XL 糖','exp-candy-big':'特大糖','rare-candy':'神奇糖果',bp:'过层 BP',stepBP:'里程碑 BP',eggs:'蛋',tower:'塔头像框',towerElite:'金框',look:'外观',rb:'彩虹方块',got:'当日方块'};
 const fmt=n=>String(Math.round(n*100)/100),signed=n=>(n>0?'+':'')+fmt(n);
+// Both the planner goal card and the expanded native route render these notes
+// as escaped text. Keep the comparison out of the goal, solver and timers.
+function salvageNote590(result,reset){
+  if(!Array.isArray(result?.route)||!result.route.length||typeof G.PCC?.ugSalvageCompare!=='function')return '';
+  const rows=result.route.filter((r,i)=>r&&reset?.departures?.[i]?.today!==false&&
+    (Array.isArray(r.geo)||Number.isFinite(r.floor)));
+  if(!rows.length)return '';
+  try{
+    const ev=G.PCC.ugSalvageCompare(null,rows);
+    if(!ev||![ev.strategyALegendary,ev.purchasableInt,ev.shardRemainder].every(Number.isFinite))return '';
+    const shop=ev.shopAvailable===true?'':ev.shopAvailable===false?'（商店未挂牌）':'（商店挂牌未知）';
+    return '策略A 直掉＋升档≈'+fmt(ev.strategyALegendary)+'颗传说 · 策略B 拆低阶余量＋直掉：'+
+      (ev.shopAvailable===false?'若挂牌':'')+'可买 '+ev.purchasableInt+' 颗 / 余 '+Math.floor(ev.shardRemainder)+' 碎片'+shop+'· 至尊不可拆';
+  }catch{ return '' }
+}
+const branchNotes590=G.PCP?.ugBranch218;
+if(typeof branchNotes590==='function'&&!branchNotes590.salvage590){
+  G.PCP.ugBranch218=Object.assign(function(result,names,member,reset=result?.search?.reset){
+    const notes=branchNotes590(result,names,member,reset);
+    const note=salvageNote590(result,reset);
+    return note?[note,...notes]:notes;
+  },{salvage590:true});
+}
+
+// Shared by the native dialog and planner. The slim snapshot carries only
+// posted shiny orders and the daily debit counters, never settlement history.
+function tradeLedgerView590(snap,data,now){
+  const t=snap?.trade107;
+  if(!t||!Array.isArray(t.offers)||typeof G.PCP?.tradeLedger107!=='function')return null;
+  try{
+    return G.PCP.tradeLedger107({
+      adv:{badges:snap.story?.badges},worldDay:{d:t.day,ns:t.used},worldReset1912:Array.isArray(t.used),
+      worldOuts:t.offers.map(o=>({mon:{id:o.id},day:o.day,expires:o.expires,status:o.status,
+        sending:o.sending,settled:o.settled,accepted:o.accepted,cancelled:o.cancelled,rejected:o.rejected}))
+    },data,now);
+  }catch{ return null }
+}
+G.PCTradeView590={ledger:tradeLedgerView590};
 function items(pay,k=1){
   const parts=Object.entries(pay).filter(([,v])=>Math.abs(v*k)>.001).map(([id,v])=>(labels[id]||id)+' '+signed(v*k));
   if(pay.bp&&pay.stepBP&&Math.abs(pay.bp+pay.stepBP)>.01)return '合计 '+signed((pay.bp+pay.stepBP)*k)+' BP（'+parts.slice(0,2).join('、')+'）'+(parts.length>2?'、'+parts.slice(2).join('、'):'');
