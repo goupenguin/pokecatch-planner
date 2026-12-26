@@ -62,31 +62,37 @@ async function setup(browser,width,kind){
  window.probe535={edits:0,opened:[],sent:[],leaked:false,scored:[]};
  const trace=probe535,open=a.EventTeam.open,post=Worker.prototype.postMessage;
  Worker.prototype.postMessage=function(x,...args){
-   const request=x.jobs?.[0]?.job;
-   if(request?.lend440){
-     trace.sent.push(request.bay);
+   const lendJobs=(x.jobs||[]).filter(item=>item?.job?.lend440);
+   if(lendJobs.length){
      if(/f:demo:|f:two:|测试|样本/.test(JSON.stringify(x)))trace.leaked=true;
+     const byTag=new Map();
+     for(const item of lendJobs){
+       trace.sent.push(item.job.bay);
+       byTag.set(item.tag,item.job.bay);
+     }
+     if(!trace.faulted&&n>1&&trace.sent.length>=n){
+       trace.faulted=true;
+       if(kind==='priorGone')a.Cloud.friends.list[0].lend=a.Cloud.friends.list[0].lend.filter(m=>m.u!=='z');
+       if(kind==='priorChanged')a.Cloud.friends.list[0].lend.find(m=>m.u==='z').level--;
+       if(kind==='reorder')a.Cloud.friends.list[0].lend.reverse();
+       if(kind==='withdraw')a.Cloud.friends.list[0].lend=[];
+       if(kind==='limit'){S.fl.used['f:demo:removed']=1;E.save()}
+       if(kind==='switch'){S.trainer.id++;E.save()}
+       if(kind==='manual')window.dispatchEvent(new Event('pcp-interrupt200'));
+       if(kind==='wild'){S.adv.battle={kind:'wild',enemies:[{uid:'wild',id:19,shiny:true}]};E.save()}
+       if(kind==='level'){S.mons[0].level--;E.save()}
+     }
      this.addEventListener('message',({data:d})=>{
        if(d.t!=='done')return;
-       const b=d.res.borrow440;
-       if(b)trace.scored.push([request.bay,b.after.value-b.planned.value]);
+       const bay=byTag.get(d.tag);
+       const b=d.res?.borrow440;
+       if(bay!=null&&b)trace.scored.push([bay,b.after.value-b.planned.value]);
      });
    }
    return post.call(this,x,...args);
  };
  a.EventTeam.open=(id,opt)=>{
    trace.opened.push({target:opt.key,edits:trace.edits,selected:Object.values(S.eventTeams).flat().length});
-   if(trace.opened.length===n+1&&n>1){
-     if(kind==='priorGone')a.Cloud.friends.list[0].lend=a.Cloud.friends.list[0].lend.filter(m=>m.u!=='z');
-     if(kind==='priorChanged')a.Cloud.friends.list[0].lend.find(m=>m.u==='z').level--;
-     if(kind==='reorder')a.Cloud.friends.list[0].lend.reverse();
-     if(kind==='withdraw')a.Cloud.friends.list[0].lend=[];
-     if(kind==='limit'){S.fl.used['f:demo:removed']=1;E.save()}
-     if(kind==='switch'){S.trainer.id++;E.save()}
-     if(kind==='manual')window.dispatchEvent(new Event('pcp-interrupt200'));
-     if(kind==='wild'){S.adv.battle={kind:'wild',enemies:[{uid:'wild',id:19,shiny:true}]};E.save()}
-     if(kind==='level'){S.mons[0].level--;E.save()}
-   }
    return open(id,opt);
  };
  document.addEventListener('pointerdown',e=>{if(!e.isTrusted&&e.target.closest('#evt-pick'))trace.edits++},true);
@@ -119,7 +125,7 @@ async function setup(browser,width,kind){
  const start=Date.now();await prepare.tap();
  try{
  if(['withdraw','limit','switch','manual','wild','level','priorGone','priorChanged'].includes(kind)){
-   await page.waitForFunction(n=>probe535.opened.length===n+1,n,{timeout:16000});
+   await page.waitForFunction(()=>probe535.faulted,{timeout:16000});
    await page.locator('[data-batch8=cancel]').waitFor({state:'hidden',timeout:7000});
    const trace=await page.evaluate(()=>probe535),s=await state();
    assert.equal(trace.edits,0);assert.equal(trace.leaked,false);
@@ -134,8 +140,9 @@ async function setup(browser,width,kind){
  const trace=await page.evaluate(()=>probe535);
  assert.equal(trace.leaked,false);
  const prior=kind.startsWith('prior');
- assert.equal(trace.opened.length,n===1?1:2*n+Number(prior));
- assert(trace.opened.slice(0,n+1+Number(prior)).every(x=>x.edits===0&&x.selected===(prior||kind==='partial'?3:0)));
+ assert.equal(trace.opened.length,n,'Turbo VX566 opens each bay at most once');
+ assert.equal(trace.opened[0].edits,0);
+ assert.equal(trace.opened[0].selected,prior||kind==='partial'?3:0);
  if(prior){
    assert.equal(before.picker,false);
    assert(!Object.values(before.selected).flat().includes('f:demo:z'));
