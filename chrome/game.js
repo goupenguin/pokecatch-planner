@@ -594,9 +594,41 @@ try{
   });
 }catch{}
 const WORKER_SRC566=new Map();
+function createBgPortWorker567(file,candy313=false){
+  const B=globalThis.browser||globalThis.chrome;
+  const port=B.runtime.connect({name:'pcp-worker567'});
+  const listeners={message:new Set(),error:new Set(),messageerror:new Set()};
+  let closed=false;
+  const emit=(type,ev)=>{
+    if(closed)return;
+    const h=facade['on'+type];
+    if(typeof h==='function')try{h.call(facade,ev)}catch(_){}
+    for(const fn of [...(listeners[type]||[])])try{fn.call(facade,ev)}catch(_){}
+  };
+  const facade={
+    onmessage:null,onerror:null,onmessageerror:null,
+    postMessage(data){if(!closed)try{port.postMessage({t:'post567',data})}catch(e){emit('error',{message:String(e?.message||e)})}},
+    terminate(){if(closed)return;closed=true;listeners.message.clear();listeners.error.clear();listeners.messageerror.clear();try{port.disconnect()}catch(_){}},
+    addEventListener(type,fn){if(listeners[type]&&typeof fn==='function')listeners[type].add(fn)},
+    removeEventListener(type,fn){listeners[type]?.delete(fn)}
+  };
+  port.onMessage.addListener(m=>{
+    if(closed||!m)return;
+    if(m.t==='msg567')emit('message',{data:m.data});
+    else if(m.t==='err567')emit('error',{message:m.message||'Worker error'});
+  });
+  port.onDisconnect.addListener(()=>{if(!closed){emit('error',{message:'Worker disconnected'});closed=true}});
+  port.postMessage({t:'init567',file,candy313:!!candy313});
+  return facade;
+}
 async function createPCPWorker(file,candy313=false){
   const B=globalThis.browser||globalThis.chrome,base=B.runtime.getURL('');
   if(B.runtime.localWorker403)return B.runtime.localWorker403(file,candy313);
+  // Firefox / Firefox Android Nightly (moz-extension://): run workers natively inside
+  // the extension background page to avoid Gecko blob:https:// cross-origin blocks.
+  if(base.startsWith('moz-extension://')&&typeof B.runtime.connect==='function'){
+    return createBgPortWorker567(file,candy313);
+  }
   const cacheKey=file+':'+Number(!!candy313);
   let source=WORKER_SRC566.get(cacheKey);
   if(!source){
@@ -619,7 +651,9 @@ async function createPCPWorker(file,candy313=false){
     WORKER_SRC566.set(cacheKey,source);
   }
   const url=URL.createObjectURL(new Blob(['self.__PCP_BASE='+JSON.stringify(base)+';\n',source],{type:'text/javascript'}));
-  try{return new Worker(url)}finally{URL.revokeObjectURL(url)}
+  const worker=new Worker(url);
+  setTimeout(()=>{try{URL.revokeObjectURL(url)}catch(_){}},15000);
+  return worker;
 }
 const DATA_PROMISES=new Map(),DATA_RESOLVED566=new Map(),ugReadCache566={raw:'',key:'',s:null,roster:null};
 function loadDataOnce(name){
@@ -9789,9 +9823,9 @@ function cloudRead566(list,snap,bays,day){
   const fl=snap.ugLend440;
   if(fl&&fl.day!==day)throw Error('好友记录换日，等待游戏同步');
   const allCards=[],byUid=new Map();
-  for(const f of list){
+  for(const f of Array.from(list)){
     if(!f||f.status!=='accepted')continue;
-    const lend=Array.isArray(f.lend)?f.lend:[];
+    const lend=f.lend?Array.from(f.lend):[];
     if(!lend.length)continue;
     const from=String(f.uid),tier=cloudFriendTier555(from);
     if(tier<0)return null;
@@ -10765,21 +10799,22 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     stop161();
     const task=task161={key,note:'正在配第 '+(bay+1)+' 队',detail:'本队可选 '+count+' 只，正在核对三人组合。'};
     f.note161=task.note;f.detail161=task.detail;f.retry161=false;
-    const fail=note=>{
+    const fail=(note,why)=>{
       if(task161!==task||task.failed)return;
-      task.failed=true;task.note=note;task.detail='本队可选 '+count+' 只。请检查形态限制和游戏筛选。';
+      task.failed=true;task.note=note;task.detail='本队可选 '+count+' 只。'+(why?'（'+String(why).slice(0,80)+'）':'请检查形态限制和游戏筛选。');
       clearTimeout(task.timer);task.worker?.terminate();task.worker=null;kick();
     };
-    const deadline=Date.now()+12000;
-    task.timer=setTimeout(()=>fail('本队计算超时'),12000);
+    const deadline=Date.now()+18000;
+    task.timer=setTimeout(()=>fail('本队计算超时'),18000);
     const snap=SNAP,job={k:'ugPicker',b:f.b,bay,start,locked:[...locked]};
     createPCPWorker('worker.js').then(worker=>{
       if(task161!==task||task.failed){worker.terminate();return}
       task.worker=worker;
-      worker.onerror=worker.onmessageerror=()=>fail('配队资料加载失败');
+      worker.onerror=e=>fail('配队资料加载失败',e?.message);
+      worker.onmessageerror=()=>fail('配队资料加载失败','消息通道异常');
       worker.onmessage=({data})=>{
         if(task161!==task||task.failed)return;
-        if(data.t==='fail')return fail('配队资料加载失败');
+        if(data.t==='fail')return fail('配队资料加载失败',data.err);
         if(data.t!=='done')return;
         const rec=data.res;
         if(rec?.none)return fail('没有符合规则的三人组合');

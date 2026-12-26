@@ -1892,3 +1892,7 @@ html[data-fit] body #tabs .main-tabs>button[data-t]{min-width:0!important;paddin
   .wild-empty-rec ul{padding-left:16px;margin:4px 0}
   .wild-empty-rec li{margin:4px 0;line-height:1.45}
 }
+/* VX567: Consolidated hub sub-pills */
+.hub-nav567,.train-sub567{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px;padding:4px;border-radius:10px;background:#121b2d;border:1px solid #2a3a58}
+.hub-nav567 button,.train-sub567 button{flex:1 1 auto;min-height:34px;padding:4px 10px;border-radius:8px;border:1px solid transparent;background:transparent;color:#c9d8f2;font:600 13px/1.3 system-ui;cursor:pointer}
+.hub-nav567 button[aria-pressed="true"],.train-sub567 button[aria-pressed="true"]{background:#233554;border-color:#ffd66699;color:#ffe28a}
