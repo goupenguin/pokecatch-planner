@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "5.1.0",
-  "description": "5.1大升级：三引擎去重减重1.72MB、推币机币钱统一终极标准、仅留橙/超级晶洞、Chrome免掀窗好友桥、今日5项驾驶舱与实机诊断",
+  "version": "5.1.1",
+  "description": "5.1.1：首领/精英/超级团战与联盟战斗求解器无损减算38%（招式Pareto剪枝、uint32精准命中、紧凑零闭包模拟与小样本检查点零重算命中），完整保留5.1.0五大升级",
   "permissions": [
     "alarms",
     "storage",
