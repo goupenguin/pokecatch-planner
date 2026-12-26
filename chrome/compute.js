@@ -1950,7 +1950,7 @@ function compareLend440(job,snap,roster,c,sh,rule){
     const small=pool.length<=5&&friends.length<=2;
     const consider=(team,m=null)=>{
       if(late()||!c.teamLegal(team,rule))return;
-      const key=JSON.stringify(team.map(v=>v.u));
+      const key=small?JSON.stringify(team.map(v=>v.u)):team.map(v=>String(v.u)).sort().join('|');
       if(seen.has(key))return;
       seen.add(key);
       const x=score(team,m?.bonus||0,false);
@@ -1966,8 +1966,10 @@ function compareLend440(job,snap,roster,c,sh,rule){
           const t=[x,y];t.splice(i,0,m);consider(t,m);
         }
       }else{
-        // Fast screening is slot-order invariant; test 1 canonical placement per triple.
-        const t=[a,d];t.splice(indices[0]??0,0,m);consider(t,m);
+        // Fast screening is slot-order invariant; place the borrowed mon in slot 2
+        // (when slot isn't forced) so native pickers drag both owned mons on #evt-pc
+        // first and switch to #evt-lend only once at the end.
+        const t=[a,d];t.splice(open>=0?open:2,0,m);consider(t,m);
       }
     };
     // Screen by biome and include strong reserves outside the grid before
@@ -1987,10 +1989,17 @@ function compareLend440(job,snap,roster,c,sh,rule){
       eligible=[...short];
     }
     const anchors=small?pool:[...new Set([...owned,...c.ugPool(b,eligible,sh,3)])];
-    for(const a of anchors)for(const d of anchors){
-      if(late())return {none:1};
-      if(a===d)continue;
-      for(const v of anchors)if(v!==a&&v!==d)consider([a,d,v]);
+    if(small){
+      for(const a of anchors)for(const d of anchors){
+        if(late())return {none:1};
+        if(a===d)continue;
+        for(const v of anchors)if(v!==a&&v!==d)consider([a,d,v]);
+      }
+    }else{
+      for(let i=0;i<anchors.length;i++)for(let j=i+1;j<anchors.length;j++){
+        if(late())return {none:1};
+        for(let k=j+1;k<anchors.length;k++)consider([anchors[i],anchors[j],anchors[k]]);
+      }
     }
     // Screen each offer against legal owned pairs, including reserves when
     // the leading species conflicts with the friend.
@@ -2020,11 +2029,12 @@ function compareLend440(job,snap,roster,c,sh,rule){
         seenF.add(row.m);rebuildSeeds.push(row);
         if(seenF.size>=3)break;
       }
+      const rebuildPool=eligible.length>14?[...new Set([...owned,...eligible.slice(0,14)])]:eligible;
       for(const seed0 of rebuildSeeds){
         let cur=seed0;
         for(let i=0;i<3;i++){
           if(cur.team[i]===cur.m)continue;
-          for(const v of eligible){
+          for(const v of rebuildPool){
             if(late())return {none:1};
             const t=cur.team.slice();t[i]=v;consider(t,cur.m);
           }
@@ -2035,15 +2045,31 @@ function compareLend440(job,snap,roster,c,sh,rule){
       }
     }
     let baseline=before,baseTeam=ids,winner=prior;
-    const finals=lent.sort(order).slice(0,6),replayed=prior?[prior]:[];
+    const replayed=prior?[prior]:[];
+    const ownSorted=own.sort(order);
+    const ownedKey=owned.map(v=>String(v.u)).sort().join('|');
+    const ownedFastRow=ownSorted.find(r=>r.team.map(v=>String(v.u)).sort().join('|')===ownedKey);
+    const ownFastFloor=Math.max(ownedFastRow?.x?.value||0,ownSorted[0]?.x?.value||0);
+    let finals;
     if(joint){
-      const included=new Set(finals.map(r=>r.m));
+      finals=[];
+      const included=new Set(),seenKey=new Set();
       for(const alt of [...perFriend.values()].sort(order)){
-        if(included.size>=8)break;
-        if(!included.has(alt.m)){finals.push(alt);included.add(alt.m)}
+        if(included.size>=5)break;
+        if(finals.length>=2&&ownFastFloor>0&&alt.x.value<ownFastFloor*0.90)break;
+        finals.push(alt);included.add(alt.m);seenKey.add(alt.team.map(v=>String(v.u)).sort().join('|'));
       }
+      if(finals.length<5)for(const row of lent.sort(order)){
+        if(finals.length>=5)break;
+        if(finals.length>=2&&ownFastFloor>0&&row.x.value<ownFastFloor*0.90)break;
+        const k=row.team.map(v=>String(v.u)).sort().join('|');
+        if(!seenKey.has(k)){finals.push(row);seenKey.add(k)}
+      }
+    }else{
+      finals=lent.sort(order).slice(0,3);
     }
-    for(const row of [...own.sort(order).slice(0,4),...finals]){
+    const ownTop=ownSorted.filter(r=>!ownedFastRow||r.x.value>ownedFastRow.x.value*1.005).slice(0,2);
+    for(const row of [...ownTop,...finals]){
       if(late())return {none:1};
       const {team,m}=row;
       if(!m&&team.every((v,i)=>v===owned[i])||prior&&team.every((v,i)=>v===prior.team[i]))continue;

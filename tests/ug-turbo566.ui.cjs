@@ -1,0 +1,252 @@
+'use strict';
+// VX566 Turbo Underground Auto-Switch E2E suite (Chromium + Firefox):
+// Verifies BOTH Memory Fast Path (Userscript / Firefox Android via Cloud.friends)
+// and Chrome Isolated World Fast Path (no window.Cloud, 1-open shared probe + reuse):
+// 1. MEM clean (4 bays + 12 offers): <=4 opens (0 probe/verify opens), <=2 workers, 0-open pre-dispatch verify + full 4-bay send
+// 2. MEM +priorLoan (replace weak loan): <=4 opens, replaces loan safely
+// 3. MEM pre-dispatch withdraw: caught in memory with 0 opens, sent===0
+// 4. MEM mid-probe guards (withdraw, priorGone, switch, wild): 0 edits, 0 leaks
+// 5. ISO clean & +priorLoan (Chrome isolated world): 4 opens total (down from 8-9), 0 leaks
+// 6. ISO empty (0 friends): 4 opens, 0 workers
+const fs = require('node:fs');
+const path = require('node:path');
+const assert = require('node:assert/strict');
+
+const root = path.resolve(__dirname, '..');
+const extDir = process.env.EXT517 ? path.resolve(process.env.EXT517) : path.join(root, 'chrome');
+const readOff = f => fs.readFileSync(path.join(root, process.env.PCP_OFFICIAL440 || 'dist/official453', f), 'utf8');
+const has0633 = fs.existsSync(path.join(root, 'dist/public-0633-app.js')) &&
+  fs.existsSync(path.join(root, 'dist/public-0633-boot.js')) &&
+  fs.existsSync(path.join(root, 'dist/public-0633.css'));
+
+function extractHtml() {
+  const boot = has0633
+    ? fs.readFileSync(path.join(root, 'dist/public-0633-boot.js'), 'utf8')
+    : readOff('fetch440-boot.js');
+  const marker = 'd=' + String.fromCharCode(96) + '\n  <div id="app">';
+  const a = boot.indexOf(marker) + 3;
+  return boot.slice(a, boot.indexOf(String.fromCharCode(96), a));
+}
+
+function loadApp() {
+  const appPath = process.env.PCP_PUBLIC_APP
+    ? path.resolve(root, process.env.PCP_PUBLIC_APP)
+    : path.join(root, has0633 ? 'dist/public-0633-app.js' : 'dist/public509-app.js');
+  const raw = fs.readFileSync(appPath, 'utf8');
+  if (has0633 && !process.env.PCP_PUBLIC_APP) {
+    const anchor = ',t.__seal()}()})();';
+    if (raw.includes(anchor)) return raw.replace(anchor, ',t.__seal(),window.real440=t}()})();');
+    return raw.slice(0, raw.lastIndexOf('}()})();')) + ';window.real440=t}()})();';
+  }
+  return raw.replace(',qt()}()})();', ',window.real440=a}()})();');
+}
+
+async function runScenario(browser, { name, isolated, kind, doSend = false }) {
+  const errors = [];
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, serviceWorkers: 'block' });
+  page.setDefaultTimeout(20000);
+  page.on('pageerror', e => errors.push(e.message));
+  const html = extractHtml();
+  const css = has0633 && !process.env.PCP_PUBLIC_APP
+    ? fs.readFileSync(path.join(root, 'dist/public-0633.css'), 'utf8')
+    : readOff('game440.css');
+  const zh = has0633 && !process.env.PCP_PUBLIC_APP && fs.existsSync(path.join(root, 'dist/public-0633-zh.js'))
+    ? fs.readFileSync(path.join(root, 'dist/public-0633-zh.js'), 'utf8')
+    : readOff('zh440.js');
+  const appCode = loadApp();
+
+  await page.route('**/*', r => {
+    const u = r.request().url(), p = new URL(u).pathname;
+    if (u === 'https://pokecatch-online.app/') {
+      return r.fulfill({ contentType: 'text/html', body: '<!doctype html><html lang="zh-Hans" class="px"><head><meta charset="utf-8"></head><body>' + html + '</body></html>' });
+    }
+    if (/^blob:|^data:/.test(u)) return r.continue();
+    if (/^\/(?:data\/)?[\w.-]+\.(js|css|json)$/.test(p) && fs.existsSync(path.join(extDir, p))) return r.fulfill({ path: path.join(extDir, p) });
+    if (/\.(png|gif|webp|svg|woff2)$/.test(p)) {
+      return r.fulfill({ status: 200, body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=', 'base64'), contentType: 'image/png' });
+    }
+    return r.abort();
+  });
+
+  const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(Date.now());
+  const version = JSON.parse(fs.readFileSync(path.join(extDir, 'manifest.json'), 'utf8')).version;
+  await page.addInitScript(({ day, version, buildTag }) => {
+    localStorage.setItem('pokecatch.dayfile', JSON.stringify({ day }));
+    Object.defineProperty(navigator, 'onLine', { get: () => true });
+    window.ONLINE = 1;
+    window.BUILD = buildTag;
+    window.LANG_PICK = { pref: 'zh-Hans', lang: 'zh-Hans', LANGS: ['zh-Hans', 'fr'] };
+    window.Theme = { on() {}, get() { return 'dark'; }, pref: 'dark', resolved: () => 'dark', set() {}, apply() {} };
+    const sub = [], store = {};
+    window.browser = {
+      runtime: { id: 'sim', getURL: x => location.origin + '/' + x, getManifest: () => ({ version }), sendMessage: async () => ({}), onMessage: { addListener() {} } },
+      storage: { onChanged: { addListener(f) { sub.push(f); } }, local: { get: async k => Object.fromEntries([].concat(k).map(key => [key, store[key]])), set: async v => { Object.assign(store, v); for (const f of sub) f(Object.fromEntries(Object.entries(v).map(([k, val]) => [k, { newValue: val }])), 'local'); }, remove: async () => {} } }
+    };
+  }, { day, version, buildTag: has0633 && !process.env.PCP_PUBLIC_APP ? 'e2057e16bb' : '9e78ef7b17' });
+
+  await page.goto('https://pokecatch-online.app/');
+  await page.addStyleTag({ content: css });
+  await page.addScriptTag({ content: zh });
+  await page.addScriptTag({ content: appCode });
+
+  await page.evaluate(({ day, isolated, kind }) => {
+    const a = window.real440, E = a.Game; E.load(); const S = E.S;
+    const ids = [1,4,7,65,130,149,3,6,9,74,111,112,93,94,56,55,248,376,445,462,530,609,635,637,212];
+    const mons = [];
+    for (let i = 0; i < 80; i++) mons.push({ uid: 'box' + i, id: 16 + (i % 40), level: 40, rank: 0, xp: 0, shiny: false });
+    ids.forEach((id, i) => mons.push({ uid: 'u' + i, id, level: 92, rank: 3, xp: 0, shiny: i < 6 }));
+    const list = kind === 'empty' ? [] : [
+      { name: '秘密好友A', uid: 'fA', since: 11, pts: 10000, status: 'accepted', lend: [{ u: 'a1', id: 445, level: 100, rank: 5, shiny: true, sb: 20 }, { u: 'z1', id: 6, level: 70, rank: 1, shiny: false }] },
+      { name: '秘密好友B', uid: 'fB', since: 22, pts: 10000, status: 'accepted', lend: [{ u: 'b1', id: 376, level: 100, rank: 5, shiny: true, sb: 20 }, { u: 'b2', id: 637, level: 100, rank: 5, shiny: true, sb: 20 }] },
+      { name: '秘密好友C', uid: 'fC', since: 33, pts: 10000, status: 'accepted', lend: [{ u: 'c1', id: 530, level: 100, rank: 5, shiny: true, sb: 20 }, { u: 'c2', id: 609, level: 100, rank: 5, shiny: true, sb: 20 }] },
+      { name: '秘密好友D', uid: 'fD', since: 44, pts: 10000, status: 'accepted', lend: [{ u: 'd1', id: 635, level: 100, rank: 5, shiny: true, sb: 20 }] }
+    ];
+    Object.assign(S, {
+      trainer: { ...(S.trainer || {}), id: 566, since: 777, name: 'Turbo' },
+      team: [],
+      mons,
+      adv: { ...(S.adv || {}), chapter: 0, unlocked: 87, paused: true, badges: ['Forêt','Maître Kanto','Maître Johto','Maître Hoenn','Maître Sinnoh','Maître Unys','Maître Kalos'], nodes: [{ name: 'Route 1', type: 'wild' }], node: 0, gifts: {} },
+      fl: { day, under: {}, used: {}, copies: {} },
+      eventTeams: {},
+      under: { day, best: 150, extra: 3, used: {}, slots: [], sent: 0, n: 1, next: ['flooded','ancient','crystal','volcanic'] }
+    });
+    if (kind === 'priorLoan' || kind === 'priorGone') {
+      const m = list[0].lend[1], key = 'f:fA:z1';
+      S.fl.copies[key] = { ...m, uid: key, xp: 0, lent: { from: 'fA', u: 'z1' } };
+      S.eventTeams['under:0'] = [key, 'u0', 'u1'];
+    }
+    E.save();
+    if (typeof a.Cloud?.friends?.test === 'function') a.Cloud.friends.test(list);
+    else a.Cloud = { ...a.Cloud, eggServer: false, friends: { ...a.Cloud.friends, list, loaded: true, isTest: true } };
+    if (!isolated) window.Cloud = a.Cloud; else delete window.Cloud;
+    document.body.classList.remove('titled');
+    document.querySelectorAll('.title-fx,#screen-title').forEach(x => x.remove());
+    Object.defineProperty(a.App, 'current', { get: () => 'underground' });
+    a.App.refresh = () => a.Screens.underground.render();
+    document.querySelectorAll('.screen.active').forEach(x => x.classList.remove('active'));
+    document.querySelector('#screen-underground').classList.add('active');
+    a.Screens.underground.enter(); a.Screens.underground.render(); E.save();
+
+    window.__t566 = { opens: 0, workers: 0, edits: 0, leaked: false, faulted: false, sendOpens: 0, inSend: false };
+    let wasOpen = false;
+    new MutationObserver(() => {
+      const isOpen = !!document.getElementById('evt-pick')?.classList.contains('open');
+      if (isOpen && !wasOpen) {
+        window.__t566.opens++;
+        if (window.__t566.inSend) window.__t566.sendOpens++;
+      }
+      wasOpen = isOpen;
+    }).observe(document.body, { attributes: true, subtree: true, childList: true, attributeFilter: ['class'] });
+    document.addEventListener('pointerdown', e => {
+      if (!e.isTrusted && e.target?.closest?.('#evt-pick')) window.__t566.edits++;
+    }, true);
+    const origPost = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function(x, ...args) {
+      if (x?.jobs?.some(j => j.job?.lend440)) {
+        window.__t566.workers++;
+        if (/f:fA:|f:fB:|秘密好友/.test(JSON.stringify(x))) window.__t566.leaked = true;
+        if (!window.__t566.faulted && ['withdraw', 'priorGone', 'switch', 'wild'].includes(kind)) {
+          window.__t566.faulted = true;
+          if (kind === 'withdraw') a.Cloud.friends.list[0].lend = [];
+          if (kind === 'priorGone') a.Cloud.friends.list[0].lend = a.Cloud.friends.list[0].lend.filter(m => m.u !== 'z1');
+          if (kind === 'switch') { S.trainer.id++; E.save(); }
+          if (kind === 'wild') { S.adv.battle = { kind: 'wild', enemies: [{ uid: 'w1', id: 19, shiny: true }] }; E.save(); }
+        }
+      }
+      return origPost.call(this, x, ...args);
+    };
+  }, { day, isolated, kind });
+
+  for (const f of JSON.parse(fs.readFileSync(path.join(extDir, 'manifest.json'), 'utf8')).content_scripts[0].js) {
+    await page.addScriptTag({ path: path.join(extDir, f) });
+  }
+  await page.locator('[data-pcp-ug-toggle]').waitFor({ state: 'visible' });
+  await page.locator('[data-pcp-ug-toggle]').tap();
+  await page.waitForFunction(() => /路线详情|收起详情/.test(document.querySelector('[data-pcp-ug-toggle]')?.innerText), null, { timeout: 20000 });
+  const prepare = page.locator('[data-batch8=prepare]').first();
+  const send = page.locator('[data-batch8=send]').first();
+  await prepare.waitFor({ state: 'visible' });
+  const t0 = Date.now();
+  await prepare.tap();
+
+  if (['withdraw', 'priorGone', 'switch', 'wild'].includes(kind)) {
+    await page.waitForFunction(() => window.__t566.faulted, null, { timeout: 15000 });
+    await page.locator('[data-batch8=cancel]').waitFor({ state: 'hidden', timeout: 8000 });
+    const st = await page.evaluate(() => ({ t: window.__t566, et: window.real440.Game.S.eventTeams, sent: window.real440.Game.S.under.sent }));
+    assert.equal(st.t.edits, 0, name + ': zero edits on guard abort');
+    assert.equal(st.t.leaked, false, name + ': zero privacy leak');
+    assert.equal(st.sent, 0);
+    assert.equal(await send.count(), 0);
+    assert.deepEqual(errors, []);
+    await page.close();
+    console.log('PASS guard', name);
+    return;
+  }
+
+  await send.waitFor({ state: 'visible', timeout: 20000 });
+  const prepMs = Date.now() - t0;
+  const st = await page.evaluate(() => ({
+    t: window.__t566,
+    teams: Object.fromEntries(Object.entries(window.real440.Game.S.eventTeams).filter(([k]) => k.startsWith('under:'))),
+    sent: window.real440.Game.S.under.sent,
+    picker: !!document.querySelector('#evt-pick.open')
+  }));
+  assert.equal(st.t.leaked, false, name + ': zero privacy leak');
+  assert.equal(st.picker, false, name + ': picker closed');
+  assert.equal(st.sent, 0, name + ': prepare never dispatches');
+  assert.ok(st.t.opens <= 4, name + ': opens <= 4 (got ' + st.t.opens + ')');
+  if (kind === 'empty') assert.equal(st.t.workers, 0, name + ': 0 workers when no friends');
+  else assert.ok(st.t.workers >= 1 && st.t.workers <= 2, name + ': batched <=2 workers (got ' + st.t.workers + ')');
+  const flat = Object.values(st.teams).flat();
+  assert.equal(flat.length, 12, name + ': all 4 bays filled');
+  assert.equal(new Set(flat).size, 12, name + ': no duplicate mons');
+  if (kind === 'priorLoan') assert.ok(!flat.includes('f:fA:z1'), name + ': weak prior loan replaced');
+  if (kind !== 'empty') assert.ok(flat.filter(u => u.startsWith('f:')).length >= 3, name + ': borrowed friends');
+
+  if (doSend === 'withdrawBeforeSend') {
+    await page.evaluate(() => {
+      window.__t566.inSend = true;
+      window.real440.Cloud.friends.list.forEach(f => { f.lend = []; });
+    });
+    await send.tap();
+    await page.locator('[data-batch8=cancel]').waitFor({ state: 'hidden', timeout: 8000 });
+    const after = await page.evaluate(() => ({ sent: window.real440.Game.S.under.sent, sendOpens: window.__t566.sendOpens, txt: document.querySelector('[data-pcp-batch8]')?.innerText }));
+    assert.equal(after.sent, 0, name + ': withdrawn loan blocks dispatch');
+    assert.equal(after.sendOpens, 0, name + ': MEM pre-dispatch verify uses 0 picker opens');
+    assert.match(after.txt, /借宠.*变化/);
+  } else if (doSend === 'dispatch') {
+    await page.evaluate(() => { window.__t566.inSend = true; });
+    await send.tap();
+    await page.waitForFunction(() => window.real440.Game.S.under.sent === 4, null, { timeout: 22000 });
+    const after = await page.evaluate(() => ({ sent: window.real440.Game.S.under.sent, sendOpens: window.__t566.sendOpens }));
+    assert.equal(after.sent, 4);
+    if (!isolated) assert.equal(after.sendOpens, 0, name + ': MEM send verify uses 0 opens');
+  }
+  assert.deepEqual(errors, []);
+  await page.close();
+  console.log('PASS', name, prepMs + 'ms', 'opens=' + st.t.opens, 'workers=' + st.t.workers);
+}
+
+(async () => {
+  const pw = require(process.env.PCP_PLAYWRIGHT || 'playwright');
+  const selected = process.argv[2] || process.env.ENGINE407;
+  const engines = selected ? [selected] : ['chromium', 'firefox'];
+  for (const engine of engines) {
+    const browser = await pw[engine].launch({ headless: true });
+    try {
+      await runScenario(browser, { name: engine + ' MEM clean + 0-open send', isolated: false, kind: 'clean', doSend: 'dispatch' });
+      await runScenario(browser, { name: engine + ' MEM +priorLoan', isolated: false, kind: 'priorLoan' });
+      await runScenario(browser, { name: engine + ' MEM pre-send withdraw (0 opens)', isolated: false, kind: 'clean', doSend: 'withdrawBeforeSend' });
+      await runScenario(browser, { name: engine + ' MEM guard withdraw', isolated: false, kind: 'withdraw' });
+      await runScenario(browser, { name: engine + ' MEM guard priorGone', isolated: false, kind: 'priorGone' });
+      await runScenario(browser, { name: engine + ' MEM guard switch', isolated: false, kind: 'switch' });
+      await runScenario(browser, { name: engine + ' MEM guard wild', isolated: false, kind: 'wild' });
+      await runScenario(browser, { name: engine + ' ISO clean', isolated: true, kind: 'clean' });
+      await runScenario(browser, { name: engine + ' ISO +priorLoan', isolated: true, kind: 'priorLoan' });
+      await runScenario(browser, { name: engine + ' ISO empty (0 workers)', isolated: true, kind: 'empty' });
+      await runScenario(browser, { name: engine + ' ISO guard priorGone', isolated: true, kind: 'priorGone' });
+    } finally {
+      await browser.close();
+    }
+  }
+})().catch(e => { console.error(e); process.exitCode = 1; });
