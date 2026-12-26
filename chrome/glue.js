@@ -51,6 +51,7 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
 document.addEventListener('click',e=>{const m=e.target.closest&&e.target.closest('#minpanel');if(m&&window.parent!==window){e.preventDefault();window.PCP_PANEL_CMD('collapse');return}});
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#closepanel');if(!b)return;window.PCP_PANEL_CMD('close')});
 if(window.parent===window){const c=document.getElementById('closepanel');if(c)c.hidden=true}
+if(B?.runtime?.id==='pcplanner-userscript'){const ot=document.getElementById('open-tab');if(ot)ot.hidden=true}
 // 0.4.18：嵌在游戏里时，面板左上角的黄色「— 缩小」一直显示，作为面板内部的缩回入口（不依赖外面标题栏的事件）
 if(window.parent!==window){const m=document.getElementById('minpanel');if(m)m.hidden=false}
 })();

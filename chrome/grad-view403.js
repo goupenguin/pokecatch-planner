@@ -1490,6 +1490,16 @@ function controller(makeWorker,url,name,portrait){
       storedKey.startsWith(activeKey+'|')&&JSON.stringify((job.team||[]).map(String))===JSON.stringify(latest.search440.prior)?latest:null;
     storedKey=activeKey+'|'+keys.join(',');
     latest=exact=null;hadCache=false;
+    const memHit578=!force?cache.get(storedKey):null;
+    if(memHit578&&savedCard495(job,memHit578,storedKey)){
+      latest=memHit578.res;exact=memHit578.exact;depth=Math.max(depth,exact?.n||0);hadCache=true;el.dataset.cache476='1';paint();
+      if(job.kind==='bloc')writeProof(latest.now);
+      else if(exact?.n>=12)writeProof(exact.rows[0],exact.n);
+      if(automatic&&job.kind==='candy'&&latest.now&&(!exact||exact.n<depth))
+        timer=setTimeout(async()=>{if(!current(id))await attached493(id);if(current(id))auto405()},150);
+      else auto405();
+      return;
+    }
     el.dataset.graduate403='loading';el.dataset.stage440='search';el.dataset.samples405='0';el.replaceChildren();
     add(el,keys.length?'正在试这几只一起上场…':'正在配队…',soft);
     button(el,'停止计算',()=>fail(id,'已停止'));
@@ -1679,6 +1689,11 @@ function controller(makeWorker,url,name,portrait){
       }
       const finished572=(job.kind==='candy'?!!exact:!!latest?.now)&&node.dataset.stage440==='done';
       if(!finished572){
+        // Do not abort an actively computing search worker on background save ticks;
+        // defer the latest snapshot and let the current run finish cleanly.
+        if(worker||node.dataset.graduate403==='loading'){
+          changedKey450=key;pending448=job;updateClock435(node,job.snap);return;
+        }
         stop();mount(node,job,head,plans,automatic);return;
       }
       node.querySelector('[data-reserve493]')?.remove();

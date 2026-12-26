@@ -454,6 +454,7 @@ function mount(getSnapshot,key,dead,fresh){
     const sig=JSON.stringify([account,counts,snap.eggLaid,snap.eggEstimated165,!!snap.eggWait165,snap.belue,snap.johtoEgg183,snap.incubators,moreOpen?Math.floor((snap.eggProgress||0)*240):0,!!snap.lockOnly,nativeSlotMemo208?.snap===snap?nativeSlotMemo208.parents:pensionParents207(snap),
       (snap.eggs||[]).map(e=>[e.uid,e.id,e.k,e.sp,e.bx,e.known,e.shiny,e.hatchAt])]);
     if(stamp===sig)return;
+    const openNested578=new Set([...eggs.querySelectorAll('details[open]')].map(d=>d.querySelector('summary')?.textContent?.trim()).filter(Boolean));
     const html=eggTable166(snap,key,true,nativeSlots);
     eggs.lastElementChild.innerHTML=html||'等待训练家和蛋序同步';
     if(expanded){const d=eggs.querySelector('[data-compare300]');if(d)d.open=true}
@@ -470,6 +471,12 @@ function mount(getSnapshot,key,dead,fresh){
       const fill=()=>{if(more.childElementCount===1)more.insertAdjacentHTML('beforeend',card(plan(eggSnap,key))+spiky183(eggSnap,key))};
       more.ontoggle=()=>{if(more.open)fill()};
       if(moreOpen){fill();more.open=true}
+    }
+    if(openNested578.size){
+      for(const d of eggs.querySelectorAll('details')){
+        const t=d.querySelector('summary')?.textContent?.trim();
+        if(t&&openNested578.has(t))d.open=true;
+      }
     }
     stamp=sig;
   }

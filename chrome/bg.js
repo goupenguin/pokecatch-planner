@@ -102,7 +102,7 @@ try{B.tabs.onActivated.addListener(i=>{if(BG_PAUSED)return;B.tabs.get(i.tabId).t
 try{B.runtime.onInstalled.addListener(()=>{reinject()})}catch(e){}
 try{B.runtime.onInstalled.addListener(reschedule);B.runtime.onStartup&&B.runtime.onStartup.addListener(reschedule)}catch(e){}
 // 规划器里点「发一条测试通知」才会发（用户点的）
-try{B.runtime.onMessage.addListener(m=>{if(m&&m.pcp==='test'){B.notifications.create('pcp-test-'+Date.now(),{type:'basic',iconUrl:B.runtime.getURL('icon-96.png'),title:'规划器提醒测试',message:'能看到这条，说明 Windows 右下角通知是通的。',priority:2})}})}catch(e){}
+try{B.runtime.onMessage.addListener(m=>{if(m&&m.pcp==='test'&&B.notifications?.create){B.notifications.create('pcp-test-'+Date.now(),{type:'basic',iconUrl:B.runtime.getURL('icon-96.png'),title:'规划器提醒测试',message:'能看到这条，说明 Windows 右下角通知是通的。',priority:2})}})}catch(e){}
 // Initial scheduling occurs after BG_READY.
 
 // 解压版只能重新载入已替换的本地目录。磁盘版本和当前运行版分开核对。
@@ -769,6 +769,7 @@ try{B.runtime.onMessage.addListener((m,s)=>{if(!m||(m.pcp!=='panel-collapse'&&m.
 
 B.runtime.onMessage.addListener((m,s,send)=>{
   if(m?.pcp!=='away309'||!s.tab||!s.url?.startsWith('https://pokecatch-online.app/')||![5,10].includes(m.minutes))return;
+  if(script431){send(false);return}
   const url=B.runtime.getURL('away309.html')+'#'+s.tab.id+','+m.minutes;
   B.tabs.create({url:url+','+(Date.now()+m.minutes*60000),active:true}).then(()=>send(true),()=>send(false));
   return true;
@@ -777,6 +778,7 @@ B.runtime.onMessage.addListener((m,s,send)=>{
 B.runtime.onMessage.addListener((m,s,send)=>{
   if(m?.pcp!=='search310'||!s.tab?.active||s.tab.pinned||!s.url?.startsWith('https://pokecatch-online.app/')||
      ![5,10].includes(m.minutes)||!/^[-a-f0-9]{36}$/.test(m.token))return;
+  if(script431){send(false);return}
   B.tabs.query({url:'https://pokecatch-online.app/*'}).then(async list=>{
     if(list.length!==1||list[0].id!==s.tab.id)return false;
     const url=B.runtime.getURL('away310.html')+'#'+[s.tab.id,m.minutes,m.token].join(',');

@@ -3285,6 +3285,7 @@ function buildBossBurstPool(cfg,allies){
     if(!isLast){
       let dom=false;
       for(let pi=0;pi<pool.length;pi++){
+        if(pool[pi].phys!==phys)continue;
         const prev=pool[pi].sc;let ge=true;
         for(let q=0;q<nSc;q++){if(prev[q]<sc[q]){ge=false;break}}
         if(ge){dom=true;break}
@@ -3436,7 +3437,7 @@ function bossDoBurst571(allies,K,burstPool,aliveIdx,nAl,bDeb,pwr,aHp,aSt){
     if(hit){if(bPity)bPity=0;else if(bm.acc>=100){cursor=cursor+0x6D2B79F5|0}else{cursor=cursor+0x6D2B79F5|0;t=Math.imul(cursor^cursor>>>15,1|cursor);t=t+Math.imul(t^t>>>7,61|t)^t;if(((t^t>>>14)>>>0)>bm.accU32){bPity=1;hit=false}}}
     if(hit&&bm.eff!==0){
       let d;
-      if(bm.mhKind===0){
+      if(!bm.mhKind){
         cursor=cursor+0x6D2B79F5|0;t=Math.imul(cursor^cursor>>>15,1|cursor);t=t+Math.imul(t^t>>>7,61|t)^t;
         const cr=((t^t>>>14)>>>0)<178956971?1.5:1;
         cursor=cursor+0x6D2B79F5|0;t=Math.imul(cursor^cursor>>>15,1|cursor);t=t+Math.imul(t^t>>>7,61|t)^t;
@@ -3549,7 +3550,7 @@ function bossRunTrials571(allies,K,N,seed,cfg,bImm,bConfSelf,bHurtDmg,partyHp,bu
               else{cursor=cursor+0x6D2B79F5|0;t=Math.imul(cursor^cursor>>>15,1|cursor);t=t+Math.imul(t^t>>>7,61|t)^t;if(((t^t>>>14)>>>0)>mv.accU32){aPity[act]=1;hit=false}}
               if(hit&&mv.eff!==0){
                 let d;
-                if(mv.mhKind===0){
+                if(!mv.mhKind){
                   cursor=cursor+0x6D2B79F5|0;t=Math.imul(cursor^cursor>>>15,1|cursor);t=t+Math.imul(t^t>>>7,61|t)^t;
                   const cr=((t^t>>>14)>>>0)<178956971?1.5:1;
                   cursor=cursor+0x6D2B79F5|0;t=Math.imul(cursor^cursor>>>15,1|cursor);t=t+Math.imul(t^t>>>7,61|t)^t;
@@ -3600,7 +3601,7 @@ function bossRunTrials571(allies,K,N,seed,cfg,bImm,bConfSelf,bHurtDmg,partyHp,bu
                 if(hit){if(bPity)bPity=0;else if(cm.acc>=100){cursor=cursor+0x6D2B79F5|0}else{cursor=cursor+0x6D2B79F5|0;t=Math.imul(cursor^cursor>>>15,1|cursor);t=t+Math.imul(t^t>>>7,61|t)^t;if(((t^t>>>14)>>>0)>cm.accU32){bPity=1;hit=false}}}
                 if(hit&&cm.eff!==0){
                   let d;
-                  if(cm.mhKind===0){
+                  if(!cm.mhKind){
                     cursor=cursor+0x6D2B79F5|0;t=Math.imul(cursor^cursor>>>15,1|cursor);t=t+Math.imul(t^t>>>7,61|t)^t;
                     const cr=((t^t>>>14)>>>0)<178956971?1.5:1;
                     cursor=cursor+0x6D2B79F5|0;t=Math.imul(cursor^cursor>>>15,1|cursor);t=t+Math.imul(t^t>>>7,61|t)^t;
@@ -3651,7 +3652,7 @@ function bossRunTrials571(allies,K,N,seed,cfg,bImm,bConfSelf,bHurtDmg,partyHp,bu
               else{cursor=cursor+0x6D2B79F5|0;t=Math.imul(cursor^cursor>>>15,1|cursor);t=t+Math.imul(t^t>>>7,61|t)^t;if(((t^t>>>14)>>>0)>mv.accU32){bPity=1;hit=false}}
               if(hit&&mv.eff!==0){
                 let d;
-                if(mv.mhKind===0){
+                if(!mv.mhKind){
                   cursor=cursor+0x6D2B79F5|0;t=Math.imul(cursor^cursor>>>15,1|cursor);t=t+Math.imul(t^t>>>7,61|t)^t;
                   const cr=((t^t>>>14)>>>0)<178956971?1.5:1;
                   cursor=cursor+0x6D2B79F5|0;t=Math.imul(cursor^cursor>>>15,1|cursor);t=t+Math.imul(t^t>>>7,61|t)^t;

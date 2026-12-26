@@ -1128,7 +1128,7 @@ body main .wq-panel{margin:6px 0}
 body main .wq-panel summary{padding:8px;font-size:13px}
 @media(min-width:600px){.hunt-tabs{grid-template-columns:repeat(6,minmax(0,1fr))}.radar{padding-inline:18px}}
 @media(max-width:335px){.hunt-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(prefers-reduced-motion:no-preference){body main button:active{transform:scale(.98)}.radar:before{animation:pcp-radar-in .45s ease-out both}@keyframes pcp-radar-in{from{transform:scale(.68);opacity:.3}}}
+@media(prefers-reduced-motion:no-preference){body main button:active{transform:scale(.98)}}
 .cockpit{display:grid;gap:5px;padding:0 3px;margin-bottom:9px}
 body main .cockpit button{display:flex;align-items:center;justify-content:space-between;gap:5px;min-height:36px;padding:5px 9px;border:0;background:#102039aa;border-radius:9px;color:#dbecff;font-size:13px;text-align:left}
 .cockpit img{height:34px;width:34px;object-fit:contain;image-rendering:pixelated}

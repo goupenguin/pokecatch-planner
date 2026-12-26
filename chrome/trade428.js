@@ -106,7 +106,7 @@ function label(level,shiny,ds,weather,compact){
 P.tradeMath428={chance,climate,delay,grade,label,shinyScore563,shinyQuote563,shinyLast563,bestWindow577};
 // The picked monster is not tagged with a UID in the native dialog.
 // Keep every matching specimen and show a range when IVs differ.
-function tradeDialog428({Observer,idOf,shiny,load,snapshot,request,active}){
+function tradeDialog428({Observer,idOf,shiny,load,snapshot,request,active,syncing}){
   const own='[data-pcp="quote428"]';
   let root=null,modal=null,grid=null,timer=null,task=0,pending=0,cache=null,prices=null,view=null;
   const seen=new Set(),marked=new Set();
@@ -213,6 +213,7 @@ function tradeDialog428({Observer,idOf,shiny,load,snapshot,request,active}){
       clear();modal=dialog;grid=list;
     }
     const s=snapshot();
+    if(!s&&syncing?.())return;
     if(!s||s.linkSide||!s.seed){
       if(cache)clear();
       return;

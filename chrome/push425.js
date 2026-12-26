@@ -701,7 +701,7 @@ function aimClock427(machine){
     frame=requestAnimationFrame(tick);
   }
   frame=requestAnimationFrame(tick);
-  return {cancel,failed:()=>skip,delay(target=136){
+  return {cancel,failed:()=>skip,ready:()=>anchor!==null,delay(target=136){
     if(skip)return 0;
     if(anchor===null)return 85;
     // Each pass reverses. The offset therefore changes sign at each
@@ -866,7 +866,7 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
       '⏱ 投完 '+fmt(amount)+' 币：约 '+fmt(p.remainShots)+' 投 · 预计 '+p.etaText+'（含预计回币 ~'+fmt(p.estReturnCoins)+'）';
     const retParts=['🎁 预计 '+fmt(p.skyDrops)+' 次空投 / 实收约 '+p.estItems+' 件'];
     if(p.estSellMoney>0)retParts.push('折现约 '+fmtMoney574(p.estSellMoney)+'（≈'+fmt(p.estSellCoinEq)+'币）');
-    if(p.estHighGems>=0.1)retParts.push('橙/超宝石约 '+p.estHighGems+' 颗');
+    if(p.estHighGems>=0.1)retParts.push('紫/橙宝石约 '+p.estHighGems+' 颗');
     if(p.mega){
       retParts.push(p.mega.willTrigger?
         '💎 约第 '+fmt(p.mega.remainToMega)+' 投触发胡地石（'+p.mega.etaText+'后自动暂停）':
@@ -1149,13 +1149,15 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
           // objects, no background physics loop, no pre-reading the next drop.
           const item=r.items?forecast?.target474?.():null;
           const lane=item?.target??(r.pulse||r.items?119+17*(r.done%3):136);
+          const ready578=typeof r.clock.ready==='function'?r.clock.ready():true;
+          if(r.aimPrevLane574!==lane||!ready578){r.aimPrevLane574=lane;r.aimPrevMs574=0}
           const ms=r.clock.delay(lane)||0;
           // 1-frame crossing trigger: if we were approaching (<=90ms) and jumped past 0,
           // release immediately instead of waiting another full 1.6s sweep!
-          const crossed=r.aimPrevMs574>0&&r.aimPrevMs574<=90&&ms>900;
+          const crossed=ready578&&r.aimPrevLane574===lane&&r.aimPrevMs574>0&&r.aimPrevMs574<=90&&ms>900;
           if(ms>0&&!crossed){
             r.aimSince??=now;
-            r.aimPrevMs574=ms;
+            r.aimPrevMs574=ready578?ms:0;
             if(now-r.aimSince<4200){
               const noteTxt=item?aimText475(item):
                 r.pulse||r.items?'等投币口对准':'等投币口居中';
