@@ -3,35 +3,26 @@
 (function(G){'use strict';
 let X=null;const SK=['hp','atk','def','spa','spd','spe'];
 const B={};
-// 0.4.1.6：游戏「活动队伍」（糖果工厂、宝可方块首领）的真实编队规则，照游戏源码 beingOf(ko)/keepAll(yo)/teamApart(Vn)：
-//  ① 超级进化形态共用一个位置（队里最多 1 只超级进化）；② FORMS.single 的一组形态（代欧奇希斯/洛托姆/骑拉帝纳/谢米/阿尔宙斯/酋雷姆三种/
-//  风雷云神化身/美洛耶塔/盖诺赛克特/胡帕）算同一只，一队只能 1 只（异色和普通也算同一只）；③ 其余按「普通/异色 + 图鉴号」，普通和异色同一只可以同队；
-//  ④ TEAM_APART：莱希拉姆(643)不能和焰白酋雷姆(64602)同队，捷克罗姆(644)不能和暗黑酋雷姆(64601)同队。
-const EV_SB=new Set([386,479,487,492,493,641,642,645,646,648,649,720]);
-const EV_MEGA=new Set([70031,70061,70062,70091,70151,70181,70651,70801,70941,71151,71271,71301,71421,71501,71502,71811,72081,72121,72141,72291,72481,72541,72571,72601,72821,73021,73031,73061,73081,73101,73191,73231,73341,73541,73591,73621,73731,73761,73801,73811,73821,73831,73841,74281,74451,74481,74601,74751,75311,77191]);
-const evSingle=id=>{const b=id>=1000?(id/100)|0:id;return EV_SB.has(b)?b:0};
-const evKey=m=>EV_MEGA.has(m.i)?'mega':(evSingle(m.i)?'single:'+evSingle(m.i):(m.s?'shiny:':'mon:')+m.i);
-const evKeyNum575=m=>{const id=m.i;if(EV_MEGA.has(id))return -1;const b=id>=1000?(id/100)|0:id;if(EV_SB.has(b))return -10-b;return (id<<1)|(m.s?1:0)};
-const EV_KBUF575=new Int32Array(12);
-const evLegal=team=>{
-  const n=team.length;
-  const ks=n<=12?EV_KBUF575:new Int32Array(n);
+const K581=G.PCPCombatCore569||null;
+// VX581: 共享活动编队规则/哈希/PRNG/口味曲线由 combat-core569.js 单源提供（独立加载时保留轻量兜底）
+const EV_SB=K581?.EV_SB||new Set([386,479,487,492,493,641,642,645,646,648,649,720]);
+const EV_MEGA=K581?.EV_MEGA||new Set([70031,70061,70062,70091,70151,70181,70651,70801,70941,71151,71271,71301,71421,71501,71502,71811,72081,72121,72141,72291,72481,72541,72571,72601,72821,73021,73031,73061,73081,73101,73191,73231,73341,73541,73591,73621,73731,73761,73801,73811,73821,73831,73841,74281,74451,74481,74601,74751,75311,77191]);
+const evSingle=K581?.evSingle||(id=>{const b=id>=1000?(id/100)|0:id;return EV_SB.has(b)?b:0});
+const evKey=K581?.evKey||(m=>EV_MEGA.has(m.i)?'mega':(evSingle(m.i)?'single:'+evSingle(m.i):(m.s?'shiny:':'mon:')+m.i));
+const evKeyNum575=K581?.evKeyNum||(m=>{const id=m.i;if(EV_MEGA.has(id))return -1;const b=id>=1000?(id/100)|0:id;if(EV_SB.has(b))return -10-b;return (id<<1)|(m.s?1:0)});
+const evLegal=K581?.evLegal||(team=>{
+  const n=team.length,ks=new Int32Array(n);
   for(let i=0;i<n;i++){
     const m=team[i],k=evKeyNum575(m);
     for(let j=0;j<i;j++)if(ks[j]===k)return false;
     ks[i]=k;
     const id=m.i;
-    if(k===-1){
-      const base=((id-70000)/10)|0;
-      for(let j=0;j<n;j++)if(team[j].i===base)return false;
-    }else if(id===643){
-      for(let j=0;j<n;j++)if(team[j].i===64602)return false;
-    }else if(id===644){
-      for(let j=0;j<n;j++)if(team[j].i===64601)return false;
-    }
+    if(k===-1){const base=((id-70000)/10)|0;for(let j=0;j<n;j++)if(team[j].i===base)return false}
+    else if(id===643){for(let j=0;j<n;j++)if(team[j].i===64602)return false}
+    else if(id===644){for(let j=0;j<n;j++)if(team[j].i===64601)return false}
   }
   return true;
-};
+});
 B.legal=team=>{
   const n=team.length;
   if(n>10)return false;
@@ -47,7 +38,7 @@ B.legal=team=>{
 B.available453=m=>!m.link89&&(!m.w||m.w==='box'||m.w==='team'||m.w==='candy')&&!String(m.u).startsWith('f:');
 B.pool=mons=>(mons||[]).filter(B.available453);
 // 游戏 loot()：每打空一档给当天口味的宝可方块 g 个，彩虹宝可方块 rb 个；全口味日分到 5 种颜色
-B.ITEM={atk:'红色宝可方块',def:'黄色宝可方块',spa:'蓝色宝可方块',spd:'绿色宝可方块',spe:'粉红色宝可方块',all:'所有颜色宝可方块',rb:'彩虹宝可方块'};
+B.ITEM=K581?.TASTE_ITEM||{atk:'红色宝可方块',def:'黄色宝可方块',spa:'蓝色宝可方块',spd:'绿色宝可方块',spe:'粉红色宝可方块',all:'所有颜色宝可方块',rb:'彩虹宝可方块'};
 const stages=new Map();
 B.set=d=>{
   stages.clear();X=d;X._tk={};d.tk.forEach((k,i)=>X._tk[k]=i);X._mv={};X._bmv={};
@@ -65,8 +56,8 @@ B.set=d=>{
   }
 };
 B.ready=()=>!!X;
-const fnv=s=>{let h=2166136261;for(const c of String(s))h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0};
-const rng=seed=>{let r=seed%2147483647||1;return()=>(r=r*16807%2147483647)/2147483647};
+const fnv=K581?.fnv1a||(s=>{let h=2166136261;for(const c of String(s))h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0});
+const rng=K581?.pmRng||(seed=>{let r=seed%2147483647||1;return()=>(r=r*16807%2147483647)/2147483647});
 const steps=t=>t===X.multi?X.msteps:X.steps;
 B.steps=steps;
 function bossAt(id,step,taste){
@@ -80,9 +71,8 @@ function compileStage(id,step,taste){const pe=steps(taste)[step],bs=X.bosses[id]
 const eff=(t,types)=>types.reduce((a,p)=>a*((X.tc[t]&&X.tc[t][p])??1),1);
 const dmgF=(l,p,a,d)=>Math.floor(Math.floor(Math.floor(2*l/5+2)*p*a/Math.max(1,d))/50)+2;
 // 0.4.23 方块线：照游戏 TASTES.mult/eff 连续曲线算（口味糖层数可以是小数，比如 9.0377、20.0377），不再向下取整查表
-const TCV={MAX:25,CAP:.2,LIN:.4};
-const tcurve=n=>{const o=Math.min(Math.max(+n||0,0),TCV.MAX)/TCV.MAX;return TCV.CAP*((1-TCV.LIN)*(1-(1-o)**2)+TCV.LIN*o)};
-const tmult=(ta,k)=>{if(!ta||k==='hp')return 1;return 1+tcurve((ta.up||{})[k]||0)-(k===ta.h?X.dis:0)};
+const tcurve=K581?.tasteCurve||(n=>{const o=Math.min(Math.max(+n||0,0),25)/25;return 0.2*((1-0.4)*(1-(1-o)**2)+0.4*o)});
+const tmult=(ta,k)=>K581?K581.tasteMult(ta,k,X.dis):(!ta||k==='hp'?1:1+tcurve((ta.up||{})[k]||0)-(k===ta.h?X.dis:0));
 B.tasteMult=tmult;
 // 一只宝可梦在这个玩法里的能力：游戏 statsOf / maxHp（不在冒险区域里时，血量乘 HP_BOOST）
 // 0.2.9.5：带「禁用技能」时按游戏 Game.bestMoveAgainst（源码 gs）逐行照搬来挑技能；没禁用就用预先算好的表（两者结果一样）

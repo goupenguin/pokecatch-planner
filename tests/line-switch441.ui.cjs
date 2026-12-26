@@ -44,7 +44,7 @@ async function run(browser,width,height){
       }
       window.__feedCount.calls=0;
     });
-    await page.locator('[data-training=feed]').click();
+    await page.locator('[data-training=resources]').click();
     await card.locator('.candy-tiers').waitFor();
     return owner;
   };
@@ -78,10 +78,13 @@ async function run(browser,width,height){
   await check(owner,10,true);
   const next=await sample(11);assert.notEqual(next,owner);await check(next,0);
   assert.equal(await sample(10),owner);await check(owner,10);
+  await page.locator('[data-training=advanced]').click();
   await page.locator('[data-training=plan]').click();
   await page.waitForFunction(()=>window.__feedCount.calls>0);
   await page.locator('[data-training=plan][aria-pressed=true]').waitFor();
   assert.equal(await select.count(),0);
+  assert.equal(await card.count(),0,'VX581: plan view omits duplicate candy-plan card (unified in resources)');
+  await page.locator('[data-training=resources]').click();
   assert.equal(await card.getAttribute('data-line'),'yellow');
   assert.deepEqual(errors,[]);
   console.log('PASS',engine,width,height,'yellow only, tiers, party, legacy preference, reserve, owner isolation, layout');

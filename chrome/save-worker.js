@@ -1,6 +1,6 @@
 /* Parses the save and computes live predictions away from the game page. */
 'use strict';
-if(typeof importScripts==='function')importScripts((self.__PCP_BASE||'')+'core.js',(self.__PCP_BASE||'')+'calc.js');
+if(typeof importScripts==='function')importScripts((self.__PCP_BASE||'')+'combat-core569.js',(self.__PCP_BASE||'')+'core.js',(self.__PCP_BASE||'')+'calc.js');
 function pcpCreateSaveProcessor(self){
 const PCP=self.PCP;
 // Resolve intrinsics once for the worker's hot loops.

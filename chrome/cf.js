@@ -7,19 +7,15 @@
 const F={};let X=null,MD=null,SP=null,EV=null;const SK=['hp','atk','def','spa','spd','spe'];
 const R={CURVE:[[1,80],[56,100]],RANK_FROM:60,RANK_EVERY:5,RANK_MAX:5,RANK_STAT:1.15,OVER_AFTER:.04,STEP:5,CAMP:5,SIZE:6,TEAM:6,GAP:1.06,CRIT:1/24,CRITX:1.5,FOE_DMG:.9,HPMAX:2.5,HPSC:1.5,HPB:1.1};
 F.RULES=R;
-// 0.4.1.6：游戏「活动队伍」（糖果工厂、宝可方块首领）的真实编队规则，照游戏源码 beingOf(ko)/keepAll(yo)/teamApart(Vn)：
-//  ① 超级进化形态共用一个位置（队里最多 1 只超级进化）；② FORMS.single 的一组形态（代欧奇希斯/洛托姆/骑拉帝纳/谢米/阿尔宙斯/酋雷姆三种/
-//  风雷云神化身/美洛耶塔/盖诺赛克特/胡帕）算同一只，一队只能 1 只（异色和普通也算同一只）；③ 其余按「普通/异色 + 图鉴号」，普通和异色同一只可以同队；
-//  ④ TEAM_APART：莱希拉姆(643)不能和焰白酋雷姆(64602)同队，捷克罗姆(644)不能和暗黑酋雷姆(64601)同队。
-const EV_SB=new Set([386,479,487,492,493,641,642,645,646,648,649,720]);
-const EV_MEGA=new Set([70031,70061,70062,70091,70151,70181,70651,70801,70941,71151,71271,71301,71421,71501,71502,71811,72081,72121,72141,72291,72481,72541,72571,72601,72821,73021,73031,73061,73081,73101,73191,73231,73341,73541,73591,73621,73731,73761,73801,73811,73821,73831,73841,74281,74451,74481,74601,74751,75311,77191]);
-const evSingle=id=>{const b=id>=1000?Math.floor(id/100):id;return EV_SB.has(b)?b:0};
-const evKey=m=>EV_MEGA.has(m.i)?'mega':(evSingle(m.i)?'single:'+evSingle(m.i):(m.s?'shiny:':'mon:')+m.i);
-const evKeyNum575=m=>{const id=m.i;if(EV_MEGA.has(id))return -1;const b=id>=1000?(id/100)|0:id;if(EV_SB.has(b))return -10-b;return (id<<1)|(m.s?1:0)};
-const EV_KBUF575=new Int32Array(12);
-const evLegal=team=>{
-  const n=team.length;
-  const ks=n<=12?EV_KBUF575:new Int32Array(n);
+const K581=G.PCPCombatCore569||null;
+// VX581: 共享活动编队规则/哈希/PRNG/口味曲线/克制表均复用 combat-core569.js
+const EV_SB=K581?.EV_SB||new Set([386,479,487,492,493,641,642,645,646,648,649,720]);
+const EV_MEGA=K581?.EV_MEGA||new Set([70031,70061,70062,70091,70151,70181,70651,70801,70941,71151,71271,71301,71421,71501,71502,71811,72081,72121,72141,72291,72481,72541,72571,72601,72821,73021,73031,73061,73081,73101,73191,73231,73341,73541,73591,73621,73731,73761,73801,73811,73821,73831,73841,74281,74451,74481,74601,74751,75311,77191]);
+const evSingle=K581?.evSingle||(id=>{const b=id>=1000?(id/100)|0:id;return EV_SB.has(b)?b:0});
+const evKey=K581?.evKey||(m=>EV_MEGA.has(m.i)?'mega':(evSingle(m.i)?'single:'+evSingle(m.i):(m.s?'shiny:':'mon:')+m.i));
+const evKeyNum575=K581?.evKeyNum||(m=>{const id=m.i;if(EV_MEGA.has(id))return -1;const b=id>=1000?(id/100)|0:id;if(EV_SB.has(b))return -10-b;return (id<<1)|(m.s?1:0)});
+const evLegal=K581?.evLegal||(team=>{
+  const n=team.length,ks=new Int32Array(n);
   for(let i=0;i<n;i++){
     const m=team[i],k=evKeyNum575(m);
     for(let j=0;j<i;j++)if(ks[j]===k)return false;
@@ -30,7 +26,7 @@ const evLegal=team=>{
     else if(id===644){for(let j=0;j<n;j++)if(team[j].i===64601)return false}
   }
   return true;
-};
+});
 F.legal=team=>{
   const n=team.length;
   if(n>R.TEAM)return false;
@@ -62,11 +58,11 @@ F.LIGHT314=12;
 F.DEEP314=32;
 // Do not extrapolate a previous type's calibration to today's run.
 F.CAL=1;
-F.today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+let _cfFmt581=null;
+F.today=()=>G.PCP?.ugDate?G.PCP.ugDate():(_cfFmt581||(_cfFmt581=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'}))).format(new Date());
 const best176=new Map(),movesCache575=new Map();
 let tcMat575=null,spT1_575=null,spT2_575=null,typeIdx575=null;
-const gapPow575=new Float64Array(201);
-for(let d=-100;d<=100;d++)gapPow575[100+d]=Math.pow(R.GAP,d);
+const gapPow575=K581?.LEVEL_GAP||Float64Array.from({length:201},(_,i)=>Math.pow(R.GAP,i-100));
 F.set=(bloc,moves,species,evo)=>{
   best176.clear();movesCache575.clear();X=bloc;MD=moves;SP=species&&species.sp||species||{};EV=evo||{from:{}};POOL={};CACHE=new WeakMap();FOES.clear();enemyCache.clear();
   typeIdx575=Object.create(null);
@@ -88,10 +84,10 @@ F.set=(bloc,moves,species,evo)=>{
   }
 };
 F.ready=()=>!!(X&&MD);
-const fnv=s=>{let h=2166136261;for(const c of String(s))h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0};
-const rng=seed=>{let r=seed%2147483647||1;return()=>(r=r*16807%2147483647)/2147483647};
+const fnv=K581?.fnv1a||(s=>{let h=2166136261;for(const c of String(s))h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0});
+const rng=K581?.pmRng||(seed=>{let r=seed%2147483647||1;return()=>(r=r*16807%2147483647)/2147483647});
 F.TYPES=['normal','fire','water','grass','electric','ice','fighting','poison','ground','flying','psychic','bug','rock','ghost','dragon','dark','steel','fairy'];
-F.ZH={normal:'一般',fire:'火',water:'水',grass:'草',electric:'电',ice:'冰',fighting:'格斗',poison:'毒',ground:'地面',flying:'飞行',psychic:'超能力',bug:'虫',rock:'岩石',ghost:'幽灵',dragon:'龙',dark:'恶',steel:'钢',fairy:'妖精'};
+F.ZH=K581?.TYPE_ZH||{normal:'一般',fire:'火',water:'水',grass:'草',electric:'电',ice:'冰',fighting:'格斗',poison:'毒',ground:'地面',flying:'飞行',psychic:'超能力',bug:'虫',rock:'岩石',ghost:'幽灵',dragon:'龙',dark:'恶',steel:'钢',fairy:'妖精'};
 const lvAt=f=>{const c=R.CURVE;for(let i=1;i<c.length;i++){const [a,b]=c[i-1],[d,e]=c[i];if(f<=d)return b+(e-b)*(f-a)/(d-a)}return 100};
 F.levelOf=f=>Math.min(100,Math.floor(lvAt(f)));
 F.rankOf=f=>f<R.RANK_FROM?0:Math.min(R.RANK_MAX,1+Math.floor((f-R.RANK_FROM)/R.RANK_EVERY));
@@ -113,7 +109,7 @@ function floorFoes(day,floor,type,maxDex){const k=day+'|'+floor+'|'+type+'|'+(ma
 F.foes=(day,floor,type,maxDex)=>floorFoes(day,floor,type,maxDex).slice();
 const eff=(t,types)=>types.reduce((a,p)=>a*((X.tc[t]&&X.tc[t][p])??1),1);
 // Match TASTES.eff including operation order before the game floors each stat.
-const tmult=(ta,k)=>{if(!ta||k==='hp')return 1;const u=Math.min(Math.max(+(ta.up?.[k])||0,0),25)/25;return 1+.2*((1-.4)*(1-(1-u)**2)+.4*u)-(k===ta.h?X.dis:0)};
+const tmult=(ta,k)=>K581?K581.tasteMult(ta,k,X.dis):(!ta||k==='hp'?1:1+.2*((1-.4)*(1-(1-Math.min(Math.max(+(ta.up?.[k])||0,0),25)/25)**2)+.4*(Math.min(Math.max(+(ta.up?.[k])||0,0),25)/25))-(k===ta.h?X.dis:0));
 F.tasteMult=tmult;
 function stats(id,lv,mult,taste){const b=X.sp[id][0],o={};SK.forEach((k,i)=>{o[k]=k==='hp'?Math.floor((Math.floor(2*b[0]*lv/100)+lv+10)*mult):Math.floor((Math.floor(2*b[i]*lv/100)+5)*mult*tmult(taste,k))});
   o.max=Math.floor(o.hp*Math.min(R.HPMAX,1+R.HPSC*lv/100)*R.HPB);return o}

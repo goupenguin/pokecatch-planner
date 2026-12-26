@@ -19,7 +19,7 @@ function userScript(files){
   // Bundle only local panel code and data. Private relay enrollment stays extension-only.
   const pack={};
   for(const f of list){
-    if(!/\.(png|html|css|json|js|woff2)$/.test(f)||['bg.js','drive-auto.js','vault.js','drive.js','backup.html','sync.js','manifest.json'].includes(f))continue;
+    if(!/\.(png|html|css|json|js|woff2)$/.test(f)||['bg.js','drive-auto.js','vault.js','drive.js','backup.html','sync.js','manifest.json','away309.html','away309.js','away310.html','away310.js','recovery.js'].includes(f))continue;
     if(content.includes(f)&&!panel.includes('"'+f+'"')&&!['save-worker.js','farm-worker.js'].includes(f))continue;
     pack[f]=f.endsWith('.png')?fs.readFileSync(path.join(root,'chrome',f)).toString('base64'):files.get(f);
   }

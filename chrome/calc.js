@@ -264,7 +264,7 @@ C.reserveRanks=(mon,gems,data=D)=>{
 };
 // Price only upgrades measured on the same dispatch. Two changes to the same
 // team are not additive. No writes to inventory, simulated members or results.
-const ugGemType106={normal:'一般',fire:'火',water:'水',grass:'草',electric:'电',ice:'冰',fighting:'格斗',poison:'毒',ground:'地面',flying:'飞行',psychic:'超能力',bug:'虫',rock:'岩石',ghost:'幽灵',dragon:'龙',dark:'恶',steel:'钢',fairy:'妖精'};
+const ugGemType106=G.PCPCombatCore569?.TYPE_ZH||{normal:'一般',fire:'火',water:'水',grass:'草',electric:'电',ice:'冰',fighting:'格斗',poison:'毒',ground:'地面',flying:'飞行',psychic:'超能力',bug:'虫',rock:'岩石',ghost:'幽灵',dragon:'龙',dark:'恶',steel:'钢',fairy:'妖精'};
 const gemName106=k=>{const [t,r]=k.split(':');return (ugGemType106[t]||t)+'系'+['普通','少见','稀有','传说','至尊'][r]+'宝石'};
 C.ugBudget106=(snap,investments,goal,reserve=0,data=D)=>{
   const stock=Object.fromEntries(candyNames.map(k=>[k,candyCount(snap?.items?.[k==='rare'?'rare-candy':'exp-candy-'+k])]));
@@ -1429,7 +1429,7 @@ function ugOptions(id,lv,ban,ty,target,night=false){
 }
 // For switching we need only the score. Avoid building all the attack
 // objects, status lists and per-status caches for the two idle teammates.
-const ugGaps=Float64Array.from({length:201},(_,i)=>Math.pow(1.06,i-100));
+const ugGaps=G.PCPCombatCore569?.LEVEL_GAP||Float64Array.from({length:201},(_,i)=>Math.pow(1.06,i-100));
 function ugOpening(att,def,opts,gap){
   const a=att.st,d=def.st,lv=2*att.lv/5+2;
   let best=null,bv=0,base=0;
@@ -2595,11 +2595,11 @@ C.teamLegal=(team,rule={})=>{const acc=[];for(const x of team){const m=x.m||x;if
 C.BOSSRULE={legend:{maxMega:1},elite:{maxLeg:1,maxMega:1,elite:1},mega:{maxLeg:1,maxMega:1,elite:1},plain:{maxMega:1},league:{maxLeg:1,maxMega:1,elite:1},ug:{maxMega:1}};
 C.BOSSRULE.daily={maxLeg:1,maxMega:1};
 // ---- 口味糖：第 H 个公式（游戏 TASTES.mult：CAP .2，LIN .4，MAX 25，嫌弃 −20%）----
-C.tasteGain=n=>{const o=Math.min(Math.max(+n||0,0),25)/25;return 0.2*((1-0.4)*(1-(1-o)**2)+0.4*o)};
+C.tasteGain=G.PCPCombatCore569?.tasteCurve||(n=>{const o=Math.min(Math.max(+n||0,0),25)/25;return 0.2*((1-0.4)*(1-(1-o)**2)+0.4*o)});
 // 口味糖「再喂几颗」：照游戏 TASTES.feed 一颗一颗模拟（喂别的口味会把这一项往下拉，点数可以是小数；糖只能整颗喂），
 // 从他现在的口味状态开始，喂到推荐口味到 25 点或不再涨为止，返回整颗数
 const TG={MAX:25,CAP:.2,LIN:.4,RAISED:2};
-const tEff=E=>{const o=Math.min(Math.max(+E||0,0),TG.MAX)/TG.MAX;return TG.CAP*((1-.4)*(1-(1-o)**2)+.4*o)};
+const tEff=C.tasteGain;
 const tInv=E=>{let o=0,q=TG.MAX;for(let k=0;k<50;k++){const K=(o+q)/2;tEff(K)<E?o=K:q=K}return (o+q)/2};
 const tUps=E=>['atk','def','spa','spd','spe'].filter(o=>E?.up?.[o]>0).sort((o,q)=>E.up[q]-E.up[o]);
 function tFeed(E,o){const r=['atk','def','spa','spd','spe'];if(!E?.h)return {no:'none'};if(!r.includes(o))return {no:'bad'};if(o===E.h)return {no:'hate'};
@@ -2957,16 +2957,9 @@ function rawEff(t,tys){
 }
 function clampEff(t,tys){const e=rawEff(t,tys);return e>4?4:e<0?0:e}
 function wxMult(w,night,t,raidTypes){let m=1;const d=w&&typeof w==='object'?w:(w&&ENG_WX[w]);if(d&&d[t])m*=d[t];if(raidTypes&&w&&raidTypes.includes(t))m*=1.2;if(night&&(t==='ghost'||t==='dark'))m*=1.1;return m}
-function tasteMultOf(m,stat,o){
-  const ta=m&&m.taste;let tm=1;
-  if(ta){const up=(ta.up&&ta.up[stat])||0;if(up>0)tm+=C.tasteGain(up);if(ta.h===stat)tm-=0.2}
-  const ot=o&&o.taste;
-  if(ot&&ot!==1){const rec=D.taste&&D.taste.by&&D.taste.by[m.i]&&D.taste.by[m.i].up;
-    if(rec){if(stat===rec)tm*=ot}else if(stat==='atk'||stat==='spa')tm*=ot}
-  return tm}
-function engStatsOf(id,lv,Yn,m,o){const b=D.bloc.sp[id][0];
-  const st=(idx,k)=>Math.floor((Math.floor(2*b[idx]*lv/100)+5)*Yn*(m?tasteMultOf(m,k,o):1));
-  return {hp:Math.floor((Math.floor(2*b[0]*lv/100)+lv+10)*Yn),atk:st(1,'atk'),def:st(2,'def'),spa:st(3,'spa'),spd:st(4,'spd'),spe:st(5,'spe')}}
+// VX581: tasteMultOf / engStatsOf 直接复用 ugTasteMultOf / ugEngStatsOf（o.cm 仅在地下路线传入，无副作用）
+const tasteMultOf=ugTasteMultOf;
+const engStatsOf=ugEngStatsOf;
 function engLearnOf(id,lv,ban){
   let all=engLearnCache.get(id);
   if(!all){const row=D.moves.learn[id]||[];const mvs=D.moves.mv;all=[];for(let j=0;j<row.length;j+=2)all.push([row[j],mvs[row[j+1]]]);engLearnCache.set(id,all)}
@@ -4627,10 +4620,8 @@ const storyEvABuf=new Float64Array(64),storyEvFBuf=new Float64Array(64);
 const storyPermCur=new Int8Array(8),storyPermUsed=new Uint8Array(8);
 const story2QId=new Int8Array(4),story2QSide=new Uint8Array(4),story2QSpe=new Float64Array(4);
 function storyEffRaw(t,defTypes){
-  const tc=D.bloc&&D.bloc.tc;if(!tc||!defTypes||!defTypes.length)return 1;
-  const row=tc[t];if(!row)return 1;
-  let e=1;for(let j=0;j<defTypes.length;j++){const v=row[defTypes[j]];if(v!=null)e*=v}
-  return e>4?4:e<0?0:e;
+  if(!D.bloc?.tc||!defTypes?.length)return 1;
+  return clampEff(t,defTypes);
 }
 C.storyUnit=(m,sh,opt)=>{
   const sp=D.bloc&&D.bloc.sp&&D.bloc.sp[m.i];if(!sp||!sp[0])return null;

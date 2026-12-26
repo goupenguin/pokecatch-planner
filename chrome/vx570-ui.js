@@ -319,7 +319,8 @@ function settingsQuickHub(snap, ctx = {}){
         ? `后台预热中 · 正在算 ${idleMap[idle.kind] || idle.kind || '任务'}（${idle.done || 0}/${idle.total}）`
         : `已预热 ${idle.done || 0}/${idle.total} 项（地下/方块/糖厂/团战/首领/对战塔）· ${idleAgeMin === 0 ? '刚刚' : idleAgeMin + ' 分钟前'}`)
     : '已开启 · 无操作满 5 分钟后自动后台单线程预热（低电量/前台自动礼让）';
-  const verLabel = esc(ctx.version || G.PCP_VERSION || '5.2.0');
+  const verLabel = esc(ctx.version || G.PCP_VERSION || '5.5.0');
+  const backupBtn = ctx.isUserscript ? '' : '<button type="button" class="chip" id="pcp-backups">存档备份</button>';
 
   return `<section class="card settings570" data-settings570="1">
     <div class="ck570-head"><strong>⚡ 常用设置直达</strong><span class="ck570-stat">v${verLabel}</span></div>
@@ -328,7 +329,7 @@ function settingsQuickHub(snap, ctx = {}){
       <div class="s570-tile" data-s579-boost-tile><span>🚀 游戏流畅加速（提帧降载）</span><div class="s570-row"><button type="button" class="chip ${boostOn ? 'on' : ''}" data-s570-boost="1">已开启</button><button type="button" class="chip ${!boostOn ? 'on' : ''}" data-s570-boost="0">关闭</button></div><small>${esc(boostNote)}</small></div>
       <div class="s570-tile" data-s575-idle><span>🌙 闲时自动预热（5 分钟无操作）</span><small>${esc(idleTxt)}</small></div>
       <div class="s570-tile"><span>☁️ 本机 vs 云端只读对照</span><small data-s570-syncdiff>${syncDiff}</small></div>
-      <div class="s570-tile"><span>🧰 偏好备份（不含存档隐私）</span><div class="s570-row"><button type="button" class="chip" data-s570-export>导出配置</button><button type="button" class="chip" data-s570-import>导入配置</button></div><small data-s570-prefmsg></small></div>
+      <div class="s570-tile"><span>🧰 偏好与存档备份（不含隐私）</span><div class="s570-row"><button type="button" class="chip" data-s570-export>导出配置</button><button type="button" class="chip" data-s570-import>导入配置</button>${backupBtn}</div><small data-s570-prefmsg></small></div>
       <div class="s570-tile"><span>🩺 真机健康诊断</span><div class="s570-row"><button type="button" class="chip" data-s570-sample>${sampleLabel}</button><button type="button" class="chip" data-s570-diag>复制脱敏诊断码</button></div><small data-s570-diagmsg></small></div>
     </div>
   </section>`;

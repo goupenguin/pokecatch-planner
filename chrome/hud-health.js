@@ -5,11 +5,17 @@
   if(!bar||!window.__pcpHealthInput220||bar.querySelector('[data-pcp=health220]'))return;
   const root=document.documentElement,id=root.dataset.pcpInst,minute=60000;
   const style=document.createElement('style');
-  style.textContent='[data-pcp=minbar].mini [data-pcp=health220]{display:none!important}[data-pcp=minbar]:not(.mini) [data-pcp=health220]{order:-7;flex:1 0 100%;width:100%;min-height:30px;padding:4px 7px;background:#122934;border:1px solid #356172;border-radius:8px;color:#a2e7db;font:600 12px/1.5 system-ui;text-align:left;white-space:normal;overflow-wrap:anywhere;cursor:pointer}[data-pcp=minbar][data-hideperf] [data-pcp=perfline]{display:none!important}';
+  style.textContent='[data-pcp=minbar].mini [data-pcp=health220],[data-pcp=minbar].mini [data-pcp=perfline]{display:none!important}[data-pcp=minbar]:not(.mini) [data-pcp=health220]{order:-7;flex:1 0 100%;width:100%;min-height:30px;padding:4px 7px;background:#122934;border:1px solid #356172;border-radius:8px;color:#a2e7db;font:600 12px/1.5 system-ui;text-align:left;white-space:normal;overflow-wrap:anywhere;cursor:pointer}[data-pcp=minbar][data-hideperf] [data-pcp=perfline]{display:none!important}';
   root.append(style);
   const button=document.createElement('button');
   button.type='button';button.dataset.pcp='health220';button.setAttribute('aria-live','polite');
   bar.append(button);
+  // VX581: Merged hud-perf.js [data-pcp=perfline] telemetry directly into hud-health.js (single style, single teardown, shared longtask hub).
+  const perfRow=document.createElement('div');
+  perfRow.setAttribute('data-pcp','perfline');
+  perfRow.title='\u6b65\u2248\u4e3a\u6218\u6597\u6587\u5b57\u53d8\u5316\u95f4\u9694\uff0c\u5e76\u975e\u7cbe\u786e\u56de\u5408\uff1b\u573a\u6b21\u662f\u5b58\u6863\u8ba1\u6570\uff0c\u53ef\u80fd\u5ef6\u8fdf\u3002\u63d2\u4ef6\u6570\u503c\u662f\u6700\u8fd1\u60ac\u6d6e\u6761\u5237\u65b0/\u5b9a\u65f6\u4efb\u52a1\u6beb\u79d2\uff0c\u4e0d\u5305\u542b\u5168\u90e8\u8ba1\u7b97\u3002';
+  Object.assign(perfRow.style,{flex:'1 0 100%',width:'100%',font:'600 10px/1.35 sans-serif',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis',color:'#d4e4f8',pointerEvents:'none'});
+  bar.append(perfRow);
   const labels=['电量','运行时长','健康状态','效率','限时提醒','性能行'];
   let hidden=[];
   try{const saved=JSON.parse(localStorage.getItem('pcpHud220'));if(Array.isArray(saved))hidden=saved.filter(k=>labels.includes(k))}catch{}
@@ -82,11 +88,7 @@
   const duration=ms=>[Math.floor(ms/3600000),Math.floor(ms/minute)%60,Math.floor(ms/1000)%60].map(v=>String(v).padStart(2,'0')).join(':');
   function changed(){paint(Date.now(),true)}
   function paint(t=Date.now(),force=false){
-    if(id!==root.dataset.pcpInst||!bar.isConnected){unbind();panel?.remove();button.remove();style.remove();
-      document.removeEventListener('visibilitychange',changed);
-      for(const e of hudEvents)window.removeEventListener(e,changed);
-      if(window.__pcpHealth220===paint)delete window.__pcpHealth220;
-      return}
+    if(id!==root.dataset.pcpInst||!bar.isConnected){teardown581();return}
     if(document.hidden){interrupted=true;return}
     if(!force&&t>=last&&t-last<5000)return;
     const s=window.__pcpHealthInput220(t,!!panel);
@@ -172,8 +174,131 @@
     document.body.append(panel);changed();panel.showModal();
   };
   window.__pcpHealth220=paint;
-  document.addEventListener('visibilitychange',changed);
-  const hudEvents=['online','offline','pcp-pause','pageshow','pcp-probe441'];
+  const alive581=()=>id===root.dataset.pcpInst&&bar.isConnected;
+  let pLog=null,pObs=null,pLastLog=0,pStepMs=0,pHasSteps=false;
+  let pLastCount=null,pLastCountAt=0,pBpm=null,pLastStatsAt=-Infinity;
+  let pFps=null,pLastFpsAt=-Infinity,pLongMs=null,pLongAt=0,pPo=null,pUnsubLt=null,pRaf=0,pTimer=0,pHasLtObs=false;
+  const fpsSupported=typeof requestAnimationFrame==='function'&&typeof cancelAnimationFrame==='function';
+  const hasTimers=typeof setInterval==='function'&&typeof clearInterval==='function';
+  function pStop(){
+    if(pTimer&&hasTimers)clearInterval(pTimer);pTimer=0;
+    if(pObs)pObs.disconnect();pObs=null;pLog=null;
+    if(pUnsubLt){try{pUnsubLt()}catch(_){}pUnsubLt=null}
+    if(pPo){try{pPo.disconnect()}catch(_){}pPo=null}
+    pHasLtObs=false;
+    if(pRaf&&fpsSupported)cancelAnimationFrame(pRaf);pRaf=0;
+  }
+  function pStartObs(){
+    const onDur=dur=>{
+      if(!alive581()){pStop();return}
+      if(dur>=50){
+        pLongMs=Math.round(dur);pLongAt=Date.now();
+        if(dur>450&&window.__pcpPerfTrip)window.__pcpPerfTrip('long-task',dur);
+      }
+    };
+    const pcpHub=typeof globalThis!=='undefined'?globalThis.PCP:null;
+    if(typeof pcpHub?.onLongTask581==='function'){
+      pUnsubLt=pcpHub.onLongTask581(onDur);
+      pHasLtObs=typeof pcpHub.hasLongTaskObs581==='function'?pcpHub.hasLongTaskObs581():true;
+      return;
+    }
+    try{
+      if(typeof PerformanceObserver==='function'){
+        pPo=new PerformanceObserver(list=>{
+          if(!alive581()){pPo.disconnect();return}
+          for(const e of list.getEntries())onDur(e.duration);
+        });
+        pPo.observe({entryTypes:['longtask']});pHasLtObs=true;
+      }
+    }catch(_){pPo=null;pHasLtObs=false}
+  }
+  function pBindLog(){
+    if(typeof MutationObserver!=='function'||typeof document.getElementById!=='function')return;
+    const el=document.getElementById('battle-log');
+    if(el===pLog)return;
+    if(pObs)pObs.disconnect();pLog=el;pLastLog=0;pStepMs=0;pHasSteps=false;
+    if(!el)return;
+    pObs=new MutationObserver(()=>{
+      if(!alive581()){pObs.disconnect();return}
+      if(document.hidden)return;
+      const now=typeof performance!=='undefined'?performance.now():Date.now();
+      if(pLastLog){const d=now-pLastLog;if(d>=200&&d<=60000){pStepMs=pStepMs?pStepMs*.7+d*.3:d;pHasSteps=true}}
+      pLastLog=now;window.__pcpLastLog220=now;
+    });
+    pObs.observe(el,{childList:true});
+  }
+  function pSampleFps(now){
+    if(!fpsSupported||pRaf||now-pLastFpsAt<30000)return;
+    pLastFpsAt=now;let start=0,frames=0;
+    const frame=t=>{
+      if(!alive581()||document.hidden){pRaf=0;return}
+      if(!start)start=t;frames++;
+      if(t-start<500){pRaf=requestAnimationFrame(frame);return}
+      pFps=Math.round((frames-1)*1000/(t-start));pRaf=0;
+    };
+    pRaf=requestAnimationFrame(frame);
+  }
+  function pSampleBattles(now){
+    if(now-pLastStatsAt<20000)return;
+    pLastStatsAt=now;
+    if(window.__pcpIsOpen&&!window.__pcpIsOpen())return;
+    try{
+      const count=session?.count??window.__pcpCount220;
+      if(!Number.isFinite(count))return;
+      if(pLastCount!==null&&count>=pLastCount&&now>pLastCountAt)pBpm=(count-pLastCount)*60000/(now-pLastCountAt);
+      pLastCount=count;pLastCountAt=now;
+    }catch(_){}
+  }
+  function pUpdate(){
+    if(!alive581()){teardown581();return}
+    if(document.hidden||perfRow.offsetParent===null){
+      if(pObs){pObs.disconnect();pObs=null;pLog=null}
+      pFps=null;pLastLog=0;pLastCount=null;pLastCountAt=0;return;
+    }
+    pBindLog();const now=Date.now();pSampleFps(now);pSampleBattles(now);
+    const active=!!(pLog&&pLog.isConnected&&document.querySelector('#screen-adventure.active #arena'));
+    const pNow=typeof performance!=='undefined'?performance.now():now;
+    const elapsed=pLastLog?pNow-pLastLog:0;
+    const gap=active&&pHasSteps&&elapsed<60000?Math.max(pStepMs,elapsed):null;
+    const gapText=gap==null?'\u2014':(gap/1000).toFixed(1)+'\u79d2';
+    const battleText=pBpm==null?'\u2014':pBpm.toFixed(1);
+    const p=window.__pcpPerf;const plugin=p&&Number.isFinite(p.lastMs)?Math.round(p.lastMs):null;const hud=p&&Number.isFinite(p.hudMs)?Math.round(p.hudMs):null;
+    const task=pHasLtObs?(pLongMs!=null&&now-pLongAt<30000?pLongMs+'ms':'\u65e0'):'\u4e0d\u652f\u6301';
+    const text=`\u6b65\u2248${gapText} \u573a/\u5206${battleText} FPS${!fpsSupported?'N/A':pFps==null?'?':pFps} \u957f${task} \u5237/\u4efb\u52a1${hud==null?'?':hud}/${plugin==null?'?':plugin}ms`;
+    if(perfRow.textContent!==text)perfRow.textContent=text;
+    const color=gap!=null&&gap>12000?'#ff7777':gap!=null&&gap>8000?'#ffdc67':'#d4e4f8';
+    if(perfRow.style.color!==color)perfRow.style.color=color;
+  }
+  function pStart(){
+    if(!hasTimers||pTimer||!alive581()||document.hidden||bar.dataset.hideperf!==undefined||bar.dataset.compact==='1'||bar.classList?.contains('mini')||(bar.hasAttribute?bar.hasAttribute('data-disabled408'):bar.getAttribute?.('data-disabled408')!==null)||(root.hasAttribute?root.hasAttribute('data-pcp-lite'):root.getAttribute?.('data-pcp-lite')!==null)||window.__pcpAFK?.()||window.__pcpEconomy110?.()||window.__pcpPaused?.())return;
+    pStartObs();pTimer=setInterval(pUpdate,2000);pUpdate();
+  }
+  const pRecheck=()=>{
+    if(!alive581()){teardown581();return}
+    pStop();pLastLog=pLastCountAt=0;pLastCount=null;pFps=pBpm=pLongMs=null;pHasSteps=false;
+    pLastStatsAt=pLastFpsAt=-Infinity;
+    pStart();
+  };
+  const onVis581=()=>{changed();pRecheck()};
+  const onPause581=e=>{changed();if(e&&e.detail)pStop();else pStart()};
+  const onAfk581=e=>{perfRow.hidden=!!(e&&e.detail);if(e&&e.detail)pStop();else pStart()};
+  const hudEvents=['online','offline','pageshow','pcp-probe441'];
+  const perfEvents=['pcp-mode8','pcp-economy110','pcp-hud-view'];
+  function teardown581(){
+    unbind();pStop();panel?.remove();button.remove();perfRow.remove();style.remove();
+    document.removeEventListener('visibilitychange',onVis581);
+    window.removeEventListener('pcp-pause',onPause581);
+    window.removeEventListener('pcp-afk',onAfk581);
+    for(const e of hudEvents)window.removeEventListener(e,changed);
+    for(const e of perfEvents)window.removeEventListener(e,pRecheck);
+    if(window.__pcpHealth220===paint)delete window.__pcpHealth220;
+  }
+  document.addEventListener('visibilitychange',onVis581);
+  window.addEventListener('pcp-pause',onPause581);
+  window.addEventListener('pcp-afk',onAfk581);
   for(const e of hudEvents)window.addEventListener(e,changed);
+  for(const e of perfEvents)window.addEventListener(e,pRecheck);
+  perfRow.hidden=!!window.__pcpAFK?.();
   changed();
+  if(!window.__pcpPaused||!window.__pcpPaused())pStart();
 })();

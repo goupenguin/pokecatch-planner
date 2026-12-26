@@ -37,16 +37,23 @@
   }
 
   function startObserver() {
-    if (observerStarted || typeof G.PerformanceObserver !== 'function') return;
+    if (observerStarted) return;
     observerStarted = true;
+    const onDur = dur => {
+      if (dur >= 25) {
+        perfStats.longTasks++;
+        if (dur > perfStats.maxLongTaskMs) perfStats.maxLongTaskMs = Math.round(dur);
+      }
+    };
+    // VX581: Prefer the single shared longtask observer hosted by render-mode.js.
+    if (typeof G.PCP?.onLongTask581 === 'function') {
+      G.PCP.onLongTask581(onDur);
+      return;
+    }
+    if (typeof G.PerformanceObserver !== 'function') return;
     try {
       const obs = new G.PerformanceObserver(list => {
-        for (const e of list.getEntries()) {
-          if (e.duration >= 25) {
-            perfStats.longTasks++;
-            if (e.duration > perfStats.maxLongTaskMs) perfStats.maxLongTaskMs = Math.round(e.duration);
-          }
-        }
+        for (const e of list.getEntries()) onDur(e.duration);
       });
       obs.observe({ entryTypes: ['longtask'] });
     } catch (_) {}
@@ -106,10 +113,11 @@
     perfStats.maxWorkerMs = 0;
   }
 
-  startObserver();
+  // VX581: Lazy longtask subscription — avoids spawning an idle PerformanceObserver on every page load.
+  // Subscribes on demand when exportBundle() runs or if render-mode.js registers the shared hub.
 
   const api = Object.freeze({
-    VERSION: '5.2.0-diag569',
+    VERSION: '5.5.0-diag581',
     record,
     sanitize: sanitizeValue,
     exportBundle,
@@ -147,7 +155,7 @@
   }
 
   function createSampler(durationMs = 300000){
-    let active = false, startAt = 0, endAt = 0, timer = 0, raf = 0, po = null;
+    let active = false, startAt = 0, endAt = 0, timer = 0, raf = 0, po = null, unsubLt = null;
     let longTasks = 0, longMaxMs = 0, longSumMs = 0;
     let frames = 0, slowFrames = 0, lastFrame = 0;
     let batStart = null, batEnd = null, charging = null;
@@ -197,20 +205,24 @@
       memStart = readHeapMB(); memEnd = memStart;
       readBattery().then(b => { if(b && active){ batStart = b.pct; batEnd = b.pct; charging = b.charging; notify(); } });
       try{
-        if(typeof PerformanceObserver === 'function'){
+        const onDur = dur => {
+          if(!active) return;
+          if(dur >= 50){
+            longTasks++;
+            longSumMs += dur;
+            if(dur > longMaxMs) longMaxMs = dur;
+          }
+        };
+        if(typeof G.PCP?.onLongTask581 === 'function'){
+          unsubLt = G.PCP.onLongTask581(onDur);
+        }else if(typeof PerformanceObserver === 'function'){
           po = new PerformanceObserver(list => {
             if(!active) return;
-            for(const e of list.getEntries()){
-              if(e.duration >= 50){
-                longTasks++;
-                longSumMs += e.duration;
-                if(e.duration > longMaxMs) longMaxMs = e.duration;
-              }
-            }
+            for(const e of list.getEntries()) onDur(e.duration);
           });
           po.observe({ entryTypes: ['longtask'] });
         }
-      }catch(_){ po = null; }
+      }catch(_){ po = null; unsubLt = null; }
       if(typeof requestAnimationFrame === 'function') raf = requestAnimationFrame(frameTick);
       timer = setTimeout(() => stop(), durationMs);
       notify();
@@ -223,6 +235,7 @@
       endAt = Date.now();
       if(timer){ clearTimeout(timer); timer = 0; }
       if(raf && typeof cancelAnimationFrame === 'function'){ cancelAnimationFrame(raf); raf = 0; }
+      if(unsubLt){ try{ unsubLt(); }catch(_){} unsubLt = null; }
       if(po){ try{ po.disconnect(); }catch(_){} po = null; }
       memEnd = readHeapMB();
       readBattery().then(b => { if(b){ batEnd = b.pct; charging = b.charging; } notify(); });
