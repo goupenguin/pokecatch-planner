@@ -7,16 +7,33 @@ if(page.self!==page.top||page.__PCP_USERSCRIPT_3015_STABLE__||active441())return
 page.__PCP_USERSCRIPT_3015_STABLE__=true;
 const version='__VERSION__',base=location.origin+'/__pcp_offline__/',nativeFetch=page.fetch.bind(page),NativeWorker=page.Worker;
 const compressed='__BUNDLE__';
-const binary=Uint8Array.from(atob(compressed),c=>c.charCodeAt(0));
+function decode600(text){
+  if(Uint8Array.fromBase64)return Uint8Array.fromBase64(text);
+  const raw=atob(text),bytes=new Uint8Array(raw.length);
+  for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
+  return bytes;
+}
+const binary=decode600(compressed);
 const files=await new Response(new Blob([binary]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
 if(active441())return; // An extension can start while the bundle decompresses.
 const types={html:'text/html',json:'application/json',js:'text/javascript',css:'text/css',png:'image/png'};
 const assets=Object.create(null);
 function blob(src,type='text/javascript'){return URL.createObjectURL(new Blob([src],{type}))}
-for(const [name,s] of Object.entries(files)){
+// ES2018 preserves the exact function source. Recover shared assets without
+// evaluating strings or changing the page's synchronous script order.
+const source600=Function.prototype.toString.call(localCode600).replace(/\r\n/g,'\n');
+const start600=source600.indexOf('\n')+1;
+for(const [name,entry] of Object.entries(files)){
   if(name.endsWith('.html'))continue;
+  let s=entry;
+  if(Array.isArray(entry)){
+    const [start,end,qualifiers]=entry;
+    s=source600.slice(start600+start,start600+end);
+    for(const [offset,prefix] of qualifiers)s=s.slice(0,offset)+prefix+s.slice(offset);
+    files[name]=s;
+  }
   const ext=name.split('.').pop();
-  assets[name]=blob(ext==='png'?Uint8Array.from(atob(s),c=>c.charCodeAt(0)):s,types[ext]);
+  assets[name]=blob(ext==='png'?decode600(s):s,types[ext]);
 }
 function local(url){
   const key=String(url?.url||url).replace(base,'').replace(/^\.\//,'').split('?')[0];
@@ -222,5 +239,8 @@ runtime.openPlanner403=(frame,params)=>{
   html=html.replace('<head>','<head><script src="'+setup+'"></script>');
   frame.addEventListener('load',()=>URL.revokeObjectURL(setup),{once:true});frame.srcdoc=html;
 };
+function localCode600(){
 __LOCAL_CODE__
+}
+localCode600();
 })().catch(()=>console.warn('规划器未能载入，请检查浏览器版本和脚本安装情况。'));

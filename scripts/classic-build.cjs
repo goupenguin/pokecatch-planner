@@ -13,15 +13,33 @@ const panel=read('chrome/planner.html');
 const list=fs.readdirSync(path.join(root,'chrome'),{recursive:true}).map(p=>p.replaceAll('\\','/')).sort();
 function userScript(files){
   const content=chrome.content_scripts[0].js;
-  const code=p=>files.get(p).replaceAll('globalThis.browser','browser').replaceAll('globalThis.chrome','chrome').replaceAll('window.browser','browser').replaceAll('window.chrome','chrome');
-  const mods=content.map(f=>code(f)).join('\n;\n');
-  const scope='(function(browser,chrome,fetch,Worker){\n'+mods+'\n;(function(){\n'+code('compute.js')+'\n;'+code('bg.js')+'\n})();\n})(api,api,get,localWorker403);';
+  // Keep static execution and the existing scope. For panel/worker copies record
+  // UTF-16 source ranges and the API qualifiers removed only in the page realm.
+  const shared=new Map();
+  let scope='(function(browser,chrome,fetch,Worker){\n';
+  function append(f){
+    const start=scope.length,qualifiers=[];
+    scope+=files.get(f).replace(/(?:globalThis|window)\.(?=browser|chrome)/g,(prefix,offset)=>{
+      qualifiers.push([offset,prefix]);
+      return '';
+    });
+    shared.set(f,[start,scope.length,qualifiers]);
+  }
+  for(const [i,f] of content.entries()){
+    if(i)scope+='\n;\n';
+    append(f);
+  }
+  scope+='\n;(function(){\n';
+  append('compute.js');
+  scope+='\n;';
+  append('bg.js');
+  scope+='\n})();\n})(api,api,get,localWorker403);';
   // Bundle only local panel code and data. Private relay enrollment stays extension-only.
   const pack={};
   for(const f of list){
     if(!/\.(png|html|css|json|js|woff2)$/.test(f)||['bg.js','drive-auto.js','vault.js','drive.js','backup.html','sync.js','manifest.json','away309.html','away309.js','away310.html','away310.js','recovery.js'].includes(f))continue;
     if(content.includes(f)&&!panel.includes('"'+f+'"')&&!['save-worker.js','farm-worker.js'].includes(f))continue;
-    pack[f]=f.endsWith('.png')?fs.readFileSync(path.join(root,'chrome',f)).toString('base64'):files.get(f);
+    pack[f]=shared.get(f)??(f.endsWith('.png')?fs.readFileSync(path.join(root,'chrome',f)).toString('base64'):files.get(f));
   }
   const bundle=zlib.gzipSync(JSON.stringify(pack),{level:9}).toString('base64');
   const src=read('scripts/classic-user.template.js').replace('__VERSION__',version).replace('__BUNDLE__',()=>bundle).replace('__LOCAL_CODE__',()=>scope);
@@ -89,4 +107,5 @@ function run(check,pin=false){
   console.log('Classic release',version,'verified',info.sha256.slice(0,12),info.firefoxSha256.slice(0,12),info.userscriptSha256.slice(0,12));
 }
 module.exports=run;
+module.exports.userScript=userScript;
 if(require.main===module)run(process.argv.includes('--check')||process.argv.includes('--pin'),process.argv.includes('--pin'));
