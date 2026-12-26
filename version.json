@@ -1,11 +1,10 @@
 {
-  "version": "4.2.3",
-  "summary": "地下免掀窗自动四区好友合排与零重算派队、手动单槽同源直通、关窗按钮竞态修复及synthGrid冷态减算33.4%",
-  "sha256": "7205ee5fbb109af6d679d45a5106e3a37cce12c1f937203e8d09bf845e20c2a4",
-  "firefoxSha256": "cde5d4b47e10e4376d3ffc41719ffa3623354532a76d2766fe3c09fc79c89b9d",
-  "userscriptSha256": "4c69d54368e1cfa7f4c819695fe768040c2375831d63efa717977ad0ccf91a10",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/346ecae18d86ebf9263702cf8c599ce80c80daed/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/346ecae18d86ebf9263702cf8c599ce80c80daed/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/346ecae18d86ebf9263702cf8c599ce80c80daed/pcplanner.user.js",
-  "revision": "346ecae18d86ebf9263702cf8c599ce80c80daed"
+  "version": "4.2.4",
+  "summary": "地下实时战斗与排班引擎无损减算31.4%：招式Pareto剪枝、斩杀阈值常驻缓存、全局对手池复用与单态战斗内核",
+  "sha256": "2882b5bf21638341a3b3654a600c5168383cdf468257b9aa4e9305ea866e9b90",
+  "firefoxSha256": "6dedb5b95df6f62c82318b94b493a873489cecdb656a8ab39f3fdd10ed539303",
+  "userscriptSha256": "66f6ec890853b7e0f715697f683a1559befbfe3d3369dc296f2cceb5907b179a",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }

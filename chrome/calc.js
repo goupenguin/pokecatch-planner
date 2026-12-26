@@ -849,11 +849,11 @@ function plan(b,start,n,seed){
     if(all.runs.length<n)planFastExtend(all,n);
   }
   plans.delete(key);plans.set(key,all);
-  // Six zones × six starts. Short screening plans cost far less than
-  // 200-run studies, so retain a complete rotation within the same budget.
-  if(plans.size>24){
+  // Six zones × six starts × two seeds (5 & 7). Retain full rotation so
+  // screening and exact-check passes never evict and rebuild each other.
+  if(plans.size>48){
     let total=0;for(const p of plans.values())total+=p.runs.length;
-    while(plans.size>24&&(total>2400||plans.size>36)){
+    while(plans.size>48&&(total>4800||plans.size>72)){
       const oldest=plans.keys().next().value;
       total-=plans.get(oldest).runs.length;plans.delete(oldest);
     }
@@ -873,30 +873,31 @@ function planFastExtend(P,targetN){
   const guardEv=R.GUARD_EVERY,campP=R.CAMP;
   let a=P.rngA;const runs=P.runs;
   for(let k=runs.length;k<targetN;k++){
-    let pid=new Int32Array(2048),fiFloor=new Uint16Array(2048),m=0;
+    const cap0=start>=250?2240:1850;
+    let pid=new Int32Array(cap0),fiFloor=new Uint16Array(cap0),m=0;
     let cpFi=new Uint16Array(320),nCp=1;
     cpFi[0]=0;
     const pushCp=fi0=>{if(nCp+2>=cpFi.length){const nf2=new Uint16Array(cpFi.length*2);nf2.set(cpFi);cpFi=nf2}cpFi[nCp++]=fi0};
     for(let q=0;q<UG_FL;q++){
       const f=start+q;
       const ef=ugExFrac[f];let c=ugExFloor[f];
-      if(ef!==0){a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;if((((t^t>>>14)>>>0)/4294967296)<ef)c++}
+      if(ef!==0){a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;if((((t^t>>>14)>>>0)*2.3283064365386963e-10)<ef)c++}
       const frac=ugFlFrac[f],lkLo=ugFlLkLo[f]*nO,lkHi=ugFlLkHi[f]*nO,lkGuard=ugFlLkGuard[f]*nO;
       if(m+c+2>=pid.length){const na=new Int32Array(pid.length*2);na.set(pid);pid=na;const nb=new Uint16Array(fiFloor.length*2);nb.set(fiFloor);fiFloor=nb}
       for(let j=0;j<c;j++){
         a=a+0x6D2B79F5|0;let t1=Math.imul(a^a>>>15,1|a);t1=t1+Math.imul(t1^t1>>>7,61|t1)^t1;
-        const oo=Math.floor((((t1^t1>>>14)>>>0)/4294967296)*nw);
+        const oo=Math.floor((((t1^t1>>>14)>>>0)*2.3283064365386963e-10)*nw);
         a=a+0x6D2B79F5|0;let t2=Math.imul(a^a>>>15,1|a);t2=t2+Math.imul(t2^t2>>>7,61|t2)^t2;
-        const u=((t2^t2>>>14)>>>0)/4294967296;
+        const u=((t2^t2>>>14)>>>0)*2.3283064365386963e-10;
         fiFloor[m]=q;pid[m++]=(frac>0&&u<frac?lkHi:lkLo)+oo;
       }
       // 源码 Ne：随机营地在守护者之前；逢 10 层必先营地再打守护者，战后无额外营地
       a=a+0x6D2B79F5|0;let t3=Math.imul(a^a>>>15,1|a);t3=t3+Math.imul(t3^t3>>>7,61|t3)^t3;
-      const hasCamp=(((t3^t3>>>14)>>>0)/4294967296)<campP;
+      const hasCamp=(((t3^t3>>>14)>>>0)*2.3283064365386963e-10)<campP;
       if(f%guardEv===0){
         pushCp(m);
         a=a+0x6D2B79F5|0;let t1=Math.imul(a^a>>>15,1|a);t1=t1+Math.imul(t1^t1>>>7,61|t1)^t1;
-        const o=nw+Math.floor((((t1^t1>>>14)>>>0)/4294967296)*ng);
+        const o=nw+Math.floor((((t1^t1>>>14)>>>0)*2.3283064365386963e-10)*ng);
         fiFloor[m]=q;pid[m++]=lkGuard+o;
       }else if(hasCamp&&q+1<UG_FL){
         pushCp(m);
@@ -928,14 +929,14 @@ function costTbl(b,id,sm,cm,start,seed,P){
   let e=costMemo.get(key);
   if(!e){
     const g=grid(b,id);if(!g)return null;
-    if(costMemo.size>=512){let k=0;for(const kk of costMemo.keys()){costMemo.delete(kk);if(++k>=64)break}}
+    if(costMemo.size>=1024){let k=0;for(const kk of costMemo.keys()){costMemo.delete(kk);if(++k>=128)break}}
     const cap=Math.max(P.runs.length,80);
     // 零初始化 Float32Array（任意合法费用 >5e-5，0 严格表示未算，免 fill(NaN) 与尾页分配）
     const profile=b+'|'+id+'|'+sm+'|'+cm;
     let tbl=sharedCosts176.get(profile);
     if(!tbl){
       tbl=new Float32Array(P.nPairs);
-      if(sharedCosts176.size>=192)sharedCosts176.delete(sharedCosts176.keys().next().value);
+      if(sharedCosts176.size>=512)sharedCosts176.delete(sharedCosts176.keys().next().value);
       sharedCosts176.set(profile,tbl);
     }
     e={id:++costGeneration,g,lsm:Math.log(sm),cm,tbl,safeCp:new Int16Array(cap).fill(-1)};
@@ -1089,7 +1090,7 @@ C.ugDepthFast=(b,team,sh,start=1,n=200,seed=7,samples=null)=>{
       samples?.push(start+cleared-1);tot+=start+cleared-1;
     }
     if(samples&&n<=256){
-      if(depthSamples.size>=1024)depthSamples.delete(depthSamples.keys().next().value);
+      if(depthSamples.size>=4096)depthSamples.delete(depthSamples.keys().next().value);
       depthSamples.set(pk,samples.slice(offset));
     }
     if(!pre||n>pre.n){depthPre.set(pk,{n,tot});if(depthPre.size>16000)depthPre.delete(depthPre.keys().next().value)}
@@ -1208,15 +1209,38 @@ function ugEncounterKey(scales,id,lv,mult){
 // Exact, bounded reuse across substitutions. One compiled ally may occur
 // in many teams. Neither HP, turn order nor status lives in this table.
 const allies176=new Map();
+const foePool570={byKey:new Map(),scales:new Map(),foes:[],foeDmg:NaN};
+function resetFoePool570(){
+  foePool570.byKey.clear();foePool570.scales.clear();foePool570.foes.length=0;foePool570.foeDmg=NaN;
+  simMaps210.clear();fixedMaps218.clear();allies176.clear();ugLastTeam=null;
+}
+function foePoolIndex570(id,lv,sf){
+  const hash=ugEncounterKey(foePool570.scales,id,lv,sf);
+  let idx=foePool570.byKey.get(hash);
+  if(idx===undefined){
+    const base=ugFoeBaseOf(id,lv),st=sf===1?base.st:ugEngStatsOf(id,lv,sf,null,null);
+    const foe={id,ty:base.ty,lv,st,imm:base.imm,copy:id===132?{mult:sf}:null,maxHp:Math.floor(st.hp*Math.min(2.5,1+1.5*lv/100)*1.1)};
+    idx=foePool570.foes.length;foePool570.byKey.set(hash,idx);
+    foePool570.foes.push({foe,idx,conf:Math.max(1,Math.floor((2*lv/5+2)*40*st.atk/Math.max(1,st.def)/50+2))});
+  }
+  return idx;
+}
 function intern176(al){
   let old=allies176.get(al.key);
   if(old)return old;
-  if(allies176.size>=48)allies176.delete(allies176.keys().next().value);
+  if(allies176.size>=512)allies176.delete(allies176.keys().next().value);
   al.rows176=new Map();al.fastScore210=null;
+  al.scores570=new Float64Array(2048);al.instant570=new Uint8Array(2048);al.pairs570=new Map();
   allies176.set(al.key,al);
   return al;
 }
-function resetUgEngCaches(){fixedMaps218.clear();simMaps210.clear();ugPaths252.clear();ugPathOwner252=null;allies176.clear();ugMoves.clear();regionalWild.clear();regionalGuards.clear();engUgMemo.clear();ugLastTeam=null;engUgFoeCache.clear()}
+function ensureAllyCap570(al,idx){
+  if(idx<al.scores570.length)return;
+  let cap=al.scores570.length;while(cap<=idx)cap*=2;
+  const ns=new Float64Array(cap);ns.set(al.scores570);al.scores570=ns;
+  const ni=new Uint8Array(cap);ni.set(al.instant570);al.instant570=ni;
+}
+function resetUgEngCaches(){resetFoePool570();ugPaths252.clear();ugPathOwner252=null;ugMoves.clear();regionalWild.clear();regionalGuards.clear();engUgMemo.clear();ugLastTeam=null;engUgFoeCache.clear()}
 C.canEngUg=(b,team)=>!!(!C.compat&&D.ug&&D.ug.biomes&&D.ug.biomes[b]&&D.bloc&&D.bloc.sp&&D.bloc.tc&&D.moves&&D.moves.mv&&D.moves.learn&&Array.isArray(team)&&team.length>0&&team.every(m=>m&&D.bloc.sp[m.i]));
 function ugTasteMultOf(m,stat,o){
   const ta=m&&m.taste;let tm=1;
@@ -1321,8 +1345,9 @@ function ugMoveInfo(mv,level,eff,stab){
   if(typeof mh==='number'){mhKind=1;mhN=mh;hPow=pow/mh}
   else if(mh==='2-5'){mhKind=2;mhN=0;hPow=Math.round(pow/3.1);minPower=2*hPow}
   else if(Array.isArray(mh)){mhKind=3;mhN=mh.length;hPow=mh}
+  const factor=acc/100*stab,mult=stab*eff,fe=factor*eff;
   return {level,key,phys:mv[2]==='phys',pow,acc,eff,stab,mhKind,mhN,hPow,minPower,
-    factor:acc/100*stab,accF:acc/100,mult:stab*eff,tl:key==='struggle',
+    factor,accF:acc/100,mult,fe,powFE:pow*fe,minM:minPower*mult,tl:key==='struggle',
     stCode:se?se[0]:0,stCh:se?se[1]:0,isFire:mv[1]==='fire'};
 }
 let ugFallback,ugNothing;
@@ -1333,24 +1358,71 @@ function ugSpec(opt,lv,atk,df){
 }
 // Reuse move/type calculations across opponents. Keep learn order for ties,
 // and a separate accuracy ordering for the guaranteed KO rule.
+// Exact Pareto dominance pruning removes moves that can never win under any
+// stat ratio (preserves learn-order ties, level unlocks, Struggle/Nothing, and
+// 100%-acc multi-hit markers for instant210).
 const ugMoves=new Map();
+const UG_DOM_EPS=1.000000000001;
+function ugDomOpt(k,m,strict){
+  if(k.phys!==m.phys)return false;
+  if(k.pow>=m.pow&&k.factor>=m.factor&&k.eff>=m.eff){
+    if(!strict||k.pow>m.pow||k.factor>m.factor||k.eff>m.eff)return true;
+  }
+  return k.powFE>m.powFE*UG_DOM_EPS&&k.fe>m.fe*UG_DOM_EPS;
+}
+function ugDomLethal(k,m){
+  if(k.phys!==m.phys)return false;
+  if(k.minPower>=m.minPower&&k.stab>=m.stab&&k.eff>=m.eff)return true;
+  return k.minM>m.minM*UG_DOM_EPS&&k.mult>m.mult*UG_DOM_EPS;
+}
 function ugOptions(id,lv,ban,ty,target,night=false){
   const key=(night?"night|":"")+id+'|'+ty+'|'+target+(ban?.length?'|'+lv+'|'+ban:'');
   let opts=ugMoves.get(key);if(opts)return opts;
-  const options=[];
+  const raw=[];
   // Options are shared across levels. Immune attacks still unlock Struggle.
-  options.firstAttack=Infinity;
-  options.firstLearn=firstLearn504(id);
+  let firstAttack=Infinity,maxLv=0;
+  const firstLearn=firstLearn504(id);
   for(const [level,mv] of engLearnOf(id,lv,ban)){
     if(mv[5]||mv[3]<=0)continue;
-    if(level<options.firstAttack)options.firstAttack=level;
+    if(level<firstAttack)firstAttack=level;
     const eff=clampEff(mv[1],target);
     if(!eff)continue;
+    if(level>maxLv)maxLv=level;
     const stab=(ty.includes(mv[1])?1.5:1)*(night&&(mv[1]==='dark'||mv[1]==='ghost')?1.1:1);
-    options.push(ugMoveInfo(mv,level,eff,stab));
+    raw.push(ugMoveInfo(mv,level,eff,stab));
   }
-  const lethal=options.slice().sort((a,b)=>b.acc-a.acc||b.pow-a.pow);
-  opts={options,lethal};
+  const options=[];
+  for(let i=0;i<raw.length;i++){
+    const m=raw[i];let dom=false;
+    for(let j=0;j<options.length;j++){const k=options[j];if(k.level<=m.level&&ugDomOpt(k,m,false)){dom=true;break}}
+    if(!dom)options.push(m);
+  }
+  const optionsMax=[];
+  for(let i=0;i<options.length;i++){
+    const m=options[i];let dom=false;
+    for(let j=0;j<options.length;j++){if(j===i)continue;if(ugDomOpt(options[j],m,j>i)){dom=true;break}}
+    if(!dom)optionsMax.push(m);
+  }
+  options.firstAttack=optionsMax.firstAttack=firstAttack;
+  options.firstLearn=optionsMax.firstLearn=firstLearn;
+  const sortedLethal=raw.slice().sort((a,b)=>b.acc-a.acc||b.pow-a.pow);
+  const lethal=[];
+  for(let i=0;i<sortedLethal.length;i++){
+    const m=sortedLethal[i];let dom=false;
+    if(!(m.acc===100&&m.mhKind)){
+      for(let j=0;j<lethal.length;j++){const k=lethal[j];if(k.level<=m.level&&ugDomLethal(k,m)){dom=true;break}}
+    }
+    if(!dom)lethal.push(m);
+  }
+  const lethalMax=[];
+  for(let i=0;i<lethal.length;i++){
+    const m=lethal[i];let dom=false;
+    if(!(m.acc===100&&m.mhKind)){
+      for(let j=0;j<lethalMax.length;j++){if(ugDomLethal(lethalMax[j],m)){dom=true;break}}
+    }
+    if(!dom)lethalMax.push(m);
+  }
+  opts={options,optionsMax,lethal,lethalMax,maxLv};
   if(ugMoves.size>=4096)ugMoves.delete(ugMoves.keys().next().value);
   ugMoves.set(key,opts);return opts;
 }
@@ -1375,64 +1447,60 @@ function ugOpening(att,def,opts,gap){
   return Math.max(1,Math.floor(base*best.mult*gap*.925))*best.accF;
 }
 function ugMatch(att,def,moves,gap){
-  return {moves,att,def,best:null,lethal:null,gap,initial:undefined,main:null};
+  return {moves,att,def,best:null,lethal:null,gap,l0:null,main:null};
 }
 function ugBest(side,idx){
   if(idx===0&&side.main)return side.main;
   if(idx!==0&&side.best?.[idx])return side.best[idx];
-  const {att,def,moves}=side,a=att.st,d=def.st,ac=idx/3|0,dc=idx%3;
+  const {att,def,moves}=side,a=att.st,d=def.st,ac=idx/3|0,dc=idx%3,lv=att.lv,c=2*lv/5+2;
+  const list=lv>=moves.maxLv?moves.optionsMax:moves.options;
   let best=null,bv=0;
-  for(const opt of moves.options){
-    if(opt.level>att.lv)continue;
+  for(let j=0;j<list.length;j++){
+    const opt=list[j];
+    if(opt.level>lv)continue;
     const cat=opt.phys?1:2,atk=(opt.phys?a.atk:a.spa)*(ac===cat?.75:1),df=Math.max(1,(opt.phys?d.def:d.spd)*(dc===cat?.75:1));
-    const v=((2*att.lv/5+2)*opt.pow*atk/df/50+2)*opt.factor*opt.eff;
+    const v=(c*opt.pow*atk/df/50+2)*opt.factor*opt.eff;
     if(v>bv){bv=v;best=opt}
   }
-  if(!best)best=att.lv<moves.options.firstAttack&&att.lv>=moves.options.firstLearn
+  if(!best)best=lv<moves.options.firstAttack&&lv>=moves.options.firstLearn
     ?(ugNothing??=ugMoveInfo(ENG_NOTHING,0,1,1))
     :(ugFallback??=ugMoveInfo(ENG_STRUGGLE,0,1,1));
   const cat=best.phys?1:2;
-  const spec=ugSpec(best,att.lv,(best.phys?a.atk:a.spa)*(ac===cat?.75:1),Math.max(1,(best.phys?d.def:d.spd)*(dc===cat?.75:1)));
+  const spec=ugSpec(best,lv,(best.phys?a.atk:a.spa)*(ac===cat?.75:1),Math.max(1,(best.phys?d.def:d.spd)*(dc===cat?.75:1)));
   if(!idx)side.main=spec;else (side.best??=[])[idx]=spec;
   return spec;
+}
+function ugFinisherHit(side,list,hp){
+  for(let row=list.head;row;row=row.next)if(hp<=row.min)
+    return row.spec||(row.spec=ugSpec(row.opt,side.att.lv,row.atk,row.df));
+  return null;
 }
 // Exact threshold for each move under the game's minimum roll. In priority
 // order a move unable to beat a previous threshold can never be selected.
 function ugFinisher(side,idx,hp,enemyMult){
-  const first=idx===0&&hp===side.def.maxHp;
-  if(first&&side.initial!==undefined)return side.initial;
-  let list=side.lethal?.[idx];
+  let list=idx===0?side.l0:side.lethal?.[idx];
   if(!list){
-    const {att,def,gap,moves}=side,a=att.st,d=def.st,ac=idx/3|0,dc=idx%3;
-    // Early encounters rarely repeat. Stop at the first guaranteed KO.
-    const once=first||att.lv<100||def.lv<100;
-    if(!once)list=(side.lethal??=[])[idx]={max:0,head:null};
-    let last=null;
-    let high=0;
-    for(const opt of moves.lethal){
-      if(opt.level>att.lv)continue;
+    const {att,def,gap,moves}=side,a=att.st,d=def.st,ac=idx/3|0,dc=idx%3,lv=att.lv,c=2*lv/5+2;
+    list={max:0,head:null};
+    if(idx===0)side.l0=list;else (side.lethal??=[])[idx]=list;
+    const src=lv>=moves.maxLv?moves.lethalMax:moves.lethal;
+    let last=null,high=0;
+    for(let j=0;j<src.length;j++){
+      const opt=src[j];
+      if(opt.level>lv)continue;
       const cat=opt.phys?1:2,atk=(opt.phys?a.atk:a.spa)*(ac===cat?.75:1),df=Math.max(1,(opt.phys?d.def:d.spd)*(dc===cat?.75:1));
-      const base=(2*att.lv/5+2)*opt.minPower*atk/df/50+2;
+      const base=c*opt.minPower*atk/df/50+2;
       const raw=Math.max(1,Math.floor(base*opt.stab*opt.eff*gap*.85));
       const min=Math.max(1,Math.round(raw*enemyMult));
-      if(once){
-        if(min>=hp){
-          const x=ugSpec(opt,att.lv,atk,df);
-          if(first)side.initial=x;
-          return x;
-        }
-      }else if(min>high){
+      if(min>high){
         high=min;const row={min,opt,atk,df,spec:null,next:null};if(last)last.next=row;else list.head=row;last=row;
         if(high>=def.maxHp)break;
       }
     }
-    if(once){if(first)side.initial=null;return null;}
     list.max=high;
   }
   if(hp>list.max)return null;
-  for(let row=list.head;row;row=row.next)if(hp<=row.min)
-    return row.spec||(row.spec=ugSpec(row.opt,side.att.lv,row.atk,row.df));
-  return null;
+  return ugFinisherHit(side,list,hp);
 }
 let baseSeq210=0;
 function ugFoeBaseOf(fid,fLv=100){
@@ -1488,8 +1556,8 @@ function ugSwitchScore(ally,foe){
   // Their opening damage estimates are both zero (a neutral switch score).
   if(ally.local252&&ally.id===132&&foe.id===132)return 1;
   const moves=ugMatchup(ally,foe),diff=ally.lv-foe.lv;
-  const da=ugOpening(ugAttackForm(ally,foe),foe,moves.ally.options,ugGaps[100+diff]);
-  const df=ugOpening(ugAttackForm(foe,ally),ally,moves.foe.options,ugGaps[100-diff]);
+  const da=ugOpening(ugAttackForm(ally,foe),foe,ally.lv>=moves.ally.maxLv?moves.ally.optionsMax:moves.ally.options,ugGaps[100+diff]);
+  const df=ugOpening(ugAttackForm(foe,ally),ally,foe.lv>=moves.foe.maxLv?moves.foe.optionsMax:moves.foe.options,ugGaps[100-diff]);
   return (df>0?Math.max(1,ally.maxHp/df):1e3)/(da>0?Math.max(1,foe.maxHp/da):1e3);
 }
 function ugCompilePair(ally,foe){
@@ -1590,7 +1658,7 @@ const fixedMaps218=new Map();
 function fixedMap218(b,limit,wild,guards,R,rankPow){
   const key=b+'|'+limit;
   let m=fixedMaps218.get(key);
-  if(!m||m.foes.length>=4096){
+  if(!m){
     m=trialMap210(b,limit,1,'fixed218',wild,guards,R,rankPow,true);
     if(fixedMaps218.size>=6)fixedMaps218.delete(fixedMaps218.keys().next().value);
     fixedMaps218.set(key,m);
@@ -1606,39 +1674,32 @@ function trialMap210(b,limit,start,seed,wild,guards,R,rankPow,noStore=false){
       return old;
     }
   }
-  const byKey=new Map(),scales=new Map(),foes=[],paths=[];
+  const foes=foePool570.foes,paths=[];
   const F=R.FOE_RANKS,E=R.EXTRA_FIGHTS,mx=R.RANK_MAX,last=F.FROM+mx*F.EVERY;
-  function index(id,lv,sf){
-    const hash=ugEncounterKey(scales,id,lv,sf);let idx=byKey.get(hash);
-    if(idx===undefined){
-      const base=ugFoeBaseOf(id,lv),st=sf===1?base.st:ugEngStatsOf(id,lv,sf,null,null);
-      const foe={id,ty:base.ty,lv,st,imm:base.imm,copy:id===132?{mult:sf}:null,maxHp:Math.floor(st.hp*Math.min(2.5,1+1.5*lv/100)*1.1)};
-      idx=foes.length;byKey.set(hash,idx);foes.push({foe,idx,conf:Math.max(1,Math.floor((2*lv/5+2)*40*st.atk/Math.max(1,st.def)/50+2))});
-    }
-    return idx;
-  }
   function path(run){
     if(paths[run])return paths[run];
     const roll=rng(((seed>>>0)+Math.imul(run+1,2654435761))>>>0||1);
-    const a=new Int32Array(7*(UG_MAX_F-start+1));let pos=0;
-    const path={a,until:start-1,extend(end){
-    for(let f=path.until+1;f<=end;f++){
+    let a=new Int32Array(1024),pos=0;
+    const ensure=need=>{if(pos+need>=a.length){const na=new Int32Array(a.length*2);na.set(a);a=na;p.a=a}};
+    const p={a,until:start-1,extend(end){
+    for(let f=p.until+1;f<=end;f++){
+      ensure(10);
       const lv=Math.min(100,Math.round(R.LV0+(f-1)*R.STEP)),scale=f<=last?1:1+(f-last)*(F.AFTER||0);
       const x=f<F.FROM?0:Math.min(mx,(f-F.FROM)/F.EVERY),lo=x|0,hi=f<F.FROM?0:Math.min(mx,lo+1),chance=x-lo;
-      const add=()=>{const id=wild[(roll()*wild.length)|0],r=lo===hi||roll()<chance?hi:lo;a[pos++]=index(id,lv,rankPow[r]*scale)};
+      const add=()=>{const id=wild[(roll()*wild.length)|0],r=lo===hi||roll()<chance?hi:lo;a[pos++]=foePoolIndex570(id,lv,rankPow[r]*scale)};
       add();
       if(f>E.FROM){const ex=E.MAX*Math.min(1,(f-E.FROM)/(E.TO-E.FROM)),n=(ex|0)+(ex%1&&roll()<ex%1?1:0);for(let i=0;i<n;i++)add()}
       if(roll()<R.CAMP)a[pos++]=-2;
-      if(f%R.GUARD_EVERY===0){a[pos++]=-2;a[pos++]=index(guards[(roll()*guards.length)|0],lv,(scale*R.GUARD_MULT)*rankPow[hi])}
+      if(f%R.GUARD_EVERY===0){a[pos++]=-2;a[pos++]=foePoolIndex570(guards[(roll()*guards.length)|0],lv,(scale*R.GUARD_MULT)*rankPow[hi])}
       a[pos++]=-1;
     }
-    path.until=end;
+    p.until=end;
     }};
-    paths[run]=path;return path
+    paths[run]=p;return p
   }
-  const built={cache:new WeakMap(),key,wild,rules:R,foes,path,index};
+  const built={key,wild,rules:R,foes,path,index:foePoolIndex570};
   if(!noStore){
-    if(simMaps210.size>=24)simMaps210.delete(simMaps210.keys().next().value);
+    if(simMaps210.size>=48)simMaps210.delete(simMaps210.keys().next().value);
     simMaps210.set(key,built);
   }
   return built;
@@ -1647,7 +1708,7 @@ function trialMap210(b,limit,start,seed,wild,guards,R,rankPow,noStore=false){
 // damage draws, even when damage cannot affect the surviving side.
 function instant210(al,foe){
   if(al.spe<=foe.st.spe||al.id===132||foe.id===132)return false;
-  const moves=ugMatchup(al,foe).ally.lethal,st=al.st,d=foe.st;
+  const alMoves=ugMatchup(al,foe).ally,moves=al.lv>=alMoves.maxLv?alMoves.lethalMax:alMoves.lethal,st=al.st,d=foe.st;
   const gap=ugGaps[100+al.lv-foe.lv],c=2*al.lv/5+2;
   for(let i=0;i<moves.length;i++){
     const opt=moves[i];
@@ -1659,26 +1720,270 @@ function instant210(al,foe){
   }
   return false;
 }
-function fill210(row,allies,cache){
+function fill210(row,allies){
   const {idx,foe}=row;
   for(let j=0;j<allies.length;j++){
-    const unit=cache[j];
-    if(unit.scores[idx]===undefined)unit.scores[idx]=ugSwitchScore(allies[j],foe);
+    const al=allies[j];
+    if(idx>=al.scores570.length)ensureAllyCap570(al,idx);
+    if(!al.scores570[idx])al.scores570[idx]=ugSwitchScore(al,foe);
   }
 }
-function pair211(row,i,al,units){
-  const table=units[i].pairs;
-  const old=table[row.idx];
-  if(old)return old;
-  const item=ugCompilePair(al,row.foe);
-  if(row.idx<4096)table[row.idx]=item;
+function pair211(row,al){
+  const table=al.pairs570;
+  let item=table.get(row.idx);
+  if(item)return item;
+  item=ugCompilePair(al,row.foe);
+  if(table.size<2048)table.set(row.idx,item);
   return item;
+}
+const UG_SR_RES=[1,0.6,0.36,0.25];
+const ugRankPowCache=new Map();
+const ugBufOrd252=new Int32Array(3),ugBufHp=new Int32Array(3),ugBufSt=new Uint8Array(3),ugBufSlp=new Uint8Array(3),ugBufBit=new Uint8Array(3),ugBufCnf=new Uint8Array(3),ugBufPity=new Uint8Array(3),ugBufSR=new Uint8Array(3),ugBufOrd=new Int32Array(3),ugStatOut570=new Int32Array(2);
+// Monomorphic, zero-closure, pure-register battle runner for statistical 3-ally
+// fights (!fixed && !growing && K===3). Bit-for-bit identical to fight().
+function fightStat3(al0,al1,al2,encounter,seed,curRun,fCur,fightIdx,aHp,aSt,aSlp,aBit,aCnf,aPity,aSR,order,stOut,FOE_DMG){
+  let steps=stOut[0]+1,aliveN=stOut[1];
+  let fa=(((seed>>>0)^Math.imul(curRun+1,2654435761)^Math.imul(fCur,2246822519)^Math.imul(fightIdx,3266489917))>>>0)||2;
+  let t,j,tmp;
+  fa=fa+0x6D2B79F5|0;t=Math.imul(fa^fa>>>15,1|fa);t=t+Math.imul(t^t>>>7,61|t)^t;
+  j=(((t^t>>>14)>>>0)*2.3283064365386963e-10*3)|0;tmp=order[2];order[2]=order[j];order[j]=tmp;
+  fa=fa+0x6D2B79F5|0;t=Math.imul(fa^fa>>>15,1|fa);t=t+Math.imul(t^t>>>7,61|t)^t;
+  j=(((t^t>>>14)>>>0)*2.3283064365386963e-10*2)|0;tmp=order[1];order[1]=order[j];order[j]=tmp;
+  const eidx=encounter.idx,fb=encounter.foe;
+  if(eidx>=al0.scores570.length)ensureAllyCap570(al0,eidx);
+  if(eidx>=al1.scores570.length)ensureAllyCap570(al1,eidx);
+  if(eidx>=al2.scores570.length)ensureAllyCap570(al2,eidx);
+  let sc0=al0.scores570[eidx];if(!sc0)sc0=al0.scores570[eidx]=ugSwitchScore(al0,fb);
+  let sc1=al1.scores570[eidx];if(!sc1)sc1=al1.scores570[eidx]=ugSwitchScore(al1,fb);
+  let sc2=al2.scores570[eidx];if(!sc2)sc2=al2.scores570[eidx]=ugSwitchScore(al2,fb);
+  const fMaxHp=fb.maxHp,fSpe=fb.st.spe,fConfSelf=encounter.conf;
+  let fHp=fMaxHp,fSt=0,fSlp=0,fBit=0,fCnf=0,fPity=0,fSR=0;
+  aSR[0]=aSR[1]=aSR[2]=0;aCnf[0]=aCnf[1]=aCnf[2]=0;
+  let act=-1,bs=-1,oi;
+  oi=order[0];if(aHp[oi]>0){const sc=oi===0?sc0:oi===1?sc1:sc2;if(sc>bs){bs=sc;act=oi}}
+  oi=order[1];if(aHp[oi]>0){const sc=oi===0?sc0:oi===1?sc1:sc2;if(sc>bs){bs=sc;act=oi}}
+  oi=order[2];if(aHp[oi]>0){const sc=oi===0?sc0:oi===1?sc1:sc2;if(sc>bs){bs=sc;act=oi}}
+  if(act>=0&&!aSt[act]){
+    const al=act===0?al0:act===1?al1:al2;
+    let inst=al.instant570[eidx];
+    if(!inst)inst=al.instant570[eidx]=instant210(al,fb)?2:1;
+    if(inst===2){aPity[act]=0;stOut[0]=steps+1;stOut[1]=aliveN;return true}
+  }
+  let turn=0,calm=0,pairSeat=-1,duel;
+  while(fHp>0&&aliveN>0){
+    if(act<0||aHp[act]<=0){
+      act=-1;bs=-1;
+      oi=order[0];if(aHp[oi]>0){const sc=oi===0?sc0:oi===1?sc1:sc2;if(sc>bs){bs=sc;act=oi}}
+      oi=order[1];if(aHp[oi]>0){const sc=oi===0?sc0:oi===1?sc1:sc2;if(sc>bs){bs=sc;act=oi}}
+      oi=order[2];if(aHp[oi]>0){const sc=oi===0?sc0:oi===1?sc1:sc2;if(sc>bs){bs=sc;act=oi}}
+      steps++;if(act<0)break;
+    }
+    const alTurn=act===0?al0:act===1?al1:al2;
+    const sA=alTurn.spe*(aSt[act]===5?0.25:1),sF=fSpe*(fSt===5?0.25:1);
+    let allyFirst;
+    if(sA>sF)allyFirst=true;
+    else if(sF>sA)allyFirst=false;
+    else{fa=fa+0x6D2B79F5|0;t=Math.imul(fa^fa>>>15,1|fa);t=t+Math.imul(t^t>>>7,61|t)^t;allyFirst=(((t^t>>>14)>>>0)*2.3283064365386963e-10)<0.5}
+    for(let step=0;step<2&&fHp>0&&aliveN>0;step++){
+      const isAlly=step===0?allyFirst:!allyFirst;steps++;
+      const al=act===0?al0:act===1?al1:al2;
+      if(pairSeat!==act){
+        const ptbl=al.pairs570;duel=ptbl.get(eidx);
+        if(!duel){duel=ugCompilePair(al,fb);if(ptbl.size<2048)ptbl.set(eidx,duel)}
+        pairSeat=act;
+      }
+      const p=duel;
+      if(isAlly){
+        if(aHp[act]<=0){aCnf[act]=0;break}
+        let skip=false;const st=aSt[act];
+        if(st===3){if(aSlp[act]>0){aSlp[act]--;skip=true}else aSt[act]=0}
+        else if(st===4){fa=fa+0x6D2B79F5|0;t=Math.imul(fa^fa>>>15,1|fa);t=t+Math.imul(t^t>>>7,61|t)^t;if((((t^t>>>14)>>>0)*2.3283064365386963e-10)>=0.2)skip=true;else aSt[act]=0}
+        else if(st===5){aBit[act]++;fa=fa+0x6D2B79F5|0;t=Math.imul(fa^fa>>>15,1|fa);t=t+Math.imul(t^t>>>7,61|t)^t;if((((t^t>>>14)>>>0)*2.3283064365386963e-10)<0.25)skip=true}
+        if(!skip&&aCnf[act]>0){if(--aCnf[act]>0){fa=fa+0x6D2B79F5|0;t=Math.imul(fa^fa>>>15,1|fa);t=t+Math.imul(t^t>>>7,61|t)^t;if((((t^t>>>14)>>>0)*2.3283064365386963e-10)<0.33){calm=0;aHp[act]-=al.confSelf;if(aHp[act]<=0){aHp[act]=0;aliveN--;aCnf[act]=0}skip=true}}}
+        if(!skip&&aHp[act]>0){
+          const aIdx=(aSt[act]===1?1:aSt[act]===2?2:0)*3+(fSt===3?1:fSt===4?2:0);
+          let lMv=null;
+          const pa0=aIdx===0?p.a.l0:null;
+          if(pa0){
+            if(fHp<=pa0.max){for(let row=pa0.head;row;row=row.next)if(fHp<=row.min){lMv=row.spec||(row.spec=ugSpec(row.opt,p.a.att.lv,row.atk,row.df));break}}
+          }else lMv=ugFinisher(p.a,aIdx,fHp,1);
+          let smUse=null;if(!lMv&&p.aSm){for(let si=p.aSm.length-1;si>=0;si--){const sm=p.aSm[si];if(sm.code===6?fCnf===0:fSt===0){smUse=sm;break}}}
+          const spec=lMv||(aIdx===0&&p.a.main?p.a.main:ugBest(p.a,aIdx)),mv=spec.info;
+          let doSm=false;
+          if(smUse){fa=fa+0x6D2B79F5|0;t=Math.imul(fa^fa>>>15,1|fa);t=t+Math.imul(t^t>>>7,61|t)^t;if((((t^t>>>14)>>>0)*2.3283064365386963e-10)<0.3||mv.tl)doSm=true}
+          if(doSm){
+            const res=smUse.code>=3&&smUse.code<=5?(fSR<3?UG_SR_RES[fSR]:0.25):1;
+            fa=fa+0x6D2B79F5|0;t=Math.imul(fa^fa>>>15,1|fa);t=t+Math.imul(t^t>>>7,61|t)^t;
+            if((((t^t>>>14)>>>0)*2.3283064365386963e-10)*100<smUse.ch*res){
+              if(smUse.code===6){fa=fa+0x6D2B79F5|0;t=Math.imul(fa^fa>>>15,1|fa);t=t+Math.imul(t^t>>>7,61|t)^t;fCnf=2+((((t^t>>>14)>>>0)*2.3283064365386963e-10*4)|0)}
+              else{fSt=smUse.code;fBit=0;if(fSt===3){fa=fa+0x6D2B79F5|0;t=Math.imul(fa^fa>>>15,1|fa);t=t+Math.imul(t^t>>>7,61|t)^t;fSlp=1+((((t^t>>>14)>>>0)*2.3283064365386963e-10*3)|0)}if(fSt>=3&&fSt<=5)fSR++}
+              calm=0;
+            }
+          }else if(mv.pow>0){
+            let hit=true;
+            if(aPity[act])aPity[act]=0;
+            else{fa=fa+0x6D2B79F5|0;t=Math.imul(fa^fa>>>15,1|fa);t=t+Math.imul(t^t>>>7,61|t)^t;if((((t^t>>>14)>>>0)*2.3283064365386963e-10)*100>mv.acc){aPity[act]=1;hit=false}}
+            if(hit&&mv.eff!==0){
+              let d=0;const m=mv.mult*p.a.gap;
+              if(mv.mhKind===0){
+                fa=fa+0x6D2B79F5|0;t=Math.imul(fa^fa>>>15,1|fa);t=t+Math.imul(t^t>>>7,61|t)^t;
+                const crit=(((t^t>>>14)>>>0)*2.3283064365386963e-10)<1/24?1.5:1;
+                fa=fa+0x6D2B79F5|0;t=Math.imul(fa^fa>>>15,1|fa);t=t+Math.imul(t^t>>>7,61|t)^t;
+                const roll=0.85+(((t^t>>>14)>>>0)*2.3283064365386963e-10)*0.15;
+                d=Math.floor((spec.k+2)*m*crit*roll);if(d<1)d=1;
+              }else{
+                let hits=mv.mhN;
+                if(mv.mhKind===2){fa=fa+0x6D2B79F5|0;t=Math.imul(fa^fa>>>15,1|fa);t=t+Math.imul(t^t>>>7,61|t)^t;let u=((t^t>>>14)>>>0)*2.3283064365386963e-10;hits=2;for(let jj=0;jj<4;jj++){u-=ENG_MH_ODDS[jj];if(u<=0)break;hits=jj+3}}
+                let rem=fHp;
+                for(let h=0;h<hits&&rem>0;h++){
+                  const kv=mv.mhKind===3?spec.k[h]:spec.k;
+                  fa=fa+0x6D2B79F5|0;t=Math.imul(fa^fa>>>15,1|fa);t=t+Math.imul(t^t>>>7,61|t)^t;
+                  const crit=(((t^t>>>14)>>>0)*2.3283064365386963e-10)<1/24?1.5:1;
+                  fa=fa+0x6D2B79F5|0;t=Math.imul(fa^fa>>>15,1|fa);t=t+Math.imul(t^t>>>7,61|t)^t;
+                  const roll=0.85+(((t^t>>>14)>>>0)*2.3283064365386963e-10)*0.15;
+                  let hd=Math.floor((kv+2)*m*crit*roll);if(hd<1)hd=1;d+=hd;rem-=hd;
+                }
+              }
+              if(d>0){
+                calm=0;fHp-=d;if(fHp<=0){fHp=0;break}
+                if(fSt===4&&mv.isFire)fSt=0;
+                if(mv.stCode){
+                  let sc=mv.stCode;
+                  if(sc===7){
+                    fa=fa+0x6D2B79F5|0;t=Math.imul(fa^fa>>>15,1|fa);t=t+Math.imul(t^t>>>7,61|t)^t;
+                    if((((t^t>>>14)>>>0)*2.3283064365386963e-10)<1/3)sc=1;
+                    else{fa=fa+0x6D2B79F5|0;t=Math.imul(fa^fa>>>15,1|fa);t=t+Math.imul(t^t>>>7,61|t)^t;sc=(((t^t>>>14)>>>0)*2.3283064365386963e-10)<0.5?5:4}
+                  }
+                  const res=sc>=3&&sc<=5?(fSR<3?UG_SR_RES[fSR]:0.25):1;
+                  fa=fa+0x6D2B79F5|0;t=Math.imul(fa^fa>>>15,1|fa);t=t+Math.imul(t^t>>>7,61|t)^t;
+                  if((((t^t>>>14)>>>0)*2.3283064365386963e-10)*100<mv.stCh*res&&(sc===6?fCnf===0:(fSt===0&&!(fb.imm&(1<<sc))))){
+                    if(sc===6){fa=fa+0x6D2B79F5|0;t=Math.imul(fa^fa>>>15,1|fa);t=t+Math.imul(t^t>>>7,61|t)^t;fCnf=2+((((t^t>>>14)>>>0)*2.3283064365386963e-10*4)|0)}
+                    else{fSt=sc;fBit=0;if(fSt===3){fa=fa+0x6D2B79F5|0;t=Math.imul(fa^fa>>>15,1|fa);t=t+Math.imul(t^t>>>7,61|t)^t;fSlp=1+((((t^t>>>14)>>>0)*2.3283064365386963e-10*3)|0)}if(fSt>=3&&fSt<=5)fSR++}
+                  }
+                }
+              }
+            }
+          }
+        }
+        if(fHp>0&&aHp[act]>0){
+          if(aSt[act]===5){if(aBit[act]>=3){aSt[act]=0;aBit[act]=0}}
+          else if(aSt[act]===1||aSt[act]===2){calm=0;aHp[act]-=Math.max(1,(al.maxHp>>3));if(aHp[act]<=0){aHp[act]=0;aliveN--;aCnf[act]=0}else if(++aBit[act]>=5){aSt[act]=0;aBit[act]=0}}
+        }
+        if(aHp[act]<=0&&aliveN>0){
+          act=-1;bs=-1;
+          oi=order[0];if(aHp[oi]>0){const sc=oi===0?sc0:oi===1?sc1:sc2;if(sc>bs){bs=sc;act=oi}}
+          oi=order[1];if(aHp[oi]>0){const sc=oi===0?sc0:oi===1?sc1:sc2;if(sc>bs){bs=sc;act=oi}}
+          oi=order[2];if(aHp[oi]>0){const sc=oi===0?sc0:oi===1?sc1:sc2;if(sc>bs){bs=sc;act=oi}}
+          steps++;break;
+        }
+      }else{
+        if(fHp<=0||aHp[act]<=0)break;
+        let skip=false;
+        if(fSt===3){if(fSlp>0){fSlp--;skip=true}else fSt=0}
+        else if(fSt===4){fa=fa+0x6D2B79F5|0;t=Math.imul(fa^fa>>>15,1|fa);t=t+Math.imul(t^t>>>7,61|t)^t;if((((t^t>>>14)>>>0)*2.3283064365386963e-10)>=0.2)skip=true;else fSt=0}
+        else if(fSt===5){fBit++;fa=fa+0x6D2B79F5|0;t=Math.imul(fa^fa>>>15,1|fa);t=t+Math.imul(t^t>>>7,61|t)^t;if((((t^t>>>14)>>>0)*2.3283064365386963e-10)<0.25)skip=true}
+        if(!skip&&fCnf>0){if(--fCnf>0){fa=fa+0x6D2B79F5|0;t=Math.imul(fa^fa>>>15,1|fa);t=t+Math.imul(t^t>>>7,61|t)^t;if((((t^t>>>14)>>>0)*2.3283064365386963e-10)<0.33){calm=0;fHp-=fConfSelf;if(fHp<=0){fHp=0;break}skip=true}}}
+        if(!skip&&fHp>0&&aHp[act]>0){
+          const fIdx=(fSt===1?1:fSt===2?2:0)*3+(aSt[act]===3?1:aSt[act]===4?2:0);
+          let lMv=null;
+          const pf0=fIdx===0?p.f.l0:null;
+          if(pf0){
+            if(aHp[act]<=pf0.max){for(let row=pf0.head;row;row=row.next)if(aHp[act]<=row.min){lMv=row.spec||(row.spec=ugSpec(row.opt,p.f.att.lv,row.atk,row.df));break}}
+          }else lMv=ugFinisher(p.f,fIdx,aHp[act],FOE_DMG);
+          let smUse=null;if(!lMv&&p.fSm){for(let si=p.fSm.length-1;si>=0;si--){const sm=p.fSm[si];if(sm.code===6?aCnf[act]===0:aSt[act]===0){smUse=sm;break}}}
+          const spec=lMv||(fIdx===0&&p.f.main?p.f.main:ugBest(p.f,fIdx)),mv=spec.info;
+          let doSm=false;
+          if(smUse){fa=fa+0x6D2B79F5|0;t=Math.imul(fa^fa>>>15,1|fa);t=t+Math.imul(t^t>>>7,61|t)^t;if((((t^t>>>14)>>>0)*2.3283064365386963e-10)<0.3||mv.tl)doSm=true}
+          if(doSm){
+            const sr=aSR[act],res=smUse.code>=3&&smUse.code<=5?(sr<3?UG_SR_RES[sr]:0.25):1;
+            fa=fa+0x6D2B79F5|0;t=Math.imul(fa^fa>>>15,1|fa);t=t+Math.imul(t^t>>>7,61|t)^t;
+            if((((t^t>>>14)>>>0)*2.3283064365386963e-10)*100<smUse.ch*res){
+              if(smUse.code===6){fa=fa+0x6D2B79F5|0;t=Math.imul(fa^fa>>>15,1|fa);t=t+Math.imul(t^t>>>7,61|t)^t;aCnf[act]=2+((((t^t>>>14)>>>0)*2.3283064365386963e-10*4)|0)}
+              else{aSt[act]=smUse.code;aBit[act]=0;if(aSt[act]===3){fa=fa+0x6D2B79F5|0;t=Math.imul(fa^fa>>>15,1|fa);t=t+Math.imul(t^t>>>7,61|t)^t;aSlp[act]=1+((((t^t>>>14)>>>0)*2.3283064365386963e-10*3)|0)}if(aSt[act]>=3&&aSt[act]<=5)aSR[act]++}
+              calm=0;
+            }
+          }else if(mv.pow>0){
+            let hit=true;
+            if(fPity)fPity=0;
+            else{fa=fa+0x6D2B79F5|0;t=Math.imul(fa^fa>>>15,1|fa);t=t+Math.imul(t^t>>>7,61|t)^t;if((((t^t>>>14)>>>0)*2.3283064365386963e-10)*100>mv.acc){fPity=1;hit=false}}
+            if(hit&&mv.eff!==0){
+              let d=0;const m=mv.mult*p.f.gap;
+              if(mv.mhKind===0){
+                fa=fa+0x6D2B79F5|0;t=Math.imul(fa^fa>>>15,1|fa);t=t+Math.imul(t^t>>>7,61|t)^t;
+                const crit=(((t^t>>>14)>>>0)*2.3283064365386963e-10)<1/24?1.5:1;
+                fa=fa+0x6D2B79F5|0;t=Math.imul(fa^fa>>>15,1|fa);t=t+Math.imul(t^t>>>7,61|t)^t;
+                const roll=0.85+(((t^t>>>14)>>>0)*2.3283064365386963e-10)*0.15;
+                d=Math.floor((spec.k+2)*m*crit*roll);if(d<1)d=1;d=Math.round(d*FOE_DMG);if(d<1)d=1;
+              }else{
+                let hits=mv.mhN;
+                if(mv.mhKind===2){fa=fa+0x6D2B79F5|0;t=Math.imul(fa^fa>>>15,1|fa);t=t+Math.imul(t^t>>>7,61|t)^t;let u=((t^t>>>14)>>>0)*2.3283064365386963e-10;hits=2;for(let jj=0;jj<4;jj++){u-=ENG_MH_ODDS[jj];if(u<=0)break;hits=jj+3}}
+                let rem=aHp[act];
+                for(let h=0;h<hits&&rem>0;h++){
+                  const kv=mv.mhKind===3?spec.k[h]:spec.k;
+                  fa=fa+0x6D2B79F5|0;t=Math.imul(fa^fa>>>15,1|fa);t=t+Math.imul(t^t>>>7,61|t)^t;
+                  const crit=(((t^t>>>14)>>>0)*2.3283064365386963e-10)<1/24?1.5:1;
+                  fa=fa+0x6D2B79F5|0;t=Math.imul(fa^fa>>>15,1|fa);t=t+Math.imul(t^t>>>7,61|t)^t;
+                  const roll=0.85+(((t^t>>>14)>>>0)*2.3283064365386963e-10)*0.15;
+                  let hd=Math.floor((kv+2)*m*crit*roll);if(hd<1)hd=1;hd=Math.round(hd*FOE_DMG);if(hd<1)hd=1;d+=hd;rem-=hd;
+                }
+              }
+              if(d>0){
+                calm=0;aHp[act]-=d;
+                if(aHp[act]<=0){aHp[act]=0;aliveN--;aCnf[act]=0}
+                else{
+                  if(aSt[act]===4&&mv.isFire)aSt[act]=0;
+                  if(mv.stCode){
+                    let sc=mv.stCode;
+                    if(sc===7){
+                      fa=fa+0x6D2B79F5|0;t=Math.imul(fa^fa>>>15,1|fa);t=t+Math.imul(t^t>>>7,61|t)^t;
+                      if((((t^t>>>14)>>>0)*2.3283064365386963e-10)<1/3)sc=1;
+                      else{fa=fa+0x6D2B79F5|0;t=Math.imul(fa^fa>>>15,1|fa);t=t+Math.imul(t^t>>>7,61|t)^t;sc=(((t^t>>>14)>>>0)*2.3283064365386963e-10)<0.5?5:4}
+                    }
+                    const sr=aSR[act],res=sc>=3&&sc<=5?(sr<3?UG_SR_RES[sr]:0.25):1;
+                    fa=fa+0x6D2B79F5|0;t=Math.imul(fa^fa>>>15,1|fa);t=t+Math.imul(t^t>>>7,61|t)^t;
+                    if((((t^t>>>14)>>>0)*2.3283064365386963e-10)*100<mv.stCh*res&&(sc===6?aCnf[act]===0:(aSt[act]===0&&!(al.imm&(1<<sc))))){
+                      if(sc===6){fa=fa+0x6D2B79F5|0;t=Math.imul(fa^fa>>>15,1|fa);t=t+Math.imul(t^t>>>7,61|t)^t;aCnf[act]=2+((((t^t>>>14)>>>0)*2.3283064365386963e-10*4)|0)}
+                      else{aSt[act]=sc;aBit[act]=0;if(aSt[act]===3){fa=fa+0x6D2B79F5|0;t=Math.imul(fa^fa>>>15,1|fa);t=t+Math.imul(t^t>>>7,61|t)^t;aSlp[act]=1+((((t^t>>>14)>>>0)*2.3283064365386963e-10*3)|0)}if(aSt[act]>=3&&aSt[act]<=5)aSR[act]++}
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+        if(fHp>0){
+          if(fSt===5){if(fBit>=3){fSt=0;fBit=0}}
+          else if(fSt===1||fSt===2){calm=0;fHp-=Math.max(1,(fMaxHp>>3));if(fHp<=0){fHp=0;break}else if(++fBit>=5){fSt=0;fBit=0}}
+        }
+        if(aHp[act]<=0&&aliveN>0){
+          act=-1;bs=-1;
+          oi=order[0];if(aHp[oi]>0){const sc=oi===0?sc0:oi===1?sc1:sc2;if(sc>bs){bs=sc;act=oi}}
+          oi=order[1];if(aHp[oi]>0){const sc=oi===0?sc0:oi===1?sc1:sc2;if(sc>bs){bs=sc;act=oi}}
+          oi=order[2];if(aHp[oi]>0){const sc=oi===0?sc0:oi===1?sc1:sc2;if(sc>bs){bs=sc;act=oi}}
+          steps++;break;
+        }
+      }
+    }
+    if(fHp>0&&aliveN>0){
+      turn++;
+      if(++calm>8||turn>200){
+        steps++;
+        const max=al0.maxHp+al1.maxHp+al2.maxHp;
+        const hp=(aHp[0]>0?aHp[0]:0)+(aHp[1]>0?aHp[1]:0)+(aHp[2]>0?aHp[2]:0);
+        if(max&&hp/max>fHp/fMaxHp){fHp=0;break}
+        stOut[0]=steps;stOut[1]=aliveN;return true;
+      }
+    }
+  }
+  stOut[0]=steps;stOut[1]=aliveN;return aliveN>0;
 }
 function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixed=null){
   if(C.tick)C.tick();C.ugStats.calls++;
   const K=team.length;if(!K)return 0;
   const N=Math.max(1,n|0);
   const night=false;
+  const R0=D.ug.rules;
+  if(foePool570.foeDmg!==R0.FOE_DAMAGE||foePool570.foes.length>=32768){resetFoePool570();foePool570.foeDmg=R0.FOE_DAMAGE}
   let allies=team.map(m=>intern176(ugCompileAlly(m,sh,night,!!fixed)));
   const limit=sh?.ugLimit??721;
   // Each run has an independent seed. When a larger sample is requested
@@ -1698,31 +2003,38 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
     return hit.floor;
   }
   // Retain the larger replay. A smaller request can read its exact first N
-  // floors, but must rerun if independent time or step totals are requested.
-  if(!metaOut&&!fixed&&hit?.floors&&hit.meta.n>N){
-    let total=0;
-    for(let i=0;i<N;i++){const f=hit.floors[i];total+=f;if(samples)samples.push(f)}
+  // floors, seconds and steps without re-simulating.
+  if(!fixed&&hit?.floors&&hit.meta.n>N&&(!metaOut||(hit.secs&&hit.stepArr))){
+    let total=0,tSec=0,tSt=0,tKo=0;
+    for(let i=0;i<N;i++){
+      const f=hit.floors[i];total+=f;if(samples)samples.push(f);
+      if(metaOut){tSec+=hit.secs[i];tSt+=hit.stepArr[i];tKo+=f>=UG_MAX_F?UG_MAX_F:f+1}
+    }
+    if(metaOut)Object.assign(metaOut,{seconds:tSec/N,steps:tSt/N,koFloor:tKo/N,n:N,...(hit.meta.growth?{growth:true}:{})});
     C.ugStats.hits++;return total/N;
   }
   const floors=N<=256?new Uint16Array(N):null;
+  const secs=N<=256?new Float64Array(N):null;
+  const stepArr=N<=256?new Uint32Array(N):null;
   const prefix=hit?.floors&&hit.meta.n<N?hit:null;
   if(prefix){
-    if(floors)floors.set(prefix.floors);
+    if(floors){
+      floors.set(prefix.floors);
+      if(prefix.secs)secs.set(prefix.secs);
+      if(prefix.stepArr)stepArr.set(prefix.stepArr);
+    }
     if(samples)for(const floor of prefix.floors)samples.push(floor);
   }
   C.ugStats.simulations++;
   const wild=C.ugWild(b,limit),guards=C.ugGuards(b),nw=wild.length,ng=guards.length;
   const fixedPath=fixed?ugPath252(b,limit,start,fixed.seed,fixed.seq):null;
-  const R=D.ug.rules,F=R.FOE_RANKS,E=R.EXTRA_FIGHTS,RMAX=R.RANK_MAX,RSTAT=R.RANK_STAT;
+  const R=R0,F=R.FOE_RANKS,E=R.EXTRA_FIGHTS,RMAX=R.RANK_MAX,RSTAT=R.RANK_STAT,FOE_DMG=R.FOE_DAMAGE;
   const wallBase=(UG_WALL_FROM[start]??45000)/2800;
-  const rankPow=new Float64Array(RMAX+1);for(let r=0;r<=RMAX;r++)rankPow[r]=Math.pow(RSTAT,r);
+  const rpk=RMAX+'|'+RSTAT;
+  let rankPow=ugRankPowCache.get(rpk);
+  if(!rankPow){rankPow=new Float64Array(RMAX+1);for(let r=0;r<=RMAX;r++)rankPow[r]=Math.pow(RSTAT,r);ugRankPowCache.set(rpk,rankPow)}
   const sharedFixed=fixedPath&&K===3&&!growing;
   const map=sharedFixed?fixedMap218(b,limit,wild,guards,R,rankPow):K===3&&!fixed&&!growing&&N<=256&&N>=1&&Number.isInteger(start)&&start>0&&start<=UG_MAX_F&&E.MAX<=2?trialMap210(b,limit,start,seed,wild,guards,R,rankPow):null;
-  const units=map?allies.map(a=>{
-    let unit=map.cache.get(a);
-    if(!unit){unit={scores:[],pairs:[],instant:[]};map.cache.set(a,unit)}
-    return unit;
-  }):null;
   const teamKey=allies.map(a=>a.key).join(';');
   if(ugLastTeam?.key!==teamKey)ugLastTeam={key:teamKey,allies,scales:new Map(),tables:[new Map(),new Map()]};
   else allies=ugLastTeam.allies;
@@ -1730,181 +2042,230 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
   const groups=growing?new Map():null;
   let encounters=ugLastTeam.tables;
   const scales=ugLastTeam.scales;
-  const teamOrder252=new Int32Array(K);
-  const aHp=new Int32Array(K),aSt=new Uint8Array(K),aSlp=new Uint8Array(K),aBit=new Uint8Array(K),aCnf=new Uint8Array(K),aPity=new Uint8Array(K),aSR=new Uint8Array(K),order=new Int32Array(K);
+  const teamOrder252=K<=3?ugBufOrd252:new Int32Array(K);
+  const aHp=K<=3?ugBufHp:new Int32Array(K),aSt=K<=3?ugBufSt:new Uint8Array(K),aSlp=K<=3?ugBufSlp:new Uint8Array(K),aBit=K<=3?ugBufBit:new Uint8Array(K),aCnf=K<=3?ugBufCnf:new Uint8Array(K),aPity=K<=3?ugBufPity:new Uint8Array(K),aSR=K<=3?ugBufSR:new Uint8Array(K),order=K<=3?ugBufOrd:new Int32Array(K);
   let [totFloors,totSec,totSteps,totKo]=prefix?.totals||[0,0,0,0];
-  for(let run=prefix?.meta.n||0;run<N;run++){
-    if(C.tick&&(run&15)===15)C.tick();
-    let progress;
-    if(growing){
-      progress=team.map(m=>m.x||0);allies=initial.slice();encounters=ugLastTeam.tables;
-    }
-    let pa=((seed>>>0)+Math.imul(run+1,2654435761))>>>0;if(!pa)pa=1;
-    let fa=(pa^0x9E3779B9)>>>0;if(!fa)fa=2;
-    const pRand=()=>{pa=pa+0x6D2B79F5|0;let t=Math.imul(pa^pa>>>15,1|pa);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
-    const fRand=fixed?G.PCP.ugDice252(fixed.seed,fixed.seq,'fight'):()=>{fa=fa+0x6D2B79F5|0;let t=Math.imul(fa^fa>>>15,1|fa);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
-    for(let i=0;i<K;i++){aHp[i]=allies[i].maxHp;aSt[i]=0;aSlp[i]=0;aBit[i]=0;aCnf[i]=0;aPity[i]=0;order[i]=teamOrder252[i]=i}
-    let aliveN=K,prevAlive=K,cleared=start-1,steps=0,wallExtra=0,lastAt=0,fCur=start,fightIdx=0;
-    const shuffle252=arr=>{for(let i=K-1;i>0;i--){const j=(fRand()*(i+1))|0,t=arr[i];arr[i]=arr[j];arr[j]=t}};
-    const healTeam=()=>{steps++;if(fixed){shuffle252(teamOrder252);shuffle252(order);order.set(teamOrder252)}for(let i=0;i<K;i++){aHp[i]=allies[i].maxHp;aSt[i]=0;aSlp[i]=0;aBit[i]=0;aCnf[i]=0}aliveN=K};
-    const pickActive=encounter=>{
-      let best=-1,bs=-1;
-      for(let oi=0;oi<K;oi++){const i=order[oi];if(aHp[i]<=0)continue;
-        const sc=map?units[i].scores[encounter.idx]:encounter.scores[i];if(sc>bs){bs=sc;best=i}}
-      return best};
-    const fight=(fid,fLv,sf,index)=>{
-      steps++;
-      // Per-fight Common Random Numbers (CRN) in statistical mode: prevent an
-      // early crit/miss on floor k from desynchronizing all subsequent floors.
-      if(!fixed){
-        fa=(((seed>>>0)^Math.imul(run+1,2654435761)^Math.imul(fCur,2246822519)^Math.imul(++fightIdx,3266489917))>>>0)||2;
-      }
-      if(fixed){shuffle252(teamOrder252);shuffle252(order);fRand()}else shuffle252(order);
-      let encounter;
-      if(map){
-        if(sharedFixed)index=map.index(fid,fLv,sf);
-        encounter=map.foes[index];
-        if(units[0].scores[index]===undefined||units[1].scores[index]===undefined||units[2].scores[index]===undefined)fill210(encounter,allies,units);
-      }else{
-      // Rare low-level encounters must not evict the recurring late-game set.
-      const table=encounters[fLv===100?1:0],key=ugEncounterKey(scales,fid,fLv,sf);
-      encounter=table.get(key);
-      if(!encounter){
-        encounter=ugEncounter(allies,fid,fLv,sf);
-        // Below level 100 the next floor usually has a different level.
-        // Keep only a small window here, without evicting the level-100 set.
-        const cap=fLv===100?1024:256;
-        if(table.size>=cap){
-          const keys=table.keys();
-          for(let i=0;i<cap/2;i++)table.delete(keys.next().value);
+  const statFast=!!(map&&!fixed&&!growing&&K===3);
+  if(statFast){
+    const al0=allies[0],al1=allies[1],al2=allies[2],mHp0=al0.maxHp,mHp1=al1.maxHp,mHp2=al2.maxHp,foes=map.foes;
+    const stOut=ugStatOut570;
+    for(let run=prefix?.meta.n||0;run<N;run++){
+      if(C.tick&&(run&15)===15)C.tick();
+      aHp[0]=mHp0;aHp[1]=mHp1;aHp[2]=mHp2;
+      aSt[0]=aSt[1]=aSt[2]=0;aSlp[0]=aSlp[1]=aSlp[2]=0;aBit[0]=aBit[1]=aBit[2]=0;
+      aCnf[0]=aCnf[1]=aCnf[2]=0;aPity[0]=aPity[1]=aPity[2]=0;
+      order[0]=0;order[1]=1;order[2]=2;
+      stOut[0]=0;stOut[1]=3;
+      let prevAlive=3,cleared=start-1,wallExtra=0,lastAt=0;
+      const path=map.path(run);
+      let pos=0;
+      floors570:for(let f=start;f<=UG_MAX_F;f++){
+        let fightIdx=0;
+        if(f>path.until)path.extend(Math.min(UG_MAX_F,f+15));
+        const pa=path.a;
+        for(;;){
+          const idx=pa[pos++];if(idx===-1)break;
+          if(idx===-2){stOut[0]++;aHp[0]=mHp0;aHp[1]=mHp1;aHp[2]=mHp2;aSt[0]=aSt[1]=aSt[2]=0;aSlp[0]=aSlp[1]=aSlp[2]=0;aBit[0]=aBit[1]=aBit[2]=0;aCnf[0]=aCnf[1]=aCnf[2]=0;stOut[1]=3;continue}
+          if(!fightStat3(al0,al1,al2,foes[idx],seed,run,f,++fightIdx,aHp,aSt,aSlp,aBit,aCnf,aPity,aSR,order,stOut,FOE_DMG))break floors570;
         }
-        table.set(key,encounter);
+        cleared=f;
+        wallExtra+=0.83+wallBase*UG_WALL_SLOW[prevAlive];
+        lastAt=Math.round(stOut[0]+wallExtra);
+        prevAlive=(Math.round(aHp[0]/mHp0*100)>0?1:0)+(Math.round(aHp[1]/mHp1*100)>0?1:0)+(Math.round(aHp[2]/mHp2*100)>0?1:0);
       }
+      const steps=stOut[0];
+      const runEnd=cleared>=UG_MAX_F?lastAt:Math.max(lastAt,Math.round(steps+wallExtra));
+      const runSec=(runEnd+1)*2.8;
+      totSec+=runSec;totSteps+=steps;totFloors+=cleared;totKo+=cleared>=UG_MAX_F?UG_MAX_F:cleared+1;
+      if(floors){floors[run]=cleared;secs[run]=runSec;stepArr[run]=steps}
+      if(samples)samples.push(cleared);
+    }
+  }else{
+  let pa=1,fa=2,fixedDice=null,aliveN=K,steps=0,fCur=start,fightIdx=0,curRun=0,progress=null;
+  const pRand=()=>{pa=pa+0x6D2B79F5|0;let t=Math.imul(pa^pa>>>15,1|pa);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)*2.3283064365386963e-10};
+  const nextFa=()=>{fa=fa+0x6D2B79F5|0;let t=Math.imul(fa^fa>>>15,1|fa);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)*2.3283064365386963e-10};
+  const fRand=fixed?()=>fixedDice():nextFa;
+  const shuffle252=arr=>{for(let i=K-1;i>0;i--){const j=(fRand()*(i+1))|0,t=arr[i];arr[i]=arr[j];arr[j]=t}};
+  const healTeam=()=>{steps++;if(fixed){shuffle252(teamOrder252);shuffle252(order);for(let i=0;i<K;i++)order[i]=teamOrder252[i]}for(let i=0;i<K;i++){aHp[i]=allies[i].maxHp;aSt[i]=0;aSlp[i]=0;aBit[i]=0;aCnf[i]=0}aliveN=K};
+  const pickActive=encounter=>{
+    let best=-1,bs=-1;
+    if(map){
+      const eidx=encounter.idx;
+      for(let oi=0;oi<K;oi++){const i=order[oi];if(aHp[i]<=0)continue;const sc=allies[i].scores570[eidx];if(sc>bs){bs=sc;best=i}}
+    }else{
+      const scs=encounter.scores;
+      for(let oi=0;oi<K;oi++){const i=order[oi];if(aHp[i]<=0)continue;const sc=scs[i];if(sc>bs){bs=sc;best=i}}
+    }
+    return best};
+  const fight=(fid,fLv,sf,index)=>{
+    steps++;
+    // Per-fight Common Random Numbers (CRN) in statistical mode: prevent an
+    // early crit/miss on floor k from desynchronizing all subsequent floors.
+    if(!fixed){
+      fa=(((seed>>>0)^Math.imul(curRun+1,2654435761)^Math.imul(fCur,2246822519)^Math.imul(++fightIdx,3266489917))>>>0)||2;
+    }
+    if(fixed){shuffle252(teamOrder252);shuffle252(order);fRand()}else shuffle252(order);
+    let encounter;
+    if(map){
+      if(sharedFixed)index=map.index(fid,fLv,sf);
+      encounter=map.foes[index];
+      if(index>=allies[0].scores570.length||!allies[0].scores570[index]||index>=allies[1].scores570.length||!allies[1].scores570[index]||index>=allies[2].scores570.length||!allies[2].scores570[index])fill210(encounter,allies);
+    }else{
+    // Rare low-level encounters must not evict the recurring late-game set.
+    const table=encounters[fLv===100?1:0],key=ugEncounterKey(scales,fid,fLv,sf);
+    encounter=table.get(key);
+    if(!encounter){
+      encounter=ugEncounter(allies,fid,fLv,sf);
+      // Below level 100 the next floor usually has a different level.
+      // Keep only a small window here, without evicting the level-100 set.
+      const cap=fLv===100?1024:256;
+      if(table.size>=cap){
+        const keys=table.keys();
+        for(let i=0;i<cap/2;i++)table.delete(keys.next().value);
       }
-      const {foe:fb,pairs:curPairs,conf:fConfSelf}=encounter,fMaxHp=fb.maxHp,fSpe=fb.st.spe;
-      let fHp=fMaxHp,fSt=0,fSlp=0,fBit=0,fCnf=0,fPity=0,fSR=0;
-      for(let i=0;i<K;i++){aSR[i]=0;aCnf[i]=0}
-      let act=pickActive(encounter);let turn=0,calm=0,pairSeat=-1,duel;
-      if(map&&!fixed&&K<=3&&act>=0&&!aSt[act]){
-        const fast=units[act].instant;
-        if(fast[index]===undefined)fast[index]=instant210(allies[act],fb);
-        if(fast[index]){
-          steps++;fa=fa+Math.imul(aPity[act]?2:3,0x6D2B79F5)|0;aPity[act]=0;
+      table.set(key,encounter);
+    }
+    }
+    const {foe:fb,pairs:curPairs,conf:fConfSelf}=encounter,fMaxHp=fb.maxHp,fSpe=fb.st.spe;
+    let fHp=fMaxHp,fSt=0,fSlp=0,fBit=0,fCnf=0,fPity=0,fSR=0;
+    for(let i=0;i<K;i++){aSR[i]=0;aCnf[i]=0}
+    let act=pickActive(encounter);let turn=0,calm=0,pairSeat=-1,duel;
+    if(map&&!fixed&&K<=3&&act>=0&&!aSt[act]){
+      const alFast=allies[act];
+      if(index>=alFast.instant570.length)ensureAllyCap570(alFast,index);
+      let inst=alFast.instant570[index];
+      if(!inst)inst=alFast.instant570[index]=instant210(alFast,fb)?2:1;
+      if(inst===2){
+        steps++;fa=fa+Math.imul(aPity[act]?2:3,0x6D2B79F5)|0;aPity[act]=0;
+        return true;
+      }
+    }
+    while(fHp>0&&aliveN>0){
+      if(act<0||aHp[act]<=0){act=pickActive(encounter);steps++;if(act<0)break}
+      const al=allies[act];
+      const sA=al.spe*(aSt[act]===5?0.25:1),sF=fSpe*(fSt===5?0.25:1);
+      const allyFirst=sA>sF?true:sF>sA?false:(fixed?fRand()>=0.5:fRand()<0.5);
+      for(let step=0;step<2&&fHp>0&&aliveN>0;step++){
+        const isAlly=step===0?allyFirst:!allyFirst;steps++;
+        const al=allies[act];
+        if(pairSeat!==act){duel=map?pair211(encounter,al):curPairs[act]||pair210(encounter,act,al);pairSeat=act}
+        const p=duel,lgA=p.a.gap,lgF=p.f.gap;
+        if(isAlly){
+          if(aHp[act]<=0){aCnf[act]=0;break}
+          let skip=false;const st=aSt[act];
+          if(st===3){if(aSlp[act]>0){aSlp[act]--;skip=true}else aSt[act]=0}
+          else if(st===4){if(fRand()>=0.2)skip=true;else aSt[act]=0}
+          else if(st===5){aBit[act]++;if(fRand()<0.25)skip=true}
+          if(!skip&&aCnf[act]>0){if(--aCnf[act]>0&&fRand()<0.33){calm=0;aHp[act]-=al.confSelf;if(aHp[act]<=0){aHp[act]=0;aliveN--;aCnf[act]=0}skip=true}}
+          if(!skip&&aHp[act]>0){
+            if(fixed)fRand();
+            if(!(fixed&&al.id===132&&fid===132)){
+            const aIdx=(aSt[act]===1?1:aSt[act]===2?2:0)*3+(fSt===3?1:fSt===4?2:0);
+            const pa0=aIdx===0?p.a.l0:null;
+            const lMv=pa0?(fHp<=pa0.max?ugFinisherHit(p.a,pa0,fHp):null):ugFinisher(p.a,aIdx,fHp,1);
+            let smUse=null;if(!lMv&&p.aSm){for(let si=p.aSm.length-1;si>=0;si--){const sm=p.aSm[si];if(sm.code===6?fCnf===0:fSt===0){smUse=sm;break}}}
+            const spec=lMv||(aIdx===0&&p.a.main?p.a.main:ugBest(p.a,aIdx)),mv=spec.info;
+            if(smUse&&(fRand()<0.3||mv.tl)){const res=smUse.code>=3&&smUse.code<=5?(fSR<3?UG_SR_RES[fSR]:0.25):1;
+              if(fRand()*100<smUse.ch*res){if(smUse.code===6)fCnf=2+((fRand()*4)|0);else{fSt=smUse.code;fBit=0;if(fSt===3)fSlp=1+((fRand()*3)|0);if(fSt>=3&&fSt<=5)fSR++}calm=0}}
+            else if(mv.pow>0){let hit=true;if(aPity[act])aPity[act]=0;else if(fRand()*100>mv.acc){aPity[act]=1;hit=false}
+              if(hit&&mv.eff!==0){let d=0;const m=mv.mult*lgA;
+                if(mv.mhKind===0){d=Math.floor((spec.k+2)*m*(fRand()<1/24?1.5:1)*(0.85+fRand()*0.15));if(d<1)d=1}
+                else{let hits=mv.mhN;if(mv.mhKind===2){let u=fRand();hits=2;for(let j=0;j<4;j++){u-=ENG_MH_ODDS[j];if(u<=0)break;hits=j+3}}
+                  let rem=fHp;for(let h=0;h<hits&&(fixed||rem>0);h++){const kv=mv.mhKind===3?spec.k[h]:spec.k;let hd=Math.floor((kv+2)*m*(fRand()<1/24?1.5:1)*(0.85+fRand()*0.15));if(hd<1)hd=1;if(rem>0)d+=hd;rem-=hd}}
+                if(d>0){calm=0;fHp-=d;if(fHp<=0){fHp=0;break}if(fSt===4&&mv.isFire)fSt=0;
+                  if(mv.stCode){const sc=mv.stCode===7?(fixed?[1,5,4][Math.floor(fRand()*3)]:(fRand()<1/3?1:fRand()<0.5?5:4)):mv.stCode;
+                    const res=sc>=3&&sc<=5?(fSR<3?UG_SR_RES[fSR]:0.25):1;
+                    if(fRand()*100<mv.stCh*res&&(sc===6?fCnf===0:(fSt===0&&!(fb.imm&(1<<sc))))){
+                      if(sc===6)fCnf=2+((fRand()*4)|0);else{fSt=sc;fBit=0;if(fSt===3)fSlp=1+((fRand()*3)|0);if(fSt>=3&&fSt<=5)fSR++}}}}}}}
+          }
+          if(fHp>0&&aHp[act]>0){if(aSt[act]===5){if(aBit[act]>=3){aSt[act]=0;aBit[act]=0}}
+            else if(aSt[act]===1||aSt[act]===2){calm=0;aHp[act]-=Math.max(1,(al.maxHp>>3));if(aHp[act]<=0){aHp[act]=0;aliveN--;aCnf[act]=0}else if(++aBit[act]>=5){aSt[act]=0;aBit[act]=0}}}
+          if(aHp[act]<=0&&aliveN>0){act=pickActive(encounter);steps++;if(!fixed||step===1)break}
+        }else{
+          if(fHp<=0||aHp[act]<=0)break;
+          let skip=false;
+          if(fSt===3){if(fSlp>0){fSlp--;skip=true}else fSt=0}
+          else if(fSt===4){if(fRand()>=0.2)skip=true;else fSt=0}
+          else if(fSt===5){fBit++;if(fRand()<0.25)skip=true}
+          if(!skip&&fCnf>0){if(--fCnf>0&&fRand()<0.33){calm=0;fHp-=fConfSelf;if(fHp<=0){fHp=0;break}skip=true}}
+          if(!skip&&fHp>0&&aHp[act]>0){
+            if(fixed)fRand();
+            if(!(fixed&&al.id===132&&fid===132)){
+            const fIdx=(fSt===1?1:fSt===2?2:0)*3+(aSt[act]===3?1:aSt[act]===4?2:0);
+            const pf0=fIdx===0?p.f.l0:null;
+            const lMv=pf0?(aHp[act]<=pf0.max?ugFinisherHit(p.f,pf0,aHp[act]):null):ugFinisher(p.f,fIdx,aHp[act],FOE_DMG);
+            let smUse=null;if(!lMv&&p.fSm){for(let si=p.fSm.length-1;si>=0;si--){const sm=p.fSm[si];if(sm.code===6?aCnf[act]===0:aSt[act]===0){smUse=sm;break}}}
+            const spec=lMv||(fIdx===0&&p.f.main?p.f.main:ugBest(p.f,fIdx)),mv=spec.info;
+            if(smUse&&(fRand()<0.3||mv.tl)){const sr=aSR[act],res=smUse.code>=3&&smUse.code<=5?(sr<3?UG_SR_RES[sr]:0.25):1;
+              if(fRand()*100<smUse.ch*res){if(smUse.code===6)aCnf[act]=2+((fRand()*4)|0);else{aSt[act]=smUse.code;aBit[act]=0;if(aSt[act]===3)aSlp[act]=1+((fRand()*3)|0);if(aSt[act]>=3&&aSt[act]<=5)aSR[act]++}calm=0}}
+            else if(mv.pow>0){let hit=true;if(fPity)fPity=0;else if(fRand()*100>mv.acc){fPity=1;hit=false}
+              if(hit&&mv.eff!==0){let d=0;const m=mv.mult*lgF;
+                if(mv.mhKind===0){d=Math.floor((spec.k+2)*m*(fRand()<1/24?1.5:1)*(0.85+fRand()*0.15));if(d<1)d=1;d=Math.round(d*FOE_DMG);if(d<1)d=1}
+                else{let hits=mv.mhN;if(mv.mhKind===2){let u=fRand();hits=2;for(let j=0;j<4;j++){u-=ENG_MH_ODDS[j];if(u<=0)break;hits=j+3}}
+                  let rem=aHp[act];for(let h=0;h<hits&&(fixed||rem>0);h++){const kv=mv.mhKind===3?spec.k[h]:spec.k;let hd=Math.floor((kv+2)*m*(fRand()<1/24?1.5:1)*(0.85+fRand()*0.15));if(hd<1)hd=1;hd=Math.round(hd*FOE_DMG);if(hd<1)hd=1;if(rem>0)d+=hd;rem-=hd}}
+                if(d>0){calm=0;aHp[act]-=d;if(aHp[act]<=0){aHp[act]=0;aliveN--;aCnf[act]=0}
+                  else{if(aSt[act]===4&&mv.isFire)aSt[act]=0;
+                    if(mv.stCode){const sc=mv.stCode===7?(fixed?[1,5,4][Math.floor(fRand()*3)]:(fRand()<1/3?1:fRand()<0.5?5:4)):mv.stCode;
+                      const sr=aSR[act],res=sc>=3&&sc<=5?(sr<3?UG_SR_RES[sr]:0.25):1;
+                      if(fRand()*100<mv.stCh*res&&(sc===6?aCnf[act]===0:(aSt[act]===0&&!(al.imm&(1<<sc))))){
+                        if(sc===6)aCnf[act]=2+((fRand()*4)|0);else{aSt[act]=sc;aBit[act]=0;if(aSt[act]===3)aSlp[act]=1+((fRand()*3)|0);if(aSt[act]>=3&&aSt[act]<=5)aSR[act]++}}}}}}}}
+          }
+          if(fHp>0){if(fSt===5){if(fBit>=3){fSt=0;fBit=0}}
+            else if(fSt===1||fSt===2){calm=0;fHp-=Math.max(1,(fMaxHp>>3));if(fHp<=0){fHp=0;break}else if(++fBit>=5){fSt=0;fBit=0}}}
+          if(aHp[act]<=0&&aliveN>0){act=pickActive(encounter);steps++;break}
+        }
+      }
+      if(fHp>0&&aliveN>0){
+        turn++;
+        if(++calm>8||turn>200){
+          steps++;
+          let hp=0,max=0;
+          for(let i=0;i<K;i++){max+=allies[i].maxHp;if(aHp[i]>0)hp+=aHp[i]}
+          if(max&&hp/max>fHp/fMaxHp){fHp=0;break}
           return true;
         }
       }
-      while(fHp>0&&aliveN>0){
-        if(act<0||aHp[act]<=0){act=pickActive(encounter);steps++;if(act<0)break}
-        const al=allies[act];
-        const sA=al.spe*(aSt[act]===5?0.25:1),sF=fSpe*(fSt===5?0.25:1);
-        const allyFirst=sA>sF?true:sF>sA?false:(fixed?fRand()>=0.5:fRand()<0.5);
-        for(let step=0;step<2&&fHp>0&&aliveN>0;step++){
-          const isAlly=step===0?allyFirst:!allyFirst;steps++;
-          const al=allies[act];
-          if(pairSeat!==act){duel=map?pair211(encounter,act,al,units):curPairs[act]||pair210(encounter,act,al);pairSeat=act}
-          const p=duel,lgA=p.a.gap,lgF=p.f.gap;
-          if(isAlly){
-            if(aHp[act]<=0){aCnf[act]=0;break}
-            let skip=false;const st=aSt[act];
-            if(st===3){if(aSlp[act]>0){aSlp[act]--;skip=true}else aSt[act]=0}
-            else if(st===4){if(fRand()>=0.2)skip=true;else aSt[act]=0}
-            else if(st===5){aBit[act]++;if(fRand()<0.25)skip=true}
-            if(!skip&&aCnf[act]>0){if(--aCnf[act]>0&&fRand()<0.33){calm=0;aHp[act]-=al.confSelf;if(aHp[act]<=0){aHp[act]=0;aliveN--;aCnf[act]=0}skip=true}}
-            if(!skip&&aHp[act]>0){
-              if(fixed)fRand();
-              if(!(fixed&&al.id===132&&fid===132)){
-              const aIdx=(aSt[act]===1?1:aSt[act]===2?2:0)*3+(fSt===3?1:fSt===4?2:0);
-              const lMv=ugFinisher(p.a,aIdx,fHp,1);
-              let smUse=null;if(!lMv&&p.aSm){for(let si=p.aSm.length-1;si>=0;si--){const sm=p.aSm[si];if(sm.code===6?fCnf===0:fSt===0){smUse=sm;break}}}
-              const spec=lMv||ugBest(p.a,aIdx),mv=spec.info;
-              if(smUse&&(fRand()<0.3||mv.tl)){const res=smUse.code>=3&&smUse.code<=5?Math.max(0.25,Math.pow(0.6,fSR)):1;
-                if(fRand()*100<smUse.ch*res){if(smUse.code===6)fCnf=2+((fRand()*4)|0);else{fSt=smUse.code;fBit=0;if(fSt===3)fSlp=1+((fRand()*3)|0);if(fSt>=3&&fSt<=5)fSR++}calm=0}}
-              else if(mv.pow>0){let hit=true;if(aPity[act])aPity[act]=0;else if(fRand()*100>mv.acc){aPity[act]=1;hit=false}
-                if(hit&&mv.eff!==0){let d=0;const m=mv.mult*lgA;
-                  if(mv.mhKind===0){d=Math.floor((spec.k+2)*m*(fRand()<1/24?1.5:1)*(0.85+fRand()*0.15));if(d<1)d=1}
-                  else{let hits=mv.mhN;if(mv.mhKind===2){let u=fRand();hits=2;for(let j=0;j<4;j++){u-=ENG_MH_ODDS[j];if(u<=0)break;hits=j+3}}
-                    let rem=fHp;for(let h=0;h<hits&&(fixed||rem>0);h++){const kv=mv.mhKind===3?spec.k[h]:spec.k;let hd=Math.floor((kv+2)*m*(fRand()<1/24?1.5:1)*(0.85+fRand()*0.15));if(hd<1)hd=1;if(rem>0)d+=hd;rem-=hd}}
-                  if(d>0){calm=0;fHp-=d;if(fHp<=0){fHp=0;break}if(fSt===4&&mv.isFire)fSt=0;
-                    if(mv.stCode){const sc=mv.stCode===7?(fixed?[1,5,4][Math.floor(fRand()*3)]:(fRand()<1/3?1:fRand()<0.5?5:4)):mv.stCode;
-                      const res=sc>=3&&sc<=5?Math.max(0.25,Math.pow(0.6,fSR)):1;
-                      if(fRand()*100<mv.stCh*res&&(sc===6?fCnf===0:(fSt===0&&!(fb.imm&(1<<sc))))){
-                        if(sc===6)fCnf=2+((fRand()*4)|0);else{fSt=sc;fBit=0;if(fSt===3)fSlp=1+((fRand()*3)|0);if(fSt>=3&&fSt<=5)fSR++}}}}}}}
-            }
-            if(fHp>0&&aHp[act]>0){if(aSt[act]===5){if(aBit[act]>=3){aSt[act]=0;aBit[act]=0}}
-              else if(aSt[act]===1||aSt[act]===2){calm=0;aHp[act]-=Math.max(1,(al.maxHp>>3));if(aHp[act]<=0){aHp[act]=0;aliveN--;aCnf[act]=0}else if(++aBit[act]>=5){aSt[act]=0;aBit[act]=0}}}
-            if(aHp[act]<=0&&aliveN>0){act=pickActive(encounter);steps++;if(!fixed||step===1)break}
-          }else{
-            if(fHp<=0||aHp[act]<=0)break;
-            let skip=false;
-            if(fSt===3){if(fSlp>0){fSlp--;skip=true}else fSt=0}
-            else if(fSt===4){if(fRand()>=0.2)skip=true;else fSt=0}
-            else if(fSt===5){fBit++;if(fRand()<0.25)skip=true}
-            if(!skip&&fCnf>0){if(--fCnf>0&&fRand()<0.33){calm=0;fHp-=fConfSelf;if(fHp<=0){fHp=0;break}skip=true}}
-            if(!skip&&fHp>0&&aHp[act]>0){
-              if(fixed)fRand();
-              if(!(fixed&&al.id===132&&fid===132)){
-              const fIdx=(fSt===1?1:fSt===2?2:0)*3+(aSt[act]===3?1:aSt[act]===4?2:0);
-              const lMv=ugFinisher(p.f,fIdx,aHp[act],R.FOE_DAMAGE);
-              let smUse=null;if(!lMv&&p.fSm){for(let si=p.fSm.length-1;si>=0;si--){const sm=p.fSm[si];if(sm.code===6?aCnf[act]===0:aSt[act]===0){smUse=sm;break}}}
-              const spec=lMv||ugBest(p.f,fIdx),mv=spec.info;
-              if(smUse&&(fRand()<0.3||mv.tl)){const res=smUse.code>=3&&smUse.code<=5?Math.max(0.25,Math.pow(0.6,aSR[act])):1;
-                if(fRand()*100<smUse.ch*res){if(smUse.code===6)aCnf[act]=2+((fRand()*4)|0);else{aSt[act]=smUse.code;aBit[act]=0;if(aSt[act]===3)aSlp[act]=1+((fRand()*3)|0);if(aSt[act]>=3&&aSt[act]<=5)aSR[act]++}calm=0}}
-              else if(mv.pow>0){let hit=true;if(fPity)fPity=0;else if(fRand()*100>mv.acc){fPity=1;hit=false}
-                if(hit&&mv.eff!==0){let d=0;const m=mv.mult*lgF;
-                  if(mv.mhKind===0){d=Math.floor((spec.k+2)*m*(fRand()<1/24?1.5:1)*(0.85+fRand()*0.15));if(d<1)d=1;d=Math.round(d*R.FOE_DAMAGE);if(d<1)d=1}
-                  else{let hits=mv.mhN;if(mv.mhKind===2){let u=fRand();hits=2;for(let j=0;j<4;j++){u-=ENG_MH_ODDS[j];if(u<=0)break;hits=j+3}}
-                    let rem=aHp[act];for(let h=0;h<hits&&(fixed||rem>0);h++){const kv=mv.mhKind===3?spec.k[h]:spec.k;let hd=Math.floor((kv+2)*m*(fRand()<1/24?1.5:1)*(0.85+fRand()*0.15));if(hd<1)hd=1;hd=Math.round(hd*R.FOE_DAMAGE);if(hd<1)hd=1;if(rem>0)d+=hd;rem-=hd}}
-                  if(d>0){calm=0;aHp[act]-=d;if(aHp[act]<=0){aHp[act]=0;aliveN--;aCnf[act]=0}
-                    else{if(aSt[act]===4&&mv.isFire)aSt[act]=0;
-                      if(mv.stCode){const sc=mv.stCode===7?(fixed?[1,5,4][Math.floor(fRand()*3)]:(fRand()<1/3?1:fRand()<0.5?5:4)):mv.stCode;
-                        const res=sc>=3&&sc<=5?Math.max(0.25,Math.pow(0.6,aSR[act])):1;
-                        if(fRand()*100<mv.stCh*res&&(sc===6?aCnf[act]===0:(aSt[act]===0&&!(al.imm&(1<<sc))))){
-                          if(sc===6)aCnf[act]=2+((fRand()*4)|0);else{aSt[act]=sc;aBit[act]=0;if(aSt[act]===3)aSlp[act]=1+((fRand()*3)|0);if(aSt[act]>=3&&aSt[act]<=5)aSR[act]++}}}}}}}}
-            }
-            if(fHp>0){if(fSt===5){if(fBit>=3){fSt=0;fBit=0}}
-              else if(fSt===1||fSt===2){calm=0;fHp-=Math.max(1,(fMaxHp>>3));if(fHp<=0){fHp=0;break}else if(++fBit>=5){fSt=0;fBit=0}}}
-            if(aHp[act]<=0&&aliveN>0){act=pickActive(encounter);steps++;break}
-          }
+    }
+    if(fixed&&fHp<=0&&aliveN>0&&sh?.ugCoin252)fRand();
+    if(growing&&fHp<=0&&aliveN>0){
+      let changed=false;
+      for(let i=0;i<K;i++){
+        const old=allies[i],m=team[i];let level=old.lv;
+        if(level>=rules.cap||ugIsBorrowed(m))continue;
+        progress[i]+=C.ugEarn123(fid,fLv,i===act);
+        while(level<rules.cap){
+          const need=candyCost(level,m.r||0,rules);
+          if(progress[i]<need)break;
+          progress[i]-=need;level++;
         }
-        if(fHp>0&&aliveN>0){
-          turn++;
-          if(++calm>8||turn>200){
-            steps++;
-            let hp=0,max=0;
-            for(let i=0;i<K;i++){max+=allies[i].maxHp;if(aHp[i]>0)hp+=aHp[i]}
-            if(max&&hp/max>fHp/fMaxHp){fHp=0;break}
-            return true;
-          }
-        }
+        if(level===old.lv)continue;
+        changed=true;
+        if(!variants[i].has(level))variants[i].set(level,ugCompileAlly({...m,l:level,_o:{...m._o,level}},sh,night,!!fixed));
+        allies[i]=variants[i].get(level);
+        if(aHp[i]>0)aHp[i]+=allies[i].maxHp-old.maxHp;
       }
-      if(fixed&&fHp<=0&&aliveN>0&&sh?.ugCoin252)fRand();
-      if(growing&&fHp<=0&&aliveN>0){
-        let changed=false;
-        for(let i=0;i<K;i++){
-          const old=allies[i],m=team[i];let level=old.lv;
-          if(level>=rules.cap||ugIsBorrowed(m))continue;
-          progress[i]+=C.ugEarn123(fid,fLv,i===act);
-          while(level<rules.cap){
-            const need=candyCost(level,m.r||0,rules);
-            if(progress[i]<need)break;
-            progress[i]-=need;level++;
-          }
-          if(level===old.lv)continue;
-          changed=true;
-          if(!variants[i].has(level))variants[i].set(level,ugCompileAlly({...m,l:level,_o:{...m._o,level}},sh,night,!!fixed));
-          allies[i]=variants[i].get(level);
-          if(aHp[i]>0)aHp[i]+=allies[i].maxHp-old.maxHp;
+      if(changed){
+        const band=allies.map(x=>x.lv).join('/');
+        if(!groups.has(band)){
+          if(groups.size>=24)groups.delete(groups.keys().next().value);
+          groups.set(band,[new Map(),new Map()]);
         }
-        if(changed){
-          const band=allies.map(x=>x.lv).join('/');
-          if(!groups.has(band)){
-            if(groups.size>=24)groups.delete(groups.keys().next().value);
-            groups.set(band,[new Map(),new Map()]);
-          }
-          encounters=groups.get(band);
-        }
+        encounters=groups.get(band);
       }
-      return aliveN>0};
+    }
+    return aliveN>0};
+  for(let run=prefix?.meta.n||0;run<N;run++){
+    curRun=run;
+    if(C.tick&&(run&15)===15)C.tick();
+    if(growing){
+      progress=team.map(m=>m.x||0);allies=initial.slice();encounters=ugLastTeam.tables;
+    }
+    pa=((seed>>>0)+Math.imul(run+1,2654435761))>>>0;if(!pa)pa=1;
+    fa=(pa^0x9E3779B9)>>>0;if(!fa)fa=2;
+    if(fixed)fixedDice=G.PCP.ugDice252(fixed.seed,fixed.seq,'fight');
+    for(let i=0;i<K;i++){aHp[i]=allies[i].maxHp;aSt[i]=0;aSlp[i]=0;aBit[i]=0;aCnf[i]=0;aPity[i]=0;order[i]=teamOrder252[i]=i}
+    aliveN=K;steps=0;fCur=start;fightIdx=0;
+    let prevAlive=K,cleared=start-1,wallExtra=0,lastAt=0;
     const path=!fixed&&map?.path(run);
     let pos=0;
     floors210:for(let f=start;f<=UG_MAX_F;f++){
@@ -1946,11 +2307,13 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
       for(let i=0;i<K;i++)if(Math.round(aHp[i]/allies[i].maxHp*100)>0)prevAlive++;
     }
     const runEnd=cleared>=UG_MAX_F?lastAt:Math.max(lastAt,Math.round(steps+wallExtra));
-    totSec+=(runEnd+1)*2.8;totSteps+=steps;totFloors+=cleared;totKo+=cleared>=UG_MAX_F?UG_MAX_F:cleared+1;
-    if(floors)floors[run]=cleared;
+    const runSec=(runEnd+1)*2.8;
+    totSec+=runSec;totSteps+=steps;totFloors+=cleared;totKo+=cleared>=UG_MAX_F?UG_MAX_F:cleared+1;
+    if(floors){floors[run]=cleared;secs[run]=runSec;stepArr[run]=steps}
     if(samples)samples.push(cleared);
   }
-  const out={floor:totFloors/N,floors,totals:[totFloors,totSec,totSteps,totKo],meta:{...(fixed?.trace?{trace:fixed.trace}:{}),seconds:totSec/N,steps:totSteps/N,koFloor:totKo/N,n:N,...(growing?{growth:true}:{})}};
+  }
+  const out={floor:totFloors/N,floors,secs,stepArr,totals:[totFloors,totSec,totSteps,totKo],meta:{...(fixed?.trace?{trace:fixed.trace}:{}),seconds:totSec/N,steps:totSteps/N,koFloor:totKo/N,n:N,...(growing?{growth:true}:{})}};
   if(!hit||N>hit.meta.n||fixed?.trace){
     if(!hit&&engUgMemo.size>=4096)engUgMemo.delete(engUgMemo.keys().next().value);
     engUgMemo.set(mk,out);
