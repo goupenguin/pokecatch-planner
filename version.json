@@ -1,11 +1,10 @@
 {
-  "version": "4.0.89",
-  "summary": "统一首领推荐与原生自动配队引擎，修复全场景78+好友借宠合排、0.6.332虚拟列表选队、地下防抖锁队及空闲预计算",
-  "sha256": "07d66bb146f20e64e0d5deb64406a9e8ae55a51e95c805af8e4df69e5b080d32",
-  "firefoxSha256": "8b5f33753cb1a2013682546f1e66ff37e52cabf0e3e327f3d909a3acb0dda5ca",
-  "userscriptSha256": "de66d9567d836beb99a44f7aac2ce9f1942f8b9163922c7e91a8f104a6d7e07a",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/5100471c16f2592c1c21b95d9b276a045dbf7415/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/5100471c16f2592c1c21b95d9b276a045dbf7415/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/5100471c16f2592c1c21b95d9b276a045dbf7415/pcplanner.user.js",
-  "revision": "5100471c16f2592c1c21b95d9b276a045dbf7415"
+  "version": "4.0.90",
+  "summary": "修复地下自动换队与0.6.332虚拟列表/隔离环境/后台存盘中断，同步0.6.332天气超级团战、达克莱伊与死号转糖",
+  "sha256": "b46a9f3c58bd4268b47947976ea3b8e3ca5c74de064a197e9c513bd754584b7b",
+  "firefoxSha256": "767bf9b7368065f67acc0aa8600acf7d8368f2d74c715528c85cc9e0fad16e86",
+  "userscriptSha256": "5fc94f8eb4885171e0beed0f941344e5377370161741cb1498189e06f28cfb90",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
