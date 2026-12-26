@@ -14,7 +14,7 @@ const T_ITEM = { atk: 'taste-spicy', spa: 'taste-dry', def: 'taste-sour', spd: '
 const TYPE_ZH = { normal:'一般', fire:'火', water:'水', electric:'电', grass:'草', ice:'冰', fighting:'格斗', poison:'毒', ground:'地面', flying:'飞行', psychic:'超能力', bug:'虫', rock:'岩石', ghost:'幽灵', dragon:'龙', dark:'恶', steel:'钢', fairy:'妖精' };
 
 const PREF_ALLOWLIST = [
-  'pcp-dexf', 'pcp-boxf', 'pcp-boxsort', 'pcp-render74', 'pcpHudOp', 'pcpHud220',
+  'pcp-dexf', 'pcp-boxf', 'pcp-boxsort', 'pcp-render74', 'pcp-game-boost579', 'pcpHudOp', 'pcpHud220',
   'pcpHudMini', 'pcp-goal', 'pcp-skin', 'pcp-zoom', 'pcp-text224', 'pcp-fit'
 ];
 
@@ -271,7 +271,14 @@ function importPrefs(jsonText){
 }
 
 function settingsQuickHub(snap, ctx = {}){
-  const renderMode = (() => { try{ return localStorage.getItem('pcp-render74') || 'auto'; }catch(_){ return 'auto'; } })();
+  const h74 = ctx.health74 || null;
+  const renderMode = h74?.mode || (() => { try{ return localStorage.getItem('pcp-render74') || 'auto'; }catch(_){ return 'auto'; } })();
+  const boostOn = h74 && typeof h74.boost === 'boolean' ? h74.boost : (() => { try{ return localStorage.getItem('pcp-game-boost579') !== '0'; }catch(_){ return true; } })();
+  const boostNote = boostOn
+    ? (h74?.nativePerfRestartHint
+        ? '已开启（大列表虚拟渲染 + 战斗重排隔离 + 异步解码）；原生零空转已写入，刷新游戏后后台闪光扫描与天气粒子彻底归零'
+        : '已开启 · 大列表虚拟渲染、战斗重排隔离、精灵图异步解码与原生后台装饰降载生效中（不动存档与游戏时钟）')
+    : '已关闭 · 已还原游戏原生渲染配置';
   const localDex = Array.isArray(snap?.dexCaught) ? snap.dexCaught.length : (snap?.mons?.length || 0);
   const localShiny = Array.isArray(snap?.dexShiny) ? snap.dexShiny.length : (snap?.mons?.filter(m => m.s).length || 0);
   const localWild = snap?.wildN ?? '—';
@@ -295,7 +302,8 @@ function settingsQuickHub(snap, ctx = {}){
   return `<section class="card settings570" data-settings570="1">
     <div class="ck570-head"><strong>⚡ 常用设置直达</strong><span class="ck570-stat">v${verLabel}</span></div>
     <div class="s570-grid">
-      <div class="s570-tile"><span>⚡ 渲染与省电模式</span><div class="s570-row"><button type="button" class="chip ${renderMode === 'auto' ? 'on' : ''}" data-s570-render="auto">自动</button><button type="button" class="chip ${renderMode === 'lite' ? 'on' : ''}" data-s570-render="lite">轻量省电</button><button type="button" class="chip ${renderMode === 'full' ? 'on' : ''}" data-s570-render="full">完整效果</button></div></div>
+      <div class="s570-tile"><span>⚡ 渲染与省电模式</span><div class="s570-row"><button type="button" class="chip ${renderMode === 'auto' ? 'on' : ''}" data-s570-render="auto">自动</button><button type="button" class="chip ${renderMode === 'lite' ? 'on' : ''}" data-s570-render="lite">轻量省电</button><button type="button" class="chip ${renderMode === 'full' ? 'on' : ''}" data-s570-render="full">完整效果</button><button type="button" class="chip ${renderMode === 'safe' ? 'on' : ''}" data-s570-render="safe">极简</button></div></div>
+      <div class="s570-tile" data-s579-boost-tile><span>🚀 游戏流畅加速（提帧降载）</span><div class="s570-row"><button type="button" class="chip ${boostOn ? 'on' : ''}" data-s570-boost="1">已开启</button><button type="button" class="chip ${!boostOn ? 'on' : ''}" data-s570-boost="0">关闭</button></div><small>${esc(boostNote)}</small></div>
       <div class="s570-tile" data-s575-idle><span>🌙 闲时自动预热（5 分钟无操作）</span><small>${esc(idleTxt)}</small></div>
       <div class="s570-tile"><span>☁️ 本机 vs 云端只读对照</span><small data-s570-syncdiff>${syncDiff}</small></div>
       <div class="s570-tile"><span>🧰 偏好备份（不含存档隐私）</span><div class="s570-row"><button type="button" class="chip" data-s570-export>导出配置</button><button type="button" class="chip" data-s570-import>导入配置</button></div><small data-s570-prefmsg></small></div>
