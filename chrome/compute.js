@@ -355,13 +355,27 @@ function ugJointPlan(snap,SH,zones,runsLeft,usedToday,roster=PCP.ugRoster(snap))
   const used=new Set((usedToday||[]).map(String));
   const Z=zones.filter(b=>D.ug.biomes[b]);const nRuns=Math.max(0,Math.min(runsLeft,roster.runs,Z.length));
   if(!Z.length||!nRuns)return {plan:[],total:0,greedyTotal:0,zones:Z,runs:nRuns};
-  const memo=new Map(),fastDep=Cc.ugDepthFast||Cc.ugDepth;
-  const tKey579=(b,t)=>t.length===3?b+'|'+t[0].u+'|'+t[1].u+'|'+t[2].u:b+'|'+JSON.stringify(t.map(m=>m.u));
-  const dep=(b,t)=>{const k=tKey579(b,t);let v=memo.get(k);if(v===undefined){v=fastDep(b,t,SH,1,24,5);memo.set(k,v)}return v};
-  const qmemo=new Map();const qd=(b,t)=>{const k=tKey579(b,t);let v=qmemo.get(k);if(v===undefined){v=fastDep(b,t,SH,1,12,5);qmemo.set(k,v)}return v};
+  const fastDep=Cc.ugDepthFast||Cc.ugDepth;
   const pools={};for(const b of Z)pools[b]=Cc.ugPool(b,roster.pool(b).filter(mon=>!used.has(String(mon.u))),SH,24);
+  // Ordered triples from the shortlisted zones only. Exchanges can move a
+  // candidate outside its original pool, so all zones use the same uid index.
+  const index=new Map(),zonesMemo=new Map();
+  for(const b of Z){
+    zonesMemo.set(b,{12:new Map(),24:new Map(),32:new Map()});
+    for(const m of pools[b])if(!index.has(String(m.u)))index.set(String(m.u),index.size);
+  }
+  const radix=index.size;
+  const depth=(b,t,n)=>{
+    const key=(index.get(String(t[0].u))*radix+index.get(String(t[1].u)))*radix+index.get(String(t[2].u));
+    const cache=zonesMemo.get(b)[n];
+    let v=cache.get(key);
+    if(v===undefined){v=fastDep(b,t,SH,1,n,5);cache.set(key,v)}
+    return v;
+  };
+  const dep=(b,t)=>depth(b,t,24),qd=(b,t)=>depth(b,t,12);
   const climb=(b,pool,start)=>{let team=start.slice();while(team.length<3){const p=pool.find(x=>!team.some(t=>t.u===x.u)&&Cc.canAdd(team,x,R));if(!p)return null;team.push(p)}
-    let bv=qd(b,team),imp=true,g=0;while(imp&&g++<4&&!late()){imp=false;for(let s=0;s<3;s++)for(const p of pool.slice(0,16)){if(team.some(t=>t.u===p.u))continue;const t=team.slice();t[s]=p;if(!Cc.teamLegal(t,R))continue;const v=qd(b,t);if(v>bv+1e-9){team=t;bv=v;imp=true}}}
+    const shortlist=pool.slice(0,16);
+    let bv=qd(b,team),imp=true,g=0;while(imp&&g++<4&&!late()){imp=false;for(let s=0;s<3;s++)for(const p of shortlist){if(team[0].u===p.u||team[1].u===p.u||team[2].u===p.u)continue;const t=team.slice();t[s]=p;if(!Cc.teamLegal(t,R))continue;const v=qd(b,t);if(v>bv+1e-9){team=t;bv=v;imp=true}}}
     return {b,team,v:dep(b,team)}};
   // 1) 贪心对照（每区最多一次）：每轮挑当前能排出最深的那个区，占用它的三只
   const greedy=()=>{const u=new Set();const left=Z.slice();const out=[];
@@ -404,7 +418,7 @@ function ugJointPlan(snap,SH,zones,runsLeft,usedToday,roster=PCP.ugRoster(snap))
         if(!roster.can(ta[i].u,A.b)||!roster.can(tb[j].u,B.b)||!Cc.teamLegal(ta,R)||!Cc.teamLegal(tb,R))continue;
         const va=dep(A.b,ta),vb=dep(B.b,tb);if(va+vb>A.v+B.v+1e-9){A.team=ta;A.v=va;B.team=tb;B.v=vb;improved=true}}}
     best.total=best.chosen.reduce((a,c)=>a+c.v,0)}
-  const fin=list=>list.slice().sort((a,b)=>Z.indexOf(a.b)-Z.indexOf(b.b)).map(c=>({b:c.b,team:c.team.map(m=>m.u),floor:fastDep(c.b,c.team,SH,1,32,5)}));
+  const fin=list=>list.slice().sort((a,b)=>Z.indexOf(a.b)-Z.indexOf(b.b)).map(c=>({b:c.b,team:c.team.map(m=>m.u),floor:depth(c.b,c.team,32)}));
   let plan=fin(best.chosen);const gPlan=fin(gChosen);
   const sum=p=>p.reduce((a,x)=>a+x.floor,0);let total=sum(plan);const greedyTotal=sum(gPlan);let joint=1;
   // 只有覆盖的区不比贪心少、总层数不比贪心少时才用联合结果，否则退回贪心
@@ -455,27 +469,60 @@ const theoryRoster=mons=>({runs:8,perDay:8,can:()=>true,pool:()=>mons});
 function dispatchSlots(under,runs,order){
   const calc=C(),rows=[],active=order.map(bay=>under.slots?.find(slot=>slot.bay===bay)?.theme||null);
   let states=[{next:order.map(bay=>under.next?.[bay]||null),weight:1}],wave=0;
+  // One 3-bit digit per live/queued bay. Preserve the general string path
+  // for unfamiliar themes and larger layouts. Pool exclusions depend on
+  // sets, but their successive fallback levels must stay distinct.
+  const themes=calc.UG_THEMES||[],code=new Map(themes.map((b,i)=>[b,i+1]));
+  const packed=order.length<=5&&themes.length>0&&themes.length<=7&&
+    [...active,...states[0].next].every(b=>!b||code.has(b));
+  const poolMemo=new Map();
+  function themePool(shown,queued,biome){
+    if(!packed)return biome?calc.ugThemePool([biome],shown,queued):calc.ugThemePool(shown,queued);
+    let key=code.get(biome)||0;
+    for(let i=0;i<shown.length;i++){
+      if(shown[i])key|=1<<(3+code.get(shown[i]));
+      if(queued[i])key|=1<<(11+code.get(queued[i]));
+    }
+    let pool=poolMemo.get(key);
+    if(!pool){
+      pool=biome?calc.ugThemePool([biome],shown,queued):calc.ugThemePool(shown,queued);
+      poolMemo.set(key,pool);
+    }
+    return pool;
+  }
   while(rows.length<runs){
     for(const [index,bay] of order.entries()){
       if(active[index])continue;
-      const odds={},merged=new Map();
+      const odds={},merged=new Map(),last=rows.length+1===runs;
+      const others=order.map((_,pos)=>pos).filter(pos=>pos!==index);
       for(const state of states){
-        const others=order.map((_,pos)=>pos).filter(pos=>pos!==index);
-        const shown=others.map(pos=>state.live?.[pos]||active[pos]||state.next[pos]);
-        const queued=others.map(pos=>state.next[pos]);
-        const theme=state.next[index];
-        const conflict=others.some(pos=>(state.live?.[pos]||active[pos]||state.next[pos])===theme&&(active[pos]||state.live?.[pos]||order[pos]<bay));
-        const options=theme&&!conflict?[theme]:calc.ugThemePool(shown,queued);
+        const shown=[],queued=[],live=state.live||active,theme=state.next[index];
+        let conflict=false,prefix=0;
+        for(const pos of others){
+          const next=state.next[pos],visible=live[pos]||active[pos]||next;
+          shown.push(visible);queued.push(next);
+          if(visible===theme&&(active[pos]||live[pos]||order[pos]<bay))conflict=true;
+          if(packed)prefix=prefix*64+(code.get(next)||0)*8+(code.get(live[pos])||0);
+        }
+        const options=theme&&!conflict?[theme]:themePool(shown,queued);
         for(const biome of options){
           const weight=state.weight/options.length;
           odds[biome]=(odds[biome]||0)+weight;
-          const pool=calc.ugThemePool([biome],shown,queued);
+          if(last)continue;
+          const pool=themePool(shown,queued,biome);
           for(const rolled of pool){
-            const next=state.next.slice(),live=(state.live||active).slice();
-            next[index]=rolled;live[index]=biome;
-            const key=next.join(',')+'|'+live.join(',');
-            if(!merged.has(key))merged.set(key,{next,live,weight:0});
-            merged.get(key).weight+=weight/pool.length;
+            let key,entry;
+            if(packed){
+              key=prefix*64+code.get(rolled)*8+code.get(biome);
+              entry=merged.get(key);
+            }
+            if(!entry){
+              const next=state.next.slice(),updated=live.slice();
+              next[index]=rolled;updated[index]=biome;
+              if(!packed){key=next.join(',')+'|'+updated.join(',');entry=merged.get(key)}
+              if(!entry)merged.set(key,entry={next,live:updated,weight:0});
+            }
+            entry.weight+=weight/pool.length;
           }
         }
       }
@@ -645,11 +692,22 @@ function dispatchDay(snap,roster,shiny,fixed=false){
     for(const f of samples)min=Math.min(min,values[f]);
     return sum*.9+.1*min*samples.length;
   }
+  // Copies of a dispatch row share immutable odds, even when their team or
+  // start floor changes. Keep the derived data private to this plan.
+  const oddsCache=new WeakMap();
+  function oddsOf(row){
+    let data=oddsCache.get(row.odds);
+    if(!data){
+      data={entries:Object.entries(row.odds),key:JSON.stringify(row.odds)};
+      oddsCache.set(row.odds,data);
+    }
+    return data;
+  }
   function pool(row){
-    const eligible=rosters.get(row.bay),stamp=eligible.id+'|'+JSON.stringify(row.odds);
+    const eligible=rosters.get(row.bay),odds=oddsOf(row),stamp=eligible.id+'|'+odds.key;
     if(pools.has(stamp))return pools.get(stamp);
     const points=new Map();
-    for(const [biome,weight] of Object.entries(row.odds)){
+    for(const [biome,weight] of odds.entries){
       const key=biome+'|'+eligible.id;
       if(!ranks.has(key))ranks.set(key,calc.ugPool(biome,eligible.list,shiny,54));
       ranks.get(key).forEach((mon,rank)=>points.set(mon,(points.get(mon)||0)+weight/(rank+5)));
@@ -669,10 +727,10 @@ function dispatchDay(snap,roster,shiny,fixed=false){
   }
   const previewScore=(row,team,start,offset)=>{
     const teamKey=JSON.stringify([offset,start,team.map(m=>String(m.u))]);
-    const key=teamKey+'|'+JSON.stringify([row.b||null,row.odds]);
+    const odds=oddsOf(row),key=teamKey+'|'+(row.b||'')+'|'+odds.key;
     if(fixedMemo.has(key))return fixedMemo.get(key);
     let value=0,seconds=0,floor=0,direct=0,mega=0,legend=0,expectedGeodes=0,geo=[0,0,0,0,0],allLoot=true,known=null;
-    for(const [biome,weight] of Object.entries(row.odds)){
+    for(const [biome,weight] of odds.entries){
       const battleKey=teamKey+'|'+biome;
       let r=battles210.get(battleKey);
       if(!r){
@@ -711,7 +769,7 @@ function dispatchDay(snap,roster,shiny,fixed=false){
   function score(row,team,count=row.b?12:8,start=row.start||1,seed=5){
     let floor=0,value=0;
     const tk=teamKey570(team);
-    const entries=row._odds579||(row._odds579=Object.entries(row.odds));
+    const entries=oddsOf(row).entries;
     for(let ei=0;ei<entries.length;ei++){
       const biome=entries[ei][0],weight=entries[ei][1];
       const key=biome+'|'+count+'|'+start+'|'+seed+'|'+tk;
@@ -732,7 +790,7 @@ function dispatchDay(snap,roster,shiny,fixed=false){
     const tk=shiny?.ugXp123?team.map(mon=>mon.u).join('|'):teamKey570(team);
     const simFn=useExact?calc.ugDepth:fastDep;
     const modeTag=useExact?'E|':'F|';
-    for(const [biome,weight] of Object.entries(row.odds)){
+    for(const [biome,weight] of oddsOf(row).entries){
       const key=modeTag+biome+'|'+count+'|'+start+'|'+seed+'|'+tk;
       if(!exactMemo.has(key)){
         const samples=[],meta={},depth=simFn(biome,team,shiny,start,count,seed,samples,meta);
@@ -752,8 +810,9 @@ function dispatchDay(snap,roster,shiny,fixed=false){
     return {direct,mega,legend,floor,value,mean,start,range,stats308,expectedGeodes,seconds:hasSec?seconds:0};
   }
   const legal=(row,team)=>team.length===3&&calc.teamLegal(team,rule)&&roster.valid(team.map(mon=>mon.u),row.bay);
+  const baseSlots=dispatchSlots(under,roster.runs,bays);
   function seed(order,balanced=false){
-    const taken=new Set(),rows=dispatchSlots(under,roster.runs,order);
+    const taken=new Set(),rows=order===bays?baseSlots.map(row=>({...row})):dispatchSlots(under,roster.runs,order);
     for(const row of rows){row.pool=pool(row);row.team=[]}
     // Compare filling one team at a time with alternating lead picks.
     for(let turn=0;turn<(balanced?3:1);turn++){

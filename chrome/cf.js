@@ -368,8 +368,14 @@ F.safeStart311=(a,safe,waves,day,type,maxDex)=>{
   };
 function search176(mons,type,shb,o){if(!F.ready())return null;const maxDex=o.maxDex||721;const days=o.today?Array(o.baseline?4:12).fill(o.today):o.days||F.DAYS(o.nDays||6);
   const prepared=o.reuse||(()=>{
-  const box=mons.filter(m=>F.available141(m)&&X.sp[m.i]&&MD.learn[m.i]);const seen=new Set();
-  const sc=box.map(m=>{const a=allyUnit(m,shb);return {m,a,v:solo(a,type,o.refF||85,maxDex)}}).sort((x,y)=>y.v-x.v);
+  const sc=[],seen=new Set();
+  let packed=R.TEAM<=6;
+  for(const m of mons)if(F.available141(m)&&X.sp[m.i]&&MD.learn[m.i]){
+    const a=allyUnit(m,shb);
+    if(String(m.u).includes('|'))packed=false;
+    sc.push({m,a,v:solo(a,type,o.refF||85,maxDex),digit:0});
+  }
+  sc.sort((x,y)=>y.v-x.v);
   const cand=[];for(const x of sc){if(seen.has(x.m.u))continue;seen.add(x.m.u);cand.push(x);if(cand.length>=(o.cand||24))break}
   if(!cand.length)return null;
   const targets=F.pool(type,maxDex);
@@ -410,11 +416,33 @@ function search176(mons,type,shb,o){if(!F.ready())return null;const maxDex=o.max
     }
   };
   for(const x of cand)ensureTab575(x);
-    return {sc,cand,targets,counters,safe:new WeakMap(),waves:[],ensureTab575,nWords};
+    return {sc,cand,targets,counters,safe:new WeakMap(),waves:[],ensureTab575,nWords,packed,digits:new Map()};
   })();
   if(!prepared)return null;
   const {sc,cand,targets,counters,safe,ensureTab575,nWords}=prepared;
   const scores=new Map();
+  // Six nonzero base-256 digits fit exactly in a JS number. Allocate digits
+  // only for actual contenders, retaining the string fallback for large pools.
+  const {packed,digits}=prepared;
+  function scoreKey(t){
+    if(packed&&t.length<=6){
+      let key=0;
+      for(let i=0;i<t.length;i++){
+        const x=t[i];
+        if(!x.digit){
+          const uid=String(x.m.u);
+          if(!digits.has(uid)){
+            if(digits.size===255)return t.map(row=>String(row.m.u)).join('|');
+            digits.set(uid,digits.size+1);
+          }
+          x.digit=digits.get(uid);
+        }
+        key=key*256+x.digit;
+      }
+      return key;
+    }
+    return t.map(x=>String(x.m.u)).join('|');
+  }
   const waves=o.today?prepared.waves:null;
   let certificate=null,skipped=0;
   // Skip only whole camps where every possible active member outspeeds and
@@ -453,7 +481,7 @@ function search176(mons,type,shb,o){if(!F.ready())return null;const maxDex=o.max
   let best4Avg=-1e9;
   const ev=(t,screen4=false)=>{
     if(o.deadline&&Date.now()>o.deadline-350)throw Error('timeout');
-    let key=String(t[0].m.u);for(let i=1;i<t.length;i++)key+='|'+t[i].m.u;
+    const key=scoreKey(t);
     const hitScore=scores.get(key);if(hitScore!==undefined)return hitScore;
     const nT=t.length,us=new Array(nT);
     for(let i=0;i<nT;i++){ensureTab575(t[i]);us[i]=t[i].a}
@@ -512,16 +540,23 @@ function search176(mons,type,shb,o){if(!F.ready())return null;const maxDex=o.max
       team.forEach((x,i)=>x.a.index=i);
       certificate=days.map(()=>[]);
     }
-    const permute=(prefix,left)=>{
+    // Preserve the original traversal (and first-wins ties). Only copy a
+    // winning order; the working prefix is overwritten on the next visit.
+    const initial=team,prefix=new Array(initial.length),used=new Uint8Array(initial.length);
+    const permute=depth=>{
       if(o.deadline&&Date.now()>o.deadline-1800)return;
-      if(!left.length){
+      if(depth===initial.length){
         const score=ev(prefix,true);orders++;
-        if(score>best){team=prefix;best=score}
+        if(score>best){team=prefix.slice();best=score}
         return;
       }
-      for(let i=0;i<left.length;i++)permute([...prefix,left[i]],left.filter((_,j)=>j!==i));
+      for(let i=0;i<initial.length;i++)if(!used[i]){
+        prefix[depth]=initial[i];used[i]=1;
+        permute(depth+1);
+        used[i]=0;
+      }
     };
-    permute([],team);
+    permute(0);
   }
   const verify=o.today?Array(12).fill(o.today):days;
   const r=F.evalTeam(team.map(x=>x.m),type,shb,{days:verify,maxDex,today:o.today});

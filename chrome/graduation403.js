@@ -206,13 +206,39 @@ function permutations(team,visit){
     const v=team.slice();[v[i],v[j]]=[v[j],v[i]];visit(v)
   }
 }
-function blocArena({B,day,shb,used=0,left=1,world=false,samples=8}){
+// Retain only combat scores for the latest player frame. Picks and inventory
+// can change without changing a battle. Rebuild teams and costs on every call.
+let lastBloc600;
+function blocReplay600(job,D,B){
+  const {snap,day,boss,taste,used=0,left=1}=job;
+  const frame=JSON.stringify([snap.seed,day,boss,taste,used,left,job.ver,job.version,D.meta?.game?.version,
+    snap.bossNight,snap.bossWeather,snap.dexShiny,D.bloc.cfg,D.bloc.bosses[boss],B.steps(taste)]);
+  if(lastBloc600?.frame!==frame||lastBloc600.data!==D.bloc||lastBloc600.moves!==D.moves||
+     lastBloc600.battles!==D.bloc._bmv||lastBloc600.plan!==B.plan)
+    lastBloc600={frame,data:D.bloc,moves:D.moves,battles:D.bloc._bmv,plan:B.plan,units:[],scores:new Map()};
+  return lastBloc600;
+}
+function blocArena({B,day,shb,used=0,left=1,world=false,samples=8,replay=null}){
   const memo=new Map(),templates=new Map(),ids=new Map();
   const steps=B.steps(day.taste),cap=steps.length-1;
   const prepare=team=>{
     let fresh=null;
     for(let i=0;i<team.length;i++)if(!templates.has(team[i]))(fresh??=[]).push(team[i]);
-    if(fresh)for(const [m,t] of B.templates403(day.boss,fresh,shb)){templates.set(m,t);ids.set(m,ids.size)}
+    if(fresh)for(const [m,t] of B.templates403(day.boss,fresh,shb)){
+      const id=ids.size;
+      if(replay){
+        // Local ids are assigned in encounter order. Validate each id before
+        // using it, including the uid used by the RNG and the resolved attack.
+        const unit=JSON.stringify([m.u,m.i,m.s,t.L,t.st,t.max,t.mv,t.stab,t.types]);
+        if(id<replay.units.length&&replay.units[id]!==unit){
+          replay.scores.clear();
+          replay.units.length=id;
+        }
+        replay.units[id]=unit;
+      }
+      // Each local id takes exactly two code units, independent of uid text.
+      templates.set(m,t);ids.set(m,String.fromCharCode(id>>>16,id));
+    }
   };
   const dayObj575={day:day.day,boss:day.boss,taste:day.taste,attempt:1};
   function evaluate(team,n=world?samples:left){
@@ -222,10 +248,16 @@ function blocArena({B,day,shb,used=0,left=1,world=false,samples=8}){
     for(let i=0;i<team.length;i++){
       const tid=ids.get(team[i]);
       if(tid===undefined)return null;
-      id+=(i?',':'')+tid;
+      id+=tid;
     }
     const hit=memo.get(id);
     if(hit)return hit;
+    const saved=replay?.scores.get(id);
+    if(saved){
+      const out={team,...saved};
+      if(memo.size<12000)memo.set(id,out);
+      return out;
+    }
     const values=new Array(n);
     let gSum=0,rbSum=0,sSum=0,stSum=0;
     for(let j=0;j<n;j++){
@@ -238,6 +270,7 @@ function blocArena({B,day,shb,used=0,left=1,world=false,samples=8}){
     }
     const got=gSum/n,rb=rbSum/n;
     const out={team,values,got,rb,reward:got+rb,score:sSum/n,mean:stSum/n,cap};
+    if(replay&&replay.scores.size<4096)replay.scores.set(id,{values,got,rb,reward:out.reward,score:out.score,mean:out.mean,cap});
     if(memo.size<12000)memo.set(id,out);
     return out;
   }
@@ -270,11 +303,12 @@ function blocArena({B,day,shb,used=0,left=1,world=false,samples=8}){
     }
     bases.forEach(visit);
     if(!best)return null;
+    const shortlist=other.slice(0,options.width??16);
     for(let pass=0;pass<(options.rounds??1);pass++){
       const first=best;
       for(let i=0;i<best.team.length;i++){
         if(required.has(tag(best.team[i])))continue;
-        for(const m of other.slice(0,options.width??16)){
+        for(const m of shortlist){
           if(best.team.includes(m))continue;
           const t=best.team.slice();t[i]=m;visit(t);
         }
@@ -492,7 +526,7 @@ function bloc(job,D){
   const prior=(snap.eventTeams?.bloc||[]).map(u=>own.byId.get(String(u))).filter(Boolean);
   const fast=(job.team||[]).map(u=>own.byId.get(String(u))).filter(Boolean);
   const fastValid=fast.length===10&&B.legal(fast)?fast:null;
-  const a=blocArena({B,day:spec,shb,used,left:Math.max(1,left)});
+  const a=blocArena({B,day:spec,shb,used,left:Math.max(1,left),replay:blocReplay600(job,D,B)});
   const primary=uniq([...todayPool.slice(0,36),...prior,...(fastValid||[])]);
   const best0=left&&!fastValid?B.best(boss,taste,primary,shb,{today:day,attempt:used+1,cand:10}):null;
   const start=sortResult([a.evaluate(prior),fastValid&&a.evaluate(fastValid),a.evaluate(best0?.team)].filter(Boolean))[0];

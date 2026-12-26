@@ -66,12 +66,16 @@
   const nextTarget=(snap,week,base=190)=>{const done=Math.max(snap.tower?.bestWeek===week?Number(snap.tower.bestFloor)||0:0,(Number(snap.tower?.runFloor)||1)-1);return (Math.floor((done||Math.max(0,base))/10)+1)*10};
   const switchAt=snap=>Number.isSafeInteger(snap.towerSwitchAt)&&snap.towerSwitchAt>=1?snap.towerSwitchAt:null;
   const switching = snap => (snap.autoSwitch ?? snap.training?.autoSwitch) !== false;
-  const inputs = snap => JSON.stringify([build, snap.seed?.id, snap.seed?.since, switching(snap), switchAt(snap), snap.tower?.bestWeek,Math.floor((snap.tower?.bestFloor||0)/10),
-      snap.towerInput?.chapter,snap.towerInput?.unlocked,snap.towerInput?.to,snap.dexShiny, snap.mons.filter(m=>m.s).map(m=>m.i),
-      pool(snap).map(mon => [mon.u, mon.i, mon.l, mon.r, mon.s, mon.taste?.h,
-        ...['atk','def','spa','spd','spe'].map(k=>mon.taste?.up?.[k]||0), mon.towerBan || mon.b, mon.towerRegion, mon.w])]);
-  const signature = snap => {
-    const input=inputs(snap);
+  const shinyIds600=snap=>snap.mons.filter(m=>m.s).map(m=>m.i);
+  const inputs = (snap,available=pool(snap),shiny=shinyIds600(snap)) => JSON.stringify([build, snap.seed?.id, snap.seed?.since, switching(snap), switchAt(snap), snap.tower?.bestWeek,Math.floor((snap.tower?.bestFloor||0)/10),
+      snap.towerInput?.chapter,snap.towerInput?.unlocked,snap.towerInput?.to,snap.dexShiny,shiny,
+      available.map(mon => {
+        const up=mon.taste?.up;
+        return [mon.u,mon.i,mon.l,mon.r,mon.s,mon.taste?.h,up?.atk||0,up?.def||0,up?.spa||0,up?.spd||0,up?.spe||0,
+          mon.towerBan||mon.b,mon.towerRegion,mon.w];
+      })]);
+  const signature = snap => hashInputs600(inputs(snap));
+  const hashInputs600 = input => {
     let hash = 2166136261;
     for (let index = 0; index < input.length; index++) hash = Math.imul(hash ^ input.charCodeAt(index), 16777619);
     return hash >>> 0;
@@ -310,7 +314,7 @@
     if(observe||!snap.lastTick||!Number.isSafeInteger(seed)||typeof structuredClone!=='function')
       return trial176(snap,week,seed,observe,until,null,null,session,prep583,branch583);
     if(Date.now()>=until)throw Error('timeout');
-    const key=preKey583?(preKey583+'|'+seed):JSON.stringify([snap.seed,week,seed,snap.lastTick,inputs(snap),snap.mons.filter(m=>m.s).map(m=>m.i)]);
+    const key=preKey583?(preKey583+'|'+seed):JSON.stringify([snap.seed,week,seed,snap.lastTick,prep583?.input??inputs(snap),prep583?.shiny??shinyIds600(snap)]);
     if(!branch583&&trials176.has(key))return structuredClone(trials176.get(key));
     // Re-run official selection after an upgrade. An unchanged starting
     // roster, dex, chapter, phase and seed gives the very same trial.
@@ -488,13 +492,13 @@
   }
   // Keep only deterministic trials from the most recent roster and clock.
   let recentKey, recent=[];
-  function simulate(snap, week, pace, samples, progress, deadline=Infinity) {
+  function simulate(snap, week, pace, samples, progress, deadline=Infinity,frame) {
     const start = Date.now();
     if (!Number.isSafeInteger(samples) || samples < 1) throw new Error('invalid samples');
-    const inp583=inputs(snap);
+    const {input:inp583,shiny,available}=frame;
     const key=week+'|'+(snap.lastTick||Date.now())+'|'+inp583;
     if(key!==recentKey){recentKey=key;recent=[]}
-    const preKey583=snap.lastTick?JSON.stringify([snap.seed,week,snap.lastTick,inp583,snap.mons.filter(m=>m.s).map(m=>m.i)]):null;
+    let preKey583=null;
     let session, prep583, branchCkpt583 = null;
     const runs = [], clock=()=>root.performance?.now?.()??Date.now(), t0=clock();
     for(let index=0;index<samples;index++){
@@ -505,12 +509,13 @@
         session = sessionC05(snap, week);
         const dex = {};
         for (const id of snap.dexShiny || []) dex[id] = {caught: 1, shiny: true};
-        for (const m of snap.mons) if (m.s) dex[m.i] = {caught: 1, shiny: true};
+        for (const id of shiny) dex[id] = {caught: 1, shiny: true};
+        if(snap.lastTick)preKey583=JSON.stringify([snap.seed,week,snap.lastTick,inp583,shiny]);
         const DEX = session.engine.Game.DEX;
         prep583 = {
-          dex,
+          dex,input:inp583,shiny,
           autoSwitch: switching(snap),
-          mons: pool(snap).filter(mon => !DEX[mon.i]?.unique).map(mon => ({uid:mon.u, id:mon.i, level:mon.l, rank:mon.r,
+          mons: available.filter(mon => !DEX[mon.i]?.unique).map(mon => ({uid:mon.u, id:mon.i, level:mon.l, rank:mon.r,
             shiny:!!mon.s, taste:mon.taste, ban:mon.towerBan || mon.b, reg:mon.towerRegion}))
         };
       }
@@ -551,8 +556,11 @@
   function plan(snap, week = weekKey(snap.lastTick || Date.now()), pace = 2.5, samples = 11, progress, deadline) {
     // Fresh preparation assumes auto-switch on, never changes the game setting.
     const planned={...snap,autoSwitch:true};
-    const result=simulate(planned,week,pace,samples,progress,deadline);
-    return {...result,signature:signature(snap),actualAutoSwitch:switching(snap),target:nextTarget(snap,week,result.floor),switchAt:switchAt(planned)};
+    const available=pool(planned),shiny=shinyIds600(planned),input=inputs(planned,available,shiny);
+    const result=simulate(planned,week,pace,samples,progress,deadline,{available,shiny,input});
+    // The planner forces switching on, but the public signature describes the actual setting.
+    const actualAutoSwitch=switching(snap);
+    return {...result,signature:hashInputs600(actualAutoSwitch?input:inputs(snap,available,shiny)),actualAutoSwitch,target:nextTarget(snap,week,result.floor),switchAt:switchAt(planned)};
   }
   // Rank all possible promotions, prioritizing real high-ceiling carries first
   // so early batches never waste slots on low-BST fodder (e.g. Zigzagoon/Kakuna).
