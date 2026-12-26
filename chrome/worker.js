@@ -90,19 +90,55 @@ onmessage=async e=>{const m=e.data;if(!m)return;
         const current=m.current.map(u=>rows.get(String(u)));
         const ready=current.length===6&&current.every(Boolean)&&PCC.teamLegal(current,rule);
         let base=m.team||[];
-        if(base.length!==6||base.some(u=>!rows.has(String(u))||rows.get(String(u)).borrowed))
-          base=PCC.bossPlan(bid,own,sh,6,rule)?.team?.map(x=>x.u)||[];
+        if(base.length!==6||base.some(u=>!rows.has(String(u))||rows.get(String(u)).borrowed)){
+          const job560={k:'boss',bid,size:6,rule,...(rule?.elite?{elite:1}:{}),noUps:1};
+          const unified560=PCJ.run(job560,PCC.availableBoss496(s,own,bid),m.ver||'unified560');
+          PCC.setTiers(s);
+          if(m.normal&&!PCC.setBattleMode(bid,0,false))throw Error('难度未确认');
+          base=unified560?.team?.length===6&&unified560.team.every(u=>rows.has(String(u))&&!rows.get(String(u)).borrowed)?
+            unified560.team:PCC.bossPlan(bid,own,sh,6,rule)?.team?.map(x=>x.u)||[];
+        }
         result=PCC.friends472(bid,own,offers,sh,rule,base);
         if(!result?.team||result.team.length!==6)throw Error('可上场成员不足');
+        const baseTeam560=base.length===6&&base.every(u=>rows.has(String(u)))?base.map(u=>rows.get(String(u))):null;
+        const baseReplay560=baseTeam560?PCC.raidReplay91(bid,baseTeam560,sh):null;
+        if(baseReplay560){
+          result.ownedWin560=baseReplay560.win;
+          result.ownedTrial560=baseReplay560.trial;
+        }
+        const candTeam560=result.team.map(u=>rows.get(String(u)));
+        const candHasBorrow560=candTeam560.some(m=>m?.borrowed);
+        let nextReplay560=null;
+        if(candHasBorrow560&&baseReplay560){
+          nextReplay560=PCC.raidReplay91(bid,candTeam560,sh);
+          const beatsOwned560=nextReplay560.win>baseReplay560.win&&nextReplay560.streams?.every((w,i)=>w>=baseReplay560.streams[i])||
+            PCC.bossUpgrade514(nextReplay560,baseReplay560)&&
+            (!PCC.bossPerfect514(baseReplay560,4000)||(nextReplay560.trial?.meanTurns??Infinity)<=(baseReplay560.trial?.meanTurns??0)+1e-6);
+          if(!beatsOwned560){
+            Object.assign(result,{team:base.slice(),borrowed:null,win:baseReplay560.win,trial:baseReplay560.trial});
+            nextReplay560=baseReplay560;
+          }else{
+            result.win=nextReplay560.win;result.trial=nextReplay560.trial;
+          }
+        }else if(baseReplay560&&result.team.every((u,i)=>String(u)===String(base[i]))){
+          result.win=baseReplay560.win;result.trial=baseReplay560.trial;nextReplay560=baseReplay560;
+        }
         // Retain a complete lineup unless both independent streams improve.
         if(ready){
           const keep=()=>Object.assign(result,{team:m.current,retained:true,borrowed:null,
             win:result.currentWin??(result.team.every(u=>m.current.includes(String(u)))?result.win:null)});
           const hasBorrow=result.team.some(u=>rows.get(String(u))?.borrowed);
-          if(m.capture&&!hasBorrow||result.team.every(u=>m.current.includes(String(u))))keep();
-          else{
-            const old=PCC.raidReplay91(bid,current,sh);
-            const next=PCC.raidReplay91(bid,result.team.map(u=>rows.get(String(u))),sh);
+          if(m.capture&&!hasBorrow||result.team.every(u=>m.current.includes(String(u)))){
+            if(result.team.every((u,i)=>String(u)===String(m.current[i]))&&nextReplay560){
+              result.currentWin=nextReplay560.win;result.currentTrial=nextReplay560.trial;
+              result.win=nextReplay560.win;result.trial=nextReplay560.trial;
+            }
+            keep();
+          }else{
+            const old=base.length===6&&m.current.every((u,i)=>String(u)===String(base[i]))&&baseReplay560?
+              baseReplay560:PCC.raidReplay91(bid,current,sh);
+            const next=nextReplay560&&result.team.every((u,i)=>String(u)===String(candTeam560[i]?.u))?
+              nextReplay560:PCC.raidReplay91(bid,result.team.map(u=>rows.get(String(u))),sh);
             result.currentWin=old.win;result.win=next.win;
             result.currentTrial=old.trial;result.trial=next.trial;
             if(!PCC.bossUpgrade514(next,old)){keep();result.trial=old.trial}

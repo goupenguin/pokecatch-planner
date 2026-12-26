@@ -1033,6 +1033,21 @@ function zoneCopies507(S){
 function ugLendTaste440(t){
   return !t||['atk','def','spa','spd','spe'].includes(t.h)&&!!t.up&&Object.values(t.up).every(Number.isFinite);
 }
+function syncedEventSlots560(saved,slots,ownSet=null){
+  const s=Array.isArray(saved)?saved.map(String):[];
+  const d=Array.isArray(slots)?slots.map(String).filter(Boolean):[];
+  if(s.length===d.length&&d.every((u,i)=>u===s[i]))return true;
+  if(d.length>s.length)return false;
+  let j=0;
+  for(let i=0;i<s.length;i++){
+    const u=s[i];
+    if(j<d.length&&u===d[j]){j++;continue}
+    if(u.startsWith('f:')&&!d.includes(u))continue;
+    if(ownSet&&typeof ownSet.has==='function'&&!ownSet.has(u))continue;
+    return false;
+  }
+  return j===d.length;
+}
 function ugLendOffers440(snap,bay,fl,visible,selected,sp,day=ugDate()){
   const under=snap?.under;
   if(!day||under?.day!==day||fl&&fl.day!==day||!Number.isInteger(bay)||bay<0||
@@ -1041,8 +1056,8 @@ function ugLendOffers440(snap,bay,fl,visible,selected,sp,day=ugDate()){
   const perDay=8+Math.min(2,extra),sent=Math.max(0,Math.floor(+under.sent||0)),activeBays=ugResolveSlots(slots,size).active;
   if(bay>=size||activeBays.has(bay)||sent>=perDay)return [];
   const wanted=selected.filter(u=>String(u).startsWith('f:')),own='under:'+bay;
-  const saved=snap.eventTeams?.[own]||[];
-  if(wanted.length>1||saved.length!==selected.length||saved.some((u,i)=>String(u)!==String(selected[i]))||
+  const saved=snap.eventTeams?.[own]||[],ownSet560=new Set((snap?.mons||[]).map(m=>String(m.u)));
+  if(wanted.length>1||!syncedEventSlots560(saved,selected,ownSet560)||
      new Set(selected.map(String)).size!==selected.length)return [];
   const occupied=new Set([...(snap.zoneTeam218||[]),...slots.flatMap(s=>s?.mons||[]),
     ...Object.entries(snap.eventTeams||{}).flatMap(([k,v])=>{
@@ -1076,7 +1091,8 @@ function lendOffers472(snap,target,fl,rows,selected,sp,day=ugDate()){
      !/^(?:zone:\d+|(?:league|raid):(?:kanto|johto|hoenn|sinnoh|unova|kalos)|under:\d+)$/.test(target)||
      fl&&fl.day!==day)return [];
   const saved=snap.eventTeams?.[target]||[],isUg=target.startsWith('under:'),raid=target.startsWith('raid:');
-  if(selected.length>(isUg?3:6)||selected.length!==saved.length||saved.some((v,i)=>String(v)!==String(selected[i]))||
+  const ownSet560=new Set((snap?.mons||[]).map(m=>String(m.u)));
+  if(selected.length>(isUg?3:6)||!syncedEventSlots560(saved,selected,ownSet560)||
      new Set(selected.map(String)).size!==selected.length||
      selected.filter(v=>String(v).startsWith('f:')).length>(raid?4:1))return [];
   const ugSlots=snap.under?.slots||[],ugExtra=Math.max(0,Math.min(3,Math.floor(+snap.under?.extra||0)));
@@ -1196,15 +1212,24 @@ function ugRoster(snap,day=ugDate()){
   const pool=theme=>available(bayOf(theme));
   const valid=(team,bay)=>runs>0&&Array.isArray(team)&&team.length===3&&new Set(team.map(String)).size===3&&team.every(uid=>!reason(uid,bay));
   let signature;
+  const baySigs560=new Map();
   function stamp(){
     if(!signature){
       const nextThemes=Array.from({length:size},(_,bay)=>under.next?.[bay]||null);
       const resList=[...reserved].sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0);
-      signature='ug176:'+inputHash(JSON.stringify([ugOwner(snap),!!G.PCP.stoneCheck(null,'',snap).block,ugGoal(snap),guard.held,snap?.zoneTeam218,ugDexLimit(snap?.story),snap?.story?.chapter,snap?.story?.unlocked,snap?.story?.badges,snap?.travelTo,snap?.linkSide??null,day,under.day,current,Object.keys(under.used||{}).filter(u=>under.used[u]).sort(),sent,under.seq,under.seqKnown252,under.plateRemaining252,under.plateOpen,extra,under.best,under.shown,nextThemes,
+      signature='ug176:'+inputHash(JSON.stringify([ugOwner(snap),!!G.PCP.stoneCheck(null,'',snap).block,ugGoal(snap),guard.held,snap?.zoneTeam218,ugDexLimit(snap?.story),snap?.story?.unlocked,snap?.story?.badges,snap?.travelTo,snap?.linkSide??null,day,under.day,current,Object.keys(under.used||{}).filter(u=>under.used[u]).sort(),sent,under.seq,under.seqKnown252,under.plateRemaining252,under.plateOpen,extra,under.best,under.shown,nextThemes,
         slots.map((slot,i)=>[slotBays[i],slot?.theme,slot?.mons,slot?.from||1,slot?.end,slot?.rc!=null]),resList,[...candy],[...blocked],snap?.dexShiny||[],snap?.dexCaught||[],
         mons.map(mon=>[mon.u,mon.i,mon.l,mon.r,!!mon.s,mon.c,!!mon.o,mon.w,battleTaste403(mon.taste),mon.b||null]) ]));
     }
     return signature;
+  }
+  function bayStamp560(bay){
+    if(!baySigs560.has(bay)){
+      const list=available(bay);
+      baySigs560.set(bay,'ugBay560:'+inputHash(JSON.stringify([ugOwner(snap),!!G.PCP.stoneCheck(null,'',snap).block,ugGoal(snap),guard.held,snap?.zoneTeam218,ugDexLimit(snap?.story),snap?.story?.unlocked,snap?.story?.badges,snap?.travelTo,snap?.linkSide??null,day,under.day,current,sent,under.seq,under.seqKnown252,under.plateRemaining252,under.plateOpen,extra,under.best,under.next?.[bay]||null,snap?.dexShiny||[],snap?.dexCaught||[],
+        list.map(mon=>[mon.u,mon.i,mon.l,mon.r,!!mon.s,mon.c,!!mon.o,battleTaste403(mon.taste),mon.b||null])])));
+    }
+    return baySigs560.get(bay);
   }
   function matches(entry,tag){
     const result=entry?.res;
@@ -1257,7 +1282,7 @@ function ugRoster(snap,day=ugDate()){
     const efficiency=elapsed?' · 每小时约 '+reward(result.income*3600/elapsed):'';
     return [ugDayLabel483(result,reset),(reset?.miss?'全路线（含来不及的场次） · ':'')+'预计通过 '+amount(floors)+' 层 · 累计 '+duration(seconds)+' · 并行约 '+duration(elapsed)+(delay?'（含换队 '+delay/60+' 分）':'')+efficiency,...lines,(result.fixedPlan252?'请按顺序派出。':'按各队领回后续派估计。')+'待抽按概率估算，揭晓后重排。'].join('\n\n');
   }
-  return {day,current,perDay,runs,size,guard,byUid,bayOf,canPick,reason,can,pool,available,valid,stamp,matches,itinerary};
+  return {day,current,perDay,runs,size,guard,byUid,bayOf,canPick,reason,can,pool,available,valid,stamp,bayStamp560,matches,itinerary};
 }
 const wG=r=>(r=Math.imul(r^r>>>16,2146121005),r=Math.imul(r^r>>>15,2221713035),((r^r>>>16)>>>0)/4294967296);const wSpotCache=new Map();
 function wSpotZone(r,h){const Re=r.rare&&Math.floor(Date.parse(r.from)/864e5);if(!r.rare||h<Re)return r.zones[(Math.imul(h,2654435761)>>>0)%r.zones.length];
@@ -4229,7 +4254,7 @@ const exports512={berryVisible510,berryGain510,berryStart510,berryReceipt510,hun
 if(G.PCP?.ugOwner&&G.PCP?.unpack&&G.PCP?.slim)Object.assign(G.PCP,exports512);
 else G.PCP=exports512;
 
-Object.assign(G.PCP,{ugLendSave440,ugLendOffers440,ugLendPayout440,lendOffers472,lowTide555,itemResetRules555,itemResetRows555,itemResetPlan555,wildOrdinalInfo556});
+Object.assign(G.PCP,{ugLendSave440,ugLendOffers440,ugLendPayout440,lendOffers472,syncedEventSlots560,lowTide555,itemResetRules555,itemResetRows555,itemResetPlan555,wildOrdinalInfo556});
 G.PCP.casinoStone='通关卡洛斯后 · 密阿雷市游戏城推币机：每 3,300 次合资格投币排入中央展示位，推入有效奖槽后获得';
 // The game tests teamMons().map(baseOf) when building the map.
 const stoneTeams=new WeakMap();
@@ -6142,6 +6167,8 @@ function audit7(s,log,now){
   return log;
 }
 const AUDITED_BUNDLES558=Object.freeze({
+  'c66a5bfb29':{ver:'0.6.332',rewards:true,odds:true,solo:false},
+  '6c8ff59690':{ver:'0.6.331',rewards:true,odds:true,solo:false},
   '109dfe8b29':{ver:'0.6.33',rewards:true,odds:true,solo:false},
   '84d26a2ecc':{ver:'0.6.32',rewards:true,odds:true,solo:false},
   '9e78ef7b17':{ver:'0.6.313',rewards:true,odds:true,solo:false},
@@ -6158,7 +6185,7 @@ function auditClient558(src='',buildTag='',domOk=true){
   const m=/(?:^|[/])app[.]([0-9a-zA-Z_-]+)[.]js(?:[?#]|$)/.exec(String(src||''));
   const hash=m?m[1]:'';
   const rec=hash&&Object.hasOwn(AUDITED_BUNDLES558,hash)?AUDITED_BUNDLES558[hash]:null;
-  const buildVer=buildTag==='2c808b8f01'?'0.6.33':buildTag==='9e78ef7b17'?'0.6.32':'';
+  const buildVer=buildTag==='e2057e16bb'?'0.6.332':buildTag==='2c808b8f01'?'0.6.33':buildTag==='9e78ef7b17'?'0.6.32':'';
   const knownBuild=!!buildVer;
   const known=!!rec||knownBuild;
   const driftBlock=!!hash&&!known&&domOk===false;

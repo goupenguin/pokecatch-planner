@@ -35,5 +35,5 @@ assert.deepEqual(run(2).exec,[0]);
 clock=Date.parse('2026-12-18T22:55:00Z');
 snap.under.slots.forEach((s,i)=>s.end=clock+(i+1)*600000);
 const urgent=run(1);
-assert.deepEqual(urgent.exec,[0]);assert.equal(urgent.miss,2);
+assert.deepEqual(urgent.exec,[0]);assert.equal(urgent.miss,1);
 console.log('PASS deliberate wait, reuse, immediate dispatch, reset, disjoint and legal teams');
