@@ -183,41 +183,63 @@ function dexChannelHtml(id, D, snap, dexMode){
   return `<button type="button" class="chan570 ${ch.cls}" ${attr} title="点击直达对应补缺页面">${esc(ch.label)}</button>`;
 }
 
-/* ---------- 4. Read-Only Smart World Trade Listing Advisor Top 5 ---------- */
+/* ---------- 4. Read-Only Smart World Trade Listing Advisor Top 5 (0.6.332 shinyScore) ---------- */
 function tradeListingAdvisor(snap, D){
   if(!snap?.mons?.length || !D?.species?.sp) return '';
   const teamSet = new Set((snap.team || []).map(String));
   const coreKeys = new Set((D.endgame565?.cores || []).map(([i, s]) => i + ':' + s));
+  const tiersMap = D.species.market72?.tiers || {};
+  const baseOf = id => D.species.sp[id]?.b || id;
+  const now = Date.now();
+  const sScoreFn = G.PCP?.shinyScore563;
+  // Build per-tier shinyScore arrays once for exact high-demand (>=2.5x) coverage %
+  const tierScores = [[], [], []];
+  if(sScoreFn){
+    for(const [k, t] of Object.entries(tiersMap)){
+      const id = +k;
+      if(id === 132 || t < 0 || t > 2) continue;
+      tierScores[t].push(sScoreFn(id, now));
+    }
+  }
   const counts = new Map();
   for(const m of snap.mons){
     if(!m || String(m.u).startsWith('f:') || m.w === 'pension') continue;
+    if(m.s && +m.i === 132) continue; // Ditto cannot shiny-trade
     const key = m.i + ':' + Number(!!m.s);
     const rec = counts.get(key) || { i: +m.i, s: +!!m.s, total: 0, spare: 0 };
     rec.total++;
     if(!teamSet.has(String(m.u)) && !m.fav && (m.r || 0) <= 1 && (m.l || 0) < 95) rec.spare++;
     counts.set(key, rec);
   }
-  const mkt = D.market221 || {};
-  const hotSet = new Set([...(mkt.hot || []), ...(mkt.high || []), ...(mkt.rare || [])].map(Number));
+  const tierLabel = ['灰', '蓝', '紫'];
   const candidates = [];
   for(const [key, rec] of counts){
     const keepMin = coreKeys.has(key) ? 2 : 1;
     const surplus = Math.min(rec.spare, rec.total - keepMin);
     if(surplus <= 0) continue;
     const sp = D.species.sp[rec.i];
-    if(!sp || sp.x) continue; // skip legend/mythical/special lock
-    const stat = +(D.species.statTotal?.[rec.i] || 0);
-    const isHot = hotSet.has(rec.i) || rec.s === 1 || stat >= 500;
-    const score = (rec.s ? 400 : 0) + (isHot ? 180 : 0) + Math.min(surplus, 8) * 22 + stat * 0.15;
-    candidates.push({ ...rec, name: sp.n, surplus, isHot, score });
+    if(!sp || sp.x) continue;
+    const bId = baseOf(rec.i);
+    const tier = tiersMap[bId];
+    if(!Number.isInteger(tier) || tier < 0 || tier > 2) continue;
+    const sScore = rec.s && sScoreFn ? sScoreFn(bId, now) : 0;
+    const pool = tierScores[tier];
+    const dem3Pct = rec.s && pool.length > 1
+      ? Math.round(100 * pool.filter(v => sScore / v >= 2.5).length / (pool.length - 1))
+      : 0;
+    const isHot = rec.s ? (sScore >= 1.85 || dem3Pct >= 20) : (+(D.market221?.score?.[bId] || 0) >= 2.2);
+    const score = rec.s
+      ? (500 + sScore * 120 + dem3Pct * 2 + Math.min(surplus, 6) * 8)
+      : (Math.min(surplus, 8) * 18 + (+(D.market221?.score?.[bId] || 0)) * 40);
+    candidates.push({ ...rec, name: sp.n, surplus, tier, tierTxt: tierLabel[tier], sScore, dem3Pct, isHot, score });
   }
   candidates.sort((a, b) => b.score - a.score || b.surplus - a.surplus);
   const top = candidates.slice(0, 5);
   if(!top.length) return '';
   return `<div class="trade-adv570" data-trade-adv570="1">
-    <div class="ta570-h"><b>📦 推荐挂单 Top ${top.length}（只读建议 · 仓库冗余 × 易成交）</b><small>0.6.332 高需求 2h 兜底，仅列出非主力/非收藏冗余</small></div>
+    <div class="ta570-h"><b>📦 推荐挂单 Top ${top.length}（0.6.332 真实身价 · 易换出）</b><small>仅列非主力冗余；按各档真实 NPC 身价排序</small></div>
     <div class="ta570-list">${top.map(x =>
-      `<span class="ta570-item ${x.s ? 'shiny' : ''}">${x.s ? '✨' : ''}${esc(x.name)} <b>余 ${x.surplus}</b>${x.isHot ? '<em>高需</em>' : ''}</span>`
+      `<span class="ta570-item ${x.s ? 'shiny' : ''}">${x.s ? '✨' : ''}${esc(x.name)}<small>[${x.tierTxt}]</small> <b>余 ${x.surplus}</b>${x.s && x.dem3Pct > 0 ? `<em>必成${x.dem3Pct}%</em>` : (x.isHot ? '<em>高需</em>' : '')}</span>`
     ).join('')}</div>
   </div>`;
 }

@@ -4,21 +4,33 @@
 'use strict';
 // 0.6.332. These apply only to quotes before posting. A posted order retains its own tf/tp/tt.
 const speed=[.6,1,1.6,2.5],tick=[0,20,8,12],slow=[0,3,3,12],min0=[0,3,3,12],first=[0,.06,.13,.8],floor=[0,.009,.009,.12],target=[0,180,90,120];
-const SHINY_BANDS=[.45,.8,2.5],SHINY_WAIT=1.5,SHINY_LAST=3,SHINY_LAST_HALF=18,KALOS_SINCE=Date.parse('2026-12-07');
-const B62='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
-const WORLD_SHINY563='gLWI9HhNPYPWXQSLLJVgVWaWYORSSLFfZWNLZWKLIJTQSYaVVZYZbMNdWdXeZZXULUTSZRXOOFL7URhgcdccdUVhkQVSQJnbYXZUWbgXXVVfTQfVcbXeZOWQMXSbeTdWABKnSQNSNTRSOZe---SFN--WNRIHCNFPZdXZcdbZFYaTMLbXZaedZXRPbNZVXbMSZckJQYVXgZeZabZdefiPUgUbUadUMUVXcZWggRWVAcadSVXUeS---WGV---aKMPFITKMSYTYdZWXgTPOcWYccKOYXZZXUaeFgUYaXXXWVOZSWfihebVOklYeeaUVabaVQXPZcZbYTJYVPKWZSQbXZgYWOMQKKHSabYaVLTeXcVPOSUWYfYaHLaDU----------ZLOJEAVHOTLLVaYgZRMSXeSLLaUVTXZLPaaUTWTMSNUXcYVfnRSWWWZgXFRXecYYVVQSXebRhdQbZcVVQaYRWOLIOUTZf---------------XIKOEEZMMVZbYZVYVVVVUVaaXMJWUcUSVTcPccaakQTOQdKTUNKOROKZMIIUWTbScfaQNPMYOMMMJLJNHJMLISdUQLYVXYoKRWUQVVejXRRdWUTSVXbaIMWPSYLbLRRYXdTTOOKXOXWDPVS------------VTTaRJdVVYTQUJWVVVWYVTTVaVUYVgWURTUSOPYVSKXVSRaRZUJTVUjWUTeZVSYWRN------';
-const shinyPop563=new Map();
-function shinyLast563(now=Date.now()){
-  const days=Math.max(0,Math.floor((now-KALOS_SINCE)/864e5));
-  return 1+(SHINY_LAST-1)*Math.pow(.5,days/SHINY_LAST_HALF);
-}
-function shinyScore563(baseId,now=Date.now()){
-  const id=+baseId;
-  if(!shinyPop563.has(id)){
-    const idx=B62.indexOf(WORLD_SHINY563[id-1]||'-');
-    shinyPop563.set(id,idx<0?1:Math.exp(idx/61*3.6-1.8));
+const SHINY_BANDS=[.45,.8,2.5],SHINY_WAIT=1.5;
+const shinyLast563=now=>P.shinyLast563(now);
+const shinyScore563=(baseId,now)=>P.shinyScore563(baseId,now);
+function bestWindow577(ds,shiny,now,band){
+  if(!shiny||!ds.length||(band!==1&&band!==2))return null;
+  const curW=climate(now),curRows=ds.map(d=>chance(d,true,curW,band));
+  const curP=curRows.reduce((s,x)=>s+x.p,0)/curRows.length;
+  const curAvg=curRows.filter(x=>x.avg!==null).reduce((s,x)=>s+x.avg,0)/Math.max(1,curRows.filter(x=>x.avg!==null).length);
+  const startH=Math.floor(now/3600000),names=['冷清','平稳','活跃','火爆'];
+  let best=null;
+  for(let k=1;k<=6;k++){
+    const h=startH+k,lv=P.marketClimate221(h);
+    if(lv<2)continue;
+    const w={minute:0,speeds:Array.from({length:4},(_,i)=>speed[P.marketClimate221(h+i)])};
+    const rows=ds.map(d=>chance(d,true,w,band));
+    const p=rows.reduce((s,x)=>s+x.p,0)/rows.length;
+    const valid=rows.filter(x=>x.avg!==null);
+    const avg=valid.length?valid.reduce((s,x)=>s+x.avg,0)/valid.length:null;
+    if(p>=curP+.04||(avg!=null&&curAvg-avg>=10&&p>=curP-.01)){
+      if(!best||p>best.p+.005||(Math.abs(p-best.p)<=.005&&(avg??999)<(best.avg??999))){
+        const hh=String((h+8)%24).padStart(2,'0');
+        const tomorrow=Math.floor(((h*3600000)+28800000)/86400000)>Math.floor((now+28800000)/86400000);
+        best={hour:h,level:lv,mood:names[lv],time:(tomorrow?'明天 ':'')+hh+':00',p,avg:avg!=null?Math.max(1,Math.round(avg)):null};
+      }
+    }
   }
-  return shinyPop563.get(id)*(id>=650&&id<=721?shinyLast563(now):1);
+  return best;
 }
 function grade(d){return d>60?0:d<=5?3:d<=20?2:1}
 function shinyQuote563(giveScore,wantScore,iv){
@@ -91,7 +103,7 @@ function label(level,shiny,ds,weather,compact){
   }
   return (shiny?'3 小时内':'1 小时内')+'约 '+percent+'% 能成 · 平均等 '+howLong;
 }
-P.tradeMath428={chance,climate,delay,grade,label,shinyScore563,shinyQuote563,shinyLast563};
+P.tradeMath428={chance,climate,delay,grade,label,shinyScore563,shinyQuote563,shinyLast563,bestWindow577};
 // The picked monster is not tagged with a UID in the native dialog.
 // Keep every matching specimen and show a range when IVs differ.
 function tradeDialog428({Observer,idOf,shiny,load,snapshot,request,active}){
@@ -157,6 +169,26 @@ function tradeDialog428({Observer,idOf,shiny,load,snapshot,request,active}){
     tag.style.color=exhausted||concurrentFull||band===0||text.includes('不会成交')?'var(--caution,#ffc66c)':'var(--trade,#64d7ff)';
     if(tag.textContent!==text)tag.textContent=text;
     if(short)tag.title=text.includes('%')?'预估成交率 · 成交单平均耗时':text;
+    if(!short){
+      const dsArr=[...result];
+      let tipText='';
+      if(!exhausted&&!concurrentFull&&isShiny&&!target.classList.contains('any')){
+        if(band===3)tipText='身价达标 · 放前即可确定 2 小时内必成';
+        else if(band===1||band===2){
+          const bw=bestWindow577(dsArr,true,now,band);
+          tipText=bw?'稍等 '+bw.time+' '+bw.mood+'挂：约 '+Math.round(bw.p*100)+'% 能成'+(bw.avg?' · 均'+bw.avg+'分':'')+'（发布后自动精确倒推）':'放前受毫秒随机影响无法算死 · 发布后自动精确到秒倒推';
+        }
+      }
+      let tip=host.querySelector('[data-pcp="quote428-tip"]');
+      if(tipText){
+        if(!tip){
+          tip=document.createElement('span');tip.dataset.pcp='quote428-tip';
+          tip.style.cssText='display:block;pointer-events:none;grid-column:1 / -1;max-width:100%;overflow-wrap:anywhere;font:500 11px/1.35 system-ui;color:var(--text-2,#aac1d0)';
+          host.append(tip);marked.add(tip);
+        }
+        if(tip.textContent!==tipText)tip.textContent=tipText;
+      }else if(tip){tip.remove();marked.delete(tip)}
+    }
   }
   function draw(){
     if(!modal?.isConnected||!active()||!prices||!cache)return;

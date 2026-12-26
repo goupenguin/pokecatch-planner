@@ -8689,15 +8689,17 @@ function tradeGuide107(){
   const t=PCP.tradeState107(SNAP,D.species),names=a=>a.map(x=>esc(D.species.sp[x.id??x]?.n||('#'+(x.id??x)))).join('、');
   const row=(label,items)=>'<p>'+label+' '+items.length+'/5　'+(names(items)||'暂无')+'</p>';
   return `<details class="card" data-fold="trade107"><summary>交换心愿 · 普通 ${t.normal.length}/5　异色 ${t.shiny.length}/5 · 在途 ${t.concurrentUsed}/${t.concurrentMax}</summary>
-    ${row('普通',t.normal)}${row('异色',t.shiny)}
-    <b>世界交换 · 今日异色剩余（在途挂单 ${t.concurrentUsed}/${t.concurrentMax}）</b>
+    <b>今日异色额度（同挂 ${t.concurrentUsed}/${t.concurrentMax}）</b>
     <p>${PCP.tradeQuota221(t).join('<br>')}</p>
     ${PCP.tradeNotes221(SNAP.trade107.offers).map(n=>'<p class="'+(n.late?'warn':'sub')+'">'+names([n.id])+' · '+esc(n.text)+'</p>').join('')}
-    <small>${PCP.tradeRule221}</small>
     ${t.check.length?'<p class="warn">核对退回 · '+names(t.check)+'，等游戏结算后再划入可用成员。</p>':''}
     ${t.patterns.length?'<p>彩粉蝶指定花纹 · '+names(t.patterns)+'</p>':''}
     ${window.PCP_UI570?.tradeListingAdvisor?.(SNAP,D)||''}
-    <p class="sub">游戏 → 交换 → 异色，展开助手看同档统计、按形态补缺和挂单建议。只核对当前可见报价。</p>
+    <details><summary>心愿清单与规则说明</summary>
+      ${row('普通',t.normal)}${row('异色',t.shiny)}
+      <small>${PCP.tradeRule221}</small>
+      <p class="sub">游戏 → 交换 → 异色，可直接看挂单成交率、最佳时段建议与 48 小时 NPC 上架预告（含可换缺闪筛选）。</p>
+    </details>
   </details>`;
 }
 let TRADEANNO=null;function tradeAnnoCard(){if(TRADEANNO==null){TRADEANNO=true;try{const B0=globalThis.browser||globalThis.chrome;const f=o=>{const v=!(o&&o.pcpTradeAnno===false);if(v!==TRADEANNO){TRADEANNO=v;render()}};const q=B0.storage.local.get('pcpTradeAnno',f);if(q&&q.then)q.then(f)}catch(_){}}
@@ -9223,7 +9225,7 @@ function pageAdvice105(){
   }
   const fallback={
     story:['先核对当前挑战','按剧情上限试算，不足时再换人或练级。'],league:['先选未通关的联盟档位','按整轮连战比较队伍。'],
-    bloc:['先同步今天的方块首领','选择今日口味后查看阵容。'],tower:['先同步本周规则','按可上场的成员估算开局与替补。'],
+    bloc:['先同步今天的方块首领','选择今日口味后查看阵容。'],tower:SNAP?.tower||SNAP?.mons?.length?null:['先同步本周规则','按可上场的成员估算开局与替补。'],
     candy:['先确认今天的工厂属性','手选属性仅供预演，等当天名单同步后再派。'],
 
     breed:['先找可配对的亲本','优先能补新异色的家族。','dex','查缺口'],lv:['按要打的目标选培养对象','先看提升收益，再投入宝石。'],

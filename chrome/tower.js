@@ -380,27 +380,40 @@
     const result=simulate(planned,week,pace,samples,progress,deadline);
     return {...result,signature:signature(snap),actualAutoSwitch:switching(snap),target:nextTarget(snap,week,result.floor),switchAt:switchAt(planned)};
   }
-  // Rank all possible promotions, even underlevelled reserves and duplicates.
-  // The tower still builds and de-duplicates the entire roster on every replay.
+  // Rank all possible promotions, prioritizing real high-ceiling carries first
+  // so early batches never waste slots on low-BST fodder (e.g. Zigzagoon/Kakuna).
+  let orderEngine577=null;
   function trainingOrder(snap,first){
-    const engine=engine252(Math,Date),state=stateOf(engine,snap);
+    const engine=orderEngine577??=engine252(Math,Date),state=stateOf(engine,snap);
     const available=pool(snap).filter(m=>m.l<100||(m.r||0)<5);
     const by=new Map(available.map(m=>[m.u,m]));
-    const opening=new Set(first.team),late=first.entered.filter(([u])=>!opening.has(u)).reverse();
+    const opening=new Set(first.team);
+    const lateRank=new Map();
+    const lateList=first.entered.filter(([u])=>!opening.has(u)).reverse();
+    lateList.forEach(([u],idx)=>lateRank.set(u,1-idx/Math.max(1,lateList.length)));
     const full=engine.Game.sandbox(state,()=>{
       const sum=m=>Object.values(engine.Game.statsOf(m)).reduce((a,b)=>a+b,0);
       return state.mons.filter(m=>by.has(m.uid)).map(m=>{
-        const current=sum({...m,src:m.uid,uid:'t:'+m.uid});
         const total=sum({...m,src:m.uid,uid:'t:'+m.uid,level:100,rank:5});
-        return {u:m.uid,total,gain:total-current};
+        const entered=lateRank.get(m.uid)||0;
+        const shinyBoost=m.shiny?1.02:1;
+        // Prioritize true Lv100/R5 ceiling; modest boost for late-floor entrants & shiny,
+        // without ever letting low-stat fodder jump ahead of high-stat carries.
+        const priority=total*shinyBoost*(1+0.05*entered)+(opening.has(m.uid)?total*0.03:0);
+        return {u:m.uid,total,priority};
       });
     });
-    const top=full.sort((a,b)=>b.total-a.total||b.gain-a.gain).map(x=>x.u);
-    const uplift=full.sort((a,b)=>b.gain-a.gain||b.total-a.total).map(x=>x.u);
-    const queues=[top,late.map(([u])=>u),uplift,first.roster].map(q=>q.filter(u=>by.has(u)));
-    const order=new Set();
-    for(let i=0;i<Math.max(...queues.map(q=>q.length));i++)for(const q of queues)if(i<q.length)order.add(by.get(q[i]));
-    return [...order];
+    full.sort((a,b)=>b.priority-a.priority||b.total-a.total);
+    const order=[];
+    const seen=new Set();
+    for(const x of full){
+      const m=by.get(x.u);
+      if(m&&!seen.has(m.u)){seen.add(m.u);order.push(m)}
+    }
+    for(const m of available){
+      if(!seen.has(m.u)){seen.add(m.u);order.push(m)}
+    }
+    return order;
   }
   // This path never shares a cache with a fresh start. Every trial owns its HP and battle queue.
   function checkpoint184(S){
