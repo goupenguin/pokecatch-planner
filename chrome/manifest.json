@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "5.6.1",
-  "description": "推币机零偏边锁中线保橙超+实帧拦截(兼保留智能变速)与全场景换队提速及73好友防卡死",
+  "version": "5.6.2",
+  "description": "VX585夜间与常规挂机运算负载降至~10%(35-40s深休眠轮询+12项实时安全护栏+按需野闪滑动窗口+单轮闲时止抖)+补车头23只车头榜任意阶数/等级/异色择优与giant.js流式减算(-37.9%)",
   "permissions": [
     "alarms",
     "storage",
