@@ -17,12 +17,12 @@ exec(fixture[:fixture.index(" for n in json.load")]+'''
  }""")
  for n in json.load(open('chrome/manifest.json'))['content_scripts'][0]['js']:
   if n=='game.js':
-   js=Path('src/game.js').read_text().replace('  function bind75(){','  window.anno75=setAnno;window.pool75=()=>!!pool72;function bind75(){')
+   js=Path('chrome/game.js').read_text().replace('  function bind75(){','  window.anno75=setAnno;window.pool75=()=>!!pool72;function bind75(){')
    p.add_script_tag(content=js)
-  else:p.add_script_tag(path='src/'+n)
+  else:p.add_script_tag(path='chrome/'+n)
  host=p.locator('[data-pcp=market72]')
  def cleared():
-  p.wait_for_function("!pool75()&&!document.querySelector('[data-pcp=market72],[data-pcp-hard]')")
+  p.wait_for_function("!pool75()&&!document.querySelector('[data-pcp=market72],[data-pcp-hard],[data-pcp-gap]')")
   assert not host.count()
   assert not p.locator('[class*="pcp-ot"]').count()
  p.wait_for_timeout(1600)
@@ -33,6 +33,7 @@ exec(fixture[:fixture.index(" for n in json.load")]+'''
   host.locator('summary').wait_for()
   p.wait_for_function("document.querySelectorAll('[data-pcp-hard]').length===1")
   assert p.locator('[data-pcp-hard]').get_attribute('data-k')=='442:1'
+  assert set(p.locator('[data-pcp-gap]').evaluate_all("els=>els.map(e=>e.dataset.k)"))=={'25:1','570:1','113:1','10:1'}
   assert p.locator('.ot-day-m').inner_text()=='0 / 5'
   assert host.locator('details').get_attribute('open') is None
   assert not any(word in host.text_content() for word in ['今日剩余','尚无实盘','在挂','已选','暂无','野外','孵蛋'])

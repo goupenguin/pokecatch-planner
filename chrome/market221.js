@@ -1,4 +1,4 @@
-// Offline NPC board model, 0.6.313. Only the species and appearance time are
+// Offline NPC board model. Worker uses the 0.6.332 retention rule. Only the species and appearance time are
 // simulated. The board cannot establish a real trade, a fee or a receipt.
 'use strict';
 if(typeof module!=='undefined'&&!globalThis.PCP){
@@ -31,7 +31,16 @@ function weighted221(ids,weight){
     return ids[lo];
   };
 }
+// Historical Node replay for the six archived 0.6.313 board digests.
 function schedule221(S,data,market,now,minutes=180){
+  return board221(S,data,market,now,minutes,keepNew440);
+}
+// WORLD_TRADE.SHINY_NEW has one knot [[0, .15]]. Both ends clamp to it.
+function keepNew332(){return .15}
+function schedule332(S,data,market,now,minutes=180){
+  return board221(S,data,market,now,minutes,keepNew332);
+}
+function board221(S,data,market,now,minutes,retention){
   if(!S?.trainer?.id||!S.dex||!Array.isArray(S.mons)||S.link)
     throw Error(S?.link?'跨区连接中，暂不推算分区报价':'请先同步训练家、盒子与图鉴');
   const {score,forms}=market,{sp}=data,tiers=data.market72.tiers;
@@ -59,7 +68,7 @@ function schedule221(S,data,market,now,minutes=180){
     const shinyList=[...bright].filter(id=>tiers[id]===t);
     return {all,missing:weighted221(group.filter(id=>!held.has(id)),id=>score[id])||all,
       box:[...held].filter(id=>tiers[id]===t),shiny:shinyList,shinySet:new Set(shinyList),
-      accept:.1*Math.max(.15,share),keep:keepNew440(share),
+      accept:.1*Math.max(.15,share),keep:retention(share),
       lack:weighted221(group.filter(id=>!known.has(id)),id=>score[id]),registered:weighted221(group.filter(normal),id=>density[id]),
       duplicates:seen.filter(normal)};
   });
@@ -143,7 +152,7 @@ function clampMinutes221(minutes){
   return Number.isFinite(n)?Math.max(0,Math.min(2880,n)):180;
 }
 let data221=null;
-if(typeof module!=='undefined')module.exports={schedule221,climate221,clampMinutes221};
+if(typeof module!=='undefined')module.exports={schedule221,schedule332,keepNew332,climate221,clampMinutes221};
 else self.onmessage=async ({data})=>{
   try{
     const root=self.__PCP_BASE||'';
@@ -151,7 +160,7 @@ else self.onmessage=async ({data})=>{
     data221??=Promise.all(['species','market221'].map(k=>fetch(root+'data/'+k+'.json').then(x=>x.json())));
     const [species,market]=await data221;
     const now=data?.now!=null&&Number.isFinite(Number(data.now))?Number(data.now):Date.now();
-    postMessage(schedule221(PCP.unpack(JSON.parse(data.raw)),species,market,now,clampMinutes221(data?.minutes)));
+    postMessage(schedule332(PCP.unpack(JSON.parse(data.raw)),species,market,now,clampMinutes221(data?.minutes)));
   }catch(e){
     const msg=e?.message||'';
     if(!/^(跨区|请先)/.test(msg))data221=null;

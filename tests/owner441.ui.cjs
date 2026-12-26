@@ -19,7 +19,7 @@ const user=source('scripts/classic-user.template.js').replace('__VERSION__','1')
     .replaceAll('globalThis.chrome','chrome').replaceAll('window.browser','browser').replaceAll('window.chrome','chrome')+
     '\n})(api,api,get,localWorker403);');
 const engine=process.env.ENGINE407||'chromium';
-const url='https://owner441.invalid/';
+let url;
 const fixture='<!doctype html><meta charset="utf-8"><div id="screen-adventure"></div><div id="modal-root"></div><button id="native441">Action</button>'+
   '<main id="screen-casino" class="screen" data-tab="push"><div id="cs-root"><div class="cs-tabs"></div>'+
   '<div id="cs-sum"><b>120</b></div><div class="cs-push"><button class="cs-uauto" aria-pressed="false"></button>'+
@@ -83,6 +83,7 @@ async function launch(page){
 }
 const hide=(page,on)=>page.evaluate(on=>{window.hidden441=on;document.dispatchEvent(new Event('visibilitychange'))},on);
 (async()=>{
+  url=(await require('./static454.cjs')())+'/';
   const browser=await play[engine].launch({headless:true});
   try{
     const context=await browser.newContext({serviceWorkers:'block'});
