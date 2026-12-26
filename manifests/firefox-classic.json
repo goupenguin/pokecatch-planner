@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "5.7.2",
-  "description": "推币机胡地最省币零折扣极限提速(×1双连中线2.3×/41.3%与三连3.3×/38.8%)+投前漂移拦截",
+  "version": "5.8.0",
+  "description": "根治长挂事件与Worker泄漏(面板监听141→6/游戏离页246→0)、热点DOM查询-91.3%、油猴实时借宠桥补齐与0.6.332三项经济P1闭环",
   "browser_specific_settings": {
     "gecko": {
       "id": "pcplanner@519.one",
