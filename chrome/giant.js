@@ -20,37 +20,246 @@ function measure(log,uid,chapter,team,C,now=Date.now()){
 // One fixed simulation table for the planner and the native one-tap lead.
 const carryResults=[[64602,7404685,7374604,160,160,33,84,132,336,0,0,122,307],[72571,7303336,7297915,159,158,34,83,136,332,0,0,131,316],[643,7242445,7247600,160,160,33,84,132,336,0,0,120,306],[72141,7217152,7161779,159,155,32,83,128,332,0,0,124,325],[71271,7216746,7215099,159,157,31,82,124,328,0,0,115,310],[409,7182531,7204221,157,157,33,82,132,328,0,0,121,309],[484,7153752,7114197,159,159,33,84,132,336,0,0,120,308],[483,7146618,7097843,160,160,33,83,132,332,0,0,124,306],[74451,7144879,7127493,159,156,32,83,128,332,0,0,117,307],[64601,7097750,7097696,160,159,34,83,136,332,0,0,122,309],[70062,7091740,7080154,158,157,33,82,132,328,0,0,127,308],[384,7057020,7064300,155,157,32,82,128,328,0,0,125,301],[717,6997931,7016845,158,158,31,82,124,328,0,0,116,307],[146,6941355,6919918,158,158,31,79,124,316,0,0,129,306],[250,6931299,6962635,160,160,32,82,128,328,0,0,119,311],[71421,6918997,6917536,159,159,31,80,124,320,0,0,114,298],[72001,6838198,6767978,132,123,32,82,128,328,0,0,118,292],[500,6817265,6749806,159,156,34,85,136,339,0,0,129,332],[644,6804979,6853011,159,160,32,81,128,324,0,0,121,319],[73731,6773433,6815824,149,150,32,81,128,324,0,0,123,311],[720,6771905,6759410,149,149,31,81,124,324,0,0,120,306],[639,6722502,6702057,158,155,33,84,131,333,0,0,122,325],[373,6597437,6587943,153,152,32,80,128,320,0,0,130,316]];
 const carryOrders=[1,2].map(k=>carryResults.slice().sort((a,b)=>b[k]-a[k]));
-function carry503(s,fruit=false){
-  if(!Array.isArray(s?.mons)||![5,6].includes(s.team?.length)||s.story?.unlocked<83||
-     !Number.isInteger(s.story?.unlocked)||new Set(s.team.map(String)).size!==s.team.length)return null;
-  const busy=new Set([...(s.under?.slots||[]).flatMap(x=>x.mons||[]),...(s.candy?.run?.mons||[]),...(s.zoneTeam218||[])].map(String));
-  const held=new Set(G.PCP.raidGuard106(s,G.PCP.ugDate()).held);
-  const by=new Map(),options=new Map(),passengers=s.team.slice(-5).map(String),fixed=new Set(passengers);
-  for(const m of G.PCC.storyRoster(s,true).pool){
-    const id=String(m.u);
-    if(m.w!=='box'||busy.has(id)||m.borrowed||id.startsWith('f:'))continue;
-    if(fixed.has(id)){by.set(id,m);continue}
-    if(m.l!==100||m.r!==5||!m.s||held.has(id)||m.protected)continue;
-    const old=options.get(m.i);
-    if(!old||String(s.team[0])===id||String(old.u)!==String(s.team[0])&&m.fav&&!old.fav)options.set(m.i,m);
+const carryMeta=new Map();
+for(let i=0;i<carryOrders[0].length;i++){
+  const r=carryOrders[0][i];
+  carryMeta.set(r[0],{i0:i+1,r0:r[1],i1:i+1,r1:r[2],atk:'atk'});
+}
+for(let i=0;i<carryOrders[1].length;i++){
+  const m=carryMeta.get(carryOrders[1][i][0]);
+  if(m)m.i1=i+1;
+}
+let carryAtkReady=false;
+function ensureCarryAtk(){
+  if(carryAtkReady)return;
+  const rows=G.PCGIANT_GLOBAL?.rows;
+  if(!Array.isArray(rows))return;
+  for(let i=0;i<rows.length;i++){
+    const row=rows[i],m=carryMeta.get(row.id);
+    if(m&&row.atkStat)m.atk=row.atkStat;
   }
-  if(by.size!==5)return null;
-  const five=passengers.map(id=>by.get(id));
-  const order=carryOrders[fruit?1:0];
-  for(let i=0;i<order.length;i++){
-    const m=options.get(order[i][0]);
-    if(!m||!G.PCC.canAdd(five,m,G.PCC.BOSSRULE.plain)||!G.PCC.teamLegal(five,G.PCC.BOSSRULE.plain))continue;
-    return {team:[m,...five],index:i+1,rate:order[i][fruit?2:1],carry:m.i,leadUid:m.u};
+  carryAtkReady=true;
+}
+// Precomputed Giant Cave combat readiness tables (exact Lv.100 level-gap 1.06^(lv-100), rank 1.15^r, shiny 0..20%).
+const LV_FACTOR=new Float64Array(101);
+for(let lv=1;lv<=100;lv++){
+  LV_FACTOR[lv]=Math.pow((2*lv/5+2)/42,0.14)*Math.pow(1.06,(lv-100)*0.238)*Math.pow((2*lv+5)/205,0.378);
+}
+const RANK_FACTOR=Float64Array.from({length:6},(_,r)=>Math.pow(Math.pow(1.15,r-5),0.378));
+const BONUS_FACTOR=Float64Array.from({length:11},(_,step)=>Math.pow((1+step*0.02)/1.2,0.378));
+const UNFED_TASTE=Math.pow(1/1.2,0.182);
+const reg585=r=>r==='kanto2'?'johto':(r==='johto'||r==='hoenn'||r==='sinnoh'||r==='unova'||r==='kalos')?r:'kanto';
+function tasteFactor585(taste,atk){
+  if(!taste||(!taste.h&&!taste.up))return UNFED_TASTE;
+  const up=taste.up,h=taste.h,gain=G.PCC?.tasteGain;
+  const g=n=>n>0?(gain?gain(n):0.2*Math.min(25,n)/25):0;
+  const s=k=>Math.max(0.2,1+(up&&up[k]>0?g(up[k]):0)-(h===k?0.2:0));
+  const offT=s(atk)/1.2,defT=Math.sqrt(s('def')*s('spd')),speT=s('spe')/1.2;
+  return Math.pow(offT,0.14)*Math.pow(defT,0.098)*Math.pow(speT,0.042);
+}
+function shinyBonusFn585(s){
+  try{
+    const ctx=G.PCC?.shinyCtx?.(s);
+    if(ctx?.bonus)return m=>m.s?ctx.bonus(m):0;
+  }catch(_){}
+  return m=>m.s?0.2:0;
+}
+function carryScore585(m,meta,fruit,bonusFn){
+  const rate=fruit?meta.r1:meta.r0;
+  const lv=m.l>=100?100:m.l>1?(m.l|0):1;
+  const r=m.r>=5?5:m.r>0?(m.r|0):0;
+  const b=bonusFn(m);
+  let bFac;
+  if(b===0)bFac=BONUS_FACTOR[0];
+  else{
+    const step=Math.round(b*50);
+    bFac=step>=0&&step<=10&&Math.abs(b-step*0.02)<1e-9?BONUS_FACTOR[step]:Math.pow((1+b)/1.2,0.378);
+  }
+  return rate*LV_FACTOR[lv]*RANK_FACTOR[r]*bFac*tasteFactor585(m.taste,meta.atk);
+}
+function betterCarry585(a,b,lead0){
+  const diff=a.score-b.score;
+  if(diff>1e-6||diff<-1e-6)return diff>0;
+  if(a.index!==b.index)return a.index<b.index;
+  if(!!a.m.s!==!!b.m.s)return !!a.m.s;
+  if(lead0!=null){
+    const a0=a.id===lead0,b0=b.id===lead0;
+    if(a0!==b0)return a0;
+  }
+  if(!!a.m.fav!==!!b.m.fav)return !!a.m.fav;
+  if(a.m.r!==b.m.r)return a.m.r>b.m.r;
+  return a.m.l>b.m.l;
+}
+function bestCarry585(s,fruit=false){
+  if(!Array.isArray(s?.mons)||!s.mons.length)return null;
+  ensureCarryAtk();
+  const bonusFn=shinyBonusFn585(s);
+  const lead0=s.team?.length?String(s.team[0]):null;
+  let best=null;
+  for(let i=0;i<s.mons.length;i++){
+    const m=s.mons[i];
+    if(!m||m.w!=='box'||m.borrowed)continue;
+    const meta=carryMeta.get(m.i);
+    if(!meta)continue;
+    const id=typeof m.u==='string'?m.u:String(m.u);
+    if(id.startsWith('f:'))continue;
+    const cand={m,id,index:fruit?meta.i1:meta.i0,rate:fruit?meta.r1:meta.r0,score:carryScore585(m,meta,fruit,bonusFn)};
+    if(!best||betterCarry585(cand,best,lead0))best=cand;
+  }
+  if(!best)return null;
+  const m=best.m;
+  return {lead:m,index:best.index,rate:best.rate,score:Math.round(best.score),full:m.l===100&&m.r===5&&!!m.s,carry:m.i,leadUid:m.u};
+}
+function carry503(s,fruit=false){
+  const team=s?.team,tLen=team?.length;
+  if(!Array.isArray(s?.mons)||(tLen!==5&&tLen!==6)||!Number.isInteger(s.story?.unlocked)||s.story.unlocked<83)return null;
+  const to=s.towerInput?.to??s.link?.to,side=s.linkSide??s.link?.side;
+  if((to||side)&&!(to&&(side==='from'||side==='to')))return null;
+  const tStr=new Array(tLen);
+  for(let i=0;i<tLen;i++){
+    const u=team[i],us=typeof u==='string'?u:String(u);
+    for(let j=0;j<i;j++)if(tStr[j]===us)return null;
+    tStr[i]=us;
+  }
+  const pOff=tLen-5,lead0=tStr[0];
+  const p0=tStr[pOff],p1=tStr[pOff+1],p2=tStr[pOff+2],p3=tStr[pOff+3],p4=tStr[pOff+4];
+  let busy=null;
+  const addBusy=list=>{if(!list)return;for(let i=0;i<list.length;i++){const u=list[i];(busy||(busy=new Set())).add(typeof u==='string'?u:String(u))}};
+  const slots=s.under?.slots;
+  if(slots)for(let i=0;i<slots.length;i++)addBusy(slots[i]?.mons);
+  addBusy(s.candy?.run?.mons);
+  addBusy(s.zoneTeam218);
+  const mons=s.mons;
+  for(let i=0;i<mons.length;i++){
+    const m=mons[i];
+    if(m&&m.w&&m.w!=='box')(busy||(busy=new Set())).add(typeof m.u==='string'?m.u:String(m.u));
+  }
+  ensureCarryAtk();
+  const five=new Array(5);
+  let found=0,held=null,heldInit=false,bonusFn=null,cands=null,best=null;
+  const sideTo=side==='to';
+  for(let i=0;i<mons.length;i++){
+    const m=mons[i];
+    if(!m||!m.u||m.w!=='box'||m.borrowed)continue;
+    if(to&&(reg585(m.towerRegion??m.reg)===to)!==sideTo)continue;
+    const id=typeof m.u==='string'?m.u:String(m.u);
+    if(id.startsWith('f:')||(busy&&busy.has(id)))continue;
+    if(id===p0){if(!five[0]){five[0]=m;found++}continue}
+    if(id===p1){if(!five[1]){five[1]=m;found++}continue}
+    if(id===p2){if(!five[2]){five[2]=m;found++}continue}
+    if(id===p3){if(!five[3]){five[3]=m;found++}continue}
+    if(id===p4){if(!five[4]){five[4]=m;found++}continue}
+    const meta=carryMeta.get(m.i);
+    if(!meta||m.protected)continue;
+    if(!heldInit){
+      heldInit=true;
+      const list=G.PCP.raidGuard106(s,G.PCP.ugDate()).held;
+      if(list&&list.length)held=new Set(list);
+      bonusFn=shinyBonusFn585(s);
+    }
+    if(held&&held.has(id))continue;
+    const cand={m,id,index:fruit?meta.i1:meta.i0,rate:fruit?meta.r1:meta.r0,score:carryScore585(m,meta,fruit,bonusFn)};
+    if(!best||betterCarry585(cand,best,lead0))best=cand;
+    (cands||(cands=[])).push(cand);
+  }
+  if(found!==5||!best)return null;
+  const rule=G.PCC.BOSSRULE.plain;
+  if(!G.PCC.teamLegal(five,rule))return null;
+  if(G.PCC.canAdd(five,best.m,rule)){
+    const m=best.m;
+    return {team:[m,...five],index:best.index,rate:best.rate,score:Math.round(best.score),full:m.l===100&&m.r===5&&!!m.s,carry:m.i,leadUid:m.u};
+  }
+  if(cands.length===1)return null;
+  cands.sort((a,b)=>betterCarry585(a,b,lead0)?-1:betterCarry585(b,a,lead0)?1:0);
+  for(let i=0;i<cands.length;i++){
+    const c=cands[i];
+    if(c===best)continue;
+    if(!G.PCC.canAdd(five,c.m,rule))continue;
+    const m=c.m;
+    return {team:[m,...five],index:c.index,rate:c.rate,score:Math.round(c.score),full:m.l===100&&m.r===5&&!!m.s,carry:m.i,leadUid:m.u};
   }
   return null;
 }
-G.PCGIANT={measure,carryResults,carry503};
+G.PCGIANT={measure,carryResults,carry503,bestCarry585};
 })(typeof window!=="undefined"?window:globalThis);
 window.PCGIANT.fingerprint=function fingerprint(snapshot,count){
-  const stable=v=>Array.isArray(v)?'['+v.map(stable).join(',')+']':v&&typeof v==='object'?'{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+stable(v[k])).join(',')+'}':JSON.stringify(v===undefined?null:v);
   let value=2166136261;
-  const fields=snapshot.mons.slice(0,count).map(mon=>[mon.u,mon.i,mon.s,mon.l,mon.r,mon.x,mon.taste,mon.b,mon.fav?1:0]);
-  for(const character of stable([snapshot.team,fields]))value=Math.imul(value^character.charCodeAt(0),16777619);
+  const hByte=c=>{value=Math.imul(value^c,16777619)};
+  const hStr=str=>{
+    for(let i=0;i<str.length;i++){
+      const c=str.charCodeAt(i);
+      value=Math.imul(value^c,16777619);
+      if(c>=0xd800&&c<=0xdbff&&i+1<str.length){
+        const lo=str.charCodeAt(i+1);
+        if(lo>=0xdc00&&lo<=0xdfff)i++;
+      }
+    }
+  };
+  const hJsonStr=str=>{
+    for(let i=0;i<str.length;i++){
+      const c=str.charCodeAt(i);
+      if(c<32||c===34||c===92||(c>=0xd800&&c<=0xdfff)){hStr(JSON.stringify(str));return}
+    }
+    value=Math.imul(value^34,16777619);
+    for(let i=0;i<str.length;i++)value=Math.imul(value^str.charCodeAt(i),16777619);
+    value=Math.imul(value^34,16777619);
+  };
+  const digits=new Uint8Array(16);
+  const hNum=v=>{
+    if(v===0){value=Math.imul(value^48,16777619);return}
+    if(v>0&&v<=2147483647&&(v|0)===v){
+      let k=0,x=v|0;
+      while(x>0){const q=(x/10)|0;digits[k++]=48+(x-q*10);x=q}
+      while(k>0)value=Math.imul(value^digits[--k],16777619);
+      return;
+    }
+    hStr(Number.isFinite(v)?String(v):'null');
+  };
+  const hVal=v=>{
+    if(v===null||v===undefined){
+      value=Math.imul(value^110,16777619);value=Math.imul(value^117,16777619);
+      value=Math.imul(value^108,16777619);value=Math.imul(value^108,16777619);
+      return;
+    }
+    const t=typeof v;
+    if(t==='number'){hNum(v);return}
+    if(t==='boolean'){
+      if(v){
+        value=Math.imul(value^116,16777619);value=Math.imul(value^114,16777619);
+        value=Math.imul(value^117,16777619);value=Math.imul(value^101,16777619);
+      }else{
+        value=Math.imul(value^102,16777619);value=Math.imul(value^97,16777619);
+        value=Math.imul(value^108,16777619);value=Math.imul(value^115,16777619);
+        value=Math.imul(value^101,16777619);
+      }
+      return;
+    }
+    if(t==='string'){hJsonStr(v);return}
+    if(Array.isArray(v)){
+      hByte(91);
+      for(let i=0;i<v.length;i++){if(i)hByte(44);hVal(v[i])}
+      hByte(93);return;
+    }
+    if(t==='object'){
+      const keys=Object.keys(v);
+      if(keys.length>1)keys.sort();
+      hByte(123);
+      for(let i=0;i<keys.length;i++){if(i)hByte(44);hJsonStr(keys[i]);hByte(58);hVal(v[keys[i]])}
+      hByte(125);return;
+    }
+    hStr(String(JSON.stringify(v)));
+  };
+  const mons=snapshot.mons,n=count==null?mons.length:Math.min(mons.length,count<0?Math.max(0,mons.length+count):count);
+  hByte(91);hVal(snapshot.team);hByte(44);hByte(91);
+  for(let i=0;i<n;i++){
+    if(i)hByte(44);
+    const m=mons[i];
+    hByte(91);
+    hVal(m.u);hByte(44);hVal(m.i);hByte(44);hVal(m.s);hByte(44);hVal(m.l);hByte(44);hVal(m.r);hByte(44);
+    hVal(m.x);hByte(44);hVal(m.taste);hByte(44);hVal(m.b);hByte(44);hByte(m.fav?49:48);
+    hByte(93);
+  }
+  hByte(93);hByte(93);
   return value>>>0;
 };
 // Numeric rows keep localized names in the shared species table.
