@@ -8,7 +8,7 @@ import tempfile
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-PIN520 = 'c1ac4f26ce18a7c6c5570ab58beecf5ffe1d4a529576f552a41a6cb085c8d476'
+PIN521 = 'a36ce8cde89d7c895bf21f8e30af6b062b0dc883359dc7627b80d99cc769c893'
 PACKAGES = ('pcplanner-chrome.zip','pcplanner-firefox-android-nightly.xpi','pcplanner.user.js','version.json')
 
 
@@ -21,15 +21,19 @@ def fingerprint():
     for folder in ('chrome', 'scripts', 'tests', 'manifests'):
         paths.extend(p for p in (ROOT / folder).rglob('*') if p.is_file() and '__pycache__' not in p.parts)
     paths.extend([Path(os.environ['PCPSAVE']), *Path(os.environ['PCP_OFFICIAL']).glob('*')])
+    for name in ('PCP_OFFICIAL440','PCP_PUBLIC_APP'):
+        if name in os.environ:
+            item = Path(os.environ[name])
+            paths.extend(item.glob('*') if item.is_dir() else [item])
     return {p: digest(p) for p in paths if p.is_file()}
 
 
 def main():
     if len(sys.argv) != 3:
-        raise SystemExit('usage: python scripts/qa-night552.py OLD_5.2.0_ZIP NEW_LOG_DIRECTORY')
+        raise SystemExit('usage: python scripts/qa-night552.py OLD_5.2.1_ZIP NEW_LOG_DIRECTORY')
     old, out = (Path(arg).resolve() for arg in sys.argv[1:])
-    if digest(old) != PIN520:
-        raise SystemExit('Expected the immutable Chrome 5.2.0 baseline')
+    if digest(old) != PIN521:
+        raise SystemExit('Expected the immutable Chrome 5.2.1 baseline')
     if out.is_relative_to(ROOT):
         raise SystemExit('Keep logs outside the checkout')
     out.mkdir(mode=0o700, exist_ok=False)

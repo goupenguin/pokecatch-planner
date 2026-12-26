@@ -10,6 +10,9 @@ CASES = ('detail', 'market72', 'mini', 'pair81', 'queue', 'seven', 'trade-layout
 
 def run(*args, browser='chromium'):
     env = {k:v for k,v in os.environ.items() if k not in ('PCPSAVE', 'PCP_OFFICIAL')}
+    if 'tests/vx576-fast-feed.ui.cjs' in args:
+        env.setdefault('PCP_OFFICIAL440',os.environ.get('PCP_OFFICIAL','dist/official'))
+        env.setdefault('PCP_PUBLIC_APP',str(Path(env['PCP_OFFICIAL440'])/'game440.js'))
     env['PCP_LEGACY_BROWSER'] = env['ENGINE407'] = browser
     print('RUN', *args, browser, flush=True)
     subprocess.run(args, cwd=ROOT, env=env, check=True)
@@ -30,6 +33,8 @@ if __name__ == '__main__':
     for browser in ('chromium', 'firefox'):
         run(sys.executable, 'scripts/test-hud454.py', browser=browser)
         run('node', 'tests/hunt-origin552.ui.cjs', browser=browser)
+    for browser in ('chromium', 'firefox'):
+        run('node','tests/vx576-fast-feed.ui.cjs',browser=browser)
     for case in CASES:
         run(sys.executable, 'scripts/test-'+case+'.py')
     run('node', 'scripts/verify-release.cjs')
