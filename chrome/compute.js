@@ -1886,8 +1886,9 @@ function compareLend440(job,snap,roster,c,sh,rule){
   const prices=new Map();
   const score=(team,bonus,full)=>{
     const samples=[],n=full?96:16,meta=full?{}:null;
-    // The compressed shortlist grid omits some starters and forms.
-    const engine=full||team.some(m=>!D.ug.biomes[b].cand[m.i])?c.ugDepth:c.ugDepthFast;
+    // Uniform screening engine: ugDepthFast now synthesizes calibrated grids for
+    // all D.bloc.sp forms, eliminating apples-to-oranges bias against off-grid friends.
+    const engine=full?c.ugDepth:c.ugDepthFast;
     const floor=engine(b,team,sh,start,n,full?7:13,samples,meta);
     if(!Number.isFinite(floor)||samples.length!==n)return null;
     let value=0;
@@ -1960,8 +1961,13 @@ function compareLend440(job,snap,roster,c,sh,rule){
       if(rows.length>24){rows.sort(order);rows.length=12}
     };
     const pair=(a,d,m)=>{
-      for(const [x,y] of [[a,d],[d,a]])for(const i of indices){
-        const t=[x,y];t.splice(i,0,m);consider(t,m);
+      if(small){
+        for(const [x,y] of [[a,d],[d,a]])for(const i of indices){
+          const t=[x,y];t.splice(i,0,m);consider(t,m);
+        }
+      }else{
+        // Fast screening is slot-order invariant; test 1 canonical placement per triple.
+        const t=[a,d];t.splice(indices[0]??0,0,m);consider(t,m);
       }
     };
     // Screen by biome and include strong reserves outside the grid before
@@ -1991,7 +1997,7 @@ function compareLend440(job,snap,roster,c,sh,rule){
     const ranked=[...new Set([...(own.sort(order)[0]?.team||owned),...anchors,...eligible])];
     for(const m of friends){
       let count=0;
-      const limit=small?Infinity:friends.length>4?2:15;
+      const limit=small?Infinity:friends.length>4?4:15;
       outer:for(let i=0;i<ranked.length;i++){
         if(late())return {none:1};
         const a=ranked[i];if(!c.canAdd([m],a,rule))continue;
@@ -2003,13 +2009,28 @@ function compareLend440(job,snap,roster,c,sh,rule){
         }
       }
     }
-    // Rebuild both owned positions in sequence from the screened pool.
-    if(!small)for(const rows of [own,lent]){
-      for(let i=0;i<3;i++){
-        const seed=rows.sort(order)[0];if(!seed||seed.team[i]===seed.m)continue;
-        for(const v of eligible){
-          if(late())return {none:1};
-          const t=seed.team.slice();t[i]=v;consider(t,seed.m);
+    // Rebuild owned positions from the screened pool for own #1 and top-3 distinct friends.
+    if(!small){
+      const rebuildSeeds=[];
+      const topOwn=own.sort(order)[0];
+      if(topOwn)rebuildSeeds.push(topOwn);
+      const seenF=new Set();
+      for(const row of lent.sort(order)){
+        if(seenF.has(row.m))continue;
+        seenF.add(row.m);rebuildSeeds.push(row);
+        if(seenF.size>=3)break;
+      }
+      for(const seed0 of rebuildSeeds){
+        let cur=seed0;
+        for(let i=0;i<3;i++){
+          if(cur.team[i]===cur.m)continue;
+          for(const v of eligible){
+            if(late())return {none:1};
+            const t=cur.team.slice();t[i]=v;consider(t,cur.m);
+          }
+          const rows=cur.m?lent:own;
+          const next=rows.filter(r=>r.m===cur.m).sort(order)[0];
+          if(next)cur=next;
         }
       }
     }
@@ -2169,23 +2190,22 @@ function picker161(job,snap,roster){
     const row=evaluate(candidate,true);
     if(better(row,winner))winner=row;
   }
-  // Preserve all legacy finalists. Only the single-bay depth objective
-  // spends additional work on reserves and team order.
-  if(winner&&goal==='depth'&&!late()){
+  // Extend single-substitution polish across ALL goal modes (not just depth),
+  // omitting redundant 5-permutation orderings that cannot change ugDepthFast.
+  if(winner&&!late()){
     const byId=new Map(list.map(m=>[m.u,m]));
     const base=winner.team.map(u=>byId.get(u)),extra=new Map();
     const consider=t=>{
       if(late()||!c.teamLegal(t,rule))return;
-      const key=JSON.stringify(t.map(m=>m.u));
+      const key=t.map(m=>String(m.u)).sort().join('|');
       if(scores.has(JSON.stringify([true,t.map(m=>m.u)]))||extra.has(key))return;
       const x=evaluate(t);
-      if(x&&x.floor>best.floor+1e-9)extra.set(key,{t,x});
+      if(better(x,best))extra.set(key,{t,x});
     };
-    for(const order of [[0,2,1],[1,0,2],[1,2,0],[2,0,1],[2,1,0]])consider(order.map(i=>base[i]));
-    for(const m of budgetPool)if(!base.includes(m))for(let i=0;i<3;i++){
+    for(const m of budgetPool.slice(20))if(!base.includes(m))for(let i=0;i<3;i++){
       const t=base.slice();t[i]=m;consider(t);
     }
-    for(const {t} of [...extra.values()].sort((a,b)=>b.x.floor-a.x.floor).slice(0,2)){
+    for(const {t} of [...extra.values()].sort((a,b)=>b.x.value-a.x.value||b.x.floor-a.x.floor).slice(0,2)){
       if(late())break;
       const row=evaluate(t,true);
       if(better(row,winner))winner=row;
@@ -2311,7 +2331,7 @@ const run0=(job,snap,ver,roster)=>{const Cc=C();J._ver=ver;if(job.k==='theo')ret
         if(!replay.invalid&&replay.win>r.win)r={...r,team:alternative,win:replay.win,dealt:replay.dealt,trial:replay.trial};
       }
     }
-    const bad=!r||(late()&&r.trial?.n!==2000);let team=bad?qteam:r.team;const cand=bad?[]:(r.cand||[]);
+    const bad=!r||r.partial||(late()&&r.trial?.n!==2000);let team=bad?qteam:r.team;const cand=bad?[]:(r.cand||[]);
     let ups=null;
     if(!job.noUps){try{ups=Cc.bossUps(job.bid,{team,win:r&&r.win,dealt:r&&r.dealt,cand},snap.mons,SH,job.rule||{},bad?300:800)}catch(e){ups=[]}}
     let fin=(!bad&&r)?r:Cc.bossWin(job.bid,team,SH,1000);
@@ -2436,7 +2456,7 @@ function ugJointUps(snap,SH,plan,roster=PCP.ugRoster(snap),investments=[]){
   const P=plan.map(p=>({b:p.b,bay:p.bay,start:p.start,floor:p.floor,team:p.team.map(u=>roster.byUid.get(String(u))).filter(Boolean)})).filter(p=>p.team.length===3);
   if(!P.length)return [];
   // 「之前」就用计划里显示的那个全天合计；每种升级只重算被改动的那一区，差值加上去，前后数字一致
-  const baseTot=P.reduce((a,p)=>a+p.floor,0);const base105=P.map(p=>dep(p,p.team,true)),base80=base105.map(x=>x.floor);
+  const baseTot=P.reduce((a,p)=>a+p.floor,0);const base105=P.map(p=>dep(p,p.team,true)),base80=paired?P.map(p=>dep(p,p.team,false)):base105.map(x=>x.floor);
   const usedU=new Set(P.flatMap(p=>p.team.map(m=>m.u)));
   const tryMon=(pm,kind,txt)=>{let bestD=0;
     const zi=P.findIndex(p=>p.team.some(m=>m.u===pm.u));
