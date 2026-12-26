@@ -759,3 +759,53 @@ B.runtime.onMessage.addListener((m,s,send)=>{
   }).then(send,()=>send(false));
   return true;
 });
+
+// VX567: Native moz-extension:// worker proxy for Firefox MV2 / Firefox Android Nightly.
+// Content-script blob:https:// workers in Gecko cannot reliably importScripts/fetch
+// moz-extension:// scripts/JSONs and can race synchronous URL.revokeObjectURL.
+const BG_PORT_FILES567=new Set(['worker.js','evtworker.js','candy-worker.js','save-worker.js','farm-worker.js','market221.js','blocworker.js','giant-worker.js','away306.js']);
+if(typeof Worker==='function'&&B.runtime?.onConnect?.addListener){
+  B.runtime.onConnect.addListener(port=>{
+    if(port.name!=='pcp-worker567'||port.sender?.id!==B.runtime.id)return;
+    let w=null,dead=false,queue=[];
+    const cleanup=()=>{dead=true;queue.length=0;if(w){try{w.terminate()}catch(_){}w=null}};
+    const send=obj=>{if(!dead)try{port.postMessage(obj)}catch(_){cleanup()}};
+    port.onDisconnect.addListener(cleanup);
+    const bind=worker=>{
+      if(dead){try{worker.terminate()}catch(_){}return}
+      w=worker;
+      w.onmessage=e=>send({t:'msg567',data:e.data});
+      w.onerror=e=>send({t:'err567',message:e?.message||'Worker error'});
+      w.onmessageerror=()=>send({t:'err567',message:'Worker message error'});
+      while(queue.length&&!dead)w.postMessage(queue.shift());
+    };
+    const start=async(file,candy313)=>{
+      if(!BG_PORT_FILES567.has(file))throw Error('Unsupported worker: '+file);
+      if(file!=='giant-worker.js'&&file!=='away306.js'){
+        bind(new Worker(B.runtime.getURL(file)));
+        return;
+      }
+      const base=B.runtime.getURL('');
+      const r1=await fetch(B.runtime.getURL(file));if(!r1.ok)throw Error('worker '+file);
+      let source=await r1.text();
+      const r2=await fetch(B.runtime.getURL(candy313?'candy-engine.js':'giant-engine.js'));if(!r2.ok)throw Error('engine');
+      let code=await r2.text();
+      if(file==='away306.js'){
+        const marker='Rs.type==="victory"&&Oe.battles++';
+        const startMark='function Xn(r){const h=un(r);';
+        if(code.split(marker).length!==2||code.split(startMark).length!==2)throw Error('engine mismatch');
+        code=code.replace(startMark,'function Xn(r){Wt=null;const h=un(r);').replace(marker,'observe306(Rs,qt+r-lt),'+marker);
+      }
+      source=source.replace("importScripts('giant-engine.js');",()=>code);
+      const url=URL.createObjectURL(new Blob(['self.__PCP_BASE='+JSON.stringify(base)+';\n',source],{type:'text/javascript'}));
+      const worker=new Worker(url);
+      setTimeout(()=>{try{URL.revokeObjectURL(url)}catch(_){}},15000);
+      bind(worker);
+    };
+    port.onMessage.addListener(m=>{
+      if(dead||!m)return;
+      if(m.t==='init567'){start(m.file,!!m.candy313).catch(e=>send({t:'err567',message:String(e?.message||e)}));return}
+      if(m.t==='post567'){if(w)w.postMessage(m.data);else queue.push(m.data)}
+    });
+  });
+}
