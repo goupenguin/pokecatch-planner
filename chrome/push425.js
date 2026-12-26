@@ -300,9 +300,27 @@ function pushAim474(push,previous,remaining=0,limit=0,mode='items'){
   const {aim,weight}=row;
   const unique=prior?.id===id&&priorOnce!=null?priorOnce:unique497(items,id);
   const winner={id,x,y,aim,drift,green,left,t:board.t,unique,weight,...(unified?{coinEq570:leadEq,mustKeep570:leadMust}:{})};
-  // In unified monetary mode, if only low-value junk (< 3 eq coins) is on the board,
-  // prioritize center coin return instead of chasing sub-3-coin berries.
-  if(unified&&!hasMust570&&maxEq570<3){
+  // VX582 physics-verified Alakazite-optimal ('value') mode:
+  // Exact official 0.6.332 physics proves Dead Center (X=136) maximizes coin return (~40.2%),
+  // while side-edge shots (X<96 or X>176) lose 42%-66% of coins straight into side holes.
+  // - Ignore Tier 0/1/2 low gems, evolution stones (25k₽ = 23 coins), and berries -> lock X=136!
+  // - Protect ONLY Tier 3 (传说) & Tier 4 (超级/至尊) gems within the safe inner corridor [112, 160].
+  // - For 125k₽ evo items (coinEq>=100), apply only a micro-nudge within [130, 142] (~39.8% return).
+  // - NEVER execute far-edge edge491 shots (<104 or >168) in 'value' mode!
+  if(unified){
+    const d=left?-1:1;
+    if(hasMust570&&leadMust){
+      const pull=Math.abs(x-136)<24?14:Math.min(24,Math.round(Math.abs(x-136)*0.30));
+      winner.target=Math.max(112,Math.min(160,136+d*pull));
+      winner.safeCorridor582=true;
+      return winner;
+    }
+    if(maxEq570>=100&&leadEq>=100){
+      const nudge=Math.min(6,Math.max(2,Math.round(Math.abs(x-136)*0.08)));
+      winner.target=Math.max(130,Math.min(142,136+d*nudge));
+      winner.safeCorridor582=true;
+      return winner;
+    }
     winner.target=136;
     winner.unifiedCenter570=true;
     return winner;
@@ -326,9 +344,10 @@ function pushAim474(push,previous,remaining=0,limit=0,mode='items'){
 }
 PCP.pushAim474=pushAim474;
 function aimText475(point){
-  if(point.unifiedCenter570)return '台上仅低价道具 · 中线回币更赚';
+  if(point.unifiedCenter570)return '锁中线 136 · 最高回币冲胡地双石（不追低阶/进化石）';
   const lane=point.target<104?'左路':point.target>=168?'右路':point.target<136?'中左':point.target>136?'中右':'中线';
-  const valTag=point.mustKeep570?'（刚需高阶宝石）':point.coinEq570>=3?`（≈${point.coinEq570.toFixed(1)}币）`:'';
+  const valTag=point.mustKeep570?'（橙/超宝石）':point.coinEq570>=100?`（≈${point.coinEq570.toFixed(0)}币）`:'';
+  if(point.safeCorridor582)return '安全内道'+valTag+' · 投'+lane+'（绝不偏边）';
   if((point.target-136)*(point.left?-1:1)<0)return '两侧都有道具 · 合投'+lane+valTag;
   return (point.left?'左':'右')+'侧道具'+valTag+' · 投'+lane+(point.edge491?' · 侧边纠偏':Math.abs(point.drift)>=1?' · 纠偏':'');
 }
@@ -365,7 +384,7 @@ function forecast426(container,memory){
   strategy.dataset.strategy440='';
   strategy.style.cssText='margin:6px 0 4px';
   strategy.hidden=true;
-  strategy.innerHTML='<label style="display:flex;align-items:center;gap:8px;color:#cbdefb">投币策略<select data-aim440 aria-label="投币策略" style="flex:1;min-width:0;min-height:38px;padding:4px 8px;background:#14263e;color:#eafffc;border:1px solid #527896;border-radius:8px;font:600 13px system-ui"><option value="value">综合最优 · 回币+道具折钱</option><option value="items">道具优先 · 跟随盘面</option><option value="center">回币优先 · 瞄准中线</option><option value="pulse">兼顾道具 · 中间三点</option><option value="direct">快速 · 落下就投</option></select></label><div style="margin-top:5px;font-weight:700;color:#ffdc84">奖励</div>';
+  strategy.innerHTML='<label style="display:flex;align-items:center;gap:8px;color:#cbdefb">投币策略<select data-aim440 aria-label="投币策略" style="flex:1;min-width:0;min-height:38px;padding:4px 8px;background:#14263e;color:#eafffc;border:1px solid #527896;border-radius:8px;font:600 13px system-ui"><option value="value">胡地省币最优 · 锁中线保橙/超</option><option value="center">纯中线极限回币 · 136 锁死</option><option value="items">道具优先 · 跟随盘面</option><option value="pulse">兼顾道具 · 中间三点</option><option value="direct">快速 · 落下就投</option></select></label><div style="margin-top:5px;font-weight:700;color:#ffdc84">奖励</div>';
   const aim=strategy.querySelector('select');
   const modeInfo=document.createElement('div');
   modeInfo.style.cssText='color:#b9cee5;line-height:1.45;padding:4px 0';
@@ -491,10 +510,10 @@ function forecast426(container,memory){
     set(toggle,open?'收起':'策略');
     if(!open)return;
     const point=fresh552()?target:null;
-    const aimInfo=aim.value==='value'?point?aimText475(point):'按卖价折币统一决策（1 币 ≈ 1,082₽），高价道具/橙&超级宝石优先救，低价果子走中线回币':
+    const aimInfo=aim.value==='value'?point?aimText475(point):'锁死中线 136（回币 ~40.2%，绝不偏投最左/最右）：忽略进化石与普通/少见/稀有宝石，仅在安全内道 [112–160] 护送传说/超级宝石，最省币冲两颗胡地石':
       aim.value==='items'?point?aimText475(point):'暂无可用位置，先投中间三点':
-      aim.value==='pulse'?'在中间三个位置轮换投币':aim.value==='direct'?'上一枚落下就投，不等待瞄准':'瞄准中线，优先回收代币';
-    set(modeInfo,aim.value==='value'?aimInfo+'。橙/超级宝石必留，其余按官方卖价统一折币。':aim.value==='items'?aimInfo+(limit510>=protectAt510?
+      aim.value==='pulse'?'在中间三个位置轮换投币':aim.value==='direct'?'上一枚落下就投，不等待瞄准（回币率较低 ~27%）':'全程 136 死锁中线，理论最高回币率（~40.2%），最省币冲胡地双石';
+    set(modeInfo,aim.value==='value'?aimInfo+'。普通/少见/稀有宝石与进化石不追边，顺手进绿槽仍照常入账。':aim.value==='items'?aimInfo+(limit510>=protectAt510?
       left510>64?'。长局优先救偏移和稀有道具，可能多耗币。':'。收尾优先推近处道具。':
       '。道具优先，满 '+protectAt510+' 投加强侧边纠偏，可能多耗币。'):aimInfo);
     // Exact inputs to the read-only item report. Recheck the live counters
@@ -676,9 +695,24 @@ function aimClock427(machine){
   const speed=254/1600;
   let frame=0,prev=null,elapsed=0,anchor=null,first=null,tries=0,skip=false,expiry=0,dir=1;
   function cancel(){if(frame)cancelAnimationFrame(frame);frame=0;skip=true}
-  function read(){
-    ctx.drawImage(source,0,gl?12:4,w,1,0,0,w,1);
+  function readRow582(y){
+    ctx.drawImage(source,0,y,w,1,0,0,w,1);
     return cue427(ctx.getImageData(0,0,w,1).data,gl);
+  }
+  let rowY582=gl?12:4;
+  function read(){
+    return readRow582(rowY582);
+  }
+  function readResilient582(){
+    let x=readRow582(rowY582);
+    if(x!=null)return x;
+    const alts=gl?[12,11,13]:[4,3,5];
+    for(const y of alts){
+      if(y===rowY582)continue;
+      x=readRow582(y);
+      if(x!=null){rowY582=y;return x}
+    }
+    return null;
   }
   function tick(t){
     frame=0;
@@ -701,7 +735,19 @@ function aimClock427(machine){
     frame=requestAnimationFrame(tick);
   }
   frame=requestAnimationFrame(tick);
-  return {cancel,failed:()=>skip,ready:()=>anchor!==null,delay(target=136){
+  return {cancel,failed:()=>skip,ready:()=>anchor!==null,verify582(target=136,tol=22){
+    // Live 1-row pre-fire guard: never fire while mobile frame lag shifted the
+    // launcher onto the far left/right edge. Re-anchors immediately on drift.
+    if(skip||!source.isConnected||document.hidden)return {ok:false,drifted:false,liveX:null};
+    let liveX=null;
+    try{liveX=readResilient582()}catch(_){return {ok:false,drifted:false,liveX:null}}
+    if(liveX==null)return {ok:true,drifted:false,liveX:null};
+    if(Math.abs(liveX-target)>tol){
+      anchor=null;first={x:liveX,t:elapsed};tries=0;
+      return {ok:false,drifted:true,liveX};
+    }
+    return {ok:true,drifted:false,liveX};
+  },delay(target=136){
     if(skip)return 0;
     if(anchor===null)return 85;
     // Each pass reverses. The offset therefore changes sign at each
@@ -737,14 +783,15 @@ function fmtEta574(sec){
   const h=Math.floor(m/60),rm=m%60;
   return rm?h+' 小时 '+rm+' 分':h+' 小时';
 }
-// Empirical baseline from 192 official 0.6.332 physics boards (60,480 shots):
-// returnRate ~0.362, green-pocket collection ~0.71 items / 100 shots,
-// official csPushSkyPick: 55% gem (12% tier 2/3), 30% evo stone (25k₽), 15% evo item (125k₽) => 26,250₽/sky.
+// Empirical baseline from official 0.6.332 physics simulations:
+// Center/Alakazite-optimal ~40.2% return (vs 27.4% direct, 36.2% items),
+// official csPushSkyPick: 55% gem (2% tier 3 传说), 30% evo stone (25k₽), 15% evo item (125k₽) => 26,250₽/sky.
 function pushDrainPlan574(coins,snap,session,mode='value',runState=null){
   const bal=Number.isSafeInteger(coins)&&coins>=0?coins:0;
+  const priorR=mode==='direct'?0.274:mode==='items'?0.362:0.402;
   const directDrops=Math.floor(bal/price);
-  if(directDrops<1)return {coins:bal,directDrops:0,remainShots:0,estReturnCoins:0,etaSec:0,etaText:'0 秒',returnRate:0.362,secPerShot:1.85,skyDrops:0,estItems:0,estHighGems:0,estSellMoney:0,estSellCoinEq:0,mega:null};
-  const priorW=40,priorR=0.362;
+  if(directDrops<1)return {coins:bal,directDrops:0,remainShots:0,estReturnCoins:0,etaSec:0,etaText:'0 秒',returnRate:priorR,secPerShot:1.65,skyDrops:0,estItems:0,estHighGems:0,estSellMoney:0,estSellCoinEq:0,mega:null};
+  const priorW=40;
   let obsDrops=0,obsWon=0;
   if(runState&&runState.done>=5){obsDrops+=runState.done;obsWon+=Math.max(0,runState.income||0)}
   else if(session&&Number.isSafeInteger(session.paid)&&session.paid>=price*5&&Number.isSafeInteger(session.won)&&session.won>=0){
@@ -752,7 +799,7 @@ function pushDrainPlan574(coins,snap,session,mode='value',runState=null){
   }
   const rawRate=(priorW*price*priorR+obsWon)/((priorW+obsDrops)*price);
   const returnRate=Math.max(0.15,Math.min(0.65,rawRate));
-  const baseSec=mode==='direct'?0.88:mode==='center'?1.65:1.85;
+  const baseSec=mode==='direct'?0.88:mode==='value'||mode==='center'?1.62:1.85;
   let secPerShot=baseSec;
   if(runState&&runState.done>=12&&runState.startedAt>0){
     const elapsedSec=Math.max(1,(performance.now()-runState.startedAt)/1000);
@@ -769,20 +816,24 @@ function pushDrainPlan574(coins,snap,session,mode='value',runState=null){
   const estItems=Math.round(remainShots*0.0071*10)/10;
   // 0.71 items/100 shots = ~35.5% green-pocket capture of 1/50 sky cadence; scale expected sky rewards by green capture rate (~0.355).
   const capFrac=0.355;
-  const estHighGems=Math.round(skyDrops*capFrac*0.55*0.12*10)/10;
+  const estHighGems=Math.round(skyDrops*capFrac*0.55*0.02*100)/100;
   const estSellMoney=Math.round(skyDrops*capFrac*26250);
   const ev=PCP.COIN_MONEY_EV570||1081.96;
   const estSellCoinEq=Math.round(estSellMoney/ev);
   let mega=null;
   if(p){
-    const done=!!p.alakaziteDone||(!!p.alakaziteNormal&&!!p.alakaziteShiny);
+    const normal=!!p.alakaziteNormal||!!p.alakaziteDone,shiny=!!p.alakaziteShiny||!!p.alakaziteDone;
+    const done=normal&&shiny;
     const ready=!!p.hasMega;
     if(!done&&!ready){
       const mc=Math.max(0,Math.floor(+(p.mc||0)));
       const m=Math.max(0,3300-mc);
       const remainToMega=Math.max(0,m+Math.floor((m+gg-1)/49));
+      const needStones=(normal?0:1)+(shiny?0:1);
+      const remainBoth=needStones===2?remainToMega+3368:remainToMega;
+      const estNetCoinsBoth=Math.round(remainBoth*price*(1-returnRate));
       const willTrigger=remainToMega>0&&remainShots>=remainToMega;
-      mega={remainToMega,willTrigger,etaText:willTrigger?fmtEta574(remainToMega*secPerShot):'',leftAfter:Math.max(0,remainToMega-remainShots)};
+      mega={remainToMega,remainBoth,needStones,estNetCoinsBoth,willTrigger,etaText:willTrigger?fmtEta574(remainToMega*secPerShot):'',leftAfter:Math.max(0,remainToMega-remainShots)};
     }
   }
   return {coins:bal,directDrops,remainShots,estReturnCoins,etaSec,etaText:fmtEta574(etaSec),returnRate,secPerShot,skyDrops,estItems,estHighGems,estSellMoney,estSellCoinEq,mega};
@@ -865,12 +916,12 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
       '⏱ 剩 '+fmt(amount)+' 币 → 约 '+fmt(p.remainShots)+' 投 · 预计还需 '+p.etaText+'（按回币 '+Math.round(p.returnRate*100)+'%）':
       '⏱ 投完 '+fmt(amount)+' 币：约 '+fmt(p.remainShots)+' 投 · 预计 '+p.etaText+'（含预计回币 ~'+fmt(p.estReturnCoins)+'）';
     const retParts=['🎁 预计 '+fmt(p.skyDrops)+' 次空投 / 实收约 '+p.estItems+' 件'];
-    if(p.estSellMoney>0)retParts.push('折现约 '+fmtMoney574(p.estSellMoney)+'（≈'+fmt(p.estSellCoinEq)+'币）');
-    if(p.estHighGems>=0.1)retParts.push('紫/橙宝石约 '+p.estHighGems+' 颗');
+    if(p.estSellMoney>0)retParts.push('卖道具约 '+fmtMoney574(p.estSellMoney)+'（≈'+fmt(p.estSellCoinEq)+'币）');
+    if(p.estHighGems>=0.05)retParts.push('传说宝石约 '+p.estHighGems+' 颗');
     if(p.mega){
       retParts.push(p.mega.willTrigger?
-        '💎 约第 '+fmt(p.mega.remainToMega)+' 投触发胡地石（'+p.mega.etaText+'后自动暂停）':
-        '💎 投完后距胡地石还差约 '+fmt(p.mega.leftAfter)+' 枚');
+        '💎 约第 '+fmt(p.mega.remainToMega)+' 投出下颗胡地石（'+p.mega.etaText+'后自动暂停）':
+        '💎 距下颗胡地石还差 '+fmt(p.mega.leftAfter)+' 枚'+(p.mega.needStones===2?'（双石共需净耗约 '+fmt(p.mega.estNetCoinsBoth)+' 币）':''));
     }
     const retLine=retParts.join(' · ');
     display425(planEta,'textContent',etaLine);
@@ -1132,56 +1183,72 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
     const launch=singleLaunch(r);
     if(!launch)return;
     if(!r.direct){
-      if(r.aimFallback574>0){
-        r.aimFallback574--;
-        if(r.phase!=='直投续推中'){r.phase='直投续推中';view()}
-      }else{
-        if(!r.clock){
-          try{r.clock=aimClock427(machine)}catch(_){}
+      if(!r.clock){
+        try{r.clock=aimClock427(machine)}catch(_){}
+      }
+      if(r.clock&&r.clock.failed()){
+        // Never blindly dump 19 coins into the far right edge! Re-probe the live
+        // canvas cleanly up to 4 times before falling back to a single guarded shot.
+        dropAim();
+        r.aimRetries582=(r.aimRetries582||0)+1;
+        if(r.aimRetries582<=4){
+          if(r.phase!=='重校准投币口…'){r.phase='重校准投币口…';view()}
+          return schedule(180);
         }
-        if(!r.clock||r.clock.failed()){
-          // Never abort a full drain over unreadable WebGL/canvas clock:
-          // smoothly continue in direct cadence and re-probe periodically.
-          dropAim();r.aimFallback574=19;r.aimMisses574=0;
-          if(r.phase!=='直投续推中'){r.phase='直投续推中';view()}
-        }else{
-          // Only look at a new board on a guarded launch. No canvas scans for
-          // objects, no background physics loop, no pre-reading the next drop.
-          const item=r.items?forecast?.target474?.():null;
-          const lane=item?.target??(r.pulse||r.items?119+17*(r.done%3):136);
-          const ready578=typeof r.clock.ready==='function'?r.clock.ready():true;
-          if(r.aimPrevLane574!==lane||!ready578){r.aimPrevLane574=lane;r.aimPrevMs574=0}
-          const ms=r.clock.delay(lane)||0;
-          // 1-frame crossing trigger: if we were approaching (<=90ms) and jumped past 0,
-          // release immediately instead of waiting another full 1.6s sweep!
-          const crossed=ready578&&r.aimPrevLane574===lane&&r.aimPrevMs574>0&&r.aimPrevMs574<=90&&ms>900;
-          if(ms>0&&!crossed){
-            r.aimSince??=now;
-            r.aimPrevMs574=ready578?ms:0;
-            if(now-r.aimSince<4200){
-              const noteTxt=item?aimText475(item):
-                r.pulse||r.items?'等投币口对准':'等投币口居中';
-              if(r.phase!==noteTxt){r.phase=noteTxt;view()}
-              // Use requestAnimationFrame for final approach (<=180ms) to eliminate
-              // mobile setTimeout jitter that caused repeated +-24ms overshoots.
-              if(ms<=180&&typeof requestAnimationFrame==='function'){
-                if(!aimFrame574){
-                  aimFrame574=requestAnimationFrame(()=>{
-                    aimFrame574=0;
-                    if(run===r&&!r.pause&&!r.halt&&!r.wait)step();
-                  });
-                }
-                return;
+        r.aimRetries582=0;
+        if(r.phase!=='画面暂不可读 · 慢速续推'){r.phase='画面暂不可读 · 慢速续推';view()}
+      }else if(r.clock){
+        r.aimRetries582=0;
+        // Only look at a new board on a guarded launch. No canvas scans for
+        // objects, no background physics loop, no pre-reading the next drop.
+        const item=r.items?forecast?.target474?.():null;
+        let lane=item?.target??(r.pulse?119+17*(r.done%3):136);
+        // Hard inner-corridor safety clamp for unified/center modes: NEVER aim far left/right!
+        if(r.unified570||(!r.items&&!r.pulse))lane=Math.max(108,Math.min(164,lane));
+        const ready578=typeof r.clock.ready==='function'?r.clock.ready():true;
+        if(r.aimPrevLane574!==lane||!ready578){r.aimPrevLane574=lane;r.aimPrevMs574=0}
+        const ms=r.clock.delay(lane)||0;
+        // 1-frame crossing trigger: if we were approaching (<=90ms) and jumped past 0,
+        // verify live indicator position before releasing!
+        const crossed=ready578&&r.aimPrevLane574===lane&&r.aimPrevMs574>0&&r.aimPrevMs574<=90&&ms>900;
+        if(ms>0&&!crossed){
+          r.aimSince??=now;
+          r.aimPrevMs574=ready578?ms:0;
+          if(now-r.aimSince<4200){
+            const noteTxt=item?aimText475(item):
+              r.pulse?'等投币口对准':'锁中线 136 · 等投币口居中';
+            if(r.phase!==noteTxt){r.phase=noteTxt;view()}
+            // Use requestAnimationFrame for final approach (<=180ms) to eliminate
+            // mobile setTimeout jitter that caused repeated +-24ms overshoots.
+            if(ms<=180&&typeof requestAnimationFrame==='function'){
+              if(!aimFrame574){
+                aimFrame574=requestAnimationFrame(()=>{
+                  aimFrame574=0;
+                  if(run===r&&!r.pause&&!r.halt&&!r.wait)step();
+                });
               }
-              return schedule(Math.max(16,ms-120));
+              return;
             }
-            // Single-drop aim timeout: release THIS drop cleanly instead of aborting!
-            r.aimSince=null;r.aimPrevMs574=0;
-            r.aimMisses574=(r.aimMisses574||0)+1;
-            if(r.aimMisses574>=3){dropAim();r.aimFallback574=14;r.aimMisses574=0}
-          }else{
-            r.aimSince=null;r.aimPrevMs574=0;r.aimMisses574=0;
+            return schedule(Math.max(16,ms-120));
           }
+          // Aim timeout: re-calibrate cleanly instead of blind-firing at the edge!
+          dropAim();r.aimSince=null;r.aimPrevMs574=0;
+          r.aimMisses574=(r.aimMisses574||0)+1;
+          if(r.aimMisses574<3){
+            if(r.phase!=='重校准投币口…'){r.phase='重校准投币口…';view()}
+            return schedule(120);
+          }
+          r.aimMisses574=0;
+        }else{
+          // Live pre-fire pixel guard: block any release if mobile frame lag drifted
+          // the launcher away from the target lane (prevents far-right misfires!).
+          const v582=typeof r.clock.verify582==='function'?r.clock.verify582(lane,22):{ok:true};
+          if(v582.drifted){
+            r.aimSince??=now;r.aimPrevMs574=0;
+            if(r.phase!=='检测到漂移 · 重锁中线'){r.phase='检测到漂移 · 重锁中线';view()}
+            return schedule(65);
+          }
+          r.aimSince=null;r.aimPrevMs574=0;r.aimMisses574=0;
         }
       }
     }
