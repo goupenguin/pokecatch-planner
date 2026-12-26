@@ -2621,7 +2621,7 @@ J.combatPool=combatPool;
 function roster212(snap,cache){
   if(!cache)return PCP.ugRoster(snap);
   const day=PCP.ugDate(),guard=PCP.raidGuard106(snap,day);
-  const key=JSON.stringify([day,guard.held,snap.zoneTeam218,snap.nightTeam216,PCP.ugGoal(snap),!!PCP.stoneCheck(null,'',snap).block,!!snap.bossNight]);
+  const key=JSON.stringify([day,guard.held,snap.zoneTeam218,snap.nightTeam216,PCP.ugGoal(snap),!!PCP.stoneCheck(null,'',snap).block]);
   if(key!==cache.key){
     cache.roster=PCP.ugRoster(snap,day);
     cache.key=key;

@@ -16,6 +16,15 @@ const snap=snapshot(),frame={snapshot:snap};
 const run=(name,s=snap,cache=frame)=>PCJ.run({k:'lv',goal:'ug:'+name},s,'64',cache);
 function init(){PCJ.setData({...data});PCJ.setLate()}
 init();
+// Map and hour changes alone do not affect underground eligibility.
+// A new overnight party must still invalidate the plan and the affected bay.
+const roster=PCP.ugRoster(snap),moved=PCP.ugRoster({...snap,bossNight:!snap.bossNight,story:{...snap.story,chapter:12}});
+const held=PCP.ugRoster({...snap,nightTeam216:[snap.team[0]]});
+assert.equal(roster.stamp(),moved.stamp());
+assert.notEqual(roster.stamp(),held.stamp());
+assert.notEqual(roster.bayStamp560(0),held.bayStamp560(0));
+assert.equal(roster.reason(snap.team[0],0),null);
+assert.match(held.reason(snap.team[0],0),/智能挂机留队/);
 const bs=PCC.ugBiomes(),prior=bs.map(b=>run(b,snap,null));
 init();
 const all=run('all');

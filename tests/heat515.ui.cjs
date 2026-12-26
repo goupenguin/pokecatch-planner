@@ -44,7 +44,7 @@ async function setup(browser,width,probe,beforeGame){
    const st=browser.storage.local,write=st.set;
    window.writes515=0;
    st.set=async v=>{if(v.pcpSnap){writes515++;v=structuredClone(v)}return write(v)};
-   const a=real440,E=a.Game;E.load();const s=E.S;
+   const a=real440,E=a.Game;const s=E.S;
    Object.assign(s,{trainer:{id:498,since:651,name:'Demo'},money:4567000,team:[1,2,3,4,5,6],
     adv:{chapter:0,unlocked:101,badges:['Forêt','Maître Kanto','Maître Sinnoh'],nodes:[{name:'Route 1',type:'wild'}],node:0,gifts:{}},
     travel:{to:['johto','hoenn','sinnoh','unova','kalos']},travelTo:['johto','hoenn','sinnoh','unova','kalos']});

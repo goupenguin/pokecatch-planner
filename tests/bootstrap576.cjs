@@ -10,5 +10,7 @@ module.exports=file=>{
   if(!version)throw Error('Unrecognised public app fixture');
   const end=','+version[0]+'}()})();';
   if(!source.trimEnd().endsWith(end))throw Error('Unknown offline bootstrap');
-  return source.replace(end,',window.real440='+version[1]+'}()})();');
+  // Native callbacks can run before the next Playwright RPC. Load the
+  // synthetic snapshot in the same turn, before the first inventory lookup.
+  return source.replace(end,',window.real440='+version[1]+',window.real440.Game.load()}()})();');
 };
