@@ -47,10 +47,10 @@ async function retryRead(load){
     return load();
   }
 }
-async function loadData(){await (window.PCP_DATA_PROBE||Promise.resolve());const BASE=(window.PCP_DATA_BASE||'data/');const f=['meta','species','ug','boss','xp','mega','guides','dex','farm','taste','breed','evo','route','wx','bloc','moves','live','wild','capture','story','obtainable','legplaces','ug-ult','atlas','special','whole403','endgame565'];
-  const opt=new Set(['obtainable','legplaces','ug-ult','atlas','special','whole403','endgame565']);
+async function loadData(){await (window.PCP_DATA_PROBE||Promise.resolve());const BASE=(window.PCP_DATA_BASE||'data/');const f=['meta','species','ug','boss','xp','mega','guides','dex','farm','taste','breed','evo','route','wx','bloc','moves','live','wild','capture','story','obtainable','legplaces','ug-ult','atlas','special','whole403','endgame565','event-rules569'];
+  const opt=new Set(['obtainable','legplaces','ug-ult','atlas','special','whole403','endgame565','event-rules569']);
   const got=await Promise.all(f.map(n=>{const fetchData=()=>fetch(BASE+n+'.json',{cache:'no-cache'}).then(r=>r.ok?r.json():(opt.has(n)?null:Promise.reject(new Error('HTTP '+r.status))));return opt.has(n)?fetchData().catch(()=>null):retryRead(fetchData)}));
-  f.forEach((n,i)=>{if(n==='ug-ult')D.ugUlt=got[i];else D[n]=got[i]});
+  f.forEach((n,i)=>{if(n==='ug-ult')D.ugUlt=got[i];else if(n==='event-rules569')D.eventRules569=got[i];else D[n]=got[i]});
   C.validateCombat(D);
   const casino=D.mega?.stones?.find(stone=>stone.k==='alakazite');
   if(casino&&window.PCP?.casinoStone)casino.src=casino.srcS=[PCP.casinoStone];
@@ -257,6 +257,7 @@ document.addEventListener('click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b||b.disabled||b.getAttribute('aria-disabled')==='true')return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(_){}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['5.0.0','5.0架构升级：单源战斗内核(-58.8%)、官方自动对拍、全局资源优化器、零隐私诊断包与糖厂方块排版大瘦身'],
   ['4.2.2','推币机算回币净花/投光预算控制、地下推荐与四区自动配队同源对齐及更新失败原因细化'],
   ['4.2.1','3槽交换提醒、0.6.332对战塔与糖厂双打全对齐、野闪诊断、slim降耗64.5%及390px手机UI重排'],
   ['4.2.0','紧急修复手机版Firefox自动换队报「配队资料加载失败」（改走后台页原生moz-extension线程代理并取消同步释放Blob竞态、补Xray安全读取）；同步完成全界面3大组页签合并精简：今日8栏→6栏（团体战/传说首领/联盟合入「首领团战」）、培养直达「🏆 终极毕业」且7子页→3主栏（终极毕业/喂糖与宝石/进阶明细）、冒险5栏→2栏（挂机收益/巨人一拖五/最近收获合入「挂机练级」，游戏城并入总览挂机卡）'],
@@ -4142,7 +4143,7 @@ function leveling(){
   }).join('')}</div>`+(isAdv?`<div class="train-sub567" role="group" aria-label="进阶明细">${Object.entries(trainingAdv567).map(([id,label])=>
     `<button data-training="${id}" aria-pressed="${id===trainingView}">${label}</button>`).join('')}</div>`:'');
   switch(trainingView){
-    case 'endgame':return tabs+'<section class="card" id="endgame565-card"></section>';
+    case 'endgame':return tabs+'<section class="card" id="endgame565-card"></section>'+(window.PCPStore569?PCPStore569.renderGlobalCard(SNAP,D,{ugRuns:ugView().runs}):'');
     case 'resources':return tabs+teamLvCard()+gemCard(gemGuide(allroundData()));
     case 'scores':return tabs+'<section class="card" id="score-card"></section>';
     case 'feed':return tabs+teamLvCard();
@@ -7635,7 +7636,7 @@ document.addEventListener('click',e=>{
   if(btn){
     const delta=Number(btn.dataset.zoom);
     applyPref({fit:'manual',scale:String(delta?Math.min(140,Math.max(70,displayScale+delta*(window.innerWidth<=640?5:10))):100)});savePref();
-  }else if(tools?.open&&e.target.id!=='check-pub-update'&&(!tools.contains(e.target)||e.target.closest('button')))tools.open=false;
+  }else if(tools?.open&&e.target.id!=='check-pub-update'&&e.target.id!=='export-diag569'&&(!tools.contains(e.target)||e.target.closest('button')))tools.open=false;
 });
 document.addEventListener('keydown',e=>{
   const tools=$('#tools');
@@ -9493,7 +9494,26 @@ document.addEventListener('click',e=>{if(e.target.id==='pcp-backups'){
   if(api?.tabs?.create)api.tabs.create({url:api.runtime.getURL('backup.html')});
   else api?.runtime?.openOptionsPage?.();
   return;
-}if(e.target.id==='buddy'||e.target.id==='refresh')hopBuddy();if(e.target.id==='retry-pub431'){
+}if(e.target.id==='buddy'||e.target.id==='refresh')hopBuddy();if(e.target.id==='export-diag569'){
+  const btn=e.target;
+  try{
+    const api=window.browser||window.chrome;
+    const ver=api?.runtime?.getManifest?.().version||window.PCP_VERSION||'5.0.0';
+    const payload=window.PCPDiag569?PCPDiag569.exportBundle({version:ver,extra:{tab:TAB,trainingView,hasSnap:!!SNAP,monsCount:SNAP?.mons?.length||0}}):{version:ver,events:[]};
+    const jsonText=JSON.stringify(payload,null,2);
+    if(navigator.clipboard?.writeText)navigator.clipboard.writeText(jsonText).catch(()=>{});
+    try{
+      const blob=new Blob([jsonText],{type:'application/json'});
+      const url=URL.createObjectURL(blob);
+      const a=document.createElement('a');a.href=url;a.download='pcp-diag-'+ver+'.json';a.click();
+      setTimeout(()=>URL.revokeObjectURL(url),4000);
+    }catch(_){}
+    btn.textContent='已导出脱敏诊断包 ✓';
+    setTimeout(()=>{btn.textContent='导出脱敏诊断包'},2600);
+  }catch(_){btn.textContent='导出失败'}
+  return;
+}
+if(e.target.id==='retry-pub431'){
   const btn=e.target;btn.disabled=true;btn.textContent='重试中…';
   try{(window.browser||window.chrome).runtime.sendMessage({pcp:'checkPublicVersion',force:true}).finally(()=>showPubBanner())}catch(_){btn.disabled=false;btn.textContent='立即重试'}
   return;

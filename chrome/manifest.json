@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "4.2.2",
-  "description": "推币机算回币净花/投光预算控制、地下推荐与四区自动配队同源对齐及更新失败原因细化",
+  "version": "5.0.0",
+  "description": "5.0架构升级：单源战斗内核(-58.8%)、官方自动对拍、全局资源优化器、零隐私诊断包与糖厂方块排版大瘦身",
   "permissions": [
     "alarms",
     "storage",
@@ -17,6 +17,10 @@
       ],
       "js": [
         "reminders.js",
+        "diag569.js",
+        "combat-core569.js",
+        "action-guard569.js",
+        "planner-store569.js",
         "core.js",
         "pichu.js",
         "pension-view.js",

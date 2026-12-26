@@ -63,3 +63,17 @@
    - `ugUnified568` 按 `(owner, day, goal)` 缓存四区好友合排终稿，原生 `[data-ug-teams]` 优先展示合排终稿并在未合排时明确标示「纯自有底稿」；单槽回退 `solve161` 通过 `dayReserved568` 预留 `ugday` 其余待派槽位主力。
 3. **更新检查失败分级与 1 分钟 CDN 同步恢复（`chrome/bg.js` / `chrome/app.js`）**：
    - 保持 `pcpPubError: true` 布尔兼容，新增独立键 `pcpPubErrorReason`（`sync`/`offline`/`timeout`/`network`/`stale`/`http xxx`）；`sync` 退避缩至 55s，请求超时 20s，横幅内置 `#retry-pub431` 立即重试按钮。
+
+## 7. `5.0.0`（`VX569`）新增持久契约
+1. **单源战斗内核 + TypedArray 查表快路径（`chrome/combat-core569.js` + `chrome/calc.js`）**：
+   - 18×18 `Float32Array(324)` 克制矩阵与 `Float64Array(201)` 等级差查找表由 `PCPCombatCore569` 统一导出，同步接入 `calc.js`、主面板与双 Worker，同时保留 `src/` 旧入口供 19 项历史单测零破坏使用。
+2. **官方构建结构化自动对拍器（`scripts/audit-official569.cjs`）**：
+   - 匹配 `,(\w+)\.Sfx=new Proxy` 在无头沙盒加载任意混淆版官方公开包，自动化核验 910 物种、324 相克表、437 招式与 7 项外围规则零漂移。
+3. **统一动作互斥锁 `ActionGuard`（`chrome/action-guard569.js`）**：
+   - 严格优先级租约 `wild-shiny > manual-takeover > account-switch > page-leave > ug-batch / boss-pick / candy-feed / casino-push > idle-precalc`，提供 VGrid/Firefox Xray 工具与回执核验。
+4. **全局资源优化器 + 数据驱动规则表（`chrome/planner-store569.js` + `chrome/data/event-rules569.json`）**：
+   - `PlannerStore.globalPlan()` 兼容 `endgame565.json` 元组格式 `[id, shiny, taste, hinder, candy, bloc, ug, alt]` 并遵守 `otherTaste564` 不重洗护栏；`event-rules569.json` 将 `2027-01-01` 阿尔宙斯轮换世界首领标为 `announced_unreleased`。
+5. **零隐私诊断导出器与 12 领域高速回归（`chrome/diag569.js`、`scripts/qa-domain569.cjs`）**：
+   - `diag569.sanitize()` 强制剥离种子、UID、好友 ID、路径与存档；`qa-domain569.cjs --jobs 4` 按 12 域并行 39s 完成 27 项核心抽检；`qa-release443.cjs` 支持主版本递增 `--next X+1.0.0`。
+6. **糖厂/方块视觉与平板导航红线（`chrome/grad-view403.js` + `chrome/style.css`）**：
+   - 绿色首推卡维持 3 行主扫读结构（主推+徽章 / 缺项芯片 / 单行进度，备选与换人收进折叠）；图鉴满配对照采用双列紧凑卡片网格；平板 `>620px` 今日 6 子标签固定 `3×2` 对齐网格。

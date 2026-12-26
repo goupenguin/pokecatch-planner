@@ -392,26 +392,28 @@ function compare446(box,res,now,job,nm,open){
   if(!ref?.team?.length)return;
   const panel=add(box,'',space+'padding:3px 6px','details');
   panel.dataset.dex446='';
-  add(panel,'图鉴满配与现队对照',soft+';min-height:32px;color:#bfeee2','summary');
+  add(panel,'图鉴满配与现队对照（100级5阶参考）',soft+';min-height:32px;color:#bfeee2','summary');
   panel.addEventListener('toggle',()=>{
     if(!panel.open||panel.childElementCount>1)return;
     const key=m=>m.i+':'+Number(!!m.s),level=m=>m.l+' 级 · '+(m.r??0)+' 阶';
     const sources=new Map(res.sources.map(x=>[x.key,x]));
     const label=m=>nm(m)+(m.i===711?'（中尺寸）':'');
-    add(panel,'现有成员组成的建议队伍',strong);
-    for(const [i,m] of now.team.entries())add(panel,(i+1)+'. '+label(m)+' · '+level(m),soft);
-    add(panel,'图鉴满配参考 · 100 级 5 阶',strong+';margin-top:8px');
-    add(panel,'从图鉴初筛名单独立配队，未穷举。'+(res.kind==='candy'?'糖厂仅初筛，不能用来算实战增益。':'仅供对照，单练收益见下方。'),soft);
+    add(panel,res.kind==='candy'?'糖厂仅初筛参考，实际增益见上方推荐。':'图鉴满配参考，单练增益见上方推荐。',soft+';font-size:11.5px;margin:2px 0 6px');
+    const grid=add(panel,'',space+'display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:6px');
     for(const [i,m] of ref.team.entries()){
       const x=sources.get(key(m)),slot=now.team.findIndex(a=>key(a)===key(m));
-      const row=add(panel,'',space+'padding:5px 0;border-bottom:1px solid #304358');
+      const row=add(grid,'',space+'padding:6px 8px;border:1px solid #2b4059;border-radius:9px;background:#101b2c');
       row.dataset.ref446=key(m);
-      add(row,(i+1)+'. '+label(m)+(x?.future?' · 未开放':'')+(slot<0?'':' · 现队第 '+(slot+1)+' 位'));
+      const badge=slot>=0?'现队第 '+(slot+1)+' 位':x?.future?'未开放':(x?.now&&!x.can?'暂不可用':x?.now?'未上阵':'未持有');
+      const bColor=slot>=0?'#6ce8c2':x?.now?'#ffda93':'#9ab1cc';
+      const head=add(row,'',space+'display:flex;justify-content:space-between;align-items:center;gap:6px');
+      add(head,(i+1)+'. '+label(m),strong+';font-size:13px');
+      add(head,badge,space+'font-size:11px;font-weight:700;padding:1px 6px;border-radius:999px;background:#1a2b42;color:'+bColor+';flex:none','span');
       const held=slot>=0?now.team[slot]:x?.now;
-      add(row,held?'持有 · '+level(held)+(slot<0&&!x.can?' · 暂不可用':''):x?'未持有':'持有情况待核',soft);
-      add(row,'来源 · '+(x?.where||'待核实'),soft);
+      add(row,held?'持有 · '+level(held)+(slot<0&&!x.can?' · 暂不可用':''):x?'未持有':'持有情况待核',soft+';font-size:11.5px;margin-top:2px');
+      add(row,'来源 · '+(x?.where||'待核实'),soft+';font-size:11.5px;opacity:.85');
     }
-    const sizes=add(panel,'',space+'padding:5px 0','details');
+    const sizes=add(panel,'',space+'padding:5px 0;margin-top:4px','details');
     sizes.dataset.sizes446='';
     add(sizes,'南瓜怪人 · 四种尺寸核对',soft+';min-height:32px;color:#bfeee2','summary');
     sizes.addEventListener('toggle',()=>{
@@ -723,42 +725,42 @@ function screen(box,res,job,api){
     const choice=best||tier;
     const choiceCores=choice?choice.keys.map(k=>byKey564.get(k)?.core565).filter(Boolean):[];
     const heroPrefix=choiceCores.length?'🏆 ':'';
-    add(lead,best?heroPrefix+'今天练 '+names(best.keys):tier?heroPrefix+'想冲档可试 '+names(tier.keys):'今天先保留材料',strong+';font-size:14px');
+    const headRow=add(lead,'',space+'display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 8px');
+    add(headRow,best?heroPrefix+'今天练 '+names(best.keys):tier?heroPrefix+'想冲档可试 '+names(tier.keys):'今天先保留材料',strong+';font-size:14.5px');
+    if(choiceCores.length){
+      const cov=choiceCores.reduce((s,c)=>s+c.total,0);
+      const cEl=add(headRow,'终极主力 · '+cov+' 场',space+'font-size:11.5px;font-weight:700;padding:1px 7px;border-radius:999px;background:#3a2f12;border:1px solid #ffdf8755;color:#ffdf87','span');
+      cEl.dataset.heroCore565='1';
+    }
     if(choice){
-      add(lead,outcome(choice),soft+';color:#ecf7fa');
+      add(lead,outcome(choice),soft+';color:#ecf7fa;margin-top:2px');
       const needs=choice.keys.map(k=>{
         const row=byKey564.get(k),txt=deficit564(row);
         return txt?(choice.keys.length>1?nm(labelKey(k))+'（'+txt+'）':txt):'';
       }).filter(Boolean);
       if(needs.length){
-        const nEl=add(lead,'差什么：'+needs.join('；'),soft+';color:#ffd98a');
+        const nEl=add(lead,'差什么：'+needs.join('；'),space+'display:inline-block;margin-top:4px;padding:2px 7px;border-radius:7px;background:#3a2b10;border:1px solid #ffd98a44;color:#ffd98a;font-size:12px');
         nEl.dataset.heroDeficit564='1';
-      }
-      if(choiceCores.length){
-        const cov=choiceCores.reduce((s,c)=>s+c.total,0);
-        const cEl=add(lead,'练完永不浪费：终极毕业主力 · 共覆盖 '+cov+' 场，下次循环直接少练',soft+';color:#ffdf87');
-        cEl.dataset.heroCore565='1';
       }
     }
     else add(lead,'已试方案里，练后没有明确的奖励提升。',soft);
-    const threshold=tier?'本批最少练 '+tier.keys.length+' 只 · '+pass(tier):
-      atCap?'剩余场次均已满档':(candy?'模拟过 ':'达到 ')+gate+' '+unit+' '+now.hits+'/'+n+(now.hits===n?'':' · 未找到更多过档机会');
-    add(lead,threshold,soft+';color:#aedbd5');
-    if(!atCap&&gate>now.score)add(lead,'平均还差 '+(gate-now.score<.005?'不到 0.01':fmt(gate-now.score))+' '+unit+' 到 '+gate+' '+unit,soft);
+    const gapNote=!atCap&&gate>now.score?'（差 '+(gate-now.score<.005?'<0.01':fmt(gate-now.score))+' '+unit+'）':'';
+    const threshold=tier?pass(tier)+gapNote:
+      atCap?'剩余场次均已满档':(candy?'过 ':'达 ')+gate+' '+unit+' '+now.hits+'/'+n+gapNote;
+    add(lead,threshold,soft+';color:#aedbd5;margin-top:3px;font-size:12px');
     if(skippedRewash?.length){
       const kept=skippedRewash.slice(0,2).map(p=>{
         const row=byKey564.get(p.keys[0]),o=row?.otherTaste;
         const oTag=o?(tasteShort564[o.k]||o.k)+(o.full?'已满':fmt(o.v)):'原口味';
         return nm(labelKey(p.keys[0]))+'（'+oTag+'）';
       });
-      const rEl=add(lead,'已保原口味不重洗：'+kept.join('、')+(skippedRewash.length>2?' 等 '+skippedRewash.length+' 只':''),soft+';color:#ffda93');
+      const rEl=add(lead,'已保原口味不重洗：'+kept.join('、')+(skippedRewash.length>2?' 等 '+skippedRewash.length+' 只':''),soft+';color:#ffda93;font-size:12px;margin-top:2px');
       rEl.dataset.rewashGuard564='1';
     }
-    if(acquire)add(lead,'可补 '+names(acquire.keys)+' · 练满后 '+per(acquire)+' · '+payout(acquire.total),soft+';color:#ffda93');
-    add(lead,'展开看换人、合练和来源',soft);
     guide.addEventListener('toggle',()=>{
       if(!guide.open||guide.childElementCount>1)return;
       const note=add(guide,'',space+'padding:5px 0 2px');
+      if(acquire)add(note,'可补 '+names(acquire.keys)+' · 练满后 '+per(acquire)+' · '+payout(acquire.total),soft+';color:#ffda93;margin-bottom:4px');
       add(note,'以下均按 100 级、5 阶、目标口味 25 比较。',soft);
       if(candy)add(note,'本批 '+(accurate.controls453||'多')+' 支现有队 · 每队 '+n+' 趟模拟，实际奖励会波动。',soft);
       else add(note,'按今天剩余场次和出场顺序逐场计算。',soft);

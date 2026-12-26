@@ -1928,3 +1928,16 @@ html[data-fit] body #tabs .main-tabs>button[data-t]{min-width:0!important;paddin
 .hub-nav567,.train-sub567{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px;padding:4px;border-radius:10px;background:#121b2d;border:1px solid #2a3a58}
 .hub-nav567 button,.train-sub567 button{flex:1 1 auto;min-height:38px;padding:4px 10px;border-radius:8px;border:1px solid transparent;background:transparent;color:#c9d8f2;font:600 13px/1.3 system-ui;cursor:pointer}
 .hub-nav567 button[aria-pressed="true"],.train-sub567 button[aria-pressed="true"]{background:#233554;border-color:#ffd66699;color:#ffe28a}
+
+/* VX569: Symmetric 3x2 tablet/desktop home subtabs (fixes 5543.jpg 4+2 ragged wrap) & Global Optimizer card */
+@media (min-width:621px){
+  html body #tabs .subtabs[data-group86="home"],html[data-fit] body #tabs .subtabs[data-group86="home"]{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+}
+.gs569-card{border-color:#3a5b7c}
+.gs569-list{display:grid;gap:6px;margin-top:6px}
+.gs569-row{padding:7px 9px;border-radius:10px;background:var(--surface-2,#132036);border:1px solid var(--border-1,#283c59)}
+.gs569-h{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 8px;font-size:13.5px}
+.gs569-tag{font-size:11.5px;font-weight:700;padding:1px 7px;border-radius:999px;background:#1d334c;color:#9ed4ff}
+.gs569-tag.hot{background:#3a2f12;color:#ffdf87;border:1px solid #ffdf8755}
+.gs569-sub{font-size:12.5px;color:#c9def4;margin-top:3px;line-height:1.45}
+.gs569-up{margin-top:8px;padding:6px 9px;border-radius:8px;background:#172235;border:1px dashed #476285;font-size:12px;color:#b8d0ea;line-height:1.5}
