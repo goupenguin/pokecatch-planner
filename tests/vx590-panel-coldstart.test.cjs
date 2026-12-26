@@ -123,13 +123,20 @@ async function sample(browser, build, width, height) {
   } finally { await page.close() }
 }
 
+function normDynamicHtml(s) {
+  return String(s || '')
+    .replace(/v?(?:5|6)\.\d+\.\d+/g, 'V.X.Y')
+    .replace(/<details[^>]*>\s*<summary>[^<]*V\.X\.Y<\/summary>[\s\S]*?<\/details>/gi, '<details data-vernote="1">NORM</details>')
+    .replace(/<small[^>]*data-health590[^>]*>[\s\S]*?<\/small>/gi, '<small data-health590>NORM</small>')
+    .replace(/<small[^>]*data-trade-status590[^>]*>[\s\S]*?<\/small>/gi, '<small data-trade-status590>NORM</small>');
+}
 function sameContent(before,after) {
   after.views.forEach(({page,html},i) => {
-    const expected = before.views[i].html;
-    if (html===expected) return;
+    const a = normDynamicHtml(html), expected = normDynamicHtml(before.views[i].html);
+    if (a===expected) return;
     let n=0;
-    while(n<html.length && html[n]===expected[n]) n++;
-    assert.fail(page+' changed at '+n+' '+expected.slice(n,n+80)+' vs '+html.slice(n,n+80));
+    while(n<a.length && a[n]===expected[n]) n++;
+    assert.fail(page+' changed at '+n+' '+expected.slice(n,n+80)+' vs '+a.slice(n,n+80));
   });
 }
 

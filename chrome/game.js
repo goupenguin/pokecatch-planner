@@ -1499,7 +1499,11 @@ onWin('pcp-hud-view',()=>{if(quietTeam34&&hudNeedsLv516()&&saveApplied===saveSeq
 onWin('pcp-save-ready',()=>{if(smooth74.limited())smooth74.sweep(true)});
 try{
   const applyRender578=v=>{if(v&&['auto','lite','full'].includes(v)){try{localStorage.setItem('pcp-render74',v)}catch(err){swallow588('mode.write',err)}try{smooth74.change(v)}catch(err){swallow588('mode.set',err)}}};
-  stGet('pcpRender74').then(o=>{if(o?.pcpRender74)applyRender578(o.pcpRender74)}).catch(()=>{});
+  const B578=globalThis.browser||globalThis.chrome;
+  if(B578?.storage?.local){
+    const p578=globalThis.browser?B578.storage.local.get('pcpRender74'):new Promise(r=>B578.storage.local.get('pcpRender74',o=>r(o||{})));
+    Promise.resolve(p578).then(o=>{if(o?.pcpRender74)applyRender578(o.pcpRender74)}).catch(err=>swallow588('mode.read',err));
+  }
   window.__pcpOnCh?.((c,a)=>{if(a==='local'&&c.pcpRender74?.newValue)applyRender578(c.pcpRender74.newValue)});
 }catch(err){swallow588('mode.sync',err)}
 let ugRead205=null,undergroundFree204=null,ugBlock205='';
@@ -13255,7 +13259,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       (!s.owner||s.owner===PCP.ugOwner(saveSnapshot))&&
       (!s.screen||s.screen.isConnected&&s.screen.classList.contains('active')));
   }
-  function clearMarks(){stopFriend472();stopDailyLend555();clearPress416();local36=null;resetWait35();stop161();stopLend440();stopDuel91();cur?.rebuildWorker?.terminate();clearTimeout(cur?.rebuildTimer);clearTimeout(perfT);try{afkNotice(null)}catch(err){swallow588('team.refresh',err)}for(const k of Object.keys(ASKED))forget97(k);if(raf){cancelAnimationFrame(raf);raf=0}clearTimeout(tipT);lastOpen=false;if(cur)forget97(cur.f.key);cur=null;sig='';teamSig=null;setChip(null);pool.forEach(d=>d.style.display='none');hideTip();tipKey='';try{btn.style.bottom='90px'}catch(err){swallow588('team.refresh',err)}}
+  function clearMarks(){stopFriend472();stopDailyLend555();clearPress416();local36=null;resetWait35();stop161();stopLend440();stopDuel91();cur?.rebuildWorker?.terminate();clearTimeout(cur?.rebuildTimer);clearTimeout(perfT);try{afkNotice(null)}catch(err){swallow588('team.refresh',err)}for(const k of Object.keys(ASKED))forget97(k);if(raf){cancelAnimationFrame(raf);raf=0}clearTimeout(tipT);lastOpen=false;if(cur)forget97(cur.f.key);cur=null;sig='';teamSig=null;setChip(null);pool.forEach(d=>d.style.display='none');hideTip();tipKey=''}
   function defer447(pk){
     return Date.now()<PERF.until&&!(manualBoss20(pk)&&!opening.settled447&&validEntry411(opening));
   }

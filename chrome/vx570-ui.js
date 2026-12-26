@@ -349,7 +349,13 @@ grad.cache.load grad.cache.remove grad.cache.save grad.checkpoint.read grad.proo
 idle.boss.read idle.boss.store idle.invest.read idle.invest.store idle.market.read idle.market.store
 idle.route.read idle.route.store idle.tower.store index.decode raid.load.read raid.load.store
 render.animations render.animstart render.boost.read render.boost.store render.images
-render.longtask.sub render.mode.read render.mode.store render.style.protected render.style.restore`.split(/\s+/));
+render.longtask.sub render.mode.read render.mode.store render.style.protected render.style.restore
+bridge.inspect bridge.origin bridge.sync casino.read casino.write
+farm.lines farm.tick game.observer game.owner game.perf game.visibility
+hud.layout hud.pointer hud.read level.history night.read night.write
+panel.animate panel.close panel.layout panel.media panel.open pause.stop
+pilot.read pilot.tick raid.history raid.sim reset.map save.backup
+tower.sync trade.forecast trade.pref ug.audit wild.candy`.split(/\s+/));
 const diagNames590=new Set('Error TypeError RangeError SyntaxError ReferenceError AbortError QuotaExceededError SecurityError DataCloneError InvalidStateError NetworkError TimeoutError'.split(' '));
 function healthPill590(){
   let entries;
