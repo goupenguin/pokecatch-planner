@@ -2213,7 +2213,7 @@ const tasteInitial=Math.round(tInv(.1)*1e6)/1e6;
 // Every fresh draw starts with just one equal-size increase. Its fill cost
 // depends only on whether that increase already matches the desired stat.
 const tasteDrawFill=[];
-C.tasteRoute=(mon,seed,key,plus,minus,show=0,previewOnly=false)=>{
+C.tasteRoute=(mon,seed,key,plus,minus,show=0,previewOnly=false,firstOnly=false)=>{
   const stats=['atk','def','spa','spd','spe'];
   if(!stats.includes(plus)||!stats.includes(minus)||plus===minus)return null;
   const result={};
@@ -2223,7 +2223,7 @@ C.tasteRoute=(mon,seed,key,plus,minus,show=0,previewOnly=false)=>{
     const up=tUps(t)[0],h=t.h;
     if(n===1)result.next={up,h};
     if(n>0&&n<=show)result.preview.push({up,h});
-    if(previewOnly&&n||h!==minus||result.both||result.first&&up!==plus)return;
+    if(previewOnly&&n||h!==minus||result.both||result.first&&(firstOnly||up!==plus))return;
     const index=Number(up===plus);
     let fill=n?tasteDrawFill[index]:undefined;
     if(fill===undefined){
@@ -2236,6 +2236,7 @@ C.tasteRoute=(mon,seed,key,plus,minus,show=0,previewOnly=false)=>{
     if(up===plus)result.both??=hit;
   }
   if(mon.taste)visit(mon.taste,0);
+  if(firstOnly&&result.first&&!show)return result;
   if(!seed||!mon.u||!Number.isSafeInteger(mon.td)||mon.td<0||key?.length!==4||!G.PCP?.mkRoll)return result;
   let roll;
   const draw=(idx,k)=>(roll??=G.PCP.mkRoll(key,seed.since,seed.id))('taste',mon.u+':'+(mon.td+idx),k);
@@ -2250,7 +2251,7 @@ C.tasteRoute=(mon,seed,key,plus,minus,show=0,previewOnly=false)=>{
     h=pick(h,0);
     const up=pick(h,1);
     visit({h,up:{[up]:tasteInitial},sw:{},n:0},n);
-    if(result.both&&n>=show)break;
+    if((result.both||firstOnly&&result.first)&&n>=show)break;
   }
   return result;
 };

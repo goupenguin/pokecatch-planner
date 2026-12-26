@@ -708,7 +708,7 @@ function makeIdx(monIds = [], dexIds = monIds) {
     const markup=api.wildPanel();
     if(!markup.includes('data-wrescue516')||!markup.includes('蔓莓果 ×'))continue;
     advice++;
-    assert.match(markup,/临近目标再核对果效/);
+    assert.match(markup,/本期最低门槛/);
     assert.equal(api.getState().WCHOICES.length,0);
     assert.equal(api.getState().WQUEUE.items.length,0);
     const view=api.getState().wildView;

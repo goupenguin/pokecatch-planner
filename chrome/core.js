@@ -4341,8 +4341,22 @@ function careDefault(m,snap,careData){
   }
   if(!enabled)best=open;
   const fallback=careData.taste?.by?.[m.i]?.up||(base?.[1]>base?.[3]?'atk':'spa');
-  const plus=best?(best[2]==='phys'?'atk':'spa'):fallback;
-  return {plus,minus:plus==='atk'?'spa':'atk',move:best?.[0],why:best?.[6]||best?.[0]||'',idle:!!moves&&!best};
+  let plus=best?(best[2]==='phys'?'atk':'spa'):fallback;
+  let minus=plus==='atk'?'spa':'atk';
+  let why=best?.[6]||best?.[0]||'';
+  const canon=careData.endgame565?.tastes?.[m.i];
+  if(canon&&Array.isArray(canon)&&canon.length>=2){
+    const up=m?.taste?.up||{};
+    const otherFed=Object.entries(up).find(([k,v])=>k!==canon[0]&&+v>9.5);
+    if(otherFed&&(otherFed[0]==='atk'||otherFed[0]==='spa')){
+      plus=otherFed[0];minus=plus==='atk'?'spa':'atk';
+      why=(why?why+' · ':'')+'保留已喂主攻';
+    }else{
+      plus=canon[0];minus=canon[1];
+      why=(why?why+' · ':'')+'全玩法终极统一口味';
+    }
+  }
+  return {plus,minus,move:best?.[0],why,idle:!!moves&&!best};
 }
 // Check the saved direction and the set of requested switches without running a battle.
 function careStatus95(m,snap,data,plan){

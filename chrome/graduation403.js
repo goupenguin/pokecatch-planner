@@ -5,7 +5,20 @@ const key=m=>m.i+':'+Number(!!m.s), tag=m=>String(m.u), sum=a=>a.reduce((s,x)=>s
   mean=a=>sum(a)/Math.max(1,a.length),uniq=a=>[...new Set(a)],
   item={atk:'taste-spicy',spa:'taste-dry',spe:'taste-sweet',def:'taste-sour',spd:'taste-bitter'};
 const compact=m=>({i:m.i,s:+!!m.s,u:m.u,l:m.l,r:m.r,w:m.w});
-const qualified=(m,k)=>m?.l>=100&&m?.r>=5&&m?.taste?.up?.[k]>=25;
+const TASTE_FULL=25-1e-6,TASTE_FED=9.5;
+const qualified=(m,k)=>m?.l>=100&&m?.r>=5&&+(m?.taste?.up?.[k]||0)>=TASTE_FULL;
+// Detect player-invested taste (> initial free 9.0377 roll) on another stat.
+function otherTaste564(m,plus){
+  const up=m?.taste?.up;
+  if(!up)return null;
+  let best=null;
+  for(const [k,raw] of Object.entries(up)){
+    if(k===plus)continue;
+    const v=+raw||0;
+    if(v>TASTE_FED&&(!best||v>best.v))best={k,v,full:v>=TASTE_FULL};
+  }
+  return best;
+}
 function target(m,k,h){
   const down=h||(k==='atk'?'spa':'atk');
   return {...m,l:100,r:5,taste:{h:down,up:{[k]:25},sw:{},n:25},plus:k,minus:down};
@@ -19,12 +32,29 @@ function open408(m,whole){
   if(m.s&&(src.noShiny||m.i===493||m.i>=49301&&m.i<=49317))return false;
   return src.src!=='mega-raid'||m.i===73801||m.i===73821;
 }
-function collect(entries,whole,valid=()=>true,includeFuture=false){
+const endgameIdxCache565=new WeakMap();
+function endgameIndex565(D){
+  const eg=D?.endgame565;
+  if(!eg?.cores)return null;
+  let m=endgameIdxCache565.get(eg);
+  if(!m){
+    m=new Map();
+    for(const [i,s,plus,minus,candy,bloc,ug,raid] of eg.cores){
+      const total=candy.length+bloc.length+ug.length;
+      m.set(i+':'+s,{i,s,plus,minus,total,candy:candy.length,bloc:bloc.length,ug:ug.length,raid:raid||0,candyList:candy,blocList:bloc,ugList:ug});
+    }
+    endgameIdxCache565.set(eg,m);
+  }
+  return m;
+}
+function collect(entries,whole,valid=()=>true,includeFuture=false,tastes565=null){
   const out=[],seen=new Set();
   for(const [i,k,p,h] of entries){
     const src=whole.mons[i];if(!src||src.unconfirmed&&!includeFuture)continue;
+    const canon=tastes565?.[i];
+    const pk=canon?canon[0]:k,ph=canon?canon[1]:h;
     for(const s of src.noShiny?[0]:[1,0]){
-      const m=target({i:+i,s,u:'ref:'+i+':'+s,w:'box'},k,h);
+      const m=target({i:+i,s,u:'ref:'+i+':'+s,w:'box'},pk,ph);
       if(!includeFuture&&!open408(m,whole)||!valid(m)||seen.has(key(m)))continue;
       if(!open408(m,whole))m.future=true;
       seen.add(key(m));out.push(m);
@@ -111,7 +141,7 @@ function buildCost406(snap,C,D){
     }
     if(!x.ready){
       const {plus,minus}=x.full;
-      const route=C.tasteRoute(m,snap.seed,D.live?.key,plus,minus)?.first;
+      const route=C.tasteRoute(m,snap.seed,D.live?.key,plus,minus,0,false,true)?.first;
       if(route?.fill!=null){put(item[plus],route.fill);put('mystery-candy',route.n)}
       else q.unknownTaste=!Number.isSafeInteger(m.td)?'还没读到这只的口味重抽次数':!D.live?.key||!snap.seed?'还没读到口味抽取记录':'没找到能练满的口味组合';
     }
@@ -132,7 +162,11 @@ function describe(ref,own,whole){
   const full=now?target(now,ref.plus,ref.minus):ref;
   return {key:key(ref),ref,now,full,can:!!x?.can,ready:qualified(now,ref.plus),where:whole.mons[ref.i]?.where||''};
 }
-function brief(x){return {key:x.key,i:x.ref.i,s:x.ref.s,future:!!x.ref.future,now:x.now&&compact(x.now),can:x.can,ready:x.ready,where:x.where,plus:x.full.plus,minus:x.full.minus,level:+x.now?.taste?.up?.[x.full.plus]||0,h:x.now?.taste?.h}}
+function brief(x,egIdx=null){
+  const otherTaste=x.now?otherTaste564(x.now,x.full.plus):null;
+  const c565=egIdx?.get(x.key)||null;
+  return {key:x.key,i:x.ref.i,s:x.ref.s,future:!!x.ref.future,now:x.now&&compact(x.now),can:x.can,ready:x.ready,where:x.where,plus:x.full.plus,minus:x.full.minus,level:+x.now?.taste?.up?.[x.full.plus]||0,h:x.now?.taste?.h,otherTaste,rewash:!!otherTaste,core565:c565?{total:c565.total,candy:c565.candy,bloc:c565.bloc,ug:c565.ug,raid:c565.raid}:null};
+}
 function legalAdd(team,pool,legal,size){
   const out=team.slice();
   if(!legal(out))return null;
@@ -151,7 +185,7 @@ function trainingSet453(rows,candy){
   const candidates=[],legal=candy?G.PCF.legal:G.PCB.legal;
   for(const x of rows){
     const a=x.after;
-    if(!x.can||!x.now||x.ready||x.future||x.modeled||!a||a.screen||!Number.isFinite(a.score))continue;
+    if(!x.can||!x.now||x.ready||x.rewash||x.future||x.modeled||!a||a.screen||!Number.isFinite(a.score))continue;
     const m=a.team.find(m=>key(m)===x.key&&tag(m)===tag(x.now));
     if(!m||m.l!==100||m.r!==5||candy&&!qualified(m,x.plus))continue;
     const gain=candy?a.reward-x.baseline.reward:a.reward+a.rainbow;
@@ -176,22 +210,31 @@ function blocArena({B,day,shb,used=0,left=1,world=false,samples=8}){
   const memo=new Map(),templates=new Map(),ids=new Map();
   const steps=B.steps(day.taste),cap=steps.length-1;
   const prepare=team=>{
-    const fresh=team.filter(m=>!templates.has(m));
-    if(fresh.length)for(const [m,t] of B.templates403(day.boss,fresh,shb)){templates.set(m,t);ids.set(m,ids.size)}
+    let fresh=null;
+    for(let i=0;i<team.length;i++)if(!templates.has(team[i]))(fresh??=[]).push(team[i]);
+    if(fresh)for(const [m,t] of B.templates403(day.boss,fresh,shb)){templates.set(m,t);ids.set(m,ids.size)}
   };
   function evaluate(team,n=world?samples:left){
     if(!team?.length||!B.legal(team)||n<1)return null;
-    prepare(team);if(team.some(m=>!templates.has(m)))return null;
-    const id=n+'|'+team.map(m=>ids.get(m)).join(',');
-    if(memo.has(id))return memo.get(id);
-    const values=[];
-    for(let j=0;j<n;j++){
-      const r=B.plan(team,{...day,attempt:j+used+1},shb,world?Math.imul(j+113,29461771)>>>0:undefined,templates);
-      if(!r)return null;
-      values.push({step:r.step,progress:Math.min(cap,r.step+1-r.pct),got:r.got,rb:r.rb,dmg:r.dmg});
+    prepare(team);
+    let id=String(n)+'|';
+    for(let i=0;i<team.length;i++){
+      const tid=ids.get(team[i]);
+      if(tid===undefined)return null;
+      id+=(i?',':'')+tid;
     }
-    const got=mean(values.map(r=>r.got)),rb=mean(values.map(r=>r.rb));
-    const out={team,values,got,rb,reward:got+rb,score:mean(values.map(r=>r.progress)),mean:mean(values.map(r=>r.step)),cap};
+    if(memo.has(id))return memo.get(id);
+    const values=new Array(n);
+    let gSum=0,rbSum=0,sSum=0,stSum=0;
+    for(let j=0;j<n;j++){
+      const r=B.plan(team,{...day,attempt:j+used+1},shb,world?Math.imul(j+113,29461771)>>>0:undefined,templates,true);
+      if(!r)return null;
+      const progress=Math.min(cap,r.step+1-r.pct);
+      values[j]={step:r.step,progress,got:r.got,rb:r.rb,dmg:r.dmg};
+      gSum+=r.got;rbSum+=r.rb;sSum+=progress;stSum+=r.step;
+    }
+    const got=gSum/n,rb=rbSum/n;
+    const out={team,values,got,rb,reward:got+rb,score:sSum/n,mean:stSum/n,cap};
     if(memo.size<12000)memo.set(id,out);
     return out;
   }
@@ -382,18 +425,28 @@ function diffBloc(after,base,next){
   if(!after)return null;
   return {...blocBrief(after,next),gain:after.score-base.score,reward:after.got-base.got,rainbow:after.rb-base.rb};
 }
+const worldRef564=new Map();
 function bloc(job,D){
   const {snap,boss,taste,day,left=1,used=0}=job,{PCB:B,PCC:C}=G;
   const entries=D.shortlist403.bloc[boss],byDamage=new Map(entries.map(([i,k,s])=>[i,s]));
-  const all=collect(entries,D.whole403,m=>!!D.bloc.sp[m.i]&&!!D.moves.learn[m.i],job.includeFuture);
+  const egIdx=endgameIndex565(D),tastes565=D.endgame565?.tastes||null;
+  const all=collect(entries,D.whole403,m=>!!D.bloc.sp[m.i]&&!!D.moves.learn[m.i],job.includeFuture,tastes565);
   const spec={day,boss,taste};
   if(!all.length||!day||!taste)throw Error('missing-day');
   const rank=m=>(byDamage.get(m.i)||0)*(m.s?1.2:1),sort=(a,b)=>rank(b)-rank(a);
   const refPool=all.slice().sort(sort);
-  const world=blocArena({B,day:spec,shb:()=>.2,world:true,samples:job.deep?16:6});
-  const ref=world.search(refPool,null,[],{width:26,rounds:2});
-  if(!ref)throw Error('no-catalog-team');
-  const win=world.evaluate(ref.team,job.deep?192:64);
+  const refKey=boss+'|'+taste+'|'+Number(!!job.includeFuture)+'|'+Number(!!job.deep)+'|'+all.length+'|'+(tastes565?'eg':'sl');
+  let cachedRef=worldRef564.get(refKey),worldCount=0;
+  if(!cachedRef){
+    const world=blocArena({B,day:spec,shb:()=>.2,world:true,samples:job.deep?16:6});
+    const ref=world.search(refPool,null,[],{width:26,rounds:2});
+    if(!ref)throw Error('no-catalog-team');
+    const win=world.evaluate(ref.team,job.deep?192:64);
+    worldCount=world.count;
+    if(worldRef564.size>=16)worldRef564.delete(worldRef564.keys().next().value);
+    cachedRef={ref,win};worldRef564.set(refKey,cachedRef);
+  }
+  const {ref,win}=cachedRef;
   const own=owned(snap,m=>B.available453(m)&&!!D.bloc.sp[m.i]);
   const ctx=C.shinyCtx(snap),shb=m=>ctx.bonus(m)||0;
   const board=ref.team.slice().sort(sort).map(m=>describe(m,own,D.whole403));
@@ -441,7 +494,7 @@ function bloc(job,D){
   const best0=left&&!fastValid?B.best(boss,taste,primary,shb,{today:day,attempt:used+1,cand:14}):null;
   const start=sortResult([a.evaluate(prior),fastValid&&a.evaluate(fastValid),a.evaluate(best0?.team)].filter(Boolean))[0];
   let base=a.search(primary,start,[],{rounds:3,width:30});
-  const sources=board.map(brief);
+  const sources=board.map(x=>brief(x,egIdx));
   if(!base||!left)return {kind:'bloc',left,reference:blocBrief(win,Math.min(win.cap,Math.ceil(win.mean))),sources,rows:[],joint:[],route:[],unavailable:!base};
   
   const training=list408(board,refPool.map(m=>rowMap.get(key(m))),rowMap,job);
@@ -478,8 +531,8 @@ function bloc(job,D){
   base=freeOrder406(base,todayPool.slice(0,16),a.evaluate);
   const gate=Math.min(...base.values.map(v=>v.step))+1;
   const rows=training.filter(x=>!x.ready).map(x=>{
-    const r=trials.get(x.key)||test([x]);return {...brief(x),...report([x],r)};
-  }).sort((a,b)=>+!!b.paid-+!!a.paid||+!!b.improves-+!!a.improves||+!!a.modeled-+!!b.modeled||(b.after?.reward??-100)-(a.after?.reward??-100)||(b.after?.gain??-100)-(a.after?.gain??-100));
+    const r=trials.get(x.key)||test([x]);return {...brief(x,egIdx),...report([x],r)};
+  }).sort((a,b)=>+!!b.paid-+!!a.paid||+!!b.improves-+!!a.improves||+!!a.modeled-+!!b.modeled||(b.after?.reward??-100)-(a.after?.reward??-100)||(b.core565?.total||0)-(a.core565?.total||0)||(b.after?.gain??-100)-(a.after?.gain??-100));
   const focus=trainingSet453(rows,false).map(p=>rowMap.get(p.x.key)),joint=[];
   for(let count=2;count<=focus.length;count++){
     const xs=focus.slice(0,count),result=test(xs);
@@ -491,7 +544,7 @@ function bloc(job,D){
     skills433:compareMoves433(base,boss,a),
     reference:blocBrief(win,Math.min(win.cap,Math.ceil(win.mean))),sources,rows:rows.filter(x=>x.after),alternates:[],joint,route:[],chosen,
     focus453:focus.map(x=>x.key),
-    examined:training.length,simulations:a.count+world.count};
+    examined:training.length,simulations:a.count+worldCount};
 }
 
 // The cheap model screens candidate rosters. Only the separate full replay supplies probabilities.
@@ -685,7 +738,7 @@ function compare405(res,snap,level=12){
     // Freeze the same settled reference for every candidate. A restored
     // control can still win the final comparison, independent of task order.
     for(const g of groups.values()){
-      if(g.x.keys.length!==1||heldOnly&&g.x.modeled)continue;
+      if(g.x.keys.length!==1||g.x.rewash||heldOnly&&g.x.modeled)continue;
       const variants=new Map();
       for(const row of g.teams.keys()){
         const m=row.team.find(a=>key(a)===g.x.keys[0]);
@@ -752,7 +805,8 @@ function candyBrief(r,gate,F){
 function candy(job,D){
   const {PCF:F,PCC:C}=G,{snap,day,arg:type,left}=job;
   if(!F.TYPES.includes(type)||!day)throw Error('missing-day');
-  const entries=D.shortlist403.candy[type],worldPool=collect(entries,D.whole403,F.supports140,job.includeFuture);
+  const entries=D.shortlist403.candy[type],egIdx=endgameIndex565(D),tastes565=D.endgame565?.tastes||null;
+  const worldPool=collect(entries,D.whole403,F.supports140,job.includeFuture,tastes565);
   const weights=new Map(entries.map(([id,k,s])=>[id,s]));
   const rank=m=>(weights.get(m.i)||0)*(m.s?1:.79);
   worldPool.sort((a,b)=>rank(b)-rank(a));
@@ -819,7 +873,7 @@ function candy(job,D){
     for(const m of extraOpen){worldPool.push(m);extras.push(describe(m,own,D.whole403))}
   }
   const allRows=board.concat(extras),byKey=new Map(allRows.map(x=>[x.key,x]));
-  const shown=allRows.slice(0,10).map(brief);
+  const shown=allRows.slice(0,10).map(x=>brief(x,egIdx));
   if(!left||!own.available.length)return {kind:'candy',left,reference:candyBrief(win,Math.max(5,Math.ceil(win.score/5)*5),F),sources:shown,rows:[],joint:[],route:[],unavailable:!own.available.length};
   if(!reused){
     const cheap=own.available.filter(m=>m.l>=70&&m.r>=2||weights.has(m.i)||prior.includes(m)||last.includes(m));
@@ -867,8 +921,8 @@ function candy(job,D){
   const selected=picked408(job,byKey);
   const chosen=selected.length?report(selected,test(selected)):null;
   if(reused)return {kind:'candy',choice440:true,chosen,sources:[],rows:[],simulations:a.count+wr.count};
-  const rows=training.filter(x=>!x.ready).map(x=>({...brief(x),...report([x],trial.get(x.key)||test([x]))}))
-    .sort((a,b)=>+!!b.paid-+!!a.paid||+b.can-+a.can||+!!b.improves-+!!a.improves||(b.after?.gain??-1e4)-(a.after?.gain??-1e4));
+  const rows=training.filter(x=>!x.ready).map(x=>({...brief(x,egIdx),...report([x],trial.get(x.key)||test([x]))}))
+    .sort((a,b)=>+!!b.paid-+!!a.paid||+b.can-+a.can||+!!b.improves-+!!a.improves||(b.core565?.total||0)-(a.core565?.total||0)||(b.after?.gain??-1e4)-(a.after?.gain??-1e4));
   // Keep alternative existing teams for a paired full-game replay, including non-top bulk specialists.
   const fastChallengers=(job.challengers557||[]).map(ids=>current(ids)).filter(t=>t.length===6&&F.legal(t)).map(t=>a.evaluate(t));
   const alternatives=[start,a.evaluate(prior),a.evaluate(last),...fastChallengers];
@@ -892,7 +946,7 @@ function roadSearch441(job,D){
   const held=new Set((job.held||[]).map(String)),ctx=C.shinyCtx(snap),shb=m=>ctx.bonus(m)||0;
   const available=candy?snap.mons.filter(m=>F.available141(m)&&!held.has(tag(m))):B.pool(snap.mons);
   const live=new Map(available.map(m=>[tag(m),m])),current=u=>live.get(String(u));
-  const refs=collect(D.shortlist403[job.kind][arg],D.whole403,candy?F.supports140:m=>!!D.bloc.sp[m.i]&&!!D.moves.learn[m.i]);
+  const refs=collect(D.shortlist403[job.kind][arg],D.whole403,candy?F.supports140:m=>!!D.bloc.sp[m.i]&&!!D.moves.learn[m.i],false,D.endgame565?.tastes||null);
   const builds=new Map(refs.map(m=>[key(m),m]));
   function resolve(x){
     const m=current(x.u);
@@ -945,5 +999,5 @@ function roadSearch441(job,D){
   return {targets,tests,simulations:a.count};
 }
 const train441=fn=>(job,D)=>job.road441?roadSearch441(job,D):annotate(fn(job,D),D,job);
-G.PCGraduate={compareMoves433,open408,candy:train441(candy),candyArena,candyPay,bloc:train441(bloc),blocArena,brief,buildCost406,freeOrder406,collect,owned,describe,qualified,target,key,compact,trainablePairs,gateTeam404,place405,compare405};
+G.PCGraduate={compareMoves433,open408,candy:train441(candy),candyArena,candyPay,bloc:train441(bloc),blocArena,brief,buildCost406,freeOrder406,collect,owned,describe,qualified,otherTaste564,endgameIndex565,target,key,compact,trainablePairs,gateTeam404,place405,compare405};
 })(globalThis);
