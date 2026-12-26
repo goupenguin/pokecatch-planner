@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "5.6.0",
-  "description": "VX583推币机统一智能自适应变速(×1/×5/×10提速4–10倍)、中口防漏/台面密度/推板相位/1帧提前量四项优化及求解器减算64.8%",
+  "version": "5.6.1",
+  "description": "推币机零偏边锁中线保橙超+实帧拦截(兼保留智能变速)与全场景换队提速及73好友防卡死",
   "browser_specific_settings": {
     "gecko": {
       "id": "pcplanner@519.one",
