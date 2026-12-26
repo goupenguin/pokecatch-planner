@@ -47,8 +47,8 @@ async function retryRead(load){
     return load();
   }
 }
-async function loadData(){await (window.PCP_DATA_PROBE||Promise.resolve());const BASE=(window.PCP_DATA_BASE||'data/');const f=['meta','species','ug','boss','xp','mega','guides','dex','farm','taste','breed','evo','route','wx','bloc','moves','live','wild','capture','story','obtainable','legplaces','ug-ult','atlas','special'];
-  const opt=new Set(['obtainable','legplaces','ug-ult','atlas','special']);
+async function loadData(){await (window.PCP_DATA_PROBE||Promise.resolve());const BASE=(window.PCP_DATA_BASE||'data/');const f=['meta','species','ug','boss','xp','mega','guides','dex','farm','taste','breed','evo','route','wx','bloc','moves','live','wild','capture','story','obtainable','legplaces','ug-ult','atlas','special','whole403','endgame565'];
+  const opt=new Set(['obtainable','legplaces','ug-ult','atlas','special','whole403','endgame565']);
   const got=await Promise.all(f.map(n=>{const fetchData=()=>fetch(BASE+n+'.json',{cache:'no-cache'}).then(r=>r.ok?r.json():(opt.has(n)?null:Promise.reject(new Error('HTTP '+r.status))));return opt.has(n)?fetchData().catch(()=>null):retryRead(fetchData)}));
   f.forEach((n,i)=>{if(n==='ug-ult')D.ugUlt=got[i];else D[n]=got[i]});
   C.validateCombat(D);
@@ -4111,7 +4111,8 @@ document.addEventListener('click',event=>{
 window.PCP_TRAIN={speciesBossVal,allroundData,typeData,gemGuide,trainPlus};
 
 let trainingView='scores';
-const trainingViews={scores:'评分',feed:'喂糖',plan:'路线',types:'属性',gems:'宝石',boss:'通用'};
+const trainingViews={endgame:'🏆 终极毕业',scores:'评分',feed:'喂糖',plan:'路线',types:'属性',gems:'宝石',boss:'通用'};
+if(window.PCEndgameView565)PCEndgameView565.openFromPlanner=()=>{TAB='lv';trainingView='endgame';MAINHTML=null;render();window.scrollTo(0,0)};
 document.addEventListener('click',e=>{
   const btn=e.target.closest?.('[data-training]');
   if(!btn||btn.dataset.training===trainingView||TAB!=='lv')return;
@@ -4123,6 +4124,7 @@ function leveling(){
   const tabs=`<div class="train-nav" role="group" aria-label="培养建议">${Object.entries(trainingViews).map(([id,label])=>
     `<button data-training="${id}" aria-pressed="${id===trainingView}">${label}</button>`).join('')}</div>`;
   switch(trainingView){
+    case 'endgame':return tabs+'<section class="card" id="endgame565-card"></section>';
     case 'scores':return tabs+'<section class="card" id="score-card"></section>';
     case 'feed':return tabs+teamLvCard();
     case 'types':return tabs+typeCard(typeData());
@@ -8894,10 +8896,11 @@ function paintMain(html,same,sy){
   if(TAB==='dex'){const input=main.querySelector('#dex-find');if(input)input.value=dexQuery}
   if(TAB==='box'){fillBox();const q=main.querySelector('#q');if(q)q.parentElement.prepend(q)}
   if(TAB==='lv'){
-    const card=main.querySelector('#score-card');
+    const card=main.querySelector('#score-card'),egCard=main.querySelector('#endgame565-card');
     if(shown)fillSuggestions(main.querySelector('[data-fold="suggestions"] .lvlist'),shown);
     if(retained&&retained._snapshot===SNAP&&retained._job===scoreJob&&card)card.replaceWith(retained);
     else if(card)mountScores(card);
+    if(egCard&&window.PCEndgameView565)PCEndgameView565.render(egCard,SNAP,D,{name:nm,todayCandy:CFST.day?.candy?.type,todayBloc:CFST.day?.bloc?.boss,jump:tab=>{TAB=tab;MAINHTML=null;render();window.scrollTo(0,0)}});
   }
   if(TAB==='ug'||TAB==='breed'){updateUgCountdown();pcpWakePage(updateUgCountdown)}
   arrangeCards(main);
@@ -9133,7 +9136,7 @@ function render(){stopBlocAuto();if(TAB!=='wild')PCP.stopWild521?.();if(TAB!=='r
     let restore;
     try{renderAgenda123=null;
     if(today2112?.open)try{paintToday2112()}catch(err){console.warn('今日安排',err)}
-    advice105=null;const page=(['bosses','box'].includes(TAB)?shelf94():'')+f();let tip='';try{if(TAB!=='candy'&&TAB!=='bloc'){if(TAB!=='raids')tip=pageAdvice105();tip=nextRoute123()+tip}}catch(e){console.warn('next105',e)}const html=tip+page;if(html!==MAINHTML||TAB==='home'&&homeParts212?.token!==painted212?.token&&$('#main').querySelector('[data-fold="todo164"][open],[data-fold="goals164"][open]')||TAB==='lv'&&trainingView==='scores'&&$('#score-card')?._snapshot!==SNAP){if(preserve)restore=anchor218($('#main'));paintMain(html,same,sy)}if(TAB==='raids')refresh417();trainingPage140()}catch(e){MAINHTML=null;$('#main').innerHTML='<section class="card warn">这一页算的时候出错了：'+esc(e.message)+'</section>';console.error(e)}
+    advice105=null;const page=(['bosses','box'].includes(TAB)?shelf94():'')+f();let tip='';try{if(TAB!=='candy'&&TAB!=='bloc'){if(TAB!=='raids')tip=pageAdvice105();tip=nextRoute123()+tip}}catch(e){console.warn('next105',e)}const html=tip+page;if(html!==MAINHTML||TAB==='home'&&homeParts212?.token!==painted212?.token&&$('#main').querySelector('[data-fold="todo164"][open],[data-fold="goals164"][open]')||TAB==='lv'&&trainingView==='scores'&&$('#score-card')?._snapshot!==SNAP||TAB==='lv'&&trainingView==='endgame'&&$('#endgame565-card')?._snap!==SNAP){if(preserve)restore=anchor218($('#main'));paintMain(html,same,sy)}if(TAB==='raids')refresh417();trainingPage140()}catch(e){MAINHTML=null;$('#main').innerHTML='<section class="card warn">这一页算的时候出错了：'+esc(e.message)+'</section>';console.error(e)}
     const g=$('#goal');if(g)g.oninput=g.onchange=()=>{if(!g.isConnected||GOAL===g.value)return;GOAL=g.value;saveGoal();if(!fullRun&&window.PCP_CACHE)(PCP_CACHE.cancel||PCP_CACHE.stop)();scheduleVisible(true);render()};const df=$('#dexf');if(df)df.oninput=df.onchange=()=>{if(!df.isConnected||DEXF===df.value)return;DEXF=df.value;dexPage=0;localStorage.setItem('pcp-dexf',DEXF);render()};
     const bf=$('#boxf');if(bf)bf.oninput=bf.onchange=()=>{if(!bf.isConnected||BOXF===bf.value)return;boxPage=0;BOXF=bf.value;localStorage.setItem('pcp-boxf',BOXF);render()};placeBossDetail(BSCROLL);BSCROLL=false;placeMegaDetail(MSCROLL);MSCROLL=false;restore?.();finishJump();if(PJUMP){PJUMP='';setTimeout(pcpScrollWild,60)}const bs=$('#boxsort');if(bs)bs.oninput=bs.onchange=()=>{if(!bs.isConnected||BOXSORT===bs.value)return;boxPage=0;BOXSORT=bs.value;localStorage.setItem('pcp-boxsort',BOXSORT);render()};
     },0)}

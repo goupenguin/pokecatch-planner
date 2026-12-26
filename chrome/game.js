@@ -1455,8 +1455,8 @@ window.addEventListener('pcp-save-ready',()=>{publishSnapshot();publishPending=f
 // Only the separate taste dialog needs advice. Do not change the native candy layout.
 let careData,careLoading;
 function loadCare(){
-  return careLoading??=Promise.all(['live','taste','species','bloc','moves'].map(loadDataOnce))
-    .then(([live,taste,species,bloc,moves])=>careData={live,taste,species,bloc,moves}).catch(()=>{careLoading=null;throw Error('口味数据未加载')});
+  return careLoading??=Promise.all(['live','taste','species','bloc','moves','endgame565'].map(k=>loadDataOnce(k).catch(e=>k==='endgame565'?null:Promise.reject(e))))
+    .then(([live,taste,species,bloc,moves,endgame565])=>careData={live,taste,species,bloc,moves,endgame565}).catch(()=>{careLoading=null;throw Error('口味数据未加载')});
 }
 // Profile consumers read a completed snapshot. A save-ready handler must
 // never enqueue the next battle and invalidate its own input.

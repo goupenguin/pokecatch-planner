@@ -50,7 +50,7 @@ function hash(text){
 }
 function signature(job,selected){
   const {snap:s,kind:k,day,arg,taste,used,left,held}=job;
-  return hash(JSON.stringify([k==='bloc'?'moves564':'g564',!!job.includeFuture,G.PCP.eventSignature(s,k,selected),k,day,arg,taste,used,left,held,selected===undefined?s.eventTeams?.[k]:selected,
+  return hash(JSON.stringify([k==='bloc'?'moves565':'g565',!!job.includeFuture,G.PCP.eventSignature(s,k,selected),k,day,arg,taste,used,left,held,selected===undefined?s.eventTeams?.[k]:selected,
     k==='candy'?s.candy?.last?.at:[s.bloc?.last?.at,s.bloc?.last?.team],s.story?.badges,s.story?.unlocked,s.under?.slots?.map(x=>x.mons),s.mons.filter(m=>m.td||m.protected).map(m=>[m.u,m.td,!!m.protected])]));
 }
 // The published ranking compares completed builds. Inventory must never decide the result.
@@ -148,7 +148,12 @@ function ranked419(input,candy){
     const useful=!x.rewash&&!loses&&r.gain>=-eps&&(value>eps&&(!candy||r.improves!==false)||Math.abs(value)<=eps&&r.gain>eps);
     (useful?ready:others).push({x,value});
   }
-  const byGain=(a,b)=>b.value-a.value||b.x.after.gain-a.x.after.gain||a.x.i-b.x.i||b.x.s-a.x.s;
+  const coreRank=x=>x?.core565?.total||0;
+  const byGain=(a,b)=>{
+    const dv=b.value-a.value;
+    if(Math.abs(dv)>1e-6)return dv;
+    return coreRank(b.x)-coreRank(a.x)||b.x.after.gain-a.x.after.gain||a.x.i-b.x.i||b.x.s-a.x.s;
+  };
   ready.sort(byGain);others.sort(byGain);
   const top=ready.slice(0,10),rest=ready.slice(10).concat(others);
   return {top:top.map(v=>v.x),rest:rest.map(v=>v.x),paid:top.some(v=>v.value>eps)};
@@ -250,7 +255,12 @@ function today453(job,now,n,gate,rows,joint,focus){
     known.push(r);
     if(focus?.slice(0,x.keys.length).join()===x.keys.join())steps.push(r);
   }
-  const rank=(a,b)=>b.value-a.value||a.keys.length-b.keys.length||b.after.hits-a.after.hits||b.after.score-a.after.score;
+  const coreSum=r=>r.keys.reduce((s,k)=>s+(by.get(k)?.core565?.total||0),0);
+  const rank=(a,b)=>{
+    const dv=b.value-a.value;
+    if(Math.abs(dv)>1e-6)return dv;
+    return a.keys.length-b.keys.length||coreSum(b)-coreSum(a)||b.after.hits-a.after.hits||b.after.score-a.after.score;
+  };
   const best=known.filter(x=>x.paid).sort(rank)[0];
   const tier=known.filter(x=>x.safe&&x.after.hits>now.hits).sort((a,b)=>a.keys.length-b.keys.length||b.after.hits-a.after.hits||rank(a,b))[0];
   return {best,tier,acquire:missing.sort(rank)[0],steps:steps.sort((a,b)=>a.keys.length-b.keys.length),skippedRewash:skippedRewash.sort(rank)};
@@ -516,6 +526,11 @@ function screen(box,res,job,api){
   const heading=candy?'糖果工厂 · '+(G.PCF?.ZH?.[job.arg]||job.arg)+'系':'方块 · '+name(+job.arg);
   add(top,heading,'font-size:16px;font-weight:760');
   const topTools=add(top,'','display:flex;align-items:center;gap:6px;flex-wrap:wrap');
+  if(G.PCP_APP&&G.PCEndgameView565?.openFromPlanner){
+    const egBtn=button(topTools,'🏆 终极毕业表',()=>G.PCEndgameView565.openFromPlanner());
+    egBtn.dataset.openEndgame565='1';
+    egBtn.style.cssText+=';font-size:12px;padding:4px 8px;min-height:30px;border-color:#7d6833;background:#2f2614;color:#ffdf87';
+  }
   if(!waiting&&!api.pending&&api.recalc557){
     const rb=button(topTools,'全部重算',()=>api.recalc557());
     rb.dataset.recalc557='1';
@@ -663,6 +678,11 @@ function screen(box,res,job,api){
         ask();
       }
     }
+    if(x.core565){
+      const c=x.core565;
+      const parts=[c.candy?'糖厂 '+c.candy+' 系':'',c.bloc?'方块 '+c.bloc+' 首领':'',c.ug?'地下 '+c.ug+' 区':'',c.raid?'团战 '+c.raid+' 场':''].filter(Boolean);
+      add(el,'🏆 全游戏终极毕业主力 · 通用 '+c.total+' 场（'+parts.join(' · ')+'），练满一次永久不浪费',soft+';color:#ffdf87');
+    }
     if(x.reuse?.length)add(el,'也适合 '+x.reuse.join('、'),soft);
   }
   if(res.chosen){
@@ -701,7 +721,9 @@ function screen(box,res,job,api){
     const atCap=!candy&&gate>now.cap;
     const pass=x=>atCap?'已满档':gate+' '+unit+' '+now.hits+'/'+n+' → '+x.after.hits+'/'+n+(candy?' 趟':' 场');
     const choice=best||tier;
-    add(lead,best?'今天练 '+names(best.keys):tier?'想冲档可试 '+names(tier.keys):'今天先保留材料',strong+';font-size:14px');
+    const choiceCores=choice?choice.keys.map(k=>byKey564.get(k)?.core565).filter(Boolean):[];
+    const heroPrefix=choiceCores.length?'🏆 ':'';
+    add(lead,best?heroPrefix+'今天练 '+names(best.keys):tier?heroPrefix+'想冲档可试 '+names(tier.keys):'今天先保留材料',strong+';font-size:14px');
     if(choice){
       add(lead,outcome(choice),soft+';color:#ecf7fa');
       const needs=choice.keys.map(k=>{
@@ -711,6 +733,11 @@ function screen(box,res,job,api){
       if(needs.length){
         const nEl=add(lead,'差什么：'+needs.join('；'),soft+';color:#ffd98a');
         nEl.dataset.heroDeficit564='1';
+      }
+      if(choiceCores.length){
+        const cov=choiceCores.reduce((s,c)=>s+c.total,0);
+        const cEl=add(lead,'练完永不浪费：终极毕业主力 · 共覆盖 '+cov+' 场，下次循环直接少练',soft+';color:#ffdf87');
+        cEl.dataset.heroCore565='1';
       }
     }
     else add(lead,'已试方案里，练后没有明确的奖励提升。',soft);
@@ -877,7 +904,15 @@ function screen(box,res,job,api){
     chip(row,x,38);
     const meta=add(row,'',space+'flex:1');
     const title=add(meta,'',space+'display:flex;align-items:baseline;justify-content:space-between;gap:4px');
-    add(title,(x.s?'异色 ':'普通 ')+name(x.i),'font-weight:730;font-size:14px;color:'+(x.s?'#ffdc84':'#eaf4ff'));
+    const nameWrap=add(title,'','display:flex;align-items:center;gap:5px;flex-wrap:wrap;min-width:0','span');
+    add(nameWrap,(x.s?'异色 ':'普通 ')+name(x.i),'font-weight:730;font-size:14px;color:'+(x.s?'#ffdc84':'#eaf4ff'),'span');
+    if(x.core565){
+      const badge=add(nameWrap,'🏆 终极·'+x.core565.total+'场','font-size:10.5px;font-weight:700;padding:1px 5px;border-radius:6px;background:#3a2f15;border:1px solid #7f672e;color:#ffe28a;white-space:nowrap','span');
+      badge.dataset.core565='1';
+    }else if(x.core565===null){
+      const badge=add(nameWrap,'过渡','font-size:10.5px;padding:1px 5px;border-radius:6px;background:#1e2f45;color:#8fa6bf;white-space:nowrap','span');
+      badge.dataset.core565='0';
+    }
     const gainText=delta(x),same=gainText==='奖励不变',progress=gain419(r.gain,unit,x.baseline.score,r.score);
     const primary=!same&&gainText.length<=12;
     const gain=add(title,primary?gainText:progress,'color:'+(rank||r.gain>0?'#81eccc':'#b3bfd3'));gain.dataset.gain405='';
