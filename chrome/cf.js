@@ -450,7 +450,8 @@ function search176(mons,type,shb,o){if(!F.ready())return null;const maxDex=o.max
     return floor;
   }
   const pop32=v=>{v=v-((v>>>1)&0x55555555);v=(v&0x33333333)+((v>>>2)&0x33333333);return Math.imul((v+(v>>>4))&0x0f0f0f0f,0x01010101)>>>24};
-  const ev=t=>{
+  let best4Avg=-1e9;
+  const ev=(t,screen4=false)=>{
     if(o.deadline&&Date.now()>o.deadline-350)throw Error('timeout');
     let key=String(t[0].m.u);for(let i=1;i<t.length;i++)key+='|'+t[i].m.u;
     const hitScore=scores.get(key);if(hitScore!==undefined)return hitScore;
@@ -458,7 +459,14 @@ function search176(mons,type,shb,o){if(!F.ready())return null;const maxDex=o.max
     for(let i=0;i<nT;i++){ensureTab575(t[i]);us[i]=t[i].a}
     const nD=days.length,fl=new Array(nD);
     let sum=0,lo=1e9;
-    for(let i=0;i<nD;i++){const v=scenario(us,days[i],i);fl[i]=v;sum+=v;if(v<lo)lo=v}
+    const doScreen=screen4&&nD>=12&&best4Avg>-1e8&&!o.exhaustive;
+    const lim=doScreen?3:nD;
+    for(let i=0;i<lim;i++){const v=scenario(us,days[i],i);fl[i]=v;sum+=v;if(v<lo)lo=v}
+    if(doScreen){
+      const avg3=sum/3;
+      if(avg3<best4Avg-1.5){const cut=-1e9+avg3;scores.set(key,cut);return cut}
+      for(let i=3;i<nD;i++){const v=scenario(us,days[i],i);fl[i]=v;sum+=v;if(v<lo)lo=v}
+    }
     const avg=sum/nD;
     let covered=0;
     for(let w=0;w<nWords;w++){
@@ -467,21 +475,24 @@ function search176(mons,type,shb,o){if(!F.ready())return null;const maxDex=o.max
     }
     const gaps=targets.length-covered;
     const score=o.baseline ? .55*lo+.45*avg-3*gaps/Math.max(1,targets.length):F.teamScore(fl,gaps,targets.length);
+    if(nD>=12){const a3=(fl[0]+fl[1]+fl[2])/3;if(score>best&&a3>best4Avg)best4Avg=a3}
     scores.set(key,score);return score
   };
+  let best=-1e12;
   let team=[];for(const x of sc){if(team.length>=R.TEAM)break;if(evLegal([...team,x].map(y=>y.m)))team.push(x)}
-  if(!team.length)team=cand.slice(0,1);let best=ev(team);
+  if(!team.length)team=cand.slice(0,1);best=ev(team);
   if(o.today&&!o.baseline&&(!o.deadline||o.deadline-Date.now()>6000)){
-    const backup=F.best(mons,type,shb,{...o,baseline:true,last:null,reuse:prepared});
+    const backup=F.best(mons,type,shb,{...o,baseline:true,quick:true,last:null,reuse:prepared});
     const alt=backup.team.map(uid=>sc.find(x=>x.m.u===uid));
     if(ev(alt)>best){team=alt;best=ev(team)}
     // Test all single changes from the same base before greedy replacements.
     // A same-reward change at position 1 must not hide a payout at position 5.
-    for(let i=0;i<alt.length;i++)for(const c of cand){
+    const altCand=cand.slice(0,10);
+    for(let i=0;i<alt.length;i++)for(const c of altCand){
       if(alt.includes(c)||o.deadline&&Date.now()>o.deadline-3500)continue;
       const trial=alt.slice();trial[i]=c;
       if(!evLegal(trial.map(x=>x.m)))continue;
-      const score=ev(trial);if(score>best){team=trial;best=score}
+      const score=ev(trial,true);if(score>best){team=trial;best=score}
     }
   }
   if(o.today&&o.last?.day===o.today&&o.last.type===type&&o.last.team?.length===R.TEAM){
@@ -490,9 +501,10 @@ function search176(mons,type,shb,o){if(!F.ready())return null;const maxDex=o.max
   }
   if(o.seedIds){const seed=o.seedIds.map(id=>sc.find(entry=>entry.m.i===id));
     if(seed.length===R.TEAM&&seed.every(Boolean)&&evLegal(seed.map(entry=>entry.m))&&ev(seed)>best){team=seed;best=ev(seed)}}
-  for(let round=0;round<(o.quick?1:4);round++){let imp=false;
-    for(let i=0;i<team.length;i++)for(const c of cand){if(team.includes(c))continue;const t=team.slice();t[i]=c;if(!evLegal(t.map(y=>y.m)))continue;const s=ev(t);if(s>best+1e-9){best=s;team=t;imp=true}}
-    for(let i=0;i<team.length;i++)for(let j=i+1;j<team.length;j++){const t=team.slice();[t[i],t[j]]=[t[j],t[i]];const s=ev(t);if(s>best+1e-9){best=s;team=t;imp=true}}
+  const hillCand=o.exhaustive?cand:cand.slice(0,12);
+  for(let round=0;round<(o.quick?1:2);round++){let imp=false;
+    for(let i=0;i<team.length;i++)for(const c of hillCand){if(team.includes(c))continue;const t=team.slice();t[i]=c;if(!evLegal(t.map(y=>y.m)))continue;const s=ev(t,true);if(s>best+1e-9){best=s;team=t;imp=true}}
+    for(let i=0;i<team.length;i++)for(let j=i+1;j<team.length;j++){const t=team.slice();[t[i],t[j]]=[t[j],t[i]];const s=ev(t,true);if(s>best+1e-9){best=s;team=t;imp=true}}
     if(!imp)break}
   let orders=0;
   if(o.today&&!o.quick){
@@ -503,7 +515,7 @@ function search176(mons,type,shb,o){if(!F.ready())return null;const maxDex=o.max
     const permute=(prefix,left)=>{
       if(o.deadline&&Date.now()>o.deadline-1800)return;
       if(!left.length){
-        const score=ev(prefix);orders++;
+        const score=ev(prefix,true);orders++;
         if(score>best){team=prefix;best=score}
         return;
       }
