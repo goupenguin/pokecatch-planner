@@ -6,6 +6,28 @@
 
   const MAX_EVENTS = 80;
   const events = [];
+  // Only static call-site tags and known error classes. Messages and stacks
+  // can contain the entire save, a URL or an account identifier.
+  const swallowed = [], lastSwallow = new Map();
+  const errorNames = new Set(['TypeError','RangeError','SyntaxError','ReferenceError','AbortError',
+    'QuotaExceededError','SecurityError','DataCloneError','InvalidStateError','NetworkError','TimeoutError']);
+  function swallow(tag, err) {
+    try {
+      if (typeof tag !== 'string' || !/^[a-z][a-z0-9_.:-]{0,47}$/i.test(tag) || SENSITIVE_VAL.test(tag)) return;
+      const now = Date.now();
+      if (now - lastSwallow.get(tag) < 30000) return;
+      // Keep throttling even if an event has already left the 64-entry ring.
+      for (const [key, at] of lastSwallow) {
+        if (now - at < 30000) break;
+        lastSwallow.delete(key);
+      }
+      if (lastSwallow.size >= 256) return;
+      const name = err?.name;
+      lastSwallow.set(tag, now);
+      if (swallowed.length >= 64) swallowed.shift();
+      swallowed.push({ t: now, tag, name: errorNames.has(name) ? name : 'Error' });
+    } catch { /* Reporting must never disrupt the original fallback. */ }
+  }
   const perfStats = { longTasks: 0, maxLongTaskMs: 0, workerCalls: 0, maxWorkerMs: 0 };
   let observerStarted = false;
 
@@ -100,6 +122,7 @@
       perf: { ...perfStats },
       audit: info.audit ? sanitizeValue(info.audit, 0) : null,
       extra: info.extra ? sanitizeValue(info.extra, 0) : null,
+      swallowed: swallowed.map(entry => ({ ...entry })),
       events: events.slice(-MAX_EVENTS)
     };
     return bundle;
@@ -107,6 +130,8 @@
 
   function clear() {
     events.length = 0;
+    swallowed.length = 0;
+    lastSwallow.clear();
     perfStats.longTasks = 0;
     perfStats.maxLongTaskMs = 0;
     perfStats.workerCalls = 0;
@@ -119,6 +144,7 @@
   const api = Object.freeze({
     VERSION: '5.5.0-diag581',
     record,
+    swallow,
     sanitize: sanitizeValue,
     exportBundle,
     clear,
@@ -126,6 +152,7 @@
   });
 
   G.PCPDiag569 = api;
+  G.PCPD = api;
 
   /* ---------- Consolidated Real-Device 5-min Sampler & Plain-Chinese Automation Diagnostics (PCP_DIAG570) ---------- */
   const REASONS = {
