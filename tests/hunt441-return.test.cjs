@@ -8,7 +8,7 @@ function setup(chapter=44){
  const e={saveSnapshot:s,saveObject:{adv:{chapter}},window:{},navigator:{onLine:true},document:{hidden:false,
    querySelector:q=>q.split(',').some(x=>x.trim()==='#screen-'+screen+'.active')?{}:null},
   PCP:{ugOwner:s=>s?.seed?.id},Date:{now:()=>e.now},now:100000,
-  onWin:(k,fn)=>(events[k]??=[]).push(fn),conflict103:()=>false,dead:()=>false,wildFresh:()=>true,paused:false,pureAFK:false,tabOwner:{tick:()=>true},
+  onWin:(k,fn)=>(events[k]??=[]).push(fn),onGlobal588:(t,k,fn,o)=>t?.addEventListener?.(k,fn,o),swallow588:()=>{},qs588:q=>e.document.querySelector(q),el588:id=>e.document.getElementById?.(id)||null,conflict103:()=>false,dead:()=>false,wildFresh:()=>true,paused:false,pureAFK:false,tabOwner:{tick:()=>true},
   hunt:null,huntBusy:false,wildNav:false,wildLock:null,pilot7:null,pilotBusy7:false,travelling:false,AUTO:{},pilotLive7:()=>false,
   idleReceipt164:()=>assert.fail('unexpected unrelated map ranking'),travelToChapter:async(ci,ready)=>{assert(ready());moves.push(ci);go(ci);return true}};
  const go=ci=>{e.saveObject.adv.chapter=s.story.chapter=s.rst.ch=ci};

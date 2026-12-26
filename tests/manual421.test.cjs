@@ -15,6 +15,7 @@ for(const fx of [false,true]){
    createElement:()=>({setAttribute(){},style:{},set textContent(t){toasts.push(t)},remove(){}}),
    addEventListener:(type,fn)=>{if(type==='click')click=fn}};
  const c={Date:class extends Date{static now(){return now}},dead:()=>false,paused:false,document,tabOwner:{tick:()=>owner},
+   onGlobal588:(t,k,fn,o)=>t?.addEventListener?.(k,fn,o),swallow588:()=>{},el588:id=>document.getElementById(id),qs588:s=>document.querySelector?.(s)||null,
    conflict103:()=>conflict,wildFastTimer:0,rawSave:()=>raw,saving110:()=>false,nightStats:null,localStorage:{getItem:()=>marker},
    [fx?'browser':'chrome']:{runtime},setTimeout:(fn,ms)=>{if(ms<1500)timers.push(fn);return 1},clearTimeout(){}};
  vm.createContext(c);vm.runInContext(code,c);
