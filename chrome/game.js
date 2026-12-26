@@ -2950,7 +2950,7 @@ async function wildTakeover(lock,ch,kind,guide){
         const live=readRawWildLive();
         if(!live||!sameSeed(live)||live.battleShiny)return false;
         if(lock.normal506&&(live.rst?.why||live.rst?.raidBattle||live.n>lock.at))return false;
-        if(lock.requireCatch505){
+        if(lock.requireCatch505||lock.candy561){
           // Last check uses the same native save that will authorize the click.
           if(!huntRates||live.n>lock.at&&!(live.rw&&live.n===lock.at+1))return false;
           const last=live.raw===saveRaw&&saveApplied===saveSequence&&!saveSnapshot.lockOnly?saveSnapshot:PCP.slim(JSON.parse(live.raw));
@@ -15694,7 +15694,7 @@ const now=Date.now();
     const key=WILD?.key||LIVE?.key,seed=snap?.seed;
     if(!W?.next||!key||!seed||!PCP.wildOrdinalInfo556)return null;
     const now=Date.now(),starfNow=PCP.huntActive?PCP.huntActive(snap,'shiny',now):null;
-    const mKey=[seed.since,seed.id,W.next.at,W.rate,W.done?1:0,starfNow?.until||0].join('|');
+    const mKey=[seed.since,seed.id,W.next.at,W.rate,W.done?1:0,starfNow?.until||0,!!nativeWildCap556,!!window.__pcpSP,snap.capture505?.on!==false?1:0,W.cur?.id??'',Math.floor(now/3600000),snap.mons?.length||0,W.next.left<=30?W.next.left:0].join('|');
     if(wildOrdMemo556?.key===mKey)return wildOrdMemo556.val;
     const R=PCP.mkRoll(key,seed.since,seed.id);
     if(!R)return null;
@@ -15705,7 +15705,40 @@ const now=Date.now();
     const base=+(WILD?.shinyRate||LIVE?.k?.SHINY_RATE||1/2048);
     const baseRate=PCP.wildRate(base,!!W.done,1);
     const starfOnly=!!(starfNow&&R('wild',W.next.at,0)>=baseRate);
-    const val={ord,next2,ord2,starfOnly,starfUntil:starfNow?.until||0};
+    let deadCandyTop=null,deadCandyTotal=0,curCandyWhy='';
+    if(ord?.impossible&&WILD&&window.__pcpSP&&nativeWildCap556&&PCP.wildDeadCandy561&&snap.capture505?.on!==false){
+      try{
+        const shot=PCP.wildCatcher505(snap,WILD,window.__pcpSP,nativeWildCap556,{R});
+        if(W.cur){
+          const curRes=shot(W.cur.id,W.next.at,now,W.reg||WILD.ch?.[W.ci]?.reg||'kanto',true,undefined,{ci:W.ci,nm:W.cur.nm||''});
+          curCandyWhy=curRes?.why||'';
+        }
+        const unlocked=Number.isInteger(snap.story?.unlocked)?snap.story.unlocked:999;
+        const registered=PCP.wildRegistered(window.__pcpSP,snap);
+        const shIdx=PCP.wildShinyIndex(snap);
+        const openRegs=[...new Set((WILD.ch||[]).filter(c=>c.i<=unlocked).map(c=>c.reg))];
+        const phaseOf=t=>PCP.wildPhaseAt(t,unlocked);
+        const wxOf=(ci,nm,indoor,t)=>PCP.wildSky(ci,nm,indoor,t,snap.roam,window.__pcpWX);
+        const tierOf=id=>+(window.__pcpSP?.sp?.[id]?.y||0);
+        const bctx=t=>PCP.wildBuffCtx({buffs:snap.buffs||{},dexHere:snap.dexHere||{},tierOf,linkSide:snap.linkSide||'',W:WILD,now:t});
+        const pred=PCP.predictWildRegions(R,snap.wildN,WILD,{
+          unlocked,buff:starfNow?2:1,phase:phaseOf(now),registered,shiny:snap.dexShiny||[],shinyState:shIdx,
+          regions:window.__pcpSP.regions||{},regs:openRegs,enterAt:now,period:0,light:true,wxOf,phaseOf,patternZone:snap.patternZone,buffOf:bctx
+        });
+        const candRows=[];
+        for(const rg of pred){
+          if(!rg.next||rg.next.at!==W.next.at)continue;
+          for(const entry of rg.maps||[]){
+            const fid=entry.formId??entry.id;
+            candRows.push({region:rg,entry,id:fid,part:entry.part,state:PCP.wildShinyState(fid,shIdx),shot:shot(fid,rg.next.at,now,rg.reg,true,undefined,entry)});
+          }
+        }
+        const dc=PCP.wildDeadCandy561(snap,WILD,window.__pcpSP,nativeWildCap556,{R,rows:candRows,shot,now,unlocked});
+        deadCandyTotal=dc.total;
+        deadCandyTop=dc.top[0]||null;
+      }catch(_){}
+    }
+    const val={ord,next2,ord2,starfOnly,starfUntil:starfNow?.until||0,deadCandyTop,deadCandyTotal,curCandyWhy};
     wildOrdMemo556={key:mKey,val};
     return val;
   }
@@ -15724,7 +15757,7 @@ const now=Date.now();
     const capBuff=snap&&PCP.huntActive?PCP.huntActive(snap,'capture',now)?.key||'':'';
     const starfBag=+(snap?.items?.['starf-berry']||0),goldBag=+(snap?.items?.['golden-razz-berry']||0),razzBag=+(snap?.items?.['razz-berry']||0);
     const owner=snap&&PCP.ugOwner?PCP.ugOwner(snap):'';
-    const sig=[owner,W.next.at,W.ci,W.cur?.id??'',capBuff,meta.starfOnly?1:0,meta.starfUntil||0,meta.next2?.at??'',W.done?1:0,!!capMap,starfBag>0?1:0,goldBag>0?1:0,razzBag>0?1:0].join('|');
+    const sig=[owner,W.next.at,W.ci,W.cur?.id??'',capBuff,meta.starfOnly?1:0,meta.starfUntil||0,meta.next2?.at??'',W.done?1:0,!!capMap,starfBag>0?1:0,goldBag>0?1:0,razzBag>0?1:0,meta.curCandyWhy||'',meta.deadCandyTotal||0,meta.deadCandyTop?.formId??''].join('|');
     if(!card){
       card=document.createElement('details');
       card.dataset.pcp='wild-native-guide';
@@ -15734,12 +15767,13 @@ const now=Date.now();
       else if(bag)host.appendChild(card);
       else host.prepend(card);
       card.addEventListener('click',e=>{
-        const btn=e.target.closest?.('[data-pcp-open-wild556]');
+        const btn=e.target.closest?.('[data-pcp-open-wild556],[data-pcp-open-candy561]');
         if(!btn||!e.isTrusted)return;
         e.preventDefault();e.stopPropagation();
+        const dest=btn.hasAttribute('data-pcp-open-candy561')?'wild:candy561':'wild';
         try{
-          window.__pcpOpenJump='wild';window.__pcpOpen?.();
-          setTimeout(()=>{try{document.querySelector('iframe[data-pcp=panel]')?.contentWindow?.postMessage({pcp:'jump',to:'wild'},'*')}catch(_){}},700);
+          window.__pcpOpenJump=dest;window.__pcpOpen?.();
+          setTimeout(()=>{try{document.querySelector('iframe[data-pcp=panel]')?.contentWindow?.postMessage({pcp:'jump',to:dest},'*')}catch(_){}},700);
         }catch(_){}
       });
     }
@@ -15754,34 +15788,47 @@ const now=Date.now();
     const curName=W.cur?((sp[W.cur.id]?.n)||('#'+W.cur.id))+(W.cur.myth?'（幻兽）':''):'当前章剩余野生格不足';
     let curLine='';
     if(W.cur&&capMap&&snap){
-      const odds=PCP.wildChance505(snap,W.cur.id,now,capMap,window.__pcpSP);
-      if(Number.isFinite(odds)){
-        const threshold=Math.pow(odds,.25);
-        let shakes=0;while(shakes<4&&ord.rolls[shakes]<threshold)shakes++;
-        const ok=shakes===4;
-        curLine='当前路线 '+curName+'：单球 '+(odds*100).toFixed(1)+'% '+(ok?'> 门槛 '+needPct+'（预计必抓）':'≤ 门槛 '+needPct+'（预计第 '+(shakes+1)+' 摇挣脱）');
+      if(ord.impossible&&meta.curCandyWhy==='candy'){
+        curLine='🍬 当前路线 '+curName+'：已集齐家族，不投球直接转 1 份同族经验糖（无视 '+needPct+' 门槛）';
+      }else{
+        const odds=PCP.wildChance505(snap,W.cur.id,now,capMap,window.__pcpSP);
+        if(Number.isFinite(odds)){
+          const threshold=Math.pow(odds,.25);
+          let shakes=0;while(shakes<4&&ord.rolls[shakes]<threshold)shakes++;
+          const ok=shakes===4;
+          curLine='当前路线 '+curName+'：单球 '+(odds*100).toFixed(1)+'% '+(ok?'> 门槛 '+needPct+'（预计必抓）':'≤ 门槛 '+needPct+'（预计第 '+(shakes+1)+' 摇挣脱）');
+        }
       }
     }
     const tone=ord.impossible?'#fca5a5':ord.need>=.6?'#fde68a':'#86efac';
-    const badge=ord.impossible?'超金果 90% 上限 · 同序号必挣脱':ord.need>=.75?'门槛偏高 · 需金色蔓莓果':ord.need>=.6?'门槛中等偏高 · 需蔓莓果/金果':ord.need>=.18?'常规门槛 · 换图/天气/果效可抓':'低门槛 · 绝大多数目标稳抓';
-    const next2Txt=meta.next2&&meta.ord2?'第 2 期 #'+meta.next2.at+'（差 '+meta.next2.left+' 只）门槛 '+(meta.ord2.need*100).toFixed(1)+'%（'+(meta.ord2.impossible?'仍超90%上限':meta.ord2.need>=.6?'配果可抓':'常规可抓')+'）':'';
+    const dcTop=meta.deadCandyTop;
+    const esc561=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+    const badge=ord.impossible?(meta.deadCandyTotal>0?'必逃 · 🍬 可转糖 '+meta.deadCandyTotal+' 处':'超 90% 上限 · 必逃'):ord.need>=.75?'需金果':ord.need>=.6?'需蔓莓/金果':'常规可抓';
+    const next2Txt=meta.next2&&meta.ord2?'下期 #'+meta.next2.at+'（差 '+meta.next2.left+' 只）门槛 '+(meta.ord2.need*100).toFixed(1)+'%'+(meta.ord2.impossible?' 仍必逃':' 可抓'):'';
     const starfLeftMin=meta.starfUntil>now?Math.max(1,Math.ceil((meta.starfUntil-now)/60000)):0;
-    const weatherAnswer=ord.impossible
-      ?'<b>不会变。</b>当前序号 #'+W.next.at+' 的固定 4 摇门槛为 '+needPct+'，已超过金色蔓莓果 90% 上限；不打野干等整点换天气、换昼夜或切同倍率地图，遇到这只异色时仍用同一序号判定，结果还是挣脱（已集齐家族重复直接转 30 糖除外）。<b>只有改变「哪一个序号出闪」才能破局：</b>'
-        +(meta.starfOnly&&starfLeftMin?'<br>・<b>停刷等星桃果到期</b>（约 '+starfLeftMin+' 分钟后回 ×1 倍率）：当前死序号是星桃果翻倍才出的闪，到期后会直接跳过它！':'')
-        +(!meta.starfUntil&&starfBag>0?'<br>・<b>吃星桃果（×2 闪光率）</b>：背包有 '+starfBag+' 颗，可在中间插入新闪点序号（点下方进闪光狙击核对新序号门槛）。':'')
-        +'<br>・<b>切换图鉴完成度不同的地区</b>（已满 ×2 ↔ 未满 ×1 闪光率不同，闪点序号不同）。'
-        +(next2Txt?'<br>・<b>直接看下一期</b>：'+next2Txt+'。':'')
-      :'<b>会变！</b>当前序号 #'+W.next.at+' 的 4 摇门槛为 '+needPct+'（低于金果 90% 上限）。门槛跟着序号走，而单球概率跟着物种捕获率与树果走：'
-        +'<br>・<b>等整点换天气 / 换昼夜 / 潮汐</b>，或<b>换其他地图 / 吃出怪池树果</b>，只要刷出高捕获率宝可梦让「单球概率 &gt; '+needPct+'」，就能从 0% 变成 100% 必抓！'
-        +(ord.need>=.6?'<br>・本期门槛 ≥ 60%，不吃果上限仅 60%，<b>必须配合'+(ord.need>=.75?'金色蔓莓果（上限 90%'+(goldBag?'，背包 '+goldBag+' 颗':'，当前背包 0 颗')+'）':'蔓莓果（上限 75%）或金色蔓莓果（上限 90%）')+'</b>。':'');
+    const tips=[];
+    if(ord.impossible){
+      if(dcTop)tips.push('🍬 <b>转糖止损：</b>去 '+esc561(dcTop.label)+'·第'+dcTop.part+'段 撞 <b>'+esc561(dcTop.name)+'</b>（'+esc561(dcTop.summary)+'）');
+      if(meta.starfOnly&&starfLeftMin)tips.push('⏳ 停刷约 '+starfLeftMin+' 分钟等星桃果到期可跳过此死号');
+      else if(!meta.starfUntil&&starfBag>0)tips.push('⭐ 吃星桃果（余 '+starfBag+'）可在前面插入新闪点');
+      if(next2Txt)tips.push('⏭ '+next2Txt);
+    }else{
+      tips.push('💡 换高捕获率路线或等天气/昼夜'+(ord.need>=.75?'，配金果（余 '+goldBag+'）':ord.need>=.6?'，配蔓莓/金果':'')+'即可稳抓');
+    }
+    const wxShort=ord.impossible
+      ?'<b>过 1 小时或换天气会变吗？</b>不会（门槛 '+needPct+' 超金果 90% 上限，同序号新闪必逃）。'
+      :'<b>过 1 小时或换天气会变吗？</b>会（低于金果 90% 上限，换高捕获率物种即可抓）。';
     const wasOpen=card.open;
-    card.innerHTML='<summary style="cursor:pointer;font-weight:700;color:'+tone+'">🎯 本期异色 #'+W.next.at+'（差 <span data-pcp-wleft>'+W.next.left+'</span> 只）· 门槛 '+needPct+' · '+badge+'</summary>'
-      +'<div style="margin-top:6px;color:var(--text,#e5e7eb)">'
-      +(curLine?'<div style="margin-bottom:4px;font-weight:600">'+curLine+'</div>':'')
-      +'<div style="margin-bottom:4px"><b>原理：</b>游戏按每个<b>野生序号 #'+W.next.at+'</b> 固定生成 4 次摇球随机数，折算成唯一投球门槛 <b>'+needPct+'</b>。单球上限为：无果 <b>60%</b>、蔓莓果 <b>75%</b>、金色蔓莓果 <b>90%</b>。单球概率 &gt; 门槛就 100% 抓到，否则必挣脱（所以低门槛期几乎全能抓，≥90% 期约占 10% 会全员 0%）。</div>'
-      +'<div style="margin-bottom:6px"><b>过 1 小时或换天气会变吗？</b>'+weatherAnswer+'</div>'
-      +'<button type="button" data-pcp-open-wild556="1" class="btn small ghost" style="min-height:30px;padding:3px 10px;border-radius:7px;cursor:pointer">打开闪光狙击看各图方案</button>'
+    card.innerHTML='<summary style="cursor:pointer;font-weight:700;color:'+tone+'">🎯 #'+W.next.at+'（差 <span data-pcp-wleft>'+W.next.left+'</span> 只）· 门槛 '+needPct+' · '+badge+'</summary>'
+      +'<div style="margin-top:6px;display:flex;flex-direction:column;gap:4px;color:var(--text,#e5e7eb)">'
+      +(curLine?'<div style="font-weight:600">'+curLine+'</div>':'')
+      +tips.map(t=>'<div>'+t+'</div>').join('')
+      +'<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:2px">'
+      +(ord.impossible&&meta.deadCandyTotal>0?'<button type="button" data-pcp-open-candy561="1" class="btn small" style="min-height:30px;padding:3px 10px;border-radius:7px;cursor:pointer">🍬 预约死号转糖（'+meta.deadCandyTotal+' 处）</button>':'')
+      +'<button type="button" data-pcp-open-wild556="1" class="btn small ghost" style="min-height:30px;padding:3px 10px;border-radius:7px;cursor:pointer">查看各图方案</button>'
+      +'</div>'
+      +'<details style="margin-top:2px;opacity:.82;font-size:11px"><summary style="cursor:pointer">'+wxShort+'（展开原理）</summary>'
+      +'<div style="margin-top:4px">每个野生序号固定 4 摇门槛（无果上限 60%、蔓莓 75%、金果 90%），单球 &gt; 门槛必抓否则必逃；已集齐异色家族重复不投球，直接转 1 份同族经验糖（低级 0 阶同名异色可直升野怪等级）。</div></details>'
       +'</div>';
     card.open=wasOpen;
   };
