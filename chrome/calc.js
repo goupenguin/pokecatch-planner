@@ -584,78 +584,144 @@ C.statMult=(m,sh,o={})=>{const lv=o.level??m.l,r=o.rank??m.r;return (Math.floor(
 // ---- 地下：预算好的花费网格（未预建形态自动由真实战斗表即时合成校准网格） ----
 const grids={};
 const synthBiomeCache562=new Map();
+const synthAtkCache568=new Map();
+let synthTcSrc568=null,synthTc568=null;
+function getSynthTc568(){
+  if(synthTcSrc568===D.bloc?.tc&&synthTc568)return synthTc568;
+  const tc=D.bloc?.tc||{};
+  const names=Object.keys(tc);
+  const map=new Map(names.map((t,i)=>[t,i]));
+  const N=Math.max(1,names.length),mat=new Float64Array(N*N).fill(1);
+  for(let i=0;i<names.length;i++){
+    const row=tc[names[i]];if(!row)continue;
+    for(const [dt,v] of Object.entries(row)){
+      const j=map.get(dt);if(j!==undefined)mat[i*N+j]=v;
+    }
+  }
+  synthTcSrc568=D.bloc?.tc;
+  return synthTc568={N,map,mat,ids:tys=>{
+    const n=tys?.length||0;
+    const t0=n>0?(map.get(tys[0])??-1):-1;
+    const t1=n>1?(map.get(tys[1])??-1):-1;
+    const t2=n>2?(map.get(tys[2])??-1):-1;
+    return [t0,t1,t2];
+  }};
+}
+function pruneSynthMoves568(lr,tys,atk,spa,mvs,tc){
+  const buckets=new Map();
+  for(let j=0;j<lr.length;j+=2){
+    const mv=mvs[lr[j+1]];if(!mv||mv[5]||mv[3]<=0)continue;
+    const phys=mv[2]==='phys',ti=tc.map.get(mv[1])??-1;
+    const stab=tys.includes(mv[1])?1.5:1,acc=mv[4],accF=acc*0.01;
+    const c1=(0.84*mv[3]*(phys?atk:spa))*stab*accF,c2=2*stab*accF;
+    const k=(ti<<1)|(phys?1:0);
+    let arr=buckets.get(k);
+    if(!arr){buckets.set(k,[[ti,phys?1:0,c1,c2,acc]]);continue}
+    let dom=false;
+    for(let i=arr.length-1;i>=0;i--){
+      const e=arr[i];
+      if(e[2]>=c1&&e[3]>=c2&&(e[2]>c1||e[3]>c2||e[4]>=acc)){dom=true;break}
+      if(c1>=e[2]&&c2>=e[3]&&(c1>e[2]||c2>e[3]||acc>=e[4]))arr.splice(i,1);
+    }
+    if(!dom)arr.push([ti,phys?1:0,c1,c2,acc]);
+  }
+  const out=[];
+  for(const arr of buckets.values())for(const e of arr)out.push(e);
+  return out;
+}
 function synthBiome562(b){
   let bc=synthBiomeCache562.get(b);
   if(bc&&bc.ug===D.ug&&bc.bloc===D.bloc)return bc;
   const B=D.ug?.biomes?.[b],R=D.ug?.rules,mvs=D.moves?.mv;
   if(!B||!mvs||!D.moves?.learn||!D.bloc?.sp)return null;
+  const tc=getSynthTc568();
   const foes=[...B.wild,...B.guards],nO=foes.length,gMult=R?.GUARD_MULT||2,fDmg=R?.FOE_DAMAGE||0.8;
   const rows=new Array(nO);
   for(let o=0;o<nO;o++){
     const fid=foes[o],fSp=D.bloc.sp[fid];
     if(!fSp){rows[o]=null;continue}
     const sf=o>=B.wild.length?gMult:1,fb=fSp[0],fTy=fSp[1];
-    const fSt={hp:Math.floor((2*fb[0]+110)*sf),atk:Math.floor((2*fb[1]+5)*sf),def:Math.floor((2*fb[2]+5)*sf),spa:Math.floor((2*fb[3]+5)*sf),spd:Math.floor((2*fb[4]+5)*sf),spe:Math.floor((2*fb[5]+5)*sf)};
-    const lr=D.moves.learn[fid]||[],fm=[];
-    for(let j=0;j<lr.length;j+=2){
-      const mv=mvs[lr[j+1]];if(!mv||mv[5]||mv[3]<=0)continue;
-      const phys=mv[2]==='phys',stab=fTy.includes(mv[1])?1.5:1;
-      fm.push([mv[1],phys,mv[3],mv[4],stab,(42*mv[3]*(phys?fSt.atk:fSt.spa)/50)*stab*(mv[4]/100)]);
-    }
-    rows[o]={fid,fSt,fTy,fMaxHp:Math.max(1,Math.floor(fSt.hp*2.5*1.1)),fSpe:fSt.spe,fm,fDmg};
+    const hp=Math.floor((2*fb[0]+110)*sf),atk=Math.floor((2*fb[1]+5)*sf),def=Math.floor((2*fb[2]+5)*sf),
+      spa=Math.floor((2*fb[3]+5)*sf),spd=Math.floor((2*fb[4]+5)*sf),spe=Math.floor((2*fb[5]+5)*sf);
+    const fm=pruneSynthMoves568(D.moves.learn[fid]||[],fTy,atk,spa,mvs,tc);
+    const [ft0,ft1,ft2]=tc.ids(fTy);
+    rows[o]={fid,atk,invDef:1/Math.max(1,def),invSpd:1/Math.max(1,spd),ft0,ft1,ft2,
+      fMaxHp:Math.max(1,Math.floor(hp*2.5*1.1)),fSpe:spe,fm,fDmg};
   }
-  bc={ug:D.ug,bloc:D.bloc,nO,rows};
+  bc={ug:D.ug,bloc:D.bloc,nO,rows,tc};
   synthBiomeCache562.set(b,bc);
   return bc;
 }
 function synthGrid562(b,id){
   const Q=D.ug?.Q,sp=D.bloc?.sp?.[id],bc=synthBiome562(b);
   if(!bc||!Q||!sp)return null;
-  const nO=bc.nO,nQ=Q.length,rows=bc.rows,mvs=D.moves.mv;
-  const aBase=sp[0],aTy=sp[1],aMaxHp0=Math.floor(Math.floor(2*aBase[0]+110)*2.5*1.1);
-  const aSt0={hp:Math.floor(2*aBase[0]+110),atk:Math.floor(2*aBase[1]+5),def:Math.floor(2*aBase[2]+5),spa:Math.floor(2*aBase[3]+5),spd:Math.floor(2*aBase[4]+5),spe:Math.floor(2*aBase[5]+5)};
-  const lrA=D.moves.learn[id]||[],am=[];
-  for(let j=0;j<lrA.length;j+=2){
-    const mv=mvs[lrA[j+1]];if(!mv||mv[5]||mv[3]<=0)continue;
-    const phys=mv[2]==='phys',stab=aTy.includes(mv[1])?1.5:1;
-    am.push([mv[1],phys,mv[3],mv[4],stab]);
+  const nO=bc.nO,nQ=Q.length,rows=bc.rows,tc=bc.tc,N=tc.N,mat=tc.mat;
+  let atkRec=synthAtkCache568.get(id);
+  if(!atkRec||atkRec.bloc!==D.bloc||atkRec.moves!==D.moves){
+    const aBase=sp[0],aTy=sp[1];
+    const hp=Math.floor(2*aBase[0]+110),atk=Math.floor(2*aBase[1]+5),def=Math.floor(2*aBase[2]+5),
+      spa=Math.floor(2*aBase[3]+5),spd=Math.floor(2*aBase[4]+5),spe=Math.floor(2*aBase[5]+5);
+    const [at0,at1,at2]=tc.ids(aTy);
+    atkRec={bloc:D.bloc,moves:D.moves,aMaxHp0:Math.floor(hp*2.5*1.1),atk,invDef:1/Math.max(1,def),
+      invSpd:1/Math.max(1,spd),spe,at0,at1,at2,am:pruneSynthMoves568(D.moves.learn[id]||[],aTy,atk,spa,D.moves.mv,tc)};
+    if(synthAtkCache568.size>2048)synthAtkCache568.clear();
+    synthAtkCache568.set(id,atkRec);
   }
+  const {aMaxHp0,atk:aAtk0,invDef:aInvDef,invSpd:aInvSpd,spe:aSpe0,at0,at1,at2,am}=atkRec;
   const baseDa=new Float64Array(nO),baseAcc=new Float64Array(nO),baseDf=new Float64Array(nO),baseFhp=new Float64Array(nO),baseFspe=new Float64Array(nO);
   const critAvg=0.925*(1+0.5/24);
   for(let o=0;o<nO;o++){
     const row=rows[o];
-    if(!row){baseDa[o]=1;baseAcc[o]=1;baseDf[o]=1;baseFhp[o]=aMaxHp0;baseFspe[o]=aSt0.spe;continue}
-    const {fSt,fTy,fMaxHp,fSpe,fm,fDmg}=row;
+    if(!row){baseDa[o]=1;baseAcc[o]=1;baseDf[o]=1;baseFhp[o]=aMaxHp0;baseFspe[o]=aSpe0;continue}
+    const {atk:fAtk,invDef:fInvDef,invSpd:fInvSpd,ft0,ft1,ft2,fMaxHp,fSpe,fm,fDmg}=row;
     let bestA=0,accA=100;
-    const srcA=id===132&&row.fid!==132?fm:am;
-    const aAtk=id===132&&row.fid!==132?fSt.atk:aSt0.atk,aSpa=id===132&&row.fid!==132?fSt.spa:aSt0.spa;
+    const isDitto=id===132&&row.fid!==132,srcA=isDitto?fm:am;
     for(let i=0;i<srcA.length;i++){
-      const mv=srcA[i],eff=clampEff(mv[0],fTy);if(!eff)continue;
-      const phys=mv[1],sc=((42*mv[2]*(phys?aAtk:aSpa)/Math.max(1,phys?fSt.def:fSt.spd)/50)+2)*mv[4]*eff*(mv[3]/100);
-      if(sc>bestA){bestA=sc;accA=mv[3]}
+      const mv=srcA[i],ti=mv[0];
+      let eff=1;
+      if(ti>=0){
+        const base=ti*N;
+        if(ft0>=0)eff*=mat[base+ft0];
+        if(ft1>=0)eff*=mat[base+ft1];
+        if(ft2>=0)eff*=mat[base+ft2];
+        if(eff>4)eff=4;
+      }
+      if(!eff)continue;
+      const sc=(mv[2]*(mv[1]?fInvDef:fInvSpd)+mv[3])*eff;
+      if(sc>bestA){bestA=sc;accA=mv[4]}
     }
-    if(!bestA){bestA=((42*50*aAtk/Math.max(1,fSt.def)/50)+2)*0.98;accA=98}
+    if(!bestA){bestA=((42*(isDitto?fAtk:aAtk0)*fInvDef)+2)*0.98;accA=98}
     let bestF=0;
     for(let i=0;i<fm.length;i++){
-      const mv=fm[i],eff=clampEff(mv[0],aTy);if(!eff)continue;
-      const phys=mv[1],sc=((42*mv[2]*(phys?fSt.atk:fSt.spa)/Math.max(1,phys?aSt0.def:aSt0.spd)/50)+2)*mv[4]*eff*(mv[3]/100);
+      const mv=fm[i],ti=mv[0];
+      let eff=1;
+      if(ti>=0){
+        const base=ti*N;
+        if(at0>=0)eff*=mat[base+at0];
+        if(at1>=0)eff*=mat[base+at1];
+        if(at2>=0)eff*=mat[base+at2];
+        if(eff>4)eff=4;
+      }
+      if(!eff)continue;
+      const sc=(mv[2]*(mv[1]?aInvDef:aInvSpd)+mv[3])*eff;
       if(sc>bestF)bestF=sc;
     }
-    if(!bestF)bestF=((42*50*fSt.atk/Math.max(1,aSt0.def)/50)+2)*0.98;
-    baseDa[o]=Math.max(1,bestA*critAvg);baseAcc[o]=accA/100;
+    if(!bestF)bestF=((42*fAtk*aInvDef)+2)*0.98;
+    baseDa[o]=Math.max(1,bestA*critAvg);baseAcc[o]=accA*0.01;
     baseDf[o]=Math.max(0.5,bestF*critAvg*fDmg);baseFhp[o]=fMaxHp;baseFspe[o]=fSpe;
   }
   const out=new Float32Array(nQ*nO);
   for(let q=0;q<nQ;q++){
-    const r=Q[q],aHp=Math.max(1,aMaxHp0*r),aSpe=aSt0.spe*r,off=q*nO;
+    const r=Q[q],invR=1/r,aHp=Math.max(1,aMaxHp0*r),invAhp=1/aHp,aSpe=aSpe0*r,off=q*nO;
     for(let o=0;o<nO;o++){
-      const da=baseDa[o]*r,df=baseDf[o]/r,acc=baseAcc[o];
-      const rawTurns=baseFhp[o]/Math.max(1,da);
+      const da=baseDa[o]*r,df=baseDf[o]*invR,acc=baseAcc[o];
+      const rawTurns=baseFhp[o]/(da>1?da:1);
       let foeHits;
       if(aSpe>baseFspe[o])foeHits=rawTurns<=0.85?Math.max(0,(1-acc)*0.85):Math.max(0,rawTurns-0.75)+(1-acc);
       else if(aSpe<baseFspe[o])foeHits=Math.max(1,rawTurns+0.25)+(1-acc);
       else foeHits=Math.max(0.5,rawTurns-0.25)+(1-acc);
-      out[off+o]=Math.log(Math.max(1e-4,Math.min(25,(foeHits*df)/aHp)));
+      const ratio=foeHits*df*invAhp;
+      out[off+o]=Math.log(ratio<1e-4?1e-4:ratio>25?25:ratio);
     }
   }
   return out;
@@ -731,7 +797,7 @@ C.ugLootEV=(floorReached,start=1,opts=null)=>{
   }
   out.value=out.money+priced;return out};
 C.ugBiomes=()=>Object.keys(D.ug.biomes);
-C.ugSupports=(b,id)=>!!(grid(b,id)||(D.bloc&&D.bloc.sp&&D.bloc.sp[id]&&D.moves&&D.moves.mv&&D.moves.learn));
+C.ugSupports=(b,id)=>Boolean(D.ug?.biomes?.[b]&&(D.ug.biomes[b].cand[id]||(D.bloc&&D.bloc.sp&&D.bloc.sp[id]&&D.moves&&D.moves.mv&&D.moves.learn)));
 C.compat=false;
 // 0.4.14：游戏源码 levelOf(f)=min(100,round(LV0+(f-1)*STEP))，1～100 层对手不到 100 级；花费表按 100 级对手算，所以低层按同一套能力换算（(2L+5)/205，和我方等级换算一致）缩小对手强度
 const lvK=f=>{const R=D.ug.rules;if(!(R&&R.LV0>0&&R.STEP>0))return 1;const L=Math.min(100,Math.round(R.LV0+(f-1)*R.STEP));return L>=100?1:(2*L+5)/205};
