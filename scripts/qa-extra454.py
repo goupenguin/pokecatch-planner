@@ -18,6 +18,7 @@ if __name__ == '__main__':
     run('node', 'scripts/verify-release.cjs')
     run('node', 'scripts/combat454.cjs')
     run('node','scripts/training576.cjs')
+    run('node','tests/night576.test.cjs')
     for case in ('npc440','npc482','npc576'):
         run('node','tests/'+case+'.test.cjs')
     run('node', 'scripts/test-ug-window216.cjs')

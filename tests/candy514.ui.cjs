@@ -7,8 +7,12 @@ const width=+process.argv[2]||390,height=width===390?844:width===820?1180:800;
 const q='[data-pcp="candy-green"]',boot=read('fetch440-boot.js'),start=boot.indexOf('d='+String.fromCharCode(96)+'\n  <div id="app">')+3;
 assert(start>2);
 const html=boot.slice(start,boot.indexOf(String.fromCharCode(96),start));
-const game=fs.readFileSync(process.env.PCP_PUBLIC_APP||'dist/public509-app.js','utf8').replace(/,(?:Gt|Nt|qt)\(\)\}\(\)\}\)\(\);\s*$/,',window.real440=a}()})();');
-assert(game.includes('window.real440=a'));
+const appFile=process.env.PCP_PUBLIC_APP||'dist/public509-app.js';
+const raw514=fs.readFileSync(appFile,'utf8');
+const hash514=require('node:crypto').createHash('sha256').update(raw514).digest('hex');
+const current514=hash514.startsWith('c66a5bfb29');
+const game=current514?require('./bootstrap576.cjs')(appFile):raw514.replace(/,(?:Gt|Nt|qt)\(\)\}\(\)\}\)\(\);\s*$/,',window.real440=a}()})();');
+assert(game.includes(current514?'window.real440=t':'window.real440=a'));
 const engine=process.env.ENGINE407||'chromium';
 const content=fs.readFileSync('chrome/game.js','utf8').replace('function doses503(input,line,rules,useRare){','$&window.plans=(window.plans||0)+1;');
 async function run(kind,extra={}){
