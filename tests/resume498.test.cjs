@@ -58,6 +58,7 @@ function makeBrowserEvents() {
     for (const fn of [...(map.get(ev.type) || [])]) fn(ev);
   };
   const doc = {
+    documentElement: { hasAttribute: () => false },
     hidden: false,
     _query: () => null,
     querySelector(sel) { return this._query(sel); },
@@ -287,6 +288,7 @@ function createIntegratedHarness(gameSrc, PCP, opts = {}) {
     paused: false,
     pureAFK: !!opts.pureAFK,
     economy110: !!opts.economy110,
+    deepIdleActive583: !!opts.deepIdleActive583,
     panelActive: !!opts.panelActive,
     queueReady: true,
     conflict103: () => false,
@@ -345,6 +347,9 @@ function createIntegratedHarness(gameSrc, PCP, opts = {}) {
   const combined = [
     visHubSlice,
     wrappedSaveSlice,
+    // The historical benchmark predates this guard. Use the actual closure for current saves.
+    gameSrc.includes('const syncInFlight578=') ?
+      sliceBetween(gameSrc, 'const syncInFlight578=', ';', true) + 'this.syncInFlight578=syncInFlight578;' : '',
     wildFastSlice,
     vis1233Slice,
     recheckSlice,
@@ -604,9 +609,11 @@ async function main() {
       h.ctx.offerSave('auto', false);
       h.setRaw(raw5c2);
       h.ctx.flow.wake('online');
+      assert.equal(h.ctx.syncInFlight578(), true, 'pending replacement keeps previous snapshot visible');
       assert.equal(h.ctx.getState().savePending.raw, raw5c2, `${label}/S5c: newer raw queued while in-flight`);
       h.drainJobs();
       assert.equal(h.ctx.getState().saveSnapshot.wildN, 521);
+      assert.equal(h.ctx.syncInFlight578(), false, 'caught up after worker drain');
 
       // 5d: Orphaned sequence gap (saveBusy=false, saveApplied !== saveSequence) -> forces resync
       h.setAutoFinish(true);

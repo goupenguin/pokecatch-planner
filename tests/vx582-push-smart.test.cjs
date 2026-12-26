@@ -199,9 +199,9 @@ const PCP = loadPCP(coreCur, pushCur);
 
 // 5. Strict A/B performance reduction (>=20% faster than pre-VX583 5.5.1 baseline 50ed1ff on identical boards!)
 {
-  const baseRef = '50ed1ff';
-  const corePrev = cp.execFileSync('git', ['show', baseRef + ':chrome/core.js'], { cwd: ROOT, encoding: 'utf8' });
-  const pushPrev = cp.execFileSync('git', ['show', baseRef + ':chrome/push425.js'], { cwd: ROOT, encoding: 'utf8' });
+  const baseline = '50ed1ff77d6f5f9c486ffdb194d99d573049f610';
+  const corePrev = cp.execFileSync('git', ['show', baseline + ':chrome/core.js'], { cwd: ROOT, encoding: 'utf8' });
+  const pushPrev = cp.execFileSync('git', ['show', baseline + ':chrome/push425.js'], { cwd: ROOT, encoding: 'utf8' });
   const oldPCP = loadPCP(corePrev, pushPrev);
   const newPCP = loadPCP(coreCur, pushCur);
   const tags = ['it:kings-rock', 'it:fire-stone', 'it:moon-stone', 'it:gem:water.2', 'it:gem:fire.3', 'it:gem:dragon.4', 'it:berry-oran', 'it:rare-candy'];

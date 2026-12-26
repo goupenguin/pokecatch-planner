@@ -245,7 +245,17 @@ function makeSandbox(extra = {}) {
 {
   const src = read('chrome/push425.js');
   assert.ok(src.includes('ready:()=>anchor!==null'), 'aimClock427 exposes ready()');
-  assert.ok(src.includes('r.aimPrevLane574!==lane||!ready578'), 'crossing trigger guarded by calibration & lane');
+  assert.ok(src.includes("const ready578=typeof r.clock.ready==='function'?r.clock.ready():true;"));
+  assert.ok(src.includes("const aimKey582=lane+':'+effectiveLead;"));
+  assert.ok(src.includes('if(r.aimPrevLane574!==aimKey582||!ready578){r.aimPrevLane574=aimKey582;r.aimPrevMs574=0}'));
+  assert.ok(src.includes('const crossed=ready578&&r.aimPrevLane574===aimKey582&&r.aimPrevMs574>0&&r.aimPrevMs574<=90&&ms>900'));
+  const guard = src.slice(src.indexOf("if((r.unified570||r.center584)&&batchQty===1&&ready578&&typeof r.clock.verify582==='function'){"),
+                          src.indexOf('r.aimRetries582=0;'));
+  assert.ok(guard.includes('const v582=r.clock.verify582(lane,22);'));
+  assert.ok(guard.includes('if(!v582.ok&&v582.drifted&&(r.aimRetries582||0)<4){'));
+  assert.ok(guard.includes('r.aimRetries582=(r.aimRetries582||0)+1;'));
+  assert.ok(guard.includes('r.aimSince=null;r.aimPrevMs574=0;'));
+  assert.match(guard, /return schedule\(85\);\s*\}\s*\}\s*$/, 'drift must delay calibrated single drops');
   assert.ok(src.includes('紫/橙宝石约 ') && !src.includes('橙/超宝石约 '), 'gem drop label matches tier 2-3 formula');
   console.log('PASS 8/10 push425.js calibration/lane guard & tier 2-3 gem label');
 }

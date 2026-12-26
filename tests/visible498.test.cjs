@@ -10,8 +10,8 @@ const vm = require('node:vm');
 const ROOT = path.resolve(__dirname, '..');
 const BASE_REV = '8939c39';
 const current = file => fs.readFileSync(path.join(ROOT,'chrome',file),'utf8').replace(/\r\n/g,'\n');
-function gitShow(relPath) {
-  return cp.execFileSync('git', ['show', `${BASE_REV}:${relPath}`], {
+function gitShow(relPath, rev = BASE_REV) {
+  return cp.execFileSync('git', ['show', `${rev}:${relPath}`], {
     cwd: ROOT,
     encoding: 'utf8',
     maxBuffer: 32 << 20
@@ -452,7 +452,8 @@ async function main() {
     'T0: wildFastTimer 250ms must remain byte-for-byte untouched'
   );
   assert.equal(
-    sliceBetween(baseSrc, 'function mount224(', 'function raid304('),
+    // VX566 added the host marker. Keep the entire mount byte comparison.
+    sliceBetween(gitShow('chrome/game.js', 'c160822'), 'function mount224(', 'function raid304('),
     sliceBetween(patchedSrc, 'function mount224(', 'function raid304('),
     'T0: candy mount224 must remain byte-for-byte untouched'
   );
@@ -517,7 +518,9 @@ async function main() {
       return { jumps, visCount: dom.doc._target.listenerCount('visibilitychange') };
     };
     const rBase = runRoutes(baseSrc), rPatched = runRoutes(patchedSrc);
-    assert.deepEqual(rPatched.jumps, rBase.jumps, 'all route buttons identical to 8939c39 baseline');
+    // 5.5.0 (150cc04) consolidated dex:trade into the trade page.
+    assert.deepEqual(rPatched.jumps, rBase.jumps.filter(route => route !== 'dex:trade'));
+    assert.ok(rPatched.jumps.includes('trade'));
     assert.equal(rBase.visCount, 10, 'baseline routes169 registers 9 watchScreen + 1 ug update = 10 visibilitychange listeners');
     assert.equal(rPatched.visCount, 1, 'patched routes169 shares 1 visibilitychange listener');
   }
@@ -536,7 +539,13 @@ async function main() {
   assert.equal(invBase.hasLoopAlwaysInterval, true);
   assert.equal(invBase.hasBanner20sInterval, true);
 
-  assert.equal(invPatched.permanentTotal, 7, 'patched off494 drops permanent visibilitychange listeners 40 -> 7');
+  // Account separately for the two VX566 flushes and VX582 worker cleanup.
+  const cleanupHooks = ['flushPace566()', 'flushLvh566()', 'dropFriendWorker582()'];
+  for (const hook of cleanupHooks) {
+    const guard = hook === 'dropFriendWorker582()' ? 'document.hidden&&!active472' : 'document.hidden';
+    assert.ok(patchedSrc.includes("document.addEventListener('visibilitychange',()=>{if(" + guard + ")" + hook + "});"));
+  }
+  assert.equal(invPatched.permanentTotal - cleanupHooks.length, 7, 'off494 listener budget excluding verified cleanup hooks');
   assert.equal(invPatched.watchScreenVisListeners, 1);
   assert.equal(invPatched.refreshBaysDup, false);
   assert.equal(invPatched.queueRaid8Dup, false);
