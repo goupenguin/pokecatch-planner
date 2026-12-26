@@ -635,9 +635,9 @@ async function createPCPWorker(file,candy313=false){
     const response=await fetch(B.runtime.getURL(file),{signal:AbortSignal.timeout(8000)});if(!response.ok)throw new Error('Worker script unavailable: '+file);
     source=await response.text();
     if(file==='giant-worker.js'||file==='away306.js'){
-      const engine=await fetch(B.runtime.getURL(candy313?'candy-engine.js':'giant-engine.js'),{signal:AbortSignal.timeout(10000)});
-      if(!engine.ok)throw Error('engine');
-      let code=await engine.text();
+      const [edata,engine]=await Promise.all([fetch(B.runtime.getURL('engine-data570.js'),{signal:AbortSignal.timeout(10000)}),fetch(B.runtime.getURL(candy313?'candy-engine.js':'giant-engine.js'),{signal:AbortSignal.timeout(10000)})]);
+      if(!edata.ok||!engine.ok)throw Error('engine');
+      let code=(await edata.text())+'\n'+(await engine.text());
       if(file==='away306.js'){
         const marker='Rs.type==="victory"&&Oe.battles++';
         if(code.split(marker).length!==2)throw Error('engine mismatch');
@@ -8148,7 +8148,8 @@ function undergroundProgress(data){
         picker.style.cssText='display:flex;align-items:center;gap:7px;color:var(--text,#dff6ff);margin:5px 0;font:600 13px/1.4 system-ui';
         picker.innerHTML='<span>优先刷</span><select aria-label="地下探险优先资源" style="flex:1;min-width:0;padding:6px;min-height:38px;border-radius:8px;font:inherit;color:#99f8ea;background:#142f45;border:1px solid #3d8c9e"></select>';
         const select=picker.querySelector('select');
-        for(const [k,label] of Object.entries(PCP.ugGoals))select.add(new Option(label+(k==='mega'?' (Mega)':''),k));
+        const visGoals=PCP.ugVisibleGoals570||PCP.ugGoals;
+        for(const [k,label] of Object.entries(visGoals))select.add(new Option(label,k));
         const mode=document.createElement('button');
         mode.type='button';mode.dataset.ugMode='1';
         mode.style.cssText='min-height:38px;padding:4px 10px;border-radius:8px;background:#142f45;color:#99f8ea;border:1px solid #40869b';
@@ -8183,7 +8184,8 @@ function undergroundProgress(data){
       }
       if(select.dataset.goal!==goal){
         select.dataset.goal=goal;
-        if(select.value!==goal)select.value=goal;
+        const visGoal=select.querySelector('[value="'+goal+'"]')?goal:'legend';
+        if(select.value!==visGoal)select.value=visGoal;
       }
       const note=plateEmpty&&ugPreference==='plate'?'石板已齐或待领，改刷传说宝石。':goal==='legend'?'含低档晶洞升档。':goal==='direct'?'只算直接掉落的传说晶洞。':'';
       const unlock=locked?'通关卡洛斯联盟解锁':'';
@@ -9847,20 +9849,35 @@ function cloudFriendTier555(from){
   if(!from)return -1;
   try{
     const root=globalThis.window?.wrappedJSObject||globalThis.window;
-    if(!root?.Cloud?.friends?.loaded)return -1;
-    const f=Array.from(root.Cloud.friends.list||[]).find(x=>x&&x.status==='accepted'&&String(x.uid)===from);
-    if(!f)return -1;
-    if(typeof root.FriendLend?.total==='function'&&typeof root.FriendGifts?.level==='function'){
-      const lv=+root.FriendGifts.level(root.FriendLend.total(f));
-      return Number.isInteger(lv)&&lv>=0&&lv<=4?lv:-1;
+    if(root?.Cloud?.friends?.loaded){
+      const f=Array.from(root.Cloud.friends.list||[]).find(x=>x&&x.status==='accepted'&&String(x.uid)===from);
+      if(!f)return -1;
+      if(typeof root.FriendLend?.total==='function'&&typeof root.FriendGifts?.level==='function'){
+        const lv=+root.FriendGifts.level(root.FriendLend.total(f));
+        return Number.isInteger(lv)&&lv>=0&&lv<=4?lv:-1;
+      }
+      if(!Number.isFinite(+f.pts))return -1;
+      const levels=Array.from(root.CONFIG?.FRIENDS?.LEVELS||[1,15,40,80],Number);
+      const fp=typeof rawSave==='function'&&JSON.parse(rawSave()||'null')?.fl?.fp?.[from];
+      const local=f.since&&Array.isArray(fp)&&fp[1]===f.since?(+fp[0]||0):0;
+      const remote=f.since&&Array.isArray(f.fpIn)&&f.fpIn[1]===f.since?(+f.fpIn[0]||0):0;
+      const total=(+f.pts||0)+local+remote;
+      return levels.filter(x=>total>=x).length;
     }
-    if(!Number.isFinite(+f.pts))return -1;
-    const levels=Array.from(root.CONFIG?.FRIENDS?.LEVELS||[1,15,40,80],Number);
-    const fp=typeof rawSave==='function'&&JSON.parse(rawSave()||'null')?.fl?.fp?.[from];
-    const local=f.since&&Array.isArray(fp)&&fp[1]===f.since?(+fp[0]||0):0;
-    const remote=f.since&&Array.isArray(f.fpIn)&&f.fpIn[1]===f.since?(+f.fpIn[0]||0):0;
-    const total=(+f.pts||0)+local+remote;
-    return levels.filter(x=>total>=x).length;
+    // VX570: Read-only MAIN-world friend bridge fallback for Chrome MV3 isolated world.
+    if(bridgeFriends570?.list&&Date.now()-bridgeFriends570.at<4500){
+      const f=bridgeFriends570.list.find(x=>x&&x.status==='accepted'&&String(x.uid)===from);
+      if(!f)return -1;
+      if(Number.isInteger(f.tier570)&&f.tier570>=0&&f.tier570<=4)return f.tier570;
+      if(!Number.isFinite(+f.pts))return -1;
+      const levels=Array.isArray(f.levels570)&&f.levels570.length?f.levels570:[1,15,40,80];
+      const fp=typeof rawSave==='function'&&JSON.parse(rawSave()||'null')?.fl?.fp?.[from];
+      const local=f.since&&Array.isArray(fp)&&fp[1]===f.since?(+fp[0]||0):0;
+      const remote=f.since&&Array.isArray(f.fpIn)&&f.fpIn[1]===f.since?(+f.fpIn[0]||0):0;
+      const total=(+f.pts||0)+local+remote;
+      return levels.filter(x=>total>=x).length;
+    }
+    return -1;
   }catch(_){return -1}
 }
 function friendRows472(pk){
@@ -9905,14 +9922,39 @@ function canBorrow472(uid,fl,day){
   return !!from&&(!fl||fl.day===day&&!fl.used?.[PCP.inputHash(uid)]&&!(fl.counts?.[PCP.inputHash(from)]>=3));
 }
 let fillOpenPicker=null,batchFriends514=null,batchTurbo566=null,verifyLoansMem566=null,warmLoanWorker566=null;
+let bridgeFriends570=null,bridgePromise570=null;
+async function refreshFriendBridge570(force=false){
+  try{
+    if(navigator.onLine===false||globalThis.window?.ONLINE===0){bridgeFriends570=null;return null}
+    const root=globalThis.window?.wrappedJSObject||globalThis.window;
+    if(root?.Cloud?.friends?.loaded&&Array.isArray(root.Cloud.friends.list))return root.Cloud.friends.list;
+    if(!force&&bridgeFriends570&&Date.now()-bridgeFriends570.at<4000)return bridgeFriends570.list;
+    if(bridgePromise570)return bridgePromise570;
+    const B0=globalThis.browser||globalThis.chrome;
+    if(typeof B0?.runtime?.sendMessage!=='function')return null;
+    bridgePromise570=Promise.race([
+      Promise.resolve(B0.runtime.sendMessage({pcp:'readFriends570'})).catch(()=>null),
+      new Promise(r=>setTimeout(()=>r(null),450))
+    ]).then(res=>{
+      bridgePromise570=null;
+      if(res&&res.ok&&Array.isArray(res.list)){
+        bridgeFriends570={at:Date.now(),list:res.list};
+        return res.list;
+      }
+      bridgeFriends570=null;
+      return null;
+    });
+    return bridgePromise570;
+  }catch(_){bridgePromise570=null;return null}
+}
 function cloudLiveList566(){
   try{
     if(navigator.onLine===false||globalThis.window?.ONLINE===0)return null;
     const root=globalThis.window?.wrappedJSObject||globalThis.window;
     const fr=root?.Cloud?.friends;
-    if(!fr?.loaded||!Array.isArray(fr.list))return null;
-    if(!root.Cloud?.user&&!fr.isTest)return null;
-    return fr.list;
+    if(fr?.loaded&&Array.isArray(fr.list)&&(root.Cloud?.user||fr.isTest))return fr.list;
+    if(bridgeFriends570?.list&&Date.now()-bridgeFriends570.at<4500)return bridgeFriends570.list;
+    return null;
   }catch(_){return null}
 }
 function cloudRead566(list,snap,bays,day){
@@ -11784,9 +11826,9 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     let openPk=null,openRow=null,openValid=null,openIdx=-1,openTab='pc';
     let memMode=false,snap0=initial.s,witness=new Map(),domDisabled=false,extLocks=[];
     try{
-      // Phase 1: Single-pass probe. 0 picker opens in memory mode (Userscript/Firefox),
-      // or 1 shared picker open (reused for Phase 3 apply) in Chrome isolated world.
-      const memList0=cloudLiveList566();
+      // Phase 1: Single-pass probe. 0 picker opens in memory mode (Userscript/Firefox/Chrome MAIN bridge),
+      // or 1 shared picker open (reused for Phase 3 apply) when bridge is unavailable.
+      const memList0=cloudLiveList566()||await refreshFriendBridge570(true);
       let mem0=memList0?cloudRead566(memList0,snap0,rows.map(r=>r.bay),day):null;
       let rawDomRows=null;
       if(mem0){
@@ -12061,7 +12103,10 @@ function ugGain514(cmp,goal,planned=false,detail=false){
   previewUnified568=(offer,snap,sp,onDone)=>{
     if(!offer?.rows?.length||!snap||!sp||ugPinned8||paused||pureAFK||document.hidden||document.querySelector('#evt-pick.open'))return;
     const list0=cloudLiveList566();
-    if(!list0)return;
+    if(!list0){
+      refreshFriendBridge570(false).then(bl=>{if(bl&&!ugPinned8&&!paused&&!pureAFK&&!document.hidden)previewUnified568(offer,snap,sp,onDone)});
+      return;
+    }
     let mem0;
     try{mem0=cloudRead566(list0,snap,offer.rows.map(r=>r.bay),offer.day)}catch(_){return}
     if(!mem0||!mem0.allCards?.length){if(ugUnified568?.stamp===offer.stamp)ugUnified568=null;return}
@@ -12339,6 +12384,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
           finish(a.confirmed?((count?'已借入 '+count+' 只':'已选自有队')+rate+(ug?' · 未出发':' · 未开战')):result);
         }catch(_){finish('未能核对队伍 · 已停止')}
     };
+    const previous=memo507.get(key);
     if(ug&&ugUnified568&&ugUnified568.owner===owner&&ugUnified568.day===day&&ugUnified568.goal===PCP.ugGoal(snap)){
       const ur=ugUnified568.byBay?.get(bay);
       if(ur&&ur.b===f.b&&(ur.start||1)===start&&(!ur.guest||local.has(anon(ur.guest.u)))&&
@@ -12346,7 +12392,6 @@ function ugGain514(cmp,goal,planned=false,detail=false){
         apply({t:'done',res:{borrow440:ur.cmp||null}},true);return true;
       }
     }
-    const previous=memo507.get(key);
     if(previous){apply(previous,true);return true}
     a.timer=setTimeout(fail,Math.max(1,deadline-Date.now()));
     createPCPWorker('worker.js').then(worker=>{

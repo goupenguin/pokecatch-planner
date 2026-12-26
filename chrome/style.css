@@ -1928,3 +1928,48 @@ html[data-fit] body #tabs .main-tabs>button[data-t]{min-width:0!important;paddin
 .hub-nav567,.train-sub567{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px;padding:4px;border-radius:10px;background:#121b2d;border:1px solid #2a3a58}
 .hub-nav567 button,.train-sub567 button{flex:1 1 auto;min-height:38px;padding:4px 10px;border-radius:8px;border:1px solid transparent;background:transparent;color:#c9d8f2;font:600 13px/1.3 system-ui;cursor:pointer}
 .hub-nav567 button[aria-pressed="true"],.train-sub567 button[aria-pressed="true"]{background:#233554;border-color:#ffd66699;color:#ffe28a}
+
+/* VX570: v4.3.0 Unified Design System — 5-Row Daily Cockpit, Missing-Dex Channel Pills, Trade Advisor & Quick-5 Settings */
+.cockpit570{background:linear-gradient(160deg,#182438,#141b2c);border:1px solid #355072;border-radius:14px;padding:10px 12px;margin:0 0 10px}
+.ck570-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:7px}
+.ck570-head strong{font-size:15px;color:#ffe48d;letter-spacing:.01em}
+.ck570-stat{font-size:12px;font-weight:700;padding:2px 9px;border-radius:999px;background:#14363a;color:#8cf2d4;border:1px solid #2f6c72}
+.ck570-rows{display:flex;flex-direction:column;gap:5px}
+.ck570-row{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:10px;background:#101829;border:1px solid #26354e}
+.ck570-dot{width:8px;height:8px;border-radius:50%;flex:none;background:#6d819c}
+.ck570-row.tone-ok .ck570-dot{background:#4cc96a;box-shadow:0 0 6px #4cc96a88}
+.ck570-row.tone-warn .ck570-dot{background:#ffcb05;box-shadow:0 0 6px #ffcb0588}
+.ck570-row.tone-info .ck570-dot{background:#6f9bff;box-shadow:0 0 6px #6f9bff88}
+.ck570-row.tone-ok{opacity:.82}
+.ck570-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.ck570-main b{font-size:13.5px;color:#edf4ff;line-height:1.3}
+.ck570-main small{font-size:12px;color:#b4c6de;line-height:1.35;overflow-wrap:anywhere}
+.ck570-acts{display:flex;gap:4px;flex:none;flex-wrap:wrap;justify-content:flex-end}
+.ck570-acts .chip{min-height:32px;padding:3px 9px;font-size:12px;border-radius:8px;margin:0}
+.chan570{display:inline-flex;align-items:center;min-height:28px;padding:2px 8px;border-radius:999px;font-size:11.5px;font-weight:700;border:1px solid #355070;background:#14253a;color:#cce6ff;margin:2px 4px 0 0;cursor:pointer;box-shadow:none}
+.chan570.c-evo{background:#2d2248;border-color:#7f5fd4;color:#e0cfff}
+.chan570.c-snipe{background:#3c3114;border-color:#d4a738;color:#ffe694}
+.chan570.c-wild{background:#14362a;border-color:#3a996e;color:#9ef2c8}
+.chan570.c-raid{background:#401d22;border-color:#b84c56;color:#ffb8be}
+.chan570.c-breed{background:#173144;border-color:#4b8cb8;color:#b8e2ff}
+.chan570.c-trade{background:#202b40;border-color:#5a7099;color:#d0dcf0}
+.trade-adv570{margin:8px 0;padding:8px 10px;border-radius:10px;background:#132336;border:1px solid #335372}
+.ta570-h{display:flex;flex-direction:column;gap:2px;margin-bottom:6px}
+.ta570-h b{font-size:13px;color:#ffe48d}
+.ta570-h small{font-size:11.5px;color:#a9c0d8}
+.ta570-list{display:flex;flex-wrap:wrap;gap:5px}
+.ta570-item{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:999px;background:#1b2e47;border:1px solid #3b5878;font-size:12px;color:#e6f2ff}
+.ta570-item.shiny{border-color:#d6a73b;background:#322a16;color:#ffe9a3}
+.ta570-item em{font-style:normal;font-size:10.5px;padding:0 5px;border-radius:999px;background:#1e5648;color:#9ef2d2}
+.settings570{background:linear-gradient(160deg,#182336,#141b2c);border:1px solid #355072;border-radius:14px;padding:10px 12px;margin:0 0 10px}
+.s570-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.s570-tile{display:flex;flex-direction:column;gap:5px;padding:8px 9px;border-radius:10px;background:#101829;border:1px solid #26354e;min-width:0}
+.s570-tile>span{font-size:13px;font-weight:700;color:#e8f2ff}
+.s570-tile>small{font-size:11.5px;color:#aac0d8;line-height:1.4;overflow-wrap:anywhere}
+.s570-row{display:flex;flex-wrap:wrap;gap:5px}
+.s570-row .chip{min-height:34px;padding:3px 9px;font-size:12px;margin:0}
+@media (max-width:560px){
+  .s570-grid{grid-template-columns:1fr}
+  .ck570-row{flex-wrap:wrap}
+  .ck570-acts{width:100%;justify-content:flex-start;padding-left:16px}
+}

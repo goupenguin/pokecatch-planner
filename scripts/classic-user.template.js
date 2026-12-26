@@ -34,7 +34,7 @@ function localWorker403(url,candy=false){
   let text=files[k];
   if(candy&&k==='giant-worker.js')text=text.replace("importScripts('giant-engine.js')","importScripts('candy-engine.js')");
   if(k==='away306.js'){
-    const engine=files['giant-engine.js'].replace('function Xn(r){const h=un(r);','function Xn(r){Wt=null;const h=un(r);').replace('Rs.type==="victory"&&Oe.battles++','observe306(Rs,qt+r-lt),Rs.type==="victory"&&Oe.battles++');
+    const engine=(files['engine-data570.js']||'')+'\n'+files['giant-engine.js'].replace('function Xn(r){const h=un(r);','function Xn(r){Wt=null;const h=un(r);').replace('Rs.type==="victory"&&Oe.battles++','observe306(Rs,qt+r-lt),Rs.type==="victory"&&Oe.battles++');
     text=text.replace("importScripts('giant-engine.js');",()=>engine);
   }
   const script=blob(header+text);

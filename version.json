@@ -1,11 +1,10 @@
 {
-  "version": "4.2.3",
-  "summary": "地下免掀窗自动四区好友合排与零重算派队、手动单槽同源直通、关窗按钮竞态修复及synthGrid冷态减算33.4%",
-  "sha256": "7205ee5fbb109af6d679d45a5106e3a37cce12c1f937203e8d09bf845e20c2a4",
-  "firefoxSha256": "cde5d4b47e10e4376d3ffc41719ffa3623354532a76d2766fe3c09fc79c89b9d",
-  "userscriptSha256": "4c69d54368e1cfa7f4c819695fe768040c2375831d63efa717977ad0ccf91a10",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/346ecae18d86ebf9263702cf8c599ce80c80daed/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/346ecae18d86ebf9263702cf8c599ce80c80daed/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/346ecae18d86ebf9263702cf8c599ce80c80daed/pcplanner.user.js",
-  "revision": "346ecae18d86ebf9263702cf8c599ce80c80daed"
+  "version": "4.3.0",
+  "summary": "大重构：三引擎去重减重1.7MB、推币机币钱统一终极标准、精简仅留橙/超级晶洞、Chrome免掀窗好友桥、今日5项驾驶舱与实机诊断",
+  "sha256": "cbe0d59e8d1fb22c23ba82a75f6b55350be1f1e41a9e66296458dbe2cfc3d69f",
+  "firefoxSha256": "c6e0c75e97e92457a3d9758847f5f98c888d00cc5055b34b70355cd20fe3c180",
+  "userscriptSha256": "3bbc04b97834da6016ea93d9a645c87162f690c3ebe4fc349d6573d161494d8f",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }

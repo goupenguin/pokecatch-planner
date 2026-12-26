@@ -95,14 +95,20 @@ function analyzeMon(entry,ownedMap,snap,C,D){
   if(rainbow>0&&haveRb!=null)stockNote.push('彩虹有'+haveRb+(haveRb>=rainbow?'够':'缺'+(rainbow-haveRb)));
   return {key,i,s,plus,minus,candy,bloc,ug,raid,total,where,m,status:'todo',deficit,stockNote:stockNote.join(' · '),rainbow,fill,other};
 }
+const summaryCache570=new WeakMap();
 function summarize(snap,D,C,opts={}){
   const eg=D?.endgame565;
   if(!eg?.cores?.length)return null;
-  const ownedMap=bestOwnedMap(snap);
   const today=G.PCP?.ugDate?.()||'';
   const p8=snap?.program8?.day===today?snap.program8:null;
   const todayCandy=opts.todayCandy||p8?.candy||snap?.candy?.run?.type||(snap?.candy?.last?.day===today?snap.candy.last.type:null)||null;
   const todayBloc=+(opts.todayBloc||p8?.bloc?.boss||(snap?.bloc?.last?.day===today?snap.bloc.last.boss:0)||0)||null;
+  const cKey=today+'|'+(todayCandy||'')+'|'+(todayBloc||0);
+  if(snap&&typeof snap==='object'){
+    const hit=summaryCache570.get(snap);
+    if(hit&&hit.key===cKey&&hit.eg===eg)return hit.val;
+  }
+  const ownedMap=bestOwnedMap(snap);
   const items=eg.cores.map(entry=>{
     const row=analyzeMon(entry,ownedMap,snap,C,D);
     const todayHit=[];
@@ -116,7 +122,9 @@ function summarize(snap,D,C,opts={}){
   const todo=items.filter(x=>x.status==='todo').sort((a,b)=>(b.todayHit.length?1:0)-(a.todayHit.length?1:0)||b.total-a.total||b.candy.length-a.candy.length);
   const missing=items.filter(x=>x.status==='missing');
   const todayFocus=todo.filter(x=>x.todayHit.length>0).slice(0,3);
-  return {eg,items,byKey,done,todo,missing,todayFocus,todayCandy,todayBloc};
+  const val={eg,items,byKey,done,todo,missing,todayFocus,todayCandy,todayBloc};
+  if(snap&&typeof snap==='object')summaryCache570.set(snap,{key:cKey,eg,val});
+  return val;
 }
 function chip(parent,i,s,nm,size=38){
   const shell=el(parent,'','position:relative;flex:none;display:inline-flex;align-items:center;justify-content:center;width:'+size+'px;height:'+size+'px;border:1px solid '+(s?'#6b5834':'#425675')+';border-radius:10px;background:radial-gradient(ellipse at 48% 58%,'+(s?'#53442b,#272b39':'#344b69,#1c293e')+')','span');
@@ -180,6 +188,23 @@ function render(box,snap,D,api={}){
     const acts=el(spot,'','display:flex;gap:6px;flex-wrap:wrap;margin-top:7px');
     btn(acts,'去今日糖厂看多打几层',false,()=>api.jump('candy'));
     btn(acts,'去今日方块看多拿几个',false,()=>api.jump('bloc'));
+  }
+
+  // 2b. Inventory-aware immediate ROI strip (VX570)
+  const stockRoi=G.PCP_UI570?.endgameStockRoi?.(data,snap)||[];
+  if(stockRoi.length){
+    const roiBox=el(box,'',space+'padding:9px 10px;border-radius:10px;background:#162b3d;border:1px solid #356080;margin-bottom:8px');
+    roiBox.className='roi570';
+    roiBox.dataset.roi570='1';
+    el(roiBox,'📦 按当前背包库存 · 立刻最值得喂的 Top '+stockRoi.length,'font-size:13.5px;font-weight:750;color:#ffe48d;margin-bottom:4px');
+    for(const item of stockRoi){
+      const x=item.x;
+      const row=el(roiBox,'',space+'display:flex;align-items:center;gap:8px;padding:5px 0;border-top:1px solid #2b4860');
+      chip(row,x.i,x.s,nm,34);
+      const info=el(row,'',space+'flex:1');
+      el(info,(x.s?'✨':'普通 ')+nm(x.i)+' · 通用 '+x.total+' 场','font-weight:700;font-size:13px;color:'+(x.s?'#ffdf87':'#eef6ff'));
+      el(info,item.tag+' · '+x.deficit+(x.stockNote?' · '+x.stockNote:''),soft+';color:#9ef2d2');
+    }
   }
 
   // 3. Sub-view tabs

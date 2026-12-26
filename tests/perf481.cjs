@@ -18,7 +18,9 @@ function engine(src,trace){
  return e;
 }
 function current(){
- return Object.fromEntries(Object.keys(files).map(f=>[f,fs.readFileSync('chrome/'+f,'utf8')]));
+ const cur=Object.fromEntries(Object.keys(files).map(f=>[f,fs.readFileSync('chrome/'+f,'utf8')]));
+ if(fs.existsSync('chrome/engine-data570.js'))cur['engine-data570.js']=fs.readFileSync('chrome/engine-data570.js','utf8');
+ return cur;
 }
 function verify(src){
  let actions=0,steps=0;

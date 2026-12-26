@@ -257,13 +257,14 @@ const protectAt510=400;
 function boost510(left,limit){
   return limit>=protectAt510&&left>64&&left<=limit?Math.min(1,(left-64)/100):0;
 }
-function pushAim474(push,previous,remaining=0,limit=0){
+function pushAim474(push,previous,remaining=0,limit=0,mode='items'){
   const board=push?.board474;
   if(!board||!Array.isArray(board.items)||!Number.isFinite(board.t))return null;
   const items=board.items,dt=board.t-previous?.t,boost=boost510(remaining,limit);
   const prior=dt>0&&dt<=5.5&&previous.unique?previous:null;
-  let n=0,lead=-1,best=-Infinity,priorOnce;
-  let id,x,y,drift,green,left;
+  const unified=mode==='value';
+  let n=0,lead=-1,best=-Infinity,priorOnce,maxEq570=0,hasMust570=false;
+  let id,x,y,drift,green,left,leadEq=0,leadMust=false;
   for(let i=0;i<items.length;i++){
     const q=items[i],px=q[0],py=q[1],tag=q[2],z=q[3];
     if(!(px>=0&&px<=272&&py>=0&&py<=254&&z>=0&&z<=3)||typeof tag!=='string'||tag==='it:mega:alakazite')continue;
@@ -271,7 +272,19 @@ function pushAim474(push,previous,remaining=0,limit=0){
     const open=px>=24&&px<104||px>=168&&px<248;
     // Once past the fences there is no useful lateral correction.
     if(py>=204&&!open)continue;
-    const rare=isRare568(tag),value=(rare?95:0)+py*.55+(open?42:0)-Math.abs(px-axis)*.42-z*3;
+    let rare=false,value=0,eq570=0,must570=false;
+    if(unified&&typeof PCP.pushItemEconomy570==='function'){
+      const eco=PCP.pushItemEconomy570(tag);
+      eq570=eco.coinEq;must570=eco.mustKeep;rare=must570||eq570>=15;
+      if(eq570>maxEq570)maxEq570=eq570;
+      if(must570)hasMust570=true;
+      // Unified monetary value: convert sell price to equivalent coins + positional probability.
+      const eqScore=must570?(eq570>=240?240:180):Math.min(180,eq570*2.6);
+      value=eqScore+py*.55+(open?42:0)-Math.abs(px-axis)*.42-z*3;
+    }else{
+      rare=isRare568(tag);
+      value=(rare?95:0)+py*.55+(open?42:0)-Math.abs(px-axis)*.42-z*3;
+    }
     let dx=0;
     if(prior&&prior.id===tag&&Math.abs(px-prior.x)<=40&&Math.abs(py-prior.y)<=55&&
        (priorOnce??=unique497(items,tag)))dx=px-prior.x;
@@ -283,7 +296,7 @@ function pushAim474(push,previous,remaining=0,limit=0){
     // Do not inflate lane pressure. Only the lead prize changes.
     const score=boost?value+boost*((py<151&&(px<87||px>185)?120:0)+(py>=204?-150:rare?120:0)):value;
     if(score>best){
-      lead=n;best=score;id=tag;x=px;y=py;drift=dx;green=open;left=onLeft;
+      lead=n;best=score;id=tag;x=px;y=py;drift=dx;green=open;left=onLeft;leadEq=eq570;leadMust=must570;
     }
     n++;
   }
@@ -292,7 +305,14 @@ function pushAim474(push,previous,remaining=0,limit=0){
   row.weight*=2;
   const {aim,weight}=row;
   const unique=prior?.id===id&&priorOnce!=null?priorOnce:unique497(items,id);
-  const winner={id,x,y,aim,drift,green,left,t:board.t,unique,weight};
+  const winner={id,x,y,aim,drift,green,left,t:board.t,unique,weight,...(unified?{coinEq570:leadEq,mustKeep570:leadMust}:{})};
+  // In unified monetary mode, if only low-value junk (< 3 eq coins) is on the board,
+  // prioritize center coin return instead of chasing sub-3-coin berries.
+  if(unified&&!hasMust570&&maxEq570<3){
+    winner.target=136;
+    winner.unifiedCenter570=true;
+    return winner;
+  }
   // On the upper deck the outside stream reduces losses to the side holes.
   // On the lower deck, steer prizes near the outer red mouths [0,24)/(248,272]
   // through the diagonal bumper funnel (80..90 / 182..192) before y>=204.
@@ -312,9 +332,11 @@ function pushAim474(push,previous,remaining=0,limit=0){
 }
 PCP.pushAim474=pushAim474;
 function aimText475(point){
+  if(point.unifiedCenter570)return '台上仅低价道具 · 中线回币更赚';
   const lane=point.target<104?'左路':point.target>=168?'右路':point.target<136?'中左':point.target>136?'中右':'中线';
-  if((point.target-136)*(point.left?-1:1)<0)return '两侧都有道具 · 合投'+lane;
-  return (point.left?'左':'右')+'侧道具 · 投'+lane+(point.edge491?' · 侧边纠偏':Math.abs(point.drift)>=1?' · 纠偏':'');
+  const valTag=point.mustKeep570?'（刚需高阶宝石）':point.coinEq570>=3?`（≈${point.coinEq570.toFixed(1)}币）`:'';
+  if((point.target-136)*(point.left?-1:1)<0)return '两侧都有道具 · 合投'+lane+valTag;
+  return (point.left?'左':'右')+'侧道具'+valTag+' · 投'+lane+(point.edge491?' · 侧边纠偏':Math.abs(point.drift)>=1?' · 纠偏':'');
 }
 // The snapshot contains prize centres, never the loose coins. The lower
 // dividers end any useful lateral correction, but the item is still on the
@@ -349,7 +371,7 @@ function forecast426(container,memory){
   strategy.dataset.strategy440='';
   strategy.style.cssText='margin:6px 0 4px';
   strategy.hidden=true;
-  strategy.innerHTML='<label style="display:flex;align-items:center;gap:8px;color:#cbdefb">投币策略<select data-aim440 aria-label="投币策略" style="flex:1;min-width:0;min-height:38px;padding:4px 8px;background:#14263e;color:#eafffc;border:1px solid #527896;border-radius:8px;font:600 13px system-ui"><option value="items">道具优先 · 跟随盘面</option><option value="center">回币优先 · 瞄准中线</option><option value="pulse">兼顾道具 · 中间三点</option><option value="direct">快速 · 落下就投</option></select></label><div style="margin-top:5px;font-weight:700;color:#ffdc84">奖励</div>';
+  strategy.innerHTML='<label style="display:flex;align-items:center;gap:8px;color:#cbdefb">投币策略<select data-aim440 aria-label="投币策略" style="flex:1;min-width:0;min-height:38px;padding:4px 8px;background:#14263e;color:#eafffc;border:1px solid #527896;border-radius:8px;font:600 13px system-ui"><option value="value">综合最优 · 回币+道具折钱</option><option value="items">道具优先 · 跟随盘面</option><option value="center">回币优先 · 瞄准中线</option><option value="pulse">兼顾道具 · 中间三点</option><option value="direct">快速 · 落下就投</option></select></label><div style="margin-top:5px;font-weight:700;color:#ffdc84">奖励</div>';
   const aim=strategy.querySelector('select');
   const modeInfo=document.createElement('div');
   modeInfo.style.cssText='color:#b9cee5;line-height:1.45;padding:4px 0';
@@ -390,7 +412,7 @@ function forecast426(container,memory){
     // Only the lead ranking is sensitive to the budget. Re-evaluate it on
     // the existing board without ever refreshing its timestamp or motion.
     if(before!==boost510(left,limit)&&lastBoard&&target){
-      target=pushAim474({board474:lastBoard},prior510,left,limit);
+      target=pushAim474({board474:lastBoard},prior510,left,limit,aim.value);
     }
   }
   function remember475(){
@@ -475,9 +497,10 @@ function forecast426(container,memory){
     set(toggle,open?'收起':'策略');
     if(!open)return;
     const point=fresh552()?target:null;
-    const aimInfo=aim.value==='items'?point?aimText475(point):'暂无可用位置，先投中间三点':
+    const aimInfo=aim.value==='value'?point?aimText475(point):'按卖价折币统一决策（1 币 ≈ 1,082₽），高价道具/橙&超级宝石优先救，低价果子走中线回币':
+      aim.value==='items'?point?aimText475(point):'暂无可用位置，先投中间三点':
       aim.value==='pulse'?'在中间三个位置轮换投币':aim.value==='direct'?'上一枚落下就投，不等待瞄准':'瞄准中线，优先回收代币';
-    set(modeInfo,aim.value==='items'?aimInfo+(limit510>=protectAt510?
+    set(modeInfo,aim.value==='value'?aimInfo+'。橙/超级宝石必留，其余按官方卖价统一折币。':aim.value==='items'?aimInfo+(limit510>=protectAt510?
       left510>64?'。长局优先救偏移和稀有道具，可能多耗币。':'。收尾优先推近处道具。':
       '。道具优先，满 '+protectAt510+' 投加强侧边纠偏，可能多耗币。'):aimInfo);
     // Exact inputs to the read-only item report. Recheck the live counters
@@ -495,9 +518,19 @@ function forecast426(container,memory){
       Number.isSafeInteger(session.won)&&session.won>=0;
     const efficiency=known?' · 回币 '+(100*report.cash/report.paid).toFixed(1)+'%'+
       (session.items?' · 每百投实收 '+(100*price*report.pieces/report.paid).toFixed(1)+' 件':''):'';
+    let itemMoney570=0;
+    if(session?.items&&typeof PCP.pushItemEconomy570==='function'){
+      for(const [ik,cnt] of Object.entries(session.items)){
+        const n=Number.isSafeInteger(cnt)&&cnt>0?cnt:0;
+        if(n)itemMoney570+=PCP.pushItemEconomy570(ik).sellMoney*n;
+      }
+    }
+    const itemEqCoins570=PCP.COIN_MONEY_EV570?itemMoney570/PCP.COIN_MONEY_EV570:0;
+    const unifiedNet570=known?net+itemEqCoins570:0;
+    const ecoLine570=known&&itemMoney570>0?' · 道具折现 +'+itemMoney570.toLocaleString('zh-CN')+'₽（≈+'+itemEqCoins570.toFixed(1)+'币）· 综合'+(unifiedNet570>=0?'净赚 +':'净花 ')+Math.abs(unifiedNet570).toFixed(1)+' 币':'';
     const facts=['台上　'+(report.board||'暂无道具'),
       session?.items?'本场实收 '+report.pieces+' 件　'+(report.received||'暂无道具'):'本场实收待同步',
-      known?'本场　花 '+report.paid+'，收回 '+report.cash+'，'+(net>0?'净赚 '+net:net<0?'净花 '+(-net):'持平')+' 代币'+efficiency:'本场暂无已核对的投币记录',
+      known?'本场　花 '+report.paid+'，收回 '+report.cash+'，'+(net>0?'净赚 '+net:net<0?'净花 '+(-net):'持平')+' 代币'+efficiency+ecoLine570:'本场暂无已核对的投币记录',
       ready?'推入绿色奖槽才能拿到胡地进化石':p.alakaziteDone?'胡地进化石已集齐':
         '胡地进化石　还需 '+remain.toLocaleString('zh-CN')+' 枚（含普通空投）'];
     if(!done)facts[3]+=' · '+progress+'/3300'+(ready?' · 掉失会回台':normal?' · 下一颗异色':shiny?' · 下一颗普通':' · 首颗异色 10%');
@@ -532,6 +565,7 @@ function forecast426(container,memory){
       render();
     },
     target474(){return fresh552()?target:null},
+    reaim570(){if(lastBoard){target=pushAim474({board474:lastBoard},prior510,left510,limit510,aim.value);remember475()}},
     settings(){if(!open)toggle.click()},
     update(s,ledger){
       const owner=JSON.stringify([s?.seed?.id,s?.seed?.since,s?.linkSide]);
@@ -541,7 +575,7 @@ function forecast426(container,memory){
         base=m?.base||null;played=m?.played||0;mega=m?.mega||false;
         lastBoard=m?.lastBoard||null;target=m?.target||null;boardAt=m?.boardAt||0;prior510=m?.prior510||null;
         warning=risk552(lastBoard?.items);
-        if(m?.boosted&&target&&lastBoard)target=pushAim474({board474:lastBoard},prior510);
+        if(m?.boosted&&target&&lastBoard)target=pushAim474({board474:lastBoard},prior510,0,0,aim.value);
         snap=null;
       }
       const p=s?.casino?.push,board=p?.board474;
@@ -560,7 +594,7 @@ function forecast426(container,memory){
         // stationary tick, recompute once without the previous correction.
         if(changed||target?.drift&&board.t>lastBoard.t||!target&&board.t!==lastBoard?.t){
           prior510=target;
-          target=pushAim474(p,prior510,left510,limit510);
+          target=pushAim474(p,prior510,left510,limit510,aim.value);
         }else if(target&&target.t!==board.t){prior510=null;target={...target,t:board.t}}
         if(!lastBoard||board.t>lastBoard.t)boardAt=performance.now();
         lastBoard=board;
@@ -700,7 +734,7 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
   const credit=()=>Math.floor((amount||0)/price);
   if(forecast?.aim){
     if(aimChoice440?.owner!==owner)aimChoice440=null;
-    forecast.aim.value=aimChoice440?.mode||'items';
+    forecast.aim.value=aimChoice440?.mode||'value';
   }
   const native=()=>{
     const button=get('.cs-uauto');
@@ -723,8 +757,9 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
   if(forecast?.aim){
     const mode=document.createElement('div');mode.dataset.line474='';
     const select=forecast.aim,label=select.closest('label');
-    for(const opt of select.options)opt.textContent=opt.textContent.split(' · ')[0];
-    select.options[2].textContent='中间三点';
+    for(const opt of select.options){
+      opt.textContent=opt.value==='pulse'?'中间三点':opt.textContent.split(' · ')[0];
+    }
     note.before(mode);mode.append(select,note);label?.remove();
     if(forecast.toggle)mode.append(forecast.toggle);
     el.dataset.hasLine474='';
@@ -828,6 +863,24 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
       message=line(run,text);
       settled=run.done>0&&!run.wait&&(!run.halt||run.halt==='已停止')&&
         ['投完了','已停止'].includes(text)?{run,text}:null;
+      if(run.done>0&&!quit){
+        const spent=run.done*price,back=run.income||0,net=back-spent;
+        const rate=spent>0?Math.round(back*100/spent):0;
+        let pill=el.querySelector('[data-receipt570]');
+        if(!pill){
+          pill=document.createElement('div');pill.dataset.receipt570='1';
+          pill.style.cssText='grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:4px;padding:4px 8px;border-radius:8px;background:#132a3c;border:1px solid #356785;color:#c9ebff;font:600 12px/1.35 system-ui;font-variant-numeric:tabular-nums';
+          el.append(pill);
+        }
+        const netTxt=net>0?'净赚 +'+net+' 币':net<0?'净花 '+(-net)+' 币':'持平';
+        pill.textContent='';
+        const span=document.createElement('span');
+        span.textContent='🧾 本局小结：投 '+run.done+' 枚 · 扣 '+spent+' · 回 '+back+'（回币率 '+rate+'%）· '+netTxt;
+        const x=document.createElement('button');x.type='button';x.textContent='×';x.setAttribute('aria-label','关闭小结');
+        x.style.cssText='min-width:24px!important;min-height:24px!important;padding:0 6px!important;border-radius:6px;background:transparent;color:#9fc0db;border:1px solid #345670;cursor:pointer';
+        x.onclick=()=>pill.remove();
+        pill.append(span,x);
+      }
     }
     run=null;shownCap=-1;
     if(selected)input.value=String(quota(selected));
@@ -1062,7 +1115,8 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
     const why=reasons();
     if(why&&why!=='同步中'){message=why;view();return}
     message='';settled=null;
-    run={limit,recycle:recMode,keepCoins,startCoins:amount,drainUntil568:0,items:forecast?.aim?.value==='items',direct:forecast?.aim?.value==='direct',pulse:forecast?.aim?.value==='pulse',done:0,income:0,wait:false,phase:'正在核对',base:baseline()};
+    el.querySelector('[data-receipt570]')?.remove();
+    run={limit,recycle:recMode,keepCoins,startCoins:amount,drainUntil568:0,items:forecast?.aim?.value==='items'||forecast?.aim?.value==='value',unified570:forecast?.aim?.value==='value',direct:forecast?.aim?.value==='direct',pulse:forecast?.aim?.value==='pulse',done:0,income:0,wait:false,phase:'正在核对',base:baseline()};
     forecast?.budget510?.(limit);
     // Select one immediately on a guarded start. Keyboard and native
     // controls can fire during the initial wait. This sends no launch.
@@ -1073,7 +1127,9 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
   }
   if(forecast?.aim)forecast.aim.onchange=()=>{
     if(!run){
-      aimChoice440={owner,mode:forecast.aim.value};forecast.render?.();
+      aimChoice440={owner,mode:forecast.aim.value};
+      if(forecast.reaim570)forecast.reaim570();
+      forecast.render?.();
       message='';view();
     }
   };

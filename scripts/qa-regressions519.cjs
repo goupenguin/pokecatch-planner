@@ -150,7 +150,24 @@ const groups=[
     'PASS vx568-ug '
   ]:[
     'PASS vx568-push firefox '
-  ]])
+  ]]),
+  ['vx570-overhaul.test.cjs',[
+    'PASS 1/7 ',
+    'PASS 2/7 ',
+    'PASS 3/7 ',
+    'PASS 4/7 ',
+    'PASS 5/7 ',
+    'PASS 6/7 ',
+    'PASS 7/7 '
+  ]],
+  ['vx570-overhaul.ui.cjs',[
+    'PASS vx570-ui planner chromium 390px',
+    'PASS vx570-ui planner chromium 1280px',
+    'PASS vx570-ui push425 unified economy chromium 320px',
+    'PASS vx570-ui planner firefox 390px',
+    'PASS vx570-ui planner firefox 1280px',
+    'PASS vx570-ui push425 unified economy firefox 320px'
+  ]]
 ];
 const tasks=groups.map(([name])=>'tests/'+name);
 function check(log){
