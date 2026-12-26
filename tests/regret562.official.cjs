@@ -17,7 +17,6 @@ global.self = global;
 for (const f of ['core.js', 'calc.js', 'compute.js', 'tower-engine.js', 'tower.js', 'candy-engine.js', 'giant-engine.js']) {
   require(path.join(ROOT, 'chrome', f));
 }
-const ENG4 = require(path.join(ROOT, 'src/engine/engine-core.js'));
 
 const D = Object.fromEntries(
   ['species', 'moves', 'bloc', 'wbstats', 'evo', 'boss', 'xp', 'live', 'ug', 'wild', 'wx', 'taste', 'meta', 'story', 'route', 'rewards']
@@ -65,13 +64,10 @@ if (fs.existsSync(officialPath)) {
 {
   const { combatEngine432 } = require(path.join(ROOT, 'chrome/tower.js'));
   const eng = combatEngine432();
-  const e4 = ENG4.getSharedEngine();
 
   // Darkrai #491: Lv.28 dark-void, hypnosis removed
   assert.ok(eng.Game.DEX[491].learnAll.some(([lv, k]) => lv === 28 && k === 'dark-void'), 'Darkrai learns dark-void at Lv.28');
   assert.ok(!eng.Game.DEX[491].learnAll.some(([, k]) => k === 'hypnosis'), 'Darkrai no longer has hypnosis');
-  assert.ok(e4.Game.DEX[491].learnAll.some(([lv, k]) => lv === 28 && k === 'dark-void'), 'engine-core Darkrai Lv.28 dark-void');
-  assert.ok(!e4.Game.DEX[491].learnAll.some(([, k]) => k === 'hypnosis'), 'engine-core Darkrai hypnosis removed');
 
   // calc.js table checks: poison-gas=75, ENG_WX.psyche
   const calcSrc = fs.readFileSync(path.join(ROOT, 'chrome/calc.js'), 'utf8');

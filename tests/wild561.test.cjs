@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const CHROME=path.resolve(__dirname,'..','chrome');
-const ENGINE=path.resolve(__dirname,'..','src','engine','engine-core.js');
+const ENGINE=path.resolve(__dirname,'..','chrome','candy-engine.js');
 
 const env={console,Math,JSON,Array,Object,Number,String,Map,Set,Date,Promise,WeakMap,WeakSet,
   BigInt,Uint32Array,Int32Array,Float64Array,RegExp,Error,TypeError,Infinity,NaN,isFinite,isNaN,
