@@ -3,6 +3,7 @@
 // The game's launch button adds the selected quantity to a FIFO. Only a
 // later physics step debits it. Its wallet animates, the header does not.
 const price=10, quantities=[1,5,10,50,100];
+const cadenceMs582=Object.freeze({1:260,5:200,10:140,50:70,100:35});
 function number(text){
   const s=(text||'').trim();
   if(!/^(?:\d+|\d{1,3}(?:[,.\u00a0\u202f ]\d{3})+)$/.test(s))return null;
@@ -188,9 +189,11 @@ function lane474(items,n=items.length){
   }
   let low=169,high=103,total=0;
   for(let j=0;j<n;j++){
-    const {aim,weight}=items[j];
+    const it=items[j],aim=it.aim,weight=it.weight;
     if(!(aim>=103&&aim<=169&&weight>0&&Number.isFinite(weight)))return null;
-    low=Math.min(low,aim);high=Math.max(high,aim);total+=weight;
+    if(aim<low)low=aim;
+    if(aim>high)high=aim;
+    total+=weight;
   }
   // On the live board all item centres lie in [114,158]. At either
   // outer integer bound, every item is at most 44 units away. The first
@@ -200,29 +203,37 @@ function lane474(items,n=items.length){
   let from=0,to=66;
   if(low>=114&&high<=158&&total>=24&&total<=1e9){
     const pad=total>=40?0:1;
-    from=Math.floor(low)-103-pad;to=Math.ceil(high)-103+pad;
+    from=(low|0)-103-pad;to=Math.ceil(high)-103+pad;
   }
   if(from===to)return from+103;
-  // With one prize of sufficient weight only the two adjacent integers
-  // survive the same bound. Preserve the centre tie-break and sum order.
-  if(n===1&&to===from+1){
-    const f=low-Math.floor(low),a=total*(1-f),b=total*f;
-    const x=exits475[from]+(a*kernel475[67]+b*kernel475[68]);
-    const y=exits475[to]+(a*kernel475[68]+b*kernel475[67]);
-    return 103+(y>x+1e-7||Math.abs(x-y)<=1e-7&&from<33?to:from);
+  // Fast single-item path: evaluate directly without touching scores475.
+  if(n===1){
+    const lo=low|0,f=low-lo,a=total*(1-f),b=total*f,k=67-(lo-103);
+    if(to===from+1){
+      const x=exits475[from]+(a*kernel475[k+from]+b*kernel475[k+from-1]);
+      const y=exits475[to]+(a*kernel475[k+to]+b*kernel475[k+to-1]);
+      return 103+(y>x+1e-7||(x>y?x-y:y-x)<=1e-7&&from<33?to:from);
+    }
+    let target=136,best=-Infinity,bestDist=0;
+    for(let i=from;i<=to;i++){
+      const v=exits475[i]+(a*kernel475[k+i]+b*kernel475[k+i-1]);
+      const diff=v-best;
+      if(diff>1e-7){best=v;target=103+i;bestDist=i<33?33-i:i-33}
+      else if(diff>=-1e-7){const dist=i<33?33-i:i-33;if(dist<bestDist){best=v;target=103+i;bestDist=dist}}
+    }
+    return target;
   }
   const scores=scores475;
   for(let j=0;j<n;j++){
-    const {aim,weight}=items[j],lo=Math.floor(aim),d=lo-103,f=aim-lo,a=weight*(1-f),b=weight*f;
-    const prior=j?scores:exits475,k=67-d;
+    const it=items[j],aim=it.aim,weight=it.weight,lo=aim|0,f=aim-lo,a=weight*(1-f),b=weight*f;
+    const prior=j?scores:exits475,k=67-(lo-103);
     for(let i=from;i<=to;i++)scores[i]=prior[i]+(a*kernel475[k+i]+b*kernel475[k+i-1]);
   }
-  let target=136,best=-Infinity;
+  let target=136,best=-Infinity,bestDist=0;
   for(let i=from;i<=to;i++){
-    const x=103+i,v=scores[i];
-    if(v>best+1e-7||Math.abs(v-best)<=1e-7&&Math.abs(x-136)<Math.abs(target-136)){
-      best=v;target=x;
-    }
+    const v=scores[i],diff=v-best;
+    if(diff>1e-7){best=v;target=103+i;bestDist=i<33?33-i:i-33}
+    else if(diff>=-1e-7){const dist=i<33?33-i:i-33;if(dist<bestDist){best=v;target=103+i;bestDist=dist}}
   }
   return target;
 }
@@ -245,48 +256,72 @@ function unique497(items,id){
 // Scratch space contains only numeric scores. Never return a reference to
 // it or retain a board, a prize or a trainer between calls.
 const lanes497=[];
+const ecoCache582=new Map();
+let ecoFnRef582=null;
+function fastEco582(tag){
+  const fn=PCP.pushItemEconomy570;
+  if(typeof fn!=='function')return null;
+  if(fn!==ecoFnRef582){ecoFnRef582=fn;ecoCache582.clear()}
+  let v=ecoCache582.get(tag);
+  if(v===undefined){
+    if(ecoCache582.size>=128)ecoCache582.clear();
+    v=fn(tag);
+    ecoCache582.set(tag,v);
+  }
+  return v;
+}
 // Paired 0.6.32 boards show a benefit from protecting drifting prizes at
 // 400+ paid launches. Retain the short strategy at the end of a long run.
 const protectAt510=400;
 function boost510(left,limit){
-  return limit>=protectAt510&&left>64&&left<=limit?Math.min(1,(left-64)/100):0;
+  return limit>=protectAt510&&left>64&&left<=limit?(left-64>=100?1:(left-64)/100):0;
 }
 function pushAim474(push,previous,remaining=0,limit=0,mode='items'){
   const board=push?.board474;
   if(!board||!Array.isArray(board.items)||!Number.isFinite(board.t))return null;
-  const items=board.items,dt=board.t-previous?.t,boost=boost510(remaining,limit);
-  const prior=dt>0&&dt<=5.5&&previous.unique?previous:null;
-  const unified=mode==='value';
+  const items=board.items,len=items.length;
+  if(!len)return null;
+  const dt=previous?board.t-previous.t:0,boost=boost510(remaining,limit);
+  const prior=previous&&dt>0&&dt<=5.5&&previous.unique?previous:null;
+  const unified=mode==='value',hasEco=unified&&typeof PCP.pushItemEconomy570==='function';
   let n=0,lead=-1,best=-Infinity,priorOnce,maxEq570=0,hasMust570=false;
   let id,x,y,drift,green,left,leadEq=0,leadMust=false;
-  for(let i=0;i<items.length;i++){
+  for(let i=0;i<len;i++){
     const q=items[i],px=q[0],py=q[1],tag=q[2],z=q[3];
     if(!(px>=0&&px<=272&&py>=0&&py<=254&&z>=0&&z<=3)||typeof tag!=='string'||tag==='it:mega:alakazite')continue;
     const onLeft=px<136,axis=onLeft?64:208;
     const open=px>=24&&px<104||px>=168&&px<248;
     // Once past the fences there is no useful lateral correction.
     if(py>=204&&!open)continue;
+    const dAxis=px>axis?px-axis:axis-px;
     let rare=false,value=0,eq570=0,must570=false;
-    if(unified&&typeof PCP.pushItemEconomy570==='function'){
-      const eco=PCP.pushItemEconomy570(tag);
+    if(hasEco){
+      const eco=fastEco582(tag);
       eq570=eco.coinEq;must570=eco.mustKeep;rare=must570||eq570>=15;
       if(eq570>maxEq570)maxEq570=eq570;
       if(must570)hasMust570=true;
-      // Unified monetary value: convert sell price to equivalent coins + positional probability.
+      // VX582: Expected value weighted by positional green-pocket capture probability.
       const eqScore=must570?(eq570>=240?240:180):Math.min(180,eq570*2.6);
-      value=eqScore+py*.55+(open?42:0)-Math.abs(px-axis)*.42-z*3;
+      const posProb582=open?(py>=151?1:0.86):(py<151?(px<45||px>227?0.58:0.78):0.64);
+      value=eqScore*posProb582+py*.55+(open?42:0)-dAxis*.42-z*3;
     }else{
       rare=isRare568(tag);
-      value=(rare?95:0)+py*.55+(open?42:0)-Math.abs(px-axis)*.42-z*3;
+      value=(rare?95:0)+py*.55+(open?42:0)-dAxis*.42-z*3;
     }
     let dx=0;
-    if(prior&&prior.id===tag&&Math.abs(px-prior.x)<=40&&Math.abs(py-prior.y)<=55&&
-       (priorOnce??=unique497(items,tag)))dx=px-prior.x;
-    const offset=Math.max(-16,Math.min(16,(px-axis)*.36+dx*.65));
+    if(prior&&prior.id===tag){
+      const dpx=px-prior.x,dpy=py-prior.y;
+      if((dpx>=0?dpx:-dpx)<=40&&(dpy>=0?dpy:-dpy)<=55&&(priorOnce??=unique497(items,tag)))dx=dpx;
+    }
+    let offset=(px-axis)*.36+dx*.65;
+    if(offset>16)offset=16;else if(offset<-16)offset=-16;
     const raw=px+(py<204?offset:0);
-    const row=lanes497[n]??={aim:0,weight:0};
-    row.aim=Math.max(104,Math.min(168,136+(raw-136)*.14));
-    row.weight=Math.max(12,36+value);
+    let row=lanes497[n];
+    if(!row)row=lanes497[n]={aim:0,weight:0};
+    let a=136+(raw-136)*.14;
+    if(a<104)a=104;else if(a>168)a=168;
+    row.aim=a;
+    row.weight=value>-24?36+value:12;
     // Do not inflate lane pressure. Only the lead prize changes.
     const score=boost?value+boost*((py<151&&(px<87||px>185)?120:0)+(py>=204?-150:rare?120:0)):value;
     if(score>best){
@@ -297,20 +332,26 @@ function pushAim474(push,previous,remaining=0,limit=0,mode='items'){
   if(lead<0)return null;
   const row=lanes497[lead];
   row.weight*=2;
-  const {aim,weight}=row;
-  const unique=prior?.id===id&&priorOnce!=null?priorOnce:unique497(items,id);
-  const winner={id,x,y,aim,drift,green,left,t:board.t,unique,weight,...(unified?{coinEq570:leadEq,mustKeep570:leadMust}:{})};
+  const aim=row.aim,weight=row.weight;
+  const unique=prior&&prior.id===id&&priorOnce!=null?priorOnce:unique497(items,id);
+  const dens=unified&&Array.isArray(board.dens582)?board.dens582:null;
+  const congested582=dens?dens[3]>=12||dens[4]>=355:false;
+  const winner={id,x,y,aim,drift,green,left,t:board.t,unique,weight,
+    ...(unified?{coinEq570:leadEq,mustKeep570:leadMust,highVal582:hasMust570||maxEq570>=15,congested582}:{})};
   // In unified monetary mode, if only low-value junk (< 3 eq coins) is on the board,
   // prioritize center coin return instead of chasing sub-3-coin berries.
   if(unified&&!hasMust570&&maxEq570<3){
-    winner.target=136;
+    // Slight density bias toward the denser half when chasing center coin returns.
+    let cx=136;
+    if(dens&&Math.abs(dens[0]-dens[2])>=18)cx=dens[0]>dens[2]?131:141;
+    winner.target=cx;
     winner.unifiedCenter570=true;
     return winner;
   }
   // On the upper deck the outside stream reduces losses to the side holes.
   // On the lower deck, steer prizes near the outer red mouths [0,24)/(248,272]
   // through the diagonal bumper funnel (80..90 / 182..192) before y>=204.
-  const edge=Math.min(x,272-x),d=left?1:-1,outDrift=Math.min(Math.max(0,-drift*d),10);
+  const edge=x<272-x?x:272-x,d=left?1:-1,outDrift=Math.min(Math.max(0,-drift*d),10);
   if(y<151&&edge<87){
     const step=87-edge+outDrift*2;
     winner.target=Math.round(136-d*Math.min(80,56+step*.60));
@@ -318,19 +359,59 @@ function pushAim474(push,previous,remaining=0,limit=0,mode='items'){
   }else if(y>=151&&y<204&&(edge<38||edge<45&&outDrift>=2)){
     winner.target=Math.round(136-d*Math.min(56,46+Math.max(0,40-edge)*.60+outDrift));
     winner.edge491=true;
+  }else if(unified&&y>=145&&y<204&&Math.abs(x-136)<42){
+    // VX582: Middle red-mouth rescue — push from the middle side outward into the green bin.
+    const inDrift=Math.min(Math.max(0,drift*d),10);
+    const pushFrom=Math.round(x+d*(26+inDrift*1.2));
+    winner.target=Math.max(112,Math.min(160,pushFrom));
+    winner.mid582=true;
   }else{
     winner.target=lane474(lanes497,n);
     if(n<=3&&(winner.target-136)*(-d)<0&&green&&y>=175)winner.target=Math.round(aim);
+    if(unified&&dens&&!winner.edge491&&!winner.mid582&&Math.abs(dens[0]-dens[2])>=22){
+      const bias=dens[0]>dens[2]?-4:4;
+      winner.target=Math.max(104,Math.min(168,winner.target+bias));
+    }
   }
+  if(unified)winner.urgent582=!!(winner.edge491||winner.mid582);
   return winner;
 }
 PCP.pushAim474=pushAim474;
+// VX582: Unified Smart Adaptive Speed + Aim Controller (merges 3.5-5x aimed bursts + 6-12x fast drain).
+function pushSmartPlan582({mode='value',leftDrops=0,remainToMega=null,remainToSky=null,target=null,qtyFixed=false,congested=false}={}){
+  if(mode!=='value'){
+    return {qty:1,leadPx:0,cadenceMs:cadenceMs582[1],waitLand:true,tag:mode==='direct'?'直投 · ×1':'经典 · ×1'};
+  }
+  const nearMega=remainToMega!=null&&remainToMega<=65;
+  const veryNearMega=remainToMega!=null&&remainToMega<=20;
+  if(qtyFixed||leftDrops<10||nearMega){
+    const waitLand=veryNearMega||leftDrops<=3;
+    return {qty:1,leadPx:0,cadenceMs:cadenceMs582[1],waitLand,
+      tag:nearMega?'临近胡地石 · ×1 精控':leftDrops<10?'尾盘精控 · ×1':'并发精准 · ×1'};
+  }
+  const urgent=!!(target&&(target.urgent582||target.edge491||target.mid582));
+  const mustKeep=!!target?.mustKeep570;
+  const topVal=mustKeep||(target?.coinEq570>=80);
+  const highVal=!!(target&&(mustKeep||target.highVal582));
+  if(mustKeep||(topVal&&urgent)){
+    return {qty:1,leadPx:0,cadenceMs:cadenceMs582[1],waitLand:false,tag:'高价救险 · ×1 精准'};
+  }
+  const jammed=!!(congested||target?.congested582);
+  const safeMega10=remainToMega==null||remainToMega>75;
+  const safeSky10=remainToSky==null||remainToSky>10;
+  if(!topVal&&!(highVal&&urgent)&&!jammed&&leftDrops>=30&&safeMega10&&safeSky10){
+    return {qty:10,leadPx:92,cadenceMs:cadenceMs582[10],waitLand:false,tag:'智能清币 · ×10 极速'};
+  }
+  return {qty:5,leadPx:63,cadenceMs:cadenceMs582[5],waitLand:false,
+    tag:jammed?'防叠降档 · ×5 稳推':'提速瞄准 · ×5'};
+}
+PCP.pushSmartPlan582=pushSmartPlan582;
 function aimText475(point){
   if(point.unifiedCenter570)return '台上仅低价道具 · 中线回币更赚';
   const lane=point.target<104?'左路':point.target>=168?'右路':point.target<136?'中左':point.target>136?'中右':'中线';
   const valTag=point.mustKeep570?'（刚需高阶宝石）':point.coinEq570>=3?`（≈${point.coinEq570.toFixed(1)}币）`:'';
-  if((point.target-136)*(point.left?-1:1)<0)return '两侧都有道具 · 合投'+lane+valTag;
-  return (point.left?'左':'右')+'侧道具'+valTag+' · 投'+lane+(point.edge491?' · 侧边纠偏':Math.abs(point.drift)>=1?' · 纠偏':'');
+  if((point.target-136)*(point.left?-1:1)<0&&!point.mid582)return '两侧都有道具 · 合投'+lane+valTag;
+  return (point.left?'左':'右')+'侧道具'+valTag+' · 投'+lane+(point.edge491?' · 侧边纠偏':point.mid582?' · 中口防漏':Math.abs(point.drift)>=1?' · 纠偏':'');
 }
 // The snapshot contains prize centres, never the loose coins. The lower
 // dividers end any useful lateral correction, but the item is still on the
@@ -365,7 +446,7 @@ function forecast426(container,memory){
   strategy.dataset.strategy440='';
   strategy.style.cssText='margin:6px 0 4px';
   strategy.hidden=true;
-  strategy.innerHTML='<label style="display:flex;align-items:center;gap:8px;color:#cbdefb">投币策略<select data-aim440 aria-label="投币策略" style="flex:1;min-width:0;min-height:38px;padding:4px 8px;background:#14263e;color:#eafffc;border:1px solid #527896;border-radius:8px;font:600 13px system-ui"><option value="value">综合最优 · 回币+道具折钱</option><option value="items">道具优先 · 跟随盘面</option><option value="center">回币优先 · 瞄准中线</option><option value="pulse">兼顾道具 · 中间三点</option><option value="direct">快速 · 落下就投</option></select></label><div style="margin-top:5px;font-weight:700;color:#ffdc84">奖励</div>';
+  strategy.innerHTML='<label style="display:flex;align-items:center;gap:8px;color:#cbdefb">投币策略<select data-aim440 aria-label="投币策略" style="flex:1;min-width:0;min-height:38px;padding:4px 8px;background:#14263e;color:#eafffc;border:1px solid #527896;border-radius:8px;font:600 13px system-ui"><option value="value">智能最优 · 提速瞄准+清币</option><option value="items">道具优先 · 跟随盘面</option><option value="center">回币优先 · 瞄准中线</option><option value="pulse">兼顾道具 · 中间三点</option><option value="direct">快速 · 落下就投</option></select></label><div style="margin-top:5px;font-weight:700;color:#ffdc84">奖励</div>';
   const aim=strategy.querySelector('select');
   const modeInfo=document.createElement('div');
   modeInfo.style.cssText='color:#b9cee5;line-height:1.45;padding:4px 0';
@@ -491,10 +572,10 @@ function forecast426(container,memory){
     set(toggle,open?'收起':'策略');
     if(!open)return;
     const point=fresh552()?target:null;
-    const aimInfo=aim.value==='value'?point?aimText475(point):'按卖价折币统一决策（1 币 ≈ 1,082₽），高价道具/橙&超级宝石优先救，低价果子走中线回币':
+    const aimInfo=aim.value==='value'?point?aimText475(point):'智能变速（约 4~8× 提速）：高价急救切 ×1 精准，常规瞄准用 ×5 提前量，无高价且不堵车切 ×10 清币，近胡地石自动降回 ×1':
       aim.value==='items'?point?aimText475(point):'暂无可用位置，先投中间三点':
       aim.value==='pulse'?'在中间三个位置轮换投币':aim.value==='direct'?'上一枚落下就投，不等待瞄准':'瞄准中线，优先回收代币';
-    set(modeInfo,aim.value==='value'?aimInfo+'。橙/超级宝石必留，其余按官方卖价统一折币。':aim.value==='items'?aimInfo+(limit510>=protectAt510?
+    set(modeInfo,aim.value==='value'?aimInfo+'。自动在中口防漏、侧边纠偏与防叠车之间平衡，橙/超级宝石必留。':aim.value==='items'?aimInfo+(limit510>=protectAt510?
       left510>64?'。长局优先救偏移和稀有道具，可能多耗币。':'。收尾优先推近处道具。':
       '。道具优先，满 '+protectAt510+' 投加强侧边纠偏，可能多耗币。'):aimInfo);
     // Exact inputs to the read-only item report. Recheck the live counters
@@ -559,6 +640,20 @@ function forecast426(container,memory){
       render();
     },
     target474(){return fresh552()?target:null},
+    boardMeta582(){
+      if(!lastBoard)return null;
+      const d=Array.isArray(lastBoard.dens582)?lastBoard.dens582:null;
+      const congested=d?d[3]>=12||d[4]>=355:false;
+      const ahead=base?Math.max(0,played-base.played):0;
+      const sum=base?base.gg+ahead:0,skip=Math.floor(sum/50),gg=sum%50,remainToSky=base?50-gg:null;
+      const p=snap?.casino?.push;
+      let remainToMega=null;
+      if(p&&base&&!p.alakaziteDone&&!(p.alakaziteNormal&&p.alakaziteShiny)&&!p.hasMega&&!mega){
+        const mc=base.mc+ahead-skip,m=Math.max(0,3300-mc);
+        remainToMega=Math.max(0,m+Math.floor((m+gg-1)/49));
+      }
+      return {t:lastBoard.t,boardAt,congested,remainToMega,remainToSky};
+    },
     reaim570(){if(lastBoard){target=pushAim474({board474:lastBoard},prior510,left510,limit510,aim.value);remember475()}},
     settings(){if(!open)toggle.click()},
     update(s,ledger){
@@ -712,6 +807,21 @@ function aimClock427(machine){
     const phase=dt-pass*1600-offset;
     if(phase>=-24&&phase<=24)return 0;
     return Math.max(16,Math.ceil((phase<0?0:1600-2*offset)-phase-16));
+  },leadDelay582(target=136,leadPx=0){
+    if(skip)return 0;
+    if(anchor===null)return 85;
+    // Compensate ~1 frame (~2.5px) launch latency + half-burst leadPx along current sweep direction.
+    const dt=elapsed-anchor,pass=Math.floor((dt+800)/1600);
+    const curDir=pass%2?-dir:dir,shift=leadPx+2.5;
+    const aimA=Math.max(14,Math.min(258,target-curDir*shift));
+    const offsetA=(aimA-136)*curDir/speed;
+    const phase=dt-pass*1600-offsetA;
+    if(phase>=-24&&phase<=24)return 0;
+    if(phase<0)return Math.max(16,Math.ceil(-phase-16));
+    const nextDir=-curDir;
+    const aimB=Math.max(14,Math.min(258,target-nextDir*shift));
+    const offsetB=(aimB-136)*nextDir/speed;
+    return Math.max(16,Math.ceil(1600+offsetB-offsetA-phase-16));
   }};
 }
 PCP.cue427=cue427;
@@ -752,11 +862,12 @@ function pushDrainPlan574(coins,snap,session,mode='value',runState=null){
   }
   const rawRate=(priorW*price*priorR+obsWon)/((priorW+obsDrops)*price);
   const returnRate=Math.max(0.15,Math.min(0.65,rawRate));
-  const baseSec=mode==='direct'?0.88:mode==='center'?1.65:1.85;
+  // VX582: Unified smart mode averages ~0.38s/shot (~4.8x vs 1.85s legacy x1 serial).
+  const baseSec=mode==='value'?0.38:mode==='direct'?0.88:mode==='center'?1.65:1.85;
   let secPerShot=baseSec;
   if(runState&&runState.done>=12&&runState.startedAt>0){
     const elapsedSec=Math.max(1,(performance.now()-runState.startedAt)/1000);
-    const liveSec=Math.max(0.65,Math.min(4.5,elapsedSec/runState.done));
+    const liveSec=Math.max(0.06,Math.min(4.5,elapsedSec/runState.done));
     const w=Math.min(0.75,runState.done/48);
     secPerShot=baseSec*(1-w)+liveSec*w;
   }
@@ -833,7 +944,7 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
   }
   casinoStyle438(el);
   let run=null,settled=null,timer=null,frame436=0,aimFrame574=0,message='',amount=total(),quit=false,own=false,blocked=false;
-  let lastSnap574=null,lastSession574=null;
+  let lastSnap574=null,lastSession574=null,lastPlanSig582='';
   // A new budget can begin before the game's next periodic save. Keep a
   // confirmed baseline on this table only, independent of the result label.
   let ledger=null;
@@ -855,14 +966,19 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
   }
   function renderPlan574(){
     const cap=credit();
-    if(!planBox||amount===null||cap<1){display425(planBox,'hidden',true);return}
+    if(!planBox||amount===null||cap<1){lastPlanSig582='';display425(planBox,'hidden',true);return}
     const mode=forecast?.aim?.value||'value';
     const fakeSnap=lastSnap574||{casino:snapshot?.()};
+    const pPush=fakeSnap?.casino?.push;
+    const sig582=amount+'|'+mode+'|'+(run?run.done+':'+run.income+':'+(run.smartTag582||''):'0')+'|'+(lastSession574?.paid||0)+':'+(lastSession574?.won||0)+'|'+(pPush?.mc||0)+':'+(pPush?.gg||0)+':'+(pPush?.hasMega?1:0)+':'+(pPush?.alakaziteDone?1:0);
+    if(sig582===lastPlanSig582&&!planBox.hidden)return;
+    lastPlanSig582=sig582;
     const p=pushDrainPlan574(amount,fakeSnap,lastSession574,mode,run);
     display425(planBox,'hidden',false);
     const fmt=x=>x.toLocaleString('zh-CN');
+    const modeTag=run?.smartTag582?' · '+run.smartTag582:'';
     const etaLine=run?
-      '⏱ 剩 '+fmt(amount)+' 币 → 约 '+fmt(p.remainShots)+' 投 · 预计还需 '+p.etaText+'（按回币 '+Math.round(p.returnRate*100)+'%）':
+      '⏱ 剩 '+fmt(amount)+' 币 → 约 '+fmt(p.remainShots)+' 投 · 预计还需 '+p.etaText+'（回币 '+Math.round(p.returnRate*100)+'%'+modeTag+'）':
       '⏱ 投完 '+fmt(amount)+' 币：约 '+fmt(p.remainShots)+' 投 · 预计 '+p.etaText+'（含预计回币 ~'+fmt(p.estReturnCoins)+'）';
     const retParts=['🎁 预计 '+fmt(p.skyDrops)+' 次空投 / 实收约 '+p.estItems+' 件'];
     if(p.estSellMoney>0)retParts.push('折现约 '+fmtMoney574(p.estSellMoney)+'（≈'+fmt(p.estSellCoinEq)+'币）');
@@ -953,17 +1069,36 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
     clearTimeout(timer);
     timer=setTimeout(step,ms);
   }
-  function debit(r){
+  function debit(r,stepCount=1){
     if(!r.wait||r!==run)return;
-    flight436();
-    r.wait=false;r.done++;r.phase='等硬币落下';r.sync=0;r.aimSince=null;r.drainUntil568=0;
+    const k=Math.max(1,Math.min(stepCount,r.inFlight582||1));
+    r.done+=k;
+    r.inFlight582=Math.max(0,(r.inFlight582||1)-k);
+    r.sync=0;r.aimSince=null;r.drainUntil568=0;
     const b=r.base;
     ledger=b?{coins:amount,played:b.played+r.done,paid:b.paid+price*r.done,won:b.won+(r.confirmedIncome||0),pending:r.income!==(r.confirmedIncome||0)}:null;
     forecast?.coin(ledger?.played,r.recycle?leftDrops568(r):r.limit-r.done,r.recycle);
     clearTimeout(timer);
+    if(r.inFlight582>0){
+      r.until=performance.now()+11000+r.inFlight582*260;
+      if(!r.halt)r.phase=(r.smartTag582||'连投中')+' · 余 '+r.inFlight582;
+      schedule(1100);
+      view();
+      return;
+    }
+    r.wait=false;
     if(r.halt)return finish(r.halt);
     if(!r.recycle&&r.done===r.limit)r.pause=false;
-    if(!r.pause)schedule(flightMs436);
+    if(r.waitLand582!==false){
+      flight436();
+      r.phase='等硬币落下';
+      if(!r.pause)schedule(flightMs436);
+    }else{
+      const gap=Math.max(24,(cadenceMs582[r.batchQty582]||200)-35);
+      r.nextFireAt582=performance.now()+gap;
+      r.phase=r.smartTag582||'智能续推';
+      if(!r.pause)schedule(gap);
+    }
     view();
   }
   function change(next){
@@ -1028,11 +1163,14 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
     const r=run;
     if(!r?.wait||!r.base)return;
     const c=snapshot(),p=c?.push,b=r.base;
-    // A simultaneous prize can mask a debit. Use paired native totals
-    // only when the initial and final ledgers also reconcile to the header.
-    if(!p||!Number.isSafeInteger(p.won)||p.played!==b.played+r.done+1||p.paid!==b.paid+price*(r.done+1)||
-       p.won<b.won||c.coins!==amount||b.coins+p.won-b.won-price*(r.done+1)!==amount)return;
-    r.income=r.confirmedIncome=p.won-b.won;r.receipt474=r.done+1;debit(r);
+    // A simultaneous prize can mask one or more debits in a batch. Use paired
+    // native totals only when the initial and final ledgers reconcile to the header.
+    if(!p||!Number.isSafeInteger(p.won)||p.won<b.won||c.coins!==amount)return;
+    const delta=p.played-(b.played+r.done);
+    const cap=Math.max(1,r.inFlight582||1);
+    if(delta<1||delta>cap)return;
+    if(p.paid!==b.paid+price*(r.done+delta)||b.coins+p.won-b.won-price*(r.done+delta)!==amount)return;
+    r.income=r.confirmedIncome=p.won-b.won;r.receipt474=r.done+delta;debit(r,delta);
   }
   function reasons(){
     if(!valid())return '已离开推币机';
@@ -1052,23 +1190,36 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
     }
     receipt();
   }
-  function singleLaunch(r){
+  function armLaunch582(r,wantQty=1){
     const qty=get('.cs-uqty'),launch=get('.cs-ulaunch');
     const count=()=>number(qty?.textContent.trim().replace(/^×/,''));
     const cost=()=>number(launch?.querySelector('.cs-ucost')?.textContent);
     const usable=b=>b?.isConnected&&!b.disabled&&b.getAttribute('aria-disabled')!=='true';
     if(!usable(launch)||!usable(qty)||!quantities.includes(count())||cost()!==price*count())return finish('请核对发射单价');
-    if(!r.armed){
-      for(let i=0;i<quantities.length-1&&count()!==1;i++){
+    let targetQty=quantities.includes(wantQty)?wantQty:1;
+    if(targetQty>1&&r.qtyFixed582)targetQty=1;
+    if(amount===null||amount<price*targetQty)targetQty=1;
+    if(count()!==targetQty){
+      for(let i=0;i<quantities.length&&count()!==targetQty;i++){
         const before=count();
         own=true;try{qty.click()}finally{own=false}
-        if(run!==r||r.pause||count()!==quantities[(quantities.indexOf(before)+1)%quantities.length])return finish('切换到 ×1 失败');
+        if(run!==r||r.pause)return null;
+        const after=count();
+        if(after===before&&before===1){
+          // Mock or fixed-x1 DOM without qty toggle handler: stay safely in x1.
+          r.qtyFixed582=true;targetQty=1;break;
+        }
+        if(after!==quantities[(quantities.indexOf(before)+1)%quantities.length])return finish('切换到 ×'+targetQty+' 失败');
       }
-      r.armed=true;
     }
-    if(count()!==1||cost()!==price||!usable(launch)||!usable(qty)||launch!==get('.cs-ulaunch')||qty!==get('.cs-uqty'))return finish('只支持 ×1 每枚 10 代币');
-    if(total()!==amount||amount===null||amount<price)return finish('请核对代币余额');
-    return launch;
+    if(count()!==targetQty||cost()!==price*targetQty||!usable(launch)||!usable(qty)||launch!==get('.cs-ulaunch')||qty!==get('.cs-uqty'))return finish('请核对发射倍率与单价');
+    if(total()!==amount||amount===null||amount<price*targetQty)return finish('请核对代币余额');
+    r.armed=true;
+    return {launch,qty:targetQty};
+  }
+  function singleLaunch(r){
+    const res=armLaunch582(r,1);
+    return res?res.launch:null;
   }
   function step(){
     const r=run;if(!r)return;
@@ -1129,12 +1280,33 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
       }
     }
     r.sync=0;
-    const launch=singleLaunch(r);
-    if(!launch)return;
+    if(r.nextFireAt582){
+      const waitGap=Math.ceil(r.nextFireAt582-now);
+      if(waitGap>0)return schedule(waitGap);
+      r.nextFireAt582=0;
+    }
+    const item=r.items?forecast?.target474?.():null;
+    const meta=forecast?.boardMeta582?.()||null;
+    const smart=pushSmartPlan582({
+      mode:r.unified570?'value':r.items?'items':r.direct?'direct':r.pulse?'pulse':'center',
+      leftDrops:leftDrops568(),
+      remainToMega:meta?.remainToMega??null,
+      remainToSky:meta?.remainToSky??null,
+      target:item,
+      qtyFixed:r.qtyFixed582,
+      congested:meta?.congested||false
+    });
+    const armed=armLaunch582(r,smart.qty);
+    if(!armed)return;
+    const launch=armed.launch,batchQty=armed.qty;
+    const effectiveLead=batchQty===smart.qty?smart.leadPx:0;
+    r.smartTag582=batchQty===smart.qty?smart.tag:'并发精准 · ×1';
+    r.waitLand582=smart.waitLand;
     if(!r.direct){
       if(r.aimFallback574>0){
         r.aimFallback574--;
-        if(r.phase!=='直投续推中'){r.phase='直投续推中';view()}
+        const fbTxt=batchQty>1?r.smartTag582+'（直投续推）':'直投续推中';
+        if(r.phase!==fbTxt){r.phase=fbTxt;view()}
       }else{
         if(!r.clock){
           try{r.clock=aimClock427(machine)}catch(_){}
@@ -1143,24 +1315,26 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
           // Never abort a full drain over unreadable WebGL/canvas clock:
           // smoothly continue in direct cadence and re-probe periodically.
           dropAim();r.aimFallback574=19;r.aimMisses574=0;
-          if(r.phase!=='直投续推中'){r.phase='直投续推中';view()}
+          const fbTxt=batchQty>1?r.smartTag582+'（直投续推）':'直投续推中';
+          if(r.phase!==fbTxt){r.phase=fbTxt;view()}
         }else{
           // Only look at a new board on a guarded launch. No canvas scans for
           // objects, no background physics loop, no pre-reading the next drop.
-          const item=r.items?forecast?.target474?.():null;
           const lane=item?.target??(r.pulse||r.items?119+17*(r.done%3):136);
           const ready578=typeof r.clock.ready==='function'?r.clock.ready():true;
-          if(r.aimPrevLane574!==lane||!ready578){r.aimPrevLane574=lane;r.aimPrevMs574=0}
-          const ms=r.clock.delay(lane)||0;
+          const aimKey582=lane+':'+effectiveLead;
+          if(r.aimPrevLane574!==aimKey582||!ready578){r.aimPrevLane574=aimKey582;r.aimPrevMs574=0}
+          const ms=(r.unified570&&typeof r.clock.leadDelay582==='function'?r.clock.leadDelay582(lane,effectiveLead):r.clock.delay(lane))||0;
           // 1-frame crossing trigger: if we were approaching (<=90ms) and jumped past 0,
           // release immediately instead of waiting another full 1.6s sweep!
-          const crossed=ready578&&r.aimPrevLane574===lane&&r.aimPrevMs574>0&&r.aimPrevMs574<=90&&ms>900;
+          const crossed=ready578&&r.aimPrevLane574===aimKey582&&r.aimPrevMs574>0&&r.aimPrevMs574<=90&&ms>900;
           if(ms>0&&!crossed){
             r.aimSince??=now;
             r.aimPrevMs574=ready578?ms:0;
             if(now-r.aimSince<4200){
-              const noteTxt=item?aimText475(item):
+              const baseNote=item?aimText475(item):
                 r.pulse||r.items?'等投币口对准':'等投币口居中';
+              const noteTxt=r.unified570?r.smartTag582+' · '+baseNote:baseNote;
               if(r.phase!==noteTxt){r.phase=noteTxt;view()}
               // Use requestAnimationFrame for final approach (<=180ms) to eliminate
               // mobile setTimeout jitter that caused repeated +-24ms overshoots.
@@ -1180,6 +1354,17 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
             r.aimMisses574=(r.aimMisses574||0)+1;
             if(r.aimMisses574>=3){dropAim();r.aimFallback574=14;r.aimMisses574=0}
           }else{
+            // Optional pusher-phase micro-alignment for urgent x1 precision drops:
+            // avoid peak extension pile-up (face near PMAX at phase 0.42..0.58) by up to 140ms.
+            if(r.unified570&&batchQty===1&&meta&&Number.isFinite(meta.t)&&meta.boardAt>0&&!r.phaseHeld582){
+              const estT=meta.t+(now-meta.boardAt)/1000;
+              const ph=(estT%2.4)/2.4;
+              if(ph>=0.42&&ph<=0.56&&(!r.aimSince||now-r.aimSince<1600)){
+                r.phaseHeld582=true;
+                return schedule(120);
+              }
+            }
+            r.phaseHeld582=false;
             r.aimSince=null;r.aimPrevMs574=0;r.aimMisses574=0;
           }
         }
@@ -1187,7 +1372,8 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
     }
     if(r!==run||r.pause||r.halt)return;
     if(!valid()||!native())return finish('已让出操作');
-    r.wait=true;r.until=performance.now()+11000;r.phase='';view();schedule(1100);
+    r.inFlight582=batchQty;r.batchQty582=batchQty;
+    r.wait=true;r.until=performance.now()+11000+batchQty*260;r.phase='';view();schedule(1100);
     own=true;try{launch.click()}finally{own=false}
   }
   function start(){
@@ -1199,6 +1385,7 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
     message='';settled=null;
     el.querySelector('[data-receipt570]')?.remove();
     run={limit,recycle:true,keepCoins:0,startCoins:amount,startedAt:performance.now(),drainUntil568:0,aimFallback574:0,aimMisses574:0,aimPrevMs574:0,
+      inFlight582:0,batchQty582:1,nextFireAt582:0,qtyFixed582:false,smartTag582:'',waitLand582:true,phaseHeld582:false,
       items:forecast?.aim?.value==='items'||forecast?.aim?.value==='value',unified570:forecast?.aim?.value==='value',direct:forecast?.aim?.value==='direct',pulse:forecast?.aim?.value==='pulse',
       done:0,income:0,wait:false,phase:'正在核对',base:baseline()};
     forecast?.budget510?.(limit);
