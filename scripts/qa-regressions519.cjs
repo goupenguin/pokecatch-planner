@@ -186,6 +186,9 @@ const groups=[
   ...['chromium','firefox'].map(engine=>['vx582-pusher-teamswitch.ui.cjs '+engine,[
     'PASS vx582-ui '+engine+' '
   ]]),
+  ['vx585-lead503.test.cjs',['PASS 1/7 ','PASS 2/7 ','PASS 3/7 ','PASS 4/7 ','PASS 5/7 ','PASS 6/7 ','PASS 7/7 ']],
+  ...['chromium','firefox'].map(engine=>['vx585-lead503.ui.cjs '+engine,['PASS vx585-lead503 '+engine+' 390']]),
+  ['vx584-overnight-load.test.cjs',['PASS 1/6 ','PASS 2/6 ','PASS 3/6 ','PASS 4/6 ','PASS 5/6 ','PASS 6/6 ']],
   ['vx584-boss-calc.test.cjs',['PASS 1/5 ','PASS 2/5 ','PASS 3/5 ','PASS 4/5 ','PASS 5/5 ']],
   ['vx584-boss-calc.ui.cjs',['PASS vx584-ui chromium 320px','PASS vx584-ui chromium 390px','PASS vx584-ui chromium 1280px','PASS vx584-ui firefox 320px','PASS vx584-ui firefox 390px','PASS vx584-ui firefox 1280px']]
 ];
