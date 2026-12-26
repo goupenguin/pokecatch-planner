@@ -4982,19 +4982,28 @@ G.PCP.farmSale160=k=>Object.hasOwn(CS_RESALE,k)?CS_RESALE[k]:CS_EVO_ITEMS.includ
 // game's board, never in the extension's snapshot.
 function pushTable426(tb){
   let hasMega=false,table=[],items=[];
+  let lC=0,mC=0,rC=0,backHighZ=0,totC=0;
   for(const group of [tb?.c,tb?.a]){
     if(!Array.isArray(group))continue;
+    const onDeck=group===tb.c;
     for(const row of group){
       const id=row?.[2];
+      if(onDeck&&Number.isSafeInteger(row?.[0])&&Number.isSafeInteger(row?.[1])){
+        const x10=row[0],y10=row[1],z=row[3]??0;
+        totC++;
+        if(x10<1040)lC++;else if(x10<1680)mC++;else rC++;
+        if(y10<850&&z>=1)backHighZ++;
+      }
       if(typeof id!=='string'||!id.startsWith('it:'))continue;
       const [,item,g]=id.split(':');
       if(item==='mega')hasMega=true;
       if(table.length<32&&Number.isFinite(row[0]))table.push([Math.round(row[0]/10),item,g||'']);
-      if(group===tb.c&&items.length<32&&Number.isSafeInteger(row[0])&&Number.isSafeInteger(row[1])&&
+      if(onDeck&&items.length<32&&Number.isSafeInteger(row[0])&&Number.isSafeInteger(row[1])&&
          Number.isInteger(row[3]??0)&&id.length<80)items.push([row[0]/10,row[1]/10,id,row[3]??0]);
     }
   }
-  return {hasMega,table,...(Number.isFinite(tb?.t)&&tb.t>=0?{board474:{t:tb.t,items}}:{})};
+  const dens582=totC>0?[lC,mC,rC,backHighZ,totC]:undefined;
+  return {hasMega,table,...(Number.isFinite(tb?.t)&&tb.t>=0?{board474:{t:tb.t,items,...(dens582?{dens582}:{})}}:{})};
 }
 function pushName426(item,g){
   if(item==='mega'||item==='alakazite')return '胡地进化石';
