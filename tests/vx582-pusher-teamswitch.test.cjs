@@ -123,7 +123,23 @@ require(path.join(root, 'chrome/push425.js'));
   assert.equal(planVal.mega.needStones, 2);
   const planDirect = PCP.pushDrainPlan574(50000, snap, null, 'direct', null);
   assert.ok(planDirect.returnRate < 0.30, 'direct mode prior return rate should be ~0.274');
-  console.log('PASS 3/4 pushDrainPlan574 dual-Alakazite forecast (center ret=40.2%, netBoth≈' + planCtr.mega.estNetCoinsBoth + ' coins)');
+  // VX585 zero-discount max-speed Alakazite modes ('alakazite' 2-tap & 'alakazite3' 3-tap)
+  const planAla2 = PCP.pushDrainPlan574(50000, snap, null, 'alakazite', null);
+  const planAla3 = PCP.pushDrainPlan574(50000, snap, null, 'alakazite3', null);
+  assert.ok(Math.abs(planAla2.returnRate - 0.413) < 1e-6, 'alakazite 2-tap return prior should be 0.413');
+  assert.ok(Math.abs(planAla3.returnRate - 0.388) < 1e-6, 'alakazite3 3-tap return prior should be 0.388');
+  assert.ok(planAla3.etaSec < planAla2.etaSec && planAla2.etaSec < planCtr.etaSec, 'alakazite3 < alakazite < center ETA');
+  const sp2 = PCP.pushSmartPlan582({ mode: 'alakazite', leftDrops: 50, remainToMega: 500, target: { mustKeep570: false } });
+  assert.equal(sp2.qty, 1); assert.equal(sp2.burst, 2); assert.equal(sp2.leadPx, 20.6); assert.equal(sp2.waitLand, false);
+  const sp2Gem = PCP.pushSmartPlan582({ mode: 'alakazite', leftDrops: 50, remainToMega: 500, target: { mustKeep570: true } });
+  assert.equal(sp2Gem.qty, 1); assert.equal(sp2Gem.burst, 1);
+  const sp2Mega = PCP.pushSmartPlan582({ mode: 'alakazite', leftDrops: 50, remainToMega: 15, target: null });
+  assert.equal(sp2Mega.qty, 1); assert.equal(sp2Mega.burst, 1); assert.equal(sp2Mega.waitLand, true);
+  const sp3 = PCP.pushSmartPlan582({ mode: 'alakazite3', leftDrops: 50, remainToMega: 500, congested: false });
+  assert.equal(sp3.qty, 1); assert.equal(sp3.burst, 3); assert.equal(sp3.leadPx, 41.3); assert.equal(sp3.waitLand, false);
+  const sp3Jam = PCP.pushSmartPlan582({ mode: 'alakazite3', leftDrops: 50, remainToMega: 500, congested: true });
+  assert.equal(sp3Jam.qty, 1); assert.equal(sp3Jam.burst, 2); assert.equal(sp3Jam.leadPx, 20.6);
+  console.log('PASS 3/4 pushDrainPlan574 & VX585 fast-Alakazite modes (2-tap 41.3%/0.80s, 3-tap 38.8%/0.53s, netBoth≈' + planAla2.mega.estNetCoinsBoth + ' coins)');
 }
 
 // 4. 73-offer Boss friends472 pre-screening preserves selected guest & finishes fast
