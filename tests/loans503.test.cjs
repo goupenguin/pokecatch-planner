@@ -34,6 +34,33 @@ test('a late counter wins after a full replay, equal combat copies share screeni
  const r=battle((id,t,sh,n)=>{for(const m of t)if(m.borrowed)seen.add(m.u);return {win:t.some(m=>m.i===11)?1:.2,dealt:1}},()=>C.friends472(145,own,all.concat({...weak,u:'copy'}),C.shinyCtx(snap),C.BOSSRULE.legend,base));
  assert.equal(r.borrowed,weak.u);assert.equal(r.n,512);assert.equal(seen.size,all.length);assert.equal(r.eligible,all.length+1);
 });
+test('large lists keep selected copy, bonus tiers, status specialist and raw power',()=>{
+ const base=own.slice(0,6).map(m=>m.u),sh=C.shinyCtx(snap);
+ C.setBattleMode(150,0,false);
+ const many=Array.from({length:73},(_,j)=>({...guest(94,j),l:100-j%20,r:5-Math.floor(j/20)}));
+ const tiers=[1.03,1.06,1.10,1.15].map((statMult,j)=>({...guest(11,80+j),l:5,r:0,statMult}));
+ const copy={...guest(14,90),l:1,r:0};
+ const all=many.concat(tiers,copy,{...copy,u:'selected',selected:true},
+   {...guest(45,91),l:40,r:1},{...guest(376,92),r:5});
+ const check=deadline=>{
+   const seen=new Set();
+   const result=battle((id,t)=>{
+     const m=t.find(x=>x.borrowed);
+     if(m)seen.add(m.u);
+     return {win:m?.selected?1:0,dealt:0};
+   },()=>C.friends472(150,own,all,sh,C.BOSSRULE.legend,base,deadline));
+   assert.equal(result.eligible,all.length);
+   assert.equal(result.borrowed,'selected');
+   assert(!seen.has(copy.u));
+   assert(result.screened<=50);
+   return seen;
+ };
+ const seen=check(0);
+ for(const m of tiers)assert(seen.has(m.u),'bonus '+m.statMult);
+ assert(seen.has('g91'),'status despite low level');
+ assert(seen.has('g92'),'raw stats despite resisted moves');
+ check(Date.now());
+});
 test('daily reselects a legal pair for a conflicting loan and tests late rows',()=>{
  const seen=new Set(),conflict={...guest(1,301),l:1},all=offers.concat(conflict);
  const r=battle((id,t,sh,n)=>{for(const m of t)if(m.borrowed)seen.add(m.u);return {win:t.some(m=>m.u===conflict.u)?.98:.15,dealt:1,trial:{meanTurns:1},samples:n}},()=>PCMega417.friends472(snap,6,own.slice(0,2),all,{roster:own,npcs:[mon(27),mon(13),mon(25),mon(19)]}));

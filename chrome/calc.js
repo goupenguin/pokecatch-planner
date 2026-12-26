@@ -29,6 +29,7 @@ C.validateCombat=d=>{
 };
 C.setData=d=>{
   panelTiers=null;
+  lastPlan590=null;
   if(['bloc','moves','species','taste','evo','live','farm','xp','story'].some(k=>k in d&&d[k]!==D[k]))storyCache.clear();
   if(d.ug&&d.ug!==D.ug){for(const k of Object.keys(grids))delete grids[k];plans.clear();costMemo.clear();sharedCosts176.clear();depthMemo.clear();depthPre.clear();depthSamples.clear();ugPoolMemo.clear();ugTblSrc=null;if(typeof resetUgEngCaches==='function')resetUgEngCaches()}if(['bloc','moves','boss','taste','species','evo'].some(k=>k in d&&d[k]!==D[k])){if(typeof resetBossCaches==='function')resetBossCaches();if(typeof resetUgEngCaches==='function')resetUgEngCaches()}Object.assign(D,d);if(d.boss)bossIndex=new Map(d.boss.bosses.map((id,i)=>[+id,i]));
   if(d.bloc?.tc)effMat569=G.PCPCombatCore569?.buildEffMatrix?G.PCPCombatCore569.buildEffMatrix(d.bloc.tc):null;
@@ -903,7 +904,13 @@ function ensureUgTables(){
   ugPairLk=new Float64Array(lkVals);
 }
 const plans=new Map();
+let lastPlan590=null;
 function plan(b,start,n,seed){
+  // A shortlist typically scores many teams on the very same sequence.
+  // The last plan is already MRU. Check the source too (setData clears plans).
+  const last=lastPlan590;
+  if(last&&last.ug===D.ug&&last.b===b&&last.start===start&&last.seed===seed&&
+     last.compat===C.compat&&last.all.runs.length>=n&&plans.size<=48)return last.all;
   const key=b+'|'+start+'|'+seed+'|'+(C.compat||'');
   let all=plans.get(key);
   if(C.compat){
@@ -914,6 +921,7 @@ function plan(b,start,n,seed){
     if(all.runs.length<n)planFastExtend(all,n);
   }
   plans.delete(key);plans.set(key,all);
+  lastPlan590={ug:D.ug,b,start,seed,compat:C.compat,all};
   // Six zones × six starts × two seeds (5 & 7). Retain full rotation so
   // screening and exact-check passes never evict and rebuild each other.
   if(plans.size>48){
@@ -1109,7 +1117,7 @@ C.ugDepthFast=(b,team,sh,start=1,n=200,seed=7,samples=null)=>{
   const K=team.length;if(!K)return 0;
   const P=plan(b,start,n,seed);
   if(!P.fast){for(let i=0;i<K;i++)if(!grid(b,team[i].i))return null;C.ugStats.simulations++;return ugDepthCompat(b,team,sh,start,n,seed,P,samples)}
-  const nO=P.nO,lq=LQ();
+  const nO=P.nO;
   if(K===3){
     const m0=team[0],m1=team[1],m2=team[2],o0=m0._o||EMPTY_O,o1=m1._o||EMPTY_O,o2=m2._o||EMPTY_O;
     const e0=costMon579(b,m0,o0,sh,start,seed,P);if(!e0)return null;
@@ -1121,17 +1129,21 @@ C.ugDepthFast=(b,team,sh,start=1,n=200,seed=7,samples=null)=>{
     const dm=P.depth579;
     let rec=dm.get(pk);
     if(rec){
-      if(!samples&&rec.n===n){C.ugStats.hits++;return rec.tot/n}
+      if(!samples){
+        if(rec.n===n){C.ugStats.hits++;return rec.tot/n}
+        const exact=rec.exact?.get(n);
+        if(exact!==undefined){C.ugStats.hits++;return exact}
+      }
       if(rec.samples&&rec.samples.length>=n){
         C.ugStats.hits++;
         let sum=0;const arr=rec.samples;
         for(let i=0;i<n;i++){sum+=arr[i];if(samples)samples.push(arr[i])}
+        if(n<rec.n)(rec.exact||(rec.exact=new Map())).set(n,sum/n);
         return sum/n;
       }
-      if(!samples&&rec.exact&&rec.exact.has(n)){C.ugStats.hits++;return rec.exact.get(n)}
     }
     C.ugStats.simulations++;
-    const previous=rec?.samples||null;
+    const lq=LQ(),previous=rec?.samples||null;
     const offset=samples?.length||0;
     let rStart=0,tot=0;
     if(previous)for(let i=0;i<previous.length;i++){const fl=previous[i];if(samples)samples.push(fl);tot+=fl;rStart++}
@@ -1211,7 +1223,7 @@ C.ugDepthFast=(b,team,sh,start=1,n=200,seed=7,samples=null)=>{
   const dk=b+'|'+start+'|'+n+'|'+seed+'|'+ents.map(e=>e.id).join('|');
   const hit=depthMemo.get(dk);if(!samples&&hit!==undefined){C.ugStats.hits++;return hit}
   C.ugStats.simulations++;
-  const runs=P.runs,hp=new Float64Array(K),c=new Float64Array(K);let tot=0;
+  const lq=LQ(),runs=P.runs,hp=new Float64Array(K),c=new Float64Array(K);let tot=0;
   for(let r=0;r<n;r++){
     const run=runs[r];
     let cp=0;for(let i=0;i<K;i++){const ci=ensureSafeCp(ents[i],r,run,nO,lq);if(ci>cp)cp=ci}
@@ -2745,15 +2757,31 @@ C.isMegaForm=id=>MEGA_FORMS.has(id);
 // (species regardless of shiny). FORMS.single and mega remain shared in both.
 C.teamKey=(id,shiny=false,rule={})=>C.isMegaForm(id)?'mega':(C.singleOf(id)?'single:'+C.singleOf(id):(rule.elite?'sp:':shiny?'shiny:':'mon:')+id);
 C.megaPair=(left,right)=>C.isMegaForm(left)&&Math.floor((left-70000)/10)===right||C.isMegaForm(right)&&Math.floor((right-70000)/10)===left;
-C.apart=(a,b)=>C.megaPair(a,b)||C.RULES.APART.some(([x,ys])=>(a===x&&ys.includes(b))||(b===x&&ys.includes(a)));
+C.apart=(a,b)=>{
+  if(C.megaPair(a,b))return true;
+  const pairs=C.RULES.APART;
+  for(let i=0;i<pairs.length;i++){
+    const p=pairs[i];
+    if(a===p[0]&&p[1].includes(b)||b===p[0]&&p[1].includes(a))return true;
+  }
+  return false;
+};
 // 能不能再加一只：rule.maxLeg（传说数上限）、rule.maxMega（默认 1）、rule.legNoShiny
-C.canAdd=(team,m,rule={})=>{const ids=team.map(x=>(x.m||x).i);const id=m.i;
-  if(m.u!=null&&team.some(entry=>String((entry.m||entry).u)===String(m.u)))return false;
+C.canAdd=(team,m,rule={})=>{
+  const id=m.i,uid=m.u==null?null:String(m.u);
   if(rule.legNoShiny&&m.s&&C.isLegend(id))return false;
-  const k=C.teamKey(id,m.s,rule);if(k!=='mega'&&team.some(x=>{const y=x.m||x;return C.teamKey(y.i,y.s,rule)===k}))return false;
-  if(k==='mega'&&ids.filter(C.isMegaForm).length>=(rule.maxMega??1))return false;
-  if(rule.maxLeg!=null&&C.isLegend(id)&&ids.filter(C.isLegend).length>=rule.maxLeg)return false;
-  if(ids.some(o=>C.apart(o,id)))return false;return true};
+  const k=C.teamKey(id,m.s,rule),mega=k==='mega',leg=rule.maxLeg!=null&&C.isLegend(id);
+  let megas=0,legends=0;
+  for(let i=0;i<team.length;i++){
+    const x=team[i].m||team[i],other=x.i;
+    if(uid!==null&&String(x.u)===uid)return false;
+    if(mega){if(C.isMegaForm(other))megas++}
+    else if(C.teamKey(other,x.s,rule)===k)return false;
+    if(leg&&C.isLegend(other))legends++;
+    if(C.apart(other,id))return false;
+  }
+  return !(mega&&megas>=(rule.maxMega??1)||leg&&legends>=rule.maxLeg);
+};
 C.teamLegal=(team,rule={})=>{const acc=[];for(const x of team){const m=x.m||x;if(!C.canAdd(acc,m,rule))return false;acc.push(m)}return true};
 // 传说超级团体战：源码里队伍选择器传 elite 档位（1~5，捕捉档按 5），所以走 eliteTeam，每队最多 1 只传说，不限制异色（源码里没有传说不能异色的规则）。
 // 传说首领（传说区域的捕捉战，不是精英）游戏不限传说数量：plannedTeam 只在 zone.elite / league 时才过 eliteTeam（oneLegend）。精英和传说超级团体战每队最多 1 只传说。
@@ -3871,6 +3899,19 @@ function bossRunTrials571(allies,K,N,seed,cfg,bImm,bConfSelf,bHurtDmg,partyHp,bu
   }
   state.wins=wins;state.dealtSum=dealtSum;state.ran=ran;state.totalTurns=totalTurns;state.winSteps=winSteps;state.cursor=cursor;
 }
+// One slot occurs in many competing teams. Reuse its serialized combat key,
+// checking resolved values (including borrowed bonuses and move bans) on every use.
+const bossParts590=new WeakMap();
+function bossPart590(m,sh){
+  const o=m._o||EMPTY_O,id=m.i,lv=o.level??m.l,rk=o.rank??m.r,s=m.s?1:0,
+    bonus=battleBonus472(m,sh),taste=tasteSig(m.taste),mult=o.taste||'',ban=m.b?.length?m.b.join('/'):'';
+  const hit=bossParts590.get(m);
+  if(hit&&hit.id===id&&hit.lv===lv&&hit.rk===rk&&hit.s===s&&hit.bonus===bonus&&
+     hit.taste===taste&&hit.mult===mult&&hit.ban===ban)return hit.key;
+  const key=id+','+lv+','+rk+','+s+','+bonus+','+taste+','+mult+','+ban;
+  bossParts590.set(m,{id,lv,rk,s,bonus,taste,mult,ban,key});
+  return key;
+}
 function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false){
   if(C.tick)C.tick();
   const bi=C.bossIdx(bid);if(!team||!team.length)return {win:0,dealt:0};
@@ -3880,10 +3921,7 @@ function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false)
   const N=Math.max(1,Math.min(n||SIMN,ENG_MAX_N));
   const K=team.length;
   const rawParts=new Array(K);
-  for(let i=0;i<K;i++){
-    const m=team[i],o=m._o||EMPTY_O;
-    rawParts[i]=m.i+','+(o.level??m.l)+','+(o.rank??m.r)+','+(m.s?1:0)+','+battleBonus472(m,shx)+','+tasteSig(m.taste)+','+(o.taste||'')+','+(m.b&&m.b.length?m.b.join('/'):'');
-  }
+  for(let i=0;i<K;i++)rawParts[i]=bossPart590(team[i],shx);
   // Non-daily 6v1 boss battles are completely slot-order invariant. Canonicalize
   // ally ordering so permutations hit cache and yield identical outcomes.
   const isDailyOrder=!!(opt?.daily472||opt?.dailyPair||(!cfg.z&&bid!==493&&bid<=721&&(!D.boss?.kind?.[bid]||D.boss.kind[bid]==='raid')));
@@ -3892,12 +3930,17 @@ function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false)
     let sorted=true;
     for(let i=1;i<K;i++)if(rawParts[i]<rawParts[i-1]){sorted=false;break}
     if(!sorted){
-      const order=new Array(K);for(let i=0;i<K;i++)order[i]=i;
-      order.sort((a,b)=>rawParts[a]<rawParts[b]?-1:rawParts[a]>rawParts[b]?1:a-b);
+      // Stable insertion sort for at most six keys, retaining the inverse
+      // permutation for per-slot damage and moves.
+      const order=new Array(K);
+      for(let i=0;i<K;i++){
+        const part=rawParts[i];let j=i;
+        while(j>0&&rawParts[j-1]>part){rawParts[j]=rawParts[j-1];order[j]=order[j-1];j--}
+        rawParts[j]=part;order[j]=i;
+      }
       perm=order;simTeam=new Array(K);
-      const sp=new Array(K);
-      for(let i=0;i<K;i++){simTeam[i]=team[order[i]];sp[i]=rawParts[order[i]]}
-      tKey=sp.join(';');
+      for(let i=0;i<K;i++)simTeam[i]=team[order[i]];
+      tKey=rawParts.join(';');
     }else tKey=rawParts.join(';');
   }else tKey=rawParts.join(';');
   const seed=opt?.trialSeed??20261210;
@@ -4009,7 +4052,7 @@ C.dailyStrength472=(m,bid,sh)=>{
   return u?u.off*Math.min(1,u.def):0;
 };
 C.bossWin=(bid,team,sh,n,opt,floorWin,zc,sure)=>{const id=+bid;
-  const rule=opt?.daily472?C.BOSSRULE.daily:LZT[id]?.mg||C.zoneInfo(id)?.tier?C.BOSSRULE.elite:C.BOSSRULE.plain;
+  const rule=opt?.daily472?C.BOSSRULE.daily:LZT[id]?.mg||zoneMode().get(C.bossIdx(id))?.tier?C.BOSSRULE.elite:C.BOSSRULE.plain;
   if(!team?.length||team.length>6||!C.teamLegal(opt?.daily472?team.filter(m=>!m.npc):team,rule))return {invalid:true,win:0,dealt:0};
   if(canEngSim(id)&&team&&team.length&&team.every(m=>D.bloc.sp[m.i]))return engBossWin(id,team,sh,n,opt,floorWin,zc,sure);
   if(D.bloc||D.moves)return {invalid:true,reason:'missing-combat-data'};
@@ -4042,6 +4085,33 @@ C.bossUpgrade514=(next,old)=>{
   }
   return (next.trial.wins-old.trial.wins)*100>=2*n&&next.streams.every((v,i)=>v>old.streams[i]);
 };
+// Rows are already sorted by expected contribution. Keep small lists exhaustive.
+// For large lists reserve specialist slots before filling the 24 replay slots.
+function loanShortlist590(rows){
+  if(rows.length<=32)return rows;
+  const keep=new Set(rows.slice(0,4)),tiers=new Set();
+  let counter,runner,status,secondStatus,power,secondPower;
+  for(const row of rows){
+    const {guest:m,unit}=row,tier=m.statMult??1;
+    if(m.selected||!tiers.has(tier)){keep.add(row);tiers.add(tier)}
+    // engUnitOf already applied move bans, immunity, weather and elite resistance.
+    if(unit.eff>1){
+      if(!counter||unit.eff>counter.unit.eff){runner=counter;counter=row}
+      else if(!runner||unit.eff>runner.unit.eff)runner=row;
+    }
+    if(unit.status>0){
+      if(!status||unit.status>status.unit.status){secondStatus=status;status=row}
+      else if(!secondStatus||unit.status>secondStatus.unit.status)secondStatus=row;
+    }
+    const s=D.bloc.sp[m.i][0];
+    row.power=(s[0]+s[1]+s[2]+s[3]+s[4]+s[5])*(m.l??100)*(rankMult[m.r]??1)*(1+battleBonus472(m));
+    if(!power||row.power>power.power){secondPower=power;power=row}
+    else if(!secondPower||row.power>secondPower.power)secondPower=row;
+  }
+  for(const row of [counter,runner,status,secondStatus,power,secondPower])if(row)keep.add(row);
+  for(let i=0;keep.size<24;i++)keep.add(rows[i]);
+  return rows.filter(row=>keep.has(row));
+}
 // Anonymous, request-local comparison. Caller sets tiers and shiny context as for bossPlan.
 C.friends472=(bid,own,offers,sh,rule,base,deadline582=0)=>{
   const id=+bid,bi=C.bossIdx(id);
@@ -4059,50 +4129,37 @@ C.friends472=(bid,own,offers,sh,rule,base,deadline582=0)=>{
   if(initial.invalid||!Number.isFinite(initial.win))return null;
   const result={team:start.map(m=>m.u),win:initial.win,baseWin:initial.win,trial:initial.trial,baseTrial:initial.trial,borrowed:null,n,seed,screened:0,eligible:0,checked:0};
   if(!offers?.length)return result;
-  const score=m=>{
-    const x=engUnitOf(m,id,bi,sh);
-    return x?x.off*Math.min(4,x.def)+(x.status||0)*0.4:0;
-  };
+  const score=x=>x.off*Math.min(4,x.def)+(x.status||0)*0.4;
   const seen=new Set(pool.keys()),guests=[],equivalent=new Map();
   for(const m of offers){
     if(!valid(m)||D.species.sp[m.i]?.L||m.borrowed!==true||seen.has(String(m.u)))continue;
     seen.add(String(m.u));
-    const {u,i,l,r,s,sb,taste,b,statMult}=m,guest={u,i,l,r,s,taste,...(sb!==undefined?{sb}:{}),...(b?.length?{b}:{}),...(statMult!==undefined?{statMult}:{}),borrowed:true,selected:!!m.selected};
+    const {u,i,l,r,s,sb,taste,b,statMult}=m,guest={u,i,l,r,s,taste,sb,b:b?.length?b:undefined,statMult,borrowed:true,selected:!!m.selected};
     if(!C.canAdd([],guest,rule))continue;
     result.eligible++;
     // A single guest slot makes identical guest combat stats interchangeable.
     // Never merge the caller's roster, permissions or daily quota across owners.
     const key=JSON.stringify([i,l,r,!!s,s?borrowedShinyBonus559(guest):0,tasteSig(taste),b?.length?b:[],statMult??1]);
     const copy=equivalent.get(key);
-    if(copy){copy.count++;if(guest.selected)copy.selected=true;continue}
-    const row={guest,v:score(guest),count:1,selected:!!guest.selected};
+    if(copy){copy.count++;if(guest.selected&&!copy.guest.selected)copy.guest=guest;continue}
+    const unit=engUnitOf(guest,id,bi,sh);
+    const row={guest,unit,v:score(unit),count:1,power:0};
     equivalent.set(key,row);guests.push(row);
   }
   if(!guests.length)return result;
-  const ranked=Array.from(pool.values(),m=>({m,v:score(m)})).sort((a,b)=>b.v-a.v);
-  const trials=[],keys=new Set();
+  const ranked=Array.from(pool.values(),m=>({m,v:score(engUnitOf(m,id,bi,sh))})).sort((a,b)=>b.v-a.v);
+  const trials=[];
   function screen(t,guest){
     if(t.length!==6||!C.teamLegal(t,rule))return;
-    const k=JSON.stringify(t.map(m=>String(m.u)));
-    if(keys.has(k))return;
-    keys.add(k);
     const q=run(t,48,47202);
     if(!q.invalid)trials.push({t,guest,win:q.win,dealt:q.dealt,trial:q.trial});
   }
   guests.sort((a,b)=>b.v-a.v);
-  // Pre-screen large friend lists (73+ offers) to top 24 combat-ranked representatives
-  // while always preserving any currently selected guest and top species per statMult tier.
-  const maxGuests582=24;
-  let activeGuests=guests;
-  if(guests.length>maxGuests582){
-    const keep=new Set(guests.slice(0,maxGuests582));
-    for(const row of guests)if(row.selected)keep.add(row);
-    activeGuests=guests.filter(r=>keep.has(r));
-  }
+  const activeGuests=loanShortlist590(guests);
   const softStop582=deadline582>0?deadline582-2200:0;
   for(let k=0;k<activeGuests.length;k++){
-    if(softStop582&&k>=6&&Date.now()>=softStop582)break;
     const {guest,count}=activeGuests[k],before=trials.length;
+    if(softStop582&&k>=6&&!guest.selected&&Date.now()>=softStop582)continue;
     if(k<4||start.length===5){
       for(let j=start.length===5?5:0;j<6;j++){
         const t=start.slice();t[j]=guest;screen(t,guest);
@@ -4114,7 +4171,10 @@ C.friends472=(bid,own,offers,sh,rule,base,deadline582=0)=>{
       if(C.canAdd(t,m,rule))t.push(m);
       if(t.length===6)break;
     }
-    screen(t,guest);
+    // Each guest UID is unique. Only its slot-zero substitution can be the
+    // same ordered team as its greedy refill.
+    const first=trials[before]?.t;
+    if(!first||first[0]!==guest||!first.every((m,j)=>m===t[j]))screen(t,guest);
     // A greedy refill can be blocked by a mutually exclusive form.
     if(trials.length===before&&start.length===6)for(let j=0;j<6&&trials.length===before;j++){
       const candidate=start.slice();candidate[j]=guest;screen(candidate,guest);
