@@ -61,8 +61,9 @@ function loanOptions535(row,result,local,current,note){
   const same=(a,b)=>a.length===b.length&&a.every((u,i)=>String(u)===String(b[i]));
   const choices=[],hasGuest=current.some(u=>String(u).startsWith('f:'));
   const base=result?.borrow440?.planned||result?.compared514?.planned;
-  if(!hasGuest)choices.push({team:row.team,group:'',gain:0,floors:0,loot:0,retained:same(row.team,current),
-    seconds:base?.seconds||row.seconds,note});
+  if(Array.isArray(row?.team)&&row.team.length===3)
+    choices.push({team:row.team,group:'',gain:0,floors:0,loot:0,retained:same(row.team,current),
+      seconds:base?.seconds||row.seconds,note});
   if(result?.borrow440?.better){
     for(const cmp of result.alternatives535||[result.borrow440]){
       const guest=local.get(cmp.offer);
@@ -83,8 +84,10 @@ function loanOptions535(row,result,local,current,note){
 function loanContext535(s,job,view){
   for(const r of job.rows){
     const key='under:'+r.bay,expect=r.applied535?r.team:job.original535[key],now=s.eventTeams?.[key]||[];
-    if(!expect||expect.length!==now.length||now.some((u,i)=>String(u)!==String(expect[i])))
-      throw Error((r.bay+1)+' 号位编队已变化，请重新配队');
+    const ok=r.applied535?(expect&&expect.length===now.length&&now.every((u,i)=>String(u)===String(expect[i]))):
+      (expect&&(P.syncedEventSlots560?P.syncedEventSlots560(now,expect)||P.syncedEventSlots560(expect,now):
+        expect.length===now.length&&now.every((u,i)=>String(u)===String(expect[i]))));
+    if(!ok)throw Error((r.bay+1)+' 号位编队已变化，请重新配队');
     delete view.eventTeams[key];
   }
   const fl=s.ugLend440;
