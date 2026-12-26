@@ -1,11 +1,10 @@
 {
-  "version": "5.1.1",
-  "summary": "5.1.1：首领/精英/超级团战与联盟战斗求解器无损减算38%（招式Pareto剪枝、uint32精准命中、紧凑零闭包模拟与小样本检查点零重算命中），完整保留5.1.0五大升级",
-  "sha256": "25fbe2824680739ef9b0281b0da221b163d89ef61071dc863550d8e2af2e14fd",
-  "firefoxSha256": "147e617c96a06b9ec6972cdb9086fcf187dad26a073747beef12d1827fe592aa",
-  "userscriptSha256": "7bae290e4eda753b8eb79227291d6151046e5e32566250b57e26affdf88670f5",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/a830246a7f78d1cbe74a986d8f6ef9b80e7ad9a3/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/a830246a7f78d1cbe74a986d8f6ef9b80e7ad9a3/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/a830246a7f78d1cbe74a986d8f6ef9b80e7ad9a3/pcplanner.user.js",
-  "revision": "a830246a7f78d1cbe74a986d8f6ef9b80e7ad9a3"
+  "version": "5.1.2",
+  "summary": "重计算规划页5分钟后台重算节流、宝可方块/糖厂免打断稳定保护与非基本面存档零重绘跳过（解决看页反复卡顿）",
+  "sha256": "e36f6e1d6640be4358b4f528f476ca44203a9cd16a7a5f038f169110d67fe7e8",
+  "firefoxSha256": "96a2d21e99fadec6b3dcceb8a1cbd3492b9b9ba9419f7d533eacf37477619ec8",
+  "userscriptSha256": "d250b85211e1fbae9e579661f759b12019e3c4d72de364aaa77bbc68069ef19f",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }

@@ -173,7 +173,11 @@ const groups=[
     'PASS vx570-ui planner firefox 390px',
     'PASS vx570-ui planner firefox 1280px',
     'PASS vx570-ui push425 unified economy firefox 320px'
-  ]]
+  ]],
+  ['vx572.test.cjs',['PASS 1/3 ','PASS 2/3 ','PASS 3/3 ']],
+  ...['chromium','firefox'].map(engine=>['vx572.ui.cjs '+engine,[
+    'PASS vx572-ui '+engine+' '
+  ]])
 ];
 const tasks=groups.map(([name])=>'tests/'+name);
 function check(log){

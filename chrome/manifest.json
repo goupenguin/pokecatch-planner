@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "5.1.1",
-  "description": "5.1.1：首领/精英/超级团战与联盟战斗求解器无损减算38%（招式Pareto剪枝、uint32精准命中、紧凑零闭包模拟与小样本检查点零重算命中），完整保留5.1.0五大升级",
+  "version": "5.1.2",
+  "description": "重计算规划页5分钟后台重算节流、宝可方块/糖厂免打断稳定保护与非基本面存档零重绘跳过（解决看页反复卡顿）",
   "permissions": [
     "alarms",
     "storage",
