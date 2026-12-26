@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "5.3.0",
-  "description": "根治精英✦/精英V难度错配并新增95%置信区间与偏离预警、闲时5分钟后台预热补齐首领与设置状态卡、求解器100%位级无损减算(-50.5%)及诊断/死代码瘦身",
+  "version": "5.4.0",
+  "description": "新增游戏原生渲染提帧降载引擎（大列表虚拟化、战斗重排隔离、精灵图异步解码与原生后台装饰零空转协同），修复设置页渲染模式即时生效",
   "browser_specific_settings": {
     "gecko": {
       "id": "pcplanner@519.one",

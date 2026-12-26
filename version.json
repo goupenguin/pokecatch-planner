@@ -1,11 +1,10 @@
 {
-  "version": "5.3.0",
-  "summary": "根治精英✦/精英V难度错配并新增95%置信区间与偏离预警、闲时5分钟后台预热补齐首领与设置状态卡、求解器100%位级无损减算(-50.5%)及诊断/死代码瘦身",
-  "sha256": "4b4556a3fd8e7923ab57ee90d00aa8214ed437c5e82744779a2b09d3fda15240",
-  "firefoxSha256": "007c3061915ac7681e6fe827ede3a82ecf6f7889469dc3995d7ea4e7b8c47ab0",
-  "userscriptSha256": "a2e89edcc6e351d82bcdf426591ce3b4dd3c6f11b4b81d37471a8f0906936c57",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/8fe2b32826dfc8300aabb4ac48534887937db04f/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/8fe2b32826dfc8300aabb4ac48534887937db04f/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/8fe2b32826dfc8300aabb4ac48534887937db04f/pcplanner.user.js",
-  "revision": "8fe2b32826dfc8300aabb4ac48534887937db04f"
+  "version": "5.4.0",
+  "summary": "新增游戏原生渲染提帧降载引擎（大列表虚拟化、战斗重排隔离、精灵图异步解码与原生后台装饰零空转协同），修复设置页渲染模式即时生效",
+  "sha256": "74ec9bde6cf03a3160d5f1c957b8008d650ce0c778d8ffdceab632765a388398",
+  "firefoxSha256": "dfc7481a8bf35baf832e9c4726a8874aaec1be62f2e91a8b4ef0977ff76f3101",
+  "userscriptSha256": "b7d7fa83cc61ff2540183b04343ad9d09639f6a730e1e9d9ca23c11f4756ebc3",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
