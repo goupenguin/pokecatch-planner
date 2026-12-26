@@ -7,11 +7,21 @@
 globalThis.PCP.hudVisibility540=function({line,dead,onVis}){
   const root=document.documentElement;
   const ids=['modal-root','evt-pick','tabs','screen-raid','screen-tower','screen-underground','screen-pension','screen-adventure','badge-stats','screen-casino'];
-  let bound=[],active=[],csScene=null;
+  let bound=[],active=[],csScene=null,advSide=null;
   const flag=(el,key,on)=>{if(el&&el.hasAttribute(key)!==!!on)el.toggleAttribute(key,!!on)};
   const parents=new window.MutationObserver(bind),classes=new window.MutationObserver(sync);
   const syncMk=()=>{if(csScene)flag(csScene,'data-pcp-mk557',csScene.querySelector(':scope>.mk-spot'))};
+  const syncAdvSide=()=>{
+    if(!advSide)return;
+    let hasOther=false;
+    for(const ch of advSide.children){
+      if(ch.id==='chapter-btn')continue;
+      if(ch.childNodes.length>0||(ch.textContent&&ch.textContent.trim())){hasOther=true;break}
+    }
+    flag(advSide,'data-pcp-advside-empty579',!hasOther);
+  };
   const csObs=new window.MutationObserver(syncMk);
+  const advSideObs=new window.MutationObserver(syncAdvSide);
   const inside=new window.MutationObserver(records=>{
     // Counters replace text nodes on each save. Decorative cave pool canvases
     // are detached directly without re-scanning all ten HUD containers.
@@ -36,14 +46,14 @@ globalThis.PCP.hudVisibility540=function({line,dead,onVis}){
   // retires detached pools and supplies a new layer on its next screen tick.
   const reduced=window.matchMedia?.('(prefers-reduced-motion: reduce)');
   function quietCaves(ug){
-    if(!ug||!root.hasAttribute('data-pcp-lite')||root.classList.contains('no-weather')||reduced?.matches)return;
+    if(!ug||!root.hasAttribute('data-pcp-lite')||(root.classList.contains('no-weather')&&!root.hasAttribute('data-pcp-nw579'))||reduced?.matches)return;
     for(const canvas of ug.querySelectorAll('#ug-root .ug-bay[data-bay]>.ug-scene[data-ug-follow]>.ug-water+canvas.ug-pool')){
       if(!canvas.id&&canvas.classList.length===1&&!canvas.hasAttribute('tabindex')&&!canvas.childNodes.length)canvas.remove();
     }
   }
   function done(){
     if(!dead())return false;
-    for(const o of [parents,classes,inside,rail,csObs])o.disconnect();
+    for(const o of [parents,classes,inside,rail,csObs,advSideObs])o.disconnect();
     return true;
   }
   function size(){
@@ -60,6 +70,12 @@ globalThis.PCP.hudVisibility540=function({line,dead,onVis}){
       if(bs){if(document.body.getAttribute('data-pcp-bs557')!==bs)document.body.setAttribute('data-pcp-bs557',bs)}
       else if(document.body.hasAttribute('data-pcp-bs557'))document.body.removeAttribute('data-pcp-bs557');
     }
+    const nextAdvSide=adv?.querySelector(':scope>.adv-side')||null;
+    if(nextAdvSide!==advSide){
+      advSideObs.disconnect();advSide=nextAdvSide;
+      if(advSide)advSideObs.observe(advSide,{childList:true});
+    }
+    syncAdvSide();
     const nextScene=casino?.classList.contains('active')?casino.querySelector('.cs-scene'):null;
     if(nextScene!==csScene){
       csObs.disconnect();csScene=nextScene;
@@ -140,9 +156,12 @@ function raidPanel543(){
     ['.side-chap.adv-trigger:has(+ #tabs > [data-screen="adventure"].active)',
       '#app[data-pcp-adv557] .side-chap.adv-trigger',r=>r.style.length>=2],
     ['.side-chap.adv-trigger:has(+ #tabs > [data-screen="adventure"].active):hover',
-      '#app[data-pcp-adv557] .side-chap.adv-trigger:hover',r=>r.style.length===1]
+      '#app[data-pcp-adv557] .side-chap.adv-trigger:hover',r=>r.style.length===1],
+    ['#screen-adventure > .adv-side:not(:has(> :not(#chapter-btn, :empty)))',
+      '#screen-adventure > .adv-side[data-pcp-advside-empty579]',r=>r.style.length===1&&r.style.display==='none']
   ];
-  const byBefore=new Map(pairs.map(p=>[p[0],p]));
+  const normSel=s=>String(s||'').replace(/\s*([>+~,])\s*/g,' $1 ').replace(/\s+/g,' ').trim();
+  const byBefore=new Map(pairs.map(p=>[normSel(p[0]),p]));
   const memo=new WeakMap(),changed=new Map();
   function find(sheet){
     const rules=sheet.cssRules;
@@ -152,7 +171,7 @@ function raidPanel543(){
       for(let i=0;i<list.length;i++){
         const rule=list[i];
         if(rule.type===1){
-          const spec=byBefore.get(rule.selectorText);
+          const spec=byBefore.get(normSel(rule.selectorText));
           if(spec&&spec[2](rule))out.push([rule,spec]);
         }else if(rule.type===4&&rule.cssRules?.length){
           scan(rule.cssRules);
@@ -162,7 +181,7 @@ function raidPanel543(){
     scan(rules);
     return out;
   }
-  return active=>{
+  const applyPanel=active=>{
     if(!active){
       for(const [r,[before,after]] of changed)try{
         if(r.selectorText===after)r.selectorText=before;
@@ -181,25 +200,86 @@ function raidPanel543(){
         }
         if(!list?.length)continue;
         for(const [r,[before,after,ok]] of list){
-          if(!r||!ok(r)||r.selectorText!==before)continue;
+          if(!r||!ok(r)||normSel(r.selectorText)!==normSel(before))continue;
+          const orig=r.selectorText;
           r.selectorText=after;
-          if(r.selectorText===after)changed.set(r,[before,after]);
-          else if(r.selectorText!==before)r.selectorText=before;
+          if(r.selectorText===after)changed.set(r,[orig,after]);
+          else if(r.selectorText!==orig)r.selectorText=orig;
         }
       }catch(_){/* A protected stylesheet stays untouched. */}
     }
   };
+  applyPanel.count=()=>changed.size;
+  return applyPanel;
 }
+// VX579: Native game UI preference sync (pokecatch-perf ONLY; NEVER touches the player save key).
+// Disables only pure background decorative loops (weather, glint, bg, glass, banner) while
+// preserving gameplay/combat visual prefs (atk, capture, evo, intro, reward, alive, sleep)
+// and keeping an exact reversible backup of the player's prior setting.
+const NATIVE_PERF_KEY579='pokecatch-perf';
+const NATIVE_PERF_BAK579='pcp-perf-backup579';
+const DECOR_KEYS579=['weather','glint','bg','glass','banner'];
+function syncNativePerf579(enable){
+  try{
+    if(typeof localStorage==='undefined')return {synced:false,changed:false};
+    if(enable){
+      const raw=localStorage.getItem(NATIVE_PERF_KEY579);
+      if(localStorage.getItem(NATIVE_PERF_BAK579)===null){
+        localStorage.setItem(NATIVE_PERF_BAK579,raw===null?'__ABSENT__':raw);
+      }
+      let cur=null;
+      try{cur=raw?JSON.parse(raw):null}catch(_){cur=null}
+      const next=cur&&typeof cur==='object'&&!Array.isArray(cur)?{...cur}:{
+        atk:true,capture:true,evo:true,intro:true,reward:true,
+        weather:true,glint:true,alive:true,banner:true,bg:false,glass:false,sleep:0
+      };
+      let changed=false;
+      for(const k of DECOR_KEYS579){
+        if(next[k]!==false){next[k]=false;changed=true}
+      }
+      if(changed||raw===null)localStorage.setItem(NATIVE_PERF_KEY579,JSON.stringify(next));
+      return {synced:true,changed};
+    }
+    const bak=localStorage.getItem(NATIVE_PERF_BAK579);
+    if(bak!==null){
+      if(bak==='__ABSENT__')localStorage.removeItem(NATIVE_PERF_KEY579);
+      else localStorage.setItem(NATIVE_PERF_KEY579,bak);
+      localStorage.removeItem(NATIVE_PERF_BAK579);
+      return {synced:false,changed:true,restored:true};
+    }
+    return {synced:false,changed:false};
+  }catch(_){return {synced:false,changed:false}}
+}
+globalThis.PCP.syncNativePerf579=syncNativePerf579;
 globalThis.PCP.renderMode519=function({dead,onVis,syncWatch,state}){
   const panelStyle=raidPanel543();
-  let mode='auto',until=0,timeout=0,po=null,prev=0,sweepTimer=0;
-  const history=[],root=document.documentElement,pausedAnims=new WeakSet();
+  let mode='auto',boost=true,until=0,timeout=0,po=null,prev=0,sweepTimer=0,imgTimer=0,imgAt=-Infinity,lazyCount=0;
+  let nativePerfSynced=false,nativePerfRestartHint=false;
+  const history=[],root=document.documentElement,pausedAnims=new WeakSet(),seenImgs=new WeakSet();
+  const addedRootCls=new Set(),addedBodyCls=new Set();
   const mobile=/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)||navigator.maxTouchPoints>1;
   const limited=()=>mode==='lite'||mode==='safe'||mode==='auto'&&(mobile||until>Date.now());
   try{const saved=localStorage.getItem('pcp-render74');if(['lite','full','safe'].includes(saved))mode=saved}catch{}
+  try{const sb=localStorage.getItem('pcp-game-boost579');if(sb==='0')boost=false;else if(sb==='1')boost=true}catch{}
   const style=document.createElement('style');
   style.id='pcp-render74';document.getElementById(style.id)?.remove();
   style.textContent=`
+    html[data-pcp-boost579] #battle-log,
+    html[data-pcp-boost579] #death-counter{contain:layout style paint}
+    html[data-pcp-boost579] :is(#screen-adventure .arena-hud,#screen-adventure .adv-controls,#screen-adventure .newsbar,#team-rail,.statbars){contain:layout style}
+    html[data-pcp-boost579] [data-pcp=minbar]{contain:layout style}
+    html[data-pcp-boost579] #dex-regions .dex-region{content-visibility:auto;contain-intrinsic-block-size:auto 420px;contain:layout style}
+    html[data-pcp-boost579] #dex-regions .dex-cell{content-visibility:auto;contain-intrinsic-block-size:auto 84px;contain:layout style paint}
+    html[data-pcp-boost579] .bag-grid .bag-cell{content-visibility:auto;contain-intrinsic-block-size:auto 48px;contain:layout style paint}
+    html[data-pcp-boost579] .map-body .mp-row{content-visibility:auto;contain-intrinsic-block-size:auto 64px;contain:layout style}
+    html[data-pcp-boost579] :is(.ev-card,.ev-lb-row){content-visibility:auto;contain-intrinsic-block-size:auto 72px;contain:layout style}
+    html[data-pcp-boost579] .fr-list .fr-row{content-visibility:auto;contain-intrinsic-block-size:auto 60px;contain:layout style}
+    html[data-pcp-boost579] :is(.ot-link-row,.ot-dr-list>*){content-visibility:auto;contain-intrinsic-block-size:auto 56px;contain:layout style}
+    html[data-pcp-boost579] #shop-grid :is(.shop-item,.sh-card){content-visibility:auto;contain-intrinsic-block-size:auto 76px;contain:layout style}
+    html[data-pcp-boost579] :is(#pc-grid,#evt-pc,#pen-grid) .pc-cell{content-visibility:auto;contain-intrinsic-block-size:auto 96px}
+    html[data-pcp-boost579].no-bg body::before{animation:none!important;will-change:auto!important}
+    html[data-pcp-boost579].no-glass :is(.modal-root,.evt-pick-back,.arena-hud,.arena .adv-controls,.sb-pill,.fx-skip,#screen-adventure .newsbar,.weather-strike,.weather-fx,[data-pcp=minbar]){backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+    html[data-pcp-boost579].no-weather :is(.season-fx,.season-fx i,canvas.weather-fx){display:none!important;visibility:hidden!important;animation:none!important}
     html[data-pcp-lite] .screen{contain:style}
     html[data-pcp-lite] .screen:not(.active),
     html[data-pcp-lite] #screen-casino:not([data-tab=shop]) .cs-shop,
@@ -210,15 +290,17 @@ globalThis.PCP.renderMode519=function({dead,onVis,syncWatch,state}){
     html[data-pcp-lite] #ug-root .ug:not([data-tab=shop]) .ug-pg-shop,
     html[data-pcp-lite] #ug-root .ug:not([data-tab=exp]) .ug-pg-exp{content-visibility:hidden}
     html[data-pcp-lite] body::before,
-    html[data-pcp-lite] .screen:not(.active){animation:none!important;transition:none!important}
-    html[data-pcp-lite] :is(.season-fx,canvas.weather-fx,canvas.shiny-glint,canvas.cs-rays,canvas.cs-fx,canvas.cs-bulbs,.ev-fx,.ot-bn-fx,.ng-fx){display:none!important;visibility:hidden!important}
+    html[data-pcp-lite] .screen:not(.active),
+    html[data-pcp-lite] .mp-row.gym-bg .row-scene,
+    html[data-pcp-lite] .vg-block{animation:none!important;transition:none!important;will-change:auto!important}
+    html[data-pcp-lite] :is(.season-fx,.season-fx i,canvas.weather-fx,canvas.shiny-glint,canvas.cs-rays,canvas.cs-fx,canvas.cs-bulbs,.ev-fx,.ot-bn-fx,.ng-fx){display:none!important;visibility:hidden!important;animation:none!important}
     html[data-pcp-lite] .cs-mrow .cs-wallet{contain:layout style paint}
     html[data-pcp-lite] :is(.cs-lcd.pop b,.cs-wallet.pop b,.cs-pgauge.pop b){animation:none!important}
     html[data-pcp-lite] .ug-scene,html[data-pcp-lite] #screen-casino .cs-machine{contain:layout style}
     html[data-pcp-lite] #team-rail .sprbox img{animation:none!important}
     html[data-pcp-lite] .cs-wallet b{font-variant-numeric:tabular-nums}
     html[data-pcp-lite] :is(.modal-root,.evt-pick-back,.arena-hud,.arena .adv-controls,.sb-pill,.fx-skip,#screen-adventure .newsbar,.weather-strike,.weather-fx,[data-pcp=minbar]){backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
-    html[data-pcp-lite] :is(#screen-trade,#screen-team,#screen-pension,#evt-pick,#screen-raid,#screen-adventure,#screen-casino,#screen-underground,#screen-map,#screen-dex,#screen-market,#screen-friends,#screen-tower,#modal-root) :is(.sprbox img,.tglow,.shiny-ico,.shiny-glint,.pc-cell img,.art,.sprite,.tuft,.cb-aura,.ev-card,.ev-mon img,.ev-pin,.ev-pin-mon img,.pen-walker img,.pen-walker .shadow,.pen-egg .egg-ic>img,.wrap>img,.tl-node.spot,.lk-sky,.oc-trophy,.oc-tr-mon img,.oc-pn img,.wb-arc,.wb-arc .glo,.wb-mon img,.wb-tr img,.wb-big,.wb-mini img,.bb-boss,.ug-lava,.ug-scene .wrap,.ug-fire i,.ug-flame,.ug-vgeo img,.gd-mons img,.cs-logo span,.cs-lamp,.tb-online .dot,.statbars .bar>i.rk,.new,.pc-evo){
+    html[data-pcp-lite] :is(#screen-trade,#screen-team,#screen-pension,#evt-pick,#screen-raid,#screen-adventure,#screen-casino,#screen-underground,#screen-map,#screen-dex,#screen-pokedex,#screen-market,#screen-friends,#screen-tower,#screen-shop,#modal-root) :is(.sprbox img,.tglow,.shiny-ico,.shiny-glint,.pc-cell img,.dex-cell img,.bag-cell img,.fr-row img,.art,.sprite,.tuft,.cb-aura,.ev-card,.ev-mon img,.ev-pin,.ev-pin-mon img,.pen-walker img,.pen-walker .shadow,.pen-egg .egg-ic>img,.wrap>img,.tl-node.spot,.lk-sky,.oc-trophy,.oc-tr-mon img,.oc-pn img,.wb-arc,.wb-arc .glo,.wb-mon img,.wb-tr img,.wb-big,.wb-mini img,.bb-boss,.ug-lava,.ug-scene .wrap,.ug-fire i,.ug-flame,.ug-vgeo img,.gd-mons img,.cs-logo span,.cs-lamp,.tb-online .dot,.statbars .bar>i.rk,.new,.pc-evo,.mp-ev,.ch-av .pbadge,.badge-big img,.badge-big .pbadge,.rpips,.lz-st-mini img,.lgp-mem img,.adv-trigger .ac-beast img,.tabs button.active img){
       animation:none!important;transition:none!important;filter:none!important;box-shadow:none!important}
     html[data-pcp-lite] :is(.st-sleep .wrap,.st-confusion .wrap,.ev-fx,.ev-card,.statbars .bar>i.rk,.cs-cell.win,.ng-gift,.tw-node.current,.tw-boss.current,.ug-water,.ug-vgeo-art,.mkt-pill.m3):is(::before,::after){
       animation:none!important}
@@ -230,6 +312,55 @@ globalThis.PCP.renderMode519=function({dead,onVis,syncWatch,state}){
     html[data-pcp-lite] [data-pcp=clock]::before{content:"⚡ ";color:#72edca}
   `;
   (document.head||root).append(style);
+  // Apply/restore native game visual降载 classes without overriding player-set classes.
+  function syncNativeClasses(active){
+    const rCls=['no-bg','no-glass','no-weather'],bCls=['still-banners'];
+    if(active){
+      for(const c of rCls){
+        if(!root.classList.contains(c)){root.classList.add(c);addedRootCls.add(c)}
+      }
+      if(addedRootCls.has('no-weather'))root.setAttribute('data-pcp-nw579','1');
+      if(document.body){
+        for(const c of bCls){
+          if(!document.body.classList.contains(c)){document.body.classList.add(c);addedBodyCls.add(c)}
+        }
+      }
+    }else{
+      for(const c of addedRootCls)root.classList.remove(c);
+      addedRootCls.clear();
+      root.removeAttribute('data-pcp-nw579');
+      if(document.body){
+        for(const c of addedBodyCls)document.body.classList.remove(c);
+      }
+      addedBodyCls.clear();
+    }
+  }
+  // Event-driven async image decoding & lazy loading for large non-battle grids.
+  const IMG_LIST_SEL='#dex-regions img,#pc-grid img,#evt-pc img,#pen-grid img,#shop-grid img,#screen-map img,#screen-friends img,#screen-trade img,#screen-market img,#bag-panel img';
+  function enhanceImages(force=false){
+    if(dead()||state.paused||!boost)return 0;
+    const now=performance.now();
+    if(!force&&now-imgAt<2000)return 0;
+    imgAt=now;
+    let updated=0;
+    try{
+      const imgs=document.querySelectorAll(IMG_LIST_SEL);
+      const limit=Math.min(imgs.length,450);
+      for(let i=0;i<limit;i++){
+        const img=imgs[i];
+        if(seenImgs.has(img))continue;
+        seenImgs.add(img);
+        if(!img.getAttribute('decoding')){img.decoding='async';updated++}
+        if(!img.getAttribute('loading')&&!img.complete){img.loading='lazy'}
+      }
+      lazyCount+=updated;
+    }catch(_){}
+    return updated;
+  }
+  function scheduleImages(){
+    if(imgTimer||dead()||state.paused||!boost||document.hidden)return;
+    imgTimer=window.setTimeout(()=>{imgTimer=0;enhanceImages(false)},120);
+  }
   // Web Animations have no animationstart event. Recheck on screen/user
   // changes, with a slow backstop on saves. Avoid a layout flush per save.
   let checkedAt=-Infinity;
@@ -258,13 +389,24 @@ globalThis.PCP.renderMode519=function({dead,onVis,syncWatch,state}){
   function apply(){
     window.clearTimeout(timeout);
     if(dead())return;
+    const boostActive=boost&&!state.paused;
+    root.toggleAttribute('data-pcp-boost579',boostActive);
     root.toggleAttribute('data-pcp-safe',mode==='safe'&&!state.paused);
     root.toggleAttribute('data-pcp-quiet',limited()&&!state.paused);
     const active=limited();
-    root.toggleAttribute('data-pcp-lite',active&&!state.paused);
-    panelStyle(active&&!state.paused);
-    syncAnimations(active&&!state.paused);
-    if(active&&!state.paused)sweep();
+    const liteOn=active&&!state.paused;
+    root.toggleAttribute('data-pcp-lite',liteOn);
+    panelStyle((liteOn||boostActive));
+    syncNativeClasses(boostActive&&mode!=='full');
+    if(!state.paused){
+      const perfRes=syncNativePerf579(boost&&mode!=='full');
+      nativePerfSynced=perfRes.synced;
+      if(perfRes.synced&&perfRes.changed)nativePerfRestartHint=true;
+      else if(!perfRes.synced)nativePerfRestartHint=false;
+    }
+    syncAnimations(liteOn);
+    if(liteOn)sweep();
+    if(boostActive)scheduleImages();
     if(active&&mode==='auto'&&!mobile&&until>Date.now())timeout=window.setTimeout(apply,Math.max(100,until-Date.now()+50));
     syncWatch();
   }
@@ -294,17 +436,22 @@ globalThis.PCP.renderMode519=function({dead,onVis,syncWatch,state}){
       }
     }catch(_){}
   },true);
-  document.addEventListener('click',()=>{if(!dead()&&!state.paused&&root.hasAttribute('data-pcp-lite'))sweep()},true);
+  document.addEventListener('click',()=>{
+    if(dead()||state.paused)return;
+    if(root.hasAttribute('data-pcp-lite'))sweep();
+    if(boost)scheduleImages();
+  },true);
   const reset=()=>{prev=0;apply()};
   onVis(reset,{pre:true});
   if(document.readyState!=='complete')window.addEventListener('load',()=>{
-    if(!dead())panelStyle(limited()&&!state.paused);
+    if(!dead()){panelStyle((limited()||boost)&&!state.paused);if(boost&&!state.paused)enhanceImages(true)}
   },{once:true});
   window.addEventListener('pcp-pause',reset);
   apply();
   return {
     limited,
     sweep,
+    enhanceImages,
     noPrecompute:()=>mode==='safe',
     tick(){
       if(po)return;
@@ -317,10 +464,17 @@ globalThis.PCP.renderMode519=function({dead,onVis,syncWatch,state}){
       mode=value;until=0;apply();window.dispatchEvent(new Event('pcp-mode8'));
       try{localStorage.setItem('pcp-render74',mode)}catch{}
     },
+    changeBoost(value){
+      boost=!!value;
+      try{localStorage.setItem('pcp-game-boost579',boost?'1':'0')}catch{}
+      apply();window.dispatchEvent(new Event('pcp-mode8'));
+    },
     info(){
       const rows=history.filter(x=>Date.now()-x.at<60000);
       const slow=rows.reduce((a,b)=>b.ms>a.ms?b:a,{ms:0,screen:''});
-      return {mode,limited:limited(),lite:root.hasAttribute('data-pcp-lite'),count:rows.length,peak:slow.ms,screen:slow.screen,
+      return {mode,boost,limited:limited(),lite:root.hasAttribute('data-pcp-lite'),
+        nativePerfSynced,nativePerfRestartHint,scopedRules:panelStyle.count(),lazyImgs:lazyCount,
+        count:rows.length,peak:slow.ms,screen:slow.screen,
         timing:po?'长任务':'定时延迟',online:navigator.onLine!==false,paused:state.paused,waiting:state.waiting,synced:state.synced};
     }
   };

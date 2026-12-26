@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "5.3.1",
-  "description": "全面根治14处原生/规划器界面闪烁与折叠自动收起、修复Firefox Android 10处API崩溃与地下对比崩溃、补齐首领爆发招式跨系剪枝/推币校准/Chrome借宠桥/闲时NPC预告缓存命中与首页5项体检字段",
+  "version": "5.4.1",
+  "description": "全面根治14处原生/规划器界面闪烁与折叠自动收起、修复Firefox Android 10处API崩溃与地下对比崩溃、补齐首领爆发招式跨系剪枝/推币校准/Chrome借宠桥/闲时NPC预告缓存命中与首页5项体检字段（完整保留5.4.0游戏原生渲染提帧降载引擎）",
   "permissions": [
     "alarms",
     "storage",
