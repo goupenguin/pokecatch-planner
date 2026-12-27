@@ -18773,8 +18773,8 @@ const now=Date.now();
     const snap=saveSnapshot,program=program8();
     if(!snap?.seed||snap.lockOnly||!program){raidBox8?.remove();return}
     if(!raidData8){
-      raidPromise8??=Promise.all(['species','evo'].map(loadDataOnce)).then(([species,evo])=>{
-        raidData8={species,evo};renderRaid8();
+      raidPromise8??=Promise.all(['species','evo','wild'].map(k=>loadDataOnce(k).catch(e=>k==='wild'?null:Promise.reject(e)))).then(([species,evo,wild])=>{
+        raidData8={species,evo,wild};renderRaid8();
       }).catch(()=>{raidPromise8=null});
       return;
     }
@@ -18815,10 +18815,21 @@ const now=Date.now();
         img.src='https://pokecatch-online.app/assets/pokemon/shiny/'+x.id+'.png';img.alt='';
       }
       add(card,'div',nm(x.id)+(x.id?(x.has?' ✓':' 缺'):''),'font-weight:700;font-size:12px;color:'+(x.has?'#97ebd2':'#ffdb90'));
-      add(card,'small',!x.id?'—':x.missing.length?'家族 '+(x.family.length-x.missing.length)+'/'+x.family.length:'家族已齐','color:#c6d5e9');
+      const subTxt=!x.id?'—':!x.has?'家族 '+(x.family.length-x.missing.length)+'/'+x.family.length:
+        x.missing.length?'家族 '+(x.family.length-x.missing.length)+'/'+x.family.length+(x.canKeep===true?' · 可+1':x.canKeep===false?' · 变糖':''):
+        x.canKeep===true?x.keepLabel:x.canKeep===false?'拿不了·变糖':'家族已齐';
+      const subClr=!x.id||!x.has?'#c6d5e9':x.canKeep===true?'#75f4d4':x.canKeep===false?'#f3b097':'#c6d5e9';
+      add(card,'small',subTxt,'color:'+subClr);
+    }
+    const knownKeep=rows.filter(x=>x.id&&x.canKeep!==null);
+    if(knownKeep.length){
+      const keepAll=knownKeep.filter(x=>x.canKeep===true);
+      const tag601=x=>!x.has?'(缺)':x.keepTag==='mega'?'(留超级)':x.keepTag==='copy'?'(箱0只)':x.keepTag==='evo'?'(可进化)':x.keepTag==='spare'?'(余位)':'';
+      const sumTxt=keepAll.length?'可+1（'+keepAll.length+'/'+knownKeep.length+'）：'+keepAll.map(x=>x.region+' '+nm(x.id)+tag601(x)).join('、'):'今日六区均已满，抓到均会变糖';
+      add(details,'div',sumTxt,'margin-top:4px;color:'+(keepAll.length?'#75f4d4':'#f3b097'));
     }
     for(const x of rows)if(x.missing.length)add(details,'div',x.region+' · 缺 '+x.missing.map(nm).join('、'));
-    add(details,'small','优先补空白家族，其次补本体，仅供参考。');
+    add(details,'small','优先补空白家族，其次补本体；已齐时标明可+1或变糖，仅供参考。');
     const extra=[TZH[program.candy]&&'工厂 '+TZH[program.candy],program.bloc?.boss&&'方块 '+nm(program.bloc.boss),program.mega&&'本周 '+nm(program.mega)].filter(Boolean);
     if(extra.length)add(details,'div',extra.join(' · '));
     box.replaceChildren(body);

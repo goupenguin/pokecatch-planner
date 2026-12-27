@@ -376,6 +376,7 @@ pcpAppBus588.on(document,'click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;pcpAppBus588.on(document,'click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b||b.disabled||b.getAttribute('aria-disabled')==='true')return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(e){report588('bridge.reset',e)}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   pcpAppBus588.on(window,'message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['6.0.1','每日闪光团体战（原生页 + 规划面板）按官方 0.6.332 家族留位规则精准标注六区哪些可 +1 多拿一只（区分留超级 / 箱 0 只 / 可进化 / 余位）、哪些已满拿不了会变糖，并在六区底部汇总「可+1（X/6）」；闪光图鉴已齐时重抽建议自动优先推荐可 +1 而非变糖'],
   ['6.0.0','6.0 里程碑大版本：真实 Chromium 72 小时 CDP 长跑压测全绿（零内存泄漏/零监听漂移/零异常）、根治 game.js 两处潜伏 ReferenceError（启动渲染模式同步 + 幽灵 btn）、单所有权原生插槽注册表与空 catch 清扫（198→4）、规划页重复切页 -53.1% / 全会话 -31.5%、求解器编排 -48.5%、油猴单文件瘦身 876 KB（-11.1%，无 eval 严守 CSP）、跨玩法 Top 3 ROI 引擎与 18 队互斥备战沙盘'],
   ['5.9.0','修复73好友借宠预筛漏强克制Bug（找回g111胜率6.84%→15.04%）、三引擎12759步逐比特提速56%、规划页冷启-24.6%~-29.2%与四视口打磨、地下碎片回收/交易承诺/静默异常健康胶囊界面直出、辅助模块空catch清零(35→0)与全门禁脱钩旧src/'],
   ['5.8.0','根治长挂事件与Worker泄漏（面板监听141→6/点击-54.8%、游戏离页246→0/混合DOM查询-91.7%、后台与读档缓存减算-46%~-60%）、补齐油猴实时匿名借宠桥与0.6.332地下碎片回收/交换需求/联盟首胜三项P1'],
@@ -3001,9 +3002,16 @@ function bosses(mode){const G=D.guides;const isBloc=mode==='bloc',isRaid=mode===
   const dailyOpen486=report?(dailyFold486?.key===dailyKey?dailyFold486.open:!report.finished):false;
   const dailyLoans555=report?.current?(SNAP?.eventTeams?.['raid:'+report.current]||[]).filter(u=>String(u).startsWith('f:')).length:0;
   const dailyAlly555=dailyLoans555?'已借入 '+dailyLoans555+'/4 只好友（进闪光团体战自动合排）':'进闪光团体战自动合排最多 4 只好友';
+  const dailyKeep601=report?.rows?.filter(x=>x.id&&x.canKeep!==null)||[];
+  const dailyKeepOk601=dailyKeep601.filter(x=>x.canKeep===true);
+  const dailyKeepTag601=x=>!x.has?'(缺)':x.keepTag==='mega'?'(留超级)':x.keepTag==='copy'?'(箱0只)':x.keepTag==='evo'?'(可进化)':x.keepTag==='spare'?'(余位)':'';
+  const dailyKeepSum601=dailyKeep601.length?(dailyKeepOk601.length?`可+1（${dailyKeepOk601.length}/${dailyKeep601.length}）：${dailyKeepOk601.map(x=>esc(x.region+' '+nm(x.id)+dailyKeepTag601(x))).join('、')}`:'今日六区均已满，抓到均会变糖'):'';
+  const dailySub601=x=>!x.id?'':!x.has?(x.missing.length?'家族缺 '+x.missing.map(i=>esc(nm(i))).join('、'):'家族已齐'):
+    x.missing.length?'家族缺 '+x.missing.map(i=>esc(nm(i))).join('、')+(x.canKeep===true?' · 可+1':x.canKeep===false?' · 变糖':''):
+    x.canKeep===true?esc(x.keepLabel):x.canKeep===false?'拿不了·变糖':'家族已齐';
   let h=report?`<details id="dailydet" data-fold="daily86" data-daily-key="${esc(dailyKey)}"${report.finished?' class="done441"':''}${dailyOpen486?' open':''} style="margin-top:9px;border-top:1px solid #42506a;padding-top:5px"><summary>✨ ${esc(report.text)} · ${esc(report.action)}</summary>
     ${pair?`<p>自选 2 只 · ${pair.ids.map(i=>esc(nm(i))).join(' ＋ ')} · ${dailyAlly555}</p>`:''}
-    <details data-fold="regions86"><summary>六区名单与缺口</summary><div class="dgrid">${report.rows.map(x=>`<span class="dmini">${x.id?sprImg(x.id,true):''}<small>${x.region}${x.k===report.current?' · 本次':x.k===report.next?' · 重抽':x.eligible?'':' · 未入池'}</small><b>${x.id?esc(nm(x.id))+(x.has?' ✓':' 缺'):'待同步'}</b><small>${x.id?(x.missing.length?'家族缺 '+x.missing.map(i=>esc(nm(i))).join('、'):'家族已齐'):''}</small></span>`).join('')}</div></details></details>`:'<p class="sub">今日名单待游戏同步</p>';
+    <details data-fold="regions86"><summary>六区名单与缺口</summary><div class="dgrid">${report.rows.map(x=>`<span class="dmini">${x.id?sprImg(x.id,true):''}<small>${x.region}${x.k===report.current?' · 本次':x.k===report.next?' · 重抽':x.eligible?'':' · 未入池'}</small><b>${x.id?esc(nm(x.id))+(x.has?' ✓':' 缺'):'待同步'}</b><small${x.has&&x.canKeep===true?' style="color:#75f4d4"':x.has&&x.canKeep===false?' style="color:#f3b097"':''}>${dailySub601(x)}</small></span>`).join('')}</div>${dailyKeepSum601?`<p class="sub" style="margin:5px 0 0;color:${dailyKeepOk601.length?'#75f4d4':'#f3b097'}">${dailyKeepSum601}</p>`:''}</details></details>`:'<p class="sub">今日名单待游戏同步</p>';
   if(!isRaid||isBloc)h='';
   const L=bossList().filter(b=>isBloc?b.cat==='宝可方块首领':isRaid?RAIDCATS.includes(b.cat)&&b.cat!=='宝可方块首领':b.cat!=='宝可方块首领');
   const F=bfilt(isBloc?'bloc':isRaid?'raid':'boss');

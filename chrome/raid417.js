@@ -13,12 +13,14 @@ function signature(s,id,day){
     PCC.raidIds417(s,+id),PCC.zoneStamp507(s,+id),s.elite?.[zone]?.r?.t??s.elite?.[zone]?.t,s.elite?.[zone]?.mcCaught,s.elite?.[zone]?.cx?.caught,s.bossWeather?.[id],
     !!s.bossNight,s.story?.unlocked,s.story?.badges,s.travelTo,s.linkSide,s.under?.slots?.map(x=>x.mons),s.candy?.run?.mons]));
 }
-// Daily draws depend on shiny ownership, not XP, coins or a snapshot timestamp.
+// Daily draws depend on shiny ownership & family keep-slots, not XP, coins or a snapshot timestamp.
 let lastDraw;
 function daily(s,program,tables,day=PCP.ugDate()){
   if(!s||program?.day!==day||!tables?.species?.sp||!tables.evo)return null;
   const key=JSON.stringify([day,PCP.ugOwner(s),program.bosses,program.seed,s.raidDaily,s.story?.badges,s.story?.unlocked,
-    s.dexShiny,(s.mons||[]).filter(m=>m.s||m.shiny).map(m=>m.i)]);
+    s.dexShiny,s.travelTo,s.capture505?.open,s.capture505?.to??s.league89?.link??s.towerInput?.to??null,
+    (s.capture505?.trades||[]).filter(x=>x&&x[1]),!!tables.wild?.catch505,
+    (s.mons||[]).filter(m=>m&&!m.lent&&!m.borrowed&&(m.s||m.shiny)).map(m=>m.link89?m.i+':1':m.i)]);
   if(lastDraw?.key!==key||lastDraw.tables!==tables){
     lastDraw={key,tables,report:PCP.raids8({...s,program8:program},tables,day)};
   }

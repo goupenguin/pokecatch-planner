@@ -1,11 +1,10 @@
 {
-  "version": "6.0.0",
-  "summary": "6.0大版本：72h CDP零泄漏压测全绿、根治game.js两处历史ReferenceError、单所有权插槽、切页-53%、求解器编排-48%、油猴瘦身876KB及跨玩法ROI与18队备战沙盘",
-  "sha256": "93a5a7e27032dffb94583d7b47ef4b0490bbea62aab8e374bb802a3ec92a302c",
-  "firefoxSha256": "ffec1f0dc5250f03bc1e270678e0e3d70afff78cab3db142454d5f35ef22753c",
-  "userscriptSha256": "e531b4892d1a3dac4ab15ac982cd06412eb21fd1a22260451d411d2b882c2098",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/7f89ccc995871ec30d9f7aeb607c424accfeddfc/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/7f89ccc995871ec30d9f7aeb607c424accfeddfc/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/7f89ccc995871ec30d9f7aeb607c424accfeddfc/pcplanner.user.js",
-  "revision": "7f89ccc995871ec30d9f7aeb607c424accfeddfc"
+  "version": "6.0.1",
+  "summary": "6.0.1：每日闪光团体战精准标明各区可+1多拿一只（留超级/箱0只/可进化/余位）还是拿不了会变糖，重抽建议直判可+1优先；含6.0全套72h CDP零泄漏与提速成果",
+  "sha256": "4ad1f73c7d71f486928accff3ee22b84464af1e1d12818ca6a5938563c777f4c",
+  "firefoxSha256": "bd983beddd17fa9ec6b2c19456cccc1a293b79c58f43ba9ad761364b9a5a79f1",
+  "userscriptSha256": "a141ca6aa2a68e37c0774e887f346ed8d9662360e3997c577aaeaaabcb80e7d0",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }

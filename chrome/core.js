@@ -7441,6 +7441,111 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
    }
    return {open,draw,reroll,current,count};
  }
+ const keepGraph601=new WeakMap();
+ const regionDex601={kanto:[1,151],johto:[152,251],hoenn:[252,386],sinnoh:[387,493],unova:[494,649],kalos:[650,721]};
+ function keepRules601(D){
+   if(D?.wild?.catch505)return D.wild.catch505;
+   const sp=D?.species?.sp;if(!sp)return null;
+   let cached=keepGraph601.get(sp);
+   if(cached)return cached;
+   const parent={},kids={},mega={},other={},legend=[];
+   const addEdge=(from,to)=>{
+     if(!sp[from]||!sp[to])return;
+     if(parent[to]==null)parent[to]=from;
+     (kids[from]||(kids[from]=[])).includes(to)||kids[from].push(to);
+   };
+   for(const [toStr,ways] of Object.entries(D?.evo?.from||{})){
+     const to=+toStr;
+     for(const w of ways||[])addEdge(+w.from,to);
+   }
+   addEdge(233,474);
+   for(const [f,t] of [[41201,41301],[41202,41302],[42201,42301],[59201,59301]])addEdge(f,t);
+   const isMegaId=(id,info)=>!!(info?.m&&info.b&&id>=70000&&id<80000&&Math.floor((id-70000)/10)===info.b);
+   const rootOf=id=>{let x=isMegaId(id,sp[id])?sp[id].b:id;while(parent[x]!=null)x=parent[x];return x};
+   const roots={};
+   for(const [idStr,info] of Object.entries(sp)){
+     const id=+idStr;if(!info)continue;
+     if(info.b)other[id]=info.b;
+     if(info.L)legend.push(id);
+     if(isMegaId(id,info)&&!sp[info.b]?.L)(mega[info.b]||(mega[info.b]=[])).push(id);
+     const r=rootOf(id);if(r!==id)roots[id]=r;
+   }
+   for(const [k,arr] of Object.entries(kids)){
+     const rk=rootOf(+k),filt=arr.filter(c=>rootOf(c)===rk);
+     if(filt.length)kids[k]=filt;else delete kids[k];
+   }
+   cached={roots,kids,mega,other,one:[489,17201],legend};
+   keepGraph601.set(sp,cached);
+   return cached;
+ }
+ // Exact mirror of official Game.isDup / fitsFamily / unplaced for shiny rewards
+ // (including Daily Shiny Raid captures where room=false so only isDup blocks +1).
+ function shinyKeep601(s,D,id,reg){
+   const unknown={canKeep:null,keepTag:null,keepLabel:'',ownCopies:null};
+   const rules=keepRules601(D);
+   if(!rules||!s||!Array.isArray(s.mons)||(!s.mons.length&&(s.dexShiny?.length||0)>0))return unknown;
+   const cfg=s.capture505;
+   const open=new Set(['kanto']);
+   const openSrc=Array.isArray(cfg?.open)?cfg.open:Array.isArray(s.travelTo)&&s.travelTo.length?s.travelTo:null;
+   if(openSrc){for(const k of openSrc)if(typeof k==='string')open.add(k)}
+   else for(let i=0;i<regions.length;i++)if(s.story?.badges?.includes(medals[i])||s.story?.unlocked>last[i])open.add(regions[i]);
+   const ranges=[];
+   for(const k of open)if(regionDex601[k])ranges.push(regionDex601[k]);
+   const reached=i=>{
+     const num=rules.other?.[i]||i;
+     for(let r=0;r<ranges.length;r++)if(num>=ranges[r][0]&&num<=ranges[r][1])return true;
+     return false;
+   };
+   const megaOpen=open.has('kalos');
+   const to=cfg?.to??s.league89?.link??s.towerInput?.to??null;
+   const side=k=>!!to&&(k==='kanto2'?'johto':k||'kanto')===to?1:0;
+   const hold=new Map();
+   const add=(mid,z)=>{if(mid>0){const key=mid*2+z;hold.set(key,(hold.get(key)||0)+1)}};
+   for(const m of s.mons){
+     if(!m||m.lent||m.borrowed||!(m.s||m.shiny))continue;
+     add(+m.i,to&&m.link89!=null?+m.link89:side(m.towerRegion));
+   }
+   for(const tr of cfg?.trades||[])if(tr&&tr[1])add(+tr[0],side(tr[2]));
+   const evalOne=(mid,rk)=>{
+     if(!mid||!Number.isInteger(+mid))return unknown;
+     mid=+mid;
+     const z=side(rk),n=i=>hold.get(i*2+z)||0,ownCopies=n(mid);
+     if(ownCopies===0)return {canKeep:true,keepTag:'copy',keepLabel:'可+1·箱0只',ownCopies:0};
+     const only=!!rules.one?.includes(mid);
+     if(only)return {canKeep:false,keepTag:'candy',keepLabel:'拿不了·变糖',ownCopies};
+     const legend=!!(rules.legend?.includes(mid)||D?.species?.sp?.[mid]?.L);
+     if(legend)return {canKeep:true,keepTag:'legend',keepLabel:'可+1',ownCopies};
+     const root=rules.roots?.[mid]||mid;
+     const kids=i=>rules.kids?.[i]||[];
+     let head=root;
+     while(!reached(head)&&kids(head).length===1)head=kids(head)[0];
+     const outside=(plus,useMega,useRootSpare)=>{
+       let spare=0;
+       const visit=(i,isMega)=>{
+         const copies=n(i)+(plus&&i===mid?1:0);
+         let space=((isMega?useMega:reached(i))||copies)?1:0;
+         if(useRootSpare&&i===head)space++;
+         for(const child of kids(i))space+=visit(child,false);
+         for(const mg of rules.mega?.[i]||[])if(useMega||n(mg)||(plus&&mg===mid))space+=visit(mg,true);
+         space-=copies;
+         if(space<0)spare-=space;
+         return Math.max(0,space);
+       };
+       visit(root,false);
+       return Math.max(0,spare-(useRootSpare&&!reached(head)&&!n(head)&&!(plus&&head===mid)?1:0));
+     };
+     const fits=outside(true,megaOpen,true)===outside(false,megaOpen,true);
+     if(!fits)return {canKeep:false,keepTag:'candy',keepLabel:'拿不了·变糖',ownCopies};
+     if(megaOpen&&outside(true,false,true)!==outside(false,false,true)){
+       return {canKeep:true,keepTag:'mega',keepLabel:'可+1·留超级',ownCopies};
+     }
+     if(outside(true,megaOpen,false)===outside(false,megaOpen,false)){
+       return {canKeep:true,keepTag:'evo',keepLabel:'可+1·可进化',ownCopies};
+     }
+     return {canKeep:true,keepTag:'spare',keepLabel:'可+1·余位',ownCopies};
+   };
+   return id!=null?evalOne(id,reg):evalOne;
+ }
  function raids8(s,D,day=P.ugDate()){
    const f=s?.program8;if(!f||f.day!==day||!D?.evo||!D.species?.sp)return null;
    const have=P.shinyOwned(s),uid=s.seed?.id;
@@ -7452,26 +7557,37 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
    const used=!!(draw?.rerolled||reroll),current=state.current||(draw||reroll?null:first);
    const finished=!!(state.count&&current);
    const next=!used&&!finished&&ready&&pool.includes(current)?order8(pool.filter(k=>k!==current),f.seed,uid,true):null;
+   const keepEval=shinyKeep601(s,D);
+   const evalKeep=typeof keepEval==='function'?keepEval:()=>keepEval;
    const rows=regions.map((k,i)=>{
      const id=f.bosses[k],known=!!D.species.sp[id],family=known?family8(D.evo,id):[];
      const missing=family.filter(x=>!have.has(x)),has=have.has(id);
-     const score=!known?-1:!has?(missing.length===family.length?4:3):missing.length?1:0;
-     return {k,region:names[i],id:known?id:null,has,missing,family,score,eligible:pool.includes(k)};
+     const keep=known?evalKeep(id,k):{canKeep:null,keepTag:null,keepLabel:'',ownCopies:null};
+     const score=!known?-1:!has?(missing.length===family.length?40:30):missing.length?(keep.canKeep===true?20:15):(keep.canKeep===true?10:0);
+     return {k,region:names[i],id:known?id:null,has,missing,family,score,eligible:pool.includes(k),
+       canKeep:keep.canKeep,keepTag:keep.keepTag,keepLabel:keep.keepLabel,ownCopies:keep.ownCopies};
    });
    const a=rows.find(x=>x.k===current),b=rows.find(x=>x.k===next);
    const label=x=>x?.id?D.species.sp[x.id].n:'待同步';
    let action='等游戏同步今日抽取名单';
    if(finished)action='本日已完成';
    else if(a?.id){
-     if(used)action='已重抽，保留当前结果';
+     if(used)action='已重抽，保留当前结果'+(a.has&&a.canKeep===true?'（'+a.keepLabel+'）':a.has&&a.canKeep===false?'（已满会变糖）':'');
      else if(!b?.id)action=pool.length===1?'仅一个地区可抽':'重抽结果待同步';
-     else action=b.score>a.score?'建议重抽 · '+(b.score===4?'可补全新家族':b.score===3?'可补缺失本体':'当前家族已齐'):
-       a.score===b.score?'建议保留 · 补缺价值相同':'建议保留 · 当前更能补缺';
+     else if(b.score>a.score){
+       action='建议重抽 · '+(b.score===40?'可补全新家族':b.score===30?'可补缺失本体':b.score===20?'家族未齐且可+1':b.score===15?'可补家族缺口':'可+1多拿一只（本次会变糖）');
+     }else if(a.score>b.score){
+       action='建议保留 · '+(a.score===10&&b.score===0&&b.canKeep===false?'本次可+1（重抽会变糖）':'当前更能补缺');
+     }else{
+       action='建议保留 · '+(a.score===10?'两侧均可+1':a.score===0&&a.canKeep===false&&b.canKeep===false?'两侧均已满会变糖':'补缺价值相同');
+     }
    }
-   return {rows,current,next,first,used,finished,action,locked:!!draw,
+   const keepRows=rows.filter(x=>x.id&&x.canKeep===true);
+   const candyRows=rows.filter(x=>x.id&&x.canKeep===false);
+   return {rows,current,next,first,used,finished,action,locked:!!draw,keepRows,candyRows,
      text:(used?'已重抽 ':draw?'本次 ':'首抽预计 ')+label(a)+(b?.id?' → 重抽 '+label(b):'')};
  }
- Object.assign(P,{day8,order8,raids8,raidStatus488,family8,megaIds417,megaEvent417});
+ Object.assign(P,{day8,order8,raids8,raidStatus488,family8,megaIds417,megaEvent417,shinyKeep601});
  // VX575: Explicit #evt-pick difficulty parser (精英✦ vs 精英 I..V) + statistically rigorous win-rate auditor.
  const ROMAN575={I:1,II:2,III:3,IV:4,V:5,'Ⅰ':1,'Ⅱ':2,'Ⅲ':3,'Ⅳ':4,'Ⅴ':5};
  function parsePickerMode575(h2,marked,elite){

@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "6.0.0",
-  "description": "6.0大版本：72h CDP零泄漏压测全绿、根治game.js两处历史ReferenceError、单所有权插槽、切页-53%、求解器编排-48%、油猴瘦身876KB及跨玩法ROI与18队备战沙盘",
+  "version": "6.0.1",
+  "description": "6.0.1：每日闪光团体战精准标明各区可+1多拿一只（留超级/箱0只/可进化/余位）还是拿不了会变糖，重抽建议直判可+1优先；含6.0全套72h CDP零泄漏与提速成果",
   "permissions": [
     "alarms",
     "storage",
