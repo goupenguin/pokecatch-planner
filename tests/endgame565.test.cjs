@@ -12,7 +12,7 @@ const eg=D.endgame565;
 assert.equal(eg.v,1);
 assert.equal(Object.keys(eg.candy).length,18,'all 18 candy types');
 assert.equal(Object.keys(eg.bloc).length,16,'all 16 pokeblock bosses');
-assert.equal(Object.keys(eg.ug).length,6,'all 6 underground biomes');
+assert.equal(Object.keys(eg.ug).length,12,'all 12 underground biomes');
 for(const [type,team] of Object.entries(eg.candy)){
   assert.equal(team.length,6,'candy '+type+' has 6 mons');
   for(const [id,s] of team)assert(G.open408({i:id,s},D.whole403),'candy open '+id+':'+s);

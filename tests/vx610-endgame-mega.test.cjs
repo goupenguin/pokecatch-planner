@@ -36,7 +36,7 @@ for(const all of [false,true]){
     assert(G.open408({i,s},whole,all));
     assert.deepEqual([plus,minus],eg.tastes[i]);
   }
-  for(const [mode,n,size] of [['candy',18,6],['bloc',16,10],['ug',6,3]]){
+  for(const [mode,n,size] of [['candy',18,6],['bloc',16,10],['ug',12,3]]){
     assert.equal(Object.keys(tier[mode]).length,n);
     for(const team of Object.values(tier[mode])){
       assert.equal(team.length,size);
@@ -48,7 +48,7 @@ for(const all of [false,true]){
 }
 const pre=spawnSync(process.execPath,['scripts/precompute-endgame565.cjs','--check'],{cwd:root,encoding:'utf8'});
 assert.equal(pre.status,0,pre.stderr);
-console.log('PASS VX610A 42 + 8 Megas, 80 legal teams, shared canonical tastes, precompute --check');
+console.log('PASS VX610A 42 + 8 Megas, 92 legal teams, shared canonical tastes, precompute --check');
 
 const pairs=[[383,73831],[214,72141],[382,73821],[150,71501]];
 const mon=(i,s=1,done=false)=>({i,s,u:i+':'+s,w:'box',l:100,r:5,

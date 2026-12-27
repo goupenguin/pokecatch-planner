@@ -1,7 +1,7 @@
 'use strict';
 // Offline, deterministic endgame solver (no trainer save).
 // Computes globally consistent canonical tastes and endgame teams in two scopes
-// across all 18 Candy Factory types, 16 Pokeblock bosses, 6 Underground biomes, and Raid cores.
+// across all 18 Candy Factory types, 16 Pokeblock bosses, 12 Underground biomes, and Raid cores.
 const fs=require('node:fs'),path=require('node:path');
 const root=path.resolve(__dirname,'../chrome');
 const data=k=>JSON.parse(fs.readFileSync(path.join(root,'data',k+'.json'),'utf8'));
@@ -69,17 +69,38 @@ for(const boss of bosses){
   for(const all of [false,true])for(const m of solveBloc(boss,all))vote(m.i,m.plus,1);
 }
 
+const speciesIds=Object.keys(D.species.sp).map(Number);
+const sh=C.shinyCtx({dexShiny:speciesIds});
+const full=speciesIds.map(i=>({i,u:String(i),s:1,l:100,r:5,_o:{taste:1+C.tasteGain(25)}}));
+function solveUnderground(b,mons){
+  const pool=C.ugPool(b,mons,sh,16),ranked=[];
+  const order=(a,b)=>b.depth-a.depth||a.ids[0]-b.ids[0]||a.ids[1]-b.ids[1]||a.ids[2]-b.ids[2];
+  for(let i=0;i<pool.length-2;i++)for(let j=i+1;j<pool.length-1;j++)for(let k=j+1;k<pool.length;k++){
+    const team=[pool[i],pool[j],pool[k]];
+    if(!F.legal(team)||!C.teamLegal(team,C.BOSSRULE.ug))continue;
+    ranked.push({team,ids:team.map(m=>m.i).sort((a,b)=>a-b),depth:C.ugDepthFast(b,team,sh,1,16,7)});
+  }
+  const finalists=ranked.sort(order).slice(0,10);
+  for(const entry of finalists){
+    entry.depth=C.ugDepth(b,entry.team,sh,1,24,7);
+    if(!Number.isFinite(entry.depth))throw Error('Underground engine unavailable: '+b);
+  }
+  return finalists.sort(order)[0]?.team.map(m=>m.i);
+}
+
 // Some old guide entries pair a Mega with its base. Skip the whole illegal
 // lineup and take the next complete, legal team in guide order.
 function guideTeams(includeAllMega){
   const allowed=i=>G.open408({i,s:1},D.whole403,includeAllMega);
   const ug={},raidCount=new Map();
-  for(const [biome,guide] of Object.entries(D.guides.underground)){
-    const best=guide.withLegend.find(({ids})=>ids.length===3&&ids.every(allowed)&&
-      F.legal(ids.map(i=>({i,s:1}))));
-    if(!best)throw Error('No legal underground team: '+biome);
-    ug[biome]=best.ids.map(id=>[id,1]);
-    for(const id of best.ids)vote(id,neutralPlus(id),1);
+  const mons=full.filter(m=>allowed(m.i));
+  for(const biome of C.ugBiomes()){
+    const guide=D.guides.underground[biome];
+    const ids=guide?guide.withLegend.find(({ids})=>ids.length===3&&ids.every(allowed)&&
+      F.legal(ids.map(i=>({i,s:1}))))?.ids:solveUnderground(biome,mons);
+    if(!ids||!C.teamLegal(ids.map(i=>({i,s:1,u:String(i)})),C.BOSSRULE.ug))throw Error('No legal underground team: '+biome);
+    ug[biome]=ids.map(id=>[id,1]);
+    for(const id of ids)vote(id,neutralPlus(id),1);
   }
   for(const mr of D.guides.megaRaids||[]){
     for(const id of mr.elites?.['5']?.at(-1)?.ids||[]){
