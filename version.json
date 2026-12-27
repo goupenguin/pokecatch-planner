@@ -1,11 +1,10 @@
 {
-  "version": "6.1.2",
-  "summary": "6.1.2：地下自动换队遇到线程断开、资料加载失败或启动无响应时自动重新配队，核对通过才填入。",
-  "sha256": "c59a17e2346ce7a225d5c293508cc35e93ec45e1fcd794cdfffeab693245e9e7",
-  "firefoxSha256": "e99c1aa317b0e57e398c3aeca0aefccbcf3786e418cb7bff735d989e04a7a0db",
-  "userscriptSha256": "484492dfc98d889f25cb7b5dd050fef4f0df323352cb580678df96fd44fe2675",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/ba058247bc6417938d9af1340343582e81679109/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/ba058247bc6417938d9af1340343582e81679109/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/ba058247bc6417938d9af1340343582e81679109/pcplanner.user.js",
-  "revision": "ba058247bc6417938d9af1340343582e81679109"
+  "version": "6.1.3",
+  "summary": "6.1.3：对战塔默认全程自动换人，重打预测逐趟从第 1 层独立模拟，保留实战续算。",
+  "sha256": "046e2c7cc215f70d0c67790078c9a73bea7f1af8e94342701aed9152e8082135",
+  "firefoxSha256": "a011d2473105a20841a25fe23447481ff6adb52835a44a6f7b1300518d164f29",
+  "userscriptSha256": "75802c4e70350e0050510362f18b2ae810f58b86ff30ce9b883ad610a5430d4a",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
