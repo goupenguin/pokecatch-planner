@@ -90,6 +90,27 @@ function loadOfficialBundle(bundlePath) {
   return { win: win.__OFF || win, src };
 }
 
+// The Chroma table is closure-local (ve in 0.6.332, Le in 0.6.342).
+// Match its numeric pairs, not the minified name shared with unrelated objects.
+function legendaryMegaChromaRules(src, calcJs) {
+  const ids = [71501, 71502, 73801, 73811, 73821, 73831, 73841, 77191];
+  const table = src.match(/=\s*\{\s*144:\s*\[[\d.]+,[\d.]+\],145:\s*\[[^\]{}]+\],([^{}]+)\}/)?.[1];
+  if (!table) return { legendaryMegaChromaTable: false };
+  const scales = new Map();
+  for (const [, id, hp, power] of table.matchAll(/(\d+):\[([\d.]+),([\d.]+)\]/g)) {
+    scales.set(Number(id), [Number(hp), Number(power)]);
+  }
+  if (!ids.some(id => scales.has(id))) return {}; // Before 0.6.341
+  const lzt = JSON.parse(calcJs.match(/const LZT=(\{.*\});/)?.[1] || '{}');
+  const checks = {};
+  for (const id of ids) {
+    const row = lzt[id], scale = scales.get(id);
+    checks['legendaryMegaChroma' + id] = !!scale && [0, 1].every(i =>
+      Number.isFinite(row?.c?.[i]) && Math.abs(row.c[i] - row.n?.[i] * scale[i]) <= 1e-6);
+  }
+  return checks;
+}
+
 function auditBundle(bundlePath) {
   const { win, src } = loadOfficialBundle(bundlePath);
   const core569 = require('../chrome/combat-core569.js');
@@ -183,7 +204,7 @@ function auditBundle(bundlePath) {
   }
   summary.moves = { localCount: movesData.mv.length, darkraiDarkVoid28: offHasDarkVoid28 && !offHasHypnosis && calcHasDarkVoid28, diffs: moveDiffs };
 
-  // 4. Outer 0.6.332 rules parity (MegaChapters, houndoominite indoor, SHINY_OFFERS=3, GEM_SHARDS, LEGEND_PITY, Tower.ABOVE=10)
+  // 4. Outer rules parity, including Legendary Mega Chroma from 0.6.341.
   const megaData = readJson('chrome/data/mega.json');
   const rulesChecks = {
     naturalMegaChapters: coreJs.includes("'slowbronite'") && coreJs.includes("'glalitite'") && coreJs.includes("'sharpedonite'") && src.includes('slowbronite') && src.includes('glalitite') && src.includes('sharpedonite'),
@@ -192,7 +213,8 @@ function auditBundle(bundlePath) {
     gemShards: src.includes('GEM_SHARDS:[5,10,20,50]') && JSON.stringify(core569.RULES.gemShards) === '[5,10,20,50]',
     legendPity250: src.includes('LEGEND_PITY') && core569.RULES.legendPityStart === 250,
     doubleSwitchHarmonic: src.includes('Math.log2') && read('chrome/tower-engine.js').includes('Pa566') && read('chrome/candy-engine.js').includes('Pa566'),
-    towerAbove10: src.includes('ABOVE:10') && read('chrome/tower-engine.js').includes('ABOVE:10')
+    towerAbove10: src.includes('ABOVE:10') && read('chrome/tower-engine.js').includes('ABOVE:10'),
+    ...legendaryMegaChromaRules(src, calcJs)
   };
   let ruleDiffs = 0;
   for (const [k, ok] of Object.entries(rulesChecks)) {
@@ -242,4 +264,4 @@ if (require.main === module) {
   if (check && !report.ok) process.exit(1);
 }
 
-module.exports = { auditBundle, loadOfficialBundle };
+module.exports = { auditBundle, loadOfficialBundle, legendaryMegaChromaRules };
