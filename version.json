@@ -1,11 +1,10 @@
 {
-  "version": "6.1.7",
-  "summary": "6.1.7：根治正在合排与自动组队卡死（补齐好友借宠强制刷新与跨页回退零监听泄漏、自动化异常必关编队窗防堵锁、solve161等待8秒看门狗、浏览界面不误停组队与合排缓存81%减算）。",
-  "sha256": "d78126a731ffba2ec60cfb91ce40d0a385f6967803c4b76022ffb00ea1cbf8bf",
-  "firefoxSha256": "15ab47aa9374ff0723f6a97c87c88d2fb8fe2becae0688c884eafb85f2f42bad",
-  "userscriptSha256": "676ae02121a4307c13b7a997b5a542c25cc3159957d262295d0df06bee5781eb",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/05515750f02b00dcad983a5285ebf25f727d07de/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/05515750f02b00dcad983a5285ebf25f727d07de/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/05515750f02b00dcad983a5285ebf25f727d07de/pcplanner.user.js",
-  "revision": "05515750f02b00dcad983a5285ebf25f727d07de"
+  "version": "6.2.0",
+  "summary": "6.2.0：完整同步官方 0.6.35 地下大改版（新增繁茂/工业/冰封/骸骨/巢穴/陨石共 12 主题、30秒基础/按起点阶梯及 ≥250 层 5 秒深层挖墙计时、12 主题动态边际概率降算防爆堆、原生选队窗灰格防误拖与自带起点下拉兼容，及 #56 构建 cd5ebdd3b7 登记）。",
+  "sha256": "9cc1ef8b415f2dbd6e8e6f82a8d9de9817dc1595d43132e5afe3310f98b5a64c",
+  "firefoxSha256": "e191ef3ee67566989012e74b4978bea0f123f48f896eefeeecf0ef00db574778",
+  "userscriptSha256": "94dbb6860a483ae9b1ca9c810f36690b5ba6402ba1f0cce527db7aa08c4a87a3",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }

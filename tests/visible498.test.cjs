@@ -771,7 +771,8 @@ async function main() {
         const onVisCode = sliceBetween(patchedSrc, 'const onWin=', '// One visible tab drives');
         const l1233 = sliceBetween(patchedSrc, "document.addEventListener('visibilitychange',()=>{\n  syncWatch();", '\nsyncWatch();');
         const recheckCode = sliceBetween(patchedSrc, 'function recheck220(', 'function pilotLive7(');
-        const probeCode = patchedSrc.slice(patchedSrc.lastIndexOf('function onProbe441('), patchedSrc.lastIndexOf('\n}'));
+        const probeEnd = patchedSrc.lastIndexOf('\n  })();');
+        const probeCode = patchedSrc.slice(patchedSrc.lastIndexOf('function onProbe441('), probeEnd > 0 ? probeEnd : patchedSrc.lastIndexOf('\n}'));
         vm.runInNewContext(`
           ${onVisCode}
           onVis(refreshOwner,{pre:true});

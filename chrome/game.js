@@ -19454,4 +19454,5 @@ if(typeof onGlobal588==='function'){
   // A BFCache document is frozen, then resumed with the same JS instance.
   onGlobal588(window,'pagehide',e=>{if(!e.persisted)teardownGame588()});
 }
-})(); }
+  })();
+}

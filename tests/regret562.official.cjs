@@ -125,9 +125,10 @@ if (fs.existsSync(officialPath)) {
     .map((id, k) => ({ u: 'm' + id, i: id, l: 100, r: 5, s: k % 3 === 0 ? 1 : 0, w: 'box' }));
   const sh = C.shinyCtx({ dexShiny: Object.keys(D.species.sp).map(Number), under: {}, mons: fullMons });
 
+  const biomes = C.ugBiomes();
   const offGridStars = [49317, 491, 77191, 72481, 74481, 72001, 485, 242, 700];
   let poolHits = 0, fastNonNull = 0;
-  for (const b of C.ugBiomes()) {
+  for (const b of biomes) {
     const pool = C.ugPool(b, fullMons, sh, 24);
     for (const id of offGridStars) if (pool.some(m => m.i === id)) poolHits++;
     const offTeam = [49317, 74481, 72001].map(id => fullMons.find(m => m.i === id));
@@ -137,8 +138,8 @@ if (fs.existsSync(officialPath)) {
     // Calibrated within reasonable bounds of real engine
     assert.ok(Math.abs(fFast - fReal) < 90, `synthGrid562[${b}] calibrated: fast=${fFast.toFixed(1)} vs real=${fReal.toFixed(1)}`);
   }
-  assert.equal(fastNonNull, 6, 'all 6 biomes support off-grid teams in ugDepthFast');
-  assert.ok(poolHits >= 15, `off-grid stars surfaced in ugPool(24): ${poolHits}/54 (was 8/54)`);
+  assert.equal(fastNonNull, biomes.length, `all ${biomes.length} biomes support off-grid teams in ugDepthFast`);
+  assert.ok(poolHits >= 15, `off-grid stars surfaced in ugPool(24): ${poolHits}/${biomes.length * offGridStars.length} (was 8/54)`);
 
   // Permutation invariance for ugDepthFast and ugDepth (non-fixed)
   const tA = [49317, 74481, 72001].map(id => fullMons.find(m => m.i === id));

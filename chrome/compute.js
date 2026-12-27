@@ -509,7 +509,7 @@ function dispatchSlots(under,runs,order){
   const themes=dispatchThemes(C());
   const active=order.map(bay=>under.slots?.find(slot=>slot.bay===bay)?.theme||null);
   const next=order.map(bay=>under.next?.[bay]||null);
-  if(themes.length>7&&themes.length>=2*order.length)
+  if(themes.length>7&&themes.length>=2*order.length&&[...active,...next].every(b=>!b||themes.includes(b)))
     return dispatchMarginals(themes,order,runs,active,next);
   return dispatchEnumerated(themes,order,runs,active,next);
 }
