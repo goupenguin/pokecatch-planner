@@ -2251,6 +2251,10 @@ function profileSnapshot185(view){
     view.message=message;
     if(view===active)scheduleRefresh();
   }
+  // Only the native card uses this preference. The party planner stays yellow.
+  const red615=Object.freeze([null,null,96,89,83,77]);
+  const line615=(view,rank)=>view.mode615==='red'?red615[rank]:calc.YELLOW[rank];
+  const key615=owner=>'pcpCardLine615-'+owner;
   function feedNote554(view,snap,level,line,rank){
     if(!view.rare.checked)return '只用经验糖';
     const items=snap.items,keep=reserve429.n;
@@ -2276,7 +2280,16 @@ function profileSnapshot185(view){
     const xpMax576=/\S/.test(xpSpan)&&!parseLiveXp(xpSpan);
     if(!xpMax576)view.reached100=false;
     const level=(rawLv>=99||hasRkBtn||view.reached100)&&xpMax576&&(hasRkBtn||card.querySelector('.dc-candy[disabled]'))?100:rawLv;
-    const line=calc.YELLOW[rank],head='黄线 '+line+' 级';
+    const red=view.mode615==='red',line=line615(view,rank);
+    const head=red?(line?'红线 '+line+' 级':'红线 不喂'):'黄线 '+line+' 级';
+    const hint=head+'，点击切换到'+(red?'黄线':'红线');
+    if(box.title!==hint){box.title=hint;box.setAttribute('aria-label',hint)}
+    if(box.dataset.mode!==view.mode615){
+      box.dataset.mode=view.mode615;
+      box.style.setProperty('color',red?'#ffb5be':'#ffe18c','important');
+      box.style.setProperty('background',red?'#4c1824':'#402e0c','important');
+      box.style.setProperty('border-color',red?'#cc6173':'#b89243','important');
+    }
     if(box.textContent!==head)box.textContent=head;
     if(snap&&view.familySnap!==snap){
       familyDex34(card,snap);view.familySnap=snap;
@@ -2286,8 +2299,14 @@ function profileSnapshot185(view){
       view.identity=target440(card);
       view.rare.checked=saveObject?.candyRare!==false;
       const key='pcpFeedRare514-'+view.owner;
-      stGet(key).then(settings=>{
-        if(view!==active||view.job||view.explicitRare||typeof settings[key]!=='boolean')return;
+      const lineKey=key615(view.owner);
+      stGet([key,lineKey]).then(settings=>{
+        if(view!==active||view.job)return;
+        if(!view.ready615){
+          view.mode615=settings[lineKey]==='red'?'red':'yellow';
+          view.ready615=true;scheduleRefresh();
+        }
+        if(view.explicitRare||typeof settings[key]!=='boolean')return;
         view.rare.checked=settings[key];view.explicitRare=true;scheduleRefresh();
       });
       const id=Number(card.querySelector('.dc-hero img.art')?.getAttribute('src')?.match(/\/(\d+)\.(?:gif|png|webp)/)?.[1]);
@@ -2296,15 +2315,17 @@ function profileSnapshot185(view){
       view.member=matches.length===1?matches[0]:null;
     }
     const full=level===100,rankBtn=card.querySelector('.rk-btn');
-    const reason=!view.owner||!snap||!dataPack?'正在读取资料':!view.member?'无法唯一识别宝可梦':
+    const locked615=!view.ready615||!!view.job||!snap||view.owner!==PCP.ugOwner(snap)||view.owner!==reserve429.owner;
+    if(box.disabled!==locked615)box.disabled=locked615;
+    const reason=!view.ready615||!view.owner||!snap||!dataPack?'正在读取资料':!view.member?'无法唯一识别宝可梦':
       view.identity!==target440(card)||view.owner!==PCP.ugOwner(snap)||reserve429.owner!==view.owner?'账号或宝可梦已变更':
       card.querySelector('.dc-tag.away')?'外出中':!level?'等级未同步':full?
-      (rank===5?'已满阶':rankBtn?(rankBtn.disabled||rankBtn.hidden?rankBtn.title||'暂不可升阶':''):(view.reached100?'':'暂不可升阶')):!line?'等级未同步':'';
+      (rank===5?'已满阶':rankBtn?(rankBtn.disabled||rankBtn.hidden?rankBtn.title||'暂不可升阶':''):(view.reached100?'':'暂不可升阶')):!line?(red&&rank<2?'本阶练到 100 级，不用糖':'等级未同步'):'';
     const text=view.job?'取消喂糖':full?(rank===5?'满级':'升阶'):'一键喂糖';
     if(action.textContent!==text)action.textContent=text;
     const disabled=!view.job&&!!reason;
     if(action.disabled!==disabled)action.disabled=disabled;
-    const target=full?'100 级':head;
+    const target=full?'100 级':head+(line&&level>=line?' · 已达标':'');
     const info=target+' · '+(view.message||reason||(full?'需游戏确认':view.job?'喂糖中':feedNote554(view,snap,level,line,rank)));
     if(view.info.textContent!==info)view.info.textContent=info;
     if(view.rare.disabled!==!!view.job)view.rare.disabled=!!view.job;
@@ -2508,16 +2529,17 @@ function profileSnapshot185(view){
       onGlobal588(document,'visibilitychange',stop,opts);
       onGlobal588(window,'pointerdown',e=>{if(!view.action.contains(e.target))stop()},opts);
       onGlobal588(window,'keydown',e=>{if(e.key==='Escape')stop()},opts);
-      const owner=view.owner,key='pcpReserve429-'+owner,rareKey='pcpFeedRare514-'+owner;
+      const owner=view.owner,key='pcpReserve429-'+owner,rareKey='pcpFeedRare514-'+owner,lineKey=key615(owner);
       const settings=await new Promise((resolve,reject)=>{
         const timer=setTimeout(()=>reject(Error('配置读取超时')),3000);
         const done=value=>{clearTimeout(timer);value?resolve(value):reject(Error('配置不可用'))};
-        if(globalThis.browser)B.storage.local.get([key,rareKey]).then(done,()=>done(null));
-        else B.storage.local.get([key,rareKey],v=>done(B.runtime.lastError?null:v));
+        if(globalThis.browser)B.storage.local.get([key,rareKey,lineKey]).then(done,()=>done(null));
+        else B.storage.local.get([key,rareKey,lineKey],v=>done(B.runtime.lastError?null:v));
       });
       if(view.job!==job)return;
       if(config!==reserve429||owner!==reserve429.owner||!Number.isSafeInteger(+(settings[key]??0))||
          +(settings[key]??0)!==reserve429.n)return stop('神奇糖预留未同步');
+      if((settings[lineKey]==='red'?'red':'yellow')!==view.mode615)return stop('喂糖策略未同步');
       const getStart=()=>read503(view)||(!promote&&read503(view,null,true));
       let start=getStart();
       for(let i=0;view.job===job&&!start&&i<20;i++){
@@ -2541,7 +2563,7 @@ function profileSnapshot185(view){
         if(cur.r<5&&rank&&!rank.disabled&&!rank.hidden&&rank.getClientRects().length)rank.click();
         return;
       }
-      const rules=candyRulesFast576(start.s,dataPack),line=calc.YELLOW[cur.r];
+      const rules=candyRulesFast576(start.s,dataPack),line=line615(view,cur.r);
       if(!line||rules?.cap!==100)return stop('无法核实满级上限');
       const uStr=String(view.member.u),inCandy=(start.s.candy?.run?.mons||[]).some(cm=>String(cm?.src)===uStr);
       if(inCandy||!start.s.mons?.some(m=>String(m?.uid)===uStr))return stop('宝可梦不在盒中');
@@ -2655,9 +2677,9 @@ function profileSnapshot185(view){
     const xpSec=card.querySelector('.dc-sec.dc-xp');
     const candiesEl=xpSec?.querySelector('.dc-candies');
     if(!xpSec||!candiesEl)return;
-    const box=document.createElement('span');
-    box.dataset.pcp='candy-green';
-    box.style.cssText='flex:none;padding:2px 4px;font:700 12px sans-serif;white-space:nowrap;color:#ffe18c;pointer-events:none';
+    const box=document.createElement('button');
+    box.type='button';box.disabled=true;box.dataset.pcp='candy-green';
+    box.style.cssText='flex:none;min-height:36px;padding:3px 8px;font:700 12px/1.2 sans-serif;white-space:nowrap;cursor:pointer;touch-action:manipulation;border:1px solid currentColor;border-radius:12px';
     const head=card.querySelector('.dc-head'),name=head?.querySelector('h2');
     if(!name)return;
 
@@ -2686,10 +2708,25 @@ function profileSnapshot185(view){
     style95();
     if(!document.getElementById('pcp-feed503-style')){
       const style=document.createElement('style');style.id='pcp-feed503-style';
-      style.textContent='.mon-card .dc-head[data-pcp-green] h2{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mon-card [data-pcp=feed503]:disabled{opacity:.55}';
+      style.textContent=`
+        .mon-card .dc-head[data-pcp-green]{flex-wrap:wrap;row-gap:6px;height:auto}
+        .mon-card .dc-head[data-pcp-green] h2{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        .mon-card .dc-head button[data-pcp=candy-green]{order:10;flex:1 0 100%!important;display:flex;align-items:center;justify-content:space-between;width:100%;box-sizing:border-box}
+        .mon-card [data-pcp=candy-green]::before{content:"吃糖策略";font-weight:500}
+        .mon-card [data-pcp=candy-green]::after{content:"切换 ⇄";font-weight:500}
+        .mon-card [data-pcp=feed503]:disabled{opacity:.55}`;
       document.head.append(style);
     }
-    const view=active={card,xpSec,candiesEl,box,action,row,info,rare,choice};
+    const view=active={card,xpSec,candiesEl,box,action,row,info,rare,choice,mode615:'yellow',ready615:false};
+    box.onclick=e=>{
+      e.preventDefault();e.stopPropagation();
+      if(!e.isTrusted||view!==active||box.disabled||view.job||view.owner!==reserve429.owner)return;
+      stopHold(view);
+      view.mode615=view.mode615==='red'?'yellow':'red';
+      view.message='';
+      stSet({[key615(view.owner)]:view.mode615});
+      refresh();
+    };
     action.onclick=e=>{if(e.isTrusted&&view===active&&!action.disabled)run503(view)};
     candiesEl.addEventListener('pointerdown',startHold,true);
     cardObs.observe(card,{childList:true,characterData:true,subtree:true,attributes:true,attributeFilter:['src','class','data-evo','data-uid','disabled']});
@@ -2720,6 +2757,14 @@ function profileSnapshot185(view){
   window.__pcpOnCh((changes,area)=>{
     const view=active;
     if(area!=='local'||!view?.owner||view.owner!==reserve429.owner)return;
+    const lineChange=changes[key615(view.owner)];
+    if(lineChange){
+      const mode=lineChange.newValue==='red'?'red':'yellow';
+      if(view.mode615!==mode){
+        stopHold(view);view.mode615=mode;view.ready615=true;
+        finish503(view,view.job?'喂糖策略已变化':'');scheduleRefresh();
+      }
+    }
     const change=changes['pcpFeedRare514-'+view.owner];
     if(!change)return;
     const next=typeof change.newValue==='boolean'?change.newValue:saveObject?.candyRare!==false;

@@ -376,6 +376,7 @@ pcpAppBus588.on(document,'click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;pcpAppBus588.on(document,'click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b||b.disabled||b.getAttribute('aria-disabled')==='true')return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(e){report588('bridge.reset',e)}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   pcpAppBus588.on(window,'message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['6.1.5','宝可梦详情卡顶部可点按切换黄线和红线，按训练家记住。默认黄线，红线 0、1 阶练到满级不用糖。切换不会触发喂糖。'],
   ['6.1.4','对战塔同日同一时段不再随战斗存盘重复计算。首领复核胜率接近的队伍，每日团战借宠接近时加算，能量方块复用已算出的结果。'],
   ['6.1.3','对战塔重打预测默认全程自动换人。每趟从第 1 层独立模拟，不再沿用第一趟的血量和阵亡情况。正在挑战的队伍仍按存档续算。'],
   ['6.1.2','地下自动换队遇到资料加载失败或线程中断时自动改用内置计算，核对队伍、起始层和可用成员后再填入。'],

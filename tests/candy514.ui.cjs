@@ -8,7 +8,8 @@ const q='[data-pcp="candy-green"]',boot=read('fetch440-boot.js'),start=boot.inde
 assert(start>2);
 const html=boot.slice(start,boot.indexOf(String.fromCharCode(96),start));
 const game=fs.readFileSync(process.env.PCP_PUBLIC_APP||'dist/public509-app.js','utf8').replace(/,(?:Gt|Nt|qt)\(\)\}\(\)\}\)\(\);\s*$/,',window.real440=a}()})();');
-assert(game.includes('window.real440=a'));
+const native615=game.replace(',Ia().catch(Lt)}()})();',',window.real440=t}()})();');
+assert(/window\.real440=[at]/.test(native615));
 const engine=process.env.ENGINE407||'chromium';
 const content=fs.readFileSync('chrome/game.js','utf8').replace('function doses503(input,line,rules,useRare){','$&window.plans=(window.plans||0)+1;');
 async function run(kind,extra={}){
@@ -38,7 +39,7 @@ async function run(kind,extra={}){
   });
   await page.addStyleTag({content:read('game440.css')});
   await page.addScriptTag({content:read('zh440.js')});
-  await page.addScriptTag({content:game});
+  await page.addScriptTag({content:native615});
   await page.evaluate(kind=>{
    const a=real440,E=a.Game,s=E.load();
    Object.assign(s,{trainer:{id:103,since:123,name:'示例'},adv:{chapter:0,unlocked:101,gifts:{},badges:['Maître Hoenn','Maître Kalos'],nodes:[{name:'Route 1',type:'wild'}],node:0},

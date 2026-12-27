@@ -1,6 +1,6 @@
 'use strict';
 // VX576: A/B speed & zero-extra-compute benchmark + safety verification for one-click candy feeding.
-// Compares origin/main (5.2.0 baseline) vs working tree chrome/game.js on identical 900-mon saves.
+// Compares 8789339 (5.2.0 baseline) vs working tree chrome/game.js on identical 900-mon saves.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -17,7 +17,7 @@ const gameSrc = fs.readFileSync(process.env.PCP_PUBLIC_APP || 'dist/public509-ap
   .replace(/,(?:Gt|Nt|qt)\(\)\}\(\)\}\)\(\);\s*$/, ',window.real440=a}()})();');
 assert(gameSrc.includes('window.real440=a'), 'game hook missing');
 
-const baseGameJs = cp.execFileSync('git', ['show', 'origin/main:chrome/game.js'], { encoding: 'utf8', maxBuffer: 16e6 });
+const baseGameJs = cp.execFileSync('git', ['show', '8789339:chrome/game.js'], { encoding: 'utf8', maxBuffer: 16e6 });
 const newGameJs = fs.readFileSync('chrome/game.js', 'utf8');
 
 function instrument(code) {

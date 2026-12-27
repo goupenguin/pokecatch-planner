@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "6.1.4",
-  "description": "6.1.4：对战塔同一时段复用结果，首领和每日团战复核接近的候选，能量方块减少重复计算。",
+  "version": "6.1.5",
+  "description": "6.1.5：宝可梦详情卡顶部点一下切换黄线和红线，一键喂糖按当前选择执行，红线 0、1 阶不喂。",
   "browser_specific_settings": {
     "gecko": {
       "id": "{b527ddfa-b202-4855-9cf2-3094e3c1ab10}",
