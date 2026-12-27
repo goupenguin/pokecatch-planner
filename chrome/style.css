@@ -2042,3 +2042,161 @@ html[data-fit] body #tabs :is(.main-tabs,.subtabs)>button[data-t],html[data-fit]
   .bc584-target{grid-template-columns:1fr}
   .bc584-pick-row{grid-template-columns:1fr}
 }
+
+/* VX610B · Planner surfaces. Leave skin-specific accents, warning states,
+   nested card groups and the mobile scroll policy in control. */
+:root{
+  --edge610:rgba(138,166,255,.18);
+  --sheen610:inset 0 1px 0 rgba(255,255,255,.06);
+  --lift610:var(--sheen610),0 2px 4px #06091a38,0 8px 20px #06091a24;
+  --surface610:linear-gradient(155deg,#758aff0e,transparent 60%),var(--panel);
+  --well610:#12192d;
+  --field610:#445478;
+  --card610:14px;
+  --control610:10px
+}
+html:is([data-skin=blue],:not([data-skin])){
+  --bg:#0f1427;--panel:#1a233d;--panel-2:#253152;--muted:#bdcbe6;--line:#394865
+}
+html:is([data-skin=native],[data-skin=blue],:not([data-skin])) body{
+  background:radial-gradient(ellipse 800px 440px at 65% 0,#5563b529,transparent) no-repeat,var(--bg)!important
+}
+/* The older !important base backgrounds otherwise mask these two palettes. */
+html[data-skin=oled] :is(body,header,#tabs),
+html[data-skin=oled] #main > :is(.card,.v7-panel,.drawer-stack):not(.warn,.ok,.bad){
+  background:#000!important;box-shadow:none!important
+}
+html[data-skin=neon] body{
+  background:radial-gradient(circle at top right,#153e57,transparent 43%),linear-gradient(150deg,#241542,#101633) fixed!important
+}
+html[data-skin=neon] #main > :is(.card,.v7-panel,.drawer-stack):not(.warn,.ok,.bad){
+  background:linear-gradient(125deg,#1b2b4b,#221a3d)!important;border-color:#8a81dfaa
+}
+html[data-fit]:is([data-skin=native],[data-skin=blue],:not([data-skin])) body #main[data-page] >
+:is(section.card,details.card,.v7-panel,.drawer-stack,.cockpit570,.settings570):not(.warn):not(.ok):not(.bad):not(.dashboard){
+  background:var(--surface610)!important;
+  border:1px solid var(--edge610)!important;border-radius:var(--card610)!important;
+  box-shadow:var(--lift610)!important
+}
+body :is(.cockpit570,.settings570,.bc584-slot:not(.is-loan),.ck570-row,.s570-tile){
+  border-color:var(--edge610);background-color:var(--well610)
+}
+.ck570-row.tone-ok{opacity:1}
+.ck570-main small,.s570-tile>small{color:var(--muted)}
+body :is(button,select,input,table,time,#pcpclock,#ver,.pill,.ch,.tf){font-variant-numeric:tabular-nums}
+
+/* The header itself isn't zoomed. #tabs and #main use the app's zoom-aware hit size. */
+body header{padding:6px 10px;gap:6px}
+body header #ver{
+  padding:3px 7px;border-radius:999px;border:1px solid #94afff45;
+  color:#d9e5ff;background:#879dff18;font-variant-numeric:tabular-nums
+}
+body header>button,body header #tools>summary{
+  min-height:44px;min-width:44px;line-height:42px;border-radius:var(--control610)
+}
+body #tabs{margin:0;padding-block:4px 6px;border-bottom:1px solid var(--edge610)}
+body #tabs .tools2111{max-width:1164px;margin:5px auto 0}
+html[data-fit] body #tabs .main-tabs>button[data-t]{border-radius:var(--control610)!important}
+html[data-fit] body #tabs .main-tabs>button[data-t].on::after{
+  content:"";position:absolute;bottom:3px;inset-inline:32%;height:2px;
+  background:currentColor;border-radius:999px;pointer-events:none
+}
+@media(max-width:380px){
+  body header{padding:4px 6px;gap:4px}
+  body header #ver{padding-inline:4px}
+  body header #pcpclock{font-size:13px;padding-right:0}
+}
+/* Keep the hub buttons in even rows at compact widths. */
+.hub-nav567,.train-sub567{
+  background:var(--well610);border-color:var(--edge610);border-radius:var(--card610);gap:4px
+}
+@media(max-width:560px){
+  .hub-nav567 button{flex:1 1 44%;min-width:0;white-space:normal}
+}
+html[data-fit] body #main[data-page] :is(button.chip,button.primary,.hub-nav567 button,.train-sub567 button,#ug-start602){
+  min-height:var(--hit590,44px)!important
+}
+@media(max-width:820px),(pointer:coarse){
+  #main :is(button.chip,button.primary){min-width:var(--hit590,44px)}
+}
+body :is(.hub-nav567,.train-sub567) button,body button.chip{
+  border-radius:999px;border-width:1px;max-width:100%
+}
+#main .ck570-acts .chip{border-radius:var(--control610)}
+body button.chip:where(:not(.on,[aria-pressed=true],.primary)){
+  background:var(--panel-2);color:var(--text);border-color:var(--field610)
+}
+body :is(.hub-nav567,.train-sub567) button[aria-pressed=true],
+body button.chip:is(.on,[aria-pressed=true]){
+  color:#ffeaab;background:#39334b;border-color:#e4b75b
+}
+body .ug-goals button.chip[aria-pressed=true]{background:#ffdb82;color:#1b243d;border-color:#ffeec6}
+body button.chip:is(.on,[aria-pressed=true]) small{color:inherit}
+body main button.primary{background:#354f9e;border-color:#758fe2;color:white}
+
+/* Repeated tiles use paint-only highlights. No additional compositing layers. */
+body :is(.mon,.slot,.bcard,.dex-row,.stc,.dmini){border-radius:var(--card610)}
+body :is(.mon:not(.shiny,.fav),.slot:not(.ok,.miss,.theo,.empty),.dex-row,.dmini){
+  background-color:#8faaff0b;border-color:var(--edge610)
+}
+html[data-fit] body #main[data-page=box] #boxg .bcard{
+  border:1px solid var(--edge610);border-radius:var(--card610);padding:6px;gap:3px 6px
+}
+#boxg .bcard:not(:has([data-box-care][open])){background-color:#8faaff0b}
+body :is(.mon,.slot,.gteam,.dex-row,.bcard,.dmini,.stc) :is(.spr,.mgs){
+  background-image:radial-gradient(ellipse closest-side,#91afff35,transparent)
+}
+html:not([data-skin=eco]) body :is(.mon.shiny,.stc.full.sh2){
+  border-color:#f3c863;box-shadow:inset 0 0 12px #ffc9501c,0 0 7px #ffc95026!important
+}
+body :is(.mon.shiny,.stc.full.sh2) :is(.spr,.mgs){
+  background-image:radial-gradient(ellipse closest-side,#ffd06355,transparent)
+}
+body :is(.ch,.tf,.pill){border-radius:999px;border-width:1px}
+.ch.rk:is(.r4,.r5){color:#2a2107;background:#ffdc80;border-color:#ffefc0;font-weight:700}
+.ch.rk.r4{background:#ffebbd;border-color:#dfa953}
+.tf{background:var(--well610)}
+
+/* Preserve native select arrows and leave checkboxes, ranges and switches alone. */
+body main :is(select,input:where(:not([type]),[type=text],[type=number],[type=search],[type=url],[type=password])){
+  color-scheme:dark;color:var(--text);background-color:var(--well610);
+  border:1px solid var(--field610);border-radius:var(--control610)
+}
+body main input::placeholder{color:var(--muted);opacity:1}
+body main details>summary{cursor:pointer;border-radius:8px}
+body main details.card>summary{padding-block:8px;line-height:1.45}
+.ug-start-row602{
+  padding:7px 9px;border:1px solid var(--edge610);border-radius:var(--control610);
+  background:var(--well610);color:var(--text)
+}
+.ug-start-row602>span{font-weight:650}
+.ug-start-row602 small{color:var(--muted);overflow-wrap:anywhere}
+#ug-start602{
+  min-width:0;max-width:100%;border-radius:var(--control610)!important;
+  border-color:#708ac2;background-color:var(--panel-2);font-weight:600
+}
+body :is(button,summary,select,input):focus-visible{
+  outline:2px solid #ffda55!important;outline-offset:-2px
+}
+@media(hover:hover){
+  body #tabs button:hover,body main button.chip:hover{filter:none}
+  body #tabs button:not(.on):hover,body main button.chip:not(.on,[aria-pressed=true],:disabled):hover,
+  body main :is(.hub-nav567,.train-sub567) button[aria-pressed=false]:hover{
+    border-color:#839ad6!important;color:#fff!important;background-color:#303d60!important
+  }
+  body main details>summary:hover{background-color:#93aaff16}
+}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+  html:not([data-skin=eco]) body :is(#tabs button,.hub-nav567 button,.train-sub567 button):hover:not(.on,[aria-pressed=true]){
+    transition:background-color .14s,border-color .14s!important
+  }
+}
+@media(prefers-reduced-motion:reduce){
+  body :is(.mon,.slot):hover .spr,body button:active{transform:none!important}
+}
+@media(prefers-reduced-transparency:reduce){
+  :root{--surface610:var(--panel);--lift610:none;--edge610:var(--line)}
+  html:is([data-skin=native],[data-skin=blue],:not([data-skin])) body{background:var(--bg)!important}
+  html[data-skin=neon] body{background:#101633!important}
+  html:not([data-skin=eco]) body :is(.mon.shiny,.stc.full.sh2){box-shadow:none!important}
+}
