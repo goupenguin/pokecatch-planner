@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|VX613|C05 对战塔 逐趟独立 重打 自动换人 全程 预测误差|chrome/tower.js chrome/evtworker.js|tests/tower613.test.cjs QA-6.1.3.md|
 |VX612|VX567 复发 地下 水晶 自动换队 配队资料加载失败 ugRecover612|chrome/game.js chrome/bg.js|tests/ug-turbo566.ui.cjs QA-6.1.2.md|
 |VX588|5.7.2 推币机 胡地最省币 极限提速 零折扣 41.3% 38.8% 双连 三连 alakazite alakazite3 burstClicks585 verifyLead582 2.3倍 3.3倍 115.4 156.6 34 35 71|chrome/push425.js|QA-5.7.2.md tests/vx582-pusher-teamswitch.test.cjs tests/vx582-pusher-teamswitch.ui.cjs tests/vx582-push-smart.test.cjs tests/vx582-push-smart.ui.cjs|
 |VX587|5.7.1 算法偷懒 降算 30% 25% 16.9% 战斗模拟器 地下 ugPool scoreExact fastDep 首领 bossRunTrials571 早停 16场 quickProbe583 对战塔 pcpHeadless583 tickBatchHeadless583 hasTeam583 weCache583 matchupArr 检查点分叉 bossPoolHash 域名去重 cf 3日筛选 13 15 24 93|chrome/compute.js chrome/calc.js chrome/tower-engine.js chrome/tower.js chrome/graduation403.js chrome/cf.js scripts/qa-regressions519.cjs|QA-5.7.1.md tests/vx587.test.cjs tests/regret562.official.cjs tests/towercf566.official.cjs tests/ups443.test.cjs tests/boss455.test.cjs tests/boss518.test.cjs|
