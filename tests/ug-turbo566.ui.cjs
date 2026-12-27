@@ -38,6 +38,7 @@ function loadApp() {
     if (raw.includes(anchor)) return raw.replace(anchor, ',t.__seal(),window.real440=t}()})();');
     return raw.slice(0, raw.lastIndexOf('}()})();')) + ';window.real440=t}()})();';
   }
+  if(raw.includes(',Ia().catch(Lt)}()})();'))return raw.replace(',Ia().catch(Lt)}()})();',',window.real440=t,Ia().catch(Lt)}()})();');
   return raw.replace(',qt()}()})();', ',window.real440=a}()})();');
 }
 
