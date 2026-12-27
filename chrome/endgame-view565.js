@@ -14,13 +14,21 @@ const soft='color:#b5c6da;font-size:12px;line-height:1.42';
 
 let subView='todo'; // todo | all | missing | teams
 let teamKind='candy'; // candy | bloc | ug
+const scopeKey='pcp-eg-scope610';
+let scope610='open';
+try{if(G.localStorage?.getItem(scopeKey)==='allMega')scope610='allMega'}catch{/* session only */}
+const glass='background:linear-gradient(135deg,#1c2238,#161b2e);border:1px solid rgba(138,166,255,.22);';
 
 function ensureStyle566(){
   if(typeof document==='undefined'||document.getElementById('pcp-eg565-style'))return;
   const s=document.createElement('style');
   s.id='pcp-eg565-style';
   s.textContent=`
-    [data-endgame565]{font-variant-numeric:tabular-nums;color:var(--text,#eef5ff)}
+    [data-endgame565]{font-variant-numeric:tabular-nums;color:var(--text,#eef5ff);background:#161b2e}
+    [data-endgame565] .eg610-scope{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;background:#101427;border-radius:14px;padding:4px;margin-bottom:10px}
+    [data-endgame565] .eg610-scope>button{font-size:13px!important;min-height:44px!important;padding:5px!important}
+    [data-endgame565] .eg610-scope>button:disabled{opacity:.5;cursor:default}
+    [data-endgame565] .eg610-mega{display:inline-block;margin-left:5px;padding:2px 5px;border-radius:5px;background:linear-gradient(135deg,#5a37a8,#8b5cf6);color:#fff;font:800 10px/1.2 system-ui;letter-spacing:.05em;vertical-align:middle;white-space:nowrap}
     [data-endgame565] .eg565-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:9px}
     [data-endgame565] .eg565-tabs>button{min-height:44px!important;padding:6px 10px!important;font-size:13px!important;border-radius:10px!important;transition:background .15s,border-color .15s}
     [data-endgame565] .eg565-team-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(94px,1fr));gap:6px;margin-top:7px}
@@ -37,7 +45,7 @@ function el(parent,text='',css='',tag='div'){
   const n=document.createElement(tag);n.style.cssText=css;n.textContent=text;parent.append(n);return n;
 }
 function btn(parent,text,active,onClick){
-  const b=el(parent,text,space+'font:inherit;font-size:12.5px;font-weight:650;padding:6px 10px;min-height:40px;border-radius:10px;cursor:pointer;border:1px solid '+(active?'var(--mint,#61d9b4)':'var(--border-2,#3e5673)')+';background:'+(active?'#154c49':'var(--surface-2,#17293f)')+';color:'+(active?'#e8fff8':'#c5d7ec'),'button');
+  const b=el(parent,text,space+'font:inherit;font-size:12.5px;font-weight:650;padding:6px 10px;min-height:40px;border-radius:10px;cursor:pointer;border:1px solid '+(active?'#8aa6ff':'rgba(138,166,255,.22)')+';background:'+(active?'#354274':'#1c2238')+';color:'+(active?'#fff':'#c5d7ec'),'button');
   b.type='button';b.setAttribute('aria-pressed',String(!!active));b.onclick=onClick;return b;
 }
 function bestOwnedMap(snap){
@@ -99,7 +107,9 @@ function analyzeMon(entry,ownedMap,snap,C,D){
 }
 const summaryCache570=new WeakMap();
 function summarize(snap,D,C,opts={}){
-  const eg=D?.endgame565;
+  const root=D?.endgame565;
+  const scope=opts.scope==='allMega'&&root?.allMega?.cores?.length?'allMega':'open';
+  const eg=scope==='allMega'?root.allMega:root;
   if(!eg?.cores?.length)return null;
   const today=G.PCP?.ugDate?.()||'';
   const p8=snap?.program8?.day===today?snap.program8:null;
@@ -107,7 +117,7 @@ function summarize(snap,D,C,opts={}){
   const todayBloc=+(opts.todayBloc||p8?.bloc?.boss||(snap?.bloc?.last?.day===today?snap.bloc.last.boss:0)||0)||null;
   const cKey=today+'|'+(todayCandy||'')+'|'+(todayBloc||0);
   if(snap&&typeof snap==='object'){
-    const hit=summaryCache570.get(snap);
+    const hit=summaryCache570.get(snap)?.[scope];
     if(hit&&hit.key===cKey&&hit.eg===eg)return hit.val;
   }
   const ownedMap=bestOwnedMap(snap);
@@ -124,8 +134,12 @@ function summarize(snap,D,C,opts={}){
   const todo=items.filter(x=>x.status==='todo').sort((a,b)=>(b.todayHit.length?1:0)-(a.todayHit.length?1:0)||b.total-a.total||b.candy.length-a.candy.length);
   const missing=items.filter(x=>x.status==='missing');
   const todayFocus=todo.filter(x=>x.todayHit.length>0).slice(0,3);
-  const val={eg,items,byKey,done,todo,missing,todayFocus,todayCandy,todayBloc};
-  if(snap&&typeof snap==='object')summaryCache570.set(snap,{key:cKey,eg,val});
+  const val={eg,scope,items,byKey,done,todo,missing,todayFocus,todayCandy,todayBloc};
+  if(snap&&typeof snap==='object'){
+    const cache=summaryCache570.get(snap)||{};
+    cache[scope]={key:cKey,eg,val};
+    summaryCache570.set(snap,cache);
+  }
   return val;
 }
 function chip(parent,i,s,nm,size=38){
@@ -145,9 +159,11 @@ function chip(parent,i,s,nm,size=38){
 function render(box,snap,D,api={}){
   if(!box)return;
   ensureStyle566();
-  const data=summarize(snap,D,G.PCC,api);
-  const rKey578=data?[snap,subView,teamKind,data.todayCandy||'',data.todayBloc||0].join('|'):'loading';
-  if(box._snap===snap&&box._rKey578===rKey578&&box.childElementCount)return;
+  const data=summarize(snap,D,G.PCC,{...api,scope:scope610});
+  const hasAll=!!D?.endgame565?.allMega?.cores?.length;
+  const rKey578=data?[data.scope,hasAll,subView,teamKind,data.todayCandy||'',data.todayBloc||0].join('|'):'loading';
+  if(box._snap===snap&&box._eg610===data?.eg&&box._rKey578===rKey578&&box.childElementCount)return;
+  box._eg610=data?.eg;
   const openFolds578=new Set([...box.querySelectorAll('details[open]')].map(d=>d.querySelector('summary')?.textContent?.trim()).filter(Boolean));
   const hadContent578=box.childElementCount>0&&box._subView578===subView&&box._teamKind578===teamKind;
   box._snap=snap;box._rKey578=rKey578;box._subView578=subView;box._teamKind578=teamKind;
@@ -168,16 +184,35 @@ function render(box,snap,D,api={}){
   queueMicrotask(restoreFolds578);
   const {eg,items,byKey,done,todo,missing,todayFocus,todayCandy,todayBloc}=data;
   const pct=Math.round(done.length*100/Math.max(1,items.length));
+  const badge=(label,i)=>{
+    // The alternate sizes of Pumpkaboo/Gourgeist and Hoopa Unbound also set m.
+    const sp=D.species?.sp?.[i];
+    if(i>=70000&&i<80000&&sp?.m&&(sp.b==null||sp.b===Math.floor((i-70000)/10))){
+      el(label,'MEGA','','span').className='eg610-mega';
+    }
+  };
 
   // 1. Hero progress card
-  const hero=el(box,'',space+'padding:10px 11px;border-radius:12px;background:linear-gradient(135deg,#17353d,#15253a);border:1px solid #35636b;margin-bottom:8px');
+  const hero=el(box,'',space+glass+'padding:10px 11px;border-radius:12px;margin-bottom:8px');
+  const scopes=el(hero);
+  scopes.className='eg610-scope';
+  for(const [scope,label] of [['open','已开放终极'],['allMega','含全传说 Mega']]){
+    const button=btn(scopes,label,data.scope===scope,()=>{
+      scope610=scope;
+      try{G.localStorage?.setItem(scopeKey,scope)}catch{/* session only */}
+      render(box,snap,D,api);
+    });
+    button.dataset.egScope610=scope;
+    button.disabled=scope==='allMega'&&!hasAll;
+    if(button.disabled)button.title='当前数据仅含已开放终极';
+  }
   const head=el(hero,'',space+'display:flex;justify-content:space-between;align-items:baseline;gap:6px;flex-wrap:wrap');
   el(head,'🏆 全游戏终极毕业进度','font-size:16px;font-weight:780;color:#ffe48d','div');
   el(head,done.length+' / '+items.length+' 只已毕业（'+pct+'%）','font-size:14px;font-weight:750;color:#8bf3d4','div');
-  const barBg=el(hero,'','height:8px;border-radius:99px;background:#0d1a2a;overflow:hidden;margin:6px 0');
-  el(barBg,'','height:100%;width:'+pct+'%;background:linear-gradient(90deg,#3ec9a7,#ffd875);border-radius:99px');
+  const barBg=el(hero,'','height:7px;border-radius:99px;background:#0e1222;overflow:hidden;margin:8px 0');
+  el(barBg,'','height:100%;width:'+pct+'%;background:linear-gradient(90deg,#8b5cf6,#8aa6ff,#62dfcd);border-radius:99px');
   el(hero,'已有待练 '+todo.length+' 只 · 待收集 '+missing.length+' 只 · 覆盖 18 系糖厂 + 16 方块首领 + 6 地下生态',soft+';color:#d0e6f5');
-  el(hero,'每只全游戏只定一套唯一口味，练满一次永久毕业、永不洗口味；每练完一只，下次循环直接少练一只。',soft+';margin-top:3px;color:#9cc2db');
+  el(hero,(data.scope==='allMega'?'含尚未开放的传说 Mega，仅供规划。':'含已预告的原始固拉多。')+'本体与 Mega 分开统计，各自固定口味。',soft+';margin-top:3px');
 
   // 2. VX581: Unified Today + Inventory-Aware Top-3 Priority Card (merges spot + roi570 into 1 card)
   const stockRoi=G.PCP_UI570?.endgameStockRoi?.(data,snap)||[];
@@ -195,7 +230,7 @@ function render(box,snap,D,api={}){
     seenTop.add(item.x.key);
     mergedTop.push({x:item.x,tag:item.tag,isToday:item.x.todayHit?.length>0});
   }
-  const spot=el(box,'',space+'padding:9px 10px;border-radius:10px;background:#153337;border:1px solid #315862;margin-bottom:8px');
+  const spot=el(box,'',space+glass+'padding:9px 10px;border-radius:10px;margin-bottom:8px');
   spot.className='roi570';
   spot.dataset.endgameToday565='1';
   spot.dataset.roi570='1';
@@ -207,12 +242,12 @@ function render(box,snap,D,api={}){
       chip(row,x.i,x.s,nm,36);
       const info=el(row,'',space+'flex:1');
       const todayBadge=x.todayHit?.length?' · ⭐ '+x.todayHit.join('、'):'';
-      el(info,(x.s?'✨':'普通 ')+nm(x.i)+' · 通用 '+x.total+' 场'+todayBadge,'font-weight:700;font-size:13px;color:'+(x.s?'#ffdf87':'#eef6ff'));
+      badge(el(info,(x.s?'✨':'普通 ')+nm(x.i)+' · 通用 '+x.total+' 场'+todayBadge,'font-weight:700;font-size:13px;color:'+(x.s?'#ffdf87':'#eef6ff')),x.i);
       el(info,(item.tag?item.tag+' · ':'')+x.deficit+(x.stockNote?' · '+x.stockNote:''),soft+';color:'+(item.tag?'#9ef2d2':'#ffd98a'));
     }
   }else if(todo.length){
     const top=todo[0];
-    el(spot,'🎯 下一步推荐练：'+(top.s?'✨':'普通 ')+nm(top.i)+'（通用 '+top.total+' 场）','font-size:13.5px;font-weight:750;color:#8ff2d5');
+    badge(el(spot,'🎯 下一步推荐练：'+(top.s?'✨':'普通 ')+nm(top.i)+'（通用 '+top.total+' 场）','font-size:13.5px;font-weight:750;color:#8ff2d5'),top.i);
     el(spot,top.deficit+(top.stockNote?' · '+top.stockNote:''),soft+';color:#ffd98a;margin-top:2px');
   }else{
     el(spot,'🎉 手里已有的终极核心已全部毕业！可切到「未拥有待补」继续集齐剩余图鉴。','font-size:13.5px;font-weight:750;color:#8ff2d5');
@@ -221,7 +256,7 @@ function render(box,snap,D,api={}){
   // (no new top-level card, so the VX581 consolidation invariants stay intact).
   const pri600=G.PCPStore569?.dailyPriority600?.(snap,api.modeSummaries||api.summaries||{});
   if(pri600&&Array.isArray(pri600.items)&&pri600.items.length){
-    const priBox=el(spot,'',space+'margin-top:7px;padding:6px 8px;border-radius:8px;background:#123033;border:1px solid #2b5860','details');
+    const priBox=el(spot,'',space+glass+'margin-top:7px;padding:6px 8px;border-radius:8px','details');
     priBox.dataset.pri600='1';
     el(priBox,'📈 今日跨玩法最优行动 Top '+pri600.items.length,space+'cursor:pointer;font-size:12.5px;font-weight:700;color:#8ff2d5','summary');
     for(const it of pri600.items){
@@ -269,7 +304,7 @@ function render(box,snap,D,api={}){
     for(const g of groups){
       const members=g.team.map(([i,s])=>byKey.get(i+':'+s)).filter(Boolean);
       const doneN=members.filter(x=>x.status==='done').length;
-      const card=el(body,'',space+'padding:7px 9px;border-radius:10px;background:'+(g.today?'#17383f':'#142338')+';border:1px solid '+(g.today?'#448a8e':'#2b405a')+';margin-bottom:6px','details');
+      const card=el(body,'',space+glass+'padding:7px 9px;border-radius:10px;margin-bottom:6px;'+(g.today?'border-color:#8aa6ff':''),'details');
       if(g.today)card.open=true;
       const sum=el(card,'','display:flex;justify-content:space-between;align-items:center;gap:6px;cursor:pointer;list-style:none','summary');
       el(sum,(g.today?'⭐ 今天 · ':'')+g.title,'font-weight:750;font-size:13.5px;color:'+(g.today?'#8ff2d5':'#eaf4ff'),'span');
@@ -279,7 +314,7 @@ function render(box,snap,D,api={}){
       for(const m of members){
         const cell=el(grid,'',space+'display:flex;flex-direction:column;align-items:center;gap:3px;padding:5px 4px;border-radius:8px;background:#0f1b2c;text-align:center');
         chip(cell,m.i,m.s,nm,38);
-        el(cell,(m.s?'✨':'普 ')+nm(m.i),'font-size:11.5px;font-weight:650;color:'+(m.s?'#ffdf87':'#e2eefb'));
+        badge(el(cell,(m.s?'✨':'普 ')+nm(m.i),space+'font-size:11.5px;font-weight:650;color:'+(m.s?'#ffdf87':'#e2eefb')),m.i);
         const stColor=m.status==='done'?'#7ee8c3':m.status==='todo'?'#ffd98a':'#8ea4be';
         const stTxt=m.status==='done'?'✅ 已毕业':m.status==='todo'?'🟡 '+m.deficit.replace(/^已满级满阶 · /,'').slice(0,14):'⬜ 未拥有';
         el(cell,stTxt,'font-size:10.5px;color:'+stColor);
@@ -300,7 +335,7 @@ function render(box,snap,D,api={}){
     chip(row,x.i,x.s,nm,40);
     const meta=el(row,'',space+'flex:1');
     const top=el(meta,'',space+'display:flex;justify-content:space-between;align-items:baseline;gap:6px;flex-wrap:wrap');
-    el(top,(x.s?'异色 ':'普通 ')+nm(x.i),'font-weight:740;font-size:14px;color:'+(x.s?'#ffdf87':'#edf5ff'),'span');
+    badge(el(top,(x.s?'异色 ':'普通 ')+nm(x.i),space+'font-weight:740;font-size:14px;color:'+(x.s?'#ffdf87':'#edf5ff'),'span'),x.i);
     const covParts=[x.candy.length?'糖厂'+x.candy.length:'',x.bloc.length?'方块'+x.bloc.length:'',x.ug.length?'地下'+x.ug.length:''].filter(Boolean);
     el(top,'🏆 通用 '+x.total+' 场（'+covParts.join('·')+'）','font-size:11.5px;font-weight:700;color:#8bf3d4','span');
     const stColor=x.status==='done'?'#7ee8c3':x.status==='todo'?'#ffd98a':'#9eb2c9';
@@ -317,5 +352,5 @@ function render(box,snap,D,api={}){
   }
 }
 
-G.PCEndgameView565={summarize,render,openFromPlanner:null};
+G.PCEndgameView565={bestOwnedMap,summarize,render,openFromPlanner:null};
 })(globalThis);

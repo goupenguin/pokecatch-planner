@@ -24,13 +24,15 @@ function target(m,k,h){
   return {...m,l:100,r:5,taste:{h:down,up:{[k]:25},sw:{},n:25},plus:k,minus:down};
 }
 const metric=m=>m.l+101*(m.r||0);
-// Released mega raid bosses verified in the in-game rotation through 2026-12-23.
-// This switch changes hypothetical builds only. The saved team is always real.
-function open408(m,whole){
+// Planning includes the announced Primal Groudon rotation (2026-12-29).
+// The expanded pool is for simulated builds only, never evidence of ownership.
+const raidMegas610=new Set([71501,71502,73801,73811,73821,73831,73841,77191]);
+function open408(m,whole,includeAllMega=false){
   const src=whole.mons[m.i];
   if(!src||src.unconfirmed)return false;
   if(m.s&&(src.noShiny||m.i===493||m.i>=49301&&m.i<=49317))return false;
-  return src.src!=='mega-raid'||m.i===73801||m.i===73821;
+  return src.src!=='mega-raid'||m.i===73801||m.i===73821||m.i===73831||
+    (includeAllMega===true&&raidMegas610.has(m.i));
 }
 const endgameIdxCache565=new WeakMap();
 function endgameIndex565(D){
@@ -47,7 +49,7 @@ function endgameIndex565(D){
   }
   return m;
 }
-function collect(entries,whole,valid=()=>true,includeFuture=false,tastes565=null){
+function collect(entries,whole,valid=()=>true,includeFuture=false,tastes565=null,includeAllMega=false){
   const out=[],seen=new Set();
   for(const [i,k,p,h] of entries){
     const src=whole.mons[i];if(!src||src.unconfirmed&&!includeFuture)continue;
@@ -55,8 +57,9 @@ function collect(entries,whole,valid=()=>true,includeFuture=false,tastes565=null
     const pk=canon?canon[0]:k,ph=canon?canon[1]:h;
     for(const s of src.noShiny?[0]:[1,0]){
       const m=target({i:+i,s,u:'ref:'+i+':'+s,w:'box'},pk,ph);
-      if(!includeFuture&&!open408(m,whole)||!valid(m)||seen.has(key(m)))continue;
-      if(!open408(m,whole))m.future=true;
+      const open=open408(m,whole,includeAllMega);
+      if(!includeFuture&&!open||!valid(m)||seen.has(key(m)))continue;
+      if(!open)m.future=true;
       seen.add(key(m));out.push(m);
     }
   }
