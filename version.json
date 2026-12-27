@@ -1,11 +1,10 @@
 {
-  "version": "6.0.1",
-  "summary": "6.0.1：每日闪光团体战精准标明各区可+1多拿一只（留超级/箱0只/可进化/余位）还是拿不了会变糖，重抽建议直判可+1优先；含6.0全套72h CDP零泄漏与提速成果",
-  "sha256": "4ad1f73c7d71f486928accff3ee22b84464af1e1d12818ca6a5938563c777f4c",
-  "firefoxSha256": "bd983beddd17fa9ec6b2c19456cccc1a293b79c58f43ba9ad761364b9a5a79f1",
-  "userscriptSha256": "a141ca6aa2a68e37c0774e887f346ed8d9662360e3997c577aaeaaabcb80e7d0",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/93a018be5fb21b24604e6e590977d1f893467fd0/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/93a018be5fb21b24604e6e590977d1f893467fd0/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/93a018be5fb21b24604e6e590977d1f893467fd0/pcplanner.user.js",
-  "revision": "93a018be5fb21b24604e6e590977d1f893467fd0"
+  "version": "6.0.2",
+  "summary": "6.0.2：地下通道新增全局固定起始层设置（自动/1/25/50/75/100/150层起，跨页持久化长期有效，一键配队与全天排班严格按选定起点）；含6.0.1每日闪光可+1标注与6.0全套提速",
+  "sha256": "f017dba75459d54a934c8ce9e85d4542bc038572abf25c03b5d0dae5cd937c11",
+  "firefoxSha256": "2ee71eb4d5e98fc82e7679e7c9ecac22be291f15ee47eecf01cfc37009264942",
+  "userscriptSha256": "1d5ec7668856fba19a210e444ab73f3a95af7a43cf0569bf44d40d56a1cdd333",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }

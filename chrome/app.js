@@ -376,6 +376,7 @@ pcpAppBus588.on(document,'click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;pcpAppBus588.on(document,'click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b||b.disabled||b.getAttribute('aria-disabled')==='true')return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(e){report588('bridge.reset',e)}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   pcpAppBus588.on(window,'message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['6.0.2','地下通道新增「全局固定起始层」设置（原生地下页顶栏与规划面板地下页同步，可选自动起点或长期固定 1/25/50/75/100/150 层起）：持久化写入 storage.local 与偏好导入导出、跨日/重启长期有效；全天排班、一键配队与派出严格按固定起点执行并自动切换原生起点下拉'],
   ['6.0.1','每日闪光团体战（原生页 + 规划面板）按官方 0.6.332 家族留位规则精准标注六区哪些可 +1 多拿一只（区分留超级 / 箱 0 只 / 可进化 / 余位）、哪些已满拿不了会变糖，并在六区底部汇总「可+1（X/6）」；闪光图鉴已齐时重抽建议自动优先推荐可 +1 而非变糖'],
   ['6.0.0','6.0 里程碑大版本：真实 Chromium 72 小时 CDP 长跑压测全绿（零内存泄漏/零监听漂移/零异常）、根治 game.js 两处潜伏 ReferenceError（启动渲染模式同步 + 幽灵 btn）、单所有权原生插槽注册表与空 catch 清扫（198→4）、规划页重复切页 -53.1% / 全会话 -31.5%、求解器编排 -48.5%、油猴单文件瘦身 876 KB（-11.1%，无 eval 严守 CSP）、跨玩法 Top 3 ROI 引擎与 18 队互斥备战沙盘'],
   ['5.9.0','修复73好友借宠预筛漏强克制Bug（找回g111胜率6.84%→15.04%）、三引擎12759步逐比特提速56%、规划页冷启-24.6%~-29.2%与四视口打磨、地下碎片回收/交易承诺/静默异常健康胶囊界面直出、辅助模块空catch清零(35→0)与全门禁脱钩旧src/'],
@@ -829,7 +830,7 @@ function ugStamp302(s,day){
   // member, slot and training cost is unchanged. Compare the inputs used by
   // ugBuild302 / ugCare302, not the object identity or elapsed battle time.
   const u=s.under,stock=s.items||{};
-  return JSON.stringify([PCP.ugOwner(s),day,s.release106,s.program8,s.ugGoal,s.story?.unlocked,s.story?.badges,
+  return JSON.stringify([PCP.ugOwner(s),day,s.release106,s.program8,s.ugGoal,PCP.ugStart?.(s)||0,s.story?.unlocked,s.story?.badges,
     s.travelTo,s.linkSide,s.bossNight,s.dexShiny,s.dexCaught,s.mega?.ready,s.elite,s.zoneTeam218,s.eventTeams,
     !!PCP.stoneCheck(null,'',s).block,s.candy?.run?.mons,u?.day,u?.used,u?.sent,u?.extra,u?.regionBlocked,
     u?.slots?.map(x=>[x.bay,x.theme,x.mons]),u?.next,u?.gems,u?.geodes,
@@ -1634,14 +1635,14 @@ function todoClock220(now,timers){
 }
 function staticCards163(now){
   const old=staticHome163;
-  const stable=old?.snap===SNAP&&old.data===D&&old.ug===ugPreference&&old.release===SNAP.release106;
+  const stable=old?.snap===SNAP&&old.data===D&&old.ug===ugPreference&&old.ugSt===ugStartPref602&&old.release===SNAP.release106;
   if(stable){
     const todoKey=todoClock220(now,old.todoTimers);
     if(todoKey!==old.todoKey){old.todoKey=todoKey;old.token={};old.todo=todoSummary164(now)}
     return old;
   }
   const todoTimers=todoTimers220(),todoKey=todoClock220(now,todoTimers);
-  return staticHome163={snap:SNAP,data:D,token:{},ug:ugPreference,release:SNAP.release106,todoTimers,todoKey,
+  return staticHome163={snap:SNAP,data:D,token:{},ug:ugPreference,ugSt:ugStartPref602,release:SNAP.release106,todoTimers,todoKey,
     team:lineup95(),goals:'<details data-order="收集与地下进度" data-fold="goals164" class="card"><summary>持有进度与地下培养 · 最佳 '+(Number(SNAP.under?.best)||0)+' 层</summary></details>',todo:todoSummary164(now)};
 }
 function drawForecast558(host){
@@ -3054,7 +3055,7 @@ function bosses(mode){const G=D.guides;const isBloc=mode==='bloc',isRaid=mode===
   if(doneL.length&&(!isRaid||isBloc))h+=`<details class="card done-boss"><summary>✅ 已打完 ${doneL.length} 个（点开看）</summary><div class="done-list">${doneL.map(b=>`<span class="dmini">${sprImg(b.bid,false)}<b>${esc(b.title)}</b></span>`).join('')}</div></details>`;
   return h}
 // ---------- 地下 ----------
-let ugCache=null,ugPreference='legend',release106='',releaseRev106=0;
+let ugCache=null,ugPreference='legend',ugStartPref602=0,release106='',releaseRev106=0;
 function applyRelease106(token){
   if(release106===(token||''))return;
   release106=token||'';
@@ -3086,6 +3087,15 @@ function setUgGoal(value){
   SNAP={...SNAP,ugGoal:goal};ugCache=null;
   if(TAB==='ug'||TAB==='home')render();
 }
+let chooseStart602=value=>setUgStart602(value);
+function setUgStart602(value){
+  const st=PCP.ugStartPref602(value);
+  if(st===ugStartPref602)return;
+  ugStartPref602=st;
+  if(!SNAP)return;
+  SNAP={...SNAP,ugStart:st};ugCache=null;
+  if(TAB==='ug'||TAB==='home')render();
+}
 try{
   const api=globalThis.browser||globalThis.chrome;
   const read=o=>{if(!releaseRev106)applyRelease106(o?.pcpRaidRelease106)};
@@ -3093,6 +3103,7 @@ try{
   else api.storage.local.get('pcpRaidRelease106',read);
   api.storage.onChanged.addListener((c,a)=>{if(a==='local'&&c.pcpRaidRelease106){releaseRev106++;applyRelease106(c.pcpRaidRelease106.newValue)}});
   chooseGoal201=PCP.ugSelection201(api,setUgGoal,f=>api.storage.onChanged.addListener(f));
+  chooseStart602=PCP.ugStartSelection602(api,setUgStart602,f=>api.storage.onChanged.addListener(f));
 }catch(e){report588('bridge.raid',e)}
 pcpAppBus588.on(document,'click',e=>{
   const button=e.target.closest?.('[data-ug-goal]');
@@ -3110,10 +3121,26 @@ function ugOptions(s){
     return `<option value="${k}" ${k===goal?'selected':''} ${done||locked&&k==='mega'?'disabled':''}>${name}${done?'（已齐或待领）':''}</option>`;
   }).join('');
 }
+function ugStartOptions602(s){
+  const best=Number(s?.under?.best)||0;
+  const cur=ugStartPref602>0?PCP.ugStart(s):0;
+  return PCP.ugStartFloors602.map(f=>{
+    const locked=f>1&&best<f;
+    const label=f===0?'自动起点（按收益选）':`固定 ${f} 层起${locked?'（未解锁）':''}`;
+    return `<option value="${f}" ${f===cur?'selected':''} ${locked?'disabled':''}>${label}</option>`;
+  }).join('');
+}
 for(const name of ['input','change'])pcpAppBus588.on(document,name,e=>{
   const el=e.target;
-  if(el.id!=='ug-resource'||!el.isConnected||el.selectedOptions[0]?.disabled||el.value===ugPreference)return;
-  ugDemand89=true;chooseGoal201(el.value);
+  if(!el?.isConnected||el.selectedOptions?.[0]?.disabled)return;
+  if(el.id==='ug-resource'){
+    if(el.value===ugPreference)return;
+    ugDemand89=true;chooseGoal201(el.value);
+  }else if(el.id==='ug-start602'){
+    const st=PCP.ugStartPref602(el.value);
+    if(st===ugStartPref602)return;
+    ugDemand89=true;chooseStart602(st);
+  }
 });
 // Only an explicit comparison starts work. Never write alternatives into
 // the dispatch cache or touch the selection in the game.
@@ -3125,7 +3152,7 @@ function stopCompare108(){
 pcpAppBus588.on(document,'visibilitychange',()=>{if(document.hidden)stopCompare108()});
 function comparisonKey108(result){
   const g=ugView().guard;
-  return JSON.stringify([PCP.ugOwner(SNAP),ugView().stamp(),result.goal,g.token,g.released,ugDelay(),
+  return JSON.stringify([PCP.ugOwner(SNAP),ugView().stamp(),result.goal,PCP.ugStart(SNAP),g.token,g.released,ugDelay(),
     (price106(result)?.picks||[]).map(x=>[x.u,x.kind]),
     g.active&&g.ids.length===6?[g.ids,g.stage,SNAP.bossNight,SNAP.bossWeather?.[g.id],SNAP.linkSide,SNAP.travelTo,SNAP.story?.badges,
       SNAP.under.gems,Number(config7().reserve)||0,SNAP.mons.filter(m=>g.ids.includes(String(m.u))).map(m=>m.x),
@@ -3274,9 +3301,11 @@ function ugGoalCard(result){
   const guard=ugView().guard;
   const rows=(t&&result.plan||[]).filter(p=>p.team?.length===3&&Number.isFinite(p[k])).slice().sort((a,b)=>b[k]-a[k]);
   const training=main&&t?investment106(result,goal):'';
+  const fixedSt602=PCP.ugStart(SNAP);
   return `<section class="card goal86" data-order="地下派遣目标">
     ${guardCard106(guard)}
     <div class="ug-goals">${Object.entries(labels).map(([key,title])=>`<button class="chip" data-ug-goal="${key}" aria-pressed="${key===goal}" ${locked&&key==='mega'?'disabled':''}>${title}</button>`).join('')}</div>
+    <label class="ug-start-row602" style="display:flex;align-items:center;gap:6px;margin:6px 0 4px;flex-wrap:wrap"><span>全局固定起点</span><select id="ug-start602" aria-label="地下全局固定起始层" style="min-height:38px;padding:4px 8px;border-radius:8px">${ugStartOptions602(SNAP)}</select>${fixedSt602?`<small style="color:#ffd97d">已长期固定 ${fixedSt602} 层起</small>`:'<small class="sub">当前按目标自动择优</small>'}</label>
     ${t?`<p>${esc(PCP.ugDayLabel483(result,reset))}</p><div class="ug-goals">${Object.entries(labels).filter(([key])=>key!=='mega'||!locked).map(([key,title])=>`<b>${title} ${esc(size106(t[key]))}</b>`).join('')}</div>
     ${result.search?.tested?`<p>全天联合搜索 · 比较 ${result.search.tested} 种调整，采纳 ${result.search.accepted} 种。当前最佳估算，未证明全局最优。</p>`:''}
     <small>其中直掉传说晶洞约 ${esc(size106(t.direct))} 个，其余传说收益来自低档晶洞升档。</small>
@@ -7957,6 +7986,8 @@ pcpAppBus588.on(document,'click',e=>{
         if(p&&typeof p==='object'&&window.PCP_APPLY_PREF)window.PCP_APPLY_PREF(p);
         const rm=localStorage.getItem('pcp-render74');
         if(rm){window.__pcpRenderMode578=rm;(globalThis.browser||globalThis.chrome)?.storage?.local?.set?.({pcpRender74:rm})}
+        const ugs=localStorage.getItem('pcp-ug-start');
+        if(ugs!==null)chooseStart602(PCP.ugStartPref602(ugs));
       }catch(e){report588('pref.restore',e)}
       if(msg)msg.textContent=`✓ 已导入 ${n} 项偏好配置`;
       render();
@@ -9448,7 +9479,7 @@ function paintMain(html,same){
 let ugDemand89=false,scope89='';
 function syncScope89(){
   if(TAB!=='ug')ugDemand89=false;else if(!scope89.startsWith('ug|'))ugDemand89=true;
-  const next=TAB+'|'+(TAB==='ug'?(ugDemand89?'on:'+ugPreference:false):TAB==='raids'||TAB==='bosses'?BOPEN:'');
+  const next=TAB+'|'+(TAB==='ug'?(ugDemand89?'on:'+ugPreference+':'+ugStartPref602:false):TAB==='raids'||TAB==='bosses'?BOPEN:'');
   if(next===scope89)return;
   const prev=scope89;scope89=next;
   if(prev&&prev!=='ug|false'&&!fullRun&&/^(ug|bosses|raids|lv|story)\|/.test(prev))window.PCP_CACHE?.cancel?.(true);
@@ -9824,7 +9855,7 @@ function flushDeferred572(manual=false){
 }
 function setSnap(s,src){if(!s||!s.mons)return;if(!dataReady){pendingSnap={s,src};return}
   if(emptyTimer590){clearTimeout(emptyTimer590);emptyTimer590=0}
-  s.ugGoal=ugPreference;s.release106=release106;s.src=src||s.src||'';
+  s.ugGoal=ugPreference;s.ugStart=ugStartPref602;s.release106=release106;s.src=src||s.src||'';
   // P-04/P-07：优先复用 save-worker 预算的 _sig 与 _calcSig，避免 UI 主线程重复扫 900 只宝可梦；仅经验/金钱变化不取消后台重算
   const ownerChanged588=SNAP&&PCP.ugOwner(SNAP)!==PCP.ugOwner(s);
   const daySig=PCP.programKey106(s.program8),sig=(s._sig||snapSigLite(s))+'|'+daySig;if(SNAP&&!ownerChanged588&&sig===SNAPSIG){if(!SNAP.readAt||s.readAt>=SNAP.readAt){

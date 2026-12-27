@@ -15,7 +15,7 @@ const TYPE_ZH = { normal:'一般', fire:'火', water:'水', electric:'电', gras
 
 const PREF_ALLOWLIST = [
   'pcp-pref', 'pcp-dexf', 'pcp-boxf', 'pcp-boxsort', 'pcp-render74', 'pcp-game-boost579', 'pcpHudOp', 'pcpHud220',
-  'pcpHudMini', 'pcp-goal', 'pcp-skin', 'pcp-zoom', 'pcp-text224', 'pcp-fit'
+  'pcpHudMini', 'pcp-goal', 'pcp-skin', 'pcp-zoom', 'pcp-text224', 'pcp-fit', 'pcp-ug-start'
 ];
 
 /* ---------- 1. Inventory-Aware Endgame Top 3 ROI ---------- */

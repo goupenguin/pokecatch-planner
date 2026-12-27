@@ -279,7 +279,7 @@ const schedule0=(snap,guides,meta,codeVer,opts={},prepared=null)=>{
   const B=G.browser||G.chrome;const base=B&&B.runtime&&B.runtime.getURL?B.runtime.getURL('data/'):(G.PCP_DATA_BASE||'data/');
   // shinyCtx uses capture date and trade origin when reconstructing legacy
   // shiny dex entries; preserve them in the worker snapshot too.
-  const slim={...(need.some(j=>j.job.k==='story')?{seed:snap.seed}:{}),ugGoal:snap.ugGoal,travelTo:snap.travelTo,linkSide:snap.linkSide,towerInput:snap.towerInput,bossWeather:snap.bossWeather,bossNight:!!snap.bossNight,mons:snap.mons.map(m=>({towerRegion:m.towerRegion??m.reg,u:m.u,i:m.i,l:m.l,r:m.r,s:!!m.s,c:m.c,o:m.o,x:m.x||0,b:m.b||null,taste:m.taste||null,fav:m.fav?1:0,w:m.w||'box'})),dexShiny:snap.dexShiny||[],dexCaught:snap.dexCaught||[],elite:snap.elite||null,cur:snap.cur||null,under:snap.under,story:snap.story||null,training:snap.training||null,team:snap.team,buddy:snap.buddy,mega:snap.mega};
+  const slim={...(need.some(j=>j.job.k==='story')?{seed:snap.seed}:{}),ugGoal:snap.ugGoal,ugStart:snap.ugStart,travelTo:snap.travelTo,linkSide:snap.linkSide,towerInput:snap.towerInput,bossWeather:snap.bossWeather,bossNight:!!snap.bossNight,mons:snap.mons.map(m=>({towerRegion:m.towerRegion??m.reg,u:m.u,i:m.i,l:m.l,r:m.r,s:!!m.s,c:m.c,o:m.o,x:m.x||0,b:m.b||null,taste:m.taste||null,fav:m.fav?1:0,w:m.w||'box'})),dexShiny:snap.dexShiny||[],dexCaught:snap.dexCaught||[],elite:snap.elite||null,cur:snap.cur||null,under:snap.under,story:snap.story||null,training:snap.training||null,team:snap.team,buddy:snap.buddy,mega:snap.mega};
   if(roster){
     // The foreground and the worker must reserve the identical six members.
     slim.seed=snap.seed;
@@ -291,7 +291,7 @@ const schedule0=(snap,guides,meta,codeVer,opts={},prepared=null)=>{
   Cache.gen=(Cache.gen||0)+1;softCancelWorkers(Cache.gen);Cache.queue=[];for(let i=0;i<need.length;i++)Cache.queue.push({base,snap:slim,ver,jobs:[{...need[i],expected:EXP[need[i].job.k]}]});
   pump();return {need:need.length,cached:jobs.length-need.length}};
 
-const sigOf=(snap,meta,codeVer)=>{try{const ver=PCJ.verOf(meta,codeVer);if(snap&&snap._calcSig)return snap._calcSig+'|'+ver+'|'+PCP.ugDate()+'|'+PCP.ugGoal(snap)+'|'+PCP.programKey106(snap.program8)+'|'+(snap.release106||'');return PCJ.keyOf({k:'lv',goal:'sig'},snap,PCC.shinyCtx(snap),ver)+'|'+PCP.ugRoster(snap).stamp()}catch(e){return null}};
+const sigOf=(snap,meta,codeVer)=>{try{const ver=PCJ.verOf(meta,codeVer);const st602=PCP.ugStart?.(snap)||0;if(snap&&snap._calcSig)return snap._calcSig+'|'+ver+'|'+PCP.ugDate()+'|'+PCP.ugGoal(snap)+(st602?'|s'+st602:'')+'|'+PCP.programKey106(snap.program8)+'|'+(snap.release106||'');return PCJ.keyOf({k:'lv',goal:'sig'},snap,PCC.shinyCtx(snap),ver)+'|'+PCP.ugRoster(snap).stamp()}catch(e){return null}};
 Cache.schedule=(snap,guides,meta,codeVer,opts={})=>{
   if(!snap||!G.PCJ)return {need:0,cached:0};
   const previous=Cache.lastArgs?.snap;

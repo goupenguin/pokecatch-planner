@@ -655,11 +655,13 @@ function linkLoot499(snap,route,score){
 function dispatchDay(snap,roster,shiny,fixed=false){
   const megaReady=!PCP.stoneCheck(null,'',snap).block;
   const goal=PCP.ugGoal(snap);
+  const fixedStart602=PCP.ugStart(snap);
   // Optional weights are used only in the read-only comparison worker.
   const mix=!fixed&&snap.ugCompareWeights;
   const target=(ev,floor)=>mix?mix.legend*J.ugLegend(ev)+mix.mega*ev.geode4+
     mix.rare*ev.rare+mix.money*ev.money/10000:PCP.ugPayout161(goal,ev,floor);
   const calc=C(),under=snap.under,rule=calc.BOSSRULE.ug;
+  const unlockedStarts=fixedStart602>0?[fixedStart602]:[1,...[25,50,75,100,150].filter(s=>s<=under.best)];
   fixed=!!(fixed&&D.rewards?.solo&&D.rewards.version==='0.6.252'&&under.seqKnown252!==false&&PCP.ugDice252(snap.seed,under.seq,'plan'));
   const bays=Array.from({length:Math.max(1+(+under.extra||0),under.slots?.length||0)},(_,index)=>index);
   const ranks=new Map(),memo=new Map(),prices=new Map(),pools=new Map();
@@ -766,7 +768,7 @@ function dispatchDay(snap,roster,shiny,fixed=false){
     }
     return team.map(mon=>mon.u).join('|');
   };
-  function score(row,team,count=row.b?12:8,start=row.start||1,seed=5){
+  function score(row,team,count=row.b?12:8,start=fixedStart602||row.start||1,seed=5){
     let floor=0,value=0;
     const tk=teamKey570(team);
     const entries=oddsOf(row).entries;
@@ -827,7 +829,7 @@ function dispatchDay(snap,roster,shiny,fixed=false){
     for(const row of rows){
       if(!legal(row,row.team)){row.team=[];row.value=0;continue}
       row.team.forEach(mon=>taken.add(mon.u));Object.assign(row,score(row,row.team));
-      for(const start of [75,150])if(start<=under.best){const trial=score(row,row.team,12,start);if(trial.value>row.value)Object.assign(row,trial)}
+      if(!fixedStart602)for(const start of [75,150])if(start<=under.best){const trial=score(row,row.team,12,start);if(trial.value>row.value)Object.assign(row,trial)}
     }
     return rows;
   }
@@ -882,8 +884,7 @@ function dispatchDay(snap,roster,shiny,fixed=false){
   }
   // Reconsider starts after swapping members. Independently resample the entire
   // route, including probability-weighted future themes, before accepting it.
-  for(const row of filled)for(const st of [1,25,50,75,100,150]){
-    if(st>1&&!(st<=under.best))continue;
+  if(!fixedStart602)for(const row of filled)for(const st of unlockedStarts){
     const trial=score(row,row.team,12,st);
     if(trial.value>row.value)Object.assign(row,trial);
   }
@@ -991,7 +992,6 @@ function dispatchDay(snap,roster,shiny,fixed=false){
   // Re-evaluate starting floor and drops using final UIDs after copy selection.
   J.ugCopyReview(best,roster,shiny);
   const walls={1:45,25:40,50:35,75:30,100:25,150:10};
-  const unlockedStarts=[1,...[25,50,75,100,150].filter(s=>s<=under.best)];
   // Evaluate actual local sequence for all scheduled departures, conditioned on
   // the cave weights; undisclosed later cave themes still use probability.
   // The original statistical samples are retained for reporting/model error.
@@ -2693,7 +2693,7 @@ J.combatPool=combatPool;
 function roster212(snap,cache){
   if(!cache)return PCP.ugRoster(snap);
   const day=PCP.ugDate(),guard=PCP.raidGuard106(snap,day);
-  const key=JSON.stringify([day,guard.held,snap.zoneTeam218,PCP.ugGoal(snap),!!PCP.stoneCheck(null,'',snap).block]);
+  const key=JSON.stringify([day,guard.held,snap.zoneTeam218,PCP.ugGoal(snap),PCP.ugStart(snap),!!PCP.stoneCheck(null,'',snap).block]);
   if(key!==cache.key){
     cache.roster=PCP.ugRoster(snap,day);
     cache.key=key;

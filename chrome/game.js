@@ -848,7 +848,7 @@ function loadDataOnce(name){
   DATA_PROMISES.set(name,p);return p;
 }
 let saveWorker=null,traceRequest499=null,saveBusy=false,savePending=null,saveSequence=0,saveApplied=0,saveFallback=false,saveProcessor=null,saveCurrent=null;
-let ugPreference='legend',release106='';
+let ugPreference='legend',ugStartPref602=0,release106='';
 // Optional public signal in game builds exposing Cloud. Never infer the
 // egg resolver from account or sync status, and never query game services.
 function eggSource422(s){
@@ -859,7 +859,7 @@ function eggSource422(s){
 }
 function undergroundSnap106(s){
   if(!s||s.lockOnly)return s;
-  return {...s,ugGoal:ugPreference,program8:program8(),release106};
+  return {...s,ugGoal:ugPreference,ugStart:ugStartPref602,program8:program8(),release106};
 }
 let quietTeam34=false,boxRevision522=0,feedBusy576=false;
 let reserve429={owner:null,n:0};
@@ -8723,12 +8723,15 @@ function undergroundProgress(data){
       // Keep the native select mounted while route progress is redrawn.
       let picker=grid.parentElement.querySelector('[data-pcp-maximize]');
       if(!picker){
-        picker=document.createElement('label');picker.dataset.pcpMaximize='1';
-        picker.style.cssText='display:flex;align-items:center;gap:7px;color:var(--text,#dff6ff);margin:5px 0;font:600 13px/1.4 system-ui';
-        picker.innerHTML='<span>优先刷</span><select aria-label="地下探险优先资源" style="flex:1;min-width:0;padding:6px;min-height:38px;border-radius:8px;font:inherit;color:#99f8ea;background:#142f45;border:1px solid #3d8c9e"></select>';
-        const select=picker.querySelector('select');
+        picker=document.createElement('div');picker.dataset.pcpMaximize='1';
+        picker.style.cssText='display:flex;flex-wrap:wrap;align-items:center;gap:6px;color:var(--text,#dff6ff);margin:5px 0;font:600 13px/1.4 system-ui';
+        picker.innerHTML='<label style="display:flex;align-items:center;gap:5px;flex:1 1 170px;min-width:0"><span>优先刷</span><select data-ug-goal-sel="1" aria-label="地下探险优先资源" style="flex:1;min-width:0;padding:6px;min-height:38px;border-radius:8px;font:inherit;color:#99f8ea;background:#142f45;border:1px solid #3d8c9e"></select></label>'+
+          '<label style="display:flex;align-items:center;gap:5px;flex:0 1 auto;min-width:0"><span>起点</span><select data-ug-start602="1" aria-label="地下全局固定起始层" style="padding:6px;min-height:38px;border-radius:8px;font:inherit;color:#ffe193;background:#142f45;border:1px solid #3d8c9e"></select></label>';
+        const select=picker.querySelector('[data-ug-goal-sel]');
         const visGoals=PCP.ugVisibleGoals570||PCP.ugGoals;
         for(const [k,label] of Object.entries(visGoals))select.add(new Option(label,k));
+        const startSel=picker.querySelector('[data-ug-start602]');
+        for(const f of PCP.ugStartFloors602)startSel.add(new Option(f===0?'自动起点':'固定 '+f+' 层起',String(f)));
         const mode=document.createElement('button');
         mode.type='button';mode.dataset.ugMode='1';
         mode.style.cssText='min-height:38px;padding:4px 10px;border-radius:8px;background:#142f45;color:#99f8ea;border:1px solid #40869b';
@@ -8743,7 +8746,24 @@ function undergroundProgress(data){
         picker.append(mode);
         grid.before(picker);
       }
-      const select=picker.querySelector('select');
+      const select=picker.querySelector('[data-ug-goal-sel]')||picker.querySelector('select');
+      const startSel=picker.querySelector('[data-ug-start602]');
+      if(startSel){
+        const bestFloor=Number(snap.under?.best)||0;
+        for(const opt of startSel.options){
+          const f=+opt.value,unavail=f>1&&bestFloor<f;
+          if(opt.disabled!==unavail)opt.disabled=unavail;
+          const lbl=f===0?'自动起点':'固定 '+f+' 层起'+(unavail?'（未解锁）':'');
+          if(opt.textContent!==lbl)opt.textContent=lbl;
+        }
+        const effectiveStart=PCP.ugStart(snap);
+        const shownStart=String(ugStartPref602>0?effectiveStart:0);
+        if(startSel.dataset.start602!==shownStart){
+          startSel.dataset.start602=shownStart;
+          if(startSel.value!==shownStart)startSel.value=shownStart;
+        }
+        if(startSel.disabled!==!!(ticket8||busy8||paused||pureAFK))startSel.disabled=!!(ticket8||busy8||paused||pureAFK);
+      }
       const mode=picker.querySelector('[data-ug-mode]');
       if(mode){
         const label=ugSearchNames[ugSearch]+' ▾';
@@ -9086,6 +9106,24 @@ function undergroundProgress(data){
     if(saveSnapshot)saveSnapshot={...saveSnapshot,ugGoal:goal};
     localDayPlan=null;stopPreview();cancelBays();ugRouteSig='';paint();
   };
+  const syncNativeStarts602=floor=>{
+    if(!(floor>0)||paused||pureAFK||busy8||ticket8)return;
+    for(const sel of document.querySelectorAll('#screen-underground.active .ug-bay.idle select[data-ug-from]')){
+      if(!sel.isConnected||sel.disabled||+sel.value===floor)continue;
+      if([...sel.options].some(o=>+o.value===floor&&!o.disabled)){
+        sel.value=String(floor);
+        sel.dispatchEvent(new Event('change',{bubbles:true}));
+      }
+    }
+  };
+  const changeStart602=value=>{
+    const st=PCP.ugStartPref602(value);
+    if(ugStartPref602===st)return;
+    ugRequested=!!(ugRequested||ugShared8);ugExpanded=false;
+    invalidate8();ugStartPref602=st;
+    if(saveSnapshot)saveSnapshot={...saveSnapshot,ugStart:st};
+    localDayPlan=null;stopPreview();cancelBays();ugRouteSig='';paint();
+  };
   let releaseRevision106=0;
   const syncRelease106=v=>{
     if(release106===(v||''))return;
@@ -9096,6 +9134,7 @@ function undergroundProgress(data){
   get('pcpRaidRelease106').then(o=>{if(!releaseRevision106)syncRelease106(o.pcpRaidRelease106)});
   window.__pcpOnCh((c,a)=>{if(a==='local'&&c.pcpRaidRelease106){releaseRevision106++;syncRelease106(c.pcpRaidRelease106.newValue)}});
   const chooseGoal201=PCP.ugSelection201(B,changeGoal,window.__pcpOnCh);
+  const chooseStart602=PCP.ugStartSelection602(B,changeStart602,window.__pcpOnCh);
   // Native redraws and extension updates can leave intact markup without its listeners.
   function readGoal203(select){
     if(!select?.isConnected||select.disabled||!select.selectedOptions[0]||
@@ -9105,10 +9144,20 @@ function undergroundProgress(data){
     chooseGoal201(select.value);
     return true;
   }
+  function readStart602(select){
+    if(!select?.isConnected||select.disabled||!select.selectedOptions[0]||select.selectedOptions[0].disabled)return false;
+    const st=PCP.ugStartPref602(select.value);
+    if(st===ugStartPref602)return false;
+    chooseStart602(st);
+    if(st>0)syncNativeStarts602(PCP.ugStart(saveSnapshot||{ugStart:st}));
+    return true;
+  }
   function goalEvent203(e){
     const select=e.target;
     if(select?.tagName!=='SELECT'||!select.closest('#screen-underground.active [data-pcp-maximize]')||paused||pureAFK)return;
-    e.stopPropagation();readGoal203(select);
+    e.stopPropagation();
+    if(select.hasAttribute('data-ug-start602'))readStart602(select);
+    else readGoal203(select);
   }
   onWin('input',goalEvent203,true);
   onWin('change',goalEvent203,true);
@@ -9128,7 +9177,8 @@ function undergroundProgress(data){
       ugExpanded=false;
     }
     // Some mobile pickers change value before notifying the extension.
-    if(readGoal203(list.parentElement.querySelector('[data-pcp-maximize] select')))return;
+    if(readGoal203(list.parentElement.querySelector('[data-pcp-maximize] [data-ug-goal-sel]')))return;
+    if(readStart602(list.parentElement.querySelector('[data-pcp-maximize] [data-ug-start602]')))return;
     paint().catch(()=>{if(list.isConnected)btn.textContent='计算未完成，点击重试'});
   },true);
 
@@ -9150,11 +9200,11 @@ function undergroundProgress(data){
       saveObject?.ugLend440,saveObject?.reward174?.opened?.[4]]);
     const old=rendered522;
     if(old&&old.revision===boxRevision522&&old.signature===saveCalcSig&&old.detail===detail&&
-       old.route===route&&old.goal===ugPreference&&old.release===release106&&old.day===day20&&
+       old.route===route&&old.goal===ugPreference&&old.start602===ugStartPref602&&old.release===release106&&old.day===day20&&
        old.program===program8()&&old.search===ugSearch&&old.at<=current&&current-old.at<55000)return true;
     // Renew pre-departure forecasts before the original matching window elapses.
     rendered522={revision:boxRevision522,signature:saveCalcSig,detail,route,at:current,
-      goal:ugPreference,release:release106,day:day20,program:program8(),search:ugSearch};
+      goal:ugPreference,start602:ugStartPref602,release:release106,day:day20,program:program8(),search:ugSearch};
     return false;
   }
   onGlobal588(window,'pcp-save-ready',()=>{
@@ -10660,7 +10710,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     return LOADING=load().then(()=>{sig='';LOADING=null;if(DIRTY&&lastOpen)return ensure()},()=>{LOADING=null;DIRTY=true})
   };
   try{window.__pcpOnCh((c,a)=>{
-    if(a!=='local'||!(c.pcpRaidRelease106||c.pcpUgGoal||c.pcpRem||c.pcpSnap||c.pcpCalcCache026||c.pcpBossCache579||c.pcpBossIdle575||c.pcpEvtPlan||c.pcpEvtDay||c.pcpChecked403_candy||c.pcpChecked403_bloc))return;
+    if(a!=='local'||!(c.pcpRaidRelease106||c.pcpUgGoal||c.pcpUgStart||c.pcpRem||c.pcpSnap||c.pcpCalcCache026||c.pcpBossCache579||c.pcpBossIdle575||c.pcpEvtPlan||c.pcpEvtDay||c.pcpChecked403_candy||c.pcpChecked403_bloc))return;
     DIRTY=true;
     if(c.pcpRem?.newValue?.mark===false)visit447=null;
     if(c.pcpRem&&opening){
@@ -12078,7 +12128,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
   const anon507=u=>String(u).startsWith('f:')?'lend440-'+PCP.inputHash(String(u)):u;
   function friendView507(snap,anon){
     const view={...Object.fromEntries(['seed','mons','dexCaught','dexLost','dexShiny','bossNight','bossWeather','story',
-      'elite','mega','cur','raidDaily','ugGoal','release106','program8','candy','league89',
+      'elite','mega','cur','raidDaily','ugGoal','ugStart','release106','program8','candy','league89',
       'autoSwitch','linkSide','travelTo','items','patternZone'].map(k=>[k,snap[k]])),
       team:snap.team?.map(anon),
       eventTeams:Object.fromEntries(Object.entries(snap.eventTeams||{}).map(([k,ids])=>[k,ids.map(anon)]))};
@@ -12231,7 +12281,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     return true;
   }
   function ugBayStable565(nextSnap,prevSnap,bay,watchUids,slots,owner,day){
-    if(!nextSnap||!prevSnap||PCP.ugOwner(nextSnap)!==owner||PCP.ugGoal(nextSnap)!==PCP.ugGoal(prevSnap))return false;
+    if(!nextSnap||!prevSnap||PCP.ugOwner(nextSnap)!==owner||PCP.ugGoal(nextSnap)!==PCP.ugGoal(prevSnap)||PCP.ugStart(nextSnap)!==PCP.ugStart(prevSnap))return false;
     const target='under:'+bay;
     const core=s=>{
       const u=s.under||{},et=Object.fromEntries(Object.entries(s.eventTeams||{}).filter(([k])=>k!==target));
