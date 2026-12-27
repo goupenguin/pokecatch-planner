@@ -1,11 +1,10 @@
 {
-  "version": "6.1.5",
-  "summary": "6.1.5：宝可梦详情卡顶部点一下切换黄线和红线，一键喂糖按当前选择执行，红线 0、1 阶不喂。",
-  "sha256": "ba3ebe5988f12b9ef98d76b97046fb079fa99490a5bc6784fd2066587b23ab8b",
-  "firefoxSha256": "5d5a48869da00c1503ec3e3dedc2093f15731a5232a1d8fb91a944538bad5dee",
-  "userscriptSha256": "d304c60fc64d2559591e2408a2cc63d57727e1a4e11d4ae61eb47adda4599434",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/2ed221fef72d44285ce6b52c4366f3e2ec6eb6bf/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/2ed221fef72d44285ce6b52c4366f3e2ec6eb6bf/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/2ed221fef72d44285ce6b52c4366f3e2ec6eb6bf/pcplanner.user.js",
-  "revision": "2ed221fef72d44285ce6b52c4366f3e2ec6eb6bf"
+  "version": "6.1.6",
+  "summary": "6.1.6：登记官方 0.6.342 构建 9cd34683c1 消除未知版本降级、规划页补齐玛纳霏首颗与第二颗任务蛋进度及培育屋固定颜色提示、地下页区分 0.6.34 新纪录与历史最高层基线。",
+  "sha256": "6fd92cf013d10f569a859d0bbd2ee185e776a6e2a699b940578abb4d91e2644f",
+  "firefoxSha256": "e7f91823d3ee9936d177c62ec18004d0d042a015c12ea25694311a41df808430",
+  "userscriptSha256": "a81f8aaf39205aac8b7675c5cc57615bd323d40a32a919f9c6c3db0a1a0eaa68",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }

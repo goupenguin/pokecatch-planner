@@ -384,6 +384,11 @@ function slim(raw,meta,reuse174=null){
         .map(o=>({id:o.mon.id,want:Number(o.want)||0,expires:Number.isFinite(o.expires)?o.expires:0,paidFee:tradePaidFee611(o)}))}:{}),
       day:S.worldDay?.d,used:S.worldReset1912&&Array.isArray(S.worldDay?.ns)?S.worldDay.ns.slice(0,3):[]},
     wildGifts:wildGifts(S.adv?.gifts),
+    ...((S.adv?.questFrom&&('egg:490' in S.adv.questFrom||'egg:490:shiny' in S.adv.questFrom))?{manaphy616:{
+      hatched:Number.isFinite(+S.stats?.hatched)?Math.max(0,Math.floor(+S.stats.hatched)):null,
+      q1:Number.isFinite(+S.adv.questFrom['egg:490'])?Math.max(0,Math.floor(+S.adv.questFrom['egg:490'])):null,
+      q2:Number.isFinite(+S.adv.questFrom['egg:490:shiny'])?Math.max(0,Math.floor(+S.adv.questFrom['egg:490:shiny'])):null
+    }}:{}),
     ...(S.link?.from?{penFrom528:S.link.from}:{}),
     ...((S.tradeOut||S.worldOuts?.length||S.tradeIn||S.mktOut?.length)?{spikyHeld527:
       [S.tradeOut,...(Array.isArray(S.worldOuts)?S.worldOuts:[]),S.tradeIn,...(Array.isArray(S.mktOut)?S.mktOut:[])].filter(o=>o?.mon?.id===17201).length}:{}),
@@ -6603,6 +6608,7 @@ function audit7(s,log,now){
   return log;
 }
 const AUDITED_BUNDLES558=Object.freeze({
+  '9cd34683c1':{ver:'0.6.342',rewards:true,odds:true,solo:false},
   'c66a5bfb29':{ver:'0.6.332',rewards:true,odds:true,solo:false},
   '6c8ff59690':{ver:'0.6.332',rewards:true,odds:true,solo:false},
   '109dfe8b29':{ver:'0.6.33',rewards:true,odds:true,solo:false},

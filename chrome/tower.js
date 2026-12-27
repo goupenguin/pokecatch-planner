@@ -1,11 +1,10 @@
 (function (root) {
   'use strict';
   const build = 'c06-tower614';
-  // A saved battle tick changes every few seconds. Tower weather and roster
-  // selection only need the calendar day and DAYTIME phase, not milliseconds.
+  // A saved battle tick changes every few seconds. Battle Tower combat ignores
+  // DAYTIME/night bonus in 0.6.33+; only the UTC day (weekly theme) matters.
   function clockKey614(time){
-    const d=new Date(time||Date.now()),hour=d.getHours();
-    return [Math.floor(+d/86400000),d.getTimezoneOffset(),d.getDate(),hour<8||hour>=20?2:hour<10?0:1].join('/');
+    return String(Math.floor((Number(time)||Date.now())/86400000));
   }
   if (!root.createTowerEngine && typeof module !== 'undefined' && module.exports) require('./tower-engine.js');
 

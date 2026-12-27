@@ -12,7 +12,7 @@ const q=PCT.plan({...snap,lastTick:snap.lastTick+1000});
 assert.equal(q.first418,p.first418);
 assert.deepEqual(q.floors,p.floors);
 console.log('tower warm ms',performance.now()-t);
-for(const change of [{seed:{id:'other'}},{mons:mons.slice(1)},{lastTick:new Date(2026,11,23,20).getTime()}]){
+for(const change of [{seed:{id:'other'}},{mons:mons.slice(1)},{lastTick:new Date(2026,11,24,12).getTime()}]){
  const s={...snap,...change};assert.notEqual(PCT.signature(s),p.signature);
  assert.notEqual(PCT.plan(s,undefined,2.5,1).first418,p.first418);
 }

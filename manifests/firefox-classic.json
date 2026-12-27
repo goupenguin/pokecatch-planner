@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "6.1.5",
-  "description": "6.1.5：宝可梦详情卡顶部点一下切换黄线和红线，一键喂糖按当前选择执行，红线 0、1 阶不喂。",
+  "version": "6.1.6",
+  "description": "6.1.6：登记官方 0.6.342 构建 9cd34683c1 消除未知版本降级、规划页补齐玛纳霏首颗与第二颗任务蛋进度及培育屋固定颜色提示、地下页区分 0.6.34 新纪录与历史最高层基线。",
   "browser_specific_settings": {
     "gecko": {
       "id": "{b527ddfa-b202-4855-9cf2-3094e3c1ab10}",

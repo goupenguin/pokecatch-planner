@@ -376,6 +376,7 @@ pcpAppBus588.on(document,'click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;pcpAppBus588.on(document,'click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b||b.disabled||b.getAttribute('aria-disabled')==='true')return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(e){report588('bridge.reset',e)}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   pcpAppBus588.on(window,'message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['6.1.6','补齐官方 0.6.342 资讯交接闭环：登记线上构建 9cd34683c1（#56 消除未知版本降级提示）、规划页隐藏事件补齐玛纳霏首颗/第二颗任务蛋进度追踪并在培育屋标明玛纳霏任务蛋固定颜色无需异色树果，以及地下通道区分 0.6.34 重置后新纪录与历史最高层基线。'],
   ['6.1.5','宝可梦详情卡顶部可点按切换黄线和红线，按训练家记住。默认黄线，红线 0、1 阶练到满级不用糖。切换不会触发喂糖。'],
   ['6.1.4','对战塔同日同一时段不再随战斗存盘重复计算。首领复核胜率接近的队伍，每日团战借宠接近时加算，能量方块复用已算出的结果。'],
   ['6.1.3','对战塔重打预测默认全程自动换人。每趟从第 1 层独立模拟，不再沿用第一趟的血量和阵亡情况。正在挑战的队伍仍按存档续算。'],
@@ -3311,7 +3312,7 @@ function ugGoalCard(result){
   return `<section class="card goal86" data-order="地下派遣目标">
     ${guardCard106(guard)}
     <div class="ug-goals">${Object.entries(labels).map(([key,title])=>`<button class="chip" data-ug-goal="${key}" aria-pressed="${key===goal}" ${locked&&key==='mega'?'disabled':''}>${title}</button>`).join('')}</div>
-    <label class="ug-start-row602" style="display:flex;align-items:center;gap:6px;margin:6px 0 4px;flex-wrap:wrap"><span>全局固定起点</span><select id="ug-start602" aria-label="地下全局固定起始层" style="min-height:38px;padding:4px 8px;border-radius:8px">${ugStartOptions602(SNAP)}</select>${fixedSt602?`<small style="color:#ffd97d">已长期固定 ${fixedSt602} 层起</small>`:'<small class="sub">当前按目标自动择优</small>'}</label>
+    <label class="ug-start-row602" style="display:flex;align-items:center;gap:6px;margin:6px 0 4px;flex-wrap:wrap"><span>全局固定起点</span><select id="ug-start602" aria-label="地下全局固定起始层" style="min-height:38px;padding:4px 8px;border-radius:8px">${ugStartOptions602(SNAP)}</select>${fixedSt602?`<small style="color:#ffd97d">已长期固定 ${fixedSt602} 层起</small>`:'<small class="sub">当前按目标自动择优</small>'}${Number(SNAP.under?.top)>0&&Number(SNAP.under?.best||0)<Number(SNAP.under.top)?`<small class="sub">· 新纪录 ${Number(SNAP.under?.best)||0} 层（0.6.34 前历史最高 ${Number(SNAP.under.top)} 层 · 已保留起点）</small>`:''}</label>
     ${t?`<p>${esc(PCP.ugDayLabel483(result,reset))}</p><div class="ug-goals">${Object.entries(labels).filter(([key])=>key!=='mega'||!locked).map(([key,title])=>`<b>${title} ${esc(size106(t[key]))}</b>`).join('')}</div>
     ${result.search?.tested?`<p>全天联合搜索 · 比较 ${result.search.tested} 种调整，采纳 ${result.search.accepted} 种。当前最佳估算，未证明全局最优。</p>`:''}
     <small>其中直掉传说晶洞约 ${esc(size106(t.direct))} 个，其余传说收益来自低档晶洞升档。</small>
@@ -5901,6 +5902,19 @@ function questProgress(s){
     '合众第7章「喷射徽章」 · 吹寄洞穴 '+huntLink(610)+'<br>不足 10 个时，每次生成路段有 10% 概率出现断牙拾取点。集齐后找巢穴。',meter(f,10,'牙牙断牙'));
   if(!got(636))add(636,'燃烧虫',s.eggs?.some(e=>+e.id===636)?'正在孵化':s.wildGifts?.['egg:636']?'已发现 · 请核对饲育屋':!badge?'需合众冠军徽章':full?'满槽也可在大晴天触发':'等大晴天',
     '合众第4章「古代城」 · 荒野名胜区 '+huntLink(636)+'<br>取得合众冠军徽章后，在当地大晴天首次前往可获得任务蛋。满槽时蛋会等待空位，无需再等天气。');
+  const sinnohBadge=s.story?.badges?.includes('Maître Sinnoh'),mq=s.manaphy616||null;
+  const manaphyEgg=s.eggs?.find(e=>+e.id===490),manaphyInTeam=(s.team||[]).some(uid=>s.mons?.some(m=>String(m.u)===String(uid)&&+m.i===490));
+  if(!got(490)){
+    const d1=mq&&mq.hatched!=null&&mq.q1!=null?Math.max(0,mq.hatched-mq.q1):null;
+    add(490,'玛纳霏（首颗蛋）',manaphyEgg?'正在孵化':s.wildGifts?.['egg:490']?'已发现 · 请核对饲育屋':!sinnohBadge?'需神奥冠军徽章':d1!=null?(d1>=20?'已满 20 蛋 · 去神奥水路领蛋':counter(d1,20)):'冠军后孵满 20 蛋可领',
+      '神奥 220 / 223 / 226 号水道<br>成为神奥冠军后再孵满 20 颗蛋，首次前往三处水路之一必得任务蛋。首颗蛋锁非闪，无需异色树果；满槽时会排队待空位。',d1!=null&&!s.wildGifts?.['egg:490']?meter(d1,20,'玛纳霏首蛋进度'):'');
+  }else if(!s.wildGifts?.['egg:490:shiny']||manaphyEgg){
+    const d2=mq&&mq.hatched!=null&&mq.q2!=null?Math.max(0,mq.hatched-mq.q2):null;
+    const allShiny=s.mons?.filter(m=>+m.i===490).length>0&&s.mons.filter(m=>+m.i===490).every(m=>m.s);
+    const st2=s.wildGifts?.['egg:490:shiny']&&manaphyEgg?'正在孵化':!sinnohBadge?'需神奥冠军徽章':d2!=null&&d2<100?counter(d2,100):!manaphyInTeam?'请先把玛纳霏放进出战队伍':d2!=null?'条件已齐 · 携玛纳霏去神奥水路领蛋':'孵出玛纳霏后再孵满 100 蛋可领';
+    add(490,'玛纳霏第二颗蛋',st2,
+      '神奥 220 / 223 / 226 号水道<br>孵出玛纳霏后再孵满 100 颗蛋、把玛纳霏带进队伍前往神奥水路必得第二颗任务蛋（'+(allShiny?'当前全异色则出普通':'必出异色')+'，固定颜色无需消耗异色树果）。',d2!=null&&!s.wildGifts?.['egg:490:shiny']?meter(d2,100,'玛纳霏二蛋进度'):'');
+  }
   if(!got(718))add(718,'基格尔德',counter(cells,100),
     '同时持有哲尔尼亚斯和伊裴尔塔尔后，在卡洛斯打符合条件的普通野生战，每次判定 5%。进度含跨区暂存。收集后查看卡洛斯第18章「打败联盟后」 · 终结洞窟。',meter(cells,100,'基格尔德细胞'));
   return rows.length?`<details data-fold="quest-tracker" class="pcp-book"><summary>🧩 隐藏事件 · ${names.join('、')}</summary>${rows.join('')}</details>`:'';
@@ -7230,7 +7244,7 @@ function penEtaRows(){
 function breed(){const B=D.breed;const now=Date.now();
   const eggs=(SNAP.eggs||[]).map(e=>{const left=Number(e.hatchAt)>0?Math.max(0,e.hatchAt-now):null;const start=+e.laidAt,end=+e.hatchAt;
     const bar=start>0&&end>start?meter(Math.floor(100*(now-start)/(end-start)),100,'孵化进度'):'';
-    return `<tr><td>${e.id?sprImg(e.id,e.shiny,'ag-face'):''}${+e.id===17201?'刺刺耳皮丘':esc(nm(e.id||'?'))}${e.shiny?' ✨':''}</td><td><span data-egg-start="${start||0}" data-egg-end="${end||0}">${left==null?'—':left<=0?'可以领了':cd(left)}</span>${bar}</td></tr>`}).join('')||'<tr><td colspan=2>培育屋里没有蛋</td></tr>';
+    return `<tr><td>${e.id?sprImg(e.id,e.shiny,'ag-face'):''}${+e.id===17201?'刺刺耳皮丘':esc(nm(e.id||'?'))}${e.shiny?' ✨':''}${+e.id===490?'<br><small class="sub">任务蛋固定颜色 · 无需异色树果</small>':''}</td><td><span data-egg-start="${start||0}" data-egg-end="${end||0}">${left==null?'—':left<=0?'可以领了':cd(left)}</span>${bar}</td></tr>`}).join('')||'<tr><td colspan=2>培育屋里没有蛋</td></tr>';
   return `<section class="card"><h3>🥚 现在的蛋</h3><table><tr><th>蛋</th><th>剩余时间</th></tr>${eggs}</table><details><summary>培育规则与说明</summary><p class="sub">${esc(String(B.note||'').split('不能下蛋')[0].replace(/^游戏源码：/,'按游戏里的规则：')+'花岩怪与洛托姆需完成对应事件后再检查产蛋资格。')}</p>
   <p>基础孵化 <b>${B.hatchMin} 分钟</b>（4小时）。下蛋也是每 <b>${B.eggMin||240} 分钟</b>总共 1 颗（与孵蛋器数量无关）；槽满时暂停下蛋。树果加速：${B.berries.map(x=>`<span class="mchip">${esc(x.zh)} <b>−${x.min}分</b></span>`).join('')}已开寄养位 ${SNAP.penSlots107??"待同步"} / ${B.slots}，孵化位 ${SNAP.incubators??"待同步"} / ${B.incubators}。</p>
   <p>异色蛋：基础 1/${Math.round(1/B.shiny)}；选中的产蛋亲本为异色 → 1/${Math.round(1/B.shinyParent)}；喂${B.belue}再×${B.belueMult}（每枚消耗一次，可预存 ${B.belueMax} 次）。</p>
