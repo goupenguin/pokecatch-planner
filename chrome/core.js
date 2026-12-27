@@ -5443,8 +5443,15 @@ function rewardUnderground174(s,p,d){
 // Inventory, trading, link side and the pending queue stay per snapshot.
 const towerLists487=new WeakMap();
 function towerBase487(d,done){
-  let lists=towerLists487.get(d);
-  if(!lists){lists=new Map();towerLists487.set(d,lists)}
+  let cache=towerLists487.get(d);
+  if(!cache){
+    const baseOf=new Map();
+    for(const table of [d.forms,d.megas]){
+      for(const [base,forms] of Object.entries(table||{}))for(const id of forms)baseOf.set(id,+base);
+    }
+    cache={baseOf,lists:new Map()};towerLists487.set(d,cache);
+  }
+  const {lists,baseOf}=cache;
   const key=done.join('/');
   if(lists.has(key))return lists.get(key);
   const all=[...new Set(['kanto',...done])].flatMap(k=>d.by[k].eggs).sort((a,b)=>a-b);
@@ -5454,7 +5461,7 @@ function towerBase487(d,done){
     if(!families.has(r))families.set(r,[]);
     families.get(r).push(id);
   }
-  const info={all,families};
+  const info={all,families,baseOf};
   lists.set(key,info);return info;
 }
 function tower174(s,p,d,week){
@@ -5469,10 +5476,15 @@ function tower174(s,p,d,week){
   for(const f of d.floors)if(paid<f&&!seen.has(f))keys.push({w:week,f});
   if(!keys.length)return [];
   const {done,open}=regions174(s,d);
-  const {all,families}=towerBase487(d,done);
+  const {all,families,baseOf}=towerBase487(d,done);
   const root=id=>d.roots[id]||id,group=k=>!!s.towerInput?.to&&(k==='kanto2'?'johto':k||'kanto')===s.towerInput.to?1:0;
-  const index=[new Map(),new Map()],family=[new Set(),new Set()];
-  const add=(id,r)=>{const j=group(r),a=index[j];a.set(id,(a.get(id)||0)+1);family[j].add(root(id))};
+  // 0.6.35 normalizes forms for priority only. Capacity still counts exact slots.
+  const index=[new Map(),new Map()],baseIndex=[new Set(),new Set()],family=[new Set(),new Set()];
+  const add=(id,r)=>{
+    const j=group(r),a=index[j],base=baseOf.get(id)??id;
+    a.set(id,(a.get(id)||0)+1);
+    baseIndex[j].add(base);family[j].add(root(base));
+  };
   for(const m of s.mons)if(m.s)add(m.i,m.towerRegion||m.reg);
   for(const [id,reg] of p.trades||[])add(id,reg);
   const home=s.towerInput?.to&&Object.keys(d.by).find(k=>s.story.chapter>=d.by[k].first&&s.story.chapter<=d.by[k].last+1);
@@ -5480,7 +5492,7 @@ function tower174(s,p,d,week){
   const free=[],fresh=[];
   for(const id of all){
     const j=side(id);
-    if(index[j].has(id))continue;
+    if(baseIndex[j].has(id))continue;
     free.push(id);
     if(!family[j].has(root(id)))fresh.push(id);
   }
@@ -6616,6 +6628,7 @@ function audit7(s,log,now){
   return log;
 }
 const AUDITED_BUNDLES558=Object.freeze({
+  '443c0fff1a':{ver:'0.6.35',rewards:true,odds:true,solo:false},
   'cd5ebdd3b7':{ver:'0.6.35',rewards:true,odds:true,solo:false},
   '9cd34683c1':{ver:'0.6.342',rewards:true,odds:true,solo:false},
   'c66a5bfb29':{ver:'0.6.332',rewards:true,odds:true,solo:false},
@@ -6636,7 +6649,7 @@ function auditClient558(src='',buildTag='',domOk=true){
   const m=/(?:^|[/])app[.]([0-9a-zA-Z_-]+)[.]js(?:[?#]|$)/.exec(String(src||''));
   const hash=m?m[1]:'';
   const rec=hash&&Object.hasOwn(AUDITED_BUNDLES558,hash)?AUDITED_BUNDLES558[hash]:null;
-  const buildVer=buildTag==='e2057e16bb'?'0.6.332':buildTag==='2c808b8f01'?'0.6.33':buildTag==='9e78ef7b17'?'0.6.32':'';
+  const buildVer=hash&&!rec?'':buildTag==='4683d5b759'?'0.6.35':buildTag==='e2057e16bb'?'0.6.332':buildTag==='2c808b8f01'?'0.6.33':buildTag==='9e78ef7b17'?'0.6.32':'';
   const knownBuild=!!buildVer;
   const known=!!rec||knownBuild;
   const driftBlock=!!hash&&!known&&domOk===false;
