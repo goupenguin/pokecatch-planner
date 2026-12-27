@@ -8,7 +8,7 @@ const T_SHORT={atk:'红·辣',spa:'蓝·涩',def:'黄·酸',spd:'绿·苦',spe:'
 const T_STAT={atk:'物攻',spa:'特攻',def:'防御',spd:'特防',spe:'速度'};
 const T_ITEM={atk:'taste-spicy',spa:'taste-dry',def:'taste-sour',spd:'taste-bitter',spe:'taste-sweet'};
 const TYPE_ZH={normal:'一般',fire:'火',water:'水',electric:'电',grass:'草',ice:'冰',fighting:'格斗',poison:'毒',ground:'地面',flying:'飞行',psychic:'超能力',bug:'虫',rock:'岩石',ghost:'幽灵',dragon:'龙',dark:'恶',steel:'钢',fairy:'妖精'};
-const BIOME_ZH={flooded:'水草电',volcanic:'火山',crystal:'水晶',dark:'幽暗',ancient:'远古',galleries:'矿道'};
+const BIOME_ZH={flooded:'水草电',volcanic:'火山',crystal:'水晶',dark:'幽暗',ancient:'远古',galleries:'矿道',lush:'繁茂',industrial:'工业',frozen:'冰封',ossuary:'骸骨',hideout:'巢穴',meteor:'陨石'};
 const space='box-sizing:border-box;max-width:100%;min-width:0;overflow-wrap:anywhere;white-space:normal;';
 const soft='color:#b5c6da;font-size:12px;line-height:1.42';
 
@@ -183,6 +183,7 @@ function render(box,snap,D,api={}){
   };
   queueMicrotask(restoreFolds578);
   const {eg,items,byKey,done,todo,missing,todayFocus,todayCandy,todayBloc}=data;
+  const ugCount=Object.keys(eg.ug||{}).length;
   const pct=Math.round(done.length*100/Math.max(1,items.length));
   const badge=(label,i)=>{
     // The alternate sizes of Pumpkaboo/Gourgeist and Hoopa Unbound also set m.
@@ -211,7 +212,7 @@ function render(box,snap,D,api={}){
   el(head,done.length+' / '+items.length+' 只已毕业（'+pct+'%）','font-size:14px;font-weight:750;color:#8bf3d4','div');
   const barBg=el(hero,'','height:7px;border-radius:99px;background:#0e1222;overflow:hidden;margin:8px 0');
   el(barBg,'','height:100%;width:'+pct+'%;background:linear-gradient(90deg,#8b5cf6,#8aa6ff,#62dfcd);border-radius:99px');
-  el(hero,'已有待练 '+todo.length+' 只 · 待收集 '+missing.length+' 只 · 覆盖 18 系糖厂 + 16 方块首领 + 6 地下生态',soft+';color:#d0e6f5');
+  el(hero,'已有待练 '+todo.length+' 只 · 待收集 '+missing.length+' 只 · 覆盖 18 系糖厂 + 16 方块首领 + '+ugCount+' 地下生态',soft+';color:#d0e6f5');
   el(hero,(data.scope==='allMega'?'含尚未开放的传说 Mega，仅供规划。':'含已预告的原始固拉多。')+'本体与 Mega 分开统计，各自固定口味。',soft+';margin-top:3px');
 
   // 2. VX581: Unified Today + Inventory-Aware Top-3 Priority Card (merges spot + roi570 into 1 card)
@@ -285,7 +286,7 @@ function render(box,snap,D,api={}){
     const setKind=k=>{teamKind=k;render(box,snap,D,api)};
     btn(tNav,'糖果工厂 · 18系(6人)',teamKind==='candy',()=>setKind('candy'));
     btn(tNav,'宝可方块 · 16首领(10人)',teamKind==='bloc',()=>setKind('bloc'));
-    btn(tNav,'地下通道 · 6生态(3人)',teamKind==='ug',()=>setKind('ug'));
+    btn(tNav,'地下通道 · '+ugCount+'生态(3人)',teamKind==='ug',()=>setKind('ug'));
 
     let groups=[];
     if(teamKind==='candy'){

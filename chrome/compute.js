@@ -453,10 +453,10 @@ function theoRun(job,ver){const Cc=C();const SHT=J.theoSH();const OK=new Set((jo
     return {ids:best.team.map(m=>m.i),win:best.win,dealt:best.dealt,ok:bestOk?{ids:bestOk.team.map(m=>m.i),win:bestOk.win,dealt:bestOk.dealt}:null,alts}}
   if(job.scope==='ug'){const bs=Cc.ugBiomes();const has=i=>bs.some(b=>D.ug.biomes[b].cand[i]);
     const joint=ids=>{let tm=J.theoMons(ids.filter(has));const ub={};for(const b of bs)Cc.ugPool(b,tm,SHT,9999,ub);
-      tm=legendOnce(tm,m=>-(ub[m.u]??1e9));const snapT={mons:tm,dexShiny:allIds,under:{},dexCaught:[]};const r=run0({k:'ugday'},snapT,ver,theoryRoster(tm));const zone={};
+      tm=legendOnce(tm,m=>-(ub[m.u]??1e9));const snapT={mons:tm,dexShiny:allIds,under:{},dexCaught:[]};const r=run0({k:'ugday'},snapT,ver,theoryRoster(tm,bs.length));const zone={};
       for(const [b,z] of Object.entries(r.zoneExcl||{}))if(z)zone[b]={ids:z.team.map(u=>+String(u).slice(1)),floor:z.floor};return {zone,tm}};
     const A=joint(allIds);const anyClosed=Object.values(A.zone).some(z=>z.ids.some(i=>!OK.has(i)));const B=anyClosed?joint(allIds.filter(i=>OK.has(i))):A;
-    // 每区前 10 套：别的区（按六区一起排的结果）已经派出去的不能再用；同一只传说的不同形态算一只
+    // 每区前 10 套：别的区（按各区一起排的结果）已经派出去的不能再用；同一只传说的不同形态算一只
     const alts={};const mons=A.tm;
     for(const b of bs){const z=A.zone[b];if(!z)continue;const zo=B.zone[b];const other=new Set();for(const [b2,z2] of Object.entries(A.zone))if(b2!==b)z2.ids.forEach(i=>other.add(famOf(i)));
       const avail=mons.filter(m=>!other.has(famOf(m.i)));const P=Cc.ugPool(b,avail,SHT,14);const byI=i=>mons.find(m=>m.i===i)||J.theoMons([i])[0];
@@ -465,14 +465,61 @@ function theoRun(job,ver){const Cc=C();const SHT=J.theoSH();const OK=new Set((jo
       alts[b]=[...seen.values()].sort((x,y)=>y.f-x.f).slice(0,10).map(x=>({ids:x.t.map(m=>m.i),floor:x.f}))}
     return {zone:A.zone,ok:anyClosed?B.zone:null,alts,total:Object.values(A.zone).reduce((a,z)=>a+z.floor,0)}}
   return {none:1}}
-const theoryRoster=mons=>({runs:8,perDay:8,can:()=>true,pool:()=>mons});
+const theoryRoster=(mons,runs)=>({runs,perDay:runs,can:()=>true,pool:()=>mons});
+const dispatchThemes=calc=>calc.ugBiomes?calc.ugBiomes():Object.keys(D.ug.biomes);
+// With at least two themes per bay the exclusion pool cannot run out.
+// Each fresh draw differs from every other live/queued draw, so for any
+// theme the exclusion probabilities add. Track one distribution per draw
+// instead of enumerating every joint outcome of up to eight draws.
+function dispatchMarginals(themes,order,runs,live,next){
+  const rows=[];
+  function draw(excluded){
+    const odds={},size=themes.length-excluded.size;
+    for(const b of themes){
+      let available=1;
+      for(const x of excluded)available-=typeof x==='string'?+(x===b):(x[b]||0);
+      if(available>0)odds[b]=available/size;
+    }
+    return odds;
+  }
+  for(let wave=0;rows.length<runs;wave++){
+    for(const [i,bay] of order.entries()){
+      if(live[i])continue;
+      const excluded=new Set();
+      let conflict=false;
+      for(let j=0;j<order.length;j++)if(j!==i){
+        const shown=live[j]||next[j];
+        if(shown)excluded.add(shown);
+        if(next[j])excluded.add(next[j]);
+        if(shown===next[i]&&(live[j]||order[j]<bay))conflict=true;
+      }
+      const current=next[i]&&!conflict?next[i]:draw(excluded);
+      const b=typeof current==='string'?current:null;
+      rows.push({bay,wave,odds:b?{[b]:1}:current,b,offset252:rows.length});
+      if(rows.length===runs)return rows;
+      live[i]=current;
+      excluded.add(current);
+      next[i]=draw(excluded);
+    }
+    live.fill(null);
+  }
+  return rows;
+}
 function dispatchSlots(under,runs,order){
-  const calc=C(),rows=[],active=order.map(bay=>under.slots?.find(slot=>slot.bay===bay)?.theme||null);
-  let states=[{next:order.map(bay=>under.next?.[bay]||null),weight:1}],wave=0;
+  const themes=dispatchThemes(C());
+  const active=order.map(bay=>under.slots?.find(slot=>slot.bay===bay)?.theme||null);
+  const next=order.map(bay=>under.next?.[bay]||null);
+  if(themes.length>7&&themes.length>=2*order.length)
+    return dispatchMarginals(themes,order,runs,active,next);
+  return dispatchEnumerated(themes,order,runs,active,next);
+}
+function dispatchEnumerated(themes,order,runs,active,initial){
+  const calc=C(),rows=[];
+  let states=[{next:initial,weight:1}],wave=0;
   // One 3-bit digit per live/queued bay. Preserve the general string path
   // for unfamiliar themes and larger layouts. Pool exclusions depend on
   // sets, but their successive fallback levels must stay distinct.
-  const themes=calc.UG_THEMES||[],code=new Map(themes.map((b,i)=>[b,i+1]));
+  const code=new Map(themes.map((b,i)=>[b,i+1]));
   const packed=order.length<=5&&themes.length>0&&themes.length<=7&&
     [...active,...states[0].next].every(b=>!b||code.has(b));
   const poolMemo=new Map();
@@ -991,7 +1038,6 @@ function dispatchDay(snap,roster,shiny,fixed=false){
   }
   // Re-evaluate starting floor and drops using final UIDs after copy selection.
   J.ugCopyReview(best,roster,shiny);
-  const walls={1:45,25:40,50:35,75:30,100:25,150:10};
   // Evaluate actual local sequence for all scheduled departures, conditioned on
   // the cave weights; undisclosed later cave themes still use probability.
   // The original statistical samples are retained for reporting/model error.
@@ -1210,7 +1256,7 @@ function dispatchDay(snap,roster,shiny,fixed=false){
   }
   let day226=null;
   if(fixedComplete&&best.length&&best.length<=10&&best.every(r=>r.fixedChoice)&&!late()){
-    const now=Date.now(),left=(PCP.resetAt479(now)-now)/1000,n=best.length,all=calc.UG_THEMES,live= bays.map(b=>under.slots?.find(s=>s.bay===b));
+    const now=Date.now(),left=(PCP.resetAt479(now)-now)/1000,n=best.length,all=dispatchThemes(calc),live= bays.map(b=>under.slots?.find(s=>s.bay===b));
     const idle=bays.filter(b=>!live[b]),zero=bays.map(b=>Math.max(0,((live[b]?.end||now)-now)/1000));
     const before=best.reduce((s,r)=>s+r.fixedChoice.value,0);
     const weights=xs=>Object.fromEntries(xs.map(x=>[x,1/xs.length]));
@@ -1583,7 +1629,7 @@ function dispatchDay(snap,roster,shiny,fixed=false){
       {start:speed.start,seconds:speed.seconds,value:speed.value}:null;
     const cleared=Math.max(0,result.floor-result.start+1),extra=level=>Math.max(0,Math.min(150,level-250))**2/150+2*Math.max(0,level-400);
     const fights=cleared+extra(result.floor)-extra(result.start-1)+Math.floor(result.floor/10)-Math.floor((result.start-1)/10);
-    const fallbackSec=2.8*(1+Math.round(fights*6.5+cleared*.83))+walls[result.start]*cleared;
+    const fallbackSec=2.8*(1+Math.round(fights*6.5+cleared*.83))+PCP.ugWallSeconds620(result.start,result.floor,calc.UG_WALL);
     const seconds=result.seconds>0?result.seconds:fallbackSec;
     const koFloor=result.floor>=1000?1000:Math.min(1000,result.floor+1);
     return {number,bay,wave,b,odds,copyNotes:row.copyNotes,...(row.fixedChoice?{fixed252:row.fixedChoice.known||undefined,conditional252:{seq:row.fixedChoice.seq,value:row.fixedChoice.value,floor:row.fixedChoice.floor,seconds:row.fixedChoice.seconds,geo:row.fixedChoice.geo}}:{}),alternative,direct:result.direct,legend:result.legend,mega:result.mega,team:team.map(mon=>mon.u),floor:result.floor,koFloor,range:result.range,...result.stats308,expectedGeodes:result.expectedGeodes,value:result.mean,start:result.start,seconds,cleared};
@@ -1702,7 +1748,7 @@ function jobInputs(job,snap,ver,roster,frameCache){return JSON.stringify([job,ve
     (frameCache?(frameCache.busy??=[...J.busyOf(snap).keys()]):[...J.busyOf(snap).keys()]):null,
   (job.k==='boss'||job.k==='bossAlt'||job.k==='bossUps'||job.k==='bossCur'||job.k==='lv'&&job.goal&&job.goal.startsWith('boss:'))?snap.elite:null,raidInput440(job,snap)])}
 
-// P-02: 与存档无关的理论部分（6 区终极队 + 10 趟出发顺序，占原 21.95s 的 81.6%）独立缓存，并支持构建期预计算 data/ug-ult.json 秒出。
+// P-02: 与存档无关的理论部分（分区终极队 + 10 趟出发顺序，占原 21.95s 的 81.6%）独立缓存，并支持构建期预计算 data/ug-ult.json 秒出。
 function ugUltEngOn(){const Cc=C(),bs=Cc.ugBiomes();return !!(bs.length&&Cc.canEngUg&&Cc.canEngUg(bs[0],[{i:644,l:100,r:5,s:true}]))}
 function ugUltSig(mode,poolIds){
   const bs=C().ugBiomes();
@@ -1723,7 +1769,7 @@ function ugUltTheory(mode,poolIds,noPrecomp){
   const Cc=C(),bs=Cc.ugBiomes(),SHT=J.theoSH();
   const hasCand=i=>bs.some(b=>D.ug.biomes[b].cand[i]);
   const allSpIds=Object.keys(D.species.sp).map(Number);
-  // 1) 6 区联合不重复终极队（直接调 ugJointPlan，跳过无用的另一模式、alts、ugJointUps、train、future）
+  // 1) 各区联合不重复终极队（直接调 ugJointPlan，跳过无用的另一模式、alts、ugJointUps、train、future）
   let tm=J.theoMons(poolIds.filter(hasCand));
   for(const m of tm)m._o.cm=1/m._o.taste;
   const ub={};
@@ -1731,7 +1777,7 @@ function ugUltTheory(mode,poolIds,noPrecomp){
   tm=legendOnce(tm,m=>-(ub[m.u]??1e9));
   const snapT={mons:tm,dexShiny:allSpIds,under:{},dexCaught:[]};
   budget(12000);
-  const roster=theoryRoster(tm),jp=ugJointPlan(snapT,SHT,bs,6,[],roster);
+  const roster=theoryRoster(tm,bs.length),jp=ugJointPlan(snapT,SHT,bs,bs.length,[],roster);
   const zone={};
   for(const p of jp.plan)zone[p.b]={ids:p.team.map(u=>+String(u).slice(1)),floor:p.floor};
   // 若有区未进联合解（极端情形），补齐
@@ -2420,7 +2466,7 @@ const run0=(job,snap,ver,roster)=>{const Cc=C();J._ver=ver;if(job.k==='theo')ret
   if(job.k==='ugPicker'){budget(job.lend440?9000:5000);return picker161(job,snap,roster)}
   if(job.k==='ug'){Cc.ugStage?.(0,.72,32);budget(8000);const key=J.keyOf(job,snap,SH,ver,roster);const r=ugBestMemo(job.b,roster,SH,key);if(!r)return {none:1};
     Cc.ugStage?.(.72,1,16);return {floor:r.floor,team:r.team.map(m=>m.u),up:upgrades(job.b,r.team,roster.pool(job.b),SH)}}
-  if(job.k==='cur'){const ms=job.uids.map(u=>snap.mons.find(m=>m.u===u)).filter(Boolean);if(!ms.length||ms.length!==job.uids.length||!SH.ugLimit)return {none:1};
+  if(job.k==='cur'){if(!D.ug.biomes[job.theme])return {none:1};const ms=job.uids.map(u=>snap.mons.find(m=>m.u===u)).filter(Boolean);if(!ms.length||ms.length!==job.uids.length||!SH.ugLimit)return {none:1};
     if(job.fixedOnly252){
       if(snap.under?.seqKnown252===false||D.rewards?.version!=='0.6.252'||!D.rewards?.solo)return null;
       const seq=snap.under?.seq,offset=job.offset252??0,sh={...SH,ugXp123:Cc.candyRules(snap)};
@@ -2551,6 +2597,8 @@ const run0=(job,snap,ver,roster)=>{const Cc=C();J._ver=ver;if(job.k==='theo')ret
   if(job.k==='ugday'){
     const {perDay,runs}=roster;
     if(!runs)return {plan:[],zoneExcl:{},future:[],train:{},ups:[],total:0,runs,perDay};
+    if(Object.values(snap.under?.next||{}).some(b=>b&&!D.ug.biomes[b])||
+       snap.under?.slots?.some(s=>s?.theme&&!D.ug.biomes[s.theme]))return {none:1};
     const zones=todayZones(snap);
     Cc.ugStage?.(0,job.routeOnly?1:.54,750);budget(9000);const warm=job.warm?.route&&(!job.fixed252||job.warm.fixedPlan252)&&roster.matches({tag:'ugday',res:job.warm},'ugday');
     const joint=warm?job.warm:roster.current?reusableRoute176(snap,roster,SH,ver,!!job.fixed252):ugJointPlan(snap,SH,zones.length?zones:Cc.ugBiomes(),runs,[],roster);

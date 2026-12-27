@@ -1,5 +1,5 @@
 // 名字对照（只在这一处改）：游戏简体中文包 lang-zh-Hans.7e87a6c308.js（2026-12-11 从线上取回核对）里 Galeries=坑道、Inondés=水淹、Volcaniques=火山、Cristaux=水晶、Obscurs=幽暗、Anciens=远古、Souterrain=地下通道。
-(typeof self!=='undefined'?self:window).PCP_NAMES={biome:{flooded:'水淹',volcanic:'火山',crystal:'水晶',dark:'幽暗',ancient:'远古',galleries:'坑道'},ugTab:'地下通道'};
+(typeof self!=='undefined'?self:window).PCP_NAMES={biome:{flooded:'水淹',volcanic:'火山',crystal:'水晶',dark:'幽暗',ancient:'远古',galleries:'坑道',lush:'繁茂',industrial:'工业',frozen:'冰封',ossuary:'骸骨',hideout:'巢穴',meteor:'陨石'},ugTab:'地下通道'};
 /* Poke'Catch 规划器核心：只读。只处理存档的副本，不碰游戏页面、不写游戏存档、不读登录信息。 */
 (function(G){
 'use strict';
@@ -1039,6 +1039,14 @@ function ugStartPref602(v){
 // 0.6.34 reset the current record, but retained previously unlocked starts.
 function ugPeak611(under){
   return Math.max(Number(under?.best)||0,Number(under?.top)||0);
+}
+// Statistical fallback only. The simulation already accounts for surviving teammates.
+const legacyWalls620={1:45,25:40,50:35,75:30,100:25,150:10};
+function ugWallSeconds620(start,floor,rules){
+  const cleared=Math.max(0,floor-start+1);
+  if(!rules?.WALL_MS)return cleared*legacyWalls620[start];
+  const shallow=Math.min(cleared,Math.max(0,(rules.WALL_DEEP?.FROM??Infinity)-start));
+  return (shallow*(rules.WALL_FROM?.[start]??rules.WALL_MS)+(cleared-shallow)*(rules.WALL_DEEP?.MS||0))/1000;
 }
 function ugStart(s){
   const pref=ugStartPref602(s?.ugStart);
@@ -4622,7 +4630,7 @@ const exports512={berryVisible510,berryGain510,berryStart510,berryReceipt510,hun
 if(G.PCP?.ugOwner&&G.PCP?.unpack&&G.PCP?.slim)Object.assign(G.PCP,exports512);
 else G.PCP=exports512;
 
-Object.assign(G.PCP,{ugPeak611,tradePaidFee611,tradeCancelNote611,ugLendSave440,ugLendOffers440,ugLendPayout440,lendOffers472,syncedEventSlots560,ugResolveSlots,lowTide555,itemResetRules555,itemResetRows555,itemResetPlan555,wildOrdinalInfo556,wildDeadCandy561});
+Object.assign(G.PCP,{ugWallSeconds620,ugPeak611,tradePaidFee611,tradeCancelNote611,ugLendSave440,ugLendOffers440,ugLendPayout440,lendOffers472,syncedEventSlots560,ugResolveSlots,lowTide555,itemResetRules555,itemResetRows555,itemResetPlan555,wildOrdinalInfo556,wildDeadCandy561});
 G.PCP.casinoStone='通关卡洛斯后 · 密阿雷市游戏城推币机：每 3,300 次合资格投币排入中央展示位，推入有效奖槽后获得';
 // The game tests teamMons().map(baseOf) when building the map.
 const stoneTeams=new WeakMap();
@@ -6608,6 +6616,7 @@ function audit7(s,log,now){
   return log;
 }
 const AUDITED_BUNDLES558=Object.freeze({
+  'cd5ebdd3b7':{ver:'0.6.35',rewards:true,odds:true,solo:false},
   '9cd34683c1':{ver:'0.6.342',rewards:true,odds:true,solo:false},
   'c66a5bfb29':{ver:'0.6.332',rewards:true,odds:true,solo:false},
   '6c8ff59690':{ver:'0.6.332',rewards:true,odds:true,solo:false},
@@ -6648,11 +6657,14 @@ function auditClient558(src='',buildTag='',domOk=true){
 function selfCheck558(data,snap,health){
   const d=data||{};
   const spCount=d.species?.sp?Object.keys(d.species.sp).length:0;
+  const biomes=d.ug?.biomes||{},themeKeys=Object.keys(globalThis.PCP_NAMES.biome);
+  // Legacy catalogs contain the original six. Reject partially updated catalogs.
+  const expected=Object.keys(biomes).length===6?themeKeys.slice(0,6):themeKeys;
   const checks=[
     ['species',spCount>=721],
     ['moves',!!(Array.isArray(d.moves?.mv)&&d.moves.mv.length>=400&&d.moves.learn&&Object.keys(d.moves.learn).length>=721)],
     ['bloc',!!(d.bloc&&(d.bloc.bosses||d.bloc.steps)&&d.bloc.sp&&Object.keys(d.bloc.sp).length>=721)],
-    ['ug',!!(d.ug?.biomes&&Object.keys(d.ug.biomes).length>=6)],
+    ['ug',expected.every(b=>Object.hasOwn(biomes,b))],
     ['wild',!!(Array.isArray(d.wild?.ch)&&d.wild.ch.length>=40)],
     ['wx',!!(d.wx&&typeof d.wx==='object'&&Object.keys(d.wx).length>0)],
     ['taste',!!(d.taste?.rules?.stats&&Object.keys(d.taste.rules.stats).length>=5)],

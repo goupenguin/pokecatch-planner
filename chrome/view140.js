@@ -370,7 +370,7 @@ function controller(makeWorker,url,name,portrait){
       body.replaceChildren();
       const label=u=>name(by.get(String(u))?.i);
       const reward=n=>PCP.ugAmount(res.goal,n);
-      add(body,'第 '+(1+job.bay)+' 队 · '+PCP_NAMES.biome[job.b]+' · '+job.start+' 层起');
+      add(body,'第 '+(1+job.bay)+' 队 · '+(PCP_NAMES.biome[job.b]||'主题待确认')+' · '+job.start+' 层起');
       add(body,job.team.map(label).join('、')+' · 预计通过 '+fmt(res.base)+' 层');
       if(res.goal!=='depth')add(body,'每趟预计'+PCP.ugGoals[res.goal]+' '+reward(res.value));
       for(const x of res.rows){

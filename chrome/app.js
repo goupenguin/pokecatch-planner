@@ -3326,10 +3326,10 @@ function ugGoalCard(result){
     ${t?trip7(result):''}<p>未揭晓区域按概率估算。起点越高，可能少打一些掉落层。已知区域按模拟结果比较起点。</p>
     ${locked?'<p>通关卡洛斯联盟后可刷至尊晶洞。</p>':''}</details></section>`;
 }
-const UG_ICON={flooded:'🌊',volcanic:'🌋',crystal:'💎',dark:'🌑',ancient:'🏛️',galleries:'🖼️'};
+const UG_ICON={flooded:'🌊',volcanic:'🌋',crystal:'💎',dark:'🌑',ancient:'🏛️',galleries:'🖼️',lush:'🌿',industrial:'⚡',frozen:'❄️',ossuary:'🦴',hideout:'🕳️',meteor:'☄️'};
 const MOBILE=/Android/i.test(navigator.userAgent),UGHEAVY=['ug','ugday','cur','lv'];
 function ugEnsure(){if(!ugDemand89||document.hidden||fullRun||TAB!=='ug')return;try{const C0=window.PCP_CACHE;if(!C0||!window.PCJ||!SNAP||C0.failed||!ugView().current)return;PCJ.setData(D);const ver=(window.PCP_VERSION||'0')+'|calc-stage4-start1';
-  // A complete dispatch route supersedes the six independent zone searches.
+  // A complete dispatch route supersedes independent zone searches.
   const remaining=ugView().runs,prior=cacheGet('ugday')?.res;
   const jobs=PCJ.allJobs(SNAP,D.guides).filter(j=>j.k==='cur'||remaining&&(j.k==='ugday'||j.k==='ug'&&prior&&!prior.route));
   if(!jobs.length)return;
@@ -3472,7 +3472,7 @@ function underground(){const all=SNAP.mons,roster=ugView();ugEnsure();
     ugCache[b]={r100:result?.team?{team:result.team.map(monBy),floor:result.floor}:null}}
   const day=ugDemand89?cacheGet('ugday'):null;
   const slots=(SNAP.under&&SNAP.under.slots||[]).map(s=>({theme:s.theme,uids:s.mons||[],mons:(s.mons||[]).map(monBy).filter(Boolean),trip:s.trip,floor:s.floor,from:s.from||1,loot:s.loot||null,end:s.end||null,recalled:s.rc!=null,bay:s.bay}));
-  const todayKeys=new Set();try{JSON.stringify([SNAP.under&&SNAP.under.next,SNAP.under&&SNAP.under.shown,(SNAP.under&&SNAP.under.slots||[]).map(s=>s&&s.theme)]).replace(/"(flooded|volcanic|crystal|dark|ancient|galleries)"/g,(_,k)=>todayKeys.add(k))}catch(e){report588('underground.read',e)}
+  const todayKeys=new Set();try{JSON.stringify([SNAP.under&&SNAP.under.next,SNAP.under&&SNAP.under.shown,(SNAP.under&&SNAP.under.slots||[]).map(s=>s&&s.theme)]).replace(/"(flooded|volcanic|crystal|dark|ancient|galleries|lush|industrial|frozen|ossuary|hideout|meteor)"/g,(_,k)=>todayKeys.add(k))}catch(e){report588('underground.read',e)}
   const active86=slots.filter(t=>!t.recalled&&t.end).sort((a,b)=>a.end-b.end);
   const first86=active86[0];
   const status86=roster.current?'<div class="status86"><b>今日可派 '+roster.runs+' 趟</b><span>'+(first86?(BIOME[first86.theme]||'地下')+' · '+ugTripStatus(first86):'暂无归来时间')+'</span></div>':'';
@@ -3499,6 +3499,8 @@ function underground(){const all=SNAP.mons,roster=ugView();ugEnsure();
    const {perDay,runs:runsLeft}=roster;
    const fc=C.ugThemeForecast?C.ugThemeForecast(U,3):{known:[],future:[],note:'empty',bays:[]};
    const knownThemes=[...new Set((fc.known||[]).map(x=>x.theme).filter(Boolean))];
+   const shownOnly=[...todayKeys].filter(b=>!knownThemes.includes(b));
+   const missingData=[...todayKeys].some(b=>!D.ug.biomes[b]);
    const ugFloorTxt=(f,start=1)=>{const cf=Math.round(+f||0),ko=Math.min(1000,cf+1),passed=Math.max(0,cf-start+1);
      if(cf>=1000)return `预计打通 <b>1000</b> 层（通过 ${passed} 层）`;
      return `预计第 <b>${ko}</b> 层倒下（通过至第 ${cf} 层${start>1?`，通过 ${passed} 层`:''}）`};
@@ -3515,7 +3517,8 @@ function underground(){const all=SNAP.mons,roster=ugView();ugEnsure();
      if(!t&&tt===null&&dayP?.route)return c+'<p>未安排在当前批次，按全天规划等待下一轮。</p></div>';
      if(!t)return c+`${progFor(['ugday','ug|'+b],'正在算这一区的最好队伍')||'<p class="sub">暂无可派的三只组合。</p>'}</div>`;
      const st=t.start||1;
-     const durHtml=t.seconds>0?`<small>从第 ${st} 层出发 · 模拟总耗时约 ${hmZ(t.seconds/3600)}（含战斗与挖墙）</small>`:`<small>从第 1 层出发，挖墙和过层约 ${hmZ(t.floor*(45+.83*2.8)/3600)}～${hmZ(t.floor*(81+.83*2.8)/3600)}（不含战斗）</small>`;
+     const wall=PCP.ugWallSeconds620(st,t.floor,C.UG_WALL),transition=Math.max(0,t.floor-st+1)*.83*2.8;
+     const durHtml=t.seconds>0?`<small>从第 ${st} 层出发 · 模拟总耗时约 ${hmZ(t.seconds/3600)}（含战斗与挖墙）</small>`:`<small>从第 ${st} 层出发，挖墙和过层约 ${hmZ((wall+transition)/3600)}～${hmZ((wall*(C.UG_WALL?.WALL_SLOW?.[1]??1.8)+transition)/3600)}（不含战斗）</small>`;
      c+=`<div class="hm-t">${dayP?.plan?.some(x=>x.b===b)?'本轮建议':'参考队伍'} · ${t.range?'约 '+t.range.join('–')+' 层（80%）'+(t.peakText||''):ugFloorTxt(t.floor,st)}</div>${durHtml}${team6(t.team,{slots:3})}`+(tt?(tt.train?trainOne(tt.train):""):trainLine(b,dayP));
      if(t.team?.length===3)c+=skillCard(t.team,{biome:b,start:st});
      if(t.floor>=st&&roster.runs>0){
@@ -3528,8 +3531,10 @@ function underground(){const all=SNAP.mons,roster=ugView();ugEnsure();
      return c+`</div>`};
    let r=`<section class="card hero-card remsec"><h3>🚪 本轮地下怎么走</h3>`;
    r+=`<p class="sub">今天还可派 <b>${runsLeft}</b>/${perDay} 趟（已派 ${+U.sent||0} 趟）</p>`;
+   if(shownOnly.length)r+=`<p>当前展示：${shownOnly.map(b=>UG_ICON[b]+' '+BIOME[b]).join('、')}</p>`;
+   if(missingData)r+='<p class="sub">部分主题缺少对战数据，暂不预测后续路线。</p>';
    if(!(fc.known||[]).length){
-     r+=`<p class="sub">暂无在途与已抽主题，先按 6 区分别展示：</p>`;
+     r+=`<p class="sub">暂无在途与已抽主题，先按 ${C.ugBiomes().length} 区分别展示：</p>`;
      const others=C.ugBiomes();
      r+=`<div class="remgrid">${others.map(b=>card(b,'<span class="pill guess">待抽</span>')).join('')}</div>`;
    }else{
@@ -3544,7 +3549,7 @@ function underground(){const all=SNAP.mons,roster=ugView();ugEnsure();
      for(const x of nxL){r+=card(x.theme,`<span class="pill next">下一张已定 · 第 ${x.bay+1} 队</span>`,teamOf(x.theme,x.bay))}
      r+=`</div></div>`;
      // 后面的选择
-     if((fc.future||[]).length){r+=`<div class="ugq"><div class="ugq-h">🔮 这 ${fc.known.length} 张刷完之后</div>`;
+     if(!missingData&&(fc.future||[]).length){r+=`<div class="ugq"><div class="ugq-h">🔮 这 ${fc.known.length} 张刷完之后</div>`;
        for(const f of fc.future){
          r+=`<p>第 <b>${f.step}</b> 张：按游戏排除规则，候选是 <b>${esc(f.label)}</b>（每个候选机会相同，约 ${(f.prob*100).toFixed(0)}%）。`;
          if(f.after)r+=`上一张用掉 ${esc(BIOME[f.after]||f.after)} 之后掷出来的。`;
@@ -3559,7 +3564,7 @@ function underground(){const all=SNAP.mons,roster=ugView();ugEnsure();
        r+=`</div>`}
      // 其它未出现的区
      const rest=C.ugBiomes().filter(b=>!knownThemes.includes(b)&&!(fc.future||[]).some(f=>(f.pool||[]).includes(b)));
-     if(rest.length){r+=`<h4>其它主题（这一轮还没排到）</h4><p class="sub">按游戏规则，这些要等后面的排除池放宽才会进来。队伍是单独算的，仅供参考。</p><div class="remgrid">${rest.map(b=>card(b,'<span class="pill">未排到</span>')).join('')}</div>`}
+     if(!missingData&&rest.length){r+=`<h4>其它主题（这一轮还没排到）</h4><p class="sub">按游戏规则，这些要等后面的排除池放宽才会进来。队伍是单独算的，仅供参考。</p><div class="remgrid">${rest.map(b=>card(b,'<span class="pill">未排到</span>')).join('')}</div>`}
    }
    h+=hDay+r+`</section>`}
   const plans=h;h=ugHeader;
@@ -3595,7 +3600,7 @@ function underground(){const all=SNAP.mons,roster=ugView();ugEnsure();
       {const inPlan=dayP.plan.find(p=>p.b===b);
         h+=`<details class="card" ${todayKeys.has(b)||mine?'open':''}><summary>${UG_ICON[b]||''} <b>${BIOME[b]}（${typ}）</b>${todayKeys.has(b)?' <span class="pill ok">今天可选</span>':''} → 不算派去别的区的，${forecast}</summary>`;
         h+=`<div class="hero-mini"><div class="hm-t">🏆 ${inPlan?'全天计划里这一区派这三只':'这区最好的队伍（不算全天计划里已经派给别的区的宝可梦）'}：${forecast}</div>${team6(et,{slots:3})}</div>`;
-        h+=trainLine(b,day.res)+`<p class="sub">每只宝可梦一天只能去一次，六个区一起排，这一队不会和别的区重复，能让它更深的换人已经全部换好了。</p>`;
+        h+=trainLine(b,day.res)+`<p class="sub">每只宝可梦一天只能去一次，各区一起排，这一队不会和别的区重复，能让它更深的换人已经全部换好了。</p>`;
         h+=`</details>`;continue}}
     if(todayKeys.has(b)&&!dayP){h+=`<details class="card"><summary>${UG_ICON[b]||''} <b>${BIOME[b]}（${typ}）</b> <span class="pill ok">今天可选</span> → 等全天计划算好再显示</summary><p class="sub">每只宝可梦一天只能去一次，所以这一区的队伍要等「今天地下全天计划」算好，按全天来分，避免和别的区重复。</p></details>`;continue}
     const rKo=R?Math.min(1000,Math.round(R.floor)+1):0;
@@ -3608,7 +3613,7 @@ function underground(){const all=SNAP.mons,roster=ugView();ugEnsure();
       else if(!mine||gain>0.5){h+=`<div class="hero-mini"><div class="hm-t">🏆 ${mine?'比你现在这一区的队伍更好的':'用你的宝可梦能排的最好队伍'}${mine?`：<b>比你现在多打 +${gain.toFixed(0)} 层</b>`:`：预计第 <b>${rKo}</b> 层倒下（通关至第 ${R.floor.toFixed(0)} 层）`}</div>${team6(R.team,{slots:3})}</div>`}
       else h+=`<div class="hero-mini ok"><div class="hm-t">✅ 你现在这一区的队伍已经是最好的，不用动</div></div>`;
       // 这里只有全天计划还没算好时才会显示：先给单独算的队伍，换人建议不再列（全天计划算好后会直接换好）
-      h+=`<p class="sub">⏳ 六个区一起排的结果还在算，算好后这里会换成不和别的区重复的那一队。</p>`;
+      h+=`<p class="sub">⏳ 各区一起排的结果还在算，算好后这里会换成不和别的区重复的那一队。</p>`;
     }
     h+=`<details class="why"><summary>看详情</summary><p class="sub">层数按游戏真实战斗引擎逐回合模拟你存档里宝可梦的真实等级、阶数、异色、口味糖与禁用招式。规则：100 层起对手满级，每 50 层多 1 阶（最高 5 阶），350 层后每层再 +1% 能力；每 10 层守护者固定取高一档等阶且能力 ×2（战前有营地，战后无额外营地）；250～400 层逐层增加额外野生战；异常状态跨战保留至营地恢复。倒下层号 = 最高通过层 + 1，通过层数 = 最高通过层 - 起点 + 1。</p></details>`;
     h+='</details>'}
@@ -3761,7 +3766,7 @@ function theoBossSection(b){if(!b||!b.size||b.size>6)return '';const T=theoBossP
   const unit=d=>d.w!=null?`胜率 <b>+${(d.w*100).toFixed(1)}%</b>`:`多打掉 <b>${(d.dd*100).toFixed(0)}%</b> 的血`;
   h+=st.length?`<p class="sub">你现在拿得出来的这一版：胜率 ${pct(base.win)}。按每一步能多赢多少排（亮的是你已经有的，灰的是还没有的）：</p><ol class="up ups theo-steps">${st.slice(0,6).map(x=>stepLi(x,unit)).join('')}</ol>`:`<p class="sub">单做哪一步都不会让这队明显更好，要几步一起做。</p>`;
   return h+`</section>`}
-// 地下：六个区一起排，同一只不会出现在两个区
+// 地下：各区一起排，同一只不会出现在两个区
 const THEO_OPEN=new Set(),THEO_UG_STEPS=new Map();
 function theoUgPlan(){const hit=cacheGet('theo|ug');if(hit&&hit.res&&hit.res.zone)return {...hit.res,done:1};
   if(THEOQ.has('ug'))return THEOQ.get('ug');let q=null;
@@ -3786,7 +3791,7 @@ pcpAppBus588.on(document,'toggle',e=>{
   if(body)body.innerHTML=theoUgSection(cacheGet('ugday')?.res)||'<p>暂无分区模拟结果</p>';
 },true);
 function theoUgSection(dayRes){const T=theoUgPlan();if(!T||!T.zone)return '';
-  let h=`<section class="card theo-sec"><h3>分区模拟</h3><p class="sub">假设能拿到的每只都练满，六个区一起排、不重复。${T.quick?'⏳ 还在找更好的。':''}</p>`;
+  let h=`<section class="card theo-sec"><h3>分区模拟</h3><p class="sub">假设能拿到的每只都练满，各区一起排、不重复。${T.quick?'⏳ 还在找更好的。':''}</p>`;
   for(const b of C.ugBiomes()){const z=T.zone[b];if(!z)continue;const mine=dayRes&&dayRes.zoneExcl&&dayRes.zoneExcl[b];const open=THEO_OPEN.has(b);
     h+=`<details class="theo-ug" data-theo-ug="${b}"${open?' open':''}><summary>${UG_ICON[b]||''} <b>${esc(BIOME[b]||b)}</b> → 模拟平均到 <b>第 ${z.floor.toFixed(0)} 层</b>${mine?`（你现在第 ${(+mine.floor).toFixed(0)} 层）`:''}</summary><div class="theo-body">${open?theoUgBody(b,z):'<p class="sub">正在算……</p>'}</div></details>`}
   return h+`</section>`}
@@ -4205,7 +4210,7 @@ function trainingTheory(goal,expanded=false){if(goal.startsWith('ug:'))return ug
       if(!goal.idle&&plan.route?.fill!==0)actions.push('异色 '+name+' · '+plan.tip);
     }
   }
-  return `<section class="card"><h3>🌟 满培养参考队</h3><p class="sub">参考队按 100 级、5 阶和异色计算；首领模型按满口味糖计算，地下模型尚未验证满口味效果。搜索有候选筛选和时间限制，不能证明全局最优；地下六区参考队还受跨区不重复约束。差距是模型估计，不是精确保证。</p>${rows.map(r=>`<p><b>${esc(r.label)}</b>：${esc(r.result)}<br>${r.ids.map(i=>esc(nm(i))).join('、')}</p>`).join('')}<h4>培养步骤</h4><ol>${actions.map(x=>`<li>${esc(x)}</li>`).join('')||'<li>参考队成员已完成所列培养；可直接拿去打。</li>'}</ol></section>`}
+  return `<section class="card"><h3>🌟 满培养参考队</h3><p class="sub">参考队按 100 级、5 阶和异色计算；首领模型按满口味糖计算，地下模型尚未验证满口味效果。搜索有候选筛选和时间限制，不能证明全局最优；地下各区参考队还受跨区不重复约束。差距是模型估计，不是精确保证。</p>${rows.map(r=>`<p><b>${esc(r.label)}</b>：${esc(r.result)}<br>${r.ids.map(i=>esc(nm(i))).join('、')}</p>`).join('')}<h4>培养步骤</h4><ol>${actions.map(x=>`<li>${esc(x)}</li>`).join('')||'<li>参考队成员已完成所列培养；可直接拿去打。</li>'}</ol></section>`}
 // ---------- 0.4.19 养成页：全能首领 / 分属性 / 石头（宝石）用法指南 ----------
 // 名称按游戏官方简中 zh.js：Gemme commune/peu commune/rare/légendaire/suprême = 普通/少见/稀有/传说/至尊宝石；
 // 规则按游戏源码 Under：宝石键 = 属性:档位，档位 = 物种稀有度（5→4，其余夹到 0..3）；升到 r+1 阶要 r+1 颗，任一自身属性同档宝石可混用，要 100 级，升完回 5 级。
@@ -4348,7 +4353,7 @@ function leveling(){
     default:return tabs+trainingPlan();
   }
 }
-function trainingPlan(){let opts='<option value="ug:all">地下（全部6个区）</option>'+C.ugBiomes().map(b=>`<option value="ug:${b}">地下：${BIOME[b]}</option>`).join('');
+function trainingPlan(){const zones=C.ugBiomes();let opts=`<option value="ug:all">地下（全部${zones.length}个区）</option>`+zones.map(b=>`<option value="ug:${b}">地下：${BIOME[b]}</option>`).join('');
   const day=SNAP?.program8?.day===PCP.ugDate()?SNAP.program8.bosses:{};
   opts+=Object.values(day).map(id=>`<option value="boss:${id}">今日团体战：${esc(nm(id))}</option>`).join('')+D.guides.megaRaids.map(b=>`<option value="boss:${b.foe}">超级团体战：${esc(b.zh)}</option>`).join('')+Object.keys(D.guides.legends).filter(id=>C.bossIdx(+id)>=0).map(id=>`<option value="boss:${id}">传说：${esc(nm(id))}</option>`).join('');
   opts=opts.replace(`value="${GOAL}"`,`value="${GOAL}" selected`);
@@ -4674,7 +4679,7 @@ function levelStrip(){
   }
   return `<section class="card strip"><h3>培养进度 · ${esc(goalName(GOAL))}</h3>${rows.join('')||'<p class="sub">暂无推荐</p>'}</section>`;
 }
-function goalName(g){if(g==='ug:all')return '地下全部 6 个区';if(g.startsWith('ug:'))return '地下'+(BIOME[g.slice(3)]||'');if(g.startsWith('boss:'))return nm(+g.slice(5));return g}
+function goalName(g){if(g==='ug:all')return `地下全部 ${C.ugBiomes().length} 个区`;if(g.startsWith('ug:'))return '地下'+(BIOME[g.slice(3)]||'');if(g.startsWith('boss:'))return nm(+g.slice(5));return g}
 
 // ---------- 超级石（图鉴格子）----------
 let MSEL=null;
