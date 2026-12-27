@@ -83,7 +83,7 @@ async function verify(browser,width,height){
   assert.equal(await zones.count(),12);
   assert.match(await page.innerText('[data-fold=theory84]'),/地下毕业配队 · 12 个主题/);
   await zones.evaluateAll(rows=>rows.forEach(row=>{row.open=true}));
-  await page.waitForFunction(()=>document.querySelectorAll('[data-theo-ug][open] h4').length===12);
+  await page.waitForFunction(()=>document.querySelectorAll('[data-theo-ug][open]').length===12&&[...document.querySelectorAll('[data-theo-ug][open]')].every(el=>el.querySelector('h4')));
   assert.equal(await zones.locator('.slot.theo').count(),36);
   await checkLayout();
   assert.deepEqual(errors,[]);

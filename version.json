@@ -1,11 +1,10 @@
 {
-  "version": "6.3.0",
-  "summary": "6.3.0：换队模块从头重写（活动单点上下场+加固防误删拖动+0.6.35离队占位兼容）、地下12主题全部补齐新毕业队、新增8只传说超级团战最后一档闪光省钱冲关攻略，并把全插件界面文案改成大白话。",
-  "sha256": "61795e17747c790e5fa312ba3263ddbfd63d99345837e64df9f21e76396e816c",
-  "firefoxSha256": "07ab6e07b2959694941b197491b0571d33877693196a9c09d6df62041eb63528",
-  "userscriptSha256": "2591e682ec728673cdcb447704e420b9986845e3dcb06d2650c7df14ba2e3620",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/ec630b7c0d3a1e56b0dde59952fea38e6dc6d35a/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/ec630b7c0d3a1e56b0dde59952fea38e6dc6d35a/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/ec630b7c0d3a1e56b0dde59952fea38e6dc6d35a/pcplanner.user.js",
-  "revision": "ec630b7c0d3a1e56b0dde59952fea38e6dc6d35a"
+  "version": "6.3.1",
+  "summary": "6.3.1：地下通道 12 主题毕业阵容升级为 36 只互不重复的专属首发（全面覆盖每天 10 趟不抢人），每区另配第 2、3 替补队与前 15 名强力替补池并在终极培养与地下页直观展示。",
+  "sha256": "bdaca0a92a49afe5519e15dc3b1621dac61d5e5338de63e659781c2161bd0b74",
+  "firefoxSha256": "c7323bed20d68af21c02371e740b6772bd78c722154bf52ea7fc2e0e08d7ca31",
+  "userscriptSha256": "0beac45c5704e7c63fece9ba0a785a006ec613ea45962c00972d94118bcbb08f",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
