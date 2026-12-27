@@ -10689,7 +10689,10 @@ function cloudFriendSb559(uid){
 }
 // busyCell retains its UID. teamAway placeholders are empty drop targets,
 // never members or drag sources, even during a native redraw.
-const busyCell620='.evt-lock,.ug-out,[data-out],.evt-gone';
+const busyCell620='.evt-lock,.ug-out,[data-out],.evt-gone,.away';
+function synced630(pk,saved,slots,members,source){
+  return globalThis.PCTeamSwitch630.synced(saved,slots,members,pk,source,PCP.syncedEventSlots560);
+}
 const locks161=pk=>new Set([...pk.querySelectorAll('#evt-pc [data-uid]:is('+busyCell620+')')].map(el=>el.dataset.uid));
 function friendCard472(cell){
   if(!cell||cell.hidden||cell.matches(busyCell620)||cell.querySelector('.evt-cd')||
@@ -11943,7 +11946,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     const day=PCP.ugDate(),owner=PCP.ugOwner(SNAP),slots=friendSlots472(pk);
     const saved=(SNAP.eventTeams?.[f.target]||[]).map(String);
     const ownSet560=new Set((SNAP.mons||[]).map(m=>String(m.u)));
-    if(!owner||!PCP.syncedEventSlots560(saved,slots,ownSet560)){stopDailyLend555();return}
+    if(!owner||!synced630(pk,saved,slots,ownSet560,SNAP)){stopDailyLend555();return}
     const rows=friendRows472(pk);
     if(rows.some(r=>r.selected&&r.tier<0)){stopDailyLend555();dailyLend555={note:'已选好友倍率无法核实'};return}
     const offers=PCP.lendOffers472(SNAP,f.target,saveObject?.ugLend440,rows,slots,SP,day);
@@ -12611,7 +12614,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     const same=(a,b)=>a.length===b.length&&a.every((u,i)=>String(u)===String(b[i]));
     const ownSet560=s=>new Set((s?.mons||[]).map(m=>String(m.u)));
     const hasGuest=current.some(u=>u.startsWith('f:'));
-    if(!PCP.syncedEventSlots560(snap.eventTeams?.[target],current,ownSet560(snap)))throw Error('地下队伍尚未同步');
+    if(!synced630(pk,snap.eventTeams?.[target],current,ownSet560(snap),snap))throw Error('地下队伍尚未同步');
     const context=s=>friendKey507(job.owner,day,'under:batch',PCP.loanContext535(s,job,friendView507(s,anon507)));
     let witness;
     const makeProbe=(offers,choices)=>({state:context(snap),current,offers,choices,witness});
@@ -12671,7 +12674,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     }
     if(waited){
       const prev=snap;snap=read();
-      if(!PCP.syncedEventSlots560(snap.eventTeams?.[target],current,ownSet560(snap))||PCP.ugOwner(snap)!==job.owner||
+      if(!synced630(pk,snap.eventTeams?.[target],current,ownSet560(snap),snap)||PCP.ugOwner(snap)!==job.owner||
          PCP.ugRoster(snap).stamp()!==PCP.ugRoster(prev).stamp()&&!ugBayStable565(snap,prev,r.bay,r.team,current,job.owner,day))throw Error('等待好友时队伍有变化，保留原队');
     }
     if(phase==='verify'){
@@ -12824,7 +12827,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
         openPk=opened.pk;openRow=pRow;openValid=opened.valid;openIdx=pIdx;
         snap0=check(job).s;
         const curSlots=friendSlots472(openPk);
-        if(!PCP.syncedEventSlots560(snap0.eventTeams?.['under:'+pRow.bay],curSlots,ownSet560(snap0)))throw Error('地下队伍尚未同步');
+        if(!synced630(openPk,snap0.eventTeams?.['under:'+pRow.bay],curSlots,ownSet560(snap0),snap0))throw Error('地下队伍尚未同步');
         const got=await waitDomCards(openPk,openValid,curSlots,anyOrigGuest,false);
         domDisabled=got.disabled;openTab=got.tab;rawDomRows=got.rows;witness=new Map(got.witness);
         if(got.waited)snap0=check(job).s;
@@ -12839,7 +12842,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
           openPk=opened2.pk;openRow=altRow;openValid=opened2.valid;openIdx=altIdx;
           snap0=check(job).s;
           const curSlots2=friendSlots472(openPk);
-          if(!PCP.syncedEventSlots560(snap0.eventTeams?.['under:'+altRow.bay],curSlots2,ownSet560(snap0)))throw Error('地下队伍尚未同步');
+          if(!synced630(openPk,snap0.eventTeams?.['under:'+altRow.bay],curSlots2,ownSet560(snap0),snap0))throw Error('地下队伍尚未同步');
           const got2=await waitDomCards(openPk,openValid,curSlots2,true,false);
           for(const [k,v] of got2.witness)if(!witness.has(k))witness.set(k,v);
           openTab=got2.tab;rawDomRows=got2.rows;
@@ -12871,7 +12874,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       for(const r of rows){
         const target='under:'+r.bay;
         const cur=(r===openRow&&openPk?friendSlots472(openPk):(snap0.eventTeams?.[target]||[]).map(String));
-        if(!PCP.syncedEventSlots560(snap0.eventTeams?.[target],cur,ownSet560(snap0)))throw Error('地下队伍尚未同步');
+        if(!synced630(r===openRow?openPk:null,snap0.eventTeams?.[target],cur,ownSet560(snap0),snap0))throw Error('地下队伍尚未同步');
         const hasGuest=cur.some(u=>u.startsWith('f:'));
         if(domDisabled){
           if(hasGuest)throw Error('无法核对当前借宠，保留原队');
@@ -13026,7 +13029,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
         try{
           const {s:liveSnap,roster:liveRoster}=check(job);
           const pkSlots=friendSlots472(pk);
-          if(!PCP.syncedEventSlots560(liveSnap.eventTeams?.[target],pkSlots,ownSet560(liveSnap)))throw Error('地下队伍尚未同步');
+          if(!synced630(pk,liveSnap.eventTeams?.[target],pkSlots,ownSet560(liveSnap),liveSnap))throw Error('地下队伍尚未同步');
           if(!same(pkSlots,probe.current)||probe.state!==context(liveSnap))throw Error('好友次数或可用队员已变化，请重新配队');
           const blocked=locks161(pk);
           if(pick535.team.some(u=>blocked.has(String(u))))throw Error('队员已被占用，停止配队');
@@ -13322,7 +13325,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       }
     };
     const ownSet560=new Set((snap.mons||[]).map(m=>String(m.u)));
-    if(!valid()||!PCP.syncedEventSlots560(saved,slots,ownSet560)||slots.some((u,i)=>u.startsWith('f:')&&!local.has(current[i]))){
+    if(!valid()||!synced630(pk,saved,slots,ownSet560,snap)||slots.some((u,i)=>u.startsWith('f:')&&!local.has(current[i]))){
       finish(daily&&rows.some(r=>r.selected&&r.tier<0)?'已选好友倍率无法核实 · 保留原队':'队伍或借用状态有变化 · 保留原队');return true;
     }
     s.running=true;active472=a;showFriend472(a);
@@ -14104,7 +14107,7 @@ let liveEta33;
     if(!guard()||j.uids.some(u=>!mons.has(u)))return {ok:false,msg:'主队成员已变化，请重新配队'};
     return doSetTeam(j.uids,j.uids.map(u=>mons.get(u)),[],()=>{},{owner219:j.owner,roamGuard222:guard});
   };
-  let setTeamBusy=false,setTeamDragSeq=0;
+  let setTeamBusy=false;
   // The precomputed one-lead/five-passenger ranking is also used by the planner.
   // Only a trusted tap may edit the lineup or enable the native favourite flag.
   function mountCarry503(){
@@ -14245,84 +14248,11 @@ let liveEta33;
     return ()=>new Promise(r=>{q.push(r);mc.port2.postMessage(0)});
   })();
   async function setTeamDrag(srcEl,dstEl,check,step,zoneReceipt){
-    const srcUid582=srcEl?.dataset?.uid;
-    const ready620=()=>srcUid582&&srcEl.isConnected&&dstEl?.isConnected&&srcEl.dataset.uid===srcUid582&&!srcEl.matches(busyCell620);
-    if(!ready620())return false;
-    if(!check)try{window.scrollTo(0,0);const sc=document.querySelector('#screen-team.active');if(sc)sc.scrollTop=0}catch(err){swallow588('team.scroll',err)}
-    // Both official #evt-pick (ls) and #screen-team (b/X) drag handlers are
-    // 100% synchronous for pointerType='mouse' once movement >= 6px.
-    // Ensure rects are non-zero and inside visible bounds before dispatching.
-    const event=Number.isInteger(step);
-    let sr=srcEl.getBoundingClientRect(),dr=dstEl.getBoundingClientRect();
-    if(!sr.width||!sr.height){
-      try{srcEl.scrollIntoView({block:'nearest'})}catch(err){swallow588('team.scroll',err)}
-      sr=srcEl.getBoundingClientRect();
-    }
-    if(!dr.width||!dr.height){
-      try{dstEl.scrollIntoView({block:'nearest'})}catch(err){swallow588('team.scroll',err)}
-      dr=dstEl.getBoundingClientRect();
-    }
-    if(!sr.width||!sr.height||!dr.width||!dr.height){
-      await yieldFast566();
-      sr=srcEl.getBoundingClientRect();dr=dstEl.getBoundingClientRect();
-    }
-    if(!sr.width||!sr.height||!dr.width||!dr.height)return false;
-    // 若窄屏下滚动导致 #team-mini 激活，落点改用 #team-mini 对应槽位（与源码 re() 一致）
-    const mini=document.querySelector('#team-mini.show');
-    if(mini&&dstEl.closest('#team-slots')){
-      const allS=[...document.querySelectorAll('#team-slots > .slot')];
-      const si=allS.indexOf(dstEl);
-      const mSlot=si>=0?mini.children[si]:null;
-      if(mSlot){const mr=mSlot.getBoundingClientRect();if(mr.width>0&&mr.height>0)dr=mr}
-    }
-    const sx=sr.left+sr.width/2,sy=sr.top+sr.height/2;
-    const dx=dr.left+dr.width/2,dy=dr.top+dr.height/2;
-    const pid=200+(++setTeamDragSeq);
-    const mk=(type,x,y,btns)=>new PointerEvent(type,{bubbles:true,cancelable:true,pointerId:pid,pointerType:'mouse',isPrimary:true,button:0,buttons:btns,clientX:x,clientY:y});
-    if(check)check();
-    if(!ready620())return false;
-    srcEl.dispatchEvent(mk('pointerdown',sx,sy,1));
-    // Guarantee >= 6px displacement even when src & dst centers are adjacent.
-    if(Math.hypot(dx-sx,dy-sy)<8){
-      document.dispatchEvent(mk('pointermove',sx+8,sy+8,1));
-    }
-    document.dispatchEvent(mk('pointermove',dx,dy,1));
-    if(check)try{
-      check();
-      if(!ready620()){
-        document.dispatchEvent(mk('pointermove',-10000,-10000,1));
-        document.dispatchEvent(mk('pointercancel',-10000,-10000,0));return false;
-      }
-    }catch(error){
-      // The game treats pointercancel as a drop. Clear the drop zone first.
-      document.dispatchEvent(mk('pointermove',-10000,-10000,1));
-      document.dispatchEvent(mk('pointercancel',-10000,-10000,0));throw error;
-    }
-    document.dispatchEvent(mk('pointerup',dx,dy,0));
-    // Confirm the changed slot immediately; yield via zero-clamp MessageChannel
-    // when synchronous native drop succeeded (0.2ms instead of 16-100ms sleep!).
-    const accepted=!!(zoneReceipt?.()||(srcUid582&&dstEl.dataset?.uid===srcUid582));
-    if(accepted){
-      await yieldFast566();
-    }else if(event){
-      await sleep(step===0?12:4);
-    }else{
-      await yieldFast566();
-    }
-    return true;
+    return globalThis.PCTeamSwitch630.dragEl(srcEl,dstEl,{
+      check,receipt:zoneReceipt,root:document.querySelector(Number.isInteger(step)?'#evt-team':'#team-slots'),
+      swallow:err=>swallow588('team.scroll',err)
+    });
   }
-    const waitSlots582=(container,changed,maxMs=260)=>{
-      if(changed())return Promise.resolve();
-      return new Promise(resolve=>{
-        let done=false,obs=null,t=0;
-        const fin=()=>{if(done)return;done=true;clearTimeout(t);obs?.disconnect();resolve()};
-        if(container?.isConnected){
-          obs=new NativeObserver(()=>{if(changed())fin()});
-          obs.observe(container,{childList:true,subtree:true,attributes:true,attributeFilter:['data-uid','class']});
-        }
-        t=setTimeout(fin,maxMs);
-      });
-    };
   function setTeamReadSlots(){
     return [...document.querySelectorAll('#team-slots > .slot')].map(el=>el.dataset&&el.dataset.uid?String(el.dataset.uid):null);
   }
@@ -14335,117 +14265,16 @@ let liveEta33;
     }
     return true;
   }
-  async function setTeamFindCell(uid,spId,name,eventSearch,check){
-    const q=eventSearch||document.querySelector('#screen-team.active #pc-search');
-    const parent=eventSearch?document.querySelector('#evt-pick.open #evt-pc'):document.querySelector('#screen-team.active #pc-grid');
-    if(!q||!parent||parent.hidden)return null;
-    const sel='.pc-cell[data-uid="'+CSS.escape(String(uid))+'"]';
-    const find=()=>{
-      check?.();
-      const tile=parent.querySelector(sel);
-      if(tile?.matches(busyCell620))throw Error('队员已被占用或锁定，请重新配队');
-      return tile?.isConnected&&tile.getClientRects().length?tile:null;
-    };
-    const direct=find();if(direct)return direct;
-    // Clear active shiny / type / rarity / effective filters and reset VGrid
-    // scroll position so 0.6.331+ virtualized grids mount row 0 of search hits.
-    const host560=eventSearch?document.querySelector('#evt-pick.open'):document.querySelector('#screen-team.active');
-    const clearAll560=host560?.querySelector(eventSearch?'#evt-active:not([hidden]) [data-clear="all"]':'#pc-active:not([hidden]) [data-clear="all"]');
-    if(clearAll560)clearAll560.click();
-    else{
-      for(const pill of host560?.querySelectorAll(eventSearch?'#evt-active:not([hidden]) [data-clear]:not([data-clear="q"])':'#pc-active:not([hidden]) [data-clear]:not([data-clear="q"])')||[])pill.click();
-      const shinyBtn=host560?.querySelector(eventSearch?'#evt-shiny.on':'#pc-shiny.on');
-      if(shinyBtn)shinyBtn.click();
-    }
-    const dlg565=eventSearch?host560?.querySelector('.evt-pick'):null;
-    if(dlg565&&dlg565.scrollTop>0)dlg565.scrollTop=0;
-    if(parent.scrollTop>0){parent.scrollTop=0;parent.dispatchEvent(new Event('scroll'))}
-    const afterClear560=find();if(afterClear560)return afterClear560;
-    // Fast VGrid probe before touching debounced #pc-search (150ms): most Lv.100
-    // battle mons live in the top 3 screens of #pc-grid!
-    const quickVGrid582=async(maxPages)=>{
-      if(!parent.isConnected)return null;
-      const viewH=Math.max(120,parent.clientHeight||160),maxY=Math.max(0,parent.scrollHeight-viewH);
-      if(maxY<=4)return null;
-      const stepY=Math.max(140,Math.floor(viewH*0.85));
-      for(let y=stepY,n=0;y<=maxY+stepY&&n<maxPages;y+=stepY,n++){
-        check?.();
-        if(!parent.isConnected)return null;
-        parent.scrollTop=Math.min(y,maxY);
-        parent.dispatchEvent(new Event('scroll'));
-        let hit=find();
-        if(hit)return hit;
-        await yieldFast566();
-        hit=find();
-        if(hit)return hit;
-        if(parent.scrollTop>=maxY)break;
+  async function setTeamFindCell(uid,spId,name,eventSearch,check,lend=false){
+    const host=document.querySelector(eventSearch?'#evt-pick.open':'#screen-team.active');
+    return globalThis.PCTeamSwitch630.findCell({
+      host,grid:host?.querySelector(eventSearch?(lend?'#evt-lend':'#evt-pc'):'#pc-grid'),
+      input:eventSearch||host?.querySelector('#pc-search'),uid,id:spId,name,check,
+      base:async id=>{
+        try{return (DATA_RESOLVED566.get('species')||await loadDataOnce('species'))?.sp?.[id]?.b}
+        catch(err){swallow588('team.species',err)}
       }
-      parent.scrollTop=0;parent.dispatchEvent(new Event('scroll'));
-      return null;
-    };
-    if(!eventSearch){
-      const fast582=await quickVGrid582(4);
-      if(fast582)return fast582;
-    }
-    // A visible UID wins. Search the dex number once, and only retry by
-    // localized name when that number actually failed on the native grid.
-    let number=spId;
-    if(eventSearch&&+spId>999){
-      const data=DATA_RESOLVED566.get('species')||await loadDataOnce('species').catch(()=>null);
-      number=data?.sp?.[spId]?.b;
-    }
-    const scanVGrid565=async()=>{
-      if(!parent.isConnected)return null;
-      const hit0=find();if(hit0)return hit0;
-      const viewH=Math.max(120,parent.clientHeight||160),maxY=Math.max(0,parent.scrollHeight-viewH);
-      if(maxY<=4)return null;
-      const stepY=Math.max(140,Math.floor(viewH*0.85));
-      for(let y=stepY,n=0;y<=maxY+stepY&&n<64;y+=stepY,n++){
-        check?.();
-        if(!parent.isConnected)return null;
-        parent.scrollTop=Math.min(y,maxY);
-        parent.dispatchEvent(new Event('scroll'));
-        let hit=find();
-        if(hit)return hit;
-        await yieldFast566();
-        hit=find();
-        if(hit)return hit;
-        if(typeof requestAnimationFrame==='function'){
-          await new Promise(r=>requestAnimationFrame(r));
-          hit=find();
-          if(hit)return hit;
-        }
-        if(parent.scrollTop>=maxY)break;
-      }
-      parent.scrollTop=0;parent.dispatchEvent(new Event('scroll'));
-      return null;
-    };
-    for(const query of new Set([number,name].filter(Boolean).map(String))){
-      check?.();
-      if(!parent.isConnected||!q.isConnected||!await setTeamSetSearch(query,eventSearch))return null;
-      if(dlg565&&dlg565.scrollTop>0)dlg565.scrollTop=0;
-      if(parent.scrollTop>0){parent.scrollTop=0;parent.dispatchEvent(new Event('scroll'))}
-      const match=find();if(match)return match;
-      const tile=await new Promise((resolve,reject)=>{
-        let timer,observer;
-        const finish=(tile,error)=>{
-          clearTimeout(timer);observer?.disconnect();
-          if(error)reject(error);else resolve(tile);
-        };
-        const ready=()=>{try{
-          if(!parent.isConnected||!q.isConnected||q.value!==query)return finish(null);
-          const tile=find();if(tile)finish(tile);
-        }catch(error){finish(null,error)}};
-        observer=new NativeObserver(ready);
-        observer.observe(parent,{childList:true,subtree:true,attributes:true,attributeFilter:['data-uid','class']});
-        timer=setTimeout(()=>finish(null),eventSearch?180:900);ready();
-      });
-      if(tile)return tile;
-      const scrolled565=await scanVGrid565();
-      if(scrolled565)return scrolled565;
-      if(!q.isConnected||q.value!==query||!parent.isConnected)return null;
-    }
-    return null;
+    });
   }
   async function runSetTeam(uids,ids,names,sayProg,ctx){
     // The second, older adventure-party entry must have the same roaming
@@ -14842,18 +14671,19 @@ let liveEta33;
     const slots=()=>[...picker.querySelectorAll('#evt-team > .slot')];
     const read=()=>slots().map(slotUid620);
     const previousQuery=picker.querySelector('#evt-search')?.value||'';
+    const previousTab=opts.friend472?.tab||picker.querySelector('#evt-seg [data-tab].on')?.dataset.tab;
     try{
       // The native raid ally button opens on the lending tab. Its PC grid
       // exists but is hidden, so waiting for a visible grid here used to time out.
       // For turbo underground batches with an empty bay whose slot 0 is borrowed,
       // stay/move directly to 'lend' for slot 0 and avoid an extra pc -> lend flip.
-      const turboStartLend566=!!(opts.closing566&&opts.friend472?.ug&&read().every(u=>!u)&&opts.friend472.local?.has(uids[0])===false&&uids[0]?.startsWith('f:'));
-      if(opts.friend472&&!turboStartLend566){
+      const turboStartLend566=!!(opts.closing566&&opts.friend472?.ug&&read().every(u=>!u)&&uids[0]?.startsWith('f:'));
+      if(opts.friend472&&!turboStartLend566&&uids.some(uid=>!uid.startsWith('f:')&&!read().includes(uid))){
         check();
         if(!friendTab472(picker,'pc'))throw Error('自有队伍栏尚未就绪');
         check();
       }
-      const grid=turboStartLend566?picker.querySelector('#evt-pc'):await waitSel(['#evt-pick.open #evt-pc'],1500);
+      const grid=picker.querySelector('#evt-pc,#evt-lend')||await waitSel(['#evt-pick.open #evt-pc'],1500);
       for(let i=0;i<30&&(slots().length!==size||!picker.querySelector('#evt-search'));i++){check();await sleep(16)}
       const search=picker.querySelector('#evt-search');
       check();
@@ -14863,7 +14693,7 @@ let liveEta33;
       const source=readFullSaveForTeam(),members=new Map((source?.mons||[]).map(mon=>[String(mon.uid),{i:mon.id,u:mon.uid,s:!!mon.shiny}]));
       const loan=opts.friend472;
       const switchTab=tab=>{
-        if(!loan)return;
+        if(!loan&&!previousTab)return;
         check();
         if(!friendTab472(picker,tab))throw Error('借用标签已变化');
       };
@@ -14871,34 +14701,9 @@ let liveEta33;
         switchTab('lend');
         if(search.value)await setTeamSetSearch('',search);
         check();
-        const lendBox582=picker.querySelector('#evt-lend'),dlg582=picker.querySelector('.evt-pick');
-        const sel='#evt-lend .pc-cell[data-uid="'+CSS.escape(m.u)+'"]';
-        let tile=picker.querySelector(sel);
-        if(!tile&&clearPickerFilters560(picker))tile=picker.querySelector(sel);
-        if(!tile&&lendBox582){
-          if(dlg582&&dlg582.scrollTop>0)dlg582.scrollTop=0;
-          if(lendBox582.scrollTop>0){lendBox582.scrollTop=0;lendBox582.dispatchEvent(new Event('scroll'))}
-          tile=picker.querySelector(sel);
-        }
-        if(!tile&&m.i){
-          await setTeamSetSearch(String(m.i),search);
-          tile=picker.querySelector(sel);
-          if(!tile&&search.value)await setTeamSetSearch('',search);
-        }
-        if(!tile&&lendBox582&&lendBox582.scrollHeight>(lendBox582.clientHeight||160)+4){
-          const vh=Math.max(120,lendBox582.clientHeight||160),maxY=lendBox582.scrollHeight-vh;
-          for(let y=Math.floor(vh*0.8),n=0;y<=maxY+vh&&n<40;y+=Math.floor(vh*0.8),n++){
-            check();
-            lendBox582.scrollTop=Math.min(y,maxY);lendBox582.dispatchEvent(new Event('scroll'));
-            tile=picker.querySelector(sel);
-            if(tile)break;
-            await yieldFast566();
-            tile=picker.querySelector(sel);
-            if(tile||lendBox582.scrollTop>=maxY)break;
-          }
-        }
+        const tile=await setTeamFindCell(m.u,m.i,m.n,picker.querySelector('#evt-search')||search,check,true);
         const row=friendCard472(tile);
-        if(!sameFriend472(m,row)||m.bonus!==[0,3,6,10,15][row.tier]||!tile.getClientRects().length)
+        if(!row||!sameFriend472(m,row)||m.bonus!==[0,3,6,10,15][row.tier]||!tile.getClientRects().length)
           throw Error('好友已撤回或借位已锁定');
         const tr=tile.getBoundingClientRect();
         if(tr.top<0||tr.bottom>innerHeight)try{tile.scrollIntoView({block:'nearest'})}catch(err){swallow588('team.scroll',err)}
@@ -14910,7 +14715,7 @@ let liveEta33;
         if(loan.daily?count>4||uids.length!==2+count||uids.some((u,i)=>!!members.get(u)?.borrowed!==(i>=2)):
            count>1||uids.length!==size)throw Error('借用名额已变化');
         const saved=source.eventTeams?.[teamKey]||[];
-        if(!PCP.syncedEventSlots560(saved,friendSlots472(picker),members))throw Error('队伍尚未同步');
+        if(!synced630(picker,saved,friendSlots472(picker),members,source))throw Error('队伍尚未同步');
         if(loan.daily){
           const counts=new Map(),fl=PCP.ugLendSave440(source.fl);
           for(const m of uids.map(uid=>members.get(uid)).filter(m=>m?.borrowed)){
@@ -14923,12 +14728,11 @@ let liveEta33;
           for(const uid of uids){
             const m=members.get(uid);
             if(m?.borrowed){
-              if(!saved.includes(uid))await findGuest(m);
+              if(!friendSlots472(picker).includes(uid))await findGuest(m);
               else if(!sameFriend472(m,PCP.ugLendSave440(source.fl)?.copies?.[PCP.inputHash(uid)]))
                 throw Error('好友成员已变化');
             }
           }
-          switchTab('pc');
         }else{
           for(const uid of uids){
             const m=members.get(uid);
@@ -14957,71 +14761,27 @@ let liveEta33;
         if(!available||team.some(m=>!m)||!PCC.teamLegal(team,PCC.BOSSRULE.ug))throw Error('地下队员已被占用或今日已出发');
       }else if(team.some(mon=>!mon)||!PCC.teamLegal(team,rule))throw Error('队伍形态、人数或上场条件冲突');
       if(teamKey==='wb'&&uids.some(uid=>source.wb?.used?.[uid]))throw Error('成员今天已经出战');
-      const seen=new Map();let simple=false;
-      const native412=(teamKey==='bloc'||teamKey==='candy')&&!!picker.querySelector('.evt-pick #evt-foot');
-      for(let step=0;step<5*size+2;step++){
-        check();
-        const before=read(),signature=JSON.stringify(before);
-        if(before.length!==size)throw Error('编队窗口已变化');
-        const extra=loan?.daily&&before.filter(Boolean).length>uids.length?before.findIndex(u=>u?.startsWith('f:')&&!uids.includes(u)):-1;
-        const clear=extra>=0?extra:bossBlocker(before,uids,members,rule);
-        // Native event teams can replace a departing form in its own slot.
-        // Use this only when no second member conflicts and the tile is unlocked.
-        // Keep the explicit remove path for other pickers and failed receipts.
-        const direct=clear>=0&&native412&&!seen.has(signature)&&uids.find(u=>{
-          if(before.includes(u)||PCC.teamLegal([members.get(before[clear]),members.get(u)],rule))return false;
-          const trial=before.map((id,k)=>members.get(k===clear?u:id)).filter(Boolean);
-          const tile=grid.querySelector('.pc-cell[data-uid="'+CSS.escape(u)+'"]');
-          return tile?.isConnected&&!tile.matches(busyCell620)&&PCC.teamLegal(trial,rule);
-        });
-        if(clear>=0&&!direct){
-          if(seen.get(signature)>=2)throw Error('第 '+(clear+1)+' 格原队员未能移出，请点继续换队');
-          seen.set(signature,(seen.get(signature)||0)+1);
-          sayProg('移出冲突的原队员 · 第 '+(clear+1)+' 格');
+      await globalThis.PCTeamSwitch630.runEvent({
+        picker,read,slots,target:uids,members,rule,daily:loan?.daily,check,settle:opts.settle214,
+        progress:({type,uid,to})=>{
+          const i=uids.indexOf(uid);
+          if(type==='remove')sayProg('正在移出第 '+(to+1)+' 位队员');
+          else sayProg('正在把 '+(team[i].s?'闪光':'')+(names?.[i]||'#'+team[i].i)+' 放进第 '+(to+1)+' 位');
+        },
+        locate:uid=>{
+          const i=uids.indexOf(uid);
+          if(team[i].borrowed)return findGuest(team[i]);
           switchTab('pc');
-          await setTeamDrag(slots()[clear],picker.querySelector('#evt-pc'),check,step);
-          if(opts.settle214)await opts.settle214();
-          for(let i=0;i<16&&JSON.stringify(read())===signature;i++){await sleep(16);check()}
-          continue;
+          return setTeamFindCell(uid,ids?.[i],names?.[i],picker.querySelector('#evt-search')||search,check);
+        },
+        drag:async(cell,to,step,zoneReceipt,type)=>{
+          if(type==='remove'){
+            switchTab('pc');
+            return setTeamDrag(cell,picker.querySelector('#evt-pc'),check,step,zoneReceipt);
+          }
+          await setTeamDrag(cell,slots()[to],check,step,zoneReceipt);
         }
-        const move=direct?{uid:direct,to:clear}:loan?.daily?PCMega417.raidMove530(before,uids):
-          nextEventMove(before,uids,members,simple);
-        if(!move)break;
-        const {uid,to}=move,index=uids.indexOf(uid),position=before.indexOf(uid);
-        const label=index<0?'待换出的队员':(team[index].s?'闪光':'')+(names?.[index]||('#'+team[index].i));
-        if(seen.get(signature)>=2)throw Error('第 '+(to+1)+' 格未能放入'+label+'，请检查筛选和占用');
-        seen.set(signature,(seen.get(signature)||0)+1);
-        sayProg((position<0?'换入':'调整顺序')+' · '+label+' → '+(to+1)+' 号位');
-        if(position<0&&!team[index].borrowed)switchTab('pc');
-        const cell=position>=0?slots()[position]:team[index].borrowed?await findGuest(team[index]):
-          await setTeamFindCell(uid,ids?.[index],names?.[index],picker.querySelector('#evt-search')||search,check);
-        check();
-        if(JSON.stringify(read())!==signature)continue;
-        if(!cell&&seen.get(signature)<2){
-          await sleep(32);check();continue;
-        }
-        if(!cell||cell.matches(busyCell620))throw Error('找不到可上场的「'+label+'」，请检查筛选、占用和组队限制');
-        if(!cell.isConnected||cell.dataset.uid!==uid)continue;
-        const zoneReceipt=native412||teamKey.startsWith('zone:')||teamKey.startsWith('under:')?()=>slotUid620(slots()[to])===uid:null;
-        await setTeamDrag(cell,slots()[to],check,step,zoneReceipt);
-        if(opts.settle214)await opts.settle214();
-        check();
-        if(JSON.stringify(read())===signature){
-          await waitSlots582(picker.querySelector('#evt-team'),()=>JSON.stringify(read())!==signature,260);
-          check();
-        }
-        if(position>=0&&Math.abs(position-to)>1){
-          const expected=before.slice();
-          expected.splice(position,1);expected.splice(to,0,uid);
-          if(read().some((u,i)=>u!==expected[i]))simple=true;
-        }
-      }
-      if(nextEventMove(read(),uids,members))throw Error('编队仍有变化，请继续换队');
-      if(uids.length<size)switchTab('pc');
-      for(let index=size-1;index>=uids.length;index--){
-        check();
-        if(read()[index])await setTeamDrag(slots()[index],grid,check);
-      }
+      });
       check();
       const final=read();
       if(final.length!==size||final.some((uid,index)=>uid!==(uids[index]||'')))throw Error('最终成员或出战顺序与推荐不一致，请在活动编队窗口核对');
@@ -15038,40 +14798,13 @@ let liveEta33;
             if(shouldClose617){input.value=previousQuery;input.dispatchEvent(new Event('input',{bubbles:true}))}
             else await setTeamSetSearch(previousQuery,input);
           }
-          if(!shouldClose617&&opts.friend472)friendTab472(picker,opts.friend472.tab);
+          if(!shouldClose617&&previousTab)friendTab472(picker,previousTab);
         }catch(err){swallow588('team.cleanup',err)}
         if(shouldClose617&&picker.isConnected&&picker.classList.contains('open')){
           try{picker.querySelector('[data-evt-close]')?.click()}catch(err){swallow588('team.cleanup',err)}
         }
       }
     }
-  }
-  // Each main-party drag is planned against the freshly rendered slots.
-  // Prefer replacing the conflicting outgoing form directly. Only remove
-  // a member first if no single legal swap can resolve a multi-form conflict.
-  function storyMove(current,wanted,by){
-    const present=current.filter(Boolean),keep=new Set(wanted);
-    const legal=list=>PCC.teamLegal(list.filter(Boolean).map(uid=>by.get(uid)),PCC.BOSSRULE.plain);
-    if(present.some(u=>!by.has(u)))throw Error('队伍成员已变化，请重新计算');
-    const missing=wanted.filter(u=>!present.includes(u));
-    const outgoing=current.map((u,i)=>u&&!keep.has(u)?i:-1).filter(i=>i>=0);
-    for(const uid of missing){
-      const at=wanted.indexOf(uid),empty=current.indexOf(null);
-      const choices=[...outgoing];
-      if(empty>=0)choices.push(empty);
-      if(choices.includes(at))choices.unshift(at);
-      for(const to of choices){
-        const next=current.slice();next[to]=uid;
-        if(legal(next))return {uid,to};
-      }
-    }
-    if(outgoing.length&&present.length>1){
-      const i=outgoing.find(i=>missing.some(u=>!legal([current[i],u])))??outgoing.at(-1);
-      return {uid:current[i],remove:true};
-    }
-    if(missing.length)throw Error('没有可用位置，请核对队伍限制');
-    const to=wanted.findIndex((u,i)=>current[i]!==u);
-    return to<0?null:{uid:wanted[to],to};
   }
   async function doSetTeam(uids,ids,names,sayProg,ctx={}){
     if(conflict103())return {ok:false,msg:conflictMsg103};
@@ -15128,44 +14861,10 @@ let liveEta33;
       const clear=document.querySelector('#screen-team.active #pc-active [data-clear="all"]');
       if(clear&&!ctx.roamGuard222){clear.click();await yieldFast566();check()}
       if(oldQuery)await setTeamSetSearch('');
-      const seen=new Map();
-      for(let step=0;step<30;step++){
-        check();
-        const current=setTeamReadSlots(),sig=JSON.stringify(current);
-        if(!current.length||current.length<wanted.length&&current.every(Boolean)){await sleep(25);continue}
-        if(same(current.filter(Boolean))){
-          if(same(readFullSaveForTeam()?.team||[]))return {ok:true,msg:'已核对 '+wanted.length+' 只主线队员及出战顺序'};
-          offerSave('set-team',true);
-          for(let k=0;k<=80;k++){
-            if(k)await sleep(25);check();
-            if(signature()!==sig)break;
-            if(same(readFullSaveForTeam()?.team||[]))return {ok:true,msg:'已核对 '+wanted.length+' 只主线队员及出战顺序'};
-          }
-          if(signature()===sig)return {ok:false,msg:'界面顺序正确，游戏存档尚未确认'};
-          continue;
-        }
-        const move=storyMove(current,wanted,by);
-        if(!move)break;
-        if((seen.get(sig)||0)>=3)throw Error('队伍没有响应，请检查筛选及上场限制');
-        seen.set(sig,(seen.get(sig)||0)+1);
-        const {uid,to,remove}=move,from=current.indexOf(uid),i=wanted.indexOf(uid);
-        const label=names?.[i]||'#'+by.get(uid).i;
-        sayProg(remove?'正在移出冲突成员':'正在安排 '+label+' 到第 '+(to+1)+' 位');
-        const cell=from>=0?slots()[from]:await setTeamFindCell(uid,ids[i],label,null,check);
-        check();
-        if(signature()!==sig)continue;
-        if(!cell||cell.classList.contains('away')||cell.classList.contains('ug-out'))throw Error('无法选入 '+label+'，请检查占用或地区限制');
-        if(!cell.isConnected||cell.dataset.uid!==uid)continue;
-        const dst=remove?document.querySelector('#screen-team.active #pc-grid'):slots()[to];
-        if(!dst)throw Error('目标位置已变化');
-        changed=true;
-        await setTeamDrag(cell,dst,check);
-        if(signature()===sig){
-          await waitSlots582(document.querySelector('#team-slots'),()=>signature()!==sig,260);
-          check();
-        }
-      }
-      throw Error('未能确认最终顺序，请核对队伍');
+      return await globalThis.PCTeamSwitch630.runMainParty({
+        wanted,by,PCC,ids,names,sayProg,check,slots,signature,same,setTeamReadSlots,readFullSaveForTeam,
+        offerSave,sleep,setTeamFindCell,setTeamDrag,onChange:()=>{changed=true}
+      });
     }catch(err){return {ok:false,msg:String(err.message||err).slice(0,80)}}
     finally{
       if(changed)try{offerSave('set-team',true)}catch(err){swallow588('team.sync',err)}

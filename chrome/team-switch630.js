@@ -1,0 +1,297 @@
+// Native pointer transactions. The game alone owns the roster and its save.
+(()=>{
+  'use strict';
+  const busy='.evt-lock,.ug-out,[data-out],.evt-gone,.away';
+  let pointer=200;
+  const ready=(el,uid)=>!!uid&&el?.isConnected&&el.dataset.uid===uid&&!el.matches(busy);
+  const center=r=>[r.left+r.width/2,r.top+r.height/2];
+  function gesture(el,start,end,check,valid){
+    const pointerId=++pointer;
+    const send=(target,type,[clientX,clientY],buttons)=>target.dispatchEvent(new PointerEvent(type,{
+      bubbles:true,cancelable:true,pointerId,pointerType:'mouse',isPrimary:true,button:0,buttons,clientX,clientY
+    }));
+    check?.();
+    if(!valid())return false;
+    let pending=true;
+    try{
+      send(el,'pointerdown',start,1);
+      if(end)send(document,'pointermove',end,1);
+      check?.();
+      if(!valid())return false;
+      pending=false;
+      send(document,'pointerup',end||start,0);
+      return true;
+    }finally{
+      // Native cancel is a drop, even if no movement has occurred yet.
+      if(pending){
+        send(document,'pointermove',[-10000,-10000],1);
+        send(document,'pointercancel',[-10000,-10000],0);
+      }
+    }
+  }
+  function tapEl(el,check){
+    const uid=el?.dataset.uid;
+    return ready(el,uid)&&gesture(el,center(el.getBoundingClientRect()),null,check,()=>ready(el,uid));
+  }
+  function waitSlots(root,read,ms=260){
+    const now=read();
+    if(now)return Promise.resolve(now);
+    return new Promise((resolve,reject)=>{
+      const observer=new MutationObserver(()=>probe(false));
+      const timer=setTimeout(()=>probe(true),ms);
+      function probe(last){
+        try{
+          const result=read();
+          if(!last&&!result)return;
+          resolve(result);
+        }catch(err){reject(err)}
+        clearTimeout(timer);observer.disconnect();
+      }
+      observer.observe(root,{childList:true,subtree:true,attributes:true,attributeFilter:['class','data-uid','data-out','hidden']});
+      probe(false);
+    });
+  }
+  async function dragEl(src,dst,{check,receipt,root,swallow}={}){
+    const uid=src?.dataset.uid;
+    const valid=()=>ready(src,uid)&&dst?.isConnected;
+    if(!valid())return false;
+    const i=dst.closest('#team-slots')?[...document.querySelectorAll('#team-slots > .slot')].indexOf(dst):-1;
+    const rect=()=>{
+      const mini=document.querySelector('#team-mini.show')?.children[i]?.getBoundingClientRect();
+      return mini?.width&&mini.height?mini:dst.getBoundingClientRect();
+    };
+    let a=src.getBoundingClientRect(),b=rect();
+    if(!a.width||!a.height||!b.width||!b.height){
+      try{src.scrollIntoView({block:'nearest'});dst.scrollIntoView({block:'nearest'})}catch(err){swallow?.(err)}
+      await new Promise(r=>setTimeout(r,0));
+      a=src.getBoundingClientRect();b=rect();
+      if(!a.width||!a.height||!b.width||!b.height)return false;
+    }
+    const start=center(a),end=center(b);
+    // Ae compares release with pointerdown, not the longest intermediate move.
+    if(Math.hypot(start[0]-end[0],start[1]-end[1])<32)start[0]=end[0]-32;
+    if(!gesture(src,start,end,check,valid))return false;
+    if(!receipt)return true;
+    const accepted=await waitSlots(root||dst.parentElement||document,receipt);
+    check?.();
+    return !!accepted;
+  }
+
+  async function findCell({host,grid,input,uid,id,name,base,check}){
+    if(!grid?.isConnected||grid.hidden)return null;
+    const selector='.pc-cell[data-uid="'+CSS.escape(String(uid))+'"]';
+    const find=()=>{
+      check?.();
+      const tile=grid.querySelector(selector);
+      if(tile?.matches(busy))throw Error('队员已被占用或锁定，请重新配队');
+      return tile?.isConnected&&tile.getClientRects().length?tile:null;
+    };
+    let hit=find();
+    if(hit)return hit;
+    const prefix=grid.id==='pc-grid'?'#pc':'#evt';
+    const active=prefix+'-active:not([hidden]) ';
+    const all=host.querySelector(active+'[data-clear="all"]');
+    if(all)all.click();
+    else for(const chip of host.querySelectorAll(active+'[data-clear]:not([data-clear="q"])')){
+      check?.();if(chip.isConnected)chip.click();
+    }
+    check?.();host.querySelector(prefix+'-shiny.on')?.click();
+    const dialog=host.querySelector('.evt-pick');
+    const scroll=y=>{
+      check?.();
+      if(grid.scrollTop!==y){grid.scrollTop=y;grid.dispatchEvent(new Event('scroll'))}
+      return find();
+    };
+    const scan=async limit=>{
+      if(dialog)dialog.scrollTop=0;
+      const moved=grid.scrollTop!==0;
+      let tile=scroll(0)||(moved&&await waitSlots(grid,find,22));
+      if(tile)return tile;
+      const height=grid.clientHeight||160,step=Math.max(1,Math.floor(height*.8));
+      const max=grid.scrollHeight-height;
+      for(let n=1;max>0&&n<=limit&&grid.isConnected;n++){
+        const y=Math.min(max,n*step);
+        tile=scroll(y)||await waitSlots(grid,find,22);
+        if(tile||y===max)return tile;
+      }
+      return scroll(0);
+    };
+    hit=await scan(3);
+    if(hit)return hit;
+    const number=+id>999&&base?await base(id)||id:id;
+    for(const value of new Set([number,name,''].filter(x=>x!=null).map(String))){
+      check?.();
+      if(!grid.isConnected||!input?.isConnected)return null;
+      if(input.value!==value){
+        input.value=value;
+        input.dispatchEvent(new Event('input',{bubbles:true}));
+        hit=scroll(0)||await waitSlots(grid,find,prefix==='#pc'?900:180);
+        if(hit)return hit;
+      }
+      if(!input.isConnected||input.value!==value)return null;
+      hit=await scan(128);
+      if(hit)return hit;
+    }
+    return null;
+  }
+
+  function synced(saved,slots,members,picker,source,compare){
+    if(compare(saved,slots,members))return true;
+    if(!Array.isArray(saved)||!picker)return false;
+    const away=new Set();
+    const mark=m=>{if(m!=null)away.add(String(m.uid??m.u??m))};
+    for(const row of source?.under?.slots||[])for(const m of row?.mons||[])mark(m);
+    for(const row of source?.pension?.mons||[])mark(row?.mon);
+    mark(source?.tradeOut?.mon??source?.tradeOut);
+    for(const row of source?.worldOuts||[])mark(row?.mon);
+    let gaps=picker.querySelectorAll('#evt-team > .slot.empty.evt-gone').length;
+    const ids=saved.map(String);
+    gaps=Math.max(0,gaps-ids.filter(u=>!slots.includes(u)&&away.has(u)).length);
+    const remaining=ids.filter(u=>{
+      if(slots.includes(u)||u.startsWith('f:'))return true;
+      if(away.has(u))return false;
+      if(members.has(u)&&gaps){gaps--;return false}
+      return true;
+    });
+    return compare(remaining,slots,members);
+  }
+
+  // Retain a subsequence equal to the longest target prefix. A selected
+  // friend may have disappeared from the offers, so never release it to sort.
+  function planEventOps(current,target,members,rule,{daily=false}={}){
+    if(target.length>current.length||new Set(target).size!==target.length)throw Error('队伍格数或成员重复异常');
+    const keep=new Set();
+    for(const uid of current){
+      if(uid&&uid===target[keep.size])keep.add(uid);
+    }
+    const borrowed=u=>u.startsWith('f:')||members?.get(u)?.borrowed;
+    const protectedLoan=current.some(u=>u&&borrowed(u)&&target.includes(u)&&!keep.has(u));
+    const ops=[];
+    for(let i=current.length-1;i>=0;i--){
+      const uid=current[i];
+      if(uid&&!keep.has(uid)&&!(protectedLoan&&target.includes(uid)))ops.push({type:'remove',uid,to:i});
+    }
+    if(ops.length)return ops;
+    for(const [i,uid] of target.entries()){
+      if(!current.includes(uid)){
+        const to=daily?i:current.findIndex(u=>!u);
+        return [{type:'add',uid,to}];
+      }
+    }
+    const to=target.findIndex((u,i)=>u!==current[i]);
+    return to<0?[]:[{type:'move',uid:target[to],to}];
+  }
+
+  async function runEvent({picker,read,slots,target,members,rule,daily,check,locate,drag,settle,progress}){
+    const size=read().length,seen=new Map();
+    let dragOnly=false;
+    for(let step=0;step<5*size+2;step++){
+      check();
+      const before=read(),sig=JSON.stringify(before);
+      if(before.length!==size)throw Error('编队窗口已变化');
+      const [op]=planEventOps(before,target,members,rule,{daily});
+      if(!op)return;
+      if((seen.get(sig)||0)>=2)throw Error('第 '+(op.to+1)+' 格未能调整，请检查筛选和占用');
+      seen.set(sig,(seen.get(sig)||0)+1);
+      const {type,uid,to}=op;
+      progress(op);
+      const cell=type==='add'?await locate(uid):slots()[before.indexOf(uid)];
+      check();
+      const changed=()=>JSON.stringify(read())!==sig;
+      if(changed())throw Error('队伍发生变化，请重新配队');
+      if(!ready(cell,uid))throw Error('找不到可上场的队员，请检查筛选、占用和组队限制');
+      // A bare legacy grid has no native append control for an empty
+      // placeholder. Seat directly there, then use its drag protocol.
+      if(type==='add'&&slots()[to]?.matches('.evt-gone')&&!picker.querySelector('#evt-foot')&&
+         !before.some(Boolean)&&cell.closest('#evt-pc'))dragOnly=true;
+      if(type!=='move'&&!dragOnly){
+        if(!tapEl(cell,check))throw Error('队员已变化，请重新配队');
+        check();
+        if(!changed()&&!await waitSlots(picker,changed,40))dragOnly=true;
+      }
+      if(!changed()){
+        check();
+        if(!ready(cell,uid))continue;
+        await drag(cell,to,step,changed,type);
+      }
+      if(settle)await settle();
+      check();
+      // Never continue after an unrelated edit or a drag interpreted as a tap.
+      if(changed()){
+        const expected=before.filter(Boolean);
+        if(type==='remove')expected.splice(expected.indexOf(uid),1);
+        if(type==='add')expected.push(uid);
+        const actual=read().filter(Boolean);
+        if(actual.length!==expected.length||expected.some(u=>!actual.includes(u)))
+          throw Error('队伍发生变化，请重新配队');
+      }
+    }
+    throw Error('编队仍有变化，请继续换队');
+  }
+  // Each main-party drag is planned against the freshly rendered slots.
+  // Prefer replacing the conflicting outgoing form directly. Only remove
+  // a member first if no single legal swap can resolve a multi-form conflict.
+  function storyMove(current,wanted,by,PCC){
+    const present=current.filter(Boolean),keep=new Set(wanted);
+    const legal=list=>PCC.teamLegal(list.filter(Boolean).map(uid=>by.get(uid)),PCC.BOSSRULE.plain);
+    if(present.some(u=>!by.has(u)))throw Error('队伍成员已变化，请重新计算');
+    const missing=wanted.filter(u=>!present.includes(u));
+    const outgoing=current.map((u,i)=>u&&!keep.has(u)?i:-1).filter(i=>i>=0);
+    for(const uid of missing){
+      const at=wanted.indexOf(uid),empty=current.indexOf(null);
+      const choices=[...outgoing];
+      if(empty>=0)choices.push(empty);
+      if(choices.includes(at))choices.unshift(at);
+      for(const to of choices){
+        const next=current.slice();next[to]=uid;
+        if(legal(next))return {uid,to};
+      }
+    }
+    if(outgoing.length&&present.length>1){
+      const i=outgoing.find(i=>missing.some(u=>!legal([current[i],u])))??outgoing.at(-1);
+      return {uid:current[i],remove:true};
+    }
+    if(missing.length)throw Error('没有可用位置，请核对队伍限制');
+    const to=wanted.findIndex((u,i)=>current[i]!==u);
+    return to<0?null:{uid:wanted[to],to};
+  }
+
+  async function runMainParty({wanted,by,PCC,ids,names,sayProg,check,slots,signature,same,setTeamReadSlots,
+    readFullSaveForTeam,offerSave,sleep,setTeamFindCell,setTeamDrag,onChange}){
+      const seen=new Map();
+      for(let step=0;step<30;step++){
+        check();
+        const current=setTeamReadSlots(),sig=JSON.stringify(current);
+        if(!current.length||current.length<wanted.length&&current.every(Boolean)){await sleep(25);continue}
+        if(same(current.filter(Boolean))){
+          if(same(readFullSaveForTeam()?.team||[]))return {ok:true,msg:'已核对 '+wanted.length+' 只主线队员及出战顺序'};
+          offerSave('set-team',true);
+          for(let k=0;k<=80;k++){
+            if(k)await sleep(25);check();
+            if(signature()!==sig)break;
+            if(same(readFullSaveForTeam()?.team||[]))return {ok:true,msg:'已核对 '+wanted.length+' 只主线队员及出战顺序'};
+          }
+          if(signature()===sig)return {ok:false,msg:'界面顺序正确，游戏存档尚未确认'};
+          continue;
+        }
+        const move=storyMove(current,wanted,by,PCC);
+        if(!move)break;
+        if((seen.get(sig)||0)>=3)throw Error('队伍没有响应，请检查筛选及上场限制');
+        seen.set(sig,(seen.get(sig)||0)+1);
+        const {uid,to,remove}=move,from=current.indexOf(uid),i=wanted.indexOf(uid);
+        const label=names?.[i]||'#'+by.get(uid).i;
+        sayProg(remove?'正在移出冲突成员':'正在安排 '+label+' 到第 '+(to+1)+' 位');
+        const cell=from>=0?slots()[from]:await setTeamFindCell(uid,ids[i],label,null,check);
+        check();
+        if(signature()!==sig)continue;
+        if(!cell||cell.classList.contains('away')||cell.classList.contains('ug-out'))throw Error('无法选入 '+label+'，请检查占用或地区限制');
+        if(!cell.isConnected||cell.dataset.uid!==uid)continue;
+        const dst=remove?document.querySelector('#screen-team.active #pc-grid'):slots()[to];
+        if(!dst)throw Error('目标位置已变化');
+        onChange();
+        await setTeamDrag(cell,dst,check,undefined,()=>signature()!==sig);
+      }
+      throw Error('未能确认最终顺序，请核对队伍');
+  }
+  globalThis.PCTeamSwitch630=Object.freeze({tapEl,dragEl,waitSlots,findCell,synced,planEventOps,runEvent,runMainParty});
+})();

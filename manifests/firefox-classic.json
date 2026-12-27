@@ -56,6 +56,7 @@
         "raid417.js",
         "push425.js",
         "trade428.js",
+        "team-switch630.js",
         "game.js",
         "hud-health.js",
         "wake-lock.js"
