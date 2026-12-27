@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "6.1.0",
-  "description": "6.1.0：终极培养全面补齐传说Mega并严格分离本体与Mega（已开放/含全传说Mega双档+MEGA徽章+修复地下火山旧非法队），叠加规划面板与游戏内嵌卡全局深靛紫暗夜视觉翻新",
+  "version": "6.1.1",
+  "description": "6.1.1：全面同步官方 0.6.34–0.6.342 机制（8只传说超级异色首领血量×0.8/威力重调含原始固拉多、地下历史最高层 under.top 迁移防误锁、玛纳霏第二颗任务蛋、异色交换放宽与撤单实付手续费提示），并彻底根治强制重载 --stale-replacement 元素级监听与 DOM 节点泄漏",
   "permissions": [
     "alarms",
     "storage",

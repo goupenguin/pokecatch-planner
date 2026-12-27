@@ -17958,7 +17958,7 @@ const now=Date.now();
       (x.hours?' · 野外捕获约 '+(x.hours>=10?Math.round(x.hours):x.hours.toFixed(1))+' 小时':' · 暂无可靠野外用时');
     add(details,'b','今日额度安排 · 至 '+time72(d.until)+' 重置');
     add(details,'div','同档异色图鉴 · 基础匹配权重（非成交率）');
-    add(details,'div','需已登记对应普通图鉴，具体资格与市场条件以游戏当前报价为准。');
+    add(details,'div','0.6.34 起接收异色不再要求先有普通图鉴；特殊任务种与市场条件以游戏当前报价为准。');
     add(details,'div',m.stats.map((x,i)=>(i+1)+'档 '+x.seen+'/'+x.size+' '+(x.size?(100*x.attempt).toFixed(2)+'%':'—')).join('　'));
     if(m.wishes.length)add(details,'div','已有心愿 · '+m.wishes.map(w=>name72(w.id)).join('、'));
     if(d.add.length)add(details,'div','缺闪心愿建议 · '+d.add.map(a=>name72(a.id)).join('、'));
@@ -19236,4 +19236,5 @@ if(typeof onGlobal588==='function'){
   // A BFCache document is frozen, then resumed with the same JS instance.
   onGlobal588(window,'pagehide',e=>{if(!e.persisted)teardownGame588()});
 }
-})();}
+  })();
+}

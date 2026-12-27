@@ -5,8 +5,11 @@ for(const f of ['core','calc','compute'])require('../chrome/'+f);
 const data=Object.fromEntries(['species','boss','xp','taste','evo','live','bloc','moves'].map(n=>[n,require('../chrome/data/'+n+'.json')]));
 PCC.validateCombat(data);PCJ.setData(data);
 const bid=73821,sh={bonus:m=>m.bonus};
+// 0.6.341/0.6.342 rebalanced Legendary Mega Chroma (73821 c=[3.12,0.6144], -20% HP / -4% power).
+// At Lv.100 bonus=.14 the mixed shiny team already saturates at ~98.6% without banning stun-spore;
+// use Lv.99 bonus=.12 for the chroma audit checks so both bolt-strike restore and stun-spore ban remain mid-range (36% -> 81%).
 const setup=(list,ban=[],chroma=false)=>({
-  team:list.map((i,u)=>({i,u:String(u),l:100,s:true,r:5,bonus:.14,b:u?[]:ban})),
+  team:list.map((i,u)=>({i,u:String(u),l:chroma?99:100,s:true,r:5,bonus:chroma?.12:.14,b:u?[]:ban})),
   bid,status93:true,moves440:true,mode:{tier:5,chroma}
 });
 const plain=[644,74601,598,470,254,389],mixed=[644,74601,71,465,598,470];
