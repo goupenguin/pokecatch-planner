@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "6.1.2",
-  "description": "6.1.2：地下自动换队遇到线程断开、资料加载失败或启动无响应时自动重新配队，核对通过才填入。",
+  "version": "6.1.3",
+  "description": "6.1.3：对战塔默认全程自动换人，重打预测逐趟从第 1 层独立模拟，保留实战续算。",
   "permissions": [
     "alarms",
     "storage",
