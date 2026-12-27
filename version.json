@@ -1,11 +1,10 @@
 {
-  "version": "6.0.2",
-  "summary": "6.0.2：地下通道新增全局固定起始层设置（自动/1/25/50/75/100/150层起，跨页持久化长期有效，一键配队与全天排班严格按选定起点）；含6.0.1每日闪光可+1标注与6.0全套提速",
-  "sha256": "f017dba75459d54a934c8ce9e85d4542bc038572abf25c03b5d0dae5cd937c11",
-  "firefoxSha256": "2ee71eb4d5e98fc82e7679e7c9ecac22be291f15ee47eecf01cfc37009264942",
-  "userscriptSha256": "1d5ec7668856fba19a210e444ab73f3a95af7a43cf0569bf44d40d56a1cdd333",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/1dd900368edd1da9e62446f7b6965df0b6f3bd29/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/1dd900368edd1da9e62446f7b6965df0b6f3bd29/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/1dd900368edd1da9e62446f7b6965df0b6f3bd29/pcplanner.user.js",
-  "revision": "1dd900368edd1da9e62446f7b6965df0b6f3bd29"
+  "version": "6.1.0",
+  "summary": "6.1.0：终极培养全面补齐传说Mega并严格分离本体与Mega（已开放/含全传说Mega双档+MEGA徽章+修复地下火山旧非法队），叠加规划面板与游戏内嵌卡全局深靛紫暗夜视觉翻新",
+  "sha256": "dbc1a02acad9bcb8e2503e3baf05ff4f4c894d33599f5dc433af4712537b4516",
+  "firefoxSha256": "30bd3fbc4908c8c0dee38273762cd969e7ffe183d3f15dcb70781c3872251353",
+  "userscriptSha256": "0875b7cf115d24b13d8ac765aebc86160bfc51132fca1ed323818d2341c2e1ce",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }

@@ -2086,7 +2086,7 @@ body :is(.cockpit570,.settings570,.bc584-slot:not(.is-loan),.ck570-row,.s570-til
 body :is(button,select,input,table,time,#pcpclock,#ver,.pill,.ch,.tf){font-variant-numeric:tabular-nums}
 
 /* The header itself isn't zoomed. #tabs and #main use the app's zoom-aware hit size. */
-body header{padding:6px 10px;gap:6px}
+body header{padding:4px 10px;gap:6px}
 body header #ver{
   padding:3px 7px;border-radius:999px;border:1px solid #94afff45;
   color:#d9e5ff;background:#879dff18;font-variant-numeric:tabular-nums
