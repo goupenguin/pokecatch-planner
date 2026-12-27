@@ -383,14 +383,23 @@
     };
   }
 
+  let mergedLoanMemo617=null;
   function getMergedLoans(snap){
-    const map=new Map();
-    for(const c of state.friends||[])map.set(c.key||('f:'+c.i+':'+c.l+':'+c.r+':'+c.s+':'+c.bonus),{...c,source:c.source||'在线好友'});
-    for(const c of snapshotLoanCards(snap)){
-      const k='snap:'+c.i+':'+c.l+':'+c.r+':'+c.s+':'+c.bonus;
-      if(![...map.values()].some(x=>x.i===c.i&&x.l===c.l&&x.r===c.r&&x.s===c.s&&x.bonus===c.bonus))map.set(k,c);
+    const friendsRef=state.friends||null,copiesRef=snap?.ugLend440?.copies||null;
+    if(mergedLoanMemo617&&mergedLoanMemo617.f===friendsRef&&mergedLoanMemo617.c===copiesRef)return mergedLoanMemo617.out;
+    const map=new Map(),seenSig=new Set();
+    for(const c of friendsRef||[]){
+      const item={...c,source:c.source||'在线好友'};
+      map.set(c.key||('f:'+c.i+':'+c.l+':'+c.r+':'+c.s+':'+c.bonus),item);
+      seenSig.add(item.i+':'+item.l+':'+item.r+':'+item.s+':'+item.bonus);
     }
-    return [...map.values()];
+    for(const c of snapshotLoanCards(snap)){
+      const sig=c.i+':'+c.l+':'+c.r+':'+c.s+':'+c.bonus;
+      if(!seenSig.has(sig)){seenSig.add(sig);map.set('snap:'+sig,c)}
+    }
+    const out=[...map.values()];
+    mergedLoanMemo617={f:friendsRef,c:copiesRef,out};
+    return out;
   }
 
   function fillRecommended(ctx,entry){
@@ -438,7 +447,7 @@
     return true;
   }
 
-  function requestLiveFriends(ctx,onUpdate){
+  function requestLiveFriends(ctx,onUpdate,force=false){
     if(state.friendsStatus==='loading')return;
     state.friendsStatus='loading';
     const done=cards=>{
@@ -450,32 +459,38 @@
       }
       onUpdate?.();
     };
-    let settled=false;
-    const finish=cards=>{if(!settled){settled=true;done(cards)}};
-    const timer=setTimeout(()=>finish(null),900);
-    // Path 1: Embedded in game iframe -> ask parent game.js via postMessage
-    if(G.parent&&G.parent!==G&&G.PCP_TK){
-      const onMsg=e=>{
-        if(e.source!==G.parent||!e.data||e.data.pcp!=='friends584'||e.data.tk!==G.PCP_TK)return;
-        G.removeEventListener('message',onMsg);clearTimeout(timer);
-        finish(e.data.ok?e.data.cards:null);
-      };
-      G.addEventListener('message',onMsg);
-      try{G.parent.postMessage({pcp:'request-friends584',tk:G.PCP_TK},'*')}catch(_){swallow584('boss.friends.post',_);G.removeEventListener('message',onMsg);clearTimeout(timer);finish(null)}
-      return;
-    }
-    // Path 2: Standalone extension tab -> ask background worker to read open game tab
-    const B=G.browser||G.chrome;
-    if(typeof B?.runtime?.sendMessage==='function'){
+    let settled=false,onMsg=null;
+    const cleanup=()=>{
+      if(onMsg){G.removeEventListener('message',onMsg);onMsg=null}
+      clearTimeout(timer);
+    };
+    const finish=cards=>{if(!settled){settled=true;cleanup();done(cards)}};
+    const tryRuntimeBridge=()=>{
+      const B=G.browser||G.chrome;
+      if(typeof B?.runtime?.sendMessage!=='function'){finish(null);return}
       try{
         const p=B.runtime.sendMessage({pcp:'readFriendsAnyTab584'});
         if(p&&typeof p.then==='function'){
-          p.then(res=>{clearTimeout(timer);finish(res?.ok?res.cards:null)},()=>{clearTimeout(timer);finish(null)});
-        }else{clearTimeout(timer);finish(null)}
-      }catch(_){swallow584('boss.friends.bridge',_);clearTimeout(timer);finish(null)}
+          p.then(res=>finish(res?.ok?res.cards:null),()=>finish(null));
+        }else finish(null);
+      }catch(_){swallow584('boss.friends.bridge',_);finish(null)}
+    };
+    const timer=setTimeout(()=>finish(null),2400);
+    // Path 1: Embedded in game iframe -> ask parent game.js via postMessage, fallback to runtime bridge
+    if(G.parent&&G.parent!==G&&G.PCP_TK){
+      onMsg=e=>{
+        if(e.source!==G.parent||!e.data||e.data.pcp!=='friends584'||e.data.tk!==G.PCP_TK)return;
+        if(onMsg){G.removeEventListener('message',onMsg);onMsg=null}
+        if(e.data.ok&&Array.isArray(e.data.cards)&&e.data.cards.length){finish(e.data.cards);return}
+        tryRuntimeBridge();
+      };
+      G.addEventListener('message',onMsg);
+      try{G.parent.postMessage({pcp:'request-friends584',tk:G.PCP_TK,force:!!force},'*')}
+      catch(_){swallow584('boss.friends.post',_);if(onMsg){G.removeEventListener('message',onMsg);onMsg=null}tryRuntimeBridge()}
       return;
     }
-    clearTimeout(timer);finish(null);
+    // Path 2: Standalone extension tab -> ask background worker to read open game tab
+    tryRuntimeBridge();
   }
 
   function openWith(ctx,bid,mode,team){
@@ -522,23 +537,46 @@
     return list.find(x=>x.bid===state.bid)||list[0];
   }
 
+  let ownChoiceMemo617=null,spChoiceMemo617=null;
   function ownChoices(ctx,query){
     const {SNAP,D,nm}=ctx;
     const q=(query||'').trim().toLowerCase();
-    const list=(SNAP?.mons||[]).filter(m=>m&&!m.borrowed&&D?.bloc?.sp?.[m.i]);
-    const filtered=q?list.filter(m=>{
-      const name=(nm(m.i)||'').toLowerCase();
-      return name.includes(q)||String(m.i)===q;
-    }):list;
-    return filtered.slice().sort((a,b)=>((b.r||0)-(a.r||0))||((b.l||0)-(a.l||0))||((b.s?1:0)-(a.s?1:0))).slice(0,120);
+    const monsRef=SNAP?.mons||null,spRef=D?.bloc?.sp||null;
+    let sorted;
+    if(ownChoiceMemo617&&ownChoiceMemo617.m===monsRef&&ownChoiceMemo617.s===spRef){
+      sorted=ownChoiceMemo617.sorted;
+    }else{
+      sorted=(monsRef||[]).filter(m=>m&&!m.borrowed&&spRef?.[m.i])
+        .sort((a,b)=>((b.r||0)-(a.r||0))||((b.l||0)-(a.l||0))||((b.s?1:0)-(a.s?1:0)));
+      ownChoiceMemo617={m:monsRef,s:spRef,sorted,top120:sorted.slice(0,120)};
+    }
+    if(!q)return ownChoiceMemo617.top120;
+    const out=[];
+    for(let i=0;i<sorted.length&&out.length<120;i++){
+      const m=sorted[i],name=(nm(m.i)||'').toLowerCase();
+      if(name.includes(q)||String(m.i)===q)out.push(m);
+    }
+    return out;
   }
 
   function allSpeciesChoices(ctx,query,excludeLegend){
     const {D,C,nm}=ctx;
     const q=(query||'').trim().toLowerCase();
-    const ids=Object.keys(D?.bloc?.sp||{}).map(Number).filter(id=>id>0&&(!excludeLegend||!(D?.species?.sp?.[id]?.L||C?.isLegend?.(id))));
-    const filtered=q?ids.filter(id=>(nm(id)||'').toLowerCase().includes(q)||String(id)===q):ids;
-    return filtered.slice(0,150);
+    const spRef=D?.bloc?.sp||null,ex=!!excludeLegend;
+    let ids;
+    if(spChoiceMemo617&&spChoiceMemo617.s===spRef&&spChoiceMemo617.ex===ex){
+      ids=spChoiceMemo617.ids;
+    }else{
+      ids=Object.keys(spRef||{}).map(Number).filter(id=>id>0&&(!ex||!(D?.species?.sp?.[id]?.L||C?.isLegend?.(id))));
+      spChoiceMemo617={s:spRef,ex,ids,top150:ids.slice(0,150)};
+    }
+    if(!q)return spChoiceMemo617.top150;
+    const out=[];
+    for(let i=0;i<ids.length&&out.length<150;i++){
+      const id=ids[i];
+      if((nm(id)||'').toLowerCase().includes(q)||String(id)===q)out.push(id);
+    }
+    return out;
   }
 
   function slotDiffNote(slot){
@@ -931,7 +969,7 @@
             if(stEl)stEl.textContent=state.friendsStatus==='ready'?`已同步 ${state.friends.length} 张在线好友借宠`:
               loans.length?`未连上在线好友，使用存档内 ${loans.length} 张借宠`:'未检测到打开的游戏好友列表，可自由选择任意物种模拟借宠';
             for(let i=0;i<6;i++)if(state.slots[i]?.borrowed)refreshSlot(ctx,root,i);
-          });
+          },true);
         }else if(act==='rank-loans'){
           const loans=getMergedLoans(ctx.SNAP);
           const loanIdx=Math.max(0,state.slots.findIndex(s=>s?.borrowed));

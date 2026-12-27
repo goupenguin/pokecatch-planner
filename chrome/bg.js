@@ -906,44 +906,51 @@ B.runtime.onMessage.addListener((m,s,send)=>{
   if(typeof B.scripting?.executeScript!=='function'||typeof B.tabs?.query!=='function'){send({ok:false,cards:[]});return}
   (async()=>{
     const tabs=await B.tabs.query({url:'https://pokecatch-online.app/*'});
-    const tab=tabs?.[0];
-    if(!tab?.id)return {ok:false,cards:[]};
-    const res=await B.scripting.executeScript({
-      target:{tabId:tab.id,frameIds:[0]},
-      world:'MAIN',
-      func:()=>{
-        try{
-          if(navigator.onLine===false||window.ONLINE===0)return {ok:false,cards:[]};
-          const fr=window.Cloud?.friends;
-          if(!fr?.loaded||!Array.isArray(fr.list))return {ok:false,cards:[]};
-          const bonusMap=[0,3,6,10,15],cards=[];
-          let fi=0;
-          for(const f of fr.list){
-            if(!f||f.status!=='accepted'||!Array.isArray(f.lend)||!f.lend.length)continue;
-            let tier=0;
-            if(typeof window.FriendLend?.total==='function'&&typeof window.FriendGifts?.level==='function'){
-              const lv=+window.FriendGifts.level(window.FriendLend.total(f));
-              if(Number.isInteger(lv)&&lv>=0&&lv<=4)tier=lv;
-            }
-            const bonus=bonusMap[tier];
-            let oi=0;
-            for(const o of f.lend){
-              if(!o||!Number.isInteger(+o.id)||!Number.isInteger(+o.level))continue;
-              const s=+!!o.shiny;
-              const sb=s&&Number.isFinite(+o.sb)&&+o.sb>=0?Math.min(20,Math.floor(+o.sb)):10;
-              cards.push({key:'tab584-'+fi+'-'+oi,i:+o.id,l:+o.level,r:+o.rank||0,s,...(s?{sb}:{}),tier,bonus,source:'在线好友'});
-              oi++;
-            }
-            fi++;
+    if(!Array.isArray(tabs)||!tabs.length)return {ok:false,cards:[]};
+    const ordered=tabs.slice().sort((a,b)=>Number(!!b?.active)-Number(!!a?.active));
+    let lastErr=null;
+    for(const tab of ordered){
+      if(!tab?.id)continue;
+      try{
+        const res=await B.scripting.executeScript({
+          target:{tabId:tab.id,frameIds:[0]},
+          world:'MAIN',
+          func:()=>{
+            try{
+              if(navigator.onLine===false||window.ONLINE===0)return {ok:false,cards:[]};
+              const fr=window.Cloud?.friends;
+              if(!fr?.loaded||!Array.isArray(fr.list))return {ok:false,cards:[]};
+              const bonusMap=[0,3,6,10,15],cards=[];
+              let fi=0;
+              for(const f of fr.list){
+                if(!f||f.status!=='accepted'||!Array.isArray(f.lend)||!f.lend.length)continue;
+                let tier=0;
+                if(typeof window.FriendLend?.total==='function'&&typeof window.FriendGifts?.level==='function'){
+                  const lv=+window.FriendGifts.level(window.FriendLend.total(f));
+                  if(Number.isInteger(lv)&&lv>=0&&lv<=4)tier=lv;
+                }
+                const bonus=bonusMap[tier];
+                let oi=0;
+                for(const o of f.lend){
+                  if(!o||!Number.isInteger(+o.id)||!Number.isInteger(+o.level))continue;
+                  const s=+!!o.shiny;
+                  const sb=s&&Number.isFinite(+o.sb)&&+o.sb>=0?Math.min(20,Math.floor(+o.sb)):10;
+                  cards.push({key:'tab584-'+fi+'-'+oi,i:+o.id,l:+o.level,r:+o.rank||0,s,...(s?{sb}:{}),tier,bonus,source:'在线好友'});
+                  oi++;
+                }
+                fi++;
+              }
+              return {ok:cards.length>0,cards};
+            }catch(_){return {ok:false,cards:[],failed584:true}}
           }
-          return {ok:cards.length>0,cards};
-        }catch(_){return {ok:false,cards:[],failed584:true}}
-      }
-
-    });
-    const payload=res?.[0]?.result;
-    if(!payload||payload.failed584)throw Error('friend bridge');
-    return payload;
+        });
+        const payload=res?.[0]?.result;
+        if(!payload||payload.failed584)throw Error('friend bridge');
+        if(payload.ok)return payload;
+      }catch(err){lastErr=err}
+    }
+    if(lastErr)throw lastErr;
+    return {ok:false,cards:[]};
   })().then(send,e=>{bgSwallow588('friends584.read',e);send({ok:false,cards:[]})});
   return true;
 });

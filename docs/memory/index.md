@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|VX617|6.1.7 正在合排 自动组队 卡住 卡死 好友借宠 request-friends584 readFriendsAnyTab584 solve161 看门狗 waitWatch161 doSetEventTeam 编队弹窗残留 interrupt514 friendLane472 previewUnified568 friendKey507 reqId582 27 30 31 32 93|chrome/game.js chrome/boss-calc584.js chrome/bg.js|tests/vx617-joint-watchdog.test.cjs tests/friendcache507.ui.cjs QA-6.1.7.md|
 |VX615|喂糖 吃糖策略 红线 黄线 卡片|chrome/game.js|tests/feed615.ui.cjs tests/candy514.ui.cjs QA-6.1.5.md|
 |VX614|战斗 预测 塔 首领 借宠 方块|chrome/tower.js chrome/calc.js chrome/raid417.js chrome/bloc.js|tests/combat614.test.cjs tests/towercf566.official.cjs QA-6.1.4.md|
 |VX613|C05 对战塔 逐趟独立 重打 自动换人 全程 预测误差|chrome/tower.js chrome/evtworker.js|tests/tower613.test.cjs QA-6.1.3.md|
