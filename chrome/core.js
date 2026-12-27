@@ -181,12 +181,20 @@ function lockSnapshot(S,prior174){
     wildN:wildCounter(S),
     buffs:slimBuffs(S.buffs),wildGifts:wildGifts(S.adv?.gifts),roam:wildRoamSlim(S.roam,S.adv,S.buffs,S.link?.side),linkSide:S.link?.side||null};
 }
+// Paid amounts belong to the posted order. Never substitute today's market price.
+function tradePaidFee611(o){
+  return [o?.paidFee,o?.fee,o?.cost].find(n=>Number.isFinite(n)&&n>0)??null;
+}
+function tradeCancelNote611(o){
+  const fee=tradePaidFee611(o);
+  return fee==null?'主动撤单不退费，实付手续费未知（自然到期退回）':'主动撤单将损失实付 '+fee+' ₽（自然到期退回）';
+}
 // Only use the expiry displayed for a posted offer. Do not infer settlement from ready.
 function currentOffers214(S){
   const rows=[],seen=new Set();
   for(const o of [...(Array.isArray(S.worldOuts)?S.worldOuts:[]),S.tradeOut]){
     if(!o||o.sending||o.accepted||o.rejected||o.cancelled||o.settled||
-      ['accepted','rejected','declined','cancelled','canceled','settled','expired'].includes(o.status))continue;
+      ['accepted','rejected','declined','cancelled','canceled','withdrawn','settled','expired'].includes(o.status))continue;
     const key=o.id!=null?'id:'+o.id:o.mon?.uid!=null?'uid:'+o.mon.uid:JSON.stringify([o.mon?.id,o.mon?.shiny,o.want,o.expires]);
     if(seen.has(key))continue;
     seen.add(key);rows.push(o);
@@ -345,7 +353,7 @@ function slim(raw,meta,reuse174=null){
     const guest=s?.mons?.find(m=>m?.lent);
     const loan=guest&&guest.uid==='f:'+guest.lent.from+':'+guest.lent.u?
       {u:guest.uid,i:guest.id,l:guest.level,r:guest.rank||0,s:+!!guest.shiny,...cleanSb559(guest.shiny,guest.sb),taste:guest.taste||null}:null;
-    return {...(loan?{loan520:loan}:{}),fb:Number.isFinite(s?.fb)&&s.fb>0&&s.fb<=.5?s.fb:0,trip:ugTripResult(s),theme:s&&(s.theme||s.key),bay:s?.bay,mons:(s&&s.mons||[]).map(m=>m.uid),floor:s&&(s.floor||s.best||(s.res&&s.res.floors)),from:s&&s.from||1,end:s&&s.end||null,start:s&&s.start||null,rc:s&&(s.recalled!=null?+s.recalled||1:autoRc?+s.start||1:null),...(lo?{loot:lo}:{})}}),next:S.under.next||null,gems:S.under.gems||{},shown:S.under.shown||null,best:S.under.best||null}:null;
+    return {...(loan?{loan520:loan}:{}),fb:Number.isFinite(s?.fb)&&s.fb>0&&s.fb<=.5?s.fb:0,trip:ugTripResult(s),theme:s&&(s.theme||s.key),bay:s?.bay,mons:(s&&s.mons||[]).map(m=>m.uid),floor:s&&(s.floor||s.best||(s.res&&s.res.floors)),from:s&&s.from||1,end:s&&s.end||null,start:s&&s.start||null,rc:s&&(s.recalled!=null?+s.recalled||1:autoRc?+s.start||1:null),...(lo?{loot:lo}:{})}}),next:S.under.next||null,gems:S.under.gems||{},shown:S.under.shown||null,best:S.under.best||null,top:S.under.top||null}:null;
   if(under){
     const size=Math.max(1+under.extra,under.slots.length),{bays}=ugResolveSlots(under.slots,size);
     for(let i=0;i<under.slots.length;i++)under.slots[i].bay=bays[i];
@@ -367,10 +375,13 @@ function slim(raw,meta,reuse174=null){
     ...((S.worldOuts?.length||S.tradeOut)?{tradeDeadlines214:posted214.map(o=>Math.round(+o.expires)).filter(t=>Number.isSafeInteger(t)&&t>0).sort((a,b)=>a-b)}:{}),
     trade107:{wishes:(Array.isArray(S.tradeWish)?S.tradeWish:[]).filter(w=>w&&Number.isInteger(w.id)).map(w=>({id:w.id,shiny:!!w.shiny})),
       offers:posted214.filter(o=>o!==S.tradeOut||o.world).filter(o=>o?.mon?.shiny&&Number.isInteger(o.mon.id)).map(o=>({id:o.mon.id,want:Number(o.want)||0,day:o.day||null,
-        dem:Number.isInteger(o.dem)&&o.dem>=0&&o.dem<=3?o.dem:null,
+        paidFee:tradePaidFee611(o),dem:Number.isInteger(o.dem)&&o.dem>=0&&o.dem<=3?o.dem:null,
         ...(Number.isFinite(o.tt)&&o.tt>0?{tt:o.tt}:{}),
         at:Number.isSafeInteger(Math.round(+o.at))&&+o.at>0?Math.round(+o.at):0,expires:Number.isSafeInteger(Math.round(+o.expires))&&+o.expires>0?Math.round(+o.expires):0})),
-      ...(posted214.length?{totalOffers:posted214.length}:{}),
+      // Keep ordinary listings separate so they never consume shiny quota.
+      ...(posted214.length?{totalOffers:posted214.length,normalOffers:posted214
+        .filter(o=>(o!==S.tradeOut||o.world)&&o.mon&&!o.mon.shiny&&Number.isInteger(o.mon.id))
+        .map(o=>({id:o.mon.id,want:Number(o.want)||0,expires:Number.isFinite(o.expires)?o.expires:0,paidFee:tradePaidFee611(o)}))}:{}),
       day:S.worldDay?.d,used:S.worldReset1912&&Array.isArray(S.worldDay?.ns)?S.worldDay.ns.slice(0,3):[]},
     wildGifts:wildGifts(S.adv?.gifts),
     ...(S.link?.from?{penFrom528:S.link.from}:{}),
@@ -624,7 +635,7 @@ const rotomRoutes=[
   {id:47904,chapter:49,climate:['storm','rain','sun'],key:'rotom-fan',route:'Les Éoliennes',place:'山谷发电厂',skies:['storm'],hint:'雷暴',band:[18,19]},
   {id:47905,chapter:52,climate:['rain','sun','storm'],key:'rotom-mow',route:'Jardin Trophée',place:'自豪的后院',phase:'day',hint:'非夜间'}
 ];
-const oneTimeLoot555=['adamant-orb','lustrous-orb','gracidea','light-stone','dark-stone','reveal-glass','egg:490','deep-sea-tooth','prism-scale','deep-sea-scale','whipped-dream','sachet'];
+const oneTimeLoot555=['adamant-orb','lustrous-orb','gracidea','light-stone','dark-stone','reveal-glass','egg:490','egg:490:shiny','deep-sea-tooth','prism-scale','deep-sea-scale','whipped-dream','sachet'];
 const questById=new Map(rotomRoutes.map(rule=>[rule.id,rule.key]).concat([[442,'spiritomb'],[636,'egg:636'],[610,'axew-nest'],[611,'axew-nest']]));
 function wildGifts(gifts){return Object.fromEntries([...questById.values(),'silph-scope','devon-scope',...oneTimeLoot555].filter(key=>gifts?.[key]).map(key=>[key,true]))}
 function rotomActive(rule,phase,weather){
@@ -988,7 +999,7 @@ function ugPair(row,slot,snap,now=Date.now()){
 function ugSelection(snap,roster,bay,theme,start,plan){
   if(!Number.isInteger(bay)||bay<0||!theme||!roster?.canPick(theme,bay))return null;
   const ids=snap?.eventTeams?.['under:'+bay];
-  if(!roster.valid(ids,bay)||![1,25,50,75,100,150].includes(start)||start>1&&!(snap?.under?.best>=start))return null;
+  if(!roster.valid(ids,bay)||![1,25,50,75,100,150].includes(start)||start>1&&ugPeak611(snap?.under)<start)return null;
   const uids=ids.map(u=>roster.byUid.get(String(u)).u);
   const xp=uids.map(u=>roster.byUid.get(String(u))).filter(m=>m.l<100).map(m=>[m.u,m.x]);
   if(!xp.length&&plan?.b===theme&&plan.start===start&&Array.isArray(plan.team)&&plan.team.length===3&&uids.every((u,i)=>String(u)===String(plan.team[i])))return null;
@@ -1020,11 +1031,15 @@ function ugStartPref602(v){
   const n=Number(v);
   return ugStartFloors602.includes(n)?n:0;
 }
+// 0.6.34 reset the current record, but retained previously unlocked starts.
+function ugPeak611(under){
+  return Math.max(Number(under?.best)||0,Number(under?.top)||0);
+}
 function ugStart(s){
   const pref=ugStartPref602(s?.ugStart);
   if(!pref||pref===1)return pref;
-  const best=Number(s?.under?.best);
-  if(!Number.isFinite(best))return pref;
+  if(!s?.under)return pref;
+  const best=ugPeak611(s.under);
   let chosen=1;
   for(const f of [25,50,75,100,150])if(f<=pref&&f<=best)chosen=f;
   return chosen;
@@ -1353,7 +1368,7 @@ function ugRoster(snap,day=ugDate()){
       const nextThemes=Array.from({length:size},(_,bay)=>under.next?.[bay]||null);
       const resList=[...reserved].sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0);
       const st602=ugStart(snap);
-      signature='ug176:'+inputHash(JSON.stringify([ugOwner(snap),!!G.PCP.stoneCheck(null,'',snap).block,ugGoal(snap),guard.held,snap?.zoneTeam218,ugDexLimit(snap?.story),snap?.story?.unlocked,snap?.story?.badges,snap?.travelTo,snap?.linkSide??null,day,under.day,current,Object.keys(under.used||{}).filter(u=>under.used[u]).sort(),sent,under.seq,under.seqKnown252,under.plateRemaining252,under.plateOpen,extra,under.best,under.shown,nextThemes,
+      signature='ug176:'+inputHash(JSON.stringify([ugOwner(snap),!!G.PCP.stoneCheck(null,'',snap).block,ugGoal(snap),guard.held,snap?.zoneTeam218,ugDexLimit(snap?.story),snap?.story?.unlocked,snap?.story?.badges,snap?.travelTo,snap?.linkSide??null,day,under.day,current,Object.keys(under.used||{}).filter(u=>under.used[u]).sort(),sent,under.seq,under.seqKnown252,under.plateRemaining252,under.plateOpen,extra,ugPeak611(under),under.shown,nextThemes,
         slots.map((slot,i)=>[slotBays[i],slot?.theme,slot?.mons,slot?.from||1,slot?.end,slot?.rc!=null]),resList,[...candy],[...blocked],snap?.dexShiny||[],snap?.dexCaught||[],
         mons.map(mon=>[mon.u,mon.i,mon.l,mon.r,!!mon.s,mon.c,!!mon.o,mon.w,battleTaste403(mon.taste),mon.b||null]),...(st602?['st602:'+st602]:[]) ]));
     }
@@ -1363,7 +1378,7 @@ function ugRoster(snap,day=ugDate()){
     if(!baySigs560.has(bay)){
       const list=available(bay);
       const st602=ugStart(snap);
-      baySigs560.set(bay,'ugBay560:'+inputHash(JSON.stringify([ugOwner(snap),!!G.PCP.stoneCheck(null,'',snap).block,ugGoal(snap),guard.held,snap?.zoneTeam218,ugDexLimit(snap?.story),snap?.story?.unlocked,snap?.story?.badges,snap?.travelTo,snap?.linkSide??null,day,under.day,current,sent,under.seq,under.seqKnown252,under.plateRemaining252,under.plateOpen,extra,under.best,under.next?.[bay]||null,snap?.dexShiny||[],snap?.dexCaught||[],
+      baySigs560.set(bay,'ugBay560:'+inputHash(JSON.stringify([ugOwner(snap),!!G.PCP.stoneCheck(null,'',snap).block,ugGoal(snap),guard.held,snap?.zoneTeam218,ugDexLimit(snap?.story),snap?.story?.unlocked,snap?.story?.badges,snap?.travelTo,snap?.linkSide??null,day,under.day,current,sent,under.seq,under.seqKnown252,under.plateRemaining252,under.plateOpen,extra,ugPeak611(under),under.next?.[bay]||null,snap?.dexShiny||[],snap?.dexCaught||[],
         list.map(mon=>[mon.u,mon.i,mon.l,mon.r,!!mon.s,mon.c,!!mon.o,battleTaste403(mon.taste),mon.b||null]),...(st602?['st602:'+st602]:[])])));
     }
     return baySigs560.get(bay);
@@ -1751,7 +1766,8 @@ const itemResetRules555=[
   {key:'gracidea',label:'葛拉西蒂亚花',cat:'legend',chapter:49,chapters:[49],reg:'sinnoh',routes:['Pré de Floraville'],place:'花苑镇花田',keys:['gracidea'],names:{gracidea:'葛拉西蒂亚花'},owns:[492],ownsNote:'需持有谢米',team:[492],teamNote:'请先把谢米放入出战队伍',day:true,rateNote:'白天携谢米必得 · 天空形态'},
   {key:'unova-stones',label:'光明石＋黑暗石',cat:'legend',chapter:69,chapters:[69],reg:'unova',routes:['Château Enfoui'],place:'古代城堡',keys:['light-stone','dark-stone'],names:{'light-stone':'光明石','dark-stone':'黑暗石'},badge:'Maître Unys',badgeNote:'先成为合众冠军',rateNote:'各 5% · 唤醒莱希拉姆与捷克罗姆'},
   {key:'reveal-glass',label:'现形镜',cat:'legend',chapter:83,chapters:[83],reg:'unova',routes:['Route 14'],place:'合众14号道路',keys:['reveal-glass'],names:{'reveal-glass':'现形镜'},owns:[645],ownsNote:'需持有土地云',rateNote:'10% · 三云灵兽形态'},
-  {key:'egg:490',label:'玛纳霏的蛋',cat:'legend',chapter:59,chapters:[59,58,65],reg:'sinnoh',routes:['Chenal 223','Chenal 220','Chenal 226'],place:'223号水道',keys:['egg:490'],names:{'egg:490':'玛纳霏的蛋'},badge:'Maître Sinnoh',badgeNote:'先成为神奥冠军',eggs:20,rateNote:'冠军后孵满20蛋出物品格必得'},
+  {key:'egg:490',label:'玛纳霏的蛋',cat:'legend',chapter:59,chapters:[59,58,65],reg:'sinnoh',routes:['Chenal 223','Chenal 220','Chenal 226'],place:'223号水道',keys:['egg:490'],names:{'egg:490':'玛纳霏的蛋'},badge:'Maître Sinnoh',badgeNote:'先成为神奥冠军',eggs:20,rateNote:'冠军后孵满20蛋出物品格必得，首颗蛋不会孵出异色，无需异色树果'},
+  {key:'egg:490:shiny',label:'玛纳霏第二颗蛋（必闪/补普）',cat:'legend',chapter:59,chapters:[59,58,65],reg:'sinnoh',routes:['Chenal 223','Chenal 220','Chenal 226'],place:'223号水道',keys:['egg:490:shiny'],names:{'egg:490:shiny':'玛纳霏第二颗蛋'},badge:'Maître Sinnoh',badgeNote:'先成为神奥冠军',after:490,afterNote:'先孵出并登记玛纳霏',eggs:100,team:[490],teamNote:'请先把玛纳霏放入出战队伍',rateNote:'孵出玛纳霏后再孵满100蛋、携玛纳霏走神奥水路必得（已有全异色则出普通，无需异色树果）'},
   {key:'egg:636',label:'燃烧虫的蛋',cat:'legend',chapter:69,chapters:[69],reg:'unova',routes:['Désert Délassant'],place:'荒野名胜区',keys:['egg:636'],names:{'egg:636':'燃烧虫的蛋'},badge:'Maître Unys',badgeNote:'先成为合众冠军',skies:['sun'],skyRoute:'Désert Délassant',rateNote:'大晴天必出物品格获得'},
   {key:'axew-fang',label:'牙牙断牙与巢穴',cat:'once',kind:'axew',chapter:72,chapters:[72],reg:'unova',routes:['Grotte Parsemille'],place:'吹寄洞穴',keys:['axew-nest'],names:{'axew-nest':'牙牙巢穴'},rateNote:'10%刷满10个断牙后触发牙牙'},
   {key:'zygarde-cell',label:'基格尔德细胞',cat:'legend',kind:'cells',chapter:84,chapters:Array.from({length:18},(_,i)=>84+i),reg:'kalos',place:'卡洛斯第1章草丛',owns:[716,717],ownsNote:'需持有哲尔尼亚斯与伊裴尔塔尔',need:100,rateNote:'卡洛斯野生战 5% · 集齐100个解锁基格尔德'},
@@ -1825,10 +1841,12 @@ function itemWindow555(rule,snap,now){
 function itemGate555(rule,snap,live){
   if(rule.badge&&!itemHasBadge555(rule.badge,snap,live))return rule.badgeNote;
   if(rule.owns&&!itemOwns555(rule.owns,snap,live))return rule.ownsNote;
+  if(rule.after&&!(live?.dex?.[rule.after]||snap?.dexCaught?.includes(rule.after)||snap?.dexShiny?.includes(rule.after)))return rule.afterNote;
+  if(rule.after&&rule.eggs&&!Number.isFinite(live?.stats?.hatched))return '等待同步玛纳霏孵蛋进度';
   if(rule.eggs&&Number.isFinite(live?.stats?.hatched)){
-    const qf=live?.adv?.questFrom?.['egg:490'];
-    const hatched=qf==null?0:Math.max(0,live.stats.hatched-qf);
-    if(hatched<rule.eggs)return '成为神奥冠军后再孵 '+rule.eggs+' 颗蛋（'+hatched+'/'+rule.eggs+'）';
+    const qf=live?.adv?.questFrom?.[rule.key];
+    const hatched=Number.isFinite(qf)?Math.max(0,live.stats.hatched-qf):0;
+    if(hatched<rule.eggs)return (rule.after?'获得玛纳霏后再孵 ':'成为神奥冠军后再孵 ')+rule.eggs+' 颗蛋（'+hatched+'/'+rule.eggs+'）';
   }
   if(rule.team&&!itemInTeam555(rule.team,snap,live))return rule.teamNote;
   return '';
@@ -4599,7 +4617,7 @@ const exports512={berryVisible510,berryGain510,berryStart510,berryReceipt510,hun
 if(G.PCP?.ugOwner&&G.PCP?.unpack&&G.PCP?.slim)Object.assign(G.PCP,exports512);
 else G.PCP=exports512;
 
-Object.assign(G.PCP,{ugLendSave440,ugLendOffers440,ugLendPayout440,lendOffers472,syncedEventSlots560,ugResolveSlots,lowTide555,itemResetRules555,itemResetRows555,itemResetPlan555,wildOrdinalInfo556,wildDeadCandy561});
+Object.assign(G.PCP,{ugPeak611,tradePaidFee611,tradeCancelNote611,ugLendSave440,ugLendOffers440,ugLendPayout440,lendOffers472,syncedEventSlots560,ugResolveSlots,lowTide555,itemResetRules555,itemResetRows555,itemResetPlan555,wildOrdinalInfo556,wildDeadCandy561});
 G.PCP.casinoStone='通关卡洛斯后 · 密阿雷市游戏城推币机：每 3,300 次合资格投币排入中央展示位，推入有效奖槽后获得';
 // The game tests teamMons().map(baseOf) when building the map.
 const stoneTeams=new WeakMap();
@@ -6848,8 +6866,8 @@ P.tradeState107=tradeState107;
 // TRADE-MARKET / TRADE027 (0.6.332): separate public high-demand commitment from
 // unknown/no-demand listings, and classify every posted order for quota
 // accounting. active = provisional quota hold; completed = final consumed;
-// expired = natural expiry (fee refunded); cancelled = withdrawn/rejected (fee
-// refunded). sending is in transit and holds no quota. Never fabricate a future
+// expired = natural expiry (fee refunded); active withdrawals lose the paid
+// fee. Sending is in transit and holds no quota. Never fabricate a future
 // quote for a demand level that has no deterministic commitment window.
 function tradeDemand107(dem,at,now=Date.now()){
   if(dem===3)return {demand:'high',commitMin:(Number.isFinite(at)&&at>=announcement563)?120:30,known:true};
@@ -6882,7 +6900,9 @@ function tradeLedger107(S,data,now=Date.now()){
       else if(status==='cancelled')cancelled[t]++;
       else sending[t]++;
     }
-    offers.push({id:o.id!=null?String(o.id):'',monId:o.mon.id,status,tier:t,day:o.day||null,expires:Number.isFinite(o.expires)?Math.round(+o.expires):0});
+    const paidFee=P.tradePaidFee611(o);
+    offers.push({id:o.id!=null?String(o.id):'',monId:o.mon.id,status,tier:t,day:o.day||null,expires:Number.isFinite(o.expires)?Math.round(+o.expires):0,
+      paidFee,cancelLossFee:status==='active'?paidFee:null});
   }
   const left=caps.map((n,i)=>Math.max(0,n-used[i]-active[i]));
   return {day,caps,used,completed,active,expired,cancelled,sending,pending:active.slice(),left,offers,concurrentUsed:offers.filter(x=>x.status==='active').length};
@@ -7173,7 +7193,7 @@ function market72(raw,D,now=Date.now(),minutes=60,radar=false,daily=false){
     return 15*tier(id)+alt.rare+(alt.eggs&&alt.eggs<50?-35:0)+(quest.has(id)?20:0);
   };
   const wished=new Set(wishes.map(w=>w.id));
-  const missing=targets.filter(id=>id!==132&&!owned.has(id)&&normal(id)&&unlocked(id)&&left[tier(id)]);
+  const missing=targets.filter(id=>id!==132&&!owned.has(id)&&unlocked(id)&&left[tier(id)]);
   const priorityById=new Map(missing.map(id=>[id,priority(id)]));
   const recommend=missing.filter(id=>!wished.has(id)&&compare(id).hard).sort((a,b)=>priorityById.get(b)-priorityById.get(a)||a-b)
     .slice(0,Math.max(0,5-wishes.length)).map(id=>({id,shiny:true}));
@@ -7302,7 +7322,7 @@ P.tradeReport72=(raw,D,now=Date.now())=>{
     const id=+key;
     if(!m.candidates.has(id))continue;
     if(!m.owned.has(id))missing.push(id);
-    if(m.normal(id)&&m.unlocked(id)&&id!==132)eligible.push(id);
+    if(m.unlocked(id)&&id!==132)eligible.push(id);
   }
   for(const id of eligible){const c=m.compare(id);if(c.hard)compare[id]=c}
   return {wishRates:{normal:.032,shiny:.032*.2},stats:m.stats,daily:m.dailyPlan,minute:Math.floor(now/60000),compare,eligible,missing,left:m.left,caps:m.caps,side:m.side,

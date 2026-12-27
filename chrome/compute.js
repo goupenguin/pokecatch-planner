@@ -655,13 +655,13 @@ function linkLoot499(snap,route,score){
 function dispatchDay(snap,roster,shiny,fixed=false){
   const megaReady=!PCP.stoneCheck(null,'',snap).block;
   const goal=PCP.ugGoal(snap);
-  const fixedStart602=PCP.ugStart(snap);
+  const fixedStart602=PCP.ugStart(snap),peak=PCP.ugPeak611(snap.under);
   // Optional weights are used only in the read-only comparison worker.
   const mix=!fixed&&snap.ugCompareWeights;
   const target=(ev,floor)=>mix?mix.legend*J.ugLegend(ev)+mix.mega*ev.geode4+
     mix.rare*ev.rare+mix.money*ev.money/10000:PCP.ugPayout161(goal,ev,floor);
   const calc=C(),under=snap.under,rule=calc.BOSSRULE.ug;
-  const unlockedStarts=fixedStart602>0?[fixedStart602]:[1,...[25,50,75,100,150].filter(s=>s<=under.best)];
+  const unlockedStarts=fixedStart602>0?[fixedStart602]:[1,...[25,50,75,100,150].filter(s=>s<=peak)];
   fixed=!!(fixed&&D.rewards?.solo&&D.rewards.version==='0.6.252'&&under.seqKnown252!==false&&PCP.ugDice252(snap.seed,under.seq,'plan'));
   const bays=Array.from({length:Math.max(1+(+under.extra||0),under.slots?.length||0)},(_,index)=>index);
   const ranks=new Map(),memo=new Map(),prices=new Map(),pools=new Map();
@@ -829,7 +829,7 @@ function dispatchDay(snap,roster,shiny,fixed=false){
     for(const row of rows){
       if(!legal(row,row.team)){row.team=[];row.value=0;continue}
       row.team.forEach(mon=>taken.add(mon.u));Object.assign(row,score(row,row.team));
-      if(!fixedStart602)for(const start of [75,150])if(start<=under.best){const trial=score(row,row.team,12,start);if(trial.value>row.value)Object.assign(row,trial)}
+      if(!fixedStart602)for(const start of [75,150])if(start<=peak){const trial=score(row,row.team,12,start);if(trial.value>row.value)Object.assign(row,trial)}
     }
     return rows;
   }
@@ -2289,7 +2289,7 @@ function picker161(job,snap,roster){
   const c=C(),b=job.b,bay=job.bay,sh=c.shinyCtx(snap),rule=c.BOSSRULE.ug;
   if(!Number.isInteger(bay)||!roster.canPick(b,bay)||!c.ugBiomes().includes(b)||!sh.ugLimit)return {none:1};
   const start=job.start||1;
-  if(![1,25,50,75,100,150].includes(start)||start>1&&!(snap.under.best>=start))return {none:1};
+  if(![1,25,50,75,100,150].includes(start)||start>1&&PCP.ugPeak611(snap.under)<start)return {none:1};
   const locked=new Set((job.locked||[]).map(String));
   if(job.lend440)return compareLend440(job,snap,roster,c,sh,rule);
   const list=roster.available(bay).filter(m=>!locked.has(String(m.u))&&c.ugSupports(b,m.i));
@@ -2693,7 +2693,7 @@ J.combatPool=combatPool;
 function roster212(snap,cache){
   if(!cache)return PCP.ugRoster(snap);
   const day=PCP.ugDate(),guard=PCP.raidGuard106(snap,day);
-  const key=JSON.stringify([day,guard.held,snap.zoneTeam218,PCP.ugGoal(snap),PCP.ugStart(snap),!!PCP.stoneCheck(null,'',snap).block]);
+  const key=JSON.stringify([day,guard.held,snap.zoneTeam218,PCP.ugGoal(snap),PCP.ugStart(snap),PCP.ugPeak611(snap.under),!!PCP.stoneCheck(null,'',snap).block]);
   if(key!==cache.key){
     cache.roster=PCP.ugRoster(snap,day);
     cache.key=key;

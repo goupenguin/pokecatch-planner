@@ -60,7 +60,7 @@ function scenario(s,result,now,delay,emit,picks=[]){
     return {...row,...all.get(key)};
   }
   const replace=rows=>result.route.map(r=>rows.get(r)||r);
-  if(s.under.best>=150&&current.length){
+  if(P.ugPeak611(s.under)>=150&&current.length){
     const fixed=new Map(current.map(r=>[r,score(r,r.team.map(u=>roster.byUid.get(String(u))),150)]));
     send('start150',replace(fixed));
   }

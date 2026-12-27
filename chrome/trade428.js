@@ -188,6 +188,14 @@ function tradeDialog428({Observer,idOf,shiny,load,snapshot,request,active,syncin
           '本档暂占 '+held+' · 已扣 '+used:'挂单暂占 · 成交才扣';
         tipText+=(tipText?' · ':'')+quota+' · '+(ledger?.expired[tier]?'到期退费待核对':'自然到期退费');
       }
+      // This is also a pre-listing preview. Only quote existing matching orders,
+      // never the cost of the proposed exchange or another offer in this tier.
+      const posted=isShiny?ctx.trade?.offers:ctx.trade?.normalOffers;
+      posted?.forEach((o,i)=>{
+        if(!o||o.id!==give||o.want!=null&&o.want!==want||o.expires>0&&o.expires<=now)return;
+        if(isShiny&&ledger&&ledger.offers[i]?.status!=='active')return;
+        tipText+=(tipText?' · ':'')+'已有挂单 · '+P.tradeCancelNote611(o);
+      });
       let tip=host.querySelector('[data-pcp="quote428-tip"]');
       if(tipText){
         if(!tip){
@@ -205,7 +213,7 @@ function tradeDialog428({Observer,idOf,shiny,load,snapshot,request,active,syncin
     if(!s||s.linkSide||P.ugOwner(s)!==cache.owner)return;
     const [data,m]=prices,now=Date.now(),weather=climate(now),caps=P.tradeState107(s,data,now);
     const ledger=grid?null:globalThis.PCTradeView590?.ledger(s,data,now);
-    const ctx={data,m,weather,caps,ledger,stock:cache.stock,short:!!grid,intro:modal.querySelector('.ot-pick-give'),now};
+    const ctx={data,m,weather,caps,ledger,trade:s.trade107,stock:cache.stock,short:!!grid,intro:modal.querySelector('.ot-pick-give'),now};
     if(!grid)compose(modal,ctx);
     else for(const node of seen)if(node.isConnected)compose(node,ctx);
     if(!timer)timer=setTimeout(()=>{timer=null;draw()},60100-now%60000);

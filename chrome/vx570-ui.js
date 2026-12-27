@@ -225,7 +225,15 @@ function tradeStatus590(snap,data,now){
     }
     return esc(data.sp[o.id]?.n||'挂单')+' '+label;
   }).filter(Boolean);
-  return `<small data-trade-status590 style="display:block;overflow-wrap:anywhere">${quota} · ${expiry}${offers.length?'<br>'+offers.join(' · '):''}</small>`;
+  const fees=[];
+  function addFee(o,kind){
+    if(!o||o.expires>0&&o.expires<=now||!G.PCP?.tradeCancelNote611)return;
+    const from=data.sp[o.id]?.n||'#'+o.id,to=o.want?(data.sp[o.want]?.n||'#'+o.want):'随机';
+    fees.push(esc(kind+from+' → '+to+' · '+G.PCP.tradeCancelNote611(o)));
+  }
+  t.offers.forEach((o,i)=>{if(ledger?.offers[i]?.status==='active')addFee(o,'异色')});
+  t.normalOffers?.forEach(o=>addFee(o,'普通'));
+  return `<small data-trade-status590 style="display:block;overflow-wrap:anywhere">${quota} · ${expiry}${offers.length?'<br>'+offers.join(' · '):''}${fees.length?'<br>'+fees.join('<br>'):''}</small>`;
 }
 function tradeListingAdvisor(snap, D){
   if(!D?.species?.sp) return '';

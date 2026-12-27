@@ -1644,7 +1644,7 @@ function staticCards163(now){
   }
   const todoTimers=todoTimers220(),todoKey=todoClock220(now,todoTimers);
   return staticHome163={snap:SNAP,data:D,token:{},ug:ugPreference,ugSt:ugStartPref602,release:SNAP.release106,todoTimers,todoKey,
-    team:lineup95(),goals:'<details data-order="收集与地下进度" data-fold="goals164" class="card"><summary>持有进度与地下培养 · 最佳 '+(Number(SNAP.under?.best)||0)+' 层</summary></details>',todo:todoSummary164(now)};
+    team:lineup95(),goals:'<details data-order="收集与地下进度" data-fold="goals164" class="card"><summary>持有进度与地下培养 · 最佳 '+PCP.ugPeak611(SNAP.under)+' 层</summary></details>',todo:todoSummary164(now)};
 }
 function drawForecast558(host){
   if(!host||!SNAP||!PCP.weekForecast558)return;
@@ -3123,7 +3123,7 @@ function ugOptions(s){
   }).join('');
 }
 function ugStartOptions602(s){
-  const best=Number(s?.under?.best)||0;
+  const best=PCP.ugPeak611(s?.under);
   const cur=ugStartPref602>0?PCP.ugStart(s):0;
   return PCP.ugStartFloors602.map(f=>{
     const locked=f>1&&best<f;
