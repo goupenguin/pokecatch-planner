@@ -134,7 +134,7 @@ function summarize(snap,D,C,opts={}){
   const todo=items.filter(x=>x.status==='todo').sort((a,b)=>(b.todayHit.length?1:0)-(a.todayHit.length?1:0)||b.total-a.total||b.candy.length-a.candy.length);
   const missing=items.filter(x=>x.status==='missing');
   const todayFocus=todo.filter(x=>x.todayHit.length>0).slice(0,3);
-  const val={eg,scope,items,byKey,done,todo,missing,todayFocus,todayCandy,todayBloc};
+  const val={eg,scope,ownedMap,items,byKey,done,todo,missing,todayFocus,todayCandy,todayBloc};
   if(snap&&typeof snap==='object'){
     const cache=summaryCache570.get(snap)||{};
     cache[scope]={key:cKey,eg,val};
@@ -156,6 +156,91 @@ function chip(parent,i,s,nm,size=38){
   if(s)el(shell,'✦','position:absolute;top:-5px;right:-3px;font:700 13px system-ui;color:#ffdb60;text-shadow:0 0 4px #261d09','span');
   return shell;
 }
+function megaBadge(D,label,i){
+    // The alternate sizes of Pumpkaboo/Gourgeist and Hoopa Unbound also set m.
+    const sp=D.species?.sp?.[i];
+    if(i>=70000&&i<80000&&sp?.m&&(sp.b==null||sp.b===Math.floor((i-70000)/10))){
+      el(label,'MEGA','','span').className='eg610-mega';
+    }
+}
+
+function exclusiveUg(eg){
+  const teams=Object.values(eg?.ug||{});
+  return teams.length===12&&teams.every(t=>t.length===3)&&new Set(teams.flat().map(([i,s])=>i+':'+s)).size===36;
+}
+function ugFloor(n){return Number.isFinite(n)?'约 '+Math.round(n)+' 层 · ':''}
+function ugMember(data,snap,D,[i,s]){
+  const key=i+':'+s;
+  if(!data.byKey.has(key)){
+    const [plus,minus]=D.endgame565.tastes?.[i]||[];
+    data.byKey.set(key,analyzeMon([i,s,plus,minus,[],[],[],0],data.ownedMap,snap,G.PCC,D));
+  }
+  return data.byKey.get(key);
+}
+function ugStatus(m){
+  if(m.status==='done')return '✅ 已毕业';
+  if(m.status==='missing')return '⬜ 未拥有';
+  return '🟡 '+m.deficit.replace(/ · 缺吃?/,' · 还差');
+}
+function ugFold(parent,key,title,fill){
+  const d=el(parent,'','','details');
+  d.className='eg631-sub';
+  d.dataset.fold631=key;
+  el(d,title,'','summary');
+  // Only create sprites and check the player's substitutes on first expansion.
+  d.ontoggle=()=>{if(d.open){d.ontoggle=null;fill(d)}};
+}
+function ugRoster(parent,data,snap,D,nm,b,starter=false){
+  const {eg}=data;
+  const grid=(root,team,kind,labels)=>{
+    const wrap=el(root);
+    wrap.className='eg631-'+kind+'-grid';
+    team.forEach((pair,index)=>{
+      const m=ugMember(data,snap,D,pair),cell=el(wrap);
+      cell.dataset.mon631=m.key;
+      if(labels)el(cell,labels[index]);
+      chip(cell,m.i,m.s,nm,34);
+      megaBadge(D,el(cell,(m.s?'✨':'普 ')+nm(m.i),'','strong'),m.i);
+      el(cell,T_SHORT[m.plus]||'口味待确认',soft);
+      el(cell,ugStatus(m)).className='eg631-'+m.status;
+    });
+  };
+  if(!b){
+    if(!exclusiveUg(eg))return;
+    const panel=el(parent),teams=Object.entries(eg.ug),team=teams.flatMap(([,t])=>t);
+    panel.className='eg631-summary';
+    const counts={done:0,todo:0,missing:0};
+    for(const pair of team)counts[ugMember(data,snap,D,pair).status]++;
+    el(panel,'⛏️ 每天 10 趟不撞车 · 12 主题总毕业阵容（共 36 只互不重复）','','strong');
+    el(panel,'已毕业 '+counts.done+' / 36 只 · 待练 '+counts.todo+' 只 · 未拥有 '+counts.missing+' 只').className='eg631-done';
+    const extras=teams.every(([k])=>eg.ugWaves?.[k]?.length===3&&eg.ugBench?.[k]?.length===15);
+    el(panel,'每天地下最多派 10 趟，每趟 3 只，一共要 30 只。下面 12 组共 36 只，练完后抽到任意 10 个不同主题都不抢人。'+(extras?'同一主题连出时，点开看第 2、3 队和 15 只替补。':''),soft);
+    ugFold(panel,'all','📋 查看 36 只不撞车主力总名单',d=>grid(d,team,'bench',teams.flatMap(([k,t])=>t.map(()=>BIOME_ZH[k]||k))));
+    return;
+  }
+  if(starter){
+    el(parent,'首发 3 只 · '+ugFloor(eg.ugFloors?.[b])+'按已开放的宝可梦配队');
+    grid(parent,eg.ug[b],'wave');
+  }
+  const waves=eg.ugWaves?.[b]?.slice(1,3),bench=eg.ugBench?.[b]?.slice(0,15);
+  if(waves?.length)ugFold(parent,b+'-waves','🔄 同区连出替补队（第 2 队 / 第 3 队）',d=>{
+    el(d,'替补可能在别区当主力，派出前先看谁还空着。',soft);
+    waves.forEach(({team,floor},i)=>{
+      el(d,'第 '+(i+2)+' 队'+(Number.isFinite(floor)?' · 约 '+Math.round(floor)+' 层':''));
+      grid(d,team,'wave');
+    });
+  });
+  if(bench?.length)ugFold(parent,b+'-bench','🧰 本区强力替补池（前 '+bench.length+' 名）',d=>{
+    el(d,'从前往后挑还没派出的队员，每队最多带一只超级进化。',soft);
+    grid(d,bench,'bench',bench.map((_,i)=>'第 '+(i+1)+' 名'));
+  });
+}
+function mountUg(parent,snap,D,nm,b){
+  const data=summarize(snap,D,G.PCC);
+  if(!data?.eg.ug?.[b])return;
+  ugRoster(parent,data,snap,D,nm,b,true);
+}
+
 function render(box,snap,D,api={}){
   if(!box)return;
   ensureStyle566();
@@ -164,7 +249,7 @@ function render(box,snap,D,api={}){
   const rKey578=data?[data.scope,hasAll,subView,teamKind,data.todayCandy||'',data.todayBloc||0].join('|'):'loading';
   if(box._snap===snap&&box._eg610===data?.eg&&box._rKey578===rKey578&&box.childElementCount)return;
   box._eg610=data?.eg;
-  const openFolds578=new Set([...box.querySelectorAll('details[open]')].map(d=>d.querySelector('summary')?.textContent?.trim()).filter(Boolean));
+  const openFolds578=new Set([...box.querySelectorAll('details[open]')].map(d=>d.dataset.fold631||d.querySelector('summary')?.textContent?.trim()).filter(Boolean));
   const hadContent578=box.childElementCount>0&&box._subView578===subView&&box._teamKind578===teamKind;
   box._snap=snap;box._rKey578=rKey578;box._subView578=subView;box._teamKind578=teamKind;
   const nm=api.name||(id=>D?.species?.sp?.[id]?.n||('#'+id));
@@ -177,7 +262,7 @@ function render(box,snap,D,api={}){
   const restoreFolds578=()=>{
     if(!hadContent578)return;
     for(const d of box.querySelectorAll('details')){
-      const t=d.querySelector('summary')?.textContent?.trim();
+      const t=d.dataset.fold631||d.querySelector('summary')?.textContent?.trim();
       if(t&&openFolds578.has(t))d.open=true;
     }
   };
@@ -185,13 +270,7 @@ function render(box,snap,D,api={}){
   const {eg,items,byKey,done,todo,missing,todayFocus,todayCandy,todayBloc}=data;
   const ugCount=Object.keys(eg.ug||{}).length;
   const pct=Math.round(done.length*100/Math.max(1,items.length));
-  const badge=(label,i)=>{
-    // The alternate sizes of Pumpkaboo/Gourgeist and Hoopa Unbound also set m.
-    const sp=D.species?.sp?.[i];
-    if(i>=70000&&i<80000&&sp?.m&&(sp.b==null||sp.b===Math.floor((i-70000)/10))){
-      el(label,'MEGA','','span').className='eg610-mega';
-    }
-  };
+  const badge=(label,i)=>megaBadge(D,label,i);
 
   // 1. Hero progress card
   const hero=el(box,'',space+glass+'padding:10px 11px;border-radius:12px;margin-bottom:8px');
@@ -298,18 +377,21 @@ function render(box,snap,D,api={}){
         id:boss,title:nm(+boss)+'方块',today:+boss===todayBloc,team
       })).sort((a,b)=>+b.today-+a.today);
     }else{
+      ugRoster(body,data,snap,D,nm);
       groups=Object.entries(eg.ug).map(([b,team])=>({
         id:b,title:(BIOME_ZH[b]||b)+'通道',today:false,team
       }));
     }
     for(const g of groups){
-      const members=g.team.map(([i,s])=>byKey.get(i+':'+s)).filter(Boolean);
+      const underground=teamKind==='ug';
+      const members=underground?g.team.map(pair=>ugMember(data,snap,D,pair)):g.team.map(([i,s])=>byKey.get(i+':'+s)).filter(Boolean);
       const doneN=members.filter(x=>x.status==='done').length;
       const card=el(body,'',space+glass+'padding:7px 9px;border-radius:10px;margin-bottom:6px;'+(g.today?'border-color:#8aa6ff':''),'details');
+      if(underground)card.dataset.fold631=g.id;
       if(g.today)card.open=true;
       const sum=el(card,'','display:flex;justify-content:space-between;align-items:center;gap:6px;cursor:pointer;list-style:none','summary');
       el(sum,(g.today?'⭐ 今天 · ':'')+g.title,'font-weight:750;font-size:13.5px;color:'+(g.today?'#8ff2d5':'#eaf4ff'),'span');
-      el(sum,doneN+'/'+members.length+' 已毕业','font-size:12px;font-weight:700;color:'+(doneN===members.length?'#7ee8c3':'#ffd98a'),'span');
+      el(sum,(underground?ugFloor(eg.ugFloors?.[g.id]):'')+doneN+'/'+members.length+' 已毕业','font-size:12px;font-weight:700;color:'+(doneN===members.length?'#7ee8c3':'#ffd98a'),'span');
       const grid=el(card,'','');
       grid.className='eg565-team-grid';
       for(const m of members){
@@ -317,9 +399,10 @@ function render(box,snap,D,api={}){
         chip(cell,m.i,m.s,nm,38);
         badge(el(cell,(m.s?'✨':'普 ')+nm(m.i),space+'font-size:11.5px;font-weight:650;color:'+(m.s?'#ffdf87':'#e2eefb')),m.i);
         const stColor=m.status==='done'?'#7ee8c3':m.status==='todo'?'#ffd98a':'#8ea4be';
-        const stTxt=m.status==='done'?'✅ 已毕业':m.status==='todo'?'🟡 '+m.deficit.replace(/^已满级满阶 · /,'').slice(0,14):'⬜ 未拥有';
+        const stTxt=underground?ugStatus(m):m.status==='done'?'✅ 已毕业':m.status==='todo'?'🟡 '+m.deficit.replace(/^已满级满阶 · /,'').slice(0,14):'⬜ 未拥有';
         el(cell,stTxt,'font-size:10.5px;color:'+stColor);
       }
+      if(underground)ugRoster(card,data,snap,D,nm,g.id);
     }
     return;
   }
@@ -353,5 +436,6 @@ function render(box,snap,D,api={}){
   }
 }
 
-G.PCEndgameView565={bestOwnedMap,summarize,render,openFromPlanner:null};
+G.PCEndgameView565={bestOwnedMap,summarize,render,exclusiveUg,mountUg,openFromPlanner:null,
+  openUg(){scope610='open';subView='teams';teamKind='ug';this.openFromPlanner?.()}};
 })(globalThis);

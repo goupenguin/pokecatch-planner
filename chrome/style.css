@@ -2227,3 +2227,28 @@ body :is(button,summary,select,input):focus-visible{
 .msg630-track{margin:6px 0;height:8px;border-radius:6px;background:#394266}
 .msg630-track>div{height:100%;border-radius:inherit;background:linear-gradient(90deg,#9897ff,#60ecc0)}
 @media(min-width:760px){.msg630-guide nav{grid-template-columns:repeat(4,minmax(0,1fr))}.msg630-team{grid-template-columns:repeat(6,minmax(0,1fr))}}
+
+/* VX631 · 地下首发与替补 */
+.eg631-summary,.eg631-sub,[data-roster631]{
+  box-sizing:border-box;min-width:0;max-width:100%;margin:8px 0;padding:9px;
+  border:1px solid #394774;border-radius:10px;background:#18213d;color:#e7edff;
+  font-size:13px;line-height:1.5;white-space:normal;overflow-wrap:anywhere
+}
+.eg631-summary>div,[data-roster631]>div{margin-top:5px}
+.eg631-summary button,.eg631-sub>summary{
+  box-sizing:border-box;min-height:40px;max-width:100%;padding:9px 4px;
+  cursor:pointer;color:#d7e3ff;font:inherit;font-weight:700;white-space:normal;overflow-wrap:anywhere
+}
+.eg631-sub{padding:0 6px;background:#101831}
+.eg631-sub[open]{padding-bottom:7px}
+.eg631-wave-grid,.eg631-bench-grid{
+  display:grid;gap:5px;margin:6px 0;grid-template-columns:repeat(3,minmax(0,1fr))
+}
+.eg631-bench-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,94px),1fr))}
+.eg631-wave-grid>div,.eg631-bench-grid>div{
+  display:flex;flex-direction:column;align-items:center;gap:3px;
+  min-width:0;border-radius:8px;background:#212d4b;padding:6px 3px;font-size:12px;text-align:center
+}
+[data-mon631]>*{max-width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere}
+[data-roster631] .eg610-mega{display:inline-block;border-radius:4px;padding:1px 3px;background:#613eaa;color:white;font-size:10px}
+.eg631-done{color:#8bf2cd}.eg631-todo{color:#ffda90}.eg631-missing{color:#b9c7e0}
