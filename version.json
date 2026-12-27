@@ -1,11 +1,10 @@
 {
-  "version": "6.1.1",
-  "summary": "6.1.1：全面同步官方 0.6.34–0.6.342 机制（8只传说超级异色首领血量×0.8/威力重调含原始固拉多、地下历史最高层 under.top 迁移防误锁、玛纳霏第二颗任务蛋、异色交换放宽与撤单实付手续费提示），并彻底根治强制重载 --stale-replacement 元素级监听与 DOM 节点泄漏",
-  "sha256": "8005f6364c5e613b659f863bb5a257270c3a0cba506a6a4498bd7561af5d5b4f",
-  "firefoxSha256": "93fdc1bab0d6a56224931abc8d25f0b31988246f39e8c081a03fa625a2717086",
-  "userscriptSha256": "b2dcb153fa4920a15a5762ace392d959123fd13c4c4f99074863efb81e0b3951",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/50c0d17b9b051f4580a30cdd4625b30fdb207d71/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/50c0d17b9b051f4580a30cdd4625b30fdb207d71/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/50c0d17b9b051f4580a30cdd4625b30fdb207d71/pcplanner.user.js",
-  "revision": "50c0d17b9b051f4580a30cdd4625b30fdb207d71"
+  "version": "6.1.2",
+  "summary": "6.1.2：地下自动换队遇到线程断开、资料加载失败或启动无响应时自动重新配队，核对通过才填入。",
+  "sha256": "c59a17e2346ce7a225d5c293508cc35e93ec45e1fcd794cdfffeab693245e9e7",
+  "firefoxSha256": "e99c1aa317b0e57e398c3aeca0aefccbcf3786e418cb7bff735d989e04a7a0db",
+  "userscriptSha256": "484492dfc98d889f25cb7b5dd050fef4f0df323352cb580678df96fd44fe2675",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
