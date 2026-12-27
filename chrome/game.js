@@ -64,6 +64,60 @@ if((()=>{
     });
   }
 }else{
+// renderMode519 and PCInvestView.controller install document-lifetime hooks
+// without returning unregister functions. Bind them once per document. Keep
+// this factory OUTSIDE the instance scope so no hook captures an old save/HUD.
+const services611=window.__pcpServices611??=(()=>{
+  let owner,renderer,style,reset;
+  const views=new Map();
+  function detach(){
+    owner=null;
+    style?.remove();
+  }
+  function render(next){
+    owner=next;
+    if(!renderer){
+      renderer=PCP.renderMode519({
+        dead:()=>!owner||owner.dead(),
+        onVis:fn=>{reset=fn},
+        syncWatch:()=>owner?.syncWatch(),
+        state:{
+          get paused(){return !owner||owner.state.paused},
+          get pureAFK(){return owner?.state.pureAFK},
+          get deepIdle(){return owner?.state.deepIdle},
+          get waiting(){return owner?.state.waiting},
+          get synced(){return owner?.state.synced}
+        }
+      });
+      style=document.querySelector('style#pcp-render74');
+    }else{
+      if(style&&!style.isConnected)(document.head||document.documentElement).append(style);
+      reset?.();
+    }
+    if(reset)next.onVis(reset,{pre:true});
+    next.cleanup(detach);
+    return renderer;
+  }
+  function view(key,cleanup,worker,url,name,portrait){
+    if(!globalThis.PCInvestView)return;
+    let entry=views.get(key);
+    if(!entry){
+      entry={};
+      entry.view=PCInvestView.controller(file=>entry.worker(file),url,id=>entry.name(id),
+        portrait?((el,m)=>entry.portrait(el,m)):undefined);
+      views.set(key,entry);
+    }
+    Object.assign(entry,{worker,name,portrait});
+    cleanup(()=>{
+      entry.view.stop();
+      entry.worker=entry.name=entry.portrait=null;
+    });
+    return entry.view;
+  }
+  return {render,view};
+})();
+// Contain function declarations even in classic scripts (Annex B).
+(()=>{
 // VX588: only the instance that won the cross-world probe may replace an owner.
 const lastError588=new Map();
 let swallowed600=0;
@@ -212,6 +266,18 @@ function qs588(sel){
 }
 const pcpDomCache588=window.pcpDomCache588={el588,qs588};
 // VX588 end of isolated helpers.
+// Only release the bridges installed synchronously by this copy. Keep
+// unrelated modules' exports and any replacements made after installation.
+function bridges611(){
+  const entries=new Map();
+  for(const key of Object.keys(window)){
+    if(!key.startsWith('__pcp'))continue;
+    const value=Object.getOwnPropertyDescriptor(window,key)?.value;
+    if(typeof value==='function'||key==='__pcpBar'||key==='__pcpFlow108')entries.set(key,value);
+  }
+  return entries;
+}
+const priorBridges611=bridges611();
 // Both the save listener and the independent map reset observer use this hook.
 let resetPulse212=null;
 function conflict103(){
@@ -1487,7 +1553,7 @@ for(const ev of ['pointerdown','keydown','touchstart','wheel','click']){
 }
 // Visuals and speculative work can yield. Never skip the encounter clock,
 // an explicit comparison, a queued action, or a team or receipt check.
-const smooth74=PCP.renderMode519({dead,onVis,syncWatch,state:{
+const smooth74=services611.render({dead,onVis,syncWatch,cleanup:cleanup588,state:{
   get paused(){return paused},get pureAFK(){return pureAFK},
   get deepIdle(){return deepIdleActive583||saving110()},
   get waiting(){return !!tabOwner.blocked},get synced(){return !!saveSnapshot&&saveSequence===saveApplied}
@@ -1667,7 +1733,22 @@ try{const B=globalThis.browser||globalThis.chrome;onExtension588(B.runtime.onMes
 (function(){
 'use strict';
 const B=globalThis.browser||globalThis.chrome;
-document.querySelectorAll('[data-pcp]').forEach(e=>e.remove());
+// Never match native hosts decorated with attributes such as data-pcp-green.
+function unmount611(){
+  for(const node of document.querySelectorAll('[data-pcp],[data-pcp-slot600],[data-pcp-maximize],[data-pcp-ug-route],[data-pcp-ug-clock],[data-pcp-ug-plan],[data-pcp-hold226],style[data-pcp-rsthide],style#pcp-hard72,style#pcp-feed503-style,style#pcp-colors95,style#pcp-lead503,style#pcp-pichu-style')){
+    if(!node.isConnected)continue;
+    // A running Web Animation (e.g. the floating ball) retains its target
+    // and every listener on the detached subtree until the timeline advances.
+    for(const animation of node.getAnimations?.({subtree:true})||[])animation.cancel();
+    node.remove();
+  }
+}
+unmount611();
+cleanup588(()=>{
+  if(window.pcpGameLifecycle588!==pcpGameLifecycle588)return;
+  unmount611();
+  if(document.documentElement.dataset.pcpInst===INST)delete document.documentElement.dataset.pcpInst;
+});
 const stGet=k=>new Promise(r=>{try{const p=globalThis.browser?B.storage.local.get(k):B.storage.local.get(k,o=>r(o||{}));if(p&&p.then)p.then(o=>r(o||{}),()=>r({}))}catch(e){r({})}});
 const stSet=o=>{try{B.storage.local.set(o)}catch(err){swallow588('pref.write',err)}};
 function syncReserve429(owner,n){
@@ -2665,6 +2746,12 @@ loadDataOnce('wild').then(data=>{
     if(!raw||raw===saveRaw&&saveApplied===saveSequence)return saveSnapshot;
     try{return eggSource422(PCP.slim(JSON.parse(raw),{}))}catch{return saveSnapshot}
   });
+  cleanup588(()=>{
+    document.removeEventListener('visibilitychange',refresh);
+    window.removeEventListener('pcp-pause',refresh);
+    window.removeEventListener('pcp-afk',refresh);
+    refresh(); // dead() releases the egg guard's capture hooks and observer.
+  });
   onGlobal588(window,'pcp-save-ready',refresh);
   const api=globalThis.browser||globalThis.chrome;
   if(PCP.outcomes520&&api?.storage?.local){
@@ -2737,6 +2824,7 @@ function applyMQ(gw){for(const sh of document.styleSheets){let rules;try{rules=s
     walk(rules,r=>{const orig=ORIG.has(r)?ORIG.get(r):r.media.mediaText;if(!/(min|max)-width/i.test(orig))return;if(!ORIG.has(r))ORIG.set(r,orig);const nt=evalQ(orig,gw);if(r.media.mediaText!==nt)try{r.media.mediaText=nt}catch(err){swallow588('panel.media',err)}})}}
 function restoreMQ(){for(const [r,orig] of ORIG){try{if(r.media.mediaText!==orig)r.media.mediaText=orig}catch(err){swallow588('panel.media',err)}}ORIG.clear()}
 const sheetObs=new MutationObserver(()=>{if(fr&&PREF.docked&&PREF.mode!=='below'&&view().w>=900)applyMQ(gameW())});
+cleanup588(()=>{cancelPanel517();restoreMQ()});
 function gameW(){const {w}=view();if(!fr)return w;return Math.round(w*(1-clampPct(PREF.widthPct/100)))}
 /* 性能线：layout() 末尾的 nudge 会补发一个 resize 通知游戏重排；我们自己监听的 resize→relayout→layout→nudge 会形成每帧一次的死循环（面板一打开就 60 次/秒）。补发期间我们自己不再响应 */let nudging=0;function nudge(){nudging++;try{window.dispatchEvent(new Event('resize'))}catch(err){swallow588('panel.layout',err)}finally{nudging--}}
 
@@ -2970,7 +3058,7 @@ function cardBox(){
 }
 let ball=null,ballBadge=null,ballN=0;
 function ensureBall(){if(ball)return ball;ball=document.createElement('div');ball.setAttribute('data-pcp','ball');ball.title='打开规划器';ball.tabIndex=0;ball.setAttribute('role','button');
-  ball.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();unBall()}});
+  onGlobal588(ball,'keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();unBall()}});
   Object.assign(ball.style,{position:'fixed',width:BALL+'px',height:BALL+'px',borderRadius:'50%',zIndex:2147483647,display:'none',boxSizing:'border-box',
     background:'radial-gradient(circle at 35% 30%,#4a6fd0,#1b2548 70%)',border:'3px solid #6ab0ff',boxShadow:'0 4px 14px #000b,inset 0 2px 0 #ffffff33',
     touchAction:'none',userSelect:'none',cursor:'pointer',transition:'left .22s ease,right .22s ease,top .08s linear,opacity .2s'});
@@ -2978,16 +3066,16 @@ function ensureBall(){if(ball)return ball;ball=document.createElement('div');bal
   ballBadge=document.createElement('span');Object.assign(ballBadge.style,{position:'absolute',top:'-4px',minWidth:'20px',height:'20px',padding:'0 5px',boxSizing:'border-box',borderRadius:'10px',background:'#ff5a5a',color:'#fff',font:'bold 12px/20px sans-serif',textAlign:'center',display:'none',pointerEvents:'none',boxShadow:'0 1px 4px #0008'});
   ball.append(im,ballBadge);
   let st=null;
-  ball.addEventListener('pointerdown',e=>{st={x:e.clientX,y:e.clientY,by:PREF.ballY||100,moved:false};try{ball.setPointerCapture(e.pointerId)}catch(err){swallow588('hud.pointer',err)}e.preventDefault();e.stopPropagation()});
-  ball.addEventListener('pointermove',e=>{if(!st)return;const dx=e.clientX-st.x,dy=e.clientY-st.y;if(Math.abs(dx)+Math.abs(dy)>6)st.moved=true;
+  onGlobal588(ball,'pointerdown',e=>{st={x:e.clientX,y:e.clientY,by:PREF.ballY||100,moved:false};try{ball.setPointerCapture(e.pointerId)}catch(err){swallow588('hud.pointer',err)}e.preventDefault();e.stopPropagation()});
+  onGlobal588(ball,'pointermove',e=>{if(!st)return;const dx=e.clientX-st.x,dy=e.clientY-st.y;if(Math.abs(dx)+Math.abs(dy)>6)st.moved=true;
     const away=PREF.ballSide==='l'?dx>60:dx<-60;
     if(away){draggingFloat=true;PREF.edgeX=PREF.edgeY='';const {w:vw,h:vh}=view();const w=PREF.fw||Math.min(vw-16,420);PREF.fx=clampN(e.clientX-w/2,0,Math.max(0,vw-w));PREF.fy=clampN(e.clientY-TB/2,0,Math.max(0,vh-TB-MINH));st=null;unBall();return}
     const {h:vh}=view();PREF.ballY=clampN(st.by+dy,6,vh-BALL-6);ball.style.top=PREF.ballY+'px';e.preventDefault()});
   const up=e=>{if(!st)return;const s0=st;st=null;if(!s0.moved){draggingFloat=true;PREF.fx=PREF.preX!=null?PREF.preX:PREF.fx;PREF.fy=PREF.preY!=null?PREF.preY:PREF.fy;unBall()}else stSet({pcpPref:{...PREF}})};
   // The restored titlebar may occupy the exact touch coordinates of the
   // ball. Suppress the compatibility click before it closes the new panel.
-  ball.addEventListener('touchend',e=>{if(e.cancelable)e.preventDefault()},{passive:false});
-  ball.addEventListener('pointerup',up);ball.addEventListener('pointercancel',()=>{st=null});ball.addEventListener('click',e=>{e.stopPropagation();if(e.detail===0&&PREF.ball)unBall()});
+  onGlobal588(ball,'touchend',e=>{if(e.cancelable)e.preventDefault()},{passive:false});
+  onGlobal588(ball,'pointerup',up);onGlobal588(ball,'pointercancel',()=>{st=null});onGlobal588(ball,'click',e=>{e.stopPropagation();if(e.detail===0&&PREF.ball)unBall()});
   document.documentElement.appendChild(ball);return ball}
 function paintBallBadge(){if(!ballBadge)return;ballBadge.style.display=ballN?'block':'none';ballBadge.textContent=ballN;ballBadge.style.left=PREF.ballSide==='l'?'auto':'-4px';ballBadge.style.right=PREF.ballSide==='l'?'-4px':'auto'}
 function showBall(){const b=ensureBall();const {w:vw,h:vh}=view();const y=clampN(PREF.ballY!=null?PREF.ballY:Math.round(vh*.4),6,vh-BALL-6);PREF.ballY=y;
@@ -3041,7 +3129,7 @@ mountPanel517(fr,query403);
   document.documentElement.appendChild(fr);try{mkHandle()}catch(err){swallow588('panel.open',err)}try{setLabel('关闭')}catch(err){swallow588('panel.open',err)}try{sheetObs.observe(document.head||document.documentElement,{childList:true})}catch(err){swallow588('panel.layout',err)}try{layout()}catch(err){swallow588('panel.layout',err)}try{window.__pcpPlaceReset&&window.__pcpPlaceReset()}catch(err){swallow588('hud.reset',err)}try{window.__pcpBarRefresh&&window.__pcpBarRefresh()}catch(err){swallow588('hud.refresh',err)}}
 function close(){rmPanelDom();col=false;T_(()=>setPanelActive(false));T_(dropFloatUI);T_(()=>{if(PREF.ball){PREF.ball=false;stSet({pcpPref:{...PREF}})}});T_(hideBall);T_(()=>{sty.textContent=''});T_(restoreMQ);T_(()=>sheetObs.disconnect());T_(()=>setLabel('规划'));T_(()=>banner(1));T_(()=>placeBtn(false));T_(nudge);T_(()=>{window.__pcpBarRefresh&&window.__pcpBarRefresh()})}
 window.__pcpCloseForPause=()=>{close()};
-btn.addEventListener('click',e=>{const f=!!(e&&e.isTrusted);if(Date.now()-(window.__pcpTlAt||0)<1300)return;if(!f&&Date.now()<(window.__pcpResettingUntil||0))return;if(fr&&!fr.isConnected)fr=null;if(PREF.ball)unBall();else if(fr&&col)expand();else fr?close():open(true)});
+btn.addEventListener('click',e=>{const f=!!(e&&e.isTrusted);if(Date.now()-(window.__pcpTlAt||0)<1300)return;if(!f&&Date.now()<(window.__pcpResettingUntil||0))return;if(fr&&!fr.isConnected)fr=null;if(PREF.ball)unBall();else if(fr&&col)expand();else fr?close():open(true)},pcpGameLifecycle588.options);
 function placeBtn(){btn.hidden=!!(fr&&!col&&fr.style.display!=='none')}
 
 const afkBtn=document.createElement('button');afkBtn.setAttribute('data-pcp','afk');afkBtn.type='button';
@@ -3085,11 +3173,11 @@ function setAFK(on){
   if(!paused)offerSave('mode',true);
   window.__pcpBarRefresh?.();
   if(!pureAFK){try{window.__pcpFarmTick&&window.__pcpFarmTick()}catch(err){swallow588('farm.tick',err)}for(const f of MEMSUB)try{f({pcpSnap:true,pcpRem:true})}catch(err){swallow588('save.broadcast',err)}try{window.__pcpBarRefresh&&window.__pcpBarRefresh();window.__pcpRouteReady&&window.__pcpRouteReady()}catch(err){swallow588('idle.route',err)}}}
-afkBtn.addEventListener('click',()=>setAFK(!saving110()));paintAFK();
+afkBtn.addEventListener('click',()=>setAFK(!saving110()),pcpGameLifecycle588.options);paintAFK();
 // Both controls belong to the HUD, even after a panel close or resize.
 window.__pcpMountTools=host=>host.append(btn,afkBtn);
 
-stGet('pcpPref').then(o=>{if(o.pcpPref){PREF={...PREF,...o.pcpPref};if(o.pcpPref.width&&!o.pcpPref.widthPct){const map={40:40,50:50,60:60,100:100};PREF.widthPct=map[String(o.pcpPref.width)]||42}if(PREF.widthPct>=99)PREF.mode='below'}layout();if(PREF.ball&&!fr&&PREF.float!==false&&!PREF.docked){showBall()}});
+stGet('pcpPref').then(o=>{if(dead())return;if(o.pcpPref){PREF={...PREF,...o.pcpPref};if(o.pcpPref.width&&!o.pcpPref.widthPct){const map={40:40,50:50,60:60,100:100};PREF.widthPct=map[String(o.pcpPref.width)]||42}if(PREF.widthPct>=99)PREF.mode='below'}layout();if(PREF.ball&&!fr&&PREF.float!==false&&!PREF.docked){showBall()}});
 try{window.__pcpOnCh((c,a)=>{if(a==='local'&&c.pcpPref&&c.pcpPref.newValue){PREF={...PREF,...c.pcpPref.newValue};layout()}})}catch(err){swallow588('bridge.panel',err)}
 
 
@@ -4279,6 +4367,7 @@ function clientCompat558(){
   return PCP.auditClient558?PCP.auditClient558(src,buildTag,domOk&&!explicitDrift):{known:true,driftBlock:false,label:'本地环境'};
 }
 PCP.clientCompat558=clientCompat558;
+cleanup588(()=>{if(PCP.clientCompat558===clientCompat558)delete PCP.clientCompat558});
 tickPilot=()=>{if(pilot7?.on)pilotTick7().catch(()=>{})};
 checkPilot=p=>!stoneBusy106()&&!conflict103()&&!clientCompat558().driftBlock&&p===pilot7&&pilotLive7()&&gap83(p)&&navigator.onLine!==false&&Date.now()>=pilotUntil7;
 // Explicitly started per-tab sessions. No save writes. Re-check ownership,
@@ -6453,7 +6542,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
   const miniIc=document.createElement('span');miniIc.className='pcp-mini-ic';miniIc.innerHTML='<span class="pcp-mini-copy"><span class="pcp-mini-time"></span><span class="pcp-mini-note"></span></span>';
   const miniTime=miniIc.querySelector('.pcp-mini-time'),miniNote=miniIc.querySelector('.pcp-mini-note');
   miniIc.setAttribute('role','button');miniIc.tabIndex=0;miniIc.setAttribute('aria-label','展开悬浮条');
-  miniIc.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();restoreMini()}});
+  onGlobal588(miniIc,'keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();restoreMini()}});
   line.appendChild(miniIc);
   // 0.2.9.2：默认放在顶部左侧（游戏顶部状态栏下面），不碰底部的按钮；约 6 秒后缩成一个小圆标，点一下再展开
   let POS=null,miniT=0,dragged=false;let MINI=false;try{MINI=localStorage.getItem('pcpHudMini')==='1'}catch(err){swallow588('hud.mini',err)}
@@ -6593,7 +6682,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
     if(!POS&&(!positioned||changed))applyPos();
   }
   // 拖动（手指和鼠标都行），拖到哪记到哪，始终留在屏幕里；拖动不算点击
-  line.addEventListener('pcp-hud-layout',applyPos);
+  onGlobal588(line,'pcp-hud-layout',applyPos);
   // Game dialogs can hide the HUD while its position is being calculated.
   // Measure again once it has a real box, preserving an explicit drag position.
   if(typeof ResizeObserver==='function'){
@@ -6656,9 +6745,9 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
     if(!gesture||gesture.tap)restoreMini();
   },true);
   const NOOPEN_ALL='[data-window300],[data-pcp=hudgrip],[data-pcp=hud-lights],[data-pcp=hud-tl],[data-pcp=pause],[data-pcp=foot],[data-pcp=wgrid],[data-pcp=lvbox],[data-pcp=wlcancel],[data-pcp=wlnotice-x],button,select,input,a';let lastNoOpenDown=0;
-  line.addEventListener('pointerdown',e=>{lastNoOpenDown=0;if(e.target&&e.target.closest&&e.target.closest(NOOPEN_ALL)){lastNoOpenDown=Date.now();window.__pcpResettingUntil=Math.max(window.__pcpResettingUntil||0,Date.now()+1500)}},true);
-  line.addEventListener('pointerdown',e=>{if(e.button!=null&&e.button!==0)return;if(e.target&&e.target.closest&&e.target.closest(NOOPEN_ALL))return;if(!MINI&&!e.target.closest('[data-pcp=hud-drag]'))return;const r=line.getBoundingClientRect();dg={mini:MINI&&e.isTrusted&&e.isPrimary,id:e.pointerId,x0:e.clientX,y0:e.clientY,lx:r.left,ly:r.top,before:POS,moved:false};try{line.setPointerCapture(e.pointerId)}catch(err){swallow588('hud.pointer',err)}});
-  line.addEventListener('pointermove',e=>{if(!dg||e.pointerId!==dg.id)return;const dx=e.clientX-dg.x0,dy=e.clientY-dg.y0;if(!dg.moved&&Math.hypot(dx,dy)<6)return;dg.moved=true;const c=clamp(dg.lx+dx,dg.ly+dy);POS=c;line.style.setProperty('left',c.x+'px','important');line.style.setProperty('top',c.y+'px','important');try{window.__pcpPlaceReset&&window.__pcpPlaceReset(true)}catch(err){swallow588('hud.reset',err)}});
+  onGlobal588(line,'pointerdown',e=>{lastNoOpenDown=0;if(e.target&&e.target.closest&&e.target.closest(NOOPEN_ALL)){lastNoOpenDown=Date.now();window.__pcpResettingUntil=Math.max(window.__pcpResettingUntil||0,Date.now()+1500)}},true);
+  onGlobal588(line,'pointerdown',e=>{if(e.button!=null&&e.button!==0)return;if(e.target&&e.target.closest&&e.target.closest(NOOPEN_ALL))return;if(!MINI&&!e.target.closest('[data-pcp=hud-drag]'))return;const r=line.getBoundingClientRect();dg={mini:MINI&&e.isTrusted&&e.isPrimary,id:e.pointerId,x0:e.clientX,y0:e.clientY,lx:r.left,ly:r.top,before:POS,moved:false};try{line.setPointerCapture(e.pointerId)}catch(err){swallow588('hud.pointer',err)}});
+  onGlobal588(line,'pointermove',e=>{if(!dg||e.pointerId!==dg.id)return;const dx=e.clientX-dg.x0,dy=e.clientY-dg.y0;if(!dg.moved&&Math.hypot(dx,dy)<6)return;dg.moved=true;const c=clamp(dg.lx+dx,dg.ly+dy);POS=c;line.style.setProperty('left',c.x+'px','important');line.style.setProperty('top',c.y+'px','important');try{window.__pcpPlaceReset&&window.__pcpPlaceReset(true)}catch(err){swallow588('hud.reset',err)}});
   const endDrag=e=>{if(!dg||(e.pointerId!=null&&e.pointerId!==dg.id))return;
     if(e.type==='pointercancel'){POS=dg.before;dg=null;applyPos();return}
     if(dg.moved&&POS){
@@ -6672,7 +6761,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
       miniGesture={tap:!dg.moved&&Math.hypot(e.clientX-dg.x0,e.clientY-dg.y0)<6};
     }
     if(dg.moved){dragged=true;if(!POS){const r=line.getBoundingClientRect();POS={x:r.left,y:r.top}}if(POS){try{window.__pcpPlaceReset&&window.__pcpPlaceReset()}catch(err){swallow588('hud.reset',err)}stSet({pcpToastPos:POS});try{localStorage.setItem('pcpToastPos',JSON.stringify(POS));}catch(err){swallow588('hud.store',err)}}setTimeout(()=>{dragged=false},50)}dg=null};
-  line.addEventListener('pointerup',endDrag);line.addEventListener('pointercancel',endDrag);onWin('pointerup',endDrag,true);
+  onGlobal588(line,'pointerup',endDrag);onGlobal588(line,'pointercancel',endDrag);onWin('pointerup',endDrag,true);
   // 0.2.9.3：右下角的小三角可以拖着改大小。大一点多显示几行（按重要程度排），小一点少显示；大小记在扩展存储里
   const ROWH=24,HMINW=56,HMINR=3,HCOLW=72,HCOLH=44;let HSHR=false,HSZ0=null;const defSize=()=>({w:Math.min(innerWidth-16,440),h:innerWidth<=480?11*20+48:7*ROWH+48});let HSZ=defSize(),HMAN=false;stGet('pcpHudSize').then(o=>{const v=o&&o.pcpHudSize;if(v&&Number.isFinite(v.w)&&Number.isFinite(v.h)){HSZ=v;HMAN=true;applySize();refresh().catch(()=>{})}});
   const grip=document.createElement('span');grip.setAttribute('data-pcp','hudgrip');grip.textContent='◢';grip.title='拖这里改大小';
@@ -6698,8 +6787,8 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
   }
   grip.title='拖动缩放 · 双击复位';grip.tabIndex=0;
   grip.setAttribute('role','button');grip.setAttribute('aria-label','复位悬浮条，方向键调整大小');
-  grip.addEventListener('dblclick',restoreHud);
-  grip.addEventListener('keydown',e=>{
+  onGlobal588(grip,'dblclick',restoreHud);
+  onGlobal588(grip,'keydown',e=>{
     if(e.key==='Enter'||e.key===' '){e.preventDefault();restoreHud();return}
     if(!e.key.startsWith('Arrow'))return;
     e.preventDefault();e.stopPropagation();
@@ -6707,8 +6796,8 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
     HSZ=fitSize({w:r.width+(e.key==='ArrowLeft'?-12:e.key==='ArrowRight'?12:0),h:r.height+(e.key==='ArrowUp'?-12:e.key==='ArrowDown'?12:0)});
     HMAN=true;applySize();applyPos();stSet({pcpHudSize:HSZ});
   });
-  grip.addEventListener('pointerdown',e=>{e.stopPropagation();e.preventDefault();const r=line.getBoundingClientRect();rz={id:e.pointerId,x0:e.clientX,y0:e.clientY,w:r.width,h:r.height};HSZ0=HSZ?{...HSZ}:null;rz.man=HMAN;clearTimeout(miniT);try{grip.setPointerCapture(e.pointerId)}catch(err){swallow588('hud.pointer',err)}});
-  grip.addEventListener('pointermove',e=>{if(!rz||e.pointerId!==rz.id)return;e.stopPropagation();const r=line.getBoundingClientRect();const raw={w:Math.min(rz.w+e.clientX-rz.x0,innerWidth-r.left-4),h:Math.min(rz.h+e.clientY-rz.y0,innerHeight-r.top-4)};
+  onGlobal588(grip,'pointerdown',e=>{e.stopPropagation();e.preventDefault();const r=line.getBoundingClientRect();rz={id:e.pointerId,x0:e.clientX,y0:e.clientY,w:r.width,h:r.height};HSZ0=HSZ?{...HSZ}:null;rz.man=HMAN;clearTimeout(miniT);try{grip.setPointerCapture(e.pointerId)}catch(err){swallow588('hud.pointer',err)}});
+  onGlobal588(grip,'pointermove',e=>{if(!rz||e.pointerId!==rz.id)return;e.stopPropagation();const r=line.getBoundingClientRect();const raw={w:Math.min(rz.w+e.clientX-rz.x0,innerWidth-r.left-4),h:Math.min(rz.h+e.clientY-rz.y0,innerHeight-r.top-4)};
     if(raw.w<=HCOLW||raw.h<=HCOLH){const id=rz.id;rz=null;HSZ=HSZ0||HSZ;HSHR=false;try{grip.releasePointerCapture(id)}catch(err){swallow588('hud.pointer',err)}dragged=true;setTimeout(()=>{dragged=false},80);setMini(true);return}
     HSHR=true;HSZ=fitSize(raw);
     if(!resizeFrame)resizeFrame=rawFrame588(()=>{resizeFrame=0;if(rz)applySize()});
@@ -6723,7 +6812,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
     rz=null;HSHR=false;applySize();applyPos();refresh().catch(()=>{});
     window.__pcpPlaceReset?.();
   };
-  grip.addEventListener('pointerup',endRz);grip.addEventListener('pointercancel',endRz);grip.addEventListener('click',e=>{e.stopPropagation();e.preventDefault()},true);
+  onGlobal588(grip,'pointerup',endRz);onGlobal588(grip,'pointercancel',endRz);onGlobal588(grip,'click',e=>{e.stopPropagation();e.preventDefault()},true);
   Object.assign(line.style,{position:'fixed',left:'8px',top:'64px',bottom:'auto',transform:'none',zIndex:2147483644,display:'none',alignItems:'center',gap:'8px',touchAction:'none',
     maxWidth:'min(560px,98vw)',padding:'6px 14px',borderRadius:'12px',background:'linear-gradient(180deg,#1a2138,#14192b)',border:'2px solid rgba(128,158,255,.28)',color:'#f4f7ff',
     font:'15px/1.5 sans-serif',fontVariantNumeric:'tabular-nums',boxShadow:'0 3px 0 #0a0e1c,0 6px 16px #000b,inset 0 1px 0 #ffffff22',cursor:'pointer',whiteSpace:'normal',overflow:'hidden'});
@@ -6733,8 +6822,8 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
   // 拖动时悬浮条会抓住指针，点击的 target 会变成悬浮条本身，所以按点击坐标找真正点到的那一格
   const hitOf=e=>{let t=e.target;if(t===line&&(e.clientX||e.clientY)){try{t=document.elementFromPoint(e.clientX,e.clientY)||t}catch(err){swallow588('hud.pointer',err)}}return t};
   const inNoOpen=e=>{if(Date.now()-lastNoOpenDown<900)return true;const t0=e.target;if(t0&&t0.closest&&t0.closest(NOOPEN_ALL))return true;const t=hitOf(e);return !!(t&&t.closest&&t.closest(NOOPEN_ALL))};
-  line.addEventListener('click',e=>{if(inNoOpen(e))e.stopPropagation()},false);
-  line.addEventListener('click',e=>{if(!e.isTrusted)return;if(Date.now()-(window.__pcpTlAt||0)<1300){e.stopPropagation();return}if(inNoOpen(e))return;e.stopPropagation();if(dragged)return;if(e.target.closest&&hitOf(e).closest('[data-pcp=clock]')){setMini(true);return;}if(hitOf(e).closest('[data-pcp=hud-drag]'))return;if(MINI)return;
+  onGlobal588(line,'click',e=>{if(inNoOpen(e))e.stopPropagation()},false);
+  onGlobal588(line,'click',e=>{if(!e.isTrusted)return;if(Date.now()-(window.__pcpTlAt||0)<1300){e.stopPropagation();return}if(inNoOpen(e))return;e.stopPropagation();if(dragged)return;if(e.target.closest&&hitOf(e).closest('[data-pcp=clock]')){setMini(true);return;}if(hitOf(e).closest('[data-pcp=hud-drag]'))return;if(MINI)return;
     const ht=hitOf(e);const j=ht.closest&&ht.closest('[data-pcp-jump]');const jump=j&&j.getAttribute('data-pcp-jump');
     if(jump){window.__pcpOpenJump=jump;window.__pcpOpen?.(true)}
   },true);
@@ -6770,17 +6859,17 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
   body.classList.add('pcp-mb-body');
   const pauseBtn=document.createElement('button');pauseBtn.type='button';pauseBtn.dataset.pcp='pause';pauseBtn.style.cssText='flex:none;min-height:26px;padding:3px 8px;border:1px solid #8aa9ed;border-radius:7px;background:#243566;color:white;font:700 11px sans-serif;white-space:nowrap';
   function paintPause(){pauseBtn.title=paused?'恢复规划器':'暂停规划器';pauseBtn.setAttribute('aria-label',pauseBtn.title);pauseBtn.textContent=paused?'\u25b6 \u5df2\u6682\u505c\u00b7\u70b9\u6b64\u6062\u590d':'\u23f8 \u6682\u505c';pauseBtn.setAttribute('aria-pressed',String(paused));pauseBtn.style.background=paused?'#b45309':'#243566';pauseBtn.style.borderColor=paused?'#ffd27a':'#8aa9ed';line.dataset.paused=paused?'1':'0';if(paused)line.style.display='flex'}
-  pauseBtn.addEventListener('pointerdown',e=>e.stopPropagation());pauseBtn.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();setPaused(!paused);paintPause()});
+  onGlobal588(pauseBtn,'pointerdown',e=>e.stopPropagation());onGlobal588(pauseBtn,'click',e=>{e.preventDefault();e.stopPropagation();setPaused(!paused);paintPause()});
   const hudLights=document.createElement('span');hudLights.setAttribute('data-pcp','hud-lights');
   function hudBtnMk(color,title,glyph,fn){
     const b=document.createElement('button');b.type='button';b.setAttribute('data-pcp','hud-tl');b.title=title;b.setAttribute('aria-label',title);
     const dot=document.createElement('span');dot.style.setProperty('background',color,'important');dot.textContent=glyph;b.appendChild(dot);
     let last=0;
     const fire=e=>{e.stopPropagation();if(e.cancelable)e.preventDefault();const now=Date.now();if(now-last<600)return;last=now;dot.style.transform='';fn()};
-    b.addEventListener('pointerdown',e=>{e.stopPropagation();dot.style.transform='scale(.82)'});
-    b.addEventListener('pointercancel',()=>{dot.style.transform=''});
-    b.addEventListener('pointerup',()=>{dot.style.transform=''});
-    b.addEventListener('click',fire);
+    onGlobal588(b,'pointerdown',e=>{e.stopPropagation();dot.style.transform='scale(.82)'});
+    onGlobal588(b,'pointercancel',()=>{dot.style.transform=''});
+    onGlobal588(b,'pointerup',()=>{dot.style.transform=''});
+    onGlobal588(b,'click',fire);
     return b;
   }
   hudLights.append(
@@ -6799,8 +6888,8 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
   let compact=innerWidth<=480;
   try{const saved=localStorage.getItem('pcpHudCompact');if(saved!==null)compact=saved==='1'}catch(err){swallow588('hud.compact',err)}
   compactHud(compact);
-  more.addEventListener('pointerdown',e=>e.stopPropagation());
-  more.addEventListener('click',e=>{
+  onGlobal588(more,'pointerdown',e=>e.stopPropagation());
+  onGlobal588(more,'click',e=>{
     e.stopPropagation();compactHud(line.dataset.compact!=='1');
     try{localStorage.setItem('pcpHudCompact',line.dataset.compact)}catch(err){swallow588('hud.compact.store',err)}
     if(!pureAFK&&line.dataset.compact==='0')paint();
@@ -6826,11 +6915,11 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
   }
   // Preserve the touch target across a HUD countdown repaint.
   let loopTouchUntil=0;
-  body.addEventListener('pointerdown',e=>{
+  onGlobal588(body,'pointerdown',e=>{
     if(e.target.closest('button[data-loop-off]'))loopTouchUntil=Date.now()+1200;
   },true);
-  body.addEventListener('pointercancel',()=>{loopTouchUntil=0},true);
-  body.addEventListener('click',e=>{
+  onGlobal588(body,'pointercancel',()=>{loopTouchUntil=0},true);
+  onGlobal588(body,'click',e=>{
     loopTouchUntil=0;
     const btn=e.target.closest('button[data-loop-off]');
     if(!btn||!e.isTrusted)return;
@@ -6839,7 +6928,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
   count.onclick=e=>{e.stopPropagation();allRows=!allRows;hudMode=allRows?2:1;applyHudMode();HIN={};showRows();refresh().catch(()=>{});applyPos()};
   dragPad.ondblclick=restoreHud;
   clock.tabIndex=0;clock.setAttribute('role','button');
-  line.addEventListener('keydown',e=>{
+  onGlobal588(line,'keydown',e=>{
     if(e.key!=='Enter'&&e.key!==' ')return;
     if(e.target===clock){e.preventDefault();setMini(true)}
     else if(e.target.matches('[data-pcp-jump]')){e.preventDefault();window.__pcpOpenJump=e.target.dataset.pcpJump;window.__pcpOpen?.(true)}
@@ -6848,7 +6937,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
   const homePos=document.createElement('button');
   homePos.type='button';homePos.dataset.pcp='hud-reset';homePos.textContent='复位';
   homePos.setAttribute('aria-label','恢复悬浮条位置和大小');
-  homePos.addEventListener('pointerdown',e=>e.stopPropagation());
+  onGlobal588(homePos,'pointerdown',e=>e.stopPropagation());
   homePos.onclick=e=>{e.stopPropagation();restoreHud()};
   const quick=document.createElement('div');quick.dataset.pcp='quick105';
   for(const [dest,text] of [['mega','💎 超级石'],['wild','✨ 闪光'],['ug','⛏ 地下'],['breed','🥚 饲育屋'],['train218','先练谁'],['find218','找功能']]){
@@ -6859,6 +6948,10 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
     quick.appendChild(b);
   }
   mcss.textContent+='[data-pcp=minbar] [data-pcp=quick105]{display:flex;flex-wrap:wrap;order:7;flex:1 0 100%;gap:5px;min-width:0}[data-pcp=minbar] [data-pcp=quick105] button{border:1px solid #375369;background:#162b40;font:600 12px system-ui;color:#d5efff;padding:5px 1px;flex:1 0 56px;min-width:0;min-height:34px;border-radius:9px;cursor:pointer}[data-pcp=minbar].mini [data-pcp=quick105],[data-pcp=minbar][data-afk="1"] [data-pcp=quick105]{display:none!important}';
+  cleanup588(()=>{
+    count.onclick=dragPad.ondblclick=homePos.onclick=null;
+    for(const b of quick.children)b.onclick=b.onpointerdown=null;
+  });
   line.append(quick);
   window.__pcpMountTools(actions);actions.append(pauseBtn,more,count,homePos);
   line.append(hudLights,dragPad,clock,body,actions);paintPause();onGlobal588(window,'pcp-pause',()=>{try{paintPause()}catch(err){swallow588('hud.pause',err)}});
@@ -7529,6 +7622,7 @@ const rewardNative174=(()=>{
     return true;
   }
   const style=document.createElement('style');
+  style.dataset.pcp='routes-style';
   style.textContent=`
   #screen-team:not([data-pcp-has-eta]) [data-local2113],
   #screen-trade:not([data-pcp-market72]) [data-local2113]{display:none}
@@ -7884,7 +7978,8 @@ function undergroundProgress(data){
   let species={};loadDataOnce('species').then(d=>{species=d.sp||{}}).catch(()=>{});
   const get=keys=>new Promise(resolve=>{try{let done=false;const finish=x=>{if(!done){done=true;resolve(x||{})}};const p=globalThis.browser?B.storage.local.get(keys):B.storage.local.get(keys,finish);if(p&&p.then)p.then(finish,()=>finish({}))}catch(_){resolve({})}});
   let ugCalc=null,ugCalcSeen=false;
-  const ugInvest150=globalThis.PCInvestView?.controller((file='evtworker.js')=>createPCPWorker(file),B.runtime.getURL('data/'),id=>species[id]?.n||'#'+id);
+  const ugInvest150=services611.view('under',cleanup588,(file='evtworker.js')=>createPCPWorker(file),B.runtime.getURL('data/'),id=>species[id]?.n||'#'+id);
+  const ugCore565=s=>JSON.stringify([PCP.ugOwner(s),PCP.ugGoal(s),s?.under?.day,s?.under?.sent,s?.under?.seq,s?.under?.extra,Math.max(Number(s?.under?.best)||0,Number(s?.under?.top)||0),s?.under?.plateOpen,s?.under?.next,Object.keys(s?.under?.used||{}).filter(k=>s.under.used[k]).sort(),(s?.under?.slots||[]).map(x=>[x?.bay,x?.theme,x?.mons,x?.from||1,x?.end,x?.rc!=null]),s?.zoneTeam218,s?.candy?.run?.mons]);
   const ugActive=()=>!pureAFK&&document.getElementById('screen-underground')?.classList.contains('active');
   let ugLoading=false,bayTask=null,previewTask=null;
   const previews=new Map();
@@ -8465,7 +8560,6 @@ function undergroundProgress(data){
       if(document.querySelector('#evt-pick.open'))throw Error('请先关闭当前编队窗口');
       if(action==='prepare'){
         const initial=check8(job);
-        const ugCore565=s=>JSON.stringify([PCP.ugOwner(s),PCP.ugGoal(s),s?.under?.day,s?.under?.sent,s?.under?.seq,s?.under?.extra,s?.under?.best,s?.under?.plateOpen,s?.under?.next,Object.keys(s?.under?.used||{}).filter(k=>s.under.used[k]).sort(),(s?.under?.slots||[]).map(x=>[x?.bay,x?.theme,x?.mons,x?.from||1,x?.end,x?.rc!=null]),s?.zoneTeam218,s?.candy?.run?.mons]);
         if(initial.roster.stamp()!==job.stamp&&(!job.core565||ugCore565(initial.s)!==job.core565))throw Error('规划已更新');
         const joint=(job.rows.length>1||job.rows.length===1&&typeof cloudLiveList566==='function'&&!!cloudLiveList566())&&typeof batchFriends514==='function',probes=[];
         if(joint&&typeof batchTurbo566==='function'){
@@ -8659,7 +8753,7 @@ function undergroundProgress(data){
         .slice(0,roster.runs).map(r=>({...r,start:r.start||1,team:r.team.slice(),ids:r.team.map(u=>roster.byUid.get(String(u)).i),stats514:r.team.map(u=>ugStats514(roster.byUid.get(String(u)))),
           labels:r.team.map((u,i)=>{const m=roster.byUid.get(String(u));return (m.s?'✨':'')+(species[m.i]?.n||'#'+m.i)+' Lv.'+m.l+' '+m.r+' 阶'+(r.copyNotes?.[i]?'（'+r.copyNotes[i]+'）':'')})}));
       offer8=rows.length&&new Set(rows.map(x=>x.bay)).size===rows.length&&new Set(rows.flatMap(x=>x.team.map(String))).size===3*rows.length?
-        {rows,quick:!!result.res.fixedPlan252?.order224&&rows.length===result.res.plan.length&&local252()&&rows.every((r,i)=>r.fixed252?.seq===snap.under.seq+i),planEntry:result,stamp:roster.stamp(),core565:JSON.stringify([PCP.ugOwner(snap),PCP.ugGoal(snap),snap?.under?.day,snap?.under?.sent,snap?.under?.seq,snap?.under?.extra,snap?.under?.best,snap?.under?.plateOpen,snap?.under?.next,Object.keys(snap?.under?.used||{}).filter(k=>snap.under.used[k]).sort(),(snap?.under?.slots||[]).map(x=>[x?.bay,x?.theme,x?.mons,x?.from||1,x?.end,x?.rc!=null]),snap?.zoneTeam218,snap?.candy?.run?.mons]),owner:PCP.ugOwner(snap),preference:ugPreference,goal:PCP.ugGoal(snap),day:roster.day,sent:+snap.under.sent,done:0}:null;
+        {rows,quick:!!result.res.fixedPlan252?.order224&&rows.length===result.res.plan.length&&local252()&&rows.every((r,i)=>r.fixed252?.seq===snap.under.seq+i),planEntry:result,stamp:roster.stamp(),core565:ugCore565(snap),owner:PCP.ugOwner(snap),preference:ugPreference,goal:PCP.ugGoal(snap),day:roster.day,sent:+snap.under.sent,done:0}:null;
       if(offer8?.rows?.length>1&&typeof warmLoanWorker566==='function')warmLoanWorker566();
     }
     show8();
@@ -8695,7 +8789,7 @@ function undergroundProgress(data){
     const live252=ready&&local252(),useFixed=live252&&snap.under.seqKnown252!==false;
     const currentSearch=e=>(e?.res?.search?.mode||'standard')===ugSearch;
     const candidate=ready&&currentSearch(entry)&&roster.matches(entry,'ugday')&&(useFixed?entry.res.fixedPlan252?.order224:!entry.res.fixedPlan252)?entry:null;
-    const coreNow570=ready&&!candidate&&ugUnified568?.planEntry570&&ugUnified568.core570?JSON.stringify([PCP.ugOwner(snap),PCP.ugGoal(snap),snap?.under?.day,snap?.under?.sent,snap?.under?.seq,snap?.under?.extra,snap?.under?.best,snap?.under?.plateOpen,snap?.under?.next,Object.keys(snap?.under?.used||{}).filter(k=>snap.under.used[k]).sort(),(snap?.under?.slots||[]).map(x=>[x?.bay,x?.theme,x?.mons,x?.from||1,x?.end,x?.rc!=null]),snap?.zoneTeam218,snap?.candy?.run?.mons]):'';
+    const coreNow570=ready&&!candidate&&ugUnified568?.planEntry570&&ugUnified568.core570?ugCore565(snap):'';
     const cancelPlan570=coreNow570&&coreNow570===ugUnified568.core570&&currentSearch(ugUnified568.planEntry570)&&
       (useFixed||!ugUnified568.planEntry570.res?.fixedPlan252)&&(ugUnified568.rows570||[]).length>0&&
       ugUnified568.rows570.every(r=>roster.canPick(r.b,r.bay)&&roster.valid(r.team,r.bay)&&
@@ -8756,7 +8850,7 @@ function undergroundProgress(data){
       const select=picker.querySelector('[data-ug-goal-sel]')||picker.querySelector('select');
       const startSel=picker.querySelector('[data-ug-start602]');
       if(startSel){
-        const bestFloor=Number(snap.under?.best)||0;
+        const bestFloor=Math.max(Number(snap.under?.best)||0,Number(snap.under?.top)||0);
         for(const opt of startSel.options){
           const f=+opt.value,unavail=f>1&&bestFloor<f;
           if(opt.disabled!==unavail)opt.disabled=unavail;
@@ -12157,7 +12251,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     const rules=underground?{...restRules,eventTeams:otherTeams,story:storyRule}:
       {...restRules,eventTeams:otherTeams,story:storyRule,cur:curZone,bossWeather,bossNight,raidDaily,league89};
     const roster=mons.map(m=>[m.u,m.i,m.l,m.r,m.s,m.sb,m.w,m.link89,m.b,m.taste,m._o,m.borrowed,m.lent,m.statMult]);
-    const underKey=underground&&under?{day:under.day,sent:under.sent,extra:under.extra,best:under.best,
+    const underKey=underground&&under?{day:under.day,sent:under.sent,extra:under.extra,best:Math.max(Number(under.best)||0,Number(under.top)||0),top:under.top,
       plateOpen:under.plateOpen,plateRemaining252:under.plateRemaining252,used:under.used,next:under.next,
       regionBlocked:under.regionBlocked,slots:(under.slots||[]).map(row=>row?.mons)}:under?.slots?.map(row=>row?.mons);
     return JSON.stringify([scope,target,input,rules,roster,underKey,candy?.run?.mons]);
@@ -12293,7 +12387,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     const target='under:'+bay;
     const core=s=>{
       const u=s.under||{},et=Object.fromEntries(Object.entries(s.eventTeams||{}).filter(([k])=>k!==target));
-      return JSON.stringify([u.day,u.sent,u.seq,u.extra,u.best,u.plateOpen,u.plateRemaining252,u.next,u.regionBlocked,
+      return JSON.stringify([u.day,u.sent,u.seq,u.extra,Math.max(Number(u.best)||0,Number(u.top)||0),u.plateOpen,u.plateRemaining252,u.next,u.regionBlocked,
         Object.keys(u.used||{}).filter(k=>u.used[k]).sort(),(u.slots||[]).map(x=>[x?.bay,x?.theme,x?.mons,x?.from||1,x?.end,x?.rc!=null]),
         et,s.zoneTeam218,s.candy?.run?.mons,PCP.ugDexLimit(s.story),!!s.story?.badges?.includes('Forêt'),s.ugLend440,s.dexShiny||[]]);
     };
@@ -13935,6 +14029,7 @@ let liveEta33;
   const yieldFast566=(()=>{
     if(typeof MessageChannel!=='function')return ()=>new Promise(r=>setTimeout(r,0));
     const q=[],mc=new MessageChannel();
+    cleanup588(()=>{mc.port1.onmessage=null;mc.port1.close();mc.port2.close();q.length=0});
     mc.port1.onmessage=()=>{const f=q.shift();if(f)f()};
     return ()=>new Promise(r=>{q.push(r);mc.port2.postMessage(0)});
   })();
@@ -16137,12 +16232,14 @@ const now=Date.now();
 // 「再打几只就掉」用游戏自己的固定判定（训练家编号 + 判定序号），只在本机算，训练家资料不存、不传。
 (function(){
   const B=globalThis.browser||globalThis.chrome;let LIVE=null,LP=null;
+  window.__pcpChReg=c=>LIVE?.ch?.[c]?.[1]||'';
   // 0.2.9.9：再读 route.json（构建时按游戏源码每一章每一格的野生出没表算好的），得到「这一章哪几格真的会出这个家族」。
   // 没写死地点的石头（黑鲁加、班基拉斯、大嘴娃）以前直接跳过；有地点的也按真实出没格算，过了最后一格就重来。
   const loadLive=()=>LP||(LP=Promise.all([loadDataOnce('live'),loadDataOnce('route').catch(()=>null)]).then(([d,rt])=>{const by={},meta={};
     for(const [k,arr] of Object.entries((rt&&rt.r)||{}))for(const o of arr||[]){if(!o||o.kind!=='wild')continue;const m=(by[o.ci]||={});(m[k]||=new Set());for(const n of o.nodes||[])if(n&&n.nm)m[k].add(n.nm);
       const mm=(meta[o.ci]||={});const cur=mm[k];const last=o.nodes&&o.nodes[o.nodes.length-1];if(last){const to=last.to||0;if(!cur||to>cur.to)mm[k]={pos:last.pos,from:o.nodes[0].from||1,to,nSteps:o.nSteps||0}}}
-    d.rtNodes=by;d.rtMeta=meta;d.routes105=rt;LIVE=d;window.__pcpChReg=c=>{const x=LIVE&&LIVE.ch&&LIVE.ch[c];return x?x[1]:''};try{window.__pcpRouteReady&&window.__pcpRouteReady()}catch(err){swallow588('idle.route',err)}try{if(WILD)tick();else loadWild()}catch(err){swallow588('farm.tick',err)}return d}).catch(()=>{LP=null;return null}));
+    if(dead())return null;
+    d.rtNodes=by;d.rtMeta=meta;d.routes105=rt;LIVE=d;try{window.__pcpRouteReady&&window.__pcpRouteReady()}catch(err){swallow588('idle.route',err)}try{if(WILD)tick();else loadWild()}catch(err){swallow588('farm.tick',err)}return d}).catch(()=>{LP=null;return null}));
   const WHEN={day:'白天',night:'夜晚',rain:'下雨',sun:'大晴天',fog:'起雾',storm:'雷雨',snow:'下雪',sand:'沙暴',hail:'冰雹'};
   function mkRoll(K,since,id){const seed=`${since??''}:${id??''}`;const h=f=>{let ye=1779033703^(K[0]<<16|K[1]),la=3144134277^(K[2]<<16|K[3]);for(let i=0;i<f.length;i++){const c=f.charCodeAt(i);ye=Math.imul(ye^c,2654435761);la=Math.imul(la^c,1597334677)}
     ye=Math.imul(ye^ye>>>16,2246822507)^Math.imul(la^la>>>13,3266489909);la=Math.imul(la^la>>>16,2246822507)^Math.imul(ye^ye>>>13,3266489909);return (4294967296*(2097151&la)+(ye>>>0))/9007199254740992};
@@ -18520,7 +18617,7 @@ const now=Date.now();
     if(button.textContent!==towerLabel)button.textContent=towerLabel;
   }
   let raidBox8,raidData8,raidPromise8,raidTimer8=0,raidKey8='',raidSnap8,raidSnapBase8,raidSnapKey8;
-  const invest140=globalThis.PCInvestView?.controller((file='evtworker.js')=>createPCPWorker(file),B.runtime.getURL('data/'),id=>SPN[id]?.n||'#'+id,(el,m)=>{
+  const invest140=services611.view('raid',cleanup588,(file='evtworker.js')=>createPCPWorker(file),B.runtime.getURL('data/'),id=>SPN[id]?.n||'#'+id,(el,m)=>{
     if(!m)return;const img=document.createElement('img');img.width=img.height=29;img.alt='';img.loading='lazy';
     img.style.verticalAlign='middle';img.src='https://pokecatch-online.app/assets/pokemon/'+(m.s?'shiny/':'')+Number(m.i)+'.png';el.prepend(img);
   });
@@ -19111,6 +19208,16 @@ const now=Date.now();
 
 })();
 
+const ownedBridges611=bridges611();
+for(const [key,value] of priorBridges611)if(ownedBridges611.get(key)===value)ownedBridges611.delete(key);
+priorBridges611.clear();
+cleanup588(()=>{
+  for(const [key,value] of ownedBridges611){
+    if(Object.getOwnPropertyDescriptor(window,key)?.value===value)delete window[key];
+  }
+  ownedBridges611.clear();
+});
+
 // Only a fully initialized instance can veto reinjection. A stale marker left
 // by an extension reload must not block a fresh copy.
 function onProbe441(e){
@@ -19129,4 +19236,4 @@ if(typeof onGlobal588==='function'){
   // A BFCache document is frozen, then resumed with the same JS instance.
   onGlobal588(window,'pagehide',e=>{if(!e.persisted)teardownGame588()});
 }
-}
+})();}

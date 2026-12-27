@@ -7,6 +7,7 @@
   if(!bar||!window.__pcpHealthInput220||bar.querySelector('[data-pcp=health220]'))return;
   const root=document.documentElement,id=root.dataset.pcpInst,minute=60000;
   const style=document.createElement('style');
+  style.dataset.pcp='health-style';
   style.textContent='[data-pcp=minbar].mini [data-pcp=health220],[data-pcp=minbar].mini [data-pcp=perfline]{display:none!important}[data-pcp=minbar]:not(.mini) [data-pcp=health220]{order:-7;flex:1 0 100%;width:100%;min-height:30px;padding:4px 7px;background:#122934;border:1px solid #356172;border-radius:8px;color:#a2e7db;font:600 12px/1.5 system-ui;text-align:left;white-space:normal;overflow-wrap:anywhere;cursor:pointer}[data-pcp=minbar][data-hideperf] [data-pcp=perfline]{display:none!important}';
   root.append(style);
   const button=document.createElement('button');
@@ -138,8 +139,9 @@
   button.onpointerdown=e=>e.stopPropagation();
   button.onclick=e=>{
     e.stopPropagation();
-    if(panel)return;
+    if(panel||!alive581())return;
     panel=document.createElement('dialog');
+    panel.dataset.pcp='health-dialog';
     panel.style.cssText='background:#10232e;color:#e4f7ff;border:1px solid #56859a;border-radius:16px;width:min(330px,85vw);max-height:75vh;overflow:auto;font:14px/1.7 system-ui;color-scheme:dark';
     const close=document.createElement('button');
     close.textContent='关闭';close.style.cssText='float:right;min-height:34px;padding:4px 14px';
@@ -296,7 +298,10 @@
     if(disposed588)return;
     disposed588=true;release588?.();
     if(copyTimer588)clearTimeout(copyTimer588);
+    button.onclick=button.onpointerdown=null;
+    if(panel)panel.onclose=null;
     unbind();pStop();panel?.remove();button.remove();perfRow.remove();style.remove();
+    panel=details=null;
     document.removeEventListener('visibilitychange',onVis581);
     window.removeEventListener('pcp-pause',onPause581);
     window.removeEventListener('pcp-afk',onAfk581);
