@@ -1,11 +1,10 @@
 {
-  "version": "6.2.0",
-  "summary": "6.2.0：完整同步官方 0.6.35 地下大改版（新增繁茂/工业/冰封/骸骨/巢穴/陨石共 12 主题、30秒基础/按起点阶梯及 ≥250 层 5 秒深层挖墙计时、12 主题动态边际概率降算防爆堆、原生选队窗灰格防误拖与自带起点下拉兼容，及 #56 构建 cd5ebdd3b7 登记）。",
-  "sha256": "9cc1ef8b415f2dbd6e8e6f82a8d9de9817dc1595d43132e5afe3310f98b5a64c",
-  "firefoxSha256": "e191ef3ee67566989012e74b4978bea0f123f48f896eefeeecf0ef00db574778",
-  "userscriptSha256": "94dbb6860a483ae9b1ca9c810f36690b5ba6402ba1f0cce527db7aa08c4a87a3",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/32355d62bd584f2c66fe489c0f8f38f5d5800e2e/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/32355d62bd584f2c66fe489c0f8f38f5d5800e2e/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/32355d62bd584f2c66fe489c0f8f38f5d5800e2e/pcplanner.user.js",
-  "revision": "32355d62bd584f2c66fe489c0f8f38f5d5800e2e"
+  "version": "6.2.1",
+  "summary": "6.2.1：终极培养补齐 0.6.35 全部 12 个地下主题（双档 92 支合法毕业队）、登记官网最新 0.6.35 构建 443c0fff1a/4683d5b759 并对齐 0.6.35 对战塔异色蛋异形态家族判定。",
+  "sha256": "685b373117beb16ec881173c6294c84a35b1a9fe5bbdaa5143d9aae1915feff3",
+  "firefoxSha256": "7427f21244de4f659fe51a97c95a2ebfd46a748e30ae48b1aa1403f5dd46610d",
+  "userscriptSha256": "b6f707b77139ab62ae0ee3a1d30ef4315ebc259fa851b2af629a895b5adfdd59",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
