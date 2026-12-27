@@ -111,6 +111,25 @@ function legendaryMegaChromaRules(src, calcJs) {
   return checks;
 }
 
+// Older public builds legitimately have six themes and a different wall schedule.
+function undergroundRules(official, calcJs, ug) {
+  if (!official?.WALL_DEEP) return {};
+  const ctx = {};
+  vm.runInNewContext(calcJs, ctx, { filename: 'calc.js' });
+  const { UG_THEMES, UG_WALL } = ctx.PCC;
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const keys = official.THEMES.map(t => t.key);
+  const checks = {
+    undergroundThemes: keys.length === 12 && same(keys, UG_THEMES) && same(keys, Object.keys(ug.biomes)),
+    undergroundWallMs: official.WALL_MS === 30000 && UG_WALL?.WALL_MS === official.WALL_MS,
+    undergroundWallFrom: same(official.WALL_FROM, UG_WALL?.WALL_FROM),
+    undergroundWallSlow: same(official.WALL_SLOW, UG_WALL?.WALL_SLOW),
+    undergroundWallDeep: official.WALL_DEEP.FROM === 250 && official.WALL_DEEP.MS === 5000 &&
+      same(official.WALL_DEEP, UG_WALL?.WALL_DEEP)
+  };
+  return checks;
+}
+
 function auditBundle(bundlePath) {
   const { win, src } = loadOfficialBundle(bundlePath);
   const core569 = require('../chrome/combat-core569.js');
@@ -214,7 +233,8 @@ function auditBundle(bundlePath) {
     legendPity250: src.includes('LEGEND_PITY') && core569.RULES.legendPityStart === 250,
     doubleSwitchHarmonic: src.includes('Math.log2') && read('chrome/tower-engine.js').includes('Pa566') && read('chrome/candy-engine.js').includes('Pa566'),
     towerAbove10: src.includes('ABOVE:10') && read('chrome/tower-engine.js').includes('ABOVE:10'),
-    ...legendaryMegaChromaRules(src, calcJs)
+    ...legendaryMegaChromaRules(src, calcJs),
+    ...undergroundRules(win.CONFIG?.UNDERGROUND, calcJs, readJson('chrome/data/ug.json'))
   };
   let ruleDiffs = 0;
   for (const [k, ok] of Object.entries(rulesChecks)) {
@@ -264,4 +284,4 @@ if (require.main === module) {
   if (check && !report.ok) process.exit(1);
 }
 
-module.exports = { auditBundle, loadOfficialBundle, legendaryMegaChromaRules };
+module.exports = { auditBundle, loadOfficialBundle, legendaryMegaChromaRules, undergroundRules };
