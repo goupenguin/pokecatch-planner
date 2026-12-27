@@ -6725,8 +6725,8 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
   };
   grip.addEventListener('pointerup',endRz);grip.addEventListener('pointercancel',endRz);grip.addEventListener('click',e=>{e.stopPropagation();e.preventDefault()},true);
   Object.assign(line.style,{position:'fixed',left:'8px',top:'64px',bottom:'auto',transform:'none',zIndex:2147483644,display:'none',alignItems:'center',gap:'8px',touchAction:'none',
-    maxWidth:'min(560px,98vw)',padding:'6px 14px',borderRadius:'12px',background:'linear-gradient(180deg,rgba(26,32,58,.96),rgba(14,18,34,.96))',border:'2px solid #5b7fd6',color:'#f4f7ff',
-    font:'15px/1.5 sans-serif',boxShadow:'0 3px 0 #0a0e1c,0 6px 16px #000b,inset 0 1px 0 #ffffff22',cursor:'pointer',whiteSpace:'normal',overflow:'hidden'});
+    maxWidth:'min(560px,98vw)',padding:'6px 14px',borderRadius:'12px',background:'linear-gradient(180deg,#1a2138,#14192b)',border:'2px solid rgba(128,158,255,.28)',color:'#f4f7ff',
+    font:'15px/1.5 sans-serif',fontVariantNumeric:'tabular-nums',boxShadow:'0 3px 0 #0a0e1c,0 6px 16px #000b,inset 0 1px 0 #ffffff22',cursor:'pointer',whiteSpace:'normal',overflow:'hidden'});
   line.title='点一下打开规划器';
   // 0.2.9.17：底部（重置/自动/透明）、练级条、野生倒数格子整块不是「打开规划器」的区域：
   // 捕获阶段直接放行（不拦截，让按钮自己的处理照常跑），冒泡到悬浮条时再拦住，不让事件漏给游戏页。
@@ -6748,6 +6748,12 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
   // 手机窄屏：底栏改成「时钟 + 最多三行」，每条信息单独一行，不再被右边截掉；电脑宽屏保持原来的一行
   const mcss=document.createElement('style');mcss.setAttribute('data-pcp','minbar-style');
   mcss.textContent=globalThis.pcpHudStyle220||'';
+  mcss.textContent+=`
+[data-pcp=minbar][data-mode]:not(.mini){border-color:rgba(128,158,255,.28)!important;
+  background:linear-gradient(180deg,rgba(26,33,56,var(--pcp-op,.86)),rgba(20,25,43,var(--pcp-op,.86)))!important}
+[data-pcp=minbar][data-mode].mini{border-color:rgba(128,158,255,.28)!important;background:linear-gradient(135deg,#1c2440,#12172a)!important}
+[data-pcp-maximize] :is(select,button):focus-visible,[data-pcp-ug-toggle]:focus-visible{
+  outline:2px solid #a9c6ff;outline-offset:2px}`;
 
 
 
@@ -8724,9 +8730,10 @@ function undergroundProgress(data){
       let picker=grid.parentElement.querySelector('[data-pcp-maximize]');
       if(!picker){
         picker=document.createElement('div');picker.dataset.pcpMaximize='1';
-        picker.style.cssText='display:flex;flex-wrap:wrap;align-items:center;gap:6px;color:var(--text,#dff6ff);margin:5px 0;font:600 13px/1.4 system-ui';
-        picker.innerHTML='<label style="display:flex;align-items:center;gap:5px;flex:1 1 170px;min-width:0"><span>优先刷</span><select data-ug-goal-sel="1" aria-label="地下探险优先资源" style="flex:1;min-width:0;padding:6px;min-height:38px;border-radius:8px;font:inherit;color:#99f8ea;background:#142f45;border:1px solid #3d8c9e"></select></label>'+
-          '<label style="display:flex;align-items:center;gap:5px;flex:0 1 auto;min-width:0"><span>起点</span><select data-ug-start602="1" aria-label="地下全局固定起始层" style="padding:6px;min-height:38px;border-radius:8px;font:inherit;color:#ffe193;background:#142f45;border:1px solid #3d8c9e"></select></label>';
+        picker.style.cssText='display:flex;flex-wrap:wrap;align-items:center;gap:6px;box-sizing:border-box;min-width:0;max-width:100%;color:#dbe5ff;margin:5px 0;font:600 13px/1.4 system-ui;font-variant-numeric:tabular-nums;background:linear-gradient(180deg,#1a2138,#14192b);border:1px solid rgba(128,158,255,.24);border-radius:12px;padding:7px 9px;box-shadow:0 4px 14px rgba(0,0,0,.28)';
+        const selectStyle='flex:1;min-width:0;padding:6px;min-height:38px;border-radius:8px;font:inherit;font-variant-numeric:tabular-nums;color-scheme:dark;background:#202945;border:1px solid #6477ad;cursor:pointer';
+        picker.innerHTML='<label style="display:flex;align-items:center;gap:5px;flex:1 1 240px;min-width:0"><span>优先刷</span><select data-ug-goal-sel="1" aria-label="地下探险优先资源" style="'+selectStyle+';color:#9af5db"></select></label>'+
+          '<label style="display:flex;align-items:center;gap:5px;flex:1 1 154px;min-width:0"><span>起点</span><select data-ug-start602="1" aria-label="地下全局固定起始层" style="'+selectStyle+';color:#ffe19c"></select></label>';
         const select=picker.querySelector('[data-ug-goal-sel]');
         const visGoals=PCP.ugVisibleGoals570||PCP.ugGoals;
         for(const [k,label] of Object.entries(visGoals))select.add(new Option(label,k));
@@ -8734,7 +8741,7 @@ function undergroundProgress(data){
         for(const f of PCP.ugStartFloors602)startSel.add(new Option(f===0?'自动起点':'固定 '+f+' 层起',String(f)));
         const mode=document.createElement('button');
         mode.type='button';mode.dataset.ugMode='1';
-        mode.style.cssText='min-height:38px;padding:4px 10px;border-radius:8px;background:#142f45;color:#99f8ea;border:1px solid #40869b';
+        mode.style.cssText='min-height:38px;padding:4px 10px;border-radius:8px;background:#293659;color:#e4ebff;border:1px solid #7187c6;font:inherit;cursor:pointer';
         mode.title='切换计算量，已派队伍不变。极限最多复查四轮。';
         mode.onclick=()=>{
           if(ticket8||busy8||paused||pureAFK)return;
@@ -8793,10 +8800,10 @@ function undergroundProgress(data){
       if(!list){
         list=document.createElement('div');
         list.dataset.pcpUgRoute='1';
-        list.style.cssText='margin:6px 0;padding:7px 9px;border-radius:11px;background:#15233c;border:1px solid #6ab0ff44;color:#eef4ff;font:500 12.5px/1.5 -apple-system,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;box-sizing:border-box;max-width:100%;overflow-wrap:anywhere';
+        list.style.cssText='margin:6px 0;padding:8px 10px;border-radius:12px;background:linear-gradient(180deg,#171e36,#12172a);border:1px solid rgba(128,158,255,.26);box-shadow:0 6px 18px rgba(0,0,0,.3);color:#eef4ff;font:500 12.5px/1.5 -apple-system,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;font-variant-numeric:tabular-nums;box-sizing:border-box;min-width:0;max-width:100%;overflow-wrap:anywhere';
         list.innerHTML='<div style="display:flex;align-items:center;gap:6px;min-height:42px">'+
           '<div style="flex:1;min-width:0"><b data-ug-summary style="color:#ffdf90"></b><div data-ug-progress hidden><span style="font-variant-numeric:tabular-nums"></span></div></div>'+
-          '<button type="button" data-pcp-ug-toggle="1" style="flex:none;min-height:42px;touch-action:manipulation;border:1px solid #6ab0ff66;background:#223861;color:#eef4ff;border-radius:8px;padding:2px 10px;font:600 13px/1.4 sans-serif;cursor:pointer"></button></div>'+
+          '<button type="button" data-pcp-ug-toggle="1" style="flex:none;min-height:42px;touch-action:manipulation;border:1px solid #839df0;background:linear-gradient(180deg,#394e88,#2b3965);box-shadow:inset 0 1px 0 #ffffff1a;color:#f6f8ff;border-radius:10px;padding:2px 12px;font:600 13px/1.4 sans-serif;cursor:pointer"></button></div>'+
           '<div data-ug-teams></div><div data-ug-details hidden><div data-ug-odds441 hidden style="white-space:pre-line;margin:5px 0;color:#bcdff7;line-height:1.65"></div><div data-ug-itinerary></div><details data-ug-training><summary style="line-height:40px;cursor:pointer;color:#9beada">培养建议</summary><div></div></details><details data-ug-history><summary style="line-height:40px;cursor:pointer;color:#9beada">历史核对</summary></details></div>';
         grid.before(list);ugRouteSig='';
       }
@@ -8868,7 +8875,7 @@ function undergroundProgress(data){
             const icon='<img alt="" width="18" height="18" style="vertical-align:middle;image-rendering:pixelated" src="https://pokecatch-online.app/assets/pokemon/'+(m.s?'shiny/':'')+(+m.i)+'.png">';
             return '<span style="display:inline-block;max-width:100%">'+icon+(m.s?'✨':'')+escUg(name)+'</span>';
           }).join(' ');
-          return '<div data-ug-team data-ug-bay="'+r.bay+'" data-ug-uids="'+escUg(r.team.join(','))+'" style="padding:5px 0;border-top:1px solid #ffffff20">'+
+          return '<div data-ug-team data-ug-bay="'+r.bay+'" data-ug-uids="'+escUg(r.team.join(','))+'" style="margin-top:5px;padding:6px 8px;border:1px solid #809eff30;border-radius:9px;background:#1c2340b8">'+
             '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 4px"><b>'+(r.bay+1)+' 号 · '+escUg(names[r.b]||r.b)+' · '+r.start+' 层起</b><span style="color:#8de8cf">'+escUg(reward)+' '+PCP.ugAmount(goal,r.value)+'</span></div>'+
             '<div style="color:#cee2fa;line-height:1.6">'+team+'</div></div>';
         }).join('');
@@ -8890,14 +8897,14 @@ function undergroundProgress(data){
           const fixedRows=[];
           const rowHtmls=route.map((row,index)=>{
             const zoneTxt=row.b?(names[row.b]||row.b):('待抽('+Object.keys(row.odds||{}).map(k=>names[k]||k).join('/')+')');
-            if(!row.team.length)return `<div style="padding:5px 7px;border-radius:8px;background:#ffffff0a"><b>第${row.number}场 · ${row.bay+1}号位 · ${escUg(zoneTxt)}${row.wave?'（待领回复核）':''}</b> <span style="opacity:.75">未排满 · 请检查可用队员、占用和模拟数据</span></div>`;
+            if(!row.team.length)return `<div style="padding:6px 8px;border-radius:9px;background:#1c2340b8;border:1px dashed #809eff55"><b>第${row.number}场 · ${row.bay+1}号位 · ${escUg(zoneTxt)}${row.wave?'（待领回复核）':''}</b> <span style="opacity:.75">未排满 · 请检查可用队员、占用和模拟数据</span></div>`;
             floors+=row.cleared;rounds.set(row.wave,Math.max(rounds.get(row.wave)||0,row.seconds));
             const ord=plan.findIndex(p=>!row.wave&&p.bay===row.bay&&p.b===row.b),endTxt=prediction(row),fp=ord>=0?fixedJob252(snap,roster,row,ord,goal):null,fc=fp&&previews.get(fp.key),fixed=fc?.fixed252||row.fixed252;
             const validFixed=live252&&ord>=0&&fixed&&fixed.seq===snap.under?.seq+ord;
             const cond=row.conditional252&&live252&&row.conditional252.seq===snap.under?.seq+index?row.conditional252:null;
             const fixedInfo=validFixed?fixedText252({fixed252:fixed}):cond&&row.b?'领回后按实际主题重算 · 暂估通过 '+Math.round(cond.floor)+' 层':cond?'按未揭晓洞穴概率试算 · 约 '+Math.round(cond.floor)+' 层 · '+PCP.ugGoals[goal]+' '+PCP.ugAmount(goal,cond.value):'';
             if(validFixed&&fixed.loot)fixedRows.push(fixed.loot);
-            return `<div style="padding:5px 8px;border-radius:8px;background:#ffffff0c;border-left:3px solid #6ab0ff"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px"><b>第${row.number}场 · ${row.bay+1}号位 · ${escUg(zoneTxt)}${reset483?.departures[index]?.today===false?'（预计来不及）':row.wave?'（待领回复核）':''}</b><span style="color:#ffd97d;font-weight:700">${row.start}层起 → ${escUg(endTxt)} · 约${fmtUgDur(row.seconds)}</span></div><div style="color:#cde4ff;margin-top:2px">${escUg(row.team.map((uid,i)=>monNm(uid)+(row.copyNotes?.[i]?'（'+row.copyNotes[i]+'）':'')).join('、'))} <span style="opacity:.75">· 预计${PCP.ugGoals[result.res.goal]} ${PCP.ugAmount(result.res.goal,row.value)}${row.seconds>0?' · 每小时约 '+PCP.ugAmount(result.res.goal,3600*row.value/row.seconds):''}</span></div>${fixedInfo?'<div style="color:var(--muted,#b9d9ed)">'+escUg(fixedInfo)+'</div>':''}</div>`;
+            return `<div style="padding:6px 8px;border-radius:9px;background:#202947;border:1px solid #809eff30;border-left:3px solid #98afff"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px"><b>第${row.number}场 · ${row.bay+1}号位 · ${escUg(zoneTxt)}${reset483?.departures[index]?.today===false?'（预计来不及）':row.wave?'（待领回复核）':''}</b><span style="color:#ffd97d;font-weight:700">${row.start}层起 → ${escUg(endTxt)} · 约${fmtUgDur(row.seconds)}</span></div><div style="color:#d6e0ff;margin-top:2px">${escUg(row.team.map((uid,i)=>monNm(uid)+(row.copyNotes?.[i]?'（'+row.copyNotes[i]+'）':'')).join('、'))} <span style="color:#b8c9ee">· 预计${PCP.ugGoals[result.res.goal]} ${PCP.ugAmount(result.res.goal,row.value)}${row.seconds>0?' · 每小时约 '+PCP.ugAmount(result.res.goal,3600*row.value/row.seconds):''}</span></div>${fixedInfo?'<div style="color:var(--muted,#b9d9ed)">'+escUg(fixedInfo)+'</div>':''}</div>`;
           });
           const elapsed=daily226?.wall??[...rounds.values()].reduce((a,b)=>a+b,0);
           const detailMeta=`${reset483?.miss?'全路线含预计来不及的场次 · ':''}已排 ${route.filter(row=>row.team.length===3).length} 场 · 约 ${Math.round(floors)} 层 · 需 ${fmtUgDur(elapsed)}`;
@@ -11310,7 +11317,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
 [data-pcp=picker-marks] .pm-box.in{border-color:#3dff8a;box-shadow:0 0 0 2px #06301a,0 0 10px #3dff8a99;animation:none}
 [data-pcp=picker-marks] .pm-n{position:absolute;left:-9px;top:-9px;width:22px;height:22px;border-radius:50%;background:#ff4fd8;color:#fff;font:800 13px/22px sans-serif;text-align:center;box-shadow:0 1px 4px #000a;border:2px solid #fff}
 [data-pcp=picker-marks] .pm-box.in .pm-n{background:#1fb866}
-[data-pcp=picker-marks] .pm-chip{position:fixed;max-width:min(560px,96vw);box-sizing:border-box;padding:6px 12px;border-radius:12px;background:linear-gradient(180deg,rgba(40,18,52,.96),rgba(22,12,34,.96));border:2px solid #ff4fd8;color:#fff;font:600 14px/1.45 sans-serif;box-shadow:0 3px 0 #0a0e1c,0 6px 16px #000b;pointer-events:none}
+[data-pcp=picker-marks] .pm-chip{position:fixed;max-width:min(560px,96vw);box-sizing:border-box;padding:6px 12px;border-radius:12px;background:linear-gradient(180deg,#1a2138,#14192b);border:2px solid rgba(128,158,255,.28);color:#fff;font:600 14px/1.45 sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.3),inset 0 1px 0 #ffffff12;pointer-events:none}
 #evt-pick.evt-pick-back[data-pcp-room]{box-sizing:border-box;padding-top:var(--pcp-room)}
 #evt-pick.evt-pick-back[data-pcp-room]>.evt-pick{max-height:100%}
 [data-pcp=picker-marks]{padding-top:env(safe-area-inset-top,0px)}
@@ -11357,10 +11364,10 @@ function ugGain514(cmp,goal,planned=false,detail=false){
 @media (max-width:640px){[data-pcp=picker-marks] .pm-chip{font-size:15px}}
 [data-pcp=picker-marks] .pm-chip{font:600 15px/1.4 sans-serif!important;padding:7px 10px!important;max-width:min(520px,calc(var(--pm-width,100vw) - 12px))!important;z-index:5;overflow-wrap:anywhere}
 [data-pcp=picker-marks] .pm-chip .pm-r1{position:relative;display:block;min-height:32px;padding-right:64px;font-weight:800;font-size:16px;line-height:1.35;overflow-wrap:anywhere}
-[data-pcp=picker-marks] .pm-chip .pm-r{margin-top:5px;padding-top:5px;border-top:1px solid #ff4fd855;overflow-wrap:anywhere}
+[data-pcp=picker-marks] .pm-chip .pm-r{margin-top:5px;padding-top:5px;border-top:1px solid rgba(128,158,255,.24);overflow-wrap:anywhere}
 [data-pcp=picker-marks] .pm-chip .pm-tg{pointer-events:auto;padding:4px 12px;border-radius:10px;border:2px solid #ffd666;background:#3a2a10;color:#ffd666;font:700 14px/1.3 sans-serif;cursor:pointer;touch-action:manipulation}
 [data-pcp=picker-marks] .pm-chip .pm-tg.on{background:#ffd666;color:#2a1a00}
-[data-pcp=picker-marks] .pm-chip .pm-min{position:absolute;right:0;top:0;margin:0;padding:4px 10px;min-height:30px;font-size:13px;line-height:1.2;white-space:nowrap;border-color:#ffb3f1;color:#ffb3f1;background:rgba(40,18,52,.92)}
+[data-pcp=picker-marks] .pm-chip .pm-min{position:absolute;right:0;top:0;margin:0;padding:4px 10px;min-height:30px;font-size:13px;line-height:1.2;white-space:nowrap;border-color:#829ae1;color:#dce6ff;background:#293659}
 [data-pcp=picker-marks] .pm-chip .pm-seg{display:flex;flex-wrap:wrap;gap:6px}
 [data-pcp=picker-marks] .pm-chip .pm-miss{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px}
 [data-pcp=picker-marks] .pm-chip .pm-m{display:flex;align-items:center;gap:4px;min-width:0}[data-pcp=picker-marks] .pm-chip .pm-m>span{min-width:0;overflow-wrap:anywhere}[data-pcp=picker-marks] .pm-chip .pm-m img{width:34px;height:34px;image-rendering:pixelated;flex:none}
@@ -11377,6 +11384,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
 [data-pcp=picker-marks] .pm-chip .pm-r{margin-top:4px;padding-top:4px}
 }
 @media (max-width:340px){[data-pcp=picker-marks] .pm-chip .pm-miss{grid-template-columns:1fr}}
+[data-pcp=picker-marks] .pm-chip{font-variant-numeric:tabular-nums!important}
 #evt-pick.open [data-pcp-slot="evt-picker"]{display:none!important}
 #evt-pick.open [data-pcp-frame]{outline:none!important;box-shadow:none!important}
 [data-pcp=bosstip]{position:fixed;left:50%;transform:translateX(-50%);z-index:2147483601;width:min(420px,94vw);box-sizing:border-box;padding:10px 40px 10px 14px;border-radius:14px;
@@ -18842,7 +18850,7 @@ const now=Date.now();
     const nm=id=>raidData8.species.sp[id]?.n||'待同步';
     const box=raidBox8||=document.createElement('section');
     box.dataset.pcp='raid8';
-    box.style.cssText='grid-column:1/-1;flex:1 0 100%;box-sizing:border-box;width:100%;min-width:0;padding:10px;margin:6px 0;border-radius:14px;background:linear-gradient(115deg,#0c3040,#16213e);color:#e8f8ff;font:500 13px/1.45 system-ui';
+    box.style.cssText='grid-column:1/-1;flex:1 0 100%;box-sizing:border-box;width:100%;min-width:0;padding:11px 12px;margin:6px 0;border-radius:14px;background:linear-gradient(135deg,#171d35,#12172a);border:1px solid rgba(128,158,255,.28);box-shadow:0 8px 22px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.06);color:#eef3ff;font:500 13px/1.45 system-ui;font-variant-numeric:tabular-nums;overflow-wrap:anywhere';
     box._report440=result;
     if(!box.isConnected||box.nextElementSibling!==host)host.before(box);
     const open=box.querySelector('details')?.open;
@@ -18854,12 +18862,12 @@ const now=Date.now();
     add(body,'b','✨ '+result.text,'font-size:14px');
     add(body,'div',!finished&&!used&&!canDraw&&!canReroll?'当前不可重抽':result.action,'color:#75f4d4;margin:3px 0 7px');
     const details=add(body,'details','','margin-top:6px');details.open=!!open;
-    add(details,'summary','六区名单与家族缺口 · '+program.day+' 游戏日','cursor:pointer;padding:5px 0');
-    const cards=add(details,'div','','display:grid;grid-template-columns:repeat(auto-fit,minmax(min(90px,100%),1fr));gap:4px');
+    add(details,'summary','六区名单与家族缺口 · '+program.day+' 游戏日','cursor:pointer;padding:6px 0;color:#c6d6ff;font-weight:600');
+    const cards=add(details,'div','','display:grid;grid-template-columns:repeat(auto-fit,minmax(min(90px,100%),1fr));gap:6px');
     for(const x of rows){
       const hit=x.k===current,other=x.k===next;
-      const card=add(cards,'div','','border-radius:9px;text-align:center;padding:4px 1px;background:#ffffff0b;border:1px solid '+(hit?'#66f0d1':other?'#ffce79':'#ffffff1a'));
-      add(card,'small',x.region+(hit?' · 本次':other?' · 重抽':x.eligible?'':' · 未入池'),'color:'+(hit?'#74f8db':other?'#ffce79':'#bfd3ea'));
+      const card=add(cards,'div','','border-radius:10px;text-align:center;padding:6px 2px;background:#1c2340b8;border:1px solid '+(hit?'#66e9c7;box-shadow:inset 0 0 14px #53ebbf17,0 0 8px #53ebbf22':other?'#ffd17f;box-shadow:inset 0 0 14px #ffc46717,0 0 8px #ffc46722':'#809eff33'));
+      add(card,'small',x.region+(hit?' · 本次':other?' · 重抽':x.eligible?'':' · 未入池'),'font-size:11.5px;font-weight:600;color:'+(hit?'#74f8db':other?'#ffce79':'#bfd3ea'));
       if(x.id){
         const img=add(card,'img','','display:block;margin:auto;width:36px;height:36px;object-fit:contain;image-rendering:pixelated');
         img.src='https://pokecatch-online.app/assets/pokemon/shiny/'+x.id+'.png';img.alt='';
@@ -18868,15 +18876,15 @@ const now=Date.now();
       const subTxt=!x.id?'—':!x.has?'家族 '+(x.family.length-x.missing.length)+'/'+x.family.length:
         x.missing.length?'家族 '+(x.family.length-x.missing.length)+'/'+x.family.length+(x.canKeep===true?' · 可+1':x.canKeep===false?' · 变糖':''):
         x.canKeep===true?x.keepLabel:x.canKeep===false?'拿不了·变糖':'家族已齐';
-      const subClr=!x.id||!x.has?'#c6d5e9':x.canKeep===true?'#75f4d4':x.canKeep===false?'#f3b097':'#c6d5e9';
-      add(card,'small',subTxt,'color:'+subClr);
+      const subStyle=!x.id||!x.has?'color:#c6d5e9':x.canKeep===true?'color:#8effdf;background:#194047':x.canKeep===false?'color:#ffc0bb;background:#482b40':'color:#c6d5e9';
+      add(card,'small',subTxt,'display:inline-block;box-sizing:border-box;max-width:100%;margin-top:3px;border-radius:10px;padding:2px 5px;font-size:11px;font-weight:600;'+subStyle);
     }
     const knownKeep=rows.filter(x=>x.id&&x.canKeep!==null);
     if(knownKeep.length){
       const keepAll=knownKeep.filter(x=>x.canKeep===true);
       const tag601=x=>!x.has?'(缺)':x.keepTag==='mega'?'(留超级)':x.keepTag==='copy'?'(箱0只)':x.keepTag==='evo'?'(可进化)':x.keepTag==='spare'?'(余位)':'';
       const sumTxt=keepAll.length?'可+1（'+keepAll.length+'/'+knownKeep.length+'）：'+keepAll.map(x=>x.region+' '+nm(x.id)+tag601(x)).join('、'):'今日六区均已满，抓到均会变糖';
-      add(details,'div',sumTxt,'margin-top:4px;color:'+(keepAll.length?'#75f4d4':'#f3b097'));
+      add(details,'div',sumTxt,'margin-top:8px;padding:7px 0 4px;border-top:1px solid rgba(128,158,255,.22);font-size:12px;font-weight:600;color:'+(keepAll.length?'#8effdf':'#ffc0bb'));
     }
     for(const x of rows)if(x.missing.length)add(details,'div',x.region+' · 缺 '+x.missing.map(nm).join('、'));
     add(details,'small','优先补空白家族，其次补本体；已齐时标明可+1或变糖，仅供参考。');
