@@ -20,6 +20,7 @@ const newGameJs = fs.readFileSync('chrome/game.js', 'utf8');
 
 function instrument(code) {
   return code
+    .replace("function finish503(view,message=''){", "$&if(window.__m576?.feeding)window.__m576.finish=message;")
     .replace('function paint185(view){', 'function paint185(view){if(window.__m576?.feeding)window.__m576.paints++;')
     .replace('function offerSave(why,force,raw=rawSave()){', 'function offerSave(why,force,raw=rawSave()){if(window.__m576?.feeding&&!force&&why!=="feed576")window.__m576.offers++;');
 }
@@ -69,6 +70,11 @@ async function runCase(browser, label, gameJs, sc) {
     await page.addScriptTag({ content: gameSrc });
 
     await page.evaluate(sc => {
+      // Identical synthetic roster attributes in both pages, even when
+      // native makeMon draws random traits. Restore the page RNG before use.
+      const random = Math.random;
+      let seed = 576;
+      Math.random = () => (seed = (Math.imul(seed,1664525)+1013904223)>>>0)/4294967296;
       const a = real440, E = a.Game, s = E.S;
       Object.assign(s, {
         trainer: { id: 103, since: 123, name: 'bench576' },
@@ -92,6 +98,8 @@ async function runCase(browser, label, gameJs, sc) {
       const filler = { ...E.makeMon(1, 60, { shiny: false }), rank: 3, reg: 'kanto' };
       for (let i = 0; i < 600; i++) s2.mons.push({ ...filler, uid: 'fill_' + i });
       E.save();
+      Math.random = random;
+      window.start576 = {lv:cur.level, xp:cur.xp, rank:cur.rank, items:{...s2.items}, count:s2.mons.length};
       document.querySelectorAll('.screen.active').forEach(el => el.classList.remove('active'));
       document.getElementById('screen-team').classList.add('active');
       a.App.refresh = () => a.Screens.team.render();
@@ -145,6 +153,7 @@ async function runCase(browser, label, gameJs, sc) {
       window.__m576.feeding = false;
       const E = real440.Game, m = E.getMon(2);
       return {
+        start: window.start576, finish: window.__m576.finish,
         elapsed: +elapsed.toFixed(1),
         clicks: window.__m576.clicks,
         bigParses: window.__m576.bigParses,
@@ -189,6 +198,8 @@ async function runCase(browser, label, gameJs, sc) {
         `NEW=${newR.elapsed}ms (clicks=${newR.clicks}, bigParse=${newR.bigParses}, paints=${newR.paints}, offers=${newR.offers}) | ` +
         `speedup=${speedup.toFixed(2)}x`
       );
+      assert.deepEqual(newR.start, oldR.start, sc.name+' initial state');
+      if(newR.lv!==oldR.lv)console.error('Feed stop', {old:oldR.finish, current:newR.finish});
       assert.equal(newR.lv, oldR.lv, `${sc.name} level parity`);
       assert.equal(newR.xp, oldR.xp, `${sc.name} xp parity`);
       assert.deepEqual(newR.items, oldR.items, `${sc.name} items parity`);

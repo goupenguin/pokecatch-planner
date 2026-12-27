@@ -68,5 +68,26 @@ function make(){
     }
     assert.deepEqual(h.reads,[]);
   }
+  for(const gap of ['wait','freeze','manual','rollback','reset']){
+    const {p,s,h}=make();now=start;
+    const advance=(dt,reason='')=>h.measure216(p,now+=dt,reason?null:s,reason);
+    advance(0);p.run454=0;
+    for(let i=0;i<8;i++)advance(30000);
+    assert.equal(p.clock216.idle,240000);
+    if(gap==='wait')advance(4000,'等待网络恢复');
+    if(gap==='freeze')now+=60000;
+    if(gap==='manual')h.interruptClock216(p,now);
+    if(gap==='rollback')advance(-1000);
+    if(gap==='reset'){s.wildN=0;s.battles=0}
+    advance(2000);
+    advance(30000);advance(30000);
+    assert.equal(p.clock216.idle,300000,gap);
+    assert.equal(p.clock216.idle-(p.idleBase454||0),60000,gap);
+    for(let i=0;i<7;i++)advance(30000);
+    now+=30000;await h.pilotTick7();
+    assert(!p.on&&p.interrupted,gap);
+    assert.match(p.note,/连续 5 分钟/);
+  }
+  console.log('PASS contiguous idle only across wait, freeze, manual intervention, clock rollback and counter reset');
   console.log('PASS seven wait reasons, frozen clock and inventory gaps, tab/conflict/account, short and dispatched teams, cutoff and stop/resume');
 })().catch(e=>{console.error(e);process.exitCode=1});

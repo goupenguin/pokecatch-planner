@@ -5259,11 +5259,10 @@ async function pilotTick7(){
     if(!wait){
       const reason=teamBlock216(s,p);
       if(reason)return hold216(p,reason);
-      if(p.plan?.rolling216!==PCP.nightKey216(s,now)&&p.plan?.rolling216)p.nextMap=0;
+      if(p.plan?.rolling216&&p.plan.rolling216!==PCP.nightKey216(s,now))p.nextMap=0;
     }
     measure216(p,now,wait?null:s,wait);waitForSync216(p,now,wait);
     if(!p.on||wait)return;
-    if(p.clock216.run!==p.run454){p.run454=p.clock216.run;p.idleBase454=p.clock216.idle}
     if(p.clock216.idle-(p.idleBase454||0)>=300000)return hold216(p,'连续 5 分钟无战斗进度，已暂停，请检查后恢复');
   }
   if(p.end<=now){
@@ -5499,21 +5498,25 @@ function balanceReport216(p){
 function measure216(p,now,s,wait=''){
   const m=p.clock216||={at:0,run:0,idle:0,wait:0,fights:0,wild:0};
   const at=Math.min(now,p.end),dt=at-m.at;
-  if(dt<0){m.valid=false;PCP.nightPace216?.(p,null,now);return}
+  if(dt<0){m.valid=false;m.waiting='';p.idleBase454=m.idle;PCP.nightPace216?.(p,null,now);return}
   if(!dt)return;
   const battles=s?.battles,wild=s?.wildN;
   const valid=!!s&&!wait&&Number.isSafeInteger(wild)&&wild>=0&&
     (battles==null||Number.isSafeInteger(battles)&&battles>=0);
   const sample=valid&&now<=p.end?balanceSample216(p,s,at):null;
-  if(m.at>0&&dt<=45000&&m.at>=p.start){
-    if(m.waiting&&wait)m.wait+=dt;
-    else if(m.valid&&valid&&wild>=m.lastWild&&
-      (battles==null&&m.lastBattles==null||battles!=null&&m.lastBattles!=null&&battles>=m.lastBattles)){
-      difference216(m,sample);
-      const n=wild-m.lastWild,done=(battles||0)-(m.lastBattles||0);
-      if(n||done){m.run+=dt;m.wild+=n;m.fights+=done}
-      else m.idle+=dt;
-    }
+  // Keep the overnight total, but never join two idle spans across an
+  // unobserved interval, pause, manual action or reset of game counters.
+  const observed=m.at>0&&dt<=45000&&m.at>=p.start;
+  const comparable=observed&&m.valid&&valid&&wild>=m.lastWild&&
+    (battles==null&&m.lastBattles==null||battles!=null&&m.lastBattles!=null&&battles>=m.lastBattles);
+  if(comparable){
+    difference216(m,sample);
+    const n=wild-m.lastWild,done=(battles||0)-(m.lastBattles||0);
+    if(n||done){m.run+=dt;m.wild+=n;m.fights+=done;p.idleBase454=m.idle}
+    else m.idle+=dt;
+  }else{
+    if(observed&&m.waiting&&wait)m.wait+=dt;
+    p.idleBase454=m.idle;
   }
   if(p.plan?.rolling216){
     if(!m.valid||m.at<=0||dt>45000||wild<m.lastWild||
