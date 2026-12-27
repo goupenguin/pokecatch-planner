@@ -1,11 +1,10 @@
 {
-  "version": "6.1.4",
-  "summary": "6.1.4：对战塔同一时段复用结果，首领和每日团战复核接近的候选，能量方块减少重复计算。",
-  "sha256": "6853a41078bd2724527b1419f4969b2b55aacec2d9dacfdffea757a6e72a685f",
-  "firefoxSha256": "a87d10a520c40884a31df7cab8df376bbbc948e0ec412000e2f9bacaa3a0392e",
-  "userscriptSha256": "1eb6c5967bb74acccb8761fce96aba418f1f211e5a3ba4b62efe4ab0f5d67f5d",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/2dcccf9be05de3c8e13794b7f42e595bb9682547/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/2dcccf9be05de3c8e13794b7f42e595bb9682547/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/2dcccf9be05de3c8e13794b7f42e595bb9682547/pcplanner.user.js",
-  "revision": "2dcccf9be05de3c8e13794b7f42e595bb9682547"
+  "version": "6.1.5",
+  "summary": "6.1.5：宝可梦详情卡顶部点一下切换黄线和红线，一键喂糖按当前选择执行，红线 0、1 阶不喂。",
+  "sha256": "ba3ebe5988f12b9ef98d76b97046fb079fa99490a5bc6784fd2066587b23ab8b",
+  "firefoxSha256": "5d5a48869da00c1503ec3e3dedc2093f15731a5232a1d8fb91a944538bad5dee",
+  "userscriptSha256": "d304c60fc64d2559591e2408a2cc63d57727e1a4e11d4ae61eb47adda4599434",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
