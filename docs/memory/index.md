@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|VX615|喂糖 吃糖策略 红线 黄线 卡片|chrome/game.js|tests/feed615.ui.cjs tests/candy514.ui.cjs QA-6.1.5.md|
 |VX614|战斗 预测 塔 首领 借宠 方块|chrome/tower.js chrome/calc.js chrome/raid417.js chrome/bloc.js|tests/combat614.test.cjs tests/towercf566.official.cjs QA-6.1.4.md|
 |VX613|C05 对战塔 逐趟独立 重打 自动换人 全程 预测误差|chrome/tower.js chrome/evtworker.js|tests/tower613.test.cjs QA-6.1.3.md|
 |VX612|VX567 复发 地下 水晶 自动换队 配队资料加载失败 ugRecover612|chrome/game.js chrome/bg.js|tests/ug-turbo566.ui.cjs QA-6.1.2.md|
