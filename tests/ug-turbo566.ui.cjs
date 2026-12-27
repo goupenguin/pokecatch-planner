@@ -43,7 +43,7 @@ function loadApp() {
 
 async function runScenario(browser, { name, isolated, kind, doSend = false }) {
   const errors = [];
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, serviceWorkers: 'block' });
+  const page = await browser.newPage({ viewport: kind==='recoverData'?{width:820,height:1180}:kind==='recoverHang'?{width:1280,height:800}:{ width: 390, height: 844 }, hasTouch: true, serviceWorkers: 'block' });
   page.setDefaultTimeout(20000);
   page.on('pageerror', e => errors.push(e.message));
   const html = extractHtml();
@@ -115,6 +115,10 @@ async function runScenario(browser, { name, isolated, kind, doSend = false }) {
       S.fl.copies[key] = { ...m, uid: key, xp: 0, lent: { from: 'fA', u: 'z1' } };
       S.eventTeams['under:0'] = [key, 'u0', 'u1'];
     }
+    if(kind.startsWith('recover')){
+      S.under.next=['flooded','crystal','ancient','volcanic'];
+      list.length=0;
+    }
     E.save();
     if (typeof a.Cloud?.friends?.test === 'function') a.Cloud.friends.test(list);
     else a.Cloud = { ...a.Cloud, eggServer: false, friends: { ...a.Cloud.friends, list, loaded: true, isTest: true } };
@@ -142,6 +146,15 @@ async function runScenario(browser, { name, isolated, kind, doSend = false }) {
     }, true);
     const origPost = Worker.prototype.postMessage;
     Worker.prototype.postMessage = function(x, ...args) {
+      if(kind.startsWith('recover')&&x?.jobs?.some(j=>j.job?.k==='ugPicker'&&!j.job.lend440)){
+        window.__t566.workers++;
+        if(kind==='recoverNormal')return origPost.call(this,x,...args);
+        if(kind==='recoverData')queueMicrotask(()=>this.onmessage?.({data:{t:'fail',err:'data'}}));
+        else if(kind==='recoverHang')return;
+        else if(kind==='recoverChannel')queueMicrotask(()=>this.onmessageerror?.({}));
+        else queueMicrotask(()=>this.onerror?.({message:'Worker disconnected'}));
+        return;
+      }
       if (x?.jobs?.some(j => j.job?.lend440)) {
         window.__t566.workers++;
         if (/f:fA:|f:fB:|秘密好友/.test(JSON.stringify(x))) window.__t566.leaked = true;
@@ -157,6 +170,27 @@ async function runScenario(browser, { name, isolated, kind, doSend = false }) {
     };
   }, { day, isolated, kind });
 
+  if(kind.startsWith('recover')){
+    await page.addScriptTag({path:path.join(root,'pcplanner.user.js')});
+    await page.waitForSelector('[data-pcp-ug-toggle]');
+    await page.locator('[data-ug-slot="1.0"]').first().tap();
+    try {
+      await page.waitForFunction(()=>window.real440.Game.S.eventTeams['under:1']?.filter(Boolean).length===3,null,{timeout:10000});
+    } catch(e) {
+      console.log(await page.evaluate(()=>[window.__t566,document.body.innerText.split('\n').filter(x=>/配队|换队|水晶|重试|确认/.test(x)).slice(-12),window.real440.Game.S.eventTeams]),errors);
+      throw e;
+    }
+    const result=await page.evaluate(()=>[window.__t566,window.real440.Game.S.eventTeams]);
+    await page.screenshot({path:path.join(root,'dist',name+'.png')});
+    console.log(name,result[1]['under:1'],result[0].edits);
+    assert.deepEqual(result[1]['under:0'],[]);
+    assert.deepEqual(result[1]['under:2'],[]);
+    assert.deepEqual(result[1]['under:3'],[]);
+    assert.equal(result[0].workers,1);
+    assert.equal(new Set(result[1]['under:1']).size,3);
+    await page.close();
+    return result[1]['under:1'];
+  }
   for (const f of JSON.parse(fs.readFileSync(path.join(extDir, 'manifest.json'), 'utf8')).content_scripts[0].js) {
     await page.addScriptTag({ path: path.join(extDir, f) });
   }
@@ -234,6 +268,15 @@ async function runScenario(browser, { name, isolated, kind, doSend = false }) {
   for (const engine of engines) {
     const browser = await pw[engine].launch({ headless: true });
     try {
+      if(process.env.RECOVER612){
+        let expected;
+        for(const kind of ['recoverNormal','recover','recoverData','recoverChannel','recoverHang']){
+          const team=await runScenario(browser,{name:engine+'-'+kind,isolated:false,kind});
+          if(expected)assert.deepEqual(team,expected);
+          expected=team;
+        }
+        continue;
+      }
       await runScenario(browser, { name: engine + ' MEM clean + 0-open send', isolated: false, kind: 'clean', doSend: 'dispatch' });
       await runScenario(browser, { name: engine + ' MEM +priorLoan', isolated: false, kind: 'priorLoan' });
       await runScenario(browser, { name: engine + ' MEM pre-send withdraw (0 opens)', isolated: false, kind: 'clean', doSend: 'withdrawBeforeSend' });

@@ -11640,7 +11640,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
   const cache161=new Map();
   function stop161(){
     if(!task161)return;
-    clearTimeout(task161.timer);task161.worker?.terminate();task161=null;
+    clearTimeout(task161.startTimer);clearTimeout(task161.timer);task161.worker?.terminate();task161=null;
   }
   const locks161=pk=>new Set([...pk.querySelectorAll('#evt-pc .evt-lock[data-uid]')].map(e=>e.dataset.uid));
   const pickerFloor514=bay=>Number(document.querySelector('#ug-root .ug-bay[data-bay="'+bay+'"] select[data-ug-from]')?.value||1);
@@ -11710,21 +11710,15 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     const fail=(note,why)=>{
       if(task161!==task||task.failed)return;
       task.failed=true;task.note=note;task.detail='本队可选 '+count+' 只。'+(why?'（'+String(why).slice(0,80)+'）':'请检查形态限制和游戏筛选。');
-      clearTimeout(task.timer);task.worker?.terminate();task.worker=null;kick();
+      clearTimeout(task.startTimer);clearTimeout(task.timer);task.worker?.terminate();task.worker=null;kick();
     };
     const deadline=Date.now()+18000;
     task.timer=setTimeout(()=>fail('本队计算超时'),18000);
     const snap=SNAP,job={k:'ugPicker',b:f.b,bay,start,locked:[...locked]};
-    createPCPWorker('worker.js').then(worker=>{
-      if(task161!==task||task.failed){worker.terminate();return}
-      task.worker=worker;
-      worker.onerror=e=>fail('配队资料加载失败',e?.message);
-      worker.onmessageerror=()=>fail('配队资料加载失败','消息通道异常');
-      worker.onmessage=({data})=>{
-        if(task161!==task||task.failed)return;
-        if(data.t==='fail')return fail('配队资料加载失败',data.err);
-        if(data.t!=='done')return;
-        const rec=data.res;
+    const accept=rec=>{
+        if(task161!==task||task.failed||stopped588)return;
+        if(Date.now()>=deadline)return fail('本队计算超时');
+        if(!rec||rec.err)return fail('本队计算失败','请重新打开选队框');
         if(rec?.none)return fail('没有符合规则的三人组合');
         if(rec?.bay!==bay||rec.b!==f.b||!valid(rec))return fail('配队结果未通过核对');
         rec.bayStamp560=stamp;
@@ -11742,10 +11736,38 @@ function ugGain514(cmp,goal,planned=false,detail=false){
           }
         }
         stop161();kick();
+    };
+    // A broken worker or port cannot repair itself by repeating the same request.
+    // Use the packaged background engine once, retaining the original deadline.
+    const recover=async()=>{
+      if(task161!==task||task.failed||task.recovering||stopped588)return;
+      task.recovering=true;
+      clearTimeout(task.startTimer);
+      task.worker?.terminate();task.worker=null;
+      task.note='正在重新配第 '+(bay+1)+' 队';kick();
+      try{
+        const rec=await B.runtime.sendMessage({pcp:'ugRecover612',job,snap,owner,deadline});
+        accept(rec);
+      }catch(e){fail('配队服务连接失败','请重新打开游戏页面')}
+    };
+    const armRecovery=()=>{
+      clearTimeout(task.startTimer);
+      task.startTimer=setTimeout(recover,Math.min(6500,Math.max(0,deadline-Date.now()-5500)));
+    };
+    armRecovery();
+    createPCPWorker('worker.js').then(worker=>{
+      if(task161!==task||task.failed||task.recovering){worker.terminate();return}
+      task.worker=worker;
+      worker.onerror=worker.onmessageerror=recover;
+      worker.onmessage=({data})=>{
+        if(task161!==task||task.failed||task.recovering)return;
+        if(data?.t==='fail'||data?.t==='done'&&data.res?.err)return recover();
+        if(data?.t==='prog'&&!task.progress){task.progress=true;armRecovery()}
+        if(data?.t==='done')accept(data.res);
       };
       worker.postMessage({t:'run',id:1,gen:1,deadline,base:B.runtime.getURL('data/'),snap,
         ver:B.runtime.getManifest().version,jobs:[{tag:'ugPicker',job}]});
-    }).catch(()=>fail('配队线程启动失败'));
+    }).catch(recover);
   }
   // Friend cards are visible only in the native lend tab. Never click the
   // tab, borrow or dispatch. An old copy outside this picker proves nothing.

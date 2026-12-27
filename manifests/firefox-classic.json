@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "6.1.1",
-  "description": "6.1.1：全面同步官方 0.6.34–0.6.342 机制（8只传说超级异色首领血量×0.8/威力重调含原始固拉多、地下历史最高层 under.top 迁移防误锁、玛纳霏第二颗任务蛋、异色交换放宽与撤单实付手续费提示），并彻底根治强制重载 --stale-replacement 元素级监听与 DOM 节点泄漏",
+  "version": "6.1.2",
+  "description": "6.1.2：地下自动换队遇到线程断开、资料加载失败或启动无响应时自动重新配队，核对通过才填入。",
   "browser_specific_settings": {
     "gecko": {
       "id": "{b527ddfa-b202-4855-9cf2-3094e3c1ab10}",

@@ -401,6 +401,24 @@ async function bossEval(m,req){if(!await bgActive())return {err:'paused'};const 
   return runWorker588(BG_W_CALC,req,{t:'bossEval',base:B.runtime.getURL('data/'),snap,bid:+m.bid,uids:m.uids||[],mode:m.mode||null},'evalDone')}
 try{B.runtime.onMessage.addListener((m,s,send)=>{if(m&&m.pcp==='bossEval'){queueBackgroundCompute(req=>bossEval(m,req),s,m.deadline).then(send,e=>send({err:String(e&&e.message||e)}));return true}})}catch(e){bgSwallow588('boss.eval.listen',e)}
 
+// Single-bay recovery must also work when Worker creation itself is blocked.
+B.runtime.onMessage.addListener((m,s,send)=>{
+  if(m?.pcp!=='ugRecover612'||s?.id!==B.runtime.id||!s.tab||!s.url?.startsWith('https://pokecatch-online.app/'))return;
+  const {snap,owner,job,deadline}=m;
+  if(!owner||!snap||PCP.ugOwner(snap)!==owner||job?.k!=='ugPicker'||!Number.isInteger(job.bay)||
+     !Array.isArray(job.locked)||!Number.isFinite(deadline)){send({err:'invalid'});return}
+  const {bay,b,start,locked}=job;
+  queueBackgroundCompute(async req=>{
+    const rev=BG_REV;
+    await calcData();
+    if(req.stopped||BG_PAUSED||rev!==BG_REV||Date.now()>=req.deadline)return {err:'paused'};
+    PCJ.setDeadline(req.deadline);
+    try{return PCJ.run({k:'ugPicker',bay,b,start,locked},snap,B.runtime.getManifest().version)}
+    finally{PCJ.setDeadline(0)}
+  },s,deadline).then(send,()=>send({err:'compute'}));
+  return true;
+});
+
 // ---- 游戏里打开选队框时，如果这一场还没算过（比如超级团体战），后台现算一次，存进缓存（只读存档快照）----
 async function bossPlan(m,req){if(!await bgActive())return {err:'paused'};const rev=BG_REV;if(typeof PCJ==='undefined')return {err:'nocalc'};await calcData();if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};
   const direct36=m.available88&&m.size===6&&m.picker36&&m.owner&&PCP.ugOwner(m.picker36)===m.owner;
