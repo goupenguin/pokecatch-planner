@@ -451,11 +451,27 @@ function theoRun(job,ver){const Cc=C();const SHT=J.theoSH();const OK=new Set((jo
       for(let s2=0;s2<base.team.length&&!late();s2++)for(const p of top){if(base.team.some(x=>famOf(x.i)===famOf(p.i)))continue;const t=base.team.slice();t[s2]=p;if(!Cc.teamLegal(t,R)||seen.has(key(t)))continue;const r=Cc.bossWin(job.bid,t,SHT,300);add(t,r)}}
     const alts=[...seen.values()].sort((a,b)=>(b.win-a.win)||(b.dealt-a.dealt)||(b.p-a.p)).slice(0,10).map(x=>({ids:x.t.map(m=>m.i),win:x.win,dealt:x.dealt}));
     return {ids:best.team.map(m=>m.i),win:best.win,dealt:best.dealt,ok:bestOk?{ids:bestOk.team.map(m=>m.i),win:bestOk.win,dealt:bestOk.dealt}:null,alts}}
-  if(job.scope==='ug'){const bs=Cc.ugBiomes();const has=i=>bs.some(b=>D.ug.biomes[b].cand[i]);
-    const joint=ids=>{let tm=J.theoMons(ids.filter(has));const ub={};for(const b of bs)Cc.ugPool(b,tm,SHT,9999,ub);
-      tm=legendOnce(tm,m=>-(ub[m.u]??1e9));const snapT={mons:tm,dexShiny:allIds,under:{},dexCaught:[]};const r=run0({k:'ugday'},snapT,ver,theoryRoster(tm,bs.length));const zone={};
-      for(const [b,z] of Object.entries(r.zoneExcl||{}))if(z)zone[b]={ids:z.team.map(u=>+String(u).slice(1)),floor:z.floor};return {zone,tm}};
-    const A=joint(allIds);const anyClosed=Object.values(A.zone).some(z=>z.ids.some(i=>!OK.has(i)));const B=anyClosed?joint(allIds.filter(i=>OK.has(i))):A;
+  if(job.scope==='ug'){
+    const bs=Cc.ugBiomes(),ub={},all=J.theoMons(allIds);
+    // ugPool synthesizes missing grids for 0.6.35. Score once across all
+    // themes before choosing a single form per legendary in each scope.
+    for(const b of bs)Cc.ugPool(b,all,SHT,3,ub);
+    const eligible=all.filter(m=>Number.isFinite(ub[m.u]));
+    const joint=mons=>{
+      const tm=legendOnce(mons,m=>-ub[m.u]),zone={};
+      const snapT={mons:tm,dexShiny:allIds,under:{},dexCaught:[]};
+      budget(9000);
+      const roster=theoryRoster(tm,bs.length);
+      const {plan}=ugJointPlan(snapT,SHT,bs,bs.length,[],roster);
+      for(const b of bs){
+        const z=ugZoneExcl(roster,SHT,plan,b);
+        if(!z)continue;
+        if(!z.inPlan)plan.push({b,team:z.team,floor:z.floor});
+        zone[b]={ids:z.team.map(u=>+String(u).slice(1)),floor:z.floor};
+      }
+      return {zone,tm};
+    };
+    const A=joint(eligible);const anyClosed=Object.values(A.zone).some(z=>z.ids.some(i=>!OK.has(i)));const B=anyClosed?joint(eligible.filter(m=>OK.has(m.i))):A;
     // 每区前 10 套：别的区（按各区一起排的结果）已经派出去的不能再用；同一只传说的不同形态算一只
     const alts={};const mons=A.tm;
     for(const b of bs){const z=A.zone[b];if(!z)continue;const zo=B.zone[b];const other=new Set();for(const [b2,z2] of Object.entries(A.zone))if(b2!==b)z2.ids.forEach(i=>other.add(famOf(i)));
