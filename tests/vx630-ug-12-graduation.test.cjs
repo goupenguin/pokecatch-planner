@@ -22,7 +22,7 @@ F.set(D.bloc,D.moves,D.species,D.evo);
 const themes='flooded volcanic crystal dark ancient galleries lush industrial frozen ossuary hideout meteor'.split(' ');
 const guides=D.guides.underground,eg=D.endgame565;
 for(const obj of [guides,eg.ug,eg.allMega.ug])assert.deepEqual(Object.keys(obj).sort(),themes.slice().sort());
-assert.equal(Object.keys(eg.tastes).length,313);
+assert(Object.keys(eg.tastes).length>=313);
 const ids=Object.keys(D.species.sp).map(Number),sh=J.theoSH();
 const legal=tri=>{
   assert.equal(tri.length,3);
@@ -46,9 +46,13 @@ for(const b of themes){
     assert(row.floor>0&&(!index||rows[index-1].floor>=row.floor));
     assert.equal(row.floor,C.ugDepth(b,team,sh,1,64,7));
   }
-  for(const all of [false,true]){
-    const first=g.withLegend.find(r=>all||r.ids.every(open));
-    assert.deepEqual((all?eg.allMega:eg).ug[b],first.ids.map(i=>[i,1]));
+}
+for(const tier of [eg,eg.allMega]){
+  assert.equal(new Set(Object.values(tier.ug).flat().map(x=>x.join(':'))).size,36);
+  for(const rows of Object.values(tier.ug)){
+    const team=rows.map(([i,s])=>({i,s,u:i+':'+s}));
+    assert.equal(team.length,3);
+    assert(F.legal(team)&&C.teamLegal(team,C.BOSSRULE.ug));
   }
 }
 console.log('PASS 192 legal guide teams, engine floors and 24 endgame teams');

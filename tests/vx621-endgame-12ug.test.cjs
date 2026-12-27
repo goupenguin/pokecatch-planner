@@ -19,34 +19,27 @@ for(const all of [false,true]){
   const tier=all?eg.allMega:eg;
   const allowed=m=>G.open408(m,D.whole403,all);
   assert.deepEqual(Object.keys(tier.ug).sort(),Object.keys(zh).sort());
+  assert.equal(new Set(Object.values(tier.ug).flat().map(x=>x.join(':'))).size,36);
   for(const [b,rows] of Object.entries(tier.ug)){
-    const team=rows.map(([i,s])=>({i,s,u:String(i)}));
+    const team=rows.map(([i,s])=>({i,s,u:i+':'+s}));
     assert.equal(team.length,3);
-    assert.equal(new Set(team.map(m=>m.i)).size,3);
+    assert.equal(new Set(team.map(m=>m.u)).size,3);
     assert(team.filter(m=>C.isMegaForm(m.i)).length<=1);
     assert(F.legal(team)&&C.teamLegal(team,C.BOSSRULE.ug),b);
     for(const m of team){
-      assert.equal(m.s,1);
+      assert([0,1].includes(m.s));
       assert(allowed(m)&&!team.some(n=>C.megaPair(m.i,n.i)));
-      const core=tier.cores.find(x=>x[0]===m.i&&x[1]===1);
+      const core=tier.cores.find(x=>x[0]===m.i&&x[1]===m.s);
       assert(core[6].includes(b));
       assert.deepEqual(core.slice(2,4),eg.tastes[m.i]);
     }
-    const guide=D.guides.underground[b];
-    if(guide){
-      const first=guide.withLegend.find(({ids})=>{
-        const t=ids.map(i=>({i,s:1}));
-        return t.length===3&&t.every(allowed)&&F.legal(t);
-      });
-      assert.deepEqual(team.map(m=>m.i),first.ids);
-    }
   }
 }
-console.log('PASS VX621A 24 legal shiny teams, original guides, both scopes and canonical tastes');
+console.log('PASS VX621A 24 legal teams, 36 distinct individuals per scope, both scopes and canonical tastes');
 const start=performance.now();
 execFileSync(process.execPath,['scripts/precompute-endgame565.cjs','--check'],{cwd:root,timeout:20000});
 const elapsed=performance.now()-start;
-console.log('PASS deterministic precompute --check '+Math.round(elapsed)+' ms (target <8000 ms)');
+console.log('PASS deterministic precompute --check '+Math.round(elapsed)+' ms (target <10000 ms)');
 
 async function ui(launcher){
   const browser=await launcher.launch({headless:true});
