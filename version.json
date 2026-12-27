@@ -1,11 +1,10 @@
 {
-  "version": "6.2.1",
-  "summary": "6.2.1：终极培养补齐 0.6.35 全部 12 个地下主题（双档 92 支合法毕业队）、登记官网最新 0.6.35 构建 443c0fff1a/4683d5b759 并对齐 0.6.35 对战塔异色蛋异形态家族判定。",
-  "sha256": "685b373117beb16ec881173c6294c84a35b1a9fe5bbdaa5143d9aae1915feff3",
-  "firefoxSha256": "7427f21244de4f659fe51a97c95a2ebfd46a748e30ae48b1aa1403f5dd46610d",
-  "userscriptSha256": "b6f707b77139ab62ae0ee3a1d30ef4315ebc259fa851b2af629a895b5adfdd59",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/e8fc10ba239fe05d47b29d2ba4415c2036e15413/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/e8fc10ba239fe05d47b29d2ba4415c2036e15413/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/e8fc10ba239fe05d47b29d2ba4415c2036e15413/pcplanner.user.js",
-  "revision": "e8fc10ba239fe05d47b29d2ba4415c2036e15413"
+  "version": "6.3.0",
+  "summary": "6.3.0：换队模块从头重写（活动单点上下场+加固防误删拖动+0.6.35离队占位兼容）、地下12主题全部补齐新毕业队、新增8只传说超级团战最后一档闪光省钱冲关攻略，并把全插件界面文案改成大白话。",
+  "sha256": "61795e17747c790e5fa312ba3263ddbfd63d99345837e64df9f21e76396e816c",
+  "firefoxSha256": "07ab6e07b2959694941b197491b0571d33877693196a9c09d6df62041eb63528",
+  "userscriptSha256": "2591e682ec728673cdcb447704e420b9986845e3dcb06d2650c7df14ba2e3620",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }

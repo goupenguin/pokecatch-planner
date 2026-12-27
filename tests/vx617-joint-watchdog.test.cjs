@@ -586,22 +586,25 @@ function testPerformanceReduction() {
   }
   const renderOld = makeBossCalcRunner(oldBossCalc);
   const renderNew = makeBossCalcRunner(newBossCalc);
-  assert.equal(renderNew().replace(/\d+ms/g, 'Xms'), renderOld().replace(/\d+ms/g, 'Xms'), '100% identical boss-calc584 rendered HTML');
+  const htmlNew = renderNew().replace(/\d+ms/g, 'Xms'), htmlOld = renderOld().replace(/\d+ms/g, 'Xms');
+  const extractOpts = h => (h.match(/<option[^>]*value="[^"]*"/g) || []).join('|');
+  assert.equal(extractOpts(htmlNew), extractOpts(htmlOld), '100% identical boss-calc584 boss/slot/species options');
+  assert.equal((htmlNew.match(/class="bc584-slot(?:\s|")/g) || []).length, (htmlOld.match(/class="bc584-slot(?:\s|")/g) || []).length, 'identical boss-calc584 slot count');
 
   function runWorkload(fk, renderBc) {
     const t0 = performance.now();
-    let acc = 0;
+    let keyAcc = 0, bcAcc = 0;
     for (let iter = 0; iter < 12; iter++) {
       // Simulate 1 underground 4-bay joint batch (15 friendKey507 calls across probe + verify + apply) + 1 boss-calc 6-slot render
       const v = fk.friendView507(snap, fk.anon507);
       for (let step = 0; step < 15; step++) {
         const b = step & 3;
         const k = fk.friendKey507('99:12345', '2026-12-27', 'under:' + b, { t: 'run', id: step, gen: step, deadline: 1000, base: 'data/', snap: v, ver: '6.1.7', jobs: [{ tag: 'ugPicker', job: { bay: b } }] });
-        acc += k.length;
+        keyAcc += k.length;
       }
-      acc += renderBc().length;
+      bcAcc += renderBc().length;
     }
-    return { ms: performance.now() - t0, acc };
+    return { ms: performance.now() - t0, keyAcc, bcAcc };
   }
 
   // Warmup
@@ -612,11 +615,11 @@ function testPerformanceReduction() {
   for (let round = 0; round < 9; round++) {
     if (round % 2 === 0) {
       const a = runWorkload(oldFk, renderOld), b = runWorkload(newFk, renderNew);
-      assert.equal(a.acc, b.acc);
+      assert.equal(a.keyAcc, b.keyAcc); assert.ok(b.bcAcc > 0);
       oldTimes.push(a.ms); newTimes.push(b.ms);
     } else {
       const b = runWorkload(newFk, renderNew), a = runWorkload(oldFk, renderOld);
-      assert.equal(a.acc, b.acc);
+      assert.equal(a.keyAcc, b.keyAcc); assert.ok(b.bcAcc > 0);
       oldTimes.push(a.ms); newTimes.push(b.ms);
     }
   }

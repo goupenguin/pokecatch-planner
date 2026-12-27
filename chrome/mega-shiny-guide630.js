@@ -307,11 +307,12 @@ function render(container,s,D,C,api={}){
       (p.farm.length?'<details '+(p.reached?'open':'')+'><summary>缺的资源去哪刷</summary><ul>'+farmHtml(p.farm)+'</ul></details>':'')+
       (more.length?'<details><summary>想更稳再看 · '+pct(p.finalWin)+'</summary><ol>'+more.join('')+'</ol><h4>算上前面的步骤，总共还缺</h4><ul>'+farmHtml(p.fullFarm)+'</ul></details>':'')+
       '</article></section>';
-    for(const b of container.querySelectorAll('[data-msg630]'))b.onclick=()=>show(+b.dataset.msg630);
+    for(const b of container.querySelectorAll('[data-msg630]'))b.onclick=()=>{const next=+b.dataset.msg630;api.onSelect?.(next);show(next)};
     container.querySelector('.msg630-calc').onclick=()=>api.onOpenCalc?.(bid,p.budgetTeam);
     return p;
   }
-  return show(IDS.includes(+api.bid)?+api.bid:IDS[0]);
+  const initBid=Number(api.selectedBid??api.bid);
+  return show(IDS.includes(initBid)?initBid:IDS[0]);
 }
 G.PCMegaShinyGuide630={IDS,analyze,render,farming,firstClears,tastes};
 })(globalThis);
