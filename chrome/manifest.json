@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "6.1.3",
-  "description": "6.1.3：对战塔默认全程自动换人，重打预测逐趟从第 1 层独立模拟，保留实战续算。",
+  "version": "6.1.4",
+  "description": "6.1.4：对战塔同一时段复用结果，首领和每日团战复核接近的候选，能量方块减少重复计算。",
   "permissions": [
     "alarms",
     "storage",

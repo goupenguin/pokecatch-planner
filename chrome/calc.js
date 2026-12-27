@@ -2942,7 +2942,7 @@ const ENG_MAX_N=2000;
 // Each screening summary includes all pruning checkpoints. Reuse only
 // completed simulations with the same ordered squad and battle context.
 const screening=new WeakMap();
-const screenSizes212=[800,320,192,160,128,96,64,32,24];
+const screenSizes212=[800,320,256,192,160,128,96,64,32,24];
 const burstSpecs212=new WeakMap();
 function burstRow212(ally,cfg,mv,weight,phys){
   let cache=burstSpecs212.get(ally);
@@ -3072,7 +3072,7 @@ C.roster91=snap=>{
     (snap.mons||[]).map(m=>[m.u,m.i,m.l,m.r,!!m.s,G.PCP.battleTaste403(m.taste),m.b||null,m.c,m.o]) ])));
   return keys91.get(snap);
 };
-C.BOSS_MODEL=9;
+C.BOSS_MODEL=10;
 C.bossUsesClockNight559=(bid,elite)=>!!(LZT[+bid]?.rm&&!elite);
 C.bossMatches=(tag,snap,result)=>{
   const stage=C.bossStage(tag,snap);
@@ -4779,14 +4779,20 @@ C.bossPlan=(bid,mons,sh,size=6,rule={},g0=null,quickProbe583=false)=>{const id=+
   if(useEng&&FIN_N<ENG_MAX_N&&fin.win>=0.02)fin=C.bossWin(id,team,sh,SIMN,null,null,null,true);
   // 爬山用的模拟次数少，最后用满次数复核起点队伍与最接近的亚军，不让它越爬越差
   const finKey=team.map(m=>String(m.u)).sort().join('|');
-  const checkList=[...topList.slice(0,2).filter(alt=>alt.win>=best.win-0.015),{team:team0,win:best.win}];
+  // Include a one-win gap at 64 trials (1/64 > 0.015). Exclude the
+  // incumbent before taking two challengers. Keep the original baseline.
+  const checkList=topList.filter(alt=>alt.win>=best.win-Math.max(0.015,1/HILL_N)&&
+    alt.team.map(m=>String(m.u)).sort().join('|')!==finKey).slice(0,2);
+  checkList.push({team:team0,win:best.win});
   const checkedKeys=new Set([finKey]);
   for(const alt of checkList){
     if(C.late()){timedOut=true;break}
     if(useEng&&fin.win<0.01&&alt.dealt!=null&&alt.dealt<=fin.dealt+0.01)continue;
     const ak=alt.team.map(m=>String(m.u)).sort().join('|');
     if(checkedKeys.has(ak))continue;checkedKeys.add(ak);
-    const f0=C.bossWin(id,alt.team,sh,fin.trial?.n||SIMN,null,fin.win,useEng?2.0:null);
+    // The short screen already pruned the field. Don't statistically cut
+    // the surviving finalists on a second, unlucky prefix.
+    const f0=C.bossWin(id,alt.team,sh,fin.trial?.n||SIMN,null,null,null,true);
     if(!f0.cut&&(f0.win>fin.win+1e-9||(f0.win===fin.win&&(fin.win===1?C.bossFaster514(f0,fin):f0.dealt>fin.dealt)))){team=alt.team;fin=f0}
   }
   if(fin.win===1&&useEng&&!LZT[id]?.mg){

@@ -328,10 +328,13 @@ B.best=(boss,taste,mons,shb,o={})=>{if(!X||!X.bosses[boss])return null;const siz
   const cand=sc.slice(0,o.cand||20).map(x=>x.m);if(!cand.length)return null;let team=[];for(const x of sc){const c=x.m;if(team.length>=size)break;if(evLegal([...team,c]))team.push(c)}if(!team.length)team=cand.slice(0,1);const N=o.days||8;
   const scores=new Map(),ids=new Map(pool.map((x,i)=>[x,i]));
   const score=t=>{if(o.deadline&&Date.now()>o.deadline-350)throw Error('timeout');const key=t.map(m=>ids.get(m)).join(',');
-    if(scores.has(key))return scores.get(key);
+    if(scores.has(key)){
+      const cached=scores.get(key);
+      return o.today?cached?.med??-1:cached;
+    }
     const s=o.today?B.todayResult(t,boss,taste,shb,o.today,o.attempt,prepared):B.spread(t,boss,taste,shb,N);
     const v=!s?-1:o.today?s.med:s.med+s.lo*0.25+s.dmg*1e-9;
-    scores.set(key,v);return v};let best=score(team);
+    scores.set(key,o.today?s:v);return v};let best=score(team);
   const initial=team;
   function improve(cand){
   for(let round=0;round<3;round++){let imp=false;for(let i=0;i<team.length;i++)for(const c of cand){if(team.includes(c))continue;const t=team.slice();t[i]=c;if(!evLegal(t))continue;const s=score(t);if(s>best+1e-9){best=s;team=t;imp=true}}if(!imp)break}
@@ -367,7 +370,8 @@ B.best=(boss,taste,mons,shb,o={})=>{if(!X||!X.bosses[boss])return null;const siz
       team=fallback;best=baseline;
     }
   }
-  return {team,res:o.today?B.todayResult(team,boss,taste,shb,o.today,o.attempt,prepared):B.spread(team,boss,taste,shb,o.final||24)}};
+  // The winning ordered team was already played with this day and attempt.
+  return {team,res:o.today?scores.get(team.map(m=>ids.get(m)).join(',')):B.spread(team,boss,taste,shb,o.final||24)}};
 // 0.2.9.5：技能禁用最优解（只对宝可方块有用）。
 // 源码：普通战斗、首领、团体战、地下每次出招都用 jn() 按真实能力和对手的防御/特防挑伤害最高的技能，禁用只会少一个选择；
 // 宝可方块用 bestMoveAgainst()：按种族值（不看口味）× 命中 × 属性挑，不看首领的防御/特防，命中也不影响方块伤害，所以可能挑到不是最痛的那招。

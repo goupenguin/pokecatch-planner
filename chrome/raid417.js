@@ -123,7 +123,17 @@ function friends472(snap,bid,own,offers,options={}){
       }
     }
   }
-  const best=finalists.map(r=>simulate(r,256)).filter(Boolean).sort(cmp)[0];
+  // Missing slots are the primary sort key. Refine complete teams only
+  // and compare close teams on equal streams.
+  const ranked=finalists.map(r=>simulate(r,256)).filter(Boolean).sort(cmp);
+  let best=ranked[0];
+  if(best&&!best.missing&&best.q.win<1){
+    const close=ranked.slice(0,3).filter(r=>!r.missing&&best.q.win-r.q.win<=.04);
+    if(close.length>1){
+      const checked=close.map(r=>simulate(r,1024));
+      if(checked.every(Boolean))best=checked.sort(cmp)[0];
+    }
+  }
   if(!best)return null;
   return {team:best.pick.map(m=>m.u),own:best.pair.map(m=>m.u),eligible,checked:screened.size,
     npcCount:4-best.pick.length-best.missing,unknown:best.missing,limited,approximate:true,

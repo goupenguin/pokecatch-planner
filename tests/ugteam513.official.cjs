@@ -1,4 +1,5 @@
 'use strict';
+const NOW = Date.parse('2026-12-25T12:00:00Z');
 // Offline synthetic parity with the public 0.6.32 underground roster and day rollover.
 const assert = require('node:assert/strict');
 const { execFileSync } = require('node:child_process');
@@ -25,7 +26,12 @@ function loadOfficialPublic509() {
   const cut = appSrc.indexOf(',a.Sfx=new Proxy');
   assert.ok(cut > 0, 'public509 headless cut marker');
   const noop = () => {};
+  // The fixture expedition ends an hour after NOW, regardless of test date.
   const win = {
+    Date: class extends Date {
+      static now(){return NOW}
+      constructor(...args){super(...(args.length?args:[NOW]))}
+    },
     document: { documentElement: {}, addEventListener: noop, querySelector: () => null, querySelectorAll: () => [] },
     location: { hostname: 'localhost', search: '' },
     navigator: { language: 'fr' },
@@ -63,7 +69,7 @@ const FIXED = loadCore(patchedSrc);
 const { api: OFF, officialBaySlot } = loadOfficialPublic509();
 const { Game: G, Underground: UG, STORY } = OFF;
 
-const NOW = Date.parse('2026-12-25T12:00:00Z');
+
 const DAY = FIXED.ugDate(NOW);
 assert.equal(DAY, '2026-12-25');
 

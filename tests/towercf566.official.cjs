@@ -12,7 +12,9 @@ for (const f of ['core', 'tower-engine', 'cf', 'outcomes']) {
 }
 const towerMod = require(path.join(repo, 'chrome', 'tower.js'));
 
-const bundlePath = path.join(repo, 'dist', 'public-0633-app.js');
+const current614 = path.join(repo,'dist','public-06342-app.js');
+const bundlePath = fs.existsSync(current614)?current614:path.join(repo,'dist','public-0633-app.js');
+const build614 = bundlePath===current614?'0.6.342':'0.6.332';
 const candyEnginePath = path.join(repo, 'chrome', 'candy-engine.js');
 const hasOfficial = fs.existsSync(bundlePath);
 const FIXED_NOW = Date.parse('2026-12-26T12:00:00Z');
@@ -132,19 +134,20 @@ if (hasOfficial) {
       towerMatched++;
     }
   }
-  console.log('PASS 1/3 towercf566 Battle Tower 0.6.332 exact-seed parity:', towerMatched + '/10 matched');
+  console.log('PASS 1/3 towercf566 Battle Tower '+build614+' exact-seed parity:', towerMatched + '/10 matched');
 
   // 1b. Candy Factory (#09): 8 seeds comparing OFF vs candy-engine (both slow and pcpFast415)
   const cfIds = [717, 48701, 483, 64602, 250, 383];
   let cfMatched = 0;
-  for (let seed = 1; seed <= 8; seed++) {
+  const types614='normal fire water electric grass ice fighting poison ground flying psychic bug rock ghost dragon dark steel fairy'.split(' ');
+  for (let seed = 1; seed <= 36; seed++) {
     const runCF = (kind) => {
       let curMath = makeRng(seed * 104729 + 33);
       const rDice = makeRng(seed * 50021 + 11);
       const E = kind === 'off' ? loadOfficial(() => curMath()) : loadCandyEngine(() => curMath());
       const state = E.Game.freshState();
       state.trainer = { id: 424242, since: 1700000000000 };
-      state.autoSwitch = true;
+      state.autoSwitch = seed<=18;
       state.mons = cfIds.map((id, i) => ({ uid: 'c' + i, id, level: 100, rank: 5, shiny: true }));
       state.team = state.mons.map(m => m.uid);
       state.road = state.team.slice();
@@ -168,7 +171,7 @@ if (hasOfficial) {
         curMath = makeRng(seed * 104729 + 99);
         E.Game.setDice(rDice);
         const run = {
-          day: DAY_KEY, type: 'ghost', from: 1, floor: 1, ms: 0, at: FIXED_NOW,
+          day: DAY_KEY, type: types614[(seed-1)%18], from: 1, floor: 1, ms: 0, at: FIXED_NOW,
           mons: state.mons.map(m => ({ ...m, uid: 'c:' + m.uid, src: m.uid })), got: {}, skipPaid: true
         };
         state.candy = { total: {}, day: DAY_KEY, run };
@@ -177,7 +180,7 @@ if (hasOfficial) {
         if (kind === 'fast') {
           state.pcpReady403 = state.adv;
           state.pcpStats405 = new WeakMap();
-          state.pcpFast415 = { lineup434: [], hp: new WeakMap(), party: new Map(run.mons.map(m => [m.uid, m])) };
+          state.pcpFast415 = { lineup434: state.autoSwitch?[]:null, hp: new WeakMap(), party: new Map(run.mons.map(m => [m.uid, m])) };
           for (const m of run.mons) { m.limit439 = E.Game.maxHp(m); m.shape439 = m.id; m.spe439 = E.Game.statsOf(m).spe; }
         }
         for (let step = 0; step < 25000; step++) {
@@ -196,7 +199,7 @@ if (hasOfficial) {
     assert.equal(fFast, fOff, `Candy fast mismatch seed=${seed}: fast=${fFast} off=${fOff}`);
     cfMatched++;
   }
-  console.log('PASS 2/3 towercf566 Candy Factory 0.6.332 exact-seed parity (slow & fast):', cfMatched + '/8 matched');
+  console.log('PASS 2/3 towercf566 Candy Factory '+build614+' exact-seed parity (slow & fast):', cfMatched + '/36 matched');
 } else {
   console.log('PASS 1/3 towercf566 Battle Tower offline unit fallback (no dist/public-0633-app.js)');
   console.log('PASS 2/3 towercf566 Candy Factory offline unit fallback (no dist/public-0633-app.js)');

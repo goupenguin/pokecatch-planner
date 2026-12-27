@@ -1,6 +1,12 @@
 (function (root) {
   'use strict';
-  const build = 'c06-tower613';
+  const build = 'c06-tower614';
+  // A saved battle tick changes every few seconds. Tower weather and roster
+  // selection only need the calendar day and DAYTIME phase, not milliseconds.
+  function clockKey614(time){
+    const d=new Date(time||Date.now()),hour=d.getHours();
+    return [Math.floor(+d/86400000),d.getTimezoneOffset(),d.getDate(),hour<8||hour>=20?2:hour<10?0:1].join('/');
+  }
   if (!root.createTowerEngine && typeof module !== 'undefined' && module.exports) require('./tower-engine.js');
 
   // Version 0.6.252: inherited moves for alternate forms and fairy Arceus.
@@ -67,7 +73,7 @@
   const switchAt=snap=>Number.isSafeInteger(snap.towerSwitchAt)&&snap.towerSwitchAt>=1?snap.towerSwitchAt:null;
   const switching = snap => (snap.autoSwitch ?? snap.training?.autoSwitch) !== false;
   const shinyIds600=snap=>snap.mons.filter(m=>m.s).map(m=>m.i);
-  const inputs = (snap,available=pool(snap),shiny=shinyIds600(snap)) => JSON.stringify([build, snap.seed?.id, snap.seed?.since, switching(snap), switchAt(snap), snap.tower?.bestWeek,Math.floor((snap.tower?.bestFloor||0)/10),
+  const inputs = (snap,available=pool(snap),shiny=shinyIds600(snap)) => JSON.stringify([build, clockKey614(snap.lastTick), snap.seed?.id, snap.seed?.since, switching(snap), switchAt(snap), snap.tower?.bestWeek,Math.floor((snap.tower?.bestFloor||0)/10),
       snap.towerInput?.chapter,snap.towerInput?.unlocked,snap.towerInput?.to,snap.dexShiny,shiny,
       available.map(mon => {
         const up=mon.taste?.up;
@@ -319,13 +325,13 @@
     if(observe||!snap.lastTick||!Number.isSafeInteger(seed)||typeof structuredClone!=='function')
       return trial176(snap,week,seed,observe,until,null,null,session,prep583);
     if(Date.now()>=until)throw Error('timeout');
-    const key=preKey583?(preKey583+'|'+seed):JSON.stringify([snap.seed,week,seed,snap.lastTick,prep583?.input??inputs(snap),prep583?.shiny??shinyIds600(snap)]);
+    const key=preKey583?(preKey583+'|'+seed):JSON.stringify([snap.seed,week,seed,clockKey614(snap.lastTick),prep583?.input??inputs(snap),prep583?.shiny??shinyIds600(snap)]);
     if(trials176.has(key))return structuredClone(trials176.get(key));
     // Re-run official selection after an upgrade. An unchanged starting
     // roster, dex, chapter, phase and seed gives the very same trial.
     let opening;
     const result=trial176(snap,week,seed,observe,until,preKey583?null:(run,clock,state)=>{
-      opening=JSON.stringify([snap.seed,week,seed,clock,switching(snap),switchAt(snap),snap.towerInput,state.dex,run.mons]);
+      opening=JSON.stringify([snap.seed,week,seed,clockKey614(clock),switching(snap),switchAt(snap),snap.towerInput,state.dex,run.mons]);
       const hit=openings176.get(opening);
       return hit&&structuredClone(hit);
     },null,session,prep583);
@@ -473,7 +479,7 @@
     const start = Date.now();
     if (!Number.isSafeInteger(samples) || samples < 1) throw new Error('invalid samples');
     const {input:inp583,shiny,available}=frame;
-    const key=week+'|'+(snap.lastTick||Date.now())+'|'+inp583;
+    const key=week+'|'+inp583;
     if(key!==recentKey){recentKey=key;recent=[]}
     let session, prep583;
     const runs = [], clock=()=>root.performance?.now?.()??Date.now(), t0=clock();
