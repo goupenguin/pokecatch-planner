@@ -86,9 +86,11 @@ function fixture(){
   const bundle=origin+'/bundle/app.'+hash+'.js';
   const current=hash==='c66a5bfb29';
   if(current)must(require('node:crypto').createHash('sha256').update(game).digest('hex')==='c66a5bfb2905558a9461b7262ca97c0689b6693031aa5c8d346c11de140b5734','0.6.332 SHA');
-  const entry={c66a5bfb29:',Ea().catch(Lt)}()})();','84d26a2ecc':',qt()}()})();',ed54d3cde5:',Gt()}()})();',d2ae51c7ab:',Nt()}()})();'}[hash];
+  const latest=hash==='cd5ebdd3b7';
+  if(latest)must(require('node:crypto').createHash('sha256').update(game).digest('hex')==='cd5ebdd3b78b6384e06f3e8f38a896509d54ea5cdfa9539d42524a17f7c6ebba','0.6.35 SHA');
+  const entry={cd5ebdd3b7:',Ua().catch(Aa)}()})();',c66a5bfb29:',Ea().catch(Lt)}()})();','84d26a2ecc':',qt()}()})();',ed54d3cde5:',Gt()}()})();',d2ae51c7ab:',Nt()}()})();'}[hash];
   must(entry&&boot.includes(bundle)&&game.trimEnd().endsWith(entry),'native bootstrap signature');
-  return {daily,day,source,body,bundle,game:game.replace(entry,current?',window.native441=t}()})();':',window.native441=a}()})();')};
+  return {daily,day,source,body,bundle,game:game.replace(entry,latest?',window.native441=Rs}()})();':current?',window.native441=t}()})();':',window.native441=a}()})();')};
 }
 const blank=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=','base64');
 async function mount(context,page,fixture,script){
