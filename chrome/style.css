@@ -2200,3 +2200,30 @@ body :is(button,summary,select,input):focus-visible{
   html[data-skin=neon] body{background:#101633!important}
   html:not([data-skin=eco]) body :is(.mon.shiny,.stc.full.sh2){box-shadow:none!important}
 }
+
+/* VX630C · legendary raid strategy */
+.msg630-guide{font:14px/1.55 system-ui,sans-serif;color:#e8ebff;overflow-wrap:anywhere;min-width:0;text-align:left;color-scheme:dark}
+.msg630-guide *{box-sizing:border-box;min-width:0;max-width:100%}
+.msg630-guide nav,.msg630-team{display:grid;gap:6px;grid-template-columns:repeat(auto-fit,minmax(min(100%,128px),1fr))}
+.msg630-guide button,.msg630-guide summary{font:inherit;cursor:pointer;min-height:44px;white-space:normal;padding:9px 6px;color:inherit;height:auto}
+.msg630-guide button,.msg630-team>div,.msg630-guide li{background:#232948;border:1px solid #3c456e;border-radius:12px}
+.msg630-guide nav button{display:flex;align-items:center;justify-content:center;gap:2px;font-size:12px}
+.msg630-guide button[aria-pressed=true],.msg630-guide .msg630-calc{background:#41408b;border-color:#aaaaff}
+.msg630-guide article{margin-top:10px;background:#151935;border-radius:15px;padding:12px}
+.msg630-guide h3,.msg630-guide h4{color:#fff;margin:10px 0;font-size:16px}
+.msg630-guide small,.msg630-guide li div{display:block;font-size:13px;color:#c6cce8}
+.msg630-guide img{object-fit:contain;image-rendering:pixelated;flex-shrink:0}
+.msg630-team{grid-template-columns:repeat(3,minmax(0,1fr))}
+.msg630-team>div{text-align:center;padding:6px 2px;font-size:12px}
+.msg630-team b,.msg630-guide li strong{display:block}
+.msg630-guide .msg630-calc{width:100%;margin:10px 0}
+.msg630-guide details{border-top:1px solid #42486a}
+.msg630-guide summary{font-weight:650}
+.msg630-guide ol,.msg630-guide ul{padding:0;margin:0;list-style:none}
+.msg630-guide li{margin:6px 0;padding:10px}
+.msg630-guide .msg630-cross{border-color:#68dfbc;background:#143c40}
+.msg630-guide li strong,.msg630-rate{color:#81f3d5}
+.msg630-rate{font-size:19px;font-weight:700;margin-top:8px}
+.msg630-track{margin:6px 0;height:8px;border-radius:6px;background:#394266}
+.msg630-track>div{height:100%;border-radius:inherit;background:linear-gradient(90deg,#9897ff,#60ecc0)}
+@media(min-width:760px){.msg630-guide nav{grid-template-columns:repeat(4,minmax(0,1fr))}.msg630-team{grid-template-columns:repeat(6,minmax(0,1fr))}}
