@@ -1,11 +1,10 @@
 {
-  "version": "6.3.1",
-  "summary": "6.3.1：地下通道 12 主题毕业阵容升级为 36 只互不重复的专属首发（全面覆盖每天 10 趟不抢人），每区另配第 2、3 替补队与前 15 名强力替补池并在终极培养与地下页直观展示。",
-  "sha256": "bdaca0a92a49afe5519e15dc3b1621dac61d5e5338de63e659781c2161bd0b74",
-  "firefoxSha256": "c7323bed20d68af21c02371e740b6772bd78c722154bf52ea7fc2e0e08d7ca31",
-  "userscriptSha256": "0beac45c5704e7c63fece9ba0a785a006ec613ea45962c00972d94118bcbb08f",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/f627db11bb8555f1f44e7eb9e2cc86995cc6b6e6/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/f627db11bb8555f1f44e7eb9e2cc86995cc6b6e6/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/f627db11bb8555f1f44e7eb9e2cc86995cc6b6e6/pcplanner.user.js",
-  "revision": "f627db11bb8555f1f44e7eb9e2cc86995cc6b6e6"
+  "version": "6.3.2",
+  "summary": "6.3.2：彻底修好手机端与电脑端活动换队卡在「借用标签已变化」的真 Bug（隐藏好友标签栏残留旧选中项导致打精英首领/糖厂/方块必卡死），同步补齐地下记录页签切换、手机弹窗滚动找怪、收藏筛选自动清除、借宠顺序保护与继续换队响应加固。",
+  "sha256": "bd35950e5bb7e8b9adef1a290791bbd0374891336af72a4edc9c82129ee5349f",
+  "firefoxSha256": "13bbb5b170ec9c434ef64978f482652f29df0ef8cc9d4d4b29b865a2358776aa",
+  "userscriptSha256": "8685bc44059493f96c39c1edf9f16129a41fa2bf7a45aa699dab4a8c38db0400",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }

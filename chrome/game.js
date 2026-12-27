@@ -10660,7 +10660,7 @@ function friendTab472(pk,tab){
   if(!btn||btn.disabled)return false;
   if(!btn.classList.contains('on'))btn.click();
   return !!pk.querySelector('#evt-seg:not([hidden]) [data-tab="'+tab+'"].on')&&
-    !pk.querySelector(tab==='lend'?'#evt-lend':'#evt-pc')?.hidden;
+    !pk.querySelector(tab==='lend'?'#evt-lend':tab==='log'?'#evt-log':'#evt-pc')?.hidden;
 }
 function clearPickerFilters560(pk){
   if(!pk?.isConnected)return false;
@@ -11940,7 +11940,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
   }
   function solveDailyLend555(pk){
     const f=cur?.f;
-    const list=pk.querySelector('#evt-seg [data-tab="lend"].on')&&pk.querySelector('#evt-lend:not([hidden])');
+    const list=pk.querySelector('#evt-seg:not([hidden]) [data-tab="lend"].on')&&pk.querySelector('#evt-lend:not([hidden])');
     if(!list||f?.k!=='pair'||!f.split||!/^raid:[a-z]+$/.test(f.target||'')||!SNAP||saveApplied!==saveSequence||
        !SP||opening?.running||opening?.friend472){stopDailyLend555();return}
     const day=PCP.ugDate(),owner=PCP.ugOwner(SNAP),slots=friendSlots472(pk);
@@ -12014,7 +12014,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
   }
   function solveLend440(pk){
     const f=cur?.f,r=f?.roster,bay=f?.bay??r?.bayOf(f.b);
-    const list=pk.querySelector('#evt-seg [data-tab="lend"].on')&&pk.querySelector('#evt-lend:not([hidden])');
+    const list=pk.querySelector('#evt-seg:not([hidden]) [data-tab="lend"].on')&&pk.querySelector('#evt-lend:not([hidden])');
     const slots=[...pk.querySelectorAll('#evt-team > .slot[data-uid]')],ids=slots.map(el=>el.dataset.uid);
     const selected=ids.findIndex(u=>u.startsWith('f:'));
     if(!list&&selected<0||!Number.isInteger(bay)||!SNAP||saveApplied!==saveSequence||
@@ -12260,18 +12260,21 @@ function ugGain514(cmp,goal,planned=false,detail=false){
         sig='';DIRTY=true;kick();return;
       }
       if(e.isTrusted&&!s?.running&&visible(PKEL)&&!paused&&!pureAFK&&fightOf(PKEL)?.key===cur.f.key){
+        clearPress416();
         const f560=cur.f,bay560=f560.bay??f560.roster?.bayOf(f560.b);
+        const megaCh632=f560.k==='boss'&&f560.mega&&!legend91.has(f560.bid);
+        const zone632=megaCh632?9000000+f560.bid:(f560.bid||0);
         const tgt560=s?.target||(f560.k==='ug'&&Number.isInteger(bay560)?'under:'+bay560:f560.k==='pair'?f560.target:
           f560.k==='league'?'league:'+f560.region:f560.k==='world'?(f560.capture?'zone:493':'wb'):
-          f560.k==='boss'?'zone:'+PCC.bossZone(f560.bid):null);
+          f560.k==='boss'?'zone:'+(megaCh632?9000000+f560.bid:PCC.bossZone(f560.bid)):null);
         const sz560=PKEL.querySelectorAll('#evt-team > .slot').length;
         if(!tgt560||!sz560)return;
         if(!s||s.picker!==PKEL){
-          opening={target:tgt560,zone:f560.bid||0,size:sz560,picker:PKEL,manual20:true,manual91:true,
+          opening={target:tgt560,zone:zone632,size:sz560,picker:PKEL,manual20:true,manual91:true,
             day:PCP.ugDate(),owner:PCP.ugOwner(SNAP||saveSnapshot),done:false,cancelled:false};
         }else{
           stopFriend472();
-          s.target=tgt560;s.size=sz560;s.viewOnly440=false;s.manual20=true;
+          s.target=tgt560;s.zone=zone632;s.size=sz560;s.viewOnly440=false;s.manual20=true;
           s.friend472=null;s.noBorrow472=false;s.loanSince530=null;s.tries472=0;
           s.done=false;s.cancelled=false;s.painted20=false;s.message='';s.manual91=true;
         }
@@ -12635,7 +12638,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
         const needWitness=phase==='verify'||phase==='probe'&&Object.values(job.original535).some(a=>a.some(u=>String(u).startsWith('f:')));
         if(needWitness)witness=PCP.heldCards535(pk);
         let list560=friendRows472(pk);
-        if(Number(pk.querySelector('#evt-seg [data-tab="lend"] em')?.textContent)>list560.filter(x=>!x.selected).length&&clearPickerFilters560(pk)){
+        if(Number(pk.querySelector('#evt-seg:not([hidden]) [data-tab="lend"] em')?.textContent)>list560.filter(x=>!x.selected).length&&clearPickerFilters560(pk)){
           if(needWitness)witness=PCP.heldCards535(pk);
           list560=friendRows472(pk);
         }
@@ -12662,12 +12665,12 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       return {offers:offers.filter(m=>local.has(m.u)),local};
     };
     const locked=()=>[...new Set([...reserved,...locks161(pk)])].map(anon507).sort();
-    const complete=rows=>!(Number(pk.querySelector('#evt-seg [data-tab="lend"] em')?.textContent)>rows.filter(x=>!x.selected).length);
+    const complete=rows=>!(Number(pk.querySelector('#evt-seg:not([hidden]) [data-tab="lend"] em')?.textContent)>rows.filter(x=>!x.selected).length);
     let rows=cards(),waited=false;
     for(const delay of [180,360,600,1000,0]){
       let loaded;
       try{loaded=(window.wrappedJSObject?.Cloud||window.Cloud)?.friends?.loaded}catch(err){swallow588('friend.loaded',err)}
-      const emptyDone566=!rows.length&&!Number(pk.querySelector('#evt-seg [data-tab="lend"] em')?.textContent)&&!!pk.querySelector('#evt-lend .pg-empty');
+      const emptyDone566=!rows.length&&!Number(pk.querySelector('#evt-seg:not([hidden]) [data-tab="lend"] em')?.textContent)&&!!pk.querySelector('#evt-lend .pg-empty');
       if(complete(rows)&&loaded!==false&&(rows.length||loaded||emptyDone566||waited||applying))break;
       if(!delay||!await control20.wait(delay)||!valid()||!same(current,friendSlots472(pk)))throw Error('好友列表未加载完成，保留原队');
       waited=true;rows=cards();
@@ -12766,7 +12769,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       try{
         if(needWitness)witness=PCP.heldCards535(pk);
         list560=friendRows472(pk);
-        if(Number(pk.querySelector('#evt-seg [data-tab="lend"] em')?.textContent)>list560.filter(x=>!x.selected).length&&clearPickerFilters560(pk)){
+        if(Number(pk.querySelector('#evt-seg:not([hidden]) [data-tab="lend"] em')?.textContent)>list560.filter(x=>!x.selected).length&&clearPickerFilters560(pk)){
           if(needWitness)witness=PCP.heldCards535(pk);
           list560=friendRows472(pk);
         }
@@ -12774,13 +12777,13 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       return {disabled:false,tab,rows:list560,witness};
     };
     const waitDomCards=async(pk,valid,current,needWitness,applying=false)=>{
-      const complete=list=>!(Number(pk.querySelector('#evt-seg [data-tab="lend"] em')?.textContent)>list.filter(x=>!x.selected).length);
+      const complete=list=>!(Number(pk.querySelector('#evt-seg:not([hidden]) [data-tab="lend"] em')?.textContent)>list.filter(x=>!x.selected).length);
       let res=readDomCards(pk,valid,needWitness),waited=false;
       if(res.disabled)return {...res,waited};
       for(const delay of [180,360,600,1000,0]){
         let loaded;
         try{loaded=(window.wrappedJSObject?.Cloud||window.Cloud)?.friends?.loaded}catch(err){swallow588('friend.loaded',err)}
-        const emptyDone=!res.rows.length&&!Number(pk.querySelector('#evt-seg [data-tab="lend"] em')?.textContent)&&!!pk.querySelector('#evt-lend .pg-empty');
+        const emptyDone=!res.rows.length&&!Number(pk.querySelector('#evt-seg:not([hidden]) [data-tab="lend"] em')?.textContent)&&!!pk.querySelector('#evt-lend .pg-empty');
         if(complete(res.rows)&&loaded!==false&&(res.rows.length||loaded||emptyDone||waited||applying))break;
         if(!delay||!await control20.wait(delay)||!valid()||!same(current,friendSlots472(pk)))throw Error('好友列表未加载完成，保留原队');
         waited=true;res=readDomCards(pk,valid,needWitness);
@@ -12921,7 +12924,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       }else if(openPk&&!domDisabled){
         if(!same(bayInfos[openIdx].cur,friendSlots472(openPk)))throw Error('比较时队伍发生变化');
         const re=readDomCards(openPk,openValid,anyOrigGuest);
-        if(re.disabled||Number(openPk.querySelector('#evt-seg [data-tab="lend"] em')?.textContent)>re.rows.filter(x=>!x.selected).length)
+        if(re.disabled||Number(openPk.querySelector('#evt-seg:not([hidden]) [data-tab="lend"] em')?.textContent)>re.rows.filter(x=>!x.selected).length)
           throw Error('好友列表未加载完整，请重新配队');
         rawAfter=re.rows;
         if(anyOrigGuest){
@@ -13265,7 +13268,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       if(s.loanSince530!=null&&tab==='lend'&&!friendTab472(pk,'pc'))return waitList();
       if(!friendTab472(pk,'lend'))return waitList();
       rows=friendRows472(pk);
-      const shown=Number(pk.querySelector('#evt-seg [data-tab="lend"] em')?.textContent);
+      const shown=Number(pk.querySelector('#evt-seg:not([hidden]) [data-tab="lend"] em')?.textContent);
       if(shown>rows.filter(r=>!r.selected).length&&clearPickerFilters560(pk))rows=friendRows472(pk);
       if(shown>rows.filter(r=>!r.selected).length)return waitList();
     }finally{
@@ -13424,7 +13427,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     const {f,rec}=cur,session=opening;
     if(!['pair','boss','bloc','world','ug','candy'].includes(f.k)||!SP||!SNAP)return;
     if(f.k==='ug'){
-      if(lendView440||pk.querySelector('#evt-team .slot[data-uid^="f:"],#evt-seg [data-tab="lend"].on'))return;
+      if(lendView440||pk.querySelector('#evt-team .slot[data-uid^="f:"],#evt-seg:not([hidden]) [data-tab="lend"].on'))return;
       if(!session||session.picker!==pk||session.done||session.cancelled||!rec||rec.stale||rec.quick||!fillOpenPicker||paused||pureAFK)return;
       const bay=f.bay??f.roster?.bayOf(f.b),owner=PCP.ugOwner(SNAP),target='under:'+bay;
       if(!Number.isInteger(bay)||target!==session.target||pk.querySelectorAll('#evt-team > .slot').length!==3)return;
@@ -14671,7 +14674,7 @@ let liveEta33;
     const slots=()=>[...picker.querySelectorAll('#evt-team > .slot')];
     const read=()=>slots().map(slotUid620);
     const previousQuery=picker.querySelector('#evt-search')?.value||'';
-    const previousTab=opts.friend472?.tab||picker.querySelector('#evt-seg [data-tab].on')?.dataset.tab;
+    const previousTab=opts.friend472?.tab||picker.querySelector('#evt-seg:not([hidden]) [data-tab].on')?.dataset.tab||'';
     try{
       // The native raid ally button opens on the lending tab. Its PC grid
       // exists but is hidden, so waiting for a visible grid here used to time out.
@@ -14693,9 +14696,15 @@ let liveEta33;
       const source=readFullSaveForTeam(),members=new Map((source?.mons||[]).map(mon=>[String(mon.uid),{i:mon.id,u:mon.uid,s:!!mon.shiny}]));
       const loan=opts.friend472;
       const switchTab=tab=>{
-        if(!loan&&!previousTab)return;
         check();
-        if(!friendTab472(picker,tab))throw Error('借用标签已变化');
+        const seg=picker.querySelector('#evt-seg:not([hidden])');
+        if(!seg){
+          if(tab==='pc'&&!picker.querySelector('#evt-pc')?.hidden)return;
+          if(!loan&&!previousTab)return;
+          throw Error('好友借用页签未打开，请重新进编队页');
+        }
+        if(!loan&&!previousTab&&tab==='pc'&&!picker.querySelector('#evt-pc')?.hidden)return;
+        if(!friendTab472(picker,tab))throw Error(tab==='lend'?'好友借用页签暂时打不开，请点继续换队':'无法切回我的电脑列表，请点继续换队');
       };
       const findGuest=async m=>{
         switchTab('lend');
@@ -14798,7 +14807,7 @@ let liveEta33;
             if(shouldClose617){input.value=previousQuery;input.dispatchEvent(new Event('input',{bubbles:true}))}
             else await setTeamSetSearch(previousQuery,input);
           }
-          if(!shouldClose617&&previousTab)friendTab472(picker,previousTab);
+          if(!shouldClose617&&previousTab&&picker.querySelector('#evt-seg:not([hidden]) [data-tab="'+previousTab+'"]'))friendTab472(picker,previousTab);
         }catch(err){swallow588('team.cleanup',err)}
         if(shouldClose617&&picker.isConnected&&picker.classList.contains('open')){
           try{picker.querySelector('[data-evt-close]')?.click()}catch(err){swallow588('team.cleanup',err)}

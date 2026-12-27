@@ -31,7 +31,14 @@
   }
   function tapEl(el,check){
     const uid=el?.dataset.uid;
-    return ready(el,uid)&&gesture(el,center(el.getBoundingClientRect()),null,check,()=>ready(el,uid));
+    if(!ready(el,uid))return false;
+    let r=el.getBoundingClientRect();
+    if((!r.width||!r.height||r.top<0||r.bottom>innerHeight)&&typeof el.scrollIntoView==='function'){
+      el.scrollIntoView({block:'nearest'});
+      r=el.getBoundingClientRect();
+    }
+    if(!r.width||!r.height)return false;
+    return ready(el,uid)&&gesture(el,center(r),null,check,()=>ready(el,uid));
   }
   function waitSlots(root,read,ms=260){
     const now=read();
@@ -96,25 +103,41 @@
       check?.();if(chip.isConnected)chip.click();
     }
     check?.();host.querySelector(prefix+'-shiny.on')?.click();
+    if(prefix==='#pc'){check?.();host.querySelector('#pc-fav.on')?.click()}
     const dialog=host.querySelector('.evt-pick');
-    const scroll=y=>{
+    const scroller=()=>{
+      if(grid.scrollHeight>grid.clientHeight+2)return grid;
+      if(dialog&&dialog.scrollHeight>dialog.clientHeight+2)return dialog;
+      if(host&&host!==grid&&host.scrollHeight>host.clientHeight+2)return host;
+      const root=document.scrollingElement;
+      if(prefix==='#pc'&&root&&root.scrollHeight>innerHeight+2)return root;
+      return grid;
+    };
+    const scroll=(box,y)=>{
       check?.();
-      if(grid.scrollTop!==y){grid.scrollTop=y;grid.dispatchEvent(new Event('scroll'))}
+      const root=box===document.scrollingElement;
+      const cur=root?scrollY:box.scrollTop;
+      if(cur!==y){
+        if(root){scrollTo(0,y);dispatchEvent(new Event('scroll'))}
+        else{box.scrollTop=y;box.dispatchEvent(new Event('scroll'))}
+      }
       return find();
     };
     const scan=async limit=>{
-      if(dialog)dialog.scrollTop=0;
-      const moved=grid.scrollTop!==0;
-      let tile=scroll(0)||(moved&&await waitSlots(grid,find,22));
+      const box=scroller();
+      if(dialog&&box!==dialog&&dialog.scrollTop)dialog.scrollTop=0;
+      const root=box===document.scrollingElement;
+      const moved=(root?scrollY:box.scrollTop)!==0;
+      let tile=scroll(box,0)||(moved&&await waitSlots(grid,find,70));
       if(tile)return tile;
-      const height=grid.clientHeight||160,step=Math.max(1,Math.floor(height*.8));
-      const max=grid.scrollHeight-height;
+      const height=(root?innerHeight:box.clientHeight)||160,step=Math.max(1,Math.floor(height*.8));
+      const max=box.scrollHeight-height;
       for(let n=1;max>0&&n<=limit&&grid.isConnected;n++){
         const y=Math.min(max,n*step);
-        tile=scroll(y)||await waitSlots(grid,find,22);
+        tile=scroll(box,y)||await waitSlots(grid,find,70);
         if(tile||y===max)return tile;
       }
-      return scroll(0);
+      return scroll(box,0);
     };
     hit=await scan(3);
     if(hit)return hit;
@@ -125,7 +148,7 @@
       if(input.value!==value){
         input.value=value;
         input.dispatchEvent(new Event('input',{bubbles:true}));
-        hit=scroll(0)||await waitSlots(grid,find,prefix==='#pc'?900:180);
+        hit=scroll(scroller(),0)||await waitSlots(grid,find,prefix==='#pc'?900:220);
         if(hit)return hit;
       }
       if(!input.isConnected||input.value!==value)return null;
@@ -165,11 +188,10 @@
       if(uid&&uid===target[keep.size])keep.add(uid);
     }
     const borrowed=u=>u.startsWith('f:')||members?.get(u)?.borrowed;
-    const protectedLoan=current.some(u=>u&&borrowed(u)&&target.includes(u)&&!keep.has(u));
     const ops=[];
     for(let i=current.length-1;i>=0;i--){
       const uid=current[i];
-      if(uid&&!keep.has(uid)&&!(protectedLoan&&target.includes(uid)))ops.push({type:'remove',uid,to:i});
+      if(uid&&!keep.has(uid)&&!(borrowed(uid)&&target.includes(uid)))ops.push({type:'remove',uid,to:i});
     }
     if(ops.length)return ops;
     for(const [i,uid] of target.entries()){
@@ -205,9 +227,9 @@
       if(type==='add'&&slots()[to]?.matches('.evt-gone')&&!picker.querySelector('#evt-foot')&&
          !before.some(Boolean)&&cell.closest('#evt-pc'))dragOnly=true;
       if(type!=='move'&&!dragOnly){
-        if(!tapEl(cell,check))throw Error('队员已变化，请重新配队');
+        if(!tapEl(cell,check))throw Error('队员状态已变化，请点继续换队');
         check();
-        if(!changed()&&!await waitSlots(picker,changed,40))dragOnly=true;
+        if(!changed()&&!await waitSlots(picker,changed,60))dragOnly=true;
       }
       if(!changed()){
         check();
@@ -216,14 +238,17 @@
       }
       if(settle)await settle();
       check();
-      // Never continue after an unrelated edit or a drag interpreted as a tap.
+      // Never continue after an unrelated external edit; allow legitimate
+      // native in-place replacement (occupied drag target or species/Mega cap).
       if(changed()){
-        const expected=before.filter(Boolean);
-        if(type==='remove')expected.splice(expected.indexOf(uid),1);
-        if(type==='add')expected.push(uid);
+        const beforeList=before.filter(Boolean),beforeSet=new Set(beforeList);
         const actual=read().filter(Boolean);
-        if(actual.length!==expected.length||expected.some(u=>!actual.includes(u)))
-          throw Error('队伍发生变化，请重新配队');
+        const bad=type==='remove'
+          ?(actual.includes(uid)||actual.length!==beforeList.length-1||actual.some(u=>!beforeSet.has(u)))
+          :type==='add'
+            ?(!actual.includes(uid)||actual.some(u=>u!==uid&&!beforeSet.has(u))||actual.length<beforeList.length||actual.length>beforeList.length+1)
+            :(actual.length!==beforeList.length||actual.some(u=>!beforeSet.has(u)));
+        if(bad)throw Error('队伍在换队途中变了，请点继续换队');
       }
     }
     throw Error('编队仍有变化，请继续换队');
