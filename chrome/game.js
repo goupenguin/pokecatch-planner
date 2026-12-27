@@ -7970,6 +7970,30 @@ function nurseryStrip422(valid){
   onWin('pcp-save-ready',render);
 })();
 
+// 0.6.35 uses the same translated theme in the native bay and picker.
+const ugThemeWords565={
+  flooded:['水淹','Inondés','Flooded','Inundados'],
+  volcanic:['火山','Volcaniques','Volcanic','Volcánicos'],
+  crystal:['水晶','Cristaux','Crystal','Cristales'],
+  dark:['幽暗','Obscurs','Shadowy','Oscuros','Dark'],
+  ancient:['远古','Anciens','Ancient','Antiguos','遠古'],
+  galleries:['坑道','Galeries','Tunnels','Galerías','Galleries'],
+  lush:['繁茂','Luxuriants','Overgrown','Frondosos','Lush'],
+  industrial:['工业','Industriels','Industrial','Industriales','工業'],
+  frozen:['冰封','Gelés','Frozen','Helados'],
+  ossuary:['骸骨','Ossuaire','Boneyard','Osario','Ossuary'],
+  hideout:['巢穴','Repaire','Hideout','Guarida'],
+  meteor:['陨石','Météorite','Meteorite','Meteorito','隕石','Meteor']
+};
+const NB={...Object.fromEntries(Object.entries(ugThemeWords565).map(([key,words])=>[key,words[0]])),...globalThis.PCP_NAMES?.biome};
+const THEME=Object.entries(ugThemeWords565);
+const themeOf=text=>{
+  const t=String(text||'').trim();
+  for(const [key,words] of THEME)if(t.includes(NB[key])||words.some(w=>t.includes(w)))return key;
+  return null;
+};
+const ugThemeOk565=(el,b)=>!!b&&themeOf(el?.textContent)===b;
+let syncNativeStarts602;
 let localDayPlan=null,ugPinned8=null,ugShared8=null,idleUnder418=null;
 let ugUnified568=null;
 let ugUnifiedTask568=null,ugUnifiedTimer568=0,previewUnified568=null;
@@ -8021,7 +8045,7 @@ function undergroundProgress(data){
 }
 (function(){
   const B=globalThis.browser||globalThis.chrome;
-  const names=(globalThis.PCP_NAMES&&PCP_NAMES.biome)||{};
+  const names=NB;
   let species={};loadDataOnce('species').then(d=>{species=d.sp||{}}).catch(()=>{});
   const get=keys=>new Promise(resolve=>{try{let done=false;const finish=x=>{if(!done){done=true;resolve(x||{})}};const p=globalThis.browser?B.storage.local.get(keys):B.storage.local.get(keys,finish);if(p&&p.then)p.then(finish,()=>finish({}))}catch(_){resolve({})}});
   let ugCalc=null,ugCalcSeen=false;
@@ -8286,7 +8310,7 @@ function undergroundProgress(data){
   }
   onWin('pcp-afk',()=>{if(pureAFK){cancelBays();stopPreview()}});
   onWin('pcp-pause',()=>{if(paused){cancelBays();stopPreview()}});
-  onGlobal588(document,'change',e=>{if(e.target?.matches?.('select[data-ug-from]'))refreshBays()});
+  onGlobal588(document,'change',e=>{if(!syncingStart620&&e.target?.matches?.('select[data-ug-from]'))refreshBays()});
   function cancelBays(){
     if(!bayTask)return;
     clearTimeout(bayTask.timer);bayTask.worker?.terminate();bayTask=null;
@@ -8387,8 +8411,6 @@ function undergroundProgress(data){
     if(window.__pcpWildLockOn?.()&&!undergroundFree204?.())
       throw Error((ugBlock205||'正在核对闪光预约')+(ticket8?.prepared?'，已停止后续派出，请核对回执':'，已停止配队，尚未派出'));
   }
-  const ugThemeWords565={flooded:['水淹','Inondés','Flooded'],volcanic:['火山','Volcaniques','Volcanic'],crystal:['水晶','Cristaux','Crystal'],dark:['幽暗','Obscurs','Dark'],ancient:['远古','Anciens','Ancient'],galleries:['坑道','Galeries','Galleries','Tunnels']};
-  const ugThemeOk565=(el,b)=>{const t=String(el?.textContent||'');return (names[b]&&t.includes(names[b]))||(ugThemeWords565[b]||[]).some(w=>w&&t.includes(w))};
   const ugIdleOccupied565=(s,u,skipKey)=>{
     const slots=s?.under?.slots||[],extra=Math.max(0,Math.min(3,Math.floor(+s?.under?.extra||0)));
     const size=Math.max(1+extra,slots.length),active=PCP.ugResolveSlots(slots,size).active;
@@ -9158,12 +9180,13 @@ function undergroundProgress(data){
           (slot.fb?' · 好友 +'+Math.round(slot.fb*100)+'%':slot.mons?.some(u=>String(u).startsWith('f:'))?' · 已借好友（无额外加成）':'')+
           (paired?(paired.fixed!=null?' · 出发预测 '+paired.fixed+' 层 · 偏差 '+paired.fixedDelta:'')+(paired.range?' · 统计 '+paired.range.join('–'):''):''):'';
       }else if(clock)clock.remove();
-      const ix=plan.findIndex(p=>p.bay===+bay.dataset.bay&&names[p.b]&&text.includes(names[p.b]));const p=plan[ix];
+      const theme=themeOf(text);
+      const ix=plan.findIndex(p=>p.bay===+bay.dataset.bay&&p.b===theme);const p=plan[ix];
       const ok=bay.classList.contains('idle')&&p&&roster.canPick(p.b,+bay.dataset.bay)&&roster.valid(p.team,+bay.dataset.bay);
       if(!ok){
         // An explicitly selected team can depart without opening the day plan.
         if(!busy8&&ready&&!daily226?.skipped.includes(+bay.dataset.bay)&&bay.classList.contains('idle')&&live252&&snap.eventTeams?.['under:'+bay.dataset.bay]?.length===3){
-          const id=+bay.dataset.bay,theme=Object.keys(names).find(k=>names[k]&&text.includes(names[k]));
+          const id=+bay.dataset.bay;
           const from=+(bay.querySelector('select[data-ug-from]')?.value||1);
           const req=theme&&PCP.ugSelection(snap,roster,id,theme,from,null);
           if(req){
@@ -9242,10 +9265,11 @@ function undergroundProgress(data){
   });
   function refreshBays(){
     if(dead()||paused||document.hidden||!ugActive()){
-      ugInvest150?.stop();if(!ugActive())ugExpanded=ugRequested=false;
+      ugInvest150?.stop();if(!ugActive()){ugExpanded=ugRequested=false;manualStarts620.clear()}
       invalidate8();ugShared8=null;cancelUnified568(false);cancelBays();stopPreview();clearInterval(clockTimer);clockTimer=0;bayObserver.disconnect();observedRoot=null;return;
     }
     if(!observedRoot)offerSave('underground',false);
+    if(ugStartPref602)syncNativeStarts602();
     const now35=Date.now();
     day20=PCP.ugDate();
     deadline35=Infinity;
@@ -9276,15 +9300,32 @@ function undergroundProgress(data){
     if(saveSnapshot)saveSnapshot={...saveSnapshot,ugGoal:goal};
     localDayPlan=null;stopPreview();cancelBays();ugRouteSig='';paint();
   };
-  const syncNativeStarts602=floor=>{
-    if(!(floor>0)||paused||pureAFK||busy8||ticket8)return;
-    for(const sel of document.querySelectorAll('#screen-underground.active .ug-bay.idle select[data-ug-from]')){
-      if(!sel.isConnected||sel.disabled||+sel.value===floor)continue;
-      if([...sel.options].some(o=>+o.value===floor&&!o.disabled)){
-        sel.value=String(floor);
-        sel.dispatchEvent(new Event('change',{bubbles:true}));
+  // Native changes rebuild #evt-go or all bays synchronously. Remember a
+  // manual override by bay, not element, until the preference or screen changes.
+  const manualStarts620=new Set();
+  let syncingStart620=false;
+  syncNativeStarts602=picker=>{
+    if(!ugStartPref602||syncingStart620||paused||pureAFK||busy8||ticket8||document.hidden||dead())return;
+    const sideSelector='#evt-go:not([hidden]) select[data-ug-from]';
+    const side=picker?.querySelector(sideSelector);
+    if(picker&&!side)return;
+    const floor=PCP.ugStart({ugStart:ugStartPref602,under:(saveSnapshot||MEM.pcpSnap)?.under});
+    const set=sel=>{
+      if(!sel?.isConnected||sel.disabled||manualStarts620.has(sel.dataset.ugFrom)||+sel.value===floor||
+         ![...sel.options].some(o=>+o.value===floor&&!o.disabled))return;
+      sel.value=String(floor);
+      sel.dispatchEvent(new Event('change',{bubbles:true}));
+    };
+    syncingStart620=true;
+    try{
+      if(!picker){
+        const bays='#screen-underground.active .ug-bay.idle select[data-ug-from]';
+        for(const sel of document.querySelectorAll(bays)){
+          set(sel.isConnected?sel:document.querySelector(bays+'[data-ug-from="'+CSS.escape(sel.dataset.ugFrom)+'"]'));
+        }
       }
-    }
+      set(side||document.querySelector('#evt-pick.open '+sideSelector));
+    }finally{syncingStart620=false}
   };
   const changeStart602=value=>{
     const st=PCP.ugStartPref602(value);
@@ -9292,6 +9333,8 @@ function undergroundProgress(data){
     ugRequested=!!(ugRequested||ugShared8);ugExpanded=false;
     invalidate8();ugStartPref602=st;
     if(saveSnapshot)saveSnapshot={...saveSnapshot,ugStart:st};
+    manualStarts620.clear();
+    if(st)syncNativeStarts602();
     localDayPlan=null;stopPreview();cancelBays();ugRouteSig='';paint();
   };
   let releaseRevision106=0;
@@ -9319,11 +9362,15 @@ function undergroundProgress(data){
     const st=PCP.ugStartPref602(select.value);
     if(st===ugStartPref602)return false;
     chooseStart602(st);
-    if(st>0)syncNativeStarts602(PCP.ugStart(saveSnapshot||{ugStart:st}));
     return true;
   }
   function goalEvent203(e){
     const select=e.target;
+    if(e.type==='change'&&select?.matches?.('select[data-ug-from]')&&!syncingStart620){
+      if(e.isTrusted&&(busy8||ticket8))invalidate8();
+      if(ugStartPref602&&!busy8)manualStarts620.add(select.dataset.ugFrom);
+      return;
+    }
     if(select?.tagName!=='SELECT'||!select.closest('#screen-underground.active [data-pcp-maximize]')||paused||pureAFK)return;
     e.stopPropagation();
     if(select.hasAttribute('data-ug-start602'))readStart602(select);
@@ -10640,8 +10687,12 @@ function cloudFriendSb559(uid){
     return o?.shiny&&Number.isFinite(+o.sb)&&+o.sb>=0?Math.min(20,Math.floor(+o.sb)):undefined;
   }catch(_){return undefined}
 }
+// busyCell retains its UID. teamAway placeholders are empty drop targets,
+// never members or drag sources, even during a native redraw.
+const busyCell620='.evt-lock,.ug-out,[data-out],.evt-gone';
+const locks161=pk=>new Set([...pk.querySelectorAll('#evt-pc [data-uid]:is('+busyCell620+')')].map(el=>el.dataset.uid));
 function friendCard472(cell){
-  if(!cell||cell.hidden||cell.classList.contains('evt-lock')||cell.querySelector('.evt-cd')||
+  if(!cell||cell.hidden||cell.matches(busyCell620)||cell.querySelector('.evt-cd')||
      cell.getAttribute('aria-disabled')==='true'||cell.closest('[hidden],[inert]'))return null;
   const head=cell.closest('.evt-lend-grid')?.previousElementSibling;
   const tier=head?.matches('.evt-lend-lv')?head.querySelector('.fg-hb span')?.textContent.trim():'';
@@ -10653,7 +10704,7 @@ function friendCard472(cell){
     s,...(sb!==undefined?{sb}:{}),tier:+tier};
 }
 function friendSlots472(pk){
-  return [...pk.querySelectorAll('#evt-team > .slot[data-uid]')].map(el=>el.dataset.uid).filter(Boolean);
+  return [...pk.querySelectorAll('#evt-team > .slot[data-uid]:not(.evt-gone)')].map(el=>el.dataset.uid).filter(Boolean);
 }
 function cloudFriendTier555(from){
   if(!from)return -1;
@@ -10856,11 +10907,6 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     try{B.storage.local.get(keys,values=>resolve(values||{}))}catch(_){resolve({})}
   });
   const esc=x=>String(x??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-  const NB=(globalThis.PCP_NAMES&&PCP_NAMES.biome)||{flooded:'水淹',volcanic:'火山',crystal:'水晶',dark:'幽暗',ancient:'远古',galleries:'坑道'};
-  // 地下主题名：游戏原文（法语）+ 游戏简体中文包 + 英文
-  const THEME=[['flooded',[NB.flooded,'Inondés','Flooded']],['volcanic',[NB.volcanic,'Volcaniques','Volcanic']],['crystal',[NB.crystal,'Cristaux','Crystal']],
-    ['dark',[NB.dark,'Obscurs','Dark']],['ancient',[NB.ancient,'Anciens','Ancient']],['galleries',[NB.galleries,'Galeries','Galleries','Tunnels']]];
-  const themeOf=t=>{t=String(t||'').trim();for(const [k,ns] of THEME)if(ns.some(n=>n&&t.includes(n)))return k;return null};
   let PREF={mark:true,bossTip:true},SNAP=null,CACHE=null,SP=null,IDLE_BOSS579=null,IDLE_BOSS_ONE579=null;
   let EVTP=null,EVTD=null,verified403={},HUDMIN=false,hudExplicit414=false;
   const load=async()=>{
@@ -11214,7 +11260,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     const head=pk.querySelector('#evt-pick-head');if(!head)return null;const h2=((head.querySelector('h2')||{}).textContent||'').trim();
     if(head.querySelector('.wb-leg')||opening?.picker===pk&&opening.target==='zone:493'){
       const capture=!head.querySelector('.wb-leg');
-      const locked=new Set([...pk.querySelectorAll('#evt-pc .evt-lock[data-uid]')].map(el=>el.dataset.uid));
+      const locked=locks161(pk);
       return {k:'world',bid:493,capture,locked,key:JSON.stringify(['world',capture,PCP.ugOwner(SNAP),capture?null:SNAP?.wbUsed]),label:'阿尔宙斯'};
     }
     const ug=head.querySelector('.ug-theme');if(ug||head.querySelector('.ug-leg')){const b=themeOf(ug&&ug.textContent);
@@ -11293,7 +11339,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     if(cells===2||split||/^(raid|fete15):/.test(target)){
       if(cells!==2&&!split)return null;
       if(!pairReady&&!pairFailed97)loadPairs();
-      const locked=new Set([...pk.querySelectorAll('#evt-pc .evt-lock[data-uid]')].map(el=>el.dataset.uid));
+      const locked=locks161(pk);
       return {k:'pair',bid,target,locked,split,label:split?'异色团体战':'双人位团战',waiting:!pairReady,
         key:['pair',target,bid,PCP.ugDate(),PCP.ugOwner(SNAP),PCP.eventSignature(SNAP,'bloc'),pairReady].join('|')};
     }
@@ -11595,6 +11641,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     const inT=new Set([...pk.querySelectorAll('#evt-team .slot[data-uid]')].map(e=>String(e.dataset.uid)));
     const frames=[],clips=new Map();
     team.forEach((u,i)=>{for(const el of pk.querySelectorAll(`#evt-team .slot[data-uid="${CSS.escape(String(u))}"],#evt-pc .pc-cell[data-uid="${CSS.escape(String(u))}"],#evt-lend:not([hidden]) .pc-cell:not(.evt-lock)[data-uid="${CSS.escape(String(u))}"]`)){
+      if(el.matches(busyCell620))continue;
       const r=el.getBoundingClientRect();if(!r.width)continue;
       const parent=el.parentElement;
       if(!clips.has(parent))clips.set(parent,clipOf(el));
@@ -11719,8 +11766,8 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     if(!task161)return;
     clearTimeout(task161.startTimer);clearTimeout(task161.timer);task161.worker?.terminate();task161=null;
   }
-  const locks161=pk=>new Set([...pk.querySelectorAll('#evt-pc .evt-lock[data-uid]')].map(e=>e.dataset.uid));
-  const pickerFloor514=bay=>Number(document.querySelector('#ug-root .ug-bay[data-bay="'+bay+'"] select[data-ug-from]')?.value||1);
+  const pickerFloor514=bay=>Number(document.querySelector('#evt-pick.open #evt-go:not([hidden]) select[data-ug-from="'+bay+'"]')?.value||
+    document.querySelector('#ug-root .ug-bay[data-bay="'+bay+'"] select[data-ug-from]')?.value||1);
   function solve161(pk){
     const f=cur.f,r=f.roster,bay=f.bay??r?.bayOf(f.b);
     const wait=(text,detail='',retry=false,code='',timeoutText='',timeoutDetail='')=>{
@@ -11954,7 +12001,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       if([0,3,6,10,15][tier]!==pct)continue;
       for(const cell of grid.querySelectorAll('.pc-cell[data-uid]:not(.evt-lock):not([hidden])')){
         const img=cell.querySelector('.sprbox img[data-id]'),lv=cell.querySelector('.lvl');
-        if(!img||!lv||cell.querySelector('.evt-cd')||cell.getAttribute('aria-disabled')==='true')continue;
+        if(!img||!lv||cell.matches(busyCell620)||cell.querySelector('.evt-cd')||cell.getAttribute('aria-disabled')==='true')continue;
         const s=+!!lv.querySelector('.shiny-mk'),sb=s?cloudFriendSb559(cell.dataset.uid):undefined;
         rows.push({uid:cell.dataset.uid,i:+img.dataset.id,l:Number(lv.textContent.match(/\d+/)?.[0]),
           s,...(sb!==undefined?{sb}:{}),r:['','I','II','III','IV','V'].indexOf(cell.querySelector('.rk-n')?.textContent.trim()||''),bonus:pct});
@@ -13234,7 +13281,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       legend91.has(f.bid)?PCC.BOSSRULE.mega:
       f.elite||head.querySelector('.evt-legends')?PCC.BOSSRULE.elite:
       f.mega?PCC.BOSSRULE.plain:PCC.BOSSRULE.legend;
-    const locked=ug?[...locks161(pk)]:[...pk.querySelectorAll('#evt-pc .evt-lock[data-uid]')].map(el=>el.dataset.uid);
+    const locked=[...locks161(pk)];
     if(ug){
       const planSrc568=ugShared8||localDayPlan||byTag('ugday')||(lastUgDay560?.owner===owner&&lastUgDay560.day===day?lastUgDay560.entry:null);
       const r568=f.roster||PCP.ugRoster(snap,day);
@@ -13384,7 +13431,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
         if(session!==opening||!validEntry411(session)||!visible(pk)||paused||pureAFK||!PREF.mark||!confirmed||owner!==PCP.ugOwner(confirmed))return false;
         const live=fightOf(pk),roster=PCP.ugRoster(confirmed);
         return (session.running||saveApplied===saveSequence)&&PCP.ugOwner(SNAP)===owner&&pickerFloor514(bay)===(rec.start||1)&&
-          !rec.team.some(u=>pk.querySelector('#evt-pc .evt-lock[data-uid="'+CSS.escape(String(u))+'"]'))&&
+          !rec.team.some(u=>pk.querySelector('#evt-pc [data-uid="'+CSS.escape(String(u))+'"]:is('+busyCell620+')'))&&
           (!rec.goal||rec.goal===PCP.ugGoal(SNAP)&&SNAP.ugGoal===ugPreference)&&live?.k==='ug'&&live.b===f.b&&(live.bay??roster.bayOf(f.b))===bay&&roster.canPick(f.b,bay)&&roster.valid(rec.team,bay);
       };
       if(team.some(m=>!m)||!snapshot20()||!valid())return;
@@ -13710,6 +13757,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
   const kick=()=>{
     if(!PKEL?.classList.contains('open')||!PKEL.isConnected||PKEL.hidden||covered413()){hidePicker413();return}
     if(pureAFK||paused){stopPkTimer494();afkNotice(pureAFK&&visible(PKEL)?PKEL:null);return}
+    if(typeof syncNativeStarts602==='function')syncNativeStarts602(PKEL);
     syncPkTimer494();
     if(!opening)previewNative440(PKEL);
     if(opening?.viewOnly440&&!preview414(PKEL)){clearMarks();return}
@@ -14165,12 +14213,13 @@ let liveEta33;
     if(slots.length!==3||saved.length>slots.length)return false;
     let count=0;
     for(const slot of slots){
-      const uid=slot.dataset.uid;
+      const uid=slotUid620(slot);
       if(!uid)continue;
       if(saved[count]==null||String(saved[count++])!==uid)return false;
     }
     return count===saved.length&&count>0;
   }
+  function slotUid620(slot){return slot&&!slot.classList?.contains('evt-gone')?slot.dataset.uid||'':''}
   let fullSaveRaw566=null,fullSaveObj566=null;
   function readFullSaveForTeam(){
     const raw=rawSave();
@@ -14196,7 +14245,9 @@ let liveEta33;
     return ()=>new Promise(r=>{q.push(r);mc.port2.postMessage(0)});
   })();
   async function setTeamDrag(srcEl,dstEl,check,step,zoneReceipt){
-    if(!srcEl||!dstEl||!srcEl.isConnected||!dstEl.isConnected)return false;
+    const srcUid582=srcEl?.dataset?.uid;
+    const ready620=()=>srcUid582&&srcEl.isConnected&&dstEl?.isConnected&&srcEl.dataset.uid===srcUid582&&!srcEl.matches(busyCell620);
+    if(!ready620())return false;
     if(!check)try{window.scrollTo(0,0);const sc=document.querySelector('#screen-team.active');if(sc)sc.scrollTop=0}catch(err){swallow588('team.scroll',err)}
     // Both official #evt-pick (ls) and #screen-team (b/X) drag handlers are
     // 100% synchronous for pointerType='mouse' once movement >= 6px.
@@ -14226,11 +14277,10 @@ let liveEta33;
     }
     const sx=sr.left+sr.width/2,sy=sr.top+sr.height/2;
     const dx=dr.left+dr.width/2,dy=dr.top+dr.height/2;
-    const srcUid582=srcEl.dataset?.uid||'';
     const pid=200+(++setTeamDragSeq);
     const mk=(type,x,y,btns)=>new PointerEvent(type,{bubbles:true,cancelable:true,pointerId:pid,pointerType:'mouse',isPrimary:true,button:0,buttons:btns,clientX:x,clientY:y});
     if(check)check();
-    if(!srcEl.isConnected||!dstEl.isConnected)return false;
+    if(!ready620())return false;
     srcEl.dispatchEvent(mk('pointerdown',sx,sy,1));
     // Guarantee >= 6px displacement even when src & dst centers are adjacent.
     if(Math.hypot(dx-sx,dy-sy)<8){
@@ -14239,7 +14289,7 @@ let liveEta33;
     document.dispatchEvent(mk('pointermove',dx,dy,1));
     if(check)try{
       check();
-      if(!dstEl.isConnected||!srcEl.isConnected){
+      if(!ready620()){
         document.dispatchEvent(mk('pointermove',-10000,-10000,1));
         document.dispatchEvent(mk('pointercancel',-10000,-10000,0));return false;
       }
@@ -14293,6 +14343,7 @@ let liveEta33;
     const find=()=>{
       check?.();
       const tile=parent.querySelector(sel);
+      if(tile?.matches(busyCell620))throw Error('队员已被占用或锁定，请重新配队');
       return tile?.isConnected&&tile.getClientRects().length?tile:null;
     };
     const direct=find();if(direct)return direct;
@@ -14789,7 +14840,7 @@ let liveEta33;
       if(closed||!picker.isConnected||!picker.classList.contains('open'))throw Error('活动编队窗口已关闭或切换');
     };
     const slots=()=>[...picker.querySelectorAll('#evt-team > .slot')];
-    const read=()=>slots().map(slot=>slot.dataset.uid||'');
+    const read=()=>slots().map(slotUid620);
     const previousQuery=picker.querySelector('#evt-search')?.value||'';
     try{
       // The native raid ally button opens on the lending tab. Its PC grid
@@ -14807,6 +14858,8 @@ let liveEta33;
       const search=picker.querySelector('#evt-search');
       check();
       if(!grid||!search||slots().length!==size)throw Error('活动编队格数或搜索区域不正确，预期 '+size+' 格');
+      const blocked=locks161(picker);
+      if(uids.some(uid=>blocked.has(String(uid))))throw Error('队员已被占用或锁定，请重新配队');
       const source=readFullSaveForTeam(),members=new Map((source?.mons||[]).map(mon=>[String(mon.uid),{i:mon.id,u:mon.uid,s:!!mon.shiny}]));
       const loan=opts.friend472;
       const switchTab=tab=>{
@@ -14919,7 +14972,7 @@ let liveEta33;
           if(before.includes(u)||PCC.teamLegal([members.get(before[clear]),members.get(u)],rule))return false;
           const trial=before.map((id,k)=>members.get(k===clear?u:id)).filter(Boolean);
           const tile=grid.querySelector('.pc-cell[data-uid="'+CSS.escape(u)+'"]');
-          return tile?.isConnected&&!tile.classList.contains('evt-lock')&&PCC.teamLegal(trial,rule);
+          return tile?.isConnected&&!tile.matches(busyCell620)&&PCC.teamLegal(trial,rule);
         });
         if(clear>=0&&!direct){
           if(seen.get(signature)>=2)throw Error('第 '+(clear+1)+' 格原队员未能移出，请点继续换队');
@@ -14944,12 +14997,12 @@ let liveEta33;
           await setTeamFindCell(uid,ids?.[index],names?.[index],picker.querySelector('#evt-search')||search,check);
         check();
         if(JSON.stringify(read())!==signature)continue;
-        if((!cell||cell.classList.contains('evt-lock'))&&seen.get(signature)<2){
+        if(!cell&&seen.get(signature)<2){
           await sleep(32);check();continue;
         }
-        if(!cell||cell.classList.contains('evt-lock'))throw Error('找不到可上场的「'+label+'」，请检查筛选、占用和组队限制');
+        if(!cell||cell.matches(busyCell620))throw Error('找不到可上场的「'+label+'」，请检查筛选、占用和组队限制');
         if(!cell.isConnected||cell.dataset.uid!==uid)continue;
-        const zoneReceipt=native412||teamKey.startsWith('zone:')||teamKey.startsWith('under:')?()=>slots()[to]?.dataset.uid===uid:null;
+        const zoneReceipt=native412||teamKey.startsWith('zone:')||teamKey.startsWith('under:')?()=>slotUid620(slots()[to])===uid:null;
         await setTeamDrag(cell,slots()[to],check,step,zoneReceipt);
         if(opts.settle214)await opts.settle214();
         check();
@@ -19401,5 +19454,4 @@ if(typeof onGlobal588==='function'){
   // A BFCache document is frozen, then resumed with the same JS instance.
   onGlobal588(window,'pagehide',e=>{if(!e.persisted)teardownGame588()});
 }
-  })();
-}
+})(); }
