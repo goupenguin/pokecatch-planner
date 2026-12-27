@@ -4,12 +4,13 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
 const play=require(process.env.PCP_PLAYWRIGHT||'playwright');
 const read=f=>fs.readFileSync(path.join(process.env.PCP_OFFICIAL440||'dist/official',f),'utf8');
 const width=+process.argv[2]||390,height=width===390?844:width===820?1180:800;
-const q='[data-pcp="candy-green"]',boot=read('fetch440-boot.js'),start=boot.indexOf('d='+String.fromCharCode(96)+'\n  <div id="app">')+3;
+const q='[data-pcp="candy-green"]',boot=read('fetch440-boot.js'),start=boot.indexOf('d='+String.fromCharCode(96)+'\n  <div id="app"')+3;
 assert(start>2);
 const html=boot.slice(start,boot.indexOf(String.fromCharCode(96),start));
 const game=fs.readFileSync(process.env.PCP_PUBLIC_APP||'dist/public509-app.js','utf8').replace(/,(?:Gt|Nt|qt)\(\)\}\(\)\}\)\(\);\s*$/,',window.real440=a}()})();');
-const native615=game.replace(',Ia().catch(Lt)}()})();',',window.real440=t}()})();');
-assert(/window\.real440=[at]/.test(native615));
+const current635=game.trimEnd().endsWith(',Ua().catch(Aa)}()})();');
+const native615=current635?require('./bootstrap576.cjs')(process.env.PCP_PUBLIC_APP||'dist/public509-app.js'):game.replace(',Ia().catch(Lt)}()})();',',window.real440=t}()})();');
+assert(/window\.real440=(?:[at]|Rs)/.test(native615));
 const engine=process.env.ENGINE407||'chromium';
 const content=fs.readFileSync('chrome/game.js','utf8').replace('function doses503(input,line,rules,useRare){','$&window.plans=(window.plans||0)+1;');
 async function run(kind,extra={}){
@@ -41,7 +42,7 @@ async function run(kind,extra={}){
   await page.addScriptTag({content:read('zh440.js')});
   await page.addScriptTag({content:native615});
   await page.evaluate(kind=>{
-   const a=real440,E=a.Game,s=E.load();
+   const a=real440,E=a.Game,s=E.S||E.load();
    Object.assign(s,{trainer:{id:103,since:123,name:'示例'},adv:{chapter:0,unlocked:101,gifts:{},badges:['Maître Hoenn','Maître Kalos'],nodes:[{name:'Route 1',type:'wild'}],node:0},
      team:[1,2,3],mons:[6,384,150].map((id,i)=>({...E.makeMon(id,i===1?99:100,{shiny:false}),rank:3,uid:i+1})),
      items:{'exp-candy-s':650},travelTo:['johto','hoenn','sinnoh','unova','kalos']});

@@ -10,12 +10,10 @@ const play = require(process.env.PCP_PLAYWRIGHT || 'playwright');
 const offDir = process.env.PCP_OFFICIAL440 || path.resolve('dist/official');
 const readOff = f => fs.readFileSync(path.join(offDir, f), 'utf8');
 const boot = readOff('fetch440-boot.js');
-const bStart = boot.indexOf('d=' + String.fromCharCode(96) + '\n  <div id="app">') + 3;
+const bStart = boot.indexOf('d=' + String.fromCharCode(96) + '\n  <div id="app"') + 3;
 assert(bStart > 2, 'boot html missing');
 const html = boot.slice(bStart, boot.indexOf(String.fromCharCode(96), bStart));
-const gameSrc = fs.readFileSync(process.env.PCP_PUBLIC_APP || 'dist/public509-app.js', 'utf8')
-  .replace(/,(?:Gt|Nt|qt)\(\)\}\(\)\}\)\(\);\s*$/, ',window.real440=a}()})();');
-assert(gameSrc.includes('window.real440=a'), 'game hook missing');
+const gameSrc = require('./bootstrap576.cjs')(process.env.PCP_PUBLIC_APP || 'dist/public509-app.js');
 
 const baseGameJs = cp.execFileSync('git', ['show', '8789339:chrome/game.js'], { encoding: 'utf8', maxBuffer: 16e6 });
 const newGameJs = fs.readFileSync('chrome/game.js', 'utf8');
@@ -32,9 +30,10 @@ async function runCase(browser, label, gameJs, sc) {
   page.on('pageerror', e => errors.push(e.message));
   page.setDefaultTimeout(30000);
   try {
+    const fixtureURL = browser.browserType().name() === 'firefox' ? (await require('./static454.cjs')())+'/' : 'https://pokecatch-online.app/';
     await page.route('**/*', r => {
       const p = new URL(r.request().url()).pathname;
-      if (r.request().url() === 'https://pokecatch-online.app/') {
+      if (r.request().url() === fixtureURL) {
         return r.fulfill({ contentType: 'text/html', body: '<!doctype html><html lang="zh-Hans" class="px"><head><meta charset="utf-8"></head><body>' + html + '</body></html>' });
       }
       if (/^\/(?:data\/)?[\w.-]+\.(js|css|json)$/.test(p) && fs.existsSync('chrome' + p)) {
@@ -45,7 +44,7 @@ async function runCase(browser, label, gameJs, sc) {
       }
       return r.abort();
     });
-    await page.goto('https://pokecatch-online.app/', { waitUntil: 'domcontentloaded' });
+    await page.goto(fixtureURL, { waitUntil: 'domcontentloaded' });
     await page.evaluate(() => {
       const sub = [], store = {};
       window.browser = {
@@ -70,7 +69,7 @@ async function runCase(browser, label, gameJs, sc) {
     await page.addScriptTag({ content: gameSrc });
 
     await page.evaluate(sc => {
-      const a = real440, E = a.Game, s = E.load();
+      const a = real440, E = a.Game, s = E.S;
       Object.assign(s, {
         trainer: { id: 103, since: 123, name: 'bench576' },
         adv: { chapter: 81, unlocked: 101, gifts: {}, badges: ['Maître Hoenn', 'Maître Kalos'], nodes: [{ name: 'Route 1', type: 'wild' }], node: 0 },

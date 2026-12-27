@@ -8,7 +8,7 @@ const T_SHORT={atk:'红·辣',spa:'蓝·涩',def:'黄·酸',spd:'绿·苦',spe:'
 const T_STAT={atk:'物攻',spa:'特攻',def:'防御',spd:'特防',spe:'速度'};
 const T_ITEM={atk:'taste-spicy',spa:'taste-dry',def:'taste-sour',spd:'taste-bitter',spe:'taste-sweet'};
 const TYPE_ZH={normal:'一般',fire:'火',water:'水',electric:'电',grass:'草',ice:'冰',fighting:'格斗',poison:'毒',ground:'地面',flying:'飞行',psychic:'超能力',bug:'虫',rock:'岩石',ghost:'幽灵',dragon:'龙',dark:'恶',steel:'钢',fairy:'妖精'};
-const BIOME_ZH={flooded:'水草电',volcanic:'火山',crystal:'水晶',dark:'幽暗',ancient:'远古',galleries:'矿道'};
+const BIOME_ZH={flooded:'水草电',volcanic:'火山',crystal:'水晶',dark:'幽暗',ancient:'远古',galleries:'矿道',lush:'繁茂',industrial:'工业',frozen:'冰封',ossuary:'骸骨',hideout:'巢穴',meteor:'陨石'};
 const space='box-sizing:border-box;max-width:100%;min-width:0;overflow-wrap:anywhere;white-space:normal;';
 const soft='color:#b5c6da;font-size:12px;line-height:1.42';
 

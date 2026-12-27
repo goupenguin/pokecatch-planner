@@ -6,12 +6,14 @@ async function setup(browser,width,probe,beforeGame){
  const errors=[];
  const dir=path.resolve(process.env.CHROME515||'chrome');
  const manifest=JSON.parse(fs.readFileSync(path.join(dir,'manifest.json'),'utf8'));
+ // Firefox worker imports can bypass Playwright's page route.
+ const fixtureURL=browser.browserType().name()==='firefox'?(await require('./static454.cjs')())+'/':'https://pokecatch-online.app/';
  const page=await browser.newPage({viewport:{width,height:width<460?844:width<1000?1180:800},hasTouch:true,serviceWorkers:"block"});
  page.setDefaultTimeout(7000);
- const boot=read('fetch440-boot.js'),a=boot.indexOf('d='+String.fromCharCode(96)+'\n  <div id="app">')+3,html=boot.slice(a,boot.indexOf(String.fromCharCode(96),a));
+ const boot=read('fetch440-boot.js'),a=boot.indexOf('d='+String.fromCharCode(96)+'\n  <div id="app"')+3,html=boot.slice(a,boot.indexOf(String.fromCharCode(96),a));
  page.on('pageerror',e=>errors.push(e.message));
  await page.route('**/*',r=>{let p=new URL(r.request().url()).pathname;
- if(r.request().url()==='https://pokecatch-online.app/')return r.fulfill({contentType:'text/html',body:'<!doctype html><html lang="zh-Hans" class="px"><head><meta charset="utf-8"></head><body>'+html+'</body></html>'});
+ if(r.request().url()===fixtureURL)return r.fulfill({contentType:'text/html',body:'<!doctype html><html lang="zh-Hans" class="px"><head><meta charset="utf-8"></head><body>'+html+'</body></html>'});
  if(/^blob:|^data:/.test(r.request().url()))return r.continue();if(/^\/(?:data\/)?[\w.-]+\.(js|css|json)$/.test(p)&&fs.existsSync(dir+p))return r.fulfill({path:dir+p});
  if(/\.(png|gif|webp)$/.test(p))return r.fulfill({status:200,body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=','base64'),contentType:'image/png'});
  return r.abort();
@@ -30,10 +32,10 @@ async function setup(browser,width,probe,beforeGame){
   }
  },true);
  },{version:manifest.version,day:JSON.stringify({day:new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris'}).format(Date.now())})});
- await page.goto('https://pokecatch-online.app/',{waitUntil:'domcontentloaded'});
+ await page.goto(fixtureURL,{waitUntil:'domcontentloaded'});
  await page.addStyleTag({content:read('game440.css')});
  await page.addScriptTag({content:read('zh440.js')});
- await page.addScriptTag({content:fs.readFileSync(process.env.PCP_PUBLIC_APP||'dist/public509-app.js','utf8').replace(',qt()}()})();',',window.real440=a}()})();')});
+ await page.addScriptTag({content:require('./bootstrap576.cjs')(process.env.PCP_PUBLIC_APP||'dist/public509-app.js')});
  const mode=process.env.MODE515||'auto';
  const origin=process.env.REF515||(process.env.CHROME515?manifest.version:'working');
  await page.evaluate(({mode})=>{
@@ -42,7 +44,7 @@ async function setup(browser,width,probe,beforeGame){
    const st=browser.storage.local,write=st.set;
    window.writes515=0;
    st.set=async v=>{if(v.pcpSnap){writes515++;v=structuredClone(v)}return write(v)};
-   const a=real440,E=a.Game;E.load();const s=E.S;
+   const a=real440,E=a.Game;const s=E.S;
    Object.assign(s,{trainer:{id:498,since:651,name:'Demo'},money:4567000,team:[1,2,3,4,5,6],
     adv:{chapter:0,unlocked:101,badges:['Forêt','Maître Kanto','Maître Sinnoh'],nodes:[{name:'Route 1',type:'wild'}],node:0,gifts:{}},
     travel:{to:['johto','hoenn','sinnoh','unova','kalos']},travelTo:['johto','hoenn','sinnoh','unova','kalos']});

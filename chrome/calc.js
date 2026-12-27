@@ -21,7 +21,7 @@ C.validateCombat=d=>{
   if(d.ug){
     const r=d.ug.rules;
     if(![r?.LV0,r?.STEP,r?.CAMP,r?.GUARD_EVERY,r?.GUARD_MULT,r?.FOE_RANKS?.FROM,r?.FOE_RANKS?.EVERY,r?.FOE_RANKS?.AFTER,r?.RANK_MAX,r?.RANK_STAT,r?.EXTRA_FIGHTS?.FROM,r?.EXTRA_FIGHTS?.TO,r?.EXTRA_FIGHTS?.MAX,r?.FOE_DAMAGE].every(Number.isFinite))fail('地下规则');
-    for(const b of ['flooded','volcanic','crystal','dark','ancient','galleries']){
+    for(const b of ['flooded','volcanic','crystal','dark','ancient','galleries','lush','industrial','frozen','ossuary','hideout','meteor']){
       const set=d.ug.biomes?.[b];
       if(!set?.wild?.length||!set.guards?.length||[...set.wild,...set.guards].some(id=>!species.sp[id]))fail('地下对手 '+b);
     }
@@ -1252,8 +1252,10 @@ C.ugDepthFast=(b,team,sh,start=1,n=200,seed=7,samples=null)=>{
 // 守护者固定取 oe(f).high 等阶与 GUARD_MULT=2、随机营地在守护者之前（逢10层战后无营地）、250~400层额外野生战、
 // 战前洗牌 F() 与自动换人 ro()（含 +0.1 留场加成）、斩杀选招 Ds、多段/暴击/命中防连空 eo、
 // 异常状态（灼伤/中毒/麻痹/睡眠/冰冻/混乱）跨战持续直至营地 healTeam()、口味糖与禁用招式、坑道百变怪(#132)、以及真实步数与挖墙耗时。
-const UG_WALL_FROM={25:40000,50:35000,75:30000,100:25000,150:10000};
+const UG_WALL_FROM={25:28000,50:25000,75:22000,100:18000,150:10000};
 const UG_WALL_SLOW=[1.8,1.8,1.2,1];
+// 0.6.35: depth overrides the starting tier before survivor scaling.
+C.ugWallMs635=(start,floor,alive)=>(floor>=250?5000:(UG_WALL_FROM[start]??30000))*UG_WALL_SLOW[Math.max(0,Math.min(3,alive))];
 
 // Before Sinnoh some species are final evolutions only in the unlocked dex.
 const regionalFinals={
@@ -1285,6 +1287,7 @@ C.ugWild=(b,limit=721)=>{
   if(b==='galleries'&&D.bloc.sp[132])ids.add(132);
   if(b==='ancient')for(const id of ancientFairies)if(id<=limit&&D.bloc.sp[id])ids.add(id);
   for(const id of regionalFinals[b]?.[[151,251,386].indexOf(limit)]||[])ids.add(id);
+  for(const id of row.extra?.[[151,251,386,493,649].indexOf(limit)]||[])ids.add(id);
   const wild=ids.size?[...ids].sort((x,y)=>x-y):row.guards;
   regionalWild.set(key,wild);return wild;
 };
@@ -2168,7 +2171,7 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
   const wild=C.ugWild(b,limit),guards=C.ugGuards(b),nw=wild.length,ng=guards.length;
   const fixedPath=fixed?ugPath252(b,limit,start,fixed.seed,fixed.seq):null;
   const R=R0,F=R.FOE_RANKS,E=R.EXTRA_FIGHTS,RMAX=R.RANK_MAX,RSTAT=R.RANK_STAT,FOE_DMG=R.FOE_DAMAGE;
-  const wallBase=(UG_WALL_FROM[start]??45000)/2800;
+
   const rpk=RMAX+'|'+RSTAT;
   let rankPow=ugRankPowCache.get(rpk);
   if(!rankPow){rankPow=new Float64Array(RMAX+1);for(let r=0;r<=RMAX;r++)rankPow[r]=Math.pow(RSTAT,r);ugRankPowCache.set(rpk,rankPow)}
@@ -2231,7 +2234,7 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
           if(!fightStat3(al0,al1,al2,foes[idx],seed,run,f,fightIdx,aHp,aSt,aSlp,aBit,aCnf,aPity,aSR,order,stOut,FOE_DMG))break floors570;
         }
         cleared=f;
-        wallExtra+=0.83+wallBase*UG_WALL_SLOW[prevAlive];
+        wallExtra+=0.83+C.ugWallMs635(start,f,prevAlive)/2800;
         lastAt=Math.round(stOut[0]+wallExtra);
         prevAlive=(aHp[0]>0&&(aHp[0]*100>=mHp0||Math.round(aHp[0]/mHp0*100)>0)?1:0)+(aHp[1]>0&&(aHp[1]*100>=mHp1||Math.round(aHp[1]/mHp1*100)>0)?1:0)+(aHp[2]>0&&(aHp[2]*100>=mHp2||Math.round(aHp[2]/mHp2*100)>0)?1:0);
       }
@@ -2461,7 +2464,7 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
       }
       }
       cleared=f;
-      wallExtra+=0.83+wallBase*UG_WALL_SLOW[prevAlive<0?0:prevAlive>3?3:prevAlive];
+      wallExtra+=0.83+C.ugWallMs635(start,f,prevAlive)/2800;
       lastAt=Math.round(steps+wallExtra);
       if(fixed?.trace)fixed.trace.push([lastAt,...allies.map((a,i)=>Math.max(0,Math.round(aHp[i]/a.maxHp*100)))]);
       // Game stores HP fractions rounded to 2 decimals for wall speed.
@@ -6507,7 +6510,7 @@ C.storyCacheClear=()=>storyCache.clear();
 // ---- 地下主题轮次（游戏源码 variants/live.js：D / V / z / 出发时写 next，约 1261xxx–1276xxx）----
 // 6 个主题；每个湾出发前 V(bay) 保证 next[bay] 已掷好；出发时 next[bay]=D([刚用的主题], 其它湾当前/展示, 其它湾 next)。
 // D(...lists)：按 lists 从前到后整段排除，若空则少排除一段，直到有候选，再均随机。
-C.UG_THEMES=['flooded','volcanic','crystal','dark','ancient','galleries'];
+C.UG_THEMES=['flooded','volcanic','crystal','dark','ancient','galleries','lush','industrial','frozen','ossuary','hideout','meteor'];
 C.ugThemePool=(...lists)=>{const T=C.UG_THEMES;
   for(let n=lists.length;n>=0;n--){const ban=new Set();for(const L of lists.slice(0,n))for(const x of (Array.isArray(L)?L:[L]))if(x)ban.add(x);
     const pool=T.filter(k=>!ban.has(k));if(pool.length)return pool}return T.slice()};
