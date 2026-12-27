@@ -212,8 +212,8 @@ function render(box,snap,D,api={}){
   el(head,done.length+' / '+items.length+' 只已毕业（'+pct+'%）','font-size:14px;font-weight:750;color:#8bf3d4','div');
   const barBg=el(hero,'','height:7px;border-radius:99px;background:#0e1222;overflow:hidden;margin:8px 0');
   el(barBg,'','height:100%;width:'+pct+'%;background:linear-gradient(90deg,#8b5cf6,#8aa6ff,#62dfcd);border-radius:99px');
-  el(hero,'已有待练 '+todo.length+' 只 · 待收集 '+missing.length+' 只 · 覆盖 18 系糖厂 + 16 方块首领 + '+ugCount+' 地下生态',soft+';color:#d0e6f5');
-  el(hero,(data.scope==='allMega'?'含尚未开放的传说 Mega，仅供规划。':'含已预告的原始固拉多。')+'本体与 Mega 分开统计，各自固定口味。',soft+';margin-top:3px');
+  el(hero,'已拿到、还要练的有 '+todo.length+' 只 · 待收集 '+missing.length+' 只 · 覆盖 18 系糖厂 + 16 方块首领 + '+ugCount+' 个地下主题',soft+';color:#d0e6f5');
+  el(hero,(data.scope==='allMega'?'含尚未开放的传说 Mega，仅供规划。':'含已预告的原始固拉多。')+'普通形态和 Mega 分开算，各有固定口味。',soft+';margin-top:3px');
 
   // 2. VX581: Unified Today + Inventory-Aware Top-3 Priority Card (merges spot + roi570 into 1 card)
   const stockRoi=G.PCP_UI570?.endgameStockRoi?.(data,snap)||[];

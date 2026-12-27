@@ -366,7 +366,7 @@ function audit441(job,target,nm){
   const recent=bloc?blocReceipt477(job,target):kind==='candy'&&last?.day===day&&last.type===arg&&last.at>target.last&&last.team?.length===6;
   const live=recent?last.team:bloc?null:snap.eventTeams?.[kind];
   const source=recent?'最近一趟实战':'已存队伍';
-  if(!bloc&&!live?.length)return ['暂无可核对的队伍。'];
+  if(!bloc&&!live?.length)return ['还没读到能核对的队伍。'];
   const team=live?.map(String),byId=new Map(snap.mons.map(m=>[String(m.u),m]));
   const rows=[bloc?(recent?'方块第 '+job.used+' 场实战':'方块上阵顺序待核'):source+(recent?'':' · 暂无新实战记录')];
   const waiting=target.picked.filter(x=>{
@@ -400,7 +400,7 @@ function compare446(box,res,now,job,nm,open){
     const key=m=>m.i+':'+Number(!!m.s),level=m=>m.l+' 级 · '+(m.r??0)+' 阶';
     const sources=new Map(res.sources.map(x=>[x.key,x]));
     const label=m=>nm(m)+(m.i===711?'（中尺寸）':'');
-    add(panel,res.kind==='candy'?'糖厂仅初筛参考，实际增益见上方推荐。':'图鉴满配参考，单练增益见上方推荐。',soft+';font-size:11.5px;margin:2px 0 6px');
+    add(panel,res.kind==='candy'?'糖厂仅初筛参考，实际增益见上方推荐。':'这里按图鉴里的宝可梦都练满来算。单练一只能多拿多少，看上方推荐。',soft+';font-size:11.5px;margin:2px 0 6px');
     const grid=add(panel,'',space+'display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:6px');
     for(const [i,m] of ref.team.entries()){
       const x=sources.get(key(m)),slot=now.team.findIndex(a=>key(a)===key(m));
@@ -891,7 +891,7 @@ function screen(box,res,job,api){
     });
   }
   const list=add(box,'',space);list.dataset.gradList405='';
-  if(!ranked.top.length)add(list,ranked.rest.length?'暂不推荐单练，可选几只一起算。':'这批候选都已练满或正在派遣。',soft);
+  if(!ranked.top.length)add(list,ranked.rest.length?'暂不推荐单练，可选几只一起算。':'这些宝可梦都已练满或还在地下。',soft);
   function renderRow(x,rank){
     const r=x.after;
     const el=add(list,'',space);el.dataset.row403=x.key;

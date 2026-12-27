@@ -618,7 +618,7 @@ function forecast426(container,memory){
       aim.value==='center'?point?aimText475(point):'经典省币（×1 单投正中线 X=136，回币约 40.2%）：仅橙/超宝石在安全内廊[112..160]抢救，进化石与低档宝石绝不偏边':
       aim.value==='items'?point?aimText475(point):'暂无可用位置，先投中间三点':
       aim.value==='pulse'?'在中间三个位置轮换投币':'上一枚落下就投，不等待瞄准';
-    set(modeInfo,aim.value==='value'?aimInfo+'。投前实帧校验防偏边，橙/超级宝石必留。':(aim.value==='alakazite'||aim.value==='alakazite3'||aim.value==='center')?aimInfo+'。投前实帧校验防移动端掉帧漂移，刷齐 2 颗胡地石净花最低。':aim.value==='items'?aimInfo+(limit510>=protectAt510?
+    set(modeInfo,aim.value==='value'?aimInfo+'。投币前再核对位置，避免投偏。橙/超级宝石必留。':(aim.value==='alakazite'||aim.value==='alakazite3'||aim.value==='center')?aimInfo+'。投币前再核对位置，防止手机卡顿时投偏。目标是用最少的币刷齐 2 颗胡地石。':aim.value==='items'?aimInfo+(limit510>=protectAt510?
       left510>64?'。长局优先救偏移和稀有道具，可能多耗币。':'。收尾优先推近处道具。':
       '。道具优先，满 '+protectAt510+' 投加强侧边纠偏，可能多耗币。'):aimInfo);
     // Exact inputs to the read-only item report. Recheck the live counters

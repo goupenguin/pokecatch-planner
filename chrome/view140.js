@@ -15,7 +15,7 @@ function salvageNote590(result,reset){
     const ev=G.PCC.ugSalvageCompare(null,rows);
     if(!ev||![ev.strategyALegendary,ev.purchasableInt,ev.shardRemainder].every(Number.isFinite))return '';
     const shop=ev.shopAvailable===true?'':ev.shopAvailable===false?'（商店未挂牌）':'（商店挂牌未知）';
-    return '策略A 直掉＋升档≈'+fmt(ev.strategyALegendary)+'颗传说 · 策略B 拆低阶余量＋直掉：'+
+    return '策略A 直掉＋升档≈'+fmt(ev.strategyALegendary)+'颗传说 · 策略B 拆多余低阶＋直掉：'+
       (ev.shopAvailable===false?'若挂牌':'')+'可买 '+ev.purchasableInt+' 颗 / 余 '+Math.floor(ev.shardRemainder)+' 碎片'+shop+'· 至尊不可拆';
   }catch{ return '' }
 }
@@ -73,7 +73,7 @@ function towerGoal215(body,res,job,by,label,portrait){
   const chosen=towerRoute303(res);
   const result=chosen.at(-1);
   if(!result){
-    add(body,res.checked<res.total?'这批强力主力尚未找到单只提层，点下方继续深搜或等后台静默算完。':'已搜完全部候选，暂未找到有效提升。','color:#ffda88');
+    add(body,res.checked<res.total?'还没找到练哪一只能多打几层。可以点下方继续算，也可以等后台算完。':'都算过了，没找到单练一只就能多打几层的办法。','color:#ffda88');
     return;
   }
   const complete=result.hits===n;

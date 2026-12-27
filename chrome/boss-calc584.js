@@ -603,7 +603,7 @@
       const d=(r.win-state.baseline.win)*100;
       if(Math.abs(d)>=0.05){
         deltaHtml=`<span class="bc584-delta ${d>0?'up':'dn'}">${d>0?'+':''}${d.toFixed(1)}% ${d>0?'↑':'↓'}</span>`;
-      }else deltaHtml='<span class="bc584-delta eq">与基线持平</span>';
+      }else deltaHtml='<span class="bc584-delta eq">和对照队一样</span>';
     }
     const meta=[
       `95% 区间 ${lo}–${hi}`,
@@ -757,7 +757,7 @@
         <button type="button" class="chip" data-bc584-act="fill-saved">🎮 填入游戏预设队</button>
         <button type="button" class="chip" data-bc584-act="rank-loans">🤝 自动挑最强借宠</button>
         <button type="button" class="chip" data-bc584-act="refresh-friends">↻ 刷新好友借宠</button>
-        <button type="button" class="chip" data-bc584-act="set-base">📌 设为对照基线</button>
+        <button type="button" class="chip" data-bc584-act="set-base">📌 用这队作对照</button>
         <button type="button" class="chip" data-bc584-act="reset-orig">🔄 还原原参数</button>
         <button type="button" class="chip primary" data-bc584-act="recalc">⚡ 立即重算</button>
       </div>

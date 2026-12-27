@@ -158,7 +158,7 @@ function tradeDialog428({Observer,idOf,shiny,load,snapshot,request,active,syncin
       demandInfo.commitMin+' 分钟高需求承诺':'';
     const unknown=offline||band===undefined||isShiny&&band===3&&!commitment;
     const text=exhausted?(short?'名额已满':'本档今日异色名额已满'):
-      concurrentFull?(short?'已满 3 单':(isShiny?'同时在途异色单已满 3 笔':'同时在途挂单已满 3 笔')):
+      concurrentFull?(short?'已满 3 单':(isShiny?'同时在途异色单已满 3 笔':'已有 3 笔挂单，等空出名额再挂')):
       unknown?'未知需求':
       target.classList.contains('any')&&band>0?(short?'目标随机':'目标随机 · 发布后显示接单时间'):
       commitment&&short?'100% · ≤'+demandInfo.commitMin+'分':
@@ -175,12 +175,12 @@ function tradeDialog428({Observer,idOf,shiny,load,snapshot,request,active,syncin
     }
     tag.style.color=exhausted||concurrentFull||band===0||text.includes('不会成交')?'var(--caution,#ffc66c)':'var(--trade,#64d7ff)';
     if(tag.textContent!==text)tag.textContent=text;
-    if(short)tag.title=text.includes('%')?'预估成交率 · 成交单平均耗时':text;
+    if(short)tag.title=text.includes('%')?'预计成交率 · 成交的话，平均要等多久':text;
     if(!short){
       let tipText='';
       if(!unknown&&!exhausted&&!concurrentFull&&isShiny&&!target.classList.contains('any')&&(band===1||band===2)){
         const bw=bestWindow577([...result],true,now,band);
-        tipText=bw?'稍等 '+bw.time+' '+bw.mood+'挂：约 '+Math.round(bw.p*100)+'% 能成'+(bw.avg?' · 均'+bw.avg+'分':''):'实际接单时间待发布后核对';
+        tipText=bw?'稍等 '+bw.time+' '+bw.mood+'挂：约 '+Math.round(bw.p*100)+'% 能成'+(bw.avg?' · 均'+bw.avg+'分':''):'挂单后再看实际接单时间';
       }
       if(isShiny){
         const held=ledger?.active[tier],used=ledger?.used[tier];

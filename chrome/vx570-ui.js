@@ -64,14 +64,14 @@ function dailyCockpit(snap, D, ctx = {}){
   const idleSlots = Math.max(0, maxSlots - activeSlots);
   const ugTone = !u ? 'muted' : claimable > 0 ? 'warn' : (idleSlots > 0 && runsLeft > 0) ? 'info' : 'ok';
   const ugText = !u
-    ? '暂未读取到地下通道数据'
+    ? '还没读到地下通道的记录'
     : claimable > 0
       ? `${claimable} 队已回城可领奖 · 空槽 ${idleSlots}`
       : runsLeft === 0
         ? `今日 ${perDay} 趟已派满${activeSlots ? ` · 在途 ${activeSlots} 队` : ''}`
         : idleSlots > 0
-          ? `空闲 ${idleSlots} 槽可派 · 今日余 ${runsLeft} 趟`
-          : `${maxSlots} 队全部在途中 · 无需操作`;
+          ? `还有 ${idleSlots} 个空位 · 今天剩 ${runsLeft} 趟`
+          : `${maxSlots} 队都在路上，等它们回来就行`;
 
   // Row 2: Candy Factory & Pokébloc Boss
   const evCandy = G.PCP?.eventDaily ? G.PCP.eventDaily(snap, 'candy', now, today) : null;
@@ -101,7 +101,7 @@ function dailyCockpit(snap, D, ctx = {}){
   if(hasLock) evtParts.push('锁闪 ' + nm(ctx.lock.id));
   if(expiringTrade) evtParts.push('有交换单 30 分钟内到期');
   else if(trade) evtParts.push(`交换在途 ${offersUsed}/${offersMax}`);
-  const evtText = evtParts.join(' · ') || '暂无临近到期提醒';
+  const evtText = evtParts.join(' · ') || '暂时没有快到期的活动或交换';
 
   // Row 4: Nursery Eggs & Spiky-Eared Pichu
   const eggs = Array.isArray(snap.eggs) ? snap.eggs : [];
@@ -126,7 +126,7 @@ function dailyCockpit(snap, D, ctx = {}){
       roiTone = top.readyNow ? 'ok' : 'info';
       roiText = `${top.x.s ? '✨' : ''}${nm(top.x.i)}（通用 ${top.x.total} 场）· ${top.readyNow ? '库存已齐可毕业' : top.x.deficit}`;
     }else if(sum && !sum.todo.length){
-      roiTone = 'ok'; roiText = '已持有终极核心全毕业 ✓';
+      roiTone = 'ok'; roiText = '已有的主力都练满了 ✓';
     }
   }catch(_){}
 
