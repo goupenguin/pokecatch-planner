@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|PLAN666|6.5.19 传说超级团体战 普通捕获 首领 难度 借宠 推荐队 MEGA-RAID-SIZE-635|chrome/boss-calc584.js|tests/plan666-raid.test.cjs tests/plan666-raid.official.cjs tests/vx584-boss-calc.ui.cjs QA-6.5.19.md|
 |VX652|6.5.18 喂糖 经验条 回执 重建 更新延迟 暂停 速度 卡顿|chrome/game.js|tests/vx649-feed-counts.ui.cjs tests/vx636-feed.ui.cjs tests/vx636-safety.ui.cjs tests/vx649-rare.ui.cjs QA-VX652.md|
 |PLAN665|6.5.17 地下 六起点 占用 传说宝石 至尊晶洞 UG635-UI UG635-META 卡洛斯|chrome/app.js chrome/strategy.js chrome/core.js chrome/game.js chrome/calc.js chrome/compute.js chrome/training140.js|tests/plan665-ug-comparison.test.cjs tests/plan665-ug.official.cjs tests/plan665-ug-comparison.ui.cjs tests/plan665-ug-native.ui.cjs QA-6.5.17.md|
 |VX651|6.5.16 性能 负载 实时检查 游戏厅 悬浮条 自动避让 顶层按钮 野生 倒计时|chrome/game.js|tests/vx584-overnight-load.test.cjs tests/vx651-watch.ui.cjs tests/hud443.ui.cjs tests/hud539.ui.cjs tests/dom466.test.cjs tests/hud440.ui.cjs tests/hud448.ui.cjs tests/perf557.ui.cjs tests/vx647-load.ui.cjs QA-VX651.md|
