@@ -6219,8 +6219,62 @@ function passengerPrefix443(candidates,order,scores){
   }
   return top;
 }
-function scoredPassengers165(s,lines,legal,team){
-  const day=G.PCP.ugDate(),held=new Set(G.PCP.raidGuard106(s,day).held);
+// Queue membership may change ordering, never eligibility. The account,
+// game day and exact owned form must still match at the time of selection.
+C.passengerOrder645=(s,order,day=G.PCP.ugDate())=>{
+  if(!order||!day||order.day!==day||s?.lockOnly||!order.owner||order.owner!==G.PCP.ugOwner(s)||
+    !Array.isArray(order.targets)||order.targets.length>2)return null;
+  const skip=order.skip??[];
+  if(!Array.isArray(skip)||skip.length>180||(!order.targets.length&&!skip.length)||
+    skip.some(id=>typeof id!=='string'||!/^[a-z0-9]{1,18}$/.test(id)))return null;
+  const targets=[];
+  for(const x of order.targets){
+    if(!Number.isSafeInteger(x?.i)||x.i<=0||typeof x.s!=='boolean'||typeof x.id!=='string'||
+      !/^[a-z0-9]{1,18}$/.test(x.id)||skip.includes(x.id)||targets.some(y=>y.id===x.id))return null;
+    targets.push({i:x.i,s:x.s,id:x.id});
+  }
+  return {owner:order.owner,day,targets,skip:[...new Set(skip)]};
+};
+const passengerId645=m=>G.PCP.inputHash(JSON.stringify([String(m.u),m.i,!!m.s]));
+C.validPassengerSwap645=(s,before,team,lines,order,requireMatch=true)=>{
+  const queue=C.passengerOrder645(s,order);
+  if(!queue||before?.length!==6||team?.length!==6||s.team?.length!==6||
+    before.some((u,j)=>String(u)!==String(s.team[j]))||String(team[0]?.u)!==String(before[0]))return false;
+  const held=new Set(G.PCP.raidGuard106(s,queue.day).held.map(String));
+  for(const bay of s.under?.slots||[])for(const u of bay?.mons||[])held.add(String(u));
+  for(const u of s.candy?.run?.mons||[])held.add(String(u));
+  const by=new Map(s.mons.map(m=>[String(m.u),m]));
+  let matched=false,changed=false;
+  for(let j=1;j<6;j++){
+    const a=by.get(String(before[j])),m=team[j];
+    if(!m||!a)return false;
+    if(String(m.u)===String(a.u))continue;
+    if(a.l<(lines?.[a.r]||100)||a.protected||held.has(String(a.u))||m.w!=='box'||m.protected||m.noEgg||
+      m.link89||m.l>=(lines?.[m.r]||100)||held.has(String(m.u))||String(m.u).startsWith('f:'))return false;
+    const id=passengerId645(m);
+    if(queue.skip.includes(id)||!(m.fav||m.r>0||m.s))return false;
+    changed=true;
+    if(queue.targets.some(t=>t.i===m.i&&t.s===!!m.s&&t.id===id))matched=true;
+  }
+  return changed&&(!requireMatch||!queue.targets.length||matched);
+};
+function queueCandidates645(candidates,list){
+  if(!list)return null;
+  const targets=[];
+  for(const t of list){
+    let chosen=null;
+    for(const m of candidates){
+      if(m.i!==t.i||!!m.s!==t.s||m.link89||String(m.u).startsWith('f:'))continue;
+      if(t.id!==passengerId645(m))continue;
+      if(chosen)return null;
+      chosen=m;
+    }
+    if(chosen)targets.push(chosen);
+  }
+  return targets.length?targets:null;
+}
+function scoredPassengers165(s,lines,legal,team,queue){
+  const day=G.PCP.ugDate(),held=new Set(G.PCP.raidGuard106(s,day).held.map(String));
   for(const bay of s.under?.slots||[])for(const id of bay?.mons||[])held.add(String(id));
   for(const id of s.candy?.run?.mons||[])held.add(String(id));
   if(!team.some((m,j)=>j&&m.l>=(lines?.[m.r]||100)&&!m.protected&&!held.has(String(m.u))))return null;
@@ -6244,7 +6298,11 @@ function scoredPassengers165(s,lines,legal,team){
   const board=G.PCGIANT_GLOBAL;
   if(!rating165||rating165.board!==board||rating165.bloc!==D.bloc)
     rating165={board,bloc:D.bloc,index:C.scoreIndex(board)};
-  const {scores}=rating165.index(candidates,passengerBonus166(s,day),true);
+  const plan=queue&&C.passengerOrder645(s,queue,day);
+  const preferred=plan&&queueCandidates645(candidates,plan.targets);
+  // If the selected members fill every available position there is no
+  // reason to rank hundreds of other box members.
+  let scores=preferred?null:rating165.index(candidates,passengerBonus166(s,day),true).scores;
   const priority=m=>{
     const x=scores.get(m.u);
     return x?x.base*.7+x.training*.3:-1;
@@ -6256,13 +6314,17 @@ function scoredPassengers165(s,lines,legal,team){
   for(let j=1;j<6;j++){
     const prev=team[j];
     if(!done(prev)||prev.protected||held.has(String(prev.u)))continue;
-    const install=m=>{
+    const install=(m,queued=false)=>{
+      // Check only proposed replacements, not the whole box.
+      if(plan?.skip.length&&plan.skip.includes(passengerId645(m)))return false;
       team[j]=m;
       if(!legal(team)){team[j]=prev;return false}
-      const x=scores.get(m.u);
-      changes.push({j,from:prev.i,to:m.i,...(x?{base:x.base,training:x.training,priority:priority(m)}:{})});
+      const x=scores?.get(m.u);
+      changes.push({j,from:prev.i,to:m.i,...(queued?{queued:true,shiny:!!m.s}:{}),...(x?{base:x.base,training:x.training,priority:priority(m)}:{})});
       return true;
     };
+    if(preferred?.some(m=>!team.includes(m)&&install(m,true)))continue;
+    scores??=rating165.index(candidates,passengerBonus166(s,day),true).scores;
     // The usual single-seat case still requires just one linear selection.
     if(!sorted&&!changes.length){
       let best=candidates[0],bestFav=Number(!!best.fav),bestPriority=priority(best);
@@ -6311,7 +6373,7 @@ function scoredPassengers165(s,lines,legal,team){
     if(legal(team))return {changes:[{j:seat,from:prev.i,to:best.i}],team};
   }
 
-C.pilotPassengers162=(s,lines,legal,requireScores=false)=>{
+C.pilotPassengers162=(s,lines,legal,requireScores=false,queue=null)=>{
   const ids=s.team,mons=s.mons;
   if(ids?.length!==6||!mons)return null;
   // Find the six seats once. The common one-passenger swap only needs
@@ -6335,8 +6397,8 @@ C.pilotPassengers162=(s,lines,legal,requireScores=false)=>{
     if(j&&m.l>=(lines?.[m.r]||100)){due++;seat=j}
   }
   if(!due||found!==6)return null;
-  if(D.species&&C.passengerData165())return scoredPassengers165(s,lines,legal,team);
-  if(requireScores)return {needsData:true};
+  if(D.species&&C.passengerData165())return scoredPassengers165(s,lines,legal,team,queue);
+  if(requireScores||queue&&C.passengerOrder645(s,queue))return {needsData:true};
   if(due===1&&!(s.towerInput?.to??s.link?.to)&&!(s.linkSide??s.link?.side)){
     const result=singleSeat300(mons,team,seat,lines,legal,last);
     if(result!==undefined)return result;

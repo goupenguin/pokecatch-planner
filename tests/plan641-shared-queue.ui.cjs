@@ -19,6 +19,7 @@ async function test(browser,name,w,h){
     const mons=entries.map(([i,s,plus],n)=>({u:'case-'+n,i,s,l:75,r:5,w:'box',x:0,taste:{up:{[plus]:25}}}));
     const snap={seed:{id:'qa-641',since:1},story:{unlocked:100,badges:['Maître Kalos']},travelTo:['kanto','johto','hoenn','sinnoh','unova','kalos'],mons,items:{'rare-candy':25},under:{gems:{}}};
     const opts={todayCandy:entries[1][4][0],name:id=>d.species.sp[id].n};
+    window.orders645=[];opts.onQueue=order=>orders645.push(order);
     window.draw641=(s=snap)=>PCEndgameView565.render(document.querySelector('#hub'),s,d,opts);
     window.home641=()=>PCP_UI570.dailyCockpit(snap,d,opts);
     window.next641=()=>{
@@ -51,7 +52,27 @@ async function test(browser,name,w,h){
   assert.match(await page.evaluate(()=>home641()),/队列已暂停/);
   await click(card,'resume');
   await card.locator('[data-fold631="options641"] summary').click();
+  assert.equal(await page.evaluate(()=>orders645.at(-1)),null);
+  await click(card,'follow');
+  assert.equal(await page.evaluate(()=>orders645.at(-1)?.targets?.length),2);
+  const skipId=await page.evaluate(()=>orders645.at(-1).targets[0].id);
+  await click(first,'skip');
+  assert.deepEqual(await page.evaluate(()=>orders645.at(-1).skip),[skipId]);
+  assert(!(await page.evaluate(()=>orders645.at(-1).targets.map(t=>t.id))).includes(skipId));
+  const hidden=card.locator('[data-fold631="pending641"]');
+  if(!await hidden.evaluate(n=>n.open))await hidden.locator('summary').click();
+  await click(card,'restore');
+  assert.deepEqual(await page.evaluate(()=>orders645.at(-1).skip),[]);
+  assert.equal(await page.evaluate(()=>orders645.at(-1).targets[0].id),skipId);
+  await click(card,'pause');
+  assert.equal(await page.evaluate(()=>orders645.at(-1)),null);
+  await click(card,'resume');
+  assert.equal(await page.evaluate(()=>orders645.at(-1)?.targets?.length),2);
   await click(card,'one');
+  assert.equal(await page.evaluate(()=>orders645.at(-1)?.targets?.length),1);
+  await page.screenshot({path:path.join(dir,name+'-follow-'+w+'.png')});
+  await click(card,'unfollow');
+  assert.equal(await page.evaluate(()=>orders645.at(-1)),null);
   assert.equal(await second.count(),0);
   await click(card,'ug');
   assert.match(await card.innerText(),/地下优先/);
