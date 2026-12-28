@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|PLAN669|6.5.23 玩家报错 复制 下载 诊断 文件名 换队失败 30秒 隐私|chrome/diag569.js chrome/report669.js chrome/app.js chrome/game.js chrome/hud-health.js|tests/plan669-report.test.cjs tests/plan669-report.ui.cjs tests/plan669-packed.ui.cjs tests/plan669-extensions.ui.cjs tests/vx569.ui.cjs QA-6.5.23.md|
 |PLAN668|6.5.22 UI24 常亮 顶栏 遮挡 保存 设置 加载|chrome/wake-lock.js|tests/plan668-wake.ui.cjs tests/wake492.test.cjs tests/power492.test.cjs QA-6.5.22.md|
 |VX653|6.5.21 平板 悬浮条 工具 展开 搜索框 野生倒计时 重复定位 整页负载|chrome/game.js|tests/hud539.ui.cjs tests/hud443.ui.cjs tests/dom466.test.cjs tests/vx647-load.ui.cjs QA-VX653.md|
 |PLAN667|6.5.20 首领 4 5 6 人 全胜 速度 重开时间 怒气 MEGA-RAID-SIZE-635|chrome/boss-calc584.js chrome/app.js chrome/calc.js chrome/worker.js|tests/plan667-sizes.test.cjs tests/plan667-sizes.ui.cjs tests/plan667-packed.ui.cjs tests/plan667-rage.official.cjs QA-6.5.20.md|
