@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "6.5.5",
-  "description": "6.5.5：一键喂糖时，扣糖和经验确认后就继续。连续喂糖只在结束时检查页面动画，未确认会停下，仍可随时取消。",
+  "version": "6.5.6",
+  "description": "6.5.6：只换一只时直接拖进目标位置，保留其余队员。修复浏览器拒绝保存时连续报错、重新打开仍读到旧快照和同步开关误提示。",
   "permissions": [
     "alarms",
     "storage",

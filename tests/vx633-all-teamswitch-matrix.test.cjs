@@ -457,6 +457,26 @@ async function matrix(browser,engine,width,height){
     await safety(page);
   });
   if(process.argv.includes('--pick-summary-only'))return;
+  await run(async page=>{
+    await inject(page);
+    const c={key:'candy',attr:'cr-team',size:6,own:team(20),loans:[]};
+    await page.evaluate(before=>{
+      const g=client633.Game;
+      g.S.eventTeams.candy=before;g.save();test633.refresh();
+      window.moves655=[];
+      document.addEventListener('pointerdown',e=>{
+        const tile=e.target.closest?.('#evt-team .slot,#evt-pc .pc-cell');
+        if(tile)moves655.push(tile.dataset.uid);
+      },true);
+    },c.own);
+    c.own[3]='m26';
+    await scene(page,c);
+    const r=await receipt(page,c);
+    assert.deepEqual(r.saved.candy,c.own);assert.deepEqual(r.slots,c.own);
+    assert.deepEqual(await page.evaluate(()=>moves655),['m26'],'a single replacement may not clear the tail');
+    await close(page);
+  });
+  if(process.argv.includes('--single-only'))return;
   await run(async page=>{await inject(page);await fallback(page)});
   await run(async page=>{
     await inject(page);

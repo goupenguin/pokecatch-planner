@@ -597,7 +597,12 @@ function runScheduler(){
   }finally{running489=false;if(!dead())startScheduler(delay)}
 }
 function setPaused(value,persist=true){
-  paused=!!value;if(paused&&typeof invalidateSave==='function')invalidateSave();if(persist)try{localStorage.setItem('pcpPaused',paused?'1':'0');(globalThis.browser||globalThis.chrome).storage.local.set({pcpPaused:paused})?.catch?.(err=>swallow588('pause.store',err))}catch(err){swallow588('pause.store',err)}
+  paused=!!value;
+  if(paused&&typeof invalidateSave==='function')invalidateSave();
+  if(persist){
+    try{localStorage.setItem('pcpPaused',paused?'1':'0')}catch(err){swallow588('pause.local',err)}
+    try{(globalThis.browser||globalThis.chrome).storage.local.set({pcpPaused:paused})?.catch?.(err=>swallow588('pause.store',err))}catch(err){swallow588('pause.store',err)}
+  }
   if(paused){stopScheduler();for(const [key,t] of timers)if(!t.repeat&&t.id){window.clearTimeout(t.id);timers.delete(key)}try{window.__pcpStopFarm&&window.__pcpStopFarm()}catch(err){swallow588('pause.stop',err)}obsEach('suspend');for(const id of frames)window.cancelAnimationFrame(id);frames.clear();try{window.__pcpCloseForPause&&window.__pcpCloseForPause()}catch(err){swallow588('pause.stop',err)}}
   else {for(const t of timers.values())if(t.repeat)t.next=Date.now()+t.period;PERF.until=0;startScheduler();obsEach('resume');try{window.__pcpBarRefresh&&window.__pcpBarRefresh()}catch(err){swallow588('hud.refresh',err)}try{if(typeof offerSave==='function')offerSave('resume',true)}catch(err){swallow588('save.continue',err)}}
   document.documentElement.classList.toggle("pcp-night",saving110()&&!paused);
