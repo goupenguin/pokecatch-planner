@@ -1,11 +1,11 @@
 'use strict';
-// Exercise a native save that has settled while the visible candy count still lags.
-// Only the offline synthetic card's displayed count is delayed; the game owns every save.
+// Exercise a native save that has settled before the visible count or XP.
+// Only the offline synthetic card's labels are delayed. The game owns every save.
 const fs=require('node:fs'),cp=require('node:child_process'),assert=require('node:assert/strict');
 const run=require('./candy514.ui.cjs');
 const old=cp.execFileSync('git',['show',(process.env.REF649||'6a714ee0')+':chrome/game.js'],
   {encoding:'utf8',maxBuffer:16e6,windowsHide:true});
-const prevXP=cp.execFileSync('git',['show','16ba5ba7:chrome/game.js'],
+const prevXP=cp.execFileSync('git',['show','288e03ba:chrome/game.js'],
   {encoding:'utf8',maxBuffer:16e6,windowsHide:true});
 const current=fs.readFileSync('chrome/game.js','utf8');
 function prepare(mode){
@@ -16,7 +16,7 @@ function prepare(mode){
  const counts=window.counts649={large:0,clicks:0,seen:0,early:0,times:[],fast:0,watched:0,observing:new Set()};
  window.MutationObserver=class extends window.MutationObserver{
   observe(node,options){
-   if(node.matches?.('.dc-candy > i')){counts.observing.add(this);counts.watched++}
+   if(node.matches?.('.dc-candy > i,.xpbar > span')){counts.observing.add(this);counts.watched++}
    return super.observe(node,options);
   }
   disconnect(){counts.observing.delete(this);return super.disconnect()}
@@ -41,6 +41,19 @@ function prepare(mode){
    // The fixture's original writer retains the first span. Mirror its output
    // into a replacement as a re-render would, or remove the visible bar only.
    if(mode==='xpGone'&&counts.clicks===5){xp.remove();return ret}
+   if(['xpCancel','xpMax','xpLate','xpStock'].includes(mode)&&counts.clicks===5){
+    const current=xp.textContent;
+    // Keep the correct remainder but show a different XP requirement.
+    xp.textContent=mode==='xpMax'?current.split('/')[0]+'/ 1':prior;
+    if(mode==='xpLate'||mode==='xpStock')setTimeout(()=>{
+     if(mode==='xpStock'){
+      E.addItem('rare-candy',1);E.save();
+      document.querySelector('.dc-candy:has(> img[src*="rare-candy"]) i').textContent='233';
+     }
+     xp.textContent=current;counts.seen++;
+    },55);
+    return ret;
+   }
    if(mode==='xpSwap'){
     const next=sourceXP.cloneNode(true);
     xp.replaceWith(next);sourceXP.textContent='';
@@ -74,13 +87,13 @@ function prepare(mode){
   return ret;
  };
 }
-async function check(mode,source){
+async function check(mode,source,isRef=false){
  let r;
  const content=source.replace('async function run503(view){','$&counts649.start=performance.now();')
   .replace("function finish503(view,message=''){","$&if(view?.job){counts649.end=performance.now();counts649.message=message;counts649.fast=view.job.fastHits||0;}");
  await run('long',{prepare,prepareArg:mode,content,probe:async page=>{
   await page.locator('[data-pcp=feed503]').tap();
-  if(mode==='cancel'){
+  if(mode==='cancel'||mode==='xpCancel'){
    await page.waitForFunction(()=>counts649.clicks===5);
    await page.waitForTimeout(80);
    await page.locator('[data-pcp=feed503]').tap();
@@ -94,17 +107,17 @@ async function check(mode,source){
     p95:+diff[Math.floor(diff.length*.95)].toFixed(1),
     state:[m.level,m.xp,real440.Game.S.items,at440.map(x=>x[2]),c.message]};
   });
-  if(source!==prevXP||!mode.startsWith('xp'))assert.equal(r.early,0,'no new click before the previous count appears');
+  if(!isRef||!mode.startsWith('xp'))assert.equal(r.early,0,'no new click before the previous count appears');
   assert.equal(r.state[3].length,r.clicks);
   assert.equal(r.live,0,'no counter observer remains after the job');
-  assert.equal(r.state[2]['rare-candy'],mode==='stock'?233:232);
-  if(mode==='xpGone'){
-   assert.equal(r.clicks,5,'detached XP text cannot acknowledge the fifth dose');
+  assert.equal(r.state[2]['rare-candy'],mode==='stock'||mode==='xpStock'?233:232);
+  if(mode==='xpGone'||mode==='xpMax'){
+   assert.equal(r.clicks,5,'missing or inconsistent XP cannot acknowledge the fifth dose');
    assert.equal(r.seen,4);assert.match(r.state.at(-1),/未确认扣糖/);
-  }else if(mode==='stock'){
+  }else if(mode==='stock'||mode==='xpStock'){
    assert.equal(r.clicks,5);assert.equal(r.seen,5);
    assert.match(r.state.at(-1),/实际库存或经验与预计不符/);
-  }else if(mode==='cancel'){
+  }else if(mode==='cancel'||mode==='xpCancel'){
    assert.equal(r.clicks,5);assert.equal(r.seen,4);
    assert.match(r.state.at(-1),/已取消/);
   }else if(mode==='missing'){
@@ -121,24 +134,28 @@ async function check(mode,source){
 (async()=>{
  const rounds=Number(process.env.REPEAT649)||1;
  const args=process.argv.slice(3);
- const modes=['micro','task','sync','late','missing','cancel','replace','stock','xpSwap','xpGone','xpMicro','xpTask'];
+ const guarded=['xpGone','xpMax','xpCancel','xpLate','xpStock'];
+ const modes=['micro','task','sync','late','missing','cancel','replace','stock','xpSwap','xpMicro','xpTask',...guarded];
  for(const mode of args.length?args:modes){
   assert.ok(modes.includes(mode));
   const pairs=[];
   for(let i=0;i<rounds;i++){
    const rows=[];
    const ref=mode.startsWith('xp')?prevXP:old;
-   if(mode==='xpGone'){
+   if(guarded.includes(mode)){
     const result=await check(mode,current);
-    assert.equal(result.fast,4);assert.ok(result.ms>=950);
+    assert.equal(result.fast,mode==='xpLate'?77:4);
+    if(mode==='xpGone'||mode==='xpMax')assert.ok(result.ms>=950);
+    if(mode!=='xpGone')assert.ok(result.watched>0);
+    if(mode==='xpLate')assert.equal(result.large,1);
     continue;
    }
-   for(const src of i%2?[current,ref]:[ref,current])rows.push(await check(mode,src));
+   for(const isRef of i%2?[false,true]:[true,false])rows.push(await check(mode,isRef?ref:current,isRef));
    if(i%2)rows.reverse();
    assert.deepEqual(rows[0].state,rows[1].state,'same XP, stock, level, order and message');
    pairs.push(rows);
   }
-  if(mode==='xpGone'){console.log('PASS',mode,'stopped without resend');continue}
+  if(guarded.includes(mode)){console.log('PASS',mode,'no unconfirmed next click or resend');continue}
   const stats=Object.fromEntries(['large','fast','ms','p95','early'].map(k=>[k,[0,1].map(i=>pairs.map(p=>p[i][k]).sort((a,b)=>a-b)[rounds>>1])]));
   console.log(process.env.ENGINE407||'chromium',mode,JSON.stringify(stats));
   if(['micro','task','late','replace'].includes(mode))assert.ok(stats.large[0]>=77,'baseline must expose re-reading');
