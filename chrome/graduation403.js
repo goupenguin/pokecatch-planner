@@ -746,6 +746,18 @@ function compare405(res,snap,level=12){
     }
     if(trials.teams.size)groups.set(k,trials);
   }
+  // Keep the complete trained six as a control even when the quick search
+  // ranks them below its shortlist. Only enroll actual, available individuals.
+  const ref=res.graduation654;
+  const real=us=>us?.map(u=>ids.get(String(u)));
+  for(const us of [ref?.team,ref?.other]){
+    const team=real(us);
+    if(team?.every(m=>m&&F.available141(m)))baseline(team);
+  }
+  for(const us of res.slate654||[]){
+    const team=real(us);
+    if(team?.every(m=>m&&F.available141(m)))baseline(team);
+  }
   baseline(res.now?.team);baseline(res.matchup?.team);
   const prior=baseline(res.previous?.team);baseline(res.actual?.team);
   for(const x of (res.challengers||[]))baseline(x.team);
@@ -753,7 +765,7 @@ function compare405(res,snap,level=12){
   for(const x of [...res.rows,...(res.forecasts||[]),...res.joint,...res.route])submit(x);
   const pick=rows=>{
     let best;
-    for(const row of rows)if(row?.floors?.length===level&&(!best||F.compareSettled450(row,best)>0))best=row;
+    for(const row of rows)if(row?.floors?.length===level&&(!best||F.compareTeams654(row,best,ref)>0))best=row;
     return best;
   };
   // Restored versions of training rosters are also real alternatives. Wait
@@ -768,6 +780,7 @@ function compare405(res,snap,level=12){
     if(!best)return null;
     const gate=F.nextPay108(best.score).floor;
     const first={...brief(best,gate),title:'不培养 · 本批最佳',
+      graduation654:F.comparison654(ref,[...before]),
       floors:best.floors.slice(),receipts:best.receipts?.map(r=>({...r}))};
     return checked={n:level,gate,prior:prior&&brief(prior,gate),rows:[first]};
   }
@@ -875,6 +888,7 @@ function candy(job,D){
   const sh=C.shinyCtx(snap),shb=m=>sh.bonus(m)||0,maxDex=F.maxDexFromSnap(snap);
   const a=candyArena({F,type,day,shb,maxDex});
   const current=ids=>(ids||[]).map(u=>own.byId.get(String(u))).filter(Boolean);
+  const graduation654=F.graduation654(snap.mons,D.endgame565,type,job.held);
   const prior=current(snap.eventTeams?.candy),last=current(job.team);
   // A new combination on this exact screen changes only the selected trial.
   // Resolve saved IDs against today's eligible monsters, never against a model.
@@ -983,6 +997,16 @@ function candy(job,D){
   if(reused)return {kind:'candy',choice440:true,chosen,sources:[],rows:[],simulations:a.count+wr.count};
   const rows=training.filter(x=>!x.ready).map(x=>({...brief(x,egIdx),...report([x],trial.get(x.key)||test([x]))}))
     .sort((a,b)=>+!!b.paid-+!!a.paid||+b.can-+a.can||+!!b.improves-+!!a.improves||(b.core565?.total||0)-(a.core565?.total||0)||(b.after?.gain??-1e4)-(a.after?.gain??-1e4));
+  // A training run can finish before the player opens the picker. Include the
+  // same ordered challengers here, even when none of them made the top four
+  // in this search. An existing same-input picker batch needs no new search.
+  let slate654=job.slate654;
+  if(!slate654&&graduation654){
+    const quick=F.best(own.available,type,shb,{maxDex,today:day,last:snap.candy?.last});
+    const table=(D['candy-best']||D.candyBest)?.[maxDex]?.[type]?.obtainable;
+    if(quick?.team?.length===6)slate654=F.shortlist314(snap,{type,maxDex,team:quick.team,top314:quick.top.map(x=>x.u)},table,day,graduation654,job.held);
+  }
+  if(slate654)slate654=slate654.filter(us=>Array.isArray(us)&&us.length===6&&us.every(u=>own.byId.has(String(u))));
   // Keep alternative existing teams for a paired full-game replay, including non-top bulk specialists.
   const fastChallengers=(job.challengers557||[]).map(ids=>current(ids)).filter(t=>t.length===6&&F.legal(t)).map(t=>a.evaluate(t));
   const alternatives=[start,a.evaluate(prior),a.evaluate(last),...fastChallengers];
@@ -994,7 +1018,7 @@ function candy(job,D){
   const challengers=sortResult(alternatives.filter(x=>x?.team.length===base.team.length)).filter(r=>{
     const k=r.team.map(tag).join();if(seen.has(k))return false;seen.add(k);return true;
   }).slice(0,4).map(briefPay);
-  return {kind:'candy',left,gate,now:briefPay(base),previous:briefPay(a.evaluate(prior)),reference:candyBrief(win,Math.max(5,Math.ceil(win.score/5)*5),F),sources:shown,
+  return {kind:'candy',left,gate,graduation654,slate654,now:briefPay(base),previous:briefPay(a.evaluate(prior)),reference:candyBrief(win,Math.max(5,Math.ceil(win.score/5)*5),F),sources:shown,
     search440:job.deep?null:{pool:pool.map(tag),team:base.team.map(tag),prior:last.map(tag)},
     rows:rows.filter(x=>x.after),alternates:[],forecasts:[],joint:[],route:[],chosen,actual:briefPay(a.evaluate(last)),matchup,examined:training.length,simulations:a.count+wr.count,challengers};
 }

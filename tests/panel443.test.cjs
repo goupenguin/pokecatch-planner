@@ -57,7 +57,8 @@ console.log('PASS same snapshot, owner, mutable fields, null, restore, boss data
 function match(old){
  const text=read('game',old),begin=text.indexOf('const targets=new Map(saveLv.list'),end=text.indexOf('const eta=(t,done)',begin);
  assert(begin>0&&end>begin);
- return Function('saveLv','ids','saveSnapshot',text.slice(begin,end)+';return ids.slice(1).map(id=>targets.get(id)||capped.get(id))');
+ // The legacy lookup uses the yellow line. Its mode lives outside this extracted block since VX648.
+ return Function('saveLv','ids','saveSnapshot','red648=false',text.slice(begin,end)+';return ids.slice(1).map(id=>targets.get(id)||capped.get(id))');
 }
 const [previous,current]=[true,false].map(match);
 function team(leader,missing){

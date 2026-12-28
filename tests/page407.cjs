@@ -40,6 +40,14 @@ module.exports=async function page407(run,{width=390,height=844,mini=false,econo
    if(slot){slot.dataset.uid=from;state.eventTeams[window.target]=[...document.querySelectorAll('#evt-team .slot')].map(s=>s.dataset.uid).filter(Boolean).map(Number);store161()}
    from=null;
  });
+ // Use the real 12-run settlement and roster signature for picker fixtures.
+ window.candyResult654=(snap,team)=>{
+   const floors=Array(12).fill(50),receipts=floors.map(f=>PCF.predictRewards(f));
+   const row=PCF.settle314(team,{floors,receipts},floors.length);
+   const res=PCF.final314({type:'rock',eventSignature:PCP.eventSignature(snap,'candy'),before495:snap.eventTeams?.candy??null},[row],{team});
+   res.stamp150=PCP.candyStamp150(snap,team);
+   return res;
+ };
  window.n161=0;window.Worker=class extends Worker{postMessage(d,...args){if(d?.jobs?.[0]?.job?.k==='ugPicker')window.n161++;return super.postMessage(d,...args)}};
  });
  if(!economy)await page.evaluate(()=>sessionStorage.removeItem("pcp.afk"));

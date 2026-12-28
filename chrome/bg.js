@@ -565,7 +565,8 @@ function verify314(key,entry,snap,tab){
   const base=entry.res,day=PCP.ugDate(),type=base.type,signature=base.eventSignature;
   const job=active314={key,entry,tab,trials,stop:interrupt};
   const rows=[];
-  let w,timer,teams,deadline,resume404;
+  let w,timer,teams,deadline,resume404,reference654,packets654,saved654;
+  const byUid654=new Map(snap.mons.map(m=>[String(m.u),m]));
   const memoKey=t=>JSON.stringify([signature,day,type,t,trials]);
   function interrupt(){
     if(job!==active314||job.ended)return;
@@ -614,7 +615,8 @@ function verify314(key,entry,snap,tab){
       const {pcpEvtPlan:cache,pcpSnap:s}=await readCandy494(type);
       if(job!==active314||(ok&&BG_PAUSED)||!valid(s)||cache?.['last|candy|'+type]?.key!==key||
          cache[key]?.at!==entry.at||!cache[key]?.res?.pending314)return;
-      const result=ok?PCF.final314(base,rows):{...base,pending314:false,failed314:true};
+      const result=ok?PCF.final314(base,rows,reference654):{...base,pending314:false,failed314:true};
+      if(result.trials314)result.before495=snap.eventTeams?.candy??null;
       result.stamp150=PCP.candyStamp150(s,result.team);
       if(!result.stamp150&&ok)return;
       result.deep314=!!base.deep314;
@@ -629,30 +631,38 @@ function verify314(key,entry,snap,tab){
     return finish(false).catch(err=>bgSwallow588('candy.finish',err));
   };
   function run(){
-    while(rows.length<teams.length&&completed315.has(memoKey(teams[rows.length])))rows.push(completed315.get(memoKey(teams[rows.length])));
+    while(packets654[rows.length]?.cached)rows.push(packets654[rows.length].cached);
     if(rows.length===teams.length){finish(true).catch(e=>bgSwallow588('candy.finish',e));return}
-    const team=teams[rows.length];
-    const mons=team.map(u=>{
-      const {i,l,r,s,taste,b}=snap.mons.find(m=>String(m.u)===String(u));
-      return {u,i,l,r,s,taste,b,x:0};
-    });
+    const {mons,checkpoint}=packets654[rows.length];
     arm();
-    resume404=PCF.replay404(snap,mons,day,type,trials,B.storage.local);
-    const dispatch=stored=>{
-      if(job!==active314||job.ended)return;
-      const count=resume404?.load(stored)||0;
-      progress(rows.length*trials+count,true);
-      if(count===trials)return w.onmessage({data:resume404.prefix});
-      w.postMessage({experiment:PCF.experiment414(snap,mons,day,type,trials,resume404?.prefix)});
-    };
-    if(resume404&&B.storage.local.get)P([resume404.name]).then(dispatch,()=>dispatch(null)).catch(fail);else dispatch(null);
+    resume404=checkpoint;
+    const count=resume404?.load(saved654)||0;
+    progress(rows.length*trials+count,true);
+    if(count===trials)return w.onmessage({data:resume404.prefix});
+    w.postMessage({experiment:PCF.experiment414(snap,mons,day,type,trials,resume404?.prefix)});
   }
   timer=setTimeout(fail,30000);deadline=setTimeout(fail,180000);
   (async()=>{
-    const [,tables]=await Promise.all([calcData(),fetch(B.runtime.getURL('data/candy-best.json')).then(r=>r.json())]);
+    const [,tables,eg,proof]=await Promise.all([calcData(),fetch(B.runtime.getURL('data/candy-best.json')).then(r=>r.json()),
+      fetch(B.runtime.getURL('data/endgame565.json')).then(r=>r.json()),P(['pcpChecked403_candy']).catch(()=>null)]);
     if(job!==active314||job.ended)return;
-    teams=PCF.shortlist314(snap,base,tables[base.maxDex]?.[type]?.obtainable,day);
+    const held=PCP.raidGuard106?.(snap)?.held||[];
+    reference654=PCF.graduation654?.(snap.mons,eg,type,held);
+    if(PCF.graduation654&&!reference654)return fail();
+    const trained=proof?.pcpChecked403_candy&&PCF.daily654(snap,type,null,proof.pcpChecked403_candy);
+    teams=PCF.shortlist314(snap,base,tables[base.maxDex]?.[type]?.obtainable,day,reference654,held,trained?.team);
+    if(reference654?.team&&!teams.some(t=>PCF.same654(t,reference654.team)))return fail();
     if(!teams.length)return fail();
+    // One bounded read for the same-day shortlist. Each checkpoint still
+    // validates its own ordered team, trial count and individual receipts.
+    packets654=teams.map(team=>{
+      if(completed315.has(memoKey(team)))return {cached:completed315.get(memoKey(team))};
+      const mons=team.map(u=>byUid654.get(String(u)));
+      return {mons,checkpoint:PCF.replay404(snap,mons,day,type,trials,B.storage.local)};
+    });
+    const names=packets654.map(x=>x?.checkpoint?.name).filter(Boolean);
+    if(names.length&&B.storage.local.get)saved654=await P(names).catch(()=>null);
+    if(job!==active314||job.ended)return;
     w=candyWorker412(tab);
     w.onerror=w.onmessageerror=fail;
     w.onmessage=({data:r})=>{
@@ -690,7 +700,7 @@ async function readCandy494(type){
   return {...o,pcpSnap:candySnapshot494(o.pcpSnap,o.pcpRaidRelease106,o.pcpEvtDay,type)};
 }
 async function applyDeep314(m){
-  if(!await bgActive()||m.day!==PCP.ugDate()||!Array.isArray(m.rows)||!m.rows.length||m.rows.length>16)return false;
+  if(!await bgActive()||m.day!==PCP.ugDate()||!Array.isArray(m.rows)||!m.rows.length||m.rows.length>32)return false;
   await calcData();
   const {pcpSnap:s,pcpEvtPlan:cache}=await readCandy494(m.type);
   const key=cache?.['last|candy|'+m.type]?.key,entry=cache?.[key],res=entry?.res;
