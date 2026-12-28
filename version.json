@@ -1,11 +1,10 @@
 {
-  "version": "6.3.2",
-  "summary": "6.3.2：彻底修好手机端与电脑端活动换队卡在「借用标签已变化」的真 Bug（隐藏好友标签栏残留旧选中项导致打精英首领/糖厂/方块必卡死），同步补齐地下记录页签切换、手机弹窗滚动找怪、收藏筛选自动清除、借宠顺序保护与继续换队响应加固。",
-  "sha256": "bd35950e5bb7e8b9adef1a290791bbd0374891336af72a4edc9c82129ee5349f",
-  "firefoxSha256": "13bbb5b170ec9c434ef64978f482652f29df0ef8cc9d4d4b29b865a2358776aa",
-  "userscriptSha256": "8685bc44059493f96c39c1edf9f16129a41fa2bf7a45aa699dab4a8c38db0400",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/5fbe97a4a25a47846abdb019857632d00e396c25/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/5fbe97a4a25a47846abdb019857632d00e396c25/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/5fbe97a4a25a47846abdb019857632d00e396c25/pcplanner.user.js",
-  "revision": "5fbe97a4a25a47846abdb019857632d00e396c25"
+  "version": "6.3.3",
+  "summary": "6.3.3：全游戏 12 处换队全量修复与双浏览器 100% 矩阵实测（彻底修好每日闪光团战 6 格不换队/不出按钮与后台刷新断会话），新增「💖 锁定优先好友（刷好友度）」选队窗一键锁＋设置页管理，同步修复结冰洛托姆 0.6.35 暴风雪降级无限重置 Bug。",
+  "sha256": "b91e3dc6a5797bd70d8c7af8742df171f7c6be9407dc4365859ef5e9bb1ab30b",
+  "firefoxSha256": "34212d42358424de323fae68a17c3caaad8524cfef048ae7fa5e606af432aeb4",
+  "userscriptSha256": "e68654364abd2eb607a35c751f29133a87a0396483c80e9e721fe8718712dd1d",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }

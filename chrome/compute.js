@@ -2,7 +2,8 @@
    只读：输入是存档的副本和攻略数据，输出是纯数据。结果按「输入指纹」缓存，输入没变就不重算。 */
 (function(G){
 'use strict';
-const J={};let D=null;const C=()=>G.PCC;const Cc0taste=(m,t)=>C().tasteTxt(m,t);
+// Count optional computation failures without recording inputs or exception details.
+const J={optionalFailures:0};let D=null;const C=()=>G.PCC;const Cc0taste=(m,t)=>C().tasteTxt(m,t);
 // Theoretical jobs depend on game data, job settings and boss tier, not clock or money.
 const theoMemo=new Map(), jobMemo=new Map(), ugUltTheoMemo=new Map(), ugCurMemo=new Map(), ugStepMemo=new Map();
 // 硬预算：每个后台计算都有截止时间，到点就用目前最好的结果，不再往下搜（不卡死）
@@ -161,7 +162,7 @@ function snapKeyCtx(snap,SH){
     c.busyHash=hash([...c.busyMap.entries()].map(([u,b])=>u+b.where).sort().join(','));
   }
   if(c.tierKey==null){
-    try{C().setTiers(snap)}catch(e){}
+    try{C().setTiers(snap)}catch(e){J.optionalFailures++}
     c.tierKey=C().tierKey?C().tierKey():'';
   }
   return c;
@@ -193,8 +194,12 @@ function snapBoxHash(snap,c){
 J.keyOf=(job,snap,SH,ver,roster,batch={})=>{
   const stage=C().bossStage(J.tagOf(job),snap);
   if(stage)ver+='|stage:'+stage;
+  if(job.k==='ugPicker'&&job.lend440?.priorityFriends){
+    const settings=job.lend440.priorityFriends,groups=PCP.priorityGroups633(settings);
+    if(groups.length)ver+='|friends633:'+hash(JSON.stringify([settings.mode==='only',groups]));
+  }
   if(J.usesUgRoster(job))return J.tagOf(job)+(job.k==='ugday'&&snap.ugSearch&&snap.ugSearch!=='standard'?'|'+snap.ugSearch:'')+(job.routeOnly?'|route'+(job.fixed252?'|fixed252':''):'')+'|'+(roster||PCP.ugRoster(snap)).stamp()+'|'+hash(ver+'|'+shKey(SH));
-  if(job.k==='theo'){try{C().setTiers(snap)}catch(e){}return 'theo-eng-v1|'+job.scope+'|'+(job.bid||'')+'|'+hash(JSON.stringify(job.rule||{})+'|'+job.size+'|'+job.ids.join(',')+'|'+ver+(job.scope==='boss'?'|'+C().BOSS_MODEL+'|'+JSON.stringify(C().tierScaleOf?C().tierScaleOf(job.bid):''):''))}
+  if(job.k==='theo'){try{C().setTiers(snap)}catch(e){J.optionalFailures++}return 'theo-eng-v1|'+job.scope+'|'+(job.bid||'')+'|'+hash(JSON.stringify(job.rule||{})+'|'+job.size+'|'+job.ids.join(',')+'|'+ver+(job.scope==='boss'?'|'+C().BOSS_MODEL+'|'+JSON.stringify(C().tierScaleOf?C().tierScaleOf(job.bid):''):''))}
   const c=snapKeyCtx(snap,SH);
   if(job.k==='ugult'){
     const mode=job.mode||'obtainable';
@@ -2029,7 +2034,13 @@ function compareLend440(job,snap,roster,c,sh,rule){
   if(!base&&open<0)return {none:1};
   if(l.auto472&&!base&&(ids[open]!=null||roster.available(bay).filter(m=>!locked.has(String(m.u))).length!==2))
     return {none:1};
+  const priority=new Set(l.priorityFriends?.groups||[]);
+  const only=priority.size&&l.priorityFriends.mode==='only';
+  const preferred=m=>priority.size>0&&priority.has(m?.group);
+  const qualifies=(m,x,baseline)=>preferred(m)&&(!baseline||
+    x.value>=baseline.value*(only ? .70 : .85)||x.floor>=baseline.floor-(only?20:12));
   const offers=l.offers.filter(m=>{
+    if(only&&!preferred(m))return false;
     const sp=D.species.sp[m?.i];
     return sp&&!sp.L&&sp.b<=sh.ugLimit&&/^lend440-[a-z0-9]+$/.test(m.u)&&
       [0,3,6,10,15].includes(m.bonus)&&Number.isInteger(m.l)&&m.l>=1&&m.l<=100&&
@@ -2043,7 +2054,8 @@ function compareLend440(job,snap,roster,c,sh,rule){
   const joint=l.auto472===true&&l.joint535===true,distinct=new Map(),twins=new Map();
   for(const m of offers){
     if(joint&&(locked.has(m.u)||roster.byUid.has(m.u)))continue;
-    const key=JSON.stringify([m.i,m.l,m.r,m.s,m.s?c.borrowedShinyBonus559(m):0,m.taste,joint?m.bonus:null]);
+    const key=JSON.stringify([m.i,m.l,m.r,m.s,m.s?c.borrowedShinyBonus559(m):0,m.taste,joint?m.bonus:null,
+      preferred(m)?m.group:null]);
     // One full simulation can represent several identical offers. They still
     // use different cards and possibly different final lending allowances.
     if(joint){
@@ -2110,7 +2122,8 @@ function compareLend440(job,snap,roster,c,sh,rule){
   // siblings. Keep this ordering change out of the search and replay the
   // complete current team even when it fell outside the screening shortlist.
   let prior=null;
-  if(l.auto472&&l.current?.length===3&&l.current.some(u=>String(u).startsWith('lend440-'))){
+  if(l.auto472&&l.current?.length===3&&l.current.some(u=>String(u).startsWith('lend440-'))&&
+    !(only&&l.offers.some(m=>m.selected&&!preferred(m)&&l.current.includes(m.u)))){
     const old=offers.find(m=>m.selected&&l.current.includes(m.u));
     const team=l.current.map(u=>old&&u===old.u?old:roster.byUid.get(String(u)));
     if(!old||team.some(m=>!m||m!==old&&(locked.has(String(m.u))||roster.reason(m.u,bay)))||
@@ -2137,7 +2150,7 @@ function compareLend440(job,snap,roster,c,sh,rule){
         .map(m=>({m,v:c.ugReserveRank(m,sh)*(1+(m.bonus||0)/100)}))
         .sort((a,d)=>d.v-a.v);
       for(const {m} of rest){if(picked.size>=24)break;picked.add(m)}
-      friends=friends.filter(m=>picked.has(m));
+      friends=friends.filter(m=>picked.has(m)||preferred(m));
     }
     const seen=new Set(),own=[],lent=[],perFriend=new Map();
     const order=(a,b)=>b.x.value-a.x.value||b.x.floor-a.x.floor;
@@ -2150,7 +2163,7 @@ function compareLend440(job,snap,roster,c,sh,rule){
       const x=score(team,m?.bonus||0,false);
       if(!x)return;
       const rows=m?lent:own,row={team,m,x};
-      if(joint&&m&&(!perFriend.has(m)||order(row,perFriend.get(m))<0))perFriend.set(m,row);
+      if(m&&(joint||preferred(m))&&(!perFriend.has(m)||order(row,perFriend.get(m))<0))perFriend.set(m,row);
       rows.push(row);
       if(rows.length>24){rows.sort(order);rows.length=12}
     };
@@ -2265,6 +2278,10 @@ function compareLend440(job,snap,roster,c,sh,rule){
     }else{
       finals=lent.sort(order).slice(0,3);
     }
+    if(priority.size){
+      const included=new Set(finals.map(row=>row.m));
+      for(const row of perFriend.values())if(preferred(row.m)&&!included.has(row.m))finals.push(row);
+    }
     const ownTop=ownSorted.filter(r=>!ownedFastRow||r.x.value>ownedFastRow.x.value*1.005).slice(0,2);
     for(const row of [...ownTop,...finals]){
       if(late())return {none:1};
@@ -2277,7 +2294,7 @@ function compareLend440(job,snap,roster,c,sh,rule){
       }else{
         const scored={team,m,x};
         if(!winner||order(scored,winner)<0)winner=scored;
-        if(joint)replayed.push(scored);
+        if(joint||preferred(m))replayed.push(scored);
       }
     }
     const beatsPrior560=(x,m)=>!prior||x.value>prior.x.value*(m===prior.m?1.01:1)+1e-9;
@@ -2289,22 +2306,26 @@ function compareLend440(job,snap,roster,c,sh,rule){
       Math.abs(winner.x.value-baseline.value)<=1e-9&&
       (winner.x.floor>baseline.floor+1e-9||Math.abs(winner.x.floor-baseline.floor)<=1e-9&&
        winner.x.loot.value>baseline.loot.value+1e-9));
-    if(!improves&&(!prior||prior.x.value+1e-9<baseline.value))
+    const priorityPick=priority.size&&replayed.filter(r=>qualifies(r.m,r.x,baseline)).sort(order)[0];
+    if(priorityPick)winner=priorityPick;
+    if(!priorityPick&&!improves&&(!prior||prior.x.value+1e-9<baseline.value))
       return {none:1,compared514:{before:baseline,planned:before,after:winner?.x,checked:offers.length}};
     const describe=(row,offer=row.m)=>{
       const {team,m,x}=row,slot=team.indexOf(m);
       return {team:team.map(v=>v===m?offer.u:v.u),baseTeam,before:baseline,planned:before,checked:offers.length,
         ...(row===prior&&offer===m?{retained:true}:{}),after:x,slot,out:baseTeam[slot],offer:offer.u,
-        bonus:offer.bonus,selected:offer.selected,better:true};
+        bonus:offer.bonus,selected:offer.selected,better:true,
+        ...(qualifies(offer,x,baseline)?{priorityFriend633:true}:{})};
     };
     const out={bay,b,start,goal,borrow440:describe(winner)};
     if(joint){
-      // Only fully replayed improvements are eligible for another bay's
-      // trade-off. Never strip an existing loan to free an unverified slot.
+      // Preserve verified priority options before the 16-choice limit.
+      // The joint search still checks quotas and conflicts across bays.
       const expanded=[],seenGuests=new Set(),extra=[];
-      for(const row of replayed.sort(order)){
+      const qualified=row=>qualifies(row.m,row.x,baseline);
+      for(const row of replayed.sort((a,b)=>Number(qualified(b))-Number(qualified(a))||order(a,b))){
         const {x,m}=row;
-        if(row!==prior&&(!beatsPrior560(x,m)||x.value<baseline.value-1e-9||
+        if(row!==prior&&!qualified(row)&&(!beatsPrior560(x,m)||x.value<baseline.value-1e-9||
           Math.abs(x.value-baseline.value)<=1e-9&&(x.floor<baseline.floor-1e-9||
           Math.abs(x.floor-baseline.floor)<=1e-9&&x.loot.value<=baseline.loot.value+1e-9)))continue;
         for(const alt of row===prior?[m]:twins.get(m)||[m]){
@@ -2330,19 +2351,31 @@ function compareLend440(job,snap,roster,c,sh,rule){
     if(fast)trials.push({m,i,team,fast});
   }
   trials.sort((a,b)=>b.fast.value-a.fast.value||b.fast.floor-a.fast.floor);
-  let best=null;
-  for(const {m,i,team} of trials.slice(0,6)){
+  let best=null,priorityPick=null;
+  const finalists=trials.slice(0,6);
+  if(priority.size){
+    const included=new Set(finalists.map(row=>row.m));
+    for(const row of trials)if(preferred(row.m)&&!included.has(row.m)){
+      finalists.push(row);included.add(row.m);
+    }
+  }
+  for(const {m,i,team} of finalists){
     if(late())return {none:1};
     const after=prior&&team.every((v,i)=>v===prior.team[i])?prior.x:score(team,m.bonus,true);if(!after)continue;
-    if(!best||after.value>best.after.value||after.value===best.after.value&&after.floor>best.after.floor)
-      best={before,after,slot:i,out:ids[i],offer:m.u,bonus:m.bonus,selected:m.selected,
-        ...(l.auto472?{team:team.map(v=>v.u)}:{}),
-        better:!before||after.value>before.value+1e-9};
+    const row={before,after,slot:i,out:ids[i],offer:m.u,bonus:m.bonus,selected:m.selected,
+      ...(l.auto472?{team:team.map(v=>v.u)}:{}),
+      better:!before||after.value>before.value+1e-9};
+    const beats=other=>!other||after.value>other.after.value||after.value===other.after.value&&after.floor>other.after.floor;
+    if(beats(best))best=row;
+    if(qualifies(m,after,before)&&beats(priorityPick))priorityPick=row;
   }
   if(prior&&(!best||best.after.value<=prior.x.value+1e-9)){
     const slot=prior.team.indexOf(prior.m);
     best={team:l.current,before,after:prior.x,slot,out:ids[slot],offer:prior.m.u,bonus:prior.m.bonus,selected:true,retained:true,better:true};
   }
+  if(priorityPick&&(!best?.retained||!preferred(prior.m)||priorityPick.after.value>best.after.value))
+    best={...priorityPick,better:true,priorityFriend633:true};
+  else if(best?.retained&&qualifies(prior.m,prior.x,before))best.priorityFriend633=true;
   return best?{bay,b,start,goal,borrow440:best}:{none:1};
 }
 // An opened bay can be planned independently of the optional full-day route.
@@ -2477,7 +2510,7 @@ const run0=(job,snap,ver,roster)=>{const Cc=C();J._ver=ver;if(job.k==='theo')ret
   if(job.k==='boss'&&!job._a){const r=run0({...job,_a:1},snap,ver);
     if(!job.splitAlt){const B=J.busyOf(snap);
       if(r&&Array.isArray(r.team)&&r.team.some(u=>B.has(String(u)))){const s2={...snap,mons:snap.mons.filter(m=>!B.has(String(m.u)))};
-        try{const a=run0({...job,_a:1},s2,ver);if(a&&a.team)r.alt={team:a.team,win:a.win,dealt:a.dealt,trial:a.trial,ups:a.ups||[],quick:!!a.quick}}catch(e){}}}
+        try{const a=run0({...job,_a:1},s2,ver);if(a&&a.team)r.alt={team:a.team,win:a.win,dealt:a.dealt,trial:a.trial,ups:a.ups||[],quick:!!a.quick}}catch(e){J.optionalFailures++}}}
     return r}const SH=sharedShiny(snap);
   if(job.k==='ugPicker'){budget(job.lend440?9000:5000);return picker161(job,snap,roster)}
   if(job.k==='ug'){Cc.ugStage?.(0,.72,32);budget(8000);const key=J.keyOf(job,snap,SH,ver,roster);const r=ugBestMemo(job.b,roster,SH,key);if(!r)return {none:1};
@@ -2660,7 +2693,7 @@ const run0=(job,snap,ver,roster)=>{const Cc=C();J._ver=ver;if(job.k==='theo')ret
     Cc.ugStage?.(.65,.88,450);const zoneExcl={};const extra=joint.plan.slice();
     // 先给计划里的区，再给今天可选但没排进计划的区，后者也不能和前面已经分出去的重复
     for(const b of Object.keys(D.ug.biomes)){if(late()&&!extra.some(p=>p.b===b)&&!(joint.plan.some(p=>p.b===b))){zoneExcl[b]=null;continue}const z=ugZoneExcl(roster,SH,extra,b);zoneExcl[b]=z;if(z&&!z.inPlan)extra.push({b,team:z.team,floor:z.floor})}
-    Cc.ugStage?.(.88,.96,80);budget(3000);const train={};for(const b of Object.keys(zoneExcl)){const z=zoneExcl[b];if(!z||late())continue;try{train[b]=ugTrainOne(snap,SH,b,z.team,z.start)}catch(e){}}
+    Cc.ugStage?.(.88,.96,80);budget(3000);const train={};for(const b of Object.keys(zoneExcl)){const z=zoneExcl[b];if(!z||late())continue;try{train[b]=ugTrainOne(snap,SH,b,z.team,z.start)}catch(e){J.optionalFailures++}}
     Cc.ugStage?.(.96,1,100);budget(4000);let future=[];try{future=ugFutureTeams(snap,SH,extra,roster)}catch(e){future=[]}
     DL=0;return {...joint,over:!!joint.over,zonesKnown:zones.length>0,zoneExcl,train,future,ups,investments,runs,perDay}}
 
@@ -2697,7 +2730,7 @@ function ugJointUps(snap,SH,plan,roster=PCP.ugRoster(snap),investments=[]){
     for(let z=0;z<P.length;z++){if(!roster.can(pm.u,P[z].b))continue;for(let s=0;s<3;s++){const t=P[z].team.slice();t[s]=pm;if(!Cc.teamLegal(t,R))continue;const d=dep(P[z],t)-base80[z];if(d>bestD)bestD=d}}
     return baseTot+bestD};
   const out=[];const seen=new Set();
-  const cand=new Set(usedU);if(!paired)for(const p of P)try{for(const m of Cc.ugPool(p.b,roster.pool(p.b),SH,12))cand.add(m.u)}catch(e){}
+  const cand=new Set(usedU);if(!paired)for(const p of P)try{for(const m of Cc.ugPool(p.b,roster.pool(p.b),SH,12))cand.add(m.u)}catch(e){J.optionalFailures++}
   for(const m of snap.mons){if(late())break;if(!cand.has(m.u))continue;
     const opts=[];
     if(m.r<5)opts.push(['rank',{...m,_o:{rank:m.r+1,level:100}},`给 ${nm(m.i)} 升到 ${m.r+1} 阶${m.l<100?'（先练到 100 级）':''}（升完回到 5 级，再练回 100 级）`]);
@@ -2738,7 +2771,7 @@ function ugTrainOne(snap,SH,b,teamU,start=1){const Cc=C();const team=teamU.map(u
 function ugFutureTeams(snap,SH,known,roster){const Cc=C();let fc=null;try{fc=Cc.ugThemeForecast?Cc.ugThemeForecast(snap.under||{},3):null}catch(e){fc=null}
   if(!fc||!(fc.future||[]).length)return [];const ban=new Set();for(const p of known)for(const u of p.team)ban.add(String(u));const out=[];
   for(const f of fc.future){const teams={};const stepUsed=new Set();
-    for(const b of f.pool||[]){if(late())break;const z=ugZoneExcl(roster,SH,[],b,ban,1);if(z){let tr=null;if(!late()){try{tr=ugTrainOne(snap,SH,b,z.team)}catch(e){}}teams[b]={team:z.team,floor:z.floor,train:tr};z.team.forEach(u=>stepUsed.add(String(u)))}else teams[b]=null}
+    for(const b of f.pool||[]){if(late())break;const z=ugZoneExcl(roster,SH,[],b,ban,1);if(z){let tr=null;if(!late()){try{tr=ugTrainOne(snap,SH,b,z.team)}catch(e){J.optionalFailures++}}teams[b]={team:z.team,floor:z.floor,train:tr};z.team.forEach(u=>stepUsed.add(String(u)))}else teams[b]=null}
     out.push({step:f.step,bay:f.bay,after:f.after,label:f.label,prob:f.prob,pool:(f.pool||[]).slice(),teams});stepUsed.forEach(u=>ban.add(u))}
   return out}
 // 0.2.9.7 实战池隔离：图鉴收集用的宝可梦（同一物种多出来的低等级副本、没进化完又不是收藏/异色/升阶的）不进重计算。
@@ -2775,7 +2808,7 @@ J.run=(job,snap,ver,cache)=>{DL=0;partial176=false;
       job.k!=='lv'&&!!(job.elite||job.rule?.elite)!==stage.endsWith(':capture'))
       return {none:true,bossStage:stage};
   }
-  const S=(roster||job.k==='lv'||job.k==='theo'||job.k==='cur'||job.k==='bossCur'||job.k==='ugult'||job.k==='story'||job.k==='boss'||job.k==='bossAlt'||job.k==='bossUps')?snap:combatPool(snap);try{C().setTiers(job&&(job.k==='boss'||job.k==='bossAlt'||job.k==='bossUps')&&!J.MEGA_RAID_IDS.includes(+job.bid)&&!job.elite&&!(job.rule&&job.rule.elite)?null:S);if(job&&job.k==='bossCur'&&job.mode)C().setBattleMode(job.bid,job.mode.elite,job.mode.chroma)}catch(e){}
+  const S=(roster||job.k==='lv'||job.k==='theo'||job.k==='cur'||job.k==='bossCur'||job.k==='ugult'||job.k==='story'||job.k==='boss'||job.k==='bossAlt'||job.k==='bossUps')?snap:combatPool(snap);try{C().setTiers(job&&(job.k==='boss'||job.k==='bossAlt'||job.k==='bossUps')&&!J.MEGA_RAID_IDS.includes(+job.bid)&&!job.elite&&!(job.rule&&job.rule.elite)?null:S);if(job&&job.k==='bossCur'&&job.mode)C().setBattleMode(job.bid,job.mode.elite,job.mode.chroma)}catch(e){J.optionalFailures++}
   // Use the complete job, version and actual tier rather than a save revision or
   // a lossy hash. Results are plain data, so callers cannot mutate the cache.
   let tk=null;if(job&&job.k==='theo'){tk=JSON.stringify([ver,job,job.scope==='boss'&&C().tierScaleOf?C().tierScaleOf(job.bid):null]);

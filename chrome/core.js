@@ -676,6 +676,23 @@ const wDayParis=t=>{try{const p=parisParts(t);return Date.UTC(+p.year,p.month-1,
 function ugDate(time=Date.now()){
   try{const {year,month,day}=parisParts(time);return `${year}-${month}-${day}`}catch(_){return null}
 }
+// Local storage keeps labels. Worker requests use only mode and priorityGroups633().
+function normalizePriorityFriends633(raw){
+  const groups=[],labels={};
+  for(const value of Array.isArray(raw?.groups)?raw.groups:[]){
+    const group=typeof value==='string'?value.trim():'';
+    if(!group||groups.includes(group))continue;
+    groups.push(group);
+    const label=Object.hasOwn(raw?.labels||{},group)?raw.labels[group]:null;
+    if(typeof label==='string'&&label.trim())
+      Object.defineProperty(labels,group,{value:label.trim().slice(0,24),enumerable:true,writable:true,configurable:true});
+    if(groups.length===12)break;
+  }
+  return {mode:raw?.mode==='only'?'only':'prefer',groups,labels};
+}
+function priorityGroups633(raw){
+  return normalizePriorityFriends633({groups:raw?.groups}).groups.filter(g=>/^[a-z0-9]{1,14}$/i.test(g)).sort();
+}
 function inputHash(text){
   let first=0x811c9dc5,second=0x9e3779b1;
   for(let index=0;index<text.length;index++){
@@ -810,6 +827,9 @@ function ugDexLimit(story){
 // Measurements stay in this game tab. Never infer wins or losses from time.
 function fieldMeter123(){
   let owner,history=[],last=null,clock,phase,scope='',samples=Array.from({length:7},()=>[]);
+  function persistHistory(){
+    try{sessionStorage.setItem('pcp.collection123',JSON.stringify({owner,history}))}catch(_){return false}
+  }
   function reset(){last=null;clock=null}
   function sample(s,day,now,foreground){
     delete s.collection123;delete s.cycles123;
@@ -820,12 +840,12 @@ function fieldMeter123(){
       try{
         const raw=JSON.parse(sessionStorage.getItem('pcp.collection123'));
         if(raw?.owner===key&&Array.isArray(raw.history))history=raw.history.filter(x=>Number.isSafeInteger(x?.t)&&Number.isInteger(x.n)&&x.n>=0&&x.t<=now).slice(-32);
-      }catch(_){}
+      }catch(_){history=[]}
     }
     if(!history.length||now-history.at(-1).t>=3600000||now<history.at(-1).t){
       history=history.filter(x=>x.t<=now&&now-x.t<86400000);
       history.push({t:now,n:new Set(s.dexShiny||[]).size});
-      try{sessionStorage.setItem('pcp.collection123',JSON.stringify({owner,history}))}catch(_){}
+      persistHistory();
     }
     const since=history[0],hours=(now-since.t)/3600000;
     if(hours>=6&&hours<=24){
@@ -1059,13 +1079,16 @@ function ugStart(s){
 }
 function ugStartSelection602(api,apply,listen){
   let revision=0,writing=false,next=null,dirty=false;
-  const mirror=v=>{try{if(typeof localStorage!=='undefined')localStorage.setItem('pcp-ug-start',String(v))}catch(_){}};
-  try{
-    if(typeof localStorage!=='undefined'){
-      const cached=localStorage.getItem('pcp-ug-start');
-      if(cached!==null)apply(ugStartPref602(cached));
-    }
-  }catch(_){}
+  const mirror=v=>{try{if(typeof localStorage!=='undefined')localStorage.setItem('pcp-ug-start',String(v))}catch(_){return false}};
+  function loadMirror(){
+    try{
+      if(typeof localStorage!=='undefined'){
+        const cached=localStorage.getItem('pcp-ug-start');
+        if(cached!==null)apply(ugStartPref602(cached));
+      }
+    }catch(_){return false}
+  }
+  loadMirror();
   const read=()=>{
     const at=++revision;
     const accept=o=>{
@@ -1078,7 +1101,7 @@ function ugStartSelection602(api,apply,listen){
     try{
       if(globalThis.browser)api.storage.local.get('pcpUgStart').then(accept,()=>{});
       else api.storage.local.get('pcpUgStart',accept);
-    }catch(_){}
+    }catch(_){return false}
   };
   listen((changes,area)=>{
     if(area!=='local'||!changes.pcpUgStart)return;
@@ -1118,7 +1141,7 @@ function ugSelection201(api,apply,listen){
     try{
       if(globalThis.browser)api.storage.local.get('pcpUgGoal').then(accept,()=>{});
       else api.storage.local.get('pcpUgGoal',accept);
-    }catch(_){}
+    }catch(_){return false}
   };
   listen((changes,area)=>{
     if(area!=='local'||!changes.pcpUgGoal)return;
@@ -1243,7 +1266,7 @@ function ugLendOffers440(snap,bay,fl,visible,selected,sp,day=ugDate()){
        active&&(row.i!==m.i||!ugLendTaste440(copy.taste)))continue;
     seen.add(uid);
     offers.push({u:'lend440-'+key,i:m.i,l:m.l,r:m.r,s:m.s,...cleanSb559(m.s,row.sb??copy?.sb),taste:active?copy.taste:null,
-      bonus:row.bonus,selected:active,borrowed:true});
+      group:inputHash(from),bonus:row.bonus,selected:active,borrowed:true});
   }
   return offers;
 }
@@ -1285,7 +1308,7 @@ function lendOffers472(snap,target,fl,rows,selected,sp,day=ugDate()){
     const bonus=[0,3,6,10,15][row.tier];
     const ownerKey=inputHash(from);
     out.push({u:'lend440-'+key,i:m.i,l:m.l,r:m.r,s:m.s,...cleanSb559(m.s,row.sb??copy?.sb),borrowed:true,selected:active,
-      ...(raid?{group:ownerKey,quota:3-(fl?.counts?.[ownerKey]||0)}:{}),
+      group:ownerKey,...(raid?{quota:3-(fl?.counts?.[ownerKey]||0)}:{}),
       taste:active?copy.taste:null,bonus,statMult:raid?1+bonus/100:1});
   }
   return out;
@@ -1718,7 +1741,7 @@ function eventArrival(rule,a,s,now,plan,chapters){
   const move=s.stonePace108?.moves?.[same?'same':'cross'];
   const ms=move?.ms>0&&move.ms<=15000&&move.at<=now&&now-move.at<1800000?move.ms:same?1800:5000;
   const at=now+ms+800;
-  if(!rotomActive(rule,wildPhaseAt(at),rotomWeather(rule.chapter,rule.route,at,s.roam)))
+  if(!rotomActive(rule,wildPhaseAt(at),rotomWeather(rule.chapter,rule.route,at,s.roam,s)))
     return {act:'wait',why:'预计切图时条件已变，保留预约',defer:true};
   return plan;
 }
@@ -1760,7 +1783,7 @@ function firstEventPlan(rule,a,s,now,shiny=false,repeat=false,pairOnly=false){
     if(soulDex.some(id=>!registered(id)))return stop('鬼盆栽还缺幽灵图鉴');
     if(!(s.items?.soul>=108))return stop('鬼盆栽需要 108 个灵魂');
   }else if(!repeat&&rule.id!==479&&!registered(479))return stop('先捕获普通洛托姆');
-  const sky=rotomWeather(rule.chapter,rule.route,now,s.roam);
+  const sky=rotomWeather(rule.chapter,rule.route,now,s.roam,s);
   if(!rotomActive(rule,wildPhaseAt(now),sky))return wait('等'+rule.hint+' · '+rule.place);
   if(a.chapter!==rule.chapter)return {act:'go',why:'前往'+rule.place};
   if(repeat){
@@ -1838,13 +1861,13 @@ function itemWindow555(rule,snap,now){
   }
   if(rule.skies){
     const route=rule.skyRoute||rule.routes?.[0];
-    const cur=rotomWeather(rule.chapter,route,now,snap?.roam);
+    const cur=rotomWeather(rule.chapter,route,now,snap?.roam,snap);
     if(!rule.skies.includes(cur)){
       const baseHour=Math.floor(+now/3600000)*3600000;
       let nextAt=null;
       for(let h=1;h<=72;h++){
         const at=baseHour+h*3600000;
-        if(rule.skies.includes(rotomWeather(rule.chapter,route,at,snap?.roam))){nextAt=at;break}
+        if(rule.skies.includes(rotomWeather(rule.chapter,route,at,snap?.roam,snap))){nextAt=at;break}
       }
       return {ok:false,reason:'等大晴天 · '+rule.place,nextAt};
     }
@@ -2060,7 +2083,7 @@ function huntSearch(W,species,s,id,now,cache,budget=16000){
   }
   cache.n=n;
   const signature=JSON.stringify([id,inventory,rates,rules.length,Math.floor(now/3600000),wildPhaseAt(now),new Date(now).getTimezoneOffset(),
-    regs.map(reg=>s.dexHere?.[reg]),s.wildGifts,s.roam]);
+    regs.map(reg=>s.dexHere?.[reg]),s.wildGifts,s.roam,kalosMegaOpen633(s),roamBuffSig559(s)]);
   if(signature!==cache.signature||now>=cache.expiry||cache.hit&&cache.hit.at<n){
     cache.signature=signature;cache.hit=null;cache.index=0;cache.options=[];
     cache.expiry=(Math.floor(now/3600000)+1)*3600000;
@@ -2076,7 +2099,7 @@ function huntSearch(W,species,s,id,now,cache,budget=16000){
       const ch=W.ch.find(c=>c.i===rule.chapter),rt=ch?.routes.find(r=>r.nm===rule.route);
       if(!rt)continue;
       const base=rates[regs.indexOf(ch.reg)],seen=new Set();
-      for(const win of rotomSlots(rule,start,s.roam,(end-start)/3600000,true)){
+      for(const win of rotomSlots(rule,start,s.roam,(end-start)/3600000,true,Infinity,s)){
         if(win.end-now<90000)continue;
         const slot=win.phase+win.sky+wildVariantKey(rt,win.start,W);
         if(seen.has(slot))continue;
@@ -2137,7 +2160,7 @@ function huntMove(s,hit,ch,now){
   const parked=a.ch>=9&&a.ch<=13;
   const hold=()=>({type:!parked?'park':a.ch>=11?'restartPark':'hold'});
   if(eff>entry.max+5)return {type:parked||a.ch===56?'farm':'run'};
-  if(now<win.start||now+90000>=win.end||rotomWeather(ch.i,rule.route,now,s.roam)!==win.sky||wildPhaseAt(now)!==win.phase)return hold();
+  if(now<win.start||now+90000>=win.end||rotomWeather(ch.i,rule.route,now,s.roam,s)!==win.sky||wildPhaseAt(now)!==win.phase)return hold();
   let eat=null;
   for(const family of ['rare','dex','shiny','capture']){
     const b=huntActive(s,family,now),wanted=keys.find(k=>huntBerry[k]===family);
@@ -2159,22 +2182,35 @@ function huntMove(s,hit,ch,now){
 
 
 const rotomByRoute=new Map(huntRoutes.map(rule=>[rule.chapter+'|'+rule.route,rule]));
-function rotomWeather(chapter,name,time,roam){
-  return rotomWeatherAt(chapter,name,time,roam,wildRoamWeather);
+function eventOpen104(rule,s,now){
+  return rotomActive(rule,wildPhaseAt(now),rotomWeather(rule.chapter,rule.route,now,s.roam,s));
 }
-function rotomWeatherAt(chapter,name,time,roam,readRoam){
+// 0.6.35 Kalos is released. regionDone checks the league (100), not the postgame chapter.
+function kalosMegaOpen633(s){
+  return s?.story?.unlocked>100||!!s?.story?.badges?.includes?.('Maître Kalos')||
+    !!(s?.lockOnly&&s.roam?.megaThrough>=100);
+}
+function rotomWeather(chapter,name,time,roam,snap){
+  return rotomWeatherAt(chapter,name,time,roam,wildRoamWeather,snap);
+}
+function rotomWeatherAt(chapter,name,time,roam,readRoam,snap){
   const rule=rotomByRoute.get(chapter+'|'+name);
   if(!rule||rule.chapter!==chapter)return undefined;
   if(!rule.climate.length)return 'clear';
   const override=readRoam(roam,chapter,time);
   if(override)return override;
-  if(chapter===37&&name==='Route 120'&&raidHour('absolite',time,roam))return 'storm';
+  const raid=chapter===55&&name==='Route 217'?'abomasite':chapter===37&&name==='Route 120'?'absolite':null;
+  const active=raid&&kalosMegaOpen633(snap)&&chapter<=(snap.story?.unlocked??Infinity);
+  if(active&&raidHour(raid,time,snap))return chapter===55?'blizzard':'storm';
+  if(!snap&&raid==='absolite'&&raidHour(raid,time,roam))return 'storm';
   const raw=chapterSky(chapter,Math.floor(time/3600000),wildIsNight(time),zoneClimates[chapter]);
+  if(active&&chapter===55&&raw==='blizzard')return 'snow';
+  if(active&&chapter===37&&raw==='storm')return 'rain';
   if(rule.spot!=null&&raw==='storm'&&!rule.climate.includes('storm'))return 'rain';
   if((chapter===92||rule.spot!=null&&!rule.climate.includes('snow'))&&(raw==='snow'||raw==='blizzard'))return 'rain';
   return rule.climate.includes(raw)?raw:'clear';
 }
-function rotomSlots(rule,now,roam,hours,split,limit=Infinity){
+function rotomSlots(rule,now,roam,hours,split,limit=Infinity,snap){
   const rows=[],hour=3600000,until=now+hours*hour;
   const expires=Object.values(roam?.at||{}).filter(x=>+x?.ch===rule.chapter&&+x.until>now).map(x=>+x.until);
   // Within this projection only, roaming weather can change only at an expiry.
@@ -2189,7 +2225,7 @@ function rotomSlots(rule,now,roam,hours,split,limit=Infinity){
       if(due===t)override=undefined;
       if(due>t&&due<end)end=due;
     }
-    const phase=wildPhaseAt(t),sky=rotomWeatherAt(rule.chapter,rule.route,t,roam,readRoam);
+    const phase=wildPhaseAt(t),sky=rotomWeatherAt(rule.chapter,rule.route,t,roam,readRoam,snap);
     if(rotomActive(rule,phase,sky)){
       const last=rows.at(-1);
       if(last&&last.end===t&&(!split||last.sky===sky&&last.phase===phase&&wDayParis(last.start)===wDayParis(t)))last.end=end;
@@ -2202,11 +2238,12 @@ function rotomSlots(rule,now,roam,hours,split,limit=Infinity){
 // A weather forecast is independent of XP, battle count and inventory. Reuse it
 // between saves until the next game-clock hour or roaming-weather expiry.
 const rotomScheduleCache=new WeakMap();
-function rotomSchedule(rule,now=Date.now(),roam){
-  const hour=3600000,key=JSON.stringify([Math.floor(now/hour),new Date(now).getTimezoneOffset(),roam||null]);
+function rotomSchedule(rule,now=Date.now(),roam,snap){
+  const hour=3600000,key=JSON.stringify([Math.floor(now/hour),new Date(now).getTimezoneOffset(),roam||null,
+    snap?kalosMegaOpen633(snap)&&rule.chapter<=(snap.story?.unlocked??Infinity):null,roamBuffSig559(snap)]);
   const cached=rotomScheduleCache.get(rule);
   if(cached?.key===key&&now>=cached.at&&now<cached.until)return cached.value;
-  const slots=rotomSlots(rule,now,roam,90*24,false,4);
+  const slots=rotomSlots(rule,now,roam,90*24,false,4,snap);
   const current=slots[0]?.start===now?{end:slots.shift().end}:null;
   const upcoming=slots.slice(0,3).map(({start,end})=>({start,end}));
   const value={current,upcoming};
@@ -2227,13 +2264,13 @@ function rotomForecast(R,W,snap,species,now=Date.now()){
   const done=wildRegionDone(species.regions.sinnoh,wildRegistered(species,snap));
   const base=wildRate(W.shinyRate,done,1);
   const hour=Math.floor(now/3600000),n=snap.wildN;
-  const key=JSON.stringify([R._seedTag,targets.map(r=>r.id),base,hour,new Date(now).getTimezoneOffset(),snap.wildGifts,snap.story?.unlocked,snap.dexHere?.sinnoh,snap.roam]);
+  const key=JSON.stringify([R._seedTag,targets.map(r=>r.id),base,hour,new Date(now).getTimezoneOffset(),snap.wildGifts,snap.story?.unlocked,snap.dexHere?.sinnoh,snap.roam,kalosMegaOpen633(snap),roamBuffSig559(snap)]);
   if(R._seedTag&&rotomCache?.key===key&&rotomCache.W===W&&rotomCache.n<=n&&n<=rotomCache.first&&now>=rotomCache.now&&now<rotomCache.until)return rotomCache.rows;
   const rows=targets.map(rule=>{
     const chapter=W.ch.find(c=>c.i===rule.chapter&&c.reg==='sinnoh');
     const route=chapter?.routes.find(r=>r.nm===rule.route);
     const status=!route?'unknown':snap.story?.unlocked<rule.chapter?'chapter':snap.wildGifts[rule.key]?'ready':'quest';
-    const slots=rotomSlots(rule,now,snap.roam,14*24,true);
+    const slots=rotomSlots(rule,now,snap.roam,14*24,true,Infinity,snap);
     return {rule,chapter,route,status,slots,hits:[]};
   });
   const candidates=rows.some(r=>r.status==='ready')?predictWildShinies(R,n,Math.min(1,2*base),20):[];
@@ -4249,7 +4286,7 @@ let localPattern508;
 function patternZone508(S){
   if(!localPattern508){
     let tz='';
-    try{tz=Intl.DateTimeFormat().resolvedOptions().timeZone||''}catch(_){}
+    try{tz=Intl.DateTimeFormat().resolvedOptions().timeZone||''}catch(_){tz=''}
     localPattern508=/^(Asia\/(Shanghai|Chongqing|Chungking|Harbin|Urumqi|Kashgar)|PRC)$/.test(tz)?'cn':
       /^(Asia\/(Hong_Kong|Macau|Macao|Tokyo|Seoul|Pyongyang)|Hongkong|Japan|ROK)$/.test(tz)?'east':
       /^(America\/.*|US\/.*|Canada\/.*|Brazil\/.*|Chile\/.*|Mexico\/.*|Cuba|Jamaica|Navajo|Pacific\/(Honolulu|Johnston)|Atlantic\/(Bermuda|South_Georgia|Stanley)|EST5EDT|CST6CDT|MST7MDT|PST8PDT|EST|MST|HST)$/.test(tz)?'am':
@@ -4626,11 +4663,11 @@ function raidStage103(s,day,zone){
 }
 // Firefox can stop sequential injection between core.js and the feature
 // modules. Keep their exports and the references held by the active page.
-const exports512={berryVisible510,berryGain510,berryStart510,berryReceipt510,huntActive,wildRoamSlim,patternZone508,normalCaught508,manualHunt506,ordinaryPlan506,ordinaryRecord506,ordinaryOverlap506,wildPreflight505,wildRescue516,wildCatcher505,wildChance505,wildShakes505,wildReason505,battleTaste403,checkedTeam403,savedCandy495,ugPeak308:r=>r?.trials308?' · 样本最高到 '+r.peak+' 层 · 到达 390 层 '+r.hits390+'/'+r.trials308+' 次':'',roamTarget222,roamStep222,ugAudit218,ugBranch218,resetAt479,ugReset479,ugDayLabel483,spotForecast2111,candyStamp150,candyRecent150,fieldMeter123,panelGate123,eventArrival,programKey106,raidGuard106,raidPriority105,shinyTier105,eventOpen104:(r,s,now)=>rotomActive(r,wildPhaseAt(now),rotomWeather(r.chapter,r.route,now,s.roam)),wildRestriction,form103,stone103,raidStage103,wildGemDry,wildGemChance,wildGemStats,spotChance,raidChance,autoTargets,autoPref,setAutoPref,syncAuto,shinyOwned,huntRescue,rescueReason102,wildFamily102,encounterBest,instruments,instrumentHTML,careDefault,careTaste,careStatus95,huntWish,wildForecastEntry,wildForecast,wildSky,wildPattern,vivGroups,ugSelection201,ugStartFloors602,ugStartPref602,ugStart,ugStartSelection602,ugGoals,ugGoal,ugAmount,ugPayout161,wildProgress,wildBattleSource,wildShinyEnemy,spotWindows,wildMeter,wildEta,unlockRule,huntGate,firstEvents,firstEventPlan,wildRouteAt,huntRoutes,huntIds,huntNames,huntBerry,huntCatch,huntBlock,huntMove,huntSearch,wildRegistered,wildRegionDone,lockSnapshot,wildPriority,wildSpecialNames,setWildRareIndex,rotomRoutes,rotomActive,wildGifts,SAVE_KEY,unpack,slim,validTime435,saveLabel435,saveClock435,applyClock435,ugDate,ugRoster,ugOwner,ugTeamKey,ugPair,ugSelection,ugDexLimit,eventSignature,inputHash,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildQueueOrder31,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile};
+const exports512={berryVisible510,berryGain510,berryStart510,berryReceipt510,huntActive,wildRoamSlim,patternZone508,normalCaught508,manualHunt506,ordinaryPlan506,ordinaryRecord506,ordinaryOverlap506,wildPreflight505,wildRescue516,wildCatcher505,wildChance505,wildShakes505,wildReason505,battleTaste403,checkedTeam403,savedCandy495,ugPeak308:r=>r?.trials308?' · 样本最高到 '+r.peak+' 层 · 到达 390 层 '+r.hits390+'/'+r.trials308+' 次':'',roamTarget222,roamStep222,ugAudit218,ugBranch218,resetAt479,ugReset479,ugDayLabel483,spotForecast2111,candyStamp150,candyRecent150,fieldMeter123,panelGate123,eventArrival,programKey106,raidGuard106,raidPriority105,shinyTier105,eventOpen104,wildRestriction,form103,stone103,raidStage103,wildGemDry,wildGemChance,wildGemStats,spotChance,raidChance,autoTargets,autoPref,setAutoPref,syncAuto,shinyOwned,huntRescue,rescueReason102,wildFamily102,encounterBest,instruments,instrumentHTML,careDefault,careTaste,careStatus95,huntWish,wildForecastEntry,wildForecast,wildSky,wildPattern,vivGroups,ugSelection201,ugStartFloors602,ugStartPref602,ugStart,ugStartSelection602,ugGoals,ugGoal,ugAmount,ugPayout161,wildProgress,wildBattleSource,wildShinyEnemy,spotWindows,wildMeter,wildEta,unlockRule,huntGate,firstEvents,firstEventPlan,wildRouteAt,huntRoutes,huntIds,huntNames,huntBerry,huntCatch,huntBlock,huntMove,huntSearch,wildRegistered,wildRegionDone,lockSnapshot,wildPriority,wildSpecialNames,setWildRareIndex,rotomRoutes,rotomActive,wildGifts,SAVE_KEY,unpack,slim,validTime435,saveLabel435,saveClock435,applyClock435,ugDate,ugRoster,ugOwner,ugTeamKey,ugPair,ugSelection,ugDexLimit,eventSignature,inputHash,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildQueueOrder31,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile};
 if(G.PCP?.ugOwner&&G.PCP?.unpack&&G.PCP?.slim)Object.assign(G.PCP,exports512);
 else G.PCP=exports512;
 
-Object.assign(G.PCP,{ugWallSeconds620,ugPeak611,tradePaidFee611,tradeCancelNote611,ugLendSave440,ugLendOffers440,ugLendPayout440,lendOffers472,syncedEventSlots560,ugResolveSlots,lowTide555,itemResetRules555,itemResetRows555,itemResetPlan555,wildOrdinalInfo556,wildDeadCandy561});
+Object.assign(G.PCP,{normalizePriorityFriends633,priorityGroups633,ugWallSeconds620,ugPeak611,tradePaidFee611,tradeCancelNote611,ugLendSave440,ugLendOffers440,ugLendPayout440,lendOffers472,syncedEventSlots560,ugResolveSlots,lowTide555,itemResetRules555,itemResetRows555,itemResetPlan555,wildOrdinalInfo556,wildDeadCandy561});
 G.PCP.casinoStone='通关卡洛斯后 · 密阿雷市游戏城推币机：每 3,300 次合资格投币排入中央展示位，推入有效奖槽后获得';
 // The game tests teamMons().map(baseOf) when building the map.
 const stoneTeams=new WeakMap();
@@ -4799,7 +4836,7 @@ G.PCP.nextMegaHour=function(key,now,roamOrSnap){
   next472.set(cKey,result);
   return result;
 };
-Object.assign(G.PCP,{rotomSlots,rotomSchedule,rotomForecast,rotomWeather,wildPhaseAt,wildShinyBuff});
+Object.assign(G.PCP,{kalosMegaOpen633,rotomSlots,rotomSchedule,rotomForecast,rotomWeather,wildPhaseAt,wildShinyBuff});
 // ---- 0.5.7 游戏城投注助手（100% 复刻游戏源码 Mt / is / Yo / cl 与 fixedRoll） ----
 const CS_HASH_KEY=[24348,41597,15337,49222];
 // Local 0.6.252 expedition sequence. This is a modelling input, not an
@@ -5218,7 +5255,7 @@ const forecast100=(()=>{
           if(typeof key==='string'&&valid(v)&&G.PCP.inputHash(key+JSON.stringify(v))===hash)rows.set(key,v);
         }
       }
-    }catch(_){}
+    }catch(_){return}
   }
   function flush(){
     clearTimeout(timer);timer=null;
@@ -5232,7 +5269,7 @@ const forecast100=(()=>{
         out.push(line);
       }
       G.localStorage.setItem(slot,'['+out.reverse().join(',')+']');
-    }catch(_){}
+    }catch(_){return}
   }
   function put(key,v){
     init();rows.delete(key);rows.set(key,v);
@@ -5821,7 +5858,7 @@ const lanes100=new Map();
 const policies213=['optimal','split','10','50','100','fast'];
 const policyKey213=s=>'pcp-casino-policy216-'+G.PCP.ugOwner(s);
 function slotPolicy213(s){
-  try{const v=G.localStorage?.getItem(policyKey213(s));if(policies213.includes(v))return v}catch(_){}
+  try{const v=G.localStorage?.getItem(policyKey213(s));if(policies213.includes(v))return v}catch(_){return policies213[0]}
   return 'optimal';
 }
 G.PCP.slotPolicy213=slotPolicy213;

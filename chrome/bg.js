@@ -901,6 +901,52 @@ B.runtime.onMessage.addListener((m,s,send)=>{
   return true;
 });
 
+// Local settings only. Return no raw IDs, lend cards or save data, even on error.
+B.runtime.onMessage.addListener((m,s,send)=>{
+  if(m?.pcp!=='readFriendDirectory633')return;
+  const offline={ok:false,friends:[]};
+  if(s?.id&&s.id!==B.runtime.id||!B.scripting?.executeScript||!B.tabs?.query){send(offline);return}
+  (async()=>{
+    const tabs=await B.tabs.query({url:'https://pokecatch-online.app/*'});
+    for(const tab of tabs.slice().sort((a,b)=>Number(!!b.active)-Number(!!a.active))){
+      if(!tab?.id)continue;
+      try{
+        const res=await B.scripting.executeScript({
+          target:{tabId:tab.id,frameIds:[0]},world:'MAIN',
+          func:()=>{
+            const fr=window.Cloud?.friends;
+            if(navigator.onLine===false||window.ONLINE===0||fr?.loaded===false||!Array.isArray(fr?.list))return null;
+            // MAIN cannot close over extension code. Keep identical to PCP.inputHash.
+            function inputHash(text){
+              let first=0x811c9dc5,second=0x9e3779b1;
+              for(let index=0;index<text.length;index++){
+                const code=text.charCodeAt(index);
+                first=Math.imul(first^code,16777619);second=Math.imul(second+code,2246822519);second^=second>>>13;
+              }
+              return (first>>>0).toString(36)+(second>>>0).toString(36);
+            }
+            const levels=[1,15,40,80],friends=[];
+            for(const f of fr.list){
+              if(f?.status!=='accepted'||f.uid==null||!String(f.uid))continue;
+              const total=Number(window.FriendLend?.total?.(f)??f.pts);
+              const pts=Number.isFinite(total)?Math.max(0,Math.floor(total)):0;
+              const level=window.FriendGifts?.level?.(pts);
+              const tier=Number.isInteger(level)&&level>=0&&level<=4?level:levels.filter(n=>pts>=n).length;
+              friends.push({group:inputHash(String(f.uid)),name:String(f.name||'').split('#')[0].slice(0,24),
+                tier,pts,nextPts:Math.max(0,(levels[tier]??80)-pts),lendCount:Array.isArray(f.lend)?f.lend.length:0});
+            }
+            return {ok:true,friends};
+          }
+        });
+        const result=res?.[0]?.result;
+        if(result?.ok&&Array.isArray(result.friends))return result;
+      }catch(e){bgSwallow588('friends584.read',e)}
+    }
+    return offline;
+  })().then(send,e=>{bgSwallow588('friends584.read',e);send(offline)});
+  return true;
+});
+
 B.runtime.onMessage.addListener((m,s,send)=>{
   if(m?.pcp!=='readFriendsAnyTab584')return;
   if(typeof B.scripting?.executeScript!=='function'||typeof B.tabs?.query!=='function'){send({ok:false,cards:[]});return}

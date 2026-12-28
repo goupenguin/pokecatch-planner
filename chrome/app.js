@@ -376,6 +376,7 @@ pcpAppBus588.on(document,'click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;pcpAppBus588.on(document,'click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b||b.disabled||b.getAttribute('aria-disabled')==='true')return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(e){report588('bridge.reset',e)}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   pcpAppBus588.on(window,'message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['6.3.3','三大实操刚需一次修透：① 每日闪光团体战与全游戏 12 处换队全量修复（修好背后活动页刷新导致自动换队悄悄中断、每日团战 6 格与 2 自有成员对不上号导致不换队也不出「一键换队」按钮、离线保底换自有 2 只及超时重试），双浏览器 12 场景全矩阵实测全过；② 新增「💖 锁定优先好友（刷好友度）」：在游戏选队窗的「好友借出的」页点卡片角落 ☆/💖 就能一键锁定该好友，也可在「设置」页读取好友列表查看友好度等级和差几点升级，支持「优先刷这几位（默认）」和「只借这几位（严格锁定）」两档，覆盖每日团战、地下、首领和联盟，数据仅留本机绝不上传；③ 修复结冰洛托姆（217 号道路）无限重置 Bug：同步官方 0.6.35 暴雪王超级团战对自然暴风雪的降级规则，非真暴风雪时段自动等待并预告下一次真暴风雪夜间时间，另加静态事件连续重开 25 次未出现自动停下的保险丝。'],
   ['6.3.2','换队模块深度加固与真机卡顿根治：① 彻底修好先开过地下/团战再打精英首领（如精英 V 代欧奇希斯）、糖果工厂、方块首领或世界首领时，游戏隐藏的旧标签栏残留选中状态导致必卡「换队暂停 · 借用标签已变化」以及自动换队被静默跳过的坑；② 支持从地下通道手机版「记录（Carnet）」页签自动切回「我的电脑」换完再还原；③ 手机弹窗滚动找怪补齐外层弹窗/页面滚动容器适配与 70 毫秒异步虚表等待，主线队伍页自动清掉「收藏」筛选，点「继续换队」不再受触摸防抖拖慢 500 毫秒，并修复自有队员被借宠保护连带错拦及合法原位替换误报中断。'],
   ['6.3.1','地下通道 12 主题毕业阵容重做：不再让 12 个主题反复共用同一只原始固拉多或原始盖欧卡，改为 12 区联合排班产出 36 只完全不重复的专属主力（普通、异色、本体、Mega 严格分开算，覆盖每天 10 趟不抢人），每个主题另配同区连出用的第 2、3 替补队和前 15 名强力替补池，并在「终极培养 → 地下通道」与地下页直观展示 36 只总毕业进度。'],
   ['6.3.0','四大重点升级：① 换队模块从头重写（活动选队优先用游戏原生单击上下场，不再被手机滚动和 16 像素误判删怪坑到，修好 0.6.35 队员去地下/培育屋变灰报「队伍尚未同步」的问题，主线换队保留加固拖动与存档核对）；② 地下通道全部 12 个主题（含繁茂/工业/冰封/骸骨/巢穴/陨石）统一补齐含传说与无传说新毕业队；③ 首领与团战页新增「🔥 传说超级闪光攻略」，按你的真实存档算出 8 只传说超级最后一档闪光最省材料的过线步骤、缺的传说宝石去打哪个未拿过的精英首通以及地下/推币/方块补缺路线，并支持一键带队跳胜率计算器；④ 全插件界面文案通刷一遍「说人话」，砍掉晦涩黑话。'],
@@ -6036,7 +6037,7 @@ function huntMarkup(){
   const info=running?'':daily?spotInfo(id):PCP.huntRoutes.filter(r=>r.id===id).map(r=>{
     const ch=D.wild.ch.find(c=>c.i===r.chapter);
     const now=Date.now(),locked=SNAP.story?.unlocked<r.chapter;
-    const win=!locked&&(r.phase||r.skies)?PCP.rotomSlots(r,now,SNAP.roam,72,false,1)[0]:null;
+    const win=!locked&&(r.phase||r.skies)?PCP.rotomSlots(r,now,SNAP.roam,72,false,1,SNAP)[0]:null;
     const when=t=>dateCN(t).slice(5)+' '+PCR.HM(t);
     const timing=locked?'':win?(win.start===now?'当前符合时段':'下次 '+when(win.start))+' · 至 '+when(win.end):r.phase||r.skies?'未来 72 小时未找到匹配时段':'全天';
     return `<div>${esc(ch?.label||'')} · ${r.place} ${travelButton(r.chapter)} <em>${locked?'未解锁':r.hint}</em>${timing&&timing!=='全天'?'<br>🕒 '+timing+'（北京时间）':''}</div>`;
@@ -6565,6 +6566,7 @@ function syncSnipeLog(){
   }catch(e){report588('snipe.read',e)}
 }
 try{(globalThis.browser||globalThis.chrome).storage.onChanged.addListener((changes,area)=>{
+  if(area==='local'&&changes.pcpPriorityFriends633)priorityUI633.changed(changes.pcpPriorityFriends633.newValue);
   if(area==='local'&&snipeKey&&(changes.pcpSync||changes.pcpPaused||changes['pcpTraceLast_'+PCP.ugOwner(SNAP)]))readSnipeSync();
   if(area!=='local'||!snipeKey||!changes[snipeKey])return;
   snipeRevision++;
@@ -7331,7 +7333,7 @@ function rotomDex(now=Date.now()){
     const attrs=(D.species.sp[rule.id]?.t||[]).map(t=>types[t]||t).join(' / ');
     const title=`${typeof sprImg==='function'?sprImg(rule.id,shiny.has(rule.id),'ag-face'):''}<b>${esc(wildName(rule.id))}</b> <small>${esc(attrs)}</small>`;
     if(shiny.has(rule.id)){done.push(`<div class="rotom-slot">${title} <small>✓ 异色已登记</small></div>`);continue;}
-    const {current,upcoming}=PCP.rotomSchedule(rule,now,SNAP.roam);
+    const {current,upcoming}=PCP.rotomSchedule(rule,now,SNAP.roam,SNAP);
     const story=D.story.chapters[rule.chapter];
     const chapter=story?`${story.regZh}第${story.chNo}章`:'神奥';
     const state=SNAP.story?.unlocked<rule.chapter?'章节未解锁':SNAP.wildGifts?.[rule.key]?'事件已解锁':'需完成对应事件';
@@ -7954,6 +7956,78 @@ pcpAppBus588.on(document,'change',e=>{if(e.target.id==='pc-docked'){PREF.docked=
 
 try{const lp=JSON.parse(localStorage.getItem('pcp-pref')||'null');if(lp)applyPref(lp)}catch(e){report588('pref.read',e)}
 pcpEvery(()=>{berryBanner()},60000);
+// Local-only directory. Never add the directory or preferences to SNAP/PREF.
+const priorityUI633=(()=>{
+  const key='pcpPriorityFriends633';
+  let prefs=null,friends=null,busy=false,message='',revision=0;
+  const api=window.browser||window.chrome;
+  function call(obj,method,arg){
+    if(window.browser)return obj[method](arg);
+    return new Promise((resolve,reject)=>{
+      const result=obj[method](arg,value=>api.runtime.lastError?reject(Error('local')):resolve(value));
+      result?.then?.(resolve,reject);
+    });
+  }
+  function paint(){
+    const card=document.getElementById('priority-friends633');
+    if(!card)return;
+    const y=card.querySelector('[data-directory633]')?.scrollTop||0;
+    card.outerHTML=html();
+    const list=document.querySelector('#priority-friends633 [data-directory633]');
+    if(list)list.scrollTop=y;
+  }
+  async function load(){
+    busy=true;
+    try{
+      const data=await call(api.storage.local,'get',key);
+      prefs=PCP.normalizePriorityFriends633(data?.[key]);
+    }catch(e){message='本机设置读取失败，请重新载入规划器。'}
+    finally{busy=false;paint()}
+  }
+  function html(){
+    if(!prefs&&!busy&&!message)load();
+    return window.PCP_UI570?.priorityFriendsCard633?.(prefs||{groups:[],labels:{},mode:'prefer'},friends,message,busy||!prefs)||'';
+  }
+  async function save(next){
+    busy=true;
+    const clean=PCP.normalizePriorityFriends633(next);
+    try{
+      await call(api.storage.local,'set',{[key]:clean});
+      prefs=clean;message='已保存在本机。';
+    }catch(e){message='保存失败，已保留原设置。'}
+    finally{busy=false;paint()}
+  }
+  pcpAppBus588.on(document,'change',e=>{
+    const radio=e.target.closest?.('#priority-friends633 input[name="priority633"]');
+    if(radio?.checked&&prefs&&!busy)return save({...prefs,mode:radio.value});
+  });
+  pcpAppBus588.on(document,'click',async e=>{
+    const button=e.target.closest?.('#priority-friends633 [data-priority633]');
+    if(!button||busy||!prefs)return;
+    const action=button.dataset.priority633,index=Number(button.dataset.index);
+    if(action==='read'){
+      busy=true;message='正在读取好友列表…';paint();
+      const at=revision;
+      try{
+        const result=await call(api.runtime,'sendMessage',{pcp:'readFriendDirectory633'});
+        if(at!==revision)return;
+        if(!result?.ok||!Array.isArray(result.friends))throw Error('offline');
+        friends=result.friends;message=friends.length?'':'还没有已添加的好友。';
+      }catch(e){friends=null;message='请先打开游戏并联网，等好友列表加载后再试。'}
+      finally{busy=false;paint()}
+      return;
+    }
+    if(action==='clear')return save({mode:prefs.mode,groups:[]});
+    const friend=action==='toggle'?friends?.[index]:null;
+    const group=action==='remove'?prefs.groups[index]:friend?.group;
+    if(!group)return;
+    if(prefs.groups.includes(group))return save({...prefs,groups:prefs.groups.filter(g=>g!==group)});
+    if(prefs.groups.length>=12){message='最多锁定 12 位好友，请先解锁一位。';paint();return}
+    return save({...prefs,groups:prefs.groups.concat(group),labels:{...prefs.labels,[group]:friend.name}});
+  });
+  return {html,reset(){revision++;friends=null;message=''},
+    changed(value){if(!busy){prefs=PCP.normalizePriorityFriends633(value);paint()}}};
+})();
 // ---------- 提醒设置 ----------
 function reminderPage(){if(owner7()&&(Date.now()-requested7>30000||hostKey7&&hostKey7!==owner7())){requested7=Date.now();talk7('status')}const R=PCR.norm(window.PCP_REM);const ev=PCR.events(SNAP,R,{mega:D.mega,species:D.species},Date.now()).filter(e=>e.at>Date.now()-20*60000).slice(0,14);
   const labels={berry:'树果到期',egg:'蛋已孵化',daily:'每日刷新 · '+PCR.resetHM(),weekly:'周二轮换 · '+PCR.resetHM(),world:'世界首领开放',mega:'超级石可刷',trade:'交换报价到期'};
@@ -7986,7 +8060,7 @@ function reminderPage(){if(owner7()&&(Date.now()-requested7>30000||hostKey7&&hos
   }catch(e){report588('mode.read',e)}
   const quick570=window.PCP_UI570?.settingsQuickHub?.(SNAP,{idle575,health74:status74,renderMode:window.__pcpRenderMode578,version:PCP_VERSION_SAFE(),isUserscript})||'';
   const healthCard=health74();
-  return `${quick570}${healthCard?`<section class="card v7-panel">${healthCard}</section>`:''}<details class="card upcoming" data-fold="upcoming"><summary>即将提醒${ev.length?' · '+ev.length+' 条':''}</summary>${list||'<p class="sub">暂无提醒</p>'}</details><section class="card prefs"><h3>提醒</h3>
+  return `${quick570}${priorityUI633.html()}${healthCard?`<section class="card v7-panel">${healthCard}</section>`:''}<details class="card upcoming" data-fold="upcoming"><summary>即将提醒${ev.length?' · '+ev.length+' 条':''}</summary>${list||'<p class="sub">暂无提醒</p>'}</details><section class="card prefs"><h3>提醒</h3>
     <label class="tg">提前提醒<select id="leadmin">${[5,10,20,30].map(v=>`<option value="${v}"${R.leadMin===v?' selected':''}>${v} 分钟</option>`).join('')}</select></label>
     <details data-fold="kinds"><summary>提醒项目 <small id="rem-count">${PCR.KINDS.filter(([k])=>R.on[k]).length} / ${PCR.KINDS.length}</small></summary><div class="tgl">${rows}</div></details>
     <details data-fold="alerts"><summary>通知方式</summary>
@@ -9978,7 +10052,7 @@ function setSnap(s,src){if(!s||!s.mons)return;if(!dataReady){pendingSnap={s,src}
   clearDeferred572();lastLiveCalcAt572=Date.now();
   trainingView165=null;homeStoneCache=null;
   if($('#recalc-panel')){$('#recalc-panel').hidden=false;$('#recalc-all').hidden=false}
-  if(ownerChanged588){stopJobs588();skillSpecs.clear();picked94=null;skillFailed='';dailyFold486=null;MAINHTML=null}
+  if(ownerChanged588){stopJobs588();priorityUI633.reset();skillSpecs.clear();picked94=null;skillFailed='';dailyFold486=null;MAINHTML=null}
   const nextShiny=C.shinyCtx(s);
   if(TAB==='home'&&SH?.reg!==nextShiny.reg&&document.querySelector('[data-fold="regions"]>div'))MAINHTML=null;
   const detail302=document.querySelector('.ug302pane');

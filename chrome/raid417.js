@@ -37,8 +37,11 @@ function friends472(snap,bid,own,offers,options={}){
   const uid=m=>typeof m?.u==='string'&&m.u.length>0||Number.isSafeInteger(m?.u);
   if(!snap||!rule||!Number.isInteger(+bid)||bid<=0||!Array.isArray(own)||own.length!==2||
     !own.every(m=>valid(m)&&!guest(m))||!C.teamLegal(own,rule)||!Array.isArray(offers))return null;
+  const priority=new Set(options.priorityFriends?.groups||[]);
+  const only=priority.size&&options.priorityFriends.mode==='only';
   const seen=new Set(own.map(m=>String(m.u))),pool=[];
   for(const m of offers){
+    if(only&&!priority.has(m?.group))continue;
     if(m?.selected&&(!valid(m)||!Number.isFinite(m.statMult)))return null;
     if(!valid(m)||!uid(m)||m.l>100||C.isLegend(m.i)||m.borrowed!==true||m.locked||m.npc||seen.has(String(m.u))||
       m.group&&(!Number.isInteger(m.quota)||m.quota<1||m.quota>3))continue;
@@ -135,7 +138,57 @@ function friends472(snap,bid,own,offers,options={}){
     }
   }
   if(!best)return null;
-  return {team:best.pick.map(m=>m.u),own:best.pair.map(m=>m.u),eligible,checked:screened.size,
+  let priorityCount633=0;
+  if(priority.size){
+    const count=row=>row.pick.reduce((n,m)=>n+priority.has(m.group),0);
+    priorityCount633=count(best);
+    // Keep the normal search intact. Recheck the strongest legal priority
+    // combinations even when their individual scores missed the beam.
+    const locked=pool.filter(m=>priority.has(m.group)).sort((a,b)=>strength(b)-strength(a));
+    const others=pool.filter(m=>!priority.has(m.group)).sort((a,b)=>strength(b)-strength(a));
+    const normal=best,seenTeams=new Set();
+    const accept=row=>{
+      if(!row||row.missing>normal.missing)return;
+      const n=count(row),q=row.q;
+      if(!n||n<priorityCount633||(!only&&(q.win<.90&&q.win<normal.q.win-.05||
+        normal.q.win===0&&!(q.dealt>=.9*normal.q.dealt))))return;
+      if(n>priorityCount633||q.win>best.q.win||q.win===best.q.win&&
+        ((q.trial.meanWinSteps??Infinity)<(best.q.trial.meanWinSteps??Infinity)||
+         q.trial.meanWinSteps===best.q.trial.meanWinSteps&&cmp(row,best)<0)){
+        best=row;priorityCount633=n;
+      }
+    };
+    for(const row of ranked)accept(row);
+    const legal=(pick,m)=>C.canAdd(pick,m,rule)&&
+      (!m.group||pick.filter(x=>x.group===m.group).length<m.quota);
+    for(let target=Math.min(4,locked.length);target>=Math.max(1,priorityCount633);target--){
+      let trials=0;
+      function build(pick,start){
+        if(pick.length<target){
+          for(let i=start;i<=locked.length-(target-pick.length)&&trials<8;i++){
+            if(legal(pick,locked[i]))build(pick.concat(locked[i]),i+1);
+          }
+          return;
+        }
+        let pair=pairFor(pick);
+        if(!pair)return;
+        for(const m of others){
+          if(pick.length===4)break;
+          if(!legal(pick,m))continue;
+          const next=pairFor(pick.concat(m));
+          if(next){pick.push(m);pair=next}
+        }
+        if(!C.teamLegal(pair.concat(pick),rule))return;
+        const key=pick.map(m=>order.get(m)).join(',');
+        if(seenTeams.has(key))return;
+        seenTeams.add(key);trials++;
+        accept(simulate({pick,pair},normal.q.samples||256));
+      }
+      build([],0);
+      if(priorityCount633>=target)break;
+    }
+  }
+  return {...(priority.size?{priorityCount633}:{}),team:best.pick.map(m=>m.u),own:best.pair.map(m=>m.u),eligible,checked:screened.size,
     npcCount:4-best.pick.length-best.missing,unknown:best.missing,limited,approximate:true,
     ...(!best.missing?{estimate:best.q.win,samples:best.q.samples,
        meanWinSteps:best.q.trial.meanWinSteps,meanTurns:best.q.trial.meanTurns}:{})};

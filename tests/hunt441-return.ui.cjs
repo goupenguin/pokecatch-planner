@@ -3,7 +3,10 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),path=require('n
 const engine=process.env.ENGINE407||'chromium';
 // Reuse the archived, browser-only Frost fixture with a local runtime. No game site.
 const text=fs.readFileSync('tests/archive/test-frost-rotom312.cjs','utf8');
-const body=text.slice(text.indexOf('function html()'),text.indexOf('(async()=>{'));
+// 0.6.35 MegaChapters.calm downgrades natural Route 217 blizzard to snow once Kalos is cleared;
+// use a real 0.6.35 nocturnal abomasite raid blizzard window for unlocked=101.
+const body=text.slice(text.indexOf('function html()'),text.indexOf('(async()=>{'))
+  .replace('2026-12-20T23:15:00+08:00','2026-12-30T22:15:00+08:00');
 const boot=new Function('fs','path','ROOT',body+';return boot')(fs,path,process.cwd());
 async function exercise(browser,from,manual=false,caught=false){
  const {page,errors}=await boot(browser);
@@ -35,7 +38,7 @@ async function exercise(browser,from,manual=false,caught=false){
   await page.waitForTimeout(400);
   if(from===55)await page.evaluate(()=>show(true));
   if(caught)await page.evaluate(()=>{state.dex[47903]={caught:1};save(119)});
-  else await page.clock.setSystemTime(new Date('2026-12-21T00:00:01+08:00'));
+  else await page.clock.setSystemTime(new Date('2026-12-30T23:00:01+08:00'));
   await page.evaluate(()=>{state.adv.node=1;save(120)});
   await page.waitForFunction(()=>!__pcpArMetrics().on&&!!__pcpIdle105());
   if(manual){

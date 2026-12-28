@@ -3,12 +3,14 @@
 'use strict';
 const eps=1e-9;
 const cmp=(a,b)=>Math.abs(a-b)<=eps?0:a-b;
-const better=(a,b)=>cmp(a.gain,b.gain)||cmp(a.floors,b.floors)||cmp(a.loot,b.loot)||
+const better=(a,b)=>(a.priorityCount||0)-(b.priorityCount||0)||cmp(a.gain,b.gain)||cmp(a.floors,b.floors)||cmp(a.loot,b.loot)||
   b.borrow-a.borrow||b.changed-a.changed||(a.known===b.known&&a.known?cmp(b.seconds,a.seconds):0);
-function jointLoans535(pools,used={}){
+function jointLoans535(pools,used={},opts=null){
+  const priority=opts?.priorityGroups?.length?new Set(opts.priorityGroups):null;
+  const remaining=[0,0,0,0,0];
   if(!Array.isArray(pools)||!pools.length||pools.length>4)return null;
   const choices=[],max=[0,0,0,0,0],held=new Set(),counts=new Map(),picks=[];
-  const zero={gain:0,floors:0,loot:0,borrow:0,changed:0,seconds:0,known:true};
+  const zero={...(priority?{priorityCount:0}:{}),gain:0,floors:0,loot:0,borrow:0,changed:0,seconds:0,known:true};
   let best=null;
   for(const pool of pools){
     if(!Array.isArray(pool)||pool.length>17)return null;
@@ -27,15 +29,21 @@ function jointLoans535(pools,used={}){
         counts.set(group,n);
       }
       const known=Number.isFinite(r.seconds)&&r.seconds>0;
-      rows.push({r,keys,group,gain:r.gain,floors:r.floors,loot:r.loot,borrow:+!!group,
+      rows.push({r,keys,group,...(priority?{priorityCount:Number(!!group&&priority.has(group))}:{}),gain:r.gain,floors:r.floors,loot:r.loot,borrow:+!!group,
         changed:+!r.retained,seconds:known?r.seconds:0,known});
     }
     if(!rows.length)return null;
     choices.push(rows.sort((a,b)=>better(b,a)));
   }
-  for(let i=choices.length-1;i>=0;i--)max[i]=max[i+1]+Math.max(...choices[i].map(x=>x.gain));
+  for(let i=choices.length-1;i>=0;i--){
+    max[i]=max[i+1]+Math.max(...choices[i].map(x=>x.gain));
+    if(priority)remaining[i]=remaining[i+1]+Number(choices[i].some(x=>x.priorityCount));
+  }
   function search(i,total){
-    if(best&&total.gain+max[i]<best.gain-eps)return;
+    if(best){
+      const delta=priority?total.priorityCount+remaining[i]-best.priorityCount:0;
+      if(delta<0||delta===0&&total.gain+max[i]<best.gain-eps)return;
+    }
     if(i===choices.length){
       if(!best||better(total,best)>0)best={...total,picks:picks.slice()};
       return;
@@ -46,7 +54,7 @@ function jointLoans535(pools,used={}){
       keys.forEach(k=>held.add(k));
       if(group)counts.set(group,counts.get(group)+1);
       picks.push(x.r);
-      search(i+1,{gain:total.gain+x.gain,floors:total.floors+x.floors,loot:total.loot+x.loot,
+      search(i+1,{...(priority?{priorityCount:total.priorityCount+x.priorityCount}:{}),gain:total.gain+x.gain,floors:total.floors+x.floors,loot:total.loot+x.loot,
         borrow:total.borrow+x.borrow,changed:total.changed+x.changed,seconds:total.seconds+x.seconds,
         known:total.known&&x.known});
       picks.pop();

@@ -87,7 +87,15 @@ onmessage=async e=>{const m=e.data;if(!m)return;
       const dl582=Number.isFinite(m.deadline)?m.deadline:Date.now()+14000;
       PCJ.setDeadline?.(dl582);
       await ensure(m.base,false,true);
-      const s=m.snap,bid=+m.bid,blocked=new Set(m.locked||[]),offers=m.offers;
+      const s=m.snap,bid=+m.bid,blocked=new Set(m.locked||[]);
+      const priority=new Set(m.priorityFriends?.groups||[]);
+      const lockedOffers=priority.size?m.offers.filter(o=>priority.has(o.group)):[];
+      const only=priority.size&&m.priorityFriends.mode==='only';
+      const offers=only?lockedOffers:m.offers;
+      const usePriority=(normal,pick)=>{
+        if(!pick?.team?.some(u=>lockedOffers.some(o=>String(o.u)===String(u))))return normal;
+        return pick.win>=.95||pick.win>=normal.win-.02?{...pick,priorityFriend633:true}:normal;
+      };
       const own=PCC.raidPool417(s).filter(x=>!blocked.has(String(x.u)));
       let result;
       if(m.kind==='daily'){
@@ -96,14 +104,17 @@ onmessage=async e=>{const m=e.data;if(!m)return;
         const by=new Map(own.map(x=>[String(x.u),x]));
         const pair=ids?.map(u=>by.get(String(u)));
         if(!pair?.every(Boolean))throw Error('缺少自有成员');
-        const friends=PCMega417.friends472(s,bid,pair,offers,{npcs:m.npcs||[],roster:own});
+        const friends=PCMega417.friends472(s,bid,pair,offers,{npcs:m.npcs||[],roster:own,priorityFriends:m.priorityFriends});
         if(!friends)throw Error('好友状态未确认');
         result={...friends,team:friends.own.concat(friends.team)};
       }else if(m.kind==='league'){
         const data=await fetchJson(m.base+'story.json');
         const gyms=data.chapters.filter(c=>c.league&&c.reg===m.region).flatMap(c=>c.gyms);
         if(s.league89?.active||!(m.tier>=1&&m.tier<=5))throw Error('联盟进度已变化');
-        result=PCC.league89({...s,mons:s.mons.filter(x=>!blocked.has(String(x.u)))},gyms,m.tier,m.region,offers);
+        const view={...s,mons:s.mons.filter(x=>!blocked.has(String(x.u)))};
+        const solve=list=>PCC.league89(view,gyms,m.tier,m.region,list);
+        result=solve(offers);
+        if(!only&&lockedOffers.length&&result)result=usePriority(result,solve(lockedOffers));
       }else if(m.kind==='boss'){
         PCC.setTiers(s);
         const mode575=m.mode575&&Number.isInteger(m.mode575.tier)?m.mode575:null;
@@ -181,6 +192,20 @@ onmessage=async e=>{const m=e.data;if(!m)return;
             result.currentWin=old.win;result.win=next.win;
             result.currentTrial=old.trial;result.trial=next.trial;
             if(!PCC.bossUpgrade514(next,old)){keep();result.trial=old.trial}
+          }
+        }
+        // Compare against the fully replayed normal or retained lineup.
+        if(!only&&lockedOffers.length){
+          const pick=PCC.friends472(bid,own,lockedOffers,sh,rule,base,dl582);
+          if(pick?.team?.length===6&&pick.team.some(u=>priority.has(rows.get(String(u))?.group))){
+            const team=pick.team.map(u=>rows.get(String(u)));
+            if(team.every(Boolean)&&PCC.teamLegal(team,rule)){
+              const replay=replayOnce582(pick.team,team);
+              if(Number.isFinite(replay?.win)){
+                result=usePriority(result,{...result,...pick,win:replay.win,trial:replay.trial,
+                  retained:ready&&pick.team.every((u,i)=>String(u)===String(m.current[i]))});
+              }
+            }
           }
         }
       }

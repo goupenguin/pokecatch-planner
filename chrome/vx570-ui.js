@@ -128,7 +128,7 @@ function dailyCockpit(snap, D, ctx = {}){
     }else if(sum && !sum.todo.length){
       roiTone = 'ok'; roiText = '已有的主力都练满了 ✓';
     }
-  }catch(_){}
+  }catch(_){roiTone='muted'}
 
   const rows = [
     { icon: '⛏️', name: '地下通道', tone: ugTone, text: ugText, btn: '<button type="button" class="chip" data-t="ug">去地下 ›</button>' },
@@ -306,7 +306,7 @@ function exportPrefs(){
       const v = localStorage.getItem(k);
       if(v !== null) out.prefs[k] = v;
     }
-  }catch(_){}
+  }catch(_){return JSON.stringify(out,null,2)}
   return JSON.stringify(out, null, 2);
 }
 
@@ -381,6 +381,32 @@ function healthPill590(){
   return `<details data-health590 style="${pill}background:#392e20;color:#ffda90"><summary style="cursor:pointer">后台静默异常: ${entries.length} 项（展开查看标签）</summary><div style="max-height:9em;overflow:auto">${[...labels].map(([k,n])=>k+(n>1?' ×'+n:'')).join('<br>')}</div></details>`;
 }
 
+function priorityFriendsCard633(prefs, friends, message='', busy=false){
+  const {mode,groups,labels}=prefs;
+  const button=(action,text,extra='')=>`<button class="chip" type="button" data-priority633="${action}" ${extra}
+    style="height:auto;white-space:normal;overflow-wrap:anywhere;max-width:100%;min-height:36px" ${busy?'disabled':''}>${text}</button>`;
+  const radio=(value,text)=>`<label style="display:flex;align-items:baseline;gap:6px;padding:6px 0">
+    <input type="radio" name="priority633" value="${value}" ${mode===value?'checked':''} ${busy?'disabled':''}><span>${text}</span></label>`;
+  const locked=groups.map((g,i)=>button('remove',esc(labels[g]||'好友 '+(i+1))+' ✕',`data-index="${i}" aria-label="解锁 ${esc(labels[g]||'好友 '+(i+1))}"`)).join('');
+  const directory=(friends||[]).map((f,i)=>{
+    const on=groups.includes(f.group);
+    return `<div style="display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px;padding:6px 0">
+      <div style="overflow-wrap:anywhere"><b>${esc(f.name||'好友 '+(i+1))}</b> · Lv.${esc(f.tier)}
+      <div class="sub">${esc(f.pts)} 点 · ${f.tier===4?'已满级':'差 '+esc(f.nextPts)+' 点升下级'} · 借出 ${esc(f.lendCount)} 只</div></div>
+      ${button('toggle',on?'💖 已锁定':'☆ 锁定',`data-index="${i}" aria-pressed="${on}"`)}
+    </div>`;
+  }).join('');
+  return `<section class="card" id="priority-friends633">
+    <h3>💖 锁定优先好友（刷好友度）</h3>
+    <p class="sub">每借 1 只加 1 点，每位好友每天最多 3 点。名单只保存在本机。</p>
+    ${radio('prefer','💖 优先刷这几位（日常/地下优先用，高难打不过才换别人）')}
+    ${radio('only','🔒 只借这几位（其他人一概不借）')}
+    <div style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0">${locked?locked+button('clear','清空全部'):'还没锁定好友，按原规则借用。'}</div>
+    ${button('read','🔄 读取游戏好友列表')}
+    <div role="status" class="sub">${esc(message)}</div>
+    <div style="max-height:45vh;overflow:auto" data-directory633>${directory}</div>
+  </section>`;
+}
 function settingsQuickHub(snap, ctx = {}){
   const h74 = ctx.health74 || null;
   const renderMode = h74?.mode || ctx.renderMode || (() => { try{ return localStorage.getItem('pcp-render74') || 'auto'; }catch(_){ return 'auto'; } })();
@@ -432,7 +458,7 @@ G.PCP_UI570 = {
   tradeListingAdvisor,
   exportPrefs,
   importPrefs,
-  settingsQuickHub,
+  settingsQuickHub,priorityFriendsCard633,
   PREF_ALLOWLIST
 };
 })(typeof globalThis !== 'undefined' ? globalThis : self);
