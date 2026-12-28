@@ -1,11 +1,11 @@
 {
-  "version": "6.5.15",
-  "summary": "6.5.15：同步成功后清除旧报错，手动同步显示本次结果。重新配对时停止旧请求，减少重复读档。",
-  "sha256": "d881d61dd35b7119bd3f17cb027bcfdf08071b74380f00cb94a010893bb22efc",
-  "firefoxSha256": "809843c1fee8955fca8ac9adcf28d9a72b211c55adb75f56c91e178002b60fb6",
-  "userscriptSha256": "a91d801565385e56b256a7bae7152ba3b90fec8aadd8f2fb3c8f3e8fb52cb0ba",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/bbb40256e07ecad2da54c59924934d9542d93dee/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/bbb40256e07ecad2da54c59924934d9542d93dee/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/bbb40256e07ecad2da54c59924934d9542d93dee/pcplanner.user.js",
-  "revision": "bbb40256e07ecad2da54c59924934d9542d93dee"
+  "version": "6.5.16",
+  "summary": "6.5.16：减少后台查找和悬浮条重复定位。自动摆放时避让补车头、排序和页面顶层按钮。",
+  "sha256": "abd777c3c80a6d28ca2ea756498f9f7ee4db9552fbe86ff85940858f2388bc37",
+  "firefoxSha256": "8cc84f90670c24c3088166e3e4b2aa709dd31f176f9137d845afee1051e068e1",
+  "userscriptSha256": "5be284120fb7908b05d9358424ea50b460d790e5e0b297f63fd8730217ffcfcc",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/3e177bab871755845cb31d216b13a2912fcd6439/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/3e177bab871755845cb31d216b13a2912fcd6439/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/3e177bab871755845cb31d216b13a2912fcd6439/pcplanner.user.js",
+  "revision": "3e177bab871755845cb31d216b13a2912fcd6439"
 }

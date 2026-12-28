@@ -205,6 +205,7 @@ function measureWatchPeriod(useBase, scenario) {
         hasAttribute: a => a === 'data-pcp-quiet' ? !!scenario.lite : false,
         toggleAttribute() {}
       },
+      getElementById: () => null,
       querySelector: () => null
     },
     candyOwns166: () => false,

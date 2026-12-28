@@ -12,6 +12,7 @@ function extract(src){
   }
   const tail=section("paint();line.style.display='flex';applyPos();","try{window.__pcpPlaceReset");
   return [
+    src.includes('function el588(')?'const nodes588=new Map(),stopped588=false;'+section('function el588(', 'function first588('):'',
     section('function clamp(x,y){','// 拖动（手指'),
     section('function fitSize(v){','let rz=null'),
     section('function showRows(){','// Preserve the touch target'),
@@ -50,6 +51,8 @@ async function check(page,source){
       return {...stats};
     }
     makeRows(4);record();const automatic=measure();
+    const button=document.querySelector('body > button').getBoundingClientRect(),rect=line.getBoundingClientRect();
+    const covered=rect.x<button.right&&rect.right>button.x&&rect.y<button.bottom&&rect.bottom>button.y;
     allRows=true;record();allRows=false;makeRows(1);record();
     body.querySelector('.pcp-sub').remove();record();
     makeRows(5);body.lastChild.dataset.stonePin='';record();
@@ -62,7 +65,7 @@ async function check(page,source){
     MINI=false;record();hudMode=0;record();hudMode=2;record();
     line.style.setProperty('left',line.style.left);
     scheduleMini();record();
-    return {states,automatic,manual,mini};
+    return {states,automatic,manual,mini,covered};
   },source);
 }
 (async()=>{
@@ -74,6 +77,7 @@ async function check(page,source){
         await page.addStyleTag({content:global.pcpHudStyle220});
         const a=await check(page,extract(baseline)),b=await check(page,extract(current));
         assert.deepEqual(b.states,a.states,name+' '+width);
+        assert.equal(b.covered,false,'top-level action remains visible');
         assert(b.states.every(x=>x[9].every(v=>v==='important')));
         for(const k of ['automatic','manual','mini']){
           assert.equal(a[k].positions,k==='manual'?100:200);

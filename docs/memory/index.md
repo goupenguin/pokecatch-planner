@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|VX651|6.5.16 性能 负载 实时检查 游戏厅 悬浮条 自动避让 顶层按钮 野生 倒计时|chrome/game.js|tests/vx584-overnight-load.test.cjs tests/vx651-watch.ui.cjs tests/hud443.ui.cjs tests/hud539.ui.cjs tests/dom466.test.cjs tests/hud440.ui.cjs tests/hud448.ui.cjs tests/perf557.ui.cjs tests/vx647-load.ui.cjs QA-VX651.md|
 |PLAN664|6.5.15 配对 同步 手动 失败 消息 断线 回执 PLAN655|chrome/sync.js chrome/glue.js|tests/plan664-sync.test.cjs tests/plan664-sync.ui.cjs tests/plan655-sync.ui.cjs tests/vx635-sync.test.cjs QA-6.5.15.md|
 |PLAN663|6.5.14 地下 十趟 重复主题 30只 33只 36只 试排 培养 VX631 precompute-endgame565.cjs|chrome/endgame-view565.js chrome/app.js|tests/plan663-ug-ten.test.cjs tests/plan663-ug-all.cjs tests/plan663-ug-ten.ui.cjs tests/vx631-ug-36-disjoint-bench.test.cjs QA-6.5.14.md|
 |PLAN662|6.5.13 好友 借宠 账号 重读 锁定 FRIEND6351-REFRESH 口味 撤回 classic-user.template.js|chrome/core.js chrome/app.js chrome/bg.js chrome/game.js chrome/boss-calc584.js chrome/vx570-ui.js|tests/plan662-friend-list.test.cjs tests/plan662-native.ui.cjs tests/vx584-boss-calc.ui.cjs tests/vx588-userscript-parity.test.cjs tests/vx617-joint-watchdog.test.cjs QA-6.5.13.md|
