@@ -1,11 +1,10 @@
 {
-  "version": "6.5.12",
-  "summary": "6.5.12：队员涨经验、升级或进出战斗时，只重新读取有变化的那组成员，减少反复处理整个盒子的开销。",
-  "sha256": "63758dc857b57802c80b2ffd9e3e328fbb2fe8144b073a02564b7b7e72966463",
-  "firefoxSha256": "80ab05e2ead0084e1471b458ae89e38a926babc5b694f604bf488c7d448844ce",
-  "userscriptSha256": "1800e2859145b080b1c30d58df7b08269d069158b5983f853493263a0c0aaa10",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/2794d961b7bd4b786ab3180feaf47a0b41ffbba3/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/2794d961b7bd4b786ab3180feaf47a0b41ffbba3/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/2794d961b7bd4b786ab3180feaf47a0b41ffbba3/pcplanner.user.js",
-  "revision": "2794d961b7bd4b786ab3180feaf47a0b41ffbba3"
+  "version": "6.5.13",
+  "summary": "6.5.13：首领试算只比较本号当前列表，支持锁定好友。换号、断线或好友撤回后清除旧排名，保留手动试算队。",
+  "sha256": "8b227f4a8d7226ccb753384ee8153bc511d3542de46d1472b6cc62b8df5cf0ec",
+  "firefoxSha256": "340c26333bbd9fc3d58abf13e932b7e99e5b8b7dc53e4acc151eb30f01d018e4",
+  "userscriptSha256": "a7c1575ac59af45fc7e414da67795015ffc55ec3007c41c6d2d1ee092f0ea3fb",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
