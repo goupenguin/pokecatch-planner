@@ -1,11 +1,10 @@
 {
-  "version": "6.4.5",
-  "summary": "6.4.5：糖厂培养推荐会跳过确定能过的楼层。仅调整站位时，先核对首发和换人顺序，再沿用不受影响的成绩。每队仍比较 12 趟。",
-  "sha256": "00b9624447009ae2fc49d85b6e6f68b48543c6fecd469bb80cefb88e04ee6ac0",
-  "firefoxSha256": "8af99a62e910917a0117211b615a17316338336d946d3ad77d3b40f888bc3df8",
-  "userscriptSha256": "bb97dad63ccfe3cc41e7c82a0f9dd0afe508423c707685cbc781fc3811587cfd",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/16861bf9862195e202546d1638398034999179a3/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/16861bf9862195e202546d1638398034999179a3/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/16861bf9862195e202546d1638398034999179a3/pcplanner.user.js",
-  "revision": "16861bf9862195e202546d1638398034999179a3"
+  "version": "6.4.6",
+  "summary": "6.4.6：培养队列可优先安排挂机乘客。保留首位和未到换人等级的成员，今天跳过的成员不再补位。默认关闭。",
+  "sha256": "e1525bb1fc607da975cb82eb6bb2b2170a3ef5110405f1525661ab5f00194a30",
+  "firefoxSha256": "9aae39a5a98579c3a8fcde912b42845048da9a624e1775a23c24609c3cb38dae",
+  "userscriptSha256": "bc96223776c2eb3537507d2a3a8e7bd1ae80021c7dbe1a7488c7163c6784d5be",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
