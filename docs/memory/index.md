@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|VX651|性能 负载 实时检查 游戏厅 悬浮条 自动避让 顶层按钮 野生 倒计时|chrome/game.js|tests/vx584-overnight-load.test.cjs tests/vx651-watch.ui.cjs tests/hud443.ui.cjs tests/hud539.ui.cjs tests/vx647-load.ui.cjs QA-VX651.md|
 |PLAN663|6.5.14 地下 十趟 重复主题 30只 33只 36只 试排 培养 VX631 precompute-endgame565.cjs|chrome/endgame-view565.js chrome/app.js|tests/plan663-ug-ten.test.cjs tests/plan663-ug-all.cjs tests/plan663-ug-ten.ui.cjs tests/vx631-ug-36-disjoint-bench.test.cjs QA-6.5.14.md|
 |PLAN662|6.5.13 好友 借宠 账号 重读 锁定 FRIEND6351-REFRESH 口味 撤回 classic-user.template.js|chrome/core.js chrome/app.js chrome/bg.js chrome/game.js chrome/boss-calc584.js chrome/vx570-ui.js|tests/plan662-friend-list.test.cjs tests/plan662-native.ui.cjs tests/vx584-boss-calc.ui.cjs tests/vx588-userscript-parity.test.cjs tests/vx617-joint-watchdog.test.cjs QA-6.5.13.md|
 |VX650|6.5.12 性能 负载 读档 经验 盒子 解析 普通格式 mons 分组 回执|chrome/save-worker.js|tests/vx650-plain-worker.test.cjs tests/vx639-worker.ui.cjs tests/vx647-load.ui.cjs QA-VX650.md|

@@ -1,13 +1,20 @@
 'use strict';
 const play=require(process.env.PCP_PLAYWRIGHT||'playwright'),setup=require('./heat515.ui.cjs'),assert=require('node:assert/strict');
 const engine=process.argv[2]||'chromium',source=process.argv[3]||'working';
+const viewport=Number(process.argv[4]||390),shots=process.env.PCP_SHOTS651;
 if(source!=='working')process.env.CHROME515=source;
 (async()=>{
  const browser=await play[engine].launch();
  try{
-  await setup(browser,390,async page=>{
+  await setup(browser,viewport,async page=>{
    await page.waitForFunction(()=>window.__pcpWild?.next&&document.querySelector('[data-pcp=wildmod] b'));
    await page.waitForTimeout(2900);
+   const bar=page.locator('[data-pcp=minbar]');
+   if(await bar.getAttribute('data-compact')!=='1'){
+     await bar.locator('[data-pcp=hud-more]').evaluate(b=>b.click());
+     await page.waitForFunction(()=>document.querySelector('[data-pcp=minbar]')?.dataset.compact==='1');
+     await page.waitForTimeout(100);
+   }
    const cdp=engine==='chromium'?await page.context().newCDPSession(page):null;
    if(cdp){
     await cdp.send('Performance.enable');
@@ -34,9 +41,8 @@ if(source!=='working')process.env.CHROME515=source;
     const width=Object.getOwnPropertyDescriptor(HTMLElement.prototype,'offsetWidth').get;
     Object.defineProperty(line,'offsetWidth',{configurable:true,get(){reads++;return width.call(this)}});
     const position=[line.style.left,line.style.top];
-    const redraws=[];
     for(let j=0;j<16;j++){
-      const left=9016-j,previous=reads;
+      const left=9016-j;
       const w=window.__pcpWild={...window.__pcpWild,next:{...window.__pcpWild.next,left}};
       window.__pcpWildSig=JSON.stringify([w.next,w.cur,w.up]);
       const st=performance.now();
@@ -44,12 +50,11 @@ if(source!=='working')process.env.CHROME515=source;
       await new Promise(requestAnimationFrame);
       ms.push(+(performance.now()-st).toFixed(2));
       fmt.push(wild.textContent.includes(String(left)));
-      redraws.push(reads-previous);
     }
     const c=line.getBoundingClientRect();
     mod.disconnect();
     delete line.offsetWidth;
-    return {reads,redraws,position,final:[line.style.left,line.style.top],visible,same:first===wild.firstElementChild,live:fmt.filter(Boolean).length,dom,time:ms.reduce((a,b)=>a+b,0),height:c.height,overflow:c.right-innerWidth};
+    return {reads,position,final:[line.style.left,line.style.top],visible,same:first===wild.firstElementChild,live:fmt.filter(Boolean).length,dom,time:ms.reduce((a,b)=>a+b,0),height:c.height,overflow:c.right-innerWidth};
    });
    const after=await metrics();
    const stat=Object.fromEntries(Object.keys(after).filter(k=>/(RecalcStyle|Layout|Task|Script)(Duration|Count)$/.test(k)).map(k=>[k,+(after[k]-before[k]).toFixed(4)]));
@@ -68,7 +73,26 @@ if(source!=='working')process.env.CHROME515=source;
      assert.equal(result.dom['pcp-wildmod:childList']||0,0);
      assert.equal(result.dom['pcp-wildmod:data-sig']||0,0);
    }
-   console.log('PASS HUD counter',engine,expanded?'open':'closed',result.live);
+   if(shots)await page.screenshot({path:require('node:path').join(shots,engine+'-'+viewport+'-'+(expanded?'open':'closed')+'.png')});
+   if(!expanded&&source==='working'){
+    // Updating the footer in the very same render must invalidate geometry.
+    const changed=await page.evaluate(async()=>{
+      const bar=document.querySelector('[data-pcp=minbar]'),original=window.__pcpEnsureFoot;
+      const width=Object.getOwnPropertyDescriptor(HTMLElement.prototype,'offsetWidth').get;
+      let reads=0;
+      const extra=document.createElement('button');
+      extra.textContent='test';
+      try{
+        Object.defineProperty(bar,'offsetWidth',{configurable:true,get(){reads++;return width.call(this)}});
+        window.__pcpEnsureFoot=line=>{original(line);line.querySelector('[data-pcp=foot]').append(extra)};
+        window.__pcpWildSig+=':changed';window.__pcpBarRefresh();
+        await new Promise(requestAnimationFrame);
+        return extra.isConnected&&reads>0;
+      }finally{extra.remove();delete bar.offsetWidth;window.__pcpEnsureFoot=original}
+    });
+    assert.equal(changed,true,'visible footer change still measured');
+   }
+   console.log('PASS HUD counter',engine,viewport,expanded?'open':'closed',result.live);
    }
    const guarded=await page.evaluate(()=>{
      const line=document.querySelector('[data-pcp=minbar]');

@@ -6960,8 +6960,10 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
     collect557(document.body);
     const visited557=new Set();
     for(const root of roots){
-      if(!root)continue;
-      for(const el of root.querySelectorAll(sel)){
+      // A native action can itself be a child of body, #app or main.
+      // querySelectorAll on that element sees only its descendants.
+      const children=root.querySelectorAll(sel);
+      for(const el of root.matches(sel)?[root,...children]:children){
         if(visited557.has(el)||el.closest('#pc-grid,#dex-grid'))continue;
         visited557.add(el);
         const widget=el.closest('[data-pcp]')?.dataset.pcp;
