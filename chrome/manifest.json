@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "6.5.12",
-  "description": "6.5.12：队员涨经验、升级或进出战斗时，只重新读取有变化的那组成员，减少反复处理整个盒子的开销。",
+  "version": "6.5.13",
+  "description": "6.5.13：首领试算只比较本号当前列表，支持锁定好友。换号、断线或好友撤回后清除旧排名，保留手动试算队。",
   "permissions": [
     "alarms",
     "storage",

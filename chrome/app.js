@@ -385,6 +385,7 @@ pcpAppBus588.on(document,'click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;pcpAppBus588.on(document,'click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b||b.disabled||b.getAttribute('aria-disabled')==='true')return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(e){report588('bridge.reset',e)}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   pcpAppBus588.on(window,'message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['6.5.13','首领试算只比较本号当前列表，支持锁定好友。换号、断线或好友撤回后清除旧排名，保留手动试算队。'],
   ['6.5.12','6.5.12：队员涨经验、升级或进出战斗时，只重新读取有变化的那组成员，减少反复处理整个盒子的开销。'],
   ['6.5.11','修复首领计算器改口味时报错。借宠按所选场次复测，全胜再比速度。喂糖时核对数量，转用神奇糖前重查预留和开关。'],
   ['6.5.10','6.5.10：糖果工厂会把练好的毕业队和其他可用队伍放在一起模拟。同分优先用毕业队，换人时显示收益差，还能查看每层对手。'],
