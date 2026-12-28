@@ -5095,29 +5095,98 @@ function ugGemUsable559(type,tier,mons){
   return Array.isArray(mons)&&mons.some(m=>+(m?.i??m?.id)===49307);
 }
 const LEGEND_PITY559=Object.freeze({FROM:250,STEP:0.001});
+// Precompute per berry, never per roster. Conditional chance of k more misses
+// after t throws is survival[t+k] / survival[t]. Beyond the cap the chance
+// per throw is constant, so keep just a short tail (error below 1e-15).
+const curves658=new Map();
+const cap658=LEGEND_PITY559.FROM-1+Math.ceil((.6-3/255)/LEGEND_PITY559.STEP);
+function legendCurve658(m){
+  const cached=curves658.get(m);
+  if(cached)return cached;
+  const end=cap658+Math.ceil(Math.log(1e-15)/Math.log1p(-.6*m));
+  const survival=new Float64Array(end+1),mean=new Float64Array(cap658+1);
+  const q50=new Uint16Array(cap658+1),q90=new Uint16Array(cap658+1);
+  survival[0]=1;
+  for(let t=0;t<end;t++)survival[t+1]=survival[t]*(1-legendRate658(t,m));
+  let a=1,b=1;
+  for(let t=0;t<=cap658;t++){
+    while(survival[a]>(.5+1e-12)*survival[t])a++;
+    while(survival[b]>(.1+1e-12)*survival[t])b++;
+    q50[t]=a-t;q90[t]=b-t;
+  }
+  mean[cap658]=1/(.6*m);
+  for(let t=cap658-1;t>=0;t--)mean[t]=1+(1-legendRate658(t,m))*mean[t+1];
+  const curve={survival,mean,q50,q90};
+  if(curves658.size>=3)curves658.delete(curves658.keys().next().value);
+  curves658.set(m,curve);
+  return curve;
+}
+function legendPity658(t){return Math.max(0,t-LEGEND_PITY559.FROM+1)*LEGEND_PITY559.STEP}
+function legendRate658(t,m){return Math.min(1,Math.min(.6,3/255+legendPity658(t))*m)}
+// After n battles only the wins consume a ball. Average the chance of still
+// missing over Binomial(n,win), starting at its mode to avoid underflow.
+function stillMissing658(n,win,misses,start){
+  const mode=Math.floor((n+1)*win),lose=1-win;
+  let sum=1,miss=misses[start+mode]||0;
+  for(let k=mode,w=1;k>0;k--){
+    w*=k*lose/((n-k+1)*win);
+    if(w<1e-17)break;
+    sum+=w;miss+=w*(misses[start+k-1]||0);
+  }
+  for(let k=mode,w=1;k<n;k++){
+    w*=(n-k)*win/((k+1)*lose);
+    if(w<1e-17)break;
+    sum+=w;miss+=w*(misses[start+k+1]||0);
+  }
+  return miss/sum/misses[start];
+}
+function legendBattles658(tries,mult,win){
+  if(!Number.isFinite(win)||win<=0||win>1||!Number.isFinite(tries)||tries<0||
+     !Number.isFinite(mult)||mult<1||mult>1.5)return null;
+  const raw=Math.min(cap658,Math.floor(tries)),c=legendCurve658(mult);
+  if(c.at===raw&&c.win===win)return c.result;
+  const rate=legendRate658(raw,mult);
+  function at(tail,min){
+    if(win===1)return min;
+    let lo=min,hi=Math.max(min,Math.ceil(Math.log(tail)/Math.log1p(-win*rate)));
+    if(!Number.isSafeInteger(hi))return null;
+    if(hi<=LEGEND_PITY559.FROM-raw)return hi;
+    while(lo<hi){
+      const mid=lo+Math.floor((hi-lo)/2);
+      if(stillMissing658(mid,win,c.survival,raw)<=tail+1e-12)hi=mid;
+      else lo=mid+1;
+    }
+    return lo;
+  }
+  const q50=at(.5,c.q50[raw]),q90=at(.1,c.q90[raw]);
+  if(!q50||!q90)return null;
+  c.at=raw;c.win=win;
+  return c.result=Object.freeze({q50,q90,mean:Math.round(c.mean[raw]/win)});
+}
 function legendCatch559(tries,mult=1,opts={}){
   const raw=Math.max(0,Math.floor(+tries||0)),m=Number.isFinite(+mult)&&+mult>0?+mult:1;
   const eligible=!(opts?.wb||opts?.shiny||opts?.mcap||opts?.elite||opts?.chroma||opts?.mega||opts?.roam);
-  const base=opts?.mcap?15/255:3/255;
-  const pityAt=t=>eligible?Math.max(0,t-LEGEND_PITY559.FROM+1)*LEGEND_PITY559.STEP:0;
-  const probAt=t=>Math.min(0.6*m,(base+pityAt(t))*m);
-  const pity=pityAt(raw),rate=probAt(raw);
+  const pity=eligible?legendPity658(raw):0;
+  const rate=eligible?legendRate658(raw,m):Math.min(.6*m,(opts?.mcap?15/255:3/255)*m);
   if(!(rate>0)||rate>=1)return {tries:raw,eligible,pity,rate:Math.min(1,Math.max(0,rate)),q50:1,q90:1,mean:1};
   if(!eligible){
     const lg=Math.log(1-rate);
     return {tries:raw,eligible:false,pity:0,rate,q50:Math.max(1,Math.ceil(Math.log(0.5)/lg)),q90:Math.max(1,Math.ceil(Math.log(0.1)/lg)),mean:Math.round(1/rate)};
   }
-  let survive=1,q50=0,q90=0,mean=0;
-  for(let step=1;step<=4000&&survive>1e-12;step++){
-    mean+=survive;
-    const p=probAt(raw+step-1);
-    survive*=1-p;
-    if(!q50&&1-survive>=0.5-1e-12)q50=step;
-    if(!q90&&1-survive>=0.9-1e-12)q90=step;
+  if(m>=1&&m<=1.5){
+    const t=Math.min(raw,cap658),curve=legendCurve658(m);
+    return {tries:raw,eligible:true,pity,rate,q50:curve.q50[t],q90:curve.q90[t],mean:Math.round(curve.mean[t])};
   }
-  return {tries:raw,eligible:true,pity,rate,q50:q50||1,q90:q90||1,mean:Math.max(1,Math.round(mean))};
+  // Keep custom modifiers outside the in-game range out of the shared tables.
+  let survive=1,q50=0,q90=0,mean=0;
+  for(let n=1;n<=4000&&survive>1e-12;n++){
+    mean+=survive;survive*=1-legendRate658(raw+n-1,m);
+    if(!q50&&survive<=.5+1e-12)q50=n;
+    if(!q90&&survive<=.1+1e-12)q90=n;
+  }
+  return {tries:raw,eligible:true,pity,rate,q50:q50||1,q90:q90||1,mean:Math.round(mean)};
 }
-Object.assign(G.PCP,{GEM_SHARDS559,ugGemShards559,ugGemUsable559,LEGEND_PITY559,legendCatch559});
+Object.assign(G.PCP,{GEM_SHARDS559,ugGemShards559,ugGemUsable559,LEGEND_PITY559,legendCatch559,legendBattles658});
 function csPushSkyPick(R,k,stones,mons){
   let r0=R('pushsky',k,0),kind='gem';
   if(r0<0.55)kind='gem';else if(r0<0.85)kind='stone';else kind='evo';
