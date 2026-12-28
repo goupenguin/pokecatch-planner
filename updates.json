@@ -1071,6 +1071,11 @@
           "version": "6.5.2",
           "update_link": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
           "update_hash": "sha256:66184912466c006abd2abb08c2f33391d3629c5d603ef712be3ea3e2f4461d6c"
+        },
+        {
+          "version": "6.5.3",
+          "update_link": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+          "update_hash": "sha256:f1395e3cda11767f3fe389ef12aa5b2e3fccf4bab9549a81637c96f161e238e7"
         }
       ]
     }
