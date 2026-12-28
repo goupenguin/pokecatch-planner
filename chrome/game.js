@@ -290,6 +290,7 @@ const conflictMsg103='游戏发现两份存档，已暂停操作。请在游戏�
 const INST=Date.now().toString(36)+Math.random().toString(36).slice(2,8);document.documentElement.dataset.pcpInst=INST;
 const dead=()=>{if(stopped588)return true;try{const B=globalThis.browser||globalThis.chrome;if(!B||!B.runtime||!B.runtime.id)return true}catch(e){return true}return document.documentElement.dataset.pcpInst!==INST};
 // Completed numerical comparisons only. Do not persist the roster itself.
+function bossPct(x){return typeof PCP!=='undefined'&&PCP.simPct575?PCP.simPct575(x):(x>=1?'100%':x<=0?'0%':(Math.round(Number(x)*1000)/10)+'%')}
 const sim94=(()=>{
   const name='pcp-battle-results-108';
   let rows=new Map();
@@ -366,7 +367,7 @@ const pcpPumpPlan=(S,o)=>{o=o||{};if(!S||!S.adv)return {act:'wait',why:'还没�
   if(!o.night)return {act:'wait',why:'南瓜精只在晚上 20 点到早上 8 点出，先不动'};
   const rb=o.rst||null,inWild=!!(A.battle&&A.battle.kind==='wild')||!!(rb&&rb.battleKind==='wild'),inShiny=!!o.shinyNow||!!(rb&&rb.battleShiny)||!!PCP.wildShinyEnemy(A);
   // 切章/重开会把正在打的野生战退回（游戏 l()），正在打异色时绝不切也不重开；切章前也等这一场野生战打完
-  if(+A.chapter!==PCP_PUMP.ci){if(inWild)return {act:'wait',why:'等这一场野生战打完再切到卡洛斯第9章'};return {act:'go',why:'切到卡洛斯第9章「超能徽章」'}}
+  if(+A.chapter!==PCP_PUMP.ci){if(inShiny)return {act:'wait',why:'正在打异色，打完再换章节'};if(inWild)return {act:'wait',why:'等这一场野生战打完再切到卡洛斯第9章'};return {act:'go',why:'切到卡洛斯第9章「超能徽章」'}}
   const nodes=A.nodes||[];const idx=[];for(let i=0;i<nodes.length;i++){const n=nodes[i];if(n&&n.type==='wild'&&n.name===PCP_PUMP.nm)idx.push(i)}
   if(!idx.length)return {act:'wait',why:'这一轮地图里没看到16号道路野生格'};
   const node=Number.isInteger(o.node)?o.node:(+A.node||0),stopAt=idx[idx.length-1],first=idx[0];
@@ -1496,6 +1497,7 @@ function makeClock212(host,now,version){
   };
 }
 const automation212=makeClock212({setTimeout:rawTimer588,clearTimeout:cancelRaw588},()=>performance.now(),()=>saveSequence+'|'+AUTO.serial);
+function stopWildFastTimer(){if(wildFastTimer){automation212.stop(wildFastTimer);wildFastTimer=0}}
 let watchTimer=0,watchPeriod=0,candyOwns166=()=>false,casinoBatch164=()=>null;
 // VX583: Unattended / overnight deep-idle controller.
 // Slows polling & non-essential UI churn to 15-20s once the player is idle (>=90s)
@@ -1508,28 +1510,17 @@ function isOvernightHour583(now){
   const h=new Date(now).getHours();
   return h>=22||h<8;
 }
+let wildUrgent657=()=>false,pilotState657=()=>null;
 function urgentRealtime583(now){
   if(AUTO.who&&AUTO.until>now)return true;
-  if(wildFastTimer||typeof wildNav!=='undefined'&&wildNav||typeof wildPending84!=='undefined'&&wildPending84||typeof huntBusy!=='undefined'&&huntBusy||typeof travelling!=='undefined'&&travelling||roamJob222)return true;
+  if(wildFastTimer||roamJob222||wildUrgent657())return true;
   if(saveSnapshot?.rst?.battleShiny||typeof wildDomGuard207==='function'&&wildDomGuard207(saveSnapshot?.rst))return true;
   if(window.__pcpAutoResetState?.()?.on||window.__pcpStoneTravel105?.()||window.__pcpFlow108?.waiting?.()||window.__pcpIdle105?.())return true;
   if(globalThis.__pcpCasinoHold164?.()||candyOwns166()||casinoBatch164(saveSnapshot)?.owns)return true;
   const adv583=saveObject?.adv,bt583=adv583?.battle;
   if(saveSnapshot?.story?.pending||adv583?.zone||bt583?.raid||bt583?.megaRaid||bt583?.roam||bt583?.boss||bt583?.kind==='boss')return true;
-  if(typeof hunt!=='undefined'&&hunt&&(typeof queuedHunt423!=='function'||!queuedHunt423()))return true;
-  if(typeof wildLock!=='undefined'&&wildLock){
-    const rec=typeof wildLockRec!=='undefined'?wildLockRec:null;
-    if(!rec||rec.status!=='free'||wildLock.seenBattleAt||typeof wildData==='undefined'||!wildData||!Number.isSafeInteger(saveSnapshot?.wildN))return true;
-    const margin=(typeof WL_MARGIN==='number'?WL_MARGIN:12)+60;
-    const ch=typeof wlFindCh==='function'?wlFindCh(wildLock.ci,wildLock.reg,wildLock.label):null;
-    const maxEntry=ch&&PCP.wildMaxEntry?PCP.wildMaxEntry(ch.routes,wildLock.nm,wildLock.part):null;
-    const leftGuard=(Number.isInteger(maxEntry)&&maxEntry>0?maxEntry:25)+margin;
-    if(Number.isFinite(rec.wait)&&rec.wait<=margin)return true;
-    if(Number.isFinite(rec.left)&&rec.left<=leftGuard)return true;
-    if(typeof wildPace!=='undefined'&&wildPace?.ms>0&&Number.isFinite(rec.wait)&&rec.wait*wildPace.ms<=240000)return true;
-  }
-  if(typeof pilot7!=='undefined'&&pilot7?.on){
-    const p=pilot7;
+  const p=pilotState657();
+  if(p?.on){
     if(p.resume||p.end-now<=60000||(p.nextMap>0&&p.nextMap-now<=60000)||(p.plan?.until>0&&p.plan.until-now<=60000))return true;
   }
   if(document.querySelector('#evt-pick.open,#modal-root.open,#screen-casino.active [data-stop425]:not([style*="display: none"])'))return true;
@@ -1572,8 +1563,8 @@ function syncWatch(){
   }else if(deep){
     const hasLock583=!!window.__pcpWildLockOn?.();
     period=(saving110()||isOvernightHour583(now))?(hasLock583?35000:40000):15000;
-    if(typeof pilot7!=='undefined'&&pilot7?.on){
-      const p=pilot7;
+    const p=pilotState657();
+    if(p?.on){
       const soon=Math.min(p.end||Infinity,p.nextMap>now?p.nextMap:Infinity,p.plan?.until>now?p.plan.until:Infinity);
       if(Number.isFinite(soon)&&soon-now<period+20000)period=Math.max(2500,Math.min(period,Math.floor((soon-now)/2)));
     }
@@ -3430,11 +3421,12 @@ function persistWildLockQueue(nextQueue,opts){
   if(active&&!opts.keepTimestamp)active.updatedAt=ts;
   if(active?.uid!==wildLock?.uid||active?.at!==wildLock?.at||active?.id!==wildLock?.id||active?.formId!==wildLock?.formId)wildLockRec=null;
   wildLockQueue=normQ;
-  wildLock=active;syncWatch();
+  wildLock=active;
   wlLastTickSig='';wlHandoffSig='';
   if(opts.rec!==undefined)wildLockRec=opts.rec;
   else if(!active)wildLockRec=null;
   if(!active)stopWildFastTimer();
+  syncWatch();
   try{
     localStorage.setItem(WL_QUEUE_LS_KEY,JSON.stringify(wildLockQueue));
     if(active)localStorage.setItem(WL_LS_KEY,JSON.stringify(active));
@@ -3534,7 +3526,6 @@ try{window.__pcpOnCh((c,a)=>{if(a!=='local'||dead())return;if(!c.pcpWildLockQueu
   wildLast=0;huntTick();wildLockTick();syncWildLockToPanel();try{window.__pcpBarRefresh&&window.__pcpBarRefresh()}catch(err){swallow588('hud.refresh',err)}
 })}catch(err){swallow588('lock.subscribe',err)}
 function wildFresh(){return !paused&&!conflict103()&&!dead()&&saveApplied===saveSequence&&rawSave()===saveRaw&&saveSnapshot&&saveObject}
-function stopWildFastTimer(){if(wildFastTimer){automation212.stop(wildFastTimer);wildFastTimer=0}}
 function syncWildFastTimer(rec){
   const fast=!!(wildLock&&rec&&(rec.status==='handoff'||rec.status==='takeover')&&!paused&&!dead());
   if(fast&&!wildFastTimer){
@@ -4381,6 +4372,7 @@ function wildLockTick(){
     if(res.pendingUnlock){
       if(wildLockRec?.status!=='sync31'){
         wildLockRec={status:'sync31',unlock:true,yieldAR:true,blockManualReset:true,hudText:'正在核对 '+wildNm(lock.formId||lock.id)+' 的捕获记录',hudSub:'野生序号 #'+lock.at+' · 等待读取最新存档'};
+        if(deepIdleActive583)syncWatch();
         syncWildLockToPanel();window.__pcpBarRefresh?.();
       }
       if(!saveBusy)offerSave('wild-receipt',false);
@@ -4409,6 +4401,7 @@ function wildLockTick(){
     if(wildLock)wlLastTickSig=mkTickSig(wildLockQueue,wildLock);
   }else{
     wildLockRec=res.rec;
+    if(deepIdleActive583&&wildUrgent657())syncWatch();
   }
   if(!wildLock){stopWildFastTimer();huntTick();return}
   const rec=wildLockRec;
@@ -5540,6 +5533,20 @@ function pilotCommand7(m){
 }
 
 let travelling=false;
+// Read these flags in the scope that owns them. They change between save ticks.
+pilotState657=()=>pilot7;
+wildUrgent657=()=>{
+  if(wildNav||wildPending84||huntBusy||travelling||hunt&&!queuedHunt423())return true;
+  if(!wildLock)return false;
+  const rec=wildLockRec;
+  if(!rec||rec.status!=='free'||wildLock.seenBattleAt||!wildData||!Number.isSafeInteger(saveSnapshot?.wildN))return true;
+  const margin=WL_MARGIN+60;
+  if(!Number.isFinite(rec.wait)||!Number.isFinite(rec.left)||rec.wait<=margin)return true;
+  if(wildPace?.ms>0&&rec.wait*wildPace.ms<=240000)return true;
+  const ch=wlFindCh(wildLock.ci,wildLock.reg,wildLock.label);
+  const maxEntry=ch&&PCP.wildMaxEntry?PCP.wildMaxEntry(ch.routes,wildLock.nm,wildLock.part):null;
+  return rec.left<=(Number.isInteger(maxEntry)&&maxEntry>0?maxEntry:25)+margin;
+};
 function roamOwner222(S){return S?.trainer?PCP.ugOwner({seed:{since:S.trainer.since,id:S.trainer.id}}):null}
 function roamRead222(){const raw=rawSave();if(raw!==roamRaw222){roamRaw222=raw;try{roamParsed222=JSON.parse(raw||'null')}catch(_){roamParsed222=null}}return roamParsed222}
 function roamSame222(S,job){return S?.team?.length===6&&job.uids.every((u,i)=>String(S.team[i])===u)}
@@ -12324,7 +12331,6 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       '<div class="pm-r">'+esc(PCP.ugGoals[goal])+' '+values+line+'</div>'+
       (compact?'':'<div class="pm-r">'+start+' 层起 · '+esc(v.before?ugGain514(v,goal):gain)+(v.selected?'':' · 口味未计')+'</div>');
   }
-  function bossPct(x){return typeof PCP!=='undefined'&&PCP.simPct575?PCP.simPct575(x):(x>=1?'100%':x<=0?'0%':(Math.round(Number(x)*1000)/10)+'%')}
   let duel91=null;
   function stopDuel91(){
     if(!duel91)return;
@@ -16067,10 +16073,7 @@ const now=Date.now();
     if(P.act==='run'){
       AR.nextAt=0;
       const A=S.adv,nodes=A.nodes||[];
-      // 战败回到前面节点时自动解除预备状态，回冒险页
-      if(R.spot&&PCP.stoneCheck(window.__pcpFarmNow?.()?.LIVE,AR.x.tag,S).waiting){
-        disarmMap(true);if(AR.why!=='金色问号已出现，等待拾取'){AR.why='金色问号已出现，等待拾取';arPaint()}return;
-      }
+      // 南瓜精按道路格数前进。固定石头的等待检查只适用于 arLive 的石头目标。
       if(AR.armed&&effNode<AR.armed.stopAt)disarmMap(true);
       const shouldArm=pcpShouldPreArm({enabled:true,blocked:false,handoffYield:false,alreadyArmed:!!AR.armed,skipNode:AR.armSkip===P.stopAt,stopAt:P.stopAt,curNode:effNode,nodeType:nodes[P.stopAt]&&nodes[P.stopAt].type,hasEnemy:domHasEnemy(),isShiny:shinyNow,hasSideChapter:!!document.getElementById('side-chapter')});
       if(shouldArm&&preArmMap(PCP_PUMP.ci,P.stopAt,nodes.length)){setWhy('末格南瓜精备战，打完即重置');return}
@@ -16910,7 +16913,10 @@ const now=Date.now();
     for(const k of Object.keys(LEG))if(k!==key&&LEG[k]){LEG[k].active=null;delete LEG[k].pending92}
     legSave();
   }catch(err){swallow588('raid.history',err)}}
-  function legSimAsk(bid,uids,mode){if(globalThis.__pcpEconomy110?.()||pureAFK||paused)return null;const k=sim94.key('zone',saveSnapshot,bid,uids,mode);
+  function legSimAsk(bid,uids,mode){
+    if(globalThis.__pcpEconomy110?.()||pureAFK||paused)return null;
+    // Both the HUD (string id) and the live card (number) request the same simulation.
+    const k=sim94.key('zone',saveSnapshot,+bid,uids,mode);
     if(!k)return null;
     const old=sim94.get(k);if(Number.isFinite(old))return old;
     const c=LEGSIM[k];if(c&&(c.busy||Date.now()-c.at<120000))return c.win;
