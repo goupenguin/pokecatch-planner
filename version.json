@@ -1,11 +1,10 @@
 {
-  "version": "6.5.19",
-  "summary": "6.5.19：八只传说超级团战的普通捕获按实际难度计算，切换难度后重新核对推荐队和借宠。",
-  "sha256": "0debf564986fb628f106b942626f46a87bb2adcf18334b44cf0f0c3075bffb46",
-  "firefoxSha256": "e079d0a8b785bd38104ae2a5569b82d31d7c6f72a96e04745b9b8e229a4ece50",
-  "userscriptSha256": "62c2689a811c793eaa618eebb13e2e5b76223c9a90f2210b50ad8a2df5dca608",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/6da0445a094ddb9fb39ff9b309fbb3761224a90d/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/6da0445a094ddb9fb39ff9b309fbb3761224a90d/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/6da0445a094ddb9fb39ff9b309fbb3761224a90d/pcplanner.user.js",
-  "revision": "6da0445a094ddb9fb39ff9b309fbb3761224a90d"
+  "version": "6.5.20",
+  "summary": "6.5.20：首领胜率计算器可比较 4、5、6 只，显示两轮全胜后能省多少时间。队员升级会更新试算。",
+  "sha256": "be9467e510cbc49fc043697fb4595157ec85791ca98cf175b657db1bf052bc78",
+  "firefoxSha256": "4c070701c4ac2b0dfa3c4d404d0f301586573bef55a910ad80f0c38cc2b2e04e",
+  "userscriptSha256": "3ee41dd1ed8c8c10a5336677229c1ef7ab38ed27343b3e333fdcdbe49b87e01e",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
