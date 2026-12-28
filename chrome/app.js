@@ -315,7 +315,7 @@ function ownedBest(){const o={};const full=new Map();for(const m of SNAP.mons)if
 
 const ago=min=>min<2?'刚刚':min<90?min+' 分钟前':min<60*48?Math.round(min/60)+' 小时前':Math.round(min/1440)+' 天前';
 const cd=ms=>{if(ms<=0)return '正在进行';const m=Math.round(ms/60000);return m<60?`还有 ${m} 分钟`:`还有 ${Math.floor(m/60)} 小时 ${m%60} 分`};
-function dailyTable(){const H=JSON.parse(localStorage.getItem('pcp-daily')||'{}');const ks=Object.keys(H).sort().slice(-7).reverse();if(!ks.length)return '';
+function dailyTable(){const H=readDaily652().history;const ks=Object.keys(H).sort().slice(-7).reverse();if(!ks.length)return '';
   return `<section class="card"><h3>📅 每天进度（只存在这台设备上）</h3><table><tr><th>日期</th><th>宝可梦</th><th>异色</th><th>5阶</th><th>满级</th><th>超级石</th><th>图鉴</th><th>异色图鉴</th></tr>${ks.map(k=>{const x=H[k];return `<tr><td>${k.slice(5)}</td><td>${x.mons}</td><td>${x.shiny}</td><td>${x.r5}</td><td>${x.lv100}</td><td>${x.mega}</td><td>${x.dex}</td><td>${x.dexS}</td></tr>`}).join('')}</table></section>`}
 // ---------- 图标小件：地区图标、时段/天气小标签、窄屏变卡片的表格 ----------
 const REGIC={'关都':'🔴','城都':'🌙','丰缘':'🌋','神奥':'❄️','合众':'🏙️','卡洛斯':'🗼'};
@@ -385,6 +385,7 @@ pcpAppBus588.on(document,'click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;pcpAppBus588.on(document,'click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b||b.disabled||b.getAttribute('aria-disabled')==='true')return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(e){report588('bridge.reset',e)}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   pcpAppBus588.on(window,'message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['6.5.2','升级保留培养队列、挂机设置和地下起层。旧快照不完整、每日记录损坏或本机空间不足时，首页仍能读取游戏数据。'],
   ['6.5.1','每轮最多练两只时，连续几轮共用已加载的资料。收起或停止就释放计算线程，重新展开已算完的结果无需等待。'],
   ['6.5.0','地下普通派遣不再因经验和糖果变化反复重算。精算会核对途中升级，首领按本区预设队比较用时。'],
   ['6.4.9','一键喂糖时减少经验条、属性表和库存的重复刷新检查。每颗仍核对扣糖和经验，可随时取消。'],
@@ -7879,7 +7880,24 @@ function box(){
 
 // ---------- 新捉到 / 新石头提示 ----------
 let summaryDate442;
+function readDaily652(){
+  let raw;
+  try{
+    raw=localStorage.getItem('pcp-daily');
+    const rows=JSON.parse(raw||'{}'),history={};
+    if(rows&&typeof rows==='object'&&!Array.isArray(rows)){
+      for(const k of Object.keys(rows)){
+        const row=rows[k];
+        if(/^\d{4}-\d{2}-\d{2}$/.test(k)&&row&&['mons','shiny','r5','lv100','mega','dex','dexS'].every(f=>Number.isSafeInteger(row[f])&&row[f]>=0))
+          history[k]=row;
+      }
+    }
+    return {raw,history};
+  }catch(e){globalThis.PCPD?.swallow?.('daily.read',e);return {raw,history:{}}}
+}
 function summary442(s){
+  // Partial snapshots cannot prove a change. Keep the last known baseline.
+  if(!s.mega?.g||!s.mega?.s||!Array.isArray(s.dexShiny)||!Array.isArray(s.dexCaught))return [];
   summaryDate442??=new Intl.DateTimeFormat('sv',{timeZone:'Asia/Shanghai'});
   const date=new Date(s.readAt),day=Number.isFinite(+date)?summaryDate442.format(date):'Invalid Date';
   const u=[],g=Object.keys(s.mega.g),sh=Object.keys(s.mega.s);
@@ -7891,17 +7909,20 @@ function summary442(s){
     if(m.l>=100)lv100++;
   }
   // Read the live device log so a second panel's updates are preserved.
-  const raw=localStorage.getItem('pcp-daily'),history=JSON.parse(raw||'{}');
+  const {raw,history}=readDaily652();
   history[day]={mons:u.length,shiny,r5,lv100,mega:g.length+sh.length,dexS:s.dexShiny.length,dex:s.dexCaught.length};
   const recent={};
   for(const key of Object.keys(history).sort().slice(-30))recent[key]=history[key];
   const log=JSON.stringify(recent);
-  if(raw!==log)localStorage.setItem('pcp-daily',log);
-
-  const owner=PCP.ugOwner(s),prior=localStorage.getItem('pcp-prev');
-  const current=JSON.stringify({u,g,s:sh,owner});
-  if(current===prior)return [];
-  localStorage.setItem('pcp-prev',current);
+  const owner=PCP.ugOwner(s);
+  let prior;
+  try{
+    if(raw!==log)localStorage.setItem('pcp-daily',log);
+    prior=localStorage.getItem('pcp-prev');
+    const current=JSON.stringify({u,g,s:sh,owner});
+    if(current===prior)return [];
+    localStorage.setItem('pcp-prev',current);
+  }catch(e){globalThis.PCPD?.swallow?.('daily.write',e);return []}
   if(!owner||!prior)return [];
   let prev;
   try{prev=JSON.parse(prior)}catch(_){return []}
@@ -10410,13 +10431,20 @@ function progressFrames(update){
   if(!ok&&pendingSnap){
     setSnap(pendingSnap.s,pendingSnap.src);pendingSnap=null;
   }else if(!ok){
-    const s=localStorage.getItem('pcp-snap');
-    if(s){const snap=JSON.parse(s);setSnap(snap,snap.src)}
-    else if(window.PCP_ONREADY){
+    // A truncated disk copy must not prevent the normal extension handshake.
+    let restored=false;
+    try{
+      const raw=localStorage.getItem('pcp-snap'),snap=raw&&JSON.parse(raw);
+      if(snap&&Array.isArray(snap.mons)&&snap.mons.every(m=>m&&m.u!=null&&m.i!=null)&&
+        Array.isArray(snap.dexShiny)&&Array.isArray(snap.dexCaught)&&snap.mega?.g&&snap.mega?.s){
+        setSnap(snap,snap.src);restored=true;
+      }else if(raw)report588('panel.partial',new TypeError());
+    }catch(e){report588('panel.restore',e)}
+    if(!restored&&window.PCP_ONREADY){
       // Give extension storage one chance to supply a snapshot before
       // constructing the no-save changelog and immediately discarding it.
       emptyTimer590=setTimeout(()=>{emptyTimer590=0;if(!SNAP&&!pcpAppBus588.paused)render()},80);
-    }else render()
+    }else if(!restored)render()
   }
   showVer();pcpConsumeJump();if(window.PCP_ONREADY)window.PCP_ONREADY();
   if(!document.hidden)window.PCP_REFRESH?.();
