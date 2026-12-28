@@ -76,7 +76,7 @@ function fixture(){
     '"'+new Date(Date.parse(key.slice(1,-1))+delta).toISOString().slice(0,10)+'"');
   Object.assign(daily,JSON.parse(day));
   must(daily.day===date&&daily.candy.day===date&&daily.bloc.day===date,'aligned dayfile');
-  const boot=official('fetch440-boot.js'),start=boot.indexOf('d=`\n  <div id="app">');
+  const boot=official('fetch440-boot.js'),start=boot.indexOf('d=`\n  <div id="app"');
   const end=boot.indexOf('`',start+3);
   must(start>=0&&end>start,'native boot layout');
   const body=boot.slice(start+3,end);
@@ -84,9 +84,15 @@ function fixture(){
   const game=official('game440.js');
   const hash=require('node:crypto').createHash('sha256').update(game).digest('hex').slice(0,10);
   const bundle=origin+'/bundle/app.'+hash+'.js';
-  const entry={ed54d3cde5:',Gt()}()})();',d2ae51c7ab:',Nt()}()})();'}[hash];
+  const current=hash==='c66a5bfb29';
+  if(current)must(require('node:crypto').createHash('sha256').update(game).digest('hex')==='c66a5bfb2905558a9461b7262ca97c0689b6693031aa5c8d346c11de140b5734','0.6.332 SHA');
+  const latest=hash==='cd5ebdd3b7';
+  if(latest)must(require('node:crypto').createHash('sha256').update(game).digest('hex')==='cd5ebdd3b78b6384e06f3e8f38a896509d54ea5cdfa9539d42524a17f7c6ebba','0.6.35 SHA');
+  const live628=hash==='a01ad7ce1a';
+  if(live628)must(require('node:crypto').createHash('sha256').update(game).digest('hex')==='a01ad7ce1a7f443b350689f72798802ebdee72b76c618d8e12c45731b1923ee4','0.6.351 SHA');
+  const entry={a01ad7ce1a:',ft().catch(Ga)}()})();',cd5ebdd3b7:',Ua().catch(Aa)}()})();',c66a5bfb29:',Ea().catch(Lt)}()})();','84d26a2ecc':',qt()}()})();',ed54d3cde5:',Gt()}()})();',d2ae51c7ab:',Nt()}()})();'}[hash];
   must(entry&&boot.includes(bundle)&&game.trimEnd().endsWith(entry),'native bootstrap signature');
-  return {daily,day,source,body,bundle,game:game.replace(entry,',window.native441=a}()})();')};
+  return {daily,day,source,body,bundle,game:game.replace(entry,live628?',window.native441=Os}()})();':latest?',window.native441=Rs}()})();':current?',window.native441=t}()})();':',window.native441=a}()})();')};
 }
 const blank=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=','base64');
 async function mount(context,page,fixture,script){

@@ -43,7 +43,7 @@ async function run(kind,extra={}){
   await page.addScriptTag({content:read('zh440.js')});
   await page.addScriptTag({content:native615});
   await page.evaluate(kind=>{
-   const a=real440,E=a.Game,s=E.load();
+   const a=real440,E=a.Game,s=E.S||E.load();
    Object.assign(s,{trainer:{id:103,since:123,name:'示例'},adv:{chapter:0,unlocked:101,gifts:{},badges:['Maître Hoenn','Maître Kalos'],nodes:[{name:'Route 1',type:'wild'}],node:0},
      team:[1,2,3],mons:[6,384,150].map((id,i)=>({...E.makeMon(id,i===1?99:100,{shiny:false}),rank:3,uid:i+1})),
      items:{'exp-candy-s':650},travelTo:['johto','hoenn','sinnoh','unova','kalos']});

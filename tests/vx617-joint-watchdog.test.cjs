@@ -179,9 +179,10 @@ async function testBrowserBehaviors() {
   const pw = loadPlaywright();
   const manifest = readJson('chrome/manifest.json');
   const scripts = manifest.content_scripts[0].js;
-  const origin = 'https://pokecatch-online.app';
+
 
   for (const engine of ['chromium', 'firefox']) {
+    const origin = engine==='firefox'?await require('./static454.cjs')():'https://pokecatch-online.app';
     const browser = await pw[engine].launch({ headless: true });
     try {
       const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
