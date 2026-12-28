@@ -2978,7 +2978,8 @@ let engMvMap=null,engMvSrc=null;
 const engAllyCache=new Map(),engWinMemo=new Map(),engUnitCache=new Map(),engLearnCache=new Map(),bossCfgCache=new Map(),engCounterCache=new Map(),bossOptionsCache571=new Map(),bossSubCkpt571=new Map(),bossBurstMovesCache571=new Map();
 const TASTE_SIG_WM=typeof WeakMap!=='undefined'?new WeakMap():null;
 function tasteSig(ta){if(!ta)return '';if(TASTE_SIG_WM){let s=TASTE_SIG_WM.get(ta);if(s===undefined){s=(ta.h||'')+':'+JSON.stringify(ta.up||'');TASTE_SIG_WM.set(ta,s)}return s}return (ta.h||'')+':'+JSON.stringify(ta.up||'')}
-function resetBossCaches(){raidFrame440=null;raidPrefix440.clear();recentPairs.clear();engMvMap=null;engMvSrc=null;engAllyCache.clear();engWinMemo.clear();cutMemo.clear();engUnitCache.clear();engLearnCache.clear();bossCfgCache.clear();engCounterCache.clear();bossOptionsCache571.clear();bossSubCkpt571.clear();bossBurstMovesCache571.clear();bossSimMemo.clear()}
+let tempoMemo647=new WeakMap();
+function resetBossCaches(){tempoMemo647=new WeakMap();raidFrame440=null;raidPrefix440.clear();recentPairs.clear();engMvMap=null;engMvSrc=null;engAllyCache.clear();engWinMemo.clear();cutMemo.clear();engUnitCache.clear();engLearnCache.clear();bossCfgCache.clear();engCounterCache.clear();bossOptionsCache571.clear();bossSubCkpt571.clear();bossBurstMovesCache571.clear();bossSimMemo.clear()}
 function mvByKey(k){if(!D.moves||!D.moves.mv)return null;if(engMvSrc!==D.moves){engMvSrc=D.moves;engMvMap=Object.create(null);for(let i=0;i<D.moves.mv.length;i++)engMvMap[D.moves.mv[i][0]]=D.moves.mv[i]}return engMvMap[k]||null}
 // Drive modules have no elite ladder, but inherit Genesect's chroma multipliers.
 const NO_DAILY_BOSS93=new Set([137,233,556,707,412,415,420,421,442,446]);
@@ -3023,6 +3024,15 @@ function zoneMode(){if(ZMODE)return ZMODE;ZMODE=new Map();
 C.bossZone=bid=>LZT[bid]?.z||+bid;
 // Resolve only the copy attached to this saved zone or the active road.
 const zoneSaved507=(s,id)=>s.eventTeams?.['zone:'+(LZT[id]?.mc?9000000+Number(id):C.bossZone(id))];
+C.bossOwnIds647=(s,id)=>{
+  const ids=s&&C.raidIds417(s,+id);
+  if(!Array.isArray(ids)||ids.length!==6||ids.some(u=>u==null||String(u).startsWith('f:')))return null;
+  return ids;
+};
+C.bossOwnStamp647=(s,id)=>{
+  const ids=C.bossOwnIds647(s,id);
+  return ids?G.PCP.inputHash(JSON.stringify(ids.map(String).sort())):'';
+};
 function zoneGuest507(s,uid,foe){
   const p=G.PCP,fl=s.zoneCopies507;
   if(!fl||s.linkSide)return null;
@@ -3084,13 +3094,15 @@ C.roster91=snap=>{
     (snap.mons||[]).map(m=>[m.u,m.i,m.l,m.r,!!m.s,G.PCP.battleTaste403(m.taste),m.b||null,m.c,m.o]) ])));
   return keys91.get(snap);
 };
-C.BOSS_MODEL=10;
+C.BOSS_MODEL=11;
 C.bossUsesClockNight559=(bid,elite)=>!!(LZT[+bid]?.rm&&!elite);
 C.bossMatches=(tag,snap,result)=>{
   const stage=C.bossStage(tag,snap);
   if(stage!==null&&result?.bossStage!==stage)return false;
   const id=+String(tag).split('|')[1];
   if(LZT[id]?.mg&&result?.team?.length&&/^boss(?:Alt|Ups)?\|/.test(tag)&&result.raidStamp440!==C.raidStamp440(snap,id))return false;
+  if(!LZT[id]?.mg&&result?.team?.length===6&&/^boss(?:Alt)?\|/.test(tag)&&
+     result.ownStamp647!=null&&result.ownStamp647!==C.bossOwnStamp647(snap,id))return false;
   const usesClock=!!(LZT[id]?.rm&&stage?.endsWith(':normal'));
   return !/^(boss|bossAlt|bossUps)\|/.test(tag)||(result?.bossModel===C.BOSS_MODEL&&(usesClock?result.bossNight===!!snap?.bossNight:typeof result?.bossNight==='boolean')&&result.bossWeather===(snap?.bossWeather?.[tag.split('|')[1]]||null));
 };
@@ -4082,6 +4094,15 @@ C.bossPerfect514=(r,n=r?.trial?.n)=>Number.isSafeInteger(n)&&n>0&&r?.win===1&&
 C.bossPace514=r=>C.bossPerfect514(r)?' · 4×约 '+(C.bossTime514(r,4)/1000).toFixed(1)+'秒':'';
 C.bossFaster514=(next,old,n=ENG_MAX_N)=>C.bossPerfect514(next,n)&&C.bossPerfect514(old,n)&&
   next.trial.meanWinSteps<old.trial.meanWinSteps;
+// A speed comparison is meaningful only for complete, equally sized samples.
+// Render at the precision actually used for the decision.
+C.bossRace647=(before,after,agreed=true)=>{
+  if(!C.bossPerfect514(before)||![ENG_MAX_N,2*ENG_MAX_N].includes(before.trial.n)||!C.bossPerfect514(after,before.trial.n))return '';
+  const a=C.bossTime514(before,4)/1000,b=C.bossTime514(after,4)/1000,d=a-b;
+  const amount=Math.abs(d)<.1?'不到 0.1':Math.abs(d).toFixed(1);
+  const gain=d===0?'用时相同':d<0?'原队快 '+amount+' 秒':agreed?'每场省 '+amount+' 秒':'两轮没有一致提速';
+  return '各 '+before.trial.n+' 场全胜 · 4×约 '+a.toFixed(1)+' → '+b.toFixed(1)+' 秒 · '+gain;
+};
 // Rank by wins and clear time. Automatically replacing a complete team
 // additionally requires two independent replays to agree on the gain.
 C.bossUpgrade514=(next,old)=>{
@@ -4514,8 +4535,30 @@ C.raidPlanner440=(bid,pool,sh,team,s,training=false)=>{
       // members are eligible for training, pricing and editable presets.
       const savedBest=!!(borrowed&&current&&raidRank440(current,other)<0);
       const useAlt=!current||borrowed&&(training||!savedBest)||dualBeats(other,current);
+      // A saved all-owned team can be stronger than the generic shortlist.
+      // Keep the refinement separate: it is only valid for this preset.
+      if(memo.currentKey!==currentKey)delete memo.refined647;
       memo.currentKey=currentKey;memo.current=current;
-      return {current:current&&structuredClone(current),savedBest,useAlt,base:structuredClone(useAlt?other:current),roster:useAlt?roster:team,cand,memo};
+      if(!borrowed&&!same&&!useAlt&&C.bossPerfect514(current,ENG_MAX_N*2)){
+        if(!memo.refined647&&!C.late()){
+          const r=C.bossWin(id,team,sh,ENG_MAX_N,null,1,999);
+          if(C.bossPerfect514(r,ENG_MAX_N)){
+            const fast=C.raidTempo(id,ordered,sh,rule,team,r);
+            if(C.late())throw Error('团战队伍筛选未完成');
+            if(fast.team!==team){
+              const next=C.raidReplay91(id,fast.team,sh);
+              if(C.bossUpgrade514(next,current))
+                memo.refined647={ids:fast.team.map(m=>String(m.u)),base:next,tempo647:fast.tempo647};
+            }
+          }
+          memo.refined647??={};
+        }
+        const fast=memo.refined647;
+        if(fast?.ids)return {current:structuredClone(current),savedBest:false,useAlt:true,
+          base:structuredClone(fast.base),roster:fast.ids.map(u=>by.get(u)),cand,memo,tempo647:fast.tempo647};
+      }
+      return {current:current&&structuredClone(current),savedBest,useAlt,base:structuredClone(useAlt?other:current),
+        roster:useAlt?roster:team,cand,memo,tempo647:useAlt||same?memo.tempo647:null};
     }
     let plan=shortlist();
     if(!plan||plan.team.length!==6)return null;
@@ -4530,11 +4573,13 @@ C.raidPlanner440=(bid,pool,sh,team,s,training=false)=>{
         if(check.trial&&raidRank440(check,plan)<0)plan={...plan,...check,team:first};
       }
     }
-    const pick=C.legendRaid(id,ordered,sh,plan.team,plan);
+    let pick=C.legendRaid(id,ordered,sh,plan.team,plan);
+    if(C.bossPerfect514(pick.result,ENG_MAX_N)&&!C.late())
+      pick=C.raidTempo(id,ordered,sh,rule,pick.team,pick.result);
     // A timed-out search must not become the next cached recommendation.
     if(C.late())throw Error('团战队伍筛选未完成');
     const other=C.raidReplay91(id,pick.team,sh);
-    const memo={ids:pick.team.map(m=>String(m.u)),cand:plan.cand.map(m=>String(m.u)),other};
+    const memo={ids:pick.team.map(m=>String(m.u)),cand:plan.cand.map(m=>String(m.u)),other,tempo647:pick.tempo647};
     if(mode.tier===1&&!mode.chroma)memo.shortlist=plan.team.map(m=>String(m.u));
     const out=compare(pick.team,other,plan.cand,memo);
     rows.set(key,memo);
@@ -4661,12 +4706,167 @@ C.legendRaid=(bid,mons,sh,initial,baseline)=>{
   }
   return best;
 };
-C.raidTempo=(bid,mons,sh,rule,initial,initialResult)=>{
+// The short trials select challengers only. A faster clear must remain
+// perfect over the original trials AND the two independent picker replays.
+// Use the same battle-time statistic as the visible 4x estimate.
+function perfectTempo647(id,mons,sh,rule,start,initialResult){
+  const incumbent={team:start,result:initialResult};
+  if(start.length!==6||!C.teamLegal(start,rule)||new Set(start.map(m=>String(m.u))).size!==6)return incumbent;
+  const bi=C.bossIdx(id),base=i=>D.species.sp[i]?.b||+i,foe=base(id);
+  const starters=new Set(start.map(m=>String(m.u)));
+  const regular=[],attack=[],weather=[],keep=(list,row,k,metric)=>{
+    let at=list.length;
+    if(at>=k&&row[metric]<=list[k-1][metric])return;
+    while(at&&row[metric]>list[at-1][metric])at--;
+    list.splice(at,0,row);if(list.length>k)list.pop();
+  };
+  // Keep the best individual of each legal form for this shortlist only.
+  // Same-species shiny and ordinary members get distinct slots.
+  const byForm=new Map();
+  for(const m of mons){
+    if(!m||m.u==null||base(m.i)===foe||!D.bloc.sp[m.i]||ugIsBorrowed(m))continue;
+    if(LZT[id]?.w==='storm'&&D.bloc.sp[m.i][1].includes('electric'))weather.push(m);
+    if(starters.has(String(m.u)))continue;
+    const unit=engUnitOf(m,id,bi,sh);if(!unit)continue;
+    const row={m,v:unit.off*Math.min(1,unit.def),off:unit.off};
+    const key=m.i*2+Number(!!m.s),prev=byForm.get(key);
+    if(!prev||row.v>prev.v||row.v===prev.v&&row.off>prev.off)byForm.set(key,row);
+  }
+  for(const row of byForm.values()){
+    keep(regular,row,8,'v');keep(attack,row,4,'off');
+  }
+  const bench=[...new Set([...regular,...attack].map(x=>x.m))];
+  if(!bench.length)return {...incumbent,tempo647:{tested:0,full:0,verified:0,limited:false,
+    initial:initialResult.trial.meanWinSteps,chosen:initialResult.trial.meanWinSteps}};
+  // Repeated calls by the picker and recommendation panel share combat work.
+  // The key only needs the actual challengers, not all box members. Always
+  // return the caller's live member objects (XP, display details, etc.).
+  const storm=weather.length>=6?C.bossTeam(id,weather,sh,6,[],rule)?.team?.map(x=>x.m)||[]:[];
+  const slots=[...start,...bench,...storm];
+  const useMemo=sh&&typeof sh==='object'&&canEngSim(id)&&start.every(m=>D.bloc.sp[m.i]);
+  const stamp=useMemo&&JSON.stringify([bossModeCfg(id,bi,start,null,sh).ctxMid579,rule,initialResult.trial.meanWinSteps,
+    bench.length,slots.map(m=>[m.u,bossPart590(m,sh),m.statMult,m.c,m.o])]);
+  const memo=useMemo&&tempoMemo647.get(sh);
+  if(memo&&memo.win===C.bossWin&&memo.stamp===stamp){
+    const team=memo.indices.map(i=>slots[i]);
+    return {team,result:memo.kept?initialResult:structuredClone(memo.result),tempo647:{...memo.stats}};
+  }
+  const seen=new Set(),short=[],key=t=>JSON.stringify(t.map(m=>String(m.u)).sort());
+  const rank=(a,b)=>a.steps-b.steps||a.changes-b.changes;
+  seen.add(key(start));
+  function screen(t){
+    if(C.late()||t.length!==6||!C.teamLegal(t,rule))return;
+    const k=key(t);if(seen.has(k))return;
+    seen.add(k);
+    // Use an exact first-loss cut, never a statistical cut. The prefix is
+    // reusable by the full 2,000-trial verification.
+    const probe=C.bossWin(id,t,sh,96,null,1,999);
+    if(!C.bossPerfect514(probe,96))return;
+    const incoming=t.filter(m=>!starters.has(String(m.u)));
+    short.push({team:t,steps:probe.trial.meanWinSteps,changes:incoming.length,group:key(incoming)});
+  }
+  if(storm.length===6)screen(storm);
+  function substitute(t,m,j){
+    const next=t.slice();next[j]=m;screen(next);
+  }
+  for(const m of bench)for(let j=0;j<6;j++)substitute(start,m,j);
+  const singles=short.sort(rank).slice(0,3);
+  // Try pairs even if neither single wins the short race. For a small
+  // shortlist cover every pair of seats. Otherwise target the weakest
+  // attacks and separately refine the best one-member challenger.
+  const seats=start.map((m,j)=>({j,v:engUnitOf(m,id,bi,sh)?.off||0})).sort((a,b)=>a.v-b.v);
+  const count=bench.length<=3?6:3;
+  for(let a=0;a<Math.min(bench.length,5);a++)for(let b=a+1;b<Math.min(bench.length,5);b++){
+    for(let i=0;i<count;i++)for(let j=i+1;j<count;j++){
+      const t=start.slice();t[seats[i].j]=bench[a];t[seats[j].j]=bench[b];screen(t);
+    }
+  }
+  if(bench.length===3){
+    for(let i=0;i<4;i++)for(let j=i+1;j<5;j++)for(let k=j+1;k<6;k++){
+      const t=start.slice();[t[i],t[j],t[k]]=bench;screen(t);
+    }
+  }
+  if(bench.length>3){
+    const lead=singles[0]?.team;
+    if(lead)for(const m of bench.slice(0,6))if(!lead.includes(m)){
+      for(let j=0;j<6;j++)if(starters.has(String(lead[j].u)))substitute(lead,m,j);
+    }
+    for(const rows of [regular,attack]){
+      const t=[];
+      for(const m of [...rows.map(x=>x.m),...seats.slice().reverse().map(x=>start[x.j])]){
+        if(C.canAdd(t,m,rule))t.push(m);
+        if(t.length===6)break;
+      }
+      screen(t);
+    }
+  }
+  const finalists=new Set(singles),groups=new Set();
+  // Do not let minor variations of one volatile challenger crowd out a
+  // different, reliable pair. Retain the previous single-swap finalists.
+  for(const x of short.sort(rank)){
+    if(groups.has(x.group))continue;
+    groups.add(x.group);finalists.add(x);
+    if(groups.size>=6)break;
+  }
+  // The panel reports the primary 2,000-trial mean. Rank on exactly that
+  // statistic, then corroborate the fastest eligible challenger. Once a
+  // candidate passes both replays, a slower primary mean cannot displace it.
+  // Legendary Mega results report 4,000 trials: rank those by the replays.
+  const contenders=[];
+  for(const x of [...finalists].sort(rank)){
+    if(C.late())break;
+    const r=C.bossWin(id,x.team,sh,ENG_MAX_N,null,1,999);
+    if(C.bossFaster514(r,initialResult))contenders.push({...x,result:r});
+  }
+  const mega=!!LZT[id]?.mg;
+  let best=incumbent,baseline,winningSteps=Infinity,verified=0;
+  for(const x of contenders.sort((a,b)=>a.result.trial.meanWinSteps-b.result.trial.meanWinSteps||a.changes-b.changes)){
+    if(C.late())break;
+    baseline??=C.raidReplay91(id,start,sh);
+    if(C.late())break;
+    const check=C.raidReplay91(id,x.team,sh);
+    verified++;
+    if(!C.bossPerfect514(check,2*ENG_MAX_N))continue;
+    if(C.bossPerfect514(baseline,2*ENG_MAX_N)&&!C.bossUpgrade514(check,baseline))continue;
+    const steps=check.trial.meanWinSteps;
+    if(steps>=winningSteps)continue;
+    best={team:x.team,result:x.result};winningSteps=steps;
+    if(!mega)break;
+  }
+  const stats={tested:seen.size-1,full:contenders.length,verified,limited:!!C.late(),
+    initial:initialResult.trial.meanWinSteps,chosen:best.result.trial.meanWinSteps};
+  if(useMemo&&!stats.limited){
+    const indices=best.team.map(m=>slots.indexOf(m));
+    if(indices.every(i=>i>=0))tempoMemo647.set(sh,{win:C.bossWin,stamp,indices,kept:best===incumbent,
+      result:best===incumbent?null:structuredClone(best.result),stats:{...stats}});
+  }
+  return {...best,tempo647:stats};
+}
+// A preset can already be perfect even if the first proposed squad is not.
+// Keep it as the starting point unless the proposal beats it on both replays.
+// Never turn the player's borrowed member into an owned recommendation.
+C.bossSeed647=(id,sh,rule,team,result,current)=>{
+  const orig={team,result};
+  if(current?.length!==6||!current.every(m=>m&&!ugIsBorrowed(m)&&(!m.w||m.w==='box'))||
+     !C.teamLegal(current,rule)||current.every(m=>team.some(x=>String(x.u)===String(m.u)))||C.late())return orig;
+  const ref=C.bossWin(id,current,sh,ENG_MAX_N,null,1,999);
+  if(!C.bossPerfect514(ref,ENG_MAX_N)||C.late())return orig;
+  const old=C.raidReplay91(id,current,sh);
+  if(!C.bossPerfect514(old,ENG_MAX_N*2))return orig;
+  if(C.bossFaster514(result,ref)&&C.bossUpgrade514(C.raidReplay91(id,team,sh),old))return orig;
+  return {team:current,result:ref};
+};
+C.raidTempo=(bid,mons,sh,rule,initial,initialResult,current)=>{
   const id=+bid;
+  if(current?.length===6&&initial.length===6){
+    const seed=C.bossSeed647(id,sh,rule,initial,initialResult,current);
+    initial=seed.team;initialResult=seed.result;
+  }
   const fallback={team:initial,result:initialResult};
   const perfect=C.bossPerfect514(initialResult,ENG_MAX_N);
   if(initialResult?.win===1&&!perfect)return fallback;
   if((!perfect&&(!LZT[id]?.mc||!initialResult?.trial?.turns))||initialResult.trial.n!==ENG_MAX_N||!initial.length||C.late())return fallback;
+  if(perfect&&initial.length===6)return perfectTempo647(id,mons,sh,rule,initial,initialResult);
   const bi=C.bossIdx(id),base=i=>D.species.sp[i]?.b||+i;
   const type=LZT[id]?.w==='storm'?'electric':null;
   const scores=[],weather=[];
@@ -4708,7 +4908,7 @@ C.raidTempo=(bid,mons,sh,rule,initial,initialResult)=>{
   }
   return best;
 };
-C.bossPlan=(bid,mons,sh,size=6,rule={},g0=null,quickProbe583=false)=>{const id=+bid,bi=C.bossIdx(id);if(bi<0&&!canEngSim(id))return null;
+C.bossPlan=(bid,mons,sh,size=6,rule={},g0=null,quickProbe583=false,current647=null)=>{const id=+bid,bi=C.bossIdx(id);if(bi<0&&!canEngSim(id))return null;
   const g=g0||C.bossTeam(id,mons,sh,size,[],rule);if(!g||!g.team.length)return null;
   let team=g.team.map(x=>x.m||x);const team0=team.slice();
   const HILL_N=canEngSim(id)?64:400;
@@ -4807,11 +5007,12 @@ C.bossPlan=(bid,mons,sh,size=6,rule={},g0=null,quickProbe583=false)=>{const id=+
     const f0=C.bossWin(id,alt.team,sh,fin.trial?.n||SIMN,null,null,null,true);
     if(!f0.cut&&(f0.win>fin.win+1e-9||(f0.win===fin.win&&(fin.win===1?C.bossFaster514(f0,fin):f0.dealt>fin.dealt)))){team=alt.team;fin=f0}
   }
-  if(fin.win===1&&useEng&&!LZT[id]?.mg){
-    const pick=C.raidTempo(id,mons,sh,rule,team,fin);
-    team=pick.team;fin=pick.result;
+  let tempo647;
+  if((fin.win===1||current647?.length===6)&&useEng&&!LZT[id]?.mg&&!timedOut){
+    const pick=C.raidTempo(id,mons,sh,rule,team,fin,current647);
+    team=pick.team;fin=pick.result;tempo647=pick.tempo647;
   }
-  return {team,win:fin.win,dealt:fin.dealt,trial:fin.trial,cand,...(timedOut?{partial:true}:{})}};
+  return {team,win:fin.win,dealt:fin.dealt,trial:fin.trial,cand,...(tempo647?{tempo647}:{}),...(timedOut?{partial:true}:{})}};
 // 想更稳先升谁：每一项都重新模拟，只列胜率（没胜率就看打掉的血）真的变高的
 C.bossUpgrades=(bid,plan,all,sh,rule={})=>{const team=plan.team;const base=plan.win,baseD=plan.dealt;const out=[];
   const sim=t=>C.bossWin(bid,t,sh,400);

@@ -117,7 +117,7 @@ function queuePrefs641(snap){
   if(!raw&&key)try{
     raw=JSON.parse(G.localStorage?.getItem(key)||'null');
     queueMemory641.set(key,raw||{});
-  }catch{}
+  }catch(err){G.PCPD?.swallow?.('queue.read',err)}
   const ids=a=>Array.isArray(a)?[...new Set(a.filter(k=>typeof k==='string'&&/^[a-z0-9]{1,18}$/.test(k)))].slice(0,180):[];
   const state={day,limit:raw?.limit===1?1:2,focus:queueModes641.includes(raw?.focus)?raw.focus:'auto',
     follow:raw?.follow===true,paused:raw?.paused===true,pins:ids(raw?.pins),skip:day&&raw?.day===day?ids(raw?.skip):[],
@@ -143,7 +143,7 @@ function changeQueue641(snap,op,x){
 function saveQueue641(snap,key,state){
   if(key){
     queueMemory641.set(key,state);
-    try{G.localStorage?.setItem(key,JSON.stringify(state))}catch{}
+    try{G.localStorage?.setItem(key,JSON.stringify(state))}catch(err){G.PCPD?.swallow?.('queue.write',err)}
   }else if(snap)queueTemp641.set(snap,state);
 }
 function passengerPlan645(snap,q){

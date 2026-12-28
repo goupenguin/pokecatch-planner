@@ -11548,7 +11548,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
         if(Date.now()>=deadline)return fail('timeout');
         if(cur?.f.key!==f.key){forget97(f.key);return}
         if(available&&result.owner===PCP.ugOwner(SNAP)&&result.team?.length===6&&new Set(result.team.map(String)).size===6){
-          req.free={team:result.team,win:result.win,dealt:result.dealt};
+          req.free={team:result.team,win:result.win,dealt:result.dealt,trial:result.trial,tempo647:result.tempo647};
         }
         if(!recOf(f)){
           if(!available&&f.k==='boss'&&Date.now()+1200<deadline)return retry(0,true);
@@ -11613,7 +11613,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       const use=ready(e.res)?e.res:ready(e.res.alt)?e.res.alt:backup?.res;
       if(!ready(use))return null;
       const alt=use!==e.res;
-      return {team:use.team,win:use.win,dealt:use.dealt,trial:use.trial,turns:use.trial?.turns,
+      return {team:use.team,win:use.win,dealt:use.dealt,trial:use.trial,tempo647:use.tempo647,turns:use.trial?.turns,
         stale:!!(e.stale||use.quick||use.stale||backup?.stale||use===e.res.alt&&e.res.altQuick),
         two:alt,plan:alt?'b':'',full:alt?{team:e.res.team||[],win:e.res.win,dealt:e.res.dealt}:null};
     }
@@ -12288,6 +12288,8 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     if(task?.result){
       const r=task.result;
       const line=(win,trial)=>'<b>'+bossPct(win)+'</b>'+PCC.bossPace514({win,trial});
+      const race=PCC.bossRace647?.({win:r.current,trial:r.currentTrial},{win:r.plan,trial:r.planTrial},r.upgrade);
+      if(race)return '<div class="pm-r" data-race647>当前队 → 候选队 · '+esc(race)+'</div>';
       const delta=(r.plan-r.current)*100;
       const gain=Math.abs(delta)<.05?'两队胜率接近':(delta>0?'提高 ':'降低 ')+Math.abs(delta).toFixed(1)+' 个百分点';
       return '<div class="pm-r">当前队 '+line(r.current,r.currentTrial)+' → 候选队 '+line(r.plan,r.planTrial)+' · '+gain+' · 各 4000 场</div>';
@@ -12365,7 +12367,9 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     if(confirmed449&&Number.isFinite(confirmed449.current)&&!rec.stale&&!opening.cancelled&&
        confirmed449.team===JSON.stringify(team.map(String))&&
        (exact640||confirmed449.from.every((uid,i)=>uid===slots640[i])&&compact)){
-      h+='<div class="pm-r">换前 '+bossPct(confirmed449.current)+' → '+(exact640?'换后 ':'推荐 ')+bossPct(confirmed449.win)+' · 模拟胜率</div>';
+      const race=PCC.bossRace647?.({win:confirmed449.current,trial:confirmed449.currentTrial},confirmed449,confirmed449.upgrade);
+      h+=race?'<div class="pm-r" data-race647>'+(exact640?'换前 → 换后':'当前队 → 候选队')+' · '+esc(race)+'</div>':
+        '<div class="pm-r">换前 '+bossPct(confirmed449.current)+' → '+(exact640?'换后 ':'推荐 ')+bossPct(confirmed449.win)+' · 模拟胜率</div>';
     }
     if(f.k==='candy'&&rec.quick&&!applied315){
       h+='<div class="pm-r"><button type="button" class="pm-tg" data-pcp-resume="use315">先用初筛队</button> <button type="button" class="pm-tg" data-pcp-resume="retry315">重试复核</button></div>';
@@ -13581,6 +13585,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     const msg=ug?{t:'run',id:reqId582,gen:reqId582,deadline,base,snap:view,ver:B.runtime.getManifest().version,jobs:[{tag:'ugPicker',job}]}:
       {t:'friends472',priorityFriends:priorityInput633(),reqId582,deadline,base,kind:daily?'daily':f.k,snap:view,offers,bid:f.bid,locked,region:f.region,tier:f.tier,
        npcs:daily?allies472(target.slice(5),f.bid):[],normal:!f.mega&&!f.elite,...(f.mode575?{mode575:f.mode575}:{}),rule,current,team:plain&&!plain.stale?plain.team:[],
+       tempo647:!!(plain&&!plain.stale&&plain.tempo647&&!plain.tempo647.limited),
        capture:f.k==='boss'&&(f.mode575?!!f.mode575.chroma:PCC.bossStage('boss|'+f.bid+'|6'+(f.elite?'|e':''),snap)?.endsWith(':capture'))};
     const key=friendKey507(owner,day,target,msg);
     const fail=()=>{if(a===active472)finish('合排未完成 · 保留原队')};
@@ -13621,7 +13626,9 @@ function ugGain514(cmp,goal,planned=false,detail=false){
           const modeTag575=f.k==='boss'&&cmp?.mode575?(cmp.mode575.chroma?'精英✦':cmp.mode575.tier?'精英 '+['','I','II','III','IV','V'][cmp.mode575.tier]:''):'';
           const ownedNote560=f.k==='boss'&&count===1&&Number.isFinite(cmp?.ownedWin560)&&Math.abs(q-cmp.ownedWin560)>=1e-4?
             '（自有队 '+bossPct(cmp.ownedWin560)+'）':'';
-          const rate=ug&&cmp?.better?' · '+ugGain514(cmp,PCP.ugGoal(snap)):
+          const race647=f.k==='boss'&&!cmp?.retained&&PCC.bossRace647?.(
+            {win:cmp?.currentWin,trial:cmp?.currentTrial},cmp);
+          const rate=race647?' · '+(modeTag575?modeTag575+' · ':'')+race647:ug&&cmp?.better?' · '+ugGain514(cmp,PCP.ugGoal(snap)):
             Number.isFinite(q)?' · '+(modeTag575?modeTag575+' ':'')+'估胜 '+bossPct(q)+ownedNote560+pace514:'';
           const saved560=(currentSnap.eventTeams?.[target]||slots).map(String);
           const labels640=new Map(team.filter(m=>m.borrowed).map(m=>[String(m.u),m]));
@@ -13634,7 +13641,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
             if(a.unverifiedLoan){
               finish((msg.capture?'异色捕捉 · ':cmp?.retained?'模拟优势不足 · ':'')+result);return;
             }
-            finish(a.confirmed?(msg.capture?'异色捕捉 · 保留当前队':cmp?.retained?'优势不足 · 保留当前队':'已核对当前队')+rate:result);return;
+            finish(a.confirmed?(msg.capture?'异色捕捉 · 保留当前队':cmp?.retained?(f.k==='boss'&&PCC.bossPerfect514?.(cmp,4000)?'当前队模拟全胜，没找到稳定更快的队':'优势不足 · 保留当前队'):'已核对当前队')+rate:result);return;
           }
           a.text=count?'正在排入 '+count+' 只好友宝可梦':'正在排入自有队';showFriend472(a);
           const result=await fillOpenPicker(pk,target,team,valid,team.map(m=>SP[m.i]?.n||''),owner,null,a);
@@ -13769,7 +13776,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
         if(!session.check91){session.check91=k;startDuel91();return}
         if(!duel91||duel91.key!==k){session.done=true;session.message='未完成对比，保留当前队';return}
         if(!duel91.result&&!duel91.error)return;
-        if(Number.isFinite(duel91.result?.plan))session.duel449={team:JSON.stringify(rec.team.map(String)),win:duel91.result.plan,trial:duel91.result.planTrial,current:duel91.result.current,from:ids};
+        if(Number.isFinite(duel91.result?.plan))session.duel449={team:JSON.stringify(rec.team.map(String)),win:duel91.result.plan,trial:duel91.result.planTrial,current:duel91.result.current,currentTrial:duel91.result.currentTrial,upgrade:duel91.result.upgrade,from:ids};
         if(!duel91.result?.upgrade){
           session.done=true;session.key=f.key;
           session.message=duel91.error?'未完成对比，保留当前队':'保留当前队 · 优势不足';
