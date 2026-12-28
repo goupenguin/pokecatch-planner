@@ -130,8 +130,10 @@ function makeWatchHarness(overrides = {}) {
     watchTick() {}
   };
   ctx.globalThis = ctx;
+  const bindings657 = gameSrc.indexOf('pilotState657=()=>pilot7;');
+  const watch657 = bindings657 < 0 ? '' : gameSrc.slice(bindings657,gameSrc.indexOf('function roamOwner222(',bindings657));
   vm.runInNewContext(
-    gameSrc.slice(start, end) +
+    gameSrc.slice(start, end) + watch657 +
       '\nthis.__setInput = t => { lastUserInput583 = t; }; this.__sync = syncWatch; this.__isDeep = isDeepIdle583;',
     ctx
   );

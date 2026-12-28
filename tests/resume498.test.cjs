@@ -185,7 +185,9 @@ function createIntegratedHarness(gameSrc, PCP, opts = {}) {
   const vis1233Slice = sliceBetween(gameSrc, "document.addEventListener('visibilitychange',()=>{\n  syncWatch();", '\nsyncWatch();');
   const recheckStart = hasOff494 ? 'function recheck220(fromVis=false){' : 'function recheck220(){';
   const recheckSlice = sliceBetween(gameSrc, recheckStart, '\nfunction pilotLive7(){');
-  const wildFastSlice = sliceBetween(gameSrc, 'function wildFresh(){', '\nfunction readRawWildLive(){');
+  const fastBlock = sliceBetween(gameSrc, 'function wildFresh(){', '\nfunction readRawWildLive(){');
+  const wildFastSlice = fastBlock.includes('function stopWildFastTimer(') ? fastBlock :
+    sliceBetween(gameSrc, 'function stopWildFastTimer(', '\nlet watchTimer=') + '\n' + fastBlock;
   const routeSlice = sliceBetween(gameSrc, 'function routeSession108(){', '\n// One small numeric receipt');
   const suspendSlice = sliceBetween(gameSrc, 'function suspendRoute108(){', '\nfor(const event of');
   const wildVisLine = "onWin('visibilitychange',()=>{if(!document.hidden&&wildLock)wildLockTick()},true);\n";

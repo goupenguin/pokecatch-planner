@@ -217,7 +217,9 @@ function measureWatchPeriod(useBase, scenario) {
     watchTick() {}
   };
   ctx.globalThis = ctx;
-  const snippet = gameSrc.slice(start, end);
+  const bindings657 = gameSrc.indexOf('pilotState657=()=>pilot7;');
+  const watch657 = bindings657 < 0 ? '' : gameSrc.slice(bindings657,gameSrc.indexOf('function roamOwner222(',bindings657));
+  const snippet = gameSrc.slice(start, end) + watch657;
   vm.runInNewContext(snippet + '\nlastUserInput583=' + (scenario.now - (scenario.idleMs || 0)) + ';syncWatch();', ctx);
   return chosen;
 }
