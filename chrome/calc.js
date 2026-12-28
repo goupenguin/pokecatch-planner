@@ -2984,7 +2984,7 @@ let panelTiers=null,ZMODE=null,ZMODE_SIG='0';
 let engMvMap=null,engMvSrc=null;
 const engAllyCache=new Map(),engWinMemo=new Map(),engUnitCache=new Map(),engLearnCache=new Map(),bossCfgCache=new Map(),engCounterCache=new Map(),bossOptionsCache571=new Map(),bossSubCkpt571=new Map(),bossBurstMovesCache571=new Map();
 const TASTE_SIG_WM=typeof WeakMap!=='undefined'?new WeakMap():null;
-function tasteSig(ta){if(!ta)return '';if(TASTE_SIG_WM){let s=TASTE_SIG_WM.get(ta);if(s===undefined){s=(ta.h||'')+':'+JSON.stringify(ta.up||'');TASTE_SIG_WM.set(ta,s)}return s}return (ta.h||'')+':'+JSON.stringify(ta.up||'')}
+function tasteSig(ta){if(!ta||typeof ta!=='object')return '';if(TASTE_SIG_WM){let s=TASTE_SIG_WM.get(ta);if(s===undefined){s=(ta.h||'')+':'+JSON.stringify(ta.up||'');TASTE_SIG_WM.set(ta,s)}return s}return (ta.h||'')+':'+JSON.stringify(ta.up||'')}
 let tempoMemo647=new WeakMap();
 function resetBossCaches(){tempoMemo647=new WeakMap();raidFrame440=null;raidPrefix440.clear();recentPairs.clear();engMvMap=null;engMvSrc=null;engAllyCache.clear();engWinMemo.clear();cutMemo.clear();engUnitCache.clear();engLearnCache.clear();bossCfgCache.clear();engCounterCache.clear();bossOptionsCache571.clear();bossSubCkpt571.clear();bossBurstMovesCache571.clear();bossSimMemo.clear()}
 function mvByKey(k){if(!D.moves||!D.moves.mv)return null;if(engMvSrc!==D.moves){engMvSrc=D.moves;engMvMap=Object.create(null);for(let i=0;i<D.moves.mv.length;i++)engMvMap[D.moves.mv[i][0]]=D.moves.mv[i]}return engMvMap[k]||null}

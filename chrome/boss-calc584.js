@@ -5,7 +5,28 @@
   // VX590: route a swallowed error into diag569's zero-PII telemetry (best-effort).
   function swallow584(tag,err){try{globalThis.PCPD?.swallow?.(tag,err)}catch{return}}
   const FRIENDS_BONUS=[0,3,6,10,15];
-  const TASTES=[['','原口味'],['sweet','甜'],['sour','酸'],['bitter','苦'],['spicy','辣'],['dry','涩'],['umami','鲜']];
+  const TASTES=[
+    ['','原口味'],['sweet','甜 · 速度','spe'],['sour','酸 · 防御','def'],
+    ['bitter','苦 · 特防','spd'],['spicy','辣 · 物攻','atk'],['dry','涩 · 特攻','spa']
+  ];
+  // Always start from the original taste. A second selection replaces the
+  // preview rather than spending the previous hypothetical candies as well.
+  function previewTaste(slot,key,C){
+    const row=TASTES.find(t=>t[0]===key),stat=row?.[2];
+    const orig=slot.origTaste||slot.taste;
+    if(!stat||orig?.h===stat)return null;
+    let taste=orig&&typeof orig==='object'?orig:{};
+    const unknown=!taste.h;
+    if(unknown)taste={...taste,h:'__none__'};
+    let n=0;
+    while(n<80&&(taste.up?.[stat]||0)<25-1e-6){
+      const next=C.feedTaste403(taste,stat);
+      if(!next.t)break;
+      taste=next.t;n++;
+    }
+    if(!(taste.up?.[stat]>=25-1e-6))return null;
+    return {key,taste,n,unknown,label:row[1]};
+  }
   const MODE_LABELS={
     normal:'普通捕获',
     elite1:'精英 I',
@@ -107,7 +128,8 @@
     const l=Math.round(clamp(slot.level??100,1,100));
     const r=Math.round(clamp(slot.rank??0,0,5));
     const s=slot.shiny?1:0;
-    const taste=slot.taste||slot.origTaste||null;
+    const rawTaste=slot.preview?.taste||slot.taste||slot.origTaste;
+    const taste=rawTaste&&typeof rawTaste==='object'?rawTaste:null;
     const b=Array.isArray(slot.b)&&slot.b.length?slot.b.slice():undefined;
     if(slot.borrowed){
       const tier=Math.round(clamp(slot.tier??0,0,4));
@@ -379,7 +401,7 @@
       taste:card.taste||'',origTaste:card.taste||'',b:[],
       borrowed:true,tier,bonus,sb:card.s?Math.round(clamp(card.sb??10,0,20)):10,
       source:card.source||'好友借宠',
-      orig:{species:+card.i,level:+card.l||100,rank:+card.r||0,shiny:!!card.s,tier,bonus,sb:card.sb??10}
+      orig:{species:+card.i,level:+card.l||100,rank:+card.r||0,shiny:!!card.s,taste:card.taste||'',tier,bonus,sb:card.sb??10}
     };
   }
 
@@ -586,7 +608,11 @@
     if(slot.level!==slot.orig.level)d.push('Lv.'+slot.orig.level+'→'+slot.level);
     if(slot.rank!==slot.orig.rank)d.push(slot.orig.rank+'→'+slot.rank+'阶');
     if(!!slot.shiny!==!!slot.orig.shiny)d.push(slot.shiny?'+异色':'去异色');
-    if((slot.taste||'')!==(slot.orig.taste||''))d.push('改口味');
+    if(slot.preview){
+      const p=slot.preview;
+      d.push(p.label+(p.n?'，模拟喂满需 '+p.n+' 颗':'已满'));
+      if(p.unknown)d.push('未知减项，按无减项估算');
+    }
     if(slot.borrowed&&slot.bonus!==slot.orig.bonus)d.push('友谊+'+slot.bonus+'%');
     return d.join(' · ');
   }
@@ -644,7 +670,13 @@
     </div>`;
   }
 
-  function renderSlotHtml(ctx,idx){
+  function renderSlots(ctx){
+    // Reuse identical option lists only within one grid render. Each slot
+    // keeps its selection and its own search, even if two species coincide.
+    const lists=new Map();
+    return [0,1,2,3,4,5].map(i=>renderSlotHtml(ctx,i,lists)).join('');
+  }
+  function renderSlotHtml(ctx,idx,lists){
     const {nm,sprImg,SNAP}=ctx;
     const slot=state.slots[idx];
     const loans=getMergedLoans(SNAP);
@@ -674,10 +706,21 @@
         </select>
       </div>`;
     }else{
-      const mons=ownChoices(ctx,q);
-      const hasCur=slot&&mons.some(m=>String(m.u)===slot.uid);
-      const curExtra=slot&&!hasCur?`<option value="cur" selected>${esc(nm(slot.species))}${slot.shiny?'✨':''} Lv.${slot.level} ${slot.rank}阶</option>`:'';
-      const ownOpts=mons.map(m=>`<option value="own:${esc(m.u)}"${slot&&slot.uid===String(m.u)?' selected':''}>${esc(nm(m.i))}${m.s?'✨':''} Lv.${m.l} ${m.r||0}阶</option>`).join('');
+      let list=lists?.get(q);
+      if(!list){
+        const offsets=new Map();
+        let html='';
+        for(const m of ownChoices(ctx,q)){
+          html+=`<option value="own:${esc(m.u)}"`;
+          offsets.set(String(m.u),html.length);
+          html+=`>${esc(nm(m.i))}${m.s?'✨':''} Lv.${m.l} ${m.r||0}阶</option>`;
+        }
+        list={html,offsets};
+        lists?.set(q,list);
+      }
+      const at=slot&&list.offsets.get(slot.uid);
+      const curExtra=slot&&!at?`<option value="cur" selected>${esc(nm(slot.species))}${slot.shiny?'✨':''} Lv.${slot.level} ${slot.rank}阶</option>`:'';
+      const ownOpts=at?list.html.slice(0,at)+' selected'+list.html.slice(at):list.html;
       pickerHtml=`<div class="bc584-pick-row">
         <input type="search" class="bc584-q" data-bc584-q="${idx}" value="${esc(q)}" placeholder="搜自己盒子宝可梦" aria-label="槽位${idx+1}搜索">
         <select class="bc584-sel" data-bc584-pick="${idx}" aria-label="槽位${idx+1}选择自有宠">
@@ -691,7 +734,10 @@
       <button type="button" class="chip bc584-mini" data-bc584-maxlv="${idx}" title="拉满100级">100</button>
       <label>阶<select data-bc584-rk="${idx}">${[0,1,2,3,4,5].map(r=>`<option value="${r}"${slot.rank===r?' selected':''}>${r}阶</option>`).join('')}</select></label>
       <label class="bc584-chk"><input type="checkbox" data-bc584-sh="${idx}"${slot.shiny?' checked':''}>✨异色</label>
-      <label>口味<select data-bc584-ts="${idx}">${TASTES.map(([k,v])=>`<option value="${k}"${(slot.taste||'')===k?' selected':''}>${v}</option>`).join('')}</select></label>
+      <label>模拟喂满<select data-bc584-ts="${idx}">${TASTES.map(([k,v,stat])=>{
+        const blocked=stat&&slot.origTaste?.h===stat;
+        return `<option value="${k}"${(slot.preview?.key||'')===k?' selected':''}${blocked?' disabled':''}>${v}${blocked?'（不吃）':''}</option>`;
+      }).join('')}</select></label>
       ${isLoan?`<label>友谊<select data-bc584-tier="${idx}">${FRIENDS_BONUS.map((b,ti)=>`<option value="${ti}"${slot.tier===ti?' selected':''}>${ti}档 +${b}%</option>`).join('')}</select></label>
         ${slot.shiny?`<label>主人闪加<input type="number" min="0" max="20" value="${slot.sb}" data-bc584-sb="${idx}">%</label>`:''}`:''}
     </div>`:'<p class="sub bc584-empty-slot">空槽 · 可选自有宝可梦或切换为借宠</p>';
@@ -765,13 +811,19 @@
       <div id="bc584-res-host">${renderResultHtml(state.lastResult,entry)}</div>
       <div id="bc584-rank-host">${renderLoanRankHtml(ctx)}</div>
       <div class="bc584-grid" id="bc584-grid">
-        ${[0,1,2,3,4,5].map(i=>renderSlotHtml(ctx,i)).join('')}
+        ${renderSlots(ctx)}
       </div>
     </section>`;
   }
 
   let debounceTimer=0;
+  function invalidateRanking(root){
+    state.loanRank=null;
+    const host=root?.querySelector('#bc584-rank-host');
+    if(host?.firstChild)host.replaceChildren();
+  }
   function recompute(ctx,root,immediate=false){
+    invalidateRanking(root);
     clearTimeout(debounceTimer);
     const run=()=>{
       const list=listBosses(ctx.D,ctx.C,ctx.SNAP,ctx.nm);
@@ -795,7 +847,7 @@
 
   function refreshAllSlots(ctx,root){
     const grid=root?.querySelector('#bc584-grid');
-    if(grid)grid.innerHTML=[0,1,2,3,4,5].map(i=>renderSlotHtml(ctx,i)).join('');
+    if(grid)grid.innerHTML=renderSlots(ctx);
   }
 
   function bindEvents(root,ctx){
@@ -910,7 +962,7 @@
             const prev=state.slots[idx];
             state.slots[idx]={
               uid:'custom-own-'+idx+'-'+sp,species:sp,level:prev?.level||100,rank:prev?.rank??5,shiny:prev?.shiny??false,
-              taste:prev?.taste||'',origTaste:'',b:[],borrowed:false,tier:0,bonus:0,sb:10,
+              taste:'',origTaste:'',b:[],borrowed:false,tier:0,bonus:0,sb:10,
               orig:{species:sp,level:100,rank:5,shiny:false,taste:''}
             };
           }
@@ -931,7 +983,7 @@
       }
       if(t.dataset.bc584Ts!=null){
         const idx=+t.dataset.bc584Ts,slot=state.slots[idx];
-        if(slot){slot.taste=t.value;refreshSlot(ctx,root,idx);recompute(ctx,root,true)}
+        if(slot){slot.preview=previewTaste(slot,t.value,ctx.C);refreshSlot(ctx,root,idx);recompute(ctx,root,true)}
         return;
       }
       if(t.dataset.bc584Tier!=null){
@@ -983,7 +1035,7 @@
           for(let i=0;i<6;i++){
             const s=state.slots[i];if(!s?.orig)continue;
             s.species=s.orig.species;s.level=s.orig.level;s.rank=s.orig.rank;s.shiny=s.orig.shiny;
-            s.taste=s.orig.taste||'';
+            s.taste=s.orig.taste||'';s.preview=null;
             if(s.borrowed){s.tier=s.orig.tier??0;s.bonus=s.orig.bonus??0;s.sb=s.orig.sb??10}
           }
           refreshAllSlots(ctx,root);recompute(ctx,root,true);

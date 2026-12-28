@@ -58,8 +58,8 @@ const RAW_SAVE = {
     for (const engine of ['chromium', 'firefox']) {
       const browser = await play[engine].launch({ headless: true });
       try {
-        for (const width of [320, 390, 1280]) {
-          const page = await browser.newPage({ viewport: { width, height: 860 }, hasTouch: width <= 420 });
+        for (const width of [320, 390, 820, 1280]) {
+          const page = await browser.newPage({ viewport: { width, height: width === 820 ? 1180 : width === 1280 ? 800 : 844 }, hasTouch: width <= 420 });
           const errors = [];
           page.on('pageerror', e => errors.push(e.message));
           await page.route('https://pokecatch-online.app/**', r => r.fulfill({ status: 200, body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=', 'base64'), contentType: 'image/png' }));
@@ -134,6 +134,24 @@ const RAW_SAVE = {
           assert.ok(parseFloat(winAfter) > parseFloat(winBefore), `${engine} ${width}px win rate must increase: ${winBefore} -> ${winAfter}`);
           const ov2 = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
           assert.ok(ov2 <= 1, `${engine} ${width}px overflow after rank+edit: ${ov2}`);
+
+          // Actual selection -> real battle engine -> restore, including a borrowed member.
+          for (const [i,flavor,stat] of [[0,'dry','spa'],[5,'bitter','spd']]) {
+            const control='[data-bc584-ts="'+i+'"]';
+            await page.selectOption(control,flavor);
+            const val=await page.evaluate(({i,stat})=>{
+              const bc=window.PCBossCalc584,s=bc._state;
+              return [bc.toSimMember(s.slots[i],i).taste?.up?.[stat],s.lastResult.ok,s.lastResult.samples];
+            },{i,stat});
+            assert.deepEqual(val,[25,true,400]);
+            assert.equal(await page.inputValue(control),flavor);
+            assert.ok(await page.locator('[data-bc584-slot="'+i+'"] .bc584-diff').innerText().then(t=>t.includes('模拟喂满')));
+            await page.locator(control).scrollIntoViewIfNeeded();
+            if(process.env.PCP_SHOTS&&i===0)await page.screenshot({path:path.join(process.env.PCP_SHOTS,'plan660-'+engine+'-'+width+'.png')});
+            assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth)<=1);
+            await page.selectOption(control,'');
+            assert.equal(await page.locator('#bc584-res-host .bc584-win b').textContent(),winAfter);
+          }
 
           // Test move & reset-orig
           await page.click('[data-bc584-move="1:-1"]');
