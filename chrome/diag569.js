@@ -13,9 +13,10 @@
     'QuotaExceededError','SecurityError','DataCloneError','InvalidStateError','NetworkError','TimeoutError']);
   function swallow(tag, err) {
     try {
-      if (typeof tag !== 'string' || !/^[a-z][a-z0-9_.:-]{0,47}$/i.test(tag) || SENSITIVE_VAL.test(tag)) return;
-      const now = Date.now();
+      // Only previously validated string literals can be in this map.
       const previous=lastSwallow.get(tag);
+      if(!previous&&(typeof tag!=='string'||!/^[a-z][a-z0-9_.:-]{0,47}$/i.test(tag)||SENSITIVE_VAL.test(tag)))return;
+      const now = Date.now();
       if(previous&&now>=previous.t&&now-previous.t<30000){
         if(tag.startsWith('ui.')&&previous.name===(errorNames.has(err?.name)?err.name:'Error'))
           previous.count=Math.min(9999,(previous.count||1)+1);
