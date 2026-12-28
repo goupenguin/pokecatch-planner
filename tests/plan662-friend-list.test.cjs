@@ -97,6 +97,7 @@ test('native reader checks trainer, loaded state, friend caps, region, bonuses a
   const {P}=setup(),owner=P.ugOwner({seed:a});
   const root=native(a);const before=JSON.stringify(root);
   const read=()=>P.friendPage662(owner,'cards',root);
+  assert.equal(P.friendPage662(owner,'local',root).list[0].name,'friendName');
   const r=read();assert.equal(r.ok,true);assert.equal(r.owner,owner);assert.equal(r.nextIn,7200000);
   assert.equal(r.cards.length,1);const card=r.cards[0];
   assert.equal(card.key,'live:'+P.inputHash('f:private:one'));assert.equal(card.group,P.inputHash('private'));

@@ -14374,18 +14374,45 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       bar.children[1].textContent=mode==='only'?'只借这几位':'优先刷这几位';
       bar.children[2].hidden=!groups.length;
     }
-    const locked=new Set(groups);
+    if(!bar.querySelector('style')){
+      const style=document.createElement('style');
+      style.textContent=`
+        #evt-lend .evt-lend-grid .pc-cell:has(>[data-pcp-pfr-btn]){
+          box-sizing:content-box!important;width:calc(100% - 4px);min-width:0;padding-bottom:32px!important}
+        #evt-lend .evt-lend-grid .pc-cell:has(>[data-pcp-pfr-btn]) .lvl{bottom:37px!important}
+        #evt-lend [data-pcp-pfr-btn]{position:absolute;bottom:0;left:0;z-index:5;width:100%;height:31px;
+          padding:1px 2px;display:flex;align-items:center;justify-content:center;gap:2px;font:14px/1 sans-serif;
+          border:0;border-radius:0 0 5px 12px;background:#29253f;color:white;touch-action:manipulation;pointer-events:auto}
+        #evt-lend [data-pcp-pfr-btn][aria-pressed=true]{background:#743454}
+        #evt-lend [data-pcp-pfr-btn]::after{content:attr(data-owner);font:600 12px/14px sans-serif;
+          white-space:normal;overflow-wrap:anywhere;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}`;
+      bar.append(style);
+    }
+    const locked=new Set(groups),names=new Map(),hashes=new Map();
+    const list=cloudLiveList566();
+    for(const f of list||[])if(f.status==='accepted'&&f.name)names.set(String(f.uid),String(f.name).trim());
+    let missing=false;
     for(const cell of host.querySelectorAll('.evt-lend-grid .pc-cell[data-uid^="f:"]')){
       const from=cell.dataset.uid.split(':')[1];if(!from)continue;
       let b=cell.querySelector('[data-pcp-pfr-btn]');
       if(!b){
         b=document.createElement('button');b.type='button';b.dataset.pcpPfrBtn='';
-        b.title='点击锁定/取消优先借用这位好友刷好友度';
-        b.style.cssText='position:absolute;top:1px;right:1px;z-index:5;width:24px;height:24px;padding:0;font:16px/22px sans-serif;border:0;border-radius:50%;background:#25192ee6;color:white;touch-action:manipulation;pointer-events:auto';
         cell.append(b);
       }
-      const on=locked.has(PCP.inputHash(from)),icon=on?'💖':'☆';
+      if(!hashes.has(from))hashes.set(from,PCP.inputHash(from));
+      const on=locked.has(hashes.get(from)),icon=on?'💖':'☆';
+      const name=names.get(from)||(!cell.classList.contains('evt-lock')&&cell.title.match(/ · (?:Prêté par |借自|借出[：:]?|Lent by )\s*(.+)$/i)?.[1]?.trim());
+      if(!name)missing=true;
+      const owner=name||'好友';
+      if(b.dataset.owner!==owner){
+        b.dataset.owner=owner;b.title=owner+' · 点击锁定或取消优先借用';
+        b.setAttribute('aria-label','优先借用 · '+owner);
+      }
       if(b.textContent!==icon){b.textContent=icon;b.setAttribute('aria-pressed',String(on))}
+    }
+    if(missing&&!list&&!bar.dataset.requested){
+      bar.dataset.requested='1';
+      refreshFriendBridge570().then(rows=>{if(rows&&bar.isConnected&&host===priHost633)paintPri633(pk)});
     }
   }
   function handlePri633(e){
@@ -14406,8 +14433,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       labels={...labels};
       if(groups.includes(group)){groups=groups.filter(g=>g!==group);delete labels[group]}
       else{
-        const match=cell.title.match(/Prêté par ([^·]+)|借出[：:]?\s*([^·]+)|Lent by ([^·]+)/i);
-        groups=[...groups,group];labels[group]=(match?.[1]||match?.[2]||match?.[3]||'').trim()||'好友';
+        groups=[...groups,group];labels[group]=b.dataset.owner||'好友';
       }
     }
     syncPri633({mode,groups,labels},true);
