@@ -376,6 +376,7 @@ pcpAppBus588.on(document,'click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;pcpAppBus588.on(document,'click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b||b.disabled||b.getAttribute('aria-disabled')==='true')return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(e){report588('bridge.reset',e)}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   pcpAppBus588.on(window,'message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['6.3.8','培养推荐和喂糖共用库存算法，扣掉预留的神奇糖，算清还缺多少经验、升阶宝石和口味方块。材料不够或队员还没回来时，不再提示能立刻练满。'],
   ['6.3.7','糖果工厂的培养推荐算得更快了。每队仍测 12 趟，遇到单打、双打或换人方式不同时分开算，营地回满血后再合并。逐趟成绩、奖励和培养消耗不变。'],
   ['6.3.6','一键喂糖减少中途停顿。修好部分存档每颗糖都重读全盒的问题，逐颗核对扣糖和经验。确认慢时显示已喂数量，按下取消立即停。保留红黄线、神奇糖预留和 S、M 糖出售保护。'],
   ['6.3.5','对战塔默认用上次纪录加 10 层，也能自选目标，按达标次数列出练谁、要多少糖和宝石。对战塔和糖果工厂按自动换人开启估算，没开会提醒。S、M 经验糖锁定出售，仍能喂。'],
@@ -1681,7 +1682,7 @@ function home(){
     ${age>30?`<div class="warn" data-save-age435>上次更新于 ${ago(age)}，请检查同步</div>`:''}
     ${dashboard7()}`;
   const agendaHtml=forecastCard();
-  const cockpit570=window.PCP_UI570?.dailyCockpit?.(SNAP,D,{now,name:nm,lock:WLOCK})||'';
+  const cockpit570=window.PCP_UI570?.dailyCockpit?.(SNAP,D,{now,name:nm,lock:WLOCK,reserve:reserve172()})||'';
   homeParts212={token:blocks.token,cockpit570,quick:blocks.quick,cockpit,agendaHtml,todo:blocks.todo,owner:owner7(),day:PCP.ugDate(now),snap:SNAP};
   return `${cockpit570}${blocks.quick}<section class="card dashboard" data-order="常用入口">${cockpit}</section>
     ${agendaHtml}
@@ -9558,7 +9559,7 @@ function paintMain(html,same){
     if(shown)fillSuggestions(main.querySelector('[data-fold="suggestions"] .lvlist'),shown);
     if(retained&&retained._snapshot===SNAP&&retained._job===scoreJob&&card)card.replaceWith(retained);
     else if(card)mountScores(card);
-    if(egCard&&window.PCEndgameView565)PCEndgameView565.render(egCard,SNAP,D,{name:nm,todayCandy:CFST.day?.candy?.type,todayBloc:CFST.day?.bloc?.boss,jump:tab=>{TAB=tab;MAINHTML=null;render();window.scrollTo(0,0)}});
+    if(egCard&&window.PCEndgameView565)PCEndgameView565.render(egCard,SNAP,D,{name:nm,reserve:reserve172(),todayCandy:CFST.day?.candy?.type,todayBloc:CFST.day?.bloc?.boss,jump:tab=>{TAB=tab;MAINHTML=null;render();window.scrollTo(0,0)}});
   }
   if(TAB==='ug'||TAB==='breed'){updateUgCountdown();pcpWakePage(updateUgCountdown)}
   arrangeCards(main);

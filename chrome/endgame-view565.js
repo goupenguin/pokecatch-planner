@@ -79,10 +79,10 @@ function analyzeMon(entry,ownedMap,snap,C,D){
     return {key,i,s,plus,minus,candy,bloc,ug,raid,total,where,m,status:'done',keptOther:keptOther?other:null,
       deficit:keptOther?'已毕业（保留已满'+(T_SHORT[other.k]||other.k)+'，不建议重洗）':'已毕业（100级5阶·'+T_SHORT[plus]+'满）'};
   }
-  let rainbow=0,fill=0;
+  let rainbow=0,fill=0,unknownTaste638=curTaste<TASTE_FULL&&!other;
   if(curTaste<TASTE_FULL&&!other&&C?.tasteRoute){
     const rt=C.tasteRoute(m,snap.seed,D.live?.key,plus,minus,0,false,true)?.first;
-    if(rt?.fill!=null){rainbow=rt.n||0;fill=rt.fill}
+    if(rt?.fill!=null){rainbow=rt.n||0;fill=rt.fill;unknownTaste638=false}
     else fill=Math.max(1,Math.ceil(25-curTaste));
   }
   const parts=[];
@@ -95,15 +95,14 @@ function analyzeMon(entry,ownedMap,snap,C,D){
     parts.push('补满'+(T_SHORT[other.k]||other.k)+'或重洗'+T_SHORT[plus]);
   }
   const cur=l>=100&&r>=5?'已满级满阶':l+'级'+r+'阶';
-  const verb=parts.length===1&&parts[0]!=='升5阶'&&!parts[0].startsWith('补满')?'缺吃':'缺';
-  let deficit=cur+' · '+verb+parts.join('+');
+  let deficit=cur+' · '+parts.map(p=>p==='经验糖'?'练到 100 级':p==='升5阶'?'升到 5 阶':p).join('、');
   if(other&&!other.full)deficit+='（原喂过'+T_SHORT[other.k]+'）';
   const stock=snap.items||{};
   const haveColor=stock[T_ITEM[plus]],haveRb=stock['mystery-candy'];
   const stockNote=[];
   if(fill>0&&haveColor!=null)stockNote.push(T_SHORT[plus]+'有'+haveColor+(haveColor>=fill?'够':'缺'+(fill-haveColor)));
   if(rainbow>0&&haveRb!=null)stockNote.push('彩虹有'+haveRb+(haveRb>=rainbow?'够':'缺'+(rainbow-haveRb)));
-  return {key,i,s,plus,minus,candy,bloc,ug,raid,total,where,m,status:'todo',deficit,stockNote:stockNote.join(' · '),rainbow,fill,other};
+  return {key,i,s,plus,minus,candy,bloc,ug,raid,total,where,m,status:'todo',deficit,stockNote:stockNote.join(' · '),rainbow,fill,other,unknownTaste638};
 }
 const summaryCache570=new WeakMap();
 function summarize(snap,D,C,opts={}){
@@ -246,7 +245,7 @@ function render(box,snap,D,api={}){
   ensureStyle566();
   const data=summarize(snap,D,G.PCC,{...api,scope:scope610});
   const hasAll=!!D?.endgame565?.allMega?.cores?.length;
-  const rKey578=data?[data.scope,hasAll,subView,teamKind,data.todayCandy||'',data.todayBloc||0].join('|'):'loading';
+  const rKey578=data?[data.scope,hasAll,subView,teamKind,data.todayCandy||'',data.todayBloc||0,api.reserve||0].join('|'):'loading';
   if(box._snap===snap&&box._eg610===data?.eg&&box._rKey578===rKey578&&box.childElementCount)return;
   box._eg610=data?.eg;
   const openFolds578=new Set([...box.querySelectorAll('details[open]')].map(d=>d.dataset.fold631||d.querySelector('summary')?.textContent?.trim()).filter(Boolean));
@@ -295,14 +294,11 @@ function render(box,snap,D,api={}){
   el(hero,(data.scope==='allMega'?'含尚未开放的传说 Mega，仅供规划。':'含已预告的原始固拉多。')+'普通形态和 Mega 分开算，各有固定口味。',soft+';margin-top:3px');
 
   // 2. VX581: Unified Today + Inventory-Aware Top-3 Priority Card (merges spot + roi570 into 1 card)
-  const stockRoi=G.PCP_UI570?.endgameStockRoi?.(data,snap)||[];
-  const roiByKey=new Map(stockRoi.map(r=>[r.x.key,r]));
+  const stockRoi=G.PCP_UI570?.endgameStockRoi?.(data,snap,api.reserve)||[];
   const mergedTop=[],seenTop=new Set();
-  for(const x of todayFocus){
-    if(seenTop.has(x.key))continue;
+  if(!stockRoi.length)for(const x of todayFocus){
     seenTop.add(x.key);
-    mergedTop.push({x,tag:roiByKey.get(x.key)?.tag||'',isToday:true});
-    if(mergedTop.length>=3)break;
+    mergedTop.push({x,tag:'',isToday:true});
   }
   for(const item of stockRoi){
     if(mergedTop.length>=3)break;
@@ -315,7 +311,7 @@ function render(box,snap,D,api={}){
   spot.dataset.endgameToday565='1';
   spot.dataset.roi570='1';
   if(mergedTop.length){
-    el(spot,'🎯 今日 + 背包库存最值得先练 Top '+mergedTop.length+'（今晚多拿 · 立刻可喂）','font-size:13.5px;font-weight:750;color:#8ff2d5;margin-bottom:5px');
+    el(spot,'今天先练谁 · 每只单独计算'+(api.reserve?' · 预留 '+api.reserve+' 颗神奇糖':''),'font-size:13.5px;font-weight:750;color:#8ff2d5;margin-bottom:5px');
     for(const item of mergedTop){
       const x=item.x;
       const row=el(spot,'',space+'display:flex;align-items:center;gap:8px;padding:5px 0;border-top:1px solid #2b4c53');
@@ -323,7 +319,7 @@ function render(box,snap,D,api={}){
       const info=el(row,'',space+'flex:1');
       const todayBadge=x.todayHit?.length?' · ⭐ '+x.todayHit.join('、'):'';
       badge(el(info,(x.s?'✨':'普通 ')+nm(x.i)+' · 通用 '+x.total+' 场'+todayBadge,'font-weight:700;font-size:13px;color:'+(x.s?'#ffdf87':'#eef6ff')),x.i);
-      el(info,(item.tag?item.tag+' · ':'')+x.deficit+(x.stockNote?' · '+x.stockNote:''),soft+';color:'+(item.tag?'#9ef2d2':'#ffd98a'));
+      el(info,(item.tag?x.m.l+' 级 '+x.m.r+' 阶 · '+item.tag:x.deficit)+(x.stockNote?' · '+x.stockNote:''),soft+';color:'+(item.tag?'#9ef2d2':'#ffd98a'));
     }
   }else if(todo.length){
     const top=todo[0];

@@ -19,30 +19,64 @@ const PREF_ALLOWLIST = [
 ];
 
 /* ---------- 1. Inventory-Aware Endgame Top 3 ROI ---------- */
-function endgameStockRoi(summary, snap){
-  if(!summary || !Array.isArray(summary.todo) || !summary.todo.length) return [];
-  const items = snap?.items || {};
-  const rare = +items['rare-candy'] || 0;
-  const rb = +items['mystery-candy'] || 0;
-  const scored = [];
-  for(const x of summary.todo){
-    const needColor = x.fill || 0;
-    const needRb = x.rainbow || 0;
-    const haveColor = +(items[T_ITEM[x.plus]] ?? -1);
-    const colorOk = needColor === 0 || (haveColor >= 0 && haveColor >= needColor);
-    const rbOk = needRb === 0 || rb >= needRb;
-    const levelGap = Math.max(0, 100 - (x.m?.l || 0));
-    const rankGap = Math.max(0, 5 - (x.m?.r || 0));
-    const hasOtherPartial = !!(x.other && !x.other.full);
-    const canFinishTasteNow = !hasOtherPartial && colorOk && rbOk;
-    const readyNow = canFinishTasteNow && rankGap === 0 && (levelGap === 0 || rare >= Math.min(levelGap, 25));
-    const roiScore = (readyNow ? 1000 : 0) + (canFinishTasteNow ? 300 : 0) + (x.todayHit?.length ? 180 : 0) + x.total * 18 - rankGap * 40 - levelGap * 0.6 - needRb * 12;
-    let tag = readyNow ? '🟢 库存已齐·立即可毕业' : canFinishTasteNow ? '🟡 口味糖够·差练级升阶' : hasOtherPartial ? '🟠 需补满原口味或重洗' : '🔵 高通用核心·待补口味';
-    if(x.todayHit?.length) tag = '⭐ 今日上场 · ' + tag;
-    scored.push({ x, roiScore, readyNow, canFinishTasteNow, tag });
+const stockCache638 = new WeakMap();
+// Never mark a plan as affordable from the number of Rare Candies alone.
+// Only cost the shortlist. The score before pricing is an upper bound.
+function stockQuote638(x, snap, reserve=0){
+  const m=x.m, C=G.PCC, items=snap?.items;
+  const need=x.fill||0, rb=x.rainbow||0;
+  const colorOk=!need||Number(items?.[T_ITEM[x.plus]])>=need;
+  const rainbowOk=!rb||Number(items?.['mystery-candy'])>=rb;
+  const hasOtherPartial=!!(x.other&&!x.other.full);
+  const canFinishTasteNow=!hasOtherPartial&&!x.unknownTaste638&&colorOk&&rainbowOk;
+  const busy=m?.w&&m.w!=='box'&&m.w!=='team';
+  const valid=Number.isInteger(m?.l)&&m.l>=1&&m.l<=100&&Number.isInteger(m.r)&&m.r>=0&&m.r<=5;
+  const done=valid&&m.r===5&&m.l===100;
+  const price=done?{short:0,rare:0,missing:0}:valid&&items&&C?.trainingPrice172?.([m],snap,reserve);
+  const readyNow=!!(!busy&&canFinishTasteNow&&price&&price.short===0&&(m.r===5||price.missing===0));
+  const notes=[];
+  if(busy)notes.push(m.w==='under'?'等地下队回来':m.w==='pension'?'还在培育屋':'外出中');
+  if(!price)notes.push('先核对等级上限和背包');
+  else{
+    if(price.short>0){
+      if(m.r===5&&price.rare>0&&!price.big&&!price.xl&&!price.m&&!price.s)
+        notes.push('先练到 '+(100-price.rare)+' 级，再用 '+price.rare+' 颗神奇糖');
+      notes.push('还差 '+Math.ceil(price.short).toLocaleString('zh-CN')+' 经验');
+    }
+    if(m.r<5&&price.missing!==0)notes.push(price.missing==null?'宝石待核对':'缺 '+price.missing+' 颗升阶宝石');
   }
-  scored.sort((a, b) => b.roiScore - a.roiScore || b.x.total - a.x.total);
-  return scored.slice(0, 3);
+  if(hasOtherPartial)notes.push('先决定是否保留原口味');
+  else if(x.unknownTaste638)notes.push('口味用量待核对');
+  else{
+    if(!colorOk)notes.push('缺'+(T_SHORT[x.plus]||'口味')+'方块 '+(need-(+items?.[T_ITEM[x.plus]]||0))+' 个');
+    if(!rainbowOk)notes.push('缺彩虹方块 '+(rb-(+items?.['mystery-candy']||0))+' 个');
+  }
+  const cost=price&&C?.candyText?.(price);
+  const tag=readyNow?'材料够'+(cost?' · '+cost:''):(notes.join(' · ')||'材料待核对');
+  return {x,readyNow,canFinishTasteNow,price,tag};
+}
+function endgameStockRoi(summary, snap, reserve=0){
+  if(!summary?.todo?.length||!snap)return [];
+  reserve=Math.max(0,Math.trunc(+reserve||0));
+  const it=snap.items||{};
+  const stamp=JSON.stringify([reserve,snap.story?.unlocked,snap.story?.badges,snap.travelTo,snap.linkSide,
+    snap.under?.gems,...['rare-candy','mystery-candy','exp-candy-big','exp-candy-xl','exp-candy-m','exp-candy-s',...Object.values(T_ITEM)].map(k=>it[k])]);
+  const prev=stockCache638.get(summary);
+  if(prev?.snap===snap&&prev.stamp===stamp)return prev.out;
+  const top=[];
+  for(const x of summary.todo){
+    const levelGap=Math.max(0,100-(x.m?.l||0)),rankGap=Math.max(0,5-(x.m?.r||0));
+    const base=(x.todayHit?.length?180:0)+x.total*18-rankGap*40-levelGap*.6-(x.rainbow||0)*12;
+    if(top.length===3&&base+1300<=top[2].roiScore)continue;
+    const entry=stockQuote638(x,snap,reserve);
+    entry.roiScore=base+(entry.readyNow?1000:0)+(entry.canFinishTasteNow?300:0);
+    const i=top.findIndex(y=>y.roiScore<entry.roiScore);
+    if(i>=0)top.splice(i,0,entry);
+    else if(top.length<3)top.push(entry);
+    if(top.length>3)top.pop();
+  }
+  stockCache638.set(summary,{snap,stamp,out:top});
+  return top;
 }
 
 /* ---------- 2. Home 5-Row Daily Readiness Cockpit ---------- */
@@ -121,10 +155,10 @@ function dailyCockpit(snap, D, ctx = {}){
   let roiTone = 'muted', roiText = '进入「终极培养」查看 125 只毕业路线';
   try{
     const sum = G.PCEndgameView565?.summarize?.(snap, D, G.PCC);
-    const top = endgameStockRoi(sum, snap)[0];
+    const top = endgameStockRoi(sum, snap, ctx.reserve)[0];
     if(top){
       roiTone = top.readyNow ? 'ok' : 'info';
-      roiText = `${top.x.s ? '✨' : ''}${nm(top.x.i)}（通用 ${top.x.total} 场）· ${top.readyNow ? '库存已齐可毕业' : top.x.deficit}`;
+      roiText = `${top.x.s ? '✨' : ''}${nm(top.x.i)}（通用 ${top.x.total} 场）· ${top.tag}`;
     }else if(sum && !sum.todo.length){
       roiTone = 'ok'; roiText = '已有的主力都练满了 ✓';
     }
@@ -451,7 +485,7 @@ function settingsQuickHub(snap, ctx = {}){
 }
 
 G.PCP_UI570 = {
-  endgameStockRoi,
+  endgameStockRoi,stockQuote638,
   dailyCockpit,
   dexChannel,
   dexChannelHtml,
