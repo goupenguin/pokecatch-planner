@@ -978,13 +978,24 @@ function lanes440(n,remaining,foreground,battery,cores){
   if(!foreground||!(cores>=4)||remaining<=(n===32?600:240))return 1;
   return battery===undefined||battery&&!battery.charging&&!(battery.level>.25)?1:2;
 }
+// Only sequential batches of one comparison share these workers. The main
+// recommendation, a manual swap and a new comparison each get a fresh set.
+function workers644(makeWorker){
+  const pending=new Map();
+  function get(id,file){
+    if(!pending.has(id))pending.set(id,Promise.resolve(makeWorker(file)));
+    return pending.get(id);
+  }
+  return {
+    search:()=>get('search','evtworker.js'),
+    lane:i=>get(i,'candy-worker.js'),
+    close(){for(const p of pending.values())p.then(w=>w.terminate(),()=>{});pending.clear()}
+  };
+}
 async function replay416(job,r,n,options){
-  // Search, every position and the joint-build comparisons run in sequence.
-  // Retain only this request's workers, and release every lane on cancellation.
-  const workers=[];
-  const laneWorker=i=>workers[i]??=Promise.resolve(options.makeWorker('candy-worker.js'));
-  try{return await batch453(job,r,n,options,laneWorker)}
-  finally{for(const pending of workers)pending?.then(w=>w.terminate(),()=>{})}
+  const workers=workers644(options.makeWorker);
+  try{return await batch453(job,r,n,options,workers.lane)}
+  finally{workers.close()}
 }
 async function batch453(job,r,n,{store,signal,progress,valid,attached,onCurrent,trialTeams,refine448=false,joint453=false},laneWorker){
   const nav=G.navigator;
@@ -1461,6 +1472,7 @@ function controller(makeWorker,url,name,portrait){
     if(roads.has(key))return roads.get(key);
     roadControl?.abort();roadControl=control;
     const valid=()=>!signal.aborted&&current(id);
+    const workers=workers644(makeWorker);
     let timer,rejectIdle,lastProgress;
     const budget=new Promise((_,reject)=>{rejectIdle=reject});
     const report=(round,i,count,advanced)=>{
@@ -1473,22 +1485,26 @@ function controller(makeWorker,url,name,portrait){
       timer=setTimeout(()=>{rejectIdle(Error('连续 19.5 秒没有进展，重试会沿用核实过的结果。'));control.abort()},19500);
     };
     async function search(q){
-      const w=await makeWorker('evtworker.js');
+      const w=await workers.search();
+      let stop;
       try{
         if(!valid())throw Error('已停止');
         return await new Promise((resolve,reject)=>{
-          const stop=()=>reject(Error('已停止'));
+          stop=()=>reject(Error('已停止'));
           signal.addEventListener('abort',stop,{once:true});
           w.onerror=w.onmessageerror=()=>reject(Error('没能核实这组队伍。'));
           w.onmessage=({data})=>{
-            if(data.t==='done'){signal.removeEventListener('abort',stop);resolve(data.res)}
+            if(data.t==='done')resolve(data.res);
             else if(data.t==='fail')w.onerror();
           };
           w.postMessage({...job,t:'run',base:url,graduate403:true,road441:q});
         });
-      }finally{w.terminate()}
+      }finally{
+        if(stop)signal.removeEventListener('abort',stop);
+        w.onmessage=w.onerror=w.onmessageerror=null;
+      }
     }
-    const verify=(trialTeams,level,note)=>replay416(job,null,level,{store,makeWorker,signal,progress:note,valid,trialTeams});
+    const verify=(trialTeams,level,note)=>batch453(job,null,level,{store,signal,progress:note,valid,trialTeams},workers.lane);
     try{
       const result=await Promise.race([budget,road441(job,now,rows,n,{search,verify,progress:report,valid})]);
       if(!valid())throw Error('已停止');
@@ -1496,7 +1512,7 @@ function controller(makeWorker,url,name,portrait){
       roads.set(key,result);return result;
     }catch(e){
       control.abort();throw e;
-    }finally{clearTimeout(timer);if(roadControl===control)roadControl=null}
+    }finally{clearTimeout(timer);workers.close();if(roadControl===control)roadControl=null}
   }
   function memo(){
     if(!latest)return;

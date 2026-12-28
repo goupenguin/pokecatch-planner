@@ -25,9 +25,16 @@ onmessage=async e=>{const m=e.data;if(!m)return;
     if(!self.PCP)importScripts((self.__PCP_BASE||'')+'core.js');
     if(!self.PCGraduate)importScripts((self.__PCP_BASE||'')+'graduation403.js');
     await ensure(m.base);
-    const keys=['live','taste','whole403','shortlist403','endgame565'];
-    const extra=await Promise.all(keys.map(k=>fetch(m.base+k+'.json').then(r=>r.ok?r.json():k==='endgame565'?null:Promise.reject(Error('asset '+k)))));
-    const tables={...tables403,...Object.fromEntries(keys.map((k,i)=>[k,extra[i]]))};PCC.setData(tables);
+    // ensure replaces tables403 when the asset base changes. A road worker
+    // serves just one open comparison and keeps only its static inputs.
+    let tables=tables403;
+    if(!m.road441||!tables.shortlist403){
+      const keys=['live','taste','whole403','shortlist403','endgame565'];
+      const extra=await Promise.all(keys.map(k=>fetch(m.base+k+'.json').then(r=>r.ok?r.json():k==='endgame565'?null:Promise.reject(Error('asset '+k)))));
+      tables={...tables403,...Object.fromEntries(keys.map((k,i)=>[k,extra[i]]))};
+      PCC.setData(tables);
+      if(m.road441)tables403=tables;
+    }
     if(PCP.ugDate()!==m.day)throw Error('expired-day');
     const result=PCGraduate[m.kind]({...m,boss:+m.arg},tables);
     postMessage({t:'done',res:result});return;
