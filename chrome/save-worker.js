@@ -16,8 +16,9 @@ function roster441(rows,ids,owner,field){
   const prior=rosters441.get(rows);
   if(prior&&prior.owner===owner&&prior.field===field&&ids.length===prior.ids.length&&ids.every((id,i)=>id===prior.ids[i]))return prior.members;
   const want=new Set(ids),members=new Map(),indices=new Map();
-  for(let i=0;i<rows.length;i++){
-    const m=rows[i];
+  let i=-1;
+  for(const m of rows){
+    i++;
     if(!m||!want.has(m[field]))continue;
     members.set(m[field],m);indices.set(m[field],i);
     if(members.size===want.size)break;
