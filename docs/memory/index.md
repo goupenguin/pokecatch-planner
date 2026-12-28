@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|PLAN655|6.5.6 浏览器存储 暂停 恢复 同步 单格换队 快照|chrome/game.js chrome/app.js chrome/glue.js chrome/sync.js chrome/team-switch630.js|tests/plan655-game-storage.ui.cjs tests/plan655-sync.ui.cjs tests/plan655-one-slot.test.cjs tests/guard494.ui.cjs tests/vx633-all-teamswitch-matrix.test.cjs QA-6.5.6.md|
 |VX646|6.5.5 一键喂糖 卡顿 逐颗确认 经验糖 定时器 收到回执 动画 延迟 库存 取消 预留|chrome/game.js chrome/render-mode.js|tests/vx646-feed.ui.cjs tests/vx636-safety.ui.cjs tests/vx636-feed.ui.cjs tests/feed615.ui.cjs tests/feedthumb551.ui.cjs QA-6.5.5.md|
 |PLAN653|6.5.4 0.6.351 塔蛋 晶洞 地下 化石 换队 版本识别|chrome/core.js chrome/game.js|tests/plan653-rewards.test.cjs tests/rewards444.ui.cjs tests/rewards441.official.cjs tests/vx633-all-teamswitch-matrix.test.cjs QA-6.5.4.md|
 |VX645|6.5.3 游戏厅 推币机 切页 延迟加载 空引用 监听 存档刷新 目标层数 培养队列 省电 糖厂 无单练收益 暂不推荐单练|chrome/game.js chrome/view140.js|tests/vx645-events.ui.cjs tests/arc424.ui.cjs tests/vx588-game-hygiene.test.cjs tests/vx633-all-teamswitch-matrix.test.cjs tests/vx643-road.ui.cjs QA-6.5.3.md|
