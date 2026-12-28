@@ -185,7 +185,10 @@ function underground(all){
     }
     waves.push(wave(second.t),wave(third.t));
   }
-  return {ug,ugFloors,ugWaves,ugBench};
+  // Keep integer sums of 32 runs. Rounding per trip first can flip close assignments.
+  // The app can match up to ten themes without starting a combat simulation.
+  const ugTrips=Object.fromEntries(biomes.map(b=>[b,biomes.map(k=>Math.round(32*exact(b,teams[k])))]));
+  return {ug,ugFloors,ugWaves,ugBench,ugTrips,ugTripKey:JSON.stringify(ug)};
 }
 if(!isMainThread){
   parentPort.postMessage(underground(workerData));
