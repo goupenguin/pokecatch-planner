@@ -4,7 +4,8 @@ const worker=fs.readFileSync('chrome/candy-worker.js','utf8');
 const engine=fs.readFileSync('chrome/candy-engine.js','utf8');
 assert(engine.includes('pcpReplay123.order408(We,oa)'));
 assert(engine.includes('We.sort((na,ze)=>ze.spe-na.spe||oa()-.5)'));
-assert(!worker.includes('order408,'),'candy uses the current browser’s native tie comparisons');
+assert(worker.includes('order408:sortCandy654')&&worker.includes('Reflect.apply(Array.prototype.sort,queue'),
+  'candy uses the same native builtin on cold and warm runs');
 const tower=fs.readFileSync('chrome/tower-engine.js','utf8');
 assert(tower.includes('PCPOrder408(Re,la)'));
 const order=vm.runInNewContext(fs.readFileSync('chrome/turn-order.js','utf8')+'\nPCPOrder408');

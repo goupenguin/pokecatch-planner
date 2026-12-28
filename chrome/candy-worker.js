@@ -3,8 +3,10 @@ const noon=new Date(2026,11,13,12).getTime();
 let clock=noon;
 Date.now=()=>clock;
 importScripts((self.__PCP_BASE||'')+'turn-order.js',(self.__PCP_BASE||'')+'candy-engine.js');
-// Use the engine's native Array.sort branch, just as the game does in this
-// browser. Emulating a different browser changes equal-speed double battles.
+// Equal speeds draw once per comparison. Use this browser's native builtin
+// without letting the hot loop switch to a different inlined small-array
+// algorithm partway through the same batch of simulated battles.
+const sortCandy654=(queue,roll)=>Reflect.apply(Array.prototype.sort,queue,[(a,b)=>b.spe-a.spe||roll()-.5]);
 const {Game,Adventure,CONFIG,WEATHER}=giantEngine;
 WEATHER.force('clear');
 const originalCap=giantEngine.STORY.levelCap;
@@ -167,7 +169,7 @@ function replayTeam(input){
   if(fast415&&batch415?.scope===scope&&batch415.memo.unitNames405.size<768){
     Game.pcpReplay123=batch415.memo;
   }else if(candy&&input.native224){
-    Game.pcpReplay123={objects:new WeakMap(),ids:new Map(),table:[],
+    Game.pcpReplay123={order408:sortCandy654,objects:new WeakMap(),ids:new Map(),table:[],
       direct481:[],dex481:fast415?{}:null,factory415:fast415?[]:null,chosen434:fast415?[]:null,status434:fast415?[]:null,power415:fast415?[Object.create(null),Object.create(null)]:null,
       matchup405:input.fast405!==false?new Map():null,move405:new Map(),unit405:new WeakMap(),unitNames405:new Map()};
     batch415=fast415?{scope,memo:Game.pcpReplay123}:null;

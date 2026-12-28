@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|CF654|6.5.10 糖厂 糖果工厂 毕业队 自动换队 逐层对手 UID 岩石 同速 结算|chrome/cf.js chrome/candy-worker.js chrome/bg.js chrome/graduation403.js chrome/grad-view403.js chrome/evtworker.js chrome/core.js chrome/app.js chrome/endgame-view565.js chrome/game.js chrome/team-switch630.js|tests/cf654.test.cjs tests/cf654-floors.official.cjs tests/cf654-battle.official.cjs tests/cf654-battle.ui.cjs tests/cf654-hub.ui.cjs tests/cf654-picker.ui.cjs QA-CF654.md|
 |PLAN658|6.5.9 首领 投球 传说 胜率 保底 次数 场次 莓果|chrome/core.js chrome/game.js chrome/app.js|tests/plan658-battle-count.test.cjs tests/plan657-scope.ui.cjs tests/forecast441.ui.cjs tests/vx648-team-redline.ui.cjs QA-6.5.9.md|
 |VX648|6.5.8 队伍 倒计时 黄线 红线 切换 同步 吃糖策略 team-eta-fold team-eta-mode pcpCardLine615 RED615 candyPlanRed615|chrome/calc.js chrome/game.js|tests/vx648-team-redline.ui.cjs tests/feed615.ui.cjs tests/eta465.ui.cjs tests/candy429.ui.cjs QA-6.5.8.md|
 |VX647|6.5.6 启动 热测 性能 静置 定时保存 三页 主线程 负载 10%|chrome/game.js chrome/render-mode.js|tests/heat515.ui.cjs tests/vx647-load.ui.cjs QA-VX647.md|

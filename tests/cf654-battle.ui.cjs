@@ -43,7 +43,24 @@ async function run(engine){
       assert.deepEqual(actual.receipts,expected.map(r=>r.got));
       assert.equal(actual.doubles,expected.reduce((n,r)=>n+r.doubles,0));
     }
-    console.log('PASS',engine,rows.length*12,'battles in matching public client and worker, floors + rewards + doubles');
+    // Start a fresh worker with a different first matchup. A warm sort must
+    // not consume a different number of random draws for a tied double turn.
+    const repeats=await page.evaluate(async inputs=>{
+      const results=[];
+      for(let i=0;i<6;i++){
+        const w=new Worker('/candy-worker.js');
+        try{
+          for(const input of inputs.slice().reverse())results.push(await new Promise((resolve,reject)=>{
+            w.onerror=e=>reject(Error(e.message));
+            w.onmessage=e=>{if(!e.data.partial)resolve(e.data.floors)};
+            w.postMessage({experiment:input});
+          }));
+        }finally{w.terminate()}
+      }
+      return results;
+    },queries);
+    for(const [i,fs] of repeats.entries())assert.deepEqual(fs,rows[rows.length-1-i%rows.length].actual.floors);
+    console.log('PASS',engine,rows.length*12,'battles matching public client: floors + rewards + doubles;',repeats.length*12,'repeat battles in reverse order');
   }finally{await browser.close()}
 }
 (async()=>{for(const engine of ['chromium','firefox'])await run(engine)})().catch(e=>{console.error(e);process.exitCode=1});
