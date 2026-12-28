@@ -1,11 +1,10 @@
 {
-  "version": "6.3.8",
-  "summary": "6.3.8：培养推荐和喂糖共用库存算法，扣掉预留的神奇糖，算清还缺多少经验、升阶宝石和口味方块。材料不够或队员还没回来时，不再提示能立刻练满。",
-  "sha256": "b357ed0d3af0c2027ab20262ba2424eb77c100baeba3c496955005b115a68d3e",
-  "firefoxSha256": "ede9a4208fd17c7e1a3403d7d3e42bbe69587a6abc225e5cf416481511248494",
-  "userscriptSha256": "a79f8318db4552e1c2b75b319b0b29dbc9a068686b83c5c1dc3a269ddd0091a1",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/2cd1bafbed59cfdd8c6f2290a55a83c04be48053/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/2cd1bafbed59cfdd8c6f2290a55a83c04be48053/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/2cd1bafbed59cfdd8c6f2290a55a83c04be48053/pcplanner.user.js",
-  "revision": "2cd1bafbed59cfdd8c6f2290a55a83c04be48053"
+  "version": "6.3.9",
+  "summary": "6.3.9：金币和经验变化后，图鉴和盒子可以直接再打开。图鉴按组加载，保留搜索、翻页和培养详情。设置页也减少了重复排版。",
+  "sha256": "8cc3f294cbfcb6c734e7656e216595f156855319bb393becf33d38b92eb2920d",
+  "firefoxSha256": "617d7c3d27fd894fbb6ec410f2593e901f99304e0657da9e1cdd12287a6bf1bf",
+  "userscriptSha256": "16ace94f3f674cb79383e599b54237949a5a608a0277e9f5bc656658ca2fa164",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
