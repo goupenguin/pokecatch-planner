@@ -8,7 +8,7 @@ const q='[data-pcp="candy-green"]',boot=read('fetch440-boot.js'),start=boot.inde
 assert(start>2);
 const html=boot.slice(start,boot.indexOf(String.fromCharCode(96),start));
 const game=fs.readFileSync(process.env.PCP_PUBLIC_APP||'dist/public509-app.js','utf8').replace(/,(?:Gt|Nt|qt)\(\)\}\(\)\}\)\(\);\s*$/,',window.real440=a}()})();');
-const native615=game.replace(',Ia().catch(Lt)}()})();',',window.real440=t}()})();');
+const native615=game.replace(/,(?:Ia\(\)\.catch\(Lt\)|Ua\(\)\.catch\(Aa\))\}\(\)\}\)\(\);\s*$/,',window.real440=t}()})();');
 assert(/window\.real440=[at]/.test(native615));
 const engine=process.env.ENGINE407||'chromium';
 const content=fs.readFileSync('chrome/game.js','utf8').replace('function doses503(input,line,rules,useRare){','$&window.plans=(window.plans||0)+1;');
@@ -62,10 +62,10 @@ async function run(kind,extra={}){
    window.at440=[];E.useItem=(...args)=>{const result=orig(...args);if(result)at440.push([performance.now(),...args]);return result};
    window.initial440=E.getMon(2).xp;
   },kind);
-  if(extra.prepare)await page.evaluate(extra.prepare,kind);
+  if(extra.prepare)await page.evaluate(extra.prepare,extra.prepareArg??kind);
   for(const f of require('../chrome/manifest.json').content_scripts[0].js){
    if(f==='game.js'){
-     await page.addScriptTag({content});
+     await page.addScriptTag({content:extra.content||content});
    }else await page.addScriptTag({path:'chrome/'+f});
   }
   await page.waitForFunction(()=>window.__pcpFastSave?.(['stats'])?.stats);

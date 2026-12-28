@@ -19,6 +19,11 @@ async function check(page,errors){
    const rect=ar.getBoundingClientRect();
    const native=!!ar.querySelector('select');
    ar.append(overlap);overlap.style.cssText='position:fixed!important;left:'+(x-20)+'px!important;top:'+(y-16)+'px!important;z-index:9999!important;min-width:40px!important;width:40px!important;height:32px!important;opacity:1!important;visibility:visible';
+   // A contained HUD can be the fixed-position containing block. Align the
+   // synthetic select to the actual tap in viewport coordinates in either case.
+   const placed=overlap.getBoundingClientRect();
+   overlap.style.setProperty('left',(x-20+x-placed.x-placed.width/2)+'px','important');
+   overlap.style.setProperty('top',(y-16+y-placed.y-placed.height/2)+'px','important');
    const covered=document.elementFromPoint(x,y)===overlap;
    window.__pcpSetMini(true);
    return {native,covered,rect:[rect.x,rect.y],x,y};

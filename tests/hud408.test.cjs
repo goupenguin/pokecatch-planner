@@ -61,6 +61,8 @@ async function test(page,errors){
  assert.ok(await page.evaluate(()=>nativeClicks===1&&friendBefore===document.querySelector('#tabs [data-screen=friends]')));
  await head.click();await go.click();await page.waitForSelector('iframe[data-pcp=panel]',{state:'attached'});
  assert.match(await page.locator('iframe[data-pcp=panel]').getAttribute('src'),/jump=candy/);
+ // Panel attachment precedes the queued HUD refresh on some viewports.
+ await hud.first().waitFor({state:'hidden',timeout:3000});
  assert.equal(await hud.count(),0);
  assert.deepEqual(errors,[]);console.log('PASS single',browser,w,oldFirst?'legacy first':'legacy last');
 }

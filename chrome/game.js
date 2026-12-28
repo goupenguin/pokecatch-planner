@@ -936,6 +936,7 @@ function undergroundSnap106(s){
   return {...s,ugGoal:ugPreference,ugStart:ugStartPref602,program8:program8(),release106};
 }
 let quietTeam34=false,boxRevision522=0,feedBusy576=false;
+const feedClick636=e=>feedBusy576&&!e.isTrusted&&e.target?.matches?.('button.dc-candy');
 let reserve429={owner:null,n:0};
 let saveRaw=null,saveObject=null,saveSnapshot=null,saveReason='auto',saveSig='',saveCalcSig='',saveWild=null,saveLv=null,saveLvObservation=null;
 const rawSave=()=>{if(paused)return null;try{return localStorage.getItem('gachamon-save-v1')}catch(e){swallow588('save.read',e);return null}};
@@ -2229,10 +2230,10 @@ function profileSnapshot185(view){
   }
   function refresh(){
     const view=active;
-    if(pureAFK||!view||view.hold||!view.box.isConnected||paused||dead())return;
+    if(pureAFK||!view||view.job||view.hold||!view.box.isConnected||paused||dead())return;
     try{paint185(view)}catch(error){
       view.action.disabled=true;
-      view.job?.controller.abort();view.job=null;view.info.textContent='读取详情失败';
+      view.info.textContent='读取详情失败';
       console.warn('[PCP profile]',error);
     }
   }
@@ -2270,6 +2271,7 @@ function profileSnapshot185(view){
       feedBusy576=false;
       const latest=rawSave();
       if(latest&&latest!==saveRaw)offerSave('feed576',false,latest);
+      schedule95();
     }
     view.message=message;
     if(view===active)scheduleRefresh();
@@ -2358,12 +2360,10 @@ function profileSnapshot185(view){
   const atLeast503=(a,b)=>a.l!==b.l?a.l>b.l:a.x>=b.x;
   const shown503=n=>n>=1e9?+(n/1e9).toFixed(1)+'Md':n>=1e6?+(n/1e6).toFixed(1)+'M':n>=1e3?+(n/1e3).toFixed(1)+'k':String(n);
   const CANDY_ENTRIES576=Object.entries(CANDY_MAP);
-  function jsonSlice576(raw,token,hint=0){
-    let k=hint>0?raw.indexOf(token,Math.max(0,hint-512)):-1;
-    if(k<0)k=raw.indexOf(token);
-    if(k<0)return null;
-    const start=k+token.length;
-    if(raw.charCodeAt(start)!==123)return null;
+  // Bound a single JSON object or packed row, ignoring delimiters in strings.
+  function sliceEnd636(raw,start){
+    const open=raw.charCodeAt(start),close=open===123?125:93;
+    if(open!==123&&open!==91)return -1;
     let depth=0,inStr=false,esc=false;
     for(let i=start;i<raw.length;i++){
       const c=raw.charCodeAt(i);
@@ -2372,43 +2372,55 @@ function profileSnapshot185(view){
         else if(c===92)esc=true;
         else if(c===34)inStr=false;
       }else if(c===34)inStr=true;
-      else if(c===123)depth++;
-      else if(c===125&&!--depth)return {start:k,text:raw.slice(start,i+1)};
+      else if(c===open)depth++;
+      else if(c===close&&!--depth)return i+1;
     }
-    return null;
+    return -1;
+  }
+  function jsonSlice576(raw,token,hint=0){
+    let k=hint>0?raw.indexOf(token,Math.max(0,hint-512)):-1;
+    if(k<0)k=raw.indexOf(token);
+    if(k<0)return null;
+    const start=k+token.length,end=sliceEnd636(raw,start);
+    return end>0?{start:k,text:raw.slice(start,end)}:null;
+  }
+  function memberStart636(raw,pos){
+    // uid may follow nested taste or battle data. The nearest opening
+    // brace is not necessarily the start of this member.
+    let depth=0,inStr=false;
+    for(let i=pos-1;i>=0;i--){
+      const c=raw.charCodeAt(i);
+      if(c===34){
+        let slash=i;
+        while(raw.charCodeAt(slash-1)===92)slash--;
+        if(!((i-slash)&1))inStr=!inStr;
+        i=slash;
+      }else if(!inStr){
+        if(c===125)depth++;
+        else if(c===123){if(depth===0)return i;depth--}
+      }
+    }
+    return -1;
   }
   function extractMon576(raw,job,m){
-    const uidTok=job.uidTok;
-    if(job.fmt2){
-      const prefix='['+uidTok+','+m.i+',';
-      let pos=job.monOff>0?raw.indexOf(prefix,Math.max(0,job.monOff-512)):-1;
-      if(pos<0)pos=raw.indexOf(prefix);
-      if(pos<0)return null;
-      const tail=raw.slice(pos+prefix.length,pos+prefix.length+32).match(/^(\d+),(\d+)[,\]]/);
-      if(!tail)return null;
-      return {l:Number(tail[1]),x:Number(tail[2]),off:pos};
-    }
-    const needle='"uid":'+uidTok;
-    let pos=job.monOff>0?raw.indexOf(needle,Math.max(0,job.monOff-512)):-1;
+    const needle=job.fmt2?'['+job.uidTok+','+m.i+',':'"uid":'+job.uidTok;
+    let pos=raw.startsWith(needle,job.monOff)?job.monOff:raw.indexOf(needle,Math.max(0,(job.monOff||0)-512));
     if(pos<0)pos=raw.indexOf(needle);
-    if(pos<0)return null;
-    let start=pos;
-    while(start>0&&raw.charCodeAt(start)!==123)start--;
-    if(raw.charCodeAt(start)!==123)return null;
-    let depth=0,inStr=false,esc=false,end=-1;
-    for(let i=start;i<raw.length;i++){
-      const c=raw.charCodeAt(i);
-      if(inStr){
-        if(esc)esc=false;
-        else if(c===92)esc=true;
-        else if(c===34)inStr=false;
-      }else if(c===34)inStr=true;
-      else if(c===123)depth++;
-      else if(c===125&&!--depth){end=i+1;break}
+    if(!job.fmt2){
+      // A numeric uid of 2 must not match an earlier member with uid 22.
+      while(pos>=0&&raw[pos+needle.length]!==','&&raw[pos+needle.length]!=='}')
+        pos=raw.indexOf(needle,pos+needle.length);
     }
+    if(pos<0)return null;
+    const start=job.fmt2?pos:memberStart636(raw,pos);
+    if(start<0)return null;
+    const end=sliceEnd636(raw,start);
     if(end<0)return null;
     let obj;
-    try{obj=JSON.parse(raw.slice(start,end))}catch{return null}
+    try{
+      obj=JSON.parse(raw.slice(start,end));
+      if(job.fmt2)obj=PCP.unpack({fmt:2,mz:{m:[obj]}}).mons[0];
+    }catch{return null}
     if(!obj||String(obj.uid)!==String(m.u)||obj.id!==m.i||!!obj.shiny!==!!m.s||(obj.rank||0)!==m.r)return null;
     return {l:obj.level,x:obj.xp||0,off:pos};
   }
@@ -2545,7 +2557,12 @@ function profileSnapshot185(view){
     const ch576=typeof MessageChannel==='function'?new MessageChannel():null;
     const yieldTask576=()=>ch576?new Promise(resolve=>{ch576.port1.onmessage=resolve;ch576.port2.postMessage(0)}):wait(0);
     const config=reserve429,useRare=view.rare.checked,promote=view.action.textContent==='升阶';
-    view.message='';scheduleRefresh();
+    view.message='';
+    if(!promote){
+      view.action.textContent='取消喂糖';
+      view.info.textContent='正在核对库存…';
+      view.rare.disabled=true;view.box.disabled=true;
+    }
     try{
       for(const event of ['pagehide','blur','pcp-interrupt200','pcp-candy-settings'])onGlobal588(window,event,stop,opts);
       onGlobal588(window,'storage',e=>{if(!e.key||e.key==='gachamon-save-v1')stop('存档已切换')},opts);
@@ -2599,28 +2616,31 @@ function profileSnapshot185(view){
       const initRaw=job.raw||'';
       job.fastRaw=initRaw;
       job.fmt2=initRaw.includes('"fmt":2');
-      job.uidTok=JSON.stringify(view.member.u);
+      job.uidTok=JSON.stringify(job.mon.uid);
       const trHit=jsonSlice576(initRaw,'"trainer":');
       job.trainerSlice=trHit?'"trainer":'+trHit.text:null;
       const itHit=jsonSlice576(initRaw,'"items":');
       job.itemsOff=itHit?itHit.start:0;
-      const monInit=extractMon576(initRaw,job,view.member);
-      job.monOff=monInit?monInit.off:0;
+      if(!job.fmt2){
+        // A previous battle can also contain this uid. Start at the member
+        // verified by read503 instead of the first partial reference to it.
+        const row=JSON.stringify(job.mon),offset=initRaw.indexOf(row);
+        if(offset>=0)job.monOff=offset+row.indexOf('"uid":'+job.uidTok);
+      }
       view.message='';paint185(view);
       const sameStock=r=>r&&r.state===state&&Object.keys(stock).every(k=>stock[k]===r.stock[k]&&buttons[k]===r.buttons[k]);
-      let stepIdx=0,prevKind=null;
+      // Keep the first cancellation window. After a confirmed dose, spend at
+      // most a few milliseconds on this task before letting input and paint run.
+      let stepIdx=0,inSlice=0,sliceStart=performance.now(),lastPaint=sliceStart;
       while(queue.length&&cur.l<100){
         if(view.job!==job)return;
         const head=queue[0];
         if(!(head?.n>0)){queue.shift();continue}
         const {k}=head,b=buttons[k];
-        if(k==='rare'&&prevKind&&prevKind!=='rare'){
-          await wait(20);
-          if(view.job!==job)return;
-        }
         const liveRaw=rawSave();
         const fastPreOk=liveRaw&&liveRaw===job.fastRaw&&config===reserve429&&active===view&&!paused&&!pureAFK&&!dead()&&
-          !document.hidden&&!view.hold&&view.card.isConnected&&view.action.isConnected&&
+          !document.hidden&&!view.hold&&view.card.isConnected&&view.action.isConnected&&b.isConnected&&
+          view.card.closest('#modal-root.open:not([hidden])')&&view.candiesEl.contains(b)&&
           target440(view.card)===view.identity&&reserve429.owner===owner&&
           !b.disabled&&!b.hidden&&btnCounts[k]?.textContent.trim()===shown503(stock[k])&&
           stock[k]>(k==='rare'?reserve429.n:0);
@@ -2643,7 +2663,7 @@ function profileSnapshot185(view){
         const before=job.fastRaw;
         b.click();
         for(let i=0;view.job===job;i++){
-          if(config!==reserve429||view.identity!==target440(view.card))return stop('目标或配置已变化');
+          if(config!==reserve429)return stop('目标或配置已变化');
           const afterRaw=rawSave();
           if(afterRaw&&afterRaw!==before){
             if(fastReceipt576(afterRaw,view,job,stock,btnCounts,xpEl,pred)){
@@ -2660,16 +2680,29 @@ function profileSnapshot185(view){
             }
             if(receipt)return stop('实际库存或经验与预计不符');
           }
+          if(view.identity!==target440(view.card))return stop('目标或配置已变化');
           if(i>=80)return stop('未确认扣糖或经验变化，已停止');
+          if(i===6)view.info.textContent='已喂 '+stepIdx+' 颗 · 等待确认';
           await wait(12);
         }
         if(view.job!==job)return;
-        prevKind=k;
-        const firstStep=stepIdx++===0;
+        stepIdx++;inSlice++;
         if(cur.l<100&&queue.length){
-          if(firstStep)await wait(24);
-          else if(k==='rare')await wait(12);
-          else await yieldTask576();
+          const now=performance.now();
+          // If the mon is already near the line, allow a second tap before
+          // spending the rare stock. A long XP run already gave that chance.
+          const earlyRare=stepIdx<=5&&queue[0].k==='rare';
+          const sliceLimit=k==='rare'&&stepIdx<12?3:8;
+          if(stepIdx===1||earlyRare||inSlice>=sliceLimit||now-sliceStart>=8||queue[0].k!==k||navigator.scheduling?.isInputPending?.()){
+            if(now-lastPaint>=80||view.info.textContent.endsWith('等待确认')){
+              view.info.textContent=(view.mode615==='red'?'红线 ':'黄线 ')+line+' 级 · 已喂 '+stepIdx+' 颗';
+              lastPaint=now;
+            }
+            if(stepIdx===1)await wait(24);
+            else if(earlyRare)await new Promise(resolve=>requestAnimationFrame(resolve));
+            else await yieldTask576();
+            sliceStart=performance.now();inSlice=0;
+          }
         }
       }
       if(cur.l===100)view.reached100=true;
@@ -2750,7 +2783,17 @@ function profileSnapshot185(view){
       stSet({[key615(view.owner)]:view.mode615});
       refresh();
     };
-    action.onclick=e=>{if(e.isTrusted&&view===active&&!action.disabled)run503(view)};
+    action.onpointerdown=e=>{
+      if(!e.isTrusted||!e.isPrimary||e.button!==0||view!==active)return;
+      view.cancelTap636=!!view.job;
+      if(view.cancelTap636)finish503(view,'已取消');
+    };
+    action.onclick=e=>{
+      if(!e.isTrusted||view!==active||action.disabled)return;
+      // The click following a cancellation must not start another job.
+      if(view.cancelTap636&&(e.detail||e.pointerType)){view.cancelTap636=false;return}
+      run503(view);
+    };
     candiesEl.addEventListener('pointerdown',startHold,true);
     cardObs.observe(card,{childList:true,characterData:true,subtree:true,attributes:true,attributeFilter:['src','class','data-evo','data-uid','disabled']});
     
@@ -5638,8 +5681,10 @@ try{onExtension588(B.runtime.onMessage,m=>{if(dead()||!m||typeof m!=='object')re
 let moveTip93=null,focus93='',watch93=null,tipOwner94='',frame95=0;
 const states95=new WeakMap(),live95=new Map();
 function schedule95(){
-  if(!frame95&&!dead()&&!document.hidden&&!paused&&!pureAFK)
-    frame95=requestAnimationFrame(()=>{frame95=0;if(!dead())paint93()});
+  // Skill recommendations scan the box. Native XP and stat animations must
+  // not trigger that work between doses. finish503 schedules one refresh.
+  if(!frame95&&!feedBusy576&&!dead()&&!document.hidden&&!paused&&!pureAFK)
+    frame95=requestAnimationFrame(()=>{frame95=0;if(!dead()&&!feedBusy576)paint93()});
 }
 function clear95(){
   document.querySelectorAll('[data-move93]').forEach(n=>n.remove());
@@ -5818,7 +5863,7 @@ function moves93(tip,restoring=false){
   if(!watch93){
     watch93=new MutationObserver(records=>{
       if(dead()){watch93.disconnect();return}
-      if(frame95||document.hidden||paused||pureAFK)return;
+      if(frame95||feedBusy576||document.hidden||paused||pureAFK)return;
       for(const r of records){
         if(r.target.closest?.('.mvd-root,.mon-card')||[...r.addedNodes].some(n=>n.nodeType===1&&(n.matches('.mon-card,.mvd-root,.mon-modal')||r.target.id==='modal-root'&&n.querySelector('.mon-card,.mvd-root')))){schedule95();break}
       }
@@ -5828,6 +5873,7 @@ function moves93(tip,restoring=false){
   schedule95();
 }
 onWin('click',e=>{
+  if(feedClick636(e))return;
   const u=e.target.closest?.('[data-uid]')?.dataset.uid;
   if(u){focus93=u;live95.clear();schedule95()}
   else if(!e.target.closest?.('.mvd-root,.mon-card'))focus93='';
@@ -7328,7 +7374,8 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
       rawTimer588(()=>pending.disconnect(),15000);
     }
   })();
-  {const warnHit=e=>{let h=e.target;try{if(e.clientX!=null){const p=document.elementFromPoint(e.clientX,e.clientY);if(p&&p.closest&&p.closest('[data-pcp=warnx],[data-pcp=wlcancel],[data-pcp=wlnotice-x]'))h=p}}catch(err){swallow588('hud.pointer',err)}return h&&h.closest&&h.closest('[data-pcp=warnx],[data-pcp=wlcancel],[data-pcp=wlnotice-x]')};
+  {const warnHit=e=>{if(feedClick636(e))return null;
+    let h=e.target;try{if(e.clientX!=null){const p=document.elementFromPoint(e.clientX,e.clientY);if(p&&p.closest&&p.closest('[data-pcp=warnx],[data-pcp=wlcancel],[data-pcp=wlnotice-x]'))h=p}}catch(err){swallow588('hud.pointer',err)}return h&&h.closest&&h.closest('[data-pcp=warnx],[data-pcp=wlcancel],[data-pcp=wlnotice-x]')};
    for(const ev of ['pointerdown','pointerup','mousedown','touchstart'])onGlobal588(document,ev,e=>{if(warnHit(e)){e.stopPropagation();window.__pcpResettingUntil=Math.max(window.__pcpResettingUntil||0,Date.now()+1500)}},true);
    onGlobal588(document,'click',e=>{const b=warnHit(e);if(!b)return;e.stopPropagation();e.preventDefault();const kind=b.getAttribute('data-pcp');try{if(kind==='wlcancel')window.__pcpWildLockCancel&&window.__pcpWildLockCancel();else if(kind==='wlnotice-x')window.__pcpWildLockNoticeDismiss&&window.__pcpWildLockNoticeDismiss();else window.__pcpWarnX(b.getAttribute('data-t'))}catch(err){swallow588('hud.dismiss',err)}},true)}
   hudInterval(()=>{if(pcpDead()||document.hidden||line.hasAttribute('data-disabled408')||window.__pcpIsOpen?.())return;refresh().catch(()=>{})},60000);
@@ -17850,7 +17897,11 @@ const now=Date.now();
     update(detail,hasNativeWild581?('当前路线：'+who+(sub?' · '+sub:'')):('按当前章节剩余路线：'+who+(sub?' · '+sub:'')+' · 点此看换图会出谁'));
   };
   // 0.2.9.18 「接下来的野生」点一下折叠/展开，记在本机
-  onGlobal588(document,'click',e=>{let h=e.target;try{const p=document.elementFromPoint(e.clientX,e.clientY);if(p)h=p}catch(err){swallow588('hud.pointer',err)}const t=h&&h.closest&&h.closest('[data-pcp=wgrid-toggle]');if(!t)return;e.stopPropagation();
+  onGlobal588(document,'click',e=>{
+    // A native candy button invoked by the planner has no pointer coordinates.
+    // Hit testing it at (0,0) forces layout of the whole card on every dose.
+    if(feedClick636(e))return;
+    let h=e.target;try{const p=document.elementFromPoint(e.clientX,e.clientY);if(p)h=p}catch(err){swallow588('hud.pointer',err)}const t=h&&h.closest&&h.closest('[data-pcp=wgrid-toggle]');if(!t)return;e.stopPropagation();
     let v='0';try{v=localStorage.getItem('pcpWGridFold')==='1'?'0':'1';localStorage.setItem('pcpWGridFold',v)}catch(err){swallow588('hud.fold',err)}
     if(v==='0'&&saveWild?.upDeferred583&&!paused&&!pureAFK)offerSave('wgrid-unfold',true);
     const line=t.closest('[data-pcp=minbar]');try{window.__pcpPaintWildGrid(line||t.parentNode);line?.dispatchEvent(new Event('pcp-hud-layout'))}catch(err){swallow588('hud.layout',err)}},true);
