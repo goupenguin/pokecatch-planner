@@ -1515,6 +1515,14 @@ function isOvernightHour583(now){
   return h>=22||h<8;
 }
 let wildUrgent657=()=>false,pilotState657=()=>null;
+// These native roots are unique and can be replaced during navigation.
+// Read their current state each time. Only the active casino needs a subtree query.
+function watchControls651(includeModal){
+  if(document.getElementById('evt-pick')?.classList.contains('open')||
+     includeModal&&document.getElementById('modal-root')?.classList.contains('open'))return true;
+  const casino=document.getElementById('screen-casino');
+  return !!(casino?.classList.contains('active')&&casino.querySelector('[data-stop425]:not([style*="display: none"])'));
+}
 function urgentRealtime583(now){
   if(AUTO.who&&AUTO.until>now)return true;
   if(wildFastTimer||roamJob222||wildUrgent657())return true;
@@ -1527,8 +1535,7 @@ function urgentRealtime583(now){
   if(p?.on){
     if(p.resume||p.end-now<=60000||(p.nextMap>0&&p.nextMap-now<=60000)||(p.plan?.until>0&&p.plan.until-now<=60000))return true;
   }
-  if(document.querySelector('#evt-pick.open,#modal-root.open,#screen-casino.active [data-stop425]:not([style*="display: none"])'))return true;
-  return false;
+  return watchControls651(true);
 }
 function isDeepIdle583(now=Date.now()){
   if(dead()||paused||document.hidden||panelActive)return false;
@@ -1544,7 +1551,7 @@ function watchBusy516(){
     window.__pcpAutoResetState?.()?.on||window.__pcpStoneTravel105?.()||
     window.__pcpFlow108?.waiting?.()||window.__pcpScheduled110?.()||
     globalThis.__pcpCasinoHold164?.()||candyOwns166()||casinoBatch164(saveSnapshot)?.owns||
-    document.querySelector('#evt-pick.open,#screen-casino.active [data-stop425]:not([style*="display: none"])'));
+    watchControls651(false));
 }
 function syncWatch(){
   if(dead())tabOwner.leave();

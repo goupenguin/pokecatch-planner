@@ -118,7 +118,27 @@ function makeWatchHarness(overrides = {}) {
         hasAttribute: a => attrs.has(a),
         toggleAttribute: (a, on) => { if (on) attrs.add(a); else attrs.delete(a); }
       },
-      querySelector: sel => (state.modalOpen && sel.includes('modal-root') ? {} : null)
+      getElementById(id) {
+        if (id === 'evt-pick' || id === 'modal-root') {
+          const open = id === 'evt-pick' ? state.pickOpen : state.modalOpen;
+          return { classList: { contains: k => k === 'open' && !!open } };
+        }
+        if (id === 'screen-casino') return {
+          classList: { contains: k => k === 'active' && !!state.casinoActive },
+          querySelector(sel) {
+            assert.equal(sel, '[data-stop425]:not([style*="display: none"])');
+            state.casinoQueries = (state.casinoQueries || 0) + 1;
+            return state.stopVisible ? {} : null;
+          }
+        };
+        return null;
+      },
+      querySelector(sel) {
+        state.globalQueries = (state.globalQueries || 0) + 1;
+        return state.modalOpen && sel.includes('modal-root') ||
+          state.pickOpen && sel.includes('evt-pick') ||
+          state.casinoActive && state.stopVisible && sel.includes('data-stop425') ? {} : null;
+      }
     },
     candyOwns166: () => false,
     casinoBatch164: () => null,
@@ -214,6 +234,26 @@ function makeWatchHarness(overrides = {}) {
     const hg = makeWatchHarness({ now: NIGHT_NOW, idleMs: 600000, ...patch });
     assert.equal(hg.getPeriod(), 1000, `safety guard "${label}" must stay 1s`);
   }
+
+  // Exercise live changes in both directions, including the 2.5s foreground
+  // path. No document-wide scans on screens that do not contain the stop button.
+  const watch = makeWatchHarness({ now: DAY_NOW, idleMs: 10000 });
+  for (let i = 0; i < 600; i++) {
+    watch.state.pickOpen = i % 11 === 0;
+    watch.state.modalOpen = i % 7 === 0;
+    watch.state.stopVisible = i % 5 === 0;
+    assert.equal(watch.sync(), watch.state.pickOpen || watch.state.modalOpen ? 1000 : 2500);
+  }
+  assert.equal(watch.state.casinoQueries || 0, 0);
+  console.log('watch 600 checks, document selectors', watch.state.globalQueries || 0);
+  assert.equal(watch.state.globalQueries || 0, 0, 'watch does not traverse the full page');
+  Object.assign(watch.state, { pickOpen: false, modalOpen: false, casinoActive: true, stopVisible: true });
+  assert.equal(watch.sync(), 1000);
+  watch.state.stopVisible = false;
+  assert.equal(watch.sync(), 2500);
+  watch.state.stopVisible = true;
+  watch.state.casinoActive = false;
+  assert.equal(watch.sync(), 2500);
 
   // Pilot deadline clamp: if nextMap is 35s away (between 30s and 45s -> already 1s; if 48s away -> clamped!)
   const hp = makeWatchHarness({
