@@ -2,7 +2,10 @@
 // Real Web Workers, synthetic players, offline. Time includes reply cloning and
 // the actual decoder used by the game page. No rewriting of game storage.
 const pw=require(process.env.PCP_PLAYWRIGHT||'playwright'),assert=require('node:assert/strict'),fs=require('node:fs');
+const plain=process.argv.includes('--plain');
+if(plain)process.env.BASELINE639=process.env.BASELINE650||'955ef1b5';
 const {receiver,sources,data,now,series,live}=require('./vx639-worker.test.cjs');
+const inputs=plain?require('./vx650-plain-worker.test.cjs').rows650:kind=>series(kind,32,1544).map(live);
 const game=fs.readFileSync('chrome/game.js','utf8');
 function script(src){
   return [`self.importScripts=()=>{};Date.now=()=>${now};
@@ -33,7 +36,7 @@ async function run(engine){
         });
       });
     },{workers:sources.map(script),reader:receiver.toString(),game});
-    for(const kind of ['still','stamp','wallet','front','mixed','tail']){
+    for(const kind of plain?['wallet','front','party','tail','level']:['still','stamp','wallet','front','mixed','tail']){
       const r=await page.evaluate(async rows=>{
         const runs=[[],[]],inside=[[],[]];
         for(let i=0;i<7;i++){
@@ -64,7 +67,7 @@ async function run(engine){
         }
         const med=x=>+x.slice().sort((a,b)=>a-b)[2].toFixed(2);
         return [runs.map(med),inside.map(med)];
-      },series(kind,32,1544).map(live));
+      },inputs(kind));
       assert.ok(r[0].every(x=>x>0));
       console.log(engine,kind,'31 replies ms, round trip',r[0].join(' -> '),'worker',r[1].join(' -> '));
     }
