@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "6.5.15",
-  "description": "6.5.15：同步成功后清除旧报错，手动同步显示本次结果。重新配对时停止旧请求，减少重复读档。",
+  "version": "6.5.16",
+  "description": "6.5.16：减少后台查找和悬浮条重复定位。自动摆放时避让补车头、排序和页面顶层按钮。",
   "browser_specific_settings": {
     "gecko": {
       "id": "{b527ddfa-b202-4855-9cf2-3094e3c1ab10}",
