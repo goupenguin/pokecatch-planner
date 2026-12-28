@@ -48,7 +48,10 @@ async function run(b,c){
     s.mons=s.mons.slice(0,12).map((m,i)=>({...m,level:100,rank:5,id:[248,473,461,464,471,131][i%6],reg:i>=6?to:'kanto'}));
     const src=s.mons[bid===150?1:7];
     s.link={side,to};
-    s.candy={...a.CandyRun.state(),run:{day:a.CandyRun.dayKey(),mons:[{...src,uid:'c:'+src.uid,src:src.uid}]}};
+    // The raid screen also redraws the active factory's type chip on sync.
+    // Exercise it explicitly so a malformed copy cannot hide behind a fast test.
+    s.candy={...a.CandyRun.state(),run:{day:a.CandyRun.dayKey(),type:'ice',mons:[{...src,uid:'c:'+src.uid,src:src.uid}]}};
+    if(!a.Screens.candy.bannerChips().includes('data-type="ice"'))throw Error('missing factory type chip');
     s.eventTeams={['zone:'+zone]:[]};a.Game.save();
   },c);
   await inject(p,src=>src.replace('async function doSetEventTeam(',`
