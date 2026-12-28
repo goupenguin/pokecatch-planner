@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|PLAN652|6.5.2 升级 设置 置顶 暂停 读档 空间不足 坏缓存 首页|chrome/glue.js chrome/app.js|tests/plan652-startup.ui.cjs tests/summary442.test.cjs tests/plan641-shared-queue.ui.cjs QA-6.5.2.md|
 |VX644|6.5.1 合练 糖果工厂 方块 每轮最多练两只 已拥有 加算 取消 卡住 复用 workers644 road441|chrome/grad-view403.js chrome/evtworker.js|tests/vx643-road.ui.cjs tests/vx643-road.test.cjs tests/road441.test.cjs tests/guard494.test.cjs QA-6.5.1.md|
 |PLAN646|6.5.0 地下 每日十趟 缓存 经验 途中升级 首领预设 同步|chrome/compute.js chrome/core.js chrome/idle416.js chrome/cache.js chrome/game.js chrome/calc.js|tests/plan646-ug-reuse.test.cjs tests/clock483.test.cjs tests/vx588-bg-cache.test.cjs QA-6.5.0.md|
 |VX642|6.4.9 性能 喂糖 降耗 取消 经验糖 神奇糖 逐颗确认 watchFeed642 保留预留 监听|chrome/game.js|tests/vx636-safety.ui.cjs tests/vx636-feed.ui.cjs tests/visible498.test.cjs tests/heat515.ui.cjs QA-6.4.9.md|
