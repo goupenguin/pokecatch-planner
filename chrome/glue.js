@@ -31,14 +31,19 @@ window.PCP_PANEL_CMD=kind=>{if(window.parent===window)return;const id=Date.now()
   try{const q=B.tabs&&B.tabs.getCurrent&&B.tabs.getCurrent();if(q&&q.then)q.then(t=>{if(t&&t.id!=null){const r=B.tabs.sendMessage(t.id,m,{frameId:0});if(r&&r.catch)r.catch(()=>{})}}).catch(()=>{})}catch(e){}};
 
 const get=(k,cb)=>{try{const r=globalThis.browser?B.storage.local.get(k):B.storage.local.get(k,cb);if(r&&r.then)r.then(cb,()=>cb({}))}catch(e){cb({})}};
-window.PCP_REFRESH=()=>{if(window.parent!==window)window.parent.postMessage({pcp:'refresh'},'*');else {try{B.runtime.sendMessage({pcp:'refresh-game'})}catch(e){}get('pcpSnap',o=>o.pcpSnap&&PCP_APP.setSnap(o.pcpSnap,'manual'))}};
-window.PCP_PREF_SAVE=pref=>{try{B.storage.local.set({pcpPref:pref})}catch(e){}if(window.parent!==window)window.parent.postMessage({pcp:'pref',pref},'*')};
+// Extension APIs may reject asynchronously when the other end reloads.
+function notify652(tag,send){
+  const failed=e=>globalThis.PCPD?.swallow?.(tag,e);
+  try{send()?.catch?.(failed)}catch(e){failed(e)}
+}
+window.PCP_REFRESH=()=>{if(window.parent!==window)window.parent.postMessage({pcp:'refresh'},'*');else {notify652('panel.refresh',()=>B.runtime.sendMessage({pcp:'refresh-game'}));get('pcpSnap',o=>o.pcpSnap&&PCP_APP.setSnap(o.pcpSnap,'manual'))}};
+window.PCP_PREF_SAVE=pref=>{notify652('panel.pref',()=>B.storage.local.set({pcpPref:pref}));if(window.parent!==window)window.parent.postMessage({pcp:'pref',pref},'*')};
 window.PCP_REM=PCR.norm(null);
 try{window.PCP_VERSION=B.runtime.getManifest().version}catch(e){}
-window.PCP_REM_SAVE=r=>{window.PCP_REM=PCR.norm(r);try{B.storage.local.set({pcpRem:window.PCP_REM})}catch(e){}};
-window.PCP_MEGAQ=[];window.PCP_MEGAQ_SAVE=q=>{window.PCP_MEGAQ=q||[];try{B.storage.local.set({pcpMegaQ:window.PCP_MEGAQ})}catch(e){}};
+window.PCP_REM_SAVE=r=>{window.PCP_REM=PCR.norm(r);notify652('panel.rem',()=>B.storage.local.set({pcpRem:window.PCP_REM}));};
+window.PCP_MEGAQ=[];window.PCP_MEGAQ_SAVE=q=>{window.PCP_MEGAQ=q||[];notify652('panel.mega',()=>B.storage.local.set({pcpMegaQ:window.PCP_MEGAQ}));};
 
-window.PCP_TEST_NOTIFY=()=>{try{B.runtime.sendMessage({pcp:'test'})}catch(e){}};
+window.PCP_TEST_NOTIFY=()=>{notify652('panel.test',()=>B.runtime.sendMessage({pcp:'test'}));};
 window.PCP_RAID_RATES={};
 window.PCP_ONREADY=()=>{get(null,o=>{o=o||{};window.PCP_XPLOG=o.pcpXpLog||null;window.PCP_LVPACE=o.pcpLvPace||null;window.PCP_GAINLOG=o.pcpGainLog||null;window.PCP_REM=PCR.norm(o.pcpRem);
   for(const [k,v] of Object.entries(o))if(k.startsWith('pcpRaidCycleV2:'))window.PCP_RAID_RATES[k.slice(15)]=v;
@@ -58,9 +63,17 @@ if(window.parent!==window){const m=document.getElementById('minpanel');if(m)m.hi
 // 手机悬浮小窗 / 铺满模式：上面那条标题栏已经有 ✕ 可以关，规划器里面那个「关闭」就重复了，藏起来。电脑侧边模式没有标题栏，照旧显示。
 window.addEventListener('message',e=>{if(e.source!==window.parent||!e.data||typeof e.data!=='object'||e.data.pcp!=='chrome')return;const c=document.getElementById('closepanel');if(c&&window.parent!==window)c.hidden=!!e.data.floatBar;const m=document.getElementById('minpanel');if(m&&window.parent!==window)m.hidden=!!e.data.floatBar;document.body.classList.toggle('embedded-card',!!e.data.floatBar)});
 
-// 版本变了：清掉本页 localStorage 里可能残留的旧界面状态（保留存档快照和用户设置），避免更新后新旧界面混在一起
-try{const B=globalThis.browser||globalThis.chrome;const V=B.runtime.getManifest().version;const old=localStorage.getItem('pcp-ui-ver');if(old!==V){const keep=/^pcp-(snap|pref|goal|boxf|boxsort|bopen|daily-open|bmode|bfilt|dexf|gain|mega-q|wild-lock-queue|wild-lock-notice|wild-lock|wild-filt)/;const del=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&/^pcp/.test(k)&&!keep.test(k)&&k!=='pcp-ui-ver'&&k!=='pcp-snap')del.push(k)}del.forEach(k=>localStorage.removeItem(k));localStorage.setItem('pcp-ui-ver',V)}}catch(e){}
-// 0.2.9.5：同步入口重新打开（默认关闭，要配对后才会传）
+// Upgrade only invalidates known calculation caches. The userscript shares
+// storage with the game. A new preference must never require a migration here.
+try{
+  const B=globalThis.browser||globalThis.chrome,V=B.runtime.getManifest().version;
+  if(V&&localStorage.getItem('pcp-ui-ver')!==V){
+    for(const key of ['pcp-bloc','pcp-giant-solo-032','pcp-ugexp','pcp-replays-33','pcp-finished94','pcpWildRareIndex_v2','pcp-skill-audit-v2'])
+      localStorage.removeItem(key);
+    localStorage.setItem('pcp-ui-ver',V);
+  }
+}catch(e){globalThis.PCPD?.swallow?.('panel.upgrade',e)}
+
 // ---- 存档同步配对（藏起来的设置）：连点右上角版本号 5 下，或在规划器网址后面加 #pair 打开。默认关闭。----
 (function(){const B=globalThis.browser||globalThis.chrome;const get=k=>new Promise(r=>{try{const q=globalThis.browser?B.storage.local.get(k):B.storage.local.get(k,o=>r(o||{}));if(q&&q.then)q.then(o=>r(o||{}))}catch(e){r({})}});
 const set=o=>{try{B.storage.local.set(o)}catch(e){}};const hm=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
