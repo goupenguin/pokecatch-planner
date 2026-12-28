@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "6.5.16",
-  "description": "6.5.16：减少后台查找和悬浮条重复定位。自动摆放时避让补车头、排序和页面顶层按钮。",
+  "version": "6.5.17",
+  "description": "6.5.17：地下同一队可比较六个起点，分别看单趟和每小时收益。修复通关卡洛斯前无法选择至尊晶洞的问题。",
   "permissions": [
     "alarms",
     "storage",

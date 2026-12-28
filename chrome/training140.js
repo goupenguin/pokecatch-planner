@@ -88,7 +88,7 @@ function underTest(job,deadline){
     if(!samples.length)throw Error('sample');
     let value=0;
     for(const floor of samples){
-      if(!prices.has(floor))prices.set(floor,PCP.ugPayout161(goal,PCC.ugLootEV(floor,start),floor));
+      if(!prices.has(floor))prices.set(floor,PCP.ugPayout161(goal,PCC.ugLootEV(floor,start,snap.under),floor));
       value+=prices.get(floor);
     }
     return {mean,value:value/samples.length};

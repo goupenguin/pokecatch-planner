@@ -1,11 +1,11 @@
 {
-  "version": "6.5.16",
-  "summary": "6.5.16：减少后台查找和悬浮条重复定位。自动摆放时避让补车头、排序和页面顶层按钮。",
-  "sha256": "abd777c3c80a6d28ca2ea756498f9f7ee4db9552fbe86ff85940858f2388bc37",
-  "firefoxSha256": "8cc84f90670c24c3088166e3e4b2aa709dd31f176f9137d845afee1051e068e1",
-  "userscriptSha256": "5be284120fb7908b05d9358424ea50b460d790e5e0b297f63fd8730217ffcfcc",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/3e177bab871755845cb31d216b13a2912fcd6439/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/3e177bab871755845cb31d216b13a2912fcd6439/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/3e177bab871755845cb31d216b13a2912fcd6439/pcplanner.user.js",
-  "revision": "3e177bab871755845cb31d216b13a2912fcd6439"
+  "version": "6.5.17",
+  "summary": "6.5.17：地下同一队可比较六个起点，分别看单趟和每小时收益。修复通关卡洛斯前无法选择至尊晶洞的问题。",
+  "sha256": "cc4fcecfe7a89a41ccbab869bfcf7472c3b94ace366267873df75fee6223f813",
+  "firefoxSha256": "363cb1721e0c59cf3e054850fe5b8c822818fcdad218ce4adb9904b0de2df4c8",
+  "userscriptSha256": "ba6ccc388334891da84220aa84405c164a110a995983d157d8df8a8b57f233ca",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/87a8ba40885d539498c3aedcb74722f3e7987ef5/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/87a8ba40885d539498c3aedcb74722f3e7987ef5/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/87a8ba40885d539498c3aedcb74722f3e7987ef5/pcplanner.user.js",
+  "revision": "87a8ba40885d539498c3aedcb74722f3e7987ef5"
 }
