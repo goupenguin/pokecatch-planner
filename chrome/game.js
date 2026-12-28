@@ -2532,6 +2532,8 @@ function profileSnapshot185(view){
     if(!obj||String(obj.uid)!==String(m.u)||obj.id!==m.i||!!obj.shiny!==!!m.s||(obj.rank||0)!==m.r)return null;
     return {l:obj.level,x:obj.xp||0,off:pos};
   }
+  // true = confirmed, false = inspect the full save, null = only the native
+  // counter is pending. A pending receipt must never advance the queue.
   function fastReceipt576(raw,view,job,stock,btnCounts,xpEl,pred){
     const {card,member:m,owner}=view;
     if(!m||!owner||active!==view||paused||pureAFK||dead()||document.hidden||view.hold||
@@ -2542,12 +2544,17 @@ function profileSnapshot185(view){
     if(!itemsHit)return false;
     let items;
     try{items=JSON.parse(itemsHit.text)}catch{return false}
+    let pendingCount=false;
     for(let i=0;i<CANDY_ENTRIES576.length;i++){
       const [id,k]=CANDY_ENTRIES576[i],n=items[id]??0;
-      if(n!==stock[k]||btnCounts[k]?.textContent.trim()!==shown503(n))return false;
+      if(n!==stock[k])return false;
+      const label=btnCounts[k];
+      if(!label?.isConnected||!view.candiesEl.contains(label))return false;
+      if(label.textContent.trim()!==shown503(n))pendingCount=true;
     }
     const mon=extractMon576(raw,job,m);
     if(!mon||mon.l!==pred.l||mon.x!==pred.x)return false;
+    if(pendingCount)return null;
     if(mon.l<100){
       const xp=parseLiveXp(xpEl?.textContent);
       if(!xp||xp.xp!==mon.x)return false;
@@ -2776,19 +2783,22 @@ function profileSnapshot185(view){
           if(config!==reserve429)return stop('目标或配置已变化');
           const afterRaw=rawSave();
           if(afterRaw&&afterRaw!==before){
-            if(fastReceipt576(afterRaw,view,job,stock,btnCounts,xpEl,pred)){
+            const quick=fastReceipt576(afterRaw,view,job,stock,btnCounts,xpEl,pred);
+            if(quick===true){
               cur.l=pred.l;cur.x=pred.x;
               break;
             }
-            const receipt=read503(view,rules)||read503(view,rules,true);
-            if(sameStock(receipt)&&atLeast503(receipt.saveCur,receipt.domCur)&&atLeast503(receipt.saveCur,pred)){
-              job.fastRaw=job.raw;
-              const drifted=receipt.saveCur.l!==pred.l||receipt.saveCur.x!==pred.x;
-              cur.l=receipt.saveCur.l;cur.x=receipt.saveCur.x;
-              if(drifted&&cur.l<100)queue=replan556(cur,stock,line,rules,useRare);
-              break;
+            if(quick===false){
+              const receipt=read503(view,rules)||read503(view,rules,true);
+              if(sameStock(receipt)&&atLeast503(receipt.saveCur,receipt.domCur)&&atLeast503(receipt.saveCur,pred)){
+                job.fastRaw=job.raw;
+                const drifted=receipt.saveCur.l!==pred.l||receipt.saveCur.x!==pred.x;
+                cur.l=receipt.saveCur.l;cur.x=receipt.saveCur.x;
+                if(drifted&&cur.l<100)queue=replan556(cur,stock,line,rules,useRare);
+                break;
+              }
+              if(receipt)return stop('实际库存或经验与预计不符');
             }
-            if(receipt)return stop('实际库存或经验与预计不符');
           }
           if(view.identity!==target440(view.card))return stop('目标或配置已变化');
           // Native storage and the card can settle just after click() returns.
