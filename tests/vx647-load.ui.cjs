@@ -11,6 +11,8 @@ const setup=require('./heat515.ui.cjs');
 const pages=['team','underground','casino'];
 const fields=['TaskDuration','ScriptDuration','LayoutDuration','RecalcStyleDuration','LayoutCount','RecalcStyleCount'];
 const rounds=Number(process.env.REPEAT647||5);
+// Repeat a discarded round with the same group order and all three controls.
+const firstRound=Number(process.env.FIRST647||1);
 const warmup=Number(process.env.WARMUP647??12000);
 const modes=(process.env.MODES647||'idle,save').split(',');
 const box=Number(process.env.BOX515||1544);
@@ -99,6 +101,7 @@ async function run(browser,group,round){
 (async()=>{
  assert.ok(base&&candidate,'provide baseline and candidate directories');
  assert.ok(Number.isInteger(rounds)&&rounds>0&&Number.isInteger(warmup)&&warmup>=0);
+ assert.ok(Number.isInteger(firstRound)&&firstRound>=1);
  assert.ok(new Set(modes).size===modes.length&&modes.every(m=>['idle','save','xp'].includes(m)));
  assert.ok(Number.isInteger(box)&&box>=6&&Number.isFinite(cpu)&&cpu>=1);
  process.env.BOX515=String(box);process.env.MODE515='auto';
@@ -108,7 +111,7 @@ async function run(browser,group,round){
  try{
   console.log('input',JSON.stringify({versions:[version(base),version(candidate)],client:process.env.PCP_CLIENT,
    browser:browser.version(),warmup,modes,rounds,box,cpu}));
-  for(let round=0;round<rounds;round++){
+  for(let round=firstRound-1;round<firstRound-1+rounds;round++){
    for(const i of orders[round%orders.length])all.push(await run(browser,groups[i],round+1));
   }
  }finally{await browser.close()}

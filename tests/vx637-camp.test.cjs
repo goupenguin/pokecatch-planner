@@ -4,11 +4,11 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),cp=require('nod
 const {makeSnap,DATA}=require('./candy493.fixture.cjs');
 const prior=process.argv.includes('--prior');
 const day='2026-12-28',base=prior?'c20e0a2a':'317827da',bench=process.argv.includes('--bench');
-function load(old,trace){
+function load(old,trace,revision=base){
   const env={metrics:{floors:0,teams:[]}};
   for(const file of ['combat-core569','core','calc','bloc','cf','graduation403']){
     const f='chrome/'+file+'.js';
-    let src=old&&['cf','graduation403'].includes(file)?cp.execFileSync('git',['show',base+':'+f],{encoding:'utf8'}):fs.readFileSync(f,'utf8');
+    let src=old&&['cf','graduation403'].includes(file)?cp.execFileSync('git',['show',revision+':'+f],{encoding:'utf8',windowsHide:true}):fs.readFileSync(f,'utf8');
     if(trace&&file==='cf'){
       const target=old&&!prior?'const t0=TT,s0=SS;':'function fightFloor637(units,hp,foes,f,slot,proof,double,heal){';
       assert.ok(src.includes(target));src=src.replace(target,'$&globalThis.metrics.floors++;');
@@ -27,6 +27,10 @@ function load(old,trace){
   return env;
 }
 const a=load(true,!bench),b=load(false,!bench),snap=makeSnap();
+// Neither historical baseline returned the two comparison fields added in
+// 6.5.10. Check those against the first release that did, and keep every
+// historical field and the complete sequence of battles under comparison.
+const reference654=load(true,false,'955ef1b5');
 const makeJob=arg=>({kind:'candy',day,arg,used:0,left:2,snap:structuredClone(snap)});
 const cases=process.argv.slice(2).filter(t=>!t.startsWith('--'));
 const types=cases.length?cases:b.PCF.TYPES;
@@ -39,7 +43,10 @@ function cmp(job,reverse=false){
     const spent=process.cpuUsage(start);cpu[i]=(spent.user+spent.system)/1000;
   }
   assert.deepEqual(b.metrics.teams,a.metrics.teams,'every team in traversal order, all 12 floors');
-  assert.deepEqual(results[1],results[0],'recommendations, rewards, training costs and ordering');
+  const released=reference654.grad(structuredClone(job));
+  assert.deepEqual(results[1],released,'full 6.5.10 result including graduation teams');
+  const {graduation654,slate654,...historical}=results[1];
+  assert.deepEqual(historical,results[0],'recommendations, rewards, training costs and ordering');
   return {times,cpu,res:results[0]};
 }
 const median=xs=>xs.slice().sort((x,y)=>x-y)[xs.length>>1];

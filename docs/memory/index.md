@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|VX650|性能 负载 读档 经验 盒子 解析 普通格式 mons 分组 回执|chrome/save-worker.js|tests/vx650-plain-worker.test.cjs tests/vx639-worker.ui.cjs tests/vx647-load.ui.cjs QA-VX650.md|
 |PLAN661|6.5.11 首领 借宠 战斗速度 全胜 复测 喂糖 12趟 32趟|chrome/calc.js chrome/core.js chrome/boss-calc584.js chrome/game.js|tests/plan661-boss-pace.test.cjs tests/vx584-boss-calc.ui.cjs tests/time476.test.cjs tests/grad466.test.cjs tests/vx649-rare.ui.cjs tests/vx649-feed-counts.ui.cjs QA-6.5.11.md|
 |PLAN660|6.5.11 首领 计算器 口味 试喂 报错 切换 借宠 盒子|chrome/boss-calc584.js chrome/calc.js|tests/plan660-taste.test.cjs tests/plan660-render.test.cjs tests/vx584-boss-calc.ui.cjs tests/vx617-joint-watchdog.test.cjs QA-6.5.11.md|
 |CF654|6.5.10 糖厂 糖果工厂 毕业队 自动换队 逐层对手 UID 岩石 同速 结算|chrome/cf.js chrome/candy-worker.js chrome/bg.js chrome/graduation403.js chrome/grad-view403.js chrome/evtworker.js chrome/core.js chrome/app.js chrome/endgame-view565.js chrome/game.js chrome/team-switch630.js|tests/cf654.test.cjs tests/cf654-floors.official.cjs tests/cf654-battle.official.cjs tests/cf654-battle.ui.cjs tests/cf654-hub.ui.cjs tests/cf654-picker.ui.cjs QA-CF654.md|
