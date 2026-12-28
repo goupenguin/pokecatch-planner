@@ -470,10 +470,13 @@ async function main() {
     sliceBetween(patchedSrc, 'function syncWildFastTimer(', 'function readRawWildLive('),
     'T0: wildFastTimer 250ms must remain byte-for-byte untouched'
   );
+  const candyMount = sliceBetween(patchedSrc, 'function mount224(', 'function raid304(');
+  assert(candyMount.includes("globalThis.PCInvestView?.switchAdvice635?.(card224,s,'candy',true);"));
+  assert(candyMount.includes('按自动换人估算'));
   assert.equal(
-    // VX566 added the host marker. Keep the entire mount byte comparison.
-    sliceBetween(gitShow('chrome/game.js', 'c160822'), 'function mount224(', 'function raid304('),
-    sliceBetween(patchedSrc, 'function mount224(', 'function raid304('),
+    // VX635 added the switch advice and passed the current owner's candy reserve.
+    sliceBetween(gitShow('chrome/game.js', 'b15b699c'), 'function mount224(', 'function raid304('),
+    candyMount,
     'T0: candy mount224 must remain byte-for-byte untouched'
   );
   assert.equal(
