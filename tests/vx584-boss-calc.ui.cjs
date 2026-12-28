@@ -26,7 +26,7 @@ function serveChrome() {
 }
 
 const RAW_SAVE = {
-  seed: { id: 88, since: 2000 },
+  trainer: { id: 88, since: 2000 },
   money: 500000,
   story: { unlocked: 95, chapter: 90, badges: ['Maître Kanto', 'Maître Johto', 'Maître Hoenn', 'Maître Sinnoh', 'Maître Unys', 'Maître Kalos'] },
   dex: { 150: 1, 248: 1, 257: 1, 376: 1, 384: 1, 445: 1, 448: 1, 635: 1 },
@@ -64,7 +64,7 @@ const RAW_SAVE = {
           page.on('pageerror', e => errors.push(e.message));
           await page.route('https://pokecatch-online.app/**', r => r.fulfill({ status: 200, body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=', 'base64'), contentType: 'image/png' }));
           await page.addInitScript(version => {
-            const store = {};
+            const store = window.settings662 = {};
             window.browser = {
               runtime: {
                 id: 'sim584',
@@ -72,10 +72,10 @@ const RAW_SAVE = {
                 getManifest: () => ({ version }),
                 onMessage: { addListener() {} },
                 sendMessage: async m => m?.pcp === 'readFriendsAnyTab584' ? ({
-                  ok: true,
-                  cards: [
-                    { key: 'live-0', i: 635, l: 100, r: 5, s: 1, sb: 20, tier: 4, bonus: 15, source: '在线好友' },
-                    { key: 'live-1', i: 461, l: 100, r: 5, s: 1, sb: 15, tier: 4, bonus: 15, source: '在线好友' }
+                  ok: !window.offline662, owner:m.owner, nextIn:90*60000, visibleOnly:!!window.visible662,
+                  cards: window.loans662||[
+                    { key: 'live:0', group:'abc', i: 635, l: 100, r: 5, s: 1, sb: 20, tier: 4, bonus: 15, source: '在线好友' },
+                    { key: 'live:1', group:'def', i: 461, l: 100, r: 5, s: 1, sb: 15, tier: 4, bonus: 15, source: '在线好友' }
                   ]
                 }) : ({})
               },
@@ -192,6 +192,49 @@ const RAW_SAVE = {
           await page.selectOption('#bc584-samples','400');
           assert.equal(await page.locator('[data-bc584-apply-loan]').count(),0);
           assert.equal(await page.evaluate(()=>PCBossCalc584._state.baseline.samples),400);
+          // Verify the visible list, "only", withdrawal between ranking and
+          // applying, and offline history on an actual page.
+          const reload=page.locator('[data-bc584-act="refresh-friends"]');
+          const status=page.locator('#bc584-fstatus');
+          const slot5=page.locator('[data-bc584-pick="5"]');
+          const original=await page.evaluate(()=>PCBossCalc584._state.slots[5].uid);
+          await page.click('[data-bc584-act="rank-loans"]');
+          await page.locator('[data-bc584-apply-loan="0"]').waitFor();
+          await page.evaluate(()=>{window.loans662=[]});
+          await page.click('[data-bc584-apply-loan="0"]');
+          await page.waitForFunction(()=>PCBossCalc584._state.friendsStatus==='ready');
+          assert.equal(await page.evaluate(()=>PCBossCalc584._state.slots[5].uid),original);
+          assert.match(await page.locator('#bc584-rank-host').innerText(),/没有改动/);
+          assert.match(await page.locator('[data-bc584-slot="5"]').innerText(),/不在当前列表/);
+          assert.equal(await slot5.locator('option[value^="loan:"]').count(),0);
+          await page.evaluate(()=>{
+            delete window.loans662;window.visible662=true;
+            window.settings662.pcpPriorityFriends633={mode:'only',groups:['abc']};
+          });
+          await reload.click();
+          await page.waitForFunction(()=>PCBossCalc584._state.friendsStatus==='ready');
+          assert.match(await status.innerText(),/只看锁定好友.*1 只.*选队页.*90 分钟/);
+          assert.equal(await slot5.locator('option[value^="loan:"]').count(),1);
+          await slot5.selectOption('loan:0');
+          await page.click('[data-bc584-act="rank-loans"]');
+          await page.waitForFunction(()=>document.querySelector('#bc584-rank-host').innerText.includes('重复'));
+          assert.equal(await page.locator('[data-bc584-apply-loan]').count(),0);
+          await page.evaluate(()=>{window.settings662.pcpPriorityFriends633.groups=['def']});
+          await reload.click();
+          await page.waitForFunction(()=>PCBossCalc584._state.friendsStatus==='ready');
+          await slot5.selectOption('loan:0');
+          await page.click('[data-bc584-act="rank-loans"]');
+          await page.locator('[data-bc584-apply-loan="0"]').waitFor();
+          assert.match(await page.locator('#bc584-rank-host').innerText(),/锁定好友/);
+          await status.scrollIntoViewIfNeeded();
+          if(process.env.PCP_SHOTS)await page.screenshot({path:path.join(process.env.PCP_SHOTS,'plan662-'+engine+'-'+width+'.png')});
+          assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth)<=1);
+          await page.evaluate(()=>{window.offline662=true});
+          await reload.click();
+          await page.waitForFunction(()=>PCBossCalc584._state.friendsStatus==='offline');
+          assert.match(await status.innerText(),/历史记录仅供试算/);
+          assert.equal(await page.locator('[data-bc584-apply-loan]').count(),0);
+          assert.match(await page.locator('[data-bc584-slot="5"]').innerText(),/待核实/);
           // Test move & reset-orig
           await page.click('[data-bc584-move="1:-1"]');
           await page.click('[data-bc584-act="reset-orig"]');

@@ -910,6 +910,86 @@ function panelGate123(){
 function ugOwner(s){
   return s?.seed?inputHash(JSON.stringify([s.seed.since,s.seed.id])):null;
 }
+// Shared by the embedded panel, the background reader and the userscript.
+// chrome.scripting serializes this function. Keep it free of module bindings.
+// No FriendLend.total/offers/lock calls: they can initialise or mutate Game.S.fl.
+function friendPage662(owner,kind,root=window){
+  const offline={ok:false};
+  try{
+    if(!owner||root.navigator?.onLine===false||root.ONLINE===0)return offline;
+    const game=root.Game,save=game?.S,trainer=save?.trainer,fr=root.Cloud?.friends;
+    if(!trainer||!(trainer.since!=null&&trainer.since!==''||trainer.id!=null&&trainer.id!=='')||
+       !fr?.loaded||!Array.isArray(fr.list)||!root.Cloud?.user&&!fr.isTest)return offline;
+    // Same input and digest as ugOwner / inputHash, never copy identifiers out.
+    function hash(text){
+      let first=0x811c9dc5,second=0x9e3779b1;
+      for(let index=0;index<text.length;index++){
+        const code=text.charCodeAt(index);
+        first=Math.imul(first^code,16777619);second=Math.imul(second+code,2246822519);second^=second>>>13;
+      }
+      return (first>>>0).toString(36)+(second>>>0).toString(36);
+    }
+    if(hash(JSON.stringify([trainer.since??'',trainer.id??'']))!==owner)return offline;
+    const wait=fr.nextIn;
+    const nextIn=Number.isFinite(wait)&&wait>=0&&wait<=10800000?Math.ceil(wait):null;
+    const fl=save.fl,levels=Array.from(root.CONFIG?.FRIENDS?.LEVELS||[1,15,40,80],Number);
+    const friends=[],cards=[],list=[],counts=new Map(),bonuses=[0,3,6,10,15];
+    const fields=['atk','def','spa','spd','spe'];
+    const used=fl?.used||{};
+    if(kind==='cards'&&Object.keys(used).length){
+      const now=typeof game.time==='function'?game.time():Date.now();
+      const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'}).format(now);
+      if(fl.day!==day)return offline;
+      for(const uid of Object.keys(used)){
+        const from=uid.match(/^f:([^:\s]+):[^:\s]+$/)?.[1];
+        if(from)counts.set(from,(counts.get(from)||0)+1);
+      }
+    }
+    for(const f of fr.list){
+      if(f?.status!=='accepted'||f.uid==null||!String(f.uid))continue;
+      const from=String(f.uid),fp=fl?.fp?.[from],input=f.fpIn;
+      const points=pair=>f.since&&Array.isArray(pair)&&pair[1]===f.since&&Number.isFinite(+pair[0])?+pair[0]:0;
+      const pts=Math.max(0,Math.floor((Number.isFinite(+f.pts)?+f.pts:0)+points(fp)+points(input)));
+      const level=root.FriendGifts?.level?.(pts);
+      const tier=Number.isInteger(level)&&level>=0&&level<=4?level:levels.filter(n=>pts>=n).length;
+      if(tier>4)continue;
+      const offered=Array.isArray(f.lend)?f.lend:[];
+      const group=hash(from);
+      if(kind==='directory'){
+        friends.push({group,name:String(f.name||'').split('#')[0].slice(0,24),tier,pts,
+          nextPts:Math.max(0,(levels[tier]??80)-pts),lendCount:offered.length});
+        continue;
+      }
+      const lend=[];
+      for(const o of offered){
+        if(!o||o.u==null||!String(o.u)||!Number.isInteger(+o.id)||+o.id<1||
+           !Number.isInteger(+o.level)||+o.level<1||+o.level>100)continue;
+        const s=+!!o.shiny,rank=Number.isInteger(+o.rank)&&+o.rank>=0&&+o.rank<=5?+o.rank:0;
+        const sb=s&&o.sb!=null&&Number.isFinite(+o.sb)&&+o.sb>=0?Math.min(20,Math.floor(+o.sb)):undefined;
+        if(kind==='local'){
+          // Existing same-tab content script only. Never returned to a planner frame.
+          lend.push({u:o.u,id:+o.id,level:+o.level,rank,shiny:!!s,...(sb!=null?{sb}:{})});
+          continue;
+        }
+        const raw='f:'+from+':'+o.u;
+        if(used[raw]||counts.get(from)>=3||game.isLegend?.(+o.id)||root.FriendLend?.regionOk?.(+o.id)===false)continue;
+        const taste=o.taste;
+        const up={};
+        if(fields.includes(taste?.h)){
+          for(const stat of fields)up[stat]=Number.isFinite(+taste.up?.[stat])?+taste.up[stat]:0;
+        }
+        cards.push({key:'live:'+hash(raw),group,i:+o.id,l:+o.level,r:rank,s,sb:sb??10,tier,bonus:bonuses[tier],
+          ...(fields.includes(taste?.h)?{taste:{h:taste.h,up}}:{})});
+      }
+      if(kind==='local'&&lend.length)list.push({uid:from,status:'accepted',tier570:tier,
+        pts:Number.isFinite(+f.pts)?+f.pts:null,since:f.since||null,
+        fpIn:Array.isArray(input)?[+input[0]||0,input[1]]:null,levels570:levels,lend});
+    }
+    if(kind==='local')return {ok:true,owner,list};
+    if(kind==='directory')return {ok:true,owner,friends};
+    return {ok:true,owner,nextIn,cards};
+  }catch(_){return offline}
+}
 function ugTeamKey(team){
   if(team.length!==3||team.some(m=>!m))return null;
   return inputHash(JSON.stringify(team.map(m=>[String(m.u),m.i,m.l,m.r,m.s,m.taste,m.b,...(m.sb!=null?[m.sb]:[])])));
@@ -4701,7 +4781,7 @@ const exports512={berryVisible510,berryGain510,berryStart510,berryReceipt510,hun
 if(G.PCP?.ugOwner&&G.PCP?.unpack&&G.PCP?.slim)Object.assign(G.PCP,exports512);
 else G.PCP=exports512;
 
-Object.assign(G.PCP,{normalizePriorityFriends633,priorityGroups633,ugWallSeconds620,ugPeak611,tradePaidFee611,tradeCancelNote611,ugLendSave440,ugLendOffers440,ugLendPayout440,lendOffers472,syncedEventSlots560,ugResolveSlots,lowTide555,itemResetRules555,itemResetRows555,itemResetPlan555,wildOrdinalInfo556,wildDeadCandy561});
+Object.assign(G.PCP,{friendPage662,normalizePriorityFriends633,priorityGroups633,ugWallSeconds620,ugPeak611,tradePaidFee611,tradeCancelNote611,ugLendSave440,ugLendOffers440,ugLendPayout440,lendOffers472,syncedEventSlots560,ugResolveSlots,lowTide555,itemResetRules555,itemResetRows555,itemResetPlan555,wildOrdinalInfo556,wildDeadCandy561});
 G.PCP.casinoStone='通关卡洛斯后 · 密阿雷市游戏城推币机：每 3,300 次合资格投币排入中央展示位，推入有效奖槽后获得';
 // The game tests teamMons().map(baseOf) when building the map.
 const stoneTeams=new WeakMap();

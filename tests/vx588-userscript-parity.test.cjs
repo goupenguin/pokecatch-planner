@@ -10,7 +10,7 @@ const start=bg.lastIndexOf('B.runtime.onMessage.addListener',bg.indexOf("m?.pcp!
 const end=bg.indexOf('// VX567:',start);
 assert.ok(start>0&&end>start);
 function launcher(background){
-  const local='page.testApi=api;'+(background?'(function(B){'+bg.slice(start,end)+'})(api);':'');
+  const local='page.testApi=api;\n'+read('chrome/core.js')+'\n;'+(background?'(function(B){'+bg.slice(start,end)+'})(api);':'');
   return new vm.Script(template.replace('__VERSION__','5.7.1').replace('__BUNDLE__',bundle)
     .replace('__LOCAL_CODE__',()=>local),{filename:'classic-user.template.js'});
 }
@@ -41,9 +41,10 @@ function online(root){
   const friend={uid:'private-id',name:'private-name',nickname:'private-nick',email:'private@email',
     token:'private-token',pts:55,since:'private-date',fpIn:[2,'private-date'],status:'accepted',
     lend:[{u:'private-u',id:25,level:95,rank:4,shiny:true,sb:28},{u:2,id:6,level:80,sb:7},null,{id:'bad'}]};
+  root.Game={S:{trainer:{id:7,since:13}}};
   root.Cloud={user:{},friends:{loaded:true,list:[{...friend,status:'pending'},friend]}};
   root.FriendLend={total:f=>f.pts};
-  root.FriendGifts={level:total=>total===55?3:0};
+  root.FriendGifts={level:total=>[1,15,40,80].filter(n=>n<=total).length};
 }
 const live=[
   {key:'live588-1-0',i:25,l:95,r:4,s:1,sb:20,tier:3,bonus:10},
@@ -53,13 +54,18 @@ const snap={ugLend440:{copies:{abc:{i:42,l:135,r:6,s:1,sb:14,tier:4,uid:'private
 async function main(){
   const {ctx,root,api,storage,cards,messages}=await boot();
   online(root);
+  const owner=ctx.PCP.ugOwner({seed:root.Game.S.trainer});
+  for(const [i,card] of live.entries()){
+    card.key='live:'+ctx.PCP.inputHash('f:private-id:'+(i?'2':'private-u'));
+    card.group=ctx.PCP.inputHash('private-id');
+  }
   assert.deepEqual(cards(),live);
   for(const pcp of ['readFriends570','readFriendsAnyTab584']){
-    assert.deepEqual(structuredClone(await api.runtime.sendMessage({pcp})),{ok:true,cards:live});
+    assert.deepEqual(structuredClone(await api.runtime.sendMessage({pcp,owner})),{ok:true,owner,nextIn:null,cards:live});
   }
   delete root.FriendGifts;
   root.Cloud.friends.list[1].lend[0].sb=-4;
-  assert.deepEqual(cards()[0],{...live[0],tier:0,bonus:0,sb:0});
+  assert.deepEqual(cards()[0],{...live[0],tier:3,bonus:10,sb:10});
   console.log('PASS 2/6 live accepted loans, anonymous fields, tier/bonus, shiny bounds and runtime fallback');
 
   vm.runInContext(read('chrome/boss-calc584.js'),ctx);
@@ -77,7 +83,6 @@ async function main(){
   assert.deepEqual(cards(),expected);
   storage.raw=JSON.stringify({ugLend440:{copies:{'f:private-id:one':{i:25}}}});
   assert.deepEqual(cards(),[]);
-  vm.runInContext(read('chrome/core.js'),ctx);
   const uid='f:private-id:one';
   storage.raw=JSON.stringify({fl:{day:'2026-12-27',copies:{[uid]:{
     uid,lent:{from:'private-id',u:'one'},id:25,level:90,rank:3,shiny:true,sb:13
@@ -107,20 +112,22 @@ async function main(){
   const replies=[],source={postMessage:(data,target)=>replies.push([structuredClone(data),target])};
   const frame={contentWindow:source,addEventListener(){}};
   api.runtime.openPlanner403(frame,'?embed=1&tk=test-token&v=5.7.1');
-  const request={origin,source,data:{pcp:'request-friends584',tk:'test-token'},stopImmediatePropagation(){}};
+  const request={origin,source,data:{pcp:'request-friends584',tk:'test-token',owner,requestId:'check'},stopImmediatePropagation(){}};
   const emit=event=>messages.forEach(fn=>fn(event));
   emit({...request,source:{}});emit({...request,origin:'https://example.org'});
   emit({...request,data:{...request.data,tk:'bad'}});
   assert.equal(replies.length,0);
   emit(request);
-  assert.deepEqual(replies,[[{pcp:'friends584',tk:'test-token',ok:true,cards:live},origin]]);
+  const header={pcp:'friends584',tk:'test-token',owner,requestId:'check',nextIn:null};
+  assert.deepEqual(replies,[[{...header,ok:true,cards:live},origin]]);
   storage.raw=JSON.stringify(snap);
   ctx.navigator.onLine=false;
   emit(request);
-  assert.deepEqual(replies[1],[{pcp:'friends584',tk:'test-token',ok:true,cards:expected},origin]);
+  assert.deepEqual(replies[1],[{...header,ok:false,cards:[]},origin]);
+  assert.deepEqual(cards(),expected,'only the separate history preview can use offline records');
   storage.raw=null;
   emit(request);
-  assert.deepEqual(replies[2],[{pcp:'friends584',tk:'test-token',ok:false,cards:[]},origin]);
+  assert.deepEqual(replies[2],[{...header,ok:false,cards:[]},origin]);
   frame._pcpLocal.off();emit(request);
   assert.equal(replies.length,3);
   console.log('PASS 5/6 friends584 planner reply, frame/token/origin validation and teardown');
@@ -129,11 +136,11 @@ async function main(){
     const env=await boot(withBg,wrapper);
     online(env.root);
     assert.deepEqual(env.cards(),live);
-    const result=await env.api.runtime.sendMessage({pcp:'readFriends570'});
+    const result=await env.api.runtime.sendMessage({pcp:'readFriends570',owner});
     assert.equal(result.list.length,1);
     assert.equal(result.list[0].tier570,3);
     assert.equal(result.list[0].lend[0].id,25);
-    const reply=await env.api.runtime.sendMessage({pcp:'readFriendsAnyTab584'});
+    const reply=await env.api.runtime.sendMessage({pcp:'readFriendsAnyTab584',owner});
     assert.equal(reply.cards.length,2);
     assert.equal(reply.cards[0].bonus,10);
     assert.doesNotMatch(JSON.stringify(reply),/private|uid|nickname|email|token|pts|since|fpIn/);

@@ -866,150 +866,56 @@ B.runtime.onMessage.addListener((m,s,send)=>{
 
 B.runtime.onMessage.addListener((m,s,send)=>{
   if(m?.pcp!=='readFriends570'||!s.tab?.id||!s.url?.startsWith('https://pokecatch-online.app/'))return;
-  if(typeof B.scripting?.executeScript!=='function'){send({ok:false,reason:'no-scripting'});return}
+  if(s.id&&s.id!==B.runtime.id||!m.owner||!B.scripting?.executeScript){send({ok:false});return}
+  // Only the sending content script may receive the unredacted local list.
   Promise.resolve().then(()=>B.scripting.executeScript({
-    target:{tabId:s.tab.id,frameIds:[0]},
-    world:'MAIN',
-    func:()=>{
-      try{
-        if(navigator.onLine===false||window.ONLINE===0)return {ok:false,reason:'offline'};
-        const fr=window.Cloud?.friends;
-        if(!fr?.loaded||!Array.isArray(fr.list))return {ok:false,reason:'not-loaded'};
-        if(!window.Cloud?.user&&!fr.isTest)return {ok:false,reason:'no-user'};
-        const levels=Array.from(window.CONFIG?.FRIENDS?.LEVELS||[1,15,40,80],Number);
-        const list=[];
-        for(const f of fr.list){
-          if(!f||f.status!=='accepted'||!Array.isArray(f.lend)||!f.lend.length)continue;
-          let tier=-1;
-          if(typeof window.FriendLend?.total==='function'&&typeof window.FriendGifts?.level==='function'){
-            const lv=+window.FriendGifts.level(window.FriendLend.total(f));
-            if(Number.isInteger(lv)&&lv>=0&&lv<=4)tier=lv;
-          }
-          const lend=[];
-          for(const o of f.lend){
-            if(!o||o.u==null||!Number.isInteger(+o.id)||!Number.isInteger(+o.level))continue;
-            const entry={u:o.u,id:+o.id,level:+o.level,rank:+o.rank||0,shiny:!!o.shiny};
-            if(entry.shiny&&Number.isFinite(+o.sb)&&+o.sb>=0)entry.sb=Math.min(20,Math.floor(+o.sb));
-            lend.push(entry);
-          }
-          if(!lend.length)continue;
-          list.push({
-            uid:String(f.uid),status:'accepted',tier570:tier,
-            pts:Number.isFinite(+f.pts)?+f.pts:null,
-            since:f.since||null,
-            fpIn:Array.isArray(f.fpIn)?[+f.fpIn[0]||0,f.fpIn[1]]:null,
-            levels570:levels,lend
-          });
-        }
-        return {ok:true,list};
-      }catch(e){return {ok:false,reason:String(e?.message||e)}}
-    }
+    target:{tabId:s.tab.id,frameIds:[0]},world:'MAIN',func:PCP.friendPage662,args:[m.owner,'local']
   })).then(res=>{
-    const payload=res?.[0]?.result;
-    send(payload&&payload.ok?payload:{ok:false,reason:payload?.reason||'empty'});
-  },e=>{bgSwallow588('friends570.inject',e);send({ok:false,reason:String(e?.message||e)})});
+    const data=res?.[0]?.result;
+    send(data?.ok&&data.owner===m.owner&&Array.isArray(data.list)?data:{ok:false});
+  },e=>{bgSwallow588('friends570.inject',e);send({ok:false})});
   return true;
 });
 
-// Local settings only. Return no raw IDs, lend cards or save data, even on error.
+// Only the settings pane receives display names. Battle cards contain no names
+// or raw identifiers. An empty loaded list is final, even with other tabs open.
 B.runtime.onMessage.addListener((m,s,send)=>{
   if(m?.pcp!=='readFriendDirectory633')return;
-  const offline={ok:false,friends:[]};
-  if(s?.id&&s.id!==B.runtime.id||!B.scripting?.executeScript||!B.tabs?.query){send(offline);return}
+  return readMatchingFriends662(m,s,send,'directory');
+});
+
+B.runtime.onMessage.addListener((m,s,send)=>{
+  if(m?.pcp!=='readFriendsAnyTab584')return;
+  return readMatchingFriends662(m,s,send,'cards');
+});
+function readMatchingFriends662(m,s,send,kind){
+  const field=kind==='directory'?'friends':'cards',offline={ok:false,[field]:[]};
+  const owner=m.owner;
+  if(s?.id&&s.id!==B.runtime.id||typeof owner!=='string'||!/^[a-z0-9]{1,14}$/.test(owner)){
+    send(offline);return;
+  }
   (async()=>{
-    const tabs=await B.tabs.query({url:'https://pokecatch-online.app/*'});
-    for(const tab of tabs.slice().sort((a,b)=>Number(!!b.active)-Number(!!a.active))){
+    const here=s?.tab?.id&&s.url?.startsWith('https://pokecatch-online.app/');
+    const tabs=here?[s.tab]:await B.tabs.query({url:'https://pokecatch-online.app/*'});
+    for(const tab of (tabs||[]).slice().sort((a,b)=>Number(!!b.active)-Number(!!a.active))){
       if(!tab?.id)continue;
       try{
-        const res=await B.scripting.executeScript({
-          target:{tabId:tab.id,frameIds:[0]},world:'MAIN',
-          func:()=>{
-            const fr=window.Cloud?.friends;
-            if(navigator.onLine===false||window.ONLINE===0||fr?.loaded===false||!Array.isArray(fr?.list))return null;
-            // MAIN cannot close over extension code. Keep identical to PCP.inputHash.
-            function inputHash(text){
-              let first=0x811c9dc5,second=0x9e3779b1;
-              for(let index=0;index<text.length;index++){
-                const code=text.charCodeAt(index);
-                first=Math.imul(first^code,16777619);second=Math.imul(second+code,2246822519);second^=second>>>13;
-              }
-              return (first>>>0).toString(36)+(second>>>0).toString(36);
-            }
-            const levels=[1,15,40,80],friends=[];
-            for(const f of fr.list){
-              if(f?.status!=='accepted'||f.uid==null||!String(f.uid))continue;
-              const total=Number(window.FriendLend?.total?.(f)??f.pts);
-              const pts=Number.isFinite(total)?Math.max(0,Math.floor(total)):0;
-              const level=window.FriendGifts?.level?.(pts);
-              const tier=Number.isInteger(level)&&level>=0&&level<=4?level:levels.filter(n=>pts>=n).length;
-              friends.push({group:inputHash(String(f.uid)),name:String(f.name||'').split('#')[0].slice(0,24),
-                tier,pts,nextPts:Math.max(0,(levels[tier]??80)-pts),lendCount:Array.isArray(f.lend)?f.lend.length:0});
-            }
-            return {ok:true,friends};
-          }
-        });
-        const result=res?.[0]?.result;
-        if(result?.ok&&Array.isArray(result.friends))return result;
+        let result;
+        if(B.tabs?.sendMessage){
+          try{result=await B.tabs.sendMessage(tab.id,{pcp:'pageFriends662',owner,kind},{frameId:0})}
+          catch(err){bgSwallow588('friends584.content',err)}
+        }
+        if(!result?.ok&&B.scripting?.executeScript){
+          result=(await B.scripting.executeScript({target:{tabId:tab.id,frameIds:[0]},world:'MAIN',
+            func:PCP.friendPage662,args:[owner,kind]}))?.[0]?.result;
+        }
+        if(result?.ok&&result.owner===owner&&Array.isArray(result[field]))return result;
       }catch(e){bgSwallow588('friends584.read',e)}
     }
     return offline;
   })().then(send,e=>{bgSwallow588('friends584.read',e);send(offline)});
   return true;
-});
-
-B.runtime.onMessage.addListener((m,s,send)=>{
-  if(m?.pcp!=='readFriendsAnyTab584')return;
-  if(typeof B.scripting?.executeScript!=='function'||typeof B.tabs?.query!=='function'){send({ok:false,cards:[]});return}
-  (async()=>{
-    const tabs=await B.tabs.query({url:'https://pokecatch-online.app/*'});
-    if(!Array.isArray(tabs)||!tabs.length)return {ok:false,cards:[]};
-    const ordered=tabs.slice().sort((a,b)=>Number(!!b?.active)-Number(!!a?.active));
-    let lastErr=null;
-    for(const tab of ordered){
-      if(!tab?.id)continue;
-      try{
-        const res=await B.scripting.executeScript({
-          target:{tabId:tab.id,frameIds:[0]},
-          world:'MAIN',
-          func:()=>{
-            try{
-              if(navigator.onLine===false||window.ONLINE===0)return {ok:false,cards:[]};
-              const fr=window.Cloud?.friends;
-              if(!fr?.loaded||!Array.isArray(fr.list))return {ok:false,cards:[]};
-              const bonusMap=[0,3,6,10,15],cards=[];
-              let fi=0;
-              for(const f of fr.list){
-                if(!f||f.status!=='accepted'||!Array.isArray(f.lend)||!f.lend.length)continue;
-                let tier=0;
-                if(typeof window.FriendLend?.total==='function'&&typeof window.FriendGifts?.level==='function'){
-                  const lv=+window.FriendGifts.level(window.FriendLend.total(f));
-                  if(Number.isInteger(lv)&&lv>=0&&lv<=4)tier=lv;
-                }
-                const bonus=bonusMap[tier];
-                let oi=0;
-                for(const o of f.lend){
-                  if(!o||!Number.isInteger(+o.id)||!Number.isInteger(+o.level))continue;
-                  const s=+!!o.shiny;
-                  const sb=s&&Number.isFinite(+o.sb)&&+o.sb>=0?Math.min(20,Math.floor(+o.sb)):10;
-                  cards.push({key:'tab584-'+fi+'-'+oi,i:+o.id,l:+o.level,r:+o.rank||0,s,...(s?{sb}:{}),tier,bonus,source:'在线好友'});
-                  oi++;
-                }
-                fi++;
-              }
-              return {ok:cards.length>0,cards};
-            }catch(_){return {ok:false,cards:[],failed584:true}}
-          }
-        });
-        const payload=res?.[0]?.result;
-        if(!payload||payload.failed584)throw Error('friend bridge');
-        if(payload.ok)return payload;
-      }catch(err){lastErr=err}
-    }
-    if(lastErr)throw lastErr;
-    return {ok:false,cards:[]};
-  })().then(send,e=>{bgSwallow588('friends584.read',e);send({ok:false,cards:[]})});
-  return true;
-});
+}
 
 // VX567: Native moz-extension:// worker proxy for Firefox MV2 / Firefox Android Nightly.
 // Content-script blob:https:// workers in Gecko cannot reliably importScripts/fetch

@@ -192,6 +192,7 @@ for (const f of ['core.js', 'calc.js', 'push425.js', 'endgame-view565.js', 'diag
       executeScript: async opts => {
         execCalls.push(opts);
         const fakeWin = {
+          Game: { S:{ trainer:{id:7,since:4} } },
           ONLINE: 1,
           CONFIG: { FRIENDS: { LEVELS: [1, 15, 40, 80] } },
           Cloud: {
@@ -205,7 +206,7 @@ for (const f of ['core.js', 'calc.js', 'push425.js', 'endgame-view565.js', 'diag
             }
           }
         };
-        const res = vm.runInNewContext('(' + opts.func.toString() + ')()', { window: fakeWin, navigator: { onLine: true } });
+        const res = vm.runInNewContext('(' + opts.func.toString() + ')(...args)', { window: fakeWin, args:opts.args, navigator: { onLine: true } });
         return [{ result: res }];
       }
     }
@@ -217,10 +218,11 @@ for (const f of ['core.js', 'calc.js', 'push425.js', 'endgame-view565.js', 'diag
     PCP: { ugDate: () => '2026-12-26', ugOwner: () => 'o', inputHash: s => s }
   });
   ctx.self = ctx; ctx.globalThis = ctx;
+  vm.runInContext(read('core.js'), ctx, { filename: 'core.js' });
   vm.runInContext(read('bg.js'), ctx, { filename: 'bg.js' });
   let reply = null;
   for (const fn of listeners) {
-    fn({ pcp: 'readFriends570' }, { tab: { id: 9 }, url: 'https://pokecatch-online.app/' }, v => { reply = v; });
+    fn({ pcp: 'readFriends570', owner:ctx.PCP.ugOwner({seed:{id:7,since:4}}) }, { tab: { id: 9 }, url: 'https://pokecatch-online.app/' }, v => { reply = v; });
   }
   setImmediate(() => {
     assert.equal(execCalls.length, 1);

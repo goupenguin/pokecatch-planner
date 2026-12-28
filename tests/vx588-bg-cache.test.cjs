@@ -30,7 +30,7 @@ async function background(){
   const c=vm.createContext({browser:api,Worker,Date:Clock,...time,URL,Blob,
     fetch:async file=>{if(file==='giant-worker.js')await new Promise(r=>unblock=r);return {ok:true,text:async()=>''}}});
   vm.runInContext(src('bg'),c);await tick();
-  const send=pcp=>new Promise(r=>messages.emit({pcp},{tab:{id:1}},r));
+  const send=pcp=>new Promise(r=>messages.emit({pcp,owner:'fixture'},{tab:{id:1}},r));
   const ring=()=>c.bgSwallow588.ring;
   for(const query of [()=>[{id:1}],()=>Promise.reject(Error('private payload'))]){
     api.tabs.query=query;

@@ -244,7 +244,7 @@
       const ta=G.PCC.bossTime514(a),tb=G.PCC.bossTime514(b);
       if(ta!==tb)return ta==null?1:tb==null?-1:ta-tb;
     }
-    return b.dealt-a.dealt;
+    return Number(!!b.offer?.priority)-Number(!!a.offer?.priority)||b.dealt-a.dealt;
   }
   function rankLoans(options){
     const job=loanSteps(options);
@@ -273,12 +273,13 @@
       fixed.some(m=>m.borrowed&&(D?.species?.sp?.[m.i]?.L||C.isLegend?.(m.i)));
     if(blocked)return {ok:false,base:null,ranked:[],err:'请先检查其他位置的借宠数量和种类',stats:{raw:offers.length,unique:0,screened:0,verified:0,ms:0}};
 
+    const otherKeys=new Set(fixed.filter(m=>m.borrowed).map(m=>m.u));
     // Deduplicate identical combat profiles across all friends
     const uniqueOffers=[];
     const seen=new Set();
     for(let idx=0;idx<offers.length;idx++){
       const o=offers[idx];
-      if(!o||!Number.isInteger(+o.i)||+o.i<=0)continue;
+      if(!o||!Number.isInteger(+o.i)||+o.i<=0||otherKeys.has(o.key))continue;
       if(D?.species?.sp?.[+o.i]?.L||C.isLegend?.(+o.i))continue;
       if(D?.bloc?.sp&&!D.bloc.sp[+o.i])continue;
       const lv=Math.round(clamp(o.l??o.level??100,1,100));
@@ -300,6 +301,12 @@
       uniqueOffers.push({offer,team});
     }
 
+    if(!uniqueOffers.length&&offers.length){
+      const duplicate=offers.some(o=>o&&fixed.some(m=>m.i===+o.i&&!!m.s===!!o.s));
+      const err=duplicate?'借宠和队里已有的同种同色宝可梦重复。请换掉重复的队员，或改选其他好友。':
+        '借宠不符合这场战斗的组队条件，请检查传说、超级进化和其他借宠。';
+      return {ok:true,base:null,ranked:[],err,stats:{raw:offers.length,unique:0,screened:0,verified:0,ms:performance.now()-t0}};
+    }
     let baseRes=null;
     const screened=[],ranked=[];
     const opt=isDaily?{daily472:true}:null;
@@ -327,6 +334,8 @@
     }
     screened.sort(rankBattles);
     const finalists=screened.slice(0,Math.max(topK+3,8));
+    const favorite=screened.find(row=>row.offer.priority);
+    if(favorite&&!finalists.includes(favorite))finalists.push(favorite);
     const checkPace=C.bossPerfect514(baseRes,4000);
     for(const {offer,team} of finalists){
       const r=battle(team,fullN,opt);
@@ -348,12 +357,12 @@
     const copies=snap?.ugLend440?.copies;
     if(copies&&typeof copies==='object'){
       for(const [k,c] of Object.entries(copies)){
-        if(!c||!Number.isInteger(+c.i))continue;
+        if(!c||!Number.isInteger(+c.i)||!/^[\w-]+$/.test(k))continue;
         const key='snap:'+k;
         if(seen.has(key))continue;seen.add(key);
         const tier=Math.round(clamp(c.tier??0,0,4));
         const bonus=Number.isFinite(+c.bonus)?clamp(+c.bonus,0,15):FRIENDS_BONUS[tier];
-        out.push({key,i:+c.i,l:Math.round(clamp(c.l??100,1,100)),r:Math.round(clamp(c.r??0,0,5)),s:c.s?1:0,sb:c.sb??10,tier,bonus,source:'存档记录'});
+        out.push({key,i:+c.i,l:Math.round(clamp(c.l??100,1,100)),r:Math.round(clamp(c.r??0,0,5)),s:c.s?1:0,sb:c.sb??10,tier,bonus,...(c.taste?{taste:c.taste}:{}),source:'历史记录'});
       }
     }
     return out;
@@ -370,7 +379,7 @@
     baseline:null,baselineSlots:null,
     lastResult:null,
     loanRank:null,
-    friends:[],
+    friends:[],refreshAt:null,onlyFriends:false,visibleOnly:false,
     friendsStatus:'idle', // idle | loading | ready | offline
     slotQuery:['','','','','',''],
     slotPoolMode:['own','own','own','own','own','own'] // 'own' | 'all'
@@ -387,6 +396,11 @@
     };
   }
 
+  function savedLoanKey662(uid,ctx){
+    const id=String(uid);
+    if(id.startsWith('f:'))return 'live:'+ctx.PCP.inputHash(id);
+    return id.replace(/^lend440-/,'live:');
+  }
   function makeLoanSlot(card){
     if(!card)return null;
     const tier=Math.round(clamp(card.tier??0,0,4));
@@ -395,28 +409,55 @@
       uid:card.key||('loan-'+card.i),species:+card.i,level:+card.l||100,rank:+card.r||0,shiny:!!card.s,
       taste:card.taste||'',origTaste:card.taste||'',b:Array.isArray(card.b)?card.b.slice():[],
       borrowed:true,tier,bonus,sb:card.s?Math.round(clamp(card.sb??10,0,20)):10,
-      source:card.source||'好友借宠',
+      source:card.source||'好友借宠',group:card.group||'',
       orig:{species:+card.i,level:+card.l||100,rank:+card.r||0,shiny:!!card.s,taste:card.taste||'',tier,bonus,sb:card.sb??10}
     };
   }
 
-  let mergedLoanMemo617=null;
+  let historyMemo662=null;
   function getMergedLoans(snap){
-    const friendsRef=state.friends||null,copiesRef=snap?.ugLend440?.copies||null;
-    if(mergedLoanMemo617&&mergedLoanMemo617.f===friendsRef&&mergedLoanMemo617.c===copiesRef)return mergedLoanMemo617.out;
-    const map=new Map(),seenSig=new Set();
-    for(const c of friendsRef||[]){
-      const item={...c,source:c.source||'在线好友'};
-      map.set(c.key||('f:'+c.i+':'+c.l+':'+c.r+':'+c.s+':'+c.bonus),item);
-      seenSig.add(item.i+':'+item.l+':'+item.r+':'+item.s+':'+item.bonus);
+    if(state.friendsStatus==='ready')return state.friends;
+    if(state.friendsStatus!=='offline')return [];
+    const copies=snap?.ugLend440?.copies;
+    if(historyMemo662?.copies!==copies||!historyMemo662)
+      historyMemo662={copies,cards:snapshotLoanCards(snap)};
+    return historyMemo662.cards;
+  }
+  function friendNote662(snap){
+    if(state.friendsStatus==='ready'){
+      const n=state.friends.length;
+      const status=state.onlyFriends
+        ?'只看锁定好友，'+(n?'共 '+n+' 只':'当前没有可比较的借宠')
+        :n?'游戏列表中有 '+n+' 只借宠'+(state.friends.some(c=>c.priority)?'，锁定好友排在前面':''):'游戏列表中没有可比较的借宠';
+      const left=state.refreshAt==null?null:Math.max(0,Math.ceil((state.refreshAt-Date.now())/60000));
+      const detail=state.visibleOnly?'只比较选队页显示的借宠，未显示的口味不计入。'+(state.friends.some(c=>c.unknownSb)?'未知异色加成暂按 10% 试算。':''):'';
+      return status+'。'+detail+'游戏每 3 小时更新，'+(left===null?'下次时间未知。':left?'读取时还需约 '+left+' 分钟。':'请在游戏内查看是否已更新。');
     }
-    for(const c of snapshotLoanCards(snap)){
-      const sig=c.i+':'+c.l+':'+c.r+':'+c.s+':'+c.bonus;
-      if(!seenSig.has(sig)){seenSig.add(sig);map.set('snap:'+sig,c)}
-    }
-    const out=[...map.values()];
-    mergedLoanMemo617={f:friendsRef,c:copiesRef,out};
-    return out;
+    if(state.friendsStatus==='loading'||state.friendsStatus==='idle')return '正在读取游戏里的好友列表…';
+    const n=getMergedLoans(snap).length;
+    return '请在游戏选队时打开借宠列表，保持打开，再点「重读游戏列表」。'+(n?'存档中的 '+n+' 条历史记录仅供试算。':'可以自选借宠试算。');
+  }
+  function slotWarning662(slot,loans){
+    if(!slot?.borrowed)return '';
+    if(String(slot.uid).startsWith('snap:'))return '历史记录，仅供试算';
+    if(!String(slot.uid).startsWith('live:'))return slot.source==='已借入'?'原队借宠未核实，仅供试算':'';
+    if(state.friendsStatus!=='ready')return '借宠待核实，仅供试算';
+    const card=loans.find(o=>o.key===slot.uid);
+    if(!card)return '借宠已不在当前列表，仅供试算';
+    const old=slot.orig;
+    if(+card.i!==old.species||+card.l!==old.level||+card.r!==old.rank||!!card.s!==old.shiny||
+       card.bonus!==old.bonus||card.s&&(card.sb??10)!==old.sb||
+       JSON.stringify(card.taste||'')!==JSON.stringify(old.taste||''))return '借宠资料已变，请重新选择';
+    return '';
+  }
+  function resetOwner(){
+    cancelFriendRead?.();
+    invalidateRanking();
+    clearTimeout(debounceTimer);debounceTimer=0;
+    historyMemo662=ownChoiceMemo617=spChoiceMemo617=null;
+    Object.assign(state,{owner:'',bid:0,bossQuery:'',slots:Array(6).fill(null),baseline:null,
+      baselineSlots:null,lastResult:null,friends:[],friendsStatus:'idle',refreshAt:null,onlyFriends:false,visibleOnly:false,
+      slotQuery:Array(6).fill(''),slotPoolMode:Array(6).fill('own')});
   }
 
   function fillRecommended(ctx,entry){
@@ -456,7 +497,7 @@
       if(m.borrowed){
         const bonus=Math.round(((m.statMult||1)-1)*100);
         const tier=Math.max(0,FRIENDS_BONUS.indexOf(bonus));
-        return makeLoanSlot({key:String(m.u),i:m.i,l:m.l,r:m.r,s:m.s,sb:m.sb??10,tier,bonus,taste:m.taste,source:'已借入'});
+        return makeLoanSlot({key:savedLoanKey662(m.u,ctx),i:m.i,l:m.l,r:m.r,s:m.s,sb:m.sb??10,tier,bonus,taste:m.taste,source:'已借入'});
       }
       return makeOwnSlot(m);
     });
@@ -464,50 +505,85 @@
     return true;
   }
 
-  function requestLiveFriends(ctx,onUpdate,force=false){
+  let cancelFriendRead=null,friendSequence=0;
+  function requestLiveFriends(ctx,root,force=false,after=null){
     if(state.friendsStatus==='loading')return;
-    state.friendsStatus='loading';
-    const done=cards=>{
-      if(Array.isArray(cards)&&cards.length){
-        state.friends=cards;
-        state.friendsStatus='ready';
-      }else{
-        state.friendsStatus='offline';
+    const owner=state.owner;
+    const requestId=Date.now().toString(36)+'-'+(++friendSequence);
+    const B=G.browser||G.chrome;
+    invalidateRanking(root);
+    const generation=rankGeneration,previous=state.friends;
+    state.friends=[];state.friendsStatus='loading';state.refreshAt=null;state.onlyFriends=state.visibleOnly=false;
+    const display=(slots=true)=>{
+      if(root.isConnected===false)return;
+      const status=root.querySelector('#bc584-fstatus');
+      if(status)status.textContent=friendNote662(ctx.SNAP);
+      for(const action of ['refresh-friends','rank-loans']){
+        const button=root.querySelector('[data-bc584-act="'+action+'"]');
+        if(button)button.disabled=state.friendsStatus==='loading';
       }
-      onUpdate?.();
+      if(slots)for(let i=0;i<6;i++)if(state.slots[i]?.borrowed)refreshSlot(ctx,root,i);
     };
-    let settled=false,onMsg=null;
-    const cleanup=()=>{
-      if(onMsg){G.removeEventListener('message',onMsg);onMsg=null}
-      clearTimeout(timer);
+    display(!after);
+    let ended=false,onMsg=null;
+    const unbind=()=>{if(onMsg){G.removeEventListener('message',onMsg);onMsg=null}};
+    const cancel=()=>{
+      ended=true;unbind();clearTimeout(timer);
+      if(cancelFriendRead===cancel)cancelFriendRead=null;
     };
-    const finish=cards=>{if(!settled){settled=true;cleanup();done(cards)}};
-    const tryRuntimeBridge=()=>{
-      const B=G.browser||G.chrome;
-      if(typeof B?.runtime?.sendMessage!=='function'){finish(null);return}
+    const done=(reply,prefs)=>{
+      if(ended)return;
+      cancel();
+      if(state.owner!==owner||(ctx.PCP?.ugOwner?.(ctx.SNAP)||'')!==owner)return;
+      if(owner&&reply?.ok&&reply.owner===owner&&Array.isArray(reply.cards)){
+        const groups=new Set(ctx.PCP.priorityGroups633(prefs));
+        state.onlyFriends=!!groups.size&&prefs?.mode==='only';
+        const first=[],rest=[];
+        for(const c of reply.cards){
+          if(!c||typeof c.key!=='string'||!Number.isInteger(c.i)||c.i<=0)continue;
+          const priority=groups.has(c.group);
+          if(!priority&&state.onlyFriends)continue;
+          (priority?first:rest).push({...c,priority,source:priority?'锁定好友':'游戏列表'});
+        }
+        state.friends=first.concat(rest);
+        state.visibleOnly=!!reply.visibleOnly;
+        state.friendsStatus='ready';
+        if(Number.isFinite(reply.nextIn)&&reply.nextIn>=0)state.refreshAt=Date.now()+reply.nextIn;
+      }else state.friendsStatus='offline';
+      const changed=!after||state.friendsStatus!=='ready'||JSON.stringify(previous)!==JSON.stringify(state.friends);
+      display(changed);
+      if(generation===rankGeneration&&root.isConnected!==false)after?.(changed);
+    };
+    const timer=setTimeout(()=>done(null),2400);
+    cancelFriendRead=cancel;
+    if(!owner){done(null);return}
+    const finish=reply=>{
+      if(ended)return;
+      if(!reply?.ok||reply.owner!==owner||!Array.isArray(reply.cards)){done(null);return}
+      if(!B?.storage?.local?.get){done(reply);return}
       try{
-        const p=B.runtime.sendMessage({pcp:'readFriendsAnyTab584'});
-        if(p&&typeof p.then==='function'){
-          p.then(res=>finish(res?.ok?res.cards:null),()=>finish(null));
-        }else finish(null);
-      }catch(_){swallow584('boss.friends.bridge',_);finish(null)}
+        Promise.resolve(B.storage.local.get('pcpPriorityFriends633')).then(
+          data=>done(reply,data?.pcpPriorityFriends633),()=>done(null));
+      }catch(err){swallow584('boss.friends.prefs',err);done(null)}
     };
-    const timer=setTimeout(()=>finish(null),2400);
-    // Path 1: Embedded in game iframe -> ask parent game.js via postMessage, fallback to runtime bridge
+    const fallback=()=>{
+      if(ended)return;
+      try{
+        Promise.resolve(B?.runtime?.sendMessage?.({pcp:'readFriendsAnyTab584',owner})).then(finish,()=>finish(null));
+      }catch(err){swallow584('boss.friends.bridge',err);finish(null)}
+    };
     if(G.parent&&G.parent!==G&&G.PCP_TK){
       onMsg=e=>{
-        if(e.source!==G.parent||!e.data||e.data.pcp!=='friends584'||e.data.tk!==G.PCP_TK)return;
-        if(onMsg){G.removeEventListener('message',onMsg);onMsg=null}
-        if(e.data.ok&&Array.isArray(e.data.cards)&&e.data.cards.length){finish(e.data.cards);return}
-        tryRuntimeBridge();
+        const d=e.data;
+        if(e.source!==G.parent||d?.pcp!=='friends584'||d.tk!==G.PCP_TK||d.requestId!==requestId||d.owner!==owner)return;
+        unbind();
+        if(d.ok&&Array.isArray(d.cards))finish(d);
+        else fallback();
       };
       G.addEventListener('message',onMsg);
-      try{G.parent.postMessage({pcp:'request-friends584',tk:G.PCP_TK,force:!!force},'*')}
-      catch(_){swallow584('boss.friends.post',_);if(onMsg){G.removeEventListener('message',onMsg);onMsg=null}tryRuntimeBridge()}
-      return;
-    }
-    // Path 2: Standalone extension tab -> ask background worker to read open game tab
-    tryRuntimeBridge();
+      try{G.parent.postMessage({pcp:'request-friends584',tk:G.PCP_TK,owner,requestId,force:!!force},'*')}
+      catch(err){swallow584('boss.friends.post',err);unbind();fallback()}
+    }else fallback();
   }
 
   function setBaseline(r){
@@ -515,12 +591,14 @@
     state.baselineSlots=r?.ok?state.slots.map(s=>s&&{...s}):null;
   }
   function openWith(ctx,bid,mode,team){
+    const owner=ctx.PCP?.ugOwner?.(ctx.SNAP)||'';
+    if(state.owner!==owner)resetOwner();
     const list=listBosses(ctx.D,ctx.C,ctx.SNAP,ctx.nm);
     const entry=list.find(x=>x.bid===+bid)||list[0];
     if(!entry)return;
     if(debounceTimer)clearTimeout(debounceTimer);
     invalidateRanking();
-    state.owner=ctx.PCP?.ugOwner?.(ctx.SNAP)||'';
+    state.owner=owner;
     state.bid=entry.bid;
     state.mode=mode&&entry.modes.includes(mode)?mode:entry.defaultMode;
     state.loanRank=null;
@@ -529,7 +607,7 @@
         const m=team[i];if(!m)return null;
         if(m.borrowed){
           const bonus=Math.round(((m.statMult||1)-1)*100);
-          return makeLoanSlot({key:String(m.u),i:m.i,l:m.l,r:m.r,s:m.s,sb:m.sb??10,tier:Math.max(0,FRIENDS_BONUS.indexOf(bonus)),bonus,taste:m.taste,source:'已借入'});
+          return makeLoanSlot({key:savedLoanKey662(m.u,ctx),i:m.i,l:m.l,r:m.r,s:m.s,sb:m.sb??10,tier:Math.max(0,FRIENDS_BONUS.indexOf(bonus)),bonus,taste:m.taste,source:'已借入'});
         }
         return makeOwnSlot(m);
       });
@@ -543,6 +621,7 @@
 
   function ensureInit(ctx){
     const owner=ctx.PCP?.ugOwner?.(ctx.SNAP)||'';
+    if(state.owner!==owner)resetOwner();
     const list=listBosses(ctx.D,ctx.C,ctx.SNAP,ctx.nm);
     if(!list.length)return null;
     if(state.owner!==owner||!state.bid||!list.some(x=>x.bid===state.bid)){
@@ -681,6 +760,7 @@
       else if(lr.ranked.some(x=>x.confirmed))summary='标有「两轮都快」的队伍，复测全胜且每轮都比原队快。';
       else summary='没有找到两轮都更快的全胜队，建议保留原队。';
     }
+    if(state.visibleOnly)summary='按游戏选队页可见资料估算，口味等未显示的信息可能影响结果。';
     const rows=lr.ranked.map((x,i)=>{
       const o=x.offer;
       const quicker=x.confirmed;
@@ -688,7 +768,7 @@
       const gain=quicker?'两轮都快':diff&&diff!=='胜场相同'?diff:'';
       return `<button type="button" class="bc584-rank-item" data-bc584-apply-loan="${i}">
         ${sprImg?sprImg(o.i,!!o.s,'sm'):''}
-        <span><b>${esc(nm(o.i))}${o.s?'✨':''}</b><small>Lv.${o.l} ${o.r}阶 · 友谊+${o.bonus}%${o.s?' · 异色加成 '+o.sb+'%':''}</small>
+        <span><b>${o.priority?'♥ 锁定好友 · ':''}${esc(nm(o.i))}${o.s?'✨':''}</b><small>Lv.${o.l} ${o.r}阶 · 友谊+${o.bonus}%${o.s?' · 异色加成 '+o.sb+'%':''}</small>
           <small>${esc(paceText(x))}</small></span>
         <strong class="${x.win>=0.8?'ok':x.win>=0.5?'mid':'bad'}">${esc(winText(x))}${gain?'<small>'+esc(gain)+'</small>':''}</strong>
       </button>`;
@@ -714,6 +794,7 @@
     const isLoan=!!slot?.borrowed;
     const poolMode=state.slotPoolMode[idx]||'own';
     const diff=slotDiffNote(slot);
+    const loanWarning=slotWarning662(slot,loans);
     let pickerHtml='';
     if(isLoan){
       const loanOpts=loans.filter(c=>!q||(nm(c.i)||'').toLowerCase().includes(q.toLowerCase())||String(c.i)===q)
@@ -723,7 +804,7 @@
         <input type="search" class="bc584-q" data-bc584-q="${idx}" value="${esc(q)}" placeholder="搜好友借宠或物种名" aria-label="槽位${idx+1}搜索">
         <select class="bc584-sel" data-bc584-pick="${idx}" aria-label="槽位${idx+1}选择借宠">
           <option value="">-- 选好友借宠 / 任意物种 --</option>
-          ${loanOpts?`<optgroup label="可用好友借宠 (${loans.length})">${loanOpts}</optgroup>`:''}
+          ${loanOpts?`<optgroup label="${state.friendsStatus==='ready'?'游戏列表':'历史记录 · 仅试算'} (${loans.length})">${loanOpts}</optgroup>`:''}
           <optgroup label="自定义模拟借宠（非传说）">${spOpts}</optgroup>
         </select>
       </div>`;
@@ -785,6 +866,7 @@
         </div>
       </div>
       ${pickerHtml}
+      ${loanWarning?`<div class="bc584-warn">${esc(loanWarning)}</div>`:''}
       ${statsHtml}
       ${diff?`<div class="bc584-diff">${esc(diff)}</div>`:''}
     </div>`;
@@ -802,10 +884,7 @@
       `<optgroup label="${esc(cat)} (${arr.length})">${arr.map(b=>`<option value="${b.bid}"${b.bid===entry.bid?' selected':''}>${esc(b.title)}</option>`).join('')}</optgroup>`
     ).join('');
     const modeOpts=entry.modes.map(m=>`<option value="${m}"${m===state.mode?' selected':''}>${esc(MODE_LABELS[m]||m)}</option>`).join('');
-    const loans=getMergedLoans(ctx.SNAP);
-    const friendNote=state.friendsStatus==='ready'?`已同步 ${state.friends.length} 张在线好友借宠`:
-      state.friendsStatus==='loading'?'正在读取在线好友借宠…':
-      loans.length?`已读入 ${loans.length} 张借宠（点刷新同步最新好友）`:'离线模式 · 可点刷新同步好友或直接自选任意借宠';
+    const friendNote=friendNote662(ctx.SNAP);
 
     // Recompute if stale
     if(!state.lastResult){
@@ -832,7 +911,7 @@
         <button type="button" class="chip" data-bc584-act="fill-rec">📋 填入推荐队</button>
         <button type="button" class="chip" data-bc584-act="fill-saved">🎮 填入游戏预设队</button>
         <button type="button" class="chip" data-bc584-act="rank-loans">🤝 比较借宠</button>
-        <button type="button" class="chip" data-bc584-act="refresh-friends">↻ 刷新好友借宠</button>
+        <button type="button" class="chip" data-bc584-act="refresh-friends">↻ 重读游戏列表</button>
         <button type="button" class="chip" data-bc584-act="set-base">📌 用这队作对照</button>
         <button type="button" class="chip" data-bc584-act="reset-orig">🔄 还原原参数</button>
         <button type="button" class="chip primary" data-bc584-act="recalc">⚡ 立即重算</button>
@@ -846,8 +925,9 @@
     </section>`;
   }
 
-  let debounceTimer=0,rankingTimer=0;
+  let debounceTimer=0,rankingTimer=0,rankGeneration=0;
   function invalidateRanking(root){
+    rankGeneration++;
     if(rankingTimer)clearTimeout(rankingTimer);
     rankingTimer=0;
     state.loanRank=null;
@@ -862,6 +942,11 @@
     const empty=state.slots.findIndex(s=>!s);
     const targetSlot=borrowed>=0?borrowed:empty>=0?empty:5;
     const owner=state.owner,slots=state.slots,offers=getMergedLoans(ctx.SNAP);
+    if(state.friendsStatus!=='ready'){host.textContent='请先读取游戏列表。历史借宠只能手动试算。';return}
+    if(!offers.length){host.textContent=state.onlyFriends?'锁定好友目前没有可比较的借宠。':'游戏列表中没有可比较的借宠。';return}
+    if(slots.some(slot=>slotWarning662(slot,offers))){
+      host.textContent='队伍里有借宠资料未核实，请先重新选择或移除。';return;
+    }
     const job=loanSteps({bid:entry.bid,mode:state.mode,entry,slots,loanSlotIdx:targetSlot,offers,snap:ctx.SNAP,C:ctx.C,D:ctx.D,sh:ctx.SH,samples:state.samples,topK:5});
     host.textContent='正在比较借宠…';
     const run=()=>{
@@ -923,19 +1008,8 @@
   function bindEvents(root,ctx){
     if(!root||root.__bc584Bound)return;
     root.__bc584Bound=1;
-    // Trigger one non-blocking live friends fetch on first mount
-    if(state.friendsStatus==='idle'){
-      requestLiveFriends(ctx,()=>{
-        const stEl=root.querySelector('#bc584-fstatus');
-        if(stEl){
-          const loans=getMergedLoans(ctx.SNAP);
-          stEl.textContent=state.friendsStatus==='ready'?`已同步 ${state.friends.length} 张在线好友借宠`:
-            loans.length?`已读入 ${loans.length} 张借宠（点刷新同步最新好友）`:'离线模式 · 可直接自选任意物种作为借宠模拟';
-        }
-        // Refresh any loan slots so newly loaded friend options appear immediately
-        for(let i=0;i<6;i++)if(state.slots[i]?.borrowed)refreshSlot(ctx,root,i);
-      });
-    }
+    if(cancelFriendRead){cancelFriendRead();state.friendsStatus='idle'}
+    requestLiveFriends(ctx,root);
 
     root.addEventListener('input',e=>{
       const t=e.target;if(!t)return;
@@ -1080,16 +1154,10 @@
             if(stEl)stEl.textContent='当前存档里该首领暂无预设出战队，可点「填入推荐队」';
           }
         }else if(act==='refresh-friends'){
-          state.friendsStatus='idle';
-          const stEl=root.querySelector('#bc584-fstatus');if(stEl)stEl.textContent='正在读取在线好友借宠…';
-          requestLiveFriends(ctx,()=>{
-            const loans=getMergedLoans(ctx.SNAP);
-            if(stEl)stEl.textContent=state.friendsStatus==='ready'?`已同步 ${state.friends.length} 张在线好友借宠`:
-              loans.length?`未连上在线好友，使用存档内 ${loans.length} 张借宠`:'未检测到打开的游戏好友列表，可自由选择任意物种模拟借宠';
-            for(let i=0;i<6;i++)if(state.slots[i]?.borrowed)refreshSlot(ctx,root,i);
-          },true);
+          requestLiveFriends(ctx,root,true);
         }else if(act==='rank-loans'){
-          compareLoans(ctx,root,entry);
+          if(state.friendsStatus!=='ready')compareLoans(ctx,root,entry);
+          else requestLiveFriends(ctx,root,false,()=>compareLoans(ctx,root,entry));
         }else if(act==='set-base'){
           recompute(ctx,root,true,true);
         }else if(act==='reset-orig'){
@@ -1109,9 +1177,17 @@
         const pick=state.loanRank?.ranked?.[+btn.dataset.bc584ApplyLoan];
         if(!pick)return;
         const idx=state.loanRank.targetSlot??5;
-        state.slots[idx]=makeLoanSlot(pick.offer);
-        refreshSlot(ctx,root,idx);
-        recompute(ctx,root,true);
+        requestLiveFriends(ctx,root,false,changed=>{
+          const current=state.friends.find(c=>c.key===pick.offer.key);
+          if(!current||changed){
+            const host=root.querySelector('#bc584-rank-host');
+            if(host)host.textContent='好友列表或设置已变，请重新比较。试算队没有改动。';
+            return;
+          }
+          state.slots[idx]=makeLoanSlot(current);
+          refreshSlot(ctx,root,idx);
+          recompute(ctx,root,true);
+        });
         return;
       }
       if(btn.dataset.bc584Role){
@@ -1162,7 +1238,11 @@
   G.PCBossCalc584={
     FRIENDS_BONUS,MODE_LABELS,wilson95,listBosses,bossModesOf,defaultModeOf,
     toSimMember,checkLegal,simulateTeam,rankLoans,snapshotLoanCards,
-    openWith,renderPage,bindEvents,
+    openWith,renderPage,bindEvents,resetOwner,
+    reloadFriends(ctx,root){
+      if(!root||state.owner!==ctx.PCP?.ugOwner?.(ctx.SNAP))return;
+      cancelFriendRead?.();state.friendsStatus='idle';requestLiveFriends(ctx,root,true);
+    },
     _state:state
   };
 })(typeof globalThis!=='undefined'?globalThis:window);

@@ -102,7 +102,7 @@ function sendMessage(msg,cb,senderUrl){
     // A background listener can claim the request asynchronously (notably the
     // underground reader, whose private list must stay in memory).
     if(!sent&&!wait&&(msg?.pcp==='readFriends570'||msg?.pcp==='readFriendsAnyTab584')){
-      respond({ok:true,cards:readBattleLoans588()});
+      respond(pageFriends662(msg.owner,'cards'));
     }else if(!wait)respond();else if(!sent)setTimeout(respond,45000);
   });
 }
@@ -120,30 +120,31 @@ function roots588(){
   roots.add(sandbox588);roots.add(page);
   return [...roots];
 }
+function pageFriends662(owner,kind){
+  if(!owner||page.navigator?.onLine===false||sandbox588.ONLINE===0)return {ok:false,cards:[]};
+  try{
+    for(const root of roots588()){
+      if(!root.Cloud?.friends?.loaded)continue;
+      const result=page.PCP?.friendPage662?.(owner,kind,root);
+      if(result?.ok)return result;
+      break;
+    }
+  }catch{}
+  return {ok:false,cards:[]};
+}
+// Compatibility helper for manual offline previews only. Never use snapshot
+// copies to answer a live request from the planner.
 function readBattleLoans588(){
   const roots=roots588(),cards=[];
   try{
-    if(page.navigator?.onLine!==false&&sandbox588.ONLINE!==0)for(const root of roots){
-      if(root.ONLINE===0||root.navigator?.onLine===false)break;
-      const friends=root.Cloud?.friends;
-      if(!friends?.loaded||!Array.isArray(friends.list))continue;
-      for(const [fi,f] of friends.list.entries()){
-        if(f?.status!=='accepted'||!Array.isArray(f.lend)||!f.lend.length)continue;
-        let tier=0;
-        if(typeof root.FriendLend?.total==='function'&&typeof root.FriendGifts?.level==='function'){
-          const level=+root.FriendGifts.level(root.FriendLend.total(f));
-          if(Number.isInteger(level)&&level>=0&&level<=4)tier=level;
-        }
-        for(const [oi,o] of f.lend.entries()){
-          if(!o||!Number.isInteger(+o.id)||!Number.isInteger(+o.level))continue;
-          const s=+!!o.shiny;
-          const sb=s&&o.sb!=null&&Number.isFinite(+o.sb)?Math.min(20,Math.max(0,Math.floor(+o.sb))):10;
-          cards.push({key:'live588-'+fi+'-'+oi,i:+o.id,l:+o.level,r:+o.rank||0,s,sb,tier,bonus:bonuses588[tier]});
-        }
-      }
-      return cards;
+    for(const root of roots){
+      if(!root.Cloud?.friends?.loaded)continue;
+      const owner=page.PCP?.ugOwner?.({seed:root.Game?.S?.trainer});
+      const data=pageFriends662(owner,'cards');
+      if(data.ok)return data.cards;
+      break;
     }
-  }catch{cards.length=0}
+  }catch{}
   try{
     let raw;
     for(const root of roots){
@@ -222,8 +223,11 @@ window.addEventListener('message',e=>{
      e.source!==planner588.frame.contentWindow||!e.source||e.origin!==location.origin)return;
   // game.js also handles this message in extensions. Reply only once here.
   e.stopImmediatePropagation();
-  const cards=readBattleLoans588();
-  e.source.postMessage({pcp:'friends584',tk:planner588.tk,ok:cards.length>0,cards},location.origin);
+  const {owner,requestId}=e.data;
+  if(!owner||typeof requestId!=='string'||!requestId||requestId.length>80)return;
+  const result=pageFriends662(owner,'cards');
+  e.source.postMessage({pcp:'friends584',tk:planner588.tk,owner,requestId,ok:!!result.ok,
+    cards:result.cards||[],nextIn:result.nextIn??null},location.origin);
 },true);
 runtime.openPlanner403=(frame,params)=>{
   const panel={frame,tk:new URLSearchParams(params).get('tk')};

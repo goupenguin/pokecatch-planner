@@ -163,8 +163,10 @@ async function main(){
       const iframe=document.createElement('iframe');
       document.body.append(iframe);
       const source=iframe.contentWindow,tk=test588.panel(iframe);
-      window.Cloud={friends:{loaded:true,isTest:true,list:[{status:'accepted',uid:'private',tier570:2,
-        lend:[{id:25,level:80,rank:3,shiny:true,sb:8}]}]}};
+      const trainer={since:123,id:91},owner=PCP.ugOwner({seed:trainer});
+      window.Game={S:{trainer}};
+      window.Cloud={friends:{loaded:true,isTest:true,list:[{status:'accepted',uid:'private',pts:15,
+        lend:[{u:1,id:25,level:80,rank:3,shiny:true,sb:8}]}]}};
       try{
         const response=new Promise((resolve,reject)=>{
           const timer=setTimeout(()=>reject(Error('no bridge reply')),1000);
@@ -172,9 +174,9 @@ async function main(){
             if(e.data?.pcp==='friends584'){clearTimeout(timer);resolve(e.data.cards)}
           });
         });
-        dispatchEvent(new MessageEvent('message',{source,data:{pcp:'request-friends584',tk}}));
+        dispatchEvent(new MessageEvent('message',{source,data:{pcp:'request-friends584',tk,owner,requestId:'qa'}}));
         return await response;
-      }finally{test588.panel(null);iframe.remove();delete window.Cloud}
+      }finally{test588.panel(null);iframe.remove();delete window.Cloud;delete window.Game}
     });
     assert.equal(reply.length,1);
     assert.equal(reply[0].bonus,6);

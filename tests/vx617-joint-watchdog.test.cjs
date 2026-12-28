@@ -100,17 +100,15 @@ async function testFriendBridgeUnit() {
 
   // Mount into fake DOM-like element by calling requestLiveFriends via refresh-friends click simulation:
   // Verify 5 consecutive timeouts leave ZERO leaked window message listeners!
+  const handlers = {}, statusNode = { textContent: '' };
+  const fakeRoot = {
+    querySelector(sel) { return sel === '#bc584-fstatus' ? statusNode : null; },
+    addEventListener(type, fn) { handlers[type] = fn; }
+  };
+  ctx.PCBossCalc584.renderPage(appCtx);
+  ctx.PCBossCalc584.bindEvents(fakeRoot, appCtx);
   for (let i = 0; i < 5; i++) {
     let updates = 0;
-    // Use render + synthetic root to exercise bindEvents & refresh-friends
-    const handlers = {};
-    const statusNode = { textContent: '' };
-    const fakeRoot = {
-      querySelector(sel) { return sel === '#bc584-fstatus' ? statusNode : null; },
-      addEventListener(type, fn) { handlers[type] = fn; }
-    };
-    ctx.PCBossCalc584.renderPage(appCtx);
-    ctx.PCBossCalc584.bindEvents(fakeRoot, appCtx);
     if (i > 0) {
       handlers.click({ target: { closest: () => ({ dataset: { bc584Act: 'refresh-friends' } }) } });
       assert.equal(parentPosts.at(-1).force, true, 'manual refresh passes force:true');
@@ -124,7 +122,7 @@ async function testFriendBridgeUnit() {
   }
 
   // Now verify fallback: parent replies ok:false -> falls back to runtime readFriendsAnyTab584 and loads live cards!
-  runtimeReply = { ok: true, cards: [{ key: 'rt-0', i: 461, l: 100, r: 5, s: 1, sb: 20, tier: 4, bonus: 15, source: '在线好友' }] };
+  runtimeReply = { ok: true, owner:ctx.PCP.ugOwner(snap), cards: [{ key: 'rt-0', i: 461, l: 100, r: 5, s: 1, sb: 20, tier: 4, bonus: 15, source: '在线好友' }] };
   const handlers2 = {};
   const statusNode2 = { textContent: '' };
   const fakeRoot2 = {
@@ -132,15 +130,17 @@ async function testFriendBridgeUnit() {
     addEventListener(type, fn) { handlers2[type] = fn; }
   };
   ctx.PCBossCalc584.bindEvents(fakeRoot2, appCtx);
+  const beforeClick=parentPosts.length;
   handlers2.click({ target: { closest: () => ({ dataset: { bc584Act: 'refresh-friends' } }) } });
+  assert.equal(parentPosts.length,beforeClick,'reopened panel coalesces a second read');
   assert.equal(msgListeners.size, 1);
   const [onMsg] = [...msgListeners];
-  onMsg({ source: ctx.parent, data: { pcp: 'friends584', tk: 'tk-617', ok: false, cards: [] } });
+  onMsg({ source: ctx.parent, data: { pcp: 'friends584', tk: 'tk-617', requestId:parentPosts.at(-1).requestId, owner:ctx.PCP.ugOwner(snap), ok: false, cards: [] } });
   await new Promise(r => setImmediate(r));
   await new Promise(r => setImmediate(r));
   assert.equal(msgListeners.size, 0, 'listener cleaned up on fallback');
   assert.equal(runtimeCalls, 1, 'fell back to readFriendsAnyTab584 when parent had no live list');
-  assert.match(statusNode2.textContent, /已同步 1 张在线好友借宠/);
+  assert.match(statusNode2.textContent, /游戏列表中有 1 只借宠/);
 
   // Verify bg.js readFriendsAnyTab584 multi-tab scan (skips unloaded background tab 1, reads loaded active tab 2)
   const bgEvents = () => { const s = new Set(); return { addListener: f => s.add(f), removeListener: f => s.delete(f), emit: (...a) => { for (const f of s) f(...a); } }; };
@@ -156,16 +156,16 @@ async function testFriendBridgeUnit() {
     scripting: {
       executeScript: async ({ target }) => {
         visitedTabs.push(target.tabId);
-        if (target.tabId === 20) return [{ result: { ok: true, cards: [{ key: 'tab584-0-0', i: 384, l: 100, r: 5, s: 1, sb: 18, tier: 4, bonus: 15, source: '在线好友' }] } }];
+        if (target.tabId === 20) return [{ result: { ok: true, owner:ctx.PCP.ugOwner(snap), cards: [{ key: 'tab584-0-0', i: 384, l: 100, r: 5, s: 1, sb: 18, tier: 4, bonus: 15, source: '在线好友' }] } }];
         return [{ result: { ok: false, cards: [] } }];
       }
     },
     alarms: { getAll: async () => [], onAlarm: bgEvents() },
     storage: { onChanged: bgEvents(), local: { get: async () => ({}) } }
   };
-  const bgCtx = vm.createContext({ browser: bgApi, Date, setTimeout, clearTimeout, URL, Blob, fetch: async () => ({ ok: true, text: async () => '' }) });
+  const bgCtx = vm.createContext({ browser: bgApi, PCP:ctx.PCP, Date, setTimeout, clearTimeout, URL, Blob, fetch: async () => ({ ok: true, text: async () => '' }) });
   vm.runInContext(read('chrome/bg.js'), bgCtx, { filename: 'bg.js' });
-  const tabReply = await new Promise(r => onMessage.emit({ pcp: 'readFriendsAnyTab584' }, {}, r));
+  const tabReply = await new Promise(r => onMessage.emit({ pcp: 'readFriendsAnyTab584', owner:ctx.PCP.ugOwner(snap) }, {}, r));
   assert.equal(tabReply.ok, true);
   assert.equal(tabReply.cards.length, 1);
   assert.equal(visitedTabs[0], 20, 'active game tab queried first');
@@ -291,7 +291,7 @@ async function testBrowserBehaviors() {
             sendMessage: async m => {
               window.__testStore617.bridgeCalls.push(m?.pcp);
               if (m?.pcp === 'readFriends570') {
-                return window.__mockFriends570 || { ok: false, reason: 'not-loaded' };
+                return window.__mockFriends570 ? {...window.__mockFriends570,owner:m.owner} : { ok: false, reason: 'not-loaded' };
               }
               return {};
             }

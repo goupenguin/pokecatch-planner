@@ -5899,6 +5899,12 @@ async function travelToChapter(ci,allowed=null,why108='手动前往',feedback178
 const PANEL_IDS=new Set();function panelCmd(kind,id){if(id){if(PANEL_IDS.has(id))return;PANEL_IDS.add(id);if(PANEL_IDS.size>50)PANEL_IDS.delete(PANEL_IDS.values().next().value)}window.__pcpTlAt=Date.now();if(kind==='close')close();else{collapse();try{window.__pcpSetMini&&window.__pcpSetMini(false)}catch(err){swallow588('hud.mini',err)}}}
 /* 双保险：面板里的「— 缩小」「关闭」同时经扩展消息通道（后台转发 / 直接发到本标签页）送到这里，postMessage 被拦也照样生效 */
 try{onExtension588(B.runtime.onMessage,m=>{if(dead()||!m||typeof m!=='object')return;if(m.pcp==='panel-collapse')panelCmd('collapse',m.id);else if(m.pcp==='panel-close')panelCmd('close',m.id)})}catch(err){swallow588('bridge.panel',err)}
+// Firefox MV2 can read its own page without a MAIN-world scripting permission.
+try{onExtension588(B.runtime.onMessage,(m,s,send)=>{
+  if(m?.pcp!=='pageFriends662'||dead()||s?.id!==B.runtime.id||!['cards','directory'].includes(m.kind))return;
+  try{send(localFriends662(m.owner,m.kind))}
+  catch(err){swallow588('friend.page',err);send({ok:false})}
+})}catch(err){swallow588('friend.bind',err)}
 // Native Pokémon card and move drawer. Only the game's own click handler changes bans.
 let moveTip93=null,focus93='',watch93=null,tipOwner94='',frame95=0;
 const states95=new WeakMap(),live95=new Map();
@@ -6155,42 +6161,20 @@ onWin('message',e=>{if(!pcpFromPanel(e)||!e.data||typeof e.data!=='object')retur
     return;
   }
   if(e.data.pcp==='request-friends584'&&fr&&e.source===fr.contentWindow&&e.data.tk===PCP_TK){
-    const force584=!!e.data.force;
+    const {owner,requestId}=e.data;
+    if(typeof requestId!=='string'||!requestId||requestId.length>80||typeof owner!=='string'||!owner)return;
     (async()=>{
+      let result;
       try{
-        let list=force584?null:cloudLiveList566();
-        if(!list&&typeof refreshFriendBridge570==='function')list=await refreshFriendBridge570(force584);
-        if(!list)list=cloudLiveList566();
-        if(dead()||e.source!==fr?.contentWindow)return;
-        const cards=[];
-        if(Array.isArray(list)){
-          const bonusMap=[0,3,6,10,15];
-          let fi=0;
-          for(const f of list){
-            if(!f||f.status!=='accepted'||!Array.isArray(f.lend)||!f.lend.length)continue;
-            const from=String(f.uid||'');
-            let tier=Number.isInteger(f.tier570)&&f.tier570>=0&&f.tier570<=4?f.tier570:(typeof cloudFriendTier555==='function'&&from?cloudFriendTier555(from):0);
-            if(!Number.isInteger(tier)||tier<0||tier>4)tier=0;
-            const bonus=bonusMap[tier];
-            let oi=0;
-            for(const o of f.lend){
-              if(!o||!Number.isInteger(+o.id)||!Number.isInteger(+o.level))continue;
-              const s=+!!o.shiny;
-              const sb=s&&Number.isFinite(+o.sb)&&+o.sb>=0?Math.min(20,Math.floor(+o.sb)):10;
-              // Anonymized memory-only payload: zero friend UID/nickname, zero storage persistence.
-              cards.push({key:'live584-'+fi+'-'+oi,i:+o.id,l:+o.level,r:+o.rank||0,s,...(s?{sb}:{}),tier,bonus,source:'在线好友'});
-              oi++;
-            }
-            fi++;
-          }
-        }
-        fr.contentWindow?.postMessage({pcp:'friends584',tk:PCP_TK,ok:cards.length>0,cards},'*');
-      }catch(err){
-        swallow588('friend.request584',err);
-        if(!dead()&&e.source===fr?.contentWindow)try{
-          fr.contentWindow?.postMessage({pcp:'friends584',tk:PCP_TK,ok:false,cards:[]},'*');
-        }catch(err){swallow588('friend.reply584',err)}
-      }
+        result=localFriends662(owner,'cards');
+        if(!result.ok)result=await B.runtime.sendMessage({pcp:'readFriendsAnyTab584',owner});
+      }catch(err){swallow588('friend.request584',err)}
+      if(dead()||e.source!==fr?.contentWindow)return;
+      const ok=!!result?.ok&&result.owner===owner&&Array.isArray(result.cards);
+      try{
+        fr.contentWindow.postMessage({pcp:'friends584',tk:PCP_TK,requestId,owner,ok,
+          cards:ok?result.cards:[],nextIn:ok?result.nextIn:null,visibleOnly:!!result?.visibleOnly},'*');
+      }catch(err){swallow588('friend.reply584',err)}
     })();
     return;
   }
@@ -11006,7 +10990,7 @@ function cloudFriendSb559(uid){
   try{
     const root=globalThis.window?.wrappedJSObject||globalThis.window;
     const list=root?.Cloud?.friends?.loaded&&Array.isArray(root.Cloud.friends.list)?root.Cloud.friends.list:
-      (bridgeFriends570?.list&&Date.now()-bridgeFriends570.at<4500?bridgeFriends570.list:null);
+      (freshBridge570()?bridgeFriends570.list:null);
     if(!list)return undefined;
     const f=Array.from(list).find(x=>x&&x.status==='accepted'&&String(x.uid)===m[1]);
     const o=Array.from(f?.lend||[]).find(x=>x&&String(x.u)===m[2]);
@@ -11032,6 +11016,52 @@ function friendCard472(cell){
     r:['','I','II','III','IV','V'].indexOf(cell.querySelector('.rk-n')?.textContent.trim()||''),
     s,...(sb!==undefined?{sb}:{}),tier:+tier};
 }
+// Some builds expose only rendered rows. Read the active, already-open UI.
+// Do not switch tabs, trigger an official refresh, or infer loans from a friend's team.
+function localFriends662(owner,kind){
+  const unavailable={ok:false};
+  const page=window.wrappedJSObject||window;
+  if(!owner||dead()||navigator.onLine===false||page?.ONLINE===0)return unavailable;
+  if(page?.Game?.S&&page?.Cloud?.friends)return PCP.friendPage662(owner,kind,page);
+  const snap=snapshot20(false);
+  if(!snap||owner!==PCP.ugOwner(snap)||!saveRaw||rawSave()!==saveRaw||conflict103())return unavailable;
+  const panel=document.querySelector('#screen-friends.active #friends-root');
+  const me=panel?.querySelector('.fr-me > b');
+  const trainer=saveObject?.trainer;
+  if(me&&trainer&&(me.firstChild?.textContent?.trim()!==String(trainer.name||'').trim()||
+     trainer.tag!=null&&me.querySelector('.tag')?.textContent!=='#'+trainer.tag))return unavailable;
+  const refresh=panel?.querySelector('[data-fr-next]');
+  const parts=refresh?.querySelector('.fr-next')?.textContent.match(/\d+/g)?.map(Number);
+  const minutes=parts?.length===2?parts[0]*60+parts[1]:parts?.length===1?parts[0]:refresh?.querySelector('[data-fr-refresh]')?0:null;
+  const nextIn=minutes!=null&&minutes<=180?minutes*60000:null;
+  if(kind==='directory'){
+    if(!me||!refresh)return unavailable;
+    const friends=[];
+    for(const el of panel.querySelectorAll('.fr-row[data-fr-open]')){
+      const id=el.dataset.frOpen,level=el.querySelector('.fr-fl .fg-hb span')?.textContent?.trim();
+      if(!id||!/^[0-4]$/.test(level)||el.closest('[hidden],[inert]'))continue;
+      const name=el.querySelector('.fr-nm')?.firstChild?.textContent?.trim().slice(0,24)||'';
+      const pair=el.querySelector('.fr-fl .fg-tr > span')?.textContent.match(/(\d+)\s*\/\s*(\d+)/);
+      const tier=+level,pts=pair?+pair[1]:null,nextPts=pair?Math.max(0,+pair[2]-pts):null;
+      friends.push({name,group:PCP.inputHash(id),tier,pts,nextPts,lendCount:null});
+    }
+    return {ok:true,owner,friends,visibleOnly:true,nextIn};
+  }
+  const box=document.querySelector('#evt-pick.open #evt-lend:not([hidden])');
+  if(kind!=='cards'||!box||box.closest('[hidden],[inert]')||!box.querySelector('.evt-lend-grid'))return unavailable;
+  const cards=[],day=PCP.ugDate(),seen=new Set();
+  for(const cell of box.querySelectorAll('.evt-lend-grid .pc-cell[data-uid]')){
+    const row=friendCard472(cell);
+    if(!row||!Number.isInteger(row.i)||row.i<1||!Number.isInteger(row.l)||row.l<1||row.l>100||
+        row.r<0||!canBorrow472(row.uid,snap.ugLend440,day)||seen.has(row.uid))continue;
+    seen.add(row.uid);
+    const hash=PCP.inputHash(row.uid),old=snap.ugLend440?.copies?.[hash];
+    const sb=row.sb??(sameFriend472(row,old)?old.sb:undefined);
+    cards.push({key:'live:'+hash,group:PCP.inputHash(row.uid.split(':')[1]),i:row.i,l:row.l,r:row.r,
+      s:row.s,sb:sb??10,tier:row.tier,bonus:[0,3,6,10,15][row.tier],visibleOnly:true,...(row.s&&sb==null?{unknownSb:true}:{})});
+  }
+  return {ok:true,owner,cards,visibleOnly:true,nextIn};
+}
 function friendSlots472(pk){
   return [...pk.querySelectorAll('#evt-team > .slot[data-uid]:not(.evt-gone)')].map(el=>el.dataset.uid).filter(Boolean);
 }
@@ -11042,20 +11072,16 @@ function cloudFriendTier555(from){
     if(root?.Cloud?.friends?.loaded){
       const f=Array.from(root.Cloud.friends.list||[]).find(x=>x&&x.status==='accepted'&&String(x.uid)===from);
       if(!f)return -1;
-      if(typeof root.FriendLend?.total==='function'&&typeof root.FriendGifts?.level==='function'){
-        const lv=+root.FriendGifts.level(root.FriendLend.total(f));
-        return Number.isInteger(lv)&&lv>=0&&lv<=4?lv:-1;
-      }
       if(!Number.isFinite(+f.pts))return -1;
       const levels=Array.from(root.CONFIG?.FRIENDS?.LEVELS||[1,15,40,80],Number);
-      const fp=typeof rawSave==='function'&&JSON.parse(rawSave()||'null')?.fl?.fp?.[from];
+      const fp=root.Game?.S?root.Game.S.fl?.fp?.[from]:typeof rawSave==='function'&&JSON.parse(rawSave()||'null')?.fl?.fp?.[from];
       const local=f.since&&Array.isArray(fp)&&fp[1]===f.since?(+fp[0]||0):0;
       const remote=f.since&&Array.isArray(f.fpIn)&&f.fpIn[1]===f.since?(+f.fpIn[0]||0):0;
       const total=(+f.pts||0)+local+remote;
       return levels.filter(x=>total>=x).length;
     }
     // VX570: Read-only MAIN-world friend bridge fallback for Chrome MV3 isolated world.
-    if(bridgeFriends570?.list&&Date.now()-bridgeFriends570.at<4500){
+    if(freshBridge570()){
       const f=bridgeFriends570.list.find(x=>x&&x.status==='accepted'&&String(x.uid)===from);
       if(!f)return -1;
       if(Number.isInteger(f.tier570)&&f.tier570>=0&&f.tier570<=4)return f.tier570;
@@ -11113,38 +11139,54 @@ function canBorrow472(uid,fl,day){
 }
 let fillOpenPicker=null,progressPicker640=null,batchFriends514=null,batchTurbo566=null,verifyLoansMem566=null,warmLoanWorker566=null;
 let bridgeFriends570=null,bridgePromise570=null;
+function bridgeOwner570(){
+  return typeof saveSnapshot!=='undefined'&&saveSnapshot?PCP.ugOwner(saveSnapshot):null;
+}
+function freshBridge570(ms=4500){
+  return !!(bridgeFriends570?.list&&bridgeFriends570.owner===bridgeOwner570()&&
+    Date.now()-bridgeFriends570.at<ms&&navigator.onLine!==false&&globalThis.window?.ONLINE!==0);
+}
 async function refreshFriendBridge570(force=false){
   try{
-    if(navigator.onLine===false||globalThis.window?.ONLINE===0){bridgeFriends570=null;return null}
+    if(navigator.onLine===false||globalThis.window?.ONLINE===0){bridgeFriends570=bridgePromise570=null;return null}
     const root=globalThis.window?.wrappedJSObject||globalThis.window;
-    if(root?.Cloud?.friends?.loaded&&Array.isArray(root.Cloud.friends.list))return root.Cloud.friends.list;
-    if(!force&&bridgeFriends570&&Date.now()-bridgeFriends570.at<4000)return bridgeFriends570.list;
-    if(bridgePromise570)return bridgePromise570;
+    const owner=bridgeOwner570();
+    if(root?.Cloud?.friends?.loaded&&Array.isArray(root.Cloud.friends.list))return cloudLiveList566();
+    if(!owner)return null;
+    if(!force&&freshBridge570(4000))return bridgeFriends570.list;
+    if(bridgePromise570?.owner===owner)return bridgePromise570.pending;
     const B0=globalThis.browser||globalThis.chrome;
     if(typeof B0?.runtime?.sendMessage!=='function')return null;
-    bridgePromise570=Promise.race([
-      Promise.resolve(B0.runtime.sendMessage({pcp:'readFriends570'})).catch(err=>{swallow588('friend.read',err);return null}),
-      new Promise(r=>setTimeout(()=>r(null),force?1400:750))
+    const job={owner};bridgePromise570=job;
+    let timeout;
+    job.pending=Promise.race([
+      Promise.resolve(B0.runtime.sendMessage({pcp:'readFriends570',owner})).catch(err=>{swallow588('friend.read',err);return null}),
+      new Promise(r=>{timeout=setTimeout(()=>r(null),force?1400:750)})
     ]).then(res=>{
-      bridgePromise570=null;
-      if(res&&res.ok&&Array.isArray(res.list)){
-        bridgeFriends570={at:Date.now(),list:res.list};
+      clearTimeout(timeout);
+      if(bridgePromise570!==job)return null;
+      bridgePromise570=bridgeFriends570=null;
+      if(res?.ok&&res.owner===owner&&owner===bridgeOwner570()&&Array.isArray(res.list)&&
+         navigator.onLine!==false&&globalThis.window?.ONLINE!==0){
+        bridgeFriends570={at:Date.now(),owner,list:res.list};
         return res.list;
       }
-      bridgeFriends570=null;
       return null;
     });
-    return bridgePromise570;
-  }catch(err){swallow588('friend.bridge',err);bridgePromise570=null;return null}
+    return job.pending;
+  }catch(err){swallow588('friend.bridge',err);bridgePromise570=bridgeFriends570=null;return null}
 }
 function cloudLiveList566(){
   try{
     if(navigator.onLine===false||globalThis.window?.ONLINE===0)return null;
     const root=globalThis.window?.wrappedJSObject||globalThis.window;
     const fr=root?.Cloud?.friends;
-    if(fr?.loaded&&Array.isArray(fr.list)&&(root.Cloud?.user||fr.isTest))return fr.list;
-    if(bridgeFriends570?.list&&Date.now()-bridgeFriends570.at<4500)return bridgeFriends570.list;
-    return null;
+    if(fr){
+      const t=root.Game?.S?.trainer,owner=bridgeOwner570();
+      if(t&&owner&&PCP.ugOwner({seed:{since:t.since??'',id:t.id??''}})!==owner)return null;
+      return fr.loaded&&Array.isArray(fr.list)&&(root.Cloud?.user||fr.isTest)?fr.list:null;
+    }
+    return freshBridge570()?bridgeFriends570.list:null;
   }catch(err){swallow588('friend.list',err);return null}
 }
 function cloudRead566(list,snap,bays,day){

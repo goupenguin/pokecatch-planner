@@ -208,21 +208,22 @@ async function worker(){
 
 async function directory(){
   const bg=read('bg'),idx=bg.indexOf("if(m?.pcp!=='readFriendDirectory633')");
-  const handler=bg.slice(bg.lastIndexOf('B.runtime.onMessage.addListener',idx),bg.indexOf('B.runtime.onMessage.addListener',idx));
+  const handler=bg.slice(bg.lastIndexOf('B.runtime.onMessage.addListener',idx),bg.indexOf('B.runtime.onMessage.addListener',idx))+
+    section(bg,'function readMatchingFriends662','// VX567:');
   let listener,online=true,seen=[];
-  const list=[{uid:'A',name:'<b>test</b>#1234',status:'accepted',pts:13,lend:[{},{}]},
-    {uid:'B',name:'x'.repeat(35),status:'accepted',pts:80},
+  const list=[{uid:'A',name:'<b>test</b>#1234',status:'accepted',pts:13,since:3,fpIn:[1,3],lend:[{},{}]},
+    {uid:'B',name:'x'.repeat(35),status:'accepted',pts:80,since:3,fpIn:[1,3]},
     {uid:'never',name:'hidden',status:'pending'}];
   const B={runtime:{id:'fixture',onMessage:{addListener:f=>{listener=f}}},
     tabs:{query:async q=>{assert.equal(q.url,'https://pokecatch-online.app/*');return [{id:2},{active:true,id:1}]}},
-    scripting:{executeScript:async ({target,world,func})=>{
+    scripting:{executeScript:async ({target,world,func,args})=>{
       seen.push(target.tabId);assert.equal(world,'MAIN');
-      const window={Cloud:{friends:{loaded:true,list}},FriendLend:{total:f=>f.pts+1},
+      const window={Game:{S:{trainer:snap.seed}},navigator:{onLine:online&&target.tabId===2},Cloud:{user:{},friends:{loaded:true,list}},
         FriendGifts:{level:pts=>[1,15,40,80].filter(n=>n<=pts).length}};
-      return [{result:vm.runInNewContext('('+func.toString()+')()',{window,navigator:{onLine:online&&target.tabId===2}})}];
+      return [{result:vm.runInNewContext('('+func.toString()+')(...args)',{window,args})}];
     }}};
-  vm.runInNewContext(handler,{B,bgSwallow588(){throw Error('unexpected error')}});
-  const send=()=>new Promise(resolve=>listener({pcp:'readFriendDirectory633'},{id:'fixture'},resolve));
+  vm.runInNewContext(handler,{B,PCP,bgSwallow588(){throw Error('unexpected error')}});
+  const send=()=>new Promise(resolve=>listener({pcp:'readFriendDirectory633',owner:PCP.ugOwner(snap)},{id:'fixture'},resolve));
   const result=structuredClone(await send());
   assert.deepEqual(seen,[1,2]);assert(result.ok);
   assert.deepEqual(result.friends,[{group:groups[0],name:'<b>test</b>',tier:1,pts:14,nextPts:1,lendCount:2},
@@ -254,7 +255,7 @@ async function ui(engine,payload){
           window.cache633=structuredClone(o);return finish(undefined,cb);
         }
       }},runtime:{sendMessage(m,cb){
-        if(JSON.stringify(m)!=='{"pcp":"readFriendDirectory633"}')throw Error('unexpected payload');
+        if(m.pcp!=='readFriendDirectory633'||m.owner!==payload.owner)throw Error('unexpected owner');
         return finish(window.offline633?{ok:false}:payload,cb);
       }}};
       if(engine==='firefox')window.browser=api;
@@ -263,7 +264,7 @@ async function ui(engine,payload){
     const app=read('app');
     assert(app.includes('$'+'{priorityUI633.html()}'));
     const script=section(app,'let swallowed600','// One clock drives')+section(app,'const priorityUI633=','// ---------- 提醒设置')+
-      "const SNAP={},PREF={},D={},displayScale=100,status74='',owner7=()=>null,PCP_VERSION_SAFE=()=>'',"+
+      "const SNAP={seed:{id:2,since:3}},PREF={},D={},displayScale=100,status74='',owner7=()=>null,PCP_VERSION_SAFE=()=>'',"+
       "PCR={norm:()=>({on:{}}),events:()=>[],KINDS:[],resetHM:()=>''},select7=()=>'',tradeAnnoCard=()=>'',health74=()=>'';"+
       section(app,'function reminderPage()',"pcpAppBus588.on(document,'change'")+
       "document.querySelector('main').innerHTML=reminderPage();";

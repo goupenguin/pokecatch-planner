@@ -385,6 +385,7 @@ pcpAppBus588.on(document,'click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;pcpAppBus588.on(document,'click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b||b.disabled||b.getAttribute('aria-disabled')==='true')return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(e){report588('bridge.reset',e)}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   pcpAppBus588.on(window,'message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['6.5.12','首领试算只比较本号当前列表，支持锁定好友。换号、断线或好友撤回后清除旧排名，保留手动试算队。'],
   ['6.5.11','修复首领计算器改口味时报错。借宠按所选场次复测，全胜再比速度。喂糖时核对数量，转用神奇糖前重查预留和开关。'],
   ['6.5.10','6.5.10：糖果工厂会把练好的毕业队和其他可用队伍放在一起模拟。同分优先用毕业队，换人时显示收益差，还能查看每层对手。'],
   ['6.5.9','首领详情和悬浮条统一估算还要打多少场。输掉的场次不算投球，算上当前莓果加成和连续 250 球未中的保底。'],
@@ -6644,7 +6645,10 @@ function syncSnipeLog(){
   }catch(e){report588('snipe.read',e)}
 }
 try{(globalThis.browser||globalThis.chrome).storage.onChanged.addListener((changes,area)=>{
-  if(area==='local'&&changes.pcpPriorityFriends633)priorityUI633.changed(changes.pcpPriorityFriends633.newValue);
+  if(area==='local'&&changes.pcpPriorityFriends633){
+    priorityUI633.changed(changes.pcpPriorityFriends633.newValue);
+    if(TAB==='bosscalc')window.PCBossCalc584?.reloadFriends?.(bossCalcCtx584(),document.getElementById('bc584-root'));
+  }
   if(area==='local'&&snipeKey&&(changes.pcpSync||changes.pcpPaused||changes['pcpTraceLast_'+PCP.ugOwner(SNAP)]))readSnipeSync();
   if(area!=='local'||!snipeKey||!changes[snipeKey])return;
   snipeRevision++;
@@ -8114,10 +8118,14 @@ const priorityUI633=(()=>{
       busy=true;message='正在读取好友列表…';paint();
       const at=revision;
       try{
-        const result=await call(api.runtime,'sendMessage',{pcp:'readFriendDirectory633'});
-        if(at!==revision)return;
-        if(!result?.ok||!Array.isArray(result.friends))throw Error('offline');
-        friends=result.friends;message=friends.length?'':'还没有已添加的好友。';
+        const owner=PCP.ugOwner(SNAP);
+        if(!owner)throw Error('offline');
+        const result=await call(api.runtime,'sendMessage',{pcp:'readFriendDirectory633',owner});
+        if(at!==revision||owner!==PCP.ugOwner(SNAP))return;
+        if(!result?.ok||result.owner!==owner||!Array.isArray(result.friends))throw Error('offline');
+        friends=result.friends;
+        const minutes=Number.isFinite(result.nextIn)?Math.ceil(result.nextIn/60000):null;
+        message=friends.length?'读到 '+friends.length+' 位好友。'+(minutes==null?'游戏每 3 小时更新，具体时间见好友页。':minutes?'读取时距离更新约 '+minutes+' 分钟。':'请在游戏内查看更新。'):'还没有已添加的好友。';
       }catch(e){friends=null;message='请先打开游戏并联网，等好友列表加载后再试。'}
       finally{busy=false;paint()}
       return;
@@ -10207,7 +10215,7 @@ function setSnap(s,src){if(!s||!s.mons)return;if(!dataReady){pendingSnap={s,src}
   clearDeferred572();lastLiveCalcAt572=Date.now();
   trainingView165=null;homeStoneCache=null;
   if($('#recalc-panel')){$('#recalc-panel').hidden=false;$('#recalc-all').hidden=false}
-  if(ownerChanged588){stopJobs588();priorityUI633.reset();skillSpecs.clear();picked94=null;skillFailed='';dailyFold486=null;MAINHTML=null}
+  if(ownerChanged588){stopJobs588();window.PCBossCalc584?.resetOwner?.();priorityUI633.reset();skillSpecs.clear();picked94=null;skillFailed='';dailyFold486=null;MAINHTML=null}
   if(SNAP&&!panelChanged638)carryPanel638(SNAP,s);
   const nextShiny=C.shinyCtx(s);
   if(TAB==='home'&&SH?.reg!==nextShiny.reg&&document.querySelector('[data-fold="regions"]>div'))MAINHTML=null;

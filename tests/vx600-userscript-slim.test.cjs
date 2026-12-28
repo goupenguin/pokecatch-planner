@@ -91,7 +91,8 @@ async function smoke(engine){
         const hash=await crypto.subtle.digest('SHA-256',bytes);
         hashes[name]=Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('');
       }
-      window.Cloud={friends:{loaded:true,list:[{status:'accepted',lend:[{id:25,level:92}]}]}};
+      window.Game={S:{trainer:{id:1,since:2}}};
+      window.Cloud={user:{},friends:{loaded:true,list:[{uid:'qa',status:'accepted',lend:[{u:4,id:25,level:92}]}]}};
       const cards=window.__pcpLoanBridge588.readBattleLoans588();
       const worker=localWorker403(api.runtime.getURL('save-worker.js'));
       const reply=await new Promise((resolve,reject)=>{
@@ -106,7 +107,9 @@ async function smoke(engine){
       return {hashes,cards,reply,update,version:pcpPubUpdate?.version,writes:window.saveWrites,save:localStorage.getItem('gachamon-save-v1')};
     },shared);
     assert.deepEqual(result.hashes,expected);
-    assert.deepEqual(result.cards,[{key:'live588-0-0',i:25,l:92,r:0,s:0,sb:10,tier:0,bonus:0}]);
+    assert.match(result.cards[0].key,/^live:[a-z0-9]+$/);
+    assert.match(result.cards[0].group,/^[a-z0-9]+$/);
+    assert.deepEqual(result.cards.map(({key,group,...c})=>c),[{i:25,l:92,r:0,s:0,sb:10,tier:0,bonus:0}]);
     assert.deepEqual(result.reply,{type:'timeTickResult',id:600,unchanged:true});
     assert.equal(result.update,'update');
     assert.equal(result.version,'99.0.0');
