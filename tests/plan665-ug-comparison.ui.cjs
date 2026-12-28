@@ -63,7 +63,14 @@ async function verify(browser){
   const fixed=()=>page.evaluate(()=>[document.querySelector('#ug-start602')?.value,localStorage.getItem('pcp-ug-start'),window.__testStore.pcpUgStart]);
   async function capture(width,height){
     await page.setViewportSize({width,height});
-    await box.evaluate(el=>el.scrollIntoView({block:'start'}));
+    await box.evaluate(el=>{
+      el.scrollIntoView({block:'start'});
+      const bottom=Math.max(0,...['header','#tabs'].map(q=>{
+        const node=document.querySelector(q);
+        return node&&['fixed','sticky'].includes(getComputedStyle(node).position)?node.getBoundingClientRect().bottom:0;
+      }));
+      if(bottom>0)scrollBy(0,-bottom-5);
+    });
     const bad=await page.evaluate(()=>[document.documentElement,...document.querySelectorAll('.ug665-compare,.ug665-compare *')].filter(n=>n.clientWidth&&n.scrollWidth>n.clientWidth+1).map(n=>[n.tagName,n.className,n.scrollWidth-n.clientWidth]));
     assert.deepEqual(bad,[]);
     if(log){
@@ -95,6 +102,13 @@ async function verify(browser){
     await page.waitForFunction(()=>document.querySelector('[data-compare108]')?.textContent==='收起对比');
     const groups=await page.evaluate(()=>window.__messages.find(m=>m.starts665)?.starts665);
     assert.equal(groups.length,4);
+    const mixed=groups.some(g=>g.best!==g.planned)&&groups.some(g=>g.best!==150);
+    assert.equal(await page.locator('[data-fold="trial108-byBay665"]').count(),Number(mixed));
+    if(mixed){
+      const combined=await page.evaluate(()=>window.__messages.find(m=>m.row?.kind==='byBay665').row);
+      assert.deepEqual(combined.trips.map(t=>t.start),groups.map(g=>g.best));
+      assert.match(await page.locator('[data-fold="trial108-byBay665"] summary').innerText(),/各队分别选起点/);
+    }
     assert.equal(await box.locator('.ug665').count(),4);
     for(const [i,g] of groups.entries()){
       assert.equal(g.planned,75);

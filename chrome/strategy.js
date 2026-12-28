@@ -83,14 +83,23 @@ function scenario(s,result,now,delay,emit,picks=[],showStarts,memo665){
   if(showStarts&&current.length){
     const peak=P.ugPeak611(s.under);
     const levels=P.ugStartFloors602.filter(v=>v===1||v>1&&v<=peak);
+    const chosen=new Map();
     showStarts(current.map(row=>{
       const team=row.team.map(u=>roster.byUid.get(String(u)));
       const tests=levels.map(st=>{
         const {start,floor,passed,failed,value,legend,direct,mega,seconds}=score(row,team,st);
         return {start,floor,passed,failed,value,legend,direct,mega,seconds};
       });
-      return {bay:row.bay,b:row.b,team:row.team.slice(),planned:row.start,options:tests};
+      const good=tests.filter(t=>t.passed>0&&t.value>0);
+      const best=good.slice().sort((a,b)=>b.value-a.value||(a.seconds||Infinity)-(b.seconds||Infinity))[0];
+      const quick=goal==='depth'?null:good.filter(t=>t.seconds>0).sort((a,b)=>b.value/b.seconds-a.value/a.seconds||b.value-a.value)[0];
+      if(best)chosen.set(row,{...row,...best});
+      return {bay:row.bay,b:row.b,team:row.team.slice(),planned:row.start,best:best?.start,quick:quick?.start,options:tests};
     }));
+    // The best start may differ by team. Leave later trips untouched and
+    // reuse the usual time/raid feasibility checks on the combined route.
+    if(chosen.size===current.length&&current.some(r=>chosen.get(r).start!==r.start)&&
+        current.some(r=>chosen.get(r).start!==150))send('byBay665',replace(chosen));
   }
   if(current.length>1){
     for(const row of current){

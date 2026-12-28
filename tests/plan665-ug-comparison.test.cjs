@@ -29,10 +29,22 @@ let n=0;
 const startTime=performance.now();
 for(let from=0;from<12;from+=4){
   const f=fixture(from),{s,result}=f,{starts,events}=inspect(f);
-  assert.deepEqual(events.map(e=>e.kind),['current','start150','balanced','focus']);
+  assert.deepEqual(events.map(e=>e.kind).filter(k=>k!=='byBay665'),['current','start150','balanced','focus']);
+  const mix=events.find(e=>e.kind==='byBay665');
+  const bestStarts=starts.map(g=>g.options.slice().sort((a,b)=>b.value-a.value||a.seconds-b.seconds)[0]);
+  const changed=bestStarts.some((r,i)=>r.start!==result.route[i].start)&&bestStarts.some(r=>r.start!==150);
+  assert.equal(!!mix,changed);
+  if(mix)for(const [i,t] of mix.trips.entries()){
+    assert.deepEqual(t.team,result.route[i].team);
+    assert.equal(t.start,bestStarts[i].start);
+    assert.equal(t.value,bestStarts[i].value);
+    assert.equal(t.finish,bestStarts[i].seconds);
+  }
   for(const [i,g] of starts.entries()){
     const row=result.plan[i],team=row.team.map(u=>s.mons.find(m=>m.u===u));
     assert.equal(g.bay,i);assert.equal(g.b,row.b);
+    assert.equal(g.best,bestStarts[i].start);
+    assert.equal(g.quick,g.options.slice().sort((a,b)=>b.value/b.seconds-a.value/a.seconds)[0].start);
     assert.deepEqual(g.team,row.team);
     assert.deepEqual(g.options.map(r=>r.start),[1,25,50,75,100,150]);
     const sh=C.shinyCtx(s);
@@ -157,7 +169,7 @@ function benchmark(){
     const go={old:()=>trial('old',oldStrategy),same:()=>trial('same',strategy),full:()=>trial('full',strategy,true)};
     const order=[['old','same','full'],['full','same','old'],['same','old','full']][i%3],runs={};
     for(const k of order)runs[k]=go[k]();
-    assert.deepEqual(runs.same,runs.old);assert.deepEqual(runs.full,runs.old);
+    assert.deepEqual(runs.same,runs.old);assert.deepEqual(runs.full.filter(r=>r.kind!=='byBay665'),runs.old);
   }
   const median=items=>items.slice().sort((a,b)=>a-b)[Math.floor(items.length/2)];
   const data=Object.fromEntries(Object.entries(counters).map(([key,rows])=>[key,Object.fromEntries(Object.keys(rows[0]).map(k=>[k,median(rows.map(r=>r[k]))]))]));

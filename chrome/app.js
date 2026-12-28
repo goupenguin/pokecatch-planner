@@ -3313,9 +3313,8 @@ function startComparison665(groups,goal){
   const rows=groups.map(g=>{
     const options=g.options.filter(r=>[r.value,r.seconds,r.passed,r.floor,r.direct,r.legend,r.mega].every(Number.isFinite));
     if(!options.length)return '';
-    const good=options.filter(r=>r.passed>0&&r.value>0);
-    const best=good.slice().sort((a,b)=>b.value-a.value||(a.seconds||Infinity)-(b.seconds||Infinity))[0];
-    const quick=goal==='depth'?null:good.filter(r=>r.seconds>0).sort((a,b)=>b.value/b.seconds-a.value/a.seconds||b.value-a.value)[0];
+    const best=options.find(r=>r.start===g.best);
+    const quick=options.find(r=>r.start===g.quick);
     let note='这次模拟没拿到'+esc(score);
     if(options.every(r=>r.passed===0))note='模拟中各起点都没过首层，建议先换队';
     if(best){
@@ -3374,7 +3373,7 @@ function comparison108(result){
   if(c.singles?.length)html+='<h4>单独培养后重排全天 · '+esc(PCP.ugGoals[goal])+'</h4>'+c.singles.slice().sort((a,b)=>b.after-a.after).map(x=>'<p>'+esc(name106(x.pick))+' · '+esc(PCP.ugAmount(goal,x.before))+' → '+esc(PCP.ugAmount(goal,x.after))+'</p>').join('')+'<small>按预算中的单项分别模拟，假设立即完成。收益变化不能直接相加。</small>';
   const rows=c.rows.map(x=>PCDecisions.summarize(x,now,end));
   if(!rows.length)return html+'</div>';
-  const names={current:'推荐组合',held:'主力留队',released:'允许主力下矿',focus:'单洞优先',start150:'本轮全从 150 层起',balanced:'均衡分队',trained:'按建议培养后重排'};
+  const names={current:'推荐组合',held:'主力留队',released:'允许主力下矿',focus:'单洞优先',byBay665:'本轮各队分别选起点',start150:'本轮全从 150 层起',balanced:'均衡分队',trained:'按建议培养后重排'};
   const valid=rows.filter(x=>x.valid&&!x.late&&!x.risk&&x.kind!=='trained'&&x.kind!=='released').sort((a,b)=>b.value-a.value||a.elapsed-b.elapsed);
   const best=valid[0],close=best&&valid.filter(x=>PCP.ugAmount(goal,x.value)===PCP.ugAmount(goal,best.value));
   if(c.done&&best){
@@ -3400,7 +3399,7 @@ function comparison108(result){
     }
     if(g.stage.includes('捕获'))html+='<small>每胜一球，按每球 1% 独立估算，约需 69 胜才有一半机会。返场日期待确认。</small>';
   }
-  return html+'<small>比较剩余可派趟数。均衡、单洞和 150 层只调整本轮，之后沿用原排程。按轮并行，点方案看队员。仅试算。</small></div>';
+  return html+'<small>按剩余趟数和占用时间比较。起点和分队只改本轮，之后沿用原排程。点开看队员，不会自动派遣。</small></div>';
 }
 pcpAppBus588.on(document,'click',e=>{
   if(!e.target.closest?.('[data-compare108]')||TAB!=='ug'||!SNAP)return;
