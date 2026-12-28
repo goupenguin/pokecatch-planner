@@ -39,4 +39,6 @@ if __name__ == '__main__':
     for case in CASES:
         run(sys.executable, 'scripts/test-'+case+'.py')
     run('node', 'scripts/verify-release.cjs')
-    print('8 scripts completed. market72 checks advice and manual confirmation only. No release verdict.')
+    # A manual success must not turn the archived automatic action green.
+    run(sys.executable, 'tests/market72-original628.py')
+    print('All 8 scripts and the original market assertion completed.')

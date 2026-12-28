@@ -37,6 +37,7 @@ with sync_playwright() as pw:
      wildData||={ch:[]};
    };
    const pilotKey7=""")
+   js=js.replace('ugRequested=retry||!bayTask;', 'ugRequested=retry||!bayTask; if(ugRequested)window.calls628=(window.calls628||0)+1;')
    p.add_script_tag(content=js)
   else:p.add_script_tag(path='chrome/'+n)
  p.wait_for_timeout(1000)
@@ -163,4 +164,59 @@ with sync_playwright() as pw:
  assert not errors,errors
  print('PASS changed schedule, preferences and earnings invalidate pending reads, ignore unrelated notifications')
  print('PASS storage failure, limits and opt-outs, save conflict, explicit resume, late start cancellation')
+ menu=root.locator('[data-native628]')
+ for w,h in [(320,730),(780,360)]:
+  p.set_viewport_size({'width':w,'height':h})
+  menu.locator('summary').click()
+  search=menu.locator('input')
+  search.fill('')
+  p.wait_for_function('document.querySelectorAll("[data-native628] button").length===13')
+  assert menu.evaluate('e=>e.scrollWidth<=e.clientWidth+1')
+  search.fill('队伍 喂糖')
+  assert menu.locator('button').count()==1
+  menu.locator('button').click()
+  assert '请在队伍页' in menu.inner_text()
+  p.evaluate("""()=>{const e=document.createElement('section');e.id='screen-team';e.className='active';
+    e.innerHTML='<details data-pcp="team-eta-fold"><summary>倒计时</summary><button>确认</button></details>';
+    e.querySelector('button').onclick=()=>window.spent628=true;document.body.append(e)}""")
+  menu.locator('button').click()
+  assert p.evaluate("document.querySelector('#screen-team details').open&&!window.spent628")
+  p.evaluate("document.querySelector('#screen-team').remove()")
+  assert not p.locator('iframe').count()
+  assert not errors,errors
+  print('PASS',w,h,'13 native entries, missing page safe, live fold opens without confirmation or planner')
+  # Only navigation/reveal is under test here. Native receipts have separate fixtures.
+  for name,label,attrs,kind in [
+   ('team','培养评分','data-pcp-native-score','inner'),
+   ('pension','孵蛋预测','data-pcp=eggs171','inner'),
+   ('pension','寄养倒计时','data-pcp-pen-toggle','toggle'),
+   ('underground','今日计划','data-pcp-ug-route','route'),
+   ('underground','地下配队','data-pcp-ug-plan','inner'),
+   ('raid','首领备战','data-pcp=prep304','inner'),
+   ('raid','团战','data-pcp=raid8','inner'),
+   ('raid','糖工七日','data-pcp=training-fold data-kind304=candy','fold'),
+   ('raid','方块','data-pcp=training-fold data-kind304=bloc','fold'),
+   ('raid','对战塔','data-pcp=tower-advice','inner'),
+   ('trade','交换统计与挂单','data-pcp=market72','inner'),
+   ('casino','本次收益','data-pcp=casino-helper','inner')]:
+   menu.locator('summary').click()
+   search.fill(label)
+   assert menu.locator('button').count()==1,label
+   p.evaluate("""([name,attrs,kind])=>{
+     window.calls628=0;const e=document.createElement('section');e.id='screen-'+name;e.className='active';
+     const expand='<button aria-expanded="false" '+(kind==='route'?'data-pcp-ug-toggle':attrs)+'>详情</button>';
+     const detail='<details '+(kind==='fold'?attrs:'')+'><summary>展开</summary><button>原生确认</button></details>';
+     e.innerHTML=kind==='toggle'?expand:kind==='fold'?detail:'<div '+attrs+'>'+(kind==='route'?expand:detail)+'</div>';
+     e.querySelector('button').onclick=ev=>{
+       if(!ev.target.hasAttribute('aria-expanded')||ev.target.getAttribute('aria-expanded')!=='false')window.spent628=true;
+       else ev.target.setAttribute('aria-expanded','true');
+     };
+     document.body.append(e);
+   }""",[name,attrs,kind])
+   menu.locator('button').click()
+   assert p.evaluate("""name=>{const e=document.getElementById('screen-'+name);
+     const ok=e.querySelector('[data-pcp-ug-route]')?calls628===1:!!e.querySelector('details[open],button[aria-expanded=true]');
+     e.remove();return ok&&!window.spent628&&!document.querySelector('iframe')}""",name),label
+   assert not errors,errors
+  print('PASS all 13 reveals, no duplicated confirmation',w,h)
  b.close()

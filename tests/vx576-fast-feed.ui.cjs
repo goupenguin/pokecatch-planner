@@ -94,6 +94,9 @@ async function runCase(browser, label, gameJs, sc) {
       s.under ??= {}; s.under.gems = { [a.Underground.rankOf(m).key]: 5 };
       E.save(); E.load();
       const s2 = E.S;
+      // Opening Adventure lazily fills badges for cleared chapters. Complete
+      // this native migration on both pages before the timed sequence.
+      if(a.Adventure.state.unlocked!==101)throw Error('Unexpected synthetic progression');
       const cur = E.getMon(2);
       cur.level = sc.startLv; cur.rank = sc.rank;
       cur.xp = sc.gap ? E.xpForNext(cur.level, cur) - sc.gap : 0;
@@ -101,7 +104,7 @@ async function runCase(browser, label, gameJs, sc) {
       for (let i = 0; i < 600; i++) s2.mons.push({ ...filler, uid: 'fill_' + i });
       E.save();
       Math.random = random;
-      window.start576 = {unlocked:s2.adv.unlocked, lv:cur.level, xp:cur.xp, rank:cur.rank, items:{...s2.items}, count:s2.mons.length};
+      window.start576 = {badges:[...s2.adv.badges], unlocked:s2.adv.unlocked, lv:cur.level, xp:cur.xp, rank:cur.rank, items:{...s2.items}, count:s2.mons.length};
       document.querySelectorAll('.screen.active').forEach(el => el.classList.remove('active'));
       document.getElementById('screen-team').classList.add('active');
       a.App.refresh = () => a.Screens.team.render();
@@ -155,7 +158,7 @@ async function runCase(browser, label, gameJs, sc) {
       window.__m576.feeding = false;
       const E = real440.Game, m = E.getMon(2);
       return {
-        unlocked:E.S.adv.unlocked, start: window.start576, finish: window.__m576.finish,
+        badges:[...E.S.adv.badges], unlocked:E.S.adv.unlocked, start: window.start576, finish: window.__m576.finish,
         elapsed: +elapsed.toFixed(1),
         clicks: window.__m576.clicks,
         bigParses: window.__m576.bigParses,
@@ -175,6 +178,7 @@ async function runCase(browser, label, gameJs, sc) {
     }, t0);
     assert.deepEqual(errors, [], `${label} page errors: ${errors.join('; ')}`);
     assert.equal(res.start.unlocked,101,label+' original progress');
+    assert.deepEqual(res.badges,res.start.badges,label+' badges changed during feed');
     assert.equal(res.unlocked,101,label+' progress changed during feed');
     return res;
   } finally {

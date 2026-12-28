@@ -312,6 +312,7 @@ const sim94=(()=>{
 const pcpDead=dead;
 // Private bridge between the navigation, reset and HUD closures.
 let mapActions;
+let nativeIndex628;
 const PCP_TK=(()=>{try{const a=new Uint32Array(2);crypto.getRandomValues(a);return a[0].toString(36)+a[1].toString(36)}catch(_){return Math.random().toString(36).slice(2)}})();
 //@@PCP-AR-HELPERS-BEGIN
 // 0.4.1.6：自动重置用的纯函数（单元测试直接从这一段摘出来跑，不要引用外面的变量）
@@ -7168,6 +7169,39 @@ function mountNight454(quick){
     pilot7={...p,goal216:goal.value||null,revision216:p.revision216+1,nextMap:0,plan:null,resume:false};
     notice='';pilotNote7('目标已更新，复核当前进度');pilotSave7();paint();
   };
+  // Search is demand-driven. Resolve current page nodes on use, never proxy
+  // a spend, trade, dispatch or team change through a duplicate control.
+  const menu=document.createElement('details');
+  menu.dataset.native628='';
+  menu.style.cssText='flex:1 0 100%;min-width:0;max-width:100%';
+  menu.innerHTML='<summary>原生页操作</summary>'+
+    '<input type="search" placeholder="搜索功能或页面" aria-label="搜索原生页操作" style="box-sizing:border-box;width:100%;font-size:16px;min-height:34px">'+
+    '<div style="display:flex;flex-wrap:wrap;gap:4px;max-height:min(28vh,180px);overflow:auto;overscroll-behavior:contain;margin-top:4px"></div>'+
+    '<div aria-live="polite" style="white-space:normal;color:#ffd38b"></div>';
+  const search=menu.querySelector('input'),results=search.nextElementSibling,hint=menu.lastElementChild;
+  function draw628(){
+    if(!menu.open)return;
+    const words=search.value.trim().toLowerCase().split(/\s+/);
+    results.replaceChildren();
+    const entries=nativeIndex628?.()||[];
+    for(const item of entries){
+      if(!words.every(w=>item.key.includes(w)))continue;
+      const btn=document.createElement('button');
+      btn.type='button';btn.textContent=item.page+' · '+item.label;
+      btn.style.cssText='flex:1 1 122px;white-space:normal;min-height:34px';
+      btn.onclick=e=>{
+        if(!e.isTrusted||!menu.open)return;
+        if(item.open()){menu.open=false;return}
+        hint.textContent='请在'+item.page+'页打开对应活动，确认未暂停并等同步完成';
+      };
+      results.append(btn);
+    }
+    hint.textContent=results.childElementCount?'仅展开本页已有操作，确认仍在原处完成':'未找到原生入口，可用原来的「找功能」';
+  }
+  menu.ontoggle=()=>{if(menu.open)draw628();else results.replaceChildren()};
+  search.oninput=draw628;
+  search.onkeydown=e=>{if(e.key==='Escape'){menu.open=false;menu.firstElementChild.focus()}};
+  root.append(menu);
   report.ontoggle=paint;quick.prepend(root);paint();
   return paint;
 }
@@ -8269,6 +8303,23 @@ const rewardNative174=(()=>{
     (root.querySelector(spec[1])||node).scrollIntoView({block:'nearest'});
     return true;
   }
+  const pages628={team:'队伍',pension:'饲育屋',underground:'地下',raid:'活动',casino:'游戏城',trade:'交换'};
+  const aliases628={'练级详情':'红线 黄线 喂糖 倒计时 乘客','糖工七日':'糖果工厂 奖励','今日计划':'派遣 开始层','首领备战':'世界首领 boss','团战':'团体战','方块':'宝可方块','本次收益':'老虎机 复投 弹珠','交换统计与挂单':'心愿 只读'};
+  nativeIndex628=()=>{
+    const entries=[];
+    for(const [name,page] of Object.entries(pages628)){
+      for(const [,label] of rows[name]){
+        if(!inline300[name]?.[label]&&local[name]?.[0]!==label&&
+           !(name==='raid'&&['糖工七日','方块'].includes(label)))continue;
+        entries.push({page,label,key:page+label+' '+(aliases628[label]||''),open(){
+          if(document.hidden||paused||pureAFK||dead()||conflict103())return false;
+          const active=document.getElementById('screen-'+name);
+          return !!active?.classList.contains('active')&&reveal(active,name,label);
+        }});
+      }
+    }
+    return entries;
+  };
   const style=document.createElement('style');
   style.dataset.pcp='routes-style';
   style.textContent=`
