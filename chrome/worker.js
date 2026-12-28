@@ -94,6 +94,9 @@ onmessage=async e=>{const m=e.data;if(!m)return;
       const offers=only?lockedOffers:m.offers;
       const usePriority=(normal,pick)=>{
         if(!pick?.team?.some(u=>lockedOffers.some(o=>String(o.u)===String(u))))return normal;
+        // The priority allowance still applies to non-perfect teams and
+        // other modes. For bosses a perfect team cannot lose a win for it.
+        if(m.kind==='boss'&&normal.win===1&&pick.win!==1)return normal;
         return pick.win>=.95||pick.win>=normal.win-.02?{...pick,priorityFriend633:true}:normal;
       };
       const own=PCC.raidPool417(s).filter(x=>!blocked.has(String(x.u)));
@@ -125,7 +128,7 @@ onmessage=async e=>{const m=e.data;if(!m)return;
         const current=m.current.map(u=>rows.get(String(u)));
         const ready=current.length===6&&current.every(Boolean)&&PCC.teamLegal(current,rule);
         let base=m.team||[];
-        let unifiedReplay582=null;
+        let unifiedReplay582=null,tempoReady647=!!m.tempo647;
         if(base.length!==6||base.some(u=>!rows.has(String(u))||rows.get(String(u)).borrowed)){
           const job560={k:'boss',bid,size:6,rule,...(rule?.elite?{elite:1}:{}),...(mode575?{mode575}:{}),noUps:1};
           const unified560=PCJ.run(job560,PCC.availableBoss496(s,own,bid),m.ver||'unified560');
@@ -134,9 +137,27 @@ onmessage=async e=>{const m=e.data;if(!m)return;
           else if(mode575)PCC.setBattleMode(bid,mode575.tier,!!mode575.chroma);
           base=unified560?.team?.length===6&&unified560.team.every(u=>rows.has(String(u))&&!rows.get(String(u)).borrowed)?
             unified560.team:PCC.bossPlan(bid,own,sh,6,rule)?.team?.map(x=>x.u)||[];
+          tempoReady647=!!(unified560?.tempo647&&!unified560.tempo647.limited&&!unified560.quick);
           if(unified560?.team?.length===6&&unified560.team.every((u,i)=>String(u)===String(base[i]))&&
-             unified560.trial?.n===4000&&Array.isArray(unified560.streams)&&unified560.streams.length===2){
-            unifiedReplay582={win:unified560.win,trial:unified560.trial,streams:unified560.streams,samples:4000};
+             unified560.trial?.n===4000&&Array.isArray(unified560.streams)&&unified560.streams.length===2&&
+             Array.isArray(unified560.stepStreams)&&unified560.stepStreams.length===2){
+            unifiedReplay582={win:unified560.win,trial:unified560.trial,streams:unified560.streams,stepStreams:unified560.stepStreams,samples:4000};
+          }
+        }
+        // A picker can arrive with six selected members before the full plan.
+        // Improve the actual base before evaluating loans, so we never pair the
+        // speed of a hypothetical team with another team's six identifiers.
+        if(!m.capture&&!tempoReady647&&PCC.bossSeed647&&base.length===6&&Date.now()<dl582){
+          const start=base.map(u=>rows.get(String(u)));
+          if(start.every(mon=>mon&&!mon.borrowed)&&PCC.teamLegal(start,rule)){
+            const r=PCC.bossWin(bid,start,sh,2000,null,1,999);
+            const seed=PCC.bossSeed647(bid,sh,rule,start,r,ready?current:null);
+            if(PCC.bossPerfect514(seed.result,2000)){
+              const fast=PCC.raidTempo(bid,own,sh,rule,seed.team,seed.result);
+              const ids=fast.team.map(x=>x.u);
+              if(ids.some((u,i)=>String(u)!==String(base[i])))unifiedReplay582=null;
+              base=ids;
+            }
           }
         }
         result=PCC.friends472(bid,own,offers,sh,rule,base,dl582);
@@ -145,13 +166,13 @@ onmessage=async e=>{const m=e.data;if(!m)return;
         if(zi575)result.mode575={tier:zi575.tier||0,chroma:!!zi575.chroma};
         const replayMemo582=new Map();
         const replayOnce582=(uids,teamObjs)=>{
-          const rk=uids.map(String).join('|');
+          const rk=JSON.stringify(uids.map(String));
           if(replayMemo582.has(rk))return replayMemo582.get(rk);
           const rr=PCC.raidReplay91(bid,teamObjs,sh);
           replayMemo582.set(rk,rr);
           return rr;
         };
-        if(unifiedReplay582)replayMemo582.set(base.map(String).join('|'),unifiedReplay582);
+        if(unifiedReplay582)replayMemo582.set(JSON.stringify(base.map(String)),unifiedReplay582);
         const baseTeam560=base.length===6&&base.every(u=>rows.has(String(u)))?base.map(u=>rows.get(String(u))):null;
         const baseReplay560=baseTeam560?replayOnce582(base,baseTeam560):null;
         if(baseReplay560){
@@ -164,8 +185,7 @@ onmessage=async e=>{const m=e.data;if(!m)return;
         if(candHasBorrow560&&baseReplay560){
           nextReplay560=replayOnce582(result.team,candTeam560);
           const beatsOwned560=nextReplay560.win>baseReplay560.win&&nextReplay560.streams?.every((w,i)=>w>=baseReplay560.streams[i])||
-            PCC.bossUpgrade514(nextReplay560,baseReplay560)&&
-            (!PCC.bossPerfect514(baseReplay560,4000)||(nextReplay560.trial?.meanTurns??Infinity)<=(baseReplay560.trial?.meanTurns??0)+1e-6);
+            PCC.bossUpgrade514(nextReplay560,baseReplay560);
           if(!beatsOwned560){
             Object.assign(result,{team:base.slice(),borrowed:null,win:baseReplay560.win,trial:baseReplay560.trial});
             nextReplay560=baseReplay560;
@@ -181,10 +201,9 @@ onmessage=async e=>{const m=e.data;if(!m)return;
             win:result.currentWin??(result.team.every(u=>m.current.includes(String(u)))?result.win:null)});
           const hasBorrow=result.team.some(u=>rows.get(String(u))?.borrowed);
           if(m.capture&&!hasBorrow||result.team.every(u=>m.current.includes(String(u)))){
-            if(result.team.every((u,i)=>String(u)===String(m.current[i]))&&nextReplay560){
-              result.currentWin=nextReplay560.win;result.currentTrial=nextReplay560.trial;
-              result.win=nextReplay560.win;result.trial=nextReplay560.trial;
-            }
+            const old=replayOnce582(m.current,current);
+            result.currentWin=old.win;result.currentTrial=old.trial;
+            result.win=old.win;result.trial=old.trial;
             keep();
           }else{
             const old=replayOnce582(m.current,current);
@@ -201,7 +220,10 @@ onmessage=async e=>{const m=e.data;if(!m)return;
             const team=pick.team.map(u=>rows.get(String(u)));
             if(team.every(Boolean)&&PCC.teamLegal(team,rule)){
               const replay=replayOnce582(pick.team,team);
-              if(Number.isFinite(replay?.win)){
+              const regular=result.win===1?replayOnce582(result.team,result.team.map(u=>rows.get(String(u)))):null;
+              const tie=regular&&replay.win===1&&PCC.bossPerfect514?.(regular,4000)&&PCC.bossPerfect514?.(replay,4000)&&
+                regular.stepStreams?.every((v,i)=>v===replay.stepStreams?.[i]);
+              if(Number.isFinite(replay?.win)&&(!regular||tie||PCC.bossUpgrade514(replay,regular))){
                 result=usePriority(result,{...result,...pick,win:replay.win,trial:replay.trial,
                   retained:ready&&pick.team.every((u,i)=>String(u)===String(m.current[i]))});
               }

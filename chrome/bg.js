@@ -429,7 +429,7 @@ async function bossPlan(m,req){if(!await bgActive())return {err:'paused'};const 
     snap=PCC.availableBoss496(snap,snap.mons.filter(x=>!busy.has(String(x.u))),m.bid);
     if(snap.mons.length<6)return {err:'roster'};
   }
-  const reply88=res=>res.quick?{err:'incomplete'}:{ok:1,team:res.team,win:res.win,dealt:res.dealt,owner:PCP.ugOwner(snap)};
+  const reply88=res=>res.quick?{err:'incomplete'}:{ok:1,team:res.team,win:res.win,dealt:res.dealt,trial:res.trial,tempo647:res.tempo647,owner:PCP.ugOwner(snap)};
   const job={k:'boss',bid:+m.bid,size:+m.size||6,rule:m.mega?(PCJ.MEGA_RAID_IDS.includes(+m.bid)?PCC.BOSSRULE.mega:PCC.BOSSRULE.plain):(m.elite?PCC.BOSSRULE.elite:PCC.BOSSRULE.legend),...(m.elite?{elite:1}:{}),...(m.mode575&&Number.isInteger(m.mode575.tier)?{mode575:m.mode575}:{})};
   if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};const SH=PCC.shinyCtx(snap);
   let meta={};try{meta=await (await fetch(B.runtime.getURL('data/meta.json'))).json()}catch(e){bgSwallow588('data.meta',e)}

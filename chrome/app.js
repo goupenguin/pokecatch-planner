@@ -1867,10 +1867,10 @@ function bossPlanFor(bid,size,rule,elite){const suf=bid+'|'+size+(elite?'|e':'')
     const team=ideal.map(monBy).filter(Boolean);
     let ups=hit.res.ups!=null?hit.res.ups:null;
     if(ups==null){const uh=cacheGet('bossUps|'+suf);if(uh&&uh.res&&Array.isArray(uh.res.ups))ups=uh.res.ups}
-    if(team.length)return {team,alt:alt?{team:(alt.team||[]).map(monBy).filter(Boolean),win:alt.win,dealt:alt.dealt,trial:alt.trial,quick:!!(alt.quick||altQuick)}:null,win:hit.res.win,dealt:hit.res.dealt,trial:hit.res.trial,savedBest:hit.res.savedBest,swapApplied560:!!hit.res.swapApplied560,cached:1,cand:(hit.res.cand||[]).map(monBy).filter(Boolean),ups,anyBusy,altQuick,quick:!!hit.res.quick,stale:!!(hit.stale||(anyBusy&&alt&&alt.stale))}}
+    if(team.length)return {team,alt:alt?{team:(alt.team||[]).map(monBy).filter(Boolean),win:alt.win,dealt:alt.dealt,trial:alt.trial,tempo647:alt.tempo647,quick:!!(alt.quick||altQuick)}:null,win:hit.res.win,dealt:hit.res.dealt,trial:hit.res.trial,tempo647:hit.res.tempo647,savedBest:hit.res.savedBest,swapApplied560:!!hit.res.swapApplied560,cached:1,cand:(hit.res.cand||[]).map(monBy).filter(Boolean),ups,anyBusy,altQuick,quick:!!hit.res.quick,stale:!!(hit.stale||(anyBusy&&alt&&alt.stale))}}
   return null}
 
-function winText(p){if(!p)return '';const ms=p.win>=1&&C.bossTime514?.(p,4);return p.win>=1?'模拟场次全部打赢'+(ms!=null?'（4×约 '+(ms/1000).toFixed(1)+' 秒）':''):p.win<=0?`模拟场次一次都没赢（平均打掉首领 ${(p.dealt*100).toFixed(0)}% 的血）`:`模拟胜率 <b>${pct(p.win)}</b>`}
+function winText(p){if(!p)return '';const ms=C.bossPerfect514?.(p)&&C.bossTime514(p,4);return p.win>=1?(ms?p.trial.n+' 场模拟全胜 · 4×约 '+(ms/1000).toFixed(1)+' 秒':'模拟场次全部打赢'):p.win<=0?`模拟场次一次都没赢（平均打掉首领 ${(p.dealt*100).toFixed(0)}% 的血）`:`模拟胜率 <b>${pct(p.win)}</b>`}
 
 const BOSSRUN=()=>!!(window.PCP_CACHE&&PCP_CACHE.progressFor&&(PCP_CACHE.progressFor(['boss','bossCur']).running||PCP_CACHE.pendingArgs));
 // 组队的传说数量限制，按游戏源码：传说区域普通捕捉战不限传说；精英、联盟、传说超级团体战每队最多 1 只传说或幻兽
@@ -2348,8 +2348,15 @@ function bossDetail(b){const p=b.plan;if(p&&p.quick&&window.PCP_CACHE&&PCP_CACHE
   if(!p)return (window.PCP_CACHE&&PCP_CACHE.progressFor(['boss','bossAlt']).running)?`${progFor(['boss','bossAlt'],'正在算这只首领的队伍')}<p class="sub">算好了这里会自动显示。</p>`:`<p class="sub">暂无可用队伍，请检查队员占用。</p><button class="chip" data-retryboss97>重新配队</button>`;
   const size=b.size;const SI=b.cat==='宝可方块首领'?null:standIn(p);let h;
   if(SI){h=`<!--HERO--><div class="hero-mini"><div class="hm-t">🅱️ 现在就能上的队伍：${winText(p.alt)}</div>${team6(p.alt.team.slice(0,6),{slots:6})}</div>`+planTwo(p)+`<details class="p2-full"><summary>🅰️ 等它们回来后的完整队伍</summary>${team6(p.team.slice(0,6),{slots:6})}</details><!--/HERO-->`}
-  else{h=`<!--HERO--><div class="hero-mini"><div class="hm-t">${p.quick?'⏳ 先给你一队能用的（还在找更好的）':'🏆 用你的宝可梦排的最好队伍'}：${winText(p)}</div>${team6(p.team.slice(0,6),{slots:6})}</div>`;
+  else{h=`<!--HERO--><div class="hero-mini"><div class="hm-t">${p.quick?'⏳ 先给你一队能用的（还在找更好的）':!p.stale&&C.bossPerfect514?.(p)&&p.tempo647?'全胜队里优先选快的':'🏆 用你的宝可梦排的最好队伍'}：${winText(p)}</div>${team6(p.team.slice(0,6),{slots:6})}</div>`;
   if(size>6)h+=`<div class="gteam six">${p.team.slice(6).map((m,i)=>monCard(m,i+6)).join('')}</div>`;h+='<!--/HERO-->'}
+  const ready647=SI?p.alt:p;
+  if(!p.stale&&!p.quick&&!p.altQuick&&!ready647?.quick&&C.bossPerfect514?.(ready647)&&ready647.tempo647){
+    const race=ready647.tempo647;
+    const note=race.limited?'只比完了部分候选，先用这队。':race.chosen<race.initial?
+      '这队又测了两轮，每轮 2,000 场全胜。':race.tested?'这次没找到能稳定提速的全胜替补。':'没有其他合适的替补。';
+    h=h.replace('<!--/HERO-->','<p class="sub" data-tempo647>'+note+' 时间按战斗行动估算，不含进场和结算。</p><!--/HERO-->');
+  }
   if(p.savedBest&&!p.quick&&!p.stale)h='<p class="stale-note">建议保留好友预设 · 模拟胜率 '+pcW(p.savedBest.win)+C.bossPace514(p.savedBest)+'。下方为自有队和培养建议。</p>'+h;
   if(b.isLeg&&!p.stale&&!p.quick&&!b.tier?.elite)
     h+=replayCard(SI?p.alt.team:p.team,{mode:'legend',bid:+b.bid});
@@ -2358,7 +2365,10 @@ function bossDetail(b){const p=b.plan;if(p&&p.quick&&window.PCP_CACHE&&PCP_CACHE
     const saved=C.savedZoneEstimate(b.bid,SNAP,SH,activeOwn560.team,b.tier?.elite);
     if(saved){
       const hasLoan560=saved.team.some(m=>m?.borrowed);
-      if(hasLoan560&&saved.win>=(+activeOwn560.win||0)-1e-9){
+      const race=!p.quick&&!p.altQuick&&!activeOwn560.quick&&C.bossRace647?.(saved,activeOwn560);
+      if(race){
+        h='<p class="stale-note" data-boss-race647>'+(saved.fallback?'主队':'预设队')+' → 推荐队 · '+esc(race)+'</p>'+h;
+      }else if(hasLoan560&&saved.win>=(+activeOwn560.win||0)-1e-9&&!(saved.win===1&&activeOwn560.win===1)){
         h=`<p class="stale-note">🏆 已同步自动选队最优阵容（5 自有＋1 好友借宠）：${saved.team.map(mon=>esc(nm(mon.i))).join('、')}，满血模拟胜率 <b>${pcW(saved.win)}</b>${C.bossPace514(saved)}。下方为纯自有队与培养建议。</p>`+h;
       }else{
         h+=`<p class="stale-note">${saved.fallback?'这个区域没设可用队伍，会用主队。主队':'这个区域的预设队'}和推荐队不同。直接进场会用：${saved.team.map(mon=>esc(nm(mon.i))).join('、')}（${saved.team.length} 只），满血模拟胜率 ${pcW(saved.win)}${C.bossPace514(saved)}。开启选人标记后，打开首领选人窗口可自动放入推荐队，不会开战。</p>`;
