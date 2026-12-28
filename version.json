@@ -1,11 +1,11 @@
 {
-  "version": "6.4.4",
-  "summary": "6.4.4：培养队列优先展示本日复核过的糖厂、方块和对战塔收益。合练使用同队试算，塔目标保留现有口味。换日、换号、次数或目标改变会重新核对。",
-  "sha256": "14d253de5a816e8a652924f09be551b9bca09135862005dd969f95afc6426c09",
-  "firefoxSha256": "3b257f701ab2cb8b1ba88c6f76ae435f3ead8a1779619a019ddbde7fc5e2c009",
-  "userscriptSha256": "f3b04b0698bc3286b0bd37cb28baf183b451d520414ec5166d302cb22dbe8c87",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/61a185ad0c26686e3c88061a1f3e3ea82b1c106e/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/61a185ad0c26686e3c88061a1f3e3ea82b1c106e/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/61a185ad0c26686e3c88061a1f3e3ea82b1c106e/pcplanner.user.js",
-  "revision": "61a185ad0c26686e3c88061a1f3e3ea82b1c106e"
+  "version": "6.4.5",
+  "summary": "6.4.5：糖厂培养推荐会跳过确定能过的楼层。仅调整站位时，先核对首发和换人顺序，再沿用不受影响的成绩。每队仍比较 12 趟。",
+  "sha256": "00b9624447009ae2fc49d85b6e6f68b48543c6fecd469bb80cefb88e04ee6ac0",
+  "firefoxSha256": "8af99a62e910917a0117211b615a17316338336d946d3ad77d3b40f888bc3df8",
+  "userscriptSha256": "bb97dad63ccfe3cc41e7c82a0f9dd0afe508423c707685cbc781fc3811587cfd",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/16861bf9862195e202546d1638398034999179a3/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/16861bf9862195e202546d1638398034999179a3/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/16861bf9862195e202546d1638398034999179a3/pcplanner.user.js",
+  "revision": "16861bf9862195e202546d1638398034999179a3"
 }
