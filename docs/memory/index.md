@@ -6,6 +6,7 @@
 |---|---|---|---|
 |PLAN658|6.5.9 首领 投球 传说 胜率 保底 次数 场次 莓果|chrome/core.js chrome/game.js chrome/app.js|tests/plan658-battle-count.test.cjs tests/plan657-scope.ui.cjs tests/forecast441.ui.cjs tests/vx648-team-redline.ui.cjs QA-6.5.9.md|
 |VX648|6.5.8 队伍 倒计时 黄线 红线 切换 同步 吃糖策略 team-eta-fold team-eta-mode pcpCardLine615 RED615 candyPlanRed615|chrome/calc.js chrome/game.js|tests/vx648-team-redline.ui.cjs tests/feed615.ui.cjs tests/eta465.ui.cjs tests/candy429.ui.cjs QA-6.5.8.md|
+|VX649|喂糖 卡顿 重算 神奇糖 数量延迟 开关 红黄线 预留 确认 取消|chrome/game.js|tests/vx649-feed-counts.ui.cjs tests/vx649-rare.ui.cjs tests/vx636-safety.ui.cjs tests/feedthumb551.ui.cjs QA-VX649.md|
 |VX647|6.5.6 启动 热测 性能 静置 定时保存 三页 主线程 负载 10%|chrome/game.js chrome/render-mode.js|tests/heat515.ui.cjs tests/vx647-load.ui.cjs QA-VX647.md|
 |PLAN657|6.5.7 首领 胜率 统计 省电 失去控制权 休眠 异色 南瓜精|chrome/game.js chrome/app.js|tests/plan657-scope.ui.cjs tests/resume498.test.cjs tests/vx584-overnight-load.test.cjs tests/sky481.test.cjs QA-6.5.7.md|
 |PLAN655|6.5.6 浏览器存储 暂停 恢复 同步 单格换队 快照|chrome/game.js chrome/app.js chrome/glue.js chrome/sync.js chrome/team-switch630.js|tests/plan655-game-storage.ui.cjs tests/plan655-sync.ui.cjs tests/plan655-one-slot.test.cjs tests/guard494.ui.cjs tests/vx633-all-teamswitch-matrix.test.cjs QA-6.5.6.md|
