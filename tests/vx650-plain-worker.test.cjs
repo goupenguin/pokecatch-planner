@@ -2,7 +2,7 @@
 // The game can persist an ordinary mons array as well as a compressed mz.m.
 // Compare what the page actually receives, including when a delta isn't safe.
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
-process.env.BASELINE639=process.env.BASELINE650||'955ef1b5';
+process.env.BASELINE639=process.env.BASELINE650||'26450585';
 const {receiver,sources,live}=require('./vx639-worker.test.cjs');
 const {make,sample,packet}=require('./worker547.bench.cjs');
 function plain(count){
@@ -14,7 +14,8 @@ function rows650(kind,n=32,count=1544){
   const s=plain(count);
   return Array.from({length:n},(_,i)=>{
     s.updatedAt++;s.money++;s.stats.battles++;
-    if(kind==='party')for(const u of s.team)s.mons[u-1].xp++;
+    if(kind==='party'||kind==='battle')for(const u of s.team)s.mons[u-1].xp++;
+    if(kind==='battle')s.adv.battle=i%2?{kind:'wild',enemies:[{id:4,hp:22}]}:null;
     if(kind==='front')s.mons[1].xp++;
     if(kind==='tail')s.mons.at(-1).xp++;
     if(kind==='level')s.mons[55].level++;
@@ -115,8 +116,33 @@ function parserCases(){
   check(raw.slice(0,-3));check(raw);check(raw+'!');
   console.log('PASS',n,'ordinary, nested, invalid, reordered and escaped JSON');
 }
+async function bench(){
+  const median=a=>+a.slice().sort((a,b)=>a-b)[a.length>>1].toFixed(3);
+  for(const kind of ['wallet','front','party','tail','battle']){
+    const rows=rows650(kind),stats=[0,1].map(()=>({cold:[],next:[],rest:[],cpu:0}));
+    for(let i=0;i<11;i++)for(const build of i%2?[1,0]:[0,1]){
+      const w=make(build),apply=receiver(),sample=stats[build];
+      const receive=async row=>{
+        const r=apply(structuredClone(await w.run(row)));
+        assert.equal(r.saveApplied,row.id);
+      };
+      const start=performance.now();
+      await receive(rows[0]);const first=performance.now();
+      await receive(rows[1]);const second=performance.now(),cpu=process.cpuUsage();
+      for(let j=2;j<rows.length;j++)await receive(rows[j]);
+      const end=performance.now(),used=process.cpuUsage(cpu);
+      if(i<2)continue;
+      sample.cold.push(first-start);sample.next.push(second-first);
+      sample.rest.push((end-second)/(rows.length-2));
+      sample.cpu+=used.user+used.system;
+    }
+    console.log(kind,'median ms cold / first change / later change, total CPU ms for 270 later changes',
+      ...stats.map(s=>[median(s.cold),median(s.next),median(s.rest),s.cpu/1000].join('/')));
+  }
+}
 if(require.main===module)(async()=>{
-  for(const kind of ['front','party','tail','level','wallet'])await measure(kind);
+  if(process.argv.includes('--bench'))return bench();
+  for(const kind of ['front','party','tail','level','wallet','battle'])await measure(kind);
   await continuity();parserCases();
 })().catch(e=>{console.error(e.stack.slice(0,1200));process.exitCode=1});
 module.exports={rows650};

@@ -264,11 +264,13 @@ function parseBlocks174(raw){
   for(const [key,x] of fragments174){
     // The dex often follows a 200 KB box. A positional hint avoids scanning
     // that box again. Root ownership and the exact value are checked below.
-    let at=x.at>=0&&raw.startsWith(x.prefix,x.at)?x.at:-1;
-    // A shorter candy, daycare or expedition list may also be called "mons".
-    // Amounts before the box often shift its offset by a digit or two.
-    if(at<0&&key==='mons'&&x.at>=0)at=raw.indexOf(x.prefix,Math.max(0,x.at-16));
-    if(at<0)at=raw.indexOf(x.prefix);
+    let at=x.at;
+    if(!(at>=0&&raw.startsWith(x.prefix,at))){
+      at=raw.indexOf(x.prefix);
+      // Earlier expedition, candy and daycare lists also use "mons".
+      // Battle entry/exit can move all four keys by hundreds of bytes.
+      for(let n=x.skip650;n>0&&at>=0;n--)at=raw.indexOf(x.prefix,at+x.prefix.length);
+    }
     x.at=at;
     if(at<0)continue;
     const start=at+x.prefix.length;
@@ -332,6 +334,8 @@ function parseBlocks174(raw){
       if(key==='mons'&&Array.isArray(value)&&value.length>32){
         chunk.head='[';chunk.close=']';
         chunk.at=raw.indexOf(chunk.prefix+text.slice(0,80));
+        chunk.skip650=0;
+        for(let i=raw.indexOf(chunk.prefix);i>=0&&i<chunk.at;i=raw.indexOf(chunk.prefix,i+chunk.prefix.length))chunk.skip650++;
       }
       if(key==='mz'&&Array.isArray(value.m)&&value.m.length>32){
         const rows=JSON.stringify(value.m),at=text.indexOf('"m":'+rows);
@@ -596,14 +600,14 @@ function decodedSave(save){
     const share=decodedReady&&save.fmt===2&&decodedSource?.fmt===2&&save.mz&&decodedSource.mz&&
       (same||JSON.stringify(save.mz.r)===JSON.stringify(decodedSource.mz.r)&&JSON.stringify(save.mz.w)===JSON.stringify(decodedSource.mz.w)&&save.mz.dx===decodedSource.mz.dx);
     const patch=rosterPatch639;
-    const indices=share&&!same&&patch?.prev===decodedSource.mz&&patch.next===save.mz&&
+    const packedIndices=share&&!same&&patch?.prev===decodedSource.mz&&patch.next===save.mz&&
       decodedValue.mons?.length===save.mz.m?.length?patch.indices:null;
-    const reuse=share?{mons:same?decodedValue.mons:null,old:decodedSource.mz.m,decoded:decodedValue.mons,changed639:indices,dex:save.dex===decodedSource.dex?decodedValue.dex:null}:null;
+    const reuse=share?{mons:same?decodedValue.mons:null,old:decodedSource.mz.m,decoded:decodedValue.mons,changed639:packedIndices,dex:save.dex===decodedSource.dex?decodedValue.dex:null}:null;
     const prev=decodedValue?.mons;
     decodedPatch639=null;
     decodedValue=PCP.unpack?PCP.unpack(save,reuse):save;decodedSource=save;decodedReady=true;
     const next=decodedValue?.mons;
-    if(indices||patch&&patch.prev===prev&&patch.next===next){
+    if(packedIndices||(patch&&patch.prev===prev&&patch.next===next)){
       const indices=patch.indices;
       decodedPatch639={prev,next,indices};
       carryParty639(prev,next,indices);
