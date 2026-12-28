@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "6.5.18",
-  "description": "6.5.18：喂糖时核对当前经验条，数字更新慢时等这颗确认，不重复点击。经验条换了位置也能继续核对。",
+  "version": "6.5.19",
+  "description": "6.5.19：八只传说超级团战的普通捕获按实际难度计算，切换难度后重新核对推荐队和借宠。",
   "browser_specific_settings": {
     "gecko": {
       "id": "{b527ddfa-b202-4855-9cf2-3094e3c1ab10}",

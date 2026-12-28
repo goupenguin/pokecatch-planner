@@ -66,18 +66,20 @@
     if(!entry)return 'normal';
     if(entry.cat==='每日闪光团体战')return 'daily';
     if(entry.cat==='章节超级团体战')return 'chapter';
-    if(!snap||!C)return entry.cat==='传说超级团体战'?'elite1':'normal';
+    if(!snap||!C)return 'normal';
     try{
+      // A preview can temporarily override the global battle tier. Prefer the
+      // actual capture record, including the separate first Mega encounter.
+      const stage=C.bossStage?.('boss|'+entry.bid+'|6|e',snap)?.split(':')[1];
+      if(stage==='initial'||stage==='normal')return 'normal';
+      if(stage==='capture'||stage==='done')return 'chroma';
+      if(/^[1-5]$/.test(stage))return 'elite'+stage;
       const prev=C.tierScaleOf?.(entry.bid);
       if(prev){
         const tier=prev[3]||0,chroma=!!prev[4];
         if(chroma)return 'chroma';
         if(tier>=1&&tier<=5)return 'elite'+tier;
       }
-      const st=C.bossStage?.('boss|'+entry.bid+'|6',snap)||'';
-      if(st.endsWith(':capture'))return 'chroma';
-      const m=/:([1-5])$/.exec(st);
-      if(m)return 'elite'+m[1];
     }catch(_){swallow584('boss.mode',_)}
     return 'normal';
   }
@@ -187,7 +189,9 @@
     return issues;
   }
 
-  function modeToTierChroma(mode){
+  function modeToTierChroma(mode,bid){
+    // Adventure.startZone(id, 7) is the first Mega capture at elite I stats.
+    if(mode==='normal'&&G.PCP?.megaIds417?.includes(+bid))return [1,false];
     if(mode==='chroma')return [5,true];
     const m=/^elite([1-5])$/.exec(mode||'');
     if(m)return [+m[1],false];
@@ -216,7 +220,7 @@
     const issues=checkLegal(simTeam,entry,mode,C,D);
     const n=sampleCount(samples);
     const isDaily=mode==='daily'||entry?.cat==='每日闪光团体战';
-    const [tier,chroma]=modeToTierChroma(mode);
+    const [tier,chroma]=modeToTierChroma(mode,bid);
     const shObj=sh||(snap&&C.shinyCtx?C.shinyCtx(snap):{bonus:()=>0});
     const t0=performance.now();
     let res=null,opt=isDaily?{daily472:true}:{};
@@ -257,7 +261,7 @@
     const t0=performance.now();
     const shObj=sh||(snap&&C.shinyCtx?C.shinyCtx(snap):{bonus:()=>0});
     const isDaily=mode==='daily'||entry?.cat==='每日闪光团体战';
-    const [tier,chroma]=modeToTierChroma(mode);
+    const [tier,chroma]=modeToTierChroma(mode,bid);
     const rule=ruleOf(entry,mode,C);
     const fullN=sampleCount(samples,400);
     const screenN=128;
@@ -462,19 +466,26 @@
   }
 
   function fillRecommended(ctx,entry){
-    const {SNAP,C,D,SH,bossPlanFor,bossRule,monBy}=ctx;
+    const {SNAP,C,D,SH,bossPlanFor,monBy}=ctx;
     if(!entry||!SNAP)return;
-    const elite=state.mode!=='normal'&&state.mode!=='chapter'&&state.mode!=='daily'?1:0;
+    // Mega jobs have no |e suffix. Only the current stage is cached.
+    const elite=entry.ruleKind==='legend'&&state.mode!=='normal'?1:0;
     const rule=ruleOf(entry,state.mode,C);
+    const matches=state.mode===entry.defaultMode||entry.ruleKind==='legend'&&state.mode==='normal'&&!C.isDrive93?.(entry.bid);
+    const available=m=>m&&!m.borrowed&&(!m.w||m.w==='box');
     let team=[];
     try{
-      const cached=typeof bossPlanFor==='function'?bossPlanFor(entry.bid,6,rule,elite):null;
-      if(cached?.team?.length)team=cached.team.map(m=>typeof m==='string'?monBy(m):m).filter(Boolean);
+      const cached=matches&&typeof bossPlanFor==='function'?bossPlanFor(entry.bid,6,rule,elite):null;
+      const chosen=cached?.anyBusy?cached.alt?.team:cached?.team;
+      if(!cached?.stale&&chosen?.length){
+        const resolved=chosen.map(m=>typeof m==='object'?m:monBy(m));
+        if(resolved.every(available))team=resolved;
+      }
     }catch(_){swallow584('boss.recommend',_)}
     if(!team.length&&C?.bossTeam){
       try{
-        const pool=(SNAP.mons||[]).filter(m=>m&&!m.borrowed&&D?.bloc?.sp?.[m.i]);
-        const [tier,chroma]=modeToTierChroma(state.mode);
+        const pool=(SNAP.mons||[]).filter(m=>available(m)&&D?.bloc?.sp?.[m.i]);
+        const [tier,chroma]=modeToTierChroma(state.mode,entry.bid);
         if(state.mode!=='daily'&&state.mode!=='chapter')C.setBattleMode?.(entry.bid,tier,chroma);
         const q=C.bossTeam(entry.bid,pool,SH,6,[],rule);
         if(q?.team?.length)team=q.team.map(x=>x.m||x).filter(Boolean);
@@ -620,10 +631,9 @@
     setBaseline(r);
   }
 
-  function ensureInit(ctx){
+  function ensureInit(ctx,list){
     const owner=ctx.PCP?.ugOwner?.(ctx.SNAP)||'';
     if(state.owner!==owner)resetOwner();
-    const list=listBosses(ctx.D,ctx.C,ctx.SNAP,ctx.nm);
     if(!list.length)return null;
     if(state.owner!==owner||!state.bid||!list.some(x=>x.bid===state.bid)){
       state.owner=owner;
@@ -874,9 +884,9 @@
   }
 
   function renderPage(ctx){
-    const entry=ensureInit(ctx);
-    if(!entry)return '<section class="card"><h3>🧮 BOSS 胜率计算器</h3><p class="sub">等待游戏同步存档与首领数据…</p></section>';
     const list=listBosses(ctx.D,ctx.C,ctx.SNAP,ctx.nm);
+    const entry=ensureInit(ctx,list);
+    if(!entry)return '<section class="card"><h3>🧮 BOSS 胜率计算器</h3><p class="sub">等待游戏同步存档与首领数据…</p></section>';
     const bq=(state.bossQuery||'').trim().toLowerCase();
     const filtered=bq?list.filter(b=>b.title.toLowerCase().includes(bq)||String(b.bid)===bq||b.cat.includes(bq)):list;
     const byCat=new Map();
@@ -977,7 +987,7 @@
     clearTimeout(debounceTimer);
     const run=()=>{
       debounceTimer=0;
-      const list=listBosses(ctx.D,ctx.C,ctx.SNAP,ctx.nm);
+      const list=root.__bc584Bosses;
       const entry=list.find(x=>x.bid===state.bid)||list[0];
       if(!entry)return;
       state.lastResult=simulateTeam({bid:entry.bid,mode:state.mode,entry,slots:state.slots,snap:ctx.SNAP,C:ctx.C,D:ctx.D,sh:ctx.SH,samples:state.samples});
@@ -1009,6 +1019,9 @@
   function bindEvents(root,ctx){
     if(!root||root.__bc584Bound)return;
     root.__bc584Bound=1;
+    // The picker and its handlers share one snapshot. Slot edits only need
+    // the selected entry, not another full walk over all capture records.
+    const list=root.__bc584Bosses=listBosses(ctx.D,ctx.C,ctx.SNAP,ctx.nm);
     if(cancelFriendRead){cancelFriendRead();state.friendsStatus='idle'}
     requestLiveFriends(ctx,root);
 
@@ -1016,7 +1029,6 @@
       const t=e.target;if(!t)return;
       if(t.id==='bc584-bq'){
         state.bossQuery=t.value;
-        const list=listBosses(ctx.D,ctx.C,ctx.SNAP,ctx.nm);
         const q=state.bossQuery.trim().toLowerCase();
         const filtered=q?list.filter(b=>b.title.toLowerCase().includes(q)||String(b.bid)===q||b.cat.includes(q)):list;
         const sel=root.querySelector('#bc584-boss');
@@ -1059,7 +1071,6 @@
       const t=e.target;if(!t)return;
       if(t.id==='bc584-boss'){
         const bid=+t.value;
-        const list=listBosses(ctx.D,ctx.C,ctx.SNAP,ctx.nm);
         const entry=list.find(x=>x.bid===bid);
         if(!entry)return;
         state.bid=entry.bid;
@@ -1141,7 +1152,6 @@
 
     root.addEventListener('click',e=>{
       const btn=e.target.closest?.('button');if(!btn)return;
-      const list=listBosses(ctx.D,ctx.C,ctx.SNAP,ctx.nm);
       const entry=list.find(x=>x.bid===state.bid)||list[0];
       if(btn.dataset.bc584Act){
         const act=btn.dataset.bc584Act;

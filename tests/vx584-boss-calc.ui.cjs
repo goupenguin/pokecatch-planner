@@ -100,6 +100,14 @@ const RAW_SAVE = {
           await page.click('.hub-nav567 button[data-t="bosscalc"]');
           await page.waitForSelector('#bc584-root .bc584-res b', { timeout: 10000 });
 
+          await page.selectOption('#bc584-boss','71501');
+          assert.equal(await page.inputValue('#bc584-mode'),'normal');
+          for(const [mode,hp] of [['normal',12487],['chroma',19224],['elite1',12487]]){
+            await page.selectOption('#bc584-mode',mode);
+            await page.click('[data-bc584-act="fill-rec"]');
+            assert.equal(await page.evaluate(()=>PCBossCalc584._state.lastResult.hp),hp,mode);
+            if(process.env.PCP_SHOTS&&mode==='normal')await page.screenshot({path:path.join(process.env.PCP_SHOTS,'plan666-'+engine+'-'+width+'.png')});
+          }
           // Check layout zero horizontal overflow
           const ov1 = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
           assert.ok(ov1 <= 1, `${engine} ${width}px overflow: ${ov1}`);
