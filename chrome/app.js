@@ -385,6 +385,7 @@ pcpAppBus588.on(document,'click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;pcpAppBus588.on(document,'click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b||b.disabled||b.getAttribute('aria-disabled')==='true')return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(e){report588('bridge.reset',e)}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   pcpAppBus588.on(window,'message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['6.4.3','对战塔换目标时，只补算没试过的组合。已验证的队员直接按新目标重新排，显示过层次数、奖励和要用的糖。'],
   ['6.4.2','挂机涨经验时，读档只检查变化的那几组队员。图鉴没变就沿用上次已确认的记录，换号、换队或同步中断时重新核对。'],
   ['6.4.1','培养页可排每天一两只，按置顶顺序共用神奇糖、经验糖、宝石和方块。支持按玩法优先、今天跳过和暂停，首页直达同一条队列。'],
   ['6.4.0','选队时直接写明换第几位、谁换谁，队员相同就只提示调顺序。首领可看换前和换后模拟胜率，借宠显示优先好友占几位。换队中逐位显示进度。'],

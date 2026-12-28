@@ -179,35 +179,19 @@ function used184(result,u){
   return result.roster?.includes(u)&&result.entered?.some(([uid])=>uid===u);
 }
 function towerRoute(job,deadline,progress,session){
-  const res=job.route174,n=res.base.values.length,target=res.next?.f||200;
-  session??=PCT.trainingSession?.({...job.snap,lastTick:res.clock174},job.arg);
-  const path=res.path174||[res.rows[0]],selected=new Set(path.map(r=>r.u));
-  let index=res.next174??1;
-  for(;index<res.rows.length;index++){
-    const prev=path.at(-1),u=res.rows[index].u;
-    if(prev.hits===n)break;
-    const mons=job.snap.mons.map(m=>selected.has(m.u)||m.u===u?upgraded(m):m);
-    const values=res.partial174||[];let valid=true;
-    try{
-      while(values.length<n){
-        if(Date.now()>=deadline-500)throw Error('timeout');
-        const trial=PCT.run({...job.snap,autoSwitch:true,towerSwitchAt:null,mons,lastTick:res.clock174},job.arg,values.length+1,null,deadline-250,session);
-        if(!used184(trial,u)||path.some(x=>!used184(trial,x.u))){valid=false;break}
-        values.push(trial.floor);
-      }
-    }catch(e){
-      if(e.message!=='timeout')throw e;
-      res.partial174=values;break;
-    }
-    delete res.partial174;
-    if(!valid){progress(index+1,true);continue}
-    const mean=avg(values),hits=values.filter(f=>f>=target).length;
-    if(hits>prev.hits||hits===prev.hits&&mean>prev.mean){
-      selected.add(u);path.push({u,mean,hits,gain:mean-prev.mean});
-    }
-    progress(index+1,true);
-  }
-  return {...res,path174:path,next174:index,done174:index===res.rows.length||path.at(-1).hits===n};
+  const res=job.route174;
+  return PCT.route640(res,(selected,u)=>{
+    const trained=new Set(selected);trained.add(u);
+    const mons=job.snap.mons.map(m=>trained.has(m.u)?upgraded(m):m);
+    const snap={...job.snap,autoSwitch:true,towerSwitchAt:null,mons,lastTick:res.clock174};
+    session??=PCT.trainingSession?.(snap,job.arg);
+    return seed=>{
+      if(Date.now()>=deadline-500)throw Error('timeout');
+      const trial=PCT.run(snap,job.arg,seed,null,deadline-250,session);
+      for(const uid of trained)if(!used184(trial,uid))return null;
+      return trial.floor;
+    };
+  },progress);
 }
 function calculate(job,deadline,progress=()=>{}){
   if(job.kind==='tower'&&job.route174)return towerRoute(job,deadline,progress);
@@ -346,18 +330,16 @@ function calculate(job,deadline,progress=()=>{}){
   if(!rows.length&&order.length&&!reuse)throw Error('timeout');
   const checked=start+rows.length;
   if(resume)rows.push(...resume.best.map(x=>({...x})));
-  let samples635;
   if(tower){
-    // A new target changes the hit rates and training order, not the battles.
-    // Retain even options filtered out for the old target. Never mutate a prior answer.
-    const hits=values=>values.filter(f=>f>=towerTarget).length,before=hits(base.values);
-    samples635={...history,checked,best:rows.slice()};
-    for(let i=rows.length-1;i>=0;i--){
-      const x=rows[i];x.hits=hits(x.values);
-      if(x.hits<before||x.hits===before&&x.gain<=0)rows.splice(i,1);
-    }
-    rows.sort((a,b)=>b.hits-a.hits||(a.hits===base.values.length?a.need-b.need:0)||b.gain-a.gain||a.need-b.need);
-  }else rows.sort((a,b)=>b.score-a.score||b.gain-a.gain||a.need-b.need);
+    const samples={...history,week640:arg,checked,best:rows,routes640:resume?.week640===arg?resume.routes640:undefined};
+    const outcome=PCT.rankTraining640(samples,base,record,paid,short.length,towerTarget,
+      ()=>merge(towerPay(towerTarget,record,paid),towerPay(towerTarget-1,record,paid),-1));
+    const {next,rows:ranked}=outcome;
+    if(job.goalFirst215&&ranked.length>1&&next.before<next.n&&ranked[0].hits<next.n&&Date.now()<deadline-1000)
+      return towerRoute({...job,route174:outcome},deadline,progress,session);
+    return outcome;
+  }
+  rows.sort((a,b)=>b.score-a.score||b.gain-a.gain||a.need-b.need);
   if(kind==='candy'){
     for(let i=rows.length-1;i>=0;i--)if(!(rows[i].score>0&&rows[i].delta['rare-candy']>=-1e-8))rows.splice(i,1);
     rows.sort((a,b)=>b.score-a.score||b.mean-a.mean||a.need-b.need);
@@ -367,23 +349,13 @@ function calculate(job,deadline,progress=()=>{}){
   for(const row of shown){const s=scores.get(row.u);if(s)row.rating=[s.base,s.training]}
   const extra=options?candyOptions({...options,base,rows}):null;
   if(bloc)for(const row of shown)if(row.gate)row.gate.label=B.stepName(row.gate.f,taste);
-  const target=bloc?Math.floor(base.mean)+1:tower?
-    towerTarget:(Math.floor(base.mean/5)+1)*5;
-  // A manually entered high goal must not start a scan through all earlier floors.
-  const reward=tower&&PCT.week477?.(arg,{bestWeek:arg,bestFloor:record,paid:{[arg]:paid}},target,target-1);
+  const target=bloc?Math.floor(base.mean)+1:(Math.floor(base.mean/5)+1)*5;
   const nextGate=bloc&&target>=B.steps(taste).length?null:{
     f:target,label:bloc?B.stepName(target,taste):null,n:base.values.length,before:base.values.filter(f=>f>=target).length,
-    extra:reward?.total?Object.fromEntries(Object.entries({bp:'floorBP',stepBP:'stepBP',eggs:'eggs',tower:'frame',towerElite:'gold',look:'look'})
-      .map(([k,v])=>[k,reward.total[v]-reward.prior[v]])):merge(payout(kind,target,o),payout(kind,target-1,o),-1)};
-  const outcome={kind,base,record,paid,rows:shown,checked,total:tower?order.length:pool.filter(trainable).length,
+    extra:merge(payout(kind,target,o),payout(kind,target-1,o),-1)};
+  return {kind,base,record,paid,rows:shown,checked,total:pool.filter(trainable).length,
     filtered:short.length,extra,steps164:kind==='candy'?candySteps164(base):null,team:roster?.map(x=>x.u),
-    rotation:history?.first,clock174:history?.clock,
-    samples635,resume:history&&checked<order.length?samples635:null,
-    next:nextGate,flavor:bloc?B.ITEM[taste]:null};
-  // Use spare time in this same worker to verify the cumulative route. No extra background job.
-  if(tower&&job.goalFirst215&&shown.length>1&&nextGate.before<nextGate.n&&shown[0].hits<nextGate.n&&Date.now()<deadline-1000)
-    return towerRoute({...job,route174:outcome},deadline,progress,session);
-  return outcome;
+    rotation:undefined,clock174:undefined,samples635:undefined,resume:null,next:nextGate,flavor:bloc?B.ITEM[taste]:null};
 }
 G.PCInvest={candySteps164,pairPrice,screen,calculate,compare,summarize,towerPay,payout};
 })(globalThis);
