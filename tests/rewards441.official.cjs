@@ -1,13 +1,17 @@
 'use strict';
-// Optional differential test. Supply a locally held official 0.6.313 JS file.
+// Optional differential test. Supply a locally held official 0.6.313 or 0.6.351 JS file.
 // No downloads, actual saves, browser profile or persisted game state.
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const {createHash}=require('node:crypto');
 const file=process.argv[2];
 if(!file){console.log('SKIP #55/76 optional local official fixture');process.exit(0)}
 const raw=fs.readFileSync(file);
-assert.equal(createHash('sha256').update(raw).digest('hex'),'ed54d3cde596c9e0a5de48061fb86935bd22705a10fcb1f356622d1901241d35');
+const hash=createHash('sha256').update(raw).digest('hex');
+const current=hash==='a01ad7ce1a7f443b350689f72798802ebdee72b76c618d8e12c45731b1923ee4';
 const source=raw.toString('utf8');
+let ctx={};
+function legacy(){
+assert.equal(hash,'ed54d3cde596c9e0a5de48061fb86935bd22705a10fcb1f356622d1901241d35');
 const cut=source.indexOf('}(),a.Tower=function()',source.indexOf('a.WorldBoss=function'));
 assert(cut>0);
 const noon=new Date(2026,11,24,12).getTime();
@@ -18,7 +22,7 @@ class FixtureDate extends Date{
 const noop=()=>{};
 const element={style:{},classList:{add:noop,remove:noop},dataset:{},append:noop,appendChild:noop,addEventListener:noop,setAttribute:noop};
 const storage={getItem:()=>null,setItem:noop,removeItem:noop};
-const ctx={Date:FixtureDate,LANG_PICK:{pref:'fr',lang:'fr',LANGS:['fr']},
+ctx={Date:FixtureDate,LANG_PICK:{pref:'fr',lang:'fr',LANGS:['fr']},
  document:{addEventListener:noop,removeEventListener:noop,querySelector:()=>null,querySelectorAll:()=>[],createElement:()=>element,body:element,head:element,documentElement:element},
  navigator:{language:'fr',userAgent:'fixture',onLine:false},location:new URL('https://fixture.invalid/'),
  localStorage:storage,sessionStorage:storage,addEventListener:noop,removeEventListener:noop,dispatchEvent:noop,
@@ -28,7 +32,10 @@ const ctx={Date:FixtureDate,LANG_PICK:{pref:'fr',lang:'fr',LANGS:['fr']},
 ctx.window=ctx;ctx.self=ctx;
 try{vm.runInNewContext(source.slice(0,cut+3)+';globalThis.fixture=a;})();',ctx,{timeout:10000,filename:'0.6.313 fixture'})}
 catch(e){throw new Error('Local fixture failed: '+e.message)}
-const A=ctx.fixture,G=A.Game,U=A.Underground,config=A.CONFIG.UNDERGROUND,L=config.LOOT;
+return ctx.fixture;
+}
+const A=current?require('../scripts/audit-official569.cjs').loadOfficialBundle(file,{timeout:f=>setTimeout(f,0)}).win:legacy();
+const G=A.Game,U=A.Underground,config=A.CONFIG.UNDERGROUND,L=config.LOOT;
 global.self=global;
 require('../chrome/core');
 const D=require('../chrome/data/rewards.json');
@@ -120,9 +127,11 @@ async function trip({start=150,seq=0,seen=true,have=0,reserved=false,open=all,th
  assert.deepEqual(pred.totals252,totals);
  trips++;
 }
+const guard=setTimeout(()=>{throw Error("Official simulation did not finish")},60000);
 (async()=>{
  for(const op of [{},{seen:false},{have:17},{have:15,reserved:true},{have:16,reserved:true},
   {open:['kanto']},{open:['kanto','johto']},{open:['kanto','johto','hoenn','sinnoh']}])await trip(op);
  for(const [i,start] of [1,...config.START_FLOORS].entries())await trip({start,seq:i+1,theme:['flooded','volcanic','crystal','dark','ancient','galleries'][i]});
- console.log('PASS 0.6.313 local synthetic opens',gems,'supreme stone checks',stones,'official loot comparisons',trips);
-})().catch(e=>{console.error(e.message);process.exitCode=1});
+ if(current)for(const {key} of config.THEMES.slice(6))await trip({theme:key,seq:trips+1});
+ console.log('PASS',current?'0.6.351':'0.6.313','local synthetic opens',gems,'supreme stone checks',stones,'official loot comparisons',trips);
+})().catch(e=>{console.error(e.stack);process.exitCode=1}).finally(()=>clearTimeout(guard));

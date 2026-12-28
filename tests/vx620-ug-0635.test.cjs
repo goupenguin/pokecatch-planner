@@ -15,7 +15,9 @@ try {
   dirs.push(path.resolve(git, '..', 'dist'));
 } catch { /* Source archives can run the offline checks. */ }
 const bundle = v => dirs.map(dir => path.join(dir, 'public-' + v + '-app.js')).find(p => fs.existsSync(p));
-const current = bundle('0635');
+const target = process.env.PCP_CLIENT === '06351' ? '06351' : '0635';
+const current = bundle(target);
+if (target === '06351') assert.ok(current, 'Supply public-06351-app.js in dist');
 const official = current && loadOfficialBundle(current).win;
 
 global.self = global;
@@ -67,7 +69,7 @@ if (official) {
       }
     }
   }
-  console.log('PASS vx620 official 0.6.35 wild and guards: 12/12 themes x 151, 251, 386, 721');
+  console.log('PASS vx620 official ' + target + ' wild and guards: 12/12 themes x 151, 251, 386, 721');
 } else console.log('SKIP vx620 official pools (public-0635-app.js absent)');
 
 const oldFrom = { 25: 40000, 50: 35000, 75: 30000, 100: 25000, 150: 10000 };
@@ -113,11 +115,11 @@ const calcJs = fs.readFileSync(path.join(root, 'chrome/calc.js'), 'utf8');
 const wrong = { ...config, WALL_DEEP: { FROM: 251, MS: 5000 }, WALL_FROM: oldFrom, WALL_MS: 45000 };
 const checks = undergroundRules(wrong, calcJs, { biomes: { ...biomes, extra: {} } });
 for (const key of ['Themes', 'WallMs', 'WallFrom', 'WallDeep']) assert.equal(checks['underground' + key], false);
-for (const v of ['0635', '06342', '0633']) {
+for (const v of ['06351', '0635', '06342', '0633']) {
   const file = bundle(v);
   if (!file) { console.log('SKIP vx620 audit public-' + v + '-app.js absent'); continue; }
   const report = auditBundle(file);
   assert.equal(report.driftCount, 0, JSON.stringify(report.diffs));
-  assert.equal(report.summary.rules.detail.undergroundThemes, v === '0635' ? true : undefined);
+  assert.equal(report.summary.rules.detail.undergroundThemes, v.startsWith('0635') ? true : undefined);
   console.log('PASS vx620 audit ' + path.basename(file) + ' drift=0');
 }

@@ -923,6 +923,11 @@ function loadDataOnce(name){
 }
 let saveWorker=null,traceRequest499=null,saveBusy=false,savePending=null,saveSequence=0,saveApplied=0,saveFallback=false,saveProcessor=null,saveCurrent=null;
 let ugPreference='legend',ugStartPref602=0,release106='';
+function clientSource558(){
+  // A preload can point to a different release while a client is updating.
+  const script=document.querySelector('script[src*="/bundle/app."]');
+  return script?.src||document.querySelector('link[as="script"][href*="/bundle/app."]')?.href||'';
+}
 // Optional public signal in game builds exposing Cloud. Never infer the
 // egg resolver from account or sync status, and never query game services.
 function eggSource422(s){
@@ -4518,8 +4523,7 @@ const ORIGIN=new URL(B.runtime.getURL('')).origin,ORIGIN2=B.runtime.getURL('').r
 /* 0.4.23：再认一个随机握手口令（面板网址里带过去），火狐里 origin 或 source 对不上也能认出是自己的面板 */
 const pcpFromPanel=e=>{if(e.origin&&e.origin!=='null'&&e.origin!==origin517)return false;try{if(e.data&&typeof e.data==='object'&&e.data.tk===PCP_TK)return true}catch(err){swallow588('bridge.origin',err)}try{if(e.origin&&e.origin!=='null'&&(e.origin===ORIGIN||e.origin===ORIGIN2||e.origin.indexOf(ORIGIN2)===0))return true}catch(err){swallow588('bridge.origin',err)}try{return !!(fr&&e.source===fr.contentWindow)}catch(_){return false}};
 function clientCompat558(){
-  const script=document.querySelector('script[src*="/bundle/app."],link[as="script"][href*="/bundle/app."]');
-  const src=script?.src||script?.href||'';
+  const src=clientSource558();
   const buildTag=typeof globalThis.BUILD==='string'?globalThis.BUILD:'';
   const titled=!!document.body?.classList.contains('titled');
   const domOk=titled||!document.getElementById('app')||!!document.querySelector('#app .screen,#tabs,#modal-root');
@@ -7636,8 +7640,7 @@ const rewardNative174=(()=>{
     if(!anchor?.isConnected||paused||pureAFK||dead()||document.hidden||!p||!s?.seed||!s.story||s.lockOnly||saveApplied!==saveSequence||conflict103()){
       old?.el.remove();return;
     }
-    const script=document.querySelector('script[src*="/bundle/app."],link[as="script"][href*="/bundle/app."]');
-    const src=script?.src||script?.href||'';
+    const src=clientSource558();
     const compat=PCP.auditClient558?PCP.auditClient558(src):null;
     const current=compat?compat.rewardsCurrent:(/[/]bundle[/]app[.](?:109dfe8b29|84d26a2ecc|ed54d3cde5|d2ae51c7ab|a209244c0e)[.]js(?:[?#]|$)/.test(src));
     if(eggSource422(s).eggServer||!(compat?compat.rewardsAllowed:(current||/app[.](?:4fd8e4e847|7babe62851|c278bcb03f|a81aa0cb63)[.]js(?:[?#]|$)/.test(src)))){
@@ -7677,12 +7680,13 @@ const rewardNative174=(()=>{
       });return;
     }
     const week=kind==='tower'?PCT.weekKey(Date.now()):null;
-    if(old?.key&&old.applied===saveApplied&&old.week===week){place(old.el,anchor);return}
-    const k=JSON.stringify([s.seed,week,s.story.unlocked,s.story.badges,s.travelTo,
-      week?[s.towerInput?.to,s.story.chapter,p.eggs,p.paid,p.best,p.trades,s.mons.filter(m=>m.s).map(m=>[m.i,m.towerRegion||m.reg])]:
+    const client=compat?.hash||src;
+    if(old?.key&&old.applied===saveApplied&&old.week===week&&old.client===client){place(old.el,anchor);return}
+    const k=JSON.stringify([client,s.seed,week,s.story.unlocked,s.story.badges,s.travelTo,
+      week?[s.towerInput?.to,s.story.chapter,p.eggs,p.paid,p.best,p.trades,compat?.version==='0.6.351'?s.dexShiny:null,s.mons.filter(m=>m?.s).map(m=>[m.i,m.towerRegion||m.reg])]:
       [p.opened,p.fossil,p.trips,s.under?.slots?.map(x=>x.end>Date.now()),s.under?.plateOpen,s.under?.plateAvailable441,s.under?.stoneDry,s.under?.slots,s.under?.geodes,s.mega?.g,s.mega?.s,s.dexCaught,s.dexLost,s.dexShiny,s.mons.filter(m=>data.facts.arceus[m.i]).map(m=>m.i)]]);
     if(old?.key===k){old.applied=saveApplied;place(old.el,anchor);return}
-    const result=PCP.rewards174(s,p,data.facts,week);
+    const result=PCP.rewards174(s,p,data.facts,week,compat?.version);
     if(!result){old?.el.remove();return}
     const mon=id=>data.sp[id]?.n||'#'+id;
     const el=old?.el||createCard();
@@ -7749,7 +7753,7 @@ const rewardNative174=(()=>{
     const body=document.createElement('div');body.style.cssText='max-height:36vh;overflow:auto;overscroll-behavior:contain;font-weight:400';
     for(const text of lines){const row=document.createElement('div');row.style.cssText='padding:5px 0;border-top:1px solid #8ba3bf40';row.textContent=text;body.append(row)}
     el.replaceChildren(summary,body);place(el,anchor);
-    slots[kind]={owner,key:k,el,applied:saveApplied,week};
+    slots[kind]={owner,key:k,el,applied:saveApplied,week,client};
   }
   return render;
 })();
@@ -9153,8 +9157,7 @@ function undergroundProgress(data){
       if(showDetails){
         const odds=details.querySelector('[data-ug-odds441]');
         if(odds){
-          const script=document.querySelector('script[src*="/bundle/app."],link[as="script"][href*="/bundle/app."]');
-          const src558=script?.src||script?.href||'';
+          const src558=clientSource558();
           const known=PCP.auditClient558?PCP.auditClient558(src558).oddsKnown:/app[.](?:109dfe8b29|84d26a2ecc|ed54d3cde5)[.]js(?:[?#]|$)/.test(src558);
           const text=known&&saveApplied===saveSequence?PCP.ugOdds441(snap,saveObject?.reward174?.opened?.[4])?.join('\n')||'':'';
           if(odds.textContent!==text)odds.textContent=text;

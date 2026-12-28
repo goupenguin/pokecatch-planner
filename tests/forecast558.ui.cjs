@@ -180,8 +180,12 @@ async function checkWidth(browser,width){
   await vHost.locator('[data-tradeoff558="short"]').waitFor({timeout:6000});
   const vTxt=await vHost.innerText();
   const vAll=await vHost.evaluate(el=>el.textContent||'');
-  assert.match(vTxt,/其他单练备选（\+\d+(?:\.\d+)? 层起）|单练能提高 12 只（列前 10）/);
-  assert.match(vTxt,/另 \d+ 只备选|另 7 只可提升（前十内）/);
+  // First priority plus three alternatives and six in the collapsed top ten.
+  assert.match(vTxt,/练这 1 只后预计 205 层/);
+  assert.match(vTxt,/其他单练备选.*宝可梦2.*204\.5层 \(\+11\.5\).*宝可梦4.*203\.5层 \(\+10\.5\)/s);
+  assert.match(vTxt,/另 6 只备选/);
+  assert.doesNotMatch(vTxt,/宝可梦10\b/);
+  assert.match(vAll,/宝可梦10.*200\.5层 \(\+7\.5\)/s);
   assert.match(vAll,/下周 2026-12-28 起（按现规则推算）/);
   const shortTf=vHost.locator('[data-tradeoff558="short"]');
   assert.equal(await shortTf.evaluate(el=>el.open),false);

@@ -5536,7 +5536,7 @@ function towerBase487(d,done){
   const info={all,families,baseOf};
   lists.set(key,info);return info;
 }
-function tower174(s,p,d,week){
+function tower174(s,p,d,week,version){
   // openEgg consumes FIFO. Only catchUp appends earned milestones to the queue.
   const paid=p.paid?.[week]??0,record=p.best?.week===week?p.best.floor:0;
   const keys=[],seen=new Set();
@@ -5550,44 +5550,69 @@ function tower174(s,p,d,week){
   const {done,open}=regions174(s,d);
   const {all,families,baseOf}=towerBase487(d,done);
   const root=id=>d.roots[id]||id,group=k=>!!s.towerInput?.to&&(k==='kanto2'?'johto':k||'kanto')===s.towerInput.to?1:0;
-  // 0.6.35 normalizes forms for priority only. Capacity still counts exact slots.
+  // The historical list includes shinies no longer owned. A loan is never
+  // part of the owner's snapshot. Unown is merged in history only in 0.6.351.
+  const history=version==='0.6.351';
+  if(history&&(!Array.isArray(s.dexShiny)||!Array.isArray(s.mons)))return null;
+  const got=history?new Set():null,ever=history?new Set():null;
+  if(history)for(const id of s.dexShiny){
+    const base=baseOf.get(id)??id;
+    got.add(base);ever.add(root(base));
+  }
   const index=[new Map(),new Map()],baseIndex=[new Set(),new Set()],family=[new Set(),new Set()];
-  const add=(id,r)=>{
-    const j=group(r),a=index[j],base=baseOf.get(id)??id;
+  const add=(id,j)=>{
+    const a=index[j],base=baseOf.get(id)??id;
     a.set(id,(a.get(id)||0)+1);
-    baseIndex[j].add(base);family[j].add(root(base));
+    if(history)ever.add(root(base));
+    const local=history&&base===201?id:base;
+    baseIndex[j].add(local);family[j].add(root(local));
   };
-  for(const m of s.mons)if(m.s)add(m.i,m.towerRegion||m.reg);
-  for(const [id,reg] of p.trades||[])add(id,reg);
+  for(const m of s.mons)if(m?.s)add(m.i,group(m.towerRegion||m.reg));
+  for(const [id,reg] of p.trades||[])add(id,group(reg));
   const home=s.towerInput?.to&&Object.keys(d.by).find(k=>s.story.chapter>=d.by[k].first&&s.story.chapter<=d.by[k].last+1);
   const side=id=>!s.towerInput?.to?0:group(open.has(d.home[id])?d.home[id]:home);
-  const free=[],fresh=[];
-  for(const id of all){
-    const j=side(id);
-    if(baseIndex[j].has(id))continue;
-    free.push(id);
-    if(!family[j].has(root(id)))fresh.push(id);
+  const reached=id=>open.has(d.reg[id]);
+  const overflow=(id,extra)=>{
+    const counts=index[side(id)],kids=x=>d.kids[x]||[];
+    let first=root(id),lost=0;
+    while(!reached(first)&&kids(first).length===1)first=kids(first)[0];
+    const count=x=>(counts.get(x)||0)+Number(extra&&x===id);
+    function rec(x,mega=false){
+      let n=Number((mega?open.has('kalos'):reached(x))||!!count(x))+Number(x===first)-count(x);
+      for(const y of kids(x))n+=rec(y);
+      for(const y of d.megas[x]||[])if(open.has('kalos')||count(y))n+=rec(y,true);
+      if(n<0)lost-=n;return Math.max(0,n);
+    }
+    rec(root(id));return Math.max(0,lost-Number(!reached(first)&&!count(first)));
+  };
+  const fits=id=>!d.only.includes(id)&&overflow(id,false)===overflow(id,true);
+  let free=[],prefer=false,retained=true,capacity=false;
+  function candidates(){
+    // A missing family implies an empty exact slot. Avoid traversing duplicate
+    // capacity trees unless both the family and the species are already known.
+    if(history){
+      const missing=all.filter(id=>!ever.has(root(id)));
+      if(missing.length)return missing;
+      const species=all.filter(id=>!got.has(id)&&(!index[side(id)].has(id)||fits(id)));
+      if(species.length)return species;
+    }
+    const fresh=[];
+    free=[];
+    for(const id of all){
+      const j=side(id);
+      if(baseIndex[j].has(id))continue;
+      free.push(id);
+      if(!family[j].has(root(id)))fresh.push(id);
+    }
+    prefer=fresh.length>0;
+    if(prefer||free.length)return prefer?fresh:free;
+    capacity=true;
+    const room=all.filter(id=>!index[side(id)].has(id)||fits(id));
+    if(room.length)return room;
+    retained=false;
+    return all.length?all:[25];
   }
-  const prefer=fresh.length>0;
-  let pool=prefer?fresh:free;
-  if(!pool.length){
-    const reached=id=>open.has(d.reg[id]);
-    const overflow=(id,extra)=>{
-      const counts=index[side(id)],kids=x=>d.kids[x]||[];
-      let first=root(id),lost=0;
-      while(!reached(first)&&kids(first).length===1)first=kids(first)[0];
-      const count=x=>(counts.get(x)||0)+Number(extra&&x===id);
-      function rec(x,mega=false){
-        let n=Number((mega?open.has('kalos'):reached(x))||!!count(x))+Number(x===first)-count(x);
-        for(const y of kids(x))n+=rec(y);
-        for(const y of d.megas[x]||[])if(open.has('kalos')||count(y))n+=rec(y,true);
-        if(n<0)lost-=n;return Math.max(0,n);
-      }
-      rec(root(id));return Math.max(0,lost-Number(!reached(first)&&!count(first)));
-    };
-    pool=all.filter(id=>!d.only.includes(id)&&overflow(id,false)===overflow(id,true));
-    if(!pool.length)pool=all.length?all:[25];
-  }
+  const pool=candidates();
   // Preserve the single-egg preview. For sequential collection remove the
   // selected family on its own side, then fall back to missing species.
   // After the last missing species, retention depends on a real receipt.
@@ -5603,7 +5628,17 @@ function tower174(s,p,d,week){
     const roll=n/2**53,id=pool[Math.floor(roll*pool.length)],at=Math.floor(roll*sequence.length);
     const chainId=sequence[at]??null,chainSize=sequence.length;
     if(i<keys.length-1&&chainId!=null){
-      if(!free.length)sequence=[];
+      if(history){
+        if(!retained)sequence=[];
+        else{
+          got.add(chainId);add(chainId,side(chainId));
+          // The other families retain both priority and capacity. Refresh
+          // the pool only at a priority boundary or a shared/duplicate slot.
+          if(capacity||sequence.length===1||families.get(root(chainId))?.length>1){
+            sequence=candidates().slice();
+          }else sequence.splice(at,1);
+        }
+      }else if(!free.length)sequence=[];
       else{
         sequence.splice(at,1);
         if(familyFirst){
@@ -5621,9 +5656,9 @@ function tower174(s,p,d,week){
     return {w,f,id,size:pool.length,chainId,chainSize,waiting:i<queued,catchUp:i>=queued&&f<=record};
   });
 }
-G.PCP.rewards174=(s,p,d,week)=>{
+G.PCP.rewards174=(s,p,d,week,version)=>{
   if(!s?.seed?.id&&s?.seed?.since==null||s.eggServer||!s.story||!p||d?.version!=='0.6.252'||!d.solo)return null;
-  return week?tower174(s,p,d,week):rewardUnderground174(s,p,d);
+  return week?tower174(s,p,d,week,version):rewardUnderground174(s,p,d);
 };
 G.PCP.eggRoll105=(key,seed,start)=>{
   const k=forecast100.key({seed},'pichu:'+JSON.stringify(key));
@@ -6705,6 +6740,7 @@ function audit7(s,log,now){
   return log;
 }
 const AUDITED_BUNDLES558=Object.freeze({
+  'a01ad7ce1a':{ver:'0.6.351',rewards:true,odds:true,solo:false},
   '443c0fff1a':{ver:'0.6.35',rewards:true,odds:true,solo:false},
   'cd5ebdd3b7':{ver:'0.6.35',rewards:true,odds:true,solo:false},
   '9cd34683c1':{ver:'0.6.342',rewards:true,odds:true,solo:false},
@@ -6726,7 +6762,7 @@ function auditClient558(src='',buildTag='',domOk=true){
   const m=/(?:^|[/])app[.]([0-9a-zA-Z_-]+)[.]js(?:[?#]|$)/.exec(String(src||''));
   const hash=m?m[1]:'';
   const rec=hash&&Object.hasOwn(AUDITED_BUNDLES558,hash)?AUDITED_BUNDLES558[hash]:null;
-  const buildVer=hash&&!rec?'':buildTag==='4683d5b759'?'0.6.35':buildTag==='e2057e16bb'?'0.6.332':buildTag==='2c808b8f01'?'0.6.33':buildTag==='9e78ef7b17'?'0.6.32':'';
+  const buildVer=hash&&!rec?'':buildTag==='ab134b0fa7'?'0.6.351':buildTag==='4683d5b759'?'0.6.35':buildTag==='e2057e16bb'?'0.6.332':buildTag==='2c808b8f01'?'0.6.33':buildTag==='9e78ef7b17'?'0.6.32':'';
   const knownBuild=!!buildVer;
   const known=!!rec||knownBuild;
   const driftBlock=!!hash&&!known&&domOk===false;

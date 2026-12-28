@@ -8,17 +8,19 @@ const fs=require('node:fs');
 const {execFileSync}=require('node:child_process');
 const play=require(process.env.PCP_PLAYWRIGHT||'playwright');
 const root=process.cwd(),ext=path.join(root,'chrome');
+const is351=process.env.PCP_CLIENT==='06351';
+const input=is351?'public-06351-app.js':'public-0635b-app.js';
 const dist=[process.env.PCP_DIST633,path.join(root,'dist'),
   path.resolve(execFileSync('git',['rev-parse','--git-common-dir'],{encoding:'utf8'}).trim(),'../dist')]
-  .find(d=>d&&fs.existsSync(path.join(d,'public-0635b-app.js')));
-assert(dist,'Set PCP_DIST633 to the local dist folder with public-0635b-app.js and official453');
+  .find(d=>d&&fs.existsSync(path.join(d,input)));
+assert(dist,'Set PCP_DIST633 to the local fixture folder with '+input);
 const read=f=>fs.readFileSync(path.join(dist,f),'utf8');
-const boot=read('official453/fetch440-boot.js');
-const start=boot.indexOf('d=' + String.fromCharCode(96)+'\n  <div id="app">')+3;
+const boot=read(is351?'public-06351-boot.js':'official453/fetch440-boot.js').replaceAll('\r\n','\n');
+const start=boot.indexOf('d=' + String.fromCharCode(96)+'\n  <div id="app"')+3;
 assert(start>3);
 const html=boot.slice(start,boot.indexOf(String.fromCharCode(96),start));
-const css=read('official453/game440.css');
-const app=read('public-0635b-app.js').replace('Ua().catch(Aa)}()})();','window.client633=t}()})();');
+const css=read(is351?'public-06351.css':'official453/game440.css');
+const app=read(input).replace(is351?'ft().catch(Ga)}()})();':'Ua().catch(Aa)}()})();','window.client633=t}()})();');
 assert(app.includes('window.client633=t'));
 const origin='https://pokecatch-online.app';
 const manifest=require(path.join(ext,'manifest.json'));
@@ -38,10 +40,10 @@ async function open(browser,width,height){
   });
   await page.goto(origin);
   await page.addStyleTag({content:css});
-  await page.evaluate(version=>{
+  await page.evaluate(([version,build])=>{
     const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris'}).format(Date.now());
     localStorage.setItem('pokecatch.dayfile',JSON.stringify({day}));
-    window.ONLINE=1;window.BUILD='4683d5b759';
+    window.ONLINE=1;window.BUILD=build;
     window.LANG_PICK={pref:'fr',lang:'fr',LANGS:['fr']};
     window.Theme={on(){},get:()=> 'dark',pref:'dark',resolved:()=> 'dark',set(){},apply(){}};
     const subs=new Set(), store=window.store633={};
@@ -56,7 +58,7 @@ async function open(browser,width,height){
         },remove:async()=>{}
       }}
     };
-  },manifest.version);
+  },[manifest.version,is351?'ab134b0fa7':'4683d5b759']);
   await page.addScriptTag({content:app});
   await page.evaluate(()=>{
     const a=client633,E=a.Game;

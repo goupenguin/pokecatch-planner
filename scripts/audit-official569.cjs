@@ -12,7 +12,7 @@ const ROOT = path.resolve(__dirname, '..');
 const read = rel => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 const readJson = rel => JSON.parse(read(rel));
 
-function loadOfficialBundle(bundlePath) {
+function loadOfficialBundle(bundlePath, { timeout = () => 1 } = {}) {
   const src = fs.readFileSync(bundlePath, 'utf8');
   const noop = () => {};
   const fakeCtx = () => ({
@@ -53,7 +53,7 @@ function loadOfficialBundle(bundlePath) {
     LANG_PICK: { pref: 'fr', lang: 'fr', LANGS: ['fr'] },
     localStorage: storage, sessionStorage: storage,
     performance, Date, Math, console: { log: noop, warn: noop, error: noop, info: noop, debug: noop },
-    setTimeout: () => 1, clearTimeout: noop, setInterval: () => 1, clearInterval: noop,
+    setTimeout: timeout, clearTimeout: noop, setInterval: () => 1, clearInterval: noop,
     requestAnimationFrame: () => 1, cancelAnimationFrame: noop,
     addEventListener: noop, removeEventListener: noop, dispatchEvent: noop,
     matchMedia: () => ({ matches: false, addEventListener: noop, removeEventListener: noop }),
