@@ -8,12 +8,22 @@ const J={optionalFailures:0};let D=null;const C=()=>G.PCC;const Cc0taste=(m,t)=>
 const theoMemo=new Map(), jobMemo=new Map(), ugUltTheoMemo=new Map(), ugCurMemo=new Map(), ugStepMemo=new Map();
 // 硬预算：每个后台计算都有截止时间，到点就用目前最好的结果，不再往下搜（不卡死）
 let deadline=0,expired=false,partial176=false,route176;
+// Both the daily advice and the route use the same ordered battle inputs.
+// The statistical model does not level up mid-trip. The fixed simulation
+// does, so keep each member's exact XP there. Inventory is priced separately
+// in the training view. The roster stamp already includes stone availability.
+function dispatchInputs646(snap,fixed){
+  const {money,readAt,savedAt435,lastTick,battles,wildN,pace,wildPace,stonePace108,
+    casino,capture505,tradeDeadlines214,_sig,_calcSig,items,mons,...state}=snap;
+  const party=fixed?mons:mons.map(m=>[m.u,m.i,m.l,m.s,m.sb,m.r,m.c,m.w,m.taste,m.fav,
+    m.o,m.b,m._o,!!(m.borrowed||m.lent)]);
+  return [state,party];
+}
 function reusableRoute176(snap,roster,sh,ver,fixed=false){
   // Full ordered input for dispatch, including per-bay eligibility and
   // reserved fighters. A fixed schedule also depends on remaining time.
   if(typeof structuredClone!=='function')return dispatchDay(snap,roster,sh,fixed);
-  const {money,readAt,savedAt435,lastTick,battles,wildN,pace,wildPace,stonePace108,casino,capture505,tradeDeadlines214,_sig,_calcSig,...state}=snap;
-  const key=JSON.stringify([ver,J.MOBILE,C().compat,roster.stamp(),fixed,state]);
+  const key=JSON.stringify([ver,J.MOBILE,C().compat,roster.stamp(),fixed,dispatchInputs646(snap,fixed)]);
   const now=Date.now();
   const fresh=!fixed||route176&&now>=route176.at&&now-route176.at<30000&&
     !(snap.under.slots||[]).some(s=>s?.end>route176.at&&s.end<=now);
@@ -1743,8 +1753,7 @@ let frame211,day211,memoChars211=0;
 function dayKey211(snap,job,ver,roster){
   if(job.k!=='ugday'||job.fixed252||job.routeOnly||job.warm||
      !roster.current||typeof structuredClone!=='function'||cancelFn?.()||expired)return;
-  const {money,readAt,savedAt435,lastTick,battles,wildN,pace,wildPace,stonePace108,casino,capture505,tradeDeadlines214,_sig,_calcSig,...state}=snap;
-  return JSON.stringify([ver,job,J.MOBILE,C().compat,roster.stamp(),state]);
+  return JSON.stringify([ver,job,J.MOBILE,C().compat,roster.stamp(),dispatchInputs646(snap,false)]);
 }
 function remember211(slot,key,r){
   const value=JSON.stringify(r),size=slot.length+key.length+value.length;
