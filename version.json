@@ -1,11 +1,11 @@
 {
-  "version": "6.5.8",
-  "summary": "6.5.8：队伍页上方倒计时条和详情表同步支持黄线、红线两档，在宝可梦详情卡或展开表头切换后两边立即同步，不扣糖不改档。",
-  "sha256": "e6008c044df8f4018c8833475a2e83eb579191242f79493bf89e508474e8eb35",
-  "firefoxSha256": "e5687f526b3106392a845e8304d5b3aab17ba791ccea2c63bd03d197bfc7ad38",
-  "userscriptSha256": "b169cee8ba2b180e2d35ac16696841eef0dca4912d7b320083c7e90d964142c0",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/81af3722a1ae66bb1c3f9268f9e47ac3a439c5a0/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/81af3722a1ae66bb1c3f9268f9e47ac3a439c5a0/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/81af3722a1ae66bb1c3f9268f9e47ac3a439c5a0/pcplanner.user.js",
-  "revision": "81af3722a1ae66bb1c3f9268f9e47ac3a439c5a0"
+  "version": "6.5.9",
+  "summary": "6.5.9：首领详情和悬浮条统一估算还要打多少场。输掉的场次不算投球，算上当前莓果加成和连续 250 球未中的保底。",
+  "sha256": "3c2cb24844a3c6dd249eecbcf6ea625db43962db2648d888388e1b24ced4fbb3",
+  "firefoxSha256": "cbc62c66fb8a37321f790c0d365c46cb3ad29ce644245070c3462592b6a61597",
+  "userscriptSha256": "6b79e35d2ea71c422ea107cd1f86692592f3875adebe18b3f5470640317bbb76",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/5b8e786dfb0861630dcafd013ab246d2466764ae/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/5b8e786dfb0861630dcafd013ab246d2466764ae/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/5b8e786dfb0861630dcafd013ab246d2466764ae/pcplanner.user.js",
+  "revision": "5b8e786dfb0861630dcafd013ab246d2466764ae"
 }

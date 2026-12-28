@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "6.5.8",
-  "description": "6.5.8：队伍页上方倒计时条和详情表同步支持黄线、红线两档，在宝可梦详情卡或展开表头切换后两边立即同步，不扣糖不改档。",
+  "version": "6.5.9",
+  "description": "6.5.9：首领详情和悬浮条统一估算还要打多少场。输掉的场次不算投球，算上当前莓果加成和连续 250 球未中的保底。",
   "permissions": [
     "alarms",
     "storage",

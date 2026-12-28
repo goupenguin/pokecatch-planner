@@ -76,15 +76,16 @@ async function prepare407(page,kind){
     `);
     expose('  function legLines(F,S,b){',`
       probe657.legend=()=>legLines({},mock,mock.adv.battle).map(r=>r.txt).join(' ');
+      probe657.record=(wins,total)=>{const h=LEG['150:150'];h.w92=wins;h.n92=total};
       probe657.card=()=>{bossLive201();return document.querySelector('[data-pcp="boss-live"]')?.textContent};
     `);
     return inject({content:s});
   };
-  if(kind==='boss')await page.evaluate(()=>{
+  if(kind==='boss'||kind==='pity')await page.evaluate(isPity=>{
     mock.adv.zone={id:150,foe:150,tries:1};
     mock.adv.battle={kind:'boss',zone:150,enemies:[{id:150,uid:'boss1',maxHp:400,hp:300}]};
     mock.stats.wins=3;mock.road=[1,2,3,4,5,6];mock.eventTeams['zone:150']=mock.road;
-    mock.legTries={150:2};store161();
+    mock.legTries={150:isPity?250:2};store161();
     window.eval657=0;window.chosen657=[];
     const send=browser.runtime.sendMessage;
     browser.runtime.sendMessage=async msg=>{
@@ -92,12 +93,12 @@ async function prepare407(page,kind){
       return send(msg);
     };
     document.getElementById('screen-adventure').classList.add('active');
-  });
+  },kind==='pity');
 }
 async function scenario(kind,width=390,height=844){
   await run(async(page,errors)=>{
     const initial=await page.evaluate(()=>localStorage.getItem('gachamon-save-v1'));
-    if(kind==='boss'){
+    if(kind==='boss'||kind==='pity'){
       await page.evaluate(()=>probe657.legend());
       await page.waitForFunction(()=>eval657>0,null,{timeout:3500});
       await page.waitForFunction(()=>!!document.querySelector('[data-pcp=minbar]'),null,{timeout:3500});
@@ -110,7 +111,20 @@ async function scenario(kind,width=390,height=844){
       assert.match(out.text,/估胜 87\.5%/);assert.doesNotMatch(out.text,/读不出来/);
       assert.match(out.card,/估胜 87\.5%/);assert.match(out.card,/剩余体力 75%/);
       assert.equal(out.count,1,JSON.stringify(out));
-      if(process.env.PCP_SHOTS657)await page.screenshot({path:require('path').join(process.env.PCP_SHOTS657,'boss657-'+engine+'-'+width+'.png')});
+      const expected=kind==='pity'?'50% 约 31 把 · 90% 约 65 把':'50% 约 67 把 · 90% 约 223 把';
+      for(const s of [out.text,out.card]){
+        assert(s.includes(expected),s);
+        assert(s.includes(kind==='pity'?'1.28%':'1.18%'),s);
+      }
+      if(process.env.PCP_SHOTS657)await page.screenshot({path:require('path').join(process.env.PCP_SHOTS657,kind+'657-'+engine+'-'+width+'.png')});
+      const [mixed,low]=await page.evaluate(()=>[[3,5],[0,10]].map(([w,n])=>{
+        probe657.record(w,n);
+        return [probe657.legend(),probe657.card()];
+      }));
+      for(const t of mixed)assert.match(t,/综合胜率/);
+      const match=t=>t.match(/50% 约 \d+ 把 · 90% 约 \d+ 把/)?.[0];
+      assert(match(mixed[0])&&match(mixed[0])===match(mixed[1]),JSON.stringify(mixed));
+      for(const t of low){assert.match(t,/低于估胜/);assert.match(t,/尚无胜场/);assert(!match(t))}
     }else if(kind==='pump'){
       const [run,stop,clicks,crossing]=await page.evaluate(()=>probe657.pump());
       assert.match(run,/16号道路/);assert.match(stop,/异色/);assert.equal(clicks,0);
@@ -131,10 +145,10 @@ async function scenario(kind,width=390,height=844){
 }
 (async()=>{
   const args=process.argv.slice(2);
-  for(const k of args.length?args:['idle','secondary','pump','boss']){
+  for(const k of args.length?args:['idle','secondary','pump','boss','pity']){
     try{
       await scenario(k);
-      if(k==='boss'&&process.env.PCP_SHOTS657){await scenario(k,820,1180);await scenario(k,1280,800)}
+      if((k==='boss'||k==='pity')&&process.env.PCP_SHOTS657){await scenario(k,820,1180);await scenario(k,1280,800)}
     }catch(e){console.error('FAIL',k,e);process.exitCode=1}
   }
 })();
