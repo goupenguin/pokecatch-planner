@@ -3045,29 +3045,66 @@ C.bossRegion670=id=>{
   for(const [key,r] of Object.entries(D.species?.regions||{}))if(base>=r.lo&&base<=r.hi)return key;
   return null;
 };
+C.isZoneBoss671=id=>!!LZT[+id]&&!LZT[+id].wb;
 const bossBoxes670=new WeakMap();
 C.bossRoster670=(s,id)=>{
   const mons=s.mons||[],to=s.league89?.link||s.towerInput?.to;
-  const side=!!(to&&C.bossRegion670(id)===to);
+  const region=to&&C.bossRegion670(id);
+  // A linked box cannot be used until the encounter table has loaded.
+  if(to&&!region)return {byUid:new Map(),pool:[],ideal:[],pending:true};
+  const side=!!(to&&region===to);
   // Only these few away IDs can change outside the immutable list of mons.
-  const away=(s.under?.slots||[]).flatMap(slot=>slot?.mons||[]).map(String);
-  const key=JSON.stringify(away);
+  const slots=s.under?.slots;
+  const away=slots?.length?slots.flatMap(slot=>slot?.mons||[]).map(String):null;
+  const key=away?JSON.stringify(away):'';
   let view=bossBoxes670.get(mons);
   if(!view||view.key!==key){
     view={key};
     bossBoxes670.set(mons,view);
   }
   if(view[side])return view[side];
-  const blocked=new Set(away),byUid=new Map(),pool=[];
+  const blocked=new Set(away),byUid=new Map(),pool=[],ideal=[];
   for(const m of mons){
     if(m?.u==null||!!m.link89!==side||ugIsBorrowed(m))continue;
     const uid=String(m.u);
     // PCP.slim marks the original in S.mons as 'candy'. Only its c: copy
     // is in the factory. This exception is specific to zone encounters.
-    if(uid.startsWith('c:')||blocked.has(uid)||m.w&&m.w!=='box'&&m.w!=='candy'||byUid.has(uid))continue;
-    byUid.set(uid,m);pool.push(m);
+    if(uid.startsWith('c:')||byUid.has(uid))continue;
+    if(blocked.has(uid)||m.w&&m.w!=='box'&&m.w!=='candy'){
+      if(blocked.has(uid)||m.w==='pension'||/^under\d+$/.test(m.w))ideal.push(m);
+      continue;
+    }
+    byUid.set(uid,m);pool.push(m);ideal.push(m);
   }
-  return view[side]={byUid,pool};
+  return view[side]={byUid,pool,ideal:ideal.length===pool.length?pool:ideal};
+};
+// The same visible box can have a different set of legal members when the
+// destination changes. Ignore the view tab, money, XP and battle counters.
+C.bossSideStamp671=(s,id)=>{
+  const to=s?.league89?.link||s?.towerInput?.to;
+  if(!to||!C.isZoneBoss671(id))return '';
+  const view=C.bossRoster670(s,id);
+  if(view.pending)return 'pending';
+  return to+'|'+(view.stamp??=G.PCP.inputHash(JSON.stringify([...view.byUid.keys()])));
+};
+C.bossMembers671=(s,id,uids)=>{
+  const live=C.isZoneBoss671(id)&&C.bossRoster670(s,id).byUid;
+  return (uids||[]).map(u=>live?live.get(String(u)):s.mons.find(m=>String(m.u)===String(u)));
+};
+// Keep the active-team sample count and failures identical in the MV3
+// background and the Firefox Worker. Duel cache keys can include two teams,
+// so uniqueness belongs here, not in bossMembers671.
+C.bossEval671=(snap,bid,uids,mode)=>{
+  if(!Array.isArray(uids)||!uids.length||uids.length>6||new Set(uids.map(String)).size!==uids.length)return {err:'队伍信息不全'};
+  const team=C.bossMembers671(snap,bid,uids);
+  if(team.some(m=>!m))return {err:'队伍信息不全'};
+  C.setTiers(snap);
+  // The live HUD sends tier 0 even for a chapter Mega. Its single
+  // encounter is fixed, and setBattleMode only accepts scalable zones.
+  if(mode&&(LZT[+bid]?.mc?+mode.elite!==0||!!mode.chroma:!C.setBattleMode(+bid,+mode.elite,!!mode.chroma)))return {err:'invalid-battle-mode'};
+  const sh=C.shinyCtx(snap);
+  const r=LZT[+bid]?.mg&&team.length===6?C.raidReplay91(+bid,team,sh):C.bossWin(+bid,team,sh,800);
+  return r&&!r.invalid?{win:r.win,dealt:r.dealt,n:team.length}:{err:'队伍或战斗参数无效'};
 };
 C.bossOwnIds647=(s,id)=>{
   const ids=s&&C.raidIds417(s,+id);
@@ -3108,7 +3145,7 @@ C.zoneTeam164=(snap,ids,foe=snap.cur?.foe,elite=snap.cur?.elite)=>{
   const limited=!!(+elite||LZT[+foe]?.mg),team=[];
   const hasGuest=order.some(u=>String(u).startsWith('f:'));
   if(hasGuest&&(order.length>6||order.filter(u=>String(u).startsWith('f:')).length>1))return [];
-  const own=LZT[+foe]&&C.bossRoster670(snap,foe).byUid;
+  const own=C.isZoneBoss671(foe)&&C.bossRoster670(snap,foe).byUid;
   for(const u of order.slice(0,6)){
     const guest=String(u).startsWith('f:');
     const m=guest?zoneGuest507(snap,u,foe):own?own.get(String(u)):snap.mons?.find(m=>String(m.u)===String(u));
@@ -3140,12 +3177,14 @@ C.roster91=snap=>{
     (snap.mons||[]).map(m=>[m.u,m.i,m.l,m.r,!!m.s,G.PCP.battleTaste403(m.taste),m.b||null,m.c,m.o]) ])));
   return keys91.get(snap);
 };
-C.BOSS_MODEL=11;
+C.BOSS_MODEL=12;
 C.bossUsesClockNight559=(bid,elite)=>!!(LZT[+bid]?.rm&&!elite);
 C.bossMatches=(tag,snap,result)=>{
   const stage=C.bossStage(tag,snap);
   if(stage!==null&&result?.bossStage!==stage)return false;
-  const id=+String(tag).split('|')[1];
+  const training=String(tag).startsWith('lv|boss:');
+  const id=training?+tag.slice(8):+String(tag).split('|')[1];
+  if((training||/^boss(?:Alt|Ups|Cur)?\|/.test(tag))&&(result?.side671||'')!==C.bossSideStamp671(snap,id))return false;
   if(LZT[id]?.mg&&result?.team?.length&&/^boss(?:Alt|Ups)?\|/.test(tag)&&result.raidStamp440!==C.raidStamp440(snap,id))return false;
   if(!LZT[id]?.mg&&result?.team?.length===6&&/^boss(?:Alt)?\|/.test(tag)&&
      result.ownStamp647!=null&&result.ownStamp647!==C.bossOwnStamp647(snap,id))return false;
@@ -4947,7 +4986,7 @@ function perfectTempo647(id,mons,sh,rule,start,initialResult){
 // Never turn the player's borrowed member into an owned recommendation.
 C.bossSeed647=(id,sh,rule,team,result,current)=>{
   const orig={team,result};
-  if(current?.length!==6||!current.every(m=>m&&!ugIsBorrowed(m)&&(!m.w||m.w==='box'))||
+  if(current?.length!==6||!current.every(m=>m&&!ugIsBorrowed(m)&&(!m.w||m.w==='box'||m.w==='candy'&&C.isZoneBoss671(id)))||
      !C.teamLegal(current,rule)||current.every(m=>team.some(x=>String(x.u)===String(m.u)))||C.late())return orig;
   const ref=C.bossWin(id,current,sh,ENG_MAX_N,null,1,999);
   if(!C.bossPerfect514(ref,ENG_MAX_N)||C.late())return orig;
@@ -7102,8 +7141,9 @@ const raidStamps440=new WeakMap();
 C.raidStamp440=(s,id)=>{
   const day=G.PCP.ugDate();
   let memo=raidStamps440.get(s);
-  if(!memo||memo.day!==day){
-    memo={day,pool:G.PCP.inputHash(JSON.stringify(['raid440',C.BOSS_MODEL,G.PCP.ugOwner(s),day,C.roster91({...s,mons:C.raidPool417(s)})]))};
+  const view=C.bossRoster670(s,id),to=s.league89?.link||s.towerInput?.to;
+  if(!memo||memo.day!==day||memo.view!==view||memo.to!==to){
+    memo={day,view,to,pool:G.PCP.inputHash(JSON.stringify(['raid440',C.BOSS_MODEL,G.PCP.ugOwner(s),day,C.bossSideStamp671(s,id),C.roster91({...s,mons:view.pool})]))};
     raidStamps440.set(s,memo);
   }
   return G.PCP.inputHash(memo.pool+'|'+JSON.stringify(C.raidIds417(s,id))+C.zoneStamp507(s,id));

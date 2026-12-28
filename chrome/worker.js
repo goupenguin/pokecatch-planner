@@ -110,7 +110,7 @@ onmessage=async e=>{const m=e.data;if(!m)return;
         if(m.kind==='boss'&&normal.win===1&&pick.win!==1)return normal;
         return pick.win>=.95||pick.win>=normal.win-.02?{...pick,priorityFriend633:true}:normal;
       };
-      const own=PCC.raidPool417(s).filter(x=>!blocked.has(String(x.u)));
+      const own=(m.kind==='boss'&&PCC.isZoneBoss671(bid)?PCC.bossRoster670(s,bid).pool:PCC.raidPool417(s)).filter(x=>!blocked.has(String(x.u)));
       let result;
       if(m.kind==='daily'){
         if(!self.PCMega417)importScripts((self.__PCP_BASE||'')+'raid417.js');
@@ -251,13 +251,14 @@ onmessage=async e=>{const m=e.data;if(!m)return;
   if(m.t==='compare91'){
     try{
       await ensure(m.base,false,true);
-      const s=m.snap,sh=PCC.shinyCtx(s),by=new Map(PCC.raidPool417(s).map(x=>[String(x.u),x]));
+      const s=m.snap,sh=PCC.shinyCtx(s),by=PCC.isZoneBoss671(m.bid)?PCC.bossRoster670(s,m.bid).byUid:
+        new Map(PCC.raidPool417(s).map(x=>[String(x.u),x]));
       PCC.setTiers(s);
       if(m.normal){if(!PCC.setBattleMode(+m.bid,0,false))throw Error('无法核对普通战斗')}
       else if(m.mode575&&Number.isInteger(m.mode575.tier))PCC.setBattleMode(+m.bid,m.mode575.tier,!!m.mode575.chroma);
       const evaluate=ids=>{
         const team=ids.map(u=>by.get(String(u)));
-        if(ids.length!==6||new Set(team).size!==6||team.some(x=>!x||x.w&&x.w!=='box'))throw Error('队伍已变化');
+        if(ids.length!==6||new Set(team).size!==6||team.some(x=>!x))throw Error('队伍已变化');
         return PCC.raidReplay91(m.bid,team,sh);
       };
       const a=evaluate(m.current),same=m.plan.length===6&&m.plan.every((u,i)=>String(u)===String(m.current[i]));
@@ -290,9 +291,14 @@ onmessage=async e=>{const m=e.data;if(!m)return;
   }
   if(m.t==='warm566'){try{await ensure(m.base,true,false,false,0);postMessage({t:'warmed566'})}catch(_){swallowWorker('worker.warm',_)}return}
   if(!['run','bossEval'].includes(m.t))return;
-  if(m.t==='bossEval'){try{await ensure(m.base,false,true);const snap=m.snap,SH=PCC.shinyCtx(snap);PCC.setTiers(snap);if(m.mode&&!PCC.setBattleMode(+m.bid,+m.mode.elite,!!m.mode.chroma))throw new Error('invalid-battle-mode');const team=(m.uids||[]).map(u=>snap.mons.find(x=>String(x.u)===String(u))).filter(Boolean);if(!team.length||team.length!==m.uids.length)throw Error('队伍信息不全');
-    const r=PCJ.MEGA_RAID_IDS.includes(+m.bid)&&team.length===6?PCC.raidReplay91(+m.bid,team,SH):PCC.bossWin(+m.bid,team,SH,800);if(!r||r.invalid)throw Error('队伍或战斗参数无效');
-    postMessage({t:'evalDone',res:{win:r.win,dealt:r.dealt,n:team.length}})}catch(err){postMessage({t:'fail',err:String(err&&err.message||err)})}return}
+  if(m.t==='bossEval'){
+    try{
+      await ensure(m.base,false,true);
+      const res=PCC.bossEval671(m.snap,m.bid,m.uids,m.mode);
+      postMessage(res.err?{t:'fail',err:res.err}:{t:'evalDone',res});
+    }catch(err){postMessage({t:'fail',err:String(err&&err.message||err)})}
+    return;
+  }
   if(m.gen<cancelGen){postMessage({t:"idle",id:m.id,gen:m.gen});return}
   try{await ensure(m.base,m.jobs?.every(j=>j.job.k==='ugPicker'||j.job.k==='ugday'&&j.job.routeOnly||j.job.k==='cur'),m.jobs?.every(j=>j.job.k.startsWith('boss')),m.jobs?.some(j=>j.job.fixed252||j.job.fixedOnly252),m.gen);// A cancelled fetch can finish after the next account has supplied its snapshot.
     if(m.gen<cancelGen){postMessage({t:'idle',id:m.id,gen:m.gen});return}

@@ -243,7 +243,7 @@ function bossIdleKey579(tag,snap,ver,mode575){
   const mKey=mode575&&Number.isInteger(mode575.tier)?mode575.tier+':'+(mode575.chroma?1:0):'';
   const wx=snap.bossWeather?.[bid]||'';
   const ni=snap.bossNight?1:0;
-  return [ver,day,owner,tag,stage,mKey,C.roster91(snap),wx,ni,C.bossOwnStamp647?.(snap,bid)||''].join('|');
+  return [ver,day,owner,tag,stage,mKey,C.roster91(snap),wx,ni,C.bossOwnStamp647?.(snap,bid)||'',C.bossSideStamp671?.(snap,bid)||''].join('|');
 }
 function bossTargets579(snap,ver,limit=3){
   const C=G.PCC,P=G.PCP;

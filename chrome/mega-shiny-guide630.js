@@ -93,7 +93,7 @@ function training(m,rules,C,rank,gems,D){
 }
 const cache=new WeakMap();
 function memo(s,D,C,opts){
-  const key=JSON.stringify([s.seed,s.bossNight,s.bossWeather,s.dexShiny,s.dexCaught,s.elite,s.travelTo,s.story,s.linkSide,s.under?.gems,s.under?.slots,s.candy?.run?.mons,
+  const key=JSON.stringify([s.seed,s.bossNight,s.bossWeather,s.dexShiny,s.dexCaught,s.elite,s.travelTo,s.story,s.linkSide,s.league89?.link||s.towerInput?.to,s.under?.gems,s.under?.slots,s.candy?.run?.mons,
     Object.keys(labels).map(k=>s.items?.[k]),s.mons?.map(m=>[m.u,m.i,m.l,m.x,m.r,m.s,m.b,m.w,m.link89,m.lent,m.borrowed,m.taste,m.td,m.sb,m.statMult]),opts.friendCards]);
   let entry=cache.get(s);
   if(entry?.key!==key||entry.D!==D||entry.C!==C)cache.set(s,entry={key,D,C,plans:new Map()});
@@ -141,7 +141,7 @@ function solve(bid,s,D,C,opts){
     if(res.invalid)throw Error('队伍数据不完整');
     return res;
   };
-  const own=C.raidPool417(s).filter(m=>!m.borrowed&&D.bloc.sp[m.i]).map(m=>({...m,r:+m.r||0}));
+  const own=C.bossRoster670(s,bid).pool.filter(m=>!m.borrowed&&D.bloc.sp[m.i]).map(m=>({...m,r:+m.r||0}));
   let baseline=teamOf(own);
   const verified=t=>sim(t,600);
   // Compare the engine's greedy six with legal one-slot replacements.

@@ -4,8 +4,8 @@ const vm = require('node:vm');
 const root = require('node:path').resolve(__dirname, '..');
 function load(old) {
   const read = file => old
-    ? require('node:child_process').execFileSync('git', ['show', '7f20820:chrome/' + file],
-        {cwd: root, encoding:'utf8', maxBuffer: 16 << 20})
+    ? require('node:child_process').execFileSync('git', ['show', (file==='core.js'?'991c19b6':'7f20820')+':chrome/' + file],
+        {cwd: root, encoding:'utf8', windowsHide:true, maxBuffer: 16 << 20})
     : require('node:fs').readFileSync(root + '/chrome/' + file, 'utf8');
   const game = read('game.js');
   const start = game.indexOf(old ? 'const monOf=u=>' : 'const pickerRows448=');
@@ -16,8 +16,11 @@ function load(old) {
   const ctx = vm.createContext({});
   vm.runInContext('globalThis.self=globalThis; Date.now=()=>1798113600000;', ctx);
   vm.runInContext(read('core.js'), ctx);
+  // Candy keys include the current cf654 fields. Compare every byte against
+  // an uncached 6.5.24 computation, retaining the original lookup baseline.
+  const sig=old?'(s,k)=>PCP.eventSignature(s&&{...s},k)':'PCP.eventSignature';
   return vm.runInContext('let SNAP;'+game.slice(start,end)+
-    ';({use:s=>SNAP=s,monOf,busy:()=>'+busy+',sig:PCP.eventSignature})', ctx);
+    ';({use:s=>SNAP=s,monOf,busy:()=>'+busy+',sig:'+sig+'})', ctx);
 }
 const base = load(true), current = load(false);
 const scans = {monOf:[0,0], occupied448:[0,0], eventSignature:[0,0]};
@@ -78,4 +81,4 @@ for(const [key,[old,now]] of Object.entries(scans)) {
   assert.equal(now,rows,key+' one pass per snapshot');
   assert.ok(now<=old*0.8,key);
 }
-console.log('1000 A/B/A cases passed. Roster reads [7f20820,current]',scans);
+console.log('1000 A/B/A cases passed. Roster reads [uncached,current]',scans);

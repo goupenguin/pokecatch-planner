@@ -176,7 +176,7 @@ async function worker(){
     const guest=list.find(x=>x===other)||list[0],team=guest?[...own.slice(0,5),guest]:own;
     return {team:team.map(m=>m.u),win:score(team),borrowed:guest?.u};
   };
-  const c=vm.createContext({PCC:{raidPool417:()=>own,validateCombat(){},setTiers(){},shinyCtx(){return {}},
+  const c=vm.createContext({PCC:{isZoneBoss671:PCC.isZoneBoss671,raidPool417:()=>own,validateCombat(){},setTiers(){},shinyCtx(){return {}},
     dailyPair:()=>({team:ids.slice(0,2)}),league89:(s,g,t,r,list)=>solve(list),friends472:(b,p,list)=>solve(list),
     teamLegal:()=>true,zoneInfo:()=>null,bossUpgrade514:()=>false,
     raidReplay91:(b,team)=>({win:score(team),streams:[score(team),score(team)]})},

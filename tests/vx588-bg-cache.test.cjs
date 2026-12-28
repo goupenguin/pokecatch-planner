@@ -27,7 +27,7 @@ async function background(){
     scripting:{executeScript(){throw new Error('private payload')}},
     alarms:{getAll:async()=>{throw Error('offline')},onAlarm:event()},
     storage:{onChanged:event(),local:{get:async()=>({pcpSnap:{mons:[]}})}}};
-  const c=vm.createContext({browser:api,Worker,Date:Clock,...time,URL,Blob,
+  const c=vm.createContext({browser:api,Worker,Date:Clock,...time,URL,Blob,PCP:{ugOwner:()=> 'fixture'},
     fetch:async file=>{if(file==='giant-worker.js')await new Promise(r=>unblock=r);return {ok:true,text:async()=>''}}});
   vm.runInContext(src('bg'),c);await tick();
   const send=pcp=>new Promise(r=>messages.emit({pcp,owner:'fixture'},{tab:{id:1}},r));

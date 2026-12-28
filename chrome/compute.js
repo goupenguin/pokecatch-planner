@@ -70,13 +70,23 @@ const bossPoolHash=snap=>{
   return hash(JSON.stringify(rows.sort((a,b)=>String(a[0]).localeCompare(String(b[0])))));
 };
 function raidInput440(job,snap){
-  if(job.k==='bossCur')return C().zoneStamp507(snap,job.bid);
+  if(job.k==='lv'&&job.goal?.startsWith('boss:'))return C().bossSideStamp671(snap,+job.goal.slice(5));
+  if(job.k==='bossCur')return C().zoneStamp507(snap,job.bid)+C().bossSideStamp671(snap,job.bid);
   if(!['boss','bossAlt','bossUps'].includes(job.k))return '';
-  if(!J.MEGA_RAID_IDS.includes(+job.bid))return job.size===6?C().bossOwnStamp647(snap,job.bid):'';
+  if(!J.MEGA_RAID_IDS.includes(+job.bid))return job.size===6?C().bossOwnStamp647(snap,job.bid)+'|'+C().bossSideStamp671(snap,job.bid):'';
   return C().raidStamp440(snap,+job.bid);
 }
 const shKey=SH=>Object.entries(SH.reg).map(([k,r])=>k+r.step).join('');
-function ownedBest(snap,SH){const o={},sc={};const full=new Map();for(const m of snap.mons)if((m.l||0)>=100)full.set(m.i,Math.max(full.get(m.i)??-1,m.r||0));for(const m of snap.mons){if(full.has(m.i)&&(m.l||0)<100&&(m.r||0)<=full.get(m.i))continue;const s=C().statMult(m,SH);if(!o[m.i]||s>sc[m.i]){sc[m.i]=s;o[m.i]=m}}return o}
+function ownedBest(mons,SH){
+  // Compare strength within the same form and colour only. One shiny
+  // and one regular of the same species can both occupy a slot.
+  const best=new Map();
+  for(const m of mons){
+    const key=2*m.i+Number(!!m.s),score=C().statMult(m,SH);
+    if(score>(best.get(key)?.score??-Infinity))best.set(key,{m,score});
+  }
+  return Array.from(best.values(),row=>row.m);
+}
 const nm=id=>(D.species.sp[id]&&D.species.sp[id].n)||('#'+id);
 // 版本指纹：游戏版本 + 游戏包 + 本扩展版本（算法一变就整体作废）
 J.verOf=(meta,codeVer)=>['rules026',(meta&&meta.game&&meta.game.version)||'',(meta&&meta.game&&meta.game.bundle)||'',codeVer||''].join('|');
@@ -143,6 +153,19 @@ J.allJobs=(snap,guides)=>{const out=C().ugBiomes().map(b=>({k:'ug',b}));out.push
 // ---- 指纹（只算很便宜的东西）----
 // 正在忙的宝可梦（游戏源码：在培育屋 S.pension.mons[].mon，或正在地下通道 S.under.slots[].mons；游戏里这两种都不能编进队伍）
 J.busyOf=snap=>{const B=new Map();for(const m of (snap&&snap.mons)||[]){const w=m.w||'box';if(w==='pension')B.set(String(m.u),{where:'pension'});else if(w!=='box'&&!/^under\d+$/.test(w))B.set(String(m.u),{where:w});else if(/^under\d+$/.test(w)){const sl=((snap.under&&snap.under.slots)||[])[+w.slice(5)]||{};B.set(String(m.u),{where:'under',back:sl.end||null})}}return B};
+// Keep unavailable members in the "when they return" plan, but never use
+// that plan as the available lineup. Daily and block jobs have other rules.
+function zoneJob671(job){return job.size===6&&C().isZoneBoss671(job.bid)}
+function available671(job,snap){
+  if(zoneJob671(job))return C().availableBoss496(snap,C().bossRoster670(snap,job.bid).pool,job.bid);
+  const busy=J.busyOf(snap);
+  return {...snap,mons:snap.mons.filter(m=>!busy.has(String(m.u)))};
+}
+function pool671(job,snap){
+  if(!zoneJob671(job))return snap.mons;
+  const roster=C().bossRoster670(snap,job.bid);
+  return J.MEGA_RAID_IDS.includes(+job.bid)?roster.pool:roster.ideal;
+}
 // P-06: WeakMap(snap) 预哈希缓存——107 次 keyOf 主线程耗时从 134ms 压至 <2ms
 const SNAP_KEY_WM=new WeakMap();
 const obtIdsCache={src:null,ids:null,hash:''};
@@ -270,7 +293,10 @@ function upgrades(b,team,all,SH){const Cc=C(),R=Cc.BOSSRULE.ug;const dep=t=>Cc.u
   const seen=new Set(),res=[];for(const o of out.sort((a,b)=>b.d-a.d)){const k=o.kind+o.gu;if(seen.has(k))continue;seen.add(k);res.push(o)}return res.slice(0,8)}
 // 练级：把每只没满级的宝可梦「练到 100 级」后代入目标的那支队伍重新模拟，算它对目标的提升（首领：胜率；地下：多打几层）
 // 练级：每只没满级的宝可梦，算「练到 100 级」和「升一阶」两种做法对所选目标的提升（首领：胜率；胜率已满时看每回合多打多少；地下：多打几层）
-function levelCands(goal,snap,SH,roster){const Cc=C(),all=snap.mons;const low=all.filter(m=>m.l<100||m.r<5);
+function levelCands(goal,snap,SH,roster){
+  const Cc=C(),target=goal.startsWith('boss:')?+goal.slice(5):0;
+  const all=target&&Cc.isZoneBoss671(target)?Cc.bossRoster670(snap,target).pool:snap.mons;
+  const low=all.filter(m=>m.l<100||m.r<5);
   const meta={goal,n:low.length,nLv:all.filter(m=>m.l<100).length,nRk:all.filter(m=>m.r<5).length,tried:0,best:null};J._lvMeta=meta;if(!low.length)return [];const out=[];
   // 练级 = 练到 100 级；升阶 = 升一阶后回到 5 级、再练回 100 级，所以两种都按「练满以后」的样子算（升阶不再按刚升完的 5 级算）
   const opts=m=>{const o=[];if(m.l<100)o.push(['level',{...m,_o:{...(m._o||{}),level:100}}]);if(m.r<5)o.push(['rank',{...m,_o:{...(m._o||{}),rank:5,level:100}}]);return o};
@@ -296,7 +322,7 @@ function levelCands(goal,snap,SH,roster){const Cc=C(),all=snap.mons;const low=al
     const R=kind==='legend'?(elite?Cc.BOSSRULE.elite:Cc.BOSSRULE.legend):(Cc.BOSSRULE[kind]||Cc.BOSSRULE.legend);
     // A first capture uses the ordinary legend fight, not the elite tier.
     if(kind==='legend'&&!elite)Cc.setTiers(null);
-    const plan=Cc.bossPlan(bid,Object.values(ownedBest(snap,SH)),SH,6,R);
+    const plan=Cc.bossPlan(bid,ownedBest(all,SH),SH,6,R);
     const base=plan?Cc.bossWin(bid,plan.team,SH,200):null;const bp=plan?Cc.bossPower(bid,plan.team,SH):0;
     if(base){meta.win=base.win;meta.elite=elite?1:0}
     const needWin=!!(base&&base.win<0.9995);
@@ -2502,8 +2528,7 @@ const run0=(job,snap,ver,roster)=>{const Cc=C();J._ver=ver;if(job.k==='theo')ret
   }
   // P-06: 拆出 bossAlt（只算排除忙碌成员的替补队）与 bossUps（P-05 展开首领卡才算升级建议）
   if(job.k==='bossAlt'){
-    const B=J.busyOf(snap);
-    const s2={...snap,mons:snap.mons.filter(m=>!B.has(String(m.u)))};
+    const s2=available671(job,snap);
     const a=run0({k:'boss',bid:job.bid,size:job.size,rule:job.rule,elite:job.elite,mode575:job.mode575,noUps:1,_a:1},s2,ver);
     return a&&a.team?{team:a.team,win:a.win,dealt:a.dealt,trial:a.trial,...(a.tempo647?{tempo647:a.tempo647}:{}),ups:[],quick:!!a.quick}:{none:1};
   }
@@ -2515,7 +2540,7 @@ const run0=(job,snap,ver,roster)=>{const Cc=C();J._ver=ver;if(job.k==='theo')ret
     const byU=new Map((snap.mons||[]).map(m=>[String(m.u),m]));
     const team=baseRes.team.map(u=>byU.get(String(u))).filter(Boolean);
     const cand=(baseRes.cand||[]).map(u=>byU.get(String(u))).filter(Boolean);
-    const pool=J.MEGA_RAID_IDS.includes(+job.bid)?Cc.raidPool417(snap):snap.mons;
+    const pool=pool671(job,snap);
     let ups=[];try{ups=Cc.bossUps(job.bid,{team,win:baseRes.win,dealt:baseRes.dealt,cand},pool,SH,job.rule||{},160)}catch(e){ups=[]}
     for(const u of ups){if(u.w0==null||u.w1==null)continue;const d=u.w1-u.w0;u.w0=baseRes.win;u.w1=Math.min(1,Math.max(0,baseRes.win+d))}
     const slim=(ups||[]).map(u=>({kind:u.kind,u:u.u,i:u.i,txt:u.txt,w0:u.w0,w1:u.w1,d0:u.d0,d1:u.d1,dw:u.dw,dp:u.dp,dd:u.dd,hypo:!!u.hypo,slot:u.slot,out:u.out,need:u.need}));
@@ -2523,8 +2548,9 @@ const run0=(job,snap,ver,roster)=>{const Cc=C();J._ver=ver;if(job.k==='theo')ret
   }
   // 首领：方案一 = 算上正在忙的（等它回来）；若未启用 splitAlt 且最好的队里有正在忙的，再算方案二 = 只用现在就能上的
   if(job.k==='boss'&&!job._a){const r=run0({...job,_a:1},snap,ver);
-    if(!job.splitAlt){const B=J.busyOf(snap);
-      if(r&&Array.isArray(r.team)&&r.team.some(u=>B.has(String(u)))){const s2={...snap,mons:snap.mons.filter(m=>!B.has(String(m.u)))};
+    if(!job.splitAlt&&Array.isArray(r?.team)){
+      const live=zoneJob671(job)?Cc.bossRoster670(snap,job.bid).byUid:null,B=live?null:J.busyOf(snap);
+      if(r.team.some(u=>live?!live.has(String(u)):B.has(String(u)))){const s2=available671(job,snap);
         try{const a=run0({...job,_a:1},s2,ver);if(a&&a.team)r.alt={team:a.team,win:a.win,dealt:a.dealt,trial:a.trial,...(a.tempo647?{tempo647:a.tempo647}:{}),ups:a.ups||[],quick:!!a.quick}}catch(e){J.optionalFailures++}}}
     return r}const SH=sharedShiny(snap);
   if(job.k==='ugPicker'){budget(job.lend440?9000:5000);return picker161(job,snap,roster)}
@@ -2564,8 +2590,8 @@ const run0=(job,snap,ver,roster)=>{const Cc=C();J._ver=ver;if(job.k==='theo')ret
     if(r&&!r.err&&!r.quick&&!late()){if(passMemo.size>=256)passMemo.delete(passMemo.keys().next().value);passMemo.set(pk,JSON.stringify(r))}return r}
   if(job.k==='boss'&&job.size===6&&J.MEGA_RAID_IDS.includes(+job.bid)){
     budget(8000);
-    const id=+job.bid,pool=Cc.raidPool417(snap),ids=Cc.raidIds417(snap,id);
-    const current=Cc.zoneTeam164({...snap,mons:pool},ids,id,1);
+    const id=+job.bid,pool=pool671(job,snap),ids=Cc.raidIds417(snap,id);
+    const current=Cc.zoneTeam164(snap,ids,id,1);
     const pick=Cc.raidPlanner440(id,pool,SH,current,snap,true)();
     if(!pick)return {none:1};
     const {roster:team,base,cand}=pick;
@@ -2579,7 +2605,7 @@ const run0=(job,snap,ver,roster)=>{const Cc=C();J._ver=ver;if(job.k==='theo')ret
   }
   if(job.k==='boss'){
     if(job.mode575&&Number.isInteger(job.mode575.tier))Cc.setBattleMode(job.bid,job.mode575.tier,!!job.mode575.chroma);
-    const pool=snap.mons;const quick=Cc.bossTeam(job.bid,pool,SH,job.size,[],job.rule||{});
+    const pool=pool671(job,snap);const quick=Cc.bossTeam(job.bid,pool,SH,job.size,[],job.rule||{});
     const ids647=job.size===6&&Cc.bossOwnIds647(snap,job.bid);
     const current647=ids647?Cc.zoneTeam164(snap,ids647,+job.bid,job.elite||job.rule?.elite||0):null;
     // P-09: 合并 400→2000 重复模拟为单次 2000 带精确 2 败早停（zc=999 禁用统计剪枝，与原逻辑 100% 等价）
@@ -2612,7 +2638,7 @@ const run0=(job,snap,ver,roster)=>{const Cc=C();J._ver=ver;if(job.k==='theo')ret
     }
     const bad=!r||r.partial||(late()&&r.trial?.n!==2000);let team=bad?qteam:r.team;const cand=bad?[]:(r.cand||[]);
     let ups=null;
-    if(!job.noUps){try{ups=Cc.bossUps(job.bid,{team,win:r&&r.win,dealt:r&&r.dealt,cand},snap.mons,SH,job.rule||{},160)}catch(e){ups=[]}}
+    if(!job.noUps){try{ups=Cc.bossUps(job.bid,{team,win:r&&r.win,dealt:r&&r.dealt,cand},pool,SH,job.rule||{},160)}catch(e){ups=[]}}
     let fin=(!bad&&r)?r:Cc.bossWin(job.bid,team,SH,1000);
     let swapApplied560=false;
     if(!bad&&r&&ups?.length&&!late()){
@@ -2848,6 +2874,11 @@ J.run=(job,snap,ver,cache)=>{DL=0;partial176=false;
     if(dk&&r&&!r.err&&!r.over&&!r.none&&!expired&&!partial176&&!cancelFn?.()&&(!deadline||Date.now()<deadline))
       day211={key:dk,value:structuredClone(r)};
     if(stage&&r){r.bossStage=stage;if(r.alt)r.alt.bossStage=stage}
+    const lvBoss=job.k==='lv'&&job.goal?.startsWith('boss:');
+    if(r&&(lvBoss||job.k.startsWith('boss')&&(job.size===6||job.k==='bossCur'))){
+      const side=C().bossSideStamp671(snap,lvBoss?+job.goal.slice(5):job.bid);
+      if(side){r.side671=side;if(r.alt)r.alt.side671=side}
+    }
     if(r&&job.size===6&&(job.k==='boss'||job.k==='bossAlt')&&!J.MEGA_RAID_IDS.includes(+job.bid)){
       const stamp=C().bossOwnStamp647(snap,job.bid);
       r.ownStamp647=stamp;if(r.alt)r.alt.ownStamp647=stamp;

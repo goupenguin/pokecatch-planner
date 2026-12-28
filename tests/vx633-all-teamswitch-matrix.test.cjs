@@ -91,7 +91,7 @@ async function open(browser,width,height){
 }
 
 const game=fs.readFileSync(path.join(ext,'game.js'),'utf8');
-async function inject(page){
+async function inject(page,transform=source=>source){
   const instrumented=game
     .replace('worker.onmessage=({data})=>apply(data);',`worker.onmessage=({data})=>apply(data);
       if(window.case633?.real&&msg.kind==='daily'){
@@ -160,7 +160,7 @@ async function inject(page){
         }
       };`);
   for(const file of manifest.content_scripts[0].js){
-    if(file==='game.js'){await page.addScriptTag({content:instrumented});break}
+    if(file==='game.js'){await page.addScriptTag({content:transform(instrumented)});break}
     await page.addScriptTag({url:origin+'/'+file});
   }
   await page.waitForFunction(()=>window.test633?.ready());

@@ -298,9 +298,9 @@ const sim94=(()=>{
   return {
     key:(kind,snap,bid,ids,mode)=>{
       if(!snap?.mons||!snap.seed)return null;
-      const mons=ids.map(u=>snap.mons.find(m=>String(m.u)===String(u)));
+      const mons=PCC.bossMembers671(snap,bid,ids);
       if(mons.some(m=>!m))return null;
-      return PCP.inputHash(JSON.stringify([kind,PCP.ugOwner(snap),bid,mode,snap.bossNight,snap.bossWeather?.[bid],
+      return PCP.inputHash(JSON.stringify([kind,PCC.BOSS_MODEL,PCP.ugOwner(snap),bid,mode,snap.bossNight,snap.bossWeather?.[bid],
         PCC.bossStage('boss|'+bid+'|6',snap),snap.dexShiny,snap.dexCaught,
         mons.map(m=>[m.u,m.i,m.l,m.r,m.s,m.b,m.taste,m.c,m.o])]));
     },
@@ -1218,7 +1218,11 @@ function zoneRoster218(s,id,active=false){
   let count;
   if(saveSnapshot?.lockOnly||!saveSnapshot?.mons)count=wanted.size;
   else{
-    const ready=new Set(saveSnapshot.mons.filter(m=>(!m.w||m.w==='box')&&wanted.has(String(m.u))).map(m=>String(m.u)));
+    const bid=active&&z?.foe||(+id>=9000000?+id-9000000:+id);
+    const live=globalThis.PCC?.isZoneBoss671?.(bid)&&PCC.bossRoster670(saveSnapshot,bid);
+    if(live?.pending)return null;
+    const ready=live?new Set(slice.filter(uid=>live.byUid.has(uid))):
+      new Set(saveSnapshot.mons.filter(m=>(!m.w||m.w==='box')&&wanted.has(String(m.u))).map(m=>String(m.u)));
     const guests=slice.filter(u=>u.startsWith('f:'));
     if(guests.length===1&&zoneGuest218(s,guests[0],onRoad,underIds))ready.add(guests[0]);
     count=ready.size;
@@ -2138,7 +2142,8 @@ function profileSnapshot185(view){
       const rule=kind==='mega'?C.BOSSRULE.mega:['legend','elite'].includes(kind)?C.BOSSRULE.elite:C.BOSSRULE.plain;
       const suffix=bid+'|6'+(kind==='legend'?'|e':'');
       const result=bid&&cacheGet('boss|'+suffix)?.res;
-      const team=[result,result?.alt,bid&&cacheGet('bossAlt|'+suffix)?.res].map(plan=>plan?.team?.map(monBy)).find(group=>group?.length&&group.every(mon=>mon&&mon.w==='box'));
+      const eligible=bid&&C.isZoneBoss671(bid)&&C.bossRoster670(snap,bid).byUid;
+      const team=[result,result?.alt,bid&&cacheGet('bossAlt|'+suffix)?.res].map(plan=>plan?.team?.map(monBy)).find(group=>group?.length&&group.every(mon=>mon&&(eligible?eligible.has(String(mon.u)):mon.w==='box')));
       const bossPlan=team?{team}:null;
       function tasteGains(m){const out={};const t=C.tasteOf(m);if(!t||t.left<=0||t.ratio<=1.002)return out;
         if(t.stat!=='atk'&&t.stat!=='spa')return out; // 防御、速度类口味在这两个模型里不改变伤害和花费
@@ -5157,7 +5162,8 @@ async function recommend88(bid,p){
   });
   if(!result?.ok||!Array.isArray(result.team)||result.owner!==p.owner)throw Error('未算出可上场的最佳队伍');
   const team=result.team.map(String);
-  if(team.length!==6||new Set(team).size!==6||!team.every(u=>saveSnapshot.mons.some(m=>String(m.u)===u&&(!m.w||m.w==='box'))))throw Error('队员已被占用，等待重算');
+  const live=PCC.bossRoster670(saveSnapshot,bid).byUid;
+  if(team.length!==6||new Set(team).size!==6||!team.every(u=>live.has(u)))throw Error('队员已被占用或地区变了，等待重算');
   return team;
 }
 async function queuedRaid87(p,s,now){
@@ -11510,6 +11516,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     return seen.size===now.length?{...story,badges:before}:story;
   }
   loadDataOnce('species').then(j=>{SP=j.sp||{};PCC.setData({species:j});sig='';kick()}).catch(()=>{});
+  loadDataOnce('live').then(live=>{PCC.setData({live});sig='';kick()}).catch(err=>swallow588('team.region',err));
   function emptyRaidGo555(el){
     const reg=el?.dataset?.raidGo||el?.dataset?.f15Go;
     if(!reg)return false;
@@ -11822,7 +11829,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     const mode575=!mega&&!drive&&typeof PCP.parsePickerMode575==='function'?PCP.parsePickerMode575(h2,marked,elite):null;
     const tag='boss|'+bid+'|6'+(elite?'|e':''),stage=drive?bid+':'+drive:PCC.bossStage(tag,SNAP);
     const modeKey575=mode575?'|m'+mode575.tier+':'+(mode575.chroma?1:0):'';
-    return {k:'boss',bid,elite,mega,mode575,key:tag+'|'+stage+modeKey575+'|'+PCC.roster91(SNAP)+'|'+PCP.ugOwner(SNAP)+'|'+(SNAP.bossWeather?.[bid]||'')+'|'+!!SNAP.bossNight+'|'+occupied448(SNAP),label:mega?'超级团体战':drive==='capture'?'卡带异色捕捉':mode575?mode575.label:elite?'精英难度':'这一场'}}
+    return {k:'boss',bid,elite,mega,mode575,key:tag+'|'+stage+modeKey575+'|'+PCC.roster91(SNAP)+'|'+PCP.ugOwner(SNAP)+'|'+(SNAP.bossWeather?.[bid]||'')+'|'+!!SNAP.bossNight+'|'+occupied448(SNAP)+'|'+PCC.bossSideStamp671(SNAP,bid),label:mega?'超级团体战':drive==='capture'?'卡带异色捕捉':mode575?mode575.label:elite?'精英难度':'这一场'}}
   const MEGA_IDS=[71501,73801,73821,77191,71502,73841,73811,73831,70801,71301,73591,74601,70181,73101,73341,73621,73191,74481];const legend91=new Set(MEGA_IDS.slice(0,8)),ASKED={};
   function forget97(key){
     const item=ASKED[key];clearTimeout(item?.timer);clearTimeout(item?.again);delete ASKED[key];
@@ -11940,7 +11947,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
         if(idleHit)e={res:idleHit.res,at:idleHit.at,tag,stale:false};
       }
 
-      const live=new Set(SNAP.mons.filter(m=>!m.w||m.w==='box').map(m=>String(m.u)));
+      const live=PCC.bossRoster670(SNAP,f.bid).byUid;
       const ready=x=>x?.team?.length===6&&new Set(x.team.map(String)).size===6&&x.team.every(u=>live.has(String(u)));
       const free=ASKED[f.key]?.free;
       if(ready(free))return free;
@@ -12721,7 +12728,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       return h+compareRow91(f,rec,inT)+'<div class="pm-r">'+have+'/6 · 候选 '+miss.map(u=>esc(nameOf(u))+(monOf(u)?.r?' '+Number(monOf(u).r)+'阶':'')).join('、')+'</div>';
     }
     if(!rec.two||!rec.full)h+=compareRow91(f,rec,inT);
-    if(rec.two&&rec.full){const B=busyNow();const busy=rec.full.team.filter(u=>B.has(String(u)));const FS=new Set(rec.full.team.map(String));const subs=team.filter(u=>!FS.has(String(u)));
+    if(rec.two&&rec.full){const B=busyNow();const busy=rec.full.team.filter(u=>B.has(String(u))&&!(f.k==='boss'&&B.get(String(u)).where==='candy'));const FS=new Set(rec.full.team.map(String));const subs=team.filter(u=>!FS.has(String(u)));
       const pc=x=>f.k==='boss'?bossPct(x):((x||0)<=0?'0%':x<0.01?'不到 1%':Math.round(x*100)+'%');const wd=p=>((p.win||0)>0?`${f.k==='boss'?'模拟胜率':'胜率'} ${pc(p.win)}`:`平均打掉 ${Math.round((p.dealt||0)*100)}% 血`);
       const nm2=u=>{const m=monOf(u);const b=B.get(String(u));const t=b&&b.where==='candy'?'（糖果工厂）':b&&b.where!=='under'&&b.where!=='pension'?'（外出中）':b&&b.where==='under'&&b.back?' '+bjHM(b.back):b&&b.where==='pension'?'（培育屋）':'';return esc(nameOf(u))+t};
       h=`<div class="pm-r1">${exact640?'✅':'🎯'} ${foe}${f.elite?' · 精英':''} · 现在就能上 · ${res}${tg}</div>${note640}`;
@@ -12865,7 +12872,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     const ev=await new Promise(resolve=>{
       const cancel=control20.deadline(15000,()=>resolve(null));
       const finish=x=>{cancel();resolve(x)};
-      const msg={pcp:'bossEval',bid:cur.f.bid,uids:now,mode};
+      const msg={pcp:'bossEval',bid:cur.f.bid,uids:now,mode,owner:PCP.ugOwner(SNAP)};
       try{
         if(globalThis.browser)B.runtime.sendMessage(msg).then(finish,()=>finish(null));
         else B.runtime.sendMessage(msg,x=>finish(B.runtime.lastError?null:x));
@@ -12997,6 +13004,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       'autoSwitch','linkSide','travelTo','items','patternZone'].map(k=>[k,snap[k]])),
       team:snap.team?.map(anon),
       eventTeams:Object.fromEntries(Object.entries(snap.eventTeams||{}).map(([k,ids])=>[k,ids.map(anon)]))};
+    if(!view.league89?.link&&snap.towerInput?.to)view.towerInput={to:snap.towerInput.to};
     if(snap.under)view.under={...snap.under,slots:(snap.under.slots||[]).map(slot=>({...slot,mons:(slot.mons||[]).map(anon)})),
       used:Object.fromEntries(Object.entries(snap.under.used||{}).map(([u,v])=>[anon(u),v]))};
     if(snap.zoneTeam218)view.zoneTeam218=snap.zoneTeam218.map(anon);
@@ -13143,16 +13151,20 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     const prevSlots=(prevSnap.eventTeams?.[target]||[]).map(String);
     const nextSlots=(nextSnap.eventTeams?.[target]||[]).map(String);
     if(prevSlots.length!==nextSlots.length||prevSlots.some((u,i)=>u!==nextSlots[i]))return false;
-    if(f?.k==='boss'&&(nextSnap.bossNight!==prevSnap.bossNight||
+    if(f?.k==='boss'&&(PCC.bossSideStamp671(nextSnap,f.bid)!==PCC.bossSideStamp671(prevSnap,f.bid)||
+       PCC.bossStage('boss|'+f.bid+'|6'+(f.elite?'|e':''),nextSnap)!==PCC.bossStage('boss|'+f.bid+'|6'+(f.elite?'|e':''),prevSnap)||
+       nextSnap.bossNight!==prevSnap.bossNight||
        (nextSnap.bossWeather?.[f.bid]||null)!==(prevSnap.bossWeather?.[f.bid]||null)))return false;
     if(f?.k==='league'&&(!!nextSnap.league89?.active||
        (nextSnap.league89?.tiers?.[f.region]||0)!==(prevSnap.league89?.tiers?.[f.region]||0)))return false;
-    const prevBy=new Map((prevSnap.mons||[]).map(m=>[String(m.u),m]));
-    const nextBy=new Map((nextSnap.mons||[]).map(m=>[String(m.u),m]));
+    const zone=f?.k==='boss'&&PCC.isZoneBoss671(f.bid);
+    const lookup=s=>zone?PCC.bossRoster670(s,f.bid).byUid:new Map((s.mons||[]).map(m=>[String(m.u),m]));
+    const prevBy=lookup(prevSnap),nextBy=lookup(nextSnap);
     const checkUids=new Set([...(teamUids||[]),...(slots||[])].map(String).filter(u=>u&&!u.startsWith('f:')&&!u.startsWith('lend440-')));
     for(const u of checkUids){
       const a=prevBy.get(u),b=nextBy.get(u);
-      if(!a||!b||a.i!==b.i||a.l!==b.l||a.r!==b.r||!!a.s!==!!b.s||a.w!==b.w||a.link89!==b.link89)return false;
+      if(!a||!b||a.i!==b.i||a.l!==b.l||a.r!==b.r||!!a.s!==!!b.s||a.w!==b.w||a.link89!==b.link89||
+         zone&&JSON.stringify([a.b,a.taste,a.sb,a.c,a.o])!==JSON.stringify([b.b,b.taste,b.sb,b.c,b.o]))return false;
     }
     return true;
   }
@@ -14072,7 +14084,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
           clearTimeout(view.rebuildTimer);view.rebuildWorker?.terminate();
           view.rebuilding=false;view.retryRec=rec;view.rebuildFailed=true;kick();
         };
-        const input=PCC.availableBoss496(SNAP,SNAP.mons.filter(mon=>!mon.w||mon.w==='box'),f.bid);
+        const input=PCC.availableBoss496(SNAP,PCC.bossRoster670(SNAP,f.bid).pool,f.bid);
         view.rebuildTimer=setTimeout(failed,29000);
         createPCPWorker('worker.js').then(worker=>{
           if(pureAFK||paused||view!==cur||!view.rebuilding){worker.terminate();failed();return}
@@ -15455,6 +15467,31 @@ let liveEta33;
       }
       const team=uids.map(uid=>members.get(uid));
       const rule=loan?.rule||(teamKey.startsWith('league:')?PCC.BOSSRULE.league:picker.querySelector('#evt-pick-head .evt-legends')?PCC.BOSSRULE.elite:PCC.BOSSRULE.plain);
+      // Recheck the source zone before the first removal. A stale plan must
+      // not empty a slot before discovering the replacement is on the other side.
+      if(teamKey.startsWith('zone:')){
+        const zid=Number(teamKey.slice(5)),bid=zid>=9000000?zid-9000000:zid;
+        if(PCC.isZoneBoss671(bid)){
+          // Finding a loan can yield to a new save. Re-read after that wait,
+          // before any slot changes, even when no region is currently linked.
+          const live=loan?readFullSaveForTeam():source;
+          if(!live?.mons||owner179(live)!==owner179(source))throw Error('存档已切换');
+          const to=live.link?.to,region=to&&PCC.bossRegion670(bid);
+          if(to!==source.link?.to||to&&!region)throw Error('地区变了，请重新选队');
+          const wanted=new Set(uids.filter(uid=>!members.get(uid)?.borrowed).map(String));
+          if(live.under?.slots?.some(slot=>slot?.mons?.some(m=>wanted.has(String(m?.uid??m))))||
+             live.pension?.mons?.some(x=>wanted.has(String(x?.mon?.uid))))throw Error('队员已被占用，请重新选队');
+          for(const m of live.mons){
+            const uid=String(m.uid);
+            if(!wanted.delete(uid))continue;
+            const prev=members.get(uid);
+            if(m.id!==prev?.i||!!m.shiny!==prev.s||m.lent||uid.startsWith('c:'))throw Error('队员变了，请重新选队');
+            if(to&&((m.reg==='kanto2'?'johto':m.reg||'kanto')===to)!==(region===to))throw Error('地区变了，请重新选队');
+            if(!wanted.size)break;
+          }
+          if(wanted.size)throw Error('队员已被占用，请重新选队');
+        }
+      }
       if(teamKey.startsWith('league:')&&uids.some(u=>!members.get(u)?.borrowed&&!saveSnapshot?.mons?.some(m=>String(m.u)===u&&m.w==='box'&&(!saveSnapshot.league89?.link||m.link89===(saveSnapshot.league89.link===opts.ctx.region)))))throw Error('队员已被占用或不属于可用地区');
       if(teamKey.startsWith('under:')){
         const bay=Number(teamKey.slice(6));
@@ -17189,7 +17226,7 @@ const now=Date.now();
     const c=LEGSIM[k];if(c&&(c.busy||Date.now()-c.at<120000))return c.win;
     LEGSIM[k]={busy:true,at:Date.now(),win:c?c.win:null};
     try{const fin=x=>{if(Number.isFinite(x?.win)&&!x.err)sim94.put(k,x.win);const o=LEGSIM[k]||{};LEGSIM[k]={busy:false,at:Date.now(),win:x&&!x.err&&Number.isFinite(+x.win)?+x.win:(o.win==null?null:o.win)};try{RAW0=null;tick()}catch(err){swallow588('farm.tick',err)}};
-      const msg={pcp:'bossEval',bid:+bid,uids:uids.map(String),mode};
+      const msg={pcp:'bossEval',bid:+bid,uids:uids.map(String),mode,owner:PCP.ugOwner(saveSnapshot)};
       const p=globalThis.browser?B.runtime.sendMessage(msg):B.runtime.sendMessage(msg,fin);if(p&&p.then)p.then(fin,()=>fin(null))}catch(_){LEGSIM[k]={busy:false,at:Date.now(),win:null}}
     return LEGSIM[k].win}
   function catchOdds305(p){

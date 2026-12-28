@@ -396,8 +396,12 @@ function killBgWorkers(){BG_W_CALC.drop();BG_W_EVT.drop()}
 function towerWeekKey(ms){const d=new Date(Number.isFinite(+ms)?+ms:Date.now());const wd=(d.getUTCDay()+6)%7;return new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()-wd)).toISOString().slice(0,10)}
 async function bossEval(m,req){if(!await bgActive())return {err:'paused'};const rev=BG_REV;
   const o=await P('pcpSnap');if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};const snap=o.pcpSnap;if(!snap||!Array.isArray(snap.mons))return {err:'nosnap'};
-  if(typeof Worker!=='function'){await calcData();if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};const SH=PCC.shinyCtx(snap);PCC.setTiers(snap);if(m.mode&&!PCC.setBattleMode(+m.bid,+m.mode.elite,!!m.mode.chroma))return {err:'invalid-battle-mode'};const team=(m.uids||[]).map(u=>snap.mons.find(x=>String(x.u)===String(u))).filter(Boolean);if(!team.length||team.length!==m.uids.length)return {err:'队伍信息不全'};
-    const r=PCC.bossWin(+m.bid,team,SH,800);return r&&!r.invalid?{win:r.win,dealt:r.dealt,n:team.length}:{err:'队伍或战斗参数无效'}}
+  if(m.owner&&PCP.ugOwner(snap)!==m.owner)return {err:'owner'};
+  if(typeof Worker!=='function'){
+    await calcData();
+    if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};
+    return PCC.bossEval671(snap,m.bid,m.uids,m.mode);
+  }
   return runWorker588(BG_W_CALC,req,{t:'bossEval',base:B.runtime.getURL('data/'),snap,bid:+m.bid,uids:m.uids||[],mode:m.mode||null},'evalDone')}
 try{B.runtime.onMessage.addListener((m,s,send)=>{if(m&&m.pcp==='bossEval'){queueBackgroundCompute(req=>bossEval(m,req),s,m.deadline).then(send,e=>send({err:String(e&&e.message||e)}));return true}})}catch(e){bgSwallow588('boss.eval.listen',e)}
 
@@ -425,8 +429,10 @@ async function bossPlan(m,req){if(!await bgActive())return {err:'paused'};const 
   const o=direct36?{pcpSnap:m.picker36}:await P(['pcpSnap','pcpCalcCache026']);if(req?.stopped||BG_PAUSED||rev!==BG_REV)return {err:'paused'};let snap=o.pcpSnap;if(!snap||!Array.isArray(snap.mons))return {err:'nosnap'};
   if(m.available88){
     if(!m.owner||PCP.ugOwner(snap)!==m.owner)return {err:'owner'};
-    const busy=PCJ.busyOf(snap);
-    snap=PCC.availableBoss496(snap,snap.mons.filter(x=>!busy.has(String(x.u))),m.bid);
+    const zone=m.size===6&&PCC.isZoneBoss671(m.bid);
+    const busy=zone?null:PCJ.busyOf(snap);
+    const pool=zone?PCC.bossRoster670(snap,m.bid).pool:snap.mons.filter(x=>!busy.has(String(x.u)));
+    snap=PCC.availableBoss496(snap,pool,m.bid);
     if(snap.mons.length<6)return {err:'roster'};
   }
   const reply88=res=>res.quick?{err:'incomplete'}:{ok:1,team:res.team,win:res.win,dealt:res.dealt,trial:res.trial,tempo647:res.tempo647,owner:PCP.ugOwner(snap)};

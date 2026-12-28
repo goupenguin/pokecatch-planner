@@ -48,7 +48,7 @@ onmessage=async e=>{const m=e.data;if(!m)return;
     const C=PCC,id=+m.bid;if(!PCP.megaIds417.includes(id))throw Error('unknown raid');C.setData({live:more[0],boss:more[1],taste:more[2]});C.setTiers(snap);
     const sh=C.shinyCtx(snap),ids=C.raidIds417(snap,id),day=PCP.ugDate();
     const legal=t=>t?.length===6&&new Set(t.map(x=>String(x.u))).size===6&&C.teamLegal(t,C.BOSSRULE.mega)?t:[];
-    const pool=C.raidPool417(snap),team=legal(C.zoneTeam164({...snap,mons:pool},ids,id,1));
+    const pool=C.bossRoster670(snap,id).pool,team=legal(C.zoneTeam164(snap,ids,id,1));
     const rules=C.candyRules(snap);
     const review=overview=>{
       const rows=[];

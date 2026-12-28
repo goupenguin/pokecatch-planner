@@ -3,13 +3,13 @@
 'use strict';
 // VX590: route a swallowed error into diag569's zero-PII telemetry (best-effort).
 function swallow417(tag,err){try{globalThis.PCPD?.swallow?.(tag,err)}catch{return}}
-const slot='pcpRaid417',MODEL='mega6-518.1',SAMPLES=4000;
+const slot='pcpRaid417',MODEL='mega6-671.1',SAMPLES=4000;
 const pct=q=>q&&Number.isFinite(q.win)?(Math.round(q.win*10000)/100)+'%':'缺员';
 function signature(s,id,day){
   if(!s?.mons?.length)return '';
   const zone=PCC.bossZone(+id),owner=PCP.ugOwner(s);
   if(!owner||s.lockOnly||!PCP.megaIds417.includes(+id))return '';
-  return PCP.inputHash(JSON.stringify([MODEL,owner,day,+id,PCC.roster91(s),s.mons.map(m=>[m.w||'box',!!m.link89]),
+  return PCP.inputHash(JSON.stringify([MODEL,owner,day,+id,PCC.bossSideStamp671(s,id),PCC.roster91(s),s.mons.map(m=>[m.w||'box',!!m.link89]),
     PCC.raidIds417(s,+id),PCC.zoneStamp507(s,+id),s.elite?.[zone]?.r?.t??s.elite?.[zone]?.t,s.elite?.[zone]?.mcCaught,s.elite?.[zone]?.cx?.caught,s.bossWeather?.[id],
     !!s.bossNight,s.story?.unlocked,s.story?.badges,s.travelTo,s.linkSide,s.under?.slots?.map(x=>x.mons),s.candy?.run?.mons]));
 }
@@ -193,8 +193,8 @@ function friends472(snap,bid,own,offers,options={}){
     ...(!best.missing?{estimate:best.q.win,samples:best.q.samples,
        meanWinSteps:best.q.trial.meanWinSteps,meanTurns:best.q.trial.meanTurns}:{})};
 }
-function validRows(rows,snap,overview=false){
-  const available=snap&&new Map(PCC.raidPool417(snap).map(m=>[String(m.u),m]));
+function validRows(rows,snap,overview=false,id=PCP.megaIds417[0]){
+  const available=snap&&PCC.bossRoster670(snap,id).byUid;
   function member(m){
     if(!m?.i||m.u==null)return false;
     if(!available)return true;
@@ -249,15 +249,15 @@ async function load({snap,id,day,key},{store,makeWorker,url,signal,valid,onOverv
   // must not evict A or overwrite its price with B's squad.
   const previous=old?.owner===PCP.ugOwner(snap)&&old.day===day&&old.model===MODEL?old.byBoss:{};
   const hit=old?.key===key?old:previous?.[id];
-  if(key&&hit?.key===key&&validRows(hit.rows,snap))return {rows:price(hit.rows,hit.rules,snap),rules:hit.rules,hit:true};
+  if(key&&hit?.key===key&&validRows(hit.rows,snap,false,id))return {rows:price(hit.rows,hit.rules,snap),rules:hit.rules,hit:true};
   const data=await G.PCPIdle416.execute(makeWorker,'evtworker.js',{t:'run',kind:'prep304',bid:id,snap,base:url,overview:!!onOverview},signal,({rows})=>{
     check();
-    if(onOverview&&validRows(rows,snap,true))onOverview(rows);
+    if(onOverview&&validRows(rows,snap,true,id))onOverview(rows);
   });
   check();
   const rows=data?.rows;
   if(Array.isArray(rows)&&!rows.length)return {rows};
-  if(!validRows(rows,snap))throw Error('缺少完整对战结果');
+  if(!validRows(rows,snap,false,id))throw Error('缺少完整对战结果');
   if(key)try{
     const byBoss={...previous};
     if(old?.id&&old.id!==id&&old?.owner===PCP.ugOwner(snap)&&old.day===day&&old.model===MODEL&&PCP.megaIds417.includes(+old.id))
