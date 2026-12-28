@@ -1,11 +1,10 @@
 {
-  "version": "6.5.18",
-  "summary": "6.5.18：喂糖时核对当前经验条，数字更新慢时等这颗确认，不重复点击。经验条换了位置也能继续核对。",
-  "sha256": "ba3d0829b6550bd901b3632c8a055cc12201b573076f66f2a2f4b753e8416e47",
-  "firefoxSha256": "d28296bc323721a53b76e87905ae70f29fd04482eafab17b6c0aafd7893177e7",
-  "userscriptSha256": "dc3d731a457a17709019e2fc3fa37360be18b8f4b0efdb32d7e6fdc8999cd56a",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/c98e3180333b24ba783b7a7b43220a7e65a3606d/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/c98e3180333b24ba783b7a7b43220a7e65a3606d/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/c98e3180333b24ba783b7a7b43220a7e65a3606d/pcplanner.user.js",
-  "revision": "c98e3180333b24ba783b7a7b43220a7e65a3606d"
+  "version": "6.5.19",
+  "summary": "6.5.19：八只传说超级团战的普通捕获按实际难度计算，切换难度后重新核对推荐队和借宠。",
+  "sha256": "0debf564986fb628f106b942626f46a87bb2adcf18334b44cf0f0c3075bffb46",
+  "firefoxSha256": "e079d0a8b785bd38104ae2a5569b82d31d7c6f72a96e04745b9b8e229a4ece50",
+  "userscriptSha256": "62c2689a811c793eaa618eebb13e2e5b76223c9a90f2210b50ad8a2df5dca608",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
