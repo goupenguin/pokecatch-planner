@@ -981,7 +981,7 @@ function friendPage662(owner,kind,root=window){
         cards.push({key:'live:'+hash(raw),group,i:+o.id,l:+o.level,r:rank,s,sb:sb??10,tier,bonus:bonuses[tier],
           ...(fields.includes(taste?.h)?{taste:{h:taste.h,up}}:{})});
       }
-      if(kind==='local'&&lend.length)list.push({uid:from,status:'accepted',tier570:tier,
+      if(kind==='local'&&lend.length)list.push({uid:from,status:'accepted',name:String(f.name||'').split('#')[0].slice(0,24),tier570:tier,
         pts:Number.isFinite(+f.pts)?+f.pts:null,since:f.since||null,
         fpIn:Array.isArray(input)?[+input[0]||0,input[1]]:null,levels570:levels,lend});
     }

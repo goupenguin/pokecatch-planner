@@ -396,6 +396,30 @@ async function badges(page){
   await page.locator('[data-pcp-pfr="mode"]').tap({trial:true});
   await badge.tap({trial:true});
   assert((await page.screenshot()).length>1000);
+  const layout=await page.locator('[data-pcp-pfr-btn]').evaluateAll(buttons=>buttons.every(b=>{
+    const cell=b.parentElement,face=cell.querySelector('.evt-lend-face').getBoundingClientRect();
+    const r=b.getBoundingClientRect(),lv=cell.querySelector('.lvl').getBoundingClientRect();
+    return b.dataset.owner==='LocalName'+cell.dataset.uid.split(':')[1].slice(5)&&
+      r.top>=face.bottom&&r.top>=lv.bottom&&r.height>=28&&b.scrollWidth<=b.clientWidth+1;
+  }));
+  if(process.env.PCP_SHOTS640)await page.screenshot({path:path.join(process.env.PCP_SHOTS640,'owners-'+page.context().browser().browserType().name()+'-'+page.viewportSize().width+'.png')});
+  assert(layout);
+  assert.equal(await page.locator('[data-uid^="f:guest1:"] [data-pcp-pfr-btn]').first().getAttribute('data-owner'),'LocalName1');
+  // A cooldown title carries no lender. The live friend directory still does.
+  await page.evaluate(()=>{
+    window.Cloud.user={};
+    const cell=document.querySelector('#evt-lend [data-uid^="f:guest1:"]');
+    cell.querySelector('[data-pcp-pfr-btn]').remove();cell.title='6分钟';cell.classList.add('evt-lock');
+    cell.querySelector('.lvl').textContent='6分钟';
+  });
+  await page.waitForFunction(()=>document.querySelector('#evt-lend .evt-lock [data-owner="LocalName1"]'));
+  const search=page.locator('#evt-search');
+  await search.fill('LocalName17');
+  await page.waitForFunction(()=>document.querySelectorAll('[data-pcp-pfr-btn]').length===3);
+  assert.equal(await page.locator('[data-owner="LocalName17"]').count(),3);
+  await search.fill('');
+  await page.waitForFunction(()=>document.querySelectorAll('[data-pcp-pfr-btn]').length===84);
+  await badge.tap({trial:true});
   await badge.tap();
   assert.equal(await badge.textContent(),'💖');
   assert.equal(await page.evaluate(()=>test633.memo()),false);
@@ -414,6 +438,8 @@ async function badges(page){
   assert.equal(await page.locator('[data-pcp-pfr="bar"]').count(),1);
   assert.deepEqual((await inspect(page)).saved[daily.key],['m6']);
   await page.waitForFunction(()=>post633?.priority?.groups?.length===1);
+  // The worker posts before its reply. Resume only once the updated proposal is visible.
+  await page.waitForFunction(()=>document.querySelector('.pm-chip')?.textContent.includes('优先好友'));
   await resume.tap();
   const v=await receipt(page,daily);
   assert.deepEqual(v.post.priority,{mode:'prefer',groups:[hash]});
