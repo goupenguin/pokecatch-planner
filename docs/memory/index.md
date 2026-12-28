@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|VX638|6.3.9 图鉴 盒子 设置 首开 滚动 统计 切页 分批加载 carryPanel638 section600 audit7 dexExtras638 chrome/style.css|chrome/app.js chrome/core.js chrome/vx570-ui.js|tests/vx638-panel.test.cjs tests/vx600-tab-switch-perf.test.cjs tests/vx635-sync.test.cjs QA-6.3.9.md|
 |VX638S|6.3.8 终极培养 库存 神奇糖 预留 74 级 stockQuote638|chrome/vx570-ui.js chrome/endgame-view565.js chrome/app.js chrome/calc.js|tests/vx638-stock.test.cjs tests/vx638-stock.ui.cjs QA-6.3.8.md|
 |VX637|6.3.7 糖果工厂 培养指南 12 趟 合练 营地 回血 单打 双打 campBatch637 fightFloor637 candyArena|chrome/cf.js chrome/graduation403.js|tests/vx637-camp.test.cjs tests/chapter493.test.cjs tests/candy493.test.cjs tests/towercf566.official.cjs QA-6.3.7.md|
 |VX636|6.3.6 一键喂糖 中途卡顿 经验糖 神奇糖 取消 回执 红线 黄线 extractMon576 fastReceipt576 run503 #43 #91|chrome/game.js chrome/app.js|tests/vx636-receipt.test.cjs tests/vx636-feed.ui.cjs tests/vx636-safety.ui.cjs tests/vx636-native-shop.ui.cjs tests/candy514.ui.cjs tests/feedthumb551.ui.cjs tests/feed615.ui.cjs QA-6.3.6.md|
