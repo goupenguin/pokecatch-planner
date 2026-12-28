@@ -1,11 +1,11 @@
 {
-  "version": "6.5.4",
-  "summary": "6.5.4：适配游戏 0.6.351。塔蛋优先补从没拿到过的异色家族，连续领蛋时会重新排。恢复已核对版本的地下奖励预演。",
-  "sha256": "a5da72fae125dddaf730722e100570230a774f4800edbd4c1b9012f8a13ae658",
-  "firefoxSha256": "599291fe1f1b58e4f9437fe222c0409b496186d0df1d318d1b7da07fad0e65f6",
-  "userscriptSha256": "37f50a39bc1967e12c61b2efd9694170b1c04a7d8c8a1c56f87a6572161eb553",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/0d3f3211e75df75a2d091af54d9dec4cefec3d72/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/0d3f3211e75df75a2d091af54d9dec4cefec3d72/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/0d3f3211e75df75a2d091af54d9dec4cefec3d72/pcplanner.user.js",
-  "revision": "0d3f3211e75df75a2d091af54d9dec4cefec3d72"
+  "version": "6.5.5",
+  "summary": "6.5.5：一键喂糖时，扣糖和经验确认后就继续。连续喂糖只在结束时检查页面动画，未确认会停下，仍可随时取消。",
+  "sha256": "8186fd90b1ff086f4155905a3b7c76ca0529809982793caf65a31811339e11c2",
+  "firefoxSha256": "97ab4ccf373509f8313b93ad460d6fd855e7976d52eb205a604f829f54ee9b2a",
+  "userscriptSha256": "5a23638137899f13f4a2f242bb4076f77f7fbf2f3b97b19374c64a9c17577781",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/d3cac2a1a19e09f900610410677314a876608fc4/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/d3cac2a1a19e09f900610410677314a876608fc4/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/d3cac2a1a19e09f900610410677314a876608fc4/pcplanner.user.js",
+  "revision": "d3cac2a1a19e09f900610410677314a876608fc4"
 }
