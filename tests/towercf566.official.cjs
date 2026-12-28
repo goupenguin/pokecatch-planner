@@ -257,9 +257,10 @@ if (hasOfficial) {
   assert.match(wRow.detail, /切图不符/, 'chapter mismatch clearly labeled: ' + wRow.detail);
   assert.match(wRow.detail, /golden-razz-berry/, 'active berry recorded in outcome detail: ' + wRow.detail);
 
-  // Also verify cf.js maxDexFromSnap aligns with official league chapters (96, 77, 60, 43, 25)
-  assert.equal(PCF.maxDexFromSnap({ story: { unlocked: 97, badges: [] } }), 721);
-  assert.equal(PCF.maxDexFromSnap({ story: { unlocked: 78, badges: [] } }), 649);
-  assert.equal(PCF.maxDexFromSnap({ story: { unlocked: 26, badges: [] } }), 251);
+  // The current game has later leagues. Check both sides of each threshold.
+  for(const [end,prev,next] of [[29,151,251],[47,251,386],[64,386,493],[82,493,649],[100,649,721]]){
+    assert.equal(PCF.maxDexFromSnap({story:{unlocked:end,badges:[]}}),prev);
+    assert.equal(PCF.maxDexFromSnap({story:{unlocked:end+1,badges:[]}}),next);
+  }
   console.log('PASS 3/3 towercf566 #81 wild mismatch diagnostics & cf maxDexFromSnap league chapters');
 }

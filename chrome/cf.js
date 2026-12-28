@@ -773,7 +773,7 @@ F.week166=(mons,rows,confirmed,ty,away=new Set())=>{
 };
 F.maxDexFromSnap=snap=>{
   const story=snap?.story||{},badges=new Set(story.badges||[]);
-  for(const [chapter,badge,limit] of [[96,'Maître Kalos',721],[77,'Maître Unys',649],[60,'Maître Sinnoh',493],[43,'Maître Hoenn',386],[25,'Maître Johto',251]]){
+  for(const [chapter,badge,limit] of [[100,'Maître Kalos',721],[82,'Maître Unys',649],[64,'Maître Sinnoh',493],[47,'Maître Hoenn',386],[29,'Maître Johto',251]]){
     if(story.unlocked>chapter||badges.has(badge))return limit;
   }
   return 151};
