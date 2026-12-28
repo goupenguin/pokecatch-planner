@@ -183,11 +183,19 @@
   // friend may have disappeared from the offers, so never release it to sort.
   function planEventOps(current,target,members,rule,{daily=false}={}){
     if(target.length>current.length||new Set(target).size!==target.length)throw Error('队伍格数或成员重复异常');
+    const borrowed=u=>u.startsWith('f:')||members?.get(u)?.borrowed;
+    // A full picker accepts a direct drag onto an occupied slot. Leave
+    // the other five members in place, and never release a loan to do it.
+    if(current.length===target.length&&current.every(Boolean)&&new Set(current).size===current.length){
+      const to=target.findIndex((uid,i)=>uid!==current[i]);
+      if(to>=0&&target[to]&&!borrowed(current[to])&&!borrowed(target[to])&&
+         target.every((uid,i)=>i===to||current[i]===uid))
+        return [{type:'replace',uid:target[to],to}];
+    }
     const keep=new Set();
     for(const uid of current){
       if(uid&&uid===target[keep.size])keep.add(uid);
     }
-    const borrowed=u=>u.startsWith('f:')||members?.get(u)?.borrowed;
     const ops=[];
     for(let i=current.length-1;i>=0;i--){
       const uid=current[i];
@@ -217,7 +225,7 @@
       seen.set(sig,(seen.get(sig)||0)+1);
       const {type,uid,to}=op;
       progress(op);
-      const cell=type==='add'?await locate(uid):slots()[before.indexOf(uid)];
+      const cell=type==='add'||type==='replace'?await locate(uid):slots()[before.indexOf(uid)];
       check();
       const changed=()=>JSON.stringify(read())!==sig;
       if(changed())throw Error('队伍发生变化，请重新配队');
@@ -226,7 +234,7 @@
       // placeholder. Seat directly there, then use its drag protocol.
       if(type==='add'&&slots()[to]?.matches('.evt-gone')&&!picker.querySelector('#evt-foot')&&
          !before.some(Boolean)&&cell.closest('#evt-pc'))dragOnly=true;
-      if(type!=='move'&&!dragOnly){
+      if(type!=='move'&&type!=='replace'&&!dragOnly){
         if(!tapEl(cell,check))throw Error('队员状态已变化，请点继续换队');
         check();
         if(!changed()&&!await waitSlots(picker,changed,60))dragOnly=true;
@@ -241,8 +249,14 @@
       // Never continue after an unrelated external edit; allow legitimate
       // native in-place replacement (occupied drag target or species/Mega cap).
       if(changed()){
+        const after=read();
+        if(type==='replace'){
+          if(after.length!==target.length||after.some((id,i)=>id!==target[i]))
+            throw Error('队伍在换队途中变了，请点继续换队');
+          return;
+        }
         const beforeList=before.filter(Boolean),beforeSet=new Set(beforeList);
-        const actual=read().filter(Boolean);
+        const actual=after.filter(Boolean);
         const bad=type==='remove'
           ?(actual.includes(uid)||actual.length!==beforeList.length-1||actual.some(u=>!beforeSet.has(u)))
           :type==='add'

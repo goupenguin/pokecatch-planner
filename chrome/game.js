@@ -597,25 +597,32 @@ function runScheduler(){
   }finally{running489=false;if(!dead())startScheduler(delay)}
 }
 function setPaused(value,persist=true){
-  paused=!!value;if(paused&&typeof invalidateSave==='function')invalidateSave();if(persist)try{localStorage.setItem('pcpPaused',paused?'1':'0');(globalThis.browser||globalThis.chrome).storage.local.set({pcpPaused:paused})}catch(err){swallow588('pause.store',err)}
+  paused=!!value;
+  if(paused&&typeof invalidateSave==='function')invalidateSave();
+  if(persist){
+    try{localStorage.setItem('pcpPaused',paused?'1':'0')}catch(err){swallow588('pause.local',err)}
+    try{(globalThis.browser||globalThis.chrome).storage.local.set({pcpPaused:paused})?.catch?.(err=>swallow588('pause.store',err))}catch(err){swallow588('pause.store',err)}
+  }
   if(paused){stopScheduler();for(const [key,t] of timers)if(!t.repeat&&t.id){window.clearTimeout(t.id);timers.delete(key)}try{window.__pcpStopFarm&&window.__pcpStopFarm()}catch(err){swallow588('pause.stop',err)}obsEach('suspend');for(const id of frames)window.cancelAnimationFrame(id);frames.clear();try{window.__pcpCloseForPause&&window.__pcpCloseForPause()}catch(err){swallow588('pause.stop',err)}}
   else {for(const t of timers.values())if(t.repeat)t.next=Date.now()+t.period;PERF.until=0;startScheduler();obsEach('resume');try{window.__pcpBarRefresh&&window.__pcpBarRefresh()}catch(err){swallow588('hud.refresh',err)}try{if(typeof offerSave==='function')offerSave('resume',true)}catch(err){swallow588('save.continue',err)}}
   document.documentElement.classList.toggle("pcp-night",saving110()&&!paused);
   window.dispatchEvent(new CustomEvent('pcp-pause',{detail:paused}));
 }
 window.__pcpSetPaused=setPaused;
+// The snapshot publisher is installed by the panel module below.
+let publishPanel655=null;
 function setPanelActive(value){
   panelActive=!!value;
   if(!panelActive||paused)obsEach('suspend');
   else {
-    if(typeof offerSave==='function'&&!offerSave('panel',false)&&saveApplied===saveSequence)publishSnapshot(true);
+    if(typeof offerSave==='function'&&!offerSave('panel',false)&&saveApplied===saveSequence)publishPanel655?.(true);
     for(const job of timers.values())if(job.repeat&&!job.hud)job.next=Date.now()+job.period;
     obsEach('resume');
   }
   if(paused)stopScheduler();else startScheduler();
   window.dispatchEvent(new CustomEvent('pcp-panel-change',{detail:panelActive}));
 }
-function perfTrip(reason,ms){const now=Date.now();PERF.until=Math.max(PERF.until,now+4000);if(now-PERF.lastLog<3000)return;PERF.lastLog=now;PERF.log.push({at:now,reason,ms:Math.round(ms),module:PERF.lastModule,moduleMs:Math.round(PERF.lastMs),fps:ms>0?Math.round(1000/ms):null});if(PERF.log.length>40)PERF.log.shift();try{localStorage.setItem('pcpPerfLog',JSON.stringify(PERF.log));(globalThis.browser||globalThis.chrome).storage.local.set({pcpPerfLog:PERF.log.slice(-20)})}catch(err){swallow588('game.perf',err)}}
+function perfTrip(reason,ms){const now=Date.now();PERF.until=Math.max(PERF.until,now+4000);if(now-PERF.lastLog<3000)return;PERF.lastLog=now;PERF.log.push({at:now,reason,ms:Math.round(ms),module:PERF.lastModule,moduleMs:Math.round(PERF.lastMs),fps:ms>0?Math.round(1000/ms):null});if(PERF.log.length>40)PERF.log.shift();try{localStorage.setItem('pcpPerfLog',JSON.stringify(PERF.log));(globalThis.browser||globalThis.chrome).storage.local.set({pcpPerfLog:PERF.log.slice(-20)})?.catch?.(err=>swallow588('game.perf',err))}catch(err){swallow588('game.perf',err)}}
 window.__pcpPerf=PERF;window.__pcpPerfTrip=perfTrip;
 // Timers and observers are owned so pausing cancels them.
 const schedule=(hud,f,t,...a)=>{if(dead())return 0;const key=++timerSeq,period=Math.max(1000,+t||1);timers.set(key,{key,hud,repeat:true,fn:f,args:a,period,next:Date.now()+period});startScheduler();return key};
@@ -1057,7 +1064,7 @@ function saveResult(m){
     if(nightStats&&m.snapshot?.lockOnly)nightStats.saves++;
     if(nightStats&&m.quiet110)nightStats.quietSaves=(nightStats.quietSaves||0)+1;
   }
-  saveBusy=false;saveCurrent=null;if(m.type==='result'&&m.id===saveSequence&&!paused){const prevAck566=saveApplied;saveApplied=m.id;saveObject=m.save;saveSnapshot=m.snapshot;if(saveSnapshot)saveSnapshot=eggSource422(undergroundSnap106(saveSnapshot));saveReason=m.why;saveSig=m.signature;saveCalcSig=m.calcSignature||'';saveWild=m.wildRef&&m.wildRef===prevAck566?saveWild:m.wild;saveLv=m.lvRef&&m.lvRef===prevAck566?saveLv:m.lv;quietTeam34=!!m.quiet110;saveLvObservation=m.observation;if(m.pace)try{(globalThis.browser||globalThis.chrome).storage.local.set({pcpLvPace:m.pace})}catch(err){swallow588('save.pace',err)}window.dispatchEvent(new CustomEvent(pureAFK?'pcp-lock-ready':'pcp-save-ready'));}
+  saveBusy=false;saveCurrent=null;if(m.type==='result'&&m.id===saveSequence&&!paused){const prevAck566=saveApplied;saveApplied=m.id;saveObject=m.save;saveSnapshot=m.snapshot;if(saveSnapshot)saveSnapshot=eggSource422(undergroundSnap106(saveSnapshot));saveReason=m.why;saveSig=m.signature;saveCalcSig=m.calcSignature||'';saveWild=m.wildRef&&m.wildRef===prevAck566?saveWild:m.wild;saveLv=m.lvRef&&m.lvRef===prevAck566?saveLv:m.lv;quietTeam34=!!m.quiet110;saveLvObservation=m.observation;if(m.pace)try{(globalThis.browser||globalThis.chrome).storage.local.set({pcpLvPace:m.pace})?.catch?.(err=>swallow588('save.pace',err))}catch(err){swallow588('save.pace',err)}window.dispatchEvent(new CustomEvent(pureAFK?'pcp-lock-ready':'pcp-save-ready'));}
   if(m.type==='error'&&m.id===saveSequence){
     if(failedRaw200!==saveRaw)failCount200=0;
     failedRaw200=saveRaw;saveRaw=null;
@@ -1351,7 +1358,7 @@ function sampleNight(now,finish=false,force=false){
   }
   const bytes=performance.memory?.usedJSHeapSize;
   if(bytes>0){s.mb=Math.round(bytes/1048576);s.first??=s.mb;s.peak=Math.max(s.peak||0,s.mb)}
-  if((!tabOwner.blocked&&!document.hidden)||finish)try{(globalThis.browser||globalThis.chrome).storage.local.set({pcpNight:{...s}})}catch(err){swallow588('night.write',err)}
+  if((!tabOwner.blocked&&!document.hidden)||finish)try{(globalThis.browser||globalThis.chrome).storage.local.set({pcpNight:{...s}})?.catch?.(err=>swallow588('night.write',err))}catch(err){swallow588('night.write',err)}
   try{
     if(finish)sessionStorage.removeItem('pcp.night');
     else sessionStorage.setItem('pcp.night',JSON.stringify(s));
@@ -1799,8 +1806,21 @@ cleanup588(()=>{
   unmount611();
   if(document.documentElement.dataset.pcpInst===INST)delete document.documentElement.dataset.pcpInst;
 });
-const stGet=k=>new Promise(r=>{try{const p=globalThis.browser?B.storage.local.get(k):B.storage.local.get(k,o=>r(o||{}));if(p&&p.then)p.then(o=>r(o||{}),()=>r({}))}catch(e){r({})}});
-const stSet=o=>{try{B.storage.local.set(o)}catch(err){swallow588('pref.write',err)}};
+const stGet=(key,requireRead=false)=>new Promise(resolve=>{
+  const accept=value=>resolve(value||{});
+  const fail=e=>{swallow588('pref.read',e);resolve(requireRead?null:{})};
+  try{
+    const result=globalThis.browser?B.storage.local.get(key):B.storage.local.get(key,value=>{
+      const err=B.runtime.lastError;
+      if(err)fail(err);else accept(value);
+    });
+    result?.then?.(accept,fail);
+  }catch(e){fail(e)}
+});
+const stSet=(values,failed)=>{
+  const fail=e=>{swallow588('pref.write',e);failed?.()};
+  try{B.storage.local.set(values)?.catch?.(fail)}catch(e){fail(e)}
+};
 function syncReserve429(owner,n){
   if(!owner||owner!==reserve429.owner||dead())return;
   n=Number.isSafeInteger(+n)&&n>0?+n:0;
@@ -1843,12 +1863,12 @@ function dueLog110(key,s){
   const elapsed=s.readAt-logTimes110.get(key);
   return !(elapsed>=0&&elapsed<240000);
 }
-function logXp(s){if(!dueLog110('pcpXpLog',s))return;stGet('pcpXpLog').then(o=>{const L=o.pcpXpLog&&Array.isArray(o.pcpXpLog.s)?o.pcpXpLog:{v:1,s:[]};const last=L.s[L.s.length-1];noteLog110('pcpXpLog',L);if(last&&s.readAt-last.t<4*60000)return;
+function logXp(s){if(!dueLog110('pcpXpLog',s))return;stGet('pcpXpLog',true).then(o=>{if(!o)return;const L=o.pcpXpLog&&Array.isArray(o.pcpXpLog.s)?o.pcpXpLog:{v:1,s:[]};const last=L.s[L.s.length-1];noteLog110('pcpXpLog',L);if(last&&s.readAt-last.t<4*60000)return;
   const m={};for(const x of s.mons)if(x.l<100)m[x.u]=[x.l,Math.round(x.x),x.r];const candies={};for(const [k,v] of Object.entries(s.items||{}))if(/candy/i.test(k))candies[k]=+v||0;
-  L.s.push({t:s.readAt,candies,m,ch:s.rst?.ch,team:Array.isArray(s.team)?s.team.slice(0,6):[],runs:s.training?.runs,loops:Array.isArray(s.training?.loops)?s.training.loops.slice(0,64):[]});const cut=s.readAt-14*3600e3;L.s=L.s.filter(e=>e.t>=cut).slice(-170);stSet({pcpXpLog:L})})}
-function logGain(s){if(!dueLog110('pcpGainLog',s))return;stGet('pcpGainLog').then(o=>{noteLog110('pcpGainLog',o.pcpGainLog);const L=PCR.gainPush(o.pcpGainLog,s);if(L)stSet({pcpGainLog:L})}).catch(()=>{})}
+  L.s.push({t:s.readAt,candies,m,ch:s.rst?.ch,team:Array.isArray(s.team)?s.team.slice(0,6):[],runs:s.training?.runs,loops:Array.isArray(s.training?.loops)?s.training.loops.slice(0,64):[]});const cut=s.readAt-14*3600e3;L.s=L.s.filter(e=>e?.t>=cut).slice(-170);stSet({pcpXpLog:L})}).catch(e=>swallow588('log.xp',e))}
+function logGain(s){if(!dueLog110('pcpGainLog',s))return;stGet('pcpGainLog',true).then(o=>{if(!o)return;noteLog110('pcpGainLog',o.pcpGainLog);const L=PCR.gainPush(o.pcpGainLog,s);if(L)stSet({pcpGainLog:L})}).catch(()=>{})}
 // 0.2.9.3 省电：存档内容没变就不再写一遍（以前每 5 分钟都写，规划器、底栏、提醒都会跟着整页重算一次）
-let lastSig='',lastPublished=0,publishPending=false,lastMinute435=0;
+let lastSig='',lastPublished=0,publishPending=false,lastMinute435=0,publishRevision655=0;
 const panelGate123=PCP.panelGate123(),field123=PCP.fieldMeter123();
 onWin('pcp-pause',field123.reset);onWin('pagehide',field123.reset);
 onWin('offline',field123.reset);
@@ -1880,8 +1900,14 @@ function publishSnapshot(force=false){
   }
   lastSig=key8;lastMinute435=minute435;
   if(nightStats)nightStats.published=(nightStats.published||0)+1;
-  stSet({pcpSnap:{...s,program8:file}});
+  // Reopen/refresh may retry a rejected write even with an identical save.
+  // Do not schedule a timer or invalidate a newer trainer's successful write.
+  const revision=++publishRevision655;
+  stSet({pcpSnap:{...s,program8:file}},()=>{
+    if(revision===publishRevision655){lastSig='';lastMinute435=0}
+  });
 }
+publishPanel655=publishSnapshot;
 refreshDay103=f=>{
   if(f&&saveSnapshot&&!pureAFK&&!saveSnapshot.lockOnly&&saveApplied===saveSequence){
     const k=saveSig+'|'+PCP.programKey106(f);
@@ -2666,6 +2692,7 @@ function profileSnapshot185(view){
       const shortage=()=>cur.l<line?'经验糖不足':!useRare?'已到线，未选神奇糖':'神奇糖不足或已预留';
       if(!queue.length)return stop(shortage());
       feedBusy576=true;
+      smooth74.beginFeed646?.(controller.signal);
       watchFeed642(view,true);
       const btnCounts=Object.fromEntries(CANDY_ENTRIES576.map(([,k])=>[k,buttons[k]?.querySelector('i')]));
       const xpEl=view.card.querySelector('.xpbar > span');
@@ -2737,9 +2764,14 @@ function profileSnapshot185(view){
             if(receipt)return stop('实际库存或经验与预计不符');
           }
           if(view.identity!==target440(view.card))return stop('目标或配置已变化');
-          if(i>=80)return stop('未确认扣糖或经验变化，已停止');
-          if(i===6)view.info.textContent='已喂 '+stepIdx+' 颗 · 等待确认';
-          await wait(12);
+          // Native storage and the card can settle just after click() returns.
+          // Check the queued microtask and the next task before polling slowly.
+          // Never resend this click, even when no acknowledgement arrives.
+          if(i>=82)return stop('未确认扣糖或经验变化，已停止');
+          if(i===8)view.info.textContent='已喂 '+stepIdx+' 颗 · 等待确认';
+          if(i===0)await Promise.resolve();
+          else if(i===1)await wait(0);
+          else await wait(12);
         }
         if(view.job!==job)return;
         stepIdx++;inSlice++;
@@ -2939,9 +2971,23 @@ function read(why){if(paused)return null;publishPending=true;const changed=offer
 // 0.2.9.8 一次性配对链接：#pcp-pair=<配对码>。存进扩展存储（只在本机），马上把地址栏里的码去掉，再让后台同步一次。
 (()=>{try{const m=/(?:^#|&)pcp-pair=([A-Za-z0-9_-]{24,80})(?:&|$)/.exec(location.hash||'');if(!m)return;const code=m[1];const B=globalThis.browser||globalThis.chrome;
   try{history.replaceState(null,'',location.pathname+location.search)}catch(err){swallow588('bridge.sync',err)}
-  const go=()=>{try{B.runtime.sendMessage({pcp:'syncnow'})}catch(err){swallow588('bridge.sync',err)}};const payload={pcpSync:{on:true,relay:code,name:'',pairedAt:Date.now()},pcpSyncState:{}};const q=globalThis.browser?B.storage.local.set(payload):B.storage.local.set(payload,go);if(q&&q.then)q.then(go,()=>{});
-  const t=document.createElement('div');t.setAttribute('data-pcp','pairok');t.textContent='✅ 存档同步配对好了，以后开着游戏就会自动同步';Object.assign(t.style,{position:'fixed',left:'50%',top:'12px',transform:'translateX(-50%)',zIndex:2147483647,padding:'10px 14px',borderRadius:'12px',background:'#2b8a3e',color:'#fff',font:'700 15px sans-serif',boxShadow:'0 4px 14px #0008',maxWidth:'90vw'});
-  (document.body||document.documentElement).appendChild(t);setTimeout(()=>t.remove(),6000)}catch(err){swallow588('bridge.sync',err)}})();
+  const payload={pcpSync:{on:true,relay:code,name:'',pairedAt:Date.now()},pcpSyncState:{}};
+  let settled=false;
+  const finish=error=>{
+    if(settled)return;settled=true;
+    if(error)swallow588('bridge.sync',error);
+    const t=document.createElement('div');
+    t.setAttribute('data-pcp',error?'pairfailed':'pairok');
+    t.textContent=error?'配对没保存，请稍后重新打开配对链接。':'已保存配对设置，首次同步结果请看规划器。';
+    Object.assign(t.style,{position:'fixed',left:'50%',top:'12px',transform:'translateX(-50%)',zIndex:2147483647,padding:'10px 14px',borderRadius:'12px',background:error?'#923b32':'#2b8a3e',color:'#fff',font:'700 15px sans-serif',boxShadow:'0 4px 14px #0008',maxWidth:'90vw'});
+    (document.body||document.documentElement).appendChild(t);setTimeout(()=>t.remove(),6000);
+    if(!error)try{B.runtime.sendMessage({pcp:'syncnow'})?.catch?.(e=>swallow588('bridge.sync',e))}catch(e){swallow588('bridge.sync',e)}
+  };
+  try{
+    const q=globalThis.browser?B.storage.local.set(payload):B.storage.local.set(payload,()=>finish(B.runtime.lastError));
+    q?.then?.(()=>finish(),e=>finish(e||new Error('pair')));
+  }catch(e){finish(e)}
+}catch(err){swallow588('bridge.sync',err)}})();
 setInterval(()=>read('每5分钟自动'),5*60*1000);
 
 /* 游戏页关掉双击放大：只动触控手势，不碰存档、不点任何按钮 */
@@ -3417,8 +3463,8 @@ function dismissWildLockNotice(){
   try{window.__pcpBarRefresh&&window.__pcpBarRefresh()}catch(err){swallow588('hud.refresh',err)}
 }
 let queueReady=false;
-stGet(['pcpWildLockQueue','pcpWildLock','pcpWildLockNotice']).then(o=>{
-  o=o||{};
+stGet(['pcpWildLockQueue','pcpWildLock','pcpWildLockNotice'],true).then(o=>{
+  if(!o)return;
   const sl=o.pcpWildLock&&Number.isInteger(+o.pcpWildLock.ci)&&Number.isInteger(+o.pcpWildLock.at)&&typeof o.pcpWildLock.nm==='string'?o.pcpWildLock:null;
   const hasSq=o.pcpWildLockQueue&&typeof o.pcpWildLockQueue==='object'&&(Array.isArray(o.pcpWildLockQueue)||Array.isArray(o.pcpWildLockQueue.items));
   const stQ=hasSq?PCP.wildLockQueueNormalize(o.pcpWildLockQueue,wildData,saveSnapshot,sl):(sl?PCP.wildLockQueueNormalize(null,wildData,saveSnapshot,sl):null);
@@ -6718,7 +6764,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
 (function(){
   const B=globalThis.browser||globalThis.chrome;
   const stGet=k=>new Promise(r=>{try{const p=globalThis.browser?B.storage.local.get(k):B.storage.local.get(k,o=>r(o||{}));if(p&&p.then)p.then(o=>r(o||{}),()=>r({}))}catch(e){r({})}});
-  const stSet=o=>{try{B.storage.local.set(o)}catch(err){swallow588('hud.store',err)}};
+  const stSet=o=>{try{B.storage.local.set(o)?.catch?.(err=>swallow588('hud.store',err))}catch(err){swallow588('hud.store',err)}};
   const line=document.createElement('div');line.setAttribute('data-pcp','minbar');
   const miniIc=document.createElement('span');miniIc.className='pcp-mini-ic';miniIc.innerHTML='<span class="pcp-mini-copy"><span class="pcp-mini-time"></span><span class="pcp-mini-note"></span></span>';
   const miniTime=miniIc.querySelector('.pcp-mini-time'),miniNote=miniIc.querySelector('.pcp-mini-note');
@@ -11074,7 +11120,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
 
 (function(){
   const B=globalThis.browser||globalThis.chrome;
-  const stSet=o=>{try{B.storage.local.set(o)}catch(err){swallow588('pref.write',err)}};
+  const stSet=o=>{try{B.storage.local.set(o)?.catch?.(err=>swallow588('pref.write',err))}catch(err){swallow588('pref.write',err)}};
   const stGet=keys=>globalThis.browser?B.storage.local.get(keys).catch(()=>({})):new Promise(resolve=>{
     try{B.storage.local.get(keys,values=>resolve(values||{}))}catch(_){resolve({})}
   });
@@ -15910,7 +15956,7 @@ let liveEta33;
     const i=q.findIndex(x=>x.k===gotK);if(i<0)return {keep:null,next:null,done:false};
     const want=q[i].want||'both';const S=S0||arReadSave(false);const hasN=cnt(S,gotK,false)>0,hasS=cnt(S,gotK,true)>0;
     const finished=(want==='both'&&hasN&&hasS)||(want==='n'&&hasN)||(want==='s'&&hasS);
-    if(finished){q.splice(i,1);try{B.storage.local.set({pcpMegaQ:q});QCACHE=q}catch(err){swallow588('reset.finish',err)}return {keep:null,next:q[0]||null,done:true}}
+    if(finished){q.splice(i,1);try{B.storage.local.set({pcpMegaQ:q})?.catch?.(err=>swallow588('reset.finish',err));QCACHE=q}catch(err){swallow588('reset.finish',err)}return {keep:null,next:q[0]||null,done:true}}
     return {keep:q[i],next:null,done:false}}
   // 每一轮都按「这一轮」存档里的 A.nodes 重新算目标格（重置后训练家会重新掺进去，不能用开始时记下的旧下标）
   let LC={S:null,x:null,g:null,r:null};
@@ -16659,8 +16705,8 @@ const now=Date.now();
   // Only raids require a separate entry-to-entry clock.
   let SH={};try{const raids=JSON.parse(localStorage.getItem('pcpRaidCyclesV2')||'{}')||{};for(const [k,h] of Object.entries(raids))if(k.startsWith('r:')&&h&&typeof h==='object')SH[k]={last:h.last,rises:Array.isArray(h.rises)?h.rises.slice(-10):[],entryRate:h.entryRate}}catch(_){SH={}}
   function noteStone(key,n){if(!key.startsWith("r:"))return;n=Math.max(0,Math.floor(+n||0));const now=Date.now();let h=SH[key];if(!h){const keys=Object.keys(SH);if(keys.length>=512)delete SH[keys[0]];h=SH[key]={last:n,rises:[]}}
-    if(n<h.last){h.last=n;h.rises=[];delete h.entryRate;if(key.startsWith('r:'))try{localStorage.setItem('pcpRaidCyclesV2',JSON.stringify(Object.fromEntries(Object.entries(SH).filter(([k])=>k.startsWith('r:')))));(globalThis.browser||globalThis.chrome).storage.local.remove('pcpRaidCycleV2:'+key.slice(2))}catch(err){swallow588('raid.history',err)}return}
-    if(n>h.last){h.rises.push({t:now,d:n-h.last});if(h.rises.length>10)h.rises=h.rises.slice(-10);h.last=n;try{if(key.startsWith('r:')){localStorage.setItem('pcpRaidCyclesV2',JSON.stringify(Object.fromEntries(Object.entries(SH).filter(([k])=>k.startsWith('r:')))));const q=stoneRate(key);if(q)(globalThis.browser||globalThis.chrome).storage.local.set({['pcpRaidCycleV2:'+key.slice(2)]:q})}}catch(err){swallow588('raid.history',err)}}}
+    if(n<h.last){h.last=n;h.rises=[];delete h.entryRate;if(key.startsWith('r:'))try{localStorage.setItem('pcpRaidCyclesV2',JSON.stringify(Object.fromEntries(Object.entries(SH).filter(([k])=>k.startsWith('r:')))));(globalThis.browser||globalThis.chrome).storage.local.remove('pcpRaidCycleV2:'+key.slice(2))?.catch?.(err=>swallow588('raid.history',err))}catch(err){swallow588('raid.history',err)}return}
+    if(n>h.last){h.rises.push({t:now,d:n-h.last});if(h.rises.length>10)h.rises=h.rises.slice(-10);h.last=n;try{if(key.startsWith('r:')){localStorage.setItem('pcpRaidCyclesV2',JSON.stringify(Object.fromEntries(Object.entries(SH).filter(([k])=>k.startsWith('r:')))));const q=stoneRate(key);if(q)(globalThis.browser||globalThis.chrome).storage.local.set({['pcpRaidCycleV2:'+key.slice(2)]:q})?.catch?.(err=>swallow588('raid.history',err))}}catch(err){swallow588('raid.history',err)}}}
   // 团战排班保留独立测速。
   function durTxt(hrs){if(hrs<0.05)return '不到 5 分钟';if(hrs<1)return Math.max(1,Math.round(hrs*60))+' 分钟';const hh=Math.floor(hrs),mm=Math.round((hrs-hh)*60);return mm?`${hh} 小时 ${mm} 分`:`${hh} 小时`}
   function stoneRate(key){const h=SH[key];const r=h&&h.rises||[];if(r.length<2)return h&&h.entryRate||null;let dt=0,dn=0,used=0;
@@ -16705,7 +16751,7 @@ const now=Date.now();
       if(SH['r:'+active]&&n<SH['r:'+active].last){noteStone('r:'+active,n);RAID_ENTRY=null}
       if(RAID_ENTRY&&RAID_ENTRY.key===active&&n===RAID_ENTRY.n+1&&now>RAID_ENTRY.t){
         const k='r:'+active,h=SH[k]||(SH[k]={last:n,rises:[]});h.entryRate={ms:now-RAID_ENTRY.t,used:1};
-        try{localStorage.setItem('pcpRaidCyclesV2',JSON.stringify(Object.fromEntries(Object.entries(SH).filter(([key])=>key.startsWith('r:')))));const q=stoneRate(k);(globalThis.browser||globalThis.chrome).storage.local.set({['pcpRaidCycleV2:'+active]:q})}catch(err){swallow588('raid.history',err)}}
+        try{localStorage.setItem('pcpRaidCyclesV2',JSON.stringify(Object.fromEntries(Object.entries(SH).filter(([key])=>key.startsWith('r:')))));const q=stoneRate(k);(globalThis.browser||globalThis.chrome).storage.local.set({['pcpRaidCycleV2:'+active]:q})?.catch?.(err=>swallow588('raid.history',err))}catch(err){swallow588('raid.history',err)}}
       RAID_ENTRY={key:active,n,t:now};
     }else if(active&&RAID_ENTRY&&active===RAID_ENTRY.key){const n=Math.max(0,Math.floor(+(((S.mega||{}).r||{})[active])||0));if(n<RAID_ENTRY.n)RAID_ENTRY=null}
     RAID_LAST_ACTIVE=active;
@@ -18827,7 +18873,7 @@ const now=Date.now();
 (function(){
   const B=globalThis.browser||globalThis.chrome;
   const stGet=k=>new Promise(r=>{try{const p=globalThis.browser?B.storage.local.get(k):B.storage.local.get(k,o=>r(o||{}));if(p&&p.then)p.then(o=>r(o||{}),()=>r({}))}catch(e){r({})}});
-  const stSet=o=>{try{B.storage.local.set(o)}catch(err){swallow588('pref.write',err)}};
+  const stSet=o=>{try{B.storage.local.set(o)?.catch?.(err=>swallow588('pref.write',err))}catch(err){swallow588('pref.write',err)}};
   const TZH={normal:'一般',fire:'火',water:'水',grass:'草',electric:'电',ice:'冰',fighting:'格斗',poison:'毒',ground:'地面',flying:'飞行',psychic:'超能力',bug:'虫',rock:'岩石',ghost:'幽灵',dragon:'龙',dark:'恶',steel:'钢',fairy:'妖精'};
   const dayL=()=>PCP.ugDate?PCP.ugDate():new Date().toLocaleDateString('en-CA');const todayKeys=()=>[dayL()];
   let DAY={},SNAP=null,PLAN=null,SPN={},blocProof416,towerIdle418;

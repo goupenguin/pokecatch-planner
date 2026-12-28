@@ -385,6 +385,8 @@ pcpAppBus588.on(document,'click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;pcpAppBus588.on(document,'click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b||b.disabled||b.getAttribute('aria-disabled')==='true')return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(e){report588('bridge.reset',e)}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   pcpAppBus588.on(window,'message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['6.5.6','只换一只时直接拖进目标位置，保留其余队员。修复浏览器拒绝保存时连续报错、重新打开仍读到旧快照和同步开关误提示。'],
+  ['6.5.5','一键喂糖时，扣糖和经验确认后就继续。连续喂糖只在结束时检查页面动画，未确认会停下，仍可随时取消。'],
   ['6.5.4','适配游戏 0.6.351。塔蛋优先补从没拿到过的异色家族，连续领蛋时会重新排。恢复已核对版本的地下奖励预演。'],
   ['6.5.3','推币机等余额和按钮出现后再更新。重复存档时少查游戏厅和首领页，离开游戏后停止监听目标层数和培养队列。'],
   ['6.5.2','升级保留培养队列、挂机设置和地下起层。旧快照不完整、每日记录损坏或本机空间不足时，首页仍能读取游戏数据。'],
@@ -3185,7 +3187,7 @@ function setUgStart602(value){
 try{
   const api=globalThis.browser||globalThis.chrome;
   const read=o=>{if(!releaseRev106)applyRelease106(o?.pcpRaidRelease106)};
-  if(globalThis.browser)api.storage.local.get('pcpRaidRelease106').then(read);
+  if(globalThis.browser)api.storage.local.get('pcpRaidRelease106').then(read).catch(e=>report588('bridge.raid',e));
   else api.storage.local.get('pcpRaidRelease106',read);
   api.storage.onChanged.addListener((c,a)=>{if(a==='local'&&c.pcpRaidRelease106){releaseRev106++;applyRelease106(c.pcpRaidRelease106.newValue)}});
   chooseGoal201=PCP.ugSelection201(api,setUgGoal,f=>api.storage.onChanged.addListener(f));
@@ -3932,7 +3934,7 @@ const GT=['普通','少见','稀有','传说','至尊'];
 
 // ---------- 练级 ----------
 let GOAL=localStorage.getItem('pcp-goal')||'ug:all';
-function shareTasteGoal(){try{(globalThis.browser||globalThis.chrome).storage.local.set({pcpTasteGoal:GOAL})}catch(e){report588('taste.write',e)}}
+function shareTasteGoal(){try{(globalThis.browser||globalThis.chrome).storage.local.set({pcpTasteGoal:GOAL})?.catch?.(e=>report588('taste.write',e))}catch(e){report588('taste.write',e)}}
 function saveGoal(){localStorage.setItem('pcp-goal',GOAL);shareTasteGoal()}
 shareTasteGoal();
 let LVMETA=null;
@@ -4985,8 +4987,10 @@ function megaFarmLine(s0,spotU){const cnt=megaCount(s0);const n=cnt.n;const M=(S
   return h+'</div>'}
 function megaQueueLoad(){try{return JSON.parse(localStorage.getItem('pcp-mega-q')||'[]')||[]}catch(e){return []}}
 function megaQueueSave(q){try{localStorage.setItem('pcp-mega-q',JSON.stringify(q))}catch(e){report588('mega.write',e)}
-  try{const B=globalThis.browser||globalThis.chrome;B&&B.storage&&B.storage.local&&B.storage.local.set({pcpMegaQ:q})}catch(e){report588('mega.sync',e)}
-  if(window.PCP_MEGAQ_SAVE)try{window.PCP_MEGAQ_SAVE(q)}catch(e){report588('mega.bridge',e)}}
+  try{
+    if(window.PCP_MEGAQ_SAVE)window.PCP_MEGAQ_SAVE(q);
+    else (globalThis.browser||globalThis.chrome)?.storage?.local?.set({pcpMegaQ:q})?.catch?.(e=>report588('mega.sync',e));
+  }catch(e){report588('mega.bridge',e)}}
 // Roll forward with the game clock, including after the bundled forecast ends.
 const raidHours90=new Map();
 function windows90(key,now=Date.now()){
@@ -5247,7 +5251,7 @@ function activeOfQueueUi(q){
         const lsHas=!!(WQUEUE&&(WQUEUE.updatedAt>0||WQUEUE.items.length>0));
         let chosenQ=WQUEUE;
         if(stQ&&(!lsHas||PCP.wildQueueOrder31(stQ,WQUEUE)>=0)){chosenQ=stQ}
-        else if(lsHas&&(!stQ||PCP.wildQueueOrder31(WQUEUE,stQ)>0)){try{B0.storage.local.set({pcpWildLockQueue:WQUEUE,pcpWildLock:WLOCK})}catch(e){report588('lock.sync',e)}}
+        else if(lsHas&&(!stQ||PCP.wildQueueOrder31(WQUEUE,stQ)>0)){try{B0.storage.local.set({pcpWildLockQueue:WQUEUE,pcpWildLock:WLOCK})?.catch?.(e=>report588('lock.sync',e))}catch(e){report588('lock.sync',e)}}
         const sn=o.pcpWildLockNotice&&o.pcpWildLockNotice.msg?o.pcpWildLockNotice:null;
         const chosenN=stQ&&chosenQ!==stQ?WLOCK_NOTICE:hasN?((sn&&(!WLOCK_NOTICE||(+sn.at||0)>=(+WLOCK_NOTICE.at||0)))?sn:(!sn?null:WLOCK_NOTICE)):WLOCK_NOTICE;
         apply(chosenQ,chosenN)};
@@ -5292,7 +5296,7 @@ function commitWildLockQueue(nextQueue,opts){
   }catch(e){report588('lock.write',e)}
   const bag={pcpWildLockQueue:WQUEUE,pcpWildLock:active};
   if(opts.clearNotice)bag.pcpWildLockNotice=null;
-  try{const B0=globalThis.browser||globalThis.chrome;if(B0&&B0.storage&&B0.storage.local)B0.storage.local.set(bag)}catch(e){report588('lock.commit',e)}
+  try{const B0=globalThis.browser||globalThis.chrome;if(B0&&B0.storage&&B0.storage.local)B0.storage.local.set(bag)?.catch?.(e=>report588('lock.commit',e))}catch(e){report588('lock.commit',e)}
   if(window.parent!==window){try{window.parent.postMessage({pcp:'wild-lock-queue',tk:window.PCP_TK||'',queue:WQUEUE,lock:active,clearNotice:!!opts.clearNotice,msg:opts.msg||''},'*')}catch(e){report588('lock.bridge',e)}}
 }
 function addWildLockQueueItem(v){
@@ -5332,7 +5336,7 @@ function saveWildLock(v){
 function dismissWildLockNotice(){
   WLOCK_NOTICE=null;WLOCK_TOAST='';
   try{localStorage.removeItem(WL_NOTICE_LS)}catch(e){report588('notice.clear',e)}
-  try{const B0=globalThis.browser||globalThis.chrome;if(B0&&B0.storage&&B0.storage.local)B0.storage.local.set({pcpWildLockNotice:null})}catch(e){report588('notice.sync',e)}
+  try{const B0=globalThis.browser||globalThis.chrome;if(B0&&B0.storage&&B0.storage.local)B0.storage.local.set({pcpWildLockNotice:null})?.catch?.(e=>report588('notice.sync',e))}catch(e){report588('notice.sync',e)}
   if(window.parent!==window){try{window.parent.postMessage({pcp:'wild-lock-notice-dismiss',tk:window.PCP_TK||''},'*')}catch(e){report588('notice.bridge',e)}}
 }
 pcpAppBus588.on(window,'message',e=>{
@@ -6607,7 +6611,7 @@ pcpAppBus588.on(document,'change',async e=>{
   const checked=e.target.checked;
   try{
     await api.storage.local.set({['pcpTrace_'+owner]:checked});
-    if(checked)api.runtime.sendMessage({pcp:'syncnow'});
+    if(checked)api.runtime.sendMessage({pcp:'syncnow'})?.catch?.(e=>report588('bridge.sync',e));
   }finally{readSnipeSync()}
 });
 pcpAppBus588.on(document,'click',async e=>{
@@ -8047,7 +8051,7 @@ pcpAppBus588.on(window,'resize',()=>{
 });
 function savePref(){try{localStorage.setItem('pcp-pref',JSON.stringify(PREF))}catch(e){report588('pref.write',e)}if(window.PCP_PREF_SAVE)window.PCP_PREF_SAVE(PREF);else if(window.parent!==window)window.parent.postMessage({pcp:'pref',pref:PREF},'*')}
 pcpAppBus588.on(document,'input',e=>{if(e.target&&e.target.id==='hudop'){const v=Math.min(95,Math.max(25,+e.target.value||78))/100;const lab=document.getElementById('hudopv');if(lab)lab.textContent=Math.round(v*100)+'%';
-  try{localStorage.setItem('pcpHudOp',String(v))}catch(e){report588('hud.write',e)}try{const B=window.browser||window.chrome;if(B&&B.storage&&B.storage.local)B.storage.local.set({pcpHudOp:v})}catch(e){report588('hud.sync',e)}}});
+  try{localStorage.setItem('pcpHudOp',String(v))}catch(e){report588('hud.write',e)}try{const B=window.browser||window.chrome;if(B&&B.storage&&B.storage.local)B.storage.local.set({pcpHudOp:v})?.catch?.(e=>report588('hud.sync',e))}catch(e){report588('hud.sync',e)}}});
 pcpAppBus588.on(document,'change',e=>{if(e.target.id==='pc-docked'){PREF.docked=e.target.checked;PREF.mode='side';PREF.float=true;savePref()}});
 
 try{const lp=JSON.parse(localStorage.getItem('pcp-pref')||'null');if(lp)applyPref(lp)}catch(e){report588('pref.read',e)}
@@ -9264,7 +9268,7 @@ function tradeGuide107(){
 let TRADEANNO=null;function tradeAnnoCard(){if(TRADEANNO==null){TRADEANNO=true;try{const B0=globalThis.browser||globalThis.chrome;const f=o=>{const v=!(o&&o.pcpTradeAnno===false);if(v!==TRADEANNO){TRADEANNO=v;render()}};const q=globalThis.browser?B0.storage.local.get('pcpTradeAnno'):B0.storage.local.get('pcpTradeAnno',f);if(q&&q.then)q.then(f,()=>{})}catch(e){report588('trade.read',e)}}
   return `<button class="chip" id="tradeanno" aria-pressed="${!!TRADEANNO}">异色交换助手 · ${TRADEANNO?'开':'关'}</button>`}
 
-if(!window.__pcpTAHooked){window.__pcpTAHooked=1;pcpAppBus588.on(document,'click',e=>{if(!e.target||e.target.id!=='tradeanno')return;TRADEANNO=!TRADEANNO;try{(globalThis.browser||globalThis.chrome).storage.local.set({pcpTradeAnno:TRADEANNO})}catch(e){report588('trade.write',e)}render()})}
+if(!window.__pcpTAHooked){window.__pcpTAHooked=1;pcpAppBus588.on(document,'click',e=>{if(!e.target||e.target.id!=='tradeanno')return;TRADEANNO=!TRADEANNO;try{(globalThis.browser||globalThis.chrome).storage.local.set({pcpTradeAnno:TRADEANNO})?.catch?.(e=>report588('trade.write',e))}catch(e){report588('trade.write',e)}render()})}
 let renderTimer;
 function arrangeCards(main){
   const root=main.querySelector('#wildcard')||main;
@@ -10321,7 +10325,8 @@ pcpAppBus588.on(document,'click',e=>{if(e.target.id==='pcp-backups'){
 }
 if(e.target.id==='retry-pub431'){
   const btn=e.target;btn.disabled=true;btn.textContent='重试中…';
-  try{(window.browser||window.chrome).runtime.sendMessage({pcp:'checkPublicVersion',force:true}).finally(()=>showPubBanner())}catch(_){btn.disabled=false;btn.textContent='立即重试'}
+  const failed=e=>{report588('update.retry',e);btn.disabled=false;btn.textContent='立即重试'};
+  try{Promise.resolve((window.browser||window.chrome).runtime.sendMessage({pcp:'checkPublicVersion',force:true})).then(()=>showPubBanner()).catch(failed)}catch(e){failed(e)}
   return;
 }
 if(e.target.id==='reload431'){
@@ -10492,7 +10497,8 @@ function renderEndgame654(card=document.getElementById('endgame565-card')){
     todayCandy:type,todayBloc:CFST.day?.bloc?.boss,daily654:daily,
     jump:tab=>{TAB=tab;MAINHTML=null;render();window.scrollTo(0,0)}});
 }
-function cfLoad(){try{let done=false;const fin=o=>{if(done)return;done=true;o=o||{};CFST.day=o.pcpEvtDay||{};CFST.plan=o.pcpEvtPlan||{};CFST.proof654=o.pcpChecked403_candy;TWST.idle??=o.pcpTower418;const first=!CFST.loaded;CFST.loaded=true;if(first)renderEndgame654();if(first&&!document.hidden&&(TAB==='candy'||TAB==='tower'||TAB==='bloc'))try{render()}catch(e){report588('factory.render',e)}};const keys=['pcpEvtDay','pcpEvtPlan','pcpTower418','pcpChecked403_candy'];const q=globalThis.browser?CFB.storage.local.get(keys):CFB.storage.local.get(keys,fin);if(q&&q.then)q.then(fin,()=>{})}catch(e){CFST.loaded=true}}
+function cfLoad(){let done=false;const fin=o=>{if(done)return;done=true;o=o||{};CFST.day=o.pcpEvtDay||{};CFST.plan=o.pcpEvtPlan||{};CFST.proof654=o.pcpChecked403_candy;TWST.idle??=o.pcpTower418;const first=!CFST.loaded;CFST.loaded=true;if(first)renderEndgame654();if(first&&!document.hidden&&(TAB==='candy'||TAB==='tower'||TAB==='bloc'))try{render()}catch(e){report588('factory.render',e)}};const keys=['pcpEvtDay','pcpEvtPlan','pcpTower418','pcpChecked403_candy'];const fail=e=>{report588('factory.read',e);fin({})};
+  try{const q=globalThis.browser?CFB.storage.local.get(keys):CFB.storage.local.get(keys,fin);if(q&&q.then)q.then(fin,fail)}catch(e){fail(e)}}
 try{CFB.storage.onChanged.addListener((c,a)=>{if(a!=='local')return;
   if(c.pcpCandyProgress){const p=c.pcpCandyProgress.newValue;if(p){if(p.kind==='tower'){const el=document.querySelector('[data-tower-progress]');if(el&&p.type===TWST.busy)el.textContent=p.label}else{const el=document.querySelector('[data-candy-progress]');if(el&&(p.type===CFST.busy||p.key&&p.key===CFST.plan?.["last|candy|"+p.type]?.key)){
           el.textContent=p.label;
