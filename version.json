@@ -1,11 +1,10 @@
 {
-  "version": "6.3.4",
-  "summary": "6.3.4：修好结冰洛托姆自动重置卡在第 1 步。进度页还开着时，这一轮已经刷出就先关掉进度页接着打；这一轮没有就继续点游戏自己的重新开始。真暴风雪夜间仍会重开，假暴风雪继续等待。",
-  "sha256": "f22023215d054b7ca485cba2f4804cb8486be63d8e6216b56cc99331392f25fe",
-  "firefoxSha256": "7df599ee2c58db196cc4e5decda6a4a3270315640f4d6c54f981bb00c1c4cf43",
-  "userscriptSha256": "9c5ae0678f58b1cc0d12dc95b048d01cf725a07caccffbde1938c3a780a972e1",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/cda2714dd1e271063b22e1e71cdc3b3512c28086/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/cda2714dd1e271063b22e1e71cdc3b3512c28086/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/cda2714dd1e271063b22e1e71cdc3b3512c28086/pcplanner.user.js",
-  "revision": "cda2714dd1e271063b22e1e71cdc3b3512c28086"
+  "version": "6.3.5",
+  "summary": "6.3.5：对战塔默认用上次纪录加 10 层，也能自选目标，按达标次数列出练谁、要多少糖和宝石。对战塔和糖果工厂按自动换人开启估算，没开会提醒。S、M 经验糖锁定出售，仍能喂。",
+  "sha256": "7dd95916a746b6643b6c495259d210d4cec463d8bd1964c084d563aa8bf22067",
+  "firefoxSha256": "b5d4d25daa434a0c2d6691bd7a3e6cc1a3d5c0e45e57d1174fef6f0c473211dc",
+  "userscriptSha256": "b97ffe394d41f4e61542621d6788b88fe2ddefa9e177ac198cb44de6fb13ff9d",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }

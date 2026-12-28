@@ -10,3 +10,4 @@
 - 专项 12/12，包括 sellqa505 的 7 项、vx635-target、vx577、tower613、tower418、towercf566、vx570、grad440、combat614、vx621、vx634、hidden441。towercf566 的对拍使用历史官方夹具，非线上实战。
 - `node tests/vx635-sync.test.cjs` 本地模拟同步开关、后台游戏页 30 分钟定时、无变化跳过、手动增量、字段过滤和关闭停止。未向真实私服上传，未单测独立闲置触发。没有写游戏存档。
 - 未测试安卓真机、真实账号战斗和 AMO 签名。VX636 的一键喂糖性能单独对照。
+- 集成后 build 和 verify-release 校验三端通过，qa-core441 两轮均为 36/36，vx588-userscript-parity 6/6，knowledge 检查通过。
