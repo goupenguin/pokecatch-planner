@@ -386,6 +386,13 @@ const pcpUnflushedWilds=(nodes,saveNode,saveInBattle,curNode)=>{if(!Array.isArra
 const pcpShouldPreArm=(o)=>{if(!o||!o.enabled||o.blocked||o.handoffYield||o.alreadyArmed||o.skipNode)return false;
   if(!Number.isInteger(o.stopAt)||o.stopAt<0||o.curNode!==o.stopAt)return false;
   if(o.nodeType!=='wild'||!o.hasEnemy||o.isShiny||!o.hasSideChapter)return false;return true};
+// 进度页盖住冒险时，第 1 步不会自己往下走。结冰洛托姆只在暴风雪里重置，进度详情常停在超级团战页。
+// wait：先关掉进度页，让这一轮接着打。reset：进度页开着也要点重新开始，不能把这一下重开吞掉。
+function pcpRotomScreen634(act,mapOpen){
+  if(!mapOpen)return act;
+  if(act==='wait')return 'close';
+  if(act==='reset'||act==='go')return act;
+  return act}
 //@@PCP-AR-HELPERS-END
 // 0.2.9.3 省电：游戏页切到后台（看不见）时，所有定时任务都先跳过，回到前台再接着跑
 const PERF={until:0,lastModule:'',lastMs:0,log:[],lastLog:0};
@@ -15869,8 +15876,15 @@ const now=Date.now();
       arStop(why);
       mapActions.capture441.finish(why,AR.capture441);return;
     }
+    const screen634=pcpRotomScreen634(plan.act,mapActive());
+    if(screen634==='close'){
+      const x=document.querySelector('#screen-map.active .pg-det-x');
+      if(x)try{x.click()}catch(err){swallow588('reset.map',err)}
+      closeProgressSync();
+    }
     if(plan.act==='wait'){AR.nextAt=now+800;say(plan.why);return}
-    if(!rule||document.querySelector('#modal-root .modal,#evt-pick.open')||mapActive()||panelActive)return;
+    if(!rule||document.querySelector('#modal-root .modal,#evt-pick.open')||panelActive)return;
+    if(mapActive()&&plan.act!=='reset')return;
     const valid=()=>AR.on&&AR.epoch===epoch&&mapActions.capture441.live(AR.capture441)&&!paused&&!pureAFK&&!document.hidden&&!dead()&&
       !window.__pcpWildHandoff?.().yield&&!conflict103()&&navigator.onLine!==false&&allowed();
     if(!valid())return;
