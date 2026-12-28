@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "6.5.9",
-  "description": "6.5.9：首领详情和悬浮条统一估算还要打多少场。输掉的场次不算投球，算上当前莓果加成和连续 250 球未中的保底。",
+  "version": "6.5.11",
+  "description": "6.5.11：修复首领计算器切换口味时报错。可以试算五种口味喂满后的胜率，保留原来的减项，不消耗道具。",
   "browser_specific_settings": {
     "gecko": {
       "id": "{b527ddfa-b202-4855-9cf2-3094e3c1ab10}",
