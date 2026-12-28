@@ -1,11 +1,10 @@
 {
-  "version": "6.5.24",
-  "summary": "6.5.24：首领胜率计算器按本场能上场的队员筛选。地区连通、地下派遣或返回后，推荐、预设和手选列表一起更新。糖厂的原队员也能选。",
-  "sha256": "d94d071ac70144e42c929695c0808539c4f731fee8cc05abf1e1f19385b4432b",
-  "firefoxSha256": "6335b407eb36b813ff758ffb89c0756dd57e0fd9bfb49c88bba00cb3b4b460b6",
-  "userscriptSha256": "fa2a80bdc2d69964e83983101ae715b4c45f08d7ec93da008c3c7a58edf26557",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/0ad45ad75970ab6dfb979c0be03494af3b41ebe4/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/0ad45ad75970ab6dfb979c0be03494af3b41ebe4/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/0ad45ad75970ab6dfb979c0be03494af3b41ebe4/pcplanner.user.js",
-  "revision": "0ad45ad75970ab6dfb979c0be03494af3b41ebe4"
+  "version": "6.5.25",
+  "summary": "6.5.25：首领推荐、培养和进场换队都按这场能上场的队员算。换地区或派去地下后，不再沿用旧名单。超级蒂安希攻略分开列出当前胜率、练满后的胜率和材料缺口。",
+  "sha256": "38282ab5feffca13d19c3fd05c951e8bff0ea81e7db4f4f224b62e6c9f39b23d",
+  "firefoxSha256": "b5f25fbb702d1a66c440dbc72a1b4d55171a68a0be5c624db0628ba145554287",
+  "userscriptSha256": "d33e6425612cfe9604555a054f60114c40591def6c7679b23cd074eeb2a0c0c0",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
