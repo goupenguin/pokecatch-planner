@@ -48,6 +48,7 @@ const fixture = `(() => {
   renderRaid8();
 
   ${section('const escUg=s=>', 'const fmtUgDur=')}
+  ${section('function clientSource558(){', '// Optional public signal')}
   ${section('const fmtUgDur=sec=>', '\n')}
   ${section('const ugSearchNames=', '\n')}
   const snap={under:{best:150,slots:[]},ugStart:150}, ugStartPref602=150;

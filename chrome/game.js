@@ -2666,6 +2666,7 @@ function profileSnapshot185(view){
       const shortage=()=>cur.l<line?'经验糖不足':!useRare?'已到线，未选神奇糖':'神奇糖不足或已预留';
       if(!queue.length)return stop(shortage());
       feedBusy576=true;
+      smooth74.beginFeed646?.(controller.signal);
       watchFeed642(view,true);
       const btnCounts=Object.fromEntries(CANDY_ENTRIES576.map(([,k])=>[k,buttons[k]?.querySelector('i')]));
       const xpEl=view.card.querySelector('.xpbar > span');
@@ -2737,9 +2738,14 @@ function profileSnapshot185(view){
             if(receipt)return stop('实际库存或经验与预计不符');
           }
           if(view.identity!==target440(view.card))return stop('目标或配置已变化');
-          if(i>=80)return stop('未确认扣糖或经验变化，已停止');
-          if(i===6)view.info.textContent='已喂 '+stepIdx+' 颗 · 等待确认';
-          await wait(12);
+          // Native storage and the card can settle just after click() returns.
+          // Check the queued microtask and the next task before polling slowly.
+          // Never resend this click, even when no acknowledgement arrives.
+          if(i>=82)return stop('未确认扣糖或经验变化，已停止');
+          if(i===8)view.info.textContent='已喂 '+stepIdx+' 颗 · 等待确认';
+          if(i===0)await Promise.resolve();
+          else if(i===1)await wait(0);
+          else await wait(12);
         }
         if(view.job!==job)return;
         stepIdx++;inSlice++;

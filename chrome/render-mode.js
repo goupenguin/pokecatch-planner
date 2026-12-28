@@ -266,6 +266,7 @@ function syncNativePerf579(enable){
 globalThis.PCP.syncNativePerf579=syncNativePerf579;
 globalThis.PCP.renderMode519=function({dead,onVis,syncWatch,state}){
   const panelStyle=raidPanel543();
+  let feeding646=null;
   let mode='auto',boost=true,until=0,timeout=0,po=null,prev=0,sweepTimer=0,imgTimer=0,imgAt=-Infinity,lazyCount=0;
   let nativePerfSynced=false,nativePerfRestartHint=false;
   const history=[],root=document.documentElement,pausedAnims=new WeakSet(),seenImgs=new WeakSet();
@@ -371,7 +372,7 @@ globalThis.PCP.renderMode519=function({dead,onVis,syncWatch,state}){
     return updated;
   }
   function scheduleImages(){
-    if(imgTimer||dead()||state.paused||!boost||document.hidden)return;
+    if(feeding646||imgTimer||dead()||state.paused||!boost||document.hidden)return;
     imgTimer=window.setTimeout(()=>{imgTimer=0;enhanceImages(false)},120);
   }
   // Web Animations have no animationstart event. Recheck on screen/user
@@ -394,6 +395,7 @@ globalThis.PCP.renderMode519=function({dead,onVis,syncWatch,state}){
     }catch(_){swallowRender('render.animations',_)}
   }
   function sweep(fromSave=false){
+    if(feeding646)return;
     if(fromSave&&(sweepTimer||document.hidden||performance.now()-checkedAt<15000))return;
     if(dead()||!root.hasAttribute('data-pcp-lite')||state.paused)return;
     window.clearTimeout(sweepTimer);
@@ -452,12 +454,26 @@ globalThis.PCP.renderMode519=function({dead,onVis,syncWatch,state}){
       }
     }catch(_){swallowRender('render.animstart',_)}
   },true);
-  document.addEventListener('click',()=>{
-    if(dead()||state.paused)return;
+  function afterInteraction646(){
+    if(feeding646||dead()||state.paused)return;
     if(root.hasAttribute('data-pcp-lite'))sweep();
     if(boost)scheduleImages();
-  },true);
-  const reset=()=>{prev=0;apply()};
+  }
+  // Every native candy click used to reset the animation timer. Recheck
+  // the finished card once, including on cancellation or a missing receipt.
+  function beginFeed646(signal){
+    if(!signal||signal.aborted||feeding646===signal)return;
+    feeding646=signal;
+    window.clearTimeout(sweepTimer);sweepTimer=0;
+    window.clearTimeout(imgTimer);imgTimer=0;
+    signal.addEventListener('abort',()=>{
+      if(feeding646!==signal)return;
+      feeding646=null;
+      afterInteraction646();
+    },{once:true});
+  }
+  document.addEventListener('click',afterInteraction646,true);
+  const reset=()=>{prev=0;feeding646=null;apply()};
   onVis(reset,{pre:true});
   if(document.readyState!=='complete')window.addEventListener('load',()=>{
     if(!dead()){panelStyle((limited()||boost)&&!state.paused);if(boost&&!state.paused)enhanceImages(true)}
@@ -466,6 +482,7 @@ globalThis.PCP.renderMode519=function({dead,onVis,syncWatch,state}){
   window.addEventListener('pcp-deep-idle583',apply);
   apply();
   return {
+    beginFeed646,
     limited,
     sweep,
     enhanceImages,
