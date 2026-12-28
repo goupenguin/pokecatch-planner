@@ -9,12 +9,19 @@ function unpack(y,reuse174=null){
   if(!y||typeof y!=='object'||y.fmt!==2||!y.mz) return y;
   const k=y.mz,r=Array.isArray(k.r)?k.r:[],w=Array.isArray(k.w)?k.w:[],o={...y};delete o.mz;delete o.fmt;
   const b36=s=>typeof s==='string'&&/^[0-9a-z]{8}/.test(s)?parseInt(s.slice(0,8),36):NaN;
-  o.mons=reuse174?.mons??(k.m||[]).map((a,j)=>{if(!Array.isArray(a))return a;
+  const decode=(a,j)=>{if(!Array.isArray(a))return a;
     if(reuse174?.old?.[j]===a)return reuse174.decoded[j];const p={shiny:false};
     if(a[0]!=null)p.uid=a[0];if(a[1]!=null)p.id=a[1];if(a[2]!=null)p.level=a[2];if(a[3]!=null)p.xp=a[3];
     if(a[4]!=null)p.reg=r[a[4]];if(a[5]!=null)p.where=w[a[5]];
     if(Number.isSafeInteger(a[6])&&Number.isSafeInteger(b36(a[0])))p.caughtAt=b36(a[0])+a[6];
-    if(a[7]&&typeof a[7]==='object'&&!Array.isArray(a[7]))Object.assign(p,a[7]);return p});
+    if(a[7]&&typeof a[7]==='object'&&!Array.isArray(a[7]))Object.assign(p,a[7]);return p};
+  if(reuse174?.mons)o.mons=reuse174.mons;
+  else if(reuse174?.changed639){
+    // Only the worker provides offsets, after checking the surrounding bytes,
+    // both dictionaries and the previous immutable packed array.
+    o.mons=reuse174.decoded.slice();
+    for(const j of reuse174.changed639)o.mons[j]=decode(k.m[j],j);
+  }else o.mons=(k.m||[]).map(decode);
   if(reuse174?.dex)o.dex=reuse174.dex;else if(k.dx===1&&y.dex&&typeof y.dex==='object'){o.dex={};for(const id of Object.keys(y.dex)){const a=y.dex[id];
     /* 0.4.24：照游戏 SaveWire Ie() 补回 a[2] 地区捕获位（regs），图鉴树果「本地区没抓过×3」要用 */if(!Array.isArray(a)){o.dex[id]=a;continue}const d={};if(Number.isSafeInteger(a[2])&&a[2]>=0){d.regs={};for(let p=0;p<r.length;p++)if(a[2]&(1<<p))d.regs[r[p]]=1}if(a[0]!=null)d.caught=a[0];if(a[1]!=null)d.firstAt=a[1];if(a.length>3&&a[3]!==null)d.shiny=a[3];if(a.length>4&&a[4]!==null)d.n=a[4];o.dex[id]=d}}
   return o;
@@ -234,11 +241,12 @@ function doorFlags445(doors){
     486:solved(doors.regigigas),645:solved(doors.landorus),647:solved(doors.keldeo)};
 }
 function slim(raw,meta,reuse174=null){
-  const S=unpack(raw)||{};const mons=reuse174?.mons||[];
+  const S=unpack(raw)||{},changed639=reuse174?.changed639;
+  const mons=reuse174?.mons||(changed639?reuse174.rows.slice():[]);
   const posted214=S.worldOuts?.length||S.tradeOut?currentOffers214(S):[];
   const linkTo=S.link?.to||null;
   if(!reuse174?.mons){
-  const add=(m,where)=>{
+  const add=(m,where,index)=>{
     if(!m||!m.uid||!m.id)return;
     const r0=+m.rank||0,r=r0<=0?0:r0>=5?5:Math.floor(r0);
     const td0=+m.td||0,td=td0>0?Math.floor(td0):0;
@@ -263,7 +271,7 @@ function slim(raw,meta,reuse174=null){
     if(!m.shiny&&!m.ot&&!m.lent&&Number.isSafeInteger(m.wk))mon.normalWk=m.wk;
     if(m.reg&&(where!=='pension'||linkTo))mon.towerRegion=m.reg;
     if(where!=='pension'&&m.ban?.length>40)mon.towerBan=m.ban.slice();
-    mons.push(mon);
+    if(index===undefined)mons.push(mon);else mons[index]=mon;
   };
   const crMons=S.candy?.run?.mons;
   let candyAway=null;
@@ -272,7 +280,12 @@ function slim(raw,meta,reuse174=null){
     for(let ci=0;ci<crMons.length;ci++){const src=crMons[ci]?.src;if(src!=null)candyAway.add(String(src))}
   }
   const sMons=S.mons;
-  if(sMons?.length){
+  if(changed639){
+    for(const i of changed639){
+      const m=sMons[i];
+      add(m,candyAway?.has(String(m.uid))?'candy':'box',i);
+    }
+  }else if(sMons?.length){
     const old=reuse174?.old,rows=reuse174?.rows;
     for(let i=0;i<sMons.length;i++){
       const m=sMons[i];
@@ -280,10 +293,13 @@ function slim(raw,meta,reuse174=null){
       else add(m,candyAway&&candyAway.has(String(m.uid))?'candy':'box');
     }
   }
+  if(changed639||mons.length===sMons?.length)reuse174?.aligned639?.add(mons);
+  if(!changed639){
   const penMons=S.pension?.mons;
   if(penMons?.length)for(let i=0;i<penMons.length;i++){const x=penMons[i],m=x&&x.mon;if(!m)continue;const mm={...m};if(Number.isFinite(+x.candy))mm.penCandy=+x.candy;add(mm,'pension')}
   const uSlots=S.under?.slots;
   if(uSlots?.length)for(let j=0;j<uSlots.length;j++){const sm=uSlots[j]?.mons;if(sm?.length)for(let k=0;k<sm.length;k++)if(!sm[k]?.lent)add(sm[k],'under'+j)}
+  }
   }
   const {dexShiny,dexCaught,dexLost,dexHere,dexNormal}=reuse174?.dex||wildDex(S);
   const mega={ready:{g:{},s:{}},g:{},s:{},n:{},q:{},r:{}};
