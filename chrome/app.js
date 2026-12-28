@@ -278,14 +278,23 @@ pcpAppBus588.on(document,'load',event=>{
     try{fittedSprites.set(url,fitSprite(img))}catch{fittedSprites.set(url,url)}
   }
   const fitted=fittedSprites.get(url);
-  if(fitted!==url)img.src=fitted;
+  if(fitted!==url)updatePanelImage638(img,false,()=>{img.src=fitted});
 },true);
 function sprImg(id,sh,cls){
   const url=sprUrl(id,sh);
   return `<img class="spr${cls?' '+cls:''}" crossorigin="anonymous" src="${fittedSprites.get(url)||url}" alt="" loading="lazy" decoding="async">`;
 }
 // 图片加载失败：异色图没有就退回普通图，有原种图则退回原种图，还不行就隐藏（不影响布局；遵守 CSP 不使用内联 onerror）
-pcpAppBus588.on(document,'error',e=>{const t=e.target;if(!t||t.tagName!=='IMG')return;if(t.crossOrigin&&t.classList.contains('spr')){t.removeAttribute('crossorigin');t.src=t.src;return}if(t.src.includes('/shiny/')&&!t.dataset.fb){t.dataset.fb=1;t.src=t.src.replace('/shiny/','/')}else if(t.dataset.fbBase&&!t.dataset.fb2){t.dataset.fb2=1;t.src=t.dataset.fbBase}else t.classList.add('x')},true);
+pcpAppBus588.on(document,'error',e=>{
+  const t=e.target;
+  if(!t||t.tagName!=='IMG')return;
+  updatePanelImage638(t,true,()=>{
+    if(t.crossOrigin&&t.classList.contains('spr')){t.removeAttribute('crossorigin');t.src=t.src;return}
+    if(t.src.includes('/shiny/')&&!t.dataset.fb){t.dataset.fb=1;t.src=t.src.replace('/shiny/','/')}
+    else if(t.dataset.fbBase&&!t.dataset.fb2){t.dataset.fb2=1;t.src=t.dataset.fbBase}
+    else t.classList.add('x');
+  });
+},true);
 function member302(m){
   return m?.u!=null&&!m.theo?'role="button" tabindex="0" data-ug-member="'+esc0(m.u)+'" data-form="'+(+m.i)+'" data-sh="'+Number(!!m.s)+'"':'';
 }
@@ -376,6 +385,7 @@ pcpAppBus588.on(document,'click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;pcpAppBus588.on(document,'click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b||b.disabled||b.getAttribute('aria-disabled')==='true')return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(e){report588('bridge.reset',e)}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   pcpAppBus588.on(window,'message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['6.3.8','金币和经验变化后，图鉴和盒子可以直接再打开。图鉴按组加载，保留搜索、翻页和培养详情。设置页也减少了重复排版。'],
   ['6.3.7','糖果工厂的培养推荐算得更快了。每队仍测 12 趟，遇到单打、双打或换人方式不同时分开算，营地回满血后再合并。逐趟成绩、奖励和培养消耗不变。'],
   ['6.3.6','一键喂糖减少中途停顿。修好部分存档每颗糖都重读全盒的问题，逐颗核对扣糖和经验。确认慢时显示已喂数量，按下取消立即停。保留红黄线、神奇糖预留和 S、M 糖出售保护。'],
   ['6.3.5','对战塔默认用上次纪录加 10 层，也能自选目标，按达标次数列出练谁、要多少糖和宝石。对战塔和糖果工厂按自动换人开启估算，没开会提醒。S、M 经验糖锁定出售，仍能喂。'],
@@ -926,7 +936,7 @@ function ugBody302(s){
 const collectionCache=new WeakMap();
 function collection(snap){
   const cached=collectionCache.get(snap);
-  if(cached&&cached.species===D.species)return cached;
+  if(cached&&cached.species===D.species&&cached.source===ugSource301())return cached;
   const base=i=>+(D.species.sp[i]?.b||i);
   const held=new Set(),spark=new Set(),both=new Set(),registered=new Set((snap.dexCaught||[]).map(base));
   const shiny=new Set((snap.dexShiny||[]).map(base));
@@ -952,7 +962,7 @@ function collection(snap){
   const counts=Object.fromEntries(Object.entries(sets).map(([name,set])=>[name,all.filter(x=>set.has(x.id)).length]));
   const regions=new Map(all.map(x=>[x.id,x]));
   const goals=[...need].map(([id,z])=>({...regions.get(base(id)),id,zone:[...z].join('、')}));
-  const result={sets,counts,all,exact,goals,species:D.species};collectionCache.set(snap,result);return result;
+  const result={sets,counts,all,exact,goals,species:D.species,source:ugSource301()};collectionCache.set(snap,result);return result;
 }
 function completed441(key,label,body){
   return body?`<details class="done441" data-fold="done441-${key}"><summary>已完成 · ${label}</summary>${body}</details>`:'';
@@ -7566,7 +7576,7 @@ function dex(){
   }
   const modes={normal:'图鉴未登记',shiny:'异色未登记',held:'缺普通个体',spark:'缺异色个体',both:'两色未集齐'};
   if(!Object.hasOwn(modes,DEXF))DEXF='normal';
-  const parts=section600('dex',[data,DEXF,dexQuery,dexRegion,dexPriority,dexDone,dexPage,window.PCP_UI570?.dexChannelHtml],
+  const parts=section600('dex',[data,dexExtras638(SNAP),DEXF,dexQuery,dexRegion,dexPriority,dexDone,dexPage,window.PCP_UI570?.dexChannelHtml],
     ()=>({checklist:collectionChecklist(),list:dexList600(data,modes),page:dexPage}));
   dexPage=parts.page;
   return parts.checklist+rotomDex()+parts.list;
@@ -7587,6 +7597,13 @@ function dexList600({sets,counts,all,exact,goals},modes){
   }
   const opts=(obj,key)=>Object.entries(obj).map(([k,label])=>`<option value="${k}"${key===k?' selected':''}>${esc(label)}</option>`).join('');
   const pager=pages>1?`<div class="pcp-pager"><button class="chip" data-dex-step="-1" ${!dexPage?'disabled':''}>上一页</button> ${dexPage+1} / ${pages} <button class="chip" data-dex-step="1" ${dexPage+1>=pages?'disabled':''}>下一页</button></div>`:'';
+  // Keep all 36 entries searchable and keyboard-accessible. Let the browser
+  // skip entire offscreen batches, not 36 independent layout containers.
+  const batches=[];
+  for(let i=0;i<rows.length;i+=12){
+    const part=rows.slice(i,i+12);
+    batches.push(part.length===12?'<div class="dex-batch638">'+part.join('')+'</div>':part.join(''));
+  }
   const sr=DEXF==='shiny'?`<p class="sub">异色加成只算非传说、非幻、非交换任务的种类；每个地区每满 10% 加 2%。异色率基础 1/2048，地区图鉴全齐后该地区 ×2。</p>`:'';
   const full=!dexDone&&!dexPriority&&!dexRegion&&!needle&&visible.length>0&&doneCount===visible.length;
   const head=full?`<details class="card done441" data-fold="done441-gaps" id="dex-gaps"><summary>已完成 · ${esc(({normal:'图鉴登记',shiny:'异色登记',held:'普通持有',spark:'异色持有',both:'两色都有'})[DEXF])} ${doneCount} 种</summary>`:'<section class="card" id="dex-gaps"><h3>图鉴收集</h3>';
@@ -7597,7 +7614,7 @@ function dexList600({sets,counts,all,exact,goals},modes){
   <select id="dex-region" aria-label="地区">${opts({'':'全部地区',...Object.fromEntries(Object.entries(D.species.regions).map(([k,v])=>[k,v.zh]))},dexRegion)}</select>
   ${all.some(x=>x.zone)?`<button class="chip ${dexPriority?'on':''}" aria-pressed="${dexPriority}" id="dex-priority">只看地下主力和替补</button>`:''}</div>
   <p class="sub">${specific?'按终极队所需形态核对持有。':'按全国编号合并形态。'}</p>${sr}
-  ${pager}<div class="dex-list">${rows.join('')||(full?'':'<p>当前筛选没有匹配种类</p>')}</div>${pager}${full?'</details>':'</section>'}<details class="card" data-fold="collection-advanced"><summary>更多收集工具</summary><div data-collection-lazy></div></details>`}
+  ${pager}<div class="dex-list">${batches.join('')||(full?'':'<p>当前筛选没有匹配种类</p>')}</div>${pager}${full?'</details>':'</section>'}<details class="card" data-fold="collection-advanced"><summary>更多收集工具</summary><div data-collection-lazy></div></details>`}
 function fillCollectionAdvanced(main){
   const node=main?.querySelector('details[data-fold="collection-advanced"][open] > [data-collection-lazy]');
   if(!node||node.dataset.ready)return;
@@ -9481,11 +9498,23 @@ function paintPage503(main,html,sameContext){
   }
   while(cursor){const after=cursor.nextSibling;if(cursor!==oldTrain578)cursor.remove();cursor=after}
 }
-// A pristine Dex or Box can be reattached, including its original bindings.
+// A pristine Dex, Box or Settings can be reattached with its original bindings.
 // Observe the cards, not #main: removing the siblings during navigation is
-// expected. Any change inside them (fold, image fallback, async result,
+// expected. Any external change inside them (fold, async result,
 // pagination, etc.) makes the next visit take the regular paint path.
 const views600=new Map();
+// Consume only our own synchronous image-fit/fallback mutations. Never swallow
+// a pending change from a user edit or asynchronous panel. Retry failed images
+// on the first revisit after a short grace period, including failed CORS loads.
+function updatePanelImage638(img,fallback,apply){
+  const view=views600.get(TAB);
+  if(!view||!view.nodes.some(n=>n.contains(img)))return apply();
+  if(view.observer.takeRecords().length){forgetView600(TAB);return apply()}
+  apply();
+  const changes=view.observer.takeRecords();
+  if(changes.some(r=>r.target!==img||r.type!=='attributes'))forgetView600(TAB);
+  else if(fallback&&!view.retryAt)view.retryAt=performance.now()+10000;
+}
 function forgetView600(tab){
   views600.get(tab)?.observer.disconnect();
   views600.delete(tab);
@@ -9493,16 +9522,23 @@ function forgetView600(tab){
 function viewKey600(){
   let order;
   try{order=localStorage.getItem('pcp-order-v1-'+TAB)}catch(e){report588('order.read',e);return null}
-  return [SNAP,PCP.ugOwner(SNAP),PCP.ugDate(),order,...(TAB==='box'
+  const scope=[LASTCSIG,PCP.ugOwner(SNAP),PCP.ugDate(),order];
+  if(TAB==='rem')return [...scope,compactPanel()];
+  return [...scope,...(TAB==='box'
     ?[boxRows,boxPage,boxSearch,compactPanel()]:[dexQuery,dexPage,DEXF,dexRegion,dexDone,dexPriority])];
 }
 function reuseView600(main,html,key){
   const view=views600.get(TAB);
-  if(view&&view.html===html&&key.every((v,i)=>v===view.key[i])&&
+  if(view&&(!view.retryAt||performance.now()<view.retryAt)&&view.html===html&&key.every((v,i)=>v===view.key[i])&&
      !view.observer.takeRecords().length&&view.nodes.every(n=>!n.parentNode)&&
      view.controls.every(([n,value,checked])=>n.value===value&&n.checked===checked)){
     cacheHits600++;
     main.replaceChildren(...view.nodes);
+    if(TAB==='rem')loadLocalSummary(main);
+    if(TAB==='box'){
+      const grid=main.querySelector('#boxg');
+      if(grid){grid._snap=SNAP;grid._render=boxCard}
+    }
     MAINHTML=html;
     return true;
   }
@@ -9538,7 +9574,7 @@ function paintMain(html,same){
   const raidOutput=keepRaid&&panel417?.output;
   const raidActions=raidOutput&&main.querySelector('#actions440');
   main.dataset.page=TAB;
-  const key600=!same&&(TAB==='dex'||TAB==='box')&&viewKey600();
+  const key600=!same&&(TAB==='dex'||TAB==='box'||TAB==='rem')&&viewKey600();
   if(key600&&reuseView600(main,html,key600))return;
   if(!key600&&views600.has(TAB))forgetView600(TAB);
   paintPage503(main,html,sameContext);
@@ -10018,26 +10054,46 @@ function flushDeferred572(manual=false){
   const s=deferredSnap572;clearDeferred572();
   if(s)setSnap(s,manual?'manual':'timer572');
 }
+// Eggs and individual doors are intentionally outside the worker's combat
+// signature. They can still change the checklist when every combatant agrees.
+function dexExtras638(s){
+  return JSON.stringify([!!s.eggs?.some(e=>+e.id===17201),s.story?.doors445]);
+}
+function carryPanel638(prev,next){
+  const data=collectionCache.get(prev);
+  if(data)collectionCache.set(next,data);
+  if(scoreJob?.snap===prev)scoreJob={snap:next,scores:scoreJob.scores};
+}
 function setSnap(s,src){if(!s||!s.mons)return;if(!dataReady){pendingSnap={s,src};return}
   if(emptyTimer590){clearTimeout(emptyTimer590);emptyTimer590=0}
   s.ugGoal=ugPreference;s.ugStart=ugStartPref602;s.release106=release106;s.src=src||s.src||'';
   // P-04/P-07：优先复用 save-worker 预算的 _sig 与 _calcSig，避免 UI 主线程重复扫 900 只宝可梦；仅经验/金钱变化不取消后台重算
   const ownerChanged588=SNAP&&PCP.ugOwner(SNAP)!==PCP.ugOwner(s);
-  const daySig=PCP.programKey106(s.program8),sig=(s._sig||snapSigLite(s))+'|'+daySig;if(SNAP&&!ownerChanged588&&sig===SNAPSIG){if(!SNAP.readAt||s.readAt>=SNAP.readAt){
+  const daySig=PCP.programKey106(s.program8),sig=(s._sig||snapSigLite(s))+'|'+daySig;if(SNAP&&!ownerChanged588&&sig===SNAPSIG&&src!=='manual'){if(!SNAP.readAt||s.readAt>=SNAP.readAt){
     SNAP.readAt=s.readAt;SNAP.savedAt435=s.savedAt435;
     refreshStamp435(SNAP);
   }
   return}
-  clearPanelCache600();
   const csig=s._calcSig?s._calcSig+'|'+daySig:sig,calcChanged=ownerChanged588||csig!==LASTCSIG;
+  const panelChanged638=calcChanged||src==='manual';
+  if(panelChanged638)clearPanelCache600();
+  const checklistChanged638=SNAP&&!calcChanged&&dexExtras638(SNAP)!==dexExtras638(s);
   // VX572/578：非基本面变动（仅金币/经验/战斗计数/背包掉落，!calcChanged）在重计算规划页、盒子及饲育屋蛋数不变时直接跳过重排与 900 怪遍历
   const breedStatic578=SNAP&&!calcChanged&&TAB==='breed'&&JSON.stringify((SNAP?.eggs||[]).map(e=>[e.uid,e.id,e.hatchAt]))===JSON.stringify((s.eggs||[]).map(e=>[e.uid,e.id,e.hatchAt]))&&SNAP?.eggLaid===s.eggLaid&&SNAP?.belue===s.belue;
   const idlePanel583=Date.now()-lastPanelInput583>=180000;
   const throttle590=src==='live572'&&(HEAVY_PLAN_TABS572.has(TAB)||idlePanel583);
-  const stable590=SNAP&&!document.hidden&&(!calcChanged||throttle590)&&!fundamentalChange572(SNAP,s,TAB);
+  const stable590=SNAP&&!document.hidden&&src!=='manual'&&!checklistChanged638&&(!calcChanged||throttle590)&&!fundamentalChange572(SNAP,s,TAB);
   if(stable590&&!calcChanged&&
      (HEAVY_PLAN_TABS572.has(TAB)||TAB==='dex'||TAB==='mega'||TAB==='box'||breedStatic578||TAB==='giant'&&giantViewMode!=='box')){
     SNAPSIG=sig;
+    if(TAB==='dex'||TAB==='box'){
+      // The sorted cards don't show in-level XP. Their detail actions always
+      // look up the UID against the latest snapshot, including inventory.
+      carryPanel638(SNAP,s);
+      SNAP=s;
+      refreshStamp435(s);
+      return;
+    }
     if(!SNAP.readAt||s.readAt>=SNAP.readAt){SNAP.readAt=s.readAt;SNAP.savedAt435=s.savedAt435}
     SNAP.money=s.money;SNAP.battles=s.battles;if(s.items)SNAP.items=s.items;
     refreshStamp435(SNAP);
@@ -10061,6 +10117,7 @@ function setSnap(s,src){if(!s||!s.mons)return;if(!dataReady){pendingSnap={s,src}
   trainingView165=null;homeStoneCache=null;
   if($('#recalc-panel')){$('#recalc-panel').hidden=false;$('#recalc-all').hidden=false}
   if(ownerChanged588){stopJobs588();priorityUI633.reset();skillSpecs.clear();picked94=null;skillFailed='';dailyFold486=null;MAINHTML=null}
+  if(SNAP&&!panelChanged638)carryPanel638(SNAP,s);
   const nextShiny=C.shinyCtx(s);
   if(TAB==='home'&&SH?.reg!==nextShiny.reg&&document.querySelector('[data-fold="regions"]>div'))MAINHTML=null;
   const detail302=document.querySelector('.ug302pane');
@@ -10199,7 +10256,7 @@ function clearPanelCache600(){
   for(const tab of views600.keys())forgetView600(tab);
 }
 function section600(name,inputs,build){
-  const key=[SNAP,SNAPSIG,LASTCSIG,PCP.ugOwner(SNAP),PCP.ugDate(),D,D.species,fittedSprites.size,...inputs];
+  const key=[LASTCSIG,PCP.ugOwner(SNAP),PCP.ugDate(),D,D.species,...inputs];
   const prev=sections600.get(name);
   if(prev&&key.length===prev.key.length&&key.every((x,i)=>x===prev.key[i])){
     cacheHits600++;

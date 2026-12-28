@@ -14,7 +14,7 @@ const raw = (app.match(/\b(?:document|window)\.addEventListener\(/g)||[]).length
 assert.ok(raw<=6);
 assert.doesNotMatch(app,/\bcatch\s*(?:\([^)]*\))?\s*\{\s*\}/);
 assert.equal(app.match(/new Worker\(/g).length,1);
-assert.match(app,/if\(!bcKeep584\)/);
+assert.match(app,/if\(!bcKeep584(?:&&!megaKeep630)?\)/);
 console.log('PASS VX588C raw listeners='+raw+', empty catches=0, worker constructors=1');
 
 const types={'.js':'application/javascript','.html':'text/html','.css':'text/css','.json':'application/json','.png':'image/png','.woff2':'font/woff2'};
@@ -23,7 +23,7 @@ const server=http.createServer((req,res)=>{
   const match=/^\/(base|new)\/((?:data\/|fonts\/)?[\w.-]+)$/.exec(req.url);
   const mime=match&&types[path.extname(match[2])];
   if(!mime)return res.writeHead(404).end();
-  const key=match[2]==='app.js'?req.url.slice(1):match[2];
+  const key=files.has(req.url.slice(1))?req.url.slice(1):match[2];
   if(!files.has(key)){
     const filename=path.join(chrome,key);
     if(!fs.existsSync(filename))return res.writeHead(404).end();
@@ -47,8 +47,8 @@ const snap=PCP.slim({
 snap.readAt=time;
 assert.equal(snap.mons.length,480);
 
-async function sample(browser,build,probe){
-  const page=await browser.newPage({viewport:{width:390,height:844},timezoneId:'Asia/Shanghai',hasTouch:true});
+async function sample(browser,build,probe,viewport={width:390,height:844},player=snap){
+  const page=await browser.newPage({viewport,timezoneId:'Asia/Shanghai',hasTouch:true});
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   try{
@@ -64,9 +64,14 @@ async function sample(browser,build,probe){
         window.lazy600=['atlas','special'].filter(k=>typeof Object.getOwnPropertyDescriptor(PCP_APP.data(),k)?.get==='function');
       });
       observer.observe(document,{childList:true,subtree:true});
-    },{snap,time});
+    },{snap:player,time});
     await page.goto('http://127.0.0.1:'+server.address().port+'/'+build+'/planner.html',{waitUntil:'domcontentloaded'});
     await page.waitForFunction(()=>window.lazy600);
+    if(typeof probe==='function'){
+      const result=await probe(page);
+      assert.deepEqual(errors,[]);
+      return result;
+    }
     const result=await page.evaluate(async()=>{
       const main=document.getElementById('main'),tabs=document.getElementById('tabs');
       const views=[],times=[],health=[];
@@ -190,7 +195,8 @@ async function checkChanges(page){
 }
 
 const median=values=>[...values].sort((a,b)=>a-b)[Math.floor(values.length/2)];
-(async()=>{
+module.exports={sample,checkChanges,server,files,snap,median,time};
+if(require.main===module)(async()=>{
   await new Promise(r=>server.listen(0,'127.0.0.1',r));
   const browser=await pw.chromium.launch();
   try{

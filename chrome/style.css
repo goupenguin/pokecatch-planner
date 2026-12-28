@@ -183,6 +183,9 @@ details.card>summary .spr{margin:-6px 0}
 .rotom-slot>div+div{display:flex;flex-wrap:wrap;gap:0 20px;font-variant-numeric:tabular-nums;color:var(--muted)}
 .rotom-slot span{white-space:nowrap}
 .dex-list{display:flex;flex-direction:column;gap:8px}
+/* Keep the full list available for find-in-page and keyboard navigation. */
+.dex-batch638{display:flex;flex-direction:column;gap:8px;content-visibility:auto;contain-intrinsic-block-size:auto 1350px}
+#main[data-page=rem]>.prefs:not(:focus-within,:has(details[open])){content-visibility:auto;contain-intrinsic-block-size:auto 170px}
 .dex-row{contain:layout style;display:grid;grid-template-columns:68px minmax(0,1fr) auto;gap:8px 10px;align-items:center;padding:8px;border-radius:12px;background:#ffffff0a;border:1px solid #ffffff18}
 .dex-row .spr{grid-row:1/3}
 .dex-n{font-weight:700}
@@ -191,7 +194,11 @@ details.card>summary .spr{margin:-6px 0}
 .dex-rg{color:#9fc0ff;font-size:13px}
 .bgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:8px}
 .bcard{padding:8px;border-radius:12px;background:#ffffff0a;border:1px solid #ffffff18}
-#boxg .bcard{content-visibility:auto;contain-intrinsic-height:auto 108px}
+#boxg .bcard{content-visibility:auto;contain-intrinsic-height:auto 186px}
+@media(max-width:620px){
+  #boxg .bcard{contain-intrinsic-height:auto 144px}
+  .dex-batch638{contain-intrinsic-block-size:auto 1656px}
+}
 #score-card summary{cursor:pointer;padding:6px 0;line-height:1.6}
 #score-card .ty-grid{margin-bottom:10px}
 #pcp-bytype,#pcp-gems{content-visibility:auto;contain-intrinsic-height:auto 420px}

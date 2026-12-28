@@ -6629,9 +6629,14 @@ function audit7(s,log,now){
   const owner=P.ugOwner(s);
   if(!owner||s.lockOnly)return null;
   if(!log||log.owner!==owner)log={owner,events:[],samples:[]};
-  const last=log.samples.at(-1),cur={...sessionStats(s),time:now,chapter:s.story?.chapter,steps:s.training?.runs||0,tower:s.tower?.bestFloor||0};
-  if(last&&(last.time>now||last.wild>cur.wild+1))return {owner,events:[],samples:[cur]};
-  if(!last||now-last.time>=300000)log.samples.push(cur);
+  // Page changes still close pending events immediately. Only count the box
+  // when the five-minute log actually needs a sample, including a rollback.
+  const last=log.samples.at(-1),reset=last&&(last.time>now||last.wild>(s.wildN||0)+1);
+  if(reset||!last||now-last.time>=300000){
+    const cur={...sessionStats(s),time:now,chapter:s.story?.chapter,steps:s.training?.runs||0,tower:s.tower?.bestFloor||0};
+    if(reset)return {owner,events:[],samples:[cur]};
+    log.samples.push(cur);
+  }
   for(const event of log.events){
     if(event.closed||event.t>now)continue;
     if(now-event.t>86400000){event.closed='expired';continue}

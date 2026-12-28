@@ -413,16 +413,16 @@ function settingsQuickHub(snap, ctx = {}){
   const boostOn = h74 && typeof h74.boost === 'boolean' ? h74.boost : (() => { try{ return localStorage.getItem('pcp-game-boost579') !== '0'; }catch(_){ return true; } })();
   const boostNote = boostOn
     ? (h74?.nativePerfRestartHint
-        ? '已开启（大列表虚拟渲染 + 战斗重排隔离 + 异步解码）；原生零空转已写入，刷新游戏后后台闪光扫描与天气粒子彻底归零'
-        : '已开启 · 大列表虚拟渲染、战斗重排隔离、精灵图异步解码与原生后台装饰降载生效中（不动存档与游戏时钟）')
-    : '已关闭 · 已还原游戏原生渲染配置';
+        ? '已开启。刷新游戏后，后台将暂停闪光扫描特效和天气动画。'
+        : '优先显示屏幕内的内容，减少战斗重绘和后台动画。')
+    : '已关闭，使用游戏默认显示。';
   const localDex = Array.isArray(snap?.dexCaught) ? snap.dexCaught.length : (snap?.mons?.length || 0);
   const localShiny = Array.isArray(snap?.dexShiny) ? snap.dexShiny.length : (snap?.mons?.filter(m => m.s).length || 0);
   const localWild = snap?.wildN ?? '—';
   const cloud = ctx.cloudMeta || null;
   const syncDiff = cloud
     ? `本机 图鉴 ${localDex} / 异色 ${localShiny} / 野序 #${localWild} ⇄ 云端 ${esc(cloud.label || '已记录')}`
-    : `本机 图鉴 ${localDex} / 异色 ${localShiny} / 野序 #${localWild} · 云端差异将在下次同步后自动对照`;
+    : `本机图鉴 ${localDex} · 异色 ${localShiny} · 野序 #${localWild}。下次同步后对照。`;
   const sampler = G.__pcpSampler570;
   const st = sampler ? sampler.status() : { active: false, elapsedSec: 0 };
   const sampleLabel = st.active ? `⏹ 停止采样（已采 ${st.elapsedSec}s）` : '🩺 启动 5 分钟实机耗电/卡顿采样';
@@ -433,7 +433,7 @@ function settingsQuickHub(snap, ctx = {}){
     ? (idle.status === 'running'
         ? `后台预热中 · 正在算 ${idleMap[idle.kind] || idle.kind || '任务'}（${idle.done || 0}/${idle.total}）`
         : `已预热 ${idle.done || 0}/${idle.total} 项（地下/方块/糖厂/团战/首领/对战塔）· ${idleAgeMin === 0 ? '刚刚' : idleAgeMin + ' 分钟前'}`)
-    : '已开启 · 无操作满 5 分钟后自动后台单线程预热（低电量/前台自动礼让）';
+    : '闲置 5 分钟后开始计算。操作时或电量不足时暂停。';
   const verLabel = esc(ctx.version || G.PCP_VERSION || '5.5.0');
   const backupBtn = ctx.isUserscript ? '' : '<button type="button" class="chip" id="pcp-backups">存档备份</button>';
 
@@ -441,9 +441,9 @@ function settingsQuickHub(snap, ctx = {}){
     <div class="ck570-head"><strong>⚡ 常用设置直达</strong><span class="ck570-stat">v${verLabel}</span></div>
     <div class="s570-grid">
       <div class="s570-tile"><span>⚡ 渲染与省电模式</span><div class="s570-row"><button type="button" class="chip ${renderMode === 'auto' ? 'on' : ''}" data-s570-render="auto">自动</button><button type="button" class="chip ${renderMode === 'lite' ? 'on' : ''}" data-s570-render="lite">轻量省电</button><button type="button" class="chip ${renderMode === 'full' ? 'on' : ''}" data-s570-render="full">完整效果</button><button type="button" class="chip ${renderMode === 'safe' ? 'on' : ''}" data-s570-render="safe">极简</button></div></div>
-      <div class="s570-tile" data-s579-boost-tile><span>🚀 游戏流畅加速（提帧降载）</span><div class="s570-row"><button type="button" class="chip ${boostOn ? 'on' : ''}" data-s570-boost="1">已开启</button><button type="button" class="chip ${!boostOn ? 'on' : ''}" data-s570-boost="0">关闭</button></div><small>${esc(boostNote)}</small></div>
-      <div class="s570-tile" data-s575-idle><span>🌙 闲时自动预热（5 分钟无操作）</span><small>${esc(idleTxt)}</small></div>
-      <div class="s570-tile"><span>☁️ 本机 vs 云端只读对照</span><small data-s570-syncdiff>${syncDiff}</small></div>
+      <div class="s570-tile" data-s579-boost-tile><span>🚀 游戏加速</span><div class="s570-row"><button type="button" class="chip ${boostOn ? 'on' : ''}" data-s570-boost="1">开启</button><button type="button" class="chip ${!boostOn ? 'on' : ''}" data-s570-boost="0">关闭</button></div><small>${esc(boostNote)}</small></div>
+      <div class="s570-tile" data-s575-idle><span>🌙 闲时自动预热</span><small>${esc(idleTxt)}</small></div>
+      <div class="s570-tile"><span>☁️ 云端对照（只读）</span><small data-s570-syncdiff>${syncDiff}</small></div>
       <div class="s570-tile"><span>🧰 偏好与存档备份（不含隐私）</span><div class="s570-row"><button type="button" class="chip" data-s570-export>导出配置</button><button type="button" class="chip" data-s570-import>导入配置</button>${backupBtn}</div><small data-s570-prefmsg></small></div>
       <div class="s570-tile"><span>🩺 真机健康诊断</span>${healthPill590()}<div class="s570-row"><button type="button" class="chip" data-s570-sample>${sampleLabel}</button><button type="button" class="chip" data-s570-diag>复制脱敏诊断码</button></div><small data-s570-diagmsg></small></div>
     </div>
