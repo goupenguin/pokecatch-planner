@@ -882,6 +882,7 @@ function buildOfficial0632Sim(filePath, seed, initialSave) {
       reason169: () => '',
       end166: msg => { env.manual166 = null; return msg; }
     };
+    env.qs588=q=>env.document.querySelector(q);
     vm.runInNewContext(
       gameSrc.slice(gameSrc.indexOf('function casinoBattle461('), gameSrc.indexOf('function pushGuard425(')) +
       gameSrc.slice(sStart, sEnd) + 'return "advanced"}throw Error("unexpected next spin")}',

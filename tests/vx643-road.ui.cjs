@@ -4,17 +4,20 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),pw=require(proc
 const engine=process.env.ENGINE407||'chromium',width=Number(process.argv[2])||390,height=width===390?844:width===820?1180:800;
 const depth=Number(process.argv[3])||12;
 const compare=process.argv.includes('--compare');
+const reserveOnly=process.argv.includes('--reserve-only');
 const original=new Map();
 if(compare)for(const file of ['chrome/evtworker.js','chrome/grad-view403.js']){
  original.set(file,require('node:child_process').execFileSync('git',['show','bad9529d:'+file],{windowsHide:true,maxBuffer:2e6}));
 }
 async function run(baseline){
- const shot=tag=>'dist/vx643-'+engine+'-'+width+(depth===32?'-32':'')+(baseline?'-base':'')+'-'+tag+'.png';
+ const shot=tag=>'dist/vx643-'+engine+'-'+width+(depth===32?'-32':'')+(baseline?'-base':'')+(reserveOnly?'-reserve':'')+'-'+tag+'.png';
  const browser=await pw[engine].launch({headless:true,timeout:18000});
  const page=await browser.newPage({viewport:{width,height},hasTouch:true,timezoneId:'Asia/Shanghai',serviceWorkers:'block'});
  const errors=[],tables=[];
  page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(35000);
  try{
+  // The "no gain" case depends on the daily opponents in this fixture.
+  if(reserveOnly)await page.clock.install({time:new Date('2026-12-28T16:56:00+08:00')});
   await page.context().route('**/*',r=>{
    const u=new URL(r.request().url()),file='chrome'+u.pathname;
    if(baseline&&original.has(file))return r.fulfill({body:original.get(file),contentType:'application/javascript'});
@@ -53,10 +56,20 @@ async function run(baseline){
   },require('../chrome/manifest.json').version);
   await page.goto('http://localhost/planner.html');
   await page.waitForFunction(()=>window.PCP_APP?.data()?.endgame565&&PCP_APP.data().moves);
-  await page.evaluate(()=>{
+  await page.evaluate(reserveOnly=>{
    const day=PCP.ugDate(),ids=[717,384,483,48701,250,382,644,150,6,9,3,149,248,376,445,635,706,94,144,145,146,248,381,380,254,384,150,445,260,94,38601,19];
    window.update643=(level,id=643)=>{
     const mons=ids.map((i,j)=>({uid:'m'+j,id:i,level:j===ids.length-1?level:j%4===0?100:55+j,rank:j===ids.length-1?0:j%4===0?5:2,shiny:j%3===0}));
+    if(reserveOnly){
+      // One unfinished candidate in an otherwise trained rock team.
+      const {candy,tastes}=PCP_APP.data().endgame565;
+      for(const [i,sh] of candy.rock)if(!mons.some(m=>m.id===i&&m.shiny===!!sh))
+        mons.unshift({id:i,uid:'r'+i+'_'+sh,shiny:!!sh});
+      for(const m of mons.slice(0,-1)){
+        const [plus,minus]=tastes[m.id]||['atk','spa'];
+        Object.assign(m,{level:m.id===484?99:100,rank:5,taste:{h:minus,up:{[plus]:25},sw:{},n:25}});
+      }
+    }
     const raw={trainer:{id,since:11},lastTick:Date.now(),autoSwitch:false,mons,team:mons.slice(0,6).map(m=>m.uid),
      adv:{chapter:83,unlocked:101,badges:['Maître Hoenn','Maître Kalos']},travel:{to:['johto','hoenn','sinnoh','unova','kalos']},
      candy:{played:day,runs:0},items:{'rare-candy':25,'exp-candy-big':45},under:{day,sent:0,used:{},slots:[],gems:{}},updatedAt:Date.now()};
@@ -65,7 +78,7 @@ async function run(baseline){
     PCP_APP.setSnap(s,'manual');
    };
    update643(18);
-  });
+  },reserveOnly);
   await page.locator('#tabs [data-t="candy"],[data-t="candy"]:visible').first().click();
   const road=page.locator('[data-road441]'),summary=road.locator(':scope > summary'),hint=page.locator('[data-reserve493]');
   await summary.waitFor();
@@ -94,7 +107,14 @@ async function run(baseline){
   });
   await summary.tap();await done();
   const computed=await page.evaluate(()=>({...work643}));
-  assert.equal(computed.search,initial.search);assert(computed.road>initial.road);
+  assert.equal(computed.search,initial.search);
+  if(reserveOnly){
+   const text=await page.locator('[data-stage440="done"]').first().innerText();
+   assert.match(text,/今天先保留材料/);
+   assert.match(text,/暂不推荐单练/);
+   assert.match(await road.innerText(),/这批组合没有多拿奖励，先保留材料/);
+  }
+  assert(computed.road>initial.road);
   const calls=computed.road-initial.road,evt=computed.evt-initial.evt,lanes=computed.lanes-initial.lanes;
   const ms=await page.evaluate(()=>elapsed644),loads=tables.length;
   console.log(baseline?'baseline':'current',engine,width,depth,JSON.stringify({calls,evt,lanes,loads,ms,posts:computed.replay-initial.replay}));
