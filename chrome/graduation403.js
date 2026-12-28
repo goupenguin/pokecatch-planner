@@ -591,18 +591,37 @@ function bloc(job,D){
 function candyArena({F,type,day,shb,maxDex}){
   const waves=[],safe=new WeakMap(),memo=new Map(),units=new Map(),ids=new Map();
   const batch=F.campBatch637(day,type,maxDex,waves);
+  const combat=new Map(),orders=new Map();
   function unit(m){
     if(!units.has(m)){
-      const a=F._ally(m,shb);a.table176=[];units.set(m,a);ids.set(m,ids.size);
+      // Identity, availability and costs still belong to the original team.
+      // Share only identical damage inputs inside this day's arena.
+      let a=F._ally(m,shb);
+      const key=JSON.stringify([a.id,a.lv,a.st,a.mvs]);
+      if(combat.has(key))a=combat.get(key);
+      else{a.table176=[];a.id641=combat.size;a.index=0;combat.set(key,a)}
+      units.set(m,a);ids.set(m,ids.size);
     }
     return units.get(m);
+  }
+  function records(us){
+    const sorted=us.slice().sort((a,b)=>a.id641-b.id641);
+    let key=0;
+    for(let i=0;i<sorted.length;i++){
+      const a=sorted[i];
+      if(a===sorted[i-1]||a.id641>=255)return null;
+      key=key*256+a.id641+1;a.index=i;
+    }
+    let record=orders.get(key);
+    if(!record){record={};orders.set(key,record)}
+    return record;
   }
   function evaluate(team){
     if(!team?.length||!F.legal(team))return null;
     const us=team.map(unit),id=team.map(m=>ids.get(m)).join();
     if(memo.has(id))return memo.get(id);
     const safeStart=Math.min(...us.map(u=>F.safeStart311(u,safe,waves,day,type,maxDex)));
-    const fs=batch(us,safeStart);
+    const fs=batch(us,safeStart,300,records(us));
     const value={team,fs,reward:F.rewardScore(fs).mean,score:mean(fs),low:Math.min(...fs)};
     memo.set(id,value);return value;
   }

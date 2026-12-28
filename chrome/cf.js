@@ -313,15 +313,78 @@ F.campBatch637=(day,type,maxDex,waves)=>{
   const even=0x555,odd=0xaaa,groups=new Uint16Array(12);
   const health=Array.from({length:12},()=>new Float64Array(R.TEAM));
   const doubleAt=[],chance=F.DOUBLE,slot={i:0};
-  return function batch(units,start=1,cap=300){
-    const n=units.length,result=new Array(12);
+  // Between two full heals, bound what a single ally can lose even if it
+  // fights every enemy from full HP. Two such survivors guarantee both
+  // doubles slots are occupied, so nobody takes an unopposed extra attack.
+  const survival=new WeakMap(),limit=20*R.STEP;
+  function survives(a){
+    let mask=survival.get(a);
+    if(mask!==undefined)return mask;
+    mask=0;
+    camps:for(let start=1,bit=1;start<=limit;start+=R.STEP,bit<<=1){
+      let hp=a.st.max;
+      for(let f=start;f<start+R.STEP-1;f++){
+        const foes=waves[f]??=floorFoes(day,f,type,maxDex);
+        for(let k=0;k<foes.length;k++){
+          const d=duel176(a,foes[k],f,k),first=d.aFirst>=.5;
+          if(first&&d.dA>=d.eHp)continue;
+          if(!(d.dA>0&&d.dE>0&&d.eHp>0))continue camps;
+          // Singles round up the quotient. Doubles subtract on each turn.
+          // Use the larger count, with a conservative cutoff for slow duels.
+          let left=d.eHp-d.dA,hits=1;
+          while(left>0){if(++hits>32)continue camps;left-=d.dA}
+          hp-=(Math.max(hits,Math.ceil(d.eHp/d.dA))-(first?1:0))*d.dE;
+          if(!(hp>1.001))continue camps;
+        }
+      }
+      if(hp>1.001)mask|=bit;
+    }
+    survival.set(a,mask);return mask;
+  }
+  // Only the graduate arena supplies order records, scoped to exactly the
+  // same six combatants. Check each constraint recorded by pickBest and by
+  // the sticky lead rule before reusing either set of six attempts.
+  function match(units,records){
+    if(!records)return;
+    choices:for(const r of records){
+      let prior=0;
+      for(let i=0;i<units.length;i++){
+        const idx=units[i].index;
+        if(r.proof[idx]&prior)continue choices;
+        prior|=1<<idx;
+      }
+      return r.values;
+    }
+  }
+  return function batch(units,start=1,cap=300,orders=null){
+    const n=units.length;
     if(n>R.TEAM||chance!==F.DOUBLE){
+      const result=new Array(12);
       for(let i=0;i<12;i++)result[i]=F.run(units,day,type,{maxDex,waves,safeStart:start,cap,shift:i/12,sticky:!(i&1)});
       return result;
     }
-    let alive=even|odd,count=0;
+    const fixed=match(units,orders?.fixed),free=match(units,orders?.free);
+    if(fixed&&free&&fixed===free)return fixed;
+    const result=new Array(12);
+    if(fixed)for(let i=0;i<12;i+=2)result[i]=fixed[i];
+    if(free)for(let i=1;i<12;i+=2)result[i]=free[i];
+    if(fixed&&free)return result;
+    const stickyProof=orders&&!fixed?new Uint8Array(n):null;
+    const freeProof=orders&&!free?new Uint8Array(n):null;
+    if(orders){
+      if(stickyProof)(orders.fixed??=[]).push({proof:stickyProof,values:result});
+      if(freeProof)(orders.free??=[]).push({proof:freeProof,values:result});
+    }
+    let one=0,two=0;
+    if(n>=2&&start<=limit)for(let i=0;i<n;i++){
+      const mask=survives(units[i]);two|=one&mask;one|=mask;
+    }
+    let alive=(fixed?0:even)|(free?0:odd),count=0;
     for(let f=start;f<=cap;f++){
       if(f%R.STEP===0){count=0;continue}
+      if(!count&&f<=limit&&f%R.STEP===1&&(two&(1<<((f-1)/R.STEP)))){
+        f+=R.STEP-1;continue;
+      }
       if(!count){
         if(alive&even)groups[count++]=alive&even;
         if(alive&odd)groups[count++]=alive&odd;
@@ -347,11 +410,17 @@ F.campBatch637=(day,type,maxDex,waves)=>{
       }
       for(let g=0;g<count;g++){
         const mask=groups[g],hp=health[g];
-        if(mask&even){
+        const sticky=mask&even,dual=!!(mask&doubles);
+        if(sticky){
           slot.i=-1;
           for(let j=0;j<n;j++)if(hp[j]>0){slot.i=j;break}
+          if(stickyProof&&slot.i>=0&&(!dual||foes.length%2)){
+            let rest=0;
+            for(let j=slot.i+1;j<n;j++)if(hp[j]>0)rest|=1<<units[j].index;
+            stickyProof[units[slot.i].index]|=rest;
+          }
         }
-        if(fightFloor637(units,hp,foes,f,mask&even?slot:null,null,!!(mask&doubles),null))continue;
+        if(fightFloor637(units,hp,foes,f,sticky?slot:null,sticky?stickyProof:freeProof,dual,null))continue;
         for(let bits=mask;bits;bits&=bits-1)result[31-Math.clz32(bits&-bits)]=f-1;
         alive^=mask;
         if(!alive)return result;
