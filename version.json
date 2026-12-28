@@ -1,11 +1,10 @@
 {
-  "version": "6.5.5",
-  "summary": "6.5.5：一键喂糖时，扣糖和经验确认后就继续。连续喂糖只在结束时检查页面动画，未确认会停下，仍可随时取消。",
-  "sha256": "8186fd90b1ff086f4155905a3b7c76ca0529809982793caf65a31811339e11c2",
-  "firefoxSha256": "97ab4ccf373509f8313b93ad460d6fd855e7976d52eb205a604f829f54ee9b2a",
-  "userscriptSha256": "5a23638137899f13f4a2f242bb4076f77f7fbf2f3b97b19374c64a9c17577781",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/d3cac2a1a19e09f900610410677314a876608fc4/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/d3cac2a1a19e09f900610410677314a876608fc4/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/d3cac2a1a19e09f900610410677314a876608fc4/pcplanner.user.js",
-  "revision": "d3cac2a1a19e09f900610410677314a876608fc4"
+  "version": "6.5.6",
+  "summary": "6.5.6：只换一只时直接拖进目标位置，保留其余队员。修复浏览器拒绝保存时连续报错、重新打开仍读到旧快照和同步开关误提示。",
+  "sha256": "214f9713c044da855248a6a443da09312dad9892320e910a0ce3d4c2d5ab89c9",
+  "firefoxSha256": "1b1acafd04848c1c67381702e27b7af91657df1cb06da146b454996e666cb892",
+  "userscriptSha256": "e38101a4ba9de4d9d88271a3a425c53ef9ba8012a9aa755ea27fd7331d893e96",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
