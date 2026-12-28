@@ -2,6 +2,7 @@
 const play=require(process.env.PCP_PLAYWRIGHT||'playwright'),setup=require('./heat515.ui.cjs'),assert=require('node:assert/strict');
 const engine=process.argv[2]||'chromium',source=process.argv[3]||'working';
 const viewport=Number(process.argv[4]||390),shots=process.env.PCP_SHOTS651;
+const toolsOpen=process.argv[5]==='tools';
 if(source!=='working')process.env.CHROME515=source;
 (async()=>{
  const browser=await play[engine].launch();
@@ -10,9 +11,10 @@ if(source!=='working')process.env.CHROME515=source;
    await page.waitForFunction(()=>window.__pcpWild?.next&&document.querySelector('[data-pcp=wildmod] b'));
    await page.waitForTimeout(2900);
    const bar=page.locator('[data-pcp=minbar]');
-   if(await bar.getAttribute('data-compact')!=='1'){
+   const compact=toolsOpen?'0':'1';
+   if(await bar.getAttribute('data-compact')!==compact){
      await bar.locator('[data-pcp=hud-more]').evaluate(b=>b.click());
-     await page.waitForFunction(()=>document.querySelector('[data-pcp=minbar]')?.dataset.compact==='1');
+     await page.waitForFunction(wanted=>document.querySelector('[data-pcp=minbar]')?.dataset.compact===wanted,compact);
      await page.waitForTimeout(100);
    }
    const cdp=engine==='chromium'?await page.context().newCDPSession(page):null;
@@ -36,7 +38,10 @@ if(source!=='working')process.env.CHROME515=source;
     }});
     mod.observe(line,{subtree:true,attributes:true,characterData:true,childList:true});
     const first=wild.firstElementChild,visible=!!wild.offsetWidth;
-    const fmt=[],ms=[];
+    const fmt=[],ms=[],changes=[];
+    const toggle=line.querySelector('[data-pcp=wgrid-toggle]');
+    const toggleObserver=new MutationObserver(entries=>changes.push(...entries));
+    if(toggle)toggleObserver.observe(toggle,{attributes:true,subtree:true,childList:true,characterData:true});
     let reads=0;
     const width=Object.getOwnPropertyDescriptor(HTMLElement.prototype,'offsetWidth').get;
     Object.defineProperty(line,'offsetWidth',{configurable:true,get(){reads++;return width.call(this)}});
@@ -59,8 +64,9 @@ if(source!=='working')process.env.CHROME515=source;
       return r.width&&r.height&&r.left<c.right&&c.left<r.right&&r.top<c.bottom&&c.top<r.bottom;
     }).map(el=>el.id||el.dataset.pcp||el.className);
     mod.disconnect();
+    toggleObserver.disconnect();
     delete line.offsetWidth;
-    return {reads,covered,position,final:[line.style.left,line.style.top],visible,same:first===wild.firstElementChild,live:fmt.filter(Boolean).length,dom,time:ms.reduce((a,b)=>a+b,0),height:c.height,overflow:c.right-innerWidth};
+    return {reads,covered,position,final:[line.style.left,line.style.top],visible,same:first===wild.firstElementChild,live:fmt.filter(Boolean).length,dom,toggleWrites:toggle?changes.length:null,time:ms.reduce((a,b)=>a+b,0),height:c.height,overflow:c.right-innerWidth};
    });
    const after=await metrics();
    const stat=Object.fromEntries(Object.keys(after).filter(k=>/(RecalcStyle|Layout|Task|Script)(Duration|Count)$/.test(k)).map(k=>[k,+(after[k]-before[k]).toFixed(4)]));
@@ -71,6 +77,7 @@ if(source!=='working')process.env.CHROME515=source;
    if(source==='working'){
      assert.deepEqual(result.covered,[],'keep team and navigation controls clear');
      assert.equal(result.same,true);
+     if(toolsOpen)assert.equal(result.toggleWrites,0,'leave unchanged wild buttons intact');
      if(!expanded){
        assert.deepEqual(result.position,result.final);
        // Initial paint, the 20s placement expiry or a minute rollover can
@@ -80,7 +87,27 @@ if(source!=='working')process.env.CHROME515=source;
      assert.equal(result.dom['pcp-wildmod:childList']||0,0);
      assert.equal(result.dom['pcp-wildmod:data-sig']||0,0);
    }
-   if(shots)await page.screenshot({path:require('node:path').join(shots,engine+'-'+viewport+'-'+(expanded?'open':'closed')+'.png')});
+   if(shots)await page.screenshot({path:require('node:path').join(shots,engine+'-'+viewport+'-'+(toolsOpen?'tools-':'')+(expanded?'open':'closed')+'.png')});
+   if(toolsOpen&&source==='working'&&expanded&&viewport===820){
+     for(const selector of ['#pc-search','#guide-btn','#side .side-disc']){
+       await page.locator(selector).click({trial:true,timeout:2200});
+     }
+     const fit=await bar.evaluate(async line=>{
+       const read=()=>[line.style.left,line.style.top,line.offsetHeight,line.style.maxHeight];
+       const initial=read();
+       for(let i=0;i<3;i++){
+         window.dispatchEvent(new Event('pcp-panel140'));
+         await new Promise(requestAnimationFrame);
+       }
+       const before=line.scrollTop;
+       line.scrollTop=line.scrollHeight;
+       const scrollable=line.scrollTop>0;
+       line.scrollTop=before;
+       return {initial,final:read(),scrollable};
+     });
+     assert.deepEqual(fit.final,fit.initial,'repeated placement remains stable');
+     assert.ok(fit.scrollable,'all expanded content remains reachable');
+   }
    if(!expanded&&source==='working'){
     // Updating the footer in the very same render must invalidate geometry.
     const changed=await page.evaluate(async()=>{
@@ -114,6 +141,7 @@ if(source!=='working')process.env.CHROME515=source;
     await lead.click({trial:true,timeout:1800});
     await bar.locator('[data-pcp=hud-count]').evaluate(b=>b.click());
     await page.waitForFunction(()=>!document.querySelector('[data-pcp=wildmod]')?.offsetWidth);
+    assert.equal(await bar.evaluate(el=>el.style.maxHeight),'','release the automatic height limit');
     await lead.click({trial:true,timeout:1800});
    }
    const guarded=await page.evaluate(()=>{
@@ -125,6 +153,34 @@ if(source!=='working')process.env.CHROME515=source;
      return [removed,!!line.querySelector('[data-pcp=wildmod] b')];
    });
    assert.deepEqual(guarded,[true,true]);
+   if(toolsOpen&&source==='working'){
+     const grid=await page.evaluate(()=>{
+       const line=document.createElement('div'),foot=document.createElement('div');
+       foot.dataset.pcp='foot';line.append(foot);
+       const old=window.__pcpWild,pref=localStorage.getItem('pcpWGridFold');
+       const observer=new MutationObserver(()=>{});
+       try{
+         const paint=()=>window.__pcpPaintWildGrid(line);
+         const state=el=>[el.textContent,el.title,el.getAttribute('aria-expanded')];
+         localStorage.setItem('pcpWGridFold','1');
+         window.__pcpWild={upDeferred583:true};paint();
+         const button=foot.querySelector('[data-pcp=wgrid-toggle]');
+         const folded=state(button);
+         observer.observe(line,{attributes:true,childList:true,subtree:true,characterData:true});
+         paint();
+         const unchanged=observer.takeRecords().length;
+         localStorage.setItem('pcpWGridFold','0');
+         window.__pcpWild={up:[{step:1,id:25}]};paint();
+         const open=state(button);
+         window.__pcpWild={};paint();
+         return [folded,unchanged,open,foot.children.length];
+       }finally{
+         observer.disconnect();window.__pcpWild=old;
+         if(pref===null)localStorage.removeItem('pcpWGridFold');else localStorage.setItem('pcpWGridFold',pref);
+       }
+     });
+     assert.deepEqual(grid,[['野生 ▸','展开接下来的野生','false'],0,['野生 ▾','收起接下来的野生','true'],0]);
+   }
   });
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
