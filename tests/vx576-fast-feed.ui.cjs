@@ -78,7 +78,9 @@ async function runCase(browser, label, gameJs, sc) {
       const a = real440, E = a.Game, s = E.S;
       Object.assign(s, {
         trainer: { id: 103, since: 123, name: 'bench576' },
-        adv: { chapter: 81, unlocked: 101, gifts: {}, badges: ['Maître Hoenn', 'Maître Kalos'], nodes: [{ name: 'Route 1', type: 'wild' }], node: 0 },
+        // The fixture uses today's chapter numbers. Without layout, the native
+        // migration rewrites unlocked from 101 to 94 mid-feed, tripping the stock guard.
+        adv: { layout: 6, chapter: 81, unlocked: 101, gifts: {}, badges: ['Maître Hoenn', 'Maître Kalos'], nodes: [{ name: 'Route 1', type: 'wild' }], node: 0 },
         team: [1, 2, 3],
         mons: [6, 384, 150].map((id, i) => ({ ...E.makeMon(id, i === 1 ? sc.startLv : 100, { shiny: false }), rank: sc.rank, uid: i + 1 })),
         items: { 'exp-candy-big': 150, 'exp-candy-xl': 120, 'exp-candy-m': 100, 'exp-candy-s': 240, 'rare-candy': 230 },
@@ -99,7 +101,7 @@ async function runCase(browser, label, gameJs, sc) {
       for (let i = 0; i < 600; i++) s2.mons.push({ ...filler, uid: 'fill_' + i });
       E.save();
       Math.random = random;
-      window.start576 = {lv:cur.level, xp:cur.xp, rank:cur.rank, items:{...s2.items}, count:s2.mons.length};
+      window.start576 = {unlocked:s2.adv.unlocked, lv:cur.level, xp:cur.xp, rank:cur.rank, items:{...s2.items}, count:s2.mons.length};
       document.querySelectorAll('.screen.active').forEach(el => el.classList.remove('active'));
       document.getElementById('screen-team').classList.add('active');
       a.App.refresh = () => a.Screens.team.render();
@@ -153,7 +155,7 @@ async function runCase(browser, label, gameJs, sc) {
       window.__m576.feeding = false;
       const E = real440.Game, m = E.getMon(2);
       return {
-        start: window.start576, finish: window.__m576.finish,
+        unlocked:E.S.adv.unlocked, start: window.start576, finish: window.__m576.finish,
         elapsed: +elapsed.toFixed(1),
         clicks: window.__m576.clicks,
         bigParses: window.__m576.bigParses,
@@ -172,6 +174,8 @@ async function runCase(browser, label, gameJs, sc) {
       };
     }, t0);
     assert.deepEqual(errors, [], `${label} page errors: ${errors.join('; ')}`);
+    assert.equal(res.start.unlocked,101,label+' original progress');
+    assert.equal(res.unlocked,101,label+' progress changed during feed');
     return res;
   } finally {
     await page.close();

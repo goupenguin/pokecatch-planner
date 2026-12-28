@@ -16,6 +16,13 @@ const boot=new Function('fs','path','ROOT','serve',monitor.replace("'http://loca
  try{
   const {page,errors}=await boot(browser);
   page.setDefaultTimeout(12500);
+  // On 0.6.351 Kalos is open. The original time is snow, not the
+  // Abomasite blizzard. Check the closed window, then enter the real one.
+  const open=()=>page.evaluate(()=>PCP.eventOpen104(PCP.rotomRoutes.find(r=>r.id===47903),PCP.slim(state),Date.now()));
+  assert.equal(await open(),false);
+  assert.equal(await page.locator('option[value="rotom:47903"]').count(),0);
+  await page.clock.setSystemTime(new Date('2026-12-21T00:15:00+08:00'));
+  assert.equal(await open(),true);
   await page.waitForSelector('option[value="rotom:47903"]',{state:'attached'});
   await page.selectOption('[data-a=tgt]','loop');
   const before=await page.evaluate(()=>{

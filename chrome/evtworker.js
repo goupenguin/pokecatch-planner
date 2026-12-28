@@ -30,12 +30,14 @@ onmessage=async e=>{const m=e.data;if(!m)return;
     let tables=tables403;
     if(!m.road441||!tables.shortlist403){
       const keys=['live','taste','whole403','shortlist403','endgame565'];
+      if(m.kind==='candy'&&!m.road441&&!m.search440&&!m.slate654)keys.push('candy-best');
       const extra=await Promise.all(keys.map(k=>fetch(m.base+k+'.json').then(r=>r.ok?r.json():k==='endgame565'?null:Promise.reject(Error('asset '+k)))));
       tables={...tables403,...Object.fromEntries(keys.map((k,i)=>[k,extra[i]]))};
       PCC.setData(tables);
       if(m.road441)tables403=tables;
     }
     if(PCP.ugDate()!==m.day)throw Error('expired-day');
+    if(m.kind==='candy'&&!m.road441&&!tables.endgame565?.candy?.[m.arg])throw Error('missing-candy-reference');
     const result=PCGraduate[m.kind]({...m,boss:+m.arg},tables);
     postMessage({t:'done',res:result});return;
   }

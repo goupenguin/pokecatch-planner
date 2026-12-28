@@ -21,8 +21,8 @@ async function scenario(mode){
       const guard=PCP.raidGuard106(snap);
       const token=guard.token;
       if(mode!=='held')snap.release106=token;
-      const res={kind:'candy',type:'rock',team:wanted,avg:50,eventSignature:PCP.eventSignature(snap,'candy')};
-      await browser.storage.local.set({pcpSnap:snap,pcpRaidRelease106:mode==='released'?token:'',
+      const res=mode==='unsigned'?{kind:'candy',type:'rock',team:wanted,avg:50,eventSignature:PCP.eventSignature(snap,'candy')}:candyResult654(snap,wanted);
+      await browser.storage.local.set({pcpSnap:snap,pcpRaidRelease106:['released','unsigned'].includes(mode)?token:'',
         pcpEvtPlan:{'last|candy|rock':{key:'case494'},case494:{at:Date.now(),res}}});
       window.trace={moves:[],battle:0,requests:0};
       browser.runtime.sendMessage=async m=>{if(m.pcp==='evtPlan')trace.requests++;return {}};
@@ -50,4 +50,4 @@ async function scenario(mode){
     assert.deepEqual(state.moves,mode==='released'?[12]:[]);
   },{prepare407});
 }
-(async()=>{for(const mode of ['held','old','released'])await scenario(mode)})().catch(e=>{console.error(e);process.exitCode=1});
+(async()=>{for(const mode of ['held','old','unsigned','released'])await scenario(mode)})().catch(e=>{console.error(e);process.exitCode=1});

@@ -8,7 +8,7 @@ import tempfile
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-PIN659 = '3c2cb24844a3c6dd249eecbcf6ea625db43962db2648d888388e1b24ced4fbb3'
+PIN6510 = '2ce1eabd30ed6d1fdc514be9079df843b8f9943341649954148035d694a0abf0'
 PACKAGES = ('pcplanner-chrome.zip','pcplanner-firefox-android-nightly.xpi','pcplanner.user.js','version.json')
 
 
@@ -30,10 +30,10 @@ def fingerprint():
 
 def main():
     if len(sys.argv) != 3:
-        raise SystemExit('usage: python scripts/qa-night552.py OLD_6.5.9_ZIP NEW_LOG_DIRECTORY')
+        raise SystemExit('usage: python scripts/qa-night552.py OLD_6.5.10_ZIP NEW_LOG_DIRECTORY')
     old, out = (Path(arg).resolve() for arg in sys.argv[1:])
-    if digest(old) != PIN659:
-        raise SystemExit('Expected the immutable Chrome 6.5.9 baseline')
+    if digest(old) != PIN6510:
+        raise SystemExit('Expected the immutable Chrome 6.5.10 baseline')
     if out.is_relative_to(ROOT):
         raise SystemExit('Keep logs outside the checkout')
     out.mkdir(mode=0o700, exist_ok=False)

@@ -125,7 +125,7 @@ async function inject(page){
           host.className='det-out';const leaving=validEntry411(s);host.remove();
           return [before,missing,bound,leaving,validEntry411(s)];
         },
-        ready:()=>!!snapshot20()&&!!SP,
+        snapshot:()=>snapshot20(),ready:()=>!!snapshot20()&&!!SP,
         refresh:()=>offerSave('pick',true),theme:()=>snapshot20()?.under?.next?.[0],
         status:()=>({target:opening?.target,day:opening?.day,done:opening?.done,
           running:opening?.running,cancelled:opening?.cancelled,message:opening?.message,
@@ -189,7 +189,7 @@ async function scene(page,c){
       if(c.key==='league:kanto')Object.assign(cfg,{species:true,league:true,head:()=>'<h2>Équipe · Ligue Élite</h2>'});
       if(c.key==='zone:386')Object.assign(cfg,{elite:5,label:'Élite V',legends:1});
       if(c.key==='zone:73831')Object.assign(cfg,{elite:5,label:'Capture ✨'});
-      if(c.key==='candy')cfg.head=()=>'<h2>Candy Factory</h2><span class="type" data-type="fire"></span>';
+      if(c.key==='candy')cfg.head=()=>'<h2>Candy Factory</h2><span class="type" data-type="'+(c.type||'fire')+'"></span>';
       if(c.key==='bloc')cfg.head=()=>'<h2>Pokéblock</h2>';
       if(c.key==='wb')Object.assign(cfg,{noBoss:true,head:()=>'<span class="wb-leg"></span><h2>Arceus</h2>',lock:m=>S.wb.used[m.uid]});
       a.EventTeam.open(c.id||c.key,cfg);
@@ -348,7 +348,7 @@ async function receipt(page,c){
     assert.equal(v.slots.length,c.size);
     assert.equal(actual.length,c.size);
     assert.deepEqual(actual,v.saved[c.key],c.key+' saved order');
-    if(c.real){
+    if(c.real&&c.key==='raid:johto'){
       assert(actual.slice(0,2).every(u=>!u.startsWith('f:')));
       assert(actual.slice(2).every(u=>u.startsWith('f:')));
     }else if(c.own)assert.deepEqual(actual,[...c.own.slice(0,c.size-c.loans.length),...c.loans]);
@@ -520,7 +520,8 @@ async function matrix(browser,engine,width,height){
   await run(batch);
   console.log('PASS VX633B '+engine+' '+width+'x'+height+' 12 scenes, 12 UG themes, real daily worker, 84 offers, manual/auto/offline/retry, priority taps, 25 misses, 0 page errors');
 }
-(async()=>{
+module.exports={open,inject,scene,close,receipt};
+if(require.main===module)(async()=>{
   for(const engine of ['chromium','firefox']){
     const browser=await play[engine].launch({headless:true});
     try{

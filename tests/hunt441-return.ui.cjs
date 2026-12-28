@@ -7,7 +7,9 @@ const text=fs.readFileSync('tests/archive/test-frost-rotom312.cjs','utf8');
 // use a real 0.6.35 nocturnal abomasite raid blizzard window for unlocked=101.
 const body=text.slice(text.indexOf('function html()'),text.indexOf('(async()=>{'))
   .replace('2026-12-20T23:15:00+08:00','2026-12-30T22:15:00+08:00');
-const boot=new Function('fs','path','ROOT',body+';return boot')(fs,path,process.cwd());
+// Firefox blob workers can bypass the page route when they import scripts.
+const boot=new Function('fs','path','ROOT','serve',body.replace("'http://localhost/'","(await serve())+'/'")+
+  ';return boot')(fs,path,process.cwd(),require('./static454.cjs'));
 async function exercise(browser,from,manual=false,caught=false){
  const {page,errors}=await boot(browser);
  try{

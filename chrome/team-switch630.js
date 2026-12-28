@@ -181,7 +181,7 @@
 
   // Retain a subsequence equal to the longest target prefix. A selected
   // friend may have disappeared from the offers, so never release it to sort.
-  function planEventOps(current,target,members,rule,{daily=false}={}){
+  function planEventOps(current,target,members,rule,{daily=false,legalCandy}={}){
     if(target.length>current.length||new Set(target).size!==target.length)throw Error('队伍格数或成员重复异常');
     const borrowed=u=>u.startsWith('f:')||members?.get(u)?.borrowed;
     // A full picker accepts a direct drag onto an occupied slot. Leave
@@ -191,6 +191,24 @@
       if(to>=0&&target[to]&&!borrowed(current[to])&&!borrowed(target[to])&&
          target.every((uid,i)=>i===to||current[i]===uid))
         return [{type:'replace',uid:target[to],to}];
+      // A candy lineup is ordered. With a full owned six, seat missing
+      // members in legal slots before moving anyone already in the winner.
+      if(legalCandy&&to>=0&&current.length===6&&
+         [...current,...target].every(u=>u&&members?.has(u)&&!borrowed(u))){
+        const missing=target.filter(u=>!current.includes(u));
+        if(!missing.length){
+          // The native editor inserts a dragged member, shifting the rest.
+          const expected=current.slice(),uid=target[to];
+          expected.splice(current.indexOf(uid),1);expected.splice(to,0,uid);
+          return [{type:'move',uid,to,expected}];
+        }
+        const free=current.map((_,i)=>i).filter(i=>!target.includes(current[i]));
+        for(const direct of [true,false])for(const uid of missing)for(const i of free){
+          if((uid===target[i])!==direct)continue;
+          const expected=current.slice();expected[i]=uid;
+          if(legalCandy(expected.map(u=>members.get(u))))return [{type:'replace',uid,to:i,expected}];
+        }
+      }
     }
     const keep=new Set();
     for(const uid of current){
@@ -212,14 +230,14 @@
     return to<0?[]:[{type:'move',uid:target[to],to}];
   }
 
-  async function runEvent({picker,read,slots,target,members,rule,daily,check,locate,drag,settle,progress}){
+  async function runEvent({picker,read,slots,target,members,rule,daily,legalCandy,check,locate,drag,settle,progress}){
     const size=read().length,seen=new Map();
     let dragOnly=false;
     for(let step=0;step<5*size+2;step++){
       check();
       const before=read(),sig=JSON.stringify(before);
       if(before.length!==size)throw Error('编队窗口已变化');
-      const [op]=planEventOps(before,target,members,rule,{daily});
+      const [op]=planEventOps(before,target,members,rule,{daily,legalCandy});
       if(!op)return;
       if((seen.get(sig)||0)>=2)throw Error('第 '+(op.to+1)+' 格未能调整，请检查筛选和占用');
       seen.set(sig,(seen.get(sig)||0)+1);
@@ -250,10 +268,12 @@
       // native in-place replacement (occupied drag target or species/Mega cap).
       if(changed()){
         const after=read();
-        if(type==='replace'){
-          if(after.length!==target.length||after.some((id,i)=>id!==target[i]))
+        if(type==='replace'||op.expected){
+          const expected=op.expected||target;
+          if(after.length!==expected.length||after.some((id,i)=>id!==expected[i]))
             throw Error('队伍在换队途中变了，请点继续换队');
-          return;
+          if(!op.expected)return;
+          continue;
         }
         const beforeList=before.filter(Boolean),beforeSet=new Set(beforeList);
         const actual=after.filter(Boolean);
