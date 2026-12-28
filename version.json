@@ -1,11 +1,10 @@
 {
-  "version": "6.5.25",
-  "summary": "6.5.25：首领推荐、培养和进场换队都按这场能上场的队员算。换地区或派去地下后，不再沿用旧名单。超级蒂安希攻略分开列出当前胜率、练满后的胜率和材料缺口。",
-  "sha256": "38282ab5feffca13d19c3fd05c951e8bff0ea81e7db4f4f224b62e6c9f39b23d",
-  "firefoxSha256": "b5f25fbb702d1a66c440dbc72a1b4d55171a68a0be5c624db0628ba145554287",
-  "userscriptSha256": "d33e6425612cfe9604555a054f60114c40591def6c7679b23cd074eeb2a0c0c0",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/a5556592f567a6459fbf49f0285a8ba3527f25fd/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/a5556592f567a6459fbf49f0285a8ba3527f25fd/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/a5556592f567a6459fbf49f0285a8ba3527f25fd/pcplanner.user.js",
-  "revision": "a5556592f567a6459fbf49f0285a8ba3527f25fd"
+  "version": "6.5.26",
+  "summary": "6.5.26：自动重置会核对刚拿到的道具和最新天气。已抓到的洛托姆从目标里移除，孵蛋和断牙进度及时更新。条件没变时，悬浮条少算一次。",
+  "sha256": "0169ff129567ce2e60212aae6af5bd4956eb5c80f03725a53349d28088477548",
+  "firefoxSha256": "a417bca5baa70e7e237a7adf1fe9b99a0da4d4b0b812274171d7a35781e13809",
+  "userscriptSha256": "8a4288851221a2489b7414dbe445c3a6d3c6ecfaf0549ec02b1e6a6bbf45d862",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
