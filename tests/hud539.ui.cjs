@@ -30,8 +30,13 @@ if(source!=='working')process.env.CHROME515=source;
     mod.observe(line,{subtree:true,attributes:true,characterData:true,childList:true});
     const first=wild.firstElementChild,visible=!!wild.offsetWidth;
     const fmt=[],ms=[];
+    let reads=0;
+    const width=Object.getOwnPropertyDescriptor(HTMLElement.prototype,'offsetWidth').get;
+    Object.defineProperty(line,'offsetWidth',{configurable:true,get(){reads++;return width.call(this)}});
+    const position=[line.style.left,line.style.top];
+    const redraws=[];
     for(let j=0;j<16;j++){
-      const left=9016-j;
+      const left=9016-j,previous=reads;
       const w=window.__pcpWild={...window.__pcpWild,next:{...window.__pcpWild.next,left}};
       window.__pcpWildSig=JSON.stringify([w.next,w.cur,w.up]);
       const st=performance.now();
@@ -39,10 +44,12 @@ if(source!=='working')process.env.CHROME515=source;
       await new Promise(requestAnimationFrame);
       ms.push(+(performance.now()-st).toFixed(2));
       fmt.push(wild.textContent.includes(String(left)));
+      redraws.push(reads-previous);
     }
     const c=line.getBoundingClientRect();
     mod.disconnect();
-    return {visible,same:first===wild.firstElementChild,live:fmt.filter(Boolean).length,dom,time:ms.reduce((a,b)=>a+b,0),height:c.height,overflow:c.right-innerWidth};
+    delete line.offsetWidth;
+    return {reads,redraws,position,final:[line.style.left,line.style.top],visible,same:first===wild.firstElementChild,live:fmt.filter(Boolean).length,dom,time:ms.reduce((a,b)=>a+b,0),height:c.height,overflow:c.right-innerWidth};
    });
    const after=await metrics();
    const stat=Object.fromEntries(Object.keys(after).filter(k=>/(RecalcStyle|Layout|Task|Script)(Duration|Count)$/.test(k)).map(k=>[k,+(after[k]-before[k]).toFixed(4)]));
@@ -52,6 +59,12 @@ if(source!=='working')process.env.CHROME515=source;
    assert(result.overflow<=0&&result.height>0);
    if(source==='working'){
      assert.equal(result.same,true);
+     if(!expanded){
+       assert.deepEqual(result.position,result.final);
+       // Initial paint, the 20s placement expiry or a minute rollover can
+       // trigger an independent layout, but a hidden text tick must not.
+       assert.ok(result.reads<=2,'avoid measuring the bar for each hidden counter');
+     }
      assert.equal(result.dom['pcp-wildmod:childList']||0,0);
      assert.equal(result.dom['pcp-wildmod:data-sig']||0,0);
    }

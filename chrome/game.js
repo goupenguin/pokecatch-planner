@@ -7427,6 +7427,26 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
     return '<details data-window300 style="width:100%;box-sizing:border-box;color:#ffe49a;font:600 12px/1.5 system-ui;white-space:normal"><summary style="cursor:pointer;padding:5px 2px">'+text(rows[0])+(rows.length>1?'　另 '+(rows.length-1)+' 项':'')+'</summary>'+rows.map((r,i)=>'<div style="padding:3px;color:#d8efff">'+(i?text(r)+'　':'')+esc(r.action)+'</div>').join('')+'</details>';
   }
   let HSIG='',HIN={},loopSig='',lastDeepHud583=0;
+  let wildKey651='',hudChanges651;
+  function paintExtras651(){
+    try{window.__pcpEnsureFoot&&window.__pcpEnsureFoot(line)}catch(err){swallow588('hud.footer',err)}
+    try{window.__pcpPaintWildMod&&window.__pcpPaintWildMod(line)}catch(err){swallow588('hud.wild',err)}
+    if(economy110||line.dataset.compact==='1'||MINI)return;
+    try{window.__pcpPaintWildGrid&&window.__pcpPaintWildGrid(line)}catch(err){swallow588('hud.wild',err)}
+    try{window.__pcpPaintLv&&window.__pcpPaintLv(line)}catch(err){swallow588('hud.paint',err)}
+  }
+  // A countdown in the collapsed bar still needs a fresh value for reopening.
+  // Observe only this synchronous update. Any visible change (including a
+  // footer button, a lock or a new row) still gets a full position check.
+  function hiddenCounter651(){
+    hudChanges651??=observe588(window.MutationObserver,()=>{});
+    hudChanges651.observe(line,{subtree:true,childList:true,characterData:true,attributes:true});
+    try{
+      paintExtras651();
+      return hudChanges651.takeRecords().every(r=>r.type==='characterData'&&
+        r.target.parentElement?.closest('[data-pcp=wildmod]'));
+    }finally{hudChanges651.disconnect()}
+  }
   onWin('pcp-deep-idle583',e=>{if(!e?.detail){lastDeepHud583=0;HIN={};refresh().catch(()=>{})}});
   async function refresh(){
     if(paused)return;
@@ -7497,7 +7517,19 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
     const gauge=!MINI&&!safe8&&hudMode!==0&&readings&&(meterLock||readings.rate!=null)?PCP.instrumentHTML(readings):'';
     const status107=guide107?'<div class="guide107"><span>'+esc(guide107[0])+'</span>'+(guide107[1]?'<small>'+esc(guide107[1])+'</small>':'')+'</div>':'';
     const weather300=MINI?'':windows300(snap,STORYLIVE,now);
-    const hsig=weather300+status107+strip8+daily+gauge+'|'+(window.__pcpStoneTarget?.()?.key||'')+'|'+Number(pureAFK)+'|'+Number(!!priorityLock)+'|'+hud.map(h=>(h.portrait||'')+'|'+(h.following?.label||'')+h.icon+h.txt+(h.sub||'')+(h.progress??'')+(h.stoneKey||'')+(h.huntId||'')+(h.wlActive?'A':'')+(h.wlNotice?'N':'')).join('\n')+'|'+(HSZ?HSZ.w+'x'+HSZ.h:'')+'|'+HMAN+'|'+innerWidth+'|'+OP+'|'+(window.__pcpWildSig||'')+'|'+(window.__pcpLvSig||'')+'|m'+hudMode;if(hsig===HSIG&&line.style.display==='flex')return;HSIG=hsig;
+    const hsig=weather300+status107+strip8+daily+gauge+'|'+(window.__pcpStoneTarget?.()?.key||'')+'|'+Number(pureAFK)+'|'+Number(!!priorityLock)+'|'+hud.map(h=>(h.portrait||'')+'|'+(h.following?.label||'')+h.icon+h.txt+(h.sub||'')+(h.progress??'')+(h.stoneKey||'')+(h.huntId||'')+(h.wlActive?'A':'')+(h.wlNotice?'N':'')).join('\n')+'|'+(HSZ?HSZ.w+'x'+HSZ.h:'')+'|'+HMAN+'|'+innerWidth+'|'+OP+'|'+(window.__pcpLvSig||'')+'|m'+hudMode+'|'+line.dataset.compact+'|'+line.dataset.story+'|'+PCP.ugOwner(snap);
+    const wildKey=window.__pcpWildSig||'';
+    if(hsig===HSIG&&line.style.display==='flex'){
+      if(wildKey===wildKey651)return;
+      if(!MINI&&!pureAFK&&!economy110&&!dg&&!rz&&hudMode<2&&line.dataset.compact==='1'&&
+         grip.isConnected&&body._last===parts.join('')&&body._owner300===PCP.ugOwner(snap)&&
+         (POS||FDC&&now>=FDT&&now-FDT<20000)){
+        wildKey651=wildKey;
+        if(!hiddenCounter651())applyPos();
+        return;
+      }
+    }
+    HSIG=hsig;wildKey651=wildKey;
     parts=status107?[status107]:[];if(weather300)parts.push(weather300);if(daily)parts.push(daily);if(strip8)parts.push(strip8);
     if(gauge&&!hud.some(h=>h.wlActive)&&!hud[0]?.warn)parts.push(gauge);
     // 0.2.9.3：没手动改过大小时，高度跟着内容行数走（最少 3 行、最多 6 行）；手动拖过就按他拖的
@@ -7518,7 +7550,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
         if(keep300&&!keep300.isConnected){const detail=body.querySelector('[data-window300]');if(detail)detail.open=true}
       }
       showRows();
-      applyOp();if(!grip.isConnected)line.appendChild(grip);if(pureAFK)return;try{window.__pcpEnsureFoot&&window.__pcpEnsureFoot(line)}catch(err){swallow588('hud.footer',err)};try{window.__pcpPaintWildMod&&window.__pcpPaintWildMod(line)}catch(err){swallow588('hud.wild',err)};if(economy110||line.dataset.compact==='1'||MINI)return;try{window.__pcpPaintWildGrid&&window.__pcpPaintWildGrid(line)}catch(err){swallow588('hud.wild',err)};try{window.__pcpPaintLv&&window.__pcpPaintLv(line)}catch(err){swallow588('hud.paint',err)}};
+      applyOp();if(!grip.isConnected)line.appendChild(grip);if(pureAFK)return;paintExtras651()};
     paint();line.style.display='flex';applyPos();scheduleMini(true);try{window.__pcpPlaceReset&&window.__pcpPlaceReset()}catch(err){swallow588('hud.reset',err)}}finally{PERF.hudMs=performance.now()-hudStart}}
   function place(){applyPos()}
   onWin('resize',()=>{applySize();place()});onWin('orientationchange',()=>setTimeout(()=>{applySize();place()},300));
