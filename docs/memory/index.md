@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|VX637|6.3.7 糖果工厂 培养指南 12 趟 合练 营地 回血 单打 双打 campBatch637 fightFloor637 candyArena|chrome/cf.js chrome/graduation403.js|tests/vx637-camp.test.cjs tests/chapter493.test.cjs tests/candy493.test.cjs tests/towercf566.official.cjs QA-6.3.7.md|
 |VX636|6.3.6 一键喂糖 中途卡顿 经验糖 神奇糖 取消 回执 红线 黄线 extractMon576 fastReceipt576 run503 #43 #91|chrome/game.js chrome/app.js|tests/vx636-receipt.test.cjs tests/vx636-feed.ui.cjs tests/vx636-safety.ui.cjs tests/vx636-native-shop.ui.cjs tests/candy514.ui.cjs tests/feedthumb551.ui.cjs tests/feed615.ui.cjs QA-6.3.6.md|
 |VX635|6.3.5 对战塔 目标层数 纪录 自动换人 自动替换 糖果工厂 S M 经验糖 出售 #38|chrome/tower.js chrome/view140.js chrome/training140.js chrome/app.js chrome/game.js chrome/cf.js chrome/core.js chrome/evtworker.js|tests/vx635-target.test.cjs tests/vx635-target.ui.cjs tests/vx635-shop.ui.cjs tests/sellqa505.test.cjs tests/vx635-sync.test.cjs QA-6.3.5.md|
 |VX634|6.3.4 结冰洛托姆 自动重置 第1步 进度页 rotom-frost 47903 pcpRotomScreen634|chrome/game.js|tests/vx634-frost-step.test.cjs QA-6.3.4.md|
