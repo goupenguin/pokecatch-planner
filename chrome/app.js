@@ -9669,7 +9669,7 @@ function paintMain(html,same){
     if(shown)fillSuggestions(main.querySelector('[data-fold="suggestions"] .lvlist'),shown);
     if(retained&&retained._snapshot===SNAP&&retained._job===scoreJob&&card)card.replaceWith(retained);
     else if(card)mountScores(card);
-    if(egCard&&window.PCEndgameView565)PCEndgameView565.render(egCard,SNAP,D,{name:nm,reserve:reserve172(),info:CFST.day,onQueue:updateOrder645,todayCandy:CFST.day?.candy?.type,todayBloc:CFST.day?.bloc?.boss,jump:tab=>{TAB=tab;MAINHTML=null;render();window.scrollTo(0,0)}});
+    if(egCard)renderEndgame654(egCard);
   }
   if(TAB==='ug'||TAB==='breed'){updateUgCountdown();pcpWakePage(updateUgCountdown)}
   arrangeCards(main);
@@ -10463,13 +10463,44 @@ function towerReport418(week){
   return PCT.report418(SNAP,week,CFB.runtime.getManifest().version,CFST.plan,TWST.idle);
 }
 const CFB=globalThis.browser||globalThis.chrome;
-function cfLoad(){try{let done=false;const fin=o=>{if(done)return;done=true;o=o||{};CFST.day=o.pcpEvtDay||{};CFST.plan=o.pcpEvtPlan||{};TWST.idle??=o.pcpTower418;const first=!CFST.loaded;CFST.loaded=true;if(first&&!document.hidden&&(TAB==='candy'||TAB==='tower'||TAB==='bloc'))try{render()}catch(e){report588('factory.render',e)}};const keys=['pcpEvtDay','pcpEvtPlan','pcpTower418'];const q=globalThis.browser?CFB.storage.local.get(keys):CFB.storage.local.get(keys,fin);if(q&&q.then)q.then(fin,()=>{})}catch(e){CFST.loaded=true}}
+function renderEndgame654(card=document.getElementById('endgame565-card')){
+  if(!card||!SNAP||!window.PCEndgameView565||TAB!=='lv'||trainingView!=='endgame'||document.hidden)return;
+  const today=PCP.ugDate(),type=PCF.preview108(SNAP,CFST,today).c?.type;
+  const daily=()=>{
+    if(!type||!CFST.loaded)return null;
+    if(SNAP.candy?.run)return {message:'挑战进行中，结束后再比较下一趟'};
+    const event=PCP.eventDaily(SNAP,'candy');
+    if(!event.left)return {message:event.unlocked?'今日次数已用完':'糖果工厂未解锁'};
+    const winner=PCF.daily654(SNAP,type,CFST.plan,CFST.proof654);
+    if(winner)return winner;
+    const key=CFST.plan?.['last|candy|'+type]?.key,row=CFST.plan?.[key]?.res;
+    const match=row?.eventSignature===PCP.eventSignature(SNAP,'candy')&&!row?.preview314;
+    if(CFST.err[type]||match&&row.failed314)return {message:'复核未完成',retry:()=>cfAsk(type,true)};
+    if(match&&row.pending314){
+      if(CFST.resume314!==key){
+        CFST.resume314=key;
+        try{CFB.runtime.sendMessage({pcp:'resume314',key})?.catch?.(e=>report588('factory.resume',e))}catch(e){report588('factory.resume',e)}
+      }
+    }else if(!CFST.busy&&!SNAP.lockOnly&&SNAP.seed){
+      const stamp=type+'|'+PCP.eventSignature(SNAP,'candy');
+      if(CFST.request654!==stamp){CFST.request654=stamp;cfAsk(type,false)}
+      else if(!CFST.timers[type])return {message:'还没有可用的复核结果',retry:()=>cfAsk(type,true)};
+    }
+    return {message:'正在对照毕业队和其他可用队伍…'};
+  };
+  PCEndgameView565.render(card,SNAP,D,{name:nm,reserve:reserve172(),info:CFST.day,onQueue:updateOrder645,
+    todayCandy:type,todayBloc:CFST.day?.bloc?.boss,daily654:daily,
+    jump:tab=>{TAB=tab;MAINHTML=null;render();window.scrollTo(0,0)}});
+}
+function cfLoad(){try{let done=false;const fin=o=>{if(done)return;done=true;o=o||{};CFST.day=o.pcpEvtDay||{};CFST.plan=o.pcpEvtPlan||{};CFST.proof654=o.pcpChecked403_candy;TWST.idle??=o.pcpTower418;const first=!CFST.loaded;CFST.loaded=true;if(first)renderEndgame654();if(first&&!document.hidden&&(TAB==='candy'||TAB==='tower'||TAB==='bloc'))try{render()}catch(e){report588('factory.render',e)}};const keys=['pcpEvtDay','pcpEvtPlan','pcpTower418','pcpChecked403_candy'];const q=globalThis.browser?CFB.storage.local.get(keys):CFB.storage.local.get(keys,fin);if(q&&q.then)q.then(fin,()=>{})}catch(e){CFST.loaded=true}}
 try{CFB.storage.onChanged.addListener((c,a)=>{if(a!=='local')return;
   if(c.pcpCandyProgress){const p=c.pcpCandyProgress.newValue;if(p){if(p.kind==='tower'){const el=document.querySelector('[data-tower-progress]');if(el&&p.type===TWST.busy)el.textContent=p.label}else{const el=document.querySelector('[data-candy-progress]');if(el&&(p.type===CFST.busy||p.key&&p.key===CFST.plan?.["last|candy|"+p.type]?.key)){
           el.textContent=p.label;
           const bar=el.nextElementSibling;
           if(p.total&&bar?.tagName==='PROGRESS'){bar.max=p.total;bar.value=p.done}
         }}}}
+  if(c.pcpChecked403_candy)CFST.proof654=c.pcpChecked403_candy.newValue;
+  if(c.pcpEvtDay||c.pcpEvtPlan||c.pcpChecked403_candy)queueMicrotask(()=>renderEndgame654());
   if(c.pcpEvtDay||c.pcpEvtPlan||c.pcpTower418){if(c.pcpTower418)TWST.idle=c.pcpTower418.newValue;if(c.pcpEvtDay)CFST.day=c.pcpEvtDay.newValue||{};if(c.pcpEvtPlan)CFST.plan=c.pcpEvtPlan.newValue||{};if(!document.hidden&&(TAB==='tower'||c.pcpEvtDay&&(TAB==='candy'||TAB==='bloc')))try{render()}catch(e){report588('factory.refresh',e)}}})}catch(e){report588('factory.listen',e)}
 cfLoad();
 function cfAsk(ty,manual,deadline=Date.now()+28900){
@@ -10481,9 +10512,9 @@ function cfAsk(ty,manual,deadline=Date.now()+28900){
     if(r?.ok&&r.res?.eventSignature!==PCP.eventSignature(SNAP,'candy'))r={err:'存档已更新，请重新计算'};
     if(r&&r.ok){CFST.err[ty]='';CFST.tries[ty]=0;if(r.res&&r.key){CFST.plan=CFST.plan||{};CFST.plan[r.key]={res:r.res,at:r.at||Date.now()};CFST.plan['last|candy|'+ty]={key:r.key,at:Date.now()}}}
     else{const err=(r&&r.err)||'nores';const n=(CFST.tries[ty]||0)+1;CFST.tries[ty]=n;
-      if(err!=='paused'&&err!=='timeout'&&n<=EVT_RETRY_MS.length&&Date.now()+EVT_RETRY_MS[n-1]+500<deadline){CFST.timers[ty]=setTimeout(()=>{CFST.timers[ty]=0;if(!document.hidden&&TAB==='candy')cfAsk(ty,false,deadline)},EVT_RETRY_MS[n-1])}
+      if(err!=='paused'&&err!=='timeout'&&n<=EVT_RETRY_MS.length&&Date.now()+EVT_RETRY_MS[n-1]+500<deadline){CFST.timers[ty]=setTimeout(()=>{CFST.timers[ty]=0;if(!document.hidden&&(TAB==='candy'||TAB==='lv'&&trainingView==='endgame'))cfAsk(ty,false,deadline)},EVT_RETRY_MS[n-1])}
       else CFST.err[ty]=err==='paused'?'后台计算已暂停':('计算失败：'+err)}
-    if(!document.hidden&&TAB==='candy')try{render()}catch(e){report588('factory.ask',e)}};
+    renderEndgame654();if(!document.hidden&&TAB==='candy')try{render()}catch(e){report588('factory.ask',e)}};
   try{const msg={pcp:'evtPlan',deadline,kind:'candy',type:ty,preview314:PCF.preview108(SNAP,CFST,PCP.ugDate()).c?.type!==ty,force:!!manual};const p=globalThis.browser?CFB.runtime.sendMessage(msg):CFB.runtime.sendMessage(msg,fin);if(p&&p.then)p.then(fin,e=>fin({err:String(e&&e.message||e)}))}catch(e){fin({err:String(e&&e.message||e)})}}
 function twAsk(week,manual,deadline=Date.now()+19500){
   if(!week||TWST.busy===week)return;

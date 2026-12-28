@@ -565,7 +565,8 @@ function verify314(key,entry,snap,tab){
   const base=entry.res,day=PCP.ugDate(),type=base.type,signature=base.eventSignature;
   const job=active314={key,entry,tab,trials,stop:interrupt};
   const rows=[];
-  let w,timer,teams,deadline,resume404;
+  let w,timer,teams,deadline,resume404,reference654;
+  const byUid654=new Map(snap.mons.map(m=>[String(m.u),m]));
   const memoKey=t=>JSON.stringify([signature,day,type,t,trials]);
   function interrupt(){
     if(job!==active314||job.ended)return;
@@ -614,7 +615,7 @@ function verify314(key,entry,snap,tab){
       const {pcpEvtPlan:cache,pcpSnap:s}=await readCandy494(type);
       if(job!==active314||(ok&&BG_PAUSED)||!valid(s)||cache?.['last|candy|'+type]?.key!==key||
          cache[key]?.at!==entry.at||!cache[key]?.res?.pending314)return;
-      const result=ok?PCF.final314(base,rows):{...base,pending314:false,failed314:true};
+      const result=ok?PCF.final314(base,rows,reference654):{...base,pending314:false,failed314:true};
       result.stamp150=PCP.candyStamp150(s,result.team);
       if(!result.stamp150&&ok)return;
       result.deep314=!!base.deep314;
@@ -633,7 +634,7 @@ function verify314(key,entry,snap,tab){
     if(rows.length===teams.length){finish(true).catch(e=>bgSwallow588('candy.finish',e));return}
     const team=teams[rows.length];
     const mons=team.map(u=>{
-      const {i,l,r,s,taste,b}=snap.mons.find(m=>String(m.u)===String(u));
+      const {i,l,r,s,taste,b}=byUid654.get(String(u));
       return {u,i,l,r,s,taste,b,x:0};
     });
     arm();
@@ -649,9 +650,11 @@ function verify314(key,entry,snap,tab){
   }
   timer=setTimeout(fail,30000);deadline=setTimeout(fail,180000);
   (async()=>{
-    const [,tables]=await Promise.all([calcData(),fetch(B.runtime.getURL('data/candy-best.json')).then(r=>r.json())]);
+    const [,tables,eg]=await Promise.all([calcData(),fetch(B.runtime.getURL('data/candy-best.json')).then(r=>r.json()),
+      fetch(B.runtime.getURL('data/endgame565.json')).then(r=>r.json())]);
     if(job!==active314||job.ended)return;
-    teams=PCF.shortlist314(snap,base,tables[base.maxDex]?.[type]?.obtainable,day);
+    reference654=PCF.graduation654?.(snap.mons,eg,type,PCP.raidGuard106?.(snap)?.held);
+    teams=PCF.shortlist314(snap,base,tables[base.maxDex]?.[type]?.obtainable,day,reference654);
     if(!teams.length)return fail();
     w=candyWorker412(tab);
     w.onerror=w.onmessageerror=fail;
@@ -690,7 +693,7 @@ async function readCandy494(type){
   return {...o,pcpSnap:candySnapshot494(o.pcpSnap,o.pcpRaidRelease106,o.pcpEvtDay,type)};
 }
 async function applyDeep314(m){
-  if(!await bgActive()||m.day!==PCP.ugDate()||!Array.isArray(m.rows)||!m.rows.length||m.rows.length>16)return false;
+  if(!await bgActive()||m.day!==PCP.ugDate()||!Array.isArray(m.rows)||!m.rows.length||m.rows.length>32)return false;
   await calcData();
   const {pcpSnap:s,pcpEvtPlan:cache}=await readCandy494(m.type);
   const key=cache?.['last|candy|'+m.type]?.key,entry=cache?.[key],res=entry?.res;

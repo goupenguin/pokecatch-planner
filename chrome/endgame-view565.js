@@ -365,7 +365,8 @@ function render(box,snap,D,api={}){
   const hasAll=!!D?.endgame565?.allMega?.cores?.length;
   const ui=G.PCP_UI570,prefs=ui?.queuePrefs641?.(snap);
   const evidence=measured642(data,snap,D,api.info);
-  const rKey578=data?[data.scope,hasAll,subView,teamKind,data.todayCandy||'',data.todayBloc||0,api.reserve||0,prefs?.stamp||'',evidence.stamp].join('|'):'loading';
+  const live=subView==='teams'&&teamKind==='candy'&&data?.todayCandy?api.daily654?.():null;
+  const rKey578=data?[data.scope,hasAll,subView,teamKind,live?.message||'',live?.at315||'',live?.team?.join(',')||'',live?.trials314||0,data.todayCandy||'',data.todayBloc||0,api.reserve||0,prefs?.stamp||'',evidence.stamp].join('|'):'loading';
   if(box._snap===snap&&box._eg610===data?.eg&&box._rKey578===rKey578&&box.childElementCount)return;
   box._eg610=data?.eg;
   const openFolds578=new Set([...box.querySelectorAll('details[open]')].map(d=>d.dataset.fold631||d.querySelector('summary')?.textContent?.trim()).filter(Boolean));
@@ -496,7 +497,44 @@ function render(box,snap,D,api={}){
       const sum=el(card,'','display:flex;justify-content:space-between;align-items:center;gap:6px;cursor:pointer;list-style:none','summary');
       el(sum,(g.today?'⭐ 今天 · ':'')+g.title,'font-weight:750;font-size:13.5px;color:'+(g.today?'#8ff2d5':'#eaf4ff'),'span');
       el(sum,(underground?ugFloor(eg.ugFloors?.[g.id]):'')+doneN+'/'+members.length+' 已毕业','font-size:12px;font-weight:700;color:'+(doneN===members.length?'#7ee8c3':'#ffd98a'),'span');
-      const grid=el(card,'','');
+      let target=card;
+      if(g.today&&teamKind==='candy'&&live){
+        const F=G.PCF;
+        const byId=new Map(snap.mons.map(m=>[String(m.u),m]));
+        const lineup=live.team?.map(u=>byId.get(String(u)));
+        const same=lineup?.length===6&&lineup.every((m,i)=>m&&m.i===g.team[i][0]&&+!!m.s===g.team[i][1]);
+        const title=el(card,'',space+'margin-top:7px;font-size:12px;line-height:1.55;color:#a5e2dc');
+        title.dataset.daily654='';
+        if(lineup?.length===6&&lineup.every(Boolean)){
+          const forecast=F.forecast414(live.floors);
+          el(title,'今日出战 · '+live.trials314+' 趟平均 '+live.floor.toFixed(1)+' 层'+(forecast?'（'+forecast.lo+'～'+forecast.hi+' 层）':''),'font-weight:750;color:#88ebcb;font-size:13px');
+          const why=F.reason654(live.graduation654,live.team,live.floors,nm);
+          if(why)el(title,why);
+          if(!same){
+            const grid=el(card);grid.className='eg565-team-grid';grid.dataset.lineup654='';
+            for(const [i,m] of lineup.entries()){
+              const cell=el(grid,'',space+'display:flex;flex-direction:column;align-items:center;gap:3px;padding:5px 3px;background:#0f1b2c;border-radius:8px;text-align:center;overflow-wrap:anywhere');
+              chip(cell,m.i,m.s,nm,38);
+              badge(el(cell,(i+1)+' · '+(m.s?'✨':'普 ')+nm(m.i),'font-size:11.5px;font-weight:650;color:'+(m.s?'#ffdf87':'#e2eefb')),m.i);
+            }
+            const label=m=>(m.s?'✨':'普通')+nm(m.i);
+            const diff=(a,b)=>a.filter(m=>!b.some(x=>x.i===m.i&&!!x.s===!!m.s)).map(label).join('、');
+            const old=diff(members,lineup),added=diff(lineup,members);
+            if(old&&added)el(card,'换下 '+old+'，换上 '+added,soft+';margin-top:5px;line-height:1.6');
+          }
+          if((snap.autoSwitch??snap.training?.autoSwitch)===false)el(card,'模拟按开启自动替换计算，游戏里还没开。',soft+';color:#ffd084');
+        }else{
+          title.textContent=live.message||'等待今日复核';
+          if(live.retry)btn(title,'重试复核',false,live.retry);
+        }
+        if(!same){
+          target=el(card,'',space+'margin-top:6px','details');
+          target.dataset.fold631='candy654-'+g.id;
+          el(target,'查看长期毕业队 · '+doneN+'/6 已毕业',soft+';cursor:pointer;padding:6px 0','summary');
+          if(!lineup)target.open=true;
+        }
+      }
+      const grid=el(target,'','');
       grid.className='eg565-team-grid';
       for(const m of members){
         const cell=el(grid,'',space+'display:flex;flex-direction:column;align-items:center;gap:3px;padding:5px 4px;border-radius:8px;background:#0f1b2c;text-align:center');

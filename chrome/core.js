@@ -772,7 +772,7 @@ function eventSignature(snap,kind,selected){
     const links=[];
     const base=inputHash(JSON.stringify([snap.seed?.since,snap.seed?.id,snap.dexShiny,snap.dexCaught,
       snap.mons.map(m=>{if(m.link89)links.push(m.u);return [m.u,m.i,m.l,m.r,!!m.s,battleTaste403(m.taste),m.b,m.w||'box',!!m.link89,m.s?m.c:null,m.s?m.o:null]})]));
-    const prefix=base+'|replay412.ff1|';
+    const prefix=base+'|replay412.cf654|';
     row={owner:snap.seed?.id,since:snap.seed?.since,links,prefix,
       bloc:base+'|'+(snap.bloc?.played||'')+'|'+(snap.bloc?.runs??''),
       team:Array.isArray(snap.eventTeams?.candy)?Array.from(snap.eventTeams.candy):null,

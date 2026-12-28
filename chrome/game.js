@@ -11621,7 +11621,10 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     }
     if(f.k==='candy'||f.k==='bloc'){const arg=f.k==='candy'?f.type:f.bid;
       const checked=PCP.checkedTeam403?.(SNAP,f.k,arg,f.taste,verified403[f.k]);
-      if(checked)return checked;
+      if(f.k==='candy'){
+        const daily=PCF.daily654(SNAP,arg,EVTP,verified403.candy,checked);
+        if(daily)return daily;
+      }else if(checked)return checked;
       if(!arg||!EVTP)return null;const l=EVTP['last|'+f.k+'|'+arg];const e=l&&EVTP[l.key];const r=e&&e.res;if(!r?.team||f.k==='candy'&&r.preview314||f.k==='bloc'&&r.taste!==f.taste||r.eventSignature!==PCP.eventSignature(SNAP,f.k))return null;
       if(f.k==='candy'&&PCP.raidGuard106(SNAP).held.some(id=>r.team.some(u=>String(u)===id)))return null;
       if(r.pending314&&EVTP.resume314!==l.key){
@@ -12405,6 +12408,10 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       const race=PCC.bossRace647?.({win:confirmed449.current,trial:confirmed449.currentTrial},confirmed449,confirmed449.upgrade);
       h+=race?'<div class="pm-r" data-race647>'+(exact640?'换前 → 换后':'当前队 → 候选队')+' · '+esc(race)+'</div>':
         '<div class="pm-r">换前 '+bossPct(confirmed449.current)+' → '+(exact640?'换后 ':'推荐 ')+bossPct(confirmed449.win)+' · 模拟胜率</div>';
+    }
+    if(f.k==='candy'&&!rec.quick&&rec.graduation654&&!compact){
+      const reason=PCF.reason654(rec.graduation654,rec.team,rec.floors,i=>SP?.[i]?.n||'#'+i);
+      if(reason)h+='<div class="pm-r" data-compare654>'+esc(reason)+'</div>';
     }
     if(f.k==='candy'&&rec.quick&&!applied315){
       h+='<div class="pm-r"><button type="button" class="pm-tg" data-pcp-resume="use315">先用初筛队</button> <button type="button" class="pm-tg" data-pcp-resume="retry315">重试复核</button></div>';

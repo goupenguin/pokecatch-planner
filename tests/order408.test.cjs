@@ -3,8 +3,8 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),vm=require('nod
 const worker=fs.readFileSync('chrome/candy-worker.js','utf8');
 const engine=fs.readFileSync('chrome/candy-engine.js','utf8');
 assert(engine.includes('pcpReplay123.order408(We,oa)'));
-assert(worker.includes('Game.pcpReplay123={order408,'));
-assert(worker.includes('const order408=globalThis.PCPOrder408;'));
+assert(engine.includes('We.sort((na,ze)=>ze.spe-na.spe||oa()-.5)'));
+assert(!worker.includes('order408,'),'candy uses the current browser’s native tie comparisons');
 const tower=fs.readFileSync('chrome/tower-engine.js','utf8');
 assert(tower.includes('PCPOrder408(Re,la)'));
 const order=vm.runInNewContext(fs.readFileSync('chrome/turn-order.js','utf8')+'\nPCPOrder408');

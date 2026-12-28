@@ -877,8 +877,46 @@ F.swaps450=(team,m)=>{
   return rows;
 };
 // Keep ordered UIDs. A different lead can change the entire run.
-F.shortlist314=(snap,res,table,day)=>{
-  const free=F.candyPool494(snap).filter(m=>F.available141(m)&&F.supports140(m));
+// The endgame sheet names forms, not interchangeable species. Resolve its
+// exact order against the live box once, before any ranking or pruning.
+F.graduation654=(mons,eg,type,held=[])=>{
+  const row=eg?.candy?.[type];
+  if(!Array.isArray(row)||row.length!==6)return null;
+  const key=(i,s)=>i+':'+Number(!!s),wanted=new Set(row.map(([i,s])=>key(i,s)));
+  const alt=eg.allMega?.candy?.[type];
+  if(alt)for(const [i,s] of alt)wanted.add(key(i,s));
+  const locked=new Set(held.map(String)),found=new Map(),blocked=new Map();
+  for(const m of mons){
+    if(!m||m.u==null||String(m.u).startsWith('f:'))continue;
+    const k=key(m.i,m.s);
+    if(!wanted.has(k))continue;
+    const reason=locked.has(String(m.u))?'团战留队':m.link89?'联区中':m.w==='pension'?'在培育屋':
+      m.w==='candy'?'在糖厂':!F.available141(m)?(/^under/.test(m.w)?'在地下':'外出中'):
+      F.ready()&&!F.supports140(m)?'缺招式资料':'';
+    if(reason){blocked.set(k,reason);continue}
+    const value=(+m.l||0)+101*(+m.r||0)+Math.max(0,...Object.values(m.taste?.up||{}).map(Number))/30;
+    if(!found.has(k)||value>found.get(k).value)found.set(k,{m,value});
+  }
+  const resolve=spec=>{
+    const team=spec.map(([i,s])=>found.get(key(i,s))?.m);
+    return team.length===6&&team.every(Boolean)&&F.legal(team)?team.map(m=>m.u):null;
+  };
+  const team=resolve(row),other=alt&&resolve(alt);
+  const missing=row.filter(([i,s])=>!found.has(key(i,s))).map(([i,s])=>[i,s,blocked.get(key(i,s))||'未拥有']);
+  return {team,missing,...(other&&!F.same654(team,other)?{other}:{})};
+};
+F.same654=(a,b)=>Array.isArray(a)&&a.length===6&&b?.length===6&&a.every((u,j)=>String(u?.u??u)===String(b[j]?.u??b[j]));
+// The actual displayed lineup and its baseline are kept together, including
+// on the 12 -> 32 -> 256 replay path. Never infer a win from a partial run.
+F.comparison654=(ref,rows)=>{
+  if(!ref)return null;
+  if(!ref.team)return {missing:ref.missing};
+  const row=rows.find(x=>F.same654(x.team,ref.team));
+  if(!row?.floors?.length)return null;
+  return {team:ref.team,floors:row.floors};
+};
+F.shortlist314=(snap,res,table,day,reference,held)=>{
+  const free=F.candyPool494(snap,held).filter(m=>F.available141(m)&&F.supports140(m));
   const by=new Map(free.map(m=>[String(m.u),m])),teams=[],seen=new Set();
   const add=t=>{
     if(t.length!==6||!t.every(Boolean)||!F.legal(t))return;
@@ -887,6 +925,7 @@ F.shortlist314=(snap,res,table,day)=>{
   };
   const team=res.team.map(u=>by.get(String(u)));
   add(team);if(!teams.length)return [];
+  for(const ids of [reference?.team,reference?.other])if(ids)add(ids.map(u=>by.get(String(u))));
   const outside=(res.top314||[]).map(u=>by.get(String(u))).filter(m=>m&&!team.includes(m));
   // Try every legal position for the two leading reserves. Keep the
   // original lead challenger even if both earlier reserves conflict.
@@ -998,7 +1037,7 @@ F.replay404=(snap,mons,day,type,n,storage)=>{
   const P=G.PCP,owner=P?.ugOwner(snap);
   if(!owner||!Array.isArray(mons)||mons.length!==6||!F.legal(mons)||![12,32,256].includes(n))return null;
   const stats=['atk','def','spa','spd','spe'];
-  const sig=JSON.stringify(['candy-replay566.ff1',owner,day,type,F.maxDexFromSnap(snap),true,
+  const sig=JSON.stringify(['candy-replay654.native',owner,day,type,F.maxDexFromSnap(snap),true,
     snap.buddy,snap.story?.unlocked,snap.story?.badges,snap.dexCaught,snap.dexShiny,
     mons.map(m=>[m.u,m.i,m.l,m.r,!!m.s,m.b||[],m.taste?.h,stats.map(k=>m.taste?.up?.[k]||0)])]);
   const key=P.inputHash(sig)+'-'+P.inputHash([...sig].reverse().join(''));
@@ -1033,11 +1072,49 @@ F.replay404=(snap,mons,day,type,n,storage)=>{
 };
 F.compareSettled450=(a,b)=>(a.payout?.mean??a.reward)-(b.payout?.mean??b.reward)||
   (a.payout?.low??a.rewardLow??0)-(b.payout?.low??b.rewardLow??0)||(a.avg??a.score)-(b.avg??b.score);
-F.final314=(res,results)=>{
-  const rows=results.slice().sort((a,b)=>F.compareSettled450(b,a));
+F.compareTeams654=(a,b,ref)=>F.compareSettled450(a,b)||
+  (ref?.team?Number(F.same654(a.team,ref.team))-Number(F.same654(b.team,ref.team)):0);
+F.final314=(res,results,ref=res.graduation654)=>{
+  const rows=results.slice().sort((a,b)=>F.compareTeams654(b,a,ref));
   const win=rows[0];
   return {kind:'candy',type:res.type,eventSignature:res.eventSignature,maxDex:res.maxDex,cal:1,
+    graduation654:F.comparison654(ref,rows),
     trials314:win.floors.length,light314:win.floors.length<32,deep314:!!res.deep314||win.floors.length>=32,rows314:rows.map(({team,floors})=>({team,floors})),...win};
+};
+// One decision for the native picker and the training hub. A current verified
+// training result can include additional challengers. Never compare unlike
+// sample sizes by their raw mean, or replace a long run with a shorter one.
+F.daily654=(snap,type,plans,proof,checked)=>{
+  const P=G.PCP;
+  if(!snap?.mons||!type||snap.lockOnly||snap.candy?.run)return null;
+  const measured=checked===undefined?P.checkedTeam403(snap,'candy',type,null,proof):checked;
+  const pick=measured&&{...measured,graduation654:proof?.graduation654};
+  const entry=plans?.[plans?.['last|candy|'+type]?.key],r=entry?.res;
+  if(!r||r.kind!=='candy'||r.type!==type||r.preview314||r.pending314||r.failed314||
+      ![12,32,256].includes(r.trials314)||r.floors?.length!==r.trials314||
+      !r.floors.every(f=>Number.isInteger(f)&&f>=0)||!F.same654(r.team,r.team)||
+      r.eventSignature!==P.eventSignature(snap,'candy')||!r.stamp150||r.stamp150!==P.candyStamp150(snap,r.team)||
+      !P.eventDaily(snap,'candy').left||P.raidGuard106(snap).held.some(id=>r.team.some(u=>String(u)===String(id))))return pick||null;
+  if(pick){
+    if(pick.trials314>r.trials314)return pick;
+    if(pick.trials314===r.trials314&&(!pick.floors||
+      F.compareTeams654({payout:F.rewardScore(pick.floors),avg:pick.floor,team:pick.team},
+        {payout:F.rewardScore(r.floors),avg:r.avg,team:r.team},r.graduation654||pick.graduation654)>=0))return pick;
+  }
+  return {team:r.team,evt:'candy',at315:entry.at,key315:plans['last|candy|'+type].key,quick:false,
+    trials314:r.trials314,floor:r.avg,floors:r.floors,lo:r.lo,hi:r.hi,rewards:r.rewards,cal:1,graduation654:r.graduation654};
+};
+F.reason654=(ref,team,floors,name)=>{
+  if(!ref)return '';
+  const label=(i,s)=>(s?'✨':'普通')+name(i);
+  if(!ref.team)return ref.missing?.length?'毕业队暂缺 · '+ref.missing.map(([i,s,why])=>label(i,s)+'（'+why+'）').join('、'):'毕业队不能同队';
+  if(!ref.floors?.length||ref.floors.length!==floors?.length)return '';
+  if(F.same654(team,ref.team))return '按毕业队原顺序出战';
+  const avg=a=>(a.reduce((x,y)=>x+y,0)/a.length).toFixed(1);
+  const a=F.rewardScore(ref.floors),b=F.rewardScore(floors);
+  const why=b.mean>a.mean?'平均糖果经验更高':b.low>a.low?'最低糖果收益更高':'平均层数更高';
+  const reordered=team.every(u=>ref.team.some(v=>String(v)===String(u?.u??u)));
+  return (reordered?'调整站位':'换人')+' · '+why+' · 毕业队 '+avg(ref.floors)+' → 今日队 '+avg(floors)+' 层';
 };
 F.teamScore=(floors,gaps=0,count=1)=>{
   const value=F.rewardScore(floors),avg=floors.reduce((a,b)=>a+b,0)/floors.length;

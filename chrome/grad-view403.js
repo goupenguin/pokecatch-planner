@@ -560,7 +560,11 @@ function screen(box,res,job,api){
   const line=add(metrics,'',space+'display:flex;gap:7px;flex-wrap:wrap;align-items:baseline');
   const n=candy?accurate.n:now.n;
   add(line,(candy&&api.pending?'暂定队伍':'建议队伍')+' · 平均 '+fmt(now.score)+' '+unit,'font-size:17px;font-weight:750;color:#f3f8ff');
-  if(candy)add(line,n+' 趟',soft+';color:#a5e2dc');
+  if(candy){
+    add(line,n+' 趟',soft+';color:#a5e2dc');
+    const reason=PCF.reason654(now.graduation654,now.team,now.floors,name);
+    if(reason)add(metrics,reason,soft+';color:#a5e2dc').dataset.compare654='';
+  }
   add(metrics,'每'+(candy?'趟 ':'场 ')+reward(now),soft);
   add(base,candy?'过 '+gate+' 层 '+now.hits+'/'+n+' 趟':now.runs.map((v,i)=>'第 '+(job.used+i+1)+' 场 '+v.step+' 档').join(' · '),soft+';color:#a5e2dc;margin-top:6px');
   if(!candy&&res.skills433){
@@ -967,7 +971,7 @@ function proof416(j,r,trialCount=0){
   if(j.kind==='candy'){
     const check=PCF.replay404(j.snap,r.team,j.day,j.arg,trialCount);
     if(!check||!r.floors||!r.receipts)return;
-    Object.assign(proof,{key414:check.key,floors:r.floors,receipts:r.receipts,before495:j.snap.eventTeams?.candy??null});
+    Object.assign(proof,{graduation654:r.graduation654,key414:check.key,floors:r.floors,receipts:r.receipts,before495:j.snap.eventTeams?.candy??null});
   }
   if(PCP.checkedTeam403(j.snap,j.kind,j.arg,j.taste,proof))return {['pcpChecked403_'+j.kind]:proof};
 }
@@ -1122,7 +1126,10 @@ function fromPlan416(job,plans){
   if(prior?.eventSignature===PCP.eventSignature(job.snap,job.kind)&&!prior.preview314&&
     (job.kind==='candy'?prior.type===job.arg:prior.taste===job.taste&&prior.attempt===job.used+1)){
     job.team=prior.team;
-    if(job.kind==='candy'&&Array.isArray(prior.rows))job.challengers557=prior.rows.slice(0,4).map(r=>r?.team).filter(Array.isArray);
+    const rows=prior.rows314||prior.rows;
+    if(job.kind==='candy'&&prior.trials314&&prior.graduation654&&Array.isArray(prior.rows314))
+      job.slate654=prior.rows314.map(r=>r.team);
+    if(job.kind==='candy'&&Array.isArray(rows))job.challengers557=rows.filter(r=>Array.isArray(r?.team)&&!PCF.same654(r.team,prior.team)).slice(0,4).map(r=>r.team);
   }
   return job;
 }
