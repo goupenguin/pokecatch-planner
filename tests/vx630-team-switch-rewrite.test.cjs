@@ -9,6 +9,7 @@ function section(a,b,src=game){
   return src.slice(start,end);
 }
 const api=[
+  section('function owner179(','function eligible179('),
   section('function syncedEventSlots560(','function ugLendOffers440(',core),
   section('function friendTab472(','function clearPickerFilters560('),
   section('const busyCell620=', 'function friendCard472('),
@@ -37,9 +38,9 @@ async function exercise(){
     offerSave:noop,swallow588:(_,e)=>{throw e},rawSave:()=>null,undergroundSnap106:s=>s,
     saveSnapshot:{mons:own.map(u=>({u,w:'box'}))},openEventPicker:async()=>picker,
     friendCard472:t=>t&&{u:t.dataset.uid,tier:1},sameFriend472:(a,b)=>a.u===b?.u,
-    PCP:{syncedEventSlots560,slim:s=>s,ugRoster:()=>({canPick:()=>true,reason:()=>false,valid:()=>true}),
+    PCP:{ugOwner:window.PCP.ugOwner,syncedEventSlots560,slim:s=>s,ugRoster:()=>({canPick:()=>true,reason:()=>false,valid:()=>true}),
       ugResolveSlots:()=>({active:new Set()}),inputHash:u=>u,ugLendSave440:()=>({copies:Object.fromEntries(local)})},
-    PCC:{BOSSRULE:{},teamLegal:ms=>new Set(ms.map(m=>m.u)).size===ms.length}
+    PCC:{isZoneBoss671:window.PCC.isZoneBoss671,bossRegion670:window.PCC.bossRegion670,BOSSRULE:{},teamLegal:ms=>new Set(ms.map(m=>m.u)).size===ms.length}
   });
   for(const btn of document.querySelectorAll('[data-tab]'))btn.onclick=()=>{
     for(const b of document.querySelectorAll('[data-tab]'))b.classList.toggle('on',b===btn);
@@ -110,6 +111,24 @@ async function exercise(){
   expect(taps===3&&drags===0,'retain matching subsequence');
   await run('under:1',3,[],['f:1','a','b'],{loan:true,turbo:true});
   await run('zone:150',6,['a','b'],own.slice(0,6),{loan:true,away:true});
+  // A loan may arrive after a trainer change, trip or new linked region.
+  // Do not even remove the occupied first slot on a stale second read.
+  for(const [update,why] of [
+    [{trainer:{id:33,since:101}},/存档已切换/],
+    [{under:{slots:[{mons:[{uid:'e'}]}]}},/已被占用/],
+    [{pension:{mons:[{mon:{uid:'e'}}]}},/已被占用/],
+    [{link:{to:'kalos'}},/地区变了/],
+    [{mons:source.mons.filter(m=>m.uid!=='e')},/已被占用/],
+    [{mons:source.mons.map(m=>m.uid==='e'?{...m,shiny:true}:m)},/队员变了/]
+  ]){
+    const prev=saves;
+    let reads=0,err='';
+    window.readFullSaveForTeam=()=>++reads===1?source:{...source,...update};
+    try{await run('zone:150',6,['old','a'],[...own.slice(0,5),'f:1'],{loan:true})}catch(e){err=e.message}
+    expect(reads>=2&&why.test(err),'stale preflight '+err);
+    expect(saves===prev&&eq(team,['old','a'])&&eq(source.eventTeams['zone:150'],team),'kept original lineup');
+  }
+  window.readFullSaveForTeam=()=>source;
   await run('league:kanto',6,['b'],own.slice(0,6),{loan:true,away:true});
   await run('raid',6,['b','a','f:2','f:1'],['a','b',...friends],{loan:true,daily:true});
   await run('raid',6,['a','b',...friends],['a','b','f:1'],{loan:true,daily:true});
@@ -171,7 +190,7 @@ async function exercise(){
       for(const viewport of [{width:390,height:844},{width:1280,height:800}]){
         const page=await browser.newPage({viewport}),errors=[];
         page.on('pageerror',e=>errors.push(String(e)));
-        await page.addScriptTag({path:'chrome/team-switch630.js'});
+        for(const file of ['core','calc','team-switch630'])await page.addScriptTag({path:'chrome/'+file+'.js'});
         await page.addScriptTag({content:api});
         const result=await page.evaluate(exercise);
         assert.deepEqual(errors,[]);

@@ -24,6 +24,7 @@ const staleSeg = game.split('\n').map((l, i) => [i + 1, l]).filter(([, l]) =>
 assert.deepEqual(staleSeg, [], 'found unguarded #evt-seg selector: ' + JSON.stringify(staleSeg));
 
 const api = [
+  section('function owner179(', 'function eligible179('),
   section('function syncedEventSlots560(', 'function ugLendOffers440(', core),
   section('function friendTab472(', 'function clearPickerFilters560('),
   section('const busyCell620=', 'function friendCard472('),
@@ -103,6 +104,7 @@ async function exercise() {
       ugLendSave440: () => ({ copies: {} })
     },
     PCC: {
+      isZoneBoss671: window.PCC.isZoneBoss671, bossRegion670: window.PCC.bossRegion670,
       BOSSRULE: { elite: 'elite', ug: 'ug', plain: 'plain' },
       teamLegal: ms => new Set(ms.map(m => m.u)).size === ms.length
     }
@@ -307,7 +309,7 @@ async function exercise() {
         const page = await browser.newPage({ viewport });
         const errors = [];
         page.on('pageerror', e => errors.push(String(e)));
-        await page.addScriptTag({ path: 'chrome/team-switch630.js' });
+        for (const file of ['core', 'calc', 'team-switch630']) await page.addScriptTag({ path: 'chrome/' + file + '.js' });
         await page.addScriptTag({ content: api });
         const res = await page.evaluate(exercise);
         assert.deepEqual(errors, []);
