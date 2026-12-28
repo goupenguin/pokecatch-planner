@@ -1,11 +1,10 @@
 {
-  "version": "6.4.2",
-  "summary": "6.4.2：挂机涨经验时，读档只检查变化的那几组队员。图鉴没变就沿用上次已确认的记录，换号、换队或同步中断时重新核对。",
-  "sha256": "a53c6e72553df76a2833b6176ffaab47a109165258623b1c0273d8821ff0bd27",
-  "firefoxSha256": "a64339d2e531002d37d0cca9de669fcc19683ea3182848a6f01e00270ea48ac1",
-  "userscriptSha256": "8f4d3501e88293fd598ecfc2b2d4798312b7fda79d45b4c5f88a4b9c400e3001",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/e7afb630966178e7f75b2299b4ed3583eadc1833/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/e7afb630966178e7f75b2299b4ed3583eadc1833/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/e7afb630966178e7f75b2299b4ed3583eadc1833/pcplanner.user.js",
-  "revision": "e7afb630966178e7f75b2299b4ed3583eadc1833"
+  "version": "6.4.3",
+  "summary": "6.4.3：对战塔换目标时，只补算没试过的组合。已验证的队员直接按新目标重新排，显示过层次数、奖励和要用的糖。",
+  "sha256": "3f50cc54cc74cffbc90427364a5cd2e19e15666138e61156c36c70a47bc9e9f6",
+  "firefoxSha256": "57181fc5c35775d924742e478f358bf6cd48d49b561837a14eafb660ea98049d",
+  "userscriptSha256": "6b8e3785054bf6978f4cfd451e38c83c436ab83dbc6a19662540420ee0af83a4",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
