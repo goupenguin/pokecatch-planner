@@ -12,7 +12,7 @@ function take(x,y,start=0){
 const src=take('function friendSlots472','let fillOpenPicker')+take('function ugGain514','(function(){')+
  take('function validEntry411','// Several activities')+
  take('function arReadSave(','function advNow')+take('function owner179(','function eligible179')+
- take('fillOpenPicker=async','function nextEventMove')+
+ take('function pickerProblem669(','function nextEventMove')+
  take('const valid=()=>s.friend472===a&&matches()', 'const finish=text=>',game.indexOf('function friendLane472'))+
  take('const priorityTag633=', ';\n')+';\n'+
  take('const apply=async(data,cached=false)=>','const previous=memo507.get(key);',game.indexOf('function friendLane472'))+
@@ -29,6 +29,7 @@ async function scenario(mode,change,retain){
  const wanted=own.map(m=>m.u).concat([...local.keys()]);
  const a={size:daily?6:ids.length,day,daily,local,ug},s={day,target,size:a.size,owner:PCP.ugOwner({seed}),friend472:a};
  let visibleIds=slots.slice(),status='',moves=0,reads=0;
+ const notices=[];
  const pk={querySelectorAll:()=>visibleIds.map(uid=>({dataset:{uid}})),querySelector:()=>true};
  function mutate(){
    if(change==='switch')save.trainer.id++;
@@ -44,7 +45,7 @@ async function scenario(mode,change,retain){
  if(retain)mutate();
  const no=()=>false,yes=()=>true,worker={};
  const friend={uid:'q',status:'accepted',lend:change==='withdrawn'?[]:guests.map(m=>({u:m.u.split(':')[2],id:m.i,level:m.l,rank:m.r,shiny:!!m.s}))};
- const c={PCP,window:{Cloud:{friends:{loaded:true,list:[friend]}}},pk,s,a,active472:a,worker,day,target,owner:s.owner,saveSnapshot:{seed},ug,daily,slots,local,
+ const c={PCP,swallow588:key=>notices.push(key),window:{Cloud:{friends:{loaded:true,list:[friend]}}},pk,s,a,active472:a,worker,day,target,owner:s.owner,saveSnapshot:{seed},ug,daily,slots,local,
     monOf:u=>own.find(m=>m.u===u),matches:yes,visible:yes,paused:false,pureAFK:false,PREF:{mark:true},ugPinned8:false,
     dead:no,conflict103:no,wildDomGuard207:no,document:{hidden:false},PCC:{teamLegal:yes,bossPace514:()=>''},rule:{},msg:{},SP:{},
     f:{k:ug?'ug':daily?'pair':mode==='league'?'league':'boss'},key:'fixture',snap:{seed},snapshot20:()=>c.snap,
@@ -54,9 +55,10 @@ async function scenario(mode,change,retain){
       opts.check();moves++;visibleIds=u.slice();save.eventTeams[k]=u.slice();mutate();return {ok:true};
     }};
  vm.runInNewContext(src,c);
- const result={team:wanted,better:true};
+ const result={team:wanted,better:true,bonus:2};
  await worker.onmessage({data:{t:'done',result,res:{borrow440:result}}});
- return {status,moves,reads,confirmed:!!a.confirmed};
+ assert(!notices.includes('team.unexpected'),mode+' '+change+' '+status);
+ return {status,moves,reads,confirmed:!!a.confirmed,notices};
 }
 if(process.argv.includes('--counts')){
  (async()=>{
@@ -74,7 +76,9 @@ for(const mode of Object.keys(modes)){
  test(mode+' control',async()=>{
    const ok=await scenario(mode,'none',false);assert.equal(ok.confirmed,true,ok.status);
    assert.match((await scenario(mode,'switch',false)).status,/存档已切换/);
-   assert.match((await scenario(mode,'copy',false)).status,/借宠回执未确认/);
+   const mismatch=await scenario(mode,'copy',false);
+   assert.match(mismatch.status,/借宠回执未确认/);
+   assert.deepEqual(mismatch.notices,['team.receipt']);
    assert.match((await scenario(mode,'used',false)).status,/借用状态已变化/);
    assert.match((await scenario(mode,'none',true)).status,/已核对当前队/);
  });
