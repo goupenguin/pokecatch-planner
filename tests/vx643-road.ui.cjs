@@ -6,7 +6,7 @@ const depth=Number(process.argv[3])||12;
 const compare=process.argv.includes('--compare');
 const original=new Map();
 if(compare)for(const file of ['chrome/evtworker.js','chrome/grad-view403.js']){
- original.set(file,require('node:child_process').execFileSync('git',['show','e6d1cfe3:'+file],{windowsHide:true,maxBuffer:2e6}));
+ original.set(file,require('node:child_process').execFileSync('git',['show','bad9529d:'+file],{windowsHide:true,maxBuffer:2e6}));
 }
 async function run(baseline){
  const shot=tag=>'dist/vx643-'+engine+'-'+width+(depth===32?'-32':'')+(baseline?'-base':'')+'-'+tag+'.png';

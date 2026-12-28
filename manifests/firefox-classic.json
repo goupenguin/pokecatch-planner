@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "6.5.0",
-  "description": "6.5.0：地下普通派遣不再因经验和糖果变化反复重算。精算会核对途中升级，首领按本区预设队比较用时。",
+  "version": "6.5.1",
+  "description": "6.5.1：每轮最多练两只时，连续几轮共用已加载的资料。收起或停止就释放计算线程，重新展开已算完的结果无需等待。",
   "browser_specific_settings": {
     "gecko": {
       "id": "{b527ddfa-b202-4855-9cf2-3094e3c1ab10}",
