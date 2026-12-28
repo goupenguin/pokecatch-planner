@@ -58,6 +58,25 @@ const flush=async()=>{for(let i=0;i<8;i++)await Promise.resolve()};
   assert.equal(n,2);
   for(let i=0;i<20;i++){x.window.dispatchEvent({type:'keydown',isTrusted:true});await flush()}
   assert.equal(n,3);
+  // Repeated denials should respect the same retry budget without repainting the same warning.
+  let attempts=0;
+  const deny=setup({request:async()=>{attempts++;throw Error('denied')}});
+  deny.run();await flush();
+  const status=deny.nodes[0],writes={text:0,display:0};
+  for(const [obj,key,kind] of [[status,'textContent','text'],[status.style,'display','display']]){
+    let value=obj[key];
+    Object.defineProperty(obj,key,{get(){return value},set(v){value=v;writes[kind]++}});
+  }
+  for(let i=0;i<10;i++){
+    deny.document.hidden=true;deny.document.dispatchEvent({type:'visibilitychange'});
+    deny.document.hidden=false;deny.document.dispatchEvent({type:'visibilitychange'});await flush();
+    deny.window.dispatchEvent({type:'focus'});await flush();
+    deny.window.dispatchEvent({type:'pointerdown',isTrusted:true});await flush();
+  }
+  assert.equal(attempts,31);
+  assert.match(status.textContent,/拒绝/);
+  assert.equal(status.style.display,'block');
+  assert.deepStrictEqual(writes,{text:0,display:0});
   const activeLocks=[];
   const y=setup({request:async()=>{const k=lock();activeLocks.push(k);return k}});
   y.document.documentElement.dataset.pcpInst='A';

@@ -25,9 +25,39 @@
   const status=document.createElement('div');
   status.setAttribute('data-pcp','wake-status');
   status.setAttribute('role','status');
-  Object.assign(status.style,{position:'fixed',right:'10px',top:'calc(env(safe-area-inset-top, 0px) + 8px)',zIndex:'2147483647',padding:'3px 6px',borderRadius:'5px',background:'#372b16',color:'#fff',font:'12px sans-serif',pointerEvents:'none',display:'none'});
-  root.appendChild(status);
-  function show(message){status.textContent=message;status.style.display=message?'block':'none'}
+  // The public client inserts #app into body once its CSS is ready. When
+  // that happens after document_idle, move the same notice beside Save.
+  let waiting=null,inline=false,lastMessage='';
+  Object.assign(status.style,{borderRadius:'5px',background:'#372b16',color:'#ffe8ac',
+    pointerEvents:'none',display:'none',textAlign:'center',whiteSpace:'pre-line'});
+  function stopWaiting(){waiting?.disconnect();waiting=null}
+  function attach(){
+    const actions=document.querySelector?.('#topbar > .tb-acts');
+    if(typeof actions?.before!=='function')return false;
+    stopWaiting();
+    inline=true;
+    Object.assign(status.style,{position:'',right:'',top:'',zIndex:'',flex:'none',
+      padding:'2px 3px',font:'12px/1.25 system-ui,sans-serif'});
+    actions.before(status);
+    return true;
+  }
+  if(!attach()){
+    Object.assign(status.style,{position:'fixed',right:'10px',top:'calc(env(safe-area-inset-top, 0px) + 8px)',
+      zIndex:'2147483647',padding:'3px 6px',font:'12px sans-serif'});
+    root.appendChild(status);
+  }
+  function show(message){
+    lastMessage=message;
+    if(!message)stopWaiting();
+    else if(!inline&&!waiting&&!attach()&&document.body&&typeof MutationObserver==='function'){
+      waiting=new MutationObserver(()=>{if(!disposed&&attach())show(lastMessage)});
+      waiting.observe(document.body,{childList:true});
+    }
+    const text=inline?message.replace('屏幕常亮不可用（','常亮未开启\n').replace('）',''):message;
+    if(status.textContent!==text)status.textContent=text;
+    const display=message?'block':'none';
+    if(status.style.display!==display)status.style.display=display;
+  }
   const supported=!!(navigator.wakeLock&&typeof navigator.wakeLock.request==='function');
   function stale(){
     if(disposed)return true;
@@ -101,7 +131,7 @@
   function onProbe(e){if(stale()){dispose();return}if(!disposed&&status.isConnected&&inst&&root?.dataset?.pcpInst===inst)e.preventDefault?.()}
   function dispose(){
     if(disposed)return;
-    disposed=true;generation++;unbindGesture();dropLock();status.remove();
+    disposed=true;generation++;stopWaiting();unbindGesture();dropLock();status.remove();
     document.removeEventListener('visibilitychange',visibility);
     window.removeEventListener('pagehide',onPageHide);
     window.removeEventListener('pageshow',onPageShow);

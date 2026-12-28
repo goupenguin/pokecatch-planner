@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "6.5.21",
-  "description": "6.5.21：平板队伍页展开悬浮条时避开搜索框和侧栏，减少隐藏倒计时的重复定位。",
+  "version": "6.5.22",
+  "description": "6.5.22：屏幕常亮不可用时，原因显示在保存按钮左边。游戏顶栏加载较慢时也会自动让开图标。",
   "browser_specific_settings": {
     "gecko": {
       "id": "{b527ddfa-b202-4855-9cf2-3094e3c1ab10}",
