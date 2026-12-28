@@ -559,7 +559,23 @@ function screen(box,res,job,api){
   const metrics=add(summary,'',space+'flex:1');
   const line=add(metrics,'',space+'display:flex;gap:7px;flex-wrap:wrap;align-items:baseline');
   const n=candy?accurate.n:now.n;
-  add(line,(candy&&api.pending?'暂定队伍':'建议队伍')+' · 平均 '+fmt(now.score)+' '+unit,'font-size:17px;font-weight:750;color:#f3f8ff');
+  const winner=candy&&!api.pending&&api.winner654;
+  if(winner){
+    // A deeper, already settled comparison can outlive this training batch.
+    // Keep gains paired with their original control, and name only one winner.
+    const byId=new Map(job.snap.mons.map(m=>[String(m.u),m]));
+    const live=winner.team.map(u=>byId.get(String(u)));
+    const card=add(box,'',space+'margin:7px 0;border-radius:10px;background:#153743;padding:8px 10px','details');
+    card.dataset.winner654='';
+    const head=add(card,'',space+'color:#88ebcb;font-weight:750','summary');
+    add(head,'今日出战 · '+winner.trials314+' 趟平均 '+fmt(winner.floor)+' 层');
+    const why=PCF.reason654(winner.graduation654,winner.team,winner.floors,name);
+    if(why)add(card,why,soft);
+    strip(card,live);
+    add(card,'下方按相同趟数比较培养前后的收益。',soft);
+    box.insertBefore(card,status);
+  }
+  add(line,(candy&&api.pending?'暂定队伍':winner?'培养对照':'建议队伍')+' · 平均 '+fmt(now.score)+' '+unit,'font-size:17px;font-weight:750;color:#f3f8ff');
   if(candy){
     add(line,n+' 趟',soft+';color:#a5e2dc');
     const reason=PCF.reason654(now.graduation654,now.team,now.floors,name);
@@ -1222,7 +1238,16 @@ function controller(makeWorker,url,name,portrait){
   const store=(globalThis.browser||globalThis.chrome)?.storage?.local;
   const cache=new Map(),picks=new Set(),roads=new Map(),targets=new Map();
   let depth=12,context,serial=0,worker,timer,el,summary,activeKey='',latest,exact,storedKey='',storedSlot,hadCache=false;
-  let roadControl,pending448,reserve450,changedKey450;
+  let roadControl,pending448,reserve450,changedKey450,plans654,proof654;
+  function selected654(job,accurate){
+    const row=accurate?.rows?.[0];
+    if(job.kind!=='candy'||!row?.floors||reserve450||pending448)return null;
+    const pick=PCF.daily654(job.snap,job.arg,plans654,proof654);
+    if(!pick||pick.trials314<accurate.n)return null;
+    if(pick.trials314===accurate.n&&(PCF.same654(pick.team,row.team)||
+       PCF.compareTeams654({team:pick.team,avg:pick.floor,payout:PCF.rewardScore(pick.floors)},row,pick.graduation654||row.graduation654)<=0))return null;
+    return pick;
+  }
   // A small level change on a low-rank reserve can wait until another
   // calculation. Never relax the event, storage or auto-selection signature.
   function reserveOnly450(job){
@@ -1349,8 +1374,10 @@ function controller(makeWorker,url,name,portrait){
     // shared proof too, since another tab can replace it between two opens.
     const publish=previous=>{
       if(!current(id)||pending448||reserve450)return;
-      if(PCF.keepProof654(job.snap,job.arg,previous,patch[key]))return;
-      save(patch);
+      const keep=PCF.keepProof654(job.snap,job.arg,previous,patch[key]);
+      proof654=keep?previous:patch[key];
+      if(!keep)save(patch);
+      if(keep&&exact?.rows?.[0]===r&&selected654(job,exact))paint();
     };
     if(known)publish(known[key]);
     else try{Promise.resolve(store.get(key)).then(data=>publish(data?.[key])).catch(()=>{})}catch(err){swallow403('grad.proof.read',err)}
@@ -1435,13 +1462,14 @@ function controller(makeWorker,url,name,portrait){
     function* combos(){
       for(const [key,entry] of cache)if(key.startsWith(activeKey+'|')&&entry.res?.kind===context.kind)yield entry;
     }
-    screen(el,latest,context,{snap:()=>context?.snap,changed:()=>!!pending448,name,portrait,picks,run,recalc557,stop,scope,inspect,road,swap448,showExact,accurate,pending,target,remember,combos,cacheHit:hadCache,sourceStamp642:!pending&&!reserve450&&!pending448?activeKey:null});
+    const winner654=pending?null:selected654(context,accurate);
+    screen(el,latest,context,{winner654,snap:()=>context?.snap,changed:()=>!!pending448,name,portrait,picks,run,recalc557,stop,scope,inspect,road,swap448,showExact,accurate,pending,target,remember,combos,cacheHit:hadCache,sourceStamp642:!pending&&!reserve450&&!pending448?activeKey:null});
     reserveHint493();
     if(!latest.now)clearTimeout(deadline476);
     else if(latest.kind==='bloc'||accurate?.rows?.[0])result476(!pending);
     else watch476(serial,el.querySelector('[data-status403]'));
     if(summary)summary.textContent=!latest.now?'查看今日培养':latest.kind==='candy'&&!accurate?'今日培养 · 正在配队…':
-      '今日培养 · 建议队伍 '+fmt(accurate?.rows?.[0]?.score??latest.now.score)+(latest.kind==='bloc'?' 档':' 层');
+      '今日培养 · 建议队伍 '+fmt(winner654?.floor??accurate?.rows?.[0]?.score??latest.now.score)+(latest.kind==='bloc'?' 档':' 层');
     // A main lineup update may have arrived before the first result. Expose
     // the refresh action now, even if no more save events follow.
     if(!pending&&pending448&&el.dataset.stage440==='done')freeze448();
@@ -1717,6 +1745,8 @@ function controller(makeWorker,url,name,portrait){
     // A picker result is optional input for the next comparison. Its arrival must
     // never remount a live comparison or reset the active progress indicator.
     fromPlan416(job,plans);
+    const changed654=job.kind==='candy'&&plans654!==plans;
+    plans654=plans;
     if(el===node&&node.isConnected)reattach493();
     if(el===node&&activeKey!==key&&job.kind==='candy'&&context?.kind==='candy'&&
        !worker&&!pending448&&!reserve450&&exact?.n>=12&&storedKey.startsWith(activeKey+'|')){
@@ -1727,7 +1757,10 @@ function controller(makeWorker,url,name,portrait){
     }
     if(activeKey===key&&el===node){
       if(pending448||reserve450)thaw450(node);
-      context=job;summary=head;updateClock435(node,job.snap);return;
+      context=job;summary=head;updateClock435(node,job.snap);
+      if(changed654&&exact&&!worker&&!pending448&&!reserve450&&
+         (node.querySelector('[data-winner654]')||selected654(job,exact)))paint();
+      return;
     }
     // Keep a finished comparison readable until the reader requests a new one.
     // Applies to both candy and bloc so background Giant Chasm leveling never wipes the page.
@@ -1762,7 +1795,7 @@ function controller(makeWorker,url,name,portrait){
       pending448=job;freeze448();
       return;
     }
-    stop();context=job;summary=head;el=node;activeKey=key;
+    stop();context=job;summary=head;el=node;activeKey=key;proof654=null;
     node.style.maxHeight=head?'65vh':'none';node.style.overflow=head?'auto':'visible';
     if(head)head.textContent='今日培养 · 正在比较奖励';
     run([],false,automatic);

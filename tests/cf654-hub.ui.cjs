@@ -113,6 +113,23 @@ async function run(engine){
     assert.equal(check.repeated,1);
     await page.evaluate(()=>PCEndgameView565.openFromPlanner());
     await live.waitFor();assert((await live.innerText()).includes(check.comparison));
+    // Simulate a separate tab finishing a deeper comparison. The old cached
+    // 12-run control remains paired with the training gains, never the picker.
+    const deep=await page.evaluate(async()=>{
+      const p=store654.pcpEvtPlan,r=p[p['last|candy|rock'].key].res;
+      const team=r.graduation654.team,byUid=new Map(snap654.mons.map(m=>[m.u,m]));
+      const day=PCP.ugDate(),floors=Array(32).fill(95);
+      const proof={...store654.pcpChecked403_candy,team,at:Date.now(),n:32,score:95,lo:95,hi:95,
+        key414:PCF.replay404(snap654,team.map(u=>byUid.get(u)),day,'rock',32).key,
+        floors,receipts:floors.map(f=>PCF.predictRewards(f)),graduation654:{team,floors},pay:PCF.predictRewardsAvg(floors)};
+      await browser.storage.local.set({pcpChecked403_candy:proof});
+      return PCF.daily654(snap654,'rock',p,proof)?.team;
+    });
+    assert.deepEqual(deep,info.graduate.team);
+    await page.waitForFunction(()=>document.querySelector('[data-daily654]')?.innerText.includes('32 趟'));
+    await page.getByRole('button',{name:'去今日糖厂看多打几层'}).click();
+    await page.waitForFunction(()=>document.querySelector('[data-winner654]')?.textContent.includes('32 趟'));
+    assert.equal(await page.evaluate(()=>store654.pcpChecked403_candy.n),32);
     assert.deepEqual(errors,[]);
     console.log('PASS',engine,'3 sizes',info.teams.length,'picker teams, replayed graduation once, proof and hub agree:',check.comparison);
   }catch(e){

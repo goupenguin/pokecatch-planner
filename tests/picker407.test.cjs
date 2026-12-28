@@ -25,8 +25,10 @@ require('./page407.cjs')(async(page,errors)=>{
      if(!dragged)return;
      const to=document.elementFromPoint(e.clientX,e.clientY),slot=to?.closest('.slot');
      if(slot){
-       const prev=slot.dataset.uid;slot.dataset.uid=dragged.dataset.uid;
-       if(prev)dragged.dataset.uid=prev;else delete dragged.dataset.uid;
+       // The event editor removes at the source and inserts at the destination.
+       const list=[...slots.children],ids=list.map(el=>el.dataset.uid);
+       const [uid]=ids.splice(list.indexOf(dragged),1);ids.splice(list.indexOf(slot),0,uid);
+       list.forEach((el,i)=>{if(ids[i])el.dataset.uid=ids[i];else delete el.dataset.uid});
      }else if(to?.closest('#evt-pc'))delete dragged.dataset.uid;
      dragged=null;
      mock.eventTeams[target]=[...slots.children].map(s=>+s.dataset.uid).filter(Boolean);store161();
