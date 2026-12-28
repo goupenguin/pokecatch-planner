@@ -385,6 +385,7 @@ pcpAppBus588.on(document,'click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;pcpAppBus588.on(document,'click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b||b.disabled||b.getAttribute('aria-disabled')==='true')return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(e){report588('bridge.reset',e)}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   pcpAppBus588.on(window,'message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['6.5.14','地下毕业队按现有成员列出先练的 30 只。重复地图一起试排十趟，比较再补 3 只或 6 只多挖几层。'],
   ['6.5.13','首领试算只比较本号当前列表，支持锁定好友。换号、断线或好友撤回后清除旧排名，保留手动试算队。'],
   ['6.5.12','6.5.12：队员涨经验、升级或进出战斗时，只重新读取有变化的那组成员，减少反复处理整个盒子的开销。'],
   ['6.5.11','修复首领计算器改口味时报错。借宠按所选场次复测，全胜再比速度。喂糖时核对数量，转用神奇糖前重查预留和开关。'],
@@ -3898,7 +3899,7 @@ pcpAppBus588.on(document,'toggle',e=>{
 function theoUgSection(dayRes){const T=theoUgPlan();if(!T||!T.zone)return '';
   let h=`<section class="card theo-sec"><h3>地下毕业配队 · ${C.ugBiomes().length} 个主题</h3><p class="sub">按能拿到的宝可梦都练满来算，各区不重复用同一只。${T.quick?'⏳ 还在找更好的。':''}</p>`;
   if(window.PCEndgameView565?.exclusiveUg(D.endgame565)){
-    h+='<div class="eg631-summary"><strong>⛏️ 36 只不撞车主力</strong><p>12 个主题各有 3 只主力。每天派 10 趟，遇到不同主题就不用抢人。'+(D.endgame565.ugWaves&&D.endgame565.ugBench?'同区连出时，点开看第 2、3 队和前 15 名替补。':'')+'</p><button type="button" data-jump="ug631">查看终极培养 → 地下通道</button></div>';
+    h+='<div class="eg631-summary"><strong>⛏️ 36 只不撞车主力</strong><p>'+(D.endgame565.ugTrips?'先练 30 只，就能试排 10 趟。地图重复也不会把同一只派两次。':'12 个主题各有 3 只主力。')+''+(D.endgame565.ugWaves&&D.endgame565.ugBench?'同区连出时，点开看第 2、3 队和前 15 名替补。':'')+'</p><button type="button" data-jump="ug631">'+(D.endgame565.ugTrips?'看先练哪 30 只，试排十趟':'查看终极培养 → 地下通道')+'</button></div>';
   }
   for(const b of C.ugBiomes()){const z=T.zone[b];if(!z){h+=`<p>${esc(BIOME[b]||b)} · 暂时凑不齐三只</p>`;continue}const mine=dayRes&&dayRes.zoneExcl&&dayRes.zoneExcl[b];const open=THEO_OPEN.has(b);
     h+=`<details class="theo-ug" data-theo-ug="${b}"${open?' open':''}><summary>${UG_ICON[b]||''} <b>${esc(BIOME[b]||b)}</b> → 模拟平均到 <b>第 ${z.floor.toFixed(0)} 层</b>${mine?`（你现在第 ${(+mine.floor).toFixed(0)} 层）`:''}</summary><div class="theo-body">${open?theoUgBody(b,z):'<p class="sub">正在算……</p>'}</div></details>`}

@@ -189,6 +189,194 @@ function ugFold(parent,key,title,fill){
   // Only create sprites and check the player's substitutes on first expansion.
   d.ontoggle=()=>{if(d.open){d.ontoggle=null;fill(d)}};
 }
+// These are fixed, disjoint graduate trios. Leave today's live picker and
+// its individual reservations, friend bonus and start-floor goals untouched.
+function ugPool663(data){
+  const eg=data?.eg,t=eg?.ugTrips;
+  if(!t||!exclusiveUg(eg)||eg.ugTripKey!==JSON.stringify(eg.ug))return null;
+  const keys=Object.keys(eg.ug),teams=keys.map(b=>eg.ug[b]);
+  if(keys.some((b,j)=>!Array.isArray(t[b])||t[b].length!==12||
+    !t[b].every(x=>Number.isInteger(x)&&x>0&&x<=32000)||
+    Math.round(t[b][j]*10/32)/10!==eg.ugFloors?.[b]))return null;
+  const groups=teams.map((pairs,j)=>{
+    const members=pairs.map(p=>data.byKey.get(p.join(':')));
+    if(members.some(m=>!m))return null;
+    const missing=members.filter(m=>m.status==='missing').length;
+    const todo=members.filter(m=>m.status==='todo').length;
+    const sum=keys.reduce((n,b)=>n+t[b][j],0);
+    return {j,members,missing,todo,sum};
+  });
+  if(groups.includes(null))return null;
+  // The smaller lists are prefixes. An upgrade never asks the player to
+  // replace a trio they just finished. Avoid extra catches first.
+  const order=groups.slice().sort((a,b)=>a.missing-b.missing||a.todo-b.todo||b.sum-a.sum||a.j-b.j).map(g=>g.j);
+  return {keys,groups,order,t};
+}
+// Rectangular Hungarian assignment. Rows are individual occurrences, even
+// when several have the same biome. Maximise the unrounded sum of floors.
+function ugAssign663(plan,route,size){
+  if(!plan||!Array.isArray(route)||!route.length||route.length>10||
+     ![10,11,12].includes(size)||route.some(b=>!plan.keys.includes(b)))return [];
+  const {order,t}=plan,n=route.length,m=size;
+  const u=new Int32Array(n+1),v=new Int32Array(m+1),p=new Uint8Array(m+1),way=new Uint8Array(m+1);
+  const min=new Int32Array(m+1),used=new Uint8Array(m+1);
+  for(let i=1;i<=n;i++){
+    p[0]=i;
+    min.fill(1e9);used.fill(0);
+    let j=0;
+    do{
+      used[j]=1;
+      const row=p[j],scores=t[route[row-1]];
+      let delta=1e9,next=0;
+      for(let k=1;k<=m;k++)if(!used[k]){
+        const cost=32000-scores[order[k-1]]-u[row]-v[k];
+        if(cost<min[k]){min[k]=cost;way[k]=j}
+        if(min[k]<delta){delta=min[k];next=k}
+      }
+      for(let k=0;k<=m;k++){
+        if(used[k]){u[p[k]]+=delta;v[k]-=delta}
+        else min[k]-=delta;
+      }
+      j=next;
+    }while(p[j]);
+    do{
+      const prev=way[j];p[j]=p[prev];j=prev;
+    }while(j);
+  }
+  const out=Array(n);
+  for(let j=1;j<=m;j++)if(p[j])out[p[j]-1]=order[j-1];
+  return out;
+}
+function ugShown663(snap,keys){
+  const u=snap?.under,P=G.PCP;
+  if(!u||!P?.ugDate||!P.ugResolveSlots||u.day!==P.ugDate()||!u.used||
+     !Array.isArray(u.regionBlocked)||!Array.isArray(u.slots)||!u.next)return [];
+  const extra=Math.min(3,Math.max(0,Math.floor(+u.extra||0)));
+  const size=Math.max(1+extra,u.slots.length),left=8+Math.min(2,extra)-(+u.sent||0);
+  if(size>4||left<=0)return [];
+  const {active}=P.ugResolveSlots(u.slots,size),shown=[];
+  for(let i=0;i<size&&shown.length<left;i++){
+    if(!active.has(i)&&keys.includes(u.next[i]))shown.push(u.next[i]);
+  }
+  return shown;
+}
+let rehearsal663;
+function ugTraining663(parent,data,snap,D,nm,plan,grid){
+  const {groups,keys,order,t}=plan;
+  const owner=G.PCP?.ugOwner?.(snap)||snap,day=G.PCP?.ugDate?.();
+  if(!rehearsal663||rehearsal663.owner!==owner||rehearsal663.day!==day)
+    rehearsal663={owner,day,size:10,manual:null};
+  const state=rehearsal663,shown=ugShown663(snap,keys);
+  const box=el(parent);
+  box.dataset.ug663='1';
+  const head=el(box,'⛏️ 地下十趟，先练哪 30 只？','','strong');
+  head.className='eg663-heading';
+  el(box,'十趟用十队，每只只上一次。先挑少抓、少练就能凑齐的队。条件相同，优先练在 12 张图上平均挖得更深的队。',soft);
+  const bar=el(box);
+  bar.className='eg663-picks';
+  const buttons=[10,11,12].map((size,i)=>{
+    const b=btn(bar,['先练 30 只','补到 33 只','全部 36 只'][i],false,()=>{
+      if(state.size!==size){state.size=size;refresh()}
+    });
+    b.dataset.pool663=String(size*3);
+    return b;
+  });
+  const counts=el(box),next=el(box,'',soft);
+  counts.dataset.counts663='1';
+  let paintRoute,paintList;
+  ugFold(box,'study663','看培养顺序和缺口',d=>{
+    const list=el(d);
+    paintList=()=>{
+      list.replaceChildren();
+      for(const [i,j] of order.slice(0,state.size).entries()){
+        const group=groups[j];
+        const row=el(list);
+        row.dataset.group663=String(j);
+        const caption='第 '+(i+1)+' 队'+(i<10?'':i===10?' · 补到 33 只':' · 补到 36 只');
+        el(row,caption+' · '+(BIOME_ZH[keys[j]]||keys[j])+'队 · 已毕业 '+(3-group.missing-group.todo)+'/3','','strong');
+        grid(row,data.eg.ug[keys[j]],'wave');
+      }
+    };
+    paintList();
+  });
+  ugFold(box,'route663','地图重复了？点地图，试排十趟',d=>{
+    const label=b=>BIOME_ZH[b]||b;
+    el(d,'一张图可以点多次。每次都把选好的地图一起算，在这批固定队伍里找出总层数最高的排法。',soft);
+    const selection=el(d),picks=el(d),controls=el(d);
+    selection.dataset.route663='1';
+    picks.className='eg663-maps';controls.className='eg663-picks';
+    function action(where,text,fn){
+      const button=btn(where,text,false,fn);
+      button.removeAttribute('aria-pressed');
+      return button;
+    }
+    const route=()=>state.manual??shown;
+    const mapButtons=keys.map(b=>{
+      const button=action(picks,label(b),()=>{
+        if(route().length>=10)return;
+        state.manual=[...route(),b];paintRoute();
+      });
+      button.dataset.map663=b;
+      return button;
+    });
+    const undo=action(controls,'撤回一趟',()=>{state.manual=route().slice(0,-1);paintRoute()});
+    const clear=action(controls,'清空',()=>{state.manual=[];paintRoute()});
+    const reset=action(controls,'带入今日地图',()=>{state.manual=null;paintRoute()});
+    reset.disabled=!shown.length;
+    const summary=el(d);
+    summary.dataset.total663='1';summary.setAttribute('aria-live','polite');
+    el(d,'按毕业后从 1 层出发估算，每队每图模拟 32 次。只试排自有队，不计借宠和掉落。今天能派谁、还剩几次，请看地下页。',soft);
+    const results=el(d);
+    results.className='eg663-results';
+    paintRoute=()=>{
+      const list=route(),n=list.length;
+      selection.textContent=(state.manual===null&&n?'今日空位显示的地图':'试排')+' · '+n+'/10'+(n?'　'+list.map(label).join(' → '):'　点下面的地图开始');
+      for(const b of mapButtons)b.disabled=n===10;
+      undo.disabled=clear.disabled=!n;
+      results.replaceChildren();
+      const rows=[10,11,12].map(size=>{
+        const assignment=ugAssign663(plan,list,size);
+        const sum=assignment.reduce((s,j,i)=>s+t[list[i]][j],0);
+        return {assignment,sum};
+      });
+      const {assignment,sum}=rows[state.size-10];
+      const gain=i=>{
+        const delta=(rows[i].sum-rows[i-1].sum)/32;
+        return '补到 '+(i+10)*3+' 只'+(!delta?'，这组图没有提升':delta<.1?'，多不到 0.1 层':'，合计多约 '+delta.toFixed(1)+' 层');
+      };
+      summary.textContent=n?state.size*3+' 只 · '+n+' 趟共约 '+(sum/32).toFixed(1)+' 层。'+(state.size<12?gain(state.size-9)+'。':''):'';
+      const away=new Set((snap?.under?.slots||[]).flatMap(s=>s?.mons||[]).map(String));
+      for(const [i,j] of assignment.entries()){
+        const b=list[i],row=el(results);
+        row.dataset.trip663=String(j);
+        el(row,(i+1)+'. '+label(b)+' · 用第 '+(order.indexOf(j)+1)+' 队 · 约 '+(t[b][j]/32).toFixed(1)+' 层','','strong');
+        for(const m of groups[j].members){
+          const line=el(row);line.dataset.pick663=m.key;
+          chip(line,m.i,m.s,nm,27);
+          el(line,(m.s?'异色 ':'普通 ')+nm(m.i));
+          const busy=m.m&&(away.has(String(m.m.u))||/^under\d+$/.test(m.m.w));
+          const sent=m.m&&day&&snap?.under?.day===day&&snap.under.used?.[m.m.u];
+          const status=busy?'地下未回':sent?'今天已派':m.status==='done'?'已毕业':m.status==='todo'?'待练':'未拥有';
+          el(line,status).className='eg631-'+(busy||sent?'todo':m.status);
+        }
+      }
+    };
+    paintRoute();
+  });
+  function refresh(){
+    const members=order.slice(0,state.size).flatMap(j=>groups[j].members);
+    const todo=members.filter(m=>m.status==='todo'),missing=members.filter(m=>m.status==='missing');
+    const done=members.length-todo.length-missing.length;
+    counts.textContent='已毕业 '+done+'/'+members.length+' 只 · 待练 '+todo.length+' 只 · 未拥有 '+missing.length+' 只';
+    const m=todo[0]||missing[0];
+    next.textContent=m?(todo.length?'先练':'还缺')+(m.s?'异色 ':'普通 ')+nm(m.i)+(todo.length?' · '+m.deficit:''):'这批已经练齐，点地图试排就行。';
+    buttons.forEach((b,i)=>{
+      b.setAttribute('aria-pressed',String(state.size===i+10));
+    });
+    paintList?.();paintRoute?.();
+  }
+  refresh();
+}
 function ugRoster(parent,data,snap,D,nm,b,starter=false){
   const {eg}=data;
   const grid=(root,team,kind,labels)=>{
@@ -206,14 +394,16 @@ function ugRoster(parent,data,snap,D,nm,b,starter=false){
   };
   if(!b){
     if(!exclusiveUg(eg))return;
+    const plan=ugPool663(data);
+    if(plan)ugTraining663(parent,data,snap,D,nm,plan,grid);
     const panel=el(parent),teams=Object.entries(eg.ug),team=teams.flatMap(([,t])=>t);
     panel.className='eg631-summary';
     const counts={done:0,todo:0,missing:0};
     for(const pair of team)counts[ugMember(data,snap,D,pair).status]++;
-    el(panel,'⛏️ 每天 10 趟不撞车 · 12 主题总毕业阵容（共 36 只互不重复）','','strong');
+    el(panel,'12 个主题的首发队 · 36 只互不重复','','strong');
     el(panel,'已毕业 '+counts.done+' / 36 只 · 待练 '+counts.todo+' 只 · 未拥有 '+counts.missing+' 只').className='eg631-done';
     const extras=teams.every(([k])=>eg.ugWaves?.[k]?.length===3&&eg.ugBench?.[k]?.length===15);
-    el(panel,'每天地下最多派 10 趟，每趟 3 只，一共要 30 只。下面 12 组共 36 只，练完后抽到任意 10 个不同主题都不抢人。'+(extras?'同一主题连出时，点开看第 2、3 队和 15 只替补。':''),soft);
+    el(panel,'每张图各有一支首发队。'+(extras?'每区还能看第 2、3 队和 15 只替补，替补可能也是别区主力。':''),soft);
     ugFold(panel,'all','📋 查看 36 只不撞车主力总名单',d=>grid(d,team,'bench',teams.flatMap(([k,t])=>t.map(()=>BIOME_ZH[k]||k))));
     return;
   }
@@ -404,7 +594,7 @@ function render(box,snap,D,api={}){
   const ui=G.PCP_UI570,prefs=ui?.queuePrefs641?.(snap);
   const evidence=measured642(data,snap,D,api.info);
   const live=subView==='teams'&&teamKind==='candy'&&data?.todayCandy?api.daily654?.():null;
-  const rKey578=data?[data.scope,hasAll,subView,teamKind,live?.message||'',live?.at315||'',live?.team?.join(',')||'',live?.trials314||0,data.todayCandy||'',data.todayBloc||0,api.reserve||0,prefs?.stamp||'',evidence.stamp].join('|'):'loading';
+  const rKey578=data?[data.scope,hasAll,subView,teamKind,teamKind==='ug'?G.PCP?.ugDate?.():'',live?.message||'',live?.at315||'',live?.team?.join(',')||'',live?.trials314||0,data.todayCandy||'',data.todayBloc||0,api.reserve||0,prefs?.stamp||'',evidence.stamp].join('|'):'loading';
   if(box._snap===snap&&box._eg610===data?.eg&&box._rKey578===rKey578&&box.childElementCount)return;
   box._eg610=data?.eg;
   const openFolds578=new Set([...box.querySelectorAll('details[open]')].map(d=>d.dataset.fold631||d.querySelector('summary')?.textContent?.trim()).filter(Boolean));
@@ -627,6 +817,6 @@ function render(box,snap,D,api={}){
   }
 }
 
-G.PCEndgameView565={bestOwnedMap,summarize,render,measured642,activeScope:()=>scope610,exclusiveUg,mountUg,openFromPlanner:null,
+G.PCEndgameView565={ugPool663,ugAssign663,ugShown663,bestOwnedMap,summarize,render,measured642,activeScope:()=>scope610,exclusiveUg,mountUg,openFromPlanner:null,
   openUg(){scope610='open';subView='teams';teamKind='ug';this.openFromPlanner?.()}};
 })(globalThis);
