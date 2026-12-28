@@ -385,6 +385,7 @@ pcpAppBus588.on(document,'click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;pcpAppBus588.on(document,'click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b||b.disabled||b.getAttribute('aria-disabled')==='true')return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(e){report588('bridge.reset',e)}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   pcpAppBus588.on(window,'message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['6.4.8','首领模拟全胜后继续找更快的队伍。显示每场预计省几秒，优先好友也要保住全胜。'],
   ['6.4.7','后备小幅升级时，糖厂和方块可以按本次阵容继续合练。主力变动会提示按新阵容重算。合练仍有进展时不再中途暂停。'],
   ['6.4.6','培养队列可优先安排挂机乘客。保留首位和未到换人等级的成员，今天跳过的成员不再补位。默认关闭。'],
   ['6.4.5','糖厂培养推荐会跳过确定能过的楼层。仅调整站位时，先核对首发和换人顺序，再沿用不受影响的成绩。每队仍比较 12 趟。'],
@@ -1868,7 +1869,7 @@ function bossPlanFor(bid,size,rule,elite){const suf=bid+'|'+size+(elite?'|e':'')
     const team=ideal.map(monBy).filter(Boolean);
     let ups=hit.res.ups!=null?hit.res.ups:null;
     if(ups==null){const uh=cacheGet('bossUps|'+suf);if(uh&&uh.res&&Array.isArray(uh.res.ups))ups=uh.res.ups}
-    if(team.length)return {team,alt:alt?{team:(alt.team||[]).map(monBy).filter(Boolean),win:alt.win,dealt:alt.dealt,trial:alt.trial,tempo647:alt.tempo647,quick:!!(alt.quick||altQuick)}:null,win:hit.res.win,dealt:hit.res.dealt,trial:hit.res.trial,tempo647:hit.res.tempo647,savedBest:hit.res.savedBest,swapApplied560:!!hit.res.swapApplied560,cached:1,cand:(hit.res.cand||[]).map(monBy).filter(Boolean),ups,anyBusy,altQuick,quick:!!hit.res.quick,stale:!!(hit.stale||(anyBusy&&alt&&alt.stale))}}
+    if(team.length)return {team,alt:alt?{team:(alt.team||[]).map(monBy).filter(Boolean),win:alt.win,dealt:alt.dealt,trial:alt.trial,tempo647:alt.tempo647,quick:!!(alt.quick||altQuick)}:null,win:hit.res.win,dealt:hit.res.dealt,trial:hit.res.trial,tempo647:hit.res.tempo647,prior647:hit.res.prior647,savedBest:hit.res.savedBest,swapApplied560:!!hit.res.swapApplied560,cached:1,cand:(hit.res.cand||[]).map(monBy).filter(Boolean),ups,anyBusy,altQuick,quick:!!hit.res.quick,stale:!!(hit.stale||(anyBusy&&alt&&alt.stale))}}
   return null}
 
 function winText(p){if(!p)return '';const ms=C.bossPerfect514?.(p)&&C.bossTime514(p,4);return p.win>=1?(ms?p.trial.n+' 场模拟全胜 · 4×约 '+(ms/1000).toFixed(1)+' 秒':'模拟场次全部打赢'):p.win<=0?`模拟场次一次都没赢（平均打掉首领 ${(p.dealt*100).toFixed(0)}% 的血）`:`模拟胜率 <b>${pct(p.win)}</b>`}
@@ -2357,6 +2358,10 @@ function bossDetail(b){const p=b.plan;if(p&&p.quick&&window.PCP_CACHE&&PCP_CACHE
     const note=race.limited?'只比完了部分候选，先用这队。':race.chosen<race.initial?
       '这队又测了两轮，每轮 2,000 场全胜。':race.tested?'这次没找到能稳定提速的全胜替补。':'没有其他合适的替补。';
     h=h.replace('<!--/HERO-->','<p class="sub" data-tempo647>'+note+' 时间按战斗行动估算，不含进场和结算。</p><!--/HERO-->');
+  }
+  if(p.prior647&&!p.stale&&!p.quick&&!SI){
+    const race=C.bossRace647?.(p.prior647,p);
+    if(race)h='<p class="stale-note" data-boss-race647>当前队 → 推荐队 · '+esc(race)+'</p>'+h;
   }
   if(p.savedBest&&!p.quick&&!p.stale)h='<p class="stale-note">建议保留好友预设 · 模拟胜率 '+pcW(p.savedBest.win)+C.bossPace514(p.savedBest)+'。下方为自有队和培养建议。</p>'+h;
   if(b.isLeg&&!p.stale&&!p.quick&&!b.tier?.elite)

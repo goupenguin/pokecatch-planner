@@ -2558,7 +2558,8 @@ const run0=(job,snap,ver,roster)=>{const Cc=C();J._ver=ver;if(job.k==='theo')ret
     const ups=job.noUps?[]:Cc.bossUps(id,{...base,team,cand},pool,SH,Cc.BOSSRULE.mega,160);
     for(const u of ups){const delta=u.w1-u.w0;u.w0=base.win;u.w1=Math.min(1,Math.max(0,base.win+delta))}
     return {team:team.map(m=>m.u),win:base.win,dealt:base.dealt,trial:base.trial,streams:base.streams,stepStreams:base.stepStreams,
-      ...(pick.useAlt&&pick.memo?.tempo647?{tempo647:pick.memo.tempo647}:{}),
+      ...(pick.tempo647?{tempo647:pick.tempo647}:{}),
+      ...(pick.useAlt&&pick.current?{prior647:{win:pick.current.win,trial:pick.current.trial}}:{}),
       ...(pick.savedBest?{savedBest:{win:pick.current.win,trial:pick.current.trial}}:{}),
       cand:cand.map(m=>m.u),ups,quick:false,sure:base.win===1?1:0};
   }
@@ -2831,7 +2832,7 @@ J.run=(job,snap,ver,cache)=>{DL=0;partial176=false;
     if(stage&&r){r.bossStage=stage;if(r.alt)r.alt.bossStage=stage}
     if(r&&job.size===6&&(job.k==='boss'||job.k==='bossAlt')&&!J.MEGA_RAID_IDS.includes(+job.bid)){
       const stamp=C().bossOwnStamp647(snap,job.bid);
-      if(stamp){r.ownStamp647=stamp;if(r.alt)r.alt.ownStamp647=stamp}
+      r.ownStamp647=stamp;if(r.alt)r.alt.ownStamp647=stamp;
     }
     if(r&&J.MEGA_RAID_IDS.includes(+job.bid)&&['boss','bossAlt','bossUps'].includes(job.k))r.raidStamp440=raidInput440(job,snap);
     if(r&&job&&(job.k==='boss'||job.k==='bossAlt'||job.k==='bossUps')){r.bossModel=C().BOSS_MODEL;if(J.MEGA_RAID_IDS.includes(+job.bid))r.roster91=C().roster91(snap);r.bossWeather=snap.bossWeather?.[job.bid]||null;r.bossNight=!!snap.bossNight;if(r.alt){r.alt.bossModel=r.bossModel;r.alt.bossNight=r.bossNight;r.alt.bossWeather=r.bossWeather}}if(tk&&r&&!r.err&&!expired){if(theoMemo.size>=128)theoMemo.delete(theoMemo.keys().next().value);theoMemo.set(tk,JSON.stringify(r))}if(jk&&r&&!r.err&&!late()&&!r.quick&&!(r.alt&&r.alt.quick)){remember211(slot,jk,r)}return r}finally{DL=0}};

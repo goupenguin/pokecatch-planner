@@ -50,6 +50,29 @@ const prefer=(pool=own)=>C.raidTempo(145,pool,sh,rule,start,sim(2000,40));
   C.bossWin=(_,t,sh,n)=>sim(n,40);
   assert.deepEqual(prefer().team,start,'ties keep the starting six');
 }
+{
+  const a=sim(4000,60),b=sim(4000,50);
+  assert.match(C.bossRace647(a,b),/各 4000 场全胜.*67\.2 → 56\.0 秒.*省 11\.2 秒/);
+  assert.match(C.bossRace647(b,a),/原队快 11\.2/);
+  assert.match(C.bossRace647(a,b,false),/两轮没有一致提速/);
+  assert.match(C.bossRace647(a,a),/用时相同/);
+  for(const z of [sim(4000,40,3999),sim(2000,40),{...a,cut:true},sim(4000,0)])
+    assert.equal(C.bossRace647(a,z),'');
+  assert.equal(C.bossRace647(sim(96,60),sim(96,40)),'');
+  // A full preset is sent through the speed search even when the previous
+  // recommendation missed a win. Borrowed, unavailable and invalid ones stay out.
+  C.bossWin=(_,t,sh,n)=>sim(n,t.includes(bench[1])&&t.includes(bench[2])?15:t.includes(bench[0])?50:40);
+  const rec=[...start.slice(0,5),bench[0]];
+  const result=C.raidTempo(145,own,sh,rule,rec,sim(2000,50,1999),start);
+  assert.equal(result.tempo647.initial,40);
+  assert.equal(result.result.trial.meanWinSteps,15);
+  for(const bad of [{borrowed:true},{w:'under'},{u:start[1].u}]){
+    const current=[{...start[0],...bad},...start.slice(1)];
+    assert.equal(C.bossSeed647(145,sh,rule,rec,sim(2000,50,1999),current).team,rec);
+  }
+  C.bossWin=(_,t,sh,n,opt)=>sim(n,10,opt?.trialSeed===7353323?n-1:n);
+  assert.equal(C.bossSeed647(145,sh,rule,rec,sim(2000,50,1999),start).team,rec);
+}
 C.bossWin=real;
 const job={k:'boss',bid:145,size:6,rule,noUps:1};
 const reference=C.bossWin(145,start,sh,2000);
@@ -64,4 +87,23 @@ const solved=J.run(job,s,'plan647');
 assert(C.bossPerfect514(solved,2000));
 assert.equal(solved.team.length,6);
 assert.deepEqual(J.run(job,s,'plan647'),JSON.parse(JSON.stringify(solved)));
+const refreshed=own.map((m,j)=>({...m,x:j+50}));
+const again=C.raidTempo(145,refreshed,sh,rule,refreshed.slice(0,6),reference);
+assert(again.team.every(m=>refreshed.includes(m)),'cache must return current objects');
+assert.deepEqual(again.team.map(m=>m.u),pick.team.map(m=>m.u));
+const oldKey=J.keyOf(job,s,sh,'plan647');
+const other={...s,team:pick.team.map(m=>m.u)};
+assert.notEqual(J.keyOf(job,other,sh,'plan647'),oldKey);
+assert.equal(J.keyOf(job,{...s,team:s.team.slice().reverse()},sh,'plan647'),oldKey);
+assert(C.bossMatches('boss|145|6',s,solved));
+assert(!C.bossMatches('boss|145|6',other,solved));
+const noTeam=J.run(job,{...s,team:[]},'plan647');
+assert(!C.bossMatches('boss|145|6',s,noTeam),'a previously empty preset now has a full team');
+const mark=C.raidTempo(145,own,sh,rule,start,reference);
+const weaker=own.map(m=>m.i===409?{...m,l:1,r:0}:m);
+const after=C.raidTempo(145,weaker,sh,rule,start,reference);
+const cold=C.raidTempo(145,weaker,C.shinyCtx(s),rule,start,reference);
+assert.deepEqual(after,cold,'a changed rank and level must agree with a cold search');
+assert.notEqual(after.result.trial.meanWinSteps,mark.result.trial.meanWinSteps);
+assert(after.team.every(m=>weaker.includes(m)));
 console.log('PASS real Zapdos',prior.trial.meanWinSteps,'to',replay.trial.meanWinSteps,'steps',pick.team.map(m=>m.i).join(','));
