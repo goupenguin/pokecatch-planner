@@ -1,15 +1,16 @@
 'use strict';
-// Offline 6.3.6 vs candidate. --bench runs uninstrumented, alternating first position.
+// Offline 6.3.6 (or 6.4.4 with --prior) vs candidate. Alternate first position without battle counters.
 const fs=require('node:fs'),assert=require('node:assert/strict'),cp=require('node:child_process');
 const {makeSnap,DATA}=require('./candy493.fixture.cjs');
-const day='2026-12-28',base='317827da',bench=process.argv.includes('--bench');
+const prior=process.argv.includes('--prior');
+const day='2026-12-28',base=prior?'c20e0a2a':'317827da',bench=process.argv.includes('--bench');
 function load(old,trace){
   const env={metrics:{floors:0,teams:[]}};
   for(const file of ['combat-core569','core','calc','bloc','cf','graduation403']){
     const f='chrome/'+file+'.js';
     let src=old&&['cf','graduation403'].includes(file)?cp.execFileSync('git',['show',base+':'+f],{encoding:'utf8'}):fs.readFileSync(f,'utf8');
     if(trace&&file==='cf'){
-      const target=old?'const t0=TT,s0=SS;':'function fightFloor637(units,hp,foes,f,slot,proof,double,heal){';
+      const target=old&&!prior?'const t0=TT,s0=SS;':'function fightFloor637(units,hp,foes,f,slot,proof,double,heal){';
       assert.ok(src.includes(target));src=src.replace(target,'$&globalThis.metrics.floors++;');
     }
     if(trace&&file==='graduation403'){
@@ -30,29 +31,31 @@ const makeJob=arg=>({kind:'candy',day,arg,used:0,left:2,snap:structuredClone(sna
 const cases=process.argv.slice(2).filter(t=>!t.startsWith('--'));
 const types=cases.length?cases:b.PCF.TYPES;
 function cmp(job,reverse=false){
-  const results=[],times=[];
+  const results=[],times=[],cpu=[];
   for(const i of reverse?[1,0]:[0,1]){
     const e=i?b:a,x=structuredClone(job);
     e.metrics.teams.length=e.metrics.floors=0;
-    const t=performance.now();results[i]=e.grad(x);times[i]=performance.now()-t;
+    const start=process.cpuUsage(),t=performance.now();results[i]=e.grad(x);times[i]=performance.now()-t;
+    const spent=process.cpuUsage(start);cpu[i]=(spent.user+spent.system)/1000;
   }
   assert.deepEqual(b.metrics.teams,a.metrics.teams,'every team in traversal order, all 12 floors');
   assert.deepEqual(results[1],results[0],'recommendations, rewards, training costs and ordering');
-  return {times,res:results[0]};
+  return {times,cpu,res:results[0]};
 }
 const median=xs=>xs.slice().sort((x,y)=>x-y)[xs.length>>1];
 if(bench){
-  const totals=[[],[]];
+  const totals=[[],[]],usage=[[],[]];
   for(let round=0;round<=5;round++){
-    const ms=[0,0];
+    const ms=[0,0],work=[0,0];
     for(const [i,type] of types.entries()){
-      const {times}=cmp(makeJob(type),!!((i+round)%2));
-      ms[0]+=times[0];ms[1]+=times[1];
+      const {times,cpu}=cmp(makeJob(type),!!((i+round)%2));
+      for(let k=0;k<2;k++){ms[k]+=times[k];work[k]+=cpu[k]}
     }
-    if(round)for(let i=0;i<2;i++)totals[i].push(+ms[i].toFixed(1));
-    console.log('round',round,...ms.map(Math.round));
+    if(round)for(let i=0;i<2;i++){totals[i].push(+ms[i].toFixed(1));usage[i].push(+work[i].toFixed(1))}
+    console.log('round',round,...ms.map(Math.round),'process CPU ms',...work.map(Math.round));
   }
   const [x,y]=totals.map(median);
+  console.log('median process CPU ms',...usage.map(median));
   console.log('PASS paired median ms',x,y,'change %',((y/x-1)*100).toFixed(1));
 }else{
   let before=0,after=0,teams=0;

@@ -4,6 +4,10 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|PLAN647|6.4.8 首领 全胜 速度 效率 优先好友 换队 比较 传说超级|chrome/calc.js chrome/compute.js chrome/worker.js chrome/game.js chrome/app.js chrome/bg.js|tests/plan647-perfect.test.cjs tests/plan647-perfect.ui.cjs tests/plan647-perf.cjs tests/boss518.test.cjs QA-6.4.8.md|
+|VX643|6.4.7 糖厂 糖果工厂 每轮最多练两只 已拥有 重试 后备 合练 方块 进度 阵容变化 reserve450 pending448 road441|chrome/grad-view403.js|tests/vx643-road.test.cjs tests/vx643-road.ui.cjs tests/road441.test.cjs tests/vx572.test.cjs QA-6.4.7.md|
+|PLAN645|6.4.6 培养队列 挂机 乘客 轮换 跳过 保护|chrome/calc.js chrome/vx570-ui.js chrome/app.js chrome/game.js chrome/endgame-view565.js|tests/plan645-passengers.test.cjs tests/plan641-shared-queue.ui.cjs tests/riders443.test.cjs QA-6.4.6.md|
+|VX641|6.4.5 糖果工厂 降耗 营地 双打 队伍站位 伤害并列 campBatch637 survival unopposed641|chrome/cf.js chrome/graduation403.js|tests/vx641-camp-proof.test.cjs tests/vx637-camp.test.cjs tests/candy493.test.cjs QA-6.4.5.md|
 |PLAN642|6.4.4 培养队列 合练 糖厂 方块 对战塔 剩余收益|chrome/grad-view403.js chrome/view140.js chrome/endgame-view565.js chrome/vx570-ui.js chrome/app.js|tests/plan642-goals.test.cjs tests/plan642-goals.perf.cjs QA-6.4.4.md|
 |VX640|6.4.3 对战塔 合练 换目标层 省电 缓存 retarget640 route640 rankTraining640|chrome/tower.js chrome/training140.js chrome/view140.js|tests/vx640-routes.test.cjs tests/vx640-goals.ui.cjs tests/vx635-target.ui.cjs QA-6.4.3.md|
 |VX639|6.4.2 读档 经验 卡顿 盒子 12 行 增量 解析 回执 传输 blocks639 changed639 dex639 keyDelta639|chrome/core.js chrome/game.js chrome/save-worker.js|tests/vx639-worker.test.cjs tests/vx639-worker.ui.cjs tests/worker547.test.cjs tests/alias549.test.cjs QA-6.4.2.md|

@@ -194,7 +194,11 @@ async function worker(){
     await run(kind,{mode:'only',groups:[]});assert.deepEqual(calls,[[other.u,locked.u]]);
     await run(kind,only);assert.deepEqual(calls,[[locked.u]]);
     if(kind==='daily'){assert.deepEqual(daily,only);continue}
-    normal=1;win=.95;assert((await run(kind,prefer)).priorityFriend633);assert.equal(calls.length,2);
+    normal=1;win=.95;
+    const preferred=await run(kind,prefer);
+    if(kind==='boss')assert(preferred.team.includes(other.u)&&!preferred.priorityFriend633,'cannot trade a perfect boss team for friendship');
+    else assert(preferred.priorityFriend633);
+    assert.equal(calls.length,2);
     normal=.8;win=.78;assert((await run(kind,prefer)).priorityFriend633);
     win=.7;assert((await run(kind,prefer)).team.includes(other.u));
   }

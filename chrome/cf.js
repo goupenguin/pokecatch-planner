@@ -165,10 +165,34 @@ function foeUnit(id,floor){const lv=F.levelOf(floor),m=Math.pow(R.RANK_STAT,F.ra
 function allyUnit(m,shb){const lv=Math.min(100,m.l||1),rk=Math.min(R.RANK_MAX,Math.max(0,Math.floor(+m.r||0)));const mult=(1+(m.s?shb(m):0))*Math.pow(R.RANK_STAT,rk);
   return {u:m.u,id:m.i,lv,st:stats(m.i,lv,mult,m.taste),mvs:moves(m.i,lv,m.b),memo575:new Map()}}
 function duelK(a,foeId,floor){
-  let memo=a.memo575;if(!memo){memo=CACHE.get(a);if(!memo){memo=new Map();CACHE.set(a,memo)}}const k=floor*1000000+Number(foeId);let v=memo.get(k);if(v)return v;
+  const k=floor*1000000+Number(foeId);
+  // The graduate arena already indexes by the exact wave slot. Don't
+  // allocate a second entry for the same matchup in the general cache.
+  if(a.id641!=null)return matchup641(a,k,foeId,floor);
+  let memo=a.memo575;
+  if(!memo){memo=CACHE.get(a);if(!memo){memo=new Map();CACHE.set(a,memo)}}
+  let v=memo.get(k);
+  if(!v){v=matchup641(a,k,foeId,floor);memo.set(k,v)}
+  return v;
+}
+function matchup641(a,k,foeId,floor){
   let e=enemyCache.get(k);
   if(!e){e=foeUnit(foeId,floor);if(enemyCache.size>=4096)enemyCache.clear();enemyCache.set(k,e)}
-  v={dA:hit(a,e,a.mvs,R.ALLY_K||1),dE:hit(e,a,e.mvs,R.FOE_DMG),eHp:e.st.max,aFirst:a.st.spe>e.st.spe?1:a.st.spe<e.st.spe?0:.5};memo.set(k,v);return v}
+  const dA=hit(a,e,a.mvs,R.ALLY_K||1),aFirst=a.st.spe>e.st.spe?1:a.st.spe<e.st.spe?0:.5;
+  // A guaranteed first-hit KO has no reply. Only the arena's fixed slots
+  // use this sentinel. General duels and timing reports keep both damages.
+  const dE=a.id641!=null&&aFirst>=.5&&dA>=e.st.max?0:hit(e,a,e.mvs,R.FOE_DMG);
+  return {dA,dE,eHp:e.st.max,aFirst};
+}
+function unopposed641(a,id,f,index){
+  // A lone defender can still be hit by the unopposed second enemy.
+  const d=duel176(a,id,f,index);
+  if(!d.dE){
+    const e=enemyCache.get(f*1000000+Number(id))||foeUnit(id,f);
+    d.dE=hit(e,a,e.mvs,R.FOE_DMG);
+  }
+  return d.dE;
+}
 // 一趟：血量跨层保留，每 5 层回满。
 // 0.4.22-acc：按游戏习惯「自动换人」——当前倒下后从仍存活的队员里挑对这只对手伤害最高的上场（不再死守固定顺序）。
 // 双打：源码 DOUBLE_CHANCE=.3；这里用期望近似——30% 概率本层按 2v2（两名我方同时打两名对手），其余 1v1。
@@ -224,6 +248,7 @@ function duel1(units,hp,id,f,slot,proof,index){
       const d=duel176(u,id,f,index);dA=d.dA;dE=d.dE;eHp=d.eHp;aFirst=d.aFirst;
     }
     if(eh<0)eh=eHp;
+    if(aFirst>=.5&&eh>0&&dA>=eh){TT++;SS++;return true}
     const nA=Math.ceil(eh/dA),nE=Math.ceil(hp[i]/dE);
     const first=aFirst>=.5;
     if(first?nA<=nE:nA<nE){
@@ -250,7 +275,7 @@ function duel2(units,hp,idA,idB,f,proof,index){// 2v2：两名不同存活我方
       if(bi<0){
         let target=-1;for(let i=0;i<nU;i++)if(hp[i]>0){target=i;break}
         if(target<0)return false;
-        const h=duelK(units[target],idA,f);hp[target]=hp[target]>h.dE?hp[target]-h.dE:0;SS++;
+        const damage=unopposed641(units[target],idA,f,index);hp[target]=hp[target]>damage?hp[target]-damage:0;SS++;
       }else{
         used=bi;const u=units[bi];
         let dA,dE,eHp,aFirst;
@@ -266,7 +291,7 @@ function duel2(units,hp,idA,idB,f,proof,index){// 2v2：两名不同存活我方
       if(bi<0){
         let target=-1;for(let i=0;i<nU;i++)if(hp[i]>0){target=i;break}
         if(target<0)return false;
-        const h=duelK(units[target],idB,f);hp[target]=hp[target]>h.dE?hp[target]-h.dE:0;SS++;
+        const damage=unopposed641(units[target],idB,f,index+1);hp[target]=hp[target]>damage?hp[target]-damage:0;SS++;
       }else{
         used=bi;const u=units[bi];
         let dA,dE,eHp,aFirst;
@@ -313,15 +338,85 @@ F.campBatch637=(day,type,maxDex,waves)=>{
   const even=0x555,odd=0xaaa,groups=new Uint16Array(12);
   const health=Array.from({length:12},()=>new Float64Array(R.TEAM));
   const doubleAt=[],chance=F.DOUBLE,slot={i:0};
-  return function batch(units,start=1,cap=300){
-    const n=units.length,result=new Array(12);
+  // Between two full heals, bound what a single ally can lose even if it
+  // fights every enemy from full HP. Two such survivors guarantee both
+  // doubles slots are occupied, so nobody takes an unopposed extra attack.
+  const survival=new WeakMap(),limit=20*R.STEP;
+  function survives(a){
+    let mask=survival.get(a);
+    if(mask!==undefined)return mask;
+    mask=0;
+    if(a.id641!=null&&a.table176&&!a.dA575){
+      const size=(limit+1)*R.SIZE;
+      a.dA575=new Float64Array(size).fill(-1);
+      a.dE575=new Float64Array(size);
+      a.eHp575=new Float64Array(size);
+      a.aF575=new Float32Array(size);
+    }
+    camps:for(let start=1,bit=1;start<=limit;start+=R.STEP,bit<<=1){
+      let hp=a.st.max;
+      for(let f=start;f<start+R.STEP-1;f++){
+        const foes=waves[f]??=floorFoes(day,f,type,maxDex);
+        for(let k=0;k<foes.length;k++){
+          const d=duel176(a,foes[k],f,k),first=d.aFirst>=.5;
+          if(first&&d.dA>=d.eHp)continue;
+          if(!(d.dA>0&&d.dE>0&&d.eHp>0))continue camps;
+          // Singles round up the quotient. Doubles subtract on each turn.
+          // Use the larger count, with a conservative cutoff for slow duels.
+          let left=d.eHp-d.dA,hits=1;
+          while(left>0){if(++hits>32)continue camps;left-=d.dA}
+          hp-=(Math.max(hits,Math.ceil(d.eHp/d.dA))-(first?1:0))*d.dE;
+          if(!(hp>1.001))continue camps;
+        }
+      }
+      if(hp>1.001)mask|=bit;
+    }
+    survival.set(a,mask);return mask;
+  }
+  // Only the graduate arena supplies order records, scoped to exactly the
+  // same six combatants. Check each constraint recorded by pickBest and by
+  // the sticky lead rule before reusing either set of six attempts.
+  function match(units,records){
+    if(!records)return;
+    choices:for(const r of records){
+      let prior=0;
+      for(let i=0;i<units.length;i++){
+        const idx=units[i].index;
+        if(r.proof[idx]&prior)continue choices;
+        prior|=1<<idx;
+      }
+      return r.values;
+    }
+  }
+  return function batch(units,start=1,cap=300,orders=null){
+    const n=units.length;
     if(n>R.TEAM||chance!==F.DOUBLE){
+      const result=new Array(12);
       for(let i=0;i<12;i++)result[i]=F.run(units,day,type,{maxDex,waves,safeStart:start,cap,shift:i/12,sticky:!(i&1)});
       return result;
     }
-    let alive=even|odd,count=0;
+    const fixed=match(units,orders?.fixed),free=match(units,orders?.free);
+    if(fixed&&free&&fixed===free)return fixed.slice();
+    const result=new Array(12);
+    if(fixed)for(let i=0;i<12;i+=2)result[i]=fixed[i];
+    if(free)for(let i=1;i<12;i+=2)result[i]=free[i];
+    if(fixed&&free)return result;
+    const stickyProof=orders&&!fixed?new Uint8Array(n):null;
+    const freeProof=orders&&!free?new Uint8Array(n):null;
+    if(orders){
+      if(stickyProof)(orders.fixed??=[]).push({proof:stickyProof,values:result});
+      if(freeProof)(orders.free??=[]).push({proof:freeProof,values:result});
+    }
+    let one=0,two=0;
+    if(n>=2&&start<=limit)for(let i=0;i<n;i++){
+      const mask=survives(units[i]);two|=one&mask;one|=mask;
+    }
+    let alive=(fixed?0:even)|(free?0:odd),count=0;
     for(let f=start;f<=cap;f++){
       if(f%R.STEP===0){count=0;continue}
+      if(!count&&f<=limit&&f%R.STEP===1&&(two&(1<<((f-1)/R.STEP)))){
+        f+=R.STEP-1;continue;
+      }
       if(!count){
         if(alive&even)groups[count++]=alive&even;
         if(alive&odd)groups[count++]=alive&odd;
@@ -347,11 +442,17 @@ F.campBatch637=(day,type,maxDex,waves)=>{
       }
       for(let g=0;g<count;g++){
         const mask=groups[g],hp=health[g];
-        if(mask&even){
+        const sticky=mask&even,dual=!!(mask&doubles);
+        if(sticky){
           slot.i=-1;
           for(let j=0;j<n;j++)if(hp[j]>0){slot.i=j;break}
+          if(stickyProof&&slot.i>=0&&(!dual||foes.length%2)){
+            let rest=0;
+            for(let j=slot.i+1;j<n;j++)if(hp[j]>0)rest|=1<<units[j].index;
+            stickyProof[units[slot.i].index]|=rest;
+          }
         }
-        if(fightFloor637(units,hp,foes,f,mask&even?slot:null,null,!!(mask&doubles),null))continue;
+        if(fightFloor637(units,hp,foes,f,sticky?slot:null,sticky?stickyProof:freeProof,dual,null))continue;
         for(let bits=mask;bits;bits&=bits-1)result[31-Math.clz32(bits&-bits)]=f-1;
         alive^=mask;
         if(!alive)return result;

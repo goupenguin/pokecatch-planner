@@ -423,6 +423,28 @@ const SUB_TEAM = lv => [
   assert.equal(wfUp.result.trial.wins, 4000);
   assert.ok(wfUp.result.trial.meanWinSteps < wfUp.result.currentTrial.meanWinSteps - 5);
 
+  // An open picker may send its current six without a previous search.
+  const fromPreset = await wf(SLOW_TEAM, SLOW_TEAM, [], { ...BASE_SNAP, mons: pool });
+  assert(!fromPreset.error, fromPreset.error);
+  assert.equal(fromPreset.result.win, 1);
+  assert.equal(fromPreset.result.currentTrial.wins, 4000);
+  assert.equal(fromPreset.result.trial.wins, 4000);
+  assert(fromPreset.result.trial.meanWinSteps < fromPreset.result.currentTrial.meanWinSteps);
+  const matching = fromPreset.result.team.map(u=>pool.find(m=>m.u===u));
+  assert.deepEqual({...fromPreset.result.trial},{...C.raidReplay91(145,matching,sh).trial},'receipt matches actual six');
+  const capture = await worker.send({t:'friends472',kind:'boss',base:'data/',bid:145,capture:true,
+    snap:{...BASE_SNAP,mons:pool},rule:C.BOSSRULE.legend,current:SLOW_TEAM.map(m=>m.u),
+    team:FAST_TEAM.map(m=>m.u),offers:[]});
+  assert.equal(capture.result.retained,true);
+  assert.deepEqual(capture.result.team,SLOW_TEAM.map(m=>m.u));
+  assert.equal(capture.result.trial.meanWinSteps,capture.result.currentTrial.meanWinSteps);
+  const lockedSlow = await worker.send({t:'friends472',kind:'boss',base:'data/',bid:145,
+    snap:{...BASE_SNAP,mons:pool},rule:C.BOSSRULE.legend,current:FAST_TEAM.map(m=>m.u),
+    team:FAST_TEAM.map(m=>m.u),offers:[{...gSlow,group:'pinned'}],
+    priorityFriends:{mode:'prefer',groups:['pinned']}});
+  assert.equal(lockedSlow.result.win,1);
+  assert(!lockedSlow.result.priorityFriend633);
+  assert.deepEqual(lockedSlow.result.team,FAST_TEAM.map(m=>m.u));
   // Both 4000/4000: slower guest retained
   const wfKeepSlow = await wf(FAST_TEAM, FAST_TEAM, [gSlow], { dexCaught: [], elite: {}, mons: FAST_TEAM });
   assert.equal(wfKeepSlow.result.retained, true);

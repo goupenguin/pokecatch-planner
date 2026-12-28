@@ -69,7 +69,9 @@ assert.equal(sum.done.length,2,'Dialga + maxed-blue Giratina-O count as done');
 assert.equal(sum.todo.length,1,'Yveltal is todo');
 assert.equal(sum.todayFocus[0].key,'717:1','Yveltal is top todayFocus');
 assert(sum.todayFocus[0].todayHit.length===2,'Yveltal hits both today ghost candy and boss 71');
-assert.match(sum.todayFocus[0].deficit,/已满级满阶 · 缺吃蓝·涩×25/);
+assert.equal(sum.todayFocus[0].deficit,'已满级满阶 · 蓝·涩×25');
+assert.equal(sum.todayFocus[0].fill,25);
+assert.match(sum.todayFocus[0].stockNote,/蓝·涩有40够/);
 assert.equal(sum.byKey.get('48701:1').keptOther.k,'spa');
 assert.equal(sum.done.length+sum.todo.length+sum.missing.length,eg.cores.length);
 

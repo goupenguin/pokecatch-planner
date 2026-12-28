@@ -385,6 +385,10 @@ pcpAppBus588.on(document,'click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;pcpAppBus588.on(document,'click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b||b.disabled||b.getAttribute('aria-disabled')==='true')return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(e){report588('bridge.reset',e)}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   pcpAppBus588.on(window,'message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['6.4.8','首领模拟全胜后继续找更快的队伍。显示每场预计省几秒，优先好友也要保住全胜。'],
+  ['6.4.7','后备小幅升级时，糖厂和方块可以按本次阵容继续合练。主力变动会提示按新阵容重算。合练仍有进展时不再中途暂停。'],
+  ['6.4.6','培养队列可优先安排挂机乘客。保留首位和未到换人等级的成员，今天跳过的成员不再补位。默认关闭。'],
+  ['6.4.5','糖厂培养推荐会跳过确定能过的楼层。仅调整站位时，先核对首发和换人顺序，再沿用不受影响的成绩。每队仍比较 12 趟。'],
   ['6.4.4','培养队列优先展示本日复核过的糖厂、方块和对战塔收益。合练使用同队试算，塔目标保留现有口味。换日、换号、次数或目标改变会重新核对。'],
   ['6.4.3','对战塔换目标时，只补算没试过的组合。已验证的队员直接按新目标重新排，显示过层次数、奖励和要用的糖。'],
   ['6.4.2','挂机涨经验时，读档只检查变化的那几组队员。图鉴没变就沿用上次已确认的记录，换号、换队或同步中断时重新核对。'],
@@ -1070,6 +1074,23 @@ function style7(){
 }
 style7();
 let waiting71=null,warning71='';
+function currentQueue645(){
+  return window.PCP_UI570?.passengerQueue645?.(SNAP,D,CFST.day,reserve172())||null;
+}
+// A preference update never starts the pilot or calls the team editor.
+let lastOrder645='',desired645=null;
+function updateOrder645(order){
+  if(window.parent===window||!window.PCP_TK||!SNAP||SNAP.lockOnly)return;
+  desired645={owner:owner7(),order};
+  if(hostKey7!==owner7()||!host7?.on||!host7.rotate)return;
+  const stamp=JSON.stringify([owner7(),host7.start,order]);
+  if(stamp===lastOrder645)return;
+  // A second tap can arrive before the first reply. Always send the final
+  // preference in that case, even if it matches the older host status.
+  if(!lastOrder645&&JSON.stringify(host7.order645||null)===JSON.stringify(order))return;
+  lastOrder645=stamp;
+  window.parent.postMessage({pcp:'pilot7',tk:window.PCP_TK,action:'queue645',owner:owner7(),start:host7.start,order645:order},'*');
+}
 function talk7(action){
   if(window.parent===window||!window.PCP_TK)return;
   const rare169=action==='rare169',smart=action==='smart163',auto=action==='auto',focus=rare169||action==='train162'||smart,quick=action==='night'||auto||focus;
@@ -1093,12 +1114,19 @@ function talk7(action){
   window.parent.postMessage({pcp:'pilot7',tk:window.PCP_TK,action,owner:owner7(),objective:c.objective||'custom',
     ...PCP.schedule83([c.task0??'mega',c.task1??'dex',c.task2??'xp',c.task3??'resources'],c.minutes),
     reinvest166:focus&&!smart&&earn162?.mode==='rare',night301,slotIdle164:night301?config7().nightSlots301!==false:action==='start'&&c.objective==='auto'&&config7().slotIdle164===true,earn162,farm:action==='start'&&(c.objective==='story'||c.objective==='auto'&&!PCFarm150.plan162(earn162,SNAP.story?.unlocked))?storyFarm8():null,hours:+c.hours||8,
+    order645:(action==='start'&&c.rotate||action==='resume')?currentQueue645():null,
     back:c.back!==false,rotate:!!c.rotate,lines:c.rotate&&c.line?C.YELLOW:null,flash:!!c.flash,mega:!!c.mega,cap:+c.cap||0},'*');
 }
 pcpAppBus588.on(window,'message',e=>{
   const m=e.data;
   if(!SNAP||window.parent===window||e.source!==window.parent||!window.PCP_TK||m?.tk!==window.PCP_TK||m.pcp!=='pilot-state'||m.owner!==owner7())return;
   host7=m.state;hostKey7=m.owner;status74=m.health||null;
+  if(m.reply==='queue645'){
+    if(lastOrder645===JSON.stringify([m.owner,host7?.start,host7?.order645||null]))lastOrder645='';
+    return;
+  }
+  if(!host7?.on||!host7.rotate)lastOrder645='';
+  else if(desired645?.owner===m.owner&&TAB==='lv'&&trainingView==='endgame')updateOrder645(desired645.order);
   if(waiting71?.owner===m.owner&&(m.reply===waiting71.action||!!host7?.on===(waiting71.action==='start'))){
     warning71=m.error||'';waiting71=null;
   }else if(host7?.on)warning71='';
@@ -1374,8 +1402,9 @@ function trip7(result){
 function coach7(){
   const c=config7(),p=hostKey7===owner7()&&host7?.on?host7:null;
   const lines=(p?p.lines:c.line)?C.YELLOW:null;
-  const change=C.pilotPassengers162(SNAP,lines,t=>C.teamLegal(t,C.BOSSRULE.plain));
-  return `<section class="v7-panel"><strong>自动换人预览 · 保留首位</strong><small>收藏优先，同组按潜力 70% ＋ 培养 30% 排。跳过占用及保留成员。</small><p>${change?change.changes.map(r=>esc(nm(r.from))+' → '+esc(nm(r.to))+(r.priority==null?' · 暂无评分':' · 潜力 '+r.base.toFixed(1)+' / 培养 '+r.training.toFixed(1)+' / 综合 '+r.priority.toFixed(1))).join('<br>'):'暂无符合条件的替换'}</p>
+  const order=p?C.passengerOrder645(SNAP,p.order645):currentQueue645();
+  const change=C.pilotPassengers162(SNAP,lines,t=>C.teamLegal(t,C.BOSSRULE.plain),false,order);
+  return `<section class="v7-panel"><strong>自动换人预览 · 保留首位</strong><small>${order?'先带培养队列里符合条件的成员，再按收藏和评分补位。':'收藏优先，同组按潜力 70% ＋ 培养 30% 排。'}跳过占用及保留成员。</small><p>${change?change.changes.map(r=>'第 '+(r.j+1)+' 位 · '+esc(nm(r.from))+' → '+(r.queued?(r.shiny?'异色 ':'普通 '):'')+esc(nm(r.to))+(r.queued?' · 培养队列':r.priority==null?' · 暂无评分':' · 潜力 '+r.base.toFixed(1)+' / 培养 '+r.training.toFixed(1)+' / 综合 '+r.priority.toFixed(1))).join('<br>'):'暂无符合条件的替换'}</p>
   ${select7('reserve',{0:'不保留',5:'5 颗',10:'10 颗',20:'20 颗',50:'50 颗'},c.reserve||0,'喂糖方案保留神奇糖果')}</section>`;
 }
 
@@ -1697,7 +1726,7 @@ function home(){
     ${age>30?`<div class="warn" data-save-age435>上次更新于 ${ago(age)}，请检查同步</div>`:''}
     ${dashboard7()}`;
   const agendaHtml=forecastCard();
-  const cockpit570=window.PCP_UI570?.dailyCockpit?.(SNAP,D,{now,name:nm,lock:WLOCK,reserve:reserve172(),info:CFST.day,todayCandy:CFST.day?.candy?.type,todayBloc:CFST.day?.bloc?.boss})||'';
+  const cockpit570=window.PCP_UI570?.dailyCockpit?.(SNAP,D,{now,name:nm,lock:WLOCK,reserve:reserve172(),info:CFST.day,onQueue:updateOrder645,todayCandy:CFST.day?.candy?.type,todayBloc:CFST.day?.bloc?.boss})||'';
   homeParts212={token:blocks.token,cockpit570,quick:blocks.quick,cockpit,agendaHtml,todo:blocks.todo,owner:owner7(),day:PCP.ugDate(now),snap:SNAP};
   return `${cockpit570}${blocks.quick}<section class="card dashboard" data-order="常用入口">${cockpit}</section>
     ${agendaHtml}
@@ -1840,10 +1869,10 @@ function bossPlanFor(bid,size,rule,elite){const suf=bid+'|'+size+(elite?'|e':'')
     const team=ideal.map(monBy).filter(Boolean);
     let ups=hit.res.ups!=null?hit.res.ups:null;
     if(ups==null){const uh=cacheGet('bossUps|'+suf);if(uh&&uh.res&&Array.isArray(uh.res.ups))ups=uh.res.ups}
-    if(team.length)return {team,alt:alt?{team:(alt.team||[]).map(monBy).filter(Boolean),win:alt.win,dealt:alt.dealt,trial:alt.trial,quick:!!(alt.quick||altQuick)}:null,win:hit.res.win,dealt:hit.res.dealt,trial:hit.res.trial,savedBest:hit.res.savedBest,swapApplied560:!!hit.res.swapApplied560,cached:1,cand:(hit.res.cand||[]).map(monBy).filter(Boolean),ups,anyBusy,altQuick,quick:!!hit.res.quick,stale:!!(hit.stale||(anyBusy&&alt&&alt.stale))}}
+    if(team.length)return {team,alt:alt?{team:(alt.team||[]).map(monBy).filter(Boolean),win:alt.win,dealt:alt.dealt,trial:alt.trial,tempo647:alt.tempo647,quick:!!(alt.quick||altQuick)}:null,win:hit.res.win,dealt:hit.res.dealt,trial:hit.res.trial,tempo647:hit.res.tempo647,prior647:hit.res.prior647,savedBest:hit.res.savedBest,swapApplied560:!!hit.res.swapApplied560,cached:1,cand:(hit.res.cand||[]).map(monBy).filter(Boolean),ups,anyBusy,altQuick,quick:!!hit.res.quick,stale:!!(hit.stale||(anyBusy&&alt&&alt.stale))}}
   return null}
 
-function winText(p){if(!p)return '';const ms=p.win>=1&&C.bossTime514?.(p,4);return p.win>=1?'模拟场次全部打赢'+(ms!=null?'（4×约 '+(ms/1000).toFixed(1)+' 秒）':''):p.win<=0?`模拟场次一次都没赢（平均打掉首领 ${(p.dealt*100).toFixed(0)}% 的血）`:`模拟胜率 <b>${pct(p.win)}</b>`}
+function winText(p){if(!p)return '';const ms=C.bossPerfect514?.(p)&&C.bossTime514(p,4);return p.win>=1?(ms?p.trial.n+' 场模拟全胜 · 4×约 '+(ms/1000).toFixed(1)+' 秒':'模拟场次全部打赢'):p.win<=0?`模拟场次一次都没赢（平均打掉首领 ${(p.dealt*100).toFixed(0)}% 的血）`:`模拟胜率 <b>${pct(p.win)}</b>`}
 
 const BOSSRUN=()=>!!(window.PCP_CACHE&&PCP_CACHE.progressFor&&(PCP_CACHE.progressFor(['boss','bossCur']).running||PCP_CACHE.pendingArgs));
 // 组队的传说数量限制，按游戏源码：传说区域普通捕捉战不限传说；精英、联盟、传说超级团体战每队最多 1 只传说或幻兽
@@ -2321,8 +2350,19 @@ function bossDetail(b){const p=b.plan;if(p&&p.quick&&window.PCP_CACHE&&PCP_CACHE
   if(!p)return (window.PCP_CACHE&&PCP_CACHE.progressFor(['boss','bossAlt']).running)?`${progFor(['boss','bossAlt'],'正在算这只首领的队伍')}<p class="sub">算好了这里会自动显示。</p>`:`<p class="sub">暂无可用队伍，请检查队员占用。</p><button class="chip" data-retryboss97>重新配队</button>`;
   const size=b.size;const SI=b.cat==='宝可方块首领'?null:standIn(p);let h;
   if(SI){h=`<!--HERO--><div class="hero-mini"><div class="hm-t">🅱️ 现在就能上的队伍：${winText(p.alt)}</div>${team6(p.alt.team.slice(0,6),{slots:6})}</div>`+planTwo(p)+`<details class="p2-full"><summary>🅰️ 等它们回来后的完整队伍</summary>${team6(p.team.slice(0,6),{slots:6})}</details><!--/HERO-->`}
-  else{h=`<!--HERO--><div class="hero-mini"><div class="hm-t">${p.quick?'⏳ 先给你一队能用的（还在找更好的）':'🏆 用你的宝可梦排的最好队伍'}：${winText(p)}</div>${team6(p.team.slice(0,6),{slots:6})}</div>`;
+  else{h=`<!--HERO--><div class="hero-mini"><div class="hm-t">${p.quick?'⏳ 先给你一队能用的（还在找更好的）':!p.stale&&C.bossPerfect514?.(p)&&p.tempo647?'全胜队里优先选快的':'🏆 用你的宝可梦排的最好队伍'}：${winText(p)}</div>${team6(p.team.slice(0,6),{slots:6})}</div>`;
   if(size>6)h+=`<div class="gteam six">${p.team.slice(6).map((m,i)=>monCard(m,i+6)).join('')}</div>`;h+='<!--/HERO-->'}
+  const ready647=SI?p.alt:p;
+  if(!p.stale&&!p.quick&&!p.altQuick&&!ready647?.quick&&C.bossPerfect514?.(ready647)&&ready647.tempo647){
+    const race=ready647.tempo647;
+    const note=race.limited?'只比完了部分候选，先用这队。':race.chosen<race.initial?
+      '这队又测了两轮，每轮 2,000 场全胜。':race.tested?'这次没找到能稳定提速的全胜替补。':'没有其他合适的替补。';
+    h=h.replace('<!--/HERO-->','<p class="sub" data-tempo647>'+note+' 时间按战斗行动估算，不含进场和结算。</p><!--/HERO-->');
+  }
+  if(p.prior647&&!p.stale&&!p.quick&&!SI){
+    const race=C.bossRace647?.(p.prior647,p);
+    if(race)h='<p class="stale-note" data-boss-race647>当前队 → 推荐队 · '+esc(race)+'</p>'+h;
+  }
   if(p.savedBest&&!p.quick&&!p.stale)h='<p class="stale-note">建议保留好友预设 · 模拟胜率 '+pcW(p.savedBest.win)+C.bossPace514(p.savedBest)+'。下方为自有队和培养建议。</p>'+h;
   if(b.isLeg&&!p.stale&&!p.quick&&!b.tier?.elite)
     h+=replayCard(SI?p.alt.team:p.team,{mode:'legend',bid:+b.bid});
@@ -2331,7 +2371,10 @@ function bossDetail(b){const p=b.plan;if(p&&p.quick&&window.PCP_CACHE&&PCP_CACHE
     const saved=C.savedZoneEstimate(b.bid,SNAP,SH,activeOwn560.team,b.tier?.elite);
     if(saved){
       const hasLoan560=saved.team.some(m=>m?.borrowed);
-      if(hasLoan560&&saved.win>=(+activeOwn560.win||0)-1e-9){
+      const race=!p.quick&&!p.altQuick&&!activeOwn560.quick&&C.bossRace647?.(saved,activeOwn560);
+      if(race){
+        h='<p class="stale-note" data-boss-race647>'+(saved.fallback?'主队':'预设队')+' → 推荐队 · '+esc(race)+'</p>'+h;
+      }else if(hasLoan560&&saved.win>=(+activeOwn560.win||0)-1e-9&&!(saved.win===1&&activeOwn560.win===1)){
         h=`<p class="stale-note">🏆 已同步自动选队最优阵容（5 自有＋1 好友借宠）：${saved.team.map(mon=>esc(nm(mon.i))).join('、')}，满血模拟胜率 <b>${pcW(saved.win)}</b>${C.bossPace514(saved)}。下方为纯自有队与培养建议。</p>`+h;
       }else{
         h+=`<p class="stale-note">${saved.fallback?'这个区域没设可用队伍，会用主队。主队':'这个区域的预设队'}和推荐队不同。直接进场会用：${saved.team.map(mon=>esc(nm(mon.i))).join('、')}（${saved.team.length} 只），满血模拟胜率 ${pcW(saved.win)}${C.bossPace514(saved)}。开启选人标记后，打开首领选人窗口可自动放入推荐队，不会开战。</p>`;
@@ -9600,7 +9643,7 @@ function paintMain(html,same){
     if(shown)fillSuggestions(main.querySelector('[data-fold="suggestions"] .lvlist'),shown);
     if(retained&&retained._snapshot===SNAP&&retained._job===scoreJob&&card)card.replaceWith(retained);
     else if(card)mountScores(card);
-    if(egCard&&window.PCEndgameView565)PCEndgameView565.render(egCard,SNAP,D,{name:nm,reserve:reserve172(),info:CFST.day,todayCandy:CFST.day?.candy?.type,todayBloc:CFST.day?.bloc?.boss,jump:tab=>{TAB=tab;MAINHTML=null;render();window.scrollTo(0,0)}});
+    if(egCard&&window.PCEndgameView565)PCEndgameView565.render(egCard,SNAP,D,{name:nm,reserve:reserve172(),info:CFST.day,onQueue:updateOrder645,todayCandy:CFST.day?.candy?.type,todayBloc:CFST.day?.bloc?.boss,jump:tab=>{TAB=tab;MAINHTML=null;render();window.scrollTo(0,0)}});
   }
   if(TAB==='ug'||TAB==='breed'){updateUgCountdown();pcpWakePage(updateUgCountdown)}
   arrangeCards(main);

@@ -24,7 +24,18 @@ async function main(){
   await clock.advance(300);
   const extra={search:c.evtJobs-base.evtJobs,teams:c.candyPosts-base.candyPosts,trials:c.candyTrials-base.candyTrials};
   console.log('precomputed',base.evtJobs,base.candyPosts,base.candyTrials,'picker hit',match,'reopen',extra);
-  assert(match);assert.deepEqual(extra,{search:0,teams:0,trials:0});assert.equal(store.stats.sets,0);
+  assert(match);assert.deepEqual(extra,{search:0,teams:0,trials:0});
+  // Since PLAN642 a first visible comparison also publishes its paid
+  // choices for the daily queue. No replay or proof may be written again.
+  const queue='pcpQueueProof642_'+P.ugOwner(after)+'_candy';
+  assert.deepEqual({...store.stats.keySets},{[queue]:1});
+  assert.equal(store.stats.sets,1);
+  assert.equal(store.data[queue].day,DAY);
+  assert.ok(store.data[queue].plans.length>0);
+  store.resetStats();
+  view.mount(host,'candy',after,info,{});await clock.advance(300);
+  assert.equal(store.stats.sets,0);
+  assert.deepEqual({search:c.evtJobs-base.evtJobs,teams:c.candyPosts-base.candyPosts,trials:c.candyTrials-base.candyTrials},extra);
   assert.equal(await idle(after),'hit');assert.equal(c.evtJobs,base.evtJobs);assert.equal(store.stats.sets,0);
   assert.equal(await idle(s),'hit');
   view.stop();

@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "6.4.4",
-  "description": "6.4.4：培养队列优先展示本日复核过的糖厂、方块和对战塔收益。合练使用同队试算，塔目标保留现有口味。换日、换号、次数或目标改变会重新核对。",
+  "version": "6.4.8",
+  "description": "6.4.8：首领模拟全胜后继续找更快的队伍。显示每场预计省几秒，优先好友也要保住全胜。",
   "browser_specific_settings": {
     "gecko": {
       "id": "{b527ddfa-b202-4855-9cf2-3094e3c1ab10}",

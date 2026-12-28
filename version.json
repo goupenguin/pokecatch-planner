@@ -1,11 +1,11 @@
 {
-  "version": "6.4.4",
-  "summary": "6.4.4：培养队列优先展示本日复核过的糖厂、方块和对战塔收益。合练使用同队试算，塔目标保留现有口味。换日、换号、次数或目标改变会重新核对。",
-  "sha256": "14d253de5a816e8a652924f09be551b9bca09135862005dd969f95afc6426c09",
-  "firefoxSha256": "3b257f701ab2cb8b1ba88c6f76ae435f3ead8a1779619a019ddbde7fc5e2c009",
-  "userscriptSha256": "f3b04b0698bc3286b0bd37cb28baf183b451d520414ec5166d302cb22dbe8c87",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/61a185ad0c26686e3c88061a1f3e3ea82b1c106e/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/61a185ad0c26686e3c88061a1f3e3ea82b1c106e/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/61a185ad0c26686e3c88061a1f3e3ea82b1c106e/pcplanner.user.js",
-  "revision": "61a185ad0c26686e3c88061a1f3e3ea82b1c106e"
+  "version": "6.4.8",
+  "summary": "6.4.8：首领模拟全胜后继续找更快的队伍。显示每场预计省几秒，优先好友也要保住全胜。",
+  "sha256": "3087e6d64c5dd1a5c8d9da52958007eb4a1cd1d358ac991491ef22e1ba629d96",
+  "firefoxSha256": "e139f9b75851190b27bc8efd0c9906be733d019ed9b93a500473700a8ba47f5a",
+  "userscriptSha256": "6a263bc8b455a52f613ad571aa15c17ce1182572e2c70dc7aaf8b59e84ce163d",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/f12ff87eb179e47336f39245abdf8eaf13772058/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/f12ff87eb179e47336f39245abdf8eaf13772058/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/f12ff87eb179e47336f39245abdf8eaf13772058/pcplanner.user.js",
+  "revision": "f12ff87eb179e47336f39245abdf8eaf13772058"
 }
