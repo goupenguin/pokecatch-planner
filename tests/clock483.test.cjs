@@ -19,7 +19,7 @@ function check(){
     assert.equal((report.match(/预计来不及 · 第/g)||[]).length,2);
     for(const k of ['direct','legend','mega'])assert.equal(z.totals[k],r.route[0][k]);
     assert.equal(z.count,1);assert.equal(z.miss,2);
-    assert.equal(z.scheduled,r.route[0].value);assert.equal(z.scheduled,fixed?280:256.1015625);
+    assert.equal(z.scheduled,r.route[0].value);assert.equal(z.scheduled,Object.keys(D.ug.biomes).length===12?(fixed?289:273.53125):(fixed?280:256.1015625));
     assert.deepEqual(z.occupied,[0,1,2,3]);
     assert.equal(z.at,clock+60000);assert.equal(z.estimated,!fixed);
     assert.equal(z.freeAt,r.route[0].seconds+(fixed?5:0)-60);
@@ -79,4 +79,23 @@ function check(){
   assert.equal(before.search.reset.count,1);
   console.log('PASS Paris reset, DST, busy, pending, claimed, fixed reserve and cache');
 }
-eval(setup+'\n'+fixture.slice(fixture.indexOf('function run')));
+// The twelve-theme rule change moved both the waiting and immediate-start
+// fixtures. Keep the archive intact, and exercise all its safety properties.
+function twelveThemes(){
+  const hold=run(16);
+  assert(hold.wait>0&&hold.skipped.includes(0)&&!hold.exec.length);
+  assert(new Set(hold.path).size<3&&hold.after>hold.before);
+  assert.deepEqual(hold.path,[2,2,0]);
+  assert.equal(hold.wait,1200);
+  assert.deepEqual(run(2).exec,[]);
+  assert.deepEqual(run(17).exec,[0]);
+  clock=Date.parse('2026-12-18T22:55:00Z');
+  snap.under.slots.forEach((s,i)=>s.end=clock+(i+1)*600000);
+  const urgent=run(1);
+  assert.deepEqual(urgent.exec,[0]);assert.equal(urgent.miss,2);
+  console.log('PASS twelve themes: deliberate wait, reuse, immediate dispatch, reset, disjoint and legal teams');
+}
+const scenarios=Object.keys(require('../chrome/data/ug.json').biomes).length===12?
+  fixture.slice(fixture.indexOf('function run'),fixture.indexOf('const hold='))+'\n('+twelveThemes.toString()+')()':
+  fixture.slice(fixture.indexOf('function run'));
+eval(setup+'\n'+scenarios);
