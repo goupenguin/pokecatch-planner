@@ -1,11 +1,10 @@
 {
-  "version": "6.3.7",
-  "summary": "6.3.7：糖果工厂的培养推荐算得更快了。每队仍测 12 趟，遇到单打、双打或换人方式不同时分开算，营地回满血后再合并。逐趟成绩、奖励和培养消耗不变。",
-  "sha256": "201378d8557c71b56e41e68ab0f539484e7fcbe9c1409f1bceb7415165847a41",
-  "firefoxSha256": "e06464060ab6642eac456531a6da245ae51f2dfe00b51b63dae3c08075e41598",
-  "userscriptSha256": "48da94cde19af898786a30f7ad27de55946ad379f9a92f2464a2bfb4d2bddc73",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/723f4f1dd9c0edbe29970435e6c571ba02435368/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/723f4f1dd9c0edbe29970435e6c571ba02435368/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/723f4f1dd9c0edbe29970435e6c571ba02435368/pcplanner.user.js",
-  "revision": "723f4f1dd9c0edbe29970435e6c571ba02435368"
+  "version": "6.3.8",
+  "summary": "6.3.8：培养推荐和喂糖共用库存算法，扣掉预留的神奇糖，算清还缺多少经验、升阶宝石和口味方块。材料不够或队员还没回来时，不再提示能立刻练满。",
+  "sha256": "b357ed0d3af0c2027ab20262ba2424eb77c100baeba3c496955005b115a68d3e",
+  "firefoxSha256": "ede9a4208fd17c7e1a3403d7d3e42bbe69587a6abc225e5cf416481511248494",
+  "userscriptSha256": "a79f8318db4552e1c2b75b319b0b29dbc9a068686b83c5c1dc3a269ddd0091a1",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
