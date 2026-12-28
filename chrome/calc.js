@@ -41,7 +41,9 @@ C.setData=d=>{
   }};
 // One table for profile feeding, party ETA, pension, and route costs.
 const YELLOW=Object.freeze([98,91,85,79,73,67]);
+const RED615=Object.freeze([null,null,96,89,83,77]);
 C.YELLOW=YELLOW;
+C.RED615=RED615;
 const candyNames=['big','xl','m','s','rare'];
 C.candyText=dose=>candyNames.map((key,index)=>dose[key]?['特大','XL','M','S','神奇糖果'][index]+'×'+dose[key]:'').filter(Boolean).join(' → ');
 // Reserve both candidates against the same stock, including intermediate rank resets.
@@ -456,8 +458,9 @@ C.partyView429=snap=>{
   const {team,buddy,travelTo,story,linkSide,items,under}=snap;
   return {seed:snap.seed,team,buddy,travelTo,story,linkSide,items,under,mons,partyOnly429:true};
 };
-C.smartCandyCache=()=>{
+C.smartCandyCache=(mode='yellow')=>{
   let prior,context,plan,source;
+  const red=mode==='red';
   return (snap,data,reserve=0)=>{
     const mons=snap.mons||[];
     const next=JSON.stringify([snap.seed?.id,snap.seed?.since,snap.team,snap.buddy,reserve,snap.partyOnly429,snap.travelTo,snap.linkSide,snap.story?.unlocked,snap.story?.badges,
@@ -470,17 +473,14 @@ C.smartCandyCache=()=>{
       if(a.l<100&&a.x!==b.x&&plan.lines[a.r]!=null&&a.l>=plan.lines[a.r])same=false;
     }
     if(!same){
-      plan=C.candyPlan(snap,data,'yellow',false,reserve);
+      plan=red?C.candyPlanRed615(snap,data,false,reserve):C.candyPlan(snap,data,'yellow',false,reserve);
       prior=mons.map(({u,i,r,l,s,fav,w,x})=>({u,i,r,l,s,fav,w,x}));
       context=next;source=data;
     }
     return plan;
   };
 };
-// Keep the positional argument for older callers. A stored policy must
-// never change the new level targets or bypass the rare-candy reserve.
-C.candyPlan=(snap,data=D,_legacy,now=false,reserve=0)=>{
-  const mode='yellow';
+function candyPlanLines648(snap,data,baseLines,mode,now=false,reserve=0){
   const stock=Object.fromEntries(candyNames.map(key=>[key,candyCount(snap.items?.[key==='rare'?'rare-candy':'exp-candy-'+key])]));
   reserve=Math.min(stock.rare,candyCount(reserve));stock.rare-=reserve;
   const left={...stock},rows=[],promote=[],rules=C.candyRules(snap,data);
@@ -497,7 +497,7 @@ C.candyPlan=(snap,data=D,_legacy,now=false,reserve=0)=>{
     if(mon.l===100&&[2,3,4].includes(mon.r))full.push({mon,priority});
     if(mon.l<100)pool.push({mon,priority});
   }
-  const lines=YELLOW.slice();
+  const lines=baseLines.slice();
   const plan={mode,lines,stock,left,rows,promote,rules,reserve,party:[]};
   if(!rules||!data.species?.sp||(!data.bloc?.sp&&!data.species.statTotal)){plan.blocked=true;return plan}
   full.sort((first,second)=>second.priority-first.priority);
@@ -511,7 +511,10 @@ C.candyPlan=(snap,data=D,_legacy,now=false,reserve=0)=>{
     const twoSteps=mon.r===2;
     if(payGems(mon.i,twoSteps?12:9,{...gems},data))pool.push({mon:{...mon,r:4,l:5,x:0},priority:priority-(twoSteps?500:0),preRank:true,twoSteps});
   }
-  const value=({mon,priority})=>priority+(mon.r===5?0:mon.r*120)-8*Math.max(0,lines[mon.r]-mon.l)+10000*Number(mon.l>=lines[mon.r])+2000*Number(mon.r===4);
+  const value=({mon,priority})=>{
+    const l=lines[mon.r];
+    return priority+(mon.r===5?0:mon.r*120)-(l==null?0:8*Math.max(0,l-mon.l))+(l!=null&&mon.l>=l?10000:0)+2000*Number(mon.r===4);
+  };
   // A fixed-line party must consume the same bag in both the worker and panel.
   const passenger=entry=>!entry.preRank&&team.has(entry.mon.u);
   pool.sort((first,second)=>(Number(passenger(second))-Number(passenger(first)))||
@@ -546,7 +549,11 @@ C.candyPlan=(snap,data=D,_legacy,now=false,reserve=0)=>{
     rows.push(row);
   }
   return plan;
-};
+}
+// Keep the positional argument for older callers. A stored policy must
+// never change the new level targets or bypass the rare-candy reserve.
+C.candyPlan=(snap,data=D,_legacy,now=false,reserve=0)=>candyPlanLines648(snap,data,YELLOW,'yellow',now,reserve);
+C.candyPlanRed615=(snap,data=D,now=false,reserve=0)=>candyPlanLines648(snap,data,RED615,'red',now,reserve);
 function rng(seed){let a=seed>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 // ---- 异色加成（游戏源码 shinyStat：自己的异色 = 所属地区异色图鉴每满10%加2%，最多20%） ----
 C.shinyCtx=snap=>{
