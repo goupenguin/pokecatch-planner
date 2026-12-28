@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|PLAN667|6.5.20 首领 4 5 6 人 全胜 速度 重开时间 怒气 MEGA-RAID-SIZE-635|chrome/boss-calc584.js chrome/app.js chrome/calc.js chrome/worker.js|tests/plan667-sizes.test.cjs tests/plan667-sizes.ui.cjs tests/plan667-packed.ui.cjs tests/plan667-rage.official.cjs QA-6.5.20.md|
 |PLAN666|6.5.19 传说超级团体战 普通捕获 首领 难度 借宠 推荐队 MEGA-RAID-SIZE-635|chrome/boss-calc584.js|tests/plan666-raid.test.cjs tests/plan666-raid.official.cjs tests/vx584-boss-calc.ui.cjs QA-6.5.19.md|
 |VX652|6.5.18 喂糖 经验条 回执 重建 更新延迟 暂停 速度 卡顿|chrome/game.js|tests/vx649-feed-counts.ui.cjs tests/vx636-feed.ui.cjs tests/vx636-safety.ui.cjs tests/vx649-rare.ui.cjs QA-VX652.md|
 |PLAN665|6.5.17 地下 六起点 占用 传说宝石 至尊晶洞 UG635-UI UG635-META 卡洛斯|chrome/app.js chrome/strategy.js chrome/core.js chrome/game.js chrome/calc.js chrome/compute.js chrome/training140.js|tests/plan665-ug-comparison.test.cjs tests/plan665-ug.official.cjs tests/plan665-ug-comparison.ui.cjs tests/plan665-ug-native.ui.cjs QA-6.5.17.md|
