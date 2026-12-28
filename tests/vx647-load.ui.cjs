@@ -5,6 +5,8 @@
 // REPEAT647=5 WARMUP647=12000 MODES647=idle,save. Set WARMUP647=0 for early startup.
 // Optional xp mode also changes the six visible members before each save.
 // SETTLE647=1 separates first native save / page-entry normalization from steady state.
+// HOST_CLOCK647=1 schedules only the test's pulses from Node. The game, extension,
+// CPU throttling, measured page clock and interval validity checks stay unchanged.
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
 const pw=require(process.env.PCP_PLAYWRIGHT||'playwright');
@@ -15,7 +17,7 @@ const rounds=Number(process.env.REPEAT647||5);
 // Repeat a discarded round with the same group order and all three controls.
 const firstRound=Number(process.env.FIRST647||1);
 const warmup=Number(process.env.WARMUP647??12000);
-const settle=process.env.SETTLE647==='1';
+const settle=process.env.SETTLE647==='1',hostClock=process.env.HOST_CLOCK647==='1';
 const modes=(process.env.MODES647||'idle,save').split(',');
 const box=Number(process.env.BOX515||1544);
 const cpu=Number(process.env.CPU515||4);
@@ -26,6 +28,7 @@ const median=xs=>{
  return (s[Math.floor((s.length-1)/2)]+s[Math.floor(s.length/2)])/2;
 };
 async function init(page){
+  if(hostClock)await page.exposeFunction('waitHost647',ms=>new Promise(resolve=>setTimeout(resolve,ms)));
  await page.addInitScript(()=>{
    // The native game reads these flags before extension scripts run.
    // Match the five decorative settings across ALL groups, including the control.
@@ -61,7 +64,10 @@ async function measure(page,metrics,mode,active){
  const first=await metrics();
  const result=await page.evaluate(async mode=>{
   const E=real440.Game,s=E.S,start=performance.now(),writes=writes515;
-  const waitUntil=t=>new Promise(r=>window.timer647(r,Math.max(0,start+t-performance.now())));
+  const waitUntil=t=>{
+    const delay=Math.max(0,start+t-performance.now());
+    return window.waitHost647?window.waitHost647(delay):new Promise(r=>window.timer647(r,delay));
+  };
   let n=0,saveMs=0;
   if(mode==='save'||mode==='xp'){
    for(let i=0;i<7;i++){
@@ -137,7 +143,7 @@ async function run(browser,group,round){
  const all=[],browser=await pw.chromium.launch({headless:true});
  try{
   console.log('input',JSON.stringify({versions:[version(base),version(candidate)],client:process.env.PCP_CLIENT,
-   browser:browser.version(),warmup,settle,modes,rounds,box,cpu}));
+   browser:browser.version(),warmup,settle,hostClock,modes,rounds,box,cpu}));
   for(let round=firstRound-1;round<firstRound-1+rounds;round++){
    for(const i of orders[round%orders.length])all.push(await run(browser,groups[i],round+1));
   }

@@ -6,12 +6,14 @@ function section(a,b,src=source){
   assert(start>=0&&end>start,a);return src.slice(start,end);
 }
 const ctx={console};ctx.self=ctx;vm.runInNewContext(fs.readFileSync('chrome/core.js','utf8'),ctx);
+vm.runInNewContext(fs.readFileSync('chrome/calc.js','utf8'),ctx);ctx.C=ctx.PCC;
 const {PCP}=ctx,now=Date.now(),day=PCP.ugDate(now);
 const sim={win:1,team:[1],trial:{n:1000,wins:1000}};
 let level=0,scans=0;
 const s={under:{day,extra:0,sent:8},story:{unlocked:101,badges:['Maître Hoenn']},bloc:{played:day,runs:2},candy:{played:day,runs:2},mons:[{u:1,i:1,l:100,r:2},{u:2,i:2,l:100,r:1},{u:3,i:3,l:99,r:4}],team:[1,2,3]};
 const species=require('../chrome/data/species.json');
 Object.assign(ctx,{SNAP:s,esc:String,nm:String,sprImg:()=>'',D:{guides:{legends:{}},species},ugSource301:()=>null,ugPool301:()=>null,
+  bossRule:()=>({}),MEGA_RAID_L:[],bossPlanFor:()=>sim,
   cacheGet:key=>({res:key.startsWith('theo')?{ids:[2],win:1}:sim}),megaOf:()=>null,theoOk:()=>new Set(),monBy:u=>s.mons.find(m=>m.u===u),
   coach7:()=>'',currentCandy:()=>({mode:'red'}),candyPlanCard:()=>'',levelTimes:()=>{level++;return {t:{},sim:1}},lvPaceOf:()=>null,
   PCDecisions:{trainingHours:()=>({n:0})},meter:()=>'',REGIC:{},SH:{reg:{kanto:{n:4,all:4,bonus:.2,need:0,zh:'关都'}}}});
@@ -19,6 +21,8 @@ vm.runInNewContext([
   section('const collectionCache=','function goalsCard('),
   section('function dailyDone441(','function todoCard('),
   section('function teamLvCard(','function levelStrip('),
+  section('function availableBoss674(','function winText('),
+  section('const pcW=','const wOrD='),
   section('function trainingTheory(','// ---------- 0.4.19'),
   section('function regionProgress(','function sourceInfo('),
   section('let formIndex441','function collectionChecklist(')

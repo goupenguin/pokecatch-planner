@@ -3,7 +3,7 @@
 // PCP_PLAYWRIGHT may point to an installed playwright package. Same dependencies on both sides.
 const fs=require('node:fs'),assert=require('node:assert/strict'),{execFileSync}=require('node:child_process');
 const play=require(process.env.PCP_PLAYWRIGHT||'playwright');
-const baseline=execFileSync('git',['show','bc8b4241c5209b03e24688922ecf5aba0a17fe33:chrome/app.js'],{encoding:'utf8',maxBuffer:16000000});
+const baseline=execFileSync('git',['show','bc8b4241c5209b03e24688922ecf5aba0a17fe33:chrome/app.js'],{encoding:'utf8',maxBuffer:16000000,windowsHide:true});
 function probe(){
   TAB='bosses';BOPEN='';
   const snap=PCP.slim({trainer:{id:22,since:11},mons:Array.from({length:60},(_,i)=>({id:i+1,uid:i+2,level:100,rank:5})),
@@ -16,13 +16,20 @@ function probe(){
   function sample(...args){
     load(...args);
     let calls=0,sets=0;
-    const original=bossTier,Native=window.Set;
+    const original=bossTier,Native=window.Set,source=SNAP.dexCaught;
+    // Track the normalized array as well as the original one. Since numeric
+    // and text IDs both occur, bossList0 now passes dexCaught.map(Number).
+    const inputs=new WeakSet([source]);
+    Object.defineProperty(source,'map',{configurable:true,value:function(...args){
+      const values=Array.prototype.map.apply(this,args);
+      inputs.add(values);return values;
+    }});
     try{
       bossTier=(...a)=>{calls++;return original(...a)};
-      window.Set=class extends Native{constructor(values){super(values);if(values===SNAP.dexCaught)sets++}};
+      window.Set=class extends Native{constructor(values){super(values);if(inputs.has(values))sets++}};
       const rows=bossList().map(b=>[b.bid,b.cat,b.gen,b.tier,b.cleared,b.roaming222,b.rule,b.model,b.plan]);
       return {rows,calls,sets};
-    }finally{bossTier=original;window.Set=Native}
+    }finally{bossTier=original;window.Set=Native;delete source.map}
   }
   const cases=[sample([]),sample(all),sample([144,243],[144],3),sample(all,[243],5,false,{at:{243:{ch:2,until:Date.now()+60000}}}),
     sample(all,[144],5,true),sample([],all),sample([])];
@@ -94,7 +101,18 @@ async function run(engine){
     }
     const [before,after]=results;
     const rows=after.cases.map(c=>c.rows);
-    assert.deepEqual(rows,before.cases.map(c=>c.rows),'order, tiers, clearing, roaming, rule, model or plan changed');
+    // The comparison release predates separate Genesect drives. These fixtures
+    // have no drive IDs, so every drive is still in the normal capture stage
+    // even if the base species is owned. Compare all other fields unchanged.
+    const expected=before.cases.map(({rows})=>rows.map(r=>{
+      if(![64901,64902,64903,64904].includes(r[0]))return r;
+      const entry=r.slice();
+      entry[3]={elite:0,drive:'normal',txt:'卡带无精英档：现在打的是普通捕捉战，队伍里传说数量不限'};
+      entry[4]=undefined;
+      entry[6]={maxMega:1};
+      return entry;
+    }));
+    assert.deepEqual(rows,expected,'order, tiers, clearing, roaming, rule, model or plan changed');
     assert.deepEqual(rows[0],rows.at(-1));
     const entry=(i,bid)=>rows[i].find(r=>r[0]===bid);
     assert.deepEqual(rows.map((_,i)=>entry(i,144)[3].elite),[0,1,4,5,5,0,0]);

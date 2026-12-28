@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "6.5.27",
-  "description": "6.5.27：适配游戏 0.6.353，恢复塔蛋、晶洞和化石预览。地下只在选队或核对路线时查箱子，派遣、换号和途中升级照常核对。",
+  "version": "6.5.28",
+  "description": "6.5.28：首领列表、培养和换队按现在能上场的队伍算。模拟全胜时优先显示用时短的，输一场也会写清胜场。",
   "permissions": [
     "alarms",
     "storage",

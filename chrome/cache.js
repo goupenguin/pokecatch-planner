@@ -258,7 +258,8 @@ const schedule0=(snap,guides,meta,codeVer,opts={},prepared=null)=>{
         Cache.byTag[tag]=key;Cache.rev=(Cache.rev||0)+1;saveStore(false);
       }
     }
-    const hit=Cache.byKey[key];if(hit&&!hit.partial&&hit.res&&!hit.res.err&&PCC.bossMatches(tag,snap,hit.res)&&(!PCJ.usesUgRoster(job)||roster.matches(hit,tag))){
+    const hit=Cache.byKey[key];if(hit&&!hit.partial&&hit.res&&!hit.res.err&&PCC.bossMatches(tag,snap,hit.res)&&
+      PCC.bossCached674(job,snap,hit.res)&&(!PCJ.usesUgRoster(job)||roster.matches(hit,tag))){
       if(Cache.byTag[tag]!==key||hit.stale){
         if(hit.stale)delete hit.stale;
         Cache.rev=(Cache.rev||0)+1;Cache.byTag[tag]=key;saveStore(false);

@@ -3063,7 +3063,7 @@ C.bossRoster670=(s,id)=>{
     bossBoxes670.set(mons,view);
   }
   if(view[side])return view[side];
-  const blocked=new Set(away),byUid=new Map(),pool=[],ideal=[];
+  const blocked=new Set(away),byUid=new Map(),returning=new Set(),pool=[],ideal=[];
   for(const m of mons){
     if(m?.u==null||!!m.link89!==side||ugIsBorrowed(m))continue;
     const uid=String(m.u);
@@ -3071,12 +3071,12 @@ C.bossRoster670=(s,id)=>{
     // is in the factory. This exception is specific to zone encounters.
     if(uid.startsWith('c:')||byUid.has(uid))continue;
     if(blocked.has(uid)||m.w&&m.w!=='box'&&m.w!=='candy'){
-      if(blocked.has(uid)||m.w==='pension'||/^under\d+$/.test(m.w))ideal.push(m);
+      if(blocked.has(uid)||m.w==='pension'||/^under\d+$/.test(m.w)){ideal.push(m);returning.add(uid)}
       continue;
     }
     byUid.set(uid,m);pool.push(m);ideal.push(m);
   }
-  return view[side]={byUid,pool,ideal:ideal.length===pool.length?pool:ideal};
+  return view[side]={byUid,returning,pool,ideal:ideal.length===pool.length?pool:ideal};
 };
 // The same visible box can have a different set of legal members when the
 // destination changes. Ignore the view tab, money, XP and battle counters.
@@ -4172,6 +4172,23 @@ C.bossWin=(bid,team,sh,n,opt,floorWin,zc,sure)=>{const id=+bid;
   return C.bossSim(unitsOf(team,bi,sh),n)};
 // Public Adventure: ACTION_MS=2800, SPEED_PACE[4]=2.5. Visible animations,
 // entry and wall-clock delays vary. Report a normalized estimate only.
+// A percentage rounded for display cannot certify an undefeated team. The
+// list, detail and cache must agree on what constitutes a completed trial.
+C.bossTrial674=p=>{
+  const t=p?.trial;
+  return Number.isSafeInteger(t?.n)&&t.n>0&&Number.isSafeInteger(t.wins)&&t.wins>=0&&t.wins<=t.n&&
+    t.wins/t.n===p.win?t:null;
+};
+C.bossCached674=(job,snap,r)=>{
+  if(job.size!==6||!['boss','bossAlt'].includes(job.k)||!C.isZoneBoss671(job.bid))return true;
+  if(r.quick||r.first||r.partial||r.stale||r.invalid||r.cut)return false;
+  if(r.none&&!r.team?.length)return true;
+  if(!Array.isArray(r.team)||!r.team.length||r.team.length>6||!C.bossTrial674(r))return false;
+  const ids=new Set(r.team.map(String)),view=C.bossRoster670(snap,job.bid);
+  if(ids.size!==r.team.length||view.pending)return false;
+  for(const id of ids)if(!view.byUid.has(id)&&(job.k==='bossAlt'||!view.returning.has(id)))return false;
+  return true;
+};
 C.bossTime514=(res,speed=1)=>{
   const t=res?.trial;
   if(!t||res.cut||res.invalid||!(t.wins>0)||!Number.isFinite(t.meanWinSteps)||t.meanWinSteps<=0)return null;

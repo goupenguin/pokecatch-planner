@@ -117,6 +117,7 @@ function createAppRuntime(appSource, calcSource) {
     PCP_DATA_BASE: 'data/',
     PCR: { BJ: () => '00:00', bjWhen: () => '00:00', resetHM: () => '07:00', nextParis: () => Date.now() + 3600000 }
   };
+  ctx.queueMicrotask = queueMicrotask;
   ctx.window = ctx;
   ctx.global = ctx;
   ctx.globalThis = ctx;
@@ -248,8 +249,22 @@ let suite1 = 0;
   if (baseRt) baseRt.setSnap(snapMegaChroma);
 
   const mkTeam = patchSlot2 => baseIds.map((i, u) => ({
-    i, u: 'own-' + u, l: 100, r: 5, s: true, b: [], ...(u === 2 ? patchSlot2 : {})
+    i, u: 'own-' + u, l: 99, r: 5, s: true, b: [], ...(u === 2 ? patchSlot2 : {})
   }));
+
+  // With today's raid HP the level-100 control already wins over 98%.
+  // No change can satisfy the two-point rule. Keep that case and also try
+  // level 99, where the same move still provides a measurable improvement.
+  rt.hook.clearCaches();
+  const maxTeam = mkTeam({}).map(m => ({ ...m, l: 100 }));
+  const maxOpts = { bid: 73821, live: { tier: 5, chroma: true } };
+  const maxKey = rt.clickSkillButton(rt.hook.skill93(maxTeam, maxOpts));
+  const maxResult = rt.hook.skillResults.get(maxKey);
+  assert(maxResult.current.win > .98 && maxResult.current.win < 1);
+  assert.equal(maxResult.changes.length, 0);
+  assert.match(rt.hook.skill93(maxTeam, maxOpts), /保留当前招式/);
+  assert.equal(rt.getWorkerStats().workerError, null);
+  suite1++;
 
   // Control: owned slot 2 (71 Victreebel) SHOULD ban stun-spore vs 73821 T5 Chroma
   rt.hook.clearCaches();
@@ -696,7 +711,7 @@ let suite4 = 0;
   // 4a. Restore + ban display + label HTML escaping
   rt.hook.clearCaches();
   const mixedBan = [644, 74601, 71, 465, 598, 470].map((i, u) => ({
-    i, u: 'x' + u, l: 100, r: 5, s: true, b: u === 0 ? ['bolt-strike'] : []
+    i, u: 'x' + u, l: 99, r: 5, s: true, b: u === 0 ? ['bolt-strike'] : []
   }));
   const btn = rt.hook.skill93(mixedBan, { bid: 73821, label: '<b>推荐</b>' });
   const key = rt.clickSkillButton(btn);
