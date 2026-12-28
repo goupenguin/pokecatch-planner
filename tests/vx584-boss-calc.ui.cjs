@@ -63,13 +63,13 @@ const RAW_SAVE = {
           const errors = [];
           page.on('pageerror', e => errors.push(e.message));
           await page.route('https://pokecatch-online.app/**', r => r.fulfill({ status: 200, body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=', 'base64'), contentType: 'image/png' }));
-          await page.addInitScript(() => {
+          await page.addInitScript(version => {
             const store = {};
             window.browser = {
               runtime: {
                 id: 'sim584',
                 getURL: x => location.origin + '/' + x,
-                getManifest: () => ({ version: '5.7.0' }),
+                getManifest: () => ({ version }),
                 onMessage: { addListener() {} },
                 sendMessage: async m => m?.pcp === 'readFriendsAnyTab584' ? ({
                   ok: true,
@@ -89,7 +89,7 @@ const RAW_SAVE = {
               }
             };
             window.chrome = window.browser;
-          });
+          }, require('../chrome/manifest.json').version);
 
           await page.goto(url, { waitUntil: 'domcontentloaded' });
           await page.waitForFunction(() => window.PCP_APP?.data()?.species && window.PCP_APP?.data()?.boss);
@@ -153,6 +153,45 @@ const RAW_SAVE = {
             assert.equal(await page.locator('#bc584-res-host .bc584-win b').textContent(),winAfter);
           }
 
+          // Cancel before the first slice when a player edits the team.
+          await page.evaluate(()=>{
+            document.querySelector('[data-bc584-act="rank-loans"]').click();
+            document.querySelector('[data-bc584-act="recalc"]').click();
+          });
+          await page.evaluate(()=>new Promise(resolve=>setTimeout(resolve,30)));
+          assert.equal(await page.locator('#bc584-rank-host').textContent(),'');
+          // Ranking, application, and reference resampling all use the selected N.
+          for(const n of [2000,4000]){
+            await page.selectOption('#bc584-samples',String(n));
+            await page.click('[data-bc584-act="set-base"]');
+            await page.click('[data-bc584-act="rank-loans"]');
+            const pick=page.locator('[data-bc584-apply-loan="0"]');
+            await pick.waitFor();
+            const row=await page.evaluate(()=>{
+              const s=PCBossCalc584._state,x=s.loanRank.ranked[0];
+              return [x.samples,x.wins,x.trial.meanWinSteps,s.baseline.samples,x.offer.i,s.loanRank.targetSlot];
+            });
+            assert.equal(row[0],n);
+            assert.equal(row[3],n);
+            assert.equal(row[5],5);
+            assert.match(await pick.textContent(),new RegExp(row[1]+'/'+n+' 胜'));
+            if(row[1]===n)assert.match(await pick.textContent(),/4×约/);
+            await page.locator('#bc584-rank-host').scrollIntoViewIfNeeded();
+            if(process.env.PCP_SHOTS&&n===4000)await page.screenshot({path:path.join(process.env.PCP_SHOTS,'plan661-'+engine+'-'+width+'.png')});
+            assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth)<=1);
+            await pick.click();
+            assert.deepEqual(await page.evaluate(()=>{
+              const s=PCBossCalc584._state,r=s.lastResult;
+              return [r.samples,r.wins,r.trial.meanWinSteps,s.baseline.samples,s.slots[5].species,5];
+            }),row);
+            assert.equal(await page.locator('[data-bc584-apply-loan]').count(),0);
+            assert.match(await page.locator('.bc584-pace').textContent(),new RegExp(row[1]+'/'+n+' 胜'));
+          }
+          await page.click('[data-bc584-act="rank-loans"]');
+          await page.locator('[data-bc584-apply-loan="0"]').waitFor();
+          await page.selectOption('#bc584-samples','400');
+          assert.equal(await page.locator('[data-bc584-apply-loan]').count(),0);
+          assert.equal(await page.evaluate(()=>PCBossCalc584._state.baseline.samples),400);
           // Test move & reset-orig
           await page.click('[data-bc584-move="1:-1"]');
           await page.click('[data-bc584-act="reset-orig"]');
