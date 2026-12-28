@@ -1,11 +1,10 @@
 {
-  "version": "6.5.9",
-  "summary": "6.5.9：首领详情和悬浮条统一估算还要打多少场。输掉的场次不算投球，算上当前莓果加成和连续 250 球未中的保底。",
-  "sha256": "3c2cb24844a3c6dd249eecbcf6ea625db43962db2648d888388e1b24ced4fbb3",
-  "firefoxSha256": "cbc62c66fb8a37321f790c0d365c46cb3ad29ce644245070c3462592b6a61597",
-  "userscriptSha256": "6b79e35d2ea71c422ea107cd1f86692592f3875adebe18b3f5470640317bbb76",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/5b8e786dfb0861630dcafd013ab246d2466764ae/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/5b8e786dfb0861630dcafd013ab246d2466764ae/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/5b8e786dfb0861630dcafd013ab246d2466764ae/pcplanner.user.js",
-  "revision": "5b8e786dfb0861630dcafd013ab246d2466764ae"
+  "version": "6.5.10",
+  "summary": "6.5.10：糖果工厂会把练好的毕业队和其他可用队伍放在一起模拟。同分优先用毕业队，换人时显示收益差，还能查看每层对手。",
+  "sha256": "2ce1eabd30ed6d1fdc514be9079df843b8f9943341649954148035d694a0abf0",
+  "firefoxSha256": "1cb7aacb3f86e67293b1363cb092fbc08efcaab64181c8152642408b70095f1e",
+  "userscriptSha256": "47f808204a710bca97d5f171dde40099275432225b3679e83464af9edcccc022",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
