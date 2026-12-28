@@ -188,14 +188,29 @@ function updatedAtSpan(raw){
 const fragments174=new Map();
 // One edge only. Keeping an old array on each new array would retain the
 // entire save history. Every consumer must match both ends by identity.
-let packedPatch639=null,decodedPatch639=null;
+let rosterPatch639=null,decodedPatch639=null;
 const aligned639=new WeakSet();
+// Locate the closing bracket of the last plain group. A row may contain
+// arrays or quoted brackets. The group still has to round-trip as JSON.
+function plainEnd650(raw,start){
+  let nested=0,quoted=false;
+  for(let i=start,end=Math.min(raw.length,start+65536);i<end;i++){
+    const c=raw[i];
+    if(quoted&&c==='\\'){i++;continue}
+    if(c==='"')quoted=!quoted;
+    else if(!quoted){
+      if(c==='[')nested++;
+      else if(c===']'&&nested--===0)return i;
+    }
+  }
+  return -1;
+}
 // A party need not be the first six entries. Keep the fast prefix path,
 // then compare canonical runs of 12 rows anywhere in the box. Delimiters
 // only locate candidates. Accept a change after parsing the complete run,
 // checking its size, and matching both dictionaries and the outer document.
-function changedBox547(raw,start,chunk){
-  const rows=chunk.value.m,step=12;
+function changedBox547(raw,start,chunk,plain=false){
+  const rows=plain?chunk.value:chunk.value.m,step=12;
   let groups=chunk.groups;
   if(!groups){
     groups=[];
@@ -211,6 +226,7 @@ function changedBox547(raw,start,chunk){
     // Bound the work on insertions, reordered boxes and unrelated saves.
     let j=i+1,end=-1;
     for(;j<=Math.min(i+3,groups.length);j++){
+      if(plain&&j===groups.length){end=plainEnd650(raw,cursor);break}
       const marker=j===groups.length?chunk.close:','+groups[j].slice(0,80);
       end=raw.indexOf(marker,cursor);
       if(end>cursor)break;
@@ -235,25 +251,35 @@ function changedBox547(raw,start,chunk){
   if(!copy||!raw.startsWith(chunk.close,cursor))return;
   const end=cursor+chunk.close.length;
   if(raw[end]!==','&&raw[end]!=='}')return;
-  return {key:'mz',start,end,value:{...chunk.value,m:copy},groups:next,indices};
+  return {key:plain?'mons':'mz',start,end,value:plain?copy:{...chunk.value,m:copy},groups:next,indices};
 }
 function parseBlocks174(raw){
-  packedPatch639=null;
+  rosterPatch639=null;
   if(raw.length<8192||!raw.startsWith('{'))return JSON.parse(raw);
   const found=[],pieces=[];let cursor=0;
   // If party XP changes, prove that the packed tail and its decoding
   // dictionaries are identical. Parse only the prefix and retain row identity.
   const chunk=fragments174.get('mz');
-  let tail;
+  let tail,plain;
   for(const [key,x] of fragments174){
     // The dex often follows a 200 KB box. A positional hint avoids scanning
     // that box again. Root ownership and the exact value are checked below.
-    const at=x.at>=0&&raw.startsWith(x.prefix,x.at)?x.at:raw.indexOf(x.prefix);
+    let at=x.at;
+    if(!(at>=0&&raw.startsWith(x.prefix,at))){
+      at=raw.indexOf(x.prefix);
+      // Earlier expedition, candy and daycare lists also use "mons".
+      // Battle entry/exit can move all four keys by hundreds of bytes.
+      for(let n=x.skip650;n>0&&at>=0;n--)at=raw.indexOf(x.prefix,at+x.prefix.length);
+    }
     x.at=at;
     if(at<0)continue;
     const start=at+x.prefix.length;
     if(raw.slice(start,start+x.text.length)===x.text&&',}'.includes(raw[start+x.text.length]))
       found.push({key,start,end:start+x.text.length,value:x.value});
+    else if(key==='mons'&&x.head&&raw[start]==='['){
+      plain=changedBox547(raw,start,x,true);
+      if(plain)found.push(plain);
+    }
     else if(key==='mz'&&chunk.head&&raw.startsWith(chunk.head,start)){
       const from=chunk.suffix?raw.indexOf(chunk.suffix.slice(0,80),start+chunk.head.length):-1;
       if(from>start&&raw.slice(from,from+chunk.suffix.length)===chunk.suffix){
@@ -289,12 +315,13 @@ function parseBlocks174(raw){
   }
   for(const key of ['dex','mz','mons','under','pension','candy']){
     const value=o[key],old=fragments174.get(key);
-    if(key==='mz'&&tail===value&&tail){
+    if((key==='mz'&&tail===value&&tail)||(key==='mons'&&plain&&plain.value===value)){
       // Retain the validated replacement, so the next heartbeat need not
       // decode the same twelve rows and walk the rest of the box again.
-      const part=found.find(x=>x.key==='mz');
-      packedPatch639={prev:old.value,next:tail,indices:part.indices};
-      old.text=raw.slice(part.start,part.end);old.value=tail;
+      const part=key==='mons'?plain:found.find(x=>x.key==='mz');
+      if(key===(o.fmt===2&&o.mz?'mz':'mons'))
+        rosterPatch639={prev:old.value,next:value,indices:part.indices};
+      old.text=raw.slice(part.start,part.end);old.value=value;
       if(part.groups){old.groups=part.groups;old.suffix=null}
       continue;
     }
@@ -304,6 +331,12 @@ function parseBlocks174(raw){
     const text=JSON.stringify(value);
     if(text.length>=1000){
       const chunk={text,value,prefix:'"'+key+'":',cooldown:old?8:0};
+      if(key==='mons'&&Array.isArray(value)&&value.length>32){
+        chunk.head='[';chunk.close=']';
+        chunk.at=raw.indexOf(chunk.prefix+text.slice(0,80));
+        chunk.skip650=0;
+        for(let i=raw.indexOf(chunk.prefix);i>=0&&i<chunk.at;i=raw.indexOf(chunk.prefix,i+chunk.prefix.length))chunk.skip650++;
+      }
       if(key==='mz'&&Array.isArray(value.m)&&value.m.length>32){
         const rows=JSON.stringify(value.m),at=text.indexOf('"m":'+rows);
         if(at>=0&&text.indexOf('"m":'+rows,at+1)<0){
@@ -566,13 +599,16 @@ function decodedSave(save){
     const same=decodedReady&&save.fmt===2&&decodedSource?.fmt===2&&save.mz===decodedSource.mz;
     const share=decodedReady&&save.fmt===2&&decodedSource?.fmt===2&&save.mz&&decodedSource.mz&&
       (same||JSON.stringify(save.mz.r)===JSON.stringify(decodedSource.mz.r)&&JSON.stringify(save.mz.w)===JSON.stringify(decodedSource.mz.w)&&save.mz.dx===decodedSource.mz.dx);
-    const indices=share&&!same&&packedPatch639?.prev===decodedSource.mz&&packedPatch639.next===save.mz&&
-      decodedValue.mons?.length===save.mz.m?.length?packedPatch639.indices:null;
-    const reuse=share?{mons:same?decodedValue.mons:null,old:decodedSource.mz.m,decoded:decodedValue.mons,changed639:indices,dex:save.dex===decodedSource.dex?decodedValue.dex:null}:null;
+    const patch=rosterPatch639;
+    const packedIndices=share&&!same&&patch?.prev===decodedSource.mz&&patch.next===save.mz&&
+      decodedValue.mons?.length===save.mz.m?.length?patch.indices:null;
+    const reuse=share?{mons:same?decodedValue.mons:null,old:decodedSource.mz.m,decoded:decodedValue.mons,changed639:packedIndices,dex:save.dex===decodedSource.dex?decodedValue.dex:null}:null;
+    const prev=decodedValue?.mons;
     decodedPatch639=null;
     decodedValue=PCP.unpack?PCP.unpack(save,reuse):save;decodedSource=save;decodedReady=true;
-    if(indices){
-      const prev=reuse.decoded,next=decodedValue.mons;
+    const next=decodedValue?.mons;
+    if(packedIndices||(patch&&patch.prev===prev&&patch.next===next)){
+      const indices=patch.indices;
       decodedPatch639={prev,next,indices};
       carryParty639(prev,next,indices);
       const facts=boxFacts547.get(prev);
@@ -763,7 +799,7 @@ self.onmessage=async event=>{
         emptyOrSame(prev.under?.slots,state.under?.slots)&&emptyOrSame(prev.pension?.mons,state.pension?.mons)&&prev.trainer?.id===state.trainer?.id&&prev.trainer?.since===state.trainer?.since;
       const snapshot=identical?{...lastLockSnapshot,readAt:Date.now()}:PCP.lockSnapshot(state,stable?lastLockSnapshot:null);
       lastLockSource=state;lastLockSnapshot=snapshot;slimSource174=rosterHash174=null;
-      packedPatch639=decodedPatch639=null;
+      rosterPatch639=decodedPatch639=null;
       const {mons,dexCaught,dexLost,dexHere,dexNormal,...live}=snapshot;
       const reuse=lockBase&&m.lockAck===lockBase.id&&(identical||stable&&lockBase.mons===snapshot.mons||sameCollection(snapshot,lockBase));
       if(!reuse)lockBase=m.id>0?{id:m.id,mons,dexCaught,dexLost,dexHere,dexNormal}:null;

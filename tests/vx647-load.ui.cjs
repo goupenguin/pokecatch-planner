@@ -3,6 +3,7 @@
 // node tests/vx647-load.ui.cjs dist/baseline dist/candidate
 // Each path is an unpacked Chrome release, or the repository's chrome directory.
 // REPEAT647=5 WARMUP647=12000 MODES647=idle,save. Set WARMUP647=0 for early startup.
+// Optional xp mode also changes the six visible members before each save.
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
 const pw=require(process.env.PCP_PLAYWRIGHT||'playwright');
@@ -10,6 +11,8 @@ const setup=require('./heat515.ui.cjs');
 const pages=['team','underground','casino'];
 const fields=['TaskDuration','ScriptDuration','LayoutDuration','RecalcStyleDuration','LayoutCount','RecalcStyleCount'];
 const rounds=Number(process.env.REPEAT647||5);
+// Repeat a discarded round with the same group order and all three controls.
+const firstRound=Number(process.env.FIRST647||1);
 const warmup=Number(process.env.WARMUP647??12000);
 const modes=(process.env.MODES647||'idle,save').split(',');
 const box=Number(process.env.BOX515||1544);
@@ -35,11 +38,13 @@ async function measure(page,metrics,mode,active){
   const E=real440.Game,s=E.S,start=performance.now(),writes=writes515;
   const waitUntil=t=>new Promise(r=>window.timer647(r,Math.max(0,start+t-performance.now())));
   let n=0,saveMs=0;
-  if(mode==='save'){
+  if(mode==='save'||mode==='xp'){
    for(let i=0;i<7;i++){
     if(i)await waitUntil(i*550);
     const t=performance.now();
-    s.money++;s.stats.battles=(s.stats.battles||0)+1;E.save();
+    s.money++;s.stats.battles=(s.stats.battles||0)+1;
+    if(mode==='xp')for(let j=0;j<6;j++)s.mons[j].xp=(s.mons[j].xp||0)+1;
+    E.save();
     saveMs+=performance.now()-t;n++;
    }
   }
@@ -49,7 +54,12 @@ async function measure(page,metrics,mode,active){
    box:s.mons.length,screen:window.current515};
  },mode);
  const last=await metrics();
- assert.equal(result.n,mode==='save'?7:0);
+ assert.equal(result.n,mode==='idle'?0:7);
+ if(mode==='xp')assert.ok(await page.evaluate(()=>{
+   const m=JSON.parse(localStorage.getItem('gachamon-save-v1')).mons;
+   return Array.isArray(m)&&m.length===real440.Game.S.mons.length&&
+     m.slice(0,6).every((member,j)=>member.xp>=7&&member.xp===real440.Game.S.mons[j].xp);
+ }),'native game saved the entire plain party');
  assert.equal(result.weather,false,'game started with different native effects');
  assert.equal(result.lite,active,'unexpected planner render mode');
  assert.equal(result.box,box);
@@ -91,7 +101,8 @@ async function run(browser,group,round){
 (async()=>{
  assert.ok(base&&candidate,'provide baseline and candidate directories');
  assert.ok(Number.isInteger(rounds)&&rounds>0&&Number.isInteger(warmup)&&warmup>=0);
- assert.ok(new Set(modes).size===modes.length&&modes.every(m=>['idle','save'].includes(m)));
+ assert.ok(Number.isInteger(firstRound)&&firstRound>=1);
+ assert.ok(new Set(modes).size===modes.length&&modes.every(m=>['idle','save','xp'].includes(m)));
  assert.ok(Number.isInteger(box)&&box>=6&&Number.isFinite(cpu)&&cpu>=1);
  process.env.BOX515=String(box);process.env.MODE515='auto';
  const groups=[{name:'base',dir:base},{name:'candidate',dir:candidate},{name:'off',dir:candidate}];
@@ -100,7 +111,7 @@ async function run(browser,group,round){
  try{
   console.log('input',JSON.stringify({versions:[version(base),version(candidate)],client:process.env.PCP_CLIENT,
    browser:browser.version(),warmup,modes,rounds,box,cpu}));
-  for(let round=0;round<rounds;round++){
+  for(let round=firstRound-1;round<firstRound-1+rounds;round++){
    for(const i of orders[round%orders.length])all.push(await run(browser,groups[i],round+1));
   }
  }finally{await browser.close()}
