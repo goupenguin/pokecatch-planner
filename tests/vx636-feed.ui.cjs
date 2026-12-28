@@ -3,9 +3,14 @@
 const fs=require('node:fs'),cp=require('node:child_process'),assert=require('node:assert/strict');
 process.env.PCP_PUBLIC_APP||='dist/public-0635b-app.js';
 const run=require('./candy514.ui.cjs');
-const base=cp.execFileSync('git',['show','eeae037f:chrome/game.js'],{encoding:'utf8',maxBuffer:16e6});
+const ref=process.env.REF636||'eeae037f';
+const base=cp.execFileSync('git',['show',ref+':chrome/game.js'],{encoding:'utf8',maxBuffer:16e6,windowsHide:true});
 const current=fs.readFileSync('chrome/game.js','utf8');
 function instrument(src){
+  src=src.replace('const modalObs=observe588(window.MutationObserver,()=>{',
+    'const modalObs=observe588(window.MutationObserver,records=>{if(perf636.begin&&!perf636.end)perf636.records+=records.length;')
+    .replace('const cardObs=observe588(window.MutationObserver,muts=>{',
+      '$&if(perf636.begin&&!perf636.end)perf636.records+=muts.length;');
   src=src.replace('const pre=read503(view,rules)||read503(view,rules,true);',
     '$&perf636.pre={step:stepIdx,k,rawSame:liveRaw===job.fastRaw,hasPre:!!pre,stateSame:pre?.state===state,stockSame:!!sameStock(pre),progress:!!pre&&atLeast503(pre.cur,cur),cfg:config===reserve429,disabled:b.disabled,hidden:b.hidden,connected:b.isConnected,count:btnCounts[k]?.textContent,expected:stock[k],sameId:target440(view.card)===view.identity,planned:cur,actual:pre?.cur};');
   for(const [match,add] of [
@@ -37,7 +42,7 @@ function prepare({kind,size}){
   for(let j=s.mons.length;j<size;j++)s.mons.push({...fill,uid:1000+j});
   E.save();a.Screens.team.render();
   const d=window.perf636={clicks:[],kinds:[],frames:[],saves:[],native:0,button:0,reads:0,plans:0,replans:0,paint:0,large:0,hitChecks:0,hitMs:0,skillScans:0};
-  d.size=s.mons.length;d.bytes=localStorage.getItem('gachamon-save-v1').length;
+  d.size=s.mons.length;d.records=0;d.bytes=localStorage.getItem('gachamon-save-v1').length;
   const parse=JSON.parse,orig=E.useItem,click=HTMLButtonElement.prototype.click;
   const hit=document.elementFromPoint;
   document.elementFromPoint=function(...args){
@@ -74,12 +79,12 @@ async function measure(kind,src){
       const dt=times(d.clicks),frames=times([d.begin,...d.frames,d.end]);
       return {size:d.size,bytes:d.bytes,ms:+(d.end-d.begin).toFixed(2),clicks:d.clicks.length,
         p50:q(dt,.5),p95:q(dt,.95),max:q(dt,1),maxFrame:q(frames,1),native:+d.native.toFixed(2),button:+d.button.toFixed(2),
-        reads:d.reads,fast:d.fast,large:d.large,paint:d.paint,plans:d.plans,replans:d.replans,calls:work440.calls,saves:d.saves,
+        reads:d.reads,fast:d.fast,large:d.large,paint:d.paint,plans:d.plans,replans:d.replans,calls:work440.calls,saves:d.saves,records:d.records,
         hitChecks:d.hitChecks,hitMs:+d.hitMs.toFixed(2),skillScans:d.skillScans,pre:d.pre,
         state:{level:m.level,xp:m.xp,stock:real440.Game.S.items,kinds:d.kinds,message:d.message}};
     });
     const {state,...stats}=result;
-    console.log(process.env.ENGINE407||'chromium',kind,src===base?'6.3.5':'candidate',JSON.stringify(stats));
+    console.log(process.env.ENGINE407||'chromium',kind,src===base?ref:'candidate',JSON.stringify(stats));
     assert.equal(stats.plans,1);assert.equal(stats.replans,kind==='drift'?1:0);assert.equal(stats.calls,0);
     assert.deepEqual(stats.saves,['feed576']);
     assert.equal(state.level,kind==='exp'?73:100,JSON.stringify({...state,kinds:state.kinds.length}));
@@ -104,7 +109,11 @@ async function measure(kind,src){
     }
     if(pairs.length){
       const med=(i,k)=>pairs.map(p=>p[i][k]).sort((a,b)=>a-b)[pairs.length>>1];
-      const summary=Object.fromEntries(['ms','p95','max','maxFrame','native','button','large','fast'].map(k=>[k,[med(0,k),med(1,k)]]));
+      const summary=Object.fromEntries(['ms','p95','max','maxFrame','native','button','large','fast','records'].map(k=>[k,[med(0,k),med(1,k)]]));
+      if(kind==='mixed'||kind==='exp'){
+        assert.ok(med(0,'records')>0,'baseline observer was instrumented');
+        assert.ok(med(1,'records')<=med(0,'records')*.1,'avoid redundant card and modal records');
+      }
       console.log('PASS',kind,JSON.stringify(summary),(med(0,'ms')/med(1,'ms')).toFixed(2)+'x');
     }
   }
