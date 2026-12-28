@@ -771,7 +771,7 @@ F.experiment414=(snap,team,day,type,n=12,prefix)=>{
   return {mode:'candy',day,type,native224:true,floors313:true,paired403:n,light224:n===12,deep224:n===256,
     // Keep the real return chapter. Candy rewards use unlocked, as in replay404.
     mons,team:mons.map(m=>m.u),prefix404:prefix,seed:snap.seed,chapter:story.chapter||0,
-    unlocked:story.unlocked||0,badges:story.badges||[],autoSwitch:snap.autoSwitch!==false,
+    unlocked:story.unlocked||0,badges:story.badges||[],autoSwitch:true,
     dexCaught:snap.dexCaught||[],dexShiny:snap.dexShiny||[],buddy:snap.buddy,items:{},wildN:0,buffs:{},roam:{at:{},caught:[]}};
 };
 F.forecast414=floors=>{
@@ -835,7 +835,7 @@ F.replay404=(snap,mons,day,type,n,storage)=>{
   const P=G.PCP,owner=P?.ugOwner(snap);
   if(!owner||!Array.isArray(mons)||mons.length!==6||!F.legal(mons)||![12,32,256].includes(n))return null;
   const stats=['atk','def','spa','spd','spe'];
-  const sig=JSON.stringify(['candy-replay566.ff1',owner,day,type,F.maxDexFromSnap(snap),snap.autoSwitch!==false,
+  const sig=JSON.stringify(['candy-replay566.ff1',owner,day,type,F.maxDexFromSnap(snap),true,
     snap.buddy,snap.story?.unlocked,snap.story?.badges,snap.dexCaught,snap.dexShiny,
     mons.map(m=>[m.u,m.i,m.l,m.r,!!m.s,m.b||[],m.taste?.h,stats.map(k=>m.taste?.up?.[k]||0)])]);
   const key=P.inputHash(sig)+'-'+P.inputHash([...sig].reverse().join(''));

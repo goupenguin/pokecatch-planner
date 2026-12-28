@@ -84,7 +84,7 @@ onmessage=async e=>{const m=e.data;if(!m)return;
     const week=/^\d{4}-\d{2}-\d{2}$/.test(arg)?arg:PCT.weekKey(snap.lastTick||Date.now());
     const pace=+m.pace||PCT.RULES.SPEED_PACE;
     if(m.compare184){
-      postMessage({t:'done',res:PCT.compare184(snap,week,m.live,deadline,completed=>postMessage({t:"progress",completed}))});return;
+      postMessage({t:'done',res:PCT.compare184(snap,week,m.live,deadline,completed=>postMessage({t:"progress",completed}),m.target635)});return;
     }
     const res=m.training?PCT.plan(snap,week,pace,m.samples,completed=>postMessage({t:'progress',completed}),deadline):PCT.plan(snap,week,pace,11,null,deadline);
     postMessage({t:'done',res});return;

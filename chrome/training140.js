@@ -191,7 +191,7 @@ function towerRoute(job,deadline,progress,session){
     try{
       while(values.length<n){
         if(Date.now()>=deadline-500)throw Error('timeout');
-        const trial=PCT.run({...job.snap,autoSwitch:true,mons,lastTick:res.clock174},job.arg,values.length+1,null,deadline-250,session);
+        const trial=PCT.run({...job.snap,autoSwitch:true,towerSwitchAt:null,mons,lastTick:res.clock174},job.arg,values.length+1,null,deadline-250,session);
         if(!used184(trial,u)||path.some(x=>!used184(trial,x.u))){valid=false;break}
         values.push(trial.floor);
       }
@@ -202,7 +202,7 @@ function towerRoute(job,deadline,progress,session){
     delete res.partial174;
     if(!valid){progress(index+1,true);continue}
     const mean=avg(values),hits=values.filter(f=>f>=target).length;
-    if(mean>prev.mean&&hits>=prev.hits){
+    if(hits>prev.hits||hits===prev.hits&&mean>prev.mean){
       selected.add(u);path.push({u,mean,hits,gain:mean-prev.mean});
     }
     progress(index+1,true);
@@ -224,20 +224,20 @@ function calculate(job,deadline,progress=()=>{}){
   const {short,scores}=tower?{short:pool,scores:new Map()}:screen(pool,ctx,[...(job.team||[]),...(snap.candy?.last?.team||[])]);
   let eligible=short.filter(m=>trainable(m)&&(bloc||!m.protected)),options=null;
   let order,base,trial,roster,history=null,towerTarget=200,session;
-  const resume=tower&&job.resume;
+  const reuse=tower&&job.reuse635,resume=tower&&(reuse||job.resume);
   if(tower){
     const frozen=resume?.clock||snap.lastTick||Date.now();
     session=PCT.trainingSession?.({...snap,lastTick:frozen},arg);
-    const run=(s,i)=>PCT.run({...s,autoSwitch:true,lastTick:frozen},arg,i+1,null,deadline-250,session);
+    const run=(s,i)=>PCT.run({...s,autoSwitch:true,towerSwitchAt:null,lastTick:frozen},arg,i+1,null,deadline-250,session);
     const saved=job.baseline418;
     const t0=Date.now(),first=resume?.first||saved?.first||run(snap,0),time=Math.max(1,Date.now()-t0);
     const n=resume?.values.length||Math.min(5,Math.max(2,Math.floor((deadline-Date.now())/(time*10))));
     const values=resume?.values||saved?.values||[first.floor];
     while(values.length<n)values.push(run(snap,values.length).floor);
     base=summarize(kind,values,o);
-    towerTarget=PCT.nextTarget?PCT.nextTarget(snap,arg,base.mean):(Math.floor(Math.max(record,base.mean)/10)+1)*10;
+    towerTarget=PCT.validGoal635?.(job.target635)?job.target635:PCT.nextTarget?.(snap,arg)??record+10;
     order=resume?resume.ids.map(u=>by.get(u)):PCT.trainingOrder(snap,first);
-    if(record>Math.max(...values))return {kind,base,record,paid,rows:[],checked:0,total:order.length,rotation:first,uncalibrated184:true};
+    if(record>Math.max(...values))return {kind,base,record,paid,rows:[],checked:0,total:order.length,rotation:first,uncalibrated184:true,next:{f:towerTarget}};
     history={first,values,clock:frozen,ids:order.map(m=>m.u)};
     trial=m=>{
       const test={...snap,mons:snap.mons.map(x=>x.u===m.u?upgraded(x):x)};
@@ -330,38 +330,37 @@ function calculate(job,deadline,progress=()=>{}){
       return {...summarize(kind,values,o),lineups};
     };
   }
-  const rows=[],limit=tower?Math.min(order.length,(resume?.checked||0)+12):bloc?16:12,start=resume?.checked||0;
+  const rows=[],start=resume?.checked||0,limit=reuse?start:tower?Math.min(order.length,start+12):bloc?16:12;
   for(const m of order.slice(start,limit)){
     if(Date.now()>deadline-550||!tower&&rows.length>=2&&Date.now()>deadline-3200)break;
     let after;
     try{after=trial(m)}catch(e){if(e.message==='timeout')break;throw e}
     const r=m.r||0,need=15-r*(r+1)/2;
     const lack=snap.under?.gems&&PCC.gemTier(m.i)!=null?PCC.reserveRanks({...m,r},{...snap.under.gems}).missing:null;
-    rows.push({u:m.u,need,lack,...(tower?{group184:PCT.group184(m.i),hits:after.values.filter(f=>f>=towerTarget).length}:{}),lineups:after.lineups,...compare(kind,base,after,o)});
+    rows.push({u:m.u,need,lack,...(tower?{group184:PCT.group184(m.i),values:after.values}:{}),lineups:after.lineups,...compare(kind,base,after,o)});
     if(tower){
       progress(start+rows.length);
       if(Date.now()>=deadline-6000)break;
     }
   }
-  if(!rows.length&&order.length)throw Error('timeout');
+  if(!rows.length&&order.length&&!reuse)throw Error('timeout');
   const checked=start+rows.length;
-  if(resume)rows.push(...resume.best);
+  if(resume)rows.push(...resume.best.map(x=>({...x})));
+  let samples635;
   if(tower){
-    for(let i=rows.length-1;i>=0;i--)if(rows[i].gain<=0||rows[i].hits<base.values.filter(x=>x>=towerTarget).length)rows.splice(i,1);
-    rows.sort((a,b)=>b.gain-a.gain||b.hits-a.hits||a.need-b.need);
+    // A new target changes the hit rates and training order, not the battles.
+    // Retain even options filtered out for the old target. Never mutate a prior answer.
+    const hits=values=>values.filter(f=>f>=towerTarget).length,before=hits(base.values);
+    samples635={...history,checked,best:rows.slice()};
+    for(let i=rows.length-1;i>=0;i--){
+      const x=rows[i];x.hits=hits(x.values);
+      if(x.hits<before||x.hits===before&&x.gain<=0)rows.splice(i,1);
+    }
+    rows.sort((a,b)=>b.hits-a.hits||(a.hits===base.values.length?a.need-b.need:0)||b.gain-a.gain||a.need-b.need);
   }else rows.sort((a,b)=>b.score-a.score||b.gain-a.gain||a.need-b.need);
   if(kind==='candy'){
     for(let i=rows.length-1;i>=0;i--)if(!(rows[i].score>0&&rows[i].delta['rare-candy']>=-1e-8))rows.splice(i,1);
     rows.sort((a,b)=>b.score-a.score||b.mean-a.mean||a.need-b.need);
-  }
-  if(tower){
-    const groups=new Set();
-    for(let i=0;i<rows.length;i++){
-      const key=rows[i].group184;
-      if(groups.has(key))rows.splice(i--,1);else groups.add(key);
-    }
-    rows.sort((a,b)=>Number(b.hits===base.values.length)-Number(a.hits===base.values.length)||
-      (a.hits===base.values.length&&b.hits===base.values.length?a.need-b.need:0)||(job.goalFirst215?b.hits-a.hits:0)||b.gain-a.gain);
   }
   const shown=rows;
   if(kind==='candy')for(const row of shown)row.price=pairPrice([by.get(row.u)],snap);
@@ -370,13 +369,16 @@ function calculate(job,deadline,progress=()=>{}){
   if(bloc)for(const row of shown)if(row.gate)row.gate.label=B.stepName(row.gate.f,taste);
   const target=bloc?Math.floor(base.mean)+1:tower?
     towerTarget:(Math.floor(base.mean/5)+1)*5;
+  // A manually entered high goal must not start a scan through all earlier floors.
+  const reward=tower&&PCT.week477?.(arg,{bestWeek:arg,bestFloor:record,paid:{[arg]:paid}},target,target-1);
   const nextGate=bloc&&target>=B.steps(taste).length?null:{
     f:target,label:bloc?B.stepName(target,taste):null,n:base.values.length,before:base.values.filter(f=>f>=target).length,
-    extra:merge(payout(kind,target,o),payout(kind,target-1,o),-1)};
+    extra:reward?.total?Object.fromEntries(Object.entries({bp:'floorBP',stepBP:'stepBP',eggs:'eggs',tower:'frame',towerElite:'gold',look:'look'})
+      .map(([k,v])=>[k,reward.total[v]-reward.prior[v]])):merge(payout(kind,target,o),payout(kind,target-1,o),-1)};
   const outcome={kind,base,record,paid,rows:shown,checked,total:tower?order.length:pool.filter(trainable).length,
     filtered:short.length,extra,steps164:kind==='candy'?candySteps164(base):null,team:roster?.map(x=>x.u),
     rotation:history?.first,clock174:history?.clock,
-    resume:history&&checked<order.length?{...history,checked,best:shown}:null,
+    samples635,resume:history&&checked<order.length?samples635:null,
     next:nextGate,flavor:bloc?B.ITEM[taste]:null};
   // Use spare time in this same worker to verify the cumulative route. No extra background job.
   if(tower&&job.goalFirst215&&shown.length>1&&nextGate.before<nextGate.n&&shown[0].hits<nextGate.n&&Date.now()<deadline-1000)

@@ -219,6 +219,7 @@ test('chrome/game.js cycle166 auto-sell never sells EXP S/M and still sells unaf
         }
       }
     };
+    env.qs588=q=>env.document.querySelector(q);
     vm.runInNewContext(
       cut(GAME_SRC, 'const evo224=', 'let advisor217;') + '\n' +
       cut(GAME_SRC, 'function cycle166(p,s,now){', 'function slots164('),
@@ -502,7 +503,7 @@ test('chrome/core.js + chrome/game.js proceeds/reinvestment valuation excludes E
   );
 
   // slotDetails424 passes eligibleSales486 into casinoAnalyze and displays retained candy count
-  const target = { innerHTML: '', replaceChildren() {} };
+  const target = { innerHTML: '', replaceChildren() {}, querySelectorAll(){return []} };
   env.slotDetails424(target, sEevee, planSM);
   assert.match(target.innerHTML, /可售道具估值 133,000 ₽/);
   assert.match(target.innerHTML, /留糖 47 颗/);
@@ -592,9 +593,10 @@ test('chrome/farm150.js results() per-1000-coin summary stays consistent with ra
   );
 });
 
-test('manual operation boundaries: native shop unobstructed, human takeover aborts auto-sell, receipt drift stops', () => {
-  // 1. Static boundary check: extension never disables/hides/blocks native .sh-sell buttons for EXP S/M
-  const shSellLines = GAME_SRC.split('\n').filter(l => l.includes('.sh-sell'));
+test('manual operation boundaries: protect only S/M, human takeover aborts auto-sell, receipt drift stops', () => {
+  // VX635 explicitly protects S/M in the shop. All other rows stay interactive.
+  const shSellLines = GAME_SRC.split('\n').filter(l => l.includes('.sh-sell')&&!l.includes('const protectedRows635='));
+  assert.match(GAME_SRC,/const protectedRows635='#screen-shop \.sh-sell:is\(\[data-id="exp-candy-s"\],\[data-id="exp-candy-m"\]\)'/);
   assert.equal(shSellLines.length, 2, 'only cycle166 and shop224 query .sh-sell rows');
   for (const line of shSellLines) {
     assert(!/disabled\s*=|hidden\s*=|display\s*=|remove\(|preventDefault/.test(line));
@@ -786,6 +788,7 @@ test('manual operation boundaries: native shop unobstructed, human takeover abor
       autoTake: yes, autoFree: () => {},
       document: { hidden: false, hasFocus: yes, querySelector: q => (q === '#screen-shop.active' ? shop : null) }
     };
+    env.qs588=q=>env.document.querySelector(q);
     vm.runInNewContext(
       cut(GAME_SRC, 'const evo224=', 'let advisor217;') + '\n' +
       cut(GAME_SRC, 'function cycle166(p,s,now){', 'function slots164('),

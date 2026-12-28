@@ -68,7 +68,22 @@
     }
     return home.concat(under);
   }
-  const nextTarget=(snap,week,base=190)=>{const done=Math.max(snap.tower?.bestWeek===week?Number(snap.tower.bestFloor)||0:0,(Number(snap.tower?.runFloor)||1)-1);return (Math.floor((done||Math.max(0,base))/10)+1)*10};
+  // The game stores a weekly best and an all-time best, not the last failed run.
+  // Fall back to the last saved week before using the all-time record. Never
+  // round to a reward milestone or substitute a simulated run for a record.
+  const validGoal635=n=>Number.isSafeInteger(n)&&n>=1&&n<=1000000;
+  function record635(snap,week){
+    const t=snap.tower||{},live=validGoal635(t.runFloor)?t.runFloor-1:0;
+    const best=validGoal635(t.bestFloor)&&(!t.bestWeek||t.bestWeek<=week)?t.bestFloor:0;
+    if(live>best)return {floor:live,label:'本趟已过'};
+    if(best)return {floor:best,label:t.bestWeek===week?'本周纪录':'上次纪录'};
+    if(validGoal635(t.top))return {floor:t.top,label:'历史纪录'};
+    return {floor:0,label:'还没有过层纪录'};
+  }
+  function nextTarget(snap,week){
+    const chosen=root.PCInvestView?.selected635?.(snap,week);
+    return validGoal635(chosen)?chosen:Math.min(1000000,record635(snap,week).floor+10);
+  }
   const switchAt=snap=>Number.isSafeInteger(snap.towerSwitchAt)&&snap.towerSwitchAt>=1?snap.towerSwitchAt:null;
   const switching = snap => (snap.autoSwitch ?? snap.training?.autoSwitch) !== false;
   const shinyIds600=snap=>snap.mons.filter(m=>m.s).map(m=>m.i);
@@ -583,8 +598,10 @@
     // Use its saved HP / DR / roster as a new attempt at the same floor.
     return {run,mode:'suspended',adv:null};
   }
-  function compare184(snap,week,live,until=Infinity,progress){
-    const start=live?.run.floor||1,auto=switching(snap),pairs=[[],[]],mixed=[],begin=Date.now();let target=nextTarget(snap,week),eligibleAlive=null;
+  function compare184(snap,week,live,until=Infinity,progress,goal){
+    const start=live?.run.floor||1,auto=switching(snap),pairs=[[],[]],mixed=[],begin=Date.now();
+    const target=validGoal635(goal)?goal:nextTarget(snap,week);
+    let eligibleAlive=null;
     if(live&&(live.run.week!==week||start!==snap.tower?.runFloor||!live.run.mons.every(m=>m.uid!=null&&m.src!=null&&m.id&&m.level)))throw Error('invalid checkpoint');
     const session=sessionC05(snap,week);
     for(let i=1;i<=11;i++){
@@ -597,12 +614,11 @@
         if(!live){try{const m=trial176({...snap,autoSwitch:false,towerSwitchAt:50},week,i,null,until-200,null,null,session);mixed.push(m.floor);}catch(e){if(e.message==='timeout')break;throw e;}}
       }catch(e){if(e.message==='timeout'&&pairs[0].length)break;throw e}
     }
-    if(!live&&pairs[0].length)target=nextTarget(snap,week,Math.max(...pairs[auto?0:1]));
     const summarize=values=>{
       const a=values.slice().sort((x,y)=>x-y),n=a.length;
       return {median:(a[(n-1)>>1]+a[n>>1])/2,min:a[0],max:a[n-1],hits:a.filter(x=>x>=target).length};
     };
-    return {start,auto,target,n:pairs[0].length,pairedFloors:pairs,current:summarize(pairs[0]),other:summarize(pairs[1]),mixed:mixed.length?summarize(mixed):null,mixedAt:50,mixedN:mixed.length,eligibleAlive,
+    return {start,auto,target,n:pairs[0].length,pairedFloors:pairs,mixedFloors:mixed,current:summarize(pairs[0]),other:summarize(pairs[1]),mixed:mixed.length?summarize(mixed):null,mixedAt:50,mixedN:mixed.length,eligibleAlive,
       alive:live?.run.mons.filter(m=>m.hp==null||m.hp>0).length,roster:live?.run.mons.length,
       turn:live?.adv?.battle?.turn,mode:live?.mode||'fresh',ms:live?.run.ms};
   }
@@ -687,7 +703,7 @@
     return {...result, record, paid, total, prior, delta, catchUp,
       rewardText:due+'通关 '+floor+' 层预计新增 '+label(net,false)+(base===floor?'':' · 比 '+base+' 层 '+label(diff,true))};
   }
-  root.PCT = {week477,key418,complete418,report418,trainingSession:sessionC05,nextTarget,group184:id=>(catalog184??=engine252(Math,Date).Game).singleOf(id)||id,checkpoint184,compare184,trainingOrder,bpOf:f=>tower().bpOf(f),steps:f=>tower().steps(f),weekKey, signature, pool, plan, run, RULES:{SPEED_PACE:2.5}, set() {},
+  root.PCT = {week477,key418,complete418,report418,trainingSession:sessionC05,nextTarget,record635,validGoal635,group184:id=>(catalog184??=engine252(Math,Date).Game).singleOf(id)||id,checkpoint184,compare184,trainingOrder,bpOf:f=>tower().bpOf(f),steps:f=>tower().steps(f),weekKey, signature, pool, plan, run, RULES:{SPEED_PACE:2.5}, set() {},
     ZH:{normal:'一般',fire:'火',water:'水',grass:'草',electric:'电',ice:'冰',fighting:'格斗',poison:'毒',ground:'地面',flying:'飞行',psychic:'超能力',bug:'虫',rock:'岩石',ghost:'幽灵',dragon:'龙',dark:'恶',steel:'钢',fairy:'妖精'},
     roster459,floorOf:(week, floor) => tower().floorOf(floor, week),
     themeOf:theme478,

@@ -746,7 +746,7 @@ function raidSignature494(s,day,row){
   return value;
 }
 function candyInput495(s,team,links){
-  return inputHash(JSON.stringify([s.autoSwitch,s.buddy,ugDexLimit(s.story),team,s.candy?.run?.mons,s.story?.unlocked,s.story?.badges,
+  return inputHash(JSON.stringify([true,s.buddy,ugDexLimit(s.story),team,s.candy?.run?.mons,s.story?.unlocked,s.story?.badges,
     s.candy?.runs,s.candy?.last?.day,s.candy?.last?.team,s.candy?.last?.floor,s.candy?.last?.type,s.candy?.played,links]));
 }
 function eventSignature(snap,kind,selected){
@@ -5182,6 +5182,8 @@ const SELL_PRICE570=Object.freeze({
 function pushItemEconomy570(keyOrTag){
   const raw=String(keyOrTag||'');
   const id=raw.startsWith('it:')?raw.slice(3):raw;
+  // Keep the shop price table intact but never budget the two protected candies as cash.
+  if(id==='exp-candy-s'||id==='exp-candy-m')return {sellMoney:0,coinEq:0,mustKeep:false,kind:'training'};
   if(id==='mega:alakazite'||id==='mega'||id==='alakazite'){
     return {sellMoney:0,coinEq:999,mustKeep:true,kind:'mega-stone'};
   }

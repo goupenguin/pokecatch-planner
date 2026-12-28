@@ -54,6 +54,84 @@ function button(el,txt,on,click){
   const b=add(el,(/重算|重试/.test(txt)?'↻ ': /比较|合练/.test(txt)?'⚔ ':'')+txt,'flex:1;min-width:0;border-radius:8px;border:0;padding:7px 2px;color:#fff;font:inherit;cursor:pointer;background:'+(on?'#126959':'#304363'),'button');
   b.type='button';b.setAttribute('aria-pressed',String(on));b.onclick=click;return b;
 }
+// Preferences live in planner storage. Do not put a target or a simulated
+// switch state in the game save. Ignore a late read after a manual edit.
+const goals635=new Map(),goalPrefix635='pcpTowerGoal635-',goalApi635=G.browser||G.chrome;
+function update635(key,value){
+  const previous=goals635.get(key);
+  goals635.set(key,value||null);
+  if(previous?.week!==value?.week||previous?.floor!==value?.floor)
+    G.dispatchEvent?.(new Event('pcp-goal635'));
+}
+goalApi635?.storage?.onChanged?.addListener?.((changes,area)=>{
+  if(area==='local')for(const key of Object.keys(changes))
+    if(key.startsWith(goalPrefix635)&&goals635.has(key))update635(key,changes[key].newValue);
+});
+function selected635(snap,week){
+  const owner=G.PCP?.ugOwner?.(snap);
+  if(!owner)return;
+  const key=goalPrefix635+owner;
+  if(!goals635.has(key)){
+    const pending={};goals635.set(key,pending);
+    try{goalApi635?.storage?.local?.get(key)?.then(data=>{
+      if(goals635.get(key)===pending)update635(key,data?.[key]);
+    },()=>{})}catch(_){}
+  }
+  const choice=goals635.get(key);
+  return choice?.week===week&&PCT.validGoal635(choice.floor)?choice.floor:null;
+}
+function switchAdvice635(host,snap,kind,grid=false){
+  const off=(snap?.autoSwitch??snap?.training?.autoSwitch)===false;
+  let node=host.querySelector(':scope > [data-switch635]');
+  if(!off||!['tower','candy'].includes(kind)){node?.remove();return}
+  if(node)return;
+  node=add(host,'','margin:5px 0 8px;border:1px solid #ffac69;border-radius:10px;background:#47241e;padding:8px 10px;color:#ffe8cf;font:600 13px/1.55 system-ui;overflow-wrap:anywhere;text-align:left;grid-column:1/-1');
+  node.dataset.switch635=kind;node.setAttribute('role','alert');
+  add(node,'⚠ 自动换人没开','color:#ffd084;font-size:15px;font-weight:800');
+  add(node,'请到游戏设置开启「自动替换」。下方按开启估算。');
+  if(grid)node.style.gridRow='4';else host.prepend(node);
+}
+function goalControl635(host,snap,week){
+  const owner=PCP.ugOwner(snap),record=PCT.record635(snap,week),manual=selected635(snap,week);
+  const target=PCT.nextTarget(snap,week),key=goalPrefix635+owner;
+  const line=add(host,'','display:grid;grid-template-columns:auto minmax(60px,1fr) auto auto;gap:6px;align-items:center;max-width:460px');
+  const less=button(line,'−10',false,()=>apply(target-10));
+  const field=add(line,'','display:flex;align-items:center;border:1px solid #8cacc9;border-radius:8px;padding:0 8px;gap:3px;color:#c6d6e9;background:#0e1e34','label');
+  const input=add(field,'','flex:1;width:100%;min-width:0;text-align:center;height:40px;box-sizing:border-box;border:0;color:#fff;background:transparent;font:700 17px system-ui','input');
+  add(field,'层','','span');
+  input.type='number';input.min='1';input.max='1000000';input.step='1';input.inputMode='numeric';input.value=String(target);
+  input.dataset.towerGoal635='';input.setAttribute('aria-label','对战塔目标层数');
+  const more=button(line,'+10',false,()=>apply(target+10));
+  const go=button(line,'设目标',true,()=>apply(input.valueAsNumber));
+  less.disabled=target<=10;more.disabled=target>999990;
+  for(const b of [less,more,go]){
+    b.removeAttribute('aria-pressed');b.style.cssText+=';min-height:40px;padding:6px 10px;font-weight:700';
+    if(b.disabled)b.style.opacity='.45';
+  }
+  less.setAttribute('aria-label','目标减少十层');more.setAttribute('aria-label','目标增加十层');
+  go.dataset.applyGoal635='';
+  input.onfocus=()=>input.select();
+  input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();apply(input.valueAsNumber)}};
+  const sub=add(host,'','display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;margin:4px 0 1px;color:#bcd2e3;font-size:12px;max-width:460px');
+  const info=add(sub,(record.floor?record.label+' '+record.floor+' 层':'暂无纪录')+' · '+(manual?'本周自选':'默认 +10 层'),'flex:1 0 auto');
+  if(manual){
+    const reset=button(sub,'恢复默认',false,()=>apply(null));
+    reset.dataset.resetGoal635='';reset.removeAttribute('aria-pressed');
+    reset.style.cssText+=';flex:0 0 auto;padding:7px 9px;color:#ffda88';
+  }
+  function apply(floor){
+    if(!line.isConnected)return;
+    if(floor!==null&&!PCT.validGoal635(floor)){
+      info.textContent='请输入 1 至 1000000 的整数层数';info.style.color='#ffae75';input.focus();return;
+    }
+    const value=floor===null?null:{week,floor};
+    if(!owner){info.textContent='请先同步训练家资料';return}
+    if(floor===manual){input.value=String(target);return}
+    update635(key,value);
+    const failed=()=>{const tip=host.querySelector('[data-tower-goal635]');if(tip)add(host,'仅本次有效，目标未保存。','color:#ffb481')};
+    try{goalApi635?.storage?.local?.set({[key]:value})?.catch(failed)}catch(_){failed()}
+  }
+}
 // The first screen answers the player's goal; diagnostics remain expandable.
 function towerRoute303(res){
   const n=res.base.values.length,target=res.next?.f||200;
@@ -64,36 +142,49 @@ function towerRoute303(res){
 function towerGoal215(body,res,job,by,label,portrait){
   const n=res.base.values.length,target=res.next?.f||200,h=res.base.values.filter(f=>f>=target).length;
   add(body,'冲击 '+target+' 层','font-size:19px;font-weight:800;color:#ffda88');
-  add(body,'当前 '+fmt(res.base.mean)+' 层 · '+h+'/'+n+' 趟达标','color:#c6d6e9;margin-bottom:4px');
+  const shortfall=target-res.base.mean;
+  add(body,'重打平均 '+fmt(res.base.mean)+' 层 · '+h+'/'+n+' 趟达标'+(shortfall>0?' · 平均差 '+fmt(shortfall)+' 层':''),'color:#c6d6e9;margin-bottom:4px');
   if(res.uncalibrated184){add(body,'本周已过 '+res.record+' 层，高于本批重打最高 '+Math.max(...res.base.values)+' 层。请重算。','color:#ffcd75');return;}
   if(h===n){
-    add(body,'当前阵容已达标，直接打即可，不必急着花糖。','font-weight:700;color:#82e4c4');
+    add(body,((job.snap.autoSwitch??job.snap.training?.autoSwitch)===false?'先开自动换人，':'')+'模拟每趟都能过，先用现有阵容打，不用花糖。','font-weight:700;color:#82e4c4');
     return;
   }
   const chosen=towerRoute303(res);
   const result=chosen.at(-1);
   if(!result){
-    add(body,res.checked<res.total?'还没找到练哪一只能多打几层。可以点下方继续算，也可以等后台算完。':'都算过了，没找到单练一只就能多打几层的办法。','color:#ffda88');
+    add(body,res.checked<res.total?'这批还没找到能提高达标率或平均层数的单练方案。先留糖，可继续深搜。':'单练没找到提升，先留糖。','color:#ffda88');
     return;
   }
   const complete=result.hits===n;
   const gap=Math.max(0,target-result.mean);
   const headText=complete
-    ?(chosen.length===1?'练这 1 只即可冲到 '+target+' 层':'按顺序合练这 '+chosen.length+' 只即可冲到 '+target+' 层')
-    :'先练这 '+chosen.length+' 只可到 '+fmt(result.mean)+' 层'+(gap>0?'（距 '+target+' 层还差 '+fmt(gap)+' 层）':'（部分趟达标）');
+    ?'按顺序练 '+chosen.length+' 只，模拟 '+n+'/'+n+' 趟过 '+target+' 层'
+    :'练这 '+chosen.length+' 只后预计 '+fmt(result.mean)+' 层'+(gap>0?'，平均还差 '+fmt(gap)+' 层':'，仍有未达标的趟数');
   add(body,headText,'font-weight:800;color:'+(complete?'#82e4c4':'#ffda88'));
+  if(!result.hits)add(body,'模拟还没有一趟通过，先别为这个目标花糖。','color:#ffbd82');
   for(const [i,row] of chosen.entries()){
     const m=by.get(row.u);if(!m)continue;
     const card=add(body,'','margin-top:6px;padding:8px;border-radius:8px;background:#0e1e34');
-    add(card,(i+1)+'　'+label(m)+' · '+(m.r||0)+'阶 '+m.l+'级 → 五阶 100级','font-weight:800;color:#fff');
+    add(card,(i+1)+'　'+(m.s?'异色':'普通')+label(m)+' · '+(m.r||0)+'阶 '+m.l+'级 → 五阶 100级','font-weight:800;color:#fff');
     portrait?.(card.lastElementChild,m);
     const stepGain=i===0?row.mean-res.base.mean:(row.mean-chosen[i-1].mean);
-    add(card,'练后 '+fmt(row.mean)+' 层（'+signed(stepGain)+'）· '+row.hits+'/'+n+' 趟过 '+target+' 层','color:#82e4c4');
+    add(card,'练后 '+fmt(row.mean)+' 层（'+signed(stepGain)+'）· '+row.hits+'/'+n+' 趟过 '+target+' 层'+
+      (stepGain<0?' · 过关次数增加，平均层数下降':''),stepGain<0?'color:#ffcf83':'color:#82e4c4');
     const cost=res.rows.find(x=>x.u===row.u);
     if(cost){
       const gemTxt=cost.need?'宝石 '+cost.need+' 颗'+(cost.lack==null?'':cost.lack?'（缺 '+cost.lack+'）':'（够用）'):'只需练级';
       add(card,gemTxt+(m.w&&m.w!=='box'?' · 占用中':''),'font-size:12px;color:#b4c9e0');
     }
+  }
+  const team=chosen.map(x=>by.get(x.u)).filter(Boolean);
+  if(team.length===chosen.length&&G.PCC?.trainingPrice172){
+    const p=G.PCC.trainingPrice172(team,job.snap,job.reserve635||0);
+    if(p){
+      const costs=G.PCC.candyText(p);
+      const xp=p.short>=1e8?Math.ceil(p.short/1e6)/100+' 亿':Math.ceil(p.short/10000)+' 万';
+      add(body,'按黄线合计 · '+(costs||'没有可用糖')+(p.short?' · 还需练 '+xp+'经验':' · 糖够用')+
+        (p.missing==null?' · 宝石库存待核':p.missing?' · 共缺 '+p.missing+' 颗宝石':'')+(job.reserve635?' · 已留 '+job.reserve635+' 颗神奇糖':''),'margin-top:5px;color:#c6d6e9');
+    }else add(body,'当前等级上限或库存未核实，暂不估算用糖。','color:#ffcf83');
   }
 }
 function splitCandidates558(res,by){
@@ -107,14 +198,14 @@ function splitCandidates558(res,by){
     const floorUp=Number(x.gain)>1e-6;
     const hitDrop=tower&&Number.isInteger(x.hits)&&x.hits<baseHits;
     if(tower){
-      if((rewardUp||floorUp)&&!hitDrop)strict.push(x);
-      else if(floorUp||rewardUp||x.hits>baseHits)tradeoff.push({...x,why558:hitDrop?'平均增层但达标趟数下降':'增幅未跨下一奖励档'});
+      if((rewardUp||floorUp||x.hits>baseHits)&&!hitDrop&&x.gain>=0)strict.push(x);
+      else if(floorUp||rewardUp||x.hits>baseHits)tradeoff.push({...x,why558:hitDrop?'平均增层但达标趟数下降':x.gain<0?'平均层数下降':'增幅未跨下一奖励档'});
     }else{
       if(rewardUp&&x.gain>=-1e-6)strict.push(x);
       else if(floorUp||rewardUp)tradeoff.push({...x,why558:rewardUp?'单项奖励提高但平均层数略降':'层数提高但未跨奖励档'});
     }
   }
-  strict.sort((a,b)=>(Number(b.score)||0)-(Number(a.score)||0)||(Number(b.hits)||0)-(Number(a.hits)||0)||(Number(b.gain)||0)-(Number(a.gain)||0)||(Number(a.need)||0)-(Number(b.need)||0));
+  strict.sort((a,b)=>(tower?b.hits-a.hits:0)||(Number(b.score)||0)-(Number(a.score)||0)||(Number(b.hits)||0)-(Number(a.hits)||0)||(Number(b.gain)||0)-(Number(a.gain)||0)||(Number(a.need)||0)-(Number(b.need)||0));
   const top10=strict.slice(0,10);
   const extra=strict.slice(10).map(x=>({...x,why558:'排名前十以外的可提升候选'})).concat(tradeoff);
   return {top10,strictCount:strict.length,tradeoffs:extra,baseHits};
@@ -132,12 +223,12 @@ function shortlist304(body,res,job,name,portrait,by){
     const head=add(card,(m.s?'✨':'')+name(m.i)+' · '+(m.r||0)+'阶 '+m.l+'级','font-weight:700');
     portrait?.(head,m);
     add(card,fmt(x.mean)+unit+' ('+signed(x.gain)+')','color:'+(note?'#ffda88':'#8cebd0')+';font-weight:700');
-    const tags=[note,x.need?'宝石 ×'+x.need+(x.lack>0?'（缺'+x.lack+'）':'（够）'):'只需练级',m.w&&m.w!=='box'?'占用中':''].filter(Boolean);
+    const tags=[note,tower?x.hits+'/'+res.base.values.length+' 趟达标':'',x.need?'宝石 ×'+x.need+(x.lack==null?'（库存待核）':x.lack>0?'（缺'+x.lack+'）':'（够）'):'只需练级',m.w&&m.w!=='box'?'占用中':''].filter(Boolean);
     if(tags.length)add(card,tags.join(' · '),'grid-column:1/-1;font-size:12px;color:#c5d6ed');
   };
   if(tower){
     if(visible.length){
-      add(body,'其他单练备选（+'+fmt(visible[0].gain)+' 层起）','margin-top:8px;font-weight:750;color:#8cebd0');
+      add(body,'其他单练备选','margin-top:8px;font-weight:750;color:#8cebd0');
       let wrap=body;
       for(const [index,x] of visible.entries()){
         if(index===3){wrap=add(body,'','margin-top:4px','details');add(wrap,'另 '+(visible.length-3)+' 只备选','cursor:pointer;color:#a9d9ff','summary')}
@@ -189,16 +280,16 @@ function paint(body,res,job,name,portrait){
   add(body,(bloc?name(job.arg)+' · '+res.flavor+' · ':tower?'':PCT.ZH[job.arg]+' · ')+times);
   add(body,'现有阵容预计 '+fmt(base.mean)+unit+' / 趟 · '+items(base.pay),'color:#c6d6e9');
   if(kind==='candy'&&res.team?.length)add(body,'不花糖基准 · '+res.team.map(u=>label(by.get(u))).join(' → '));
-  if(next)add(body,'下一档 '+mark(next)+' · 现状 '+next.before+'/'+next.n+' 达标','color:#ffda88');
+  if(next)add(body,(tower?'目标层 ':'下一档 ')+mark(next)+' · 现状 '+next.before+'/'+next.n+' 达标','color:#ffda88');
   if(tower){
     const wk477=typeof PCT!=='undefined'&&PCT.week477&&job?.arg?PCT.week477(job.arg,job.snap?.tower,Math.floor(res.base.mean),next?.f||200):null;
     if(wk477?.themeText&&wk477.themeText!=='下周主题未知')add(body,wk477.themeText,'font-size:12px;color:#9ed4ff');
     const t=res.rotation,n=base.values.length,target=next?.f||200,h=base.values.filter(x=>x>=target).length;
     const gap=x=>x>=target?'均值达标':'均值还差 '+fmt(target-x)+' 层';
     add(body,'冲击 '+target+' 层 · 自动换人开启重打 · 现状 '+h+'/'+n+' 趟通过 · '+gap(base.mean),'color:#ffda88;font-weight:bold');
-    add(body,'已比较 '+res.checked+'/'+res.total+' 只强力候选（'+n+' 个配对种子）· 仅列每趟参战且平均增层的个体。');
+    add(body,'已比较 '+res.checked+'/'+res.total+' 只候选 · 同条件各打 '+n+' 趟，优先看过目标层的次数。');
     if(res.path174){
-      add(body,'合练路线 · 每步重新模拟全队，未提升或通过次数下降则跳过','color:#81dbff');
+      add(body,'合练路线 · 每步重算全队，达标次数相同就看平均层数','color:#81dbff');
       res.path174.forEach((x,i)=>add(body,(i+1)+' '+label(by.get(x.u))+' → '+fmt(x.mean)+' 层（本步 '+signed(x.gain)+'） · '+x.hits+'/'+n+' 趟通过 · '+gap(x.mean)));
       if(res.done174)add(body,'本组已算完，模拟达标不保证实战通过。');
     }
@@ -292,7 +383,8 @@ function request(kind,snap,info,allowReceipt=false){
     return ev.used?'今天次数已用完，今日额外收益为 0。':'当前未解锁或没有可用次数。';
   }
   if(!arg||kind==='bloc'&&!['all','atk','def','spa','spd','spe'].includes(taste))return '请打开今天的'+titles[kind]+'同步活动信息。';
-  return {kind,snap,day,arg,taste,held:kind==='candy'?PCP.raidGuard106(snap,day).held:[],left:ev.left,used:ev.used,t:'run',invest:true,goalFirst215:kind==='tower'};
+  return {kind,snap,day,arg,taste,held:kind==='candy'?PCP.raidGuard106(snap,day).held:[],left:ev.left,used:ev.used,t:'run',invest:true,goalFirst215:kind==='tower',
+    ...(kind==='tower'?{target635:PCT.nextTarget(snap,arg)}:{})};
 }
 // Only completed runs can advance a type's record. Never mix estimates into it.
 let lastRun150='';
@@ -325,22 +417,47 @@ async function progress150(host,snap){
 }
 
 
-function towerKey577(s,job){
+function sampleKey635(s,job){
   const owner=PCP.ugOwner(s);
   return JSON.stringify(['v418',owner,'tower',null,[job.day,job.arg,job.taste,job.used,job.bay,job.start,job.b,job.team,job.goal,job.choices,null,
-    ['goal215',PCT.signature(job.snap),job.snap.under?.gems,!!job.quick,s.tower?.bestWeek,s.tower?.bestFloor,s.tower?.paid]]]);
+    ['goal635',PCT.signature(job.snap),job.snap.under?.gems,!!job.quick,s.tower?.bestWeek,s.tower?.bestFloor,s.tower?.paid]]]);
 }
+const towerKey577=(s,job)=>sampleKey635(s,job)+'|'+job.target635;
 const HOUR=3600000;
 function controller(makeWorker,url,name,portrait){
   let box,body,active,origin,key='',running=null,ctx,failed=false,full=true,expires=0,fold,summary,anchor,shownSnap;
+  let bar635,barKey635='',lastSamples635,costKey635='';
   const cache=new Map(),store=(globalThis.browser||globalThis.chrome)?.storage?.local;
   const graduate=G.PCGraduateView?.controller(makeWorker,url,name,portrait);
   function cancel(){if(running){clearTimeout(running.timer);running.wake?.();running.w?.terminate();running=null}}
-  function stop(){graduate?.stop();cancel();key='';anchor?.removeAttribute('data-pcp-native-tip');fold?.remove();box?.remove();box=body=origin=ctx=fold=summary=anchor=shownSnap=null;full=true}
+  function stop(){graduate?.stop();cancel();key='';anchor?.removeAttribute('data-pcp-native-tip');fold?.remove();box?.remove();bar635?.remove();bar635=lastSamples635=null;barKey635=costKey635='';box=body=origin=ctx=fold=summary=anchor=shownSnap=null;full=true}
+  function toolbar635(s,job){
+    if(!['tower','candy'].includes(active)||typeof job==='string'&&active==='tower'){
+      bar635?.remove();barKey635='';return;
+    }
+    const tower=active==='tower',week=tower&&job.arg;
+    const stamp=JSON.stringify([PCP.ugOwner(s),active,week,tower&&PCT.record635(s,week),tower&&job.target635,
+      tower&&selected635(s,week),(s.autoSwitch??s.training?.autoSwitch)!==false]);
+    if(!bar635){
+      bar635=document.createElement('div');bar635.dataset.pcp='goals635';
+      bar635.style.cssText='width:100%;min-width:0;box-sizing:border-box;padding:5px 8px 0;text-align:left;color:#eff5ff;font:500 14px/1.5 system-ui';
+    }
+    if(bar635.nextElementSibling!==box)box.before(bar635);
+    if(barKey635===stamp)return;
+    barKey635=stamp;bar635.replaceChildren();
+    // The native preview has its own warning outside the collapsed guide.
+    if(!anchor||active!==origin)switchAdvice635(bar635,s,active);
+    if(tower)goalControl635(bar635,s,week);
+    bar635.hidden=!bar635.childElementCount;
+  }
+  G.addEventListener?.('pcp-goal635',()=>{
+    if(active==='tower'&&ctx&&box?.isConnected&&(!fold||fold.open))run(true);
+  });
   function budgetStamp(s){
     return JSON.stringify([s.items?.['exp-candy-big'],s.items?.['exp-candy-xl'],s.items?.['rare-candy'],s.under?.gems]);
   }
   function show(res,job){
+    if(job.kind==='tower'&&res.samples635)lastSamples635={key:job.sampleKey635,data:res.samples635};
     const by=new Map(job.snap.mons.map(x=>[String(x.u),x]));
     const old=res.members||[],changed=old.some(m=>{
       const x=by.get(String(m.u));return !x||x.i!==m.i||x.l!==m.l||x.r!==m.r||x.w!==m.w||!!x.s!==!!m.s||m.t304!==undefined&&m.t304!==JSON.stringify(x.taste||null);
@@ -349,7 +466,8 @@ function controller(makeWorker,url,name,portrait){
       const valid=!changed&&(!res.uncalibrated184)&&(job.kind!=='candy'||res.stock172===budgetStamp(job.snap));
       const gain=res.rows?.[0]?.gain, joint=res.extra?.joint;
       const improvement=Math.max(0,Number(gain)||0,Number(joint?.mean-res.base?.mean)||0);
-      const tower=job.kind==='tower',top=tower?towerRoute303(res)[0]:res.rows?.find(x=>x.gain>0),mon=by.get(String(top?.u));
+      const tower=job.kind==='tower',route=tower?towerRoute303(res):null;
+      const top=tower?(route.at(-1)?.hits?route[0]:null):res.rows?.find(x=>x.gain>0),mon=by.get(String(top?.u));
       const cost=tower?res.rows.find(x=>x.u===top?.u):top;
       const lead=valid&&mon&&(tower||top.gain>0)&&Number.isFinite(top.mean)&&Number.isFinite(res.base?.mean);
       const unit=job.kind==='bloc'?' 档':' 层';
@@ -407,6 +525,7 @@ function controller(makeWorker,url,name,portrait){
     if(fold&&!fold.open&&active!==origin)return;
     const s=ctx.snap,owner=PCP.ugOwner(s);
     const job=active==='under'?{...ctx.info,t:'run',invest:true,kind:'under',snap:s,day:PCP.ugDate()}:request(active,s,ctx.info,!!graduate);
+    toolbar635(s,job);
     if(graduate&&['candy','bloc'].includes(active)&&typeof job!=='string'){
       cancel();key='';expires=Infinity;
       if(fold&&!fold.open){
@@ -422,8 +541,17 @@ function controller(makeWorker,url,name,portrait){
       const max=PCT.pool(s).filter(x=>x.l===100);
       if(max.length){job.snap={...s,mons:max};job.quick=true}
     }
+    if(active==='tower'&&typeof job!=='string')job.reserve635=ctx.reserve635;
     const next=active==='tower'&&typeof job!=='string'?towerKey577(s,job):JSON.stringify(['v304',owner,active,active==='bloc'||active==='candy'?[s.mons.map(m=>[m.u,m.i,m.r,m.l,m.s,m.w,m.taste,m.b]),s.under?.gems,s.dexShiny,s.eventTeams?.[active],job.used]:null,typeof job==='string'?job:[job.day,job.arg,job.taste,
       active==='candy'?['gain311',job.held,s.under?.slots?.map(x=>x?.mons),s.mons.filter(m=>m.protected||m.link89||m.w&&m.w!=='box').map(m=>m.u),s.dexShiny,s.story?.unlocked]:job.used,job.bay,job.start,job.b,job.team,job.goal,job.choices,active==='under'?s.mons.map(m=>m.u):null,null]]);
+    if(active==='tower'&&typeof job!=='string'){
+      // Only the final key component is the goal. All combat/owner/week,
+      // roster, mode, gem and reward inputs must match before reusing trials.
+      job.sampleKey635=next.slice(0,next.lastIndexOf('|'));
+      const priceStamp=JSON.stringify([job.reserve635,...['s','m','xl','big'].map(k=>s.items?.['exp-candy-'+k]),s.items?.['rare-candy']]);
+      if(priceStamp!==costKey635&&key===next&&cache.has(next)&&!running)show(cache.get(next),job);
+      costKey635=priceStamp;
+    }
     if(!manual&&key===next&&Date.now()<expires){
       if(active==='candy'&&cache.has(next)){
         const hit=cache.get(next);
@@ -489,7 +617,9 @@ function controller(makeWorker,url,name,portrait){
     const plans=ctx.plan,r=plans?.[plans?.['last|'+active+'|'+job.arg]?.key]?.res;
     if(r?.kind===active&&r.eventSignature&&r.eventSignature===PCP.eventSignature(s,active)&&
       (active==='candy'?r.type===job.arg:active==='bloc'&&r.taste===job.taste&&r.attempt===job.used+1&&+r.bid===+job.arg))job.team=r.team;
-    if(active==='tower'&&!job.quick&&!job.resume&&!job.route174&&PCT.report418){
+    if(active==='tower'&&!refresh&&!more&&!route&&lastSamples635?.key===job.sampleKey635)
+      job.reuse635=lastSamples635.data;
+    if(active==='tower'&&!job.quick&&!job.resume&&!job.reuse635&&!job.route174&&PCT.report418){
       const version=(globalThis.browser||globalThis.chrome)?.runtime?.getManifest?.()?.version;
       const report=version&&PCT.report418(s,job.arg,version,plans,ctx.towerIdle);
       if(report?.samples===11&&report.first418?.floor===report.floors[0]&&report.first418?.seed===1)
@@ -514,7 +644,7 @@ function controller(makeWorker,url,name,portrait){
       if(cache.size>=8)cache.delete(cache.keys().next().value);
       cache.set(next,res);
       if(owner&&store)try{store.set({[slot]:{key:next,res}})?.catch(()=>{})}catch(_){}
-      show(res,{...job,snap:job.kind==="candy"?ctx.snap:job.snap,left:ctx.lastLeft});retain();
+      show(res,{...job,snap:job.kind==="candy"||job.kind==="tower"&&!job.quick?ctx.snap:job.snap,reserve635:ctx.reserve635,left:ctx.lastLeft});retain();
     }
     // Keep cached answers and explicit comparisons immediate.
     if(!manual&&job.kind==='tower'){
@@ -537,10 +667,10 @@ function controller(makeWorker,url,name,portrait){
     }).catch(()=>finish(null));
   }
 
-  function mount(host,kind,snap,info,plan,switchBay,nativeAnchor,towerIdle){
+  function mount(host,kind,snap,info,plan,switchBay,nativeAnchor,towerIdle,reserve635=0){
     if(!host||!kind||!snap?.mons?.length||snap.lockOnly||document.hidden)return stop();
     if(origin!==kind||ctx&&PCP.ugOwner(ctx.snap)!==PCP.ugOwner(snap)){stop();origin=active=kind;expires=0}
-    ctx={snap,info,plan,switchBay,towerIdle,stale172:ctx?.stale172,lastLeft:ctx?.lastLeft};
+    ctx={snap,info,plan,switchBay,towerIdle,reserve635,stale172:ctx?.stale172,lastLeft:ctx?.lastLeft};
     if(anchor!==nativeAnchor){anchor?.removeAttribute('data-pcp-native-tip');anchor=nativeAnchor;shownSnap=null}
     if(!box){
       box=document.createElement('section');box.dataset.pcp='training140';
@@ -575,5 +705,5 @@ function controller(makeWorker,url,name,portrait){
   document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
   return {mount,stop};
 }
-G.PCInvestView={track150,controller,request,items,paint,towerKey577};
+G.PCInvestView={track150,controller,request,items,paint,towerKey577,selected635,switchAdvice635};
 })(globalThis);

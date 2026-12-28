@@ -1590,6 +1590,7 @@ function wildDomGuard207(rst){
 const evo224={"thunder-stone":[25,82,133,299,603],"moon-stone":[30,33,35,39,300,517],"fire-stone":[37,58,133,513],"soothe-bell":[42,113,133,133,172,173,174,175,298,406,427,433,446,447,527,541],"leaf-stone":[44,70,102,133,274,511],"sun-stone":[44,191,546,548,694],"water-stone":[61,90,120,133,271,515],"kings-rock":[61,79],"link-cable":[64,67,75,93,525,533,708,710],"metal-coat":[95,123],"protector":[112],"dragon-scale":[117],"electirizer":[125],"magmarizer":[126],"ice-stone":[133],"shiny-stone":[133,176,315,572,670],"up-grade":[137],"dusk-stone":[198,200,608,680],"razor-fang":[207],"razor-claw":[215],"dawn-stone":[281,361],"shed-shell":[290],"prism-scale":[349],"reaper-cloth":[356],"deep-sea-tooth":[366],"deep-sea-scale":[366],"oval-stone":[440],"sachet":[682],"whipped-dream":[684]};
 const goods224=new Set(['berry-oran','berry-pecha','berry-sitrus','cheri-berry','razz-berry','bluk-berry','nanab-berry','lansat-berry','enigma-berry','rowap-berry','pomeg-berry']);
 function sellable224(k,s){
+  if(k==='exp-candy-s'||k==='exp-candy-m')return false;
   if(goods224.has(k))return true;
   if(!Object.hasOwn(evo224,k)||!Array.isArray(s.mons)||!s.mons.length)return false;
   return !s.mons.some(m=>!Number.isSafeInteger(m?.i)||m.i<=0||evo224[k].includes(m.i));
@@ -1752,6 +1753,20 @@ function unmount611(){
   }
 }
 unmount611();
+// S and M are the two leftmost XP candies. Protect only their sell controls.
+// Enter in a quantity field also calls the native sell button's click handler.
+{
+  const protectedRows635='#screen-shop .sh-sell:is([data-id="exp-candy-s"],[data-id="exp-candy-m"])';
+  const style=document.createElement('style');style.dataset.pcp='keep-candy635';
+  style.textContent=protectedRows635+' .sh-buy,'+protectedRows635+' .sh-price{display:none!important}'+
+    protectedRows635+'::after{content:"已锁定 · 留作喂糖";display:block;grid-column:1/-1;padding:8px;color:#80e8c2;font-weight:700;text-align:center}';
+  document.documentElement.append(style);
+  onGlobal588(document,'click',e=>{
+    if(e.target?.closest?.('button.sell')?.closest(protectedRows635)){
+      e.preventDefault();e.stopImmediatePropagation();
+    }
+  },true);
+}
 cleanup588(()=>{
   if(window.pcpGameLifecycle588!==pcpGameLifecycle588)return;
   unmount611();
@@ -18644,16 +18659,18 @@ const now=Date.now();
   let towerBox,towerBusy=false,towerError=false,towerMemo466;
   function towerReport466(snap,week){
     const prev=towerMemo466;
-    if(prev?.snap===snap&&prev.week===week&&prev.plan===PLAN&&prev.idle===towerIdle418&&prev.names===SPN)return prev;
+    const target=PCT.nextTarget(snap,week);
+    if(prev?.snap===snap&&prev.week===week&&prev.target===target&&prev.plan===PLAN&&prev.idle===towerIdle418&&prev.names===SPN)return prev;
     const result=PCT.report418(snap,week,B.runtime.getManifest().version,PLAN,towerIdle418);
     let team=[];
     if(result){
       const byUid=new Map(snap.mons.map(mon=>[String(mon.u),mon]));
       team=result.team.map(uid=>byUid.get(String(uid))).filter(Boolean).map(mon=>(mon.s?'✨':'')+(SPN[mon.i]?.n||'#'+mon.i));
     }
-    const weekly=PCT.week477(week,snap.tower,Math.floor(result?.floor),result&&PCT.nextTarget(snap,week,result.floor));
-    return towerMemo466={snap,week,plan:PLAN,idle:towerIdle418,names:SPN,result,team,weekly};
+    const weekly=PCT.week477(week,snap.tower,Math.floor(result?.floor),result&&target);
+    return towerMemo466={snap,week,target,plan:PLAN,idle:towerIdle418,names:SPN,result,team,weekly};
   }
+  onGlobal588(window,'pcp-goal635',()=>{if(towerBox?.isConnected)showTower()});
   function showTower(){
     const host=!dead()&&!paused&&!saving110()&&!document.hidden?
       document.querySelector('#screen-tower.active #tower-root,#screen-raid.active #tower-root'):null;
@@ -18693,6 +18710,7 @@ const now=Date.now();
         (actual>result.range[1]?' · 本周已过 '+actual+' 层':'');
       if(d.firstChild.textContent!==short)d.firstChild.textContent=short;
       if(d.lastChild.textContent!==text)d.lastChild.textContent=text;
+      globalThis.PCInvestView?.switchAdvice635?.(towerBox,snap,'tower');
       return;
     }
     let button=towerBox.querySelector('button');
@@ -18719,6 +18737,7 @@ const now=Date.now();
     button.disabled=towerBusy||saveApplied!==saveSequence;
     const towerLabel=towerBusy?'正在模拟对战塔…':towerError?'计算失败，重试':'模拟本周对战塔 · 查看全队轮换';
     if(button.textContent!==towerLabel)button.textContent=towerLabel;
+    globalThis.PCInvestView?.switchAdvice635?.(towerBox,snap,'tower');
   }
   let raidBox8,raidData8,raidPromise8,raidTimer8=0,raidKey8='',raidSnap8,raidSnapBase8,raidSnapKey8;
   const invest140=services611.view('raid',cleanup588,(file='evtworker.js')=>createPCPWorker(file),B.runtime.getURL('data/'),id=>SPN[id]?.n||'#'+id,(el,m)=>{
@@ -18836,13 +18855,14 @@ const now=Date.now();
     }
     host.setAttribute('data-pcp-cf224','');
     const [head,out,foot,btn,more,receipt]=card224.children;
+    globalThis.PCInvestView?.switchAdvice635?.(card224,s,'candy',true);
     const set=(el,t)=>{if(el.textContent!==t)el.textContent=t};
     btn.hidden=!(prior&&current?.length);
     set(btn,history?'看当前队伍':'上次 '+(last?.floor??'—')+' 层');
     const same=!run&&prior&&last.day===info.day&&last.type===info.type&&JSON.stringify(last.team.map(String))===JSON.stringify(ids?.map(String));
     const actual=history?last:run||(same?last:null);
     receipt441(receipt,s,actual,ids,set);
-    set(head,(history?'上次队伍 · '+info.day:run?'本趟挑战第 '+run.floor+' 层':'当前队伍')+' · '+(TZH[info.type]||'属性同步中')+(TZH[info.type]?'系':'')+' · '+(s.autoSwitch===false?'不换人':'自动换人'));
+    set(head,(history?'上次队伍 · '+info.day:run?'本趟挑战第 '+run.floor+' 层':'当前队伍')+' · '+(TZH[info.type]||'属性同步中')+(TZH[info.type]?'系':'')+' · 按自动换人估算');
     function wait(t){more.hidden=true;stop224();set(out,t);set(foot,'')}
     if(!ids?.length||!s.seed||!TZH[info.type]||!info.day)return wait('等待队伍与当日属性');
     if(info.from!==1)return wait('跳层挑战暂不支持复算');
@@ -18936,7 +18956,7 @@ const now=Date.now();
     }
     if((kind==='candy'||kind==='bloc')&&!snapshot20())return;
     if(kind==='candy')mount224(host,s);else clear224();
-    invest140.mount(host,kind,raidSnap8,DAY,PLAN,null,anchor,towerIdle418);
+    invest140.mount(host,kind,raidSnap8,DAY,PLAN,null,anchor,towerIdle418,reserve429.owner===PCP.ugOwner(s)?reserve429.n:0);
   }
   let native304=null;
   function clear304(){
