@@ -1,11 +1,10 @@
 {
-  "version": "6.5.1",
-  "summary": "6.5.1：每轮最多练两只时，连续几轮共用已加载的资料。收起或停止就释放计算线程，重新展开已算完的结果无需等待。",
-  "sha256": "4f6c371fd9cbae626838f534bf4ecd080309a66d44a22e9bf0960e5026573c38",
-  "firefoxSha256": "a32939ac6777d7fb2881f12cc5582dd264d3dd4462f8f9dae8a5b62ec8a1e659",
-  "userscriptSha256": "6477744414a952bb83573d1f46b7230d9c76aa66534cbd60d2364d477e22ee30",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/e745c9a8f63a114b04e863c2610502a4a5f88812/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/e745c9a8f63a114b04e863c2610502a4a5f88812/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/e745c9a8f63a114b04e863c2610502a4a5f88812/pcplanner.user.js",
-  "revision": "e745c9a8f63a114b04e863c2610502a4a5f88812"
+  "version": "6.5.2",
+  "summary": "6.5.2：升级保留培养队列、挂机设置和地下起层。旧快照不完整、每日记录损坏或本机空间不足时，首页仍能读取游戏数据。",
+  "sha256": "3dd5c16e377e06c32647096b91e6d94edb6f94d1b3c0541701ae219d1fa6ac93",
+  "firefoxSha256": "66184912466c006abd2abb08c2f33391d3629c5d603ef712be3ea3e2f4461d6c",
+  "userscriptSha256": "71b6e2eb35e4d7326f6fe40d7ec06434e4292220a47a83ed43dd1e574049bb94",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
