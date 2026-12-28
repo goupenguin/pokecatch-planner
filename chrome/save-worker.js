@@ -922,6 +922,9 @@ self.onmessage=async event=>{
     ];
     if(save.adv?.zone){pageSave.autoSwitch=D0.autoSwitch!==false;pageSave.linkSide308=D0.link?.side}
     pageSave.team=snapshot.team||[];
+    if(Array.isArray(D0.road)&&D0.road.length&&
+       (D0.road.length!==pageSave.team.length||D0.road.some((uid,i)=>uid!==pageSave.team[i])))
+      pageSave.questRoad672=D0.road.slice(0,6);
     pageSave.stoneParty=party||[];
     if(!party&&pageSave.team.length)pageSave.stoneParty=Array.from(roster441(snapshot.mons,pageSave.team,PCP.ugOwner(snapshot),'u').values(),m=>({uid:m.u,id:m.i}));
     pageSave.bag166=D0.items||null;

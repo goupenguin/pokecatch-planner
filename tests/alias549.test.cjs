@@ -5,7 +5,9 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),cp=require('nod
 function harness(text){
   const body=text.slice(text.indexOf('function saveResult(m){'),text.indexOf('function useSaveFallback()'));
   assert(body.includes('m.delta.ref')&&body.includes('saveApplied=m.id'));
-  return new Function('CustomEvent',String.raw`
+  const realm={};
+  new Function('self','globalThis',fs.readFileSync('chrome/core.js','utf8'))(realm,realm);
+  return new Function('CustomEvent','PCP',String.raw`
     let saveTimer97,saveBusy=true,savePending,saveCurrent,saveApplied=0,saveSequence=0,saveFallback=false,
       saveFailures20=0,saveError20='',failedRaw200,failCount200,paused=false,pureAFK=false,nightStats={},
       saveObject,saveSnapshot,saveReason,saveSig,saveCalcSig,saveWild,saveLv,saveLvObservation,quietTeam34,
@@ -20,7 +22,7 @@ function harness(text){
       saveResult(Object.freeze({type:'result',id,delta,snapshot,save:{},wild:{n:id}}));
       return {snap:saveSnapshot,events,resync,boxRevision522,saveApplied,saveWild};
     };
-  `)(class{});
+  `)(class{},realm.PCP);
 }
 function play(code){
   const send=harness(code);

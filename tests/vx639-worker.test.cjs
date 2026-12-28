@@ -8,7 +8,9 @@ const game=fs.readFileSync('chrome/game.js','utf8');
 assert.ok(game.includes('blocks639:true'));
 function receiver(){
   const body=game.slice(game.indexOf('function saveResult(m){'),game.indexOf('function useSaveFallback()'));
-  return new Function('CustomEvent',String.raw`
+  const realm={};
+  new Function('self','globalThis',fs.readFileSync('chrome/core.js','utf8'))(realm,realm);
+  return new Function('CustomEvent','PCP',String.raw`
     let saveTimer97,saveBusy=true,savePending,saveCurrent,saveApplied=0,saveSequence=0,saveFallback=false,
       saveFailures20=0,saveError20='',failedRaw200,failCount200,paused=false,pureAFK=false,nightStats={},
       saveObject,saveSnapshot,saveReason,saveSig,saveCalcSig,saveWild,saveLv,saveLvObservation,quietTeam34,
@@ -24,7 +26,7 @@ function receiver(){
       saveResult(Object.freeze(m));
       return {snap:saveSnapshot,saveObject,events,resync,boxRevision522,saveApplied,saveWild,saveLv,saveLvObservation,sig:saveSig,calc:saveCalcSig};
     };
-  `)(class{});
+  `)(class{},realm.PCP);
 }
 const live=msg=>({...msg,ref566:true,blocks639:true});
 async function compare(){

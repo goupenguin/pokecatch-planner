@@ -1052,6 +1052,7 @@ function saveResult(m){
       // receipts) are fresh even when the acknowledged roster is unchanged.
       const mons=m.delta.changes.length?[...saveSnapshot.mons]:saveSnapshot.mons;
       for(const [index,member] of m.delta.changes)mons[index]=member;
+      if(m.delta.changes.length)PCP.resetBox672(mons,saveSnapshot.mons,m.delta.changes);
       m={...m,snapshot:{...m.snapshot,mons}};
       if(nightStats)nightStats.delta=(nightStats.delta||0)+1;
     }
@@ -6425,13 +6426,17 @@ onWin('pcp-panel-change',()=>{
   if(panelActive)tick(true).catch(()=>{});
   else {bar.replaceChildren();badge.style.display='none';btn.style.background='#6ab0ff';btn.title=''}
 });
-let catalogKey104,catalogRows104;
+let catalogKey104,catalogRows104,catalogData672;
 function stoneCatalog104(L,pin){
   const s=saveSnapshot,W=wildData,wx=window.__pcpWX,M=window.__pcpMegaD,now=Date.now();
   if(!s?.story||!W?.ch||!L||!wx||!M||PCP.stoneCheck(null,'',s).block)return [];
-  const key=!pin&&JSON.stringify([Math.floor(now/60000),Object.values(s.roam?.at||{}).map(v=>v?.until>now),
-    s.team?.map(u=>s.mons?.find(m=>String(m.u)===String(u))?.i),s.seed,s.story.unlocked,s.mega?.g,s.mega?.s,L.drops?.map(d=>PCP.wildGemChance(d.rate,PCP.wildGemDry(s.mega,d.tag||d.gem,[d.gem].flat(),s.mega?.n?.[d.tag||d.gem]||0))),s.mega?.wait,s.team,s.wildGifts,s.roam,s.buffs,s.story.chapter,s.stonePace108,s.linkSide,s.buffs?.rare?.until>now,s.buffs?.dex?.until>now?s.dexHere:null]);
-  if(!pin&&key===catalogKey104)return catalogRows104;
+  const box=!pin&&PCP.resetBox672(s.mons);
+  const key=!pin&&JSON.stringify([Math.floor(now/60000),new Date(now).getTimezoneOffset(),Object.values(s.roam?.at||{}).map(v=>v?.until>now),
+    s.seed,s.story.unlocked,s.mega?.g,s.mega?.s,L.drops?.map(d=>PCP.wildGemChance(d.rate,PCP.wildGemDry(s.mega,d.tag||d.gem,[d.gem].flat(),s.mega?.n?.[d.tag||d.gem]||0))),
+    s.mega?.wait,s.team,s.wildGifts,s.roam,s.buffs,s.story.chapter,s.stonePace108,s.linkSide,
+    s.buffs?.rare?.until>now,s.buffs?.horde?.until>now,s.buffs?.dex?.until>now?s.dexHere:null]);
+  if(!pin&&key===catalogKey104&&catalogData672.box===box&&catalogData672.L===L&&catalogData672.W===W&&
+     catalogData672.routes===L.routes105&&catalogData672.wx===wx&&catalogData672.M===M)return catalogRows104;
   const rows=[];
   // Reuse only identical inputs within the same millisecond of a route lookup.
   const last=stoneCatalog104.last34;
@@ -6469,7 +6474,7 @@ function stoneCatalog104(L,pin){
     if(hit)rows.push({k:r.key,ci:hit.ci,kind:'raid',slot:hit.until-3600000,when:r.when,onlyS:r.shiny});
   }
   if(pin)return rows;
-  catalogKey104=key;return catalogRows104=rows;
+  catalogData672={box,W,L,wx,M,routes:L.routes105};catalogKey104=key;return catalogRows104=rows;
 }
 // Only a completed planner action creates an idle return. Manual navigation cancels it.
 // Navigation state survives a reload in this tab only. No game save writes.
@@ -14594,7 +14599,9 @@ let liveEta33;
     try{
       const S=JSON.parse(raw);
       arRawStr=raw;
-      arRawObj={adv:S.adv,roam:S.roam,team:S.team,mega:S.mega,trainer:S.trainer,stats:S.stats,wildN:S.wildN,dex:S.dex,mons:S.mons,mz:S.mz,eventTeams:S.eventTeams,ugLend440:S.fl?PCP.ugLendSave440(S.fl):null,_fresh:true};
+      arRawObj={adv:S.adv,roam:S.roam,team:S.team,mega:S.mega,trainer:S.trainer,stats:S.stats,wildN:S.wildN,dex:S.dex,mons:S.mons,mz:S.mz,eventTeams:S.eventTeams,ugLend440:S.fl?PCP.ugLendSave440(S.fl):null,_fresh:true,
+        items:PCP.questItems(S),questRoad672:S.road,pension:S.pension,under:S.under,buffs:{roam:S.buffs?.roam},
+        link:S.link?{to:S.link.to,side:S.link.side}:null};
       if(kickWorker)try{offerSave('ar-fast',false)}catch(err){swallow588('reset.save',err)}
       return arRawObj;
     }catch(_){return strict?null:parsedSave()}
@@ -15675,8 +15682,10 @@ let liveEta33;
       if(bright)shiny.push(key);
       (bright||Number(Array.isArray(row)?row[0]:row.caught)>0?caught:lost).push(key);
     }
-    return {...snap,dexCaught:caught,dexLost:lost,dexShiny:shiny,roam:live.roam,
-      wildGifts:live.adv.gifts||{}};
+    return {...snap,dexCaught:caught,dexLost:lost,dexShiny:shiny,
+      story:{...snap.story,unlocked:live.adv.unlocked,badges:live.adv.badges},
+      roam:PCP.wildRoamSlim(live.roam,live.adv,live.buffs,live.link?.side),
+      buffs:live.buffs,linkSide:live.link?.side,wildGifts:live.adv.gifts||{}};
   }
   function rotomResetRows(s,a,now){
     if(!s?.wildGifts||!Number.isInteger(a?.unlocked))return [];
@@ -15693,13 +15702,35 @@ let liveEta33;
     }
     return out;
   }
+  const empty672=[];
+  function menuKey672(S,L,localReady,now){
+    const a=S.adv,s=saveSnapshot,m=S.mega,b=S.stats?.battles??S.battles;
+    const cooling=Number.isInteger(b)&&Object.values(m?.qb||{}).some(last=>Number.isInteger(last)&&b<last+(L?.spotGap||0));
+    // The worker sends quest counts on its snapshot, not the short page save.
+    // Two equally long dex lists may contain different Rotom forms.
+    const owned=id=>!!(s.dexCaught?.includes(id)||s.dexShiny?.includes(id));
+    return JSON.stringify([PCP.ugOwner(s),S.trainer?.id,S.trainer?.since,localReady,
+      a.chapter,a.unlocked,a.badges,a.paidLeaders?.['100:Dianthéa'],a.paid,blockWhy(a),
+      a.nodes?.map(n=>[n?.type,n?.name,n?.find?.gem,n?.item,n?.done]),QCACHE,
+      m?.g,m?.s,m?.n,m?.wait,m?.spot?.key,m?.qb,cooling?b:null,
+      a.gifts,a.questFrom,S.stats?.hatched,S.items?.['axew-fang'],S.items?.['zygarde-cell'],S.link?.stash?.items?.['zygarde-cell'],
+      S.team,S.questRoad672,S.stoneParty,s.team,s.linkSide,s.towerInput?.to,
+      s.story?.unlocked,s.story?.badges,s.wildGifts,s.items?.['axew-fang'],s.items?.['zygarde-cell'],
+      PCP.rotomRoutes.map(r=>owned(r.id)),s.dexLost?.includes(479),owned(490),s.dexLost?.includes(490),s.roam,s.lockOnly,
+      PCP.roamBuffSig559(s),PCP.roamBuffSig559(S),PCP.lowTide555(now),PCP.wildPhaseAt(now),new Date(now).getTimezoneOffset()]);
+  }
   function tgts(){
     const S=parsedSave(),X=window.__pcpFarmNow?.(),L=X?.LIVE,ci=S?.adv?.chapter,F=X?.F;
-    const out=[],seen=new Set(),local=F?.ci===ci&&!F?.mode?F?.list||[]:[];
-    const rows=mapActions?.catalog(L,arguments[0])||[];
-    const now=Date.now();
-    const nodeKey=!arguments[0]&&rows.length&&JSON.stringify([PCP.ugOwner(saveSnapshot),ci,S?.mega?.g,S?.mega?.s,S?.mega?.n,blockWhy(S?.adv),S?.adv?.nodes?.map(n=>[n?.type,n?.name,n?.find?.gem,n?.item,n?.done]),QCACHE,S?.adv?.gifts,S?.items?.['axew-fang'],S?.items?.['zygarde-cell'],S?.link?.stash?.items?.['zygarde-cell'],S?.team,saveSnapshot?.story?.unlocked,saveSnapshot?.dexCaught?.length,saveSnapshot?.dexShiny?.length,saveSnapshot?.roam?.at,PCP.lowTide555?.(now)]);
-    if(nodeKey&&menu185?.until>now&&menu185.rows===rows&&menu185.key===nodeKey&&menu185.local===local&&menu185.L===L)return menu185.out;
+    const localReady=!!F&&F.ci===ci&&!F.mode,local=localReady&&F.list||empty672;
+    const candidates=mapActions?.catalog(L,arguments[0]);
+    const rows=candidates?.length?candidates:empty672;
+    const now=Date.now(),wx=window.__pcpWX;
+    const nodeKey=!arguments[0]&&S?.adv&&saveSnapshot&&menuKey672(S,L,localReady,now);
+    const box=nodeKey&&PCP.resetBox672(saveSnapshot.mons);
+    if(nodeKey&&menu185?.at<=now&&now<menu185.until&&menu185.rows===rows&&menu185.key===nodeKey&&
+       menu185.box===box&&menu185.local===local&&menu185.node===F?.node&&menu185.L===L&&menu185.wx===wx&&menu185.wxBase===wx?.t0&&
+       menu185.routes===L?.routes105&&menu185.check===window.__pcpStoneCondition)return menu185.out;
+    const out=[],seen=new Set();
     const icons={day:'☀️白天',night:'🌙夜间',sun:'🌞大晴天',rain:'🌧️雨天',fog:'🌫️雾天',storm:'⛈️雷暴',gale:'🌬️大风',snow:'❄️下雪',blizzard:'🌨️暴风雪'};
     for(const here of [true,false])for(const r of rows){
       const {k,kind,when}=r,raid=kind==='raid';
@@ -15735,7 +15766,8 @@ let liveEta33;
     const rotomRows=rotomResetRows(saveSnapshot,eventAdv,now);
     out.unshift(...rotomRows.filter(row=>row.rule.chapter===ci));
     out.push(...rotomRows.filter(row=>row.rule.chapter!==ci));
-    const itemRows=(PCP.itemResetRows555?.(saveSnapshot,S||saveObject,now)||[]).filter(r=>!r.preview304);
+    const items=PCP.itemResetRows555?.(saveSnapshot,S||saveObject,now)||[];
+    const itemRows=items.filter(r=>!r.preview304);
     const localItems=itemRows.filter(r=>r.here),remoteItems=itemRows.filter(r=>!r.here);
     if(localItems.length){
       const loopAt=out.findIndex(t=>t.v==='loop');
@@ -15746,9 +15778,15 @@ let liveEta33;
       if(saveSnapshot?.roam?.at?.[id]&&PCP.roamTarget222(saveSnapshot,+id,now))
         out.push({v:'roam-'+id,t:name+' · 换队与持续追踪',section:'游走传说',roam226:+id});
     }
-    let until=(Math.floor(now/3600000)+1)*3600000;
-    for(const r of Object.values(saveSnapshot?.roam?.at||{}))if(r?.until>now)until=Math.min(until,+r.until);
-    if(nodeKey)menu185={until,rows,key:nodeKey,local,L,out,snapshot:saveSnapshot,adv:S?.adv};
+    if(nodeKey){
+      // Expiry can fall between whole minutes. Also change countdown text on
+      // the corresponding second, and invalidate if the system clock rewinds.
+      let until=(Math.floor(now/60000)+1)*60000;
+      for(const r of Object.values(saveSnapshot.roam?.at||{}))if(r?.until>now)
+        until=Math.min(until,now+((r.until-now)%60000||60000));
+      menu185={at:now,until,rows,key:nodeKey,box,local,node:F?.node,L,out,wx,wxBase:wx?.t0,routes:L?.routes105,check:window.__pcpStoneCondition};
+      previewInputs672.set(out,{at:now,until,items,L});
+    }
     return out;
   }
   function delay304(t,now){
@@ -15765,10 +15803,14 @@ let liveEta33;
     return (d===0?'今天':d===1?'明天':time.slice(5,10)+' ')+time.slice(11,16)+' · 还有'+(min>=60?Math.floor(min/60)+'小时':'')+(min%60?min%60+'分':'');
   }
   let table304,spots304;
+  const previewInputs672=new WeakMap();
   function preview304(T,S,L,now){
     if(!S?.adv)return T;
+    const data=previewInputs672.get(T);
+    const saved=data&&data.L===L&&now>=data.at&&now<data.until?data:null;
+    if(saved?.result)return saved.result;
     const out=T.slice();
-    for(const r of PCP.itemResetRows555?.(saveSnapshot,S,now)||[]){
+    for(const r of saved?.items||PCP.itemResetRows555?.(saveSnapshot,S,now)||[]){
       if(!r.preview304||T.some(t=>t.v==='item:'+r.itemKey))continue;
       const wait=Number.isFinite(r.nextAt)?' · '+next306(r.nextAt,now):'';
       out.push({v:'look:item:'+r.itemKey,preview304:true,t:'◷ '+r.rule.label+' · '+r.reason+wait,
@@ -15827,16 +15869,21 @@ let liveEta33;
       const at=PCP.nextMegaHour(r.key,now,S);
       entry(r.key,'团战 · '+next306(at,now),[gate,r.chapter,sky[r.when],delay304(at,now),at<=now?'核对活动与路线':''].filter(Boolean).join(' · '),r.shiny);
     }
+    if(saved)saved.result=out;
     return out;
   }
+  let options672;
   function resetOptions(targets){
+    if(options672?.targets===targets&&options672.choice===AR.tgt)return options672.html;
     const groups=new Map();
     for(const t of targets){
       const key=t.section||(t.x?'本章超级石':'其他循环');
       if(!groups.has(key))groups.set(key,[]);
       groups.get(key).push(t);
     }
-    return [...groups].map(([label,list])=>`<optgroup label="${esc2(label)}">${list.map(t=>`<option value="${esc2(t.v)}"${t.disabled?' disabled':''}${t.v===AR.tgt?' selected':''}>${esc2(t.t)}</option>`).join('')}</optgroup>`).join('');
+    const html=[...groups].map(([label,list])=>`<optgroup label="${esc2(label)}">${list.map(t=>`<option value="${esc2(t.v)}"${t.disabled?' disabled':''}${t.v===AR.tgt?' selected':''}>${esc2(t.t)}</option>`).join('')}</optgroup>`).join('');
+    options672={targets,choice:AR.tgt,html};
+    return html;
   }
   // Independent of the route worker and the reminder list. No new timers.
   let meter30=null,goal30=null;
@@ -15966,6 +16013,9 @@ let liveEta33;
       if(ar.dataset.h!==line){ar.dataset.h=line;ar.innerHTML=line}
       return;
     }
+    // During a worker handoff a blank chapter is not a change of destination.
+    // Leave the user's selection in place. Start still re-reads the actual save.
+    if(!AR.on&&!AR.moving&&syncInFlight578()&&ar.querySelector('select[data-a=tgt]'))return;
     if(!AR.on&&!AR.moving&&AR.pickChapter!=null&&parsedSave()?.adv?.chapter!=null&&AR.pickChapter!==parsedSave().adv.chapter){
       const prev=AR.display177;
       const same=prev?.owner===PCP.ugOwner(saveSnapshot)&&prev?.t?.k&&
@@ -16104,9 +16154,12 @@ let liveEta33;
     const t=itemKey555?(PCP.itemResetRows555?.(saveSnapshot,S,Date.now())||[]).find(x=>!x.preview304&&x.itemKey===itemKey555):
       eventId?rotomResetRows(eventSnap,S.adv,Date.now()).find(x=>x.rule.id===eventId):
       local180||rebound||tgts(pin).find(t=>t.v===AR.tgt);
-    if(itemKey555&&(!t||AR.eventOwner227&&AR.eventOwner227!==owner179(S))){
-      AR.why=AR.eventOwner227&&AR.eventOwner227!==owner179(S)?'训练家或进度未确认，未切图':'该道具已获得、条件未满足或时段已结束';
-      arPaint();return;
+    if(itemKey555){
+      const owner=owner179(S);
+      if(!owner||owner!==PCP.ugOwner(saveSnapshot)||AR.eventOwner227&&AR.eventOwner227!==owner){
+        AR.why='训练家或进度未确认，未切图';arPaint();return;
+      }
+      if(!t){AR.why='该道具已获得、条件未满足或时段已结束';arPaint();return}
     }
     if(eventId&&(!t||!eventSnap||AR.eventOwner227&&AR.eventOwner227!==owner179(S))){
       AR.why=!eventSnap||AR.eventOwner227&&AR.eventOwner227!==owner179(S)?'训练家或进度未确认，未切图':'该形态已捕获、未解锁或时段已结束';
@@ -16491,8 +16544,8 @@ const now=Date.now();
     if(conflict103())return;
     const job=AR.item555,epoch=AR.epoch,now=Date.now();
     if(!job)return;
-    if(job.owner&&(S?.trainer&&owner179(S)!==job.owner||saveSnapshot&&PCP.ugOwner(saveSnapshot)!==job.owner))
-      return arStop('已切换训练家');
+    if(!job.owner||owner179(S)!==job.owner||PCP.ugOwner(saveSnapshot)!==job.owner)
+      return arStop('训练家或进度已变化，停止重置');
     const say=why=>{if(AR.why!==why){AR.why=why;arPaint()}};
     const shinyNow=isShinyBattleNow(S,effNode)||!!PCP.wildShinyEnemy(S?.adv);
     const view=job.rule?.kind==='cells'&&S?.adv?{...S,adv:{...S.adv,node:Math.max(+S.adv.node||0,effNode)}}:S;
@@ -16525,10 +16578,12 @@ const now=Date.now();
       if(!AR.on||AR.epoch!==epoch||AR.item555!==job||paused||pureAFK||document.hidden||dead()||
          conflict103()||navigator.onLine===false||!tabOwner.tick())return false;
       const live=arReadSave(false,true);
-      if(!live?.adv||job.owner&&live.trainer&&owner179(live)!==job.owner||arCheckHandoff(live).yield)return false;
+      if(!live?.adv||owner179(live)!==job.owner||PCP.ugOwner(saveSnapshot)!==job.owner||
+         live.adv.chapter!==a.chapter||arCheckHandoff(live).yield)return false;
       if(isShinyBattleNow(live)||PCP.wildShinyEnemy(live.adv))return false;
       const lv=job.rule?.kind==='cells'?{...live,adv:{...live.adv,node:Math.max(+live.adv.node||0,domNodeNow(live.adv)??(+live.adv.node||0))}}:live;
-      return PCP.itemResetPlan555(job.key,lv,saveSnapshot,Date.now(),false).act===plan.act;
+      const latest=PCP.itemResetPlan555(job.key,lv,saveSnapshot,Date.now(),false);
+      return latest.act===plan.act&&(plan.act!=='go'||latest.chapter===plan.chapter);
     };
     if(!valid())return;
     arBusy=true;
@@ -16837,7 +16892,18 @@ const now=Date.now();
   watchScreen('screen-map',bindMap);
   onWin('pcp-afk',bindMap);
   onWin('pcp-save-ready',queueMap);
-  window.__pcpRouteReady=()=>{arSig='';arPaint();queueMap()};let arSig='';let arSlow=0;function refreshReset(){if(dead()||paused||document.hidden)return;if(!AR.on){if(deepIdleActive583)return;const bar=ar.closest?.('[data-pcp=minbar]');if(!bar||bar.classList.contains('mini')||bar.hasAttribute('data-disabled408')||window.__pcpIsOpen?.())return}if((pureAFK||Date.now()<PERF.until)&&(++arSlow%3))return;if(!AR.on){const targets=tgts();const s=JSON.stringify([PCP.ugOwner(saveSnapshot),parsedSave()?.adv?.chapter,parsedSave()?.team,parsedSave()?.mega?.qb,parsedSave()?.adv?.gifts,parsedSave()?.items?.['axew-fang'],parsedSave()?.items?.['zygarde-cell'],AR.look304?parsedSave()?.stats?.battles:null])+'|'+targets.map(t=>t.v+t.t).join('|')+AR.why+JSON.stringify(QCACHE)+Math.floor(Date.now()/60000);if(s!==arSig){arSig=s;arPaint(targets)}}}
+  window.__pcpRouteReady=()=>{menu185=null;arSig=null;arPaint();queueMap()};
+  let arSig=null,arWhy672='',arSlow=0;
+  function refreshReset(){
+    if(dead()||paused||document.hidden||AR.on||deepIdleActive583)return;
+    const bar=ar.closest?.('[data-pcp=minbar]');
+    if(!bar||bar.classList.contains('mini')||bar.hasAttribute('data-disabled408')||window.__pcpIsOpen?.())return;
+    if((pureAFK||Date.now()<PERF.until)&&(++arSlow%3))return;
+    const targets=tgts();
+    if(targets!==arSig||arWhy672!==AR.why){
+      arSig=targets;arWhy672=AR.why;arPaint(targets);
+    }
+  }
   onWin('pcp-roam226',()=>arPaint());
   onGlobal588(window,'pcp-save-ready',refreshReset);
   hudInterval(refreshReset,60000);

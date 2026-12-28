@@ -1932,32 +1932,60 @@ function itemGiftDone555(key,snap,live){
   return !!(live?.adv?.gifts?.[key]||snap?.wildGifts?.[key]);
 }
 function itemTotal555(item,snap,live){
-  if(live?.items||live?.link?.stash?.items)
-    return Math.max(0,(+live?.items?.[item]||0)+(+live?.link?.stash?.items?.[item]||0));
+  if(live?.items||live?.link?.stash?.items){
+    // The game uses keyHeld for cells and the current bag's itemCount for fangs.
+    const extra=item==='zygarde-cell'?(+live.link?.stash?.items?.[item]||0):0;
+    return Math.max(0,(+live.items?.[item]||0)+extra);
+  }
   return Math.max(0,+snap?.items?.[item]||0);
 }
 function itemMonId555(m){
-  return +(m?.id??m?.i??m?.[7]?.id??m?.[1]);
+  return m?.id??m?.i??m?.[7]?.id??m?.[1];
+}
+// Only worker snapshots are immutable. An acknowledged XP-only patch may share
+// membership with its predecessor without retaining old mon records.
+const resetBoxes672=new WeakMap();
+function resetBox672(rows,prev,changes){
+  if(!Array.isArray(rows))return null;
+  let key=resetBoxes672.get(rows);
+  if(!key){
+    const before=resetBoxes672.get(prev);
+    const same=before&&rows.length===prev.length&&changes.every(([i,m])=>{
+      const p=prev[i];
+      return p&&m&&p.u===m.u&&p.i===m.i&&p.w===m.w&&p.link89===m.link89;
+    });
+    key=same?before:{};
+    resetBoxes672.set(rows,key);
+  }
+  return key;
 }
 function itemOwns555(ids,snap,live){
-  const lists=[live?.mons,live?.link?.stash?.mons,snap?.mons].filter(Array.isArray);
-  if(lists.length){
-    return ids.every(target=>lists.some(arr=>arr.some(m=>{
-      const id=itemMonId555(m);
-      return id===target||id>10000&&Math.floor(id/100)===target;
-    })));
-  }
-  return ids.every(target=>snap?.dexCaught?.includes(target));
+  // A newer raw save replaces the worker's box. The client's owns() includes
+  // the nursery and dispatched members but not loaned allies or other forms.
+  const raw=live?.mons??live?.mz?.m;
+  if(Array.isArray(raw))return ids.every(id=>raw.some(m=>itemMonId555(m)===id)||
+    live.pension?.mons?.some(p=>itemMonId555(p?.mon)===id)||
+    live.under?.slots?.some(slot=>slot?.mons?.some(m=>!m?.lent&&itemMonId555(m)===id)));
+  if(live?._fresh||!Array.isArray(snap?.mons))return false;
+  return ids.every(id=>snap.mons.some(m=>itemMonId555(m)===id));
 }
 function itemInTeam555(ids,snap,live){
-  const teamArr=Array.isArray(live?.team)?live.team:Array.isArray(snap?.team)?snap.team:[];
-  if(!teamArr.length)return false;
-  const uids=new Set(teamArr.map(String));
-  const pool=Array.isArray(live?.mons)?live.mons:Array.isArray(snap?.mons)?snap.mons:[];
+  const road=live?.questRoad672??live?.road;
+  const team=Array.isArray(road)&&road.length?road:live?.team??snap?.team;
+  if(!Array.isArray(team)||!team.length)return false;
+  const raw=live?.mons??live?.mz?.m;
+  const pool=Array.isArray(raw)?raw:live?._fresh?null:snap?.mons;
+  if(!Array.isArray(pool))return false;
   return ids.every(target=>pool.some(m=>{
-    if(!m||!uids.has(String(m.uid??m.u??m[0])))return false;
-    const id=itemMonId555(m);
-    return id===target||id>10000&&Math.floor(id/100)===target;
+    if(itemMonId555(m)!==target||!team.includes(m.uid??m.u??m[7]?.uid??m[0]))return false;
+    if(m.w&&m.w!=='box'&&m.w!=='candy')return false;
+    if(Array.isArray(raw)){
+      const to=live.link?.to;
+      if(!to)return true;
+      const reg=m.reg??m[7]?.reg??live.mz?.r?.[m[4]]??'kanto';
+      return ((reg==='kanto2'?'johto':reg)===to)===(live.link.side==='to');
+    }
+    return !snap?.towerInput?.to||!!m.link89===(snap.linkSide==='to');
   }));
 }
 function itemHasBadge555(badge,snap,live){
@@ -1992,7 +2020,11 @@ function itemWindow555(rule,snap,now){
 function itemGate555(rule,snap,live){
   if(rule.badge&&!itemHasBadge555(rule.badge,snap,live))return rule.badgeNote;
   if(rule.owns&&!itemOwns555(rule.owns,snap,live))return rule.ownsNote;
-  if(rule.after&&!(live?.dex?.[rule.after]||snap?.dexCaught?.includes(rule.after)||snap?.dexShiny?.includes(rule.after)))return rule.afterNote;
+  if(rule.after){
+    const known=live?._fresh?live.dex?.[rule.after]:live?.dex?.[rule.after]||
+      snap?.dexCaught?.includes(rule.after)||snap?.dexShiny?.includes(rule.after)||snap?.dexLost?.includes(rule.after);
+    if(!known)return rule.afterNote;
+  }
   if(rule.after&&rule.eggs&&!Number.isFinite(live?.stats?.hatched))return '等待同步玛纳霏孵蛋进度';
   if(rule.eggs&&Number.isFinite(live?.stats?.hatched)){
     const qf=live?.adv?.questFrom?.[rule.key];
@@ -4782,7 +4814,7 @@ const exports512={berryVisible510,berryGain510,berryStart510,berryReceipt510,hun
 if(G.PCP?.ugOwner&&G.PCP?.unpack&&G.PCP?.slim)Object.assign(G.PCP,exports512);
 else G.PCP=exports512;
 
-Object.assign(G.PCP,{friendPage662,normalizePriorityFriends633,priorityGroups633,ugWallSeconds620,ugPeak611,tradePaidFee611,tradeCancelNote611,ugLendSave440,ugLendOffers440,ugLendPayout440,lendOffers472,syncedEventSlots560,ugResolveSlots,lowTide555,itemResetRules555,itemResetRows555,itemResetPlan555,wildOrdinalInfo556,wildDeadCandy561});
+Object.assign(G.PCP,{friendPage662,normalizePriorityFriends633,priorityGroups633,ugWallSeconds620,ugPeak611,tradePaidFee611,tradeCancelNote611,ugLendSave440,ugLendOffers440,ugLendPayout440,lendOffers472,syncedEventSlots560,ugResolveSlots,lowTide555,questItems,resetBox672,itemResetRules555,itemResetRows555,itemResetPlan555,wildOrdinalInfo556,wildDeadCandy561});
 G.PCP.casinoStone='通关卡洛斯后 · 密阿雷市游戏城推币机：每 3,300 次合资格投币排入中央展示位，推入有效奖槽后获得';
 // The game tests teamMons().map(baseOf) when building the map.
 const stoneTeams=new WeakMap();
@@ -4951,7 +4983,7 @@ G.PCP.nextMegaHour=function(key,now,roamOrSnap){
   next472.set(cKey,result);
   return result;
 };
-Object.assign(G.PCP,{kalosMegaOpen633,rotomSlots,rotomSchedule,rotomForecast,rotomWeather,wildPhaseAt,wildShinyBuff});
+Object.assign(G.PCP,{roamBuffSig559,kalosMegaOpen633,rotomSlots,rotomSchedule,rotomForecast,rotomWeather,wildPhaseAt,wildShinyBuff});
 // ---- 0.5.7 游戏城投注助手（100% 复刻游戏源码 Mt / is / Yo / cl 与 fixedRoll） ----
 const CS_HASH_KEY=[24348,41597,15337,49222];
 // Local 0.6.252 expedition sequence. This is a modelling input, not an
