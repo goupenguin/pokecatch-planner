@@ -34,7 +34,7 @@ function bossIdleKey579(tag,snap,codeVer,mode575){
   const bid=+String(tag).split('|')[1]||0;
   const stage=C.bossStage(tag,snap)||'';
   const mKey=mode575&&Number.isInteger(mode575.tier)?mode575.tier+':'+(mode575.chroma?1:0):'';
-  return [codeVer,day,owner,tag,stage,mKey,C.roster91(snap),snap.bossWeather?.[bid]||'',snap.bossNight?1:0].join('|');
+  return [codeVer,day,owner,tag,stage,mKey,C.roster91(snap),snap.bossWeather?.[bid]||'',snap.bossNight?1:0,C.bossOwnStamp647?.(snap,bid)||''].join('|');
 }
 function matchIdleBoss579(tag,snap,codeVer,mode575){
   if(G.PCPIdle416?.matchBossCache579)return G.PCPIdle416.matchBossCache579(idleBossCache579,idleBossSingle579,tag,snap,codeVer,mode575);
@@ -279,14 +279,33 @@ const schedule0=(snap,guides,meta,codeVer,opts={},prepared=null)=>{
   const B=G.browser||G.chrome;const base=B&&B.runtime&&B.runtime.getURL?B.runtime.getURL('data/'):(G.PCP_DATA_BASE||'data/');
   // shinyCtx uses capture date and trade origin when reconstructing legacy
   // shiny dex entries; preserve them in the worker snapshot too.
-  const slim={...(need.some(j=>j.job.k==='story')?{seed:snap.seed}:{}),ugGoal:snap.ugGoal,ugStart:snap.ugStart,travelTo:snap.travelTo,linkSide:snap.linkSide,towerInput:snap.towerInput,bossWeather:snap.bossWeather,bossNight:!!snap.bossNight,mons:snap.mons.map(m=>({towerRegion:m.towerRegion??m.reg,u:m.u,i:m.i,l:m.l,r:m.r,s:!!m.s,c:m.c,o:m.o,x:m.x||0,b:m.b||null,taste:m.taste||null,fav:m.fav?1:0,w:m.w||'box'})),dexShiny:snap.dexShiny||[],dexCaught:snap.dexCaught||[],elite:snap.elite||null,cur:snap.cur||null,under:snap.under,story:snap.story||null,training:snap.training||null,team:snap.team,buddy:snap.buddy,mega:snap.mega};
+  const slim={...(need.some(j=>j.job.k==='story')?{seed:snap.seed}:{}),ugGoal:snap.ugGoal,...(snap.ugStart!=null?{ugStart:snap.ugStart}:{}),travelTo:snap.travelTo,linkSide:snap.linkSide,towerInput:snap.towerInput,bossWeather:snap.bossWeather,bossNight:!!snap.bossNight,mons:snap.mons.map(m=>({towerRegion:m.towerRegion??m.reg,u:m.u,i:m.i,l:m.l,r:m.r,s:!!m.s,c:m.c,o:m.o,x:m.x||0,b:m.b||null,taste:m.taste||null,fav:m.fav?1:0,w:m.w||'box',
+    ...(m.sb!=null?{sb:m.sb}:{}),...(m._o?{_o:m._o}:{}),...(m.statMult!=null?{statMult:m.statMult}:{}),
+    ...(m.borrowed?{borrowed:true}:{}),...(m.lent?{lent:true}:{}),...(m.link89?{link89:true}:{})})),dexShiny:snap.dexShiny||[],dexCaught:snap.dexCaught||[],elite:snap.elite||null,cur:snap.cur||null,under:snap.under,story:snap.story||null,training:snap.training||null,team:snap.team,buddy:snap.buddy,mega:snap.mega};
   if(roster){
     // The foreground and the worker must reserve the identical six members.
     slim.seed=snap.seed;
+    if(snap.ugSearch)slim.ugSearch=snap.ugSearch;
     slim.release106=snap.release106;slim.zoneTeam218=snap.zoneTeam218;
     slim.program8=snap.program8?{day:snap.program8.day,mega:snap.program8.mega}:null;
     slim.eventTeams=Object.fromEntries(Object.entries(snap.eventTeams||{}).filter(([key])=>key.startsWith('under:')||key==='zone:'+slim.program8?.mega));
     slim.candy={run:{mons:snap.candy?.run?.mons||[]}};
+  }
+  // Preserve only requested zone presets. Without this the worker compares
+  // the main party, then the page rejects its result for a different lineup.
+  for(const {job} of need){
+    if(!job.k.startsWith('boss')||!job.bid)continue;
+    const bid=+job.bid,active=+snap.cur?.foe===bid;
+    const key=active&&snap.cur.zone!=null?'zone:'+snap.cur.zone:PCC.bossPresetKey646(bid);
+    if(snap.eventTeams?.[key]?.length)(slim.eventTeams??={})[key]=snap.eventTeams[key];
+    if(active&&snap.zoneRoad?.length)slim.zoneRoad=snap.zoneRoad;
+    if(snap.candy?.run?.mons?.length)slim.candy={run:{mons:snap.candy.run.mons}};
+    const loan=PCC.raidIds417(snap,bid)?.find(u=>String(u).startsWith('f:'));
+    if(loan||PCJ.MEGA_RAID_IDS?.includes(bid))slim.seed=snap.seed;
+    if(loan&&snap.zoneCopies507){
+      const id=PCP.inputHash(loan),copy=snap.zoneCopies507.copies?.[id];
+      if(copy)(slim.zoneCopies507??={day:snap.zoneCopies507.day,copies:{}}).copies[id]=copy;
+    }
   }
   Cache.gen=(Cache.gen||0)+1;softCancelWorkers(Cache.gen);Cache.queue=[];for(let i=0;i<need.length;i++)Cache.queue.push({base,snap:slim,ver,jobs:[{...need[i],expected:EXP[need[i].job.k]}]});
   pump();return {need:need.length,cached:jobs.length-need.length}};

@@ -8,12 +8,22 @@ const J={optionalFailures:0};let D=null;const C=()=>G.PCC;const Cc0taste=(m,t)=>
 const theoMemo=new Map(), jobMemo=new Map(), ugUltTheoMemo=new Map(), ugCurMemo=new Map(), ugStepMemo=new Map();
 // 硬预算：每个后台计算都有截止时间，到点就用目前最好的结果，不再往下搜（不卡死）
 let deadline=0,expired=false,partial176=false,route176;
+// Both the daily advice and the route use the same ordered battle inputs.
+// The statistical model does not level up mid-trip. The fixed simulation
+// does, so keep each member's exact XP there. Inventory is priced separately
+// in the training view. The roster stamp already includes stone availability.
+function dispatchInputs646(snap,fixed){
+  const {money,readAt,savedAt435,lastTick,battles,wildN,pace,wildPace,stonePace108,
+    casino,capture505,tradeDeadlines214,_sig,_calcSig,items,mons,...state}=snap;
+  const party=fixed?mons:(mons||[]).map(m=>[m.u,m.i,m.l,m.s,m.sb,m.r,m.c,m.w,m.taste,m.fav,
+    m.o,m.b,m._o,!!m.borrowed,!!m.lent,m.statMult]);
+  return [state,party];
+}
 function reusableRoute176(snap,roster,sh,ver,fixed=false){
   // Full ordered input for dispatch, including per-bay eligibility and
   // reserved fighters. A fixed schedule also depends on remaining time.
   if(typeof structuredClone!=='function')return dispatchDay(snap,roster,sh,fixed);
-  const {money,readAt,savedAt435,lastTick,battles,wildN,pace,wildPace,stonePace108,casino,capture505,tradeDeadlines214,_sig,_calcSig,...state}=snap;
-  const key=JSON.stringify([ver,J.MOBILE,C().compat,roster.stamp(),fixed,state]);
+  const key=JSON.stringify([ver,J.MOBILE,C().compat,roster.stamp(),fixed,dispatchInputs646(snap,fixed)]);
   const now=Date.now();
   const fresh=!fixed||route176&&now>=route176.at&&now-route176.at<30000&&
     !(snap.under.slots||[]).some(s=>s?.end>route176.at&&s.end<=now);
@@ -22,6 +32,7 @@ function reusableRoute176(snap,roster,sh,ver,fixed=false){
     if(roster.matches({tag:'ugday',res:{...result,ugSig:roster.stamp()}},'ugday'))return result;
   }
   const result=dispatchDay(snap,roster,sh,fixed);
+  if(result.fixedPlan252)result.ugXp646=roster.fixedStamp646();
   if(!result.over&&!partial176&&!expired&&!cancelFn?.()&&(!deadline||Date.now()<deadline))
     route176={key,at:Date.now(),data:D,result:structuredClone(result)};
   return result;
@@ -199,7 +210,12 @@ J.keyOf=(job,snap,SH,ver,roster,batch={})=>{
     const settings=job.lend440.priorityFriends,groups=PCP.priorityGroups633(settings);
     if(groups.length)ver+='|friends633:'+hash(JSON.stringify([settings.mode==='only',groups]));
   }
-  if(J.usesUgRoster(job))return J.tagOf(job)+(job.k==='ugday'&&snap.ugSearch&&snap.ugSearch!=='standard'?'|'+snap.ugSearch:'')+(job.routeOnly?'|route'+(job.fixed252?'|fixed252':''):'')+'|'+(roster||PCP.ugRoster(snap)).stamp()+'|'+hash(ver+'|'+shKey(SH));
+  if(J.usesUgRoster(job)){
+    const roster646=roster||PCP.ugRoster(snap);
+    const mode=job.k==='ugday'&&snap.ugSearch&&snap.ugSearch!=='standard'?'|'+snap.ugSearch:'';
+    const xp=job.k==='ugday'&&job.fixed252?'|fixed252|'+roster646.fixedStamp646():'';
+    return J.tagOf(job)+mode+(job.routeOnly?'|route':'')+xp+'|'+roster646.stamp()+'|'+hash(ver+'|'+shKey(SH));
+  }
   if(job.k==='theo'){try{C().setTiers(snap)}catch(e){J.optionalFailures++}return 'theo-eng-v1|'+job.scope+'|'+(job.bid||'')+'|'+hash(JSON.stringify(job.rule||{})+'|'+job.size+'|'+job.ids.join(',')+'|'+ver+(job.scope==='boss'?'|'+C().BOSS_MODEL+'|'+JSON.stringify(C().tierScaleOf?C().tierScaleOf(job.bid):''):''))}
   const c=snapKeyCtx(snap,SH);
   if(job.k==='ugult'){
@@ -1744,8 +1760,7 @@ let frame211,day211,memoChars211=0;
 function dayKey211(snap,job,ver,roster){
   if(job.k!=='ugday'||job.fixed252||job.routeOnly||job.warm||
      !roster.current||typeof structuredClone!=='function'||cancelFn?.()||expired)return;
-  const {money,readAt,savedAt435,lastTick,battles,wildN,pace,wildPace,stonePace108,casino,capture505,tradeDeadlines214,_sig,_calcSig,...state}=snap;
-  return JSON.stringify([ver,job,J.MOBILE,C().compat,roster.stamp(),state]);
+  return JSON.stringify([ver,job,J.MOBILE,C().compat,roster.stamp(),dispatchInputs646(snap,false)]);
 }
 function remember211(slot,key,r){
   const value=JSON.stringify(r),size=slot.length+key.length+value.length;
@@ -2654,7 +2669,10 @@ const run0=(job,snap,ver,roster)=>{const Cc=C();J._ver=ver;if(job.k==='theo')ret
     if(Object.values(snap.under?.next||{}).some(b=>b&&!D.ug.biomes[b])||
        snap.under?.slots?.some(s=>s?.theme&&!D.ug.biomes[s.theme]))return {none:1};
     const zones=todayZones(snap);
-    Cc.ugStage?.(0,job.routeOnly?1:.54,750);budget(9000);const warm=job.warm?.route&&(!job.fixed252||job.warm.fixedPlan252)&&roster.matches({tag:'ugday',res:job.warm},'ugday');
+    Cc.ugStage?.(0,job.routeOnly?1:.54,750);budget(9000);
+    const warm=job.warm?.route&&!!job.fixed252===!!job.warm.fixedPlan252&&
+      (job.warm.search?.mode||'standard')===(snap.ugSearch||'standard')&&
+      !job.warm.over&&!job.warm.budgetLimited&&roster.matches({tag:'ugday',res:job.warm},'ugday');
     const joint=warm?job.warm:roster.current?reusableRoute176(snap,roster,SH,ver,!!job.fixed252):ugJointPlan(snap,SH,zones.length?zones:Cc.ugBiomes(),runs,[],roster);
     // In-game overlays only consume the dispatch route. The full planner
     // still computes alternate zones, upgrade advice and future branches.
@@ -2827,6 +2845,7 @@ J.run=(job,snap,ver,cache)=>{DL=0;partial176=false;
   if(dk&&dk===day211?.key&&(!deadline||Date.now()<deadline)&&
      roster.matches({tag:'ugday',res:day211.value},'ugday'))return refresh479(structuredClone(day211.value),snap.under);
   try{let r=run0(job,S,ver,roster);if(job.k==='ugday')r=refresh479(r,snap.under);if((expired||job.lend440&&partial176)&&r)r.budgetLimited=true;if(roster)r.ugSig=roster.stamp();
+    if(job.k==='ugday'&&job.fixed252&&(r?.fixedPlan252||r?.route?.some(row=>row.fixed252)))r.ugXp646=roster.fixedStamp646();
     if(dk&&r&&!r.err&&!r.over&&!r.none&&!expired&&!partial176&&!cancelFn?.()&&(!deadline||Date.now()<deadline))
       day211={key:dk,value:structuredClone(r)};
     if(stage&&r){r.bossStage=stage;if(r.alt)r.alt.bossStage=stage}

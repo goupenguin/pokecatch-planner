@@ -1413,8 +1413,24 @@ function ugRoster(snap,day=ugDate()){
   }
   const pool=theme=>available(bayOf(theme));
   const valid=(team,bay)=>runs>0&&Array.isArray(team)&&team.length===3&&new Set(team.map(String)).size===3&&team.every(uid=>!reason(uid,bay));
-  let signature;
+  let signature,growth646;
   const baySigs560=new Map();
+  // Only a fixed route simulates level gains on the way down. XP is a
+  // separate key so ordinary estimates and unrelated bays stay reusable.
+  function fixedStamp646(){
+    if(!growth646){
+      const rows=[];
+      for(const m of byUid.values()){
+        if(m.l>=100||m.borrowed||m.lent||m.w!=='box'||under.used?.[m.u])continue;
+        rows.push([m.u,m.x??0]);
+      }
+      growth646='xp646:'+inputHash(JSON.stringify(rows));
+    }
+    return growth646;
+  }
+  function freshXp646(result){
+    return !result?.fixedPlan252&&!result?.ugXp646||result?.ugXp646===fixedStamp646();
+  }
   function stamp(){
     if(!signature){
       const nextThemes=Array.from({length:size},(_,bay)=>under.next?.[bay]||null);
@@ -1422,7 +1438,7 @@ function ugRoster(snap,day=ugDate()){
       const st602=ugStart(snap);
       signature='ug176:'+inputHash(JSON.stringify([ugOwner(snap),!!G.PCP.stoneCheck(null,'',snap).block,ugGoal(snap),guard.held,snap?.zoneTeam218,ugDexLimit(snap?.story),snap?.story?.unlocked,snap?.story?.badges,snap?.travelTo,snap?.linkSide??null,day,under.day,current,Object.keys(under.used||{}).filter(u=>under.used[u]).sort(),sent,under.seq,under.seqKnown252,under.plateRemaining252,under.plateOpen,extra,ugPeak611(under),under.shown,nextThemes,
         slots.map((slot,i)=>[slotBays[i],slot?.theme,slot?.mons,slot?.from||1,slot?.end,slot?.rc!=null]),resList,[...candy],[...blocked],snap?.dexShiny||[],snap?.dexCaught||[],
-        mons.map(mon=>[mon.u,mon.i,mon.l,mon.r,!!mon.s,mon.c,!!mon.o,mon.w,battleTaste403(mon.taste),mon.b||null]),...(st602?['st602:'+st602]:[]) ]));
+        mons.map(mon=>[mon.u,mon.i,mon.l,mon.r,!!mon.s,mon.c,!!mon.o,mon.w,battleTaste403(mon.taste),mon.b||null,mon.sb,mon._o,!!mon.borrowed,!!mon.lent,mon.statMult]),...(st602?['st602:'+st602]:[]) ]));
     }
     return signature;
   }
@@ -1431,7 +1447,7 @@ function ugRoster(snap,day=ugDate()){
       const list=available(bay);
       const st602=ugStart(snap);
       baySigs560.set(bay,'ugBay560:'+inputHash(JSON.stringify([ugOwner(snap),!!G.PCP.stoneCheck(null,'',snap).block,ugGoal(snap),guard.held,snap?.zoneTeam218,ugDexLimit(snap?.story),snap?.story?.unlocked,snap?.story?.badges,snap?.travelTo,snap?.linkSide??null,day,under.day,current,sent,under.seq,under.seqKnown252,under.plateRemaining252,under.plateOpen,extra,ugPeak611(under),under.next?.[bay]||null,snap?.dexShiny||[],snap?.dexCaught||[],
-        list.map(mon=>[mon.u,mon.i,mon.l,mon.r,!!mon.s,mon.c,!!mon.o,battleTaste403(mon.taste),mon.b||null]),...(st602?['st602:'+st602]:[])])));
+        list.map(mon=>[mon.u,mon.i,mon.l,mon.r,!!mon.s,mon.c,!!mon.o,battleTaste403(mon.taste),mon.b||null,mon.sb,mon._o,!!mon.borrowed,!!mon.lent,mon.statMult]),...(st602?['st602:'+st602]:[])])));
     }
     return baySigs560.get(bay);
   }
@@ -1441,6 +1457,7 @@ function ugRoster(snap,day=ugDate()){
     if(result.none)return true;
     if(tag.startsWith('ug|'))return valid(result.team,bayOf(tag.slice(3)));
     if(tag!=='ugday')return true;
+    if(!freshXp646(result))return false;
     const plan=result.plan;
     if(result.route){
       if(!Array.isArray(result.route)||result.route.length!==runs)return false;
@@ -1486,7 +1503,7 @@ function ugRoster(snap,day=ugDate()){
     const efficiency=elapsed?' · 每小时约 '+reward(result.income*3600/elapsed):'';
     return [ugDayLabel483(result,reset),(reset?.miss?'全路线 · ':'')+'预计 '+amount(floors)+' 层 · 并行约 '+duration(elapsed)+(delay?'（含换队 '+delay/60+' 分）':'')+efficiency,...lines].join('\n\n');
   }
-  return {day,current,perDay,runs,size,guard,byUid,bayOf,canPick,reason,can,pool,available,valid,stamp,bayStamp560,matches,itinerary};
+  return {day,current,perDay,runs,size,guard,byUid,bayOf,canPick,reason,can,pool,available,valid,stamp,fixedStamp646,freshXp646,bayStamp560,matches,itinerary};
 }
 const wG=r=>(r=Math.imul(r^r>>>16,2146121005),r=Math.imul(r^r>>>15,2221713035),((r^r>>>16)>>>0)/4294967296);const wSpotCache=new Map();
 function wSpotZone(r,h){const Re=r.rare&&Math.floor(Date.parse(r.from)/864e5);if(!r.rare||h<Re)return r.zones[(Math.imul(h,2654435761)>>>0)%r.zones.length];
