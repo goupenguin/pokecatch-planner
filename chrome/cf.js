@@ -165,10 +165,34 @@ function foeUnit(id,floor){const lv=F.levelOf(floor),m=Math.pow(R.RANK_STAT,F.ra
 function allyUnit(m,shb){const lv=Math.min(100,m.l||1),rk=Math.min(R.RANK_MAX,Math.max(0,Math.floor(+m.r||0)));const mult=(1+(m.s?shb(m):0))*Math.pow(R.RANK_STAT,rk);
   return {u:m.u,id:m.i,lv,st:stats(m.i,lv,mult,m.taste),mvs:moves(m.i,lv,m.b),memo575:new Map()}}
 function duelK(a,foeId,floor){
-  let memo=a.memo575;if(!memo){memo=CACHE.get(a);if(!memo){memo=new Map();CACHE.set(a,memo)}}const k=floor*1000000+Number(foeId);let v=memo.get(k);if(v)return v;
+  const k=floor*1000000+Number(foeId);
+  // The graduate arena already indexes by the exact wave slot. Don't
+  // allocate a second entry for the same matchup in the general cache.
+  if(a.id641!=null)return matchup641(a,k,foeId,floor);
+  let memo=a.memo575;
+  if(!memo){memo=CACHE.get(a);if(!memo){memo=new Map();CACHE.set(a,memo)}}
+  let v=memo.get(k);
+  if(!v){v=matchup641(a,k,foeId,floor);memo.set(k,v)}
+  return v;
+}
+function matchup641(a,k,foeId,floor){
   let e=enemyCache.get(k);
   if(!e){e=foeUnit(foeId,floor);if(enemyCache.size>=4096)enemyCache.clear();enemyCache.set(k,e)}
-  v={dA:hit(a,e,a.mvs,R.ALLY_K||1),dE:hit(e,a,e.mvs,R.FOE_DMG),eHp:e.st.max,aFirst:a.st.spe>e.st.spe?1:a.st.spe<e.st.spe?0:.5};memo.set(k,v);return v}
+  const dA=hit(a,e,a.mvs,R.ALLY_K||1),aFirst=a.st.spe>e.st.spe?1:a.st.spe<e.st.spe?0:.5;
+  // A guaranteed first-hit KO has no reply. Only the arena's fixed slots
+  // use this sentinel. General duels and timing reports keep both damages.
+  const dE=a.id641!=null&&aFirst>=.5&&dA>=e.st.max?0:hit(e,a,e.mvs,R.FOE_DMG);
+  return {dA,dE,eHp:e.st.max,aFirst};
+}
+function unopposed641(a,id,f,index){
+  // A lone defender can still be hit by the unopposed second enemy.
+  const d=duel176(a,id,f,index);
+  if(!d.dE){
+    const e=enemyCache.get(f*1000000+Number(id))||foeUnit(id,f);
+    d.dE=hit(e,a,e.mvs,R.FOE_DMG);
+  }
+  return d.dE;
+}
 // 一趟：血量跨层保留，每 5 层回满。
 // 0.4.22-acc：按游戏习惯「自动换人」——当前倒下后从仍存活的队员里挑对这只对手伤害最高的上场（不再死守固定顺序）。
 // 双打：源码 DOUBLE_CHANCE=.3；这里用期望近似——30% 概率本层按 2v2（两名我方同时打两名对手），其余 1v1。
@@ -224,6 +248,7 @@ function duel1(units,hp,id,f,slot,proof,index){
       const d=duel176(u,id,f,index);dA=d.dA;dE=d.dE;eHp=d.eHp;aFirst=d.aFirst;
     }
     if(eh<0)eh=eHp;
+    if(aFirst>=.5&&eh>0&&dA>=eh){TT++;SS++;return true}
     const nA=Math.ceil(eh/dA),nE=Math.ceil(hp[i]/dE);
     const first=aFirst>=.5;
     if(first?nA<=nE:nA<nE){
@@ -250,7 +275,7 @@ function duel2(units,hp,idA,idB,f,proof,index){// 2v2：两名不同存活我方
       if(bi<0){
         let target=-1;for(let i=0;i<nU;i++)if(hp[i]>0){target=i;break}
         if(target<0)return false;
-        const h=duelK(units[target],idA,f);hp[target]=hp[target]>h.dE?hp[target]-h.dE:0;SS++;
+        const damage=unopposed641(units[target],idA,f,index);hp[target]=hp[target]>damage?hp[target]-damage:0;SS++;
       }else{
         used=bi;const u=units[bi];
         let dA,dE,eHp,aFirst;
@@ -266,7 +291,7 @@ function duel2(units,hp,idA,idB,f,proof,index){// 2v2：两名不同存活我方
       if(bi<0){
         let target=-1;for(let i=0;i<nU;i++)if(hp[i]>0){target=i;break}
         if(target<0)return false;
-        const h=duelK(units[target],idB,f);hp[target]=hp[target]>h.dE?hp[target]-h.dE:0;SS++;
+        const damage=unopposed641(units[target],idB,f,index+1);hp[target]=hp[target]>damage?hp[target]-damage:0;SS++;
       }else{
         used=bi;const u=units[bi];
         let dA,dE,eHp,aFirst;
@@ -321,6 +346,13 @@ F.campBatch637=(day,type,maxDex,waves)=>{
     let mask=survival.get(a);
     if(mask!==undefined)return mask;
     mask=0;
+    if(a.id641!=null&&a.table176&&!a.dA575){
+      const size=(limit+1)*R.SIZE;
+      a.dA575=new Float64Array(size).fill(-1);
+      a.dE575=new Float64Array(size);
+      a.eHp575=new Float64Array(size);
+      a.aF575=new Float32Array(size);
+    }
     camps:for(let start=1,bit=1;start<=limit;start+=R.STEP,bit<<=1){
       let hp=a.st.max;
       for(let f=start;f<start+R.STEP-1;f++){
@@ -364,7 +396,7 @@ F.campBatch637=(day,type,maxDex,waves)=>{
       return result;
     }
     const fixed=match(units,orders?.fixed),free=match(units,orders?.free);
-    if(fixed&&free&&fixed===free)return fixed;
+    if(fixed&&free&&fixed===free)return fixed.slice();
     const result=new Array(12);
     if(fixed)for(let i=0;i<12;i+=2)result[i]=fixed[i];
     if(free)for(let i=1;i<12;i+=2)result[i]=free[i];

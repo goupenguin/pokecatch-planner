@@ -589,15 +589,15 @@ function bloc(job,D){
 
 // The cheap model screens candidate rosters. Only the separate full replay supplies probabilities.
 function candyArena({F,type,day,shb,maxDex}){
-  const waves=[],safe=new WeakMap(),memo=new Map(),units=new Map(),ids=new Map();
+  const waves=[],memo=new Map(),units=new Map(),ids=new Map();
   const batch=F.campBatch637(day,type,maxDex,waves);
-  const combat=new Map(),orders=new Map();
+  const combat=new Map(),orders=new Map(),solo=new WeakMap();
   function unit(m){
     if(!units.has(m)){
       // Identity, availability and costs still belong to the original team.
       // Share only identical damage inputs inside this day's arena.
       let a=F._ally(m,shb);
-      const key=JSON.stringify([a.id,a.lv,a.st,a.mvs]);
+      const key=JSON.stringify([a.id,a.lv,a.st,m.b?.length?m.b:null]);
       if(combat.has(key))a=combat.get(key);
       else{a.table176=[];a.id641=combat.size;a.index=0;combat.set(key,a)}
       units.set(m,a);ids.set(m,ids.size);
@@ -620,8 +620,8 @@ function candyArena({F,type,day,shb,maxDex}){
     if(!team?.length||!F.legal(team))return null;
     const us=team.map(unit),id=team.map(m=>ids.get(m)).join();
     if(memo.has(id))return memo.get(id);
-    const safeStart=Math.min(...us.map(u=>F.safeStart311(u,safe,waves,day,type,maxDex)));
-    const fs=batch(us,safeStart,300,records(us));
+    const start=us.length===1?F.safeStart311(us[0],solo,waves,day,type,maxDex):1;
+    const fs=batch(us,start,300,records(us));
     const value={team,fs,reward:F.rewardScore(fs).mean,score:mean(fs),low:Math.min(...fs)};
     memo.set(id,value);return value;
   }
