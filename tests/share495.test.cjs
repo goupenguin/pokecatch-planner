@@ -32,8 +32,11 @@ async function main(){
   const inPlace=structuredClone(s);
   assert(check(inPlace,proof));inPlace.eventTeams.candy.splice(0,6,...proof.team);assert(check(inPlace,proof));
   inPlace.eventTeams.candy.reverse();assert(!check(inPlace,proof));
+  // The prediction assumes auto-switch on. Only the reminder follows the
+  // real game setting, so both states share this same verified team.
+  for(const autoSwitch of [true,false])assert(check({...after,autoSwitch},proof));
   for(const changed of [
-    reversed,{...after,eventTeams:{candy:proof.team.slice(1)}},{...after,candy:{...s.candy,run:{}}},{...after,autoSwitch:!after.autoSwitch},
+    reversed,{...after,eventTeams:{candy:proof.team.slice(1)}},{...after,candy:{...s.candy,run:{}}},
     {...after,seed:{...s.seed,id:33}},{...after,lockOnly:true},{...after,candy:{...s.candy,runs:1}},
     {...after,program8:{...s.program8,mega:71501},elite:{71501:{}},eventTeams:{...after.eventTeams,'zone:71501':['u14']}},
     {...after,mons:after.mons.map((m,i)=>i?m:{...m,l:99})}

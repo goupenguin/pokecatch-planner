@@ -54,6 +54,7 @@ class FakeEl {
   get childElementCount() { return this.children.length; }
   get firstChild() { return this.children[0] || null; }
   get lastElementChild() { return this.children[this.children.length - 1] || null; }
+  get nextElementSibling() { return this.nextSibling; }
   get nextSibling() {
     if (!this.parentNode) return null;
     const i = this.parentNode.children.indexOf(this);
@@ -90,6 +91,9 @@ class FakeEl {
     if (idx < 0) this.children.push(n);
     else this.children.splice(idx, 0, n);
     n._setConnected(this.isConnected);
+  }
+  before(n) {
+    if (this.parentNode && n !== this) this.parentNode.insertBefore(n, this);
   }
   after(n) {
     if (!this.parentNode) return;

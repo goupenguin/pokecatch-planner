@@ -63,12 +63,21 @@ async function check(patched){
     const warm=first.ctx.replayTeam(exp(b,32,cp.prefix));
     assert.deepEqual(plain(warm),plain(clean.result));
     assert.equal(first.ctx.__sandboxCalls,32);
+    // VX635 always forecasts with automatic replacement. Turning off the
+    // in-game option changes the warning but must not discard the 12 trials.
+    const off={...b,autoSwitch:false};
+    assert.equal(slot(off).name,cp.name);
+    assert.equal(exp(off,32).autoSwitch,true);
+    const forecast=run(off,32,await load(off));
+    assert.equal(forecast.sandboxCalls,20);
+    assert.deepEqual(plain(forecast.result),plain(clean.result));
+    assert.equal(off.autoSwitch,false);
     const changes={
       account:s=>s.seed.id++,since:s=>s.seed.since++,stat:s=>s.mons[0].taste.up.atk--,
       skill:s=>s.mons[0].b.push(1),order:s=>s.mons.unshift(s.mons.splice(1,1)[0]),
       member:s=>s.mons[0]=s.mons[6],rank:s=>s.mons[0].r--,level:s=>s.mons[0].l--,
       shiny:s=>s.mons[0].s=0,unlock:s=>s.story.unlocked--,badge:s=>s.story.badges.pop(),
-      auto:s=>s.autoSwitch=false, type:()=>{}
+      type:()=>{}
     };
     for(const [key,change] of Object.entries(changes)){
       const s=structuredClone(b),type=key==='type'?'fire':TYPE;
