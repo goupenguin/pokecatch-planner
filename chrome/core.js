@@ -1455,14 +1455,22 @@ function ugRoster(snap,day=ugDate()){
   const away=new Set(slots.flatMap(slot=>slot?.mons||[]).map(String));
   const candy=new Set((snap?.candy?.run?.mons||[]).map(String)),blocked=new Set((under.regionBlocked||[]).map(String));
   const guard=raidGuard106(snap,day),held=new Set(guard.held),fighting=new Set(snap?.zoneTeam218||[]);
-  const byUid=new Map(mons.filter(mon=>mon&&mon.u!=null).map(mon=>[String(mon.u),mon]));
+  // A collapsed route and an exhausted allowance often need only bay state.
+  // Keep the index local to this snapshot, including when XP or owner changes.
+  let byUid;
+  function members(){
+    if(byUid)return byUid;
+    const index=new Map();
+    for(const mon of mons)if(mon?.u!=null)index.set(String(mon.u),mon);
+    return byUid=index;
+  }
   const reserved=new Map(),themes=new Map();
   for(let bay=0;bay<size;bay++){
     if(active.has(bay))continue;
     const theme=under.next?.[bay];
     if(theme)themes.set(theme,themes.has(theme)?null:bay);
     for(const uid of snap?.eventTeams?.['under:'+bay]||[]){
-      const key=String(uid),mon=byUid.get(key);
+      const key=String(uid),mon=members().get(key);
       if(!mon||mon.w!=='box'||away.has(key)||candy.has(key)||current&&under.used[key])continue;
       const other=reserved.get(key);
       reserved.set(key,other!=null&&other!==bay?-1:bay);
@@ -1471,7 +1479,10 @@ function ugRoster(snap,day=ugDate()){
   const bayOf=theme=>themes.get(theme)??null;
   const canPick=(theme,bay)=>runs>0&&(bay==null||(Number.isInteger(bay)&&bay>=0&&bay<size&&!active.has(bay)&&(!under.next?.[bay]||under.next[bay]===theme)));
   function reason(uid,bay){
-    const key=String(uid),mon=byUid.get(key);
+    const key=String(uid);
+    return restriction(members().get(key),key,bay);
+  }
+  function restriction(mon,key,bay){
     if(!mon)return '存档里找不到';
     if(!current)return '等待今日地下记录同步';
     if(away.has(key)||/^under\d+$/.test(mon.w))return under.used[key]?'在地下通道 · 今天已经出发过了':'在地下通道，尚未领回';
@@ -1490,7 +1501,11 @@ function ugRoster(snap,day=ugDate()){
   const can=(uid,theme)=>runs>0&&!reason(uid,bayOf(theme));
   const pools=new Map();
   function available(bay){
-    if(!pools.has(bay))pools.set(bay,runs?[...byUid.values()].filter(mon=>!reason(mon.u,bay)):[]);
+    if(!pools.has(bay)){
+      const list=[];
+      if(runs)members().forEach((mon,key)=>{if(!restriction(mon,key,bay))list.push(mon)});
+      pools.set(bay,list);
+    }
     return pools.get(bay);
   }
   const pool=theme=>available(bayOf(theme));
@@ -1502,7 +1517,7 @@ function ugRoster(snap,day=ugDate()){
   function fixedStamp646(){
     if(!growth646){
       const rows=[];
-      for(const m of byUid.values()){
+      for(const m of members().values()){
         if(m.l>=100||m.borrowed||m.lent||m.w!=='box'||under.used?.[m.u])continue;
         rows.push([m.u,m.x??0]);
       }
@@ -1577,7 +1592,7 @@ function ugRoster(snap,day=ugDate()){
       const alt=row.alternative;
       const rate=row.seconds>0?' · 每小时 '+reward(row.value*3600/row.seconds):'';
       const extra=alt?'\n按小时更高 · '+alt.start+' 层出发 · 每小时 '+reward(alt.value*3600/alt.seconds)+' · 约'+duration(alt.seconds):'';
-      return label+'\n'+row.team.map((uid,i)=>member(byUid.get(String(uid)))+(row.copyNotes?.[i]?'（'+row.copyNotes[i]+'）':'')).join('、')+'\n从第'+row.start+'层出发 · '+endTxt+' · 预期 '+reward(row.value)+' · 约'+duration(row.seconds)+rate+extra;
+      return label+'\n'+row.team.map((uid,i)=>member(members().get(String(uid)))+(row.copyNotes?.[i]?'（'+row.copyNotes[i]+'）':'')).join('、')+'\n从第'+row.start+'层出发 · '+endTxt+' · 预期 '+reward(row.value)+' · 约'+duration(row.seconds)+rate+extra;
     });
     const changes=Math.max(0,[...rounds.values()].filter(t=>t>0).length-1);
     const delay=changes*Math.min(60,Math.max(0,Number(changeMinutes)||0))*60;
@@ -1585,7 +1600,7 @@ function ugRoster(snap,day=ugDate()){
     const efficiency=elapsed?' · 每小时约 '+reward(result.income*3600/elapsed):'';
     return [ugDayLabel483(result,reset),(reset?.miss?'全路线 · ':'')+'预计 '+amount(floors)+' 层 · 并行约 '+duration(elapsed)+(delay?'（含换队 '+delay/60+' 分）':'')+efficiency,...lines].join('\n\n');
   }
-  return {day,current,perDay,runs,size,guard,byUid,bayOf,canPick,reason,can,pool,available,valid,stamp,fixedStamp646,freshXp646,bayStamp560,matches,itinerary};
+  return {day,current,perDay,runs,size,guard,get byUid(){return members()},bayOf,canPick,reason,can,pool,available,valid,stamp,fixedStamp646,freshXp646,bayStamp560,matches,itinerary};
 }
 const wG=r=>(r=Math.imul(r^r>>>16,2146121005),r=Math.imul(r^r>>>15,2221713035),((r^r>>>16)>>>0)/4294967296);const wSpotCache=new Map();
 function wSpotZone(r,h){const Re=r.rare&&Math.floor(Date.parse(r.from)/864e5);if(!r.rare||h<Re)return r.zones[(Math.imul(h,2654435761)>>>0)%r.zones.length];

@@ -10,7 +10,9 @@ async function probe(page){
    real440.Game.save();visit515('underground');
  });
  await page.locator('[data-pcp-ug-toggle]').waitFor({state:'attached'});
- await page.waitForTimeout(650);
+ // 0.6.351 finishes normalizing story and egg progress several seconds
+ // after entering the screen. Those edits are real invalidations, not idle saves.
+ await page.waitForTimeout(process.env.PCP_CLIENT==='06351'?12000:650);
  const report=await page.evaluate(async()=>{
    const E=real440.Game,doc=document;
    const old=PCP.ugRoster,sel='[data-pcp-ug-route]';
@@ -22,7 +24,17 @@ async function probe(page){
      if(m.jobs?.some(j=>j.tag==='ugday'||j.tag==='ugPicker'))calc++;
      return post.call(this,m,...rest);
    };
-   PCP.ugRoster=(...a)=>{rosters++;last=a[0];return old(...a)};
+   let members=0;
+   PCP.ugRoster=(...a)=>{
+     rosters++;last=a[0];
+     // Observe array access, including direct iteration and eager indexing.
+     // Keep the native save and the other planner consumers untouched.
+     const mons=new Proxy(last.mons,{get(t,k){
+       if(typeof k==='string'&&/^\d+$/.test(k))members++;
+       return t[k];
+     }});
+     return old({...last,mons},...a.slice(1));
+   };
    // Save-ready also fires for a clock-only wild refresh. Correlate with
    // this save before counting work or submitting the next independent edit.
    const fingerprint=s=>JSON.stringify([s.seed.id,s.mons[15].l,s.mons[7].x,s.mons[2].r,s.under.sent,
@@ -44,8 +56,15 @@ async function probe(page){
    const progress=s=>{s.money++};
    await save(progress);
    await save(progress);
+   const state=()=>JSON.stringify([E.S.under.day,E.S.under.next,E.S.adv.chapter,
+     E.S.adv.unlocked,E.S.adv.badges,E.S.adv.questFrom,E.S.stats.hatched]);
+   const settled=state();
+   if(E.S.under.day!==PCP.ugDate())throw Error('underground day not initialized');
    signals=rosters=calc=paint=0;
-   for(let n=0;n<6;n++)await save(progress);
+   for(let n=0;n<6;n++){
+     await save(progress);
+     if(state()!==settled)throw Error('game progress changed during idle saves');
+   }
    const idle={signals,rosters,calc,paint,same:first===doc.querySelector(sel)};
    const changed=[];
    for(const edit of [
@@ -53,7 +72,7 @@ async function probe(page){
     s=>{if(s.under.next[1]!=='dark')throw Error('unexpected initial theme');s.under.next[1]='crystal'},s=>s.eventTeams={'under:1':[7,5,9]},
     s=>s.under.used['251']=1,s=>s.mons[2].rank--,s=>s.trainer.id++
    ]){
-     rosters=paint=0;last=null;await save(edit);changed.push({rosters,paint,matched:!!last&&fingerprint(last)===fingerprint(PCP.slim(E.S))});
+     rosters=paint=members=0;last=null;await save(edit);changed.push({rosters,paint,members,matched:!!last&&fingerprint(last)===fingerprint(PCP.slim(E.S))});
    }
    first.remove();
    await save(progress);
@@ -64,6 +83,8 @@ async function probe(page){
  assert.equal(report.idle.calc,0);assert(report.restored);
  assert(report.changed.every(x=>x.rosters>0&&x.paint>0),'recheck relevant edits');
  assert(report.changed.every(x=>x.matched),'roster must reflect each actual edit');
+ assert.equal(report.changed[1].members,0,'XP refresh without a plan should not read the entire box');
+ assert(report.changed[4].members>0,'check the reservations of a selected team');
  assert.equal(report.idle.rosters,0);
  assert.equal(report.idle.paint,0);
  console.log('PASS '+engine+' underground stable saves, 8 invalidations, remount');

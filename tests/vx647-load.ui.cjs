@@ -4,6 +4,7 @@
 // Each path is an unpacked Chrome release, or the repository's chrome directory.
 // REPEAT647=5 WARMUP647=12000 MODES647=idle,save. Set WARMUP647=0 for early startup.
 // Optional xp mode also changes the six visible members before each save.
+// SETTLE647=1 separates first native save / page-entry normalization from steady state.
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
 const pw=require(process.env.PCP_PLAYWRIGHT||'playwright');
@@ -14,6 +15,7 @@ const rounds=Number(process.env.REPEAT647||5);
 // Repeat a discarded round with the same group order and all three controls.
 const firstRound=Number(process.env.FIRST647||1);
 const warmup=Number(process.env.WARMUP647??12000);
+const settle=process.env.SETTLE647==='1';
 const modes=(process.env.MODES647||'idle,save').split(',');
 const box=Number(process.env.BOX515||1544);
 const cpu=Number(process.env.CPU515||4);
@@ -31,6 +33,29 @@ async function init(page){
    localStorage.setItem('pokecatch-perf',JSON.stringify({atk:true,capture:true,evo:true,intro:true,
      reward:true,weather:false,glint:false,alive:true,banner:false,bg:false,glass:false,sleep:300000}));
  });
+}
+// Use an identical native save and delay in the control and both releases.
+// Reject a run if the game is still changing progression, or an active planner
+// has yet to read the save. Do not count setup work inside a timed interval.
+async function stabilize(page,id,active){
+ const start=await page.evaluate(()=>{
+  const E=real440.Game,s=E.S;
+  window.progress647=()=>JSON.stringify([s.under.day,s.under.next,s.adv.chapter,s.adv.unlocked,
+    s.adv.badges,s.adv.questFrom,s.stats.hatched]);
+  s.stats.battles=(s.stats.battles||0)+1;
+  E.save();
+  return {serial:s.stats.battles,state:progress647()};
+ });
+ await page.waitForTimeout(3200);
+ const end=await page.evaluate(active=>{
+  const s=real440.Game.S;
+  return {serial:active?window.__pcpFastSave(['stats'])?.stats?.battles:s.stats.battles,
+    state:progress647(),day:s.under.day};
+ },active);
+ assert.equal(end.serial,start.serial,'first save was not applied');
+ assert.equal(end.state,start.state,'progress not stable after entry');
+ if(id==='underground')assert.ok(end.day,'underground calendar not ready');
+ return start.state;
 }
 async function measure(page,metrics,mode,active){
  const first=await metrics();
@@ -88,9 +113,11 @@ async function run(browser,group,round){
    if(id!=='team')await page.evaluate(id=>visit515(id),id);
    if(id==='casino')await page.locator('[data-cs-tab=slots]').evaluate(el=>el.click());
    await page.waitForTimeout(1300);
+   const initial=settle&&await stabilize(page,id,name!=='off');
    for(const mode of modes){
     const r=await measure(page,metrics,mode,name!=='off');
     assert.equal(r.screen,id);
+    if(settle)assert.equal(await page.evaluate(()=>progress647()),initial,'progress changed during measurement');
     (results[mode]??={})[id]=r;
     console.log('page',round,name,mode,JSON.stringify(r));
    }
@@ -110,7 +137,7 @@ async function run(browser,group,round){
  const all=[],browser=await pw.chromium.launch({headless:true});
  try{
   console.log('input',JSON.stringify({versions:[version(base),version(candidate)],client:process.env.PCP_CLIENT,
-   browser:browser.version(),warmup,modes,rounds,box,cpu}));
+   browser:browser.version(),warmup,settle,modes,rounds,box,cpu}));
   for(let round=firstRound-1;round<firstRound-1+rounds;round++){
    for(const i of orders[round%orders.length])all.push(await run(browser,groups[i],round+1));
   }
