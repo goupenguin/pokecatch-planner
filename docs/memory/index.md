@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|VX640|6.4.3 对战塔 合练 换目标层 省电 缓存 retarget640 route640 rankTraining640|chrome/tower.js chrome/training140.js chrome/view140.js|tests/vx640-routes.test.cjs tests/vx640-goals.ui.cjs tests/vx635-target.ui.cjs QA-6.4.3.md|
 |VX639|6.4.2 读档 经验 卡顿 盒子 12 行 增量 解析 回执 传输 blocks639 changed639 dex639 keyDelta639|chrome/core.js chrome/game.js chrome/save-worker.js|tests/vx639-worker.test.cjs tests/vx639-worker.ui.cjs tests/worker547.test.cjs tests/alias549.test.cjs QA-6.4.2.md|
 |PLAN641|6.4.1 培养队列 共用库存 置顶 跳过 暂停 首页|chrome/vx570-ui.js chrome/endgame-view565.js chrome/app.js|tests/plan641-shared-queue.test.cjs tests/plan641-shared-queue.ui.cjs QA-6.4.1.md|
 |PLAN640|6.4.0 选队 推荐队 顺序 差异 好友 中断恢复 粉框 进度 describe640 #27|chrome/team-switch630.js chrome/game.js|tests/plan640-pick-summary.test.cjs tests/vx633-all-teamswitch-matrix.test.cjs tests/friend490.test.cjs QA-6.4.0.md|
