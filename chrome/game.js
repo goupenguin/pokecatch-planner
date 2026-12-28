@@ -11679,7 +11679,8 @@ function ugGain514(cmp,goal,planned=false,detail=false){
         if(daily)return daily;
       }else if(checked)return checked;
       if(!arg||!EVTP)return null;const l=EVTP['last|'+f.k+'|'+arg];const e=l&&EVTP[l.key];const r=e&&e.res;if(!r?.team||f.k==='candy'&&r.preview314||f.k==='bloc'&&r.taste!==f.taste||r.eventSignature!==PCP.eventSignature(SNAP,f.k))return null;
-      if(f.k==='candy'&&(r.trials314||PCP.raidGuard106(SNAP).held.some(id=>r.team.some(u=>String(u)===id))))return null;
+      if(f.k==='candy'&&((r.trials314&&!r.pending314&&!r.failed314)||!Array.isArray(r.team)||
+        PCP.raidGuard106(SNAP).held.some(id=>r.team.some(u=>String(u)===id))))return null;
       if(r.pending314&&EVTP.resume314!==l.key){
         EVTP.resume314=l.key;
         try{B.runtime.sendMessage({pcp:'resume314',key:l.key})?.catch?.(()=>{})}catch(err){swallow588('team.sync',err)}
@@ -15216,6 +15217,7 @@ let liveEta33;
       if(teamKey==='wb'&&uids.some(uid=>source.wb?.used?.[uid]))throw Error('成员今天已经出战');
       await globalThis.PCTeamSwitch630.runEvent({
         picker,read,slots,target:uids,members,rule,daily:loan?.daily,check,settle:opts.settle214,
+        legalCandy:teamKey==='candy'&&!loan?list=>PCC.teamLegal(list,rule):null,
         progress:({type,uid,to})=>{
           const i=uids.indexOf(uid);
           if(type==='remove')sayProg('正在移出第 '+(to+1)+' 位队员');

@@ -55,6 +55,38 @@ for(const s of [{...snap,candy:{run:{}}},{...snap,seed:{id:655,since:1}},{...sna
 for(const change of [{pending314:true},{failed314:true},{preview314:true},{floors:[]},{team:[...old.slice(1),old[2]]},{eventSignature:'another-day'}]){
   assert(!F.daily654(snap,'rock',{...plans,k:{res:{...res,...change}}},null));
 }
+const proof=(team,score,n=12)=>{
+  const live=team.map(u=>mons.find(m=>m.u===u)),floors=Array(n).fill(score);
+  return {kind:'candy',day,arg:'rock',used:0,team,score,n,at:Date.now(),before495:old,
+    key414:F.replay404(snap,live,day,'rock',n).key,sig:base.eventSignature,
+    floors,receipts:floors.map(f=>F.predictRewards(f)),lo:score,hi:score,
+    graduation654:{team:target,floors:Array(n).fill(92)}};
+};
+const strong=proof(old,95),weak=proof(old,86),deep=proof(target,92,32);
+assert.deepEqual(F.daily654(snap,'rock',plans,strong).team,old);
+assert.deepEqual(F.display654(snap,'rock',plans,strong).team,old);
+assert.deepEqual(F.daily654(snap,'rock',plans,weak).team,target);
+assert.deepEqual(F.daily654(snap,'rock',plans,proof(old,92)).team,target);
+assert(!F.daily654(snap,'rock',null,{...strong,key414:null}));
+assert(!F.daily654(snap,'rock',null,{...strong,receipts:[]}));
+assert(!F.daily654(snap,'rock',null,{...deep,key414:null}));
+assert(!F.daily654({...snap,program8:{day,candy:'fire'}},'rock',plans,strong));
+assert(F.keepProof654(snap,'rock',deep,strong));
+assert(F.keepProof654(snap,'rock',strong,weak));
+assert(!F.keepProof654(snap,'rock',weak,strong));
+assert.deepEqual(F.daily654(saved,'rock',null,deep).team,target);
+const challenger=target.slice().reverse();
+const deepRes=F.final314(base,[run(old,92,32),run(challenger,90,32),run(target,92,32)],ref);
+deepRes.stamp150=P.candyStamp150(snap,deepRes.team);
+const deepPlans={...plans,k:{res:deepRes,at:Date.now()}};
+assert.deepEqual(F.daily654(snap,'rock',deepPlans,strong).team,target);
+assert.deepEqual(F.daily654(snap,'rock',deepPlans,proof(old,96,256)).team,old);
+assert(F.shortlist314(snap,deepRes,{},day,ref).some(t=>F.same654(t,challenger)));
+assert(F.shortlist314(snap,base,{},day,ref,[],challenger).some(t=>F.same654(t,challenger)));
+assert(!F.daily654(snap,'rock',{...plans,k:{res:{...res,avg:99}}},null));
+assert(!F.daily654(snap,'rock',{...plans,k:{res:{...res,rows314:[]}}},null));
+assert.match(F.reason654(ref,null,null,String)||'',/^$/);
+assert.match(F.rewardDelta654({floors:[85]},[90]),/\+/);
 const raw=G.candy({snap,day,arg:'rock',kind:'candy',left:1,used:0,held:[]},D);
 assert(raw.slate654.some(t=>F.same654(t,target)));assert(raw.slate654.some(t=>F.same654(t,old)));
 const paired=G.compare405(raw,snap,12);

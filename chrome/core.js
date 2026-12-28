@@ -725,7 +725,8 @@ function candyStamp150(snap,team){
   if(!snap?.mons||!team?.length||!ugOwner(snap))return null;
   const by=new Map(snap.mons.map(m=>[String(m.u),m]));
   const members=team.map(u=>by.get(String(u)));
-  if(members.some(m=>!m||m.link89||m.w&&m.w!=='box'&&m.w!=='team'))return null;
+  if(members.some(m=>!m||m.link89||String(m.u).startsWith('f:')||m.w&&m.w!=='box'&&m.w!=='team')||
+     team.length!==6||new Set(team.map(String)).size!==6||G.PCF?.legal&&!G.PCF.legal(members))return null;
   return inputHash(JSON.stringify(['pool166',ugOwner(snap),ugDate(),ugDexLimit(snap.story),snap.dexShiny,
     members.map(x=>[x.u,x.i,x.l,x.r,!!x.s,battleTaste403(x.taste),x.b])]));
 }
@@ -828,7 +829,7 @@ function checkedTeam403(s,kind,arg,taste,p){
   }
   return {team:t.map(m=>m.u),evt:kind,at315:p.at,quick:false,trials314:p.n,
     floor:p.score,floors:p.key414?p.floors:undefined,lo:p.lo,hi:p.hi,step:kind==='bloc'&&G.PCB.ready?.()?G.PCB.stepName(p.lo,p.taste):null,
-    got:p.got,rb:p.rb,rewards:p.pay,verified403:true};
+    got:p.got,rb:p.rb,rewards:p.pay,verified403:true,...(kind==='candy'&&p.graduation654?{graduation654:p.graduation654}:{})};
 }
 function ugDexLimit(story){
   if(!story||!Number.isInteger(story.unlocked))return null;

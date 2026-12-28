@@ -69,6 +69,11 @@ require('./page407.cjs')(async(page,errors)=>{
    if(!viaPage)host.replaceChildren(button,go);
    const snap=PCP.slim(mock),day=PCP.ugDate(),arg=kind==='bloc'?71:'rock',taste=kind==='bloc'?'atk':undefined;
    const proof={kind,day,arg,taste,n:32,at:Date.now(),team:want,used:0,sig:PCP.eventSignature(snap,kind),score:88,lo:10,hi:11,got:25,rb:3};
+   if(kind==='candy'){
+     const team=want.map(u=>snap.mons.find(m=>+m.u===u)),floors=Array(32).fill(88);
+     Object.assign(proof,{key414:PCF.replay404(snap,team,day,arg,32).key,lo:88,hi:88,floors,
+       receipts:floors.map(f=>PCF.predictRewards(f)),before495:initial,graduation654:{team:want,floors}});
+   }
    const res={kind,day,type:arg,taste,team:want,attempt:1,trials314:32,eventSignature:proof.sig};
    browser.storage.local.set({pcpSnap:snap,pcpRem:{mark:!mode.includes('off')},['pcpChecked403_'+kind]:proof,pcpEvtPlan:{['last|'+kind+'|'+arg]:{key:'case407'},case407:{res,at:1}}});
    browser.runtime.sendMessage=async m=>{if(m.pcp==='evtPlan'&&m.kind===kind)return {ok:1,res};return {}};

@@ -643,13 +643,14 @@ function verify314(key,entry,snap,tab){
   }
   timer=setTimeout(fail,30000);deadline=setTimeout(fail,180000);
   (async()=>{
-    const [,tables,eg]=await Promise.all([calcData(),fetch(B.runtime.getURL('data/candy-best.json')).then(r=>r.json()),
-      fetch(B.runtime.getURL('data/endgame565.json')).then(r=>r.json())]);
+    const [,tables,eg,proof]=await Promise.all([calcData(),fetch(B.runtime.getURL('data/candy-best.json')).then(r=>r.json()),
+      fetch(B.runtime.getURL('data/endgame565.json')).then(r=>r.json()),P(['pcpChecked403_candy']).catch(()=>null)]);
     if(job!==active314||job.ended)return;
     const held=PCP.raidGuard106?.(snap)?.held||[];
     reference654=PCF.graduation654?.(snap.mons,eg,type,held);
     if(PCF.graduation654&&!reference654)return fail();
-    teams=PCF.shortlist314(snap,base,tables[base.maxDex]?.[type]?.obtainable,day,reference654,held);
+    const trained=proof?.pcpChecked403_candy&&PCF.daily654(snap,type,null,proof.pcpChecked403_candy);
+    teams=PCF.shortlist314(snap,base,tables[base.maxDex]?.[type]?.obtainable,day,reference654,held,trained?.team);
     if(reference654?.team&&!teams.some(t=>PCF.same654(t,reference654.team)))return fail();
     if(!teams.length)return fail();
     // One bounded read for the same-day shortlist. Each checkpoint still

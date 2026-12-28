@@ -49,8 +49,9 @@ async function scenario(mode){
     const hit=document.elementFromPoint(e.clientX,e.clientY);
     const from=ids.indexOf(uid),to=[...row.children].indexOf(hit?.closest('.slot'));
     if(to>=0){
-     if(from>=0)ids[from]=ids[to];
-     ids[to]=uid;
+     // The native picker inserts an existing member and shifts the others.
+     if(from>=0){ids.splice(from,1);ids.splice(to,0,uid)}
+     else ids[to]=uid;
     }else if(from>=0&&grid.contains(hit))ids.splice(from,1);
     else return;
     trace.moves.push([uid,from,to]);

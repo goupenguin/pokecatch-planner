@@ -1207,7 +1207,14 @@ async function precompute416(job,{preparedSig,plans,store,makeWorker,url,signal,
   if(!valid())return false;
   const proof=proof416(job,exact?.rows?.[0]||res.now,exact?.n||0);
   if(!proof&&res.now)return false;
-  await store.set({[slot]:entry495(job,key,res,exact),...proof,...extra});
+  // A 12-run idle pass can finish after a manual 32-run comparison.
+  let publish=proof;
+  if(!bloc&&proof){
+    const previous=(await store.get([proofKey]))?.[proofKey];
+    if(!valid())return false;
+    if(PCF.keepProof654(job.snap,job.arg,previous,proof[proofKey]))publish=null;
+  }
+  await store.set({[slot]:entry495(job,key,res,exact),...publish,...extra});
   if(!bloc&&resume)resume.candy=null;
   return true;
 }
@@ -1342,8 +1349,7 @@ function controller(makeWorker,url,name,portrait){
     // shared proof too, since another tab can replace it between two opens.
     const publish=previous=>{
       if(!current(id)||pending448||reserve450)return;
-      if(previous?.n>=n&&PCP.checkedTeam403(job.snap,job.kind,job.arg,job.taste,previous)&&
-         (previous.n>n||previous.score===r.score&&JSON.stringify(previous.team)===JSON.stringify(patch[key].team)))return;
+      if(PCF.keepProof654(job.snap,job.arg,previous,patch[key]))return;
       save(patch);
     };
     if(known)publish(known[key]);

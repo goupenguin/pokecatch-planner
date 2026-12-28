@@ -915,7 +915,7 @@ F.comparison654=(ref,rows)=>{
   if(!row?.floors?.length)return null;
   return {team:ref.team,floors:row.floors};
 };
-F.shortlist314=(snap,res,table,day,reference,held)=>{
+F.shortlist314=(snap,res,table,day,reference,held,trained)=>{
   const free=F.candyPool494(snap,held).filter(m=>F.available141(m)&&F.supports140(m));
   const by=new Map(free.map(m=>[String(m.u),m])),teams=[],seen=new Set();
   const add=t=>{
@@ -925,7 +925,11 @@ F.shortlist314=(snap,res,table,day,reference,held)=>{
   };
   const team=res.team.map(u=>by.get(String(u)));
   add(team);if(!teams.length)return [];
-  for(const ids of [reference?.team,reference?.other])if(ids)add(ids.map(u=>by.get(String(u))));
+  for(const ids of [reference?.team,reference?.other,trained])if(ids)add(ids.map(u=>by.get(String(u))));
+  // Expanding a verified batch must retain all its original challengers,
+  // including the backups absent from a settled winner's quick-search data.
+  if(res.trials314&&Array.isArray(res.rows314))for(const r of res.rows314)
+    if(Array.isArray(r?.team))add(r.team.map(u=>by.get(String(u))));
   const outside=(res.top314||[]).map(u=>by.get(String(u))).filter(m=>m&&!team.includes(m));
   // Try every legal position for the two leading reserves. Keep the
   // original lead challenger even if both earlier reserves conflict.
@@ -1087,24 +1091,46 @@ F.final314=(res,results,ref=res.graduation654)=>{
 F.daily654=(snap,type,plans,proof,checked)=>{
   const P=G.PCP;
   if(!snap?.mons||!type||snap.lockOnly||snap.candy?.run)return null;
+  const currentType=snap.program8?.day===P.ugDate()&&snap.program8.candy;
+  if(currentType&&currentType!==type)return null;
   const measured=checked===undefined?P.checkedTeam403(snap,'candy',type,null,proof):checked;
-  const pick=measured&&{...measured,graduation654:proof?.graduation654};
+  const pick=measured?.floors?.length===measured?.trials314&&measured?.trials314?measured:null;
   const entry=plans?.[plans?.['last|candy|'+type]?.key],r=entry?.res;
   const current=r&&(r.eventSignature===P.eventSignature(snap,'candy')||
     r.before495!==undefined&&P.savedCandy495(snap,r.team)&&r.eventSignature===P.eventSignature(snap,'candy',r.before495));
   if(!current||r.kind!=='candy'||r.type!==type||r.preview314||r.pending314||r.failed314||
-      ![12,32,256].includes(r.trials314)||r.floors?.length!==r.trials314||
+      ![12,32,256].includes(r.trials314)||!Array.isArray(r.floors)||r.floors.length!==r.trials314||
       !r.floors.every(f=>Number.isInteger(f)&&f>=0)||!Array.isArray(r.team)||r.team.length!==6||
-      new Set(r.team.map(String)).size!==6||!Number.isFinite(r.avg)||!r.stamp150||r.stamp150!==P.candyStamp150(snap,r.team)||
+      r.avg!==r.floors.reduce((a,b)=>a+b,0)/r.trials314||!F.same654(r.team,r.rows314?.[0]?.team)||
+      !r.stamp150||r.stamp150!==P.candyStamp150(snap,r.team)||
       !P.eventDaily(snap,'candy').left||P.raidGuard106(snap).held.some(id=>r.team.some(u=>String(u)===String(id))))return pick||null;
   if(pick){
     if(pick.trials314>r.trials314)return pick;
-    if(pick.trials314===r.trials314&&(!pick.floors||
+    if(pick.trials314===r.trials314&&
       F.compareTeams654({payout:F.rewardScore(pick.floors),avg:pick.floor,team:pick.team},
-        {payout:F.rewardScore(r.floors),avg:r.avg,team:r.team},r.graduation654||pick.graduation654)>=0))return pick;
+        {payout:F.rewardScore(r.floors),avg:r.avg,team:r.team},r.graduation654||pick.graduation654)>=0)return pick;
   }
   return {team:r.team,evt:'candy',at315:entry.at,key315:plans['last|candy|'+type].key,quick:false,
     trials314:r.trials314,floor:r.avg,floors:r.floors,lo:r.lo,hi:r.hi,rewards:r.rewards,cal:1,graduation654:r.graduation654};
+};
+// Preserve only settled measurements when sharing the recommendation with
+// the legacy factory card. A different team's quick metrics do not apply.
+F.display654=(snap,type,plans,proof)=>{
+  const best=F.daily654(snap,type,plans,proof);
+  if(!best)return null;
+  if(best.key315)return plans[best.key315].res;
+  return {kind:'candy',type,team:best.team,avg:best.floor,lo:best.lo,hi:best.hi,floors:best.floors,
+    trials314:best.trials314,maxDex:F.maxDexFromSnap(snap),rewards:F.predictRewardsAvg(best.floors),
+    graduation654:best.graduation654,cal:1,verified403:true};
+};
+F.keepProof654=(snap,type,old,next)=>{
+  if(!old||old.n<next.n)return false;
+  const current=F.daily654(snap,type,null,old);
+  if(!current)return false;
+  if(old.n>next.n)return true;
+  if(!old.graduation654&&next.graduation654)return false;
+  return F.compareTeams654({payout:F.rewardScore(old.floors),avg:old.score,team:old.team},
+    {payout:F.rewardScore(next.floors),avg:next.score,team:next.team},next.graduation654||old.graduation654)>=0;
 };
 F.reason654=(ref,team,floors,name)=>{
   if(!ref)return '';
