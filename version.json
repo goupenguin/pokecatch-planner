@@ -1,11 +1,10 @@
 {
-  "version": "6.3.9",
-  "summary": "6.3.9：金币和经验变化后，图鉴和盒子可以直接再打开。图鉴按组加载，保留搜索、翻页和培养详情。设置页也减少了重复排版。",
-  "sha256": "8cc3f294cbfcb6c734e7656e216595f156855319bb393becf33d38b92eb2920d",
-  "firefoxSha256": "617d7c3d27fd894fbb6ec410f2593e901f99304e0657da9e1cdd12287a6bf1bf",
-  "userscriptSha256": "16ace94f3f674cb79383e599b54237949a5a608a0277e9f5bc656658ca2fa164",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/d48abfa75e3994057e55cd3a0c3c8cf64e44f9f2/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/d48abfa75e3994057e55cd3a0c3c8cf64e44f9f2/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/d48abfa75e3994057e55cd3a0c3c8cf64e44f9f2/pcplanner.user.js",
-  "revision": "d48abfa75e3994057e55cd3a0c3c8cf64e44f9f2"
+  "version": "6.4.0",
+  "summary": "6.4.0：选队时直接写明换第几位、谁换谁，队员相同就只提示调顺序。首领可看换前和换后模拟胜率，借宠显示优先好友占几位。换队中逐位显示进度。",
+  "sha256": "35671d148ecfb006b176c75ab3c707038c9af66945eb6e33184edb98a5e9cf95",
+  "firefoxSha256": "0f6469957ee37b9d2c97e104bf0f0c30f6b4db516fbb4ff5c4a9074e0e53b257",
+  "userscriptSha256": "0bd4df5255d28d79bd7dc1ff392dc09583b98cf57d177c27ccaea51bbd04f336",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
