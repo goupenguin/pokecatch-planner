@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "6.5.10",
-  "description": "6.5.10：糖果工厂会把练好的毕业队和其他可用队伍放在一起模拟。同分优先用毕业队，换人时显示收益差，还能查看每层对手。",
+  "version": "6.5.11",
+  "description": "6.5.11：修复首领计算器改口味时报错。借宠按所选场次复测，全胜再比速度。喂糖时核对数量，转用神奇糖前重查预留和开关。",
   "browser_specific_settings": {
     "gecko": {
       "id": "{b527ddfa-b202-4855-9cf2-3094e3c1ab10}",

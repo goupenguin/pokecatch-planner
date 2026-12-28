@@ -36,6 +36,11 @@ async function main(){
       d.stage440=a.pending?'training':a.accurate?'done':'teams';
       if(a.accurate&&!a.pending)a.showExact(st,a.accurate);
     }};
+  // The live controller also consults the daily picker. This fixture has
+  // no settled proof. Keep the original synthetic worker and virtual clock.
+  const reader={PCP:{...env.PCP,checkedTeam403:()=>null}};
+  vm.runInNewContext(read(__dirname+'/../chrome/cf.js'),reader);
+  env.PCF.daily654=reader.PCF.daily654;
   const src=candidate();new vm.Script(src);
   vm.runInNewContext(src.replace('function screen(box,res,job,api){','$&return render(box,res,job,api);'),env);
   const view=env.PCGraduateView.controller(()=>({terminate(){this.dead=true},postMessage(data){jobs.push({data,w:this})}}));

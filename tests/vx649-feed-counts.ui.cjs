@@ -1,0 +1,121 @@
+'use strict';
+// Exercise a native save that has settled while the visible candy count still lags.
+// Only the offline synthetic card's displayed count is delayed; the game owns every save.
+const fs=require('node:fs'),cp=require('node:child_process'),assert=require('node:assert/strict');
+const run=require('./candy514.ui.cjs');
+const old=cp.execFileSync('git',['show',(process.env.REF649||'6a714ee0')+':chrome/game.js'],
+  {encoding:'utf8',maxBuffer:16e6,windowsHide:true});
+const current=fs.readFileSync('chrome/game.js','utf8');
+function prepare(mode){
+ const a=real440,E=a.Game,s=E.S,extra={...E.makeMon(1,60,{shiny:false}),rank:3,reg:'kanto'};
+ for(let j=s.mons.length;j<1544;j++)s.mons.push({...extra,uid:1000+j});
+ s.candyRare=false;E.save();a.Screens.team.render();
+ const parser=JSON.parse,click=HTMLButtonElement.prototype.click;
+ const counts=window.counts649={large:0,clicks:0,seen:0,early:0,times:[],fast:0,watched:0,observing:new Set()};
+ window.MutationObserver=class extends window.MutationObserver{
+  observe(node,options){
+   if(node.matches?.('.dc-candy > i')){counts.observing.add(this);counts.watched++}
+   return super.observe(node,options);
+  }
+  disconnect(){counts.observing.delete(this);return super.disconnect()}
+ };
+ JSON.parse=function(text,...args){
+  if(counts.start&&!counts.end&&typeof text==='string'&&text.length>50000)counts.large++;
+  return parser.call(this,text,...args);
+ };
+ HTMLButtonElement.prototype.click=function(...args){
+  if(!this.matches('.dc-candy:not(.dc-candy-max)'))return click.apply(this,args);
+  if(counts.clicks!==counts.seen)counts.early++;
+  counts.times.push(performance.now());
+  const label=this.querySelector('i');
+  const before=label.textContent;
+  const ret=click.apply(this,args),after=label.textContent;
+  counts.clicks++;
+  if(mode==='replace'){
+   label.replaceWith(label.cloneNode(true));
+   counts.seen++;return ret;
+  }
+  if(mode==='sync'||['missing','cancel','stock'].includes(mode)&&counts.clicks!==5){counts.seen++;return ret}
+  // Level animations can refresh this same label again before the timer
+  // fires. Hold every update to this one node, then show the latest value.
+  let pending=after;
+  label.textContent=before;
+  Object.defineProperty(label,'textContent',{configurable:true,get:()=>before,set:value=>{pending=value}});
+  const show=()=>{delete label.textContent;label.textContent=pending;counts.seen++};
+  if(mode==='micro')queueMicrotask(show);
+  if(mode==='task')setTimeout(show,0);
+  if(mode==='late')setTimeout(show,30);
+  if(mode==='stock')setTimeout(()=>{
+   E.addItem('rare-candy',1);E.save();show();
+   document.querySelector('.dc-candy:has(> img[src*="rare-candy"]) i').textContent='233';
+  },45);
+  return ret;
+ };
+}
+async function check(mode,source){
+ let r;
+ const content=source.replace('async function run503(view){','$&counts649.start=performance.now();')
+  .replace("function finish503(view,message=''){","$&if(view?.job){counts649.end=performance.now();counts649.message=message;counts649.fast=view.job.fastHits||0;}");
+ await run('long',{prepare,prepareArg:mode,content,probe:async page=>{
+  await page.locator('[data-pcp=feed503]').tap();
+  if(mode==='cancel'){
+   await page.waitForFunction(()=>counts649.clicks===5);
+   await page.waitForTimeout(80);
+   await page.locator('[data-pcp=feed503]').tap();
+   await page.waitForTimeout(100);
+  }
+  await page.waitForFunction(()=>counts649.end,null,{timeout:20000});
+  r=await page.evaluate(()=>{
+   const c=counts649,m=real440.Game.getMon(2),diff=c.times.slice(1).map((t,i)=>t-c.times[i]).sort((a,b)=>a-b);
+   return {early:c.early,seen:c.seen,clicks:c.clicks,large:c.large,fast:c.fast,ms:Math.round(c.end-c.start),
+    watched:c.watched,live:c.observing.size,
+    p95:+diff[Math.floor(diff.length*.95)].toFixed(1),
+    state:[m.level,m.xp,real440.Game.S.items,at440.map(x=>x[2]),c.message]};
+  });
+  assert.equal(r.early,0,'no new click before the previous count appears');
+  assert.equal(r.state[3].length,r.clicks);
+  assert.equal(r.live,0,'no counter observer remains after the job');
+  assert.equal(r.state[2]['rare-candy'],mode==='stock'?233:232);
+  if(mode==='stock'){
+   assert.equal(r.clicks,5);assert.equal(r.seen,5);
+   assert.match(r.state.at(-1),/实际库存或经验与预计不符/);
+  }else if(mode==='cancel'){
+   assert.equal(r.clicks,5);assert.equal(r.seen,4);
+   assert.match(r.state.at(-1),/已取消/);
+  }else if(mode==='missing'){
+   assert.equal(r.clicks,5);assert.equal(r.seen,4);
+   assert.match(r.state.at(-1),/未确认扣糖/);
+   assert.ok(r.ms>=950,'keep the timeout and never resend');
+  }else{
+   assert.equal(r.seen,77);assert.equal(r.clicks,77);
+   assert.equal(r.state[0],73);
+  }
+ }});
+ return r;
+}
+(async()=>{
+ const rounds=Number(process.env.REPEAT649)||1;
+ const args=process.argv.slice(3);
+ const modes=['micro','task','sync','late','missing','cancel','replace','stock'];
+ for(const mode of args.length?args:modes){
+  assert.ok(modes.includes(mode));
+  const pairs=[];
+  for(let i=0;i<rounds;i++){
+   const rows=[];
+   for(const src of i%2?[current,old]:[old,current])rows.push(await check(mode,src));
+   if(i%2)rows.reverse();
+   assert.deepEqual(rows[0].state,rows[1].state,'same XP, stock, level, order and message');
+   pairs.push(rows);
+  }
+  const stats=Object.fromEntries(['large','fast','ms','p95'].map(k=>[k,[0,1].map(i=>pairs.map(p=>p[i][k]).sort((a,b)=>a-b)[rounds>>1])]));
+  console.log(process.env.ENGINE407||'chromium',mode,JSON.stringify(stats));
+  if(['micro','task','late','replace'].includes(mode))assert.ok(stats.large[0]>=77,'baseline must expose re-reading');
+  for(const [,next] of pairs){
+   if(['late','missing','cancel','stock'].includes(mode))assert.ok(next.watched>0);
+   if(mode==='sync'||mode==='replace'||mode==='micro')assert.equal(next.watched,0);
+   if(mode==='stock'){assert.equal(next.fast,4);assert.ok(next.large>=2);continue}
+   assert.equal(next.large,1,'one complete save read, including a delayed native count');
+   assert.equal(next.fast,next.seen);
+  }
+ }
+})().catch(e=>{console.error(e);process.exitCode=1});

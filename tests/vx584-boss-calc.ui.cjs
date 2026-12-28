@@ -58,18 +58,18 @@ const RAW_SAVE = {
     for (const engine of ['chromium', 'firefox']) {
       const browser = await play[engine].launch({ headless: true });
       try {
-        for (const width of [320, 390, 1280]) {
-          const page = await browser.newPage({ viewport: { width, height: 860 }, hasTouch: width <= 420 });
+        for (const width of [320, 390, 820, 1280]) {
+          const page = await browser.newPage({ viewport: { width, height: width === 820 ? 1180 : width === 1280 ? 800 : 844 }, hasTouch: width <= 420 });
           const errors = [];
           page.on('pageerror', e => errors.push(e.message));
           await page.route('https://pokecatch-online.app/**', r => r.fulfill({ status: 200, body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=', 'base64'), contentType: 'image/png' }));
-          await page.addInitScript(() => {
+          await page.addInitScript(version => {
             const store = {};
             window.browser = {
               runtime: {
                 id: 'sim584',
                 getURL: x => location.origin + '/' + x,
-                getManifest: () => ({ version: '5.7.0' }),
+                getManifest: () => ({ version }),
                 onMessage: { addListener() {} },
                 sendMessage: async m => m?.pcp === 'readFriendsAnyTab584' ? ({
                   ok: true,
@@ -89,7 +89,7 @@ const RAW_SAVE = {
               }
             };
             window.chrome = window.browser;
-          });
+          }, require('../chrome/manifest.json').version);
 
           await page.goto(url, { waitUntil: 'domcontentloaded' });
           await page.waitForFunction(() => window.PCP_APP?.data()?.species && window.PCP_APP?.data()?.boss);
@@ -135,6 +135,63 @@ const RAW_SAVE = {
           const ov2 = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
           assert.ok(ov2 <= 1, `${engine} ${width}px overflow after rank+edit: ${ov2}`);
 
+          // Actual selection -> real battle engine -> restore, including a borrowed member.
+          for (const [i,flavor,stat] of [[0,'dry','spa'],[5,'bitter','spd']]) {
+            const control='[data-bc584-ts="'+i+'"]';
+            await page.selectOption(control,flavor);
+            const val=await page.evaluate(({i,stat})=>{
+              const bc=window.PCBossCalc584,s=bc._state;
+              return [bc.toSimMember(s.slots[i],i).taste?.up?.[stat],s.lastResult.ok,s.lastResult.samples];
+            },{i,stat});
+            assert.deepEqual(val,[25,true,400]);
+            assert.equal(await page.inputValue(control),flavor);
+            assert.ok(await page.locator('[data-bc584-slot="'+i+'"] .bc584-diff').innerText().then(t=>t.includes('模拟喂满')));
+            await page.locator(control).scrollIntoViewIfNeeded();
+            if(process.env.PCP_SHOTS&&i===0)await page.screenshot({path:path.join(process.env.PCP_SHOTS,'plan660-'+engine+'-'+width+'.png')});
+            assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth)<=1);
+            await page.selectOption(control,'');
+            assert.equal(await page.locator('#bc584-res-host .bc584-win b').textContent(),winAfter);
+          }
+
+          // Cancel before the first slice when a player edits the team.
+          await page.evaluate(()=>{
+            document.querySelector('[data-bc584-act="rank-loans"]').click();
+            document.querySelector('[data-bc584-act="recalc"]').click();
+          });
+          await page.evaluate(()=>new Promise(resolve=>setTimeout(resolve,30)));
+          assert.equal(await page.locator('#bc584-rank-host').textContent(),'');
+          // Ranking, application, and reference resampling all use the selected N.
+          for(const n of [2000,4000]){
+            await page.selectOption('#bc584-samples',String(n));
+            await page.click('[data-bc584-act="set-base"]');
+            await page.click('[data-bc584-act="rank-loans"]');
+            const pick=page.locator('[data-bc584-apply-loan="0"]');
+            await pick.waitFor();
+            const row=await page.evaluate(()=>{
+              const s=PCBossCalc584._state,x=s.loanRank.ranked[0];
+              return [x.samples,x.wins,x.trial.meanWinSteps,s.baseline.samples,x.offer.i,s.loanRank.targetSlot];
+            });
+            assert.equal(row[0],n);
+            assert.equal(row[3],n);
+            assert.equal(row[5],5);
+            assert.match(await pick.textContent(),new RegExp(row[1]+'/'+n+' 胜'));
+            if(row[1]===n)assert.match(await pick.textContent(),/4×约/);
+            await page.locator('#bc584-rank-host').scrollIntoViewIfNeeded();
+            if(process.env.PCP_SHOTS&&n===4000)await page.screenshot({path:path.join(process.env.PCP_SHOTS,'plan661-'+engine+'-'+width+'.png')});
+            assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth)<=1);
+            await pick.click();
+            assert.deepEqual(await page.evaluate(()=>{
+              const s=PCBossCalc584._state,r=s.lastResult;
+              return [r.samples,r.wins,r.trial.meanWinSteps,s.baseline.samples,s.slots[5].species,5];
+            }),row);
+            assert.equal(await page.locator('[data-bc584-apply-loan]').count(),0);
+            assert.match(await page.locator('.bc584-pace').textContent(),new RegExp(row[1]+'/'+n+' 胜'));
+          }
+          await page.click('[data-bc584-act="rank-loans"]');
+          await page.locator('[data-bc584-apply-loan="0"]').waitFor();
+          await page.selectOption('#bc584-samples','400');
+          assert.equal(await page.locator('[data-bc584-apply-loan]').count(),0);
+          assert.equal(await page.evaluate(()=>PCBossCalc584._state.baseline.samples),400);
           // Test move & reset-orig
           await page.click('[data-bc584-move="1:-1"]');
           await page.click('[data-bc584-act="reset-orig"]');

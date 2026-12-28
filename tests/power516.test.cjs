@@ -57,8 +57,8 @@ function loadEnv(){
   assert.equal(PCC.bossFaster514(fast,slow,512),true);
   assert.equal(PCC.bossFaster514(slow,fast,512),false);
   assert.ok(PCC.bossTime514(fast,4)<PCC.bossTime514(slow,4));
-  const slow2={win:1,streams:[1,1],trial:{n:4000,wins:4000,meanWinSteps:18.5}};
-  const fast2={win:1,streams:[1,1],trial:{n:4000,wins:4000,meanWinSteps:12.0}};
+  const slow2={win:1,streams:[1,1],stepStreams:[18,19],trial:{n:4000,wins:4000,meanWinSteps:18.5}};
+  const fast2={win:1,streams:[1,1],stepStreams:[11,13],trial:{n:4000,wins:4000,meanWinSteps:12.0}};
   assert.equal(PCC.bossUpgrade514(fast2,slow2),true,'100%-win faster team upgrades');
   assert.equal(PCC.bossUpgrade514(slow2,fast2),false,'slower 100%-win team never replaces faster');
   console.log('PASS 2/3 bossTime514, bossFaster514, bossUpgrade514');

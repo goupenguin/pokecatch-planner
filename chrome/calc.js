@@ -2984,7 +2984,7 @@ let panelTiers=null,ZMODE=null,ZMODE_SIG='0';
 let engMvMap=null,engMvSrc=null;
 const engAllyCache=new Map(),engWinMemo=new Map(),engUnitCache=new Map(),engLearnCache=new Map(),bossCfgCache=new Map(),engCounterCache=new Map(),bossOptionsCache571=new Map(),bossSubCkpt571=new Map(),bossBurstMovesCache571=new Map();
 const TASTE_SIG_WM=typeof WeakMap!=='undefined'?new WeakMap():null;
-function tasteSig(ta){if(!ta)return '';if(TASTE_SIG_WM){let s=TASTE_SIG_WM.get(ta);if(s===undefined){s=(ta.h||'')+':'+JSON.stringify(ta.up||'');TASTE_SIG_WM.set(ta,s)}return s}return (ta.h||'')+':'+JSON.stringify(ta.up||'')}
+function tasteSig(ta){if(!ta||typeof ta!=='object')return '';if(TASTE_SIG_WM){let s=TASTE_SIG_WM.get(ta);if(s===undefined){s=(ta.h||'')+':'+JSON.stringify(ta.up||'');TASTE_SIG_WM.set(ta,s)}return s}return (ta.h||'')+':'+JSON.stringify(ta.up||'')}
 let tempoMemo647=new WeakMap();
 function resetBossCaches(){tempoMemo647=new WeakMap();raidFrame440=null;raidPrefix440.clear();recentPairs.clear();engMvMap=null;engMvSrc=null;engAllyCache.clear();engWinMemo.clear();cutMemo.clear();engUnitCache.clear();engLearnCache.clear();bossCfgCache.clear();engCounterCache.clear();bossOptionsCache571.clear();bossSubCkpt571.clear();bossBurstMovesCache571.clear();bossSimMemo.clear()}
 function mvByKey(k){if(!D.moves||!D.moves.mv)return null;if(engMvSrc!==D.moves){engMvSrc=D.moves;engMvMap=Object.create(null);for(let i=0;i<D.moves.mv.length;i++)engMvMap[D.moves.mv[i][0]]=D.moves.mv[i]}return engMvMap[k]||null}
@@ -4117,12 +4117,14 @@ C.bossUpgrade514=(next,old)=>{
   const n=2*ENG_MAX_N;
   const valid=r=>!r?.invalid&&!r?.cut&&r?.trial?.n===n&&Number.isInteger(r.trial.wins)&&
     r.trial.wins/n===r.win&&Array.isArray(r.streams)&&r.streams.length===2&&
-    r.streams.every(v=>Number.isFinite(v)&&v>=0&&v<=1)&&Math.round((r.streams[0]+r.streams[1])*ENG_MAX_N)===r.trial.wins;
+    r.streams.every(v=>Number.isFinite(v)&&v>=0&&v<=1&&Math.abs(v*ENG_MAX_N-Math.round(v*ENG_MAX_N))<1e-8)&&
+    Math.round((r.streams[0]+r.streams[1])*ENG_MAX_N)===r.trial.wins;
   if(!valid(next)||!valid(old))return false;
   if(C.bossFaster514(next,old,n)){
-    if(!next.stepStreams&&!old.stepStreams)return true;
-    return next.stepStreams?.length===2&&old.stepStreams?.length===2&&
-      next.stepStreams.every((v,i)=>v>0&&Number.isFinite(old.stepStreams[i])&&v<old.stepStreams[i]);
+    const timed=r=>Array.isArray(r.stepStreams)&&r.stepStreams.length===2&&
+      r.stepStreams.every(v=>Number.isFinite(v)&&v>0)&&
+      Math.abs((r.stepStreams[0]+r.stepStreams[1])/2-r.trial.meanWinSteps)<1e-9;
+    return timed(next)&&timed(old)&&next.stepStreams.every((v,i)=>v<old.stepStreams[i]);
   }
   return (next.trial.wins-old.trial.wins)*100>=2*n&&next.streams.every((v,i)=>v>old.streams[i]);
 };
@@ -4473,14 +4475,36 @@ function runSkillAudit496(spec,sh,id,bi,isDaily){
 // Legendary Mega raids. Search the two restricted slots together, including
 // a single Mega legend consuming both. Always keep the completed incumbent.
 // Holdout trials never participate in the candidate search.
-C.raidReplay91=(bid,team,sh)=>{
-  const runs=[7353323,9713291].map(trialSeed=>C.bossWin(bid,team,sh,ENG_MAX_N,{trialSeed}));
-  if(runs.some(r=>r.invalid||r.trial?.n!==ENG_MAX_N))throw Error('复测未完成');
-  const [a,b]=runs,wins=a.trial.wins+b.trial.wins,n=2*ENG_MAX_N;
+function completeBossTrial661(r,n){
+  const t=r?.trial;
+  return !r?.invalid&&!r?.cut&&t?.n===n&&(r.samples==null||r.samples===n)&&
+    Number.isInteger(t.wins)&&t.wins>=0&&t.wins<=n&&r.win===t.wins/n;
+}
+// The panel and the recommendation worker share the same independent
+// verification seeds. A short run never supplies a completed win rate.
+C.bossTrials661=(bid,team,sh,n,opt=null)=>{
+  if(n<=ENG_MAX_N){
+    const r=C.bossWin(bid,team,sh,n,opt);
+    return completeBossTrial661(r,n)?r:null;
+  }
+  if(n!==2*ENG_MAX_N)return null;
+  const runs=[];
+  for(const trialSeed of [7353323,9713291]){
+    const r=C.bossWin(bid,team,sh,ENG_MAX_N,{...opt,trialSeed});
+    if(!completeBossTrial661(r,ENG_MAX_N))return null;
+    runs.push(r);
+  }
+  const [a,b]=runs,wins=a.trial.wins+b.trial.wins;
+  const timed=wins>0&&runs.every(r=>!r.trial.wins||C.bossTime514(r)!=null);
   return {win:wins/n,dealt:(a.dealt+b.dealt)/2,samples:n,streams:runs.map(r=>r.win),stepStreams:runs.map(r=>r.trial.meanWinSteps),
     ...(a.damage&&b.damage?{damage:a.damage.map((d,i)=>(d+b.damage[i])/(n*a.trial.hp))}:{}),
-    trial:{...a.trial,wins,n,meanWinSteps:wins?((a.trial.meanWinSteps||0)*a.trial.wins+
+    trial:{...a.trial,wins,n,meanWinSteps:timed?((a.trial.meanWinSteps||0)*a.trial.wins+
       (b.trial.meanWinSteps||0)*b.trial.wins)/wins:null,meanTurns:(a.trial.meanTurns+b.trial.meanTurns)/2}};
+};
+C.raidReplay91=(bid,team,sh)=>{
+  const r=C.bossTrials661(bid,team,sh,2*ENG_MAX_N);
+  if(!r)throw Error('复测未完成');
+  return r;
 };
 // All six previews and the actual picker use the same legal pool, ordered
 // search and independent final trials. Never carry a winner from one tier
@@ -4527,11 +4551,7 @@ C.raidPlanner440=(bid,pool,sh,team,s,training=false)=>{
       // an owned 6-mon lineup, eliminating single-stream Monte Carlo jitter.
       const dualBeats=(a,b)=>{
         if(!a||!b)return false;
-        if(a.win===1&&b.win===1){
-          if(a.stepStreams?.length===2&&b.stepStreams?.length===2)
-            return a.stepStreams[0]<b.stepStreams[0]&&a.stepStreams[1]<b.stepStreams[1];
-          return tempoRank514(a,b)<0;
-        }
+        if(a.win===1&&b.win===1)return C.bossUpgrade514(a,b);
         if(a.win>b.win){
           if(a.streams?.length===2&&b.streams?.length===2)
             return a.streams[0]>=b.streams[0]&&a.streams[1]>=b.streams[1];
