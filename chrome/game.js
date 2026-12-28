@@ -2541,7 +2541,7 @@ function profileSnapshot185(view){
   }
   // true confirms the dose. false requires the full save. A counter object
   // means that only the native display is pending, never permission to click.
-  function fastReceipt576(raw,view,job,stock,buttons,btnCounts,xpEl,pred){
+  function fastReceipt576(raw,view,job,stock,buttons,btnCounts,pred,rules){
     const {card,member:m,owner}=view;
     if(!m||!owner||active!==view||paused||pureAFK||dead()||document.hidden||view.hold||
        !card.isConnected||!view.action.isConnected||target440(card)!==view.identity||
@@ -2567,8 +2567,18 @@ function profileSnapshot185(view){
     if(!mon||mon.l!==pred.l||mon.x!==pred.x)return false;
     if(pendingCount)return pendingCount;
     if(mon.l<100){
-      const xp=parseLiveXp(xpEl?.textContent);
-      if(!xp||xp.xp!==mon.x)return false;
+      // The game may still write the previous span after rebuilding the bar.
+      // Only the XP on this card can confirm a dose. Equal remainders at
+      // different levels (especially 0 after rare candies) need the cap too.
+      const label=card.querySelector('.xpbar > span');
+      if(!label)return false;
+      const xp=parseLiveXp(label.textContent);
+      if(job.xpLevel!==mon.l){
+        job.xpMax=calc.candyXpTo({l:mon.l,x:0,r:m.r},mon.l+1,rules);
+        job.xpLevel=mon.l;
+      }
+      if(!xp||xp.xp!==mon.x||xp.max!==job.xpMax)return {label,xp:mon.x,max:job.xpMax};
+      job.xpLabel=label;
     }
     job.fastRaw=raw;job.monOff=mon.off;job.itemsOff=itemsHit.start;job.fastHits=(job.fastHits||0)+1;
     return true;
@@ -2580,7 +2590,11 @@ function profileSnapshot185(view){
     if(!job.countObserver){
       job.countObserver=observe588(window.MutationObserver,()=>{
         const wait=job.countWait;
-        if(wait&&wait.label.textContent.trim()===wait.text)wait.done();
+        if(!wait)return;
+        if(wait.xp!==undefined){
+          const xp=parseLiveXp(wait.label.textContent);
+          if(xp?.xp===wait.xp&&xp.max===wait.max)wait.done();
+        }else if(wait.label.textContent.trim()===wait.text)wait.done();
       });
       job.controller.signal.addEventListener('abort',()=>job.countWait?.done(),{once:true});
     }
@@ -2768,7 +2782,7 @@ function profileSnapshot185(view){
       smooth74.beginFeed646?.(controller.signal);
       watchFeed642(view,true);
       const btnCounts=Object.fromEntries(CANDY_ENTRIES576.map(([,k])=>[k,buttons[k]?.querySelector('i')]));
-      const xpEl=view.card.querySelector('.xpbar > span');
+      job.xpLabel=view.card.querySelector('.xpbar > span');
       const initRaw=job.raw||'';
       job.fastRaw=initRaw;
       job.fmt2=initRaw.includes('"fmt":2');
@@ -2811,7 +2825,7 @@ function profileSnapshot185(view){
         const liveRaw=rawSave();
         const fastPreOk=liveRaw&&liveRaw===job.fastRaw&&config===reserve429&&active===view&&!paused&&!pureAFK&&!dead()&&
           !document.hidden&&!view.hold&&view.card.isConnected&&view.action.isConnected&&b.isConnected&&
-          view.card.closest('#modal-root.open:not([hidden])')&&view.candiesEl.contains(b)&&
+          view.card.closest('#modal-root.open:not([hidden])')&&view.candiesEl.contains(b)&&view.card.contains(job.xpLabel)&&
           target440(view.card)===view.identity&&reserve429.owner===owner&&
           !b.disabled&&!b.hidden&&btnCounts[k]?.textContent.trim()===shown503(stock[k])&&
           stock[k]>(k==='rare'?reserve429.n:0);
@@ -2838,7 +2852,7 @@ function profileSnapshot185(view){
           const afterRaw=rawSave();
           let pendingCount=null;
           if(afterRaw&&afterRaw!==before){
-            const quick=fastReceipt576(afterRaw,view,job,stock,buttons,btnCounts,xpEl,pred);
+            const quick=fastReceipt576(afterRaw,view,job,stock,buttons,btnCounts,pred,rules);
             if(quick===true){
               cur.l=pred.l;cur.x=pred.x;
               break;
