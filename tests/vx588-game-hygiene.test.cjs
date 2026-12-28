@@ -33,7 +33,8 @@ async function main(){
     await page.goto('https://pokecatch-online.app/');
     const scripts=JSON.parse(read('manifest.json')).content_scripts[0].js;
     await page.evaluate(()=>{
-      const event=()=>{const fns=new Set();return {addListener:fn=>fns.add(fn),removeListener:fn=>fns.delete(fn),count:()=>fns.size}};
+      const event=()=>{const fns=new Set();return {addListener:fn=>fns.add(fn),removeListener:fn=>fns.delete(fn),count:()=>fns.size,
+        emit:(...args)=>{for(const fn of fns)fn(...args)}}};
       window.browser={
         runtime:{id:'offline-test',getURL:f=>'https://offline.invalid/'+f,getManifest:()=>({version:'5.7.1'}),
           onMessage:event(),onConnect:event(),sendMessage:async()=>({})},
@@ -66,6 +67,28 @@ async function main(){
     };
     await inject();
     assert.deepEqual(errors,[]);
+    const goalChanges=()=>page.evaluate(async()=>{
+      const snap={seed:{since:123,id:91}},owner=PCP.ugOwner(snap);
+      const tower='pcpTowerGoal635-'+owner,proof='pcpQueueProof642_'+owner+'_';
+      let updates=0,refreshes=0;
+      const goal=()=>updates++;
+      const selected=()=>PCInvestView.selected635(snap,44);
+      const changes={[tower]:{newValue:{week:44,floor:225}}};
+      for(const kind of ['candy','bloc'])changes[proof+kind]={newValue:{day:PCP.ugDate(),kind,plans:[]}};
+      const initial=selected();
+      PCInvestView.warmGoals642(snap,()=>refreshes++);
+      await Promise.resolve();
+      addEventListener('pcp-goal635',goal);
+      try{
+        browser.storage.onChanged.emit(changes,'sync');
+        const ignored=selected();
+        browser.storage.onChanged.emit(changes,'local');
+        browser.storage.onChanged.emit(changes,'local');
+        return [initial,ignored,selected(),updates,refreshes,browser.storage.onChanged.count()];
+      }finally{removeEventListener('pcp-goal635',goal)}
+    });
+    const changes=await goalChanges();
+    assert.deepEqual(changes.slice(0,5),[null,null,225,1,1]);
     const first=await countListeners();
     assert.ok(first>50,'actual game and HUD listeners installed: '+first);
     await page.evaluate(()=>{
@@ -116,11 +139,25 @@ async function main(){
       dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));
       if(!window.__pcpHealth220||!window.pcpGameLifecycle588)throw Error('BFCache owner lost');
     });
+    await page.addScriptTag({content:read('view140.js')});
     await inject();
     assert.ok(await page.evaluate(()=>original588===test588),'live owner veto');
-    await page.evaluate(()=>{document.documentElement.dataset.pcpInst='stale'});
+    await page.evaluate(()=>{
+      const store=browser.storage.local,get=store.get;
+      const snap={seed:{since:123,id:92}};
+      let release;
+      window.stale645=0;
+      store.get=keys=>new Promise(resolve=>{
+        release=()=>resolve({[keys[0]]:{day:PCP.ugDate(),kind:'candy',plans:[]}});
+      });
+      PCInvestView.warmGoals642(snap,()=>stale645++);
+      window.release645=release;store.get=get;
+      document.documentElement.dataset.pcpInst='stale';
+    });
     await inject();
     assert.ok(await page.evaluate(()=>original588!==test588&&original588.sizes().every(n=>!n)),'stale owner disposed');
+    assert.deepEqual(await goalChanges(),changes,'fresh owner, one goal and queue notification per change');
+    assert.equal(await page.evaluate(async()=>{release645();await Promise.resolve();return stale645}),0);
     assert.equal(await countListeners(),first,'no double registration on reinjection');
     const reply=await page.evaluate(async()=>{
       const iframe=document.createElement('iframe');

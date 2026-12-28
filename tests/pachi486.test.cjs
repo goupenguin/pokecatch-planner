@@ -56,6 +56,7 @@ test('paid totals, free receipts, session reset and mixed records',()=>{
   const env={PCP,hourly217:()=>0,mode217:()=>'quick'};
   vm.runInNewContext(cut('const evo224=', 'let advisor217;')+cut('  function rate217(s){','  function depth217(')+
     cut('  function sugar225(','  function batch166(')+cut('  function batches222(','  function pending224(')+
+    cut('  function slotBucket558(', '  function select217(')+
     cut('  const preview229=new Map();','  function duration229('),env);
   const p={picks:[{steps:1,mult:1}],cost:2500,out:20};
   const f=s=>env.forecast229(s,p,2500,true,true,false,250);
@@ -124,6 +125,7 @@ function machine(){
       if(q.startsWith('#side '))return {getAttribute:()=>'',click(){where=q.includes('adventure')?'adventure':'casino';log.push(where)}};
       return null;
     }},pilotReady7:yes,gap83:yes,wildDomGuard207:()=>shiny,wildFresh:yes,autoTake:yes,autoFree:()=>{}};
+  env.qs588=q=>env.document.querySelector(q);
   vm.runInNewContext(cut('function cycle166(', 'function slots164('),env);
   return {s,a,cs,p,bag,log,env,put:()=>{where='casino';cs.dataset.tab='pachi'},flag:k=>{if(k==='shiny')shiny=true;else on=true},
     tick:(now=1000)=>env.cycle166(p,s,now),reload:()=>p.cycle166=structuredClone(saved),get error(){return err}};

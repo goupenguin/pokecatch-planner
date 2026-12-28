@@ -215,6 +215,8 @@ function teardownGame588(){
 const lifetime588=new AbortController();
 cleanup588(()=>lifetime588.abort());
 const pcpGameLifecycle588=window.pcpGameLifecycle588={onGlobal588,teardownGame588,cleanup588,options:{signal:lifetime588.signal}};
+const detachGoals645=window.PCInvestView?.listenGoals645?.();
+if(detachGoals645)cleanup588(detachGoals645);
 
 // Cache only unique roots. .active/.open, HUD identity and arena ancestry
 // can change synchronously before a MutationObserver would have fired.
@@ -9572,6 +9574,13 @@ function undergroundProgress(data){
 (function mountCasino(){
   const pushMemory475=new Map();
   let manual166=null,notice166='',pending169=null,push425=null,forecast426=null,shop438=null;
+  let forecastOwner645=null;
+  function releasePush645(){
+    if(push425)push425.destroy();
+    else forecast426?.destroy552?.();
+    push425=null;forecast426=null;forecastOwner645=null;
+  }
+  cleanup588(releasePush645);
   function casinoBattle461(rst){
     if(rst?.battleShiny||wildDomGuard207(rst))return '遇到野生异色，已暂停';
     // Candy battles use the tower engine. They never need map navigation,
@@ -10636,19 +10645,54 @@ function undergroundProgress(data){
     return n.toLocaleString('zh-CN')+' ₽';
   };
   const fmtN=v=>Math.round(+v||0).toLocaleString('zh-CN');
-  function render(){
+  let slots645=null;
+  function slotRefs645(strip,anchor){
+    return strip&&{strip,anchor,fast:strip.querySelector('[data-fast166]'),pct:strip.querySelector('[data-pct166]'),settings:strip.querySelector('[data-settings303]')};
+  }
+  function intact645(screen,{strip,anchor,fast,pct,settings}){
+    return !strip.dataset.pushRetry512&&screen.contains(anchor)&&screen.contains(strip)&&
+      fast?.onclick&&fast.textContent&&strip.contains(fast)&&pct?.onclick&&pct.textContent&&strip.contains(pct)&&
+      settings?.ontoggle&&strip.contains(settings);
+  }
+  function displayKey645(snap,tab,settingsOpen558){
+    const c=snap.casino||{},policy213=tab==='slots'?PCP.slotPolicy213(snap):'';
+    // Only the opened panel consumes launch counters and session receipts.
+    const slotAmt558=preview105||Math.floor((snap.money||0)*budgetPct/100);
+    const moneySig558=tab==='slots'&&!settingsOpen558&&!manual166?
+      (slotAmt558<2500?'lt2500':slotBucket558(slotAmt558,enabled222(),enabled222()&&loop224(),rate217(snap))):(snap.money||0);
+    return tab==='pachi'?[
+      tab,expanded,snap.seed.since,snap.seed.id,snap.story?.unlocked,c.stage,c.gauge,
+      c.kFrom??'-',c.mFrom??'-',c.zFrom??'-',c.got?.join(',')??'legacy'+c.paid,
+      !!snap.linkSide,!!snap.lockOnly,snap.travelTo?.join(',')
+    ].join('|'):[
+      tab,expanded?1:0,moneySig558,c.coins||0,c.mys||0,c.gauge||0,c.stage||0,
+      budgetPct,preview105,policy213,JSON.stringify(c.ledger),JSON.stringify(c.sq||{}),snap.seed.since,snap.seed.id,
+      tab==='slots'?JSON.stringify([snap.linkSide,...slotState484(snap)]):'',
+      c.kFrom!=null,c.mFrom!=null,c.zFrom!=null,snap.story?.unlocked,snap.story?.badges?.length,snap.badges
+    ].join('|');
+  }
+  function render(event){
     const screen=document.getElementById('screen-casino');
     const alive=!dead()&&!paused&&!pureAFK&&!document.hidden&&screen?.classList.contains('active');
     const snap=saveSnapshot||MEM.pcpSnap;
+    // Only a save tick with an intact, idle strip can skip DOM discovery.
+    // Use the full display key even when the game reuses the casino object.
+    if(event?.type==='pcp-save-ready'&&slots645&&lastSig&&alive&&screen.dataset.tab==='slots'&&
+       !manual166&&!pending169&&!shop438&&!push425&&!box&&snap?.seed&&PCP.casinoAnalyze&&
+       !casinoBatch164(snap)?.owns&&!candyOwns166()&&!slots645.settings?.open&&
+       budgetKey100==='pcp-casino-budget100-'+PCP.ugOwner(snap)&&intact645(screen,slots645)&&
+       lastSig===displayKey645(snap,'slots',false))return;
+    slots645=null;
     if(shop438&&(!alive||screen.dataset.tab!=='shop'||!shop438.valid()||!snap?.seed||
         manual166||casinoBatch164(snap)?.owns||candyOwns166())){
       shop438.destroy();shop438=null;
     }
-    if(push425){
-      if(!alive||!push425.valid()||manual166||!snap?.seed||push425.owner!==PCP.ugOwner(snap)||casinoBatch164(snap)?.owns||candyOwns166()){
-        push425.destroy();push425=null;forecast426=null;lastSig='';
+    if(forecast426){
+      if(!alive||screen.dataset.tab!=='push'||!box?.isConnected||push425&&!push425.valid()||manual166||
+         !snap?.seed||!PCP.casinoAnalyze||forecastOwner645!==PCP.ugOwner(snap)||casinoBatch164(snap)?.owns||candyOwns166()){
+        releasePush645();lastSig='';
         box?.remove();box=null;
-      }else{forecast426.update(snap,saveObject?.push426);push425.update(snap,saveObject?.push426)}
+      }else if(push425){forecast426.update(snap,saveObject?.push426);push425.update(snap,saveObject?.push426)}
     }
     if(!alive||screen.dataset.tab!=='pachi')screen?.querySelector('[data-report222]')?.remove();
     if(pending169&&(!alive||screen.dataset.tab!=='slots')){clear169();notice166='';lastSig=''}
@@ -10695,7 +10739,7 @@ function undergroundProgress(data){
     const tabsBar=root?.querySelector('.cs-tabs');
     const pushHost502=screen.dataset.tab==='push'&&!tabsBar?screen.querySelector('.cs-push'):null;
     const mountTarget=gains||tabsBar||pushHost502;
-    if(!mountTarget){box?.remove();box=null;return}
+    if(!mountTarget){if(forecast426)releasePush645();box?.remove();box=null;return}
     const tab=screen.dataset.tab||'slots';
     if(!['slots','push','pachi'].includes(tab)){
       box?.remove();box=null;lastSig='';preview105=0;
@@ -10714,39 +10758,17 @@ function undergroundProgress(data){
     }
     if(tab!=='slots')preview105=0;
     if(tab==='push'&&push425)return;
-    const c=snap.casino||{},policy213=tab==='slots'?PCP.slotPolicy213(snap):'';
-    // Only the opened panel consumes launch counters and session receipts.
-    const settingsOpen558=tab==='slots'&&!!screen.querySelector('[data-settings303][open]');
-    const slotAmt558=preview105||Math.floor((snap.money||0)*budgetPct/100);
-    const moneySig558=tab==='slots'&&!settingsOpen558&&!manual166?
-      (slotAmt558<2500?'lt2500':slotBucket558(slotAmt558,enabled222(),enabled222()&&loop224(),rate217(snap))):(snap.money||0);
-    if(tab==='slots'&&!settingsOpen558&&!manual166&&lastSig&&snap.casino===render._c566&&moneySig558===render._m566&&budgetPct===render._b566&&preview105===render._p566&&snap.linkSide===render._l566&&snap.seed?.since===render._s566&&snap.seed?.id===render._i566&&!box){
-      const old=screen.querySelector('[data-strip166]');
-      if(old&&!old.dataset.pushRetry512){
-        const fast=old.querySelector('[data-fast166]'),pct=old.querySelector('[data-pct166]');
-        if(fast?.onclick&&fast.textContent&&pct?.onclick&&pct.textContent)return;
-      }
-    }
-    const sig=tab==='pachi'?[
-      tab,expanded,snap.seed.since,snap.seed.id,snap.story?.unlocked,c.stage,c.gauge,
-      c.kFrom??'-',c.mFrom??'-',c.zFrom??'-',c.got?.join(',')??'legacy'+c.paid,
-      !!snap.linkSide,!!snap.lockOnly,snap.travelTo?.join(',')
-    ].join('|'):[
-      tab,expanded?1:0,moneySig558,c.coins||0,c.mys||0,c.gauge||0,c.stage||0,
-      budgetPct,preview105,policy213,JSON.stringify(c.ledger),JSON.stringify(c.sq||{}),snap.seed.since,snap.seed.id,
-      tab==='slots'?JSON.stringify([snap.linkSide,...slotState484(snap)]):'',
-      c.kFrom!=null,c.mFrom!=null,c.zFrom!=null,snap.story?.unlocked,snap.story?.badges?.length,snap.badges
-    ].join('|');
+    const sig=displayKey645(snap,tab,tab==='slots'&&!!screen.querySelector('[data-settings303][open]'));
     if(tab==='slots'){
-      render._c566=snap.casino;render._m566=moneySig558;render._b566=budgetPct;render._p566=preview105;render._l566=snap.linkSide;render._s566=snap.seed?.since;render._i566=snap.seed?.id;
       box?.remove();box=null;
       const old=screen.querySelector('[data-strip166]');
       if(lastSig===sig&&old&&!old.dataset.pushRetry512){
-        const fast=old.querySelector('[data-fast166]'),pct=old.querySelector('[data-pct166]');
-        if(fast?.onclick&&fast.textContent&&pct?.onclick&&pct.textContent)return;
+        const refs=slotRefs645(old,mountTarget);
+        if(intact645(screen,refs)){slots645=refs;return}
       }
       // Only the native strip initiates a slot plan. Its details are lazy.
       draw166(screen,shown217(snap),snap);
+      slots645=slotRefs645(screen.querySelector('[data-strip166]'),mountTarget);
       lastSig=sig;return;
     }
     if(box?.isConnected&&lastSig===sig&&(tab!=='push'||push425)){
@@ -10773,10 +10795,18 @@ function undergroundProgress(data){
       });
     }
     if(tab==='push'){
-      forecast426=PCP.pushForecast426(box.lastElementChild,pushMemory475);
+      const host=box.lastElementChild,owner=PCP.ugOwner(snap);
+      if(!forecast426||forecastOwner645!==owner||!host.contains(forecast426.aim)){
+        forecast426?.destroy552?.();
+        forecast426=PCP.pushForecast426(host,pushMemory475);
+        forecastOwner645=owner;
+      }
       forecast426.update(snap,saveObject?.push426);
-      push425=PCP.push425({screen,box,owner:PCP.ugOwner(snap),guard:pushGuard425,forecast:forecast426,
+      push425=PCP.push425({screen,box,owner,guard:pushGuard425,forecast:forecast426,
         snapshot:()=>saveSnapshot?.casino,refresh:()=>offerSave('核对推币',false)});
+      // The tab may precede #cs-sum and .cs-push. watchScreen below will
+      // retry as soon as both native elements have been mounted.
+      if(!push425)return;
       push425.update(snap,saveObject?.push426);
       lastSig=sig;return;
     }
@@ -19295,8 +19325,10 @@ const now=Date.now();
     box.replaceChildren(body);
   }
   function queueRaid8(){
-    if(document.hidden||paused||saving110()||!document.querySelector('#screen-raid.active')){clear224();clear304()}
-    if(paused||saving110()||document.hidden||!document.querySelector('#screen-raid.active,#screen-tower.active')){
+    const visible=!document.hidden&&!paused&&!saving110();
+    const raid=visible&&document.getElementById('screen-raid')?.classList.contains('active');
+    if(!raid){clear224();clear304()}
+    if(!visible||(!raid&&!document.getElementById('screen-tower')?.classList.contains('active'))){
       if(raidTimer8){clearTimeout(raidTimer8);raidTimer8=0}
       return invest140?.stop();
     }

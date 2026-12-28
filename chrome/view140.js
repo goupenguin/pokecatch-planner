@@ -1,6 +1,9 @@
 // Shared native and planner display. No work until one of the three pages is visible.
 (function(G){
 'use strict';
+// A second injection may be rejected by the live game owner. Preserve the
+// controllers and their storage subscription until that owner detaches.
+if(G.PCInvestView?.listenGoals645)return;
 const titles={candy:'糖果工厂',tower:'对战塔',bloc:'方块'};
 const labels={'exp-candy-xl':'XL 糖','exp-candy-big':'特大糖','rare-candy':'神奇糖果',bp:'过层 BP',stepBP:'里程碑 BP',eggs:'蛋',tower:'塔头像框',towerElite:'金框',look:'外观',rb:'彩虹方块',got:'当日方块'};
 const fmt=n=>String(Math.round(n*100)/100),signed=n=>(n>0?'+':'')+fmt(n);
@@ -63,10 +66,6 @@ function update635(key,value){
   if(previous?.week!==value?.week||previous?.floor!==value?.floor)
     G.dispatchEvent?.(new Event('pcp-goal635'));
 }
-goalApi635?.storage?.onChanged?.addListener?.((changes,area)=>{
-  if(area==='local')for(const key of Object.keys(changes))
-    if(key.startsWith(goalPrefix635)&&goals635.has(key))update635(key,changes[key].newValue);
-});
 function selected635(snap,week){
   const owner=G.PCP?.ugOwner?.(snap);
   if(!owner)return;
@@ -728,7 +727,7 @@ function controller(makeWorker,url,name,portrait){
 // Reuse only completed, like-for-like comparisons. Expired plans are dropped
 // before any row can affect the queue. No worker is started by the queue.
 const goalCache642=new Map(),goalReads642=new Set(),goalVersion642=new Map(),goalStamps642=new WeakMap();
-let refreshed642=null;
+let refreshed642=null,detachGoals645=null,epoch645=0;
 const goalKinds642=['candy','bloc','tower'];
 function goalKey642(owner,kind){return 'pcpQueueProof642_'+owner+'_'+kind}
 function goalMember642(m){
@@ -812,7 +811,7 @@ function towerGoals642(job,res,by){
 }
 function goalStore642(){return (G.browser||G.chrome)?.storage?.local}
 function warmGoals642(snap,notify){
-  const owner=PCP.ugOwner(snap),store=goalStore642();
+  const owner=PCP.ugOwner(snap),store=goalStore642(),epoch=epoch645;
   refreshed642=notify;
   if(!owner||!store?.get||goalReads642.has(owner))return;
   goalReads642.add(owner);
@@ -821,30 +820,48 @@ function warmGoals642(snap,notify){
     const pending=store.get(keys);
     if(!pending?.then){goalReads642.delete(owner);return}
     pending.then(obj=>{
+      if(epoch!==epoch645)return;
       let changed=false;
       for(const k of keys)if(!goalCache642.has(k)&&obj?.[k]?.day===PCP.ugDate()){
         goalCache642.set(k,obj[k]);changed=true;
       }
-      if(changed)notify?.();
-    }).catch(()=>goalReads642.delete(owner));
+      if(changed)refreshed642?.();
+    }).catch(()=>{if(epoch===epoch645)goalReads642.delete(owner)});
   }catch{goalReads642.delete(owner)}
 }
-try{
-  (G.browser||G.chrome)?.storage?.onChanged?.addListener((changes,area)=>{
-    if(area!=='local')return;
-    for(const key of Object.keys(changes)){
-      if(!key.startsWith('pcpQueueProof642_'))continue;
-      const row=changes[key]?.newValue;
-      const version=row&&PCP.inputHash(JSON.stringify(row));
-      if(version&&goalVersion642.get(key)===version)continue;
-      if(row&&row.day===PCP.ugDate()){
-        goalCache642.set(key,row);
-        goalVersion642.set(key,version);
-      }else{goalCache642.delete(key);goalVersion642.delete(key)}
-      refreshed642?.();
-    }
-  });
-}catch{}
+function onGoals645(changes,area){
+  if(area!=='local')return;
+  let changed=false;
+  for(const key of Object.keys(changes)){
+    if(key.startsWith(goalPrefix635)&&goals635.has(key))update635(key,changes[key].newValue);
+    if(!key.startsWith('pcpQueueProof642_'))continue;
+    const row=changes[key]?.newValue;
+    const version=row&&PCP.inputHash(JSON.stringify(row));
+    if(version&&goalVersion642.get(key)===version)continue;
+    if(row&&row.day===PCP.ugDate()){
+      goalCache642.set(key,row);
+      goalVersion642.set(key,version);
+    }else{goalCache642.delete(key);goalVersion642.delete(key)}
+    changed=true;
+  }
+  if(changed)refreshed642?.();
+}
+function listenGoals645(){
+  if(detachGoals645)return detachGoals645;
+  const event=goalApi635?.storage?.onChanged;
+  if(!event?.addListener)return;
+  try{event.addListener(onGoals645)}catch{return}
+  const detach=()=>{
+    if(detachGoals645!==detach)return;
+    detachGoals645=null;epoch645++;
+    refreshed642=null;
+    goals635.clear();goalReads642.clear();goalCache642.clear();goalVersion642.clear();
+    event.removeListener?.(onGoals645);
+  };
+  return detachGoals645=detach;
+}
+// The standalone planner has no game lifecycle.
+listenGoals645();
 function readGoals642(snap,info){
   const owner=PCP.ugOwner(snap),plans=[];
   if(!owner||snap.lockOnly)return plans;
@@ -867,5 +884,5 @@ function readGoals642(snap,info){
   return plans;
 }
 
-G.PCInvestView={eventGoals642,towerGoals642,readGoals642,warmGoals642,track150,controller,request,items,paint,towerKey577,selected635,switchAdvice635};
+G.PCInvestView={listenGoals645,eventGoals642,towerGoals642,readGoals642,warmGoals642,track150,controller,request,items,paint,towerKey577,selected635,switchAdvice635};
 })(globalThis);

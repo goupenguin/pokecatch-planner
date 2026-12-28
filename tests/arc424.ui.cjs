@@ -60,13 +60,41 @@ require('./page407.cjs')(async(page,errors)=>{
   await strip.locator('[data-preview105="5000000"]').click();
   await details.locator(':scope > summary').click();
   await page.waitForFunction(()=>document.querySelector('[data-fast166]:enabled'));
-  await page.evaluate(()=>{screen424.dataset.tab='push'});
+  await page.evaluate(()=>{
+    window.forecasts424=window.released424=0;
+    const original=PCP.pushForecast426;
+    PCP.pushForecast426=(...args)=>{
+      forecasts424++;
+      const result=original(...args),destroy=result.destroy552;
+      result.destroy552=()=>{released424++;destroy()};
+      return result;
+    };
+    screen424.dataset.tab='push';
+  });
   await page.locator('[data-pcp=casino-helper]').waitFor({timeout:2100});
   assert.equal(await strip.count(),0);
   await page.locator('[data-pcp-cs-toggle]').click();
   assert.equal(await root.locator('[data-pcp-cs-tab]').count(),0);
+  assert.equal(await root.locator('[data-go425]').count(),0);
+  await page.evaluate(()=>{
+    screen424.querySelector('#cs-root').insertAdjacentHTML('beforeend','<div id="cs-sum"><b>11</b></div>');
+    window.dispatchEvent(new CustomEvent('pcp-save-ready'));
+  });
+  assert.equal(await root.locator('[data-go425]').count(),0);
+  assert.deepEqual(await page.evaluate(()=>[forecasts424,released424]),[1,0]);
+  await page.evaluate(()=>{screen424.dataset.tab='slots'});
+  await btn.waitFor();
+  assert.deepEqual(await page.evaluate(()=>[forecasts424,released424]),[1,1]);
+  await page.evaluate(()=>{screen424.dataset.tab='push'});
+  await page.locator('[data-pcp=casino-helper]').waitFor({timeout:2100});
+  await page.evaluate(()=>screen424.querySelector('#cs-root').insertAdjacentHTML('beforeend',
+    '<div class="cs-push"><button class="cs-uauto" aria-pressed="false"></button><button class="cs-ulaunch"></button></div>'));
+  await root.locator('[data-go425]').waitFor({state:'attached',timeout:3000});
+  assert.equal(await root.locator('[data-go425]').count(),1);
+  assert.equal(await root.locator('[data-pcp-cs-toggle]').count(),1);
   await page.evaluate(()=>{screen424.dataset.tab='pachi'});
   await page.waitForFunction(()=>document.querySelector('[data-pcp=casino-helper]')?.textContent.includes('球'));
+  assert.deepEqual(await page.evaluate(()=>[forecasts424,released424]),[2,2]);
   await page.evaluate(()=>{screen424.dataset.tab='shop'});
   await page.locator('[data-pcp=casino-helper]').waitFor({state:'detached',timeout:1500});
   await page.evaluate(()=>{screen424.dataset.tab='slots'});
