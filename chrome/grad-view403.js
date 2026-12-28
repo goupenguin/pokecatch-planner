@@ -327,7 +327,7 @@ async function road441(job,now,rows,n,{search,verify,progress,valid}){
     const packet=await search({team:current.team.map(m=>m.u),done,queue,pool});
     check();
     if(!packet?.tests?.length)break;
-    if(job.kind==='candy')await verify(packet.targets,n,(i,count)=>progress(round,i,count));
+    if(job.kind==='candy')await verify(packet.targets,n,(i,count,advanced)=>progress(round,i,count,advanced));
     check();
     const step=choose441(job,packet,initial,current,queue,done);
     if(!step)break;
@@ -882,6 +882,9 @@ function screen(box,res,job,api){
         paint(r);ready=true;
       }catch(err){
         if(active!==ctl||!road.open||!road.isConnected)return;
+        if(api.changed()){
+          panel.replaceChildren();add(panel,'阵容已变，点上方「按新阵容重算」。',warn);return;
+        }
         panel.replaceChildren();add(panel,err.message||'这轮没算完。',warn);
         button(panel,'重试',start);
       }
@@ -1357,11 +1360,25 @@ function controller(makeWorker,url,name,portrait){
   }
   function reserveHint493(){
     if(!reserve450||!el||el.querySelector('[data-reserve493]'))return;
-    const note=add(el,'后备有变化，保留本次对照 ',soft);
+    const note=add(el,'后备有变化，合练仍按本次阵容计算。',soft);
     note.dataset.reserve493='';
     button(note,'更新阵容',()=>{if(reserve450)run([...picks],false)});
     const scroll=el.scrollTop;el.prepend(note);
     if(scroll)el.scrollTop=scroll+note.offsetHeight;
+  }
+  function freeze448(){
+    if(!pending448||el.querySelector('[data-refresh448]'))return;
+    cancel();listen450(el,true);
+    for(const child of el.querySelectorAll('button:enabled,input:enabled,select:enabled')){
+      child.disabled=true;child.dataset.frozen448='';
+    }
+    const note=add(el,'阵容有变化 · 以下是上次结果 ',warn);note.dataset.refresh448='';
+    note.style.cssText+=';position:sticky;top:0;z-index:4;background:#192d45;padding:6px';
+    const scroll=el.scrollTop;el.prepend(note);if(scroll)el.scrollTop=scroll+note.offsetHeight;
+    button(note,'按新阵容重算',()=>{
+      if(!pending448||!note.isConnected)return;
+      picks.clear();depth=12;run();
+    });
   }
   function recalc557(){
     if(!context||!el?.isConnected)return;
@@ -1394,17 +1411,20 @@ function controller(makeWorker,url,name,portrait){
     function* combos(){
       for(const [key,entry] of cache)if(key.startsWith(activeKey+'|')&&entry.res?.kind===context.kind)yield entry;
     }
-    screen(el,latest,context,{snap:()=>context?.snap,name,portrait,picks,run,recalc557,stop,scope,inspect,road,swap448,showExact,accurate,pending,target,remember,combos,cacheHit:hadCache,sourceStamp642:!pending&&!reserve450&&!pending448?activeKey:null});
+    screen(el,latest,context,{snap:()=>context?.snap,changed:()=>!!pending448,name,portrait,picks,run,recalc557,stop,scope,inspect,road,swap448,showExact,accurate,pending,target,remember,combos,cacheHit:hadCache,sourceStamp642:!pending&&!reserve450&&!pending448?activeKey:null});
     reserveHint493();
     if(!latest.now)clearTimeout(deadline476);
     else if(latest.kind==='bloc'||accurate?.rows?.[0])result476(!pending);
     else watch476(serial,el.querySelector('[data-status403]'));
     if(summary)summary.textContent=!latest.now?'查看今日培养':latest.kind==='candy'&&!accurate?'今日培养 · 正在配队…':
       '今日培养 · 建议队伍 '+fmt(accurate?.rows?.[0]?.score??latest.now.score)+(latest.kind==='bloc'?' 档':' 层');
+    // A main lineup update may have arrived before the first result. Expose
+    // the refresh action now, even if no more save events follow.
+    if(!pending&&pending448&&el.dataset.stage440==='done')freeze448();
   }
   async function swap448(candidate,base,proposal,n,out){
     if(worker||roadControl&&!roadControl.signal.aborted&&el.querySelector('[data-road441][open]'))throw Error('等当前计算结束再试。');
-    if(pending448||reserve450)throw Error('阵容已改变，请先重算。');
+    if(pending448)throw Error('阵容已改变，请按新阵容重算。');
     const job=context,id=serial;
     const control=new AbortController(),valid=()=>current(id)&&out.isConnected&&out.closest('details')?.open;
     const alternatives=PCF.swaps450(base.team,candidate);
@@ -1432,17 +1452,26 @@ function controller(makeWorker,url,name,portrait){
     }
   }
   async function road(control,now,rows,n,progress){
-    if(pending448||reserve450)throw Error('队伍有变化，请先刷新结果。');
+    // Bench-only updates are staged separately. The displayed rows, costs,
+    // participants and all replays must belong to the same comparison.
+    if(pending448)throw Error('阵容已改变，请按新阵容重算。');
     if(worker)throw Error('等当前计算结束后再试。');
     const job=context,id=serial,{signal}=control;
     const key=storedKey+'|'+n+'|'+JSON.stringify(now.team.map(m=>m.u));
     if(roads.has(key))return roads.get(key);
     roadControl?.abort();roadControl=control;
     const valid=()=>!signal.aborted&&current(id);
-    let timer;
-    const budget=new Promise((_,reject)=>{
-      timer=setTimeout(()=>{reject(Error('已暂停，重试会沿用核实过的结果。'));control.abort()},19500);
-    });
+    let timer,rejectIdle,lastProgress;
+    const budget=new Promise((_,reject)=>{rejectIdle=reject});
+    const report=(round,i,count,advanced)=>{
+      if(!valid())return;
+      const step=round+'|'+i+'|'+count;
+      if(step===lastProgress&&!advanced)return;
+      if(step!==lastProgress)progress(round,i,count);
+      lastProgress=step;
+      clearTimeout(timer);
+      timer=setTimeout(()=>{rejectIdle(Error('连续 19.5 秒没有进展，重试会沿用核实过的结果。'));control.abort()},19500);
+    };
     async function search(q){
       const w=await makeWorker('evtworker.js');
       try{
@@ -1461,7 +1490,7 @@ function controller(makeWorker,url,name,portrait){
     }
     const verify=(trialTeams,level,note)=>replay416(job,null,level,{store,makeWorker,signal,progress:note,valid,trialTeams});
     try{
-      const result=await Promise.race([budget,road441(job,now,rows,n,{search,verify,progress,valid})]);
+      const result=await Promise.race([budget,road441(job,now,rows,n,{search,verify,progress:report,valid})]);
       if(!valid())throw Error('已停止');
       if(roads.size>=4)roads.delete(roads.keys().next().value);
       roads.set(key,result);return result;
@@ -1685,7 +1714,7 @@ function controller(makeWorker,url,name,portrait){
         else pending448=job;
         updateClock435(node,job.snap);return;
       }
-      if(!roadControl&&reserveOnly450(job)){
+      if(reserveOnly450(job)){
         if(pending448)thaw450(node);
         changedKey450=key;reserve450={job,head,plans};reserveHint493();
         updateClock435(node,job.snap);return;
@@ -1701,18 +1730,7 @@ function controller(makeWorker,url,name,portrait){
       }
       node.querySelector('[data-reserve493]')?.remove();
       changedKey450=key;reserve450=null;
-      if(node.querySelector('[data-refresh448]')){pending448=job;return}
-      cancel();pending448=job;listen450(node,true);
-      for(const child of node.querySelectorAll('button:enabled,input:enabled,select:enabled')){
-        child.disabled=true;child.dataset.frozen448='';
-      }
-      const note=add(node,'阵容有变化 · 以下是上次结果 ',warn);note.dataset.refresh448='';
-      note.style.cssText+=';position:sticky;top:0;z-index:4;background:#192d45;padding:6px';
-      const scroll=node.scrollTop;node.prepend(note);if(scroll)node.scrollTop=scroll+note.offsetHeight;
-      button(note,'按新阵容重算',()=>{
-        if(!pending448||!note.isConnected)return;
-        const next=pending448;stop();mount(node,next,head,plans,false);
-      });
+      pending448=job;freeze448();
       return;
     }
     stop();context=job;summary=head;el=node;activeKey=key;

@@ -385,6 +385,7 @@ pcpAppBus588.on(document,'click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;pcpAppBus588.on(document,'click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b||b.disabled||b.getAttribute('aria-disabled')==='true')return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(e){report588('bridge.reset',e)}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   pcpAppBus588.on(window,'message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['6.4.7','后备小幅升级时，糖厂和方块可以按本次阵容继续合练。主力变动会提示按新阵容重算。合练仍有进展时不再中途暂停。'],
   ['6.4.6','培养队列可优先安排挂机乘客。保留首位和未到换人等级的成员，今天跳过的成员不再补位。默认关闭。'],
   ['6.4.5','糖厂培养推荐会跳过确定能过的楼层。仅调整站位时，先核对首发和换人顺序，再沿用不受影响的成绩。每队仍比较 12 趟。'],
   ['6.4.4','培养队列优先展示本日复核过的糖厂、方块和对战塔收益。合练使用同队试算，塔目标保留现有口味。换日、换号、次数或目标改变会重新核对。'],
