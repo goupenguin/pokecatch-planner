@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|VX645|6.5.3 游戏厅 推币机 切页 延迟加载 空引用 监听 存档刷新 目标层数 培养队列 省电 糖厂 无单练收益 暂不推荐单练|chrome/game.js chrome/view140.js|tests/vx645-events.ui.cjs tests/arc424.ui.cjs tests/vx588-game-hygiene.test.cjs tests/vx633-all-teamswitch-matrix.test.cjs tests/vx643-road.ui.cjs QA-6.5.3.md|
 |PLAN652|6.5.2 升级 设置 置顶 暂停 读档 空间不足 坏缓存 首页|chrome/glue.js chrome/app.js|tests/plan652-startup.ui.cjs tests/summary442.test.cjs tests/plan641-shared-queue.ui.cjs QA-6.5.2.md|
 |VX644|6.5.1 合练 糖果工厂 方块 每轮最多练两只 已拥有 加算 取消 卡住 复用 workers644 road441|chrome/grad-view403.js chrome/evtworker.js|tests/vx643-road.ui.cjs tests/vx643-road.test.cjs tests/road441.test.cjs tests/guard494.test.cjs QA-6.5.1.md|
 |PLAN646|6.5.0 地下 每日十趟 缓存 经验 途中升级 首领预设 同步|chrome/compute.js chrome/core.js chrome/idle416.js chrome/cache.js chrome/game.js chrome/calc.js|tests/plan646-ug-reuse.test.cjs tests/clock483.test.cjs tests/vx588-bg-cache.test.cjs QA-6.5.0.md|
