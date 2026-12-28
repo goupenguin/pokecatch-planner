@@ -1,11 +1,10 @@
 {
-  "version": "6.5.11",
-  "summary": "6.5.11：修复首领计算器改口味时报错。借宠按所选场次复测，全胜再比速度。喂糖时核对数量，转用神奇糖前重查预留和开关。",
-  "sha256": "3f9e7b2fcf7f36a01211ba330cbbf8d8efbf4ead9b39fbdd05997498e6182215",
-  "firefoxSha256": "c07f4f992971abbfbfb7377462161da6c5188b9c8e390a382ea2a6ecbf28cc9b",
-  "userscriptSha256": "994d33307ed7207502ca7fff137ee7b5ed845e7f3443e862662e67f3d52ccc8a",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/42b0e53686d79c463f67d50aba9d8ebda5a7b6f2/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/42b0e53686d79c463f67d50aba9d8ebda5a7b6f2/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/42b0e53686d79c463f67d50aba9d8ebda5a7b6f2/pcplanner.user.js",
-  "revision": "42b0e53686d79c463f67d50aba9d8ebda5a7b6f2"
+  "version": "6.5.12",
+  "summary": "6.5.12：队员涨经验、升级或进出战斗时，只重新读取有变化的那组成员，减少反复处理整个盒子的开销。",
+  "sha256": "63758dc857b57802c80b2ffd9e3e328fbb2fe8144b073a02564b7b7e72966463",
+  "firefoxSha256": "80ab05e2ead0084e1471b458ae89e38a926babc5b694f604bf488c7d448844ce",
+  "userscriptSha256": "1800e2859145b080b1c30d58df7b08269d069158b5983f853493263a0c0aaa10",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
