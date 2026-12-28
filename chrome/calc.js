@@ -3710,7 +3710,7 @@ function bossRunTrials571(allies,K,N,seed,cfg,bImm,bConfSelf,bHurtDmg,partyHp,bu
   const floorNeed=hasFloor?floorWin*N-1e-9:0;
   const stepInitK1=Math.imul(K+1,0x6D2B79F5);
   for(let i=0;i<K;i++){const al=allies[i];if(al.lMax[0]<0)al.lethal(false,0,bMaxHp+1);if(al.lMax[9]<0)al.lethal(true,0,al.maxHp+1)}
-  let wins=state.wins,dealtSum=state.dealtSum,ran=state.ran,totalTurns=state.totalTurns,winSteps=state.winSteps,cursor=state.cursor,parts=state.parts;
+  let wins=state.wins,dealtSum=state.dealtSum,ran=state.ran,totalTurns=state.totalTurns,winSteps=state.winSteps,cursor=state.cursor,parts=state.parts,lossSteps=0;
   let t;
   for(let run=ran;run<N;run++){
     if(C.tick&&(run&63)===63)C.tick();
@@ -3923,7 +3923,7 @@ function bossRunTrials571(allies,K,N,seed,cfg,bImm,bConfSelf,bHurtDmg,partyHp,bu
     }
     ran++;totalTurns+=turn;
     if(won){wins++;winSteps+=steps;dealtSum+=1}
-    else dealtSum+=(bMaxHp-bHp)/bMaxHp;
+    else {lossSteps+=steps;dealtSum+=(bMaxHp-bHp)/bMaxHp}
     if(checks&&(ran&15)===0)checks[ran>>4]=wins;
     if(subKey&&(ran&7)===0&&(ran===64||ran===96||ran===160||ran===192||ran===200||ran===320||ran===400||ran===800))saveSubCkpt571(subKey,ran,wins,dealtSum,totalTurns,winSteps);
     if(raidKey&&(ran===24||ran===32||ran===64||ran===128||ran===160||ran===320))parts=state.parts=saveRaidCkpt571(raidKey,parts,ran,ran,wins,dealtSum,totalTurns,winSteps,cursor,checks);
@@ -3932,7 +3932,7 @@ function bossRunTrials571(allies,K,N,seed,cfg,bImm,bConfSelf,bHurtDmg,partyHp,bu
       if(ran>=16&&(ran&15)===0){const zEff=ran<32?zc+0.4:zc;if(wins/ran+zEff*Math.sqrt(floorVar/ran)<floorWin){if(raidKey)parts=state.parts=saveRaidCkpt571(raidKey,parts,'cut',ran,wins,dealtSum,totalTurns,winSteps,cursor,checks);state.cut=true;return}}
     }
   }
-  state.wins=wins;state.dealtSum=dealtSum;state.ran=ran;state.totalTurns=totalTurns;state.winSteps=winSteps;state.cursor=cursor;
+  state.wins=wins;state.dealtSum=dealtSum;state.ran=ran;state.totalTurns=totalTurns;state.winSteps=winSteps;state.cursor=cursor;state.lossSteps=lossSteps;
 }
 // One slot occurs in many competing teams. Reuse its serialized combat key,
 // checking resolved values (including borrowed bonuses and move bans) on every use.
@@ -3979,13 +3979,15 @@ function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false)
     }else tKey=rawParts.join(';');
   }else tKey=rawParts.join(';');
   const seed=opt?.trialSeed??20261210;
-  const context=seed+cfg.ctxMid579;
+  // This report needs all failed actions. Prefix caches only store winning actions.
+  const timed=!!opt?.lossSteps667;
+  const context=(timed?'timed|':'')+seed+cfg.ctxMid579;
   const mk=context+N+'|'+tKey;
   const cached=engWinMemo.get(mk);if(cached){engWinMemo.delete(mk);engWinMemo.set(mk,cached);return perm?remapBossRes571(cached,perm,K):{...cached}}
   // Exact smaller-N hit from a previously completed larger run's checkpoint.
   const subKey=context+tKey;
-  const needDmg=!!(cfg.z?.mg&&(seed===7353323||seed===9713291));
-  if(!needDmg&&floorWin==null&&BOSS_CKPT571.has(N)){
+  const needDmg=!timed&&!!(cfg.z?.mg&&(seed===7353323||seed===9713291));
+  if(!timed&&!needDmg&&floorWin==null&&BOSS_CKPT571.has(N)){
     const sub=bossSubCkpt571.get(subKey)?.get(N);
     if(sub){
       const result={win:sub.wins/sub.ran,dealt:sub.dealtSum/sub.ran,samples:sub.ran,
@@ -4014,13 +4016,13 @@ function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false)
   // A rejected or screened candidate can be requested again at a higher N or
   // stricter floorWin (e.g. bossPlan passes or bossPlan -> bossUps). Reuse the
   // exact stream prefix for all default-seed bosses, never partial estimates.
-  const raidKey=opt?.trialSeed==null?context+tKey:null;
+  const raidKey=!timed&&opt?.trialSeed==null?context+tKey:null;
   // Count direct damage on the two final replay streams, without extra
   // battles or random draws. Overkill, self-hits and status ticks stay out.
   const damage=needDmg?new Float64Array(K):null;
   let prefix,parts=raidKey&&raidPrefix440.get(raidKey);
   if(parts)for(const p of parts.values())if(p.ran<=N&&(!prefix||p.ran>prefix.ran))prefix=p;
-  if(N>24)for(const k of screenSizes212){
+  if(!timed&&N>24)for(const k of screenSizes212){
     if(k>=N)continue;
     if(prefix&&prefix.ran>=k)break;
     const record=engWinMemo.get(context+k+'|'+tKey);
@@ -4036,7 +4038,7 @@ function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false)
       if(prefix.checks[i>>4]/i+zEff*Math.sqrt(variance/i)<floorWin){if(cutMemo.size>=BOSS_MEMO_MAX)cutMemo.delete(cutMemo.values().next().value);cutMemo.add(cutKey);return {win:-1,dealt:0,cut:true}}
     }
   }
-  const checks=raidKey||screenSizes212.includes(N)?new Uint16Array((N>>4)+1):null;
+  const checks=raidKey||!timed&&screenSizes212.includes(N)?new Uint16Array((N>>4)+1):null;
   if(checks&&prefix)checks.set(prefix.checks);
   // With distinct speeds and no paralysis, initiative jitter cannot
   // change the order. Advance the identical stream without sorting.
@@ -4048,7 +4050,7 @@ function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false)
   for(let i=1;i<=K;i++)if(speeds[initiative[i-1]]-speeds[initiative[i]]<=.0001){distinct=false;break}
 
   const state={wins:prefix?prefix.wins:0,dealtSum:prefix?prefix.dealtSum:0,ran:prefix?prefix.ran:0,totalTurns:prefix?prefix.totalTurns:0,winSteps:prefix?.winSteps||0,cursor:prefix?prefix.cursor:seed|0,parts,cut:false};
-  bossRunTrials571(allies,K,N,seed,cfg,bImm,bConfSelf,bHurtDmg,partyHp,burstPool,initiative,distinct,damage,checks,floorWin,zc,raidKey,!damage&&N>64?subKey:null,state);
+  bossRunTrials571(allies,K,N,seed,cfg,bImm,bConfSelf,bHurtDmg,partyHp,burstPool,initiative,distinct,damage,checks,floorWin,zc,raidKey,!timed&&!damage&&N>64?subKey:null,state);
   if(state.cut){if(cutMemo.size>=BOSS_MEMO_MAX)cutMemo.delete(cutMemo.values().next().value);cutMemo.add(cutKey);return {win:-1,dealt:0,cut:true}}
   const {wins,dealtSum,ran,totalTurns,winSteps,cursor}=state;
   // A completed estimate must use all requested (capped) trials. Candidate
@@ -4056,6 +4058,7 @@ function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false)
   const result={win:wins/ran,dealt:dealtSum/ran,samples:ran,
     trial:{wins,n:ran,...(wins?{meanWinSteps:winSteps/wins}:{}),meanTurns:totalTurns/ran,...(cfg.z?.mc?{turns:totalTurns/ran,weather:cfg.weather,
       moves:allies.map(a=>{const m=a.aBest[0];return {id:a.id,key:m.key,type:m.type,eff:m.eff}})}:{}),aura:cfg.aura??(cfg.z&&!cfg.isElite?C.auraOf(team):cfg.dailyAura??1),hp:cfg.bMaxHp}};
+  if(timed)result.trial.lossSteps=state.lossSteps;
   if(damage)result.damage=Array.from(damage,(d,i)=>d+(prefix?.damage?.[i]||0));
   if(checks&&N<ENG_MAX_N)screening.set(result,{ran,wins,dealtSum,totalTurns,winSteps,cursor,checks,damage:result.damage});
   engWinMemo.set(mk,result);if(engWinMemo.size>BOSS_MEMO_MAX)engWinMemo.delete(engWinMemo.keys().next().value);
@@ -4501,8 +4504,39 @@ C.bossTrials661=(bid,team,sh,n,opt=null)=>{
   const timed=wins>0&&runs.every(r=>!r.trial.wins||C.bossTime514(r)!=null);
   return {win:wins/n,dealt:(a.dealt+b.dealt)/2,samples:n,streams:runs.map(r=>r.win),stepStreams:runs.map(r=>r.trial.meanWinSteps),
     ...(a.damage&&b.damage?{damage:a.damage.map((d,i)=>(d+b.damage[i])/(n*a.trial.hp))}:{}),
-    trial:{...a.trial,wins,n,meanWinSteps:timed?((a.trial.meanWinSteps||0)*a.trial.wins+
+    trial:{...a.trial,wins,n,...(opt?.lossSteps667?{lossSteps:a.trial.lossSteps+b.trial.lossSteps}:{}),meanWinSteps:timed?((a.trial.meanWinSteps||0)*a.trial.wins+
       (b.trial.meanWinSteps||0)*b.trial.wins)/wins:null,meanTurns:(a.trial.meanTurns+b.trial.meanTurns)/2}};
+};
+// Compare only the chosen six and their 21 four- or five-member subsets.
+// A faster single replay or a rounded 99.975% cannot win a perfect-team race.
+C.canBossSizes667=(bid,tier)=>{
+  const zone=LZT[+bid];
+  return !!zone&&!zone.wb&&!zone.mc&&(!zone.rm||!!tier);
+};
+C.bossSizes667=(bid,team,sh,onProgress)=>{
+  if(!C.canBossSizes667(bid,C.zoneInfo(bid)?.tier)||team?.length!==6||
+     team.some(m=>!m||!D.bloc?.sp?.[m.i])||team.filter(m=>m.borrowed).length>1||
+     team.some(m=>m.u==null||m.npc||m.borrowed&&C.isLegend(m.i))||
+     new Set(team.map(m=>String(m.u))).size!==6)return null;
+  const rows=[];
+  let base;
+  for(let mask=0;mask<64;mask++){
+    const omit=[],members=[];
+    for(let i=0;i<6;i++)if(mask&(1<<i))omit.push(i);else members.push(team[i]);
+    if(omit.length>2)continue;
+    const r=C.bossTrials661(+bid,members,sh,4000,{lossSteps667:true});
+    const t=r?.trial;
+    if(!t||!Number.isSafeInteger(t.lossSteps)||t.lossSteps<0||t.wins<4000&&t.lossSteps===0||
+       t.wins===4000&&t.lossSteps!==0||t.wins>0&&!C.bossTime514(r))return null;
+    if(!mask)base=r;
+    const cost=t.wins?C.bossTime514({trial:{wins:t.wins,meanWinSteps:t.meanWinSteps+t.lossSteps/t.wins}},4)/1000:null;
+    const faster=!!mask&&C.bossPerfect514(base,4000)&&C.bossPerfect514(r,4000)&&C.bossUpgrade514(r,base);
+    rows.push({omit,wins:t.wins,cost,faster});
+    onProgress?.(rows.length);
+  }
+  const original=rows[0];
+  rows.sort((a,b)=>Number(b.faster)-Number(a.faster)||b.wins-a.wins||a.cost-b.cost||a.omit.length-b.omit.length);
+  return {rows,original,better:rows[0].faster?rows[0]:null};
 };
 C.raidReplay91=(bid,team,sh)=>{
   const r=C.bossTrials661(bid,team,sh,2*ENG_MAX_N);

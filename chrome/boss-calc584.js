@@ -455,6 +455,7 @@
     return '';
   }
   function resetOwner(){
+    sizeMemo667=null;refreshOnOpen667=false;
     cancelFriendRead?.();
     invalidateRanking();
     if(debounceTimer)clearTimeout(debounceTimer);
@@ -611,6 +612,7 @@
     if(debounceTimer)clearTimeout(debounceTimer);
     invalidateRanking();
     state.owner=owner;
+    refreshOnOpen667=false;
     state.bid=entry.bid;
     state.mode=mode&&entry.modes.includes(mode)?mode:entry.defaultMode;
     state.loanRank=null;
@@ -631,10 +633,50 @@
     setBaseline(r);
   }
 
+  // The calculator keeps its DOM while the save updates. Replace the
+  // snapshot under the bound handlers and retain fields explicitly edited.
+  let refreshOnOpen667=false;
+  function refreshSnapshot667(ctx,root){
+    if(!state.bid)return;
+    if(!ctx){refreshOnOpen667=true;return}
+    refreshOnOpen667=false;
+    if(state.owner!==(ctx.PCP.ugOwner(ctx.SNAP)||''))return;
+    const old=root?.__bc584Ctx;
+    const snap=ctx.SNAP,id=state.bid;
+    let changed=!old||old.SH?.reg!==ctx.SH?.reg||old.SH?.night!==ctx.SH?.night||
+      old.SH?.weather?.[id]!==ctx.SH?.weather?.[id]||
+      old.C.bossStage('boss|'+id+'|6|e',old.SNAP)!==ctx.C.bossStage('boss|'+id+'|6|e',snap);
+    if(old){
+      Object.assign(old,ctx);
+      const list=root.__bc584Bosses;
+      list.splice(0,list.length,...listBosses(ctx.D,ctx.C,snap,ctx.nm));
+    }
+    for(let i=0;i<6;i++){
+      const slot=state.slots[i];
+      if(!slot||slot.borrowed||!slot.orig||slot.uid.startsWith('custom-own-'))continue;
+      const m=ctx.monBy(slot.uid),prev=slot.orig;
+      if(!m||m.w&&m.w!=='box'||m.link89){state.slots[i]=null;changed=true;continue}
+      const next=makeOwnSlot(m);
+      if(JSON.stringify([prev,slot.b])===JSON.stringify([next.orig,next.b]))continue;
+      if(next.species===prev.species){
+        for(const key of ['level','rank','shiny'])if(slot[key]!==prev[key])next[key]=slot[key];
+        if(slot.preview)next.preview=previewTaste(next,slot.preview.key,ctx.C);
+      }
+      state.slots[i]=next;
+      changed=true;
+    }
+    if(!changed)return;
+    state.lastResult=null;
+    setBaseline(null);
+    if(!old){invalidateRanking();return}
+    refreshAllSlots(old,root);
+    recompute(old,root,true,true);
+  }
   function ensureInit(ctx,list){
     const owner=ctx.PCP?.ugOwner?.(ctx.SNAP)||'';
     if(state.owner!==owner)resetOwner();
     if(!list.length)return null;
+    if(refreshOnOpen667)refreshSnapshot667(ctx,null);
     if(state.owner!==owner||!state.bid||!list.some(x=>x.bid===state.bid)){
       state.owner=owner;
       state.friends=[];
@@ -754,6 +796,116 @@
       <div class="bc584-pace">模拟 ${esc(paceText(r))}${comparison?'<br>'+esc(comparison):''}</div>
       ${warn}
     </div>`;
+  }
+
+  // Only one optional comparison can run. The worker receives combat
+  // properties for six slots, never a save, player ID or friend identifier.
+  let sizeJob667=null,sizeMemo667=null;
+  function stopSizes667(){
+    const job=sizeJob667;
+    if(!job)return;
+    sizeJob667=null;
+    clearTimeout(job.timer);
+    job.worker?.terminate();
+    if(job.host.isConnected)job.host.innerHTML=sizePrompt667(job.entry);
+  }
+  function sizePrompt667(entry){
+    const [tier]=modeToTierChroma(state.mode,state.bid);
+    if(!entry||!['legend','mega'].includes(entry.ruleKind)||!G.PCC.canBossSizes667?.(state.bid,tier))return '';
+    return '<button type="button" class="chip" data-bc584-act="sizes">比较 4、5、6 只</button>'+
+      '<small>只试这 6 只的 22 种组合，每队模拟 4,000 场</small>';
+  }
+  function sizePayload667(ctx,entry){
+    const {C,D,SH}=ctx;
+    const [tier,chroma]=modeToTierChroma(state.mode,entry.bid);
+    if(!sizePrompt667(entry)||state.slots.filter(Boolean).length!==6)return null;
+    const original=state.slots.map(toSimMember);
+    if(original.some(m=>!m)||checkLegal(original,entry,state.mode,C,D).length)return null;
+    const team=original.map((m,i)=>{
+      const copy={u:String(i),i:m.i,l:m.l,r:m.r,s:m.s,b:m.b};
+      if(m.borrowed)Object.assign(copy,{borrowed:true,statMult:m.statMult,sb:m.sb});
+      else if(m.s)copy.bonus667=SH.bonus(m);
+      if(m.taste){
+        const [h,atk,def,spa,spd,spe]=G.PCP.battleTaste403(m.taste);
+        copy.taste={h,up:{atk,def,spa,spd,spe}};
+      }
+      return copy;
+    });
+    return {t:'bossSizes667',bid:entry.bid,tier,chroma,team,night:!!SH.night,weather:SH.weather?.[entry.bid]||null};
+  }
+  function costText667(row,delay){
+    if(!row.wins)return '没打赢，无法估时';
+    const seconds=row.cost+(4000-row.wins)*delay/row.wins;
+    if(seconds>=3600)return '每胜约 '+(seconds/3600).toFixed(2)+' 小时';
+    if(seconds>=120)return '每胜约 '+(seconds/60).toFixed(1)+' 分钟';
+    return '每胜约 '+seconds.toFixed(1)+' 秒';
+  }
+  function sizeResult667(ctx,entry,result){
+    const {rows,original,better}=result;
+    const name=i=>{
+      const s=state.slots[i];
+      return '第 '+(i+1)+' 位 '+ctx.nm(s.species)+(s.shiny?'✨':'')+(s.borrowed?'（借宠）':'');
+    };
+    const omit=row=>row.omit.length?'少带'+row.omit.map(name).join('、'):'原队';
+    const gain=better?original.cost-better.cost:0;
+    const title=better?'带 '+(6-better.omit.length)+' 只，两轮都快。每胜省'+(gain<.1?'不到 0.1': ' '+gain.toFixed(1))+' 秒':
+      original.wins<4000?'原队还没全胜，先看各队胜场':'保留 6 只，没找到两轮都全胜且更快的组合';
+    const draw=r=>{
+      const index=rows.indexOf(r);
+      const mixed=!r.faster&&r.wins===4000&&original.wins===4000&&r.cost<original.cost;
+      return `<div class="bc667-line${r.faster&&r===rows[0]?' best':''}">
+        <strong>${6-r.omit.length} 只</strong>
+        <span>${esc(omit(r))}${mixed?'<small>两轮用时不一致</small>':''}</span>
+        <span>${r.wins}/4000 胜<small data-cost667="${index}">${costText667(r,0)}</small></span></div>`;
+    };
+    const top=[6,5,4].map(n=>rows.find(r=>r.omit.length===6-n));
+    const hasLoss=rows.some(r=>r.wins!==4000);
+    return `<div class="bc667-results">
+      <div class="bc667-head"><b>${esc(title)}</b><button class="chip" type="button" data-bc584-act="hide-sizes">收起</button></div>
+      ${better?'<div class="bc667-tip">'+esc(omit(better))+'</div>':''}
+      <small>${esc(entry.title)} · ${esc(MODE_LABELS[state.mode])} · 每队两轮，各 2,000 场。只比较这 6 只，不改游戏队伍。</small>
+      ${top.map(draw).join('')}
+      ${hasLoss?`<label class="bc667-delay">失败后重开约 <input type="number" min="0" max="3600" inputmode="decimal" step="any" placeholder="0" data-delay667> 秒</label>`:''}
+      <small>按 4 倍速估算。${hasLoss?'每胜用时包含输掉的战斗，重开时间留空按 0 秒算。':'不含进场和结算。'}模拟全胜不保证实战。</small>
+      <details><summary>其余 19 种组合</summary>${rows.filter(r=>!top.includes(r)).map(draw).join('')}</details>
+    </div>`;
+  }
+  function startSizes667(ctx,root,entry){
+    const host=root.querySelector('#bc667-host');
+    if(!host||G.document?.hidden||!root.isConnected)return;
+    invalidateRanking(root);
+    const showError=msg=>{host.innerHTML=sizePrompt667(entry)+'<small class="bc667-error">'+esc(msg)+'</small>'};
+    const loans=getMergedLoans(ctx.SNAP);
+    if(state.slots.some(s=>slotWarning662(s,loans)))return showError('借宠资料没有确认，请重新选择或移除。');
+    const data=sizePayload667(ctx,entry);
+    if(!data)return showError('请先选满 6 只，并检查队员是否能一起上场。');
+    const key=JSON.stringify([state.owner,G.PCP.ugDate(),state.mode,state.slots.map(s=>s.uid),data]);
+    if(sizeMemo667?.key===key){host.innerHTML=sizeResult667(ctx,entry,sizeMemo667.result);return}
+    const job=sizeJob667={host,entry};
+    const valid=()=>sizeJob667===job&&root.isConnected&&!G.document?.hidden&&state.owner===(ctx.PCP.ugOwner(ctx.SNAP)||'');
+    const finish=result=>{
+      if(sizeJob667!==job)return;
+      const show=valid();
+      stopSizes667();
+      if(!show)return;
+      if(!result||result.rows?.length!==22)return showError('这次比较没算完，请重试。');
+      sizeMemo667={key,result};
+      host.innerHTML=sizeResult667(ctx,entry,result);
+    };
+    host.innerHTML='<button type="button" class="chip" data-bc584-act="hide-sizes">停止比较</button><small role="status">正在比较 0 / 22 队</small>';
+    const progress=host.querySelector('small');
+    try{
+      const w=job.worker=ctx.sizeWorker667();
+      job.timer=setTimeout(()=>finish(null),45000);
+      w.onmessage=({data:d})=>{
+        if(sizeJob667!==job)return;
+        if(!valid()){stopSizes667();return}
+        if(d?.t==='sizeProgress667')progress.textContent='正在比较 '+d.count+' / 22 队';
+        if(d?.t==='sizeResult667')finish(d.result);
+      };
+      w.onerror=w.onmessageerror=()=>finish(null);
+      w.postMessage(data);
+    }catch(err){swallow584('boss.sizes',err);finish(null)}
   }
 
   function renderLoanRankHtml(ctx){
@@ -929,6 +1081,7 @@
       </div>
       <div class="bc584-fstatus" id="bc584-fstatus">${esc(friendNote)}</div>
       <div id="bc584-res-host">${renderResultHtml(state.lastResult,entry)}</div>
+      <div id="bc667-host">${sizePrompt667(entry)}</div>
       <div id="bc584-rank-host">${renderLoanRankHtml(ctx)}</div>
       <div class="bc584-grid" id="bc584-grid">
         ${renderSlots(ctx)}
@@ -938,6 +1091,9 @@
 
   let debounceTimer=0,rankingTimer=0,rankGeneration=0;
   function invalidateRanking(root){
+    stopSizes667();
+    const sizes=root?.querySelector('#bc667-host');
+    if(sizes)sizes.innerHTML=sizePrompt667(root.__bc584Bosses?.find(e=>e.bid===state.bid));
     rankGeneration++;
     if(rankingTimer)clearTimeout(rankingTimer);
     rankingTimer=0;
@@ -1019,6 +1175,7 @@
   function bindEvents(root,ctx){
     if(!root||root.__bc584Bound)return;
     root.__bc584Bound=1;
+    root.__bc584Ctx=ctx;
     // The picker and its handlers share one snapshot. Slot edits only need
     // the selected entry, not another full walk over all capture records.
     const list=root.__bc584Bosses=listBosses(ctx.D,ctx.C,ctx.SNAP,ctx.nm);
@@ -1027,6 +1184,14 @@
 
     root.addEventListener('input',e=>{
       const t=e.target;if(!t)return;
+      if(t.dataset.delay667!=null){
+        const delay=t.validity.valid?Math.max(0,t.valueAsNumber||0):0;
+        for(const node of root.querySelectorAll('[data-cost667]')){
+          const row=sizeMemo667?.result.rows[+node.dataset.cost667];
+          if(row)node.textContent=t.validity.valid?costText667(row,delay):'请填 0 到 3600 秒';
+        }
+        return;
+      }
       if(t.id==='bc584-bq'){
         state.bossQuery=t.value;
         const q=state.bossQuery.trim().toLowerCase();
@@ -1155,7 +1320,19 @@
       const entry=list.find(x=>x.bid===state.bid)||list[0];
       if(btn.dataset.bc584Act){
         const act=btn.dataset.bc584Act;
-        if(act==='fill-rec'){
+        if(act==='sizes'){
+          const run=()=>startSizes667(ctx,root,entry);
+          if(state.slots.some(s=>s?.borrowed&&String(s.uid).startsWith('live:'))){
+            if(state.friendsStatus==='loading'){
+              const hint=root.querySelector('#bc667-host small');
+              if(hint)hint.textContent='正在读取借宠，请稍后再比较。';
+            }else requestLiveFriends(ctx,root,false,run);
+          }else run();
+        }else if(act==='hide-sizes'){
+          stopSizes667();
+          const host=root.querySelector('#bc667-host');
+          if(host)host.innerHTML=sizePrompt667(entry);
+        }else if(act==='fill-rec'){
           fillRecommended(ctx,entry);refreshAllSlots(ctx,root);recompute(ctx,root,true,true);
         }else if(act==='fill-saved'){
           if(fillSavedZoneTeam(ctx,entry)){
@@ -1249,7 +1426,7 @@
   G.PCBossCalc584={
     FRIENDS_BONUS,MODE_LABELS,wilson95,listBosses,bossModesOf,defaultModeOf,
     toSimMember,checkLegal,simulateTeam,rankLoans,snapshotLoanCards,
-    openWith,renderPage,bindEvents,resetOwner,
+    openWith,renderPage,bindEvents,resetOwner,stopSizes667,refreshSnapshot667,
     reloadFriends(ctx,root){
       if(!root||state.owner!==ctx.PCP?.ugOwner?.(ctx.SNAP))return;
       cancelFriendRead?.();state.friendsStatus='idle';requestLiveFriends(ctx,root,true);

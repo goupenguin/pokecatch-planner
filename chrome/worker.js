@@ -62,6 +62,17 @@ async function ensure(b,underground=false,boss=false,needStory=true,generation=n
   f.forEach((n,i)=>{if(got[i]!=null)D[n==='ug-ult'?'ugUlt':n]=got[i]});PCC.validateCombat(D);PCJ.setData(D);base=b;loaded=boss?'boss':underground?(needStory?'ug':'ugLite'):'all'}
 onmessage=async e=>{const m=e.data;if(!m)return;
   if(m.t==='cancel'){cancelGen=Math.max(cancelGen,m.gen||0);return}
+  if(m.t==='bossSizes667'){
+    try{
+      await ensure((self.__PCP_BASE||'')+'data/',false,true);
+      const {bid,tier,chroma,team,night,weather}=m;
+      if(!PCC.canBossSizes667(bid,tier)||!PCC.setBattleMode(bid,tier,chroma))throw Error('mode');
+      const sh={night,weather:{[bid]:weather},bonus:p=>p.bonus667||0};
+      const result=PCC.bossSizes667(bid,team,sh,count=>postMessage({t:'sizeProgress667',count}));
+      postMessage({t:'sizeResult667',result});
+    }catch(err){swallowWorker('boss.sizes',err);postMessage({t:'sizeResult667',result:null})}
+    return;
+  }
   if(m.t==='options521'){
     try{
       if(!PCP.wildOptions521)importScripts((self.__PCP_BASE||'')+'wild-options.js');

@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "6.5.19",
-  "description": "6.5.19：八只传说超级团战的普通捕获按实际难度计算，切换难度后重新核对推荐队和借宠。",
+  "version": "6.5.20",
+  "description": "6.5.20：首领胜率计算器可比较 4、5、6 只，显示两轮全胜后能省多少时间。队员升级会更新试算。",
   "browser_specific_settings": {
     "gecko": {
       "id": "{b527ddfa-b202-4855-9cf2-3094e3c1ab10}",
