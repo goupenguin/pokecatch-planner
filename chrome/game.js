@@ -2712,16 +2712,21 @@ function profileSnapshot185(view){
       onGlobal588(window,'pointerdown',e=>{if(!view.action.contains(e.target))stop()},opts);
       onGlobal588(window,'keydown',e=>{if(e.key==='Escape')stop()},opts);
       const owner=view.owner,key='pcpReserve429-'+owner,rareKey='pcpFeedRare514-'+owner,lineKey=key615(owner);
-      const settings=await new Promise((resolve,reject)=>{
+      const readSettings=()=>new Promise((resolve,reject)=>{
         const timer=setTimeout(()=>reject(Error('配置读取超时')),3000);
         const done=value=>{clearTimeout(timer);value?resolve(value):reject(Error('配置不可用'))};
         if(globalThis.browser)B.storage.local.get([key,rareKey,lineKey]).then(done,()=>done(null));
         else B.storage.local.get([key,rareKey,lineKey],v=>done(B.runtime.lastError?null:v));
       });
+      const settingsError=values=>{
+        if(config!==reserve429||owner!==reserve429.owner||!Number.isSafeInteger(+(values[key]??0))||
+           +(values[key]??0)!==reserve429.n)return '神奇糖预留未同步';
+        if((values[lineKey]==='red'?'red':'yellow')!==view.mode615)return '喂糖策略未同步';
+      };
+      const settings=await readSettings();
       if(view.job!==job)return;
-      if(config!==reserve429||owner!==reserve429.owner||!Number.isSafeInteger(+(settings[key]??0))||
-         +(settings[key]??0)!==reserve429.n)return stop('神奇糖预留未同步');
-      if((settings[lineKey]==='red'?'red':'yellow')!==view.mode615)return stop('喂糖策略未同步');
+      const initialError=settingsError(settings);
+      if(initialError)return stop(initialError);
       const getStart=()=>read503(view)||(!promote&&read503(view,null,true));
       let start=getStart();
       for(let i=0;view.job===job&&!start&&i<20;i++){
@@ -2775,12 +2780,27 @@ function profileSnapshot185(view){
       const sameStock=r=>r&&r.state===state&&Object.keys(stock).every(k=>stock[k]===r.stock[k]&&buttons[k]===r.buttons[k]);
       // Keep the first cancellation window. After a confirmed dose, spend at
       // most a few milliseconds on this task before letting input and paint run.
-      let stepIdx=0,inSlice=0,sliceStart=performance.now(),lastPaint=sliceStart;
+      let stepIdx=0,inSlice=0,sliceStart=performance.now(),lastPaint=sliceStart,rareChecked=false;
       while(queue.length&&cur.l<100){
         if(view.job!==job)return;
         const head=queue[0];
         if(!(head?.n>0)){queue.shift();continue}
         const {k}=head,b=buttons[k];
+        // A settings write can be readable before its change event arrives.
+        // On the XP → rare transition, let queued input run and confirm the
+        // saved preferences once, before re-reading the actual card and save.
+        if(k==='rare'&&!rareChecked){
+          if(stepIdx>0){
+            if(stepIdx<=5)await yieldTask576();
+            if(view.job!==job)return;
+            const latest=await readSettings();
+            if(view.job!==job)return;
+            const error=settingsError(latest);
+            if(error)return stop(error);
+            if(!view.rare.checked||(latest[rareKey]??(start.s.candyRare!==false))!==true)return stop('神奇糖设置已变化');
+          }
+          rareChecked=true;
+        }
         const liveRaw=rawSave();
         const fastPreOk=liveRaw&&liveRaw===job.fastRaw&&config===reserve429&&active===view&&!paused&&!pureAFK&&!dead()&&
           !document.hidden&&!view.hold&&view.card.isConnected&&view.action.isConnected&&b.isConnected&&
