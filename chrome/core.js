@@ -1142,7 +1142,8 @@ const ugVisibleGoals570=Object.freeze({
 });
 function ugGoal(s){
   const goal=s?.ugGoal;
-  if(goal==='mega'&&s.story&&G.PCP.stoneCheck(null,'',s).block)return 'legend';
+  // 0.6.351 Underground uses Mega.open() (released region) for tier 4.
+  // Only extra stone rewards require a personal Kalos League clear.
   // A held form or pending expedition can exhaust the drop pool too.
   // Only change this snapshot's ranking. The saved preference may apply again.
   if(goal==='plate'&&s.under?.plateRemaining252===0)return 'legend';
@@ -5943,7 +5944,7 @@ function ugLootGrid252(gate,open){
 }
 function ugPreview(s,start,last,offset=0,plateRemaining){
   if(!Number.isInteger(start)||start<1||start>1000||!Number.isFinite(last)||last<start-1)return null;
-  if(!s?.seed||s.under?.seqKnown252===false||!Number.isSafeInteger(s.under?.seq)||s.under.seq<0||!Number.isSafeInteger(offset)||offset<0||!Number.isSafeInteger(s.under.seq+offset)||G.PCP.stoneCheck(null,'',s).block)return null;
+  if(!s?.seed||s.under?.seqKnown252===false||!Number.isSafeInteger(s.under?.seq)||s.under.seq<0||!Number.isSafeInteger(offset)||offset<0||!Number.isSafeInteger(s.under.seq+offset))return null;
   const open=!!s.under.plateOpen;
   let knownPlates;
   if(plateRemaining!==undefined){

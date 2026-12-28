@@ -804,6 +804,9 @@ C.ugLootEV=(floorReached,start=1,opts=null)=>{
     priced+=sn*vn._priced+sg*vg._priced;
     for(let i=0;i<keys.length;i++){const k=keys[i];out[k]+=sn*vn[k]+sg*vg[k]}
   }
+  // The game still rolls against the same weights when all plates are
+  // collected or reserved. An empty plate draw grants no item.
+  if(opts?.plateRemaining252===0)out.plate=0;
   out.value=out.money+priced;return out};
 // UG-SALVAGE-633 (0.6.332): read-only comparison of two ways to reach legendary
 // gems from a day plan. Strategy A is the existing direct + cascade upgrade EV
@@ -833,7 +836,7 @@ C.ugSalvageCompare=(snap,dayPlan,opts={})=>{
       g=Array.from({length:5},(_,t)=>Math.max(0,+r.geo[t]||0));
       sh=Math.max(0,+r.shards||0);
     }else if(Number.isFinite(+r.floor)){
-      const ev=C.ugLootEV(+r.floor,Number.isFinite(+r.start)?+r.start:1);
+      const ev=C.ugLootEV(+r.floor,Number.isFinite(+r.start)?+r.start:1,snap?.under);
       g=[ev.geode0||0,ev.geode1||0,ev.geode2||0,ev.geode3||0,ev.geode4||0];
       sh=ev.shards||0;
     }else continue;

@@ -26,13 +26,17 @@ function timeline(rows,s,now,delay,ids){
   }
   return {trips,ready:unknown?null:ready,used,alreadyAway};
 }
-function scenario(s,result,now,delay,emit,picks=[]){
+function scenario(s,result,now,delay,emit,picks=[],showStarts,memo665){
   const roster=P.ugRoster(s,P.ugDate(now)),guard=roster.guard,goal=P.ugGoal(s);
   if(!roster.matches({res:result,tag:'ugday'},'ugday')||!result.route?.length||result.goal!==goal)throw Error('请先更新地下计划');
   const rules=C.BOSSRULE.ug,sh=C.shinyCtx(s);
-  const current=result.route.filter(x=>x.b&&x.wave===0&&x.team.length===3);
+  const current=result.route.filter(x=>x.b&&x.wave===0&&x.team.length===3&&roster.canPick(x.b,x.bay));
   const usedLater=new Set(result.route.filter(x=>!current.includes(x)).flatMap(r=>r.team.map(String)));
-  const all=new Map(),lookup=new Map(),seen=new Set();
+  // Reuse only the most recent manual comparison. Clocks, occupancy and
+  // training/raid decisions are always recalculated from the current save.
+  const stamp=roster.stamp();
+  const all=memo665?.stamp===stamp&&Array.isArray(memo665.rows)&&memo665.rows.length<=48?new Map(memo665.rows):new Map();
+  const lookup=new Map(),seen=new Set();
   function send(kind,rows){
     const list=rows.filter(r=>r.team?.length===3),ids=list.flatMap(r=>r.team.map(String));
     if(!list.length||ids.length!==new Set(ids).size||seen.has(kind))return;
@@ -44,18 +48,30 @@ function scenario(s,result,now,delay,emit,picks=[]){
   }
   send(guard.ids.length?(guard.released?'released':'held'):'current',result.route);
   // Hold all later assignments fixed to isolate differences in the open bays.
+  // Only on explicit comparison. All starts for one bay use the same three
+  // members and 128 trials. Average payouts per trial, never from a rounded
+  // finish floor. A failed first floor takes time but drops nothing.
+  const loot=new Map();
   function score(row,team,start){
     const key=JSON.stringify([row.b,start,...team.map(m=>m.u)]);
     if(!all.has(key)){
       const samples=[],meta={},floor=C.ugDepth(row.b,team,sh,start,128,7,samples,meta);
       if(!Number.isFinite(floor)||samples.length!==128)throw Error('当前区域模拟数据不足');
-      let legend=0,value=0;
+      let legend=0,value=0,direct=0,mega=0,passed=0,failed=0;
       for(const f of samples){
-        const ev=C.ugLootEV(f,start),l=J.ugLegend(ev);
-        legend+=l;
-        value+=goal==='legend'?l:goal==='direct'?ev.geode3:goal==='mega'?ev.geode4:goal==='depth'?f:ev[goal];
+        const k=start*1001+f;
+        let ev=loot.get(k);
+        if(!ev){
+          const payout=C.ugLootEV(f,start,s.under),l=J.ugLegend(payout);
+          ev={legend:l,direct:payout.geode3,mega:payout.geode4,value:goal==='legend'?l:P.ugPayout161(goal,payout,f)};
+          loot.set(k,ev);
+        }
+        passed+=Math.max(0,f-start+1);
+        if(f<start)failed++;
+        legend+=ev.legend;direct+=ev.direct;mega+=ev.mega;value+=ev.value;
       }
-      all.set(key,{team:team.map(m=>m.u),start,floor,value:value/128,legend:legend/128,seconds:meta.seconds||0});
+      all.set(key,{team:team.map(m=>m.u),start,floor,passed:passed/128,failed,
+        value:value/128,legend:legend/128,direct:direct/128,mega:mega/128,seconds:meta.seconds||0});
     }
     return {...row,...all.get(key)};
   }
@@ -63,6 +79,18 @@ function scenario(s,result,now,delay,emit,picks=[]){
   if(P.ugPeak611(s.under)>=150&&current.length){
     const fixed=new Map(current.map(r=>[r,score(r,r.team.map(u=>roster.byUid.get(String(u))),150)]));
     send('start150',replace(fixed));
+  }
+  if(showStarts&&current.length){
+    const peak=P.ugPeak611(s.under);
+    const levels=P.ugStartFloors602.filter(v=>v===1||v>1&&v<=peak);
+    showStarts(current.map(row=>{
+      const team=row.team.map(u=>roster.byUid.get(String(u)));
+      const tests=levels.map(st=>{
+        const {start,floor,passed,failed,value,legend,direct,mega,seconds}=score(row,team,st);
+        return {start,floor,passed,failed,value,legend,direct,mega,seconds};
+      });
+      return {bay:row.bay,b:row.b,team:row.team.slice(),planned:row.start,options:tests};
+    }));
   }
   if(current.length>1){
     for(const row of current){
@@ -91,6 +119,7 @@ function scenario(s,result,now,delay,emit,picks=[]){
     }
     if(deep)send('focus',replace(deep));
   }
+  if(memo665){memo665.stamp=stamp;memo665.rows=all.size<=48?[...all]:[]}
   let funded;
   if(picks.length){
     const train=new Map(picks.map(p=>[String(p.u),p.kind]));
@@ -197,7 +226,6 @@ function jointTrials(s,weights,picks,emit,funded){
       if(!Number.isFinite(n)||n<0||n>100000)return;
       w[key]=n;
     }
-    if(P.stoneCheck(null,'',s).block)w.mega=0;
     if(Object.values(w).some(Boolean)){
       const plan=run({...s,ugCompareWeights:w});
       if(plan)emit({weights:w,points:plan.income,route:plan.route.map(({team,bay,start,b})=>({team,bay,start,b}))});
@@ -237,8 +265,8 @@ if(typeof importScripts==='function')G.onmessage=async({data})=>{
       const f=await fetch('data/'+k+'.json');if(!f.ok)throw Error('地下数据未读完');D[k]=await f.json();
     }));
     C.validateCombat(D);J.setData(D);
-    const rows=[];
-    const funded=scenario(data.s,data.result,data.now,data.delay,row=>{rows.push(row);postMessage({row})},data.picks);
+    const rows=[],memo665=data.memo665||{};
+    const funded=scenario(data.s,data.result,data.now,data.delay,row=>{rows.push(row);postMessage({row})},data.picks,starts665=>postMessage({starts665}),memo665);
     if(data.end>data.now&&P.raidGuard106(data.s,P.ugDate(data.now)).ids.length===6){
       try{
         await Promise.all(['boss','live','xp'].map(async k=>{
@@ -250,7 +278,7 @@ if(typeof importScripts==='function')G.onmessage=async({data})=>{
       }catch{postMessage({unavailable:true})}
     }
     if(data.weights||data.picks?.length)jointTrials(data.s,data.weights,data.picks,trial=>postMessage({trial}),funded);
-    postMessage({done:true});
+    postMessage({done:true,memo665});
   }catch(e){postMessage({error:e.message})}
 };
 })(globalThis);

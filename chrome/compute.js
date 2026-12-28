@@ -738,7 +738,6 @@ function linkLoot499(snap,route,score){
   return chain.length;
 }
 function dispatchDay(snap,roster,shiny,fixed=false){
-  const megaReady=!PCP.stoneCheck(null,'',snap).block;
   const goal=PCP.ugGoal(snap);
   const fixedStart602=PCP.ugStart(snap),peak=PCP.ugPeak611(snap.under);
   // Optional weights are used only in the read-only comparison worker.
@@ -761,7 +760,7 @@ function dispatchDay(snap,roster,shiny,fixed=false){
   function payout(level,start){
     let rows=payouts.get(start);
     if(!rows)payouts.set(start,rows=new Map());
-    if(!rows.has(level))rows.set(level,calc.ugLootEV(level,start));
+    if(!rows.has(level))rows.set(level,calc.ugLootEV(level,start,under));
     return rows.get(level);
   }
   function loot(samples,start){
@@ -834,7 +833,7 @@ function dispatchDay(snap,roster,shiny,fixed=false){
       if(g){for(let i=0;i<5;i++)geo[i]+=weight*g[i]}else allLoot=false;
       const v=reward218(ev,r.floor,loot);
       direct+=weight*(g?g[3]:ev.geode3);
-      if(megaReady)mega+=weight*(g?g[4]:ev.geode4);
+      mega+=weight*(g?g[4]:ev.geode4);
       legend+=weight*(g?g[3]+.03*(g[2]+.06*(g[1]+.1*g[0])):J.ugLegend(ev));
       expectedGeodes+=weight*(g?g.reduce((n,x)=>n+x,0):ev.geode0+ev.geode1+ev.geode2+ev.geode3+ev.geode4);
       value+=weight*v;seconds+=weight*r.seconds;floor+=weight*r.floor;
@@ -885,7 +884,7 @@ function dispatchDay(snap,roster,shiny,fixed=false){
         let direct=0,mega=0,legend=0;
         if(samples.length)for(const f of samples){
           const ev=payout(f,start);
-          direct+=ev.geode3/samples.length;if(megaReady)mega+=ev.geode4/samples.length;legend+=J.ugLegend(ev)/samples.length;
+          direct+=ev.geode3/samples.length;mega+=ev.geode4/samples.length;legend+=J.ugLegend(ev)/samples.length;
         }
         exactMemo.set(key,{direct,mega,legend,mean:samples.length?sum/samples.length:0,expectedGeodes:seed===7?geodeAverage(calc,samples,start,payout):null,stats308:seed===7?depthStats308(samples):null,range:seed===7?reachRange(samples):null,floor:depth||0,value:samples.length?(seed===7?sum:robust(samples,start,sum))/samples.length:0,seconds:meta.seconds||0});
       }
@@ -2114,7 +2113,7 @@ function compareLend440(job,snap,roster,c,sh,rule){
     for(let si=0;si<n;si++){
       const f=samples[si];
       let ev=prices.get(f);
-      if(!ev){ev=c.ugLootEV(f,start);prices.set(f,ev)}
+      if(!ev){ev=c.ugLootEV(f,start,snap.under);prices.set(f,ev)}
       if(loot){
         value+=PCP.ugLendPayout440(goal,ev,f,bonus);
         for(const k of ['money','shards','rare','exp','evo','berry','fossil','plate','value'])
@@ -2430,7 +2429,7 @@ function picker161(job,snap,roster){
     if(goal==='depth')value=floor*samples.length;
     else for(const level of samples){
       if(!prices.has(level)){
-        const e=c.ugLootEV(level,start);
+        const e=c.ugLootEV(level,start,snap.under);
         prices.set(level,PCP.ugPayout161(goal,e,level));
       }
       value+=prices.get(level);
@@ -2691,7 +2690,7 @@ const run0=(job,snap,ver,roster)=>{const Cc=C();J._ver=ver;if(job.k==='theo')ret
         }
         const goal=PCP.ugGoal(snap);
         linkLoot499(snap,route,(r,loot)=>{
-          const ev=Cc.ugLootEV(r.floor,r.start),g=loot?.geo;
+          const ev=Cc.ugLootEV(r.floor,r.start,snap.under),g=loot?.geo;
           if(g){
             if(goal==='mega')return g[4];
             if(goal==='direct')return g[3];
@@ -2734,7 +2733,7 @@ function ugJointUps(snap,SH,plan,roster=PCP.ugRoster(snap),investments=[]){
     let direct=0,legend=0,mega=0;
     for(const f of paths){
       const key=start+'|'+f;
-      if(!loot.has(key))loot.set(key,Cc.ugLootEV(f,start));
+      if(!loot.has(key))loot.set(key,Cc.ugLootEV(f,start,snap.under));
       const ev=loot.get(key);
       direct+=ev.geode3;legend+=J.ugLegend(ev);mega+=ev.geode4;
     }

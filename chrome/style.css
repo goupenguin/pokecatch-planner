@@ -1685,6 +1685,20 @@ body #main .route106 button:focus-visible,body #main .route106 button:hover{outl
 .investLine106 small{grid-column:1/-1}
 .goal86 .short106{font-size:13px;color:#ffdc99;border-top:1px solid #ffffff20;padding-top:7px}
 
+.ug665-compare{margin:8px 0;font-variant-numeric:tabular-nums}
+.ug665-compare h4{margin:6px 0}
+.ug665-compare .ug665{background:#142039;border:1px solid #304461;border-radius:10px;padding:0 9px 7px;margin-top:7px;color:#e6edfc;min-width:0;overflow-wrap:anywhere;white-space:normal}
+.ug665-compare .ug665>summary{min-height:44px;line-height:1.45}
+.ug665-compare .ug665>summary small{color:#90e6dc}
+.ug665-team{display:flex;flex-wrap:wrap;gap:3px 12px;align-items:center;font-size:12px;color:#dbe7f8}
+.ug665-team span{display:inline-flex;align-items:center;gap:3px}
+.ug665-team .spr{width:26px;height:26px;object-fit:contain;flex:none}
+.ug665-row{margin:6px 0 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:center;gap:3px 5px;background:#1e2d49;border:1px solid transparent;border-radius:7px;padding:7px;font-size:12px;line-height:1.5}
+.ug665-row strong{font-size:14px}
+.ug665-full{grid-column:1/-1;color:#c6d0e7}
+.ug665-best{background:#163938;border-color:#4fa09c}
+.ug665-row>span,.ug665-row>strong{min-width:0;white-space:normal;overflow-wrap:anywhere}
+@media(min-width:760px){.ug665-row{grid-template-columns:repeat(4,minmax(0,1fr));font-size:13px}.ug665-full{grid-column:span 2}}
 .strat108 {margin:10px 0;padding:9px 0;border-block:1px solid #679fb538}
 .raid110 {margin:10px 0;padding:10px 0;border-block:1px solid #679fb538;overflow-wrap:anywhere}
 .raid110 .chip {min-height:36px;margin:5px 4px 5px 0}

@@ -3209,13 +3209,12 @@ pcpAppBus588.on(document,'click',e=>{
   if(ugPreference===button.dataset.ugGoal)render();else chooseGoal201(button.dataset.ugGoal);
 });
 function ugOptions(s){
-  const locked=PCP.stoneCheck(null,'',s).block;
   const rawGoal=PCP.ugGoal(s),empty=s?.under?.plateRemaining252===0;
   const visGoals=PCP.ugVisibleGoals570||PCP.ugGoals;
   const goal=Object.hasOwn(visGoals,rawGoal)?rawGoal:'legend';
   return Object.entries(visGoals).map(([k,name])=>{
     const done=k==='plate'&&empty;
-    return `<option value="${k}" ${k===goal?'selected':''} ${done||locked&&k==='mega'?'disabled':''}>${name}${done?'（已齐或待领）':''}</option>`;
+    return `<option value="${k}" ${k===goal?'selected':''} ${done?'disabled':''}>${name}${done?'（已齐或待领）':''}</option>`;
   }).join('');
 }
 function ugStartOptions602(s){
@@ -3241,7 +3240,7 @@ for(const name of ['input','change'])pcpAppBus588.on(document,name,e=>{
 });
 // Only an explicit comparison starts work. Never write alternatives into
 // the dispatch cache or touch the selection in the game.
-let compare108=null;
+let compare108=null,lastScores665=null;
 function stopCompare108(){
   const c=compare108;if(!c?.worker)return;
   c.worker.terminate();clearTimeout(c.timer);c.worker=null;c.notice='已停止试算';
@@ -3249,7 +3248,7 @@ function stopCompare108(){
 pcpAppBus588.on(document,'visibilitychange',()=>{if(document.hidden)stopCompare108()});
 function comparisonKey108(result){
   const g=ugView().guard;
-  return JSON.stringify([PCP.ugOwner(SNAP),ugView().stamp(),result.goal,PCP.ugStart(SNAP),g.token,g.released,ugDelay(),
+  return JSON.stringify([PCP.ugOwner(SNAP),ugView().stamp(),result.ugXp646,result.goal,PCP.ugStart(SNAP),g.token,g.released,ugDelay(),
     (price106(result)?.picks||[]).map(x=>[x.u,x.kind]),
     g.active&&g.ids.length===6?[g.ids,g.stage,SNAP.bossNight,SNAP.bossWeather?.[g.id],SNAP.linkSide,SNAP.travelTo,SNAP.story?.badges,
       SNAP.under.gems,Number(config7().reserve)||0,SNAP.mons.filter(m=>g.ids.includes(String(m.u))).map(m=>m.x),
@@ -3299,18 +3298,65 @@ pcpAppBus588.on(document,'click',e=>{
   if(!b||!compare108?.raid||TAB!=='ug')return;
   compare108.cycle=Number(b.dataset.cycle110);render();
 });
+function startComparison665(groups,goal){
+  if(!Array.isArray(groups)||!groups.length)return '';
+  const minutes=seconds=>{
+    if(!(seconds>0))return '待确认';
+    if(seconds<60)return Math.max(1,Math.round(seconds))+' 秒';
+    const n=Math.round(seconds/60);
+    return n<60?n+' 分':Math.floor(n/60)+' 小时'+(n%60?' '+n%60+' 分':'');
+  };
+  const amount=n=>esc(size106(n)),unit=n=>esc(PCP.ugAmount(goal,n));
+  const score=goal==='depth'?'冲层':goal==='direct'?'直掉传说晶洞':PCP.ugGoals[goal];
+  const rows=groups.map(g=>{
+    const options=g.options.filter(r=>[r.value,r.seconds,r.passed,r.floor,r.direct,r.legend,r.mega].every(Number.isFinite));
+    if(!options.length)return '';
+    const good=options.filter(r=>r.passed>0&&r.value>0);
+    const best=good.slice().sort((a,b)=>b.value-a.value||(a.seconds||Infinity)-(b.seconds||Infinity))[0];
+    const quick=goal==='depth'?null:good.filter(r=>r.seconds>0).sort((a,b)=>b.value/b.seconds-a.value/a.seconds||b.value-a.value)[0];
+    let note='这次模拟没拿到'+esc(score);
+    if(options.every(r=>r.passed===0))note='模拟中各起点都没过首层，建议先换队';
+    if(best){
+      note=goal==='depth'?'从 '+best.start+' 层出发，平均到第 '+unit(best.floor):
+        '单趟选 '+best.start+' 层，约 '+unit(best.value);
+      if(quick&&quick!==best)note+='<br>按时间选 '+quick.start+' 层，每小时约 '+unit(quick.value*3600/quick.seconds);
+      else if(quick)note+=' · 每小时约 '+unit(quick.value*3600/quick.seconds);
+    }
+    const member=g.team.map(u=>{
+      const m=monBy(u);
+      return m?'<span>'+sprImg(m.i,!!m.s)+(m.s?'异色 ':'普通 ')+esc(nm(m.i))+'</span>':'待同步';
+    }).join('');
+    return '<details class="ug665" data-fold="starts665-'+g.bay+'"><summary>'+esc(BIOME[g.b]||g.b)+' · '+(g.bay+1)+' 号位 · 计划从 '+g.planned+' 层起'+
+      '<small>'+note+'</small></summary><div class="ug665-team">'+member+'</div>'+
+      options.map(r=>{
+        const bad=r.failed?' · '+r.failed+'/128 趟没过首层':'';
+        const gains=['legend','direct','mega','depth'].includes(goal)?'':'<span>'+esc(score)+' '+unit(r.value)+'</span>';
+        return '<div class="ug665-row'+(r===best?' ug665-best':'')+'" data-start665="'+r.start+'">'+
+          '<strong>'+r.start+' 层起'+(r.start===g.planned?' · 原计划':'')+'</strong><span>占用 '+minutes(r.seconds)+'</span>'+
+          '<span class="ug665-full">平均过 '+r.passed.toFixed(1)+' 层'+(r.passed>0?' · 到第 '+r.floor.toFixed(1)+' 层':'')+bad+'</span>'+
+          '<span>传说宝石 '+amount(r.legend)+'</span><span>直掉传说晶洞 '+amount(r.direct)+'</span>'+
+          '<span>至尊晶洞 '+amount(r.mega)+'</span>'+gains+
+          (goal!=='depth'&&r.seconds>0?'<span>每小时'+esc(score)+' '+unit(r.value*3600/r.seconds)+'</span>':'')+'</div>';
+      }).join('')+'</details>';
+  }).join('');
+  return rows?'<div class="ug665-compare"><h4>从哪层出发？按'+esc(score)+'比较</h4><small>同一队在每个起点模拟 128 趟，跳过的楼层不算掉落。传说宝石已含直掉和升档。每小时按占用时间折算，同一队一天只派一次。只看本趟，不改固定起点。</small>'+rows+'</div>':'';
+}
 function comparison108(result){
-  if(!result?.route?.length||!result.route.some(x=>x.team.length===3))return '';
-  const key=comparisonKey108(result);
+  if(!result?.route?.length||!result.route.some(x=>x.team.length===3)){
+    if(compare108){stopCompare108();compare108=null}
+    return '';
+  }
+  const key=compare108&&comparisonKey108(result);
   if(compare108&&compare108.key!==key){stopCompare108();compare108=null}
   const c=compare108;
   const label=c?.worker?'停止对比':c?.done?'收起对比':'比较配队和起点';
   let html='<div class="strat108"><button type="button" class="chip" data-compare108>'+label+'</button>';
-  if(!c)return html+'<details data-ug-weights><summary>自定义收益权重（仅试算）</summary><p>每单位计多少分？全部为零时沿用原目标。填好后点上方比较。</p>'+Object.entries({legend:'传说宝石',mega:'至尊晶洞',rare:'神奇糖果',money:'每万金币'}).map(([k,name])=>'<label style="display:inline-block;margin:4px">'+name+' <input data-ug-weight="'+k+'" type="number" min="0" max="100000" step="any" value="0" style="width:5em" '+(k==='mega'&&PCP.stoneCheck(null,'',SNAP).block?'disabled':'')+'></label>').join('')+'</details></div>';
+  if(!c)return html+'<details data-ug-weights><summary>自定义收益权重（仅试算）</summary><p>每单位计多少分？全部为零时沿用原目标。填好后点上方比较。</p>'+Object.entries({legend:'传说宝石',mega:'至尊晶洞',rare:'神奇糖果',money:'每万金币'}).map(([k,name])=>'<label style="display:inline-block;margin:4px">'+name+' <input data-ug-weight="'+k+'" type="number" min="0" max="100000" step="any" value="0" style="width:5em"></label>').join('')+'</details></div>';
   const now=c.now,end=c.end,goal=result.goal,g=ugView().guard;
   if(Date.now()>=end)return html+'<small>已跨日，请同步今天的计划。</small></div>';
   html+='<small>按北京时间 '+BJ(now)+' 的剩余时间估算。收起再展开可更新。</small>';
   if(c.notice)html+='<small>'+esc(c.notice)+'</small>';
+  if(c.starts665)html+=(c.startsHTML665??=startComparison665(c.starts665,goal));
   if(c.weighted){
     const w=c.weighted;
     html+='<details><summary>自定义收益 · 预计 '+esc(size106(w.points))+' 分</summary><p>传说 × '+w.weights.legend+'，至尊 × '+w.weights.mega+'，神奇糖果 × '+w.weights.rare+'，每万金币 × '+w.weights.money+'</p>'+
@@ -3372,27 +3418,33 @@ pcpAppBus588.on(document,'click',e=>{
     w.onmessage=({data})=>{
       if(c!==compare108||c.worker!==w)return;
       if(data.error)return finish('模拟中断，请更新计划后重试');
-      if(data.done)return finish('');
+      if(data.done){
+        lastScores665=data.memo665?{key:c.key,memo:data.memo665}:null;
+        return finish('');
+      }
       if(data.trial){
         if(data.trial.weights)c.weighted=data.trial;
         else if(data.trial.group)(c.groups??=[]).push(data.trial);
         else (c.singles??=[]).push(data.trial);
         render();return;
       }
+      if(data.starts665){c.starts665=data.starts665;c.startsHTML665=null;render();return}
       if(data.raid||data.unavailable){c.raid=data.raid;c.unavailable=data.unavailable}
       if(data.row){c.rows.push(data.row);render()}
     };
     w.onerror=()=>finish('未能载入对比，请重试');
     const picks=(price106(result)?.picks||[]).map(x=>({u:x.u,kind:x.kind}));
     const weights=Object.fromEntries([...document.querySelectorAll('[data-ug-weight]')].filter(x=>!x.disabled&&x.validity.valid&&x.valueAsNumber>0).map(x=>[x.dataset.ugWeight,x.valueAsNumber]));
-    w.postMessage({s:SNAP,weights:Object.keys(weights).length?weights:null,result:{goal:result.goal,route:result.route,plan:result.plan,ugSig:result.ugSig},now,end,reserve:Number(config7().reserve)||0,delay:ugDelay()*60,picks});
+    if(lastScores665?.key!==c.key)lastScores665=null;
+    w.postMessage({s:SNAP,memo665:lastScores665?.memo,weights:Object.keys(weights).length?weights:null,result:{goal:result.goal,route:result.route,plan:result.plan,ugSig:result.ugSig,ugXp646:result.ugXp646,fixedPlan252:!!result.fixedPlan252},now,end,reserve:Number(config7().reserve)||0,delay:ugDelay()*60,picks});
   }catch{finish('无法启动试算')}
   render();
 });
 function ugGoalCard(result){
   const goal=PCP.ugGoal(SNAP),reset=result?.goal===goal&&PCP.ugReset479(result,SNAP.under,Date.now(),ugDelay());
   const t=result?.goal===goal&&result.totals&&(reset?.miss?reset.totals:result.totals);
-  const locked=PCP.stoneCheck(null,'',SNAP).block;
+  if(!t&&compare108){stopCompare108();compare108=null}
+  const needsLeague=PCP.stoneCheck(null,'',SNAP).block;
   const labels={legend:'🟠 传说宝石',mega:'💎 至尊晶洞'};
   const main=Object.hasOwn(labels,goal)||goal==='direct',k=main?goal:'legend',name=labels[k]||'直掉的传说晶洞';
   const guard=ugView().guard;
@@ -3401,9 +3453,9 @@ function ugGoalCard(result){
   const fixedSt602=PCP.ugStart(SNAP);
   return `<section class="card goal86" data-order="地下派遣目标">
     ${guardCard106(guard)}
-    <div class="ug-goals">${Object.entries(labels).map(([key,title])=>`<button class="chip" data-ug-goal="${key}" aria-pressed="${key===goal}" ${locked&&key==='mega'?'disabled':''}>${title}</button>`).join('')}</div>
+    <div class="ug-goals">${Object.entries(labels).map(([key,title])=>`<button class="chip" data-ug-goal="${key}" aria-pressed="${key===goal}">${title}</button>`).join('')}</div>
     <label class="ug-start-row602" style="display:flex;align-items:center;gap:6px;margin:6px 0 4px;flex-wrap:wrap"><span>全局固定起点</span><select id="ug-start602" aria-label="地下全局固定起始层" style="min-height:38px;padding:4px 8px;border-radius:8px">${ugStartOptions602(SNAP)}</select>${fixedSt602?`<small style="color:#ffd97d">已长期固定 ${fixedSt602} 层起</small>`:'<small class="sub">当前按目标自动择优</small>'}${Number(SNAP.under?.top)>0&&Number(SNAP.under?.best||0)<Number(SNAP.under.top)?`<small class="sub">· 新纪录 ${Number(SNAP.under?.best)||0} 层（0.6.34 前历史最高 ${Number(SNAP.under.top)} 层 · 已保留起点）</small>`:''}</label>
-    ${t?`<p>${esc(PCP.ugDayLabel483(result,reset))}</p><div class="ug-goals">${Object.entries(labels).filter(([key])=>key!=='mega'||!locked).map(([key,title])=>`<b>${title} ${esc(size106(t[key]))}</b>`).join('')}</div>
+    ${t?`<p>${esc(PCP.ugDayLabel483(result,reset))}</p><div class="ug-goals">${Object.entries(labels).map(([key,title])=>`<b>${title} ${esc(size106(t[key]))}</b>`).join('')}</div>
     ${result.search?.tested?`<p>全天联合搜索 · 比较 ${result.search.tested} 种调整，采纳 ${result.search.accepted} 种。当前最佳估算，未证明全局最优。</p>`:''}
     <small>其中直掉传说晶洞约 ${esc(size106(t.direct))} 个，其余传说收益来自低档晶洞升档。</small>
     ${reset?.miss?'<p>以下完整路线比较含预计来不及的场次，未计入今日可派收益。</p>':''}
@@ -3413,7 +3465,7 @@ function ugGoalCard(result){
     <details data-fold="goal86"><summary>其他资源与用时${Object.hasOwn(labels,goal)?'':' · '+esc(PCP.ugGoals[goal])}</summary>
     <label>全部资源 <select id="ug-resource" aria-label="优先刷什么">${ugOptions(SNAP)}</select></label>
     ${t?trip7(result):''}<p>未揭晓区域按概率估算。起点越高，可能少打一些掉落层。已知区域按模拟结果比较起点。</p>
-    ${locked?'<p>通关卡洛斯联盟后可刷至尊晶洞。</p>':''}</details></section>`;
+    ${needsLeague?'<p>第 150 层起有机会掉至尊晶洞。要额外拿超级石，还得通关卡洛斯联盟。</p>':''}</details></section>`;
 }
 const UG_ICON={flooded:'🌊',volcanic:'🌋',crystal:'💎',dark:'🌑',ancient:'🏛️',galleries:'🖼️',lush:'🌿',industrial:'⚡',frozen:'❄️',ossuary:'🦴',hideout:'🕳️',meteor:'☄️'};
 const MOBILE=/Android/i.test(navigator.userAgent),UGHEAVY=['ug','ugday','cur','lv'];

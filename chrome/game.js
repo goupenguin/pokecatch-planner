@@ -9245,8 +9245,10 @@ function undergroundProgress(data){
         if(mode.textContent!==label){mode.textContent=label;mode.setAttribute('aria-label','切换搜索强度，当前'+ugSearchNames[ugSearch])}
         if(mode.disabled!==!!(ticket8||busy8||paused||pureAFK))mode.disabled=!!(ticket8||busy8||paused||pureAFK);
       }
-      const mega=select.querySelector('[value="mega"]'),locked=!!PCP.stoneCheck(null,'',snap).block;
-      if(mega.disabled!==locked)mega.disabled=locked;
+      const mega=select.querySelector('[value="mega"]');
+      // Clear outdated restrictions on a picker that survived an update.
+      if(mega?.disabled)mega.disabled=false;
+      if(mega?.title)mega.removeAttribute('title');
       // A mobile picker can update value before either event. Do not
       // restore an unchanged preference while the system picker is closing.
       const plate=select.querySelector('[value="plate"]');
@@ -9262,8 +9264,6 @@ function undergroundProgress(data){
         if(select.value!==visGoal)select.value=visGoal;
       }
       const note=plateEmpty&&ugPreference==='plate'?'石板已齐或待领，改刷传说宝石。':goal==='legend'?'含低档晶洞升档。':goal==='direct'?'只算直接掉落的传说晶洞。':'';
-      const unlock=locked?'通关卡洛斯联盟解锁':'';
-      if(mega.title!==unlock)mega.title=unlock;
       if(list&&!list.querySelector('[data-ug-teams]')){list.remove();list=null}
       if(!list){
         list=document.createElement('div');
@@ -9394,7 +9394,7 @@ function undergroundProgress(data){
       }else if(bayTask?.error){
         headerMeta='配队未完成';
       }else if(!bayTask){
-        headerMeta='今日剩余 '+roster.runs+' 场'+(locked?' · 卡洛斯通关后解锁至尊':'');
+        headerMeta='今日剩余 '+roster.runs+' 场';
       }
       const summary=list.querySelector('[data-ug-summary]'),progress=list.querySelector('[data-ug-progress]');
       const busy=!!bayTask&&!bayTask.error;
@@ -9635,7 +9635,6 @@ function undergroundProgress(data){
     if(!select?.isConnected||select.disabled||!select.selectedOptions[0]||
        select.selectedOptions[0].disabled||!Object.hasOwn(PCP.ugGoals,select.value))return false;
     if(select.value===ugPreference)return false;
-    if(select.value==='mega'&&PCP.stoneCheck(null,'',saveSnapshot||MEM.pcpSnap).block)return false;
     chooseGoal201(select.value);
     return true;
   }
