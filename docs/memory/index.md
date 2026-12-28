@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|PLAN674|6.5.28 首领 全胜速度 真实胜场 自动换队 地下替补 培养 好友 优先 借宠 FRIEND675|chrome/app.js chrome/calc.js chrome/cache.js chrome/core.js chrome/game.js|tests/plan674-boss-list.ui.cjs tests/plan674-native.ui.cjs tests/plan674-cache.test.cjs tests/fold441.test.cjs tests/plan671-pairs.test.cjs tests/vx588-bg-cache.test.cjs tests/vx633-all-teamswitch-matrix.test.cjs tests/plan662-friend-list.test.cjs tests/vx647-load.ui.cjs QA-FRIEND675.md QA-6.5.28.md|
 |FRIEND675|好友借出 优先好友 名字 头像 星标 冷却 选队|chrome/game.js chrome/core.js|tests/vx633-all-teamswitch-matrix.test.cjs tests/plan662-friend-list.test.cjs QA-FRIEND675.md|
 |PLAN673|6.5.27 地下 选队 经验变化 待机 性能 塔蛋 异色家族 奖励 0.6.353 0.6.351 晶洞 化石 糖果工厂 横幅|chrome/core.js chrome/game.js|tests/plan673-ug-index.test.cjs tests/plan673-ug-bench.cjs tests/under522.ui.cjs tests/plan671-native.ui.cjs tests/vx647-load.ui.cjs tests/client673.cjs tests/plan653-rewards.test.cjs tests/plan673-rewards.ui.cjs tests/rewards444.ui.cjs QA-6.5.27.md|
 |PLAN672|6.5.26 自动重置 结冰洛托姆 基格尔德细胞 牙牙断牙 孵蛋 队员 菜单 负载|chrome/core.js chrome/game.js chrome/save-worker.js|tests/plan672-reset.test.cjs tests/plan672-reset.ui.cjs tests/plan672-catalog.test.cjs tests/friend490.test.cjs tests/vx647-load.ui.cjs QA-6.5.26.md|
