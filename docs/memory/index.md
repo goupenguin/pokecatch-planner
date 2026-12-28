@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|PLAN668|6.5.22 UI24 常亮 顶栏 遮挡 保存 设置 加载|chrome/wake-lock.js|tests/plan668-wake.ui.cjs tests/wake492.test.cjs tests/power492.test.cjs QA-6.5.22.md|
 |VX653|6.5.21 平板 悬浮条 工具 展开 搜索框 野生倒计时 重复定位 整页负载|chrome/game.js|tests/hud539.ui.cjs tests/hud443.ui.cjs tests/dom466.test.cjs tests/vx647-load.ui.cjs QA-VX653.md|
 |PLAN667|6.5.20 首领 4 5 6 人 全胜 速度 重开时间 怒气 MEGA-RAID-SIZE-635|chrome/boss-calc584.js chrome/app.js chrome/calc.js chrome/worker.js|tests/plan667-sizes.test.cjs tests/plan667-sizes.ui.cjs tests/plan667-packed.ui.cjs tests/plan667-rage.official.cjs QA-6.5.20.md|
 |PLAN666|6.5.19 传说超级团体战 普通捕获 首领 难度 借宠 推荐队 MEGA-RAID-SIZE-635|chrome/boss-calc584.js|tests/plan666-raid.test.cjs tests/plan666-raid.official.cjs tests/vx584-boss-calc.ui.cjs QA-6.5.19.md|
