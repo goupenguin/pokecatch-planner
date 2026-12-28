@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "6.5.7",
-  "description": "6.5.7 修复首领胜率算完后统计消失、多开游戏和旧南瓜精任务报错。异色目标临近时恢复每秒检查。",
+  "version": "6.5.8",
+  "description": "6.5.8：首领详情和悬浮条统一估算还要打多少场。只在赢了投球后计算保底，考虑当前莓果和本队胜率。",
   "browser_specific_settings": {
     "gecko": {
       "id": "{b527ddfa-b202-4855-9cf2-3094e3c1ab10}",

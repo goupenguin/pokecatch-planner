@@ -16842,9 +16842,14 @@ const now=Date.now();
   function legKey(zid,foe,elite,chroma){return zid+':'+foe+(elite?':e'+elite:'')+(chroma===2?':c2':'')}
   // Count only observed transitions. Game increments battles at start, wins at
   // victory, and cx.tries only when a ball is actually rolled.
+  function legTeam658(S,zid){
+    const zoneTeam=S.eventTeams?.['zone:'+zid];
+    return S.road?.length?S.road:zoneTeam?.length?zoneTeam:
+      String(zid)==='493'&&S.eventTeams?.wb?.length?S.eventTeams.wb:S.team;
+  }
   function settle92(S,h,Z,uid){
     const b=S.stats?.battles,w=S.stats?.wins,turn=+(Z.tries||1);
-    const ids=S.road?.length?S.road:S.eventTeams?.['zone:'+h.zid]?.length?S.eventTeams['zone:'+h.zid]:S.team;
+    const ids=legTeam658(S,h.zid);
     const team=Array.isArray(ids)&&ids.length?JSON.stringify([S.trainer?.id,S.trainer?.since,ids.map(String)]):null;
     const prev=h.pending92;
     if(prev&&prev.uid!==uid){
@@ -16922,6 +16927,21 @@ const now=Date.now();
     if(!(p>0&&p<=1))return '';
     const q=x=>p===1?1:Math.ceil(Math.log1p(-x)/Math.log1p(-p));
     return '50% 约 '+q(.5)+' 把 · 90% 约 '+q(.9)+' 把';
+  }
+  function legProfile658(S,zid,foe,raw,elite,chroma,shiny,mcap){
+    if(mcap||chroma===2)return {p:.01,pity:0,odds:null,buff:{mult:1,name:''}};
+    const wb=String(zid)==='493'||String(foe)==='493';
+    const mega=Array.isArray(PCP.megaIds417)&&(PCP.megaIds417.includes(+zid)||PCP.megaIds417.includes(+foe));
+    return legCatch(S,wb,raw,shiny,elite,chroma||(mega?1:0));
+  }
+  function legEstimate658(cc,wins,done,sim,audit){
+    const observed=done>=3,modeled=Number.isFinite(sim);
+    const wr=observed?(audit?.effRate??wins/done):(modeled?sim:1);
+    if(!(wr>0&&wr<=1))return null;
+    const tag=observed?(audit&&!audit.mismatch&&done<25&&modeled?'综合胜率':'按本队胜率'):(modeled?'按估胜':'假设全胜');
+    const b=cc.odds?.eligible?PCP.legendBattles658(cc.odds.tries,cc.buff.mult,wr):null;
+    const odds=b?'50% 约 '+b.q50+' 把 · 90% 约 '+b.q90+' 把':catchOdds305(cc.p*wr);
+    return odds?{tag,odds,mean:b?b.mean:1/(wr*cc.p)}:null;
   }
   function pity305(S,limit,left=left441(S,limit)){
     return !left?'':left===1?'下一球保底':'最多再投 '+left+' 球保底';
@@ -17002,8 +17022,7 @@ const now=Date.now();
     if(chroma===1){out.push({icon:'🎯',txt:'异色战 · '+nm+' · 旧阶段记录，请以实际投球为准'});return out}
     const h=LEG[legKey(zid,foe,elite,chroma)]||{};
     const raw=chroma===2?Math.max(0,Math.floor(+(((S&&S.cxTries)||{})[zid]||{}).tries||0)):Math.max(0,Math.floor(+((S&&S.legTries)||{})[foe]||0));
-    const isMegaZone=Array.isArray(PCP.megaIds417)&&(PCP.megaIds417.includes(+zid)||PCP.megaIds417.includes(+foe));
-    const cc=chroma===2?{p:0.01,pity:0,odds:null,buff:{mult:1,name:''}}:legCatch(S,wb,raw,shiny,elite,chroma||(isMegaZone?1:0));
+    const cc=legProfile658(S,zid,foe,raw,elite,chroma,shiny,Z?.mcap);
     const tries=Math.max(0,h.rolls||0);
     const tracked=!!h.group92;
     const active=!!h.active;
@@ -17012,9 +17031,8 @@ const now=Date.now();
     let l1=kind+'：'+nm+(shiny?' ✨异色':'（普通，不是异色）')+' · 打赢后每次 '+pctL(cc.p)+' 抓到';
     if(wb)l1+='（固定，莓果不影响）';else if(chroma===2)l1+='（异色精英固定 1%）';else{if(cc.pity>0)l1+='（含保底 +'+Math.round(cc.pity*1000)/10+'%）';l1+=cc.buff.mult>1?'（'+cc.buff.name+' ×'+cc.buff.mult+' 生效中）':'（没开捕捉莓果：蔓莓果 ×1.25、金色蔓莓果 ×1.5）'}
     out.push({icon:'🎯',txt:l1});
-    let sim=null;try{const et=S&&S.eventTeams||{};const uids=S.road?.length?S.road:et['zone:'+zid]||(wb?et.wb:null);if(Array.isArray(uids)&&uids.length)sim=legSimAsk(foe,uids,{elite,chroma})}catch(err){swallow588('raid.sim',err)}
+    let sim=null;try{const uids=legTeam658(S,zid);if(Array.isArray(uids)&&uids.length)sim=legSimAsk(foe,uids,{elite,chroma})}catch(err){swallow588('raid.sim',err)}
     const audit575=typeof PCP.winAudit575==='function'?PCP.winAudit575(wins,done,sim):null;
-    const wrObs=done?wins/done:0;
     let l2=(tracked?'本队 · ':'按投球估算 · ')+record92(done,wins)+(done>=3&&audit575?' (95%区间 '+Math.round(audit575.ciLo*100)+'–'+Math.round(audit575.ciHi*100)+'%)':'')+(active?' · 进行中 1 场':'');
     if(chroma===2)l2+=' · 本阶段投球 '+raw+' 次';
     else l2+=' · 已投球 '+tries+' 次'+(raw&&raw!==tries?' · 本轮 '+raw+' 次':'');
@@ -17025,19 +17043,16 @@ const now=Date.now();
     let l3=avg?'一轮约 '+avg.toFixed(1)+' 秒 · 约 '+Math.round(3600/avg)+' 轮/小时':'一轮多久：打满两轮后显示';
     l3+=cc.odds?.eligible?' · 满 250 球未中后每球 +0.1% 保底':' · 每次投球独立估算';
     out.push({icon:'⏱️',txt:l3});
-    const noWin=(done>=3&&wins===0&&sim==null)||(sim===0&&!(done>=3&&wins>0));
-    let l4;
-    if(noWin)l4='胜率样本不足，先检查队伍';
-    else{const wr=Math.max(1e-6,Math.min(1,done>=3&&wins>0?wrObs:(sim!=null?sim:1)));
-    const usePity=!!cc.odds?.eligible;
-    const p=Math.max(1e-6,Math.min(1,wr*cc.p));
-    const exp=usePity?cc.odds.mean/wr:1/p;
-    const oddsTxt=usePity?('50% 约 '+Math.max(1,Math.ceil(cc.odds.q50/wr))+' 把 · 90% 约 '+Math.max(1,Math.ceil(cc.odds.q90/wr))+' 把'):catchOdds305(p);
-    l4='从现在起 · '+oddsTxt+' · 平均 '+Math.round(exp)+' 把';
-    if(avg){const sec=exp*avg;const t=x=>{const mi=x/60;return mi<1?'不到 1 分钟':mi<60?Math.round(mi)+' 分钟':(mi/60).toFixed(1)+' 小时'};
-      l4+=' · 平均约 '+t(sec)}
-    if(done>=3&&wins===0&&sim!=null)l4+='（还没打赢过，先按模拟胜率估）';
-    else if(done<3&&sim==null)l4+='（先按每轮都赢估）'}
+    const estimate=legEstimate658(cc,wins,done,sim,audit575);
+    let l4='尚无胜场，先看配队';
+    if(estimate){
+      const exp=estimate.mean;
+      l4='从现在起 · '+estimate.tag+(cc.buff.mult>1?'（按当前莓果加成）':'')+' · '+estimate.odds+' · 平均 '+Math.round(exp)+' 把';
+      if(avg){
+        const minutes=exp*avg/60;
+        l4+=' · '+(minutes<1?'平均不到 1 分钟':'平均约 '+(minutes<60?Math.round(minutes)+' 分钟':(minutes/60).toFixed(1)+' 小时'));
+      }
+    }
     out.push({icon:'⌛',txt:l4});
     }catch(e){out.push({icon:'🎯',txt:'传说首领统计暂时读不出来'})}
     return out}
@@ -17803,7 +17818,7 @@ const now=Date.now();
     if(h?.group92&&!raid&&!b?.raid&&!b?.roam){
       const n=h.n92,w=h.w92;
       try{
-        const uids=S.road?.length?S.road:S.eventTeams?.['zone:'+zone.zid]||S.team;
+        const uids=legTeam658(S,zone.zid);
         if(foe!=null&&Array.isArray(uids)&&uids.length)sim575=legSimAsk(foe,uids,{elite:elite||0,chroma:chroma||0});
       }catch(err){swallow588('raid.sim',err)}
       audit575=typeof PCP.winAudit575==='function'?PCP.winAudit575(w,n,sim575):null;
@@ -17825,13 +17840,10 @@ const now=Date.now();
       const c=legCnt(S,h);
       info.push(c.caught?'已捕获':'投球 '+c.v+' 次');
       if(!c.caught){
-        const p=zone.mcap||chroma===2 ? .01 : legCatch(S,String(foe)==='493'||zone.zid==='493').p;
-        info.push('胜后每球 '+pctL(p));
-        const observed=h.group92&&h.n92>=3;
-        const wrUse=observed?(audit575?audit575.effRate:h.w92/h.n92):(Number.isFinite(sim575)?sim575:1);
-        const odds=catchOdds305(p*wrUse);
-        const tag575=observed?(audit575&&!audit575.mismatch&&h.n92<25&&Number.isFinite(sim575)?'综合胜率 · ':'按本队胜率 · '):(Number.isFinite(sim575)?'按估胜 · ':'按全胜 · ');
-        info.push(odds?tag575+odds:'尚无胜场，先看配队');
+        const cc=legProfile658(S,zone.zid,zone.foe,c.v,elite,chroma,!!zone.enemy?.shiny,zone.mcap);
+        info.push('胜后每球 '+pctL(cc.p)+(cc.pity>0?'（含保底）':''));
+        const estimate=legEstimate658(cc,h.w92||0,h.n92||0,sim575,audit575);
+        info.push(estimate?estimate.tag+' · '+estimate.odds:'尚无胜场，先看配队');
       }
     }
     const hp=enemy?.hp,full=enemy?.maxHp??enemy?.maxHP??enemy?.hpMax;
