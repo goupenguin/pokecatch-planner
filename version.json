@@ -1,11 +1,10 @@
 {
-  "version": "6.5.17",
-  "summary": "6.5.17：地下同一队可比较六个起点，分别看单趟和每小时收益。修复通关卡洛斯前无法选择至尊晶洞的问题。",
-  "sha256": "cc4fcecfe7a89a41ccbab869bfcf7472c3b94ace366267873df75fee6223f813",
-  "firefoxSha256": "363cb1721e0c59cf3e054850fe5b8c822818fcdad218ce4adb9904b0de2df4c8",
-  "userscriptSha256": "ba6ccc388334891da84220aa84405c164a110a995983d157d8df8a8b57f233ca",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/87a8ba40885d539498c3aedcb74722f3e7987ef5/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/87a8ba40885d539498c3aedcb74722f3e7987ef5/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/87a8ba40885d539498c3aedcb74722f3e7987ef5/pcplanner.user.js",
-  "revision": "87a8ba40885d539498c3aedcb74722f3e7987ef5"
+  "version": "6.5.18",
+  "summary": "6.5.18：喂糖时核对当前经验条，数字更新慢时等这颗确认，不重复点击。经验条换了位置也能继续核对。",
+  "sha256": "ba3d0829b6550bd901b3632c8a055cc12201b573076f66f2a2f4b753e8416e47",
+  "firefoxSha256": "d28296bc323721a53b76e87905ae70f29fd04482eafab17b6c0aafd7893177e7",
+  "userscriptSha256": "dc3d731a457a17709019e2fc3fa37360be18b8f4b0efdb32d7e6fdc8999cd56a",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
