@@ -10,7 +10,8 @@ let SNAP={seed:{id:671,since:1},mons,story:{unlocked:101},travelTo:['kanto','joh
 const MEGA_RAID_L=PCP.megaIds417,TYPEZ={},GT=[],nm=String,esc=String;
 const busyMap=()=>PCJ.busyOf(SNAP);
 const app=fs.readFileSync('chrome/app.js','utf8');
-const api=eval('(()=>{'+app.slice(app.indexOf('function price108('),app.indexOf('function trialState108('))+';return {candidates103,trialKey108,results108}})()');
+const api=eval('(()=>{'+app.slice(app.indexOf('const pcW='),app.indexOf('const wOrD='))+
+  app.slice(app.indexOf('function price108('),app.indexOf('function trialState108('))+';return {candidates103,trialKey108,results108}})()');
 function report(s){
   SNAP=s;
   const sh=C.shinyCtx(SNAP); C.setTiers(SNAP);

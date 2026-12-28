@@ -99,7 +99,8 @@ function cache(base){
   function prepare(s,ver){
     for(const job of jobs){
       const tag=J.tagOf(job),key=keyOf(job,s,C.shinyCtx(s),J.verOf(meta,ver));
-      store.byKey[key]={res:{bossStage:C.bossStage(tag,s),bossModel:C.BOSS_MODEL,bossWeather:null,bossNight:false}};
+      store.byKey[key]={res:{bossStage:C.bossStage(tag,s),bossModel:C.BOSS_MODEL,bossWeather:null,bossNight:false,
+        team:s.mons.slice(0,6).map(m=>m.u),win:0.75,trial:{wins:1500,n:2000}}};
       store.byTag[tag]=key;
     }
   }

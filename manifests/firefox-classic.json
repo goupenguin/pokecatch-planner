@@ -2,7 +2,7 @@
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
   "version": "6.5.28",
-  "description": "6.5.28：首领列表、培养和换队按现在能上场的队伍算。模拟全胜时优先显示用时短的，输一场也会写清胜场。",
+  "description": "6.5.28：首领按能上场的队伍推荐，模拟全胜时优先显示用时短的，输一场也写清胜场。借宠时点头像下的名字就能优先选这位好友。",
   "browser_specific_settings": {
     "gecko": {
       "id": "{b527ddfa-b202-4855-9cf2-3094e3c1ab10}",

@@ -14390,7 +14390,8 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     }
     const locked=new Set(groups),names=new Map(),hashes=new Map();
     const list=cloudLiveList566();
-    for(const f of list||[])if(f.status==='accepted'&&f.name)names.set(String(f.uid),String(f.name).trim());
+    for(const f of list||[])if(f?.status==='accepted'&&f.uid!=null&&f.name)
+      names.set(String(f.uid),String(f.name).split('#',1)[0].trim().slice(0,24));
     let missing=false;
     for(const cell of host.querySelectorAll('.evt-lend-grid .pc-cell[data-uid^="f:"]')){
       const from=cell.dataset.uid.split(':')[1];if(!from)continue;
@@ -14403,7 +14404,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       const on=locked.has(hashes.get(from)),icon=on?'💖':'☆';
       const name=names.get(from)||(!cell.classList.contains('evt-lock')&&cell.title.match(/ · (?:Prêté par |借自|借出[：:]?|Lent by )\s*(.+)$/i)?.[1]?.trim());
       if(!name)missing=true;
-      const owner=name||'好友';
+      const owner=name?.split('#',1)[0].trim().slice(0,24)||'好友';
       if(b.dataset.owner!==owner){
         b.dataset.owner=owner;b.title=owner+' · 点击锁定或取消优先借用';
         b.setAttribute('aria-label','优先借用 · '+owner);
