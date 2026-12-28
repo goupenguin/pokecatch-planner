@@ -2532,7 +2532,9 @@ function profileSnapshot185(view){
     if(!obj||String(obj.uid)!==String(m.u)||obj.id!==m.i||!!obj.shiny!==!!m.s||(obj.rank||0)!==m.r)return null;
     return {l:obj.level,x:obj.xp||0,off:pos};
   }
-  function fastReceipt576(raw,view,job,stock,btnCounts,xpEl,pred){
+  // true confirms the dose. false requires the full save. A counter object
+  // means that only the native display is pending, never permission to click.
+  function fastReceipt576(raw,view,job,stock,buttons,btnCounts,xpEl,pred){
     const {card,member:m,owner}=view;
     if(!m||!owner||active!==view||paused||pureAFK||dead()||document.hidden||view.hold||
        !card.isConnected||!view.action.isConnected||target440(card)!==view.identity||
@@ -2542,18 +2544,50 @@ function profileSnapshot185(view){
     if(!itemsHit)return false;
     let items;
     try{items=JSON.parse(itemsHit.text)}catch{return false}
+    let pendingCount=null;
     for(let i=0;i<CANDY_ENTRIES576.length;i++){
       const [id,k]=CANDY_ENTRIES576[i],n=items[id]??0;
-      if(n!==stock[k]||btnCounts[k]?.textContent.trim()!==shown503(n))return false;
+      if(n!==stock[k])return false;
+      const button=buttons[k];
+      if(!button?.isConnected||!view.candiesEl.contains(button))return false;
+      // A native refresh may replace the number without replacing its button.
+      if(!button.contains(btnCounts[k]))btnCounts[k]=button.querySelector('i');
+      const label=btnCounts[k],text=shown503(n);
+      if(!label)return false;
+      if(label.textContent.trim()!==text)pendingCount={label,text};
     }
     const mon=extractMon576(raw,job,m);
     if(!mon||mon.l!==pred.l||mon.x!==pred.x)return false;
+    if(pendingCount)return pendingCount;
     if(mon.l<100){
       const xp=parseLiveXp(xpEl?.textContent);
       if(!xp||xp.xp!==mon.x)return false;
     }
     job.fastRaw=raw;job.monOff=mon.off;job.itemsOff=itemsHit.start;job.fastHits=(job.fastHits||0)+1;
     return true;
+  }
+  // Only a delayed number needs observation. Keep the existing 12 ms safety
+  // poll if the node is removed or no mutation arrives. Recheck every receipt
+  // after waking, including cancellation, owner, target and XP.
+  function waitCount649(job,counter){
+    if(!job.countObserver){
+      job.countObserver=observe588(window.MutationObserver,()=>{
+        const wait=job.countWait;
+        if(wait&&wait.label.textContent.trim()===wait.text)wait.done();
+      });
+      job.controller.signal.addEventListener('abort',()=>job.countWait?.done(),{once:true});
+    }
+    return new Promise(resolve=>{
+      const done=()=>{
+        job.countObserver.disconnect();
+        job.countWait=null;
+        cancelRaw588(timer);
+        resolve();
+      };
+      const timer=rawTimer588(done,12);
+      job.countWait={...counter,done};
+      job.countObserver.observe(counter.label,{childList:true,subtree:true,characterData:true});
+    });
   }
   function candyRulesFast576(s,data){
     const travelTo=Array.isArray(s.travel?.to)?s.travel.to:[];
@@ -2678,16 +2712,21 @@ function profileSnapshot185(view){
       onGlobal588(window,'pointerdown',e=>{if(!view.action.contains(e.target))stop()},opts);
       onGlobal588(window,'keydown',e=>{if(e.key==='Escape')stop()},opts);
       const owner=view.owner,key='pcpReserve429-'+owner,rareKey='pcpFeedRare514-'+owner,lineKey=key615(owner);
-      const settings=await new Promise((resolve,reject)=>{
+      const readSettings=()=>new Promise((resolve,reject)=>{
         const timer=setTimeout(()=>reject(Error('配置读取超时')),3000);
         const done=value=>{clearTimeout(timer);value?resolve(value):reject(Error('配置不可用'))};
         if(globalThis.browser)B.storage.local.get([key,rareKey,lineKey]).then(done,()=>done(null));
         else B.storage.local.get([key,rareKey,lineKey],v=>done(B.runtime.lastError?null:v));
       });
+      const settingsError=values=>{
+        if(config!==reserve429||owner!==reserve429.owner||!Number.isSafeInteger(+(values[key]??0))||
+           +(values[key]??0)!==reserve429.n)return '神奇糖预留未同步';
+        if((values[lineKey]==='red'?'red':'yellow')!==view.mode615)return '喂糖策略未同步';
+      };
+      const settings=await readSettings();
       if(view.job!==job)return;
-      if(config!==reserve429||owner!==reserve429.owner||!Number.isSafeInteger(+(settings[key]??0))||
-         +(settings[key]??0)!==reserve429.n)return stop('神奇糖预留未同步');
-      if((settings[lineKey]==='red'?'red':'yellow')!==view.mode615)return stop('喂糖策略未同步');
+      const initialError=settingsError(settings);
+      if(initialError)return stop(initialError);
       const getStart=()=>read503(view)||(!promote&&read503(view,null,true));
       let start=getStart();
       for(let i=0;view.job===job&&!start&&i<20;i++){
@@ -2741,12 +2780,27 @@ function profileSnapshot185(view){
       const sameStock=r=>r&&r.state===state&&Object.keys(stock).every(k=>stock[k]===r.stock[k]&&buttons[k]===r.buttons[k]);
       // Keep the first cancellation window. After a confirmed dose, spend at
       // most a few milliseconds on this task before letting input and paint run.
-      let stepIdx=0,inSlice=0,sliceStart=performance.now(),lastPaint=sliceStart;
+      let stepIdx=0,inSlice=0,sliceStart=performance.now(),lastPaint=sliceStart,rareChecked=false;
       while(queue.length&&cur.l<100){
         if(view.job!==job)return;
         const head=queue[0];
         if(!(head?.n>0)){queue.shift();continue}
         const {k}=head,b=buttons[k];
+        // A settings write can be readable before its change event arrives.
+        // On the XP → rare transition, let queued input run and confirm the
+        // saved preferences once, before re-reading the actual card and save.
+        if(k==='rare'&&!rareChecked){
+          if(stepIdx>0){
+            if(stepIdx<=5)await yieldTask576();
+            if(view.job!==job)return;
+            const latest=await readSettings();
+            if(view.job!==job)return;
+            const error=settingsError(latest);
+            if(error)return stop(error);
+            if(!view.rare.checked||(latest[rareKey]??(start.s.candyRare!==false))!==true)return stop('神奇糖设置已变化');
+          }
+          rareChecked=true;
+        }
         const liveRaw=rawSave();
         const fastPreOk=liveRaw&&liveRaw===job.fastRaw&&config===reserve429&&active===view&&!paused&&!pureAFK&&!dead()&&
           !document.hidden&&!view.hold&&view.card.isConnected&&view.action.isConnected&&b.isConnected&&
@@ -2775,20 +2829,24 @@ function profileSnapshot185(view){
         for(let i=0;view.job===job;i++){
           if(config!==reserve429)return stop('目标或配置已变化');
           const afterRaw=rawSave();
+          let pendingCount=null;
           if(afterRaw&&afterRaw!==before){
-            if(fastReceipt576(afterRaw,view,job,stock,btnCounts,xpEl,pred)){
+            const quick=fastReceipt576(afterRaw,view,job,stock,buttons,btnCounts,xpEl,pred);
+            if(quick===true){
               cur.l=pred.l;cur.x=pred.x;
               break;
             }
-            const receipt=read503(view,rules)||read503(view,rules,true);
-            if(sameStock(receipt)&&atLeast503(receipt.saveCur,receipt.domCur)&&atLeast503(receipt.saveCur,pred)){
-              job.fastRaw=job.raw;
-              const drifted=receipt.saveCur.l!==pred.l||receipt.saveCur.x!==pred.x;
-              cur.l=receipt.saveCur.l;cur.x=receipt.saveCur.x;
-              if(drifted&&cur.l<100)queue=replan556(cur,stock,line,rules,useRare);
-              break;
-            }
-            if(receipt)return stop('实际库存或经验与预计不符');
+            if(quick===false){
+              const receipt=read503(view,rules)||read503(view,rules,true);
+              if(sameStock(receipt)&&atLeast503(receipt.saveCur,receipt.domCur)&&atLeast503(receipt.saveCur,pred)){
+                job.fastRaw=job.raw;
+                const drifted=receipt.saveCur.l!==pred.l||receipt.saveCur.x!==pred.x;
+                cur.l=receipt.saveCur.l;cur.x=receipt.saveCur.x;
+                if(drifted&&cur.l<100)queue=replan556(cur,stock,line,rules,useRare);
+                break;
+              }
+              if(receipt)return stop('实际库存或经验与预计不符');
+            }else pendingCount=quick;
           }
           if(view.identity!==target440(view.card))return stop('目标或配置已变化');
           // Native storage and the card can settle just after click() returns.
@@ -2798,6 +2856,7 @@ function profileSnapshot185(view){
           if(i===8)view.info.textContent='已喂 '+stepIdx+' 颗 · 等待确认';
           if(i===0)await Promise.resolve();
           else if(i===1)await wait(0);
+          else if(pendingCount)await waitCount649(job,pendingCount);
           else await wait(12);
         }
         if(view.job!==job)return;
