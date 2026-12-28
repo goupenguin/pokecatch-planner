@@ -300,7 +300,10 @@ async function safety(page){
   assert(a>0&&b>a);
   // Only the map and clock are simulated. Run the actual firstEventTick and stop cleanup.
   const stop=game.match(/function arStop\(why,completed=false\).*$/m)[0];
+  const helpers=game.match(/\/\/@@PCP-AR-HELPERS-BEGIN([\s\S]*?)\/\/@@PCP-AR-HELPERS-END/);
+  assert(helpers?.[1].includes('function pcpRotomScreen634('),'Missing event screen helpers');
   await page.addScriptTag({content:`window.guard633=async()=>{
+    ${helpers[1]}
     const noop=()=>{},no=()=>false,yes=()=>true;
     const rule={id:479,key:'rotom',chapter:12},snap={seed:{},mons:[]},S={adv:{chapter:12,nodes:[]}};
     const AR={on:true,rule,epoch:1,owner:'{}',owner105:1,runs:0,fail:0,missRuns633:0};
@@ -439,7 +442,6 @@ async function matrix(browser,engine,width,height){
     await badges(page);
     await safety(page);
   });
-  if(width===820)return;
   await run(async page=>{await inject(page);await fallback(page)});
   await run(async page=>{
     await inject(page);
@@ -488,7 +490,6 @@ async function matrix(browser,engine,width,height){
     const browser=await play[engine].launch({headless:true});
     try{
       for(const [w,h] of [[390,844],[1280,800],[820,1180]])await matrix(browser,engine,w,h);
-      console.log('PASS VX633B '+engine+' 820x1180 priority controls and teardown');
     }finally{await browser.close()}
   }
 })().catch(e=>{console.error(e);process.exitCode=1});
