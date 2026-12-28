@@ -1,11 +1,10 @@
 {
-  "version": "6.3.6",
-  "summary": "6.3.6：一键喂糖减少中途停顿。修好部分存档每颗糖都重读全盒的问题，逐颗核对扣糖和经验。确认慢时显示已喂数量，按下取消立即停。保留红黄线、神奇糖预留和 S、M 糖出售保护。",
-  "sha256": "c86c220db65c2913eaf55ed030e55e795ef19e13e0f6b41fa72b24d3e072d9e0",
-  "firefoxSha256": "1fc556d4239778d135068b3f02f0234d0f106f5ad44276695290b83d1183bec0",
-  "userscriptSha256": "08ef096b7d15dff416064cb1ceb586646cd2ac087f5bf0675d21da33560d9c69",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/abfa303ca66f86b377775fbf4c8a966b25bf827b/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/abfa303ca66f86b377775fbf4c8a966b25bf827b/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/abfa303ca66f86b377775fbf4c8a966b25bf827b/pcplanner.user.js",
-  "revision": "abfa303ca66f86b377775fbf4c8a966b25bf827b"
+  "version": "6.3.7",
+  "summary": "6.3.7：糖果工厂的培养推荐算得更快了。每队仍测 12 趟，遇到单打、双打或换人方式不同时分开算，营地回满血后再合并。逐趟成绩、奖励和培养消耗不变。",
+  "sha256": "201378d8557c71b56e41e68ab0f539484e7fcbe9c1409f1bceb7415165847a41",
+  "firefoxSha256": "e06464060ab6642eac456531a6da245ae51f2dfe00b51b63dae3c08075e41598",
+  "userscriptSha256": "48da94cde19af898786a30f7ad27de55946ad379f9a92f2464a2bfb4d2bddc73",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }

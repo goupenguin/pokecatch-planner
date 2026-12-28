@@ -8,3 +8,7 @@
 - `node tests/vx637-camp.test.cjs` 用 6.3.6 的 cf.js 和 graduation403.js 独立对照。18 个属性、19,413 支候选队、232,956 趟成绩全等，逐队核对原顺序、奖励、培养开销和完整返回值。实际计算的战斗层数 15,048,499 → 8,463,630，减少 43.76%。另测 420 组起止层、队伍人数、双打概率和合练、借出、日期、计时回放。
 - `node tests/vx637-camp.test.cjs --bench` 关闭计数，预热一次、五轮交替顺序。使用 14 只合成样本，每轮完整计算 18 种属性。中位耗时 5,311.8 → 2,839.5 毫秒，剩 53.5%。这是本机离线计算，未达到整批消耗剩 10% 的目标，不等于实机耗电。
 - 14/14 专项包括 towercf566、candy493、chapter493、guard494、share495、vx572、perf557、vx587、grad440、vx635-target、vx635-sync、vx636-receipt、vx577-npc-goal-idle、endgame565。官方对照使用历史夹具。未改 UI 结构、喂糖路径或同步策略，未向私服上传，未测安卓、正式签名。
+
+## 集成验收
+
+三端 build、verify-release 通过，qa-core441 两轮各 36/36，vx588-userscript-parity 6/6，vx635-sync 本地模拟通过，知识索引已检查。
