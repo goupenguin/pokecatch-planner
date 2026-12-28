@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "6.5.3",
-  "description": "6.5.3：推币机等余额和按钮出现后再更新。重复存档时少查游戏厅和首领页，离开游戏后停止监听目标层数和培养队列。",
+  "version": "6.5.4",
+  "description": "6.5.4：适配游戏 0.6.351。塔蛋优先补从没拿到过的异色家族，连续领蛋时会重新排。恢复已核对版本的地下奖励预演。",
   "permissions": [
     "alarms",
     "storage",
