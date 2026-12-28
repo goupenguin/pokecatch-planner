@@ -1,11 +1,10 @@
 {
-  "version": "6.5.26",
-  "summary": "6.5.26：自动重置会核对刚拿到的道具和最新天气。已抓到的洛托姆从目标里移除，孵蛋和断牙进度及时更新。条件没变时，悬浮条少算一次。",
-  "sha256": "0169ff129567ce2e60212aae6af5bd4956eb5c80f03725a53349d28088477548",
-  "firefoxSha256": "a417bca5baa70e7e237a7adf1fe9b99a0da4d4b0b812274171d7a35781e13809",
-  "userscriptSha256": "8a4288851221a2489b7414dbe445c3a6d3c6ecfaf0549ec02b1e6a6bbf45d862",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/f25291b8f0aba68853e1922b10fd579027a99874/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/f25291b8f0aba68853e1922b10fd579027a99874/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/f25291b8f0aba68853e1922b10fd579027a99874/pcplanner.user.js",
-  "revision": "f25291b8f0aba68853e1922b10fd579027a99874"
+  "version": "6.5.27",
+  "summary": "6.5.27：适配游戏 0.6.353，恢复塔蛋、晶洞和化石预览。地下只在选队或核对路线时查箱子，派遣、换号和途中升级照常核对。",
+  "sha256": "8000f6e4106ceea121053a8e22fffd3c181264b74d64d8902666b8eced2945a4",
+  "firefoxSha256": "e63e1c9725fbcde548a56078f45f881e2b923b0933ec0dbcfe4af132ead6e21d",
+  "userscriptSha256": "1a7066fb061113a641669859ca63c1ebe038eb2ec5847b40652c20397ad98070",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
