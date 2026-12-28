@@ -100,7 +100,7 @@ G.addEventListener?.('storage',e=>{
   if(e.key?.startsWith('pcp-queue641-'))queueMemory641.delete(e.key);
   else if(!e.key)queueMemory641.clear();
 });
-const queueModes641=['auto','candy','bloc','ug','raid'];
+const queueModes641=['auto','candy','bloc','ug','raid','tower'];
 function queueId641(x){
   const m=x?.m;
   if(!m?.u||String(m.u).startsWith('f:'))return null;
@@ -144,12 +144,46 @@ function saveQueue641(snap,key,state){
     try{G.localStorage?.setItem(key,JSON.stringify(state))}catch{}
   }else if(snap)queueTemp641.set(snap,state);
 }
+// Choose complete replay plans first. Never add two independent deltas,
+// and never displace a user-pinned individual to make a pair fit.
+function spend641(x,entry,left,gems,used){
+  function use(k,n){
+    if(n>0){left[k]=Math.max(0,(+left[k]||0)-n);used[k]=(used[k]||0)+n}
+  }
+  for(const k of ['big','xl','m','s','rare'])use(k==='rare'?'rare-candy':'exp-candy-'+k,entry.price[k]);
+  use(T_ITEM[x.plus],x.fill);use('mystery-candy',x.rainbow);
+  if(x.m.r<5)entry.paid=G.PCC.reserveRanks(x.m,gems).paid;
+}
+function measuredOrder642(plans,chosen,slots,q,snap,busy,reserve){
+  const eligible=plans.filter(p=>(q.focus==='auto'||p.kind===q.focus)&&p.targets.length<=slots&&
+    p.targets.every(x=>!q.skip.includes(queueId641(x))&&!busy.has(String(x.m.u))));
+  const uid=x=>String(x.m.u);
+  const base=chosen.slice(0,slots);
+  let fallback;
+  for(const p of eligible){
+    const order=base.map(x=>p.targets.find(y=>uid(y)===uid(x))||x);
+    for(const x of p.targets)if(!order.some(y=>uid(y)===uid(x)))order.push(x);
+    if(order.length>slots)continue;
+    const left={...snap.items},gems={...snap.under?.gems},used={};
+    const enough=order.every(x=>{
+      const item=stockQuote638(x,{...snap,items:snap.items&&left,under:snap.under?.gems?{...snap.under,gems}:snap.under},reserve);
+      if(!item.readyNow)return false;
+      spend641(x,item,left,gems,used);
+      return true;
+    });
+    const result={order,p};
+    if(enough)return result;
+    fallback??=result;
+  }
+  return fallback;
+}
+
 const sharedCache641=new WeakMap();
-function trainingQueue641(summary,snap,reserve=0,prefs=queuePrefs641(snap)){
+function trainingQueue641(summary,snap,reserve=0,prefs=queuePrefs641(snap),evidence=null){
   const {key,state}=prefs,{pins,skip,limit,focus,paused}=state;
   reserve=Math.max(0,Math.trunc(+reserve||0));
   const stock=snap?stockKey641(snap,reserve):'';
-  const stamp=stock+JSON.stringify([key,prefs.stamp,snap?.candy?.run?.mons,snap?.under?.slots?.map(s=>s?.mons)]);
+  const stamp=stock+(evidence?.stamp||'')+JSON.stringify([key,prefs.stamp,snap?.candy?.run?.mons,snap?.under?.slots?.map(s=>s?.mons)]);
   const hit=sharedCache641.get(summary);
   if(hit&&hit.snap===snap&&hit.stamp===stamp)return hit.q;
   const left={...snap?.items},gems={...snap?.under?.gems},used={},rows=[],skipped=[],waiting=[];
@@ -166,7 +200,9 @@ function trainingQueue641(summary,snap,reserve=0,prefs=queuePrefs641(snap)){
   const busy=new Set((snap.candy?.run?.mons||[]).map(String));
   for(const slot of snap.under?.slots||[])for(const uid of slot?.mons||[])busy.add(String(uid));
   const chosen=[],pool=[],byId=new Map(),seen=new Set();
-  for(const x of summary.todo){
+  const measured=evidence?.plans||[];
+  const extra=measured.flatMap(p=>p.targets).filter(x=>pins.includes(queueId641(x))||skip.includes(queueId641(x)));
+  for(const x of extra.length?[...extra,...summary.todo]:summary.todo){
     const m=x.m,uid=String(m?.u||'');
     if(!uid||uid.startsWith('f:')||seen.has(uid))continue;
     seen.add(uid);
@@ -177,19 +213,23 @@ function trainingQueue641(summary,snap,reserve=0,prefs=queuePrefs641(snap)){
     else pool.push(x);
   }
   if(paused)return q;
-  if(!slots||!summary.todo?.length){
+  if(!slots||!summary.todo?.length&&!measured.length){
     if(state.watched.length)saveQueue641(snap,key,{...state,watched:[]});
     return q;
   }
   for(const id of pins)if(byId.has(id))chosen.push(byId.get(id));
+  const decision=measured.length&&measuredOrder642(measured,chosen,slots,q,snap,busy,reserve);
+  if(decision){
+    const ids=new Set(decision.order.map(x=>String(x.m.u)));
+    chosen.splice(0,chosen.length,...decision.order,...chosen.filter(x=>!ids.has(String(x.m.u))));
+    for(let i=pool.length-1;i>=0;i--)if(ids.has(String(pool[i].m.u)))pool.splice(i,1);
+  }
+  if(focus==='tower')pool.length=0;
   const boost=x=>focus==='auto'?0:(focus==='raid'?x.raid:x[focus]?.length)?2000:0;
   const source=pool.length===summary.todo.length?summary:{todo:pool};
   const bonus=focus==='auto'?null:boost;
   let rank=chosen.length>=slots?[]:endgameStockRoi(source,snap,reserve,bonus,stock);
   const automatic=new Set();
-  function use(k,n){
-    if(n>0){left[k]=Math.max(0,(+left[k]||0)-n);used[k]=(used[k]||0)+n}
-  }
   while(rows.length<slots){
     const prior=rows.some(y=>y.readyNow);
     const current=prior?{...snap,items:left,under:snap.under?.gems?{...snap.under,gems}:snap.under}:snap;
@@ -201,13 +241,20 @@ function trainingQueue641(summary,snap,reserve=0,prefs=queuePrefs641(snap)){
     if(!quote)break;
     const x=quote.x;
     if(!pin)automatic.add(x);
-    const entry={...quote,pinned:!!pin,prior};
+    const entry={...quote,pinned:!!pin&&pins.includes(queueId641(x)),prior};
     rows.push(entry);
     // Only earmark a complete step. A blocked plan never silently consumes stock.
     if(!entry.readyNow)continue;
-    for(const k of ['big','xl','m','s','rare'])use(k==='rare'?'rare-candy':'exp-candy-'+k,entry.price[k]);
-    use(T_ITEM[x.plus],x.fill);use('mystery-candy',x.rainbow);
-    if(x.m.r<5)entry.paid=G.PCC.reserveRanks(x.m,gems).paid;
+    spend641(x,entry,left,gems,used);
+  }
+  if(decision){
+    const included=new Set(rows.map(r=>r.x.goal642));
+    const kinds=new Set();
+    q.gains=[decision.p,...measured].filter(p=>{
+      if(kinds.has(p.kind)||!p.targets.every(x=>included.has(x.goal642)))return false;
+      kinds.add(p.kind);
+      return true;
+    });
   }
   q.spare=chosen[0]||rank.find(y=>!automatic.has(y.x))?.x||pool.find(x=>!automatic.has(x))||null;
   const watched=rows.map(r=>queueId641(r.x)).filter(Boolean);
@@ -293,13 +340,17 @@ function dailyCockpit(snap, D, ctx = {}){
   try{
     const eg=G.PCEndgameView565;
     const sum=eg?.summarize?.(snap,D,G.PCC,{scope:eg.activeScope?.(),todayCandy:ctx.todayCandy,todayBloc:ctx.todayBloc});
-    const queue=trainingQueue641(sum,snap,ctx.reserve),top=queue.rows[0];
+    const evidence=eg?.measured642?.(sum,snap,D,ctx.info);
+    const queue=trainingQueue641(sum,snap,ctx.reserve,undefined,evidence),top=queue.rows[0];
     if(queue.paused)roiText='培养队列已暂停，顺序已保留';
     else if(queue.finished.length>=queue.limit){roiTone='ok';roiText='今天计划的 '+queue.limit+' 只已练好'}
     else if(top){
       roiTone = top.readyNow ? 'ok' : 'info';
-      roiText = `${top.x.s ? '✨' : ''}${nm(top.x.i)}（通用 ${top.x.total} 场）· ${top.tag}`;
-    }else if(queue.skipped.length||queue.waiting.length){
+      roiText = (top.x.s?'异色 ':'普通 ')+nm(top.x.i)+' · '+top.tag;
+      if(queue.gains?.length)roiText+=' · '+(queue.gains[0].targets.length>1?'两只合练 · ':'')+queue.gains[0].note;
+      else if(top.x.total)roiText+=' · 通用 '+top.x.total+' 场';
+    }else if(queue.focus==='tower')roiText='去对战塔复核目标层，再决定练谁';
+    else if(queue.skipped.length||queue.waiting.length){
       roiText=[queue.waiting.length?'等 '+queue.waiting.length+' 只回来':'',queue.skipped.length?'今天跳过 '+queue.skipped.length+' 只':''].filter(Boolean).join(' · ');
     }else if(sum && !sum.todo.length){
       roiTone = 'ok'; roiText = '已有的主力都练满了 ✓';

@@ -240,6 +240,40 @@ function mountUg(parent,snap,D,nm,b){
   ugRoster(parent,data,snap,D,nm,b,true);
 }
 
+// Convert an already tested member back to the exact individual in this save.
+// A tower trial changes level/rank only. It must not charge for a new taste.
+const goalRows642=new WeakMap();
+function measured642(data,snap,D,info){
+  const empty={stamp:'',plans:[]};
+  if(!data||!snap||!G.PCInvestView?.readGoals642)return empty;
+  const evidence=G.PCInvestView.readGoals642(snap,info);
+  if(!evidence.length)return empty;
+  const stamp=JSON.stringify(evidence),old=goalRows642.get(data);
+  if(old?.stamp===stamp)return old;
+  const rows=new Map(),plans=[];
+  function resolve(x){
+    const key=x.i+':'+Number(x.s),tag=[x.id,x.plus,x.minus,!!x.levelOnly].join('|');
+    if(rows.has(tag))return rows.get(tag);
+    const m=data.ownedMap.get(key)?.m;
+    if(!m||m.protected||m.w&&m.w!=='box'&&m.w!=='team'||G.PCP_UI570?.queueId641?.({m})!==x.id)return null;
+    const core=data.byKey.get(key);
+    const row=x.levelOnly?{key,m,i:m.i,s:+!!m.s,candy:[],bloc:[],ug:[],total:0,fill:0,rainbow:0,levelOnly:true}:
+      analyzeMon([m.i,+!!m.s,x.plus,x.minus,core?.candy||[],core?.bloc||[],core?.ug||[],core?.raid||0],data.ownedMap,snap,G.PCC,D);
+    if(x.levelOnly?m.r>=5&&m.l>=100:row.status!=='todo'||row.other)return null;
+    const target={...row,goal642:tag,todayHit:[]};
+    rows.set(tag,target);
+    return target;
+  }
+  for(const p of evidence){
+    const targets=p.members.map(resolve);
+    if(targets.some(x=>!x)||new Set(targets.map(x=>String(x.m.u))).size!==targets.length)continue;
+    plans.push({...p,targets});
+  }
+  const result={plans,stamp};
+  goalRows642.set(data,result);
+  return result;
+}
+
 function queueCard641(spot,q,nm,badge,change){
   const actions=parent=>el(parent,'',space+'display:flex;align-items:center;flex-wrap:wrap;gap:5px;margin-top:5px');
   function control(parent,op,title,x=null,active=false){
@@ -251,7 +285,7 @@ function queueCard641(spot,q,nm,badge,change){
   }
   const info=(parent,txt,color='#b5c6da')=>el(parent,txt,soft+';color:'+color+';margin-top:3px');
   const name=x=>(x.s?'异色 ':'普通 ')+nm(x.i);
-  const labels={auto:'综合',candy:'糖厂',bloc:'方块',ug:'地下',raid:'团战'};
+  const labels={auto:'综合',candy:'糖厂',bloc:'方块',tower:'对战塔',ug:'地下',raid:'团战'};
   const head=el(spot,'',space+'display:flex;justify-content:space-between;gap:4px;flex-wrap:wrap;align-items:center');
   el(head,q.paused?'培养已暂停':'今天先练谁 · '+(q.focus==='auto'?'综合推荐':labels[q.focus]+'优先'),space+'font-size:14px;font-weight:760;color:#99efda');
   control(head,q.paused?'resume':'pause',q.paused?'继续安排':'暂停队列');
@@ -264,6 +298,11 @@ function queueCard641(spot,q,nm,badge,change){
     const after=Math.max(0,budget-q.reserve-snapCount(q.used['rare-candy']));
     info(spot,'已练好 '+finished+' / '+q.limit+' 只 · '+(q.reserve?'预留 '+q.reserve+' 颗神奇糖 · ':'')+
       '可用 '+Math.max(0,budget-q.reserve)+' 颗神奇糖 → 计划后剩 '+after+' 颗');
+    for(const plan of q.gains||[]){
+      const benefit=info(spot,(plan.targets.length>1?'两只合练 · ':'单练 · ')+plan.note,'#9ef2d2');
+      benefit.dataset.gain642=plan.kind;
+    }
+    if(q.focus==='tower'&&!q.gains?.length)info(spot,'还没有能提高目标层达成次数的结果。先去对战塔复核。');
     for(const [index,r] of q.rows.entries()){
       const {x}=r;
       const row=el(spot,'',space+'display:flex;align-items:flex-start;gap:8px;margin-top:7px;padding:8px 0 1px;border-top:1px solid #325064');
@@ -273,7 +312,8 @@ function queueCard641(spot,q,nm,badge,change){
       const label=(index?'接着练':'先练')+' · '+name(x)+(r.pinned?' · 已置顶':'');
       badge(el(body,label,space+'font-weight:740;font-size:14px;color:'+(x.s?'#ffdf87':'#f1f8ff')),x.i);
       const where=[x.candy?.length?'糖厂':'',x.bloc?.length?'方块':'',x.ug?.length?'地下':'',x.raid?'团战':''].filter(Boolean);
-      info(body,x.m.l+' 级 '+x.m.r+' 阶 · '+(x.todayHit?.length?x.todayHit.join('、'):where.join('、')+'可用'));
+      info(body,x.m.l+' 级 '+x.m.r+' 阶 · '+(x.levelOnly?'只升到 5 阶 100 级，保留口味':x.goal642?
+        '目标 5 阶 100 级，'+T_SHORT[x.plus]+'满':x.todayHit?.length?x.todayHit.join('、'):where.join('、')+'可用'));
       const taste=[x.fill?(T_SHORT[x.plus]||'口味')+'方块 × '+x.fill:'',x.rainbow?'彩虹方块 × '+x.rainbow:''].filter(Boolean);
       const gems=Object.values(r.paid||{}).reduce((sum,n)=>sum+n,0);
       const cost=[r.tag,...(r.readyNow?taste:[]),gems?'升阶宝石 × '+gems:''].filter(Boolean).join(' · ');
@@ -321,7 +361,8 @@ function render(box,snap,D,api={}){
   const data=summarize(snap,D,G.PCC,{...api,scope:scope610});
   const hasAll=!!D?.endgame565?.allMega?.cores?.length;
   const ui=G.PCP_UI570,prefs=ui?.queuePrefs641?.(snap);
-  const rKey578=data?[data.scope,hasAll,subView,teamKind,data.todayCandy||'',data.todayBloc||0,api.reserve||0,prefs?.stamp||''].join('|'):'loading';
+  const evidence=measured642(data,snap,D,api.info);
+  const rKey578=data?[data.scope,hasAll,subView,teamKind,data.todayCandy||'',data.todayBloc||0,api.reserve||0,prefs?.stamp||'',evidence.stamp].join('|'):'loading';
   if(box._snap===snap&&box._eg610===data?.eg&&box._rKey578===rKey578&&box.childElementCount)return;
   box._eg610=data?.eg;
   const openFolds578=new Set([...box.querySelectorAll('details[open]')].map(d=>d.dataset.fold631||d.querySelector('summary')?.textContent?.trim()).filter(Boolean));
@@ -370,7 +411,7 @@ function render(box,snap,D,api={}){
   el(hero,(data.scope==='allMega'?'含尚未开放的传说 Mega，仅供规划。':'含已预告的原始固拉多。')+'普通形态和 Mega 分开算，各有固定口味。',soft+';margin-top:3px');
 
   // 2. VX581: Unified Today + Inventory-Aware Top-3 Priority Card (merges spot + roi570 into 1 card)
-  const queue=ui?.trainingQueue641?.(data,snap,api.reserve,prefs);
+  const queue=ui?.trainingQueue641?.(data,snap,api.reserve,prefs,evidence);
   const change=(op,x)=>{
     if(box._snap!==snap)return;
     ui.changeQueue641(snap,op,x);
@@ -381,7 +422,7 @@ function render(box,snap,D,api={}){
   spot.className='roi570';
   spot.dataset.endgameToday565='1';
   spot.dataset.roi570='1';
-  if(queue&&(todo.length||queue.paused||queue.finished.length)){
+  if(queue&&(todo.length||queue.rows.length||queue.paused||queue.finished.length||queue.focus==='tower')){
     queueCard641(spot,queue,nm,badge,change);
   }else if(todo.length){
     const top=todo[0];
@@ -406,6 +447,7 @@ function render(box,snap,D,api={}){
     const acts=el(spot,'','display:flex;gap:6px;flex-wrap:wrap;margin-top:7px');
     btn(acts,'去今日糖厂看多打几层',false,()=>api.jump('candy'));
     btn(acts,'去今日方块看多拿几个',false,()=>api.jump('bloc'));
+    btn(acts,'对战塔冲目标层',false,()=>api.jump('tower'));
   }
 
   // 3. Sub-view tabs
@@ -501,6 +543,6 @@ function render(box,snap,D,api={}){
   }
 }
 
-G.PCEndgameView565={bestOwnedMap,summarize,render,activeScope:()=>scope610,exclusiveUg,mountUg,openFromPlanner:null,
+G.PCEndgameView565={bestOwnedMap,summarize,render,measured642,activeScope:()=>scope610,exclusiveUg,mountUg,openFromPlanner:null,
   openUg(){scope610='open';subView='teams';teamKind='ug';this.openFromPlanner?.()}};
 })(globalThis);

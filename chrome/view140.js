@@ -462,6 +462,7 @@ function controller(makeWorker,url,name,portrait){
     const old=res.members||[],changed=old.some(m=>{
       const x=by.get(String(m.u));return !x||x.i!==m.i||x.l!==m.l||x.r!==m.r||x.w!==m.w||!!x.s!==!!m.s||m.t304!==undefined&&m.t304!==JSON.stringify(x.taste||null);
     });
+    if(!changed&&job.kind==='tower'&&res.kind==='tower')towerGoals642(job,res,by);
     if(summary&&job.kind===origin){
       const valid=!changed&&(!res.uncalibrated184)&&(job.kind!=='candy'||res.stock172===budgetStamp(job.snap));
       const gain=res.rows?.[0]?.gain, joint=res.extra?.joint;
@@ -705,5 +706,125 @@ function controller(makeWorker,url,name,portrait){
   document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
   return {mount,stop};
 }
-G.PCInvestView={track150,controller,request,items,paint,towerKey577,selected635,switchAdvice635};
+// Reuse only completed, like-for-like comparisons. Expired plans are dropped
+// before any row can affect the queue. No worker is started by the queue.
+const goalCache642=new Map(),goalReads642=new Set(),goalVersion642=new Map();
+const goalKinds642=['candy','bloc','tower'];
+function goalKey642(owner,kind){return 'pcpQueueProof642_'+owner+'_'+kind}
+function goalMember642(m){
+  return m?.u&&!String(m.u).startsWith('f:')?PCP.inputHash(JSON.stringify([String(m.u),m.i,!!m.s])):null;
+}
+function goalStamp642(job){
+  if(job.kind==='tower')return PCP.inputHash(towerKey577(job.snap,job));
+  return G.PCGraduateView?.signature?.(job);
+}
+function saveGoals642(job,plans,sourceStamp){
+  const owner=PCP.ugOwner(job.snap);
+  if(!owner||job.day!==PCP.ugDate()||!goalKinds642.includes(job.kind)||job.includeFuture||job.receiptOnly||
+    !job.left||job.snap.lockOnly)return;
+  const key=goalKey642(owner,job.kind),stamp=sourceStamp||goalStamp642(job);
+  if(!stamp)return;
+  const data={day:job.day,kind:job.kind,arg:job.arg,taste:job.taste,quick:!!job.quick,stamp,plans:plans.slice(0,16)};
+  const version=PCP.inputHash(JSON.stringify(data));
+  if(goalVersion642.get(key)===version)return;
+  goalCache642.set(key,data);goalVersion642.set(key,version);
+  try{(G.browser||G.chrome)?.storage?.local?.set({[key]:data})?.catch?.(()=>{})}catch{}
+}
+function eventGoals642(job,now,n,paid,by,sourceStamp){
+  if(!now||!(n>0)||job.kind==='candy'&&n<12||job.kind==='bloc'&&n!==job.left)return;
+  const plans=[];
+  for(const r of paid){
+    if(!r.safe||!r.paid||r.keys.length>2||new Set(r.keys).size!==r.keys.length)continue;
+    const members=r.keys.map(k=>{
+      const x=by.get(k),m=x?.now;
+      if(!m||x.rewash||x.future||x.modeled||!x.can||!x.plus||!x.minus)return null;
+      const id=goalMember642(m);
+      return id?{id,i:m.i,s:!!m.s,plus:x.plus,minus:x.minus}:null;
+    });
+    if(!members.length||members.some(x=>!x))continue;
+    const a=r.after,unit=job.kind==='bloc'?' 档':' 层';
+    const diff=Object.entries(r.total).filter(([,v])=>v>1e-8).map(([k,v])=>(labels[k]||k)+' '+(v<.005?'+不足 0.01':signed(v))).join('、');
+    if(!diff)continue;
+    const note=titles[job.kind]+' · 平均 '+fmt(now.score)+' → '+fmt(a.score)+unit+' · 剩余 '+job.left+' 场预计 '+diff;
+    plans.push({members,note,gate:a.hits>now.hits,n,hits:a.hits,before:now.hits,threshold:a.gate});
+    if(plans.length>=16)break;
+  }
+  saveGoals642(job,plans,sourceStamp);
+}
+function towerGoals642(job,res,by){
+  const n=res.base?.values?.length,target=res.next?.f,plans=[];
+  if(!n||!target||res.uncalibrated184||target!==job.target635||res.signature!==PCT.signature(job.snap))return;
+  const before=res.base.values.filter(f=>f>=target).length;
+  function step(list){
+    const last=list.at(-1);
+    if(!last||!Number.isInteger(last.hits)||last.hits<=before||last.hits>n||!Number.isFinite(last.mean)||last.mean<res.base.mean)return;
+    const members=list.map(row=>{
+      const m=by.get(String(row.u)),id=goalMember642(m);
+      if(!id||m.protected||m.w!=='box'||m.r===5&&m.l>=100)return null;
+      return {id,i:m.i,s:!!m.s,levelOnly:true};
+    });
+    if(members.some(x=>!x)||new Set(members.map(x=>x.id)).size!==members.length)return;
+    const note='对战塔 · 到 '+target+' 层 '+before+'/'+n+' → '+last.hits+'/'+n+' 趟 · 平均 '+fmt(res.base.mean)+' → '+fmt(last.mean)+' 层';
+    plans.push({members,note,n,before,hits:last.hits,gate:true,threshold:target});
+  }
+  if(before<n){
+    for(const r of res.rows||[])step([r]);
+    if(res.path174?.length>1)step(res.path174.slice(0,2));
+    plans.sort((a,b)=>b.hits-a.hits||a.members.length-b.members.length);
+  }
+  saveGoals642(job,plans);
+}
+function goalStore642(){return (G.browser||G.chrome)?.storage?.local}
+function warmGoals642(snap,notify){
+  const owner=PCP.ugOwner(snap),store=goalStore642();
+  if(!owner||!store?.get||goalReads642.has(owner))return;
+  goalReads642.add(owner);
+  const keys=goalKinds642.map(k=>goalKey642(owner,k));
+  try{
+    const pending=store.get(keys);
+    if(!pending?.then){goalReads642.delete(owner);return}
+    pending.then(obj=>{
+      let changed=false;
+      for(const k of keys)if(!goalCache642.has(k)&&obj?.[k]?.day===PCP.ugDate()){
+        goalCache642.set(k,obj[k]);changed=true;
+      }
+      if(changed)notify?.();
+    }).catch(()=>goalReads642.delete(owner));
+  }catch{goalReads642.delete(owner)}
+}
+try{
+  (G.browser||G.chrome)?.storage?.onChanged?.addListener((changes,area)=>{
+    if(area!=='local')return;
+    for(const key of Object.keys(changes)){
+      if(!key.startsWith('pcpQueueProof642_'))continue;
+      const row=changes[key]?.newValue;
+      if(row&&row.day===PCP.ugDate())goalCache642.set(key,row);
+      else goalCache642.delete(key);
+      goalVersion642.delete(key);
+    }
+  });
+}catch{}
+function readGoals642(snap,info){
+  const owner=PCP.ugOwner(snap),plans=[];
+  if(!owner||snap.lockOnly)return plans;
+  for(const kind of goalKinds642){
+    const saved=goalCache642.get(goalKey642(owner,kind));
+    if(!saved||saved.kind!==kind||saved.day!==PCP.ugDate()||!Array.isArray(saved.plans)||!saved.plans.length)continue;
+    try{
+      const job=request(kind,snap,info);
+      if(typeof job==='string'||job.arg!==saved.arg||job.taste!==saved.taste)continue;
+      if(kind==='tower'&&saved.quick){job.snap={...snap,mons:PCT.pool(snap).filter(x=>x.l===100)};job.quick=true}
+      if(goalStamp642(job)!==saved.stamp)continue;
+      for(const p of saved.plans.slice(0,16)){
+        if(!p||typeof p.note!=='string'||!Array.isArray(p.members)||!p.members.length||p.members.length>2||
+          !p.members.every(m=>m&&Number.isSafeInteger(+m.i)&&m.id&&
+          (kind==='tower'?m.levelOnly:['atk','def','spa','spd','spe'].includes(m.plus)&&['atk','def','spa','spd','spe'].includes(m.minus))))continue;
+        plans.push({...p,kind});
+      }
+    }catch{/* Partial input or missing mode data: keep the ordinary roster. */}
+  }
+  return plans;
+}
+
+G.PCInvestView={eventGoals642,towerGoals642,readGoals642,warmGoals642,track150,controller,request,items,paint,towerKey577,selected635,switchAdvice635};
 })(globalThis);

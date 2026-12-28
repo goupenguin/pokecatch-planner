@@ -263,9 +263,9 @@ function today453(job,now,n,gate,rows,joint,focus){
     if(Math.abs(dv)>1e-6)return dv;
     return a.keys.length-b.keys.length||coreSum(b)-coreSum(a)||b.after.hits-a.after.hits||b.after.score-a.after.score;
   };
-  const best=known.filter(x=>x.paid).sort(rank)[0];
+  const paidPlans=known.filter(x=>x.paid).sort(rank),best=paidPlans[0];
   const tier=known.filter(x=>x.safe&&x.after.hits>now.hits).sort((a,b)=>a.keys.length-b.keys.length||b.after.hits-a.after.hits||rank(a,b))[0];
-  return {best,tier,acquire:missing.sort(rank)[0],steps:steps.sort((a,b)=>a.keys.length-b.keys.length),skippedRewash:skippedRewash.sort(rank)};
+  return {best,tier,paidPlans,acquire:missing.sort(rank)[0],steps:steps.sort((a,b)=>a.keys.length-b.keys.length),skippedRewash:skippedRewash.sort(rank)};
 }
 function next441(job,r){
   if(job.kind==='candy'){
@@ -714,7 +714,8 @@ function screen(box,res,job,api){
     const focus=candy?accurate.focus453:res.focus453;
     const joint=candy?accurate.rows.filter(r=>r.keys?.length>1).map(a=>({keys:a.keys,after:{...a,n,gate},baseline:now,modeled:a.modeled})):
       [...res.joint,...(res.chosen?.keys?.length>1?[res.chosen]:[])];
-    const {best,acquire,tier,steps,skippedRewash}=today453(job,now,n,gate,singles,joint,focus);
+    const {best,acquire,tier,steps,skippedRewash,paidPlans}=today453(job,now,n,gate,singles,joint,focus);
+    if(api.sourceStamp642)G.PCInvestView?.eventGoals642?.(job,now,n,paidPlans,byKey564,api.sourceStamp642);
     const guide=add(box,'',space+'margin:6px 0;padding:7px 10px;background:#153337;border:1px solid #315862;border-radius:10px','details');
     guide.dataset.priority444='';
     box.insertBefore(guide,base.nextSibling);
@@ -1393,7 +1394,7 @@ function controller(makeWorker,url,name,portrait){
     function* combos(){
       for(const [key,entry] of cache)if(key.startsWith(activeKey+'|')&&entry.res?.kind===context.kind)yield entry;
     }
-    screen(el,latest,context,{snap:()=>context?.snap,name,portrait,picks,run,recalc557,stop,scope,inspect,road,swap448,showExact,accurate,pending,target,remember,combos,cacheHit:hadCache});
+    screen(el,latest,context,{snap:()=>context?.snap,name,portrait,picks,run,recalc557,stop,scope,inspect,road,swap448,showExact,accurate,pending,target,remember,combos,cacheHit:hadCache,sourceStamp642:!pending&&!reserve450&&!pending448?activeKey:null});
     reserveHint493();
     if(!latest.now)clearTimeout(deadline476);
     else if(latest.kind==='bloc'||accurate?.rows?.[0])result476(!pending);
