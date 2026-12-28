@@ -1,11 +1,10 @@
 {
-  "version": "6.4.3",
-  "summary": "6.4.3：对战塔换目标时，只补算没试过的组合。已验证的队员直接按新目标重新排，显示过层次数、奖励和要用的糖。",
-  "sha256": "3f50cc54cc74cffbc90427364a5cd2e19e15666138e61156c36c70a47bc9e9f6",
-  "firefoxSha256": "57181fc5c35775d924742e478f358bf6cd48d49b561837a14eafb660ea98049d",
-  "userscriptSha256": "6b8e3785054bf6978f4cfd451e38c83c436ab83dbc6a19662540420ee0af83a4",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/176d264accf49df1336dee89a51c550c88ed1f32/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/176d264accf49df1336dee89a51c550c88ed1f32/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/176d264accf49df1336dee89a51c550c88ed1f32/pcplanner.user.js",
-  "revision": "176d264accf49df1336dee89a51c550c88ed1f32"
+  "version": "6.4.4",
+  "summary": "6.4.4：培养队列优先展示本日复核过的糖厂、方块和对战塔收益。合练使用同队试算，塔目标保留现有口味。换日、换号、次数或目标改变会重新核对。",
+  "sha256": "14d253de5a816e8a652924f09be551b9bca09135862005dd969f95afc6426c09",
+  "firefoxSha256": "3b257f701ab2cb8b1ba88c6f76ae435f3ead8a1779619a019ddbde7fc5e2c009",
+  "userscriptSha256": "f3b04b0698bc3286b0bd37cb28baf183b451d520414ec5166d302cb22dbe8c87",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
