@@ -42,10 +42,30 @@ async function test(){
   store.pcpSnap.items={'exp-candy-s':5};
   events.message({pcp:'syncnow'});await flush();
   assert.deepEqual(writes[2].set,{items:{'exp-candy-s':5}});
+  // Rejected reads must not disable the timer or strand the single active run.
+  const api=browser.storage.local,get=api.get,set=api.set;
+  store.pcpSnap.items={'exp-candy-s':7};
+  api.get=async()=>{throw Error('unavailable')};
+  await tick();assert.equal(writes.length,3);assert.equal(alarms.get('pcp-sync'),30);
+  api.get=get;await tick();
+  assert.equal(writes.length,4);assert.deepEqual(writes[3].set,{items:{'exp-candy-s':7}});
+  api.set=async()=>{throw Error('quota')};await tick();api.set=set;
+  store.pcpSnap.mons[0].l++;
+  await tick();assert.equal(writes.length,5);assert.equal(writes[4].mset[0].l,27);
   await change({...cfg,on:false});
   store.pcpSnap.readAt++;
   await tick();events.message({pcp:'syncnow'});await flush();
-  assert.equal(alarms.size,0);assert.equal(writes.length,3);
+  assert.equal(alarms.size,0);assert.equal(writes.length,5);
+  // A cold-start failure also recovers on an explicit request, respecting pause.
+  api.get=async()=>{throw Error('unavailable')};store.pcpSync=cfg;
+  store.pcpPaused=true;store.pcpSnap.mons[0].l++;
+  vm.runInNewContext(source,{...ctx});
+  await flush();api.get=get;
+  events.message({pcp:'syncnow'});await flush();assert.equal(writes.length,5);
+  store.pcpPaused=false;events.changed({pcpPaused:{newValue:false}},'local');await flush();
+  assert.equal(writes.length,6);
+  await change({...cfg,on:false});
+  assert.equal(alarms.size,0);
   console.log('PASS sync controls, enabled, background timer, nochange, manual diff, allowlist, disabled');
 }
 test().catch(e=>{console.error(e);process.exitCode=1});

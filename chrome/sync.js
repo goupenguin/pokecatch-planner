@@ -4,8 +4,21 @@
    绝不上传登录信息、cookie、令牌、邮箱、设备名、训练家名字。0.2.9.13 起白名单含 seed（since/id，仅用于 fixedRoll 进度）和 pace；不含任何登录凭证。口令只存在本机扩展存储里。 */
 (function(){
 const B=globalThis.browser||globalThis.chrome;const REPO='example/private-backup',API='https://api.github.com/repos/'+REPO+'/contents/';
-const P=k=>new Promise(r=>{try{const q=globalThis.browser?B.storage.local.get(k):B.storage.local.get(k,o=>r(o||{}));if(q&&q.then)q.then(o=>r(o||{}))}catch(e){r({})}});
-const S=o=>new Promise(r=>{try{const q=globalThis.browser?B.storage.local.set(o):B.storage.local.set(o,r);if(q&&q.then)q.then(r)}catch(e){r()}});
+// A rejected read is not an empty configuration. Always settle so the next
+// manual request or scheduled check can proceed after a transient failure.
+function local655(method,arg){
+  if(globalThis.browser)return Promise.resolve().then(()=>B.storage.local[method](arg));
+  return new Promise((resolve,reject)=>{
+    const result=B.storage.local[method](arg,value=>{
+      const err=B.runtime.lastError;
+      if(err)reject(err);else resolve(value);
+    });
+    result?.then?.(resolve,reject);
+  });
+}
+const P=k=>local655('get',k).then(o=>o||{});
+const S=o=>local655('set',o);
+const syncError655=e=>{try{globalThis.PCPD?.swallow?.('sync.local',e)}catch{}};
 // 白名单：只有这些键会离开本机
 const KEYS=['v','readAt','money','lastTick','mons','dexShiny','dexCaught','mega','battles','items','team','teamSets','buddy','buffs','eggs','under','badges','cur','elite','belue','tradeExp','seed','pace','wildN','legTries','perfLog','snipeTrace'];
 const MONK=['u','i','l','x','s','r','c','w','taste','fav','tries'];
@@ -45,7 +58,12 @@ async function rl(code,method,path,body){const r=await fetch(RELAY+path,{method,
   const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error('relay '+r.status+(j&&j.err?' '+j.err:''));return j}
 function isSyncCfgOn(cfg){const RL=!!(cfg&&cfg.relay&&/^[A-Za-z0-9_-]{24,80}$/.test(cfg.relay));return !!(cfg&&cfg.on!==false&&(RL||(cfg.token&&NAME.test(cfg.name||''))))}
 let busy=false,syncEnabled=false;
-async function run(force){if(busy||paused)return;if(globalThis.navigator&&navigator.onLine===false)return;busy=true;syncAbort=new AbortController();const cancelled=()=>paused||syncAbort.signal.aborted;try{
+let settingsUnavailable655=false;
+async function run(force){
+  if(settingsUnavailable655){
+    if(!await readSyncSettings655(false))return;
+  }
+  if(busy||paused)return;if(globalThis.navigator&&navigator.onLine===false)return;busy=true;syncAbort=new AbortController();const cancelled=()=>paused||syncAbort.signal.aborted;try{
   // P-13：先单独读轻量配置 pcpSync；未开同步直接返回，绝不反序列化 400KB pcpSnap/pcpSyncState
   const c0=await P(['pcpSync']);if(cancelled())return;const cfg=c0.pcpSync;
   if(!isSyncCfgOn(cfg)){syncEnabled=false;stopSync();return}
@@ -71,14 +89,26 @@ async function run(force){if(busy||paused)return;if(globalThis.navigator&&naviga
     if(RL)await rl(cfg.relay,'POST','push',body);else await gh(cfg.token,'PUT',name,{message:(full?'full ':'diff ')+cfg.name,content:b64(JSON.stringify(body))});
     if(!cancelled())await S({...(cur.snipeTrace?{['pcpTraceLast_'+owner]:now}:{}),pcpSyncState:{name:cname,base:cur,baseHash:h,fullAt:full?now:st.fullAt,okAt:now,fail:0,retryAt:0,last:full?'full':'diff'}});
   }catch(e){if(!cancelled()){const fail=(st.fail||0)+1;await S({pcpSyncState:{...st,fail,retryAt:now+Math.min(60,5*2**Math.min(4,fail-1))*60e3,err:String(e&&e.message||e).slice(0,80),errAt:now}})}}
-}finally{busy=false;syncAbort=null;if(resumeRequested&&!paused&&syncEnabled){resumeRequested=false;run(false)}}}
-function scheduleSync(){if(!syncEnabled||paused)return;try{B.alarms&&B.alarms.create('pcp-sync',{periodInMinutes:30})}catch(e){}}
-function stopSync(){if(startupTimer!==null){clearTimeout(startupTimer);startupTimer=null}try{B.alarms&&B.alarms.clear('pcp-sync')}catch(e){}if(syncAbort)syncAbort.abort()}
+}catch(e){syncError655(e)}finally{busy=false;syncAbort=null;if(resumeRequested&&!paused&&syncEnabled){resumeRequested=false;run(false)}}}
+function scheduleSync(){if(!syncEnabled||paused)return;try{B.alarms&&B.alarms.create('pcp-sync',{periodInMinutes:30})?.catch?.(syncError655)}catch(e){}}
+function stopSync(){if(startupTimer!==null){clearTimeout(startupTimer);startupTimer=null}try{B.alarms&&B.alarms.clear('pcp-sync')?.catch?.(syncError655)}catch(e){}if(syncAbort)syncAbort.abort()}
 try{B.alarms.onAlarm.addListener(a=>{if(a.name==='pcp-sync')run(false)})}catch(e){}
 try{B.storage.onChanged.addListener((c,area)=>{if(area!=='local')return;
   if(c.pcpSync){syncEnabled=isSyncCfgOn(c.pcpSync.newValue);if(!syncEnabled){resumeRequested=false;stopSync()}else if(!paused){scheduleSync();if(!busy)run(false)}}
   if(!c.pcpPaused)return;sawPauseChange=true;paused=!!c.pcpPaused.newValue;if(paused){resumeRequested=false;stopSync()}else if(syncEnabled){scheduleSync();if(busy)resumeRequested=true;else run(false)}})}catch(e){}
 try{B.runtime.onMessage.addListener(m=>{if(m&&m.pcp==='syncnow')run(true)})}catch(e){}
-P(['pcpPaused','pcpSync']).then(o=>{if(sawPauseChange)return;paused=!!o.pcpPaused;syncEnabled=isSyncCfgOn(o.pcpSync);if(paused||!syncEnabled){stopSync();return}scheduleSync();startupTimer=setTimeout(()=>{startupTimer=null;run(false)},30000)});
+async function readSyncSettings655(start){
+  try{
+    const o=await P(['pcpPaused','pcpSync']);
+    settingsUnavailable655=false;
+    if(!sawPauseChange)paused=!!o.pcpPaused;
+    syncEnabled=isSyncCfgOn(o.pcpSync);
+    if(paused||!syncEnabled){stopSync();return false}
+    scheduleSync();
+    if(start&&!sawPauseChange)startupTimer=setTimeout(()=>{startupTimer=null;run(false)},30000);
+    return true;
+  }catch(e){settingsUnavailable655=true;syncError655(e);return false}
+}
+readSyncSettings655(true);
 self.PCP_SYNC={pick,diff,hashOf,run};
 })();
