@@ -2,9 +2,9 @@
 // Offline synthetic trips against a caller-supplied, known public game bundle.
 const assert=require('node:assert/strict'),fs=require('node:fs');
 const file=process.argv[2];
-if(!file){console.log('SKIP PLAN665 optional 0.6.351 game bundle');process.exit(0)}
-assert.equal(require('node:crypto').createHash('sha256').update(fs.readFileSync(file)).digest('hex'),
-  'a01ad7ce1a7f443b350689f72798802ebdee72b76c618d8e12c45731b1923ee4');
+if(!file){console.log('SKIP PLAN665 optional local game bundle');process.exit(0)}
+const official673=require('./client673.cjs').client(file);
+console.log('PLAN665 official client',official673.version);
 global.self=global;
 require('../chrome/core');
 require('../chrome/calc');
@@ -53,5 +53,5 @@ function setup(chapter,allPlates=false){
   const failed=await U.simulate(s.mons,U.themeOf('ancient'),150,0);
   assert.equal(failed.floors,149);
   assert(failed.end>0&&failed.loot.every(a=>a.length===0));
-  console.log('PASS 0.6.351',tests,'official trips,',early,'supreme geodes before clearing Kalos, empty plates and first-floor wipe');
+  console.log('PASS',official673.version,tests,'official trips,',early,'supreme geodes before clearing Kalos, empty plates and first-floor wipe');
 })().catch(e=>{console.error(e);process.exitCode=1});

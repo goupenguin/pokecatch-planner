@@ -12,7 +12,7 @@ async function probe(page){
  await page.locator('[data-pcp-ug-toggle]').waitFor({state:'attached'});
  // 0.6.351 finishes normalizing story and egg progress several seconds
  // after entering the screen. Those edits are real invalidations, not idle saves.
- await page.waitForTimeout(process.env.PCP_CLIENT==='06351'?12000:650);
+ await page.waitForTimeout(require('./client673.cjs').selected?12000:650);
  const report=await page.evaluate(async()=>{
    const E=real440.Game,doc=document;
    const old=PCP.ugRoster,sel='[data-pcp-ug-route]';

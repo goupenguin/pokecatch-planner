@@ -99,28 +99,31 @@ async function check(page,errors){
   assert.equal(await tower.count(),1);
   assert(await page.evaluate(()=>original444===localStorage.getItem('gachamon-save-v1')));
   // A newer script wins over a stale preload, even without a new save.
-  await page.evaluate(()=>{
-    const script=document.createElement('script');
-    script.type='application/json';script.id='actual444';
-    script.src='/bundle/app.a01ad7ce1a.js';document.head.appendChild(script);nudge444();
-  });
-  await page.waitForFunction(()=>window.trace444?.version==='0.6.351');
-  await repeated();
-  const before=await page.evaluate(()=>trace444);
-  assert(before.size>1);
-  await page.evaluate(id=>{
-    mock.dex??={};mock.dex[id]={shiny:true};
-    mock.stats.battles++;store161();nudge444();
-  },before.id);
-  await page.waitForFunction(id=>trace444.id!==id,before.id);
-  assert.equal(await page.evaluate(()=>trace444.size),before.size-1);
-  await repeated();
-  if(process.env.PCP_SHOTS)await tower.screenshot({path:path.join(process.env.PCP_SHOTS,engine+'-351-'+width+'.png')});
+  for(const [hash,version] of [['a01ad7ce1a','0.6.351'],['a8d6877e98','0.6.353']]){
+    await page.evaluate(hash=>{
+      document.querySelector('#actual444')?.remove();
+      const script=document.createElement('script');
+      script.type='application/json';script.id='actual444';
+      script.src='/bundle/app.'+hash+'.js';document.head.appendChild(script);nudge444();
+    },hash);
+    await page.waitForFunction(v=>window.trace444?.version===v,version,{timeout:6000});
+    await repeated();
+    const before=await page.evaluate(()=>trace444);
+    assert(before.size>1);
+    await page.evaluate(id=>{
+      mock.dex??={};mock.dex[id]={shiny:true};
+      mock.stats.battles++;store161();nudge444();
+    },before.id);
+    await page.waitForFunction(id=>trace444.id!==id,before.id);
+    assert.equal(await page.evaluate(()=>trace444.size),before.size-1);
+    await repeated();
+    if(process.env.PCP_SHOTS)await tower.screenshot({path:path.join(process.env.PCP_SHOTS,engine+'-'+version+'-'+width+'.png')});
+  }
   await page.evaluate(()=>{document.querySelector('#actual444').src='/bundle/app.future.js';nudge444()});
   await tower.waitFor({state:'detached',timeout:6000});
   if(width===390){
     await page.evaluate(()=>{
-      document.querySelector('#actual444').src='/bundle/app.a01ad7ce1a.js';
+      document.querySelector('#actual444').src='/bundle/app.a8d6877e98.js';
       mock.trainer.id++;mock.stats.battles++;store161();
       window.next444=localStorage.getItem('gachamon-save-v1');
       nudge444();
@@ -132,6 +135,6 @@ async function check(page,errors){
     assert(await page.evaluate(()=>next444===localStorage.getItem('gachamon-save-v1')));
   }
   assert.deepEqual(errors,[]);
-  console.log('PASS',engine,width,'unknown hidden, 0 closed forecasts, fossils, tower, no repeats or save changes');
+  console.log('PASS',engine,width,'unknown hidden, 0 closed forecasts, fossils, tower 351 + 353, no repeats or save changes');
 }
 (async()=>{for(const [width,height] of [[390,844],[820,1180],[1280,800]])await run(check,{width,height,economy:false,mini:true})})().catch(e=>{console.error(e);process.exitCode=1});

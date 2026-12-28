@@ -1,10 +1,10 @@
 'use strict';
-// 0.6.351 real first rage events. Only weekly availability is supplied in the VM.
+// Real first rage events. Only weekly availability is supplied in the VM.
 const assert=require('node:assert/strict'),fs=require('node:fs');
 const file=process.argv[2];
-if(!file){console.log('SKIP PLAN667 optional 0.6.351 game bundle');process.exit(0)}
-assert.equal(require('node:crypto').createHash('sha256').update(fs.readFileSync(file)).digest('hex'),
-  'a01ad7ce1a7f443b350689f72798802ebdee72b76c618d8e12c45731b1923ee4');
+if(!file){console.log('SKIP PLAN667 optional local game bundle');process.exit(0)}
+const official673=require('./client673.cjs').client(file);
+console.log('PLAN667 official client',official673.version);
 global.self=global.window=global;
 for(const f of ['combat-core569','core','calc','boss-calc584'])require('../chrome/'+f+'.js');
 const D=Object.fromEntries('species boss ug rewards xp live taste evo bloc moves guides mega'.split(' ').map(k=>[k,require('../chrome/data/'+k+'.json')]));
@@ -54,5 +54,5 @@ assert.equal(A.CONFIG.ACTION_MS/A.CONFIG.SPEED_PACE[4],1120);
     count++;
   }
   assert.equal(count,51);
-  console.log('PASS PLAN667',count,'official 0.6.351 battles, brought, HP, rage 1.5/1.2/1 and 1120ms per action at 4x');
+  console.log('PASS PLAN667',count,'official',official673.version,'battles, brought, HP, rage 1.5/1.2/1 and 1120ms per action at 4x');
 })().catch(e=>{console.error(e);process.exitCode=1});

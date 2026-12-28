@@ -8,9 +8,9 @@ async function setup(browser,width,probe,beforeGame,beforeLoad){
  const manifest=JSON.parse(fs.readFileSync(path.join(dir,'manifest.json'),'utf8'));
  const page=await browser.newPage({viewport:{width,height:width<460?844:width<1000?1180:800},hasTouch:true,serviceWorkers:"block"});
  page.setDefaultTimeout(7000);
- const client351=process.env.PCP_CLIENT==='06351';
- const fixture351=name=>path.join(process.env.PCP_DIST633||'dist','public-06351'+name);
- const boot=(client351?fs.readFileSync(fixture351('-boot.js'),'utf8'):read('fetch440-boot.js')).replaceAll('\r\n','\n');
+ const {selected:client,expose}=require('./client673.cjs');
+ const fixture=name=>fs.readFileSync(path.join(process.env.PCP_DIST633||'dist','public-'+client.id+name),'utf8');
+ const boot=(client?fixture('-boot.js'):read('fetch440-boot.js')).replaceAll('\r\n','\n');
  const a=boot.indexOf('d='+String.fromCharCode(96)+'\n  <div id="app"')+3,html=boot.slice(a,boot.indexOf(String.fromCharCode(96),a));
  assert.ok(a>3&&html.includes('id="screen-team"'),'unsupported game boot fixture');
  if(beforeLoad)await beforeLoad(page);
@@ -21,11 +21,11 @@ async function setup(browser,width,probe,beforeGame,beforeLoad){
  if(/\.(png|gif|webp)$/.test(p))return r.fulfill({status:200,body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=','base64'),contentType:'image/png'});
  return r.abort();
  });
- await page.addInitScript(({day,version})=>{
+ await page.addInitScript(({day,version,build})=>{
  localStorage.setItem('pokecatch.dayfile',day);
  // All requests are intercepted offline. Simulate the native online flag.
  Object.defineProperty(navigator,'onLine',{get:()=>true});
- window.ONLINE=1;window.BUILD='9e78ef7b17';window.LANG_PICK={pref:'zh-Hans',lang:'zh-Hans',LANGS:['zh-Hans','fr']};window.Theme={on(){},get(){return 'dark'},pref:'dark',apply(){}};
+ window.ONLINE=1;window.BUILD=build;window.LANG_PICK={pref:'zh-Hans',lang:'zh-Hans',LANGS:['zh-Hans','fr']};window.Theme={on(){},get(){return 'dark'},pref:'dark',apply(){}};
  const sub=[],store={};window.browser={runtime:{id:'simulation',getURL:x=>location.origin+'/'+x,getManifest:()=>({version}),sendMessage:async()=>({}),onMessage:{addListener(){}}},storage:{onChanged:{addListener(f){sub.push(f)}},local:{get:async k=>Object.fromEntries([].concat(k).map(key=>[key,store[key]])),set:async values=>{Object.assign(store,values);for(const f of sub)f(Object.fromEntries(Object.entries(values).map(([k,v])=>[k,{newValue:v}])),'local')},remove:async()=>{}}}};
 
  window.blocked=[];
@@ -34,14 +34,14 @@ async function setup(browser,width,probe,beforeGame,beforeLoad){
    blocked.push(type);e.preventDefault();e.stopImmediatePropagation();
   }
  },true);
- },{version:manifest.version,day:JSON.stringify({day:new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris'}).format(Date.now())})});
+ },{version:manifest.version,build:client?.build||'9e78ef7b17',day:JSON.stringify({day:new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris'}).format(Date.now())})});
  await page.goto('https://pokecatch-online.app/',{waitUntil:'domcontentloaded'});
- await page.addStyleTag({content:client351?fs.readFileSync(fixture351('.css'),'utf8'):read('game440.css')});
- await page.addScriptTag({content:read('zh440.js')});
- const app=fs.readFileSync(client351?fixture351('-app.js'):process.env.PCP_PUBLIC_APP||'dist/public509-app.js','utf8')
+ await page.addStyleTag({content:client?fixture('.css'):read('game440.css')});
+ await page.addScriptTag({content:client?.id==='06353'?fixture('-zh.js'):read('zh440.js')});
+ const app=client?expose(fixture('-app.js'),'real440'):fs.readFileSync(process.env.PCP_PUBLIC_APP||'dist/public509-app.js','utf8')
    .replace(/,(?:Gt|Nt|qt)\(\)\}\(\)\}\)\(\);\s*$/,',window.real440=a}()})();')
    .replace(/,(?:Ia\(\)\.catch\(Lt\)|Ua\(\)\.catch\(Aa\)|ft\(\)\.catch\(Ga\))\}\(\)\}\)\(\);\s*$/,',window.real440=t}()})();');
- assert.match(app.slice(-100),/window\.real440=[at]/,'unsupported game fixture');
+ assert.match(app.slice(-100),/window\.real440=(?:a|t|Os|As)\}/,'unsupported game fixture');
  await page.addScriptTag({content:app});
  const mode=process.env.MODE515||'auto';
  const origin=process.env.REF515||(process.env.CHROME515?manifest.version:'working');

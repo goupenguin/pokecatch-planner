@@ -5734,6 +5734,8 @@ function towerBase487(d,done){
   const info={all,families,baseOf};
   lists.set(key,info);return info;
 }
+function towerHistory174(version){return version==='0.6.351'||version==='0.6.353'}
+G.PCP.towerHistory174=towerHistory174;
 function tower174(s,p,d,week,version){
   // openEgg consumes FIFO. Only catchUp appends earned milestones to the queue.
   const paid=p.paid?.[week]??0,record=p.best?.week===week?p.best.floor:0;
@@ -5749,8 +5751,8 @@ function tower174(s,p,d,week,version){
   const {all,families,baseOf}=towerBase487(d,done);
   const root=id=>d.roots[id]||id,group=k=>!!s.towerInput?.to&&(k==='kanto2'?'johto':k||'kanto')===s.towerInput.to?1:0;
   // The historical list includes shinies no longer owned. A loan is never
-  // part of the owner's snapshot. Unown is merged in history only in 0.6.351.
-  const history=version==='0.6.351';
+  // part of the owner's snapshot. Unown forms merge only in history.
+  const history=towerHistory174(version);
   if(history&&(!Array.isArray(s.dexShiny)||!Array.isArray(s.mons)))return null;
   const got=history?new Set():null,ever=history?new Set():null;
   if(history)for(const id of s.dexShiny){
@@ -6938,6 +6940,7 @@ function audit7(s,log,now){
   return log;
 }
 const AUDITED_BUNDLES558=Object.freeze({
+  'a8d6877e98':{ver:'0.6.353',rewards:true,odds:true,solo:false},
   'a01ad7ce1a':{ver:'0.6.351',rewards:true,odds:true,solo:false},
   '443c0fff1a':{ver:'0.6.35',rewards:true,odds:true,solo:false},
   'cd5ebdd3b7':{ver:'0.6.35',rewards:true,odds:true,solo:false},
@@ -6960,7 +6963,7 @@ function auditClient558(src='',buildTag='',domOk=true){
   const m=/(?:^|[/])app[.]([0-9a-zA-Z_-]+)[.]js(?:[?#]|$)/.exec(String(src||''));
   const hash=m?m[1]:'';
   const rec=hash&&Object.hasOwn(AUDITED_BUNDLES558,hash)?AUDITED_BUNDLES558[hash]:null;
-  const buildVer=hash&&!rec?'':buildTag==='ab134b0fa7'?'0.6.351':buildTag==='4683d5b759'?'0.6.35':buildTag==='e2057e16bb'?'0.6.332':buildTag==='2c808b8f01'?'0.6.33':buildTag==='9e78ef7b17'?'0.6.32':'';
+  const buildVer=hash&&!rec?'':buildTag==='fcec65bbe0'?'0.6.353':buildTag==='ab134b0fa7'?'0.6.351':buildTag==='4683d5b759'?'0.6.35':buildTag==='e2057e16bb'?'0.6.332':buildTag==='2c808b8f01'?'0.6.33':buildTag==='9e78ef7b17'?'0.6.32':'';
   const knownBuild=!!buildVer;
   const known=!!rec||knownBuild;
   const driftBlock=!!hash&&!known&&domOk===false;

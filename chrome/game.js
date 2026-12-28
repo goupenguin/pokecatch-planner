@@ -7937,7 +7937,7 @@ const rewardNative174=(()=>{
     const client=compat?.hash||src;
     if(old?.key&&old.applied===saveApplied&&old.week===week&&old.client===client){place(old.el,anchor);return}
     const k=JSON.stringify([client,s.seed,week,s.story.unlocked,s.story.badges,s.travelTo,
-      week?[s.towerInput?.to,s.story.chapter,p.eggs,p.paid,p.best,p.trades,compat?.version==='0.6.351'?s.dexShiny:null,s.mons.filter(m=>m?.s).map(m=>[m.i,m.towerRegion||m.reg])]:
+      week?[s.towerInput?.to,s.story.chapter,p.eggs,p.paid,p.best,p.trades,PCP.towerHistory174(compat?.version)?s.dexShiny:null,s.mons.filter(m=>m?.s).map(m=>[m.i,m.towerRegion||m.reg])]:
       [p.opened,p.fossil,p.trips,s.under?.slots?.map(x=>x.end>Date.now()),s.under?.plateOpen,s.under?.plateAvailable441,s.under?.stoneDry,s.under?.slots,s.under?.geodes,s.mega?.g,s.mega?.s,s.dexCaught,s.dexLost,s.dexShiny,s.mons.filter(m=>data.facts.arceus[m.i]).map(m=>m.i)]]);
     if(old?.key===k){old.applied=saveApplied;place(old.el,anchor);return}
     const result=PCP.rewards174(s,p,data.facts,week,compat?.version);

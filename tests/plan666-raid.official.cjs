@@ -2,9 +2,9 @@
 // Verify real encounters and roster size offline. Only the weekly availability gate is stubbed.
 const assert=require('node:assert/strict'),fs=require('node:fs');
 const file=process.argv[2];
-if(!file){console.log('SKIP PLAN666 optional 0.6.351 game bundle');process.exit(0)}
-assert.equal(require('node:crypto').createHash('sha256').update(fs.readFileSync(file)).digest('hex'),
-  'a01ad7ce1a7f443b350689f72798802ebdee72b76c618d8e12c45731b1923ee4');
+if(!file){console.log('SKIP PLAN666 optional local game bundle');process.exit(0)}
+const official673=require('./client673.cjs').client(file);
+console.log('PLAN666 official client',official673.version);
 global.self=global.window=global;
 for(const f of ['combat-core569','core','calc','boss-calc584'])require('../chrome/'+f+'.js');
 const D=Object.fromEntries('species boss ug rewards xp live taste evo bloc moves guides mega'.split(' ').map(k=>[k,require('../chrome/data/'+k+'.json')]));

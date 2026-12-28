@@ -385,7 +385,7 @@ pcpAppBus588.on(document,'click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;pcpAppBus588.on(document,'click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b||b.disabled||b.getAttribute('aria-disabled')==='true')return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(e){report588('bridge.reset',e)}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   pcpAppBus588.on(window,'message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
-  ['6.5.27','地下只在选队或核对路线时查箱子，少做重复筛选。派遣、换号和途中升级仍会重新核对。'],
+  ['6.5.27','适配游戏 0.6.353，恢复塔蛋、晶洞和化石预览。地下只在选队或核对路线时查箱子，派遣、换号和途中升级照常核对。'],
   ['6.5.26','自动重置会核对刚拿到的道具和最新天气。已抓到的洛托姆从目标里移除，孵蛋和断牙进度及时更新。条件没变时，悬浮条少算一次。'],
   ['6.5.25','首领推荐、培养和进场换队都按这场能上场的队员算。换地区或派去地下后，不再沿用旧名单。超级蒂安希攻略分开列出当前胜率、练满后的胜率和材料缺口。'],
   ['6.5.24','首领胜率计算器按本场能上场的队员筛选。地区连通、地下派遣或返回后，推荐、预设和手选列表一起更新。糖厂的原队员也能选。'],

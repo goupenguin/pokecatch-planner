@@ -1,17 +1,25 @@
 'use strict';
 // Offline, synthetic saves. The optional input is the unmodified public client.
 const assert=require('node:assert/strict');
-const fs=require('node:fs');
 global.self=global;
 require('../chrome/core.js');
 const D=require('../chrome/data/rewards.json');
-const week='2026-12-28',ver='0.6.351';
+const client=process.argv[2]?require('./client673.cjs').client(process.argv[2]):null;
+const week='2026-12-28',ver=client?.version||'0.6.351',build=client?.build||'ab134b0fa7';
 const sample={seed:{id:1,since:2},story:{chapter:1,unlocked:1},mons:[],dexShiny:[]};
 function pick(ids,extra={},p={},version=ver){
   const d={...D,by:{...D.by,kanto:{...D.by.kanto,eggs:ids}}};
   return PCP.rewards174({...sample,...extra},p,d,week,version);
 }
 const history={dexShiny:[3,4]};
+for(const v of ['0.6.351','0.6.353'])assert.equal(pick([1,4,7],history,{},v)[0].size,1,v+' history');
+for(const v of ['0.6.35','0.6.352','0.6.354',''])assert.equal(PCP.towerHistory174(v),false);
+for(const [hash,version] of [['a01ad7ce1a','0.6.351'],['a8d6877e98','0.6.353']]){
+  const a=PCP.auditClient558('/bundle/app.'+hash+'.js?new','unverified');
+  assert.equal(a.version,version);
+  assert(a.rewardsAllowed&&a.oddsKnown&&!a.solo252);
+  assert(!PCP.auditClient558('/bundle/app.'+hash+'1.js','fcec65bbe0').rewardsAllowed);
+}
 assert.equal(pick([1,4,7],history)[0].size,1,'evolved, traded-away shiny still counts');
 assert.equal(pick([1,4,7],history)[0].id,7);
 assert.equal(pick([1,4,7],history,{},'0.6.35')[0].size,3);
@@ -31,18 +39,16 @@ const capped=pick([1,132],{dexShiny:[1,132],mons:[132,132,1].map(i=>({i,s:1}))})
 assert.equal(capped[0].size,1);
 assert.equal(capped[0].id,1);
 assert.equal(pick([],history)[0].id,25);
-const audit=PCP.auditClient558('/bundle/app.a01ad7ce1a.js?test');
+const audit=PCP.auditClient558('/bundle/app.'+(client?.hash.slice(0,10)||'a01ad7ce1a')+'.js?test');
 assert.equal(audit.version,ver);
 assert(audit.rewardsAllowed&&audit.oddsKnown&&audit.known);
-const tag=PCP.auditClient558('','ab134b0fa7');
+const tag=PCP.auditClient558('',build);
 assert.equal(tag.version,ver);assert(!tag.rewardsAllowed&&!tag.oddsKnown);
-const bad=PCP.auditClient558('/bundle/app.future.js','ab134b0fa7');
+const bad=PCP.auditClient558('/bundle/app.future.js',build);
 assert(!bad.known&&!bad.oddsKnown&&!bad.rewardsAllowed);
-console.log('PASS PLAN653 0.6.351 / legacy / unknown / server, history, regions, capacity and queue');
+console.log('PASS PLAN653',ver,'/ legacy / unknown / server, history, regions, capacity and queue');
 
 async function compare(file){
-  assert.equal(require('node:crypto').createHash('sha256').update(fs.readFileSync(file)).digest('hex'),
-    'a01ad7ce1a7f443b350689f72798802ebdee72b76c618d8e12c45731b1923ee4');
   const A=require('../scripts/audit-official569.cjs').loadOfficialBundle(file).win;
   const G=A.Game,T=A.Tower,regions=A.STORY.REGIONS.filter(r=>r.dex&&r.key);
   const ids=Object.values(D.by).flatMap(r=>r.eggs);
@@ -84,6 +90,6 @@ async function compare(file){
     await run('mixed '+k,{history:subset(k+1),have:subset(3).map((id,i)=>[id,i%2?'johto':'kanto']),
       trades:subset(1),link:k%2?{to:'johto',side:'to'}:null});
   }
-  console.log('PASS PLAN653 official 0.6.351',cases,'saves',draws,'tower egg lists + game receipts');
+  console.log('PASS PLAN653 official',ver,cases,'saves',draws,'tower egg lists + game receipts');
 }
 if(process.argv[2])compare(process.argv[2]).catch(e=>{console.error(e.stack);process.exitCode=1});

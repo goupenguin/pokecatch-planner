@@ -1,5 +1,5 @@
 'use strict';
-// #75. Synthetic training profiles only. Supply a local 0.6.313 or 0.6.351 bundle for
+// #75. Synthetic training profiles only. Supply a local 0.6.313, 0.6.351 or 0.6.353 bundle for
 // the full in-memory differential test. No profile, game page or network.
 const fs=require('node:fs'),assert=require('node:assert/strict'),vm=require('node:vm');
 global.self=global;
@@ -60,11 +60,14 @@ const end=harness.indexOf('// Check the two planner paths independently');
 assert(end>0);
 const {source,ctx,G,config,L,setup,regionList,current}=new Function('require','process',harness.slice(0,end)+
   'return {source,ctx,G,config,L,setup,regionList,current}')(require,process);
-const start=source.indexOf(current?'for(const zt of wt.fossils){const pa=a.nextFossil()':'for(const Xs of _t.fossils){const Gs=t.nextFossil()');
-const stop=source.indexOf(current?'return Fe}':'return Zs}',start);
+const [mark,ending,params]=current?.version==='0.6.353'
+  ?['for(const zt of bt.fossils){const fa=a.nextFossil()','return _e}','(a,r,bt,_e)']
+  :current?['for(const zt of wt.fossils){const pa=a.nextFossil()','return Fe}','(a,r,wt,Fe)']
+  :['for(const Xs of _t.fossils){const Gs=t.nextFossil()','return Zs}','(t,r,_t,Zs)'];
+const start=source.indexOf(mark);
+const stop=source.indexOf(ending,start);
 assert(start>0&&stop>start);
-const params=current?'(a,r,wt,Fe)':'(t,r,_t,Zs)';
-const settle=vm.runInNewContext(params+'=>{'+source.slice(start,stop)+(current?'return Fe}':'return Zs}'),ctx);
+const settle=vm.runInNewContext(params+'=>{'+source.slice(start,stop)+ending,ctx);
 const regions=Object.keys(L.FOSSILS);
 assert.deepEqual(regions,['kanto','hoenn','sinnoh','unova','kalos']);
 let paid=0,claims=0;
@@ -111,4 +114,4 @@ assert(check(changed,[pair[1]])[0][1]);
 const forms=setup();forms.fossilN=634;forms.dex=dex(D.by.hoenn.ids,[351]);
 forms.dex[D.forms[351][0]]={caught:1};assert(check(forms,other)[0][1]);
 const fresh=setup();delete fresh.fossilN;check(fresh,[]);check(fresh,other);
-console.log('PASS',current?'0.6.351':'0.6.313','official receipt loop',regions.length,'regions',claims,'claims',paid,'fossils');
+console.log('PASS',current?.version||'0.6.313','official receipt loop',regions.length,'regions',claims,'claims',paid,'fossils');

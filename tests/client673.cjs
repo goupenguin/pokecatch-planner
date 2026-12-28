@@ -1,0 +1,25 @@
+'use strict';
+// Local, unchanged public bundles only. An unknown hash must not be counted
+// as a verified client by an offline simulation or a browser fixture.
+const fs=require('node:fs'),assert=require('node:assert/strict'),{createHash}=require('node:crypto');
+const builds=[
+ {id:'06351',version:'0.6.351',build:'ab134b0fa7',tail:'ft().catch(Ga)}()})();',name:'Os',
+  hash:'a01ad7ce1a7f443b350689f72798802ebdee72b76c618d8e12c45731b1923ee4'},
+ {id:'06353',version:'0.6.353',build:'fcec65bbe0',tail:'ft().catch(ja)}()})();',name:'As',
+  hash:'a8d6877e98abb0276c9a0520c0fdcd29f847709432fad74938eeda8596b06623'}
+];
+const digest=source=>createHash('sha256').update(source).digest('hex');
+const byHash=hash=>builds.find(b=>b.hash===hash);
+function client(file){
+ const found=byHash(digest(fs.readFileSync(file)));
+ assert(found,'unrecognized offline client');
+ return found;
+}
+const selected=builds.find(b=>b.id===process.env.PCP_CLIENT);
+if(process.env.PCP_CLIENT&&!selected)throw new Error('unsupported PCP_CLIENT '+process.env.PCP_CLIENT);
+function expose(source,prop){
+ assert(selected&&digest(source)===selected.hash,'offline client/version mismatch');
+ assert(source.trimEnd().endsWith(selected.tail),'unexpected offline client entry point');
+ return source.slice(0,source.lastIndexOf(selected.tail))+'window.'+prop+'='+selected.name+'}()})();';
+}
+module.exports={client,byHash,selected,expose};

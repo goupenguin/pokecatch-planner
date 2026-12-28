@@ -1,5 +1,5 @@
 'use strict';
-// Optional differential test. Supply a locally held official 0.6.313 or 0.6.351 JS file.
+// Optional differential test. Supply a locally held official 0.6.313, 0.6.351 or 0.6.353 JS file.
 // No downloads, actual saves, browser profile or persisted game state.
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const {createHash}=require('node:crypto');
@@ -7,7 +7,7 @@ const file=process.argv[2];
 if(!file){console.log('SKIP #55/76 optional local official fixture');process.exit(0)}
 const raw=fs.readFileSync(file);
 const hash=createHash('sha256').update(raw).digest('hex');
-const current=hash==='a01ad7ce1a7f443b350689f72798802ebdee72b76c618d8e12c45731b1923ee4';
+const current=require('./client673.cjs').byHash(hash);
 const source=raw.toString('utf8');
 let ctx={};
 function legacy(){
@@ -133,5 +133,5 @@ const guard=setTimeout(()=>{throw Error("Official simulation did not finish")},6
   {open:['kanto']},{open:['kanto','johto']},{open:['kanto','johto','hoenn','sinnoh']}])await trip(op);
  for(const [i,start] of [1,...config.START_FLOORS].entries())await trip({start,seq:i+1,theme:['flooded','volcanic','crystal','dark','ancient','galleries'][i]});
  if(current)for(const {key} of config.THEMES.slice(6))await trip({theme:key,seq:trips+1});
- console.log('PASS',current?'0.6.351':'0.6.313','local synthetic opens',gems,'supreme stone checks',stones,'official loot comparisons',trips);
+ console.log('PASS',current?.version||'0.6.313','local synthetic opens',gems,'supreme stone checks',stones,'official loot comparisons',trips);
 })().catch(e=>{console.error(e.stack);process.exitCode=1}).finally(()=>clearTimeout(guard));

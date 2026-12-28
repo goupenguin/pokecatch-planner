@@ -15,9 +15,12 @@ try {
   dirs.push(path.resolve(git, '..', 'dist'));
 } catch { /* Source archives can run the offline checks. */ }
 const bundle = v => dirs.map(dir => path.join(dir, 'public-' + v + '-app.js')).find(p => fs.existsSync(p));
-const target = process.env.PCP_CLIENT === '06351' ? '06351' : '0635';
+const target = require('./client673.cjs').selected?.id || '0635';
 const current = bundle(target);
-if (target === '06351') assert.ok(current, 'Supply public-06351-app.js in dist');
+if (target !== '0635') {
+  assert.ok(current, 'Supply public-' + target + '-app.js in dist');
+  assert.equal(require('./client673.cjs').client(current).id, target);
+}
 const official = current && loadOfficialBundle(current).win;
 
 global.self = global;
@@ -115,7 +118,7 @@ const calcJs = fs.readFileSync(path.join(root, 'chrome/calc.js'), 'utf8');
 const wrong = { ...config, WALL_DEEP: { FROM: 251, MS: 5000 }, WALL_FROM: oldFrom, WALL_MS: 45000 };
 const checks = undergroundRules(wrong, calcJs, { biomes: { ...biomes, extra: {} } });
 for (const key of ['Themes', 'WallMs', 'WallFrom', 'WallDeep']) assert.equal(checks['underground' + key], false);
-for (const v of ['06351', '0635', '06342', '0633']) {
+for (const v of ['06353', '06351', '0635', '06342', '0633']) {
   const file = bundle(v);
   if (!file) { console.log('SKIP vx620 audit public-' + v + '-app.js absent'); continue; }
   const report = auditBundle(file);

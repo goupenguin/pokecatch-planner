@@ -1,7 +1,7 @@
 'use strict';
-// Use the isolated 0.6.351 client. Only the game writes its synthetic state.
+// Use the isolated public client. Only the game writes its synthetic state.
 process.env.TZ='Asia/Shanghai';
-process.env.PCP_CLIENT='06351';
+process.env.PCP_CLIENT??='06351';
 process.env.BOX515='1544';
 process.env.REF515='working';
 const path=require('node:path'),fs=require('node:fs'),assert=require('node:assert/strict');

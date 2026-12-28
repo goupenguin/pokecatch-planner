@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
   "version": "6.5.27",
-  "description": "6.5.27：地下只在选队或核对路线时查箱子，少做重复筛选。派遣、换号和途中升级仍会重新核对。",
+  "description": "6.5.27：适配游戏 0.6.353，恢复塔蛋、晶洞和化石预览。地下只在选队或核对路线时查箱子，派遣、换号和途中升级照常核对。",
   "permissions": [
     "alarms",
     "storage",

@@ -8,20 +8,20 @@ const fs=require('node:fs');
 const {execFileSync}=require('node:child_process');
 const play=require(process.env.PCP_PLAYWRIGHT||'playwright');
 const root=process.cwd(),ext=path.join(root,'chrome');
-const is351=process.env.PCP_CLIENT==='06351';
-const input=is351?'public-06351-app.js':'public-0635b-app.js';
+const {selected:client,expose}=require('./client673.cjs');
+const prefix='public-'+(client?.id||'0635b'),input=prefix+'-app.js';
 const dist=[process.env.PCP_DIST633,path.join(root,'dist'),
   path.resolve(execFileSync('git',['rev-parse','--git-common-dir'],{encoding:'utf8'}).trim(),'../dist')]
   .find(d=>d&&fs.existsSync(path.join(d,input)));
 assert(dist,'Set PCP_DIST633 to the local fixture folder with '+input);
 const read=f=>fs.readFileSync(path.join(dist,f),'utf8');
-const boot=read(is351?'public-06351-boot.js':'official453/fetch440-boot.js').replaceAll('\r\n','\n');
+const boot=read(client?prefix+'-boot.js':'official453/fetch440-boot.js').replaceAll('\r\n','\n');
 const start=boot.indexOf('d=' + String.fromCharCode(96)+'\n  <div id="app"')+3;
 assert(start>3);
 const html=boot.slice(start,boot.indexOf(String.fromCharCode(96),start));
-const css=read(is351?'public-06351.css':'official453/game440.css');
-const app=read(input).replace(is351?'ft().catch(Ga)}()})();':'Ua().catch(Aa)}()})();','window.client633=t}()})();');
-assert(app.includes('window.client633=t'));
+const css=read(client?prefix+'.css':'official453/game440.css');
+const app=client?expose(read(input),'client633'):read(input).replace('Ua().catch(Aa)}()})();','window.client633=t}()})();');
+assert(app.includes('window.client633='+(client?.name||'t')));
 const origin='https://pokecatch-online.app';
 const manifest=require(path.join(ext,'manifest.json'));
 async function open(browser,width,height){
@@ -58,7 +58,7 @@ async function open(browser,width,height){
         },remove:async()=>{}
       }}
     };
-  },[manifest.version,is351?'ab134b0fa7':'4683d5b759']);
+  },[manifest.version,client?.build||'4683d5b759']);
   await page.addScriptTag({content:app});
   await page.evaluate(()=>{
     const a=client633,E=a.Game;

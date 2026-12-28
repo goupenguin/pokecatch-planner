@@ -96,7 +96,7 @@ async function verifyEngine(engine){
       assert.equal(res.fxHidden,true,'decorative cs-fx canvas hidden in lite mode');
       assert.equal(res.raysHidden,true,'decorative cs-rays canvas hidden in lite mode');
       const rules=res.scopedRules;
-      if(process.env.PCP_CLIENT==='06351'){
+      if(require('./client673.cjs').selected){
         // 0.6.351 removed three #app layout rules and the old raid panel
         // selector. Check the actual selectors, including both adventure sides.
         assert.deepEqual(rules,{badge:3,adventure:1,casino:1,raid:0,emptySide:2});
