@@ -1,11 +1,10 @@
 {
-  "version": "6.5.3",
-  "summary": "6.5.3：推币机等余额和按钮出现后再更新。重复存档时少查游戏厅和首领页，离开游戏后停止监听目标层数和培养队列。",
-  "sha256": "c01844bf71b410d220b8e41f6d136b1161d0ded36a39ab55eb03ed497922d8ec",
-  "firefoxSha256": "f1395e3cda11767f3fe389ef12aa5b2e3fccf4bab9549a81637c96f161e238e7",
-  "userscriptSha256": "4b433132b2b67506be78b145e1c94ad63792c0de4a78eadc4ddc0ed599b559bc",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/aca4e1030fb53b8a6aeea9037cb6dff28af3a66a/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/aca4e1030fb53b8a6aeea9037cb6dff28af3a66a/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/aca4e1030fb53b8a6aeea9037cb6dff28af3a66a/pcplanner.user.js",
-  "revision": "aca4e1030fb53b8a6aeea9037cb6dff28af3a66a"
+  "version": "6.5.4",
+  "summary": "6.5.4：适配游戏 0.6.351。塔蛋优先补从没拿到过的异色家族，连续领蛋时会重新排。恢复已核对版本的地下奖励预演。",
+  "sha256": "a5da72fae125dddaf730722e100570230a774f4800edbd4c1b9012f8a13ae658",
+  "firefoxSha256": "599291fe1f1b58e4f9437fe222c0409b496186d0df1d318d1b7da07fad0e65f6",
+  "userscriptSha256": "37f50a39bc1967e12c61b2efd9694170b1c04a7d8c8a1c56f87a6572161eb553",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
