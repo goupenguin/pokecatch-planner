@@ -5,6 +5,8 @@ const fs=require('node:fs'),cp=require('node:child_process'),assert=require('nod
 const run=require('./candy514.ui.cjs');
 const old=cp.execFileSync('git',['show',(process.env.REF649||'6a714ee0')+':chrome/game.js'],
   {encoding:'utf8',maxBuffer:16e6,windowsHide:true});
+const prevXP=cp.execFileSync('git',['show','16ba5ba7:chrome/game.js'],
+  {encoding:'utf8',maxBuffer:16e6,windowsHide:true});
 const current=fs.readFileSync('chrome/game.js','utf8');
 function prepare(mode){
  const a=real440,E=a.Game,s=E.S,extra={...E.makeMon(1,60,{shiny:false}),rank:3,reg:'kanto'};
@@ -23,14 +25,34 @@ function prepare(mode){
   if(counts.start&&!counts.end&&typeof text==='string'&&text.length>50000)counts.large++;
   return parser.call(this,text,...args);
  };
+ let sourceXP;
  HTMLButtonElement.prototype.click=function(...args){
   if(!this.matches('.dc-candy:not(.dc-candy-max)'))return click.apply(this,args);
   if(counts.clicks!==counts.seen)counts.early++;
   counts.times.push(performance.now());
   const label=this.querySelector('i');
   const before=label.textContent;
+  const xp=mode.startsWith('xp')&&this.closest('.mon-card').querySelector('.xpbar > span');
+  const prior=xp?.textContent;
+  if(xp&&!sourceXP)sourceXP=xp;
   const ret=click.apply(this,args),after=label.textContent;
   counts.clicks++;
+  if(mode.startsWith('xp')){
+   // The fixture's original writer retains the first span. Mirror its output
+   // into a replacement as a re-render would, or remove the visible bar only.
+   if(mode==='xpGone'&&counts.clicks===5){xp.remove();return ret}
+   if(mode==='xpSwap'){
+    const next=sourceXP.cloneNode(true);
+    xp.replaceWith(next);sourceXP.textContent='';
+   }else if(mode==='xpMicro'||mode==='xpTask'){
+    const text=xp.textContent;
+    xp.textContent=prior;
+    const show=()=>{xp.textContent=text;counts.seen++};
+    if(mode==='xpMicro')queueMicrotask(show);else setTimeout(show,0);
+    return ret;
+   }
+   counts.seen++;return ret;
+  }
   if(mode==='replace'){
    label.replaceWith(label.cloneNode(true));
    counts.seen++;return ret;
@@ -72,11 +94,14 @@ async function check(mode,source){
     p95:+diff[Math.floor(diff.length*.95)].toFixed(1),
     state:[m.level,m.xp,real440.Game.S.items,at440.map(x=>x[2]),c.message]};
   });
-  assert.equal(r.early,0,'no new click before the previous count appears');
+  if(source!==prevXP||!mode.startsWith('xp'))assert.equal(r.early,0,'no new click before the previous count appears');
   assert.equal(r.state[3].length,r.clicks);
   assert.equal(r.live,0,'no counter observer remains after the job');
   assert.equal(r.state[2]['rare-candy'],mode==='stock'?233:232);
-  if(mode==='stock'){
+  if(mode==='xpGone'){
+   assert.equal(r.clicks,5,'detached XP text cannot acknowledge the fifth dose');
+   assert.equal(r.seen,4);assert.match(r.state.at(-1),/未确认扣糖/);
+  }else if(mode==='stock'){
    assert.equal(r.clicks,5);assert.equal(r.seen,5);
    assert.match(r.state.at(-1),/实际库存或经验与预计不符/);
   }else if(mode==='cancel'){
@@ -96,20 +121,28 @@ async function check(mode,source){
 (async()=>{
  const rounds=Number(process.env.REPEAT649)||1;
  const args=process.argv.slice(3);
- const modes=['micro','task','sync','late','missing','cancel','replace','stock'];
+ const modes=['micro','task','sync','late','missing','cancel','replace','stock','xpSwap','xpGone','xpMicro','xpTask'];
  for(const mode of args.length?args:modes){
   assert.ok(modes.includes(mode));
   const pairs=[];
   for(let i=0;i<rounds;i++){
    const rows=[];
-   for(const src of i%2?[current,old]:[old,current])rows.push(await check(mode,src));
+   const ref=mode.startsWith('xp')?prevXP:old;
+   if(mode==='xpGone'){
+    const result=await check(mode,current);
+    assert.equal(result.fast,4);assert.ok(result.ms>=950);
+    continue;
+   }
+   for(const src of i%2?[current,ref]:[ref,current])rows.push(await check(mode,src));
    if(i%2)rows.reverse();
    assert.deepEqual(rows[0].state,rows[1].state,'same XP, stock, level, order and message');
    pairs.push(rows);
   }
-  const stats=Object.fromEntries(['large','fast','ms','p95'].map(k=>[k,[0,1].map(i=>pairs.map(p=>p[i][k]).sort((a,b)=>a-b)[rounds>>1])]));
+  if(mode==='xpGone'){console.log('PASS',mode,'stopped without resend');continue}
+  const stats=Object.fromEntries(['large','fast','ms','p95','early'].map(k=>[k,[0,1].map(i=>pairs.map(p=>p[i][k]).sort((a,b)=>a-b)[rounds>>1])]));
   console.log(process.env.ENGINE407||'chromium',mode,JSON.stringify(stats));
   if(['micro','task','late','replace'].includes(mode))assert.ok(stats.large[0]>=77,'baseline must expose re-reading');
+  if(mode==='xpSwap')assert.ok(stats.large[0]>=70,'baseline re-reads when the XP element changes');
   for(const [,next] of pairs){
    if(['late','missing','cancel','stock'].includes(mode))assert.ok(next.watched>0);
    if(mode==='sync'||mode==='replace'||mode==='micro')assert.equal(next.watched,0);
