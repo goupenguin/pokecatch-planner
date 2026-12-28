@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "6.5.9",
-  "description": "6.5.9：首领详情和悬浮条统一估算还要打多少场。输掉的场次不算投球，算上当前莓果加成和连续 250 球未中的保底。",
+  "version": "6.5.10",
+  "description": "6.5.10：一键喂糖时，数量显示晚了或换了标签，核对无误就继续。库存或经验异常会停下，仍可随时取消。",
   "permissions": [
     "alarms",
     "storage",

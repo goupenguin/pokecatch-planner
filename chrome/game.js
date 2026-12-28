@@ -2532,9 +2532,9 @@ function profileSnapshot185(view){
     if(!obj||String(obj.uid)!==String(m.u)||obj.id!==m.i||!!obj.shiny!==!!m.s||(obj.rank||0)!==m.r)return null;
     return {l:obj.level,x:obj.xp||0,off:pos};
   }
-  // true = confirmed, false = inspect the full save, null = only the native
-  // counter is pending. A pending receipt must never advance the queue.
-  function fastReceipt576(raw,view,job,stock,btnCounts,xpEl,pred){
+  // true confirms the dose. false requires the full save. A counter object
+  // means that only the native display is pending, never permission to click.
+  function fastReceipt576(raw,view,job,stock,buttons,btnCounts,xpEl,pred){
     const {card,member:m,owner}=view;
     if(!m||!owner||active!==view||paused||pureAFK||dead()||document.hidden||view.hold||
        !card.isConnected||!view.action.isConnected||target440(card)!==view.identity||
@@ -2544,23 +2544,50 @@ function profileSnapshot185(view){
     if(!itemsHit)return false;
     let items;
     try{items=JSON.parse(itemsHit.text)}catch{return false}
-    let pendingCount=false;
+    let pendingCount=null;
     for(let i=0;i<CANDY_ENTRIES576.length;i++){
       const [id,k]=CANDY_ENTRIES576[i],n=items[id]??0;
       if(n!==stock[k])return false;
-      const label=btnCounts[k];
-      if(!label?.isConnected||!view.candiesEl.contains(label))return false;
-      if(label.textContent.trim()!==shown503(n))pendingCount=true;
+      const button=buttons[k];
+      if(!button?.isConnected||!view.candiesEl.contains(button))return false;
+      // A native refresh may replace the number without replacing its button.
+      if(!button.contains(btnCounts[k]))btnCounts[k]=button.querySelector('i');
+      const label=btnCounts[k],text=shown503(n);
+      if(!label)return false;
+      if(label.textContent.trim()!==text)pendingCount={label,text};
     }
     const mon=extractMon576(raw,job,m);
     if(!mon||mon.l!==pred.l||mon.x!==pred.x)return false;
-    if(pendingCount)return null;
+    if(pendingCount)return pendingCount;
     if(mon.l<100){
       const xp=parseLiveXp(xpEl?.textContent);
       if(!xp||xp.xp!==mon.x)return false;
     }
     job.fastRaw=raw;job.monOff=mon.off;job.itemsOff=itemsHit.start;job.fastHits=(job.fastHits||0)+1;
     return true;
+  }
+  // Only a delayed number needs observation. Keep the existing 12 ms safety
+  // poll if the node is removed or no mutation arrives. Recheck every receipt
+  // after waking, including cancellation, owner, target and XP.
+  function waitCount649(job,counter){
+    if(!job.countObserver){
+      job.countObserver=observe588(window.MutationObserver,()=>{
+        const wait=job.countWait;
+        if(wait&&wait.label.textContent.trim()===wait.text)wait.done();
+      });
+      job.controller.signal.addEventListener('abort',()=>job.countWait?.done(),{once:true});
+    }
+    return new Promise(resolve=>{
+      const done=()=>{
+        job.countObserver.disconnect();
+        job.countWait=null;
+        cancelRaw588(timer);
+        resolve();
+      };
+      const timer=rawTimer588(done,12);
+      job.countWait={...counter,done};
+      job.countObserver.observe(counter.label,{childList:true,subtree:true,characterData:true});
+    });
   }
   function candyRulesFast576(s,data){
     const travelTo=Array.isArray(s.travel?.to)?s.travel.to:[];
@@ -2782,8 +2809,9 @@ function profileSnapshot185(view){
         for(let i=0;view.job===job;i++){
           if(config!==reserve429)return stop('目标或配置已变化');
           const afterRaw=rawSave();
+          let pendingCount=null;
           if(afterRaw&&afterRaw!==before){
-            const quick=fastReceipt576(afterRaw,view,job,stock,btnCounts,xpEl,pred);
+            const quick=fastReceipt576(afterRaw,view,job,stock,buttons,btnCounts,xpEl,pred);
             if(quick===true){
               cur.l=pred.l;cur.x=pred.x;
               break;
@@ -2798,7 +2826,7 @@ function profileSnapshot185(view){
                 break;
               }
               if(receipt)return stop('实际库存或经验与预计不符');
-            }
+            }else pendingCount=quick;
           }
           if(view.identity!==target440(view.card))return stop('目标或配置已变化');
           // Native storage and the card can settle just after click() returns.
@@ -2808,6 +2836,7 @@ function profileSnapshot185(view){
           if(i===8)view.info.textContent='已喂 '+stepIdx+' 颗 · 等待确认';
           if(i===0)await Promise.resolve();
           else if(i===1)await wait(0);
+          else if(pendingCount)await waitCount649(job,pendingCount);
           else await wait(12);
         }
         if(view.job!==job)return;
