@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "6.4.6",
-  "description": "6.4.6：培养队列可优先安排挂机乘客。保留首位和未到换人等级的成员，今天跳过的成员不再补位。默认关闭。",
+  "version": "6.4.7",
+  "description": "6.4.7：后备小幅升级时，糖厂和方块可以按本次阵容继续合练。主力变动会提示按新阵容重算。合练仍有进展时不再中途暂停。",
   "permissions": [
     "alarms",
     "storage",

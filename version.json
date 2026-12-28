@@ -1,11 +1,11 @@
 {
-  "version": "6.4.6",
-  "summary": "6.4.6：培养队列可优先安排挂机乘客。保留首位和未到换人等级的成员，今天跳过的成员不再补位。默认关闭。",
-  "sha256": "e1525bb1fc607da975cb82eb6bb2b2170a3ef5110405f1525661ab5f00194a30",
-  "firefoxSha256": "9aae39a5a98579c3a8fcde912b42845048da9a624e1775a23c24609c3cb38dae",
-  "userscriptSha256": "bc96223776c2eb3537507d2a3a8e7bd1ae80021c7dbe1a7488c7163c6784d5be",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/2dda4cdf6c65bfc6d20ba0f20bf2cab8daa1d853/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/2dda4cdf6c65bfc6d20ba0f20bf2cab8daa1d853/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/2dda4cdf6c65bfc6d20ba0f20bf2cab8daa1d853/pcplanner.user.js",
-  "revision": "2dda4cdf6c65bfc6d20ba0f20bf2cab8daa1d853"
+  "version": "6.4.7",
+  "summary": "6.4.7：后备小幅升级时，糖厂和方块可以按本次阵容继续合练。主力变动会提示按新阵容重算。合练仍有进展时不再中途暂停。",
+  "sha256": "912c9863016f150c1b90c169b4473edf2b8b05d821a944686727cec67388a193",
+  "firefoxSha256": "157dd313cd2ce9287a9d68cb076cc086545a942486ceb84112d4fc7ed0998775",
+  "userscriptSha256": "eef038f1c095ab415a5c8f0d2935603614f4ed46c9c49407b711a702033bc65f",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/4d195a4da65a583296802e94846d418346475ca5/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/4d195a4da65a583296802e94846d418346475ca5/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/4d195a4da65a583296802e94846d418346475ca5/pcplanner.user.js",
+  "revision": "4d195a4da65a583296802e94846d418346475ca5"
 }
