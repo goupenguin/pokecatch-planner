@@ -1,11 +1,10 @@
 {
-  "version": "6.5.21",
-  "summary": "6.5.21：平板队伍页展开悬浮条时避开搜索框和侧栏，减少隐藏倒计时的重复定位。",
-  "sha256": "5867451a72b6e5cfac09c0c2df9e7aaa8c6db07bd6170f4017cc1738f9a1b391",
-  "firefoxSha256": "86ec6b05ad6742abcb2646be156248648b26a8ba9542e07499ab838795a068a4",
-  "userscriptSha256": "59e6a84c18f2b754a9bd74da9be0e6e7ebc580cc6eae5e33fc68495b4611dca7",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/30488cf40a1a6a0ea9c4f12db7694e13f7c81a8c/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/30488cf40a1a6a0ea9c4f12db7694e13f7c81a8c/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/30488cf40a1a6a0ea9c4f12db7694e13f7c81a8c/pcplanner.user.js",
-  "revision": "30488cf40a1a6a0ea9c4f12db7694e13f7c81a8c"
+  "version": "6.5.22",
+  "summary": "6.5.22：屏幕常亮不可用时，原因显示在保存按钮左边。游戏顶栏加载较慢时也会自动让开图标。",
+  "sha256": "79e6a69dc161838c13c2f54b70c69f66ddd0c3ed3747dff757031f4707d965c4",
+  "firefoxSha256": "e2a14a6f331a5fe35e613e7100336ddef1ec269679e2e006312495c43626d4d6",
+  "userscriptSha256": "49a3cea8b757041879491d74fbffd992a63523e14dff8da84d810d51a837da84",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
