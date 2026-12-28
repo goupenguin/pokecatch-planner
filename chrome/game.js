@@ -953,6 +953,10 @@ function undergroundSnap106(s){
 let quietTeam34=false,boxRevision522=0,feedBusy576=false;
 const feedClick636=e=>feedBusy576&&!e.isTrusted&&e.target?.matches?.('button.dc-candy');
 let reserve429={owner:null,n:0};
+const key615=owner=>'pcpCardLine615-'+owner;
+let cardLine615={owner:null,mode:'yellow',ready:false};
+const cardLineMode648=owner=>owner&&cardLine615.owner===owner&&cardLine615.mode==='red'?'red':'yellow';
+let syncCardLine615=()=>{},setCardLine615=()=>{};
 let saveRaw=null,saveObject=null,saveSnapshot=null,saveReason='auto',saveSig='',saveCalcSig='',saveWild=null,saveLv=null,saveLvObservation=null;
 const rawSave=()=>{if(paused)return null;try{return localStorage.getItem('gachamon-save-v1')}catch(e){swallow588('save.read',e);return null}};
 let lockBase=null;
@@ -1840,6 +1844,37 @@ window.__pcpOnCh((changes,area)=>{
   const {owner}=reserve429,key='pcpReserve429-'+owner;
   if(area==='local'&&owner&&changes[key])syncReserve429(owner,changes[key].newValue);
 });
+syncCardLine615=function(owner,mode){
+  if(!owner||owner!==cardLine615.owner||dead())return;
+  const next=mode==='red'?'red':'yellow';
+  const changed=!cardLine615.ready||cardLine615.mode!==next;
+  cardLine615={owner,mode:next,ready:true};
+  if(changed&&!pureAFK&&!paused)window.dispatchEvent(new Event('pcp-line615'));
+};
+setCardLine615=function(owner,mode){
+  if(!owner||dead())return;
+  const next=mode==='red'?'red':'yellow';
+  if(cardLine615.owner===owner||owner===PCP.ugOwner(saveSnapshot))cardLine615={owner,mode:next,ready:true};
+  stSet({[key615(owner)]:next});
+  if(!pureAFK&&!paused)window.dispatchEvent(new Event('pcp-line615'));
+};
+onWin('pcp-save-ready',()=>{
+  const owner=PCP.ugOwner(saveSnapshot);
+  if(!owner||cardLine615.owner===owner)return;
+  const key=key615(owner);
+  cardLine615={owner,mode:'yellow',ready:false};
+  function read(current){
+    stGet(key).then(o=>{
+      if(current===cardLine615)syncCardLine615(owner,o[key]);
+      else if(owner===cardLine615.owner&&!cardLine615.ready&&!dead())read(cardLine615);
+    });
+  }
+  read(cardLine615);
+});
+window.__pcpOnCh((changes,area)=>{
+  const {owner}=cardLine615,key=owner&&key615(owner);
+  if(area==='local'&&key&&changes[key])syncCardLine615(owner,changes[key].newValue);
+});
 // Logs accept a sample every four minutes. Do not deserialize either log
 // during that interval. External changes and deletion update the gate.
 const logTimes110=new Map();
@@ -2348,10 +2383,9 @@ function profileSnapshot185(view){
     view.message=message;
     if(view===active)scheduleRefresh();
   }
-  // Only the native card uses this preference. The party planner stays yellow.
-  const red615=Object.freeze([null,null,96,89,83,77]);
+  // Native card and team ETA share pcpCardLine615-<owner>. The panel planner stays yellow.
+  const red615=calc.RED615||Object.freeze([null,null,96,89,83,77]);
   const line615=(view,rank)=>view.mode615==='red'?red615[rank]:calc.YELLOW[rank];
-  const key615=owner=>'pcpCardLine615-'+owner;
   function feedNote554(view,snap,level,line,rank){
     if(!view.rare.checked)return '只用经验糖';
     const items=snap.items,keep=reserve429.n;
@@ -2401,7 +2435,9 @@ function profileSnapshot185(view){
         if(view!==active||view.job)return;
         if(!view.ready615){
           view.mode615=settings[lineKey]==='red'?'red':'yellow';
-          view.ready615=true;scheduleRefresh();
+          view.ready615=true;
+          if(cardLine615.owner===view.owner)syncCardLine615(view.owner,view.mode615);
+          scheduleRefresh();
         }
         if(view.explicitRare||typeof settings[key]!=='boolean')return;
         view.rare.checked=settings[key];view.explicitRare=true;scheduleRefresh();
@@ -2859,7 +2895,7 @@ function profileSnapshot185(view){
       stopHold(view);
       view.mode615=view.mode615==='red'?'yellow':'red';
       view.message='';
-      stSet({[key615(view.owner)]:view.mode615});
+      setCardLine615(view.owner,view.mode615);
       refresh();
     };
     action.onpointerdown=e=>{
@@ -2899,6 +2935,15 @@ function profileSnapshot185(view){
   }
   onWin('pcp-pause',bind);onWin('pcp-afk',bind);
   onWin('pcp-candy-settings',()=>{stopHold(active);scheduleRefresh()});
+  onWin('pcp-line615',()=>{
+    const view=active;
+    if(!view?.owner||view.owner!==reserve429.owner||cardLine615.owner!==view.owner)return;
+    const mode=cardLine615.mode==='red'?'red':'yellow';
+    if(view.mode615!==mode){
+      stopHold(view);view.mode615=mode;view.ready615=true;
+      finish503(view,view.job?'喂糖策略已变化':'');scheduleRefresh();
+    }
+  });
   window.__pcpOnCh((changes,area)=>{
     const view=active;
     if(area!=='local'||!view?.owner||view.owner!==reserve429.owner)return;
@@ -17164,9 +17209,53 @@ const now=Date.now();
   const hmTxt=h=>{const mm=Math.max(0,Math.ceil(h*60));if(mm<1)return '不到1分';const hh=Math.floor(mm/60),m2=mm%60;return hh?(m2?`${hh}小时${m2}分`:`${hh}小时`):`${m2}分`};
   // Reuse the already computed level targets. Match slots by UID even
   // when a shiny and a normal form of the same species share the team.
-  let teamEta,teamFold,teamHost,teamScreen,lastEtaLv557=null,lastEtaTeam557='',lastEtaOpen557=false;
+  let redData648=null,redDataLoading648=null,smartRedPlan648=null,redMemo648=null;
+  function ensureRedData648(){
+    if(redData648)return redData648;
+    if(!redDataLoading648){
+      redDataLoading648=Promise.all(['live','species','xp'].map(loadDataOnce)).then(([live,species,xp])=>{
+        redData648={live,species,xp};redMemo648=null;lastEtaLv557=null;
+        if(teamHost)renderTeamEta();
+        if(window.__pcpLv?.list)window.dispatchEvent(new Event('pcp-line615'));
+      }).catch(()=>{redDataLoading648=null});
+    }
+    return null;
+  }
+  function redTargets648(snap,lv){
+    if(!snap||!lv?.list?.length)return null;
+    const owner=PCP.ugOwner(snap),reserve=reserve429.owner===owner?reserve429.n:0;
+    const pack=ensureRedData648();
+    if(redMemo648&&redMemo648.snap===snap&&redMemo648.lv===lv&&redMemo648.reserve===reserve&&redMemo648.pack===pack)return redMemo648.map;
+    const pv=window.PCC.partyView429(snap);
+    const byUid=new Map(pv.mons.map(m=>[String(m.u),m]));
+    let doseMap=null;
+    if(pack){
+      smartRedPlan648??=window.PCC.smartCandyCache('red');
+      const plan=smartRedPlan648(pv,pack,reserve);
+      doseMap=new Map(plan.rows.map(row=>[String(row.uid),row]));
+    }
+    const map=new Map();
+    for(const x of lv.list){
+      if(x.lead)continue;
+      const uid=String(x.uid),L=window.PCC.RED615?.[x.r]??null;
+      let target=null;
+      if(L!=null){
+        if(x.l>=L)target={done:1,L};
+        else if(lv.cap&&lv.cap<L)target={L,blocked:true};
+        else{
+          const mon=byUid.get(uid);
+          const xp=window.PCC.xpTo({l:x.l,x:mon?.x||0,r:x.r},L,lv.mult);
+          target=xp==null||!(x.rate>0)?{L,blocked:true}:{L,h:xp/x.rate};
+        }
+      }
+      map.set(uid,{target,dose:doseMap?doseMap.get(uid)||null:x.dose});
+    }
+    redMemo648={snap,lv,reserve,pack,map};
+    return map;
+  }
+  let teamEta,teamFold,teamHost,teamScreen,lastEtaLv557=null,lastEtaTeam557='',lastEtaOpen557=false,lastEtaMode648='';
   function clearTeamNative(){
-    lastEtaLv557=null;lastEtaTeam557='';
+    lastEtaLv557=null;lastEtaTeam557='';lastEtaMode648='';
     teamHost?.querySelectorAll('[data-pcp-native-eta]').forEach(n=>n.removeAttribute('data-pcp-native-eta'));
     teamFold?.remove();
     document.getElementById('screen-team')?.removeAttribute('data-pcp-has-eta');
@@ -17191,8 +17280,9 @@ const now=Date.now();
     if(!host||!saveSnapshot?.team||!saveLv||saveApplied!==saveSequence){
       clearTeamNative();return;
     }
+    const owner648=PCP.ugOwner(saveSnapshot),lineMode648=cardLineMode648(owner648),red648=lineMode648==='red';
     const teamJoin557=saveSnapshot.team.filter(Boolean).join('|');
-    if(teamFold?.isConnected&&saveLv===lastEtaLv557&&teamJoin557===lastEtaTeam557&&!!teamFold.open===lastEtaOpen557)return;
+    if(teamFold?.isConnected&&saveLv===lastEtaLv557&&teamJoin557===lastEtaTeam557&&!!teamFold.open===lastEtaOpen557&&lineMode648===lastEtaMode648)return;
     const slots=[...host.querySelectorAll(':scope > .slot')];
     const ids=slots.map(slot=>slot.dataset.uid||'');
     if(!ids.some(Boolean)||ids.filter(Boolean).join('|')!==saveSnapshot.team.filter(Boolean).join('|')){
@@ -17200,6 +17290,7 @@ const now=Date.now();
     }
     prepareLv465();
     const targets=new Map(saveLv.list.map(m=>[String(m.uid),m]));
+    const redMap648=red648?redTargets648(saveSnapshot,saveLv):null;
     // Only passenger slots have an ETA. A capped leader can be at the very end of the box.
     const missing=new Set(ids.filter((id,i)=>i>0&&id&&!targets.has(id)));
     const capped=new Map();
@@ -17219,8 +17310,11 @@ const now=Date.now();
       const m=x||capped.get(id);
       if(!m){slots[i].removeAttribute('data-pcp-native-eta');return null}
       const label=window.__pcpSP?.sp?.[x?x.id:m.i]?.n||slots[i].querySelector('.name,.nm,.slot-name')?.textContent||'第 '+(i+1)+' 位';
-      const row=[label+(x?.sh||m.s?' ✨':''),m.l>=100?'可换人':!x?.green?'不喂':x.green.done&&!x.dose?'未分糖':eta(x.green,'可喂'),m.l>=100?'已满级':eta(x?.full,'已满级'),x?.green?.L||'',x?.est,m.l];
-      const tip=m.l>=100?'满级 · 可换人':!x?.green?'不喂 · 满级 '+row[2]:x.green.done?(x.dose?'可以喂糖':'本批未分糖'):x?.green?.L?x.green.L+'级 · '+row[1]:row[2];
+      const redInfo648=redMap648?.get(String(id));
+      const goalTarget=red648?redInfo648?.target||null:x?.green;
+      const goalDose=red648?redInfo648?.dose||null:x?.dose;
+      const row=[label+(x?.sh||m.s?' ✨':''),m.l>=100?'可换人':!goalTarget?'不喂':goalTarget.done&&!goalDose?'未分糖':eta(goalTarget,'可喂'),m.l>=100?'已满级':eta(x?.full,'已满级'),goalTarget?.L||'',x?.est,m.l];
+      const tip=m.l>=100?'满级 · 可换人':!goalTarget?'不喂 · 满级 '+row[2]:goalTarget.done?(goalDose?'可以喂糖':'本批未分糖'):goalTarget?.L?goalTarget.L+'级 · '+row[1]:row[2];
       if(slots[i].dataset.pcpNativeEta!==tip)slots[i].dataset.pcpNativeEta=tip;
       return row;
     }).filter(Boolean);
@@ -17241,10 +17335,13 @@ const now=Date.now();
     if(teamEta.parentNode!==teamFold)teamFold.append(teamEta);
     if(teamFold.parentNode!==host.parentNode||teamFold.nextElementSibling!==host)host.before(teamFold);
     screen?.setAttribute('data-pcp-has-eta','1');
-    lastEtaLv557=saveLv;lastEtaTeam557=teamJoin557;lastEtaOpen557=!!teamFold.open;
-    const sig=saveLv.mode+JSON.stringify(rows),summary=teamFold.firstElementChild;
+    lastEtaLv557=saveLv;lastEtaTeam557=teamJoin557;lastEtaOpen557=!!teamFold.open;lastEtaMode648=lineMode648;
+    const lineName=red648?'红线':'黄线',lineColor=red648?'#ffb5be':'#ffe18c',lineBorder=red648?'#7a4050':'#38516a';
+    const sig=lineMode648+'|'+JSON.stringify(rows),summary=teamFold.firstElementChild;
     if(summary.dataset.sig!==sig){
       summary.dataset.sig=sig;
+      summary.dataset.mode=lineMode648;
+      summary.style.borderColor=lineBorder;
       summary.style.gridTemplateColumns='repeat('+rows.length+',minmax(0,1fr))';
       summary.replaceChildren(...rows.map(([name,g,f,line,est,level])=>{
         const box=document.createElement('span'),label=document.createElement('span'),status=document.createElement('b');
@@ -17257,26 +17354,41 @@ const now=Date.now();
         const wait=fullOnly?f:g;
         status.textContent=wait==='可喂'?'可喂糖':wait.replace('小时','时').replace('不到1分','<1分');
         const goal=document.createElement('small');
-        goal.style.cssText='display:block;font-size:10px;line-height:1.5;color:'+(fullOnly?'#add7ff':'#ffe18c');
-        goal.textContent=level>=100?'已满级':fullOnly?(g==='未分糖'?'满级 · 未分糖':'满级 · 不喂'):'黄线 '+line+'级';
-        box.title=name+' · '+(fullOnly?'不喂糖到 100 级':level>=100?'已满级':line+' 级喂糖')+' · '+(est&&level<100?'预计 ':'')+status.textContent;
+        goal.style.cssText='display:block;font-size:10px;line-height:1.5;color:'+(fullOnly?'#add7ff':lineColor);
+        goal.textContent=level>=100?'已满级':fullOnly?(g==='未分糖'?'满级 · 未分糖':'满级 · 不喂'):lineName+' '+line+'级';
+        box.title=name+' · '+(fullOnly?(red648&&!line?'红线不喂，直练 100 级':'不喂糖到 100 级'):level>=100?'已满级':lineName+' '+line+' 级喂糖')+' · '+(est&&level<100?'预计 ':'')+status.textContent;
         box.setAttribute('aria-label',box.title);
         box.append(label,status,goal);return box;
       }));
     }
     if(!teamFold.open||teamEta.dataset.sig===sig)return;
-    teamEta.dataset.sig=sig;teamEta.replaceChildren();
+    teamEta.dataset.sig=sig;teamEta.dataset.mode=lineMode648;
+    teamEta.style.borderColor=lineBorder;
+    teamEta.replaceChildren();
     const cell=(text,color,align='right')=>{
       const el=document.createElement('span');el.style.color=color;el.style.textAlign=align;
       el.textContent=text;teamEta.append(el);return el;
     };
-    cell('当前等级','#aebfd4','left');cell('黄线','#ffe18c');cell('不喂到满级','#accbff');
+    cell('当前等级','#aebfd4','left');
+    const modeBtn=document.createElement('button');
+    modeBtn.type='button';modeBtn.dataset.pcp='team-eta-mode';modeBtn.dataset.mode=lineMode648;
+    modeBtn.textContent=lineName+' ⇄';
+    modeBtn.title='当前按'+lineName+'倒计时，点击切换到'+(red648?'黄线':'红线');
+    modeBtn.setAttribute('aria-label',modeBtn.title);
+    modeBtn.style.cssText='justify-self:end;cursor:pointer;touch-action:manipulation;font:inherit;line-height:1.3;padding:2px 7px;border-radius:8px;color:'+lineColor+';background:'+(red648?'#4c1824':'#402e0c')+';border:1px solid '+(red648?'#cc6173':'#b89243');
+    modeBtn.onclick=e=>{
+      e.preventDefault();e.stopPropagation();
+      if(!e.isTrusted||!owner648||owner648!==PCP.ugOwner(saveSnapshot))return;
+      setCardLine615(owner648,red648?'yellow':'red');
+    };
+    teamEta.append(modeBtn);
+    cell('不喂到满级','#accbff');
     for(const [name,g,f,line,est,level] of rows){
       const row=document.createElement('div');
       row.style.cssText='grid-column:1 / -1;display:grid;grid-template-columns:subgrid;align-items:center;border-top:1px solid #304357;padding:5px 0';
       const who=cell(name+' · '+level+'级','#f6f9ff','left');
-      const green=cell(line===100?'不分糖':g==='可喂'?'现在':g.replace('小时','时'),'#ffe18c');
-      if(line&&line<100&&g!=='可喂'){
+      const green=cell(line===100?'不分糖':g==='可喂'?'现在':g.replace('小时','时'),lineColor);
+      if(line&&line<100&&g!=='可喂'&&g!=='可换人'){
         const hint=document.createElement('small');hint.textContent='到 '+line+' 级';
         hint.style.cssText='display:block;font-weight:400;opacity:.9';green.append(hint);
       }
@@ -17284,10 +17396,20 @@ const now=Date.now();
       if(!CSS.supports('grid-template-columns','subgrid'))row.style.gridTemplateColumns='1.25fr 1fr 1fr';
       teamEta.append(row);
     }
-    cell('同队共用一份糖，第一位不分。满级时间按不喂糖、持续获得经验估算。','#aebfd4','left').style.gridColumn='1 / -1';
+    cell(red648?'当前按红线估算（0～1 阶不喂，2～5 阶 96/89/83/77 级），与详情卡吃糖策略同步。':'同队共用一份糖，第一位不分。满级时间按不喂糖、持续获得经验估算。','#aebfd4','left').style.gridColumn='1 / -1';
   }
   watchScreen('screen-team',renderTeamEta);
   onWin('pcp-save-ready',()=>{if(teamHost)renderTeamEta()});
+  onWin('pcp-line615',()=>{
+    if(teamHost)renderTeamEta();
+    if(window.__pcpLv?.list){
+      const m648=cardLineMode648(PCP.ugOwner(saveSnapshot));
+      const r648=m648==='red'?redTargets648(saveSnapshot,window.__pcpLv):null;
+      window.__pcpLvSig=m648+'|'+window.__pcpLv.list.map(x=>x.uid+JSON.stringify([window.__pcpLv.mode,x.green,x.full,x.dose,r648?.get(String(x.uid))||null])+(x.est?'e':'')).join(',');
+      try{window.__pcpBarRefresh&&window.__pcpBarRefresh()}catch(err){swallow588('hud.refresh',err)}
+    }
+  });
+  onWin('pcp-candy-settings',()=>{redMemo648=null;lastEtaLv557=null;if(teamHost)renderTeamEta()});
   onWin('pcp-afk',renderTeamEta);
   // Box: only score intersecting cells, never scan or simulate the entire collection.
   (() => {
@@ -17381,9 +17503,14 @@ const now=Date.now();
     const cell=(v,c,nm)=>v==null?'':v.done?`<i class="${c} ok">${v.L}级已到</i>`:`<i class="${c}">${v.L}级 ${v.blocked?'暂不可估':hmTxt(v.h)}</i>`;
     let folded=false;try{folded=localStorage.getItem('pcpLvFold')==='1'}catch(err){swallow588('hud.fold',err)}
     box.classList.toggle('fold',folded);
+    const red648=cardLineMode648(PCP.ugOwner(saveSnapshot))==='red';
+    const redMap648=red648?redTargets648(saveSnapshot,T):null;
+    const lvTag=red648?'红':'黄',lvCol=red648?'#ffb5be':'#ffe18c';
     const lvHtml=`<button type="button" class="pcp-lv-toggle" aria-expanded="${!folded}" title="展开或收起练级进度">${folded?'练级 ▸':'练级 ▾'}</button>`+(folded?'':learners.map(x=>{const n=(sp[x.id]&&sp[x.id].n)||'';
-      const dose=!x.green?'这只先不喂':x.dose?`${x.dose.ready?'已到':'到线后'}：${window.PCC.candyText(x.dose)} → 100级`:'参考线 · 本批未分糖';
-      return `<span class="pcp-lc" title="${n} ${x.l}级 ${x.r}阶 · ${dose}"><img src="${GAME}pokemon/${x.sh?'shiny/':''}${x.id}.png" alt="${n}"><i style="color:#ffe18c">黄${x.green?'':' · 不喂'}</i>${cell(!x.green||x.green.done&&!x.dose?x.full:x.green,'g')}${x.dose?.ready?`<i class="g">${dose}</i>`:''}</span>`}).join(''));
+      const ri=redMap648?.get(String(x.uid));
+      const tgt=red648?ri?.target||null:x.green,ds=red648?ri?.dose||null:x.dose;
+      const dose=!tgt?'这只先不喂':ds?`${ds.ready?'已到':'到线后'}：${window.PCC.candyText(ds)} → 100级`:'参考线 · 本批未分糖';
+      return `<span class="pcp-lc" title="${n} ${x.l}级 ${x.r}阶 · ${dose}"><img src="${GAME}pokemon/${x.sh?'shiny/':''}${x.id}.png" alt="${n}"><i style="color:${lvCol}">${lvTag}${tgt?'':' · 不喂'}</i>${cell(!tgt||tgt.done&&!ds?x.full:tgt,'g')}${ds?.ready?`<i class="g">${dose}</i>`:''}</span>`}).join(''));
     if(box.dataset.html===lvHtml)return;box.dataset.html=lvHtml;box.innerHTML=lvHtml;
     box.querySelector('.pcp-lv-toggle').onclick=e=>{e.stopPropagation();try{localStorage.setItem('pcpLvFold',folded?'0':'1')}catch(err){swallow588('hud.fold',err)}window.__pcpPaintLv(line);line.dispatchEvent(new Event('pcp-hud-layout'))};};
   // Evaluate on accepted saves, even between battles or while the route worker
@@ -17931,7 +18058,7 @@ const now=Date.now();
     if(same)TS0.farmLite++;else{TS0.farmFull++;try{notePace(S&&S.stats&&S.stats.battles)}catch(err){swallow588('save.pace',err)}
     try{F=farmCached(S)}catch(e){F=null}
     noteStones(S,F);}
-    try{prepareLv465();window.__pcpLv=saveLv;window.__pcpLvSig=window.__pcpLv&&window.__pcpLv.list?window.__pcpLv.list.map(x=>x.uid+JSON.stringify([saveLv.mode,x.green,x.full,x.dose])+(x.est?'e':'')).join(','):''}catch(e){window.__pcpLv=null}
+    try{prepareLv465();window.__pcpLv=saveLv;const m648=cardLineMode648(PCP.ugOwner(saveSnapshot));const r648=m648==='red'?redTargets648(saveSnapshot,saveLv):null;window.__pcpLvSig=window.__pcpLv&&window.__pcpLv.list?m648+'|'+window.__pcpLv.list.map(x=>x.uid+JSON.stringify([saveLv.mode,x.green,x.full,x.dose,r648?.get(String(x.uid))||null])+(x.est?'e':'')).join(','):''}catch(e){window.__pcpLv=null}
     try{window.__pcpWild=saveWild;const w583=window.__pcpWild;window.__pcpWildSig=w583&&w583.next?(w583.next.at+':'+w583.next.left+'|'+(w583.cur?.id??'')+':'+(w583.cur?.step??'')+'|'+(w583.up?.length||0)+':'+(w583.up?.[0]?.id??'')+':'+(w583.up?.[w583.up.length-1]?.id??'')):'';}catch(e){window.__pcpWild=null}
     let L=[];try{L=lines(F,S)}catch(err){swallow588('farm.lines',err)}
     // Keep only the displayed prediction during a same-chapter worker refresh.
