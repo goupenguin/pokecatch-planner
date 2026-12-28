@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|PLAN673|6.5.27 地下 选队 经验变化 待机 性能 塔蛋 异色家族 奖励 0.6.353 0.6.351 晶洞 化石 糖果工厂 横幅|chrome/core.js chrome/game.js|tests/plan673-ug-index.test.cjs tests/plan673-ug-bench.cjs tests/under522.ui.cjs tests/plan671-native.ui.cjs tests/vx647-load.ui.cjs tests/client673.cjs tests/plan653-rewards.test.cjs tests/plan673-rewards.ui.cjs tests/rewards444.ui.cjs QA-6.5.27.md|
 |PLAN672|6.5.26 自动重置 结冰洛托姆 基格尔德细胞 牙牙断牙 孵蛋 队员 菜单 负载|chrome/core.js chrome/game.js chrome/save-worker.js|tests/plan672-reset.test.cjs tests/plan672-reset.ui.cjs tests/plan672-catalog.test.cjs tests/friend490.test.cjs tests/vx647-load.ui.cjs QA-6.5.26.md|
 |PLAN671|6.5.25 首领 推荐 进场换队 好友借宠 连通地区 章节超级 地下替补 蒂安希训练 缓存|chrome/calc.js chrome/compute.js chrome/worker.js chrome/bg.js chrome/game.js chrome/app.js chrome/raid417.js chrome/evtworker.js chrome/idle416.js chrome/mega-shiny-guide630.js|tests/plan671-lineups.test.cjs tests/plan671-worker.test.cjs tests/plan671-native.ui.cjs tests/plan671-pairs.test.cjs tests/plan671-pairs.ui.cjs tests/plan671-lookup.bench.cjs QA-6.5.25.md|
 |PLAN670|6.5.24 首领 计算器 连通 地区 糖厂副本 选队 换队 地下派遣 速度比较|chrome/boss-calc584.js chrome/calc.js chrome/app.js|tests/plan670-available.test.cjs tests/plan670-available.official.cjs tests/plan670-available.ui.cjs tests/plan670-roster.bench.cjs QA-6.5.24.md|
