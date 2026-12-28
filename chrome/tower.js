@@ -703,7 +703,82 @@
     return {...result, record, paid, total, prior, delta, catchUp,
       rewardText:due+'通关 '+floor+' 层预计新增 '+label(net,false)+(base===floor?'':' · 比 '+base+' 层 '+label(diff,true))};
   }
-  root.PCT = {week477,key418,complete418,report418,trainingSession:sessionC05,nextTarget,record635,validGoal635,group184:id=>(catalog184??=engine252(Math,Date).Game).singleOf(id)||id,checkpoint184,compare184,trainingOrder,bpOf:f=>tower().bpOf(f),steps:f=>tower().steps(f),weekKey, signature, pool, plan, run, RULES:{SPEED_PACE:2.5}, set() {},
+  // Changing the goal never changes combat. Keep all completed single trials,
+  // including candidates that were below the previous target's cut.
+  function rankTraining640(samples,base,record,paid,filtered,target,fallback){
+    const {first,clock,ids,checked,week640:week}=samples,n=base.values.length;
+    const hits=values=>values.filter(f=>f>=target).length,before=hits(base.values),rows=[];
+    for(const x of samples.best){
+      const count=hits(x.values);
+      if(count>before||count===before&&x.gain>0)rows.push({...x,hits:count});
+    }
+    rows.sort((a,b)=>b.hits-a.hits||(a.hits===n?a.need-b.need:0)||b.gain-a.gain||a.need-b.need);
+    const reward=week477(week,{bestWeek:week,bestFloor:record,paid:{[week]:paid}},target,target-1);
+    const extra=reward.total?Object.fromEntries(Object.entries({bp:'floorBP',stepBP:'stepBP',eggs:'eggs',tower:'frame',towerElite:'gold',look:'look'})
+      .map(([k,v])=>[k,reward.total[v]-reward.prior[v]])):fallback?.();
+    if(!extra)return null;
+    return {kind:'tower',base,record,paid,rows,checked,total:ids.length,filtered,extra:null,steps164:null,team:undefined,
+      rotation:first,clock174:clock,samples635:samples,resume:checked<ids.length?samples:null,
+      next:{f:target,label:null,n,before,extra},flavor:null};
+  }
+  // Only the worker supplies play(). The page can consume a whole verified
+  // route or return null for a miss. Never run a simulation on the page.
+  function route640(res,play,progress){
+    const {rows,next,samples635:samples}=res,n=res.base.values.length;
+    const path=res.path174?.slice()||[rows[0]],selected=new Set(path.map(x=>x.u));
+    const routes=new Map(samples?.routes640||[]);
+    let index=res.next174??1,partial=res.partial174?.slice(),changed=false;
+    for(;index<rows.length;index++){
+      const prev=path.at(-1),u=rows[index].u;
+      if(prev.hits===n)break;
+      // The game picks in box order, independent of the order we trained in.
+      const key=JSON.stringify([...selected,u].sort());
+      let values=routes.get(key);
+      if(values!==null&&(!Array.isArray(values)||values.length!==n||!values.every(Number.isSafeInteger))){
+        if(!play)return null;
+        values=partial||[];
+        try{
+          const trial=play(selected,u);
+          while(values.length<n){
+            const floor=trial(values.length+1);
+            if(floor===null){values=null;break}
+            values.push(floor);
+          }
+        }catch(e){
+          if(e.message!=='timeout')throw e;
+          partial=values;break;
+        }
+        // null proves at least one member did not participate. Incomplete
+        // trials never enter this map, even when the deadline changes.
+        if(routes.size>=96)routes.delete(routes.keys().next().value);
+        routes.set(key,values);changed=true;
+      }
+      partial=undefined;
+      if(values){
+        const mean=values.reduce((s,v)=>s+v,0)/n,hits=values.filter(f=>f>=next.f).length;
+        if(hits>prev.hits||hits===prev.hits&&mean>prev.mean){
+          selected.add(u);path.push({u,mean,hits,gain:mean-prev.mean});
+        }
+      }
+      progress?.(index+1,true);
+    }
+    const out={...res,path174:path,next174:index,done174:index===rows.length||path.at(-1).hits===n};
+    if(partial)out.partial174=partial;else delete out.partial174;
+    if(changed&&samples){
+      out.samples635={...samples,routes640:[...routes]};
+      if(out.resume)out.resume=out.samples635;
+    }
+    return out;
+  }
+  function retarget640(previous,target,week){
+    const s=previous?.samples635;
+    if(!s||s.week640!==week||!validGoal635(target)||s.checked>96||s.checked!==s.best?.length||
+      !s.values?.length||s.clock!==previous.clock174||!s.best.every(x=>x.values?.length===s.values.length))return null;
+    const r=rankTraining640(s,previous.base,previous.record,previous.paid,previous.filtered,target);
+    if(!r||r.rows.length<2||r.next.before===s.values.length||r.rows[0].hits===s.values.length)return r;
+    return route640(r);
+  }
+  root.PCT = {rankTraining640,route640,retarget640,week477,key418,complete418,report418,trainingSession:sessionC05,nextTarget,record635,validGoal635,group184:id=>(catalog184??=engine252(Math,Date).Game).singleOf(id)||id,checkpoint184,compare184,trainingOrder,bpOf:f=>tower().bpOf(f),steps:f=>tower().steps(f),weekKey, signature, pool, plan, run, RULES:{SPEED_PACE:2.5}, set() {},
     ZH:{normal:'一般',fire:'火',water:'水',grass:'草',electric:'电',ice:'冰',fighting:'格斗',poison:'毒',ground:'地面',flying:'飞行',psychic:'超能力',bug:'虫',rock:'岩石',ghost:'幽灵',dragon:'龙',dark:'恶',steel:'钢',fairy:'妖精'},
     roster459,floorOf:(week, floor) => tower().floorOf(floor, week),
     themeOf:theme478,

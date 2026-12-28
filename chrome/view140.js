@@ -420,7 +420,7 @@ async function progress150(host,snap){
 function sampleKey635(s,job){
   const owner=PCP.ugOwner(s);
   return JSON.stringify(['v418',owner,'tower',null,[job.day,job.arg,job.taste,job.used,job.bay,job.start,job.b,job.team,job.goal,job.choices,null,
-    ['goal635',PCT.signature(job.snap),job.snap.under?.gems,!!job.quick,s.tower?.bestWeek,s.tower?.bestFloor,s.tower?.paid]]]);
+    ['goal640',PCT.signature(job.snap),job.snap.under?.gems,!!job.quick,s.tower?.bestWeek,s.tower?.bestFloor,s.tower?.paid]]]);
 }
 const towerKey577=(s,job)=>sampleKey635(s,job)+'|'+job.target635;
 const HOUR=3600000;
@@ -457,7 +457,10 @@ function controller(makeWorker,url,name,portrait){
     return JSON.stringify([s.items?.['exp-candy-big'],s.items?.['exp-candy-xl'],s.items?.['rare-candy'],s.under?.gems]);
   }
   function show(res,job){
-    if(job.kind==='tower'&&res.samples635)lastSamples635={key:job.sampleKey635,data:res.samples635};
+    // An exact hit for an older floor must not discard later group trials.
+    if(job.kind==='tower'&&res.samples635&&
+      (lastSamples635?.key!==job.sampleKey635||res.at>lastSamples635.res.at))
+      lastSamples635={key:job.sampleKey635,res};
     const by=new Map(job.snap.mons.map(x=>[String(x.u),x]));
     const old=res.members||[],changed=old.some(m=>{
       const x=by.get(String(m.u));return !x||x.i!==m.i||x.l!==m.l||x.r!==m.r||x.w!==m.w||!!x.s!==!!m.s||m.t304!==undefined&&m.t304!==JSON.stringify(x.taste||null);
@@ -618,8 +621,18 @@ function controller(makeWorker,url,name,portrait){
     const plans=ctx.plan,r=plans?.[plans?.['last|'+active+'|'+job.arg]?.key]?.res;
     if(r?.kind===active&&r.eventSignature&&r.eventSignature===PCP.eventSignature(s,active)&&
       (active==='candy'?r.type===job.arg:active==='bloc'&&r.taste===job.taste&&r.attempt===job.used+1&&+r.bid===+job.arg))job.team=r.team;
-    if(active==='tower'&&!refresh&&!more&&!route&&lastSamples635?.key===job.sampleKey635)
-      job.reuse635=lastSamples635.data;
+    if(active==='tower'&&!refresh&&owner&&lastSamples635?.key===job.sampleKey635){
+      const last=lastSamples635.res,samples=last.samples635;
+      if(!more&&!route){
+        const ranked=PCT.retarget640(last,job.target635,job.arg);
+        if(ranked)return finish(ranked);
+        job.reuse635=samples;
+      }else if(hit?.clock174===samples.clock&&hit.base.values.length===samples.values.length){
+        // Continue the requested answer, with newer evidence for the same seeds.
+        if(job.resume)job.resume={...job.resume,routes640:samples.routes640};
+        if(job.route174)job.route174={...hit,samples635:{...hit.samples635,routes640:samples.routes640}};
+      }
+    }
     if(active==='tower'&&!job.quick&&!job.resume&&!job.reuse635&&!job.route174&&PCT.report418){
       const version=(globalThis.browser||globalThis.chrome)?.runtime?.getManifest?.()?.version;
       const report=version&&PCT.report418(s,job.arg,version,plans,ctx.towerIdle);
@@ -642,6 +655,12 @@ function controller(makeWorker,url,name,portrait){
       if(job.kind==='candy')res.stock172=budgetStamp(job.snap);
       if(job.kind==='tower')res.signature=PCT.signature(job.snap);
       res.at=Date.now();expires=active==='tower'?Infinity:res.at+HOUR;
+      if(job.kind==='tower'&&res.samples635){
+        if(refresh||more){
+          for(const k of cache.keys())if(k.startsWith(job.sampleKey635+'|'))cache.delete(k);
+        }
+        lastSamples635={key:job.sampleKey635,res};
+      }
       if(cache.size>=8)cache.delete(cache.keys().next().value);
       cache.set(next,res);
       if(owner&&store)try{store.set({[slot]:{key:next,res}})?.catch(()=>{})}catch(_){}
