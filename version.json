@@ -1,11 +1,10 @@
 {
-  "version": "6.3.5",
-  "summary": "6.3.5：对战塔默认用上次纪录加 10 层，也能自选目标，按达标次数列出练谁、要多少糖和宝石。对战塔和糖果工厂按自动换人开启估算，没开会提醒。S、M 经验糖锁定出售，仍能喂。",
-  "sha256": "7dd95916a746b6643b6c495259d210d4cec463d8bd1964c084d563aa8bf22067",
-  "firefoxSha256": "b5d4d25daa434a0c2d6691bd7a3e6cc1a3d5c0e45e57d1174fef6f0c473211dc",
-  "userscriptSha256": "b97ffe394d41f4e61542621d6788b88fe2ddefa9e177ac198cb44de6fb13ff9d",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/97a1804a95467321962af3d4c4526fd7b110362a/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/97a1804a95467321962af3d4c4526fd7b110362a/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/97a1804a95467321962af3d4c4526fd7b110362a/pcplanner.user.js",
-  "revision": "97a1804a95467321962af3d4c4526fd7b110362a"
+  "version": "6.3.6",
+  "summary": "6.3.6：一键喂糖减少中途停顿。修好部分存档每颗糖都重读全盒的问题，逐颗核对扣糖和经验。确认慢时显示已喂数量，按下取消立即停。保留红黄线、神奇糖预留和 S、M 糖出售保护。",
+  "sha256": "c86c220db65c2913eaf55ed030e55e795ef19e13e0f6b41fa72b24d3e072d9e0",
+  "firefoxSha256": "1fc556d4239778d135068b3f02f0234d0f106f5ad44276695290b83d1183bec0",
+  "userscriptSha256": "08ef096b7d15dff416064cb1ceb586646cd2ac087f5bf0675d21da33560d9c69",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
