@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|NIGHT628|UI216 NIGHT627 十二洞 8小时 乘客队列 送回 天气 原生页操作|chrome/app.js chrome/game.js chrome/compute.js|scripts/test-hud454.py tests/night627.test.cjs tests/market72-original628.py QA-NIGHT628.md|
 |NIGHT627|UI216 NIGHT576 0.6.35 十二洞 挖墙 空转 冻结 8小时 手动心愿|chrome/game.js chrome/compute.js chrome/calc.js|tests/night627.test.cjs tests/night576.test.cjs scripts/test-ug-window216.cjs QA-NIGHT627.md|
 |PLAN661|6.5.11 首领 借宠 战斗速度 全胜 复测 喂糖 12趟 32趟|chrome/calc.js chrome/core.js chrome/boss-calc584.js chrome/game.js|tests/plan661-boss-pace.test.cjs tests/vx584-boss-calc.ui.cjs tests/time476.test.cjs tests/grad466.test.cjs tests/vx649-rare.ui.cjs tests/vx649-feed-counts.ui.cjs QA-6.5.11.md|
 |PLAN660|6.5.11 首领 计算器 口味 试喂 报错 切换 借宠 盒子|chrome/boss-calc584.js chrome/calc.js|tests/plan660-taste.test.cjs tests/plan660-render.test.cjs tests/vx584-boss-calc.ui.cjs tests/vx617-joint-watchdog.test.cjs QA-6.5.11.md|

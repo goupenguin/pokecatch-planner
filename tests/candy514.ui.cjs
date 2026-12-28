@@ -15,6 +15,7 @@ assert(/window\.real440=[at]/.test(native615));
 const engine=process.env.ENGINE407||'chromium';
 const content=fs.readFileSync('chrome/game.js','utf8').replace('function doses503(input,line,rules,useRare){','$&window.plans=(window.plans||0)+1;');
 async function run(kind,extra={}){
+ const fixtureURL=engine==='firefox'?(await require('./static454.cjs')())+'/':'https://pokecatch-online.app/';
  const browser=await play[engine].launch({headless:true});
  const page=await browser.newPage({viewport:{width,height},hasTouch:true,serviceWorkers:'block'});
  const errors=[];
@@ -24,12 +25,12 @@ async function run(kind,extra={}){
  try{
   await page.route('**/*',r=>{
    const p=new URL(r.request().url()).pathname;
-   if(r.request().url()==='https://pokecatch-online.app/')return r.fulfill({contentType:'text/html',body:'<!doctype html><html lang="zh-Hans" class="px"><head><meta charset="utf-8"></head><body>'+html+'</body></html>'});
+   if(r.request().url()===fixtureURL)return r.fulfill({contentType:'text/html',body:'<!doctype html><html lang="zh-Hans" class="px"><head><meta charset="utf-8"></head><body>'+html+'</body></html>'});
    if(/^\/(?:data\/)?[\w.-]+\.(js|css|json)$/.test(p)&&fs.existsSync('chrome'+p))return r.fulfill({path:'chrome'+p});
    if(/\.(?:png|gif|webp)$/.test(p))return r.fulfill({contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=','base64')});
    return r.abort();
   });
-  await page.goto('https://pokecatch-online.app/',{waitUntil:'domcontentloaded'});
+  await page.goto(fixtureURL,{waitUntil:'domcontentloaded'});
   await page.evaluate(build=>{
    const sub=[],store={};
    window.browser={runtime:{id:'simulation',getURL:x=>location.origin+'/'+x,getManifest:()=>({version:'4.0.39'}),sendMessage:async()=>({}),onMessage:{addListener(){}}},storage:{onChanged:{addListener(f){sub.push(f)}},local:{get:async k=>Object.fromEntries([].concat(k).map(key=>[key,store[key]])),set:async values=>{Object.assign(store,values);for(const f of sub)f(Object.fromEntries(Object.entries(values).map(([k,v])=>[k,{newValue:v}])),'local')},remove:async()=>{}}}};
@@ -43,8 +44,8 @@ async function run(kind,extra={}){
   await page.addScriptTag({content:read('zh440.js')});
   await page.addScriptTag({content:native615});
   await page.evaluate(kind=>{
-   const a=real440,E=a.Game,s=E.S||E.load();
-   Object.assign(s,{trainer:{id:103,since:123,name:'示例'},adv:{chapter:0,unlocked:101,gifts:{},badges:['Maître Hoenn','Maître Kalos'],nodes:[{name:'Route 1',type:'wild'}],node:0},
+   const a=real440,E=a.Game,s=E.load();
+   Object.assign(s,{trainer:{id:103,since:123,name:'示例'},adv:{layout:6,chapter:0,unlocked:101,gifts:{},badges:['Maître Hoenn','Maître Kalos'],nodes:[{name:'Route 1',type:'wild'}],node:0},
      team:[1,2,3],mons:[6,384,150].map((id,i)=>({...E.makeMon(id,i===1?99:100,{shiny:false}),rank:3,uid:i+1})),
      items:{'exp-candy-s':650},travelTo:['johto','hoenn','sinnoh','unova','kalos']});
    E.getMon(2).xp=E.xpForNext(99,E.getMon(2))-50000;
@@ -56,6 +57,9 @@ async function run(kind,extra={}){
     s.candyBig=false;s.candyRare=kind==='unset'?undefined:kind!=='noRare';s.items={'exp-candy-s':650,'rare-candy':kind==='reserve'?15:25};
    }
    s.under.gems={[a.Underground.rankOf(m).key]:kind==='long'?5:4};E.save(); E.load();
+   // Initialize the native badge migration before the first timed click.
+   if(a.Adventure.state.unlocked!==101)throw Error('Unexpected synthetic unlock after load');
+   E.save();
    if(kind!=='long'){const cur=E.getMon(2);cur.xp=E.xpForNext(78,cur)-(kind==='hold'?50000:1500);E.save()}
    document.querySelectorAll('.screen.active').forEach(el=>el.classList.remove('active'));
    document.getElementById('screen-team').classList.add('active');

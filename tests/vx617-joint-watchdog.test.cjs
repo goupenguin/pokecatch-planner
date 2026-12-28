@@ -325,7 +325,10 @@ async function testBrowserBehaviors() {
       for (const file of scripts) {
         await page.addScriptTag({ url: origin + '/' + file });
       }
-      await page.waitForFunction(() => !!window.__pcpHealthSummary600 && !!window.PCP);
+      // The watchdog scenario is an ambiguous bay with a synchronized game day.
+      // A storage write alone cannot establish that the save worker has acknowledged it.
+      await page.waitForFunction(() => !!window.__pcpHealthSummary600 && !!window.PCP &&
+        window.__pcpFastSave?.(['stats'])?.stats?.battles===10);
 
       // Seed pcpSnap so picker has valid snapshot
       await page.evaluate(async () => {

@@ -20,9 +20,9 @@ const own=[1,4,7,10,13,16].map(i=>mon(i)),ids=own.slice(0,3).map(x=>x.u),day=PCP
 const snap={seed:{id:2,since:3},mons:own,story:{unlocked:101,badges:[]},dexCaught:[479],dexShiny:[],
   ugGoal:'money',eventTeams:{'under:0':ids},under:{day,used:{},sent:1,slots:[],next:['flooded'],extra:1,regionBlocked:[],best:150}};
 const groups=['A','B'].map(PCP.inputHash),prefer={mode:'prefer',groups},only={mode:'only',groups};
-function officialWeather(){
+function officialWeather(current=false){
   const common=execFileSync('git',['rev-parse','--path-format=absolute','--git-common-dir'],{cwd:root,encoding:'utf8'}).trim();
-  const file=[root,path.dirname(common)].map(d=>path.join(d,'dist/public-0635b-app.js')).find(f=>fs.existsSync(f));
+  const file=current?process.env.PCP_PUBLIC_APP:[root,path.dirname(common)].map(d=>path.join(d,'dist/public-0635b-app.js')).find(f=>fs.existsSync(f));
   assert(file,'official 0.6.35 bundle is required');
   const src=fs.readFileSync(file,'utf8');
   const literal=(a,b)=>vm.runInNewContext('('+section(src,a,b)+')');
@@ -39,11 +39,22 @@ function officialWeather(){
   const t={STORY:{CHAPTERS:chapters,chaptersOf:()=>[100,101],REGIONS:[{key:'kalos'}],regionOf:ch=>({key:chapters[ch]?.reg})},
     CONFIG:{WEATHER:config,MEGA_CHAPTER:mega},Game:{now:()=>now,S:{adv:snap.story}},
     DAYTIME:{indexAt:night,index:()=>night(new Date(now)),indoorNode:()=>false}};
-  const ctx=vm.createContext({t,Es:t,l:t.Game.S,$r:()=>null});
-  t.Mega={open:vm.runInContext('('+section(src,'Nt=()=>{const Ne=t.STORY?.REGIONS',';return{isNew:').slice(3)+')',ctx)};
-  t.Game.regionDone=vm.runInContext('(()=>{'+section(src,'const Ds=h=>{const me=Math.max(...h)',',Yn=h=>Ds')+';return dr})()',ctx);
+  // Retain the archived Es extraction. Pin adapters for the two subsequent public builds.
+  const sha=require('node:crypto').createHash('sha256').update(src).digest('hex');
+  const builds={
+    cd5ebdd3b78b6384e06f3e8f38a896509d54ea5cdfa9539d42524a17f7c6ebba:
+      ['Rs','It=()=>{const Le=t.STORY?.REGIONS','const Ns=h=>{const he=Math.max(...h)',',Yn=h=>Ns','dr','l'],
+    a01ad7ce1a7f443b350689f72798802ebdee72b76c618d8e12c45731b1923ee4:
+      ['Os','qt=()=>{const Ge=t.STORY?.REGIONS','const ao=u=>{const oe=Math.max(...u)',',yo=u=>ao','uo','i']
+  };
+  if(current)assert(builds[sha],'Unrecognized weather fixture');
+  const [ns,openStart,begin,end,done,save]=builds[sha]||
+    ['Es','Nt=()=>{const Ne=t.STORY?.REGIONS','const Ds=h=>{const me=Math.max(...h)',',Yn=h=>Ds','dr','l'];
+  const ctx=vm.createContext({t,[ns]:t,[save]:t.Game.S,$r:()=>null,br:()=>null});
+  t.Mega={open:vm.runInContext('('+section(src,openStart,';return{isNew:').slice(3)+')',ctx)};
+  t.Game.regionDone=vm.runInContext('(()=>{'+section(src,begin,end)+';return '+done+'})()',ctx);
   for(const name of ['WEATHER','MegaChapters']){
-    const body=section(src,'Es.'+name+'=function(){','}(),Es.');
+    const body=section(src,ns+'.'+name+'=function(){','}(),'+ns+'.');
     vm.runInContext(body+'}()',ctx);
   }
   const raid=t.MegaChapters.RAIDS.find(x=>x.key==='abomasite');
@@ -75,7 +86,7 @@ function officialWeather(){
     }
   }
   assert(calm&&forced&&storm);
-  console.log('PASS official 0.6.35 WEATHER.current × 672 hours, Frost calm/wait',calm,'forced nights',forced,'Route 120 calm',storm);
+  console.log('PASS official '+ns+' WEATHER.current × 672 hours, Frost calm/wait',calm,'forced nights',forced,'Route 120 calm',storm);
 }
 function helpers(){
   const raw={groups:[' ','z','z',null,0,' a ',...Array.from({length:15},(_,i)=>String(i))],labels:{z:'x'.repeat(50),a:1,out:'ignored'}};
@@ -118,7 +129,7 @@ function daily(){
   }finally{PCC.bossWin=save}
   console.log('PASS daily 4 slots, quota, bots, legacy, win and zero-win damage guards');
 }
-helpers();officialWeather();daily();
+helpers();officialWeather();if(process.env.PCP_PUBLIC_APP)officialWeather(true);daily();
 
 function underground(){
   const cacheKey=priorityFriends=>PCJ.keyOf({k:'ugPicker',b:'flooded',bay:0,lend440:{priorityFriends}},snap,PCC.shinyCtx(snap),'633');
