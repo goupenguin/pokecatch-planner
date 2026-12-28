@@ -368,6 +368,16 @@ async function badges(page){
   await resume.waitFor();
   assert.equal(await resume.innerText(),'一键换队');
   assert.match((await inspect(page)).chip,/1\/2/);
+  const preview=page.locator('.pm-chip [data-plan640]');
+  assert.match(await preview.innerText(),/第 2 位 · 补上/);
+  assert.doesNotMatch(await preview.innerText(),/m7|f:|LocalName/);
+  if(process.env.PCP_SHOTS640){
+    const dir=process.env.PCP_SHOTS640;fs.mkdirSync(dir,{recursive:true});
+    const name=page.context().browser().browserType().name()+'-'+page.viewportSize().width;
+    assert(await preview.evaluate(n=>n.scrollWidth<=n.clientWidth+1));
+    assert(await resume.evaluate(n=>{const r=n.getBoundingClientRect();return n.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))}));
+    await page.screenshot({path:path.join(dir,'daily-'+name+'.png')});
+  }
   await page.evaluate(()=>{
     document.querySelector('#evt-seg [data-tab="lend"]').click();
     window.gestures633=0;
@@ -406,6 +416,8 @@ async function badges(page){
   const v=await receipt(page,daily);
   assert.deepEqual(v.post.priority,{mode:'prefer',groups:[hash]});
   assert.match(v.chip,/💖 优先好友/);
+  assert.match(v.chip,/补齐 5 位/);
+  assert.doesNotMatch(v.chip,/f:guest|LocalName/);
   await close(page);
   assert.equal(await page.locator('[data-pcp-pfr-btn],[data-pcp-pfr]').count(),0);
 }
@@ -442,6 +454,7 @@ async function matrix(browser,engine,width,height){
     await badges(page);
     await safety(page);
   });
+  if(process.argv.includes('--pick-summary-only'))return;
   await run(async page=>{await inject(page);await fallback(page)});
   await run(async page=>{
     await inject(page);

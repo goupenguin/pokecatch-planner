@@ -13,7 +13,8 @@ const src=take('function friendSlots472','let fillOpenPicker')+take('function ug
  take('function validEntry411','// Several activities')+
  take('function arReadSave(','function advNow')+take('function owner179(','function eligible179')+
  take('fillOpenPicker=async','function nextEventMove')+
- take('const valid=()=>matches()', 'stopFriend472();stopDuel91()',game.indexOf('function friendLane472'))+
+ take('const valid=()=>s.friend472===a&&matches()', 'const finish=text=>',game.indexOf('function friendLane472'))+
+ take('const priorityTag633=', ';\n')+';\n'+
  take('const apply=async(data,cached=false)=>','const previous=memo507.get(key);',game.indexOf('function friendLane472'))+
  'worker.onmessage=({data})=>apply(data);';
 const modes={legend:'zone:150',elite:'zone:9000150',mega:'zone:73831',league:'league:kanto',under:'under:0',daily:'raid:kanto'};
@@ -26,7 +27,7 @@ async function scenario(mode,change,retain){
  const save={trainer:{...seed},eventTeams:{[target]:slots.slice()},fl:{day,copies,used:{}}};
  const local=new Map(guests.map(m=>['lend440-'+PCP.inputHash(m.u),m]));
  const wanted=own.map(m=>m.u).concat([...local.keys()]);
- const a={size:daily?6:ids.length,day,daily,local,ug},s={day,target,size:a.size,owner:PCP.ugOwner({seed})};
+ const a={size:daily?6:ids.length,day,daily,local,ug},s={day,target,size:a.size,owner:PCP.ugOwner({seed}),friend472:a};
  let visibleIds=slots.slice(),status='',moves=0,reads=0;
  const pk={querySelectorAll:()=>visibleIds.map(uid=>({dataset:{uid}})),querySelector:()=>true};
  function mutate(){
