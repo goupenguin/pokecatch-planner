@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "6.5.14",
-  "description": "6.5.14：地下毕业队按现有成员列出先练的 30 只。重复地图一起试排十趟，比较再补 3 只或 6 只多挖几层。",
+  "version": "6.5.15",
+  "description": "6.5.15：同步成功后清除旧报错，手动同步显示本次结果。重新配对时停止旧请求，减少重复读档。",
   "browser_specific_settings": {
     "gecko": {
       "id": "{b527ddfa-b202-4855-9cf2-3094e3c1ab10}",
