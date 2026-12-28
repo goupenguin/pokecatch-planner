@@ -1,11 +1,11 @@
 {
-  "version": "6.5.2",
-  "summary": "6.5.2：升级保留培养队列、挂机设置和地下起层。旧快照不完整、每日记录损坏或本机空间不足时，首页仍能读取游戏数据。",
-  "sha256": "3dd5c16e377e06c32647096b91e6d94edb6f94d1b3c0541701ae219d1fa6ac93",
-  "firefoxSha256": "66184912466c006abd2abb08c2f33391d3629c5d603ef712be3ea3e2f4461d6c",
-  "userscriptSha256": "71b6e2eb35e4d7326f6fe40d7ec06434e4292220a47a83ed43dd1e574049bb94",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/67160f6533ec4c64a8c167792bd9218609893ac7/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/67160f6533ec4c64a8c167792bd9218609893ac7/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/67160f6533ec4c64a8c167792bd9218609893ac7/pcplanner.user.js",
-  "revision": "67160f6533ec4c64a8c167792bd9218609893ac7"
+  "version": "6.5.3",
+  "summary": "6.5.3：推币机等余额和按钮出现后再更新。重复存档时少查游戏厅和首领页，离开游戏后停止监听目标层数和培养队列。",
+  "sha256": "c01844bf71b410d220b8e41f6d136b1161d0ded36a39ab55eb03ed497922d8ec",
+  "firefoxSha256": "f1395e3cda11767f3fe389ef12aa5b2e3fccf4bab9549a81637c96f161e238e7",
+  "userscriptSha256": "4b433132b2b67506be78b145e1c94ad63792c0de4a78eadc4ddc0ed599b559bc",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/aca4e1030fb53b8a6aeea9037cb6dff28af3a66a/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/aca4e1030fb53b8a6aeea9037cb6dff28af3a66a/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/aca4e1030fb53b8a6aeea9037cb6dff28af3a66a/pcplanner.user.js",
+  "revision": "aca4e1030fb53b8a6aeea9037cb6dff28af3a66a"
 }
