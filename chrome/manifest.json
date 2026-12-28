@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "6.4.1",
-  "description": "6.4.1：挂机涨经验时，读档只检查变化的那几组队员。图鉴没变就沿用上次已确认的记录，换号、换队或同步中断时重新核对。",
+  "version": "6.4.2",
+  "description": "6.4.2：挂机涨经验时，读档只检查变化的那几组队员。图鉴没变就沿用上次已确认的记录，换号、换队或同步中断时重新核对。",
   "permissions": [
     "alarms",
     "storage",

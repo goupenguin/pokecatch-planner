@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|PLAN641|6.4.1 培养队列 共用库存 置顶 跳过 暂停 首页|chrome/vx570-ui.js chrome/endgame-view565.js chrome/app.js|tests/plan641-shared-queue.test.cjs tests/plan641-shared-queue.ui.cjs QA-6.4.1.md|
 |PLAN640|6.4.0 选队 推荐队 顺序 差异 好友 中断恢复 粉框 进度 describe640 #27|chrome/team-switch630.js chrome/game.js|tests/plan640-pick-summary.test.cjs tests/vx633-all-teamswitch-matrix.test.cjs tests/friend490.test.cjs QA-6.4.0.md|
 |VX638|6.3.9 图鉴 盒子 设置 首开 滚动 统计 切页 分批加载 carryPanel638 section600 audit7 dexExtras638 chrome/style.css|chrome/app.js chrome/core.js chrome/vx570-ui.js|tests/vx638-panel.test.cjs tests/vx600-tab-switch-perf.test.cjs tests/vx635-sync.test.cjs QA-6.3.9.md|
 |VX638S|6.3.8 终极培养 库存 神奇糖 预留 74 级 stockQuote638|chrome/vx570-ui.js chrome/endgame-view565.js chrome/app.js chrome/calc.js|tests/vx638-stock.test.cjs tests/vx638-stock.ui.cjs QA-6.3.8.md|
