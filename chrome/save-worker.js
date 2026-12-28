@@ -15,13 +15,23 @@ function roster441(rows,ids,owner,field){
   if(!Array.isArray(rows)||!ids.length)return new Map();
   const prior=rosters441.get(rows);
   if(prior&&prior.owner===owner&&prior.field===field&&ids.length===prior.ids.length&&ids.every((id,i)=>id===prior.ids[i]))return prior.members;
-  const want=new Set(ids),members=new Map();
-  for(const m of rows)if(m&&want.has(m[field])){
-    members.set(m[field],m);
+  const want=new Set(ids),members=new Map(),indices=new Map();
+  let i=-1;
+  for(const m of rows){
+    i++;
+    if(!m||!want.has(m[field]))continue;
+    members.set(m[field],m);indices.set(m[field],i);
     if(members.size===want.size)break;
   }
-  rosters441.set(rows,{owner,field,ids:ids.slice(),members});
+  rosters441.set(rows,{owner,field,ids:ids.slice(),members,indices});
   return members;
+}
+function carryParty639(prev,next,changed){
+  const prior=rosters441.get(prev);
+  if(!prior||changed.some(i=>prev[i]?.[prior.field]!==next[i]?.[prior.field]))return;
+  const members=new Map();
+  for(const [id,i] of prior.indices)members.set(id,next[i]);
+  rosters441.set(next,{...prior,members});
 }
 
 let loadedData,retryDataAt=0;const dataReady=()=>Date.now()<retryDataAt?null:loadedData ||= Promise.all(['live','wild','species','wx','xp'].map(n=>fetch((self.__PCP_BASE||'')+'data/'+n+'.json').then(r=>r.ok===false?null:r.json()).catch(()=>null))).then(([live,wild,sp,wx,xp])=>{LIVE=live;WILD=wild;self.__pcpSP=sp;self.__pcpWX=wx;XPD=xp;candyData={live,species:sp,xp};
@@ -176,6 +186,10 @@ function updatedAtSpan(raw){
 // Reuse large, exactly matched top-level JSON values. Only splice a verified
 // earlier canonical value; a nested key or a non-canonical document falls back.
 const fragments174=new Map();
+// One edge only. Keeping an old array on each new array would retain the
+// entire save history. Every consumer must match both ends by identity.
+let packedPatch639=null,decodedPatch639=null;
+const aligned639=new WeakSet();
 // A party need not be the first six entries. Keep the fast prefix path,
 // then compare canonical runs of 12 rows anywhere in the box. Delimiters
 // only locate candidates. Accept a change after parsing the complete run,
@@ -189,11 +203,11 @@ function changedBox547(raw,start,chunk){
     if(chunk.head+groups.join(',')+chunk.close!==chunk.text)return;
   }
   let cursor=start+chunk.head.length,copy;
-  const next=groups.slice();
+  const next=groups.slice(),indices=[];
   for(let i=0;i<groups.length;i++){
     if(i&&raw[cursor++]!==',')return;
     const text=groups[i];
-    if(raw.startsWith(text,cursor)){cursor+=text.length;continue}
+    if(raw.slice(cursor,cursor+text.length)===text){cursor+=text.length;continue}
     // Bound the work on insertions, reordered boxes and unrelated saves.
     let j=i+1,end=-1;
     for(;j<=Math.min(i+3,groups.length);j++){
@@ -211,16 +225,20 @@ function changedBox547(raw,start,chunk){
     for(let k=0;k<changed.length;k+=step)encoded.push(JSON.stringify(changed.slice(k,k+step)).slice(1,-1));
     if(encoded.join(',')!==part)return;
     copy??=rows.slice();
-    for(let k=0;k<changed.length;k++)copy[i*step+k]=changed[k];
+    for(let k=0;k<changed.length;k++){
+      const at=i*step+k;
+      copy[at]=changed[k];indices.push(at);
+    }
     for(let k=0;k<encoded.length;k++)next[i+k]=encoded[k];
     cursor=end;i=j-1;
   }
   if(!copy||!raw.startsWith(chunk.close,cursor))return;
   const end=cursor+chunk.close.length;
   if(raw[end]!==','&&raw[end]!=='}')return;
-  return {key:'mz',start,end,value:{...chunk.value,m:copy},groups:next};
+  return {key:'mz',start,end,value:{...chunk.value,m:copy},groups:next,indices};
 }
 function parseBlocks174(raw){
+  packedPatch639=null;
   if(raw.length<8192||!raw.startsWith('{'))return JSON.parse(raw);
   const found=[],pieces=[];let cursor=0;
   // If party XP changes, prove that the packed tail and its decoding
@@ -228,20 +246,23 @@ function parseBlocks174(raw){
   const chunk=fragments174.get('mz');
   let tail;
   for(const [key,x] of fragments174){
-    const at=raw.indexOf(x.prefix);
+    // The dex often follows a 200 KB box. A positional hint avoids scanning
+    // that box again. Root ownership and the exact value are checked below.
+    const at=x.at>=0&&raw.startsWith(x.prefix,x.at)?x.at:raw.indexOf(x.prefix);
+    x.at=at;
     if(at<0)continue;
     const start=at+x.prefix.length;
-    if(raw.startsWith(x.text,start)&&',}'.includes(raw[start+x.text.length]))
+    if(raw.slice(start,start+x.text.length)===x.text&&',}'.includes(raw[start+x.text.length]))
       found.push({key,start,end:start+x.text.length,value:x.value});
     else if(key==='mz'&&chunk.head&&raw.startsWith(chunk.head,start)){
       const from=chunk.suffix?raw.indexOf(chunk.suffix.slice(0,80),start+chunk.head.length):-1;
-      if(from>start&&raw.startsWith(chunk.suffix,from)){
+      if(from>start&&raw.slice(from,from+chunk.suffix.length)===chunk.suffix){
         const head=raw.slice(start,from);
         try{
           const test=JSON.parse(head+chunk.close);
           if(test.m?.length===12&&!head.includes('\\u')&&!head.includes('@pc174')){
             test.m=test.m.concat(chunk.value.m.slice(12));
-            found.push({key,start,end:from+chunk.suffix.length,value:test});
+            found.push({key,start,end:from+chunk.suffix.length,value:test,indices:[0,1,2,3,4,5,6,7,8,9,10,11]});
             tail=test;
           }
         }catch{}
@@ -272,6 +293,7 @@ function parseBlocks174(raw){
       // Retain the validated replacement, so the next heartbeat need not
       // decode the same twelve rows and walk the rest of the box again.
       const part=found.find(x=>x.key==='mz');
+      packedPatch639={prev:old.value,next:tail,indices:part.indices};
       old.text=raw.slice(part.start,part.end);old.value=tail;
       if(part.groups){old.groups=part.groups;old.suffix=null}
       continue;
@@ -306,7 +328,7 @@ function parseSave(raw){
   }
   if(previousRaw!==null&&updatedSpan){
     const [a,b]=updatedSpan, suffix=previousRaw.slice(b), end=raw.length-suffix.length;
-    if(end>=a&&raw.startsWith(previousRaw.slice(0,a))&&raw.endsWith(suffix)&&
+    if(end>=a&&raw.slice(0,a)===previousRaw.slice(0,a)&&raw.slice(end)===suffix&&
        /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$/.test(raw.slice(a,end))){
       // Keep object and roster identity. The display stamp is independent.
       saveTime435=PCP.validTime435(+raw.slice(a,end));
@@ -318,7 +340,7 @@ function parseSave(raw){
 // Use the page clock even if the worker uses a different timezone. Apart
 // from time, reuse the parsed save only after an exact
 // byte-for-byte comparison excluding validated root updatedAt.
-let slimSource174,rosterHash174,slimHour221,slimEpoch221;
+let slimSource174,rosterHash174,slimHour221,slimEpoch221,slimBlocks639;
 const traces488=new WeakMap(),drops499=new WeakMap(),boxFacts547=new WeakMap();
 let slimSave=null,slimDevice=null,slimSnapshot=null,slimSignature=null,slimCalcSig=null;
 // 0.4.21 轻量内容指纹 + 0.4.25 P-21 拆分 calcSig（剔除仅影响显示的 XP/钱/场次/节点，避免挂机练级触发重算调度）
@@ -353,6 +375,15 @@ function signatureJSON175(obj,snap,worker){
     return JSON.stringify(full);
   }
   return encoded.slice(0,i)+dexJSON175.text+encoded.slice(i+15);
+}
+// The same dex appears in the snapshot and both display keys. Reference the
+// exact text in the last acknowledged reply. No new player or unacknowledged
+// client can receive a reference. Null means the complete key was identical.
+function keyDelta639(current,prior,text){
+  if(current===prior)return null;
+  const start=current.indexOf('"dexShiny":'),base=prior.indexOf('"dexShiny":');
+  if(start<0||base<0||!current.startsWith(text,start)||!prior.startsWith(text,base))return current;
+  return [base,text.length,current.slice(0,start),current.slice(start+text.length)];
 }
 function sameMon123(a,b){
   let count=0;
@@ -393,7 +424,7 @@ function sameMonNoXp583(a,b){
   for(const _ in b)cb++;
   return ca===cb&&('x' in a)===('x' in b);
 }
-function fingerprints110(snap,quiet=false,worker174=false){
+function fingerprints110(snap,quiet=false,worker174=false,blocks639=false,patch639=null){
   const {imul,floor}=Math;
   let a=0x12345678,b=0x9abcdef0,c=0x23456789,d=0x89abcdef;
   const full=(x,y)=>{a=imul(a^x,16777619)+y|0;b=imul(b^y,2246822519)+x|0;b^=b>>>15};
@@ -401,7 +432,7 @@ function fingerprints110(snap,quiet=false,worker174=false){
   const mons=snap.mons||[];full(mons.length,7);calc(mons.length,11);
   if(!worker174){hashRows123=[];rosterHash174=null;restMemo583=null}
   hashRows123.length=worker174?mons.length:0;
-  const prior=worker174&&rosterHash174;
+  const prior=worker174&&!!rosterHash174?.blocks===blocks639&&rosterHash174;
   if(prior?.mons===mons){
     ({a,b,c,d}=prior);
   }else{
@@ -409,8 +440,18 @@ function fingerprints110(snap,quiet=false,worker174=false){
     // prefix. Only reuse a checkpoint after proving equal length and exactly
     // the same immutable rows, in order. Never compare digests for equality.
     let begin=0,reuseCalc=false;
-    const marks=worker174?[]:null;
-    if(prior&&prior.mons.length===mons.length){
+    const marks=worker174&&!blocks639?[]:null;
+    // Live readers opt into ordered 12-row blocks. Older callers keep their
+    // exact sequential signature. No checksum is used to skip a comparison:
+    // the parser and the slim projection must prove the same unchanged rows.
+    const partial=blocks639&&prior&&prior.mons===patch639?.prev&&mons===patch639.next;
+    const blocks=blocks639?(partial?prior.blocks.slice():new Array(Math.ceil(mons.length/12))):null;
+    const dirty=partial?[]:null;
+    if(dirty)for(const i of patch639.indices){
+      const n=floor(i/12);
+      if(n!==dirty[dirty.length-1])dirty.push(n);
+    }
+    if(!blocks639&&prior&&prior.mons.length===mons.length){
       let k=0;
       while(k<mons.length&&mons[k]===prior.mons[k])k++;
       begin=k-k%64;
@@ -425,7 +466,15 @@ function fingerprints110(snap,quiet=false,worker174=false){
       }
       if(onlyXp){reuseCalc=true;c=prior.c;d=prior.d}
     }
-    for(let i=begin;i<mons.length;i++){
+    const passes=blocks639?(dirty||blocks).length:1;
+    for(let p=0;p<passes;p++){
+      const n=dirty?dirty[p]:p;
+      const end=blocks639?Math.min(mons.length,(n+1)*12):mons.length;
+      if(blocks639){
+        begin=n*12;
+        a=0x12345678;b=0x9abcdef0;c=0x23456789;d=0x89abcdef;
+      }
+    for(let i=begin;i<end;i++){
       const m=mons[i],cached=hashRows123[i];
       if(cached&&(cached.m===m||sameMon123(cached.m,m))){
         const t=cached.stream;
@@ -461,7 +510,16 @@ function fingerprints110(snap,quiet=false,worker174=false){
       if(!reuseCalc){c=imul(c^0x55,16777619)+0xaa|0;d=imul(d^0xaa,2246822519)+0x55|0;d^=d>>>15}
       if(marks&&i%64===63)marks.push({a,b,c:reuseCalc?prior.marks[i>>6].c:c,d:reuseCalc?prior.marks[i>>6].d:d});
     }
-    if(worker174)rosterHash174={mons,a,b,c,d,marks};
+      if(blocks639)blocks[n]={a,b,c,d};
+    }
+    if(blocks639){
+      a=0x12345678;b=0x9abcdef0;c=0x23456789;d=0x89abcdef;
+      full(mons.length,7);calc(mons.length,11);
+      for(let n=0;n<blocks.length;n++){
+        const part=blocks[n];full(part.a,part.b);calc(part.c,part.d);
+      }
+    }
+    if(worker174)rosterHash174={mons,a,b,c,d,marks,blocks};
   }
   const all={};for(const k in snap)if(k!=='mons'&&k!=='readAt'&&k!=='savedAt435'&&k!=='src'&&k!=='_sig'&&k!=='_calcSig')all[k]=snap[k];
   const skip=new Set(['mons','readAt','savedAt435','src','_sig','_calcSig','money','battles','lastTick','pace','rst','wildN','capture505','items','buffs','eggs','eggLaid','eggProgress','eggTick','legTries','tradeDeadlines214','casino']);
@@ -508,8 +566,19 @@ function decodedSave(save){
     const same=decodedReady&&save.fmt===2&&decodedSource?.fmt===2&&save.mz===decodedSource.mz;
     const share=decodedReady&&save.fmt===2&&decodedSource?.fmt===2&&save.mz&&decodedSource.mz&&
       (same||JSON.stringify(save.mz.r)===JSON.stringify(decodedSource.mz.r)&&JSON.stringify(save.mz.w)===JSON.stringify(decodedSource.mz.w)&&save.mz.dx===decodedSource.mz.dx);
-    const reuse=share?{mons:same?decodedValue.mons:null,old:decodedSource.mz.m,decoded:decodedValue.mons,dex:save.dex===decodedSource.dex?decodedValue.dex:null}:null;
+    const indices=share&&!same&&packedPatch639?.prev===decodedSource.mz&&packedPatch639.next===save.mz&&
+      decodedValue.mons?.length===save.mz.m?.length?packedPatch639.indices:null;
+    const reuse=share?{mons:same?decodedValue.mons:null,old:decodedSource.mz.m,decoded:decodedValue.mons,changed639:indices,dex:save.dex===decodedSource.dex?decodedValue.dex:null}:null;
+    decodedPatch639=null;
     decodedValue=PCP.unpack?PCP.unpack(save,reuse):save;decodedSource=save;decodedReady=true;
+    if(indices){
+      const prev=reuse.decoded,next=decodedValue.mons;
+      decodedPatch639={prev,next,indices};
+      carryParty639(prev,next,indices);
+      const facts=boxFacts547.get(prev);
+      if(facts&&indices.every(i=>prev[i]?.id===next[i]?.id&&prev[i]?.i===next[i]?.i))boxFacts547.set(next,facts);
+      if(prev===favRows175&&indices.every(i=>!!prev[i]?.fav===!!next[i]?.fav&&(!next[i]?.fav||prev[i]?.uid===next[i]?.uid)))favRows175=next;
+    }
   }
   return decodedValue;
 }
@@ -678,7 +747,8 @@ self.onmessage=async event=>{
   }
   if(m.type!=='save')return;
   try{
-    const save=parseSave(m.raw);let snapshot,signature,calcSignature;
+    const save=parseSave(m.raw),blocks639=m.blocks639===true;
+    let snapshot,signature,calcSignature,patch639=null;
     if(!m.quiet110&&!m.delta174||m.lockOnly)quietBase123=null;
     if(m.lockOnly)hashRows123=[];
     if(m.lockOnly){
@@ -693,6 +763,7 @@ self.onmessage=async event=>{
         emptyOrSame(prev.under?.slots,state.under?.slots)&&emptyOrSame(prev.pension?.mons,state.pension?.mons)&&prev.trainer?.id===state.trainer?.id&&prev.trainer?.since===state.trainer?.since;
       const snapshot=identical?{...lastLockSnapshot,readAt:Date.now()}:PCP.lockSnapshot(state,stable?lastLockSnapshot:null);
       lastLockSource=state;lastLockSnapshot=snapshot;slimSource174=rosterHash174=null;
+      packedPatch639=decodedPatch639=null;
       const {mons,dexCaught,dexLost,dexHere,dexNormal,...live}=snapshot;
       const reuse=lockBase&&m.lockAck===lockBase.id&&(identical||stable&&lockBase.mons===snapshot.mons||sameCollection(snapshot,lockBase));
       if(!reuse)lockBase=m.id>0?{id:m.id,mons,dexCaught,dexLost,dexHere,dexNormal}:null;
@@ -718,19 +789,27 @@ self.onmessage=async event=>{
     }
     lastLockSource=lastLockSnapshot=lockBase=null;
     const epoch221=Math.floor(Date.now()/3600000);
-    if(save===slimSave&&m.device===slimDevice&&slimSnapshot&&slimHour221===m.pageHour221&&slimEpoch221===epoch221){
+    if(save===slimSave&&m.device===slimDevice&&slimSnapshot&&slimHour221===m.pageHour221&&slimEpoch221===epoch221&&blocks639===slimBlocks639){
       snapshot={...slimSnapshot,readAt:Date.now(),savedAt435:saveTime435};signature=slimSignature;calcSignature=slimCalcSig;
     }else{
       const now=decodedSave(save),old=slimSource174;
       const match=old&&slimSnapshot&&old.trainer?.id===now.trainer?.id&&old.trainer?.since===now.trainer?.since;
 
       const sameRun=match&&old.link?.to===now.link?.to&&sameSmall466(old.candy?.run,now.candy?.run);
-      const sameBox=sameRun&&old.mons===now.mons&&sameSmall466(old.pension?.mons,now.pension?.mons)&&sameSmall466(old.under?.slots,now.under?.slots);
+      const sameStorage=sameRun&&sameSmall466(old.pension?.mons,now.pension?.mons)&&sameSmall466(old.under?.slots,now.under?.slots);
+      const sameBox=sameStorage&&old.mons===now.mons;
+      // slim() may skip malformed rows and append daycare/underground members.
+      // Patch only a known one-to-one prefix with an unchanged appended tail.
+      const changed639=!sameBox&&sameStorage&&decodedPatch639&&decodedPatch639.prev===old.mons&&decodedPatch639.next===now.mons&&
+        aligned639.has(slimSnapshot.mons)&&decodedPatch639.indices.every(i=>now.mons[i]?.uid&&now.mons[i].id)?decodedPatch639.indices:null;
       snapshot=PCP.slim(now,{device:m.device,pageHour221:m.pageHour221},{drops499,boxFacts547,mons:sameBox?slimSnapshot.mons:null,
-        old:sameRun?old.mons:null,rows:slimSnapshot?.mons,dex:match&&now.dex===old.dex?slimSnapshot:null});
+        old:sameRun?old.mons:null,rows:slimSnapshot?.mons,aligned639,changed639,dex:match&&now.dex===old.dex?slimSnapshot:null});
+      if(changed639)patch639={prev:slimSnapshot.mons,next:snapshot.mons,indices:changed639};
       snapshot.savedAt435=saveTime435;
       slimSource174=now;
-      [signature,calcSignature]=fingerprints110(snapshot,!!m.quiet110,true);
+      [signature,calcSignature]=fingerprints110(snapshot,!!m.quiet110,true,blocks639,patch639);
+      if(patch639)carryParty639(patch639.prev,patch639.next,changed639);
+      slimBlocks639=blocks639;
       slimHour221=m.pageHour221;slimEpoch221=epoch221;slimSave=save;slimDevice=m.device;slimSnapshot=snapshot;slimSignature=signature;slimCalcSig=calcSignature;
     }
     let wild=null,lv=null,observation=null,pace=null,party=null;
@@ -842,12 +921,26 @@ self.onmessage=async event=>{
     if((m.quiet110||m.delta174)&&m.patch123){
       const last=quietBase123,mons=snapshot.mons;
       const owner=JSON.stringify(snapshot.seed);
-      quietBase123={id:m.id,owner,mons};
+      quietBase123={id:m.id,owner,mons,...(blocks639?{dex:dexJSON175,signature,calcSignature}:{})};
       if(last&&m.ack123===last.id&&owner&&owner===last.owner&&mons.length===last.mons.length){
         const changes=[];
-        if(last.mons!==mons)for(let i=0;i<mons.length;i++)if(mons[i]!==last.mons[i])changes.push([i,mons[i]]);
+        if(last.mons!==mons){
+          if(patch639?.prev===last.mons&&patch639.next===mons){
+            for(const i of patch639.indices)if(mons[i]!==last.mons[i])changes.push([i,mons[i]]);
+          }else for(let i=0;i<mons.length;i++)if(mons[i]!==last.mons[i])changes.push([i,mons[i]]);
+        }
         if(changes.length<mons.length/2){
           delta={ref:last.id,changes};snapshot={...snapshot,mons:undefined};
+          const d=dexJSON175;
+          if(blocks639&&d&&d===last.dex&&d.text.length>=512&&snapshot.dexShiny===d.dexShiny&&
+             snapshot.dexCaught===d.dexCaught&&snapshot.dexLost===d.dexLost&&
+             snapshot.dexHere===d.dexHere&&snapshot.dexNormal===d.dexNormal){
+            delta.dex639=true;
+            delete snapshot.dexShiny;delete snapshot.dexCaught;delete snapshot.dexLost;
+            delete snapshot.dexHere;delete snapshot.dexNormal;
+            signature=keyDelta639(signature,last.signature,d.text);
+            calcSignature=keyDelta639(calcSignature,last.calcSignature,d.text);
+          }
         }
       }
     }

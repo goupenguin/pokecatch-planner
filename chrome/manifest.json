@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "6.4.1",
-  "description": "6.4.1：培养页可排每天一两只，按置顶顺序共用神奇糖、经验糖、宝石和方块。支持按玩法优先、今天跳过和暂停，首页直达同一条队列。",
+  "version": "6.4.2",
+  "description": "6.4.2：挂机涨经验时，读档只检查变化的那几组队员。图鉴没变就沿用上次已确认的记录，换号、换队或同步中断时重新核对。",
   "permissions": [
     "alarms",
     "storage",

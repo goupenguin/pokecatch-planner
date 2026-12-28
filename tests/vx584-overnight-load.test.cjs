@@ -475,7 +475,7 @@ function makeWatchHarness(overrides = {}) {
         documentElement: root,
         hidden: false,
         querySelector: s => (s === '[data-pcp=minbar]' ? bar : null),
-        createElement: tag => (tag === 'button' ? btn : tag === 'div' ? perfDiv : { textContent: '' }),
+        createElement: tag => (tag === 'button' ? btn : tag === 'div' ? perfDiv : { dataset: {}, textContent: '' }),
         getElementById: () => null,
         addEventListener() {},
         removeEventListener() {}

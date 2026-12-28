@@ -1,11 +1,11 @@
 {
-  "version": "6.4.1",
-  "summary": "6.4.1：培养页可排每天一两只，按置顶顺序共用神奇糖、经验糖、宝石和方块。支持按玩法优先、今天跳过和暂停，首页直达同一条队列。",
-  "sha256": "9b47059628e96ffeb53b13a633a30aa4f09373b6fd8bdae10b696bb6afae2e74",
-  "firefoxSha256": "3f8ef867b5169e1acdc58ac83d732ff58ea1ef8226f2c63968e5510a52fa2212",
-  "userscriptSha256": "5f2a20e73be66efe0506b58448969a51ca0fe0a5864322d8b63323c025fc8684",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/af2226ee06bf255bd217e1049475929d1918b63b/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/af2226ee06bf255bd217e1049475929d1918b63b/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/af2226ee06bf255bd217e1049475929d1918b63b/pcplanner.user.js",
-  "revision": "af2226ee06bf255bd217e1049475929d1918b63b"
+  "version": "6.4.2",
+  "summary": "6.4.2：挂机涨经验时，读档只检查变化的那几组队员。图鉴没变就沿用上次已确认的记录，换号、换队或同步中断时重新核对。",
+  "sha256": "a53c6e72553df76a2833b6176ffaab47a109165258623b1c0273d8821ff0bd27",
+  "firefoxSha256": "a64339d2e531002d37d0cca9de669fcc19683ea3182848a6f01e00270ea48ac1",
+  "userscriptSha256": "8f4d3501e88293fd598ecfc2b2d4798312b7fda79d45b4c5f88a4b9c400e3001",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/e7afb630966178e7f75b2299b4ed3583eadc1833/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/e7afb630966178e7f75b2299b4ed3583eadc1833/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/e7afb630966178e7f75b2299b4ed3583eadc1833/pcplanner.user.js",
+  "revision": "e7afb630966178e7f75b2299b4ed3583eadc1833"
 }

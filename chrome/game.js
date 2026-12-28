@@ -1008,6 +1008,25 @@ function saveResult(m){
       if(m.delta.ref!==saveApplied||!saveSnapshot?.mons||saveSnapshot.lockOnly){
         saveBusy=false;saveCurrent=null;saveRaw=null;offerSave('resync',true);return;
       }
+      if(m.delta.dex639){
+        const restore=(part,old)=>{
+          if(typeof part==='string')return part;
+          if(!old||typeof old!=='string')return;
+          if(part===null)return old;
+          if(!Array.isArray(part)||part.length!==4)return;
+          const [from,len,head,tail]=part;
+          if(!Number.isSafeInteger(from)||!Number.isSafeInteger(len)||from<0||len<1||from+len>old.length||
+             typeof head!=='string'||typeof tail!=='string')return;
+          return head+old.slice(from,from+len)+tail;
+        };
+        const signature=restore(m.signature,saveSig),calcSignature=restore(m.calcSignature,saveCalcSig);
+        const {dexShiny,dexCaught,dexLost,dexHere,dexNormal}=saveSnapshot;
+        if(!signature||!calcSignature||!dexHere||!Array.isArray(dexCaught)||!Array.isArray(dexShiny)||
+           !Array.isArray(dexLost)||!Array.isArray(dexNormal)||JSON.stringify(saveSnapshot.seed)!==JSON.stringify(m.snapshot.seed)){
+          saveBusy=false;saveCurrent=null;saveRaw=null;offerSave('resync',true);return;
+        }
+        m={...m,signature,calcSignature,snapshot:{...m.snapshot,dexShiny,dexCaught,dexLost,dexHere,dexNormal}};
+      }
       // Firefox worker replies can be Xray wrappers. Build local objects before
       // patching. A write into the reply would throw after clearing the watchdog.
       // Only a nonempty patch writes rows. All other snapshot fields (including
@@ -1125,7 +1144,7 @@ function offerSave(why,force,raw=rawSave()){
     if(last&&last.id===saveSequence&&last.raw===raw&&last.lockOnly===pureAFK&&
        last.active===(!paused&&!pureAFK)&&last.rewards174===rewards174&&last.trace499===traceRequest499&&last.quiet110===quiet110&&last.needWildUp===needWildUp&&last.candy429===reserve429)return false;
   }
-  saveRaw=raw;const job={type:'save',candy429:reserve429,pageHour221:new Date().getHours(),id:++saveSequence,raw,delta174:true,ref566:true,rewards174,trace499:traceRequest499,device:navigator.userAgent.slice(0,60),why:why||'auto',active:!paused&&!pureAFK,lockOnly:pureAFK,quiet110,needWildUp,lockAck:lockBase?.id,patch123:why!=='resync'&&!saveFallback,ack123:saveApplied};
+  saveRaw=raw;const job={type:'save',candy429:reserve429,pageHour221:new Date().getHours(),id:++saveSequence,raw,delta174:true,ref566:true,blocks639:true,rewards174,trace499:traceRequest499,device:navigator.userAgent.slice(0,60),why:why||'auto',active:!paused&&!pureAFK,lockOnly:pureAFK,quiet110,needWildUp,lockAck:lockBase?.id,patch123:why!=='resync'&&!saveFallback,ack123:saveApplied};
   if(saveBusy)savePending=job;else sendSave(job);return true
 }
 function snapshot20(full=true){
