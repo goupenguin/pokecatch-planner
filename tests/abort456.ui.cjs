@@ -15,7 +15,7 @@ async function scenario(economy, phase, reason) {
       mock.eventTeams.candy = before.slice();
       store161();
       const snap = PCP.slim(mock);
-      const res = {kind:'candy',type:'rock',team:wanted,avg:50,eventSignature:PCP.eventSignature(snap,'candy')};
+      const res = candyResult654(snap,wanted);
       window.publish = () => browser.storage.local.set({pcpEvtPlan:{
         'last|candy|rock':{key:'abort456'},abort456:{at:Date.now(),res}
       }});

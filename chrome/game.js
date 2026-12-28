@@ -11719,14 +11719,18 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     }
     if(f.k==='candy'||f.k==='bloc'){const arg=f.k==='candy'?f.type:f.bid;
       const checked=PCP.checkedTeam403?.(SNAP,f.k,arg,f.taste,verified403[f.k]);
-      if(checked)return checked;
+      if(f.k==='candy'){
+        const daily=PCF.daily654(SNAP,arg,EVTP,verified403.candy,checked);
+        if(daily)return daily;
+      }else if(checked)return checked;
       if(!arg||!EVTP)return null;const l=EVTP['last|'+f.k+'|'+arg];const e=l&&EVTP[l.key];const r=e&&e.res;if(!r?.team||f.k==='candy'&&r.preview314||f.k==='bloc'&&r.taste!==f.taste||r.eventSignature!==PCP.eventSignature(SNAP,f.k))return null;
-      if(f.k==='candy'&&PCP.raidGuard106(SNAP).held.some(id=>r.team.some(u=>String(u)===id)))return null;
+      if(f.k==='candy'&&((r.trials314&&!r.pending314&&!r.failed314)||!Array.isArray(r.team)||
+        PCP.raidGuard106(SNAP).held.some(id=>r.team.some(u=>String(u)===id))))return null;
       if(r.pending314&&EVTP.resume314!==l.key){
         EVTP.resume314=l.key;
         try{B.runtime.sendMessage({pcp:'resume314',key:l.key})?.catch?.(()=>{})}catch(err){swallow588('team.sync',err)}
       }
-      const live=new Set(((SNAP&&SNAP.mons)||[]).filter(m=>!m.link89&&(!m.w||m.w==='box'||m.w==='team'||f.k==='bloc'&&m.w==='candy')).map(m=>String(m.u)));if(r.team.some(u=>!live.has(String(u))))return null;return {team:r.team,key315:l.key,at315:e.at,quick:!!(r.pending314||r.failed314),pending314:r.pending314,failed314:r.failed314,trials314:r.trials314,floor:r.avg,floors:r.floors,cal:r.cal||1,lo:r.lo,hi:r.hi,step:r.step,got:r.got,tastes:r.tastes||null,evt:f.k,full:r.full,time:r.time||null,rewards:r.rewards||null}}
+      const live=new Set(((SNAP&&SNAP.mons)||[]).filter(m=>!m.link89&&(!m.w||m.w==='box'||m.w==='team'||f.k==='bloc'&&m.w==='candy')).map(m=>String(m.u)));if(r.team.some(u=>!live.has(String(u))))return null;return {team:r.team,key315:l.key,at315:e.at,quick:!!(r.pending314||r.failed314||f.k==='candy'&&!r.trials314),pending314:r.pending314,failed314:r.failed314,trials314:r.trials314,floor:r.avg,floors:r.floors,cal:r.cal||1,lo:r.lo,hi:r.hi,step:r.step,got:r.got,tastes:r.tastes||null,evt:f.k,full:r.full,time:r.time||null,rewards:r.rewards||null}}
     if(f.k==='boss'){
       const suffix=f.bid+'|6'+(f.elite?'|e':''),tag='boss|'+suffix;
       let e=byTag(tag);
@@ -12502,6 +12506,10 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       const race=PCC.bossRace647?.({win:confirmed449.current,trial:confirmed449.currentTrial},confirmed449,confirmed449.upgrade);
       h+=race?'<div class="pm-r" data-race647>'+(exact640?'换前 → 换后':'当前队 → 候选队')+' · '+esc(race)+'</div>':
         '<div class="pm-r">换前 '+bossPct(confirmed449.current)+' → '+(exact640?'换后 ':'推荐 ')+bossPct(confirmed449.win)+' · 模拟胜率</div>';
+    }
+    if(f.k==='candy'&&!rec.quick&&rec.graduation654&&!compact){
+      const reason=PCF.reason654(rec.graduation654,rec.team,rec.floors,i=>SP?.[i]?.n||'#'+i);
+      if(reason)h+='<div class="pm-r" data-compare654>'+esc(reason)+'</div>';
     }
     if(f.k==='candy'&&rec.quick&&!applied315){
       h+='<div class="pm-r"><button type="button" class="pm-tg" data-pcp-resume="use315">先用初筛队</button> <button type="button" class="pm-tg" data-pcp-resume="retry315">重试复核</button></div>';
@@ -15254,6 +15262,7 @@ let liveEta33;
       if(teamKey==='wb'&&uids.some(uid=>source.wb?.used?.[uid]))throw Error('成员今天已经出战');
       await globalThis.PCTeamSwitch630.runEvent({
         picker,read,slots,target:uids,members,rule,daily:loan?.daily,check,settle:opts.settle214,
+        legalCandy:teamKey==='candy'&&!loan?list=>PCC.teamLegal(list,rule):null,
         progress:({type,uid,to})=>{
           const i=uids.indexOf(uid);
           if(type==='remove')sayProg('正在移出第 '+(to+1)+' 位队员');

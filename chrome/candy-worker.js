@@ -3,7 +3,10 @@ const noon=new Date(2026,11,13,12).getTime();
 let clock=noon;
 Date.now=()=>clock;
 importScripts((self.__PCP_BASE||'')+'turn-order.js',(self.__PCP_BASE||'')+'candy-engine.js');
-const order408=globalThis.PCPOrder408;
+// Equal speeds draw once per comparison. Use this browser's native builtin
+// without letting the hot loop switch to a different inlined small-array
+// algorithm partway through the same batch of simulated battles.
+const sortCandy654=(queue,roll)=>Reflect.apply(Array.prototype.sort,queue,[(a,b)=>b.spe-a.spe||roll()-.5]);
 const {Game,Adventure,CONFIG,WEATHER}=giantEngine;
 WEATHER.force('clear');
 const originalCap=giantEngine.STORY.levelCap;
@@ -113,7 +116,7 @@ let batch415=null;
 function batchKey415(x){
   // Native candy only. Tower opponents use day/type/floor and both XP rates
   // use currentRegion(unlocked). Keep chapter for the actual return to story.
-  return JSON.stringify([x.day,x.type,x.seed,x.autoSwitch,x.unlocked,x.badges,
+  return JSON.stringify(['native654',x.day,x.type,x.seed,x.autoSwitch,x.unlocked,x.badges,
     x.buddy,x.dexCaught,x.dexShiny,x.items,x.buffs,x.roam,x.giantContext]);
 }
 // A storage lookup and a worker message have different trust boundaries.
@@ -166,7 +169,7 @@ function replayTeam(input){
   if(fast415&&batch415?.scope===scope&&batch415.memo.unitNames405.size<768){
     Game.pcpReplay123=batch415.memo;
   }else if(candy&&input.native224){
-    Game.pcpReplay123={order408,objects:new WeakMap(),ids:new Map(),table:[],
+    Game.pcpReplay123={order408:sortCandy654,objects:new WeakMap(),ids:new Map(),table:[],
       direct481:[],dex481:fast415?{}:null,factory415:fast415?[]:null,chosen434:fast415?[]:null,status434:fast415?[]:null,power415:fast415?[Object.create(null),Object.create(null)]:null,
       matchup405:input.fast405!==false?new Map():null,move405:new Map(),unit405:new WeakMap(),unitNames405:new Map()};
     batch415=fast415?{scope,memo:Game.pcpReplay123}:null;
