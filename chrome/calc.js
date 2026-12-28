@@ -3023,7 +3023,8 @@ function zoneMode(){if(ZMODE)return ZMODE;ZMODE=new Map();
   return ZMODE}
 C.bossZone=bid=>LZT[bid]?.z||+bid;
 // Resolve only the copy attached to this saved zone or the active road.
-const zoneSaved507=(s,id)=>s.eventTeams?.['zone:'+(LZT[id]?.mc?9000000+Number(id):C.bossZone(id))];
+C.bossPresetKey646=id=>'zone:'+(LZT[id]?.mc?9000000+Number(id):C.bossZone(id));
+const zoneSaved507=(s,id)=>s.eventTeams?.[C.bossPresetKey646(id)];
 C.bossOwnIds647=(s,id)=>{
   const ids=s&&C.raidIds417(s,+id);
   if(!Array.isArray(ids)||ids.length!==6||ids.some(u=>u==null||String(u).startsWith('f:')))return null;

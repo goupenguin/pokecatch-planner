@@ -59,3 +59,101 @@ for(const kind of ['same','money','xp','sugar']){
   console.log(kind,times.sort((a,b)=>a-b)[3].toFixed(2),'ms median',calls,'shortlists');
 }
 assert.equal(extra,0,'irrelevant changes must not rerun dispatch or training');
+
+// The fixed route can level up between floors. A change in its live XP must
+// invalidate the full plan, worker key, idle route and any warm result.
+require('../chrome/idle416.js');
+const I=PCPIdle416,version='test',normal={k:'ugday',routeOnly:true},fixed={...normal,fixed252:true};
+const key=(snap,opts)=>J.keyOf(opts,snap,C.shinyCtx(snap),version);
+const idle=(snap,mode=true)=>I.route418(snap,PCP.ugRoster(snap),'standard',mode,version);
+const ordinary=J.run(normal,s,version);
+const f=fixture();
+f.travelTo=['kanto','johto','hoenn','sinnoh','unova','kalos'];
+f.under.sent=6;f.under.next=['flooded','crystal','volcanic','dark'];
+f.under.seqKnown252=true;
+f.mons=f.mons.slice(0,72).map(m=>({...m,l:65,x:0}));
+const xp=structuredClone(f);xp.mons[12].x=100;
+const extraSugar=structuredClone(f);extraSugar.items['exp-candy-s']=100;
+assert(C.candyRules(f)?.cap>65,'level-up fixture is live');
+assert.equal(key(f,normal),key(xp,normal));
+assert.notEqual(key(f,fixed),key(xp,fixed),'fixed worker key must include member XP');
+assert.notEqual(key(f,job),key(f,{...job,fixed252:true}),'full jobs must distinguish statistical and fixed modes');
+assert.equal(key(f,fixed),key(extraSugar,fixed));
+assert.equal(idle(f,false).key,idle(xp,false).key);
+assert.notEqual(idle(f).key,idle(xp).key,'idle key must include member XP');
+const fr=J.run(fixed,f,version);
+assert.equal(fr.fixedPlan252?.count,4);
+assert(I.usable418(idle(f),{tag:'ugday',res:fr}));
+assert(!I.usable418(idle(xp),{tag:'ugday',res:fr}),'fixed route must expire with XP');
+assert(I.usable418(idle(extraSugar),{tag:'ugday',res:fr}));
+const nFixed=count;
+const nextFixed=J.run({...fixed,warm:fr},xp,version);
+assert(count>nFixed,'stale warm route must recalculate');
+assert.deepEqual(nextFixed,J.run(fixed,xp,'cold646'));
+assert(!I.usable418(idle(f,false),{tag:'ugday',res:fr}));
+const sample=J.run(normal,f,version);
+assert.deepEqual(J.run({...normal,warm:fr},f,version),sample,'fixed warm answer must not leak into statistics');
+assert(PCP.ugRoster(xp).matches({tag:'ugday',res:sample},'ugday'));
+const warmOther=J.run({...normal,warm:{...sample,search:{...sample.search,mode:'fast'},income:-1}},f,version);
+assert.deepEqual(warmOther,sample,'search setting mismatch');
+console.log('PASS fixed route, XP, warm, statistical, worker and idle');
+const originalKey=key(s,normal);
+for(const [name,change] of [
+  ['rank',x=>x.mons[1].r--],['level',x=>x.mons[3].l--],
+  ['flavour',x=>x.mons[2].taste.up.atk=25],['moves',x=>x.mons[12].b=['tackle']],
+  ['used',x=>x.under.used={u4:1}],['reserved',x=>x.eventTeams['under:0']=['u7']],
+  ['out',x=>x.mons[0].w='pension'],['boss',x=>x.zoneTeam218=['u8']],
+  ['capacity',x=>x.under.sent=1],['owner',x=>x.seed.id+='x'],
+  ['theme',x=>x.under.next=['ancient']],['visibility',x=>x.under.shown=1],
+  ['candy factory',x=>x.candy={run:{mons:['u6']}}],['slot',x=>x.under.slots=[{bay:0,mons:['u1','u2','u3'],theme:'flooded',end:now+60000}]],
+  ['regional rule',x=>x.under.regionBlocked=['u5']],['game day',x=>x.under.day='2026-12-26'],
+  ['friend',x=>Object.assign(x.mons[3],{borrowed:true,sb:.18})],
+  ['shiny bonus',x=>x.mons[3].sb=.14],['override',x=>x.mons[8]._o={rank:1}],
+  ['sequence',x=>x.under.seq++],['start',x=>{x.under.top=100;x.ugStart602=50}],
+]){
+  const next=structuredClone(s);change(next);
+  assert.notEqual(key(next,normal),originalKey,name);
+  assert(!PCP.ugRoster(next).matches({tag:'ugday',res:ordinary},'ugday'),name);
+}
+assert.notEqual(key({...s,ugSearch:'fast'},normal),originalKey);
+assert.deepEqual(J.run(normal,{...s,money:5,items:{'exp-candy-s':20}},'cold-check'),ordinary);
+console.log('PASS daily eligibility, current day, owner, search and battle invalidations');
+
+// Exercise the exact snapshot sent by the panel, not just direct calls.
+const output=[];
+global.Worker=class{postMessage(msg){if(msg.t==='run')output.push(structuredClone(msg))}terminate(){}};
+require('../chrome/cache.js');
+function posted(snap,job){
+  output.length=0;
+  try{
+    const info=PCP_CACHE.schedule(snap,null,{game:{version:'test'}},'probe646',{jobs:[job],force:true});
+    assert.equal(info.need,1);
+    const m=output[0];assert(m?.snap);
+    assert.equal(m.jobs[0].key,J.keyOf(job,m.snap,C.shinyCtx(m.snap),m.ver),'page and solver keys must agree');
+    return m.snap;
+  }finally{PCP_CACHE.stop()}
+}
+const preset=[248,473,461,464,471,131,409,142,376].map((i,k)=>({u:'a'+k,i,w:'box',l:100,r:5,s:false}));
+const boss={...f,mons:preset,team:preset.slice(-6).map(m=>m.u),eventTeams:{'zone:145':preset.slice(0,6).map(m=>m.u),'zone:146':['unrelated']}};
+const bj={k:'boss',bid:145,size:6,noUps:1,rule:C.BOSSRULE.legend};
+const bs=posted(boss,bj);
+assert.deepEqual(C.raidIds417(bs,145),boss.eventTeams['zone:145']);
+assert(!bs.eventTeams['zone:146']);
+const br=J.run(bj,bs,'probe646');
+assert(C.bossMatches(J.tagOf(bj),boss,br));
+assert(!C.bossMatches(J.tagOf(bj),{...boss,eventTeams:{}},br));
+assert.notEqual(I.bossIdleKey579(J.tagOf(bj),boss,'probe646'),I.bossIdleKey579(J.tagOf(bj),{...boss,eventTeams:{}},'probe646'));
+const task=structuredClone(f);
+task.ugSearch='fast';task.ugStart=25;task.under.top=100;
+Object.assign(task.mons[6],{sb:.15,borrowed:true,statMult:1.05});
+Object.assign(task.mons[10],{_o:{rank:3}});
+const sent=posted(task,fixed);
+assert.equal(sent.ugSearch,'fast');
+assert.equal(sent.ugStart,25);
+assert(!sent.items);
+assert.equal(PCP.ugRoster(task).fixedStamp646(),PCP.ugRoster(sent).fixedStamp646());
+assert.equal(PCP.ugRoster(task).stamp(),PCP.ugRoster(sent).stamp());
+const fromWorker=J.run(fixed,sent,'probe646');
+assert(PCP.ugRoster(task).matches({tag:'ugday',res:fromWorker},'ugday'));
+assert.deepEqual(fromWorker,J.run(fixed,task,'direct646'));
+console.log('PASS panel worker snapshot, zone preset, idle and underground exact-route parity');

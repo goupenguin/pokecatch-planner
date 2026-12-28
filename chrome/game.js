@@ -8420,8 +8420,9 @@ function undergroundProgress(data){
     clearTimeout(bayTask.timer);bayTask.worker?.terminate();bayTask=null;
   }
   async function calculateBays(snap,roster,attempt=0,deadline=Date.now()+14750){
-    const key=roster.stamp(),item=routeItem418(snap,roster);
+    const item=routeItem418(snap,roster);
     if(!item)return;
+    const key=item.key;
     if(!ugActive()||paused||document.hidden||ticket8||busy8)return;
     cancelBays();
     const task=bayTask={key,percent:0,status:'0% · 估算中'};
@@ -8986,7 +8987,8 @@ function undergroundProgress(data){
     const candidate=ready&&currentSearch(entry)&&roster.matches(entry,'ugday')&&(useFixed?entry.res.fixedPlan252?.order224:!entry.res.fixedPlan252)?entry:null;
     const coreNow570=ready&&!candidate&&ugUnified568?.planEntry570&&ugUnified568.core570?ugCore565(snap):'';
     const cancelPlan570=coreNow570&&coreNow570===ugUnified568.core570&&currentSearch(ugUnified568.planEntry570)&&
-      (useFixed||!ugUnified568.planEntry570.res?.fixedPlan252)&&(ugUnified568.rows570||[]).length>0&&
+      (useFixed||!ugUnified568.planEntry570.res?.fixedPlan252)&&roster.freshXp646(ugUnified568.planEntry570.res)&&
+      (ugUnified568.rows570||[]).length>0&&
       ugUnified568.rows570.every(r=>roster.canPick(r.b,r.bay)&&roster.valid(r.team,r.bay)&&
         r.team.every((u,idx)=>{const m=roster.byUid.get(String(u));return m&&JSON.stringify(ugStats514(m))===JSON.stringify(r.stats514?.[idx])}))?
       ugUnified568.planEntry570:null;
@@ -9003,13 +9005,13 @@ function undergroundProgress(data){
     // and do not spawn a background multi-bay search while #evt-pick is open.
     const pickerOpen560=!!document.querySelector('#evt-pick.open');
     if(!result&&ugShared8&&ready&&!ticket8&&!busy8&&lastUgRoster?.day===PCP.ugDate()&&
-       ugShared8.res?.ugSig!==roster.stamp())ugRequested=true;
+       (ugShared8.res?.ugSig!==roster.stamp()||!roster.freshXp646(ugShared8.res)))ugRequested=true;
     if((result||null)!==ugShared8){ugShared8=result||null;window.dispatchEvent(new Event('pcp-ug-shared8'))}
     // Last departures must be usable with the route details collapsed.
     // Wait for native idle bays and confirmed saves, never dispatch in paint().
     const last164=ready&&roster.current&&roster.runs<=2&&!!document.querySelector('#ug-root .ug-bay.idle');
     if(!(ugRequested||last164)||!ready||result||ticket8||busy8||pickerOpen560)cancelBays();
-    else if(ugCalcSeen&&bayTask?.key!==roster.stamp())calculateBays(snap,roster);
+    else if(ugCalcSeen&&bayTask?.key!==routeItem418(snap,roster)?.key)calculateBays(snap,roster);
     const box=roster.byUid,goal=PCP.ugGoal(snap);
     const grid=document.querySelector('#screen-underground.active [data-ug-bays]');
     let list=grid?.parentElement.querySelector('[data-pcp-ug-route]');
@@ -11600,7 +11602,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     else if(rawCached&&roster.matches(rawCached,'ugday'))lastUgDay560={owner:owner560,day:day560,entry:rawCached};
     const pickFromDaily560=(entry,checkFloor=false)=>{
       const result=entry?.res;
-      if(!result||result.err||entry.tag!=='ugday'||result.goal!==PCP.ugGoal(SNAP)||!Array.isArray(result.plan))return null;
+      if(!result||result.err||entry.tag!=='ugday'||!roster.freshXp646(result)||result.goal!==PCP.ugGoal(SNAP)||!Array.isArray(result.plan))return null;
       const index=result.plan.findIndex(item=>item.b===f.b&&(item.bay==null||item.bay===bay));
       const item=result.plan[index];
       if(result.route&&index<0)return null;

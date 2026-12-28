@@ -170,7 +170,7 @@ function route418(snap,roster,search,fixed,ver){
   const day=roster.day,owner=G.PCP.ugOwner(snap);
   if(!owner)return;
   const mode=fixed&&snap.under.seqKnown252!==false&&Number.isSafeInteger(snap.under.seq);
-  const key=[ver,day,owner,search,mode?'sequence':'sample',roster.stamp()].join('|');
+  const key=[ver,day,owner,search,mode?'sequence|'+roster.fixedStamp646():'sample',roster.stamp()].join('|');
   return {key,snap,roster,search,fixed:mode,ver,day,owner};
 }
 function request418(item,base,deadline=Date.now()+19500){
@@ -243,7 +243,7 @@ function bossIdleKey579(tag,snap,ver,mode575){
   const mKey=mode575&&Number.isInteger(mode575.tier)?mode575.tier+':'+(mode575.chroma?1:0):'';
   const wx=snap.bossWeather?.[bid]||'';
   const ni=snap.bossNight?1:0;
-  return [ver,day,owner,tag,stage,mKey,C.roster91(snap),wx,ni].join('|');
+  return [ver,day,owner,tag,stage,mKey,C.roster91(snap),wx,ni,C.bossOwnStamp647?.(snap,bid)||''].join('|');
 }
 function bossTargets579(snap,ver,limit=3){
   const C=G.PCC,P=G.PCP;
