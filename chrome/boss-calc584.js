@@ -453,7 +453,8 @@
   function resetOwner(){
     cancelFriendRead?.();
     invalidateRanking();
-    clearTimeout(debounceTimer);debounceTimer=0;
+    if(debounceTimer)clearTimeout(debounceTimer);
+    debounceTimer=0;
     historyMemo662=ownChoiceMemo617=spChoiceMemo617=null;
     Object.assign(state,{owner:'',bid:0,bossQuery:'',slots:Array(6).fill(null),baseline:null,
       baselineSlots:null,lastResult:null,friends:[],friendsStatus:'idle',refreshAt:null,onlyFriends:false,visibleOnly:false,

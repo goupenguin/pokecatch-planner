@@ -334,7 +334,7 @@ async function testBrowserBehaviors() {
 
       // (A) Test solve161 8s Watchdog:
       // Both bay 0 and bay 1 have theme "水淹" (flooded), and heading "地下通道" omits bay number -> !Number.isInteger(bay) -> "正在确认队伍编号"!
-      // Intercept 8000ms setTimeout to fast-forward the real watchdog timer callback in 80ms and verify it flips to "未能确认队伍编号" + [data-retry97="1"] even on 390px mobile economy110!
+      // Intercept 8000ms setTimeout to fast-forward the real watchdog timer callback in 180ms and verify it flips to "未能确认队伍编号" + [data-retry97="1"] even on 390px mobile economy110!
       const watchdogRes = await page.evaluate(async () => {
         const pk = document.getElementById('evt-pick');
         pk.querySelector('#evt-pick-head h2').textContent = '地下通道'; // ambiguous bay number
@@ -349,10 +349,18 @@ async function testBrowserBehaviors() {
         };
         try {
           pk.classList.add('open');
-          await new Promise(r => origSetTimeout(r, 90));
-          const initialChip = document.querySelector('.pm-chip')?.innerText || '';
-          await new Promise(r => origSetTimeout(r, 220));
-          const expiredChip = document.querySelector('.pm-chip')?.innerText || '';
+          // A busy renderer can mount the picker later than the former 90ms
+          // snapshot. Require both real states instead of racing page startup.
+          const waitForChip = async text => {
+            const start = performance.now();
+            for (;;) {
+              const chip = document.querySelector('.pm-chip')?.innerText || '';
+              if (chip.includes(text) || performance.now() - start >= 3000) return chip;
+              await new Promise(r => origSetTimeout(r, 10));
+            }
+          };
+          const initialChip = await waitForChip('正在确认队伍编号');
+          const expiredChip = await waitForChip('未能确认队伍编号');
           const hasRetry = !!document.querySelector('.pm-chip [data-retry97="1"]');
           pk.querySelector('[data-evt-close]').click();
           await new Promise(r => origSetTimeout(r, 80));
