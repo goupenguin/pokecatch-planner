@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|VX636|6.3.6 一键喂糖 中途卡顿 经验糖 神奇糖 取消 回执 红线 黄线 extractMon576 fastReceipt576 run503 #43 #91|chrome/game.js chrome/app.js|tests/vx636-receipt.test.cjs tests/vx636-feed.ui.cjs tests/vx636-safety.ui.cjs tests/candy514.ui.cjs tests/feedthumb551.ui.cjs tests/feed615.ui.cjs QA-6.3.6.md|
 |VX635|6.3.5 对战塔 目标层数 纪录 自动换人 自动替换 糖果工厂 S M 经验糖 出售 #38|chrome/tower.js chrome/view140.js chrome/training140.js chrome/app.js chrome/game.js chrome/cf.js chrome/core.js chrome/evtworker.js|tests/vx635-target.test.cjs tests/vx635-target.ui.cjs tests/vx635-shop.ui.cjs tests/sellqa505.test.cjs tests/vx635-sync.test.cjs QA-6.3.5.md|
 |VX634|6.3.4 结冰洛托姆 自动重置 第1步 进度页 rotom-frost 47903 pcpRotomScreen634|chrome/game.js|tests/vx634-frost-step.test.cjs QA-6.3.4.md|
 |VX617|6.1.7 正在合排 自动组队 卡住 卡死 好友借宠 request-friends584 readFriendsAnyTab584 solve161 看门狗 waitWatch161 doSetEventTeam 编队弹窗残留 interrupt514 friendLane472 previewUnified568 friendKey507 reqId582 27 30 31 32 93|chrome/game.js chrome/boss-calc584.js chrome/bg.js|tests/vx617-joint-watchdog.test.cjs tests/friendcache507.ui.cjs QA-6.1.7.md|
