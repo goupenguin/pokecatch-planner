@@ -1,11 +1,10 @@
 {
-  "version": "6.4.9",
-  "summary": "6.4.9：一键喂糖时减少经验条、属性表和库存的重复刷新检查。每颗仍核对扣糖和经验，可随时取消。",
-  "sha256": "770cac08194e79b20f06d8b579fdd0d3d49d822bfac22a2b08ee6bb5669a440f",
-  "firefoxSha256": "7eb325d301a45dd36280736f57d6826e369fc4c94cc9afd793ba3792f1e87ea7",
-  "userscriptSha256": "68921b19e2aae958935bf300c7443e28adfed6a58bd587e26ba499827e5dacf8",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/0ab3a853fbea9a09784ca820c2af1ed397d30ede/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/0ab3a853fbea9a09784ca820c2af1ed397d30ede/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/0ab3a853fbea9a09784ca820c2af1ed397d30ede/pcplanner.user.js",
-  "revision": "0ab3a853fbea9a09784ca820c2af1ed397d30ede"
+  "version": "6.5.0",
+  "summary": "6.5.0：地下普通派遣不再因经验和糖果变化反复重算。精算会核对途中升级，首领按本区预设队比较用时。",
+  "sha256": "9d0cd6e32bba9b840d343a03d882c580ccf452874243cbd04d8f443f36a949c9",
+  "firefoxSha256": "6561b7272989b3656e01ecc327d88500062e69bca6a5a224c31ccd5a736ec2c6",
+  "userscriptSha256": "01994e6895accc2023e7bad88dccea395a18518358e561091e7c04f20f1efdc0",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
