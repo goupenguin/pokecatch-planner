@@ -1,11 +1,10 @@
 {
-  "version": "6.5.13",
-  "summary": "6.5.13：首领试算只比较本号当前列表，支持锁定好友。换号、断线或好友撤回后清除旧排名，保留手动试算队。",
-  "sha256": "8b227f4a8d7226ccb753384ee8153bc511d3542de46d1472b6cc62b8df5cf0ec",
-  "firefoxSha256": "340c26333bbd9fc3d58abf13e932b7e99e5b8b7dc53e4acc151eb30f01d018e4",
-  "userscriptSha256": "a7c1575ac59af45fc7e414da67795015ffc55ec3007c41c6d2d1ee092f0ea3fb",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/50708e294e70ed226870672607de49ec71cf5635/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/50708e294e70ed226870672607de49ec71cf5635/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/50708e294e70ed226870672607de49ec71cf5635/pcplanner.user.js",
-  "revision": "50708e294e70ed226870672607de49ec71cf5635"
+  "version": "6.5.14",
+  "summary": "6.5.14：地下毕业队按现有成员列出先练的 30 只。重复地图一起试排十趟，比较再补 3 只或 6 只多挖几层。",
+  "sha256": "548817e7fdc31bfc1e2a86b13d36ac8e3a856184f29fd2b09328664a9a579f0f",
+  "firefoxSha256": "f9dedf1a989c5459a001e3fac3ad9389ee074c3bfac73ab969bc0255100ad816",
+  "userscriptSha256": "9642b5681f92d153327cc5f4b0e479493bebf1a22b8e7abe22ffbf350c0b41c0",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
