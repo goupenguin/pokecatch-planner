@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "6.4.5",
-  "description": "6.4.5：糖厂培养推荐会跳过确定能过的楼层。仅调整站位时，先核对首发和换人顺序，再沿用不受影响的成绩。每队仍比较 12 趟。",
+  "version": "6.4.6",
+  "description": "6.4.6：培养队列可优先安排挂机乘客。保留首位和未到换人等级的成员，今天跳过的成员不再补位。默认关闭。",
   "browser_specific_settings": {
     "gecko": {
       "id": "{b527ddfa-b202-4855-9cf2-3094e3c1ab10}",
