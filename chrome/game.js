@@ -6939,10 +6939,14 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
     return {x,y}}
   // 每轮只读取一次控件布局，优先保留原位置。
   const entrySelector456='#screen-raid.active [data-raid-drawer],#screen-map.active .mp-row[data-ch]';
-  let FDC=null,FDT=0,FDW='';
+  let FDC=null,FDT=0,FDW='',teamFit653=null;
   function freeDefault({width,height,limit}){
-    const w=width||48,h=height||44,t=Date.now();
-    const key=[innerWidth,innerHeight,w,h,hudPage418].join('/');
+    const team=!MINI&&innerWidth>640&&document.getElementById('screen-team')?.classList.contains('active');
+    const canFit=team&&hudMode===2&&!HMAN&&!HSHR;
+    // A resize caused by our own height limit must not remove and reapply it.
+    const fitted=canFit&&teamFit653&&height===teamFit653.max;
+    const w=width||48,h=fitted?teamFit653.full:height||44,t=Date.now();
+    const key=[innerWidth,innerHeight,w,h,hudPage418,team,canFit].join('/');
     if(FDC&&FDW===key&&t>=FDT&&t-FDT<20000)return FDC;
     FDT=t;FDW=key;
     if(MINI&&raidView416){
@@ -6959,7 +6963,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
       for(const x of [8,innerWidth-w-8])choices.push(limit(x,y));
     }
     const costs=choices.map(()=>0);
-    const teamRects=!MINI&&innerWidth>640&&document.getElementById('screen-team')?.classList.contains('active')?[]:null;
+    const teamRects=team?[]:null;
     const extra=raidView416?',.screen.active .map-head,#topbar .side-wallet,[data-pcp=tower-advice] summary,[data-pcp=training-fold]>summary':'';
     const sel='button,[role=button],a,input,select,.info-tip,[data-pcp=market72] summary,'+entrySelector456+extra;
     const roots=[];
@@ -6998,14 +7002,28 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
     // neither edge fits, slide into a gap using the boxes we already read.
     if(teamRects&&!costs.includes(0)){
       teamRects.sort((a,b)=>b.right-a.right);
-      for(const y of new Set(choices.map(p=>p.y))){
+      const gapAt=(y,bottom)=>{
         let right=innerWidth-4;
         for(const r of teamRects){
-          if(r.top>=y+h+1||r.bottom<=y-1)continue;
+          if(r.top>=bottom+1||r.bottom<=y-1)continue;
           if(right-r.right>=w+2)break;
           right=Math.min(right,r.left);
         }
-        if(right>=w+6)return FDC=limit(Math.floor(right-w-1),y);
+        return right>=w+6?Math.floor(right-w-1):null;
+      };
+      for(const y of new Set(choices.map(p=>p.y))){
+        const x=gapAt(y,y+h);
+        if(x!==null)return FDC=limit(x,y);
+      }
+      // With all tools expanded the search bar may occupy the top few
+      // pixels of the only gap. Keep the largest usable scrolling area.
+      if(canFit){
+        const bottom=innerHeight-8;
+        const starts=new Set(teamRects.map(r=>Math.ceil(r.bottom+1)).filter(y=>y>bottom-h&&bottom-y>=h/2));
+        for(const y of [...starts].sort((a,b)=>a-b)){
+          const x=gapAt(y,bottom);
+          if(x!==null)return FDC={x,y,fit:{max:bottom-y,full:h}};
+        }
       }
     }
     return FDC=choices[costs.indexOf(Math.min(...costs))];
@@ -7024,7 +7042,10 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
     if(line.classList.contains('scrollable')!==sc566)line.classList.toggle('scrollable',sc566);
     if(!box)return;
     const d=POS||freeDefault(box);
-    const c=box.limit(d.right?innerWidth-box.width-4:d.x,d.bottom?innerHeight-box.height-4:d.y);
+    if(d.fit)placeStyle443('max-height',d.fit.max+'px');
+    else if(teamFit653)line.style.removeProperty('max-height');
+    teamFit653=d.fit||null;
+    const c=d.fit?d:box.limit(d.right?innerWidth-box.width-4:d.x,d.bottom?innerHeight-box.height-4:d.y);
     placeStyle443('left',c.x+'px');
     placeStyle443('top',c.y+'px');
     placeStyle443('bottom','auto');
@@ -7467,7 +7488,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
     try{window.__pcpPaintWildGrid&&window.__pcpPaintWildGrid(line)}catch(err){swallow588('hud.wild',err)}
     try{window.__pcpPaintLv&&window.__pcpPaintLv(line)}catch(err){swallow588('hud.paint',err)}
   }
-  // A countdown in the collapsed bar still needs a fresh value for reopening.
+  // Small and medium modes hide the countdown, even with the tools open.
   // Observe only this synchronous update. Any visible change (including a
   // footer button, a lock or a new row) still gets a full position check.
   function hiddenCounter651(){
@@ -7553,7 +7574,8 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
     const wildKey=window.__pcpWildSig||'';
     if(hsig===HSIG&&line.style.display==='flex'){
       if(wildKey===wildKey651)return;
-      if(!MINI&&!pureAFK&&!economy110&&!dg&&!rz&&hudMode<2&&line.dataset.compact==='1'&&
+      if(!MINI&&!pureAFK&&!economy110&&!dg&&!rz&&hudMode<2&&
+         (line.dataset.mode==='small'||line.dataset.mode==='medium')&&
          grip.isConnected&&body._last===parts.join('')&&body._owner300===PCP.ugOwner(snap)&&
          (POS||FDC&&now>=FDT&&now-FDT<20000)){
         wildKey651=wildKey;
@@ -18440,15 +18462,27 @@ const now=Date.now();
     let v='0';try{v=localStorage.getItem('pcpWGridFold')==='1'?'0':'1';localStorage.setItem('pcpWGridFold',v)}catch(err){swallow588('hud.fold',err)}
     if(v==='0'&&saveWild?.upDeferred583&&!paused&&!pureAFK)offerSave('wgrid-unfold',true);
     const line=t.closest('[data-pcp=minbar]');try{window.__pcpPaintWildGrid(line||t.parentNode);line?.dispatchEvent(new Event('pcp-hud-layout'))}catch(err){swallow588('hud.layout',err)}},true);
+  function wildToggle653(foot,fold){
+    if(!foot)return;
+    let toggle=foot.querySelector('[data-pcp=wgrid-toggle]');
+    if(!toggle){
+      toggle=document.createElement('button');
+      toggle.type='button';toggle.dataset.pcp='wgrid-toggle';foot.appendChild(toggle);
+    }
+    // Replacing even an identical text node wakes the page's DOM observers.
+    const text=fold?'野生 ▸':'野生 ▾',title=fold?'展开接下来的野生':'收起接下来的野生';
+    if(toggle.textContent!==text)toggle.textContent=text;
+    if(toggle.title!==title)toggle.title=title;
+    if(toggle.getAttribute('aria-expanded')!==String(!fold))toggle.setAttribute('aria-expanded',String(!fold));
+  }
   window.__pcpPaintWildGrid=(line)=>{
     if(!line||line.classList.contains('mini'))return;let box=line.querySelector('[data-pcp=wgrid]');
     const W=window.__pcpWild;
     const fold=wgFolded();
     if(!W||(!W.up?.length&&!W.upDeferred583)){if(box)box.remove();const old=line.querySelector('[data-pcp=wgrid-toggle]');if(old)old.remove();return}
     if(W.upDeferred583&&fold){
-      const foot=line.querySelector('[data-pcp=foot]');
-      if(foot){let toggle=foot.querySelector('[data-pcp=wgrid-toggle]');if(!toggle){toggle=document.createElement('button');toggle.type='button';toggle.dataset.pcp='wgrid-toggle';foot.append(toggle)}toggle.textContent='野生 ▸';toggle.title='展开接下来的野生';toggle.setAttribute('aria-expanded','false')}
-      if(box){box.classList.add('fold')}
+      wildToggle653(line.querySelector('[data-pcp=foot]'),true);
+      if(box)box.classList.toggle('fold',true);
       return;
     }
     if(!W.up||!W.up.length){if(box)box.remove();const old=line.querySelector('[data-pcp=wgrid-toggle]');if(old)old.remove();return}
@@ -18457,7 +18491,8 @@ const now=Date.now();
       if(wm&&wm.nextSibling)line.insertBefore(box,wm.nextSibling);else if(foot)line.insertBefore(box,foot);else line.appendChild(box)}
     const sp=window.__pcpSP&&window.__pcpSP.sp||{};const GAME='https://pokecatch-online.app/assets/';
     box.classList.toggle('fold',fold);
-    const foot=line.querySelector('[data-pcp=foot]');if(foot){let toggle=foot.querySelector('[data-pcp=wgrid-toggle]');if(!toggle){toggle=document.createElement('button');toggle.type='button';toggle.dataset.pcp='wgrid-toggle';foot.appendChild(toggle)}toggle.textContent=fold?'野生 ▸':'野生 ▾';toggle.title=fold?'展开接下来的野生':'收起接下来的野生';toggle.setAttribute('aria-expanded',String(!fold));}
+    const foot=line.querySelector('[data-pcp=foot]');
+    wildToggle653(foot,fold);
     const sig578=W.up.map(u=>`${u.step}:${u.id}:${u.shiny?1:0}:${u.myth?1:0}:${(u.stages||[]).length}`).join('|');
     if(box.dataset.h!==sig578){
       box.dataset.h=sig578;
