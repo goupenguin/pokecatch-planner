@@ -206,7 +206,7 @@ function changedBox547(raw,start,chunk){
   for(let i=0;i<groups.length;i++){
     if(i&&raw[cursor++]!==',')return;
     const text=groups[i];
-    if(raw.startsWith(text,cursor)){cursor+=text.length;continue}
+    if(raw.slice(cursor,cursor+text.length)===text){cursor+=text.length;continue}
     // Bound the work on insertions, reordered boxes and unrelated saves.
     let j=i+1,end=-1;
     for(;j<=Math.min(i+3,groups.length);j++){
@@ -245,14 +245,17 @@ function parseBlocks174(raw){
   const chunk=fragments174.get('mz');
   let tail;
   for(const [key,x] of fragments174){
-    const at=raw.indexOf(x.prefix);
+    // The dex often follows a 200 KB box. A positional hint avoids scanning
+    // that box again. Root ownership and the exact value are checked below.
+    const at=x.at>=0&&raw.startsWith(x.prefix,x.at)?x.at:raw.indexOf(x.prefix);
+    x.at=at;
     if(at<0)continue;
     const start=at+x.prefix.length;
-    if(raw.startsWith(x.text,start)&&',}'.includes(raw[start+x.text.length]))
+    if(raw.slice(start,start+x.text.length)===x.text&&',}'.includes(raw[start+x.text.length]))
       found.push({key,start,end:start+x.text.length,value:x.value});
     else if(key==='mz'&&chunk.head&&raw.startsWith(chunk.head,start)){
       const from=chunk.suffix?raw.indexOf(chunk.suffix.slice(0,80),start+chunk.head.length):-1;
-      if(from>start&&raw.startsWith(chunk.suffix,from)){
+      if(from>start&&raw.slice(from,from+chunk.suffix.length)===chunk.suffix){
         const head=raw.slice(start,from);
         try{
           const test=JSON.parse(head+chunk.close);
@@ -324,7 +327,7 @@ function parseSave(raw){
   }
   if(previousRaw!==null&&updatedSpan){
     const [a,b]=updatedSpan, suffix=previousRaw.slice(b), end=raw.length-suffix.length;
-    if(end>=a&&raw.startsWith(previousRaw.slice(0,a))&&raw.endsWith(suffix)&&
+    if(end>=a&&raw.slice(0,a)===previousRaw.slice(0,a)&&raw.slice(end)===suffix&&
        /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$/.test(raw.slice(a,end))){
       // Keep object and roster identity. The display stamp is independent.
       saveTime435=PCP.validTime435(+raw.slice(a,end));
@@ -371,6 +374,15 @@ function signatureJSON175(obj,snap,worker){
     return JSON.stringify(full);
   }
   return encoded.slice(0,i)+dexJSON175.text+encoded.slice(i+15);
+}
+// The same dex appears in the snapshot and both display keys. Reference the
+// exact text in the last acknowledged reply. No new player or unacknowledged
+// client can receive a reference. Null means the complete key was identical.
+function keyDelta639(current,prior,text){
+  if(current===prior)return null;
+  const start=current.indexOf('"dexShiny":'),base=prior.indexOf('"dexShiny":');
+  if(start<0||base<0||!current.startsWith(text,start)||!prior.startsWith(text,base))return current;
+  return [base,text.length,current.slice(0,start),current.slice(start+text.length)];
 }
 function sameMon123(a,b){
   let count=0;
@@ -908,7 +920,7 @@ self.onmessage=async event=>{
     if((m.quiet110||m.delta174)&&m.patch123){
       const last=quietBase123,mons=snapshot.mons;
       const owner=JSON.stringify(snapshot.seed);
-      quietBase123={id:m.id,owner,mons};
+      quietBase123={id:m.id,owner,mons,...(blocks639?{dex:dexJSON175,signature,calcSignature}:{})};
       if(last&&m.ack123===last.id&&owner&&owner===last.owner&&mons.length===last.mons.length){
         const changes=[];
         if(last.mons!==mons){
@@ -918,6 +930,16 @@ self.onmessage=async event=>{
         }
         if(changes.length<mons.length/2){
           delta={ref:last.id,changes};snapshot={...snapshot,mons:undefined};
+          const d=dexJSON175;
+          if(blocks639&&d&&d===last.dex&&d.text.length>=512&&snapshot.dexShiny===d.dexShiny&&
+             snapshot.dexCaught===d.dexCaught&&snapshot.dexLost===d.dexLost&&
+             snapshot.dexHere===d.dexHere&&snapshot.dexNormal===d.dexNormal){
+            delta.dex639=true;
+            delete snapshot.dexShiny;delete snapshot.dexCaught;delete snapshot.dexLost;
+            delete snapshot.dexHere;delete snapshot.dexNormal;
+            signature=keyDelta639(signature,last.signature,d.text);
+            calcSignature=keyDelta639(calcSignature,last.calcSignature,d.text);
+          }
         }
       }
     }
