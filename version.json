@@ -1,11 +1,10 @@
 {
-  "version": "6.5.6",
-  "summary": "6.5.6：只换一只时直接拖进目标位置，保留其余队员。修复浏览器拒绝保存时连续报错、重新打开仍读到旧快照和同步开关误提示。",
-  "sha256": "214f9713c044da855248a6a443da09312dad9892320e910a0ce3d4c2d5ab89c9",
-  "firefoxSha256": "1b1acafd04848c1c67381702e27b7af91657df1cb06da146b454996e666cb892",
-  "userscriptSha256": "e38101a4ba9de4d9d88271a3a425c53ef9ba8012a9aa755ea27fd7331d893e96",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/230759563b95a6afae830cdde44d07944ae8b98a/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/230759563b95a6afae830cdde44d07944ae8b98a/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/230759563b95a6afae830cdde44d07944ae8b98a/pcplanner.user.js",
-  "revision": "230759563b95a6afae830cdde44d07944ae8b98a"
+  "version": "6.5.7",
+  "summary": "6.5.7 修复首领胜率算完后统计消失、多开游戏和旧南瓜精任务报错。异色目标临近时恢复每秒检查。",
+  "sha256": "a2232bb7e5331752505ab1bb7658bf3e415cbaae8603c1ae5417605d48cda483",
+  "firefoxSha256": "c1e786ddac86aca7ef8a5bc0914bce603a5aa089cf7829a5721978567cf358a4",
+  "userscriptSha256": "80da31ce2ea8720a4f75f93d99005ff04c9cc4977512ee69260e4c81cb7a0cac",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
