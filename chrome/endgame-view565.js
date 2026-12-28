@@ -358,6 +358,44 @@ function queueCard641(spot,q,nm,badge,change){
   function snapCount(value){return Number.isSafeInteger(+value)&&+value>0?+value:0}
 }
 
+// Resolve only the requested wave. Reward floors have no enemy team.
+function floorPreview654(card,snap,D,type,nm,live){
+  const F=G.PCF,day=G.PCP.ugDate(),cap=F.maxDexFromSnap(snap);
+  if(!F.ready()&&(!D.bloc||!D.moves||!D.evo))return;
+  const fold=el(card,'',space+'margin-top:6px','details');
+  fold.dataset.fold631='foes654-'+type;
+  el(fold,'查看逐层对手',soft+';cursor:pointer;padding:6px 0','summary');
+  fold.addEventListener('toggle',()=>{
+    if(!fold.open||fold.childElementCount>1)return;
+    if(!F.ready())F.set(D.bloc,D.moves,D.species,D.evo);
+    const nav=el(fold,'',space+'display:flex;gap:6px;align-items:center;flex-wrap:wrap');
+    const prev=btn(nav,'上一层',false,()=>show(floor-1));
+    const field=el(nav,'',space+'background:#0c192d;color:#fff;border:1px solid #506588;border-radius:7px;padding:6px;width:75px;height:40px;font-size:16px;text-align:center','input');
+    field.type='number';field.inputMode='numeric';field.min='1';field.step='1';field.setAttribute('aria-label','查看第几层');
+    const next=btn(nav,'下一层',false,()=>show(floor+1));
+    const out=el(fold,'',space+'line-height:1.55;font-size:12px;margin-top:6px');
+    out.setAttribute('aria-live','polite');
+    let floor=1;
+    function show(value){
+      if(day!==G.PCP.ugDate()){out.textContent='游戏日已更新，请重新打开糖厂。';return}
+      floor=Number.isSafeInteger(value)&&value>=1&&value<=10000?value:floor;
+      field.value=String(floor);prev.disabled=floor===1;next.disabled=floor===10000;
+      out.replaceChildren();
+      if(floor%F.RULES.STEP===0){out.textContent='第 '+floor+' 层 · 领取糖果并回满体力，无需对战';return}
+      el(out,'第 '+floor+' 层 · '+F.levelOf(floor)+' 级 '+F.rankOf(floor)+' 阶 · 图鉴上限 #'+cap,'color:#a5e2dc');
+      const grid=el(out);grid.className='eg565-team-grid';
+      for(const id of F.foes(day,floor,type,cap)){
+        const cell=el(grid,'',space+'display:flex;align-items:center;flex-direction:column;min-width:0;text-align:center;overflow-wrap:anywhere');
+        chip(cell,id,false,nm,32);el(cell,nm(id));
+      }
+    }
+    field.addEventListener('change',()=>show(field.valueAsNumber));
+    field.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();show(field.valueAsNumber)}});
+    const start=Math.floor(live.floor)+1;show(start%F.RULES.STEP?start:start+1);
+    el(fold,'对手按游戏日、属性和已通关地区确定。双打、暴击等仍有随机性。',soft+';margin-top:6px');
+  });
+}
+
 function render(box,snap,D,api={}){
   if(!box)return;
   ensureStyle566();
@@ -496,9 +534,10 @@ function render(box,snap,D,api={}){
       if(g.today)card.open=true;
       const sum=el(card,'','display:flex;justify-content:space-between;align-items:center;gap:6px;cursor:pointer;list-style:none','summary');
       el(sum,(g.today?'⭐ 今天 · ':'')+g.title,'font-weight:750;font-size:13.5px;color:'+(g.today?'#8ff2d5':'#eaf4ff'),'span');
-      el(sum,(underground?ugFloor(eg.ugFloors?.[g.id]):'')+doneN+'/'+members.length+' 已毕业','font-size:12px;font-weight:700;color:'+(doneN===members.length?'#7ee8c3':'#ffd98a'),'span');
+      el(sum,(underground?ugFloor(eg.ugFloors?.[g.id]):g.today&&teamKind==='candy'&&live?'长期培养 ':'')+doneN+'/'+members.length+(g.today&&teamKind==='candy'&&live?'':' 已毕业'),'font-size:12px;font-weight:700;color:'+(doneN===members.length?'#7ee8c3':'#ffd98a'),'span');
       let target=card;
       if(g.today&&teamKind==='candy'&&live){
+        card.style.scrollMarginTop='calc(var(--hdrh,50px) + var(--tabsh,120px) + 12px)';
         const F=G.PCF;
         const byId=new Map(snap.mons.map(m=>[String(m.u),m]));
         const lineup=live.team?.map(u=>byId.get(String(u)));
@@ -510,6 +549,8 @@ function render(box,snap,D,api={}){
           el(title,'今日出战 · '+live.trials314+' 趟平均 '+live.floor.toFixed(1)+' 层'+(forecast?'（'+forecast.lo+'～'+forecast.hi+' 层）':''),'font-weight:750;color:#88ebcb;font-size:13px');
           const why=F.reason654(live.graduation654,live.team,live.floors,nm);
           if(why)el(title,why);
+          const delta=F.rewardDelta654(live.graduation654,live.floors);
+          if(delta)el(title,'平均每趟 · '+delta,soft);
           if(!same){
             const grid=el(card);grid.className='eg565-team-grid';grid.dataset.lineup654='';
             for(const [i,m] of lineup.entries()){
@@ -529,7 +570,7 @@ function render(box,snap,D,api={}){
         }
         if(!same){
           target=el(card,'',space+'margin-top:6px','details');
-          target.dataset.fold631='candy654-'+g.id;
+          target.dataset.fold631=(lineup?'candy654-':'pending654-')+g.id;
           el(target,'查看长期毕业队 · '+doneN+'/6 已毕业',soft+';cursor:pointer;padding:6px 0','summary');
           if(!lineup)target.open=true;
         }
@@ -544,6 +585,7 @@ function render(box,snap,D,api={}){
         const stTxt=underground?ugStatus(m):m.status==='done'?'✅ 已毕业':m.status==='todo'?'🟡 '+m.deficit.replace(/^已满级满阶 · /,'').slice(0,14):'⬜ 未拥有';
         el(cell,stTxt,'font-size:10.5px;color:'+stColor);
       }
+      if(g.today&&teamKind==='candy'&&live?.team)floorPreview654(card,snap,D,g.id,nm,live);
       if(underground)ugRoster(card,data,snap,D,nm,g.id);
     }
     return;

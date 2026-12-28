@@ -16,7 +16,7 @@ const B={runtime:{id:'test',getURL:n=>n,getManifest:()=>({version:'test'}),onMes
   storage:{onChanged:{addListener:f=>listeners.add(f),removeListener:f=>listeners.delete(f)},
     local:{get(){},set(o){Object.assign(local,structuredClone(o));writes.push(Object.keys(o));}}}};
 const load=async keys=>structuredClone(Object.fromEntries(keys.filter(k=>k in local).map(k=>[k,local[k]])));
-const fetch=async url=>({ok:true,json:()=>DATA[url.replace(/^data\//,'').replace('.json','')]||{}});
+const fetch=async url=>({ok:true,json:()=>url==='data/endgame565.json'?require('../chrome/data/endgame565.json'):DATA[url.replace(/^data\//,'').replace('.json','')]||{}});
 const origBest=F.best;
 F.best=(box,...args)=>{calls.push(box.map(x=>String(x.u)));return origBest(box,...args)};
 Object.assign(env,{B,P:load,calcData:async()=>{},bgActive:async()=>true,BG_PAUSED:false,BG_REV:1,

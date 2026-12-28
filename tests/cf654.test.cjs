@@ -1,0 +1,65 @@
+'use strict';
+const assert=require('node:assert/strict');
+global.self=global;
+for(const f of ['core','calc','combat-core569','cf','graduation403','grad-view403'])require('../chrome/'+f+'.js');
+const D=Object.fromEntries(['species','bloc','moves','evo','live','taste','shortlist403','whole403','endgame565','candy-best'].map(k=>[k,require('../chrome/data/'+k+'.json')]));
+const F=PCF,P=PCP,G=PCGraduate,day=P.ugDate(),eg=D.endgame565;
+PCC.setData(D);F.set(D.bloc,D.moves,D.species,D.evo);
+const mon=([i,s],j)=>({u:'m'+j,i,s,w:'box',l:100,r:5,taste:{up:{[eg.tastes[i]?.[0]||'spa']:25},h:eg.tastes[i]?.[1]||'atk'},b:[]});
+const mons=[...eg.candy.rock,[74451,1],[483,0],[382,1],[652,1],[74481,1]].map(mon);
+const uids=a=>a.map(x=>x.u);
+const old=[6,3,2,1,4,7].map(i=>mons[i].u),target=uids(mons.slice(0,6));
+const snap={seed:{id:654,since:1},mons,story:{unlocked:101,chapter:83,badges:['Maître Hoenn','Maître Kalos']},
+  program8:{day,candy:'rock'},items:{},under:{slots:[],gems:{}},eventTeams:{candy:old},candy:{runs:0},dexShiny:[],dexCaught:[]};
+const ref=F.graduation654(mons,eg,'rock');
+assert.deepEqual(ref.team,target);
+for(const type of F.TYPES){
+  const team=eg.candy[type].map(mon),ref=F.graduation654(team,eg,type);
+  assert.deepEqual(ref.team,uids(team),type+' ordered exact form, shiny and regular');
+  assert.equal(F.graduation654(team.slice(0,5),eg,type).team,null);
+  assert(!F.graduation654(team,eg,type,[ref.team[2]]).team);
+}
+const check=(idx,change,reason)=>{
+  const t=structuredClone(mons);Object.assign(t[idx],change);
+  const x=F.graduation654(t,eg,'rock');assert.equal(x.team,null);
+  assert.equal(x.missing[0][2],reason);
+};
+check(5,{s:1},'未拥有');check(5,{u:'f:1'},'未拥有');check(0,{i:382},'未拥有');
+check(5,{w:'under2'},'在地下');check(5,{w:'pension'},'在培育屋');check(5,{link89:true},'联区中');
+const base={type:'rock',eventSignature:P.eventSignature(snap,'candy'),maxDex:721,team:old,top314:old};
+const shortlist=F.shortlist314(snap,base,{},day,ref);
+assert(shortlist.some(t=>F.same654(t,target))&&shortlist.some(t=>F.same654(t,old)));
+const same=F.shortlist314(snap,{...base,team:target},{},day,ref);
+assert.equal(same.filter(t=>F.same654(t,target)).length,1);
+const run=(team,f,n=12)=>{
+  const floors=Array(n).fill(f),receipts=floors.map(a=>F.predictRewards(a));
+  return F.settle314(team,{floors,receipts},n);
+};
+const choose=(f,g,n=12)=>F.final314(base,[run(old,f,n),run(target,g,n)],ref);
+for(const n of [12,32,256]){
+  assert.deepEqual(choose(90,90,n).team,target);
+  assert.deepEqual(choose(94,91,n).team,old);
+  assert.deepEqual(choose(85,90,n).team,target);
+  assert.equal(choose(85,90,n).graduation654.floors.length,n);
+}
+const res=choose(92,92);res.before495=old;res.stamp150=P.candyStamp150(snap,res.team);
+const plans={'last|candy|rock':{key:'k'},k:{res,at:Date.now()}};
+const decide=s=>F.daily654(s,'rock',plans,null);
+assert.deepEqual(decide(snap).team,target);
+const saved={...snap,eventTeams:{candy:target}};
+assert.deepEqual(decide(saved).team,target);
+for(const s of [{...snap,candy:{run:{}}},{...snap,seed:{id:655,since:1}},{...snap,lockOnly:true},
+  {...snap,eventTeams:{candy:target.slice().reverse()}},{...snap,mons:mons.map((m,j)=>j?m:{...m,w:'pension'})}]){
+  assert(!decide(s));
+}
+for(const change of [{pending314:true},{failed314:true},{preview314:true},{floors:[]},{team:[...old.slice(1),old[2]]},{eventSignature:'another-day'}]){
+  assert(!F.daily654(snap,'rock',{...plans,k:{res:{...res,...change}}},null));
+}
+const raw=G.candy({snap,day,arg:'rock',kind:'candy',left:1,used:0,held:[]},D);
+assert(raw.slate654.some(t=>F.same654(t,target)));assert(raw.slate654.some(t=>F.same654(t,old)));
+const paired=G.compare405(raw,snap,12);
+for(const t of raw.slate654)assert([...paired.before].some(r=>F.same654(r.team,t)));
+for(const r of paired.before)Object.assign(r,{score:91,floors:Array(12).fill(91),reward:1,rewardLow:1,pay:{}});
+assert.deepEqual(uids(paired.current().rows[0].team),target);
+assert.equal(paired.current().rows[0].graduation654.floors.length,12);
+console.log('PASS CF654 18 types, actual forms, both colors, holds, ownership, day, save order, ties, 12/32/256 and training-first shared batch',raw.slate654.length);

@@ -13,9 +13,9 @@ async function scenario(mode){
    const snap=PCP.slim(mock),byUid=new Map(snap.mons.map(m=>[Number(m.u),m]));
    const legal=ids=>PCC.teamLegal(ids.map(u=>byUid.get(u)),PCC.BOSSRULE.plain);
    if(!legal(before)||!legal(wanted)||legal([31,32]))throw Error('Invalid Mega fixture');
-   const res={kind:'candy',type:'rock',team:wanted,avg:50,eventSignature:PCP.eventSignature(snap,'candy')};
+   const res=candyResult654(snap,wanted);
    window.publish=async pending314=>browser.storage.local.set({pcpEvtPlan:{
-    'last|candy|rock':{key:'test456'},test456:{at:Date.now(),res:{...res,pending314}}
+    'last|candy|rock':{key:'test456'},test456:{at:Date.now(),res:pending314?{kind:'candy',type:'rock',team:wanted,eventSignature:res.eventSignature,pending314}:res}
    }});
    await browser.storage.local.set({pcpSnap:snap});
    if(mode!=='cold')await publish(mode==='pending');

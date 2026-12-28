@@ -37,6 +37,7 @@ onmessage=async e=>{const m=e.data;if(!m)return;
       if(m.road441)tables403=tables;
     }
     if(PCP.ugDate()!==m.day)throw Error('expired-day');
+    if(m.kind==='candy'&&!m.road441&&!tables.endgame565?.candy?.[m.arg])throw Error('missing-candy-reference');
     const result=PCGraduate[m.kind]({...m,boss:+m.arg},tables);
     postMessage({t:'done',res:result});return;
   }

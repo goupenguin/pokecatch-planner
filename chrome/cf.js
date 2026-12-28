@@ -1078,7 +1078,7 @@ F.final314=(res,results,ref=res.graduation654)=>{
   const rows=results.slice().sort((a,b)=>F.compareTeams654(b,a,ref));
   const win=rows[0];
   return {kind:'candy',type:res.type,eventSignature:res.eventSignature,maxDex:res.maxDex,cal:1,
-    graduation654:F.comparison654(ref,rows),
+    graduation654:F.comparison654(ref,rows),before495:res.before495,
     trials314:win.floors.length,light314:win.floors.length<32,deep314:!!res.deep314||win.floors.length>=32,rows314:rows.map(({team,floors})=>({team,floors})),...win};
 };
 // One decision for the native picker and the training hub. A current verified
@@ -1090,10 +1090,12 @@ F.daily654=(snap,type,plans,proof,checked)=>{
   const measured=checked===undefined?P.checkedTeam403(snap,'candy',type,null,proof):checked;
   const pick=measured&&{...measured,graduation654:proof?.graduation654};
   const entry=plans?.[plans?.['last|candy|'+type]?.key],r=entry?.res;
-  if(!r||r.kind!=='candy'||r.type!==type||r.preview314||r.pending314||r.failed314||
+  const current=r&&(r.eventSignature===P.eventSignature(snap,'candy')||
+    r.before495!==undefined&&P.savedCandy495(snap,r.team)&&r.eventSignature===P.eventSignature(snap,'candy',r.before495));
+  if(!current||r.kind!=='candy'||r.type!==type||r.preview314||r.pending314||r.failed314||
       ![12,32,256].includes(r.trials314)||r.floors?.length!==r.trials314||
-      !r.floors.every(f=>Number.isInteger(f)&&f>=0)||!F.same654(r.team,r.team)||
-      r.eventSignature!==P.eventSignature(snap,'candy')||!r.stamp150||r.stamp150!==P.candyStamp150(snap,r.team)||
+      !r.floors.every(f=>Number.isInteger(f)&&f>=0)||!Array.isArray(r.team)||r.team.length!==6||
+      new Set(r.team.map(String)).size!==6||!Number.isFinite(r.avg)||!r.stamp150||r.stamp150!==P.candyStamp150(snap,r.team)||
       !P.eventDaily(snap,'candy').left||P.raidGuard106(snap).held.some(id=>r.team.some(u=>String(u)===String(id))))return pick||null;
   if(pick){
     if(pick.trials314>r.trials314)return pick;
@@ -1109,12 +1111,23 @@ F.reason654=(ref,team,floors,name)=>{
   const label=(i,s)=>(s?'✨':'普通')+name(i);
   if(!ref.team)return ref.missing?.length?'毕业队暂缺 · '+ref.missing.map(([i,s,why])=>label(i,s)+'（'+why+'）').join('、'):'毕业队不能同队';
   if(!ref.floors?.length||ref.floors.length!==floors?.length)return '';
-  if(F.same654(team,ref.team))return '按毕业队原顺序出战';
+  if(F.same654(team,ref.team))return '按毕业名单原顺序出战';
   const avg=a=>(a.reduce((x,y)=>x+y,0)/a.length).toFixed(1);
   const a=F.rewardScore(ref.floors),b=F.rewardScore(floors);
   const why=b.mean>a.mean?'平均糖果经验更高':b.low>a.low?'最低糖果收益更高':'平均层数更高';
   const reordered=team.every(u=>ref.team.some(v=>String(v)===String(u?.u??u)));
   return (reordered?'调整站位':'换人')+' · '+why+' · 毕业队 '+avg(ref.floors)+' → 今日队 '+avg(floors)+' 层';
+};
+F.rewardDelta654=(ref,floors)=>{
+  if(!ref?.floors?.length||ref.floors.length!==floors?.length)return '';
+  const totals=list=>list.reduce((sum,f)=>{
+    const got=F.predictRewards(f);
+    for(const k of Object.keys(sum))sum[k]+=got[k]||0;
+    return sum;
+  },{'rare-candy':0,'exp-candy-big':0,'exp-candy-xl':0});
+  const a=totals(ref.floors),b=totals(floors);
+  return [['rare-candy','神奇糖果'],['exp-candy-big','特大'],['exp-candy-xl','XL']].filter(([k])=>a[k]!==b[k])
+    .map(([k,name])=>name+' '+(b[k]>a[k]?'+':'')+Number(((b[k]-a[k])/floors.length).toFixed(2))).join(' · ');
 };
 F.teamScore=(floors,gaps=0,count=1)=>{
   const value=F.rewardScore(floors),avg=floors.reduce((a,b)=>a+b,0)/floors.length;

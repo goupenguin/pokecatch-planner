@@ -13,7 +13,7 @@ async function scenario(mode) {
       store161();
       const snap = PCP.slim(mock);
       window.publish = async () => {
-        const res = {kind:'candy',type:'rock',team:wanted,avg:50,eventSignature:PCP.eventSignature(snap,'candy')};
+        const res = candyResult654(snap,wanted);
         await browser.storage.local.set({pcpEvtPlan:{
           'last|candy|rock':{key:'late456'},late456:{at:Date.now(),res}
         }});

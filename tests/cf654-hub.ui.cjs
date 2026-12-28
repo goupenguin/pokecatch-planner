@@ -19,7 +19,7 @@ async function run(engine){
     });
     await page.addInitScript(version=>{
       const callbacks=new Set(),state=window.store654={};
-      window.traces654=[];window.requests654=0;
+      window.traces654=[];window.requests654=0;window.reads654=[];
       window.Worker=class extends Worker{
         postMessage(d,...args){
           if(d?.experiment)traces654.push(d.experiment.team.join(','));
@@ -28,7 +28,10 @@ async function run(engine){
       };
       window.browser={runtime:{id:'fixture654',getURL:k=>location.origin+'/'+k,getManifest:()=>({version}),
         sendMessage:async m=>m?.pcp==='evtPlan'&&m.kind==='candy'?window.calculate654(m):{},onMessage:{addListener(){}}},
-        storage:{local:{get:async ks=>structuredClone(ks?Object.fromEntries([].concat(ks).map(k=>[k,state[k]])):state),
+        storage:{local:{get:async ks=>{
+          if(Array.isArray(ks)&&ks.some(k=>k.startsWith('pcpCandyReplay404_')))reads654.push(ks.length);
+          return structuredClone(ks?Object.fromEntries([].concat(ks).map(k=>[k,state[k]])):state);
+        },
           set:async d=>{Object.assign(state,structuredClone(d));for(const fn of callbacks)fn(Object.fromEntries(Object.entries(d).map(([k,v])=>[k,{newValue:structuredClone(v)}])),'local')},
           remove:async ks=>{for(const k of [].concat(ks))delete state[k]}},onChanged:{addListener:f=>callbacks.add(f),removeListener:f=>callbacks.delete(f)}}};
     },version);
@@ -70,10 +73,27 @@ async function run(engine){
     assert.equal(new Set(info.teams).size,info.teams.length);
     assert.equal(info.graduate.floors.length,12);
     assert.equal(info.posts.length,info.teams.length);
+    assert.deepEqual(await page.evaluate(()=>reads654),[info.teams.length]);
+    await page.getByText('查看逐层对手',{exact:true}).click();
+    const floor=page.getByRole('spinbutton',{name:'查看第几层'});
+    await floor.fill('90');await floor.press('Enter');
+    const waves=page.locator('[data-fold631="foes654-rock"]');
+    assert((await waves.innerText()).includes('无需对战'));
+    await waves.getByText('下一层',{exact:true}).click();
+    assert.equal(await floor.inputValue(),'91');
+    assert.equal(await waves.locator('.eg565-team-grid > div').count(),6);
+    const expected=await page.evaluate(()=>PCF.foes(PCP.ugDate(),91,'rock',721).map(i=>PCP_APP.data().species.sp[i].n));
+    assert.deepEqual(await waves.locator('.eg565-team-grid > div > div').allTextContents(),expected);
     for(const [width,height] of [[390,844],[820,1180],[1280,800]]){
       await page.setViewportSize({width,height});
       const panel=live.locator('..');
-      await live.scrollIntoViewIfNeeded();
+      await panel.evaluate(n=>n.scrollIntoView({block:'start',behavior:'instant'}));
+      await page.waitForTimeout(100);
+      const covered=await live.evaluate(n=>{
+        const rect=n.getBoundingClientRect();
+        return !n.contains(document.elementFromPoint(rect.x+15,rect.y+8));
+      });
+      assert.equal(covered,false,'current team readable at '+width);
       const overflow=await panel.evaluate(n=>[n,...n.querySelectorAll('summary,button,.eg565-team-grid,.eg565-team-grid > *')].some(el=>el.clientWidth&&el.scrollWidth>el.clientWidth+2));
       assert.equal(overflow,false,'hub width '+width);
       await panel.screenshot({path:'dist/cf654-'+engine+'-'+width+'.png',animations:'disabled'});

@@ -34,13 +34,18 @@ function original(input,trial){
     throw Error('no settlement');
   })}finally{Math.random=random;Game.setDice(null)}
 }
-let n=0;
-for(const [index,pairs] of combos.entries()){
+function makeQuery(pairs,n=32){
   const team=pairs.map(([i,s],j)=>{
     const [plus,h]=eg.tastes[i]||['atk','spa'];
     return {u:'sim'+j,i,s,l:100,r:5,b:[],taste:{h,up:{[plus]:25},n:25,sw:{}}};
   });
-  const query=PCF.experiment414(snap,team,day,'rock',32);
+  return PCF.experiment414(snap,team,day,'rock',n);
+}
+module.exports={original,queries:combos.map(p=>makeQuery(p,12))};
+if(require.main===module){
+let n=0;
+for(const [index,pairs] of combos.entries()){
+  const query=makeQuery(pairs),team=query.mons;
   const result=ctx.replayTeam(query),expected=[];
   let doubles=0;
   for(let trial=1;trial<=32;trial++){
@@ -54,3 +59,4 @@ for(const [index,pairs] of combos.entries()){
   assert(settled);console.log(index?'challenger':'graduation',settled.avg,settled.lo,settled.hi,settled.rewards,'doubles',doubles);
 }
 console.log('PASS public game and actual worker',n,'paired battles');
+}
