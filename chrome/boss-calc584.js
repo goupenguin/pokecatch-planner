@@ -455,7 +455,7 @@
     return '';
   }
   function resetOwner(){
-    sizeMemo667=null;refreshOnOpen667=false;
+    sizeMemo667=dailyMemo670=null;refreshOnOpen667=false;
     cancelFriendRead?.();
     invalidateRanking();
     if(debounceTimer)clearTimeout(debounceTimer);
@@ -466,26 +466,51 @@
       slotQuery:Array(6).fill(''),slotPoolMode:Array(6).fill('own')});
   }
 
+  function roster670(ctx){
+    const {C,SNAP}=ctx;
+    if(state.mode!=='daily')return C.bossRoster670(SNAP,state.bid);
+    // Daily raids have a different picker. Never apply the zone exception there.
+    if(dailyMemo670?.snap!==SNAP){
+      const pool=C.raidPool417(SNAP);
+      dailyMemo670={snap:SNAP,pool,byUid:new Map(pool.map(m=>[String(m.u),m]))};
+    }
+    return dailyMemo670;
+  }
+  let dailyMemo670=null;
+
+  function regionHint670({SNAP,C,D}){
+    const to=SNAP.league89?.link||SNAP.towerInput?.to;
+    const name=to&&D.species?.regions?.[to]?.zh;
+    if(!name||state.mode==='daily')return '';
+    return C.bossRegion670(state.bid)===to?'这场只能选'+name+'的队员。':'这场不能选'+name+'的队员。';
+  }
+  function updateHint670(ctx,root){
+    const el=root?.querySelector('#bc670-region');
+    if(!el)return;
+    const hint=regionHint670(ctx);
+    if(el.textContent!==hint)el.textContent=hint;
+  }
+
   function fillRecommended(ctx,entry){
-    const {SNAP,C,D,SH,bossPlanFor,monBy}=ctx;
+    const {SNAP,C,D,SH,bossPlanFor}=ctx;
     if(!entry||!SNAP)return;
     // Mega jobs have no |e suffix. Only the current stage is cached.
     const elite=entry.ruleKind==='legend'&&state.mode!=='normal'?1:0;
     const rule=ruleOf(entry,state.mode,C);
     const matches=state.mode===entry.defaultMode||entry.ruleKind==='legend'&&state.mode==='normal'&&!C.isDrive93?.(entry.bid);
-    const available=m=>m&&!m.borrowed&&(!m.w||m.w==='box');
+    const roster=roster670(ctx);
     let team=[];
     try{
       const cached=matches&&typeof bossPlanFor==='function'?bossPlanFor(entry.bid,6,rule,elite):null;
       const chosen=cached?.anyBusy?cached.alt?.team:cached?.team;
       if(!cached?.stale&&chosen?.length){
-        const resolved=chosen.map(m=>typeof m==='object'?m:monBy(m));
-        if(resolved.every(available))team=resolved;
+        const resolved=chosen.map(m=>!m?.borrowed&&roster.byUid.get(String(m?.u??m)));
+        if(resolved.every(m=>m&&D?.bloc?.sp?.[m.i])&&C.teamLegal(resolved,rule))team=resolved;
       }
     }catch(_){swallow584('boss.recommend',_)}
     if(!team.length&&C?.bossTeam){
       try{
-        const pool=(SNAP.mons||[]).filter(m=>available(m)&&D?.bloc?.sp?.[m.i]);
+        const pool=roster.pool.filter(m=>D?.bloc?.sp?.[m.i]);
         const [tier,chroma]=modeToTierChroma(state.mode,entry.bid);
         if(state.mode!=='daily'&&state.mode!=='chapter')C.setBattleMode?.(entry.bid,tier,chroma);
         const q=C.bossTeam(entry.bid,pool,SH,6,[],rule);
@@ -497,13 +522,12 @@
     state.loanRank=null;
   }
 
-  function fillSavedZoneTeam(ctx,entry){
-    const {SNAP,C,monBy}=ctx;
-    if(!entry||!SNAP)return false;
-    const zid=entry.raidKey?9000000+Number(entry.bid):C.bossZone?.(entry.bid);
-    const ids=SNAP.eventTeams?.['zone:'+zid];
+  function fillSavedZoneTeam(ctx,entry,explicit=false){
+    const {SNAP,C}=ctx;
+    if(!entry||!SNAP||entry.ruleKind==='daily')return false;
+    const ids=explicit?SNAP.eventTeams?.[C.bossPresetKey646(entry.bid)]:C.savedBossIds670(SNAP,entry.bid);
     if(!Array.isArray(ids)||!ids.length)return false;
-    const team=C.zoneTeam164?C.zoneTeam164(SNAP,ids,entry.bid,state.mode!=='normal'?1:0):ids.map(u=>monBy(u)).filter(Boolean);
+    const team=C.zoneTeam164(SNAP,ids,entry.bid,ruleOf(entry,state.mode,C).elite||0);
     if(!team.length)return false;
     state.slots=[0,1,2,3,4,5].map(i=>{
       const m=team[i];if(!m)return null;
@@ -603,7 +627,7 @@
     state.baseline=r?.ok?r:null;
     state.baselineSlots=r?.ok?state.slots.map(s=>s&&{...s}):null;
   }
-  function openWith(ctx,bid,mode,team){
+  function openWith(ctx,bid,mode,team,{preview=false}={}){
     const owner=ctx.PCP?.ugOwner?.(ctx.SNAP)||'';
     if(state.owner!==owner)resetOwner();
     const list=listBosses(ctx.D,ctx.C,ctx.SNAP,ctx.nm);
@@ -617,14 +641,18 @@
     state.mode=mode&&entry.modes.includes(mode)?mode:entry.defaultMode;
     state.loanRank=null;
     if(Array.isArray(team)&&team.length){
+      const own=roster670(ctx).byUid;
       state.slots=[0,1,2,3,4,5].map(i=>{
         const m=team[i];if(!m)return null;
         if(m.borrowed){
           const bonus=Math.round(((m.statMult||1)-1)*100);
           return makeLoanSlot({key:savedLoanKey662(m.u,ctx),i:m.i,l:m.l,r:m.r,s:m.s,sb:m.sb??10,tier:Math.max(0,FRIENDS_BONUS.indexOf(bonus)),bonus,taste:m.taste,source:'已借入'});
         }
-        return makeOwnSlot(m);
+        const current=own.get(String(m.u??m));
+        if(!current)return null;
+        return makeOwnSlot(preview&&current.i===m.i?m:current);
       });
+      if(!state.slots.some(Boolean))fillRecommended(ctx,entry);
     }else if(!fillSavedZoneTeam(ctx,entry)){
       fillRecommended(ctx,entry);
     }
@@ -642,7 +670,8 @@
     refreshOnOpen667=false;
     if(state.owner!==(ctx.PCP.ugOwner(ctx.SNAP)||''))return;
     const old=root?.__bc584Ctx;
-    const snap=ctx.SNAP,id=state.bid;
+    const snap=ctx.SNAP,id=state.bid,roster=roster670(ctx);
+    const prior=old&&roster670(old);
     let changed=!old||old.SH?.reg!==ctx.SH?.reg||old.SH?.night!==ctx.SH?.night||
       old.SH?.weather?.[id]!==ctx.SH?.weather?.[id]||
       old.C.bossStage('boss|'+id+'|6|e',old.SNAP)!==ctx.C.bossStage('boss|'+id+'|6|e',snap);
@@ -654,8 +683,8 @@
     for(let i=0;i<6;i++){
       const slot=state.slots[i];
       if(!slot||slot.borrowed||!slot.orig||slot.uid.startsWith('custom-own-'))continue;
-      const m=ctx.monBy(slot.uid),prev=slot.orig;
-      if(!m||m.w&&m.w!=='box'||m.link89){state.slots[i]=null;changed=true;continue}
+      const m=roster.byUid.get(slot.uid),prev=slot.orig;
+      if(!m){state.slots[i]=null;changed=true;continue}
       const next=makeOwnSlot(m);
       if(JSON.stringify([prev,slot.b])===JSON.stringify([next.orig,next.b]))continue;
       if(next.species===prev.species){
@@ -665,7 +694,11 @@
       state.slots[i]=next;
       changed=true;
     }
-    if(!changed)return;
+    if(!changed){
+      updateHint670(ctx,root);
+      if(prior&&prior!==roster&&!sameChoices670(prior.pool,roster.pool))refreshOwnLists670(old,root);
+      return;
+    }
     state.lastResult=null;
     setBaseline(null);
     if(!old){invalidateRanking();return}
@@ -694,14 +727,14 @@
 
   let ownChoiceMemo617=null,spChoiceMemo617=null;
   function ownChoices(ctx,query){
-    const {SNAP,D,nm}=ctx;
+    const {D,nm}=ctx;
     const q=(query||'').trim().toLowerCase();
-    const monsRef=SNAP?.mons||null,spRef=D?.bloc?.sp||null;
+    const monsRef=roster670(ctx).pool,spRef=D?.bloc?.sp||null;
     let sorted;
     if(ownChoiceMemo617&&ownChoiceMemo617.m===monsRef&&ownChoiceMemo617.s===spRef){
       sorted=ownChoiceMemo617.sorted;
     }else{
-      sorted=(monsRef||[]).filter(m=>m&&!m.borrowed&&spRef?.[m.i])
+      sorted=monsRef.filter(m=>spRef?.[m.i])
         .sort((a,b)=>((b.r||0)-(a.r||0))||((b.l||0)-(a.l||0))||((b.s?1:0)-(a.s?1:0)));
       ownChoiceMemo617={m:monsRef,s:spRef,sorted,top120:sorted.slice(0,120)};
     }
@@ -785,7 +818,7 @@
       `均伤 ${Math.min(100,r.dealt*100).toFixed(1)}%`,
       r.meanTurns?`均 ${r.meanTurns.toFixed(1)} 回合`:'',
       r.aura&&Math.abs(r.aura-1)>0.005?`光环 ×${r.aura.toFixed(2)}`:'',
-      `${Math.round(r.ms)}ms`
+      r.ms>=1?'计算用时 '+Math.round(r.ms)+' 毫秒':''
     ].filter(Boolean).join(' · ');
     const warn=r.issues?.length?`<div class="bc584-warn">⚠️ ${r.issues.map(esc).join('；')}</div>`:'';
     return `<div class="bc584-res ${cls}">
@@ -819,6 +852,8 @@
     const {C,D,SH}=ctx;
     const [tier,chroma]=modeToTierChroma(state.mode,entry.bid);
     if(!sizePrompt667(entry)||state.slots.filter(Boolean).length!==6)return null;
+    const own=roster670(ctx).byUid;
+    if(state.slots.some(s=>!s.borrowed&&!s.uid.startsWith('custom-own-')&&own.get(s.uid)?.i!==s.species))return null;
     const original=state.slots.map(toSimMember);
     if(original.some(m=>!m)||checkLegal(original,entry,state.mode,C,D).length)return null;
     const team=original.map((m,i)=>{
@@ -949,6 +984,43 @@
     const lists=new Map();
     return [0,1,2,3,4,5].map(i=>renderSlotHtml(ctx,i,lists)).join('');
   }
+  function sameChoices670(a,b){
+    if(a.length!==b.length)return false;
+    for(let i=0;i<a.length;i++){
+      const x=a[i],y=b[i];
+      if(x!==y&&(x.u!==y.u||x.i!==y.i||x.l!==y.l||x.r!==y.r||x.s!==y.s))return false;
+    }
+    return true;
+  }
+  function ownOptions670(ctx,idx,lists){
+    const {nm}=ctx,q=state.slotQuery[idx]||'',slot=state.slots[idx];
+    let list=lists?.get(q);
+    if(!list){
+      const offsets=new Map();
+      let html='';
+      for(const m of ownChoices(ctx,q)){
+        html+=`<option value="own:${esc(m.u)}"`;
+        offsets.set(String(m.u),html.length);
+        html+=`>${esc(nm(m.i))}${m.s?'✨':''} Lv.${m.l} ${m.r||0}阶</option>`;
+      }
+      list={html,offsets};
+      lists?.set(q,list);
+    }
+    const at=slot&&list.offsets.get(slot.uid);
+    const curExtra=slot&&!at?`<option value="cur" selected>${esc(nm(slot.species))}${slot.shiny?'✨':''} Lv.${slot.level} ${slot.rank}阶</option>`:'';
+    const ownOpts=at?list.html.slice(0,at)+' selected'+list.html.slice(at):list.html;
+    return curExtra+ownOpts;
+  }
+  // A change elsewhere in the box must update all six pickers, without
+  // cancelling a running comparison or replacing the user's search field.
+  function refreshOwnLists670(ctx,root){
+    const lists=new Map();
+    for(let i=0;i<6;i++){
+      if(state.slots[i]?.borrowed||state.slotPoolMode[i]!=='own')continue;
+      const el=root.querySelector('[data-bc584-pick="'+i+'"]');
+      if(el)el.innerHTML='<option value="">-- 空槽位 --</option>'+ownOptions670(ctx,i,lists);
+    }
+  }
   function renderSlotHtml(ctx,idx,lists){
     const {nm,sprImg,SNAP}=ctx;
     const slot=state.slots[idx];
@@ -980,25 +1052,11 @@
         </select>
       </div>`;
     }else{
-      let list=lists?.get(q);
-      if(!list){
-        const offsets=new Map();
-        let html='';
-        for(const m of ownChoices(ctx,q)){
-          html+=`<option value="own:${esc(m.u)}"`;
-          offsets.set(String(m.u),html.length);
-          html+=`>${esc(nm(m.i))}${m.s?'✨':''} Lv.${m.l} ${m.r||0}阶</option>`;
-        }
-        list={html,offsets};
-        lists?.set(q,list);
-      }
-      const at=slot&&list.offsets.get(slot.uid);
-      const curExtra=slot&&!at?`<option value="cur" selected>${esc(nm(slot.species))}${slot.shiny?'✨':''} Lv.${slot.level} ${slot.rank}阶</option>`:'';
-      const ownOpts=at?list.html.slice(0,at)+' selected'+list.html.slice(at):list.html;
+      const ownOpts=ownOptions670(ctx,idx,lists);
       pickerHtml=`<div class="bc584-pick-row">
-        <input type="search" class="bc584-q" data-bc584-q="${idx}" value="${esc(q)}" placeholder="搜自己盒子宝可梦" aria-label="槽位${idx+1}搜索">
+        <input type="search" class="bc584-q" data-bc584-q="${idx}" value="${esc(q)}" placeholder="搜能上场的宝可梦" aria-label="槽位${idx+1}搜索">
         <select class="bc584-sel" data-bc584-pick="${idx}" aria-label="槽位${idx+1}选择自有宠">
-          <option value="">-- 空槽位 --</option>${curExtra}${ownOpts}
+          <option value="">-- 空槽位 --</option>${ownOpts}
         </select>
       </div>`;
     }
@@ -1079,6 +1137,7 @@
         <button type="button" class="chip" data-bc584-act="reset-orig">🔄 还原原参数</button>
         <button type="button" class="chip primary" data-bc584-act="recalc">⚡ 立即重算</button>
       </div>
+      <small id="bc670-region">${esc(regionHint670(ctx))}</small>
       <div class="bc584-fstatus" id="bc584-fstatus">${esc(friendNote)}</div>
       <div id="bc584-res-host">${renderResultHtml(state.lastResult,entry)}</div>
       <div id="bc667-host">${sizePrompt667(entry)}</div>
@@ -1168,6 +1227,7 @@
   }
 
   function refreshAllSlots(ctx,root){
+    updateHint670(ctx,root);
     const grid=root?.querySelector('#bc584-grid');
     if(grid)grid.innerHTML=renderSlots(ctx);
   }
@@ -1265,7 +1325,7 @@
         const idx=+t.dataset.bc584Pick,val=t.value;
         if(!val){state.slots[idx]=null}
         else if(val.startsWith('own:')){
-          const uid=val.slice(4),m=ctx.monBy(uid);
+          const uid=val.slice(4),m=roster670(ctx).byUid.get(uid);
           if(m)state.slots[idx]=makeOwnSlot(m);
         }else if(val.startsWith('loan:')){
           const loans=getMergedLoans(ctx.SNAP),q=state.slotQuery[idx]||'';
@@ -1335,11 +1395,11 @@
         }else if(act==='fill-rec'){
           fillRecommended(ctx,entry);refreshAllSlots(ctx,root);recompute(ctx,root,true,true);
         }else if(act==='fill-saved'){
-          if(fillSavedZoneTeam(ctx,entry)){
+          if(fillSavedZoneTeam(ctx,entry,true)){
             refreshAllSlots(ctx,root);recompute(ctx,root,true,true);
           }else{
             const stEl=root.querySelector('#bc584-fstatus');
-            if(stEl)stEl.textContent='当前存档里该首领暂无预设出战队，可点「填入推荐队」';
+            if(stEl)stEl.textContent='没找到能上场的预设队员，可点「填入推荐队」';
           }
         }else if(act==='refresh-friends'){
           requestLiveFriends(ctx,root,true);

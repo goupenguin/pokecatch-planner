@@ -3035,6 +3035,40 @@ C.bossZone=bid=>LZT[bid]?.z||+bid;
 // Resolve only the copy attached to this saved zone or the active road.
 C.bossPresetKey646=id=>'zone:'+(LZT[id]?.mc?9000000+Number(id):C.bossZone(id));
 const zoneSaved507=(s,id)=>s.eventTeams?.[C.bossPresetKey646(id)];
+// A linked region is a separate box. The encounter chooses the side, even if
+// the player is visiting the opposite side. Chapter Megas use the raid's region.
+C.bossRegion670=id=>{
+  const zone=LZT[+id];
+  if(zone?.mg)return 'kalos';
+  if(zone?.mc)return D.live?.raids?.find(r=>+r.mega===+id)?.reg||null;
+  const base=D.species?.sp?.[id]?.b||+id;
+  for(const [key,r] of Object.entries(D.species?.regions||{}))if(base>=r.lo&&base<=r.hi)return key;
+  return null;
+};
+const bossBoxes670=new WeakMap();
+C.bossRoster670=(s,id)=>{
+  const mons=s.mons||[],to=s.league89?.link||s.towerInput?.to;
+  const side=!!(to&&C.bossRegion670(id)===to);
+  // Only these few away IDs can change outside the immutable list of mons.
+  const away=(s.under?.slots||[]).flatMap(slot=>slot?.mons||[]).map(String);
+  const key=JSON.stringify(away);
+  let view=bossBoxes670.get(mons);
+  if(!view||view.key!==key){
+    view={key};
+    bossBoxes670.set(mons,view);
+  }
+  if(view[side])return view[side];
+  const blocked=new Set(away),byUid=new Map(),pool=[];
+  for(const m of mons){
+    if(m?.u==null||!!m.link89!==side||ugIsBorrowed(m))continue;
+    const uid=String(m.u);
+    // PCP.slim marks the original in S.mons as 'candy'. Only its c: copy
+    // is in the factory. This exception is specific to zone encounters.
+    if(uid.startsWith('c:')||blocked.has(uid)||m.w&&m.w!=='box'&&m.w!=='candy'||byUid.has(uid))continue;
+    byUid.set(uid,m);pool.push(m);
+  }
+  return view[side]={byUid,pool};
+};
 C.bossOwnIds647=(s,id)=>{
   const ids=s&&C.raidIds417(s,+id);
   if(!Array.isArray(ids)||ids.length!==6||ids.some(u=>u==null||String(u).startsWith('f:')))return null;
@@ -3074,10 +3108,11 @@ C.zoneTeam164=(snap,ids,foe=snap.cur?.foe,elite=snap.cur?.elite)=>{
   const limited=!!(+elite||LZT[+foe]?.mg),team=[];
   const hasGuest=order.some(u=>String(u).startsWith('f:'));
   if(hasGuest&&(order.length>6||order.filter(u=>String(u).startsWith('f:')).length>1))return [];
+  const own=LZT[+foe]&&C.bossRoster670(snap,foe).byUid;
   for(const u of order.slice(0,6)){
     const guest=String(u).startsWith('f:');
-    const m=guest?zoneGuest507(snap,u,foe):snap.mons?.find(m=>String(m.u)===String(u));
-    if(!m||m.w&&m.w!=='box')continue;
+    const m=guest?zoneGuest507(snap,u,foe):own?own.get(String(u)):snap.mons?.find(m=>String(m.u)===String(u));
+    if(!m||!own&&m.w&&m.w!=='box')continue;
     if(!limited&&!hasGuest||C.canAdd(team,m,limited?{elite:1,maxMega:1}:C.BOSSRULE.plain))team.push(m);
   }
   let legends=0;
@@ -7053,9 +7088,12 @@ function* trials304(bid,s,sh,team,pool,rules,overview=false){
 }
 // A stored event team can include members loaned or dispatched since
 // its last save. Apply the same availability to it and to the new lineup.
-C.raidIds417=(s,id)=>{
+C.savedBossIds670=(s,id)=>{
   if(+s.cur?.foe===+id&&s.zoneRoad?.length)return s.zoneRoad;
-  const saved=+s.cur?.foe===+id&&s.cur.zone!=null?s.eventTeams?.['zone:'+s.cur.zone]:zoneSaved507(s,id);
+  return +s.cur?.foe===+id&&s.cur.zone!=null?s.eventTeams?.['zone:'+s.cur.zone]:zoneSaved507(s,id);
+};
+C.raidIds417=(s,id)=>{
+  const saved=C.savedBossIds670(s,id);
   return saved?.length?saved:s.team;
 };
 // The on-demand worker receives a prefiltered box. Match the caller by the
