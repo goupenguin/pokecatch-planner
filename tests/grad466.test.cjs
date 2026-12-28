@@ -37,6 +37,16 @@ async function exercise(patched){
       experiment414:(s,t,d,a,n,start)=>({n,start}),settle314:()=>({avg:2,floors:[],payout:{}})},
     render(node,r,j,actions){box=node;api=actions;box.status=new Element()}
   });
+  if(patched){
+    // The 6.5.10 training view also checks for a deeper settled picker result.
+    // Use its real reader with no saved proof, keeping this test's fake worker.
+    const workerFixture=env.PCF;
+    env.self=env;
+    env.PCP.checkedTeam403=()=>null;
+    vm.runInContext(source('cf',true),env);
+    assert.equal(typeof env.PCF.daily654,'function');
+    Object.assign(env.PCF,workerFixture);
+  }
   for(const file of ['grad-view403','view140']){
     const code=source(file,patched);
     new vm.Script(code);
