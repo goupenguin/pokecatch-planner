@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "6.5.20",
-  "description": "6.5.20：首领胜率计算器可比较 4、5、6 只，显示两轮全胜后能省多少时间。队员升级会更新试算。",
+  "version": "6.5.21",
+  "description": "6.5.21：平板队伍页展开悬浮条时避开搜索框和侧栏，减少隐藏倒计时的重复定位。",
   "permissions": [
     "alarms",
     "storage",
