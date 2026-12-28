@@ -1,11 +1,10 @@
 {
-  "version": "6.5.10",
-  "summary": "6.5.10：糖果工厂会把练好的毕业队和其他可用队伍放在一起模拟。同分优先用毕业队，换人时显示收益差，还能查看每层对手。",
-  "sha256": "2ce1eabd30ed6d1fdc514be9079df843b8f9943341649954148035d694a0abf0",
-  "firefoxSha256": "1cb7aacb3f86e67293b1363cb092fbc08efcaab64181c8152642408b70095f1e",
-  "userscriptSha256": "47f808204a710bca97d5f171dde40099275432225b3679e83464af9edcccc022",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/1a61fb018617114d9184c5cffc4ef28857e10ddd/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/1a61fb018617114d9184c5cffc4ef28857e10ddd/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/1a61fb018617114d9184c5cffc4ef28857e10ddd/pcplanner.user.js",
-  "revision": "1a61fb018617114d9184c5cffc4ef28857e10ddd"
+  "version": "6.5.11",
+  "summary": "6.5.11：修复首领计算器改口味时报错。借宠按所选场次复测，全胜再比速度。喂糖时核对数量，转用神奇糖前重查预留和开关。",
+  "sha256": "3f9e7b2fcf7f36a01211ba330cbbf8d8efbf4ead9b39fbdd05997498e6182215",
+  "firefoxSha256": "c07f4f992971abbfbfb7377462161da6c5188b9c8e390a382ea2a6ecbf28cc9b",
+  "userscriptSha256": "994d33307ed7207502ca7fff137ee7b5ed845e7f3443e862662e67f3d52ccc8a",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
