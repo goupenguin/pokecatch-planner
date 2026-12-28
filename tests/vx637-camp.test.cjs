@@ -1,0 +1,85 @@
+'use strict';
+// Offline 6.3.6 vs candidate. --bench runs uninstrumented, alternating first position.
+const fs=require('node:fs'),assert=require('node:assert/strict'),cp=require('node:child_process');
+const {makeSnap,DATA}=require('./candy493.fixture.cjs');
+const day='2026-12-28',base='317827da',bench=process.argv.includes('--bench');
+function load(old,trace){
+  const env={metrics:{floors:0,teams:[]}};
+  for(const file of ['combat-core569','core','calc','bloc','cf','graduation403']){
+    const f='chrome/'+file+'.js';
+    let src=old&&['cf','graduation403'].includes(file)?cp.execFileSync('git',['show',base+':'+f],{encoding:'utf8'}):fs.readFileSync(f,'utf8');
+    if(trace&&file==='cf'){
+      const target=old?'const t0=TT,s0=SS;':'function fightFloor637(units,hp,foes,f,slot,proof,double,heal){';
+      assert.ok(src.includes(target));src=src.replace(target,'$&globalThis.metrics.floors++;');
+    }
+    if(trace&&file==='graduation403'){
+      const target='const value={team,fs,reward:F.rewardScore(fs).mean';
+      assert.ok(src.includes(target));src=src.replace(target,'globalThis.metrics.teams.push(fs.slice());$&');
+    }
+    const keys=Object.keys(env);
+    new Function('module','self','window','globalThis',...keys,src)(undefined,env,env,env,...keys.map(k=>env[k]));
+  }
+  const D=structuredClone(DATA);
+  D.endgame565=require('../chrome/data/endgame565.json');
+  env.PCC.setData(D);env.PCB.set(D.bloc);env.PCB.setMoves(D.moves);env.PCF.set(D.bloc,D.moves,D.species,D.evo);
+  env.grad=job=>env.PCGraduate.candy(job,D);
+  return env;
+}
+const a=load(true,!bench),b=load(false,!bench),snap=makeSnap();
+const makeJob=arg=>({kind:'candy',day,arg,used:0,left:2,snap:structuredClone(snap)});
+const cases=process.argv.slice(2).filter(t=>!t.startsWith('--'));
+const types=cases.length?cases:b.PCF.TYPES;
+function cmp(job,reverse=false){
+  const results=[],times=[];
+  for(const i of reverse?[1,0]:[0,1]){
+    const e=i?b:a,x=structuredClone(job);
+    e.metrics.teams.length=e.metrics.floors=0;
+    const t=performance.now();results[i]=e.grad(x);times[i]=performance.now()-t;
+  }
+  assert.deepEqual(b.metrics.teams,a.metrics.teams,'every team in traversal order, all 12 floors');
+  assert.deepEqual(results[1],results[0],'recommendations, rewards, training costs and ordering');
+  return {times,res:results[0]};
+}
+const median=xs=>xs.slice().sort((x,y)=>x-y)[xs.length>>1];
+if(bench){
+  const totals=[[],[]];
+  for(let round=0;round<=5;round++){
+    const ms=[0,0];
+    for(const [i,type] of types.entries()){
+      const {times}=cmp(makeJob(type),!!((i+round)%2));
+      ms[0]+=times[0];ms[1]+=times[1];
+    }
+    if(round)for(let i=0;i<2;i++)totals[i].push(+ms[i].toFixed(1));
+    console.log('round',round,...ms.map(Math.round));
+  }
+  const [x,y]=totals.map(median);
+  console.log('PASS paired median ms',x,y,'change %',((y/x-1)*100).toFixed(1));
+}else{
+  let before=0,after=0,teams=0;
+  for(const type of types){
+    cmp(makeJob(type));const n=a.metrics.teams.length;
+    assert.ok(n>0&&a.metrics.teams.every(x=>x.length===12)&&b.metrics.floors<=a.metrics.floors);
+    before+=a.metrics.floors;after+=b.metrics.floors;teams+=n;
+  }
+  assert.ok(after<before*.8);
+  console.log('PASS exact',types.length,'types',teams,'teams',teams*12,'runs',before,'->',after,'battles');
+  const job=makeJob('normal'),r=cmp(job).res;
+  for(const extra of [{left:0},{held:[r.search440.team[0]]},{includeFuture:true},{deep:true},
+    {picks:['638:1','376:0'],search440:r.search440},{day:'2026-12-21',snap:{...job.snap,autoSwitch:false}}])cmp({...job,...extra});
+  let checks=0;
+  for(const chance of [0,.3,1])for(const n of [1,2,5,6]){
+    const F=b.PCF;F.DOUBLE=chance;
+    const waves=[],batch=F.campBatch637(day,'water',721,waves),units=snap.mons.slice(0,n).map(m=>F._ally(m,()=>.2));
+    for(const start of [1,5,6,66,121])for(const cap of [1,4,5,9,60,88,300]){
+      const want=Array.from({length:12},(_,i)=>F.run(units,day,'water',{waves,safeStart:start,maxDex:721,shift:i/12,sticky:!(i&1),cap}));
+      assert.deepEqual(batch(units,start,cap),want);checks++;
+    }
+  }
+  b.PCF.DOUBLE=.3;
+  const timed=[a,b].map(({PCF:F})=>{
+    const trace=[],units=snap.mons.slice(0,6).map(m=>F._ally(m,()=>.2));
+    return [F.run(units,day,'rock',{trace,through:true,cap:125,sticky:true}),trace];
+  });
+  assert.deepEqual(timed[0],timed[1]);
+  console.log('PASS',checks,'caps, camps, party sizes, double chances, alternative teams and timing trace');
+}

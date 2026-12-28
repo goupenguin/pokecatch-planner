@@ -282,6 +282,86 @@ function duel2(units,hp,idA,idB,f,proof,index){// 2v2：两名不同存活我方
   }
   return true;
 }
+function fightFloor637(units,hp,foes,f,slot,proof,double,heal){
+  const fLen=foes.length;let ok=true;SS+=2;
+  if(double){
+    for(let k=0;k<fLen&&ok;k+=2){
+      if(k>0)SS++;
+      const a=foes[k],b=foes[k+1];
+      if(b!=null){
+        if(!heal)ok=duel2(units,hp,a,b,f,proof,k);
+        else{ok=true;for(let r=0;!duel2(units,hp,a,b,f,proof,k);r++){heal();if(r>=2)break}}
+      }else{
+        if(!heal)ok=duel1(units,hp,a,f,slot,proof,k);
+        else{ok=true;for(let r=0;!duel1(units,hp,a,f,slot,proof,k);r++){heal();if(r>=2)break}}
+      }
+    }
+  }else{
+    for(let k=0;k<fLen;k++){
+      if(k>0)SS++;
+      if(!heal){if(!duel1(units,hp,foes[k],f,slot,proof,k)){ok=false;break}}
+      else{for(let r=0;!duel1(units,hp,foes[k],f,slot,proof,k);r++){heal();if(r>=2)break}}
+    }
+  }
+  return ok;
+}
+// Each bit represents one of the 12 existing shifts, in its original order.
+// A group is one identical party state. Split before the first different
+// battle, and join survivors only at a full heal. This scratch space belongs
+// to a single arena (one day, type, dex limit and set of waves).
+F.campBatch637=(day,type,maxDex,waves)=>{
+  const even=0x555,odd=0xaaa,groups=new Uint16Array(12);
+  const health=Array.from({length:12},()=>new Float64Array(R.TEAM));
+  const doubleAt=[],chance=F.DOUBLE,slot={i:0};
+  return function batch(units,start=1,cap=300){
+    const n=units.length,result=new Array(12);
+    if(n>R.TEAM||chance!==F.DOUBLE){
+      for(let i=0;i<12;i++)result[i]=F.run(units,day,type,{maxDex,waves,safeStart:start,cap,shift:i/12,sticky:!(i&1)});
+      return result;
+    }
+    let alive=even|odd,count=0;
+    for(let f=start;f<=cap;f++){
+      if(f%R.STEP===0){count=0;continue}
+      if(!count){
+        if(alive&even)groups[count++]=alive&even;
+        if(alive&odd)groups[count++]=alive&odd;
+        for(let g=0;g<count;g++)for(let j=0;j<n;j++)health[g][j]=units[j].st.max;
+      }
+      const foes=waves[f]??=floorFoes(day,f,type,maxDex);
+      let doubles=doubleAt[f];
+      if(doubles===undefined){
+        doubles=0;
+        if(foes.length>=2&&chance>0)for(let i=0;i<12;i++)
+          if((foes.doubleRoll+i/12)%1<chance)doubles|=1<<i;
+        doubleAt[f]=doubles;
+      }
+      if((doubles&alive)&&(alive&~doubles)){
+        const before=count;
+        for(let g=0;g<before;g++){
+          const mask=groups[g],split=mask&doubles;
+          if(!split||mask===split)continue;
+          groups[g]=mask^split;groups[count]=split;
+          const from=health[g],to=health[count++];
+          for(let j=0;j<n;j++)to[j]=from[j];
+        }
+      }
+      for(let g=0;g<count;g++){
+        const mask=groups[g],hp=health[g];
+        if(mask&even){
+          slot.i=-1;
+          for(let j=0;j<n;j++)if(hp[j]>0){slot.i=j;break}
+        }
+        if(fightFloor637(units,hp,foes,f,mask&even?slot:null,null,!!(mask&doubles),null))continue;
+        for(let bits=mask;bits;bits&=bits-1)result[31-Math.clz32(bits&-bits)]=f-1;
+        alive^=mask;
+        if(!alive)return result;
+        groups[g]=groups[--count];health[g]=health[count];health[count]=hp;g--;
+      }
+    }
+    for(let bits=alive;bits;bits&=bits-1)result[31-Math.clz32(bits&-bits)]=Math.max(cap,start-1);
+    return result;
+  };
+};
 // o.trace：传入数组时逐层记录 {f,turns,steps,camp}（糖果层 turns=0,steps=1）；o.through：输了也不停（全队回满后重打这只），
 // 只用于「打到指定层要多少步/回合」的耗时估算，正常预测层数不要开。
 F.run=(units,day,type,o={})=>{const maxDex=o.maxDex||721,cap=o.cap||300,nU=units.length;
@@ -297,30 +377,12 @@ F.run=(units,day,type,o={})=>{const maxDex=o.maxDex||721,cap=o.cap||300,nU=units
     let slot=null;
     if(sticky){let fi=-1;for(let j=0;j<nU;j++)if(hp[j]>0){fi=j;break}slotObj.i=fi;slot=slotObj}
     const foes=waves?(waves[f]??=floorFoes(day,f,type,maxDex)):floorFoes(day,f,type,maxDex);
-    const t0=TT,s0=SS;SS+=2;
-    const fLen=foes.length,useDbl=dbl>0&&fLen>=2;let ok=true;
+    const t0=TT,s0=SS;
+    const useDbl=dbl>0&&foes.length>=2;
     if(proof&&slot&&slot.i>=0&&(!useDbl||(foes.doubleRoll+shift)%1>=dbl)){
       for(let j=slot.i+1;j<nU;j++)if(hp[j]>0)proof[units[slot.i].index]|=1<<units[j].index;
     }
-    if(useDbl&&((foes.doubleRoll+shift)%1)<dbl){
-      for(let k=0;k<fLen&&ok;k+=2){
-        if(k>0)SS++;
-        const a=foes[k],b=foes[k+1];
-        if(b!=null){
-          if(!thr)ok=duel2(units,hp,a,b,f,proof,k);
-          else{ok=true;for(let r=0;!duel2(units,hp,a,b,f,proof,k);r++){heal();if(r>=2)break}}
-        }else{
-          if(!thr)ok=duel1(units,hp,a,f,slot,proof,k);
-          else{ok=true;for(let r=0;!duel1(units,hp,a,f,slot,proof,k);r++){heal();if(r>=2)break}}
-        }
-      }
-    }else{
-      for(let k=0;k<fLen;k++){
-        if(k>0)SS++;
-        if(!thr){if(!duel1(units,hp,foes[k],f,slot,proof,k)){ok=false;break}}
-        else{for(let r=0;!duel1(units,hp,foes[k],f,slot,proof,k);r++){heal();if(r>=2)break}}
-      }
-    }
+    const ok=fightFloor637(units,hp,foes,f,slot,proof,useDbl&&((foes.doubleRoll+shift)%1)<dbl,thr?heal:null);
     if(tr)tr.push({f,turns:TT-t0,steps:SS-s0,camp:0});
     if(!ok)return cleared;
     cleared=f;

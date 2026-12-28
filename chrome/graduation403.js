@@ -589,7 +589,8 @@ function bloc(job,D){
 
 // The cheap model screens candidate rosters. Only the separate full replay supplies probabilities.
 function candyArena({F,type,day,shb,maxDex}){
-  const waves=[],safe=new WeakMap(),memo=new Map(),units=new Map(),ids=new Map(),cases=12;
+  const waves=[],safe=new WeakMap(),memo=new Map(),units=new Map(),ids=new Map();
+  const batch=F.campBatch637(day,type,maxDex,waves);
   function unit(m){
     if(!units.has(m)){
       const a=F._ally(m,shb);a.table176=[];units.set(m,a);ids.set(m,ids.size);
@@ -601,7 +602,7 @@ function candyArena({F,type,day,shb,maxDex}){
     const us=team.map(unit),id=team.map(m=>ids.get(m)).join();
     if(memo.has(id))return memo.get(id);
     const safeStart=Math.min(...us.map(u=>F.safeStart311(u,safe,waves,day,type,maxDex)));
-    const fs=Array.from({length:cases},(_,i)=>F.run(us,day,type,{waves,safeStart,maxDex,shift:i/cases,sticky:i%2===0}));
+    const fs=batch(us,safeStart);
     const value={team,fs,reward:F.rewardScore(fs).mean,score:mean(fs),low:Math.min(...fs)};
     memo.set(id,value);return value;
   }
