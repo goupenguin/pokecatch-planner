@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "6.3.9",
-  "description": "6.3.9：金币和经验变化后，图鉴和盒子可以直接再打开。图鉴按组加载，保留搜索、翻页和培养详情。设置页也减少了重复排版。",
+  "version": "6.4.0",
+  "description": "6.4.0：选队时直接写明换第几位、谁换谁，队员相同就只提示调顺序。首领可看换前和换后模拟胜率，借宠显示优先好友占几位。换队中逐位显示进度。",
   "browser_specific_settings": {
     "gecko": {
       "id": "{b527ddfa-b202-4855-9cf2-3094e3c1ab10}",

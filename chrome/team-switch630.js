@@ -318,5 +318,24 @@
       }
       throw Error('未能确认最终顺序，请核对队伍');
   }
-  globalThis.PCTeamSwitch630=Object.freeze({tapEl,dragEl,waitSlots,findCell,synced,planEventOps,runEvent,runMainParty});
+  // Summarize only slots covered by the plan. A two-member offline proposal
+  // must not suggest dropping the four guest slots from a daily raid.
+  function describe640(current,target,name,detail=false){
+    if(!Array.isArray(current)||!Array.isArray(target)||!target.length||current.length<target.length)return '';
+    const before=current.slice(0,target.length).map(u=>u==null?'':String(u));
+    const after=target.map(u=>u==null?'':String(u));
+    const held=before.filter(Boolean),owned=new Set(held);
+    if(owned.size!==held.length||after.some(u=>!u)||new Set(after).size!==after.length)return '';
+    const changed=[];
+    after.forEach((u,i)=>{if(u!==before[i])changed.push(i)});
+    if(!changed.length)return '';
+    const slot=i=>'第 '+(i+1)+' 位';
+    const change=i=>slot(i)+' · '+(before[i]?name(before[i])+' → ':'补上 ')+name(after[i]);
+    if(changed.length===1)return (before[changed[0]]?'只换':'')+change(changed[0]);
+    const order=after.every(u=>owned.has(u));
+    const summary=order?'只调顺序 · 第 '+changed.map(i=>i+1).join('、')+' 位':
+      changed.every(i=>!before[i])?'补齐 '+changed.length+' 位':'调整 '+changed.length+' 个位置';
+    return detail?summary+'\n'+changed.map(change).join('\n'):summary;
+  }
+  globalThis.PCTeamSwitch630=Object.freeze({describe640,tapEl,dragEl,waitSlots,findCell,synced,planEventOps,runEvent,runMainParty});
 })();
