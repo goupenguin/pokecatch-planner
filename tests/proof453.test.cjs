@@ -91,7 +91,13 @@ for(const kind of ['bloc','candy'])test(kind+' current recommendation to picker'
   assert.equal(check(s,{...p,team:team.slice(1)}),null);
   assert.equal(check(s,{...p,team:['f:future',...team.slice(1)]}),null);
   if(candy){
-    assert.equal(check({...s,autoSwitch:false}),null);
+    // Since 6.3.5 the candy comparison always assumes automatic replacement.
+    // The UI warns when it is off. The proof still binds the same six UIDs.
+    const disabled={...s,autoSwitch:false};
+    assert.equal(F.experiment414(disabled,live,day,job.arg,p.n).autoSwitch,true);
+    assert.deepEqual(check(disabled)?.team,team);
+    assert.equal(disabled.autoSwitch,false);
+    assert.equal(check(disabled,{...p,key414:'unmatched'}),null);
     assert.equal(check(s,p,{...f,type:'fire'}),null);
     const u=live.find(m=>m.b.length).u;
     for(const edit of [{b:[]},{taste:{n:3,h:'def',up:{atk:3},sw:{}}},{r:5}]){
