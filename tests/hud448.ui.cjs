@@ -1,8 +1,9 @@
 ﻿'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),run=require('./page407.cjs');
 const src=fs.readFileSync('chrome/app.js','utf8');
+const busEnd=src.indexOf('// One clock drives visible-page recurring work.');
 const start=src.indexOf('let RESETMSG=null;'),end=src.indexOf('const plannerNotes=',start);
-assert(start>=0&&end>start);
+assert(busEnd>0&&start>busEnd&&end>start);
 assert.equal((src.match(/\bresetCard\(\)/g)||[]).length,2,'definition and one mount');
 async function check(page,errors){
   const bar=page.locator('[data-pcp=minbar]');
@@ -41,7 +42,7 @@ async function check(page,errors){
   await host.evaluate(()=>{window.calls=[];onmessage=e=>calls.push(e.data.pcp)});
   const frame=host.frames()[1];
   await frame.addStyleTag({path:'chrome/style.css'});
-  await frame.addScriptTag({content:'let SNAP={rst:{}},esc=s=>s;\n'+src.slice(start,end)+
+  await frame.addScriptTag({content:src.slice(0,busEnd)+'let SNAP={rst:{}},esc=s=>s;\n'+src.slice(start,end)+
     '\nwindow.mount=why=>{SNAP.rst.why=why;document.body.innerHTML="<main>"+resetCard()+"</main>"};mount("");'});
   await frame.locator('#pcp-auto-settings').tap();
   await frame.locator('#pcpreset').tap();

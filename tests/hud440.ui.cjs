@@ -57,14 +57,18 @@ async function run(width,economy){
         clear:!!c&&(!w.width||w.left>=c.right||w.bottom<=c.top||w.right<=c.left),
         close:b.contains(document.elementFromPoint(x.x+x.width/2,x.y+x.height/2)),
         marks:!!outline&&Math.abs(slot.top-outline.top-2)<1.5,
-        resume:!!chip?.querySelector('[data-pcp-resume]'),same:!window.chip440||window.chip440===chip};
+        actions:[...chip.querySelectorAll('[data-pcp-resume]')].map(b=>[b.dataset.pcpResume,b.textContent.trim()]),
+        same:!window.chip440||window.chip440===chip};
     });
     const shown=async()=>{
       await page.waitForFunction(()=>document.querySelector('.pm-chip')?.innerText.includes('87.5%'),null,{timeout:2400});
       await page.waitForTimeout(330);
       const s=await read();
       assert.match(s.text,/推荐队胜率/);assert.equal(s.count,1);assert.equal(s.moves,0);assert.equal(s.plans,1);
-      assert(s.fits&&s.clear&&s.close&&s.marks&&!s.resume&&s.same,JSON.stringify(s));
+      // Reordering this team is now a manual action. Never offer a stale
+      // resume/retry action or drag any member just because the picker opens.
+      assert.deepEqual(s.actions,[['1','一键换队']]);
+      assert(s.fits&&s.clear&&s.close&&s.marks&&s.same,JSON.stringify(s));
     };
     await tap('[data-evt-edit]');await shown();
     await page.evaluate(()=>{window.chip440=document.querySelector('.pm-chip');wake440.style.display='block'});

@@ -6945,6 +6945,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
       for(const x of [8,innerWidth-w-8])choices.push(limit(x,y));
     }
     const costs=choices.map(()=>0);
+    const teamRects=!MINI&&innerWidth>640&&document.getElementById('screen-team')?.classList.contains('active')?[]:null;
     const extra=raidView416?',.screen.active .map-head,#topbar .side-wallet,[data-pcp=tower-advice] summary,[data-pcp=training-fold]>summary':'';
     const sel='button,[role=button],a,input,select,.info-tip,[data-pcp=market72] summary,'+entrySelector456+extra;
     const roots=[];
@@ -6968,14 +6969,29 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
         visited557.add(el);
         const widget=el.closest('[data-pcp]')?.dataset.pcp;
         const dispatch=el.hasAttribute('data-batch8');
-        if(!dispatch&&widget&&!['training140','market72','tower-advice','training-fold'].includes(widget))continue;
+        if(!dispatch&&widget&&!['training140','market72','tower-advice','training-fold','lead503'].includes(widget))continue;
         const r=el.getBoundingClientRect();
         if(!r.width||!r.height||r.bottom<0||r.top>innerHeight)continue;
+        teamRects?.push(r);
         const entry=el.matches(entrySelector456);
         choices.forEach(({x,y},i)=>{
           const area=Math.max(0,Math.min(r.right,x+w+4)-Math.max(r.left,x-4))*Math.max(0,Math.min(r.bottom,y+h+4)-Math.max(r.top,y-4));
           if(area)costs[i]+=(dispatch?1000:entry?100:1)+area/(r.width*r.height);
         });
+      }
+    }
+    // At tablet widths the sort control can wrap onto its own line. When
+    // neither edge fits, slide into a gap using the boxes we already read.
+    if(teamRects&&!costs.includes(0)){
+      teamRects.sort((a,b)=>b.right-a.right);
+      for(const y of new Set(choices.map(p=>p.y))){
+        let right=innerWidth-4;
+        for(const r of teamRects){
+          if(r.top>=y+h+1||r.bottom<=y-1)continue;
+          if(right-r.right>=w+2)break;
+          right=Math.min(right,r.left);
+        }
+        if(right>=w+6)return FDC=limit(Math.floor(right-w-1),y);
       }
     }
     return FDC=choices[costs.indexOf(Math.min(...costs))];
@@ -14776,6 +14792,7 @@ let liveEta33;
     head.closest('.team-panel')?.setAttribute('data-pcp-lead503','');
     head.setAttribute('data-pcp-lead503','');
     sum.append(button);head.after(info);
+    if(innerWidth>640)window.dispatchEvent(new Event('pcp-panel140'));
     let timer=0;
     const note=text=>{
       info.textContent=text;info.hidden=!text;clearTimeout(timer);

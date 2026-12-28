@@ -23,7 +23,7 @@ function trial(src){
   };
   const line={
     get offsetWidth(){stats.geometry++;return w},get offsetHeight(){stats.geometry++;return h},
-    classList:{toggle(k,v){this[k]=v}},scrollHeight:100,clientHeight:60,
+    classList:{scrollable:false,toggle(k,v){this[k]=v},contains(k){return !!this[k]}},scrollHeight:100,clientHeight:60,
     style:{getPropertyValue:k=>styles[k]||'',getPropertyPriority:k=>priority[k],
       setProperty(k,v,p){stats.styleWrites++;styles[k]=v;priority[k]=p}}
   };
@@ -32,14 +32,17 @@ function trial(src){
   const bar={...rect(()=>({bottom:54})),querySelector(){stats.queries++;return gap&&rect(()=>gap)}};
   const button={...rect(()=>({left:0,right:120,top:40,bottom:95,width:120,height:55})),
     closest:()=>null,hasAttribute:()=>false,matches:()=>true};
-  const document={hidden:false,getElementById(k){stats.queries++;return k==='tabs'?tabs:bar},
+  const nativeGroup={tagName:'DIV',classList:{contains:()=>false},matches:()=>false,
+    querySelectorAll(){stats.queries++;return [button]}};
+  const document={hidden:false,body:{children:[nativeGroup]},getElementById(k){stats.queries++;return k==='tabs'?tabs:k==='topbar'?bar:null},
     querySelector(){stats.queries++;return null},querySelectorAll(){stats.queries++;return [button]}};
   const ctx={document,line,miniTime,miniNote,miniIc,window:{},navigator:{onLine:true},
     Date:{now:()=>now},bjHM:t=>new Date(t+28800000).toISOString().slice(11,16),
     tabOwner:{blocked:false},pcpDead:()=>false,PCP:{ugOwner:s=>s.owner},
     saveSnapshot:{owner:'A',wildN:10},saveWild:{next:{left:5}},paused:false,pureAFK:false,
     POSOK:true,POS:null,MINI:true,raidView416:false,hudPage418:'map',innerWidth:390,innerHeight:800};
-  const api=vm.runInNewContext(section('function clamp(x,y){','  // 0.2.9.3')+
+  const nodes=src.includes('function el588(')?'const nodes588=new Map(),stopped588=false;'+section('function el588(', 'function first588('):'';
+  const api=vm.runInNewContext(nodes+section('function clamp(x,y){','  // 0.2.9.3')+
     section('function miniHint(rows,now,env){','function syncMini(){')+
     '({render(rows,t){miniRows=rows;renderMini(t)},place:applyPos,drag:clamp,clear(){FDC=null}})',ctx);
   function record(){

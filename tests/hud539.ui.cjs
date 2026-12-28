@@ -52,9 +52,15 @@ if(source!=='working')process.env.CHROME515=source;
       fmt.push(wild.textContent.includes(String(left)));
     }
     const c=line.getBoundingClientRect();
+    const controls=[...document.querySelectorAll('#screen-team button,#screen-team input,#screen-team select,#side button,#side a')];
+    const covered=controls.filter(el=>{
+      if(el.closest('#pc-grid,#dex-grid,[data-pcp=minbar]'))return false;
+      const r=el.getBoundingClientRect();
+      return r.width&&r.height&&r.left<c.right&&c.left<r.right&&r.top<c.bottom&&c.top<r.bottom;
+    }).map(el=>el.id||el.dataset.pcp||el.className);
     mod.disconnect();
     delete line.offsetWidth;
-    return {reads,position,final:[line.style.left,line.style.top],visible,same:first===wild.firstElementChild,live:fmt.filter(Boolean).length,dom,time:ms.reduce((a,b)=>a+b,0),height:c.height,overflow:c.right-innerWidth};
+    return {reads,covered,position,final:[line.style.left,line.style.top],visible,same:first===wild.firstElementChild,live:fmt.filter(Boolean).length,dom,time:ms.reduce((a,b)=>a+b,0),height:c.height,overflow:c.right-innerWidth};
    });
    const after=await metrics();
    const stat=Object.fromEntries(Object.keys(after).filter(k=>/(RecalcStyle|Layout|Task|Script)(Duration|Count)$/.test(k)).map(k=>[k,+(after[k]-before[k]).toFixed(4)]));
@@ -63,6 +69,7 @@ if(source!=='working')process.env.CHROME515=source;
    assert.equal(result.visible,expanded);
    assert(result.overflow<=0&&result.height>0);
    if(source==='working'){
+     assert.deepEqual(result.covered,[],'keep team and navigation controls clear');
      assert.equal(result.same,true);
      if(!expanded){
        assert.deepEqual(result.position,result.final);
@@ -93,6 +100,21 @@ if(source!=='working')process.env.CHROME515=source;
     assert.equal(changed,true,'visible footer change still measured');
    }
    console.log('PASS HUD counter',engine,viewport,expanded?'open':'closed',result.live);
+   }
+   if(source==='working'){
+    // Native re-render: the panel can be positioned before the lead button mounts.
+    await page.evaluate(()=>{
+      const sum=document.querySelector('#team-sum'),next=sum.cloneNode(true);
+      next.querySelector('[data-pcp=lead503]').remove();
+      sum.replaceWith(next);
+      window.dispatchEvent(new Event('pcp-panel140'));
+    });
+    const lead=page.locator('#team-sum [data-pcp=lead503]');
+    await lead.waitFor({state:'visible'});
+    await lead.click({trial:true,timeout:1800});
+    await bar.locator('[data-pcp=hud-count]').evaluate(b=>b.click());
+    await page.waitForFunction(()=>!document.querySelector('[data-pcp=wildmod]')?.offsetWidth);
+    await lead.click({trial:true,timeout:1800});
    }
    const guarded=await page.evaluate(()=>{
      const line=document.querySelector('[data-pcp=minbar]');

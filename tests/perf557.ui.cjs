@@ -7,6 +7,7 @@ async function verifyEngine(engine){
   const browser=await play[engine].launch();
   try{
     await setup(browser,390,async page=>{
+      await page.waitForFunction(()=>window.score557>0&&document.querySelector('#pc-grid [data-pcp-native-score]'));
       const res=await page.evaluate(async()=>{
         const sleep=ms=>new Promise(r=>setTimeout(r,ms));
         // 1. Verify zero html:has(...) or #screen-team:not(:has(...)) in planner styles
@@ -19,22 +20,21 @@ async function verifyEngine(engine){
         }
         // 2. Verify #screen-team has data-pcp-has-eta and [data-local2113] is visible,
         //    and 4 wallet-only saves do 0 extra PCC.scoreIndex calls
-        await sleep(300);
         const teamEl=document.getElementById('screen-team');
         const hasEtaAttr=teamEl?.hasAttribute('data-pcp-has-eta');
-        let scoreCalls=0;
-        const origScore=window.PCC?.scoreIndex;
-        if(origScore){
-          window.PCC.scoreIndex=(...a)=>{
-            const fn=origScore(...a);
-            return (...b)=>{scoreCalls++;return fn(...b)};
-          };
-        }
+        const firstScore=window.score557;
         const E=real440.Game;
         for(let i=0;i<4;i++){
           E.S.money+=10;E.S.stats.battles=(E.S.stats.battles||0)+1;E.save();
           await sleep(120);
         }
+        // The worker exposes the battle counter in its small acknowledgement.
+        // Money is available on the snapshot but not in __pcpFastSave.
+        const applied=()=>window.__pcpFastSave?.(['stats'])?.stats?.battles===E.S.stats.battles;
+        for(let i=0;i<60&&!applied();i++)await sleep(100);
+        if(!applied())throw Error('last wallet save was not applied');
+        await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+        const scoreCalls=window.score557-firstScore;
 
         // 3. Verify pension #pcp-pichu hides minbar via data-pichu540 and restores on exit
         const minbar=document.querySelector('[data-pcp="minbar"]');
@@ -67,12 +67,17 @@ async function verifyEngine(engine){
         const raysEl=document.querySelector('canvas.cs-rays');
         const fxHidden=fxEl?getComputedStyle(fxEl).display==='none':false;
         const raysHidden=raysEl?getComputedStyle(raysEl).display==='none':false;
-        let scopedRules=0;
+        const scopedRules={badge:0,adventure:0,casino:0,raid:0,emptySide:0};
         for(const sheet of document.styleSheets){
           try{
             const walk=list=>{
               for(const r of list||[]){
-                if(r.selectorText&&(/#app\[data-pcp-adv557\]|body\[data-pcp-bs557|\.cs-scene\[data-pcp-mk557\]|#raid-root > \.rh-pn ~ :not\(\.rh-pn\)/.test(r.selectorText)))scopedRules++;
+                const sel=r.selectorText||'';
+                if(sel.startsWith('body[data-pcp-bs557'))scopedRules.badge++;
+                if(sel.startsWith('#app[data-pcp-adv557]'))scopedRules.adventure++;
+                if(sel.startsWith('.cs-scene[data-pcp-mk557]'))scopedRules.casino++;
+                if(sel.startsWith('#raid-root > .rh-pn ~ :not(.rh-pn)'))scopedRules.raid++;
+                if(sel.includes('.adv-side[data-pcp-advside-empty579]'))scopedRules.emptySide++;
                 if(r.cssRules)walk(r.cssRules);
               }
             };
@@ -83,16 +88,32 @@ async function verifyEngine(engine){
       });
       assert.deepEqual(res.plannerHas,[],'no html:has(#screen-pension) or #screen-team:not(:has)');
       assert.equal(res.hasEtaAttr,true,'#screen-team sets data-pcp-has-eta');
-      assert.equal(res.scoreCalls,0,'wallet-only saves trigger 0 new scoreIndex factories');
+      assert.equal(res.scoreCalls,0,'wallet-only saves trigger 0 repeated visible scores');
       assert.equal(res.pichuAttrOn,true,'data-pichu540 set when #pcp-pichu active');
       assert.equal(res.pichuHidden,true,'minbar hidden when #pcp-pichu active');
       assert.equal(res.pichuAttrOff,true,'data-pichu540 cleared on leaving pension');
       assert.equal(res.liteOn,true,'lite mode active on mobile viewport');
       assert.equal(res.fxHidden,true,'decorative cs-fx canvas hidden in lite mode');
       assert.equal(res.raysHidden,true,'decorative cs-rays canvas hidden in lite mode');
-      assert.ok(res.scopedRules>=7,'all ancestor :has() rules scoped in lite mode, got '+res.scopedRules);
-      console.log('PASS perf557-ui '+engine+' scoped :has('+res.scopedRules+'), pichu540, team-eta & decorative canvas lite');
-    });
+      const rules=res.scopedRules;
+      if(process.env.PCP_CLIENT==='06351'){
+        // 0.6.351 removed three #app layout rules and the old raid panel
+        // selector. Check the actual selectors, including both adventure sides.
+        assert.deepEqual(rules,{badge:3,adventure:1,casino:1,raid:0,emptySide:2});
+      }else{
+        assert.ok(rules.badge+rules.adventure+rules.casino+rules.raid>=7,JSON.stringify(rules));
+      }
+      console.log('PASS perf557-ui '+engine+' scoped :has('+JSON.stringify(rules)+'), pichu540, team-eta & decorative canvas lite');
+    },page=>page.evaluate(()=>{
+      // Install before game.js creates the cached index. A late wrapper can
+      // miss every later score computation, or count first paint as a save.
+      window.score557=0;
+      const create=window.PCC.scoreIndex;
+      window.PCC.scoreIndex=(...a)=>{
+        const score=create(...a);
+        return (...b)=>{window.score557++;return score(...b)};
+      };
+    }));
   }finally{
     await browser.close();
   }
