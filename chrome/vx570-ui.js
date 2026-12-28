@@ -120,7 +120,7 @@ function queuePrefs641(snap){
   }catch{}
   const ids=a=>Array.isArray(a)?[...new Set(a.filter(k=>typeof k==='string'&&/^[a-z0-9]{1,18}$/.test(k)))].slice(0,180):[];
   const state={day,limit:raw?.limit===1?1:2,focus:queueModes641.includes(raw?.focus)?raw.focus:'auto',
-    paused:raw?.paused===true,pins:ids(raw?.pins),skip:day&&raw?.day===day?ids(raw?.skip):[],
+    follow:raw?.follow===true,paused:raw?.paused===true,pins:ids(raw?.pins),skip:day&&raw?.day===day?ids(raw?.skip):[],
     goals:day&&raw?.day===day&&Array.isArray(raw?.goals)?raw.goals.filter(g=>g&&Number.isSafeInteger(g.i)&&typeof g.id==='string'&&typeof g.s==='boolean'&&(g.plus===''||Object.hasOwn(T_ITEM,g.plus))).slice(0,2):[],
     watched:day&&raw?.day===day?ids(raw?.watched).slice(0,2):[],finished:day&&raw?.day===day?ids(raw?.finished).slice(0,2):[]};
   return {key,state,stamp:JSON.stringify(state)};
@@ -130,6 +130,7 @@ function changeQueue641(snap,op,x){
   if(queueModes641.includes(op))state.focus=op;
   else if(op==='one'||op==='two')state.limit=op==='one'?1:2;
   else if(op==='pause'||op==='resume')state.paused=op==='pause';
+  else if(op==='follow'||op==='unfollow')state.follow=op==='follow';
   else if(op==='restart'){state.watched=[];state.goals=[];state.finished=[]}
   else if(id){
     if(op==='pin'||op==='unpin')state.pins=state.pins.filter(k=>k!==id);
@@ -144,6 +145,20 @@ function saveQueue641(snap,key,state){
     queueMemory641.set(key,state);
     try{G.localStorage?.setItem(key,JSON.stringify(state))}catch{}
   }else if(snap)queueTemp641.set(snap,state);
+}
+function passengerPlan645(snap,q){
+  if(!q?.follow||q.paused||!q.day||!snap?.seed||snap.lockOnly||!q.rows?.length&&!q.skip?.length)return null;
+  const targets=(q.rows||[]).map(({x})=>({i:x.m.i,s:!!x.m.s,id:queueId641(x)}));
+  return G.PCC?.passengerOrder645?.(snap,{day:q.day,owner:G.PCP.ugOwner(snap),targets,skip:q.skip})||null;
+}
+function passengerQueue645(snap,D,info,reserve){
+  if(!snap||snap.lockOnly)return null;
+  const prefs=queuePrefs641(snap);
+  if(!prefs.state.follow||prefs.state.paused||!prefs.key)return null;
+  const eg=G.PCEndgameView565;
+  const sum=eg?.summarize?.(snap,D,G.PCC,{scope:eg.activeScope?.(),todayCandy:info?.candy?.type,todayBloc:info?.bloc?.boss});
+  if(!sum)return null;
+  return passengerPlan645(snap,trainingQueue641(sum,snap,reserve,prefs,eg.measured642(sum,snap,D,info)));
 }
 // Choose complete replay plans first. Never add two independent deltas,
 // and never displace a user-pinned individual to make a pair fit.
@@ -363,6 +378,7 @@ function dailyCockpit(snap, D, ctx = {}){
     const sum=eg?.summarize?.(snap,D,G.PCC,{scope:eg.activeScope?.(),todayCandy:ctx.todayCandy,todayBloc:ctx.todayBloc});
     const evidence=eg?.measured642?.(sum,snap,D,ctx.info);
     const queue=trainingQueue641(sum,snap,ctx.reserve,undefined,evidence),top=queue.rows[0];
+    ctx.onQueue?.(passengerPlan645(snap,queue));
     if(queue.paused)roiText='培养队列已暂停，顺序已保留';
     else if(queue.finished.length>=queue.limit){roiTone='ok';roiText='今天计划的 '+queue.limit+' 只已练好'}
     else if(top){
@@ -699,7 +715,7 @@ function settingsQuickHub(snap, ctx = {}){
 }
 
 G.PCP_UI570 = {
-  endgameStockRoi,stockQuote638,queuePrefs641,trainingQueue641,queueId641,changeQueue641,
+  endgameStockRoi,stockQuote638,queuePrefs641,trainingQueue641,queueId641,changeQueue641,passengerPlan645,passengerQueue645,
   dailyCockpit,
   dexChannel,
   dexChannelHtml,

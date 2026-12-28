@@ -291,7 +291,7 @@ function queueCard641(spot,q,nm,badge,change){
   control(head,q.paused?'resume':'pause',q.paused?'继续安排':'暂停队列');
   const finished=q.finished.length;
   const cap=finished>=q.limit;
-  if(q.paused)info(spot,'已保留你的顺序。暂停期间不安排新成员。');
+  if(q.paused)info(spot,'已保留你的顺序。暂停期间不优先带队列成员。');
   else if(cap)info(spot,'今天计划的 '+q.limit+' 只已经练好。游戏换日后再排。','#a0f2cd');
   else{
     const budget=snapCount(q.left['rare-candy'])+snapCount(q.used['rare-candy']);
@@ -323,6 +323,7 @@ function queueCard641(spot,q,nm,badge,change){
       control(buttons,'skip','今天跳过',x);
     }
     if(q.rows.length)info(spot,'按顺序共用背包。材料不够的先等，不扣库存。');
+    if(q.follow&&q.rows.length)info(spot,'已设为挂机优先。外出、已到换人等级或受保护的成员会跳过。','#b8d7ff');
     if(q.spare){
       const row=actions(spot);
       chip(row,q.spare.i,q.spare.s,nm,28);
@@ -349,6 +350,8 @@ function queueCard641(spot,q,nm,badge,change){
   control(limits,'one','每天 1 只',null,q.limit===1);
   control(limits,'two','每天 2 只',null,q.limit===2);
   if(cap)control(limits,'restart','再排一轮');
+  control(limits,q.follow?'unfollow':'follow',q.follow?'挂机优先带队列 · 开':'挂机优先带队列 · 关',null,q.follow);
+  info(opts,'只影响已开启的乘客轮换。保留首位，练到设定等级再换。今天跳过的成员也不补位。');
   const choices=actions(opts);
   for(const [op,label] of Object.entries(labels))control(choices,op,label,null,q.focus===op);
   info(opts,'置顶优先。按玩法筛选毕业队成员，实际奖励看相应玩法的测算。');
@@ -412,6 +415,7 @@ function render(box,snap,D,api={}){
 
   // 2. VX581: Unified Today + Inventory-Aware Top-3 Priority Card (merges spot + roi570 into 1 card)
   const queue=ui?.trainingQueue641?.(data,snap,api.reserve,prefs,evidence);
+  api.onQueue?.(ui?.passengerPlan645?.(snap,queue));
   const change=(op,x)=>{
     if(box._snap!==snap)return;
     ui.changeQueue641(snap,op,x);

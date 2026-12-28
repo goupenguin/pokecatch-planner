@@ -385,6 +385,7 @@ pcpAppBus588.on(document,'click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;pcpAppBus588.on(document,'click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b||b.disabled||b.getAttribute('aria-disabled')==='true')return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(e){report588('bridge.reset',e)}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   pcpAppBus588.on(window,'message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['6.4.6','培养队列可优先安排挂机乘客。保留首位和未到换人等级的成员，今天跳过的成员不再补位。默认关闭。'],
   ['6.4.5','糖厂培养推荐会跳过确定能过的楼层。仅调整站位时，先核对首发和换人顺序，再沿用不受影响的成绩。每队仍比较 12 趟。'],
   ['6.4.4','培养队列优先展示本日复核过的糖厂、方块和对战塔收益。合练使用同队试算，塔目标保留现有口味。换日、换号、次数或目标改变会重新核对。'],
   ['6.4.3','对战塔换目标时，只补算没试过的组合。已验证的队员直接按新目标重新排，显示过层次数、奖励和要用的糖。'],
@@ -1071,6 +1072,23 @@ function style7(){
 }
 style7();
 let waiting71=null,warning71='';
+function currentQueue645(){
+  return window.PCP_UI570?.passengerQueue645?.(SNAP,D,CFST.day,reserve172())||null;
+}
+// A preference update never starts the pilot or calls the team editor.
+let lastOrder645='',desired645=null;
+function updateOrder645(order){
+  if(window.parent===window||!window.PCP_TK||!SNAP||SNAP.lockOnly)return;
+  desired645={owner:owner7(),order};
+  if(hostKey7!==owner7()||!host7?.on||!host7.rotate)return;
+  const stamp=JSON.stringify([owner7(),host7.start,order]);
+  if(stamp===lastOrder645)return;
+  // A second tap can arrive before the first reply. Always send the final
+  // preference in that case, even if it matches the older host status.
+  if(!lastOrder645&&JSON.stringify(host7.order645||null)===JSON.stringify(order))return;
+  lastOrder645=stamp;
+  window.parent.postMessage({pcp:'pilot7',tk:window.PCP_TK,action:'queue645',owner:owner7(),start:host7.start,order645:order},'*');
+}
 function talk7(action){
   if(window.parent===window||!window.PCP_TK)return;
   const rare169=action==='rare169',smart=action==='smart163',auto=action==='auto',focus=rare169||action==='train162'||smart,quick=action==='night'||auto||focus;
@@ -1094,12 +1112,19 @@ function talk7(action){
   window.parent.postMessage({pcp:'pilot7',tk:window.PCP_TK,action,owner:owner7(),objective:c.objective||'custom',
     ...PCP.schedule83([c.task0??'mega',c.task1??'dex',c.task2??'xp',c.task3??'resources'],c.minutes),
     reinvest166:focus&&!smart&&earn162?.mode==='rare',night301,slotIdle164:night301?config7().nightSlots301!==false:action==='start'&&c.objective==='auto'&&config7().slotIdle164===true,earn162,farm:action==='start'&&(c.objective==='story'||c.objective==='auto'&&!PCFarm150.plan162(earn162,SNAP.story?.unlocked))?storyFarm8():null,hours:+c.hours||8,
+    order645:(action==='start'&&c.rotate||action==='resume')?currentQueue645():null,
     back:c.back!==false,rotate:!!c.rotate,lines:c.rotate&&c.line?C.YELLOW:null,flash:!!c.flash,mega:!!c.mega,cap:+c.cap||0},'*');
 }
 pcpAppBus588.on(window,'message',e=>{
   const m=e.data;
   if(!SNAP||window.parent===window||e.source!==window.parent||!window.PCP_TK||m?.tk!==window.PCP_TK||m.pcp!=='pilot-state'||m.owner!==owner7())return;
   host7=m.state;hostKey7=m.owner;status74=m.health||null;
+  if(m.reply==='queue645'){
+    if(lastOrder645===JSON.stringify([m.owner,host7?.start,host7?.order645||null]))lastOrder645='';
+    return;
+  }
+  if(!host7?.on||!host7.rotate)lastOrder645='';
+  else if(desired645?.owner===m.owner&&TAB==='lv'&&trainingView==='endgame')updateOrder645(desired645.order);
   if(waiting71?.owner===m.owner&&(m.reply===waiting71.action||!!host7?.on===(waiting71.action==='start'))){
     warning71=m.error||'';waiting71=null;
   }else if(host7?.on)warning71='';
@@ -1375,8 +1400,9 @@ function trip7(result){
 function coach7(){
   const c=config7(),p=hostKey7===owner7()&&host7?.on?host7:null;
   const lines=(p?p.lines:c.line)?C.YELLOW:null;
-  const change=C.pilotPassengers162(SNAP,lines,t=>C.teamLegal(t,C.BOSSRULE.plain));
-  return `<section class="v7-panel"><strong>自动换人预览 · 保留首位</strong><small>收藏优先，同组按潜力 70% ＋ 培养 30% 排。跳过占用及保留成员。</small><p>${change?change.changes.map(r=>esc(nm(r.from))+' → '+esc(nm(r.to))+(r.priority==null?' · 暂无评分':' · 潜力 '+r.base.toFixed(1)+' / 培养 '+r.training.toFixed(1)+' / 综合 '+r.priority.toFixed(1))).join('<br>'):'暂无符合条件的替换'}</p>
+  const order=p?C.passengerOrder645(SNAP,p.order645):currentQueue645();
+  const change=C.pilotPassengers162(SNAP,lines,t=>C.teamLegal(t,C.BOSSRULE.plain),false,order);
+  return `<section class="v7-panel"><strong>自动换人预览 · 保留首位</strong><small>${order?'先带培养队列里符合条件的成员，再按收藏和评分补位。':'收藏优先，同组按潜力 70% ＋ 培养 30% 排。'}跳过占用及保留成员。</small><p>${change?change.changes.map(r=>'第 '+(r.j+1)+' 位 · '+esc(nm(r.from))+' → '+(r.queued?(r.shiny?'异色 ':'普通 '):'')+esc(nm(r.to))+(r.queued?' · 培养队列':r.priority==null?' · 暂无评分':' · 潜力 '+r.base.toFixed(1)+' / 培养 '+r.training.toFixed(1)+' / 综合 '+r.priority.toFixed(1))).join('<br>'):'暂无符合条件的替换'}</p>
   ${select7('reserve',{0:'不保留',5:'5 颗',10:'10 颗',20:'20 颗',50:'50 颗'},c.reserve||0,'喂糖方案保留神奇糖果')}</section>`;
 }
 
@@ -1698,7 +1724,7 @@ function home(){
     ${age>30?`<div class="warn" data-save-age435>上次更新于 ${ago(age)}，请检查同步</div>`:''}
     ${dashboard7()}`;
   const agendaHtml=forecastCard();
-  const cockpit570=window.PCP_UI570?.dailyCockpit?.(SNAP,D,{now,name:nm,lock:WLOCK,reserve:reserve172(),info:CFST.day,todayCandy:CFST.day?.candy?.type,todayBloc:CFST.day?.bloc?.boss})||'';
+  const cockpit570=window.PCP_UI570?.dailyCockpit?.(SNAP,D,{now,name:nm,lock:WLOCK,reserve:reserve172(),info:CFST.day,onQueue:updateOrder645,todayCandy:CFST.day?.candy?.type,todayBloc:CFST.day?.bloc?.boss})||'';
   homeParts212={token:blocks.token,cockpit570,quick:blocks.quick,cockpit,agendaHtml,todo:blocks.todo,owner:owner7(),day:PCP.ugDate(now),snap:SNAP};
   return `${cockpit570}${blocks.quick}<section class="card dashboard" data-order="常用入口">${cockpit}</section>
     ${agendaHtml}
@@ -9601,7 +9627,7 @@ function paintMain(html,same){
     if(shown)fillSuggestions(main.querySelector('[data-fold="suggestions"] .lvlist'),shown);
     if(retained&&retained._snapshot===SNAP&&retained._job===scoreJob&&card)card.replaceWith(retained);
     else if(card)mountScores(card);
-    if(egCard&&window.PCEndgameView565)PCEndgameView565.render(egCard,SNAP,D,{name:nm,reserve:reserve172(),info:CFST.day,todayCandy:CFST.day?.candy?.type,todayBloc:CFST.day?.bloc?.boss,jump:tab=>{TAB=tab;MAINHTML=null;render();window.scrollTo(0,0)}});
+    if(egCard&&window.PCEndgameView565)PCEndgameView565.render(egCard,SNAP,D,{name:nm,reserve:reserve172(),info:CFST.day,onQueue:updateOrder645,todayCandy:CFST.day?.candy?.type,todayBloc:CFST.day?.bloc?.boss,jump:tab=>{TAB=tab;MAINHTML=null;render();window.scrollTo(0,0)}});
   }
   if(TAB==='ug'||TAB==='breed'){updateUgCountdown();pcpWakePage(updateUgCountdown)}
   arrangeCards(main);
