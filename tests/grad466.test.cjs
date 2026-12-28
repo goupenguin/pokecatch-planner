@@ -9,6 +9,11 @@ class Element{
   dataset={};style={};children=[];isConnected=true;
   append(x){this.children.push(x);x.parentNode=this}
   prepend(x){this.children.unshift(x);x.parentNode=this}
+  before(x){
+    const p=this.parentNode;if(!p)return;
+    p.children=p.children.filter(y=>y!==x);
+    p.children.splice(p.children.indexOf(this),0,x);x.parentNode=p;x.nextElementSibling=this;
+  }
   insertBefore(x){this.children=this.children.filter(y=>y!==x);this.prepend(x)}
   replaceChildren(){this.children=[]}
   querySelector(q){return q==='[data-status403]'?this.status:null}
@@ -23,7 +28,7 @@ async function exercise(patched){
   const env=vm.createContext({document,AbortController,window:{dispatchEvent(){}},Event,
     setTimeout(fn,ms){timers.set(++seq,{fn,at:now+ms});return seq},clearTimeout:id=>timers.delete(id),
     PCP:{ugDate:()=>1,ugOwner:()=>null,eventDaily:()=>({left:1,used:0}),raidGuard106:()=>({held:[]}),eventSignature:s=>String(s.mons[0].u)},
-    PCT:{weekKey:()=>1,signature:()=>1},
+    PCT:{weekKey:()=>1,signature:()=>1,record635:()=>({floor:0,label:'start'}),nextTarget:()=>10},
     PCGraduate:{compare405(r,s,n){
       const row={team:s.mons};
       return {targets:[row],before:new Set([row]),refine448:()=>[],joint453:()=>({extra:[]}),finish:()=>({n,rows:[row]})}
@@ -48,7 +53,7 @@ async function exercise(patched){
   }
   await mount();await tick(40);await mount('bloc');await tick(40);view.stop();
   await mount('candy',1,true);
-  const fold=host.children[0],toggle=open=>{fold.open=open;fold.ontoggle({currentTarget:fold})};
+  const fold=host.children.find(x=>x.ontoggle),toggle=open=>{fold.open=open;fold.ontoggle({currentTarget:fold})};
   toggle(true);await flush();await tick(40);toggle(false);view.stop();
   await mount('tower');await tick(40);document.hidden=true;visibility();document.hidden=false;
   await mount();await tick(40);await mount('candy',2);await mount('candy',2);await tick(200);

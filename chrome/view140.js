@@ -708,7 +708,8 @@ function controller(makeWorker,url,name,portrait){
 }
 // Reuse only completed, like-for-like comparisons. Expired plans are dropped
 // before any row can affect the queue. No worker is started by the queue.
-const goalCache642=new Map(),goalReads642=new Set(),goalVersion642=new Map();
+const goalCache642=new Map(),goalReads642=new Set(),goalVersion642=new Map(),goalStamps642=new WeakMap();
+let refreshed642=null;
 const goalKinds642=['candy','bloc','tower'];
 function goalKey642(owner,kind){return 'pcpQueueProof642_'+owner+'_'+kind}
 function goalMember642(m){
@@ -717,6 +718,22 @@ function goalMember642(m){
 function goalStamp642(job){
   if(job.kind==='tower')return PCP.inputHash(towerKey577(job.snap,job));
   return G.PCGraduateView?.signature?.(job);
+}
+// Slim roster rows are immutable within one snapshot. Pickers, held members,
+// daily counters and a user-selected goal can still change in place.
+function matchesGoal642(job,saved){
+  const s=job.snap,k=job.kind;
+  const tag=JSON.stringify([job.day,job.arg,job.taste,job.used,job.left,job.held,job.target635,saved.quick,
+    s.eventTeams?.[k],s.under?.slots?.map(x=>x?.mons),s.autoSwitch,s.towerSwitchAt,
+    k==='tower'?[s.tower?.bestWeek,s.tower?.bestFloor,s.tower?.paid,s.under?.gems]:PCP.eventSignature(s,k)]);
+  let entries=goalStamps642.get(s);
+  if(!entries)goalStamps642.set(s,entries={});
+  const prev=entries[k];
+  if(prev&&prev.tag===tag&&prev.mons===s.mons)return prev.stamp===saved.stamp;
+  if(k==='tower'&&saved.quick)job={...job,snap:{...s,mons:PCT.pool(s).filter(x=>x.l===100)},quick:true};
+  const stamp=goalStamp642(job);
+  entries[k]={mons:s.mons,tag,stamp};
+  return !!stamp&&stamp===saved.stamp;
 }
 function saveGoals642(job,plans,sourceStamp){
   const owner=PCP.ugOwner(job.snap);
@@ -777,6 +794,7 @@ function towerGoals642(job,res,by){
 function goalStore642(){return (G.browser||G.chrome)?.storage?.local}
 function warmGoals642(snap,notify){
   const owner=PCP.ugOwner(snap),store=goalStore642();
+  refreshed642=notify;
   if(!owner||!store?.get||goalReads642.has(owner))return;
   goalReads642.add(owner);
   const keys=goalKinds642.map(k=>goalKey642(owner,k));
@@ -798,9 +816,13 @@ try{
     for(const key of Object.keys(changes)){
       if(!key.startsWith('pcpQueueProof642_'))continue;
       const row=changes[key]?.newValue;
-      if(row&&row.day===PCP.ugDate())goalCache642.set(key,row);
-      else goalCache642.delete(key);
-      goalVersion642.delete(key);
+      const version=row&&PCP.inputHash(JSON.stringify(row));
+      if(version&&goalVersion642.get(key)===version)continue;
+      if(row&&row.day===PCP.ugDate()){
+        goalCache642.set(key,row);
+        goalVersion642.set(key,version);
+      }else{goalCache642.delete(key);goalVersion642.delete(key)}
+      refreshed642?.();
     }
   });
 }catch{}
@@ -813,13 +835,13 @@ function readGoals642(snap,info){
     try{
       const job=request(kind,snap,info);
       if(typeof job==='string'||job.arg!==saved.arg||job.taste!==saved.taste)continue;
-      if(kind==='tower'&&saved.quick){job.snap={...snap,mons:PCT.pool(snap).filter(x=>x.l===100)};job.quick=true}
-      if(goalStamp642(job)!==saved.stamp)continue;
+      if(!matchesGoal642(job,saved))continue;
       for(const p of saved.plans.slice(0,16)){
         if(!p||typeof p.note!=='string'||!Array.isArray(p.members)||!p.members.length||p.members.length>2||
           !p.members.every(m=>m&&Number.isSafeInteger(+m.i)&&m.id&&
           (kind==='tower'?m.levelOnly:['atk','def','spa','spd','spe'].includes(m.plus)&&['atk','def','spa','spd','spe'].includes(m.minus))))continue;
-        plans.push({...p,kind});
+        const off=kind!=='bloc'&&(snap.autoSwitch??snap.training?.autoSwitch)===false;
+        plans.push({...p,kind,note:p.note+(off?' · 需先开启自动替换':'')});
       }
     }catch{/* Partial input or missing mode data: keep the ordinary roster. */}
   }

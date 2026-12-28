@@ -61,6 +61,7 @@ async function nodeTests(){
   assert.deepEqual(qids(q),['individual-a','individual-b']);
   assert.equal(q.gains[0].targets.length,2);assert.match(q.gains[0].note,new RegExp('神奇糖果 \\+'+(j.left*2)));
   assert.equal(q.used['rare-candy'],20);
+  assert.match(queue({...snap,autoSwitch:false}).gains[0].note,/需先开启自动替换/);
   assert.equal(q.rows[0].pinned,false);
   const count=writes.length;event('candy');assert.equal(writes.length,count);
   assert.equal(view.readGoals642({...snap,seed:{id:'another',since:1}},info).length,0);
@@ -86,6 +87,9 @@ async function nodeTests(){
   assert.equal(q.rows.length,1);assert(q.rows[0].x.levelOnly);
   assert.deepEqual(q.used,{'rare-candy':10});assert.match(q.gains[0].note,/0\/3 → 3\/3/);
   assert(!queue({...snap,tower:{...snap.tower,bestFloor:33}}).gains?.length);
+  assert.equal(queue().rows.length,1,'restore the same observed target after the invalidation case');
+  const finished={...snap,mons:team.map((m,j)=>j===1?{...m,l:100,taste:null}:m)};
+  assert.equal(queue(finished).finished.length,1,'the replay goal kept the old taste');
   tower(true);assert.equal(queue().rows.length,0);
   assert.equal(JSON.stringify(snap),original);
   assert.doesNotMatch(JSON.stringify(saved),/local-player-642|individual-|gachamon|trainer|seed/);
@@ -124,4 +128,6 @@ async function browserTests(){
   }}finally{await browser.close()}
  }
 }
-(process.argv.includes('--ui')?browserTests():nodeTests()).catch(e=>{console.error(e);process.exitCode=1});
+if(process.argv.includes('--bench')){
+  require('./plan642-goals.perf.cjs')(files,D,setup);
+}else (process.argv.includes('--ui')?browserTests():nodeTests()).catch(e=>{console.error(e);process.exitCode=1});

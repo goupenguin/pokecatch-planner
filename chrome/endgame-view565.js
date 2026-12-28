@@ -299,7 +299,7 @@ function queueCard641(spot,q,nm,badge,change){
     info(spot,'已练好 '+finished+' / '+q.limit+' 只 · '+(q.reserve?'预留 '+q.reserve+' 颗神奇糖 · ':'')+
       '可用 '+Math.max(0,budget-q.reserve)+' 颗神奇糖 → 计划后剩 '+after+' 颗');
     for(const plan of q.gains||[]){
-      const benefit=info(spot,(plan.targets.length>1?'两只合练 · ':'单练 · ')+plan.note,'#9ef2d2');
+      const benefit=info(spot,(plan.targets.length>1?'两只合练 · ':'单练'+name(plan.targets[0])+' · ')+plan.note,'#9ef2d2');
       benefit.dataset.gain642=plan.kind;
     }
     if(q.focus==='tower'&&!q.gains?.length)info(spot,'还没有能提高目标层达成次数的结果。先去对战塔复核。');
