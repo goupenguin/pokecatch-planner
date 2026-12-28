@@ -731,6 +731,9 @@ body header #refresh{background:#213b40;color:var(--mint)}
 #tools summary::-webkit-details-marker{display:none}
 #tools .toolbox{position:absolute;z-index:1;right:8px;top:46px;display:grid;padding:10px;gap:6px;background:var(--panel);box-shadow:0 12px 36px #0009;border:1px solid #445471;border-radius:16px;width:min(244px,94vw);max-height:75dvh;overflow:auto}
 .zoom-row{display:grid;grid-template-columns:1fr 1.5fr 1fr;gap:5px}
+#tools #diag669-status{font-size:13px;line-height:1.5;text-align:left;padding:2px 5px;color:inherit;white-space:normal}
+#tools #diag669-text{box-sizing:border-box;width:100%;min-width:0;resize:vertical;padding:7px;border:1px solid #7889a9;border-radius:8px;font:14px/1.45 system-ui;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
+#tools #diag669-text[hidden],#tools #diag669-status[hidden]{display:none!important}
 #tools #stamp{font-size:12px;text-align:center;margin:auto}
 #tools button[hidden],body header>button[hidden],#recalc-panel:not(:has(#recalc-stop:not([hidden]))):has(#recalc-status:empty){display:none!important}
 #recalc-panel:not([hidden]){font-size:13px;text-align:center;padding:6px;overflow-wrap:anywhere}

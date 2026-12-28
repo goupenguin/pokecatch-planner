@@ -385,6 +385,7 @@ pcpAppBus588.on(document,'click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;pcpAppBus588.on(document,'click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b||b.disabled||b.getAttribute('aria-disabled')==='true')return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(e){report588('bridge.reset',e)}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   pcpAppBus588.on(window,'message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['6.5.23','出错时，点规划器右上角齿轮 → 复制报错信息。可看到哪个页面、哪一步出了问题。复制受限时可以长按文字。不会自动发送。'],
   ['6.5.22','屏幕常亮不可用时，原因显示在保存按钮左边。游戏顶栏加载较慢时也会自动让开图标。'],
   ['6.5.21','平板队伍页展开悬浮条时避开搜索框和侧栏，减少隐藏倒计时的重复定位。'],
   ['6.5.20','首领胜率计算器可比较 4、5、6 只，显示两轮全胜后能省多少时间。队员升级会更新试算。'],
@@ -8106,7 +8107,7 @@ pcpAppBus588.on(document,'click',e=>{
   if(btn){
     const delta=Number(btn.dataset.zoom);
     applyPref({fit:'manual',scale:String(delta?Math.min(140,Math.max(70,displayScale+delta*(window.innerWidth<=640?5:10))):100)});savePref();
-  }else if(tools?.open&&e.target.id!=='check-pub-update'&&e.target.id!=='export-diag569'&&(!tools.contains(e.target)||e.target.closest('button')))tools.open=false;
+  }else if(tools?.open&&e.target.id!=='check-pub-update'&&e.target.id!=='export-diag569'&&e.target.id!=='copy-diag669'&&(!tools.contains(e.target)||e.target.closest('button')))tools.open=false;
 });
 pcpAppBus588.on(document,'keydown',e=>{
   const tools=$('#tools');
@@ -10278,7 +10279,7 @@ function setSnap(s,src){if(!s||!s.mons)return;if(!dataReady){pendingSnap={s,src}
   clearDeferred572();lastLiveCalcAt572=Date.now();
   trainingView165=null;homeStoneCache=null;
   if($('#recalc-panel')){$('#recalc-panel').hidden=false;$('#recalc-all').hidden=false}
-  if(ownerChanged588){stopJobs588();window.PCBossCalc584?.resetOwner?.();priorityUI633.reset();skillSpecs.clear();picked94=null;skillFailed='';dailyFold486=null;MAINHTML=null}
+  if(ownerChanged588){stopJobs588();window.PCPReport669?.reset();window.PCPD?.clear?.();window.PCBossCalc584?.resetOwner?.();priorityUI633.reset();skillSpecs.clear();picked94=null;skillFailed='';dailyFold486=null;MAINHTML=null}
   if(SNAP&&!panelChanged638)carryPanel638(SNAP,s);
   const nextShiny=C.shinyCtx(s);
   if(TAB==='home'&&SH?.reg!==nextShiny.reg&&document.querySelector('[data-fold="regions"]>div'))MAINHTML=null;
@@ -10384,25 +10385,7 @@ pcpAppBus588.on(document,'click',e=>{if(e.target.id==='pcp-backups'){
   if(api?.tabs?.create)api.tabs.create({url:api.runtime.getURL('backup.html')});
   else api?.runtime?.openOptionsPage?.();
   return;
-}if(e.target.id==='buddy'||e.target.id==='refresh')hopBuddy();if(e.target.id==='export-diag569'){
-  const btn=e.target;
-  try{
-    const api=window.browser||window.chrome;
-    const ver=api?.runtime?.getManifest?.().version||window.PCP_VERSION||'5.0.0';
-    const payload=window.PCPDiag569?PCPDiag569.exportBundle({version:ver,extra:{tab:TAB,trainingView,hasSnap:!!SNAP,monsCount:SNAP?.mons?.length||0}}):{version:ver,events:[]};
-    const jsonText=JSON.stringify(payload,null,2);
-    if(navigator.clipboard?.writeText)navigator.clipboard.writeText(jsonText).catch(e=>report588('clipboard.write',e));
-    try{
-      const blob=new Blob([jsonText],{type:'application/json'});
-      const url=URL.createObjectURL(blob);
-      const a=document.createElement('a');a.href=url;a.download='pcp-diag-'+ver+'.json';a.click();
-      setTimeout(()=>URL.revokeObjectURL(url),4000);
-    }catch(e){report588('diag.download',e)}
-    btn.textContent='已导出脱敏诊断包 ✓';
-    setTimeout(()=>{btn.textContent='导出脱敏诊断包'},2600);
-  }catch(_){btn.textContent='导出失败'}
-  return;
-}
+}if(e.target.id==='buddy'||e.target.id==='refresh')hopBuddy();
 if(e.target.id==='retry-pub431'){
   const btn=e.target;btn.disabled=true;btn.textContent='重试中…';
   const failed=e=>{report588('update.retry',e);btn.disabled=false;btn.textContent='立即重试'};
@@ -10438,7 +10421,8 @@ Object.defineProperty(window,'__pcpPanelHealth600',{value:()=>Object.freeze({
   listeners:pcpAppBus588.listeners,workers:pcpWorkerPool588.size,
   cacheHits:cacheHits600,cacheMisses:cacheMisses600,swallowed:swallowed600
 })});
-window.PCP_APP={setSnap,saveTime435,render,data:()=>D,destroyApp588};
+window.PCP_APP={setSnap,saveTime435,render,data:()=>D,diagnosticTab:()=>TAB==='bosscalc'?'首领试算':TAB==='megashiny630'?'传说超级团战':
+  Object.hasOwn(TABLABEL,TAB)?TABLABEL[TAB]:'规划页面',destroyApp588};
 pcpAppBus588.on(document,'toggle',e=>{if(e.target?.isConnected&&e.target.id==='dailydet'){const key=e.target.dataset.dailyKey;if(key)dailyFold486=e.target.open===!e.target.classList.contains('done441')?(dailyFold486?.key===key?null:dailyFold486):{key,open:e.target.open}}},true);
 pcpAppBus588.on(document,'click',e=>{if(e.target.closest?.('[data-recalc557]')){lastLiveCalcAt572=0;if(deferredSnap572){const s=deferredSnap572;clearDeferred572();setSnap(s,'manual')}}},true);
 pcpAppBus588.on(document,'click',e=>{if(e.target.closest&&e.target.closest('[data-stop-calc]')){if(window.PCP_CACHE&&PCP_CACHE.stop)PCP_CACHE.stop();render();return}
@@ -11512,7 +11496,7 @@ function destroyApp588(persisted=false){
   stopJobs588();
   // A frozen back/forward-cache entry needs only the one-shot resume hook.
   if(persisted)window.addEventListener('pageshow',restoreApp588,{once:true});
-  else{pcpPeriodicJobs.length=0;clearDeferred572();headerObserver.disconnect()}
+  else{window.PCPReport669?.dispose();pcpPeriodicJobs.length=0;clearDeferred572();headerObserver.disconnect()}
 }
 // Register last so the existing memo and snapshot flushes always run first.
 pcpAppBus588.on(window,'pagehide',event=>destroyApp588(event.persisted===true));

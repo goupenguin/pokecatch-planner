@@ -1725,6 +1725,7 @@ function boundary200(reason){
 }
 function trainer200(){
   if(control20.bind(PCP.ugOwner(saveSnapshot))){
+    lastError588.clear();globalThis.PCPD?.clear?.();
     window.dispatchEvent(new CustomEvent('pcp-interrupt200'));
   }
 }
@@ -6132,6 +6133,12 @@ onWin('mon-moves',e=>{if(e.detail!=null)focus93=String(e.detail);schedule95()});
 onVis(schedule95);
 restore95();
 onWin('message',e=>{if(!pcpFromPanel(e)||!e.data||typeof e.data!=='object')return;
+  if(e.data.pcp==='diagnose669'){
+    if(e.origin!==origin517||e.data.tk!==PCP_TK||!fr?.isConnected||e.source!==fr.contentWindow)return;
+    const port=e.ports?.[0];
+    if(port)try{port.postMessage(globalThis.PCPD?.recent?.()??null)}finally{port.close()}
+    return;
+  }
   if(e.data.pcp==='tower-live184'&&e.data.tk===PCP_TK&&fr&&e.source===fr.contentWindow){
     let live=null,snap=null,error='save';
     try{
@@ -15021,7 +15028,7 @@ let liveEta33;
       if(!saved)throw Error('尚未确认队伍保存，请检查 '+uids.length+' 个位置和顺序');
       if(league)return {ok:true,msg:'已核对联盟队伍和顺序，等待你开战'};
       return result;
-    }catch(err){return {ok:false,msg:'换队中断，请核对活动队伍：'+String(err.message||err).slice(0,120)}}
+    }catch(err){pickerProblem669(err);return {ok:false,msg:'换队中断，请核对活动队伍：'+String(err.message||err).slice(0,120)}}
     finally{autoFree('set-team',lease20);setTeamBusy=false}
   }
   async function openEventPicker(teamKey,size,opts){
@@ -15108,6 +15115,17 @@ let liveEta33;
     if(shown&&teamKey.startsWith('zone:')&&shown!==bid&&PCC.bossZone(shown)!==PCC.bossZone(bid))throw Error('首领已切换，已停止换队');
     if(!opened)throw Error('游戏没有打开活动编队窗口');
     return opened;
+  }
+  // Mark failed steps only. Do not store a player, a team, the action text or a normal cancellation.
+  function pickerProblem669(err){
+    try{
+      const message=err?.message||'';
+      if(/回执未确认|存档尚未确认|尚未确认队伍保存/.test(message))swallow588('team.receipt',err);
+      else if(/顺序不一致|顺序与推荐不一致|确认最终顺序/.test(message))swallow588('team.order',err);
+      else if(/找不到可上场|队伍没有响应|未能调整|无法选入/.test(message))swallow588('team.find',err);
+      else if(/编队窗口已变化|队伍页面未加载/.test(message))swallow588('team.window',err);
+      else if(err?.name==='TypeError'||err?.name==='ReferenceError')swallow588('team.unexpected',err);
+    }catch{ /* Keep the original result even if diagnostics are unavailable. */ }
   }
   fillOpenPicker=async(picker,target,team,valid,names,owner,candyReceipt,friend472,keep=false,closing566=false)=>{
     const waitSave479=ms=>new Promise(resolve=>{
@@ -15259,8 +15277,9 @@ let liveEta33;
         // A decoded save can arrive before the fallback interval expires.
         await waitSave479(attempt<4?20:80);
       }
+      swallow588('team.receipt');
       return '格子已核对，存档尚未确认';
-    }catch(error){return '换队暂停 · '+error.message}
+    }catch(error){pickerProblem669(error);return '换队暂停 · '+error.message}
     finally{setTeamBusy=false;autoFree('set-team',lease20)}
   };
   // 原生编队把队内拖动解释为插入。先对齐可保留的最长子序列，
@@ -15559,11 +15578,13 @@ let liveEta33;
       const clear=document.querySelector('#screen-team.active #pc-active [data-clear="all"]');
       if(clear&&!ctx.roamGuard222){clear.click();await yieldFast566();check()}
       if(oldQuery)await setTeamSetSearch('');
-      return await globalThis.PCTeamSwitch630.runMainParty({
+      const result=await globalThis.PCTeamSwitch630.runMainParty({
         wanted,by,PCC,ids,names,sayProg,check,slots,signature,same,setTeamReadSlots,readFullSaveForTeam,
         offerSave,sleep,setTeamFindCell,setTeamDrag,onChange:()=>{changed=true}
       });
-    }catch(err){return {ok:false,msg:String(err.message||err).slice(0,80)}}
+      if(result?.ok===false)pickerProblem669({message:result.msg});
+      return result;
+    }catch(err){pickerProblem669(err);return {ok:false,msg:String(err.message||err).slice(0,80)}}
     finally{
       if(changed)try{offerSave('set-team',true)}catch(err){swallow588('team.sync',err)}
       if(!cancelled&&search?.isConnected&&document.querySelector('#screen-team.active'))try{await setTeamSetSearch(oldQuery)}catch(err){swallow588('team.search',err)}

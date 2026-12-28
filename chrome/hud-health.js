@@ -170,10 +170,20 @@
       sBtn.onclick=()=>{if(samp?.status().active)samp.stop();else samp?.start();syncS()};
       const cBtn=document.createElement('button');cBtn.type='button';cBtn.textContent='📋 复制脱敏诊断码';
       cBtn.style.cssText='min-height:34px;padding:4px 10px;border-radius:8px;background:#1b2c44;color:#d6e8ff;border:1px solid #3c587a;cursor:pointer;font:600 12px system-ui';
+      let manual;
       cBtn.onclick=async()=>{
         const code=window.PCP_DIAG570.buildAnonDiagCode({reason:details?.textContent?.split('\n')[0]||''});
-        try{await navigator.clipboard.writeText(code);cBtn.textContent='✓ 已复制诊断码'}catch(_){cBtn.textContent='已生成（控制台查看）';console.info(code)}
-        if(!alive581())return;
+        manual?.remove();
+        try{await navigator.clipboard.writeText(code);cBtn.textContent='✓ 已复制诊断码'}catch(_){
+          if(!alive581()||!cBtn.isConnected)return;
+          manual=document.createElement('textarea');
+          manual.readOnly=true;manual.value=code;manual.rows=4;
+          manual.setAttribute('aria-label','可复制的诊断码');
+          manual.style.cssText='flex-basis:100%;min-width:0;box-sizing:border-box;font:14px/1.4 system-ui;user-select:text;-webkit-user-select:text';
+          tools.append(manual);manual.focus();manual.select();
+          cBtn.textContent='请长按下方文字复制';
+        }
+        if(!alive581()||!cBtn.isConnected)return;
         if(copyTimer588)clearTimeout(copyTimer588);
         copyTimer588=setTimeout(()=>{copyTimer588=0;cBtn.textContent='📋 复制脱敏诊断码'},2200);
       };

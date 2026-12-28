@@ -239,7 +239,7 @@ runtime.openPlanner403=(frame,params)=>{
   const off=()=>{if(planner588===panel)planner588=null;for(const fn of hooks)change.removeListener(fn);for(const fn of frameEvent.listeners)messages.removeListener(fn)};
   Object.defineProperty(frame,'_pcpLocal',{configurable:true,value:{api:frameApi,params,localWorker403,get,off}});
   const setup=blob('(()=>{const a=frameElement._pcpLocal;window.browser=a.api;window.chrome=a.api;window.fetch=a.get;window.Worker=a.localWorker403;window.pcpQuery403=a.params;window.addEventListener("pagehide",a.off,{once:true})})()');
-  let html=files['planner.html'].replace(/(src|href)="([\w.\/-]+)"/g,(m,attr,k)=>Object.hasOwn(assets,k)?attr+'="'+assets[k]+'"':m);
+  let html=files['planner.html'].replace(/(src|href)="([\w.\/-]+)"/g,(m,attr,k)=>Object.hasOwn(assets,k)?attr+'="'+assets[k]+'"'+(k.endsWith('.js')?' data-pcp-file="'+k+'"':''):m);
   html=html.replace('<head>','<head><script src="'+setup+'"></script>');
   frame.addEventListener('load',()=>URL.revokeObjectURL(setup),{once:true});frame.srcdoc=html;
 };

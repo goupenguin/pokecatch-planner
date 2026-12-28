@@ -80,8 +80,13 @@ const engine = process.argv[2] || 'chromium';
       await page.locator('#tools summary').click();
       const diagBtn = page.locator('#export-diag569');
       await diagBtn.waitFor();
-      await diagBtn.click();
-      await page.waitForFunction(() => document.querySelector('#export-diag569')?.textContent.includes('已导出'));
+      const [download]=await Promise.all([page.waitForEvent('download'),diagBtn.click()]);
+      assert.equal(await download.failure(),null);
+      const report=JSON.parse(fs.readFileSync(await download.path(),'utf8'));
+      assert.equal(report.version,require('../chrome/manifest.json').version);
+      assert.equal(report.privacy,'zero-pii-scrubbed');
+      assert.match(await page.locator('#diag669-status').innerText(),/已请求下载/);
+      assert.equal(report.game,null);
 
       // Check zero horizontal overflow
       const ov = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);

@@ -15,17 +15,23 @@
     try {
       if (typeof tag !== 'string' || !/^[a-z][a-z0-9_.:-]{0,47}$/i.test(tag) || SENSITIVE_VAL.test(tag)) return;
       const now = Date.now();
-      if (now - lastSwallow.get(tag) < 30000) return;
+      const previous=lastSwallow.get(tag);
+      if(previous&&now>=previous.t&&now-previous.t<30000){
+        if(tag.startsWith('ui.')&&previous.name===(errorNames.has(err?.name)?err.name:'Error'))
+          previous.count=Math.min(9999,(previous.count||1)+1);
+        return;
+      }
       // Keep throttling even if an event has already left the 64-entry ring.
-      for (const [key, at] of lastSwallow) {
-        if (now - at < 30000) break;
+      for (const [key, entry] of lastSwallow) {
+        if (now >= entry.t && now - entry.t < 30000) break;
         lastSwallow.delete(key);
       }
       if (lastSwallow.size >= 256) return;
       const name = err?.name;
-      lastSwallow.set(tag, now);
+      const entry={ t: now, tag, name: errorNames.has(name) ? name : 'Error' };
+      lastSwallow.set(tag,entry);
       if (swallowed.length >= 64) swallowed.shift();
-      swallowed.push({ t: now, tag, name: errorNames.has(name) ? name : 'Error' });
+      swallowed.push(entry);
     } catch { /* Reporting must never disrupt the original fallback. */ }
   }
   const perfStats = { longTasks: 0, maxLongTaskMs: 0, workerCalls: 0, maxWorkerMs: 0 };
@@ -56,6 +62,103 @@
       return out;
     }
     return undefined;
+  }
+
+  // Values sent to a report or to the panel must be built from known labels.
+  // Keep this list independent of the name or message supplied by an exception.
+  const sourceFiles = 'combat-core569.js cf.js reminders.js glue.js diag569.js planner-store569.js core.js pichu.js pension-view.js outcomes.js wild-panel.js calc.js bloc.js tower.js graduation403.js grad-view403.js endgame-view565.js view140.js compute.js cache.js giant.js decisions.js farm150.js idle416.js raid417.js vx570-ui.js boss-calc584.js mega-shiny-guide630.js app.js report669.js'.split(' ');
+  let reportTags;
+  function publicTag(tag) {
+    if (typeof tag !== 'string' || tag.length > 48) return 'other';
+    const match = /^ui\.(?:load\.)?([a-z0-9-]+\.js)(?::[1-9]\d{0,5})?$/.exec(tag);
+    if (match && sourceFiles.includes(match[1])) return tag;
+    if (!reportTags) reportTags = new Set((
+      'berry.read berry.write bloc.cache.read bloc.cache.write bloc.init bloc.render bloc.stop boost.set '+
+      'boost.write boss.daily boss.friends.bridge boss.friends.post boss.friends.prefs boss.load '+
+      'boss.loanCompare boss.mode boss.priority boss.recommend boss.render boss.sizes boss.tiers bridge.inspect '+
+      'bridge.origin bridge.panel bridge.ping bridge.raid bridge.reset bridge.story bridge.summary bridge.sync '+
+      'bridge.team casino.read casino.write clipboard.write copy.focus daily.read daily.write diag.download '+
+      'doc:change doc:click doc:input doc:submit doc:toggle duel.spawn event.retry factory.ask factory.listen '+
+      'factory.read factory.refresh factory.render factory.resume factory.select factory.send farm.lines '+
+      'farm.tick filter.read filter.write friend.bind friend.bridge friend.cancel friend.close friend.list '+
+      'friend.loaded friend.loan.extra friend.loan.stop friend.loan.warm friend.page friend.read friend.release '+
+      'friend.reply584 friend.request584 friend.stop game.cleanup game.observer game.owner game.perf '+
+      'game.reinject game.visibility giant.read giant.write grad.cache.load grad.cache.remove grad.cache.save '+
+      'grad.checkpoint.read grad.proof.read hud.compact hud.compact.store hud.dismiss hud.fold hud.footer '+
+      'hud.health hud.keep hud.layout hud.lock hud.mini hud.mini.store hud.notice hud.paint hud.pause '+
+      'hud.pointer hud.read hud.refresh hud.reminder hud.reset hud.store hud.sync hud.warning hud.wild hud.write '+
+      'hunt.panel hunt.store idle.boss.read idle.boss.store idle.invest.read idle.invest.store idle.market.read '+
+      'idle.market.store idle.recall idle.restore idle.return idle.route idle.route.read idle.route.store '+
+      'idle.store idle.tower.store idle.travel index.decode job.stop level.history lock.alert lock.bridge '+
+      'lock.changed lock.check lock.commit lock.dismiss lock.fast lock.hud lock.listen lock.notice '+
+      'lock.notice.changed lock.notice.clear lock.notice.store lock.notice.sync lock.panel lock.pauseReset '+
+      'lock.queue lock.read lock.receive lock.recheck lock.refresh lock.request lock.restore lock.retry '+
+      'lock.subscribe lock.sync lock.takeover lock.write log.xp mega.bridge mega.sync mega.write memo.clear '+
+      'memo.read memo.write mode.read mode.set mode.sync mode.write name.read news.read news.request news.sync '+
+      'night.read night.write notice.bridge notice.clear notice.read notice.receive notice.restore notice.sync '+
+      'notify order.read order.write pair.now pair.read pair.write panel.animate panel.close panel.diagnosis '+
+      'panel.layout panel.media panel.mega panel.open panel.partial panel.pref panel.refresh panel.rem '+
+      'panel.restore panel.test panel.upgrade pause.local pause.read pause.stop pause.store pilot.read '+
+      'pilot.tick pref.read pref.restore pref.write queue.read queue.write raid.history raid.load.read '+
+      'raid.load.store raid.sim rare.read rare.write render.clock render.priority render.tiers replay.spawn '+
+      'replay.write reserve.write reset.close reset.disconnect reset.finish reset.map reset.observe '+
+      'reset.progress reset.queue reset.reply reset.save reset.subscribe save.backup save.broadcast save.changed '+
+      'save.continue save.eggServer save.fallback save.listen save.pace save.post save.read save.subscribe '+
+      'save.terminate save.worker skill.clear skill.send skill.spawn skill.write snap.tiers snap.write '+
+      'snipe.listen snipe.read snipe.sync story.send story.spawn style.read sync.local tab.jump tab.message '+
+      'tab.scroll tab.team tab.url taste.write team.cleanup team.find team.order team.receipt team.refresh '+
+      'team.reply team.save team.scroll team.search team.species team.sync team.unexpected team.window '+
+      'theory.init theory.priority todo.render tower.ask tower.sync trade.forecast trade.pref trade.read '+
+      'trade.write ug.audit ui.error ui.load ui.promise underground.cache underground.read update.retry '+
+      'version.check version.listen version.read version.request wild.candy win:message worker.candy.close '+
+      'worker.candy.connect worker.candy.post worker.candy.reply worker.disconnect worker.event worker.listener '+
+      'worker.stop world.render'
+    ).split(' '));
+    return reportTags.has(tag) ? tag : 'other';
+  }
+  function publicErrors(rows=swallowed,limit=6) {
+    if (!Array.isArray(rows)) return [];
+    const now=Date.now(),out=[];
+    for(const row of rows.slice(-limit)) {
+      if(!row||typeof row!=='object')continue;
+      const item={tag:publicTag(row.tag),name:errorNames.has(row.name)?row.name:'Error'};
+      if(Number.isSafeInteger(row.t)&&row.t>0&&row.t<=now)item.t=row.t;
+      if(item.tag.startsWith('ui.')&&Number.isInteger(row.count)&&row.count>1&&row.count<=9999)item.count=row.count;
+      out.push(item);
+    }
+    return out;
+  }
+  function recent() {
+    // Keep errors from generating the report itself out of the short message.
+    return publicErrors(swallowed.filter(r=>r.tag!=='clipboard.write'&&r.tag!=='diag.download'));
+  }
+  function versionOf(meta={}) {
+    try {
+      const version=meta.version||(G.browser||G.chrome)?.runtime?.getManifest?.()?.version||G.PCP_VERSION;
+      if(typeof version==='string'&&/^\d{1,5}(?:\.\d{1,5}){2,3}$/.test(version))return version;
+    } catch { /* An extension may have been updated in this tab. */ }
+    return 'unknown';
+  }
+  function shortReason(reason) {
+    if(!reason)return 'ok';
+    if(typeof reason!=='string')return 'unknown';
+    const label=explainReason(reason).title;
+    return Object.values(REASONS).some(r=>r.title===label)?label:'unknown';
+  }
+  function compactErrors(){
+    return recent().map(r=>r.tag+' '+r.name+(r.count?' ×'+r.count:''));
+  }
+  function publicBundle(info={}) {
+    const bundle=exportBundle({version:versionOf(info)});
+    bundle.swallowed=publicErrors(swallowed,64);
+    bundle.modules=Object.fromEntries(Object.entries(bundle.modules).map(([key,v])=>
+      [key,typeof v==='string'&&/^\d+\.\d+\.\d+(?:-(?:combat|core|guard|store|combatCore|plannerStore|actionGuard)\d+)?$/i.test(v)?v:null]));
+    // Only the fixed guard vocabulary is exported. Preserve durations, omit arbitrary payloads.
+    bundle.events=events.map(({t,m,c,ms})=>({
+      t,ms,m:m==='guard'||m==='worker'?m:'app',
+      c:/^(?:(?:acquire|release|preempt):(?:wild-shiny|manual-takeover|account-switch|page-leave|ug-batch|boss-pick|candy-feed|casino-push|idle-precalc|preempted)|ugday)$/.test(c)?c:'other'
+    }));
+    return bundle;
   }
 
   function startObserver() {
@@ -97,17 +200,21 @@
     });
   }
 
-  function exportBundle(info = {}) {
-    startObserver();
+  function environment() {
     const nav = G.navigator || {};
     const ua = String(nav.userAgent || '');
-    const env = {
+    return {
       mobile: /Android|Mobile|iPhone|iPad/i.test(ua),
       firefox: /Firefox|Gecko\//.test(ua),
       chromium: /Chrome|Chromium|Edg/.test(ua),
       viewport: typeof G.innerWidth === 'number' ? G.innerWidth + 'x' + G.innerHeight : 'headless',
       online: nav.onLine !== false
     };
+  }
+
+  function exportBundle(info = {}) {
+    startObserver();
+    const env=environment();
     const bundle = {
       schema: '5.0.0-diag569',
       exportedAt: new Date().toISOString(),
@@ -147,6 +254,7 @@
     swallow,
     sanitize: sanitizeValue,
     exportBundle,
+    publicBundle, recent, publicErrors, publicTag, versionOf, environment,
     clear,
     stats: () => ({ ...perfStats, buffered: events.length })
   });
@@ -285,7 +393,7 @@
     function formatReport(meta = {}){
       const s = status();
       const env = {
-        v: meta.version || (G.browser || G.chrome)?.runtime?.getManifest?.()?.version || 'unknown',
+        v: versionOf(meta),
         vw: typeof window !== 'undefined' ? window.innerWidth : 0,
         vh: typeof window !== 'undefined' ? window.innerHeight : 0,
         dpr: typeof window !== 'undefined' ? +(window.devicePixelRatio || 1).toFixed(2) : 1,
@@ -294,7 +402,7 @@
         slowF: s.slowFrames, fps: s.fps,
         bat: s.batStart != null ? `${s.batStart}->${s.batEnd}%${s.charging ? '(chg)' : ''}` : 'N/A',
         heapMB: s.memStart != null ? `${s.memStart}->${s.memEnd}` : 'N/A',
-        reason: meta.reason ? explainReason(meta.reason).title : 'ok'
+        reason: shortReason(meta.reason), issues: compactErrors()
       };
       return 'PCP-DIAG-570 ' + JSON.stringify(env);
     }
@@ -309,14 +417,12 @@
     const sampler = G.__pcpSampler570;
     if(sampler) return sampler.formatReport(meta);
     const env = {
-      v: meta.version || (G.browser || G.chrome)?.runtime?.getManifest?.()?.version || 'unknown',
+      v: versionOf(meta),
       vw: typeof window !== 'undefined' ? window.innerWidth : 0,
       vh: typeof window !== 'undefined' ? window.innerHeight : 0,
       dpr: typeof window !== 'undefined' ? +(window.devicePixelRatio || 1).toFixed(2) : 1,
       online: typeof navigator !== 'undefined' ? navigator.onLine !== false : true,
-      tab: meta.tab || '',
-      reason: meta.reason ? explainReason(meta.reason).title : 'ok',
-      err: meta.error ? String(meta.error).replace(/f:[^:\s]+:[^:\s]+/g, 'f:MASKED').slice(0, 120) : ''
+      reason: shortReason(meta.reason), issues: compactErrors()
     };
     return 'PCP-DIAG-570 ' + JSON.stringify(env);
   }
