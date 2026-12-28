@@ -85,6 +85,8 @@ assert(F.shortlist314(snap,deepRes,{},day,ref).some(t=>F.same654(t,challenger)))
 assert(F.shortlist314(snap,base,{},day,ref,[],challenger).some(t=>F.same654(t,challenger)));
 assert(!F.daily654(snap,'rock',{...plans,k:{res:{...res,avg:99}}},null));
 assert(!F.daily654(snap,'rock',{...plans,k:{res:{...res,rows314:[]}}},null));
+const tie=[run(old,95),run(challenger,95),run(target,90)];
+assert.deepEqual(F.final314(base,tie,ref).team,F.final314(base,tie.slice().reverse(),ref).team);
 assert.match(F.reason654(ref,null,null,String)||'',/^$/);
 assert.match(F.rewardDelta654({floors:[85]},[90]),/\+/);
 const raw=G.candy({snap,day,arg:'rock',kind:'candy',left:1,used:0,held:[]},D);

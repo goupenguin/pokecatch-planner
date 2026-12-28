@@ -7,7 +7,15 @@ require('../chrome/core.js');require('../chrome/combat-core569.js');require('../
 const F=PCF;
 F.set(...['bloc','moves','species','evo'].map(k=>require('../chrome/data/'+k+'.json')));
 const state=A.Game.freshState(),days=['2026-12-28','2026-12-29'];
-const trainers=[{id:101,since:1},{id:202,since:2}];
+const trainers=[{id:101,since:1},{id:202,since:1}];
+// Compare like for like: change only trainer ID, keep account age fixed.
+// A seeded offline battle sample can change even when the waves do not.
+function rolls(trainer){
+  const save=A.Game.freshState();save.trainer=trainer;
+  return A.Game.sandbox(save,()=>Array.from({length:4},(_,i)=>A.Game.awayDice(1+i)()));
+}
+assert.deepEqual(rolls(trainers[0]),rolls(trainers[0]));
+assert.notDeepEqual(rolls(trainers[0]),rolls(trainers[1]));
 let count=0,progress=0;
 A.Game.sandbox(state,()=>{
   const adv=A.Adventure.ensure(),caps=new Set();

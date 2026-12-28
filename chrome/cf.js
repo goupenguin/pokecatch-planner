@@ -1076,8 +1076,18 @@ F.replay404=(snap,mons,day,type,n,storage)=>{
 };
 F.compareSettled450=(a,b)=>(a.payout?.mean??a.reward)-(b.payout?.mean??b.reward)||
   (a.payout?.low??a.rewardLow??0)-(b.payout?.low??b.rewardLow??0)||(a.avg??a.score)-(b.avg??b.score);
-F.compareTeams654=(a,b,ref)=>F.compareSettled450(a,b)||
-  (ref?.team?Number(F.same654(a.team,ref.team))-Number(F.same654(b.team,ref.team)):0);
+F.compareTeams654=(a,b,ref)=>{
+  const diff=F.compareSettled450(a,b)||
+    (ref?.team?Number(F.same654(a.team,ref.team))-Number(F.same654(b.team,ref.team)):0);
+  if(diff||!ref||!a.team||!b.team)return diff;
+  // Resolve remaining exact ties identically even if workers returned the
+  // same lineups in a different order. Never use this before payout/floors.
+  for(let i=0;i<6;i++){
+    const x=String(a.team[i]?.u??a.team[i]),y=String(b.team[i]?.u??b.team[i]);
+    if(x!==y)return x<y?1:-1;
+  }
+  return 0;
+};
 F.final314=(res,results,ref=res.graduation654)=>{
   const rows=results.slice().sort((a,b)=>F.compareTeams654(b,a,ref));
   const win=rows[0];
