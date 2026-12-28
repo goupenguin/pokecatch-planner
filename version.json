@@ -1,11 +1,10 @@
 {
-  "version": "6.4.0",
-  "summary": "6.4.0：选队时直接写明换第几位、谁换谁，队员相同就只提示调顺序。首领可看换前和换后模拟胜率，借宠显示优先好友占几位。换队中逐位显示进度。",
-  "sha256": "35671d148ecfb006b176c75ab3c707038c9af66945eb6e33184edb98a5e9cf95",
-  "firefoxSha256": "0f6469957ee37b9d2c97e104bf0f0c30f6b4db516fbb4ff5c4a9074e0e53b257",
-  "userscriptSha256": "0bd4df5255d28d79bd7dc1ff392dc09583b98cf57d177c27ccaea51bbd04f336",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/bb61bc621bb3c677281ddbaedeee6db6954ac4bf/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/bb61bc621bb3c677281ddbaedeee6db6954ac4bf/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/bb61bc621bb3c677281ddbaedeee6db6954ac4bf/pcplanner.user.js",
-  "revision": "bb61bc621bb3c677281ddbaedeee6db6954ac4bf"
+  "version": "6.4.1",
+  "summary": "6.4.1：培养页可排每天一两只，按置顶顺序共用神奇糖、经验糖、宝石和方块。支持按玩法优先、今天跳过和暂停，首页直达同一条队列。",
+  "sha256": "9b47059628e96ffeb53b13a633a30aa4f09373b6fd8bdae10b696bb6afae2e74",
+  "firefoxSha256": "3f8ef867b5169e1acdc58ac83d732ff58ea1ef8226f2c63968e5510a52fa2212",
+  "userscriptSha256": "5f2a20e73be66efe0506b58448969a51ca0fe0a5864322d8b63323c025fc8684",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
