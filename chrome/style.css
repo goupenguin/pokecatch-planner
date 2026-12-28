@@ -2002,7 +2002,10 @@ html[data-fit] body #tabs :is(.main-tabs,.subtabs)>button[data-t],html[data-fit]
 .bc584-res.mid{border-color:#c69632;background:linear-gradient(155deg,#2a2412,#121c2d)}
 .bc584-res.bad{border-color:#b84c56;background:linear-gradient(155deg,#2e141b,#131b2c)}
 .bc584-res-top{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 12px}
-.bc584-win{display:flex;align-items:baseline;gap:8px}
+.bc584-win{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 8px}
+.bc584-pace,.bc584-hint{font-size:12.5px;line-height:1.5;color:#e3eefb;margin-top:5px;font-variant-numeric:tabular-nums}
+.bc584-hint{margin:0 0 6px}
+.bc584-rank-item strong small{display:block;margin-top:3px;text-align:right;font-size:11.5px}
 .bc584-win b{font-size:26px;line-height:1.1;font-variant-numeric:tabular-nums;color:#ffffff}
 .bc584-delta{font-size:13px;font-weight:700;padding:2px 7px;border-radius:999px;font-variant-numeric:tabular-nums}
 .bc584-delta.up{background:#184a39;color:#8ff3cb}

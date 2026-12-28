@@ -7911,7 +7911,7 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
    if(x<=0)return '0%';
    const y=x*100;
    if(y<0.05)return '<0.1%';
-   if(y>=99.95)return n>=2000?((Math.round(y*100)/100).toFixed(2)+'%'):'>99.9%';
+   if(y>=99.95)return n>=2000?(y>=99.995?'>99.99%':(Math.round(y*100)/100).toFixed(2)+'%'):'>99.9%';
    return (Math.round(y*10)/10)+'%';
  }
  function logFact575(k){

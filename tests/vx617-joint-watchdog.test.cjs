@@ -587,7 +587,9 @@ function testPerformanceReduction() {
   const renderOld = makeBossCalcRunner(oldBossCalc);
   const renderNew = makeBossCalcRunner(newBossCalc);
   const htmlNew = renderNew().replace(/\d+ms/g, 'Xms'), htmlOld = renderOld().replace(/\d+ms/g, 'Xms');
-  const extractOpts = h => (h.match(/<option[^>]*value="[^"]*"/g) || []).join('|');
+  // The old calculator also offered a fictitious sixth taste. No species or boss may disappear.
+  const extractOpts = h => (h.match(/<option[^>]*value="[^"]*"/g) || []).filter(s=>s!=='<option value="umami"').join('|');
+  assert.doesNotMatch(htmlNew,/value="umami"/);
   assert.equal(extractOpts(htmlNew), extractOpts(htmlOld), '100% identical boss-calc584 boss/slot/species options');
   assert.equal((htmlNew.match(/class="bc584-slot(?:\s|")/g) || []).length, (htmlOld.match(/class="bc584-slot(?:\s|")/g) || []).length, 'identical boss-calc584 slot count');
 

@@ -5,7 +5,28 @@
   // VX590: route a swallowed error into diag569's zero-PII telemetry (best-effort).
   function swallow584(tag,err){try{globalThis.PCPD?.swallow?.(tag,err)}catch{return}}
   const FRIENDS_BONUS=[0,3,6,10,15];
-  const TASTES=[['','原口味'],['sweet','甜'],['sour','酸'],['bitter','苦'],['spicy','辣'],['dry','涩'],['umami','鲜']];
+  const TASTES=[
+    ['','原口味'],['sweet','甜 · 速度','spe'],['sour','酸 · 防御','def'],
+    ['bitter','苦 · 特防','spd'],['spicy','辣 · 物攻','atk'],['dry','涩 · 特攻','spa']
+  ];
+  // Always start from the original taste. A second selection replaces the
+  // preview rather than spending the previous hypothetical candies as well.
+  function previewTaste(slot,key,C){
+    const row=TASTES.find(t=>t[0]===key),stat=row?.[2];
+    const orig=slot.origTaste||slot.taste;
+    if(!stat||orig?.h===stat)return null;
+    let taste=orig&&typeof orig==='object'?orig:{};
+    const unknown=!taste.h;
+    if(unknown)taste={...taste,h:'__none__'};
+    let n=0;
+    while(n<80&&(taste.up?.[stat]||0)<25-1e-6){
+      const next=C.feedTaste403(taste,stat);
+      if(!next.t)break;
+      taste=next.t;n++;
+    }
+    if(!(taste.up?.[stat]>=25-1e-6))return null;
+    return {key,taste,n,unknown,label:row[1]};
+  }
   const MODE_LABELS={
     normal:'普通捕获',
     elite1:'精英 I',
@@ -91,7 +112,7 @@
 
   function ruleOf(entry,mode,C){
     if(!C?.BOSSRULE)return {};
-    if(mode==='daily'||entry?.ruleKind==='daily')return C.BOSSRULE.plain||{};
+    if(mode==='daily'||entry?.ruleKind==='daily')return C.BOSSRULE.daily||C.BOSSRULE.plain||{};
     if(entry?.ruleKind==='mega')return C.BOSSRULE.mega||C.BOSSRULE.plain||{};
     if(entry?.ruleKind==='legend'){
       const elite=mode!=='normal';
@@ -107,7 +128,8 @@
     const l=Math.round(clamp(slot.level??100,1,100));
     const r=Math.round(clamp(slot.rank??0,0,5));
     const s=slot.shiny?1:0;
-    const taste=slot.taste||slot.origTaste||null;
+    const rawTaste=slot.preview?.taste||slot.taste||slot.origTaste;
+    const taste=rawTaste&&typeof rawTaste==='object'?rawTaste:null;
     const b=Array.isArray(slot.b)&&slot.b.length?slot.b.slice():undefined;
     if(slot.borrowed){
       const tier=Math.round(clamp(slot.tier??0,0,4));
@@ -172,6 +194,16 @@
     return [0,false];
   }
 
+  function sampleCount(samples,min=64){
+    const n=Math.max(min,Math.round(+samples||2000));
+    return n>2000?4000:n;
+  }
+  function runBattle(C,bid,team,sh,n,opt){
+    const r=C.bossTrials661(+bid,team,sh,n,opt);
+    if(!r)return null;
+    const {wins,meanTurns,aura,hp}=r.trial;
+    return {...r,wins,samples:n,meanTurns:meanTurns||0,aura:aura??1,hp:hp??0};
+  }
   function simulateTeam({bid,mode='normal',entry=null,slots=[],snap=null,C,D,sh,samples=2000,trialSeed=null}={}){
     if(!C||!bid)return {ok:false,err:'缺少战斗引擎或首领目标'};
     const simTeam=[];
@@ -182,7 +214,7 @@
     }
     if(!simTeam.length)return {ok:false,err:'请至少放入 1 只宝可梦',issues:['请至少放入 1 只宝可梦']};
     const issues=checkLegal(simTeam,entry,mode,C,D);
-    const n=Math.max(64,Math.min(4000,Math.round(+samples||2000)));
+    const n=sampleCount(samples);
     const isDaily=mode==='daily'||entry?.cat==='每日闪光团体战';
     const [tier,chroma]=modeToTierChroma(mode);
     const shObj=sh||(snap&&C.shinyCtx?C.shinyCtx(snap):{bonus:()=>0});
@@ -194,40 +226,8 @@
         C.setTiers?.(snap||null);
         C.setBattleMode(+bid,tier,chroma);
       }
-      if(n>2000){
-        // Dual independent streams matching official raidReplay91 precision (2 x 2000 = 4000).
-        const r1=C.bossWin(+bid,simTeam,shObj,2000,{...opt,trialSeed:7353323});
-        const r2=C.bossWin(+bid,simTeam,shObj,2000,{...opt,trialSeed:9713291});
-        if(r1?.invalid||r2?.invalid)return {ok:false,err:issues[0]||'该首领或队伍不符合编队规则或暂无法模拟',issues};
-        const w1=r1.trial?.wins??Math.round((r1.win||0)*2000);
-        const w2=r2.trial?.wins??Math.round((r2.win||0)*2000);
-        const totN=(r1.trial?.n||2000)+(r2.trial?.n||2000);
-        const totW=w1+w2;
-        const turns1=r1.trial?.meanTurns||0,turns2=r2.trial?.meanTurns||0;
-        res={
-          win:totW/totN,
-          dealt:((r1.dealt||0)+(r2.dealt||0))/2,
-          samples:totN,
-          wins:totW,
-          meanTurns:(turns1+turns2)/2,
-          aura:r1.trial?.aura??1,
-          hp:r1.trial?.hp??0
-        };
-      }else{
-        const r=C.bossWin(+bid,simTeam,shObj,n,Object.keys(opt).length?opt:null);
-        if(!r||r.invalid)return {ok:false,err:issues[0]||'该首领或队伍不符合编队规则或暂无法模拟',issues};
-        const totN=r.trial?.n||r.samples||n;
-        const totW=r.trial?.wins??Math.round((r.win||0)*totN);
-        res={
-          win:r.win||0,
-          dealt:r.dealt||0,
-          samples:totN,
-          wins:totW,
-          meanTurns:r.trial?.meanTurns||0,
-          aura:r.trial?.aura??1,
-          hp:r.trial?.hp??0
-        };
-      }
+      res=runBattle(C,bid,simTeam,shObj,n,opt);
+      if(!res)return {ok:false,err:issues[0]||'这次模拟没跑完，请检查队伍或重新计算',issues};
     }finally{
       try{if(snap&&C.ensureTiers)C.ensureTiers(snap);else C.setTiers?.(snap||null)}catch(_){swallow584('boss.tiers',_)}
     }
@@ -236,27 +236,42 @@
     return {ok:true,...res,ci,ms,issues,teamSize:simTeam.length,loanCount:simTeam.filter(m=>m.borrowed).length,slotIndices};
   }
 
-  // Two-stage deduplicated friend-loan ranker (>=70% fewer trials than brute-force full N per offer).
-  function rankLoans({bid,mode='normal',entry=null,slots=[],loanSlotIdx=5,offers=[],snap=null,C,D,sh,samples=1000,topK=5}={}){
+  // Win rate always comes first. At both stages,
+  // tie-break complete all-win estimates by actual steps, not excess damage.
+  function rankBattles(a,b){
+    if(a.win!==b.win)return b.win-a.win;
+    if(a.win===1){
+      const ta=G.PCC.bossTime514(a),tb=G.PCC.bossTime514(b);
+      if(ta!==tb)return ta==null?1:tb==null?-1:ta-tb;
+    }
+    return b.dealt-a.dealt;
+  }
+  function rankLoans(options){
+    const job=loanSteps(options);
+    let step=job.next();
+    while(!step.done)step=job.next();
+    return step.value;
+  }
+  function* loanSteps({bid,mode='normal',entry=null,slots=[],loanSlotIdx=5,offers=[],snap=null,C,D,sh,samples=1000,topK=5}={}){
     if(!C||!bid||!Array.isArray(offers)||!offers.length)return {ok:true,base:null,ranked:[],stats:{raw:0,unique:0,screened:0,verified:0,ms:0}};
     const t0=performance.now();
     const shObj=sh||(snap&&C.shinyCtx?C.shinyCtx(snap):{bonus:()=>0});
     const isDaily=mode==='daily'||entry?.cat==='每日闪光团体战';
     const [tier,chroma]=modeToTierChroma(mode);
     const rule=ruleOf(entry,mode,C);
-    const fullN=Math.max(400,Math.min(2000,Math.round(+samples||1000)));
+    const fullN=sampleCount(samples,400);
     const screenN=128;
 
     // Build base own team (excluding target loanSlotIdx)
     const baseSlots=slots.slice(0,6);
     while(baseSlots.length<6)baseSlots.push(null);
     const targetIdx=Math.max(0,Math.min(5,loanSlotIdx));
-    const fixedMembers=[];
-    for(let k=0;k<6;k++){
-      if(k===targetIdx)continue;
-      const m=toSimMember(baseSlots[k],k);
-      if(m&&(!m.borrowed||isDaily))fixedMembers.push(m);
-    }
+    const inOrder=baseSlots.map(toSimMember);
+    const curTeam=inOrder.filter(Boolean);
+    const fixed=inOrder.filter((m,k)=>m&&k!==targetIdx);
+    const blocked=fixed.filter(m=>m.borrowed).length>=(isDaily?4:1)||
+      fixed.some(m=>m.borrowed&&(D?.species?.sp?.[m.i]?.L||C.isLegend?.(m.i)));
+    if(blocked)return {ok:false,base:null,ranked:[],err:'请先检查其他位置的借宠数量和种类',stats:{raw:offers.length,unique:0,screened:0,verified:0,ms:0}};
 
     // Deduplicate identical combat profiles across all friends
     const uniqueOffers=[];
@@ -272,56 +287,58 @@
       const sb=sy?Math.round(clamp(o.sb??10,0,20)):0;
       const tr=Math.round(clamp(o.tier??0,0,4));
       const bonus=Number.isFinite(+o.bonus)?clamp(+o.bonus,0,15):FRIENDS_BONUS[tr];
-      const taste=o.taste||'';
-      const sig=o.i+'|'+lv+'|'+rk+'|'+sy+'|'+sb+'|'+bonus+'|'+taste;
+      const taste=o.taste&&typeof o.taste==='object'?o.taste:null;
+      const b=Array.isArray(o.b)?o.b:[];
+      const sig=JSON.stringify([+o.i,lv,rk,sy,sb,bonus,taste?.h,taste?.up,b]);
       if(seen.has(sig))continue;
       seen.add(sig);
-      const guest={u:o.key||('loan584-'+idx),i:+o.i,l:lv,r:rk,s:sy,borrowed:true,statMult:1+bonus/100,...(sy?{sb}:{}),...(taste?{taste}:{})};
-      const trialTeam=[...fixedMembers,guest];
-      if(C.teamLegal&&!C.teamLegal(trialTeam,rule))continue;
-      uniqueOffers.push({offer:{...o,i:+o.i,l:lv,r:rk,s:sy,sb,tier:tr,bonus,taste},guest,trialTeam});
+      const offer={...o,i:+o.i,l:lv,r:rk,s:sy,sb,tier:tr,bonus,taste,b};
+      const trialTeam=inOrder.slice();
+      trialTeam[targetIdx]=toSimMember(makeLoanSlot(offer),targetIdx);
+      const team=trialTeam.filter(Boolean);
+      if(C.teamLegal&&!C.teamLegal(team,rule))continue;
+      uniqueOffers.push({offer,team});
     }
 
-    let baseRes=null,screened=[],ranked=[];
+    let baseRes=null;
+    const screened=[],ranked=[];
     const opt=isDaily?{daily472:true}:null;
-    try{
-      if(!isDaily&&mode!=='chapter'&&typeof C.setBattleMode==='function'){
-        C.setTiers?.(snap||null);
-        C.setBattleMode(+bid,tier,chroma);
-      }
-      const curTeam=baseSlots.map((s,k)=>toSimMember(s,k)).filter(Boolean);
-      if(curTeam.length){
-        const br=C.bossWin(+bid,curTeam,shObj,fullN,opt);
-        if(br&&!br.invalid)baseRes={win:br.win||0,dealt:br.dealt||0};
-      }
-      // Stage 1: Fast 128-trial screen across unique legal offers
-      for(const item of uniqueOffers){
-        const r=C.bossWin(+bid,item.trialTeam,shObj,screenN,opt?{...opt,trialSeed:584101}:{trialSeed:584101});
-        if(r&&!r.invalid)screened.push({...item,sWin:r.win||0,sDealt:r.dealt||0});
-      }
-      screened.sort((a,b)=>(b.sWin-a.sWin)||(b.sDealt-a.sDealt));
-      // Stage 2: Full-N verification on top 8 finalists only
-      const finalists=screened.slice(0,Math.max(topK+3,8));
-      for(const item of finalists){
-        const r=C.bossWin(+bid,item.trialTeam,shObj,fullN,opt);
-        if(r&&!r.invalid){
-          ranked.push({
-            offer:item.offer,
-            win:r.win||0,
-            dealt:r.dealt||0,
-            deltaWin:baseRes?(r.win||0)-baseRes.win:0
-          });
+    // Return control after each candidate. Never leave the shared battle
+    // mode on a hypothetical tier while another panel can run.
+    const battle=(team,n,opts)=>{
+      try{
+        if(!isDaily&&mode!=='chapter'&&typeof C.setBattleMode==='function'){
+          C.setTiers?.(snap||null);
+          C.setBattleMode(+bid,tier,chroma);
         }
+        return runBattle(C,bid,team,shObj,n,opts);
+      }finally{
+        try{if(snap&&C.ensureTiers)C.ensureTiers(snap);else C.setTiers?.(snap||null)}catch(_){swallow584('boss.tiers',_)}
       }
-      ranked.sort((a,b)=>(b.win-a.win)||(b.dealt-a.dealt));
-    }finally{
-      try{if(snap&&C.ensureTiers)C.ensureTiers(snap);else C.setTiers?.(snap||null)}catch(_){swallow584('boss.tiers',_)}
+    };
+    if(curTeam.length){
+      baseRes=battle(curTeam,fullN,opt);
+      yield;
     }
+    for(const {offer,team} of uniqueOffers){
+      const r=battle(team,screenN,{...opt,trialSeed:584101});
+      if(r)screened.push({...r,offer,team});
+      yield;
+    }
+    screened.sort(rankBattles);
+    const finalists=screened.slice(0,Math.max(topK+3,8));
+    const checkPace=C.bossPerfect514(baseRes,4000);
+    for(const {offer,team} of finalists){
+      const r=battle(team,fullN,opt);
+      if(r)ranked.push({...r,offer,deltaWin:baseRes?r.win-baseRes.win:0,confirmed:checkPace&&C.bossUpgrade514(r,baseRes)});
+      yield;
+    }
+    ranked.sort((a,b)=>Number(b.confirmed)-Number(a.confirmed)||rankBattles(a,b));
     return {
       ok:true,
       base:baseRes,
       ranked:ranked.slice(0,topK),
-      stats:{raw:offers.length,unique:uniqueOffers.length,screened:screened.length,verified:Math.min(screened.length,Math.max(topK+3,8)),ms:performance.now()-t0}
+      stats:{raw:offers.length,unique:uniqueOffers.length,screened:screened.length,verified:ranked.length,ms:performance.now()-t0}
     };
   }
 
@@ -350,7 +367,7 @@
     samples:2000,
     bossQuery:'',
     slots:[null,null,null,null,null,null],
-    baseline:null,
+    baseline:null,baselineSlots:null,
     lastResult:null,
     loanRank:null,
     friends:[],
@@ -376,10 +393,10 @@
     const bonus=Number.isFinite(+card.bonus)?clamp(+card.bonus,0,15):FRIENDS_BONUS[tier];
     return {
       uid:card.key||('loan-'+card.i),species:+card.i,level:+card.l||100,rank:+card.r||0,shiny:!!card.s,
-      taste:card.taste||'',origTaste:card.taste||'',b:[],
+      taste:card.taste||'',origTaste:card.taste||'',b:Array.isArray(card.b)?card.b.slice():[],
       borrowed:true,tier,bonus,sb:card.s?Math.round(clamp(card.sb??10,0,20)):10,
       source:card.source||'好友借宠',
-      orig:{species:+card.i,level:+card.l||100,rank:+card.r||0,shiny:!!card.s,tier,bonus,sb:card.sb??10}
+      orig:{species:+card.i,level:+card.l||100,rank:+card.r||0,shiny:!!card.s,taste:card.taste||'',tier,bonus,sb:card.sb??10}
     };
   }
 
@@ -493,10 +510,16 @@
     tryRuntimeBridge();
   }
 
+  function setBaseline(r){
+    state.baseline=r?.ok?r:null;
+    state.baselineSlots=r?.ok?state.slots.map(s=>s&&{...s}):null;
+  }
   function openWith(ctx,bid,mode,team){
     const list=listBosses(ctx.D,ctx.C,ctx.SNAP,ctx.nm);
     const entry=list.find(x=>x.bid===+bid)||list[0];
     if(!entry)return;
+    if(debounceTimer)clearTimeout(debounceTimer);
+    invalidateRanking();
     state.owner=ctx.PCP?.ugOwner?.(ctx.SNAP)||'';
     state.bid=entry.bid;
     state.mode=mode&&entry.modes.includes(mode)?mode:entry.defaultMode;
@@ -515,7 +538,7 @@
     }
     const r=simulateTeam({bid:entry.bid,mode:state.mode,entry,slots:state.slots,snap:ctx.SNAP,C:ctx.C,D:ctx.D,sh:ctx.SH,samples:state.samples});
     state.lastResult=r;
-    state.baseline=r.ok?{win:r.win,dealt:r.dealt}:null;
+    setBaseline(r);
   }
 
   function ensureInit(ctx){
@@ -532,7 +555,7 @@
       if(!fillSavedZoneTeam(ctx,first))fillRecommended(ctx,first);
       const r=simulateTeam({bid:first.bid,mode:state.mode,entry:first,slots:state.slots,snap:ctx.SNAP,C:ctx.C,D:ctx.D,sh:ctx.SH,samples:state.samples});
       state.lastResult=r;
-      state.baseline=r.ok?{win:r.win,dealt:r.dealt}:null;
+      setBaseline(r);
     }
     return list.find(x=>x.bid===state.bid)||list[0];
   }
@@ -586,38 +609,59 @@
     if(slot.level!==slot.orig.level)d.push('Lv.'+slot.orig.level+'→'+slot.level);
     if(slot.rank!==slot.orig.rank)d.push(slot.orig.rank+'→'+slot.rank+'阶');
     if(!!slot.shiny!==!!slot.orig.shiny)d.push(slot.shiny?'+异色':'去异色');
-    if((slot.taste||'')!==(slot.orig.taste||''))d.push('改口味');
+    if(slot.preview){
+      const p=slot.preview;
+      d.push(p.label+(p.n?'，模拟喂满需 '+p.n+' 颗':'已满'));
+      if(p.unknown)d.push('未知减项，按无减项估算');
+    }
     if(slot.borrowed&&slot.bonus!==slot.orig.bonus)d.push('友谊+'+slot.bonus+'%');
     return d.join(' · ');
   }
 
+  function winText(r){
+    return G.PCP.simPct575(r.win,r.samples);
+  }
+  function winDiff(r,base){
+    if(!base||base.samples!==r.samples)return '';
+    const d=r.wins-base.wins;
+    return d?(d>0?'多赢 ':'少赢 ')+Math.abs(d)+' 场':'胜场相同';
+  }
+  function race(r,base){
+    if(!base||!G.PCC.bossPerfect514(r)||!G.PCC.bossPerfect514(base,r.samples))return '';
+    if(r.samples!==4000||r===base)return '';
+    if(base.trial.meanWinSteps===r.trial.meanWinSteps)return '';
+    const quicker=r.trial.meanWinSteps<base.trial.meanWinSteps;
+    if(!G.PCC.bossUpgrade514(quicker?r:base,quicker?base:r))return '两轮用时比较不一致，先用原队';
+    return G.PCC.bossRace647(base,r);
+  }
+  function paceText(r){
+    const pace=G.PCC.bossPace514(r);
+    return r.wins+'/'+r.samples+' 胜'+pace;
+  }
   function renderResultHtml(r,entry){
     if(!r||!r.ok){
       return `<div class="bc584-res bc584-empty"><b>${esc(r?.err||'请至少放入 1 只宝可梦开始计算')}</b></div>`;
     }
-    const pct=(r.win*100).toFixed(1)+'%';
+    const pct=winText(r);
     const lo=(r.ci[0]*100).toFixed(1)+'%',hi=(r.ci[1]*100).toFixed(1)+'%';
     const cls=r.win>=0.85?'ok':r.win>=0.5?'mid':'bad';
-    let deltaHtml='';
-    if(state.baseline){
-      const d=(r.win-state.baseline.win)*100;
-      if(Math.abs(d)>=0.05){
-        deltaHtml=`<span class="bc584-delta ${d>0?'up':'dn'}">${d>0?'+':''}${d.toFixed(1)}% ${d>0?'↑':'↓'}</span>`;
-      }else deltaHtml='<span class="bc584-delta eq">和对照队一样</span>';
-    }
+    const delta=winDiff(r,state.baseline),d=r.win-(state.baseline?.win||0);
+    const deltaHtml=delta&&r!==state.baseline?`<span class="bc584-delta ${d>0?'up':d<0?'dn':'eq'}">${delta==='胜场相同'?'与对照队胜场相同':'比对照队'+delta}</span>`:'';
+    const comparison=race(r,state.baseline);
     const meta=[
       `95% 区间 ${lo}–${hi}`,
       `均伤 ${Math.min(100,r.dealt*100).toFixed(1)}%`,
       r.meanTurns?`均 ${r.meanTurns.toFixed(1)} 回合`:'',
       r.aura&&Math.abs(r.aura-1)>0.005?`光环 ×${r.aura.toFixed(2)}`:'',
-      `${r.samples} 场 · ${Math.round(r.ms)}ms`
+      `${Math.round(r.ms)}ms`
     ].filter(Boolean).join(' · ');
     const warn=r.issues?.length?`<div class="bc584-warn">⚠️ ${r.issues.map(esc).join('；')}</div>`:'';
     return `<div class="bc584-res ${cls}">
       <div class="bc584-res-top">
-        <div class="bc584-win"><b>${pct}</b>${deltaHtml}</div>
+        <div class="bc584-win"><b>${esc(pct)}</b>${deltaHtml}</div>
         <div class="bc584-meta"><small>${esc(entry?.title||'')} · ${esc(MODE_LABELS[state.mode]||state.mode)}</small><span>${esc(meta)}</span></div>
       </div>
+      <div class="bc584-pace">模拟 ${esc(paceText(r))}${comparison?'<br>'+esc(comparison):''}</div>
       ${warn}
     </div>`;
   }
@@ -626,25 +670,43 @@
     const lr=state.loanRank;
     if(!lr)return '';
     if(!lr.ranked.length){
-      return `<div class="bc584-rank"><small>未找到可提升或合法的好友借宠（已筛 ${lr.stats.raw} 张）。</small></div>`;
+      return `<div class="bc584-rank"><small>${esc(lr.err||'没有可供比较的借宠，请检查队伍和好友列表。')}</small></div>`;
     }
-    const {nm,sprImg}=ctx;
+    const {nm,sprImg}=ctx,top=lr.ranked[0],old=lr.base;
+    let summary='先比胜场，全胜时再比用时。';
+    if(old&&G.PCC.bossPerfect514(old)){
+      if(top.win<1)summary='这队模拟全胜，换借宠后有败场。建议保留原队。';
+      else if(!G.PCC.bossPerfect514(top))summary='缺少完整用时，先用原队。';
+      else if(top.samples<4000)summary='用时按 4 倍速估算。选 4,000 场可再核对两轮。';
+      else if(lr.ranked.some(x=>x.confirmed))summary='标有「两轮都快」的队伍，复测全胜且每轮都比原队快。';
+      else summary='没有找到两轮都更快的全胜队，建议保留原队。';
+    }
     const rows=lr.ranked.map((x,i)=>{
-      const o=x.offer,d=x.deltaWin*100;
-      const dTxt=Math.abs(d)>=0.05?`（${d>0?'+':''}${d.toFixed(1)}%）`:'';
+      const o=x.offer;
+      const quicker=x.confirmed;
+      const diff=winDiff(x,old);
+      const gain=quicker?'两轮都快':diff&&diff!=='胜场相同'?diff:'';
       return `<button type="button" class="bc584-rank-item" data-bc584-apply-loan="${i}">
         ${sprImg?sprImg(o.i,!!o.s,'sm'):''}
-        <span><b>${esc(nm(o.i))}${o.s?'✨':''}</b> <small>Lv.${o.l} ${o.r}阶 · 友谊+${o.bonus}%${o.s?' · sb '+o.sb+'%':''}</small></span>
-        <strong class="${x.win>=0.8?'ok':x.win>=0.5?'mid':'bad'}">${(x.win*100).toFixed(1)}%${esc(dTxt)}</strong>
+        <span><b>${esc(nm(o.i))}${o.s?'✨':''}</b><small>Lv.${o.l} ${o.r}阶 · 友谊+${o.bonus}%${o.s?' · 异色加成 '+o.sb+'%':''}</small>
+          <small>${esc(paceText(x))}</small></span>
+        <strong class="${x.win>=0.8?'ok':x.win>=0.5?'mid':'bad'}">${esc(winText(x))}${gain?'<small>'+esc(gain)+'</small>':''}</strong>
       </button>`;
     }).join('');
     return `<div class="bc584-rank">
-      <div class="bc584-rank-h"><b>🤝 最优好友借宠 Top ${lr.ranked.length}</b><small>去重 ${lr.stats.raw}→${lr.stats.unique} 组 · ${Math.round(lr.stats.ms)}ms · 点击直接装入借宠槽</small></div>
+      <div class="bc584-rank-h"><b>🤝 借宠试算 · 第 ${(lr.targetSlot??5)+1} 位</b><small>初筛 ${lr.stats.screened} 组，复测 ${lr.stats.verified} 组 · 点选只改试算队</small></div>
+      <div class="bc584-hint">${esc(summary)}</div>
       <div class="bc584-rank-list">${rows}</div>
     </div>`;
   }
 
-  function renderSlotHtml(ctx,idx){
+  function renderSlots(ctx){
+    // Reuse identical option lists only within one grid render. Each slot
+    // keeps its selection and its own search, even if two species coincide.
+    const lists=new Map();
+    return [0,1,2,3,4,5].map(i=>renderSlotHtml(ctx,i,lists)).join('');
+  }
+  function renderSlotHtml(ctx,idx,lists){
     const {nm,sprImg,SNAP}=ctx;
     const slot=state.slots[idx];
     const loans=getMergedLoans(SNAP);
@@ -674,10 +736,21 @@
         </select>
       </div>`;
     }else{
-      const mons=ownChoices(ctx,q);
-      const hasCur=slot&&mons.some(m=>String(m.u)===slot.uid);
-      const curExtra=slot&&!hasCur?`<option value="cur" selected>${esc(nm(slot.species))}${slot.shiny?'✨':''} Lv.${slot.level} ${slot.rank}阶</option>`:'';
-      const ownOpts=mons.map(m=>`<option value="own:${esc(m.u)}"${slot&&slot.uid===String(m.u)?' selected':''}>${esc(nm(m.i))}${m.s?'✨':''} Lv.${m.l} ${m.r||0}阶</option>`).join('');
+      let list=lists?.get(q);
+      if(!list){
+        const offsets=new Map();
+        let html='';
+        for(const m of ownChoices(ctx,q)){
+          html+=`<option value="own:${esc(m.u)}"`;
+          offsets.set(String(m.u),html.length);
+          html+=`>${esc(nm(m.i))}${m.s?'✨':''} Lv.${m.l} ${m.r||0}阶</option>`;
+        }
+        list={html,offsets};
+        lists?.set(q,list);
+      }
+      const at=slot&&list.offsets.get(slot.uid);
+      const curExtra=slot&&!at?`<option value="cur" selected>${esc(nm(slot.species))}${slot.shiny?'✨':''} Lv.${slot.level} ${slot.rank}阶</option>`:'';
+      const ownOpts=at?list.html.slice(0,at)+' selected'+list.html.slice(at):list.html;
       pickerHtml=`<div class="bc584-pick-row">
         <input type="search" class="bc584-q" data-bc584-q="${idx}" value="${esc(q)}" placeholder="搜自己盒子宝可梦" aria-label="槽位${idx+1}搜索">
         <select class="bc584-sel" data-bc584-pick="${idx}" aria-label="槽位${idx+1}选择自有宠">
@@ -691,7 +764,10 @@
       <button type="button" class="chip bc584-mini" data-bc584-maxlv="${idx}" title="拉满100级">100</button>
       <label>阶<select data-bc584-rk="${idx}">${[0,1,2,3,4,5].map(r=>`<option value="${r}"${slot.rank===r?' selected':''}>${r}阶</option>`).join('')}</select></label>
       <label class="bc584-chk"><input type="checkbox" data-bc584-sh="${idx}"${slot.shiny?' checked':''}>✨异色</label>
-      <label>口味<select data-bc584-ts="${idx}">${TASTES.map(([k,v])=>`<option value="${k}"${(slot.taste||'')===k?' selected':''}>${v}</option>`).join('')}</select></label>
+      <label>模拟喂满<select data-bc584-ts="${idx}">${TASTES.map(([k,v,stat])=>{
+        const blocked=stat&&slot.origTaste?.h===stat;
+        return `<option value="${k}"${(slot.preview?.key||'')===k?' selected':''}${blocked?' disabled':''}>${v}${blocked?'（不吃）':''}</option>`;
+      }).join('')}</select></label>
       ${isLoan?`<label>友谊<select data-bc584-tier="${idx}">${FRIENDS_BONUS.map((b,ti)=>`<option value="${ti}"${slot.tier===ti?' selected':''}>${ti}档 +${b}%</option>`).join('')}</select></label>
         ${slot.shiny?`<label>主人闪加<input type="number" min="0" max="20" value="${slot.sb}" data-bc584-sb="${idx}">%</label>`:''}`:''}
     </div>`:'<p class="sub bc584-empty-slot">空槽 · 可选自有宝可梦或切换为借宠</p>';
@@ -734,13 +810,13 @@
     // Recompute if stale
     if(!state.lastResult){
       state.lastResult=simulateTeam({bid:entry.bid,mode:state.mode,entry,slots:state.slots,snap:ctx.SNAP,C:ctx.C,D:ctx.D,sh:ctx.SH,samples:state.samples});
-      if(!state.baseline&&state.lastResult.ok)state.baseline={win:state.lastResult.win,dealt:state.lastResult.dealt};
+      if(!state.baseline&&state.lastResult.ok)setBaseline(state.lastResult);
     }
 
     return `<section class="card bc584-wrap" id="bc584-root" data-bc584="1">
       <div class="bc584-head">
         <h3>🧮 BOSS 队伍胜率计算器</h3>
-        <small>复用官方同源战斗模拟器 · 自由组合自有宠与好友借宠，6 个槽位每项参数可单独微调</small>
+        <small>只试算，不改游戏队伍。全胜时显示 4 倍速战斗用时，不含进场和结算。</small>
       </div>
       <div class="bc584-target">
         <input type="search" id="bc584-bq" value="${esc(state.bossQuery)}" placeholder="筛选首领名/编号" aria-label="筛选首领">
@@ -755,7 +831,7 @@
       <div class="bc584-bar">
         <button type="button" class="chip" data-bc584-act="fill-rec">📋 填入推荐队</button>
         <button type="button" class="chip" data-bc584-act="fill-saved">🎮 填入游戏预设队</button>
-        <button type="button" class="chip" data-bc584-act="rank-loans">🤝 自动挑最强借宠</button>
+        <button type="button" class="chip" data-bc584-act="rank-loans">🤝 比较借宠</button>
         <button type="button" class="chip" data-bc584-act="refresh-friends">↻ 刷新好友借宠</button>
         <button type="button" class="chip" data-bc584-act="set-base">📌 用这队作对照</button>
         <button type="button" class="chip" data-bc584-act="reset-orig">🔄 还原原参数</button>
@@ -765,19 +841,65 @@
       <div id="bc584-res-host">${renderResultHtml(state.lastResult,entry)}</div>
       <div id="bc584-rank-host">${renderLoanRankHtml(ctx)}</div>
       <div class="bc584-grid" id="bc584-grid">
-        ${[0,1,2,3,4,5].map(i=>renderSlotHtml(ctx,i)).join('')}
+        ${renderSlots(ctx)}
       </div>
     </section>`;
   }
 
-  let debounceTimer=0;
-  function recompute(ctx,root,immediate=false){
+  let debounceTimer=0,rankingTimer=0;
+  function invalidateRanking(root){
+    if(rankingTimer)clearTimeout(rankingTimer);
+    rankingTimer=0;
+    state.loanRank=null;
+    const host=root?.querySelector('#bc584-rank-host');
+    if(host?.firstChild)host.replaceChildren();
+  }
+  function compareLoans(ctx,root,entry){
+    invalidateRanking(root);
+    const host=root.querySelector('#bc584-rank-host');
+    if(!host)return;
+    const borrowed=state.slots.findIndex(s=>s?.borrowed);
+    const empty=state.slots.findIndex(s=>!s);
+    const targetSlot=borrowed>=0?borrowed:empty>=0?empty:5;
+    const owner=state.owner,slots=state.slots,offers=getMergedLoans(ctx.SNAP);
+    const job=loanSteps({bid:entry.bid,mode:state.mode,entry,slots,loanSlotIdx:targetSlot,offers,snap:ctx.SNAP,C:ctx.C,D:ctx.D,sh:ctx.SH,samples:state.samples,topK:5});
+    host.textContent='正在比较借宠…';
+    const run=()=>{
+      rankingTimer=0;
+      if(root.isConnected===false||owner!==state.owner||slots!==state.slots||entry.bid!==state.bid)return;
+      const start=performance.now();
+      try{
+        do{
+          const step=job.next();
+          if(step.done){
+            state.loanRank={...step.value,targetSlot};
+            host.innerHTML=renderLoanRankHtml(ctx);
+            return;
+          }
+        }while(performance.now()-start<12);
+        rankingTimer=setTimeout(run,0);
+      }catch(e){
+        swallow584('boss.loanCompare',e);
+        state.loanRank=null;
+        host.textContent='借宠比较没有完成，请检查队伍后重试';
+      }
+    };
+    rankingTimer=setTimeout(run,0);
+  }
+  function recompute(ctx,root,immediate=false,newBase=false){
+    invalidateRanking(root);
     clearTimeout(debounceTimer);
     const run=()=>{
+      debounceTimer=0;
       const list=listBosses(ctx.D,ctx.C,ctx.SNAP,ctx.nm);
       const entry=list.find(x=>x.bid===state.bid)||list[0];
       if(!entry)return;
       state.lastResult=simulateTeam({bid:entry.bid,mode:state.mode,entry,slots:state.slots,snap:ctx.SNAP,C:ctx.C,D:ctx.D,sh:ctx.SH,samples:state.samples});
+      if(newBase)setBaseline(state.lastResult);
+      else if(state.baselineSlots&&state.baseline?.samples!==state.samples){
+        const base=simulateTeam({bid:entry.bid,mode:state.mode,entry,slots:state.baselineSlots,snap:ctx.SNAP,C:ctx.C,D:ctx.D,sh:ctx.SH,samples:state.samples});
+        state.baseline=base.ok?base:null;
+      }
       const host=root?.querySelector('#bc584-res-host');
       if(host)host.innerHTML=renderResultHtml(state.lastResult,entry);
     };
@@ -795,7 +917,7 @@
 
   function refreshAllSlots(ctx,root){
     const grid=root?.querySelector('#bc584-grid');
-    if(grid)grid.innerHTML=[0,1,2,3,4,5].map(i=>renderSlotHtml(ctx,i)).join('');
+    if(grid)grid.innerHTML=renderSlots(ctx);
   }
 
   function bindEvents(root,ctx){
@@ -872,16 +994,14 @@
         if(modeSel)modeSel.innerHTML=entry.modes.map(m=>`<option value="${m}"${m===state.mode?' selected':''}>${esc(MODE_LABELS[m]||m)}</option>`).join('');
         if(!fillSavedZoneTeam(ctx,entry))fillRecommended(ctx,entry);
         refreshAllSlots(ctx,root);
-        recompute(ctx,root,true);
-        if(state.lastResult?.ok)state.baseline={win:state.lastResult.win,dealt:state.lastResult.dealt};
+        recompute(ctx,root,true,true);
         const rh=root.querySelector('#bc584-rank-host');if(rh)rh.innerHTML='';
         return;
       }
       if(t.id==='bc584-mode'){
         state.mode=t.value;
         state.loanRank=null;
-        recompute(ctx,root,true);
-        if(state.lastResult?.ok)state.baseline={win:state.lastResult.win,dealt:state.lastResult.dealt};
+        recompute(ctx,root,true,true);
         const rh=root.querySelector('#bc584-rank-host');if(rh)rh.innerHTML='';
         return;
       }
@@ -910,7 +1030,7 @@
             const prev=state.slots[idx];
             state.slots[idx]={
               uid:'custom-own-'+idx+'-'+sp,species:sp,level:prev?.level||100,rank:prev?.rank??5,shiny:prev?.shiny??false,
-              taste:prev?.taste||'',origTaste:'',b:[],borrowed:false,tier:0,bonus:0,sb:10,
+              taste:'',origTaste:'',b:[],borrowed:false,tier:0,bonus:0,sb:10,
               orig:{species:sp,level:100,rank:5,shiny:false,taste:''}
             };
           }
@@ -931,7 +1051,7 @@
       }
       if(t.dataset.bc584Ts!=null){
         const idx=+t.dataset.bc584Ts,slot=state.slots[idx];
-        if(slot){slot.taste=t.value;refreshSlot(ctx,root,idx);recompute(ctx,root,true)}
+        if(slot){slot.preview=previewTaste(slot,t.value,ctx.C);refreshSlot(ctx,root,idx);recompute(ctx,root,true)}
         return;
       }
       if(t.dataset.bc584Tier!=null){
@@ -951,12 +1071,10 @@
       if(btn.dataset.bc584Act){
         const act=btn.dataset.bc584Act;
         if(act==='fill-rec'){
-          fillRecommended(ctx,entry);refreshAllSlots(ctx,root);recompute(ctx,root,true);
-          if(state.lastResult?.ok)state.baseline={win:state.lastResult.win,dealt:state.lastResult.dealt};
+          fillRecommended(ctx,entry);refreshAllSlots(ctx,root);recompute(ctx,root,true,true);
         }else if(act==='fill-saved'){
           if(fillSavedZoneTeam(ctx,entry)){
-            refreshAllSlots(ctx,root);recompute(ctx,root,true);
-            if(state.lastResult?.ok)state.baseline={win:state.lastResult.win,dealt:state.lastResult.dealt};
+            refreshAllSlots(ctx,root);recompute(ctx,root,true,true);
           }else{
             const stEl=root.querySelector('#bc584-fstatus');
             if(stEl)stEl.textContent='当前存档里该首领暂无预设出战队，可点「填入推荐队」';
@@ -971,19 +1089,14 @@
             for(let i=0;i<6;i++)if(state.slots[i]?.borrowed)refreshSlot(ctx,root,i);
           },true);
         }else if(act==='rank-loans'){
-          const loans=getMergedLoans(ctx.SNAP);
-          const loanIdx=Math.max(0,state.slots.findIndex(s=>s?.borrowed));
-          const targetSlot=state.slots.some(s=>s?.borrowed)?loanIdx:(state.slots.findIndex(s=>!s)>=0?state.slots.findIndex(s=>!s):5);
-          state.loanRank=rankLoans({bid:entry.bid,mode:state.mode,entry,slots:state.slots,loanSlotIdx:targetSlot,offers:loans,snap:ctx.SNAP,C:ctx.C,D:ctx.D,sh:ctx.SH,samples:Math.min(state.samples,1000),topK:5});
-          state.loanRank.targetSlot=targetSlot;
-          const rh=root.querySelector('#bc584-rank-host');if(rh)rh.innerHTML=renderLoanRankHtml(ctx);
+          compareLoans(ctx,root,entry);
         }else if(act==='set-base'){
-          if(state.lastResult?.ok){state.baseline={win:state.lastResult.win,dealt:state.lastResult.dealt};recompute(ctx,root,true)}
+          recompute(ctx,root,true,true);
         }else if(act==='reset-orig'){
           for(let i=0;i<6;i++){
             const s=state.slots[i];if(!s?.orig)continue;
             s.species=s.orig.species;s.level=s.orig.level;s.rank=s.orig.rank;s.shiny=s.orig.shiny;
-            s.taste=s.orig.taste||'';
+            s.taste=s.orig.taste||'';s.preview=null;
             if(s.borrowed){s.tier=s.orig.tier??0;s.bonus=s.orig.bonus??0;s.sb=s.orig.sb??10}
           }
           refreshAllSlots(ctx,root);recompute(ctx,root,true);
