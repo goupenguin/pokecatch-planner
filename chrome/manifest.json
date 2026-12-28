@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "6.4.8",
-  "description": "6.4.8：首领模拟全胜后继续找更快的队伍。显示每场预计省几秒，优先好友也要保住全胜。",
+  "version": "6.4.9",
+  "description": "6.4.9：一键喂糖时减少经验条、属性表和库存的重复刷新检查。每颗仍核对扣糖和经验，可随时取消。",
   "permissions": [
     "alarms",
     "storage",

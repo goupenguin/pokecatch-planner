@@ -46,10 +46,13 @@ async function check(kind){
       await page.waitForFunction(()=>document.querySelector('[data-pcp=feed503]')?.textContent==='升阶');
       assert.deepEqual(await state(),{count:104,rare:205,level:100,rank:4,plans:1,calls:0});
     }else{
-      if(kind==='cancel')await b.tap();
+      if(kind==='cancel'||kind==='resume')await b.tap();
       else await page.evaluate(k=>{
         const E=real440.Game;
         if(k==='switch')document.querySelector('.mon-card').dataset.uid='other';
+        if(k==='detach')document.querySelector('.mon-card').remove();
+        if(k==='replace')document.querySelector('[data-pcp=feed514]').remove();
+        if(k==='close')document.querySelector('#modal-root').classList.remove('open');
         if(k==='blur')window.dispatchEvent(new Event('blur'));
         if(k==='stock'){E.S.items['rare-candy']++;E.save()}
         if(k==='owner'){E.S.trainer.id++;E.save()}
@@ -59,13 +62,20 @@ async function check(kind){
       await page.waitForTimeout(240);
       const r=await state();
       assert.equal(r.count,5);assert.equal(r.rare,kind==='stock'?233:232);assert.equal(r.plans,1);
-      if(kind==='cancel')assert.match(await info.textContent(),/已取消/);
+      if(kind==='cancel'||kind==='resume')assert.match(await info.textContent(),/已取消/);
+      if(kind==='detach'||kind==='close')assert.equal(await b.count(),0);
+      if(kind==='replace')assert.equal(await b.count(),1);
+      if(kind==='resume'){
+        await b.tap();
+        await page.waitForFunction(()=>document.querySelector('[data-pcp=feed503]')?.textContent==='升阶');
+        assert.deepEqual(await state(),{count:104,rare:205,level:100,rank:4,plans:2,calls:0});
+      }
     }
   }});
   console.log('PASS',engine,width,kind);
 }
 (async()=>{
   const kinds=process.argv.slice(3);
-  if(!kinds.length)kinds.push('slow','cancel','switch','stock','owner','blur');
+  if(!kinds.length)kinds.push('slow','cancel','switch','stock','owner','blur','detach','replace','close','resume');
   for(const kind of kinds)await check(kind);
 })().catch(e=>{console.error(e);process.exitCode=1});

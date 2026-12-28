@@ -33,10 +33,14 @@ async function setup(browser,width,probe,beforeGame){
  await page.goto('https://pokecatch-online.app/',{waitUntil:'domcontentloaded'});
  await page.addStyleTag({content:read('game440.css')});
  await page.addScriptTag({content:read('zh440.js')});
- await page.addScriptTag({content:fs.readFileSync(process.env.PCP_PUBLIC_APP||'dist/public509-app.js','utf8').replace(',qt()}()})();',',window.real440=a}()})();')});
+ const app=fs.readFileSync(process.env.PCP_PUBLIC_APP||'dist/public509-app.js','utf8')
+   .replace(/,(?:Gt|Nt|qt)\(\)\}\(\)\}\)\(\);\s*$/,',window.real440=a}()})();')
+   .replace(/,(?:Ia\(\)\.catch\(Lt\)|Ua\(\)\.catch\(Aa\))\}\(\)\}\)\(\);\s*$/,',window.real440=t}()})();');
+ assert.match(app.slice(-100),/window\.real440=[at]/,'unsupported game fixture');
+ await page.addScriptTag({content:app});
  const mode=process.env.MODE515||'auto';
  const origin=process.env.REF515||(process.env.CHROME515?manifest.version:'working');
- await page.evaluate(({mode})=>{
+ await page.evaluate(({mode,box})=>{
    localStorage.setItem('pcp-render74',mode);
    Object.defineProperty(navigator,'maxTouchPoints',{get:()=>5});
    const st=browser.storage.local,write=st.set;
@@ -49,10 +53,13 @@ async function setup(browser,width,probe,beforeGame){
    // Distinct themes avoid random re-rolls on native entry. Dark uses a
    // different decorative canvas than flooded and costs much more per frame.
    s.under={best:150,extra:1,used:{},slots:[],sent:0,seq:1,next:['flooded','dark']};
-   s.mons=Array.from({length:800},(_,i)=>({...E.makeMon([1,4,7,65,130,149,3,6,9][i%9],88,{shiny:i%7===0}),uid:i+1,rank:3}));
-   s.casino={bonus:0,balls:0,free:0,push:{played:8,k:1,tb:a.CoinPusher.pack(a.CoinPusher.create({},474))}};
+   s.mons=Array.from({length:box},(_,i)=>({...E.makeMon([1,4,7,65,130,149,3,6,9][i%9],88,{shiny:i%7===0}),uid:i+1,rank:3}));
+   s.casino={bonus:0,balls:0,free:0};
+   // Newer builds load the pusher separately. This benchmark uses slots.
+   if(a.CoinPusher)s.casino.push={played:8,k:1,tb:a.CoinPusher.pack(a.CoinPusher.create({},474))};
    E.addItem('coin',111);a.CoinPusher3D.webgl=()=>false;
    window.visit515=id=>{
+    if(window.current515&&id!==window.current515)a.Screens[window.current515].leave?.();
     window.current515=id;
     a.App.refresh=()=>a.Screens[id].render();
     document.querySelectorAll('.screen.active').forEach(x=>x.classList.remove('active'));
@@ -62,10 +69,10 @@ async function setup(browser,width,probe,beforeGame){
    };
    Object.defineProperty(a.App,'current',{get:()=>window.current515});
    E.save();visit515('team');
- },{mode});
+ },{mode,box:+process.env.BOX515||800});
  if(origin!=='off')for(const f of manifest.content_scripts[0].js){
    if(!process.env.CHROME515&&origin!=='working'&&f==='game.js'){
-    const content=require('node:child_process').execFileSync('git',['show',origin+':chrome/game.js'],{encoding:'utf8',maxBuffer:8e6});
+    const content=require('node:child_process').execFileSync('git',['show',origin+':chrome/game.js'],{encoding:'utf8',maxBuffer:8e6,windowsHide:true});
     await page.addScriptTag({content});
    }else{
      if(f==='game.js'&&beforeGame)await beforeGame(page);

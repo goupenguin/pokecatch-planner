@@ -2227,6 +2227,34 @@ function profileSnapshot185(view){
     if(muts.every(m=>active.box.contains(m.target)||active.row.contains(m.target)||m.target.closest?.('[data-pcp="family34"]')||(m.type==="childList"&&[...m.addedNodes,...m.removedNodes].every(n=>n.dataset?.pcp==="family34"))))return;
     scheduleRefresh();
   });
+  function watchCard642(view){
+    cardObs.observe(view.card,{childList:true,characterData:true,subtree:true,attributes:true,attributeFilter:['src','class','data-evo','data-uid','disabled']});
+  }
+  function watchFeed642(view,feeding){
+    // Native useItem rewrites every candy count, XP and the statistics table.
+    // During a job each receipt checks the actual target, stock and XP. Only
+    // removals of the card or its controls need an extra asynchronous signal.
+    const root=el588('modal-root');
+    if(view!==active||!root||dead()||paused||pureAFK)return;
+    modalObs.disconnect();cardObs.disconnect();
+    if(!feeding){
+      modalObs.observe(root,{childList:true,subtree:true});
+      if(view.card.isConnected)watchCard642(view);
+      // disconnect() drops pending mutations, including a removal by the
+      // very last click. Rebind after finish503 has released this job.
+      if(!view.card.isConnected||!view.action.isConnected||!view.box.isConnected||!view.candiesEl.isConnected)
+        Promise.resolve().then(()=>{if(active===view)syncModal()});
+      return;
+    }
+    const seen=new Set();
+    for(const control of [view.action,view.box,view.candiesEl]){
+      for(let parent=control.parentElement;parent&&!seen.has(parent);parent=parent.parentElement){
+        seen.add(parent);
+        modalObs.observe(parent,{childList:true});
+        if(parent===root)break;
+      }
+    }
+  }
   function scheduleRefresh(){
     if(rafId||!active||active.hold||active.job)return;
     rafId=rawFrame588(()=>{rafId=0;refresh()});
@@ -2288,6 +2316,7 @@ function profileSnapshot185(view){
     view.job=null;
     if(hadJob&&feedBusy576){
       feedBusy576=false;
+      watchFeed642(view,false);
       const latest=rawSave();
       if(latest&&latest!==saveRaw)offerSave('feed576',false,latest);
       schedule95();
@@ -2630,6 +2659,7 @@ function profileSnapshot185(view){
       const shortage=()=>cur.l<line?'经验糖不足':!useRare?'已到线，未选神奇糖':'神奇糖不足或已预留';
       if(!queue.length)return stop(shortage());
       feedBusy576=true;
+      watchFeed642(view,true);
       const btnCounts=Object.fromEntries(CANDY_ENTRIES576.map(([,k])=>[k,buttons[k]?.querySelector('i')]));
       const xpEl=view.card.querySelector('.xpbar > span');
       const initRaw=job.raw||'';
@@ -2814,7 +2844,7 @@ function profileSnapshot185(view){
       run503(view);
     };
     candiesEl.addEventListener('pointerdown',startHold,true);
-    cardObs.observe(card,{childList:true,characterData:true,subtree:true,attributes:true,attributeFilter:['src','class','data-evo','data-uid','disabled']});
+    watchCard642(view);
     
     refresh();
     ensureData().then(()=>{if(active?.box===box)refresh()}).catch(()=>{
@@ -14185,7 +14215,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       if(PKEL?.isConnected&&PKEL.classList.contains('open')||lastOpen||opening||chip)kick();
     }
   },{onDead:true});
-  onGlobal588(document,'click',()=>{if(Date.now()<PERF.until&&PKEL&&PKEL.isConnected&&PKEL.classList.contains('open'))return;if(lastOpen&&!visible(PKEL)){stopPkTimer494();clearMarks()}else if(!PKEL||!PKEL.isConnected)bindPk();else if(visible(PKEL))kick()},true);
+  onGlobal588(document,'click',e=>{if(feedClick636(e))return;if(Date.now()<PERF.until&&PKEL&&PKEL.isConnected&&PKEL.classList.contains('open'))return;if(lastOpen&&!visible(PKEL)){stopPkTimer494();clearMarks()}else if(!PKEL||!PKEL.isConnected)bindPk();else if(visible(PKEL))kick()},true);
   onWin('pcp-interrupt200',()=>{stopPkTimer494();visit447=null;if(opening)opening.cancelled=true;clearMarks()});
   onWin('pcp-pause',()=>{if(paused){removePri633();stopPkTimer494();raf=0;clearMarks()}else if(PKEL?.isConnected&&PKEL.classList.contains('open'))kick()});
   onGlobal588(window,'pcp-save-ready',()=>{
