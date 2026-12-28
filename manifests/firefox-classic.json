@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "6.4.0",
-  "description": "6.4.0：选队时直接写明换第几位、谁换谁，队员相同就只提示调顺序。首领可看换前和换后模拟胜率，借宠显示优先好友占几位。换队中逐位显示进度。",
+  "version": "6.4.1",
+  "description": "6.4.1：培养页可排每天一两只，按置顶顺序共用神奇糖、经验糖、宝石和方块。支持按玩法优先、今天跳过和暂停，首页直达同一条队列。",
   "browser_specific_settings": {
     "gecko": {
       "id": "{b527ddfa-b202-4855-9cf2-3094e3c1ab10}",

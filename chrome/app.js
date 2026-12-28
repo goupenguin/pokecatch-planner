@@ -385,6 +385,7 @@ pcpAppBus588.on(document,'click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;pcpAppBus588.on(document,'click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b||b.disabled||b.getAttribute('aria-disabled')==='true')return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(e){report588('bridge.reset',e)}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   pcpAppBus588.on(window,'message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['6.4.1','培养页可排每天一两只，按置顶顺序共用神奇糖、经验糖、宝石和方块。支持按玩法优先、今天跳过和暂停，首页直达同一条队列。'],
   ['6.4.0','选队时直接写明换第几位、谁换谁，队员相同就只提示调顺序。首领可看换前和换后模拟胜率，借宠显示优先好友占几位。换队中逐位显示进度。'],
   ['6.3.9','金币和经验变化后，图鉴和盒子可以直接再打开。图鉴按组加载，保留搜索、翻页和培养详情。设置页也减少了重复排版。'],
   ['6.3.8','培养推荐和喂糖共用库存算法，扣掉预留的神奇糖，算清还缺多少经验、升阶宝石和口味方块。材料不够或队员还没回来时，不再提示能立刻练满。'],
@@ -1693,7 +1694,7 @@ function home(){
     ${age>30?`<div class="warn" data-save-age435>上次更新于 ${ago(age)}，请检查同步</div>`:''}
     ${dashboard7()}`;
   const agendaHtml=forecastCard();
-  const cockpit570=window.PCP_UI570?.dailyCockpit?.(SNAP,D,{now,name:nm,lock:WLOCK,reserve:reserve172()})||'';
+  const cockpit570=window.PCP_UI570?.dailyCockpit?.(SNAP,D,{now,name:nm,lock:WLOCK,reserve:reserve172(),todayCandy:CFST.day?.candy?.type,todayBloc:CFST.day?.bloc?.boss})||'';
   homeParts212={token:blocks.token,cockpit570,quick:blocks.quick,cockpit,agendaHtml,todo:blocks.todo,owner:owner7(),day:PCP.ugDate(now),snap:SNAP};
   return `${cockpit570}${blocks.quick}<section class="card dashboard" data-order="常用入口">${cockpit}</section>
     ${agendaHtml}
@@ -10297,7 +10298,7 @@ pcpAppBus588.on(document,'click',e=>{if(e.target.closest&&e.target.closest('[dat
   if(TAB==='dex'&&(t.dataset.collection||t.closest('.shortcuts'))){
     DEXF=t.dataset.collection||'both';dexPage=0;dexDone=!!t.closest('.done441');dexRegion='';dexQuery='';dexPriority=!!t.dataset.priority;
   }
-  if(t.closest('.shortcuts')&&TAB==='lv')trainingView='endgame';if(t.closest('.check-grid')&&TAB==='dex')pendingJump={page:'dex',key:'gaps'};if(deferredSnap572&&TAB!==prevTab572){flushDeferred572(true);window.scrollTo(0,0);return}const reset=window.scrollY||window.scrollX;
+  if((t.closest('.shortcuts')||t.hasAttribute('data-queue641'))&&TAB==='lv')trainingView='endgame';if(t.closest('.check-grid')&&TAB==='dex')pendingJump={page:'dex',key:'gaps'};if(deferredSnap572&&TAB!==prevTab572){flushDeferred572(true);window.scrollTo(0,0);return}const reset=window.scrollY||window.scrollX;
   render();if(reset)window.scrollTo(0,0)}if(e.target.id==='refresh'){lastLiveCalcAt572=0;if(deferredSnap572)flushDeferred572(true);if(window.PCP_REFRESH)window.PCP_REFRESH();else alert('网站版没法直接读游戏存档：请回到游戏页面，再点一次书签「PC规划器」。')}});
 async function fromHash(){const m=location.hash.match(/#d=([A-Za-z0-9_-]+)/);if(!m)return false;
   const b=atob(m[1].replace(/-/g,'+').replace(/_/g,'/'));const u8=Uint8Array.from(b,c=>c.charCodeAt(0));

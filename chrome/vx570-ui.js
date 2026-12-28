@@ -55,19 +55,33 @@ function stockQuote638(x, snap, reserve=0){
   const tag=readyNow?'材料够'+(cost?' · '+cost:''):(notes.join(' · ')||'材料待核对');
   return {x,readyNow,canFinishTasteNow,price,tag};
 }
-function endgameStockRoi(summary, snap, reserve=0){
+function stockKey641(snap,reserve){
+  const it=snap.items||{};
+  return JSON.stringify([reserve,snap.story?.unlocked,snap.story?.badges,snap.travelTo,snap.linkSide,
+    snap.under?.gems,...['rare-candy','mystery-candy','exp-candy-big','exp-candy-xl','exp-candy-m','exp-candy-s',...Object.values(T_ITEM)].map(k=>it[k])]);
+}
+function endgameStockRoi(summary, snap, reserve=0, boost=null, cacheKey=null){
   if(!summary?.todo?.length||!snap)return [];
   reserve=Math.max(0,Math.trunc(+reserve||0));
-  const it=snap.items||{};
-  const stamp=JSON.stringify([reserve,snap.story?.unlocked,snap.story?.badges,snap.travelTo,snap.linkSide,
-    snap.under?.gems,...['rare-candy','mystery-candy','exp-candy-big','exp-candy-xl','exp-candy-m','exp-candy-s',...Object.values(T_ITEM)].map(k=>it[k])]);
-  const prev=stockCache638.get(summary);
+  const stamp=cacheKey||stockKey641(snap,reserve);
+  const prev=!boost&&stockCache638.get(summary);
   if(prev?.snap===snap&&prev.stamp===stamp)return prev.out;
-  const top=[];
+  const top=[],stock=snap.items||{};
+  const freeRare=Math.max(0,(+stock['rare-candy']||0)-reserve);
+  const noXp=!['big','xl','m','s'].some(k=>+stock['exp-candy-'+k]>0);
   for(const x of summary.todo){
     const levelGap=Math.max(0,100-(x.m?.l||0)),rankGap=Math.max(0,5-(x.m?.r||0));
-    const base=(x.todayHit?.length?180:0)+x.total*18-rankGap*40-levelGap*.6-(x.rainbow||0)*12;
-    if(top.length===3&&base+1300<=top[2].roiScore)continue;
+    const base=(boost?.(x)||0)+(x.todayHit?.length?180:0)+x.total*18-rankGap*40-levelGap*.6-(x.rainbow||0)*12;
+    if(top.length===3){
+      const floor=top[2].roiScore;
+      if(base+1300<=floor)continue;
+      // A missing colour or reroll removes both bonuses. With zero XP
+      // candies a rank reset always needs XP, even with unlimited rares.
+      const taste=!(x.other&&!x.other.full||x.unknownTaste638)&&
+        (!x.fill||+stock[T_ITEM[x.plus]]>=x.fill)&&(!x.rainbow||+stock['mystery-candy']>=x.rainbow);
+      if(!taste&&base<=floor)continue;
+      if(noXp&&(rankGap||levelGap>freeRare&&!x.m?.x)&&base+300<=floor)continue;
+    }
     const entry=stockQuote638(x,snap,reserve);
     entry.roiScore=base+(entry.readyNow?1000:0)+(entry.canFinishTasteNow?300:0);
     const i=top.findIndex(y=>y.roiScore<entry.roiScore);
@@ -75,8 +89,131 @@ function endgameStockRoi(summary, snap, reserve=0){
     else if(top.length<3)top.push(entry);
     if(top.length>3)top.pop();
   }
-  stockCache638.set(summary,{snap,stamp,out:top});
+  if(!boost)stockCache638.set(summary,{snap,stamp,out:top});
   return top;
+}
+
+// The only persistent fields are preferences and local keys for specific individuals.
+// Neither a seed nor a raw UID goes into the preferences or the sync export.
+const queueMemory641=new Map(),queueTemp641=new WeakMap(),queueIds641=new WeakMap();
+G.addEventListener?.('storage',e=>{
+  if(e.key?.startsWith('pcp-queue641-'))queueMemory641.delete(e.key);
+  else if(!e.key)queueMemory641.clear();
+});
+const queueModes641=['auto','candy','bloc','ug','raid'];
+function queueId641(x){
+  const m=x?.m;
+  if(!m?.u||String(m.u).startsWith('f:'))return null;
+  const hit=queueIds641.get(m);
+  if(hit?.u===m.u&&hit.i===m.i&&hit.s===m.s)return hit.id;
+  const id=G.PCP?.inputHash?.(JSON.stringify([String(m.u),m.i,!!m.s]))||null;
+  if(id)queueIds641.set(m,{u:m.u,i:m.i,s:m.s,id});
+  return id;
+}
+function queuePrefs641(snap){
+  const P=G.PCP,owner=(snap?.seed?.id||snap?.seed?.since)&&P?.ugOwner?.(snap),day=P?.ugDate?.()||'';
+  const key=owner?'pcp-queue641-'+owner:null;
+  let raw=key?queueMemory641.get(key):queueTemp641.get(snap);
+  if(!raw&&key)try{
+    raw=JSON.parse(G.localStorage?.getItem(key)||'null');
+    queueMemory641.set(key,raw||{});
+  }catch{}
+  const ids=a=>Array.isArray(a)?[...new Set(a.filter(k=>typeof k==='string'&&/^[a-z0-9]{1,18}$/.test(k)))].slice(0,180):[];
+  const state={day,limit:raw?.limit===1?1:2,focus:queueModes641.includes(raw?.focus)?raw.focus:'auto',
+    paused:raw?.paused===true,pins:ids(raw?.pins),skip:day&&raw?.day===day?ids(raw?.skip):[],
+    watched:day&&raw?.day===day?ids(raw?.watched).slice(0,2):[],finished:day&&raw?.day===day?ids(raw?.finished).slice(0,2):[]};
+  return {key,state,stamp:JSON.stringify(state)};
+}
+function changeQueue641(snap,op,x){
+  const {key,state}=queuePrefs641(snap),id=queueId641(x);
+  if(queueModes641.includes(op))state.focus=op;
+  else if(op==='one'||op==='two')state.limit=op==='one'?1:2;
+  else if(op==='pause'||op==='resume')state.paused=op==='pause';
+  else if(op==='restart'){state.watched=[];state.finished=[]}
+  else if(id){
+    if(op==='pin'||op==='unpin')state.pins=state.pins.filter(k=>k!==id);
+    if(op==='pin')state.pins.unshift(id);
+    if(['pin','restore','skip'].includes(op))state.skip=state.skip.filter(k=>k!==id);
+    if(op==='skip')state.skip.push(id);
+  }else return;
+  saveQueue641(snap,key,state);
+}
+function saveQueue641(snap,key,state){
+  if(key){
+    queueMemory641.set(key,state);
+    try{G.localStorage?.setItem(key,JSON.stringify(state))}catch{}
+  }else if(snap)queueTemp641.set(snap,state);
+}
+const sharedCache641=new WeakMap();
+function trainingQueue641(summary,snap,reserve=0,prefs=queuePrefs641(snap)){
+  const {key,state}=prefs,{pins,skip,limit,focus,paused}=state;
+  reserve=Math.max(0,Math.trunc(+reserve||0));
+  const stock=snap?stockKey641(snap,reserve):'';
+  const stamp=stock+JSON.stringify([key,prefs.stamp,snap?.candy?.run?.mons,snap?.under?.slots?.map(s=>s?.mons)]);
+  const hit=sharedCache641.get(summary);
+  if(hit&&hit.snap===snap&&hit.stamp===stamp)return hit.q;
+  const left={...snap?.items},gems={...snap?.under?.gems},used={},rows=[],skipped=[],waiting=[];
+  const q={...state,rows,skipped,waiting,left,gems,used,reserve,spare:null};
+  if(!summary||!snap)return q;
+  // Missing or dispatched members never count as a completed goal.
+  if(!paused&&state.watched.length&&summary.done?.length){
+    for(const x of summary.done){
+      const id=queueId641(x);
+      if(state.watched.includes(id)&&!state.finished.includes(id)&&state.finished.length<2)state.finished.push(id);
+    }
+  }
+  const slots=Math.max(0,limit-state.finished.length);
+  const busy=new Set((snap.candy?.run?.mons||[]).map(String));
+  for(const slot of snap.under?.slots||[])for(const uid of slot?.mons||[])busy.add(String(uid));
+  const chosen=[],pool=[],byId=new Map(),seen=new Set();
+  for(const x of summary.todo){
+    const m=x.m,uid=String(m?.u||'');
+    if(!uid||uid.startsWith('f:')||seen.has(uid))continue;
+    seen.add(uid);
+    const id=(pins.length||skip.length)?queueId641(x):null;
+    if(id&&skip.includes(id)){skipped.push(x);continue}
+    if((m.w&&m.w!=='box'&&m.w!=='team')||busy.has(uid)){waiting.push(x);continue}
+    if(id&&pins.includes(id))byId.set(id,x);
+    else pool.push(x);
+  }
+  if(paused)return q;
+  if(!slots||!summary.todo?.length){
+    if(state.watched.length)saveQueue641(snap,key,{...state,watched:[]});
+    return q;
+  }
+  for(const id of pins)if(byId.has(id))chosen.push(byId.get(id));
+  const boost=x=>focus==='auto'?0:(focus==='raid'?x.raid:x[focus]?.length)?2000:0;
+  const source=pool.length===summary.todo.length?summary:{todo:pool};
+  const bonus=focus==='auto'?null:boost;
+  let rank=chosen.length>=slots?[]:endgameStockRoi(source,snap,reserve,bonus,stock);
+  const automatic=new Set();
+  function use(k,n){
+    if(n>0){left[k]=Math.max(0,(+left[k]||0)-n);used[k]=(used[k]||0)+n}
+  }
+  while(rows.length<slots){
+    const prior=rows.some(y=>y.readyNow);
+    const current=prior?{...snap,items:left,under:snap.under?.gems?{...snap.under,gems}:snap.under}:snap;
+    const pin=chosen.shift();
+    // Reprice only after an actual reservation. Manual order always wins.
+    if(!pin&&prior&&pool.length>automatic.size)
+      rank=endgameStockRoi({todo:pool.filter(x=>!automatic.has(x))},current,reserve,bonus);
+    const quote=pin?stockQuote638(pin,current,reserve):rank.find(y=>!automatic.has(y.x));
+    if(!quote)break;
+    const x=quote.x;
+    if(!pin)automatic.add(x);
+    const entry={...quote,pinned:!!pin,prior};
+    rows.push(entry);
+    // Only earmark a complete step. A blocked plan never silently consumes stock.
+    if(!entry.readyNow)continue;
+    for(const k of ['big','xl','m','s','rare'])use(k==='rare'?'rare-candy':'exp-candy-'+k,entry.price[k]);
+    use(T_ITEM[x.plus],x.fill);use('mystery-candy',x.rainbow);
+    if(x.m.r<5)entry.paid=G.PCC.reserveRanks(x.m,gems).paid;
+  }
+  q.spare=chosen[0]||rank.find(y=>!automatic.has(y.x))?.x||pool.find(x=>!automatic.has(x))||null;
+  const watched=rows.map(r=>queueId641(r.x)).filter(Boolean);
+  if(key&&state.day&&JSON.stringify({...state,watched})!==prefs.stamp)saveQueue641(snap,key,{...state,watched});
+  sharedCache641.set(summary,{snap,stamp,q});
+  return q;
 }
 
 /* ---------- 2. Home 5-Row Daily Readiness Cockpit ---------- */
@@ -154,11 +291,16 @@ function dailyCockpit(snap, D, ctx = {}){
   // Row 5: Today's Highest-ROI Endgame Core (cached via PCEndgameView565.summarize)
   let roiTone = 'muted', roiText = '进入「终极培养」查看 125 只毕业路线';
   try{
-    const sum = G.PCEndgameView565?.summarize?.(snap, D, G.PCC);
-    const top = endgameStockRoi(sum, snap, ctx.reserve)[0];
-    if(top){
+    const eg=G.PCEndgameView565;
+    const sum=eg?.summarize?.(snap,D,G.PCC,{scope:eg.activeScope?.(),todayCandy:ctx.todayCandy,todayBloc:ctx.todayBloc});
+    const queue=trainingQueue641(sum,snap,ctx.reserve),top=queue.rows[0];
+    if(queue.paused)roiText='培养队列已暂停，顺序已保留';
+    else if(queue.finished.length>=queue.limit){roiTone='ok';roiText='今天计划的 '+queue.limit+' 只已练好'}
+    else if(top){
       roiTone = top.readyNow ? 'ok' : 'info';
       roiText = `${top.x.s ? '✨' : ''}${nm(top.x.i)}（通用 ${top.x.total} 场）· ${top.tag}`;
+    }else if(queue.skipped.length||queue.waiting.length){
+      roiText=[queue.waiting.length?'等 '+queue.waiting.length+' 只回来':'',queue.skipped.length?'今天跳过 '+queue.skipped.length+' 只':''].filter(Boolean).join(' · ');
     }else if(sum && !sum.todo.length){
       roiTone = 'ok'; roiText = '已有的主力都练满了 ✓';
     }
@@ -169,7 +311,7 @@ function dailyCockpit(snap, D, ctx = {}){
     { icon: '🍬', name: '糖厂 / 方块', tone: dailyTone, text: dailyText, btn: '<button type="button" class="chip" data-t="candy">糖厂</button><button type="button" class="chip" data-t="bloc">方块</button>' },
     { icon: '✨', name: '狙击 / 交换', tone: evtTone, text: evtText, btn: '<button type="button" class="chip" data-t="wild">狙击</button><button type="button" class="chip" data-t="trade">交换</button>' },
     { icon: '🥚', name: '饲育屋蛋槽', tone: eggTone, text: eggText, btn: '<button type="button" class="chip" data-t="breed">看蛋 ›</button>' },
-    { icon: '🏆', name: '今日最优培养', tone: roiTone, text: roiText, btn: '<button type="button" class="chip" data-t="lv">去毕业表 ›</button>' }
+    { icon: '🏆', name: '今日最优培养', tone: roiTone, text: roiText, btn: '<button type="button" class="chip" data-t="lv" data-queue641>看队列 ›</button>' }
   ];
 
   const doneN = rows.filter(r => r.tone === 'ok').length;
@@ -485,7 +627,7 @@ function settingsQuickHub(snap, ctx = {}){
 }
 
 G.PCP_UI570 = {
-  endgameStockRoi,stockQuote638,
+  endgameStockRoi,stockQuote638,queuePrefs641,trainingQueue641,queueId641,changeQueue641,
   dailyCockpit,
   dexChannel,
   dexChannelHtml,

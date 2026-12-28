@@ -240,12 +240,88 @@ function mountUg(parent,snap,D,nm,b){
   ugRoster(parent,data,snap,D,nm,b,true);
 }
 
+function queueCard641(spot,q,nm,badge,change){
+  const actions=parent=>el(parent,'',space+'display:flex;align-items:center;flex-wrap:wrap;gap:5px;margin-top:5px');
+  function control(parent,op,title,x=null,active=false){
+    const b=btn(parent,title,active,()=>change(op,x));
+    b.dataset.action641=op;
+    b.style.minHeight='42px';
+    if(x)b.setAttribute('aria-label',title+' '+(x.s?'异色':'普通')+nm(x.i));
+    return b;
+  }
+  const info=(parent,txt,color='#b5c6da')=>el(parent,txt,soft+';color:'+color+';margin-top:3px');
+  const name=x=>(x.s?'异色 ':'普通 ')+nm(x.i);
+  const labels={auto:'综合',candy:'糖厂',bloc:'方块',ug:'地下',raid:'团战'};
+  const head=el(spot,'',space+'display:flex;justify-content:space-between;gap:4px;flex-wrap:wrap;align-items:center');
+  el(head,q.paused?'培养已暂停':'今天先练谁 · '+(q.focus==='auto'?'综合推荐':labels[q.focus]+'优先'),space+'font-size:14px;font-weight:760;color:#99efda');
+  control(head,q.paused?'resume':'pause',q.paused?'继续安排':'暂停队列');
+  const finished=q.finished.length;
+  const cap=finished>=q.limit;
+  if(q.paused)info(spot,'已保留你的顺序。暂停期间不安排新成员。');
+  else if(cap)info(spot,'今天计划的 '+q.limit+' 只已经练好。游戏换日后再排。','#a0f2cd');
+  else{
+    const budget=snapCount(q.left['rare-candy'])+snapCount(q.used['rare-candy']);
+    const after=Math.max(0,budget-q.reserve-snapCount(q.used['rare-candy']));
+    info(spot,'已练好 '+finished+' / '+q.limit+' 只 · '+(q.reserve?'预留 '+q.reserve+' 颗神奇糖 · ':'')+
+      '可用 '+Math.max(0,budget-q.reserve)+' 颗神奇糖 → 计划后剩 '+after+' 颗');
+    for(const [index,r] of q.rows.entries()){
+      const {x}=r;
+      const row=el(spot,'',space+'display:flex;align-items:flex-start;gap:8px;margin-top:7px;padding:8px 0 1px;border-top:1px solid #325064');
+      row.dataset.slot641=String(index+1);
+      chip(row,x.i,x.s,nm,38);
+      const body=el(row,'',space+'flex:1');
+      const label=(index?'接着练':'先练')+' · '+name(x)+(r.pinned?' · 已置顶':'');
+      badge(el(body,label,space+'font-weight:740;font-size:14px;color:'+(x.s?'#ffdf87':'#f1f8ff')),x.i);
+      const where=[x.candy?.length?'糖厂':'',x.bloc?.length?'方块':'',x.ug?.length?'地下':'',x.raid?'团战':''].filter(Boolean);
+      info(body,x.m.l+' 级 '+x.m.r+' 阶 · '+(x.todayHit?.length?x.todayHit.join('、'):where.join('、')+'可用'));
+      const taste=[x.fill?(T_SHORT[x.plus]||'口味')+'方块 × '+x.fill:'',x.rainbow?'彩虹方块 × '+x.rainbow:''].filter(Boolean);
+      const gems=Object.values(r.paid||{}).reduce((sum,n)=>sum+n,0);
+      const cost=[r.tag,...(r.readyNow?taste:[]),gems?'升阶宝石 × '+gems:''].filter(Boolean).join(' · ');
+      info(body,(r.prior?'扣除前一只后，':'')+cost,r.readyNow?'#9ef2d2':'#ffda94');
+      const buttons=actions(body);
+      control(buttons,r.pinned&&!index?'unpin':'pin',r.pinned&&!index?'取消置顶':index?'排第一':'置顶',x,r.pinned&&!index);
+      control(buttons,'skip','今天跳过',x);
+    }
+    if(q.rows.length)info(spot,'按顺序共用背包。材料不够的先等，不扣库存。');
+    if(q.spare){
+      const row=actions(spot);
+      chip(row,q.spare.i,q.spare.s,nm,28);
+      el(row,'备选 · '+name(q.spare),space+soft+';flex:1');
+      control(row,'pin','排第一',q.spare);
+    }
+  }
+  if(q.skipped.length||q.waiting.length){
+    const pending=el(spot,'',space+'margin-top:6px','details');
+    pending.dataset.fold631='pending641';
+    el(pending,[q.skipped.length?'今天跳过 '+q.skipped.length+' 只':'',q.waiting.length?'外出中 '+q.waiting.length+' 只':''].filter(Boolean).join(' · '),soft+';cursor:pointer;color:#c2d9ff;padding:7px 0','summary');
+    for(const x of q.skipped.concat(q.waiting)){
+      const row=actions(pending);
+      chip(row,x.i,x.s,nm,28);
+      el(row,name(x),space+soft+';flex:1');
+      if(q.skipped.includes(x))control(row,'restore','恢复',x);
+      else info(row,x.m.w==='pension'?'在培育屋':x.m.w==='candy'?'在糖厂':'等回来');
+    }
+  }
+  const opts=el(spot,'',space+'margin-top:5px','details');
+  opts.dataset.fold631='options641';
+  el(opts,'调整目标 · 每天 '+q.limit+' 只 · '+labels[q.focus],soft+';cursor:pointer;color:#b8d7ff;font-size:13px;padding:8px 0','summary');
+  const limits=actions(opts);
+  control(limits,'one','每天 1 只',null,q.limit===1);
+  control(limits,'two','每天 2 只',null,q.limit===2);
+  if(cap)control(limits,'restart','再排一轮');
+  const choices=actions(opts);
+  for(const [op,label] of Object.entries(labels))control(choices,op,label,null,q.focus===op);
+  info(opts,'置顶优先。按玩法筛选毕业队成员，实际奖励看相应玩法的测算。');
+  function snapCount(value){return Number.isSafeInteger(+value)&&+value>0?+value:0}
+}
+
 function render(box,snap,D,api={}){
   if(!box)return;
   ensureStyle566();
   const data=summarize(snap,D,G.PCC,{...api,scope:scope610});
   const hasAll=!!D?.endgame565?.allMega?.cores?.length;
-  const rKey578=data?[data.scope,hasAll,subView,teamKind,data.todayCandy||'',data.todayBloc||0,api.reserve||0].join('|'):'loading';
+  const ui=G.PCP_UI570,prefs=ui?.queuePrefs641?.(snap);
+  const rKey578=data?[data.scope,hasAll,subView,teamKind,data.todayCandy||'',data.todayBloc||0,api.reserve||0,prefs?.stamp||''].join('|'):'loading';
   if(box._snap===snap&&box._eg610===data?.eg&&box._rKey578===rKey578&&box.childElementCount)return;
   box._eg610=data?.eg;
   const openFolds578=new Set([...box.querySelectorAll('details[open]')].map(d=>d.dataset.fold631||d.querySelector('summary')?.textContent?.trim()).filter(Boolean));
@@ -294,33 +370,19 @@ function render(box,snap,D,api={}){
   el(hero,(data.scope==='allMega'?'含尚未开放的传说 Mega，仅供规划。':'含已预告的原始固拉多。')+'普通形态和 Mega 分开算，各有固定口味。',soft+';margin-top:3px');
 
   // 2. VX581: Unified Today + Inventory-Aware Top-3 Priority Card (merges spot + roi570 into 1 card)
-  const stockRoi=G.PCP_UI570?.endgameStockRoi?.(data,snap,api.reserve)||[];
-  const mergedTop=[],seenTop=new Set();
-  if(!stockRoi.length)for(const x of todayFocus){
-    seenTop.add(x.key);
-    mergedTop.push({x,tag:'',isToday:true});
-  }
-  for(const item of stockRoi){
-    if(mergedTop.length>=3)break;
-    if(seenTop.has(item.x.key))continue;
-    seenTop.add(item.x.key);
-    mergedTop.push({x:item.x,tag:item.tag,isToday:item.x.todayHit?.length>0});
-  }
+  const queue=ui?.trainingQueue641?.(data,snap,api.reserve,prefs);
+  const change=(op,x)=>{
+    if(box._snap!==snap)return;
+    ui.changeQueue641(snap,op,x);
+    render(box,snap,D,api);
+    if(op==='pin')box.querySelector('[data-roi570]')?.scrollIntoView?.({block:'nearest'});
+  };
   const spot=el(box,'',space+glass+'padding:9px 10px;border-radius:10px;margin-bottom:8px');
   spot.className='roi570';
   spot.dataset.endgameToday565='1';
   spot.dataset.roi570='1';
-  if(mergedTop.length){
-    el(spot,'今天先练谁 · 每只单独计算'+(api.reserve?' · 预留 '+api.reserve+' 颗神奇糖':''),'font-size:13.5px;font-weight:750;color:#8ff2d5;margin-bottom:5px');
-    for(const item of mergedTop){
-      const x=item.x;
-      const row=el(spot,'',space+'display:flex;align-items:center;gap:8px;padding:5px 0;border-top:1px solid #2b4c53');
-      chip(row,x.i,x.s,nm,36);
-      const info=el(row,'',space+'flex:1');
-      const todayBadge=x.todayHit?.length?' · ⭐ '+x.todayHit.join('、'):'';
-      badge(el(info,(x.s?'✨':'普通 ')+nm(x.i)+' · 通用 '+x.total+' 场'+todayBadge,'font-weight:700;font-size:13px;color:'+(x.s?'#ffdf87':'#eef6ff')),x.i);
-      el(info,(item.tag?x.m.l+' 级 '+x.m.r+' 阶 · '+item.tag:x.deficit)+(x.stockNote?' · '+x.stockNote:''),soft+';color:'+(item.tag?'#9ef2d2':'#ffd98a'));
-    }
+  if(queue&&(todo.length||queue.paused||queue.finished.length)){
+    queueCard641(spot,queue,nm,badge,change);
   }else if(todo.length){
     const top=todo[0];
     badge(el(spot,'🎯 下一步推荐练：'+(top.s?'✨':'普通 ')+nm(top.i)+'（通用 '+top.total+' 场）','font-size:13.5px;font-weight:750;color:#8ff2d5'),top.i);
@@ -421,6 +483,13 @@ function render(box,snap,D,api={}){
     const stColor=x.status==='done'?'#7ee8c3':x.status==='todo'?'#ffd98a':'#9eb2c9';
     el(meta,(x.todayHit.length?'⭐ '+x.todayHit.join('、')+' · ':'')+x.deficit+(x.stockNote?' · '+x.stockNote:''),soft+';color:'+stColor+';margin-top:2px');
     el(meta,'终极口味：'+(T_ZH[x.plus]||x.plus)+' 25 · 减'+(T_STAT[x.minus]||x.minus)+(x.status==='missing'&&x.where?' · 来源：'+x.where:''),soft);
+    if(queue&&x.status==='todo'){
+      const id=ui.queueId641(x),pinned=queue.pins.includes(id),skip=queue.skip.includes(id);
+      if(id){
+        const b=btn(meta,skip?'恢复到队列':pinned?'取消置顶':'放在第一位',pinned,()=>change(skip?'restore':pinned?'unpin':'pin',x));
+        b.dataset.queuePin641='1';b.style.marginTop='5px';
+      }
+    }
     const more=el(meta,'',space+'margin-top:2px','details');
     el(more,'查看上场的 '+x.total+' 个玩法',soft+';cursor:pointer;color:#9cc9e8','summary');
     const detailLines=[];
@@ -432,6 +501,6 @@ function render(box,snap,D,api={}){
   }
 }
 
-G.PCEndgameView565={bestOwnedMap,summarize,render,exclusiveUg,mountUg,openFromPlanner:null,
+G.PCEndgameView565={bestOwnedMap,summarize,render,activeScope:()=>scope610,exclusiveUg,mountUg,openFromPlanner:null,
   openUg(){scope610='open';subView='teams';teamKind='ug';this.openFromPlanner?.()}};
 })(globalThis);
