@@ -28,14 +28,15 @@ onmessage=async e=>{const m=e.data;if(!m)return;
     if(!selected||day!==PCP.ugDate()||!builds?.length||builds.length>4)throw Error('invalid taste comparison');
     const finish=(note,scores)=>postMessage({t:'done',scores,note});
     const replace=(team,x)=>team.map(a=>!match(a.u)?a:{...a,taste:{h:x.minus,up:{[x.plus]:25},sw:{},n:25}});
+    const tasteDeadline=Math.min(Date.now()+55000,m.deadline||Infinity);
     if(mode==='tower'){
-      importScripts(...['tower-engine.js','tower.js'].map(file=>(self.__PCP_BASE||'')+file));
+      if(typeof PCT==='undefined')importScripts(...['tower-engine.js','tower.js'].map(file=>(self.__PCP_BASE||'')+file));
       const week=PCT.weekKey(snap.lastTick||Date.now());
       if(week!==PCT.weekKey(Date.now()))return finish('等本周存档同步后再试。');
       let entered=false;
       const results=builds.map(x=>{
         const copy={...snap,mons:replace(snap.mons,x)};
-        const runs=[1,2,3].map(seed=>PCT.run(copy,week,seed,null,deadline));
+        const runs=[1,2,3].map(seed=>PCT.run(copy,week,seed,null,tasteDeadline));
         if(runs.some(r=>r.entered.some(([id])=>match(id))))entered=true;
         return (runs.reduce((sum,r)=>sum+r.floor,0)/runs.length).toFixed(1)+' 层';
       });
@@ -59,13 +60,15 @@ onmessage=async e=>{const m=e.data;if(!m)return;
       }));
     }
     if(mode==='boss'){
-      const id=+(snap.cur?.foe||snap.program8?.mega);
-      if(!id)return finish('请先进入要比较的首领区域。');
+      const curFoe=+snap.cur?.foe;
+      const inBoss=curFoe>0&&PCC.bossIdx(curFoe)>=0;
+      const id=inBoss?curFoe:+(snap.program8?.mega||0);
+      if(!id||PCC.bossIdx(id)<0)return finish('请先进入要比较的首领区域。');
       PCC.setTiers(snap);
-      const ids=snap.zoneTeam218?.length?snap.zoneTeam218:PCC.raidIds417(snap,id);
-      const team=PCC.zoneTeam164(snap,ids,id,snap.cur?.elite);
+      const ids=inBoss&&snap.zoneTeam218?.length?snap.zoneTeam218:PCC.raidIds417(snap,id);
+      const team=PCC.zoneTeam164(snap,ids,id,inBoss?snap.cur?.elite:undefined);
       if(!team.some(a=>match(a.u))||team.length!==ids?.length)return finish('请核对这只是否在首领队里，借宠是否可用。');
-      if(snap.cur?.foe&&!PCC.setBattleMode(id,+snap.cur.elite||0,!!snap.cur.chroma))return finish('当前首领难度无法核实。');
+      if(inBoss&&!PCC.setBattleMode(id,+snap.cur.elite||0,!!snap.cur.chroma))return finish('当前首领难度无法核实。');
       return finish((tables403.species.sp[id]?.n||'首领')+' · 各模拟 400 场',builds.map(x=>{
         const r=PCC.bossWin(id,replace(team,x),sh,400,{trialSeed:680});
         if(r.invalid||r.trial?.n!==400)throw Error('boss');

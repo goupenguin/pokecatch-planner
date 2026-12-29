@@ -2082,7 +2082,7 @@ function profileSnapshot185(view){
     advice.textContent=plan.tip;
     advice.style.color=plan.keep||plan.near?'#85edb5':'var(--text)';
     forecast.hidden=!plan.preview.length;
-    label.textContent=(plan.builds.length?'比较减速度 · ':'')+'接下来三颗 · 已用 '+m.td+' 颗彩虹糖';
+    label.textContent=(plan.builds.length>1?'比较减速度 · ':'')+'接下来三颗 · 已用 '+m.td+' 颗彩虹糖';
     note.textContent=plan.detail;
     PCP.tasteCompare680(forecast,m,snap,plan,file=>createPCPWorker(file),(globalThis.browser||globalThis.chrome).runtime.getURL('data/'),
       async()=>(await stGet(['pcpEvtDay'])).pcpEvtDay,()=>view.planKey===key&&active===view);
@@ -2122,6 +2122,7 @@ function profileSnapshot185(view){
     if(matches.length===1&&careData){
       advice430(view,matches[0],snap);
     }else{
+      view.forecast._stopTaste680?.();
       view.forecast.hidden=true;view.forecast.open=false;
       if(matches.length===0&&careData&&view.planKey){
         view.planKey=null;
@@ -2560,7 +2561,7 @@ function profileSnapshot185(view){
         tasteBadge='免喂口味';
         tasteHtml='当前个体无需额外投资单色方块';
       }else if(goal?.plus){
-        const plan=PCP.careTaste(m,snap,goal,care);
+        const plan=PCP.careTaste(m,snap,goal,care,false);
         const pKey=goal.plus,flav=TASTE_FLAV679[pKey]||pKey,stat=TASTE_STAT679[pKey]||pKey;
         const itemKey='taste-'+(TASTE_KEY679[pKey]||'');
         const blkHave=snap.items?.[itemKey]||0,mysHave=snap.items?.['mystery-candy']||0;
@@ -18799,7 +18800,7 @@ const now=Date.now();
         if(care?.taste){
           const goal=PCP.careDefault(m,s,care);
           if(goal?.plus&&!goal.idle){
-            const plan=PCP.careTaste(m,s,goal,care);
+            const plan=PCP.careTaste(m,s,goal,care,false);
             const flav=FLAV679[goal.plus]||goal.plus,cur=m.taste?.up?.[goal.plus]||0;
             const ok=plan.keep&&cur>=25-1e-6;
             const st=ok?'ok':!m.taste?'raw':plan.keep?'feed':'reroll';

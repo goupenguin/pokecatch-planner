@@ -4865,6 +4865,7 @@ function raidStage103(s,day,zone){
 // modules. Keep their exports and the references held by the active page.
 // Read-only comparison. One open card owns the worker and its results.
 function tasteCompare680(fold,m,snap,plan,spawn,base,dayInfo,current){
+  fold._stopTaste680?.();
   fold.querySelector('[data-taste680]')?.remove();
   if(plan.builds.length<2)return;
   const box=document.createElement('section');box.dataset.taste680='';
@@ -4889,7 +4890,9 @@ function tasteCompare680(fold,m,snap,plan,spawn,base,dayInfo,current){
     active=null;clearTimeout(job.timer);job.worker?.terminate();job.cancel?.();
     job.button.textContent=job.text;
   }
-  fold.addEventListener('toggle',()=>{if(!fold.open&&active){stop();status.textContent='已停止试算。'}});
+  const onToggle=()=>{if(!fold.open&&active){stop();status.textContent='已停止试算。'}};
+  fold.addEventListener('toggle',onToggle);
+  fold._stopTaste680=()=>{stop();fold.removeEventListener('toggle',onToggle);fold._stopTaste680=null};
   for(const [mode,text] of modes){
     const button=line(text,'button');button.type='button';
     button.style.cssText='font:inherit;cursor:pointer;border:1px solid #879db466;color:inherit;background:#7195b41a;margin:3px 3px 3px 0;padding:6px;border-radius:6px;min-height:34px';
