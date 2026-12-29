@@ -619,6 +619,43 @@ function screen(box,res,job,api){
   if(candy&&accurate.prior)add(base,'原队 '+fmt(accurate.prior.score)+' → '+fmt(now.score)+' 层',soft);
   if(!candy&&res.previous)add(base,rounds406(res.previous,now,job.used),soft);
   box.insertBefore(base,status);
+  if(candy&&accurate?.busyAdvice678){
+    const ba=accurate.busyAdvice678;
+    const card=add(box,'',space+'margin:6px 0;padding:8px 10px;border-radius:10px;background:#2f2414;border:1px solid #d49b4b66');
+    card.dataset.busyAdvice678='1';
+    const hasPen=ba.pension?.length>0,hasUg=ba.under?.length>0;
+    const fmtHM=ts=>{try{return new Date(ts).toLocaleTimeString('zh-CN',{timeZone:'Asia/Shanghai',hour:'2-digit',minute:'2-digit',hour12:false})}catch{return ''}};
+    add(card,hasPen?'🏠 有更强队员在培育屋':'⏳ 有更强队员在地下','font-weight:750;font-size:13.5px;color:#ffe29a');
+    const parts=[];
+    if(hasPen)parts.push('培育屋：'+ba.pension.map(m=>nm(m)+'（'+m.l+'级'+m.r+'阶）').join('、'));
+    if(hasUg)parts.push('地下：'+ba.under.map(m=>nm(m)+(m.backAt?'（预计 '+fmtHM(m.backAt)+' 回来）':'')).join('、'));
+    add(card,parts.join(' · '),soft+';color:#fff3d6;margin-top:2px');
+    add(card,'上场预计 '+fmt(now.score)+' → '+fmt(ba.score)+' 层 · '+payout(ba.delta),soft+';color:#9df2d6;margin-top:2px');
+    if(hasUg&&!hasPen){
+      add(card,'建议等地下队伍回来后再打今天场次。',soft+';color:#ffd98a;margin-top:3px');
+    }
+    if(hasPen){
+      const actRow=add(card,'',space+'display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px');
+      const statusEl=add(card,'',soft+';margin-top:4px;color:#cde8ff');
+      const pullBtn=button(actRow,'允许取出并换上糖厂',async()=>{
+        if(pullBtn.disabled)return;
+        pullBtn.disabled=true;statusEl.textContent='正在通知游戏页从培育屋取出…';
+        try{
+          const B=globalThis.browser||globalThis.chrome;
+          const r=await new Promise(resolve=>{
+            const msg={pcp:'pensionWithdraw678',owner:PCP.ugOwner(job.snap),uids:ba.pension.map(m=>String(m.u)),target:'candy'};
+            if(globalThis.browser)B.runtime.sendMessage(msg).then(resolve,()=>resolve({ok:false,message:'连接游戏页失败'}));
+            else B.runtime.sendMessage(msg,x=>resolve(B.runtime.lastError?{ok:false,message:'连接游戏页失败'}:x));
+          });
+          statusEl.textContent=r?.ok?(r.message||'✅ 已从培育屋取出，可回游戏糖厂换队'):('⚠️ '+(r?.message||'未能取出'));
+          if(!r?.ok)pullBtn.disabled=false;
+        }catch{statusEl.textContent='⚠️ 取出请求失败，请手动操作';pullBtn.disabled=false}
+      });
+      pullBtn.dataset.pcpPenPull678='1';
+      if(hasUg)add(actRow,'（地下的建议等回来再打）',soft+';color:#ffd98a','span');
+    }
+    box.insertBefore(card,status);
+  }
   compare446(box,res,now,job,nm,dexOpen);
   if(api.pending)return;
   if(candy)api.showExact(status,accurate);
@@ -934,6 +971,11 @@ function screen(box,res,job,api){
     const title=add(meta,'',space+'display:flex;align-items:baseline;justify-content:space-between;gap:4px');
     const nameWrap=add(title,'','display:flex;align-items:center;gap:5px;flex-wrap:wrap;min-width:0','span');
     add(nameWrap,(x.s?'异色 ':'普通 ')+name(x.i),'font-weight:730;font-size:14px;color:'+(x.s?'#ffdc84':'#eaf4ff'),'span');
+    if(x.busyWhere){
+      const bTxt=x.busyWhere==='pension'?'🏠 在培育屋':'⛏️ 在地下';
+      const bEl=add(nameWrap,bTxt,'font-size:10.5px;font-weight:700;padding:1px 5px;border-radius:6px;background:#3b2616;border:1px solid #d49b4b66;color:#ffe29a;white-space:nowrap','span');
+      bEl.dataset.busyWhere678=x.busyWhere;
+    }
     if(x.core565){
       const badge=add(nameWrap,'🏆 终极·'+x.core565.total+'场','font-size:10.5px;font-weight:700;padding:1px 5px;border-radius:6px;background:#3a2f15;border:1px solid #7f672e;color:#ffe28a;white-space:nowrap','span');
       badge.dataset.core565='1';

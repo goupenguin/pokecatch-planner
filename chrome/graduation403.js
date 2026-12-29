@@ -67,21 +67,24 @@ function collect(entries,whole,valid=()=>true,includeFuture=false,tastes565=null
 }
 // Strong builds are drawn from the type-specific precomputed shortlist. Keep
 // regular and shiny candidates separate, irrespective of ownership or stock.
+// Retain owned-but-busy (pension/underground) mons so they are never silently dropped.
+const busyWhere678=m=>m&&(m.w==='pension'||/^under\d+$/.test(m.w||''))?m.w:'';
 function list408(board,all,byKey,job){
-  const owned=all.filter(x=>x.can&&!x.ready);
+  const eligible=x=>x.can||!!busyWhere678(x.now);
+  const owned=all.filter(x=>eligible(x)&&!x.ready);
   const missing=all.filter(x=>!x.now);
-  const first=board.filter(x=>!x.ready&&(!x.now||x.can));
+  const first=board.filter(x=>!x.ready&&(!x.now||eligible(x)));
   const rest=owned.slice(0,job.deep?16:10);
   const pairs=uniq([...first,...rest,...missing.slice(0,job.deep?14:8)]);
   for(const x of [...first,...rest.slice(0,5)]){
     const second=byKey.get(x.ref.i+':'+Number(!x.ref.s));
-    if(second&&!second.ready&&(!second.now||second.can)&&!pairs.includes(second))pairs.push(second);
+    if(second&&!second.ready&&(!second.now||eligible(second))&&!pairs.includes(second))pairs.push(second);
   }
   return pairs;
 }
 function picked408(job,byKey){
   const keys=job.picks||[],xs=keys.map(k=>byKey.get(k));
-  return xs.every(x=>x&&(!x.now||x.can)&&!x.ready)?xs:[];
+  return xs.every(x=>x&&(!x.now||x.can||!!busyWhere678(x.now))&&!x.ready)?xs:[];
 }
 function owned(snap,allowed){
   const byKey=new Map(),available=[],byId=new Map();
@@ -160,15 +163,17 @@ function buildCost406(snap,C,D){
     return q;
   };
 }
-function describe(ref,own,whole){
+function describe(ref,own,whole,snap){
   const x=own.byKey.get(key(ref)),now=x?.m;
   const full=now?target(now,ref.plus,ref.minus):ref;
-  return {key:key(ref),ref,now,full,can:!!x?.can,ready:qualified(now,ref.plus),where:whole.mons[ref.i]?.where||''};
+  const bw=busyWhere678(now);
+  const busyBackAt=bw&&/^under\d+$/.test(bw)?(snap?.under?.slots?.[+bw.slice(5)]?.end||null):null;
+  return {key:key(ref),ref,now,full,can:!!x?.can,busyWhere:bw,busyBackAt,ready:qualified(now,ref.plus),where:whole.mons[ref.i]?.where||''};
 }
 function brief(x,egIdx=null){
   const otherTaste=x.now?otherTaste564(x.now,x.full.plus):null;
   const c565=egIdx?.get(x.key)||null;
-  return {key:x.key,i:x.ref.i,s:x.ref.s,future:!!x.ref.future,now:x.now&&compact(x.now),can:x.can,ready:x.ready,where:x.where,plus:x.full.plus,minus:x.full.minus,level:+x.now?.taste?.up?.[x.full.plus]||0,h:x.now?.taste?.h,otherTaste,rewash:!!otherTaste,core565:c565?{total:c565.total,candy:c565.candy,bloc:c565.bloc,ug:c565.ug,raid:c565.raid}:null};
+  return {key:x.key,i:x.ref.i,s:x.ref.s,future:!!x.ref.future,now:x.now&&compact(x.now),can:x.can,busyWhere:x.busyWhere||'',busyBackAt:x.busyBackAt||null,ready:x.ready,where:x.where,plus:x.full.plus,minus:x.full.minus,level:+x.now?.taste?.up?.[x.full.plus]||0,h:x.now?.taste?.h,otherTaste,rewash:!!otherTaste,core565:c565?{total:c565.total,candy:c565.candy,bloc:c565.bloc,ug:c565.ug,raid:c565.raid}:null};
 }
 function legalAdd(team,pool,legal,size){
   const out=team.slice();
@@ -739,8 +744,9 @@ function compare405(res,snap,level=12){
       if(trials.teams.size&&level<32&&!x.modeled&&!x.keys.some(a=>res.chosen?.keys.includes(a))&&
          x.after.score<=res.now.score&&!x.paid)continue;
       const restored=t.map(m=>ids.get(tag(m))).filter(Boolean);
-      const control=baseline(restored);
-      if(!control&&!x.modeled)continue;
+      const restoredFree=restored.length===6&&restored.every(m=>F.available141(m));
+      const control=restoredFree?baseline(restored):null;
+      if(!control&&!x.modeled&&!x.busyWhere)continue;
       const candidate=enroll(t);
       trials.teams.set(candidate,control);
     }
@@ -761,6 +767,11 @@ function compare405(res,snap,level=12){
   baseline(res.now?.team);baseline(res.matchup?.team);
   const prior=baseline(res.previous?.team);baseline(res.actual?.team);
   for(const x of (res.challengers||[]))baseline(x.team);
+  const busyRows678=[];
+  for(const x of (res.busy678||[])){
+    const row=enroll(x.team);
+    if(row)busyRows678.push(row);
+  }
   submit(res.chosen);
   for(const x of [...res.rows,...(res.forecasts||[]),...res.joint,...res.route])submit(x);
   const pick=rows=>{
@@ -801,7 +812,25 @@ function compare405(res,snap,level=12){
         gain,delta,improves:earned,stable:earned&&money>2*noise,spread:se,
         ownGain:back?win.score-back.score:null,ownScore:back?.score,ownReward:back?.reward});
     }
-    return {...result,rows};
+    let busyAdvice678=null;
+    const busyWin=pick(busyRows678);
+    if(busyWin&&(busyWin.reward>best.reward+1e-8||(Math.abs(busyWin.reward-best.reward)<=1e-8&&busyWin.score>best.score+0.05))){
+      const pension=[],under=[];
+      for(const m of busyWin.team){
+        const live=ids.get(tag(m));
+        if(!live)continue;
+        if(live.w==='pension')pension.push(compact(live));
+        else if(/^under\d+$/.test(live.w||'')){
+          const backAt=snap?.under?.slots?.[+live.w.slice(5)]?.end||null;
+          under.push({...compact(live),backAt});
+        }
+      }
+      if(pension.length||under.length){
+        const delta=Object.fromEntries(Object.keys(busyWin.pay).map(k=>[k,busyWin.pay[k]-best.pay[k]]));
+        busyAdvice678={...brief(busyWin,gate),floors:busyWin.floors.slice(),delta,gain:busyWin.score-best.score,pension,under};
+      }
+    }
+    return {...result,rows,...(busyAdvice678?{busyAdvice678}:{})};
   }
   // Re-open only a completed plan. Reuse the exact ordered teams and
   // compare each training result with its untrained counterpart too.
@@ -821,8 +850,8 @@ function compare405(res,snap,level=12){
         const real=ids.get(tag(m));
         if(!real&&!g.x.modeled)continue;
         const restored=team.slice();restored[i]=real;
-        const control=real?baseline(restored):null;
-        if(!control&&!g.x.modeled)continue;
+        const control=real&&F.available141(real)?baseline(restored):null;
+        if(!control&&!g.x.modeled&&!g.x.busyWhere)continue;
         g.teams.set(enroll(team),control);
       }
     }
@@ -906,8 +935,8 @@ function candy(job,D){
   const win=reused?null:wr.search(worldPool,null,[],true);
   if(!reused&&!win)throw Error('no-catalog-team');
   const reference=win?win.team.slice().sort((a,b)=>rank(b)-rank(a)):[];
-  const board=reference.map(m=>describe(m,own,D.whole403));
-  const extras=worldPool.filter(m=>reused?job.picks.includes(key(m)):!reference.includes(m)).map(m=>describe(m,own,D.whole403));
+  const board=reference.map(m=>describe(m,own,D.whole403,snap));
+  const extras=worldPool.filter(m=>reused?job.picks.includes(key(m)):!reference.includes(m)).map(m=>describe(m,own,D.whole403,snap));
   const knownKeys=new Set([...board.map(x=>x.key),...extras.map(x=>x.key)]);
   const wantKeys=new Set(job.picks||[]);
   const minCandyWeight=entries.length?Math.min(...entries.map(e=>e[2]))*0.85:0;
@@ -944,17 +973,19 @@ function candy(job,D){
   }
   if(extraOpen.length){
     extraOpen.sort((a,b)=>rank(b)-rank(a));
-    for(const m of extraOpen){worldPool.push(m);extras.push(describe(m,own,D.whole403))}
+    for(const m of extraOpen){worldPool.push(m);extras.push(describe(m,own,D.whole403,snap))}
   }
   const allRows=board.concat(extras),byKey=new Map(allRows.map(x=>[x.key,x]));
   const shown=allRows.slice(0,10).map(x=>brief(x,egIdx));
   if(!left||!own.available.length)return {kind:'candy',left,reference:candyBrief(win,Math.max(5,Math.ceil(win.score/5)*5),F),sources:shown,rows:[],joint:[],route:[],unavailable:!own.available.length};
+  let specialists678=[];
   if(!reused){
     const cheap=own.available.filter(m=>m.l>=70&&m.r>=2||weights.has(m.i)||prior.includes(m)||last.includes(m));
     const candidates=cheap.length>=12?cheap:own.available;
     const score=m=>F.trainingScore(m,type,shb,maxDex,Math.min(89,Math.max(56,+snap.candy?.last?.floor||85)));
     const ranked=candidates.map(m=>[m,score(m)]).sort((a,b)=>b[1]-a[1]).map(([m])=>m);
-    pool=uniq([...ranked.slice(0,32),...prior,...last]);
+    specialists678=F.specialists678(candidates,type,shb,maxDex,day,new Set(ranked.slice(0,6).map(m=>m.u)),6);
+    pool=uniq([...ranked.slice(0,14),...specialists678,...ranked.slice(14,32),...prior,...last]);
     start=sortResult([a.evaluate(prior),a.evaluate(last),a.evaluate(legalAdd([],pool,F.legal,6))].filter(Boolean))[0];
     base=a.search(pool,start,[],true);
   }
@@ -970,7 +1001,7 @@ function candy(job,D){
     if(!xs.length||!F.legal(required))return {reason:'conflict'};
     const val=a.search(pool,base,required);
     if(!val)return {reason:'unused'};
-    return {val,back:control(val),missing:xs.some(x=>!x.can)};
+    return {val,back:control(val),missing:xs.some(x=>!x.can&&!x.busyWhere)};
   }
   const trial=new Map();
   if(!reused)for(const x of byRank.filter(x=>x.can&&!x.ready&&!x.ref.future).slice(0,16)){
@@ -1004,21 +1035,40 @@ function candy(job,D){
   if(!slate654&&graduation654){
     const quick=F.best(own.available,type,shb,{maxDex,today:day,last:snap.candy?.last});
     const table=(D['candy-best']||D.candyBest)?.[maxDex]?.[type]?.obtainable;
-    if(quick?.team?.length===6)slate654=F.shortlist314(snap,{type,maxDex,team:quick.team,top314:quick.top.map(x=>x.u)},table,day,graduation654,job.held);
+    if(quick?.team?.length===6)slate654=F.shortlist314(snap,{type,maxDex,team:quick.team,top314:quick.top.map(x=>x.u),specialists678:quick.specialists678},table,day,graduation654,job.held);
   }
   if(slate654)slate654=slate654.filter(us=>Array.isArray(us)&&us.length===6&&us.every(u=>own.byId.has(String(u))));
-  // Keep alternative existing teams for a paired full-game replay, including non-top bulk specialists.
+  // Keep alternative existing teams for a paired full-game replay, including
+  // dual-type specialists and an all-shiny challenger when base includes a normal mon.
   const fastChallengers=(job.challengers557||[]).map(ids=>current(ids)).filter(t=>t.length===6&&F.legal(t)).map(t=>a.evaluate(t));
   const alternatives=[start,a.evaluate(prior),a.evaluate(last),...fastChallengers];
-  for(const m of pool.slice(0,14)){
+  for(const m of uniq([...specialists678,...pool.slice(0,14)])){
     if(base.team.includes(m))continue;
     const t=a.search(pool,base,[m]);if(t)alternatives.push(t);
   }
   const seen=new Set([base.team.map(tag).join()]);
   const challengers=sortResult(alternatives.filter(x=>x?.team.length===base.team.length)).filter(r=>{
     const k=r.team.map(tag).join();if(seen.has(k))return false;seen.add(k);return true;
-  }).slice(0,4).map(briefPay);
-  return {kind:'candy',left,gate,graduation654,slate654,now:briefPay(base),previous:briefPay(a.evaluate(prior)),reference:candyBrief(win,Math.max(5,Math.ceil(win.score/5)*5),F),sources:shown,
+  }).slice(0,8).map(briefPay);
+  // Check if any strong mons currently in pension or underground would improve today's run.
+  const busy678=[];
+  const busyPool=(snap.mons||[]).filter(m=>F.own453(m)&&!held.has(tag(m))&&F.supports140(m)&&busyWhere678(m)&&(m.l>=70||m.r>=2));
+  if(busyPool.length){
+    const scoreBusy=m=>F.trainingScore(m,type,shb,maxDex,90);
+    const topBusy=busyPool.map(m=>[m,scoreBusy(m)]).sort((a,b)=>b[1]-a[1]).slice(0,6).map(([m])=>m);
+    const withBusy=uniq([...topBusy,...pool]);
+    const bSeen=new Set();
+    const bTrials=[a.search(withBusy,base,[],false),...topBusy.slice(0,3).map(bm=>a.search(withBusy,base,[bm],false))];
+    for(const br of sortResult(bTrials.filter(Boolean))){
+      if(!br.team.some(m=>busyWhere678(m)))continue;
+      const bk=br.team.map(tag).join();
+      if(bSeen.has(bk))continue;
+      bSeen.add(bk);
+      busy678.push(briefPay(br));
+      if(busy678.length>=3)break;
+    }
+  }
+  return {kind:'candy',left,gate,graduation654,slate654,busy678,now:briefPay(base),previous:briefPay(a.evaluate(prior)),reference:candyBrief(win,Math.max(5,Math.ceil(win.score/5)*5),F),sources:shown,
     search440:job.deep?null:{pool:pool.map(tag),team:base.team.map(tag),prior:last.map(tag)},
     rows:rows.filter(x=>x.after),alternates:[],forecasts:[],joint:[],route:[],chosen,actual:briefPay(a.evaluate(last)),matchup,examined:training.length,simulations:a.count+wr.count,challengers};
 }

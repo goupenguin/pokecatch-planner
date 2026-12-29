@@ -6,9 +6,10 @@ const D=Object.fromEntries(['species','bloc','moves','evo','live','taste','short
 const F=PCF,P=PCP,G=PCGraduate,day=P.ugDate(),eg=D.endgame565;
 PCC.setData(D);F.set(D.bloc,D.moves,D.species,D.evo);
 const mon=([i,s],j)=>({u:'m'+j,i,s,w:'box',l:100,r:5,taste:{up:{[eg.tastes[i]?.[0]||'spa']:25},h:eg.tastes[i]?.[1]||'atk'},b:[]});
-const mons=[...eg.candy.rock,[74451,1],[483,0],[382,1],[652,1],[74481,1]].map(mon);
+const mons=[...eg.candy.rock,[74451,1],[483,0],[652,1],[74481,1],[250,1]].map(mon);
 const uids=a=>a.map(x=>x.u);
-const old=[6,3,2,1,4,7].map(i=>mons[i].u),target=uids(mons.slice(0,6));
+const nonMegaIdx=eg.candy.rock.map((_,i)=>i).filter(i=>!D.species.sp[eg.candy.rock[i][0]]?.m);
+const old=[6,...nonMegaIdx.slice(0,4).reverse(),7].map(i=>mons[i].u),target=uids(mons.slice(0,6));
 const snap={seed:{id:654,since:1},mons,story:{unlocked:101,chapter:83,badges:['Maître Hoenn','Maître Kalos']},
   program8:{day,candy:'rock'},items:{},under:{slots:[],gems:{}},eventTeams:{candy:old},candy:{runs:0},dexShiny:[],dexCaught:[]};
 const ref=F.graduation654(mons,eg,'rock');
@@ -24,7 +25,7 @@ const check=(idx,change,reason)=>{
   const x=F.graduation654(t,eg,'rock');assert.equal(x.team,null);
   assert.equal(x.missing[0][2],reason);
 };
-check(5,{s:1},'未拥有');check(5,{u:'f:1'},'未拥有');check(0,{i:382},'未拥有');
+check(5,{s:eg.candy.rock[5][1]?0:1},'未拥有');check(5,{u:'f:1'},'未拥有');check(0,{i:eg.candy.rock[0][0]===382?73821:382},'未拥有');
 check(5,{w:'under2'},'在地下');check(5,{w:'pension'},'在培育屋');check(5,{link89:true},'联区中');
 const base={type:'rock',eventSignature:P.eventSignature(snap,'candy'),maxDex:721,team:old,top314:old};
 const shortlist=F.shortlist314(snap,base,{},day,ref);
