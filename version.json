@@ -1,11 +1,10 @@
 {
-  "version": "6.5.29",
-  "summary": "6.5.29：每日闪光团战不再因已借用的卡片反复报错。换队按钮固定在推荐卡底部，名单只列一次。零阶、一阶选红线时也能手动喂糖。",
-  "sha256": "4c7457691d048ed94a821764adb8f799b766746b5572b3dbd7ade4bd0babc6c7",
-  "firefoxSha256": "5682f231411bb2337a6b521f552751c586e36dbb6552f739352dd714cd8117e7",
-  "userscriptSha256": "25e625d576302539a5b22b707ab1bcec046678f1be5ac8ac6dc98d30d3e7f047",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/a793eec6c9539733ba5c965608ee8b66f91486bc/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/a793eec6c9539733ba5c965608ee8b66f91486bc/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/a793eec6c9539733ba5c965608ee8b66f91486bc/pcplanner.user.js",
-  "revision": "a793eec6c9539733ba5c965608ee8b66f91486bc"
+  "version": "6.5.30",
+  "summary": "6.5.30：按游戏 0.6.354 重算首领怒气和胜率。全胜时多比较几只借宠，两轮都更快才换。修复借宠调位时队伍缺人、首领试算多算好友加成。",
+  "sha256": "89e8a1d0844e2ce0eae900d9333c6d01069bbab42b8a6b749225117dc051c984",
+  "firefoxSha256": "3265c7e60d85412770174d56d9a9d5757dec558d88591deba955e33ae2968dd7",
+  "userscriptSha256": "d02c9a8e4d814ffc41741a400f6adef84ab7f4146dadd5495555df1650c5d423",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
