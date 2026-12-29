@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "6.5.39",
-  "description": "糖果工厂六格逐位补查同形态高阶异色，奖励并列优先保留高阶异色；深度复核取消32支上限按本次名单校验完整性。",
+  "version": "6.5.40",
+  "description": "修复喂糖卡顿与中断、满级升阶按钮与原生入口、喂糖后拖队重排，补全双端全量前端E2E自检",
   "browser_specific_settings": {
     "gecko": {
       "id": "{b527ddfa-b202-4855-9cf2-3094e3c1ab10}",
