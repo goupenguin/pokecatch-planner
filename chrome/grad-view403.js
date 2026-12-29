@@ -617,6 +617,12 @@ function screen(box,res,job,api){
   }
   strip(base,now.team);
   if(candy&&accurate.prior)add(base,'原队 '+fmt(accurate.prior.score)+' → '+fmt(now.score)+' 层',soft);
+  if(candy&&res.wall679?.foes?.length){
+    const [w0,w1]=res.wall679.range||[];
+    const rangeTxt=w0&&w1?(w0===w1?w0+'层':w0+'～'+w1+'层'):'高层';
+    const wEl=add(base,'🎯 高层拦路（'+rangeTxt+'）：'+res.wall679.foes.map(id=>name(id)).join('、')+' · 已定向纳入克制候选复核',soft+';color:#9dd5f3;margin-top:2px');
+    wEl.dataset.wall679='1';
+  }
   if(!candy&&res.previous)add(base,rounds406(res.previous,now,job.used),soft);
   box.insertBefore(base,status);
   if(candy&&accurate?.busyAdvice678){
@@ -998,6 +1004,30 @@ function screen(box,res,job,api){
       const dEl=add(meta,deficit,soft+';margin-top:2px;font-size:11.5px;color:'+(x.rewash||x.now.l>=100&&x.now.r>=5?'#ffd98a':'#9dd5f3'));
       dEl.dataset.deficit564='1';
     }
+    if(candy&&(accurate?.stepVerified679?.[x.key]||x.step679)){
+      const sv=accurate?.stepVerified679?.[x.key],st=x.step679;
+      let sTxt='',sCol='#a8e6cf';
+      if(sv&&sv.improves&&sv.lv<100&&sv.lv<=sv.maxAffordLv){
+        const c=sv.breakCost||sv.affordCost||{big:0,xl:0};
+        const pct=sv.bigHave>0&&c.big>0?Math.min(100,Math.round(c.big*100/sv.bigHave)):0;
+        sTxt=`💡 临界点：无需喂满，喂到 ${sv.lv} 级（特大×${c.big}${c.xl?'+XL×'+c.xl:''}${pct?'，占库存 '+pct+'%':''}）即可上场 ${signed(sv.gain)} 层 · ${payout(sv.delta)}`;
+        sCol='#8ef0c8';
+      }else if((sv?sv.maxAffordLv:st?.maxAffordLv)<100&&!(sv?.improves)){
+        const mlv=sv?sv.maxAffordLv:st.maxAffordLv;
+        const nlv=sv?sv.minBreakLv:st?.minBreakLv;
+        sTxt=mlv<=x.now.l
+          ?`💡 库存评估：现有经验糖不足升 1 级${nlv?'（反超约需 '+nlv+' 级）':''} · 建议放培育屋白嫖经验`
+          :`💡 库存评估：现有经验糖最多喂到 ${mlv} 级，尚不涨奖励${nlv&&nlv>mlv?'（反超约需 '+nlv+' 级）':''} · 建议先放培育屋白嫖经验`;
+        sCol='#ffd98a';
+      }else if((sv?sv.maxAffordLv:st?.maxAffordLv)>=100&&!x.paid&&x.now?.r>=5&&x.now?.l<100){
+        sTxt='💡 今日评估：即使喂满 100 级今日也不涨奖励 · 先留材料或放培育屋慢练';
+        sCol='#b5c6da';
+      }
+      if(sTxt){
+        const sEl=add(meta,sTxt,soft+';margin-top:2px;font-size:11.5px;color:'+sCol);
+        sEl.dataset.step679='1';
+      }
+    }
     const expand=()=>{if(details.open){details.removeEventListener('toggle',expand);detail(details,x)}};
     details.addEventListener('toggle',expand);
     if(openRows.has(x.key)){details.open=true;expand()}
@@ -1021,7 +1051,7 @@ function screen(box,res,job,api){
   }
   if(prior)box.scrollTop=prior;
 }
-function proof416(j,r,trialCount=0){
+function proof416(j,r,trialCount=0,exact=null,res=null){
   if(!j||!r||!PCP.ugOwner(j.snap)||!j.left||r.team.length!==(j.kind==='bloc'?10:6))return;
   if(j.kind==='candy'&&!trialCount)return;
   const proof={day:j.day,kind:j.kind,arg:j.arg,taste:j.taste,used:j.used,sig:PCP.eventSignature(j.snap,j.kind),
@@ -1029,7 +1059,13 @@ function proof416(j,r,trialCount=0){
   if(j.kind==='candy'){
     const check=PCF.replay404(j.snap,r.team,j.day,j.arg,trialCount);
     if(!check||!r.floors||!r.receipts)return;
-    Object.assign(proof,{graduation654:r.graduation654,key414:check.key,floors:r.floors,receipts:r.receipts,before495:j.snap.eventTeams?.candy??null});
+    const ba=exact?.busyAdvice678;
+    const full=ba?.team?.length===6?{
+      team:ba.team.map(m=>m.u),avg:ba.score,gain:ba.gain,
+      busy:[...(ba.pension||[]),...(ba.under||[])]
+    }:undefined;
+    const wall679=res?.wall679||undefined;
+    Object.assign(proof,{graduation654:r.graduation654,key414:check.key,floors:r.floors,receipts:r.receipts,before495:j.snap.eventTeams?.candy??null,...(full?{full}:{}),...(wall679?{wall679}:{})});
   }
   if(PCP.checkedTeam403(j.snap,j.kind,j.arg,j.taste,proof))return {['pcpChecked403_'+j.kind]:proof};
 }
@@ -1221,7 +1257,7 @@ async function precompute416(job,{preparedSig,plans,store,makeWorker,url,signal,
   const hit=savedCard495(job,saved,key)?saved:null;
   const row=bloc?hit?.res.now:hit?.exact?.rows?.[0];
   if(row?.team?.length&&!PCP.checkedTeam403(job.snap,job.kind,job.arg,job.taste,data?.[proofKey])){
-    const patch=proof416(job,row,hit.exact?.n||0);
+    const patch=proof416(job,row,hit.exact?.n||0,hit.exact,hit.res);
     if(!patch)return false;
     await store.set(patch);
     if(!valid())return false;
@@ -1263,7 +1299,7 @@ async function precompute416(job,{preparedSig,plans,store,makeWorker,url,signal,
   }
   const exact=job.kind==='candy'&&res.now?await replay416(job,res,12,{store,makeWorker,signal,valid,refine448:true,joint453:true}):null;
   if(!valid())return false;
-  const proof=proof416(job,exact?.rows?.[0]||res.now,exact?.n||0);
+  const proof=proof416(job,exact?.rows?.[0]||res.now,exact?.n||0,exact,res);
   if(!proof&&res.now)return false;
   // A 12-run idle pass can finish after a manual 32-run comparison.
   let publish=proof;
@@ -1274,6 +1310,39 @@ async function precompute416(job,{preparedSig,plans,store,makeWorker,url,signal,
   }
   await store.set({[slot]:entry495(job,key,res,exact),...publish,...extra});
   if(!bloc&&resume)resume.candy=null;
+  return true;
+}
+// PLAN679: Tail idle 32-run deep prewarm for Candy Factory (reuses 12-run replay404 prefix cache).
+async function precomputeDeep679(job,{preparedSig,plans,store,makeWorker,url,signal,valid}){
+  if(job?.kind!=='candy'||!job.left)return 'hit';
+  const slot=slot416(job),key=(preparedSig??signature(job))+'|',proofKey='pcpChecked403_candy';
+  const data=await store.get([slot,proofKey]),saved=data?.[slot];
+  if(!valid())return false;
+  const hit=savedCard495(job,saved,key)?saved:null;
+  if(hit?.exact?.n>=32){
+    if(!PCP.checkedTeam403(job.snap,'candy',job.arg,null,data?.[proofKey])){
+      const patch=proof416(job,hit.exact.rows?.[0],hit.exact.n,hit.exact,hit.res);
+      if(patch)await store.set(patch);
+    }
+    return 'hit';
+  }
+  fromPlan416(job,plans);
+  let res=hit?.res||null;
+  if(!res)res=(await G.PCPIdle416.execute(makeWorker,'evtworker.js',{
+    ...job,base:url,graduate403:true,picks:[],deep:false
+  },signal))?.res;
+  if(!valid()||res?.kind!=='candy')return false;
+  if(!res.now)return 'hit';
+  const exact=await replay416(job,res,32,{store,makeWorker,signal,valid,refine448:true,joint453:true});
+  if(!valid()||!exact)return false;
+  const proof=proof416(job,exact.rows?.[0]||res.now,exact.n||32,exact,res);
+  let publish=proof;
+  if(proof){
+    const previous=(await store.get([proofKey]))?.[proofKey];
+    if(!valid())return false;
+    if(PCF.keepProof654(job.snap,job.arg,previous,proof[proofKey]))publish=null;
+  }
+  await store.set({[slot]:entry495(job,key,res,exact),...publish});
   return true;
 }
 function controller(makeWorker,url,name,portrait){
@@ -1844,5 +1913,5 @@ function controller(makeWorker,url,name,portrait){
   }
   return {mount,stop};
 }
-G.PCGraduateView={today453,tradeoff450,priority444,audit441,road441,choose441,lanes440,replay416,updateClock435,ranked419,gain419,deficit564,rewashNote564,controller,signature,precompute416,best406,rounds406,blocHeadline406,changes406,conflict406,input406,stock406};
+G.PCGraduateView={today453,tradeoff450,priority444,audit441,road441,choose441,lanes440,replay416,updateClock435,ranked419,gain419,deficit564,rewashNote564,controller,signature,precompute416,precomputeDeep679,best406,rounds406,blocHeadline406,changes406,conflict406,input406,stock406};
 })(globalThis);

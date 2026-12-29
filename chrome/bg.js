@@ -523,7 +523,7 @@ async function runEvtInline(kind,arg,snap,pace,deadline=Date.now()+28000,taste="
     const rew=PCF.predictRewardsAvg&&Array.isArray(r.floors)&&r.floors.length?PCF.predictRewardsAvg(r.floors.map(x=>x*cal)):(PCF.predictRewards?PCF.predictRewards(predF):null);
     let time=null;try{if(PCF.estimateTime){const last=snap.candy&&snap.candy.last,spd=(snap.training&&+snap.training.speed)||1;const byU=new Map(snap.mons.map(x=>[String(x.u),x]));const lt=last&&Array.isArray(last.team)?last.team.map(u=>byU.get(String(u))).filter(Boolean):[];const p0=last?.type===arg&&PCF.paceFromLast?PCF.paceFromLast(last,lt.map(x=>PCF._ally(x,shb)),{maxDex}):null;const recU=r.team.map(u=>byU.get(String(u))).filter(Boolean).map(x=>PCF._ally(x,shb));time=PCF.estimateTime(recU,PCF.today(),arg,predF,{maxDex,pace:p0,speed:spd});if(time&&p0)time.last={floor:p0.floor,ms:p0.ms,gameMin:p0.ms/60000,min:p0.ms/(time.speedPace||1)/60000,day:p0.day,type:p0.type}}}catch(e){bgSwallow588('candy.estimate',e);time=null}
     const taste=PCF.tasteGain?PCF.tasteGain(r.team.map(u=>box.find(m=>String(m.u)===String(u))).filter(Boolean),arg,shb,{maxDex,today:PCF.today()}):null;
-    res={kind,type:arg,top314:r.top.map(x=>x.u),specialists678:r.specialists678,team:r.team,avg:r.avg,lo:r.lo,hi:r.hi,cal:PCF.CAL,edge:r.edge,payout:r.payout,gaps:r.gaps,wave:r.wave,orders:r.orders,coverage:r.coverage,poolSize:r.poolSize,maxDex,rewards:rew,taste,time,floors:r.floors};
+    res={kind,type:arg,top314:r.top.map(x=>x.u),specialists678:r.specialists678,wall679:r.wall679,team:r.team,avg:r.avg,lo:r.lo,hi:r.hi,cal:PCF.CAL,edge:r.edge,payout:r.payout,gaps:r.gaps,wave:r.wave,orders:r.orders,coverage:r.coverage,poolSize:r.poolSize,maxDex,rewards:rew,taste,time,floors:r.floors};
   }else{
     const r=PCB.best(+arg,taste,box,shb,{days:4,cand:14,deadline,today,attempt});if(!r)throw new Error('nores');
     res={kind,bid:+arg,taste,attempt,team:r.team.map(x=>x.u),step:PCB.stepName(r.res.medStep,taste),dmg:r.res.dmg,got:r.res.got,rb:r.res.rb,dur:r.res.dur,tastes:{}};
@@ -894,18 +894,18 @@ B.runtime.onMessage.addListener((m,s,send)=>{
   if(m?.pcp!=='readFriendsAnyTab584')return;
   return readMatchingFriends662(m,s,send,'cards');
 });
-// PLAN678: Route explicit user-approved pension withdrawal from Planner panel to active game tab.
+// PLAN678/PLAN679: Route explicit user-approved pension withdrawal / return from Planner panel to active game tab.
 B.runtime.onMessage.addListener((m,s,send)=>{
-  if(m?.pcp!=='pensionWithdraw678')return;
+  if(m?.pcp!=='pensionWithdraw678'&&m?.pcp!=='pensionReturn679')return;
   if(s?.id&&s.id!==B.runtime.id){send({ok:false,message:'权限校验未通过'});return}
   const uids=Array.isArray(m.uids)?m.uids.map(String).filter(Boolean).slice(0,4):[];
-  if(!uids.length){send({ok:false,message:'未指定要取出的宝可梦'});return}
+  if(!uids.length){send({ok:false,message:'未指定目标宝可梦'});return}
   (async()=>{
     const tabs=await B.tabs.query({url:'https://pokecatch-online.app/*'});
     for(const tab of (tabs||[]).slice().sort((a,b)=>Number(!!b.active)-Number(!!a.active))){
       if(!tab?.id)continue;
       try{
-        const r=await B.tabs.sendMessage(tab.id,{pcp:'pensionWithdraw678',owner:m.owner,uids,target:m.target||'candy'},{frameId:0});
+        const r=await B.tabs.sendMessage(tab.id,{pcp:m.pcp,owner:m.owner,uids,target:m.target||'candy'},{frameId:0});
         if(r&&typeof r==='object')return r;
       }catch(e){bgSwallow588('pension678.forward',e)}
     }
