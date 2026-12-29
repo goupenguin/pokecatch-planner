@@ -104,6 +104,8 @@ function run(check,pin=false){
   assert.deepEqual(json('updates.json').addons[id].updates.at(-1),entry);
   assert.ok(!/localStorage\s*\.\s*setItem\s*\(\s*['"]gachamon-save-v1['"]/.test(source));
   assert.ok(!/(?:pcp-qa-save|[A-Za-z]:\\\\Users\\\\|[a-z0-9._+-]@[\w.-]+\.[a-z]{2,})/i.test(source));
+  const privacyFindings=require('./privacy-guard.cjs').checkRepo(root);
+  assert.equal(privacyFindings.length,0,'privacy-guard failed: '+privacyFindings.slice(0,5).map(x=>x.rule+'@'+x.file+':'+x.line).join(', '));
   console.log('Classic release',version,'verified',info.sha256.slice(0,12),info.firefoxSha256.slice(0,12),info.userscriptSha256.slice(0,12));
 }
 module.exports=run;
