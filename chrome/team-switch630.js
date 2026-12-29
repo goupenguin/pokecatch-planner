@@ -141,7 +141,7 @@
     };
     // Native friend grids render every offer. A missing guest cannot be
     // found by paging through the player's box. Allow one delayed redraw.
-    if(grid.id==='evt-lend'&&grid.querySelector('.evt-lend-grid')&&!input?.value)
+    if(grid.id==='evt-lend'&&grid.querySelector('.evt-lend-grid,.pg-empty')&&!input?.value)
       return waitSlots(grid,find,120);
     // Prefer the native indexed filter for a large event PC. An exact UID
     // is still mandatory (the same number can match normal and shiny).
@@ -152,7 +152,10 @@
       if(hit)return hit;
     }
     const number=+id>999&&base?await base(id)||id:id;
-    for(const value of new Set([number,name,''].filter(x=>x!=null).map(String))){
+    // An empty query after a failed exact search used to walk the entire
+    // virtual grid. A visible sibling of the same species is not this UID.
+    const byDex=indexed&&Number.isInteger(+number)&&+number>0&&+number<=999;
+    for(const value of new Set((byDex?[number,name]:[number,name,'']).filter(x=>x!=null&&(!byDex||x!=='')).map(String))){
       check?.();
       if(!grid.isConnected||!input?.isConnected)return null;
       if(input.value!==value){
@@ -162,6 +165,7 @@
         if(hit)return hit;
       }
       if(!input.isConnected||input.value!==value)return null;
+      if(byDex&&grid.scrollHeight<=grid.clientHeight+2)continue;
       hit=await scan(128);
       if(hit)return hit;
     }
@@ -233,6 +237,15 @@
       if(active.length===present.size&&canUse(target)){
         const missing=target.filter(u=>!present.has(u));
         if(!missing.length)return insertion677(current,target);
+        // The incoming guest was just verified in the native lending tab.
+        // A legal direct replacement here avoids two extra tab rebuilds.
+        if(active.length===target.length&&missing.length>1){
+          const guest=missing.find(borrowed),index=target.indexOf(guest);
+          if(guest&&!target.includes(current[index])){
+            const expected=current.slice();expected[index]=guest;
+            if(canUse(expected))return [{type:'replace',uid:guest,to:index,expected}];
+          }
+        }
         const free=current.map((_,i)=>i).filter(i=>current[i]&&!target.includes(current[i]));
         // If the roster is short, append before replacing anyone. An empty
         // slot in the middle can be an away placeholder, not a movable card.
