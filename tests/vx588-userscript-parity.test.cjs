@@ -12,6 +12,7 @@ assert.ok(start>0&&end>start);
 function launcher(background){
   const local='page.testApi=api;\n'+read('chrome/core.js')+'\n;'+(background?'(function(B){'+bg.slice(start,end)+'})(api);':'');
   return new vm.Script(template.replace('__VERSION__','5.7.1').replace('__BUNDLE__',bundle)
+    .replace('__AWAY_CONTROLLER__',()=>read('chrome/away310.js'))
     .replace('__LOCAL_CODE__',()=>local),{filename:'classic-user.template.js'});
 }
 const standalone=launcher(false),withBg=launcher(true);
