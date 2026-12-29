@@ -1,0 +1,97 @@
+'use strict';
+const assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs');
+const src=path.resolve('chrome');
+global.self=global.window=global;
+global.importScripts=(...files)=>files.forEach(f=>require(path.join(src,f)));
+global.fetch=async file=>({ok:true,json:async()=>JSON.parse(fs.readFileSync(path.join(src,file),'utf8'))});
+require(path.join(src,'worker.js'));
+const C=PCC;
+const mons=[248,473,461,464,471,131].map((i,j)=>({u:'o'+j,i,r:5,l:100,s:0,w:'box',x:0}));
+const team=mons.map(x=>x.u);
+const snap={seed:{id:'test676',since:1},mons,team,dexShiny:[],dexCaught:[],elite:{},story:{chapter:101,unlocked:101,badges:[]},under:{slots:[]}};
+const loan=(u,i,group=u)=>({u,i,group,borrowed:true,r:5,l:100,s:1,sb:.12,statMult:1.10});
+const loans=[loan('fast',409),loan('safe',142),loan('third',376)];
+async function worker(offers=loans,opt={}){
+ let msg;
+ global.postMessage=r=>{if(!['prog','idle'].includes(r.t))msg=r};
+ await global.onmessage({data:{t:'friends472',kind:'boss',snap,base:'data/',bid:145,normal:true,rule:C.BOSSRULE.plain,
+   reqId582:676,current:team,team,tempo647:true,offers,...opt}});
+ assert(!msg?.error,msg?.error);
+ assert.equal(msg.reqId582,676);assert.equal(msg.result.team.length,6);
+ return msg.result;
+}
+
+(async()=>{
+ const real=C.bossWin;
+ let scenario,record;
+ const sim=(n,steps,wins=n)=>({win:wins/n,dealt:1,samples:n,trial:{n,wins,meanWinSteps:steps,meanTurns:3}});
+ C.bossWin=(id,t,sh,n,opt,...args)=>{
+   const guest=t.find(x=>x.borrowed)?.u||'own';
+   const k=t.map(x=>x.u).join('/');
+   record.push({guest,n,k,seed:opt?.trialSeed});
+   return scenario(guest,n,opt?.trialSeed,t,k);
+ };
+ const check=async(fn,expected,opts={},offers=loans)=>{
+   scenario=fn;record=[];
+   const start=JSON.stringify([snap,offers]);
+   const r=await worker(offers,opts);
+   assert.equal(JSON.stringify([snap,offers]),start,'mutated roster or guest');
+   assert.equal(r.borrowed,expected,JSON.stringify([r.team,r.trial,expected]));
+   assert.equal(r.trial.n,4000);
+   assert.equal(r.team.filter(u=>offers.some(x=>x.u===u)).length,expected||r.retained&&opts.current?.some(u=>offers.some(o=>o.u===u))?1:0);
+   if(expected)assert(r.team.includes(expected));
+   assert.equal(new Set(r.team).size,6);
+   assert(!JSON.stringify(r).match(/finalists|statMult|"group"/),'internal candidates leaked');
+   const verify=record.filter(x=>x.n===2000);
+   assert.equal(verify.length,new Set(verify.map(x=>x.k+':'+x.seed)).size,'repeated full replay');
+   return r;
+ };
+ const fast=(g,n,seed)=>sim(n,{own:80,fast:20,safe:40,third:60}[g],g==='fast'&&seed===9713291?n-1:n);
+ const a=await check(fast,'safe');
+ assert.equal(a.trial.wins,4000);assert.equal(a.currentTrial.meanWinSteps,80);
+ assert.equal(a.trial.meanWinSteps,40);
+ assert(record.some(x=>x.guest==='safe'&&x.n===512),'one candidate used every seat');
+ console.log('PASS fastest short sample lost 1/4000, safe loan replaces it');
+ // The winner of the short sample isn't always the quickest confirmed team.
+ await check((g,n)=>sim(n,g==='fast'&&n===2000?55:{own:80,fast:20,safe:40,third:60}[g]),'safe');
+ await check((g,n,seed)=>sim(n,g==='fast'&&seed===9713291?81:{own:80,fast:20,safe:40,third:50}[g]),'safe');
+ await check((g,n,seed)=>sim(n,g==='fast'&&seed===9713291?81:g==='fast'?20:80),null);
+ await check((g,n,seed)=>sim(n,g==='own'?80:20,g!=='own'&&seed===9713291?n-1:n),null);
+ const result=await check(fast,'safe',{priorityFriends:{mode:'only',groups:['safe','third']}});
+ assert(!record.some(x=>x.guest==='fast'));assert.equal(result.trial.wins,4000);
+ await check(fast,'safe',{priorityFriends:{mode:'prefer',groups:['fast','third']}});
+ await check((g,n)=>sim(n,g==='own'?80:40),'safe',{priorityFriends:{mode:'prefer',groups:['safe']}});
+ await check((g,n)=>sim(n,g==='own'?80:40),'safe',{priorityFriends:{mode:'only',groups:['safe']}},[loans[0],{...loans[1],i:409}]);
+
+ // A confirmed current team takes precedence over a slower owned lineup.
+ const current=[...team.slice(0,5),'third'];
+ const preserve=await check((g,n)=>sim(n,{own:80,fast:40,safe:50,third:35}[g]),null,{current});
+ assert(preserve.retained);assert.deepEqual(preserve.team,current);
+ const pick2=await check(fast,'safe',{current});
+ assert.equal(pick2.currentTrial.meanWinSteps,60);
+ // A favourite that looks quicker in the short sample must not hide
+ // a tied favourite. Never give up a win to use a favourite.
+ const tie=await check((g,n,seed)=>sim(n,g==='own'?80:g==='safe'?(seed===9713291?53:30):40),
+   'third',{priorityFriends:{mode:'prefer',groups:['safe','third']}});
+ assert(tie.priorityFriend633);
+ const stop=await check(fast,null,{deadline:Date.now()+800});
+ assert.equal(stop.limited676,true);assert.equal(stop.retained,true);
+ assert(!record.some(x=>x.n===2000&&x.guest!=='own'));
+ // A roster with five own members and one already borrowed can still be full.
+ const five=await check((g,n)=>sim(n,{own:80,fast:50,safe:60,third:35}[g]),null,
+   {current,snap:{...snap,mons:mons.slice(0,5)},team:team.slice(0,5)});
+ assert(five.retained);assert.deepEqual(five.team,current);
+ // Incomplete results never authorize replacement, even if the ratio is 1.
+ await check((g,n,seed)=>g!=='own'&&n===512?sim(96,5):fast(g,n,seed),null);
+ // A non-perfect reference keeps the existing win-first path.
+ const regular=await check((g,n)=>sim(n,g==='fast'?20:40,Math.round(n*(g==='own'?.5:g==='safe'?.9:.6))),'safe');
+ assert.equal(regular.trial.wins,3600);assert(record.filter(x=>x.n===512).length<=4);
+ assert.equal(record.filter(x=>x.n===2000).length,4);
+ C.bossWin=real;
+ const pick=await worker();
+ assert.equal(pick.trial.wins,4000);assert(pick.trial.meanWinSteps<pick.currentTrial.meanWinSteps);
+ const by=new Map(mons.concat(loans).map(m=>[m.u,m]));
+ const verify=C.raidReplay91(145,pick.team.map(k=>by.get(k)),C.shinyCtx(snap));
+ assert.deepEqual(pick.trial,verify.trial);
+ console.log('PASS real Zapdos',pick.borrowed,pick.currentTrial.meanWinSteps,pick.trial.meanWinSteps);
+})().catch(e=>{console.error(e);process.exitCode=1});

@@ -14027,7 +14027,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
              !(!ug&&typeof bossTeamStable582==='function'&&bossTeamStable582(currentSnap,snap,target,team.map(m=>m.u),slots,owner,day,f))){
             finish('战斗条件已变化 · 保留原队');return;
           }
-          if(!cached&&(!ug||cmp?.better)&&!data.res?.partial)remember507(key,data);
+          if(!cached&&(!ug||cmp?.better)&&!data.res?.partial&&!cmp?.limited676)remember507(key,data);
           const q=cmp?.win??cmp?.estimate;
           const pace514=f.k==='boss'?PCC.bossPace514(cmp):
             f.k==='league'&&q===1&&Number.isFinite(cmp.turns)?' · 整轮平均 '+cmp.turns.toFixed(1)+' 回合':
@@ -14050,7 +14050,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
             if(a.unverifiedLoan){
               finish((msg.capture?'异色捕捉 · ':cmp?.retained?'模拟优势不足 · ':'')+result);return;
             }
-            finish(a.confirmed?(msg.capture?'异色捕捉 · 保留当前队':cmp?.retained?(f.k==='boss'&&PCC.bossPerfect514?.(cmp,4000)?'当前队模拟全胜，没找到稳定更快的队':'优势不足 · 保留当前队'):'已核对当前队')+rate:result);return;
+            finish(a.confirmed?(msg.capture?'异色捕捉 · 保留当前队':cmp?.retained?(f.k==='boss'&&PCC.bossPerfect514?.(cmp,4000)?(cmp.limited676?'当前队模拟全胜，借宠还没比完':'当前队模拟全胜，没找到稳定更快的队'):'优势不足 · 保留当前队'):'已核对当前队')+rate:result);return;
           }
           a.text=count?'正在排入 '+count+' 只好友宝可梦':'正在排入自有队';showFriend472(a);
           const result=await fillOpenPicker(pk,target,team,valid,team.map(m=>SP[m.i]?.n||''),owner,null,a);

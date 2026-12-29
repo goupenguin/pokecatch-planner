@@ -171,10 +171,6 @@ onmessage=async e=>{const m=e.data;if(!m)return;
             }
           }
         }
-        result=PCC.friends472(bid,own,offers,sh,rule,base,dl582);
-        if(!result?.team||result.team.length!==6)throw Error('可上场成员不足');
-        const zi575=PCC.zoneInfo(bid);
-        if(zi575)result.mode575={tier:zi575.tier||0,chroma:!!zi575.chroma};
         const replayMemo582=new Map();
         const replayOnce582=(uids,teamObjs)=>{
           const rk=JSON.stringify(uids.map(String));
@@ -185,7 +181,43 @@ onmessage=async e=>{const m=e.data;if(!m)return;
         };
         if(unifiedReplay582)replayMemo582.set(JSON.stringify(base.map(String)),unifiedReplay582);
         const baseTeam560=base.length===6&&base.every(u=>rows.has(String(u)))?base.map(u=>rows.get(String(u))):null;
+        if(baseTeam560&&!PCC.teamLegal(baseTeam560,rule))throw Error('自有队已变化');
         const baseReplay560=baseTeam560?replayOnce582(base,baseTeam560):null;
+        const currentReplay=ready?replayOnce582(m.current,current):null;
+        const unbeaten=PCC.bossPerfect514?.(baseReplay560,4000)||PCC.bossPerfect514?.(currentReplay,4000);
+        // Reuse only within this request. The preferred subset has the
+        // same opponent, stats, ordered IDs and simulation seeds.
+        const screenMemo=unbeaten&&lockedOffers.length&&!only?new Map():null;
+        let limited676=false;
+        function compareLoans(list,priorityOnly=false){
+          const pace=unbeaten&&list.length?{teams:[],limited:false,screenMemo}:null;
+          const pick=PCC.friends472(bid,own,list,sh,rule,base,dl582,pace);
+          if(!pick||!pace)return pick;
+          limited676||=pace.limited;
+          // The quick ranking has no vote in the final time. Compare every
+          // qualified challenger to the same real teams, not the last winner.
+          let best=null;
+          for(const row of pace.teams.sort((a,b)=>a.steps-b.steps)){
+            if(Date.now()>=dl582-900){limited676=true;break}
+            const team=row.team.map(u=>rows.get(String(u)));
+            if(!team.every(Boolean)||!PCC.teamLegal(team,rule))continue;
+            const rr=replayOnce582(row.team,team);
+            if(!PCC.bossPerfect514(rr,4000))continue;
+            if(!priorityOnly){
+              if(PCC.bossPerfect514(baseReplay560,4000)&&!PCC.bossUpgrade514(rr,baseReplay560))continue;
+              if(ready&&(!PCC.bossUpgrade514(rr,currentReplay)||row.team.every(u=>m.current.includes(String(u)))))continue;
+            }
+            if(!best||rr.trial.meanWinSteps<best.trial.meanWinSteps)
+              best={team:row.team,borrowed:row.borrowed,win:rr.win,trial:rr.trial};
+          }
+          // Never hand an unconfirmed short-sample winner to the picker.
+          const fallback=baseReplay560||currentReplay;
+          return {...pick,...(best||{team:(baseReplay560?base:m.current).slice(),borrowed:null,win:fallback.win,trial:fallback.trial})};
+        }
+        result=compareLoans(offers);
+        if(!result?.team||result.team.length!==6)throw Error('可上场成员不足');
+        const zi575=PCC.zoneInfo(bid);
+        if(zi575)result.mode575={tier:zi575.tier||0,chroma:!!zi575.chroma};
         if(baseReplay560){
           result.ownedWin560=baseReplay560.win;
           result.ownedTrial560=baseReplay560.trial;
@@ -226,7 +258,7 @@ onmessage=async e=>{const m=e.data;if(!m)return;
         }
         // Compare against the fully replayed normal or retained lineup.
         if(!only&&lockedOffers.length){
-          const pick=PCC.friends472(bid,own,lockedOffers,sh,rule,base,dl582);
+          const pick=compareLoans(lockedOffers,true);
           if(pick?.team?.length===6&&pick.team.some(u=>priority.has(rows.get(String(u))?.group))){
             const team=pick.team.map(u=>rows.get(String(u)));
             if(team.every(Boolean)&&PCC.teamLegal(team,rule)){
@@ -241,6 +273,7 @@ onmessage=async e=>{const m=e.data;if(!m)return;
             }
           }
         }
+        if(limited676)result.limited676=true;
       }
       if(!result)throw Error('未完成好友对比');
       reply582({result});

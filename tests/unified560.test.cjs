@@ -99,13 +99,27 @@ const mon = (i, u, l = 100, r = 5, s = true) => ({ u: String(u), i, l, r, s: s ?
 
   const pickerCh = await send({
     t: 'friends472', kind: 'boss', base: 'data/', bid: 70801, snap: chSnap,
-    normal: false, rule: PCC.BOSSRULE.plain, current: [], team: [], offers: weakOffer
+    normal: false, rule: PCC.BOSSRULE.plain, current: [], team: [], offers: []
   });
   assert.equal(pickerCh.error, undefined);
   assert.deepEqual(pickerCh.result.team, panelCh.team, 'Cold Auto-Picker and Planner Panel must pick the exact same 6-Legendary team for Chapter Mega Raid');
   assert.equal(pickerCh.result.borrowed, null);
   assert.equal(pickerCh.result.trial.n, 4000, 'Auto-Picker must evaluate on canonical 4,000 dual-stream trials');
-  console.log('PASS 2/4 Chapter Mega Raid 6-Legendary rule & cold Auto-Picker == Planner Panel identity');
+  // Compare the same inputs above. A low-level loan is not a proof of
+  // slower completion. Validate the actual 4,000 results independently.
+  const withOffer=await send({
+    t:'friends472',kind:'boss',base:'data/',bid:70801,snap:chSnap,
+    normal:false,rule:PCC.BOSSRULE.plain,current:[],team:[],offers:weakOffer
+  });
+  assert.equal(withOffer.error,undefined);
+  const byId=new Map(chSnap.mons.concat(weakOffer).map(m=>[m.u,m]));
+  const replay=ids=>PCC.raidReplay91(70801,ids.map(u=>byId.get(u)),PCC.shinyCtx(chSnap));
+  const own=replay(panelCh.team),loan=replay(withOffer.result.team);
+  assert.deepEqual(own.trial,withOffer.result.ownedTrial560);
+  assert.deepEqual(loan.trial,withOffer.result.trial);
+  if(withOffer.result.borrowed)assert(PCC.bossUpgrade514(loan,own));
+  else assert.deepEqual(withOffer.result.team,panelCh.team);
+  console.log('PASS 2/4 Chapter Mega Raid, same inputs match and loan checked against both streams');
 
   // 3. Legend Mega Raid (73831 Primal Groudon): cold Auto-Picker (team:[]) invokes PCJ.run -> raidPlanner440 -> legendRaid!
   const megaBox = [382, 130, 134, 350, 260, 484, 272, 9, 73821].map((i, k) => mon(i, 'mg' + k, 92, 4, false));

@@ -4253,7 +4253,7 @@ function loanShortlist590(rows){
   return rows.filter(row=>keep.has(row));
 }
 // Anonymous, request-local comparison. Caller sets tiers and shiny context as for bossPlan.
-C.friends472=(bid,own,offers,sh,rule,base,deadline582=0)=>{
+C.friends472=(bid,own,offers,sh,rule,base,deadline582=0,pace=null)=>{
   const id=+bid,bi=C.bossIdx(id);
   if(!canEngSim(id)||!D.species?.sp||!Array.isArray(own)||!Array.isArray(base)||base.length<5||base.length>6)return null;
   rule=rule||((LZT[id]?.mg||C.zoneInfo(id)?.tier)?C.BOSSRULE.elite:C.BOSSRULE.legend);
@@ -4264,7 +4264,13 @@ C.friends472=(bid,own,offers,sh,rule,base,deadline582=0)=>{
   for(const m of own)if(valid(m)&&!m.borrowed&&!pool.has(String(m.u)))pool.set(String(m.u),m);
   const start=base.map(u=>pool.get(String(u)));
   if(!start.every(Boolean)||!C.teamLegal(start,rule))return null;
-  const run=(t,n,trialSeed)=>C.bossWin(id,t,sh,n,{trialSeed});
+  const run=(t,n,trialSeed)=>{
+    const memo=pace?.screenMemo;
+    if(!memo)return C.bossWin(id,t,sh,n,{trialSeed});
+    const key=JSON.stringify([n,trialSeed,...t.map(m=>String(m.u))]);
+    if(!memo.has(key))memo.set(key,C.bossWin(id,t,sh,n,{trialSeed}));
+    return memo.get(key);
+  };
   const n=512,seed=47201,initial=run(start,n,seed);
   if(initial.invalid||!Number.isFinite(initial.win))return null;
   const result={team:start.map(m=>m.u),win:initial.win,baseWin:initial.win,trial:initial.trial,baseTrial:initial.trial,borrowed:null,n,seed,screened:0,eligible:0,checked:0};
@@ -4299,7 +4305,10 @@ C.friends472=(bid,own,offers,sh,rule,base,deadline582=0)=>{
   const softStop582=deadline582>0?deadline582-2200:0;
   for(let k=0;k<activeGuests.length;k++){
     const {guest,count}=activeGuests[k],before=trials.length;
-    if(softStop582&&k>=6&&!guest.selected&&Date.now()>=softStop582)continue;
+    if(softStop582&&k>=6&&!guest.selected&&Date.now()>=softStop582){
+      if(pace)pace.limited=true;
+      continue;
+    }
     if(k<4||start.length===5){
       for(let j=start.length===5?5:0;j<6;j++){
         const t=start.slice();t[j]=guest;screen(t,guest);
@@ -4322,9 +4331,23 @@ C.friends472=(bid,own,offers,sh,rule,base,deadline582=0)=>{
     if(trials.length!==before)result.checked+=count;
   }
   result.screened=trials.length;
-  // Full wins still compete on completion time.
-  for(const {t,guest} of trials.sort((a,b)=>b.win-a.win||tempoRank514(a,b)||b.dealt-a.dealt).slice(0,3)){
+  // Keep the original three placements. With a verified unbeaten team,
+  // reserve a chance for two other guests even if one dominates all three.
+  trials.sort((a,b)=>b.win-a.win||tempoRank514(a,b)||b.dealt-a.dealt);
+  const shortlist=trials.slice(0,3);
+  if(pace){
+    const seen=new Set(shortlist.map(x=>x.guest.u));
+    for(const row of trials){
+      if(seen.size>=3||row.win!==1)break;
+      if(seen.has(row.guest.u))continue;
+      seen.add(row.guest.u);shortlist.push(row);
+    }
+  }
+  for(const {t,guest} of shortlist){
+    if(pace&&softStop582&&Date.now()>=softStop582){pace.limited=true;break}
     const q=run(t,n,seed);
+    if(pace&&C.bossPerfect514(q,n))
+      pace.teams.push({team:t.map(m=>m.u),borrowed:guest.u,steps:q.trial.meanWinSteps});
     if(!q.invalid&&(result.team.length<6||q.win>result.win||C.bossFaster514(q,result,n))){
       result.team=t.map(m=>m.u);result.win=q.win;result.trial=q.trial;result.borrowed=guest.u;
     }
