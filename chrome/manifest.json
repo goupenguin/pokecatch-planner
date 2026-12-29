@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "6.5.42",
-  "description": "普通传说首领可筛选离线第一球、5 分钟或 10 分钟内捕获的起点，联网返回后核对入包。自动操作有风险，预测不能保证抓到。",
+  "version": "6.5.43",
+  "description": "普通传说和异色首领可自动离线捕获。保持本页打开并联网，插件会等待、返回游戏并核对入包。自动操作有账号风险，预测可能落空。",
   "permissions": [
     "alarms",
     "storage",

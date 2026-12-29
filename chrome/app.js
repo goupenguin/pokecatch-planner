@@ -385,6 +385,7 @@ pcpAppBus588.on(document,'click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;pcpAppBus588.on(document,'click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b||b.disabled||b.getAttribute('aria-disabled')==='true')return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(e){report588('bridge.reset',e)}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   pcpAppBus588.on(window,'message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['6.5.43','普通传说和异色首领可自动离线捕获。保持本页打开并联网，插件会等待、返回游戏并核对入包。自动操作有账号风险，预测可能落空。'],
   ['6.5.42','普通传说首领可筛选离线第一球、5 分钟或 10 分钟内捕获的起点，联网返回后核对入包。自动操作有风险，预测不能保证抓到。'],
   ['6.5.41','旧版升级指路：请点上方链接下载新版；安卓 Firefox 已换独立扩展 ID，装完新版后卸载旧版即可'],
   ['6.5.40','修复喂糖卡顿与中断、满级升阶按钮与原生入口、喂糖后拖队重排，补全双端全量前端E2E自检'],

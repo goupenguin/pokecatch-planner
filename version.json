@@ -1,11 +1,10 @@
 {
-  "version": "6.5.42",
-  "summary": "普通传说首领可筛选离线第一球、5 分钟或 10 分钟内捕获的起点，联网返回后核对入包。自动操作有风险，预测不能保证抓到。",
-  "sha256": "9d2b3f4d29f370daf84ceafbe83701d14b972d5b167aeb925d7455ae572960f1",
-  "firefoxSha256": "1cb7a9c12919e05aebc5fe0c92a69e7df40952908ed7e419a0eb32bd3d388d88",
-  "userscriptSha256": "5295c04025ba441ba4f7ef619fa4071e6475e335510a5914e646ce552f9501e1",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/add98b219e5bddcfe116db553bbbcd98d6c8aa0c/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/add98b219e5bddcfe116db553bbbcd98d6c8aa0c/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/add98b219e5bddcfe116db553bbbcd98d6c8aa0c/pcplanner.user.js",
-  "revision": "add98b219e5bddcfe116db553bbbcd98d6c8aa0c"
+  "version": "6.5.43",
+  "summary": "普通传说和异色首领可自动离线捕获。保持本页打开并联网，插件会等待、返回游戏并核对入包。自动操作有账号风险，预测可能落空。",
+  "sha256": "deb63671d4419a959c3f65cc39f487c49bc6373baccecc5322a6bcb08cc520ba",
+  "firefoxSha256": "05646ccb746f0096c0d2b0220c15411aa91b6819bedee63ed0bb2f8f2e38f39f",
+  "userscriptSha256": "3f16ccdc22733169677e99cef768f903c76cc680055b18b3c6e84a22ccf70f1e",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }

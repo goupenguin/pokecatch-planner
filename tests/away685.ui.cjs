@@ -59,6 +59,7 @@ async function test(){
    }
   };
   await shots('start',start);
+  assert.match(await p.locator('[data-pcp=boss-live]').innerText(),/^(首领|异色捕捉) · 超梦 · /);
   console.log('starting',await start.isEnabled());
   if(process.argv.includes('first'))await p.locator('[aria-label=离线捕获目标]').selectOption('first');
   await start.click();await panel.waitFor();

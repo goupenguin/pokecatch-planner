@@ -19840,7 +19840,8 @@ const now=Date.now();
     }
     const until=S.buffs?.capture?.until;
     draw445=(raid||b?.raid)&&rules?{save:S,rules,minute,sp:window.__pcpSP,until:until>now?until:0}:null;
-    const enemy=b?.enemies?.[0],foe=enemy?.id??zone?.foe;
+    // A wild encounter on the way to a legend is not the capture target.
+    const enemy=b?.enemies?.[0],foe=zone&&b?.kind==='wild'&&!b.roam&&!b.raid&&!raid?+zone.foe:enemy?.id??zone?.foe;
     const name=foe!=null?legName(foe):'首领';
     const h=!raid&&zone&&LEG[zone.key],inBattle=!!(zone?zone.live||b?.megaRaid:b);
     const chroma=zone?.chroma,elite=zone?.elite;
