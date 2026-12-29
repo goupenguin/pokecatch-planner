@@ -1,11 +1,10 @@
 {
-  "version": "6.5.44",
-  "summary": "糖果工厂和方块换队会保留要上场的队员，减少来回换人。手动调整后不会自动填回，开战仍由你确认。",
-  "sha256": "431b21ca494dc772df6616d2ea5df4424cca4099aa37ae6e6ec7ce86b3687a96",
-  "firefoxSha256": "729bbc3c96ab5b08e5a4c592280298540413525e23857ffc578d81f639237f23",
-  "userscriptSha256": "2e7b55bbe7e023a8023b1da61a27cb2f2fc78c251b148e415f5ccb56c73b52c4",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/09260db31a55f858fe55404a7bb35b5715fd442e/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/09260db31a55f858fe55404a7bb35b5715fd442e/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/09260db31a55f858fe55404a7bb35b5715fd442e/pcplanner.user.js",
-  "revision": "09260db31a55f858fe55404a7bb35b5715fd442e"
+  "version": "6.5.45",
+  "summary": "首领自动离线捕获能等刚保存的进度读完再启动。筛选更快，结果显示实际用时、核实过的普通传说投球数，保留游戏报告。",
+  "sha256": "443ff5e94c4c566eb80711ae974e6e83cb2cddaae487fa1e75e4d8ccfc27f946",
+  "firefoxSha256": "40db900134e4b42b141392e40f23215d2b7ff7a0db867e6087a607a33894eee3",
+  "userscriptSha256": "08f6feac9b4172d89db5a9e4759a0ae7513bfbaf09f225877d06810bad232ae2",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
