@@ -200,7 +200,7 @@
   }
 
   // One native drag removes and inserts a slot. A longest increasing
-  // subsequence of target positions can stay put. With only six slots we
+  // subsequence of target positions can stay put. With at most ten slots we
   // can check each single insertion without searching whole team histories.
   function insertion677(current,target){
     const n=current.length,order=current.map(u=>target.indexOf(u));
@@ -215,8 +215,8 @@
     };
     const kept=length(order);
     if(kept===n)return [];
-    for(let pass=0;pass<2;pass++)for(let from=0;from<n;from++){
-      const k=order[from];
+    for(let pass=0;pass<2;pass++)for(let k=0;k<n;k++){
+      const from=order.indexOf(k);
       if(!pass&&from===k)continue;
       for(let to=pass?0:k;to<(pass?n:k+1);to++){
         if(to===from||pass&&to===k)continue;
@@ -229,87 +229,97 @@
     }
     throw Error('出战顺序无法核对，请重新选队');
   }
-  // Retain a subsequence equal to the longest target prefix. A selected
-  // friend may have disappeared from the offers, so never release it to sort.
-  function planEventOps(current,target,members,rule,{daily=false,legalCandy,legalZone}={}){
-    if(target.length>current.length||new Set(target).size!==target.length)throw Error('队伍格数或成员重复异常');
-    const borrowed=u=>u.startsWith('f:')||members?.get(u)?.borrowed;
-    // Zone editors insert a moved card. Keep every wanted member (including
-    // a loan between owned slots), replace outgoing cards in place and then
-    // fix order. Clearing the tail can otherwise loop around a retained loan.
-    if(legalZone&&!daily&&current.length===6&&target.length===6){
-      const active=current.filter(Boolean),present=new Set(active);
-      const canUse=ids=>ids.every(u=>members.has(u))&&ids.filter(borrowed).length<=1&&legalZone(ids.map(u=>members.get(u)));
-      if(active.length===present.size&&canUse(target)){
-        const missing=target.filter(u=>!present.has(u));
-        if(!missing.length)return insertion677(current,target);
-        // The incoming guest was just verified in the native lending tab.
-        // Replace at its final slot when legal, or directly swap out an
-        // outgoing loan so we never flip back and forth across tabs.
-        if(active.length===target.length&&missing.length>1){
-          const guest=missing.find(borrowed),index=target.indexOf(guest);
-          if(guest){
-            const trySlot=i=>{
-              if(i<0||target.includes(current[i]))return null;
-              const expected=current.slice();expected[i]=guest;
-              return canUse(expected)?[{type:'replace',uid:guest,to:i,expected}]:null;
-            };
-            const direct=trySlot(index);
-            if(direct)return direct;
-            const outLoan=current.findIndex(u=>u&&borrowed(u)&&!target.includes(u));
-            const swapLoan=trySlot(outLoan);
-            if(swapLoan)return swapLoan;
-          }
-        }
-        const free=current.map((_,i)=>i).filter(i=>current[i]&&!target.includes(current[i]));
-        // If the roster is short, append before replacing anyone. An empty
-        // slot in the middle can be an away placeholder, not a movable card.
-        const to=current.findIndex(u=>!u);
-        if(to>=0){
-          for(const uid of missing)if(canUse([...active,uid]))return [{type:'add',uid,to}];
-        }
-        // Pairing missing members (already in target order) to free slots in
-        // slot order keeps all incoming members strictly ordered, minimizing
-        // follow-up moves when a retained member is shifted (e.g. a loan).
-        if(free.length===missing.length){
-          for(let k=0;k<missing.length;k++){
-            const uid=missing[k],i=free[k];
-            const expected=current.slice();expected[i]=uid;
-            if(canUse(expected.filter(Boolean)))return [{type:'replace',uid,to:i,expected}];
-          }
-        }
-        for(const direct of [true,false])for(const uid of missing)for(const i of free){
-          if((uid===target[i])!==direct)continue;
-          const expected=current.slice();expected[i]=uid;
-          if(canUse(expected.filter(Boolean)))return [{type:'replace',uid,to:i,expected}];
-        }
+  // An outgoing card (or an empty slot) may become any missing member.
+  // Match those slots and the retained cards together, in order. This avoids
+  // placing a new member where it would immediately need another drag.
+  function alignReplacements(current,target,present,wanted){
+    const n=target.length;
+    const match=(i,j)=>current[i]===target[j]||!wanted.has(current[i])&&!present.has(target[j]);
+    const length=Array.from({length:n+1},()=>new Uint8Array(n+1));
+    for(let i=n-1;i>=0;i--)for(let j=n-1;j>=0;j--)
+      length[i][j]=match(i,j)?1+length[i+1][j+1]:Math.max(length[i+1][j],length[i][j+1]);
+    const plan=new Map(),free=[],extra=[];
+    for(let i=0,j=0;i<n||j<n;){
+      if(i<n&&j<n&&match(i,j)){
+        if(!wanted.has(current[i]))plan.set(i,target[j]);
+        i++;j++;
+      }else if(j===n||i<n&&length[i+1][j]>=length[i][j+1]){
+        if(!wanted.has(current[i]))free.push(i);
+        i++;
+      }else{
+        if(!present.has(target[j]))extra.push(target[j]);
+        j++;
       }
     }
-    // A full picker accepts a direct drag onto an occupied slot. Leave
-    // the other five members in place, and never release a loan to do it.
+    free.forEach((i,k)=>plan.set(i,extra[k]));
+    return plan;
+  }
+
+  // Every flat EventTeam editor uses the same native insert/replace protocol.
+  // Only the first proven step is dispatched. The next one uses actual slots.
+  function planEventOps(current,target,members,rule,{daily=false,legalTeam}={}){
+    if(target.length>current.length||new Set(target).size!==target.length)throw Error('队伍格数或成员重复异常');
+    if(current.every((u,i)=>u===(target[i]||'')))return [];
+    const borrowed=u=>u.startsWith('f:')||members?.get(u)?.borrowed;
+    if(legalTeam&&current.length===target.length){
+      const active=current.filter(Boolean),present=new Set(active),wanted=new Set(target);
+      const canUse=ids=>ids.every(u=>members.has(u))&&(daily||ids.filter(borrowed).length<=1)&&legalTeam(ids.map(u=>members.get(u)));
+      if(active.length!==present.size||!target.every(Boolean)||!canUse(target))throw Error('队员或上场条件已变化');
+      const missing=target.filter(u=>!present.has(u));
+      if(!missing.length)return insertion677(current,target);
+      const gap=current.indexOf(''),free=current.map((_,i)=>i).filter(i=>current[i]&&!wanted.has(current[i]));
+      const replace=(uid,to)=>{
+        if(daily&&!!borrowed(current[to])!==!!borrowed(uid))return;
+        const expected=current.slice();expected[to]=uid;
+        if(canUse(expected.filter(Boolean)))return [{type:'replace',uid,to,expected}];
+      };
+      // A verified guest is already visible. Use it first if it can go
+      // straight to its final slot, avoiding a round trip through the PC.
+      if(gap<0&&missing.length>1){
+        const guest=missing.find(borrowed),to=target.indexOf(guest);
+        if(guest){
+          const direct=free.includes(to)&&replace(guest,to);
+          if(direct)return direct;
+          const outLoan=free.find(i=>borrowed(current[i]));
+          const swap=outLoan!=null&&replace(guest,outLoan);
+          if(swap)return swap;
+        }
+      }
+      if(!daily){
+        const plan=missing.length===1?new Map([[gap<0?free[0]:gap,missing[0]]]):
+          alignReplacements(current,target,present,wanted);
+        // Native taps append at the first gap. Never drag onto an away placeholder.
+        if(gap>=0){
+          const uid=plan.get(gap);
+          if(uid&&canUse([...active,uid]))return [{type:'add',uid,to:gap}];
+        }
+        for(const i of free){
+          const op=replace(plan.get(i),i);
+          if(op)return op;
+        }
+        if(gap>=0)for(const uid of missing)if(canUse([...active,uid]))return [{type:'add',uid,to:gap}];
+      }
+      // Form restrictions can prevent an otherwise optimal assignment.
+      for(const direct of [true,false])for(const uid of missing)for(const i of free){
+        if((uid===target[i])!==direct)continue;
+        const op=replace(uid,i);
+        if(op)return op;
+      }
+      // Two outgoing forms can both block the same newcomer. Clear only
+      // the blocker, never a retained member. Split raids own two sublists.
+      if(!daily){
+        const i=free.find(i=>missing.some(uid=>!canUse([current[i],uid])));
+        if(i==null)throw Error('没有可安全替换的位置，请核对队伍');
+        return [{type:'remove',uid:current[i],to:i}];
+      }
+    }
+    // Split and incomplete legacy editors expose a separate append policy.
+    // Preserve selected loans even when their native offer is no longer listed.
     if(current.length===target.length&&current.every(Boolean)&&new Set(current).size===current.length){
       const to=target.findIndex((uid,i)=>uid!==current[i]);
       if(to>=0&&target[to]&&!borrowed(current[to])&&!borrowed(target[to])&&
          target.every((uid,i)=>i===to||current[i]===uid))
         return [{type:'replace',uid:target[to],to}];
-      // A candy lineup is ordered. With a full owned six, seat missing
-      // members in legal slots before moving anyone already in the winner.
-      if(legalCandy&&to>=0&&current.length===6&&
-         [...current,...target].every(u=>u&&members?.has(u)&&!borrowed(u))){
-        const missing=target.filter(u=>!current.includes(u));
-        if(!missing.length){
-          // The native editor inserts a dragged member, shifting the rest.
-          const expected=current.slice(),uid=target[to];
-          expected.splice(current.indexOf(uid),1);expected.splice(to,0,uid);
-          return [{type:'move',uid,to,expected}];
-        }
-        const free=current.map((_,i)=>i).filter(i=>!target.includes(current[i]));
-        for(const direct of [true,false])for(const uid of missing)for(const i of free){
-          if((uid===target[i])!==direct)continue;
-          const expected=current.slice();expected[i]=uid;
-          if(legalCandy(expected.map(u=>members.get(u))))return [{type:'replace',uid,to:i,expected}];
-        }
-      }
     }
     const keep=new Set();
     for(const uid of current){
@@ -331,14 +341,14 @@
     return to<0?[]:[{type:'move',uid:target[to],to}];
   }
 
-  async function runEvent({picker,read,slots,target,members,rule,daily,legalCandy,legalZone,check,locate,drag,settle,progress}){
+  async function runEvent({picker,read,slots,target,members,rule,daily,legalTeam,check,locate,drag,settle,progress}){
     const size=read().length,seen=new Map();
     let dragOnly=false,since=performance.now();
     for(let step=0;step<5*size+2;step++){
       check();
       const before=read(),sig=JSON.stringify(before);
       if(before.length!==size)throw Error('编队窗口已变化');
-      const [op]=planEventOps(before,target,members,rule,{daily,legalCandy,legalZone});
+      const [op]=planEventOps(before,target,members,rule,{daily,legalTeam});
       if(!op)return;
       if((seen.get(sig)||0)>=2)throw Error('第 '+(op.to+1)+' 格未能调整，请检查筛选和占用');
       seen.set(sig,(seen.get(sig)||0)+1);
@@ -366,7 +376,7 @@
       if(settle)await settle();
       // Give inputs, cancellation, paint and save receipts a turn on slow
       // devices. Check the entire expected lineup again after yielding.
-      if(legalZone&&performance.now()-since>=14&&changed()&&
+      if(legalTeam&&performance.now()-since>=14&&changed()&&
          read().some((uid,i)=>uid!==target[i])){
         await new Promise(r=>setTimeout(r,0));
         since=performance.now();

@@ -1,14 +1,14 @@
 'use strict';
 // No save or real IDs. The UI compacts slots on removal and uses insertion
 // (not a two-way swap) when a member is dragged within the team.
-const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
-const code=fs.readFileSync('chrome/game.js','utf8');
-const next=vm.runInNewContext(code.slice(code.indexOf('  function nextEventMove'),code.indexOf('  function bossBlocker'))+';nextEventMove');
-function run(before,goal,swap=false){
+const assert=require('node:assert/strict');
+require('../chrome/team-switch630.js');
+const {planEventOps}=PCTeamSwitch630;
+function run(before,goal){
  const a=before.map(String),b=goal.map(String),by=new Map([...a,...b].map(u=>[u,{i:u}]));
- let count=0,simple=false;
+ let count=0;
  for(;;){
-   const move=next(a,b,by,simple);
+   const [move]=planEventOps(a,b,by,{}, {legalTeam:()=>true});
    if(!move)break;
    const {uid,to}=move,from=a.indexOf(uid);
    assert(to>=0&&to<a.length&&b.includes(uid)&&to!==from);
@@ -16,12 +16,10 @@ function run(before,goal,swap=false){
      assert(!b.includes(a[to]),'do not remove a wanted member');
      if(!a[to])assert.equal(a.indexOf(''),to,'append must use first empty slot');
      a[to]=uid;
-   }else if(swap){
-     [a[from],a[to]]=[a[to],a[from]];
-     if(Math.abs(from-to)>1)simple=true;
    }else{
      a.splice(from,1);a.splice(to,0,uid);
    }
+   if(move.expected)assert.deepEqual(a,move.expected);
    assert(++count<=b.length*2,'must converge');
  }
  assert.deepEqual(a,b);
@@ -41,6 +39,25 @@ for(const n of [2,3,6,10])for(let i=0;i<1000;i++){
  const picked=Array.from({length:n},()=>all.splice(rand(all.length),1)[0]);
  if(i%2)picked.fill('',rand(n));
  assert(run(picked,team)<=n);
- run(picked,team,true);
+ assert(run(team,picked.map((u,i)=>u||('extra'+i)))<=n);
 }
-console.log('PASS FAST412',moves,'moves after blockers, 8000 mixed insert/swap cases');
+console.log('PASS FAST412',moves,'moves after blockers, 8000 mixed forward/reverse native edits');
+
+// A slot swap instead of a native insertion is an unexpected edit. The old
+// standalone helper simulated another protocol. The live picker must stop.
+(async()=>{
+ const target=['b','c','d','a'],current=['a','b','c','d'];
+ const members=new Map(current.map(u=>[u,{u}]));
+ let drags=0;
+ await assert.rejects(PCTeamSwitch630.runEvent({
+   read:()=>current.slice(),target,members,legalTeam:()=>true,check:()=>{},progress:()=>{},
+   slots:()=>current.map(uid=>({dataset:{uid},matches:()=>false,isConnected:true})),
+   drag:async(cell,to)=>{
+     const from=current.indexOf(cell.dataset.uid);
+     [current[from],current[to]]=[current[to],current[from]];
+     drags++;
+   }
+ }),/换队途中变了/);
+ assert.equal(drags,1);
+ console.log('PASS unexpected two-slot swap stops after the first gesture');
+})().catch(e=>{console.error(e);process.exitCode=1});

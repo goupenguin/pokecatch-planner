@@ -151,9 +151,20 @@ async function exercise() {
     const { uid, moved } = active;
     const tap = !moved || Math.hypot(e.clientX - active.x, e.clientY - active.y) < 16;
     active = null;
-    if (!tap) return;
     const at = team.indexOf(uid);
-    if (at >= 0) {
+    if (!tap) {
+      // Native EventTeam inserts an existing member and replaces an outgoing one.
+      const to = [...$('#evt-team').children].findIndex(el => {
+        const r = el.getBoundingClientRect();
+        return e.clientX >= r.left && e.clientX < r.right && e.clientY >= r.top && e.clientY < r.bottom;
+      });
+      if (to < 0) return;
+      if (at >= 0) {
+        team.splice(at, 1);
+        team.splice(to, 0, uid);
+      } else if (to < team.length) team[to] = uid;
+      else if (team.length < size) team.push(uid);
+    } else if (at >= 0) {
       team.splice(at, 1);
     } else if (replaceMega && uid === 'mgyara' && team.includes('extraA')) {
       // Simulate official pe() evicting a conflicting Mega/twin in place

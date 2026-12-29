@@ -10,7 +10,7 @@ function section(from,to){
   return game.slice(i,j);
 }
 const code=section('  async function runSetTeam(','  async function openEventPicker(')
-  +section('  fillOpenPicker=async(', '  function nextEventMove(');
+  +section('  function pickerProblem669(', '  fillRaid88=async(');
 const seed={id:45,since:123},owner=PCP.ugOwner({seed}),yes=()=>true,no=()=>false;
 const wild={battle:{kind:'wild',enemies:[{id:25,shiny:true}]}};
 async function run(target,mode,auto){
@@ -20,7 +20,7 @@ async function run(target,mode,auto){
   let moves=0,waits=0;
   const ctx={from:'boss',cat:target==='bloc'?'宝可方块首领':'章节超级团体战',bid:25,
     teamTarget:'event',teamKey:target,size,owner219:owner};
-  const env={PCP,dead:no,paused:false,document:{hidden:false},busy:false,setTeamBusy:false,control20:{valid:yes},
+  const env={PCP,swallow588:()=>{},onGlobal588:(o,k,f)=>o.addEventListener(k,f),offGlobal588:(o,k,f)=>o.removeEventListener(k,f),dead:no,paused:false,document:{hidden:false},busy:false,setTeamBusy:false,control20:{valid:yes},
     performance:{now:()=>waits*250},window:new EventTarget(),clearTimeout,setTimeout:fn=>env.sleep().then(fn),
     wildDomGuard207:no,conflict103:no,autoTake:yes,autoFree:()=>{},saveSnapshot:{seed,rst:{}},
     arReadSave:(kick,strict)=>{assert(!kick&&strict);return live},
@@ -40,7 +40,7 @@ async function run(target,mode,auto){
       return {ok:true,msg:'ok'};
     }};
   vm.runInNewContext(code,env);
-  const result=auto?await env.fillOpenPicker({},target,team,yes,[],owner,receipt):
+  const result=auto?await env.fillOpenPicker({querySelectorAll:()=>Array(size)},target,team,yes,[],owner,receipt):
     await env.runSetTeam(uids,uids,[],()=>{},ctx);
   const ok=auto?!!receipt.confirmed:result.ok;
   assert.equal(ok,['delay','boss','normal'].includes(mode),JSON.stringify({target,mode,auto,result}));

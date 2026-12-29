@@ -6,7 +6,7 @@ const {planEventOps}=PCTeamSwitch630;
 const a=['a','b','c','d','e','h'],b=['m','n','o','p','q','r'],g='f:x:0',h='f:y:0';
 const members=new Map([...a,...b,g,h].map((u,i)=>[u,{u,i:i+1,borrowed:u.startsWith('f:')}]));
 const legalZone=team=>team.filter(m=>m.borrowed).length<=1&&new Set(team.map(m=>m.i)).size===team.length;
-const opts={legalZone};
+const opts={legalTeam:legalZone};
 const unique=a=>new Set(a).size===a.length;
 const same=(a,b)=>a.length===b.length&&a.every((x,i)=>x===b[i]);
 const perms=function*(arr){
