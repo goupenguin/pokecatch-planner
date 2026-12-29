@@ -51,7 +51,7 @@ function localWorker403(url,candy=false){
   let text=files[k];
   if(candy&&k==='giant-worker.js')text=text.replace("importScripts('giant-engine.js')","importScripts('candy-engine.js')");
   if(k==='away306.js'){
-    const engine=(files['engine-data570.js']||'')+'\n'+files['giant-engine.js'].replace('function Xn(r){const h=un(r);','function Xn(r){Wt=null;const h=un(r);').replace('Rs.type==="victory"&&Oe.battles++','observe306(Rs,qt+r-lt),Rs.type==="victory"&&Oe.battles++');
+    const engine=(files['engine-data570.js']||'')+'\n'+files['giant-engine.js'];
     text=text.replace("importScripts('giant-engine.js');",()=>engine);
   }
   const script=blob(header+text);
@@ -110,6 +110,65 @@ const runtime={id,onMessage:messages,onInstalled:event(),onStartup:event(),getMa
   getURL:k=>k.endsWith('.png')?assets[k]:base+k,localWorker403,sendMessage};
 const api={storage:{local:localStore,onChanged:change},runtime,tabs:{getCurrent:async()=>tab,get:async()=>tab,query:async()=>[tab],create:async()=>null,onActivated:event(),sendMessage:(_,q)=>sendMessage(q)},
   action:{onClicked:event()},browserAction:{onClicked:event()},alarms:{create:noop,clear:async()=>{},getAll:async()=>[],onAlarm:event()},notifications:{create:async()=>null}};
+
+// No tab permissions in the userscript. Only operate on the popup opened by
+// this click and the current game. Refuse to proceed if focus cannot be verified.
+__AWAY_CONTROLLER__
+runtime.launchAway677=async(options,send=async()=>({ok:true}))=>{
+  const view=page.open('about:blank','_blank');
+  if(!view)return false;
+  const doc=view.document,source=new DOMParser().parseFromString(files['away310.html'],'text/html');
+  doc.head.append(source.querySelector('meta[name=viewport]'),source.querySelector('style'));
+  doc.body.replaceChildren(source.querySelector('main'));
+  doc.title='首领战 · 离线捕获';
+  const check=active=>{
+    if(view.closed||view.document!==doc||view.location.href!=='about:blank'||page.document.hidden===active||doc.hidden!==active)
+      throw Error('浏览器未切换到预期标签。');
+  };
+  const fail=()=>{view.close()};
+  page.addEventListener('pagehide',fail,{once:true});
+  runAway677({
+    view,limit:options.minutes,first:options.first,token:options.token,timer:options.timer,send,
+    guard:check,
+    async activate(active){
+      const dest=active?page:view;
+      dest.focus();
+      await new Promise(ok=>setTimeout(ok,600));
+      if(!dest.document.hidden)return;
+      // A userscript cannot demand tab focus. If the browser blocks it, wait for
+      // the actual visibility transition and keep both pages under user control.
+      if(view.closed||page.document.hidden===doc.hidden)throw Error('页面已切换，未继续操作。');
+      const cancel=doc.querySelector('button'),until=Date.now()+60000;
+      const hint=page.document.createElement('div');
+      hint.dataset.pcp='away-resume';
+      hint.style.cssText='color:#86ebde;font:600 13px/20px system-ui;flex-basis:100%;order:-15';
+        if(active)doc.querySelector('#info').textContent='浏览器限制了自动切页。请在 60 秒内切回游戏，看到提示后再切回本页。';
+      else{
+        hint.textContent='请在 60 秒内切回计时页，继续筛选。';
+        page.document.querySelector('[data-pcp=minbar]')?.prepend(hint);
+      }
+      try{
+        while(!view.closed&&dest.document.hidden&&!cancel.hidden&&Date.now()<until)
+          await new Promise(ok=>setTimeout(ok,500));
+      }finally{hint.remove()}
+      check(active);
+    },
+    back:()=>{page.focus();view.close()},
+    finish(end,balls){
+      check(false);
+      // A normal userscript cannot close its original tab. Replace just this
+      // game with a local, non-executable return page for a genuine cold start.
+      const wait=new DOMParser().parseFromString(files['away310.html'],'text/html');
+      wait.querySelector('script').remove();
+      wait.querySelector('h1').textContent='北京时间，建议返回时刻';
+      wait.querySelector('strong').textContent=new Date(end).toLocaleTimeString('zh-CN',{hour12:false,timeZone:'Asia/Shanghai'});
+      wait.querySelector('#info').textContent='预计第 '+balls+' 球抓到。到时请联网再进游戏，以实际结算为准。';
+      wait.querySelector('button').remove();wait.querySelector('a').hidden=false;
+      page.location.replace(blob('<!doctype html>'+wait.documentElement.outerHTML,'text/html'));
+    }
+  }).catch(()=>{if(!view.closed)doc.querySelector('#info').textContent='浏览器限制了切页。请回游戏重试。'});
+  return true;
+};
 
 const saveKey588='gachamon-save-v1',bonuses588=[0,3,6,10,15];
 const sandbox588=page.window||page;

@@ -871,7 +871,7 @@ B.runtime.onMessage.addListener((m,s,send)=>{
   if(script431){send(false);return}
   B.tabs.query({url:'https://pokecatch-online.app/*'}).then(async list=>{
     if(list.length!==1||list[0].id!==s.tab.id)return false;
-    const url=B.runtime.getURL('away310.html')+'#'+[s.tab.id,m.minutes,m.token].join(',');
+    const url=B.runtime.getURL('away310.html')+'#'+[s.tab.id,m.minutes,m.token,m.first===true?1:0].join(',');
     await B.tabs.create({url,windowId:s.tab.windowId,active:true});return true;
   }).then(send,()=>send(false));
   return true;
@@ -1003,7 +1003,9 @@ if(typeof Worker==='function'&&B.runtime?.onConnect?.addListener){
     };
     const start=async(file,candy313,gen)=>{
       if(!BG_PORT_FILES567.has(file))throw Error('Unsupported worker: '+file);
-      if(file!=='giant-worker.js'&&file!=='away306.js'){
+      // Gecko can load the bundled capture worker and its local imports
+      // directly. A blob worker can lose access to moz-extension: imports.
+      if(file!=='giant-worker.js'){
         bind(new Worker(B.runtime.getURL(file)));
         return;
       }
@@ -1014,12 +1016,6 @@ if(typeof Worker==='function'&&B.runtime?.onConnect?.addListener){
       const [r0,r2]=await Promise.all([fetch(B.runtime.getURL('engine-data570.js')),fetch(B.runtime.getURL(candy313?'candy-engine.js':'giant-engine.js'))]);if(!r0.ok||!r2.ok)throw Error('engine');
       let code=(await r0.text())+'\n'+(await r2.text());
       if(gen!==generation)return;
-      if(file==='away306.js'){
-        const marker='Rs.type==="victory"&&Oe.battles++';
-        const startMark='function Xn(r){const h=un(r);';
-        if(code.split(marker).length!==2||code.split(startMark).length!==2)throw Error('engine mismatch');
-        code=code.replace(startMark,'function Xn(r){Wt=null;const h=un(r);').replace(marker,'observe306(Rs,qt+r-lt),'+marker);
-      }
       source=source.replace("importScripts('giant-engine.js');",()=>code);
       url=URL.createObjectURL(new Blob(['self.__PCP_BASE='+JSON.stringify(base)+';\n',source],{type:'text/javascript'}));
       revokeTimer=setTimeout(revoke,15000);

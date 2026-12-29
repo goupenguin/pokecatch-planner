@@ -901,14 +901,6 @@ async function openWorker588(file,candy313){
       const [edata,engine]=await Promise.all([fetch(B.runtime.getURL('engine-data570.js'),{signal:AbortSignal.timeout(10000)}),fetch(B.runtime.getURL(candy313?'candy-engine.js':'giant-engine.js'),{signal:AbortSignal.timeout(10000)})]);
       if(!edata.ok||!engine.ok)throw Error('engine');
       let code=(await edata.text())+'\n'+(await engine.text());
-      if(file==='away306.js'){
-        const marker='Rs.type==="victory"&&Oe.battles++';
-        if(code.split(marker).length!==2)throw Error('engine mismatch');
-        // Each sandbox starts from an independent save, like reopening the game.
-        const start='function Xn(r){const h=un(r);';
-        if(code.split(start).length!==2)throw Error('replay mismatch');
-        code=code.replace(start,'function Xn(r){Wt=null;const h=un(r);').replace(marker,'observe306(Rs,qt+r-lt),'+marker);
-      }
       source=source.replace("importScripts('giant-engine.js');",()=>code);
     }
     WORKER_SRC566.set(cacheKey,source);
@@ -19133,7 +19125,7 @@ const now=Date.now();
             berry.append(fasterLine);update();
           }
         };
-        w.postMessage({speed:true,raw});
+        w.postMessage({speed:true,raw:replaySave677(raw)});
       }catch{done('模拟器加载失败')}
     };
   }
@@ -19171,52 +19163,133 @@ const now=Date.now();
   }
   // A search is bound to one trusted click and one document. Never write a game save.
   let search310;
+  const bundle677='https://pokecatch-online.app/bundle/app.a1d85fb417.js';
+  function known677(){
+    const scripts=[...document.scripts].map(t=>t.src).filter(src=>src?.startsWith('https://pokecatch-online.app/bundle/app.'));
+    return scripts.length?scripts.every(src=>src.split('?')[0]===bundle677):
+      performance.getEntriesByName(bundle677).some(entry=>entry.initiatorType==='script');
+  }
   function snapshot310(){
-    const bundle='https://pokecatch-online.app/bundle/app.34dfb8a4eb.js';
-    if(!performance.getEntriesByName(bundle).length&&![...document.scripts].some(t=>t.src===bundle))throw Error('游戏脚本版本未经核对，保留游戏页');
+    if(!known677())throw Error('游戏版本尚未核对，保留游戏页');
+    if(navigator.onLine===false)throw Error('请联网后再筛选，游戏需要校时');
     if(dead()||paused||saving110()||conflict103()||document.querySelector('#modal-root.open,.modal:not([hidden])'))throw Error('游戏暂停或有弹窗');
-    const raw=rawSave(),s=JSON.parse(raw),a=s?.adv,z=a?.zone;
-    if(!s?.trainer?.id||!s.trainer.since||!Number.isSafeInteger(s.lastTick)||!z||z.chroma||z.mch||z.wb||z.riddle||+z.id===493||
-       a.pending||a.paused||a.event||a.tower||a.league||a.battle?.roam||a.battle?.kind==='wild'||PCP.wildShinyEnemy(a))throw Error('当前战斗不适用');
-    return {raw,tick:s.lastTick,key:JSON.stringify([s.trainer.id,s.trainer.since,z.id,z.foe,s.team,s.eventTeams,s.autoSwitch]),target:+(z.foe??z.id)};
+    const raw=rawSave(),s=JSON.parse(raw),a=s?.adv,z=a?.zone,b=a?.battle;
+    if(!s?.trainer?.id||!s.trainer.since||!Number.isSafeInteger(s.lastTick)||!(s.lastTick>0)||!s.team?.length||
+       !z||z.elite||z.chroma||z.mcap||z.mch||z.wb||z.roam||z.mega||z.riddle||+z.id===493||PCP.megaIds417.includes(+z.id)||
+       a.pending||a.paused||a.event||a.tower||a.league||b?.roam||b?.raid||b?.megaRaid||b?.enemies?.some(e=>e.shiny)||PCP.wildShinyEnemy(a)||
+       b&&!(b.kind==='static'&&+b.zone===+z.id&&b.enemies?.length===1&&+b.enemies[0]?.id===+(z.foe??z.id)||
+         b.kind==='wild'&&a.nodes?.[a.node]?.way))throw Error('仅限普通传说捕获战，已保留游戏页');
+    const target=+(z.foe??z.id);
+    if(!Number.isSafeInteger(target)||target<=0)throw Error('首领编号不明');
+    return {raw,tick:s.lastTick,key:awayKey677(s),target};
+  }
+  function awayKey677(s){
+    const z=s.adv.zone;
+    return JSON.stringify([s.trainer.id,s.trainer.since,s.link?.side,z.id,+(z.foe??z.id),s.team,s.road,s.eventTeams?.['zone:'+z.id],s.autoSwitch,s.adv.speed]);
+  }
+  // The client saves again on unload and can advance nursery timers while
+  // hidden. Only strip its time counters. Keep the actual tick, team, buffs,
+  // battle, account, eggs, fed monsters and every other change significant.
+  function sameAway677(a,b){
+    if(a===b)return true;
+    if(!a||!b)return false;
+    function stable(raw){
+      const x=JSON.parse(raw);
+      if(Number.isFinite(x.updatedAt))delete x.updatedAt;
+      if(Number.isFinite(x.pension?.tick))delete x.pension.tick;
+      if(Number.isFinite(x.pension?.egg))delete x.pension.egg;
+      if(Array.isArray(x.pension?.mons))for(const slot of x.pension.mons){
+        if(Number.isFinite(slot?.candy))delete slot.candy;
+      }
+      return JSON.stringify(x);
+    }
+    return stable(a)===stable(b);
+  }
+  // A prediction alone is not a catch. Keep a small local receipt, never the save or the trainer ID.
+  const receiptKey677='pcpAwayReceipt677',owner677=s=>PCP.inputHash(JSON.stringify([s.trainer.id,s.trainer.since,s.link?.side]));
+  let pending677=false,read677=null;
+  try{pending677=!!localStorage.getItem(receiptKey677)}catch{}
+  function receipt677(raw,hit){
+    const s=PCP.unpack(JSON.parse(raw)),id=hit.target;
+    const prior=s.mons.filter(m=>+m.id===id&&!m.shiny);
+    const record={owner:owner677(s),id,at:Date.now(),tick:hit.tick,away:s.stats?.awayMs||0,tries:(s.legTries?.[id]||0)+hit.balls,
+      old:prior.map(m=>PCP.inputHash(String(m.uid))),before:Math.max(0,...prior.map(m=>+m.caughtAt||0)),ms:hit.elapsed,balls:hit.balls};
+    localStorage.setItem(receiptKey677,JSON.stringify(record));
+  }
+  function checkReceipt677(){
+    if(!pending677||document.hidden||!saveRaw||read677===saveRaw||saveApplied!==saveSequence||conflict103())return;
+    try{
+      const r=JSON.parse(localStorage.getItem(receiptKey677));
+      if(!r||Date.now()-r.at>9*3600000){pending677=false;localStorage.removeItem(receiptKey677);return}
+      const line=qs588('[data-pcp=minbar]');
+      if(!line)return;
+      const s=PCP.unpack(JSON.parse(saveRaw));
+      if(!s?.trainer||r.owner!==owner677(s))return;
+      read677=saveRaw;
+      const elapsed=(s.stats?.awayMs||0)-r.away;
+      if(elapsed<=0)return;
+      const short=elapsed+1200<r.ms;
+      const caught=!short&&s.mons?.some(m=>+m.id===r.id&&!m.shiny&&m.uid&&m.tries===r.tries&&
+        m.caughtAt>r.before&&m.caughtAt>=r.tick-20000&&m.caughtAt<=Date.now()+20000&&!r.old.includes(PCP.inputHash(String(m.uid))));
+      const note=document.createElement('button');
+      note.type='button';note.dataset.pcp='away-receipt';
+      note.style.cssText='order:-13;flex:0 0 100%;font:600 13px/20px system-ui;padding:6px;border:0;border-radius:8px;color:#ebfffa;background:#174a50;white-space:normal';
+      note.textContent=legName(r.id)+' · '+(caught?'已核对离线捕获，第 '+r.balls+' 球':short?'结算时长不足，请联网核对':'未核实预测，请看游戏结算')+'　×';
+      note.onclick=e=>{e.stopPropagation();note.remove()};
+      line.prepend(note);pending677=false;read677=null;localStorage.removeItem(receiptKey677);
+    }catch{pending677=false;read677=null}
   }
   const interrupt310=e=>{if(search310&&e.isTrusted)search310=null};
   for(const type of ['pointerdown','keydown'])onGlobal588(document,type,interrupt310,true);
+  onGlobal588(window,'storage',e=>{
+    if(search310&&(e.key===null||e.key==='gachamon-save-v1'))search310=null;
+  });
   const api310=globalThis.browser||globalThis.chrome;
   async function inspect310(m,j){
     const check=()=>{
+      if(!j||j!==search310||j.confirmed||j.turn!==m.turn||Date.now()>j.until)throw Error('筛选已过期或中断');
       const x=snapshot310();
-      if(j.turn!==m.turn)throw Error('切页次数不符');
-      if(j!==search310||j.key!==x.key||Date.now()>j.until)throw Error('账号或目标已变化');
+      if(j.key!==x.key)throw Error('账号、目标或队伍已变化');
       return x;
     };
     const x=check();
     if(m.op==='resume'){
-      if(document.hidden||!j.retry)throw Error('已中断');
+      if(document.hidden||!j.retry||j.busy||!tabOwner.tick()||AUTO.who&&AUTO.until>Date.now())throw Error('已中断');
       j.tick=x.tick;j.retry=false;
       return {ok:true};
     }
-    if(!document.hidden||!j.hidden)throw Error('游戏已回到前台');
+    if(!document.hidden||!j.hidden||j.busy)throw Error('游戏已回到前台或仍在计算');
     if(m.op==='confirm'){
-      if(!j.hit||x.raw!==j.hit||performance.now()-j.hidden<32000)throw Error('离线存档发生变化');
-      j.hit=null;search310=null;
+      if(!j.hit||!sameAway677(x.raw,j.hit.raw)||performance.now()-j.hidden<32000)throw Error('离线存档发生变化');
+      // Closing can still be cancelled by the timer page or by the browser.
+      // Arm a receipt only for this document's immediate, verified departure.
+      j.confirmed=performance.now();
       return {ok:true};
     }
-    if(m.op!=='sample'||x.tick<=j.tick||Math.abs(Date.now()-x.tick)>20000)throw Error('未确认新的离线起点或设备时钟偏差过大');
-    const w=await createPCPWorker('away306.js');
+    if(m.op!=='sample'||j.sampled===m.turn||x.tick<j.tick)throw Error('未确认新的离线起点');
+    j.sampled=m.turn;
+    // A page that was visible for over 30 s may not stamp a new time on hide.
+    // Never accept its old tick. A fresh visible/hidden cycle will prime the next sample.
+    if(x.tick===j.tick){j.retry=true;return {ok:true,stale:true}}
+    if(Math.abs(Date.now()-x.tick)>20000)throw Error('设备与游戏时钟偏差过大');
+    j.busy=true;
+    let w,t;
     try{
+      w=await createPCPWorker('away306.js');
       const d=await new Promise((resolve,reject)=>{
-        const t=setTimeout(()=>reject(Error('回放超时')),12000);
-        w.onmessage=e=>{clearTimeout(t);resolve(e.data)};
-        w.onerror=()=>{clearTimeout(t);reject(Error('回放失败'))};
-        w.postMessage({raw:x.raw,window310:j.minutes});
+        t=setTimeout(()=>reject(Error('回放超时')),12000);
+        w.onmessage=e=>resolve(e.data);
+        w.onerror=()=>reject(Error('回放失败'));
+        w.postMessage({raw:replaySave677(x.raw),window310:j.minutes,first:j.first});
       });
       if(d.error)throw Error(d.error);
-      if(check().raw!==x.raw||!document.hidden||d.target!==x.target||d.start!==x.tick)throw Error('回放期间存档变化');
-      j.retry=!(d.elapsed>0&&d.elapsed<=j.minutes*60000);
-      j.hit=j.retry?null:x.raw;
-      return {ok:true,elapsed:j.retry?null:d.elapsed,balls:d.balls};
-    }finally{w.terminate()}
+      if(!sameAway677(check().raw,x.raw)||!document.hidden||d.target!==x.target||d.start!==x.tick)throw Error('回放期间存档变化');
+      if(d.elapsed!==null&&(!(d.elapsed>0)||!Number.isFinite(d.elapsed)||d.elapsed>j.minutes*60000||
+        !Number.isSafeInteger(d.balls)||d.balls<1||j.first&&d.balls!==1))throw Error('回放结果不匹配');
+      j.retry=d.elapsed===null;
+      j.hit=j.retry?null:{raw:x.raw,tick:x.tick,target:d.target,elapsed:d.elapsed,balls:d.balls};
+      return {ok:true,elapsed:d.elapsed,balls:d.balls};
+    }finally{clearTimeout(t);j.busy=false;w?.terminate()}
   }
   onVis(()=>{
     const j=search310;
@@ -19224,11 +19297,27 @@ const now=Date.now();
     if(document.hidden){j.hidden=performance.now();j.turn++}
     else if(!j.retry)search310=null;
   });
+  onGlobal588(window,'pagehide',()=>{
+    const j=search310;
+    search310=null;
+    if(!j?.confirmed||!j.hit||!document.hidden||performance.now()-j.confirmed>5000)return;
+    try{
+      // The game's beforeunload can initialize roaming data after the final
+      // guard. The receipt only requests a later check and never authorizes a close.
+      const saved=rawSave(),s=JSON.parse(saved);
+      if(s?.lastTick===j.hit.tick&&s.trainer&&s.adv?.zone&&awayKey677(s)===j.key)
+        receipt677(j.hit.raw,j.hit);
+    }catch(err){swallow588('away.receipt',err)}
+  });
+  function receive310(m,j){
+    if(!j||m.token!==j.token)return Promise.resolve({error:'本次筛选已中断'});
+    if(m.op==='stop'){if(j===search310)search310=null;return Promise.resolve({ok:true})}
+    return inspect310(m,j).catch(e=>{if(j===search310)search310=null;return {error:e.message}});
+  }
   try{onExtension588(api310.runtime.onMessage,(m,s,send)=>{
     const j=search310;
     if(m?.pcp!=='inspect310'||!j||m.token!==j.token||s.id!==api310.runtime.id||!s.url?.startsWith(api310.runtime.getURL('away310.html')+'#'))return;
-    if(m.op==='stop'){search310=null;send({ok:true});return}
-    inspect310(m,j).then(send,e=>{search310=null;send({error:e.message})});return true;
+    receive310(m,j).then(send);return true;
   })}catch(err){swallow588('bridge.inspect',err)}
   let away306=null;
   function drop306(){
@@ -19236,7 +19325,7 @@ const now=Date.now();
   }
   // Live preview is a single short replay per settled battle. Search always resamples after hiding.
   function preview312(job,s,z){
-    if(!job.summary||document.hidden||search310&&Date.now()<search310.until)return;
+    if(!job.summary||document.hidden||job.errorUntil>Date.now()||search310&&Date.now()<search310.until)return;
     const start=s.lastTick,foe=z.foe,h=LEG[z.key];
     if(!Number.isSafeInteger(start)||start<=0){
       job.cancel312?.();
@@ -19289,14 +19378,29 @@ const now=Date.now();
         const t=Math.max(1,Math.ceil(d.elapsed/1000));
         job.summary.textContent='本场预测 · 北京时间 '+PCR.HM(d.start)+' 离线 · '+(d.elapsed==null?'超过 10 分钟':(t>=60?Math.floor(t/60)+'分':'')+(t%60?t%60+'秒':'')+'抓到');
       };
-      w.postMessage({raw,window310:10});
+      w.postMessage({raw:replaySave677(raw),window310:10});
     }).catch(fail);
+  }
+  // The official save may be wire-packed. Compare the original bytes for
+  // stability and only unpack a private worker copy when needed.
+  function replaySave677(raw){
+    if(!raw.includes('"mz"'))return raw;
+    const data=JSON.parse(raw);
+    if(data.fmt!==2||!data.mz)return raw;
+    const state=PCP.unpack(data);
+    // SaveWire can omit seen species already listed in the dex.
+    if(Array.isArray(data.mz.s)){
+      state.seen={};
+      for(const id of [...Object.keys(state.dex||{}),...data.mz.s])state.seen[id]=true;
+    }
+    if(Array.isArray(data.mz.o))state.pcOrder=data.mz.o.map(i=>Number.isSafeInteger(i)?state.mons[i]?.uid:i);
+    return JSON.stringify(state);
   }
   function show306(s,zone){
     const z=s.adv.zone;
     if(!zone||z.mch||z.mcap||z.wb||z.riddle||zone.zid==='493'||zone.elite&&zone.chroma!==2||s.adv.event)return drop306();
     const key=JSON.stringify([s.trainer.id,s.trainer.since,zone.key,s.team,s.eventTeams?.['zone:'+z.id],s.autoSwitch,s.buffs?.capture,s.bag166?.['razz-berry'],s.bag166?.['golden-razz-berry']]);
-    if(away306?.key===key){away306.track?.(s,zone);preview312(away306,s,zone);return}
+    if(away306?.key===key){away306.track?.(s,zone);if(away306.summary&&away306.verified)preview312(away306,s,zone);return}
     drop306();
     const el=document.createElement('div'),btn=document.createElement('button'),msg=document.createElement('span');
     const panel=document.createElement('div'),compare=document.createElement('button');
@@ -19308,7 +19412,7 @@ const now=Date.now();
     label.textContent='更多';label.style.cursor='pointer';
     more.append(label,btn,msg,compare,panel);
     el.append(more);boss201.insertBefore(el,boss201.lastChild);
-    if(!zone.chroma){
+    if(!zone.chroma&&!zone.elite&&!PCP.megaIds417.includes(+z.id)){
       const timer=document.createElement('button');
       timer.type='button';timer.style.cssText=btn.style.cssText;
       timer.textContent='只计时';
@@ -19322,27 +19426,35 @@ const now=Date.now();
         timer.disabled=true;
         try{
           const api=globalThis.browser||globalThis.chrome;
-          const ok=await api.runtime.sendMessage({pcp:'away309',minutes:Number(duration.value)});
+          const minutes=Number(duration.value);
+          const ok=api.runtime.launchAway677?await api.runtime.launchAway677({minutes,timer:true}):await api.runtime.sendMessage({pcp:'away309',minutes});
           if(!ok)throw Error();
           timer.disabled=false;timer.textContent='只计时';
         }catch{timer.disabled=false;timer.textContent='打开失败，重试'}
       };
       const scan=document.createElement('button');
       scan.type='button';scan.style.cssText=btn.style.cssText;
-      scan.textContent='自动筛选并关页';
+      const script=api310.runtime.id==='pcplanner-userscript';
+      duration.add(new Option('第一球','first'));
+      duration.setAttribute('aria-label','离线捕获目标');
+      duration.onchange=()=>{timer.hidden=duration.value==='first'};
+      scan.textContent=script?'筛选并离线':'自动筛选并关页';
       scan.onclick=async e=>{
         e.stopPropagation();
         if(!e.isTrusted||document.hidden||job!==away306||scan.disabled)return;
-        const minutes=Number(duration.value);
-  
+        const first=duration.value==='first',minutes=first?10:Number(duration.value);
         try{
-          const {key,tick}=snapshot310();
-          job.cancel312?.();job.round=null;
+          job.cancel312?.();job.round=null;job.errorUntil=0;
+          if(!tabOwner.tick()||AUTO.who&&AUTO.until>Date.now())throw Error('另一页或其他操作正在使用游戏');
+          const {key,tick,target}=snapshot310();
+          if(target!==+zone.foe||key!==awayKey677(s))throw Error('首领或队伍已变化，请等卡片更新');
           const token=crypto.randomUUID();
-          search310={key,tick,minutes,token,turn:0,until:Date.now()+600000};
+          const j=search310={key,tick,minutes,first,token,turn:0,until:Date.now()+600000};
           scan.disabled=true;
-          if(!await api310.runtime.sendMessage({pcp:'search310',token,minutes}))throw Error('请只保留一个未固定的游戏页');
-        }catch(err){search310=null;job.summary.textContent=err.message}
+          const options={pcp:'search310',token,minutes,first};
+          const ok=script?await api310.runtime.launchAway677(options,m=>receive310(m,j)):await api310.runtime.sendMessage(options);
+          if(!ok)throw Error(script?'请允许打开计时页':'请只保留一个未固定的游戏页');
+        }catch(err){search310=null;job.errorUntil=Date.now()+8000;job.summary.textContent=err.message||'未能打开计时页'}
         finally{scan.disabled=false}
       };
       const row=document.createElement('div');
@@ -19352,14 +19464,24 @@ const now=Date.now();
       duration.style.cssText='background:#203d55;color:white;border:1px solid #7297aa;border-radius:6px;padding:5px;font:inherit';
       scan.style.cssText+=';margin:0;padding:7px 9px';
       row.append(duration,scan);
+      const help=document.createElement('div');
+      help.style.cssText='font:12px/17px system-ui;color:#d0e1ec;padding:4px 0';
+      help.textContent='最多试 30 次。5 或 10 分钟从选中的离线起点算，第一球只看 10 分钟内的首次投球。筛选期间请留在计时页，找到后会离开游戏，倒计时结束再联网返回。';
+      more.insertBefore(help,btn);
       more.insertBefore(timer,panel);
-      el.prepend(summary,row);
-      preview312(job,s,zone);
+      const caution=document.createElement('div');
+      caution.style.cssText='font:12px/17px system-ui;color:#ffd994';
+      caution.textContent='自动切页有账号风险，预测不保证抓到。';
+      el.prepend(summary,row,caution);
+      job.verified=known677();
+      if(job.verified)preview312(job,s,zone);
+      else{scan.disabled=true;caution.hidden=true;summary.textContent='游戏版本未核对，仅可计时'}
     }
     btn.onclick=compare.onclick=async e=>{
       const comparing=e.currentTarget===compare;
       e.stopPropagation();
       if(job!==away306||btn.disabled)return;
+      if(!known677()){msg.textContent='游戏版本未核对，仅可计时';return}
       const raw=rawSave();
       if(!raw||raw!==saveRaw||saveApplied!==saveSequence){msg.textContent='存档同步中，稍后再试';return}
       job.stop308?.();job.track=job.refresh308=null;job.goal308=0;job.count=undefined;panel.replaceChildren();
@@ -19381,7 +19503,8 @@ const now=Date.now();
           const stamp='离线起点 · 北京时间 '+new Date(d.start).toLocaleTimeString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false});
           finish((d.elapsed!=null&&d.elapsed<=600000?(d.elapsed<=300000?'5':'10')+'分钟内 · ':'')+stamp+' · '+(d.elapsed==null?d.ms/36e5+'小时投'+d.balls+'球未捕获':'第'+(d.wins+d.loss+1)+'场 · 第'+d.balls+'球抓到 · 约'+Math.ceil(d.elapsed/60000)+'分钟')+'');
         };
-        w.postMessage(comparing?{compare:true,raw}:raw);
+        const input=replaySave677(raw);
+        w.postMessage(comparing?{compare:true,raw:input}:input);
       }catch{finish('无法加载模拟器')}
     };
   }
@@ -19432,6 +19555,7 @@ const now=Date.now();
     boss201?.remove();mini201?.remove();boss201=mini201=null;
   }
   function bossLive201(){
+    checkReceipt677();
     if(!document.hidden&&syncInFlight578())return;
     const S=parsedSave(),a=S?.adv;
     if(!a||paused||document.hidden||!snapshot20(false)||!S.trainer||navigator.onLine===false)return clearBoss201();

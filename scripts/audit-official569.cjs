@@ -12,8 +12,8 @@ const ROOT = path.resolve(__dirname, '..');
 const read = rel => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 const readJson = rel => JSON.parse(read(rel));
 
-function loadOfficialBundle(bundlePath, { timeout = () => 1, random } = {}) {
-  const src = fs.readFileSync(bundlePath, 'utf8');
+function loadOfficialBundle(bundlePath, { timeout = () => 1, random, instrument = s => s } = {}) {
+  const src = instrument(fs.readFileSync(bundlePath, 'utf8'));
   const noop = () => {};
   const fakeCtx = () => ({
     fillStyle: '', strokeStyle: '', globalAlpha: 1, font: '', textAlign: '', textBaseline: '', imageSmoothingEnabled: false,
@@ -87,7 +87,7 @@ function loadOfficialBundle(bundlePath, { timeout = () => 1, random } = {}) {
   } else {
     vm.runInContext(src, ctx, { filename: path.basename(bundlePath) });
   }
-  return { win: win.__OFF || win, src };
+  return { win: win.__OFF || win, src, storage };
 }
 
 // The Chroma table is closure-local (ve in 0.6.332, Le in 0.6.342).

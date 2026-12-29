@@ -1,0 +1,106 @@
+'use strict';
+// Use an unmodified, locally fetched public client as the oracle. Only the
+// in-memory test copy has a reset for its page clock and an event observer.
+// No network access, browser profile, login, real save or real account.
+const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
+const {loadOfficialBundle}=require('../scripts/audit-official569.cjs');
+const {client}=require('./client673.cjs');
+const read=f=>fs.readFileSync('chrome/'+f,'utf8');
+const file=process.env.PCP_OFFICIAL677||path.join(process.env.PCP_DIST633||'dist/boss677','public-06354-app.js');
+const day=Date.parse('2026-12-29T10:21:02+08:00');
+function official(){
+  assert.equal(client(file).id,'06354');
+  const {win:A,storage}=loadOfficialBundle(file,{instrument(src){
+    for(const marker of ['offline:dr,zonePool','g(Be)&&h++,Be.type==="victory"'])assert.equal(src.split(marker).length,2);
+    return src.replace('offline:dr,zonePool','newPage677:()=>{jr=null},offline:dr,zonePool')
+      .replace('g(Be)&&h++,Be.type==="victory"','Rs.observe677?.(Be,u-fs-v+1),g(Be)&&h++,Be.type==="victory"');
+  }});
+  const {Game:G,Adventure:B,LegendZones:L}=A;
+  A.UI={fmt:String};
+  function make({id=150,rank=5,speed=4,step=0,size=6,shiny=true,at=day,variant=0,tries=0,berry=false}={}){
+    let start=at;
+    // Find an open day/night and moon phase before generating a trail.
+    for(let k=0;k<68;k++){
+      G.setClock(start);if(!L.shut(id))break;
+      start+=12*3600000;
+    }
+    assert(!L.shut(id),'closed zone '+id);
+    const x=G.freshState();x.trainer={id:123+variant,since:1};x.lastTick=start;
+    G.sandbox(x,()=>{
+      B.ensure();x.adv.unlocked=101;x.adv.chapter=83;
+      const ids=[248,461,430,94,609,635].slice(0,size);
+      x.mons=ids.map((id,k)=>({...G.makeMon(id,100,{shiny}),uid:'m'+k,rank}));
+      x.team=x.mons.map(m=>m.uid);x.legTries={[id]:tries};x.autoSwitch=variant%2===0;
+      if(berry)x.buffs.capture={key:'golden-razz-berry',until:start+340000};
+      // Only grant access to enter a zone on the synthetic trainer.
+      const original=L.state;
+      try{L.state=()=>'open';assert.ok(B.startZone(id,0),'zone '+id)}finally{L.state=original}
+      x.adv.speed=speed;
+      G.setDice(G.awayDice(103+variant));
+      try{for(let k=0;k<step&&x.adv.zone;k++)B.step()}finally{G.setDice(null)}
+    });
+    G.setClock(null);assert(x.adv.zone,'already out '+id);
+    return x;
+  }
+  function cold(raw,ms,trace=false){
+    const data=JSON.parse(raw),id=data.adv.zone.foe??data.adv.zone.id;
+    B.newPage677();G.time=()=>data.lastTick+ms;
+    storage.clear();storage.setItem(A.CONFIG.SAVE_KEY,raw);
+    G.load();B.ensure();
+    const events=[];let balls=0,elapsed=null;
+    A.observe677=(e,at)=>{
+      if(elapsed!==null)return;
+      if(trace)events.push([at,e.type,e.enemy?.id,e.damage,e.move?.key,e.success,e.prob]);
+      if(e.type==='capture'&&e.zone&&e.enemy.id===id){
+        balls++;if(e.success)elapsed=at;
+      }
+    };
+    const o=B.offline(ms);
+    try{o.run()}finally{A.observe677=null}
+    assert.equal(o.failed,false);
+    assert.equal(!!o.sum.legend?.caught,elapsed!==null,'capture vs native summary');
+    if(elapsed!==null)assert(o.sum.captures.some(e=>e.id===id),'official capture absent');
+    return {id,balls,elapsed,events,steps:o.sum.steps};
+  }
+  return {A,make,cold,ids:L.ZONES.filter(z=>!z.mega&&!z.mch&&!z.wb&&!z.roam).map(z=>z.id)};
+}
+function worker(){
+  const c=vm.createContext({performance,console,structuredClone,location:{hostname:'pokecatch-online.app'}});
+  c.self=c;let output;
+  c.postMessage=m=>{output=m};
+  const run=code=>vm.runInContext(code,c);
+  run(read('combat-core569.js'));run(read('engine-data570.js'));run(read('giant-engine.js'));
+  c.importScripts=()=>{};
+  run(read('away306.js'));
+  run('const observe677=Adventure.observeAway;Adventure.observeAway=(e,at)=>{if(self.trace)trace.push([at-self.start,e.type,e.enemy?.id,e.damage,e.move?.key,e.success,e.prob]);observe677(e,at)}');
+  return (raw,minutes,first=false,trace=false)=>{
+    output=null;c.trace=trace?[]:null;c.start=JSON.parse(raw).lastTick;
+    c.onmessage({data:{raw,window310:minutes,first}});
+    assert(output&&!output.error,output?.error||'no response');
+    return {id:output.target,balls:output.balls,elapsed:output.elapsed,events:c.trace};
+  };
+}
+function verify(ref,sim,detail){
+  assert.equal(sim.id,ref.id);assert.equal(sim.balls,ref.balls,detail+' throws');
+  assert.equal(sim.elapsed,ref.elapsed,detail+' capture');
+  if(sim.events){
+    const at=ref.events.findIndex((e,k)=>JSON.stringify(e)!==JSON.stringify(sim.events[k]));
+    assert.equal(at,-1,detail+' event '+at+' '+JSON.stringify([ref.events[at],sim.events[at]]));
+    assert.equal(sim.events.length,ref.events.length,detail+' event count');
+  }
+}
+function audit(){
+  const {make,cold,ids}=official(),predict=worker();
+  let pass=0,events=0;const issues=[];
+  for(const id of ids){
+    for(let k=0;k<4;k++)try{
+      const x=make({id,step:[0,1,6,0][k],size:k===3?4:6,speed:k%2?1:4,rank:k===1?2:5,shiny:k!==3,variant:k,tries:k===2?251:0,berry:k===2});
+      const raw=JSON.stringify(x),ref=cold(raw,300000,true),sim=predict(raw,5,false,true);
+      verify(ref,sim,id+' case '+k);events+=ref.events.length;pass++;
+    }catch(e){issues.push([id,k,e.message.slice(0,145)])}
+  }
+  console.log(JSON.stringify({zones:ids.length,pass,events,failed:issues.length,issues:issues.slice(0,18)}));
+  assert.equal(issues.length,0);
+}
+module.exports={worker,official,verify,day};
+if(require.main===module)audit();

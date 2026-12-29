@@ -5,8 +5,20 @@ Date.now=()=>clock306;
 importScripts('giant-engine.js');
 const {Game,Adventure,CONFIG}=giantEngine;
 giantEngine.UI={fmt:String};
+// These rules apply only to the bundled offline replay. The live game is never patched.
+CONFIG.LEGEND_ZONE.RAGE_TEAM=true;
+Adventure.observeAway=observe306;
+Adventure.awayPity=(enemy,zone,species)=>{
+  if(!zone||zone.elite||zone.chroma||enemy.shiny||!(species.legendary||species.mythical))return 0;
+  const place=giantEngine.LegendZones.get(zone.id),p=CONFIG.LEGEND_PITY;
+  if(!place||place.mega||place.wb||!p)return 0;
+  return Math.max(0,(Game.S.legTries?.[enemy.id]||0)-p.FROM+1)*p.STEP;
+};
+let first677=false,miss677=false;
 let prob307;
 let balls306=0,wins306=0,loss306=0,target306,stop306,answer306;
+// The native loop enters a step with *any* time left. The first playable
+// millisecond is the start of the step plus one, even for a partial last step.
 function observe306(e,at){
   if(e.type==='victory')wins306++;
   if(e.type==="defeat"||e.type==="fled"&&e.lost)loss306++;
@@ -14,17 +26,18 @@ function observe306(e,at){
   if(e.type==='capture'&&+e.enemy.id===target306){
     balls306++;prob307=e.prob;
     if(e.success){answer306=at;throw stop306}
+    if(first677){miss677=true;throw stop306}
   }
   if(e.type==='zoneDone')throw Error('已离开目标战');
 }
 
 function replay307(s,ms){
-  balls306=wins306=loss306=0;prob307=answer306=null;
+  balls306=wins306=loss306=0;prob307=answer306=null;miss677=false;
   target306=+(s.adv.zone.foe??s.adv.zone.id);clock306=s.lastTick+ms;stop306={};
   const start=s.lastTick;
   let summary;
   try{Game.sandbox(s,()=>{summary=Adventure.simulate(ms)})}catch(e){if(e!==stop306)throw e}
-  if(answer306==null&&!summary?.steps)throw Error('当前战斗未推进');
+  if(!miss677&&answer306==null&&!summary?.steps)throw Error('当前战斗未推进');
   return {start,ms,target:target306,balls:balls306,wins:wins306,loss:loss306,elapsed:answer306==null?null:answer306-start,p:prob307};
 }
 // A run ends on capture. Divide by the exposure actually simulated, including losses.
@@ -83,6 +96,7 @@ self.onmessage=({data:input})=>{
     const s=JSON.parse(raw),z=s.adv?.zone;
     if(!z||z.mch||z.riddle||z.wb||+z.id===493||z.elite&&z.chroma!==2||s.adv.event||s.adv.pending||s.adv.paused)throw Error('请进入普通传说捕获战');
     if(!s.trainer?.id||s.trainer.since==null||!(s.lastTick>0&&Number.isSafeInteger(s.lastTick))||!s.team?.length||!s.mons?.length)throw Error('缺离线起点或队伍');
+    first677=input?.first===true&&[5,10].includes(input?.window310);
     const ms=Math.min([5,10].includes(input?.window310)?input.window310*60000:8*3600000,CONFIG.OFFLINE_MAX_MS);
 
     if(input?.speed){
