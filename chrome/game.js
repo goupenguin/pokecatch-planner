@@ -14575,10 +14575,10 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       text:offers.length?'正在合排 · 好友可借 '+offers.length+' 只':'正在核对可上场队员'};
     const valid=()=>s.friend472===a&&matches()&&validEntry411(s)&&visible(pk)&&!paused&&!pureAFK&&PREF.mark&&!document.hidden&&
       !ugPinned8&&owner===PCP.ugOwner(saveSnapshot);
-    const finish=text=>{
+    const finish=(text,terminate=false)=>{
       if(s.friend472!==a)return;
       a.filling617=false;
-      if(active472===a)stopFriend472(text==='合排未完成 · 保留原队');
+      if(active472===a)stopFriend472(terminate);
       s.running=false;s.done=true;a.text=text;
       if(valid()||(s===opening&&!s.cancelled&&pk.isConnected&&pk.classList.contains('open'))){
         showFriend472(a);s.painted20=true;
@@ -14601,11 +14601,13 @@ function ugGain514(cmp,goal,planned=false,detail=false){
        tempo647:!!(plain&&!plain.stale&&plain.tempo647&&!plain.tempo647.limited),
        capture:f.k==='boss'&&(f.mode575?!!f.mode575.chroma:PCC.bossStage('boss|'+f.bid+'|6'+(f.elite?'|e':''),snap)?.endsWith(':capture'))};
     const key=friendKey507(owner,day,target,msg);
-    const fail=()=>{if(a===active472)finish('合排未完成 · 保留原队')};
+    const fail=()=>{if(a===active472)finish('合排未完成 · 保留原队',true)};
+    const timeout=()=>{if(a===active472)finish('借宠还没比完，已保留原队',true)};
     const apply=async(data,cached=false)=>{
         if(a!==active472||!data||data.t==='prog'||data.t==='warmed566')return;
         if(!cached&&(ug?(data.gen!=null&&data.gen!==a.reqId582):(data.reqId582!=null&&data.reqId582!==a.reqId582)))return;
         if(data.t==='idle'){if(ug)fail();return}
+        if(f.k==='boss'&&data.error&&data.limited676){timeout();return}
         if(data.error||data.t==='fail'||ug&&(data.res?.budgetLimited||data.res?.unverified507||data.res?.err)||(!ug&&!data.result)){fail();return}
         if(ug&&data.t!=='done')return;
         a.filling617=true;
@@ -14671,7 +14673,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       }
     }
     if(previous){apply(previous,true);return true}
-    a.timer=setTimeout(fail,Math.max(1,deadline-Date.now()));
+    a.timer=setTimeout(f.k==='boss'&&offers.length?timeout:fail,Math.max(1,deadline-Date.now()));
     const getFriendWorker582=friendWorker582?Promise.resolve(friendWorker582):
       createPCPWorker('worker.js').then(w=>{friendWorker582=w;return w});
     getFriendWorker582.then(worker=>{

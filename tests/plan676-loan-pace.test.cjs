@@ -11,11 +11,15 @@ const team=mons.map(x=>x.u);
 const snap={seed:{id:'test676',since:1},mons,team,dexShiny:[],dexCaught:[],elite:{},story:{chapter:101,unlocked:101,badges:[]},under:{slots:[]}};
 const loan=(u,i,group=u)=>({u,i,group,borrowed:true,r:5,l:100,s:1,sb:.12,statMult:1.10});
 const loans=[loan('fast',409),loan('safe',142),loan('third',376)];
-async function worker(offers=loans,opt={}){
+async function request(offers=loans,opt={}){
  let msg;
  global.postMessage=r=>{if(!['prog','idle'].includes(r.t))msg=r};
  await global.onmessage({data:{t:'friends472',kind:'boss',snap,base:'data/',bid:145,normal:true,rule:C.BOSSRULE.plain,
    reqId582:676,current:team,team,tempo647:true,offers,...opt}});
+ return msg;
+}
+async function worker(offers=loans,opt={}){
+ const msg=await request(offers,opt);
  assert(!msg?.error,msg?.error);
  assert.equal(msg.reqId582,676);assert.equal(msg.result.team.length,6);
  return msg.result;
@@ -83,6 +87,27 @@ async function worker(offers=loans,opt={}){
  const five=await check((g,n)=>sim(n,{own:80,fast:50,safe:60,third:35}[g]),null,
    {current,snap:{...snap,mons:mons.slice(0,5)},team:team.slice(0,5)});
  assert(five.retained);assert.deepEqual(five.team,current);
+ const fill={snap:{...snap,mons:mons.slice(0,5),team:team.slice(0,5)},team:team.slice(0,5),current:[]};
+ // Short all-wins can disappear in both full replays. Rank the verified
+ // win counts before considering pace, even without a six-member reference.
+ const near=(g,n)=>sim(n,{own:80,fast:15,safe:40,third:60}[g],
+   n===2000?n-({fast:5,safe:1,third:3,own:8}[g]):n);
+ const nearPick=await check(near,'safe',fill);
+ assert.equal(nearPick.trial.wins,3998);
+ const best=await check((g,n)=>sim(n,n===2000&&g==='fast'?50:{own:80,fast:20,safe:30,third:60}[g]),'safe',
+   {...fill,priorityFriends:{mode:'prefer',groups:['safe','third']}});
+ assert(best.priorityFriend633);
+ const quick=record.filter(x=>x.n===48||x.n===512);
+ assert.equal(quick.length,new Set(quick.map(x=>x.k+':'+x.n)).size,'re-screened a preferred guest');
+ scenario=near;record=[];
+ const short=await request(loans,{...fill,deadline:Date.now()+800});
+ assert(short.limited676&&!short.result,'unfinished screening is not a missing member');
+ assert(!record.some(x=>x.n===2000),'started a long replay after the cutoff');
+ const kept=await check(near,null,{...fill,current,deadline:Date.now()+800});
+ assert(kept.limited676&&kept.retained);assert.deepEqual(kept.team,current);
+ const empty=await request([],{...fill,deadline:Date.now()+800});
+ assert.equal(empty.error,'可上场成员不足');assert(!empty.limited676);
+ console.log('PASS mandatory guest: verified wins before pace, preferred guest reuse and deadline safety');
  // Incomplete results never authorize replacement, even if the ratio is 1.
  await check((g,n,seed)=>g!=='own'&&n===512?sim(96,5):fast(g,n,seed),null);
  // A non-perfect reference keeps the existing win-first path.
@@ -109,4 +134,25 @@ async function worker(offers=loans,opt={}){
  assert.deepEqual(selected.trial,final.trial);
  assert(selected.trial.meanWinSteps<previous.trial.meanWinSteps);
  console.log('PASS two unbeaten loans',previous.trial.meanWinSteps,selected.trial.meanWinSteps);
+
+ // Five owned + a compulsory guest. Short trials put Aerodactyl first,
+ // but the two independent 2,000-fight replays expose six losses.
+ const own5=mons.slice(0,5).map(x=>({...x,r:3,l:98})),ids5=own5.map(x=>x.u);
+ const vacant={snap:{...snap,mons:own5,team:ids5},team:ids5,current:[]};
+ const finalSlot=[{...loan('a',142),l:96,statMult:1},{...loan('b',376),statMult:1}];
+ const verify5=g=>C.raidReplay91(145,[...own5,g],C.shinyCtx(vacant.snap));
+ const old5=C.friends472(145,own5,finalSlot,ctx,C.BOSSRULE.plain,ids5);
+ assert.equal(old5.borrowed,'a');assert.equal(old5.trial.wins,512);
+ const [miss,perfect]=finalSlot.map(verify5);
+ assert.equal(miss.trial.wins,3994);assert.equal(perfect.trial.wins,4000);
+ for(const current of [[],ids5]){
+   const best5=await worker(finalSlot,{...vacant,current});
+   assert.equal(best5.trial.n,4000,'never present the 512-trial screen as the completed team');
+   assert.equal(best5.borrowed,'b');assert.deepEqual(best5.trial,perfect.trial);
+   if(current.length)assert.deepEqual(best5.team,[...current,'b']);
+ }
+ const restricted=await worker(finalSlot,{...vacant,priorityFriends:{mode:'only',groups:['a']}});
+ assert.equal(restricted.borrowed,'a');assert.deepEqual(restricted.trial,miss.trial);
+ assert.equal(C.bossPace514(restricted),'','six losses must not be called a perfect team');
+ console.log('PASS mandatory guest: 512/512 short favourite lost 6/4000, confirmed 4000/4000 selected');
 })().catch(e=>{console.error(e);process.exitCode=1});
