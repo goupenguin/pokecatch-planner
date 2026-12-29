@@ -20,6 +20,76 @@ onmessage=async e=>{const m=e.data;if(!m)return;
     return;
   }
   if(m.t!=='run')return;try{const deadline=Math.min(Date.now()+28000,m.deadline||Infinity),snap=m.snap;if(!snap||!Array.isArray(snap.mons))throw new Error('nosnap');
+  if(m.taste680){
+    if(!self.PCP)importScripts((self.__PCP_BASE||'')+'core.js');
+    await ensure(m.base);
+    const {uid,builds,mode,day,bloc}=m,match=u=>String(u)===String(uid);
+    const selected=snap.mons.find(x=>match(x.u));
+    if(!selected||day!==PCP.ugDate()||!builds?.length||builds.length>4)throw Error('invalid taste comparison');
+    const finish=(note,scores)=>postMessage({t:'done',scores,note});
+    const replace=(team,x)=>team.map(a=>!match(a.u)?a:{...a,taste:{h:x.minus,up:{[x.plus]:25},sw:{},n:25}});
+    const tasteDeadline=Math.min(Date.now()+55000,m.deadline||Infinity);
+    if(mode==='tower'){
+      if(typeof PCT==='undefined')importScripts(...['tower-engine.js','tower.js'].map(file=>(self.__PCP_BASE||'')+file));
+      const week=PCT.weekKey(snap.lastTick||Date.now());
+      if(week!==PCT.weekKey(Date.now()))return finish('等本周存档同步后再试。');
+      let entered=false;
+      const results=builds.map(x=>{
+        const copy={...snap,mons:replace(snap.mons,x)};
+        const runs=[1,2,3].map(seed=>PCT.run(copy,week,seed,null,tasteDeadline));
+        if(runs.some(r=>r.entered.some(([id])=>match(id))))entered=true;
+        return (runs.reduce((sum,r)=>sum+r.floor,0)/runs.length).toFixed(1)+' 层';
+      });
+      return entered?finish('本周从头打 · 每种口味模拟 3 趟取平均',results):finish('这周试算的队伍里，这只没有上场。');
+    }
+    const load=async names=>{
+      const values=await Promise.all(names.map(k=>fetch(m.base+k+'.json').then(r=>r.json())));
+      PCC.setData(Object.fromEntries(names.map((k,i)=>[k,values[i]])));
+    };
+    if(mode==='boss')await load(['live','boss','taste','xp']);
+    if(mode==='under')await load(['ug','xp','taste','live','boss','rewards']);
+    const sh=PCC.shinyCtx(snap),byId=u=>snap.mons.find(x=>String(x.u)===String(u));
+    const teams=snap.eventTeams||{};
+    if(mode==='bloc'){
+      const team=(teams.bloc||[]).map(byId);
+      if(!team.some(a=>a&&match(a.u))||team.some(a=>!a)||!PCB.legal(team))return finish('请先核对方块队伍。');
+      const attempt=snap.bloc?.played===day?Math.min(2,(snap.bloc.runs??1)+1):1;
+      return finish('今日方块 · 第 '+attempt+' 次模拟 · '+(tables403.species.sp[bloc.boss]?.n||''),builds.map(x=>{
+        const a=PCB.todayResult(replace(team,x),+bloc.boss,bloc.taste,a=>sh.bonus(a)||0,day,attempt);
+        return a.got+' 块 ＋ 彩虹 '+a.rb+' 颗 · 伤害 '+Math.round(a.dmg);
+      }));
+    }
+    if(mode==='boss'){
+      const curFoe=+snap.cur?.foe;
+      const inBoss=curFoe>0&&PCC.bossIdx(curFoe)>=0;
+      const id=inBoss?curFoe:+(snap.program8?.mega||0);
+      if(!id||PCC.bossIdx(id)<0)return finish('请先进入要比较的首领区域。');
+      PCC.setTiers(snap);
+      const ids=inBoss&&snap.zoneTeam218?.length?snap.zoneTeam218:PCC.raidIds417(snap,id);
+      const team=PCC.zoneTeam164(snap,ids,id,inBoss?snap.cur?.elite:undefined);
+      if(!team.some(a=>match(a.u))||team.length!==ids?.length)return finish('请核对这只是否在首领队里，借宠是否可用。');
+      if(inBoss&&!PCC.setBattleMode(id,+snap.cur.elite||0,!!snap.cur.chroma))return finish('当前首领难度无法核实。');
+      return finish((tables403.species.sp[id]?.n||'首领')+' · 各模拟 400 场',builds.map(x=>{
+        const r=PCC.bossWin(id,replace(team,x),sh,400,{trialSeed:680});
+        if(r.invalid||r.trial?.n!==400)throw Error('boss');
+        return '胜 '+r.trial.wins+'/400 · '+(r.trial.wins/4).toFixed(2)+'%';
+      }));
+    }
+    if(mode==='under'){
+      const slot=snap.under?.slots?.find(s=>s?.mons?.some(match));
+      const entry=Object.entries(teams).find(([k,v])=>k.startsWith('under:')&&v.some(match));
+      const bay=slot?.bay??Number(entry?.[0].slice(6)),theme=slot?.theme||snap.under?.next?.[bay];
+      const team=(slot?.mons||entry?.[1]||[]).map(u=>slot?.loan520?.u===u?{...slot.loan520,borrowed:true}:byId(u));
+      if(!theme||team.length!==3||team.some(a=>!a)||!PCC.canEngUg(theme,team))return finish('未读到这只所在的地下三人队、借宠或主题。');
+      const start=slot?.from||PCP.ugStart(snap)||1;
+      return finish('地下从 '+start+' 层开始 · 各模拟 12 趟'+(slot?' · 仅供返队后参考':''),builds.map(x=>{
+        const result=PCC.ugDepth(theme,replace(team,x),sh,start,12,680);
+        if(!Number.isFinite(result))throw Error('underground');
+        return result.toFixed(1)+' 层';
+      }));
+    }
+    throw Error('unknown mode');
+  }
   if(m.graduate403){
     if(!['bloc','candy'].includes(m.kind)||!/^\d{4}-\d{2}-\d{2}$/.test(m.day))throw Error('invalid-event');
     if(!self.PCP)importScripts((self.__PCP_BASE||'')+'core.js');

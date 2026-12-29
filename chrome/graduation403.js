@@ -20,7 +20,7 @@ function otherTaste564(m,plus){
   return best;
 }
 function target(m,k,h){
-  const down=h||(k==='atk'?'spa':'atk');
+  const down=m.taste?.h==='spe'&&k!=='spe'?'spe':h||(k==='atk'?'spa':'atk');
   return {...m,l:100,r:5,taste:{h:down,up:{[k]:25},sw:{},n:25},plus:k,minus:down};
 }
 const metric=m=>m.l+101*(m.r||0);

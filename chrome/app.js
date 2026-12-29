@@ -385,6 +385,7 @@ pcpAppBus588.on(document,'click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;pcpAppBus588.on(document,'click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b||b.disabled||b.getAttribute('aria-disabled')==='true')return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(e){report588('bridge.reset',e)}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   pcpAppBus588.on(window,'message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['6.5.37','彩虹糖口味预览支持将减速度与双攻路线放在同一串抽卡里比较，按方块、糖厂、对战塔、首领和地下实际试算收益与糖果成本；已抽到减速度的个体直接保留，不再催洗。'],
   ['6.5.36','首领借宠五只补位4000场复测与不重排，超时保留原队可续换，难关首领初筛补查高伤'],
   ['6.5.35','慢设备换队提速减卡，修复缺宠全箱滚动与好友切页'],
   ['6.5.34','首领没有预设队伍时，先和实际出战的冒险队比胜率。原始固拉多等首领换队少切换好友页，找不到指定个体时不再滚完整个箱子。'],
@@ -8103,12 +8104,13 @@ function showBoxCare(view,el,m,snap){
     if(plan.preview.length){
       const fold=add('details',''),stats=careData.taste.rules.stats;
       fold.dataset.pcp='taste-preview';
-      add('summary','接下来三颗 · 已用 '+m.td+' 颗彩虹糖',fold).style.cursor='pointer';
+      add('summary',(plan.builds.length>1?'比较减速度 · ':'')+'接下来三颗 · 已用 '+m.td+' 颗彩虹糖',fold).style.cursor='pointer';
       plan.preview.forEach((x,i)=>{
         const line=add('div','第 '+(i+1)+' 颗　↑'+stats[x.up]+'　↓'+stats[x.h],fold);
         if(!plan.keep&&plan.route?.n===i+1)line.style.color='#85edb5';
       });
       add('small',plan.detail,fold);
+      PCP.tasteCompare680(fold,m,snap,plan,file=>spawnWorker588(file,'taste680',true),'data/',()=>CFST.day,()=>SNAP===snap);
     }
   }else{
     const advice=PCB.banAdvice([m],C.shinyCtx(snap).bonus)[0];

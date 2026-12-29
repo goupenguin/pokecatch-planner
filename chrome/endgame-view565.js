@@ -60,8 +60,9 @@ function bestOwnedMap(snap){
   return map;
 }
 function analyzeMon(entry,ownedMap,snap,C,D){
-  const [i,s,plus,minus,candy,bloc,ug,raid]=entry;
+  const [i,s,plus,baseMinus,candy,bloc,ug,raid]=entry;
   const key=i+':'+s,hit=ownedMap.get(key),m=hit?.m||null;
+  const minus=m?.taste?.h==='spe'&&plus!=='spe'?'spe':baseMinus;
   const total=candy.length+bloc.length+ug.length;
   const where=D.whole403?.mons?.[i]?.where||'';
   if(!m)return {key,i,s,plus,minus,candy,bloc,ug,raid,total,where,m:null,status:'missing',deficit:'未拥有',needTaste:25,rainbow:0};
