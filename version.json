@@ -1,11 +1,10 @@
 {
-  "version": "6.5.28",
-  "summary": "6.5.28：首领按能上场的队伍推荐，模拟全胜时优先显示用时短的，输一场也写清胜场。借宠时点头像下的名字就能优先选这位好友。",
-  "sha256": "b364f4fba1024d03b26da6182db0a00fdb351140dae2f316bfabc8339c906b73",
-  "firefoxSha256": "a4cac87567f7281b122d6d70225dc4f397f0ce212ef387981886715996f21387",
-  "userscriptSha256": "e69e3d0ff1797ef165d469c4c6b429f9c5cfc8b4ca89abd7aa7cef5f51c37d07",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/71620a3ba982378efaee954b4eb1f96cbd8a05fa/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/71620a3ba982378efaee954b4eb1f96cbd8a05fa/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/71620a3ba982378efaee954b4eb1f96cbd8a05fa/pcplanner.user.js",
-  "revision": "71620a3ba982378efaee954b4eb1f96cbd8a05fa"
+  "version": "6.5.29",
+  "summary": "6.5.29：每日闪光团战不再因已借用的卡片反复报错。换队按钮固定在推荐卡底部，名单只列一次。零阶、一阶选红线时也能手动喂糖。",
+  "sha256": "4c7457691d048ed94a821764adb8f799b766746b5572b3dbd7ade4bd0babc6c7",
+  "firefoxSha256": "5682f231411bb2337a6b521f552751c586e36dbb6552f739352dd714cd8117e7",
+  "userscriptSha256": "25e625d576302539a5b22b707ab1bcec046678f1be5ac8ac6dc98d30d3e7f047",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
