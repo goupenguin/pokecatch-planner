@@ -255,21 +255,40 @@
     return plan;
   }
 
-  // Every flat EventTeam editor uses the same native insert/replace protocol.
+  // The adventure party swaps two slots. EventTeam instead shifts all the
+  // intervening cards by one. Both use the same ownership and replacement checks.
   // Only the first proven step is dispatched. The next one uses actual slots.
-  function planEventOps(current,target,members,rule,{daily=false,legalTeam}={}){
+  function planEventOps(current,target,members,rule,{daily=false,legalTeam,swap=false}={}){
     if(target.length>current.length||new Set(target).size!==target.length)throw Error('队伍格数或成员重复异常');
     if(current.every((u,i)=>u===(target[i]||'')))return [];
     const borrowed=u=>u.startsWith('f:')||members?.get(u)?.borrowed;
-    if(legalTeam&&current.length===target.length){
-      const active=current.filter(Boolean),present=new Set(active),wanted=new Set(target);
-      const canUse=ids=>ids.every(u=>members.has(u))&&(daily||ids.filter(borrowed).length<=1)&&legalTeam(ids.map(u=>members.get(u)));
-      if(active.length!==present.size||!target.every(Boolean)||!canUse(target))throw Error('队员或上场条件已变化');
-      const missing=target.filter(u=>!present.has(u));
-      if(!missing.length)return insertion677(current,target);
-      const gap=current.indexOf(''),free=current.map((_,i)=>i).filter(i=>current[i]&&!wanted.has(current[i]));
+    const active=current.filter(Boolean),present=new Set(active),wanted=new Set(target);
+    const canUse=ids=>ids.every(u=>members.has(u))&&(daily||ids.filter(borrowed).length<=1)&&legalTeam(ids.map(u=>members.get(u)));
+    if(active.length!==present.size||!target.every(Boolean)||legalTeam&&!canUse(target))throw Error('队员或上场条件已变化');
+    const missing=target.filter(u=>!present.has(u));
+    const gap=current.indexOf(''),free=current.map((_,i)=>i).filter(i=>current[i]&&!wanted.has(current[i]));
+    if(!missing.length&&!free.length){
+      if(swap){
+        const to=target.findIndex((uid,i)=>current[i]!==uid);
+        if(to<0)return [];
+        const uid=target[to],from=current.indexOf(uid),expected=current.slice();
+        [expected[from],expected[to]]=[expected[to],expected[from]];
+        return [{type:'move',uid,to,expected}];
+      }
+      const ops=insertion677(active,target);
+      if(ops.length)while(ops[0].expected.length<current.length)ops[0].expected.push('');
+      return ops;
+    }
+    if(legalTeam&&missing.length){
       const replace=(uid,to)=>{
-        if(daily&&!!borrowed(current[to])!==!!borrowed(uid))return;
+        if(daily){
+          // Native split raids reserve the last card on a full side at
+          // pointermove, regardless of which card the pointer is over.
+          const loan=!!borrowed(uid);
+          const side=active.filter(u=>!!borrowed(u)===loan);
+          if(!!borrowed(current[to])!==loan||
+             side.length>=(loan?4:2)&&current[to]!==side.at(-1))return;
+        }
         const expected=current.slice();expected[to]=uid;
         if(canUse(expected.filter(Boolean)))return [{type:'replace',uid,to,expected}];
       };
@@ -285,19 +304,31 @@
           if(swap)return swap;
         }
       }
-      if(!daily){
-        const plan=missing.length===1?new Map([[gap<0?free[0]:gap,missing[0]]]):
-          alignReplacements(current,target,present,wanted);
+      if(!daily&&current.length===target.length){
+        const aligned=swap||missing.length===1||!active.some(u=>wanted.has(u))
+          ?null:alignReplacements(current,target,present,wanted);
+        const pick=i=>{
+          if(missing.length===1)return missing[0];
+          if(aligned)return aligned.get(i);
+          // Close the current chain of swaps without joining unrelated cycles.
+          if(swap)while(present.has(target[i]))i=current.indexOf(target[i]);
+          return target[i];
+        };
+        const append=uid=>{
+          const next={type:'add',uid,to:gap};
+          if(gap===active.length){next.expected=current.slice();next.expected[gap]=uid}
+          return [next];
+        };
         // Native taps append at the first gap. Never drag onto an away placeholder.
         if(gap>=0){
-          const uid=plan.get(gap);
-          if(uid&&canUse([...active,uid]))return [{type:'add',uid,to:gap}];
+          const uid=pick(gap);
+          if(uid&&canUse([...active,uid]))return append(uid);
         }
         for(const i of free){
-          const op=replace(plan.get(i),i);
+          const op=replace(pick(i),i);
           if(op)return op;
         }
-        if(gap>=0)for(const uid of missing)if(canUse([...active,uid]))return [{type:'add',uid,to:gap}];
+        if(gap>=0)for(const uid of missing)if(canUse([...active,uid]))return append(uid);
       }
       // Form restrictions can prevent an otherwise optimal assignment.
       for(const direct of [true,false])for(const uid of missing)for(const i of free){
@@ -307,38 +338,26 @@
       }
       // Two outgoing forms can both block the same newcomer. Clear only
       // the blocker, never a retained member. Split raids own two sublists.
-      if(!daily){
+      if(!daily&&current.length===target.length){
         const i=free.find(i=>missing.some(uid=>!canUse([current[i],uid])));
         if(i==null)throw Error('没有可安全替换的位置，请核对队伍');
         return [{type:'remove',uid:current[i],to:i}];
       }
     }
-    // Split and incomplete legacy editors expose a separate append policy.
-    // Preserve selected loans even when their native offer is no longer listed.
-    if(current.length===target.length&&current.every(Boolean)&&new Set(current).size===current.length){
-      const to=target.findIndex((uid,i)=>uid!==current[i]);
-      if(to>=0&&target[to]&&!borrowed(current[to])&&!borrowed(target[to])&&
-         target.every((uid,i)=>i===to||current[i]===uid))
-        return [{type:'replace',uid:target[to],to}];
+    // A split raid may request fewer than six allies. Only remove surplus
+    // members. Keep all wanted cards, even when their order still differs.
+    if(!legalTeam&&current.length===target.length&&current.every(Boolean)&&free.length===1){
+      const to=free[0],uid=target[to];
+      if(!borrowed(current[to])&&!borrowed(uid)&&target.every((u,i)=>i===to||current[i]===u))
+        return [{type:'replace',uid,to}];
     }
-    const keep=new Set();
-    for(const uid of current){
-      if(uid&&uid===target[keep.size])keep.add(uid);
+    if(free.length){
+      const to=free.at(-1);
+      return [{type:'remove',uid:current[to],to}];
     }
-    const ops=[];
-    for(let i=current.length-1;i>=0;i--){
-      const uid=current[i];
-      if(uid&&!keep.has(uid)&&!(borrowed(uid)&&target.includes(uid)))ops.push({type:'remove',uid,to:i});
-    }
-    if(ops.length)return ops;
-    for(const [i,uid] of target.entries()){
-      if(!current.includes(uid)){
-        const to=daily?i:current.findIndex(u=>!u);
-        return [{type:'add',uid,to}];
-      }
-    }
-    const to=target.findIndex((u,i)=>u!==current[i]);
-    return to<0?[]:[{type:'move',uid:target[to],to}];
+    const uid=missing[0];
+    if(gap<0||!uid)throw Error('没有可安全替换的位置，请核对队伍');
+    return [{type:'add',uid,to:daily?target.indexOf(uid):gap}];
   }
 
   async function runEvent({picker,read,slots,target,members,rule,daily,legalTeam,check,locate,drag,settle,progress}){
@@ -356,19 +375,22 @@
       progress(op);
       const cell=type==='add'||type==='replace'?await locate(uid):slots()[before.indexOf(uid)];
       check();
-      const changed=()=>JSON.stringify(read())!==sig;
+      const different=row=>row.length!==size||row.some((uid,i)=>uid!==before[i]);
+      const changed=()=>different(read());
       if(changed())throw Error('队伍发生变化，请重新配队');
       if(!ready(cell,uid))throw Error('找不到可上场的队员，请检查筛选、占用和组队限制');
       // A bare legacy grid has no native append control for an empty
       // placeholder. Seat directly there, then use its drag protocol.
       if(type==='add'&&slots()[to]?.matches('.evt-gone')&&!picker.querySelector('#evt-foot')&&
          !before.some(Boolean)&&cell.closest('#evt-pc'))dragOnly=true;
+      let tapped=false;
       if(type!=='move'&&type!=='replace'&&!dragOnly){
         if(!tapEl(cell,check))throw Error('队员状态已变化，请点继续换队');
         check();
-        if(!changed()&&!await waitSlots(picker,changed,60))dragOnly=true;
+        tapped=changed()||await waitSlots(picker,changed,60)||changed();
+        if(!tapped)dragOnly=true;
       }
-      if(!changed()){
+      if(!tapped){
         check();
         if(!ready(cell,uid))continue;
         await drag(cell,to,step,changed,type);
@@ -376,63 +398,39 @@
       if(settle)await settle();
       // Give inputs, cancellation, paint and save receipts a turn on slow
       // devices. Check the entire expected lineup again after yielding.
-      if(legalTeam&&performance.now()-since>=14&&changed()&&
-         read().some((uid,i)=>uid!==target[i])){
-        await new Promise(r=>setTimeout(r,0));
+      let after=read();
+      const matchesTarget=row=>row.length===size&&row.every((uid,i)=>uid===(target[i]||''));
+      if(legalTeam&&performance.now()-since>=14&&different(after)&&!matchesTarget(after)){
+        if(globalThis.scheduler?.yield)await globalThis.scheduler.yield();
+        else await new Promise(r=>setTimeout(r,0));
         since=performance.now();
+        after=read();
       }
       check();
       // Never continue after an unrelated external edit; allow legitimate
       // native in-place replacement (occupied drag target or species/Mega cap).
-      if(changed()){
-        const after=read();
+      if(different(after)){
         if(type==='replace'||op.expected){
           const expected=op.expected||target;
           if(after.length!==expected.length||after.some((id,i)=>id!==expected[i]))
             throw Error('队伍在换队途中变了，请点继续换队');
-          if(!op.expected)return;
+          if(matchesTarget(after))return;
           continue;
         }
-        const beforeList=before.filter(Boolean),beforeSet=new Set(beforeList);
+        const beforeList=before.filter(Boolean);
         const actual=after.filter(Boolean);
-        const bad=type==='remove'
-          ?(actual.includes(uid)||actual.length!==beforeList.length-1||actual.some(u=>!beforeSet.has(u)))
-          :type==='add'
-            ?(!actual.includes(uid)||actual.some(u=>u!==uid&&!beforeSet.has(u))||actual.length<beforeList.length||actual.length>beforeList.length+1)
-            :(actual.length!==beforeList.length||actual.some(u=>!beforeSet.has(u)));
-        if(bad)throw Error('队伍在换队途中变了，请点继续换队');
+        // Removal compacts slots. An append may be placed before the
+        // guests in a split raid. Neither permits reordering retained cards.
+        const kept=type==='remove'?beforeList.filter(u=>u!==uid):beforeList;
+        const rest=type==='remove'?actual:actual.filter(u=>u!==uid);
+        if(type==='add'&&actual.length!==rest.length+1||rest.length!==kept.length||
+            rest.some((u,i)=>u!==kept[i]))
+          throw Error('队伍在换队途中变了，请点继续换队');
       }
     }
     throw Error('编队仍有变化，请继续换队');
   }
-  // Each main-party drag is planned against the freshly rendered slots.
-  // Prefer replacing the conflicting outgoing form directly. Only remove
-  // a member first if no single legal swap can resolve a multi-form conflict.
-  function storyMove(current,wanted,by,PCC){
-    const present=current.filter(Boolean),keep=new Set(wanted);
-    const legal=list=>PCC.teamLegal(list.filter(Boolean).map(uid=>by.get(uid)),PCC.BOSSRULE.plain);
-    if(present.some(u=>!by.has(u)))throw Error('队伍成员已变化，请重新计算');
-    const missing=wanted.filter(u=>!present.includes(u));
-    const outgoing=current.map((u,i)=>u&&!keep.has(u)?i:-1).filter(i=>i>=0);
-    for(const uid of missing){
-      const at=wanted.indexOf(uid),empty=current.indexOf(null);
-      const choices=[...outgoing];
-      if(empty>=0)choices.push(empty);
-      if(choices.includes(at))choices.unshift(at);
-      for(const to of choices){
-        const next=current.slice();next[to]=uid;
-        if(legal(next))return {uid,to};
-      }
-    }
-    if(outgoing.length&&present.length>1){
-      const i=outgoing.find(i=>missing.some(u=>!legal([current[i],u])))??outgoing.at(-1);
-      return {uid:current[i],remove:true};
-    }
-    if(missing.length)throw Error('没有可用位置，请核对队伍限制');
-    const to=wanted.findIndex((u,i)=>current[i]!==u);
-    return to<0?null:{uid:wanted[to],to};
-  }
-
+  // Adventure has its own gesture targets and save receipt. Trailing vacancies are null.
   async function runMainParty({wanted,by,PCC,ids,names,sayProg,check,slots,signature,same,setTeamReadSlots,
     readFullSaveForTeam,offerSave,sleep,setTeamFindCell,setTeamDrag,onChange}){
       const seen=new Map();
@@ -451,11 +449,13 @@
           if(signature()===sig)return {ok:false,msg:'界面顺序正确，游戏存档尚未确认'};
           continue;
         }
-        const move=storyMove(current,wanted,by,PCC);
+        if(current.some(u=>u&&!by.has(u)))throw Error('队伍成员已变化，请重新计算');
+        const rule=PCC.BOSSRULE.plain;
+        const [move]=planEventOps(current.map(u=>u||''),wanted,by,rule,{swap:true,legalTeam:list=>PCC.teamLegal(list,rule)});
         if(!move)break;
         if((seen.get(sig)||0)>=3)throw Error('队伍没有响应，请检查筛选及上场限制');
         seen.set(sig,(seen.get(sig)||0)+1);
-        const {uid,to,remove}=move,from=current.indexOf(uid),i=wanted.indexOf(uid);
+        const {uid,to}=move,remove=move.type==='remove',from=current.indexOf(uid),i=wanted.indexOf(uid);
         const label=names?.[i]||'#'+by.get(uid).i;
         sayProg(remove?'正在移出冲突成员':'正在安排 '+label+' 到第 '+(to+1)+' 位');
         const cell=from>=0?slots()[from]:await setTeamFindCell(uid,ids[i],label,null,check);
@@ -463,10 +463,22 @@
         if(signature()!==sig)continue;
         if(!cell||cell.classList.contains('away')||cell.classList.contains('ug-out'))throw Error('无法选入 '+label+'，请检查占用或地区限制');
         if(!cell.isConnected||cell.dataset.uid!==uid)continue;
+        // Native reorder animations keep the old coordinates for the next
+        // pointer event. Finish only the moving party slots before measuring.
+        for(const slot of slots())for(const motion of slot.getAnimations?.()||[]){
+          if(motion.playState!=='running'||!motion.effect?.getKeyframes().some(k=>k.transform))continue;
+          if(Number.isFinite(motion.effect.getComputedTiming().endTime))motion.finish();
+        }
         const dst=remove?document.querySelector('#screen-team.active #pc-grid'):slots()[to];
         if(!dst)throw Error('目标位置已变化');
         onChange();
         await setTeamDrag(cell,dst,check,undefined,()=>signature()!==sig);
+        check();
+        if(move.expected&&signature()!==sig){
+          const actual=setTeamReadSlots();
+          if(actual.length!==move.expected.length||actual.some((u,i)=>(u||'')!==move.expected[i]))
+            throw Error('主队在换队途中变了，请核对顺序');
+        }
       }
       throw Error('未能确认最终顺序，请核对队伍');
   }

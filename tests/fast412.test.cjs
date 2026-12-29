@@ -4,11 +4,11 @@
 const assert=require('node:assert/strict');
 require('../chrome/team-switch630.js');
 const {planEventOps}=PCTeamSwitch630;
-function run(before,goal){
+function run(before,goal,swap=false){
  const a=before.map(String),b=goal.map(String),by=new Map([...a,...b].map(u=>[u,{i:u}]));
  let count=0;
  for(;;){
-   const [move]=planEventOps(a,b,by,{}, {legalTeam:()=>true});
+   const [move]=planEventOps(a,b,by,{}, {legalTeam:()=>true,swap});
    if(!move)break;
    const {uid,to}=move,from=a.indexOf(uid);
    assert(to>=0&&to<a.length&&b.includes(uid)&&to!==from);
@@ -16,6 +16,8 @@ function run(before,goal){
      assert(!b.includes(a[to]),'do not remove a wanted member');
      if(!a[to])assert.equal(a.indexOf(''),to,'append must use first empty slot');
      a[to]=uid;
+   }else if(swap){
+     [a[from],a[to]]=[a[to],a[from]];
    }else{
      a.splice(from,1);a.splice(to,0,uid);
    }
@@ -39,9 +41,9 @@ for(const n of [2,3,6,10])for(let i=0;i<1000;i++){
  const picked=Array.from({length:n},()=>all.splice(rand(all.length),1)[0]);
  if(i%2)picked.fill('',rand(n));
  assert(run(picked,team)<=n);
- assert(run(team,picked.map((u,i)=>u||('extra'+i)))<=n);
+ assert(run(picked,team,true)<=n);
 }
-console.log('PASS FAST412',moves,'moves after blockers, 8000 mixed forward/reverse native edits');
+console.log('PASS FAST412',moves,'moves after blockers, 8000 mixed native insert/swap edits');
 
 // A slot swap instead of a native insertion is an unexpected edit. The old
 // standalone helper simulated another protocol. The live picker must stop.

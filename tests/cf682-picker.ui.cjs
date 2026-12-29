@@ -12,6 +12,9 @@ async function run(browser,engine,w,h){
       '    window.fills682++;fillOpenPicker(pk,f.k,team,valid,'));
     await page.evaluate(()=>{
       window.battles682=0;
+      document.addEventListener('animationstart',e=>{
+        if(e.target.matches?.('#evt-pick .evt-pick')&&e.animationName==='pop')window.pops682++;
+      },true);
       document.addEventListener('pointerdown',e=>{
         const tile=e.target.closest?.('#evt-team .slot,#evt-pc .pc-cell');
         if(tile)moves682.push(tile.dataset.uid);
@@ -28,13 +31,14 @@ async function run(browser,engine,w,h){
         ['short',a.slice(1),a,2],
         ['mixed',a,rotate(a).with(1,x).with(2,y),3],
         ['keep',a,a,0],
-        ['swap-one',a,a.with(2,x),1]
+        ['swap-one',a,a.with(2,x),1],
+        ['all',a,team(size,30),size]
       ]){
-        const c={key,attr,size,own,loans:[]};
+        const c={key,attr,size,own,loans:[],trusted:w<1000?'tap':'click'};
         await page.evaluate(({key,before})=>{
           const g=client633.Game;
           g.S.eventTeams[key]=before;g.save();test633.refresh();
-          window.moves682=[];window.fills682=0;
+          window.moves682=[];window.fills682=0;window.pops682=0;
         },{key,before});
         await page.waitForFunction(({key,before})=>test633.snapshot()?.eventTeams?.[key]?.join()===before.join(),{key,before});
         await scene(page,c);
@@ -54,6 +58,23 @@ async function run(browser,engine,w,h){
         assert.equal(battles,0);assert.equal(fills,1);assert.deepEqual(saved,own);assert.deepEqual(slots,own);
         results.push({key,name,moves:moves.length,limit});
         if(name==='rotate'&&moves.length===1)assert.equal(moves[0],before[0]);
+        if(name==='mixed'||name==='rotate'){
+          const marks=await page.evaluate(async()=>{
+            const dialog=document.querySelector('#evt-pick.open .evt-pick');
+            await Promise.allSettled(dialog.getAnimations().filter(a=>a.animationName==='pop').map(a=>a.finished));
+            await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+            const slots=[...document.querySelectorAll('#evt-team > .slot')];
+            const boxes=[...document.querySelectorAll('[data-pcp="picker-marks"] .pm-box.in')].filter(b=>b.getClientRects().length);
+            const delta=boxes.map(b=>{
+              const a=b.getBoundingClientRect(),s=slots[Number(b.textContent)-1].getBoundingClientRect();
+              return Math.max(Math.abs(a.left+2-s.left),Math.abs(a.top+2-s.top),Math.abs(a.right-2-s.right),Math.abs(a.bottom-2-s.bottom));
+            });
+            return {pops:pops682,count:boxes.length,max:Math.max(0,...delta)};
+          });
+          assert(marks.pops<=1&&marks.count===size&&marks.max<=2,JSON.stringify({engine,w,key,name,marks}));
+        }
+        if(name==='mixed'&&process.env.PCP_SCREEN682)
+          await page.screenshot({path:require('node:path').join(process.env.PCP_SCREEN682,[engine,key,w,h].join('-')+'.png')});
         await close(page);
       }
     }

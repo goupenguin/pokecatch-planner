@@ -1818,7 +1818,7 @@ unmount611();
   const style=document.createElement('style');style.dataset.pcp='keep-candy635';
   style.textContent=protectedRows635+' .sh-buy,'+protectedRows635+' .sh-price{display:none!important}'+
     protectedRows635+'::after{content:"已锁定 · 留作喂糖";display:block;grid-column:1/-1;padding:8px;color:#80e8c2;font-weight:700;text-align:center}'+
-    '#evt-pick[data-pcp-switch679],#evt-pick[data-pcp-switch679] *{animation:none!important;transition:none!important}';
+    '#evt-pick[data-pcp-switch679] .evt-pick *{animation:none!important;transition:none!important}';
   document.documentElement.append(style);
   onGlobal588(document,'click',e=>{
     if(e.target?.closest?.('button.sell')?.closest(protectedRows635)){
@@ -12833,7 +12833,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     if(!PREF.mark||!cur||(!cur.rec&&cur.f.k!=='ug')){pool.forEach(d=>d.style.display='none');return}
     // The native dialog scales in. Its first bounds do not describe the
     // settled slots, especially when economy mode suppresses later frames.
-    if(cur.f.k==='boss'&&pk.querySelector('.evt-pick')?.getAnimations?.().some(a=>a.animationName==='pop'&&a.playState==='running')){
+    if(pk.querySelector('.evt-pick')?.getAnimations?.().some(a=>a.animationName==='pop'&&a.playState==='running')){
       pool.forEach(d=>d.style.display='none');return;
     }
     // Measure all tiles before writing any outline. On a full ten-slot picker
@@ -15390,7 +15390,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     if(modal413)parentObs.observe(modal413,{attributes:true,attributeFilter:['class']});
   }
   function settled440(event){
-    if(chip&&cur?.f.k==='boss'&&event.target.classList.contains('evt-pick')&&visible(PKEL))paint(PKEL);
+    if(chip&&cur&&switchingPicker679!==PKEL&&event.target.classList.contains('evt-pick')&&visible(PKEL))paint(PKEL);
   }
   const bindPk=()=>{
     const el=el588('evt-pick');

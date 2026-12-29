@@ -91,7 +91,8 @@ async function exercise(){
       if(at>=0)team.splice(at,1);else add(null);
     }else if(zone==='team'){
       drags++;
-      if(at>=0){team.splice(at,1);team.splice(slot,0,uid)}else add(slot);
+      if(main&&at>=0)[team[at],team[slot]]=[team[slot],team[at]];
+      else if(at>=0){team.splice(at,1);team.splice(slot,0,uid)}else add(slot);
     }else if(zone==='pc'&&at>=0)team.splice(at,1);
     else return;
     saves++;source.eventTeams[key]=team.slice();render();

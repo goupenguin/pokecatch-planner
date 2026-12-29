@@ -254,15 +254,15 @@ async function exercise() {
   window.removeEventListener('scroll', onWinScroll);
   expect(!favOn && foundMain?.dataset.uid === 'krook', 'Scenario 4 #pc-fav + window scroll failed');
 
-  // --- Scenario 5A: planEventOps protects ONLY borrowed mons, never out-of-order own mons ---
+  // --- Scenario 5A: Preserve both the loan and out-of-order owned members ---
   const ops = engine.planEventOps(
     ['f:1:a', 'ownB', 'ownA'],
     ['ownA', 'ownB', 'f:1:a'],
     new Map([['f:1:a', { borrowed: true }], ['ownA', {}], ['ownB', {}]]),
     'ug'
   );
-  expect(ops.length === 1 && ops[0].type === 'remove' && ops[0].uid === 'ownB',
-    'Scenario 5A should remove out-of-order own mon while protecting loan: ' + JSON.stringify(ops));
+  expect(ops.length === 1 && ops[0].type === 'move' && ops[0].expected.includes('f:1:a') && ops[0].expected.includes('ownB'),
+    'Scenario 5A should reorder without removing wanted cards: ' + JSON.stringify(ops));
 
   // --- Scenario 5B: runEvent accepts legal in-place replacement (e.g. Mega cap) and rejects foreign UID ---
   key = 'zone:386'; size = 6; away = false; replaceMega = true;
