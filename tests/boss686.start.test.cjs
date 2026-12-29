@@ -51,7 +51,7 @@ function setup(kind='new'){
     if(launch){
       const row=JSON.parse(carry.get('pcp.away685'));
       assert.equal(row.round,1);assert.equal(row.id,150);assert.equal(row.mode,select.value);
-      assert.equal(row.min,t);assert.equal(row.until,c.now+600000);
+      assert.equal(row.min,t);assert.equal(row.until,t+600000);
       assert(!('raw' in row)&&!('trainer' in row));
     }
     completed++;
@@ -95,5 +95,21 @@ function setup(kind='new'){
     const r=setup();change(r);await r.start();r.check(false,0);
   }
   const untrusted=setup();await untrusted.start({...user,isTrusted:false});untrusted.check(false,0);
+  const report={Date:{now:()=>600000}};
+  vm.runInNewContext(slice('  function receipt685(', '  async function resume685('),report);
+  const caught={id:150,uid:'new',tries:14,caughtAt:500000},j={tick:350000,id:150,shiny:false,before:0,old:new Set(['old'])};
+  const base={legTries:{150:10},stats:{awayMs:10000}},now={stats:{awayMs:160001},mons:[caught]};
+  const d={elapsed:150000,balls:4};
+  assert.equal(report.receipt685(now,j),caught);
+  assert.equal(report.throwReport686(caught,base,now,d,j),' · 离线第 4 球');
+  assert.equal(report.throwReport686({...caught,tries:11},base,now,{...d,balls:1},j),' · 离线第 1 球');
+  for(const tries of [null,undefined,12,13,15,'14'])
+    assert.match(report.throwReport686({...caught,tries},base,now,d,j),/未核实/);
+  for(const awayMs of [0,10000,159999])
+    assert.match(report.throwReport686(caught,base,{stats:{awayMs}},d,j),/未核实/);
+  assert.equal(report.throwReport686(caught,base,now,{...d,elapsed:null},j),'');
+  assert.equal(report.throwReport686(caught,base,now,d,{...j,shiny:true}),'');
+  assert.equal(report.elapsed686(756130),'从点击到停止共 7 分 24 秒。');
+  assert.equal(report.elapsed686(1199991),'从点击到停止共 1 秒。');
   console.log('PASS BOSS686',completed,'entry cases, 1 deadline, 0 polling, 0 leaked listeners');
 })().catch(e=>{console.error(e);process.exitCode=1});
