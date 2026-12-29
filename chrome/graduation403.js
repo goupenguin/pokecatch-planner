@@ -772,6 +772,13 @@ function compare405(res,snap,level=12){
     const row=enroll(x.team);
     if(row)busyRows678.push(row);
   }
+  const stepRows679=new Map();
+  for(const x of (res.rows||[])){
+    if(x?.step679?.trial?.team){
+      const row=enroll(x.step679.trial.team);
+      if(row)stepRows679.set(x.key,{row,meta:x.step679});
+    }
+  }
   submit(res.chosen);
   for(const x of [...res.rows,...(res.forecasts||[]),...res.joint,...res.route])submit(x);
   const pick=rows=>{
@@ -830,7 +837,19 @@ function compare405(res,snap,level=12){
         busyAdvice678={...brief(busyWin,gate),floors:busyWin.floors.slice(),delta,gain:busyWin.score-best.score,pension,under};
       }
     }
-    return {...result,rows,...(busyAdvice678?{busyAdvice678}:{})};
+    const stepVerified679={};
+    for(const [k,{row:sRow,meta}] of stepRows679){
+      if(sRow.floors?.length!==level)continue;
+      const delta=Object.fromEntries(Object.keys(sRow.pay).map(ik=>[ik,sRow.pay[ik]-best.pay[ik]]));
+      const loses=Object.values(delta).some(v=>v<-1e-8);
+      const improves=!loses&&sRow.reward>best.reward+1e-8;
+      stepVerified679[k]={
+        lv:meta.trialLv,score:sRow.score,gain:sRow.score-best.score,delta,improves,
+        curLv:meta.curLv,maxAffordLv:meta.maxAffordLv,minBreakLv:meta.minBreakLv,
+        affordCost:meta.affordCost,breakCost:meta.breakCost,bigHave:meta.bigHave,xlHave:meta.xlHave
+      };
+    }
+    return {...result,rows,...(busyAdvice678?{busyAdvice678}:{}),...(Object.keys(stepVerified679).length?{stepVerified679}:{})};
   }
   // Re-open only a completed plan. Reuse the exact ordered teams and
   // compare each training result with its untrained counterpart too.
@@ -1028,21 +1047,87 @@ function candy(job,D){
   if(reused)return {kind:'candy',choice440:true,chosen,sources:[],rows:[],simulations:a.count+wr.count};
   const rows=training.filter(x=>!x.ready).map(x=>({...brief(x,egIdx),...report([x],trial.get(x.key)||test([x]))}))
     .sort((a,b)=>+!!b.paid-+!!a.paid||+b.can-+a.can||+!!b.improves-+!!a.improves||(b.core565?.total||0)-(a.core565?.total||0)||(b.after?.gain??-1e4)-(a.after?.gain??-1e4));
+  // PLAN679: Stepwise bag-budget & minimum-breakpoint level solver for owned R5 under-Lv100 candidates.
+  const rules679=C.candyRules(snap);
+  if(rules679?.cap===100&&rules679.amount?.big>0&&rules679.amount?.xl>0){
+    const bigXp=rules679.amount.big,xlXp=rules679.amount.xl;
+    const bigHave=Math.max(0,+(snap.items?.['exp-candy-big']||0));
+    const xlHave=Math.max(0,+(snap.items?.['exp-candy-xl']||0));
+    const availXp=bigHave*bigXp+xlHave*xlXp;
+    let enrolledSteps=0;
+    for(const row of rows){
+      if(enrolledSteps>=4)break;
+      const m=row.now;
+      if(!m||m.r<5||m.l>=100||row.rewash)continue;
+      const costAt=lv=>{
+        if(lv<=m.l)return {xp:0,big:0,xl:0,ok:true};
+        const xp=C.candyXpTo(m,lv,rules679);
+        const ok=xp<=availXp;
+        let big=Math.min(bigHave,Math.floor(xp/bigXp));
+        let rem=Math.max(0,xp-big*bigXp);
+        let xl=rem>0?Math.ceil(rem/xlXp):0;
+        if(ok&&xl>xlHave&&big<bigHave){big++;xl=0}
+        if(!ok){big=Math.floor(xp/bigXp);xl=Math.ceil((xp-big*bigXp)/xlXp)}
+        return {xp,big,xl,ok};
+      };
+      let lo=m.l,hi=100;
+      while(lo<hi){
+        const mid=(lo+hi+1)>>1;
+        if(costAt(mid).ok)lo=mid;else hi=mid-1;
+      }
+      const maxAffordLv=lo;
+      const curTaste=+(m.taste?.up?.[row.plus]||0);
+      const rbNeed=+(row.input?.['mystery-candy']||0),rbHave=Math.max(0,+(snap.items?.['mystery-candy']||0));
+      const blockHave=Math.max(0,+(snap.items?.[item[row.plus]]||0));
+      const canTaste=curTaste>=TASTE_FULL||((m.taste?.h===row.minus||rbHave>=rbNeed)&&blockHave>0);
+      const affordTasteVal=curTaste>=TASTE_FULL?25:canTaste?Math.min(25,curTaste+blockHave):curTaste;
+      const partialMon=lv=>({
+        ...m,w:'box',l:lv,r:5,
+        taste:affordTasteVal>curTaste?{h:row.minus,up:{[row.plus]:affordTasteVal},sw:{},n:Math.round(affordTasteVal)}:m.taste,
+        plus:row.plus,minus:row.minus
+      });
+      const milestones=[...new Set([70,75,80,84,88,90,92,95,98,maxAffordLv,100].filter(lv=>lv>m.l&&lv<=100))].sort((x,y)=>x-y);
+      let minBreakLv=null,breakVal=null,affordVal=null;
+      for(const lv of milestones){
+        const pm=partialMon(lv);
+        const val=a.search(pool,base,[pm]);
+        if(lv===maxAffordLv)affordVal=val;
+        if(!minBreakLv&&val&&better(val,base)){minBreakLv=lv;breakVal=val}
+      }
+      let trialVal=null,trialLv=null;
+      if(minBreakLv&&minBreakLv<100&&minBreakLv<=maxAffordLv){
+        trialLv=minBreakLv;trialVal=breakVal;
+      }else if(maxAffordLv>m.l&&maxAffordLv<100&&affordVal){
+        trialLv=maxAffordLv;trialVal=affordVal;
+      }
+      row.step679={
+        curLv:m.l,maxAffordLv,minBreakLv,
+        affordCost:costAt(maxAffordLv),
+        breakCost:minBreakLv?costAt(minBreakLv):null,
+        bigHave,xlHave,
+        trial:trialVal?briefPay(trialVal):null,
+        trialLv
+      };
+      if(row.step679.trial)enrolledSteps++;
+    }
+  }
   // A training run can finish before the player opens the picker. Include the
   // same ordered challengers here, even when none of them made the top four
   // in this search. An existing same-input picker batch needs no new search.
+  const wb679=F.wallbreakers679(own.available,base.team,day,type,shb,maxDex,base.fs,4);
+  const wall679=wb679?{foes:wb679.wallFoes.slice(0,3).map(x=>x.id),range:wb679.floorsRange,breakers:wb679.breakers.map(tag)}:null;
   let slate654=job.slate654;
   if(!slate654&&graduation654){
     const quick=F.best(own.available,type,shb,{maxDex,today:day,last:snap.candy?.last});
     const table=(D['candy-best']||D.candyBest)?.[maxDex]?.[type]?.obtainable;
-    if(quick?.team?.length===6)slate654=F.shortlist314(snap,{type,maxDex,team:quick.team,top314:quick.top.map(x=>x.u),specialists678:quick.specialists678},table,day,graduation654,job.held);
+    if(quick?.team?.length===6)slate654=F.shortlist314(snap,{type,maxDex,team:quick.team,top314:quick.top.map(x=>x.u),specialists678:quick.specialists678,wall679:quick.wall679||wall679},table,day,graduation654,job.held);
   }
   if(slate654)slate654=slate654.filter(us=>Array.isArray(us)&&us.length===6&&us.every(u=>own.byId.has(String(u))));
   // Keep alternative existing teams for a paired full-game replay, including
-  // dual-type specialists and an all-shiny challenger when base includes a normal mon.
+  // dual-type specialists, wallbreakers, and an all-shiny challenger when base includes a normal mon.
   const fastChallengers=(job.challengers557||[]).map(ids=>current(ids)).filter(t=>t.length===6&&F.legal(t)).map(t=>a.evaluate(t));
   const alternatives=[start,a.evaluate(prior),a.evaluate(last),...fastChallengers];
-  for(const m of uniq([...specialists678,...pool.slice(0,14)])){
+  for(const m of uniq([...(wb679?.breakers||[]),...specialists678,...pool.slice(0,14)])){
     if(base.team.includes(m))continue;
     const t=a.search(pool,base,[m]);if(t)alternatives.push(t);
   }
@@ -1068,7 +1153,7 @@ function candy(job,D){
       if(busy678.length>=3)break;
     }
   }
-  return {kind:'candy',left,gate,graduation654,slate654,busy678,now:briefPay(base),previous:briefPay(a.evaluate(prior)),reference:candyBrief(win,Math.max(5,Math.ceil(win.score/5)*5),F),sources:shown,
+  return {kind:'candy',left,gate,graduation654,slate654,busy678,...(wall679?{wall679}:{}),now:briefPay(base),previous:briefPay(a.evaluate(prior)),reference:candyBrief(win,Math.max(5,Math.ceil(win.score/5)*5),F),sources:shown,
     search440:job.deep?null:{pool:pool.map(tag),team:base.team.map(tag),prior:last.map(tag)},
     rows:rows.filter(x=>x.after),alternates:[],forecasts:[],joint:[],route:[],chosen,actual:briefPay(a.evaluate(last)),matchup,examined:training.length,simulations:a.count+wr.count,challengers};
 }

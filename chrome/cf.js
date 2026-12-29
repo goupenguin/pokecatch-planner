@@ -715,7 +715,33 @@ function search176(mons,type,shb,o){if(!F.ready())return null;const maxDex=o.max
     permute(0);
   }
   const verify=o.today?Array(12).fill(o.today):days;
-  const r=F.evalTeam(team.map(x=>x.m),type,shb,{days:verify,maxDex,today:o.today});
+  let r=F.evalTeam(team.map(x=>x.m),type,shb,{days:verify,maxDex,today:o.today});
+  let wall679=null;
+  if(o.today&&!o.baseline&&(!o.deadline||o.deadline-Date.now()>1500)){
+    const wb=F.wallbreakers679(sc.slice(0,36),team,o.today,type,shb,maxDex,r.floors,4);
+    if(wb?.breakers?.length){
+      certificate=null;
+      let wbImp=false;
+      for(const br of wb.breakers){
+        if(team.includes(br))continue;
+        for(let i=0;i<team.length;i++){
+          const trial=team.slice();trial[i]=br;
+          if(!evLegal(trial.map(y=>y.m)))continue;
+          const s=ev(trial,true);
+          if(s>best+1e-9){best=s;team=trial;wbImp=true}
+        }
+      }
+      if(wbImp){
+        for(let j=1;j<team.length;j++){
+          const trial=team.slice();[trial[0],trial[j]]=[trial[j],trial[0]];
+          const s=ev(trial,true);
+          if(s>best+1e-9){best=s;team=trial}
+        }
+        r=F.evalTeam(team.map(x=>x.m),type,shb,{days:verify,maxDex,today:o.today});
+      }
+      wall679={foes:wb.wallFoes.slice(0,3).map(x=>x.id),range:wb.floorsRange,breakers:wb.breakers.map(x=>x.m.u),weakSlots:wb.weakSlots};
+    }
+  }
   const coverage=team.map(x=>targets.filter(id=>counters(x.a,id)).length);
   const gaps=targets.filter(id=>!team.some(x=>counters(x.a,id)));
   const edge=coverage.map(n=>n>0);
@@ -735,8 +761,9 @@ function search176(mons,type,shb,o){if(!F.ready())return null;const maxDex=o.max
       wave.push({f,ids,danger});
     }
   }
-  const topOut678=Array.from(new Set([...cand.slice(0,10),...specialists678]));
-  return {type,payout,wave,orders,skipped,team:team.map(x=>x.m.u),ids:team.map(x=>x.m.i),avg:r.avg,lo:r.lo,hi:r.hi,med:r.med,floors:r.floors,edge,gaps,coverage,poolSize:targets.length,top:topOut678.map(x=>({u:x.m.u,v:+x.v.toFixed(2)})),specialists678:specialists678.map(x=>x.m.u)}};
+  const wbRows679=(wall679?.breakers||[]).map(u=>sc.find(x=>x.m.u===u)).filter(Boolean);
+  const topOut678=Array.from(new Set([...cand.slice(0,10),...specialists678,...wbRows679]));
+  return {type,payout,wave,orders,skipped,team:team.map(x=>x.m.u),ids:team.map(x=>x.m.i),avg:r.avg,lo:r.lo,hi:r.hi,med:r.med,floors:r.floors,edge,gaps,coverage,poolSize:targets.length,top:topOut678.map(x=>({u:x.m.u,v:+x.v.toFixed(2)})),specialists678:specialists678.map(x=>x.m.u),...(wall679?{wall679}:{})}};
 F.specialists678=(input,type,shb,maxDex=721,day=null,exclude=null,limit=6)=>{
   if(!F.ready()||!input?.length)return [];
   const wrapped=typeof input[0]?.a==='object';
@@ -817,6 +844,93 @@ F.specialists678=(input,type,shb,maxDex=721,day=null,exclude=null,limit=6)=>{
     add(best);
   }
   return wrapped?out:out.map(x=>x.m);
+};
+// PLAN679: Diagnose exact wipeout-camp foes ("wall foes") that stopped or chunked a team,
+// and pick targeted wallbreakers from the candidate pool that crush those exact foes.
+F.wallbreakers679=(input,teamInput,day,type,shb,maxDex=721,floors=null,limit=4)=>{
+  if(!F.ready()||!input?.length||!teamInput?.length||!day)return null;
+  const wrapped=typeof input[0]?.a==='object';
+  const rows=wrapped?input:input.filter(m=>m&&X.sp[m.i]&&MD.learn[m.i]).map(m=>({m,a:allyUnit(m,shb)}));
+  const teamWrapped=typeof teamInput[0]?.a==='object';
+  const teamRows=teamWrapped?teamInput:teamInput.filter(Boolean).map(m=>({m,a:allyUnit(m,shb)}));
+  if(!rows.length||teamRows.length<1)return null;
+  const teamUids=new Set(teamRows.map(x=>String(x.m.u)));
+  const fls=Array.isArray(floors)&&floors.length?floors:F.evalTeam(teamRows.map(x=>x.m),type,shb,{days:Array(12).fill(day),maxDex,today:day}).floors;
+  const floorWeights=new Map();
+  let minFail=1e9,maxFail=0;
+  for(const rawFl of fls){
+    const fl=Math.max(0,Math.floor(+rawFl||0));
+    const failF=(fl+1)%R.STEP===0?fl+2:fl+1;
+    if(failF<minFail)minFail=failF;
+    if(failF>maxFail)maxFail=failF;
+    const campStart=Math.floor((failF-1)/R.STEP)*R.STEP+1;
+    for(let f=campStart;f<=failF;f++){
+      if(f%R.STEP===0)continue;
+      const w=f===failF?2.0:(f===failF-1?1.15:0.65);
+      floorWeights.set(f,(floorWeights.get(f)||0)+w);
+    }
+  }
+  if(!floorWeights.size)return null;
+  const threatMap=new Map();
+  const slotContribution=new Float64Array(teamRows.length);
+  for(const [f,fw] of floorWeights){
+    const foes=floorFoes(day,f,type,maxDex);
+    for(const id of foes){
+      let minLoss=1e9,bestIdx=0,bestOhko=false;
+      for(let ti=0;ti<teamRows.length;ti++){
+        const u=teamRows[ti].a,d=duelK(u,id,f);
+        const hitsNeed=Math.ceil(d.eHp/Math.max(1,d.dA));
+        const turnsTaken=Math.max(0,hitsNeed-(d.aFirst>=.5?1:0));
+        const loss=(turnsTaken*d.dE)/Math.max(1,u.st.max)+0.04*(d.eHp/Math.max(1,d.dA));
+        if(loss<minLoss){minLoss=loss;bestIdx=ti;bestOhko=turnsTaken===0}
+      }
+      slotContribution[bestIdx]+=fw*(bestOhko?1.5:1.0/Math.max(0.25,minLoss));
+      const pressure=fw*(0.2+Math.min(3.5,minLoss));
+      threatMap.set(id,(threatMap.get(id)||0)+pressure);
+    }
+  }
+  const wallFoes=[...threatMap.entries()].sort((a,b)=>b[1]-a[1]).slice(0,5).map(([id,threat])=>({id,threat:+threat.toFixed(3)}));
+  if(!wallFoes.length)return null;
+  const weakSlots=[...slotContribution.map((v,idx)=>({idx,v}))].sort((a,b)=>a.v-b.v).slice(0,2).map(x=>x.idx);
+  const refF=Math.max(56,Math.min(125,Math.round((minFail+maxFail)/2)));
+  const scored=[];
+  for(const x of rows){
+    if(teamUids.has(String(x.m.u)))continue;
+    const a=x.a;
+    let val=0;
+    for(const wf of wallFoes){
+      const d=duelK(a,wf.id,refF);
+      const hitsNeed=Math.ceil(d.eHp/Math.max(1,d.dA));
+      const turnsTaken=Math.max(0,hitsNeed-(d.aFirst>=.5?1:0));
+      const killSpeed=d.dA/Math.max(1,d.eHp);
+      const bulk=a.st.max/Math.max(1,d.dE);
+      val+=wf.threat*killSpeed*Math.min(8,bulk)*(turnsTaken===0?1.65:turnsTaken===1?1.15:0.75);
+    }
+    if(val>0)scored.push({x,val,mega:EV_MEGA.has(a.id)});
+  }
+  scored.sort((a,b)=>b.val-a.val);
+  const out=[],picked=new Set();
+  // Keep top wallbreakers, ensuring at least 2 non-Mega options so a Mega-locked lineup can slot them.
+  let nonMegaCount=0;
+  for(const row of scored){
+    if(out.length>=limit)break;
+    const u=String(row.x.m.u);
+    if(picked.has(u))continue;
+    if(row.mega&&out.length>=limit-2&&nonMegaCount<2)continue;
+    picked.add(u);out.push(row.x);
+    if(!row.mega)nonMegaCount++;
+  }
+  for(const row of scored){
+    if(out.length>=limit)break;
+    const u=String(row.x.m.u);
+    if(!picked.has(u)){picked.add(u);out.push(row.x)}
+  }
+  return {
+    wallFoes,
+    weakSlots,
+    floorsRange:[minFail,maxFail],
+    breakers:wrapped?out:out.map(x=>x.m)
+  };
 };
 F._duel=(m,shb,id,f)=>duelK(allyUnit(m,shb),id,f);F._ally=allyUnit;F._foe=foeUnit;
 // 已通关地区图鉴上限（源码 CandyRun.maxDex：regionDone 的地区 dex[1] 取最大，至少 151）
@@ -1007,11 +1121,13 @@ F.shortlist314=(snap,res,table,day,reference,held,trained)=>{
   if(res.trials314&&Array.isArray(res.rows314))for(const r of res.rows314)
     if(Array.isArray(r?.team))add(r.team.map(u=>by.get(String(u))));
   const outside=(res.top314||[]).map(u=>by.get(String(u))).filter(m=>m&&!team.includes(m));
-  // Try every legal position for leading reserves and non-Mega specialists.
+  // Try every legal position for leading reserves, non-Mega specialists, and wallbreakers.
   // Also try an all-shiny upgrade whenever a leading candidate includes a non-shiny mon.
-  const specSet678=new Set((res.specialists678||[]).map(String));
-  const specNonMega678=outside.filter(m=>specSet678.has(String(m.u))&&!EV_MEGA.has(m.i));
-  const prioritizedOut=[...new Set([...specNonMega678,...outside])];
+  const specSet678=new Set([...(res.specialists678||[]),...(res.wall679?.breakers||[])].map(String));
+  const wbSet679=new Set((res.wall679?.breakers||[]).map(String));
+  const wbMons679=[...wbSet679].map(u=>by.get(u)).filter(m=>m&&!team.includes(m));
+  const specNonMega678=[...new Set([...wbMons679,...outside])].filter(m=>specSet678.has(String(m.u))&&!EV_MEGA.has(m.i));
+  const prioritizedOut=[...new Set([...wbMons679,...specNonMega678,...outside])];
   let tried=0,leadFound=false;
   for(const lead of prioritizedOut){
     const swaps=F.swaps450(team,lead);
@@ -1215,7 +1331,7 @@ F.final314=(res,results,ref=res.graduation654)=>{
   const rows=results.slice().sort((a,b)=>F.compareTeams654(b,a,ref));
   const win=rows[0];
   return {kind:'candy',type:res.type,eventSignature:res.eventSignature,maxDex:res.maxDex,cal:1,
-    graduation654:F.comparison654(ref,rows),before495:res.before495,...(res.full?{full:res.full}:{}),
+    graduation654:F.comparison654(ref,rows),before495:res.before495,...(res.full?{full:res.full}:{}),...(res.wall679?{wall679:res.wall679}:{}),
     trials314:win.floors.length,light314:win.floors.length<32,deep314:!!res.deep314||win.floors.length>=32,rows314:rows.map(({team,floors})=>({team,floors})),...win};
 };
 // One decision for the native picker and the training hub. A current verified
