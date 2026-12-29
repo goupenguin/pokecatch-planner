@@ -8101,12 +8101,13 @@ function showBoxCare(view,el,m,snap){
     if(plan.preview.length){
       const fold=add('details',''),stats=careData.taste.rules.stats;
       fold.dataset.pcp='taste-preview';
-      add('summary','接下来三颗 · 已用 '+m.td+' 颗彩虹糖',fold).style.cursor='pointer';
+      add('summary',(plan.builds.length?'比较减速度 · ':'')+'接下来三颗 · 已用 '+m.td+' 颗彩虹糖',fold).style.cursor='pointer';
       plan.preview.forEach((x,i)=>{
         const line=add('div','第 '+(i+1)+' 颗　↑'+stats[x.up]+'　↓'+stats[x.h],fold);
         if(!plan.keep&&plan.route?.n===i+1)line.style.color='#85edb5';
       });
       add('small',plan.detail,fold);
+      PCP.tasteCompare680(fold,m,snap,plan,file=>spawnWorker588(file,'taste680',true),'data/',()=>CFST.day,()=>SNAP===snap);
     }
   }else{
     const advice=PCB.banAdvice([m],C.shinyCtx(snap).bonus)[0];

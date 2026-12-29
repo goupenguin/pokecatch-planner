@@ -4863,7 +4863,89 @@ function raidStage103(s,day,zone){
 }
 // Firefox can stop sequential injection between core.js and the feature
 // modules. Keep their exports and the references held by the active page.
-const exports512={berryVisible510,berryGain510,berryStart510,berryReceipt510,huntActive,wildRoamSlim,patternZone508,normalCaught508,manualHunt506,ordinaryPlan506,ordinaryRecord506,ordinaryOverlap506,wildPreflight505,wildRescue516,wildCatcher505,wildChance505,wildShakes505,wildReason505,battleTaste403,checkedTeam403,savedCandy495,ugPeak308:r=>r?.trials308?' · 样本最高到 '+r.peak+' 层 · 到达 390 层 '+r.hits390+'/'+r.trials308+' 次':'',roamTarget222,roamStep222,ugAudit218,ugBranch218,resetAt479,ugReset479,ugDayLabel483,spotForecast2111,candyStamp150,candyRecent150,fieldMeter123,panelGate123,eventArrival,programKey106,raidGuard106,raidPriority105,shinyTier105,eventOpen104,wildRestriction,form103,stone103,raidStage103,wildGemDry,wildGemChance,wildGemStats,spotChance,raidChance,autoTargets,autoPref,setAutoPref,syncAuto,shinyOwned,huntRescue,rescueReason102,wildFamily102,encounterBest,instruments,instrumentHTML,careDefault,careTaste,careStatus95,huntWish,wildForecastEntry,wildForecast,wildSky,wildPattern,vivGroups,ugSelection201,ugStartFloors602,ugStartPref602,ugStart,ugStartSelection602,ugGoals,ugGoal,ugAmount,ugPayout161,wildProgress,wildBattleSource,wildShinyEnemy,spotWindows,wildMeter,wildEta,unlockRule,huntGate,firstEvents,firstEventPlan,wildRouteAt,huntRoutes,huntIds,huntNames,huntBerry,huntCatch,huntBlock,huntMove,huntSearch,wildRegistered,wildRegionDone,lockSnapshot,wildPriority,wildSpecialNames,setWildRareIndex,rotomRoutes,rotomActive,wildGifts,SAVE_KEY,unpack,slim,validTime435,saveLabel435,saveClock435,applyClock435,ugDate,ugRoster,ugOwner,ugTeamKey,ugPair,ugSelection,ugDexLimit,eventSignature,inputHash,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildQueueOrder31,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile};
+// Read-only comparison. One open card owns the worker and its results.
+function tasteCompare680(fold,m,snap,plan,spawn,base,dayInfo,current){
+  fold.querySelector('[data-taste680]')?.remove();
+  if(plan.builds.length<2)return;
+  const box=document.createElement('section');box.dataset.taste680='';
+  box.style.cssText='font:12px/1.55 system-ui;max-height:min(32vh,240px);overflow:auto;overflow-wrap:anywhere;margin:5px 0;touch-action:pan-y';
+  fold.append(box);
+  function line(text,tag='div'){
+    const el=document.createElement(tag);el.textContent=text;box.append(el);return el;
+  }
+  line('按当前等级和阶位，分别喂满后比较。','strong');
+  const rows=plan.builds.map(x=>{
+    const r=line(x.label+'  ·  '+x.cost);
+    r.style.cssText='border-bottom:1px solid #899abb42;padding:4px 0';
+    const score=document.createElement('b');score.style.cssText='display:block;color:#83dfcb';r.append(score);return score;
+  });
+  line('减速度 20% 可能丢先手。方块出手间隔不变。每行单独算，彩虹糖别累加。');
+  const day=ugDate(),has=ids=>ids?.some(u=>String(u)===String(m.u)),teams=snap.eventTeams||{};
+  const modes=[['bloc','方块'],['candy','糖厂'],['tower','对战塔'],['boss','首领'],['under','地下']];
+  let active;
+  const status=document.createElement('div');
+  function stop(){
+    const job=active;if(!job)return;
+    active=null;clearTimeout(job.timer);job.worker?.terminate();job.cancel?.();
+    job.button.textContent=job.text;
+  }
+  fold.addEventListener('toggle',()=>{if(!fold.open&&active){stop();status.textContent='已停止试算。'}});
+  for(const [mode,text] of modes){
+    const button=line(text,'button');button.type='button';
+    button.style.cssText='font:inherit;cursor:pointer;border:1px solid #879db466;color:inherit;background:#7195b41a;margin:3px 3px 3px 0;padding:6px;border-radius:6px;min-height:34px';
+    button.onclick=async e=>{
+      e.preventDefault();e.stopPropagation();
+      const cancel=active?.button===button;stop();
+      if(cancel){status.textContent='已停止试算。';return}
+      rows.forEach(r=>r.textContent='');
+      const job=active={button,text};button.textContent='停止';
+      const valid=()=>active===job&&box.isConnected&&fold.open&&day===ugDate()&&current();
+      const fail=msg=>{if(active===job){stop();status.textContent=msg}};
+      status.textContent='正在试算'+text+'…';
+      try{
+        const cfg=await dayInfo(),file=snap.program8?.day===day?snap.program8:null;
+        const theme=cfg?.candy?.day===day?cfg.candy.type:file?.candy;
+        const bloc=cfg?.bloc?.day===day?cfg.bloc:file?.bloc;
+        if(!valid())return fail('存档已变，请重新打开口味。');
+        if((mode==='candy'||mode==='bloc')&&!has(teams[mode]))return fail('这只不在'+text+'预设队里。');
+        if(mode==='candy'&&!theme||mode==='bloc'&&(!bloc?.boss||!bloc.taste))return fail('今天的'+text+'资料还没同步。');
+        const w=await spawn(mode==='candy'?'candy-worker.js':'evtworker.js');
+        if(!valid()){w.terminate();return fail('请重新打开口味。')}
+        job.worker=w;
+        const check=()=>{if(!valid()){fail('已停止，请重新打开口味。');return}job.timer=setTimeout(check,800)};
+        check();
+        const ask=data=>new Promise((resolve,reject)=>{
+          const timeout=setTimeout(()=>reject(Error('timeout')),60000);
+          job.cancel=()=>{clearTimeout(timeout);reject(Error('cancel'))};
+          w.onerror=w.onmessageerror=()=>{clearTimeout(timeout);reject(Error('worker'))};
+          w.onmessage=({data:r})=>{
+            if(r.partial||r.t==='progress')return;
+            clearTimeout(timeout);if(r.err||r.t==='fail')reject(Error('trial'));else resolve(r);
+          };w.postMessage(data);
+        });
+        let result;
+        if(mode==='candy'){
+          const team=teams.candy.map(u=>snap.mons.find(x=>String(x.u)===String(u)));
+          if(team.length!==6||team.some(x=>!x)||!G.PCF.TYPES.includes(theme)||!G.PCF.legal(team))return fail('请先核对糖厂六人队和今日属性。');
+          const scores=[];
+          for(const x of plan.builds){
+            const t=team.map(a=>a===m||String(a.u)===String(m.u)?{...a,taste:{h:x.minus,up:{[x.plus]:25},sw:{},n:25}}:a);
+            const trial=await ask({experiment:G.PCF.experiment414(snap,t,day,theme,12)});
+            if(!valid())return fail('请重新打开口味。');
+            const r=G.PCF.settle314(t,trial,12);if(!r)throw Error('receipt');
+            scores.push(r.avg.toFixed(1)+' 层 · 神奇糖果 '+r.rewards['rare-candy']+' 颗');
+          }
+          result={scores,note:'今日糖厂预设队 · 12 趟模拟均值'};
+        }else result=await ask({t:'run',taste680:true,base,snap,mode,day,bloc,uid:m.u,builds:plan.builds});
+        if(!valid())return fail('请重新打开口味。');
+        if(result.scores?.length===rows.length)rows.forEach((r,i)=>r.textContent=result.scores[i]);
+        status.textContent=result.note||'缺少试算资料。';stop();
+      }catch(_){fail('本次试算未完成，请重试。')}
+    };
+  }
+  status.textContent='点玩法试算，不会消耗糖果。';box.append(status);
+}
+const exports512={tasteCompare680,berryVisible510,berryGain510,berryStart510,berryReceipt510,huntActive,wildRoamSlim,patternZone508,normalCaught508,manualHunt506,ordinaryPlan506,ordinaryRecord506,ordinaryOverlap506,wildPreflight505,wildRescue516,wildCatcher505,wildChance505,wildShakes505,wildReason505,battleTaste403,checkedTeam403,savedCandy495,ugPeak308:r=>r?.trials308?' · 样本最高到 '+r.peak+' 层 · 到达 390 层 '+r.hits390+'/'+r.trials308+' 次':'',roamTarget222,roamStep222,ugAudit218,ugBranch218,resetAt479,ugReset479,ugDayLabel483,spotForecast2111,candyStamp150,candyRecent150,fieldMeter123,panelGate123,eventArrival,programKey106,raidGuard106,raidPriority105,shinyTier105,eventOpen104,wildRestriction,form103,stone103,raidStage103,wildGemDry,wildGemChance,wildGemStats,spotChance,raidChance,autoTargets,autoPref,setAutoPref,syncAuto,shinyOwned,huntRescue,rescueReason102,wildFamily102,encounterBest,instruments,instrumentHTML,careDefault,careTaste,careStatus95,huntWish,wildForecastEntry,wildForecast,wildSky,wildPattern,vivGroups,ugSelection201,ugStartFloors602,ugStartPref602,ugStart,ugStartSelection602,ugGoals,ugGoal,ugAmount,ugPayout161,wildProgress,wildBattleSource,wildShinyEnemy,spotWindows,wildMeter,wildEta,unlockRule,huntGate,firstEvents,firstEventPlan,wildRouteAt,huntRoutes,huntIds,huntNames,huntBerry,huntCatch,huntBlock,huntMove,huntSearch,wildRegistered,wildRegionDone,lockSnapshot,wildPriority,wildSpecialNames,setWildRareIndex,rotomRoutes,rotomActive,wildGifts,SAVE_KEY,unpack,slim,validTime435,saveLabel435,saveClock435,applyClock435,ugDate,ugRoster,ugOwner,ugTeamKey,ugPair,ugSelection,ugDexLimit,eventSignature,inputHash,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildQueueOrder31,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile};
 if(G.PCP?.ugOwner&&G.PCP?.unpack&&G.PCP?.slim)Object.assign(G.PCP,exports512);
 else G.PCP=exports512;
 
