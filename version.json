@@ -1,11 +1,10 @@
 {
-  "version": "6.5.36",
-  "summary": "首领借宠五只补位4000场复测与不重排，超时保留原队可续换，难关首领初筛补查高伤",
-  "sha256": "b1204d72a703262b27f9edc9e44ffa38dc4731befc564c380ac3f41278bcd24d",
-  "firefoxSha256": "634c4a780263c6e8d3a05e2a2f0ea01beb021df7ae3655c5ec2f3b622b834add",
-  "userscriptSha256": "c6d9c22d389c7de4f14c24cc720cbabf502e8ce61a3983f208ea6a3d970a163e",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/a469d3f0f9d1e0526ce7878c8ac4c93ddc6e6cdf/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/a469d3f0f9d1e0526ce7878c8ac4c93ddc6e6cdf/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/a469d3f0f9d1e0526ce7878c8ac4c93ddc6e6cdf/pcplanner.user.js",
-  "revision": "a469d3f0f9d1e0526ce7878c8ac4c93ddc6e6cdf"
+  "version": "6.5.37",
+  "summary": "彩虹糖支持比较减速度与双攻路线，保留已抽到的减速度口味，并按玩法试算实际收益与糖果成本",
+  "sha256": "8cd100071969f35959ff3accbeafa7d1bdef88c5116a4dcfe3d7d200c8f73efb",
+  "firefoxSha256": "9b03b4a2ad0a16dc513605acf5a0d1fed66012bfea303d60eae88af2db3560f2",
+  "userscriptSha256": "a83d83d01203179c30b04e286aade314eec8ba2bb6940e5da98deb62c4df4d09",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }

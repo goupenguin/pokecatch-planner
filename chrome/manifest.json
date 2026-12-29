@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "6.5.36",
-  "description": "首领借宠五只补位4000场复测与不重排，超时保留原队可续换，难关首领初筛补查高伤",
+  "version": "6.5.37",
+  "description": "彩虹糖支持比较减速度与双攻路线，保留已抽到的减速度口味，并按玩法试算实际收益与糖果成本",
   "permissions": [
     "alarms",
     "storage",
