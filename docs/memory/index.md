@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|AUDIT677|原始固拉多 73831 换队 速度 卡顿 亲密度 借宠 口味 异色 巨翅飞鱼 蔓藤怪|chrome/team-switch630.js chrome/game.js chrome/core.js chrome/calc.js chrome/boss-calc584.js chrome/mega-shiny-guide630.js|tests/audit677-permutations.test.cjs tests/audit677-groudon.test.cjs tests/audit677-bonus.test.cjs tests/audit677-primal.ui.cjs tests/audit677-device.ui.cjs QA-AUDIT677.md|
 |PLAN675|6.5.29 每日闪光团战 借宠 冷却 好友名 报错 换队按钮 FRIEND675 FEED676|chrome/game.js chrome/team-switch630.js|tests/plan675-picker-action.ui.cjs tests/shinyraid555.ui.cjs tests/friends472.ui.cjs tests/feed676.ui.cjs QA-6.5.29.md|
 |FEED676|喂糖 零阶 一阶 玛纳霏 红线 黄线 预留 详情|chrome/game.js|tests/feed676.ui.cjs tests/feed615.ui.cjs tests/candy514.ui.cjs tests/vx648-team-redline.ui.cjs QA-FEED676.md|
 |PLAN674|6.5.28 首领 全胜速度 真实胜场 自动换队 地下替补 培养 好友 优先 借宠 FRIEND675|chrome/app.js chrome/calc.js chrome/cache.js chrome/core.js chrome/game.js|tests/plan674-boss-list.ui.cjs tests/plan674-native.ui.cjs tests/plan674-cache.test.cjs tests/fold441.test.cjs tests/plan671-pairs.test.cjs tests/vx588-bg-cache.test.cjs tests/vx633-all-teamswitch-matrix.test.cjs tests/plan662-friend-list.test.cjs tests/vx647-load.ui.cjs QA-FRIEND675.md QA-6.5.28.md|

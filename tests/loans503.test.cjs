@@ -64,5 +64,7 @@ test('large lists keep selected copy, bonus tiers, status specialist and raw pow
 test('daily reselects a legal pair for a conflicting loan and tests late rows',()=>{
  const seen=new Set(),conflict={...guest(1,301),l:1},all=offers.concat(conflict);
  const r=battle((id,t,sh,n)=>{for(const m of t)if(m.borrowed)seen.add(m.u);return {win:t.some(m=>m.u===conflict.u)?.98:.15,dealt:1,trial:{meanTurns:1},samples:n}},()=>PCMega417.friends472(snap,6,own.slice(0,2),all,{roster:own,npcs:[mon(27),mon(13),mon(25),mon(19)]}));
- assert.equal(seen.size,all.length);assert(r.team.includes(conflict.u));assert(!r.own.includes('m1'));assert.equal(r.samples,256);
+ assert.equal(seen.size,all.length);assert(r.team.includes(conflict.u));assert(!r.own.includes('m1'));
+ // Two complete finalists tie. raid417 rechecks close results on equal 1024-trial streams.
+ assert.equal(r.samples,1024);
 });

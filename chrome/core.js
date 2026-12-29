@@ -966,20 +966,22 @@ function friendPage662(owner,kind,root=window){
            !Number.isInteger(+o.level)||+o.level<1||+o.level>100)continue;
         const s=+!!o.shiny,rank=Number.isInteger(+o.rank)&&+o.rank>=0&&+o.rank<=5?+o.rank:0;
         const sb=s&&o.sb!=null&&Number.isFinite(+o.sb)&&+o.sb>=0?Math.min(20,Math.floor(+o.sb)):undefined;
+        // This function is also serialized into the native page. Only copy the
+        // five known battle fields, never arbitrary data from the offer.
+        const taste=o.taste,up={};
+        if(fields.includes(taste?.h)){
+          for(const stat of fields)if(taste.up?.[stat]>0)up[stat]=+taste.up[stat];
+        }
+        const flavor=fields.includes(taste?.h)&&Object.keys(up).length<=2&&
+          !up[taste.h]&&Object.values(up).every(n=>n<=25.000001)?{taste:{h:taste.h,up}}:{};
         if(kind==='local'){
           // Existing same-tab content script only. Never returned to a planner frame.
-          lend.push({u:o.u,id:+o.id,level:+o.level,rank,shiny:!!s,...(sb!=null?{sb}:{})});
+          lend.push({u:o.u,id:+o.id,level:+o.level,rank,shiny:!!s,...(sb!=null?{sb}:{}),...flavor});
           continue;
         }
         const raw='f:'+from+':'+o.u;
         if(used[raw]||counts.get(from)>=3||game.isLegend?.(+o.id)||root.FriendLend?.regionOk?.(+o.id)===false)continue;
-        const taste=o.taste;
-        const up={};
-        if(fields.includes(taste?.h)){
-          for(const stat of fields)up[stat]=Number.isFinite(+taste.up?.[stat])?+taste.up[stat]:0;
-        }
-        cards.push({key:'live:'+hash(raw),group,i:+o.id,l:+o.level,r:rank,s,sb:sb??10,tier,bonus:bonuses[tier],
-          ...(fields.includes(taste?.h)?{taste:{h:taste.h,up}}:{})});
+        cards.push({key:'live:'+hash(raw),group,i:+o.id,l:+o.level,r:rank,s,sb:sb??10,tier,bonus:bonuses[tier],...flavor});
       }
       if(kind==='local'&&lend.length)list.push({uid:from,status:'accepted',name:String(f.name||'').split('#')[0].slice(0,24),tier570:tier,
         pts:Number.isFinite(+f.pts)?+f.pts:null,since:f.since||null,
@@ -1317,6 +1319,17 @@ function zoneCopies507(S){
 function ugLendTaste440(t){
   return !t||['atk','def','spa','spd','spe'].includes(t.h)&&!!t.up&&Object.values(t.up).every(Number.isFinite);
 }
+function loanTaste677(taste){
+  const stats=['atk','def','spa','spd','spe'];
+  if(!stats.includes(taste?.h))return null;
+  const up={};
+  for(const stat of stats){
+    const n=Number(taste.up?.[stat]??0);
+    if(!Number.isFinite(n)||n<0||n>25.000001||n&&stat===taste.h)return null;
+    if(n)up[stat]=n;
+  }
+  return Object.keys(up).length<=2?{h:taste.h,up}:null;
+}
 function syncedEventSlots560(saved,slots,ownSet=null){
   const s=Array.isArray(saved)?saved.map(String):[];
   const d=Array.isArray(slots)?slots.map(String).filter(Boolean):[];
@@ -1363,7 +1376,7 @@ function ugLendOffers440(snap,bay,fl,visible,selected,sp,day=ugDate()){
        row.sb!==undefined&&(!Number.isInteger(row.sb)||row.sb<0||row.sb>20)||
        active&&(row.i!==m.i||!ugLendTaste440(copy.taste)))continue;
     seen.add(uid);
-    offers.push({u:'lend440-'+key,i:m.i,l:m.l,r:m.r,s:m.s,...cleanSb559(m.s,row.sb??copy?.sb),taste:active?copy.taste:null,
+    offers.push({u:'lend440-'+key,i:m.i,l:m.l,r:m.r,s:m.s,...cleanSb559(m.s,row.sb??copy?.sb),taste:active?copy.taste:loanTaste677(m.taste),
       group:inputHash(from),bonus:row.bonus,selected:active,borrowed:true});
   }
   return offers;
@@ -1407,7 +1420,7 @@ function lendOffers472(snap,target,fl,rows,selected,sp,day=ugDate()){
     const ownerKey=inputHash(from);
     out.push({u:'lend440-'+key,i:m.i,l:m.l,r:m.r,s:m.s,...cleanSb559(m.s,row.sb??copy?.sb),borrowed:true,selected:active,
       group:ownerKey,...(raid?{quota:3-(fl?.counts?.[ownerKey]||0)}:{}),
-      taste:active?copy.taste:null,bonus,statMult:raid?1+bonus/100:1});
+      taste:active?copy.taste:loanTaste677(m.taste),bonus,statMult:raid?1+bonus/100:1});
   }
   return out;
 }
@@ -4829,7 +4842,7 @@ const exports512={berryVisible510,berryGain510,berryStart510,berryReceipt510,hun
 if(G.PCP?.ugOwner&&G.PCP?.unpack&&G.PCP?.slim)Object.assign(G.PCP,exports512);
 else G.PCP=exports512;
 
-Object.assign(G.PCP,{friendPage662,normalizePriorityFriends633,priorityGroups633,ugWallSeconds620,ugPeak611,tradePaidFee611,tradeCancelNote611,ugLendSave440,ugLendOffers440,ugLendPayout440,lendOffers472,syncedEventSlots560,ugResolveSlots,lowTide555,questItems,resetBox672,itemResetRules555,itemResetRows555,itemResetPlan555,wildOrdinalInfo556,wildDeadCandy561});
+Object.assign(G.PCP,{loanTaste677,friendPage662,normalizePriorityFriends633,priorityGroups633,ugWallSeconds620,ugPeak611,tradePaidFee611,tradeCancelNote611,ugLendSave440,ugLendOffers440,ugLendPayout440,lendOffers472,syncedEventSlots560,ugResolveSlots,lowTide555,questItems,resetBox672,itemResetRules555,itemResetRows555,itemResetPlan555,wildOrdinalInfo556,wildDeadCandy561});
 G.PCP.casinoStone='通关卡洛斯后 · 密阿雷市游戏城推币机：每 3,300 次合资格投币排入中央展示位，推入有效奖槽后获得';
 // The game tests teamMons().map(baseOf) when building the map.
 const stoneTeams=new WeakMap();
