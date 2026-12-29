@@ -18,11 +18,19 @@ function guards(){
   vm.runInNewContext(section('  const bundle677=', '  // A prediction alone'),c);
   const good=c.snapshot310();
   assert.equal(good.target,150);
+  c.game={...game,adv:{...game.adv,battle:{kind:'static',zone:150,enemies:[{id:150}]}}};
+  assert.equal(c.snapshot310().target,150);
+  c.game={...game,adv:{...game.adv,speed:4}};
+  assert.notEqual(c.snapshot310().key,good.key);
+  c.game={...game,link:{side:1}};
+  assert.notEqual(c.snapshot310().key,good.key);
   let failures=0;
   for(const bad of [
     x=>x.trainer.id=null,x=>x.lastTick=0,x=>x.team=[],x=>x.adv.zone=null,x=>x.adv.zone.id=493,
     x=>x.adv.zone.id=999,x=>x.adv.zone.foe=-3,x=>x.adv.battle={kind:'static',zone:151},
     x=>x.adv.battle={kind:'static',zone:150,enemies:[{shiny:true}]},
+    x=>x.adv.battle={kind:'static',zone:150,enemies:[{id:151}]},
+    x=>x.adv.battle={kind:'static',zone:150,enemies:[{id:150},{id:151}]},
     ...['elite','chroma','mch','mcap','riddle','wb','roam','mega'].map(k=>x=>x.adv.zone[k]=1),
     ...['pending','event','tower','league','paused','wildShiny'].map(k=>x=>x.adv[k]=true),
     ...['raid','megaRaid','roam'].map(k=>x=>x.adv.battle={kind:'static',zone:150,[k]:true})

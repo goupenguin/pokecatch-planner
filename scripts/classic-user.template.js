@@ -142,7 +142,7 @@ runtime.launchAway677=async(options,send=async()=>({ok:true}))=>{
       const hint=page.document.createElement('div');
       hint.dataset.pcp='away-resume';
       hint.style.cssText='color:#86ebde;font:600 13px/20px system-ui;flex-basis:100%;order:-15';
-      if(active)doc.querySelector('#info').textContent='浏览器限制了自动切页。请在 60 秒内切回游戏，约 6 秒后按提示切回本页。';
+        if(active)doc.querySelector('#info').textContent='浏览器限制了自动切页。请在 60 秒内切回游戏，看到提示后再切回本页。';
       else{
         hint.textContent='请在 60 秒内切回计时页，继续筛选。';
         page.document.querySelector('[data-pcp=minbar]')?.prepend(hint);
