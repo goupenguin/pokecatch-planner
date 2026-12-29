@@ -179,9 +179,10 @@ async function testBrowserBehaviors() {
   const pw = loadPlaywright();
   const manifest = readJson('chrome/manifest.json');
   const scripts = manifest.content_scripts[0].js;
-  const origin = 'https://pokecatch-online.app';
+
 
   for (const engine of ['chromium', 'firefox']) {
+    const origin = engine==='firefox'?await require('./static454.cjs')():'https://pokecatch-online.app';
     const browser = await pw[engine].launch({ headless: true });
     try {
       const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
@@ -324,7 +325,10 @@ async function testBrowserBehaviors() {
       for (const file of scripts) {
         await page.addScriptTag({ url: origin + '/' + file });
       }
-      await page.waitForFunction(() => !!window.__pcpHealthSummary600 && !!window.PCP);
+      // The watchdog scenario is an ambiguous bay with a synchronized game day.
+      // A storage write alone cannot establish that the save worker has acknowledged it.
+      await page.waitForFunction(() => !!window.__pcpHealthSummary600 && !!window.PCP &&
+        window.__pcpFastSave?.(['stats'])?.stats?.battles===10);
 
       // Seed pcpSnap so picker has valid snapshot
       await page.evaluate(async () => {

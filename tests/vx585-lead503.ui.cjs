@@ -6,7 +6,7 @@ const read=f=>fs.readFileSync(path.join(process.env.PCP_OFFICIAL440||'dist/offic
 const arg2=process.argv[2],arg3=process.argv[3];
 const engine=(arg2==='chromium'||arg2==='firefox')?arg2:(process.env.ENGINE407||'chromium');
 const width=+(arg2==='chromium'||arg2==='firefox'?arg3:arg2)||390,height=width===390?844:width===820?1180:800;
-const boot=read('fetch440-boot.js'),start=boot.indexOf('d='+String.fromCharCode(96)+'\n  <div id="app">')+3;
+const boot=read('fetch440-boot.js'),start=boot.indexOf('d='+String.fromCharCode(96)+'\n  <div id="app"')+3;
 assert(start>2);
 const html=boot.slice(start,boot.indexOf(String.fromCharCode(96),start));
 const game=read('game453.js').replace(/,(?:Gt|Nt)\(\)\}\(\)\}\)\(\);\s*$/,',window.real440=a}()})();');

@@ -10,18 +10,17 @@ const play = require(process.env.PCP_PLAYWRIGHT || 'playwright');
 const offDir = process.env.PCP_OFFICIAL440 || path.resolve('dist/official');
 const readOff = f => fs.readFileSync(path.join(offDir, f), 'utf8');
 const boot = readOff('fetch440-boot.js');
-const bStart = boot.indexOf('d=' + String.fromCharCode(96) + '\n  <div id="app">') + 3;
+const bStart = boot.indexOf('d=' + String.fromCharCode(96) + '\n  <div id="app"') + 3;
 assert(bStart > 2, 'boot html missing');
 const html = boot.slice(bStart, boot.indexOf(String.fromCharCode(96), bStart));
-const gameSrc = fs.readFileSync(process.env.PCP_PUBLIC_APP || 'dist/public509-app.js', 'utf8')
-  .replace(/,(?:Gt|Nt|qt)\(\)\}\(\)\}\)\(\);\s*$/, ',window.real440=a}()})();');
-assert(gameSrc.includes('window.real440=a'), 'game hook missing');
+const gameSrc = require('./bootstrap576.cjs')(process.env.PCP_PUBLIC_APP || 'dist/public509-app.js');
 
 const baseGameJs = cp.execFileSync('git', ['show', '8789339:chrome/game.js'], { encoding: 'utf8', maxBuffer: 16e6 });
 const newGameJs = fs.readFileSync('chrome/game.js', 'utf8');
 
 function instrument(code) {
   return code
+    .replace("function finish503(view,message=''){", "$&if(window.__m576?.feeding)window.__m576.finish=message;")
     .replace('function paint185(view){', 'function paint185(view){if(window.__m576?.feeding)window.__m576.paints++;')
     .replace('function offerSave(why,force,raw=rawSave()){', 'function offerSave(why,force,raw=rawSave()){if(window.__m576?.feeding&&!force&&why!=="feed576")window.__m576.offers++;');
 }
@@ -32,9 +31,10 @@ async function runCase(browser, label, gameJs, sc) {
   page.on('pageerror', e => errors.push(e.message));
   page.setDefaultTimeout(30000);
   try {
+    const fixtureURL = browser.browserType().name() === 'firefox' ? (await require('./static454.cjs')())+'/' : 'https://pokecatch-online.app/';
     await page.route('**/*', r => {
       const p = new URL(r.request().url()).pathname;
-      if (r.request().url() === 'https://pokecatch-online.app/') {
+      if (r.request().url() === fixtureURL) {
         return r.fulfill({ contentType: 'text/html', body: '<!doctype html><html lang="zh-Hans" class="px"><head><meta charset="utf-8"></head><body>' + html + '</body></html>' });
       }
       if (/^\/(?:data\/)?[\w.-]+\.(js|css|json)$/.test(p) && fs.existsSync('chrome' + p)) {
@@ -45,7 +45,7 @@ async function runCase(browser, label, gameJs, sc) {
       }
       return r.abort();
     });
-    await page.goto('https://pokecatch-online.app/', { waitUntil: 'domcontentloaded' });
+    await page.goto(fixtureURL, { waitUntil: 'domcontentloaded' });
     await page.evaluate(() => {
       const sub = [], store = {};
       window.browser = {
@@ -70,10 +70,17 @@ async function runCase(browser, label, gameJs, sc) {
     await page.addScriptTag({ content: gameSrc });
 
     await page.evaluate(sc => {
-      const a = real440, E = a.Game, s = E.load();
+      // Identical synthetic roster attributes in both pages, even when
+      // native makeMon draws random traits. Restore the page RNG before use.
+      const random = Math.random;
+      let seed = 576;
+      Math.random = () => (seed = (Math.imul(seed,1664525)+1013904223)>>>0)/4294967296;
+      const a = real440, E = a.Game, s = E.S;
       Object.assign(s, {
         trainer: { id: 103, since: 123, name: 'bench576' },
-        adv: { chapter: 81, unlocked: 101, gifts: {}, badges: ['Maître Hoenn', 'Maître Kalos'], nodes: [{ name: 'Route 1', type: 'wild' }], node: 0 },
+        // The fixture uses today's chapter numbers. Without layout, the native
+        // migration rewrites unlocked from 101 to 94 mid-feed, tripping the stock guard.
+        adv: { layout: 6, chapter: 81, unlocked: 101, gifts: {}, badges: ['Maître Hoenn', 'Maître Kalos'], nodes: [{ name: 'Route 1', type: 'wild' }], node: 0 },
         team: [1, 2, 3],
         mons: [6, 384, 150].map((id, i) => ({ ...E.makeMon(id, i === 1 ? sc.startLv : 100, { shiny: false }), rank: sc.rank, uid: i + 1 })),
         items: { 'exp-candy-big': 150, 'exp-candy-xl': 120, 'exp-candy-m': 100, 'exp-candy-s': 240, 'rare-candy': 230 },
@@ -87,12 +94,17 @@ async function runCase(browser, label, gameJs, sc) {
       s.under ??= {}; s.under.gems = { [a.Underground.rankOf(m).key]: 5 };
       E.save(); E.load();
       const s2 = E.S;
+      // Opening Adventure lazily fills badges for cleared chapters. Complete
+      // this native migration on both pages before the timed sequence.
+      if(a.Adventure.state.unlocked!==101)throw Error('Unexpected synthetic progression');
       const cur = E.getMon(2);
       cur.level = sc.startLv; cur.rank = sc.rank;
       cur.xp = sc.gap ? E.xpForNext(cur.level, cur) - sc.gap : 0;
       const filler = { ...E.makeMon(1, 60, { shiny: false }), rank: 3, reg: 'kanto' };
       for (let i = 0; i < 600; i++) s2.mons.push({ ...filler, uid: 'fill_' + i });
       E.save();
+      Math.random = random;
+      window.start576 = {badges:[...s2.adv.badges], unlocked:s2.adv.unlocked, lv:cur.level, xp:cur.xp, rank:cur.rank, items:{...s2.items}, count:s2.mons.length};
       document.querySelectorAll('.screen.active').forEach(el => el.classList.remove('active'));
       document.getElementById('screen-team').classList.add('active');
       a.App.refresh = () => a.Screens.team.render();
@@ -146,6 +158,7 @@ async function runCase(browser, label, gameJs, sc) {
       window.__m576.feeding = false;
       const E = real440.Game, m = E.getMon(2);
       return {
+        badges:[...E.S.adv.badges], unlocked:E.S.adv.unlocked, start: window.start576, finish: window.__m576.finish,
         elapsed: +elapsed.toFixed(1),
         clicks: window.__m576.clicks,
         bigParses: window.__m576.bigParses,
@@ -164,6 +177,9 @@ async function runCase(browser, label, gameJs, sc) {
       };
     }, t0);
     assert.deepEqual(errors, [], `${label} page errors: ${errors.join('; ')}`);
+    assert.equal(res.start.unlocked,101,label+' original progress');
+    assert.deepEqual(res.badges,res.start.badges,label+' badges changed during feed');
+    assert.equal(res.unlocked,101,label+' progress changed during feed');
     return res;
   } finally {
     await page.close();
@@ -190,6 +206,8 @@ async function runCase(browser, label, gameJs, sc) {
         `NEW=${newR.elapsed}ms (clicks=${newR.clicks}, bigParse=${newR.bigParses}, paints=${newR.paints}, offers=${newR.offers}) | ` +
         `speedup=${speedup.toFixed(2)}x`
       );
+      assert.deepEqual(newR.start, oldR.start, sc.name+' initial state');
+      if(newR.lv!==oldR.lv)console.error('Feed stop', {old:oldR.finish, current:newR.finish});
       assert.equal(newR.lv, oldR.lv, `${sc.name} level parity`);
       assert.equal(newR.xp, oldR.xp, `${sc.name} xp parity`);
       assert.deepEqual(newR.items, oldR.items, `${sc.name} items parity`);

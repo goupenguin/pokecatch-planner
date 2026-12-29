@@ -21,10 +21,11 @@ async function verifyViewport(browser, width, height) {
   page.on('pageerror', e => errors.push(e.message));
   page.setDefaultTimeout(10000);
 
+  const fixtureOrigin=browser.browserType().name()==='firefox'?await require('./static454.cjs')():'http://localhost';
   await page.route('**/*', r => {
     const u = new URL(r.request().url());
     const file = 'chrome' + u.pathname;
-    if (u.origin === 'http://localhost' && /^\/(?:data\/)?[\w.-]+$/.test(u.pathname) && fs.existsSync(file)) {
+    if (u.origin === fixtureOrigin && /^\/(?:data\/)?[\w.-]+$/.test(u.pathname) && fs.existsSync(file)) {
       return r.fulfill({ path: file });
     }
     return r.abort();
@@ -40,7 +41,7 @@ async function verifyViewport(browser, width, height) {
     };
   }, require('../chrome/manifest.json').version);
 
-  await page.goto('http://localhost/planner.html');
+  await page.goto(fixtureOrigin+'/planner.html');
   await page.waitForFunction(() => window.PCP_APP?.data()?.wild && PCP_APP.data().moves && PCP_APP.data().endgame565);
 
   await page.evaluate(() => {

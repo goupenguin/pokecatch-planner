@@ -192,11 +192,15 @@ async function test(engine,width,height){
       const bad=await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth+1);
       assert.equal(bad,false,`no horizontal overflow (${engine} ${width}x${height} ${label})`);
     };
+    const rule=page.locator('[data-pcp-pairing629]');
+    assert.equal(await rule.count(),1);
+    assert.match(await rule.innerText(),/首只百变怪只配对.*第二只百变怪.*1\/16.*1\/512.*靛莓果/);
     await checkOverflow('pension-empty');
 
     // 1. One-click put shiny Ditto
     const dittoBtn=actions.locator('[data-pcp-pen-ditto678]');
     assert.match(await dittoBtn.innerText(),/一键放.*百变怪/);
+    if(process.env.PCP_SHOTS)await page.screenshot({path:path.join(process.env.PCP_SHOTS,engine+'-629-'+width+'.png')});
     await dittoBtn.click();
     await page.waitForFunction(()=>mock.pension.mons.some(x=>x.mon.uid==='ditto_s'),{timeout:6000});
     assert.equal(await page.evaluate(()=>mock.pension.mons.length),1,'shiny Ditto deposited');

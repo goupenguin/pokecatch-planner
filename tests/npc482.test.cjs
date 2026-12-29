@@ -61,8 +61,16 @@ function testSchedule48hAndSegments(){
   // Baseline compatibility with tests/npc440.test.cjs (3h golden digest)
   const slice3h=schedule221(s35,species,market,start,180);
   assert.equal(slice3h.rows.length,8288,'3h golden row count must match npc440');
-  assert.equal(hash(rowTuples(slice3h.rows)),
+  // Keep the original board's exact digest as a separate historical check.
+  const previous=require('./market-legacy627.cjs').schedule221(s35,species,market,start,180);
+  assert.equal(previous.rows.length,8288);
+  assert.equal(hash(rowTuples(previous.rows)),
     'dd71721db5a61f4c14b3999a2baf46f829fc6570f8cf39d2590b17acb361d67a',
+    'historical 3h golden digest');
+  // 0.6.332 changed the retention coefficient. Use npc440's verified
+  // current 35% fixture, not a digest regenerated from the code under test.
+  assert.equal(hash(rowTuples(slice3h.rows)),
+    '7034e4feb19153b6307ed5bd03f76eaa122da57ce7c083ba4754d9c81b226b8c',
     '3h golden digest must match npc440');
 
   // 48h full run (2880 min) crossing two Paris midnights: 2026-12-24 -> 25 -> 26
@@ -594,7 +602,7 @@ function mountGameTradeHarness(gameSource,market221Source,{startNow,manualWorker
     watchScreen:(_id,fn)=>{screenBind=fn},
     onVis:fn=>winListeners.set('visibilitychange',[fn]),
     onWin:(t,fn)=>{if(!winListeners.has(t))winListeners.set(t,[]);winListeners.get(t).push(fn)},
-    dead:()=>false,
+    dead:()=>false,conflict103:()=>false,
     rawSave:()=>saveRaw,snapshot20:()=>saveSnapshot,tradeIV428:async()=>[],
     get paused(){return paused},get pureAFK(){return pureAFK},
     get saveApplied(){return saveApplied},get saveSequence(){return saveSequence},
@@ -603,7 +611,9 @@ function mountGameTradeHarness(gameSource,market221Source,{startNow,manualWorker
   env.globalThis=env;env.self=env;env.window=env;
   vm.runInNewContext(fs.readFileSync(path.join(CHROME,'core.js'),'utf8'),env,{filename:'core.js'});
   vm.runInNewContext(fs.readFileSync(path.join(CHROME,'trade428.js'),'utf8'),env,{filename:'trade428.js'});
-  vm.runInNewContext(gameSource.slice(i0,i1),env,{filename:'game.js:trade'});
+  const sync=gameSource.match(/^const syncInFlight578=.*;\nfunction marketStamp578[^]*?\n}/m);
+  assert(sync);
+  vm.runInNewContext(sync[0]+'\n'+gameSource.slice(i0,i1),env,{filename:'game.js:trade'});
 
   return {
     doc,screen,root,timers,intervals,workerLog,pendingMarketJobs,
