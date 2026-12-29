@@ -16191,7 +16191,7 @@ let liveEta33;
     if(conflict103())return {ok:false,msg:conflictMsg103};
     sayProg('正在打开活动编队窗口…');
     const picker=opts.picker||await openEventPicker(teamKey,size,opts);
-    let closed=false,completed617=false;
+    let closed=false,completed617=false,checkOffer=null;
     const observer=observe588(window.MutationObserver,records=>{
       if(records.some(record=>!record.oldValue?.split(/\s+/).includes('open'))||!picker.classList.contains('open'))closed=true;
     });
@@ -16199,6 +16199,7 @@ let liveEta33;
     const check=()=>{
       opts.check();
       if(closed||!picker.isConnected||!picker.classList.contains('open'))throw Error('活动编队窗口已关闭或切换');
+      checkOffer?.();
     };
     const slots=()=>[...picker.querySelectorAll('#evt-team > .slot')];
     const read=()=>slots().map(slotUid620);
@@ -16245,6 +16246,32 @@ let liveEta33;
         }
         if(!loan&&!previousTab&&tab==='pc'&&!picker.querySelector('#evt-pc')?.hidden)return;
         if(!friendTab472(picker,tab))throw Error(tab==='lend'?'好友借用页签暂时打不开，请点继续换队':'无法切回我的电脑列表，请点继续换队');
+      };
+      // If an owned card must displace the old loan first, avoid opening the
+      // loan tab twice. Only a complete live offer list, matching the native
+      // count of available cards, can stand in for the initial tab visit.
+      // The actual incoming tile is still checked again immediately before use.
+      const availableFromPC=m=>{
+        if(!zone678||previousTab!=='pc'||!initial.every(Boolean)||!picker.querySelector('#evt-pc:not([hidden])')||
+           typeof cloudFriendTier555!=='function'||typeof friendOffers677!=='function')return false;
+        const out=initial.findIndex(u=>u.startsWith('f:'));
+        if(out<0||out===uids.indexOf(m.u)||uids.includes(initial[out]))return false;
+        const live=(window.wrappedJSObject||window).Cloud?.friends;
+        if(!live?.loaded||!Array.isArray(live.list))return false;
+        const count=picker.querySelector('#evt-seg:not([hidden]) [data-tab="lend"] em')?.textContent.trim();
+        const offers=friendOffers677(),from=m.u.split(':')[1];
+        if(!count||!offers.has(initial[out])||!offers.has(m.u)||offers.size-1!==Number(count)||
+           !canBorrow472(m.u,PCP.ugLendSave440(source.fl),loan.day)||
+           m.bonus!==[0,3,6,10,15][cloudFriendTier555(from)])return false;
+        const verify=()=>{
+          const friends=(window.wrappedJSObject||window).Cloud?.friends;
+          const f=friends?.loaded&&friends.list?.find(f=>f.status==='accepted'&&String(f.uid)===from);
+          const o=f?.lend?.find(o=>String(o.u)===m.u.split(':')[2]);
+          if(!o||!sameFriend472(m,{i:o.id,l:o.level,r:o.rank||0,s:+!!o.shiny,sb:o.sb,taste:PCP.loanTaste677(o.taste)})||
+             !!m.taste!==!!PCP.loanTaste677(o.taste))throw Error('好友借用状态已变化');
+        };
+        verify();checkOffer=verify;
+        return true;
       };
       let guestQuery678='';
       const findGuest=async m=>{
@@ -16322,7 +16349,9 @@ let liveEta33;
           for(const uid of uids){
             const m=members.get(uid);
             if(m?.borrowed){
-              if(!friendSlots472(picker).includes(uid))await findGuest(m);
+              if(!friendSlots472(picker).includes(uid)){
+                if(!availableFromPC(m))await findGuest(m);
+              }
               else if(!sameFriend472(m,PCP.ugLendSave440(source.fl)?.copies?.[PCP.inputHash(uid)]))
                 throw Error('好友成员已变化');
             }
@@ -16386,6 +16415,7 @@ let liveEta33;
         progress:({type,uid,to})=>{
           const i=uids.indexOf(uid);
           if(type==='remove')sayProg('正在移出第 '+(to+1)+' 位队员');
+          else if(i<0)sayProg('正在调整第 '+(to+1)+' 位的换人顺序');
           else sayProg('正在把 '+(team[i].s?'闪光':'')+(names?.[i]||'#'+team[i].i)+' 放进第 '+(to+1)+' 位');
         },
         locate:uid=>{

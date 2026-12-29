@@ -229,124 +229,206 @@
     }
     throw Error('出战顺序无法核对，请重新选队');
   }
-  // An outgoing card (or an empty slot) may become any missing member.
-  // Match those slots and the retained cards together, in order. This avoids
-  // placing a new member where it would immediately need another drag.
-  function alignReplacements(current,target,present,wanted){
-    const n=target.length;
-    const match=(i,j)=>current[i]===target[j]||!wanted.has(current[i])&&!present.has(target[j]);
-    const length=Array.from({length:n+1},()=>new Uint8Array(n+1));
-    for(let i=n-1;i>=0;i--)for(let j=n-1;j>=0;j--)
+  // Treat a departing member as one wildcard, and a vacant tail slot as
+  // another. A match keeps that slot's relative order. With no restrictions
+  // every unmatched target costs one insertion in addition to the roster edits.
+  function alignReplacements(active,target,wanted,present){
+    const n=target.length,m=Math.max(n,active.length);
+    const match=(i,j)=>active[i]===target[j]||!wanted.has(active[i])&&!present.has(target[j]);
+    const length=Array.from({length:m+1},()=>new Uint8Array(n+1));
+    for(let i=m-1;i>=0;i--)for(let j=n-1;j>=0;j--)
       length[i][j]=match(i,j)?1+length[i+1][j+1]:Math.max(length[i+1][j],length[i][j+1]);
-    const plan=new Map(),free=[],extra=[];
-    for(let i=0,j=0;i<n||j<n;){
-      if(i<n&&j<n&&match(i,j)){
-        if(!wanted.has(current[i]))plan.set(i,target[j]);
+    const plan=[],free=[],extra=[];
+    for(let i=0,j=0;i<m||j<n;){
+      if(i<m&&j<n&&match(i,j)){
+        if(!wanted.has(active[i]))plan[i]=target[j];
         i++;j++;
-      }else if(j===n||i<n&&length[i+1][j]>=length[i][j+1]){
-        if(!wanted.has(current[i]))free.push(i);
+      }else if(j===n||i<m&&length[i+1][j]>=length[i][j+1]){
+        if(!wanted.has(active[i]))free.push(i);
         i++;
       }else{
         if(!present.has(target[j]))extra.push(target[j]);
         j++;
       }
     }
-    free.forEach((i,k)=>plan.set(i,extra[k]));
-    return plan;
+    extra.forEach((uid,k)=>{plan[free[k]]=uid});
+    return {plan,moves:n-length[0][0]};
   }
 
-  // The adventure party swaps two slots. EventTeam instead shifts all the
-  // intervening cards by one. Both use the same ownership and replacement checks.
-  // Only the first proven step is dispatched. The next one uses actual slots.
+  // Main-party deletion compacts the list. Try only the sets of slots that
+  // could disappear (at most 64 for six slots). In the remaining slots each
+  // retained member points at its destination. An open chain costs one swap
+  // per edge, a cycle costs one less. Ignoring blockers gives a lower bound.
+  function partyOrder(row,target,missing,out){
+    const n=row.length,rank=row.map(u=>target.indexOf(u));
+    let min=Infinity,straight=Infinity,plan=[];
+    const slots=[],seen=[],dest=[];
+    function visit(i,removed){
+      if(removed>out.length||missing+removed>=min)return;
+      if(i<n){
+        slots[i]=true;visit(i+1,removed);
+        slots[i]=false;visit(i+1,removed+1);
+        return;
+      }
+      if(n-removed>target.length)return;
+      let j=0,cost=missing+removed;
+      for(let k=0;k<target.length+removed;k++)if(k>=n||slots[k])dest[j++]=k;
+      seen.fill(false);
+      for(let k=0;k<n;k++)if(rank[k]>=0&&!seen[k]){
+        let x=k;
+        while(x<n&&rank[x]>=0&&!seen[x]){
+          seen[x]=k+1;cost++;x=dest[rank[x]];
+        }
+        if(seen[x]===k+1)cost--;
+      }
+      if(!removed)straight=cost;
+      min=Math.min(min,cost);
+    }
+    visit(0,0);
+    if(n<=target.length)for(let i=0;i<target.length;i++)if(!(rank[i]>=0)){
+      let j=i;
+      while(rank.includes(j))j=rank.indexOf(j);
+      plan[i]=target[j];
+    }
+    return {plan,min,straight};
+  }
+
+  // A plan is computed only over visible slots and the proposed members.
+  // No search through the PC. Dispatch one step, then require its full receipt.
   function planEventOps(current,target,members,rule,{daily=false,legalTeam,swap=false}={}){
-    if(target.length>current.length||new Set(target).size!==target.length)throw Error('队伍格数或成员重复异常');
+    const size=current.length;
+    if(target.length>size||new Set(target).size!==target.length)throw Error('队伍格数或成员重复异常');
     if(current.every((u,i)=>u===(target[i]||'')))return [];
-    const borrowed=u=>u.startsWith('f:')||members?.get(u)?.borrowed;
+    const borrowed=u=>!!(u.startsWith('f:')||members?.get(u)?.borrowed);
     const active=current.filter(Boolean),present=new Set(active),wanted=new Set(target);
     const canUse=ids=>ids.every(u=>members.has(u))&&(daily||ids.filter(borrowed).length<=1)&&legalTeam(ids.map(u=>members.get(u)));
     if(active.length!==present.size||!target.every(Boolean)||legalTeam&&!canUse(target))throw Error('队员或上场条件已变化');
-    const missing=target.filter(u=>!present.has(u));
     const gap=current.indexOf(''),free=current.map((_,i)=>i).filter(i=>current[i]&&!wanted.has(current[i]));
-    if(!missing.length&&!free.length){
+    const missing=target.filter(u=>!present.has(u));
+    const padded=row=>row.concat(Array(size-row.length).fill(''));
+    const order=row=>{
       if(swap){
-        const to=target.findIndex((uid,i)=>current[i]!==uid);
+        const to=target.findIndex((uid,i)=>row[i]!==uid);
         if(to<0)return [];
-        const uid=target[to],from=current.indexOf(uid),expected=current.slice();
+        const uid=target[to],from=row.indexOf(uid),expected=padded(row);
         [expected[from],expected[to]]=[expected[to],expected[from]];
         return [{type:'move',uid,to,expected}];
       }
-      const ops=insertion677(active,target);
-      if(ops.length)while(ops[0].expected.length<current.length)ops[0].expected.push('');
+      const ops=insertion677(row,target);
+      if(ops.length)ops[0].expected=padded(ops[0].expected);
       return ops;
-    }
-    if(legalTeam&&missing.length){
-      const replace=(uid,to)=>{
-        if(daily){
-          // Native split raids reserve the last card on a full side at
-          // pointermove, regardless of which card the pointer is over.
-          const loan=!!borrowed(uid);
-          const side=active.filter(u=>!!borrowed(u)===loan);
-          if(!!borrowed(current[to])!==loan||
-             side.length>=(loan?4:2)&&current[to]!==side.at(-1))return;
-        }
-        const expected=current.slice();expected[to]=uid;
-        if(canUse(expected.filter(Boolean)))return [{type:'replace',uid,to,expected}];
+    };
+    if(!missing.length&&!free.length)return order(active);
+
+    if(legalTeam){
+      const own=u=>!borrowed(u);
+      const sides=daily?[own,borrowed]:[()=>true];
+      const goals=daily?sides.map(side=>target.filter(side)):[target];
+      const cap=side=>daily?(side===own?2:4):size;
+      // The native split picker stores own members first, even if the own
+      // side is short. Never count a vacant own slot as an extra loan seat.
+      if(daily&&[active,target].some(row=>row.filter(own).length>2||row.filter(borrowed).length>4||
+          row.some((u,i)=>i&&own(u)&&borrowed(row[i-1]))))throw Error('借用名额或队伍顺序已变化');
+
+      // Each outgoing member either leaves or is overwritten once. A new
+      // member may be blocked by a form, a loan or a capped legendary.
+      const unrestricted=canUse([...active,...missing]);
+      const changed=(row,i,u,type)=>{
+        const next=row.slice();
+        if(type==='remove')next.splice(i,1);
+        else if(type==='replace')next[i]=u;
+        else next.splice(i,0,u);
+        return {type,uid:u,to:i,expected:next};
       };
-      // A verified guest is already visible. Use it first if it can go
-      // straight to its final slot, avoiding a round trip through the PC.
-      if(gap<0&&missing.length>1){
-        const guest=missing.find(borrowed),to=target.indexOf(guest);
-        if(guest){
-          const direct=free.includes(to)&&replace(guest,to);
-          if(direct)return direct;
-          const outLoan=free.find(i=>borrowed(current[i]));
-          const swap=outLoan!=null&&replace(guest,outLoan);
-          if(swap)return swap;
+      const info=row=>{
+        const have=new Set(row),parts=[];
+        let min=0,straight=0;
+        for(let k=0,offset=0;k<sides.length;k++){
+          const side=sides[k],a=daily?row.filter(side):row,b=goals[k];
+          const need=b.filter(u=>!have.has(u)),out=[];
+          a.forEach((u,i)=>{if(!wanted.has(u))out.push(i)});
+          const base=Math.max(need.length,out.length);
+          const edit=swap?partyOrder(a,b,need.length,out):alignReplacements(a,b,wanted,have);
+          min+=swap?edit.min:base+edit.moves;
+          straight+=swap?edit.straight:base+edit.moves;
+          parts.push({offset,a,b,side,need,out,plan:edit.plan});
+          offset+=a.length;
+        }
+        return {parts,min,straight};
+      };
+      // Explore only legal edits that fit the current gesture budget. In a
+      // normal picker, a reorder commutes with a replacement or removal and
+      // can wait until the end. Split caps and PC compaction are different.
+      function* edits(row,state,budget){
+        const {parts,min,straight}=state;
+        for(const {offset,a,side,need,out,plan} of parts){
+          const full=a.length===cap(side);
+          const places=full?out.slice():[a.length,...out];
+          const picks=[];
+          for(const i of places){
+            if(daily&&full&&i!==a.length-1)continue;
+            const uid=plan[i];
+            if(uid)picks.push([i,uid]);
+          }
+          // Prefer a visible loan only among equal-cost assignments.
+          if(!daily&&!swap&&need.length>1&&need.some(borrowed))picks.sort((x,y)=>borrowed(y[1])-borrowed(x[1]));
+          const pick=(i,u)=>{
+            const op=changed(row,offset+i,u,i<a.length?'replace':'add');
+            if(unrestricted||canUse(op.expected))return op;
+          };
+          for(const [i,u] of picks){
+            const op=pick(i,u);
+            if(op)yield op;
+          }
+          if(unrestricted&&!daily&&(!swap||!out.length||straight===min&&a.length<=target.length))continue;
+          if(!unrestricted||daily)for(const i of places){
+            if(daily&&full&&i!==a.length-1)continue;
+            for(const u of need)if(plan[i]!==u){
+              const op=pick(i,u);
+              if(op)yield op;
+            }
+          }
+        }
+        for(const {offset,a,b,out,side} of parts){
+          if(!out.length)continue;
+          if(a.length>b.length||swap||!unrestricted||daily)
+            for(const i of out)yield changed(row,offset+i,a[i],'remove');
+          // Only a same-side move can expose a different last card on a
+          // full raid side. Adventure can also swap before compacting.
+          if(!swap&&(!daily||a.length!==cap(side)))continue;
+          for(let i=0;i<a.length;i++)for(let j=0;j<a.length;j++){
+            if(i===j||swap&&(i>j||wanted.has(a[i])===wanted.has(a[j]))||!swap&&j!==a.length-1&&i!==a.length-1)continue;
+            const expected=row.slice(),from=offset+i,to=offset+j;
+            if(swap)[expected[from],expected[to]]=[expected[to],expected[from]];
+            else expected.splice(to,0,expected.splice(from,1)[0]);
+            yield {type:'move',uid:a[i],to,expected};
+          }
         }
       }
-      if(!daily&&current.length===target.length){
-        const aligned=swap||missing.length===1||!active.some(u=>wanted.has(u))
-          ?null:alignReplacements(current,target,present,wanted);
-        const pick=i=>{
-          if(missing.length===1)return missing[0];
-          if(aligned)return aligned.get(i);
-          // Close the current chain of swaps without joining unrelated cycles.
-          if(swap)while(present.has(target[i]))i=current.indexOf(target[i]);
-          return target[i];
-        };
-        const append=uid=>{
-          const next={type:'add',uid,to:gap};
-          if(gap===active.length){next.expected=current.slice();next.expected[gap]=uid}
-          return [next];
-        };
-        // Native taps append at the first gap. Never drag onto an away placeholder.
-        if(gap>=0){
-          const uid=pick(gap);
-          if(uid&&canUse([...active,uid]))return append(uid);
+      const start=info(active),failed=new Map();
+      const solve=(row,state,left)=>{
+        if(left<state.min)return;
+        if(!state.parts.some(p=>p.need.length||p.out.length))return true;
+        const key=JSON.stringify(row);
+        if(failed.get(key)>=left)return;
+        failed.set(key,left);
+        for(const op of edits(row,state,left)){
+          if(unrestricted&&!daily&&(!swap||left>=state.straight))return op;
+          if(solve(op.expected,info(op.expected),left-1))return op;
         }
-        for(const i of free){
-          const op=replace(pick(i),i);
-          if(op)return op;
+      };
+      for(let budget=start.min;budget<=size*3;budget++){
+        const op=solve(active,start,budget);
+        if(op){
+          op.expected=padded(op.expected);
+          return [op];
         }
-        if(gap>=0)for(const uid of missing)if(canUse([...active,uid]))return append(uid);
       }
-      // Form restrictions can prevent an otherwise optimal assignment.
-      for(const direct of [true,false])for(const uid of missing)for(const i of free){
-        if((uid===target[i])!==direct)continue;
-        const op=replace(uid,i);
-        if(op)return op;
-      }
-      // Two outgoing forms can both block the same newcomer. Clear only
-      // the blocker, never a retained member. Split raids own two sublists.
-      if(!daily&&current.length===target.length){
-        const i=free.find(i=>missing.some(uid=>!canUse([current[i],uid])));
-        if(i==null)throw Error('没有可安全替换的位置，请核对队伍');
-        return [{type:'remove',uid:current[i],to:i}];
-      }
+      throw Error('没有可安全替换的位置，请核对队伍');
     }
-    // A split raid may request fewer than six allies. Only remove surplus
-    // members. Keep all wanted cards, even when their order still differs.
-    if(!legalTeam&&current.length===target.length&&current.every(Boolean)&&free.length===1){
+    // Older callers without a legality predicate cannot authorize a mixed
+    // replacement. Keep the conservative single-card contract for them.
+    if(size===target.length&&current.every(Boolean)&&free.length===1){
       const to=free[0],uid=target[to];
       if(!borrowed(current[to])&&!borrowed(uid)&&target.every((u,i)=>i===to||current[i]===u))
         return [{type:'replace',uid,to}];
@@ -359,7 +441,6 @@
     if(gap<0||!uid)throw Error('没有可安全替换的位置，请核对队伍');
     return [{type:'add',uid,to:daily?target.indexOf(uid):gap}];
   }
-
   async function runEvent({picker,read,slots,target,members,rule,daily,legalTeam,check,locate,drag,settle,progress}){
     const size=read().length,seen=new Map();
     let dragOnly=false,since=performance.now();
