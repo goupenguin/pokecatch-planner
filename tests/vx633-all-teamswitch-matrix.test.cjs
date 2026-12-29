@@ -145,6 +145,14 @@ async function inject(page,transform=source=>source){
       if(file==='worker.js'&&window.case633&&!case633.real)return {
         terminate(){},postMessage(msg){
           const c=window.case633,under=msg.jobs?.[0]?.job.lend440;
+          if(msg.t==='compare91'){
+            // Script the duel as well as the proposal in this editor test.
+            // Empty presets must compare against the six actual adventure IDs.
+            if(!msg.current?.length||msg.current.join()!==client633.Game.S.team.join()||
+               msg.plan.map(String).join()!==c.own.join())throw Error('wrong fallback lineup');
+            setTimeout(()=>this.onmessage?.({data:{result:{current:.3,plan:1,upgrade:true}}}),20);
+            return;
+          }
           if(msg.t!=='friends472'&&!under)return;
           const pool=under||msg;
           if(c.detach)window.pane633.replaceChildren();

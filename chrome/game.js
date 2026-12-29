@@ -12644,6 +12644,18 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     if(!duel91)return;
     clearTimeout(duel91.timer);duel91.worker?.terminate();duel91=null;
   }
+  // With no event preset the game actually sends the adventure party.
+  // Compare against it only when all six can fight. Keep the physical slots
+  // separate so that edits and receipts always refer to the open picker.
+  function bossCurrent678(f,snap,slots){
+    if(f?.k!=='boss'||slots.length||!PCC.isZoneBoss671(f.bid)||!snap||
+       PCC.savedBossIds670(snap,f.bid)?.length||snap.team?.length!==6)return slots;
+    const ids=snap.team.map(String);
+    if(new Set(ids).size!==6||ids.some(u=>u.startsWith('f:')))return slots;
+    const by=PCC.bossRoster670(snap,f.bid).byUid,team=ids.map(u=>by.get(u));
+    const rule=legend91.has(f.bid)?PCC.BOSSRULE.mega:f.elite?PCC.BOSSRULE.elite:PCC.BOSSRULE.plain;
+    return team.every(Boolean)&&PCC.teamLegal(team,rule)?ids:slots;
+  }
   const duelKey91=(f,rec,ids)=>JSON.stringify([f.key,PCC.roster91(SNAP),rec.team.map(String),ids]);
   function pickName640(u,guests){
     const key=String(u),guest=key.startsWith('f:');
@@ -12709,9 +12721,9 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     if(line&&line.textContent!==text)line.textContent=text;
   };
   function compareRow91(f,rec,inT){
-    if(f.k!=='boss'||rec.stale||inT.size!==6||opening?.running)return '';
-    const ids=[...inT];
-    if(rec.team.every(u=>inT.has(String(u))))return '';
+    if(f.k!=='boss'||rec.stale||opening?.running)return '';
+    const ids=bossCurrent678(f,SNAP,[...inT]);
+    if(ids.length!==6||rec.team.every(u=>ids.includes(String(u))))return '';
     const task=duel91?.key===duelKey91(f,rec,ids)?duel91:null;
     if(task?.result){
       const r=task.result;
@@ -12728,7 +12740,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
   async function startDuel91(){
     const pk=PKEL,{f,rec}=cur;
     if(!pk||!rec||rec.stale||f.k!=='boss'||opening?.running||!visible(pk))return;
-    const ids=[...pk.querySelectorAll('#evt-team .slot[data-uid]')].map(e=>String(e.dataset.uid));
+    const ids=bossCurrent678(f,SNAP,friendSlots472(pk));
     if(new Set(ids).size!==6||ids.length!==6)return;
     stopDuel91();clearTimeout(tipT);hideTip();
     const task=duel91={key:duelKey91(f,rec,ids)},snap=SNAP;
@@ -13236,6 +13248,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     const prevSlots=(prevSnap.eventTeams?.[target]||[]).map(String);
     const nextSlots=(nextSnap.eventTeams?.[target]||[]).map(String);
     if(prevSlots.length!==nextSlots.length||prevSlots.some((u,i)=>u!==nextSlots[i]))return false;
+    if(f?.k==='boss'&&!slots.length&&JSON.stringify(nextSnap.team)!==JSON.stringify(prevSnap.team))return false;
     if(f?.k==='boss'&&(!!nextSnap.legacyBoss677!==!!prevSnap.legacyBoss677||
        PCC.bossSideStamp671(nextSnap,f.bid)!==PCC.bossSideStamp671(prevSnap,f.bid)||
        PCC.bossStage('boss|'+f.bid+'|6'+(f.elite?'|e':''),nextSnap)!==PCC.bossStage('boss|'+f.bid+'|6'+(f.elite?'|e':''),prevSnap)||
@@ -13246,7 +13259,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     const zone=f?.k==='boss'&&PCC.isZoneBoss671(f.bid);
     const lookup=s=>zone?PCC.bossRoster670(s,f.bid).byUid:new Map((s.mons||[]).map(m=>[String(m.u),m]));
     const prevBy=lookup(prevSnap),nextBy=lookup(nextSnap);
-    const checkUids=new Set([...(teamUids||[]),...(slots||[])].map(String).filter(u=>u&&!u.startsWith('f:')&&!u.startsWith('lend440-')));
+    const checkUids=new Set([...(teamUids||[]),...bossCurrent678(f,prevSnap,slots||[])].map(String).filter(u=>u&&!u.startsWith('f:')&&!u.startsWith('lend440-')));
     for(const u of checkUids){
       const a=prevBy.get(u),b=nextBy.get(u);
       if(!a||!b||a.i!==b.i||a.l!==b.l||a.r!==b.r||!!a.s!==!!b.s||a.w!==b.w||a.link89!==b.link89||
@@ -13987,7 +14000,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
         }
       }
     }
-    const current=slots.map(anon),saved=(snap.eventTeams?.[target]||[]).map(String);
+    const current=bossCurrent678(f,snap,slots).map(anon),saved=(snap.eventTeams?.[target]||[]).map(String);
     const matches=()=>s===opening&&s.picker===PKEL&&s.target===target&&!s.cancelled&&
       pk.querySelectorAll('#evt-team > .slot').length===s.size&&
       !!pk.querySelector('#evt-seg:not([hidden]) [data-tab="lend"]')&&
@@ -14195,8 +14208,9 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     if(!validEntry411(session)||session.target!==target||!pk.querySelector('#evt-pc')||!pk.querySelector('#evt-search')||pk.querySelectorAll('#evt-team > .slot').length!==slotCount)return;
     // Only auto-replace a full boss lineup after two matching replays.
     if(f.k==='boss'&&!session.manual91){
-      const ids=[...pk.querySelectorAll('#evt-team > .slot[data-uid]')].map(el=>el.dataset.uid).filter(Boolean);
-      if(ids.length===6){
+      const visibleIds=friendSlots472(pk),ids=bossCurrent678(f,SNAP,visibleIds);
+      const fallback=!visibleIds.length&&ids.length===6;
+      if(ids.length===6&&(!fallback||!ids.every(u=>rec.team.some(x=>String(x)===u)))){
         if(new Set(ids).size!==6){session.done=true;return}
         if(ids.every(u=>rec.team.some(x=>String(x)===u))){
           session.done=true;session.key=f.key;
@@ -14209,7 +14223,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
         const capture=PCC.bossStage('boss|'+f.bid+'|6'+(f.elite?'|e':''),SNAP)?.endsWith(':capture');
         if(capture){
           session.check91=k;session.done=true;session.key=f.key;
-          session.message='异色捕捉 · 保留当前队';return;
+          session.message=fallback?'异色捕捉 · 沿用冒险队':'异色捕捉 · 保留当前队';return;
         }
         if(!session.check91){session.check91=k;startDuel91();return}
         if(!duel91||duel91.key!==k){session.done=true;session.message='未完成对比，保留当前队';return}
@@ -14217,7 +14231,8 @@ function ugGain514(cmp,goal,planned=false,detail=false){
         if(Number.isFinite(duel91.result?.plan))session.duel449={team:JSON.stringify(rec.team.map(String)),win:duel91.result.plan,trial:duel91.result.planTrial,current:duel91.result.current,currentTrial:duel91.result.currentTrial,upgrade:duel91.result.upgrade,from:ids};
         if(!duel91.result?.upgrade){
           session.done=true;session.key=f.key;
-          session.message=duel91.error?'未完成对比，保留当前队':'保留当前队 · 优势不足';
+          session.message=fallback?(duel91.error?'未完成对比 · 沿用冒险队':'优势不足 · 沿用冒险队'):
+            duel91.error?'未完成对比，保留当前队':'保留当前队 · 优势不足';
           return;
         }
       }
@@ -14409,7 +14424,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     else {stop161();stopLend440()}
     if(cur?.f.k==='pair'&&cur.f.split&&PREF.mark)solveDailyLend555(pk);
     else stopDailyLend555();
-    if(duel91&&(!cur?.rec||!PREF.mark||!SNAP||duel91.key!==duelKey91(cur.f,cur.rec,[...pk.querySelectorAll('#evt-team .slot[data-uid]')].map(e=>String(e.dataset.uid))))){
+    if(duel91&&(!cur?.rec||!PREF.mark||!SNAP||duel91.key!==duelKey91(cur.f,cur.rec,bossCurrent678(cur.f,SNAP,friendSlots472(pk))))){
       stopDuel91();
       if(opening?.check91)opening.message='';
     }
