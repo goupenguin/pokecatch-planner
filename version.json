@@ -1,11 +1,10 @@
 {
-  "version": "6.5.41",
-  "summary": "旧版升级指路：请点上方链接下载新版；安卓 Firefox 已换独立扩展 ID，装完新版后卸载旧版即可",
-  "sha256": "abefdf8552a9a42d68a691c0ffe258f122e6dfa1da6bfc115210e5c3369af97a",
-  "firefoxSha256": "70f85958cf26ad9f63c8e0c878baa3cc30c8834f30a42be20cecda923eebd7a5",
-  "userscriptSha256": "cda3afbb4592fdbe5e28ba2be996ee29d54c756a25306d3d229997cb26b3ab54",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/cee70abb880b576bee8b62ead421b096c725d50a/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/cee70abb880b576bee8b62ead421b096c725d50a/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/cee70abb880b576bee8b62ead421b096c725d50a/pcplanner.user.js",
-  "revision": "cee70abb880b576bee8b62ead421b096c725d50a"
+  "version": "6.5.42",
+  "summary": "普通传说首领可筛选离线第一球、5 分钟或 10 分钟内捕获的起点，联网返回后核对入包。自动操作有风险，预测不能保证抓到。",
+  "sha256": "9d2b3f4d29f370daf84ceafbe83701d14b972d5b167aeb925d7455ae572960f1",
+  "firefoxSha256": "1cb7a9c12919e05aebc5fe0c92a69e7df40952908ed7e419a0eb32bd3d388d88",
+  "userscriptSha256": "5295c04025ba441ba4f7ef619fa4071e6475e335510a5914e646ce552f9501e1",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
