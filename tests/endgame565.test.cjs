@@ -32,10 +32,11 @@ const unfedYveltal={u:'y1',i:717,s:1,l:100,r:5,w:'box',td:1,taste:{h:'def',up:{d
 const yvCare=P.careStatus95(unfedYveltal,{seed:{id:1,since:2},mons:[unfedYveltal],items:{}},D,null);
 assert.equal(yvCare.goal.plus,'spa','unfed Yveltal Profile matches canonical spa');
 
-// Already-maxed opposite taste (Giratina-O maxed blue spa=25) MUST still be preserved on Profile
-const maxedBlueGir={u:'g1',i:48701,s:1,l:100,r:5,w:'box',td:2,taste:{h:'atk',up:{spa:25},sw:{},n:25}};
-const girCare=P.careStatus95(maxedBlueGir,{seed:{id:1,since:2},mons:[maxedBlueGir],items:{}},D,null);
-assert.equal(girCare.goal.plus,'spa','already maxed blue Giratina-O preserved in Profile');
+// Already-maxed opposite taste on Giratina-O MUST still be preserved on Profile
+const girAlt=eg.tastes[48701][1],girMain=eg.tastes[48701][0];
+const maxedAltGir={u:'g1',i:48701,s:1,l:100,r:5,w:'box',td:2,taste:{h:girMain,up:{[girAlt]:25},sw:{},n:25}};
+const girCare=P.careStatus95(maxedAltGir,{seed:{id:1,since:2},mons:[maxedAltGir],items:{}},D,null);
+assert.equal(girCare.goal.plus,girAlt,'already maxed opposite-taste Giratina-O preserved in Profile');
 assert.equal(girCare.full,true);
 
 // 3. Endgame tie-break in ranked419 & today453: same reward prefers endgame core over transitional mon
@@ -61,18 +62,18 @@ const snap={
   mons:[
     {u:'m-yv',i:717,s:1,l:100,r:5,w:'box',td:1,taste:{h:'atk',up:{def:9.0377},sw:{},n:0}}, // todo & todayHit (ghost candy + 71 bloc)
     {u:'m-dialga',i:483,s:1,l:100,r:5,w:'box',td:1,taste:{h:'atk',up:{spa:25},sw:{},n:25}}, // done
-    maxedBlueGir // done (keptOther=spa)
+    maxedAltGir // done (keptOther=girAlt)
   ]
 };
 const sum=E.summarize(snap,D,C);
-assert.equal(sum.done.length,2,'Dialga + maxed-blue Giratina-O count as done');
+assert.equal(sum.done.length,2,'Dialga + maxed-opposite Giratina-O count as done');
 assert.equal(sum.todo.length,1,'Yveltal is todo');
 assert.equal(sum.todayFocus[0].key,'717:1','Yveltal is top todayFocus');
 assert(sum.todayFocus[0].todayHit.length===2,'Yveltal hits both today ghost candy and boss 71');
 assert.equal(sum.todayFocus[0].deficit,'已满级满阶 · 蓝·涩×25');
 assert.equal(sum.todayFocus[0].fill,25);
 assert.match(sum.todayFocus[0].stockNote,/蓝·涩有40够/);
-assert.equal(sum.byKey.get('48701:1').keptOther.k,'spa');
+assert.equal(sum.byKey.get('48701:1').keptOther.k,girAlt);
 assert.equal(sum.done.length+sum.todo.length+sum.missing.length,eg.cores.length);
 
 console.log('PASS endgame565 / static table, unified careDefault, endgame tie-break, hub summarize');

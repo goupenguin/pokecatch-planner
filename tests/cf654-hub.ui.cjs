@@ -38,7 +38,7 @@ async function run(engine){
     await page.goto('http://localhost/planner.html');
     await page.waitForFunction(()=>window.PCP_APP?.data()?.endgame565&&PCP_APP.data().moves);
     await page.evaluate(async source=>{
-      const D=PCP_APP.data(),day=PCP.ugDate(),pairs=[...D.endgame565.candy.rock,[74451,1],[483,0],[382,1],[652,1],[74481,1]];
+      const D=PCP_APP.data(),day=PCP.ugDate(),pairs=[...D.endgame565.candy.rock,[383,1],[483,0],[652,1],[74481,1],[250,1]];
       const mons=pairs.map(([id,sh],i)=>{
         const [plus,h]=D.endgame565.tastes[id]||['atk','spa'];
         return {uid:'slot'+i,id,level:100,rank:5,shiny:!!sh,xp:0,taste:{h,up:{[plus]:25},sw:{},n:25}};

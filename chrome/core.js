@@ -8096,6 +8096,88 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
  }
  Object.assign(P,{
    parsePickerMode575,simPct575,winAudit575,
+   // PLAN678: Pension one-click Ditto & leveling candidate pickers (pure, read-only).
+   pickPensionDitto678(snap){
+     if(!snap?.mons)return {status:'none',open:1,used:0,free:0,mon:null};
+     const open=Math.min(4,Math.max(1,+snap.penSlots107||1));
+     const pen=snap.mons.filter(m=>m&&m.w==='pension');
+     const existing=pen.find(m=>+m.i===132);
+     if(existing)return {status:'present',open,used:pen.length,free:Math.max(0,open-pen.length),mon:existing};
+     const free=Math.max(0,open-pen.length);
+     if(free<=0)return {status:'full',open,used:pen.length,free:0,mon:null};
+     const teamSet=new Set((snap.team||[]).map(String));
+     const cands=snap.mons.filter(m=>m&&+m.i===132&&(!m.w||m.w==='box')&&!m.link89&&!teamSet.has(String(m.u)));
+     if(!cands.length)return {status:'none',open,used:pen.length,free,mon:null};
+     cands.sort((a,b)=>Number(!!b.s)-Number(!!a.s)||(+b.r||0)-(+a.r||0)||(+b.l||0)-(+a.l||0)||String(a.u).localeCompare(String(b.u)));
+     return {status:'ready',open,used:pen.length,free,mon:cands[0]};
+   },
+   pickPensionLevelers678(snap,D,limit){
+     if(!snap?.mons)return {open:1,used:0,free:0,picks:[]};
+     const open=Math.min(4,Math.max(1,+snap.penSlots107||1));
+     const pen=snap.mons.filter(m=>m&&m.w==='pension');
+     const free=Math.max(0,open-pen.length);
+     const want=limit!=null?Math.min(free,Math.max(0,limit)):free;
+     if(want<=0)return {open,used:pen.length,free,picks:[]};
+     const teamSet=new Set((snap.team||[]).map(String));
+     const sp=D?.species?.sp||{};
+     const evoFrom=D?.evo?.from||{};
+     const coreMap=new Map();
+     for(const row of (D?.endgame565?.cores||[])){
+       const [i,s,,,candy,bloc,ug]=row;
+       coreMap.set(i+':'+Number(!!s),(candy?.length||0)+(bloc?.length||0)+(ug?.length||0));
+     }
+     const baseOf=id=>id>=70000?Math.floor((id-70000)/10):id>=1000?Math.floor(id/100):id;
+     const famCache=new Map();
+     const famRoot=id=>{
+       const b=baseOf(+id||0);
+       if(famCache.has(b))return famCache.get(b);
+       let cur=b,guard=0;
+       while(guard++<6){
+         const prev=evoFrom[cur]?.[0]?.from;
+         if(!prev||+prev===cur)break;
+         cur=+prev;
+       }
+       famCache.set(b,cur);return cur;
+     };
+     const penFams=new Set(pen.filter(m=>+m.i!==132).map(m=>famRoot(m.i)));
+     const rows=[];
+     for(const m of snap.mons){
+       if(!m||m.u==null||String(m.u).startsWith('f:'))continue;
+       if((m.w&&m.w!=='box')||m.link89||teamSet.has(String(m.u)))continue;
+       if(+m.i===132||(+m.l||1)>=100)continue;
+       const k=m.i+':'+Number(!!m.s),coreTot=coreMap.get(k)||0;
+       const r=+m.r||0,lv=+m.l||1;
+       const maxTaste=Math.max(0,...Object.values(m.taste?.up||{}).map(Number));
+       const isMega=+m.i>=70000,isLeg=!!sp[m.i]?.L;
+       let sc=0;
+       const tags=[];
+       if(coreTot>0){sc+=100000+coreTot*500;tags.push('终极核心')}
+       if(r>=5){sc+=25000;tags.push('5阶')}
+       else if(r>0){sc+=r*4000;tags.push(r+'阶')}
+       if(maxTaste>=24.5){sc+=12000;tags.push('满口味')}
+       else if(maxTaste>9.5){sc+=4000}
+       if(m.s){sc+=8000;if(!tags.length)tags.push('闪光')}
+       if(isMega||isLeg){sc+=6000;if(tags.length<2)tags.push(isMega?'超级':'传说')}
+       if(m.fav)sc+=3000;
+       sc+=Math.min(95,lv)*10;
+       rows.push({mon:m,score:sc,fam:famRoot(m.i),reason:tags.slice(0,2).join('·')||'高潜力待满级'});
+     }
+     rows.sort((a,b)=>b.score-a.score||String(a.mon.u).localeCompare(String(b.mon.u)));
+     const picks=[],usedFams=new Set(penFams),usedUids=new Set();
+     for(const row of rows){
+       if(picks.length>=want)break;
+       if(usedFams.has(row.fam))continue;
+       usedFams.add(row.fam);usedUids.add(String(row.mon.u));
+       picks.push({mon:row.mon,reason:row.reason});
+     }
+     for(const row of rows){
+       if(picks.length>=want)break;
+       if(usedUids.has(String(row.mon.u)))continue;
+       usedUids.add(String(row.mon.u));
+       picks.push({mon:row.mon,reason:row.reason});
+     }
+     return {open,used:pen.length,free,picks};
+   },
    TYPE_ZH:globalThis.PCPCombatCore569?.TYPE_ZH||{normal:'一般',fire:'火',water:'水',grass:'草',electric:'电',ice:'冰',fighting:'格斗',poison:'毒',ground:'地面',flying:'飞行',psychic:'超能力',bug:'虫',rock:'岩石',ghost:'幽灵',dragon:'龙',dark:'恶',steel:'钢',fairy:'妖精'},
    TASTE_ITEM:globalThis.PCPCombatCore569?.TASTE_ITEM||{atk:'红色宝可方块',def:'黄色宝可方块',spa:'蓝色宝可方块',spd:'绿色宝可方块',spe:'粉红色宝可方块',all:'所有颜色宝可方块',rb:'彩虹宝可方块'},
    esc:s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
