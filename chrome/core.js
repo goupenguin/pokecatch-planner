@@ -829,7 +829,7 @@ function checkedTeam403(s,kind,arg,taste,p){
   }
   return {team:t.map(m=>m.u),evt:kind,at315:p.at,quick:false,trials314:p.n,
     floor:p.score,floors:p.key414?p.floors:undefined,lo:p.lo,hi:p.hi,step:kind==='bloc'&&G.PCB.ready?.()?G.PCB.stepName(p.lo,p.taste):null,
-    got:p.got,rb:p.rb,rewards:p.pay,verified403:true,...(kind==='candy'&&p.graduation654?{graduation654:p.graduation654}:{})};
+    got:p.got,rb:p.rb,rewards:p.pay,verified403:true,...(kind==='candy'&&p.graduation654?{graduation654:p.graduation654}:{}),...(kind==='candy'&&p.full?{full:p.full}:{}),...(kind==='candy'&&p.wall679?{wall679:p.wall679}:{})};
 }
 function ugDexLimit(story){
   if(!story||!Number.isInteger(story.unlocked))return null;
@@ -8112,7 +8112,7 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
      cands.sort((a,b)=>Number(!!b.s)-Number(!!a.s)||(+b.r||0)-(+a.r||0)||(+b.l||0)-(+a.l||0)||String(a.u).localeCompare(String(b.u)));
      return {status:'ready',open,used:pen.length,free,mon:cands[0]};
    },
-   pickPensionLevelers678(snap,D,limit){
+   pickPensionLevelers678(snap,D,limit,opts){
      if(!snap?.mons)return {open:1,used:0,free:0,picks:[]};
      const open=Math.min(4,Math.max(1,+snap.penSlots107||1));
      const pen=snap.mons.filter(m=>m&&m.w==='pension');
@@ -8122,10 +8122,34 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
      const teamSet=new Set((snap.team||[]).map(String));
      const sp=D?.species?.sp||{};
      const evoFrom=D?.evo?.from||{};
+     const typeZh=globalThis.PCPCombatCore569?.TYPE_ZH||{normal:'一般',fire:'火',water:'水',grass:'草',electric:'电',ice:'冰',fighting:'格斗',poison:'毒',ground:'地面',flying:'飞行',psychic:'超能力',bug:'虫',rock:'岩石',ghost:'幽灵',dragon:'龙',dark:'恶',steel:'钢',fairy:'妖精'};
+     const today=P.ugDate();
+     const candyLeft=P.eventDaily?.(snap,'candy')?.left||0;
+     const blocLeft=P.eventDaily?.(snap,'bloc')?.left||0;
+     const todayCandy=candyLeft>0&&snap.program8?.day===today?snap.program8.candy:null;
+     const todayBoss=blocLeft>0&&snap.program8?.day===today&&snap.program8.bloc?.boss?+snap.program8.bloc.boss:0;
+     const nextUg=new Set(Array.isArray(snap.under?.next)?snap.under.next:[]);
+     // Synced upcoming 7-day Candy Factory types (confirmed only; never fabricate unannounced days).
+     const upcomingCandy=new Set();
+     const rawWeek=opts?.weekCandy||snap.candyWeek679;
+     if(Array.isArray(rawWeek)){
+       for(const t of rawWeek)if(t&&t!==todayCandy&&typeZh[t])upcomingCandy.add(t);
+     }else if(rawWeek&&typeof rawWeek==='object'){
+       for(const [d,v] of (typeof rawWeek.entries==='function'?rawWeek.entries():Object.entries(rawWeek))){
+         const t=typeof v==='string'?v:v?.type;
+         if(d>today&&t&&t!==todayCandy&&typeZh[t])upcomingCandy.add(t);
+       }
+     }
+     const nursery=opts?.nursery||D?.nursery||null;
+     const shinySet=nursery?P.shinyOwned(snap):null;
+     const hasDitto=pen.some(m=>+m.i===132)||snap.mons.some(m=>m&&+m.i===132&&(!m.w||m.w==='box')&&!m.link89&&!teamSet.has(String(m.u)));
      const coreMap=new Map();
      for(const row of (D?.endgame565?.cores||[])){
        const [i,s,,,candy,bloc,ug]=row;
-       coreMap.set(i+':'+Number(!!s),(candy?.length||0)+(bloc?.length||0)+(ug?.length||0));
+       coreMap.set(i+':'+Number(!!s),{
+         tot:(candy?.length||0)+(bloc?.length||0)+(ug?.length||0),
+         candy:candy||[],bloc:bloc||[],ug:ug||[]
+       });
      }
      const baseOf=id=>id>=70000?Math.floor((id-70000)/10):id>=1000?Math.floor(id/100):id;
      const famCache=new Map();
@@ -8146,16 +8170,36 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
        if(!m||m.u==null||String(m.u).startsWith('f:'))continue;
        if((m.w&&m.w!=='box')||m.link89||teamSet.has(String(m.u)))continue;
        if(+m.i===132||(+m.l||1)>=100)continue;
-       const k=m.i+':'+Number(!!m.s),coreTot=coreMap.get(k)||0;
+       const k=m.i+':'+Number(!!m.s),coreInfo=coreMap.get(k),coreTot=coreInfo?.tot||0;
        const r=+m.r||0,lv=+m.l||1;
        const maxTaste=Math.max(0,...Object.values(m.taste?.up||{}).map(Number));
        const isMega=+m.i>=70000,isLeg=!!sp[m.i]?.L;
        let sc=0;
        const tags=[];
-       if(coreTot>0){sc+=100000+coreTot*500;tags.push('终极核心')}
-       if(r>=5){sc+=25000;tags.push('5阶')}
-       else if(r>0){sc+=r*4000;tags.push(r+'阶')}
-       if(maxTaste>=24.5){sc+=12000;tags.push('满口味')}
+       if(todayCandy&&coreInfo?.candy.includes(todayCandy)){
+         sc+=45000;tags.push('今日'+typeZh[todayCandy]+'糖厂');
+       }else if(upcomingCandy.size&&coreInfo?.candy.some(t=>upcomingCandy.has(t))){
+         const hitT=coreInfo.candy.find(t=>upcomingCandy.has(t));
+         sc+=28000;tags.push('近期'+typeZh[hitT]+'糖厂');
+       }
+       if(todayBoss&&coreInfo?.bloc.includes(todayBoss)){
+         sc+=35000;if(tags.length<2)tags.push('今日方块主力');
+       }
+       if(nextUg.size&&coreInfo?.ug.some(b=>nextUg.has(b))){
+         sc+=18000;if(tags.length<2)tags.push('今日地下');
+       }
+       if(coreTot>0){sc+=100000+coreTot*500;if(tags.length<2)tags.push('终极核心')}
+       if(nursery&&shinySet&&hasDitto&&!m.noEgg&&!m.protected&&+m.i!==90225){
+         const baby=nursery.pairs?.[m.i];
+         if(baby){
+           const extra=nursery.variants?.[baby]||[];
+           const missShiny=!shinySet.has(+baby)||extra.some(n=>!shinySet.has(+n))||((+m.i===25||+m.i===26)&&!shinySet.has(17201));
+           if(missShiny){sc+=15000+(m.s?6000:0);if(tags.length<2)tags.push('缺闪蛋')}
+         }
+       }
+       if(r>=5){sc+=25000;if(tags.length<2)tags.push('5阶')}
+       else if(r>0){sc+=r*4000;if(tags.length<2)tags.push(r+'阶')}
+       if(maxTaste>=24.5){sc+=12000;if(tags.length<2)tags.push('满口味')}
        else if(maxTaste>9.5){sc+=4000}
        if(m.s){sc+=8000;if(!tags.length)tags.push('闪光')}
        if(isMega||isLeg){sc+=6000;if(tags.length<2)tags.push(isMega?'超级':'传说')}
@@ -8178,6 +8222,56 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
        picks.push({mon:row.mon,reason:row.reason});
      }
      return {open,used:pen.length,free,picks};
+   },
+   // PLAN679: Pick breedable non-Ditto parents whose egg family still lacks shiny dex,
+   // prioritizing shiny parents (official 1/16 shiny egg rate) and under-Lv100 parents (leveling + shiny eggs).
+   pickPensionShinyParents679(snap,D,limit){
+     const nursery=D?.nursery;
+     if(!snap?.mons||!nursery?.pairs)return {open:1,used:0,free:0,hasDitto:false,ditto:null,needDitto:false,picks:[]};
+     const open=Math.min(4,Math.max(1,+snap.penSlots107||1));
+     const pen=snap.mons.filter(m=>m&&m.w==='pension');
+     const free=Math.max(0,open-pen.length);
+     const hasDitto=pen.some(m=>+m.i===132);
+     const dittoRes=hasDitto?null:P.pickPensionDitto678(snap);
+     const needDitto=!hasDitto&&dittoRes?.status==='ready';
+     const slotsForParents=Math.max(0,free-(needDitto?1:0));
+     const want=limit!=null?Math.min(slotsForParents,Math.max(0,limit)):Math.min(slotsForParents,2);
+     if(want<=0||(!hasDitto&&!needDitto))return {open,used:pen.length,free,hasDitto,ditto:dittoRes?.mon||null,needDitto,picks:[]};
+     const shinySet=P.shinyOwned(snap);
+     if(Array.isArray(nursery.forms))for(const [i,b] of nursery.forms)if(shinySet.has(+i))shinySet.add(+b);
+     const teamSet=new Set((snap.team||[]).map(String));
+     const penBabies=new Set(pen.filter(m=>+m.i!==132).map(m=>nursery.pairs[m.i]).filter(Boolean));
+     const sp=D?.species?.sp||{};
+     const rows=[];
+     for(const m of snap.mons){
+       if(!m||m.u==null||String(m.u).startsWith('f:'))continue;
+       if((m.w&&m.w!=='box')||m.link89||teamSet.has(String(m.u)))continue;
+       if(+m.i===132||+m.i===90225||m.noEgg||m.protected)continue;
+       const baby=nursery.pairs[m.i];
+       if(!baby||penBabies.has(baby))continue;
+       const extra=nursery.variants?.[baby]||[];
+       const child=!shinySet.has(+baby)?+baby:extra.find(n=>!shinySet.has(+n))||((+m.i===25||+m.i===26)&&!shinySet.has(17201)?17201:0);
+       if(!child)continue;
+       const under100=(+m.l||1)<100;
+       let sc=0;
+       const tags=[];
+       // Official rule: shiny non-Ditto parent gives 1/16 shiny egg odds vs 1/512 normal!
+       if(m.s){sc+=50000;tags.push('闪亲1/16')}
+       else tags.push('缺闪#'+(sp[child]?.n||child));
+       if(under100){sc+=20000;tags.push('顺带升级')}
+       if(child===+baby)sc+=4000;
+       sc+=(+m.r||0)*500+Math.min(99,+m.l||1)*5;
+       rows.push({mon:m,baby,child,score:sc,reason:tags.slice(0,2).join('·')});
+     }
+     rows.sort((a,b)=>b.score-a.score||a.child-b.child||String(a.mon.u).localeCompare(String(b.mon.u)));
+     const picks=[],usedBabies=new Set(penBabies);
+     for(const row of rows){
+       if(picks.length>=want)break;
+       if(usedBabies.has(row.baby))continue;
+       usedBabies.add(row.baby);
+       picks.push({mon:row.mon,child:row.child,reason:row.reason});
+     }
+     return {open,used:pen.length,free,hasDitto,ditto:needDitto?dittoRes.mon:null,needDitto,picks};
    },
    TYPE_ZH:globalThis.PCPCombatCore569?.TYPE_ZH||{normal:'一般',fire:'火',water:'水',grass:'草',electric:'电',ice:'冰',fighting:'格斗',poison:'毒',ground:'地面',flying:'飞行',psychic:'超能力',bug:'虫',rock:'岩石',ghost:'幽灵',dragon:'龙',dark:'恶',steel:'钢',fairy:'妖精'},
    TASTE_ITEM:globalThis.PCPCombatCore569?.TASTE_ITEM||{atk:'红色宝可方块',def:'黄色宝可方块',spa:'蓝色宝可方块',spd:'绿色宝可方块',spe:'粉红色宝可方块',all:'所有颜色宝可方块',rb:'彩虹宝可方块'},
