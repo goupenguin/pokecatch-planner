@@ -138,7 +138,9 @@ async function run(browser){
     await page.selectOption('[data-bc584-pick="5"]','loan:0');
     await btn.click();await after.waitFor();
     const loan=await page.evaluate(()=>run667.sent.at(-1));
-    assert.equal(loan.team[5].statMult,1.15);assert.equal(loan.team[5].sb,18);
+    assert.equal(loan.team[5].statMult,1);assert.equal(loan.team[5].sb,18);
+    const tier=page.locator('[data-bc584-tier="5"]');
+    assert(await tier.isDisabled());assert.match(await tier.textContent(),/本场不加属性/);
     assert.doesNotMatch(JSON.stringify(loan),/private|group|seed/);
     await box.locator('[data-bc584-act="hide-sizes"]').click();
     await page.evaluate(()=>friends667=[]);

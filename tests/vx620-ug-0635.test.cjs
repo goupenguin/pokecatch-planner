@@ -118,7 +118,7 @@ const calcJs = fs.readFileSync(path.join(root, 'chrome/calc.js'), 'utf8');
 const wrong = { ...config, WALL_DEEP: { FROM: 251, MS: 5000 }, WALL_FROM: oldFrom, WALL_MS: 45000 };
 const checks = undergroundRules(wrong, calcJs, { biomes: { ...biomes, extra: {} } });
 for (const key of ['Themes', 'WallMs', 'WallFrom', 'WallDeep']) assert.equal(checks['underground' + key], false);
-for (const v of ['06353', '06351', '0635', '06342', '0633']) {
+for (const v of ['06354', '06353', '06351', '0635', '06342', '0633']) {
   const file = bundle(v);
   if (!file) { console.log('SKIP vx620 audit public-' + v + '-app.js absent'); continue; }
   const report = auditBundle(file);

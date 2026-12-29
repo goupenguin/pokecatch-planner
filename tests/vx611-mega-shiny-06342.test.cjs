@@ -32,9 +32,16 @@ const rows = [
   [73841, [3.6, .615], [2.88, .5904], .96],
   [77191, [4.5, 1.225], [3.6, 1.176], .96]
 ];
+C.setTiers({legacyBoss677:true});
 for (const [id, n, c, power, e = n] of rows) {
   const row = lzt[id];
-  assert.deepEqual([row.n, row.e, row.c], [n, e, c], 'LZT ' + id);
+  assert.deepEqual(row.n,n,'normal '+id);
+  for(let j=1;j<=5;j++){
+    assert(C.setBattleMode(id,j,false));
+    const {hp,pwr}=C.zoneInfo(id);
+    assert.deepEqual([hp,pwr],Array.isArray(e[0])?e[j-1]:e,'Elite '+id+' #'+j);
+  }
+  assert.deepEqual([row.c[0],row.p353[1]],c,'Chroma '+id);
   assert.ok(C.setBattleMode(id, 5, true));
   const [hs, ps, aura, tier, shiny] = C.tierScaleOf(id);
   // Division of stored decimal pairs can differ by one floating-point step.
@@ -51,7 +58,8 @@ const fixture = legacy.slice(0, -1) + ',' + rows.map(([id, , , p]) => id + ':[.8
 const checks = legendaryMegaChromaRules(fixture, calc);
 assert.equal(Object.keys(checks).length, 8);
 assert.ok(Object.values(checks).every(Boolean));
-const stale = calc.replace('"c":[2.88,0.528]', '"c":[3.6,0.55]');
+const stale = calc.replace('"p353":[0.55,0.528]', '"p353":[0.55,0.55]');
+assert.notEqual(stale,calc);
 assert.equal(legendaryMegaChromaRules(fixture, stale).legendaryMegaChroma73831, false);
 assert.equal(legendaryMegaChromaRules(fixture.replace(',71501:[.8,0.965]', ''), calc).legendaryMegaChroma71501, false);
 console.log('PASS VX611A audit skips legacy and rejects stale values or partial tables');
@@ -72,7 +80,7 @@ if (bundle) {
   console.log('PASS VX611A official 0.6.342 Le parity 8/8');
 } else console.log('SKIP VX611A public-06342-app.js absent');
 
-const snap = { seed: { id: 42, since: 1000 }, dexCaught: [], dexShiny: [], elite: {}, mons: [] };
+const snap = { legacyBoss677:true, seed: { id: 42, since: 1000 }, dexCaught: [], dexShiny: [], elite: {}, mons: [] };
 C.ensureTiers(snap);
 const sh = C.shinyCtx(snap), samples = 400, trialSeed = 611;
 const initial = C.tierKey();
@@ -99,11 +107,27 @@ for (const [bid, ids, eliteHp, eliteWins, oldShinyHp, oldShinyWins] of [
     return result;
   }
   const elite = simulate('elite5'), shiny = simulate('chroma'), replay = simulate('elite5');
-  for (const r of [elite, replay]) assert.deepEqual([r.hp, r.wins], [eliteHp, eliteWins]);
+  // 812d2a5 added the daily-only friendship multiplier to the Kyogre guest.
+  // Replay that historical input separately, then verify the real zone rules.
+  if (bid === 73821) {
+    assert.equal(members.find(m=>m.borrowed).statMult,1);
+    C.setBattleMode(bid,5,false);
+    const historical=members.map(m=>m.borrowed?{...m,statMult:1.15}:m);
+    const previous=C.bossWin(bid,historical,sh,samples,{trialSeed});
+    assert.deepEqual([previous.trial.hp,previous.trial.wins],[eliteHp,eliteWins]);
+    C.setBattleMode(bid,5,true);
+    const historicalShiny=C.bossWin(bid,historical,sh,samples,{trialSeed});
+    assert.equal(historicalShiny.trial.wins,397);
+    assert(historicalShiny.win>=previous.win&&historicalShiny.trial.wins>oldShinyWins);
+    C.ensureTiers(snap);
+  }
+  for (const r of [elite, replay]) assert.deepEqual([r.hp, r.wins], [eliteHp, bid===73821?388:eliteWins]);
   // Chroma has an independent 10% shiny stat boost. Scale the old shiny HP,
   // allowing one point for flooring, and compare Elite V separately.
   assert.ok(Math.abs(shiny.hp - oldShinyHp * .8) < 1 && shiny.hp < elite.hp);
-  assert.ok(shiny.win >= elite.win && shiny.wins > oldShinyWins, 'win comparison ' + bid);
+  assert.equal(shiny.wins,bid===73821?385:7);
+  assert.ok(shiny.wins > oldShinyWins, 'win comparison ' + bid);
+  if(bid===73831)assert(shiny.win>=elite.win);
   console.log('PASS VX611A ' + bid + ' bossWin=simulateTeam Chroma HP ' + oldShinyHp + ' -> ' + shiny.hp +
-    ', wins ' + oldShinyWins + ' -> ' + shiny.wins + '/400, Elite V unchanged HP ' + elite.hp + ' wins ' + elite.wins + '/400');
+    ', wins ' + oldShinyWins + ' -> ' + shiny.wins + '/400, Elite V HP ' + elite.hp + ' wins ' + elite.wins + '/400');
 }

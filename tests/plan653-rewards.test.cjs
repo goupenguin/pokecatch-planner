@@ -12,9 +12,9 @@ function pick(ids,extra={},p={},version=ver){
   return PCP.rewards174({...sample,...extra},p,d,week,version);
 }
 const history={dexShiny:[3,4]};
-for(const v of ['0.6.351','0.6.353'])assert.equal(pick([1,4,7],history,{},v)[0].size,1,v+' history');
-for(const v of ['0.6.35','0.6.352','0.6.354',''])assert.equal(PCP.towerHistory174(v),false);
-for(const [hash,version] of [['a01ad7ce1a','0.6.351'],['a8d6877e98','0.6.353']]){
+for(const v of ['0.6.351','0.6.353','0.6.354'])assert.equal(pick([1,4,7],history,{},v)[0].size,1,v+' history');
+for(const v of ['0.6.35','0.6.352','0.6.355',''])assert.equal(PCP.towerHistory174(v),false);
+for(const [hash,version] of [['a01ad7ce1a','0.6.351'],['a8d6877e98','0.6.353'],['a1d85fb417','0.6.354']]){
   const a=PCP.auditClient558('/bundle/app.'+hash+'.js?new','unverified');
   assert.equal(a.version,version);
   assert(a.rewardsAllowed&&a.oddsKnown&&!a.solo252);

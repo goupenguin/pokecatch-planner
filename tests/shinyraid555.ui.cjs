@@ -149,12 +149,14 @@ async function testChromaEntry(browser,via){
   }finally{await page.close()}
 }
 
-async function testStage6CaptureBorrow(browser){
-  const fixture={beforeOpen:async page=>page.evaluate(()=>{
+async function testStage6CaptureBorrow(browser,trained){
+  const fixture={current:true,beforeOpen:async page=>page.evaluate(trained=>{
     const a=real440,S=a.Game.S;
     // Mark Articuno (144) caught + Elite V cleared -> Stage 6 Shiny Raid (:capture).
-    // Own 6 slots have 5 Lv.80 Rank 1 mons + Lv.30 Caterpie; friend lends Lv.100 Rank 5 shiny Tyranitar (248, 4x Rock vs Ice/Flying).
-    S.dex[144]={caught:1};
+    // Six own slots, including a weak Caterpie. The completed regional dexes
+    // make the loan a confirmed upgrade even after the 0.6.354 changes.
+    if(trained)for(let i=1;i<=650;i++)S.dex[i]={caught:1,shiny:1};
+    else S.dex[144]={caught:1};
     S.elite={144:{t:5,r:{t:5}}};
     S.adv.badges=['Maître','Maître Johto','Maître Hoenn','Maître Sinnoh','Maître Unys','Maître Kalos'];
     S.mons=[409,464,462,476,306,10].map((id,i)=>({id,uid:'u'+i,level:i===5?30:100,rank:i===5?0:5,shiny:i!==5,xp:0}));
@@ -162,7 +164,7 @@ async function testStage6CaptureBorrow(browser){
     a.Cloud.friends.list=[{name:'强力盟友',uid:'demo',since:123,pts:90,status:'accepted',
       lend:[{u:'a',id:248,level:100,rank:5,shiny:true}]}];
     a.Game.save();
-  }),open:async page=>page.evaluate(()=>{
+  },trained),open:async page=>page.evaluate(()=>{
     const a=real440,z=a.LegendZones.get(144);
     const opt={key:'zone:144',zone:144,elite:5,size:6,label:'异色团体战',cap:100,borrow:a.FriendLend.stepBorrow('elite:144:6',z.region)};
     const btn=document.createElement('button');
@@ -183,8 +185,14 @@ async function testStage6CaptureBorrow(browser){
     assert.equal(started,0);
     assert.deepEqual(team,saved);
     assert.equal(team.length,6);
-    assert.equal(team.filter(u=>String(u).startsWith('f:demo:a')).length,1,'Stage 6 Shiny Raid must borrow upgrading friend');
-    assert.match(status,/已借入 1 只.*未开战/);
+    if(trained){
+      assert.equal(team.filter(u=>String(u)==='f:demo:a').length,1,'Stage 6 Shiny Raid must borrow upgrading friend');
+      assert.match(status,/已借入 1 只.*未开战/);
+    }else{
+      assert.deepEqual(team,['u0','u1','u2','u3','u4','u5']);
+      assert.match(status,/保留当前队/);
+      assert.equal(await page.evaluate(()=>gestures),0);
+    }
     assert.deepEqual(errors,[]);
   }finally{await page.close()}
 }
@@ -197,7 +205,8 @@ async function testStage6CaptureBorrow(browser){
       for(const via of ['banner','emptyGo','allSelected','manualTab']){
         await testChromaEntry(browser,via);
       }
-      await testStage6CaptureBorrow(browser);
+      await testStage6CaptureBorrow(browser,true);
+      if(require('./client673.cjs').selected?.liveRage)await testStage6CaptureBorrow(browser,false);
       console.log('PASS shinyraid555',engine);
     }finally{await browser.close()}
   }

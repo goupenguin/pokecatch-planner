@@ -12,7 +12,7 @@ const ROOT = path.resolve(__dirname, '..');
 const read = rel => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 const readJson = rel => JSON.parse(read(rel));
 
-function loadOfficialBundle(bundlePath, { timeout = () => 1 } = {}) {
+function loadOfficialBundle(bundlePath, { timeout = () => 1, random } = {}) {
   const src = fs.readFileSync(bundlePath, 'utf8');
   const noop = () => {};
   const fakeCtx = () => ({
@@ -52,7 +52,7 @@ function loadOfficialBundle(bundlePath, { timeout = () => 1 } = {}) {
     navigator: { language: 'fr', languages: ['fr'], userAgent: 'audit569', onLine: false },
     LANG_PICK: { pref: 'fr', lang: 'fr', LANGS: ['fr'] },
     localStorage: storage, sessionStorage: storage,
-    performance, Date, Math, console: { log: noop, warn: noop, error: noop, info: noop, debug: noop },
+    performance, Date, Math: random ? Object.assign(Object.create(Math), {random}) : Math, console: { log: noop, warn: noop, error: noop, info: noop, debug: noop },
     setTimeout: timeout, clearTimeout: noop, setInterval: () => 1, clearInterval: noop,
     requestAnimationFrame: () => 1, cancelAnimationFrame: noop,
     addEventListener: noop, removeEventListener: noop, dispatchEvent: noop,
@@ -102,11 +102,16 @@ function legendaryMegaChromaRules(src, calcJs) {
   }
   if (!ids.some(id => scales.has(id))) return {}; // Before 0.6.341
   const lzt = JSON.parse(calcJs.match(/const LZT=(\{.*\});/)?.[1] || '{}');
-  const checks = {};
+  const checks = {}, current=src.includes('ELITE.CHROMA.STAT');
   for (const id of ids) {
     const row = lzt[id], scale = scales.get(id);
+    // Chroma is based on Elite V. In 0.6.354 that is no longer the
+    // unranked pair. Preserve the old comparison for archived clients.
+    const elite=Array.isArray(row?.e?.[0])?row.e[4]:row?.e;
+    const base=current?elite:row?.n;
+    const final=current||!row?.p353?row?.c:[row.c[0],row.p353[1]];
     checks['legendaryMegaChroma' + id] = !!scale && [0, 1].every(i =>
-      Number.isFinite(row?.c?.[i]) && Math.abs(row.c[i] - row.n?.[i] * scale[i]) <= 1e-6);
+      Number.isFinite(final?.[i]) && Math.abs(final[i] - base?.[i] * scale[i]) <= 1e-6);
   }
   return checks;
 }

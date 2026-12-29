@@ -385,6 +385,7 @@ pcpAppBus588.on(document,'click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;pcpAppBus588.on(document,'click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b||b.disabled||b.getAttribute('aria-disabled')==='true')return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(e){report588('bridge.reset',e)}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   pcpAppBus588.on(window,'message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['6.5.30','按游戏 0.6.354 重算首领怒气和胜率。全胜时多比较几只借宠，两轮都更快才换。修复借宠调位时队伍缺人、首领试算多算好友加成。'],
   ['6.5.29','每日闪光团战不再因已借用的卡片反复报错。换队按钮固定在推荐卡底部，名单只列一次。零阶、一阶选红线时也能手动喂糖。'],
   ['6.5.28','首领按能上场的队伍推荐，模拟全胜时优先显示用时短的，输一场也写清胜场。借宠时点头像下的名字就能优先选这位好友。'],
   ['6.5.27','适配游戏 0.6.353，恢复塔蛋、晶洞和化石预览。地下只在选队或核对路线时查箱子，派遣、换号和途中升级照常核对。'],
@@ -1884,7 +1885,7 @@ const QUICK=new Map();let QPOOL=null;
 // 0.4.21：最好的队里有在忙的、后台又还没算出替补队时，不再返回空（以前会显示 0% 胜率）：用现在空着的宝可梦按同一套规则先凑一队、少量模拟估胜率，同时让后台优先重算
 const FBK=new Map();
 function fallbackAlt(bid,size,rule,B,tag){const k=tag+'|'+(window.PCJ?[...B.keys()].join(','):'');const h=FBK.get(k);if(h&&h.s===SNAP)return h.v;let v=null;
-  try{C.setTiers(rule&&rule.elite?SNAP:null);const pool=size===6&&C.isZoneBoss671(bid)?C.bossRoster670(SNAP,bid).pool:SNAP.mons.filter(m=>!B.has(String(m.u)));
+  try{C.setTiers(rule&&rule.elite?SNAP:null,undefined,SNAP);const pool=size===6&&C.isZoneBoss671(bid)?C.bossRoster670(SNAP,bid).pool:SNAP.mons.filter(m=>!B.has(String(m.u)));
     const q=C.bossTeam(bid,pool,SH,size,[],rule||{});const t=q&&q.team?q.team.map(x=>x.m||x):[];if(t.length){const w=C.bossWin(bid,t,SH,400);v={team:t.map(m=>m.u),win:w.win,dealt:w.dealt,quick:1}}}catch(e){v=null}finally{C.setTiers(SNAP)}
   if(FBK.size>200)FBK.clear();FBK.set(k,{s:SNAP,v});return v}
 function bossPlanFor(bid,size,rule,elite,row=null,listPreview=false){

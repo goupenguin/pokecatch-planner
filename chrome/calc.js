@@ -2934,7 +2934,7 @@ C.bossSim=(units,n=SIMN)=>{if(C.tick)C.tick();const key=n+'|'+units.map(u=>u.off
 // 6v1 真实回合队列（速度排序+麻痹减速）、反击 mo/yo（0.3×）与怒气爆发 burst（8怒1.0×，免疫时退回 jn 最痛招式）、
 // 暴击 1/24、命中与防连空 eo、多段攻击、斩杀选招 Ds、状态招式与附加状态（含 ELITE.RESIST / ELITE.HURT / FADE / LOCK_CD）、
 // 区域固定天气与夜间限定加成。无 bloc/moves 数据时退回修正后的 bossSim（同样补齐等阶/异色/压缩/光环/口味缩放）。
-const LZT={"144":{"z":144,"n":[9.11,0.343],"e":[6,1.4],"c":[4.98,1.4],"w":"snow"},"145":{"z":145,"n":[6.32,0.35],"e":[5.4,1.05],"c":[4.86,1.1025],"w":"storm"},"146":{"z":146,"n":[11.84,0.268],"e":[6,1.01],"c":[4.8,1.01],"w":"ash"},"150":{"z":150,"n":[5.29,0.324],"e":[6,0.6],"c":[5.1,0.6],"b":"psystrike"},"151":{"z":151,"n":[4.59,0.509],"e":[6,1],"c":[5.1,1]},"243":{"z":243,"n":[10,0.6],"e":[6,1.5],"c":[5.1,1.5],"w":"storm","rm":1},"244":{"z":244,"n":[10,0.6],"e":[6.12,1],"c":[4.896,1],"w":"sun","rm":1},"245":{"z":245,"n":[10,0.6],"e":[4.8,0.97],"c":[4.08,0.97],"w":"rain","rm":1},"249":{"z":249,"n":[4.33,0.494],"e":[3.78,1],"c":[3.024,1],"b":"aeroblast"},"250":{"z":250,"n":[10.89,0.409],"e":[6.12,1.43],"c":[4.896,1.43],"b":"sacred-fire"},"251":{"z":251,"n":[6.76,0.52],"e":[6,1.5],"c":[4.8,1.5]},"377":{"z":377,"n":[5.07,0.784],"e":[[6.78,1.05],[6.66,1.05],[6.6,1.05],[6.6,1.05],[5.64,1.17]],"c":[5.64,0.9594],"b":"rock-slide"},"378":{"z":378,"n":[7.79,0.53],"e":[[7.14,1.1],[7.02,1.1],[7.08,1.1],[7.08,1.1],[7.02,1.1]],"c":[7.02,0.902],"b":"blizzard"},"379":{"z":379,"n":[5.59,0.7],"e":[[8.76,1.19],[8.7,1.19],[8.58,1.19],[8.46,1.2],[7.5,1.29]],"c":[6.675,1.1481],"b":"iron-head"},"380":{"z":380,"n":[10,0.6],"e":[[5.82,1],[5.7,0.98],[5.7,0.98],[5.52,0.99],[5.46,0.98]],"c":[4.368,0.98],"w":"breeze","rm":1},"381":{"z":381,"n":[10,0.6],"e":[[5.82,0.97],[5.76,0.97],[5.7,0.95],[5.58,0.96],[5.58,0.93]],"c":[4.5756,0.93],"w":"breeze","rm":1},"382":{"z":382,"n":[5.7,0.38],"e":[[4.98,0.78],[4.92,0.77],[4.8,0.78],[4.62,0.77],[4.62,0.75]],"c":[3.696,0.75],"b":"origin-pulse","w":"storm"},"383":{"z":383,"n":[6.81,0.4],"e":[3.12,1],"c":[3.12,0.93],"b":"precipice-blades","w":"sun"},"384":{"z":384,"n":[8.44,0.288],"e":[[5.16,0.95],[5.1,0.94],[4.92,0.97],[4.98,0.92],[4.8,0.93]],"c":[3.984,0.93],"b":"dragon-ascent"},"385":{"z":385,"n":[6.86,0.49],"e":[[6.84,1.12],[6.78,1.11],[6.78,1.11],[6.72,1.1],[6.72,1.1]],"c":[5.376,1.067],"b":"doom-desire"},"386":{"z":386,"n":[14.43,0.549],"e":[12,1.03],"c":[11.64,0.8755],"b":"psycho-boost"},"480":{"z":480,"n":[4.54,1.094],"e":[5.94,2],"c":[3.564,2.6],"b":"mystical-power","w":"snow"},"481":{"z":481,"n":[5,2.2],"e":[[6,1.66],[5.94,1.66],[5.88,1.64],[5.82,1.63],[4.5,2.04]],"c":[3.825,2.04],"rm":1},"482":{"z":482,"n":[8.36,0.555],"e":[6.96,1.41],"c":[5.7768,1.41],"b":"mystical-power"},"483":{"z":483,"n":[4.92,0.239],"e":[3.48,0.5],"c":[2.7144,0.5],"b":"roar-of-time"},"484":{"z":484,"n":[4.72,0.218],"e":[3.72,0.55],"c":[2.418,0.66],"b":"spacial-rend","ni":1},"485":{"z":485,"n":[6.93,0.517],"e":[[6.24,1.04],[6.24,1.04],[6.24,1.02],[6.24,1.02],[6.18,1]],"c":[5.9328,0.8],"b":"magma-storm","w":"ash"},"486":{"z":486,"n":[6.81,0.262],"e":[2.16,1.06],"c":[1.9224,0.9434],"b":"giga-impact"},"487":{"z":487,"n":[3.03,0.52],"e":[1.38,1.46],"c":[1.2696,1.314],"b":"shadow-force"},"488":{"z":488,"n":[4.41,0.69],"e":[[5.64,1.35],[5.7,1.35],[5.7,1.35],[5.58,1.35],[4.86,1.5]],"c":[3.888,1.485],"b":"moonblast"},"491":{"z":491,"n":[8.68,0.77],"e":[[6,1.54],[6,1.53],[6,1.51],[6,1.5],[6,1.59]],"c":[4.98,1.59],"b":"dark-pulse"},"492":{"z":492,"n":[6.35,1.483],"e":[[5.94,2.47],[5.88,2.46],[5.88,2.45],[5.82,2.44],[5.82,2.43]],"c":[4.947,2.43],"b":"seed-flare","ni":1},"493":{"z":493,"n":[3.9,0.8],"e":[6,1],"c":[6,1],"b":"judgment","wb":1},"494":{"z":494,"n":[4.5,0.71],"e":[[4.74,0.99],[4.8,0.99],[4.74,0.98],[4.68,0.98],[4.68,0.97]],"c":[3.744,0.97]},"638":{"z":638,"n":[6.72,0.51],"e":[[6,1.7],[6,1.71],[6,1.7],[5.94,1.68],[5.88,1.67]],"c":[4.2336,1.837]},"639":{"z":639,"n":[8.19,0.43],"e":[[6,1],[5.94,0.99],[5.94,0.99],[5.88,0.98],[5.82,0.97]],"c":[6.693,0.679]},"640":{"z":640,"n":[12.81,0.81],"e":[[10.2,1.74],[10.14,1.73],[10.14,1.73],[10.08,1.72],[10.02,1.7]],"c":[8.9178,1.513]},"641":{"z":641,"n":[10,0.6],"e":[6.06,1.06],"c":[5.6358,0.9858],"w":"gale","rm":1},"642":{"z":642,"n":[10,0.6],"e":[[6,1.09],[6,1.07],[6,1.07],[6,1.06],[6,1.05]],"c":[5.1,0.9975],"w":"storm","rm":1},"643":{"z":643,"n":[5.89,0.245],"e":[[3.72,0.62],[3.6,0.6],[3.54,0.59],[3.54,0.59],[3.48,0.58]],"c":[3.132,0.551]},"644":{"z":644,"n":[5.18,0.282],"e":[[4.8,0.7],[4.74,0.69],[4.74,0.69],[4.68,0.68],[4.14,0.76]],"c":[3.6432,0.684],"ni":1},"645":{"z":645,"n":[9.87,0.35],"e":[[6.18,1.27],[6.18,1.28],[6.18,1.23],[6.18,1.2],[6.18,1.17]],"c":[4.6968,1.2285]},"646":{"z":646,"n":[4.95,0.44],"e":[[3.6,0.94],[3.6,0.93],[3.6,0.93],[3.54,0.93],[3.54,0.93]],"c":[3.1152,0.8184],"w":"snow"},"647":{"z":647,"n":[6.78,0.69],"e":[[6.24,1.32],[6.18,1.3],[6.06,1.28],[6.12,1.28],[5.94,1.26]],"c":[4.158,1.386]},"648":{"z":648,"n":[5.15,0.47],"e":[4.86,1.33],"c":[4.131,1.33]},"649":{"z":649,"n":[16.59,0.45],"e":[6.42,2.16],"c":[5.136,2.16]},"716":{"z":716,"n":[6.05,0.63],"e":[6,0.97],"c":[6,0.97],"b":"moonblast"},"717":{"z":717,"n":[5.62,0.439],"e":[6,0.58],"c":[6,0.58],"b":"oblivion-wing","ni":1},"718":{"z":718,"n":[10.01,0.53],"e":[6,1.54],"c":[6,1.54],"b":"thousand-arrows"},"719":{"z":719,"n":[10.07,0.826],"e":[6,1.92],"c":[6,1.92],"b":"diamond-storm"},"720":{"z":720,"n":[19.94,0.542],"e":[11.34,1.61],"c":[11.34,1.61],"b":"hyperspace-hole"},"721":{"z":721,"n":[6.72,0.332],"e":[6,0.95],"c":[6,0.95],"b":"steam-eruption","w":"snow"},"38601":{"z":386,"n":[17.61,0.866],"e":[10.2,2.39],"c":[8.16,2.4856],"b":"psycho-boost"},"38602":{"z":386,"n":[4.96,1.048],"e":[3.54,2.4],"c":[3.54,2.04],"b":"psycho-boost"},"38603":{"z":386,"n":[6.16,1.152],"e":[6.78,1.51],"c":[6.102,1.51],"b":"psycho-boost"},"48701":{"z":48701,"n":[4.06,0.38],"e":[1.86,1.06],"c":[1.488,1.113],"b":"shadow-force"},"49201":{"z":49201,"n":[9.11,0.826],"e":[[6,2.03],[6,2.07],[6,2],[6,2],[6,1.96]],"c":[4.8,2.058],"b":"seed-flare"},"64101":{"z":64101,"n":[7.7,0.59],"e":[[6.12,1.2],[6.12,1.18],[6.12,1.17],[6.12,1.17],[6.12,1.15]],"c":[5.3856,1.0235]},"64201":{"z":64201,"n":[9.22,0.36],"e":[6.12,1],"c":[4.896,1]},"64501":{"z":64501,"n":[10.73,0.269],"e":[[5.94,1.25],[5.94,1.16],[5.94,1.17],[5.94,1.13],[5.94,1.09]],"c":[6.6528,0.7848]},"64601":{"z":64601,"n":[4.39,0.4],"e":[3.6,0.72],"c":[3.204,0.6408],"w":"snow"},"64602":{"z":64602,"n":[6.12,0.218],"e":[[3,0.68],[3,0.66],[3,0.67],[3,0.64],[3,0.64]],"c":[2.7,0.576],"w":"snow"},"64801":{"z":64801,"n":[6.69,0.69],"e":[[6,1.36],[6,1.35],[6,1.35],[6,1.33],[5.28,1.46]],"c":[4.3296,1.46],"ni":1},"64901":{"z":64901,"n":[17.58,0.213],"e":[6,1],"c":[6,1],"ne":1},"64902":{"z":64902,"n":[16.41,0.46],"e":[6,1],"c":[6,1],"ne":1},"64903":{"z":64903,"n":[16.15,0.46],"e":[6,1],"c":[6,1],"ne":1},"64904":{"z":64904,"n":[16.72,0.43],"e":[6,1],"c":[6,1],"ne":1},"70181":{"z":70181,"n":[7.4,0.896],"mc":1,"w":"gale"},"70801":{"z":70801,"n":[7.2,0.6],"mc":1,"w":"rain"},"71301":{"z":71301,"n":[5.07,0.419],"mc":1,"w":"storm"},"71501":{"z":71501,"n":[3,0.925],"e":[[3,0.96],[3,0.95],[3,0.945],[3,0.935],[3,0.925]],"c":[2.4,0.892625],"b":"psystrike","mg":1,"w":"psyche","wd":{"psychic":1.1,"flying":0.75,"fairy":0.75}},"71502":{"z":71502,"n":[3.6,0.87],"e":[[3.6,0.925],[3.6,0.91],[3.6,0.9],[3.6,0.885],[3.6,0.87]],"c":[2.88,0.8439],"b":"psystrike","mg":1,"w":"psyche","wd":{"psychic":1.1,"bug":0.75,"ghost":0.75}},"72001":{"z":72001,"n":[20.17,0.168],"e":[6,1.19],"c":[6,1.19],"b":"hyperspace-hole"},"73101":{"z":73101,"n":[7.27,2.15],"mc":1,"w":"storm"},"73191":{"z":73191,"n":[12.19,0.43],"mc":1,"w":"rain"},"73341":{"z":73341,"n":[5.2,0.82],"mc":1,"w":"gale"},"73591":{"z":73591,"n":[10.35,0.575],"mc":1,"w":"storm"},"73621":{"z":73621,"n":[10.21,0.635],"mc":1,"w":"snow"},"73801":{"z":73801,"n":[3.9,0.89],"e":[3.9,0.89],"c":[3.12,0.8633],"b":"mist-ball","w":"breeze","mg":1,"wd":{"ice":0.75,"bug":0.75}},"73811":{"z":73811,"n":[4.2,0.875],"e":[4.2,0.875],"c":[3.36,0.8575],"b":"luster-purge","w":"breeze","mg":1,"wd":{"ice":0.75,"bug":0.75}},"73821":{"z":73821,"n":[3.9,0.64],"e":[3.9,0.64],"c":[3.12,0.6144],"b":"origin-pulse","w":"storm","mg":1,"wd":{"water":1.1,"fire":0.9,"grass":0.75}},"73831":{"z":73831,"n":[3.6,0.55],"e":[3.6,0.55],"c":[2.88,0.528],"b":"precipice-blades","w":"sun","mg":1,"wd":{"fire":1.1,"water":0.5}},"73841":{"z":73841,"n":[3.6,0.615],"e":[3.6,0.615],"c":[2.88,0.5904],"b":"dragon-ascent","w":"gale","mg":1,"wd":{"flying":1.1,"ice":0.5,"rock":0.75}},"74481":{"z":74481,"n":[10,0.42],"mc":1,"sh":1},"74601":{"z":74601,"n":[14.68,0.5],"mc":1,"w":"blizzard"},"77191":{"z":77191,"n":[4.5,1.225],"e":[4.5,1.225],"c":[3.6,1.176],"b":"diamond-storm","mg":1,"w":"sand","wd":{"steel":0.5}}};
+const LZT={"144":{"z":144,"n":[9.11,0.343],"e":[6,1.4],"c":[4.98,1.2376],"w":"snow","p353":[1.4,1.4]},"145":{"z":145,"n":[6.32,0.35],"e":[5.4,0.955],"c":[4.86,0.753495],"w":"storm","p353":[1.05,1.1025]},"146":{"z":146,"n":[11.84,0.268],"e":[6,0.909],"c":[4.8,0.855369],"w":"ash","p353":[1.01,1.01]},"150":{"z":150,"n":[5.29,0.324],"e":[6,0.559],"c":[5.1,0.519311],"b":"psystrike","p353":[0.6,0.6]},"151":{"z":151,"n":[4.59,0.509],"e":[6,1],"c":[5.1,0.898],"p353":[1,1]},"243":{"z":243,"n":[10,0.6],"e":[6,1.5],"c":[5.1,1.302],"w":"storm","rm":1,"p353":[1.5,1.5]},"244":{"z":244,"n":[10,0.6],"e":[[6.12,0.932],[6.12,0.932],[6.12,0.894],[6.12,0.932],[6.12,0.932]],"c":[4.896,0.734416],"w":"sun","rm":1,"p353":[1,1]},"245":{"z":245,"n":[10,0.6],"e":[4.8,0.914],"c":[4.08,0.786954],"w":"rain","rm":1,"p353":[0.97,0.97]},"249":{"z":249,"n":[4.33,0.494],"e":[3.78,1],"c":[3.024,0.912],"b":"aeroblast","p353":[1,1]},"250":{"z":250,"n":[10.89,0.409],"e":[6.12,1.395],"c":[4.896,1.23039],"b":"sacred-fire","p353":[1.43,1.43]},"251":{"z":251,"n":[6.76,0.52],"e":[6,1.371],"c":[4.8,1.240755],"p353":[1.5,1.5]},"377":{"z":377,"n":[5.07,0.784],"e":[[6.78,0.984],[6.66,0.984],[6.6,0.984],[6.6,0.984],[5.64,1.097]],"c":[5.64,0.78984],"b":"rock-slide","p353":[[1.05,1.05,1.05,1.05,1.17],0.9594]},"378":{"z":378,"n":[7.79,0.53],"e":[[7.14,1.1],[7.02,1.1],[7.08,1.074],[7.08,1.1],[7.02,1.1]],"c":[7.02,0.8283],"b":"blizzard","p353":[[1.1,1.1,1.1,1.1,1.1],0.902]},"379":{"z":379,"n":[5.59,0.7],"e":[[8.76,1.155],[8.7,1.19],[8.58,1.15],[8.46,1.2],[7.5,1.29]],"c":[6.675,1.05393],"b":"iron-head","p353":[[1.19,1.19,1.19,1.2,1.29],1.1481]},"380":{"z":380,"n":[10,0.6],"e":[[5.82,0.956],[5.7,0.937],[5.7,0.917],[5.52,0.947],[5.46,0.937]],"c":[4.368,0.795513],"w":"breeze","rm":1,"p353":[[1,0.98,0.98,0.99,0.98],0.98]},"381":{"z":381,"n":[10,0.6],"e":[[5.82,0.923],[5.76,0.923],[5.7,0.904],[5.58,0.913],[5.58,0.885]],"c":[4.5756,0.7611],"w":"breeze","rm":1,"p353":[[0.97,0.97,0.95,0.96,0.93],0.93]},"382":{"z":382,"n":[5.7,0.38],"e":[[4.98,0.75],[4.92,0.77],[4.8,0.749],[4.62,0.77],[4.62,0.723]],"c":[3.696,0.6507],"b":"origin-pulse","w":"storm","p353":[[0.78,0.77,0.78,0.77,0.75],0.75]},"383":{"z":383,"n":[6.81,0.4],"e":[3.12,1],"c":[3.12,0.812],"b":"precipice-blades","w":"sun","p353":[1,0.93]},"384":{"z":384,"n":[8.44,0.288],"e":[[5.16,0.904],[5.1,0.894],[4.92,0.923],[4.98,0.875],[4.8,0.885]],"c":[3.984,0.742515],"b":"dragon-ascent","p353":[[0.95,0.94,0.97,0.92,0.93],0.93]},"385":{"z":385,"n":[6.86,0.49],"e":[[6.84,1.05],[6.78,1.04],[6.78,1.04],[6.72,1.031],[6.72,1.031]],"c":[5.376,0.947489],"b":"doom-desire","p353":[[1.12,1.11,1.11,1.1,1.1],1.067]},"386":{"z":386,"n":[14.43,0.549],"e":[12,0.895],"c":[11.64,0.72674],"b":"psycho-boost","p353":[1.03,0.8755]},"480":{"z":480,"n":[4.54,1.094],"e":[5.94,1.942],"c":[3.564,2.22359],"b":"mystical-power","w":"snow","p353":[2,2.6]},"481":{"z":481,"n":[5,2.2],"e":[[6,1.66],[5.94,1.66],[5.88,1.64],[5.82,1.63],[4.5,2.04]],"c":[3.825,1.92168],"rm":1,"p353":[[1.66,1.66,1.64,1.63,2.04],2.04]},"482":{"z":482,"n":[8.36,0.555],"e":[6.96,1.355],"c":[5.7768,1.20053],"b":"mystical-power","p353":[1.41,1.41]},"483":{"z":483,"n":[4.92,0.239],"e":[3.48,0.455],"c":[2.7144,0.45955],"b":"roar-of-time","p353":[0.5,0.5]},"484":{"z":484,"n":[4.72,0.218],"e":[3.72,0.51],"c":[2.418,0.59823],"b":"spacial-rend","ni":1,"p353":[0.55,0.66]},"485":{"z":485,"n":[6.93,0.517],"e":[[6.24,0.965],[6.24,0.965],[6.24,0.946],[6.24,0.946],[6.18,0.928]],"c":[5.9328,0.708992],"b":"magma-storm","w":"ash","p353":[[1.04,1.04,1.02,1.02,1],0.8]},"486":{"z":486,"n":[6.81,0.262],"e":[2.16,1.06],"c":[1.9224,0.85754],"b":"giga-impact","p353":[1.06,0.9434]},"487":{"z":487,"n":[3.03,0.52],"e":[[1.38,1.46],[1.38,1.46],[1.38,1.349],[1.38,1.46],[1.38,1.46]],"c":[1.2696,1.13442],"b":"shadow-force","p353":[1.46,1.314]},"488":{"z":488,"n":[4.41,0.69],"e":[[5.64,1.35],[5.7,1.35],[5.7,1.35],[5.58,1.35],[4.86,1.5]],"c":[3.888,1.356],"b":"moonblast","p353":[[1.35,1.35,1.35,1.35,1.5],1.485]},"491":{"z":491,"n":[8.68,0.77],"e":[[6,1.451],[6,1.441],[6,1.422],[6,1.413],[6,1.498]],"c":[4.98,1.43059],"b":"dark-pulse","p353":[[1.54,1.53,1.51,1.5,1.59],1.59]},"492":{"z":492,"n":[6.35,1.483],"e":[[5.94,2.47],[5.88,2.46],[5.88,2.45],[5.82,2.44],[5.82,2.43]],"c":[4.947,2.18214],"b":"seed-flare","ni":1,"p353":[[2.47,2.46,2.45,2.44,2.43],2.43]},"493":{"z":493,"n":[3.9,0.8],"e":[6,1],"c":[6,1],"b":"judgment","wb":1},"494":{"z":494,"n":[4.5,0.71],"e":[[4.74,0.937],[4.8,0.937],[4.74,0.928],[4.68,0.928],[4.68,0.918]],"c":[3.744,0.796824],"p353":[[0.99,0.99,0.98,0.98,0.97],0.97]},"638":{"z":638,"n":[6.72,0.51],"e":[[6,1.626],[6,1.635],[6,1.548],[5.94,1.607],[5.88,1.597]],"c":[4.2336,1.560269],"p353":[[1.7,1.71,1.7,1.68,1.67],1.837]},"639":{"z":639,"n":[8.19,0.43],"e":[[6,0.947],[5.94,0.937],[5.94,0.937],[5.88,0.928],[5.82,0.918]],"c":[6.693,0.547128],"p353":[[1,0.99,0.99,0.98,0.97],0.679]},"640":{"z":640,"n":[12.81,0.81],"e":[[10.2,1.614],[10.14,1.605],[10.14,1.605],[10.08,1.596],[10.02,1.577]],"c":[8.9178,1.427185],"p353":[[1.74,1.73,1.73,1.72,1.7],1.513]},"641":{"z":641,"n":[10,0.6],"e":[6.06,0.974],"c":[5.6358,0.802576],"w":"gale","rm":1,"p353":[1.06,0.9858]},"642":{"z":642,"n":[10,0.6],"e":[[6,0.991],[6,0.973],[6,0.973],[6,0.964],[6,0.955]],"c":[5.1,0.780235],"w":"storm","rm":1,"p353":[[1.09,1.07,1.07,1.06,1.05],0.9975]},"643":{"z":643,"n":[5.89,0.245],"e":[[3.72,0.578],[3.6,0.559],[3.54,0.55],[3.54,0.55],[3.48,0.541]],"c":[3.132,0.45985],"p353":[[0.62,0.6,0.59,0.59,0.58],0.551]},"644":{"z":644,"n":[5.18,0.282],"e":[[4.8,0.658],[4.74,0.663],[4.74,0.663],[4.68,0.654],[4.14,0.73]],"c":[3.6432,0.60152],"ni":1,"p353":[[0.7,0.69,0.69,0.68,0.76],0.684]},"645":{"z":645,"n":[9.87,0.35],"e":[[6.18,1.076],[6.18,1.084],[6.18,1.132],[6.18,1.017],[6.18,0.991]],"c":[4.6968,0.965234],"p353":[[1.27,1.28,1.23,1.2,1.17],1.2285]},"646":{"z":646,"n":[4.95,0.44],"e":[[3.6,0.913],[3.6,0.903],[3.6,0.861],[3.54,0.903],[3.54,0.903]],"c":[3.1152,0.730527],"w":"snow","p353":[[0.94,0.93,0.93,0.93,0.93],0.8184]},"647":{"z":647,"n":[6.78,0.69],"e":[[6.24,1.241],[6.18,1.3],[6.06,1.222],[6.12,1.28],[5.94,1.26]],"c":[4.158,1.19952],"p353":[[1.32,1.3,1.28,1.28,1.26],1.386]},"648":{"z":648,"n":[5.15,0.47],"e":[4.86,1.185],"c":[4.131,1.089015],"p353":[1.33,1.33]},"649":{"z":649,"n":[16.59,0.45],"e":[6.42,2.004],"c":[5.136,1.79358],"p353":[2.16,2.16]},"716":{"z":716,"n":[6.05,0.63],"e":[6,0.942],"c":[6,0.749832],"b":"moonblast","p353":[0.97,0.97]},"717":{"z":717,"n":[5.62,0.439],"e":[6,0.546],"c":[6,0.41223],"b":"oblivion-wing","ni":1,"p353":[0.58,0.58]},"718":{"z":718,"n":[10.01,0.53],"e":[[6,1.452],[6,1.54],[6,1.471],[6,1.54],[6,1.54]],"c":[6,1.04258],"b":"thousand-arrows","p353":[1.54,1.54]},"719":{"z":719,"n":[10.07,0.826],"e":[6,1.855],"c":[6,1.36528],"b":"diamond-storm","p353":[1.92,1.92]},"720":{"z":720,"n":[19.94,0.542],"e":[11.34,1.464],"c":[11.34,1.045296],"b":"hyperspace-hole","p353":[1.61,1.61]},"721":{"z":721,"n":[6.72,0.332],"e":[6,0.899],"c":[6,0.689533],"b":"steam-eruption","w":"snow","p353":[0.95,0.95]},"38601":{"z":386,"n":[17.61,0.866],"e":[10.2,1.974],"c":[8.16,2.009532],"b":"psycho-boost","p353":[2.39,2.4856]},"38602":{"z":386,"n":[4.96,1.048],"e":[3.54,2.033],"c":[3.54,1.604037],"b":"psycho-boost","p353":[2.4,2.04]},"38603":{"z":386,"n":[6.16,1.152],"e":[6.78,1.345],"c":[6.102,1.222605],"b":"psycho-boost","p353":[1.51,1.51]},"48701":{"z":48701,"n":[4.06,0.38],"e":[1.86,1.06],"c":[1.488,0.99852],"b":"shadow-force","p353":[1.06,1.113]},"49201":{"z":49201,"n":[9.11,0.826],"e":[[6,2.03],[6,2.07],[6,2],[6,2],[6,1.96]],"c":[4.8,1.85416],"b":"seed-flare","p353":[[2.03,2.07,2,2,1.96],2.058]},"64101":{"z":64101,"n":[7.7,0.59],"e":[[6.12,1.102],[6.12,1.134],[6.12,1.087],[6.12,1.125],[6.12,1.105]],"c":[5.3856,0.885105],"p353":[[1.2,1.18,1.17,1.17,1.15],1.0235]},"64201":{"z":64201,"n":[9.22,0.36],"e":[6.12,0.918],"c":[4.896,0.832626],"p353":[1,1]},"64501":{"z":64501,"n":[10.73,0.269],"e":[[5.94,1.153],[5.94,1.16],[5.94,1.147],[5.94,1.13],[5.94,1.09]],"c":[6.6528,0.63983],"p353":[[1.25,1.16,1.17,1.13,1.09],0.7848]},"64601":{"z":64601,"n":[4.39,0.4],"e":[3.6,0.665],"c":[3.204,0.53466],"w":"snow","p353":[0.72,0.6408]},"64602":{"z":64602,"n":[6.12,0.218],"e":[[3,0.634],[3,0.615],[3,0.625],[3,0.597],[3,0.597]],"c":[2.7,0.493719],"w":"snow","p353":[[0.68,0.66,0.67,0.64,0.64],0.576]},"64801":{"z":64801,"n":[6.69,0.69],"e":[[6,1.288],[6,1.278],[6,1.278],[6,1.259],[5.28,1.382]],"c":[4.3296,1.213396],"ni":1,"p353":[[1.36,1.35,1.35,1.33,1.46],1.46]},"64901":{"z":64901,"n":[17.58,0.213],"e":[6,1],"c":[6,1],"ne":1},"64902":{"z":64902,"n":[16.41,0.46],"e":[6,1],"c":[6,1],"ne":1},"64903":{"z":64903,"n":[16.15,0.46],"e":[6,1],"c":[6,1],"ne":1},"64904":{"z":64904,"n":[16.72,0.43],"e":[6,1],"c":[6,1],"ne":1},"70181":{"z":70181,"n":[7.4,0.82],"mc":1,"w":"gale","p353":0.896},"70801":{"z":70801,"n":[7.2,0.56],"mc":1,"w":"rain","p353":0.6},"71301":{"z":71301,"n":[5.07,0.419],"mc":1,"w":"storm"},"71501":{"z":71501,"n":[3,0.925],"e":[[3,0.913],[3,0.904],[3,0.899],[3,0.89],[3,0.88]],"c":[2.4,0.75504],"b":"psystrike","mg":1,"w":"psyche","wd":{"psychic":1.1,"flying":0.75,"fairy":0.75},"p353":[[0.96,0.95,0.945,0.935,0.925],0.892625]},"71502":{"z":71502,"n":[3.6,0.87],"e":[[3.6,0.885],[3.6,0.87],[3.6,0.861],[3.6,0.846],[3.6,0.832]],"c":[2.88,0.723008],"b":"psystrike","mg":1,"w":"psyche","wd":{"psychic":1.1,"bug":0.75,"ghost":0.75},"p353":[[0.925,0.91,0.9,0.885,0.87],0.8439]},"72001":{"z":72001,"n":[20.17,0.168],"e":[6,1.098],"c":[6,0.79605],"b":"hyperspace-hole","p353":[1.19,1.19]},"73101":{"z":73101,"n":[7.27,2.15],"mc":1,"w":"storm"},"73191":{"z":73191,"n":[12.19,0.43],"mc":1,"w":"rain"},"73341":{"z":73341,"n":[5.2,0.755],"mc":1,"w":"gale","p353":0.82},"73591":{"z":73591,"n":[10.35,0.575],"mc":1,"w":"storm"},"73621":{"z":73621,"n":[10.21,0.635],"mc":1,"w":"snow"},"73801":{"z":73801,"n":[3.9,0.89],"e":[3.9,0.838],"c":[3.12,0.723194],"b":"mist-ball","w":"breeze","mg":1,"wd":{"ice":0.75,"bug":0.75},"p353":[0.89,0.8633]},"73811":{"z":73811,"n":[4.2,0.875],"e":[4.2,0.85],"c":[3.36,0.7055],"b":"luster-purge","w":"breeze","mg":1,"wd":{"ice":0.75,"bug":0.75},"p353":[0.875,0.8575]},"73821":{"z":73821,"n":[3.9,0.64],"e":[3.9,0.609],"c":[3.12,0.52374],"b":"origin-pulse","w":"storm","mg":1,"wd":{"water":1.1,"fire":0.9,"grass":0.75},"p353":[0.64,0.6144]},"73831":{"z":73831,"n":[3.6,0.55],"e":[3.6,0.526],"c":[2.88,0.446048],"b":"precipice-blades","w":"sun","mg":1,"wd":{"fire":1.1,"water":0.5},"p353":[0.55,0.528]},"73841":{"z":73841,"n":[3.6,0.615],"e":[3.6,0.594],"c":[2.88,0.496584],"b":"dragon-ascent","w":"gale","mg":1,"wd":{"flying":1.1,"ice":0.5,"rock":0.75},"p353":[0.615,0.5904]},"74481":{"z":74481,"n":[10,0.4],"mc":1,"sh":1,"p353":0.42},"74601":{"z":74601,"n":[14.68,0.5],"mc":1,"w":"blizzard"},"77191":{"z":77191,"n":[4.5,1.225],"e":[4.5,1.177],"c":[3.6,1.005158],"b":"diamond-storm","mg":1,"w":"sand","wd":{"steel":0.5},"p353":[1.225,1.176]}};
 const ENG_SZ=[["will-o-wisp",1,75,"fire"],["toxic",2,75,"poison"],["sleep-powder",3,75,"grass"],["spore",3,75,"grass"],["hypnosis",3,60,"psychic"],["sing",3,55,"normal"],["lovely-kiss",3,75,"normal"],["stun-spore",5,75,"grass"],["thunder-wave",5,75,"electric"],["glare",5,75,"normal"],["poison-powder",2,75,"poison"],["poison-gas",2,75,"poison"],["confuse-ray",6,75,"ghost"],["supersonic",6,55,"normal"],["sweet-kiss",6,75,"fairy"],["dark-void",3,60,"dark"]];
 const ENG_SD={"ember":[1,10],"fire-punch":[1,10],"flamethrower":[1,10],"fire-blast":[1,10],"flame-wheel":[1,10],"sacred-fire":[1,50],"fire-fang":[1,10],"lava-plume":[1,30],"heat-wave":[1,10],"flare-blitz":[1,10],"blaze-kick":[1,10],"inferno":[1,75],"thunder-fang":[5,10],"discharge":[5,30],"nuzzle":[5,75],"bounce":[5,30],"dragon-breath":[5,30],"scald":[1,30],"steam-eruption":[1,30],"searing-shot":[1,30],"scorching-sands":[1,30],"ice-burn":[1,30],"blue-flare":[1,20],"sandsear-storm":[1,20],"freeze-shock":[5,30],"bolt-strike":[5,20],"force-palm":[5,30],"wildbolt-storm":[5,20],"relic-song":[3,10],"chatter":[6,30],"rock-climb":[6,20],"signal-beam":[6,10],"axe-kick":[6,30],"poison-jab":[2,30],"poison-fang":[2,30],"cross-poison":[2,10],"gunk-shot":[2,30],"sludge-wave":[2,10],"poison-tail":[2,10],"ice-fang":[4,10],"freeze-dry":[4,10],"dynamic-punch":[6,75],"hurricane":[6,30],"water-pulse":[6,20],"thunder-shock":[5,10],"thunder-punch":[5,10],"thunderbolt":[5,10],"thunder":[5,30],"spark":[5,30],"zap-cannon":[5,75],"body-slam":[5,30],"lick":[5,30],"poison-sting":[2,30],"sludge":[2,30],"sludge-bomb":[2,30],"smog":[2,30],"twineedle":[2,20],"ice-beam":[4,10],"ice-punch":[4,10],"blizzard":[4,10],"powder-snow":[4,10],"confusion":[6,10],"psybeam":[6,10],"dizzy-punch":[6,20],"tri-attack":[7,20]};
 const ENG_SM={"1":[30,10,34,2],"2":[30,10,35,2],"3":[30,10,35,2],"12":[5,13,18,10,22,7,27,2],"23":[14,9,38,1],"24":[15,9,43,1],"25":[5,8,14,14],"26":[10,8,23,14],"29":[43,1],"30":[50,1],"31":[79,1],"32":[40,1],"33":[50,1],"34":[69,1],"35":[10,5,15,14],"36":[9,5,14,14],"37":[29,12,38,0],"38":[29,12,37,0],"39":[6,5,15,14],"40":[5,5,23,14],"41":[5,13,28,1,53,12],"42":[6,13,28,1,55,12],"43":[16,10,30,7,34,2,44,1],"44":[17,10,31,7,35,2,44,1],"45":[17,10,30,7,39,2,48,1],"46":[5,2,9,10,14,7,45,3],"47":[6,2,10,10,14,7,46,3],"48":[11,13,19,10,47,7,60,2],"49":[10,13,19,10,42,7,55,2],"60":[5,4],"61":[6,4],"62":[6,4],"69":[15,2,42,10,46,7],"70":[15,2,42,10,46,7],"71":[15,2,42,10,47,7],"72":[24,13],"73":[23,13],"81":[11,13,15,8],"82":[10,13,15,8],"88":[5,11,33,1],"89":[6,11,34,1],"90":[33,13],"91":[24,13],"92":[10,12,15,4,19,11,28,0,41,1],"93":[9,12,14,4,19,11,32,0,45,1],"94":[10,12,14,4,19,11,32,0,46,1],"96":[5,4,19,11],"97":[5,4,19,11],"102":[9,4,34,7,38,10,47,2],"103":[9,4,35,7,39,10,43,2],"108":[14,13],"109":[6,11,38,1],"110":[6,11,42,1],"113":[14,14,28,5],"114":[11,7,29,10,46,2],"118":[6,13],"119":[6,13],"120":[15,12],"121":[14,12],"124":[33,5,55,14,60,6],"125":[35,8],"126":[30,12],"131":[5,5,33,12],"135":[33,8],"137":[28,8],"142":[24,13],"145":[5,8],"147":[11,8],"148":[10,8],"149":[10,8],"150":[9,12],"152":[11,10],"153":[11,10],"154":[10,10],"163":[59,4],"164":[50,4],"165":[6,13],"166":[6,13],"169":[5,13,28,1,59,12],"170":[6,13,14,8,24,12],"171":[6,13,15,8,24,12],"172":[8,14,28,8],"173":[5,5,9,14],"174":[6,5,10,14],"175":[6,14],"176":[6,14],"177":[20,12],"178":[20,12],"179":[6,8,38,12],"180":[11,8,37,12],"181":[11,8,42,12],"182":[17,10,30,7,35,2,43,1],"186":[5,4],"187":[15,10,19,7,23,2],"188":[19,10,24,7,28,2],"189":[19,10,24,7,29,2],"193":[31,13,59,4],"194":[47,1],"195":[46,1],"197":[24,12],"200":[15,12],"206":[19,9],"211":[55,1],"213":[101,1],"226":[24,13,28,12],"233":[28,8],"234":[12,4,25,12],"238":[32,5,46,14],"239":[35,8],"240":[35,12],"242":[15,14,29,5],"258":[27,13],"259":[37,13],"260":[42,13],"267":[33,7],"269":[24,10,42,1],"278":[10,13],"279":[10,13],"280":[11,4],"281":[11,4],"282":[10,4],"284":[55,7,73,13],"285":[11,7,29,10,42,1,51,3],"286":[10,7,41,10,59,1,69,3],"292":[25,12],"293":[39,13],"294":[39,13],"295":[42,13],"299":[15,8],"300":[8,5],"301":[8,5],"302":[10,12],"309":[5,8],"310":[5,8],"311":[9,8],"312":[10,8],"313":[8,12],"315":[5,7,40,1],"316":[8,11,25,1],"317":[10,11,25,1],"325":[22,12],"326":[22,12],"327":[23,4],"329":[36,13],"330":[35,13],"333":[37,5],"334":[37,5],"336":[25,9],"337":[24,4],"338":[15,4],"345":[14,12],"346":[15,12],"353":[16,0],"354":[16,0],"355":[13,12,26,0],"356":[13,12,26,0],"370":[46,14],"402":[24,5],"403":[34,8],"404":[42,8],"405":[48,8],"406":[6,7],"407":[6,7,40,1],"414":[37,10],"416":[19,12,64,1],"417":[30,14,43,8],"429":[14,12],"431":[13,4],"432":[13,4],"434":[5,11,41,1],"435":[6,11,42,1],"436":[11,12,24,4],"437":[10,12,28,4],"440":[8,14],"441":[13,5],"442":[10,12,58,4],"451":[39,1],"452":[43,1],"453":[69,1],"454":[74,1],"458":[10,13,19,12],"462":[9,13,14,8],"463":[14,13],"465":[10,7,32,10,59,2],"466":[35,8],"467":[26,12],"468":[6,14],"469":[32,13,54,4],"474":[28,8],"475":[11,4],"476":[20,8],"477":[12,12,26,0],"478":[52,12,62,0],"479":[10,12,33,8],"486":[23,12],"489":[29,13],"490":[29,13],"491":[28,15],"492":[82,14],"504":[25,4],"505":[25,4,29,12],"517":[10,4],"518":[10,4],"522":[16,8],"523":[15,8],"535":[15,13],"536":[15,13],"537":[14,13],"543":[47,1],"544":[48,1],"545":[52,1],"546":[10,7,28,10],"547":[9,7,32,10],"548":[6,7,20,2],"549":[11,7,18,2],"561":[10,4],"562":[16,0],"563":[17,0],"568":[6,11,38,1],"569":[5,11,47,1],"572":[12,5],"573":[12,5],"574":[30,4],"575":[31,4],"576":[30,4],"590":[9,7,45,1,55,3],"591":[10,7,46,1,55,3],"595":[19,8],"596":[19,8],"602":[14,8],"603":[15,8],"604":[14,8],"607":[15,12,32,0],"608":[14,12,32,0],"609":[14,12,37,0],"615":[11,12],"617":[52,1],"648":[14,5],"653":[48,0],"654":[53,0],"655":[62,0],"664":[6,7],"665":[6,7],"666":[6,7,33,13],"682":[6,14],"683":[5,14],"686":[11,4],"687":[11,4],"690":[37,1],"691":[56,1],"694":[51,8],"695":[51,8],"698":[30,8],"699":[30,8],"702":[38,8],"708":[14,12,32,0],"709":[14,12,32,0],"710":[11,12],"711":[10,12],"714":[19,13],"715":[19,13],"718":[56,9],"17201":[8,14,29,8],"47901":[10,12,33,8],"47902":[10,12,33,8],"47903":[10,12,33,8],"47904":[11,12,33,8],"47905":[10,12,33,8],"49201":[82,14],"64801":[14,5],"66601":[6,7,33,13],"66602":[6,7,34,13],"66603":[6,7,33,13],"66604":[6,7,33,13],"66605":[6,7,33,13],"66606":[6,7,33,13],"66607":[6,7,34,13],"66608":[6,7,33,13],"66609":[6,7,33,13],"66610":[6,7,32,13],"66611":[6,7,33,13],"66612":[6,7,34,13],"66613":[6,7,33,13],"66614":[6,7,33,13],"66615":[6,7,33,13],"66616":[6,7,34,13],"66617":[6,7,34,13],"66618":[6,7,33,13],"66619":[6,7,33,13],"70031":[30,10,35,2],"70941":[9,12,14,4,19,11,32,0,45,1],"71001":[10,12],"71002":[9,12],"71003":[10,12],"71101":[9,12],"71102":[10,12],"71103":[10,12],"71421":[24,13],"71501":[11,12],"71502":[10,12],"71811":[10,8,42,12],"72601":[41,13],"72821":[11,4],"73021":[10,12],"73101":[5,8],"73341":[37,5],"73541":[16,0],"74751":[11,4],"90025":[4,8],"90125":[9,8],"90225":[4,8]};
@@ -2983,7 +2983,10 @@ function burstRow212(ally,cfg,mv,weight,phys){
 }
 const cutMemo=new Set(),raidPrefix440=new Map();
 
-let panelTiers=null,ZMODE=null,ZMODE_SIG='0';
+let panelTiers=null,ZMODE=null,ZMODE_SIG='0',legacyBoss677=false;
+// A game tab can still be on 0.6.353 while the new client rolls out.
+// Only the coefficients that changed are stored alongside the current ones.
+const basePower677=v=>legacyBoss677&&v.mc&&typeof v.p353==='number'?v.p353:v.n[1];
 let engMvMap=null,engMvSrc=null;
 const engAllyCache=new Map(),engWinMemo=new Map(),engUnitCache=new Map(),engLearnCache=new Map(),bossCfgCache=new Map(),engCounterCache=new Map(),bossOptionsCache571=new Map(),bossSubCkpt571=new Map(),bossBurstMovesCache571=new Map();
 const TASTE_SIG_WM=typeof WeakMap!=='undefined'?new WeakMap():null;
@@ -3025,11 +3028,17 @@ C.driveStage496=(bid,snap,mask=C.driveMask496(snap))=>{
   if(snap.elite?.[bid]?.cx?.caught)return 'done';
   return snap.elite?.[649]?.cx?.caught?'capture':'locked';
 };
-function lztElitePair(v,tier,chroma){if(chroma)return driveChroma(v)?LZT[649].c:v.c||v.n;if(!v.e)return v.n;return Array.isArray(v.e[0])?v.e[tier-1]:v.e}
+function lztElitePair(v,tier,chroma){
+  if(chroma&&driveChroma(v))v=LZT[649];
+  const pair=chroma?v.c||v.n:!v.e?v.n:Array.isArray(v.e[0])?v.e[tier-1]:v.e;
+  if(!legacyBoss677||!Array.isArray(v.p353))return pair;
+  const [elite,final]=v.p353;
+  return [pair[0],chroma?final:Array.isArray(elite)?elite[tier-1]:elite];
+}
 function zoneMode(){if(ZMODE)return ZMODE;ZMODE=new Map();
   for(const [id,v] of Object.entries(LZT)){const bi=C.bossIdx(+id);if(bi<0)continue;
     if(v.mg){const k=lztElitePair(v,1,false);ZMODE.set(bi,{hs:k[0]/v.n[0],ps:k[1]/v.n[1],hp:k[0],pwr:k[1],aura:0,tier:1,chroma:false,bRank:1,bShiny:false})}
-    else ZMODE.set(bi,{hs:1,ps:1,hp:v.n[0],pwr:v.n[1],aura:1,tier:0,chroma:false,bRank:0,bShiny:!!v.sh})}
+    else ZMODE.set(bi,{hs:1,ps:1,hp:v.n[0],pwr:basePower677(v),aura:1,tier:0,chroma:false,bRank:0,bShiny:!!v.sh})}
   return ZMODE}
 C.bossZone=bid=>LZT[bid]?.z||+bid;
 // Resolve only the copy attached to this saved zone or the active road.
@@ -3177,31 +3186,40 @@ C.roster91=snap=>{
     (snap.mons||[]).map(m=>[m.u,m.i,m.l,m.r,!!m.s,G.PCP.battleTaste403(m.taste),m.b||null,m.c,m.o]) ])));
   return keys91.get(snap);
 };
-C.BOSS_MODEL=12;
+C.BOSS_MODEL=14;
+C.bossModel677=snap=>snap?.legacyBoss677?13:C.BOSS_MODEL;
 C.bossUsesClockNight559=(bid,elite)=>!!(LZT[+bid]?.rm&&!elite);
 C.bossMatches=(tag,snap,result)=>{
   const stage=C.bossStage(tag,snap);
   if(stage!==null&&result?.bossStage!==stage)return false;
   const training=String(tag).startsWith('lv|boss:');
-  const id=training?+tag.slice(8):+String(tag).split('|')[1];
+  const theoretical=String(tag).startsWith('theo|boss|');
+  const id=training?+tag.slice(8):+String(tag).split('|')[theoretical?2:1];
   if((training||/^boss(?:Alt|Ups|Cur)?\|/.test(tag))&&(result?.side671||'')!==C.bossSideStamp671(snap,id))return false;
   if(LZT[id]?.mg&&result?.team?.length&&/^boss(?:Alt|Ups)?\|/.test(tag)&&result.raidStamp440!==C.raidStamp440(snap,id))return false;
   if(!LZT[id]?.mg&&result?.team?.length===6&&/^boss(?:Alt)?\|/.test(tag)&&
      result.ownStamp647!=null&&result.ownStamp647!==C.bossOwnStamp647(snap,id))return false;
-  const usesClock=!!(LZT[id]?.rm&&stage?.endsWith(':normal'));
-  return !/^(boss|bossAlt|bossUps)\|/.test(tag)||(result?.bossModel===C.BOSS_MODEL&&(usesClock?result.bossNight===!!snap?.bossNight:typeof result?.bossNight==='boolean')&&result.bossWeather===(snap?.bossWeather?.[tag.split('|')[1]]||null));
+  if(!training&&!theoretical&&!/^boss(?:Alt|Ups|Cur)?\|/.test(tag))return true;
+  if(result?.bossModel!==C.bossModel677(snap))return false;
+  if(theoretical)return true;
+  const usesClock=!!(LZT[id]?.rm&&(stage?.endsWith(':normal')||stage===null));
+  return (usesClock?result.bossNight===!!snap?.bossNight:typeof result?.bossNight==='boolean')&&
+    result.bossWeather===(snap?.bossWeather?.[id]||null);
 };
 // Only the panel can reuse a fully restored snapshot. Combat callers always
 // force a reset, even when a temporary mode has the same tier and colour.
 C.ensureTiers=snap=>{
   if(!snap)return C.setTiers(null);
   const drives=snap.elite?.[649]?.cx?.caught?C.driveMask496(snap):0;
-  const key=JSON.stringify([snap.seed,snap.dexCaught,snap.elite,drives]);
+  const key=JSON.stringify([snap.seed,snap.dexCaught,snap.elite,drives,C.bossModel677(snap)]);
   if(panelTiers?.snap===snap&&panelTiers.key===key)return;
   C.setTiers(snap,drives);
   panelTiers={snap,key};
 };
-C.setTiers=(snap,drives)=>{panelTiers=null;ZMODE=null;const zm=zoneMode();
+C.setTiers=(snap,drives,source=snap)=>{
+  const legacy=!!source?.legacyBoss677;
+  if(legacy!==legacyBoss677){legacyBoss677=legacy;bossCfgCache.clear();engUnitCache.clear()}
+  panelTiers=null;ZMODE=null;const zm=zoneMode();
   if(!snap){const prev=ZMODE_SIG;ZMODE_SIG='0';if(prev!=='0'){bossCfgCache.clear();if(engUnitCache.size>32768)engUnitCache.clear()}return}
   const E=snap.elite||{};const caught=new Set((snap.dexCaught||[]).map(Number));
   if(drives==null)drives=E[649]?.cx?.caught?C.driveMask496(snap):0;
@@ -3476,18 +3494,18 @@ function bossModeCfg(bid,bi,team,opt,sh){
     if(isElite){const k=lztElitePair(z,tier,chroma);hpP=k[0];pwr=k[1];bRank=chroma?5:tier;bShiny=chroma}
     else{aura=auraVal;hpP=z.n[0]*aura;pwr=z.n[1]*aura*aura}}
   else if(isRoamWild){hpP=4;pwr=0.6}
-  else if(isChapterMega){aura=auraVal;hpP=z.n[0]*aura;pwr=z.n[1]*aura*aura;bShiny=!!z.sh}
+  else if(isChapterMega){aura=auraVal;hpP=z.n[0]*aura;pwr=basePower677(z)*aura*aura;bShiny=!!z.sh}
   else{const bst=bSp[0][0]+bSp[0][1]+bSp[0][2]+bSp[0][3]+bSp[0][4]+bSp[0][5];const no=500/bst,bo=ENG_RADJ[bid]??1;
     aura=dailyAura;hpP=3.3*Math.pow(no,1.8)*bo*dailyAura;pwr=0.7*no*bo;bShiny=true;if(weather)raidTypes=bTy}
   const normPwr=isWild?pwr*0.85:pwr;
   const ss=isZone?1:1.1;
-  const bYn=(1+(bShiny?0.1:0))*Math.pow(1.15,bRank);
+  const bYn=(1+(chroma&&!legacyBoss677?0.15:bShiny?0.1:0))*Math.pow(1.15,bRank);
   const bStats=engStatsOf(bid,100,bYn,null,null);
   const bMaxHp=Math.floor(bStats.hp*2.5*ss*4.5*hpP);
   const pwrS=pwr.toFixed(5),normPwrS=normPwr.toFixed(5),burstKey=isZone&&z.b||null;
   const ckPrefix579=bid+'|'+bYn.toFixed(6)+'|'+pwrS+'|'+normPwrS+'|'+(isZone?1:0)+'|'+(burstKey||'')+'|'+(weather||'')+'|'+(raidTypes?1:0)+'|'+(night?1:0)+'|';
-  const ctxMid579='|'+bid+'|'+bMaxHp+'|'+pwrS+'|'+normPwrS+'|'+(isZone?1:0)+'|'+(bShiny?1:0)+'|'+(raidTypes?1:0)+'|'+(weather||'')+'|'+(tier||0)+'|'+(chroma?1:0)+'|'+(night?1:0)+'|';
-  const cfg={bid,z,aura,dailyAura,bTy,bLv:100,tier,chroma,isElite,isZone,isWild,hpP,pwr,normPwr,bRank,bShiny,bYn,bStats,bMaxHp,ss,weather,wx:(isZone&&z.wd)||weather,raidTypes,night,
+  const ctxMid579=(legacyBoss677?'|353|':'|354|')+bid+'|'+bMaxHp+'|'+pwrS+'|'+normPwrS+'|'+(isZone?1:0)+'|'+(bShiny?1:0)+'|'+(raidTypes?1:0)+'|'+(weather||'')+'|'+(tier||0)+'|'+(chroma?1:0)+'|'+(night?1:0)+'|';
+  const cfg={bid,z,aura,dailyAura,legacyBoss677,bTy,bLv:100,tier,chroma,isElite,isZone,isWild,hpP,pwr,normPwr,bRank,bShiny,bYn,bStats,bMaxHp,ss,weather,wx:(isZone&&z.wd)||weather,raidTypes,night,
     hurtDiv:isElite?ENG_EL_HURT[tier]:60,elRes:isElite?ENG_EL_RES[tier]:1,burstKey,ctKey:isZone&&z.ct||null,ckPrefix579,ctxMid579};
   if(bossCfgCache.size>=4096)bossCfgCache.clear();bossCfgCache.set(ck,cfg);
   return cfg}
@@ -3779,7 +3797,7 @@ function bossRunTrials571(allies,K,N,seed,cfg,bImm,bConfSelf,bHurtDmg,partyHp,bu
   const bMaxHp=cfg.bMaxHp,bSpe=cfg.bStats.spe,pwr=cfg.pwr,normPwr=cfg.normPwr??pwr,isElite=cfg.isElite,elRes=cfg.elRes;
   const aHp=K<=6?ebHp571:new Int32Array(K),aSt=K<=6?ebSt571:new Uint8Array(K),aSlp=K<=6?ebSlp571:new Uint8Array(K),aBit=K<=6?ebBit571:new Uint8Array(K),aCnf=K<=6?ebCnf571:new Uint8Array(K),aPity=K<=6?ebPity571:new Uint8Array(K),aSR=K<=6?ebSR571:new Uint8Array(K);
   const aliveIdx=K<=6?ebAlive571:new Int32Array(K),qAct=K<=6?ebQAct571:new Int32Array(K+1),qSpe=K<=6?ebQSpe571:new Float64Array(K+1);
-  const rageStep=6/K,pwrCnt=pwr*0.3,hasFloor=floorWin!=null;
+  const fixedRage=cfg.legacyBoss677?6/K:0,pwrCnt=pwr*0.3,hasFloor=floorWin!=null;
   const floorVar=hasFloor?Math.max(floorWin*(1-floorWin),0.02):0;
   const floorNeed=hasFloor?floorWin*N-1e-9:0;
   const stepInitK1=Math.imul(K+1,0x6D2B79F5);
@@ -3885,7 +3903,9 @@ function bossRunTrials571(allies,K,N,seed,cfg,bImm,bConfSelf,bHurtDmg,partyHp,bu
             let paraSkip=false;
             if(bSt===5){ebCur571[0]=cursor;const u=bossU32_571();cursor=ebCur571[0];if(u<858993460)paraSkip=true}
             if(!paraSkip){
-              bRage=bRage+rageStep;if(bRage>8)bRage=8;
+              // 0.6.354 counts the allies still standing at the counter,
+              // including a possible status KO after this attack.
+              bRage+=fixedRage||6/Math.min(6,aliveN);if(bRage>8)bRage=8;
               if(listed!==aliveN){listed=0;for(let i=0;i<K;i++)if(aHp[i]>0)aliveIdx[listed++]=i}
               const nAl=listed,bDeb=bSt===1?1:bSt===2?2:0;
               if(bRage>=8-1e-9){bRage=0;
@@ -4076,7 +4096,7 @@ function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false)
   const cutKey=floorWin!=null?mk+'|'+floorWin+'|'+zc:null;
   if(cutKey&&cutMemo.has(cutKey))return {win:-1,dealt:0,cut:true};
   const allies=new Array(K);
-  // Both denominators are fixed at entry, even after an ally faints.
+  // The health denominator is fixed at entry. Rage uses the live count.
   let partyHp=0;
   for(let i=0;i<K;i++){
     const ally=allies[i]=compileAlly(simTeam[i],shx,cfg);
@@ -4154,8 +4174,8 @@ const unitsOf=(team,bi,sh)=>{const bid=D.boss&&D.boss.bosses&&D.boss.bosses[bi];
     const out=[];
     for(const m of team){const u=engUnitOf(m,+bid,bi,sh);if(u)out.push(u)}return out}
   const x=zoneMode().get(bi);const A=x&&x.aura?C.auraOf(team):1;
-  const bRank=x&&x.bRank||0,bShiny=!!(x&&x.bShiny),B=(1+(bShiny?0.1:0))*Math.pow(1.15,bRank);
-  const z=bid!=null?LZT[bid]:null;const defCal=z&&z.n&&z.n[1]>0?(2.5/(0.925*(1+0.5/24))/z.n[1]):1;
+  const bRank=x&&x.bRank||0,bShiny=!!(x&&x.bShiny),B=(1+(x?.chroma&&!legacyBoss677?0.15:bShiny?0.1:0))*Math.pow(1.15,bRank);
+  const z=bid!=null?LZT[bid]:null;const defCal=z&&z.n&&z.n[1]>0?(2.5/(0.925*(1+0.5/24))/basePower677(z)):1;
   const hs=(x?x.hs:1)*A*B*B,ps=(x?x.ps:1)*A*A*B;
   const out=[];for(const m of team){const u=unitOf(m,bi,sh);if(u)out.push({off:u.off/hs,def:u.def*defCal/ps})}return out};
 C.unitsOf=unitsOf;
@@ -4253,7 +4273,7 @@ function loanShortlist590(rows){
   return rows.filter(row=>keep.has(row));
 }
 // Anonymous, request-local comparison. Caller sets tiers and shiny context as for bossPlan.
-C.friends472=(bid,own,offers,sh,rule,base,deadline582=0)=>{
+C.friends472=(bid,own,offers,sh,rule,base,deadline582=0,pace=null)=>{
   const id=+bid,bi=C.bossIdx(id);
   if(!canEngSim(id)||!D.species?.sp||!Array.isArray(own)||!Array.isArray(base)||base.length<5||base.length>6)return null;
   rule=rule||((LZT[id]?.mg||C.zoneInfo(id)?.tier)?C.BOSSRULE.elite:C.BOSSRULE.legend);
@@ -4264,7 +4284,13 @@ C.friends472=(bid,own,offers,sh,rule,base,deadline582=0)=>{
   for(const m of own)if(valid(m)&&!m.borrowed&&!pool.has(String(m.u)))pool.set(String(m.u),m);
   const start=base.map(u=>pool.get(String(u)));
   if(!start.every(Boolean)||!C.teamLegal(start,rule))return null;
-  const run=(t,n,trialSeed)=>C.bossWin(id,t,sh,n,{trialSeed});
+  const run=(t,n,trialSeed)=>{
+    const memo=pace?.screenMemo;
+    if(!memo)return C.bossWin(id,t,sh,n,{trialSeed});
+    const key=JSON.stringify([n,trialSeed,...t.map(m=>String(m.u))]);
+    if(!memo.has(key))memo.set(key,C.bossWin(id,t,sh,n,{trialSeed}));
+    return memo.get(key);
+  };
   const n=512,seed=47201,initial=run(start,n,seed);
   if(initial.invalid||!Number.isFinite(initial.win))return null;
   const result={team:start.map(m=>m.u),win:initial.win,baseWin:initial.win,trial:initial.trial,baseTrial:initial.trial,borrowed:null,n,seed,screened:0,eligible:0,checked:0};
@@ -4299,7 +4325,10 @@ C.friends472=(bid,own,offers,sh,rule,base,deadline582=0)=>{
   const softStop582=deadline582>0?deadline582-2200:0;
   for(let k=0;k<activeGuests.length;k++){
     const {guest,count}=activeGuests[k],before=trials.length;
-    if(softStop582&&k>=6&&!guest.selected&&Date.now()>=softStop582)continue;
+    if(softStop582&&k>=6&&!guest.selected&&Date.now()>=softStop582){
+      if(pace)pace.limited=true;
+      continue;
+    }
     if(k<4||start.length===5){
       for(let j=start.length===5?5:0;j<6;j++){
         const t=start.slice();t[j]=guest;screen(t,guest);
@@ -4314,7 +4343,13 @@ C.friends472=(bid,own,offers,sh,rule,base,deadline582=0)=>{
     // Each guest UID is unique. Only its slot-zero substitution can be the
     // same ordered team as its greedy refill.
     const first=trials[before]?.t;
-    if(!first||first[0]!==guest||!first.every((m,j)=>m===t[j]))screen(t,guest);
+    let repeated=first&&first[0]===guest&&first.every((m,j)=>m===t[j]);
+    // The zone simulator sorts the same six members before combat. A
+    // differently ordered refill must not displace another candidate.
+    if(!repeated&&pace&&LZT[id]&&t.length===6){
+      for(let i=before;i<trials.length;i++)if(trials[i].t.every(m=>t.includes(m))){repeated=true;break}
+    }
+    if(!repeated)screen(t,guest);
     // A greedy refill can be blocked by a mutually exclusive form.
     if(trials.length===before&&start.length===6)for(let j=0;j<6&&trials.length===before;j++){
       const candidate=start.slice();candidate[j]=guest;screen(candidate,guest);
@@ -4322,9 +4357,23 @@ C.friends472=(bid,own,offers,sh,rule,base,deadline582=0)=>{
     if(trials.length!==before)result.checked+=count;
   }
   result.screened=trials.length;
-  // Full wins still compete on completion time.
-  for(const {t,guest} of trials.sort((a,b)=>b.win-a.win||tempoRank514(a,b)||b.dealt-a.dealt).slice(0,3)){
+  // Keep the original three placements. With a verified unbeaten team,
+  // reserve a chance for two other guests even if one dominates all three.
+  trials.sort((a,b)=>b.win-a.win||tempoRank514(a,b)||b.dealt-a.dealt);
+  const shortlist=trials.slice(0,3);
+  if(pace){
+    const seen=new Set(shortlist.map(x=>x.guest.u));
+    for(const row of trials){
+      if(seen.size>=3||row.win!==1)break;
+      if(seen.has(row.guest.u))continue;
+      seen.add(row.guest.u);shortlist.push(row);
+    }
+  }
+  for(const {t,guest} of shortlist){
+    if(pace&&softStop582&&Date.now()>=softStop582){pace.limited=true;break}
     const q=run(t,n,seed);
+    if(pace&&C.bossPerfect514(q,n))
+      pace.teams.push({team:t.map(m=>m.u),borrowed:guest.u,steps:q.trial.meanWinSteps});
     if(!q.invalid&&(result.team.length<6||q.win>result.win||C.bossFaster514(q,result,n))){
       result.team=t.map(m=>m.u);result.win=q.win;result.trial=q.trial;result.borrowed=guest.u;
     }
@@ -4344,7 +4393,7 @@ C.savedZoneEstimate=(bid,snap,sh,recommended,elite)=>{
   if(!team.length||team.length>6)return null;
   const members=new Set(team.map(mon=>mon.u));
   if(team.length===recommended.length&&recommended.every(mon=>members.has(mon.u)))return null;
-  try{C.setTiers(elite?snap:null);
+  try{C.setTiers(elite?snap:null,undefined,snap);
     if(!!C.zoneInfo(bid)?.tier!==!!elite)return null;
     const result=C.bossWin(bid,team,sh,2000);return result.invalid?null:{team,fallback,...result}
   }finally{C.setTiers(snap)}};
@@ -7160,8 +7209,9 @@ C.raidStamp440=(s,id)=>{
   const day=G.PCP.ugDate();
   let memo=raidStamps440.get(s);
   const view=C.bossRoster670(s,id),to=s.league89?.link||s.towerInput?.to;
-  if(!memo||memo.day!==day||memo.view!==view||memo.to!==to){
-    memo={day,view,to,pool:G.PCP.inputHash(JSON.stringify(['raid440',C.BOSS_MODEL,G.PCP.ugOwner(s),day,C.bossSideStamp671(s,id),C.roster91({...s,mons:view.pool})]))};
+  const model=C.bossModel677(s);
+  if(!memo||memo.day!==day||memo.view!==view||memo.to!==to||memo.model!==model){
+    memo={day,view,to,model,pool:G.PCP.inputHash(JSON.stringify(['raid440',model,G.PCP.ugOwner(s),day,C.bossSideStamp671(s,id),C.roster91({...s,mons:view.pool})]))};
     raidStamps440.set(s,memo);
   }
   return G.PCP.inputHash(memo.pool+'|'+JSON.stringify(C.raidIds417(s,id))+C.zoneStamp507(s,id));

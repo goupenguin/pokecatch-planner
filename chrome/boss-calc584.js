@@ -228,8 +228,9 @@
     let res=null,opt=isDaily?{daily472:true}:{};
     if(trialSeed!=null)opt={...opt,trialSeed};
     try{
+      if(snap)C.ensureTiers?.(snap);
       if(!isDaily&&mode!=='chapter'&&typeof C.setBattleMode==='function'){
-        C.setTiers?.(snap||null);
+        if(!snap)C.setTiers?.(null);
         C.setBattleMode(+bid,tier,chroma);
       }
       res=runBattle(C,bid,simTeam,shObj,n,opt);
@@ -320,8 +321,9 @@
     // mode on a hypothetical tier while another panel can run.
     const battle=(team,n,opts)=>{
       try{
+        if(snap)C.ensureTiers?.(snap);
         if(!isDaily&&mode!=='chapter'&&typeof C.setBattleMode==='function'){
-          C.setTiers?.(snap||null);
+          if(!snap)C.setTiers?.(null);
           C.setBattleMode(+bid,tier,chroma);
         }
         return runBattle(C,bid,team,shObj,n,opts);
@@ -514,6 +516,7 @@
       try{
         const pool=roster.pool.filter(m=>D?.bloc?.sp?.[m.i]);
         const [tier,chroma]=modeToTierChroma(state.mode,entry.bid);
+        C.ensureTiers?.(SNAP);
         if(state.mode!=='daily'&&state.mode!=='chapter')C.setBattleMode?.(entry.bid,tier,chroma);
         const q=C.bossTeam(entry.bid,pool,SH,6,[],rule);
         if(q?.team?.length)team=q.team.map(x=>x.m||x).filter(Boolean);
@@ -868,7 +871,7 @@
       }
       return copy;
     });
-    return {t:'bossSizes667',bid:entry.bid,tier,chroma,team,night:!!SH.night,weather:SH.weather?.[entry.bid]||null};
+    return {t:'bossSizes667',bid:entry.bid,tier,chroma,team,...(ctx.SNAP?.legacyBoss677?{legacyBoss677:true}:{}),night:!!SH.night,weather:SH.weather?.[entry.bid]||null};
   }
   function costText667(row,delay){
     if(!row.wins)return '没打赢，无法估时';

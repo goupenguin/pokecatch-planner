@@ -30,7 +30,7 @@ for(const id of PCP.megaIds417)for(const mode of [7,1,2,3,4,5,6])for(const size 
   A.MegaRaid.gone=k=>k!==id;
   const active=s.team.slice(0,size);
   s.eventTeams={['zone:'+id]:active.slice()};
-  const snap=PCP.slim(s),entry=BC.listBosses(D,C,snap,String).find(x=>x.bid===id);
+  const snap={...PCP.slim(s),legacyBoss677:!official673.liveRage},entry=BC.listBosses(D,C,snap,String).find(x=>x.bid===id);
   const slots=s.mons.slice(0,size).map(m=>({uid:String(m.uid),species:m.id,level:m.level,rank:m.rank,shiny:m.shiny}));
   const goal=mode===7?'normal':mode===6?'chroma':'elite'+mode;
   assert.equal(entry.defaultMode,goal,label);

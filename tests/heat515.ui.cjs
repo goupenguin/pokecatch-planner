@@ -37,11 +37,11 @@ async function setup(browser,width,probe,beforeGame,beforeLoad){
  },{version:manifest.version,build:client?.build||'9e78ef7b17',day:JSON.stringify({day:new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris'}).format(Date.now())})});
  await page.goto('https://pokecatch-online.app/',{waitUntil:'domcontentloaded'});
  await page.addStyleTag({content:client?fixture('.css'):read('game440.css')});
- await page.addScriptTag({content:client?.id==='06353'?fixture('-zh.js'):read('zh440.js')});
+ await page.addScriptTag({content:client&&client.id!=='06351'?fixture('-zh.js'):read('zh440.js')});
  const app=client?expose(fixture('-app.js'),'real440'):fs.readFileSync(process.env.PCP_PUBLIC_APP||'dist/public509-app.js','utf8')
    .replace(/,(?:Gt|Nt|qt)\(\)\}\(\)\}\)\(\);\s*$/,',window.real440=a}()})();')
    .replace(/,(?:Ia\(\)\.catch\(Lt\)|Ua\(\)\.catch\(Aa\)|ft\(\)\.catch\(Ga\))\}\(\)\}\)\(\);\s*$/,',window.real440=t}()})();');
- assert.match(app.slice(-100),/window\.real440=(?:a|t|Os|As)\}/,'unsupported game fixture');
+ assert.match(app.slice(-100),/window\.real440=(?:a|t|Os|As|Rs)\}/,'unsupported game fixture');
  await page.addScriptTag({content:app});
  const mode=process.env.MODE515||'auto';
  const origin=process.env.REF515||(process.env.CHROME515?manifest.version:'working');

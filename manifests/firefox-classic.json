@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "6.5.29",
-  "description": "6.5.29：每日闪光团战不再因已借用的卡片反复报错。换队按钮固定在推荐卡底部，名单只列一次。零阶、一阶选红线时也能手动喂糖。",
+  "version": "6.5.30",
+  "description": "6.5.30：按游戏 0.6.354 重算首领怒气和胜率。全胜时多比较几只借宠，两轮都更快才换。修复借宠调位时队伍缺人、首领试算多算好友加成。",
   "browser_specific_settings": {
     "gecko": {
       "id": "{b527ddfa-b202-4855-9cf2-3094e3c1ab10}",

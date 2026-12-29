@@ -30,7 +30,10 @@ for(const bid of [64901,64902,64903,64904]){
     assert.equal(z.tier,target?5:0);
     assert.equal(z.chroma,!!target);
     if(target){
-      assert(Math.abs(z.hp-5.136)<1e-10);assert.equal(z.pwr,2.16);
+      assert(Math.abs(z.hp-5.136)<1e-10);assert.equal(z.pwr,1.79358);
+      PCC.ensureTiers({...s,legacyBoss677:true});
+      assert.equal(PCC.zoneInfo(bid).pwr,2.16);
+      PCC.ensureTiers(s);
       assert(PCC.bossWin(bid,two,{bonus:()=>0},10).invalid);
       const before=PCC.bossWin(bid,owned,{bonus:()=>0},128,{trialSeed:7353323});
       assert.equal(before.trial.n,128);

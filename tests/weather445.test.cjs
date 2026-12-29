@@ -48,6 +48,13 @@ async function preview(){
 }
 function official(path){
  const code=fs.readFileSync(path,'utf8');
+ const client=require('./client673.cjs').byHash(require('node:crypto').createHash('sha256').update(code).digest('hex'));
+ if(client){
+   const a=require('../scripts/audit-official569.cjs').loadOfficialBundle(path).win;
+   const s=a.Game.reset();s.adv={unlocked:200};
+   a.Mega.open=()=>true;a.Game.regionDone=()=>true;a.Mega.found=()=>false;
+   return checkWeather(a);
+ }
  const range=(a,b)=>{const i=code.indexOf(a),j=code.indexOf(b,i);assert(i>=0&&j>i,a);return code.slice(i,j)};
  const world={a:{Game:{S:{adv:{unlocked:200}},regionDone:()=>true},Mega:{open:()=>true,found:()=>false},STORY:{CHAPTERS:data.raids.map(r=>({name:r.chapter,reg:r.reg}))},CONFIG:{}}};
  const cfg=range('MEGA_CHAPTER:{','},STALL_ROUNDS:')+'}';
@@ -58,13 +65,16 @@ function official(path){
  assert(hash,'public weather function');
  const bind=range('a.MegaChapters=function()',',a.Sfx=');
  vm.runInNewContext('const '+hash+';a.WEATHER={chance:(k,t)=>'+name+'(k+"|"+t)};'+bind,world,{timeout:1000});
- const api=world.a.MegaChapters,seen=new Set();
+ return checkWeather(world.a);
+}
+function checkWeather(a){
+ const api=a.MegaChapters,seen=new Set();
  let count=0;
  for(const rule of api.RAIDS){
    const rec=data.raids.find(r=>r.key===rule.key);
    assert(rec&&rec.mega===rule.mega);assert.equal(rec.when,rule.when??null);
    assert.deepEqual(rec.at,Array.from(rule.at));
-   const ch=api.chapterOf(rule.key),s=world.a.Game.S;
+   const ch=api.chapterOf(rule.key),s=a.Game.S;
    for(const dry of [0,8,9,10,28,29,30,90,120,230]){
      s.mega={r:{[rule.key]:44},dry:{[rule.key]:{n:dry,s:dry}}};
      const c=PCP.chapterOdds441(rec,s.mega,data);

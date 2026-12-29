@@ -99,7 +99,7 @@ async function check(page,errors){
   assert.equal(await tower.count(),1);
   assert(await page.evaluate(()=>original444===localStorage.getItem('gachamon-save-v1')));
   // A newer script wins over a stale preload, even without a new save.
-  for(const [hash,version] of [['a01ad7ce1a','0.6.351'],['a8d6877e98','0.6.353']]){
+  for(const [hash,version] of [['a01ad7ce1a','0.6.351'],['a8d6877e98','0.6.353'],['a1d85fb417','0.6.354']]){
     await page.evaluate(hash=>{
       document.querySelector('#actual444')?.remove();
       const script=document.createElement('script');
@@ -135,6 +135,6 @@ async function check(page,errors){
     assert(await page.evaluate(()=>next444===localStorage.getItem('gachamon-save-v1')));
   }
   assert.deepEqual(errors,[]);
-  console.log('PASS',engine,width,'unknown hidden, 0 closed forecasts, fossils, tower 351 + 353, no repeats or save changes');
+  console.log('PASS',engine,width,'unknown hidden, 0 closed forecasts, fossils, tower 351 + 353 + 354, no repeats or save changes');
 }
 (async()=>{for(const [width,height] of [[390,844],[820,1180],[1280,800]])await run(check,{width,height,economy:false,mini:true})})().catch(e=>{console.error(e);process.exitCode=1});
