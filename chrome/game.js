@@ -9475,12 +9475,44 @@ function undergroundProgress(data){
     if(state.fl)Object.defineProperty(snap,'ugLend440',{value:PCP.ugLendSave440(state.fl)});
     return snap;
   };
-  const fresh8=job=>ticket8===job&&(!job.groups633||job.groups633===priorityFriends633.groups)&&!stopped8&&!paused&&!pureAFK&&!dead()&&ugActive()&&!document.hidden&&
+  const fresh8=(job,modal=null)=>ticket8===job&&(!job.groups633||job.groups633===priorityFriends633.groups)&&!stopped8&&!paused&&!pureAFK&&!dead()&&ugActive()&&!document.hidden&&
     navigator.onLine!==false&&PCP.ugDate()===job.day&&ugPreference===job.preference&&
-    PCP.ugOwner(saveSnapshot)===job.owner&&!document.querySelector('#modal-root.open')&&tabOwner.tick();
+    PCP.ugOwner(saveSnapshot)===job.owner&&document.querySelector('#modal-root.open')===modal&&tabOwner.tick();
   function yieldDispatch84(){
     if(window.__pcpWildLockOn?.()&&!undergroundFree204?.())
       throw Error((ugBlock205||'正在核对闪光预约')+(ticket8?.prepared?'，已停止后续派出，请核对回执':'，已停止配队，尚未派出'));
+  }
+  // The client queues the send dialog in the next promise reaction.
+  // Do not keep a modal watcher alive or accept a later, unrelated action.
+  function confirmRoad689(job,r,lease,before){
+    const modal=document.querySelector('#modal-root.open');
+    if(!modal)return;
+    const ask=()=>{throw Error('请手动核对游戏弹窗，已停止后续派遣')};
+    const card=modal.querySelector(':scope > .modal:only-child');
+    const text=card?.querySelector(':scope > .modal-body > p:only-child');
+    const name=text?.querySelector(':scope > b:only-child')?.textContent.trim();
+    const buttons=card?.querySelectorAll(':scope > .modal-actions.duo > button');
+    const yes=buttons?.[1];
+    if(!job.party689||job.confirmed689||!fresh8(job,modal)||!control20.valid(lease)||!before||rawSave()!==before||
+       !name||buttons?.length!==2||!buttons[0].matches('.btn.ghost')||!yes.matches('.btn.primary:enabled')||
+       !bay8(r)||document.querySelector('#evt-pick.open'))return ask();
+    const validText=[
+      ['焰白酋雷姆','正在战斗中：它会离开你的队伍，探险结束后回到电脑。仍然要派出吗？','仍然派出'],
+      ['焰白酋雷姆','正在戰鬥中：牠會離開你的隊伍，探險結束後回到電腦。仍然要派出嗎？','仍然派出'],
+      ['Kyurem Blanc'," combat en ce moment : il quitte ton équipe et revient au PC après l'expédition. L'envoyer quand même ?",'Envoyer quand même'],
+      ['White Kyurem',' is battling right now: it leaves your team and goes back to the PC after the expedition. Send it anyway?','Send anyway']
+    ].some(([mon,description,label])=>mon===name&&text.textContent.trim()===name+description&&yes.textContent.trim()===label);
+    if(!validText)return ask();
+    const state=lastRead535?.raw===before?lastRead535.state:PCP.unpack(JSON.parse(before));
+    const road=r.team.filter(u=>state.road?.includes(u)&&!String(u).startsWith('f:'));
+    const uid=road[0];
+    if(road.length!==1||r.ids[r.team.indexOf(uid)]!==64602||!state.mons?.some(m=>m.uid===uid&&m.id===64602&&!m.lent)||
+       !same8(state.eventTeams?.['under:'+r.bay],r.team)||PCP.ugOwner({seed:state.trainer})!==job.owner||
+       PCP.wildShinyEnemy(state.adv)||state.under?.day!==job.day||+state.under.sent!==job.sent+job.done)return ask();
+    yieldDispatch84();
+    if(!yes.isConnected||!fresh8(job,modal)||!control20.valid(lease)||rawSave()!==before)return ask();
+    job.confirmed689=true;
+    yes.click();
   }
   const ugIdleOccupied565=(s,u,skipKey)=>{
     const slots=s?.under?.slots||[],extra=Math.max(0,Math.min(3,Math.floor(+s?.under?.extra||0)));
@@ -9548,7 +9580,7 @@ function undergroundProgress(data){
   // The save can arrive while the game still has its dispatch lock.
   // Wait for both the old idle bay to disappear and the new button to settle.
   async function readyBay83(job,r){
-    const prev=job.rows[job.done-1],after=Date.now()+(prev?1250:300);
+    const prev=job.rows[job.done-1];
     let button=null,since=0;
     note8='已派 '+job.done+'/'+job.rows.length+' · 等待 '+(r.bay+1)+' 号位就绪';show8();
     await wait8(job,()=>{
@@ -9558,7 +9590,9 @@ function undergroundProgress(data){
         button=null;return false;
       }
       if(button!==el){button=el;since=Date.now()}
-      return Date.now()>=after&&Date.now()-since>=400;
+      // The client's busy flag clears before the previous idle bay is replaced.
+      // Require the same enabled button on a second frame, not a fixed 1.25 s delay.
+      return Date.now()-since>=16;
     },12000,(r.bay+1)+' 号位仍在刷新，请核对剩余队伍');
   }
   function show8(){
@@ -9580,7 +9614,10 @@ function undergroundProgress(data){
     const result=job?.prepared&&job.joint535;
     const extra=result?'<div data-joint535 style="color:#a7f3d0;margin-bottom:6px">本批 '+rows.length+' 队 · 借 '+result.borrow+' 只 · '+
       (result.borrow?'预计'+escUg(PCP.ugGoals[job.goal])+' '+(result.gain>1e-9?'+'+PCP.ugAmount(job.goal,result.gain):'持平'):'保留好友名额')+'</div>':'';
-    const bodyHtml=warning+(rows.some(r=>r.guest)?'':summary)+extra+cards+(note8?'<p role="status">'+escUg(note8)+'</p>':'');
+    const follow=job?.prepared&&!busy8&&rows.length===4?
+      '<p data-follow689>'+(rows.some(r=>r.ids.includes(64602))?'会确认焰白酋雷姆离队。':'')+
+      '四队出发后补车头，保留后五位顺序。只重置当前的巨人洞窟，临近闪光时保留进度。</p>':'';
+    const bodyHtml=warning+(rows.some(r=>r.guest)?'':summary)+extra+cards+follow+(note8?'<p role="status">'+escUg(note8)+'</p>':'');
     const html=bodyHtml+buttons;
     const dup=panel8.querySelectorAll('[data-batch8=prepare]').length>1;
     const changed=panel8._html!==html||dup;
@@ -9839,14 +9876,20 @@ function undergroundProgress(data){
           // A member in any later trio may have been taken since preview.
           // Check the whole batch once, then verify the active row after each receipt.
           const verified=check8(job,true,job.done>0);
+          if(!job.done&&action==='send'&&job.rows.length===4){
+            job.party689={team:verified.s.team.slice(),chapter:verified.s.story?.chapter};
+          }
           if(r.fixed252?r.fixed252.seq===verified.s.under.seq:r.range?.length===2){
             const members=r.team.map(u=>r.guest?.u===u?r.guest:verified.roster.byUid.get(String(u)));
             rememberTrip(verified.s,r.bay,r.b,r.start,PCP.ugTeamKey(members),r,verified.roster.byUid);
           }
           if(document.querySelector('#evt-pick.open'))throw Error('编队窗口已打开');
           note8='已确认 '+job.done+' 队 · 等待 '+(r.bay+1)+' 号位回执';show8();
+          const before=rawSave();
           bay8(r).querySelector('[data-ug-go="'+r.bay+'"]').click();
-          let prev='';
+          await Promise.resolve();
+          confirmRoad689(job,r,lease20,before);
+          let prev=before;
           await wait8(job,()=>{
             const raw=rawSave();if(!raw||raw===prev)return false;
             prev=raw;const state=PCP.unpack(JSON.parse(raw)),u=state.under;
@@ -9865,8 +9908,14 @@ function undergroundProgress(data){
         }
         const loans=job.rows.filter(r=>r.guest);
         note8='✓ 已派出 '+job.done+' 队'+(loans.length?' · 已核实 '+loans.length+' 只好友（'+loans.map(r=>(r.bay+1)+' 号 +'+r.guest.bonus+'%').join('、')+'）':' · 全部自有');
+        const finish=job.party689&&job.done===4&&fresh8(job)&&control20.valid(lease20);
         ticket8=ugPinned8=offer8=null;
         localDayPlan=null;ugRouteSig='';
+        if(finish&&mapActions.afterUnderground689){
+          autoFree('ug-dispatch',lease20);sending=false;
+          const result=await mapActions.afterUnderground689(job);
+          note8+=' · '+result;
+        }
       }
     }catch(e){
       note8=(job.done?'已确认派出 '+job.done+' 队 · ':'')+e.message;
@@ -15663,6 +15712,66 @@ let liveEta33;
     const mons=new Map((readFullSaveForTeam()?.mons||[]).map(m=>[String(m.uid),m.id]));
     if(!guard()||j.uids.some(u=>!mons.has(u)))return {ok:false,msg:'主队成员已变化，请重新配队'};
     return doSetTeam(j.uids,j.uids.map(u=>mons.get(u)),[],()=>{},{owner219:j.owner,roamGuard222:guard});
+  };
+  // Once all four receipts are in, leave the underground screen's lease
+  // behind. The existing party editor and restart button own their own leases.
+  mapActions.afterUnderground689=async job=>{
+    const {owner,day,rows,party689}=job;
+    const away=new Set(rows.flatMap(r=>r.team.map(String)));
+    const remaining=party689.team.filter(u=>!away.has(String(u))).map(String);
+    const same=(a,b)=>Array.isArray(a)&&a.length===b.length&&a.every((u,i)=>String(u)===b[i]);
+    let manual=false;
+    const stop=()=>{manual=true};
+    const input=e=>{if(e.isTrusted)stop()};
+    let lastRaw='',lastState=null;
+    const live=()=>{
+      if(manual||paused||pureAFK||dead()||document.hidden||navigator.onLine===false||!tabOwner.tick()||conflict103()||
+         day!==PCP.ugDate()||window.__pcpAutoResetState?.()?.on||window.__pcpFlow108?.blocked()||
+         document.querySelector('#modal-root.open,#evt-pick.open'))return;
+      const raw=rawSave();
+      if(!raw)return;
+      if(raw!==lastRaw){
+        const s=readFullSaveForTeam(),u=s?.under;
+        if(fullSaveRaw566!==raw||!s||PCP.ugOwner({seed:s.trainer})!==owner||setTeamBlockWhy(s.adv)||s.adv.pending||
+           u?.day!==day||u.sent!==job.sent+4||!rows.every(r=>{
+             const slot=u.slots?.find(x=>x&&+x.bay===r.bay);
+             return slot&&slot.recalled==null&&+(slot.from||1)===r.start&&same(slot.mons?.map(m=>m.uid),r.team.map(String));
+           }))return;
+        lastRaw=raw;lastState=s;
+      }
+      if(!isShinyBattleNow(lastState))return lastState;
+    };
+    const first=live();
+    if(!first||!same(first.team,remaining)||!document.querySelector('#screen-underground.active'))return '主队或派遣状态已变，未调整队伍';
+    const pick=PCGIANT.carry503(PCP.slim(first));
+    if(!pick)return '没有可用车头或五名乘客，未重置';
+    const team=pick.team,ids=team.map(m=>String(m.u));
+    const check=()=>{const s=live();return s&&same(s.team,ids)&&s};
+    const canReset=()=>{
+      const s=check();
+      return !!s&&party689.chapter===83&&s.adv.chapter===83&&!s.adv.paused&&!s.adv.pending&&
+        !window.__pcpWildLockBlockManual?.()&&!window.__pcpWildHandoff?.()?.yield&&!arCheckHandoff(s).yield;
+    };
+    onGlobal588(document,'pointerdown',input,true);
+    onGlobal588(document,'keydown',input,true);
+    onGlobal588(window,'pcp-interrupt200',stop);
+    try{
+      const result=await doSetTeam(team.map(m=>m.u),team.map(m=>m.i),team.map(m=>String(m.i)),()=>{},
+        {owner219:owner,owner164:owner,valid164:()=>!!live(),levels:team.map(m=>m.l),ranks:team.map(m=>m.r),
+          lead:{giant503:true,carry:team[0].i,until:Date.now()+24000}});
+      if(!result.ok||!check())return result.ok?'主队回执已变，未重置':result.msg;
+      const status='已排好车头和五名乘客';
+      if(!canReset())return status+'，保留当前进度';
+      const r=await doReset({stillValid:canReset});
+      if(!r.ok)return status+'，'+r.msg;
+      const after=readFullSaveForTeam();
+      return status+(after&&PCP.ugOwner({seed:after.trainer})===owner&&same(after.team,ids)&&
+        same(after.road,ids)&&after.adv?.chapter===83&&after.adv.node===0?'，巨人洞窟已从头开始':'，重置回执待核对');
+    }finally{
+      offGlobal588(document,'pointerdown',input,true);
+      offGlobal588(document,'keydown',input,true);
+      offGlobal588(window,'pcp-interrupt200',stop);
+    }
   };
   let setTeamBusy=false;
   // The precomputed one-lead/five-passenger ranking is also used by the planner.
