@@ -190,8 +190,7 @@ function solve(bid,s,D,C,opts){
         .map(i=>maxMon({i,s:1,sb:20,bonus:15,example:true}));
     const friends=offers.filter(m=>D.bloc.sp[m.i]&&!C.isLegend(m.i)&&!D.species.sp[m.i]?.L)
       .map((m,j)=>({i:m.i,l:m.l,r:m.r,s:+!!m.s,b:m.b,taste:m.taste,borrowed:true,u:'loan630-'+j,
-        bonus:m.bonus??[0,3,6,10,15][m.tier]??0,sb:m.s?m.sb??10:0,example:m.example}))
-      .map(m=>({...m,statMult:1+m.bonus/100}));
+        statMult:1,sb:m.s?m.sb??10:0,example:m.example}));
     let best;
     for(const f of teamOf(friends).slice(0,3)){
       const t=teamOf([...own,f]);
@@ -203,7 +202,7 @@ function solve(bid,s,D,C,opts){
       const {f,t}=best,res=verified(t);
       if(res.win>result.win||res.win===result.win&&res.dealt>result.dealt){
         loan=f;
-        apply({kind:'loan',cost:{},text:(f.example?'假设能借到':'向好友借')+who(D,f)+'（'+f.l+' 级 '+f.r+' 阶，亲密 +'+f.bonus+'%，异色图鉴 +'+f.sb+'%），不用花培养材料。'},t,res);
+        apply({kind:'loan',cost:{},text:(f.example?'假设能借到':'向好友借')+who(D,f)+'（'+f.l+' 级 '+f.r+' 阶'+(f.s?'，异色图鉴 +'+f.sb+'%':'')+'），不用花培养材料。'},t,res);
       }
     }
   }
@@ -297,7 +296,7 @@ function render(container,s,D,C,api={}){
     const trial=p.reached?'勉强过线':'本次试算';
     container.innerHTML='<section class="msg630-guide"><nav>'+chips+'</nav><article aria-live="polite">'+
       '<h3>'+esc(name(D,bid))+' ✦ 闪光档</h3><b>'+conclusion+'</b>'+
-      (hypothetical?'<p>这队假设能借到'+esc(who(D,hypothetical))+'（100 级、5 阶、亲密 +15%、异色图鉴 +20%）。先确认好友有，再花材料。</p>':'')+
+      (hypothetical?'<p>这队假设能借到'+esc(who(D,hypothetical))+'（100 级、5 阶、异色图鉴 +20%）。先确认好友有，再花材料。</p>':'')+
       '<div class="msg630-rate">现在 '+pct(p.baseWin)+(p.baseWin!==p.budgetWin?' → '+trial+' '+pct(p.budgetWin):'')+'</div>'+
       '<div class="msg630-track"><div style="width:'+pct(p.budgetWin)+'"></div></div>'+
       '<small>35% 能多试几次磨过，60% 比较稳。按 600 场估算胜率，赢了还要看捕获结果。</small>'+
