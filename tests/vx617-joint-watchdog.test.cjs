@@ -522,6 +522,12 @@ function testPerformanceReduction() {
   const oldBossCalc = execFileSync('git', ['show', '4a646f9:chrome/boss-calc584.js'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
   const newBossCalc = read('chrome/boss-calc584.js');
 
+  // 0.6.354 has a different rage model. Read the real discriminator in
+  // both runners instead of pretending both clients have the same model.
+  const runtime629=vm.createContext({console,performance,setTimeout,clearTimeout});
+  runtime629.window=runtime629.self=runtime629;
+  for(const f of ['combat-core569','core','calc'])vm.runInContext(read('chrome/'+f+'.js'),runtime629);
+  assert.notEqual(runtime629.PCC.bossModel677({}),runtime629.PCC.bossModel677({legacyBoss677:true}));
   function extractFriendHelpers(gameSrc) {
     const start = gameSrc.indexOf('let scope507=');
     const end = gameSrc.indexOf('function remember507');
@@ -530,7 +536,7 @@ function testPerformanceReduction() {
     const fn = new Function('PCP', 'PCC', code);
     return fn(
       { ugDexLimit: () => 721, inputHash: s => 'h' + s.length },
-      { BOSS_MODEL: 'v617' }
+      runtime629.PCC
     );
   }
 
