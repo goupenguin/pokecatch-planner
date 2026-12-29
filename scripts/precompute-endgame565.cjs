@@ -13,7 +13,7 @@ for(const n of ['species','bloc','evo','moves','live','taste','xp','shortlist403
 C.setData(D);B.set(D.bloc);B.setMoves(D.moves);F.set(D.bloc,D.moves,D.species,D.evo);
 
 const DAY='2026-12-26';
-const CANDY_DAYS678=['2026-12-24','2026-12-25','2026-12-26','2026-12-27','2026-12-28','2026-12-29'];
+const CANDY_DAYS678=['2026-12-16','2026-12-17','2026-12-18','2026-12-19','2026-12-20','2026-12-21','2026-12-22','2026-12-23','2026-12-24','2026-12-25','2026-12-26','2026-12-27','2026-12-28','2026-12-29'];
 const vm=require('node:vm');
 let _nativeRunner678=null;
 function nativeCandyRunner678(){
@@ -97,7 +97,7 @@ function solveCandy(type,includeAllMega,tastes,nativePolish=false){
   const pool=G.collect(entries,D.whole403,F.supports140,false,tastes,includeAllMega);
   const weights=new Map(entries.map(([id,,s])=>[id,s]));
   pool.sort((a,b)=>(weights.get(b.i)||0)*(b.s?1:.79)-(weights.get(a.i)||0)*(a.s?1:.79));
-  // Bring dual-type & super-effective attack-type specialists into the search window.
+  // Bring dual-type, super-effective attack-type specialists & wallbreakers into the search window.
   const shb=()=>.2;
   const specs=F.specialists678(pool,type,shb,721,DAY,new Set(pool.slice(0,6).map(m=>m.u)),6);
   const enriched=[...pool.slice(0,14),...specs.filter(m=>!pool.slice(0,14).includes(m)),...pool.slice(14)];
@@ -111,26 +111,44 @@ function solveCandy(type,includeAllMega,tastes,nativePolish=false){
     }
     return {team,reward:reward/arenas.length,score:score/arenas.length};
   };
-  const win0=arenas[2].search(enriched,null,[],true);
+  const win0=arenas[10].search(enriched,null,[],true);
   if(!win0)return [];
   let best=evalFast(win0.team);
-  const widePool=enriched.slice(0,24);
-  for(let pass=0;pass<2;pass++){
+  const wb=F.wallbreakers679(pool.slice(0,36),best.team,DAY,type,shb,721,null,4)?.breakers||[];
+  const widePool=[...new Set([...enriched.slice(0,22),...wb])];
+  const betterFast=(r,b)=>r&&(r.reward>b.reward+1e-6||(Math.abs(r.reward-b.reward)<=1e-6&&r.score>b.score+1e-6));
+  for(let pass=0;pass<3;pass++){
     let imp=false;
     for(let i=0;i<6;i++)for(const m of widePool){
       if(best.team.includes(m))continue;
       const t=best.team.slice();t[i]=m;
       const r=evalFast(t);
-      if(r&&(r.reward>best.reward+1e-6||(Math.abs(r.reward-best.reward)<=1e-6&&r.score>best.score+1e-6))){best=r;imp=true}
+      if(betterFast(r,best)){best=r;imp=true}
     }
     if(!imp)break;
   }
+  // 2-swap local search across top 10 reserves into non-lead / pair slots to escape 1-swap local optima.
+  const pairCands=widePool.filter(m=>!best.team.includes(m)).slice(0,10);
+  for(let i=0;i<6;i++)for(let j=i+1;j<6;j++){
+    for(let aIdx=0;aIdx<pairCands.length;aIdx++)for(let bIdx=aIdx+1;bIdx<pairCands.length;bIdx++){
+      const t=best.team.slice();t[i]=pairCands[aIdx];t[j]=pairCands[bIdx];
+      const r=evalFast(t);
+      if(betterFast(r,best))best=r;
+    }
+  }
+  // Lead position optimization in fast 14-day model.
+  for(let j=1;j<6;j++){
+    const t=best.team.slice();[t[0],t[j]]=[t[j],t[0]];
+    const r=evalFast(t);
+    if(betterFast(r,best))best=r;
+  }
   if(!nativePolish)return best.team;
-  // Deterministic multi-day real native candy-engine polish (4 days x 4 seeds = 16 runs).
-  const runner=nativeCandyRunner678(),natDays=CANDY_DAYS678.slice(2,6);
+  // Deterministic multi-day real native candy-engine polish (8 days x 4 seeds = 32 runs) + lead rotation.
+  const runner=nativeCandyRunner678(),natDays=CANDY_DAYS678.slice(6,14);
   const natBetter=(a,b)=>a.reward>b.reward+1e-6||(Math.abs(a.reward-b.reward)<=1e-6&&(a.low>b.low+1e-6||(Math.abs(a.low-b.low)<=1e-6&&a.avg>b.avg+1e-6)));
   let natBest={team:best.team,r:runner.evalMulti(best.team,type,natDays,4)};
-  const polishCands=[...new Set([...specs,...enriched.slice(0,16)])];
+  const wbNat=F.wallbreakers679(pool.slice(0,36),natBest.team,DAY,type,shb,721,natBest.r.floors,4)?.breakers||[];
+  const polishCands=[...new Set([...specs,...wbNat,...enriched.slice(0,14)])];
   for(let i=0;i<6;i++){
     for(const m of polishCands){
       if(natBest.team.includes(m))continue;
@@ -139,6 +157,13 @@ function solveCandy(type,includeAllMega,tastes,nativePolish=false){
       const r=runner.evalMulti(t,type,natDays,4);
       if(natBetter(r,natBest.r))natBest={team:t,r};
     }
+  }
+  // Optimize lead slot (slot 0) on the winning 6-mon roster in real native candy-engine.
+  const baseTeam=natBest.team;
+  for(let j=1;j<6;j++){
+    const t=baseTeam.slice();[t[0],t[j]]=[t[j],t[0]];
+    const r=runner.evalMulti(t,type,natDays,4);
+    if(natBetter(r,natBest.r))natBest={team:t,r};
   }
   return natBest.team;
 }

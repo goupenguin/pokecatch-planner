@@ -829,7 +829,7 @@ function checkedTeam403(s,kind,arg,taste,p){
   }
   return {team:t.map(m=>m.u),evt:kind,at315:p.at,quick:false,trials314:p.n,
     floor:p.score,floors:p.key414?p.floors:undefined,lo:p.lo,hi:p.hi,step:kind==='bloc'&&G.PCB.ready?.()?G.PCB.stepName(p.lo,p.taste):null,
-    got:p.got,rb:p.rb,rewards:p.pay,verified403:true,...(kind==='candy'&&p.graduation654?{graduation654:p.graduation654}:{})};
+    got:p.got,rb:p.rb,rewards:p.pay,verified403:true,...(kind==='candy'&&p.graduation654?{graduation654:p.graduation654}:{}),...(kind==='candy'&&p.full?{full:p.full}:{}),...(kind==='candy'&&p.wall679?{wall679:p.wall679}:{})};
 }
 function ugDexLimit(story){
   if(!story||!Number.isInteger(story.unlocked))return null;
@@ -4372,11 +4372,12 @@ function wildShinyState(id,idxOrSnap){
   if(idx.dexShiny.has(fid))return 'gone';
   return 'miss';
 }
-const WILD_FILTERS=['all','miss','gone','unowned','have'];
+const WILD_FILTERS=['all','miss','gone','unowned','have','keep2'];
 function wildFilterNorm(f){return WILD_FILTERS.includes(f)?f:'all'}
-function wildFilterMatch(itemOrState,filter){
+function wildFilterMatch(itemOrState,filter,keepOk){
   const f=wildFilterNorm(filter);
   if(f==='all')return true;
+  if(f==='keep2')return keepOk!==undefined?!!keepOk:(typeof itemOrState==='object'&&itemOrState!==null&&'canKeep679' in itemOrState?!!itemOrState.canKeep679:wildFilterMatch(itemOrState,'unowned'));
   const st=typeof itemOrState==='string'?itemOrState:((itemOrState&&itemOrState.shinyState)||(itemOrState&&itemOrState.own?'have':'miss'));
   if(f==='miss')return st==='miss';
   if(f==='gone')return st==='gone';
@@ -8111,7 +8112,7 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
      cands.sort((a,b)=>Number(!!b.s)-Number(!!a.s)||(+b.r||0)-(+a.r||0)||(+b.l||0)-(+a.l||0)||String(a.u).localeCompare(String(b.u)));
      return {status:'ready',open,used:pen.length,free,mon:cands[0]};
    },
-   pickPensionLevelers678(snap,D,limit){
+   pickPensionLevelers678(snap,D,limit,opts){
      if(!snap?.mons)return {open:1,used:0,free:0,picks:[]};
      const open=Math.min(4,Math.max(1,+snap.penSlots107||1));
      const pen=snap.mons.filter(m=>m&&m.w==='pension');
@@ -8121,10 +8122,34 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
      const teamSet=new Set((snap.team||[]).map(String));
      const sp=D?.species?.sp||{};
      const evoFrom=D?.evo?.from||{};
+     const typeZh=globalThis.PCPCombatCore569?.TYPE_ZH||{normal:'一般',fire:'火',water:'水',grass:'草',electric:'电',ice:'冰',fighting:'格斗',poison:'毒',ground:'地面',flying:'飞行',psychic:'超能力',bug:'虫',rock:'岩石',ghost:'幽灵',dragon:'龙',dark:'恶',steel:'钢',fairy:'妖精'};
+     const today=P.ugDate();
+     const candyLeft=P.eventDaily?.(snap,'candy')?.left||0;
+     const blocLeft=P.eventDaily?.(snap,'bloc')?.left||0;
+     const todayCandy=candyLeft>0&&snap.program8?.day===today?snap.program8.candy:null;
+     const todayBoss=blocLeft>0&&snap.program8?.day===today&&snap.program8.bloc?.boss?+snap.program8.bloc.boss:0;
+     const nextUg=new Set(Array.isArray(snap.under?.next)?snap.under.next:[]);
+     // Synced upcoming 7-day Candy Factory types (confirmed only; never fabricate unannounced days).
+     const upcomingCandy=new Set();
+     const rawWeek=opts?.weekCandy||snap.candyWeek679;
+     if(Array.isArray(rawWeek)){
+       for(const t of rawWeek)if(t&&t!==todayCandy&&typeZh[t])upcomingCandy.add(t);
+     }else if(rawWeek&&typeof rawWeek==='object'){
+       for(const [d,v] of (typeof rawWeek.entries==='function'?rawWeek.entries():Object.entries(rawWeek))){
+         const t=typeof v==='string'?v:v?.type;
+         if(d>today&&t&&t!==todayCandy&&typeZh[t])upcomingCandy.add(t);
+       }
+     }
+     const nursery=opts?.nursery||D?.nursery||null;
+     const shinySet=nursery?P.shinyOwned(snap):null;
+     const hasDitto=pen.some(m=>+m.i===132)||snap.mons.some(m=>m&&+m.i===132&&(!m.w||m.w==='box')&&!m.link89&&!teamSet.has(String(m.u)));
      const coreMap=new Map();
      for(const row of (D?.endgame565?.cores||[])){
        const [i,s,,,candy,bloc,ug]=row;
-       coreMap.set(i+':'+Number(!!s),(candy?.length||0)+(bloc?.length||0)+(ug?.length||0));
+       coreMap.set(i+':'+Number(!!s),{
+         tot:(candy?.length||0)+(bloc?.length||0)+(ug?.length||0),
+         candy:candy||[],bloc:bloc||[],ug:ug||[]
+       });
      }
      const baseOf=id=>id>=70000?Math.floor((id-70000)/10):id>=1000?Math.floor(id/100):id;
      const famCache=new Map();
@@ -8145,16 +8170,36 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
        if(!m||m.u==null||String(m.u).startsWith('f:'))continue;
        if((m.w&&m.w!=='box')||m.link89||teamSet.has(String(m.u)))continue;
        if(+m.i===132||(+m.l||1)>=100)continue;
-       const k=m.i+':'+Number(!!m.s),coreTot=coreMap.get(k)||0;
+       const k=m.i+':'+Number(!!m.s),coreInfo=coreMap.get(k),coreTot=coreInfo?.tot||0;
        const r=+m.r||0,lv=+m.l||1;
        const maxTaste=Math.max(0,...Object.values(m.taste?.up||{}).map(Number));
        const isMega=+m.i>=70000,isLeg=!!sp[m.i]?.L;
        let sc=0;
        const tags=[];
-       if(coreTot>0){sc+=100000+coreTot*500;tags.push('终极核心')}
-       if(r>=5){sc+=25000;tags.push('5阶')}
-       else if(r>0){sc+=r*4000;tags.push(r+'阶')}
-       if(maxTaste>=24.5){sc+=12000;tags.push('满口味')}
+       if(todayCandy&&coreInfo?.candy.includes(todayCandy)){
+         sc+=45000;tags.push('今日'+typeZh[todayCandy]+'糖厂');
+       }else if(upcomingCandy.size&&coreInfo?.candy.some(t=>upcomingCandy.has(t))){
+         const hitT=coreInfo.candy.find(t=>upcomingCandy.has(t));
+         sc+=28000;tags.push('近期'+typeZh[hitT]+'糖厂');
+       }
+       if(todayBoss&&coreInfo?.bloc.includes(todayBoss)){
+         sc+=35000;if(tags.length<2)tags.push('今日方块主力');
+       }
+       if(nextUg.size&&coreInfo?.ug.some(b=>nextUg.has(b))){
+         sc+=18000;if(tags.length<2)tags.push('今日地下');
+       }
+       if(coreTot>0){sc+=100000+coreTot*500;if(tags.length<2)tags.push('终极核心')}
+       if(nursery&&shinySet&&hasDitto&&!m.noEgg&&!m.protected&&+m.i!==90225){
+         const baby=nursery.pairs?.[m.i];
+         if(baby){
+           const extra=nursery.variants?.[baby]||[];
+           const missShiny=!shinySet.has(+baby)||extra.some(n=>!shinySet.has(+n))||((+m.i===25||+m.i===26)&&!shinySet.has(17201));
+           if(missShiny){sc+=15000+(m.s?6000:0);if(tags.length<2)tags.push('缺闪蛋')}
+         }
+       }
+       if(r>=5){sc+=25000;if(tags.length<2)tags.push('5阶')}
+       else if(r>0){sc+=r*4000;if(tags.length<2)tags.push(r+'阶')}
+       if(maxTaste>=24.5){sc+=12000;if(tags.length<2)tags.push('满口味')}
        else if(maxTaste>9.5){sc+=4000}
        if(m.s){sc+=8000;if(!tags.length)tags.push('闪光')}
        if(isMega||isLeg){sc+=6000;if(tags.length<2)tags.push(isMega?'超级':'传说')}
@@ -8178,10 +8223,378 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
      }
      return {open,used:pen.length,free,picks};
    },
+   // PLAN679: Pick breedable non-Ditto parents whose egg family still lacks shiny dex,
+   // prioritizing shiny parents (official 1/16 shiny egg rate) and under-Lv100 parents (leveling + shiny eggs).
+   pickPensionShinyParents679(snap,D,limit){
+     const nursery=D?.nursery;
+     if(!snap?.mons||!nursery?.pairs)return {open:1,used:0,free:0,hasDitto:false,ditto:null,needDitto:false,picks:[]};
+     const open=Math.min(4,Math.max(1,+snap.penSlots107||1));
+     const pen=snap.mons.filter(m=>m&&m.w==='pension');
+     const free=Math.max(0,open-pen.length);
+     const hasDitto=pen.some(m=>+m.i===132);
+     const dittoRes=hasDitto?null:P.pickPensionDitto678(snap);
+     const needDitto=!hasDitto&&dittoRes?.status==='ready';
+     const slotsForParents=Math.max(0,free-(needDitto?1:0));
+     const want=limit!=null?Math.min(slotsForParents,Math.max(0,limit)):Math.min(slotsForParents,2);
+     if(want<=0||(!hasDitto&&!needDitto))return {open,used:pen.length,free,hasDitto,ditto:dittoRes?.mon||null,needDitto,picks:[]};
+     const shinySet=P.shinyOwned(snap);
+     if(Array.isArray(nursery.forms))for(const [i,b] of nursery.forms)if(shinySet.has(+i))shinySet.add(+b);
+     const teamSet=new Set((snap.team||[]).map(String));
+     const penBabies=new Set(pen.filter(m=>+m.i!==132).map(m=>nursery.pairs[m.i]).filter(Boolean));
+     const sp=D?.species?.sp||{};
+     const rows=[];
+     for(const m of snap.mons){
+       if(!m||m.u==null||String(m.u).startsWith('f:'))continue;
+       if((m.w&&m.w!=='box')||m.link89||teamSet.has(String(m.u)))continue;
+       if(+m.i===132||+m.i===90225||m.noEgg||m.protected)continue;
+       const baby=nursery.pairs[m.i];
+       if(!baby||penBabies.has(baby))continue;
+       const extra=nursery.variants?.[baby]||[];
+       const child=!shinySet.has(+baby)?+baby:extra.find(n=>!shinySet.has(+n))||((+m.i===25||+m.i===26)&&!shinySet.has(17201)?17201:0);
+       if(!child)continue;
+       const under100=(+m.l||1)<100;
+       let sc=0;
+       const tags=[];
+       // Official rule: shiny non-Ditto parent gives 1/16 shiny egg odds vs 1/512 normal!
+       if(m.s){sc+=50000;tags.push('闪亲1/16')}
+       else tags.push('缺闪#'+(sp[child]?.n||child));
+       if(under100){sc+=20000;tags.push('顺带升级')}
+       if(child===+baby)sc+=4000;
+       sc+=(+m.r||0)*500+Math.min(99,+m.l||1)*5;
+       rows.push({mon:m,baby,child,score:sc,reason:tags.slice(0,2).join('·')});
+     }
+     rows.sort((a,b)=>b.score-a.score||a.child-b.child||String(a.mon.u).localeCompare(String(b.mon.u)));
+     const picks=[],usedBabies=new Set(penBabies);
+     for(const row of rows){
+       if(picks.length>=want)break;
+       if(usedBabies.has(row.baby))continue;
+       usedBabies.add(row.baby);
+       picks.push({mon:row.mon,child:row.child,reason:row.reason});
+     }
+     return {open,used:pen.length,free,hasDitto,ditto:needDitto?dittoRes.mon:null,needDitto,picks};
+   },
    TYPE_ZH:globalThis.PCPCombatCore569?.TYPE_ZH||{normal:'一般',fire:'火',water:'水',grass:'草',electric:'电',ice:'冰',fighting:'格斗',poison:'毒',ground:'地面',flying:'飞行',psychic:'超能力',bug:'虫',rock:'岩石',ghost:'幽灵',dragon:'龙',dark:'恶',steel:'钢',fairy:'妖精'},
    TASTE_ITEM:globalThis.PCPCombatCore569?.TASTE_ITEM||{atk:'红色宝可方块',def:'黄色宝可方块',spa:'蓝色宝可方块',spd:'绿色宝可方块',spe:'粉红色宝可方块',all:'所有颜色宝可方块',rb:'彩虹宝可方块'},
    esc:s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
  });
+ // PLAN679: Late-game Living Shiny Bag Planner (1-copy / 2-copy full spare) +
+ // Surplus Shiny Reverse 120m Trade Matcher + Move/Family Search Index.
+ const livingCache679=new WeakMap();
+ const searchCache679=new WeakMap();
+ function searchHelper679(D){
+   const sp=D?.species?.sp;
+   if(!sp)return null;
+   const hit=searchCache679.get(sp);
+   if(hit&&hit.hasMoves===!!D?.moves?.mv&&hit.hasEvo===!!D?.evo?.from)return hit;
+   const rules=keepRules601(D)||{roots:{},kids:{},mega:{},other:{},one:[489,17201],legend:[]};
+   const famMembers=new Map(),famOrderMap=new Map();
+   const rootOf=id=>{
+     const b=rules.other?.[id]||sp[id]?.b||id;
+     return rules.roots?.[id]||rules.roots?.[b]||b;
+   };
+   const addMember=(root,id,ord)=>{
+     let arr=famMembers.get(root);
+     if(!arr){arr=[];famMembers.set(root,arr)}
+     if(!arr.includes(id))arr.push(id);
+     if(!famOrderMap.has(id))famOrderMap.set(id,ord);
+   };
+   for(const k of Object.keys(sp)){
+     const id=+k;if(!id||!sp[id])continue;
+     const root=rootOf(id);
+     let stage=0,cur=sp[id]?.b||id;
+     const seen=new Set();
+     while(rules.roots?.[cur]&&cur!==root&&!seen.has(cur)){
+       seen.add(cur);
+       const ways=D?.evo?.from?.[cur];
+       const prev=ways?.[0]?.from;
+       if(!prev)break;
+       stage++;cur=+prev;
+     }
+     const isMega=!!(sp[id]?.m&&id>=70000);
+     addMember(root,id,root*100+(isMega?50+(id%10):stage*10+(id===cur?0:5)));
+   }
+   const famText=new Map();
+   for(const [root,ids] of famMembers){
+     const txt=ids.map(i=>(sp[i]?.n||'')+' '+i).join(' ').toLowerCase().normalize('NFKC');
+     famText.set(root,txt);
+   }
+   const mvList=D?.moves?.mv||null,learnMap=D?.moves?.learn||null;
+   const s98=globalThis.PCP?.skills98||null;
+   const dictLen=Math.max(mvList?.length||0,s98?.dict?.length||0);
+   const moveDict=Array.from({length:dictLen},(_,i)=>{
+     const s=s98?.dict?.[i],m=mvList?.[i];
+     const key=String(s?.[0]||m?.[0]||'').toLowerCase();
+     const zh=String(s?.[1]||m?.[6]||key);
+     return [key,zh,zh.toLowerCase().normalize('NFKC')];
+   });
+   const getLearnArrs=id=>{
+     const out=[];
+     if(s98?.rows){
+       if(Array.isArray(s98.rows[id]?.[1]))out.push(s98.rows[id][1]);
+       else if(sp[id]?.b&&Array.isArray(s98.rows[sp[id].b]?.[1]))out.push(s98.rows[sp[id].b][1]);
+     }
+     if(learnMap){
+       if(Array.isArray(learnMap[id]))out.push(learnMap[id]);
+       else if(sp[id]?.b&&Array.isArray(learnMap[sp[id].b]))out.push(learnMap[sp[id].b]);
+     }
+     return out;
+   };
+   function matchMove(id,qNorm){
+     if(!qNorm||qNorm.length<2||!moveDict.length)return '';
+     for(const arr of getLearnArrs(id)){
+       for(let j=0;j<arr.length;j+=2){
+         const lv=arr[j],ix=arr[j+1],mv=moveDict[ix];
+         if(!mv||!mv[1])continue;
+         if(mv[2].includes(qNorm)||mv[0].includes(qNorm)){
+           return 'Lv.'+lv+' '+mv[1];
+         }
+       }
+     }
+     return '';
+   }
+   function matchMon(id,rawQuery){
+     const q=String(rawQuery||'').trim().replace(/^#/,'').toLowerCase().normalize('NFKC');
+     if(!q)return {ok:true,kind:'',hint:''};
+     const name=String(sp[id]?.n||'').toLowerCase().normalize('NFKC');
+     if(String(id)===q||name.includes(q))return {ok:true,kind:'direct',hint:''};
+     const root=rootOf(id);
+     if((famText.get(root)||'').includes(q))return {ok:true,kind:'family',hint:'同家族'};
+     const mvHint=matchMove(id,q);
+     if(mvHint)return {ok:true,kind:'move',hint:mvHint};
+     return {ok:false,kind:'',hint:''};
+   }
+   const helper={hasMoves:!!mvList,hasEvo:!!D?.evo?.from,rootOf,famOrder:id=>famOrderMap.get(+id)||(+id*100),famMembers,matchMove,matchMon};
+   searchCache679.set(sp,helper);
+   return helper;
+ }
+ function livingShiny679(snap,D){
+   const sp=D?.species?.sp;
+   if(!snap||!sp||!Array.isArray(snap.mons))return null;
+   let bySp=livingCache679.get(snap);
+   if(bySp?.sp===sp)return bySp.res;
+   const rules=keepRules601(D);
+   if(!rules)return null;
+   const evalKeepRaw=shinyKeep601(snap,D);
+   const evalKeep=typeof evalKeepRaw==='function'?evalKeepRaw:(id,reg)=>shinyKeep601(snap,D,id,reg);
+   const ownById=new Map(),specimensById=new Map();
+   for(const m of snap.mons){
+     if(!m||m.lent||m.borrowed||String(m.u).startsWith('f:')||!(m.s||m.shiny))continue;
+     const id=+m.i;if(!id)continue;
+     ownById.set(id,(ownById.get(id)||0)+1);
+     let arr=specimensById.get(id);
+     if(!arr){arr=[];specimensById.set(id,arr)}
+     arr.push(m);
+   }
+   const dexSet=new Set((snap.dexShiny||[]).map(Number));
+   for(const id of ownById.keys())dexSet.add(id);
+   const open=new Set(['kanto']);
+   const cfg=snap.capture505;
+   const openSrc=Array.isArray(cfg?.open)?cfg.open:Array.isArray(snap.travelTo)&&snap.travelTo.length?snap.travelTo:null;
+   if(openSrc){for(const k of openSrc)if(typeof k==='string')open.add(k)}
+   else for(let i=0;i<regions.length;i++)if(snap.story?.badges?.includes(medals[i])||snap.story?.unlocked>last[i])open.add(regions[i]);
+   const megaOpen=open.has('kalos');
+   const ranges=[...open].map(k=>regionDex601[k]).filter(Boolean);
+   const reached=i=>{
+     const num=rules.other?.[i]||sp[i]?.b||i;
+     for(let r=0;r<ranges.length;r++)if(num>=ranges[r][0]&&num<=ranges[r][1])return true;
+     return false;
+   };
+   const kids=i=>rules.kids?.[i]||[];
+   const headOf=mid=>{
+     const root=rules.roots?.[mid]||mid;
+     let h=root;
+     while(!reached(h)&&kids(h).length===1)h=kids(h)[0];
+     return h;
+   };
+   const evalCache=new Map();
+   function evalId(id,reg){
+     const mid=+id;
+     const cKey=mid+'|'+(reg||'');
+     if(evalCache.has(cKey))return evalCache.get(cKey);
+     const info=sp[mid];
+     if(!info)return null;
+     const own=ownById.get(mid)||0;
+     const inDex=dexSet.has(mid);
+     const keep=evalKeep(mid,reg);
+     const isOne=!!rules.one?.includes(mid);
+     const isLeg=!!(rules.legend?.includes(mid)||info.L);
+     const isMega=!!(info.m&&mid>=70000);
+     const baseId=isMega?(info.b||mid):mid;
+     const head=headOf(baseId);
+     const slotCap=isOne?1:isLeg?2:isMega?1:(mid===head?2:1);
+     const goneInBag=inDex&&own===0;
+     const needLive1=own===0;
+     const canAdd=keep?.canKeep===true;
+     const needLive2=canAdd&&(isLeg?own<2:(own<slotCap||keep.keepTag==='mega'||keep.keepTag==='evo'||keep.keepTag==='spare'));
+     const candyTrap=own>0&&keep?.canKeep===false&&!isOne;
+     const out={id:mid,own,inDex,keep,isOne,isLeg,isMega,head,slotCap,goneInBag,needLive1,needLive2,canAdd,candyTrap};
+     evalCache.set(cKey,out);
+     return out;
+   }
+   let baseDexCount=0,live1Have=0,live1Total=0,live2Have=0,live2Total=0,goneCount=0,spareReady=0;
+   const goneSample=[];
+   for(let id=1;id<=721;id++){
+     if(!sp[id]||!reached(id)||id===90125||id===90225)continue;
+     live1Total++;
+     const e=evalId(id);
+     if(e.inDex)baseDexCount++;
+     if(e.own>=1)live1Have++;
+     if(e.goneInBag){goneCount++;if(goneSample.length<24)goneSample.push(id)}
+     const cap2=e.slotCap;
+     live2Total+=cap2;
+     live2Have+=Math.min(e.own,cap2);
+     if(e.own>=1&&e.needLive2)spareReady++;
+     if(megaOpen&&rules.mega?.[id]){
+       for(const mg of rules.mega[id]){
+         if(!sp[mg])continue;
+         live1Total++;live2Total++;
+         const em=evalId(mg);
+         if(em.own>=1){live1Have++;live2Have++}
+         if(em.goneInBag){goneCount++;if(goneSample.length<24)goneSample.push(mg)}
+       }
+     }
+   }
+   const res={ownById,specimensById,dexSet,megaOpen,reached,headOf,evalId,
+     summary:{dexCount:baseDexCount,live1Have,live1Total,live2Have,live2Total,goneCount,spareReady,goneSample}};
+   livingCache679.set(snap,{sp,res});
+   return res;
+ }
+ function surplusShinyTrade679(snap,D,opts={}){
+   const sp=D?.species?.sp,tiersMap=D?.species?.market72?.tiers;
+   if(!snap||!sp||!tiersMap||!Array.isArray(snap.mons))return null;
+   const living=livingShiny679(snap,D);
+   if(!living)return null;
+   const now=opts.now||Date.now();
+   const goalMode=['fam1','live1','live2'].includes(opts.goalMode)?opts.goalMode:'live1';
+   const protectRank=[1,3,5,99].includes(+opts.protectRank)?+opts.protectRank:1;
+   const protectFav=opts.protectFav!==false;
+   const protectTaste=opts.protectTaste!==false;
+   const teamSet=new Set((snap.team||[]).map(String));
+   for(const slot of snap.under?.slots||[])for(const um of slot?.mons||[])teamSet.add(String(um?.u??um?.uid??um));
+   for(const pm of snap.pension?.mons||[])teamSet.add(String(pm?.mon?.u??pm?.mon?.uid??pm?.u??pm?.uid??pm));
+   const helper=searchHelper679(D);
+   const baseOf=id=>sp[id]?.b||id;
+   const hasTaste=m=>{
+     const up=m?.taste?.up;
+     return !!(up&&Object.values(up).some(v=>Number(v)>0.5));
+   };
+   const isProtected=m=>teamSet.has(String(m.u))||(!!m.w&&m.w!=='box')||(protectFav&&m.fav)||((m.r||0)>=protectRank)||(protectTaste&&hasTaste(m));
+   const tierNames=['常见','少见','稀有'];
+   // Group all owned shinies to pick protected keepers first, then expose true surplus specimens.
+   const byGroup=new Map();
+   for(const m of snap.mons){
+     if(!m||m.lent||m.borrowed||String(m.u).startsWith('f:')||!(m.s||m.shiny))continue;
+     const id=+m.i,info=sp[id];
+     if(!info||id===132||info.L||info.x||info.m)continue;
+     const bId=baseOf(id),tier=tiersMap[bId];
+     if(!Number.isInteger(tier)||tier<0||tier>2)continue;
+     const gKey=goalMode==='fam1'?('fam:'+helper.rootOf(id)):('id:'+id);
+     let list=byGroup.get(gKey);
+     if(!list){list=[];byGroup.set(gKey,list)}
+     list.push(m);
+   }
+   const surplusMons=[];
+   for(const [gKey,list] of byGroup){
+     // Sort strongest/protected keepers first so keepers stay in the bag and weakest duplicates become trade candidates.
+     const ordered=list.slice().sort((a,b)=>
+       Number(isProtected(b))-Number(isProtected(a))||
+       ((b.fav?1:0)-(a.fav?1:0))||
+       ((b.r||0)-(a.r||0))||
+       (Number(hasTaste(b))-Number(hasTaste(a)))||
+       ((b.l||1)-(a.l||1))||
+       ((b.iv??0.5)-(a.iv??0.5))
+     );
+     const sampleId=+ordered[0].i;
+     const ev=living.evalId(sampleId);
+     const keepMin=goalMode==='fam1'?1:goalMode==='live2'?(ev?.slotCap||2):1;
+     const extras=ordered.slice(keepMin);
+     for(const m of extras){
+       if(isProtected(m))continue;
+       const id=+m.i,bId=baseOf(id),tier=Math.min(2,tiersMap[bId]);
+       const iv=Number.isFinite(+m.iv)?Math.max(0,Math.min(1,+m.iv)):0.5;
+       const rawScore=P.shinyScore563(bId,now);
+       const effScore=rawScore*(0.9+0.2*iv);
+       surplusMons.push({
+         uid:String(m.u),id,baseId:bId,name:sp[id]?.n||('#'+id),level:m.l||1,rank:m.r||0,iv,
+         tier,tierTxt:tierNames[tier],rawScore,effScore,groupTotal:ordered.length,keepMin,surplusCount:extras.filter(x=>!isProtected(x)).length
+       });
+     }
+   }
+   surplusMons.sort((a,b)=>b.effScore-a.effScore||b.tier-a.tier||a.id-b.id);
+   // Build tradeable target pool (1..721 non-legend, non-Ditto, non-special)
+   const regRanges=regionDex601;
+   const regOf=id=>{
+     for(const [rk,[lo,hi]] of Object.entries(regRanges))if(id>=lo&&id<=hi)return rk;
+     return '';
+   };
+   const targetPool=[];
+   for(let id=1;id<=721;id++){
+     const info=sp[id];
+     if(!info||id===132||info.L||info.x)continue;
+     const tier=tiersMap[id];
+     if(!Number.isInteger(tier)||tier<0||tier>2)continue;
+     const ev=living.evalId(id);
+     const missingForGoal=goalMode==='fam1'?(!ev.inDex):goalMode==='live2'?(ev.needLive1||ev.needLive2):ev.needLive1;
+     targetPool.push({
+       id,name:info.n,reg:regOf(id),tier:Math.min(2,tier),tierTxt:tierNames[Math.min(2,tier)],
+       score:P.shinyScore563(id,now),inDex:ev.inDex,own:ev.own,goneInBag:ev.goneInBag,
+       keepLabel:ev.keep?.keepLabel||'',canAdd:ev.canAdd,missingForGoal
+     });
+   }
+   const sel=surplusMons.find(x=>x.uid===String(opts.selectedUid||''))||surplusMons[0]||null;
+   let band3=[],band2=[],evoAdvice=null;
+   if(sel){
+     const onlyMissing=opts.onlyMissing!==false;
+     const tReg=opts.targetReg&&opts.targetReg!=='all'?opts.targetReg:'';
+     const tQ=String(opts.targetQuery||'').trim().toLowerCase().normalize('NFKC');
+     const matchTargets=(effScore)=>{
+       const b3=[],b2=[];
+       for(const t of targetPool){
+         if(t.id===sel.baseId)continue;
+         if(onlyMissing&&!t.missingForGoal)continue;
+         if(tReg&&t.reg!==tReg)continue;
+         if(tQ&&!t.name.toLowerCase().normalize('NFKC').includes(tQ)&&String(t.id)!==tQ)continue;
+         const ratio=effScore/t.score;
+         if(ratio>=2.5)b3.push({...t,ratio});
+         else if(ratio>=0.8)b2.push({...t,ratio});
+       }
+       b3.sort((a,b)=>b.score-a.score||a.id-b.id);
+       b2.sort((a,b)=>b.ratio-a.ratio||b.score-a.score);
+       return {b3,b2};
+     };
+     const curRes=matchTargets(sel.effScore);
+     band3=curRes.b3;band2=curRes.b2;
+     // Check direct & downstream evolutions for trade value gain OR loss trap!
+     const rules=keepRules601(D);
+     const kids=rules?.kids?.[sel.baseId]||[];
+     if(kids.length){
+       const desc=[];
+       const walk=arr=>{for(const c of arr){if(c>=1&&c<=721&&sp[c]&&!desc.includes(c)){desc.push(c);walk(rules?.kids?.[c]||[])}}};
+       walk(kids);
+       let bestUp=null,worstDrop=null;
+       for(const cid of desc){
+         const cTier=tiersMap[cid];
+         if(!Number.isInteger(cTier)||cTier<0||cTier>2)continue;
+         const cRaw=P.shinyScore563(cid,now),cEff=cRaw*(0.9+0.2*sel.iv);
+         const cRes=matchTargets(cEff);
+         const ways=D?.evo?.from?.[cid]||[];
+         const wayTxt=ways[0]?.level?('Lv.'+ways[0].level):(ways[0]?.item||'条件进化');
+         const item={id:cid,name:sp[cid].n,wayTxt,rawScore:cRaw,effScore:cEff,tier:Math.min(2,cTier),tierTxt:tierNames[Math.min(2,cTier)],b3Count:cRes.b3.length,b2Count:cRes.b2.length};
+         if((cRes.b3.length>band3.length||(cRes.b3.length===band3.length&&cRes.b2.length>band2.length)||cEff>sel.effScore*1.05)&&(!bestUp||item.b3Count>bestUp.b3Count||item.effScore>bestUp.effScore))bestUp=item;
+         if(cEff<sel.effScore*0.85&&(!worstDrop||item.effScore<worstDrop.effScore))worstDrop=item;
+       }
+       if(bestUp){
+         const gainTxt=(bestUp.b3Count>band3.length||band3.length>0)?`120分钟必成目标 ${band3.length} → ${bestUp.b3Count} 只`:`有需求目标 ${band2.length} → ${bestUp.b2Count} 只`;
+         evoAdvice={kind:'up',text:`💡 进化升值：先进化成「${bestUp.name}」（${bestUp.wayTxt}），身价 ${sel.rawScore.toFixed(2)} → ${bestUp.rawScore.toFixed(2)}（${sel.tierTxt}→${bestUp.tierTxt}额度），${gainTxt}`};
+       }else if(worstDrop){
+         evoAdvice={kind:'keep_base',text:`⚠️ 勿进化直接换：当前「${sel.name}」初始形态身价更高（${sel.rawScore.toFixed(2)} vs 进化${worstDrop.name} ${worstDrop.rawScore.toFixed(2)}），进化反而贬值`};
+       }
+     }
+   }
+   const ledger=snap.trade107?globalThis.PCTradeView590?.ledger?.(snap,D.species,now):null;
+   return {goalMode,protectRank,protectFav,protectTaste,surplusMons,selected:sel,band3,band2,evoAdvice,living,ledger};
+ }
+ Object.assign(P,{searchHelper679,livingShiny679,surplusShinyTrade679});
 })(typeof window!=='undefined'?window.PCP:globalThis.PCP);
 // Expand a static default only for the open card or the current lineup.
 globalThis.PCP.plan98=function(m){

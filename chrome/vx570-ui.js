@@ -15,7 +15,8 @@ const TYPE_ZH = { normal:'一般', fire:'火', water:'水', electric:'电', gras
 
 const PREF_ALLOWLIST = [
   'pcp-pref', 'pcp-dexf', 'pcp-boxf', 'pcp-boxsort', 'pcp-render74', 'pcp-game-boost579', 'pcpHudOp', 'pcpHud220',
-  'pcpHudMini', 'pcp-goal', 'pcp-skin', 'pcp-zoom', 'pcp-text224', 'pcp-fit', 'pcp-ug-start'
+  'pcpHudMini', 'pcp-goal', 'pcp-skin', 'pcp-zoom', 'pcp-text224', 'pcp-fit', 'pcp-ug-start',
+  'pcp-shiny-goal679', 'pcp-trade-prot679'
 ];
 
 /* ---------- 1. Inventory-Aware Endgame Top 3 ROI ---------- */
@@ -553,13 +554,172 @@ function tradeListingAdvisor(snap, D){
   }
   candidates.sort((a, b) => b.score - a.score || b.surplus - a.surplus);
   const top = candidates.slice(0, 5);
-  if(!top.length) return status;
+  const revHtml = surplusShinyReverseHtml679(snap, D, now);
+  if(!top.length && !revHtml) return status;
   return `<div class="trade-adv570" data-trade-adv570="1">
-    <div class="ta570-h">${status}<b>📦 推荐挂单 Top ${top.length}</b><small>只列非主力余量 · 按身价估算，需求以游戏为准</small></div>
+    ${top.length ? `<div class="ta570-h">${status}<b>📦 推荐挂单 Top ${top.length}</b><small>只列非主力余量 · 按身价估算，需求以游戏为准</small></div>
     <div class="ta570-list">${top.map(x =>
       `<span class="ta570-item ${x.s ? 'shiny' : ''}">${x.s ? '✨' : ''}${esc(x.name)}<small>[${x.tierTxt}]</small> <b>余 ${x.surplus}</b>${x.s && x.dem3Pct > 0 ? `<em>估高需覆盖${x.dem3Pct}%</em>` : (x.isHot ? '<em>高身价</em>' : '')}</span>`
-    ).join('')}</div>
+    ).join('')}</div>` : `<div class="ta570-h">${status}</div>`}
+    ${revHtml}
   </div>`;
+}
+
+/* ---------- 4b. PLAN679: Late-Game Living Shiny Bag Goal + Reverse 120m Trade Matcher ---------- */
+const tradeUiState679 = { selectedUid: '', targetReg: 'all', targetQuery: '', showBand2: false };
+function shinyGoalKey679(snap){
+  const owner = G.PCP?.ugOwner?.(snap) || '';
+  return owner ? 'pcp-shiny-goal679-' + owner : 'pcp-shiny-goal679';
+}
+function readShinyGoal679(snap){
+  let goalMode = 'live1', protectRank = 1, protectFav = true, protectTaste = true;
+  try{
+    const raw = localStorage.getItem(shinyGoalKey679(snap)) || localStorage.getItem('pcp-shiny-goal679');
+    if(raw && ['fam1', 'live1', 'live2'].includes(raw)) goalMode = raw;
+    const praw = localStorage.getItem('pcp-trade-prot679');
+    if(praw){
+      const p = JSON.parse(praw);
+      if([1, 3, 5, 99].includes(+p?.rank)) protectRank = +p.rank;
+      if(typeof p?.fav === 'boolean') protectFav = p.fav;
+      if(typeof p?.taste === 'boolean') protectTaste = p.taste;
+    }
+  }catch(e){G.PCPD?.swallow?.('pref.read', e)}
+  return { goalMode, protectRank, protectFav, protectTaste, ...tradeUiState679 };
+}
+function writeShinyGoal679(snap, patch = {}){
+  const cur = readShinyGoal679(snap);
+  const next = { ...cur, ...patch };
+  if(['fam1', 'live1', 'live2'].includes(next.goalMode)){
+    const k = shinyGoalKey679(snap);
+    try{
+      localStorage.setItem('pcp-shiny-goal679', next.goalMode);
+      localStorage.setItem(k, next.goalMode);
+      const api = G.browser || G.chrome;
+      api?.storage?.local?.set?.({ [k]: next.goalMode, 'pcp-shiny-goal679': next.goalMode });
+    }catch(e){G.PCPD?.swallow?.('pref.write', e)}
+  }
+  if(patch.protectRank !== undefined || patch.protectFav !== undefined || patch.protectTaste !== undefined){
+    try{
+      localStorage.setItem('pcp-trade-prot679', JSON.stringify({
+        rank: [1, 3, 5, 99].includes(+next.protectRank) ? +next.protectRank : 1,
+        fav: next.protectFav !== false,
+        taste: next.protectTaste !== false
+      }));
+    }catch(e){G.PCPD?.swallow?.('pref.write', e)}
+  }
+  if(patch.selectedUid !== undefined) tradeUiState679.selectedUid = String(patch.selectedUid || '');
+  if(patch.targetReg !== undefined) tradeUiState679.targetReg = String(patch.targetReg || 'all');
+  if(patch.targetQuery !== undefined) tradeUiState679.targetQuery = String(patch.targetQuery || '');
+  if(patch.showBand2 !== undefined) tradeUiState679.showBand2 = !!patch.showBand2;
+  return readShinyGoal679(snap);
+}
+function surplusShinyReverseHtml679(snap, D, now = Date.now()){
+  if(!G.PCP?.surplusShinyTrade679 || !D?.species?.sp || !snap?.mons?.length) return '';
+  const prefs = readShinyGoal679(snap);
+  const res = G.PCP.surplusShinyTrade679(snap, D, { ...prefs, now });
+  if(!res) return '';
+  const { goalMode, protectRank, protectFav, surplusMons, selected, band3, band2, evoAdvice, living } = res;
+  const sum = living?.summary || { live1Have: 0, live1Total: 0, live2Have: 0, live2Total: 0 };
+  const goalBtns = [
+    ['live1', `每形态留1 (${sum.live1Have}/${sum.live1Total})`],
+    ['live2', `双份满仓留2 (${sum.live2Have}/${sum.live2Total})`],
+    ['fam1', '家族留1 (冲图鉴)']
+  ].map(([k, lbl]) => `<button type="button" class="chip ${goalMode === k ? 'on' : ''}" data-goal679="${k}" aria-pressed="${goalMode === k}">${esc(lbl)}</button>`).join('');
+  const rankOpts = [[1, '护≥1阶'], [3, '护≥3阶'], [5, '护5阶'], [99, '不限阶']]
+    .map(([v, lbl]) => `<option value="${v}"${protectRank === v ? ' selected' : ''}>${lbl}</option>`).join('');
+  let body = '';
+  if(!surplusMons.length){
+    body = `<p class="sub" style="margin:6px 0 2px">当前按「${goalMode === 'live2' ? '双份满仓留 2 只' : goalMode === 'fam1' ? '每家族留 1 只' : '每形态留 1 只'}」及阶位/收藏保护后，包里没有多余可换的异色个体（已为你锁好留包收藏）。</p>`;
+  }else{
+    const pills = surplusMons.slice(0, 24).map(m => {
+      const on = selected && selected.uid === m.uid;
+      return `<button type="button" class="chip ${on ? 'on' : ''}" data-trsel679="${esc(m.uid)}" aria-pressed="${!!on}" title="身价 ${m.rawScore.toFixed(2)} · 消耗${m.tierTxt}异色额度">✨${esc(m.name)} <small>Lv.${m.level}${m.rank ? '·R' + m.rank : ''} [${m.tierTxt}] 存${m.groupTotal}</small></button>`;
+    }).join('');
+    const evoHtml = evoAdvice
+      ? `<div class="tr679-evo ${evoAdvice.kind === 'up' ? 'up' : 'keep'}">${esc(evoAdvice.text)}</div>`
+      : '';
+    const regOpts = [['all', '全地区目标'], ['kanto', '关都'], ['johto', '城都'], ['hoenn', '丰缘'], ['sinnoh', '神奥'], ['unova', '合众'], ['kalos', '卡洛斯']]
+      .map(([k, lbl]) => `<option value="${k}"${prefs.targetReg === k ? ' selected' : ''}>${lbl}</option>`).join('');
+    const renderTargets = (list, limit, badgeTxt) => list.slice(0, limit).map(t => {
+      const tag = !t.inDex ? '新闪图' : t.own === 0 ? '箱0补活体' : '可+1双份';
+      return `<span class="ta570-item shiny" title="身价比 ${t.ratio.toFixed(2)}× · ${badgeTxt}">✨${esc(t.name)} <small>#${t.id}[${t.tierTxt}]</small> <em>${tag} · ${t.ratio.toFixed(1)}×</em></span>`;
+    }).join('');
+    const b3Html = band3.length
+      ? `<div class="ta570-list" style="margin-top:5px">${renderTargets(band3, 36, '120分钟高需求必成')}${band3.length > 36 ? `<small class="sub">…另有 ${band3.length - 36} 只必成目标，可按地区筛选</small>` : ''}</div>`
+      : `<p class="sub" style="margin:4px 0">这只身价（${selected.rawScore.toFixed(2)}）暂无 ≥2.5× 的 120 分钟必成缺口目标，可看下方「有需求」档或换一只高身价重复闪。</p>`;
+    const b2Html = band2.length
+      ? `<details style="margin-top:5px"${prefs.showBand2 || !band3.length ? ' open' : ''} data-trb2-679><summary style="cursor:pointer;font-size:12px">⚡ 有需求可换目标（0.8×～2.5×）· ${band2.length} 只</summary><div class="ta570-list" style="margin-top:5px">${renderTargets(band2, 30, '有需求档')}</div></details>`
+      : '';
+    body = `<div class="tr679-picks" style="display:flex;flex-wrap:wrap;gap:5px;margin:6px 0">${pills}${surplusMons.length > 24 ? `<small class="sub">共 ${surplusMons.length} 只可换</small>` : ''}</div>
+      ${evoHtml}
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0">
+        <b style="font-size:12.5px">🎯 拿「✨${esc(selected.name)}」反查未齐目标：🔥 120分必成 ${band3.length} 只</b>
+        <select data-trreg679 aria-label="目标地区" style="min-height:28px;font-size:12px">${regOpts}</select>
+      </div>
+      ${b3Html}${b2Html}`;
+  }
+  return `<details class="tr679-box" data-pcp="trade-rev679" data-fold="trade-rev679" data-trade-rev679="1" open style="margin-top:8px;padding-top:8px;border-top:1px solid rgba(148,163,184,.2)">
+    <summary style="cursor:pointer;font-weight:700">🔁 多余重复闪 → 反向查 120 分钟必成目标（已护留包 · 只读不自动挂单）</summary>
+    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-top:6px">
+      <small>留包标准：</small>${goalBtns}
+      <select data-trprot679 aria-label="阶位保护" style="min-height:28px;font-size:12px">${rankOpts}</select>
+      <label style="font-size:12px;display:inline-flex;align-items:center;gap:3px"><input type="checkbox" data-trfav679 ${protectFav ? 'checked' : ''}>护收藏</label>
+    </div>
+    ${body}
+  </details>`;
+}
+
+function livingShinyCard679(snap, D, wildRows = []){
+  if(!G.PCP?.livingShiny679 || !D?.species?.sp || !snap?.mons) return '';
+  const liv = G.PCP.livingShiny679(snap, D);
+  if(!liv) return '';
+  const { goalMode } = readShinyGoal679(snap);
+  const s = liv.summary;
+  const sp = D.species.sp;
+  const seenGood = new Set(), seenTrap = new Set();
+  const goodHits = [], trapHits = [];
+  for(const r of wildRows || []){
+    const id = +(r?.id || r?.entry?.formId || r?.entry?.id || 0);
+    if(!id || !sp[id]) continue;
+    const ev = liv.evalId(id, r?.region?.reg);
+    if(!ev) continue;
+    const matchGoal = goalMode === 'fam1' ? !ev.inDex : goalMode === 'live2' ? (ev.needLive1 || ev.needLive2) : ev.needLive1;
+    if(matchGoal && ev.canAdd && !seenGood.has(id)){
+      seenGood.add(id);
+      goodHits.push({ id, name: sp[id].n, tag: !ev.inDex ? '新闪图' : ev.own === 0 ? '箱0·补活体' : ev.keep?.keepLabel || '可+1双份', left: r?.region?.next?.left });
+    }else if(ev.candyTrap && !seenTrap.has(id)){
+      seenTrap.add(id);
+      const headName = sp[ev.head]?.n || ('#' + ev.head);
+      trapHits.push({ id, name: sp[id].n, headName });
+    }
+  }
+  const goalBtns = [
+    ['fam1', `点亮闪图鉴 (${s.dexCount})`],
+    ['live1', `每形态留1只 (${s.live1Have}/${s.live1Total})`],
+    ['live2', `双份/Mega塞满 (${s.live2Have}/${s.live2Total})`]
+  ].map(([k, lbl]) => `<button type="button" class="chip ${goalMode === k ? 'on' : ''}" data-goal679="${k}" aria-pressed="${goalMode === k}">${esc(lbl)}</button>`).join('');
+  const goodHtml = goodHits.length
+    ? `<div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:6px"><small style="align-self:center">🎯 本期可进包：</small>${goodHits.slice(0, 14).map(x =>
+        `<button type="button" class="chip" data-wsearch679="${esc(x.name)}" title="点击在下方列表筛选该目标">✨${esc(x.name)} <small>${esc(x.tag)}${x.left ? ' · +' + x.left : ''}</small></button>`
+      ).join('')}</div>`
+    : `<p class="sub" style="margin:5px 0 0">本期当前筛选下暂无未满仓的野生目标，可切预测期数或去交换页用重复闪换。</p>`;
+  const trapHtml = trapHits.length
+    ? `<p class="sub" style="margin:5px 0 0;color:#fca5a5">⚠️ <b>防变糖提醒：</b>本期野生的 ${trapHits.slice(0, 6).map(x => `<b>${esc(x.name)}</b>（需抓最初形态${esc(x.headName)}）`).join('、')} 包里对应阶位已满，直接抓会 100% 变经验糖！</p>`
+    : '';
+  const goneHtml = s.goneCount > 0
+    ? `<details style="margin-top:6px"><summary style="cursor:pointer;font-size:12px">📂 图鉴曾亮但包里 0 只的空缺形态（共 ${s.goneCount} 种 · 多为进化后留空）</summary><div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:5px">${s.goneSample.map(id =>
+        `<span class="ta570-item">${esc(sp[id]?.n || ('#' + id))} ${dexChannelHtml(id, D, snap, 'spark')}</span>`
+      ).join('')}</div></details>`
+    : '';
+  return `<details class="card tr679-wild" data-pcp="living-shiny679" data-fold="living-shiny679" data-living679="1" style="margin:8px 0;padding:10px 12px">
+    <summary style="cursor:pointer;font-weight:700">✨ 后期活体闪光仓管指导 · 活体 ${s.live1Have}/${s.live1Total}${s.goneCount ? ` · 曾亮缺活体 ${s.goneCount}` : ''} · 双份仓 ${s.live2Have}/${s.live2Total}</summary>
+    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-top:7px">
+      <small>存包目标：</small>${goalBtns}
+      <button type="button" class="chip" data-wfilt679="${goalMode === 'live2' ? 'keep2' : goalMode === 'live1' ? 'unowned' : 'miss'}" title="把下方狙击列表一键切到当前存包目标">⚡ 按此目标筛下方列表</button>
+    </div>
+    <small class="sub" style="display:block;margin-top:5px">规则核实：单段怪自带 +1 余位可存 <b>2 只</b>（有 Mega 可存 <b>3 只</b>）；多段进化家族的 +1 余位<b>只给最初形态</b>（可存 2 只 1 阶 + 各进化阶/Mega 各 1 只），直接抓已满的二三阶必变糖。</small>
+    ${goodHtml}${trapHtml}${goneHtml}
+  </details>`;
 }
 
 /* ---------- 5. Settings Quick-5 Hub + Pref Export/Import + Cloud Diff Bar ---------- */
@@ -720,6 +880,9 @@ G.PCP_UI570 = {
   dexChannel,
   dexChannelHtml,
   tradeListingAdvisor,
+  readShinyGoal679,
+  writeShinyGoal679,
+  livingShinyCard679,
   exportPrefs,
   importPrefs,
   settingsQuickHub,priorityFriendsCard633,

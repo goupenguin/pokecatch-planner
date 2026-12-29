@@ -1,11 +1,11 @@
 {
-  "version": "6.5.31",
-  "summary": "6.5.31：糖果工厂补齐克制与双属性专精配队并重算 18 系毕业表。地下主力提示等待，培育屋主力先问允许再取出返回选队。培育屋新增一键放百变怪与一键放升级怪。",
-  "sha256": "2a5444748f2991eb3570fb8f4e028fd81a2a6bb20a89c270c0cb6f9dd923ea5f",
-  "firefoxSha256": "3b565943bc95343b913ede8dea3cc254ebf393d26024d34110a9ba8b43b98756",
-  "userscriptSha256": "16cc95f8cbd4b485a6df418cf829854e71e309f076ee051b25e3eeb1a8e7fee2",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/bb60030c78c975ec4ec2303fb08397604267c314/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/bb60030c78c975ec4ec2303fb08397604267c314/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/bb60030c78c975ec4ec2303fb08397604267c314/pcplanner.user.js",
-  "revision": "bb60030c78c975ec4ec2303fb08397604267c314"
+  "version": "6.5.33",
+  "summary": "6.5.33：新增闪光活体背包留1/留2仓管与防变糖提醒、多余重复闪120分钟必成反向查交易与进化升贬值提示、详情卡像素风特训工坊、队伍页胚子快筛与口味角标、图鉴和背包按招式与全进化链搜索。",
+  "sha256": "fcf14b83b55d1c4b0f5094c675c2a6b62a565405f784d3d31df5242b1e6ad0d6",
+  "firefoxSha256": "996f8b8c00721d6eddb944da396893e18484ae55a829afa6a4853ebbe6688d93",
+  "userscriptSha256": "4143603f5334569a2ac37e307a7f31ac71b48f3ebde0eb35ca5151062738ef8a",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/b0f37a79b65b2eee31c41bf7a19c0564ad360626/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/b0f37a79b65b2eee31c41bf7a19c0564ad360626/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/b0f37a79b65b2eee31c41bf7a19c0564ad360626/pcplanner.user.js",
+  "revision": "b0f37a79b65b2eee31c41bf7a19c0564ad360626"
 }

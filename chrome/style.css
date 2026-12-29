@@ -2317,3 +2317,8 @@ body :is(button,summary,select,input):focus-visible{
 [data-mon631]>*{max-width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere}
 [data-roster631] .eg610-mega{display:inline-block;border-radius:4px;padding:1px 3px;background:#613eaa;color:white;font-size:10px}
 .eg631-done{color:#8bf2cd}.eg631-todo{color:#ffda90}.eg631-missing{color:#b9c7e0}
+/* PLAN679 · 活体闪光仓管与重复闪反向查交易 */
+.tr679-box,.tr679-wild{box-sizing:border-box;max-width:100%;overflow-wrap:anywhere}
+.tr679-evo{margin:6px 0;padding:7px 10px;border-radius:8px;font-size:12px;line-height:1.45}
+.tr679-evo.up{background:rgba(16,185,129,.14);border:1px solid rgba(16,185,129,.45);color:#a7f3d0}
+.tr679-evo.keep{background:rgba(245,158,11,.14);border:1px solid rgba(245,158,11,.45);color:#fde68a}
