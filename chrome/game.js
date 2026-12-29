@@ -2399,7 +2399,10 @@ function profileSnapshot185(view){
   }
   // Native card and team ETA share pcpCardLine615-<owner>. The panel planner stays yellow.
   const red615=calc.RED615||Object.freeze([null,null,96,89,83,77]);
-  const line615=(view,rank)=>view.mode615==='red'?red615[rank]:calc.YELLOW[rank];
+  // Red keeps low ranks on natural XP in the team plan. An explicit tap
+  // on this card may use the yellow target without changing that preference.
+  const manualYellow676=(view,rank)=>view.mode615==='red'&&(rank===0||rank===1)&&red615[rank]==null;
+  const line615=(view,rank)=>view.mode615==='red'&&!manualYellow676(view,rank)?red615[rank]:calc.YELLOW[rank];
   function feedNote554(view,snap,level,line,rank){
     if(!view.rare.checked)return '只用经验糖';
     const items=snap.items,keep=reserve429.n;
@@ -2426,7 +2429,8 @@ function profileSnapshot185(view){
     if(!xpMax576)view.reached100=false;
     const level=(rawLv>=99||hasRkBtn||view.reached100)&&xpMax576&&(hasRkBtn||card.querySelector('.dc-candy[disabled]'))?100:rawLv;
     const red=view.mode615==='red',line=line615(view,rank);
-    const head=red?(line?'红线 '+line+' 级':'红线 不喂'):'黄线 '+line+' 级';
+    const manual=manualYellow676(view,rank);
+    const head=manual?'红线 · 可一键喂糖':(red?'红线 ':'黄线 ')+line+' 级';
     const hint=head+'，点击切换到'+(red?'黄线':'红线');
     if(box.title!==hint){box.title=hint;box.setAttribute('aria-label',hint)}
     if(box.dataset.mode!==view.mode615){
@@ -2467,12 +2471,12 @@ function profileSnapshot185(view){
     const reason=!view.ready615||!view.owner||!snap||!dataPack?'正在读取资料':!view.member?'无法唯一识别宝可梦':
       view.identity!==target440(card)||view.owner!==PCP.ugOwner(snap)||reserve429.owner!==view.owner?'账号或宝可梦已变更':
       card.querySelector('.dc-tag.away')?'外出中':!level?'等级未同步':full?
-      (rank===5?'已满阶':rankBtn?(rankBtn.disabled||rankBtn.hidden?rankBtn.title||'暂不可升阶':''):(view.reached100?'':'暂不可升阶')):!line?(red&&rank<2?'本阶练到 100 级，不用糖':'等级未同步'):'';
+      (rank===5?'已满阶':rankBtn?(rankBtn.disabled||rankBtn.hidden?rankBtn.title||'暂不可升阶':''):(view.reached100?'':'暂不可升阶')):!line?'等级未同步':'';
     const text=view.job?'取消喂糖':full?(rank===5?'满级':'升阶'):'一键喂糖';
     if(action.textContent!==text)action.textContent=text;
     const disabled=!view.job&&!!reason;
     if(action.disabled!==disabled)action.disabled=disabled;
-    const target=full?'100 级':head+(line&&level>=line?' · 已达标':'');
+    const target=full?'100 级':(manual?'本次按黄线 '+line+' 级':head)+(line&&level>=line?' · 已达标':'');
     const info=target+' · '+(view.message||reason||(full?'需游戏确认':view.job?'喂糖中':feedNote554(view,snap,level,line,rank)));
     if(view.info.textContent!==info)view.info.textContent=info;
     if(view.rare.disabled!==!!view.job)view.rare.disabled=!!view.job;
