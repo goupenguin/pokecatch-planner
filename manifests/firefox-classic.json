@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "6.5.28",
-  "description": "6.5.28：首领按能上场的队伍推荐，模拟全胜时优先显示用时短的，输一场也写清胜场。借宠时点头像下的名字就能优先选这位好友。",
+  "version": "6.5.29",
+  "description": "6.5.29：每日闪光团战的换队按钮固定在推荐卡下方。每个位置只列一次，借谁、几级、几阶放在一行。",
   "browser_specific_settings": {
     "gecko": {
       "id": "{b527ddfa-b202-4855-9cf2-3094e3c1ab10}",
