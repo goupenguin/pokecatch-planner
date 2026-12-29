@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "6.5.38",
-  "description": "公开仓库与历史全量脱敏，改用独立 Firefox 扩展 ID 并接入构建隐私门禁",
+  "version": "6.5.41",
+  "description": "旧版升级指路：请点上方链接下载新版；安卓 Firefox 已换独立扩展 ID，装完新版后卸载旧版即可",
   "browser_specific_settings": {
     "gecko": {
       "id": "{b527ddfa-b202-4855-9cf2-3094e3c1ab10}",

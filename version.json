@@ -1,11 +1,11 @@
 {
-  "version": "6.5.38",
-  "summary": "公开仓库与历史全量脱敏，改用独立 Firefox 扩展 ID 并接入构建隐私门禁",
-  "sha256": "5bc163a9ba129f7163713948ffcf3b0cf421192b0a7086bbe0427512e64fdcfd",
-  "firefoxSha256": "ebc414dc835278354c0bbfb1b765a6d5975b5b9db201140187e412272d4bc356",
-  "userscriptSha256": "672f755ac421fd664923e414aace57457eb80d371b6ef81ea5060e2855855ffd",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/1c29babe8fc29df32e7eee68a1f5f96c106400b8/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/1c29babe8fc29df32e7eee68a1f5f96c106400b8/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/1c29babe8fc29df32e7eee68a1f5f96c106400b8/pcplanner.user.js",
-  "revision": "1c29babe8fc29df32e7eee68a1f5f96c106400b8"
+  "version": "6.5.41",
+  "summary": "旧版升级指路：请点上方链接下载新版；安卓 Firefox 已换独立扩展 ID，装完新版后卸载旧版即可",
+  "sha256": "abefdf8552a9a42d68a691c0ffe258f122e6dfa1da6bfc115210e5c3369af97a",
+  "firefoxSha256": "70f85958cf26ad9f63c8e0c878baa3cc30c8834f30a42be20cecda923eebd7a5",
+  "userscriptSha256": "cda3afbb4592fdbe5e28ba2be996ee29d54c756a25306d3d229997cb26b3ab54",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/cee70abb880b576bee8b62ead421b096c725d50a/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/cee70abb880b576bee8b62ead421b096c725d50a/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/cee70abb880b576bee8b62ead421b096c725d50a/pcplanner.user.js",
+  "revision": "cee70abb880b576bee8b62ead421b096c725d50a"
 }

@@ -1356,7 +1356,8 @@ function controller(makeWorker,url,name,portrait){
     const pick=PCF.daily654(job.snap,job.arg,plans654,proof654);
     if(!pick||pick.trials314<accurate.n)return null;
     if(pick.trials314===accurate.n&&(PCF.same654(pick.team,row.team)||
-       PCF.compareTeams654({team:pick.team,avg:pick.floor,payout:PCF.rewardScore(pick.floors)},row,pick.graduation654||row.graduation654)<=0))return null;
+       PCF.first681({team:row.team,avg:row.score,payout:PCF.rewardScore(row.floors)},
+         {team:pick.team,avg:pick.floor,payout:PCF.rewardScore(pick.floors)},pick.graduation654||row.graduation654,job.snap)))return null;
     return pick;
   }
   // A small level change on a low-rank reserve can wait until another

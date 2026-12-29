@@ -1,5 +1,12 @@
 # Poke'Catch 规划器
 
+## 最新版下载与升级指路
+
+- **Chrome / Edge 扩展包**：[pcplanner-chrome.zip](https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip)（解压覆盖原目录后在扩展页点重新加载）
+- **安卓 Firefox Nightly 扩展包（未签名）**：[pcplanner-firefox-android-nightly.xpi](https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi)（`6.5.38` 起改用独立扩展标识；旧版用户点击下载安装新版后，卸载旧版即可，后续照常自动提示更新）
+- **油猴用户脚本（Tampermonkey / Violentmonkey）**：[pcplanner.user.js](https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js)（支持自动更新）
+- **版本清单**：[version.json](https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/version.json) · [updates.json](https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/updates.json)
+
 ## 3.1.3 · 糖厂减算、方块红蓝最优与页签固定
 
 糖果工厂默认轻量复核，平均最优解和今日最优解分开。宝可方块先看红方块和蓝方块。见 QA-3.1.3.md。
