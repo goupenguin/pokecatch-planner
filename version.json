@@ -1,11 +1,10 @@
 {
-  "version": "6.5.30",
-  "summary": "6.5.30：按游戏 0.6.354 重算首领怒气和胜率。全胜时多比较几只借宠，两轮都更快才换。修复借宠调位时队伍缺人、首领试算多算好友加成。",
-  "sha256": "89e8a1d0844e2ce0eae900d9333c6d01069bbab42b8a6b749225117dc051c984",
-  "firefoxSha256": "3265c7e60d85412770174d56d9a9d5757dec558d88591deba955e33ae2968dd7",
-  "userscriptSha256": "d02c9a8e4d814ffc41741a400f6adef84ab7f4146dadd5495555df1650c5d423",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/187dfd509becf29d1c704bcc7fc09ba74c9f01fe/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/187dfd509becf29d1c704bcc7fc09ba74c9f01fe/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/187dfd509becf29d1c704bcc7fc09ba74c9f01fe/pcplanner.user.js",
-  "revision": "187dfd509becf29d1c704bcc7fc09ba74c9f01fe"
+  "version": "6.5.31",
+  "summary": "6.5.31：糖果工厂补齐克制与双属性专精配队并重算 18 系毕业表。地下主力提示等待，培育屋主力先问允许再取出返回选队。培育屋新增一键放百变怪与一键放升级怪。",
+  "sha256": "2a5444748f2991eb3570fb8f4e028fd81a2a6bb20a89c270c0cb6f9dd923ea5f",
+  "firefoxSha256": "3b565943bc95343b913ede8dea3cc254ebf393d26024d34110a9ba8b43b98756",
+  "userscriptSha256": "16cc95f8cbd4b485a6df418cf829854e71e309f076ee051b25e3eeb1a8e7fee2",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
