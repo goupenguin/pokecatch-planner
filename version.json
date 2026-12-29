@@ -1,11 +1,11 @@
 {
-  "version": "6.5.34",
-  "summary": "6.5.34 首领没有预设队伍时，先和实际出战的冒险队比胜率。原始固拉多等首领换队少切换好友页，找不到指定个体时不再滚完整个箱子。",
-  "sha256": "3e0a76a06d56a6733f5e0cfc0f69e78818d5b4f4fa28940fafb3df541cb472b6",
-  "firefoxSha256": "14cee8a0041afad22dee44af477e96f69fad5b2485b53b4be7825a2cc6fe7be1",
-  "userscriptSha256": "3add5240143b5c6ce245d458e6606505d4b97d41c8d1d509a800acaa8d8fe864",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/ac07fb67fecffca5bdd1d9cb52b2bb982096bb2f/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/ac07fb67fecffca5bdd1d9cb52b2bb982096bb2f/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/ac07fb67fecffca5bdd1d9cb52b2bb982096bb2f/pcplanner.user.js",
-  "revision": "ac07fb67fecffca5bdd1d9cb52b2bb982096bb2f"
+  "version": "6.5.35",
+  "summary": "慢设备换队提速减卡，修复缺宠全箱滚动与好友切页",
+  "sha256": "e5ef7983ddd8f446a108881af51e42c8b10ce5af2728ebe756d0d1ed88f58068",
+  "firefoxSha256": "c3b28d78e4e17dd03185c67330d2d559b8d3a2ba1cf69c80d987f850f879b5ca",
+  "userscriptSha256": "a2a8e733cc643299d48c652f08eaf94282ba42744a98b443a54454516d83a8f6",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/86777ce0c68207702057c85ef9aabe7a88f0883c/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/86777ce0c68207702057c85ef9aabe7a88f0883c/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/86777ce0c68207702057c85ef9aabe7a88f0883c/pcplanner.user.js",
+  "revision": "86777ce0c68207702057c85ef9aabe7a88f0883c"
 }

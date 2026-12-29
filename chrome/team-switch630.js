@@ -64,7 +64,7 @@
     if(!valid())return false;
     const i=dst.closest('#team-slots')?[...document.querySelectorAll('#team-slots > .slot')].indexOf(dst):-1;
     const rect=()=>{
-      const mini=document.querySelector('#team-mini.show')?.children[i]?.getBoundingClientRect();
+      const mini=i>=0?document.querySelector('#team-mini.show')?.children[i]?.getBoundingClientRect():null;
       return mini?.width&&mini.height?mini:dst.getBoundingClientRect();
     };
     let a=src.getBoundingClientRect(),b=rect();
@@ -84,7 +84,7 @@
     return !!accepted;
   }
 
-  async function findCell({host,grid,input,uid,id,name,base,check}){
+  async function findCell({host,grid,input,uid,id,name,base,check,large=false}){
     if(!grid?.isConnected||grid.hidden)return null;
     const selector='.pc-cell[data-uid="'+CSS.escape(String(uid))+'"]';
     const find=()=>{
@@ -98,12 +98,15 @@
     const prefix=grid.id==='pc-grid'?'#pc':'#evt';
     const active=prefix+'-active:not([hidden]) ';
     const all=host.querySelector(active+'[data-clear="all"]');
-    if(all)all.click();
+    let cleared=false;
+    if(all){all.click();cleared=true}
     else for(const chip of host.querySelectorAll(active+'[data-clear]:not([data-clear="q"])')){
-      check?.();if(chip.isConnected)chip.click();
+      check?.();if(chip.isConnected){chip.click();cleared=true}
     }
-    check?.();host.querySelector(prefix+'-shiny.on')?.click();
-    if(prefix==='#pc'){check?.();host.querySelector('#pc-fav.on')?.click()}
+    check?.();const shinyBtn=host.querySelector(prefix+'-shiny.on');
+    if(shinyBtn){shinyBtn.click();cleared=true}
+    if(prefix==='#pc'){check?.();const favBtn=host.querySelector('#pc-fav.on');if(favBtn){favBtn.click();cleared=true}}
+    if(cleared){hit=find();if(hit)return hit}
     const dialog=host.querySelector('.evt-pick');
     const scroller=()=>{
       if(grid.scrollHeight>grid.clientHeight+2)return grid;
@@ -143,25 +146,28 @@
     // found by paging through the player's box. Allow one delayed redraw.
     if(grid.id==='evt-lend'&&grid.querySelector('.evt-lend-grid,.pg-empty')&&!input?.value)
       return waitSlots(grid,find,120);
-    // Prefer the native indexed filter for a large event PC. An exact UID
-    // is still mandatory (the same number can match normal and shiny).
-    const indexed=grid.id==='evt-pc'&&+id>0&&input?.isConnected&&
-      grid.scrollHeight>2*grid.clientHeight&&grid.clientHeight>0;
-    if(!indexed){
+    // Prefer the native indexed filter for a large event PC, including later
+    // steps where a previous search already narrowed grid.scrollHeight.
+    const canFilter=grid.id==='evt-pc'&&+id>0&&input?.isConnected;
+    const largePc=canFilter&&(large||grid.scrollHeight>2*grid.clientHeight&&grid.clientHeight>0);
+    if(!largePc&&!(canFilter&&input.value)){
       hit=await scan(3);
       if(hit)return hit;
     }
     const number=+id>999&&base?await base(id)||id:id;
     // An empty query after a failed exact search used to walk the entire
     // virtual grid. A visible sibling of the same species is not this UID.
-    const byDex=indexed&&Number.isInteger(+number)&&+number>0&&+number<=999;
+    const byDex=largePc&&Number.isInteger(+number)&&+number>0&&+number<=999;
     for(const value of new Set((byDex?[number,name]:[number,name,'']).filter(x=>x!=null&&(!byDex||x!=='')).map(String))){
       check?.();
       if(!grid.isConnected||!input?.isConnected)return null;
       if(input.value!==value){
         input.value=value;
         input.dispatchEvent(new Event('input',{bubbles:true}));
-        hit=scroll(scroller(),0)||await waitSlots(grid,find,prefix==='#pc'?900:220);
+        hit=find()||scroll(scroller(),0)||await waitSlots(grid,find,prefix==='#pc'?900:220);
+        if(hit)return hit;
+      }else{
+        hit=find();
         if(hit)return hit;
       }
       if(!input.isConnected||input.value!==value)return null;
@@ -238,12 +244,21 @@
         const missing=target.filter(u=>!present.has(u));
         if(!missing.length)return insertion677(current,target);
         // The incoming guest was just verified in the native lending tab.
-        // A legal direct replacement here avoids two extra tab rebuilds.
+        // Replace at its final slot when legal, or directly swap out an
+        // outgoing loan so we never flip back and forth across tabs.
         if(active.length===target.length&&missing.length>1){
           const guest=missing.find(borrowed),index=target.indexOf(guest);
-          if(guest&&!target.includes(current[index])){
-            const expected=current.slice();expected[index]=guest;
-            if(canUse(expected))return [{type:'replace',uid:guest,to:index,expected}];
+          if(guest){
+            const trySlot=i=>{
+              if(i<0||target.includes(current[i]))return null;
+              const expected=current.slice();expected[i]=guest;
+              return canUse(expected)?[{type:'replace',uid:guest,to:i,expected}]:null;
+            };
+            const direct=trySlot(index);
+            if(direct)return direct;
+            const outLoan=current.findIndex(u=>u&&borrowed(u)&&!target.includes(u));
+            const swapLoan=trySlot(outLoan);
+            if(swapLoan)return swapLoan;
           }
         }
         const free=current.map((_,i)=>i).filter(i=>current[i]&&!target.includes(current[i]));
@@ -252,6 +267,16 @@
         const to=current.findIndex(u=>!u);
         if(to>=0){
           for(const uid of missing)if(canUse([...active,uid]))return [{type:'add',uid,to}];
+        }
+        // Pairing missing members (already in target order) to free slots in
+        // slot order keeps all incoming members strictly ordered, minimizing
+        // follow-up moves when a retained member is shifted (e.g. a loan).
+        if(free.length===missing.length){
+          for(let k=0;k<missing.length;k++){
+            const uid=missing[k],i=free[k];
+            const expected=current.slice();expected[i]=uid;
+            if(canUse(expected.filter(Boolean)))return [{type:'replace',uid,to:i,expected}];
+          }
         }
         for(const direct of [true,false])for(const uid of missing)for(const i of free){
           if((uid===target[i])!==direct)continue;
