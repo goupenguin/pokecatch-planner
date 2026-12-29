@@ -18,7 +18,7 @@
 - `tests/vx600-solver-turbo.test.cjs`：512 MB 内存上限下完成现版 12 主题、480 只盒子、冷/热/换阵容四次十趟排班（30 只不重复），并通过旧版 9 轮 ABBA 回归。
 - `tests/plan677-picker.ui.cjs`：在 0.6.354 与 0.6.353 离线原版客户端、Chromium 与 Firefox、390 / 820 / 1280 三种尺寸下实测超时保留原队、点击继续换队补齐第 6 格、原 5 只顺序不变、未自动开战，并查验三尺寸截图零遮挡。
 - 交叉回归：`tests/plan677-client.test.cjs`、`tests/friends472.ui.cjs`、`tests/shinyraid555.ui.cjs`、`tests/plan674-native.ui.cjs`、`tests/plan674-boss-list.ui.cjs`、`tests/plan664-sync.test.cjs`、`tests/plan664-sync.ui.cjs`、`tests/audit677-primal.ui.cjs`（258 组）、`tests/audit678-groudon.ui.cjs`（7 档与空预设）全部通过。
-- 发布验收：两轮核心回归（每轮 36 项核心 + 6 项并行）、界面 20 项回归、用户脚本一致性校验与三端构建/SHA-256 校验（结果见发布提交）。
+- 发布验收：两轮核心回归（每轮 36/36 核心 + 6/6 并行）、界面回归 20/20（Chromium / Firefox × 390 / 820 / 1280）、用户脚本一致性 6/6、`knowledge.py --check`（212 模块）与三端产物构建/SHA-256 校验（`b1204d72a703` / `634c4a780263` / `c6d9c22d389c`）全部通过。
 
 ## 开销对照与未测边界
 
