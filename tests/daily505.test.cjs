@@ -7,7 +7,7 @@ for(const file of ['game','calc','raid417']){
   const path='chrome/'+file+'.js';
   files[path]=read(path);new vm.Script(files[path],{filename:path});
 }
-const official=read('dist/public478-app.js');
+const official=read(process.argv[2]||'dist/public478-app.js');
 for(const needle of ['BONUS:[1.03,1.06,1.1,1.15]','if(je.includes(pa.uid)||!se(pa))','a.FriendGifts.level(qe().total(pa.f))','a.FriendGifts?.bonus(fa?nt.total(fa):0)','bot:!0,owner:Wa.name','Places libres : des dresseurs'])assert(official.includes(needle),needle);
 const regression=read('tests/daily472.test.cjs').replace('const read=f=>','const read=f=>files["chrome/"+f]??');
 new Function('require','__dirname','files',regression)(require,__dirname,files);

@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|PLAN676|6.5.30 PLAN677 AUDIT677 全胜 速度 复核 借宠 选队 减员 怒气 精英 0.6.354|chrome/calc.js chrome/worker.js chrome/game.js chrome/compute.js chrome/boss-calc584.js chrome/mega-shiny-guide630.js|tests/plan676-loan-pace.test.cjs tests/plan677-client.test.cjs tests/plan677-picker.ui.cjs tests/plan667-rage.official.cjs tests/weather445.test.cjs QA-6.5.30.md|
 |AUDIT677|原始固拉多 73831 换队 速度 卡顿 亲密度 借宠 口味 异色 巨翅飞鱼 蔓藤怪|chrome/team-switch630.js chrome/game.js chrome/core.js chrome/calc.js chrome/boss-calc584.js chrome/mega-shiny-guide630.js|tests/audit677-permutations.test.cjs tests/audit677-groudon.test.cjs tests/audit677-bonus.test.cjs tests/audit677-primal.ui.cjs tests/audit677-device.ui.cjs QA-AUDIT677.md|
 |PLAN675|6.5.29 每日闪光团战 借宠 冷却 好友名 报错 换队按钮 FRIEND675 FEED676|chrome/game.js chrome/team-switch630.js|tests/plan675-picker-action.ui.cjs tests/shinyraid555.ui.cjs tests/friends472.ui.cjs tests/feed676.ui.cjs QA-6.5.29.md|
 |FEED676|喂糖 零阶 一阶 玛纳霏 红线 黄线 预留 详情|chrome/game.js|tests/feed676.ui.cjs tests/feed615.ui.cjs tests/candy514.ui.cjs tests/vx648-team-redline.ui.cjs QA-FEED676.md|
