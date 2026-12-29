@@ -188,13 +188,17 @@ onmessage=async e=>{const m=e.data;if(!m)return;
         const unbeaten=PCC.bossPerfect514?.(baseReplay560,4000)||PCC.bossPerfect514?.(currentReplay,4000);
         // Reuse only within this request. The preferred subset has the
         // same opponent, stats, ordered IDs and simulation seeds.
-        const screenMemo=unbeaten&&lockedOffers.length&&!only?new Map():null;
+        const screenMemo=lockedOffers.length&&!only?new Map():null;
         let limited676=false;
         function compareLoans(list,priorityOnly=false){
-          const pace=unbeaten&&list.length?{teams:[],limited:false,screenMemo}:null;
+          const pace=list.length?{teams:[],limited:false,screenMemo}:null;
           const pick=PCC.friends472(bid,own,list,sh,rule,base,dl582,pace);
           if(!pick||!pace)return pick;
           limited676||=pace.limited;
+          // A loan can create the first perfect team, including when only
+          // five owned members are available. Keep the win-first path for
+          // ordinary challengers, but never promote a short perfect score.
+          if(!unbeaten&&!pace.teams.length)return pick;
           // The quick ranking has no vote in the final time. Compare every
           // qualified challenger to the same real teams, not the last winner.
           let best=null;
@@ -212,8 +216,10 @@ onmessage=async e=>{const m=e.data;if(!m)return;
               best={team:row.team,borrowed:row.borrowed,win:rr.win,trial:rr.trial};
           }
           // Never hand an unconfirmed short-sample winner to the picker.
+          if(best)return {...pick,...best};
+          if(!unbeaten)return pick;
           const fallback=baseReplay560||currentReplay;
-          return {...pick,...(best||{team:(baseReplay560?base:m.current).slice(),borrowed:null,win:fallback.win,trial:fallback.trial})};
+          return {...pick,team:(baseReplay560?base:m.current).slice(),borrowed:null,win:fallback.win,trial:fallback.trial};
         }
         result=compareLoans(offers);
         if(!result?.team||result.team.length!==6)throw Error('可上场成员不足');
@@ -226,9 +232,9 @@ onmessage=async e=>{const m=e.data;if(!m)return;
         const candTeam560=result.team.map(u=>rows.get(String(u)));
         const candHasBorrow560=candTeam560.some(m=>m?.borrowed);
         let nextReplay560=null;
-        if(candHasBorrow560&&baseReplay560){
+        if(candHasBorrow560){
           nextReplay560=replayOnce582(result.team,candTeam560);
-          const beatsOwned560=nextReplay560.win>baseReplay560.win&&nextReplay560.streams?.every((w,i)=>w>=baseReplay560.streams[i])||
+          const beatsOwned560=!baseReplay560||nextReplay560.win>baseReplay560.win&&nextReplay560.streams?.every((w,i)=>w>=baseReplay560.streams[i])||
             PCC.bossUpgrade514(nextReplay560,baseReplay560);
           if(!beatsOwned560){
             Object.assign(result,{team:base.slice(),borrowed:null,win:baseReplay560.win,trial:baseReplay560.trial});

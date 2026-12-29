@@ -109,4 +109,24 @@ async function worker(offers=loans,opt={}){
  assert.deepEqual(selected.trial,final.trial);
  assert(selected.trial.meanWinSteps<previous.trial.meanWinSteps);
  console.log('PASS two unbeaten loans',previous.trial.meanWinSteps,selected.trial.meanWinSteps);
+
+ // Five owned + a compulsory guest. Short trials put Aerodactyl first,
+ // but the two independent 2,000-fight replays expose six losses.
+ const own5=mons.slice(0,5).map(x=>({...x,r:3,l:98})),ids5=own5.map(x=>x.u);
+ const vacant={snap:{...snap,mons:own5,team:ids5},team:ids5,current:[]};
+ const finalSlot=[{...loan('a',142),l:96,statMult:1},{...loan('b',376),statMult:1}];
+ const verify5=g=>C.raidReplay91(145,[...own5,g],C.shinyCtx(vacant.snap));
+ const old5=C.friends472(145,own5,finalSlot,ctx,C.BOSSRULE.plain,ids5);
+ assert.equal(old5.borrowed,'a');assert.equal(old5.trial.wins,512);
+ const [miss,perfect]=finalSlot.map(verify5);
+ assert.equal(miss.trial.wins,3994);assert.equal(perfect.trial.wins,4000);
+ for(const current of [[],ids5]){
+   const best5=await worker(finalSlot,{...vacant,current});
+   assert.equal(best5.trial.n,4000,'never present the 512-trial screen as the completed team');
+   assert.equal(best5.borrowed,'b');assert.deepEqual(best5.trial,perfect.trial);
+ }
+ const restricted=await worker(finalSlot,{...vacant,priorityFriends:{mode:'only',groups:['a']}});
+ assert.equal(restricted.borrowed,'a');assert.deepEqual(restricted.trial,miss.trial);
+ assert.equal(C.bossPace514(restricted),'','six losses must not be called a perfect team');
+ console.log('PASS mandatory guest: 512/512 short favourite lost 6/4000, confirmed 4000/4000 selected');
 })().catch(e=>{console.error(e);process.exitCode=1});

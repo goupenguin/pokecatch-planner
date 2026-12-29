@@ -2,16 +2,24 @@
 // Offline native picker + extension worker. Only synthetic guests, no live network.
 const assert=require('node:assert/strict'),play=require(process.env.PCP_PLAYWRIGHT||'playwright');
 const {setup}=require('./friends472.ui.cjs'),{selected}=require('./client673.cjs');
-async function run(engine){
+async function run(engine,vacant=false){
  const browser=await play[engine].launch({headless:true});
  try{
   const {page,state,errors}=await setup(browser,'legend',390,'',{current:true,
-    beforeOpen:p=>p.evaluate(()=>{
+    beforeOpen:p=>p.evaluate(vacant=>{
       const a=real440,S=a.Game.S;window.Cloud=a.Cloud;window.Game=a.Game;
       S.mons=[248,473,461,464,471,131].map((id,i)=>({id,uid:'u'+i,level:100,rank:5,shiny:false,xp:0}));
       S.eventTeams['zone:145']=S.mons.map(m=>m.uid);S.eventTeams['under:0']=[];
       a.Cloud.friends.list=[{name:'样本',uid:'demo',since:123,pts:90,status:'accepted',
         lend:[409,142,376].map((id,i)=>({u:'q'+i,id,level:100,rank:5,shiny:true,sb:12}))}];
+      if(vacant){
+        S.mons=S.mons.slice(0,5).map(m=>({...m,rank:3,level:98}));
+        S.eventTeams['zone:145']=S.mons.map(m=>m.uid);
+        a.Cloud.friends.list[0].lend=[
+          {u:'a',id:142,level:96,rank:5,shiny:true,sb:12},
+          {u:'b',id:376,level:100,rank:5,shiny:true,sb:12}
+        ];
+      }
       a.Game.save();
       window.Worker=class extends Worker{postMessage(m,...rest){
         if(m.t==='friends472'&&m.kind==='boss'){
@@ -20,7 +28,7 @@ async function run(engine){
         }
         super.postMessage(m,...rest);
       }};
-    }),
+    },vacant),
     open:p=>p.evaluate(()=>{
       const a=real440,z=a.LegendZones.get(145);
       const opt={key:'zone:145',zone:145,size:6,label:'队伍',cap:z.level,borrow:a.FriendLend.stepBorrow('zone:145','kanto')};
@@ -38,6 +46,13 @@ async function run(engine){
   const [actual,saved,starts]=await state();
   assert.deepEqual(errors,[]);assert.deepEqual(actual,saved);assert.deepEqual(slots,saved);
   assert.equal(starts,0);assert.equal(legacy,!selected.liveRage);assert.equal(leak,false);
+  if(vacant){
+    assert.equal(result.trial.n,4000);assert.equal(result.trial.wins,4000);
+    assert.equal(saved.length,6);assert.equal(new Set(saved).size,6);
+    assert(saved.includes('f:demo:b'),JSON.stringify(saved));
+    console.log('PASS LOAN679 five owned + confirmed guest',engine,selected.version,text);
+    return;
+  }
   assert.equal(result.currentTrial.wins,4000);assert.equal(result.trial.wins,4000);
   assert(result.trial.meanWinSteps<result.currentTrial.meanWinSteps);
   assert(actual.includes('f:demo:q0'));assert.match(text,/4000 场全胜.*每场省/);
@@ -57,4 +72,7 @@ async function run(engine){
   console.log('PASS PLAN677',engine,selected.version,text);
  }finally{await browser.close()}
 }
-(async()=>{for(const e of ['chromium','firefox'])await run(e)})().catch(e=>{console.error(e);process.exitCode=1});
+(async()=>{for(const e of ['chromium','firefox']){
+  if(selected.liveRage)await run(e,true);
+  await run(e);
+}})().catch(e=>{console.error(e);process.exitCode=1});
