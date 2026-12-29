@@ -1,11 +1,11 @@
 {
-  "version": "6.5.32",
-  "summary": "6.5.32：糖果工厂按高层拦路怪定向破关并升级 32 趟实机毕业表；5 阶未满级按现有糖果算反超临界点。借出主力打完糖厂提示一键放回培育屋，新增一键配缺闪亲本与闲置 32 趟预热。",
-  "sha256": "02f00ddb98281636b849c9a25b4215019abf33010945712fca60d7f0b818ac74",
-  "firefoxSha256": "e6732dc0da85eddf5eadf64c20246e7fabf795f37eb4e5bd01076262cbe7214e",
-  "userscriptSha256": "13eed867a92e5bb976b5ea59c181a65bc9fef72e75652ed17976d87f0c277dce",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/85890f27a05cb0ec85f916b8f6651f254bf3aea2/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/85890f27a05cb0ec85f916b8f6651f254bf3aea2/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/85890f27a05cb0ec85f916b8f6651f254bf3aea2/pcplanner.user.js",
-  "revision": "85890f27a05cb0ec85f916b8f6651f254bf3aea2"
+  "version": "6.5.33",
+  "summary": "6.5.33：新增闪光活体背包留1/留2仓管与防变糖提醒、多余重复闪120分钟必成反向查交易与进化升贬值提示、详情卡像素风特训工坊、队伍页胚子快筛与口味角标、图鉴和背包按招式与全进化链搜索。",
+  "sha256": "fcf14b83b55d1c4b0f5094c675c2a6b62a565405f784d3d31df5242b1e6ad0d6",
+  "firefoxSha256": "996f8b8c00721d6eddb944da396893e18484ae55a829afa6a4853ebbe6688d93",
+  "userscriptSha256": "4143603f5334569a2ac37e307a7f31ac71b48f3ebde0eb35ca5151062738ef8a",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/b0f37a79b65b2eee31c41bf7a19c0564ad360626/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/b0f37a79b65b2eee31c41bf7a19c0564ad360626/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/b0f37a79b65b2eee31c41bf7a19c0564ad360626/pcplanner.user.js",
+  "revision": "b0f37a79b65b2eee31c41bf7a19c0564ad360626"
 }
