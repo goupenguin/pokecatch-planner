@@ -39,4 +39,4 @@ async function probe(page,unused,kind){
  assert.equal(await page.evaluate(async()=>{const k='pcpCardLine615-'+PCP.ugOwner(PCP.slim(real440.Game.S,{}));return (await browser.storage.local.get(k))[k]}),'red');
  console.log('PASS',kind,after.lv,after.rare,after.n);
 }
-(async()=>{for(const kind of process.argv.slice(3))await run(kind,{prepare,probe})})().catch(e=>{console.error(e);process.exitCode=1});
+(async()=>{const cases=process.argv.slice(3);for(const kind of cases.length?cases:['zero','one','optout','reserve','short'])await run(kind,{prepare,probe})})().catch(e=>{console.error(e);process.exitCode=1});

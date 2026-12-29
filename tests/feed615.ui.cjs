@@ -39,4 +39,4 @@ async function probe(page,unused,kind){
  assert.equal(before[1]-after[1],100-red);
  console.log('PASS',rank,before,after);
 }
-(async()=>{for(const kind of process.argv.slice(3))await run(kind,{prepare,probe})})().catch(e=>{console.error(e);process.exitCode=1});
+(async()=>{const cases=process.argv.slice(3);for(const kind of cases.length?cases:['0','1','2','3','4','5'])await run(kind,{prepare,probe})})().catch(e=>{console.error(e);process.exitCode=1});

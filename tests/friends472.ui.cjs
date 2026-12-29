@@ -5,11 +5,15 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const read=f=>fs.readFileSync(path.join(process.env.PCP_OFFICIAL440||'dist/official453',f),'utf8');
+const {selected,expose}=require('./client673.cjs');
 async function setup(browser,mode='legend',width=390,abort='',fixture={}){
+ const current=fixture.current&&selected;
+ const local=name=>fs.readFileSync(path.join(process.env.PCP_DIST633||'dist','public-'+current.id+name),'utf8');
  const errors=[];
  const page=await browser.newPage({viewport:{width,height:width<460?844:width<1000?1180:800},hasTouch:true,serviceWorkers:"block",...(browser.browserType().name()==='firefox'?{proxy:{server:'http://127.0.0.1:9'}}:{offline:true})});
  page.setDefaultTimeout(7000);
- const boot=read('fetch440-boot.js'),a=boot.indexOf('d='+String.fromCharCode(96)+'\n  <div id="app">')+3,html=boot.slice(a,boot.indexOf(String.fromCharCode(96),a));
+ const boot=(current?local('-boot.js'):read('fetch440-boot.js')).replaceAll('\r\n','\n'),a=boot.indexOf('d='+String.fromCharCode(96)+'\n  <div id="app"')+3,html=boot.slice(a,boot.indexOf(String.fromCharCode(96),a));
+ assert(a>2&&html.includes('id="screen-raid"'),'unexpected native raid shell');
  page.on('pageerror',e=>errors.push(e.message));
  await page.route('**/*',r=>{let p=new URL(r.request().url()).pathname;
  if(r.request().url()==='https://pokecatch-online.app/')return r.fulfill({contentType:'text/html',body:'<!doctype html><html lang="zh-Hans" class="px"><head><meta charset="utf-8"></head><body>'+html+'</body></html>'});
@@ -17,11 +21,11 @@ async function setup(browser,mode='legend',width=390,abort='',fixture={}){
  if(/\.(png|gif|webp)$/.test(p))return r.fulfill({status:200,body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=','base64'),contentType:'image/png'});
  return r.abort();
  });
- await page.addInitScript(({day,version,abort,saveDelay})=>{
+ await page.addInitScript(({day,version,abort,saveDelay,build})=>{
  localStorage.setItem('pokecatch.dayfile',day);
  // All requests are intercepted offline. Simulate the native online flag.
  Object.defineProperty(navigator,'onLine',{get:()=>true});
- window.ONLINE=1;window.BUILD='9e78ef7b17';window.LANG_PICK={pref:'zh-Hans',lang:'zh-Hans',LANGS:['zh-Hans','fr']};window.Theme={on(){},get(){return 'dark'},pref:'dark',apply(){}};
+ window.ONLINE=1;window.BUILD=build;window.LANG_PICK={pref:'zh-Hans',lang:'zh-Hans',LANGS:['zh-Hans','fr']};window.Theme={on(){},get(){return 'dark'},pref:'dark',apply(){}};
  const sub=[],store={};window.browser={runtime:{id:'simulation',getURL:x=>location.origin+'/'+x,getManifest:()=>({version}),sendMessage:async()=>({}),onMessage:{addListener(){}}},storage:{onChanged:{addListener(f){sub.push(f)}},local:{get:async k=>Object.fromEntries([].concat(k).map(key=>[key,store[key]])),set:async values=>{Object.assign(store,values);for(const f of sub)f(Object.fromEntries(Object.entries(values).map(([k,v])=>[k,{newValue:v}])),'local')},remove:async()=>{}}}};
  window.started=0;window.comparisons=0;window.debug=[];window.sentPersonal=false;window.guests=0;window.gestures=0;
  document.addEventListener('pointerdown',e=>{if(!e.isTrusted&&e.target.closest('#evt-pick'))gestures++},true);
@@ -38,14 +42,21 @@ async function setup(browser,mode='legend',width=390,abort='',fixture={}){
       if(abort)return setTimeout(()=>super.postMessage(d,...rest),800);
     }return super.postMessage(d,...rest)}};
  document.addEventListener('click',e=>{if(e.target.closest('[data-ug-go],[data-batch8=send],[data-batch8=quick],[data-evt-go]')){started++;e.preventDefault();e.stopImmediatePropagation()}},true);
- },{abort,saveDelay:fixture.saveDelay,version:require("../chrome/manifest.json").version,day:JSON.stringify({day:new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris'}).format(Date.now())})});
+ },{build:current?.build||'9e78ef7b17',abort,saveDelay:fixture.saveDelay,version:require("../chrome/manifest.json").version,day:JSON.stringify({day:new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris'}).format(Date.now())})});
  await page.goto('https://pokecatch-online.app/');
- await page.addStyleTag({content:read('game440.css')});
- await page.addScriptTag({content:read('zh440.js')});
- const client=fixture.current?fs.readFileSync(process.env.PCP_PUBLIC_APP||'dist/public509-app.js','utf8')
+ await page.addStyleTag({content:current?local('.css'):read('game440.css')});
+ await page.addScriptTag({content:current?local('-zh.js'):read('zh440.js')});
+ let client=current?expose(local('-app.js'),'real440'):fixture.current?fs.readFileSync(process.env.PCP_PUBLIC_APP||'dist/public509-app.js','utf8')
    .replace(',qt()}()})();',',window.real440=a}()})();')
    .replace('a.Screens.raid={teamLine:Y,','a.Screens.raid={bind530:J,teamLine:Y,'):
    read('game440.js').replace(',Nt()}()})();',',window.real440=a}()})();');
+ if(current){
+   const binds=[...client.matchAll(/function (\w+)\((\w+)\)\{for\(const \w+ of \2\.querySelectorAll\("\[data-raid-slot\]"\)\)/g)];
+   assert.equal(binds.length,1,'expected one native raid event binder');
+   client=client.replace('.Screens.raid={teamLine:', '.Screens.raid={bind530:'+binds[0][1]+',teamLine:');
+   assert(client.includes('.Screens.raid={bind530:'));
+ }
+ assert(client.includes('window.real440='),'unknown client. Choose a supported PCP_CLIENT');
  await page.addScriptTag({content:client});
  const init=await page.evaluate(({mode,solo})=>{
  const a=window.real440,E=a.Game;E.load(); const S=E.S;

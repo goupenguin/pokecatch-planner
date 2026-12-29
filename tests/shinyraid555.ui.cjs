@@ -96,20 +96,34 @@ async function testChromaEntry(browser,via){
   try{
     if(via==='manualTab'){
       await page.locator('#evt-seg [data-tab="lend"]').click();
+      // Native recommended slots can occupy the list's first screen. The
+      // planner deliberately clips off-screen markers. Bring the first row
+      // into view after the worker has finished and check both colours.
+      await page.waitForFunction(()=>document.querySelector('.pm-chip')?.textContent.includes('推荐好友'),null,{timeout:18000});
+      await page.locator('#evt-lend .pc-cell:not(.evt-lock)').first().scrollIntoViewIfNeeded();
       await page.waitForFunction(()=>{
         const chip=document.querySelector('.pm-chip')?.textContent||'';
         const boxes=[...document.querySelectorAll('[data-pcp="picker-marks"] .pm-box')].filter(b=>b.style.display==='block');
-        return chip.includes('推荐好友')&&boxes.length>=2;
+        return chip.includes('推荐好友')&&boxes.length>=2&&boxes.some(b=>b.classList.contains('in'))&&boxes.some(b=>!b.classList.contains('in'));
       },null,{timeout:18000});
       const info=await page.evaluate(()=>({
         chip:document.querySelector('.pm-chip')?.textContent||'',
         boxes:[...document.querySelectorAll('[data-pcp="picker-marks"] .pm-box')].filter(b=>b.style.display==='block').length,
+        cards:[...document.querySelectorAll('#evt-lend .pc-cell[data-uid]')].map(el=>({
+          group:el.dataset.uid.split(':')[1],locked:el.classList.contains('evt-lock'),
+          name:el.querySelector('[data-pcp-pfr-btn]')?.dataset.owner})),
         gestures,fight:start555
       }));
       assert.equal(info.gestures,0);
       assert.equal(info.fight,0);
       assert.match(info.chip,/自选 2 只 ＋ 推荐好友 [1-4] 只/);
       assert(info.boxes>=2);
+      assert(info.cards.some(c=>c.locked));
+      assert.equal(info.cards.length,5);
+      for(const card of info.cards){
+        const expected=card.group==='demo'?'样本':'测试二';
+        assert(card.name===expected||(card.locked&&card.name==='好友'),JSON.stringify(card));
+      }
       assert.deepEqual(errors,[]);
       return;
     }

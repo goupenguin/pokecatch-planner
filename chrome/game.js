@@ -14452,8 +14452,9 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     }
     const locked=new Set(groups),names=new Map(),hashes=new Map();
     const list=cloudLiveList566();
+    const label=name=>typeof name==='string'?name.split('#',1)[0].trim().slice(0,24):'';
     for(const f of list||[])if(f?.status==='accepted'&&f.uid!=null&&f.name)
-      names.set(String(f.uid),String(f.name).split('#',1)[0].trim().slice(0,24));
+      names.set(String(f.uid),label(f.name));
     let missing=false;
     for(const cell of host.querySelectorAll('.evt-lend-grid .pc-cell[data-uid^="f:"]')){
       const from=cell.dataset.uid.split(':')[1];if(!from)continue;
@@ -14464,9 +14465,16 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       }
       if(!hashes.has(from))hashes.set(from,PCP.inputHash(from));
       const on=locked.has(hashes.get(from)),icon=on?'💖':'☆';
-      const name=names.get(from)||(!cell.classList.contains('evt-lock')&&cell.title.match(/ · (?:Prêté par |借自|借出[：:]?|Lent by )\s*(.+)$/i)?.[1]?.trim());
+      // A locked card's title is a reason, never a name. The bridge can still
+      // be loading while the game repaints the first borrowed slots.
+      let name=names.get(from);
+      if(!name&&!cell.classList.contains('evt-lock')){
+        const title=cell.title;
+        name=label(title.match(/ · (.+?) 借出$/)?.[1]??title.match(/ · (?:Prêté par |借自|借出[：:]?|Lent by )\s*(.+)$/i)?.[1]);
+        if(name)names.set(from,name);
+      }
       if(!name)missing=true;
-      const owner=name?.split('#',1)[0].trim().slice(0,24)||'好友';
+      const owner=name||'好友';
       if(b.dataset.owner!==owner){
         b.dataset.owner=owner;b.title=owner+' · 点击锁定或取消优先借用';
         b.setAttribute('aria-label','优先借用 · '+owner);
