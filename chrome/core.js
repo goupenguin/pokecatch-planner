@@ -4724,7 +4724,7 @@ function wildEta(p,n,now=Date.now()){
 function careDefault(m,snap,careData){
   const {moves,bloc}=careData,row=moves?.learn?.[m.i],form=bloc?.sp?.[m.i];
   const [base,types]=form||[],lv=m.l||1;
-  let best=null,score=-1,open=null,openScore=-1,enabled=false;
+  let best=null,score=-1,open=null,openScore=-1,enabled=false,activeCats=0,allCats=0;
   if(row&&base)for(let j=0;j<row.length;j+=2){
     if(row[j]>lv)continue;
     const mv=moves.mv[row[j+1]];
@@ -4732,6 +4732,8 @@ function careDefault(m,snap,careData){
     const allowed=!m.b?.includes(mv[0]);
     if(allowed)enabled=true;
     if(mv[5])continue;
+    const cat=mv[2]==='phys'?1:2;
+    allCats|=cat;if(allowed)activeCats|=cat;
     const v=mv[3]*mv[4]/100*(types.includes(mv[1])?1.5:1)*base[mv[2]==='phys'?1:3];
     if(v>openScore){open=mv;openScore=v}
     if(allowed&&v>score){best=mv;score=v}
@@ -4750,10 +4752,12 @@ function careDefault(m,snap,careData){
       why=(why?why+' · ':'')+'保留已喂主攻';
     }else{
       plus=canon[0];minus=canon[1];
-      why=(why?why+' · ':'')+'全玩法终极统一口味';
+      why=(why?why+' · ':'')+'通用参考';
     }
   }
-  return {plus,minus,move:best?.[0],why,idle:!!moves&&!best};
+  const cats=enabled?activeCats:allCats;
+  if(m.taste?.h==='spe'&&plus!=='spe')minus='spe';
+  return {plus,minus,cats,move:best?.[0],why,idle:!!moves&&!best};
 }
 // Check the saved direction and the set of requested switches without running a battle.
 function careStatus95(m,snap,data,plan){
@@ -4771,7 +4775,17 @@ function careTaste(m,snap,goal,careData,show=true){
   const rainbow=+snap.items?.['mystery-candy']||0,color=+snap.items?.['taste-'+type[plus]]||0;
   const level=+(m.taste?.up?.[plus]||0),full=level>=(MAX||25)-1e-6&&m.taste?.h!==plus;
   const keep=!!goal.idle||m.taste?.h===minus||level>0&&m.taste?.h!==plus;
-  const {first,both,preview=[]}=G.PCC.tasteRoute(m,snap.seed,careData.live?.key,plus,minus,show?3:0,keep)||{};
+  const options=[];
+  if(show&&!keep&&goal.cats){
+    for(const k of [plus,plus==='atk'?'spa':'atk']){
+      if(!(goal.cats&(k==='atk'?1:2)))continue;
+      for(const h of [k==='atk'?'spa':'atk','spe']){
+        if(k===plus&&h===minus)continue;
+        options.push({plus:k,minus:h,have:+snap.items?.['taste-'+type[k]]||0});
+      }
+    }
+  }
+  const {first,both,preview=[]}=G.PCC.tasteRoute(m,snap.seed,careData.live?.key,plus,minus,show?3:0,keep,false,options.length?options:null)||{};
   // The first matching penalty reaches the same final pair with colour candy.
   // Spend more rainbows only if the earlier stop cannot be finished from stock.
   const exact=both?.fill!=null&&both.n<=rainbow&&both.fill<=color&&first?.fill>color;
@@ -4786,7 +4800,17 @@ function careTaste(m,snap,goal,careData,show=true){
   else short=pair+' · '+(preview.length?'256 颗内未命中':'彩虹糖数量待核对');
   const tip=short+(route?.fill?' → '+need(f[plus]+'糖',route.fill,color):'');
   const detail=show?[goal.why&&'按'+goal.why,!keep&&both&&both.n!==route?.n?'两项同中在第 '+both.n+' 颗':'',goal.idle?'':'库存 彩虹糖 '+rainbow+'、'+f[plus]+'糖 '+color,saveLabel435(snap)].filter(Boolean).join(' · '):'';
-  return {short,lines:[tip],tip,detail,preview,keep,near:!!route?.n&&route.n<=2,route,first,both,rainbow,color};
+  const builds=[];
+  if(options.length&&route&&preview.length){
+    for(const row of [{plus,minus,first,both,have:color},...options]){
+      const a=row.first,b=row.both;
+      const hit=b?.fill!=null&&b.n<=rainbow&&b.fill<=row.have&&a?.fill>row.have?b:a;
+      if(hit?.fill==null)continue;
+      const cost=need('彩虹',hit.n,rainbow)+' ＋ '+need(f[row.plus]+'糖',hit.fill,row.have);
+      builds.push({plus:row.plus,minus:row.minus,n:hit.n,fill:hit.fill,label:'↑'+s[row.plus]+' ↓'+s[row.minus],cost});
+    }
+  }
+  return {builds,short,lines:[tip],tip,detail,preview,keep,near:!!route?.n&&route.n<=2,route,first,both,rainbow,color};
 }
 // The planner and the game strip use the same observed samples. Never infer a
 // start counter for older reservations, or show 100% before settlement.

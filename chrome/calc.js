@@ -2860,17 +2860,23 @@ const tasteInitial=Math.round(tInv(.1)*1e6)/1e6;
 // Every fresh draw starts with just one equal-size increase. Its fill cost
 // depends only on whether that increase already matches the desired stat.
 const tasteDrawFill=[];
-C.tasteRoute=(mon,seed,key,plus,minus,show=0,previewOnly=false,firstOnly=false)=>{
+C.tasteRoute=(mon,seed,key,plus,minus,show=0,previewOnly=false,firstOnly=false,options=null)=>{
   const stats=['atk','def','spa','spd','spe'];
   if(!stats.includes(plus)||!stats.includes(minus)||plus===minus)return null;
   const result={};
   show=Math.min(5,Math.max(0,show|0));
   if(show)result.preview=[];
-  function visit(t,n){
-    const up=tUps(t)[0],h=t.h;
+  // One draw stream for all requested builds. Never restart the counter for a different penalty.
+  function visit(t,n,freshUp){
+    const up=n?freshUp:tUps(t)[0],h=t.h;
     if(n===1)result.next={up,h};
     if(n>0&&n<=show)result.preview.push({up,h});
-    if(previewOnly&&n||h!==minus||result.both||result.first&&(firstOnly||up!==plus))return;
+    if(previewOnly&&n)return;
+    if(h===minus)record(result,plus,t,n,up);
+    if(options)for(const row of options)if(h===row.minus)record(row,row.plus,t,n,up);
+  }
+  function record(result,plus,t,n,up){
+    if(result.both||result.first&&(firstOnly||up!==plus))return;
     const index=Number(up===plus);
     let fill=n?tasteDrawFill[index]:undefined;
     if(fill===undefined){
@@ -2889,16 +2895,17 @@ C.tasteRoute=(mon,seed,key,plus,minus,show=0,previewOnly=false,firstOnly=false)=
   const draw=(idx,k)=>(roll??=G.PCP.mkRoll(key,seed.since,seed.id))('taste',mon.u+':'+(mon.td+idx),k);
   const value=G.PCP.tasteRoll174?.(seed,key,mon.u,mon.td,draw)||draw;
   let h=mon.taste?.h;
+  const skipLists=stats.map(k=>stats.filter(x=>x!==k));
   for(let n=1;n<=(previewOnly?show:256);n++){
 
     const pick=(skip,k)=>{
-      const choices=stats.filter(x=>x!==skip);
+      const choices=skipLists[stats.indexOf(skip)]||stats;
       return choices[Math.floor(value(n-1,k)*choices.length)];
     };
     h=pick(h,0);
     const up=pick(h,1);
-    visit({h,up:{[up]:tasteInitial},sw:{},n:0},n);
-    if((result.both||firstOnly&&result.first)&&n>=show)break;
+    visit({h,up:{[up]:tasteInitial},sw:{},n:0},n,up);
+    if((result.both||firstOnly&&result.first)&&n>=show&&(!options||options.every(row=>row.both||row.first&&row.first.fill<=row.have)))break;
   }
   return result;
 };
