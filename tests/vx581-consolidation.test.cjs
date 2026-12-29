@@ -57,7 +57,7 @@ const read = p => fs.readFileSync(path.join(root, p), 'utf8');
   assert.ok(Math.abs(K.tasteMult({ up: { atk: 25 }, h: 'spa' }, 'spa', 0.2) - 0.8) < 1e-12);
 
   // Workers import combat-core569.js before calc.js/bloc.js
-  for (const wf of ['chrome/save-worker.js', 'chrome/strategy.js', 'chrome/evtworker.js', 'chrome/worker.js', 'chrome/blocworker.js']) {
+  for (const wf of ['chrome/save-worker.js', 'chrome/strategy.js', 'chrome/evtworker.js', 'chrome/worker.js']) {
     assert.ok(read(wf).includes('combat-core569.js'), wf + ' must import combat-core569.js');
   }
   // planner.html loads combat-core569.js before cf.js, and no config.js
@@ -66,20 +66,24 @@ const read = p => fs.readFileSync(path.join(root, p), 'utf8');
   assert.ok(!html.includes('config.js'), 'dead config.js must be removed from planner.html');
   // app.js routes bloc worker through evtworker.js
   const app = read('chrome/app.js');
-  assert.ok(!app.includes("new Worker('blocworker.js"), 'app.js must route bloc worker through evtworker.js');
+  assert.ok(app.includes("spawnWorker588('evtworker.js?") && app.includes("t:'blocSummary581'"));
+  for (const file of ['chrome/app.js','chrome/game.js','chrome/bg.js'])
+    assert.ok(!read(file).includes('blocworker.js'), file + ' must not dispatch the retired worker');
   assert.ok(read('chrome/evtworker.js').includes("m.t==='blocSummary581'"), 'evtworker.js must handle blocSummary581');
   console.log('PASS 2/6 combat-core569 shared primitives & worker consolidation');
 }
 
 // 3. Dead files deleted, manifests identical & clean, userscript pack slimmed
 {
-  for (const dead of ['hud-perf.js', 'config.js', 'icon-128.png']) {
+  for (const dead of ['hud-perf.js', 'config.js', 'icon-128.png', 'blocworker.js']) {
     assert.equal(fs.existsSync(ch(dead)), false, 'dead file must be deleted: ' + dead);
   }
   const cm = JSON.parse(read('chrome/manifest.json'));
   const fm = JSON.parse(read('manifests/firefox-classic.json'));
   assert.deepEqual(cm.content_scripts, fm.content_scripts, 'chrome & firefox content_scripts must match');
   const cs = cm.content_scripts[0].js;
+  assert.equal(new Set(cs).size, cs.length, 'each page script must be injected once');
+  assert.ok(cs.indexOf('team-switch630.js') >= 0 && cs.indexOf('team-switch630.js') < cs.indexOf('game.js'));
   for (const removed of ['hud-perf.js', 'action-guard569.js', 'planner-store569.js']) {
     assert.ok(!cs.includes(removed), removed + ' must not be injected on game pages');
   }

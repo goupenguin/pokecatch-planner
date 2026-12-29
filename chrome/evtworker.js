@@ -3,7 +3,7 @@ importScripts(...['combat-core569.js','calc.js','bloc.js','cf.js'].map(file=>(se
 let loaded=null,base=null,tables403,blocDirect581=false;
 async function ensure(b){if(loaded&&base===b)return;const names=['species','evo','bloc','moves'];const values=await Promise.all(names.map(n=>fetch(b+n+'.json').then(r=>{if(!r.ok)throw new Error('data '+n);return r.json()})));const D=Object.fromEntries(names.map((n,i)=>[n,values[i]]));PCC.validateCombat(D);tables403=D;PCC.setData(D);PCB.set(D.bloc);PCB.setMoves(D.moves);PCF.set(D.bloc,D.moves,D.species,D.evo);base=b;loaded=true}
 onmessage=async e=>{const m=e.data;if(!m)return;
-  // VX581: Unified bloc summary path inside evtworker.js (consolidates legacy blocworker.js worker).
+  // The panel sends its block tables once before requesting summaries.
   if(m.t==='data'){PCB.set(m.bloc);if(m.moves)PCB.setMoves(m.moves);blocDirect581=true;return}
   if(m.t==='blocSummary581'){
     if(!blocDirect581&&!PCB.ready())return;

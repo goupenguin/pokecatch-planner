@@ -16,7 +16,7 @@ ADDON = '{b527ddfa-b202-4855-9cf2-3094e3c1ab10}'
 ZIP = 'pcplanner-chrome.zip'
 XPI = 'pcplanner-firefox-android-nightly.xpi'
 MANIFEST = 'manifest.json'
-FILES = set('''app.js backup.html vault.js bg.js bloc.js blocworker.js cache.js calc.js cf.js compute.js config.js
+FILES = set('''app.js backup.html vault.js bg.js bloc.js cache.js calc.js cf.js compute.js config.js
 core.js evtworker.js farm-worker.js fonts.css game.js giant-engine.js giant-worker.js giant.js glue.js hud-perf.js icon-128.png
 icon-48.png icon-96.png pichu.js planner.html reminders.js save-worker.js style.css sync.js
 tower-engine.js tower.js wake-lock.js worker.js'''.split())
