@@ -3044,6 +3044,12 @@ function zoneMode(){if(ZMODE)return ZMODE;ZMODE=new Map();
     if(v.mg){const k=lztElitePair(v,1,false);ZMODE.set(bi,{hs:k[0]/v.n[0],ps:k[1]/v.n[1],hp:k[0],pwr:k[1],aura:0,tier:1,chroma:false,bRank:1,bShiny:false})}
     else ZMODE.set(bi,{hs:1,ps:1,hp:v.n[0],pwr:basePower677(v),aura:1,tier:0,chroma:false,bRank:0,bShiny:!!v.sh})}
   return ZMODE}
+// Offline replays are enabled only for the verified current client.
+C.awayChroma685=(zone,foe)=>{
+  const v=LZT[foe];
+  if(!v||+v.z!==+zone||v.mg||v.wb||v.mc||v.ne&&!driveChroma(v))return null;
+  return (driveChroma(v)?LZT[649]:v).c||null;
+};
 C.bossZone=bid=>LZT[bid]?.z||+bid;
 // Resolve only the copy attached to this saved zone or the active road.
 C.bossPresetKey646=id=>'zone:'+(LZT[id]?.mc?9000000+Number(id):C.bossZone(id));

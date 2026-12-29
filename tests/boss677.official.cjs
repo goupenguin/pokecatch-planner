@@ -17,7 +17,7 @@ function official(){
   }});
   const {Game:G,Adventure:B,LegendZones:L}=A;
   A.UI={fmt:String};
-  function make({id=150,rank=5,speed=4,step=0,size=6,shiny=true,at=day,variant=0,tries=0,berry=false}={}){
+  function make({id=150,rank=5,speed=4,step=0,size=6,shiny=true,at=day,variant=0,tries=0,berry=false,chroma=false}={}){
     let start=at;
     // Find an open day/night and moon phase before generating a trail.
     for(let k=0;k<68;k++){
@@ -33,8 +33,8 @@ function official(){
       x.team=x.mons.map(m=>m.uid);x.legTries={[id]:tries};x.autoSwitch=variant%2===0;
       if(berry)x.buffs.capture={key:'golden-razz-berry',until:start+340000};
       // Only grant access to enter a zone on the synthetic trainer.
-      const original=L.state;
-      try{L.state=()=>'open';assert.ok(B.startZone(id,0),'zone '+id)}finally{L.state=original}
+      const original=L.state,stage=L.chromaStage,open=L.eliteOpen;
+      try{L.state=()=>'open';if(chroma){L.eliteOpen=()=>true;L.chromaStage=()=>2}assert.ok(B.startZone(id,chroma?6:0),'zone '+id)}finally{L.state=original;L.chromaStage=stage;L.eliteOpen=open}
       x.adv.speed=speed;
       G.setDice(G.awayDice(103+variant));
       try{for(let k=0;k<step&&x.adv.zone;k++)B.step()}finally{G.setDice(null)}
@@ -73,9 +73,10 @@ function worker(){
   c.importScripts=()=>{};
   run(read('away306.js'));
   run('const observe677=Adventure.observeAway;Adventure.observeAway=(e,at)=>{if(self.trace)trace.push([at-self.start,e.type,e.enemy?.id,e.damage,e.move?.key,e.success,e.prob]);observe677(e,at)}');
-  return (raw,minutes,first=false,trace=false)=>{
+  return (raw,minutes,first=false,trace=false,safe685=false)=>{
     output=null;c.trace=trace?[]:null;c.start=JSON.parse(raw).lastTick;
-    c.onmessage({data:{raw,window310:minutes,first}});
+    const z=JSON.parse(raw).adv.zone;
+    c.onmessage({data:{raw,window310:minutes,first,safe685,chroma685:z.chroma===2?global.PCC.awayChroma685(z.id,z.foe??z.id):null}});
     assert(output&&!output.error,output?.error||'no response');
     return {id:output.target,balls:output.balls,elapsed:output.elapsed,events:c.trace};
   };

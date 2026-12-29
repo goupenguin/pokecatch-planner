@@ -15,15 +15,18 @@ Adventure.awayPity=(enemy,zone,species)=>{
   return Math.max(0,(Game.S.legTries?.[enemy.id]||0)-p.FROM+1)*p.STEP;
 };
 let first677=false,miss677=false;
-let prob307;
+let prob307,safe685,shiny685;
 let balls306=0,wins306=0,loss306=0,target306,stop306,answer306;
 // The native loop enters a step with *any* time left. The first playable
 // millisecond is the start of the step plus one, even for a partial last step.
 function observe306(e,at){
+  if(safe685&&e.type==='battleStart'&&e.kind==='wild'&&e.enemy?.shiny)throw Error('沿途可能遇到野闪，请先手动核对');
+  if(safe685&&e.type==='capture'&&e.enemy?.shiny&&!e.zone)throw Error('沿途可能遇到野闪，请先手动核对');
   if(e.type==='victory')wins306++;
   if(e.type==="defeat"||e.type==="fled"&&e.lost)loss306++;
   if(e.type==='captureSkip')throw Error('无法投球，检查盒子空位');
   if(e.type==='capture'&&+e.enemy.id===target306){
+    if(safe685&&(!e.zone||!!e.enemy.shiny!==shiny685))throw Error('捕获对象不匹配');
     balls306++;prob307=e.prob;
     if(e.success){answer306=at;throw stop306}
     if(first677){miss677=true;throw stop306}
@@ -92,10 +95,22 @@ function speed308(raw,limit=20000){
 }
 self.onmessage=({data:input})=>{
   try{
-    const compare=input?.compare===true,raw=compare||input?.speed||input?.window310?input.raw:input;
+    const compare=input?.compare===true,raw=typeof input==='string'?input:input.raw;
     const s=JSON.parse(raw),z=s.adv?.zone;
     if(!z||z.mch||z.riddle||z.wb||+z.id===493||z.elite&&z.chroma!==2||s.adv.event||s.adv.pending||s.adv.paused)throw Error('请进入普通传说捕获战');
     if(!s.trainer?.id||s.trainer.since==null||!(s.lastTick>0&&Number.isSafeInteger(s.lastTick))||!s.team?.length||!s.mons?.length)throw Error('缺离线起点或队伍');
+    safe685=input?.safe685===true;shiny685=z.chroma===2;
+    if(z.chroma===2){
+      const pair=input.chroma685;
+      if(!Array.isArray(pair)||pair.length!==2||!pair.every(v=>Number.isFinite(v)&&v>0))throw Error('未核对异色首领参数');
+      const zones=giantEngine.LegendZones,base=zones.eliteKnobs;
+      CONFIG.ELITE.CHROMA.STAT=.15;
+      zones.eliteKnobs=(id,foe,tier,chroma)=>{
+        if(!chroma)return base(id,foe,tier,chroma);
+        if(+id!==+z.id||+foe!==+(z.foe??z.id)||tier!==5)throw Error('异色首领已变化');
+        return {hp:pair[0],power:pair[1]};
+      };
+    }
     first677=input?.first===true&&[5,10].includes(input?.window310);
     const ms=Math.min([5,10].includes(input?.window310)?input.window310*60000:8*3600000,CONFIG.OFFLINE_MAX_MS);
 

@@ -23,7 +23,8 @@ async function install(port){
   assert.equal((await send(2,'webExtension.install',{extensionData:{type:'path',path:location}})).extension,'{b527ddfa-b202-4855-9cf2-3094e3c1ab10}');
   return ws;
 }
-(async()=>{
+module.exports={freePort,install};
+if(require.main===module)(async()=>{
  const port=ff?await freePort():0;
  const options=ff?{args:['--remote-debugging-port='+port]}:
    {channel:'chromium',args:['--disable-extensions-except='+extension,'--load-extension='+extension]};

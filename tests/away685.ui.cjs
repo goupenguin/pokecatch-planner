@@ -1,0 +1,62 @@
+'use strict';
+// Offline, synthetic profile. Start with a battle open, then use the native title and catch-up.
+const pw=require(process.env.PCP_PLAYWRIGHT||'playwright'),fs=require('fs'),path=require('path'),assert=require('node:assert/strict');
+const {app,host,gameFile,document677}=require('./boss677.browser-fixture.cjs');
+const chrome=process.argv.includes('extension'),firefox=process.argv.includes('firefox'),stop=process.argv.includes('cancel');
+const shiny=process.argv.includes('shiny'),conflict=process.argv.includes('conflict');
+const root='dist/away685';
+fs.mkdirSync(root,{recursive:true});
+async function test(){
+ const ffExt=firefox&&process.argv.includes('xpi');
+ const {freePort,install}=require('./plan669-extensions.ui.cjs');
+ const port=ffExt?await freePort():0;
+ const ctx=await pw[firefox?'firefox':'chromium'].launchPersistentContext('',{
+  headless:true,executablePath:firefox?process.env.FIREFOX685:process.env.CHROME685,
+  proxy:{server:'http://127.0.0.1:9'},viewport:{width:390,height:844},
+  args:ffExt?['--remote-debugging-port='+port]:chrome?['--disable-extensions-except='+path.resolve('chrome'),'--load-extension='+path.resolve('chrome')]:[]});
+ let p,ws,loads=0;
+ try{
+  if(ffExt)ws=await install(port);
+  const body=document677({runtime:true,live:true,script:!chrome&&!ffExt,auto685:true,chroma:shiny});
+  await ctx.route('**/*',r=>{
+   const u=r.request().url();
+   if(/^(?:chrome-extension|moz-extension|blob|data):/.test(u))return r.continue();
+   if(u===host){loads++;return r.fulfill({contentType:'text/html',body})}
+   if(u===gameFile||u===host+'fixture.js')return r.fulfill({contentType:'text/javascript',body:u===gameFile?app:fs.readFileSync('pcplanner.user.js','utf8')});
+   if(u.startsWith(host+'?clock='))return r.fulfill({status:200,headers:{date:new Date().toUTCString()}});
+   return r.abort();
+  });
+  p=await ctx.newPage();p.setDefaultTimeout(13000);
+  p.on('pageerror',e=>console.log('error',e.message.slice(0,120)));
+  await p.goto(host,{waitUntil:'domcontentloaded'});await p.bringToFront();
+  const start=p.locator('[data-pcp=away-start]'),panel=p.locator('[data-pcp=away-auto]');
+  await start.waitFor();await p.waitForTimeout(2000);
+  const shots=async(stage,loc)=>{
+   if(stage==='title')assert.match(await loc.innerText(),shiny?/异色/:/普通/);
+   for(const [width,height] of [[1280,800],[820,1180],[390,844]]){
+    await p.setViewportSize({width,height});await p.waitForTimeout(150);await loc.scrollIntoViewIfNeeded();
+    const r=await loc.boundingBox();assert(r&&r.x>=0&&r.y>=0&&r.x+r.width<=width+1&&r.y+r.height<=height+1,JSON.stringify(r));
+    await p.screenshot({path:root+'/'+(chrome?'ext':firefox?'ff':'web')+'-'+stage+width+'.png'});
+   }
+  };
+  await shots('start',start);
+  console.log('starting',await start.isEnabled());
+  if(process.argv.includes('first'))await p.locator('[aria-label=离线捕获目标]').selectOption('first');
+  await start.click();await panel.waitFor();await p.waitForTimeout(2500);
+  console.log('title',loads,await panel.innerText());
+  await shots('title',panel);
+  if(conflict){
+   await p.evaluate(()=>window.dispatchEvent(new StorageEvent('storage',{key:'gachamon-save-v1'})));
+   await p.waitForTimeout(1500);
+   assert.match(await panel.innerText(),/其他页面更新/);assert.equal(loads,2);return;
+  }
+  if(stop){await panel.locator('button').click();await p.waitForTimeout(1200);assert.match(await panel.innerText(),/已取消/);assert.equal(loads,2);return}
+  await p.waitForFunction(()=>/已核实入包|自动操作已停止/.test(document.querySelector('[data-pcp=away-auto]')?.innerText||''),null,{timeout:370000});
+  console.log('result',loads,await panel.innerText());assert.match(await panel.innerText(),/已核实入包/);
+  assert(await p.evaluate(flag=>window.client677.Game.S.mons.some(m=>m.id===150&&!!m.shiny===flag&&m.caughtAt),shiny));
+ }catch(e){
+  if(p){console.log(await p.evaluate(()=>[document.body.className,document.querySelector('.ti-go')?.innerText,document.querySelector('[data-pcp=boss-live]')?.innerText?.slice(-270),document.querySelector('[data-pcp=away-auto]')?.innerText,document.querySelector('#modal-root')?.innerText?.slice(0,80)]).catch(()=>''));await p.screenshot({path:root+'/fail-'+process.argv.slice(2).join('-')+'.png'}).catch(()=>{})}
+  throw e;
+ }finally{ws?.close();await ctx.close()}
+}
+test().then(()=>console.log('PASS AWAY685')).catch(e=>{console.error(e);process.exitCode=1});
