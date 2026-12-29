@@ -21,6 +21,9 @@ def fingerprint():
     for folder in ('chrome', 'scripts', 'tests', 'manifests'):
         paths.extend(p for p in (ROOT / folder).rglob('*') if p.is_file() and '__pycache__' not in p.parts)
     paths.extend([Path(os.environ['PCPSAVE']), *Path(os.environ['PCP_OFFICIAL']).glob('*')])
+    fixtures = Path(os.environ.get('PCP_DIST633', ROOT / 'dist'))
+    paths.extend(fixtures / ('public-06354' + suffix) for suffix in ('-app.js', '-boot.js', '.css'))
+    paths.append(Path(os.environ.get('PCP_WEATHER633', fixtures / 'public-0635b-app.js')))
     for name in ('PCP_OFFICIAL440','PCP_PUBLIC_APP'):
         if name in os.environ:
             item = Path(os.environ[name])

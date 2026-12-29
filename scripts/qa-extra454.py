@@ -10,6 +10,11 @@ CASES = ('detail', 'market72', 'mini', 'pair81', 'queue', 'seven', 'trade-layout
 
 def run(*args, browser='chromium'):
     env = {k:v for k,v in os.environ.items() if k not in ('PCPSAVE', 'PCP_OFFICIAL')}
+    if 'tests/audit679-stress.ui.cjs' in args:
+        env['PCP_CLIENT'] = '06354'
+    if 'tests/vx633-priority-friends-rotom.test.cjs' in args:
+        env['PCP_PUBLIC_APP'] = str(Path(os.environ['PCP_OFFICIAL']) / 'game440.js')
+        env.setdefault('PCP_WEATHER633', str(Path(env.get('PCP_DIST633','dist')) / 'public-0635b-app.js'))
     if 'tests/vx576-fast-feed.ui.cjs' in args:
         env.setdefault('PCP_OFFICIAL440',os.environ.get('PCP_OFFICIAL','dist/official'))
         env.setdefault('PCP_PUBLIC_APP',str(Path(env['PCP_OFFICIAL440'])/'game440.js'))
@@ -41,6 +46,9 @@ if __name__ == '__main__':
         run('node', 'tests/hunt-origin552.ui.cjs', browser=browser)
     for browser in ('chromium', 'firefox'):
         run('node','tests/vx576-fast-feed.ui.cjs',browser=browser)
+    run('node','tests/vx633-priority-friends-rotom.test.cjs')
+    for browser in ('chromium', 'firefox'):
+        run('node','tests/audit679-stress.ui.cjs',browser=browser)
     for case in CASES:
         run(sys.executable, 'scripts/test-'+case+'.py')
     run('node', 'scripts/verify-release.cjs')

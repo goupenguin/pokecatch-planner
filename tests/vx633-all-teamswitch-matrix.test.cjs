@@ -22,10 +22,14 @@ const html=boot.slice(start,boot.indexOf(String.fromCharCode(96),start));
 const css=read(client?prefix+'.css':'official453/game440.css');
 const app=client?expose(read(input),'client633'):read(input).replace('Ua().catch(Aa)}()})();','window.client633=t}()})();');
 assert(app.includes('window.client633='+(client?.name||'t')));
-const origin='https://pokecatch-online.app';
 const manifest=require(path.join(ext,'manifest.json'));
 async function open(browser,width,height){
-  const page=await browser.newPage({viewport:{width,height},hasTouch:true,serviceWorkers:'block'});
+  // Firefox loads Worker importScripts outside page.route. Serve only the
+  // same local extension assets and keep all remote requests blocked.
+  const firefox=browser.browserType().name()==='firefox';
+  const origin=firefox?await require('./static454.cjs')(ext):'https://pokecatch-online.app';
+  const page=await browser.newPage({viewport:{width,height},hasTouch:true,serviceWorkers:'block',
+    ...(firefox?{proxy:{server:'http://127.0.0.1:9',bypass:'127.0.0.1'}}:{offline:true})});
   page.errors=[];
   page.on('pageerror',e=>{page.errors.push(e.message);console.error(e.stack)});
   page.setDefaultTimeout(7000);
@@ -59,10 +63,9 @@ async function open(browser,width,height){
       }}
     };
   },[manifest.version,client?.build||'4683d5b759']);
-  await page.addScriptTag({content:app});
+  await page.addScriptTag({content:app+'\n;window.client633.Game.load();'});
   await page.evaluate(()=>{
     const a=client633,E=a.Game;
-    E.load();
     const day=JSON.parse(localStorage.getItem('pokecatch.dayfile')).day;
     const mons=[16,17,18,19,20,21,25,26,34,36,38,40,45,51,55,57,59,62,65,68,71,73,76,78,80,85,89,91,94,97,99,103,112,115,121,123,130,131,143,149,150]
       .map((id,i)=>({id,uid:'m'+i,rank:1,level:90,xp:0,shiny:false}));
@@ -169,7 +172,7 @@ async function inject(page,transform=source=>source){
       };`);
   for(const file of manifest.content_scripts[0].js){
     if(file==='game.js'){await page.addScriptTag({content:transform(instrumented)});break}
-    await page.addScriptTag({url:origin+'/'+file});
+    await page.addScriptTag({url:new URL(file,page.url()).href});
   }
   await page.waitForFunction(()=>window.test633?.ready());
 }
