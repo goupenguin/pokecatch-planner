@@ -97,11 +97,18 @@ function run(check,pin=false){
   if(!check){
     put('version.json',info);put('firefox-version.json',{version});
     updates.addons[id].updates=records.filter(x=>x.version!==version).concat(entry);
+    for(const [aid,block] of Object.entries(updates.addons)){
+      if(aid!==id&&block&&Array.isArray(block.updates))block.updates=[entry];
+    }
     put('updates.json',updates);
   }
   assert.deepEqual(json('version.json'),info);
   assert.equal(json('firefox-version.json').version,version);
-  assert.deepEqual(json('updates.json').addons[id].updates.at(-1),entry);
+  const savedUpdates=json('updates.json');
+  assert.deepEqual(savedUpdates.addons[id].updates.at(-1),entry);
+  for(const [aid,block] of Object.entries(savedUpdates.addons)){
+    if(aid!==id&&block&&Array.isArray(block.updates))assert.deepEqual(block.updates.at(-1),entry);
+  }
   assert.ok(!/localStorage\s*\.\s*setItem\s*\(\s*['"]gachamon-save-v1['"]/.test(source));
   assert.ok(!/(?:pcp-qa-save|[A-Za-z]:\\\\Users\\\\|[a-z0-9._+-]@[\w.-]+\.[a-z]{2,})/i.test(source));
   const privacyFindings=require('./privacy-guard.cjs').checkRepo(root);

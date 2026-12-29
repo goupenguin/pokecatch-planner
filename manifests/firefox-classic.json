@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "6.5.40",
-  "description": "修复喂糖卡顿与中断、满级升阶按钮与原生入口、喂糖后拖队重排，补全双端全量前端E2E自检",
+  "version": "6.5.41",
+  "description": "旧版升级指路：请点上方链接下载新版；安卓 Firefox 已换独立扩展 ID，装完新版后卸载旧版即可",
   "browser_specific_settings": {
     "gecko": {
       "id": "{b527ddfa-b202-4855-9cf2-3094e3c1ab10}",

@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|UPD682|6.5.41 旧版 更新 指路 横幅 updates.json Firefox 迁移 兼容|scripts/classic-build.cjs chrome/bg.js chrome/app.js|tests/legacy-update-bridge682.test.cjs tests/update431.test.cjs QA-6.5.41.md|
 |FEED680|6.5.40 喂糖 卡顿 中断 升阶 rk-btn 提升等阶 按钮 样式 特训工坊 拖队 换顺序 重排 teamSorting680 teamPtrDown680 fastReceipt576 rowStart680 tasteCache680 deferredSaveReady680 前端全量测试 E2E|chrome/game.js chrome/render-mode.js|tests/frontend-e2e680.ui.cjs tests/candy514.ui.cjs tests/feed676.ui.cjs tests/feed615.ui.cjs tests/vx636-receipt.test.cjs tests/vx636-safety.ui.cjs tests/vx648-team-redline.ui.cjs tests/plan680-ui.ui.cjs QA-FEED680.md QA-6.5.40.md|
 |CF681|6.5.39 糖厂 糖果工厂 原始固拉多 73831 同形态 高阶 异色 同位 替换 深度复核 32支 formChecks681 prefer681 rank681 first681 byUid681 replay412.cf681|chrome/cf.js chrome/bg.js chrome/core.js chrome/graduation403.js chrome/grad-view403.js chrome/app.js|tests/cf681.test.cjs tests/cf681-regression.test.cjs tests/cf681-picker.ui.cjs tests/guard494.test.cjs tests/index448.test.cjs tests/cf654.test.cjs QA-6.5.39.md|
 |PRIV681|6.5.38 隐私 脱敏 开源 门禁 privacy-guard Firefox UUID 邮箱 路径 绑定|scripts/privacy-guard.cjs scripts/classic-build.cjs chrome/drive-auto.js chrome/sync.js|tests/vx569.test.cjs tests/vx635-sync.test.cjs tests/plan664-sync.test.cjs tests/update431.test.cjs tests/ff-worker567.test.cjs tests/receipts485.test.cjs QA-6.5.38.md|
