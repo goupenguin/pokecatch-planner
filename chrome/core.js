@@ -8034,9 +8034,9 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
    keepGraph601.set(sp,cached);
    return cached;
  }
- // Exact mirror of official Game.isDup / fitsFamily / unplaced for shiny rewards
- // (including Daily Shiny Raid captures where room=false so only isDup blocks +1).
- function shinyKeep601(s,D,id,reg){
+ // Reward and trade receipts both use isDup (not the wild-only overRoom check).
+ // Index one color once. An offered specimen leaves before a trade is received.
+ function receiptRoom601(s,D,shiny,giveId){
    const unknown={canKeep:null,keepTag:null,keepLabel:'',ownCopies:null};
    const rules=keepRules601(D);
    if(!rules||!s||!Array.isArray(s.mons)||(!s.mons.length&&(s.dexShiny?.length||0)>0))return unknown;
@@ -8058,10 +8058,16 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
    const hold=new Map();
    const add=(mid,z)=>{if(mid>0){const key=mid*2+z;hold.set(key,(hold.get(key)||0)+1)}};
    for(const m of s.mons){
-     if(!m||m.lent||m.borrowed||!(m.s||m.shiny))continue;
+     if(!m||m.lent||m.borrowed||!!(m.s||m.shiny)!==shiny)continue;
      add(+m.i,to&&m.link89!=null?+m.link89:side(m.towerRegion));
    }
-   for(const tr of cfg?.trades||[])if(tr&&tr[1])add(+tr[0],side(tr[2]));
+   if(giveId){
+     const key=giveId*2;
+     if(!hold.has(key))return unknown;
+     hold.set(key,hold.get(key)-1);
+   }
+   for(const tr of cfg?.trades||[])if(tr&&!!tr[1]===shiny)add(+tr[0],side(tr[2]));
+   const keep=shiny?null:new Set(cfg?.keep);
    const evalOne=(mid,rk)=>{
      if(!mid||!Number.isInteger(+mid))return unknown;
      mid=+mid;
@@ -8090,8 +8096,10 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
        visit(root,false);
        return Math.max(0,spare-(useRootSpare&&!reached(head)&&!n(head)&&!(plus&&head===mid)?1:0));
      };
-     const fits=outside(true,megaOpen,true)===outside(false,megaOpen,true);
+     const spare=shiny||root===132||keep.has(root);
+     const fits=outside(true,megaOpen,spare)===outside(false,megaOpen,spare);
      if(!fits)return {canKeep:false,keepTag:'candy',keepLabel:'拿不了·变糖',ownCopies};
+     if(!shiny)return {canKeep:true,ownCopies};
      if(megaOpen&&outside(true,false,true)!==outside(false,false,true)){
        return {canKeep:true,keepTag:'mega',keepLabel:'可+1·留超级',ownCopies};
      }
@@ -8100,7 +8108,27 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
      }
      return {canKeep:true,keepTag:'spare',keepLabel:'可+1·余位',ownCopies};
    };
-   return id!=null?evalOne(id,reg):evalOne;
+   return evalOne;
+ }
+ function shinyKeep601(s,D,id,reg){
+   const evalOne=receiptRoom601(s,D,true);
+   return id!=null&&typeof evalOne==='function'?evalOne(id,reg):evalOne;
+ }
+ function tradeRoom688(s,D,shiny,giveId){
+   if(!s||s.linkSide||s.capture505?.to||s.towerInput?.to||!D?.wild?.catch505||!D.evo?.from)return null;
+   const check=receiptRoom601(s,D,shiny,giveId);
+   if(typeof check!=='function')return null;
+   // A link-cable evolution with room is accepted first. Otherwise the game
+   // tries to keep the original form. Never call tradePreview on the live save.
+   const cable=new Map();
+   for(const [to,ways] of Object.entries(D.evo.from))
+     for(const w of ways)if(w.item==='link-cable')cable.set(w.from,+to);
+   const {kids,other}=D.wild.catch505;
+   return id=>{
+     if(check(id).canKeep===true)return true;
+     const next=cable.get(other[id]||id);
+     return !!next&&!!kids[id]?.some(to=>(other[to]||to)===next&&check(to).canKeep===true);
+   };
  }
  function raids8(s,D,day=P.ugDate()){
    const f=s?.program8;if(!f||f.day!==day||!D?.evo||!D.species?.sp)return null;
@@ -8143,7 +8171,7 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
    return {rows,current,next,first,used,finished,action,locked:!!draw,keepRows,candyRows,
      text:(used?'已重抽 ':draw?'本次 ':'首抽预计 ')+label(a)+(b?.id?' → 重抽 '+label(b):'')};
  }
- Object.assign(P,{day8,order8,raids8,raidStatus488,family8,megaIds417,megaEvent417,shinyKeep601});
+ Object.assign(P,{day8,order8,raids8,raidStatus488,family8,megaIds417,megaEvent417,shinyKeep601,tradeRoom688});
  // VX575: Explicit #evt-pick difficulty parser (精英✦ vs 精英 I..V) + statistically rigorous win-rate auditor.
  const ROMAN575={I:1,II:2,III:3,IV:4,V:5,'Ⅰ':1,'Ⅱ':2,'Ⅲ':3,'Ⅳ':4,'Ⅴ':5};
  function parsePickerMode575(h2,marked,elite){
