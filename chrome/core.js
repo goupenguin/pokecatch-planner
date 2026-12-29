@@ -5734,7 +5734,7 @@ function towerBase487(d,done){
   const info={all,families,baseOf};
   lists.set(key,info);return info;
 }
-function towerHistory174(version){return version==='0.6.351'||version==='0.6.353'}
+function towerHistory174(version){return version==='0.6.351'||version==='0.6.353'||version==='0.6.354'}
 G.PCP.towerHistory174=towerHistory174;
 function tower174(s,p,d,week,version){
   // openEgg consumes FIFO. Only catchUp appends earned milestones to the queue.
@@ -6940,6 +6940,7 @@ function audit7(s,log,now){
   return log;
 }
 const AUDITED_BUNDLES558=Object.freeze({
+  'a1d85fb417':{ver:'0.6.354',rewards:true,odds:true,solo:false},
   'a8d6877e98':{ver:'0.6.353',rewards:true,odds:true,solo:false},
   'a01ad7ce1a':{ver:'0.6.351',rewards:true,odds:true,solo:false},
   '443c0fff1a':{ver:'0.6.35',rewards:true,odds:true,solo:false},
@@ -6963,7 +6964,7 @@ function auditClient558(src='',buildTag='',domOk=true){
   const m=/(?:^|[/])app[.]([0-9a-zA-Z_-]+)[.]js(?:[?#]|$)/.exec(String(src||''));
   const hash=m?m[1]:'';
   const rec=hash&&Object.hasOwn(AUDITED_BUNDLES558,hash)?AUDITED_BUNDLES558[hash]:null;
-  const buildVer=hash&&!rec?'':buildTag==='fcec65bbe0'?'0.6.353':buildTag==='ab134b0fa7'?'0.6.351':buildTag==='4683d5b759'?'0.6.35':buildTag==='e2057e16bb'?'0.6.332':buildTag==='2c808b8f01'?'0.6.33':buildTag==='9e78ef7b17'?'0.6.32':'';
+  const buildVer=hash&&!rec?'':buildTag==='94ea9c5723'?'0.6.354':buildTag==='fcec65bbe0'?'0.6.353':buildTag==='ab134b0fa7'?'0.6.351':buildTag==='4683d5b759'?'0.6.35':buildTag==='e2057e16bb'?'0.6.332':buildTag==='2c808b8f01'?'0.6.33':buildTag==='9e78ef7b17'?'0.6.32':'';
   const knownBuild=!!buildVer;
   const known=!!rec||knownBuild;
   const driftBlock=!!hash&&!known&&domOk===false;

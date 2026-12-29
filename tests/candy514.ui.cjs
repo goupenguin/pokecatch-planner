@@ -11,7 +11,7 @@ assert(start>2);
 const html=boot.slice(start,boot.indexOf(String.fromCharCode(96),start));
 const game=client?expose(fixture('-app.js'),'real440'):(fs.readFileSync(process.env.PCP_PUBLIC_APP||'dist/public509-app.js','utf8')).replace(/,(?:Gt|Nt|qt)\(\)\}\(\)\}\)\(\);\s*$/,',window.real440=a}()})();');
 const native615=game.replace(/,(?:Ia\(\)\.catch\(Lt\)|Ua\(\)\.catch\(Aa\)|ft\(\)\.catch\(Ga\))\}\(\)\}\)\(\);\s*$/,',window.real440=t}()})();');
-assert(/window\.real440=(?:a|t|Os|As)\}/.test(native615));
+assert(/window\.real440=(?:a|t|Os|As|Rs)\}/.test(native615));
 const engine=process.env.ENGINE407||'chromium';
 const content=fs.readFileSync('chrome/game.js','utf8').replace('function doses503(input,line,rules,useRare){','$&window.plans=(window.plans||0)+1;');
 async function run(kind,extra={}){
@@ -40,7 +40,7 @@ async function run(kind,extra={}){
    localStorage.setItem('pcpHudMini','1');sessionStorage.setItem('pcp.afk','active');
   },client?.build||'9e78ef7b17');
   await page.addStyleTag({content:client?fixture('.css'):read('game440.css')});
-  await page.addScriptTag({content:client?.id==='06353'?fixture('-zh.js'):read('zh440.js')});
+  await page.addScriptTag({content:client&&client.id!=='06351'?fixture('-zh.js'):read('zh440.js')});
   await page.addScriptTag({content:native615});
   await page.evaluate(kind=>{
    const a=real440,E=a.Game,s=E.load();

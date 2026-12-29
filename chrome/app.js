@@ -1884,7 +1884,7 @@ const QUICK=new Map();let QPOOL=null;
 // 0.4.21：最好的队里有在忙的、后台又还没算出替补队时，不再返回空（以前会显示 0% 胜率）：用现在空着的宝可梦按同一套规则先凑一队、少量模拟估胜率，同时让后台优先重算
 const FBK=new Map();
 function fallbackAlt(bid,size,rule,B,tag){const k=tag+'|'+(window.PCJ?[...B.keys()].join(','):'');const h=FBK.get(k);if(h&&h.s===SNAP)return h.v;let v=null;
-  try{C.setTiers(rule&&rule.elite?SNAP:null);const pool=size===6&&C.isZoneBoss671(bid)?C.bossRoster670(SNAP,bid).pool:SNAP.mons.filter(m=>!B.has(String(m.u)));
+  try{C.setTiers(rule&&rule.elite?SNAP:null,undefined,SNAP);const pool=size===6&&C.isZoneBoss671(bid)?C.bossRoster670(SNAP,bid).pool:SNAP.mons.filter(m=>!B.has(String(m.u)));
     const q=C.bossTeam(bid,pool,SH,size,[],rule||{});const t=q&&q.team?q.team.map(x=>x.m||x):[];if(t.length){const w=C.bossWin(bid,t,SH,400);v={team:t.map(m=>m.u),win:w.win,dealt:w.dealt,quick:1}}}catch(e){v=null}finally{C.setTiers(SNAP)}
   if(FBK.size>200)FBK.clear();FBK.set(k,{s:SNAP,v});return v}
 function bossPlanFor(bid,size,rule,elite,row=null,listPreview=false){

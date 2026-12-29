@@ -34,7 +34,7 @@ function bossIdleKey579(tag,snap,codeVer,mode575){
   const bid=+String(tag).split('|')[1]||0;
   const stage=C.bossStage(tag,snap)||'';
   const mKey=mode575&&Number.isInteger(mode575.tier)?mode575.tier+':'+(mode575.chroma?1:0):'';
-  return [codeVer,day,owner,tag,stage,mKey,C.roster91(snap),snap.bossWeather?.[bid]||'',snap.bossNight?1:0,C.bossOwnStamp647?.(snap,bid)||''].join('|');
+  return [codeVer,day,owner,tag,stage,mKey,C.bossModel677?.(snap),C.roster91(snap),snap.bossWeather?.[bid]||'',snap.bossNight?1:0,C.bossOwnStamp647?.(snap,bid)||'',C.bossSideStamp671?.(snap,bid)||''].join('|');
 }
 function matchIdleBoss579(tag,snap,codeVer,mode575){
   if(G.PCPIdle416?.matchBossCache579)return G.PCPIdle416.matchBossCache579(idleBossCache579,idleBossSingle579,tag,snap,codeVer,mode575);

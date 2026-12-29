@@ -7,7 +7,7 @@ function field(text,re){
   assert.ok(m,'missing field '+re);
   return m[1];
 }
-module.exports=function audit(game,zones,source){
+module.exports=function audit(game,zones,source,client){
   const start=game.indexOf('[{id:145,weather:"storm",hp:');
   const end=game.indexOf('.LegendZones={ZONES:',start);
   assert.ok(start>0&&end>start&&end-start<60000,'unrecognized zone list');
@@ -68,7 +68,7 @@ module.exports=function audit(game,zones,source){
   assert.deepEqual(Object.values(numbers(field(config,/HURT:(\{.+?\})/))),JSON.parse(field(source,/ENG_EL_HURT=(\[.+?\])/)).slice(1));
   assert.deepEqual(Object.values(numbers(field(config,/RESIST:(\{.+?\})/))),JSON.parse(field(source,/ENG_EL_RES=(\[.+?\])/)).slice(1));
   assert.equal(Object.keys(elite).length,70);
-  assert.equal(Object.keys(chroma).length,56);
+  assert.equal(Object.keys(chroma).length,client?.liveRage?71:client?64:56);
   const daily=numbers(field(game,/BOSS:\{HP:3\.3,POWER:\.7,BST_REF:500,HP_EXP:1\.8,POWER_EXP:1,ADJ:(\{.+?\})/));
   assert.deepEqual(daily,JSON.parse(field(source,/const ENG_RADJ=(.+?);/)));
   const places=field(game,/PLACES:\{(water:.+?)\},PLACES_BY_REGION:/);

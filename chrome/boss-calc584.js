@@ -866,7 +866,7 @@
       }
       return copy;
     });
-    return {t:'bossSizes667',bid:entry.bid,tier,chroma,team,night:!!SH.night,weather:SH.weather?.[entry.bid]||null};
+    return {t:'bossSizes667',bid:entry.bid,tier,chroma,team,...(ctx.SNAP?.legacyBoss677?{legacyBoss677:true}:{}),night:!!SH.night,weather:SH.weather?.[entry.bid]||null};
   }
   function costText667(row,delay){
     if(!row.wins)return '没打赢，无法估时';

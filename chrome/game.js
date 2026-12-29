@@ -300,7 +300,7 @@ const sim94=(()=>{
       if(!snap?.mons||!snap.seed)return null;
       const mons=PCC.bossMembers671(snap,bid,ids);
       if(mons.some(m=>!m))return null;
-      return PCP.inputHash(JSON.stringify([kind,PCC.BOSS_MODEL,PCP.ugOwner(snap),bid,mode,snap.bossNight,snap.bossWeather?.[bid],
+      return PCP.inputHash(JSON.stringify([kind,PCC.bossModel677(snap),PCP.ugOwner(snap),bid,mode,snap.bossNight,snap.bossWeather?.[bid],
         PCC.bossStage('boss|'+bid+'|6',snap),snap.dexShiny,snap.dexCaught,
         mons.map(m=>[m.u,m.i,m.l,m.r,m.s,m.b,m.taste,m.c,m.o])]));
     },
@@ -946,9 +946,24 @@ function eggSource422(s){
   }
   return s;
 }
+// Use the loaded client, not a preload for a different rollout. This
+// value is local to the tab. Never store it in the game's save.
+let bossClient677;
+function legacyBossClient677(){
+  if(bossClient677!==undefined)return bossClient677;
+  const src=document.querySelector('script[src*="/bundle/app."]')?.src||'';
+  const build=typeof globalThis.BUILD==='string'?globalThis.BUILD:'';
+  if(!src&&!build)return false;
+  const client=PCP.auditClient558?.(src,build);
+  if(!client?.known)return false;
+  return bossClient677=client.version==='0.6.351'||client.version==='0.6.353';
+}
 function undergroundSnap106(s){
   if(!s||s.lockOnly)return s;
-  return {...s,ugGoal:ugPreference,ugStart:ugStartPref602,program8:program8(),release106};
+  const view={...s,ugGoal:ugPreference,ugStart:ugStartPref602,program8:program8(),release106};
+  if(legacyBossClient677())view.legacyBoss677=true;
+  else if(bossClient677===false&&view.legacyBoss677)delete view.legacyBoss677;
+  return view;
 }
 let quietTeam34=false,boxRevision522=0,feedBusy576=false;
 const feedClick636=e=>feedBusy576&&!e.isTrusted&&e.target?.matches?.('button.dc-candy');
@@ -11704,7 +11719,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     try{
       const raw=rawSave();
       if(!raw)return false;
-      const snap=PCP.slim(JSON.parse(raw),{device:navigator.userAgent.slice(0,60)});
+      const snap=undergroundSnap106(PCP.slim(JSON.parse(raw),{device:navigator.userAgent.slice(0,60)}));
       if(!snap.seed?.id||snap.seed.since==null||!Array.isArray(snap.mons)||!snap.mons.length)return false;
       local36={pk,bid,raw,snap};return true;
     }catch(_){return false}
@@ -13056,7 +13071,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
   const memo507=new Map();
   const anon507=u=>String(u).startsWith('f:')?'lend440-'+PCP.inputHash(String(u)):u;
   function friendView507(snap,anon){
-    const view={...Object.fromEntries(['seed','mons','dexCaught','dexLost','dexShiny','bossNight','bossWeather','story',
+    const view={...Object.fromEntries(['seed','mons','dexCaught','dexLost','dexShiny','bossNight','bossWeather','legacyBoss677','story',
       'elite','mega','cur','raidDaily','ugGoal','ugStart','release106','program8','candy','league89',
       'autoSwitch','linkSide','travelTo','items','patternZone'].map(k=>[k,snap[k]])),
       team:snap.team?.map(anon),
@@ -13069,7 +13084,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
   }
   const friendRosterJson617=new WeakMap();
   function friendKey507(owner,day,target,msg){
-    const scope=JSON.stringify([owner,day,PCC.BOSS_MODEL]);
+    const scope=JSON.stringify([owner,day,PCC.bossModel677(msg.snap)]);
     if(scope507!==scope){memo507.clear();scope507=scope}
     const {snap,deadline,base,gen,id,reqId582,...input}=msg;
     const {seed,mons,items,under,candy,story,cur:curZone,bossWeather,bossNight,raidDaily,league89,patternZone,eventTeams,...restRules}=snap;
@@ -13208,7 +13223,8 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     const prevSlots=(prevSnap.eventTeams?.[target]||[]).map(String);
     const nextSlots=(nextSnap.eventTeams?.[target]||[]).map(String);
     if(prevSlots.length!==nextSlots.length||prevSlots.some((u,i)=>u!==nextSlots[i]))return false;
-    if(f?.k==='boss'&&(PCC.bossSideStamp671(nextSnap,f.bid)!==PCC.bossSideStamp671(prevSnap,f.bid)||
+    if(f?.k==='boss'&&(!!nextSnap.legacyBoss677!==!!prevSnap.legacyBoss677||
+       PCC.bossSideStamp671(nextSnap,f.bid)!==PCC.bossSideStamp671(prevSnap,f.bid)||
        PCC.bossStage('boss|'+f.bid+'|6'+(f.elite?'|e':''),nextSnap)!==PCC.bossStage('boss|'+f.bid+'|6'+(f.elite?'|e':''),prevSnap)||
        nextSnap.bossNight!==prevSnap.bossNight||
        (nextSnap.bossWeather?.[f.bid]||null)!==(prevSnap.bossWeather?.[f.bid]||null)))return false;

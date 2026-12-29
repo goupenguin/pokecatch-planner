@@ -6,7 +6,9 @@ const builds=[
  {id:'06351',version:'0.6.351',build:'ab134b0fa7',tail:'ft().catch(Ga)}()})();',name:'Os',
   hash:'a01ad7ce1a7f443b350689f72798802ebdee72b76c618d8e12c45731b1923ee4'},
  {id:'06353',version:'0.6.353',build:'fcec65bbe0',tail:'ft().catch(ja)}()})();',name:'As',
-  hash:'a8d6877e98abb0276c9a0520c0fdcd29f847709432fad74938eeda8596b06623'}
+  hash:'a8d6877e98abb0276c9a0520c0fdcd29f847709432fad74938eeda8596b06623'},
+ {id:'06354',version:'0.6.354',liveRage:true,build:'94ea9c5723',tail:'ht().catch(Ba)}()})();',name:'Rs',
+  hash:'a1d85fb417e219a91033558c1585adf8fa86c87c79a43aa329e50549142d033f'}
 ];
 const digest=source=>createHash('sha256').update(source).digest('hex');
 const byHash=hash=>builds.find(b=>b.hash===hash);

@@ -60,7 +60,9 @@ const end=harness.indexOf('// Check the two planner paths independently');
 assert(end>0);
 const {source,ctx,G,config,L,setup,regionList,current}=new Function('require','process',harness.slice(0,end)+
   'return {source,ctx,G,config,L,setup,regionList,current}')(require,process);
-const [mark,ending,params]=current?.version==='0.6.353'
+const [mark,ending,params]=current?.version==='0.6.354'
+  ?['for(const Bt of wt.fossils){const fa=a.nextFossil()','return ze}','(a,i,wt,ze)']
+  :current?.version==='0.6.353'
   ?['for(const zt of bt.fossils){const fa=a.nextFossil()','return _e}','(a,r,bt,_e)']
   :current?['for(const zt of wt.fossils){const pa=a.nextFossil()','return Fe}','(a,r,wt,Fe)']
   :['for(const Xs of _t.fossils){const Gs=t.nextFossil()','return Zs}','(t,r,_t,Zs)'];

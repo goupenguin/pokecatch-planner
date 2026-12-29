@@ -10,7 +10,8 @@ const source=read('calc.js'),zones=JSON.parse(source.match(/const LZT=(.+?);/)[1
 const pidgeot=70181,chapter=zones[pidgeot];
 assert.equal(chapter.mc,1);
 assert.equal(chapter.mg,undefined);
-assert.deepEqual(chapter.n,[7.4,0.896]);
+assert.deepEqual(chapter.n,[7.4,0.82]);
+assert.equal(chapter.p353,0.896);
 assert.equal(chapter.w,'gale');
 assert.equal(data.live.raids.length,10);
 assert.equal(new Set(data.live.raids.map(r=>r.mega)).size,10);
@@ -45,8 +46,23 @@ for(const f of ['giant-engine.js','candy-engine.js']){
 
 if(process.argv[2]){
   const official=fs.readFileSync(process.argv[2],'utf8');
-  assert.deepEqual(chapters(official),expected);
-  require('./bossdata441-audit.cjs')(official,zones,source);
+  const rows=chapters(official);
+  const client=require('./client673.cjs').byHash(require('node:crypto').createHash('sha256').update(official).digest('hex'));
+  const previous=client?!client.liveRage:rows.find(r=>r[1]===pidgeot)?.[3]===chapter.p353;
+  const reference=previous?structuredClone(zones):zones;
+  if(previous){
+    for(const z of Object.values(reference)){
+      if(z.mc&&typeof z.p353==='number')z.n[1]=z.p353;
+      else if(Array.isArray(z.p353)){
+        const [e,c]=z.p353;
+        const pairs=Array.from({length:5},(_,i)=>[Array.isArray(z.e[0])?z.e[i][0]:z.e[0],Array.isArray(e)?e[i]:e]);
+        z.e=pairs;
+        z.c[1]=c;
+      }
+    }
+  }
+  assert.deepEqual(rows,expected.map(row=>row.map((v,i)=>i===3?reference[row[1]].n[1]:v)));
+  require('./bossdata441-audit.cjs')(official,reference,source,client);
 }
 
 // Compare the same ordered party and trial stream with only the previous pair changed.

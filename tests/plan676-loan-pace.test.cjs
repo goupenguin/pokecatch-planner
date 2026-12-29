@@ -51,6 +51,8 @@ async function worker(offers=loans,opt={}){
  assert.equal(a.trial.wins,4000);assert.equal(a.currentTrial.meanWinSteps,80);
  assert.equal(a.trial.meanWinSteps,40);
  assert(record.some(x=>x.guest==='safe'&&x.n===512),'one candidate used every seat');
+ const sets=record.filter(x=>x.n===48).map(x=>x.k.split('/').sort().join('/'));
+ assert.equal(sets.length,new Set(sets).size,'one lineup used two slots for the same guest');
  console.log('PASS fastest short sample lost 1/4000, safe loan replaces it');
  // The winner of the short sample isn't always the quickest confirmed team.
  await check((g,n)=>sim(n,g==='fast'&&n===2000?55:{own:80,fast:20,safe:40,third:60}[g]),'safe');
@@ -94,4 +96,17 @@ async function worker(offers=loans,opt={}){
  const verify=C.raidReplay91(145,pick.team.map(k=>by.get(k)),C.shinyCtx(snap));
  assert.deepEqual(pick.trial,verify.trial);
  console.log('PASS real Zapdos',pick.borrowed,pick.currentTrial.meanWinSteps,pick.trial.meanWinSteps);
+ // These two real lineups both win every replay. The 512-fight favourite
+ // is slightly slower than the winner of the two independent full runs.
+ const close=[306,299,169].map((i,j)=>({...loan('b'+j,i),l:90+3*j}));
+ const final=await worker(close),ctx=C.shinyCtx(snap);
+ const sample=C.friends472(145,mons,close,ctx,C.BOSSRULE.plain,team);
+ const refMap=new Map([...mons,...close].map(m=>[m.u,m]));
+ const replay=r=>C.raidReplay91(145,r.team.map(u=>refMap.get(u)),ctx);
+ const previous=replay(sample),selected=replay(final);
+ assert.equal(sample.borrowed,'b0');assert.equal(final.borrowed,'b2');
+ assert.equal(previous.trial.wins,4000);assert.equal(selected.trial.wins,4000);
+ assert.deepEqual(selected.trial,final.trial);
+ assert(selected.trial.meanWinSteps<previous.trial.meanWinSteps);
+ console.log('PASS two unbeaten loans',previous.trial.meanWinSteps,selected.trial.meanWinSteps);
 })().catch(e=>{console.error(e);process.exitCode=1});

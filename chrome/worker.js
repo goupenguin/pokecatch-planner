@@ -66,6 +66,7 @@ onmessage=async e=>{const m=e.data;if(!m)return;
     try{
       await ensure((self.__PCP_BASE||'')+'data/',false,true);
       const {bid,tier,chroma,team,night,weather}=m;
+      PCC.setTiers(null,undefined,m);
       if(!PCC.canBossSizes667(bid,tier)||!PCC.setBattleMode(bid,tier,chroma))throw Error('mode');
       const sh={night,weather:{[bid]:weather},bonus:p=>p.bonus667||0};
       const result=PCC.bossSizes667(bid,team,sh,count=>postMessage({t:'sizeProgress667',count}));
