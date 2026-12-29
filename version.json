@@ -1,11 +1,10 @@
 {
-  "version": "6.5.39",
-  "summary": "糖果工厂六格逐位补查同形态高阶异色，奖励并列优先保留高阶异色；深度复核取消32支上限按本次名单校验完整性。",
-  "sha256": "68259c956b1bab893c45409c19365b558cf460ea1a9c76d388d4c3289fe74e5b",
-  "firefoxSha256": "fa672fa952d3d5b54d2678873ec30cf9f5ad84f8449e58b9a9f8b7100bf7c8c3",
-  "userscriptSha256": "83384f293a552658243e5b1ddb7680a7202c6bb7d9da4a84a8629c3f1bada082",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/4f94003424daba78d8c9caccb7f74d95ddb66eb4/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/4f94003424daba78d8c9caccb7f74d95ddb66eb4/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/4f94003424daba78d8c9caccb7f74d95ddb66eb4/pcplanner.user.js",
-  "revision": "4f94003424daba78d8c9caccb7f74d95ddb66eb4"
+  "version": "6.5.40",
+  "summary": "修复喂糖卡顿与中断、满级升阶按钮与原生入口、喂糖后拖队重排，补全双端全量前端E2E自检",
+  "sha256": "f6be7b7ccc3ccc0bbc4b00e782854cde5ef1bed0314b13d7d6d5794ac92f19df",
+  "firefoxSha256": "98ce9c706b0414f6bb3d746db94fe058505778d008eac17953d20c96584648ff",
+  "userscriptSha256": "99ceb18dba91d60f46e2233e230e3f2c508a638edab2384945597097d6302ba0",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
