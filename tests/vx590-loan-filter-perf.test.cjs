@@ -20,8 +20,12 @@ function load(src) {
   assert(C.setBattleMode(150,0,false));
   return {C, sh:C.shinyCtx(snap)};
 }
-const old = load(execFileSync('git',['show','5a072b3:chrome/calc.js'],{cwd:root,encoding:'utf8'}));
-const now = load(fs.readFileSync(path.join(root,'chrome/calc.js'),'utf8'));
+const historical = ref => load(execFileSync('git',['show',ref+':chrome/calc.js'],{cwd:root,encoding:'utf8',windowsHide:true}));
+// The 5.9 benchmark predates the official change in boss counterattacks.
+// Compare its two implementations under the same rules. Test live rules below.
+const old = historical('5a072b3fd8ce46c86c4cd5316adea94a044b1f87');
+const now = historical('d49acc12c925d7ecf57a92de4f07c4e6db355209');
+const live = load(fs.readFileSync(path.join(root,'chrome/calc.js'),'utf8'));
 
 // Poison/status-heavy offers crowd a low-BST, super-effective Sableye out
 // of the original top 24. No selected flag or special bonus tier can save it.
@@ -47,6 +51,23 @@ assert.deepEqual(fixed.team,replay.team);
 assert.deepEqual(fixed.trial,replay.trial);
 assert.equal(fixed.trial.n,512);
 console.log('PASS 73 offers, g111: '+missed.trial.wins+' -> '+fixed.trial.wins+'/512 wins, '+fixed.screened+' screens, cold '+cold.toFixed(2)+' ms');
+
+// With the current rules the best counter wins zero of the first 48.
+// It must still reach the 512-fight screen, with no duplicate placements.
+const previous = historical('9622819b66ed0a684e518790feba91acbcfda579');
+const rightNow = challenge(live,list),prior = challenge(previous,list);
+const verify = (engine,pick) => engine.C.raidReplay91(150,pick.team.map(uid=>five.concat(list).find(x=>x.u===uid)),engine.sh);
+assert.equal(rightNow.eligible,73);
+assert.equal(rightNow.checked,24);
+assert.equal(rightNow.screened,24);
+assert.equal(rightNow.borrowed,counter.u);
+assert.deepEqual(rightNow.trial,challenge(live,[counter]).trial);
+assert.equal(rightNow.trial.n,512);
+const prevFull=verify(previous,prior),liveFull=verify(live,rightNow);
+assert.equal(prevFull.trial.wins,58);assert.equal(liveFull.trial.wins,176);
+assert.equal(liveFull.trial.n,4000);
+assert.deepEqual(challenge(live,[...list].reverse()).team,rightNow.team);
+console.log('PASS LOAN679 73 offers, 24 unique screens, verified wins',prevFull.trial.wins,liveFull.trial.wins);
 
 // An unchanged winner is the parity case, independent of the regret fixture.
 const six = own.slice(0,6), base = six.map(m=>m.u), three = own.slice(0,3);
