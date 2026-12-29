@@ -1810,7 +1810,7 @@ unmount611();
   const style=document.createElement('style');style.dataset.pcp='keep-candy635';
   style.textContent=protectedRows635+' .sh-buy,'+protectedRows635+' .sh-price{display:none!important}'+
     protectedRows635+'::after{content:"已锁定 · 留作喂糖";display:block;grid-column:1/-1;padding:8px;color:#80e8c2;font-weight:700;text-align:center}'+
-    '#evt-pick[data-pcp-switch679],#evt-pick[data-pcp-switch679] *{animation:none!important;transition:none!important}';
+    '#evt-pick[data-pcp-switch679] .evt-pick *{animation:none!important;transition:none!important}';
   document.documentElement.append(style);
   onGlobal588(document,'click',e=>{
     if(e.target?.closest?.('button.sell')?.closest(protectedRows635)){
@@ -12825,7 +12825,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     if(!PREF.mark||!cur||(!cur.rec&&cur.f.k!=='ug')){pool.forEach(d=>d.style.display='none');return}
     // The native dialog scales in. Its first bounds do not describe the
     // settled slots, especially when economy mode suppresses later frames.
-    if(cur.f.k==='boss'&&pk.querySelector('.evt-pick')?.getAnimations?.().some(a=>a.animationName==='pop'&&a.playState==='running')){
+    if(pk.querySelector('.evt-pick')?.getAnimations?.().some(a=>a.animationName==='pop'&&a.playState==='running')){
       pool.forEach(d=>d.style.display='none');return;
     }
     // Measure all tiles before writing any outline. On a full ten-slot picker
@@ -15382,7 +15382,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     if(modal413)parentObs.observe(modal413,{attributes:true,attributeFilter:['class']});
   }
   function settled440(event){
-    if(chip&&cur?.f.k==='boss'&&event.target.classList.contains('evt-pick')&&visible(PKEL))paint(PKEL);
+    if(chip&&cur&&switchingPicker679!==PKEL&&event.target.classList.contains('evt-pick')&&visible(PKEL))paint(PKEL);
   }
   const bindPk=()=>{
     const el=el588('evt-pick');
@@ -16153,51 +16153,6 @@ let liveEta33;
     }catch(error){pickerProblem669(error);return '换队暂停 · '+error.message}
     finally{setTeamBusy=false;autoFree('set-team',lease20)}
   };
-  // 原生编队把队内拖动解释为插入。先对齐可保留的最长子序列，
-  // 让新队员直接落在能保留相对顺序的位置，避免补满后从头再挪一遍。
-  function nextEventMove(current,wanted,members,simple=false){
-    if(wanted.length>current.length||new Set(wanted).size!==wanted.length)throw Error('队伍格数或成员重复异常');
-    const keep=new Set(wanted),missing=wanted.filter(uid=>!current.includes(uid));
-    const first=wanted.findIndex((u,i)=>u!==current[i]);
-    if(first<0)return null;
-    const free=current.map(u=>!keep.has(u));
-    if(simple||current.length!==wanted.length){
-      if(!missing.length)return {uid:wanted[first],to:first};
-      const to=free.indexOf(true);
-      if(to<0)throw Error('没有可替换的位置');
-      return {uid:missing.includes(wanted[to])?wanted[to]:missing[0],to};
-    }
-    // Outgoing members and empty positions are wildcards for missing UIDs.
-    // A maximum alignment minimizes the insertion moves after all replacements.
-    const n=wanted.length,absent=new Set(missing);
-    const match=(i,j)=>current[i]===wanted[j]||free[i]&&absent.has(wanted[j]);
-    const length=Array.from({length:n+1},()=>new Uint8Array(n+1));
-    for(let i=n-1;i>=0;i--)for(let j=n-1;j>=0;j--)
-      length[i][j]=match(i,j)?1+length[i+1][j+1]:Math.max(length[i+1][j],length[i][j+1]);
-    const keepIndex=new Map();
-    for(let i=0,j=0;i<n&&j<n;){
-      if(match(i,j)){keepIndex.set(wanted[j++],i++);continue}
-      if(length[i+1][j]>=length[i][j+1])i++;else j++;
-    }
-    if(missing.length){
-      const to=free.indexOf(true);
-      // Use a real slot first. The game appends at the first gap.
-      const uid=missing.find(u=>keepIndex.get(u)===to)||missing.find(u=>!keepIndex.has(u));
-      if(to<0||!uid)throw Error('没有可替换的位置');
-      return {uid,to};
-    }
-    const j=wanted.findIndex(u=>!keepIndex.has(u)),uid=wanted[j];
-    const after=j?keepIndex.get(wanted[j-1])+1:0;
-    return {uid,to:after-(current.indexOf(uid)<after?1:0)};
-  }
-  // Check the final team first. Only clear incompatible outgoing members,
-  // never an intended member. Re-read all slot positions after each move.
-  function bossBlocker(current,wanted,members,rule){
-    const keep=new Set(wanted);
-    const missing=wanted.filter(uid=>!current.includes(uid));
-    return current.findIndex(uid=>uid&&!keep.has(uid)&&members.has(uid)&&
-      missing.some(next=>!PCC.teamLegal([members.get(uid),members.get(next)],rule)));
-  }
   fillRaid88=async(zone,uids,guard)=>{
     const teamKey='zone:'+zone;
     const matches=()=>{
@@ -16427,8 +16382,7 @@ let liveEta33;
       if(teamKey==='wb'&&uids.some(uid=>source.wb?.used?.[uid]))throw Error('成员今天已经出战');
       await globalThis.PCTeamSwitch630.runEvent({
         picker,read,slots,target:uids,members,rule,daily:loan?.daily,check,settle:opts.settle214,
-        legalZone:teamKey.startsWith('zone:')&&size===6?list=>PCC.teamLegal(list,rule):null,
-        legalCandy:teamKey==='candy'&&!loan?list=>PCC.teamLegal(list,rule):null,
+        legalTeam:list=>PCC.teamLegal(list,rule),
         progress:({type,uid,to})=>{
           const i=uids.indexOf(uid);
           if(type==='remove')sayProg('正在移出第 '+(to+1)+' 位队员');

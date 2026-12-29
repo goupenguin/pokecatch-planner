@@ -204,6 +204,12 @@ async function scene(page,c){
       a.EventTeam.open(c.id||c.key,cfg);
     };
     entry.onclick=open;
+    if(c.trusted){
+      window.pane633=pane;
+      entry.dataset.testEntry='true';
+      entry.style.cssText='position:fixed;top:65vh;left:65vw;z-index:99999';
+      return;
+    }
     if(!c.manual)test633.beginEdit447(entry,pane);
     entry.click();
     if(c.key==='candy')setTimeout(()=>pane.remove(),1);
@@ -222,6 +228,10 @@ async function scene(page,c){
     }
     window.pane633=pane;
   },c);
+  if(c.trusted){
+    const button=page.locator('[data-test-entry="true"]');
+    if(c.trusted==='tap')await button.tap();else await button.click();
+  }
   await page.waitForSelector('#evt-pick.open');
 }
 async function close(page){

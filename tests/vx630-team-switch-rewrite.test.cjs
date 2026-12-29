@@ -91,7 +91,8 @@ async function exercise(){
       if(at>=0)team.splice(at,1);else add(null);
     }else if(zone==='team'){
       drags++;
-      if(at>=0){team.splice(at,1);team.splice(slot,0,uid)}else add(slot);
+      if(main&&at>=0)[team[at],team[slot]]=[team[slot],team[at]];
+      else if(at>=0){team.splice(at,1);team.splice(slot,0,uid)}else add(slot);
     }else if(zone==='pc'&&at>=0)team.splice(at,1);
     else return;
     saves++;source.eventTeams[key]=team.slice();render();
@@ -108,7 +109,7 @@ async function exercise(){
     expect(input.value==='old'&&(opts.auto?!picker.classList.contains('open'):!lend.hidden),'restore '+k);
   }
   await run('under:0',3,['old','a'],['a','b','c'],{loan:true});
-  expect(taps===3&&drags===0,'retain matching subsequence');
+  expect(taps===1&&drags===2&&saves===3,'append, replace the departing card and insert without clearing the team');
   await run('under:1',3,[],['f:1','a','b'],{loan:true,turbo:true});
   await run('zone:150',6,['a','b'],own.slice(0,6),{loan:true,away:true});
   // A loan may arrive after a trainer change, trip or new linked region.

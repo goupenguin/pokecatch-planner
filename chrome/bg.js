@@ -952,7 +952,7 @@ function readMatchingFriends662(m,s,send,kind){
 // VX567: Native moz-extension:// worker proxy for Firefox MV2 / Firefox Android Nightly.
 // Content-script blob:https:// workers in Gecko cannot reliably importScripts/fetch
 // moz-extension:// scripts/JSONs and can race synchronous URL.revokeObjectURL.
-const BG_PORT_FILES567=new Set(['worker.js','evtworker.js','candy-worker.js','save-worker.js','farm-worker.js','market221.js','blocworker.js','giant-worker.js','away306.js']);
+const BG_PORT_FILES567=new Set(['worker.js','evtworker.js','candy-worker.js','save-worker.js','farm-worker.js','market221.js','giant-worker.js','away306.js']);
 // Keep only fixed call-site tags and error classes, never payloads or URLs.
 // Lazily allocated so early import failures can be recorded too.
 function bgSwallow588(tag,err){

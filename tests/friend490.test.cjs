@@ -12,8 +12,8 @@ function take(x,y,start=0){
 const src=take('function friendSlots472','let fillOpenPicker')+take('function ugGain514','(function(){')+
  take('function validEntry411','// Several activities')+
  take('function arReadSave(','function advNow')+take('function owner179(','function eligible179')+
- take('function pickerProblem669(','function nextEventMove')+
- take('const valid=()=>s.friend472===a&&matches()', 'const finish=text=>',game.indexOf('function friendLane472'))+
+ take('function pickerProblem669(','fillRaid88=async(')+
+ take('const valid=()=>s.friend472===a&&matches()', 'const finish=',game.indexOf('function friendLane472'))+
  take('const priorityTag633=', ';\n')+';\n'+
  take('const apply=async(data,cached=false)=>','const previous=memo507.get(key);',game.indexOf('function friendLane472'))+
  'worker.onmessage=({data})=>apply(data);';

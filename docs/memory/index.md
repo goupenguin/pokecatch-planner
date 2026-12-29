@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|CF682|6.5.44 糖果工厂 方块 重复换人 调位 借宠 分栏 手动接管 绿框 重复注入 planEventOps|chrome/team-switch630.js chrome/game.js chrome/evtworker.js chrome/bg.js|tests/cf682-picker.ui.cjs tests/cf682-party.ui.cjs tests/cf682-split.ui.cjs tests/cf682-workers.test.cjs tests/audit677-permutations.test.cjs tests/vx588-app-hygiene.test.cjs QA-CF682.md|
 |AWAY685|离线 捕获 自动 首领 异色 标题页 第一球 等待 继续 入包|chrome/game.js chrome/away306.js chrome/giant-engine.js chrome/calc.js|tests/away685.official.cjs tests/away685.ui.cjs QA-AWAY685.md|
 |BOSS677|离线 捕获 首领 普通传说 第一球 自动筛选 关页 计时 回执|chrome/game.js chrome/away306.js chrome/away310.js chrome/bg.js scripts/classic-build.cjs|tests/boss677.guard.test.cjs tests/boss677.official.cjs tests/boss677.rates.cjs tests/boss677.chrome.cjs tests/boss677.firefox.cjs tests/boss677.repeated.cjs QA-BOSS677.md|
 |UPD682|6.5.41 旧版 更新 指路 横幅 updates.json Firefox 迁移 兼容|scripts/classic-build.cjs chrome/bg.js chrome/app.js|tests/legacy-update-bridge682.test.cjs tests/update431.test.cjs QA-6.5.41.md|
