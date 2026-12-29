@@ -6,6 +6,8 @@ const {spawn}=require('node:child_process'),{StringDecoder}=require('node:string
 const {app,host,gameFile,document677}=require('./boss677.browser-fixture.cjs');
 const root=path.resolve(process.env.PCP_DIST633||'dist/boss677'),ext=path.resolve(process.env.EXT669||'chrome');
 const has=x=>process.argv.includes(x),runtime=has('runtime'),packed=has('packed'),account=has('account');
+const timerOnly=has('timer'),blocked=has('blocked'),unknown=has('unknown');
+const scriptURL=unknown?gameFile.replace('a1d85fb417','deadbeef00'):gameFile;
 const script=process.argv.includes('script'),mode=process.argv.includes('first')?'first':process.argv.includes('ten')?'10':'5';
 const retry=process.argv.includes('retry'),abort=process.argv.includes('abort'),cancel=process.argv.includes('cancel'),live=process.argv.includes('live');
 const outage=process.argv.includes('outage'),tablet=process.argv.includes('tablet'),desktop=process.argv.includes('desktop');
@@ -58,7 +60,7 @@ async function serve({requestId,request},id){
     return call('Fetch.fulfillRequest',{requestId,responseCode:200,responseHeaders:[{name:'Date',value:new Date().toUTCString()}]},id);
   }
   if(url===host){type='text/html';content=body;loadCount++}
-  else if(url===gameFile){type='text/javascript';content=app}
+  else if(url===scriptURL){type='text/javascript';content=app}
   else if(url===host+'fixture.js'){type='text/javascript';content=fs.readFileSync('pcplanner.user.js','utf8')}
   else if(url.startsWith(host)&&/\.(png|svg|webp|gif)$/.test(url)){type='image/png';content=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=','base64')}
   else return call('Fetch.failRequest',{requestId,errorReason:'Failed'},id);
@@ -66,7 +68,7 @@ async function serve({requestId,request},id){
 }
 async function test(){
   const plain=has('plain');
-  body=document677({mode,live,retry,script,abort,packed,runtime,account,plain});
+  body=document677({mode,live,retry,script,abort,packed,runtime,account,plain}).replace(gameFile,scriptURL);
   const target=await until(async()=>(await tabs()).find(t=>t.url==='about:blank'),'initial tab');
   const setup=async targetId=>{
     const h=await attach(targetId);
@@ -85,13 +87,39 @@ async function test(){
   console.log('ready',await g.js('['+btn+'.disabled,document.hidden,document.querySelector("[data-pcp=boss-live]").innerText.slice(-72)]'));
   await g.shot('boss677-'+label);
   const searchStart=Date.now();
-  await g.click(btn);
-  const tab=await until(async()=>(await tabs()).find(t=>t.targetId!==target.targetId&&(script?t.url==='about:blank':t.url.includes('/away310.html'))),'timer');
+  if(unknown){
+    assert(await g.js(btn+'.disabled'));
+    assert(await g.js('document.querySelector("[data-pcp=boss-live]").innerText.includes("版本未核对")'));
+    console.log('PASS unverified client blocked');
+    if(!timerOnly)return;
+  }
+  if(blocked){assert(script);await g.js('window.open=()=>null')}
+  if(timerOnly){
+    await g.click('document.querySelector("[data-pcp=boss-live] summary")');
+    await wait(400);
+    await g.click('[...document.querySelectorAll("[data-pcp=boss-live] button")].find(b=>b.textContent==="只计时")');
+  }else await g.click(btn);
+  if(blocked){
+    await until(()=>g.js('document.querySelector("[data-pcp=boss-live]").innerText.includes("请允许打开计时页")'),'blocked popup');
+    assert.equal(loadCount,1);assert.equal((await tabs()).length,1);
+    assert.equal(await g.js("localStorage.getItem('pcpAwayReceipt677')"),null);
+    console.log('PASS popup blocked, game retained');return;
+  }
+  const tab=await until(async()=>(await tabs()).find(t=>t.targetId!==target.targetId&&(script?t.url==='about:blank':t.url.includes(timerOnly?'/away309.html':'/away310.html'))),'timer');
   const h=await attach(tab.targetId);
   await h.send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
   const status=()=>h.js('document.body?.innerText||""');
   await wait(1800);
   console.log('hidden',await g.js('document.hidden'),'helper',await status());
+  if(timerOnly){
+    assert.match(await status(),/北京时间/);
+    assert((await tabs()).some(t=>t.targetId===target.targetId&&t.url===host));
+    await h.shot('boss677-timer-'+label);
+    await h.click('document.querySelector("a")');
+    await until(()=>g.js('!document.hidden'),'original game');
+    assert.equal(loadCount,1);assert.equal(await g.js("localStorage.getItem('pcpAwayReceipt677')"),null);
+    console.log('PASS timer only, original game kept');return;
+  }
   if(script&&retry){
     await wait(3500);
     if((await status()).includes('浏览器限制了自动切页')){

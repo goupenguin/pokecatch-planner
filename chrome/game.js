@@ -19211,8 +19211,9 @@ const now=Date.now();
   let search310;
   const bundle677='https://pokecatch-online.app/bundle/app.a1d85fb417.js';
   function known677(){
-    const scripts=[...document.scripts].map(t=>t.src).filter(src=>/^https:\/\/pokecatch-online\.app\/bundle\/app\.[\da-f]+\.js(?:\?|$)/.test(src));
-    return scripts.length?scripts.every(src=>src.split('?')[0]===bundle677):!!performance.getEntriesByName(bundle677).length;
+    const scripts=[...document.scripts].map(t=>t.src).filter(src=>src?.startsWith('https://pokecatch-online.app/bundle/app.'));
+    return scripts.length?scripts.every(src=>src.split('?')[0]===bundle677):
+      performance.getEntriesByName(bundle677).some(entry=>entry.initiatorType==='script');
   }
   function snapshot310(){
     if(!known677())throw Error('游戏版本尚未核对，保留游戏页');
@@ -19220,7 +19221,7 @@ const now=Date.now();
     if(dead()||paused||saving110()||conflict103()||document.querySelector('#modal-root.open,.modal:not([hidden])'))throw Error('游戏暂停或有弹窗');
     const raw=rawSave(),s=JSON.parse(raw),a=s?.adv,z=a?.zone,b=a?.battle;
     if(!s?.trainer?.id||!s.trainer.since||!Number.isSafeInteger(s.lastTick)||!(s.lastTick>0)||!s.team?.length||
-       !z||z.elite||z.chroma||z.mcap||z.mch||z.wb||z.riddle||+z.id===493||PCP.megaIds417.includes(+z.id)||
+       !z||z.elite||z.chroma||z.mcap||z.mch||z.wb||z.roam||z.mega||z.riddle||+z.id===493||PCP.megaIds417.includes(+z.id)||
        a.pending||a.paused||a.event||a.tower||a.league||b?.roam||b?.raid||b?.megaRaid||b?.enemies?.some(e=>e.shiny)||PCP.wildShinyEnemy(a)||
        b&&!(b.kind==='static'&&+b.zone===+z.id||b.kind==='wild'&&a.nodes?.[a.node]?.way))throw Error('仅限普通传说捕获战，已保留游戏页');
     const target=+(z.foe??z.id);
