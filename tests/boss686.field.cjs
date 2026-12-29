@@ -4,8 +4,9 @@ const pw=require(process.env.PCP_PLAYWRIGHT||'playwright'),fs=require('node:fs')
 const {app,host,gameFile,document677}=require('./boss677.browser-fixture.cjs');
 const root=path.resolve(process.env.PCP_DIST633||'dist/boss677'),ext=path.resolve(process.env.EXT669||'chrome'),ver=JSON.parse(fs.readFileSync(path.join(ext,'manifest.json'))).version;
 const tag=process.argv[2],n=Number(process.argv[3]||1),jobs=Number(process.argv[4]||3);
-assert(/^[A-Za-z0-9_-]{3,26}$/.test(tag)&&Number.isInteger(n)&&n>=1&&n<=20&&jobs>=1&&jobs<=5&&Number.isInteger(jobs));
-assert.equal(ver,require('../chrome/manifest.json').version);
+const reportOnly=process.argv.includes('--report');
+assert(typeof tag==='string'&&/^[A-Za-z0-9_-]{3,26}$/.test(tag)&&Number.isInteger(n)&&n>=1&&n<=20&&jobs>=1&&jobs<=5&&Number.isInteger(jobs));
+assert.equal(ver,JSON.parse(fs.readFileSync('chrome/manifest.json')).version);
 const hash=require('node:crypto').createHash('sha256').update(fs.readFileSync(path.join(ext,'game.js'))).digest('hex');
 assert(fs.readFileSync('chrome/game.js').equals(fs.readFileSync(path.join(ext,'game.js'))),'game.js differs from checkout');
 // Run with a new tag per build. A .started file without a result is deliberately never retried.
@@ -83,6 +84,7 @@ async function run({key,mode}){
   row=JSON.parse(fs.readFileSync(out));assert.equal(row.ver,ver);assert.equal(row.hash,hash);assert.equal(row.mode,mode);assert.equal(row.key,key);
  }
  else{
+  assert(!reportOnly,'missing result '+key);
   fs.writeFileSync(name+'.started',new Date().toISOString(),{flag:'wx'});
   row=await trial(mode,key);
   fs.writeFileSync(out,JSON.stringify(row),{flag:'wx'});
@@ -92,13 +94,24 @@ async function run({key,mode}){
 (async()=>{
  for(const {key} of queue){
   const name=path.join(root,key);
+  if(reportOnly)assert(fs.existsSync(name+'.json'),'missing result '+key);
   if(!fs.existsSync(name+'.json'))assert(!fs.existsSync(name+'.started'),'unfinished trial '+key);
   else assert.equal(JSON.parse(fs.readFileSync(name+'.json')).hash,hash,'different build '+key);
  }
  await Promise.all(Array.from({length:jobs},async()=>{while(queue.length)await run(queue.shift())}));
  for(const mode of ['first','5','10']){
   const set=rows.filter(x=>x.mode===mode);
-  console.log('TOTAL',mode,set.length,'matched',set.filter(r=>r.found).length,'checked',set.filter(r=>r.verified).length,'5min',set.filter(r=>r.verified&&r.wall<=300000).length,'10min',set.filter(r=>r.verified&&r.wall<=600000).length);
+  console.log('TOTAL',mode,set.length,'matched',set.filter(r=>r.found).length,'checked',set.filter(r=>r.verified).length,
+    '5min',set.filter(r=>r.verified&&r.wall<=300000).length,'10min',set.filter(r=>r.verified&&r.wall<=600000).length,
+    'other catches',set.filter(incidental).length,
+    'first since click',set.filter(r=>(r.verified||incidental(r))&&r.pre===0&&r.actual===1).length);
  }
- if(rows.some(r=>r.errors||!r.timed||!r.verified&&!(r.turns===30&&!r.found&&r.note?.includes('筛选结束'))))process.exitCode=1;
+ if(rows.some(r=>r.errors||!r.timed||!r.verified&&!incidental(r)&&
+    !(r.turns===30&&!r.found&&!r.got&&!r.claimed&&r.note?.includes('筛选结束'))))process.exitCode=1;
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+// Live play resumes briefly between misses. A new catch here stops the plugin
+// but must never count as a successful offline forecast.
+function incidental(r){
+ return r.found===false&&r.pred===0&&r.got&&r.claimed&&r.reported===0&&!r.verified&&r.actual>0;
+}
