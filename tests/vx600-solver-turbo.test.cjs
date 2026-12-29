@@ -4,10 +4,13 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {execFileSync} = require('node:child_process');
 const root = path.resolve(__dirname, '..');
-const modules = ['compute','tower','cf','graduation403'];
-const gameData = Object.fromEntries(
-  'dex species moves bloc wbstats evo boss xp live ug wild wx taste meta story route rewards whole403 shortlist403 endgame565 special'
-    .split(' ').map(k => [k, require('../chrome/data/'+k+'.json')]));
+// VX600 predates the switch to twelve themes. Never run its six-theme
+// enumerator with a newer catalog: four bays would expand to 12P8 states.
+const refs = ['702fcea42b1778c63c118d67f7ed11e5d08b1d94','364f32479cfa2c35f6eb2d1886e8cd34e21c8cbe'];
+const catalog = 'dex species moves bloc wbstats evo boss xp live ug wild wx taste meta story route rewards whole403 shortlist403 endgame565 special'.split(' ');
+const read = (ref,file) => ref
+  ? execFileSync('git',['show',ref+':chrome/'+file],{cwd:root,encoding:'utf8',maxBuffer:16*1024*1024,windowsHide:true})
+  : fs.readFileSync(path.join(root,'chrome',file),'utf8');
 const day = '2026-12-26', now = Date.parse(day+'T12:00:00Z');
 // Synthetic late-game roster, deliberately spread across all six regions.
 function fixture() {
@@ -24,7 +27,7 @@ function fixture() {
     elite:{150:{t:5,cx:{won:0,caught:0}}}, tower:{top:60,bp:500,paid:{}}, eventTeams:{}, items:{}
   };
 }
-function load(base) {
+function load(ref) {
   // Separate closure and catalog per build, including all engine and planner caches.
   // Pin the game clock (including the underground reset), never the benchmark clock.
   const env = {Date:class extends Date {
@@ -32,15 +35,15 @@ function load(base) {
     static now(){return now;}
   },performance};
   for(const name of ['combat-core569','engine-data570','turn-order','core','calc','compute','bloc','cf','graduation403','tower-engine','tower']) {
-    const file = 'chrome/'+name+'.js';
-    const src = base && modules.includes(name)
-      ? execFileSync('git',['show','702fcea:'+file],{cwd:root,encoding:'utf8'})
-      : fs.readFileSync(path.join(root,file),'utf8');
+    const file = name+'.js';
+    const src = read(ref,file);
     const imports = Object.keys(env);
     new Function('module','self','window','globalThis',...imports,src+'\n//# sourceURL='+file)(undefined,env,env,env,...imports.map(k=>env[k]));
   }
   const {PCC:C,PCJ:J,PCB:B,PCF:F,PCT:T,PCGraduate:G} = env;
-  const D = structuredClone(gameData);
+  const D = Object.fromEntries(catalog.map(k=>[k,JSON.parse(read(ref,'data/'+k+'.json'))]));
+  assert.equal(Object.keys(D.ug.biomes).length,ref?6:12,'catalog mismatch');
+  assert.deepEqual([...C.UG_THEMES].sort(),Object.keys(D.ug.biomes).sort(),'engine and catalog must agree');
   D.live.routes105=D.route;
   C.setData(D); J.setData(D); B.set(D.bloc); B.setMoves(D.moves); F.set(D.bloc,D.moves,D.species,D.evo);
   return (s,{ver='5.9.0',picks=[],date=day,used=0,fixed=false}={}) => {
@@ -56,7 +59,12 @@ function load(base) {
     };
   };
 }
-const a=load(true), b=load(false);
+// Isolate the current catalog from the two legacy engines and their caches.
+// Run it first, so a legacy timing failure cannot mask a current regression.
+const live=process.argv.includes('--current');
+if(!live)execFileSync(process.execPath,['--max-old-space-size=512',__filename,'--current'],
+  {cwd:root,stdio:'inherit',windowsHide:true});
+const a=load(live?null:refs[0]), b=live?null:load(refs[1]);
 const labels=Object.keys(a(fixture()));
 const timings={A:[],B:[]};
 const total=xs=>xs.reduce((x,y)=>x+y,0);
@@ -97,6 +105,16 @@ function check(r){
   assert(r.cf_best.payout.mean>0);
   assert(r.grad_bloc.rows.length>=10&&r.grad_bloc.now.team.length===10);
   for(const boss of [r.boss_150,r.raid_73831])assert(boss.team.length===6&&boss.trial.n>0&&!boss.quick);
+}
+if(live){
+  for(const visit of [0,1,10,11]){
+    const {results}=measure(a,visit);
+    check(results);
+    const ids=results.ug_day.route.flatMap(r=>r.team);
+    assert.equal(new Set(ids).size,30,'do not plan the same member twice');
+  }
+  console.log('PASS current build: twelve themes, 480 members, 10 trips, cold, repeat and changed roster');
+  return;
 }
 for(let round=0;round<9;round++){
   const first=round*2;

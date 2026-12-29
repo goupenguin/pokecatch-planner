@@ -4317,7 +4317,10 @@ C.friends472=(bid,own,offers,sh,rule,base,deadline582=0,pace=null)=>{
     equivalent.set(key,row);guests.push(row);
   }
   if(!guests.length)return result;
-  const ranked=Array.from(pool.values(),m=>({m,v:score(engUnitOf(m,id,bi,sh))})).sort((a,b)=>b.v-a.v);
+  // With exactly five legal owners the only refill is a permutation of
+  // those five and the guest. A zone battle canonicalizes that order.
+  const fixedFive=LZT[id]&&start.length===5&&pool.size===5;
+  const ranked=fixedFive?null:Array.from(pool.values(),m=>({m,v:score(engUnitOf(m,id,bi,sh))})).sort((a,b)=>b.v-a.v);
   const trials=[];
   function screen(t,guest){
     if(t.length!==6||!C.teamLegal(t,rule))return;
@@ -4338,6 +4341,10 @@ C.friends472=(bid,own,offers,sh,rule,base,deadline582=0,pace=null)=>{
         const t=start.slice();t[j]=guest;screen(t,guest);
       }
     }
+    if(fixedFive){
+      if(trials.length!==before)result.checked+=count;
+      continue;
+    }
     // A guest can conflict with several starters. Refill from the entire roster.
     const t=[guest];
     for(const {m} of ranked){
@@ -4350,7 +4357,7 @@ C.friends472=(bid,own,offers,sh,rule,base,deadline582=0,pace=null)=>{
     let repeated=first&&first[0]===guest&&first.every((m,j)=>m===t[j]);
     // The zone simulator sorts the same six members before combat. A
     // differently ordered refill must not displace another candidate.
-    if(!repeated&&pace&&LZT[id]&&t.length===6){
+    if(!repeated&&LZT[id]&&t.length===6){
       for(let i=before;i<trials.length;i++)if(trials[i].t.every(m=>t.includes(m))){repeated=true;break}
     }
     if(!repeated)screen(t,guest);
@@ -4361,11 +4368,14 @@ C.friends472=(bid,own,offers,sh,rule,base,deadline582=0,pace=null)=>{
     if(trials.length!==before)result.checked+=count;
   }
   result.screened=trials.length;
-  // Keep the original three placements. With a verified unbeaten team,
-  // reserve a chance for two other guests even if one dominates all three.
+  // Keep the original three placements. A 48-fight sample can miss all
+  // wins for a difficult boss. Also test the best damage dealer once.
   trials.sort((a,b)=>b.win-a.win||tempoRank514(a,b)||b.dealt-a.dealt);
   const shortlist=trials.slice(0,3);
-  if(pace){
+  if(trials.length>3&&trials[0].win<1){
+    const damage=trials.reduce((best,row)=>row.dealt>best.dealt?row:best);
+    if(!shortlist.includes(damage))shortlist.push(damage);
+  }else if(pace){
     const seen=new Set(shortlist.map(x=>x.guest.u));
     for(const row of trials){
       if(seen.size>=3||row.win!==1)break;

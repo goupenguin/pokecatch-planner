@@ -1,11 +1,11 @@
 {
-  "version": "6.5.35",
-  "summary": "慢设备换队提速减卡，修复缺宠全箱滚动与好友切页",
-  "sha256": "e5ef7983ddd8f446a108881af51e42c8b10ce5af2728ebe756d0d1ed88f58068",
-  "firefoxSha256": "c3b28d78e4e17dd03185c67330d2d559b8d3a2ba1cf69c80d987f850f879b5ca",
-  "userscriptSha256": "a2a8e733cc643299d48c652f08eaf94282ba42744a98b443a54454516d83a8f6",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/86777ce0c68207702057c85ef9aabe7a88f0883c/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/86777ce0c68207702057c85ef9aabe7a88f0883c/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/86777ce0c68207702057c85ef9aabe7a88f0883c/pcplanner.user.js",
-  "revision": "86777ce0c68207702057c85ef9aabe7a88f0883c"
+  "version": "6.5.36",
+  "summary": "首领借宠五只补位4000场复测与不重排，超时保留原队可续换，难关首领初筛补查高伤",
+  "sha256": "b1204d72a703262b27f9edc9e44ffa38dc4731befc564c380ac3f41278bcd24d",
+  "firefoxSha256": "634c4a780263c6e8d3a05e2a2f0ea01beb021df7ae3655c5ec2f3b622b834add",
+  "userscriptSha256": "c6d9c22d389c7de4f14c24cc720cbabf502e8ce61a3983f208ea6a3d970a163e",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/a469d3f0f9d1e0526ce7878c8ac4c93ddc6e6cdf/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/a469d3f0f9d1e0526ce7878c8ac4c93ddc6e6cdf/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/a469d3f0f9d1e0526ce7878c8ac4c93ddc6e6cdf/pcplanner.user.js",
+  "revision": "a469d3f0f9d1e0526ce7878c8ac4c93ddc6e6cdf"
 }

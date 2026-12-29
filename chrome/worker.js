@@ -141,7 +141,12 @@ onmessage=async e=>{const m=e.data;if(!m)return;
         const ready=current.length===6&&current.every(Boolean)&&PCC.teamLegal(current,rule);
         let base=m.team||[];
         let unifiedReplay582=null,tempoReady647=!!m.tempo647;
-        if(base.length!==6||base.some(u=>!rows.has(String(u))||rows.get(String(u)).borrowed)){
+        // In a zone with only five eligible owners there is no other group
+        // to search. Keep the five visible slots in place when adding a guest.
+        if(own.length===5&&PCC.isZoneBoss671(bid)&&PCC.teamLegal(own,rule)){
+          const shown=current.length===5&&current.every(x=>x&&!x.borrowed)&&PCC.teamLegal(current,rule);
+          base=(shown?current:own).map(x=>x.u);
+        }else if(base.length!==6||base.some(u=>!rows.has(String(u))||rows.get(String(u)).borrowed)){
           const job560={k:'boss',bid,size:6,rule,...(rule?.elite?{elite:1}:{}),...(mode575?{mode575}:{}),noUps:1};
           const unified560=PCJ.run(job560,PCC.availableBoss496(s,own,bid),m.ver||'unified560');
           PCC.setTiers(s);
@@ -172,15 +177,15 @@ onmessage=async e=>{const m=e.data;if(!m)return;
             }
           }
         }
-        const replayMemo582=new Map();
+        const replayMemo582=new Map(),replayKey=uids=>JSON.stringify(uids.map(String));
         const replayOnce582=(uids,teamObjs)=>{
-          const rk=JSON.stringify(uids.map(String));
+          const rk=replayKey(uids);
           if(replayMemo582.has(rk))return replayMemo582.get(rk);
           const rr=PCC.raidReplay91(bid,teamObjs,sh);
           replayMemo582.set(rk,rr);
           return rr;
         };
-        if(unifiedReplay582)replayMemo582.set(JSON.stringify(base.map(String)),unifiedReplay582);
+        if(unifiedReplay582)replayMemo582.set(replayKey(base),unifiedReplay582);
         const baseTeam560=base.length===6&&base.every(u=>rows.has(String(u)))?base.map(u=>rows.get(String(u))):null;
         if(baseTeam560&&!PCC.teamLegal(baseTeam560,rule))throw Error('自有队已变化');
         const baseReplay560=baseTeam560?replayOnce582(base,baseTeam560):null;
@@ -188,22 +193,30 @@ onmessage=async e=>{const m=e.data;if(!m)return;
         const unbeaten=PCC.bossPerfect514?.(baseReplay560,4000)||PCC.bossPerfect514?.(currentReplay,4000);
         // Reuse only within this request. The preferred subset has the
         // same opponent, stats, ordered IDs and simulation seeds.
-        const screenMemo=unbeaten&&lockedOffers.length&&!only?new Map():null;
+        const screenMemo=lockedOffers.length&&!only?new Map():null;
         let limited676=false;
+        const canReplay=ids=>Date.now()<dl582-900||replayMemo582.has(replayKey(ids));
         function compareLoans(list,priorityOnly=false){
-          const pace=unbeaten&&list.length?{teams:[],limited:false,screenMemo}:null;
+          const pace=list.length?{teams:[],limited:false,screenMemo}:null;
           const pick=PCC.friends472(bid,own,list,sh,rule,base,dl582,pace);
           if(!pick||!pace)return pick;
           limited676||=pace.limited;
+          // A loan can create the first perfect team, including when only
+          // five owned members are available. Keep the win-first path for
+          // ordinary challengers, but never promote a short perfect score.
           // The quick ranking has no vote in the final time. Compare every
           // qualified challenger to the same real teams, not the last winner.
-          let best=null;
+          let best=null,mostWins=null;
           for(const row of pace.teams.sort((a,b)=>a.steps-b.steps)){
-            if(Date.now()>=dl582-900){limited676=true;break}
+            if(!canReplay(row.team)){limited676=true;continue}
             const team=row.team.map(u=>rows.get(String(u)));
             if(!team.every(Boolean)||!PCC.teamLegal(team,rule))continue;
             const rr=replayOnce582(row.team,team);
-            if(!PCC.bossPerfect514(rr,4000))continue;
+            if(!PCC.bossPerfect514(rr,4000)){
+              if(!unbeaten&&(!mostWins||rr.win>mostWins.win))
+                mostWins={team:row.team,borrowed:row.borrowed,win:rr.win,trial:rr.trial};
+              continue;
+            }
             if(!priorityOnly){
               if(PCC.bossPerfect514(baseReplay560,4000)&&!PCC.bossUpgrade514(rr,baseReplay560))continue;
               if(ready&&(!PCC.bossUpgrade514(rr,currentReplay)||row.team.every(u=>m.current.includes(String(u)))))continue;
@@ -212,10 +225,21 @@ onmessage=async e=>{const m=e.data;if(!m)return;
               best={team:row.team,borrowed:row.borrowed,win:rr.win,trial:rr.trial};
           }
           // Never hand an unconfirmed short-sample winner to the picker.
+          if(best)return {...pick,...best};
+          if(!unbeaten){
+            if(mostWins)return {...pick,...mostWins};
+            if(pick.borrowed!=null&&!canReplay(pick.team)){limited676=true;return null}
+            return pick;
+          }
           const fallback=baseReplay560||currentReplay;
-          return {...pick,...(best||{team:(baseReplay560?base:m.current).slice(),borrowed:null,win:fallback.win,trial:fallback.trial})};
+          return {...pick,team:(baseReplay560?base:m.current).slice(),borrowed:null,win:fallback.win,trial:fallback.trial};
         }
         result=compareLoans(offers);
+        if(limited676&&result?.team?.length!==6){
+          const fallback=currentReplay||baseReplay560;
+          if(!fallback){reply582({error:'借宠还没比完',limited676:true});return}
+          result={team:(currentReplay?m.current:base).slice(),borrowed:null,win:fallback.win,trial:fallback.trial};
+        }
         if(!result?.team||result.team.length!==6)throw Error('可上场成员不足');
         const zi575=PCC.zoneInfo(bid);
         if(zi575)result.mode575={tier:zi575.tier||0,chroma:!!zi575.chroma};
@@ -226,9 +250,9 @@ onmessage=async e=>{const m=e.data;if(!m)return;
         const candTeam560=result.team.map(u=>rows.get(String(u)));
         const candHasBorrow560=candTeam560.some(m=>m?.borrowed);
         let nextReplay560=null;
-        if(candHasBorrow560&&baseReplay560){
+        if(candHasBorrow560){
           nextReplay560=replayOnce582(result.team,candTeam560);
-          const beatsOwned560=nextReplay560.win>baseReplay560.win&&nextReplay560.streams?.every((w,i)=>w>=baseReplay560.streams[i])||
+          const beatsOwned560=!baseReplay560||nextReplay560.win>baseReplay560.win&&nextReplay560.streams?.every((w,i)=>w>=baseReplay560.streams[i])||
             PCC.bossUpgrade514(nextReplay560,baseReplay560);
           if(!beatsOwned560){
             Object.assign(result,{team:base.slice(),borrowed:null,win:baseReplay560.win,trial:baseReplay560.trial});
@@ -258,7 +282,7 @@ onmessage=async e=>{const m=e.data;if(!m)return;
           }
         }
         // Compare against the fully replayed normal or retained lineup.
-        if(!only&&lockedOffers.length){
+        if(!only&&lockedOffers.length&&Date.now()<dl582-900){
           const pick=compareLoans(lockedOffers,true);
           if(pick?.team?.length===6&&pick.team.some(u=>priority.has(rows.get(String(u))?.group))){
             const team=pick.team.map(u=>rows.get(String(u)));
@@ -273,7 +297,7 @@ onmessage=async e=>{const m=e.data;if(!m)return;
               }
             }
           }
-        }
+        }else if(!only&&lockedOffers.length)limited676=true;
         if(limited676)result.limited676=true;
       }
       if(!result)throw Error('未完成好友对比');

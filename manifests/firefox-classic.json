@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "6.5.35",
-  "description": "慢设备换队提速减卡，修复缺宠全箱滚动与好友切页",
+  "version": "6.5.36",
+  "description": "首领借宠五只补位4000场复测与不重排，超时保留原队可续换，难关首领初筛补查高伤",
   "browser_specific_settings": {
     "gecko": {
       "id": "{b527ddfa-b202-4855-9cf2-3094e3c1ab10}",
