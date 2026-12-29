@@ -16,9 +16,9 @@ function load(old) {
   const ctx = vm.createContext({});
   vm.runInContext('globalThis.self=globalThis; Date.now=()=>1798113600000;', ctx);
   vm.runInContext(read('core.js'), ctx);
-  // Candy keys include the current cf654 fields. Compare every byte against
-  // an uncached 6.5.24 computation, retaining the original lookup baseline.
-  const sig=old?'(s,k)=>PCP.eventSignature(s&&{...s},k)':'PCP.eventSignature';
+  // CF681 retires old lineup decisions. Only the version tag changes,
+  // all other bytes must match the uncached 6.5.24 computation.
+  const sig=old?'(s,k)=>PCP.eventSignature(s&&{...s},k).replace("|replay412.cf654|","|replay412.cf681|")':'PCP.eventSignature';
   return vm.runInContext('let SNAP;'+game.slice(start,end)+
     ';({use:s=>SNAP=s,monOf,busy:()=>'+busy+',sig:'+sig+'})', ctx);
 }

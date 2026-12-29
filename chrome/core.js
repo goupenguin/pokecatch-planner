@@ -723,7 +723,7 @@ function inputHash(text){
 const eventInputs=new WeakMap();
 function candyStamp150(snap,team){
   if(!snap?.mons||!team?.length||!ugOwner(snap))return null;
-  const by=new Map(snap.mons.map(m=>[String(m.u),m]));
+  const by=G.PCF?.byUid681?.(snap)||new Map(snap.mons.map(m=>[String(m.u),m]));
   const members=team.map(u=>by.get(String(u)));
   if(members.some(m=>!m||m.link89||String(m.u).startsWith('f:')||m.w&&m.w!=='box'&&m.w!=='team')||
      team.length!==6||new Set(team.map(String)).size!==6||G.PCF?.legal&&!G.PCF.legal(members))return null;
@@ -773,7 +773,7 @@ function eventSignature(snap,kind,selected){
     const links=[];
     const base=inputHash(JSON.stringify([snap.seed?.since,snap.seed?.id,snap.dexShiny,snap.dexCaught,
       snap.mons.map(m=>{if(m.link89)links.push(m.u);return [m.u,m.i,m.l,m.r,!!m.s,battleTaste403(m.taste),m.b,m.w||'box',!!m.link89,m.s?m.c:null,m.s?m.o:null]})]));
-    const prefix=base+'|replay412.cf654|';
+    const prefix=base+'|replay412.cf681|';
     row={owner:snap.seed?.id,since:snap.seed?.since,links,prefix,
       bloc:base+'|'+(snap.bloc?.played||'')+'|'+(snap.bloc?.runs??''),
       team:Array.isArray(snap.eventTeams?.candy)?Array.from(snap.eventTeams.candy):null,
@@ -812,7 +812,7 @@ function checkedTeam403(s,kind,arg,taste,p){
      savedCandy495(s,p.team)&&p.sig===eventSignature(s,kind,p.before495)))return null;
   const daily=G.PCP.eventDaily(s,kind);
   if(!daily.left||daily.used!==p.used||kind==='bloc'&&p.taste!==taste||kind==='candy'&&![12,32,256].includes(p.n))return null;
-  const size=kind==='bloc'?10:6,by=new Map(s.mons.map(m=>[String(m.u),m]));
+  const size=kind==='bloc'?10:6,by=kind==='candy'&&G.PCF?.byUid681?.(s)||new Map(s.mons.map(m=>[String(m.u),m]));
   const t=p.team.map(u=>by.get(String(u)));
   if(t.length!==size||t.some(m=>!m||m.link89||String(m.u).startsWith('f:')||m.w&&m.w!=='box'&&m.w!=='team'&&!(kind==='bloc'&&m.w==='candy')))return null;
   const rules=kind==='bloc'?G.PCB:G.PCF;

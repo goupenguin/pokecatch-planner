@@ -1105,13 +1105,50 @@ F.comparison654=(ref,rows)=>{
   if(!row?.floors?.length)return null;
   return {team:ref.team,floors:row.floors};
 };
+// Compare the actual form at the actual slot. Mega forms must never be
+// indexed under their base species. Both UIDs still get their own replays.
+function upgrade681(m,old){
+  if(m.i!==old.i||String(m.u)===String(old.u)||m.l<old.l)return false;
+  const rank=(+m.r||0)-(+old.r||0);
+  return rank>0||rank===0&&!!m.s&&!old.s;
+}
+F.formChecks681=(teams,free,add)=>{
+  const forms=new Map();
+  for(const team of teams)for(const m of team){
+    if(m.s&&m.r>=R.RANK_MAX)continue;
+    if(!forms.has(m.i))forms.set(m.i,[]);
+  }
+  if(!forms.size)return;
+  for(const m of free)forms.get(m.i)?.push(m);
+  // Only one position at a time. Do not expand new rows into a product of
+  // all variants, or run any battle on the rest of the box.
+  for(const team of teams)for(let j=0;j<team.length;j++){
+    const old=team[j];
+    const pool=forms.get(old.i);
+    if(!pool||pool.length<2)continue;
+    for(const m of pool){
+      if(!upgrade681(m,old))continue;
+      const t=team.slice();t[j]=m;
+      add(t);
+    }
+  }
+};
 F.shortlist314=(snap,res,table,day,reference,held,trained)=>{
-  const free=F.candyPool494(snap,held).filter(m=>F.available141(m)&&F.supports140(m));
-  const by=new Map(free.map(m=>[String(m.u),m])),teams=[],seen=new Set();
+  const by=new Map(),teams=[],seen=new Set(),originals=[];
+  const want=new Set([...(table?.ids||[]),...(table?.baseIds||[])]),best=new Map();
+  const ctx=PCC.shinyCtx(snap),bonus=m=>ctx.bonus(m)||0;
+  for(const m of F.candyPool494(snap,held)){
+    if(!F.available141(m)||!F.supports140(m)||m.u==null)continue;
+    by.set(String(m.u),m);
+    if(!want.has(m.i))continue;
+    const score=F.trainingScore(m,res.type,bonus,res.maxDex,90);
+    const k=m.i+':'+Number(!!m.s);
+    if(!best.has(k)||best.get(k).score<score)best.set(k,{m,score});
+  }
   const add=t=>{
     if(t.length!==6||!t.every(Boolean)||!F.legal(t))return;
     const ids=t.map(m=>m.u),key=JSON.stringify(ids.map(String));
-    if(!seen.has(key)){seen.add(key);teams.push(ids)}
+    if(!seen.has(key)){seen.add(key);teams.push(ids);originals.push(t)}
   };
   const team=res.team.map(u=>by.get(String(u)));
   add(team);if(!teams.length)return [];
@@ -1182,13 +1219,6 @@ F.shortlist314=(snap,res,table,day,reference,held,trained)=>{
   const current=snap.eventTeams?.candy;
   if(current)add(current.map(u=>by.get(String(u))));
   if(snap.candy?.last?.day===day&&snap.candy.last.type===res.type)add((snap.candy.last.team||[]).map(u=>by.get(String(u))));
-  const want=new Set([...(table?.ids||[]),...(table?.baseIds||[])]),best=new Map();
-  const ctx=PCC.shinyCtx(snap),bonus=m=>ctx.bonus(m)||0;
-  for(const m of free)if(want.has(m.i)){
-    const score=F.trainingScore(m,res.type,bonus,res.maxDex,90);
-    const k=m.i+':'+Number(!!m.s);
-    if(!best.has(k)||best.get(k).score<score)best.set(k,{m,score});
-  }
   // Catalog rows can name a species twice. Keep both variants and respect the
   // actual event rules for singles, fusion partners and the Mega slot.
   for(const ids of [table?.ids,table?.baseIds])if(ids){
@@ -1206,6 +1236,7 @@ F.shortlist314=(snap,res,table,day,reference,held,trained)=>{
     build();
     for(let i=0;i<options.length;i++)if(options[i].length===2&&ids.indexOf(ids[i])!==ids.lastIndexOf(ids[i]))build(i);
   }
+  F.formChecks681(originals.slice(),by.values(),add);
   return teams;
 };
 // One ordered input shared by native preview, training and the picker.
@@ -1327,9 +1358,60 @@ F.compareTeams654=(a,b,ref)=>{
   }
   return 0;
 };
-F.final314=(res,results,ref=res.graduation654)=>{
-  const rows=results.slice().sort((a,b)=>F.compareTeams654(b,a,ref));
-  const win=rows[0];
+// Keep the global payout/floor ranking intact. Within the winning ordered
+// six forms, an extra non-paying floor or a smaller UID must not select a
+// lower rank. This second pass avoids a non-transitive sort comparator.
+F.prefer681=(win,rows,ref,by)=>{
+  if(!win||!win.team||F.same654(win.team,ref?.team))return win;
+  const member=x=>typeof x==='object'?x:by?.get(String(x));
+  for(const row of rows){
+    if(row===win||row.team?.length!==6||row.floors?.length!==win.floors?.length||
+       (row.payout?.mean??row.reward)!==(win.payout?.mean??win.reward)||
+       (row.payout?.low??row.rewardLow)!==(win.payout?.low??win.rewardLow))continue;
+    let changed=false,better=true;
+    for(let j=0;j<6;j++){
+      const x=row.team[j],y=win.team[j];
+      if(String(x?.u??x)===String(y?.u??y))continue;
+      const m=member(x),old=member(y);
+      if(!m||!old||!upgrade681(m,old)||old.s&&!m.s||m.b?.some(move=>!old.b?.includes(move))){better=false;break}
+      changed=true;
+    }
+    if(changed&&better)win=row;
+  }
+  return win;
+};
+F.first681=(a,b,ref,snap)=>{
+  const win=F.compareTeams654(a,b,ref)>=0?a:b;
+  const other=win===a?b:a;
+  if(a.payout.mean!==b.payout.mean||a.payout.low!==b.payout.low||F.same654(a.team,b.team))return win===a;
+  return F.prefer681(win,[other],ref,F.byUid681(snap))===a;
+};
+// Repeated picker reads use the same immutable roster. Never cache a
+// reservation, availability decision, or battle result in this index.
+const byRoster681=new WeakMap();
+F.byUid681=snap=>{
+  const mons=snap?.mons;
+  if(!mons)return null;
+  let index=byRoster681.get(mons);
+  if(!index||index.length!==mons.length){
+    const positions=new Map();
+    for(let i=0;i<mons.length;i++)positions.set(String(mons[i].u),i);
+    index={length:mons.length,get(uid){
+      const m=mons[positions.get(uid)];
+      return m&&String(m.u)===uid?m:undefined;
+    }};
+    byRoster681.set(mons,index);
+  }
+  return index;
+};
+F.rank681=(rows,ref,by)=>{
+  rows.sort((a,b)=>F.compareTeams654(b,a,ref));
+  const win=F.prefer681(rows[0],rows,ref,by);
+  if(win!==rows[0])rows.unshift(rows.splice(rows.indexOf(win),1)[0]);
+  return rows;
+};
+F.final314=(res,results,ref=res.graduation654,by)=>{
+  const rows=F.rank681(results.slice(),ref,by),win=rows[0];
   return {kind:'candy',type:res.type,eventSignature:res.eventSignature,maxDex:res.maxDex,cal:1,
     graduation654:F.comparison654(ref,rows),before495:res.before495,...(res.full?{full:res.full}:{}),...(res.wall679?{wall679:res.wall679}:{}),
     trials314:win.floors.length,light314:win.floors.length<32,deep314:!!res.deep314||win.floors.length>=32,rows314:rows.map(({team,floors})=>({team,floors})),...win};
@@ -1356,8 +1438,8 @@ F.daily654=(snap,type,plans,proof,checked)=>{
   if(pick){
     if(pick.trials314>r.trials314)return pick;
     if(pick.trials314===r.trials314&&
-      F.compareTeams654({payout:F.rewardScore(pick.floors),avg:pick.floor,team:pick.team},
-        {payout:F.rewardScore(r.floors),avg:r.avg,team:r.team},r.graduation654||pick.graduation654)>=0)return pick;
+      F.first681({payout:F.rewardScore(pick.floors),avg:pick.floor,team:pick.team},
+        {payout:F.rewardScore(r.floors),avg:r.avg,team:r.team},r.graduation654||pick.graduation654,snap))return pick;
   }
   return {team:r.team,evt:'candy',at315:entry.at,key315:plans['last|candy|'+type].key,quick:false,
     trials314:r.trials314,floor:r.avg,floors:r.floors,lo:r.lo,hi:r.hi,rewards:r.rewards,cal:1,graduation654:r.graduation654,...(r.full?{full:r.full}:{})};
@@ -1378,8 +1460,8 @@ F.keepProof654=(snap,type,old,next)=>{
   if(!current)return false;
   if(old.n>next.n)return true;
   if(!old.graduation654&&next.graduation654)return false;
-  return F.compareTeams654({payout:F.rewardScore(old.floors),avg:old.score,team:old.team},
-    {payout:F.rewardScore(next.floors),avg:next.score,team:next.team},next.graduation654||old.graduation654)>=0;
+  return F.first681({payout:F.rewardScore(old.floors),avg:old.score,team:old.team},
+    {payout:F.rewardScore(next.floors),avg:next.score,team:next.team},next.graduation654||old.graduation654,snap);
 };
 F.reason654=(ref,team,floors,name)=>{
   if(!ref)return '';

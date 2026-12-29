@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|CF681|6.5.39 糖厂 糖果工厂 原始固拉多 73831 同形态 高阶 异色 同位 替换 深度复核 32支 formChecks681 prefer681 rank681 first681 byUid681 replay412.cf681|chrome/cf.js chrome/bg.js chrome/core.js chrome/graduation403.js chrome/grad-view403.js chrome/app.js|tests/cf681.test.cjs tests/cf681-regression.test.cjs tests/cf681-picker.ui.cjs tests/guard494.test.cjs tests/index448.test.cjs tests/cf654.test.cjs QA-6.5.39.md|
 |PRIV681|6.5.38 隐私 脱敏 开源 门禁 privacy-guard Firefox UUID 邮箱 路径 绑定|scripts/privacy-guard.cjs scripts/classic-build.cjs chrome/drive-auto.js chrome/sync.js|tests/vx569.test.cjs tests/vx635-sync.test.cjs tests/plan664-sync.test.cjs tests/update431.test.cjs tests/ff-worker567.test.cjs tests/receipts485.test.cjs QA-6.5.38.md|
 |TASTE680|6.5.37 彩虹糖 减速度 口味 双攻 原始固拉多 试算 保留减速 tasteCompare680 tasteRoute careTaste careDefault|chrome/calc.js chrome/core.js chrome/evtworker.js chrome/app.js chrome/game.js chrome/endgame-view565.js chrome/graduation403.js|tests/taste680.test.cjs tests/taste680.ui.cjs tests/taste680-native.ui.cjs tests/taste440.test.cjs tests/taste430.ui.cjs tests/taste440.ui.cjs QA-TASTE680.md QA-6.5.37.md|
 |LOAN679|6.5.36 首领 借宠 补位 五只 4000场 复测 超时 借宠还没比完 高伤 fixedFive canReplay mostWins limited676 12主题 512MB|chrome/calc.js chrome/worker.js chrome/game.js|tests/plan676-loan-pace.test.cjs tests/plan677-picker.ui.cjs tests/vx590-loan-filter-perf.test.cjs tests/vx600-solver-turbo.test.cjs QA-6.5.36.md|

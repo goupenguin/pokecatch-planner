@@ -10974,8 +10974,7 @@ function stop313(){
   clearTimeout(duel313.timer);duel313.worker.terminate();duel313=null;
 }
 function rank313(rows,ref){
-  return rows.sort((a,b)=>PCF.compareTeams654(
-    {team:b.t,payout:b,avg:b.avg},{team:a.t,payout:a,avg:a.avg},ref));
+  return PCF.rank681(rows.map(r=>({team:r.t,payout:r,avg:r.avg,floors:r.floors})),ref).map(r=>r.payout);
 }
 pcpAppBus588.on(document,'visibilitychange',()=>{if(document.hidden)stop313()});
 pcpAppBus588.on(document,'click',e=>{

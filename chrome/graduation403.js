@@ -784,7 +784,7 @@ function compare405(res,snap,level=12){
   const pick=rows=>{
     let best;
     for(const row of rows)if(row?.floors?.length===level&&(!best||F.compareTeams654(row,best,ref)>0))best=row;
-    return best;
+    return rows===before?F.prefer681(best,rows,ref,ids):best;
   };
   // Restored versions of training rosters are also real alternatives. Wait
   // for every control, keeping its original tie order regardless of worker order.
@@ -1135,6 +1135,17 @@ function candy(job,D){
   const challengers=sortResult(alternatives.filter(x=>x?.team.length===base.team.length)).filter(r=>{
     const k=r.team.map(tag).join();if(seen.has(k))return false;seen.add(k);return true;
   }).slice(0,8).map(briefPay);
+  // The training search has its own leaders. Include same-slot upgrades
+  // from the actual available box, never from hypothetical trained builds.
+  if(slate654){
+    const included=new Set(slate654.map(t=>JSON.stringify(t.map(String))));
+    const controls=[base.team,prior,last,matchup?.team,...challengers.map(r=>r.team)]
+      .filter(t=>t?.length===6&&F.legal(t)&&!included.has(JSON.stringify(t.map(tag))));
+    if(controls.length)F.formChecks681(controls,own.available,t=>{
+      const id=JSON.stringify(t.map(tag));
+      if(!included.has(id)&&F.legal(t)){included.add(id);slate654.push(t.map(m=>m.u))}
+    });
+  }
   // Check if any strong mons currently in pension or underground would improve today's run.
   const busy678=[];
   const busyPool=(snap.mons||[]).filter(m=>F.own453(m)&&!held.has(tag(m))&&F.supports140(m)&&busyWhere678(m)&&(m.l>=70||m.r>=2));

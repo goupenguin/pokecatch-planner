@@ -621,7 +621,7 @@ function verify314(key,entry,snap,tab){
       const {pcpEvtPlan:cache,pcpSnap:s}=await readCandy494(type);
       if(job!==active314||(ok&&BG_PAUSED)||!valid(s)||cache?.['last|candy|'+type]?.key!==key||
          cache[key]?.at!==entry.at||!cache[key]?.res?.pending314)return;
-      const result=ok?PCF.final314(base,rows,reference654):{...base,pending314:false,failed314:true};
+      const result=ok?PCF.final314(base,rows,reference654,byUid654):{...base,pending314:false,failed314:true};
       if(result.trials314)result.before495=snap.eventTeams?.candy??null;
       result.stamp150=PCP.candyStamp150(s,result.team);
       if(!result.stamp150&&ok)return;
@@ -706,23 +706,30 @@ async function readCandy494(type){
   return {...o,pcpSnap:candySnapshot494(o.pcpSnap,o.pcpRaidRelease106,o.pcpEvtDay,type)};
 }
 async function applyDeep314(m){
-  if(!await bgActive()||m.day!==PCP.ugDate()||!Array.isArray(m.rows)||!m.rows.length||m.rows.length>32)return false;
+  if(!await bgActive()||m.day!==PCP.ugDate()||!Array.isArray(m.rows)||!m.rows.length||m.rows.length>320)return false;
   await calcData();
   const {pcpSnap:s,pcpEvtPlan:cache}=await readCandy494(m.type);
   const key=cache?.['last|candy|'+m.type]?.key,entry=cache?.[key],res=entry?.res;
-  if(BG_PAUSED||!s||s.candy?.run||!res?.trials314||res.type!==m.type||m.key!==key||
+  // A replay includes the entire verified slate plus up to ten explicit
+  // panel comparisons. The old fixed 32-row limit dropped legitimate slates.
+  if(BG_PAUSED||!s||s.candy?.run||!res?.trials314||!Array.isArray(res.rows314)||
+     m.rows.length>res.rows314.length+10||res.type!==m.type||m.key!==key||
      res.eventSignature!==m.signature||m.signature!==PCP.eventSignature(s,'candy'))return false;
   const by=new Map(PCF.candyPool494(s).filter(PCF.available141).map(x=>[String(x.u),x]));
-  const rows=[];
+  const rows=[],seen=new Set();
   for(const row of m.rows){
+    if(!Array.isArray(row?.team)||row.team.length!==6)return false;
     const team=row.team.map(u=>by.get(String(u)));
     if(team.length!==6||!team.every(Boolean)||!PCF.legal(team))return false;
+    const id=JSON.stringify(team.map(m=>String(m.u)));
+    if(seen.has(id))return false;
+    seen.add(id);
     const result=PCF.settle314(team.map(x=>x.u),row,256);
     if(!result)return false;
     rows.push(result);
   }
-  if(!res.rows314.every(old=>rows.some(r=>JSON.stringify(r.team)===JSON.stringify(old.team))))return false;
-  const next=PCF.final314(res,rows);
+  if(!res.rows314.every(old=>seen.has(JSON.stringify(old.team.map(String)))))return false;
+  const next=PCF.final314(res,rows,res.graduation654,by);
   next.stamp150=PCP.candyStamp150(s,next.team);
   if(!next.stamp150)return false;
   cache[key]={at:Date.now(),res:next};

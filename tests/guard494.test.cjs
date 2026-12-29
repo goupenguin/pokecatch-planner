@@ -110,8 +110,28 @@ async function checkWorker(req,key){
   const deep=rows=>applyDeep314({day:DAY,type:TYPE,signature:sig(base),key,rows});
   const current=row(entry.res.team);
   assert.equal(await deep([current,row(releasedJob.res.team)]),false);
+  assert.equal(await deep([current,current]),false);
+  assert.equal(await deep([current,{...current,team:null}]),false);
   assert.equal(await deep([current]),true);
+  // Even the lightweight shortlist can exceed 32 rows. A larger deep
+  // receipt still needs every exact ordered lineup, once each.
+  const perm=[];
+  function build(left,prefix=[]){
+    if(!left.length){perm.push(row(prefix));return}
+    for(const u of left){
+      if(perm.length===35)return;
+      build(left.filter(x=>x!==u),[...prefix,u]);
+    }
+  }
+  build([...current.team]);
+  assert.equal(perm.length,35);
+  assert.equal(await deep(perm),false,'reject unrelated extra rows');
+  local.pcpEvtPlan[key].res.rows314=perm.map(({team})=>({team}));
+  assert.equal(await deep(perm.slice(1)),false,'missing one required row');
+  assert.equal(await deep([...perm.slice(1),perm[1]]),false,'duplicate cannot fill gap');
+  assert.equal(await deep(perm),true,'all 35 rows at 256 trials');
+  assert.equal(local.pcpEvtPlan[key].res.rows314.length,35);
   local.pcpRaidRelease106=token;
-  assert.equal(await deep([current]),false);
+  assert.equal(await deep(perm),false);
   return 'worker, storage changes, stale completion, 256-trial proof';
 }
