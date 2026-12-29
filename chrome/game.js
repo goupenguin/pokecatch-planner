@@ -19572,7 +19572,7 @@ const now=Date.now();
       if(d.start!==tick||d.target!==j.id||!Number.isSafeInteger(d.balls)||d.balls<0||
          hit&&(!(d.elapsed>0&&d.elapsed<=minutes*60000)||!d.balls||j.mode==='first'&&d.balls!==1))throw Error('捕获预测与目标不符。');
       const time=new Date(tick+28800000).toISOString().slice(11,23);
-      const rows=[time+'  ·  '+(hit?'预计第 '+d.balls+' 球，'+Math.ceil(d.elapsed/1000)+' 秒':'预计 '+d.balls+' 球，未命中'),...j.rows].slice(0,3);
+      const rows=[time+'  ·  '+(hit?'预计第 '+d.balls+' 球，'+Math.ceil(d.elapsed/1000)+' 秒':d.balls?'预计 '+d.balls+' 球，未命中':'预计没有投球机会'),...j.rows].slice(0,3);
       ui.history.textContent=rows.join('\n');
       const due=hit?Math.max(j.at+21000,tick+d.elapsed+8000):Date.now()+2000;
       // Only the countdown changes between actions. Revalidate the entire
@@ -19609,7 +19609,7 @@ const now=Date.now();
         if(now.mons.some(m=>+m.id===j.id&&!!m.shiny===j.shiny&&!proof.old.has(m.uid)))throw Error('发现新个体，捕获时间待核对。');
         if(Date.now()-started<5000||now.lastTick<tick+2500){await delay(1200);continue}
         if(hit&&!((now.stats?.awayMs||0)>(s.stats?.awayMs||0)))throw Error('未确认离线结算，请联网检查游戏时间。');
-        if(j.round>=30||Date.now()>=j.until)return finish('筛选结束，未核实入包。');
+        if(j.round>=30||Date.now()>=j.until)return finish(!d.balls?'筛选结束，本轮预计无法投球，请检查队伍或延长时限。':'筛选结束，未核实入包。');
         const recap=document.querySelector('#modal-root.open .oc-modal');
         if(recap&&!closed&&document.querySelectorAll('#modal-root .modal').length===1){
           const close=recap.querySelector('.modal-actions button.gold');

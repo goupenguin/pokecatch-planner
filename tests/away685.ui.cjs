@@ -5,6 +5,21 @@ const {app,host,gameFile,document677}=require('./boss677.browser-fixture.cjs');
 const chrome=process.argv.includes('extension'),firefox=process.argv.includes('firefox'),stop=process.argv.includes('cancel');
 const shiny=process.argv.includes('shiny'),conflict=process.argv.includes('conflict');
 const root='dist/away685';
+// In an isolated, network-blocked browser only, supply a known winning
+// mid-battle fixture for the first title. Never change the settlement code.
+function titleFixture(){
+ const {make,cold}=require('./boss677.official.cjs').official();
+ const s=make({at:Date.now(),step:2,chroma:true});
+ s.adv.battle.enemies[0].hp=1;
+ for(let k=0;k<2000;k++){
+  s.lastTick++;
+  if(cold(JSON.stringify(s),10000).elapsed){
+   // Preserve the synthetic profile migrations performed by the first game load.
+   return 'G.load();Object.assign(G.S,'+JSON.stringify({adv:s.adv,lastTick:s.lastTick})+');G.save({idle:true});';
+  }
+ }
+ throw Error('no matching synthetic title fixture');
+}
 fs.mkdirSync(root,{recursive:true});
 async function test(){
  const ffExt=firefox&&process.argv.includes('xpi');
@@ -21,7 +36,11 @@ async function test(){
   await ctx.route('**/*',r=>{
    const u=r.request().url();
    if(/^(?:chrome-extension|moz-extension|blob|data):/.test(u))return r.continue();
-   if(u===host){loads++;return r.fulfill({contentType:'text/html',body})}
+   if(u===host){
+    loads++;
+    const sample=loads===2&&shiny&&process.argv.includes('winning');
+    return r.fulfill({contentType:'text/html',body:sample?body.replace('if(existing&&auto685){','if(existing&&auto685){'+titleFixture()):body});
+   }
    if(u===gameFile||u===host+'fixture.js')return r.fulfill({contentType:'text/javascript',body:u===gameFile?app:fs.readFileSync('pcplanner.user.js','utf8')});
    if(u.startsWith(host+'?clock='))return r.fulfill({status:200,headers:{date:new Date().toUTCString()}});
    return r.abort();
@@ -42,17 +61,23 @@ async function test(){
   await shots('start',start);
   console.log('starting',await start.isEnabled());
   if(process.argv.includes('first'))await p.locator('[aria-label=离线捕获目标]').selectOption('first');
-  await start.click();await panel.waitFor();await p.waitForTimeout(2500);
+  await start.click();await panel.waitFor();
   console.log('title',loads,await panel.innerText());
-  await shots('title',panel);
+
   if(conflict){
    await p.evaluate(()=>window.dispatchEvent(new StorageEvent('storage',{key:'gachamon-save-v1'})));
    await p.waitForTimeout(1500);
    assert.match(await panel.innerText(),/其他页面更新/);assert.equal(loads,2);return;
   }
   if(stop){await panel.locator('button').click();await p.waitForTimeout(1200);assert.match(await panel.innerText(),/已取消/);assert.equal(loads,2);return}
+  await shots('title',panel);
   await p.waitForFunction(()=>/已核实入包|自动操作已停止/.test(document.querySelector('[data-pcp=away-auto]')?.innerText||''),null,{timeout:370000});
-  console.log('result',loads,await panel.innerText());assert.match(await panel.innerText(),/已核实入包/);
+  console.log('result',loads,await panel.innerText());
+  if(process.argv.includes('exhaust')){
+   assert.equal(loads,31);assert.match(await panel.innerText(),/筛选结束/);return;
+  }
+  if(process.argv.includes('winning'))assert.equal(loads,2);
+  assert.match(await panel.innerText(),/已核实入包/);
   assert(await p.evaluate(flag=>window.client677.Game.S.mons.some(m=>m.id===150&&!!m.shiny===flag&&m.caughtAt),shiny));
  }catch(e){
   if(p){console.log(await p.evaluate(()=>[document.body.className,document.querySelector('.ti-go')?.innerText,document.querySelector('[data-pcp=boss-live]')?.innerText?.slice(-270),document.querySelector('[data-pcp=away-auto]')?.innerText,document.querySelector('#modal-root')?.innerText?.slice(0,80)]).catch(()=>''));await p.screenshot({path:root+'/fail-'+process.argv.slice(2).join('-')+'.png'}).catch(()=>{})}
