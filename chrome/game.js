@@ -2312,9 +2312,40 @@ function profileSnapshot185(view){
     if(h&&(!h.button.isConnected||h.target!==target440(active.card)))stopHold(active);
     if(active.hold||active.job)return;
     if(muts.some(m=>m.target.closest?.('.evo-chain')&&!m.target.closest('[data-pcp="family34"]')))active.familySnap=null;
-    if(muts.every(m=>active.box.contains(m.target)||active.row.contains(m.target)||m.target.closest?.('[data-pcp="family34"]')||(m.type==="childList"&&[...m.addedNodes,...m.removedNodes].every(n=>n.dataset?.pcp==="family34"))))return;
+    if(muts.every(m=>active.box.contains(m.target)||active.row.contains(m.target)||active.ws?.contains(m.target)||m.target.closest?.('[data-pcp="family34"]')||(m.type==="childList"&&[...m.addedNodes,...m.removedNodes].every(n=>n.dataset?.pcp==="family34"))))return;
     scheduleRefresh();
   });
+  let wsExtra679=null,wsLoading679=null,evoToMemo679=null;
+  const TASTE_KEY679={atk:'spicy',spa:'dry',spd:'bitter',def:'sour',spe:'sweet'};
+  const TASTE_FLAV679={atk:'辣',spa:'涩',spd:'苦',def:'酸',spe:'甜'};
+  const TASTE_STAT679={atk:'物攻',spa:'特攻',spd:'特防',def:'防御',spe:'速度'};
+  const GEM_TYPE679=globalThis.PCPCombatCore569?.TYPE_ZH||{normal:'一般',fire:'火',water:'水',grass:'草',electric:'电',ice:'冰',fighting:'格斗',poison:'毒',ground:'地面',flying:'飞行',psychic:'超能力',bug:'虫',rock:'岩石',ghost:'幽灵',dragon:'龙',dark:'恶',steel:'钢',fairy:'妖精'};
+  const GEM_TIER679=['普通','少见','稀有','传说','至尊'];
+  const escWs679=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  function ensureWsData679(){
+    if(wsExtra679)return Promise.resolve(wsExtra679);
+    if(!wsLoading679){
+      wsLoading679=Promise.all([loadDataOnce('evo').catch(()=>null),loadCare().catch(()=>null)])
+        .then(([evo,care])=>{
+          if(evo?.from&&!evoToMemo679){
+            evoToMemo679=new Map();
+            for(const [toStr,ways] of Object.entries(evo.from)){
+              const to=+toStr;
+              for(const w of (ways||[])){
+                const f=+w.from;
+                if(!f||!to)continue;
+                if(!evoToMemo679.has(f))evoToMemo679.set(f,[]);
+                evoToMemo679.get(f).push({...w,to});
+              }
+            }
+          }
+          wsExtra679={evo,care};
+          return wsExtra679;
+        });
+    }
+    return wsLoading679;
+  }
+  cleanup588(()=>document.getElementById('pcp-ws679-style')?.remove());
   function watchCard642(view){
     cardObs.observe(view.card,{childList:true,characterData:true,subtree:true,attributes:true,attributeFilter:['src','class','data-evo','data-uid','disabled']});
   }
@@ -2497,6 +2528,94 @@ function profileSnapshot185(view){
     if(view.rare.disabled!==!!view.job)view.rare.disabled=!!view.job;
     if(view.choice.hidden!==full)view.choice.hidden=full;
     if(action.title!==info)action.title=info;
+    paintWs679(view,snap,level,rank,line,head,full,reason,rankBtn);
+  }
+  function paintWs679(view,snap,level,rank,line,head,full,reason,rankBtn){
+    const ws=view.ws;
+    if(!ws?.isConnected)return;
+    const {card,member:m}=view;
+    const id=m?.i||Number(card.querySelector('.dc-hero img.art')?.getAttribute('src')?.match(/\/(\d+)\.(?:gif|png|webp)/)?.[1])||0;
+    const evoBtn=card.querySelector('.evo-btn');
+    const canEvoDom=!!(evoBtn&&!evoBtn.disabled&&!evoBtn.hidden);
+    const canRkDom=!!(full&&rank<5&&rankBtn&&!rankBtn.disabled&&!rankBtn.hidden);
+    const gtTile=card.querySelector('.gt-tile');
+    const gtLocked=!gtTile||gtTile.dataset.gt==='lock';
+    let gemNeed=rank<5?rank+1:0,gemHave=0,gemLabel='';
+    if(rank<5&&id&&dataPack?.species&&typeof calc.gemTier==='function'&&calc.gemTier(id)!=null){
+      const keys=calc.gemKeys(id,dataPack);
+      gemHave=keys.reduce((sum,k)=>sum+(snap?.under?.gems?.[k]||0),0);
+      gemLabel=keys.map(k=>{const [t,ti]=k.split(':');return (GEM_TYPE679[t]||t)+(GEM_TIER679[ti]||'')+'宝石'}).join('/');
+    }
+    const care=wsExtra679?.care||careData;
+    let tasteBadge='',tasteHtml='',tasteBtnTxt=gtLocked?'未解锁':'调口味 ▸';
+    if(m&&snap&&care?.taste){
+      const goal=PCP.careDefault(m,snap,care);
+      if(goal?.idle){
+        tasteBadge='免喂口味';
+        tasteHtml='当前个体无需额外投资单色方块';
+      }else if(goal?.plus){
+        const plan=PCP.careTaste(m,snap,goal,care);
+        const pKey=goal.plus,flav=TASTE_FLAV679[pKey]||pKey,stat=TASTE_STAT679[pKey]||pKey;
+        const itemKey='taste-'+(TASTE_KEY679[pKey]||'');
+        const blkHave=snap.items?.[itemKey]||0,mysHave=snap.items?.['mystery-candy']||0;
+        const curUp=m.taste?.up?.[pKey]||0;
+        const maxed=plan.keep&&curUp>=25-1e-6;
+        tasteBadge=maxed?(`✓+${flav}满`):plan.keep?(`+${flav}${curUp}/25`):'待洗口味';
+        tasteHtml=`推荐 <b>+${flav}（${stat}）</b> · ${escWs679(plan.tip)}<small>${flav}味方块库存 ${blkHave} 颗 · 彩虹方块 ${mysHave} 颗</small>`;
+      }
+    }else{
+      tasteHtml=ws.open?'正在读取口味与彩虹预推…':'展开后查看推荐口味与对应方块库存';
+    }
+    const pillTxt=canEvoDom?'▲ 可进化':canRkDom?'★ 可升阶':(rank<5&&gemNeed&&gemHave>=gemNeed&&level<100)?`R${rank} 宝石已齐`:
+      tasteBadge?`R${rank} · ${tasteBadge}`:(level?`Lv.${level} · R${rank}`:'准备中');
+    const sumSig=pillTxt+'|'+(ws.open?1:0);
+    if(view.wsSumSig!==sumSig){
+      view.wsSumSig=sumSig;
+      view.wsPill.textContent=pillTxt;
+      view.wsPill.dataset.hi=(canEvoDom||canRkDom)?'1':'0';
+    }
+    if(!ws.open)return;
+    const evo=wsExtra679?.evo;
+    const sp=dataPack?.species?.sp||{};
+    const targets=(id&&evoToMemo679?.get(id))||[];
+    let evoTxt='当前形态无后续进化';
+    if(canEvoDom){
+      const tTitle=evoBtn.getAttribute('title')||'已达进化条件';
+      evoTxt=`<b>${escWs679(tTitle)}</b> · 可直接点击右侧进化`;
+    }else if(targets.length){
+      const parts=targets.map(w=>{
+        const tName=sp[w.to]?.n||('#'+w.to);
+        const cond=w.level?(`Lv.${w.level}`+(level&&level<w.level?`（差 ${w.level-level} 级）`:'')):
+          w.item?(`${evo?.items?.[w.item]||w.item}（库存 ${snap?.items?.[w.item]||0}）`):'特殊条件';
+        return `→ <b>${escWs679(tName)}</b> ${escWs679(cond)}`;
+      });
+      let warn='';
+      if(m?.s&&typeof PCP.shinyScore563==='function'&&id>=1&&id<=721){
+        const curSc=PCP.shinyScore563(id);
+        const dropT=targets.find(w=>w.to>=1&&w.to<=721&&PCP.shinyScore563(w.to)<curSc*0.85);
+        if(dropT)warn=`<small style="color:#fcd34d">⚠️ 异色若准备拿去世界交换，当前形态身价更高（${curSc.toFixed(2)} vs ${PCP.shinyScore563(dropT.to).toFixed(2)}）</small>`;
+      }
+      evoTxt=parts.join(' / ')+warn;
+    }
+    const remTo5=rank<5?(15-rank*(rank+1)/2):0;
+    const rkTxt=rank>=5?'<b>已满 5 阶</b> · 毕业阶位':
+      gemLabel?`当前 <b>${rank} 阶</b> → ${rank+1} 阶需 ${gemNeed} 颗${escWs679(gemLabel)}（现 ${gemHave} 颗，${gemHave>=gemNeed?'<b style="color:#86efac">库存够</b>':'缺 '+(gemNeed-gemHave)+' 颗'}）<small>升满 5 阶累计还需 ${remTo5} 颗同系宝石${level<100?' · 满 100 级后解锁升阶按钮':''}</small>`:
+      `当前 <b>${rank} 阶</b>${level<100?' · 满 100 级后可升阶':''}`;
+    const feedReady=!view.action.disabled&&!full&&!view.job;
+    const lvTxt=full?`<b>Lv.100 满级</b> · ${rank>=5?'全部等级阶位毕业':'可前往下方升阶'}`:
+      `当前 <b>Lv.${level||'--'}</b> · ${escWs679(head)}${line&&level>=line?'（已到线）':''}<small>${escWs679(reason||feedNote554(view,snap||{items:{}},level||1,line||100,rank))}</small>`;
+    const bodySig=[lvTxt,feedReady,evoTxt,canEvoDom,rkTxt,canRkDom,tasteHtml,gtLocked].join('||');
+    if(view.wsBodySig===bodySig)return;
+    view.wsBodySig=bodySig;
+    view.wsBody.innerHTML=
+      `<div class="pcp-ws679-row"><span class="pcp-ws679-k">📈 升级</span><div class="pcp-ws679-v">${lvTxt}</div>`+
+        `<button type="button" class="pcp-ws679-btn" data-ws679="feed" ${feedReady?'':'disabled'}>${full?'已满级':feedReady?'一键喂糖':'不可喂'}</button></div>`+
+      `<div class="pcp-ws679-row"><span class="pcp-ws679-k">🧬 进化</span><div class="pcp-ws679-v">${evoTxt}</div>`+
+        `<button type="button" class="pcp-ws679-btn gold" data-ws679="evo" ${canEvoDom?'':'disabled'}>${canEvoDom?'立即进化 ▸':targets.length?'未满条件':'终形态'}</button></div>`+
+      `<div class="pcp-ws679-row"><span class="pcp-ws679-k">💎 升阶</span><div class="pcp-ws679-v">${rkTxt}</div>`+
+        `<button type="button" class="pcp-ws679-btn gold" data-ws679="rank" ${canRkDom?'':'disabled'}>${rank>=5?'已满5阶':canRkDom?'立即升阶 ▸':level<100?'需100级':'缺宝石'}</button></div>`+
+      `<div class="pcp-ws679-row"><span class="pcp-ws679-k">🍬 口味</span><div class="pcp-ws679-v">${tasteHtml}</div>`+
+        `<button type="button" class="pcp-ws679-btn" data-ws679="taste" ${gtLocked?'disabled':''}>${tasteBtnTxt}</button></div>`;
   }
   const atLeast503=(a,b)=>a.l!==b.l?a.l>b.l:a.x>=b.x;
   const shown503=n=>n>=1e9?+(n/1e9).toFixed(1)+'Md':n>=1e6?+(n/1e6).toFixed(1)+'M':n>=1e3?+(n/1e3).toFixed(1)+'k':String(n);
@@ -2941,6 +3060,7 @@ function profileSnapshot185(view){
     active?.candiesEl.style.removeProperty('grid-template-columns');
     if(rafId){cancelFrame588(rafId);rafId=0}
     cardObs.disconnect();
+    active?.ws?.remove();
     active?.box.remove();
     active=null;
   }
@@ -2994,7 +3114,56 @@ function profileSnapshot185(view){
         .mon-card [data-pcp=feed503]:disabled{opacity:.55}`;
       document.head.append(style);
     }
-    const view=active={card,xpSec,candiesEl,box,action,row,info,rare,choice,mode615:'yellow',ready615:false};
+    if(!document.getElementById('pcp-ws679-style')){
+      const wsStyle=document.createElement('style');wsStyle.id='pcp-ws679-style';
+      wsStyle.textContent=`
+        .mon-card .pcp-ws679{display:block;box-sizing:border-box;width:100%;max-width:100%;margin:8px 0 2px;border:2px solid #f5c451;border-radius:7px;background:#13192b;box-shadow:0 3px 0 #080b14,inset 0 0 0 1px #5c1324;overflow:hidden;font-family:system-ui,sans-serif}
+        .mon-card .pcp-ws679>summary{list-style:none;display:grid;grid-template-columns:38px minmax(0,1fr) auto;align-items:stretch;min-height:46px;cursor:pointer;user-select:none;touch-action:manipulation;background:repeating-linear-gradient(-55deg,#b91c38 0 10px,#9f152e 10px 20px)}
+        .mon-card .pcp-ws679>summary::-webkit-details-marker{display:none}
+        .mon-card .pcp-ws679-ic{display:flex;align-items:center;justify-content:center;background:#141a2e;border-right:2px solid #f5c451;color:#fde047;font-size:19px;text-shadow:0 2px 0 #78350f}
+        .mon-card .pcp-ws679-tt{display:flex;flex-direction:column;justify-content:center;padding:4px 9px;min-width:0}
+        .mon-card .pcp-ws679-tt b{color:#fff8dc;font:900 14px/1.2 system-ui,sans-serif;letter-spacing:.06em;text-shadow:0 2px 0 #4c0519;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .mon-card .pcp-ws679-tt small{color:#fecdd3;font:700 10.5px/1.25 system-ui,sans-serif;letter-spacing:.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .mon-card .pcp-ws679-rt{display:flex;align-items:center;gap:5px;padding:0 8px;background:#141a2e;border-left:2px solid #f5c451;color:#f5c451;font:800 11px/1.2 system-ui,sans-serif;white-space:nowrap}
+        .mon-card .pcp-ws679-pill{padding:2px 6px;border-radius:5px;background:#1e293b;border:1px solid #475569;color:#e2e8f0;font:700 11px/1.2 system-ui,sans-serif;max-width:118px;overflow:hidden;text-overflow:ellipsis}
+        .mon-card .pcp-ws679-pill[data-hi="1"]{background:#422006;border-color:#f59e0b;color:#fde68a}
+        .mon-card .pcp-ws679-arr{font-size:13px;transition:transform .14s ease}
+        .mon-card .pcp-ws679[open] .pcp-ws679-arr{transform:rotate(90deg)}
+        .mon-card .pcp-ws679-body{padding:6px 8px;background:#101626;border-top:1px solid #7c2d12;display:flex;flex-direction:column;gap:6px}
+        .mon-card .pcp-ws679-row{display:grid;grid-template-columns:58px minmax(0,1fr) auto;align-items:center;gap:6px;padding:5px 6px;border-radius:6px;background:#172036;border:1px solid #293552;font-size:12px;line-height:1.38;color:#e2e8f0}
+        .mon-card .pcp-ws679-k{font-weight:800;color:#fcd34d;white-space:nowrap}
+        .mon-card .pcp-ws679-v{min-width:0;overflow-wrap:anywhere}
+        .mon-card .pcp-ws679-v small{display:block;color:#94a3b8;font-size:11px;margin-top:1px}
+        .mon-card .pcp-ws679-btn{min-height:32px;padding:0 9px;border-radius:6px;border:1px solid #60a5fa;background:#1e3a8a;color:#eff6ff;font:700 11.5px/1 system-ui,sans-serif;cursor:pointer;white-space:nowrap;touch-action:manipulation}
+        .mon-card .pcp-ws679-btn.gold{border-color:#f5c451;background:#78350f;color:#fef3c7}
+        .mon-card .pcp-ws679-btn:disabled{opacity:.45;cursor:default}`;
+      document.head.append(wsStyle);
+    }
+    const ws=document.createElement('details'),wsSum=document.createElement('summary'),wsPill=document.createElement('span'),wsBody=document.createElement('div');
+    ws.dataset.pcp='workshop679';ws.className='pcp-ws679';
+    wsPill.className='pcp-ws679-pill';wsPill.textContent='准备中';
+    wsSum.innerHTML='<span class="pcp-ws679-ic" aria-hidden="true">⚡</span><span class="pcp-ws679-tt"><b>特训工坊</b><small>升级 · 进化 · 升阶 · 口味</small></span>';
+    const wsRt=document.createElement('span');wsRt.className='pcp-ws679-rt';
+    const wsArr=document.createElement('span');wsArr.className='pcp-ws679-arr';wsArr.textContent='▸';
+    wsRt.append(wsPill,wsArr);wsSum.append(wsRt);
+    wsBody.className='pcp-ws679-body';
+    ws.append(wsSum,wsBody);
+    candiesEl.after(ws);
+    const view=active={card,xpSec,candiesEl,box,action,row,info,rare,choice,ws,wsPill,wsBody,mode615:'yellow',ready615:false};
+    ws.ontoggle=()=>{
+      if(ws.open)ensureWsData679().then(()=>{if(active===view)scheduleRefresh()});
+      scheduleRefresh();
+    };
+    wsBody.onclick=e=>{
+      const b=e.target.closest?.('button[data-ws679]');
+      if(!b||b.disabled||!e.isTrusted||view!==active||view.job)return;
+      e.preventDefault();e.stopPropagation();
+      const act=b.dataset.ws679;
+      if(act==='feed'){if(!action.disabled)run503(view)}
+      else if(act==='evo'){const eb=card.querySelector('.evo-btn');if(eb&&!eb.disabled&&!eb.hidden)eb.click()}
+      else if(act==='rank'){const rb=card.querySelector('.rk-btn');if(rb&&!rb.disabled&&!rb.hidden)rb.click()}
+      else if(act==='taste'){const gt=card.querySelector('.gt-tile');if(gt&&gt.dataset.gt!=='lock')gt.click()}
+    };
     box.onclick=e=>{
       e.preventDefault();e.stopPropagation();
       if(!e.isTrusted||view!==active||box.disabled||view.job||view.owner!==reserve429.owner)return;
@@ -18214,6 +18383,240 @@ const now=Date.now();
     onWin('resize',onScroll);
     watchScreen('screen-team',bind,'#pc-grid');
     onWin('pcp-save-ready',queue);onWin('pcp-afk',bind);
+  })();
+  // PLAN679: Native #screen-team embryo quick-filter capsules + opt-in taste badges
+  (()=>{
+    let bar=null,tray=null,activeTab='',pickedUid='',tasteBadgeOn=false,goalMode='live1',qData=null,qLoading=null,qFrame=0,lastSig='',byUid=new Map(),badgeMap=new Map();
+    try{tasteBadgeOn=localStorage.getItem('pcpPcTaste679')==='1'}catch(err){swallow588('filter.read',err)}
+    const FLAV679={atk:'辣',spa:'涩',spd:'苦',def:'酸',spe:'甜'};
+    const esc679=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const gridObs=observe588(window.MutationObserver,()=>{if(tasteBadgeOn||pickedUid)stampVisibleCells()});
+    function loadQuickData(){
+      if(qData)return Promise.resolve(qData);
+      if(!qLoading){
+        const opt=k=>loadDataOnce(k).catch(()=>null);
+        qLoading=Promise.all([loadDataOnce('species'),loadDataOnce('evo'),opt('mega'),opt('live'),opt('taste'),opt('bloc'),opt('moves'),opt('endgame565')])
+          .then(([species,evo,mega,live,taste,bloc,moves,endgame565])=>{
+            const care=(live&&taste&&species&&bloc&&moves)?{live,taste,species,bloc,moves,endgame565}:null;
+            qData={species,evo,mega,care};return qData;
+          })
+          .catch(()=>{qLoading=null;return null});
+      }
+      return qLoading;
+    }
+    function clearCellMarks(){
+      for(const n of document.querySelectorAll('#screen-team [data-pcp-taste679]'))n.remove();
+      for(const n of document.querySelectorAll('#screen-team [data-pcp-pick679]'))n.removeAttribute('data-pcp-pick679');
+    }
+    function teardownQuick(){
+      gridObs.disconnect();
+      if(qFrame){cancelFrame588(qFrame);qFrame=0}
+      clearCellMarks();
+      bar?.remove();bar=null;tray=null;lastSig='';
+      document.getElementById('pcp-q679-style')?.remove();
+    }
+    cleanup588(teardownQuick);
+    function readGoal(owner){
+      if(!owner)return;
+      const key='pcp-shiny-goal679-'+owner,api=(globalThis.browser||globalThis.chrome)?.storage?.local;
+      const apply=v=>{
+        const g=v?.[key];
+        const next=(g==='fam1'||g==='live2'||g==='live1')?g:'live1';
+        if(next!==goalMode){goalMode=next;lastSig='';queueQuick()}
+      };
+      try{
+        if(!api?.get)return;
+        if(globalThis.browser)api.get([key]).then(apply,()=>{});
+        else api.get([key],v=>apply(v||{}));
+      }catch(err){swallow588('filter.read',err)}
+    }
+    function setNativeSearch(inp,val){
+      if(!inp?.isConnected)return;
+      try{
+        const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value')?.set;
+        if(set)set.call(inp,val);else inp.value=val;
+        inp.dispatchEvent(new Event('input',{bubbles:true}));
+      }catch(err){swallow588('team.search',err)}
+    }
+    function stampVisibleCells(){
+      const screen=document.querySelector('#screen-team.active');
+      if(!screen)return;
+      const cells=screen.querySelectorAll('#pc-grid .pc-cell[data-uid],#team-slots .slot.filled[data-uid]');
+      for(const cell of cells){
+        const uid=String(cell.dataset.uid||'');
+        if(pickedUid&&uid===pickedUid)cell.setAttribute('data-pcp-pick679','1');
+        else if(cell.hasAttribute('data-pcp-pick679'))cell.removeAttribute('data-pcp-pick679');
+        let tag=cell.querySelector(':scope > [data-pcp-taste679]');
+        if(!tasteBadgeOn){tag?.remove();continue}
+        const info=badgeMap.get(uid);
+        if(!info){tag?.remove();continue}
+        if(!tag){
+          tag=document.createElement('i');
+          tag.setAttribute('data-pcp-taste679','');
+          tag.className='pcp-tb679';
+          if(getComputedStyle(cell).position==='static')cell.style.position='relative';
+          cell.append(tag);
+        }
+        if(tag.textContent!==info.txt){
+          tag.textContent=info.txt;
+          tag.dataset.state=info.st;
+          tag.title=info.tip;
+        }
+      }
+    }
+    function bindGridObs(screen){
+      gridObs.disconnect();
+      if(!screen||(!tasteBadgeOn&&!pickedUid))return;
+      const grid=screen.querySelector('#pc-grid'),slots=screen.querySelector('#team-slots');
+      if(grid)gridObs.observe(grid,{childList:true,subtree:true,attributes:true,attributeFilter:['data-uid']});
+      if(slots)gridObs.observe(slots,{childList:true,subtree:true,attributes:true,attributeFilter:['data-uid']});
+    }
+    function queueQuick(){
+      if(qFrame)return;
+      qFrame=rawFrame588(()=>{qFrame=0;syncQuick()});
+    }
+    function syncQuick(){
+      const screen=!paused&&!pureAFK&&!dead()?document.querySelector('#screen-team.active'):null;
+      const grid=screen?.querySelector('#pc-grid'),search=screen?.querySelector('#pc-search');
+      if(!screen||!grid||!search){
+        gridObs.disconnect();
+        if(bar){bar.remove();bar=null;tray=null;lastSig=''}
+        return;
+      }
+      if(!document.getElementById('pcp-q679-style')){
+        const css=document.createElement('style');css.id='pcp-q679-style';
+        css.textContent=`
+          #screen-team .pcp-q679{display:flex;flex-direction:column;gap:5px;margin:5px 0 4px;padding:5px 7px;border-radius:9px;background:#111a2cf0;border:1px solid #2d3f5e;font:600 11.5px/1.3 system-ui,sans-serif;box-sizing:border-box;max-width:100%}
+          #screen-team .pcp-q679-bar{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+          #screen-team .pcp-q679-cap{min-height:28px;padding:2px 8px;border-radius:999px;border:1px solid #3b4f73;background:#18243c;color:#dbeafe;font:700 11.5px/1.2 system-ui,sans-serif;cursor:pointer;touch-action:manipulation;white-space:nowrap}
+          #screen-team .pcp-q679-cap[aria-pressed="true"]{background:#78350f;border-color:#f5c451;color:#fef3c7}
+          #screen-team .pcp-q679-cap.tb[aria-pressed="true"]{background:#064e3b;border-color:#34d399;color:#d1fae5}
+          #screen-team .pcp-q679-tray{display:flex;flex-wrap:wrap;gap:4px;max-height:116px;overflow-y:auto;padding-top:4px;border-top:1px dashed #2d3f5e}
+          #screen-team .pcp-q679-tray[hidden]{display:none}
+          #screen-team .pcp-q679-mon{display:inline-flex;align-items:center;gap:4px;min-height:28px;padding:2px 7px;border-radius:7px;border:1px solid #334155;background:#0f172a;color:#e2e8f0;font:600 11px/1.2 system-ui,sans-serif;cursor:pointer;max-width:100%;touch-action:manipulation}
+          #screen-team .pcp-q679-mon[data-sel="1"]{border-color:#f5c451;background:#3b2506;color:#fef3c7}
+          #screen-team .pcp-q679-mon img{width:20px;height:20px;image-rendering:pixelated;flex:none}
+          #screen-team [data-pcp-pick679="1"]{outline:2px solid #f5c451!important;outline-offset:-2px;box-shadow:0 0 10px #f5c45188!important}
+          #screen-team .pcp-tb679{position:absolute;left:2px;bottom:2px;z-index:3;pointer-events:none;padding:1px 4px;border-radius:4px;font:800 9.5px/1.15 system-ui,sans-serif;letter-spacing:0;white-space:nowrap;background:#0f172ae8;border:1px solid #475569;color:#cbd5e1}
+          #screen-team .pcp-tb679[data-state="ok"]{border-color:#10b981;color:#a7f3d0;background:#022c22eb}
+          #screen-team .pcp-tb679[data-state="reroll"]{border-color:#f59e0b;color:#fde68a;background:#451a03eb}
+          #screen-team .pcp-tb679[data-state="feed"]{border-color:#60a5fa;color:#bfdbfe;background:#172554eb}`;
+        document.head.append(css);
+      }
+      if(!bar||!bar.isConnected){
+        bar=document.createElement('div');bar.dataset.pcp='pc-quick679';bar.className='pcp-q679';
+        const row=document.createElement('div');row.className='pcp-q679-bar';
+        tray=document.createElement('div');tray.className='pcp-q679-tray';tray.hidden=true;
+        bar.append(row,tray);
+        const anchor=screen.querySelector('.pc-filters')||search;
+        anchor.after(bar);
+        bar.onclick=e=>{
+          const cap=e.target.closest?.('button[data-qtab679]');
+          if(cap&&e.isTrusted){
+            e.preventDefault();
+            const k=cap.dataset.qtab679;
+            if(k==='tb'){
+              tasteBadgeOn=!tasteBadgeOn;
+              try{localStorage.setItem('pcpPcTaste679',tasteBadgeOn?'1':'0')}catch(err){swallow588('filter.write',err)}
+              lastSig='';syncQuick();return;
+            }
+            if(k==='clear'){
+              pickedUid='';setNativeSearch(screen.querySelector('#pc-search'),'');
+              clearCellMarks();if(tasteBadgeOn)stampVisibleCells();lastSig='';syncQuick();return;
+            }
+            activeTab=activeTab===k?'':k;
+            lastSig='';syncQuick();return;
+          }
+          const pill=e.target.closest?.('button[data-quid679]');
+          if(pill&&e.isTrusted){
+            e.preventDefault();
+            const uid=pill.dataset.quid679,nm=pill.dataset.qname679||'';
+            pickedUid=pickedUid===uid?'':uid;
+            setNativeSearch(screen.querySelector('#pc-search'),pickedUid?nm:'');
+            bindGridObs(screen);stampVisibleCells();lastSig='';syncQuick();
+          }
+        };
+      }
+      const s=saveSnapshot;
+      if(!s?.mons?.length){bar.firstElementChild.textContent='⚡ 胚子快筛读取中…';return}
+      const owner=PCP.ugOwner(s);
+      if(bar.dataset.owner!==owner){bar.dataset.owner=owner||'';readGoal(owner)}
+      if(!qData){loadQuickData().then(queueQuick);bar.firstElementChild.textContent='⚡ 胚子快筛加载资料中…';return}
+      const sig=[owner,goalMode,activeTab,pickedUid,tasteBadgeOn?1:0,search.value||'',s.mons.length,
+        JSON.stringify(s.under?.gems||{}),
+        s.mons.map(m=>`${m.u}:${m.i}:${m.l>=100?100:m.l}:${m.r}:${m.s?1:0}:${m.fav?1:0}:${m.w||''}:${m.taste?.h||''}:${Object.values(m.taste?.up||{}).join(',')}`).join('|')
+      ].join('§');
+      if(sig===lastSig){if(tasteBadgeOn||pickedUid)stampVisibleCells();return}
+      lastSig=sig;
+      const sp=qData.species?.sp||{},care=qData.care,gems=s.under?.gems||{};
+      const rankup=[],taste5=[],train=[];
+      byUid=new Map();badgeMap=new Map();
+      for(const m of s.mons){
+        const uid=String(m.u);byUid.set(uid,m);
+        const nm=sp[m.i]?.n||('#'+m.i);
+        if(m.l>=100&&m.r<5&&(!m.w||m.w==='box')&&typeof PCC?.gemTier==='function'&&PCC.gemTier(m.i)!=null){
+          const keys=PCC.gemKeys(m.i,qData);
+          const have=keys.reduce((sum,k)=>sum+(gems[k]||0),0);
+          if(have>=m.r+1)rankup.push({uid,id:m.i,s:!!m.s,nm,r:m.r,l:m.l,note:`R${m.r}→${m.r+1}`});
+        }
+        if(m.r>=1&&m.l<100)train.push({uid,id:m.i,s:!!m.s,nm,r:m.r,l:m.l,note:`R${m.r}·Lv.${m.l}`});
+        if(care?.taste){
+          const goal=PCP.careDefault(m,s,care);
+          if(goal?.plus&&!goal.idle){
+            const plan=PCP.careTaste(m,s,goal,care);
+            const flav=FLAV679[goal.plus]||goal.plus,cur=m.taste?.up?.[goal.plus]||0;
+            const ok=plan.keep&&cur>=25-1e-6;
+            const st=ok?'ok':!m.taste?'raw':plan.keep?'feed':'reroll';
+            const txt=ok?`✓${flav}`:!m.taste?`未尝·${flav}`:plan.keep?`+${flav}${cur}/25`:`洗→${flav}`;
+            badgeMap.set(uid,{txt,st,tip:`推荐 +${flav} · ${plan.tip}`});
+            if(m.r>=5&&!ok)taste5.push({uid,id:m.i,s:!!m.s,nm,r:m.r,l:m.l,note:txt});
+          }
+        }
+      }
+      rankup.sort((a,b)=>b.r-a.r||Number(b.s)-Number(a.s)||a.id-b.id);
+      taste5.sort((a,b)=>Number(b.s)-Number(a.s)||b.l-a.l||a.id-b.id);
+      train.sort((a,b)=>b.r-a.r||b.l-a.l||Number(b.s)-Number(a.s));
+      const surRes=typeof PCP.surplusShinyTrade679==='function'?PCP.surplusShinyTrade679(s,qData,{goalMode}):null;
+      const surplus=(surRes?.surplusMons||[]).map(x=>({uid:x.uid,id:x.id,s:true,nm:x.name,r:x.rank,l:x.level,note:`身价${x.rawScore.toFixed(2)}`}));
+      const groups={rankup,taste5,train,surplus};
+      const tabs=[
+        ['rankup',`💎 可升阶 ${rankup.length}`],
+        ['taste5',`🍬 5阶缺口味 ${taste5.length}`],
+        ['train',`📈 有阶未满 ${train.length}`],
+        ['surplus',`✨ 多余闪 ${surplus.length}`]
+      ];
+      bar.firstElementChild.innerHTML=
+        tabs.map(([k,lbl])=>`<button type="button" class="pcp-q679-cap" data-qtab679="${k}" aria-pressed="${activeTab===k}">${lbl}</button>`).join('')+
+        `<button type="button" class="pcp-q679-cap tb" data-qtab679="tb" aria-pressed="${tasteBadgeOn}" title="在格子左下角显示推荐口味与进度">🏷️ 口味标</button>`+
+        ((pickedUid||search.value)?`<button type="button" class="pcp-q679-cap" data-qtab679="clear">✕ 清空筛选</button>`:'');
+      const list=activeTab?(groups[activeTab]||[]):[];
+      tray.hidden=!activeTab;
+      if(activeTab){
+        const GAME='https://pokecatch-online.app/assets/';
+        tray.innerHTML=list.length?list.slice(0,36).map(x=>
+          `<button type="button" class="pcp-q679-mon" data-quid679="${esc679(x.uid)}" data-qname679="${esc679(x.nm)}" data-sel="${pickedUid===x.uid?'1':'0'}">`+
+          `<img src="${GAME}pokemon/${x.s?'shiny/':''}${x.id}.png" alt="">`+
+          `<span>${x.s?'✨':''}${esc679(x.nm)} <small style="color:#93c5fd">${esc679(x.note)}</small></span></button>`
+        ).join(''):`<span style="color:#94a3b8;padding:2px 4px">当前没有符合该条件的个体 🎉</span>`;
+      }
+      bindGridObs(screen);
+      if(tasteBadgeOn||pickedUid)stampVisibleCells();
+      else clearCellMarks();
+    }
+    watchScreen('screen-team',syncQuick,'.pc-filters,#pc-grid');
+    onWin('pcp-save-ready',queueQuick);
+    onWin('pcp-pause',syncQuick);
+    onWin('pcp-afk',syncQuick);
+    window.__pcpOnCh?.((changes,area)=>{
+      if(area!=='local')return;
+      for(const k of Object.keys(changes)){
+        if(k.startsWith('pcp-shiny-goal679-')){
+          const g=changes[k]?.newValue;
+          goalMode=(g==='fam1'||g==='live2'||g==='live1')?g:'live1';
+          lastSig='';queueQuick();break;
+        }
+      }
+    });
   })();
   window.__pcpPaintLv=(line)=>{if(!line||line.classList.contains('mini'))return;let box=line.querySelector('[data-pcp=lvbox]');const T=window.__pcpLv;
     const learners=T?.list?.filter(x=>!x.lead);if(!learners?.length){if(box)box.remove();return}
