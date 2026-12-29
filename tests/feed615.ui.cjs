@@ -16,9 +16,9 @@ async function probe(page,unused,kind){
  const rect=await btn.boundingBox();assert(rect.height>=32&&rect.x>=0&&rect.x+rect.width<=page.viewportSize().width);
  for(const expected of [true,false,true]){
    await btn.tap();
-   assert.equal(await btn.textContent(),expected?(red?'红线 '+red+' 级':'红线 不喂'):'黄线 '+yellow+' 级');
+   assert.equal(await btn.textContent(),expected?(red?'红线 '+red+' 级':'红线 · 可一键喂糖'):'黄线 '+yellow+' 级');
    assert.deepEqual(await read(),before);
-   assert.equal(await action.isDisabled(),expected&&rank<2);
+   assert(await action.isEnabled());
  }
  assert(await btn.evaluate(b=>{let r=b.getBoundingClientRect();return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===b}));
  if(rank===3)await page.screenshot({path:'dist/feed615-'+process.env.ENGINE407+'-'+page.viewportSize().width+'.png'});
@@ -26,7 +26,8 @@ async function probe(page,unused,kind){
  assert.equal(await page.evaluate(async k=>(await browser.storage.local.get(k))[k],key),'red');
  if(!red){
    await page.evaluate(k=>browser.storage.local.set({[k+'other']:'yellow'}),key);
-   assert.equal(await btn.textContent(),'红线 不喂');
+   assert.equal(await btn.textContent(),'红线 · 可一键喂糖');
+   assert.match(await page.locator('[data-pcp=feed514]').innerText(),new RegExp('本次按黄线 '+yellow+' 级'));
    await page.evaluate(k=>browser.storage.local.set({[k]:'yellow'}),key);
    await page.waitForFunction(()=>document.querySelector('[data-pcp=candy-green]').dataset.mode==='yellow');
    assert.deepEqual(await read(),before);assert(await action.isEnabled());
