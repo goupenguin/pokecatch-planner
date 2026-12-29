@@ -93,7 +93,7 @@ function training(m,rules,C,rank,gems,D){
 }
 const cache=new WeakMap();
 function memo(s,D,C,opts){
-  const key=JSON.stringify([s.seed,s.bossNight,s.bossWeather,s.dexShiny,s.dexCaught,s.elite,s.travelTo,s.story,s.linkSide,s.league89?.link||s.towerInput?.to,s.under?.gems,s.under?.slots,s.candy?.run?.mons,
+  const key=JSON.stringify([s.seed,!!s.legacyBoss677,s.bossNight,s.bossWeather,s.dexShiny,s.dexCaught,s.elite,s.travelTo,s.story,s.linkSide,s.league89?.link||s.towerInput?.to,s.under?.gems,s.under?.slots,s.candy?.run?.mons,
     Object.keys(labels).map(k=>s.items?.[k]),s.mons?.map(m=>[m.u,m.i,m.l,m.x,m.r,m.s,m.b,m.w,m.link89,m.lent,m.borrowed,m.taste,m.td,m.sb,m.statMult]),opts.friendCards]);
   let entry=cache.get(s);
   if(entry?.key!==key||entry.D!==D||entry.C!==C)cache.set(s,entry={key,D,C,plans:new Map()});
@@ -114,7 +114,7 @@ function analyze(bid,s,D,C,opts={}){
   }finally{
     C.ensureTiers(s);
     if(C.tierKey()!==before){
-      C.setTiers(null);
+      C.setTiers(null,undefined,s);
       if(C.tierKey()!==before){
         const elite={},dexCaught=[];
         for(const [id,v] of modes)if(v.tier&&!v.active){
@@ -122,7 +122,7 @@ function analyze(bid,s,D,C,opts={}){
           dexCaught.push(zone);
           elite[zone]={t:v.chroma?5:v.tier-1};
         }
-        C.setTiers({elite,dexCaught});
+        C.setTiers({elite,dexCaught},undefined,s);
       }
     }
     for(const [id,v] of modes){

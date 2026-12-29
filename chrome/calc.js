@@ -4647,7 +4647,8 @@ C.raidPlanner440=(bid,pool,sh,team,s,training=false)=>{
   const id=+bid,rule=C.BOSSRULE.mega,ordered=pool.slice().sort(raidOrder440);
   // Retain only one roster, with at most eight bosses x six stages. Store
   // identifiers, not members: a hit must return the latest XP for pricing.
-  const frame=JSON.stringify([G.PCP.ugOwner(s),G.PCP.ugDate(),s.dexShiny,s.dexCaught,
+  // The same six can face two different rage rules during a game rollout.
+  const frame=JSON.stringify([G.PCP.ugOwner(s),G.PCP.ugDate(),!!s.legacyBoss677,s.dexShiny,s.dexCaught,
     ordered.map(m=>[m.u,m.i,m.l,m.r,!!m.s,G.PCP.battleTaste403(m.taste),m.b,m._o,m.c,m.o])]);
   if(raidFrame440?.frame!==frame)raidFrame440={frame,rows:new Map()};
   const rows=raidFrame440.rows,by=new Map(ordered.map(m=>[String(m.u),m]));

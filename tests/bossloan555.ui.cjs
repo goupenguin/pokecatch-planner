@@ -118,6 +118,10 @@ const manifest=require('../chrome/manifest.json');
     await page.waitForTimeout(250);
     assert.equal(await page.locator('section[role=alert]').count(),0,'dismissed 5/6 alert must not re-pop on unrelated box growth');
     await page.evaluate(()=>{state.candy={run:{mons:[{src:3}]}};save()});
+    // A factory copy does not occupy the original in a zone battle. A real underground dispatch does.
+    await page.waitForTimeout(250);
+    assert.equal(await page.locator('section[role=alert]').count(),0,'a factory copy still leaves the original eligible');
+    await page.evaluate(()=>{state.under.slots=[{bay:0,mons:[state.mons.find(m=>m.uid===3)],end:Date.now()+60000}];save()});
     await page.waitForFunction(()=>document.querySelector('section[role=alert]')?.textContent.includes('4/6 只'));
     assert.deepEqual(errors,[]);
     console.log('PASS bossloan555 '+engine);

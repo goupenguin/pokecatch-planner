@@ -27,7 +27,7 @@ async function setup(page){
   const a=client633,E=a.Game,key='zone:73831';
   window.trace677=[];
   document.addEventListener('pointerdown',e=>{const c=e.target.closest('#evt-team .slot,#evt-pc .pc-cell,#evt-lend .pc-cell');if(c)trace677.push(c.dataset.uid)},true);
-  window.run677=async({before,after,tag,query,lend})=>{
+  window.run677=async({before,after,tag,query,lend,abortAfter,removeGuest})=>{
     const S=E.S,offers=a.FriendLend.offers();
     window.case633={own:after,loans:[],size:6};window.screen633='raid';
     const local=new Map();
@@ -48,8 +48,13 @@ async function setup(page){
     const initial=read(),ids=after.map(u=>local.get(u)?.i||S.mons.find(m=>m.uid===u).id);
     const loan=local.size?{local,day:S.fl.day,rule:PCC.BOSSRULE.mega,tab:lend?'lend':'pc'}:null;
     trace677.length=0;let err='',start=performance.now();
+    if(removeGuest){
+      const friend=window.Cloud.friends.list.find(f=>f.uid===removeGuest);
+      friend.lend=[];
+      for(const tile of picker.querySelectorAll('#evt-lend [data-uid^="f:'+removeGuest+':"]'))tile.remove();
+    }
     try{
-     const result=await test633.doSetEventTeam(key,6,after,ids,ids.map(i=>E.DEX[i].name),()=>{},{picker,friend472:loan,check:()=>{if(!picker.isConnected||!picker.matches('.open'))throw Error('closed')}});
+     const result=await test633.doSetEventTeam(key,6,after,ids,ids.map(i=>E.DEX[i].name),()=>{},{picker,friend472:loan,check:()=>{if(abortAfter&&trace677.length>=abortAfter)throw Error('cancelled');if(!picker.isConnected||!picker.matches('.open'))throw Error('closed')}});
      if(!result.ok)err=result.msg;
     }catch(e){err=e.message}
     const ms=Math.round(performance.now()-start);
@@ -75,7 +80,8 @@ async function exercise(browser,width,height,list){
   assert.deepEqual(page.errors,[]);assert.equal(failures,0);
  }finally{await page.close()}
 }
-(async()=>{
+module.exports={setup,cases,exercise};
+if(require.main===module)(async()=>{
  for(const engine of (process.env.ENGINE407?[process.env.ENGINE407]:['chromium','firefox'])){
   const browser=await pw[engine].launch({headless:true});
   try{for(const [w,h] of [[390,844],[820,1180],[1280,800]])await exercise(browser,w,h,cases())}

@@ -12,7 +12,7 @@ for(const needle of ['BONUS:[1.03,1.06,1.1,1.15]','if(je.includes(pa.uid)||!se(p
 const regression=read('tests/daily472.test.cjs').replace('const read=f=>','const read=f=>files["chrome/"+f]??');
 new Function('require','__dirname','files',regression)(require,__dirname,files);
 const game=files['chrome/game.js'],calc=files['chrome/calc.js'];
-const rows=new Function('document',game.slice(game.indexOf('function friendCard472'),game.indexOf('function sameFriend472'))+';return friendRows472')({createElement:()=>({dataset:{},setAttribute(){},remove(){warning=null}})});
+const rows=new Function('document',game.slice(game.indexOf('const busyCell620='),game.indexOf('function sameFriend472'))+';return friendRows472')({createElement:()=>({dataset:{},setAttribute(){},remove(){warning=null}})});
 const bonus=new Function("borrowedShinyBonus559",calc.slice(calc.indexOf('function dailyGuest505'),calc.indexOf('function engUnitOf'))+';return battleBonus472')(PCC.borrowedShinyBonus559);
 const sh={bonus:()=>.2};
 for(const tag of [{bot:true},{uid:'rl-f-u1-0'},{u:'rl-f-u1-0'},{borrowed:true},{npc:true}]){
@@ -25,7 +25,7 @@ let warning=null,cells=[];
 const uid='f:a:one',slot={dataset:{uid},querySelector:()=>({dataset:{id:'130'}})};
 const line={append:n=>warning=n,querySelector:q=>q==='b'?{textContent:'1 / 4'}:q.includes('gain')?{textContent:'补位说明'}:warning};
 const pk={querySelector:()=>line,querySelectorAll:q=>q.includes('grid')?cells:[slot]};
-const card=(uid,tier,locked=false)=>({dataset:{uid},classList:{contains:()=>locked},getAttribute:()=>null,
+const card=(uid,tier,locked=false)=>({dataset:{uid},matches:()=>locked,classList:{contains:()=>locked},getAttribute:()=>null,
  closest:q=>q.includes('grid')?{previousElementSibling:{matches:()=>true,querySelector:()=>({textContent:String(tier)})}}:null,
  querySelector:q=>q==='.lvl'?{textContent:'Lv. 88',querySelector:()=>null}:q.includes('img')?{dataset:{id:'10'}}:null});
 const target='raid:kanto',snap={seed:{since:1,id:2},eventTeams:{[target]:[uid]}},day='2026-01-01';

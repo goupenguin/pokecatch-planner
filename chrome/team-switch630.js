@@ -139,8 +139,18 @@
       }
       return scroll(box,0);
     };
-    hit=await scan(3);
-    if(hit)return hit;
+    // Native friend grids render every offer. A missing guest cannot be
+    // found by paging through the player's box. Allow one delayed redraw.
+    if(grid.id==='evt-lend'&&grid.querySelector('.evt-lend-grid')&&!input?.value)
+      return waitSlots(grid,find,120);
+    // Prefer the native indexed filter for a large event PC. An exact UID
+    // is still mandatory (the same number can match normal and shiny).
+    const indexed=grid.id==='evt-pc'&&+id>0&&input?.isConnected&&
+      grid.scrollHeight>2*grid.clientHeight&&grid.clientHeight>0;
+    if(!indexed){
+      hit=await scan(3);
+      if(hit)return hit;
+    }
     const number=+id>999&&base?await base(id)||id:id;
     for(const value of new Set([number,name,''].filter(x=>x!=null).map(String))){
       check?.();
@@ -285,7 +295,7 @@
 
   async function runEvent({picker,read,slots,target,members,rule,daily,legalCandy,legalZone,check,locate,drag,settle,progress}){
     const size=read().length,seen=new Map();
-    let dragOnly=false;
+    let dragOnly=false,since=performance.now();
     for(let step=0;step<5*size+2;step++){
       check();
       const before=read(),sig=JSON.stringify(before);
@@ -316,6 +326,13 @@
         await drag(cell,to,step,changed,type);
       }
       if(settle)await settle();
+      // Give inputs, cancellation, paint and save receipts a turn on slow
+      // devices. Check the entire expected lineup again after yielding.
+      if(legalZone&&performance.now()-since>=14&&changed()&&
+         read().some((uid,i)=>uid!==target[i])){
+        await new Promise(r=>setTimeout(r,0));
+        since=performance.now();
+      }
       check();
       // Never continue after an unrelated external edit; allow legitimate
       // native in-place replacement (occupied drag target or species/Mega cap).

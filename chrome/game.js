@@ -11098,19 +11098,6 @@ function clearPickerFilters560(pk){
   if(q?.value){q.value='';q.dispatchEvent(new Event('input',{bubbles:true}));cleared=true}
   return cleared;
 }
-function cloudFriendOffer677(uid){
-  const m=typeof uid==='string'&&uid.match(/^f:([^:\s]+):([^:\s]+)$/);
-  if(!m)return undefined;
-  try{
-    const root=globalThis.window?.wrappedJSObject||globalThis.window;
-    const list=root?.Cloud?.friends?.loaded&&Array.isArray(root.Cloud.friends.list)?root.Cloud.friends.list:
-      (freshBridge570()?bridgeFriends570.list:null);
-    if(!list)return undefined;
-    const f=Array.from(list).find(x=>x&&x.status==='accepted'&&String(x.uid)===m[1]);
-    const o=Array.from(f?.lend||[]).find(x=>x&&String(x.u)===m[2]);
-    return o;
-  }catch(_){return undefined}
-}
 // busyCell retains its UID. teamAway placeholders are empty drop targets,
 // never members or drag sources, even during a native redraw.
 const busyCell620='.evt-lock,.ug-out,[data-out],.evt-gone,.away';
@@ -11118,7 +11105,7 @@ function synced630(pk,saved,slots,members,source){
   return globalThis.PCTeamSwitch630.synced(saved,slots,members,pk,source,PCP.syncedEventSlots560);
 }
 const locks161=pk=>new Set([...pk.querySelectorAll('#evt-pc [data-uid]:is('+busyCell620+')')].map(el=>el.dataset.uid));
-function friendCard472(cell){
+function friendCard472(cell,offers){
   if(!cell||cell.hidden||cell.matches(busyCell620)||cell.querySelector('.evt-cd')||
      cell.getAttribute('aria-disabled')==='true'||cell.closest('[hidden],[inert]'))return null;
   const head=cell.closest('.evt-lend-grid')?.previousElementSibling;
@@ -11127,12 +11114,28 @@ function friendCard472(cell){
   if(!lv||!img||!(/^[0-4]$/.test(tier)))return null;
   const s=+!!lv.querySelector('.shiny-mk'),i=+img.dataset.id,l=Number(lv.textContent.match(/\d+/)?.[0]);
   const r=['','I','II','III','IV','V'].indexOf(cell.querySelector('.rk-n')?.textContent.trim()||'');
-  const o=cloudFriendOffer677(cell.dataset.uid);
+  const o=(offers||friendOffers677()).get(cell.dataset.uid);
   // A repaint can race a changed offer. Use details only for this exact card.
   const match=o&&+o.id===i&&+o.level===l&&+(o.rank??0)===r&&+!!o.shiny===s;
   const sb=match&&s&&o.sb!=null&&Number.isFinite(+o.sb)&&+o.sb>=0?Math.min(20,Math.floor(+o.sb)):undefined;
   const taste=match&&PCP.loanTaste677(o.taste);
   return {uid:cell.dataset.uid,i,l,r,s,...(sb!==undefined?{sb}:{}),...(taste?{taste}:{}),tier:+tier};
+}
+// Local to one read of the current picker. Never reuse across account,
+// lender or offer changes, or pass raw IDs and names to a calculation.
+function friendOffers677(){
+  const offers=new Map();
+  try{
+    const root=globalThis.window?.wrappedJSObject||globalThis.window;
+    const list=root?.Cloud?.friends?.loaded&&Array.isArray(root.Cloud.friends.list)?root.Cloud.friends.list:
+      (freshBridge570()?bridgeFriends570.list:null);
+    const trainer=root?.Game?.S?.trainer;
+    if(trainer&&bridgeOwner570()!==PCP.ugOwner({seed:{since:trainer.since??'',id:trainer.id??''}}))return offers;
+    for(const f of list||[])if(f?.status==='accepted'&&Array.isArray(f.lend)){
+      for(const o of f.lend)if(o?.u!=null)offers.set('f:'+f.uid+':'+o.u,o);
+    }
+  }catch(_){offers.clear()}
+  return offers;
 }
 // Some builds expose only rendered rows. Read the active, already-open UI.
 // Do not switch tabs, trigger an official refresh, or infer loans from a friend's team.
@@ -11167,9 +11170,9 @@ function localFriends662(owner,kind){
   }
   const box=document.querySelector('#evt-pick.open #evt-lend:not([hidden])');
   if(kind!=='cards'||!box||box.closest('[hidden],[inert]')||!box.querySelector('.evt-lend-grid'))return unavailable;
-  const cards=[],day=PCP.ugDate(),seen=new Set();
+  const cards=[],day=PCP.ugDate(),seen=new Set(),offers=friendOffers677();
   for(const cell of box.querySelectorAll('.evt-lend-grid .pc-cell[data-uid]')){
-    const row=friendCard472(cell);
+    const row=friendCard472(cell,offers);
     if(!row||!Number.isInteger(row.i)||row.i<1||!Number.isInteger(row.l)||row.l<1||row.l>100||
         row.r<0||!canBorrow472(row.uid,snap.ugLend440,day)||seen.has(row.uid))continue;
     seen.add(row.uid);
@@ -11215,14 +11218,14 @@ function cloudFriendTier555(from){
   }catch(_){return -1}
 }
 function friendRows472(pk){
-  const rows=[],tiers=new Map();
+  const rows=[],tiers=new Map(),offers=friendOffers677();
   const line=pk.querySelector('#evt-lendline:not([hidden])');
   const daily=/\/\s*4\b/.test(line?.querySelector('b')?.textContent||'');
   const lender=uid=>uid?.match(/^f:([^:\s]+):[^:\s]+$/)?.[1];
   // Native split raids omit selected cards. Even a locked sibling identifies
   // its lender's friendship level, but cannot itself become an offer.
   for(const cell of pk.querySelectorAll('#evt-lend:not([hidden]) .evt-lend-grid .pc-cell[data-uid]')){
-    const row=friendCard472(cell);if(row)rows.push(row);
+    const row=friendCard472(cell,offers);if(row)rows.push(row);
     if(!daily)continue;
     const from=lender(cell.dataset.uid),head=cell.closest('.evt-lend-grid')?.previousElementSibling;
     const value=head?.matches('.evt-lend-lv')?head.querySelector('.fg-hb span')?.textContent.trim():'';
@@ -11249,7 +11252,9 @@ function friendRows472(pk){
   return rows;
 }
 function sameFriend472(a,b){
-  return !!a&&!!b&&a.i===b.i&&a.l===b.l&&a.r===b.r&&+a.s===+b.s;
+  return !!a&&!!b&&a.i===b.i&&a.l===b.l&&a.r===b.r&&+a.s===+b.s&&
+    (a.sb==null||b.sb==null||a.sb===b.sb)&&
+    (!a.taste||!b.taste||JSON.stringify(PCP.battleTaste403(a.taste))===JSON.stringify(PCP.battleTaste403(b.taste)));
 }
 function canBorrow472(uid,fl,day){
   const from=uid.match(/^f:([^:\s]+):[^:\s]+$/)?.[1];
@@ -11323,8 +11328,9 @@ function cloudRead566(list,snap,bays,day){
       if(!o||o.u==null||!Number.isInteger(+o.id)||!Number.isInteger(+o.level))continue;
       const uid='f:'+from+':'+o.u;
       const s=+!!o.shiny;
-      const sb=s&&Number.isFinite(+o.sb)&&+o.sb>=0?Math.min(20,Math.floor(+o.sb)):undefined;
-      const card={uid,i:+o.id,l:+o.level,r:+o.rank||0,s,...(sb!==undefined?{sb}:{}),tier,bonus};
+      const sb=s&&o.sb!=null&&Number.isFinite(+o.sb)&&+o.sb>=0?Math.min(20,Math.floor(+o.sb)):undefined;
+      const taste=PCP.loanTaste677(o.taste);
+      const card={uid,i:+o.id,l:+o.level,r:+o.rank||0,s,...(sb!==undefined?{sb}:{}),...(taste?{taste}:{}),tier,bonus};
       allCards.push(card);
       byUid.set(uid,card);
     }
@@ -11335,7 +11341,7 @@ function cloudRead566(list,snap,bays,day){
     for(const uid of cur){
       if(!String(uid).startsWith('f:'))continue;
       const c=byUid.get(String(uid)),copy=fl?.copies?.[PCP.inputHash(String(uid))];
-      if(!c||!copy||!sameFriend472(c,copy)||(c.sb!==undefined&&copy.sb!==undefined&&c.sb!==copy.sb))continue;
+      if(!c||!copy||!sameFriend472(c,copy))continue;
       witness.set(String(uid),{bay,i:c.i,l:c.l,r:c.r,s:c.s,bonus:c.bonus});
     }
   }
@@ -11346,10 +11352,10 @@ function cloudRead566(list,snap,bays,day){
       const selected=curSet.has(c.uid);
       if(selected){
         const copy=fl?.copies?.[PCP.inputHash(c.uid)];
-        if(!copy||!sameFriend472(c,copy)||(c.sb!==undefined&&copy.sb!==undefined&&c.sb!==copy.sb))
+        if(!copy||!sameFriend472(c,copy))
           throw Error('原队借宠或加成已变化，停止派遣');
       }
-      rows.push({uid:c.uid,i:c.i,l:c.l,r:c.r,s:c.s,...(c.sb!==undefined?{sb:c.sb}:{}),tier:c.tier,...(selected?{selected:true}:{})});
+      rows.push({uid:c.uid,i:c.i,l:c.l,r:c.r,s:c.s,...(c.sb!==undefined?{sb:c.sb}:{}),...(c.taste?{taste:c.taste}:{}),tier:c.tier,...(selected?{selected:true}:{})});
     }
     return rows;
   };
@@ -12510,17 +12516,15 @@ function ugGain514(cmp,goal,planned=false,detail=false){
         rows.push({uid:who.dataset.uid,selected:true,i:+who.querySelector('.sprbox img[data-id]')?.dataset.id,bonus:bonus(line)});
       return rows;
     }
+    const offers=friendOffers677();
     for(const grid of pk.querySelectorAll('#evt-lend:not([hidden]) .evt-lend-grid')){
       const head=grid.previousElementSibling;
       if(!head?.matches('.evt-lend-lv'))continue;
       const tier=Number(head.querySelector('.fg-hb span')?.textContent),pct=bonus(head.querySelector('em'));
       if([0,3,6,10,15][tier]!==pct)continue;
       for(const cell of grid.querySelectorAll('.pc-cell[data-uid]:not(.evt-lock):not([hidden])')){
-        const img=cell.querySelector('.sprbox img[data-id]'),lv=cell.querySelector('.lvl');
-        if(!img||!lv||cell.matches(busyCell620)||cell.querySelector('.evt-cd')||cell.getAttribute('aria-disabled')==='true')continue;
-        const s=+!!lv.querySelector('.shiny-mk'),sb=s?cloudFriendSb559(cell.dataset.uid):undefined;
-        rows.push({uid:cell.dataset.uid,i:+img.dataset.id,l:Number(lv.textContent.match(/\d+/)?.[0]),
-          s,...(sb!==undefined?{sb}:{}),r:['','I','II','III','IV','V'].indexOf(cell.querySelector('.rk-n')?.textContent.trim()||''),bonus:pct});
+        const row=friendCard472(cell,offers);
+        if(row)rows.push({...row,bonus:pct});
       }
     }
     return rows;
@@ -15279,8 +15283,10 @@ let liveEta33;
     const verifyOffer=(list,m)=>{
       const [,from,id]=m.u.split(':');
       const offer=list.find(f=>f.status==='accepted'&&String(f.uid)===from)?.lend?.find(o=>String(o.u)===id);
-      const offerSb=offer?.shiny&&Number.isFinite(+offer.sb)&&+offer.sb>=0?Math.min(20,Math.floor(+offer.sb)):undefined;
-      if(!offer||offer.id!==m.i||offer.level!==m.l||(offer.rank||0)!==m.r||!!offer.shiny!==!!m.s||(m.sb!==undefined&&offerSb!==undefined&&offerSb!==m.sb))
+      const offerSb=offer?.shiny&&offer.sb!=null&&Number.isFinite(+offer.sb)&&+offer.sb>=0?Math.min(20,Math.floor(+offer.sb)):undefined;
+      if(!offer||offer.id!==m.i||offer.level!==m.l||(offer.rank||0)!==m.r||!!offer.shiny!==!!m.s||
+         m.sb!=null&&offerSb!=null&&offerSb!==m.sb||
+         m.taste&&offer.taste&&JSON.stringify(PCP.battleTaste403(m.taste))!==JSON.stringify(PCP.battleTaste403(offer.taste)))
         throw Error('好友借用状态已变化');
     };
     if(friend472)for(const m of team)if(m.borrowed){
@@ -15536,7 +15542,8 @@ let liveEta33;
         check();
         const tile=await setTeamFindCell(m.u,m.i,m.n,picker.querySelector('#evt-search')||search,check,true);
         const row=friendCard472(tile);
-        if(!row||!sameFriend472(m,row)||m.bonus!==[0,3,6,10,15][row.tier]||!tile.getClientRects().length)
+        if(!row||!sameFriend472(m,row)||m.bonus!==[0,3,6,10,15][row.tier]||!tile.getClientRects().length||
+           !!m.taste!==!!row.taste)
           throw Error('好友已撤回或借位已锁定');
         const tr=tile.getBoundingClientRect();
         if(tr.top<0||tr.bottom>innerHeight)try{tile.scrollIntoView({block:'nearest'})}catch(err){swallow588('team.scroll',err)}

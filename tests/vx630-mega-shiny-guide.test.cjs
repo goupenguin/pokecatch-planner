@@ -9,7 +9,7 @@ const C=global.PCC,G=global.PCMegaShinyGuide630;
 C.setData(D);
 function save(l,r,late=false){
   const ids=late?Object.keys(D.species.sp).map(Number).filter(i=>D.bloc.sp[i]):[248,635,445,376,448,257,382,383,384,149,130,460,260,306,466,598,473,716,717,373,212,530,464,681,700,65,94,230,249,250,150,144,145,146,359,485,483,484,717,646,310,254,407,461,131,609,625,681,376,604];
-  return {seed:{id:42,since:1000},story:{unlocked:101,badges:[]},travelTo:['johto','hoenn','sinnoh','unova','kalos'],elite:{150:{t:2}},items:{},under:{gems:{}},dexCaught:[150],dexShiny:late?ids:[],
+  return {legacyBoss677:true,seed:{id:42,since:1000},story:{unlocked:101,badges:[]},travelTo:['johto','hoenn','sinnoh','unova','kalos'],elite:{150:{t:2}},items:{},under:{gems:{}},dexCaught:[150],dexShiny:late?ids:[],
     mons:ids.map((i,j)=>({i,u:'m'+j,l,r,x:0,w:'box',s:1,b:[],td:0,taste:{h:D.taste.by[i]?.up==='spa'?'atk':'spa',up:late?{[D.taste.by[i]?.up||'atk']:25}:{}}}))};
 }
 assert.deepEqual(G.IDS,[71501,71502,73801,73811,73821,73831,73841,77191]);

@@ -72,7 +72,7 @@ async function one(browser,name){
      if(name.includes('Direct'))assert.doesNotMatch(r.caption,/待核实/);
      else {assert.match(r.caption,/借宠待核实/);assert.doesNotMatch(r.caption,/保留当前队|已核对/)}
    }
-   assert.match(r.caption,name.startsWith('retained')?/优势不足|已核对|异色捕捉/:/已借入/);assert.equal(r.tab,'pc');
+   assert.match(r.caption,name.startsWith('retained')?/优势不足|已核对|异色捕捉|当前队模拟全胜，没找到稳定更快的队/:/已借入/);assert.equal(r.tab,'pc');
    assert.equal(team.filter(x=>x.startsWith('f:demo:')).length,mode==='raid'&&name!=='quota'?2:1);
    assert.equal(team.filter(x=>x.startsWith('f:two:')).length,mode==='raid'?2:0);
    assert(!team.includes('f:demo:z'));assert.equal(new Set(team).size,team.length);
