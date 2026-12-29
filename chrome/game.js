@@ -11105,6 +11105,11 @@ function synced630(pk,saved,slots,members,source){
   return globalThis.PCTeamSwitch630.synced(saved,slots,members,pk,source,PCP.syncedEventSlots560);
 }
 const locks161=pk=>new Set([...pk.querySelectorAll('#evt-pc [data-uid]:is('+busyCell620+')')].map(el=>el.dataset.uid));
+function offerOwner678(cell){
+  if(!cell||cell.classList.contains('evt-lock'))return '';
+  const title=cell.title||'';
+  return (title.match(/ · (.+?) 借出$/)?.[1]??title.match(/ · (?:Prêté par |借自|借出[：:]?|Lent by )\s*(.+)$/i)?.[1])||'';
+}
 function friendCard472(cell,offers){
   if(!cell||cell.hidden||cell.matches(busyCell620)||cell.querySelector('.evt-cd')||
      cell.getAttribute('aria-disabled')==='true'||cell.closest('[hidden],[inert]'))return null;
@@ -14478,8 +14483,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       // be loading while the game repaints the first borrowed slots.
       let name=names.get(from);
       if(!name&&!cell.classList.contains('evt-lock')){
-        const title=cell.title;
-        name=label(title.match(/ · (.+?) 借出$/)?.[1]??title.match(/ · (?:Prêté par |借自|借出[：:]?|Lent by )\s*(.+)$/i)?.[1]);
+        name=label(offerOwner678(cell));
         if(name)names.set(from,name);
       }
       if(!name)missing=true;
@@ -15503,6 +15507,7 @@ let liveEta33;
     };
     const slots=()=>[...picker.querySelectorAll('#evt-team > .slot')];
     const read=()=>slots().map(slotUid620);
+    const zone678=size===6&&teamKey.startsWith('zone:');
     const previousQuery=picker.querySelector('#evt-search')?.value||'';
     const previousTab=opts.friend472?.tab||picker.querySelector('#evt-seg:not([hidden]) [data-tab].on')?.dataset.tab||'';
     try{
@@ -15511,7 +15516,9 @@ let liveEta33;
       // For turbo underground batches with an empty bay whose slot 0 is borrowed,
       // stay/move directly to 'lend' for slot 0 and avoid an extra pc -> lend flip.
       const turboStartLend566=!!(opts.closing566&&opts.friend472?.ug&&read().every(u=>!u)&&uids[0]?.startsWith('f:'));
-      if(opts.friend472&&!turboStartLend566&&uids.some(uid=>!uid.startsWith('f:')&&!read().includes(uid))){
+      const initial=read();
+      const newGuest678=zone678&&opts.friend472&&uids.some(uid=>uid.startsWith('f:')&&!initial.includes(uid));
+      if(opts.friend472&&!newGuest678&&!turboStartLend566&&uids.some(uid=>!uid.startsWith('f:')&&!initial.includes(uid))){
         check();
         if(!friendTab472(picker,'pc'))throw Error('自有队伍栏尚未就绪');
         check();
@@ -15536,9 +15543,26 @@ let liveEta33;
         if(!loan&&!previousTab&&tab==='pc'&&!picker.querySelector('#evt-pc')?.hidden)return;
         if(!friendTab472(picker,tab))throw Error(tab==='lend'?'好友借用页签暂时打不开，请点继续换队':'无法切回我的电脑列表，请点继续换队');
       };
+      let guestQuery678='';
       const findGuest=async m=>{
         switchTab('lend');
-        if(search.value)await setTeamSetSearch('',search);
+        // EventTeam renders all lenders. Narrow a long list before forcing
+        // layout, then verify the exact offer, level, rank, shiny and owner.
+        if(search.value&&search.value!==guestQuery678)await setTeamSetSearch('',search);
+        if(zone678&&!search.value&&m.i>0&&m.i<=999){
+          const grid=picker.querySelector('#evt-lend:not([hidden])');
+          if(grid&&grid.querySelectorAll('.evt-lend-grid .pc-cell[data-uid]').length>24){
+            const selector='.pc-cell[data-uid="'+CSS.escape(m.u)+'"]';
+            const tile=grid.querySelector(selector);
+            guestQuery678=offerOwner678(tile).trim().slice(0,24)||String(m.i);
+            await setTeamSetSearch(guestQuery678,search);
+            check();
+            if(!grid.querySelector(selector)){
+              guestQuery678='';
+              await setTeamSetSearch('',search);
+            }
+          }
+        }
         check();
         const tile=await setTeamFindCell(m.u,m.i,m.n,picker.querySelector('#evt-search')||search,check,true);
         const row=friendCard472(tile);
@@ -15660,6 +15684,9 @@ let liveEta33;
       if(!closed&&picker?.isConnected&&picker.classList.contains('open')){
         const shouldClose617=!opts.picker||(!completed617&&!!opts.closing566);
         try{
+          const restorePC=zone678&&!shouldClose617&&previousTab==='pc'&&
+            picker.querySelector('#evt-seg:not([hidden]) [data-tab="lend"].on');
+          if(restorePC)friendTab472(picker,'pc');
           const input=picker.querySelector('#evt-search');
           if(input&&input.value!==previousQuery){
             if(shouldClose617){input.value=previousQuery;input.dispatchEvent(new Event('input',{bubbles:true}))}

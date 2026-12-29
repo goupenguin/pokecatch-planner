@@ -70,7 +70,8 @@ async function stress(browser,rate){
   assert.deepEqual(page.errors,[]);
  }finally{await page.close()}
 }
-(async()=>{
+module.exports={load,stress};
+if(require.main===module)(async()=>{
  for(const name of process.env.ENGINE407?[process.env.ENGINE407]:['chromium','firefox']){
   const b=await pw[name].launch({headless:true});
   try{for(const rate of name==='chromium'?[1,4]:[1])await stress(b,rate)}
