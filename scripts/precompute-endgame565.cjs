@@ -13,6 +13,64 @@ for(const n of ['species','bloc','evo','moves','live','taste','xp','shortlist403
 C.setData(D);B.set(D.bloc);B.setMoves(D.moves);F.set(D.bloc,D.moves,D.species,D.evo);
 
 const DAY='2026-12-26';
+const CANDY_DAYS678=['2026-12-24','2026-12-25','2026-12-26','2026-12-27','2026-12-28','2026-12-29'];
+const vm=require('node:vm');
+let _nativeRunner678=null;
+function nativeCandyRunner678(){
+  if(_nativeRunner678)return _nativeRunner678;
+  const sandbox={console,Math,Date,Number,String,Boolean,Array,Object,Map,Set,WeakMap,Int32Array,Float64Array,Uint8Array,Uint16Array,Uint32Array,JSON,Reflect,Proxy,Error,TypeError,RangeError,RegExp,Symbol,Promise,structuredClone,performance,setTimeout,clearTimeout,CustomEvent:class{constructor(t,d){this.type=t;this.detail=d?.detail}}};
+  sandbox.self=sandbox.globalThis=sandbox.window=sandbox;
+  const ctx=vm.createContext(sandbox);
+  for(const file of ['combat-core569.js','engine-data570.js','turn-order.js','candy-engine.js']){
+    let src=fs.readFileSync(path.join(root,file),'utf8');
+    if(file==='candy-engine.js')src+='\nself.giantEngine=giantEngine;\n';
+    vm.runInContext(src,ctx,{filename:file});
+  }
+  const sortCandy654=(q,roll)=>Reflect.apply(Array.prototype.sort,q,[(a,b)=>b.spe-a.spe||roll()-0.5]);
+  const {Game,Adventure,CONFIG,WEATHER,CandyRun}=sandbox.giantEngine;
+  WEATHER.force('clear');
+  const allIds=Object.keys(D.species.sp).map(Number);
+  const evalMulti=(team,type,days,runsPerDay)=>{
+    const delay=Math.max(CONFIG.STEP_MS,CONFIG.ACTION_MS);
+    const floors=[];
+    const origR=sandbox.Math.random,origN=sandbox.Date.now;
+    let clock=0;
+    sandbox.Date.now=()=>clock;
+    const prev=Game.pcpReplay123;
+    try{
+      for(const day of days){
+        const baseTime=Date.parse(day+'T12:00:00');
+        Game.pcpReplay123={order408:sortCandy654,objects:new WeakMap(),ids:new Map(),table:[],direct481:[],dex481:{},factory415:[],chosen434:[],status434:[],power415:[Object.create(null),Object.create(null)],matchup405:new Map(),move405:new Map(),unit405:new WeakMap(),unitNames405:new Map()};
+        const lineup434=[];
+        for(let seed=1;seed<=runsPerDay;seed++){
+          clock=baseTime;
+          const mons=team.map(m=>({uid:m.u,id:m.i,level:100,xp:0,rank:5,shiny:!!m.s,taste:m.taste,ban:[]}));
+          const state=Object.assign(Game.freshState(),{mons,road:mons.map(m=>m.uid),team:mons.map(m=>m.uid),trainer:{id:678,since:1},wildN:0,autoSwitch:true,buffs:{},items:{}});
+          state.adv={chapter:83,unlocked:101,badges:['Maître Hoenn','Maître Kalos'],gifts:{},nodes:[{}],node:0,battle:null,pending:null,capture:{},speed:4,paused:false,loops:[83],runs:0,kept:{},layout:6};
+          for(const id of allIds)state.dex[id]={caught:1,shiny:true};
+          state.dex481=Game.pcpReplay123.dex481;
+          Game.sandbox(state,()=>{
+            sandbox.Math.random=Game.awayDice(30000+seed);Game.setDice(Game.awayDice(seed));WEATHER.force('clear');
+            const r={day,type,from:1,floor:1,ms:0,at:clock,mons:state.mons.map(m=>({...m,uid:'c:'+m.uid,src:m.uid})),got:{},skipPaid:true};
+            state.candy={total:{},day,run:r};Adventure.startTower(true,'candy',1);Game.healTeam();
+            state.pcpReady403=state.adv;state.pcpStats405=new WeakMap();
+            state.pcpFast415={lineup434,hp:new WeakMap(),party:new Map(r.mons.map(m=>[m.uid,m]))};
+            for(const m of r.mons){m.limit439=Game.maxHp(m);m.shape439=m.id;m.spe439=Game.statsOf(m).spe}
+            const pace=delay/Adventure.speed();
+            for(let step=0;step<20000;step++){
+              const ev=Adventure.step();if(state.candy.run===r)CandyRun.addMs(delay);state.lastTick=clock+=pace;
+              for(let i=0;i<ev.length;i++)if(ev[i].type==='towerEnd'){floors.push(state.candy.last.floor);return}
+            }
+            throw Error('timeout');
+          });
+        }
+      }
+    }finally{sandbox.Math.random=origR;sandbox.Date.now=origN;Game.setDice(null);Game.pcpReplay123=prev}
+    const pay=F.rewardScore(floors),avg=floors.reduce((a,b)=>a+b,0)/floors.length;
+    return {floors,avg,reward:pay.mean,low:pay.low};
+  };
+  return _nativeRunner678={evalMulti};
+}
 
 const minusFor=(id,plus)=>{
   if(plus==='atk')return 'spa';
@@ -34,14 +92,55 @@ function neutralPlus(id){
   }
   return best?(best[2]==='phys'?'atk':'spa'):(base[1]>=base[3]?'atk':'spa');
 }
-function solveCandy(type,includeAllMega,tastes){
+function solveCandy(type,includeAllMega,tastes,nativePolish=false){
   const entries=D.shortlist403.candy[type];
   const pool=G.collect(entries,D.whole403,F.supports140,false,tastes,includeAllMega);
   const weights=new Map(entries.map(([id,,s])=>[id,s]));
   pool.sort((a,b)=>(weights.get(b.i)||0)*(b.s?1:.79)-(weights.get(a.i)||0)*(a.s?1:.79));
-  const wr=G.candyArena({F,type,day:DAY,shb:()=>.2,maxDex:721});
-  const win=wr.search(pool,null,[],true);
-  return win?win.team:[];
+  // Bring dual-type & super-effective attack-type specialists into the search window.
+  const shb=()=>.2;
+  const specs=F.specialists678(pool,type,shb,721,DAY,new Set(pool.slice(0,6).map(m=>m.u)),6);
+  const enriched=[...pool.slice(0,14),...specs.filter(m=>!pool.slice(0,14).includes(m)),...pool.slice(14)];
+  const arenas=CANDY_DAYS678.map(day=>G.candyArena({F,type,day,shb,maxDex:721}));
+  const evalFast=team=>{
+    if(!team||team.length!==6||!F.legal(team))return null;
+    let reward=0,score=0;
+    for(const a of arenas){
+      const r=a.evaluate(team);if(!r)return null;
+      reward+=r.reward;score+=r.score;
+    }
+    return {team,reward:reward/arenas.length,score:score/arenas.length};
+  };
+  const win0=arenas[2].search(enriched,null,[],true);
+  if(!win0)return [];
+  let best=evalFast(win0.team);
+  const widePool=enriched.slice(0,24);
+  for(let pass=0;pass<2;pass++){
+    let imp=false;
+    for(let i=0;i<6;i++)for(const m of widePool){
+      if(best.team.includes(m))continue;
+      const t=best.team.slice();t[i]=m;
+      const r=evalFast(t);
+      if(r&&(r.reward>best.reward+1e-6||(Math.abs(r.reward-best.reward)<=1e-6&&r.score>best.score+1e-6))){best=r;imp=true}
+    }
+    if(!imp)break;
+  }
+  if(!nativePolish)return best.team;
+  // Deterministic multi-day real native candy-engine polish (4 days x 4 seeds = 16 runs).
+  const runner=nativeCandyRunner678(),natDays=CANDY_DAYS678.slice(2,6);
+  const natBetter=(a,b)=>a.reward>b.reward+1e-6||(Math.abs(a.reward-b.reward)<=1e-6&&(a.low>b.low+1e-6||(Math.abs(a.low-b.low)<=1e-6&&a.avg>b.avg+1e-6)));
+  let natBest={team:best.team,r:runner.evalMulti(best.team,type,natDays,4)};
+  const polishCands=[...new Set([...specs,...enriched.slice(0,16)])];
+  for(let i=0;i<6;i++){
+    for(const m of polishCands){
+      if(natBest.team.includes(m))continue;
+      const t=natBest.team.slice();t[i]=m;
+      if(!F.legal(t))continue;
+      const r=runner.evalMulti(t,type,natDays,4);
+      if(natBetter(r,natBest.r))natBest={team:t,r};
+    }
+  }
+  return natBest.team;
 }
 function solveBloc(boss,includeAllMega,tastes){
   const entries=D.shortlist403.bloc[boss];
@@ -249,7 +348,7 @@ const modes=[false,true].map(includeAllMega=>{
   // Pass 3: re-solve all 18 candy + 16 bloc endgame teams under locked canonical tastes
   const candyTeams={},blocTeams={};
   for(const type of F.TYPES){
-    candyTeams[type]=solveCandy(type,includeAllMega,tastes).map(m=>[m.i,m.s]);
+    candyTeams[type]=solveCandy(type,includeAllMega,tastes,true).map(m=>[m.i,m.s]);
   }
   for(const boss of bosses){
     blocTeams[boss]=solveBloc(boss,includeAllMega,tastes).map(m=>[m.i,m.s]);

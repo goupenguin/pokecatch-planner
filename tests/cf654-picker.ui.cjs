@@ -9,7 +9,7 @@ async function run(browser,engine,w,h){
   try{
     const {before,target}=await page.evaluate(eg=>{
       const g=client633.Game,s=g.S,day=JSON.parse(localStorage.getItem('pokecatch.dayfile')).day;
-      const mons=[...eg.candy.rock,[74451,1],[483,0]].map(([id,shiny],i)=>{
+      const mons=[...eg.candy.rock,[383,1],[483,0]].map(([id,shiny],i)=>{
         const [plus,h]=eg.tastes[id]||['spa','atk'];
         return {uid:'rock'+i,id,shiny:!!shiny,level:100,rank:5,xp:0,taste:{h,up:{[plus]:25},n:25,sw:{}}};
       });

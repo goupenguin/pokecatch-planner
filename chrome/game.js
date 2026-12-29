@@ -5953,6 +5953,16 @@ try{onExtension588(B.runtime.onMessage,(m,s,send)=>{
   try{send(localFriends662(m.owner,m.kind))}
   catch(err){swallow588('friend.page',err);send({ok:false})}
 })}catch(err){swallow588('friend.bind',err)}
+// PLAN678: Explicit user-approved pension withdrawal routed from Planner panel.
+try{onExtension588(B.runtime.onMessage,(m,s,send)=>{
+  if(m?.pcp!=='pensionWithdraw678'||dead()||s?.id!==B.runtime.id)return;
+  const fn=window.__pcpPenWithdraw678;
+  if(typeof fn!=='function'){send({ok:false,message:'培育屋控制器未就绪'});return}
+  fn(m.uids,{owner:m.owner,returnToCandy:m.target==='candy'}).then(send,e=>{
+    swallow588('pension678.msg',e);send({ok:false,message:e?.message||'取出失败'});
+  });
+  return true;
+})}catch(err){swallow588('pension678.bind',err)}
 // Native Pokémon card and move drawer. Only the game's own click handler changes bans.
 let moveTip93=null,focus93='',watch93=null,tipOwner94='',frame95=0;
 const states95=new WeakMap(),live95=new Map();
@@ -8226,13 +8236,14 @@ function nurseryStrip422(valid){
   }};
 }
 (function mountPension(){
-  let parentTable,lookupBusy,penMemo;
+  let parentTable,lookupBusy,penMemo,penData678,penDataBusy678;
   const findSearch=screen=>screen?.querySelector('#pen-pc #pc-search');
   const parents=nurseryStrip422(()=>{
     if(paused||pureAFK||document.hidden||dead()||!snapshot20()||conflict103()||penMemo?.snap!==saveSnapshot)return;
     return findSearch(document.querySelector('#screen-pension.active'));
   });
   let box,archive,loading,lastKey,owner,expanded=null,tickTimer=0,etaKey,etaRows,etaAt;
+  let penBusy678=false,penCancel678=false,penMsg678='',penMsgTimer678=0;
   const fmtDur=ms=>{
     if(ms<=0)return '已就绪';
     const m=Math.ceil(ms/60000);
@@ -8240,6 +8251,208 @@ function nurseryStrip422(valid){
     return m>=60?`${Math.floor(m/60)}小时${m%60?m%60+'分':''}`:`${m}分钟`;
   };
   const escH=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const sleep678=ms=>new Promise(r=>setTimeout(r,ms));
+  // Read-only live save check for receipt verification (never writes gachamon-save-v1).
+  function readLiveSnap678(){
+    try{
+      const raw=localStorage.getItem('gachamon-save-v1');
+      if(!raw)return saveSnapshot||null;
+      return PCP.slim(JSON.parse(raw));
+    }catch{return saveSnapshot||null}
+  }
+  async function waitFor678(fn,timeoutMs=2500,stepMs=60){
+    const end=Date.now()+timeoutMs;
+    while(Date.now()<end){
+      if(dead()||penCancel678)return null;
+      const v=fn();
+      if(v)return v;
+      await sleep678(stepMs);
+    }
+    return fn()||null;
+  }
+  function setPenMsg678(text,autoClearMs=0){
+    clearTimeout(penMsgTimer678);penMsgTimer678=0;
+    penMsg678=text||'';lastKey='';render();
+    if(autoClearMs>0&&text)penMsgTimer678=setTimeout(()=>{penMsg678='';lastKey='';render()},autoClearMs);
+  }
+  function clearPenFilters678(screen){
+    if(!screen)return;
+    const fav=screen.querySelector('#pc-fav.on');if(fav)fav.click();
+    const sh=screen.querySelector('#pc-shiny.on');if(sh)sh.click();
+    for(const clr of screen.querySelectorAll('#pc-active [data-clear]')){
+      if(clr.dataset.clear!=='q')clr.click();
+    }
+  }
+  function setSearch678(input,val){
+    if(!input)return;
+    input.value=val;
+    input.dispatchEvent(new Event('input',{bubbles:true}));
+  }
+  async function findGridCell678(screen,uid){
+    const sel='#pen-grid .pc-cell[data-uid="'+CSS.escape(String(uid))+'"]';
+    let cell=await waitFor678(()=>screen.querySelector(sel),900,60);
+    if(cell)return cell;
+    const grid=screen.querySelector('#pen-grid');
+    if(!grid)return null;
+    for(let step=0;step<6&&!penCancel678;step++){
+      grid.scrollTop=step*Math.max(240,grid.clientHeight||320);
+      await sleep678(90);
+      cell=screen.querySelector(sel);
+      if(cell)return cell;
+    }
+    return null;
+  }
+  async function depositToPension678(mons,label){
+    if(penBusy678||dead()||paused||conflict103())return {ok:false,placed:0,message:'当前无法操作培育屋'};
+    const screen=document.getElementById('screen-pension');
+    if(!screen?.classList.contains('active'))return {ok:false,placed:0,message:'请先打开培育屋页面'};
+    const startSnap=readLiveSnap678(),startOwner=PCP.ugOwner(startSnap);
+    if(!startSnap||!startOwner)return {ok:false,placed:0,message:'尚未读到存档'};
+    const list=(mons||[]).filter(Boolean);
+    if(!list.length)return {ok:false,placed:0,message:'没有可放入的宝可梦'};
+    penBusy678=true;penCancel678=false;
+    const input=findSearch(screen);
+    const prevQ=input?input.value:'';
+    let placed=0,stopped='';
+    try{
+      const resTab=screen.querySelector('#pen-tabs [data-pen-tab="res"]');
+      if(resTab&&!resTab.classList.contains('on')){resTab.click();await sleep678(120)}
+      clearPenFilters678(screen);
+      for(let idx=0;idx<list.length;idx++){
+        if(penCancel678||dead()||paused||!screen.classList.contains('active')){stopped='已停止';break}
+        const m=list[idx],spNm=(penData678?.species?.sp?.[m.i]?.n||archive?.species?.sp?.[m.i]?.n||('#'+m.i));
+        const live=readLiveSnap678();
+        if(!live||PCP.ugOwner(live)!==startOwner){stopped='账号已切换，已停止';break}
+        const openSlots=Math.min(4,Math.max(1,+live.penSlots107||1));
+        const curPen=(live.mons||[]).filter(x=>x.w==='pension');
+        if(curPen.length>=openSlots){stopped='培育屋空位已满';break}
+        const liveMon=(live.mons||[]).find(x=>String(x.u)===String(m.u));
+        if(!liveMon||(liveMon.w&&liveMon.w!=='box'))continue;
+        setPenMsg678(`正在放入 ${m.s?'✨':''}${spNm}（${idx+1}/${list.length}）…`);
+        const curInput=findSearch(screen);
+        if(curInput)setSearch678(curInput,String(m.i));
+        await sleep678(190);
+        const cell=await findGridCell678(screen,m.u);
+        if(!cell){stopped=`未在列表中找到 ${m.s?'✨':''}${spNm}`;break}
+        cell.click();
+        const confirmed=await waitFor678(()=>{
+          const s2=readLiveSnap678();
+          return s2&&PCP.ugOwner(s2)===startOwner&&(s2.mons||[]).some(x=>String(x.u)===String(m.u)&&x.w==='pension');
+        },2200,80);
+        if(!confirmed){stopped=`未确认 ${m.s?'✨':''}${spNm} 进入培育屋，已停止`;break}
+        placed++;
+        await sleep678(100);
+      }
+      const endInput=findSearch(screen);
+      if(endInput&&endInput.value!==prevQ)setSearch678(endInput,prevQ);
+      offerSave?.('pension678',true);
+      const msg=placed?(stopped?`已放入 ${placed} 只（${stopped}）`:`✅ ${label||'已放入'} ${placed} 只`):(`⚠️ ${stopped||'未能放入，请重试'}`);
+      setPenMsg678(msg,4500);
+      return {ok:placed>0,placed,message:msg};
+    }catch(err){
+      swallow588('pension678.deposit',err);
+      const msg='⚠️ 放入过程异常，已停止';
+      setPenMsg678(msg,4000);
+      return {ok:false,placed,message:msg};
+    }finally{
+      penBusy678=false;penCancel678=false;lastKey='';render();
+    }
+  }
+  async function withdrawFromPension678(uids,opts={}){
+    if(penBusy678||dead()||paused||conflict103())return {ok:false,withdrawn:0,message:'当前正在操作或暂停中'};
+    const targets=(uids||[]).map(String).filter(Boolean);
+    if(!targets.length)return {ok:false,withdrawn:0,message:'没有指定要取出的宝可梦'};
+    const startSnap=readLiveSnap678(),startOwner=PCP.ugOwner(startSnap);
+    if(!startSnap||!startOwner)return {ok:false,withdrawn:0,message:'尚未读到完整存档'};
+    if(opts.owner&&opts.owner!==startOwner)return {ok:false,withdrawn:0,message:'游戏账号与请求不一致，已取消'};
+    penBusy678=true;penCancel678=false;
+    let withdrawn=0,stopped='';
+    try{
+      // Close open event team picker cleanly before switching tabs.
+      const pk=document.getElementById('evt-pick');
+      if(pk?.classList.contains('open')){
+        const closeBtn=pk.querySelector('.ev-x,.modal-x,[data-close],.btn.ghost');
+        if(closeBtn)closeBtn.click();
+        else document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+        await waitFor678(()=>!document.getElementById('evt-pick')?.classList.contains('open'),1200,50);
+      }
+      // Switch to pension screen via official nav button.
+      let penScreen=document.getElementById('screen-pension');
+      if(!penScreen?.classList.contains('active')){
+        const nav=document.querySelector('#tabs [data-screen="pension"], [data-screen="pension"]');
+        if(!nav)return {ok:false,withdrawn:0,message:'未找到培育屋入口按钮'};
+        nav.click();
+        penScreen=await waitFor678(()=>document.querySelector('#screen-pension.active'),2200,60);
+        if(!penScreen)return {ok:false,withdrawn:0,message:'未能切换到培育屋页面'};
+      }
+      const resTab=penScreen.querySelector('#pen-tabs [data-pen-tab="res"]');
+      if(resTab&&!resTab.classList.contains('on')){resTab.click();await sleep678(120)}
+      for(const uid of targets){
+        if(penCancel678||dead()||paused){stopped='已停止';break}
+        const live=readLiveSnap678();
+        if(!live||PCP.ugOwner(live)!==startOwner){stopped='账号已切换，已停止';break}
+        const inPen=(live.mons||[]).find(x=>String(x.u)===uid&&x.w==='pension');
+        if(!inPen)continue;
+        const btn=await waitFor678(()=>penScreen.querySelector('#pen-res .pen-res[data-uid="'+CSS.escape(uid)+'"]'),1500,60);
+        if(!btn){stopped='未在培育屋格子找到目标宝可梦';break}
+        btn.click();
+        const confirmBtn=await waitFor678(()=>document.querySelector('#modal-root.open .modal .modal-actions button:not(.ghost)'),1800,50);
+        if(!confirmBtn){stopped='未弹出取出确认框，已停止';break}
+        confirmBtn.click();
+        const left=await waitFor678(()=>{
+          const s2=readLiveSnap678();
+          return s2&&PCP.ugOwner(s2)===startOwner&&!(s2.mons||[]).some(x=>String(x.u)===uid&&x.w==='pension');
+        },2500,80);
+        if(!left){stopped='未确认宝可梦返回箱子，已停止';break}
+        withdrawn++;
+        await sleep678(120);
+      }
+      offerSave?.('pension678',true);
+      if(withdrawn>0&&opts.returnToCandy&&!dead()&&!penCancel678){
+        const raidNav=document.querySelector('#tabs [data-screen="raid"], [data-screen="raid"]');
+        if(raidNav){
+          raidNav.click();
+          const raidScreen=await waitFor678(()=>document.querySelector('#screen-raid.active'),1800,60);
+          await sleep678(180);
+          const editBtn=raidScreen?.querySelector('[data-cr-team]');
+          if(editBtn&&!editBtn.disabled)editBtn.click();
+        }
+      }
+      const msg=withdrawn>0?(stopped?`已取出 ${withdrawn} 只（${stopped}）`:`✅ 已从培育屋取出 ${withdrawn} 只`+(opts.returnToCandy?'，正在返回糖果工厂选队':'')):(`⚠️ ${stopped||'未能取出，请手动操作'}`);
+      setPenMsg678(msg,4500);
+      return {ok:withdrawn>0,withdrawn,message:msg};
+    }catch(err){
+      swallow588('pension678.withdraw',err);
+      return {ok:false,withdrawn,message:'⚠️ 取出过程异常，请手动操作'};
+    }finally{
+      penBusy678=false;penCancel678=false;lastKey='';render();
+    }
+  }
+  window.__pcpPenWithdraw678=withdrawFromPension678;
+  cleanup588(()=>{if(window.__pcpPenWithdraw678===withdrawFromPension678)delete window.__pcpPenWithdraw678;clearTimeout(penMsgTimer678)});
+  function buildActionBar678(snap){
+    const ditto=PCP.pickPensionDitto678?PCP.pickPensionDitto678(snap):{status:'none',free:0};
+    const lvPlan=PCP.pickPensionLevelers678?PCP.pickPensionLevelers678(snap,penData678||archive):{open:1,used:0,free:0,picks:[]};
+    const spMap=(penData678?.species?.sp||archive?.species?.sp||parentTable?.species?.sp)||{};
+    const spN=id=>spMap[id]?.n||('#'+id);
+    const bCss='flex:0 1 auto;min-height:34px;padding:4px 9px;border-radius:8px;font:650 11.5px/1.35 system-ui;cursor:pointer;white-space:nowrap;border:1px solid ';
+    const dittoLabel=ditto.status==='present'?'✅ 已放百变怪':ditto.status==='full'?'🧬 放百变怪（已满）':ditto.status==='none'?'🧬 无空闲百变怪':('🧬 一键放'+(ditto.mon?.s?'✨':'')+'百变怪');
+    const dittoDis=penBusy678||ditto.status!=='ready';
+    const fillLabel=lvPlan.free<=0?'⬆️ 放升级怪（已满）':!lvPlan.picks.length?'⬆️ 无待升级怪':`⬆️ 一键放升级怪（${lvPlan.picks.length}只）`;
+    const fillDis=penBusy678||!lvPlan.picks.length;
+    const preview=!penBusy678&&lvPlan.picks.length?`<div data-pcp-pen-preview678="1" style="font-size:11px;color:#b8d4f0;margin-top:3px;line-height:1.4;overflow-wrap:anywhere">将放入：${lvPlan.picks.map(p=>escH((p.mon.s?'✨':'')+spN(p.mon.i)+' Lv.'+p.mon.l+'（'+p.reason+'）')).join('、')}</div>`:'';
+    const stopBtn=penBusy678?`<button type="button" data-pcp-pen-stop678="1" style="${bCss}#ff8f8f66;background:#4a1d24;color:#ffd8dc">停止</button>`:'';
+    const statusLine=penMsg678?`<div data-pcp-pen-status678="1" role="status" style="font-size:11.5px;color:#ffe49c;margin-top:3px;line-height:1.4">${escH(penMsg678)}</div>`:'';
+    return {
+      ditto,lvPlan,
+      sig:[ditto.status,ditto.mon?.u||'',lvPlan.free,lvPlan.picks.map(p=>p.mon.u+':'+p.mon.l).join(','),penBusy678?1:0,penMsg678].join('|'),
+      html:`<div data-pcp-pen-actions678="1" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:5px;padding-top:4px;border-top:1px solid #ffffff16">`+
+        `<button type="button" data-pcp-pen-ditto678="1" ${dittoDis?'disabled':''} style="${bCss}${dittoDis?'#ffffff1e;background:#1a2438;color:#7f93ab;cursor:default':'#6cd6b866;background:#153d38;color:#c9fff0'}">${escH(dittoLabel)}</button>`+
+        `<button type="button" data-pcp-pen-fill678="1" ${fillDis?'disabled':''} style="${bCss}${fillDis?'#ffffff1e;background:#1a2438;color:#7f93ab;cursor:default':'#7aa6ff66;background:#1d325c;color:#e3efff'}">${escH(fillLabel)}</button>`+
+        `${stopBtn}</div>${preview}${statusLine}`
+    };
+  }
+  let lastActionPlan678=null;
   function render(){
     const screen=document.getElementById('screen-pension');
     const top=!dead()&&!paused&&!pureAFK&&!document.hidden&&screen?.classList.contains('active')&&screen.querySelector('.pen-panel .pen-top');
@@ -8254,6 +8467,11 @@ function nurseryStrip422(valid){
         parentTable={table,species};render();
       }).catch(()=>{lookupBusy=null});
     }
+    if(top&&!penData678&&!penDataBusy678){
+      penDataBusy678=Promise.all(['species','evo','endgame565'].map(loadDataOnce)).then(([species,evo,endgame565])=>{
+        penData678={species,evo,endgame565};lastKey='';render();
+      }).catch(()=>{penDataBusy678=null});
+    }
     if(!snap)penMemo=null;
     else if(penMemo?.snap!==snap||penMemo.table!==table){
       penMemo={snap,table,...PCP.pichu.nursery422(snap,table?.table)};
@@ -8262,43 +8480,61 @@ function nurseryStrip422(valid){
     if(table)parents.render(bar,penMemo.rows,table.species,PCP.ugOwner(snap));
     const eggs=Array.isArray(snap?.eggs)?snap.eggs:[];
     const belue=Math.max(0,+snap?.belue||0);
-    if(!top||(!penMons.length&&!eggs.length&&!belue)){
+    if(!top||!snap){
       pcpSlotRegistry600.unmount('pension-eta');box=null;lastKey='';expanded=false;
       if(tickTimer){clearInterval(tickTimer);tickTimer=0}
       return;
     }
     const account=JSON.stringify([snap.seed?.id,snap.seed?.since]);
-    if(owner!==account){owner=account;expanded=false;lastKey=''}
+    if(owner!==account){owner=account;expanded=false;lastKey='';penMsg678=''}
     if(expanded===null)expanded=false;
     // The shell is stable. The countdown below has its own content key.
     box=pcpSlotRegistry600.mount('pension-eta',top.parentElement,'pension-eta',()=>{
       lastKey='';
       const box=nativeHint('pension-eta');
-      box.style.cssText='flex:0 0 auto;grid-column:1/-1;min-width:0;max-width:100%;box-sizing:border-box;margin:3px 8px;padding:2px 8px;border-radius:9px;color:var(--text,inherit);font:inherit;font-size:12px;line-height:1.4;overflow-wrap:anywhere';
+      box.style.cssText='flex:0 0 auto;grid-column:1/-1;min-width:0;max-width:100%;box-sizing:border-box;margin:3px 8px;padding:4px 8px;border-radius:9px;color:var(--text,inherit);font:inherit;font-size:12px;line-height:1.4;overflow-wrap:anywhere';
       box.addEventListener('click',e=>{
+        const stop=e.target.closest?.('[data-pcp-pen-stop678]');
+        if(stop){e.stopPropagation();if(e.isTrusted){penCancel678=true;setPenMsg678('正在停止…')}return}
+        const dittoBtn=e.target.closest?.('[data-pcp-pen-ditto678]');
+        if(dittoBtn){
+          e.stopPropagation();
+          if(!e.isTrusted||dittoBtn.disabled||!lastActionPlan678?.ditto?.mon)return;
+          depositToPension678([lastActionPlan678.ditto.mon],'已放入百变怪');
+          return;
+        }
+        const fillBtn=e.target.closest?.('[data-pcp-pen-fill678]');
+        if(fillBtn){
+          e.stopPropagation();
+          if(!e.isTrusted||fillBtn.disabled||!lastActionPlan678?.lvPlan?.picks?.length)return;
+          depositToPension678(lastActionPlan678.lvPlan.picks.map(p=>p.mon),'已放入升级怪');
+          return;
+        }
         if(!e.target.closest?.('[data-pcp-pen-toggle]'))return;
         e.stopPropagation();expanded=!expanded;lastKey='';render();
       });
       return box;
     });
     if(!box)return;
+    const act678=buildActionBar678(snap);
+    lastActionPlan678=act678;
     const now=Date.now(),slotsCount=Math.max(1,snap.incubators||1);
     const ready=eggs.filter(e=>+e.hatchAt>0&&+e.hatchAt<=now).length;
     const family528=!!PCP.familyReport528&&penMons.some(m=>+m.i!==132&&m.l>=100);
     if(!expanded&&!family528&&(bar||!penMons.some(m=>+m.i!==132&&m.l<100))){
-      const compactKey=[penMons.length,eggs.length,slotsCount,ready,belue].join('|');
+      const compactKey=[penMons.length,eggs.length,slotsCount,ready,belue,act678.sig].join('|');
       if(lastKey!==compactKey){
-        box.innerHTML='<button type="button" data-pcp-pen-toggle="1" aria-expanded="false" style="width:100%;min-height:36px;text-align:left;border:0;background:transparent;color:inherit;font:inherit;cursor:pointer">▸ 寄养倒计时 · '+penMons.length+' 只'+(ready?' · '+ready+' 颗可孵':'')+'</button>';
+        box.innerHTML='<button type="button" data-pcp-pen-toggle="1" aria-expanded="false" style="width:100%;min-height:36px;text-align:left;border:0;background:transparent;color:inherit;font:inherit;cursor:pointer">▸ 寄养倒计时 · '+penMons.length+' 只'+(ready?' · '+ready+' 颗可孵':'')+'</button>'+act678.html;
         lastKey=compactKey;
       }
       if(tickTimer){clearInterval(tickTimer);tickTimer=0}
       return;
     }
     if(!archive){
-      box.innerHTML='<button type="button" data-pcp-pen-toggle="1" aria-expanded="true">▾ 寄养倒计时 · 载入中</button>';
+      box.innerHTML='<button type="button" data-pcp-pen-toggle="1" aria-expanded="true">▾ 寄养倒计时 · 载入中</button>'+act678.html;
       if(!loading)loading=Promise.all(['evo','xp','species',...(snap.story?['live']:[])].map(loadDataOnce)).then(([evo,xp,species,live])=>{
         archive={evo,xp,species,live};render();
-      }).catch(()=>{loading=null;lastKey='';if(box)box.innerHTML='<button type="button" data-pcp-pen-toggle="1" aria-expanded="true">▾ 寄养资料暂不可用 · 收起后重试</button>'});
+      }).catch(()=>{loading=null;lastKey='';if(box)box.innerHTML='<button type="button" data-pcp-pen-toggle="1" aria-expanded="true">▾ 寄养资料暂不可用 · 收起后重试</button>'+act678.html});
       return;
     }
     const label='黄线';
@@ -8310,7 +8546,7 @@ function nurseryStrip422(valid){
     }
     const estimateKey=JSON.stringify([account,region528,box._etaList]);
     const key=[estimateKey,expanded?1:0,minBucket,belue,slotsCount,ready,expanded&&snap.eggProgress!=null?Math.round(snap.eggProgress*100):'',
-      eggs.map(e=>`${e.id}:${e.hatchAt}:${e.shiny?1:0}`).join(',')
+      eggs.map(e=>`${e.id}:${e.hatchAt}:${e.shiny?1:0}`).join(','),act678.sig
     ].join('#');
     if(box.isConnected&&lastKey===key)return;
     const spName=id=>archive.species.sp[id]?.n||'#'+id;
@@ -8367,7 +8603,7 @@ function nurseryStrip422(valid){
       }
       body=rows.join('');
     }
-    box.innerHTML=`<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px"><div style="display:flex;flex-wrap:wrap;align-items:center;gap:5px;min-width:0"><b style="color:#ffd97d">🏠 培育屋规划</b><span>${escH(summaryBits.join(' · '))}</span>${badges.join('')}</div><button type="button" data-pcp-pen-toggle="1" aria-expanded="${expanded}" style="flex:none;border:1px solid #6ab0ff66;background:#223861;color:#e8f2ff;border-radius:7px;padding:2px 8px;font:600 11px/1.4 sans-serif;cursor:pointer">${expanded?'收起':'展开详情'}</button></div>${body}`;
+    box.innerHTML=`<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px"><div style="display:flex;flex-wrap:wrap;align-items:center;gap:5px;min-width:0"><b style="color:#ffd97d">🏠 培育屋规划</b><span>${escH(summaryBits.join(' · '))}</span>${badges.join('')}</div><button type="button" data-pcp-pen-toggle="1" aria-expanded="${expanded}" style="flex:none;border:1px solid #6ab0ff66;background:#223861;color:#e8f2ff;border-radius:7px;padding:2px 8px;font:600 11px/1.4 sans-serif;cursor:pointer">${expanded?'收起':'展开详情'}</button></div>${act678.html}${body}`;
     lastKey=key;
     if(!tickTimer)tickTimer=hudInterval(()=>{if(dead()||paused||document.hidden||!document.getElementById('screen-pension')?.classList.contains('active')){clearInterval(tickTimer);tickTimer=0;return}render()},30000);
   }
@@ -12748,6 +12984,27 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       worker.postMessage({t:'compare91',base:B.runtime.getURL('data/'),snap,bid:f.bid,current:ids,plan:rec.team,normal:!f.mega&&!f.elite,...(f.mode575?{mode575:f.mode575}:{})});
     }catch(_){done(null)}
   }
+  function busyPromptHtml678(rec,compact=false){
+    if(!rec?.evt||!rec?.full?.team)return '';
+    const B=busyNow(),busy=rec.full.team.filter(u=>{const w=B.get(String(u))?.where;return w&&w!=='team'&&!(rec.evt==='bloc'&&w==='candy')&&!String(u).startsWith('f:')});
+    if(!busy.length)return '';
+    const penBusy=busy.filter(u=>B.get(String(u))?.where==='pension');
+    const ugBusy=busy.filter(u=>B.get(String(u))?.where==='under');
+    const otherBusy=busy.filter(u=>!penBusy.includes(u)&&!ugBusy.includes(u));
+    let out='';
+    if(ugBusy.length){
+      const ugTxt=ugBusy.map(u=>{const b=B.get(String(u));return esc(nameOf(u))+(b?.back?'（预计 '+bjHM(b.back)+' 回来）':'（在地下）')}).join('、');
+      out+=`<div class="pm-r pm-bk" data-busy-ug678="1">⏳ 地下有更强主力：${ugTxt} · 建议等它回来再打</div>`;
+    }
+    if(penBusy.length&&!window.__pcpPenDismiss678){
+      const penTxt=penBusy.map(u=>{const m=monOf(u);return esc(nameOf(u))+(m?'（'+m.l+'级'+m.r+'阶）':'')}).join('、');
+      out+=`<div class="pm-r pm-bk" data-busy-pen678="1">🏠 培育屋有更强主力：${penTxt} · 是否允许去培育屋取出并换上？`+
+        ` <button type="button" class="pm-tg" data-pcp-pen-pull678="1" data-uids="${esc(penBusy.map(String).join(','))}">允许取出并换上</button>`+
+        ` <button type="button" class="pm-tg" data-pcp-pen-dismiss678="1">先不取</button></div>`;
+    }
+    if(otherBusy.length&&!compact)out+=`<div class="pm-r pm-bk">更优主力：${otherBusy.map(u=>esc(nameOf(u))+' '+esc(whyMiss(u))).join('、')}</div>`;
+    return out;
+  }
   function chipHtml(pk,compact=HUDMIN,row640){const f=cur.f,rec=cur.rec;const tg=`<button class="pm-tg pm-min" data-pcp-min="1">${compact?'展开':'收起'}</button>`;
     if(f.k==='ug'&&lendView440)return lendHtml440(tg,compact);
     if(f.k==='world'){
@@ -12802,6 +13059,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       h+='<div class="pm-r"><button type="button" class="pm-tg" data-pcp-resume="use315">先用初筛队</button> <button type="button" class="pm-tg" data-pcp-resume="retry315">重试复核</button></div>';
     }
     if(f.k==='ug'&&compact&&miss.length)h+='<div class="pm-r">'+team.map(u=>esc(nameOf(u))).join(' · ')+'</div>';
+    h+=busyPromptHtml678(rec,compact);
     if(compact)return h;
     if(f.k==='boss'&&legend91.has(f.bid)&&!rec.two&&!rec.full&&!rec.stale){
       if(!miss.length)return h;
@@ -12818,7 +13076,6 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       h+=`<div class="pm-r pm-bk">🅰️ 等 ${busy.map(nm2).join('、')} 回来：${wd(rec)} → <b>${pc(rec.full.win)}</b>${(rec.full.win||0)<=0&&(rec.win||0)<=0?`（打掉的血 ${Math.round((rec.dealt||0)*100)}% → ${Math.round((rec.full.dealt||0)*100)}%）`:''}</div>`;
       h+=`<div class="pm-r pm-p">已在队 <b>${have}/${team.length}</b>${have<team.length?' · <i>粉框</i>可上阵':order414?' · 顺序不同':rec.stale?'':' · 已是推荐队'}${rec.stale?' · 旧档':''}</div>`;
       return h}
-    if(rec.evt&&rec.full){const B=busyNow(),busy=rec.full.team.filter(u=>{const w=B.get(String(u))?.where;return w&&w!=='team'&&!(rec.evt==='bloc'&&w==='candy')&&!String(u).startsWith('f:')});if(busy.length)h+=`<div class="pm-r pm-bk">更优主力：${busy.map(u=>esc(nameOf(u))+' '+esc(whyMiss(u))).join('、')}</div>`}
     if(miss.length&&!note640.includes('pm-plan640 pm-m')&&!note640.includes('data-daily675'))h+=`<div class="pm-r pm-miss">${miss.map(u=>{const guest555=dailyLend555?.byUid?.get(String(u));const m=guest555||monOf(u);
       const other=!guest555&&m&&[...inT].map(monOf).find(v=>v&&v.i===m.i&&!!v.s!==!!m.s);
       const who=guest555?'好友借出 · '+m.l+'级'+(m.r?' '+m.r+'阶':''):other?(m.s?'普通换闪光':'闪光换普通'):whyMiss(u);
@@ -12827,8 +13084,18 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     h+=`<div class="pm-r pm-p">已在队 <b>${have}/${team.length}</b>${have<team.length?' · <i>粉框</i>待换入，绿框已在队':order414?' · 顺序不同':rec.stale?'':' · 已是推荐队'}${rec.stale?' · 旧档':''}</div>`;
     return h}
   // 玩家自己点「换成方案一/二」：只换粉框标的队伍，不替玩家点游戏里的任何东西
-  const tgStop=e=>{if(dead())return;const b=e.target&&e.target.closest&&e.target.closest('[data-pcp-tg],[data-pcp-min],[data-pcp-resume],[data-duel91],[data-movejump94],[data-retry97]');if(!b)return;e.stopPropagation();
+  const tgStop=e=>{if(dead())return;const b=e.target&&e.target.closest&&e.target.closest('[data-pcp-tg],[data-pcp-min],[data-pcp-resume],[data-duel91],[data-movejump94],[data-retry97],[data-pcp-pen-pull678],[data-pcp-pen-dismiss678]');if(!b)return;e.stopPropagation();
     if(e.type!=='click')return;e.preventDefault();
+    if(b.dataset.pcpPenDismiss678&&e.isTrusted){window.__pcpPenDismiss678=true;teamSig=null;kick();return}
+    if(b.dataset.pcpPenPull678&&e.isTrusted){
+      const uids=(b.dataset.uids||'').split(',').filter(Boolean);
+      if(!uids.length||typeof window.__pcpPenWithdraw678!=='function')return;
+      b.disabled=true;b.textContent='正在取出…';
+      window.__pcpPenWithdraw678(uids,{owner:PCP.ugOwner(SNAP||saveSnapshot),returnToCandy:cur?.f?.k==='candy'}).then(r=>{
+        if(!r?.ok&&b.isConnected){b.disabled=false;b.textContent='允许取出并换上'}
+      });
+      return;
+    }
     // The loan lane can finish (including a timeout) before frame creates cur.
     if(b.dataset.pcpResume==='1'&&opening?.friend472&&e.isTrusted){
       const s=opening;
@@ -14246,7 +14513,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     if(s?.picker===pk&&!s.cancelled&&!s.running&&s.key===cur.f.key&&['candy','bloc'].includes(s.target)&&!cur.rec?.quick){
       if(s.message?.startsWith('换队暂停'))return pickerStatus(pk);
       if(!s.details412&&s.message?.startsWith('已核对出战队伍')&&(confirmed||sameTeam444(pk,s.size)))
-        return '<div class="pm-r1" role="status">已核对出战队伍 · '+s.size+'/'+s.size+'<button class="pm-tg pm-min" data-pcp-min="1">详情</button></div>';
+        return '<div class="pm-r1" role="status">已核对出战队伍 · '+s.size+'/'+s.size+'<button class="pm-tg pm-min" data-pcp-min="1">详情</button></div>'+busyPromptHtml678(cur.rec,true);
     }
     if(cur.f.k==='boss'&&!PREF.mark)return chipHtml(pk,!hudExplicit414||HUDMIN);
     if(cur.f.k==='ug'&&lendView440)return chipHtml(pk,HUDMIN);
