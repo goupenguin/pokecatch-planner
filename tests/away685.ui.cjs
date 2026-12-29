@@ -4,7 +4,7 @@ const pw=require(process.env.PCP_PLAYWRIGHT||'playwright'),fs=require('fs'),path
 const {app,host,gameFile,document677}=require('./boss677.browser-fixture.cjs');
 const chrome=process.argv.includes('extension'),firefox=process.argv.includes('firefox'),stop=process.argv.includes('cancel');
 const shiny=process.argv.includes('shiny'),conflict=process.argv.includes('conflict');
-const root='dist/away685';
+const root=path.join('dist','away685',process.argv.slice(2).filter(a=>/^[a-z0-9]+$/i.test(a)).join('-')||'script');
 // In an isolated, network-blocked browser only, supply a known winning
 // mid-battle fixture for the first title. Never change the settlement code.
 function titleFixture(){
@@ -26,7 +26,7 @@ async function test(){
  const {freePort,install}=require('./plan669-extensions.ui.cjs');
  const port=ffExt?await freePort():0;
  const ctx=await pw[firefox?'firefox':'chromium'].launchPersistentContext('',{
-  headless:true,executablePath:firefox?process.env.FIREFOX685:process.env.CHROME685,
+  headless:true,executablePath:firefox?process.env.FIREFOX685:process.env.CHROME685||pw.chromium.executablePath(),
   proxy:{server:'http://127.0.0.1:9'},viewport:{width:390,height:844},
   args:ffExt?['--remote-debugging-port='+port]:chrome?['--disable-extensions-except='+path.resolve('chrome'),'--load-extension='+path.resolve('chrome')]:[]});
  let p,ws,loads=0;
@@ -55,6 +55,10 @@ async function test(){
    for(const [width,height] of [[1280,800],[820,1180],[390,844]]){
     await p.setViewportSize({width,height});await p.waitForTimeout(150);await loc.scrollIntoViewIfNeeded();
     const r=await loc.boundingBox();assert(r&&r.x>=0&&r.y>=0&&r.x+r.width<=width+1&&r.y+r.height<=height+1,JSON.stringify(r));
+    if(stage==='finish'){
+      const game=await p.locator('#modal-root.open .oc-modal').first().boundingBox({timeout:2500});
+      assert(game&&r.y+r.height<=game.y+1,'receipt covers game report '+JSON.stringify({r,game}));
+    }
     await p.screenshot({path:root+'/'+(chrome?'ext':firefox?'ff':'web')+'-'+stage+width+'.png'});
    }
   };
@@ -79,6 +83,17 @@ async function test(){
   }
   if(process.argv.includes('winning'))assert.equal(loads,2);
   assert.match(await panel.innerText(),/已核实入包/);
+  assert.match(await panel.innerText(),/从点击到停止共 (?:\d+ 分 )?\d+ 秒/);
+  if(!shiny)assert.match(await panel.innerText(),/离线第 \d+ 球/);
+  await shots('finish',panel);
+  await panel.locator('summary').click();
+  assert.match(await panel.innerText(),/预计第 \d+ 球/);
+  await p.waitForFunction(()=>{
+    const receipt=document.querySelector('[data-pcp=away-auto]'),modal=document.querySelector('#modal-root.open .oc-modal');
+    return receipt&&modal&&receipt.getBoundingClientRect().bottom<=modal.getBoundingClientRect().top+1;
+  });
+  await panel.locator('button').click();assert.equal(await panel.count(),0);
+  assert(await p.locator('#modal-root.open .oc-modal').isVisible());
   assert(await p.evaluate(flag=>window.client677.Game.S.mons.some(m=>m.id===150&&!!m.shiny===flag&&m.caughtAt),shiny));
  }catch(e){
   if(p){console.log(await p.evaluate(()=>[document.body.className,document.querySelector('.ti-go')?.innerText,document.querySelector('[data-pcp=boss-live]')?.innerText?.slice(-270),document.querySelector('[data-pcp=away-auto]')?.innerText,document.querySelector('#modal-root')?.innerText?.slice(0,80)]).catch(()=>''));await p.screenshot({path:root+'/fail-'+process.argv.slice(2).join('-')+'.png'}).catch(()=>{})}
