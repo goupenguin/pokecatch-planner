@@ -1,11 +1,10 @@
 {
-  "version": "6.5.31",
-  "summary": "6.5.31：糖果工厂补齐克制与双属性专精配队并重算 18 系毕业表。地下主力提示等待，培育屋主力先问允许再取出返回选队。培育屋新增一键放百变怪与一键放升级怪。",
-  "sha256": "2a5444748f2991eb3570fb8f4e028fd81a2a6bb20a89c270c0cb6f9dd923ea5f",
-  "firefoxSha256": "3b565943bc95343b913ede8dea3cc254ebf393d26024d34110a9ba8b43b98756",
-  "userscriptSha256": "16cc95f8cbd4b485a6df418cf829854e71e309f076ee051b25e3eeb1a8e7fee2",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/bb60030c78c975ec4ec2303fb08397604267c314/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/bb60030c78c975ec4ec2303fb08397604267c314/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/bb60030c78c975ec4ec2303fb08397604267c314/pcplanner.user.js",
-  "revision": "bb60030c78c975ec4ec2303fb08397604267c314"
+  "version": "6.5.32",
+  "summary": "6.5.32：糖果工厂按高层拦路怪定向破关并升级 32 趟实机毕业表；5 阶未满级按现有糖果算反超临界点。借出主力打完糖厂提示一键放回培育屋，新增一键配缺闪亲本与闲置 32 趟预热。",
+  "sha256": "02f00ddb98281636b849c9a25b4215019abf33010945712fca60d7f0b818ac74",
+  "firefoxSha256": "e6732dc0da85eddf5eadf64c20246e7fabf795f37eb4e5bd01076262cbe7214e",
+  "userscriptSha256": "13eed867a92e5bb976b5ea59c181a65bc9fef72e75652ed17976d87f0c277dce",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
