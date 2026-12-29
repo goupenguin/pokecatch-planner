@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "6.5.34",
-  "description": "6.5.34 首领没有预设队伍时，先和实际出战的冒险队比胜率。原始固拉多等首领换队少切换好友页，找不到指定个体时不再滚完整个箱子。",
+  "version": "6.5.35",
+  "description": "慢设备换队提速减卡，修复缺宠全箱滚动与好友切页",
   "browser_specific_settings": {
     "gecko": {
       "id": "{b527ddfa-b202-4855-9cf2-3094e3c1ab10}",

@@ -965,7 +965,7 @@ function undergroundSnap106(s){
   else if(bossClient677===false&&view.legacyBoss677)delete view.legacyBoss677;
   return view;
 }
-let quietTeam34=false,boxRevision522=0,feedBusy576=false;
+let quietTeam34=false,boxRevision522=0,feedBusy576=false,switchingTeam679=false,switchingPicker679=null,onSwitchEnd679=null;
 const feedClick636=e=>feedBusy576&&!e.isTrusted&&e.target?.matches?.('button.dc-candy');
 let reserve429={owner:null,n:0};
 const key615=owner=>'pcpCardLine615-'+owner;
@@ -1808,6 +1808,7 @@ function unmount611(){
     for(const animation of node.getAnimations?.({subtree:true})||[])animation.cancel();
     node.remove();
   }
+  for(const node of document.querySelectorAll('[data-pcp-switch679]'))node.removeAttribute('data-pcp-switch679');
 }
 unmount611();
 // S and M are the two leftmost XP candies. Protect only their sell controls.
@@ -1816,7 +1817,8 @@ unmount611();
   const protectedRows635='#screen-shop .sh-sell:is([data-id="exp-candy-s"],[data-id="exp-candy-m"])';
   const style=document.createElement('style');style.dataset.pcp='keep-candy635';
   style.textContent=protectedRows635+' .sh-buy,'+protectedRows635+' .sh-price{display:none!important}'+
-    protectedRows635+'::after{content:"已锁定 · 留作喂糖";display:block;grid-column:1/-1;padding:8px;color:#80e8c2;font-weight:700;text-align:center}';
+    protectedRows635+'::after{content:"已锁定 · 留作喂糖";display:block;grid-column:1/-1;padding:8px;color:#80e8c2;font-weight:700;text-align:center}'+
+    '#evt-pick[data-pcp-switch679],#evt-pick[data-pcp-switch679] *{animation:none!important;transition:none!important}';
   document.documentElement.append(style);
   onGlobal588(document,'click',e=>{
     if(e.target?.closest?.('button.sell')?.closest(protectedRows635)){
@@ -7901,8 +7903,13 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
       rawTimer588(()=>pending.disconnect(),15000);
     }
   })();
-  {const warnHit=e=>{if(feedClick636(e))return null;
-    let h=e.target;try{if(e.clientX!=null){const p=document.elementFromPoint(e.clientX,e.clientY);if(p&&p.closest&&p.closest('[data-pcp=warnx],[data-pcp=wlcancel],[data-pcp=wlnotice-x]'))h=p}}catch(err){swallow588('hud.pointer',err)}return h&&h.closest&&h.closest('[data-pcp=warnx],[data-pcp=wlcancel],[data-pcp=wlnotice-x]')};
+  {const warnSel679='[data-pcp=warnx],[data-pcp=wlcancel],[data-pcp=wlnotice-x]';
+   const warnHit=e=>{
+    if(feedClick636(e)||!e.isTrusted&&(switchingTeam679||switchingPicker679))return null;
+    const direct=e.target?.closest?.(warnSel679);
+    if(direct)return direct;
+    if(!line.querySelector(warnSel679))return null;
+    let h=e.target;try{if(e.clientX!=null){const p=document.elementFromPoint(e.clientX,e.clientY);if(p&&p.closest&&p.closest(warnSel679))h=p}}catch(err){swallow588('hud.pointer',err)}return h&&h.closest&&h.closest(warnSel679)};
    for(const ev of ['pointerdown','pointerup','mousedown','touchstart'])onGlobal588(document,ev,e=>{if(warnHit(e)){e.stopPropagation();window.__pcpResettingUntil=Math.max(window.__pcpResettingUntil||0,Date.now()+1500)}},true);
    onGlobal588(document,'click',e=>{const b=warnHit(e);if(!b)return;e.stopPropagation();e.preventDefault();const kind=b.getAttribute('data-pcp');try{if(kind==='wlcancel')window.__pcpWildLockCancel&&window.__pcpWildLockCancel();else if(kind==='wlnotice-x')window.__pcpWildLockNoticeDismiss&&window.__pcpWildLockNoticeDismiss();else window.__pcpWarnX(b.getAttribute('data-t'))}catch(err){swallow588('hud.dismiss',err)}},true)}
   hudInterval(()=>{if(pcpDead()||document.hidden||line.hasAttribute('data-disabled408')||window.__pcpIsOpen?.())return;refresh().catch(()=>{})},60000);
@@ -12744,7 +12751,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
   // Firefox can move or shrink the visible part of a tablet page without
   // resizing its layout viewport. Reposition only the overlay, not the plan.
   function placeChip440(){
-    if(!chip||!roomPicker414||!chip.isConnected||press416?.pk===roomPicker414)return;
+    if(!chip||!roomPicker414||!chip.isConnected||press416?.pk===roomPicker414||switchingPicker679===roomPicker414)return;
     const v=window.visualViewport,w=v?.width||innerWidth,h=v?.height||innerHeight;
     const x=v?.offsetLeft||0,y=v?.offsetTop||0;
     // One stable header for status, borrowed candidates and missing members.
@@ -14920,7 +14927,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
   function defer447(pk){
     return Date.now()<PERF.until&&!(manualBoss20(pk)&&!opening.settled447&&validEntry411(opening));
   }
-  function frame(){raf=0;const pk=PKEL;if(press416?.pk===pk&&visible(pk))return;if(filling412(pk)&&!pureAFK&&!paused){progress412(pk);return}if(pureAFK||paused){afkNotice(pureAFK&&visible(pk)?pk:null);return}afkNotice(null);if(defer447(pk)&&pk&&pk.isConnected&&pk.classList.contains('open')){clearTimeout(perfT);perfT=setTimeout(kick,Math.max(2000,PERF.until-Date.now()+50));return}if(!visible(pk)){clearMarks();return}if(defer447(pk)){clearTimeout(perfT);perfT=setTimeout(kick,Math.max(50,PERF.until-Date.now()+50));return}if(!lastOpen){lastOpen=true;offerSave('pick',false);DIRTY=true}if(DIRTY){ensure().then(kick);return}
+  function frame(){raf=0;const pk=PKEL;if(switchingPicker679===pk&&pk?.isConnected&&pk.classList.contains('open'))return;if(press416?.pk===pk&&visible(pk))return;if(filling412(pk)&&!pureAFK&&!paused){progress412(pk);return}if(pureAFK||paused){afkNotice(pureAFK&&visible(pk)?pk:null);return}afkNotice(null);if(defer447(pk)&&pk&&pk.isConnected&&pk.classList.contains('open')){clearTimeout(perfT);perfT=setTimeout(kick,Math.max(2000,PERF.until-Date.now()+50));return}if(!visible(pk)){clearMarks();return}if(defer447(pk)){clearTimeout(perfT);perfT=setTimeout(kick,Math.max(50,PERF.until-Date.now()+50));return}if(!lastOpen){lastOpen=true;offerSave('pick',false);DIRTY=true}if(DIRTY){ensure().then(kick);return}
     // The underground batch has already checked the plan and owns this
     // picker. Its own progress line stays visible on the native screen.
     if(ugPinned8&&(!ugPinned8.prepared||ugPinned8.checking535)&&pk.querySelector('#evt-pick-head .ug-leg')&&document.querySelector('#screen-underground.active')){
@@ -15013,6 +15020,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     if(!priHost633)return;
     for(const type of priEvents633)offGlobal588(priHost633,type,handlePri633,true);
     priHost633.querySelectorAll('[data-pcp-pfr="bar"],[data-pcp-pfr-btn]').forEach(el=>el.remove());
+    priHost633.querySelectorAll('[data-pcp-pfr-cell]').forEach(el=>el.removeAttribute('data-pcp-pfr-cell'));
     priHost633=null;
   }
   cleanup588(removePri633);
@@ -15043,9 +15051,9 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     if(!bar.querySelector('style')){
       const style=document.createElement('style');
       style.textContent=`
-        #evt-lend .evt-lend-grid .pc-cell:has(>[data-pcp-pfr-btn]){
+        #evt-lend .evt-lend-grid .pc-cell[data-pcp-pfr-cell]{
           box-sizing:content-box!important;width:calc(100% - 4px);min-width:0;padding-bottom:32px!important}
-        #evt-lend .evt-lend-grid .pc-cell:has(>[data-pcp-pfr-btn]) .lvl{bottom:37px!important}
+        #evt-lend .evt-lend-grid .pc-cell[data-pcp-pfr-cell] .lvl{bottom:37px!important}
         #evt-lend [data-pcp-pfr-btn]{position:absolute;bottom:0;left:0;z-index:5;width:100%;height:31px;
           padding:1px 2px;display:flex;align-items:center;justify-content:center;gap:2px;font:14px/1 sans-serif;
           border:0;border-radius:0 0 5px 12px;background:#29253f;color:white;touch-action:manipulation;pointer-events:auto}
@@ -15067,6 +15075,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
         b=document.createElement('button');b.type='button';b.dataset.pcpPfrBtn='';
         cell.append(b);
       }
+      if(!cell.hasAttribute('data-pcp-pfr-cell'))cell.setAttribute('data-pcp-pfr-cell','');
       if(!hashes.has(from))hashes.set(from,PCP.inputHash(from));
       const on=locked.has(hashes.get(from)),icon=on?'💖':'☆';
       // A locked card's title is a reason, never a name. The bridge can still
@@ -15159,6 +15168,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
   }
   const kick=()=>{
     if(!PKEL?.classList.contains('open')||!PKEL.isConnected||PKEL.hidden||covered413()){hidePicker413();return}
+    if(switchingPicker679===PKEL)return;
     if(pureAFK||paused){removePri633();stopPkTimer494();afkNotice(pureAFK&&visible(PKEL)?PKEL:null);return}
     if(!priHost633&&PKEL.querySelector('#evt-lend:not([hidden])'))paintPri633(PKEL);
     if(typeof syncNativeStarts602==='function')syncNativeStarts602(PKEL);
@@ -15172,7 +15182,21 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     if(defer447(PKEL)){clearTimeout(perfT);perfT=setTimeout(kick,PERF.until-Date.now()+50);return}
     if(!raf)raf=requestAnimationFrame(frame);
   };
+  onSwitchEnd679=pk=>{
+    if(!pk||pk!==PKEL||!pk.isConnected||!pk.classList.contains('open'))return;
+    if(opening?.boss414)opening.painted20=false;
+    if(!raf)raf=requestAnimationFrame(()=>{
+      raf=0;
+      if(PKEL===pk&&pk.isConnected&&pk.classList.contains('open')&&!paused&&!pureAFK)paintPri633(pk);
+      kick();
+    });
+  };
   const pkObs=new NativeObserver(records=>{
+    if(switchingPicker679===PKEL){
+      if(!PKEL?.isConnected||!PKEL.classList.contains('open')){opening=null;hidePicker413();return}
+      if(filling412(PKEL)&&chip?.querySelector('[data-filling412]'))progress412(PKEL);
+      return;
+    }
     if(records.some(r=>r.target===PKEL||r.target.id==='evt-lend'||
        r.target.closest?.('#evt-lend .evt-lend-grid')&&!r.target.closest('[data-pcp-pfr-btn]')||
        [...r.addedNodes,...r.removedNodes].some(n=>n.id==='evt-lend')))paintPri633(PKEL);
@@ -15200,6 +15224,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
   // beneath a profile or candy modal, including in economy mode.
   let modal413=null;
   const parentObs=new NativeObserver(records=>{
+    if(switchingPicker679===PKEL&&PKEL?.isConnected&&PKEL.classList.contains('open'))return;
     if(!PKEL){
       if(records.some(r=>[...r.addedNodes].some(n=>n.id==='evt-pick')))bindPk();
       return;
@@ -15270,7 +15295,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       if(PKEL?.isConnected&&PKEL.classList.contains('open')||lastOpen||opening||chip)kick();
     }
   },{onDead:true});
-  onGlobal588(document,'click',e=>{if(feedClick636(e))return;if(Date.now()<PERF.until&&PKEL&&PKEL.isConnected&&PKEL.classList.contains('open'))return;if(lastOpen&&!visible(PKEL)){stopPkTimer494();clearMarks()}else if(!PKEL||!PKEL.isConnected)bindPk();else if(visible(PKEL))kick()},true);
+  onGlobal588(document,'click',e=>{if(feedClick636(e)||switchingPicker679===PKEL)return;if(Date.now()<PERF.until&&PKEL&&PKEL.isConnected&&PKEL.classList.contains('open'))return;if(lastOpen&&!visible(PKEL)){stopPkTimer494();clearMarks()}else if(!PKEL||!PKEL.isConnected)bindPk();else if(visible(PKEL))kick()},true);
   onWin('pcp-interrupt200',()=>{stopPkTimer494();visit447=null;if(opening)opening.cancelled=true;clearMarks()});
   onWin('pcp-pause',()=>{if(paused){removePri633();stopPkTimer494();raf=0;clearMarks()}else if(PKEL?.isConnected&&PKEL.classList.contains('open'))kick()});
   onGlobal588(window,'pcp-save-ready',()=>{
@@ -15672,11 +15697,11 @@ let liveEta33;
     }
     return true;
   }
-  async function setTeamFindCell(uid,spId,name,eventSearch,check,lend=false){
+  async function setTeamFindCell(uid,spId,name,eventSearch,check,lend=false,large=false){
     const host=document.querySelector(eventSearch?'#evt-pick.open':'#screen-team.active');
     return globalThis.PCTeamSwitch630.findCell({
       host,grid:host?.querySelector(eventSearch?(lend?'#evt-lend':'#evt-pc'):'#pc-grid'),
-      input:eventSearch||host?.querySelector('#pc-search'),uid,id:spId,name,check,
+      input:eventSearch||host?.querySelector('#pc-search'),uid,id:spId,name,check,large,
       base:async id=>{
         try{return (DATA_RESOLVED566.get('species')||await loadDataOnce('species'))?.sp?.[id]?.b}
         catch(err){swallow588('team.species',err)}
@@ -16100,6 +16125,11 @@ let liveEta33;
     const zone678=size===6&&teamKey.startsWith('zone:');
     const previousQuery=picker.querySelector('#evt-search')?.value||'';
     const previousTab=opts.friend472?.tab||picker.querySelector('#evt-seg:not([hidden]) [data-tab].on')?.dataset.tab||'';
+    const prevSwitch679=typeof switchingPicker679!=='undefined'?switchingPicker679:null;
+    const switchAc679=typeof AbortController==='function'?new AbortController():null;
+    let switchStyle679=false;
+    if(typeof switchingPicker679!=='undefined')switchingPicker679=picker;
+    if(switchAc679&&typeof smooth74!=='undefined')try{smooth74?.beginFeed646?.(switchAc679.signal)}catch(err){swallow588('team.render',err)}
     try{
       // The native raid ally button opens on the lending tab. Its PC grid
       // exists but is hidden, so waiting for a visible grid here used to time out.
@@ -16107,6 +16137,9 @@ let liveEta33;
       // stay/move directly to 'lend' for slot 0 and avoid an extra pc -> lend flip.
       const turboStartLend566=!!(opts.closing566&&opts.friend472?.ug&&read().every(u=>!u)&&uids[0]?.startsWith('f:'));
       const initial=read();
+      if(uids.reduce((n,u,i)=>n+(initial[i]!==u?1:0),0)>=2){
+        picker.setAttribute('data-pcp-switch679','');switchStyle679=true;
+      }
       const newGuest678=zone678&&opts.friend472&&uids.some(uid=>uid.startsWith('f:')&&!initial.includes(uid));
       if(opts.friend472&&!newGuest678&&!turboStartLend566&&uids.some(uid=>!uid.startsWith('f:')&&!initial.includes(uid))){
         check();
@@ -16135,14 +16168,41 @@ let liveEta33;
       };
       let guestQuery678='';
       const findGuest=async m=>{
+        const selector='.pc-cell[data-uid="'+CSS.escape(m.u)+'"]';
+        const visibleLend=picker.querySelector('#evt-lend:not([hidden])');
+        // Reuse an already-narrowed visible card right after pre-check without
+        // forcing another filter cycle or full layout pass.
+        if(visibleLend&&!(zone678&&!search.value&&visibleLend.querySelectorAll('.evt-lend-grid .pc-cell[data-uid]').length>24)){
+          const hit=visibleLend.querySelector(selector);
+          const row=hit&&friendCard472(hit);
+          if(row&&sameFriend472(m,row)&&m.bonus===[0,3,6,10,15][row.tier]&&!!m.taste===!!row.taste&&hit.getClientRects().length){
+            const tr=hit.getBoundingClientRect();
+            if(tr.top<0||tr.bottom>innerHeight)try{hit.scrollIntoView({block:'nearest'})}catch(err){swallow588('team.scroll',err)}
+            return hit;
+          }
+        }
+        // Narrow by known lender name BEFORE switching pc -> lend so EventTeam
+        // only renders that friend's cards instead of the entire 80+ offer grid.
+        if(zone678&&!visibleLend&&m.i>0&&m.i<=999){
+          const from=String(m.u).split(':')[1];
+          const friend=((typeof cloudLiveList566==='function'&&cloudLiveList566())||[]).find(x=>x?.status==='accepted'&&String(x.uid)===from);
+          const known=typeof friend?.name==='string'?friend.name.split('#',1)[0].trim().slice(0,24):'';
+          if(known){
+            guestQuery678=known;
+            await setTeamSetSearch(guestQuery678,search);
+          }
+        }
         switchTab('lend');
         // EventTeam renders all lenders. Narrow a long list before forcing
         // layout, then verify the exact offer, level, rank, shiny and owner.
         if(search.value&&search.value!==guestQuery678)await setTeamSetSearch('',search);
-        if(zone678&&!search.value&&m.i>0&&m.i<=999){
+        if(zone678&&m.i>0&&m.i<=999){
           const grid=picker.querySelector('#evt-lend:not([hidden])');
-          if(grid&&grid.querySelectorAll('.evt-lend-grid .pc-cell[data-uid]').length>24){
-            const selector='.pc-cell[data-uid="'+CSS.escape(m.u)+'"]';
+          if(grid&&guestQuery678&&search.value===guestQuery678&&!grid.querySelector(selector)){
+            guestQuery678='';
+            await setTeamSetSearch('',search);
+          }
+          if(!search.value&&grid&&grid.querySelectorAll('.evt-lend-grid .pc-cell[data-uid]').length>24){
             const tile=grid.querySelector(selector);
             guestQuery678=offerOwner678(tile).trim().slice(0,24)||String(m.i);
             await setTeamSetSearch(guestQuery678,search);
@@ -16253,7 +16313,7 @@ let liveEta33;
           const i=uids.indexOf(uid);
           if(team[i].borrowed)return findGuest(team[i]);
           switchTab('pc');
-          return setTeamFindCell(uid,ids?.[i],names?.[i],picker.querySelector('#evt-search')||search,check);
+          return setTeamFindCell(uid,ids?.[i],names?.[i],picker.querySelector('#evt-search')||search,check,false,(source?.mons?.length||0)>60);
         },
         drag:async(cell,to,step,zoneReceipt,type)=>{
           if(type==='remove'){
@@ -16271,22 +16331,29 @@ let liveEta33;
       return {ok:true,msg:'已放进 '+teamKey+'：'+uids.length+' 只（已核对顺序，未开战）'};
     }finally{
       observer.disconnect();
+      let shouldClose617=false;
       if(!closed&&picker?.isConnected&&picker.classList.contains('open')){
-        const shouldClose617=!opts.picker||(!completed617&&!!opts.closing566);
+        shouldClose617=!opts.picker||(!completed617&&!!opts.closing566);
         try{
-          const restorePC=zone678&&!shouldClose617&&previousTab==='pc'&&
-            picker.querySelector('#evt-seg:not([hidden]) [data-tab="lend"].on');
-          if(restorePC)friendTab472(picker,'pc');
+          if(!shouldClose617&&previousTab&&picker.querySelector('#evt-seg:not([hidden]) [data-tab="'+previousTab+'"]:not(.on)'))
+            friendTab472(picker,previousTab);
           const input=picker.querySelector('#evt-search');
           if(input&&input.value!==previousQuery){
             if(shouldClose617){input.value=previousQuery;input.dispatchEvent(new Event('input',{bubbles:true}))}
             else await setTeamSetSearch(previousQuery,input);
           }
-          if(!shouldClose617&&previousTab&&picker.querySelector('#evt-seg:not([hidden]) [data-tab="'+previousTab+'"]'))friendTab472(picker,previousTab);
+          if(!shouldClose617&&previousTab&&picker.querySelector('#evt-seg:not([hidden]) [data-tab="'+previousTab+'"]:not(.on)'))
+            friendTab472(picker,previousTab);
         }catch(err){swallow588('team.cleanup',err)}
         if(shouldClose617&&picker.isConnected&&picker.classList.contains('open')){
           try{picker.querySelector('[data-evt-close]')?.click()}catch(err){swallow588('team.cleanup',err)}
         }
+      }
+      if(typeof switchingPicker679!=='undefined')switchingPicker679=prevSwitch679;
+      if(switchStyle679&&!prevSwitch679)picker.removeAttribute('data-pcp-switch679');
+      try{switchAc679?.abort()}catch(err){swallow588('team.render',err)}
+      if(!closed&&!shouldClose617&&picker?.isConnected&&picker.classList.contains('open')){
+        if(typeof onSwitchEnd679==='function')try{onSwitchEnd679(picker)}catch(err){swallow588('team.refresh',err)}
       }
     }
   }
@@ -16319,7 +16386,9 @@ let liveEta33;
     if(same(S.team||[]))return {ok:true,msg:'当前队伍和出战顺序已一致，无需更换'};
     let lease20;
     if(!(lease20=autoTake('set-team',30000)))return {ok:false,msg:'其他操作进行中，请稍后再试'};
-    setTeamBusy=true;
+    setTeamBusy=true;if(typeof switchingTeam679!=='undefined')switchingTeam679=true;
+    const teamAc679=typeof AbortController==='function'?new AbortController():null;
+    if(teamAc679&&typeof smooth74!=='undefined')try{smooth74?.beginFeed646?.(teamAc679.signal)}catch(err){swallow588('team.render',err)}
     let cancelled=false,search=null,oldQuery='',changed=false;
     const until=Date.now()+24000;
     const cancel=e=>{if(e.isTrusted)cancelled=true};
@@ -16361,6 +16430,8 @@ let liveEta33;
       if(!cancelled&&search?.isConnected&&document.querySelector('#screen-team.active'))try{await setTeamSetSearch(oldQuery)}catch(err){swallow588('team.search',err)}
       offGlobal588(document,'pointerdown',cancel,true);
       offGlobal588(document,'keydown',cancel,true);
+      if(typeof switchingTeam679!=='undefined')switchingTeam679=false;
+      try{teamAc679?.abort()}catch(err){swallow588('team.render',err)}
       autoFree('set-team',lease20);setTeamBusy=false;
     }
   }
@@ -19542,8 +19613,12 @@ const now=Date.now();
   onGlobal588(document,'click',e=>{
     // A native candy button invoked by the planner has no pointer coordinates.
     // Hit testing it at (0,0) forces layout of the whole card on every dose.
-    if(feedClick636(e))return;
-    let h=e.target;try{const p=document.elementFromPoint(e.clientX,e.clientY);if(p)h=p}catch(err){swallow588('hud.pointer',err)}const t=h&&h.closest&&h.closest('[data-pcp=wgrid-toggle]');if(!t)return;e.stopPropagation();
+    if(feedClick636(e)||!e.isTrusted&&(switchingTeam679||switchingPicker679))return;
+    let t=e.target?.closest?.('[data-pcp=wgrid-toggle]')||null;
+    if(!t&&document.querySelector('[data-pcp=wgrid-toggle]')){
+      try{const p=document.elementFromPoint(e.clientX,e.clientY);t=p?.closest?.('[data-pcp=wgrid-toggle]')||null}catch(err){swallow588('hud.pointer',err)}
+    }
+    if(!t)return;e.stopPropagation();
     let v='0';try{v=localStorage.getItem('pcpWGridFold')==='1'?'0':'1';localStorage.setItem('pcpWGridFold',v)}catch(err){swallow588('hud.fold',err)}
     if(v==='0'&&saveWild?.upDeferred583&&!paused&&!pureAFK)offerSave('wgrid-unfold',true);
     const line=t.closest('[data-pcp=minbar]');try{window.__pcpPaintWildGrid(line||t.parentNode);line?.dispatchEvent(new Event('pcp-hud-layout'))}catch(err){swallow588('hud.layout',err)}},true);

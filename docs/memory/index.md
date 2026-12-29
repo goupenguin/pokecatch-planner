@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|AUDIT679|6.5.35 原始固拉多 换队 提速 慢设备 卡顿 缺宠 滚动 筛选 异格好友 elementFromPoint switchingPicker679 data-pcp-switch679 data-pcp-pfr-cell|chrome/team-switch630.js chrome/game.js chrome/render-mode.js|tests/audit679-stress.ui.cjs tests/audit678-pick.ui.cjs tests/audit677-permutations.test.cjs tests/audit677-device.ui.cjs tests/audit677-primal.ui.cjs QA-AUDIT679.md QA-6.5.35.md|
 |AUDIT678|6.5.34 原始固拉多 首领 自动换队 冒险队 空预设 巨翅飞鱼 蔓藤怪 好友 搜索 大箱子 慢设备|chrome/game.js chrome/team-switch630.js|tests/audit678-groudon.ui.cjs tests/audit678-owned.ui.cjs tests/audit678-pick.ui.cjs tests/plan666-raid.official.cjs QA-AUDIT678.md|
 |PLAN680|6.5.33 特训工坊 活体闪光 双份 留1只 留2只 多余重复闪 重复闪 反向查交易 120分钟必成 进化贬值 防变糖 胚子快筛 口味标 招式搜索 暗黑洞 进化家族归拢 workshop679 pc-quick679 livingShiny679 surplusShinyTrade679 searchHelper679 chrome/style.css|chrome/core.js chrome/vx570-ui.js chrome/app.js chrome/game.js|tests/plan680-shiny-craft.test.cjs tests/plan680-ui.ui.cjs tests/vx638-panel.test.cjs tests/feed676.ui.cjs tests/wild556.test.cjs tests/trade566.test.cjs QA-6.5.33.md|
 |PLAN679|6.5.32 糖果工厂 拦路 死因 破关 wallbreakers679 毕业表 32趟 临界点 库存 放回培育屋 缺闪亲本 闪亲 1/16 闲置预热 candy-deep|chrome/cf.js chrome/graduation403.js chrome/grad-view403.js chrome/core.js chrome/bg.js chrome/evtworker.js chrome/game.js|tests/plan679-deep-candy-pension.test.cjs tests/plan679-pension-loop.ui.cjs tests/plan678-candy-pension.test.cjs tests/plan678-pension.ui.cjs QA-PLAN679.md QA-6.5.32.md|
