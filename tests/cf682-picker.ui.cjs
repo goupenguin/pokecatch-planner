@@ -75,6 +75,18 @@ async function run(browser,engine,w,h){
         }
         if(name==='mixed'&&process.env.PCP_SCREEN682)
           await page.screenshot({path:require('node:path').join(process.env.PCP_SCREEN682,[engine,key,w,h].join('-')+'.png')});
+        if(name==='keep'&&w===390&&key==='candy'){
+          // A trusted edit must survive the next five-second picker refresh.
+          await page.locator('#evt-team > .slot').first().tap();
+          await page.waitForFunction(()=>saved633().eventTeams.candy.length===5);
+          await page.evaluate(()=>test633.refresh());
+          await page.waitForTimeout(5250);
+          const manual=await page.evaluate(()=>({
+            saved:saved633().eventTeams.candy,slots:[...document.querySelectorAll('#evt-team > .slot')].map(e=>e.dataset.uid).filter(Boolean),
+            fills:fills682,moves:moves682,battles:battles682
+          }));
+          assert.deepEqual(manual,{saved:own.slice(1),slots:own.slice(1),fills:1,moves:[own[0]],battles:0});
+        }
         await close(page);
       }
     }

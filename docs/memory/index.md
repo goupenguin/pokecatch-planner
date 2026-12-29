@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|CF682|糖果工厂 方块 重复换人 调位 借宠 分栏 手动接管 绿框 重复注入 planEventOps|chrome/team-switch630.js chrome/game.js chrome/evtworker.js chrome/bg.js|tests/cf682-picker.ui.cjs tests/cf682-party.ui.cjs tests/cf682-split.ui.cjs tests/cf682-workers.test.cjs tests/audit677-permutations.test.cjs tests/vx588-app-hygiene.test.cjs QA-CF682.md|
 |BOSS677|离线 捕获 首领 普通传说 第一球 自动筛选 关页 计时 回执|chrome/game.js chrome/away306.js chrome/away310.js chrome/bg.js scripts/classic-build.cjs|tests/boss677.guard.test.cjs tests/boss677.official.cjs tests/boss677.rates.cjs tests/boss677.chrome.cjs tests/boss677.firefox.cjs tests/boss677.repeated.cjs QA-BOSS677.md|
 |UPD682|6.5.41 旧版 更新 指路 横幅 updates.json Firefox 迁移 兼容|scripts/classic-build.cjs chrome/bg.js chrome/app.js|tests/legacy-update-bridge682.test.cjs tests/update431.test.cjs QA-6.5.41.md|
 |FEED680|6.5.40 喂糖 卡顿 中断 升阶 rk-btn 提升等阶 按钮 样式 特训工坊 拖队 换顺序 重排 teamSorting680 teamPtrDown680 fastReceipt576 rowStart680 tasteCache680 deferredSaveReady680 前端全量测试 E2E|chrome/game.js chrome/render-mode.js|tests/frontend-e2e680.ui.cjs tests/candy514.ui.cjs tests/feed676.ui.cjs tests/feed615.ui.cjs tests/vx636-receipt.test.cjs tests/vx636-safety.ui.cjs tests/vx648-team-redline.ui.cjs tests/plan680-ui.ui.cjs QA-FEED680.md QA-6.5.40.md|
