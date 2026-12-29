@@ -385,6 +385,7 @@ pcpAppBus588.on(document,'click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;pcpAppBus588.on(document,'click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b||b.disabled||b.getAttribute('aria-disabled')==='true')return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(e){report588('bridge.reset',e)}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   pcpAppBus588.on(window,'message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['6.5.34','首领没有预设队伍时，先和实际出战的冒险队比胜率。原始固拉多等首领换队少切换好友页，找不到指定个体时不再滚完整个箱子。'],
   ['6.5.33','新增后期活体闪光仓管指导（每形态留 1 只 / 双份与超级位塞满留 2 只）联动闪光狙击与多余重复闪反向查 120 分钟必成交换；宝可梦详情卡新增像素风特训工坊折叠栏（升级 · 进化 · 升阶 · 口味）；队伍电脑页新增胚子快筛与可选口味角标；图鉴与盒子支持按招式名反查及进化家族归拢。'],
   ['6.5.32','糖果工厂按高层拦路怪定向破关并升级 32 趟实机毕业表；5 阶未满级按现有糖果算反超临界点。借出主力打完糖厂提示一键放回培育屋，新增一键配缺闪亲本与闲置 32 趟预热。'],
   ['6.5.31','糖果工厂补齐克制与双属性专精配队并重算 18 系毕业表。地下主力提示等待，培育屋主力先问允许再取出返回选队。培育屋新增一键放百变怪与一键放升级怪。'],
