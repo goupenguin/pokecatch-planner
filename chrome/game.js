@@ -13634,7 +13634,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     const prevSlots=(prevSnap.eventTeams?.[target]||[]).map(String);
     const nextSlots=(nextSnap.eventTeams?.[target]||[]).map(String);
     if(prevSlots.length!==nextSlots.length||prevSlots.some((u,i)=>u!==nextSlots[i]))return false;
-    if(f?.k==='boss'&&!slots.length&&JSON.stringify(nextSnap.team)!==JSON.stringify(prevSnap.team))return false;
+    if(f?.k==='boss'&&!slots?.length&&JSON.stringify(nextSnap.team)!==JSON.stringify(prevSnap.team))return false;
     if(f?.k==='boss'&&(!!nextSnap.legacyBoss677!==!!prevSnap.legacyBoss677||
        PCC.bossSideStamp671(nextSnap,f.bid)!==PCC.bossSideStamp671(prevSnap,f.bid)||
        PCC.bossStage('boss|'+f.bid+'|6'+(f.elite?'|e':''),nextSnap)!==PCC.bossStage('boss|'+f.bid+'|6'+(f.elite?'|e':''),prevSnap)||
