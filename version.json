@@ -1,11 +1,10 @@
 {
-  "version": "6.5.38",
-  "summary": "公开仓库与历史全量脱敏，改用独立 Firefox 扩展 ID 并接入构建隐私门禁",
-  "sha256": "5bc163a9ba129f7163713948ffcf3b0cf421192b0a7086bbe0427512e64fdcfd",
-  "firefoxSha256": "ebc414dc835278354c0bbfb1b765a6d5975b5b9db201140187e412272d4bc356",
-  "userscriptSha256": "672f755ac421fd664923e414aace57457eb80d371b6ef81ea5060e2855855ffd",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/1c29babe8fc29df32e7eee68a1f5f96c106400b8/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/1c29babe8fc29df32e7eee68a1f5f96c106400b8/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/1c29babe8fc29df32e7eee68a1f5f96c106400b8/pcplanner.user.js",
-  "revision": "1c29babe8fc29df32e7eee68a1f5f96c106400b8"
+  "version": "6.5.39",
+  "summary": "糖果工厂六格逐位补查同形态高阶异色，奖励并列优先保留高阶异色；深度复核取消32支上限按本次名单校验完整性。",
+  "sha256": "68259c956b1bab893c45409c19365b558cf460ea1a9c76d388d4c3289fe74e5b",
+  "firefoxSha256": "fa672fa952d3d5b54d2678873ec30cf9f5ad84f8449e58b9a9f8b7100bf7c8c3",
+  "userscriptSha256": "83384f293a552658243e5b1ddb7680a7202c6bb7d9da4a84a8629c3f1bada082",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }

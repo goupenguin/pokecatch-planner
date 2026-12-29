@@ -15,7 +15,7 @@
 - `tests/cf681-regression.test.cjs`：对照 6.5.38（`85849a45`）无异色备选的全 18 系与 6 组控制输入输出完全一致；420 组营地批量 vs 单场模拟一致；旧糖厂结论作废且方块缓存与回放键保留；1,500 只盒子连续 100 次同快照 `candyStamp150` 查箱扫描 `150,000 → 600`（下降 99.6%）。
 - `tests/guard494.test.cjs`、`tests/index448.test.cjs`、`tests/cf654.test.cjs`、`tests/candy493.test.cjs`、`tests/plan678-candy-pension.test.cjs`、`tests/plan679-deep-candy-pension.test.cjs`、`tests/plan664-sync.test.cjs`、`tests/vx635-sync.test.cjs`、`tests/taste680.test.cjs` 全部通过（含 35 支候选 256 趟整批保存、缺队/重复/过期拦截）。
 - 双浏览器三尺寸离线实测（Chromium / Firefox × 390×844、820×1180、1280×800）：`tests/cf681-picker.ui.cjs`、`tests/cf654-picker.ui.cjs`、`tests/cf654-hub.ui.cjs`、`tests/plan664-sync.ui.cjs` 全部通过，核对第 2 格正确保存异色 2 阶原始固拉多、反向奖励更高时换回普通 0 阶、全程 0 误触发开战，六张截图核对零遮挡。
-- 发布验收：待填。
+- 发布验收：两轮核心回归（每轮 36/36 核心 + 6/6 并行）、界面回归 20/20（Chromium / Firefox × 390 / 820 / 1280）、用户脚本一致性 6/6 与精简校验 2/2、`knowledge.py --check`（215 模块）、`privacy-guard.cjs` 隐私脱敏门禁及三端产物构建与 SHA-256 校验（`68259c956b1b` / `fa672fa952d3` / `83384f293a55`）全部通过。
 
 ## 未测项与边界
 
