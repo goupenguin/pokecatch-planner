@@ -123,7 +123,9 @@
     return C.BOSSRULE.plain||{};
   }
 
-  function toSimMember(slot,idx){
+  // Only the daily raid turns friendship into a combat multiplier.
+  // Array.map may supply its source array as a third argument.
+  function toSimMember(slot,idx,daily=false){
     if(!slot||!slot.species)return null;
     const i=+slot.species;
     if(!Number.isInteger(i)||i<=0)return null;
@@ -137,7 +139,7 @@
       const tier=Math.round(clamp(slot.tier??0,0,4));
       const bonus=Number.isFinite(+slot.bonus)?clamp(+slot.bonus,0,15):FRIENDS_BONUS[tier];
       const sb=s?Math.round(clamp(slot.sb??10,0,20)):0;
-      const m={u:slot.uid||('bc584-loan-'+idx+'-'+i),i,l,r,s,borrowed:true,statMult:1+bonus/100};
+      const m={u:slot.uid||('bc584-loan-'+idx+'-'+i),i,l,r,s,borrowed:true,statMult:daily===true?1+bonus/100:1};
       if(s)m.sb=sb;
       if(taste)m.taste=taste;
       if(b)m.b=b;
@@ -210,16 +212,16 @@
   }
   function simulateTeam({bid,mode='normal',entry=null,slots=[],snap=null,C,D,sh,samples=2000,trialSeed=null}={}){
     if(!C||!bid)return {ok:false,err:'缺少战斗引擎或首领目标'};
+    const isDaily=mode==='daily'||entry?.cat==='每日闪光团体战';
     const simTeam=[];
     const slotIndices=[];
     for(let k=0;k<slots.length;k++){
-      const m=toSimMember(slots[k],k);
+      const m=toSimMember(slots[k],k,isDaily);
       if(m){simTeam.push(m);slotIndices.push(k)}
     }
     if(!simTeam.length)return {ok:false,err:'请至少放入 1 只宝可梦',issues:['请至少放入 1 只宝可梦']};
     const issues=checkLegal(simTeam,entry,mode,C,D);
     const n=sampleCount(samples);
-    const isDaily=mode==='daily'||entry?.cat==='每日闪光团体战';
     const [tier,chroma]=modeToTierChroma(mode,bid);
     const shObj=sh||(snap&&C.shinyCtx?C.shinyCtx(snap):{bonus:()=>0});
     const t0=performance.now();
@@ -270,7 +272,7 @@
     const baseSlots=slots.slice(0,6);
     while(baseSlots.length<6)baseSlots.push(null);
     const targetIdx=Math.max(0,Math.min(5,loanSlotIdx));
-    const inOrder=baseSlots.map(toSimMember);
+    const inOrder=baseSlots.map((slot,k)=>toSimMember(slot,k,isDaily));
     const curTeam=inOrder.filter(Boolean);
     const fixed=inOrder.filter((m,k)=>m&&k!==targetIdx);
     const blocked=fixed.filter(m=>m.borrowed).length>=(isDaily?4:1)||
@@ -294,12 +296,12 @@
       const bonus=Number.isFinite(+o.bonus)?clamp(+o.bonus,0,15):FRIENDS_BONUS[tr];
       const taste=o.taste&&typeof o.taste==='object'?o.taste:null;
       const b=Array.isArray(o.b)?o.b:[];
-      const sig=JSON.stringify([+o.i,lv,rk,sy,sb,bonus,taste?.h,taste?.up,b]);
+      const sig=JSON.stringify([+o.i,lv,rk,sy,sb,isDaily?bonus:0,taste?.h,taste?.up,b]);
       if(seen.has(sig))continue;
       seen.add(sig);
       const offer={...o,i:+o.i,l:lv,r:rk,s:sy,sb,tier:tr,bonus,taste,b};
       const trialTeam=inOrder.slice();
-      trialTeam[targetIdx]=toSimMember(makeLoanSlot(offer),targetIdx);
+      trialTeam[targetIdx]=toSimMember(makeLoanSlot(offer),targetIdx,isDaily);
       const team=trialTeam.filter(Boolean);
       if(C.teamLegal&&!C.teamLegal(team,rule))continue;
       uniqueOffers.push({offer,team});
@@ -779,7 +781,7 @@
       d.push(p.label+(p.n?'，模拟喂满需 '+p.n+' 颗':'已满'));
       if(p.unknown)d.push('未知减项，按无减项估算');
     }
-    if(slot.borrowed&&slot.bonus!==slot.orig.bonus)d.push('友谊+'+slot.bonus+'%');
+    if(state.mode==='daily'&&slot.borrowed&&slot.bonus!==slot.orig.bonus)d.push('友谊+'+slot.bonus+'%');
     return d.join(' · ');
   }
 
@@ -966,7 +968,7 @@
       const gain=quicker?'两轮都快':diff&&diff!=='胜场相同'?diff:'';
       return `<button type="button" class="bc584-rank-item" data-bc584-apply-loan="${i}">
         ${sprImg?sprImg(o.i,!!o.s,'sm'):''}
-        <span><b>${o.priority?'♥ 锁定好友 · ':''}${esc(nm(o.i))}${o.s?'✨':''}</b><small>Lv.${o.l} ${o.r}阶 · 友谊+${o.bonus}%${o.s?' · 异色加成 '+o.sb+'%':''}</small>
+        <span><b>${o.priority?'♥ 锁定好友 · ':''}${esc(nm(o.i))}${o.s?'✨':''}</b><small>Lv.${o.l} ${o.r}阶${state.mode==='daily'?' · 友谊+'+o.bonus+'%':''}${o.s?' · 异色加成 '+o.sb+'%':''}</small>
           <small>${esc(paceText(x))}</small></span>
         <strong class="${x.win>=0.8?'ok':x.win>=0.5?'mid':'bad'}">${esc(winText(x))}${gain?'<small>'+esc(gain)+'</small>':''}</strong>
       </button>`;
@@ -1033,7 +1035,7 @@
     let pickerHtml='';
     if(isLoan){
       const loanOpts=loans.filter(c=>!q||(nm(c.i)||'').toLowerCase().includes(q.toLowerCase())||String(c.i)===q)
-        .map((c,li)=>`<option value="loan:${li}"${slot.uid===c.key?' selected':''}>[${esc(c.source||'好友')}] ${esc(nm(c.i))}${c.s?'✨':''} Lv.${c.l} ${c.r}阶 (+${c.bonus}%${c.s?'/sb'+c.sb+'%':''})</option>`).join('');
+        .map((c,li)=>`<option value="loan:${li}"${slot.uid===c.key?' selected':''}>[${esc(c.source||'好友')}] ${esc(nm(c.i))}${c.s?'✨':''} Lv.${c.l} ${c.r}阶${state.mode==='daily'?' · 友谊+'+c.bonus+'%':''}${c.s?' · 异色+'+c.sb+'%':''}</option>`).join('');
       const spOpts=allSpeciesChoices(ctx,q,true).map(id=>`<option value="sp:${id}"${slot.species===id&&!loans.some(c=>c.key===slot.uid)?' selected':''}>${esc(nm(id))} (#${id})</option>`).join('');
       pickerHtml=`<div class="bc584-pick-row">
         <input type="search" class="bc584-q" data-bc584-q="${idx}" value="${esc(q)}" placeholder="搜好友借宠或物种名" aria-label="槽位${idx+1}搜索">
@@ -1070,7 +1072,7 @@
         const blocked=stat&&slot.origTaste?.h===stat;
         return `<option value="${k}"${(slot.preview?.key||'')===k?' selected':''}${blocked?' disabled':''}>${v}${blocked?'（不吃）':''}</option>`;
       }).join('')}</select></label>
-      ${isLoan?`<label>友谊<select data-bc584-tier="${idx}">${FRIENDS_BONUS.map((b,ti)=>`<option value="${ti}"${slot.tier===ti?' selected':''}>${ti}档 +${b}%</option>`).join('')}</select></label>
+      ${isLoan?`<label>友谊<select data-bc584-tier="${idx}"${state.mode==='daily'?'':' disabled'}>${FRIENDS_BONUS.map((b,ti)=>`<option value="${ti}"${slot.tier===ti?' selected':''}>${ti}档${state.mode==='daily'?' +'+b+'%':' · 本场不加属性'}</option>`).join('')}</select></label>
         ${slot.shiny?`<label>主人闪加<input type="number" min="0" max="20" value="${slot.sb}" data-bc584-sb="${idx}">%</label>`:''}`:''}
     </div>`:'<p class="sub bc584-empty-slot">空槽 · 可选自有宝可梦或切换为借宠</p>';
 

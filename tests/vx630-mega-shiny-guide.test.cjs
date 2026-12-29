@@ -56,8 +56,10 @@ try{
 }finally{C.bossWin=original;C.ensureTiers(temp)}
 const old=G.analyze(73831,temp,D,C);
 assert.equal(old.budgetCost['water:3'],9);
-assert.equal(old.budgetCost['rare-candy'],145);
-assert.ok(old.budgetTeam.some(m=>m.borrowed&&m.statMult===1.15&&m.sb===20));
+// Without a fictitious friendship buff this team needs a second training pass.
+assert.equal(old.budgetCost['rare-candy'],292);
+assert.equal(old.budgetCost['rare-candy'],old.steps.slice(0,old.budgetSteps).flatMap(x=>x.items).filter(x=>x.key==='rare-candy').reduce((n,x)=>n+x.n,0));
+assert.ok(old.budgetTeam.some(m=>m.borrowed&&m.statMult===1&&m.sb===20));
 const withStock=save(95,3);
 withStock.under.gems={'water:3':9};
 const funded=G.analyze(73831,withStock,D,C);

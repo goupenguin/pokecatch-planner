@@ -179,11 +179,64 @@
     return compare(remaining,slots,members);
   }
 
+  // One native drag removes and inserts a slot. A longest increasing
+  // subsequence of target positions can stay put. With only six slots we
+  // can check each single insertion without searching whole team histories.
+  function insertion677(current,target){
+    const n=current.length,order=current.map(u=>target.indexOf(u));
+    const length=seq=>{
+      const tails=[];
+      for(const i of seq){
+        let j=0;
+        while(j<tails.length&&tails[j]<i)j++;
+        tails[j]=i;
+      }
+      return tails.length;
+    };
+    const kept=length(order);
+    if(kept===n)return [];
+    for(let pass=0;pass<2;pass++)for(let from=0;from<n;from++){
+      const k=order[from];
+      if(!pass&&from===k)continue;
+      for(let to=pass?0:k;to<(pass?n:k+1);to++){
+        if(to===from||pass&&to===k)continue;
+        const trial=order.slice();
+        trial.splice(from,1);trial.splice(to,0,k);
+        if(length(trial)>kept){
+          return [{type:'move',uid:current[from],to,expected:trial.map(i=>target[i])}];
+        }
+      }
+    }
+    throw Error('出战顺序无法核对，请重新选队');
+  }
   // Retain a subsequence equal to the longest target prefix. A selected
   // friend may have disappeared from the offers, so never release it to sort.
-  function planEventOps(current,target,members,rule,{daily=false,legalCandy}={}){
+  function planEventOps(current,target,members,rule,{daily=false,legalCandy,legalZone}={}){
     if(target.length>current.length||new Set(target).size!==target.length)throw Error('队伍格数或成员重复异常');
     const borrowed=u=>u.startsWith('f:')||members?.get(u)?.borrowed;
+    // Zone editors insert a moved card. Keep every wanted member (including
+    // a loan between owned slots), replace outgoing cards in place and then
+    // fix order. Clearing the tail can otherwise loop around a retained loan.
+    if(legalZone&&!daily&&current.length===6&&target.length===6){
+      const active=current.filter(Boolean),present=new Set(active);
+      const canUse=ids=>ids.every(u=>members.has(u))&&ids.filter(borrowed).length<=1&&legalZone(ids.map(u=>members.get(u)));
+      if(active.length===present.size&&canUse(target)){
+        const missing=target.filter(u=>!present.has(u));
+        if(!missing.length)return insertion677(current,target);
+        const free=current.map((_,i)=>i).filter(i=>current[i]&&!target.includes(current[i]));
+        // If the roster is short, append before replacing anyone. An empty
+        // slot in the middle can be an away placeholder, not a movable card.
+        const to=current.findIndex(u=>!u);
+        if(to>=0){
+          for(const uid of missing)if(canUse([...active,uid]))return [{type:'add',uid,to}];
+        }
+        for(const direct of [true,false])for(const uid of missing)for(const i of free){
+          if((uid===target[i])!==direct)continue;
+          const expected=current.slice();expected[i]=uid;
+          if(canUse(expected.filter(Boolean)))return [{type:'replace',uid,to:i,expected}];
+        }
+      }
+    }
     // A full picker accepts a direct drag onto an occupied slot. Leave
     // the other five members in place, and never release a loan to do it.
     if(current.length===target.length&&current.every(Boolean)&&new Set(current).size===current.length){
@@ -230,14 +283,14 @@
     return to<0?[]:[{type:'move',uid:target[to],to}];
   }
 
-  async function runEvent({picker,read,slots,target,members,rule,daily,legalCandy,check,locate,drag,settle,progress}){
+  async function runEvent({picker,read,slots,target,members,rule,daily,legalCandy,legalZone,check,locate,drag,settle,progress}){
     const size=read().length,seen=new Map();
     let dragOnly=false;
     for(let step=0;step<5*size+2;step++){
       check();
       const before=read(),sig=JSON.stringify(before);
       if(before.length!==size)throw Error('编队窗口已变化');
-      const [op]=planEventOps(before,target,members,rule,{daily,legalCandy});
+      const [op]=planEventOps(before,target,members,rule,{daily,legalCandy,legalZone});
       if(!op)return;
       if((seen.get(sig)||0)>=2)throw Error('第 '+(op.to+1)+' 格未能调整，请检查筛选和占用');
       seen.set(sig,(seen.get(sig)||0)+1);

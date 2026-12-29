@@ -11098,7 +11098,7 @@ function clearPickerFilters560(pk){
   if(q?.value){q.value='';q.dispatchEvent(new Event('input',{bubbles:true}));cleared=true}
   return cleared;
 }
-function cloudFriendSb559(uid){
+function cloudFriendOffer677(uid){
   const m=typeof uid==='string'&&uid.match(/^f:([^:\s]+):([^:\s]+)$/);
   if(!m)return undefined;
   try{
@@ -11108,7 +11108,7 @@ function cloudFriendSb559(uid){
     if(!list)return undefined;
     const f=Array.from(list).find(x=>x&&x.status==='accepted'&&String(x.uid)===m[1]);
     const o=Array.from(f?.lend||[]).find(x=>x&&String(x.u)===m[2]);
-    return o?.shiny&&Number.isFinite(+o.sb)&&+o.sb>=0?Math.min(20,Math.floor(+o.sb)):undefined;
+    return o;
   }catch(_){return undefined}
 }
 // busyCell retains its UID. teamAway placeholders are empty drop targets,
@@ -11125,10 +11125,14 @@ function friendCard472(cell){
   const tier=head?.matches('.evt-lend-lv')?head.querySelector('.fg-hb span')?.textContent.trim():'';
   const lv=cell.querySelector('.lvl'),img=cell.querySelector('.sprbox img[data-id]');
   if(!lv||!img||!(/^[0-4]$/.test(tier)))return null;
-  const s=+!!lv.querySelector('.shiny-mk'),sb=s?cloudFriendSb559(cell.dataset.uid):undefined;
-  return {uid:cell.dataset.uid,i:+img.dataset.id,l:Number(lv.textContent.match(/\d+/)?.[0]),
-    r:['','I','II','III','IV','V'].indexOf(cell.querySelector('.rk-n')?.textContent.trim()||''),
-    s,...(sb!==undefined?{sb}:{}),tier:+tier};
+  const s=+!!lv.querySelector('.shiny-mk'),i=+img.dataset.id,l=Number(lv.textContent.match(/\d+/)?.[0]);
+  const r=['','I','II','III','IV','V'].indexOf(cell.querySelector('.rk-n')?.textContent.trim()||'');
+  const o=cloudFriendOffer677(cell.dataset.uid);
+  // A repaint can race a changed offer. Use details only for this exact card.
+  const match=o&&+o.id===i&&+o.level===l&&+(o.rank??0)===r&&+!!o.shiny===s;
+  const sb=match&&s&&o.sb!=null&&Number.isFinite(+o.sb)&&+o.sb>=0?Math.min(20,Math.floor(+o.sb)):undefined;
+  const taste=match&&PCP.loanTaste677(o.taste);
+  return {uid:cell.dataset.uid,i,l,r,s,...(sb!==undefined?{sb}:{}),...(taste?{taste}:{}),tier:+tier};
 }
 // Some builds expose only rendered rows. Read the active, already-open UI.
 // Do not switch tabs, trigger an official refresh, or infer loans from a friend's team.
@@ -11172,7 +11176,7 @@ function localFriends662(owner,kind){
     const hash=PCP.inputHash(row.uid),old=snap.ugLend440?.copies?.[hash];
     const sb=row.sb??(sameFriend472(row,old)?old.sb:undefined);
     cards.push({key:'live:'+hash,group:PCP.inputHash(row.uid.split(':')[1]),i:row.i,l:row.l,r:row.r,
-      s:row.s,sb:sb??10,tier:row.tier,bonus:[0,3,6,10,15][row.tier],visibleOnly:true,...(row.s&&sb==null?{unknownSb:true}:{})});
+      s:row.s,sb:sb??10,...(row.taste?{taste:row.taste}:{}),tier:row.tier,bonus:[0,3,6,10,15][row.tier],visibleOnly:true,...(row.s&&sb==null?{unknownSb:true}:{})});
   }
   return {ok:true,owner,cards,visibleOnly:true,nextIn};
 }
@@ -14242,7 +14246,8 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       '<div class="pm-actions675">'+action.button+'<span>换好后手动开战</span></div></div>';
   }
   function needsTeam633(pk,row640){
-    const slots=row640||pk.querySelectorAll('#evt-team > .slot'),team=cur.rec.team;
+    const slots=row640||pk.querySelectorAll('#evt-team > .slot'),team=cur?.rec?.team;
+    if(!Array.isArray(team)||!team.length)return false;
     const split=cur.f.k==='pair'&&cur.f.split&&slots.length===6&&team.length===2;
     if(!split&&slots.length!==team.length)return false;
     if(team.some((u,i)=>String(u)!==slots[i].dataset.uid))return true;
@@ -15616,6 +15621,7 @@ let liveEta33;
       if(teamKey==='wb'&&uids.some(uid=>source.wb?.used?.[uid]))throw Error('成员今天已经出战');
       await globalThis.PCTeamSwitch630.runEvent({
         picker,read,slots,target:uids,members,rule,daily:loan?.daily,check,settle:opts.settle214,
+        legalZone:teamKey.startsWith('zone:')&&size===6?list=>PCC.teamLegal(list,rule):null,
         legalCandy:teamKey==='candy'&&!loan?list=>PCC.teamLegal(list,rule):null,
         progress:({type,uid,to})=>{
           const i=uids.indexOf(uid);

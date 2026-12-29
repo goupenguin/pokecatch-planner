@@ -157,7 +157,7 @@ function naiveRank() {
   let best = null;
   for (let k = 0; k < offers.length; k++) {
     const o = offers[k];
-    const guest = { u: o.key, i: o.i, l: o.l, r: o.r, s: o.s, sb: o.sb, borrowed: true, statMult: 1 + o.bonus / 100 };
+    const guest = { u: o.key, i: o.i, l: o.l, r: o.r, s: o.s, sb: o.sb, borrowed: true, statMult: 1 };
     const r = C.bossWin(150, [...fixed, guest], SH, 1000, { trialSeed: 777000 + k }); // uncached unique stream equivalent
     if (!best || r.win > best.win) best = { i: o.i, win: r.win };
   }
