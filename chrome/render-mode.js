@@ -266,7 +266,7 @@ function syncNativePerf579(enable){
 globalThis.PCP.syncNativePerf579=syncNativePerf579;
 globalThis.PCP.renderMode519=function({dead,onVis,syncWatch,state}){
   const panelStyle=raidPanel543();
-  let feeding646=null;
+  let feeding646=null,applyDeferred679=false;
   let mode='auto',boost=true,until=0,timeout=0,po=null,prev=0,sweepTimer=0,imgTimer=0,imgAt=-Infinity,lazyCount=0;
   let nativePerfSynced=false,nativePerfRestartHint=false;
   const history=[],root=document.documentElement,pausedAnims=new WeakSet(),seenImgs=new WeakSet();
@@ -404,6 +404,8 @@ globalThis.PCP.renderMode519=function({dead,onVis,syncWatch,state}){
   function apply(){
     window.clearTimeout(timeout);
     if(dead())return;
+    if(feeding646&&!feeding646.aborted){applyDeferred679=true;return}
+    applyDeferred679=false;
     const boostActive=boost&&!state.paused;
     root.toggleAttribute('data-pcp-boost579',boostActive);
     root.toggleAttribute('data-pcp-safe',mode==='safe'&&!state.paused);
@@ -445,7 +447,7 @@ globalThis.PCP.renderMode519=function({dead,onVis,syncWatch,state}){
     }
   }catch{po=null;longTaskActive581=false}
   document.addEventListener('animationstart',e=>{
-    if(dead()||state.paused||!root.hasAttribute('data-pcp-lite'))return;
+    if(feeding646||dead()||state.paused||!root.hasAttribute('data-pcp-lite'))return;
     try{
       for(const anim of e.target.getAnimations?.()||[]){
         if(anim.playState==='running'&&anim.effect?.getTiming?.().iterations===Infinity){
@@ -469,11 +471,14 @@ globalThis.PCP.renderMode519=function({dead,onVis,syncWatch,state}){
     signal.addEventListener('abort',()=>{
       if(feeding646!==signal)return;
       feeding646=null;
-      afterInteraction646();
+      if(applyDeferred679){
+        applyDeferred679=false;
+        window.setTimeout(()=>{if(!dead()&&!feeding646)apply()},0);
+      }else afterInteraction646();
     },{once:true});
   }
   document.addEventListener('click',afterInteraction646,true);
-  const reset=()=>{prev=0;feeding646=null;apply()};
+  const reset=()=>{prev=0;feeding646=null;applyDeferred679=false;apply()};
   onVis(reset,{pre:true});
   if(document.readyState!=='complete')window.addEventListener('load',()=>{
     if(!dead()){panelStyle((limited()||boost)&&!state.paused);if(boost&&!state.paused)enhanceImages(true)}

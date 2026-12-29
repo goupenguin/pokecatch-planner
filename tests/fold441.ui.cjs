@@ -43,9 +43,13 @@ async function run(browser,width,height){
   };
   async function check(name,selector){
     const el=q(selector);
+    // A freshly mounted tab may still be hidden until its first layout.
+    // Compare two visible frames and retain the original 130 ms idle check.
+    await el.waitFor({state:'visible'});
     await el.scrollIntoViewIfNeeded();
     const measure=()=>el.evaluate(e=>[e.offsetHeight,e.offsetWidth,e.offsetLeft,e.offsetTop,e.scrollWidth-e.clientWidth,document.documentElement.scrollWidth-innerWidth]);
     const before=await measure();
+    assert(before[0]>0&&before[1]>0,name+" not laid out");
     await page.waitForTimeout(130);
     assert.deepEqual(await measure(),before,name+' changed on idle');
     assert(before[4]<=1&&before[5]<=1,name+' overflow '+before);
