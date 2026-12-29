@@ -17,7 +17,7 @@ let count=0;
 const failures=[];
 assert.equal(PCP.megaIds417.length,8);
 (async()=>{
-for(const id of PCP.megaIds417)for(const mode of [7,1,2,3,4,5,6])for(const size of [4,5,6])for(const shiny of (mode===7?[true,false]:[true])){
+for(const id of PCP.megaIds417)for(const mode of [7,1,2,3,4,5,6])for(const size of [4,5,6,0])for(const shiny of (mode===7?[true,false]:[true])){
   const s=G.reset(),label=id+' mode='+mode+' size='+size;
   for(const r of regions)r.open=true;
   Object.assign(s,{trainer:{...s.trainer,id:1,since:2},
@@ -28,10 +28,10 @@ for(const id of PCP.megaIds417)for(const mode of [7,1,2,3,4,5,6])for(const size 
   s.elite={[id]:{t:mode===7?0:mode-1,mc:{caught:mode!==7}}};
   A.MegaRaid.open=k=>id===k;
   A.MegaRaid.gone=k=>k!==id;
-  const active=s.team.slice(0,size);
-  s.eventTeams={['zone:'+id]:active.slice()};
+  const active=s.team.slice(0,size||6);
+  s.eventTeams={['zone:'+id]:size?active.slice():[]};
   const snap={...PCP.slim(s),legacyBoss677:!official673.liveRage},entry=BC.listBosses(D,C,snap,String).find(x=>x.bid===id);
-  const slots=s.mons.slice(0,size).map(m=>({uid:String(m.uid),species:m.id,level:m.level,rank:m.rank,shiny:m.shiny}));
+  const slots=s.mons.slice(0,active.length).map(m=>({uid:String(m.uid),species:m.id,level:m.level,rank:m.rank,shiny:m.shiny}));
   const goal=mode===7?'normal':mode===6?'chroma':'elite'+mode;
   assert.equal(entry.defaultMode,goal,label);
   assert.equal(A.Adventure.startZone(id,mode),true,label);
@@ -46,14 +46,14 @@ for(const id of PCP.megaIds417)for(const mode of [7,1,2,3,4,5,6])for(const size 
   const b=s.adv.battle;
   assert.equal(b?.kind,'static',label);
   assert.equal(b.enemies[0].id,id,label);
-  assert.equal(b.allies.length,size,label);
+  assert.equal(b.allies.length,active.length,label);
   const r=BC.simulateTeam({slots,bid:id,entry,snap,C,D,mode:goal,samples:64});
   assert.equal(r.ok,true,label);
-  assert.equal(r.teamSize,size,label);
+  assert.equal(r.teamSize,active.length,label);
   if(r.hp!==b.enemies[0].hp)failures.push([label,b.enemies[0].hp,r.hp]);
   count++;
 }
-assert.equal(count,192);
+assert.equal(count,256);
 console.log('PLAN666',count,'official encounters, HP mismatches:',failures.length,failures.slice(0,3));
 assert.equal(failures.length,0);
 })().catch(e=>{console.error(e);process.exitCode=1});

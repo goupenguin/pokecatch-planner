@@ -124,8 +124,8 @@ test('background skips another trainer and stops at the matching empty list',asy
   const {P}=setup();const owner=P.ugOwner({seed:a}),visited=[];
   const pages=[native(b),native(a),native(a)];pages[1].Cloud.friends.list=[];
   const bg=src('bg'),idx=bg.indexOf("if(m?.pcp!=='readFriendsAnyTab584')");
-  let fn;
-  const api={runtime:{id:'test',onMessage:{addListener:f=>fn=f}},
+  const listeners=[];
+  const api={runtime:{id:'test',onMessage:{addListener:f=>listeners.push(f)}},
     tabs:{query:async()=>[{id:2},{id:1,active:true},{id:3}]},
     scripting:{executeScript:async({func,target,args=[]})=>{
       visited.push(target.tabId);
@@ -133,7 +133,13 @@ test('background skips another trainer and stops at the matching empty list',asy
       return [{result:vm.runInNewContext('('+func.toString()+')(...args)',{window,navigator:window.navigator,args})}];
     }}};
   vm.runInNewContext(bg.slice(bg.lastIndexOf('B.runtime.onMessage.addListener',idx),bg.indexOf('// VX567:',idx)),{B:api,PCP:P,bgSwallow588(){}});
-  const send=(id,owner)=>new Promise(r=>fn({pcp:'readFriendsAnyTab584',owner},{id},r));
+  // A separate native tab handler may register after the friends handler.
+  // Deliver the message to all listeners as the extension runtime does.
+  const send=(id,owner)=>new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>reject(Error('no friends response')),2000);
+    const reply=value=>{clearTimeout(timer);resolve(value)};
+    for(const fn of listeners)fn({pcp:'readFriendsAnyTab584',owner},{id},reply);
+  });
   assert.equal((await send('foreign',owner)).ok,false);
   assert.equal((await send('test','')).ok,false);
   const res=await send('test',owner);assert.equal(res.ok,true);assert.equal(res.owner,owner);assert.equal(res.cards.length,0);

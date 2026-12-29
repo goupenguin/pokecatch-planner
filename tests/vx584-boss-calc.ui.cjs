@@ -1,5 +1,5 @@
 'use strict';
-// VX584 Dual-browser E2E UI Test on real chrome/planner.html (Chromium + Firefox × 320/390/1280px)
+// VX584 Dual-browser E2E UI Test on real chrome/planner.html (Chromium + Firefox × 320/390/820/1280px)
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const http = require('node:http');
@@ -93,7 +93,7 @@ const RAW_SAVE = {
 
           await page.goto(url, { waitUntil: 'domcontentloaded' });
           await page.waitForFunction(() => window.PCP_APP?.data()?.species && window.PCP_APP?.data()?.boss);
-          await page.evaluate(raw => { const snap = PCP.slim(raw); snap.ugLend440 = raw.ugLend440; PCP_APP.setSnap(snap, 'local'); }, RAW_SAVE);
+          await page.evaluate(raw => { const snap = PCP.slim(raw); snap.ugLend440 = raw.ugLend440; if(raw.legacyBoss677)snap.legacyBoss677=true; PCP_APP.setSnap(snap, 'local'); }, {...RAW_SAVE,legacyBoss677:process.env.PCP_CLIENT==='06353'});
           await page.waitForSelector('#tabs button[data-t="raids"]', { timeout: 15000 });
           await page.click('#tabs button[data-t="raids"]');
           await page.waitForSelector('.hub-nav567 button[data-t="bosscalc"]', { timeout: 10000 });
@@ -102,7 +102,7 @@ const RAW_SAVE = {
 
           await page.selectOption('#bc584-boss','71501');
           assert.equal(await page.inputValue('#bc584-mode'),'normal');
-          for(const [mode,hp] of [['normal',12487],['chroma',19224],['elite1',12487]]){
+          for(const [mode,hp] of [['normal',12487],['chroma',process.env.PCP_CLIENT==='06353'?19224:20088],['elite1',12487]]){
             await page.selectOption('#bc584-mode',mode);
             await page.click('[data-bc584-act="fill-rec"]');
             assert.equal(await page.evaluate(()=>PCBossCalc584._state.lastResult.hp),hp,mode);
@@ -135,9 +135,11 @@ const RAW_SAVE = {
           const slot5Class = await page.locator('[data-bc584-slot="5"]').getAttribute('class');
           assert.ok(slot5Class.includes('is-loan'), `${engine} ${width}px slot 5 marked as loan`);
 
-          // Adjust friendship tier on slot 5 & verify real win-rate jump, no pageerror and zero overflow
-          await page.selectOption('[data-bc584-tier="5"]', '0');
-          await page.selectOption('[data-bc584-tier="5"]', '4');
+          // The ordinary Mewtwo battle uses the lender's shiny bonus only.
+          const tier = page.locator('[data-bc584-tier="5"]');
+          assert(await tier.isDisabled());
+          assert.match(await tier.locator("option:checked").textContent(),/本场不加属性/);
+          assert.equal(await page.evaluate(()=>PCBossCalc584.toSimMember(PCBossCalc584._state.slots[5],5).statMult),1);
           const winAfter = await page.locator('#bc584-res-host .bc584-win b').textContent();
           assert.ok(parseFloat(winAfter) > parseFloat(winBefore), `${engine} ${width}px win rate must increase: ${winBefore} -> ${winAfter}`);
           const ov2 = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

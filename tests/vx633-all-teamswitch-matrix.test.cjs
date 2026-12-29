@@ -142,9 +142,17 @@ async function inject(page,transform=source=>source){
         return {team:case633.own,win:1,avg:10,floor:10,got:10,trials:24};
       }`)
     .replace('async function createPCPWorker(file,candy313=false){',`async function createPCPWorker(file,candy313=false){
-      if(file==='worker.js'&&window.case633&&!case633.real)return {
+      if(file==='worker.js'&&window.case633&&!case633.real&&!case633.realDuel)return {
         terminate(){},postMessage(msg){
           const c=window.case633,under=msg.jobs?.[0]?.job.lend440;
+          if(msg.t==='compare91'){
+            // Script the duel as well as the proposal in this editor test.
+            // Empty presets must compare against the six actual adventure IDs.
+            if(!msg.current?.length||msg.current.join()!==client633.Game.S.team.join()||
+               msg.plan.map(String).join()!==c.own.join())throw Error('wrong fallback lineup');
+            setTimeout(()=>this.onmessage?.({data:{result:{current:.3,plan:1,upgrade:true}}}),20);
+            return;
+          }
           if(msg.t!=='friends472'&&!under)return;
           const pool=under||msg;
           if(c.detach)window.pane633.replaceChildren();
@@ -172,6 +180,7 @@ async function scene(page,c){
     const entry=document.createElement('button'),pane=document.createElement('div');
     pane.id=c.key==='candy'?'candy-root':c.key.startsWith('raid:')?'chroma-root':'fixture633';
     entry.setAttribute('data-'+c.attr,c.value||'');
+    if(c.tier)entry.dataset.mrTier=String(c.tier);
     entry.textContent='Edit';pane.append(entry);document.querySelector('#screen-raid').append(pane);
     if(c.key==='raid:johto'){
       pane.className='rc-det';
@@ -188,7 +197,7 @@ async function scene(page,c){
       }
       if(c.key==='league:kanto')Object.assign(cfg,{species:true,league:true,head:()=>'<h2>Équipe · Ligue Élite</h2>'});
       if(c.key==='zone:386')Object.assign(cfg,{elite:5,label:'Élite V',legends:1});
-      if(c.key==='zone:73831')Object.assign(cfg,{elite:5,label:'Capture ✨'});
+      if(c.key==='zone:73831')Object.assign(cfg,c.tier?{zone:c.id,elite:c.tier,label:'Élite II',legends:1}:{elite:5,label:'Capture ✨'});
       if(c.key==='candy')cfg.head=()=>'<h2>Candy Factory</h2><span class="type" data-type="'+(c.type||'fire')+'"></span>';
       if(c.key==='bloc')cfg.head=()=>'<h2>Pokéblock</h2>';
       if(c.key==='wb')Object.assign(cfg,{noBoss:true,head:()=>'<span class="wb-leg"></span><h2>Arceus</h2>',lock:m=>S.wb.used[m.uid]});

@@ -1,11 +1,11 @@
 {
-  "version": "6.5.33",
-  "summary": "6.5.33：新增闪光活体背包留1/留2仓管与防变糖提醒、多余重复闪120分钟必成反向查交易与进化升贬值提示、详情卡像素风特训工坊、队伍页胚子快筛与口味角标、图鉴和背包按招式与全进化链搜索。",
-  "sha256": "fcf14b83b55d1c4b0f5094c675c2a6b62a565405f784d3d31df5242b1e6ad0d6",
-  "firefoxSha256": "996f8b8c00721d6eddb944da396893e18484ae55a829afa6a4853ebbe6688d93",
-  "userscriptSha256": "4143603f5334569a2ac37e307a7f31ac71b48f3ebde0eb35ca5151062738ef8a",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/b0f37a79b65b2eee31c41bf7a19c0564ad360626/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/b0f37a79b65b2eee31c41bf7a19c0564ad360626/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/b0f37a79b65b2eee31c41bf7a19c0564ad360626/pcplanner.user.js",
-  "revision": "b0f37a79b65b2eee31c41bf7a19c0564ad360626"
+  "version": "6.5.34",
+  "summary": "6.5.34 首领没有预设队伍时，先和实际出战的冒险队比胜率。原始固拉多等首领换队少切换好友页，找不到指定个体时不再滚完整个箱子。",
+  "sha256": "3e0a76a06d56a6733f5e0cfc0f69e78818d5b4f4fa28940fafb3df541cb472b6",
+  "firefoxSha256": "14cee8a0041afad22dee44af477e96f69fad5b2485b53b4be7825a2cc6fe7be1",
+  "userscriptSha256": "3add5240143b5c6ce245d458e6606505d4b97d41c8d1d509a800acaa8d8fe864",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/ac07fb67fecffca5bdd1d9cb52b2bb982096bb2f/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/ac07fb67fecffca5bdd1d9cb52b2bb982096bb2f/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/ac07fb67fecffca5bdd1d9cb52b2bb982096bb2f/pcplanner.user.js",
+  "revision": "ac07fb67fecffca5bdd1d9cb52b2bb982096bb2f"
 }
