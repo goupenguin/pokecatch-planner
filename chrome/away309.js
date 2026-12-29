@@ -11,7 +11,7 @@ function render(){
   if(left&&!document.hidden)timeout=setTimeout(render,1000);
 }
 const link=document.querySelector('a');
-document.querySelector('#when').textContent='预计返回（本地时间） '+new Date(end).toLocaleString('zh-CN',{hour12:false});
+document.querySelector('#when').textContent='预计返回（北京时间） '+new Date(end).toLocaleString('zh-CN',{hour12:false,timeZone:'Asia/Shanghai'});
 link.hidden=false;
 link.onclick=async event=>{
   event.preventDefault();

@@ -30,7 +30,7 @@ function hud(){
  const line={prepend(){},querySelector(){}},document={querySelector:()=>line,createElement:node};
  const win={};
  const fx=new Function('document','window','parsedSave','getRules','loadDataOnce','Date',
- "let away306,tickBoss441,boss201,mini201,hadZone201,FSIG,paused=false;const syncInFlight578=()=>false,qs588=selector=>document.querySelector(selector),snapshot20=()=>true,navigator={onLine:true},encounter201=()=>null,legName=()=> 'test',pctL=()=> '10%',clockText441=()=> 'timer';"+
+ "let away306,tickBoss441,boss201,mini201,hadZone201,FSIG,paused=false;const checkReceipt677=()=>{};const syncInFlight578=()=>false,qs588=selector=>document.querySelector(selector),snapshot20=()=>true,navigator={onLine:true},encounter201=()=>null,legName=()=> 'test',pctL=()=> '10%',clockText441=()=> 'timer';"+
  part('  function bossWindow445(','  function legLines(')+part('  function drop306(','  function preview312(')+part('  let rules441=','  for(const event of [\'pcp-save-ready\'').replace('rules=LIVE||','rules=getRules()||')+
  'return ()=>{bossLive201();return [boss201?.firstChild.textContent,timer441?.textContent]}')(document,win,()=>S,()=>LIVE,()=>{loads++;return new Promise(()=>{})},{now:()=>start});
  const good=fx();assert.match(good[0],/异色率/);assert.equal(good[1],'timer');

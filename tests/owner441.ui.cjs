@@ -15,6 +15,7 @@ assert(tail.includes('window.guard441='));
 // assets and this worktree's content files. No background service is started.
 const bundle=fs.readFileSync('pcplanner.user.js','utf8').match(/const compressed='([^']+)'/)[1];
 const user=source('scripts/classic-user.template.js').replace('__VERSION__','1').replace('__BUNDLE__',()=>bundle)
+  .replace('__AWAY_CONTROLLER__',()=>read('away310.js'))
   .replace('__LOCAL_CODE__',()=>'(function(browser,chrome,fetch,Worker){\n'+scripts.replaceAll('globalThis.browser','browser')
     .replaceAll('globalThis.chrome','chrome').replaceAll('window.browser','browser').replaceAll('window.chrome','chrome')+
     '\n})(api,api,get,localWorker403);');

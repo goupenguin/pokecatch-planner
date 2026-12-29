@@ -1,0 +1,98 @@
+'use strict';
+// Local 0.6.354 browser fixture. All pages and saves belong to a fresh test profile.
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const {official,worker}=require('./boss677.official.cjs');
+const {selected,expose}=require('./client673.cjs');
+const root=path.resolve(process.env.PCP_DIST633||'dist/boss677');
+const read=f=>fs.readFileSync(path.join(root,'public-06354'+f),'utf8');
+const boot=read('-boot.js').replaceAll('\r\n','\n'),start=boot.indexOf('d='+String.fromCharCode(96)+'\n  <div id="app"')+3;
+assert(start>3&&selected?.id==='06354');
+const shell=boot.slice(start,boot.indexOf(String.fromCharCode(96),start)),css=read('.css'),app=expose(read('-app.js'),'client677').replace('window.client677=Rs}', 'window.client677=Rs;window.start677=ht}');
+const host='https://pokecatch-online.app/',gameFile=host+'bundle/app.a1d85fb417.js';
+function settings(){
+  const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris'}).format(Date.now());
+  localStorage.setItem('pokecatch.dayfile',JSON.stringify({day}));
+  window.ONLINE=1;window.BUILD='94ea9c5723';window.LANG_PICK={pref:'fr',lang:'fr',LANGS:['fr']};
+  window.Theme={on(){},get:()=> 'dark',pref:'dark',resolved:()=> 'dark',set(){},apply(){}};
+}
+async function battle({ticks,seed,change,live,packed,runtime,account}){
+  const a=window.client677,G=a.Game,B=a.Adventure;
+  const existing=localStorage.getItem('gachamon-save-v1');
+  if(runtime){
+    // Drive the official startup, tab events, save and offline settlement.
+    // Bypass the title animation on the isolated synthetic profile only.
+    if(!existing){G.load();Object.assign(G.S,seed);G.save()}
+    a.Title.show=async()=>({faded:null});
+    document.querySelectorAll('.title-fx,#title-screen').forEach(x=>x.remove());
+    document.body.classList.remove('titled');
+    window.wasArmed677=!!localStorage.getItem('pcpAwayReceipt677');
+    const before=existing?JSON.parse(existing).lastTick:0;
+    if(!existing)window.addEventListener('pagehide',()=>{
+      const save=JSON.parse(localStorage.getItem(a.CONFIG.SAVE_KEY));
+      if(window.pre677)localStorage.setItem('test-delta677',JSON.stringify({
+        top:Object.keys(save).filter(k=>JSON.stringify(save[k])!==JSON.stringify(pre677[k])),
+        hidden:document.hidden,away:Date.now()-save.lastTick
+      }));
+    });
+    await window.start677();
+    if(existing){
+      const span=Date.now()-before;
+      window.timing677={span,wall:span,sure:a.Clock.sure,kept:a.Clock.kept};
+      window.result677=[!!G.saveFailed,!!G.S.mons.find(m=>m.id===150),G.S.mons.some(m=>m.id===150&&m.tries>0),G.S.stats.awayMs];
+    }
+    return;
+  }
+  G.load();
+  await a.Clock.ready();
+  if(!a.Clock.sure)await a.Clock.retry();
+  function save(){
+    G.save({idle:true});
+    if(packed){
+      // Exercise the official wire serializer on a synthetic, isolated profile.
+      const key=a.CONFIG.SAVE_KEY;
+      const wire=a.SaveWire.pack(JSON.parse(localStorage.getItem(key)));
+      if(wire.fmt!==2)throw Error('wire fixture');
+      localStorage.setItem(key,JSON.stringify(wire));
+    }
+  }
+  if(!existing){
+    Object.assign(G.S,seed);
+    save();
+    let seq=0;
+    document.addEventListener('visibilitychange',()=>{
+      if(!document.hidden)return;
+      G.S.lastTick=live?G.time():ticks[seq++];
+      if(account)G.S.trainer.id++;
+      save();
+      window.saved677=JSON.parse(localStorage.getItem('gachamon-save-v1')).lastTick;
+      if(change)setTimeout(()=>{G.S.money+=1;G.save({idle:true})},2500);
+    });
+  }else{
+    B.ensure();
+    const span=live?G.time()-G.S.lastTick:600000;
+    window.timing677={span,wall:Date.now()-G.S.lastTick,sure:a.Clock.sure,kept:a.Clock.kept};
+    if(!live)G.time=()=>G.S.lastTick+span;
+    const o=B.offline(span);o.run();window.result677=[o.failed,o.sum.legend?.caught,o.sum.captures.some(m=>m.id===150),o.sum.steps];
+    G.S.lastTick=Date.now();save();
+  }
+  document.querySelectorAll('.title-fx,#title-screen').forEach(x=>x.remove());
+  document.body.classList.remove('titled');
+  document.querySelectorAll('.screen.active').forEach(x=>x.classList.remove('active'));
+  document.querySelector('#screen-adventure').classList.add('active');
+  Object.defineProperty(a.App,'current',{get:()=> 'adventure',configurable:true});
+}
+function document677({mode='5',live=false,retry=false,script=false,abort=false,packed=false,runtime=false,account=false,plain=false}={}){
+  if(runtime)assert(live,'the startup test requires real elapsed time');
+  const {make}=official(),sim=worker();
+  const seed=make({at:Date.now()-5000,tries:live&&!plain?820:0}),ticks=[];
+  for(let k=0;!live&&k<2000;k++){
+    const tick=Date.now()+500+k,d=sim(JSON.stringify({...seed,lastTick:tick}),mode==='5'?5:10,mode==='first');
+    if(!d.elapsed&&retry&&!ticks.length)ticks.push(tick);
+    if(d.elapsed&&(!retry||ticks.length===1)){ticks.push(tick);break}
+  }
+  if(!live)assert.equal(ticks.length,retry?2:1);
+  return '<!doctype html><html lang="fr" class="px"><meta charset=utf-8><style>'+css+'</style><body>'+shell+
+    '<script>('+settings+')()</script><script src="'+gameFile+'"></script><script>('+battle+')('+JSON.stringify({seed,ticks,change:abort,live,packed,runtime,account})+')</script>'+
+    (script?'<script src="/fixture.js"></script>':'')+'</body></html>';
+}
+module.exports={app,host,gameFile,document677};
