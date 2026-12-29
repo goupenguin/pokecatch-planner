@@ -19325,7 +19325,7 @@ const now=Date.now();
   }
   // Live preview is a single short replay per settled battle. Search always resamples after hiding.
   function preview312(job,s,z){
-    if(!job.summary||run685||document.hidden||job.errorUntil>Date.now()||search310&&Date.now()<search310.until)return;
+    if(!job.summary||job.starting686||run685||document.hidden||job.errorUntil>Date.now()||search310&&Date.now()<search310.until)return;
     const start=s.lastTick,foe=z.foe,h=LEG[z.key];
     if(!Number.isSafeInteger(start)||start<=0){
       job.cancel312?.();
@@ -19399,7 +19399,8 @@ const now=Date.now();
   // A single trusted start, carried across our own reloads only. Never store a save.
   const carry685='pcp.away685';
   let run685=null;
-  const owner685=s=>PCP.inputHash(JSON.stringify([s.trainer?.id,s.trainer?.since,s.link?.side]));
+  // The reader returns only linkSide308, whereas the raw save has link.side.
+  const owner685=s=>PCP.inputHash(JSON.stringify([s.trainer?.id,s.trainer?.since,s.link?.side??s.linkSide308]));
   const side685=s=>PCP.inputHash(JSON.stringify([s.team,s.road,s.eventTeams?.['zone:'+s.adv.zone.id],s.autoSwitch,s.adv.speed]));
   function target685(s){
     const a=s?.adv,z=a?.zone,b=a?.battle,id=+(z?.foe??z?.id),shiny=z?.chroma===2;
@@ -19432,17 +19433,51 @@ const now=Date.now();
     sessionStorage.setItem(carry685,JSON.stringify({...job,at,round:job.round+1,min:s.lastTick}));
     try{location.reload()}catch(e){sessionStorage.removeItem(carry685);throw e}
   }
-  function start685(e,job,select,info,zone){
-    e.stopPropagation();
-    if(!e.isTrusted||job!==away306||run685)return;
-    if(AUTO.who&&AUTO.until>Date.now()||search310&&Date.now()<search310.until){info.textContent='请先停止其他自动操作。';return}
+  // The game can finish a save between rendering the card and a trusted tap.
+  // Ask the existing reader for that exact save once. Never transfer a tap
+  // to a different save or retry it after the player takes over.
+  async function settleStart686(job,raw,info){
+    const deadline=performance.now()+2500;
+    let interrupted=false,wake,timer;
+    const ready=new Promise(resolve=>{wake=resolve});
+    const stop=()=>{interrupted=true;wake()};
+    const applied=()=>{if(raw!==saveRaw||saveSequence===saveApplied)wake()};
+    const manual=e=>{if(e.isTrusted)stop()};
+    const off=[onGlobal588(document,'pointerdown',manual,true),onGlobal588(document,'keydown',manual,true),
+      onGlobal588(document,'visibilitychange',stop),onGlobal588(window,'pagehide',stop),
+      onGlobal588(window,'offline',stop),onGlobal588(window,'pcp-save-ready',applied),cleanup588(stop),
+      onGlobal588(window,'storage',e=>{if(!e.key||e.key==='gachamon-save-v1')stop()})];
     try{
-      const raw=rawSave(),s=JSON.parse(raw),t=target685(s);
-      if(+zone.foe!==t.id||!!zone.c2!==t.shiny||owner685(saveObject)!==t.owner||raw!==saveRaw||saveSequence!==saveApplied)
-        throw Error('存档正在更新，请稍后再试。');
+      info.textContent='正在核对刚保存的进度…';
+      if(raw!==saveRaw)offerSave('away-start',false,raw);
+      if(!interrupted&&job===away306&&raw===saveRaw&&saveSequence!==saveApplied){
+        timer=rawTimer588(stop,2500);
+        await ready;
+      }
+      if(interrupted||job!==away306||performance.now()>=deadline||raw!==saveRaw||rawSave()!==raw||saveSequence!==saveApplied)
+        throw Error('未确认同一份存档，已停止。');
+    }finally{if(timer)cancelRaw588(timer);for(const remove of off)remove?.()}
+  }
+  async function start685(e,job,select,info,zone){
+    e.stopPropagation();
+    if(!e.isTrusted||job!==away306||run685||job.starting686||!select.isConnected)return;
+    const busy=()=>AUTO.who&&AUTO.until>Date.now()||search310&&Date.now()<search310.until;
+    if(busy()){info.textContent='请先停止其他自动操作。';return}
+    job.starting686=true;
+    try{
+      const raw=rawSave(),s=JSON.parse(raw),t=target685(s),mode=select.value;
+      if(+zone.zid!==t.zone||+zone.foe!==t.id||!!zone.c2!==t.shiny||owner685(saveObject)!==t.owner||!['5','10','first'].includes(mode))
+        throw Error('账号或目标变化，请核对首领。');
       job.cancel312?.();job.round=null;
-      launch685({...t,name:legName(t.id),mode:select.value,previous:0,until:Date.now()+600000,round:0,rows:[]},s);
+      if(raw!==saveRaw||saveSequence!==saveApplied){
+        check685();
+        await settleStart686(job,raw,info);
+        if(job!==away306||run685||busy()||!select.isConnected||mode!==select.value||owner685(saveObject)!==t.owner)
+          throw Error('操作或账号已变化，已停止。');
+      }
+      launch685({...t,name:legName(t.id),mode,previous:0,until:Date.now()+600000,round:0,rows:[]},s);
     }catch(err){job.errorUntil=Date.now()+7000;info.textContent=err.message}
+    finally{job.starting686=false}
   }
   function pane685(j){
     const box=document.createElement('section');

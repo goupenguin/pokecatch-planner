@@ -4,7 +4,7 @@ const pw=require(process.env.PCP_PLAYWRIGHT||'playwright'),fs=require('fs'),path
 const {app,host,gameFile,document677}=require('./boss677.browser-fixture.cjs');
 const chrome=process.argv.includes('extension'),firefox=process.argv.includes('firefox'),stop=process.argv.includes('cancel');
 const shiny=process.argv.includes('shiny'),conflict=process.argv.includes('conflict');
-const root='dist/away685';
+const root=path.join('dist','away685',process.argv.slice(2).filter(a=>/^[a-z0-9]+$/i.test(a)).join('-')||'script');
 // In an isolated, network-blocked browser only, supply a known winning
 // mid-battle fixture for the first title. Never change the settlement code.
 function titleFixture(){
@@ -26,7 +26,7 @@ async function test(){
  const {freePort,install}=require('./plan669-extensions.ui.cjs');
  const port=ffExt?await freePort():0;
  const ctx=await pw[firefox?'firefox':'chromium'].launchPersistentContext('',{
-  headless:true,executablePath:firefox?process.env.FIREFOX685:process.env.CHROME685,
+  headless:true,executablePath:firefox?process.env.FIREFOX685:process.env.CHROME685||pw.chromium.executablePath(),
   proxy:{server:'http://127.0.0.1:9'},viewport:{width:390,height:844},
   args:ffExt?['--remote-debugging-port='+port]:chrome?['--disable-extensions-except='+path.resolve('chrome'),'--load-extension='+path.resolve('chrome')]:[]});
  let p,ws,loads=0;
