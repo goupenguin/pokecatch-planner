@@ -7,6 +7,7 @@ const {app,host,gameFile,document677}=require('./boss677.browser-fixture.cjs');
 const root=path.resolve(process.env.PCP_DIST633||'dist/boss677'),ext=path.resolve(process.env.EXT669||'chrome');
 const has=x=>process.argv.includes(x),runtime=has('runtime'),packed=has('packed'),account=has('account');
 const timerOnly=has('timer'),blocked=has('blocked'),unknown=has('unknown');
+const probe=has('probe');
 const scriptURL=unknown?gameFile.replace('a1d85fb417','deadbeef00'):gameFile;
 const script=process.argv.includes('script'),mode=process.argv.includes('first')?'first':process.argv.includes('ten')?'10':'5';
 const retry=process.argv.includes('retry'),abort=process.argv.includes('abort'),cancel=process.argv.includes('cancel'),live=process.argv.includes('live');
@@ -87,6 +88,31 @@ async function test(){
   console.log('ready',await g.js('['+btn+'.disabled,document.hidden,document.querySelector("[data-pcp=boss-live]").innerText.slice(-72)]'));
   await g.shot('boss677-'+label);
   const searchStart=Date.now();
+  // Inspect the names of fields changed by a pending animation on the
+  // isolated profile. Never log a save, individual monster or random state.
+  const changed=()=>g.js(`(()=>{
+    const save=JSON.parse(localStorage.getItem('gachamon-save-v1'));
+    const diff=(a,b)=>Object.keys({...a,...b}).filter(k=>JSON.stringify(a?.[k])!==JSON.stringify(b?.[k]));
+    return {top:diff(pre677,save),adv:diff(pre677.adv,save.adv),battle:diff(pre677.adv.battle,save.adv.battle),
+      tick:save.lastTick===pre677.lastTick,hidden:document.hidden,ms:Date.now()-save.lastTick};
+  })()`);
+  if(probe){
+    assert(runtime&&plain&&live&&!script);
+    const delay=Number(process.argv.find(t=>t.startsWith('probeMs='))?.split('=')[1]||1000);
+    const other=(await call('Target.createTarget',{url:'about:blank'})).targetId;
+    for(let k=0;k<6;k++){
+      await call('Target.activateTarget',{targetId:target.targetId});
+      await wait(delay+k*27);
+      await call('Target.activateTarget',{targetId:other});
+      await until(()=>g.js('document.hidden'),'probe hide');
+      await wait(700);
+      await g.js("window.pre677=JSON.parse(localStorage.getItem('gachamon-save-v1'))");
+      await wait(5300);
+      console.log('probe',delay,k,JSON.stringify(await changed()));
+      if(!await g.js('!!pre677.adv.zone'))break;
+    }
+    return;
+  }
   if(unknown){
     assert(await g.js(btn+'.disabled'));
     assert(await g.js('document.querySelector("[data-pcp=boss-live]").innerText.includes("版本未核对")'));
@@ -141,6 +167,9 @@ async function test(){
     const s=await status(),turn=Number(s.match(/(\d+) \/ 30/)?.[1]||0);
     if(turn>attempts){attempts=turn;console.log('attempt',turn)}
     if(plain&&s.includes('30 次内没找到'))return 'exhausted';
+    if(plain&&s.includes('已停止')){
+      console.log('early stop',s,await g.js('JSON.stringify([!!client677.Game.S.adv.zone,client677.Game.S.mons.some(m=>m.id===150)])'));
+    }
     assert(!s.includes('已停止'),s);
     return s.includes('预计第')?'hit':false;
   },'first opportunity',plain?620000:40000);
@@ -150,18 +179,16 @@ async function test(){
     assert.equal(await g.js("localStorage.getItem('pcpAwayReceipt677')"),null);
     console.log('NO HIT',mode,'game kept open');return;
   }
+  const predicted=Number((await status()).match(/预计第 (\d+) 球/)?.[1]);
+  assert(predicted>=1&&(!has('first')||predicted===1));
   await h.shot('boss677-standby-'+label);
   if(runtime)await g.js("window.pre677=JSON.parse(localStorage.getItem('gachamon-save-v1'))");
+  const before=runtime?await g.js('pre677.legTries?.[150]||0'):0;
   await until(async()=>{
     if(script)return (await tabs()).some(t=>t.targetId===target.targetId&&t.url.startsWith('blob:'));
     const t=await status();
     if(t.includes('已停止')){
-      if(runtime)console.log('native changes before close',await g.js(`(()=>{
-        const save=JSON.parse(localStorage.getItem('gachamon-save-v1'));
-        return [Object.keys(save).filter(k=>JSON.stringify(save[k])!==JSON.stringify(pre677[k])),
-          Object.keys(save.adv).filter(k=>JSON.stringify(save.adv[k])!==JSON.stringify(pre677.adv[k])),
-          Date.now()-save.lastTick,document.hidden];
-      })()`));
+      if(runtime)console.log('native changes before close',await changed());
       throw Error(t);
     }
     return t.includes('倒计时')||t.includes('可以回游戏了');
@@ -193,10 +220,13 @@ async function test(){
       JSON.parse(localStorage.getItem("gachamon-save-v1")).stats.awayMs]`));
     await back.shot('boss677-settle-'+label);
     assert(proof[3]>=(has('due')?35000:300000),'native play duration');
+    const throws=await back.js('client677.Game.S.mons.find(m=>m.id===150)?.tries');
+    console.log('throws',JSON.stringify({before,predicted,actual:throws-before}));
+    assert.equal(throws-before,predicted,'native attempts after leaving');
   }
   assert.deepEqual(proof.slice(0,3),[false,true,true]);
   const receipt=await until(()=>back.js('document.querySelector("[data-pcp=away-receipt]")?.textContent'),'planner receipt');
-  console.log('receipt',receipt,'wall ms',Date.now()-searchStart);assert(receipt.includes('已核对离线捕获'));assert.equal(loadCount,2);
+  console.log('receipt',receipt,'wall ms',Date.now()-searchStart);assert(receipt.includes('已核对离线捕获，第 '+predicted+' 球'));assert.equal(loadCount,2);
   assert.deepEqual(errors,[]);console.log('PASS',mode,{retry,script,live});
 }
 test().catch(e=>{console.error(e.stack,errors.slice(0,2));process.exitCode=1}).finally(async()=>{

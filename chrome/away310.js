@@ -93,7 +93,9 @@ async function runAway677(host){
       info.textContent=sample.stale?'没有新的保存时间，重新切页。':'这次没找到，正在换下一个起点。';
       await sleep(1500);await guard(false);
       await host.activate(true);
-      await sleep(5500);await guard(true);await command('resume');
+      // The client stamps the save when hidden. A new sample is accepted
+      // only after its saved clock advances, even if the tab wakes slowly.
+      await sleep(1500);await guard(true);await command('resume');
       ensure(true);await host.activate(false);
     }
     stop('30 次内没找到合适的起点。');
