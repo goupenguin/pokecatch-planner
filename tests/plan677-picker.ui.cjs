@@ -66,7 +66,7 @@ async function run(engine,vacant=false,width=390){
     assert.equal(saved.length,6);assert.equal(new Set(saved).size,6);
     assert(saved.includes('f:demo:b'),JSON.stringify(saved));
     assert.deepEqual(saved.slice(0,5),['u0','u1','u2','u3','u4'],'only fill the open slot');
-    assert.equal(await page.locator('[data-plan640]').textContent(),'补齐 1 位');
+    assert.equal(await page.locator('[data-plan640]').textContent(),'第 6 位 · 补上 好友的异色巨金怪');
     console.log('PASS LOAN679 five owned + confirmed guest',engine,selected.version,width,vacant,text);
     return;
   }
