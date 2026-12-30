@@ -3546,10 +3546,16 @@ function profileSnapshot185(view){
 })();
 loadDataOnce('wild').then(data=>{
   if(dead())return;
-  const refresh=PCP.pichu.mount(()=>saveSnapshot,data.key,dead,()=>{
+  const refresh=PCP.pichu.mount(()=>saveSnapshot,data.key,dead,(eggOnly=false)=>{
     const raw=rawSave();
-    if(!raw||raw===saveRaw&&saveApplied===saveSequence)return saveSnapshot;
-    try{return eggSource422(PCP.slim(JSON.parse(raw),{}))}catch{return saveSnapshot}
+    if(!raw)return eggOnly?null:saveSnapshot;
+    if(raw===saveRaw&&saveApplied===saveSequence)return saveSnapshot;
+    try{
+      const obj=JSON.parse(raw);
+      // These fields are not packed by SaveWire. Avoid decoding the box on every held berry.
+      const {trainer,pension,items,travel}=obj;
+      return eggSource422(PCP.slim(eggOnly?{trainer,pension,items,travel}:obj,{}));
+    }catch(err){swallow588('pension.read',err);return eggOnly?null:saveSnapshot}
   });
   cleanup588(()=>{
     document.removeEventListener('visibilitychange',refresh);

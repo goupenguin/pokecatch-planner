@@ -38,7 +38,14 @@ async function run(browser,engine,w,h){
     const fruit=page.locator('#pen-berries [data-berry="berry-oran"]'),d=page.locator('dialog[data-pcp="berry710"]');
     const state=()=>page.evaluate(()=>state710());
     const setup=(...args)=>page.evaluate(args=>setup710(...args),args);
-    const press=async()=>{await fruit.scrollIntoViewIfNeeded();const p=await fruit.boundingBox();await page.mouse.move(p.x+p.width/2,p.y+p.height/2);await page.mouse.down()};
+    const center=async el=>{
+      await el.evaluate(b=>b.scrollIntoView({block:'center',behavior:'instant'}));
+      const box=await el.boundingBox();return [box.x+box.width/2,box.y+box.height/2];
+    };
+    // The dialog takes the pointer on down. A locator tap retries if the hit
+    // target changes at touchend and could re-submit a protected action.
+    const tap=async()=>page.touchscreen.tap(...await center(fruit));
+    const press=async()=>{await page.mouse.move(...await center(fruit));await page.mouse.down()};
     await press();
     await page.waitForTimeout(480);
     await page.mouse.up();
@@ -51,7 +58,7 @@ async function run(browser,engine,w,h){
     assert(await d.evaluate(x=>x.scrollWidth<=x.clientWidth&&x.getBoundingClientRect().bottom<=innerHeight));
     if(out&&engine==='chromium')await page.screenshot({path:path.join(out,'pen710-'+w+'.png')});
     await page.keyboard.press('Escape');
-    await fruit.tap();await d.locator('button').first().tap();
+    await d.waitFor({state:'hidden',timeout:800});await tap();await d.locator('button').first().tap();
     assert.deepEqual(await state(),[k,100,5,0,0,100]);
     await fruit.focus();await page.keyboard.press('Enter');await d.waitFor();
     await page.evaluate(()=>{client633.Game.S.trainer.id++;client633.Game.save()});
@@ -64,15 +71,15 @@ async function run(browser,engine,w,h){
     if(w===390){
       const settle=()=>page.waitForTimeout(1600);
       await settle();
-      await setup();await page.locator('#pen-berries [data-myrte]').click();await fruit.tap();
+      await setup();await page.locator('#pen-berries [data-myrte]').click();await tap();
       assert.deepEqual(await state(),[k+1,99,4,1,1,100]);assert.equal(await d.count(),0);
       await settle();
       for(const kind of ['natural','plain']){
-        const n=await setup(kind);await fruit.tap();assert.equal(await d.count(),0);
+        const n=await setup(kind);await tap();assert.equal(await d.count(),0);
         assert.equal((await state())[0],n+1);await settle();
       }
-      await setup('normal');await fruit.tap();await d.waitFor();await page.keyboard.press('Escape');
-      await setup('need',239,0,0);await fruit.tap();await d.waitFor();assert.match(await d.innerText(),/没有|用完|剩 0/);await page.keyboard.press('Escape');
+      await setup('normal');await tap();await d.waitFor();await page.keyboard.press('Escape');
+      await setup('need',239,0,0);await tap();await d.waitFor();assert.match(await d.innerText(),/没有|用完|剩 0/);await page.keyboard.press('Escape');
       await setup('need',229);await press();await d.waitFor({timeout:4000});await page.mouse.up();
       assert.deepEqual(await state(),[k,98,5,0,0,100]);await page.keyboard.press('Escape');
       await settle();
@@ -82,7 +89,7 @@ async function run(browser,engine,w,h){
       await d.waitFor({timeout:5000});await page.mouse.up();
       assert.deepEqual(await state(),[prev+1,100,5,1,0,92]);await page.keyboard.press('Escape');
       await settle();
-      await setup();await page.evaluate(()=>{window.server710=true;refresh710()});await fruit.tap();
+      await setup();await page.evaluate(()=>{window.server710=true;refresh710()});await tap();
       assert.equal(await d.count(),0);assert.equal((await state())[0],k+1);
     }
     assert.deepEqual(page.errors,[]);
