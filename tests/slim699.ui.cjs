@@ -255,6 +255,17 @@ async function run(browser,width,height){
         await jump('dex');
         assert((await inspect()).dex<340,'dex controls visible');
         assert((await loc('.dex-row').boundingBox()).y<height*.7,'sources above fold');
+        await tap('[data-dex-mode="normal"]');
+        await loc('#dex-find').fill('#214');
+        await page.waitForFunction(()=>document.querySelectorAll('.dex-row').length===1);
+        await loc('.dex-row [data-travel]').waitFor();
+        assert.equal(await page.locator('.dex-row button').count(),1);
+        await loc('#dex-find').fill('#244');
+        await tap('[data-action302="story:roam-244"]');await loc('[data-roam219="244"][aria-pressed=true]').waitFor();
+        await jump('dex');await loc('#dex-find').fill('#249');
+        await tap('[data-action302="bosses:target-249"]');await loc('#bdetail').waitFor();
+        assert.match(await loc('#bdetail .dhead').innerText(),/洛奇亚/);
+        await tap('[data-dclose=boss]');
         await jump('box');await loc('#boxf').selectOption('used');await loc('#q').fill('006');
         await fixture('evolution');await jump('dex');await tap('[data-dex-mode="shiny"]');
         await loc('#dex-find').fill('#002');

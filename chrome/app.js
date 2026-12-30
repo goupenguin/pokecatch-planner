@@ -8030,7 +8030,7 @@ const ROAM={243:'雷雨',244:'大晴天',245:'下雨',380:'微风',381:'微风',
 const ROAM_RG={243:'城都',244:'城都',245:'城都',380:'丰缘',381:'丰缘',481:'神奥',641:'合众',642:'合众'};
 function specialSource(id){const mega=(D.mega.stones||[]).find(s=>+s.mega===+id);
   if(mega){const base=mega.base;return `超级进化来的：给 ${nm(base)} 用「${mega.zh}」超级进化就有了。${bestWild(base)?nm(base)+'在 '+place(bestWild(base)[0])+' 能抓。':''}`}
-  if(ROAM[id])return ` roaming在${ROAM_RG[id]}野外四处游荡的传说，只在${ROAM[id]}天气出现，碰到了就能抓。`.replace(' roaming','');
+  if(ROAM[id])return `${ROAM_RG[id]}野外游走 · 只在${ROAM[id]}天气出现`;
   const G=D.guides;
   if(G.legends&&G.legends[id]){const lp=D.legplaces&&(D.legplaces[id]||D.legplaces[String(id)]);if(lp&&(lp.chapter||lp.place)){const ch=lp.chapter||lp.place;const z=lp.zoneZh||'';return '传说区域：'+ch+(z&&!String(ch).includes(z)?' '+z:'');}return '传说首领：在传说区域挑战它，打赢后有机会抓到（精英难度另算）。'}
   if(FOSSIL_IDS.includes(+id))return '地下通道挖到化石，复活出来就有。';
@@ -8073,9 +8073,9 @@ function rotomDex(now=Date.now()){
     ${rotomRules()}</details>`;
   function rotomRules(){return '<details data-fold="rotom-rules"><summary>天气与出场规则（北京时间）</summary><p class="sub">按当前规则、设备昼夜及已知游走天气预测；临时天气可能改变。电器形态需先抓普通洛托姆并完成对应事件。完成森之洋馆任务后，卡洛斯第9章「超能徽章」荒废酒店也可全天遇见普通洛托姆。异色步数到狙击页查询。</p></details>'}
 }
-function howToGet(id,hasChan=false,shiny=false){const sp=D.species.sp[id]||{};
+function howToGet(id,hasChan=false,shiny=false,showHunt=!hasChan){const sp=D.species.sp[id]||{};
   const gems=(D.mega?.stones||[]).filter(stone=>stone.base===+id||stone.mega===+id).map(stone=>`<img class="stn xs" loading="lazy" src="${itemUrl(stone.k)}" alt="${esc(stone.zh)}" title="${esc(stone.zh)}">`).join('');
-  const head=`${sprImg(id,shiny)}<span class="dex-n">${esc(sp.n||('#'+id))}${gems}${!hasChan&&PCP.huntIds.includes(+id)?huntLink(+id):''}</span>`;
+  const head=`${sprImg(id,shiny)}<span class="dex-n">${esc(sp.n||('#'+id))}${gems}${showHunt&&PCP.huntIds.includes(+id)?huntLink(+id):''}</span>`;
   const stone=megaOf(id);
   if(stone&&+stone.mega===+id)return `${head}<span class="dex-how">${esc(nm(stone.base))} · ${esc(stone.zh)} · <button class="chip" data-st-jump="${esc(stone.k)}">查看超级石时段</button></span>`;
   if(+id===479)return `${head}<span class="dex-how">神奥第2章「森林徽章」森之洋馆 · 夜间　<a href="#rotom-times">查看六种形态的出场时间</a></span>`;
@@ -8298,6 +8298,7 @@ function dexList600({sets,counts,all,exact,goals},tools,weather){
   const sHelper679=needle&&window.PCP?.searchHelper679?PCP.searchHelper679(D):null;
   const moveHits679=sHelper679?new Map():null;
   const specific=dexPriority&&!!exact[DEXF],stock=specific?exact:sets;
+  const routes={inlineWild:true,roam:targets219};
   const visible=!needle&&!dexRegion&&!dexPriority?all:(specific?goals:all).filter(x=>{
     if(dexRegion&&x.key!==dexRegion)return false;
     if(dexPriority&&!x.zone)return false;
@@ -8315,10 +8316,10 @@ function dexList600({sets,counts,all,exact,goals},tools,weather){
     const gap=DEXF==='both'&&!dexDone?(stock.held.has(id)?'缺异色':stock.spark.has(id)?'缺普通':'两色都缺'):'';
     const mhTag=moveHits679?.get(id)||'';
     const channelMode=DEXF==='both'&&stock.spark.has(id)?'held':DEXF;
-    const chan570=!dexDone&&window.PCP_UI570?.dexChannelHtml?window.PCP_UI570.dexChannelHtml(id,D,SNAP,channelMode):'';
+    const chan570=!dexDone&&window.PCP_UI570?.dexChannelHtml?window.PCP_UI570.dexChannelHtml(id,D,SNAP,channelMode,routes):'';
     const shiny=DEXF==='shiny'||DEXF==='spark'||DEXF==='both'&&gap==='缺异色';
     const summary=[mhTag,region,zone?'地下'+zone:'',gap].filter(Boolean).map(esc).join(' · ');
-    rows.push(`<div class="dex-row">${dexDone?sprImg(id,shiny)+`<span class="dex-n">${esc(nm(id))}</span><span class="dex-how">✓ 已完成</span>`:howToGet(id,!!chan570,shiny)+chan570}<span class="dex-rg">${summary}</span></div>`);
+    rows.push(`<div class="dex-row">${dexDone?sprImg(id,shiny)+`<span class="dex-n">${esc(nm(id))}</span><span class="dex-how">✓ 已完成</span>`:howToGet(id,!!chan570,shiny,!chan570&&shiny)+chan570}<span class="dex-rg">${summary}</span></div>`);
   }
   const opts=(obj,key)=>Object.entries(obj).map(([k,label])=>`<option value="${k}"${key===k?' selected':''}>${esc(label)}</option>`).join('');
   const pager=short=>pages>1?`<div class="pcp-pager"><button class="chip" data-dex-step="-1" aria-label="上一页" ${!dexPage?'disabled':''}>${short?'‹':'上一页'}</button> ${dexPage+1} / ${pages} <button class="chip" data-dex-step="1" aria-label="下一页" ${dexPage+1>=pages?'disabled':''}>${short?'›':'下一页'}</button></div>`:'';

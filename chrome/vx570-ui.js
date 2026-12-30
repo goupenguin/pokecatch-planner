@@ -466,7 +466,7 @@ function dexChannel(id, D, snap, dexMode = 'normal'){
     return { key: 'wild', cls: 'c-wild', label: '野外捕捉', jump: 'wild' };
   }
   if(isRaid){
-    return { key: 'raid', cls: 'c-raid', label: '🔥 等团战/传说开放', jump: 'raids' };
+    return { key: 'raid', cls: 'c-raid', label: '查看团战', jump: 'raids' };
   }
   const base = +(D?.species?.sp?.[numId]?.b || numId);
   if(info.ownedBases.has(base)){
@@ -475,8 +475,14 @@ function dexChannel(id, D, snap, dexMode = 'normal'){
   return { key: 'trade', cls: 'c-trade', label: '🤝 世界交换/特殊途径', jump: 'trade' };
 }
 
-function dexChannelHtml(id, D, snap, dexMode){
+function dexChannelHtml(id, D, snap, dexMode, routes){
   const ch = dexChannel(id, D, snap, dexMode);
+  // The row already contains the chapter, odds, and travel/unlock control.
+  if(ch.key==='wild'&&routes?.inlineWild)return '';
+  if(!ch.special&&routes?.roam?.includes(+id))
+    return `<button type="button" class="chan570 c-raid" data-action302="story:roam-${+id}">游走配队</button>`;
+  if(ch.key==='raid'&&D.guides?.legends?.[id])
+    return `<button type="button" class="chan570 c-raid" data-action302="bosses:target-${+id}">首领配队</button>`;
   const attr = ch.source ? `data-t="box" data-prev699="${ch.source}" data-shiny699="${Number(ch.shiny)}"` :
     ch.special ? `data-special-jump="${ch.special}"` : `data-t="${ch.jump}"`;
   return `<button type="button" class="chan570 ${ch.cls}" ${attr} title="点击直达对应补缺页面">${esc(ch.label)}</button>`;
