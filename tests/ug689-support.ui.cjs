@@ -1,0 +1,199 @@
+'use strict';
+// Offline game. Only initial owned proposals and the extension transport are supplied here.
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const play=require(process.env.PCP_PLAYWRIGHT||'playwright');
+const {open,inject}=require('./vx633-all-teamswitch-matrix.test.cjs');
+const src=file=>fs.readFileSync(path.join(__dirname,'../chrome/'+file+'.js'),'utf8');
+const bg=src('bg');
+async function showPanel(game,browser){
+  const p=await browser.newPage({serviceWorkers:'block'}),errors=[],results=[];
+  try{
+    const origin='https://planner.test';
+    p.setDefaultTimeout(45000);
+    p.on('pageerror',e=>errors.push(e.message));
+    await p.route('**/*',route=>{
+      const u=new URL(route.request().url()),file=path.join(__dirname,'../chrome',u.pathname);
+      if(u.origin===origin&&/^\/(?:data\/)?[\w.-]+\.(?:js|css|html|json)$/.test(u.pathname)&&fs.existsSync(file))
+        return route.fulfill({path:file});
+      if(route.request().resourceType()==='image')return route.fulfill({contentType:'image/svg+xml',headers:{'Access-Control-Allow-Origin':'*'},
+        body:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 30"><circle cx="15" cy="15" r="11" fill="#72adbc"/></svg>'});
+      return route.abort();
+    });
+    await p.exposeFunction('send689',async msg=>{
+      const v=await game.evaluate(m=>browser.runtime.sendMessage(m),msg);
+      results.push(v);return v;
+    });
+    await p.addInitScript(()=>{
+      const store={},subs=[];
+      window.chrome={runtime:{getURL:u=>location.origin+'/'+u,onMessage:{addListener(){}},sendMessage:(m,cb)=>m?.pcp==='readSupport689'?send689(m):cb?.({})},
+        storage:{local:{get:(k,cb)=>cb?.(Object.fromEntries([].concat(k||[]).map(v=>[v,store[v]]))),
+          set:(data,cb)=>{Object.assign(store,data);cb?.()},remove:(k,cb)=>cb?.()},onChanged:{addListener:fn=>subs.push(fn)}}};
+    });
+    await p.goto(origin+'/planner.html');
+    await p.waitForFunction(()=>window.PCP_APP?.setSnap!=null);
+    const snap=await game.evaluate(()=>current689().snapshot);
+    await p.evaluate(s=>{s.readAt=Date.now();PCP_APP.setSnap(s,'test689')},snap);
+    await p.getByRole('button',{name:'地下派遣',exact:true}).click();
+    const card=p.locator('[data-ug-support689]');
+    await card.locator('[data-refresh-support689]').waitFor({state:'attached'});
+    const note=await card.innerText();
+    assert(results.at(-1)?.ok,JSON.stringify([note,errors]));
+    assert.equal(await card.locator('.remz').count(),4);
+    assert(!/LocalName|f:guest/.test(note));
+    assert.match(note,/图鉴/);
+    for(const [width,height] of [[390,844],[820,1180],[1280,800]]){
+      await p.setViewportSize({width,height});
+      await card.evaluate(el=>{el.scrollIntoView({block:'start'});scrollBy(0,-96)});
+      const bad=await card.evaluate(r=>[r,...r.querySelectorAll('*')].filter(n=>n.clientWidth&&n.scrollWidth>n.clientWidth+1).map(n=>n.className));
+      assert.deepEqual(bad,[]);
+      const dir=path.resolve('dist/ug689');
+      fs.mkdirSync(dir,{recursive:true});
+      await p.screenshot({path:path.join(dir,'support-'+browser.browserType().name()+'-'+width+'.png')});
+    }
+    await game.evaluate(()=>{window.list689=Cloud.friends.list;Cloud.friends.list=[]});
+    await card.locator('[data-refresh-support689]').click();
+    await card.getByText('好友列表里没有可用的支援。').waitFor();
+    assert.equal(await card.locator('.remz').count(),0);
+    await game.evaluate(()=>{Cloud.friends.list=list689});
+    assert.deepEqual(errors,[]);
+    console.log('PASS actual panel',browser.browserType().name(),'four rows, refresh, 3 viewports',note.slice(0,80));
+  }finally{await p.close()}
+}
+async function support(browser,fixed=false){
+  const width=390,height=844;
+  const page=await open(browser,width,height);
+  try{
+    await page.evaluate(fixed=>{
+      const a=client633,G=a.Game,S=G.S;
+      if(fixed){
+        if(!a.CONFIG.SOLO||a.Cloud.eggServer!==false)throw Error('unexpected public mode');
+        const script=document.createElement('script');script.type='application/json';
+        script.src='/bundle/app.a1d85fb417.js';document.head.append(script);
+      }
+      const list=window.Cloud.friends.list.slice(0,4);
+      list.forEach((friend,i)=>{
+        friend.pts=[0,15,40,79][i];
+        friend.lend.forEach((m,j)=>Object.assign(m,{shiny:true,sb:20-2*i,level:100,rank:5}));
+      });
+      S.fl.fp={guest3:[1,list[3].since]};
+      S.fl.used={'f:guest3:p0':1,'f:guest3:old':1,'f:guest1:p0':1};
+      S.under.extra=3;S.under.next.push('ancient');
+      window.screen633='underground';
+      a.Cloud.friends.test?.(list);
+      window.Cloud={friends:{list,loaded:true,isTest:true}};
+      window.Game=G;
+      a.App.refresh=()=>a.Screens.underground.render();
+      document.querySelector('#screen-raid').classList.remove('active');
+      document.querySelector('#screen-underground').classList.add('active');
+      a.Screens.underground.enter();a.Screens.underground.render();G.save();
+      window.messages689=[];
+      const api=window.browser;
+      api.runtime.onMessage={addListener:f=>messages689.push(f),removeListener(){}};
+      const exchange=(m,url)=>new Promise((resolve,reject)=>{
+        let wait=false;
+        for(const f of messages689)if(f(m,{id:api.runtime.id,url},resolve)===true)wait=true;
+        if(!wait)resolve(undefined);
+      });
+      api.tabs={query:async()=>[{id:1,active:true}],sendMessage:async(_,q)=>exchange(q,location.href)};
+      api.runtime.sendMessage=async q=>q.pcp==='readSupport689'?exchange(q,api.runtime.getURL('planner.html')):{};
+      window.requests689=[];
+      const post=Worker.prototype.postMessage;
+      Worker.prototype.postMessage=function(msg,...args){
+        if(msg?.jobs?.some(x=>x.job?.lend440))requests689.push(msg.jobs.map(({job:j})=>({
+          bay:j.bay,offers:j.lend440.offers.map(o=>[o.u,o.bonus,o.sb,o.taste]),
+          leak:/LocalName|f:guest|guest[0-9]/.test(JSON.stringify(msg))
+        })));
+        return post.call(this,msg,...args);
+      };
+    },fixed);
+    await inject(page,s=>s
+      .replace("const rows=['dark','crystal','volcanic'].map","const rows=['dark','crystal','volcanic','ancient'].map")
+      .replace("await batch8('prepare');",`
+        window.plan689={plan:rows};window.snapOriginal689=s;
+        window.offer689={pcp:'readSupport689',owner:offer8.owner,day:offer8.day,stamp:offer8.stamp,goal:offer8.goal,rows};
+        window.prepare689=async()=>{await batch8('prepare');return {ok:ticket8?.prepared,note:note8,picks:ticket8?.rows.map(r=>({bay:r.bay,team:r.team,bonus:r.guest?.bonus}))}};
+        window.current689=()=>({snapshot:snapshot20(),stamp:PCP.ugRoster(snapshot20()).stamp(),fl:snapshot20()?.ugLend440,owner:PCP.ugOwner(snapshot20())});
+        return offer689;`)
+      );
+    const bgCode=bg.slice(bg.indexOf('B.runtime.onMessage.addListener',bg.indexOf('// The game tab owns its live')),bg.indexOf('// PLAN678/PLAN679: Route'));
+    assert(bgCode.includes('pageSupport689'));
+    await page.addScriptTag({content:'(()=>{const B=window.browser,bgSwallow588=console.error;'+bgCode+'})();'});
+    await page.evaluate(()=>batch633());
+    const audit=await page.evaluate(()=>({same:current689().stamp===offer689.stamp,counts:Object.values(current689().fl?.counts||{}).sort(),leak:JSON.stringify(current689().snapshot).includes('ugLend440')}));
+    assert.deepEqual(audit,{same:true,counts:[1,2],leak:false});
+    const run=()=>page.evaluate(()=>browser.runtime.sendMessage(offer689));
+    const before=await page.evaluate(()=>saved633().eventTeams);
+    const result=await run();
+    const requests=await page.evaluate(()=>requests689.flat());
+    assert(result?.ok,JSON.stringify({result,requests:requests.length,errors:page.errors}));
+    assert(!/guest|LocalName|trainer|seed|f:|lend440-/.test(JSON.stringify(result)));
+    assert.equal(result.rows.length,4);
+    assert.equal(result.sequence,fixed?3:null);
+    assert(result.borrow>0);
+    assert.equal(requests.length,4);
+    assert(requests.every(r=>!r.leak&&r.offers.length===10));
+    assert.deepEqual([...new Set(requests[0].offers.map(o=>o[1]))].sort((a,b)=>a-b),[0,6,10,15]);
+    assert.equal(result.rows.flatMap(r=>r.mons).filter(m=>m.borrowed&&m.bonus===15).length<=1,true);
+    assert.deepEqual(await run(),result);
+    assert.equal(await page.evaluate(()=>requests689.flat().length),4,'unchanged panel revisits must reuse worker results');
+    assert.deepEqual(await page.evaluate(()=>saved633().eventTeams),before);
+    assert.equal((await page.evaluate(()=>browser.runtime.sendMessage({...offer689,owner:'wrong'}))).ok,false);
+    assert.equal((await page.evaluate(()=>browser.runtime.sendMessage({...offer689,stamp:'stale'}))).ok,false);
+    if(fixed){
+      const savedBefore=await page.evaluate(()=>saved633().eventTeams);
+      await showPanel(page,browser);
+      assert.deepEqual(await page.evaluate(()=>saved633().eventTeams),savedBefore);
+      const again=await run();
+      assert.deepEqual(again,result);
+    }
+    const already=await page.evaluate(()=>requests689.flat().length);
+    const prepared=await page.evaluate(()=>prepare689());
+    assert(prepared.ok,JSON.stringify(prepared));
+    const saved=await page.evaluate(()=>saved633().eventTeams);
+    for(const r of prepared.picks){
+      assert.deepEqual(saved['under:'+r.bay],r.team);
+      const p=result.rows.find(p=>p.bay===r.bay);
+      assert.equal(r.bonus,p.mons.find(m=>m.borrowed)?.bonus);
+    }
+    const all=prepared.picks.flatMap(r=>r.team);
+    assert.equal(new Set(all).size,12);
+    assert(!all.includes('f:guest3:p0')&&!all.includes('f:guest1:p0'));
+    assert(all.filter(u=>u.startsWith('f:guest3:')).length<=1);
+    assert.equal(await page.evaluate(()=>requests689.flat().length),already,'prepare reuses the preview after checking live cards');
+    if(fixed){
+      const checked=await page.evaluate(async rows=>{
+        const a=client633,G=a.Game,U=a.Underground,S=G.S,out=[];
+        for(let i=0;i<rows.length;i++){
+          const r=rows[i],party=S.eventTeams['under:'+r.bay].map(u=>G.getMon(u));
+          const real=await U.simulate(party,U.themeOf(r.b),r.start,S.under.n+i);
+          const info={ids:party.map(m=>[m.id,m.level,m.rank,m.shiny]),night:snapOriginal689.bossNight,live:typeof a.DAYTIME?.night==='function'?a.DAYTIME.night():a.DAYTIME?.night};
+          if(r.floor!==real.floors){
+            const snap=snapOriginal689,D={};
+            for(const f of ['species','ug','rewards','story','xp','live','taste','evo','bloc','moves'])
+              D[f]=await (await fetch('/data/'+f+'.json')).json();
+            PCC.setData(D);
+            const sh={...PCC.shinyCtx(snap),ugXp123:PCC.candyRules(snap)};
+            const team=party.map(m=>m.lent?{i:m.id,l:m.level,r:m.rank,s:+m.shiny,u:m.uid,borrowed:true,sb:m.sb}:snap.mons.find(x=>x.u===m.uid));
+            const model=PCC.ugFixed252(r.b,team,sh,r.start,snap.seed,S.under.n+i,true);
+            const first=model.trace.findIndex((v,j)=>v[0]!==real.at[j]||party.some((t,k)=>v[k+1]!==Math.round(real.hp[t.uid][j]*100)));
+            Object.assign(info,{first,predicted:model.floor,at:model.trace[first],actual:[real.at[first],...party.map(m=>real.hp[m.uid][first])],
+              repeat:(await U.simulate(party,U.themeOf(r.b),r.start,S.under.n+i)).floors,
+              nightAlt:PCC.ugFixed252(r.b,team,{...sh,night:!sh.night},r.start,snap.seed,S.under.n+i).floor});
+          }
+          out.push([r.bay,r.floor,real.floors,info]);
+        }
+        return out;
+      },result.rows);
+      console.log('Replays',JSON.stringify(checked));
+      for(const [bay,expected,actual] of checked)assert.equal(actual,expected,JSON.stringify(checked));
+    }
+    assert(!page.errors.length,page.errors.join('\n'));
+    console.log('PASS',browser.browserType().name(),width,JSON.stringify({borrow:result.borrow,gain:result.gain,workers:requests.length}));
+  }finally{await page.close()}
+}
+(async()=>{
+  for(const name of process.argv.slice(2).length?process.argv.slice(2):['chromium','firefox']){
+    const b=await play[name].launch({headless:true});
+    try{await support(b);await support(b,true)}finally{await b.close()}
+  }
+})().catch(e=>{console.error(e);process.exitCode=1});

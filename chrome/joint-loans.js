@@ -10,10 +10,27 @@ function jointLoans535(pools,used={},opts=null){
   const remaining=[0,0,0,0,0];
   if(!Array.isArray(pools)||!pools.length||pools.length>4)return null;
   const choices=[],max=[0,0,0,0,0],held=new Set(),counts=new Map(),picks=[];
+  // A new owned choice may use a member freed by a different proposal. Only
+  // accept an order in which the original proposal is vacated first. Nothing
+  // already assigned by the game is unlocked for this search.
+  const origins=new Map();
+  if(opts?.bases689)opts.bases689.forEach((team,i)=>team.forEach(uid=>origins.set(String(uid),i)));
+  const order689=()=>{
+    const todo=picks.map((_,i)=>i),order=[];
+    if(opts.open689>=0&&opts.open689<todo.length)todo.unshift(...todo.splice(opts.open689,1));
+    while(todo.length){
+      const next=todo.findIndex(i=>picks[i].team.every(u=>{
+        const from=origins.get(String(u));return from==null||from===i||!todo.includes(from);
+      }));
+      if(next<0)return null;
+      order.push(...todo.splice(next,1));
+    }
+    return order;
+  };
   const zero={...(priority?{priorityCount:0}:{}),gain:0,floors:0,loot:0,borrow:0,changed:0,seconds:0,known:true};
   let best=null;
   for(const pool of pools){
-    if(!Array.isArray(pool)||pool.length>17)return null;
+    if(!Array.isArray(pool)||pool.length>(origins.size?21:17))return null;
     const rows=[];
     for(const r of pool){
       if(!Array.isArray(r?.team))return null;
@@ -45,7 +62,10 @@ function jointLoans535(pools,used={},opts=null){
       if(delta<0||delta===0&&total.gain+max[i]<best.gain-eps)return;
     }
     if(i===choices.length){
-      if(!best||better(total,best)>0)best={...total,picks:picks.slice()};
+      if(!best||better(total,best)>0){
+        const order=origins.size?order689():null;
+        if(!origins.size||order)best={...total,picks:picks.slice(),...(order?{order689:order}:{})};
+      }
       return;
     }
     for(const x of choices[i]){
@@ -71,7 +91,15 @@ function loanOptions535(row,result,local,current,note){
   const base=result?.borrow440?.planned||result?.compared514?.planned;
   if(Array.isArray(row?.team)&&row.team.length===3)
     choices.push({team:row.team,group:'',gain:0,floors:0,loot:0,retained:same(row.team,current),
-      seconds:base?.seconds||row.seconds,note});
+      seconds:base?.seconds||row.seconds,planned689:base,note});
+  for(const own of result?.owned689||[]){
+    const {team,planned,after}=own;
+    if(!Array.isArray(team)||team.length!==3||team.some(k=>String(k).startsWith('lend440-')||String(k).startsWith('f:'))||
+       !planned?.loot||!after?.loot||after.value<planned.value)throw Error('自有队比较不完整，请重新配队');
+    choices.push({team,owned689:own,group:'',gain:after.value-planned.value,floors:after.floor-planned.floor,
+      loot:after.loot.value-planned.loot.value,seconds:after.seconds,retained:same(team,current),
+      note:'自有队重新搭配 · 预计通过 '+after.floor.toFixed(1)+' 层'});
+  }
   if(result?.borrow440?.better){
     for(const cmp of result.alternatives535||[result.borrow440]){
       const guest=local.get(cmp.offer);
