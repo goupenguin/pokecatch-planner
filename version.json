@@ -1,11 +1,11 @@
 {
-  "version": "6.5.48",
-  "summary": "地下四队一起比较好友支援，按自己的地区图鉴计算异色借宠。可核实出发顺序时预读战斗，确认前再查可用次数和队员。",
-  "sha256": "49a3c838e98e5d30a0a7291eeb0ab5b75220eb0a4741b2c452e5c42639fbe203",
-  "firefoxSha256": "f637eae0cc560f528efc33e9f8f3b6860602ca5937770d6dd3fd473648216f87",
-  "userscriptSha256": "6fbb3502a54c1fa36eb1f4383a060715f8cb46eca67db670ad4362c0aaf09c42",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/3b17d684f122a1716a61f873f4d952563ae43f69/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/3b17d684f122a1716a61f873f4d952563ae43f69/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/3b17d684f122a1716a61f873f4d952563ae43f69/pcplanner.user.js",
-  "revision": "3b17d684f122a1716a61f873f4d952563ae43f69"
+  "version": "6.5.49",
+  "summary": "首领战可不刷新捕获，按实际入包确认。队伍页时钟让出快筛和换位，点时间展开",
+  "sha256": "4b895ea81abbb7ef0c9e2fed1d1a46ee7d4dfd3aa1d5cf8dcbb71bf4670cb5b2",
+  "firefoxSha256": "6b04c24cdde22a75f1b9a1da8dd5abdf6e460869248ca3af86fd2f6d87ab5bdb",
+  "userscriptSha256": "f7aecf1d97a2c1ed9af6328921f1b7799883011a2857979d3d5b9988a5105e92",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/c2a5f827eba3bf71820ab656ac3168923d0b2533/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/c2a5f827eba3bf71820ab656ac3168923d0b2533/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/c2a5f827eba3bf71820ab656ac3168923d0b2533/pcplanner.user.js",
+  "revision": "c2a5f827eba3bf71820ab656ac3168923d0b2533"
 }

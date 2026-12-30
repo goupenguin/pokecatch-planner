@@ -2,6 +2,7 @@
 // The extension and the userscript share one state machine. Only the extension
 // owns browser tabs. Each command is bound to the document that started it.
 async function runAway677(host){
+  if(host.live690)return runVisible690(host);
   const {view,limit,first,token}=host,doc=view.document;
   const title=doc.querySelector('h1'),clock=doc.querySelector('strong'),info=doc.querySelector('#info'),
     cancel=doc.querySelector('button'),link=doc.querySelector('a'),caption=doc.querySelector('small');
@@ -101,13 +102,130 @@ async function runAway677(host){
     stop('30 次内没找到合适的起点。');
   }catch(e){stop(e.message||'筛选中断。')}
 }
+// One game document and one timer. Only the timer may close itself. A real
+// visibility change lets the native client save, check its cloud and settle.
+async function runVisible690(host){
+  const {view,token}=host,doc=view.document;
+  const title=doc.querySelector('h1'),clock=doc.querySelector('strong'),info=doc.querySelector('#info'),
+    stop=doc.querySelector('button'),back=doc.querySelector('a'),caption=doc.querySelector('small');
+  const pause=doc.createElement('button'),history=doc.createElement('div');
+  pause.type='button';pause.textContent='暂停自动切页';
+  pause.style.cssText='background:#83e5cf;color:#102230;margin:0 0 10px';
+  history.style.cssText='color:#b6cce4;font-size:13px;white-space:pre-line;margin:0 0 16px;font-variant-numeric:tabular-nums';
+  const fruit=doc.createElement('div');fruit.style.cssText='font:13px/1.5 system-ui;color:#86ebde;margin-bottom:10px';
+  stop.before(fruit,history,pause);stop.textContent='停止捕获';back.textContent='回到原游戏页';
+  let turn=0,done=false,held=false,changing=false,wake;
+  const recent=[],start=Date.now(),budget=660000+Math.max(10,host.limit)*60000;
+  back.removeAttribute('href');back.tabIndex=0;back.setAttribute('role','button');
+  back.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();back.click()}};
+  const sleep=ms=>new Promise(resolve=>{
+    const timer=view.setTimeout(()=>{wake=null;resolve()},ms);
+    wake=()=>{view.clearTimeout(timer);wake=null;resolve()};
+  });
+  function ensure(ok,text='标签页或任务已改变'){
+    if(done||view.closed||!ok)throw Error(text);
+  }
+  const call=async op=>{
+    ensure(true);
+    const d=await host.send({pcp:'visible690',op,token,turn});
+    ensure(d?.ok,d?.error||'未收到原游戏页的回执');
+    return d;
+  };
+  const guard=async active=>{
+    ensure(true);
+    await host.guard(active);
+    ensure(doc.hidden===active||active&&host.extension,'已离开本次计时页');
+  };
+  const finish=msg=>{
+    if(done)return;
+    done=true;wake?.();
+    host.send({pcp:'visible690',op:'stop',token,turn}).catch(()=>{});
+    if(view.closed)return;
+    title.textContent='不刷新捕获已停止';clock.textContent='—';info.textContent=msg+' 原游戏页已保留。';
+    pause.hidden=stop.hidden=true;back.hidden=false;
+  };
+  back.onclick=async e=>{
+    e.preventDefault();
+    try{await host.guard(false);await host.activate(true);await host.closeTimer()}
+    catch{info.textContent='请手动切回原游戏页。'}
+  };
+  stop.onclick=()=>finish('已停止。');
+  pause.onclick=()=>{
+    if(done||changing)return;
+    held=!held;pause.textContent=held?'继续自动切页':'暂停自动切页';
+    if(held)title.textContent='已暂停 · 时间照常计算';
+    wake?.();
+  };
+  view.addEventListener('pagehide',()=>finish('计时页已关闭。'),{once:true});
+  doc.addEventListener('visibilitychange',()=>{
+    if(!changing&&doc.hidden)finish('已切出计时页。');
+  });
+  view.addEventListener('offline',()=>finish('网络已断开。'),{once:true});
+  try{
+    ensure(/^[a-f0-9-]{36}$/.test(token)&&([5,10].includes(host.limit)||host.limit===30&&!host.first),'参数不完整。');
+    if(host.extension)ensure(!host.restore(),'请从游戏页重新启动。');
+    caption.textContent='不刷新捕获 · 原游戏页保留';
+    while(turn<31){
+      turn++;
+      // Wait for the actual hide and its synchronous save, not a synthetic event.
+      const hiddenAt=Date.now();
+      title.textContent='正在核对本轮战斗';clock.textContent='…';
+      info.textContent='请保留两个标签页，保持联网。';
+      await sleep(170);
+      await guard(false);
+      const d=await call('sample');
+      const hit=d.elapsed!=null;
+      ensure(!hit||d.elapsed>0&&d.elapsed<=host.limit*60000&&Number.isSafeInteger(d.balls)&&d.balls>0&&(!host.first||d.balls===1),'预测与所选目标不符。');
+      caption.textContent=d.name+' · '+d.mode+' · 不刷新';
+      info.textContent=d.detail+' 请保留两个标签页。';
+      if(d.row){recent.unshift(d.row);recent.length=Math.min(3,recent.length);history.textContent=recent.join('\n')}
+      const due=Math.max(hiddenAt+1300,d.at+(hit?d.elapsed+1600:1280));
+      let nextCheck=Date.now()+30000;
+      for(;;){
+        ensure(true);
+        const seconds=Math.max(0,Math.ceil((due-Date.now())/1000));
+        if(d.berry){
+          const b=d.berry,t=Math.max(0,Math.ceil((b.end-Date.now())/1000));
+          fruit.textContent=!b.name?b.text:t?b.name+'还剩 '+Math.floor(t/60)+' 分 '+t%60+' 秒'+(hit&&d.at+d.elapsed>=b.end?' · 预计投中时已到期':''):'捕获树果已到期，后续按原倍率算';
+        }
+        if(!held)title.textContent=hit?'预计第 '+d.balls+' 球抓到':d.title;
+        clock.textContent=held&&!seconds?'等待继续':[Math.floor(seconds/60),seconds%60].map(n=>String(n).padStart(2,'0')).join(':');
+        if(!held&&seconds===0)break;
+        ensure(Date.now()-start<budget,'等待超时。');
+        if(Date.now()>=nextCheck){
+          await guard(false);await call('probe');nextCheck=Date.now()+30000;
+        }
+        await sleep(Math.max(50,Math.min(1000,seconds?due-Date.now():1000)));
+      }
+      await guard(false);
+      if(held){while(held&&!done&&Date.now()-start<budget)await sleep(500);ensure(!held);await guard(false)}
+      ensure(Date.now()-start<budget,'等待超时。');
+      changing=true;pause.disabled=true;
+      title.textContent=hit?'返回核对入包':'等待游戏结算';
+      await call('arm');
+      await guard(false);
+      ensure(true);
+      await host.activate(true);
+      const result=await call('settle');
+      if(result.miss&&recent.length){recent[0]+=' · 实际未中';history.textContent=recent.join('\n')}
+      await guard(true);
+      if(result.done){done=true;await host.closeTimer();return}
+      await call('next');
+      await guard(true);
+      await host.activate(false);
+      changing=false;pause.disabled=false;
+    }
+    finish('已到筛选上限。');
+  }catch(e){finish(e.message||'筛选中断。')}
+}
 async function extensionAway677(){
   const tabs=(globalThis.browser||globalThis.chrome).tabs;
-  const [id,minutes,token,mode]=location.hash.slice(1).split(',');
+  const [id,minutes,token,mode,keep]=location.hash.slice(1).split(',');
   const game=Number(id),origin='https://pokecatch-online.app/',here=await tabs.getCurrent();
   const list=()=>tabs.query({url:origin+'*'});
   await runAway677({
-    view:window,extension:true,limit:Number(minutes),first:mode==='1',token,
+    view:window,extension:true,limit:Number(minutes),first:mode==='1',token,live690:keep==='keep',
+    closeTimer:async()=>{if(here.id!==game&&!(await tabs.get(here.id)).active)await tabs.remove(here.id)},
     restore(){
       const done=sessionStorage.getItem('end677');
       if(done)return JSON.parse(done);
