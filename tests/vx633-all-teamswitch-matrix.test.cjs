@@ -480,9 +480,9 @@ async function fallback(page){
   await page.evaluate(()=>{delete navigator.onLine;Cloud.friends.loaded=false});
   await scene(page,{...daily,detach:true});
   const retry=page.locator('[data-pcp-resume="1"]').first();
-  await retry.waitFor({timeout:9000});
+  await retry.waitFor({timeout:12000});
   assert.equal(await retry.innerText(),'继续换队');
-  assert.match((await inspect(page)).chip,/好友列表未就绪/);
+  assert.match((await inspect(page)).chip,/好友列表未加载完成/);
   await page.evaluate(()=>Cloud.friends.loaded=true);
   await retry.tap();
   const r=await receipt(page,daily);

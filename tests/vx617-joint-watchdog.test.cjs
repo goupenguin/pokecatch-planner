@@ -395,7 +395,10 @@ async function testBrowserBehaviors() {
         };
         window.__origPost617 = Worker.prototype.postMessage;
         Worker.prototype.postMessage = function (msg, ...rest) {
-          if (msg?.jobs?.[0]?.tag === 'ugPicker' && msg.jobs[0].job?.lend440) return;
+          if (msg?.jobs?.[0]?.tag === 'ugPicker' && msg.jobs[0].job?.lend440) {
+            this.dispatchEvent(new MessageEvent('message',{data:{t:'started709',gen:msg.gen,deadline:Date.now()+15000}}));
+            return;
+          }
           return window.__origPost617.call(this, msg, ...rest);
         };
       });

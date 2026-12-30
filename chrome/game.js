@@ -14347,7 +14347,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
   function friendKey507(owner,day,target,msg){
     const scope=JSON.stringify([owner,day,PCC.bossModel677(msg.snap)]);
     if(scope507!==scope){memo507.clear();scope507=scope}
-    const {snap,deadline,base,gen,id,reqId582,...input}=msg;
+    const {snap,deadline,budgetMs709,base,gen,id,reqId582,...input}=msg;
     const {seed,mons,items,under,candy,story,cur:curZone,bossWeather,bossNight,raidDaily,league89,patternZone,eventTeams,...restRules}=snap;
     const otherTeams=eventTeams?Object.fromEntries(Object.entries(eventTeams).filter(([k])=>k!==target)):null;
     const underground=target.startsWith('under:');
@@ -15358,7 +15358,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
        +pk.querySelector('#evt-pick-head .evt-leg img[data-id]')?.dataset.id===f.bid&&daily===splitRaid472(pk));
     stopFriend472();stopDuel91();stopLend440();hideTip();
     const a=s.friend472={matches,tab,day,size:s.size,rule,region:f.region,local,ug,bay,b:f.b,daily,filling617:false,
-      text:offers.length?'正在合排 · 好友可借 '+offers.length+' 只':'正在核对可上场队员'};
+      text:'正在加载合排数据'+(offers.length?' · 好友可借 '+offers.length+' 只':'')};
     const valid=()=>s.friend472===a&&matches()&&validEntry411(s)&&visible(pk)&&!paused&&!pureAFK&&PREF.mark&&!document.hidden&&
       !ugPinned8&&owner===PCP.ugOwner(saveSnapshot);
     const finish=(text,terminate=false)=>{
@@ -15378,17 +15378,29 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     const plain=f.k==='boss'&&recOf(f);
     // Avoid copying the display name and serialized signatures into the comparison.
     const view=friendView507(snap,anon);
-    const base=B.runtime.getURL('data/'),deadline=Date.now()+15000,reqId582=++friendReqSeq582;
-    a.reqId582=reqId582;
+    const base=B.runtime.getURL('data/'),budgetMs709=15000;
     const job=ug?{k:'ugPicker',b:f.b,bay,start,locked,lend440:{auto472:true,priorityFriends:priorityInput633(),current,base:ugRec.team,slot:ugRec.vacant472?2:-1,offers}}:null;
-    const msg=ug?{t:'run',id:reqId582,gen:reqId582,deadline,base,snap:view,ver:B.runtime.getManifest().version,jobs:[{tag:'ugPicker',job}]}:
-      {t:'friends472',priorityFriends:priorityInput633(),reqId582,deadline,base,kind:daily?'daily':f.k,snap:view,offers,bid:f.bid,locked,region:f.region,tier:f.tier,
+    const msg=ug?{t:'run',budgetMs709,base,snap:view,ver:B.runtime.getManifest().version,jobs:[{tag:'ugPicker',job}]}:
+      {t:'friends472',priorityFriends:priorityInput633(),budgetMs709,base,kind:daily?'daily':f.k,snap:view,offers,bid:f.bid,locked,region:f.region,tier:f.tier,
        npcs:daily?allies472(target.slice(5),f.bid):[],normal:!f.mega&&!f.elite,...(f.mode575?{mode575:f.mode575}:{}),rule,current,team:plain&&!plain.stale?plain.team:[],
        tempo647:!!(plain&&!plain.stale&&plain.tempo647&&!plain.tempo647.limited),
        capture:f.k==='boss'&&(f.mode575?!!f.mode575.chroma:PCC.bossStage('boss|'+f.bid+'|6'+(f.elite?'|e':''),snap)?.endsWith(':capture'))};
     const key=friendKey507(owner,day,target,msg);
     const fail=()=>{if(a===active472)finish('合排未完成 · 保留原队',true)};
-    const timeout=()=>{if(a===active472)finish('借宠还没比完，已保留原队',true)};
+    const timeout=()=>{
+      if(a!==active472)return;
+      if(a.retried709){finish('借宠比较超时 · 已保留原队',true);return}
+      const now=snapshot20();
+      if(!valid()||!now||day!==PCP.ugDate()||navigator.onLine===false||window.ONLINE===0||
+         JSON.stringify(slots)!==JSON.stringify(friendSlots472(pk))||PCP.wildShinyEnemy(parsedSave()?.adv)||
+         now!==snap&&key!==friendKey507(owner,day,target,{...msg,snap:friendView507(now,anon)})){
+        finish('队伍或战斗条件变化 · 保留原队',true);return;
+      }
+      a.retried709=true;
+      dropFriendWorker582();a.worker=null;
+      a.text='正在重新加载合排数据 · 重试 1/1';showFriend472(a);
+      startComparison709();
+    };
     const apply=async(data,cached=false)=>{
         if(a!==active472||!data||data.t==='prog'||data.t==='warmed566')return;
         // Underground reports gen on results, id on failure. Other pickers
@@ -15397,8 +15409,16 @@ function ugGain514(cmp,goal,planned=false,detail=false){
           const request=ug?(data.t==='fail'?data.id:data.gen):data.reqId582;
           if(!Number.isSafeInteger(request)||request!==a.reqId582)return;
         }
+        if(data.t==='started709'){
+          if(a.started709||!Number.isFinite(data.deadline))return;
+          if(!valid()){finish('选队状态变化 · 保留原队',true);return}
+          a.started709=true;clearTimeout(a.timer);
+          a.timer=setTimeout(timeout,Math.max(1,Math.min(budgetMs709,data.deadline-Date.now())));
+          a.text='正在合排'+(offers.length?' · 好友可借 '+offers.length+' 只':'')+(a.retried709?' · 重试 1/1':'');
+          showFriend472(a);return;
+        }
         if(data.t==='idle'){if(ug)fail();return}
-        if(f.k==='boss'&&data.error&&data.limited676){timeout();return}
+        if(data.error&&data.limited676||ug&&data.res?.budgetLimited){timeout();return}
         if(data.error||data.t==='fail'||ug&&(data.res?.budgetLimited||data.res?.unverified507||data.res?.err)||(!ug&&!data.result)){fail();return}
         if(ug&&data.t!=='done')return;
         a.filling617=true;
@@ -15465,19 +15485,28 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       }
     }
     if(previous){apply(previous,true);return true}
-    a.timer=setTimeout(f.k==='boss'&&offers.length?timeout:fail,Math.max(1,deadline-Date.now()));
-    getFriendWorker703().then(worker=>{
-      if(!worker||worker!==friendWorker582){fail();return}
-      if(a!==active472||!valid()){
-        if(!active472||a===active472)touchFriendWorker582();
-        fail();return;
-      }
-      clearTimeout(friendWorkerTimer582);
-      a.worker=worker;
-      worker.onerror=worker.onmessageerror=()=>{if(worker===friendWorker582&&a.worker===worker)fail()};
-      worker.onmessage=({data})=>apply(data);
-      worker.postMessage(msg);
-    }).catch(fail);
+    function startComparison709(){
+      const id=a.reqId582=++friendReqSeq582;
+      a.started709=false;
+      clearTimeout(a.timer);
+      // Loading has its own bound. Only the matching worker can start the comparison clock.
+      a.timer=setTimeout(()=>{
+        if(a===active472&&id===a.reqId582)finish('合排数据加载超时 · 保留原队',true);
+      },30000);
+      getFriendWorker703().then(worker=>{
+        if(a!==active472||id!==a.reqId582){
+          if(!active472)touchFriendWorker582();
+          return;
+        }
+        if(!worker||worker!==friendWorker582||!valid()){fail();return}
+        clearTimeout(friendWorkerTimer582);
+        a.worker=worker;
+        worker.onerror=worker.onmessageerror=()=>{if(worker===friendWorker582&&a.worker===worker)fail()};
+        worker.onmessage=({data})=>apply(data);
+        worker.postMessage(ug?{...msg,id,gen:id}:{...msg,reqId582:id});
+      }).catch(()=>{if(id===a.reqId582)fail()});
+    }
+    startComparison709();
     return true;
   }
   function preparePicker(pk){
