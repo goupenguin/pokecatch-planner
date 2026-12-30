@@ -20670,8 +20670,16 @@ const now=Date.now();
       throw Error('未确认新的起点或已到筛选上限，已停止。');
     match685(job,s);
     const at=Date.now();
-    sessionStorage.setItem(carry685,JSON.stringify({...job,at,round:job.round+1,min:s.lastTick}));
-    try{location.reload()}catch(e){sessionStorage.removeItem(carry685);throw e}
+    // Only our imminent navigation may continue without another tap. If
+    // beforeunload is cancelled, a later manual reload has no armed task.
+    const saved=JSON.stringify({...job,at,round:job.round+1,min:s.lastTick,fromLaunch709:true});
+    const carry=e=>{
+      if(!e.persisted&&Date.now()-at<=2000){
+        try{sessionStorage.setItem(carry685,saved)}catch(err){swallow588('away.carry',err)}
+      }
+    };
+    window.addEventListener('pagehide',carry,{once:true});
+    try{location.reload()}catch(e){window.removeEventListener('pagehide',carry);throw e}
   }
   // The game can finish a save between rendering the card and a trusted tap.
   // Ask the existing reader for that exact save once. Never transfer a tap
@@ -20730,14 +20738,14 @@ const now=Date.now();
     box.dataset.pcp='away-auto';box.setAttribute('aria-label','离线捕获');
     box.style.cssText='position:fixed;z-index:2147483646;left:50%;top:50%;transform:translate(-50%,-50%);width:min(366px,92vw);max-height:86dvh;overflow:auto;box-sizing:border-box;border:1px solid #538b99;border-radius:16px;background:#102230;color:#e7f7fb;box-shadow:0 10px 40px #00172366;padding:16px;font:14px/1.55 system-ui;text-align:left';
     const node=(tag,css,text='')=>{const el=document.createElement(tag);el.style.cssText=css;el.textContent=text;box.append(el);return el};
-    const heading=node('div','color:#75e6ce;font-weight:700','离线捕获  ·  '+(j.shiny?'异色':'普通')+(j.name||legName(j.id))+'  ·  '+(j.once?'只刷新一次':'第 '+j.round+' / 30 次'));
+    const heading=node('div','color:#75e6ce;font-size:16px;font-weight:750','离线捕获  ·  '+(j.shiny?'异色':'普通')+(j.name||legName(j.id))+'  ·  '+(j.once?'只刷新一次':'第 '+j.round+' / 30 次'));
     const status=node('div','font-size:18px;font-weight:750;margin:7px 0','正在核对起点…');
     const history=node('div','font:13px/1.7 system-ui;font-variant-numeric:tabular-nums;white-space:pre-line;color:#bed8e6');
     const goal=j.mode==='first'?'离线第一球，限 10 分钟':'离线 '+j.mode+' 分钟内';
     const hint=node('div','font-size:12px;margin:8px 0;color:#aac5d4',goal+'，筛选另计。北京时间 · 请保持本页打开，勿在其他设备登录。');
     const button=node('button','padding:10px 14px;background:#83ead2;color:#103039;border:0;border-radius:9px;font:600 14px system-ui;width:100%','暂停自动捕获');
-    const end=node('button','padding:9px 0;color:#d8e6ef;background:transparent;border:0;font:600 14px system-ui;width:100%','结束并关闭');
-    button.type=end.type='button';button.dataset.pcp='away-toggle';end.dataset.pcp='away-end';end.hidden=true;
+    const end=node('button','padding:10px 12px;margin-top:8px;color:#ffe4df;background:#552b31;border:1px solid #f49d93;border-radius:9px;font:700 15px system-ui;width:100%;min-height:44px','停止并关闭');
+    button.type=end.type='button';button.dataset.pcp='away-toggle';end.dataset.pcp='away-end';
     status.style.fontVariantNumeric='tabular-nums';
     box.style.margin='0';box.style.right='auto';box.style.bottom='auto';
     const mask=document.createElement('style');
@@ -20848,7 +20856,7 @@ const now=Date.now();
          !document.querySelector('#modal-root.open,.modal:not([hidden]),.cu-veil:not(.cu-launch)'))return b;
     };
     ui.end.onclick=e=>{
-      if(!e.isTrusted||!held||run685!==j)return;
+      if(!e.isTrusted||run685!==j)return;
       finish('已取消。');ui.box.remove();
     };
     ui.button.onclick=e=>{
@@ -20862,7 +20870,7 @@ const now=Date.now();
           if(!lease)throw Error('另一项操作尚未结束。');
         }
         held='';ui.hint.textContent=originalHint;
-        ui.button.textContent='暂停自动捕获';ui.end.hidden=true;
+        ui.button.textContent='暂停自动捕获';
         paint();wake?.();
       }catch(err){ui.hint.textContent=err.message}
     };
@@ -20963,7 +20971,27 @@ const now=Date.now();
          j.until>=j.at&&j.until<=j.at+600000&&Number.isInteger(j.round)&&j.round>=1&&j.round<=30&&
          (j.once===undefined||j.once===false||j.once===true&&j.round===1)&&
          ['5','10','first'].includes(j.mode)&&Array.isArray(j.rows)&&j.rows.length<=3){
-        run685=j;rawTimer588(()=>resume685(j),0);
+        run685=j;
+        const since=performance.timeOrigin-j.at;
+        const own=j.fromLaunch709===true&&since>=-50&&since<=2000;
+        rawTimer588(()=>{
+          if(dead()||run685!==j)return;
+          if(own)return resume685(j);
+          // A valid carry from an older build is a proposal, not consent.
+          const ui=pane685(j);
+          ui.status.textContent='继续上次的刷新捕获？';
+          ui.hint.textContent='已暂停。只有点继续才会恢复，停止后可自己进入游戏。';
+          ui.button.textContent='继续上次捕获';ui.end.textContent='取消并关闭';
+          ui.end.focus({preventScroll:true});
+          ui.end.onclick=e=>{if(e.isTrusted&&run685===j){run685=null;ui.box.remove()}};
+          ui.button.onclick=e=>{
+            if(!e.isTrusted||run685!==j||dead())return;
+            if(Date.now()>j.at+40000||Date.now()>=j.until){
+              ui.status.textContent='上次起点已过期，请重新开始。';ui.button.remove();return;
+            }
+            ui.box.remove();resume685(j);
+          };
+        },0);
       }
     }
   }catch(e){swallow588('away.restore',e)}

@@ -11113,7 +11113,7 @@ if(e.target.id==='retry-pub431'){
 }
 if(e.target.id==='reload431'){
   const btn=e.target;btn.disabled=true;
-  const done=s=>{btn.disabled=false;btn.textContent=({unchanged:'目录里还没有新版',paused:'请先恢复运行',cooldown:'稍后再试',loading:'正在加载…'}[s]||'加载失败，重试')};
+  const done=s=>{btn.disabled=false;btn.textContent=({unchanged:'目录里还没有新版',paused:'请先恢复运行',cooldown:'稍后再试',attempted:'此版本已尝试加载，请在扩展管理页检查',loading:'正在加载…'}[s]||'加载失败，重试')};
   try{(window.browser||window.chrome).runtime.sendMessage({pcp:'checkupdate'}).then(done,()=>done())}catch(_){done()}
 }});
 // Only the last variant of each section. Never cache time-sensitive advice,
