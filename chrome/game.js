@@ -610,13 +610,13 @@ function setPaused(value,persist=true){
   window.dispatchEvent(new CustomEvent('pcp-pause',{detail:paused}));
 }
 window.__pcpSetPaused=setPaused;
-// The snapshot publisher is installed by the panel module below.
-let publishPanel655=null;
+// Opening and expanding share one read, including the quiet-to-full upgrade.
+let readPanel655=null;
 function setPanelActive(value){
   panelActive=!!value;
   if(!panelActive||paused)obsEach('suspend');
   else {
-    if(typeof offerSave==='function'&&!offerSave('panel',false)&&saveApplied===saveSequence)publishPanel655?.(true);
+    readPanel655?.('panel');
     for(const job of timers.values())if(job.repeat&&!job.hud)job.next=Date.now()+job.period;
     obsEach('resume');
   }
@@ -1959,6 +1959,19 @@ function logXp(s){if(!dueLog110('pcpXpLog',s))return;stGet('pcpXpLog',true).then
 function logGain(s){if(!dueLog110('pcpGainLog',s))return;stGet('pcpGainLog',true).then(o=>{if(!o)return;noteLog110('pcpGainLog',o.pcpGainLog);const L=PCR.gainPush(o.pcpGainLog,s);if(L)stSet({pcpGainLog:L})}).catch(()=>{})}
 // 0.2.9.3 省电：存档内容没变就不再写一遍（以前每 5 分钟都写，规划器、底栏、提醒都会跟着整页重算一次）
 let lastSig='',lastPublished=0,publishPending=false,lastMinute435=0,publishRevision655=0;
+// Track actual storage notifications. The previous in-memory copy may still
+// be visible while a write is pending. Never start a second write for that.
+let panelCopyChanged704=false;
+window.__pcpOnCh((c,area)=>{if(area==='local'&&c.pcpSnap)panelCopyChanged704=true});
+function panelCopyMissing704(s,program){
+  if(!panelCopyChanged704||!panelActive||document.hidden||dead()||tabOwner.blocked||conflict103())return false;
+  const copy=MEM.pcpSnap;
+  if(!copy||!PCP.sameSaveOwner702(copy.seed,s.seed)||copy._sig!==saveSig||
+     !Array.isArray(copy.mons)||copy.mons.length!==s.mons?.length||
+     !!copy.eggServer!==!!s.eggServer||PCP.programKey106(copy.program8)!==program)return true;
+  panelCopyChanged704=false;
+  return false;
+}
 const panelGate123=PCP.panelGate123(),field123=PCP.fieldMeter123();
 onWin('pcp-pause',field123.reset);onWin('pagehide',field123.reset);
 onWin('offline',field123.reset);
@@ -1973,7 +1986,7 @@ function publishSnapshot(force=false){
   const file=program8(),program=PCP.programKey106(file),key8=saveSig+'|'+program+(s.eggServer?'|serverEgg':'');
   s.program8=file;
   const minute435=Math.floor((s.savedAt435||0)/60000);
-  if(key8===lastSig){
+  if(key8===lastSig&&!((force||publishPending)&&panelCopyMissing704(s,program))){
     if(minute435!==lastMinute435&&(force||panelActive)){
       const clock=PCP.saveClock435(s);
       if(clock){stSet({pcpSaveClock435:clock});lastMinute435=minute435}
@@ -1993,11 +2006,12 @@ function publishSnapshot(force=false){
   // Reopen/refresh may retry a rejected write even with an identical save.
   // Do not schedule a timer or invalidate a newer trainer's successful write.
   const revision=++publishRevision655;
+  panelCopyChanged704=false;
   stSet({pcpSnap:{...s,program8:file}},()=>{
     if(revision===publishRevision655){lastSig='';lastMinute435=0}
   });
 }
-publishPanel655=publishSnapshot;
+readPanel655=read;
 refreshDay103=f=>{
   if(f&&saveSnapshot&&!pureAFK&&!saveSnapshot.lockOnly&&saveApplied===saveSequence){
     const k=saveSig+'|'+PCP.programKey106(f);
@@ -3558,7 +3572,17 @@ loadDataOnce('wild').then(data=>{
     observe();
   }
 }).catch(error=>console.warn('[PC规划器] 培育屋倒计时',error));
-function read(why){if(paused)return null;publishPending=true;const changed=offerSave(why,false);if(!changed&&saveApplied===saveSequence){publishPending=false;publishSnapshot(true);return saveSnapshot}return null}
+function read(why){
+  if(paused||feedBusy576)return null;
+  const raw=rawSave();
+  if(!raw)return null;
+  publishPending=true;
+  if(offerSave(why,false,raw)||saveApplied!==saveSequence)return null;
+  publishPending=false;
+  if(raw!==saveRaw)return null;
+  publishSnapshot(true);
+  return saveSnapshot;
+}
 
 // 0.2.9.8 一次性配对链接：#pcp-pair=<配对码>。存进扩展存储（只在本机），马上把地址栏里的码去掉，再让后台同步一次。
 (()=>{try{const m=/(?:^#|&)pcp-pair=([A-Za-z0-9_-]{24,80})(?:&|$)/.exec(location.hash||'');if(!m)return;const code=m[1];const B=globalThis.browser||globalThis.chrome;
@@ -3928,7 +3952,7 @@ function mkHandle(){if(handle)return;handle=document.createElement('div');handle
   handle.addEventListener('dblclick',()=>{PREF.widthPct=42;layout();stSet({pcpPref:{...PREF}})});
   document.documentElement.appendChild(handle)}
 
-function open(force){if(Date.now()-(window.__pcpTlAt||0)<1300)return;if(saving110())setAFK(false);/* 0.4.18：刚点了缩小/关闭的 1.3 秒内任何入口都不准重新打开（防点击穿透） */if(fr&&!fr.isConnected)fr=null;if(paused){try{setPaused(false)}catch(err){swallow588('pause.store',err)}}try{col=false;if(PREF.ball){PREF.ball=false;stSet({pcpPref:{...PREF}})}hideBall()}catch(err){swallow588('panel.open',err)}/* 0.4.9: paused -> auto resume, then open panel */if(!force&&Date.now()<(window.__pcpResettingUntil||0))return;if(fr){if(col)expand();try{if(window.__pcpOpenJump){const j=window.__pcpOpenJump;window.__pcpOpenJump='';setTimeout(()=>{try{fr.contentWindow&&fr.contentWindow.postMessage({pcp:'jump',to:j},'*')}catch(err){swallow588('bridge.panel',err)}},400)}}catch(err){swallow588('bridge.panel',err)}return}try{setPanelActive(true)}catch(err){swallow588('panel.open',err)}col=false;try{read('点了规划')}catch(err){swallow588('panel.open',err)}fr=document.createElement('iframe');fr.setAttribute('data-pcp','panel');const jmp=window.__pcpOpenJump?('&jump='+encodeURIComponent(window.__pcpOpenJump)):'';window.__pcpOpenJump='';const query403='?embed=1&tk='+PCP_TK+'&v='+encodeURIComponent(B.runtime.getManifest().version)+jmp;
+function open(force){if(Date.now()-(window.__pcpTlAt||0)<1300)return;if(saving110())setAFK(false);/* 0.4.18：刚点了缩小/关闭的 1.3 秒内任何入口都不准重新打开（防点击穿透） */if(fr&&!fr.isConnected)fr=null;if(paused){try{setPaused(false)}catch(err){swallow588('pause.store',err)}}try{col=false;if(PREF.ball){PREF.ball=false;stSet({pcpPref:{...PREF}})}hideBall()}catch(err){swallow588('panel.open',err)}/* 0.4.9: paused -> auto resume, then open panel */if(!force&&Date.now()<(window.__pcpResettingUntil||0))return;if(fr){if(col)expand();try{if(window.__pcpOpenJump){const j=window.__pcpOpenJump;window.__pcpOpenJump='';setTimeout(()=>{try{fr.contentWindow&&fr.contentWindow.postMessage({pcp:'jump',to:j},'*')}catch(err){swallow588('bridge.panel',err)}},400)}}catch(err){swallow588('bridge.panel',err)}return}try{setPanelActive(true)}catch(err){swallow588('panel.open',err)}col=false;fr=document.createElement('iframe');fr.setAttribute('data-pcp','panel');const jmp=window.__pcpOpenJump?('&jump='+encodeURIComponent(window.__pcpOpenJump)):'';window.__pcpOpenJump='';const query403='?embed=1&tk='+PCP_TK+'&v='+encodeURIComponent(B.runtime.getManifest().version)+jmp;
 mountPanel517(fr,query403);
   Object.assign(fr.style,{position:'fixed',top:'0',right:'0',height:'100%',zIndex:2147483646,border:'0',background:'#12141c'});
   document.documentElement.appendChild(fr);try{mkHandle()}catch(err){swallow588('panel.open',err)}try{setLabel('关闭')}catch(err){swallow588('panel.open',err)}try{sheetObs.observe(document.head||document.documentElement,{childList:true})}catch(err){swallow588('panel.layout',err)}try{layout()}catch(err){swallow588('panel.layout',err)}try{window.__pcpPlaceReset&&window.__pcpPlaceReset()}catch(err){swallow588('hud.reset',err)}try{window.__pcpBarRefresh&&window.__pcpBarRefresh()}catch(err){swallow588('hud.refresh',err)}}
