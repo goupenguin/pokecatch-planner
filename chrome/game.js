@@ -17008,11 +17008,14 @@ let liveEta33;
     if(setTeamBusy||busy)return {ok:false,msg:'上一次换队或重置操作还在进行中，请稍候'};
     if(!Array.isArray(uids)||!uids.length||uids.length>6||uids.some(u=>!u)||new Set(uids.map(String)).size!==uids.length)
       return {ok:false,msg:'名单不完整或重复，请重新配队'};
-    const wanted=uids.map(String),S=readFullSaveForTeam();
+    // A full worker reply already contains the ordered party and decoded box.
+    // The equality check covers the entire save, including availability and account.
+    const ack=snapshot20(),current=ack&&saveRaw&&rawSave()===saveRaw?ack:null;
+    const wanted=uids.map(String),S=current?saveObject:readFullSaveForTeam();
     if(ctx.owner219&&ctx.owner219!==PCP.ugOwner(saveSnapshot))return {ok:false,msg:'存档已切换'};
     const why=setTeamBlockWhy(S?.adv);
     if(why)return {ok:false,msg:why};
-    const snap=PCP.slim(S);
+    const snap=current||PCP.slim(S);
     // Only the requested party and saved occupants can take part. Keep
     // duplicate rows for the roster's away/region exclusion checks.
     const relevant=new Set([...wanted,...(S.team||[]).map(String)]);
@@ -17075,8 +17078,10 @@ let liveEta33;
       if(clear&&!ctx.roamGuard222){clear.click();await yieldFast566();check()}
       if(oldQuery)await setTeamSetSearch('');
       const result=await globalThis.PCTeamSwitch630.runMainParty({
-        wanted,by,PCC,ids,names,sayProg,check,slots,signature,same,setTeamReadSlots,readFullSaveForTeam,
-        search,large:(S.mons?.length||0)>60,signal:teamAc679?.signal,
+        wanted,by,PCC,ids,names,sayProg,check,slots,signature,same,setTeamReadSlots,
+        // Receipt needs the saved order. Recheck the raw bytes, without unpacking the box again.
+        readFullSaveForTeam:()=>arReadSave(false,true),
+        search,large:snap.mons.length>60,signal:teamAc679?.signal,
         offerSave,sleep,setTeamFindCell,setTeamDrag,onChange:()=>{changed=true}
       });
       if(result?.ok===false)pickerProblem669({message:result.msg});
