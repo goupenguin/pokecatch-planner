@@ -95,11 +95,17 @@ async function run(kind,cold=false){
     assert.match(banner.innerHTML,/已在本机/);assert.doesNotMatch(banner.innerHTML,/href/);
     assert.deepEqual(await Promise.all([send('checkupdate'),send('checkupdate')]),['loading','loading']);
     assert.equal(reloads,1);assert.equal(await send('checkupdate'),'cooldown');assert.equal(reloads,1);
+    assert.equal(data.pcpReloadTarget709,version);
+    now+=300000;assert.equal(await send('checkupdate'),'attempted');assert.equal(reloads,1);
   }else assert.equal(await send('checkupdate'),'unsupported');
   let release;hold=new Promise(ok=>release=ok);now+=300000;const pending=send();await tick();await storage.set({pcpPaused:true});release();
   assert.equal(await pending,'paused');assert.equal(await send(),'paused');assert.equal(timers.size,0);
   hold=null;await storage.set({pcpPaused:false});manifest.version=version;now+=300000;
   assert.equal(await send(),'current');assert.equal(data.pcpPubUpdate,undefined);assert.ok(banner.hidden);
+  if(kind==='chrome'){
+    assert.equal(await send('checkupdate'),'unchanged');assert.equal(data.pcpReloadTarget709,undefined);
+    assert.equal(reloads,1);
+  }
   record.version=entry.version='4.0.39';now+=300000;assert.equal(await send(),'update');
   const cached=data.pcpPubUpdate;
   for(const stale of ['4.0.38','4.0.31']){

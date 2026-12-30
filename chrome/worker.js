@@ -60,6 +60,13 @@ async function ensure(b,underground=false,boss=false,needStory=true,generation=n
   const got=await Promise.all(f.map(n=>fetchJson(b+n+'.json',OPT_FILES.has(n))));
   if(generation!=null&&generation<cancelGen)return;
   f.forEach((n,i)=>{if(got[i]!=null)D[n==='ug-ult'?'ugUlt':n]=got[i]});PCC.validateCombat(D);PCJ.setData(D);base=b;loaded=boss?'boss':underground?(needStory?'ug':'ugLite'):'all'}
+// Only interactive pickers opt in. Legacy clients still supply an absolute deadline.
+function startPicker709(m,reply){
+  if(!Number.isFinite(m.budgetMs709)||m.budgetMs709<=0)return m.deadline;
+  const deadline=Date.now()+Math.min(15000,m.budgetMs709);
+  reply({t:'started709',deadline});
+  return deadline;
+}
 onmessage=async e=>{const m=e.data;if(!m)return;
   if(m.t==='cancel'){cancelGen=Math.max(cancelGen,m.gen||0);return}
   // Shortlist in the boss worker. Full offline replays are limited to the
@@ -125,9 +132,12 @@ onmessage=async e=>{const m=e.data;if(!m)return;
     try{
       // User is actively waiting on an open picker: avoid background 8ms/20ms phone throttle!
       RUN_MS=120;SLEEP_MS=1;
-      const dl582=Number.isFinite(m.deadline)?m.deadline:Date.now()+14000;
-      PCJ.setDeadline?.(dl582);
       await ensure(m.base,false,true);
+      const story709=m.kind==='league'?await fetchJson(m.base+'story.json'):null;
+      if(m.kind==='daily'&&!self.PCMega417)importScripts((self.__PCP_BASE||'')+'raid417.js');
+      const ready709=startPicker709(m,reply582);
+      const dl582=Number.isFinite(ready709)?ready709:Date.now()+14000;
+      PCJ.setDeadline?.(dl582);
       const s=m.snap,bid=+m.bid,blocked=new Set(m.locked||[]);
       const priority=new Set(m.priorityFriends?.groups||[]);
       const lockedOffers=priority.size?m.offers.filter(o=>priority.has(o.group)):[];
@@ -143,7 +153,6 @@ onmessage=async e=>{const m=e.data;if(!m)return;
       const own=(m.kind==='boss'&&PCC.isZoneBoss671(bid)?PCC.bossRoster670(s,bid).pool:PCC.raidPool417(s)).filter(x=>!blocked.has(String(x.u)));
       let result;
       if(m.kind==='daily'){
-        if(!self.PCMega417)importScripts((self.__PCP_BASE||'')+'raid417.js');
         const ids=PCC.dailyPair(s,bid,blocked)?.team;
         const by=new Map(own.map(x=>[String(x.u),x]));
         const pair=ids?.map(u=>by.get(String(u)));
@@ -152,8 +161,7 @@ onmessage=async e=>{const m=e.data;if(!m)return;
         if(!friends)throw Error('好友状态未确认');
         result={...friends,team:friends.own.concat(friends.team)};
       }else if(m.kind==='league'){
-        const data=await fetchJson(m.base+'story.json');
-        const gyms=data.chapters.filter(c=>c.league&&c.reg===m.region).flatMap(c=>c.gyms);
+        const gyms=story709.chapters.filter(c=>c.league&&c.reg===m.region).flatMap(c=>c.gyms);
         if(s.league89?.active||!(m.tier>=1&&m.tier<=5))throw Error('联盟进度已变化');
         const view={...s,mons:s.mons.filter(x=>!blocked.has(String(x.u)))};
         const solve=list=>PCC.league89(view,gyms,m.tier,m.region,list);
@@ -391,6 +399,7 @@ onmessage=async e=>{const m=e.data;if(!m)return;
     if(m.gen<cancelGen){postMessage({t:'idle',id:m.id,gen:m.gen});return}
     if(m.snap){snapshot=m.snap;frame212={snapshot}}
     if(!snapshot)throw new Error('missing snapshot');
+    if(m.budgetMs709)m.deadline=startPicker709(m,payload=>postMessage({...payload,id:m.id,gen:m.gen}));
     phone=m.profile?m.profile==='phone':MOBILE;curGen=m.gen;
     for(const j of m.jobs){if(m.gen<cancelGen)break;curTag=j.tag;calls=0;started=last=Date.now();lastPost=0;const jobStart=self.performance?.now()??Date.now();
       const priority=j.job.k==='ugPicker'||j.job.k==='story'||j.job.k==='ug'||j.job.k==='ugday'||j.job.k==='cur'||j.job.k==='ugult'||j.job.scope==='ug'||j.job.goal?.startsWith('ug:');

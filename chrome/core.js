@@ -924,6 +924,7 @@ function friendPage662(owner,kind,root=window){
   try{
     if(!owner||root.navigator?.onLine===false||root.ONLINE===0)return offline;
     const game=root.Game,save=game?.S,trainer=save?.trainer,fr=root.Cloud?.friends;
+    if(kind==='local'&&fr?.loaded===false)return {ok:false,status:'loading'};
     if(!trainer||!(trainer.since!=null&&trainer.since!==''||trainer.id!=null&&trainer.id!=='')||
        !fr?.loaded||!Array.isArray(fr.list)||!root.Cloud?.user&&!fr.isTest)return offline;
     // Same input and digest as ugOwner / inputHash, never copy identifiers out.
@@ -1336,6 +1337,15 @@ function loanTaste677(taste){
   }
   return Object.keys(up).length<=2?{h:taste.h,up}:null;
 }
+// Most picker receipts already agree with the save. Only an unexplained
+// gap needs the box. Keep this lookup local to the synchronous comparison.
+function slotMembers689(snap){
+  let ids;
+  return {has(uid){
+    if(!ids)ids=new Set((snap?.mons||[]).map(m=>String(m.u)));
+    return ids.has(uid);
+  }};
+}
 function syncedEventSlots560(saved,slots,ownSet=null){
   const s=Array.isArray(saved)?saved.map(String):[];
   const d=Array.isArray(slots)?slots.map(String).filter(Boolean):[];
@@ -1359,7 +1369,7 @@ function ugLendOffers440(snap,bay,fl,visible,selected,sp,day=ugDate()){
   const perDay=8+Math.min(2,extra),sent=Math.max(0,Math.floor(+under.sent||0)),activeBays=ugResolveSlots(slots,size).active;
   if(bay>=size||activeBays.has(bay)||sent>=perDay)return [];
   const wanted=selected.filter(u=>String(u).startsWith('f:')),own='under:'+bay;
-  const saved=snap.eventTeams?.[own]||[],ownSet560=new Set((snap?.mons||[]).map(m=>String(m.u)));
+  const saved=snap.eventTeams?.[own]||[],ownSet560=slotMembers689(snap);
   if(wanted.length>1||!syncedEventSlots560(saved,selected,ownSet560)||
      new Set(selected.map(String)).size!==selected.length)return [];
   const occupied=new Set([...(snap.zoneTeam218||[]),...slots.flatMap(s=>s?.mons||[]),
@@ -1394,7 +1404,7 @@ function lendOffers472(snap,target,fl,rows,selected,sp,day=ugDate()){
      !/^(?:zone:\d+|(?:league|raid):(?:kanto|johto|hoenn|sinnoh|unova|kalos)|under:\d+)$/.test(target)||
      fl&&fl.day!==day||snap?.cur?.again&&target==='zone:'+snap.cur.zone)return [];
   const saved=snap.eventTeams?.[target]||[],isUg=target.startsWith('under:'),raid=target.startsWith('raid:');
-  const ownSet560=new Set((snap?.mons||[]).map(m=>String(m.u)));
+  const ownSet560=slotMembers689(snap);
   if(selected.length>(isUg?3:6)||!syncedEventSlots560(saved,selected,ownSet560)||
      new Set(selected.map(String)).size!==selected.length||
      selected.filter(v=>String(v).startsWith('f:')).length>(raid?4:1))return [];
@@ -5026,7 +5036,7 @@ const exports512={tasteCompare680,berryVisible510,berryGain510,berryStart510,ber
 if(G.PCP?.ugOwner&&G.PCP?.unpack&&G.PCP?.slim)Object.assign(G.PCP,exports512);
 else G.PCP=exports512;
 
-Object.assign(G.PCP,{sameSaveOwner702,loanTaste677,friendPage662,normalizePriorityFriends633,priorityGroups633,ugWallSeconds620,ugPeak611,tradePaidFee611,tradeCancelNote611,ugLendSave440,ugLendOffers440,ugLendPayout440,ugLendTotals689,lendOffers472,syncedEventSlots560,ugResolveSlots,lowTide555,questItems,resetBox672,quickBox693,sameMonNoXp583,itemResetRules555,itemResetRows555,itemResetPlan555,wildOrdinalInfo556,wildDeadCandy561});
+Object.assign(G.PCP,{sameSaveOwner702,loanTaste677,friendPage662,normalizePriorityFriends633,priorityGroups633,ugWallSeconds620,ugPeak611,tradePaidFee611,tradeCancelNote611,ugLendSave440,ugLendOffers440,ugLendPayout440,ugLendTotals689,lendOffers472,slotMembers689,syncedEventSlots560,ugResolveSlots,lowTide555,questItems,resetBox672,quickBox693,sameMonNoXp583,itemResetRules555,itemResetRows555,itemResetPlan555,wildOrdinalInfo556,wildDeadCandy561});
 G.PCP.casinoStone='通关卡洛斯后 · 密阿雷市游戏城推币机：每 3,300 次合资格投币排入中央展示位，推入有效奖槽后获得';
 // The game tests teamMons().map(baseOf) when building the map.
 const stoneTeams=new WeakMap();

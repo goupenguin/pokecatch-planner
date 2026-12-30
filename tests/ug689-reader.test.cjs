@@ -4,10 +4,11 @@
 const fs=require('node:fs'),assert=require('node:assert/strict');
 const src=fs.readFileSync('chrome/game.js','utf8');
 const start=src.indexOf('let readSwitch689='),end=src.indexOf('function arReadSave(',start);
-assert(start>0&&end>start);
+const reader=src.indexOf('function receiptReader712('),last=src.indexOf('\n}',reader);
+assert(start>0&&end>start&&reader>0&&last>reader);
 function edit(raw=null,plain=false){
   const ctx=Function('fullSaveRaw566','fullSaveObj566','fullSavePlain689',
-    src.slice(start,end)+';return {beginSwitchRead689,get:()=>readSwitch689}')(raw,raw&&JSON.parse(raw),plain);
+    src.slice(reader,last+2)+'\n'+src.slice(start,end)+';return {beginSwitchRead689,get:()=>readSwitch689}')(raw,raw&&JSON.parse(raw),plain);
   const ac=new AbortController();
   ctx.beginSwitchRead689(ac.signal);
   return {parse:ctx.get(),finish:()=>{ac.abort();assert.equal(ctx.get(),null)}};

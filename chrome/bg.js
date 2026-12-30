@@ -140,23 +140,54 @@ try{B.storage.onChanged.addListener((c,a)=>{
 function gameFiles200(manifest){
   return manifest.content_scripts?.find(x=>x.matches?.includes('https://pokecatch-online.app/*'))?.js||[];
 }
-const pendingTabs200=new Map();
-async function alive(id){try{const r=await B.tabs.sendMessage(id,{pcp:'ping'});return !!(r&&r.v===B.runtime.getManifest().version)}catch(e){bgSwallow588('tabs.ping',e);return false}}
+const pendingTabs200=new Map(),injected709=new Map();
+const injectionKey709=id=>'pcpInject709.'+id;
+async function alive(id){
+  let timer;
+  try{
+    // A stalled tab is not evidence that its content script is missing.
+    const timeout=new Promise(r=>{timer=setTimeout(()=>r(null),1800)});
+    return await Promise.race([timeout,Promise.resolve(B.tabs.sendMessage(id,{pcp:'ping'}))
+      .then(r=>!!r&&r.v===B.runtime.getManifest().version)]);
+  }catch(e){bgSwallow588('tabs.ping',e);return false}
+  finally{clearTimeout(timer)}
+}
+async function lastInjection709(id){
+  if(injected709.has(id))return injected709.get(id);
+  const key=injectionKey709(id);
+  try{return (await B.storage?.session?.get(key))?.[key]}
+  catch(e){bgSwallow588('tabs.stamp',e);return null}
+}
+function forgetInjection709(id){
+  pendingTabs200.delete(id);injected709.delete(id);
+  if(B.storage?.session)bgWatch588('tabs.forget',()=>B.storage.session.remove(injectionKey709(id)));
+}
+B.tabs?.onRemoved?.addListener(forgetInjection709);
+B.tabs?.onUpdated?.addListener((id,info,tab)=>{
+  if(info.status==='loading'&&(pendingTabs200.has(id)||injected709.has(id)||tab?.url?.startsWith('https://pokecatch-online.app/')))
+    forgetInjection709(id);
+});
 async function ensureTab(t){
   if(!t||t.id==null||t.discarded||t.status==='loading'||!/^https:\/\/pokecatch-online\.app\//.test(t.url||''))return false;
   if(pendingTabs200.has(t.id))return pendingTabs200.get(t.id);
-  const rev=BG_REV,current=()=>rev===BG_REV&&!BG_PAUSED;
+  const rev=BG_REV,current=()=>rev===BG_REV&&!BG_PAUSED&&pendingTabs200.get(t.id)===job;
   const job=(async()=>{
     if(!await bgActive()||!current())return false;
-    if(await alive(t.id))return current();
-    const files=gameFiles200(B.runtime.getManifest());
-    if(!current()||!files.length)return false;
+    const status=await alive(t.id);
+    if(status!==false||!current())return status===true&&current();
+    const manifest=B.runtime.getManifest(),files=gameFiles200(manifest);
+    const stamp=await lastInjection709(t.id);
+    if(!current()||!files.length||stamp?.v===manifest.version&&Date.now()-stamp.at<300000)return false;
     if(B.scripting?.executeScript)await B.scripting.executeScript({target:{tabId:t.id},files});
     else for(const file of files){
       if(!current())return false;
       await B.tabs.executeScript(t.id,{file});
     }
-    return current()&&await alive(t.id);
+    if(!current())return false;
+    const next={at:Date.now(),v:manifest.version};
+    injected709.set(t.id,next);
+    if(B.storage?.session)bgWatch588('tabs.remember',()=>B.storage.session.set({[injectionKey709(t.id)]:next}));
+    return await alive(t.id)===true&&current();
   })().catch(e=>{bgSwallow588('tabs.inject',e);return false});
   pendingTabs200.set(t.id,job);
   try{return await job}finally{if(pendingTabs200.get(t.id)===job)pendingTabs200.delete(t.id)}
@@ -190,11 +221,15 @@ function checkDisk(){
   diskJob431=(async()=>{
     if(!await bgActive())return 'paused';
     const rev=BG_REV,cur=B.runtime.getManifest().version,v=await diskVersion431();
-    if(!validVersion431(cur)||!v||compareVer(v,cur)<=0)return 'unchanged';
-    const o=await P('pcpLastReload'),now=Date.now();
+    if(!validVersion431(cur))return 'unchanged';
+    const o=await P(['pcpLastReload','pcpReloadTarget709']),now=Date.now();
     if(BG_PAUSED||rev!==BG_REV)return 'paused';
+    if(validVersion431(o.pcpReloadTarget709)&&compareVer(cur,o.pcpReloadTarget709)>=0)
+      await B.storage.local.remove('pcpReloadTarget709');
+    if(!v||compareVer(v,cur)<=0)return 'unchanged';
     if(o.pcpLastReload&&now-o.pcpLastReload<60000)return 'cooldown';
-    await B.storage.local.set({pcpReopen:now,pcpLastReload:now});
+    if(o.pcpReloadTarget709===v)return 'attempted';
+    await B.storage.local.set({pcpReopen:now,pcpLastReload:now,pcpReloadTarget709:v});
     if(BG_PAUSED||rev!==BG_REV)return 'paused';
     B.runtime.reload();return 'loading';
   })().catch(e=>{bgSwallow588('update.disk',e);return 'error'}).finally(()=>{diskJob431=null});
@@ -936,7 +971,7 @@ B.runtime.onMessage.addListener((m,s,send)=>{
     target:{tabId:s.tab.id,frameIds:[0]},world:'MAIN',func:PCP.friendPage662,args:[m.owner,'local']
   })).then(res=>{
     const data=res?.[0]?.result;
-    send(data?.ok&&data.owner===m.owner&&Array.isArray(data.list)?data:{ok:false});
+    send(data?.ok&&data.owner===m.owner&&Array.isArray(data.list)?data:data?.status==='loading'?{ok:false,status:'loading'}:{ok:false});
   },e=>{bgSwallow588('friends570.inject',e);send({ok:false})});
   return true;
 });

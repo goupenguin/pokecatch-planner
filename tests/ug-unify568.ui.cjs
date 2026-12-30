@@ -129,7 +129,7 @@ async function setupPage(browser, { isolated = false, bayCount = 4, withdrawAfte
     a.Screens.underground.render();
     E.save();
 
-    window.__t568 = { opens: 0, workers: 0, lendWorkers: 0, soloWorkers: 0, leaked: false };
+    window.__t568 = { opens: 0, workers: 0, lendWorkers: 0, soloWorkers: 0, leaked: false, days: [] };
     let wasOpen = false;
     new MutationObserver(() => {
       const isOpen = !!document.getElementById('evt-pick')?.classList.contains('open');
@@ -143,6 +143,12 @@ async function setupPage(browser, { isolated = false, bayCount = 4, withdrawAfte
         if (/f:fA:|f:fB:|好友甲/.test(JSON.stringify(x))) window.__t568.leaked = true;
       } else if (x?.jobs?.some(j => j.job?.k === 'ugPicker')) {
         window.__t568.soloWorkers++;
+      }
+      if (x?.jobs?.some(j => j.job?.k === 'ugday')) {
+        this.addEventListener('message', ({ data }) => {
+          if (data.t === 'done' && data.res?.route)
+            window.__t568.days.push(data.res.route.map(r => [r.bay, r.team]));
+        });
       }
       if (x?.jobs?.length) window.__t568.workers++;
       return origPost.call(this, x, ...args);
@@ -160,8 +166,9 @@ async function setupPage(browser, { isolated = false, bayCount = 4, withdrawAfte
 }
 
 async function runEngine(browser, engine) {
-  // 1. MEM 4-bay: unified preview matches batch dispatch 100% with 0 extra worker compute on click!
-  {
+  // An adopted guest may release a reserve or take a later wave's member.
+  // Match the proposed floor. A different floor is tested separately.
+  for (const opened of [[0], [1], [2], [3], [3,2,1,0]]) {
     const { page, errors } = await setupPage(browser, { isolated: false, bayCount: 4 });
     await page.waitForFunction(() => /已比较好友支援|已合入好友/.test(document.querySelector('[data-ug-unified568]')?.innerText || ''), null, { timeout: 18000 });
     const pre = await page.evaluate(() => {
@@ -185,24 +192,40 @@ async function runEngine(browser, engine) {
     assert.ok(previewGuests.length >= 3, engine + ' preview includes borrowed friends (' + previewGuests.length + ')');
     assert.ok(pre.rows.some(r => r.text.includes('🤝') || r.text.includes('【借】')), engine + ' UI marks borrowed mons');
 
-    // Manual Bay 0 open uses friendLane472 -> reuses ugUnified568 with 0 extra workers and fills the exact same unified team!
-    const bay0Want = pre.rows.find(r => r.bay === 0).uids;
-    await page.locator('[data-ug-slot="0.0"]').tap();
-    await page.locator('#evt-pick.open').waitFor({ state: 'visible' });
-    await page.waitForFunction((want) => {
-      const cur = window.real440.Game.S.eventTeams['under:0'] || [];
-      return cur.length === 3 && cur.every((u, i) => String(u) === String(want[i]));
-    }, bay0Want, { timeout: 10000 });
-    const manualCheck = await page.evaluate(() => ({
-      lendWorkers: window.__t568.lendWorkers,
-      bay0: (window.real440.Game.S.eventTeams['under:0'] || []).slice()
-    }));
-    assert.equal(manualCheck.lendWorkers, pre.lendWorkers, engine + ' manual bay open reuses ugUnified568 with 0 extra workers');
-    assert.deepEqual(manualCheck.bay0, bay0Want, engine + ' manual bay 0 === unified bay 0');
-    await page.locator('[data-evt-close]').tap();
-    await page.locator('#evt-pick.open').waitFor({ state: 'hidden' });
+    for (const bay of opened) {
+      const row = pre.rows.find(r => r.bay === bay);
+      const from = row.text.match(/(\d+) 层起/)[1];
+      const selector = page.locator('.ug-bay[data-bay="' + bay + '"] select[data-ug-from]');
+      if (await selector.inputValue() !== from) await selector.selectOption(from);
+      await page.locator('[data-ug-slot="' + bay + '.0"]').tap();
+      await page.locator('#evt-pick.open').waitFor({ state: 'visible' });
+      await page.waitForFunction(({bay,want}) => {
+        const cur = window.real440.Game.S.eventTeams['under:' + bay] || [];
+        return cur.length === 3 && cur.every((u,i) => String(u) === String(want[i]));
+      }, {bay,want:row.uids}, {timeout:10000});
+      const manual = await page.evaluate(b => ({
+        lendWorkers: window.__t568.lendWorkers,
+        team: window.real440.Game.S.eventTeams['under:' + b].slice()
+      }),bay);
+      assert.equal(manual.lendWorkers, pre.lendWorkers, engine + ' manual bay reuses the comparison');
+      assert.deepEqual(manual.team, row.uids, engine + ' adopted bay ' + bay);
+      await page.locator('[data-evt-close]').tap();
+      await page.locator('#evt-pick.open').waitFor({ state: 'hidden' });
+    }
+    if (opened.length === 1 && opened[0] === 1) {
+      // The second trio currently takes a later trip's member. Even once
+      // that trip is recalculated, the confirmed first wave must stay put.
+      const owned = pre.rows.find(r => r.bay === 1).uids.filter(u => !u.startsWith('f:'));
+      const overlap = route => route.some(([bay,team]) => bay !== 1 && team.some(u => owned.includes(u)));
+      const initial = await page.evaluate(() => __t568.days[0]);
+      if (overlap(initial)) {
+        await page.waitForFunction(() => __t568.days.length > 1, null, {timeout:20000});
+        const revised = await page.evaluate(() => __t568.days.at(-1));
+        assert.equal(revised.length,initial.length,'still compute the entire remaining day');
+        assert(!overlap(revised),'new reservations cannot be reused in a different bay');
+      }
+    }
 
-    // Now tap prepare and verify batch preserves manually-filled Bay 0 and fills all 4 bays cleanly!
     const t0 = Date.now();
     await page.locator('[data-batch8=prepare]').first().tap();
     await page.locator('[data-batch8=send]').first().waitFor({ state: 'visible', timeout: 20000 });
@@ -213,8 +236,7 @@ async function runEngine(browser, engine) {
       leaked: window.__t568.leaked
     }));
     assert.equal(post.leaked, false);
-    assert.deepEqual(post.teams[0], bay0Want, engine + ' batch preserves manual unified bay 0');
-    for (const row of pre.rows) assert.deepEqual(post.teams[row.bay], row.uids);
+    for (const row of pre.rows) assert.deepEqual(post.teams[row.bay], row.uids, engine + ' bay ' + row.bay + ' after ' + opened);
     assert.equal(post.lendWorkers, pre.lendWorkers, 'adopting a preview must not repeat any loan simulations');
     assert.equal(await page.evaluate(() => window.__t568.opens), 4, 'do not reopen the already saved bay');
     const all12 = Object.values(post.teams).flat();
@@ -222,27 +244,28 @@ async function runEngine(browser, engine) {
     assert.equal(new Set(all12).size, 12);
     await page.locator('[data-batch8=send]').first().tap();
     await page.waitForFunction(() => window.real440.Game.S.under.sent === 4, null, { timeout: 15000 });
-    const trips = await page.evaluate(() => real440.Game.S.under.slots.filter(Boolean).map(s => s.mons.map(m=>m.uid)));
-    assert.deepEqual(trips, pre.rows.map(r=>r.uids), 'native trips contain the twelve confirmed members');
+    const trips = await page.evaluate(() => real440.Game.S.under.slots.filter(Boolean).map(s => [s.bay,s.from||1,s.mons.map(m=>m.uid)]));
+    assert.deepEqual(trips, pre.rows.map(r=>[r.bay,+r.text.match(/(\d+) 层起/)[1],r.uids]), 'native trips contain all twelve members and the four confirmed floors');
     assert.deepEqual(errors, []);
     await page.close();
-    console.log('PASS', engine, 'MEM 4-bay manual bay0 === unified + batch follow-up', prepMs + 'ms');
+    console.log('PASS', engine, 'MEM 4-bay adoption', opened.join('/'), prepMs + 'ms');
   }
 
   // Reusing the old simulation is safe ONLY if the proposals are still intact.
-  for (const change of ['withdraw-held','changed-held','withdraw-other','change-points','switch']) {
+  for (const change of ['withdraw-held','changed-held','withdraw-other','change-points','switch','withdraw-reserve-held']) {
+    const bay = change === 'withdraw-reserve-held' ? 1 : 0;
     const { page, errors } = await setupPage(browser, { isolated:false, bayCount:4 });
     await page.waitForFunction(() => /已比较好友支援/.test(document.querySelector('[data-ug-unified568]')?.innerText || ''), null, {timeout:18000});
     const before = await page.evaluate(() => ({
       teams: [...document.querySelectorAll('[data-ug-team]')].map(r=>r.dataset.ugUids.split(',')),
       workers: __t568.lendWorkers
     }));
-    await page.locator('[data-ug-slot="0.0"]').tap();
-    await page.waitForFunction(want=>JSON.stringify(real440.Game.S.eventTeams['under:0'])===JSON.stringify(want),before.teams[0]);
+    await page.locator('[data-ug-slot="' + bay + '.0"]').tap();
+    await page.waitForFunction(({bay,want})=>JSON.stringify(real440.Game.S.eventTeams['under:'+bay])===JSON.stringify(want),{bay,want:before.teams[bay]});
     await page.locator('[data-evt-close]').tap();
     await page.locator('#evt-pick.open').waitFor({state:'hidden'});
-    const other = before.teams.slice(1).flat().find(u=>u.startsWith('f:'));
-    const held = before.teams[0].find(u=>u.startsWith('f:'));
+    const other = before.teams.filter((_,i)=>i!==bay).flat().find(u=>u.startsWith('f:'));
+    const held = before.teams[bay].find(u=>u.startsWith('f:'));
     assert(held&&other);
     await page.evaluate(({change,held,other})=>{
       const a=real440,S=a.Game.S,list=a.Cloud.friends.list;
@@ -262,7 +285,7 @@ async function runEngine(browser, engine) {
         await page.waitForFunction(()=>/停止|保留|已变化/.test(document.querySelector('[data-pcp-batch8]')?.innerText||''));
         assert.equal(await page.locator('[data-batch8=send]').count(),0);
         assert.equal(await page.evaluate(()=>__t568.opens),1);
-        assert.deepEqual(await page.evaluate(()=>real440.Game.S.eventTeams['under:0']),before.teams[0]);
+        assert.deepEqual(await page.evaluate(b=>real440.Game.S.eventTeams['under:'+b],bay),before.teams[bay]);
       }else{
         await page.locator('[data-batch8=send]').first().waitFor({state:'visible',timeout:20000});
         assert(await page.evaluate(()=>__t568.lendWorkers)>before.workers,'changed loan inputs must be rescored');
@@ -333,7 +356,7 @@ async function runEngine(browser, engine) {
       window.real440.Screens.underground.render();
     });
     await page.locator('.ug-bay[data-bay="1"] select[data-ug-from]').selectOption('1');
-    await page.waitForFunction(() => /纯自有底稿|自有底稿|自有队方案/.test(document.querySelector('[data-ug-unified568]')?.innerText || ''), null, { timeout: 8000 });
+    await page.waitForFunction(() => /好友列表未加载完成/.test(document.querySelector('[data-ug-unified568]')?.innerText || ''), null, { timeout: 12500 });
     await page.locator('[data-batch8=prepare]').first().tap();
     await page.locator('[data-batch8=send]').first().waitFor({ state: 'visible', timeout: 20000 });
     const dispatched = await page.evaluate(() =>
