@@ -5747,17 +5747,24 @@ function addWildLockQueueItem(v){
   const res=PCP.wildLockQueueAdd(WQUEUE,v,D.wild,SNAP);
   if(res.duplicate){WLOCK_TOAST='ℹ️ '+res.reason;return}
   if(res.added){
-    const who=nm(res.item.formId!=null?res.item.formId:res.item.id);
-    const toast=res.replaced?'第 '+(v.period+1)+' 期已换成 '+who:res.queue.items.length===1?'':'第 '+(v.period+1)+' 期已加入 '+who;
-    WPERIOD=v.period;if(wildEdit){defaultWild105();requestAnimationFrame(()=>document.querySelector('[data-wq-panel]')?.scrollIntoView({block:'start'}))}wildEdit=null;commitWildLockQueue(res.queue,{clearNotice:true,toast,msg:toast});
+    const who=wildName(res.item.formId??res.item.id);
+    const toast='第 '+(v.period+1)+' 期'+(res.replaced?'已换成 ':'已排 ')+who;
+    const back=wildEdit&&wildNav719.fromQueue;
+    if(huntByPeriod||wildEdit){
+      defaultWild105();wildNav719.queue=!!back;
+      requestAnimationFrame(()=>document.querySelector('[data-wq-panel]')?.scrollIntoView({block:'start'}));
+    }
+    WPERIOD=v.period;wildEdit=null;commitWildLockQueue(res.queue,{clearNotice:true,toast,msg:toast});
   }
 }
 function removeWildLockQueueItem(uid){
   if(!uid)return;
   const res=(window.PCP&&PCP.wildLockQueueRemove)?PCP.wildLockQueueRemove(WQUEUE,uid,D&&D.wild,SNAP):null;
   if(!res||!res.removed)return;
-  const rmName=nm(res.removed.formId!=null?res.removed.formId:res.removed.id);
-  const toast=res.active?(res.activeChanged?('已移除 '+rmName+'，下一期 '+nm(res.active.formId!=null?res.active.formId:res.active.id)+' 已激活'):('已从队列移除 '+rmName)):('已取消 '+rmName+'，当前无锁定');
+  const rmName=wildName(res.removed.formId??res.removed.id);
+  const toast='已取消 '+rmName+(res.activeChanged&&res.active?'，接下来是 '+wildName(res.active.formId??res.active.id):'');
+  wildNav719.clear=null;
+  if(!res.active&&huntByPeriod)wildNav719.list=false;
   commitWildLockQueue(res.queue,{clearNotice:!res.active,toast,msg:toast});
 }
 function clearWildLockQueue(){
@@ -5963,7 +5970,10 @@ function familyBook(){
     <details data-fold="egg-normal"><summary>普通亲本也能尝试 · ${other.length} 个家族 · 基础 1/512</summary>${other.map(x=>x.html).join('')}</details></section>`;
 }
 let wildMode='all',wildEdit=null,guide105=false;
+// View state only. The queue itself always belongs to the existing lock manager.
+const wildNav719={list:false,queue:false,sort:'smart',routes:false,fromQueue:false,clear:null};
 function defaultWild105(){
+  Object.assign(wildNav719,{list:false,queue:false,routes:false,fromQueue:false,clear:null});
   if(typeof wildView!=='undefined'&&wildView)wildView.more690=false;
   WREG='all';saveWildFilt('smart');WMAP='';WCH=null;WPERIOD=0;
   wildMode='all';wildEdit=null;wildPage=0;wildQuery='';guide105=false;
@@ -6261,13 +6271,14 @@ function wildRow(row,view){
   let action='';
   const preview=view.preview,lost=preview&&change312==='lost',fresh=preview&&!preview.prior.has(id);
   if(preview)action=lost?'<button type="button" data-hour312="0">回现在</button>':'<small class="time312">'+(fresh?'新增':'预计')+'<br>'+view.clock(rr.next.left).slice(-5)+'</small>';
-  else if(exact)action=view.noReplace?`<small>已预约 #${exact.idx+1}</small>`:`<button class="wild-remove" data-wq-del="${esc(exact.item.uid)}">移出 #${exact.idx+1}</button>`;
+  else if(exact)action=view.noReplace?'<small>队列中已预约 #'+(exact.idx+1)+'</small>':'<small>已预约</small>';
   else if(m.wildCount&&rr.next.left+rewind<=m.wildBefore)action='<small>来不及进章</small>';
   else if(locked)action='<small>未解锁</small>';
-  else if(same&&view.noReplace)action=`<small>同次已有预约 #${same.idx+1}</small>`;
+  else if(same&&view.noReplace)action='<small>同次已有预约 #'+(same.idx+1)+'</small>';
+  else if(same&&!wildEdit)action='<small>已排 '+esc(wildName(same.item.formId??same.item.id))+'</small>';
   else{
     const idx=WCHOICES.push(choice)-1;
-    const text=same?(isCandyTarget?'替换 #'+(same.idx+1)+' 换糖':'替换 #'+(same.idx+1)):(isCandyTarget?'预约换糖':row.lead690?'预约这只':'预约');
+    const text=same?(isCandyTarget?'改为换糖':'换成这只'):(isCandyTarget?'预约换糖':row.lead690?'预约这只':'预约');
     action=`<button type="button" data-wlock="${idx}" data-wq-add="${idx}" aria-label="${text} ${esc(wildName(id))}">${text}</button>`;
   }
   const left=rr.next.left+rewind;
@@ -6385,13 +6396,46 @@ function wildRescueMarkup516(view,srcRows){
 function quickWildFilters(){
   if(wildEdit||delay312||WCANDY561)return '';
   return `<div class="ws-quick">
-    <button data-wcatch505="${WCATCH505?'all':'hit'}" aria-pressed="${WCATCH505}">只看可抓</button>
+    <button data-wcatch505="${WCATCH505?'all':'hit'}">${WCATCH505?'含抓不到':'只看可抓'}</button>
     ${[['miss','未收集'],['keep2','可 +1']].map(([k,label])=>{
       const on=!wildSuggest690&&WFILT===k;
       return `<button data-wfilt="${on?'smart':k}" aria-pressed="${on}">${label}</button>`;
     }).join('')}
     <button data-wmode="${wildMode==='special'?'all':'special'}" aria-pressed="${wildMode==='special'}">特殊</button>
     <button data-ws-filters>更多筛选</button></div>`;
+}
+function wildSort719(list,view){
+  // The full list uses the same top choices as the cards. Never sort the
+  // shared route cache in place, or subsequent filters inherit this order.
+  const sort=wildNav719.sort;
+  const order=new Map();
+  for(const r of [...(view.picks690?.()||[]),...(view.samples719||[])]){
+    if(!order.has(r.id))order.set(r.id,order.size);
+  }
+  const rank=r=>r.state==='miss'?0:r.state==='gone'?1:2;
+  const by={
+    smart:(a,b)=>(order.get(a.id)??99)-(order.get(b.id)??99),
+    missing:(a,b)=>rank(a)-rank(b),
+    odds:(a,b)=>(b.shot?.odds??-1)-(a.shot?.odds??-1),
+    rare:(a,b)=>(b.rare?.score??-1)-(a.rare?.score??-1),
+    time:(a,b)=>a.region.next.left-b.region.next.left,
+    number:(a,b)=>a.id-b.id
+  };
+  const sorted=list.slice().sort((a,b)=>Number(!a.shot?.ok)-Number(!b.shot?.ok)||by[sort](a,b));
+  if(wildNav719.routes||view.species717)return sorted;
+  // A species may occur twice in the same regional period at different
+  // encounter numbers. Those are independently bookable.
+  const seen=new Set();
+  return sorted.filter(r=>{
+    const key=r.id+'|'+r.region.next.at;
+    if(seen.has(key))return false;
+    seen.add(key);return true;
+  });
+}
+function wildSortBar719(view){
+  const choices=[['smart','推荐顺序'],['missing','未收集优先'],['odds','单球率从高到低'],['rare','稀有度从高到低'],['time','最快遇到'],['number','图鉴编号']];
+  return '<div class="ws-sort"><select id="ws-sort" aria-label="候选排序">'+choices.map(([k,t])=>'<option value="'+k+'" '+(wildNav719.sort===k?'selected':'')+'>'+t+'</option>').join('')+'</select>'+
+    (view.species717?'<button data-ws-all>清除 · '+esc(wildName(view.species717))+' ×</button>':'<button data-ws-routes aria-pressed="'+wildNav719.routes+'">'+(wildNav719.routes?'合并同种':'展开同种路线')+'</button>')+'</div>';
 }
 function wildResults(){
   WCHOICES=[];
@@ -6406,15 +6450,17 @@ function wildResults(){
   const q=wildQuery.trim().toLowerCase().normalize('NFKC').replace('甜甜秘','甜甜蜜');
   const smart=wildSuggest690&&WFILT==='miss'&&!wildEdit&&wildMode==='all'&&!f;
   const species=smart&&!q&&wildView.species717;
-  const filter=smart&&(q||species||!WCATCH505)?'all':WFILT;
+  const filter=smart&&(q||species||wildView.more690||!WCATCH505)?'all':WFILT;
   const matchesQuery=row=>{
     const {entry:m,id,part}=row;
     if(!row.search)row.search=[wildName(id),row.tags?.search,id,m.label,wildLocation(m),'第'+part+'段',...(m.stages||[]).map(st=>wildName(st.id))].join(' ').toLowerCase().normalize('NFKC');
     return row.search.includes(q);
   };
   const matches=q?rows.filter(matchesQuery):rows;
-  const found=matches.filter(r=>{
+  let found=matches.filter(r=>{
     if(species&&r.id!==species)return false;
+    if(wildNav719.list&&!wildEdit&&!f&&wildMode==='all'&&wildView.qByAtMap?.has(r.region.next.at))return false;
+    if(wildNav719.list&&WCATCH505&&!wildReachable479(r,view.rewind,view.unlocked))return false;
     if(!candyMode561&&!PCP.wildFilterMatch(r.state,filter,rowCanKeep679(r)))return false;
     if(!wildEdit)return true;
     const m=r.entry;
@@ -6457,6 +6503,14 @@ function wildResults(){
   const focus=smart&&!q&&wildView.onlyHits&&!candyMode561&&wildView.picks690&&wildOwnerOk479(view);
   const picks=focus?wildView.picks690():[];
   const showAll=focus&&wildView.more690;
+  const booked=wildView.booked719||[];
+  const bookedHtml=booked.length&&!wildEdit&&!f&&wildMode==='all'&&!q&&!candyMode561?
+    '<div data-ws-booked>'+booked.map(it=>'<div class="ws-booked">'+sprImg(it.formId||it.id,!it.normal506)+'<b>已排 '+esc(wildName(it.formId||it.id))+'</b>'+view.periodButton719(it)+'</div>').join('')+'</div>':'';
+  const nextFree=()=>{const i=wildView.nextFree719?.();return i>=0?'<button data-wperiod="'+i+'">下个可排 · 第 '+(i+1)+' 期</button>':''};
+  if(bookedHtml&&view.allBooked719&&!blocked690&&!wildView.hasCandy690&&wildView.onlyHits){
+    PCP.stopWild521?.();
+    return bookedHtml+'<div class="ws-links">'+nextFree()+'</div>'+explain556;
+  }
   if(focus&&!showAll&&picks.length){
     PCP.stopWild521?.();
     const top=picks[0],fresh=top.miss;
@@ -6476,9 +6530,9 @@ function wildResults(){
       icons.push(`<button type="button" data-ws-species="${r.id}">${sprImg(r.id,true)}<span>${esc(wildName(r.id))}</span></button>`);
       if(icons.length===10)break;
     }
-    const more=fresh?'<button data-ws-more>全部路线 · '+found.length+' 处</button>':'<button data-wfilt="have">查看已有异色</button>';
+    const more='<button data-ws-more>挑选其他目标</button>'+(!fresh?'<button data-wfilt="have">查看已有异色</button>':'');
     return `<section class="ws-suggestions"${fresh?'':' data-wempty="owned"'}>
-      ${overview}<div class="ws-kicker">${caption}</div>${main}
+      ${bookedHtml}${overview}<div class="ws-kicker">第 ${period+1} 期 · ${caption}</div>${main}
       ${note?'<small class="ws-context">'+note+'</small>':''}
       ${options?'<div class="ws-subhead">也可以选</div><div class="ws-alt">'+options+'</div>':''}
       <div class="ws-subhead">自己挑 · 点图标看路线</div>
@@ -6487,36 +6541,33 @@ function wildResults(){
       <div class="ws-links">${more}${later}</div>
       </section>${explain556}`;
   }
-  if(focus&&!showAll&&!blocked690&&!wildView.hasCandy690&&wildView.active690&&view.regions?.some(r=>r.next?.at===wildView.active690.at)){
-    PCP.stopWild521?.();
-    return overview+'<div class="ws-links"><button data-ws-more>看同一次的其他路线</button>'+(period+1<view.count?'<button data-wperiod="'+(period+1)+'">看第 '+(period+2)+' 期</button>':'')+'</div>'+explain556;
-  }
   const combo=!found.length&&SNAP.capture505?.on!==false&&!SNAP.capture505?.full&&!q&&!f&&!wildEdit&&wildMode==='all'&&wildView.onlyHits&&!candyMode561?wildView.combo521?.()||'':'';
   if(!combo)PCP.stopWild521?.();
+  const sortable=!f&&!candyMode561&&wildMode==='all'&&found.length>0;
+  if(sortable)found=wildSort719(found,view);
   const pages=Math.max(1,Math.ceil(found.length/WILD_PAGE_SIZE));
   wildPage=Math.max(0,Math.min(pages-1,wildPage));
   const start=wildPage*WILD_PAGE_SIZE;
   const summary=wildEdit?'同次可替换':candyMode561?'换同族经验糖 · 优先能升级的路线':'';
-  const nav=`<div class="wild-pages"><span>${found.length} 处</span>${pages>1?`<button data-wpage="-1" ${wildPage?'':'disabled'} aria-label="上一页">‹</button><span>${wildPage+1} / ${pages}</span><button data-wpage="1" ${wildPage+1<pages?'':'disabled'} aria-label="下一页">›</button>`:''}</div>`;
+  const nav=`<div class="wild-pages"><span>${found.length}${sortable&&!wildNav719.routes&&!species?' 项':' 处'}</span>${pages>1?`<button data-wpage="-1" ${wildPage?'':'disabled'} aria-label="上一页">‹</button><span>${wildPage+1} / ${pages}</span><button data-wpage="1" ${wildPage+1<pages?'':'disabled'} aria-label="下一页">›</button>`:''}</div>`;
   if(candyMode561&&!found.length){
     const why=SNAP.capture505?.on===false?'请先在冒险页开启捕捉。':'本期没有符合条件的换糖路线。';
     return tabs+'<div class="ws-empty">'+why+'<div class="ws-links"><button data-wcatch505="hit">返回可抓目标</button><button data-wcatch505="all">查看全部及原因</button></div></div>'+explain556;
   }
   const off=SNAP.capture505?.on===false||SNAP.huntCapture===false,full=SNAP.capture505?.full;
   if(!found.length&&!f&&wildView.onlyHits&&!candyMode561&&(off||full||!q&&(blocked690||wildView.hasCandy690)||rawList.some(r=>!r.shot?.ok&&PCP.wildFilterMatch(r.state,filter,rowCanKeep679(r))))){
-    const next=!off&&!full&&!q&&!wildEdit&&wildMode==='all'&&WFILT==='miss'&&wildView.nextGap?.();
     const why=off?'游戏已关闭捕捉，请先在冒险页开启。':full?'PC 仓库已满，请先腾出一个空位。':q?'没有符合搜索条件且能抓到的目标。':blocked690?'这次用金果也抓不到。':'本期暂无符合条件且能抓到的目标。';
     const rescue=!q&&!wildEdit&&wildMode==='all'?wildRescueMarkup516(wildView,rawList):'';
-    const jump=next&&Number.isInteger(next.period)?'<button data-wperiod="'+next.period+'">第 '+(next.period+1)+' 期 · '+esc(wildName(next.formId))+'</button>':'';
-    return tabs+overview+'<div class="ws-empty"><b>'+why+(wildEdit?'原预约保留。':'')+'</b>'+
+    const jump=!off&&!full&&!q&&!wildEdit&&wildMode==='all'?nextFree():'';
+    return tabs+bookedHtml+overview+'<div class="ws-empty"><b>'+why+(wildEdit?'原预约保留。':'')+'</b>'+
       (blocked690&&!q&&!off&&!full?'<p>换天气也不会降低这次的捕获门槛。'+(wildView.hasCandy690?'可以看下一期，或选重复异色换经验糖。':'建议看下一期。')+'</p>':'')+
       '<div class="ws-links">'+jump+'<button data-wcatch505="all">查看全部及原因</button></div></div>'+
       rescue+(combo?'<details data-fold="wild-combo690" class="ws-note"><summary>比较等待和树果组合</summary>'+combo+'</details>':'')+explain556;
   }
   if(!found.length&&f)return tabs+explain556+'<p class="wild-none">这个时段没有符合筛选的地点</p>';
-  const tools=overview+quickWildFilters();
+  const tools=bookedHtml+overview+(sortable?wildSortBar719(view):'')+(wildNav719.list?'':quickWildFilters());
   if(!found.length)return tabs+tools+explain556+combo+(wildEdit?'<p class="wild-none">此范围没有同次候选，原预约保留。</p>':wildFallback(q)||wildPeriodEmpty479(rows,view,q)||'<p class="wild-none">当前条件没有匹配地点</p>');
-  return tabs+tools+(showAll?'<div class="ws-links"><button data-ws-more aria-expanded="true">返回推荐</button></div>':'')+(candyMode561?'<div class="ws-context">重复异色不会入包。游戏会自动换成同族经验，符合条件的同名异色可直接升级。</div>':'')+`<div class="wild-result-head">${wildMode!=='all'?'未来 '+wildView.count+' 期':summary||'第 '+(period+1)+' 期'}${nav}</div>
+  return tabs+tools+(showAll&&!wildNav719.list?'<div class="ws-links"><button data-ws-more aria-expanded="true">返回推荐</button></div>':'')+(candyMode561?'<div class="ws-context">重复异色不会入包。游戏会自动换成同族经验，符合条件的同名异色可直接升级。</div>':'')+`<div class="wild-result-head">${wildMode!=='all'?'未来 '+wildView.count+' 期':summary||'第 '+(period+1)+' 期'}${nav}</div>
     <div class="wild-grid">${found.slice(start,start+WILD_PAGE_SIZE).map(r=>wildRow(r,view)).join('')}</div>${pages>1?nav:''}${explain556}`;
 }
 function updateWildResults(){
@@ -6715,9 +6766,29 @@ pcpAppBus588.on(window,'message',e=>{
 pcpAppBus588.on(document,'click',e=>{
   const toggle=e.target.closest?.('[data-ws-toggle]');
   if(toggle){
+    if(toggle.dataset.wsToggle==='ws-queue'){
+      wildNav719.queue=!wildNav719.queue;wildNav719.clear=null;
+      if(wildNav719.queue&&wildEdit){defaultWild105();wildNav719.queue=true}
+      WLOCK_TOAST='';render();return;
+    }
     const tray=document.getElementById(toggle.dataset.wsToggle);
     if(tray){tray.hidden=!tray.hidden;toggle.setAttribute('aria-expanded',String(!tray.hidden))}
     return;
+  }
+  if(e.target.closest?.('[data-ws-home]')){
+    const period=WPERIOD;defaultWild105();WPERIOD=period;render();
+    document.querySelector('[data-wq-panel]')?.scrollIntoView({block:'start'});return;
+  }
+  if(e.target.closest?.('[data-ws-routes],[data-ws-all]')&&wildView){
+    if(e.target.closest('[data-ws-all]'))wildView.species717=null;
+    else wildNav719.routes=!wildNav719.routes;
+    wildPage=0;updateWildResults();return;
+  }
+  if(e.target.closest?.('[data-wq-clear],[data-wq-clear-confirm],[data-wq-clear-back]')){
+    if(!wildNav719.queue||!wildOwnerOk479(wildView)||wildView.snap690!==SNAP)return;
+    if(e.target.closest('[data-wq-clear-confirm]')&&wildNav719.clear===WQUEUE)clearWildLockQueue();
+    wildNav719.clear=e.target.closest('[data-wq-clear]')?WQUEUE:null;
+    render();return;
   }
   if(e.target.closest?.('[data-ws-reset]')){
     const period=WPERIOD;defaultWild105();WPERIOD=period;render();return;
@@ -6737,6 +6808,9 @@ pcpAppBus588.on(document,'click',e=>{
     wildView.findGap690=true;updateWildResults();return;
   }
   if(e.target.closest?.('[data-ws-more]')&&wildView){
+    if(wildNav719.list){
+      const i=WPERIOD;defaultWild105();WPERIOD=i;render();return;
+    }
     wildView.species717=null;wildView.more690=!wildView.more690;wildPage=0;updateWildResults();
     document.getElementById('wild-results')?.scrollIntoView({block:'start'});return;
   }
@@ -7445,7 +7519,8 @@ function wildPanel(){syncSnipeLog();const W=D.wild;if(!W||!SNAP)return '';const 
   const registered=PCP.wildRegistered(D.species,SNAP);
   const forecast=PCP.wildForecast(R,n0,W,SNAP,pace,now);
   const regRate=reg=>PCP.wildRate(W.shinyRate||1/2048,PCP.wildRegionDone(D.species.regions?.[reg],registered),buff);
-  const viewQ=normQueueUi(WQUEUE,WLOCK),qItems=viewQ.items||[];
+  const viewQ=normQueueUi(WQUEUE,WLOCK),queueOwner=SNAP.seed.since+':'+SNAP.seed.id;
+  const qItems=viewQ.items=viewQ.items.filter(it=>!it.seed||it.seed===queueOwner);
   const editing=qItems.find(it=>it.uid===wildEdit);
   if(editing){
     const i=forecast.hits(regRate(editing.reg),20).findIndex(hit=>hit.at===editing.at);
@@ -7518,7 +7593,7 @@ function wildPanel(){syncSnipeLog();const W=D.wild;if(!W||!SNAP)return '';const 
     return i==null?'<button type="button" class="wq-go" data-wq-open="0" data-edit-uid="'+esc(it.uid)+'">换目标</button>':`<button type="button" class="wq-go" data-wq-open="${i}" data-edit-uid="${esc(it.uid)}" data-region="${esc(it.reg)}">换目标 · 第 ${i+1} 期</button>`;
   }
   const qLen=qItems.length;
-  const activeLock=activeOfQueueUi(viewQ)||WLOCK;
+  const activeLock=activeOfQueueUi(viewQ);
   const qExactMap=new Map(),qByAtMap=new Map();
   for(let qi=0;qi<qItems.length;qi++){const it=qItems[qi];qExactMap.set(it.ci+'|'+it.nm+'|'+(it.part||1)+'|'+it.at,{idx:qi,item:it});qByAtMap.set(it.at,{idx:qi,item:it});}
   let h=`<section class="card wild-card" id="wildcard">
@@ -7530,7 +7605,7 @@ function wildPanel(){syncSnipeLog();const W=D.wild;if(!W||!SNAP)return '';const 
     h+=`<div class="wild-now-b wq-notice" data-wlock-notice style="border-color:${['settled','rescue'].includes(WLOCK_NOTICE.kind)?'#4ade80':'#f59e0b'}"><div><b>${nTitle}</b><br>${esc(WLOCK_NOTICE.msg)} <button type="button" data-wlock-notice-x>知道了</button></div></div>`;
   }
   if(WLOCK_TOAST){
-    h+=`<div class="wq-toast" data-wq-toast>${esc(WLOCK_TOAST)}</div>`;
+    h+=`<div class="wq-toast" role="status" data-wq-toast>${esc(WLOCK_TOAST)}</div>`;
   }
   const wishes=(viewQ.wishes||[]).filter(w=>w.owner===JSON.stringify(SNAP.seed));
   
@@ -7541,7 +7616,7 @@ function wildPanel(){syncSnipeLog();const W=D.wild;if(!W||!SNAP)return '';const 
     <button type="button" data-hunt-priority="manual" aria-pressed="${!pref.autoPriority441}">预约优先</button>
     <button type="button" data-hunt-priority="auto" aria-pressed="${!!pref.autoPriority441}">全自动</button>
   </div>`;
-  let queue690='';
+  let queue690='',activeRow719='';
   const total=qLen+wishes.length;
   let activeRec=null,activeHint103='',status690='';
   if(activeLock){
@@ -7592,17 +7667,18 @@ function wildPanel(){syncSnipeLog();const W=D.wild;if(!W||!SNAP)return '';const 
       const stTxt=isAct?activeStatusTag:(itLeft<=0?'已走过':'待激活');
       const itIsMyth=!!((itCh?.myth&&+itCh.myth.id===+itFid)||(W?.myth?.[itCh?.reg||it.reg]?.id===+itFid));
       const use=it.smart690?uses690(itFid):null;
-      const type=it.candy561?'换经验糖':it.normal506?'普通':it.smart690?'全自动':'已预约';
+      const type=it.candy561?'换经验糖':it.normal506?'普通':it.smart690?'全自动':isAct?'下一只':'已预约';
       const row=`<div class="wq-row${isAct?' active':''}" data-wq-uid="${esc(it.uid)}" data-wq-at="${it.at}">
         <span class="ws-face" data-number="#${itFid}" aria-hidden="true">${sprImg(itFid||25,!it.normal506)}</span>
-        <div class="wq-main"><div class="wq-top"><b>${esc(wildName(itFid))}</b><small class="ws-tag">${type}</small>${it.normal506||it.candy561?'':wildBadge(itFid,itIsMyth)}</div>
+        <div class="wq-main"><div class="wq-top"><b>${esc(wildName(itFid))}</b><small class="ws-tag">${byUid.has(it.uid)?'第 '+(byUid.get(it.uid)+1)+' 期 · ':''}${type}</small>${it.normal506||it.candy561?'':wildBadge(itFid,itIsMyth)}</div>
         <span class="wq-left">${itLeft>0?`还差 ${itLeft} 只 · ${etaLabel(itLeft)}`:esc(stTxt)}</span>
         <small class="wq-loc">${esc(itPlace)}</small>
         ${use?.reasons.length?'<small class="ws-reason">'+esc(use.reasons.slice(0,2).join(' · '))+'</small>':''}
         ${isAct?status690:''}
         ${hint?hint.includes('⚠️')||it.candy561?'<small class="condition103">'+esc(hint)+'</small>':'<details class="ws-note" data-fold="queue-'+esc(it.uid)+'"><summary>路线与捕获条件</summary><small>'+esc(hint)+'</small></details>':''}
-        </div><div class="ws-edit">${periodButton(it)}<button type="button" class="wq-del" data-wq-del="${esc(it.uid)}" aria-label="取消预约 ${esc(wildName(itFid))}">取消</button></div></div>`;
-      if(isAct)h+=row;else queue690+=row;
+        </div><div class="ws-edit">${periodButton(it)}<button type="button" class="wq-del" data-wq-del="${esc(it.uid)}" aria-label="取消预约 ${esc(wildName(itFid))}">取消预约</button></div></div>`;
+      if(isAct)activeRow719=row;
+      queue690+=row;
     }
     for(const [i,w] of manual105.entries()){
       const why=PCP.huntGate(SNAP,w.id);
@@ -7623,31 +7699,28 @@ function wildPanel(){syncSnipeLog();const W=D.wild;if(!W||!SNAP)return '';const 
   const modeHint=pref.off?'自动补闪已关，只执行你的预约。':pref.autoPriority441?'先补图鉴，没新增就选值得多留的异色。':'按预约走，空闲时补特殊异色。';
   const previous=typeof document!=='undefined'&&(!wildView||wildOwnerOk479(wildView))?document.getElementById('wildcard'):null;
   const expanded=id=>previous?.querySelector?.('[aria-controls="'+id+'"]')?.getAttribute('aria-expanded')==='true';
-  const queueOpen=expanded('ws-queue');
+  const queueOpen=wildNav719.queue&&!editing;
+  const clearOpen=queueOpen&&wildNav719.clear===WQUEUE;
   const queueHtml=h+`<section data-wq-panel class="ws-head">
-    <div class="ws-bar">${actions690}<button type="button" class="ws-toggle" data-ws-toggle="ws-queue" aria-controls="ws-queue" aria-expanded="${queueOpen}">队列 <span data-wq-count>${qLen+manual105.length}</span></button></div>
+    <div class="ws-bar">${actions690}<button type="button" class="ws-toggle" data-ws-toggle="ws-queue" aria-controls="ws-queue" aria-expanded="${queueOpen}">${queueOpen?'收起队列':'我的队列'} <span data-wq-count>${qLen+manual105.length}</span></button></div>
     <div id="ws-queue" class="ws-tray" ${queueOpen?'':'hidden'}>
-      <div class="ws-settings"><button type="button" data-auto-hunt aria-pressed="${!pref.off}">自动补闪 · ${pref.off?'关':'开'}</button>${pref.skip.length?'<button data-restore-hunt>恢复移出项</button>':''}${total?'<button data-wq-clear>清空并关闭自动</button>':''}</div>
+      ${queueOpen?`<div class="ws-queue-title">${qLen?'按遇怪顺序执行 · '+qLen+' 只':'还没预约，点未排的期数选一只'}${manual105.length?' · 指定 '+manual105.length+' 只':''}</div>${queue690}
       <small>${modeHint} 手动取消后，本次不会再自动预约。</small>
-      <p class="sub">预约 ${qLen} · 指定 ${manual105.length} · 自动候选 ${auto105.length}</p>${queue690}
+      <div class="ws-settings"><button type="button" data-auto-hunt aria-pressed="${!pref.off}">自动补闪 · ${pref.off?'关':'开'}</button>${pref.skip.length?'<button data-restore-hunt>恢复移出项</button>':''}
+      ${total?(clearOpen?'<span role="alert">清空所有预约、指定目标并关闭自动补闪？</span><button data-wq-clear-back>保留队列</button><button data-wq-clear-confirm>确认清空</button>':'<button data-wq-clear>清空并关闭自动</button>'):''}</div>`:''}
     </div>
-    ${!qLen&&!wishes.length?'<small class="ws-mode-note">'+modeHint+'</small>':''}
+    ${!queueOpen&&!editing&&!wildNav719.list?activeRow719:activeRec&&!queueOpen&&status690.includes('class="warn"')?status690:''}
+    ${!queueOpen&&!qLen&&!wishes.length&&!editing&&!wildNav719.list?'<small class="ws-mode-note">'+modeHint+'</small>':''}
     ${!qLen?status690:''}
   </section>`;
-  h=`<div id="hunt-periods" ${huntByPeriod&&huntOpen?'':'hidden'}><div class="ws-tools">
-    <div class="ws-period" role="group" aria-label="预测期数">${Array.from({length:periodCount},(_,i)=>{
-    const points=visibleHits.map(list=>list[i]).filter(Boolean);
-    const left=points.map(x=>x.left);
-    const lo=Math.min(...left),hi=Math.max(...left);
-    const queued=points.some(x=>qByAtMap.has(x.at));
-    const eta=left.length&&etaFor(lo);
-    return `<button type="button" data-wperiod="${i}" aria-pressed="${WPERIOD===i}"><b>第 ${i+1} 期${queued?' ✓':''}</b>
-      <span>${left.length?'+'+lo+(lo===hi?'':'～'+hi):'暂无'}</span><small>${eta?'约'+eta.duration:left.length?'测速中':'—'}</small></button>`;
-  }).join('')}</div>`;
-  if(editing)h='<div id="hunt-periods"><div class="edit105">替换 '+esc(wildName(editing.formId||editing.id))+' · 同一次遇怪<button data-wq-back>取消</button></div><div class="ws-tools editing">';
+  const selecting=wildNav719.list&&!editing;
+  h='<div id="hunt-periods" '+(huntByPeriod&&huntOpen?'':'hidden')+'>';
+  if(editing)h+='<div class="edit105"><b>改选 · '+esc(wildName(editing.formId||editing.id))+' · 同一次遇怪</b><button data-wq-back>保留原预约</button></div>';
+  else if(selecting)h+='<div class="ws-choice-head"><button data-ws-home>‹ 返回总览</button><b>第 '+(WPERIOD+1)+' 期 · 选目标</b></div>';
+  h+='<div class="ws-tools'+(editing?' editing':'')+'">';
   // On the recommendation screen only the three chosen routes need labels,
   // rarity and family details. Build the sortable list on explicit request.
-  const more690=!!(previous&&wildView?.more690&&wildView.period===WPERIOD&&wildView.reg===WREG);
+  const more690=selecting||!!(previous&&wildView?.more690&&wildView.period===WPERIOD&&wildView.reg===WREG);
   const smart690=!editing&&huntByPeriod&&!guide105&&wildMode==='all'&&!delay312&&wildSuggest690&&WFILT==='miss'&&WCATCH505;
   let preview690;
   if(smart690){
@@ -7666,6 +7739,63 @@ function wildPanel(){syncSnipeLog();const W=D.wild;if(!W||!SNAP)return '';const 
       memo.picks690={key,picks,compact};
     }
     preview690=memo.picks690;
+  }
+  // Regions with different shiny rates can have different rolls in one
+  // period, or share a roll across two different periods. Key by roll.
+  const samplesFor=i=>{
+    const points=[...new Map(visibleHits.map(a=>a[i]).filter(Boolean).map(p=>[p.at,p])).values()];
+    const booked=points.map(p=>qByAtMap.get(p.at)?.item).filter(Boolean);
+    const free=points.filter(p=>!qByAtMap.has(p.at));
+    const samples=[],seen=new Set();
+    const stop=SNAP.capture505?.full?'仓库已满':SNAP.capture505?.on===false||SNAP.huntCapture===false?'捕捉已关':'';
+    const rewind=Number(SNAP.rst?.battleKind==='wild'&&SNAP.rst.battleWk===n0-1);
+    if(free.length&&!stop){
+      const regions=predict(i,[...wantRegs]);
+      const ids=new Set(free.map(p=>p.at));
+      const key=i+'|'+shown.join(',')+'|'+free.map(p=>p.at).join(',');
+      const cache=memo.samples719??=new Map();
+      if(!cache.has(key)){
+        // Look for two different examples only. No full ranking or building
+        // the other six route lists on initial display.
+        outer:for(const region of regions){
+          if(!region.next||!ids.has(region.next.at)||!shown.includes(region.reg))continue;
+          for(const m of region.maps){
+            const id=m.formId||m.id;
+            if(seen.has(id)||!m.wildCount||region.next.left+rewind<=m.wildBefore)continue;
+            if(!shot(id,region.next.at,region.next.time??now,region.reg,true,undefined,m).ok)continue;
+            seen.add(id);samples.push({id});
+            if(samples.length===2)break outer;
+          }
+        }
+        cache.set(key,samples);
+      }
+      return {points,booked,free,samples:cache.get(key),stop};
+    }
+    return {points,booked,free,samples,stop};
+  };
+  const summary719=!editing&&huntByPeriod&&!guide105&&wildMode==='all'&&!delay312&&!WCANDY561;
+  const board=[];
+  const periodSummary=i=>board[i]??=samplesFor(i);
+  if(!editing&&huntByPeriod&&!guide105){
+    const compact=selecting||!summary719||queueOpen||!wildSuggest690||!WCATCH505;
+    h+=(compact?'':'<div class="ws-board-head"><b>接下来 '+periodCount+' 期</b><span>点一期，查看全部候选</span></div>')+
+      '<div class="ws-period '+(compact?'ws-compact':'ws-board')+'" role="group" aria-label="预测期数">'+Array.from({length:periodCount},(_,i)=>{
+        const active=WPERIOD===i;
+        if(compact)return '<button type="button" data-wperiod="'+i+'" aria-label="第 '+(i+1)+' 期" aria-pressed="'+active+'">'+(i+1)+(visibleHits.some(a=>qByAtMap.has(a[i]?.at))?' ✓':'')+'</button>';
+        const {points,booked,free,samples,stop}=periodSummary(i);
+        const state=booked.length?(free.length&&samples.length?'partial':'booked'):samples.length?'free':'empty';
+        const label=({booked:'已排 ✓',partial:'还有空位',free:'未排',empty:stop||'暂无可抓'})[state];
+        const left=points.map(x=>x.left),lo=Math.min(...left),hi=Math.max(...left),eta=left.length&&etaFor(lo);
+        const timing=left.length?'+'+lo+(lo===hi?'':'～'+hi):'暂无';
+        const names=[...booked,...samples].slice(0,2).map(it=>{
+          const id=it.formId||it.id;
+          return '<span data-ws-preview="'+id+'">'+sprImg(id,!it.normal506)+'<span>'+esc(wildName(id))+'</span></span>';
+        }).join('');
+        return `<button type="button" data-wperiod="${i}" data-state="${state}" aria-pressed="${active}">
+          <span class="ws-date"><b>第 ${i+1} 期</b><small>${eta?'约'+eta.duration:timing}</small></span>
+          <span class="ws-samples">${names||'<small>'+timing+' 只</small>'}</span>
+          <span class="ws-state">${label}</span></button>`;
+      }).join('')+'</div>';
   }
   // Match the encounter number, never a regional ordinal.
   const rows=editing?wildOrder(shown.flatMap(reg=>{
@@ -7769,6 +7899,17 @@ function wildPanel(){syncSnipeLog();const W=D.wild;if(!W||!SNAP)return '';const 
   wildView={species717,filtered,slots,sourceRows,rescue516,combo521,candyRows561,open521:openRegions.map(([reg])=>reg),onlyHits:WCATCH505,R,now,frame,chByIdx,arrival:n=>forecast.timeOf(n),count:periodCount,clock:n=>etaFor(n)?.clock||'当前环境',shIdx,regions:regs.filter(r=>WREG==='all'||r.reg===WREG),rows,period:WPERIOD,qExactMap,qByAtMap,qLen,
     rewind,owner,reg:WREG,unlocked,complete,allUnlocked,patternZone:SNAP.patternZone??null,nextGap};
   wildView.timed=forecast.timed;wildView.cut=forecast.cut;
+  if(summary719){
+    const current=periodSummary(WPERIOD);
+    wildView.samples719=current.samples;
+    wildView.booked719=current.booked;
+    wildView.periodButton719=periodButton;
+    wildView.allBooked719=current.booked.length>0&&!current.free.length;
+    wildView.nextFree719=()=>{
+      for(let i=WPERIOD+1;i<periodCount;i++)if(periodSummary(i).samples.length)return i;
+      return -1;
+    };
+  }
   wildView.hasCandy690=hasDeadCandy561;wildView.snap690=SNAP;
   wildView.more690=!!(smart690&&more690);
   wildView.auto690=!!pref.autoPriority441;wildView.skip690=[pref.skipAt690,...(pref.skipped690||[])];wildView.active690=activeLock;
@@ -7809,8 +7950,8 @@ function wildPanel(){syncSnipeLog();const W=D.wild;if(!W||!SNAP)return '';const 
   <p>队列按野生序号自动切图，只替换野生序号相同的目标。游走、活动、传说区域和训练家战不消耗普通野生序号。</p></details></div>`;
   const book=!guide105&&!editing?snipeBook(SNAP,snipeLog):'';
   const modes='<div id="hunt-special">'+huntMarkup()+'</div>';
-  const pickHtml=!editing&&huntByPeriod&&!guide105?h+modes+book:modes+h+book;
-  return queueHtml+'</div><div data-order="挑选目标">'+pickHtml+(editing||guide105?'':ordinaryPanel506(owner)+livingCard679)+'</div></section>';
+  const pickHtml=editing?h:huntByPeriod&&!guide105?h+modes+book:modes+h+book;
+  return queueHtml+'</div><div data-order="挑选目标"'+(queueOpen?' hidden':'')+'>'+pickHtml+(editing||guide105?'':ordinaryPanel506(owner)+livingCard679)+'</div></section>';
 }
 
 // Keep the existing controls and their event handlers. Closed sections have no
@@ -9962,7 +10103,11 @@ function placeMegaDetail(scroll){const d=document.querySelector('#main .mdet');c
 pcpAppBus588.on(window,'resize',()=>{clearTimeout(window.__mdt);window.__mdt=setTimeout(()=>placeMegaDetail(false),120)});
 pcpAppBus588.on(document,'change',e=>{if(!e.target)return;if(e.target.id==='wch'){WMAP='';WCH=null;const v=e.target.value;const C=(D.wild&&D.wild.ch||[]).find(x=>x.label===v);if(C){WMAP=C.routes[0]?C.routes[0].nm:'';}MSCROLL=false;render()}if(e.target.id==='wmap'){WMAP=e.target.value;MSCROLL=false;render()}});
 pcpAppBus588.on(document,'change',e=>{
-  if(e.target.id==='wild-region'){WREG=e.target.value;WMAP='';WCH=null;if(!wildEdit)WPERIOD=0;wildQuery=''}
+  if(e.target.id==='ws-sort'){
+    wildNav719.sort=e.target.value;wildPage=0;updateWildResults();
+    document.getElementById('ws-sort')?.focus({preventScroll:true});return;
+  }
+  if(e.target.id==='wild-region'){WREG=e.target.value;WMAP='';WCH=null;wildQuery=''}
   else if(e.target.id==='wild-owned')saveWildFilt(e.target.value);
   else return;
   wildPage=0;MSCROLL=false;render();
@@ -10015,7 +10160,8 @@ pcpAppBus588.document.addEventListener('click',e=>{
 });
 pcpAppBus588.on(document,'click',e=>{const b=e.target&&e.target.closest&&e.target.closest('[data-wmap]');if(!b)return;WMAP=b.getAttribute('data-wmap')||'';WCH=+b.getAttribute('data-wci');render();pcpScrollWild()});
 pcpAppBus588.document.addEventListener('click',e=>{
-  if(e.target.closest('[data-wq-back]')){defaultWild105();render();
+  if(e.target.closest('[data-wq-back]')){
+    const back=wildNav719.fromQueue,i=WPERIOD;defaultWild105();wildNav719.queue=back;WPERIOD=i;render();
     document.querySelector('[data-wq-panel],[data-wlock-card]')?.scrollIntoView({block:'center'});return;
   }
   const direct=e.target.closest('[data-wq-open]');
@@ -10023,6 +10169,10 @@ pcpAppBus588.document.addEventListener('click',e=>{
   const go=direct||e.target.closest('[data-wq-uid],[data-wlock-card]')?.querySelector('[data-wq-open]');
   const tab=e.target.closest('[data-wperiod]');
   if(!go&&!tab)return;
+  if(go&&!WQUEUE.items.some(x=>x.uid===go.dataset.editUid))return;
+  const fromQueue=wildNav719.queue;
+  if(tab&&wildView){wildView.species717=null;wildView.more690=false}
+  Object.assign(wildNav719,{list:!!tab,queue:false,fromQueue,clear:null});
   huntByPeriod=true;huntOpen=true;wildMode='all';wildEdit=go?.dataset.editUid||null;
   if(go){WREG='all';wildQuery='';saveWildFilt('all');guide105=false;WCATCH505=true;delay312=0}
   if(typeof WCANDY561!=='undefined'&&WCANDY561){WCANDY561=false;WCATCH505=true}
@@ -10031,10 +10181,18 @@ pcpAppBus588.document.addEventListener('click',e=>{
   requestAnimationFrame(()=>{
     const selected=document.querySelector('.edit105,.ws-period [aria-pressed=true]');
     selected?.focus({preventScroll:true});
-    selected?.scrollIntoView({block:go?'center':'nearest',inline:'center'});
+    document.querySelector('[data-wq-panel]')?.scrollIntoView({block:'start'});
   });
 });
-pcpAppBus588.on(document,'click',e=>{const b=e.target&&e.target.closest&&e.target.closest('[data-wlock],[data-wlock-cancel],[data-wlock-notice-x],[data-wq-del],[data-wq-clear]');if(!b)return;if(b.hasAttribute('data-wlock-notice-x'))dismissWildLockNotice();else if(b.hasAttribute('data-wq-clear'))clearWildLockQueue();else if(b.hasAttribute('data-wq-del'))removeWildLockQueueItem(b.getAttribute('data-wq-del'));else if(b.hasAttribute('data-wlock-cancel'))saveWildLock(null);else {const choice=WCHOICES[+b.dataset.wlock];if(choice)addWildLockQueueItem(choice)}MSCROLL=false;render()});
+pcpAppBus588.on(document,'click',e=>{
+  const b=e.target.closest?.('[data-wlock],[data-wlock-cancel],[data-wlock-notice-x],[data-wq-del]');
+  if(!b)return;
+  if(b.hasAttribute('data-wlock-notice-x'))dismissWildLockNotice();
+  else if(b.hasAttribute('data-wq-del'))removeWildLockQueueItem(b.getAttribute('data-wq-del'));
+  else if(b.hasAttribute('data-wlock-cancel'))saveWildLock(null);
+  else {const choice=WCHOICES[+b.dataset.wlock];if(choice)addWildLockQueueItem(choice)}
+  MSCROLL=false;render();
+});
 let BSCROLL=false;
 const headerObserver=new ResizeObserver(entries=>{
   const style=document.documentElement.style;
@@ -11120,6 +11278,7 @@ function setSnap(s,src){if(!s||!s.mons)return;if(!dataReady){pendingSnap={s,src}
   trainingView165=null;homeStoneCache=null;
   if($('#recalc-panel')){$('#recalc-panel').hidden=false;$('#recalc-all').hidden=false}
   if(ownerChanged588){
+    wildNav719.sort='smart';
     huntPanelState={};defaultWild105();stopJobs588();window.PCPReport669?.reset();window.PCPD?.clear?.();
     window.PCBossCalc584?.resetOwner?.();priorityUI633.reset();skillSpecs.clear();picked94=null;skillFailed='';
     // An empty box also ends the previous owner's manual trade selection.

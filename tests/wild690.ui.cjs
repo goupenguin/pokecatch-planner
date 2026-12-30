@@ -5,7 +5,7 @@ const play=require(process.env.PCP_PLAYWRIGHT||'playwright');
 const engine=process.env.ENGINE407||'chromium',shots=process.env.PCP_SHOTS;
 const root=path.resolve(process.env.PCP_PANEL690||'chrome'),manifest=JSON.parse(fs.readFileSync(path.join(root,'manifest.json')));
 const stamp=Date.UTC(2026,11,28,2);
-async function run(browser,width,height){
+async function openWild(browser,width,height){
   const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:shots?2:1,hasTouch:width<1000,timezoneId:'Asia/Shanghai'});
   page.setDefaultTimeout(5500);
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -47,6 +47,11 @@ async function run(browser,width,height){
     window.current690=s;PCP_APP.setSnap(s,'manual');
   },scenario);
   const loc=s=>page.locator(s).first(),tap=s=>loc(s)[width<1000?'tap':'click']();
+  return {page,errors,fixture,loc,tap};
+}
+module.exports=openWild;
+async function run(browser,width,height){
+  const {page,errors,fixture,loc,tap}=await openWild(browser,width,height);
   const shot=async name=>{
     if(!shots)return;
     fs.mkdirSync(shots,{recursive:true});
@@ -139,7 +144,8 @@ async function run(browser,width,height){
     await tap('.ws-period [data-wperiod="6"]');await loc('.ws-period [data-wperiod="6"][aria-pressed=true]').waitFor();
     assert(await loc('.ws-period [aria-pressed=true]').evaluate(b=>b.getBoundingClientRect().right<=innerWidth));
     await tap('.ws-period [data-wperiod="1"]');await loc('.ws-period [data-wperiod="1"][aria-pressed=true]').waitFor();
-    await tap('.ws-period [data-wperiod="0"]');await loc('.ws-lead[data-wstate=miss]').waitFor();
+    await tap('.ws-period [data-wperiod="0"]');await loc('#ws-sort').waitFor();
+    await tap('[data-ws-home]');await loc('.ws-lead[data-wstate=miss]').waitFor();
     await tap('[data-ws-species]');await loc('.wild-grid .wild-row').waitFor();
     await tap('.wild-grid [data-wq-add]');await loc(row).waitFor();
     assert.equal(String((await queued())[0].formId),id);
@@ -163,7 +169,7 @@ async function run(browser,width,height){
     console.error(errors,(await loc('#main').innerText()).slice(0,690));await shot('failure');throw err;
   }finally{await page.close()}
 }
-(async()=>{
+if(require.main===module)(async()=>{
   const browser=await play[engine].launch({headless:true});
   try{for(const size of [[390,844],[820,1180],[1280,800]])await run(browser,...size)}
   finally{await browser.close()}
