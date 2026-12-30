@@ -1,11 +1,10 @@
 {
-  "version": "6.5.66",
-  "summary": "培育屋加速前提醒靛莓果异色机会，练级优先有阶高等级。地下接着配四队保留已选成员。糖厂和对战塔按新增奖励开自动替换，喂糖满级后更快显示升阶入口。",
-  "sha256": "7430aa3f3c613942eefbe8d43d2e82ea6be076b1c60a35944260ff393d45b272",
-  "firefoxSha256": "19bdaebe198c991493811c7be0ec4971cf1ad7d95ecdf921dfd25b4260998238",
-  "userscriptSha256": "98141de639ee75fbe9ad4b8d3715cf55bfd47403572f4f46cb55e25df563cd75",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/b0d3dad7e938a90c5fb3758c8691ab70d6d9856f/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/b0d3dad7e938a90c5fb3758c8691ab70d6d9856f/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/b0d3dad7e938a90c5fb3758c8691ab70d6d9856f/pcplanner.user.js",
-  "revision": "b0d3dad7e938a90c5fb3758c8691ab70d6d9856f"
+  "version": "6.5.67",
+  "summary": "首领和地下等好友名单读完再配队，比较超时会重试。先选任一地下队再配四队，保留已选成员和起层。培育屋换亲本或库存变化后需重新确认。连续刷新可随时停止，同一更新只自动重载一次。",
+  "sha256": "340b100d18d3842686ed5e3cc2a0a416faa1f0ee36c71f1ed38618e947019d92",
+  "firefoxSha256": "cecb0b0a15e02c686c37b81abb46f8c8a8b0eee3492132f92e2e25a1f6de18a3",
+  "userscriptSha256": "cea9ab34afd3852a6384b2c7fc1e4332bab7d75cb48a05b036c7d50fc9d365ca",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
