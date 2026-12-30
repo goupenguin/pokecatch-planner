@@ -8331,6 +8331,16 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
      const want=limit!=null?Math.min(free,Math.max(0,limit)):free;
      if(want<=0)return {open,used:pen.length,free,picks:[]};
      const teamSet=new Set((snap.team||[]).map(String));
+     // Only score the levels competing for an open slot. Ranks take priority,
+     // then level. Within a level keep the existing daily and family preferences.
+     const levels=new Array(60);
+     for(const m of snap.mons){
+       if(!m||m.u==null||String(m.u).startsWith('f:')||m.lent||m.borrowed||m.link89||
+          (m.w&&m.w!=='box')||teamSet.has(String(m.u))||+m.i===132||
+          !Number.isInteger(+m.l)||+m.l<70||+m.l>=100)continue;
+       (levels[(+m.r>0?30:0)+(+m.l-70)]??=[]).push(m);
+     }
+     if(!levels.some(Boolean))return {open,used:pen.length,free,picks:[]};
      const sp=D?.species?.sp||{};
      const evoFrom=D?.evo?.from||{};
      const typeZh=globalThis.PCPCombatCore569?.TYPE_ZH||{normal:'一般',fire:'火',water:'水',grass:'草',electric:'电',ice:'冰',fighting:'格斗',poison:'毒',ground:'地面',flying:'飞行',psychic:'超能力',bug:'虫',rock:'岩石',ghost:'幽灵',dragon:'龙',dark:'恶',steel:'钢',fairy:'妖精'};
@@ -8376,61 +8386,58 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
        famCache.set(b,cur);return cur;
      };
      const penFams=new Set(pen.filter(m=>+m.i!==132).map(m=>famRoot(m.i)));
-     const rows=[];
-     for(const m of snap.mons){
-       if(!m||m.u==null||String(m.u).startsWith('f:'))continue;
-       if((m.w&&m.w!=='box')||m.link89||teamSet.has(String(m.u)))continue;
-       if(+m.i===132||(+m.l||1)>=100)continue;
-       const k=m.i+':'+Number(!!m.s),coreInfo=coreMap.get(k),coreTot=coreInfo?.tot||0;
-       const r=+m.r||0,lv=+m.l||1;
-       const maxTaste=Math.max(0,...Object.values(m.taste?.up||{}).map(Number));
-       const isMega=+m.i>=70000,isLeg=!!sp[m.i]?.L;
-       let sc=0;
-       const tags=[];
-       if(todayCandy&&coreInfo?.candy.includes(todayCandy)){
-         sc+=45000;tags.push('今日'+typeZh[todayCandy]+'糖厂');
-       }else if(upcomingCandy.size&&coreInfo?.candy.some(t=>upcomingCandy.has(t))){
-         const hitT=coreInfo.candy.find(t=>upcomingCandy.has(t));
-         sc+=28000;tags.push('近期'+typeZh[hitT]+'糖厂');
+     const picks=[],usedFams=new Set(penFams),usedUids=new Set();
+     for(let level=levels.length-1;level>=0&&picks.length<want;level--){
+       if(!levels[level])continue;
+       const rows=[];
+       for(const m of levels[level]){
+         const k=m.i+':'+Number(!!m.s),coreInfo=coreMap.get(k),coreTot=coreInfo?.tot||0;
+         const r=+m.r||0,lv=+m.l||1;
+         const maxTaste=Math.max(0,...Object.values(m.taste?.up||{}).map(Number));
+         const isMega=+m.i>=70000,isLeg=!!sp[m.i]?.L;
+         let sc=0;
+         const tags=[];
+         if(todayCandy&&coreInfo?.candy.includes(todayCandy)){
+           sc+=45000;tags.push('今日'+typeZh[todayCandy]+'糖厂');
+         }else if(upcomingCandy.size&&coreInfo?.candy.some(t=>upcomingCandy.has(t))){
+           const hitT=coreInfo.candy.find(t=>upcomingCandy.has(t));
+           sc+=28000;tags.push('近期'+typeZh[hitT]+'糖厂');
+         }
+         if(todayBoss&&coreInfo?.bloc.includes(todayBoss)){
+           sc+=35000;if(tags.length<2)tags.push('今日方块主力');
+         }
+         if(nextUg.size&&coreInfo?.ug.some(b=>nextUg.has(b))){
+           sc+=18000;if(tags.length<2)tags.push('今日地下');
+         }
+         if(coreTot>0){sc+=100000+coreTot*500;if(tags.length<2)tags.push('终极核心')}
+         if(nursery&&shinySet&&hasDitto&&!m.noEgg&&!m.protected&&+m.i!==90225){
+           const baby=nursery.pairs?.[m.i];
+           if(baby){
+             const extra=nursery.variants?.[baby]||[];
+             const missShiny=!shinySet.has(+baby)||extra.some(n=>!shinySet.has(+n))||((+m.i===25||+m.i===26)&&!shinySet.has(17201));
+             if(missShiny){sc+=15000+(m.s?6000:0);if(tags.length<2)tags.push('缺闪蛋')}
+           }
+         }
+         if(r>=5){sc+=25000;if(tags.length<2)tags.push('5阶')}
+         else if(r>0){sc+=r*4000;if(tags.length<2)tags.push(r+'阶')}
+         if(maxTaste>=24.5){sc+=12000;if(tags.length<2)tags.push('满口味')}
+         else if(maxTaste>9.5){sc+=4000}
+         if(m.s){sc+=8000;if(!tags.length)tags.push('闪光')}
+         if(isMega||isLeg){sc+=6000;if(tags.length<2)tags.push(isMega?'超级':'传说')}
+         if(m.fav)sc+=3000;
+         sc+=Math.min(95,lv)*10;
+         rows.push({mon:m,score:sc,fam:famRoot(m.i),reason:tags.slice(0,2).join('·')||'高潜力待满级'});
        }
-       if(todayBoss&&coreInfo?.bloc.includes(todayBoss)){
-         sc+=35000;if(tags.length<2)tags.push('今日方块主力');
-       }
-       if(nextUg.size&&coreInfo?.ug.some(b=>nextUg.has(b))){
-         sc+=18000;if(tags.length<2)tags.push('今日地下');
-       }
-       if(coreTot>0){sc+=100000+coreTot*500;if(tags.length<2)tags.push('终极核心')}
-       if(nursery&&shinySet&&hasDitto&&!m.noEgg&&!m.protected&&+m.i!==90225){
-         const baby=nursery.pairs?.[m.i];
-         if(baby){
-           const extra=nursery.variants?.[baby]||[];
-           const missShiny=!shinySet.has(+baby)||extra.some(n=>!shinySet.has(+n))||((+m.i===25||+m.i===26)&&!shinySet.has(17201));
-           if(missShiny){sc+=15000+(m.s?6000:0);if(tags.length<2)tags.push('缺闪蛋')}
+       rows.sort((a,b)=>b.score-a.score||String(a.mon.u).localeCompare(String(b.mon.u)));
+       for(const otherFamily of [true,false]){
+         for(const row of rows){
+           if(picks.length>=want)break;
+           const uid=String(row.mon.u);
+           if(usedUids.has(uid)||otherFamily&&usedFams.has(row.fam))continue;
+           usedFams.add(row.fam);usedUids.add(uid);
+           picks.push({mon:row.mon,reason:row.reason});
          }
        }
-       if(r>=5){sc+=25000;if(tags.length<2)tags.push('5阶')}
-       else if(r>0){sc+=r*4000;if(tags.length<2)tags.push(r+'阶')}
-       if(maxTaste>=24.5){sc+=12000;if(tags.length<2)tags.push('满口味')}
-       else if(maxTaste>9.5){sc+=4000}
-       if(m.s){sc+=8000;if(!tags.length)tags.push('闪光')}
-       if(isMega||isLeg){sc+=6000;if(tags.length<2)tags.push(isMega?'超级':'传说')}
-       if(m.fav)sc+=3000;
-       sc+=Math.min(95,lv)*10;
-       rows.push({mon:m,score:sc,fam:famRoot(m.i),reason:tags.slice(0,2).join('·')||'高潜力待满级'});
-     }
-     rows.sort((a,b)=>b.score-a.score||String(a.mon.u).localeCompare(String(b.mon.u)));
-     const picks=[],usedFams=new Set(penFams),usedUids=new Set();
-     for(const row of rows){
-       if(picks.length>=want)break;
-       if(usedFams.has(row.fam))continue;
-       usedFams.add(row.fam);usedUids.add(String(row.mon.u));
-       picks.push({mon:row.mon,reason:row.reason});
-     }
-     for(const row of rows){
-       if(picks.length>=want)break;
-       if(usedUids.has(String(row.mon.u)))continue;
-       usedUids.add(String(row.mon.u));
-       picks.push({mon:row.mon,reason:row.reason});
      }
      return {open,used:pen.length,free,picks};
    },

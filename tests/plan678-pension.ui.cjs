@@ -24,10 +24,10 @@ async function prepare407(page){
     const extraBox=[
       mk(132,'ditto_n',30,1,false,{h:'atk',up:{},sw:{},n:0}),
       mk(132,'ditto_s',25,2,true,{h:'atk',up:{},sw:{},n:0}),
-      mk(73831,'pg_lv',60,5,true,{h:'spa',up:{atk:25},sw:{},n:25}),
+      mk(73831,'pg_lv',87,5,true,{h:'spa',up:{atk:25},sw:{},n:25}),
       mk(647,'kel_lv',72,5,true),
-      mk(717,'yv_lv',55,4,true),
-      mk(10,'cat_lv',5,0,false,{h:'atk',up:{},sw:{},n:0})
+      mk(717,'yv_lv',78,4,true),
+      mk(10,'cat_lv',39,5,true,{h:'atk',up:{},sw:{},n:0})
     ];
     const ugMon=mk(483,'dia_ug',100,5,true);
     mock.mons=[...freeTeam,...extraBox];
@@ -215,7 +215,7 @@ async function test(engine,width,height){
     await fillBtn.click();
     await page.waitForFunction(()=>mock.pension.mons.length===4,{timeout:8000});
     const inPen=await page.evaluate(()=>mock.pension.mons.map(x=>x.mon.uid));
-    assert(inPen.includes('pg_lv')&&inPen.includes('kel_lv')&&inPen.includes('yv_lv'),'filled 3 highest-priority leveling mons');
+    assert.deepEqual(inPen,['ditto_s','pg_lv','yv_lv','kel_lv'],'ranked, in descending level order');
     assert(!inPen.includes('cat_lv'),'skipped low-priority Caterpie');
     assert(!inPen.includes('ditto_n'),'skipped normal Ditto');
     await checkOverflow('pension-full');

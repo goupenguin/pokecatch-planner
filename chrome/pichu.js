@@ -321,9 +321,35 @@ PCP.pensionKey528=(snap,D,pens)=>{
   return JSON.stringify(rows);
 };
 
-// Check only the next serial. Never pause the game, mutate the save or auto-choose a parent.
+// A native acceleration berry can finish one egg. A hold can fill every free
+// slot, up to four berries per callback. Do not wait for the animation to finish.
+const minutes710={'berry-oran':5,'berry-pecha':15,'berry-sitrus':30};
+function fruitRisk710(s,key,kind){
+  const minutes=minutes710[kind];
+  if(!minutes||!s?.seed||eggServerOn(s)||s.eggEstimated165||s.eggWait165||s.lockOnly||
+     !Number.isSafeInteger(s.eggLaid)||s.eggLaid<0)return null;
+  const room=Math.min(4,s.incubators||1)-(s.eggs?.length||0);
+  if(room<=0||s.belue>=room)return null;
+  const seq=getSequence166(s,key);
+  if(!seq?.masks.length)return null;
+  // Disjoint intervals for a normal parent (mask 14) and a shiny one (8).
+  const candidates=seq.masks.slice(0,room);
+  if(!candidates.some((m,i)=>i>=(s.belue||0)&&(m===14||m===8)))return null;
+  const parents=pensionParents207(s);
+  if(parents.ditto!==1||!parents.colors.length||parents.questOnly)return null;
+  const plain=futureEggs207(s,seq,room,parents);
+  const boosted=futureEggs207({...s,belue:room},seq,room,parents);
+  const at=plain.findIndex((x,i)=>!x.boost&&x.result===false&&boosted[i].result===true);
+  if(at<0)return null;
+  const elapsed=s.eggTick?Math.max(0,Date.now()-s.eggTick):0;
+  const now=at===0&&(!Number.isFinite(s.eggProgress)||s.eggProgress*eggMs+elapsed+minutes*60000>=eggMs);
+  const stamp=JSON.stringify([s.seed.since,s.seed.id,s.eggLaid,s.belue,room,kind,s.items?.[kind],
+    s.mons.filter(m=>m.w==='pension').map(m=>[m.u,m.i,m.s,m.noEgg])]);
+  return {now,stamp,stock:+s.items?.['belue-berry']||0};
+}
+// Never pause the game, mutate the save or auto-choose a parent.
 function guard305(read,key,dead,fresh){
-  let cachedTag='',hit=false,noticed='',dialog=null,permit=null,drag=null;
+  let cachedTag='',hit=false,noticed='',dialog=null,permit=null,drag=null,hold=null,guardTag='';
   function next(s){
     if(!s?.seed||!key||s.lockOnly||s.johtoEgg183===false||s.eggEstimated165||!Number.isSafeInteger(s.eggLaid)||s.eggLaid<0)return '';
     const tag=(s.seed.since||'')+':'+(s.seed.id||'')+':'+s.eggLaid;
@@ -336,28 +362,34 @@ function guard305(read,key,dead,fresh){
   const pen=s=>s.mons?.filter(m=>m.w==='pension')||[];
   const risky=p=>p.some(wrong)||p.filter(m=>+m.i===132).length>1;
   const close=()=>{const d=dialog;dialog=null;d?.close();d?.remove()};
-  function warn(s,action,reason,yes){
+  function warn(s,action,reason,yes,berry=null){
     close();
     const d=dialog=document.createElement('dialog');
-    d.dataset.pcp='guard305';d.dataset.serial=next(s);d.setAttribute('aria-labelledby','pcp-guard305-title');
+    d.dataset.pcp=berry?'berry710':'guard305';guardTag=berry?berry.stamp:next(s);d.setAttribute('aria-labelledby','pcp-guard305-title');
     d.style.cssText='position:fixed;inset:0;margin:auto;width:min(340px,91vw);max-height:88dvh;box-sizing:border-box;padding:16px;border:2px solid #ffc75c;border-radius:16px;background:#15243b;color:#fff;font:500 15px/1.5 system-ui;text-align:left;overflow:auto;box-shadow:0 10px 50px #0009';
     const make=(tag,text,css)=>{const el=document.createElement(tag);el.textContent=text;el.style.cssText=css;d.append(el);return el};
-    make('div','⚠ 下一颗有机会出刺刺耳皮丘','color:#ffd16f;font-weight:800;font-size:17px').id='pcp-guard305-title';
+    make('div',berry?'✨ 先喂靛莓果？':'⚠ 下一颗有机会出刺刺耳皮丘','color:#ffd16f;font-weight:800;font-size:17px').id='pcp-guard305-title';
     make('div','第 '+(s.eggLaid+1)+' 颗 · '+reason,'margin:9px 0');
-    make('div','只留一只百变怪，搭配皮卡丘或雷丘。'+(s.eggWait165?'待发奖励蛋也可能占用蛋序。':''),'color:#bfe9fe');
-    if(yes)make('b','确定要错过这次机会吗？','display:block;margin-top:10px');
+    if(berry)make('div',berry.stock?'先给百变怪喂 1 颗靛莓果，再加速产蛋。还剩 '+berry.stock+' 颗。':'背包里没有靛莓果。可以先取消，补到果子后再加速。','color:#bfe9fe');
+    else make('div','只留一只百变怪，搭配皮卡丘或雷丘。'+(s.eggWait165?'待发奖励蛋也可能占用蛋序。':''),'color:#bfe9fe');
+    if(yes)make('b',berry?'确定不喂靛莓果，直接产蛋吗？':'确定要错过这次机会吗？','display:block;margin-top:10px');
     const button=(txt,cb,style)=>{
       const el=make('button',txt,'display:block;box-sizing:border-box;width:100%;min-height:46px;margin-top:10px;border-radius:10px;font:inherit;cursor:pointer;'+style);
       el.type='button';el.onclick=e=>{e.stopPropagation();close();cb?.()};return el;
     };
-    const cancel=button(yes?'取消，保留机会':'知道了，去调整',null,'background:#90e8d4;color:#0a2834;border:0;font-weight:800');
+    const cancel=button(berry?'取消加速':yes?'取消，保留机会':'知道了，去调整',null,'background:#90e8d4;color:#0a2834;border:0;font-weight:800');
     if(yes)button('仍要'+action,yes,'background:transparent;color:#ffd4c6;border:1px solid #ba8175');
+    d.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close()}};
     d.oncancel=e=>{e.preventDefault();close()};document.body.append(d);d.showModal();cancel.focus({preventScroll:true});
   }
   function refresh(){
-    if(off()){close();return}
+    if(off()){stopHold();close();return}
+    if(dialog?.dataset.pcp==='berry710'){
+      if(!document.querySelector('#screen-pension.active'))close();
+      return;
+    }
     const s=read(),tag=next(s);
-    if(dialog&&dialog.dataset.serial!==tag)close();
+    if(dialog&&guardTag!==tag)close();
     if(!tag||tag===noticed||dialog||!s.mons)return;
     const p=pen(s);
     if(!s.eggWait165&&(!risky(p)||!p.some(m=>+m.i===132)))return;
@@ -379,8 +411,60 @@ function guard305(read,key,dead,fresh){
     if(wrong(m)||+m.i===132&&risky([...rest,m])||swap&&risky([...rest,m])&&!risky(p))
       return [swap?'替换':'寄放','这次操作可能让其他亲本占用这颗蛋。',uid,m.i];
   }
+  function stopHold(){
+    if(hold)clearTimeout(hold.timer);
+    hold=null;
+  }
+  function once(el){
+    permit=el;try{el.click()}finally{permit=null}
+  }
+  function guardBerry(e,el){
+    if(e.type==='pointerdown'&&e.button!==0)return;
+    const kind=el.dataset.berry;
+    const readEgg=()=>fresh?fresh(true):read();
+    const s=readEgg(),first=fruitRisk710(s,key,kind);
+    if(!first&&!hold&&!dialog)return;
+    e.preventDefault();e.stopImmediatePropagation();
+    if(dialog||hold||!first)return;
+    const panel=el.closest('#screen-pension.active');
+    const button=()=>!off()&&panel.isConnected&&panel.classList.contains('active')&&
+      panel.querySelector('#pen-berries button[data-berry="'+kind+'"]:not(:disabled)');
+    const check=(snap,risk)=>{
+      if(!risk?.now)return false;
+      stopHold();
+      warn(snap,'直接产蛋','按当前亲本推算，用靛莓果才会闪。现在加速就会错过。',()=>{
+        const target=button(),current=readEgg();
+        const latest=fruitRisk710(current,key,kind);
+        if(target&&latest?.now&&latest.stamp===risk.stamp)once(target);
+      },risk);
+      return true;
+    };
+    if(check(s,first))return;
+    // Keep native taps and hold speed. Only take over when a hold can cross
+    // an unprotected egg. Each repeat requires the previous native receipt.
+    if(e.type!=='pointerdown'){if(!e.detail)once(el);return}
+    const job=hold={id:e.pointerId,timer:0};
+    let last=s,delay=380,batch=1,fast=0;
+    const repeat=()=>{
+      if(hold!==job)return;
+      for(let i=0;i<batch;i++){
+        const b=button(),v=readEgg();
+        if(!b||!v||PCP.ugOwner(v)!==PCP.ugOwner(last)||v.items?.[kind]!==last.items?.[kind]-1||
+           v.eggLaid<last.eggLaid||v.eggLaid>last.eggLaid+1||v.eggWait165||dialog){stopHold();return}
+        if(check(v,fruitRisk710(v,key,kind)))return;
+        last=v;once(b);
+      }
+      delay=Math.max(50,delay*.75);
+      if(delay===50&&++fast%8===0)batch=Math.min(4,batch+1);
+      if(hold===job)job.timer=setTimeout(repeat,delay);
+    };
+    once(el);
+    if(hold===job&&e.isTrusted)job.timer=setTimeout(repeat,delay);else stopHold();
+  }
   function intercept(e){
     if(permit===e.target&&e.type==='click'){permit=null;return}
+    const berry=e.target?.closest?.('#screen-pension.active #pen-berries button[data-berry]');
+    if(berry&&!berry.disabled&&!off())return guardBerry(e,berry);
     const el=e.target?.closest?.('#pen-grid .pc-cell[data-uid],#pen-res .pen-res[data-uid],#pen-eggs .pen-egg.ready[data-egg]');
     if(!el||!el.closest('#screen-pension.active')||off()||el.disabled||e.target.closest('.tip-host')||el.classList.contains('ug-out'))return;
     const s=fresh?.()||read(),tag=next(s);if(!tag)return;
@@ -400,12 +484,13 @@ function guard305(read,key,dead,fresh){
     });
   }
   function up(e){
+    if(hold?.id===e.pointerId)stopHold();
     const a=drag;drag=null;
     if(!a||a.id!==e.pointerId||off()||Math.hypot(a.x-e.clientX,a.y-e.clientY)<10)return;
     if(!document.elementFromPoint(e.clientX,e.clientY)?.closest('#pen-res'))return;
     const s=read();if(next(s)===a.tag)warn(s,'','已拦住拖放。如要继续，请点选寄放并确认。');
   }
-  const handlers={click:intercept,pointerdown:intercept,pointerup:up,pointercancel:()=>{drag=null}};
+  const handlers={click:intercept,pointerdown:intercept,pointerup:up,pointercancel:()=>{drag=null;stopHold()},blur:e=>{if(e.target===window)stopHold()},pagehide:stopHold};
   for(const [type,fn] of Object.entries(handlers))window.addEventListener(type,fn,true);
   return ()=>{if(dead())for(const [type,fn] of Object.entries(handlers))window.removeEventListener(type,fn,true);refresh()};
 }

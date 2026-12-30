@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "6.5.65",
-  "description": "地下四队一起配时，会比较借宠后把主力调给另一队的总收益。确认派出前能看到队员调到了哪一队。",
+  "version": "6.5.66",
+  "description": "培育屋加速前提醒靛莓果异色机会，练级优先有阶高等级。地下接着配四队保留已选成员。糖厂和对战塔按新增奖励开自动替换，喂糖满级后更快显示升阶入口。",
   "browser_specific_settings": {
     "gecko": {
       "id": "{b527ddfa-b202-4855-9cf2-3094e3c1ab10}",
