@@ -385,6 +385,7 @@ pcpAppBus588.on(document,'click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;pcpAppBus588.on(document,'click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b||b.disabled||b.getAttribute('aria-disabled')==='true')return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(e){report588('bridge.reset',e)}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   pcpAppBus588.on(window,'message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['6.5.53','地下四队按实际出发序号比较好友支援，确认页显示派出顺序。'],
   ['6.5.52','联盟和能量方块按实际队员复用已核实的战斗，地下好友支援保留逐个站位复核。'],
   ['6.5.51','快筛记住手输搜索，同组多只异色显示等级。换队按实际回执继续，减少重复计算'],
   ['6.5.50','闪光狙击先看一只主推和两只备选。全自动先补图鉴，再按毕业队、Mega、种族值、多形态和交换热度挑能多留的异色。换经验糖只手动预约。'],
@@ -3809,10 +3810,14 @@ function supportCard689(plan,roster){
       state.at=Date.now();
       if(TAB!=='ug'||!ugDemand89||!SNAP||PCP.ugOwner(SNAP)!==owner||ugView().stamp()!==stamp||
          xp689!=null&&ugView().fixedStamp646()!==xp689)return;
+      const ordered=Number.isSafeInteger(result?.sequence)&&SNAP.localUnder689&&SNAP.under?.seqKnown252!==false&&
+        result.sequence===SNAP.under.seq&&rows.length>1&&result.checked689===[0,1,2,6,24][rows.length];
       if(result?.ok&&result.owner===owner&&result.stamp===stamp&&
-         (result.empty||Array.isArray(result.rows)&&result.rows.length===rows.length&&result.rows.every((r,i)=>
-           r.b===rows[i].b&&r.bay===rows[i].bay&&r.start===rows[i].start&&r.mons?.length===3&&r.mons.every(m=>Number.isInteger(m.i)))))
-        state.result=result;
+         (result.empty||Array.isArray(result.rows)&&result.rows.length===rows.length&&
+          new Set(result.rows.map(r=>r?.bay)).size===rows.length&&result.rows.every((r,i)=>{
+            const source=ordered?rows.find(o=>o.bay===r?.bay):rows[i];
+            return source&&r?.b===source.b&&r.bay===source.bay&&r.start===source.start&&r.mons?.length===3&&r.mons.every(m=>Number.isInteger(m.i));
+          })))state.result=result;
       if(!document.hidden)render();
     };
     state.timer=setTimeout(()=>finish(null),18000);
@@ -3835,7 +3840,7 @@ function supportCard689(plan,roster){
     (m.s?'<div>图鉴 +'+Math.round(C.ugShinyBonus689(m,SH)*100)+'%</div>':'')+'</div>';
   return header+'<p>本轮 '+rows.length+' 队，'+(result.borrow?'借 '+Number(result.borrow)+' 只':'建议用自有队')+
     '。'+esc(PCP.ugGoals[goal])+'预计'+esc(change)+'。</p>'+
-    '<p class="sub">'+(Number.isSafeInteger(result.sequence)?'按下方顺序预读了这批队伍的战斗。换顺序后需要重算。':'未核实本地出发序列，按平均收益比较。')+'</p>'+
+    '<p class="sub">'+(Number.isSafeInteger(result.sequence)?(result.checked689?'已比较 '+Number(result.checked689)+' 种出发顺序。按 '+result.rows.map(r=>(r.bay+1)+' 号').join(' → ')+' 派出。':'按下方顺序预读了这批队伍的战斗。')+'换顺序后需要重算。':'未核实本地出发序列，按平均收益比较。')+'</p>'+
     result.rows.map(r=>'<div class="remz" style="overflow-wrap:anywhere"><b>'+(r.bay+1)+' 号 · '+esc(BIOME[r.b]||r.b)+
       ' · 第 '+r.start+' 层出发</b>'+(Number.isFinite(r.floor)?'，预计通过第 '+(Number.isInteger(r.floor)?r.floor:r.floor.toFixed(1))+' 层':'')+
       '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-top:4px">'+r.mons.map(print).join('')+'</div></div>').join('')+
