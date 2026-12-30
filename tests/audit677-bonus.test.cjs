@@ -90,7 +90,18 @@ const cell={dataset:{uid:'f:A:O'},matches:()=>false,closest:q=>q==='.evt-lend-gr
 const picker={querySelector:()=>null,querySelectorAll:q=>q.includes('team')?[]:q.includes('pc-cell')?[cell]:[grid]};
 const helpers=ctx.read677;
 for(const source of ['direct','bridge']){
- if(source==='bridge'){delete ctx.Cloud;delete ctx.Game;helpers.install({...bridge,at:Date.now()})}
+ if(source==='bridge'){
+   delete ctx.Cloud;delete ctx.Game;
+   // FR709 stamps a bridge reply on the receiving side. An untagged
+   // reply, a prior game day or an expired render must not supply stats.
+   const today=P.ugDate(),now=Date.now();
+   for(const stale of [{at:now},{at:now,day:'2000-01-01'},{at:now-5000,day:today}]){
+     helpers.install({...bridge,...stale});
+     const card=helpers.friendRows472(picker)[0];
+     assert.equal(card.sb,undefined);assert.equal(card.taste,undefined);
+   }
+   helpers.install({...bridge,at:now,day:today});
+ }
  const mem=helpers.cloudRead566(source==='bridge'?bridge.list:[friend],settings,[],day);
  for(const rows of [helpers.friendRows472(picker),helpers.lendRows440(picker,[]),mem.rowsFor([])]){
    assert.equal(rows.length,1,source);const card=rows[0];
