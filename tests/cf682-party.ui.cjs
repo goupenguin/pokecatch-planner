@@ -15,7 +15,10 @@ async function test(browser,engine,w,h){
       },true);
       async function change(wanted){
         const ids=wanted.map(u=>g.S.mons.find(m=>m.uid===u).id);
-        const r=await test633.party(wanted,ids);
+        const kept=g.S.team.filter(u=>wanted.includes(u)),save=g.save,snapshots=[];
+        g.save=function(...args){snapshots.push(g.S.team.slice());return save.apply(this,args)};
+        const r=await test633.party(wanted,ids);g.save=save;
+        if(!snapshots.every(row=>kept.every(u=>row.includes(u))))throw Error('removed a retained member');
         const saved=saved633().team,slots=[...document.querySelectorAll('#team-slots > .slot')].map(s=>s.dataset.uid).filter(Boolean);
         if(!r.ok||saved.join()!==wanted.join()||slots.join()!==wanted.join())throw Error(JSON.stringify({wanted,saved,slots,r}));
         results.push(pressed.splice(0).length);
@@ -30,10 +33,12 @@ async function test(browser,engine,w,h){
       await change(original.slice(0,3));
       await change(original.slice(1,3).concat(original[0]));
       await change(original);
+      await change(original.slice(1).concat('m7'));
+      await change(['m2','m3','m1','m5','m7','m8']);
       return results;
     });
     console.log(engine,w,h,'native story edits',edits.join('/'));
-    assert.deepEqual(edits,[1,1,5,5,0,3,2,5]);
+    assert.deepEqual(edits,[1,1,5,5,0,3,2,5,2,3]);
     assert.deepEqual(p.errors,[]);
   }finally{await p.close()}
 }
