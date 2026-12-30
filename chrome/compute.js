@@ -2129,49 +2129,54 @@ function compareLend440(job,snap,roster,c,sh,rule){
   };
   const supply689=turns&&snap.under.plateOpen&&Number.isSafeInteger(snap.under.plateRemaining252)&&
     snap.under.plateRemaining252>0?snap.under.plateRemaining252:undefined;
-  const payout=(floor,samples,meta,bonus,full,fixed252=null,draw=null,estimate=null)=>{
-    let value=0;
-    const loot=full?{money:0,shards:0,rare:0,exp:0,evo:0,berry:0,fossil:0,plate:0,geodes:0,legend:0,mega:0,value:0}:null;
-    // Report the *same* sampled floors as the decision. Do not price a
-    // fractional mean floor, or apply friendship to geodes, plates or fossils.
-    const count=fixed252?1:samples.length;
-    for(let si=0;si<count;si++){
-      const f=fixed252?floor:samples[si];
-      let ev=prices.get(f);
-      if(!ev){ev=c.ugLootEV(f,start,snap.under);prices.set(f,ev)}
-      if(draw){
-        // The composite shop valuation stays an expectation. The known
-        // geode counts and individual item totals are the local rolls.
-        const {geo,totals252:t}=draw;
-        ev={...ev,...t,geode0:geo[0],geode1:geo[1],geode2:geo[2],geode3:geo[3],geode4:geo[4],
-          value:ev.value+(t.money-ev.money)+10000*(t.fossil-ev.fossil)};
+  const expected689=floor=>{
+    let ev=prices.get(floor);
+    if(!ev){ev=c.ugLootEV(floor,start,snap.under);prices.set(floor,ev)}
+    return ev;
+  };
+  const payout=(floor,samples,meta,bonus,full)=>{
+    let value=0,loot=null;
+    // Count every sample in its original order. Repeated finishes share
+    // only the price of that exact floor and friendship tier.
+    for(const f of samples){
+      const key=f*32+bonus;
+      let row=payMemo568.get(key);
+      if(!row){
+        const ev=expected689(f);
+        payMemo568.set(key,row={ev,value:PCP.ugLendPayout440(goal,ev,f,bonus)});
       }
-      if(loot){
-        value+=PCP.ugLendPayout440(goal,ev,f,bonus);
-        for(const k of ['money','shards','rare','exp','evo','berry','fossil','plate','value'])
-          loot[k]+=PCP.ugLendPayout440(k,ev,f,bonus)||0;
-        loot.geodes+=(ev.geode0||0)+(ev.geode1||0)+(ev.geode2||0)+(ev.geode3||0)+(ev.geode4||0);
-        loot.legend+=ev.geode3||0;loot.mega+=ev.geode4||0;
-      }else{
-        const pk=f*32+bonus;
-        let pv=payMemo568.get(pk);
-        if(pv===undefined){pv=PCP.ugLendPayout440(goal,ev,f,bonus);payMemo568.set(pk,pv)}
-        value+=pv;
+      value+=row.value;
+      if(full){
+        const items=row.loot??=PCP.ugLendTotals689(row.ev,bonus);
+        if(!loot)loot={...items};
+        else for(const k in items)loot[k]+=items[k];
       }
     }
-    if(loot)for(const k of Object.keys(loot))loot[k]/=count;
-    if(fixed252)return Number.isFinite(value)?{value,floor,loot,seconds:fixed252.seconds,fixed252,estimate}:null;
-    return Number.isFinite(value)?{value:value/count,floor,...(loot?{loot,range:reachRange(samples),seconds:meta.seconds||null,...depthStats308(samples)}:{})}:null;
+    const n=samples.length;
+    if(loot)for(const k of Object.keys(loot))loot[k]/=n;
+    return Number.isFinite(value)?{value:value/n,floor,...(loot?{loot,range:reachRange(samples),seconds:meta.seconds||null,...depthStats308(samples)}:{})}:null;
   };
   // Each floor has an independent local roll stream. Taking the last
   // available plate skips two rolls on later plate draws. Reprice those
   // drops without replaying the fight or changing its 96-trial reference.
   const fixedPrice689=(fixed,turn,bonus,estimate,left=supply689)=>{
     const floor=fixed.floor,key=(turn*1001+floor)*32+(left??0);
-    if(!known689.has(key))known689.set(key,PCP.ugPreview(snap,start,floor,turn,left));
-    const draw=known689.get(key);
-    if(supply689&&!draw)return null;
-    return payout(floor,null,null,bonus,true,{...fixed,night:!!sh.night,loot:draw},draw,estimate);
+    let row=known689.get(key);
+    if(!row){
+      const draw=PCP.ugPreview(snap,start,floor,turn,left);
+      if(supply689&&!draw)return null;
+      let ev=expected689(floor);
+      if(draw){
+        // Composite shop prices still include expected item values.
+        const {geo,totals252:t}=draw;
+        ev={...ev,...t,geode0:geo[0],geode1:geo[1],geode2:geo[2],geode3:geo[3],geode4:geo[4],
+          value:ev.value+(t.money-ev.money)+10000*(t.fossil-ev.fossil)};
+      }
+      known689.set(key,row={ev,draw,tiers:[]});
+    }
+    const result=row.tiers[bonus]??={value:PCP.ugLendPayout440(goal,row.ev,floor,bonus),loot:PCP.ugLendTotals689(row.ev,bonus)};
+    return Number.isFinite(result.value)?{...result,floor,seconds:fixed.seconds,estimate,
+      fixed252:{...fixed,night:!!sh.night,loot:row.draw}}:null;
   };
   const score=(team,bonus,full,turn=offset)=>{
     const n=full?96:16;

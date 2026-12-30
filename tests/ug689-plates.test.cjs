@@ -61,6 +61,43 @@ function solve(s,used={},prefs){
   console.log('PASS supply',s.under.plateRemaining252,s.ugGoal,'gain',best.gain,'order',best.dispatch689.join(','),'used',actual.map(x=>x.plateRolls).join(','),'calls',JSON.stringify(counted));
   return {probes,results,best,calls:{...counted}};
 }
+if(process.argv.includes('--measure')){
+  let prices=0,totals=0;
+  for(const [name,count] of [['ugLendPayout440',()=>prices++],['ugLendTotals689',()=>totals++]]){
+    const original=PCP[name];
+    if(original)PCP[name]=(...args)=>{count();return original(...args)};
+  }
+  const report=[];
+  for(const left of [1,3,17,0]){
+    const s=mk(left,'money');
+    const times=[];
+    let gain=null;
+    for(let j=0;j<9;j++){
+      for(const k in counted)counted[k]=0;
+      prices=totals=0;
+      const start=performance.now();
+      const probes=bases.map((team,i)=>PCP.loanTurns689({team},evalBay(s,i),local,[],null,s,i,4));
+      const best=PCP.jointDepartures689(probes,{},{bases689:bases});
+      times.push(performance.now()-start);
+      assert.equal(best.checked689,24);
+      if(j)assert.equal(gain,best.gain);
+      gain=best.gain;
+    }
+    report.push({left,prices,totals,first:times[0],ms:times.slice(1).sort((a,b)=>a-b)[4],gain,...counted});
+  }
+  console.log(JSON.stringify(report));
+  return;
+}
+// The vector path must match each scalar without multiplying plates,
+// geodes or fossils. The composite value always protects fossil prices.
+for(const bonus of [0,3,6,10,15])for(const f of [149,150,151,230,350,572.75]){
+  const ev=PCC.ugLootEV(f,start,mk(1).under),r=PCP.ugLendTotals689(ev,bonus);
+  for(const k of ['money','shards','rare','exp','berry','evo','plate','fossil','value'])
+    assert.equal(r[k],PCP.ugLendPayout440(k,ev,f,bonus));
+  assert.equal(r.legend,ev.geode3);
+  assert.equal(r.mega,ev.geode4);
+  assert.equal(r.geodes,ev.geode0+ev.geode1+ev.geode2+ev.geode3+ev.geode4);
+}
 const exhausted=solve(mk(0));
 const single=solve(mk(1));
 assert.deepEqual(single.calls,exhausted.calls);

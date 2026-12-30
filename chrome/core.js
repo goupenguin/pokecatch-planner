@@ -1432,11 +1432,24 @@ function lendOffers472(snap,target,fl,rows,selected,sp,day=ugDate()){
 }
 // At collection the game stochastically rounds money, shards and items.
 // Geodes, plates, fossils and depth get no multiplier, even for best friends.
+const lendItems440=['money','shards','rare','exp','berry','evo'];
 function ugLendPayout440(goal,ev,floor,bonus){
   const base=ugPayout161(goal,ev,floor);
   if(!bonus)return base;
   if(goal==='value')return base+Math.max(0,base-ev.fossil*10000)*bonus/100;
-  return ['money','shards','rare','exp','berry','evo'].includes(goal)?base*(1+bonus/100):base;
+  return lendItems440.includes(goal)?base*(1+bonus/100):base;
+}
+// Price a whole drop once. The "legend" counter records direct drops,
+// while the legend objective also credits the ordinary upgrade path.
+function ugLendTotals689(ev,bonus){
+  const mult=1+bonus/100;
+  const loot={};
+  for(const key of lendItems440)loot[key]=(ev[key]||0)*mult;
+  loot.fossil=ev.fossil||0;loot.plate=ev.plate||0;
+  loot.geodes=(ev.geode0||0)+(ev.geode1||0)+(ev.geode2||0)+(ev.geode3||0)+(ev.geode4||0);
+  loot.legend=ev.geode3||0;loot.mega=ev.geode4||0;
+  loot.value=ugLendPayout440('value',ev,0,bonus)||0;
+  return loot;
 }
 function ugPayout161(goal,ev,floor){
   if(goal==='legend')return ev.geode3+.03*(ev.geode2+.06*(ev.geode1+.10*ev.geode0));
@@ -5013,7 +5026,7 @@ const exports512={tasteCompare680,berryVisible510,berryGain510,berryStart510,ber
 if(G.PCP?.ugOwner&&G.PCP?.unpack&&G.PCP?.slim)Object.assign(G.PCP,exports512);
 else G.PCP=exports512;
 
-Object.assign(G.PCP,{sameSaveOwner702,loanTaste677,friendPage662,normalizePriorityFriends633,priorityGroups633,ugWallSeconds620,ugPeak611,tradePaidFee611,tradeCancelNote611,ugLendSave440,ugLendOffers440,ugLendPayout440,lendOffers472,syncedEventSlots560,ugResolveSlots,lowTide555,questItems,resetBox672,quickBox693,sameMonNoXp583,itemResetRules555,itemResetRows555,itemResetPlan555,wildOrdinalInfo556,wildDeadCandy561});
+Object.assign(G.PCP,{sameSaveOwner702,loanTaste677,friendPage662,normalizePriorityFriends633,priorityGroups633,ugWallSeconds620,ugPeak611,tradePaidFee611,tradeCancelNote611,ugLendSave440,ugLendOffers440,ugLendPayout440,ugLendTotals689,lendOffers472,syncedEventSlots560,ugResolveSlots,lowTide555,questItems,resetBox672,quickBox693,sameMonNoXp583,itemResetRules555,itemResetRows555,itemResetPlan555,wildOrdinalInfo556,wildDeadCandy561});
 G.PCP.casinoStone='通关卡洛斯后 · 密阿雷市游戏城推币机：每 3,300 次合资格投币排入中央展示位，推入有效奖槽后获得';
 // The game tests teamMons().map(baseOf) when building the map.
 const stoneTeams=new WeakMap();
