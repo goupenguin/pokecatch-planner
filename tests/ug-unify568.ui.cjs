@@ -285,13 +285,22 @@ async function runEngine(browser, engine) {
       Object.fromEntries([0, 1, 2, 3].map(b => [b, (window.real440.Game.S.eventTeams['under:' + b] || []).slice()]))
     );
     await page.locator('[data-batch8=cancel]').first().tap();
-    await page.waitForFunction(() => /已比较好友支援|已合入好友/.test(document.querySelector('[data-ug-unified568]')?.innerText || ''), null, { timeout: 8000 });
+    await page.locator('[data-ug-saved689]').waitFor({state:'visible',timeout:8000});
+    assert.match(await page.locator('[data-ug-saved689]').innerText(), /尚未派出/);
+    assert.doesNotMatch(await page.locator('[data-ug-teams]').innerText(), /收益|已比较|图鉴|预计/);
     const syncedIso = await page.evaluate(() =>
       Object.fromEntries([...document.querySelectorAll('[data-ug-team]')].map(el => [Number(el.dataset.ugBay), (el.dataset.ugUids || '').split(',')]))
     );
     for (let b = 0; b < 4; b++) {
       assert.deepEqual(syncedIso[b], dispatched[b], engine + ' ISO bay ' + b + ' synced after batch');
     }
+    assert.equal(await page.evaluate(()=>window.real440.Game.S.under.sent),0);
+    await page.evaluate(()=>{
+      const a=window.real440;
+      a.Game.S.eventTeams['under:1']=[];
+      a.Game.save(); a.Screens.underground.render();
+    });
+    await page.locator('[data-ug-saved689]').waitFor({state:'detached'});
     assert.deepEqual(errors, []);
     await page.close();
     console.log('PASS', engine, 'ISO hint + post-batch sync + solve161 floor override');
