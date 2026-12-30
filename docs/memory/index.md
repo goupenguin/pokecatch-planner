@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|WILD719|WILD717 WILD690 闪光狙击 七期 候选排序 队列 预约 改选 清空|chrome/app.js|tests/wild719.ui.cjs tests/wild690.ui.cjs tests/period479.test.cjs QA-WILD719.md|
 |PUSH717|PLAN693 65 68 VX588 推币 连投 回币 扣款 迟到 钱包 结算|chrome/push425.js|tests/push717.ui.cjs tests/push717-native.ui.cjs tests/casino540.ui.cjs QA-PUSH717.md|
 |REL69|6.5.69 MOVES715 FR716 禁招 换号 好友重试|chrome/app.js chrome/evtworker.js|QA-MOVES715.md QA-FR716.md|
 |FR716|STALE703 FR709 AUDIT677 借宠 迟到 旧消息 加载 超时 重试 游戏日|chrome/game.js chrome/worker.js|tests/stale703-worker.test.cjs tests/audit677-bonus.test.cjs tests/fr709-picker.ui.cjs QA-FR716.md|
