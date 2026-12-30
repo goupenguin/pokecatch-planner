@@ -50,7 +50,7 @@ async function run(browser,width,height){
   await page.locator('[data-normal506=add]').click();
   await page.locator('[data-normal506=add][aria-pressed=true]').waitFor();await button.waitFor();
   await page.fill('#query506','皮卡丘');await page.locator('#search506 button').click();
-  await page.waitForFunction(()=>PCP_APP.view506().rows===1&&!!document.querySelector('[data-normal-id="25"]'));
+  await page.waitForFunction(()=>PCP_APP.view506().rows===1&&document.querySelectorAll('[data-normal-id]').length===1&&!!document.querySelector('[data-normal-id="25"]'));
   assert.equal(await page.locator('[data-normal-id]').count(),1);
   await button.click();
   await page.waitForFunction(()=>PCP_APP.view506().q[0]?.[2]==='add');

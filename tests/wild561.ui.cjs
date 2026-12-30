@@ -92,6 +92,12 @@ process.env.ENGINE407=engine;
     // 2. Native #screen-adventure card [data-pcp="wild-native-guide"] on dead ordinal
     const setup=require('./heat515.ui.cjs');
     await setup(browser,390,async npage=>{
+      // HUD694 starts the team screen in clock mode. Enter the adventure
+      // screen before waiting for the full bar and its wild forecast.
+      await npage.evaluate(()=>{
+        document.querySelectorAll('.screen.active').forEach(x=>x.classList.remove('active'));
+        document.getElementById('screen-adventure').classList.add('active');
+      });
       await npage.waitForFunction(()=>window.__pcpWild?.next&&document.querySelector('[data-pcp=wildmod] b'));
       await npage.evaluate(({deadAt,startWildN,allDex,completedMons})=>{
         const S=JSON.parse(localStorage.getItem('gachamon-save-v1')||'{}');
@@ -102,8 +108,6 @@ process.env.ENGINE407=engine;
         for(const id of allDex)S.dex[id]={caught:1,shiny:id<=260};
         S.mons=completedMons;
         localStorage.setItem('gachamon-save-v1',JSON.stringify(S));
-        document.querySelectorAll('.screen.active').forEach(x=>x.classList.remove('active'));
-        document.getElementById('screen-adventure').classList.add('active');
         // Refresh snapshot & force dead ordinal on __pcpWild
         window.__pcpWild={...window.__pcpWild,ci:0,reg:'kanto',done:true,rate:1/1024,next:{at:deadAt,left:81},cur:{id:16,nm:'Route 1'}};
         if(typeof saveSnapshot!=='undefined'){

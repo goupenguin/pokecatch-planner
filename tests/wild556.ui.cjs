@@ -106,10 +106,14 @@ async function verifyNativeAndPlannerWildUI(){
     // 1. Native #screen-adventure [data-pcp="wild-native-guide"] & HUD [data-pcp=wildmod] via heat515 fixture
     const setup=require('./heat515.ui.cjs');
     await setup(browser,390,async page=>{
-      await page.waitForFunction(()=>window.__pcpWild?.next&&document.querySelector('[data-pcp=wildmod] b'));
+      // HUD694 starts the team screen in clock mode. Enter the adventure
+      // screen before waiting for the full bar and its wild forecast.
       await page.evaluate(()=>{
         document.querySelectorAll('.screen.active').forEach(x=>x.classList.remove('active'));
         document.getElementById('screen-adventure').classList.add('active');
+      });
+      await page.waitForFunction(()=>window.__pcpWild?.next&&document.querySelector('[data-pcp=wildmod] b'));
+      await page.evaluate(()=>{
         window.__pcpPaintWildNative556?.();
       });
       await page.waitForFunction(()=>document.querySelector('[data-pcp="wild-native-guide"]'));
