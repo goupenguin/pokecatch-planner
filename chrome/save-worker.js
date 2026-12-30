@@ -625,7 +625,7 @@ function cachedWild(save,needUp=true){
 // Keep one acknowledged base. A skipped reply, worker restart or mode
 // change always sends a complete base again. Compare actual values, not hashes.
 const emptyOrSame=(a,b)=>a===b||Array.isArray(a)&&!a.length&&Array.isArray(b)&&!b.length;
-let lockBase=null,lastLockSource=null,lastLockSnapshot=null;
+let lockBase=null,lastLockSource=null,lastLockSnapshot=null,lastOwner702=null;
 // Small subtrees fall below the fragment threshold. Compare parsed JSON
 // exactly, including key order and signed zero. Fall back on large/deep inputs.
 function sameSmall466(a,b){
@@ -762,7 +762,7 @@ self.onmessage=async event=>{
       eliteMemo588=null;
       decodedReady=wildReady=false;
       decodedSource=decodedValue=slimSnapshot=slimSave=slimSignature=slimCalcSig=null;
-      wildCached=smartPlan=candyPlan=null;lastLvAck566=0;lastLvVal566=null;lastWildAck566=0;lastWildVal566=null;
+      wildCached=smartPlan=candyPlan=lastOwner702=null;lastLvAck566=0;lastLvVal566=null;lastWildAck566=0;lastWildVal566=null;
       const state=save,identical=lastLockSource===state;
       // parseSave compares every byte except the top-level updatedAt number.
       const prev=lastLockSource;
@@ -772,8 +772,9 @@ self.onmessage=async event=>{
       lastLockSource=state;lastLockSnapshot=snapshot;slimSource174=rosterHash174=null;
       rosterPatch639=decodedPatch639=null;
       const {mons,dexCaught,dexLost,dexHere,dexNormal,...live}=snapshot;
-      const reuse=lockBase&&m.lockAck===lockBase.id&&(identical||stable&&lockBase.mons===snapshot.mons||sameCollection(snapshot,lockBase));
-      if(!reuse)lockBase=m.id>0?{id:m.id,mons,dexCaught,dexLost,dexHere,dexNormal}:null;
+      const reuse=lockBase&&m.lockAck===lockBase.id&&PCP.sameSaveOwner702(snapshot.seed,lockBase.seed)&&
+        (identical||stable&&lockBase.mons===snapshot.mons||sameCollection(snapshot,lockBase));
+      if(!reuse)lockBase=m.id>0?{id:m.id,seed:snapshot.seed,mons,dexCaught,dexLost,dexHere,dexNormal}:null;
       // Boss counters only. Lock-only mode never unpacks the box or plans a team.
       const z=state.adv?.zone,b=state.adv?.battle;
       let counters;
@@ -819,6 +820,9 @@ self.onmessage=async event=>{
       slimBlocks639=blocks639;
       slimHour221=m.pageHour221;slimEpoch221=epoch221;slimSave=save;slimDevice=m.device;slimSnapshot=snapshot;slimSignature=signature;slimCalcSig=calcSignature;
     }
+    const sameOwner702=PCP.sameSaveOwner702(snapshot.seed,lastOwner702);
+    if(!sameOwner702){wildReady=false;lvKey=null;smartPlan=null}
+    lastOwner702=snapshot.seed;
     let wild=null,lv=null,observation=null,pace=null,party=null;
     if(m.active){await dataReady();lvObservation=null;lvPace=null;try{wild=cachedWild(save,m.needWildUp!==false)}catch(_){}if(!m.quiet110)try{
       smartPlan??=self.PCC.smartCandyCache();
@@ -930,9 +934,9 @@ self.onmessage=async event=>{
     let delta;
     if((m.quiet110||m.delta174)&&m.patch123){
       const last=quietBase123,mons=snapshot.mons;
-      const owner=JSON.stringify(snapshot.seed);
+      const owner=snapshot.seed;
       quietBase123={id:m.id,owner,mons,...(blocks639?{dex:dexJSON175,signature,calcSignature}:{})};
-      if(last&&m.ack123===last.id&&owner&&owner===last.owner&&mons.length===last.mons.length){
+      if(last&&m.ack123===last.id&&PCP.sameSaveOwner702(owner,last.owner)&&mons.length===last.mons.length){
         const changes=[];
         if(last.mons!==mons){
           if(patch639?.prev===last.mons&&patch639.next===mons){
@@ -954,8 +958,9 @@ self.onmessage=async event=>{
         }
       }
     }
-    const lvReuse=!!(m.ref566&&lv&&m.ack123&&m.ack123===lastLvAck566&&lv===lastLvVal566);
-    const wildReuse=!!(m.ref566&&wild&&m.ack123&&m.ack123===lastWildAck566&&wild===lastWildVal566);
+    const canRefer=m.ref566&&m.ack123&&sameOwner702&&m.patch123!==false;
+    const lvReuse=!!(canRefer&&lv&&m.ack123===lastLvAck566&&lv===lastLvVal566);
+    const wildReuse=!!(canRefer&&wild&&m.ack123===lastWildAck566&&wild===lastWildVal566);
     lastLvAck566=lv?m.id:0;lastLvVal566=lv||null;
     lastWildAck566=wild?m.id:0;lastWildVal566=wild||null;
     self.postMessage({type:'result',id:m.id,why:m.why,save:pageSave,snapshot,...(delta?{delta}:{}),signature,calcSignature,...(wildReuse?{wildRef:m.ack123}:{wild}),...(lvReuse?{lvRef:m.ack123}:{lv}),observation,pace,...(m.quiet110?{quiet110:true}:{})});

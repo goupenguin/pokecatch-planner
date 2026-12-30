@@ -1,12 +1,11 @@
 'use strict';
 // Real Web Workers, synthetic players, offline. Time includes reply cloning and
 // the actual decoder used by the game page. No rewriting of game storage.
-const pw=require(process.env.PCP_PLAYWRIGHT||'playwright'),assert=require('node:assert/strict'),fs=require('node:fs');
+const pw=require(process.env.PCP_PLAYWRIGHT||'playwright'),assert=require('node:assert/strict');
 const plain=process.argv.includes('--plain');
 if(plain)process.env.BASELINE639=process.env.BASELINE650||'26450585';
-const {receiver,sources,data,now,series,live}=require('./vx639-worker.test.cjs');
+const {receiver,sources,games,data,now,series,live}=require('./vx639-worker.test.cjs');
 const inputs=plain?require('./vx650-plain-worker.test.cjs').rows650:kind=>series(kind,32,1544).map(live);
-const game=fs.readFileSync('chrome/game.js','utf8');
 function script(src){
   return [`self.importScripts=()=>{};Date.now=()=>${now};
     const fixtures=${JSON.stringify(data)};self.fetch=async url=>({json:async()=>fixtures[url]});`,
@@ -19,12 +18,12 @@ async function run(engine){
   const browser=await pw[engine].launch();
   try{
     const page=await browser.newPage({offline:true});
-    await page.evaluate(({workers,reader,game})=>{
-      const makeReader=new Function('game','return ('+reader+')()');
-      window.run639=workers.map(code=>{
+    await page.evaluate(({workers,reader,games,cores})=>{
+      const makeReader=new Function('return ('+reader+')')();
+      window.run639=workers.map((code,build)=>{
         const url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
         const w=new Worker(url);URL.revokeObjectURL(url);
-        const apply=makeReader(game);
+        const apply=makeReader(build,games[build],cores[build]);
         return row=>new Promise((resolve,reject)=>{
           w.onerror=e=>reject(Error(e.message));
           w.onmessage=e=>{
@@ -35,7 +34,7 @@ async function run(engine){
           w.postMessage(row);
         });
       });
-    },{workers:sources.map(script),reader:receiver.toString(),game});
+    },{workers:sources.map(script),reader:receiver.toString(),games,cores:sources.map(parts=>parts[0])});
     for(const kind of plain?['wallet','front','party','tail','level','battle']:['still','stamp','wallet','front','mixed','tail']){
       const r=await page.evaluate(async rows=>{
         const runs=[[],[]],inside=[[],[]];

@@ -25,7 +25,7 @@ function rows650(kind,n=32,count=1544){
 async function measure(kind){
   const rows=rows650(kind),metrics=[];
   for(let build=0;build<2;build++){
-    const w=make(build,true),apply=receiver();
+    const w=make(build,true),apply=receiver(build);
     const first=apply(structuredClone(await w.run(rows[0]))),before={...w.counts};
     let bytes=0,sent=0;
     for(const row of rows.slice(1)){
@@ -49,7 +49,7 @@ async function measure(kind){
   }
 }
 async function continuity(){
-  const w=[make(0),make(1)],apply=[receiver(),receiver()];
+  const w=[make(0),make(1)],apply=[receiver(0),receiver()];
   let s=plain(401),id=0;
   async function step(extra={}){
     const row=live(packet(s,++id,extra));
@@ -121,7 +121,7 @@ async function bench(){
   for(const kind of ['wallet','front','party','tail','battle']){
     const rows=rows650(kind),stats=[0,1].map(()=>({cold:[],next:[],rest:[],cpu:0}));
     for(let i=0;i<11;i++)for(const build of i%2?[1,0]:[0,1]){
-      const w=make(build),apply=receiver(),sample=stats[build];
+      const w=make(build),apply=receiver(build),sample=stats[build];
       const receive=async row=>{
         const r=apply(structuredClone(await w.run(row)));
         assert.equal(r.saveApplied,row.id);
