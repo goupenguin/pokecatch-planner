@@ -42,16 +42,20 @@ async function setup(browser,width,probe,beforeGame,beforeLoad){
    .replace(/,(?:Gt|Nt|qt)\(\)\}\(\)\}\)\(\);\s*$/,',window.real440=a}()})();')
    .replace(/,(?:Ia\(\)\.catch\(Lt\)|Ua\(\)\.catch\(Aa\)|ft\(\)\.catch\(Ga\))\}\(\)\}\)\(\);\s*$/,',window.real440=t}()})();');
  assert.match(app.slice(-100),/window\.real440=(?:a|t|Os|As|Rs)\}/,'unsupported game fixture');
- await page.addScriptTag({content:app});
  const mode=process.env.MODE515||'auto';
  const origin=process.env.REF515||(process.env.CHROME515?manifest.version:'working');
- await page.evaluate(({mode,box})=>{
+ await page.evaluate(mode=>{
    localStorage.setItem('pcp-render74',mode);
    Object.defineProperty(navigator,'maxTouchPoints',{get:()=>5});
    const st=browser.storage.local,write=st.set;
    window.writes515=0;
    st.set=async v=>{if(v.pcpSnap){writes515++;v=structuredClone(v)}return write(v)};
-   const a=real440,E=a.Game;E.load();const s=E.S;
+ },mode);
+ // The offline entry point omits the game's normal boot call. Initialise
+ // its save in the same turn, before its first item refresh can run.
+ await page.addScriptTag({content:app+'\n;window.real440.Game.load();'});
+ await page.evaluate(box=>{
+   const a=real440,E=a.Game,s=E.S;
    Object.assign(s,{trainer:{id:498,since:651,name:'Demo'},money:4567000,team:[1,2,3,4,5,6],
     adv:{chapter:0,unlocked:101,badges:['Forêt','Maître Kanto','Maître Sinnoh'],nodes:[{name:'Route 1',type:'wild'}],node:0,gifts:{}},
     travel:{to:['johto','hoenn','sinnoh','unova','kalos']},travelTo:['johto','hoenn','sinnoh','unova','kalos']});
@@ -74,7 +78,7 @@ async function setup(browser,width,probe,beforeGame,beforeLoad){
    };
    Object.defineProperty(a.App,'current',{get:()=>window.current515});
    E.save();visit515('team');
- },{mode,box:+process.env.BOX515||800});
+ },+process.env.BOX515||800);
  if(origin!=='off')for(const f of manifest.content_scripts[0].js){
    if(!process.env.CHROME515&&origin!=='working'&&f==='game.js'){
     const content=require('node:child_process').execFileSync('git',['show',origin+':chrome/game.js'],{encoding:'utf8',maxBuffer:8e6,windowsHide:true});

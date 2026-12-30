@@ -1,11 +1,11 @@
 {
-  "version": "6.5.55",
-  "summary": "队伍喂糖卡顿或遇到结算就停，满级后找回升阶按钮，由你确认。同步保留最新进度，首领捕获复核切页时机，优化换队和地下计算。",
-  "sha256": "2dc44017a2e72d2f44e3d4195e405445cf05074659d45adb685f3b4546fda9d1",
-  "firefoxSha256": "59661a6ad66c785173ba9bff928f1a52fd8f269b97e0727d186bd8853a2e5c43",
-  "userscriptSha256": "d152eae47c2d72e8661db43f239181bc4cdbe674fc32110b5f6454639dd55086",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/4a8a3951a65a04f9abbac8591d89e261be8cd333/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/4a8a3951a65a04f9abbac8591d89e261be8cd333/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/4a8a3951a65a04f9abbac8591d89e261be8cd333/pcplanner.user.js",
-  "revision": "4a8a3951a65a04f9abbac8591d89e261be8cd333"
+  "version": "6.5.56",
+  "summary": "修复箱子开关口味时的重复布局和安卓 Firefox 捕获首领时首次切页误停。地下四队争用同一只替补时，一起比较好友支援与出发顺序。",
+  "sha256": "9f973ea4c2758f26c15ec83b22b0da7a1e80fe78d59aa22b13c2704dacc2148e",
+  "firefoxSha256": "4b730a7c9e484a982b8885fc2c948262510f166c9cb06c577232a376cdec5841",
+  "userscriptSha256": "746e562660ce7bbdeb47cb3af26d553ff49d55a089d4131440635746edf577ac",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/1704c8f9f1d66ad3435165c18432642c2f197ee0/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/1704c8f9f1d66ad3435165c18432642c2f197ee0/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/1704c8f9f1d66ad3435165c18432642c2f197ee0/pcplanner.user.js",
+  "revision": "1704c8f9f1d66ad3435165c18432642c2f197ee0"
 }

@@ -232,9 +232,14 @@ async function runVisible690(host){
   }catch(e){finish(e.message||'筛选中断。')}
 }
 async function extensionAway677(){
-  const tabs=(globalThis.browser||globalThis.chrome).tabs;
+  const api=globalThis.browser||globalThis.chrome,tabs=api.tabs;
   const [id,minutes,token,mode,keep]=location.hash.slice(1).split(',');
   const game=Number(id),origin='https://pokecatch-online.app/',here=await tabs.getCurrent();
+  // Firefox for Android gives the two tabs separate window IDs. Bind both
+  // original windows once, only for a warm return on that platform.
+  const android=keep==='keep'&&location.protocol==='moz-extension:'&&
+    (await api.runtime.getPlatformInfo?.())?.os==='android';
+  const source=android?await tabs.get(game):null;
   const list=()=>tabs.query({url:origin+'*'});
   await runAway677({
     view:window,extension:true,limit:Number(minutes),first:mode==='1',token,live690:keep==='keep',
@@ -249,8 +254,11 @@ async function extensionAway677(){
     async guard(active){
       const [games,current]=await Promise.all([list(),tabs.get(here.id)]);
       const tab=games[0];
-      if(games.length!==1||tab.id!==game||tab.pinned||tab.windowId!==current.windowId||tab.active!==active||
-        current.active===active||tab.status!=='complete'||tab.discarded||tab.pendingUrl)throw Error('游戏页或活动标签已变化。');
+      const pair=android?source?.id===game&&Number.isInteger(source.windowId)&&source.windowId===tab?.windowId&&
+        Number.isInteger(here.windowId)&&here.windowId===current.windowId&&current.id===here.id&&
+        tab?.incognito===current.incognito:tab?.windowId===current.windowId;
+      if(games.length!==1||tab.id!==game||tab.pinned||!pair||tab.active!==active||
+        current.active!==!active||tab.status!=='complete'||tab.discarded||tab.pendingUrl)throw Error('游戏页或活动标签已变化。');
     },
     activate:active=>tabs.update(active?game:here.id,{active:true}),
     async finish(end,balls){

@@ -19429,7 +19429,28 @@ const now=Date.now();
       for(const n of document.querySelectorAll('#screen-team [data-pcp-taste679]'))n.remove();
       for(const n of document.querySelectorAll('#screen-team [data-pcp-pick679]'))n.removeAttribute('data-pcp-pick679');
     }
+    // VGrid measures the new row gap when the column width changes. Its
+    // ResizeObserver also rewrites .vg-fill's height synchronously. Keep the
+    // one in-flow row at its previous size for that delivery, then let the
+    // native spacer size it. Reading inline height does not force layout.
+    let releaseGrid701=null;
+    function layoutGrid701(screen,grid,mode){
+      if(screen.dataset.pcpGrid697===mode)return;
+      releaseGrid701?.();
+      const fill=grid.firstElementChild;
+      if(fill?.classList.contains('vg-fill')&&fill.style.height){
+        grid.style.setProperty('--pcp-row701',fill.style.height);
+        const frame=rawFrame588(()=>releaseGrid701?.());
+        releaseGrid701=()=>{
+          cancelFrame588(frame);
+          grid.style.removeProperty('--pcp-row701');
+          releaseGrid701=null;
+        };
+      }
+      screen.dataset.pcpGrid697=mode;
+    }
     function teardownQuick(){
+      releaseGrid701?.();
       barSize694?.disconnect();
       el588('screen-team')?.removeAttribute('data-pcp-grid697');
       gridObs.disconnect();
@@ -19572,9 +19593,11 @@ const now=Date.now();
           #screen-team .pcp-tb679{position:absolute;left:2px;bottom:2px;z-index:3;pointer-events:none;padding:1px 4px;border-radius:4px;font:800 9.5px/1.15 system-ui,sans-serif;letter-spacing:0;white-space:nowrap;background:#0f172ae8;border:1px solid #475569;color:#cbd5e1}
           /* Let the native virtual grid measure row spacing. The level, XP bar,
              selection check and away overlay stay inside the original square. */
-          #screen-team[data-pcp-grid697] #pc-grid{padding-inline:6px;padding-bottom:20px;row-gap:19px}
+          #screen-team[data-pcp-grid697] #pc-grid{grid-template-rows:var(--pcp-row701,none);padding-inline:6px;padding-bottom:20px;row-gap:19px}
           #screen-team[data-pcp-grid697="taste"] #pc-grid{padding-inline:4px;padding-bottom:36px;row-gap:35px}
-          #screen-team[data-pcp-grid697] #pc-grid .pc-cell{position:relative;overflow:visible;overflow-clip-margin:36px}
+          /* A skipped cell must shrink with its column, even if its last
+             painted intrinsic height was larger. Keep content-visibility. */
+          #screen-team[data-pcp-grid697] #pc-grid .pc-cell{min-height:0;position:relative;overflow:visible;overflow-clip-margin:36px}
           #screen-team[data-pcp-grid697] #pc-grid .pc-cell[data-pcp-native-score]::before{
             content:attr(data-pcp-native-score);display:block;position:absolute;top:calc(100% + 3px);left:-2px;right:-2px;
             font:600 10px/14px system-ui;font-variant-numeric:tabular-nums;text-align:center;
@@ -19613,7 +19636,7 @@ const now=Date.now();
             if(k==='tb'){
               tasteBadgeOn=!tasteBadgeOn;
               try{localStorage.setItem('pcpPcTaste679',tasteBadgeOn?'1':'0')}catch(err){swallow588('filter.write',err)}
-              lastSig='';syncQuick();return;
+              lastSig='';queueQuick();return;
             }
             if(k==='clear'){
               pick695=null;pickedUid='';setNativeSearch(input,'');
@@ -19651,8 +19674,7 @@ const now=Date.now();
         gridObs.disconnect();byUid.clear();groups693=groupBox693=surplusBox693=null;clearCellMarks();return;
       }
       if(!qData){loadQuickData().then(queueQuick);bar.firstElementChild.textContent='⚡ 胚子快筛加载资料中…';return}
-      const layout697=tasteBadgeOn?'taste':'score';
-      if(screen.dataset.pcpGrid697!==layout697)screen.dataset.pcpGrid697=layout697;
+      layoutGrid701(screen,grid,tasteBadgeOn?'taste':'score');
       const tasteScope=[owner,s.items?.['mystery-candy']||0,s.items?.['taste-spicy']||0,s.items?.['taste-dry']||0,s.items?.['taste-bitter']||0,s.items?.['taste-sour']||0,s.items?.['taste-sweet']||0].join('|');
       if(tasteScope!==tasteScope680){tasteScope680=tasteScope;tasteCache680=new WeakMap()}
       const box=PCP.quickBox693(s.mons);
