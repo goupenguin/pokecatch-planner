@@ -7,9 +7,9 @@ const better=(a,b)=>(a.priorityCount||0)-(b.priorityCount||0)||cmp(a.gain,b.gain
   b.borrow-a.borrow||b.changed-a.changed||(a.known===b.known&&a.known?cmp(b.seconds,a.seconds):0);
 function jointLoans535(pools,used={},opts=null){
   const priority=opts?.priorityGroups?.length?new Set(opts.priorityGroups):null;
-  const remaining=[0,0,0,0,0];
+  const upper=[];
   if(!Array.isArray(pools)||!pools.length||pools.length>4)return null;
-  const choices=[],max=[0,0,0,0,0],held=new Set(),counts=new Map(),picks=[];
+  const choices=[],held=new Set(),counts=new Map(),picks=[];
   // A new owned choice may use a member freed by a different proposal. Only
   // accept an order in which the original proposal is vacated first. Nothing
   // already assigned by the game is unlocked for this search.
@@ -52,15 +52,35 @@ function jointLoans535(pools,used={},opts=null){
     if(!rows.length)return null;
     choices.push(rows.sort((a,b)=>better(b,a)));
   }
-  for(let i=choices.length-1;i>=0;i--){
-    max[i]=max[i+1]+Math.max(...choices[i].map(x=>x.gain));
-    if(priority)remaining[i]=remaining[i+1]+Number(choices[i].some(x=>x.priorityCount));
+  // Ignore cross-bay conflicts for a strict upper bound. For ties also
+  // bound the secondary goals. Many offers yield the exact same loot.
+  // Add in search order so a large money value cannot flip a close tie.
+  const integral=choices.every(list=>list.every(x=>Number.isInteger(x.gain)&&Math.abs(x.gain)<Number.MAX_SAFE_INTEGER/4));
+  for(const rows of choices){
+    const p=priority&&rows.some(x=>x.priorityCount)?1:0;
+    const top=p?rows.filter(x=>x.priorityCount):rows;
+    const gain=Math.max(...top.map(x=>x.gain));
+    // Use the full range for loose floating-point comparisons. With small
+    // integers a lower gain can never tie this branch's upper bound.
+    const viable=integral?top.filter(x=>x.gain===gain):top;
+    upper.push({priorityCount:p,gain,floors:Math.max(...viable.map(x=>x.floors)),loot:Math.max(...viable.map(x=>x.loot)),
+      borrow:Math.min(...viable.map(x=>x.borrow)),changed:Math.min(...viable.map(x=>x.changed)),
+      seconds:Math.min(...viable.map(x=>x.seconds))});
+  }
+  function canImprove(i,total){
+    let p=total.priorityCount||0,g=total.gain;
+    for(let j=i;j<upper.length;j++){p+=upper[j].priorityCount;g+=upper[j].gain}
+    if(p!==(best.priorityCount||0))return p>(best.priorityCount||0);
+    if(cmp(g,best.gain))return g>best.gain;
+    let f=total.floors,l=total.loot,b=total.borrow,c=total.changed,s=total.seconds;
+    for(let j=i;j<upper.length;j++){
+      const x=upper[j];f+=x.floors;l+=x.loot;b+=x.borrow;c+=x.changed;s+=x.seconds;
+    }
+    return (cmp(f,best.floors)||cmp(l,best.loot)||best.borrow-b||best.changed-c||
+      (total.known&&best.known?cmp(best.seconds,s):0))>0;
   }
   function search(i,total){
-    if(best){
-      const delta=priority?total.priorityCount+remaining[i]-best.priorityCount:0;
-      if(delta<0||delta===0&&total.gain+max[i]<best.gain-eps)return;
-    }
+    if(best&&!canImprove(i,total))return;
     if(i===choices.length){
       if(!best||better(total,best)>0){
         const order=origins.size?order689():null;
@@ -115,6 +135,57 @@ function loanOptions535(row,result,local,current,note){
   if(!choices.length)throw Error('原队借宠无法核实，已保留');
   return choices;
 }
+// Each result normally measures a change against the owned trio on that
+// departure. When comparing different departures all options must use the
+// same original baseline, including an unchanged trio in a different slot.
+function loanTurns689(row,result,local,current,note,snap,offset,count){
+  const all=result?.departures689;
+  if(!all)return {choices:loanOptions535(row,result,local,current,note)};
+  const seq=snap?.under?.seq;
+  if(!Array.isArray(all)||all.length!==count||count<2||count>4||!snap.localUnder689||snap.eggServer||
+     snap.under.seqKnown252===false||!Number.isSafeInteger(seq)||seq<0||!Number.isSafeInteger(seq+count-1))
+    throw Error('本批派遣序号变化，请重新配队');
+  const base=all[offset]?.borrow440?.planned||all[offset]?.compared514?.planned;
+  const valid=(x,t)=>x?.fixed252?.seq===seq+t&&x.fixed252.night===!!snap.bossNight&&
+    [x.value,x.floor,x.loot?.value,x.seconds].every(Number.isFinite);
+  if(!valid(base,offset))throw Error('原队出发序号不符，请重新配队');
+  const turns689=all.map((r,t)=>{
+    const choices=loanOptions535(row,r,local,current,note);
+    for(const pick of choices){
+      const x=pick.cmp?.after||pick.owned689?.after||pick.planned689;
+      if(!valid(x,t))throw Error('出发顺序比较不完整，请重新配队');
+      pick.gain=x.value-base.value;
+      pick.floors=x.floor-base.floor;
+      pick.loot=x.loot.value-base.loot.value;
+    }
+    return choices;
+  });
+  return {choices:turns689[offset],turns689};
+}
+// Visit the original order first so ties never shuffle a batch. A formation
+// order (order689) only decides which picker must free a card first.
+function jointDepartures689(probes,used,opts){
+  if(!Array.isArray(probes)||!probes.length||probes.length>4)return null;
+  const n=probes.length;
+  if(!probes.some(p=>p.turns689))return jointLoans535(probes.map(p=>p.choices),used,opts);
+  if(probes.some(p=>p.turns689?.length!==n||p.turns689.some(pool=>!pool?.length)))return null;
+  let best=null,checked=0;
+  const dispatch=[],pools=new Array(n);
+  function place(mask){
+    if(dispatch.length===n){
+      checked++;
+      const candidate=jointLoans535(pools,used,opts);
+      if(candidate&&(!best||better(candidate,best)>0))best={...candidate,dispatch689:dispatch.slice()};
+      return;
+    }
+    for(let i=0;i<n;i++)if(!(mask&(1<<i))){
+      pools[i]=probes[i].turns689[dispatch.length];
+      dispatch.push(i);place(mask|(1<<i));dispatch.pop();
+    }
+  }
+  place(0);
+  return best&&{...best,checked689:checked};
+}
 // Compare all other game inputs while accounting for only our acknowledged
 // changes in these bays. An unreadable slot, outside edit or quota change stops.
 function loanContext535(s,job,view){
@@ -152,5 +223,5 @@ function heldMatch535(cards,bay,m){
   const row=cards?.get(m.u);
   return !!row&&row.bay===bay&&row.i===m.i&&row.l===m.l&&row.r===m.r&&row.s===+m.s&&row.bonus===m.bonus;
 }
-Object.assign(P,{jointLoans535,loanOptions535,loanContext535,heldCards535,heldMatch535});
+Object.assign(P,{jointLoans535,loanOptions535,loanTurns689,jointDepartures689,loanContext535,heldCards535,heldMatch535});
 })(PCP);

@@ -3809,10 +3809,14 @@ function supportCard689(plan,roster){
       state.at=Date.now();
       if(TAB!=='ug'||!ugDemand89||!SNAP||PCP.ugOwner(SNAP)!==owner||ugView().stamp()!==stamp||
          xp689!=null&&ugView().fixedStamp646()!==xp689)return;
+      const ordered=Number.isSafeInteger(result?.sequence)&&SNAP.localUnder689&&SNAP.under?.seqKnown252!==false&&
+        result.sequence===SNAP.under.seq&&rows.length>1&&result.checked689===[0,1,2,6,24][rows.length];
       if(result?.ok&&result.owner===owner&&result.stamp===stamp&&
-         (result.empty||Array.isArray(result.rows)&&result.rows.length===rows.length&&result.rows.every((r,i)=>
-           r.b===rows[i].b&&r.bay===rows[i].bay&&r.start===rows[i].start&&r.mons?.length===3&&r.mons.every(m=>Number.isInteger(m.i)))))
-        state.result=result;
+         (result.empty||Array.isArray(result.rows)&&result.rows.length===rows.length&&
+          new Set(result.rows.map(r=>r?.bay)).size===rows.length&&result.rows.every((r,i)=>{
+            const source=ordered?rows.find(o=>o.bay===r?.bay):rows[i];
+            return source&&r?.b===source.b&&r.bay===source.bay&&r.start===source.start&&r.mons?.length===3&&r.mons.every(m=>Number.isInteger(m.i));
+          })))state.result=result;
       if(!document.hidden)render();
     };
     state.timer=setTimeout(()=>finish(null),18000);
@@ -3835,7 +3839,7 @@ function supportCard689(plan,roster){
     (m.s?'<div>图鉴 +'+Math.round(C.ugShinyBonus689(m,SH)*100)+'%</div>':'')+'</div>';
   return header+'<p>本轮 '+rows.length+' 队，'+(result.borrow?'借 '+Number(result.borrow)+' 只':'建议用自有队')+
     '。'+esc(PCP.ugGoals[goal])+'预计'+esc(change)+'。</p>'+
-    '<p class="sub">'+(Number.isSafeInteger(result.sequence)?'按下方顺序预读了这批队伍的战斗。换顺序后需要重算。':'未核实本地出发序列，按平均收益比较。')+'</p>'+
+    '<p class="sub">'+(Number.isSafeInteger(result.sequence)?(result.checked689?'已比较 '+Number(result.checked689)+' 种出发顺序。按 '+result.rows.map(r=>(r.bay+1)+' 号').join(' → ')+' 派出。':'按下方顺序预读了这批队伍的战斗。')+'换顺序后需要重算。':'未核实本地出发序列，按平均收益比较。')+'</p>'+
     result.rows.map(r=>'<div class="remz" style="overflow-wrap:anywhere"><b>'+(r.bay+1)+' 号 · '+esc(BIOME[r.b]||r.b)+
       ' · 第 '+r.start+' 层出发</b>'+(Number.isFinite(r.floor)?'，预计通过第 '+(Number.isInteger(r.floor)?r.floor:r.floor.toFixed(1))+' 层':'')+
       '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-top:4px">'+r.mons.map(print).join('')+'</div></div>').join('')+
