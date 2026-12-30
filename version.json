@@ -4,7 +4,8 @@
   "sha256": "9a90678474da41b68da41a200a3e9aa371b9b79d4a05949f4666fb193addd178",
   "firefoxSha256": "05ff518dd33e986063f4ed24f8ab42bcfd86b7b7318aebf514f51070ea9de34b",
   "userscriptSha256": "8fd66af14899b0a93c5c674b775207b1dfd9dc9ebb8fbf1740a048ce628aaf9b",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/1f69fd4286989ad58204afa0404beaa8ddbce9d8/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/1f69fd4286989ad58204afa0404beaa8ddbce9d8/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/1f69fd4286989ad58204afa0404beaa8ddbce9d8/pcplanner.user.js",
+  "revision": "1f69fd4286989ad58204afa0404beaa8ddbce9d8"
 }
