@@ -129,7 +129,7 @@ async function setupPage(browser, { isolated = false, bayCount = 4, withdrawAfte
     a.Screens.underground.render();
     E.save();
 
-    window.__t568 = { opens: 0, workers: 0, lendWorkers: 0, soloWorkers: 0, leaked: false };
+    window.__t568 = { opens: 0, workers: 0, lendWorkers: 0, soloWorkers: 0, leaked: false, days: [] };
     let wasOpen = false;
     new MutationObserver(() => {
       const isOpen = !!document.getElementById('evt-pick')?.classList.contains('open');
@@ -143,6 +143,12 @@ async function setupPage(browser, { isolated = false, bayCount = 4, withdrawAfte
         if (/f:fA:|f:fB:|好友甲/.test(JSON.stringify(x))) window.__t568.leaked = true;
       } else if (x?.jobs?.some(j => j.job?.k === 'ugPicker')) {
         window.__t568.soloWorkers++;
+      }
+      if (x?.jobs?.some(j => j.job?.k === 'ugday')) {
+        this.addEventListener('message', ({ data }) => {
+          if (data.t === 'done' && data.res?.route)
+            window.__t568.days.push(data.res.route.map(r => [r.bay, r.team]));
+        });
       }
       if (x?.jobs?.length) window.__t568.workers++;
       return origPost.call(this, x, ...args);
@@ -206,6 +212,19 @@ async function runEngine(browser, engine) {
       await page.locator('[data-evt-close]').tap();
       await page.locator('#evt-pick.open').waitFor({ state: 'hidden' });
     }
+    if (opened.length === 1 && opened[0] === 1) {
+      // The second trio currently takes a later trip's member. Even once
+      // that trip is recalculated, the confirmed first wave must stay put.
+      const owned = pre.rows.find(r => r.bay === 1).uids.filter(u => !u.startsWith('f:'));
+      const overlap = route => route.some(([bay,team]) => bay !== 1 && team.some(u => owned.includes(u)));
+      const initial = await page.evaluate(() => __t568.days[0]);
+      if (overlap(initial)) {
+        await page.waitForFunction(() => __t568.days.length > 1, null, {timeout:20000});
+        const revised = await page.evaluate(() => __t568.days.at(-1));
+        assert.equal(revised.length,initial.length,'still compute the entire remaining day');
+        assert(!overlap(revised),'new reservations cannot be reused in a different bay');
+      }
+    }
 
     const t0 = Date.now();
     await page.locator('[data-batch8=prepare]').first().tap();
@@ -233,19 +252,20 @@ async function runEngine(browser, engine) {
   }
 
   // Reusing the old simulation is safe ONLY if the proposals are still intact.
-  for (const change of ['withdraw-held','changed-held','withdraw-other','change-points','switch']) {
+  for (const change of ['withdraw-held','changed-held','withdraw-other','change-points','switch','withdraw-reserve-held']) {
+    const bay = change === 'withdraw-reserve-held' ? 1 : 0;
     const { page, errors } = await setupPage(browser, { isolated:false, bayCount:4 });
     await page.waitForFunction(() => /已比较好友支援/.test(document.querySelector('[data-ug-unified568]')?.innerText || ''), null, {timeout:18000});
     const before = await page.evaluate(() => ({
       teams: [...document.querySelectorAll('[data-ug-team]')].map(r=>r.dataset.ugUids.split(',')),
       workers: __t568.lendWorkers
     }));
-    await page.locator('[data-ug-slot="0.0"]').tap();
-    await page.waitForFunction(want=>JSON.stringify(real440.Game.S.eventTeams['under:0'])===JSON.stringify(want),before.teams[0]);
+    await page.locator('[data-ug-slot="' + bay + '.0"]').tap();
+    await page.waitForFunction(({bay,want})=>JSON.stringify(real440.Game.S.eventTeams['under:'+bay])===JSON.stringify(want),{bay,want:before.teams[bay]});
     await page.locator('[data-evt-close]').tap();
     await page.locator('#evt-pick.open').waitFor({state:'hidden'});
-    const other = before.teams.slice(1).flat().find(u=>u.startsWith('f:'));
-    const held = before.teams[0].find(u=>u.startsWith('f:'));
+    const other = before.teams.filter((_,i)=>i!==bay).flat().find(u=>u.startsWith('f:'));
+    const held = before.teams[bay].find(u=>u.startsWith('f:'));
     assert(held&&other);
     await page.evaluate(({change,held,other})=>{
       const a=real440,S=a.Game.S,list=a.Cloud.friends.list;
@@ -265,7 +285,7 @@ async function runEngine(browser, engine) {
         await page.waitForFunction(()=>/停止|保留|已变化/.test(document.querySelector('[data-pcp-batch8]')?.innerText||''));
         assert.equal(await page.locator('[data-batch8=send]').count(),0);
         assert.equal(await page.evaluate(()=>__t568.opens),1);
-        assert.deepEqual(await page.evaluate(()=>real440.Game.S.eventTeams['under:0']),before.teams[0]);
+        assert.deepEqual(await page.evaluate(b=>real440.Game.S.eventTeams['under:'+b],bay),before.teams[bay]);
       }else{
         await page.locator('[data-batch8=send]').first().waitFor({state:'visible',timeout:20000});
         assert(await page.evaluate(()=>__t568.lendWorkers)>before.workers,'changed loan inputs must be rescored');
