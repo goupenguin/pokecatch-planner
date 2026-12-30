@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|PEN730|PLAN693 百变怪 配对 产蛋 寄养 靛莓果 任务蛋|chrome/core.js chrome/game.js chrome/pichu.js|tests/pen730.official.cjs tests/pen730.ui.cjs tests/pen730.perf.cjs QA-PEN730.md|
 |REL76|6.5.76 今日 提醒 图鉴 培育屋 领回 三端|chrome/app.js chrome/core.js chrome/game.js chrome/grad-view403.js|QA-REL76.md QA-DAY727.md QA-PEN728.md tests/day727-script.ui.cjs|
 |PEN728|PLAN693 培育屋 领回 交换 回执 地下 替补|chrome/game.js chrome/bg.js chrome/grad-view403.js|tests/pen728-guard.ui.cjs tests/pen728-panel.ui.cjs tests/pen728.official.cjs tests/pen728.perf.cjs QA-PEN728.md|
 |DAY727|PLAN693 今日 安排 待办 跳转 返回 预约 图鉴 闪光团体战 地下空位|chrome/app.js chrome/core.js chrome/decisions.js|tests/day727.test.cjs tests/day727-roster.test.cjs tests/day727.ui.cjs tests/day727-wild.ui.cjs tests/day727.perf.cjs QA-DAY727.md|
