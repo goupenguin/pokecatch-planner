@@ -61,6 +61,14 @@ function testSchedule48hAndSegments(){
   // Baseline compatibility with tests/npc440.test.cjs (3h golden digest)
   const slice3h=schedule221(s35,species,market,start,180);
   assert.equal(slice3h.rows.length,8288,'3h golden row count must match npc440');
+  // Keep the original board's exact digest as a separate historical check.
+  const previous=require('./market-legacy627.cjs').schedule221(s35,species,market,start,180);
+  assert.equal(previous.rows.length,8288);
+  assert.equal(hash(rowTuples(previous.rows)),
+    'dd71721db5a61f4c14b3999a2baf46f829fc6570f8cf39d2590b17acb361d67a',
+    'historical 3h golden digest');
+  // 0.6.332 changed the retention coefficient. Use npc440's verified
+  // current 35% fixture, not a digest regenerated from the code under test.
   assert.equal(hash(rowTuples(slice3h.rows)),
     '7034e4feb19153b6307ed5bd03f76eaa122da57ce7c083ba4754d9c81b226b8c',
     '3h golden digest must match npc440');

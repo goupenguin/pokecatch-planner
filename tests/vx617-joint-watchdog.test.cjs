@@ -179,9 +179,10 @@ async function testBrowserBehaviors() {
   const pw = loadPlaywright();
   const manifest = readJson('chrome/manifest.json');
   const scripts = manifest.content_scripts[0].js;
-  const origin = 'https://pokecatch-online.app';
+
 
   for (const engine of ['chromium', 'firefox']) {
+    const origin = engine==='firefox'?await require('./static454.cjs')():'https://pokecatch-online.app';
     const browser = await pw[engine].launch({ headless: true });
     try {
       const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
@@ -324,7 +325,10 @@ async function testBrowserBehaviors() {
       for (const file of scripts) {
         await page.addScriptTag({ url: origin + '/' + file });
       }
-      await page.waitForFunction(() => !!window.__pcpHealthSummary600 && !!window.PCP);
+      // The watchdog scenario is an ambiguous bay with a synchronized game day.
+      // A storage write alone cannot establish that the save worker has acknowledged it.
+      await page.waitForFunction(() => !!window.__pcpHealthSummary600 && !!window.PCP &&
+        window.__pcpFastSave?.(['stats'])?.stats?.battles===10);
 
       // Seed pcpSnap so picker has valid snapshot
       await page.evaluate(async () => {
@@ -521,6 +525,12 @@ function testPerformanceReduction() {
   const oldBossCalc = execFileSync('git', ['show', '4a646f9:chrome/boss-calc584.js'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
   const newBossCalc = read('chrome/boss-calc584.js');
 
+  // 0.6.354 has a different rage model. Read the real discriminator in
+  // both runners instead of pretending both clients have the same model.
+  const runtime629=vm.createContext({console,performance,setTimeout,clearTimeout});
+  runtime629.window=runtime629.self=runtime629;
+  for(const f of ['combat-core569','core','calc'])vm.runInContext(read('chrome/'+f+'.js'),runtime629);
+  assert.notEqual(runtime629.PCC.bossModel677({}),runtime629.PCC.bossModel677({legacyBoss677:true}));
   function extractFriendHelpers(gameSrc) {
     const start = gameSrc.indexOf('let scope507=');
     const end = gameSrc.indexOf('function remember507');
@@ -529,7 +539,7 @@ function testPerformanceReduction() {
     const fn = new Function('PCP', 'PCC', code);
     return fn(
       { ugDexLimit: () => 721, inputHash: s => 'h' + s.length },
-      { BOSS_MODEL: 'v617', bossModel677: snap => snap?.legacyBoss677 ? 13 : 'v617' }
+      runtime629.PCC
     );
   }
 

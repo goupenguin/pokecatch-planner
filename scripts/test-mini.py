@@ -1,22 +1,23 @@
 from playwright.sync_api import sync_playwright
+from legacy_browser216 import launch216
 from pathlib import Path
 import json
 with sync_playwright() as pw:
- b=pw.chromium.launch(executable_path=__import__('os').environ.get('CHROMIUM_PATH'),args=['--no-sandbox'])
+ b=launch216(pw,executable_path=__import__('os').environ.get('CHROMIUM_PATH'),args=['--no-sandbox'])
  p=b.new_page(has_touch=True,viewport={'width':350,'height':720});p.set_default_timeout(4000)
  errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
  def route(r):
   n=r.request.url.split('invalid/')[-1].split('?')[0]
-  if n.startswith('data/') and Path('src',n).is_file():r.fulfill(path=Path('src',n),content_type='application/json')
+  if n.startswith('data/') and Path('chrome',n).is_file():r.fulfill(path=Path('chrome',n),content_type='application/json')
   else:r.fulfill(body='<html><body style="background:#b3e4cc"></body></html>',content_type='text/html')
  p.route('**/*',route);p.goto('https://test.invalid/')
  p.evaluate("""()=>{localStorage.pcpHudMini='1';const ev={addListener(){},removeListener(){}};
  window.browser={runtime:{id:'test',getManifest:()=>({version:'0.5.36'}),getURL:path=>location.origin+'/'+path,onMessage:ev,sendMessage:async()=>({})},storage:{onChanged:ev,local:{get:async()=>({}),set:async()=>{},remove:async()=>{}}}}}""")
  for n in json.load(open('chrome/manifest.json'))['content_scripts'][0]['js']:
   if n=='game.js':
-   js=Path('src/game.js').read_text().replace('const parsedSave=','window.testSave=adv=>{saveObject={adv}};const parsedSave=')
+   js=Path('chrome/game.js').read_text().replace('const parsedSave=','window.testSave=adv=>{saveObject={adv,trainer:{id:1,since:1},mons:[]};saveRaw=JSON.stringify(saveObject);localStorage.setItem("gachamon-save-v1",saveRaw);saveSnapshot=PCP.slim(saveObject);saveApplied=saveSequence};const parsedSave=')
    p.add_script_tag(content=js)
-  else:p.add_script_tag(path='src/'+n)
+  else:p.add_script_tag(path='chrome/'+n)
  p.wait_for_timeout(1000)
  print('errors',errors[:6]);h=p.locator('[data-pcp=minbar]');print(h.count(),h.inner_text()[:130] if h.count() else '')
  assert not errors and h.count()==1
@@ -89,7 +90,7 @@ with sync_playwright() as pw:
      for(const key of [51,52,'L:sinnoh']){
        const el=document.createElement('span'),on=adv.loops.includes(key);
        el.className='pg-loop'+(on?' on':'');el.dataset.loop=key;el.setAttribute('aria-checked',String(on));
-       el.onclick=()=>{clicks.push(key);adv.loops=on?adv.loops.filter(x=>x!==key):adv.loops.concat(key);render(reg)};
+       el.onclick=()=>{clicks.push(key);adv.loops=on?adv.loops.filter(x=>x!==key):adv.loops.concat(key);testSave(adv);render(reg)};
        map.append(el);
      }
    };
@@ -104,7 +105,7 @@ with sync_playwright() as pw:
  p.evaluate('window.__pcpWildLockBlockManual=()=>false')
  btn.tap()
  p.wait_for_timeout(650)
- assert '已关闭循环' in p.locator('[data-pcp=loop-status]').inner_text()
+ assert '已关闭循环' in p.locator('[data-pcp=loop-status]').inner_text(),(p.evaluate('clicks'),p.locator('[data-pcp=loop-status]').inner_text())
  assert not errors,errors
  assert p.evaluate('clicks')==[51] and not p.locator('#screen-map.active').count()
  assert not btn.count()
@@ -112,7 +113,7 @@ with sync_playwright() as pw:
  p.wait_for_timeout(150)
  h.locator('[data-loop-off="L:sinnoh"]').click()
  p.wait_for_timeout(400)
- assert p.evaluate('clicks')==[51,'L:sinnoh']
+ assert p.evaluate('clicks')==[51,'L:sinnoh'],(p.evaluate('clicks'),p.locator('[data-pcp=loop-status]').inner_text())
  assert p.locator('#screen-map.active .rg.active').get_attribute('data-rg')=='kanto'
  assert not errors,errors
  print('PASS real HUD handler, delayed region, chapter and league, previous screen restored')

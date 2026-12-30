@@ -112,6 +112,8 @@ async function panels(page){
 }
 
 async function run(launcher){
+  // Firefox worker imports can bypass page.route. Use the real checkout for these imports.
+  const local=await require('./static454.cjs')(root);
   const browser=await launcher.launch({headless:true});
   try{
     for(const [width,height] of [[390,844],[820,1180],[1280,800]]){
@@ -123,7 +125,7 @@ async function run(launcher){
       let full=false;
       await page.route('**/*',route=>{
         const url=new URL(route.request().url());
-        if(url.hostname!=='planner.test')return route.abort();
+        if(url.origin!==local)return route.abort();
         const file=path.resolve(root,'.'+decodeURIComponent(url.pathname));
         if(!file.startsWith(root+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile())return route.fulfill({status:404});
         if(full&&url.pathname==='/data/ug.json')return route.fulfill({json:expanded});
@@ -142,7 +144,7 @@ async function run(launcher){
       },snap);
       for(const expandedData of [false,true]){
         full=expandedData;
-        await page.goto('http://planner.test/planner.html');
+        await page.goto(local+'/planner.html');
         await page.click('#tabs .subtabs button[data-t="ug"]');
         const main=page.locator('#main[data-page="ug"]');
         await main.locator('.remsec').waitFor();

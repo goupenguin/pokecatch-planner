@@ -10,13 +10,16 @@ async function setup(browser,mode='legend',width=390,abort='',fixture={}){
  const current=fixture.current&&selected;
  const local=name=>fs.readFileSync(path.join(process.env.PCP_DIST633||'dist','public-'+current.id+name),'utf8');
  const errors=[];
- const page=await browser.newPage({viewport:{width,height:width<460?844:width<1000?1180:800},hasTouch:true,serviceWorkers:"block",...(browser.browserType().name()==='firefox'?{proxy:{server:'http://127.0.0.1:9'}}:{offline:true})});
+ // Firefox resolves worker imports outside page.route. Allow only the
+ // offline loopback fixture through its otherwise closed proxy.
+ const fixtureOrigin=browser.browserType().name()==='firefox'?await require('./static454.cjs')():'https://pokecatch-online.app';
+ const page=await browser.newPage({viewport:{width,height:width<460?844:width<1000?1180:800},hasTouch:true,serviceWorkers:"block",...(browser.browserType().name()==='firefox'?{proxy:{server:'http://127.0.0.1:9',bypass:'127.0.0.1'}}:{offline:true})});
  page.setDefaultTimeout(7000);
  const boot=(current?local('-boot.js'):read('fetch440-boot.js')).replaceAll('\r\n','\n'),a=boot.indexOf('d='+String.fromCharCode(96)+'\n  <div id="app"')+3,html=boot.slice(a,boot.indexOf(String.fromCharCode(96),a));
  assert(a>2&&html.includes('id="screen-raid"'),'unexpected native raid shell');
  page.on('pageerror',e=>errors.push(e.message));
  await page.route('**/*',r=>{let p=new URL(r.request().url()).pathname;
- if(r.request().url()==='https://pokecatch-online.app/')return r.fulfill({contentType:'text/html',body:'<!doctype html><html lang="zh-Hans" class="px"><head><meta charset="utf-8"></head><body>'+html+'</body></html>'});
+ if(r.request().url()===fixtureOrigin+'/')return r.fulfill({contentType:'text/html',body:'<!doctype html><html lang="zh-Hans" class="px"><head><meta charset="utf-8"></head><body>'+html+'</body></html>'});
  if(/^blob:|^data:/.test(r.request().url()))return r.continue();if(/^\/(?:data\/)?[\w.-]+\.(js|css|json)$/.test(p)&&fs.existsSync('chrome'+p))return r.fulfill({path:'chrome'+p});
  if(/\.(png|gif|webp)$/.test(p))return r.fulfill({status:200,body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=','base64'),contentType:'image/png'});
  return r.abort();
@@ -43,7 +46,7 @@ async function setup(browser,mode='legend',width=390,abort='',fixture={}){
     }return super.postMessage(d,...rest)}};
  document.addEventListener('click',e=>{if(e.target.closest('[data-ug-go],[data-batch8=send],[data-batch8=quick],[data-evt-go]')){started++;e.preventDefault();e.stopImmediatePropagation()}},true);
  },{build:current?.build||'9e78ef7b17',abort,saveDelay:fixture.saveDelay,version:require("../chrome/manifest.json").version,day:JSON.stringify({day:new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris'}).format(Date.now())})});
- await page.goto('https://pokecatch-online.app/');
+ await page.goto(fixtureOrigin+'/');
  await page.addStyleTag({content:current?local('.css'):read('game440.css')});
  await page.addScriptTag({content:current?local('-zh.js'):read('zh440.js')});
  let client=current?expose(local('-app.js'),'real440'):fixture.current?fs.readFileSync(process.env.PCP_PUBLIC_APP||'dist/public509-app.js','utf8')
@@ -57,9 +60,10 @@ async function setup(browser,mode='legend',width=390,abort='',fixture={}){
    assert(client.includes('.Screens.raid={bind530:'));
  }
  assert(client.includes('window.real440='),'unknown client. Choose a supported PCP_CLIENT');
- await page.addScriptTag({content:client});
+ // Load the synthetic game state before the first native inventory timer.
+ await page.addScriptTag({content:client+'\n;window.real440.Game.load();'});
  const init=await page.evaluate(({mode,solo})=>{
- const a=window.real440,E=a.Game;E.load(); const S=E.S;
+ const a=window.real440,E=a.Game;const S=E.S;
  const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris'}).format(E.time());
  Object.assign(S,{trainer:{id:498,since:651,name:'样本'},team:[],mons:(mode==="legend"?[9,130,134,365,389,272]:(mode==="league"||mode==="mega")?[1,4,7,11,12]:mode==="short"?[1,4]:[1,4,7,11,12,13]).map((id,i)=>({id,uid:'u'+i,level:mode==="legend"?100:70,rank:1,shiny:false,xp:0})),eventTeams:{'under:0':mode==='short'?['u0','u1']:['u0','u1','u2']},under:{day,extra:1,best:150,used:{},sent:1,next:['flooded','ancient'],slots:[]},fl:{day,under:{},used:{'f:demo:z':1},copies:{}}});
  S.adv={chapter:0,unlocked:101,badges:['Maître Sinnoh',a.CONFIG.UNDERGROUND.OPEN_BADGE],nodes:[{name:'Route 1',type:'wild'}],node:0,gifts:{}};
