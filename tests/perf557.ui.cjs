@@ -7,6 +7,9 @@ async function verifyEngine(engine){
   const browser=await play[engine].launch();
   try{
     await setup(browser,390,async page=>{
+      // On a tall team page the first box row can start below the viewport.
+      // Scores are deliberately lazy. Give the browser a visible native cell.
+      await page.locator('#pc-grid .pc-cell[data-uid]').first().evaluate(el=>el.scrollIntoView({block:'center'}));
       await page.waitForFunction(()=>window.score557>0&&document.querySelector('#pc-grid [data-pcp-native-score]'));
       const res=await page.evaluate(async()=>{
         const sleep=ms=>new Promise(r=>setTimeout(r,ms));
