@@ -21,7 +21,9 @@ async function prepare(page){
           this.dispatchEvent(new MessageEvent('message',{data}));
         };
         if(m.experiment.autoSwitch===false){log.paused++;log.resume=()=>reply(70)}
-        else{log.forecasts++;queueMicrotask(()=>reply(80))}
+        else{
+          log.forecasts++;queueMicrotask(()=>reply(80));
+        }
       }
       terminate(){if(this.tag708)log.term++;super.terminate()}
     };
@@ -73,10 +75,15 @@ async function run(p,width,change){
         root.querySelector('#candy-root').dataset.day=day.day;
         a.Screens.candy.render(()=>'');
       };
-      document.querySelectorAll('.screen.active').forEach(x=>x.classList.remove('active'));
-      target.classList.add('active');window.current515='raid';
+      // Native render normalizes the synthetic story progress. Wait for that
+      // save before showing the screen, unless testing an in-flight change.
       a.Screens.raid.render();
       a.Game.S.stats.battles++;a.Game.save();
+    });
+    await p.waitForFunction(()=>__pcpFastSave(['stats'])?.stats?.battles===45);
+    await p.evaluate(()=>{
+      document.querySelectorAll('.screen.active').forEach(x=>x.classList.remove('active'));
+      document.querySelector('#screen-raid').classList.add('active');window.current515='raid';
     });
     await p.waitForFunction(()=>sw708.paused===1,null,{timeout:8000});
     const before=await state();assert.equal(before.save,false);
@@ -86,16 +93,32 @@ async function run(p,width,change){
         if(root.querySelector('[data-cr-from]'))throw Error('check new client start options');
         root.insertAdjacentHTML('beforeend','<button class="on" data-cr-from="51">51</button>');
       }else if(action==='type')document.querySelector('#raid-root .cr-type .type[data-type],#raid-root .cr-hero .type[data-type]').dataset.type='fire';
+      else if(action){
+        const g=real440.Game;
+        if(action==='swap')g.S.eventTeams.candy.reverse();
+        else if(action==='owner')g.S.trainer.since++;
+        else if(action==='xp')g.S.mons[600].xp=(g.S.mons[600].xp||0)+1;
+        else if(action==='rank')g.S.mons[0].rank++;
+        else throw Error('unknown scenario');
+        g.save();
+      }
       sw708.resume();
     },change);
-    const expect=!change||base;
-    if(expect)await p.waitForFunction(id=>__pcpDiagnostics20().applied>id&&real440.Game.S.autoSwitch===true&&!document.querySelector('#modal-root.open'),before.applied);
-    else await p.waitForFunction(()=>sw708.term>=2);
+    const expect=!change||change==='xp'||base;
+    if(expect)await p.waitForFunction(id=>{
+      const d=__pcpDiagnostics20();
+      return d.applied>id&&d.applied===d.requested&&real440.Game.S.autoSwitch===true&&!document.querySelector('#modal-root.open');
+    },before.applied);
+    else await p.waitForFunction(({id,saved})=>{
+      const d=__pcpDiagnostics20();
+      return sw708.term>=2&&(!saved||d.applied>id&&d.applied===d.requested);
+    },{id:before.applied,saved:['swap','owner','rank'].includes(change)});
     await p.waitForTimeout(300);
     const d=await state();
     assert.equal(d.go,0);assert.equal(d.modal,false);assert.equal(d.actual,expect);
     assert.equal(d.save,expect);if(expect)assert.ok(d.applied>before.applied);
     assert.equal(d.switched,+expect);assert.equal(d.settings,+expect);
+    if(!base&&expect){assert.equal(d.forecasts,1);assert.equal(d.paused,1)}
     console.log(base?'BASE':'PASS',p.context().browser().browserType().name(),width,script?'script':'extension',change||'unchanged',
       'native toggle and save',d.actual,'forecasts',d.forecasts,'off jobs',d.paused);
   }catch(e){console.log(await state());throw e}
@@ -104,7 +127,7 @@ async function run(p,width,change){
   const b=await pw[process.env.ENGINE407||'chromium'].launch({headless:true});
   try{
     for(const width of (process.env.WIDTH708||'390').split(',').map(Number))
-      for(const mode of (process.env.CHANGE708||'start,type,keep').split(','))
+      for(const mode of (process.env.CHANGE708||'start,type,keep,owner,swap,rank,xp').split(','))
         await setup(b,width,p=>run(p,width,mode==='keep'?'':mode),null,prepare);
   }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

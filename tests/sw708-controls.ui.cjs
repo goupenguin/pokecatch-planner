@@ -29,11 +29,13 @@ function fixtures(){
     if(!card.isConnected)root.appendChild(card);
     g.S.autoSwitch=false;
     this.snap={seed:{id:33,since:7},autoSwitch:false,team:'A'};
+    this.reading=false;this.raw=saveRaw='current';
     this.worker=null;this.initial={...log};
   },async start(key='test'){
     return check706('tower',card,this.snap,key,{},x=>x.team==='A'&&!card.firstElementChild.disabled,()=>true);
   },result(){return this.worker.onmessage({data:{t:'result'}})},
   deliver(state=true){
+    this.reading=false;saveRaw=this.raw;
     this.snap={...this.snap,autoSwitch:state};
     window.dispatchEvent(new Event('pcp-save-ready'));
   },read(){
@@ -56,8 +58,8 @@ async function run(b,width){
     await p.addScriptTag({content:[
       'const NativeObserver=MutationObserver,cleanup588=()=>{},onGlobal588=(el,ev,fn,o)=>{el.addEventListener(ev,fn,o);return ()=>el.removeEventListener(ev,fn,o)};',
       'const dead=()=>!!window.blocked708,tabOwner={},conflict103=()=>!!window.fault708,saving110=()=>!!window.offline708;',
-      'const B={runtime:{getURL:p=>p}},snapshot20=()=>ctx708.snap,swallow588=tag=>ctx708.log.errors.push(tag);',
-      'const offerSave=()=>{ctx708.log.reads++};',
+      'const B={runtime:{getURL:p=>p}},snapshot20=()=>ctx708.reading?null:ctx708.snap,swallow588=tag=>ctx708.log.errors.push(tag);',
+      'const rawSave=()=>ctx708.raw,offerSave=()=>{ctx708.log.reads++};let saveRaw;',
       'const createPCPWorker=async()=>ctx708.worker={postMessage(){ctx708.log.jobs++},terminate(){ctx708.log.stopped++}};',
       'Object.defineProperty(document,"hidden",{configurable:true,get:()=>!!window.hidden708});',
       helper
@@ -96,6 +98,26 @@ async function run(b,width){
     await p.evaluate(()=>ctx708.deliver());await p.evaluate(()=>reply708);
     const ok=await read();assert.ok(ok.note);assert.equal(ok.pending,false);assert.equal(ok.go,0);
     assert.equal(ok.clicks,1);assert.equal(ok.writes,1);assert.deepEqual(ok.errors,[]);
+    for(const reason of ['late error','duplicate','save started','save already queued']){
+      await reset();
+      await p.evaluate(async reason=>{
+        const q=ctx708;
+        await q.start();
+        if(reason.startsWith('save')){
+          q.reading=true;q.raw='unrelated xp';
+          if(reason==='save already queued')saveRaw=q.raw;
+        }
+        window.reply708=q.result();
+        if(reason==='late error')q.worker.onerror?.(new Event('error'));
+        if(reason==='duplicate')q.worker.onmessage?.({data:{t:'result'}});
+        if(reason.startsWith('save'))q.deliver(false);
+      },reason);
+      await p.waitForFunction(()=>ctx708.log.clicks>ctx708.initial.clicks||!pending706);
+      await closed();await p.evaluate(()=>ctx708.deliver());await p.evaluate(()=>reply708);
+      const d=await read();
+      assert.equal(d.clicks,1,reason+' '+JSON.stringify(d));assert.equal(d.stopped,1,reason);
+      assert.equal(d.open,1,reason);assert.ok(d.note,reason);assert.equal(d.go,0,reason);
+    }
     await reset();
     await p.evaluate(async()=>{await ctx708.start();await ctx708.result();await ctx708.start()});
     const miss=await read();assert.equal(miss.note,'');assert.equal(miss.clicks,1);assert.equal(miss.jobs,1);assert.equal(miss.go,0);

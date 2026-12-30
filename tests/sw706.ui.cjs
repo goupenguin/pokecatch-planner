@@ -20,8 +20,10 @@ const helper=src.slice(src.indexOf('  function gain706'),src.indexOf('  function
  const NativeObserver=MutationObserver,cleanup588=()=>{},onGlobal588=(el,...args)=>{el.addEventListener(...args);return ()=>el.removeEventListener(...args)};
  const paused=false,dead=()=>false,tabOwner={},conflict103=()=>false,saving110=()=>false;
  const B={runtime:{getURL:p=>'/sim/'+p}},snapshot20=()=>window.snap706,swallow588=console.error;
+ const rawSave=()=>localStorage.getItem('gachamon-save-v1');
+ let saveRaw=rawSave();
  const offerSave=()=>{
-   const saved=JSON.parse(localStorage.getItem('gachamon-save-v1'));
+   const saved=JSON.parse(saveRaw=rawSave());
    window.snap706={...window.snap706,autoSwitch:saved?.autoSwitch===true};
    window.dispatchEvent(new Event('pcp-save-ready'));
  };
@@ -39,7 +41,7 @@ const helper=src.slice(src.indexOf('  function gain706'),src.indexOf('  function
  console.log(engine.name(),width,out);assert.deepEqual(out,[['modal-root',0],false,true,false,true,false]);
  }
  const result=await page.evaluate(async()=>{
-   const g=client677.Game.S;g.autoSwitch=false;
+   const g=client677.Game.S;g.autoSwitch=false;client677.Game.save();saveRaw=rawSave();
    const week=PCT.weekKey(Date.now()),s=window.snap706={autoSwitch:false,seed:{id:7,since:1},lastTick:Date.now(),
      tower:{bestFloor:0,bestWeek:week,paid:{}},dexShiny:[],story:{unlocked:101,badges:[]},
      mons:[10,13,150,384,382,383].map((i,j)=>({u:j+1,i,l:100,r:5,s:j%2,w:'box',x:0,taste:{up:{spa:12},h:'atk'}}))};
@@ -50,7 +52,7 @@ const helper=src.slice(src.indexOf('  function gain706'),src.indexOf('  function
    tower706(box,s,week);await wait();
    const tower=g.autoSwitch&&window.snap706.autoSwitch&&box.querySelector('[data-switch635]').textContent.includes('已开启');
    box.querySelector('[data-switch635]').textContent='';
-   g.autoSwitch=false;
+   g.autoSwitch=false;client677.Game.save();saveRaw=rawSave();
    const mons=[384,382,383,150,249,250].map((i,j)=>({...s.mons[j],i,l:85}));
    const experiment=PCF.experiment414(s,mons,'2026-12-30','water');
    const on=await new Promise((resolve,reject)=>{

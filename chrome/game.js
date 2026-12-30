@@ -22870,13 +22870,15 @@ const now=Date.now();
     if(!e.isTrusted||e.type==='keydown'&&e.key!=='Enter'&&e.key!==' ')return;
     if(e.target.closest?.('[data-sw="autoswitch"]')&&!e.target.closest('.info-tip')&&
        document.querySelector('#screen-raid.active [data-cr-go],#screen-tower.active [data-tw-go],#screen-raid.active [data-tw-go]')){
-      manual706=true;stop706();
+      const seed=snapshot20()?.seed;
+      manual706=seed?{id:seed.id,since:seed.since}:true;
+      stop706();
     }
   }
   onGlobal588(document,'click',manualSwitch708,true);
   onGlobal588(document,'keydown',manualSwitch708,true);
   onGlobal588(document,'visibilitychange',()=>{if(document.hidden)stop706()});
-  async function enable706(valid){
+  async function enable706(valid,unchanged=()=>true){
     const root=document.querySelector('#modal-root'),button=document.querySelector('#options-btn');
     if(!root||root.childElementCount||root.classList.contains('open')||!button||!valid())return false;
     // The game queues the dialog on a promise chain. Observe its actual mount.
@@ -22892,16 +22894,20 @@ const now=Date.now();
       if(!valid()||!modal.querySelector(".dc-x"))return false;
       if(!modal.querySelector('[data-sw="autoswitch"]'))modal.querySelector('[data-p="general"]')?.click();
       const toggle=modal.querySelector('[data-sw="autoswitch"][role="switch"]');
-      if(toggle?.getAttribute('aria-checked')!=='false'||toggle.classList.contains('on')||!valid())return false;
+      if(toggle?.getAttribute('aria-checked')!=='false'||toggle.classList.contains('on')||!valid()||!unchanged())return false;
       toggle.click();
       return toggle.getAttribute('aria-checked')==='true'&&toggle.classList.contains('on');
     }finally{
       if(modal.parentElement===root)modal.querySelector('.dc-x')?.click();
     }
   }
-  // A painted toggle alone does not confirm a save. Use the existing read-only
-  // save pipeline once, and never click again while waiting for a receipt.
-  function saved708(j,valid){
+  // A worker may reply between a native save and the next planner read.
+  // Check before opening settings and confirm the new state after one click.
+  function saved708(j,valid,enabled){
+    const raw=rawSave();
+    if(!raw)return false;
+    const snap=snapshot20();
+    if(!enabled&&raw===saveRaw&&snap)return valid(snap);
     return new Promise(resolve=>{
       function finish(ok){
         if(!j.cancel)return;
@@ -22909,22 +22915,23 @@ const now=Date.now();
       }
       function check(){
         const x=snapshot20();
-        if(x?.autoSwitch===true)finish(valid(x,true));
+        if(x&&(!enabled||x.autoSwitch===true))finish(raw===saveRaw&&(!enabled||raw===rawSave())&&valid(x,enabled));
       }
       const timer=setTimeout(()=>finish(false),2400);
       j.cancel=()=>finish(false);
       const remove=onGlobal588(window,'pcp-save-ready',check);
-      offerSave('switch706',false);
+      offerSave('switch706',false,raw);
       check();
     });
   }
   async function check706(kind,host,s,key,request,current,compare){
-    if(manual706||handled706===key||pending706?.key===key||s.autoSwitch!==false)return;
-    const owner=PCP.ugOwner(s);
-    const safe=(x=snapshot20(),enabled=false)=>!manual706&&!dead()&&!paused&&!document.hidden&&!tabOwner.blocked&&!conflict103()&&
-      !saving110()&&host.isConnected&&host.closest('#screen-raid.active,#screen-tower.active')&&!document.querySelector('#evt-pick.open')&&
-      x?.autoSwitch===enabled&&PCP.ugOwner(x)===owner&&current(enabled?{...x,autoSwitch:false}:x);
-    if(!owner||!safe()||document.querySelector('#modal-root.open'))return;
+    if(handled706===key||pending706?.key===key||s.autoSwitch!==false||!s.seed)return;
+    const manual=()=>manual706===true||manual706&&PCP.sameSaveOwner702(manual706,s.seed);
+    const active=()=>!manual()&&!dead()&&!paused&&!document.hidden&&!tabOwner.blocked&&!conflict103()&&
+      !saving110()&&host.isConnected&&host.closest('#screen-raid.active,#screen-tower.active')&&!document.querySelector('#evt-pick.open');
+    const safe=(x=snapshot20(),enabled=false)=>active()&&
+      x?.autoSwitch===enabled&&PCP.sameSaveOwner702(x.seed,s.seed)&&current(enabled?{...x,autoSwitch:false}:x);
+    if(!safe()||document.querySelector('#modal-root.open'))return;
     stop706();
     const j=pending706={key},valid=(x,enabled)=>pending706===j&&safe(x,enabled);
     const finish=()=>{if(pending706===j)stop706()};
@@ -22932,19 +22939,24 @@ const now=Date.now();
     try{
       const w=await createPCPWorker(kind==='tower'?'evtworker.js':'candy-worker.js');
       if(!valid()){w.terminate();finish();return}
-      j.worker=w;w.onerror=w.onmessageerror=()=>{if(pending706===j)handled706=key;finish()};
+      j.worker=w;
+      w.onerror=w.onmessageerror=()=>{
+        if(pending706!==j||j.worker!==w)return;
+        handled706=key;finish();
+      };
       w.onmessage=async({data})=>{
-        if(data?.partial||data?.t==='progress')return;
+        if(pending706!==j||j.worker!==w||data?.partial||data?.t==='progress')return;
         try{
-          if(!valid())return;
-          w.terminate();j.worker=null;
+          // Late worker messages/errors must not cancel the save check.
+          j.worker=null;w.terminate();
+          if(!active())return;
           handled706=key;
           if(!data||data.err||data.t==='error')return;
-          const gain=compare(data);
-          if(gain&&await enable706(valid)&&pending706===j&&await saved708(j,valid)&&pending706===j){
-            const note=host.querySelector('[data-switch635]');
-            if(note)note.textContent='模拟中开启后奖励更多，已开启游戏的自动替换。';
-          }
+          if(!compare(data)||!await saved708(j,valid,false))return;
+          if(!await enable706(valid,()=>saveRaw===rawSave())||pending706!==j)return;
+          if(!await saved708(j,valid,true)||pending706!==j)return;
+          const note=host.querySelector('[data-switch635]');
+          if(note)note.textContent='模拟中开启后奖励更多，已开启游戏的自动替换。';
         }catch(err){swallow588('switch706.reply',err)}finally{finish()}
       };
       w.postMessage(request);
@@ -23228,9 +23240,12 @@ const now=Date.now();
         const current=x=>{
           // Start floor and theme can change without producing a new save.
           const live=candyStart708(host,day);
-          return !last224&&live.from===1&&live.type===info.type&&day===dayL()&&!x.candy?.run&&PCP.factoryDay108(x).left>0&&
-            host.querySelector('[data-cr-go]:enabled')&&!host.querySelector('[data-cr-stop]')&&JSON.stringify(x.eventTeams?.candy)===JSON.stringify(ids)&&
-            (x===s||JSON.stringify(PCF.experiment414(x,lineup441(x.mons,ids),day,info.type))===signature);
+          if(last224||live.from!==1||live.type!==info.type||day!==dayL()||x.candy?.run||!(PCP.factoryDay108(x).left>0)||
+            !host.querySelector('[data-cr-go]:enabled')||host.querySelector('[data-cr-stop]'))return false;
+          if(x===s)return true;
+          if(JSON.stringify(x.eventTeams?.candy)!==JSON.stringify(ids))return false;
+          const team=lineup441(x.mons,ids);
+          return team.every(Boolean)&&JSON.stringify(PCF.experiment414(x,team,day,info.type))===signature;
         };
         check706('candy',host,s,signature,{experiment:{...experiment,autoSwitch:false}},current,off=>
           !!PCF.settle314(mons,off,12)&&gain706('candy',data.floors.slice(0,12),off.floors,s));
