@@ -10950,7 +10950,14 @@ function setSnap(s,src){if(!s||!s.mons)return;if(!dataReady){pendingSnap={s,src}
   clearDeferred572();lastLiveCalcAt572=Date.now();
   trainingView165=null;homeStoneCache=null;
   if($('#recalc-panel')){$('#recalc-panel').hidden=false;$('#recalc-all').hidden=false}
-  if(ownerChanged588){huntPanelState={};defaultWild105();stopJobs588();window.PCPReport669?.reset();window.PCPD?.clear?.();window.PCBossCalc584?.resetOwner?.();priorityUI633.reset();skillSpecs.clear();picked94=null;skillFailed='';dailyFold486=null;MAINHTML=null}
+  if(ownerChanged588){
+    huntPanelState={};defaultWild105();stopJobs588();window.PCPReport669?.reset();window.PCPD?.clear?.();
+    window.PCBossCalc584?.resetOwner?.();priorityUI633.reset();skillSpecs.clear();picked94=null;skillFailed='';
+    // An empty box also ends the previous owner's manual trade selection.
+    window.PCP_UI570?.readShinyGoal679?.(s);
+    BOPEN='';BSCROLL=false;choice440=null;ordinary440=false;dailyFold486=null;
+    BOSS_LAST_REC=null;BOSS_SETMSG=null;clearTimeout(BOSS_SETTIMER);MAINHTML=null;
+  }
   if(SNAP&&!panelChanged638)carryPanel638(SNAP,s);
   const nextShiny=C.shinyCtx(s);
   if(TAB==='home'&&SH?.reg!==nextShiny.reg&&document.querySelector('[data-fold="regions"]>div'))MAINHTML=null;

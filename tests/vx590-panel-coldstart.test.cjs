@@ -206,7 +206,8 @@ async function benchmark(browser) {
         console.log('PASS '+engine+' '+width+'x'+height+' 28 tables, zero overflow, zero page errors, lazy='+r.lazy);
       }
       await checkFallback(browser);
-      if(engine==='chromium')await benchmark(browser);
+      // The historical benchmark also requires identical markup on both builds.
+      if(engine==='chromium'&&!process.argv.includes('--smoke'))await benchmark(browser);
     } finally {await browser.close()}
   }
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>server.close());

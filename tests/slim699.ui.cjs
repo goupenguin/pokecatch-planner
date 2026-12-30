@@ -39,7 +39,22 @@ async function run(browser,width,height){
       capture505:{on:true,shiny:true,open:Object.keys(PCP_APP.data().species.regions)}});
     s.story.unlocked=101;
     if(scenario==='full'){s.dexCaught=all;s.dexShiny=all}
-    if(scenario==='empty')s.seed={id:'other',since:53};
+    if(scenario==='empty'){s.seed={id:'other',since:53};s.team=[]}
+    if(scenario==='early')s.story.unlocked=3;
+    if(scenario==='urgent'){
+      s.under=null;
+      s.eggs=[{id:1,hatchAt:Date.now()-60000}];
+      s.trade107={day:PCP.ugDate(),offers:[{id:25,want:10,dem:3,at:Date.now()-165*60000,expires:Date.now()+15*60000,day:PCP.ugDate()}],used:[0,0,0],wishes:[]};
+    }
+    if(scenario==='limited'){
+      s.trade107={day:PCP.ugDate(),totalOffers:3,offers:[],used:[0,0,1],wishes:[{id:212,shiny:true}]};
+    }
+    if(scenario==='draw'||scenario==='done'){
+      const day=PCP.ugDate();
+      s.story.badges=['Maître Kalos','Maître Johto'];
+      s.program8={day,seed:'daily',bosses:{kanto:25,johto:160,hoenn:260,sinnoh:392,unova:500,kalos:658}};
+      s.raidDaily={day,open:true,draw:{day,reg:'kanto',regs:['kanto','johto']},done:scenario==='done'?['kanto']:[]};
+    }
     s.wildPace={owner:PCP.ugOwner(s),at:Date.now(),ms:2000,n:s.wildN};
     window.sample699=s;PCP_APP.setSnap(s,'manual');
   },scenario);
@@ -87,6 +102,124 @@ async function run(browser,width,height){
         if(!await loc(sel).evaluate(e=>e.open))await tap(sel+'>summary');
         await loc(sel+'[open]').waitFor();
       };
+      const noOverlap=async tag=>{
+        const s=await inspect();
+        assert.ok(!s.overlaps&&s.over<=1,tag+' '+JSON.stringify([s.over,s.overlaps]));
+      };
+      const fold631=async key=>{
+        const dest='details[data-fold631="'+key+'"]';
+        if(!await loc(dest).evaluate(el=>el.open))await tap(dest+'>summary');
+      };
+      if(pages.includes('home')){
+        await jump('home');
+        assert.equal(await page.locator('.route106').count(),1);
+        const tasks=await page.locator('.route106>button').count();
+        assert.ok(tasks>0&&tasks<=3);
+        assert.equal(await page.locator('[data-cockpit570]>.ck570-rows>.ck570-row').count(),1);
+        await expand('daily699');
+        assert.equal(await page.locator('[data-cockpit570] .ck570-row:visible').count(),5);
+        await tap('[data-queue641]');await loc('[data-endgame-today565]').waitFor();
+        await tap('header [data-pilot-jump105]');await loc('#main[data-page=home] .cockpit7').waitFor();
+        await expand('v7-pilot');await loc('[data-custom163]').waitFor({state:'attached'});
+        await fixture('urgent');
+        await page.waitForFunction(()=>document.querySelector('[data-cockpit570]')?.innerText.includes('30 分钟'));
+        const urgent=await loc('[data-cockpit570]').innerText();
+        assert.doesNotMatch(urgent,/还剩 [^。]*进行中/);
+        await expand('daily699');
+        assert.match(await loc('[data-cockpit570]').innerText(),/地下次数待同步/);
+        await noOverlap('home alerts');
+        await fixture('normal');
+        console.log('PASS',engine,width,'today actionable list, folds, queue, pilot, expiring order, unknown underground');
+      }
+      if(pages.includes('lv')){
+        await jump('lv');await loc('[data-action641="pause"]').waitFor();
+        assert.equal(await page.locator('[data-slot641]').count(),2);
+        assert.equal(await page.locator('[data-core-row565]').count(),0);
+        await tap('[data-slot641="2"] [data-action641=pin]');
+        await loc('[data-action641=unpin]').waitFor();
+        await tap('[data-action641=unpin]');await tap('[data-action641=skip]');
+        await fold631('pending641');await tap('[data-action641=restore]');
+        await tap('[data-action641=pause]');
+        assert.equal(await page.locator('[data-slot641]').count(),0);
+        await tap('[data-action641=resume]');
+        await fold631('options641');await tap('[data-action641=one]');
+        assert.equal(await page.locator('[data-slot641]').count(),1);
+        await tap('[data-action641=two]');
+        await tap('[data-fold631=options641]>summary');await fold631('progress699');
+        await tap('[data-eg-scope610=allMega]');await loc('[data-eg-scope610=allMega][aria-pressed=true]').waitFor();
+        await tap('[data-eg-scope610=open]');
+        const view=async txt=>{await page.locator('.eg565-tabs button').filter({hasText:txt}).first().click();await page.waitForTimeout(100)};
+        await view('待练优先');await loc('[data-core-row565]').waitFor();
+        await view('各玩法最强队');await loc('.eg565-team-grid').waitFor({state:'attached'});
+        await view('收起列表');assert.equal(await page.locator('.eg565-team-grid').count(),0);
+        await noOverlap('training');
+        console.log('PASS',engine,width,'training two leads, priority, skip, restore, pause, scope, full lists');
+      }
+      if(pages.includes('trade')){
+        await jump('trade');
+        assert.equal(await page.locator('.tr-target699').count(),3);
+        assert.equal(await page.locator('[data-trsel679],[data-trreg679]').count(),0);
+        assert.doesNotMatch(await loc('main').innerText(),/必成|已扣 0/);
+        await expand('trade-give699');await loc('[data-trsel679]').waitFor();
+        const pick=loc('[data-trsel679][aria-pressed=false]'),choice=await pick.getAttribute('data-trsel679');
+        await pick.click();await loc('[data-trsel679="'+choice+'"][aria-pressed=true]').waitFor();
+        await tap('[data-fold=trade-give699]>summary');
+        await expand('trade-target699');await loc('[data-trreg679]').selectOption('johto');
+        await page.waitForFunction(()=>document.querySelector('[data-trreg679]')?.value==='johto');
+        const ids=await page.locator('[data-fold=trade-target699] .ta570-item small').allTextContents();
+        assert(ids.length>0&&ids.every(t=>{const id=Number(t.match(/#(\d+)/)?.[1]);return id>=152&&id<=251}));
+        await tap('[data-fold=trade-target699]>summary');
+        await expand('trade-protect699');await tap('[data-goal679=live2]');
+        await loc('[data-goal679=live2][aria-pressed=true]').waitFor();
+        await tap('[data-goal679=live1]');await loc('[data-trprot679]').selectOption('3');
+        await tap('[data-trtaste699]');assert.equal(await loc('[data-trtaste699]').isChecked(),false);await tap('[data-trtaste699]');
+        await loc('[data-trprot679]').selectOption('1');
+        await expand('trade-stock699');await loc('[data-fold=trade-stock699] .ta570-item').waitFor();
+        await fixture('limited');await page.waitForFunction(()=>document.querySelector('.trade699')?.innerText.includes('挂单位置已满'));
+        assert.match(await loc('.tr-give699').innerText(),/备选/);
+        await expand('trade107');assert.match(await loc('[data-fold=trade107]').innerText(),/巨钳螳螂/);
+        await fixture('empty');
+        await page.waitForFunction(()=>!document.querySelector('.tr-lead699'));
+        assert.equal(await page.locator('[data-trsel679]').count(),0);
+        await fixture('normal');await loc('.tr-lead699').waitFor();
+        assert.equal(await page.locator('.trade699 details[open]').count(),0);
+        await expand('trade-target699');assert.equal(await loc('[data-trreg679]').inputValue(),'all');
+        await noOverlap('trade expanded');
+        console.log('PASS',engine,width,'trade eligible list, region, retention, protected stock, blocked quota, owner change');
+      }
+      if(pages.includes('raids')){
+        await jump('raids');
+        const raid=loc('.boss-focus699 [data-bo]'),id=await raid.getAttribute('data-bo');
+        assert.equal(await page.locator('.bmini').count(),0);
+        assert.equal(await page.locator('#skills94 #foe94').count(),0);
+        assert.ok((await raid.boundingBox()).y<375);
+        await tap('.boss-focus699 [data-bo]');await loc('#bdetail').waitFor();
+        assert.equal(await page.locator('#bdetail').count(),1);
+        await tap('[data-dclose=boss]');await expand('chapter699');await loc('.bmini').waitFor();
+        assert.equal(await page.locator('.bmini[data-bo="'+id+'"]').count(),1);
+        await tap('[data-fold=chapter699]>summary');await expand('skills94');await expand('compare99');
+        assert.ok(await page.locator('#foe94 option').count()>10);await noOverlap('skills');
+        await tap('[data-fold=skills94]>summary');await expand('raidRules86');
+        await loc('#foe304').selectOption('73831');await loc('[data-prep304]').waitFor();
+        await fixture('draw');await loc('#dailydet').waitFor();
+        assert.equal(await loc('#dailydet').evaluate(d=>d.open),true);
+        await expand('regions86');assert.equal(await page.locator('.dgrid .dmini').count(),6);
+        await fixture('done');await loc('#dailydet.done441').waitFor();
+        assert.equal(await loc('#dailydet').evaluate(d=>d.open),false);
+        await fixture('early');await loc('#raid440').waitFor();
+        assert.equal(await page.locator('.boss-focus699 [data-raid90]').count(),0);
+        await fixture('normal');
+        await jump('bosses:target-144');await loc('#bdetail').waitFor();
+        assert.match(await loc('#bdetail .dhead').innerText(),/急冻鸟/);
+        assert.equal(await page.locator('#bdetail').count(),1);
+        await tap('[data-dclose=boss]');await expand('boss-grid699');await loc('.bmini').waitFor();
+        assert.ok(await page.locator('.bmini').count()>50);
+        await tap('.bmini[data-bo="145"]');await loc('.bgrid2 #bdetail').waitFor();
+        assert.equal(await page.locator('#bdetail').count(),1);
+        await tap('[data-dclose=boss]');await expand('boss-order699');await loc('.legord').waitFor();
+        await noOverlap('boss list');
+        console.log('PASS',engine,width,'current raid, roster, skills, draw, finished, locked, target deep link, regions');
+      }
       if(pages.includes('dex')){
         await jump('dex');
         assert((await inspect()).dex<340,'dex controls visible');
