@@ -39,9 +39,9 @@ B.available453=m=>!m.link89&&(!m.w||m.w==='box'||m.w==='team'||m.w==='candy')&&!
 B.pool=mons=>(mons||[]).filter(B.available453);
 // 游戏 loot()：每打空一档给当天口味的宝可方块 g 个，彩虹宝可方块 rb 个；全口味日分到 5 种颜色
 B.ITEM=K581?.TASTE_ITEM||{atk:'红色宝可方块',def:'黄色宝可方块',spa:'蓝色宝可方块',spd:'绿色宝可方块',spe:'粉红色宝可方块',all:'所有颜色宝可方块',rb:'彩虹宝可方块'};
-const stages=new Map();
+const stages=new Map(),searches689=new Map();
 B.set=d=>{
-  stages.clear();X=d;X._tk={};d.tk.forEach((k,i)=>X._tk[k]=i);X._mv={};X._bmv={};
+  searches689.clear();stages.clear();X=d;X._tk={};d.tk.forEach((k,i)=>X._tk[k]=i);X._mv={};X._bmv={};
   const spSet=new Set(d.cfg?.SPREAD||[]);
   for(const b of Object.keys(d.bosses)){
     const bt=d.bosses[b].t;
@@ -76,7 +76,7 @@ const tmult=(ta,k)=>K581?K581.tasteMult(ta,k,X.dis):(!ta||k==='hp'?1:1+tcurve((t
 B.tasteMult=tmult;
 // 一只宝可梦在这个玩法里的能力：游戏 statsOf / maxHp（不在冒险区域里时，血量乘 HP_BOOST）
 // 0.2.9.5：带「禁用技能」时按游戏 Game.bestMoveAgainst（源码 gs）逐行照搬来挑技能；没禁用就用预先算好的表（两者结果一样）
-let MD=null;B.setMoves=d=>{MD=d;MD._L={}};B.movesReady=()=>!!MD;
+let MD=null;B.setMoves=d=>{searches689.clear();MD=d;MD._L={}};B.movesReady=()=>!!MD;
 function learnOf(id,lv,ban){const row=MD.learn[id]||[];const out=[];for(let j=0;j<row.length;j+=2)out.push([row[j],row[j+1]]);
   if(!ban||!ban.length)return out;const bs=new Set(ban);const La=out.filter(([,mi])=>!bs.has(MD.mv[mi][0]));return La.some(([L,mi])=>L<=lv&&MD.mv[mi][3]>0)?La:out}
 function pick(id,lv,ban,ty){if(!MD)return null;const s=X.sp[id];if(!s)return null;const st=s[0],types=s[1];let best=null,bv=-1;
@@ -326,6 +326,25 @@ B.best=(boss,taste,mons,shb,o={})=>{if(!X||!X.bosses[boss])return null;const siz
   if(o.rankOnly)return sc.map(x=>x.m);
   // 0.4.1.6：必须是游戏真能编进去的队（同一只/超级进化/单一形态/莱希拉姆×焰白酋雷姆 等见 evLegal）
   const cand=sc.slice(0,o.cand||20).map(x=>x.m);if(!cand.length)return null;let team=[];for(const x of sc){const c=x.m;if(team.length>=size)break;if(evLegal([...team,c]))team.push(c)}if(!team.length)team=cand.slice(0,1);const N=o.days||8;
+  // Only these ranked candidates plus the legal starting lineup can enter
+  // this search. Recompute that boundary even on a hit. Remap winners to
+  // live objects so an old snapshot can never donate a stale PC card.
+  const extended=!!o.today&&cand.length===14&&team.length===size;
+  let key689,short689,partial689=false;
+  if(o.today&&o.owner){
+    short689=extended?sc.slice(0,32).map(x=>x.m):cand.slice();
+    for(const m of team)if(!short689.includes(m))short689.push(m);
+    key689=JSON.stringify([o.owner,o.today,o.attempt??1,boss,taste,cand.length,extended,
+      team.map(m=>short689.indexOf(m)),short689.map(m=>{
+        const c=prepared.get(m);
+        return [m.u,m.i,!!m.s,c.L,c.st,c.max,c.mv,c.stab];
+      })]);
+    const hit=searches689.get(key689);
+    if(hit){
+      if(o.deadline&&Date.now()>o.deadline-350)throw Error('timeout');
+      return {team:hit.ids.map(i=>short689[i]),res:{...hit.res}};
+    }
+  }
   const scores=new Map(),ids=new Map(pool.map((x,i)=>[x,i]));
   const score=t=>{if(o.deadline&&Date.now()>o.deadline-350)throw Error('timeout');const key=t.map(m=>ids.get(m)).join(',');
     if(scores.has(key)){
@@ -350,7 +369,7 @@ B.best=(boss,taste,mons,shb,o={})=>{if(!X||!X.bosses[boss])return null;const siz
   }
   }
   improve(cand);
-  if(o.today&&cand.length===14&&team.length===size){
+  if(extended){
     const fallback=team,baseline=best;
     try{
       team=initial;best=score(team);
@@ -367,11 +386,17 @@ B.best=(boss,taste,mons,shb,o={})=>{if(!X||!X.bosses[boss])return null;const siz
       }
     }catch(e){
       if(e.message!=='timeout')throw e;
-      team=fallback;best=baseline;
+      partial689=true;team=fallback;best=baseline;
     }
   }
   // The winning ordered team was already played with this day and attempt.
-  return {team,res:o.today?scores.get(team.map(m=>ids.get(m)).join(',')):B.spread(team,boss,taste,shb,o.final||24)}};
+  const res=o.today?scores.get(team.map(m=>ids.get(m)).join(',')):B.spread(team,boss,taste,shb,o.final||24);
+  if(key689&&!partial689&&res){
+    if(searches689.size>=6)searches689.delete(searches689.keys().next().value);
+    searches689.set(key689,{ids:team.map(m=>short689.indexOf(m)),res:{...res}});
+  }
+  return {team,res};
+};
 // 0.2.9.5：技能禁用最优解（只对宝可方块有用）。
 // 源码：普通战斗、首领、团体战、地下每次出招都用 jn() 按真实能力和对手的防御/特防挑伤害最高的技能，禁用只会少一个选择；
 // 宝可方块用 bestMoveAgainst()：按种族值（不看口味）× 命中 × 属性挑，不看首领的防御/特防，命中也不影响方块伤害，所以可能挑到不是最痛的那招。

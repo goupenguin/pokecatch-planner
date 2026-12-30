@@ -2127,7 +2127,12 @@ function compareLend440(job,snap,roster,c,sh,rule){
     let floor,samples,meta=null;
     if(simMemo568&&!small568){
       let a=monSig568(team[0]),d=monSig568(team[1]),v=monSig568(team[2]);
-      if(!full||!fixed689){if(a>d){const t=a;a=d;d=t}if(d>v){const t=d;d=v;v=t}if(a>d){const t=a;a=d;d=t}}
+      // Statistical battles shuffle the same three compiled allies. Their
+      // 96-sample comparison is shared even when we replay the six actual
+      // lineups below. Never canonicalize a growing or fixed battle.
+      if(!full||!sh?.ugXp123&&c.canEngUg?.(b,team)){
+        if(a>d){const t=a;a=d;d=t}if(d>v){const t=d;d=v;v=t}if(a>d){const t=a;a=d;d=t}
+      }
       const sk=(full?'1|':'0|')+a+'|'+d+'|'+v;
       let hit=simMemo568.get(sk);
       if(!hit){

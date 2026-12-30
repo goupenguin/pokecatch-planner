@@ -30,6 +30,7 @@ C.validateCombat=d=>{
 C.setData=d=>{
   panelTiers=null;
   lastPlan590=null;
+  if(['bloc','moves','species','taste','evo','live','story'].some(k=>k in d&&d[k]!==D[k]))leagueMemo689=null;
   if(['bloc','moves','species','taste','evo','live','farm','xp','story'].some(k=>k in d&&d[k]!==D[k]))storyCache.clear();
   if(d.ug&&d.ug!==D.ug){for(const k of Object.keys(grids))delete grids[k];plans.clear();costMemo.clear();sharedCosts176.clear();depthMemo.clear();depthPre.clear();depthSamples.clear();ugPoolMemo.clear();ugTblSrc=null;if(typeof resetUgEngCaches==='function')resetUgEngCaches()}if(['bloc','moves','boss','taste','species','evo'].some(k=>k in d&&d[k]!==D[k])){if(typeof resetBossCaches==='function')resetBossCaches();if(typeof resetUgEngCaches==='function')resetUgEngCaches()}Object.assign(D,d);if(d.boss)bossIndex=new Map(d.boss.bosses.map((id,i)=>[+id,i]));
   if(d.bloc?.tc)effMat569=G.PCPCombatCore569?.buildEffMatrix?G.PCPCombatCore569.buildEffMatrix(d.bloc.tc):null;
@@ -5547,11 +5548,11 @@ function storyStrike(pair,i,j,hp,rand,elite){
   return true;
 }
 function storySpeed(u,i){return storyStatus[i]===5?u.spe*.25:u.spe}
-function storyPickAlly1(na,nf,fi,curAi){
+function storyPickAlly1(na,nf,fi,curAi,allAlive=false){
   let best=-1,bs=-1e9;
   for(let k=0;k<na;k++){
-    if(storyAHpBuf[k]<=0)continue;
-    const s=storyCoBuf[k*nf+fi]+(k===curAi&&storyAHpBuf[curAi]>0?0.1:0);
+    if(!allAlive&&storyAHpBuf[k]<=0)continue;
+    const s=storyCoBuf[k*nf+fi]+(k===curAi?0.1:0);
     if(s>bs){bs=s;best=k}
   }
   return best;
@@ -5689,11 +5690,50 @@ C.storyFightOnce=(ally,foe,rngFn,simOpt=null)=>{
   const dbl=!!(simOpt&&simOpt.double&&nf>=2),autoSw=!!(simOpt&&simOpt.autoSwitch);
   return !!(dbl?storyRun2v2Trial:storySingleTrial)(ally,foe,na,nf,autoSw,rngFn,simOpt?.elite??foe[0].elite).won;
 };
-const storyTape176={seed:null,used:0,words:new Uint32Array(32768)};
+// In singles without an allied knockout the picker only runs after a foe
+// falls. Its choices then depend on the matchup, tie order and previous
+// fighter. Two lineups selecting the same individual in every such position
+// fight exactly the same seeded trial until the first ally faints. Reserve
+// health still changes the margin, so store damage rather than a win score.
+function leagueLine689(round,units,nf,auto,N){
+  let at=-1,hp=0;
+  const path=[];
+  for(const u of units)hp+=u.hp;
+  if(!Number.isSafeInteger(hp)||hp<=0||hp>65535)return null;
+  for(let fi=0;fi<nf;fi++){
+    at=auto?storyPickAlly1(units.length,nf,fi,at,true):0;
+    if(at<0)return null;
+    path.push(round.identify(units[at]));
+  }
+  const key=path.join(',');
+  let row=round.lines.get(key);
+  if(!row||row.turns.length<N){
+    if(!row&&round.lines.size>=384)round.lines.delete(round.lines.keys().next().value);
+    const turns=new Uint8Array(N),lost=new Uint16Array(N);
+    if(row){turns.set(row.turns);lost.set(row.lost)}
+    row={turns,lost};
+    round.lines.set(key,row);
+  }
+  return {hp,...row};
+}
 function storyWinUnits(allyU,foeU,n=1000,floorWin=-1,pairMap=null,simOpt=null){
   simOpt?.checkpoint?.();
   const na=allyU.length,nf=foeU.length;
   if(!na||!nf)return {win:0,hpMargin:-1,turns:0,n:0,ally:na,foe:nf};
+  const N=storyMax(16,storyMin(8000,n|0));
+  // Only the league owns this per-opponent cache. Rebuild the candidate
+  // pool on every request. An unavailable loan can never be returned by it.
+  const tape=simOpt?.leagueTape,round=tape?.results&&floorWin<0?tape:null;
+  let record;
+  if(round){
+    const key=allyU.map(unit=>round.identify(unit)).join(',');
+    record=round.results.get(key);
+    if(!record){
+      if(round.results.size>=768)round.results.delete(round.results.keys().next().value);
+      round.results.set(key,record={});
+    }
+    if(record[N])return record[N].result;
+  }
   for(let ai=0;ai<na;ai++){
     const rec=storyPrepUnit(allyU[ai],foeU,pairMap,simOpt?.night);
     const off=ai*nf;
@@ -5703,7 +5743,6 @@ function storyWinUnits(allyU,foeU,n=1000,floorWin=-1,pairMap=null,simOpt=null){
       storyEvABuf[off+fi]=rec.evA[fi];storyEvFBuf[off+fi]=rec.evF[fi];
     }
   }
-  const N=storyMax(16,storyMin(8000,n|0));
   const dbl=!!(simOpt&&simOpt.double&&nf>=2);
   const autoSw=!!(simOpt&&simOpt.autoSwitch);
   // Status, finishers and residual damage invalidate fixed-move bounds.
@@ -5717,15 +5756,36 @@ function storyWinUnits(allyU,foeU,n=1000,floorWin=-1,pairMap=null,simOpt=null){
     return ((t^t>>>14)>>>0)/4294967296;
   };
   const minWinsNeeded=floorWin>=0?storyFloor(floorWin*N+1e-9)+1:0;
-  let w=0,marginSum=0,turnSum=0;
+  // The final 1,000-trial replay begins with the same 64 independent
+  // trials. Continue from the integer wins and unrounded running sums.
+  const first=N>64&&record?.[64];
+  let w=first?.w||0,marginSum=first?.marginSum??0,turnSum=first?.turnSum||0;
   const run=dbl?storyRun2v2Trial:storySingleTrial,elite=simOpt?.elite??foeU[0].elite;
-  for(let trial=0;trial<N;trial++){
+  const line=round&&!dbl?leagueLine689(round,allyU,nf,autoSw,N):null;
+  for(let trial=first?64:0;trial<N;trial++){
+    const turns=line?.turns[trial];
+    if(turns&&turns!==255){
+      w++;marginSum+=(line.hp-line.lost[trial])/line.hp;turnSum+=turns;
+      continue;
+    }
     state176=((seed176^storyImul(trial+1,0x9e3779b1))>>>0)||1;
     const r=run(allyU,foeU,na,nf,autoSw,nextRand,elite);
+    if(line&&!turns){
+      let hp=0;
+      if(r.won&&storyFHpBuf[nf-1]<=0)for(let i=0;i<na;i++){
+        if(storyAHpBuf[i]<=0){hp=0;break}
+        hp+=storyAHpBuf[i];
+      }
+      // 255 forbids reuse for this trial (combat limit is 200 turns).
+      line.turns[trial]=hp?r.turns:255;
+      if(hp)line.lost[trial]=line.hp-hp;
+    }
     if(r.won)w++;marginSum+=r.hpMargin;turnSum+=r.turns;
     if(floorWin>=0&&w+(N-1-trial)<minWinsNeeded)return {win:-1,hpMargin:-1,turns:200,n:N,ally:na,foe:nf};
   }
-  return {win:w/N,hpMargin:marginSum/N,turns:turnSum/N,n:N,ally:na,foe:nf};
+  const result={win:w/N,hpMargin:marginSum/N,turns:turnSum/N,n:N,ally:na,foe:nf};
+  if(record)record[N]={result,w,marginSum,turnSum};
+  return result;
 }
 function storyBetter(a,b){
   if(!b)return true;
@@ -5735,16 +5795,40 @@ function storyBetter(a,b){
   if((a.hpMargin??-1)<(b.hpMargin??-1)-1e-6)return false;
   return (a.turns??200)<(b.turns??200)-1e-6;
 }
-// Use a single ordered team in every healed round. Each opponent has its own matchup cache.
+// Keep only the current series. Matchups use complete combat profiles
+// including bans, transformations and the effective borrowed shiny bonus.
+let leagueMemo689=null;
 C.league89=(s,gyms,tier,region,offers=[])=>{
   const sh=C.shinyCtx(s),rule=C.BOSSRULE.league,start=Date.now();
-  const rounds=gyms.map(g=>{
-    const opt=storyFoeOpt(g,g.team.length,s,{elite:tier,autoSwitch:s.autoSwitch!==false});
-    const enemies=g.team.map(([i])=>C.storyUnit({i:region==='unova'&&s.bossNight&&i===643?644:i,l:100,r:tier},null,opt));
-    if(enemies.some(x=>!x))throw Error('缺少对手数据');
-    opt.leagueTape={seed:null,used:0,words:new Uint32Array(32768)};
-    return {opt,enemies,cache:new Map(),name:g.leaderZh||g.leader};
-  });
+  const owner=G.PCP?.ugOwner?.(s),day=G.PCP?.ugDate?.();
+  const scope=JSON.stringify([owner,day,region,tier,!!s.bossNight,s.autoSwitch!==false,C.compat,gyms]);
+  if(!owner||!day||leagueMemo689?.scope!==scope||leagueMemo689.profiles.size>512){
+    const profiles=new Map(),keys=new WeakMap();
+    const profile=unit=>{
+      const known=keys.get(unit);
+      if(known)return known;
+      const key=JSON.stringify(unit);
+      let entry=profiles.get(key);
+      if(!entry){
+        // The caller may edit ban lists or a Ditto's copied stats in place.
+        // Own this small compiled record, never the caller's mutable array.
+        entry={unit:JSON.parse(key),id:profiles.size};
+        profiles.set(key,entry);
+        keys.set(entry.unit,entry);
+      }
+      keys.set(unit,entry);
+      return entry;
+    };
+    const rounds=gyms.map(g=>{
+      const opt=storyFoeOpt(g,g.team.length,s,{elite:tier,autoSwitch:s.autoSwitch!==false});
+      const enemies=g.team.map(([i])=>C.storyUnit({i:region==='unova'&&s.bossNight&&i===643?644:i,l:100,r:tier},null,opt));
+      if(enemies.some(x=>!x))throw Error('缺少对手数据');
+      opt.leagueTape={identify:unit=>profile(unit).id,results:new Map(),lines:new Map()};
+      return {opt,enemies,cache:new WeakMap(),name:g.leaderZh||g.leader};
+    });
+    leagueMemo689={scope,rounds,profiles,profile};
+  }
+  const {rounds,profile}=leagueMemo689;
   if(!rounds.length)throw Error('尚未同步联盟名单');
   const best=new Map(),byUid=new Map();
   const guests=offers.filter(m=>m.borrowed&&!C.isLegend(m.i));
@@ -5764,6 +5848,7 @@ C.league89=(s,gyms,tier,region,offers=[])=>{
   const own=base.filter(x=>!x.m.borrowed),loans=base.filter(x=>x.m.borrowed);
   const pool=loans.length?own.slice(0,120).concat(loans).sort((a,b)=>b.weight-a.weight):own.slice(0,120);
   for(const x of pool){
+    x.u=profile(x.u).unit;
     x.scores=rounds.map(r=>{
       const rec=storyPrepUnit(x.u,r.enemies,r.cache);
       return Array.from(rec.co).reduce((a,b)=>a+b,0)/r.enemies.length;
