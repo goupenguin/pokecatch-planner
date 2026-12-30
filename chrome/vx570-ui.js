@@ -69,15 +69,15 @@ function stockQuote638(x, snap, reserve=0, prior=null){
   if(split)quote.split726=split;
   return quote;
 }
-function stockKey641(snap,reserve){
+const stockItems641=['rare-candy','mystery-candy','exp-candy-big','exp-candy-xl','exp-candy-m','exp-candy-s',...Object.values(T_ITEM)];
+function stockKey641(snap,reserve,queue=false){
   const it=snap.items||{};
   return JSON.stringify([reserve,snap.story?.unlocked,snap.story?.badges,snap.travelTo,snap.linkSide,
-    snap.under?.gems,...['rare-candy','mystery-candy','exp-candy-big','exp-candy-xl','exp-candy-m','exp-candy-s',...Object.values(T_ITEM)].map(k=>it[k])]);
+    snap.under?.gems,stockItems641.map(k=>it[k]),queue&&snap.candy?.run?.mons,queue&&snap.under?.slots?.map(s=>s?.mons)]);
 }
 function queueInput726(snap,reserve){
   if(!snap)return '';
-  return stockKey641(snap,Math.max(0,Math.trunc(+reserve||0)))+JSON.stringify([
-    snap.candy?.run?.mons,snap.under?.slots?.map(s=>s?.mons)]);
+  return stockKey641(snap,Math.max(0,Math.trunc(+reserve||0)),true);
 }
 function endgameStockRoi(summary, snap, reserve=0, boost=null, cacheKey=null, prior=null){
   if(!summary?.todo?.length||!snap)return [];
