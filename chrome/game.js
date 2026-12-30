@@ -9798,11 +9798,18 @@ function undergroundProgress(data){
       s=read8();roster=PCP.ugRoster(s);
       if(raw566){ugReadCache566.raw=raw566;ugReadCache566.key=key566;ugReadCache566.s=s;ugReadCache566.roster=roster}
     }
-    if(PCP.ugOwner(s)!==job.owner||!roster.current||PCP.ugGoal(s)!==job.goal||
-       +s.under.sent!==job.sent+job.done||roster.runs<job.rows.length-job.done)throw Error('剩余次数或目标变化');
     const expected=job.preparing689||job.rows[job.done]?.conditional252||job.rows[job.done]?.fixed252;
+    // ugGoal automatically falls back to legend when our previous trip
+    // reserved the final plate. The actual preference is checked by fresh8.
+    const goal=PCP.ugGoal(s);
+    const collected689=job.done>0&&job.preference==='plate'&&job.goal==='plate'&&goal==='legend'&&
+      job.rows[0]?.fixed252?.platesLeft689>0&&expected?.platesLeft689===0&&s.under?.plateRemaining252===0;
+    if(PCP.ugOwner(s)!==job.owner||!roster.current||goal!==job.goal&&!collected689||
+       +s.under.sent!==job.sent+job.done||roster.runs<job.rows.length-job.done)throw Error('剩余次数或目标变化');
     if(expected&&(!local252()||s.under.seqKnown252===false||s.under.seq!==expected.seq||expected.night!=null&&!!s.bossNight!==expected.night))
       throw Error('派遣序号或昼夜变化，已停止并等待重算');
+    if(expected?.platesLeft689!=null&&(!s.under.plateOpen||s.under.plateRemaining252!==expected.platesLeft689))
+      throw Error('可用石板数量已变化，停止派遣并等待重算');
     const quotas=new Map(),remaining=job.rows.slice(job.done);
     if(new Set(remaining.flatMap(r=>r.team.map(String))).size!==remaining.length*3)throw Error('队员重复占位');
     for(const r of remaining)if(r.guest){
@@ -14699,7 +14706,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       job.joint535=loanSummary689(rows,best);
       // While committing formations, row zero may already have its NEW
       // departure number. Until all bays are saved guard the original head.
-      if(best.dispatch689)job.preparing689={seq:live.under.seq,night:!!live.bossNight};
+      if(best.dispatch689)job.preparing689={seq:live.under.seq,night:!!live.bossNight,platesLeft689:probes[0].supply689};
       publishUnified568(job,rows,best,probes,live,sp,'batch|'+job.stamp+'|'+best.borrow+'|'+Math.round(best.gain*1e6));
       for(const [i,r] of rows.entries()){
         const choice=best.picks[i],guest=probes[i].held;
