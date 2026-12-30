@@ -12044,6 +12044,16 @@ function canBorrow472(uid,fl,day){
   const from=uid.match(/^f:([^:\s]+):[^:\s]+$/)?.[1];
   return !!from&&(!fl||fl.day===day&&!fl.used?.[PCP.inputHash(uid)]&&!(fl.counts?.[PCP.inputHash(from)]>=3));
 }
+function verifyOffer472(list,m){
+  const [,from,id]=m.u.split(':');
+  const offer=list?.find(f=>f.status==='accepted'&&String(f.uid)===from)?.lend?.find(o=>String(o.u)===id);
+  const offerSb=offer?.shiny&&offer.sb!=null&&Number.isFinite(+offer.sb)&&+offer.sb>=0?Math.min(20,Math.floor(+offer.sb)):undefined;
+  if(!offer||offer.id!==m.i||offer.level!==m.l||(offer.rank||0)!==m.r||!!offer.shiny!==!!m.s||
+     m.sb!=null&&offerSb!=null&&offerSb!==m.sb||
+     m.taste&&offer.taste&&JSON.stringify(PCP.battleTaste403(m.taste))!==JSON.stringify(PCP.battleTaste403(offer.taste)))
+    throw Error('好友借用状态已变化');
+  return offer;
+}
 let fillOpenPicker=null,progressPicker640=null,batchFriends514=null,batchTurbo566=null,verifyLoansMem566=null,warmLoanWorker566=null;
 let bridgeFriends570=null,bridgePromise570=null;
 function bridgeOwner570(){
@@ -12573,7 +12583,10 @@ function ugGain514(cmp,goal,planned=false,detail=false){
         if(same||(opening.running||awaitingSnapshot||partial)&&slots.every(u=>u==null||op.permitted.has(String(u)))){
           if(op.snap!==SNAP){
             op.snap=SNAP;
-            op.view={...SNAP,story:factoryStory456(SNAP.story,op),eventTeams:{...SNAP.eventTeams,candy:op.before}};
+            // Reuse the roster signature until a native save actually changes
+            // this snapshot. Only a changed roster needs a normalized view.
+            op.view=SNAP.eventTeams?.candy===op.before?SNAP:
+              {...SNAP,story:factoryStory456(SNAP.story,op),eventTeams:{...SNAP.eventTeams,candy:op.before}};
           }
           source=op.view;
         }
@@ -13831,7 +13844,11 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       }
       kick();
     };
-    fillOpenPicker(pk,f.k,team,valid,team.map(m=>SP[m.i]?.n||''),owner,receipt)
+    // The picker and the last decoded save must agree. The keep path still
+    // checks the current raw save, owner and every slot before confirmation.
+    const saved=SNAP.eventTeams?.[f.k];
+    const keep=saved?.length===ids.length&&ids.every((u,i)=>u===String(saved[i]))&&receipt.matches();
+    fillOpenPicker(pk,f.k,team,valid,team.map(m=>SP[m.i]?.n||''),owner,receipt,null,keep)
       .then(finish,()=>finish('换队暂停 · 选队框已变化'));
   }
   function allies472(region,bid){
@@ -16189,15 +16206,6 @@ let liveEta33;
       if(friends?.loaded&&Array.isArray(friends.list))return friends.list;
       return cloudLiveList566();
     };
-    const verifyOffer=(list,m)=>{
-      const [,from,id]=m.u.split(':');
-      const offer=list.find(f=>f.status==='accepted'&&String(f.uid)===from)?.lend?.find(o=>String(o.u)===id);
-      const offerSb=offer?.shiny&&offer.sb!=null&&Number.isFinite(+offer.sb)&&+offer.sb>=0?Math.min(20,Math.floor(+offer.sb)):undefined;
-      if(!offer||offer.id!==m.i||offer.level!==m.l||(offer.rank||0)!==m.r||!!offer.shiny!==!!m.s||
-         m.sb!=null&&offerSb!=null&&offerSb!==m.sb||
-         m.taste&&offer.taste&&JSON.stringify(PCP.battleTaste403(m.taste))!==JSON.stringify(PCP.battleTaste403(offer.taste)))
-        throw Error('好友借用状态已变化');
-    };
     if(friend472)for(const m of team)if(m.borrowed){
       const uid=String(m.u),group=PCP.inputHash(uid.split(':')[1]||'');
       if(!byFriend.has(group))byFriend.set(group,[]);
@@ -16223,7 +16231,7 @@ let liveEta33;
         if(friend472.day!==PCP.ugDate())throw Error('好友借用日期已变化');
         if(!keep&&selected.length){
           const list=liveList();
-          if(list){for(const m of selected)verifyOffer(list,m)}
+          if(list){for(const m of selected)verifyOffer472(list,m)}
           else if(!witnessed546()&&!ugReplacingLoan565)throw Error('借宠待核实');
         }
         for(const [group,guests] of byFriend){
@@ -16286,7 +16294,7 @@ let liveEta33;
               // verify their IDs. In isolated worlds watch for a changed lender instead.
               const list=liveList();
               if(list){
-                for(const m of team)if(m.borrowed)verifyOffer(list,m);
+                for(const m of team)if(m.borrowed)verifyOffer472(list,m);
               }else{
                 try{
                   if(!friendTab472(picker,'lend'))throw Error('无法核对好友借用');
@@ -16356,7 +16364,7 @@ let liveEta33;
     if(conflict103())return {ok:false,msg:conflictMsg103};
     sayProg('正在打开活动编队窗口…');
     const picker=opts.picker||await openEventPicker(teamKey,size,opts);
-    let closed=false,completed617=false;
+    let closed=false,completed617=false,checkOffer=null;
     const observer=observe588(window.MutationObserver,records=>{
       if(records.some(record=>!record.oldValue?.split(/\s+/).includes('open'))||!picker.classList.contains('open'))closed=true;
     });
@@ -16364,6 +16372,7 @@ let liveEta33;
     const check=()=>{
       opts.check();
       if(closed||!picker.isConnected||!picker.classList.contains('open'))throw Error('活动编队窗口已关闭或切换');
+      checkOffer?.();
     };
     const slots=()=>[...picker.querySelectorAll('#evt-team > .slot')];
     const read=()=>slots().map(slotUid620);
@@ -16398,7 +16407,17 @@ let liveEta33;
       if(!grid||!search||slots().length!==size)throw Error('活动编队格数或搜索区域不正确，预期 '+size+' 格');
       const blocked=locks161(picker);
       if(uids.some(uid=>blocked.has(String(uid))))throw Error('队员已被占用或锁定，请重新配队');
-      const source=readFullSaveForTeam(),members=new Map((source?.mons||[]).map(mon=>[String(mon.uid),{i:mon.id,u:mon.uid,s:!!mon.shiny}]));
+      const source=readFullSaveForTeam(),members=new Map();
+      // Include saved-but-away slots for the sync check. No other PC card
+      // participates in a switch, even in a large collection.
+      const needed=new Set([...uids,...read(),...(source?.eventTeams?.[teamKey]||[]).map(String)]
+        .filter(u=>u&&!u.startsWith('f:')));
+      for(const mon of source?.mons||[]){
+        const uid=String(mon.uid);
+        if(!needed.delete(uid))continue;
+        members.set(uid,{i:mon.id,u:mon.uid,s:!!mon.shiny});
+        if(!needed.size)break;
+      }
       const loan=opts.friend472;
       const switchTab=tab=>{
         check();
@@ -16410,6 +16429,30 @@ let liveEta33;
         }
         if(!loan&&!previousTab&&tab==='pc'&&!picker.querySelector('#evt-pc')?.hidden)return;
         if(!friendTab472(picker,tab))throw Error(tab==='lend'?'好友借用页签暂时打不开，请点继续换队':'无法切回我的电脑列表，请点继续换队');
+      };
+      // If an owned card must displace the old loan first, avoid opening the
+      // loan tab twice. Only a complete live offer list, matching the native
+      // count of available cards, can stand in for the initial tab visit.
+      // The actual incoming tile is still checked again immediately before use.
+      const availableFromPC=m=>{
+        if(!zone678||previousTab!=='pc'||!initial.every(Boolean)||!picker.querySelector('#evt-pc:not([hidden])')||
+           typeof cloudFriendTier555!=='function'||typeof friendOffers677!=='function')return false;
+        const out=initial.findIndex(u=>u.startsWith('f:'));
+        if(out<0||out===uids.indexOf(m.u)||uids.includes(initial[out]))return false;
+        const live=(window.wrappedJSObject||window).Cloud?.friends;
+        if(!live?.loaded||!Array.isArray(live.list))return false;
+        const count=picker.querySelector('#evt-seg:not([hidden]) [data-tab="lend"] em')?.textContent.trim();
+        const offers=friendOffers677(),from=m.u.split(':')[1];
+        if(!count||!offers.has(initial[out])||!offers.has(m.u)||offers.size-1!==Number(count)||
+           !canBorrow472(m.u,PCP.ugLendSave440(source.fl),loan.day)||
+           m.bonus!==[0,3,6,10,15][cloudFriendTier555(from)])return false;
+        const verify=()=>{
+          const friends=(window.wrappedJSObject||window).Cloud?.friends;
+          const offer=verifyOffer472(friends?.loaded?friends.list:null,m);
+          if(!!m.taste!==!!PCP.loanTaste677(offer.taste))throw Error('好友借用状态已变化');
+        };
+        verify();checkOffer=verify;
+        return true;
       };
       let guestQuery678='';
       const findGuest=async m=>{
@@ -16487,7 +16530,9 @@ let liveEta33;
           for(const uid of uids){
             const m=members.get(uid);
             if(m?.borrowed){
-              if(!friendSlots472(picker).includes(uid))await findGuest(m);
+              if(!friendSlots472(picker).includes(uid)){
+                if(!availableFromPC(m))await findGuest(m);
+              }
               else if(!sameFriend472(m,PCP.ugLendSave440(source.fl)?.copies?.[PCP.inputHash(uid)]))
                 throw Error('好友成员已变化');
             }
@@ -16546,11 +16591,15 @@ let liveEta33;
       }else if(team.some(mon=>!mon)||!PCC.teamLegal(team,rule))throw Error('队伍形态、人数或上场条件冲突');
       if(teamKey==='wb'&&uids.some(uid=>source.wb?.used?.[uid]))throw Error('成员今天已经出战');
       await globalThis.PCTeamSwitch630.runEvent({
-        picker,read,slots,target:uids,members,rule,daily:loan?.daily,check,settle:opts.settle214,
+        picker,read,slots,target:uids,members,rule,check,settle:opts.settle214,
+        // The two local raid slots keep the same cap while offline.
+        daily:loan?.daily||teamKey.startsWith('raid:')&&size===6&&uids.length===2,
         legalTeam:list=>PCC.teamLegal(list,rule),
+        tapKey:(teamKey==='candy'||teamKey==='bloc')&&PCC.teamKey?(m=>PCC.teamKey(m.i,m.s,rule)):null,
         progress:({type,uid,to})=>{
           const i=uids.indexOf(uid);
           if(type==='remove')sayProg('正在移出第 '+(to+1)+' 位队员');
+          else if(i<0)sayProg('正在调整第 '+(to+1)+' 位的换人顺序');
           else sayProg('正在把 '+(team[i].s?'闪光':'')+(names?.[i]||'#'+team[i].i)+' 放进第 '+(to+1)+' 位');
         },
         locate:uid=>{

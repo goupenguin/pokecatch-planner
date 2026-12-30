@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "6.5.46",
-  "description": "离线捕获点空白不中断，暂停后继续倒数，可恢复。刷新前可选单次或连续，也可只计时。另修复满级升阶和换位、地下四队补车头，交换可优先补图鉴。",
+  "version": "6.5.47",
+  "description": "糖果工厂和方块进场只换必要成员，借宠少切页。游戏没确认时先暂停，继续只补剩下的格子。收藏后立即移出多余闪，切换快筛少扫箱子。",
   "browser_specific_settings": {
     "gecko": {
       "id": "{b527ddfa-b202-4855-9cf2-3094e3c1ab10}",
