@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|UG689-M|UG689 地下 好友 调人 跨队 借宠 石板 奖励|chrome/joint-loans.js chrome/compute.js chrome/calc.js chrome/game.js chrome/app.js|tests/ug689-transfer.test.cjs tests/ug689-plates.test.cjs tests/ug689-support.ui.cjs tests/ug689-reserves.test.cjs tests/ug-turbo566.ui.cjs QA-UG689-M.md|
 |IDLE707|PLAN693 47 预计算 面板 触摸 键盘 低电 充电 换号 换日 空闲 性能|chrome/idle416.js chrome/game.js chrome/glue.js|tests/idle707-input.ui.cjs tests/idle707-rest.test.cjs QA-IDLE707.md|
 |UG689-L|UG689 自动换队 步骤规划 六人队 地区 好友 合法性 性能|chrome/team-switch630.js chrome/calc.js chrome/app.js|tests/ug689-lineups.test.cjs tests/ug689-switch.test.cjs tests/ug689-switch.ui.cjs tests/plan671-pairs.ui.cjs QA-UG689-L.md|
 |REM705|PLAN693 44 提醒 周二 轮换 换日 夏令时 孵蛋 闹钟 同刻 重复写入 通知 读档|chrome/bg.js chrome/game.js chrome/reminders.js|tests/rem705-calendar.test.cjs tests/rem705-banner.ui.cjs tests/rem705-controls.ui.cjs tests/idle518.test.cjs QA-REM705.md|

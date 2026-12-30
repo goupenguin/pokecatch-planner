@@ -101,13 +101,15 @@ console.log('PASS',checked,'orders',probes,'claims',shared,'shared',floors,'floo
 
 // Compare every prepared candidate against replaying seats individually.
 // Change real combat attributes, the available friend and the departure stream.
-const allSlots=PCC.ugFixed252;
+const allSlots=PCC.ugFixed252,depth=PCC.ugDepth;
+const noActors=args=>{args[2]={...args[2],ugActors689:null};return args};
 function solveRoster(s,card,oneByOne,used){
   PCJ.setData({...D});
   let calls=0;
+  if(oneByOne)PCC.ugDepth=(...args)=>depth(...noActors(args));
   PCC.ugFixed252=function(...args){
     calls++;
-    return allSlots(...(oneByOne?args.slice(0,7):args));
+    return allSlots(...(oneByOne?noActors(args.slice(0,7)):args));
   };
   try{
     const responses=bases.map((team,i)=>PCJ.run({
@@ -121,7 +123,7 @@ function solveRoster(s,card,oneByOne,used){
     assert(responses.every(r=>r.departures689?.length===2));
     if(!card||used>=3)assert.equal(choice.borrow,0);
     return {calls,result:{responses,options,choice}};
-  }finally{PCC.ugFixed252=allSlots}
+  }finally{PCC.ugFixed252=allSlots;PCC.ugDepth=depth}
 }
 let oldCount=0,newCount=0;
 for(const [j,seq] of [0,1,43,44,44,0].entries()){

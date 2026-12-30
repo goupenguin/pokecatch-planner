@@ -9,26 +9,30 @@
 // 5. ISO clean & +priorLoan (Chrome isolated world): 4 opens total (down from 8-9), 0 leaks
 // 6. ISO empty (0 friends): 4 opens, 0 workers
 const fs = require('node:fs');
+const { selected: client, expose } = require('./client673.cjs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
 
 const root = path.resolve(__dirname, '..');
+const readClient = suffix => fs.readFileSync(path.join(process.env.PCP_DIST633 || path.join(root, 'dist'), 'public-' + client.id + suffix), 'utf8');
 const extDir = process.env.EXT517 ? path.resolve(process.env.EXT517) : path.join(root, 'chrome');
-const readOff = f => fs.readFileSync(path.join(root, process.env.PCP_OFFICIAL440 || 'dist/official453', f), 'utf8');
+const readOff = f => fs.readFileSync(path.resolve(root, process.env.PCP_OFFICIAL440 || 'dist/official453', f), 'utf8');
 const has0633 = fs.existsSync(path.join(root, 'dist/public-0633-app.js')) &&
   fs.existsSync(path.join(root, 'dist/public-0633-boot.js')) &&
   fs.existsSync(path.join(root, 'dist/public-0633.css'));
 
 function extractHtml() {
-  const boot = has0633
+  const boot = client ? readClient('-boot.js').replaceAll('\r\n', '\n') : has0633
     ? fs.readFileSync(path.join(root, 'dist/public-0633-boot.js'), 'utf8')
     : readOff('fetch440-boot.js');
-  const marker = 'd=' + String.fromCharCode(96) + '\n  <div id="app">';
+  const marker = 'd=' + String.fromCharCode(96) + '\n  <div id="app"';
   const a = boot.indexOf(marker) + 3;
+  assert.ok(a > 3, 'missing public client HTML');
   return boot.slice(a, boot.indexOf(String.fromCharCode(96), a));
 }
 
 function loadApp() {
+  if (client) return expose(readClient('-app.js'), 'real440');
   const appPath = process.env.PCP_PUBLIC_APP
     ? path.resolve(root, process.env.PCP_PUBLIC_APP)
     : path.join(root, has0633 ? 'dist/public-0633-app.js' : 'dist/public509-app.js');
@@ -48,10 +52,10 @@ async function runScenario(browser, { name, isolated, kind, doSend = false }) {
   page.setDefaultTimeout(20000);
   page.on('pageerror', e => errors.push(e.message));
   const html = extractHtml();
-  const css = has0633 && !process.env.PCP_PUBLIC_APP
+  const css = client ? readClient('.css') : has0633 && !process.env.PCP_PUBLIC_APP
     ? fs.readFileSync(path.join(root, 'dist/public-0633.css'), 'utf8')
     : readOff('game440.css');
-  const zh = has0633 && !process.env.PCP_PUBLIC_APP && fs.existsSync(path.join(root, 'dist/public-0633-zh.js'))
+  const zh = client ? readClient('-zh.js') : has0633 && !process.env.PCP_PUBLIC_APP && fs.existsSync(path.join(root, 'dist/public-0633-zh.js'))
     ? fs.readFileSync(path.join(root, 'dist/public-0633-zh.js'), 'utf8')
     : readOff('zh440.js');
   const appCode = loadApp();
@@ -83,7 +87,7 @@ async function runScenario(browser, { name, isolated, kind, doSend = false }) {
       runtime: { id: 'sim', getURL: x => location.origin + '/' + x, getManifest: () => ({ version }), sendMessage: async () => ({}), onMessage: { addListener() {} } },
       storage: { onChanged: { addListener(f) { sub.push(f); } }, local: { get: async k => Object.fromEntries([].concat(k).map(key => [key, store[key]])), set: async v => { Object.assign(store, v); for (const f of sub) f(Object.fromEntries(Object.entries(v).map(([k, val]) => [k, { newValue: val }])), 'local'); }, remove: async () => {} } }
     };
-  }, { day, version, buildTag: has0633 && !process.env.PCP_PUBLIC_APP ? 'e2057e16bb' : '9e78ef7b17' });
+  }, { day, version, buildTag: client?.build || (has0633 && !process.env.PCP_PUBLIC_APP ? 'e2057e16bb' : '9e78ef7b17') });
 
   await page.goto('https://pokecatch-online.app/');
   await page.addStyleTag({ content: css });

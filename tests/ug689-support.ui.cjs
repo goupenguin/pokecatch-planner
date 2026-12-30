@@ -69,6 +69,7 @@ async function showPanel(game,browser){
   }finally{await p.close()}
 }
 async function support(browser,fixed=false,change='',plates=false){
+  const transfer=plates==='transfer';
   const width=390,height=844;
   const page=await open(browser,width,height);
   try{
@@ -89,6 +90,20 @@ async function support(browser,fixed=false,change='',plates=false){
       S.under.extra=3;S.under.next.push('ancient');
       if(plates){
         S.under.n=6;S.seen[493]=1;
+        if(plates==='transfer'){
+          // These original trios can improve the batch by freeing one
+          // member in bay 4 even though its own run loses four floors.
+          Object.assign(S.under,{n:2,best:170,next:['dark','ancient','crystal','flooded']});
+          Object.assign(S.trainer,{id:1,since:2});
+          const ids=[64602,373,716,248,381,445,376,483,130,149,382,384];
+          S.mons=S.mons.slice(0,22);
+          S.mons.forEach((m,j)=>{
+            if(j<10){m.level=1;return}
+            Object.assign(m,{id:ids[j-10],rank:5,level:100,shiny:(j-10)%3===1});
+          });
+          for(const [i,f] of list.entries())
+            f.lend=i===1||i===3?[{...f.lend[0],u:'p1',id:i===3?445:248,shiny:true,sb:12}]:[];
+        }
         S.travel={to:['kanto','johto','hoenn','sinnoh','unova','kalos']};
         // The fixture replaces the trainer after Game.load. Native travel
         // also opens each recorded region on the story table.
@@ -128,8 +143,11 @@ async function support(browser,fixed=false,change='',plates=false){
       };
     },{fixed,plates});
     await inject(page,s=>s
-      .replace('window.batch633=async()=>{',plates==='goal'?"window.batch633=async()=>{ugPreference='plate';":'window.batch633=async()=>{')
-      .replace("const rows=['dark','crystal','volcanic'].map","const rows=['dark','crystal','volcanic','ancient'].map")
+      .replace('window.batch633=async()=>{',transfer?"window.batch633=async()=>{ugPreference='depth';":
+        plates==='goal'?"window.batch633=async()=>{ugPreference='plate';":'window.batch633=async()=>{')
+      .replace("const rows=['dark','crystal','volcanic'].map",transfer?
+        "const rows=['dark','ancient','crystal','flooded'].map":"const rows=['dark','crystal','volcanic','ancient'].map")
+      .replace('return {b,bay,start:1,team',transfer?'return {b,bay,start:150,team':'return {b,bay,start:1,team')
       .replace("await batch8('prepare');",`
         window.status689=()=>({busy:busy8,note:note8});
         window.offer689={pcp:'readSupport689',owner:offer8.owner,day:offer8.day,stamp:offer8.stamp,goal:offer8.goal,rows};
@@ -151,13 +169,18 @@ async function support(browser,fixed=false,change='',plates=false){
     assert(result?.ok,JSON.stringify({result,requests:requests.length,errors:page.errors}));
     assert(!/guest|LocalName|trainer|seed|f:|lend440-/.test(JSON.stringify(result)));
     assert.equal(result.rows.length,4);
-    assert.equal(result.sequence,fixed?(plates?6:3):null);
+    assert.equal(result.sequence,fixed?(transfer?2:plates?6:3):null);
     assert.equal(result.checked689,fixed?24:undefined);
     assert(requests.every(r=>r.turns===(fixed?4:undefined)));
     assert(result.borrow>0);
     assert.equal(requests.length,4);
-    assert(requests.every(r=>!r.leak&&r.offers.length===10));
-    assert.deepEqual([...new Set(requests[0].offers.map(o=>o[1]))].sort((a,b)=>a-b),[0,6,10,15]);
+    assert(requests.every(r=>!r.leak&&r.offers.length===(transfer?2:10)));
+    assert.deepEqual([...new Set(requests[0].offers.map(o=>o[1]))].sort((a,b)=>a-b),transfer?[6,15]:[0,6,10,15]);
+    if(transfer){
+      assert.match(result.transferNote689,/4 号队借宠后，队员调到 2 号队/);
+      assert.equal(result.gain,236);
+      assert.deepEqual(result.rows.map(r=>[r.bay,r.floor]),[[0,288],[3,293],[2,249],[1,280]]);
+    }
     assert.equal(result.rows.flatMap(r=>r.mons).filter(m=>m.borrowed&&m.bonus===15).length<=1,true);
     assert.deepEqual(await run(),result);
     assert.equal(await page.evaluate(()=>requests689.flat().length),4,'unchanged panel revisits must reuse worker results');
@@ -185,6 +208,20 @@ async function support(browser,fixed=false,change='',plates=false){
       assert.deepEqual(saved['under:'+r.bay],r.team);
       const p=result.rows.find(p=>p.bay===r.bay);
       assert.equal(r.bonus,p.mons.find(m=>m.borrowed)?.bonus);
+    }
+    if(transfer){
+      assert.equal(prepared.picks[1].team.includes('m20'),false);
+      assert(prepared.picks[3].team.includes('m20'));
+      const note=page.locator('[data-joint535] [data-transfer689]').first();
+      for(const [width,height] of [[1280,800],[820,1180],[390,844]]){
+        await page.setViewportSize({width,height});
+        await note.scrollIntoViewIfNeeded();
+        assert.equal(await note.textContent(),result.transferNote689);
+        assert(await note.evaluate(n=>n.clientWidth>0&&n.scrollWidth<=n.clientWidth+1));
+        const dir=path.resolve('dist/ug689');
+        fs.mkdirSync(dir,{recursive:true});
+        await page.screenshot({path:path.join(dir,'transfer-'+browser.browserType().name()+'-'+width+'.png')});
+      }
     }
     const all=prepared.picks.flatMap(r=>r.team);
     assert.equal(new Set(all).size,12);
@@ -250,7 +287,8 @@ async function support(browser,fixed=false,change='',plates=false){
           left-=v.plate;
         }
         assert.equal(left,0);
-        assert.equal(actual[0][3],1,'the first team depleted the pool');
+        if(transfer)assert.deepEqual(actual.map(r=>r[3]),[0,1,0,0]);
+        else assert.equal(actual[0][3],1,'the first team depleted the pool');
         console.log('PASS final plate and three further drops',browser.browserType().name(),JSON.stringify(actual));
       }
       console.log('PASS four native receipts',browser.browserType().name(),JSON.stringify(got.slots.map(([b,t,n,f])=>[b,n,f])));
@@ -263,6 +301,8 @@ async function support(browser,fixed=false,change='',plates=false){
   for(const name of process.argv.slice(2).length?process.argv.slice(2):['chromium','firefox']){
     const b=await play[name].launch({headless:true});
     try{
+      await support(b,true,'','transfer');
+      if(process.env.PCP_PLATES_ONLY==='transfer')continue;
       await support(b,true,'','goal');
       if(process.env.PCP_PLATES_ONLY==='goal')continue;
       await support(b,true,'',true);await support(b,true,'plates',true);
