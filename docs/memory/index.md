@@ -6,7 +6,7 @@
 |---|---|---|---|
 |GRID701|箱子 布局警告 行距 口味 高度 虚拟列表 ResizeObserver|chrome/game.js chrome/render-mode.js|tests/grid701-size.ui.cjs tests/grid697-cells.ui.cjs QA-GRID701.md|
 |UG689-G|地下 四队 好友支援 自有替补 冲突 优先名额 出发顺序 分支限界 |chrome/compute.js chrome/joint-loans.js|tests/ug689-conflicts.test.cjs tests/ug689-order.test.cjs tests/joint535.test.cjs QA-UG689-G.md|
-|AWAY699|首领 离线捕获 不刷新 毫秒 预选时机 切页延迟 本机校准 真实回执 投球节奏 ahead699 pair699 choose699 observe699|chrome/game.js chrome/away306.js chrome/away310.js|tests/away699.official.cjs tests/away699.rules.test.cjs tests/away690.live.cjs QA-AWAY699.md|
+|AWAY699|安卓 Firefox 分窗口 原页 首领 离线捕获 不刷新 毫秒 预选时机 切页延迟 本机校准 真实回执 投球节奏 ahead699 pair699 choose699 observe699|chrome/game.js chrome/away306.js chrome/away310.js|tests/away699.official.cjs tests/away699.rules.test.cjs tests/away699.android.test.cjs tests/away690.live.cjs QA-AWAY699.md|
 |SYNC700|同步 空闲 定时 同时上传 增量 换号 手动重试 pcpSync|chrome/sync.js chrome/glue.js chrome/game.js chrome/idle416.js|tests/sync700-queue.test.cjs tests/plan664-sync.test.cjs tests/plan664-sync.ui.cjs tests/plan655-sync.ui.cjs QA-SYNC700.md|
 |UG689-F|统计试次 出手顺序 换队检查 对战塔昼夜标记|chrome/calc.js chrome/team-switch630.js chrome/tower.js|tests/ug689-path.test.cjs tests/ug689-switch.test.cjs tests/vx582.test.cjs QA-UG689-F.md|
 |GRID697|箱子 换位 格子 口味标 评分 虚拟列表 搜索 动画 可见区域 初筛|chrome/game.js chrome/calc.js chrome/render-mode.js|tests/grid697-cells.ui.cjs tests/perf557.ui.cjs tests/quick695-search.ui.cjs QA-GRID697.md|
