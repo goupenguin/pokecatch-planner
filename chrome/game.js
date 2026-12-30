@@ -10424,15 +10424,16 @@ function undergroundProgress(data){
     const currentSearch=e=>(e?.res?.search?.mode||'standard')===ugSearch;
     const candidate=ready&&currentSearch(entry)&&roster.matches(entry,'ugday')&&(useFixed?entry.res.fixedPlan252?.order224:!entry.res.fixedPlan252)?entry:null;
     const coreNow570=ready&&!candidate&&ugUnified568?.planEntry570&&ugUnified568.core570?ugCore565(snap):'';
-    const cancelPlan570=coreNow570&&coreNow570===ugUnified568.core570&&currentSearch(ugUnified568.planEntry570)&&
+    const cancelPlan570=coreNow570&&ugUnified568.planEntry570.tag==='ugday'&&coreNow570===ugUnified568.core570&&currentSearch(ugUnified568.planEntry570)&&
       (useFixed||!ugUnified568.planEntry570.res?.fixedPlan252)&&roster.freshXp646(ugUnified568.planEntry570.res)&&
       (ugUnified568.rows570||[]).length>0&&
       ugUnified568.rows570.every(r=>roster.canPick(r.b,r.bay)&&roster.valid(r.team,r.bay)&&
         r.team.every((u,idx)=>{const m=roster.byUid.get(String(u));return m&&JSON.stringify(ugStats514(m))===JSON.stringify(r.stats514?.[idx])}))?
       ugUnified568.planEntry570:null;
     let result=ready&&(candidate||(currentSearch(localDayPlan)&&roster.matches(localDayPlan,'ugday')&&(useFixed||!localDayPlan.res.fixedPlan252)?localDayPlan:cancelPlan570));
-    if(ready&&!result&&!ticket8&&ugUnified568?.manual689){
-      const prior=ugUnified568,{entry,slots}=prior.manual689;
+    let wave689=null;
+    if(ready&&!ticket8&&ugUnified568?.manual689&&(!result||ugUnified568.manual689.wave)){
+      const prior=ugUnified568,manual=prior.manual689,{entry,slots}=manual;
       if(prior.owner===PCP.ugOwner(snap)&&prior.day===roster.day&&prior.goal===PCP.ugGoal(snap)&&
          currentSearch(entry)&&(useFixed||!entry.res.fixedPlan252)&&roster.freshXp646(entry.res)){
         const teams={...snap.eventTeams};
@@ -10444,17 +10445,36 @@ function undergroundProgress(data){
           teams[key]=original;adopted=true;
           return true;
         });
-        if(known&&adopted&&PCP.ugRoster({...snap,eventTeams:teams},roster.day).stamp()===prior.stamp){
+        const before=known&&adopted&&PCP.ugRoster({...snap,eventTeams:teams},roster.day);
+        if(before&&before.stamp()===prior.stamp){
           const saved={...entry,res:{...entry.res,ugSig:roster.stamp()}};
           if(roster.matches(saved,'ugday')){
             result=localDayPlan=saved;
-            prior.manual689.appliedStamp=saved.res.ugSig;
+            manual.appliedStamp=saved.res.ugSig;
+            manual.wave=null;
+          }else if(manual.options&&before.matches(entry,'ugday')){
+            // A new reservation can invalidate a later trip without changing
+            // any member in this batch. Keep only the validated first wave.
+            // The full itinerary still goes through the ordinary day solver.
+            const plan=entry.res.plan,goal=entry.res.goal;
+            const valid=plan.length===slots.length&&plan.every((r,i)=>!r.wave&&r.bay===slots[i][0]&&
+              roster.canPick(r.b,r.bay)&&roster.valid(r.team,r.bay));
+            if(valid){
+              const stamp=roster.stamp(),offer={owner:prior.owner,day:prior.day,goal,stamp,rows:plan};
+              let mem;
+              try{mem=cloudRead566(cloudLiveList566(),snap,slots.map(x=>x[0]),roster.day)}catch(err){swallow588('friend.list',err)}
+              if(mem&&manual.verify(offer,snap,mem,true)){
+                manual.appliedStamp=stamp;
+                const order224=entry.res.fixedPlan252?.order224;
+                wave689=manual.wave={tag:'ugwave689',res:{goal,plan,...(order224?{fixedPlan252:{order224}}:{})}};
+              }
+            }
           }
         }
       }
     }
     if(ticket8&&(ticket8.owner!==PCP.ugOwner(snap)||ticket8.day!==PCP.ugDate()))invalidate8();
-    const plan=ticket8?.rows||result?.res?.plan||[];
+    const plan=ticket8?.rows||wave689?.res.plan||result?.res?.plan||[];
     const daily226=result?.res?.fixedPlan252?.day226;
     const reset483=result&&PCP.ugReset479(result.res,snap.under);
     nextLaunch483=reset483?.nextAt||Infinity;
@@ -10558,7 +10578,7 @@ function undergroundProgress(data){
           '<div data-ug-teams></div><div data-ug-details hidden><div data-ug-odds441 hidden style="white-space:pre-line;margin:5px 0;color:#bcdff7;line-height:1.65"></div><div data-ug-itinerary></div><details data-ug-training><summary style="line-height:40px;cursor:pointer;color:#9beada">培养建议</summary><div></div></details><details data-ug-history><summary style="line-height:40px;cursor:pointer;color:#9beada">历史核对</summary></details></div>';
         grid.before(list);ugRouteSig='';
       }
-      mount8(grid,snap,roster,result);
+      mount8(grid,snap,roster,wave689||result);
       const rows=!ticket8&&offer8?.rows||[];
       if(!ticket8&&!busy8&&!paused&&!pureAFK&&!document.hidden&&rows.length&&typeof previewUnified568==='function'){
         previewUnified568(offer8,snap,species,()=>{
@@ -10807,7 +10827,7 @@ function undergroundProgress(data){
       const fixedNote=stopNote558+(ugExpanded&&(live252&&actual?.fixed252?'若下一趟派出：'+fixedText252(actual)+'\n':live252&&fx?fixedText252({fixed252:fx})+'\n':live252&&pView558.fixed252&&pView558.fixed252.seq===snap.under?.seq+ix?fixedText252(pView558)+'\n':''));
       const hourly224=ugExpanded&&pDisp.seconds>0?' · 每小时约 '+PCP.ugAmount(goal,3600*pDisp.value/pDisp.seconds):'';
       const dispNames=urPlan568?.guest&&urPlan568.mons?urPlan568.mons.map(m=>(m.borrowed?'🤝':'')+(m.s?'✨':'')+((species[m.i]||{}).n||String(m.i))).join('、'):p.team.map(u=>{const m=roster.byUid.get(String(u));return (m.s?'✨':'')+((species[m.i]||{}).n||String(m.i))}).join('、');
-      const advice=pinned224&&ugExpanded&&!urPlan568?.guest?'第 '+(ix+1)+' 顺位 · 预计到 '+pView558.fixed252.reach+' 层 · '+fmtUgDur(p.seconds)+hourly224+'\n'+fixedText252(pView558):!ugExpanded?startF+' 层起 · 预计'+PCP.ugGoals[ticket8?.goal||result.res.goal]+' '+PCP.ugAmount(ticket8?.goal||result.res.goal,pDisp.value)+durPart+(urPlan568?.guest?' · 含借宠':actual?.fixed252?' · 下一趟实选预计到 '+actual.fixed252.reach+' 层':pinned224?' · 预计到 '+pView558.fixed252.reach+' 层':''):real+fixedNote+'建议 '+startF+' 层起 → '+prediction(pDisp)+durPart+hour+' · '+PCP.ugGoals[ticket8?.goal||result.res.goal]+' '+PCP.ugAmount(ticket8?.goal||result.res.goal,pDisp.value)+'\n第 '+(p.number||ix+1)+' 场 · '+dispNames;
+      const advice=pinned224&&ugExpanded&&!urPlan568?.guest?'第 '+(ix+1)+' 顺位 · 预计到 '+pView558.fixed252.reach+' 层 · '+fmtUgDur(p.seconds)+hourly224+'\n'+fixedText252(pView558):!ugExpanded?startF+' 层起 · 预计'+PCP.ugGoals[ticket8?.goal||goal]+' '+PCP.ugAmount(ticket8?.goal||goal,pDisp.value)+durPart+(urPlan568?.guest?' · 含借宠':actual?.fixed252?' · 下一趟实选预计到 '+actual.fixed252.reach+' 层':pinned224?' · 预计到 '+pView558.fixed252.reach+' 层':''):real+fixedNote+'建议 '+startF+' 层起 → '+prediction(pDisp)+durPart+hour+' · '+PCP.ugGoals[ticket8?.goal||goal]+' '+PCP.ugAmount(ticket8?.goal||goal,pDisp.value)+'\n第 '+(p.number||ix+1)+' 场 · '+dispNames;
       if(label.textContent!==advice){label.style.whiteSpace='pre-line';label.textContent=advice}
     }
     if(trainingBays.length&&grid&&ugInvest150){
@@ -14774,6 +14794,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       const state0=context(snap0);
       const accepted=memMode&&ugUnified568?.manual689?.appliedStamp===job.stamp&&initial.roster.stamp()===job.stamp&&
         adoptedPreview689(job,snap0,mem0);
+      if(job.planEntry?.tag==='ugwave689'&&!accepted)throw Error('已选的队伍或好友有变化，请重新配队');
       const buildRowsFor=(r,cur,baseRows,wit)=>{
         if(memMode)return baseRows.rowsFor(cur);
         const unlocked=baseRows.filter(x=>!x.selected);
@@ -15056,9 +15077,9 @@ function ugGain514(cmp,goal,planned=false,detail=false){
   // Filling a previously empty bay with the exact proposed trio only
   // restricts the old choices. Recheck the saved guest and reconstruct the
   // original comparison inputs before reusing any battle results.
-  function adoptedPreview689(offer,s,mem){
+  function adoptedPreview689(offer,s,mem,establish=false){
     const prior=ugUnified568,manual=prior?.manual689;
-    if(!manual?.options||manual.appliedStamp!==offer.stamp||manual.slots.length!==offer.rows.length||!s.ugLend440)return null;
+    if(!manual?.options||!establish&&manual.appliedStamp!==offer.stamp||manual.slots.length!==offer.rows.length||!s.ugLend440)return null;
     const eventTeams={...s.eventTeams},copies={...s.ugLend440.copies};
     let adopted=false;
     for(const [bay] of manual.slots){
@@ -15192,7 +15213,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
         if(published617===ugUnified568&&offer.planEntry?.res){
           const slots=rows.map(r=>[r.bay,(live.eventTeams?.['under:'+r.bay]||[]).map(String)]);
           const options=slots.every(([,ids])=>!ids.length)?probes.map(({local,...choices})=>choices):null;
-          published617.manual689={entry:offer.planEntry,slots,options};
+          published617.manual689={entry:offer.planEntry,slots,options,verify:adoptedPreview689};
         }
       }catch(err){
         swallow588('friend.loan.stop',err);
