@@ -75,7 +75,15 @@ const engine=process.env.ENGINE407||'chromium';
         await result.waitFor({state:'visible',timeout:20000});
         assert.match(await result.innerText(),/保留当前招式/);
         assert.equal(await page.evaluate(()=>runs440.length),2);
-        await page.evaluate(()=>push440(false,88));
+        // Reproduce a switch in the scroll grace period. Nothing in the old
+        // results may remain clickable while the next paint is queued.
+        assert.deepEqual(await page.evaluate(()=>{
+          const old=document.querySelector('#skills94'),button=old.querySelector('[data-redo94]');
+          if(!button)throw new Error('missing comparison action');
+          window.dispatchEvent(new Event('wheel'));
+          push440(false,88);
+          return [old.isConnected,button.isConnected,!!document.querySelector('[data-tip93]')];
+        }),[false,false,false]);
         // Fold state is private to the account. Reopen it with the same
         // interactions and verify no result from the previous player leaks.
         assert.equal(await shelf.evaluate(e=>e.open),false);

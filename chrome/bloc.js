@@ -397,8 +397,7 @@ B.best=(boss,taste,mons,shb,o={})=>{if(!X||!X.bosses[boss])return null;const siz
   }
   return {team,res};
 };
-// 0.2.9.5：技能禁用最优解（只对宝可方块有用）。
-// 源码：普通战斗、首领、团体战、地下每次出招都用 jn() 按真实能力和对手的防御/特防挑伤害最高的技能，禁用只会少一个选择；
+// 方块禁招建议比较多名方块首领的平均相对伤害，不代表其他玩法的胜率。
 // 宝可方块用 bestMoveAgainst()：按种族值（不看口味）× 命中 × 属性挑，不看首领的防御/特防，命中也不影响方块伤害，所以可能挑到不是最痛的那招。
 function cubeDmg(u,mv,M){const cat=mv[2]==='spec'?'spa':'atk';const s=X.sp[u.m.i];return dmgF(u.L,mv[3],u.st[cat],cat==='atk'?M.stats.def:M.stats.spd)*(s[1].includes(mv[1])?1.5:1)*Math.max(.25,eff(mv[1],M.types))}
 B.rate433=(m,boss,taste,shb)=>{
