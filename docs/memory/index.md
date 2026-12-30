@@ -5,6 +5,7 @@
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
 |UG689-I|地下 四队 好友 亲密度 石板 预读 出发顺序|chrome/core.js chrome/compute.js chrome/joint-loans.js chrome/game.js|tests/ug689-plates.test.cjs tests/ug689-support.ui.cjs QA-UG689-I.md|
+|STALE703|借宠 好友 合排 地下 首领 迟到 错序 快速重开|chrome/game.js chrome/worker.js|tests/stale703-worker.test.cjs tests/stale703-picker.ui.cjs tests/friend490.test.cjs tests/friendfix502.ui.cjs QA-STALE703.md|
 |SAVE702|读档 存档 增量 解包 账号 锁定 回执 丢序 换号|chrome/core.js chrome/save-worker.js chrome/game.js|tests/save702-receipts.test.cjs tests/save702-root.test.cjs tests/save702-live.ui.cjs tests/vx639-worker.ui.cjs QA-SAVE702.md|
 |UG689-H|主队 箱子 预读 搜索 等待 中断 混编好友|chrome/game.js chrome/team-switch630.js|tests/ug689-party.ui.cjs tests/plan671-native.ui.cjs tests/audit678-pick.ui.cjs QA-UG689-H.md|
 |GRID701|箱子 布局警告 行距 口味 高度 虚拟列表 ResizeObserver|chrome/game.js chrome/render-mode.js|tests/grid701-size.ui.cjs tests/grid697-cells.ui.cjs QA-GRID701.md|

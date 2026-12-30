@@ -27,7 +27,7 @@ async function scenario(mode,change,retain){
  const save={trainer:{...seed},eventTeams:{[target]:slots.slice()},fl:{day,copies,used:{}}};
  const local=new Map(guests.map(m=>['lend440-'+PCP.inputHash(m.u),m]));
  const wanted=own.map(m=>m.u).concat([...local.keys()]);
- const a={size:daily?6:ids.length,day,daily,local,ug},s={day,target,size:a.size,owner:PCP.ugOwner({seed}),friend472:a};
+ const a={size:daily?6:ids.length,day,daily,local,ug,reqId582:5},s={day,target,size:a.size,owner:PCP.ugOwner({seed}),friend472:a};
  let visibleIds=slots.slice(),status='',moves=0,reads=0;
  const notices=[];
  const pk={querySelectorAll:()=>visibleIds.map(uid=>({dataset:{uid}})),querySelector:()=>true};
@@ -56,7 +56,7 @@ async function scenario(mode,change,retain){
     }};
  vm.runInNewContext(src,c);
  const result={team:wanted,better:true,bonus:2};
- await worker.onmessage({data:{t:'done',result,res:{borrow440:result}}});
+ await worker.onmessage({data:ug?{t:'done',gen:a.reqId582,res:{borrow440:result}}:{reqId582:a.reqId582,result}});
  assert(!notices.includes('team.unexpected'),mode+' '+change+' '+status);
  return {status,moves,reads,confirmed:!!a.confirmed,notices};
 }
