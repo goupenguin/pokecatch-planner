@@ -19860,15 +19860,20 @@ const now=Date.now();
     }
     return positions;
   }
+  // VGrid also mounts several screens of buffer rows. Share the score
+  // observer's sample with the optional taste labels, including after search.
+  const visibleCells724=new Set();
+  let tasteView724;
   // Box: only score intersecting cells, never scan or simulate the entire collection.
   (() => {
     let host,io,frame=0,scrollTimer=0,index,loading,paintMons=null,paintDex;
-    const observed=new Set(),visible=new Set(),pending697=new Set();
+    const observed=new Set(),visible=visibleCells724,pending697=new Set();
     const cleanup=()=>{
       io?.disconnect();layout.disconnect();motion697.disconnect();
       if(scrollTimer){cancelRaw588(scrollTimer);scrollTimer=0}
       offGlobal588(window,'scroll',onScroll,true);
       for(const el of observed)el.removeAttribute('data-pcp-native-score');
+      tasteView724?.(null,visible);
       teamPtrResume680.delete(queue);
       observed.clear();visible.clear();pending697.clear();host=null;index=null;paintMons=null;paintDex=null;
       if(frame){cancelAnimationFrame(frame);frame=0}
@@ -19900,7 +19905,8 @@ const now=Date.now();
       if(!host?.isConnected)return;
       let moved=false;
       const drop=el=>{
-        observed.delete(el);visible.delete(el);pending697.delete(el);
+        observed.delete(el);pending697.delete(el);
+        if(visible.delete(el))tasteView724?.(null,[el]);
         el.removeAttribute('data-pcp-native-score');
         moved=true;
       };
@@ -19970,11 +19976,15 @@ const now=Date.now();
         // Disconnect right after sampling so 800 observed cells do not force
         // Blink to recompute intersections on every animation frame while idle.
         io?.disconnect();
+        const enter=[],leave=[];
         for(const {target,isIntersecting} of entries){
           if(!observed.has(target))continue;
-          if(isIntersecting){if(!visible.has(target)){visible.add(target);pending697.add(target)}}
-          else{visible.delete(target);pending697.delete(target);target.removeAttribute('data-pcp-native-score')}
+          if(isIntersecting){if(!visible.has(target)){visible.add(target);pending697.add(target);enter.push(target)}}
+          else if(visible.delete(target)){
+            pending697.delete(target);target.removeAttribute('data-pcp-native-score');leave.push(target);
+          }
         }
+        if(enter.length||leave.length)tasteView724?.(enter,leave);
         queue();
       });
       onGlobal588(window,'scroll',onScroll,{passive:true,capture:true});
@@ -19994,7 +20004,7 @@ const now=Date.now();
     let tasteScope680='',tasteCache680=new WeakMap(),deferredQuick680=false,modalCloseObs680=null;
     let groups693=null,groupBox693=null,groupScope693='',goalRead693=0,quickOwner693='',grid693,slots693;
     let surplusBox693=null,surplusScope693='';
-    let pick695=null,shown695=null,rowHTML695='';
+    let pick695=null,shown695=null;
     try{tasteBadgeOn=localStorage.getItem('pcpPcTaste679')==='1'}catch(err){swallow588('filter.read',err)}
     const FLAV679={atk:'辣',spa:'涩',spd:'苦',def:'酸',spe:'甜'};
     const esc679=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -20147,7 +20157,13 @@ const now=Date.now();
       if(!screen)return;
       const s=saveSnapshot,care=qData?.care;
       const positions=tasteBadgeOn&&care?positions724(s?.mons):null;
-      const cells=changed||screen.querySelectorAll('#pc-grid .pc-cell[data-uid],#team-slots .slot.filled[data-uid]');
+      // A pick also outlines a matching cell before it scrolls into view.
+      // Keep the six team slots marked even when the box fills the screen.
+      const virtual=typeof IntersectionObserver==='function';
+      const cells=changed||(pickedUid||!virtual
+        ?screen.querySelectorAll('#pc-grid .pc-cell[data-uid],#team-slots .slot.filled[data-uid]')
+        :[...visibleCells724,...screen.querySelectorAll('#team-slots .slot.filled[data-uid]')]);
+      if(!changed&&!pickedUid)for(const el of screen.querySelectorAll('[data-pcp-pick679]'))el.removeAttribute('data-pcp-pick679');
       if(!changed)deferredCells697=false;
       for(const cell of cells){
         if(changed&&(!cell.isConnected||!screen.contains(cell)))continue;
@@ -20155,6 +20171,7 @@ const now=Date.now();
         if(pickedUid&&uid===pickedUid){
           if(cell.dataset.pcpPick679!=='1')cell.setAttribute('data-pcp-pick679','1');
         }else if(cell.hasAttribute('data-pcp-pick679'))cell.removeAttribute('data-pcp-pick679');
+        if(virtual&&cell.classList.contains('pc-cell')&&!visibleCells724.has(cell))continue;
         let tag=cell.querySelector(':scope > [data-pcp-taste679]');
         if(!tasteBadgeOn){tag?.remove();continue}
         const m=positions&&s.mons[positions.get(uid)],info=m&&care?tasteInfo680(m,s,care):null;
@@ -20163,7 +20180,6 @@ const now=Date.now();
           tag=document.createElement('i');
           tag.setAttribute('data-pcp-taste679','');
           tag.className='pcp-tb679';
-          if(!cell.classList.contains('pc-cell')&&getComputedStyle(cell).position==='static')cell.style.position='relative';
           cell.append(tag);
         }
         if(tag.textContent!==info.txt)tag.textContent=info.txt;
@@ -20171,6 +20187,13 @@ const now=Date.now();
         if(tag.title!==info.tip)tag.title=info.tip;
       }
     }
+    tasteView724=(enter,leave)=>{
+      if(!tasteBadgeOn)return;
+      for(const el of leave)el.querySelector(':scope > [data-pcp-taste679]')?.remove();
+      if(!enter?.length)return;
+      if(quickBusy680()){deferredCells697=true;deferQuick680();return}
+      stampVisibleCells(enter);
+    };
     function bindGridObs(screen){
       gridObs.disconnect();
       if(!screen||(!tasteBadgeOn&&!pickedUid)){deferredCells697=false;return}
@@ -20251,6 +20274,9 @@ const now=Date.now();
           #screen-team[data-pcp-grid697="taste"] #pc-grid .pc-cell>.pcp-tb679{
             inset:calc(100% + 18px) -2px auto;padding:0 1px;text-align:center;line-height:13px}
           #screen-team[data-pcp-grid697="taste"] #team-slots{row-gap:23px;padding-bottom:19px}
+          /* Use the client's own positioning when present. Do not flush
+             layout once per slot between inserting two badges. */
+          :where(#screen-team[data-pcp-grid697="taste"] #team-slots>.slot.filled){position:relative}
           #screen-team[data-pcp-grid697="taste"] #team-slots>.slot.filled{overflow:visible}
           #screen-team[data-pcp-grid697="taste"] #team-slots>.slot.filled>.pcp-tb679{
             inset:auto 0 -20px;margin-inline:auto;width:max-content}
@@ -20260,7 +20286,7 @@ const now=Date.now();
         document.head.append(css);
       }
       if(!bar||!bar.isConnected){
-        lastSig=rowHTML695='';shown695=null;
+        lastSig='';shown695=null;
         bar=document.createElement('div');bar.dataset.pcp='pc-quick679';bar.className='pcp-q679';
         const row=document.createElement('div');row.className='pcp-q679-bar';
         tray=document.createElement('div');tray.className='pcp-q679-tray';tray.hidden=true;
@@ -20316,7 +20342,7 @@ const now=Date.now();
       if(bar.dataset.owner!==owner)bar.dataset.owner=owner;
       if(!s?.mons?.length||!owner){
         screen.removeAttribute('data-pcp-grid697');
-        lastSig=rowHTML695='';shown695=null;bar.firstElementChild.textContent='⚡ 胚子快筛读取中…';tray.replaceChildren();tray.hidden=true;
+        lastSig='';shown695=null;bar.firstElementChild.textContent='⚡ 胚子快筛读取中…';tray.replaceChildren();tray.hidden=true;
         gridObs.disconnect();clearGroups724();clearCellMarks();return;
       }
       if(!qData){loadQuickData().then(queueQuick);bar.firstElementChild.textContent='⚡ 胚子快筛加载资料中…';return}
@@ -20372,13 +20398,27 @@ const now=Date.now();
         ['rankup',`💎 可升阶 ${rankup.length}`],
         ['taste5',`🍬 5阶缺口味 ${taste5.length}`],
         ['train',`📈 有阶未满 ${train.length}`],
-        ['surplus',`✨ 多余闪 ${goalMode?surplus.length:goalMode===null?'读取中':'重试'}`]
+        ['surplus',`✨ 多余闪 ${goalMode?surplus.length:goalMode===null?'读取中':'重试'}`],
+        ['tb','🏷️ 口味标']
       ];
-      const rowHTML=
-        tabs.map(([k,lbl])=>`<button type="button" class="pcp-q679-cap" data-qtab679="${k}" aria-pressed="${activeTab===k}">${lbl}</button>`).join('')+
-        `<button type="button" class="pcp-q679-cap tb" data-qtab679="tb" aria-pressed="${tasteBadgeOn}" title="在格子左下角显示推荐口味与进度">🏷️ 口味标</button>`+
-        ((pickedUid||search.value)?`<button type="button" class="pcp-q679-cap" data-qtab679="clear">✕ 清空筛选</button>`:'');
-      if(rowHTML!==rowHTML695){bar.firstElementChild.innerHTML=rowHTML;rowHTML695=rowHTML}
+      // Keep focus and the next keystroke on the same control. Only the
+      // trailing clear button is conditional, so the other positions are fixed.
+      const row=bar.firstElementChild;
+      if(!row.firstElementChild)row.textContent='';
+      if(pickedUid||search.value)tabs.push(['clear','✕ 清空筛选']);
+      for(const [i,[k,label]] of tabs.entries()){
+        let cap=row.children[i];
+        if(!cap){
+          cap=document.createElement('button');cap.type='button';cap.dataset.qtab679=k;
+          cap.className='pcp-q679-cap'+(k==='tb'?' tb':'');
+          if(k==='tb')cap.title='在格子下方显示推荐口味与进度';
+          row.append(cap);
+        }
+        if(cap.textContent!==label)cap.textContent=label;
+        const pressed=String(k==='tb'?tasteBadgeOn:activeTab===k);
+        if(k!=='clear'&&cap.getAttribute('aria-pressed')!==pressed)cap.setAttribute('aria-pressed',pressed);
+      }
+      if(row.childElementCount>tabs.length)row.lastElementChild.remove();
       const list=activeTab?groups[activeTab]:null;
       tray.hidden=!activeTab;
       if(!activeTab&&tray.firstChild)tray.replaceChildren();

@@ -118,6 +118,27 @@ async function trial(p){
     assert.equal(after.work-before.work,size);
     assert.equal(after.retained,0);
   }
+  // A keyboard user must be able to reverse a toggle on the next keystroke.
+  // Record the old focus loss without giving the new build a second focus().
+  const keyboard=async(name,initial)=>{
+    const button=tab(name);
+    await button.focus();
+    await button.evaluate(el=>{window.caps724=[...el.parentElement.children]});
+    for(const [key,on] of [['Space',!initial],['Enter',initial]]){
+      await p.keyboard.press(key);await settle();
+      const result=await button.evaluate(el=>({
+        pressed:el.getAttribute('aria-pressed'),focused:document.activeElement===el,
+        replaced:caps724.filter(n=>!n.isConnected).length
+      }));
+      console.log('keyboard',name,key,JSON.stringify(result));
+      assert.equal(result.pressed,String(on));
+      if(!baseline){assert(result.focused);assert.equal(result.replaced,0)}
+      else if(!result.focused)await button.focus();
+    }
+    await p.evaluate(()=>delete window.caps724);
+  };
+  await keyboard('train',true);await keyboard('tb',true);
+  assert.equal(await p.locator('[data-quid679]').count(),36);
   console.log('PASS',engine,baseline?'baseline':'candidate',initial.work,after.work);
 }
 (async()=>{
