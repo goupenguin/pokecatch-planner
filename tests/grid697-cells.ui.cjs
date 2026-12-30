@@ -6,6 +6,8 @@ const fs=require('node:fs');
 const setup=require('./heat515.ui.cjs'),pw=require(process.env.PCP_PLAYWRIGHT||'playwright');
 const trace=process.env.TRACE697==='1';
 const engine=process.env.ENGINE407;
+const script=process.env.SCRIPT697;
+if(script)process.env.REF515='off';
 process.env.BOX515||='1544';
 async function prepare(page){
   await page.evaluate(()=>{
@@ -14,6 +16,9 @@ async function prepare(page){
     for(const [i,m] of s.mons.entries()){
       m.level=i%3===0?72:100;m.rank=i%3;m.fav=i%7===0;m.taste=null;
     }
+    // The standalone script is already running against the initial roster.
+    // Wait for this exact replacement to reach the save reader before timing.
+    s.stats.battles=(s.stats.battles||0)+1;window.expected697=s.stats.battles;
     E.save();a.Screens.team.render();
     window.cost697={grid:0,marks:0,badges:0,score:0,computed:0,max:0};
     const multi=Element.prototype.querySelectorAll,single=Element.prototype.querySelector;
@@ -50,8 +55,9 @@ async function prepare(page){
   });
 }
 async function check(page){
+  await page.waitForFunction(()=>window.__pcpFastSave?.(['stats'])?.stats?.battles===expected697,null,{timeout:20000});
   const w=page.viewportSize().width,browser=page.context().browser().browserType().name();
-  const name='grid697-'+(trace?'old-':'')+browser+'-'+w;
+  const name='grid697-'+(trace?'old-':script?'script-':'')+browser+'-'+w;
   const bar=page.locator('[data-qtab679=tb]'),grid=page.locator('#pc-grid');
   const move=()=>grid.evaluate(el=>window.scrollBy(0,el.getBoundingClientRect().top-350));
   const flush=async()=>{
@@ -206,8 +212,15 @@ async function check(page){
     const browser=await pw[eng].launch({headless:true});
     try{
       for(const w of [390,820,1280]){
-        await setup(browser,w,check,prepare);
-        console.log('PASS GRID697',eng,w,trace?'trace':'checked');
+        if(script)await setup(browser,w,async page=>{
+          await page.evaluate(()=>{delete window.browser});
+          await page.addScriptTag({path:script});
+          await page.waitForFunction(()=>window.PCC?.scoreIndex&&window.__pcpFastSave?.(['stats'])?.stats);
+          await prepare(page);
+          await check(page);
+        });
+        else await setup(browser,w,check,prepare);
+        console.log('PASS GRID697',eng,w,trace?'trace':script?'userscript':'extension');
       }
     }finally{await browser.close()}
   }
