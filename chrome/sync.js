@@ -1,5 +1,5 @@
 /* 存档同步（配对后按设置启用，没有配对信息不上传）。
-   每 30 分钟、只在游戏页开着时，把规划器自己读出的快照里「白名单里的字段」上传到私有仓库 example/private-backup 的 players/<玩家名>/ 下：
+   自动同步只在游戏页开着时执行，每 30 分钟或空闲预计算结束时，把规划器快照里的白名单字段上传到已配对的私有同步端。
    第一次和对不上时传完整快照，平时只传变了的部分。只读扩展自己的快照；不碰游戏、不写游戏存档或线上存档；
    绝不上传登录信息、cookie、令牌、邮箱、设备名、训练家名字。0.2.9.13 起白名单含 seed（since/id，仅用于 fixedRoll 进度）和 pace；不含任何登录凭证。口令只存在本机扩展存储里。 */
 (function(){
@@ -16,8 +16,12 @@ function local655(method,arg){
     result?.then?.(resolve,reject);
   });
 }
-const P=k=>local655('get',k).then(o=>o||{});
-const S=o=>local655('set',o);
+// Storage can also fail between the server acknowledgement and the upload.
+// Keep that failure out of the remote retry counter.
+class StorageError700 extends Error{}
+function localError700(cause){throw new StorageError700('local storage',{cause})}
+const P=k=>local655('get',k).then(o=>o||{},localError700);
+const S=o=>local655('set',o).catch(localError700);
 const syncError655=e=>{try{globalThis.PCPD?.swallow?.('sync.local',e)}catch{}};
 // 白名单：只有这些键会离开本机
 const KEYS=['v','readAt','money','lastTick','mons','dexShiny','dexCaught','mega','battles','items','team','teamSets','buddy','buffs','eggs','under','badges','cur','elite','belue','tradeExp','seed','pace','wildN','legTries','perfLog','snipeTrace'];
@@ -57,57 +61,122 @@ const RELAY='https://relay.invalid/pcp-sync/v1/';
 async function rl(code,method,path,body){const r=await fetch(RELAY+path,{method,headers:{'X-PCP-Key':code,...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined,cache:'no-store',credentials:'omit',signal:syncAbort&&syncAbort.signal});
   const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error('relay '+r.status);return j}
 function isSyncCfgOn(cfg){const RL=!!(cfg&&cfg.relay&&/^[A-Za-z0-9_-]{24,80}$/.test(cfg.relay));return !!(cfg&&cfg.on!==false&&(RL||(cfg.token&&NAME.test(cfg.name||''))))}
-let busy=false,syncEnabled=false;
-let settingsUnavailable655=false;
+let syncEnabled=false,settingsUnavailable655=false;
+// The worker can be woken by the very alarm it must handle. Do not mistake
+// an unread preference for "paused", or postpone that alarm on every wake.
+let boot700,configRevision700=0,inputRevision700=0,active700;
+const sameOwner700=(a,b)=>a?.seed?.since===b?.seed?.since&&a?.seed?.id===b?.seed?.id;
+const hasRoster700=s=>Array.isArray(s?.mons)&&s.mons.length>0;
 async function run(force){
+  if(boot700)await boot700;
   if(settingsUnavailable655){
     if(!await readSyncSettings655(false))return settingsUnavailable655?'local':paused?'paused':'off';
   }
   if(paused)return 'paused';
-  if(busy)return 'busy';
+  if(active700){
+    // One pending demand, never a queue of old snapshots. A manual request
+    // can still pass the automatic tab/backoff checks while they are pending.
+    if(force)active700.manual=true;
+    if(active700.read!==inputRevision700){
+      if(force)active700.next='manual';
+      else if(!active700.next)active700.next='auto';
+    }
+    return 'busy';
+  }
   if(globalThis.navigator&&navigator.onLine===false)return 'offline';
-  busy=true;syncAbort=new AbortController();const cancelled=()=>paused||syncAbort.signal.aborted;try{
+  const job=active700={read:inputRevision700,manual:!!force,next:'',ok:false};
+  const controller=syncAbort=new AbortController();
+  const cancelled=()=>paused||controller.signal.aborted;try{
   // P-13：先单独读轻量配置 pcpSync；未开同步直接返回，绝不反序列化 400KB pcpSnap/pcpSyncState
   const c0=await P(['pcpSync']);if(cancelled())return;const cfg=c0.pcpSync;
   if(!isSyncCfgOn(cfg)){syncEnabled=false;stopSync();return 'off'}
   syncEnabled=true;
   const RL=!!(cfg.relay&&/^[A-Za-z0-9_-]{24,80}$/.test(cfg.relay));const cname=RL?'relay':cfg.name;
-  const o=await P(['pcpSyncState','pcpSnap','pcpPerfLog']);if(cancelled())return;
-  const st=o.pcpSyncState||{};const now=Date.now();if(!force&&st.retryAt&&now<st.retryAt)return;
-  if(!force){const tabs=await B.tabs.query({url:'https://pokecatch-online.app/*'}).catch(()=>[]);if(cancelled()||!tabs.length)return}
-  const snap=o.pcpSnap;if(!snap||!Array.isArray(snap.mons))return 'empty';const owner=globalThis.PCP?.ugOwner?.(snap),consent='pcpTrace_'+owner,log='pcpSnipeLog_'+owner;
-  const allowed=owner&&(await P(consent))[consent]===true;
-  const diag=allowed?(await P(log))[log]:null;
-  if(cancelled())return;
-  const cur=pick({...snap,perfLog:o.pcpPerfLog,snipeTrace:diag});
-  if(cur.mons.includes(null))return 'empty';
-  if(!allowed||!cur.snipeTrace.length)delete cur.snipeTrace;
-  const h=hashOf(cur);const dir=RL?'':'players/'+encodeURIComponent(cfg.name)+'/';
-  try{let full=!st.base||!st.baseHash||st.name!==cname||(now-(st.fullAt||0))>24*3600e3;
+  if(!job.manual){
+    const tabs=await B.tabs.query({url:'https://pokecatch-online.app/*'}).catch(()=>[]);
+    if(cancelled()||!tabs.length&&!job.manual)return;
+  }
+  job.read=inputRevision700;job.next='';
+  let o=await P(['pcpSyncState','pcpSnap','pcpPerfLog']);if(cancelled())return;
+  const st=o.pcpSyncState||{},now=Date.now();
+  if(!job.manual&&st.retryAt&&now<st.retryAt)return;
+  if(!hasRoster700(o.pcpSnap))return 'empty';
+  const dir=RL?'':'players/'+encodeURIComponent(cfg.name)+'/';
+  try{let full=!hasRoster700(st.base)||!st.baseHash||st.name!==cname||(now-(st.fullAt||0))>24*3600e3;
     // 盒子那边对不上时会写 ack.json 的 needFull，下次就传完整快照
     if(RL){const a=await rl(cfg.relay,'GET','ack');if(cancelled())return;if(a&&a.needFull&&(a.at||0)>(st.fullAt||0))full=true;if(typeof a?.player==='string'&&NAME.test(a.player)&&a.player!==cfg.name){cfg.name=a.player;await S({pcpSync:cfg})}}else{const ack=await gh(cfg.token,'GET',dir+'ack.json');if(cancelled())return;if(ack&&ack.content){try{const a=JSON.parse(decodeURIComponent(escape(atob(ack.content.replace(/\n/g,'')))));if(a.needFull&&(a.at||0)>(st.fullAt||0))full=true}catch(e){}}}
-    if(cancelled())return;if(!full&&h===st.baseHash){await S({pcpSyncState:{...st,okAt:now,err:'',errAt:0,fail:0,retryAt:0,last:'nochange'}});return 'unchanged'}
+    if(cancelled())return;
+    // The acknowledgement does not depend on the roster. If a save arrived
+    // in the meantime, build exactly one payload from the latest local data.
+    if(job.read!==inputRevision700){
+      job.read=inputRevision700;job.next='';
+      const fresh=await P(['pcpSnap','pcpPerfLog']);
+      if(cancelled()||!sameOwner700(o.pcpSnap,fresh.pcpSnap))return;
+      o=fresh;
+    }
+    const snap=o.pcpSnap;
+    if(!hasRoster700(snap))return 'empty';
+    const owner=globalThis.PCP?.ugOwner?.(snap),consent='pcpTrace_'+owner,log='pcpSnipeLog_'+owner;
+    const allowed=owner&&(await P(consent))[consent]===true;
+    const diag=allowed?(await P(log))[log]:null;
+    if(cancelled())return;
+    const cur=pick({...snap,perfLog:o.pcpPerfLog,snipeTrace:diag});
+    if(cur.mons.includes(null))return 'empty';
+    if(!allowed||!cur.snipeTrace.length)delete cur.snipeTrace;
+    if(!sameOwner700(st.base,cur))full=true;
+    const h=hashOf(cur);
+    if(!full&&h===st.baseHash){
+      await S({pcpSyncState:{...st,okAt:now,err:'',errAt:0,fail:0,retryAt:0,last:'nochange'}});
+      if(cancelled())return;
+      job.ok=true;return 'unchanged';
+    }
     let body;if(full)body={kind:'full',ver:1,player:cfg.name,at:now,hash:h,snap:cur};else{const d=diff(st.base,cur);body={kind:'diff',ver:1,player:cfg.name,at:now,base:st.baseHash,hash:h,...d}}
     const name=dir+'inbox/'+new Date(now).toISOString().replace(/[:.]/g,'-')+'-'+(full?'full':'diff')+'.json';
-    if(cancelled()||cur.snipeTrace&&(await P(consent))[consent]!==true)return;
+    if(cur.snipeTrace&&(await P(consent))[consent]!==true)return;
+    if(cancelled())return;
     if(RL)await rl(cfg.relay,'POST','push',body);else await gh(cfg.token,'PUT',name,{message:(full?'full ':'diff ')+cfg.name,content:b64(JSON.stringify(body))});
     if(cancelled())return;
     await S({...(cur.snipeTrace?{['pcpTraceLast_'+owner]:now}:{}),pcpSyncState:{name:cname,base:cur,baseHash:h,fullAt:full?now:st.fullAt,okAt:now,fail:0,retryAt:0,last:full?'full':'diff'}});
-    return 'done';
+    if(cancelled())return;
+    job.ok=true;return 'done';
   }catch(e){
     if(cancelled())return;
+    if(e instanceof StorageError700)throw e;
     const fail=(st.fail||0)+1;
     // Never persist a response body, account label or private URL in the error.
     const err=/^(relay|github) [1-5][0-9]{2}$/.test(e?.message)?e.message:'sync failed';
     await S({pcpSyncState:{...st,fail,retryAt:now+Math.min(60,5*2**Math.min(4,fail-1))*60e3,err,errAt:now}});
     return 'failed';
   }
-}catch(e){syncError655(e);return 'local'}finally{busy=false;syncAbort=null;if(resumeRequested&&!paused&&syncEnabled){resumeRequested=false;run(false)}}}
-function scheduleSync(){if(!syncEnabled||paused)return;try{B.alarms&&B.alarms.create('pcp-sync',{periodInMinutes:30})?.catch?.(syncError655)}catch(e){}}
-function stopSync(){if(startupTimer!==null){clearTimeout(startupTimer);startupTimer=null}try{B.alarms&&B.alarms.clear('pcp-sync')?.catch?.(syncError655)}catch(e){}if(syncAbort)syncAbort.abort()}
+}catch(e){syncError655(e);return 'local'}finally{
+  syncAbort=null;active700=null;
+  if(job.ok)clearStartup700();
+  const resume=resumeRequested;resumeRequested=false;
+  if(!paused&&syncEnabled){
+    if(resume)run(false);
+    else if(job.ok&&job.next&&!cancelled())run(job.next==='manual');
+  }
+}}
+async function scheduleSync(){
+  if(!syncEnabled||paused||!B.alarms)return;
+  if(B.alarms.get)try{
+    if((await B.alarms.get('pcp-sync'))?.periodInMinutes===30)return;
+  }catch(e){syncError655(e)}
+  if(!syncEnabled||paused)return;
+  try{await B.alarms.create('pcp-sync',{periodInMinutes:30})}catch(e){syncError655(e)}
+}
+function clearStartup700(){if(startupTimer!==null){clearTimeout(startupTimer);startupTimer=null}}
+function stopSync(){clearStartup700();try{B.alarms&&B.alarms.clear('pcp-sync')?.catch?.(syncError655)}catch(e){}if(syncAbort)syncAbort.abort()}
 try{B.alarms.onAlarm.addListener(a=>{if(a.name==='pcp-sync')run(false)})}catch(e){}
 try{B.storage.onChanged.addListener((c,area)=>{if(area!=='local')return;
+  if(c.pcpSnap||c.pcpPerfLog)inputRevision700++;
+  const snap=c.pcpSnap;
+  if(syncAbort&&snap?.oldValue&&(!snap.newValue||!sameOwner700(snap.oldValue,snap.newValue))){
+    resumeRequested=false;
+    syncAbort.abort();
+  }
   if(c.pcpSync){
+    configRevision700++;
     const {oldValue:old,newValue:next}=c.pcpSync;
     syncEnabled=isSyncCfgOn(next);
     if(!syncEnabled){resumeRequested=false;stopSync()}
@@ -116,12 +185,22 @@ try{B.storage.onChanged.addListener((c,area)=>{if(area!=='local')return;
       // A relay merely confirming its label does not change the destination.
       const changed=old&&(old.relay!==next.relay||old.pairedAt!==next.pairedAt||
         (!next.relay&&(old.name!==next.name||old.token!==next.token)));
-      if(changed&&busy){resumeRequested=true;syncAbort?.abort()}
+      if(active700&&(changed||syncAbort?.signal.aborted)){resumeRequested=true;syncAbort?.abort()}
       scheduleSync();
-      if(!busy)run(false);
+      if(!active700)run(false);
     }
   }
-  if(!c.pcpPaused)return;sawPauseChange=true;paused=!!c.pcpPaused.newValue;if(paused){resumeRequested=false;stopSync()}else if(syncEnabled){scheduleSync();if(busy)resumeRequested=true;else run(false)}})}catch(e){}
+  if(c.pcpPaused){
+    sawPauseChange=true;paused=!!c.pcpPaused.newValue;
+    if(paused){resumeRequested=false;stopSync()}
+    else if(syncEnabled){scheduleSync();if(active700)resumeRequested=true;else run(false)}
+    return;
+  }
+  // One notification for the completed idle pass, never one per job.
+  const idle=c.pcpIdleStatus575;
+  if(!c.pcpSync&&idle?.newValue?.status==='idle'&&idle.newValue.at!==idle.oldValue?.at&&
+    (syncEnabled||boot700||settingsUnavailable655))run(false);
+})}catch(e){}
 try{B.runtime.onMessage.addListener((m,sender,send)=>{
   if(m?.pcp!=='syncnow')return;
   const task=run(true);
@@ -131,16 +210,17 @@ try{B.runtime.onMessage.addListener((m,sender,send)=>{
 })}catch(e){}
 async function readSyncSettings655(start){
   try{
+    const rev=configRevision700;
     const o=await P(['pcpPaused','pcpSync']);
     settingsUnavailable655=false;
     if(!sawPauseChange)paused=!!o.pcpPaused;
-    syncEnabled=isSyncCfgOn(o.pcpSync);
+    if(rev===configRevision700)syncEnabled=isSyncCfgOn(o.pcpSync);
     if(paused||!syncEnabled){stopSync();return false}
     scheduleSync();
     if(start&&!sawPauseChange)startupTimer=setTimeout(()=>{startupTimer=null;run(false)},30000);
     return true;
   }catch(e){settingsUnavailable655=true;syncError655(e);return false}
 }
-readSyncSettings655(true);
+boot700=readSyncSettings655(true).finally(()=>{boot700=null});
 self.PCP_SYNC={pick,diff,hashOf,run};
 })();
