@@ -82,10 +82,10 @@ async function battle({ticks,seed,change,live,packed,runtime,account,auto685}){
   document.querySelector('#screen-adventure').classList.add('active');
   Object.defineProperty(a.App,'current',{get:()=> 'adventure',configurable:true});
 }
-function document677({mode='5',live=false,retry=false,script=false,abort=false,packed=false,runtime=false,account=false,plain=false,auto685=false,chroma=false,berry=false}={}){
+function document677({mode='5',live=false,retry=false,script=false,abort=false,packed=false,runtime=false,account=false,plain=false,auto685=false,chroma=false,berry=false,midPity=false}={}){
   if(runtime)assert(live,'the startup test requires real elapsed time');
   const {make}=official(),sim=worker();
-  const seed=make({at:Date.now()-5000,tries:live&&!plain?820:0,chroma}),ticks=[];
+  const seed=make({at:Date.now()-5000,tries:midPity?389:live&&!plain?820:0,chroma}),ticks=[];
   if(berry)seed.buffs.capture={key:'golden-razz-berry',until:Date.now()+23000};
   for(let k=0;!live&&k<2000;k++){
     const tick=Date.now()+500+k,d=sim(JSON.stringify({...seed,lastTick:tick}),mode==='5'?5:10,mode==='first');
@@ -97,4 +97,15 @@ function document677({mode='5',live=false,retry=false,script=false,abort=false,p
     '<script>('+settings+')()</script><script src="'+gameFile+'"></script><script>('+battle+')('+JSON.stringify({seed,ticks,change:abort,live,packed,runtime,account,auto685})+')</script>'+
     (script?'<script src="/fixture.js"></script>':'')+'</body></html>';
 }
-module.exports={app,host,gameFile,document677};
+// Opt-in test-only observer. The game still chooses both clock readings and
+// performs its normal settlement. Export only the difference from the prior
+// lower bound, never a player's clock or an absolute replay anchor.
+function observedClock699(src){
+  const read='const S=n.awayDice(Math.round(jr??n.S.lastTick??n.time()));';
+  const after='jr=n.time());const Je=G()?.tower';
+  assert.equal(src.split(read).length,2);assert.equal(src.split(after).length,2);
+  return src.replace(read,'const used699=Math.round(jr??n.S.lastTick??n.time()),S=n.awayDice(used699);')
+    .replace(after,`jr=n.time());(window.deltas699??=[]).push(used699-window.next699);
+      window.next699=n.S.lastTick+u;const Je=G()?.tower`);
+}
+module.exports={app:process.argv.includes('audit')?observedClock699(app):app,host,gameFile,document677};
