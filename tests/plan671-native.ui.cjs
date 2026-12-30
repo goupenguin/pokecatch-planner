@@ -34,7 +34,17 @@ const transport=`(()=>{
  B.runtime.sendMessage=async m=>{
    if(m.pcp!=='bossPlan')return {};
    const res=await bossPlan(m,{deadline:Date.now()+28000});
-   calls671.push({bid:m.bid,avail:m.available88,err:res.err,team:res.team});
+   // The general planner publishes to its tagged cache, while a request
+   // for currently available members returns the team in the response.
+   // Observe the same source as the picker, never copy its eventual slots.
+   let team=res.team;
+   if(res.ok&&!m.available88){
+     const cache=window.store633.pcpCalcCache026,tag=PCJ.tagOf({k:'boss',bid:+m.bid,size:+m.size||6,elite:m.elite});
+     const entry=cache?.byKey?.[cache.byTag?.[tag]];
+     if(entry?.tag!==tag||!PCC.bossMatches(tag,test633.snapshot(),entry.res))throw Error('missing or stale boss result');
+     team=entry.res.team;
+   }
+   calls671.push({bid:m.bid,avail:m.available88,err:res.err,team});
    return res;
  };
 })();`;
@@ -98,6 +108,18 @@ async function run(b,c){
     assert.match(checks.error,/地区/);
     assert.deepEqual(checks.saved,r.saved);
     assert.deepEqual(checks.slots,r.saved);
+  }
+  if(c.bid===71301){
+    // Exercise the general cache response even if this run's first request
+    // was the explicit editor shortcut. Its calculation is independent.
+    await p.waitForFunction(()=>test633.snapshot()?.mons?.length===12);
+    const check=await p.evaluate(async({bid,zone})=>{
+      const res=await browser.runtime.sendMessage({pcp:'bossPlan',bid,mega:true,size:6});
+      return {ok:res.ok,cached:calls671.at(-1).team,saved:saved633().eventTeams['zone:'+zone]};
+    },c);
+    assert(check.ok);
+    assert.deepEqual(check.cached,r.saved);
+    assert.deepEqual(check.saved,r.saved);
   }
   assert.deepEqual(p.errors,[]);
   console.log('PASS PLAN671',b.browserType().name(),c.bid,c.side,c.direct?'direct':'worker',r.saved.join(' '));

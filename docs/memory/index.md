@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|UG689-H|主队 箱子 预读 搜索 等待 中断 混编好友|chrome/game.js chrome/team-switch630.js|tests/ug689-party.ui.cjs tests/plan671-native.ui.cjs tests/audit678-pick.ui.cjs QA-UG689-H.md|
 |GRID701|箱子 布局警告 行距 口味 高度 虚拟列表 ResizeObserver|chrome/game.js chrome/render-mode.js|tests/grid701-size.ui.cjs tests/grid697-cells.ui.cjs QA-GRID701.md|
 |UG689-G|地下 四队 好友支援 自有替补 冲突 优先名额 出发顺序 分支限界 |chrome/compute.js chrome/joint-loans.js|tests/ug689-conflicts.test.cjs tests/ug689-order.test.cjs tests/joint535.test.cjs QA-UG689-G.md|
 |AWAY699|安卓 Firefox 分窗口 原页 首领 离线捕获 不刷新 毫秒 预选时机 切页延迟 本机校准 真实回执 投球节奏 ahead699 pair699 choose699 observe699|chrome/game.js chrome/away306.js chrome/away310.js|tests/away699.official.cjs tests/away699.rules.test.cjs tests/away699.android.test.cjs tests/away690.live.cjs QA-AWAY699.md|
