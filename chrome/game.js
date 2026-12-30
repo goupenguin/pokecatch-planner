@@ -18478,7 +18478,9 @@ const now=Date.now();
   onGlobal588(document,'pointerup',clearTeamPtr680,{capture:true,passive:true});
   onGlobal588(document,'pointercancel',clearTeamPtr680,{capture:true,passive:true});
   onGlobal588(window,'blur',clearTeamPtr680,{passive:true});
-  const teamSorting680=()=>teamPtrDown680||document.body?.classList.contains('mon-sorting')||!!document.querySelector('#team-slots .lifted,#team-slots .dragging,#team-mini .lifted,#team-mini .dragging,#team-rail.sorting');
+  const teamSorting680=()=>teamPtrDown680||document.body?.classList.contains('mon-sorting')||
+    el588('team-rail')?.classList.contains('sorting')||!!el588('team-slots')?.querySelector('.lifted,.dragging')||
+    !!el588('team-mini')?.querySelector('.lifted,.dragging');
   function clearTeamNative(){
     lastEtaLv557=null;lastEtaTeam557='';lastEtaMode648='';
     teamHost?.querySelectorAll('[data-pcp-native-eta]').forEach(n=>n.removeAttribute('data-pcp-native-eta'));
@@ -18659,10 +18661,12 @@ const now=Date.now();
       observed.clear();visible.clear();host=null;byMons=null;byUid=null;index=null;paintMons=null;paintDex=-1;paintVis=-1;
       if(frame){cancelAnimationFrame(frame);frame=0}
     };
+    // The number of registered shinies can stay constant when a region changes.
+    const sameDex693=ids=>paintDex===ids||Array.isArray(paintDex)&&paintDex.length===(ids?.length||0)&&paintDex.every((v,i)=>ids[i]===v);
     const queue=()=>{
       if(!host)return;
       const s=saveSnapshot;
-      if(s?.mons&&paintMons===s.mons&&paintDex===(s.dexShiny?.length||0)&&paintVis===visRev)return;
+      if(s?.mons&&paintMons===PCP.quickBox693(s.mons)&&sameDex693(s.dexShiny)&&paintVis===visRev)return;
       if(!frame)frame=requestAnimationFrame(()=>{frame=0;paint()});
     };
     function sampleVis(){
@@ -18694,10 +18698,10 @@ const now=Date.now();
         if(!loading)loading=Promise.all(['species','bloc','evo'].map(loadDataOnce)).then(([species,bloc,evo])=>{PCC.setData({species,bloc,evo});paintMons=null;queue()}).catch(()=>{}).finally(()=>{loading=null});
         return;
       }
-      const dexLen=s.dexShiny?.length||0;
-      if(paintMons===s.mons&&paintDex===dexLen&&paintVis===visRev)return;
-      if(byMons!==s.mons){byMons=s.mons;byUid=new Map(s.mons.map(m=>[String(m.u),m]))}
-      paintMons=s.mons;paintDex=dexLen;paintVis=visRev;
+      const box=PCP.quickBox693(s.mons);
+      if(paintMons===box&&sameDex693(s.dexShiny)&&paintVis===visRev)return;
+      if(byMons!==box){byMons=box;byUid=new Map(s.mons.map(m=>[String(m.u),m]))}
+      paintMons=box;paintDex=s.dexShiny||[];paintVis=visRev;
       const cells=[...visible].filter(el=>el.isConnected).slice(0,48),members=cells.map(el=>byUid.get(el.dataset.uid)).filter(Boolean);
       if(!members.length)return;
       index??=PCC.scoreIndex(window.PCGIANT_GLOBAL);
@@ -18736,7 +18740,8 @@ const now=Date.now();
   // PLAN679: Native #screen-team embryo quick-filter capsules + opt-in taste badges
   (()=>{
     let bar=null,tray=null,activeTab='',pickedUid='',tasteBadgeOn=false,goalMode='live1',qData=null,qLoading=null,qFrame=0,lastSig='',byUid=new Map();
-    let tasteScope680='',tasteCache680=new Map(),surplusSig680='',surplusCache680=[],deferredQuick680=false,modalCloseObs680=null;
+    let tasteScope680='',tasteCache680=new WeakMap(),deferredQuick680=false,modalCloseObs680=null;
+    let groups693=null,groupBox693=null,groupScope693='',goalRead693=0,quickOwner693='',grid693,slots693;
     try{tasteBadgeOn=localStorage.getItem('pcpPcTaste679')==='1'}catch(err){swallow588('filter.read',err)}
     const FLAV679={atk:'辣',spa:'涩',spd:'苦',def:'酸',spe:'甜'};
     const esc679=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -18744,8 +18749,8 @@ const now=Date.now();
     const gridObs=observe588(window.MutationObserver,()=>{if((tasteBadgeOn||pickedUid)&&!quickBusy680())stampVisibleCells()});
     function tasteInfo680(m,s,care){
       if(!m||!s||!care?.taste)return null;
-      const key=`${m.u}|${m.i}|${m.s?1:0}|${m.r}|${m.td||0}|${m.taste?.h||''}|${m.taste?.up?Object.entries(m.taste.up).map(([k,v])=>k+':'+v).join(','):''}`;
-      if(tasteCache680.has(key))return tasteCache680.get(key);
+      // An immutable slim row changes with level, moves and taste.
+      if(tasteCache680.has(m))return tasteCache680.get(m);
       const goal=PCP.careDefault(m,s,care);
       let res=null;
       if(goal?.plus&&!goal.idle){
@@ -18756,7 +18761,7 @@ const now=Date.now();
         const txt=ok?`✓${flav}`:!m.taste?`未尝·${flav}`:plan.keep?`+${flav}${cur}/25`:`洗→${flav}`;
         res={ok,txt,st,tip:`推荐 +${flav} · ${plan.tip}`};
       }
-      tasteCache680.set(key,res);
+      tasteCache680.set(m,res);
       return res;
     }
     const resumeQuick680=()=>{if(deferredQuick680){deferredQuick680=false;queueQuick()}};
@@ -18798,23 +18803,26 @@ const now=Date.now();
       modalCloseObs680?.disconnect();modalCloseObs680=null;
       if(qFrame){cancelFrame588(qFrame);qFrame=0}
       clearCellMarks();
-      bar?.remove();bar=null;tray=null;lastSig='';tasteCache680.clear();surplusSig680='';surplusCache680=[];
+      bar?.remove();bar=null;tray=null;lastSig='';tasteCache680=new WeakMap();
+      goalRead693++;groups693=groupBox693=grid693=slots693=null;byUid.clear();
       document.getElementById('pcp-q679-style')?.remove();
     }
     cleanup588(teardownQuick);
     function readGoal(owner){
       if(!owner)return;
-      const key='pcp-shiny-goal679-'+owner,api=(globalThis.browser||globalThis.chrome)?.storage?.local;
+      const request=++goalRead693,key='pcp-shiny-goal679-'+owner,api=(globalThis.browser||globalThis.chrome)?.storage?.local;
       const apply=v=>{
+        if(request!==goalRead693||dead()||owner!==PCP.ugOwner(saveSnapshot))return;
         const g=v?.[key];
         const next=(g==='fam1'||g==='live2'||g==='live1')?g:'live1';
         if(next!==goalMode){goalMode=next;lastSig='';queueQuick()}
       };
       try{
         if(!api?.get)return;
-        if(globalThis.browser)api.get([key]).then(apply,()=>{});
+        goalMode=null;
+        if(globalThis.browser)api.get([key]).then(apply,()=>apply(null));
         else api.get([key],v=>apply(v||{}));
-      }catch(err){swallow588('filter.read',err)}
+      }catch(err){apply(null);swallow588('filter.read',err)}
     }
     function setNativeSearch(inp,val){
       if(!inp?.isConnected)return;
@@ -18845,19 +18853,44 @@ const now=Date.now();
           if(getComputedStyle(cell).position==='static')cell.style.position='relative';
           cell.append(tag);
         }
-        if(tag.textContent!==info.txt){
-          tag.textContent=info.txt;
-          tag.dataset.state=info.st;
-          tag.title=info.tip;
-        }
+        if(tag.textContent!==info.txt)tag.textContent=info.txt;
+        if(tag.dataset.state!==info.st)tag.dataset.state=info.st;
+        if(tag.title!==info.tip)tag.title=info.tip;
       }
     }
     function bindGridObs(screen){
       gridObs.disconnect();
       if(!screen||(!tasteBadgeOn&&!pickedUid))return;
-      const grid=screen.querySelector('#pc-grid'),slots=screen.querySelector('#team-slots');
+      const grid=grid693=screen.querySelector('#pc-grid'),slots=slots693=screen.querySelector('#team-slots');
       if(grid)gridObs.observe(grid,{childList:true,subtree:true,attributes:true,attributeFilter:['data-uid']});
       if(slots)gridObs.observe(slots,{childList:true,subtree:true,attributes:true,attributeFilter:['data-uid']});
+    }
+    function quickGroups693(s){
+      const sp=qData.species?.sp||{},care=qData.care,gems=s.under?.gems||{};
+      const rankup=[],taste5=[],train=[];
+      byUid=new Map();
+      for(let i=0;i<s.mons.length;i++){
+        const m=s.mons[i];
+        const uid=String(m.u);byUid.set(uid,m);
+        const nm=sp[m.i]?.n||('#'+m.i);
+        if(m.l>=100&&m.r<5&&(!m.w||m.w==='box')&&typeof PCC?.gemTier==='function'&&PCC.gemTier(m.i)!=null){
+          const keys=PCC.gemKeys(m.i,qData);
+          const have=keys.reduce((sum,k)=>sum+(gems[k]||0),0);
+          if(have>=m.r+1)rankup.push({uid,id:m.i,s:!!m.s,nm,r:m.r,l:m.l,note:`R${m.r}→${m.r+1}`});
+        }
+        if(m.r>=1&&m.l<100)train.push({uid,id:m.i,s:!!m.s,nm,r:m.r,l:m.l,note:`R${m.r}·Lv.${m.l}`});
+        // Only evaluate rank-5 mons for the 5阶缺口味 capsule; visible cells compute lazily when 口味标 is ON.
+        if(m.r>=5&&care?.taste){
+          const info=tasteInfo680(m,s,care);
+          if(info&&!info.ok)taste5.push({uid,id:m.i,s:!!m.s,nm,r:m.r,l:m.l,note:info.txt});
+        }
+      }
+      rankup.sort((a,b)=>b.r-a.r||Number(b.s)-Number(a.s)||a.id-b.id);
+      taste5.sort((a,b)=>Number(b.s)-Number(a.s)||b.l-a.l||a.id-b.id);
+      train.sort((a,b)=>b.r-a.r||b.l-a.l||Number(b.s)-Number(a.s));
+      const surRes=PCP.surplusShinyTrade679(s,qData,{goalMode,surplusOnly:true});
+      const surplus=(surRes?.surplusMons||[]).map(x=>({uid:x.uid,id:x.id,s:true,nm:x.name,r:x.rank,l:x.level,note:'身价'+x.rawScore.toFixed(2)}));
+      return {rankup,taste5,train,surplus};
     }
     function queueQuick(){
       if(quickBusy680()){deferQuick680();return}
@@ -18870,7 +18903,7 @@ const now=Date.now();
       const screen=!paused&&!pureAFK&&!dead()?document.querySelector('#screen-team.active'):null;
       const grid=screen?.querySelector('#pc-grid'),search=screen?.querySelector('#pc-search');
       if(!screen||!grid||!search){
-        gridObs.disconnect();
+        gridObs.disconnect();grid693=slots693=null;
         if(bar){bar.remove();bar=null;tray=null;lastSig=''}
         return;
       }
@@ -18895,6 +18928,7 @@ const now=Date.now();
         document.head.append(css);
       }
       if(!bar||!bar.isConnected){
+        lastSig='';
         bar=document.createElement('div');bar.dataset.pcp='pc-quick679';bar.className='pcp-q679';
         const row=document.createElement('div');row.className='pcp-q679-bar';
         tray=document.createElement('div');tray.className='pcp-q679-tray';tray.hidden=true;
@@ -18929,54 +18963,41 @@ const now=Date.now();
         };
       }
       const s=saveSnapshot;
-      if(!s?.mons?.length){bar.firstElementChild.textContent='⚡ 胚子快筛读取中…';return}
-      const owner=PCP.ugOwner(s);
-      if(bar.dataset.owner!==owner){bar.dataset.owner=owner||'';readGoal(owner)}
+      const owner=PCP.ugOwner(s)||'';
+      if(quickOwner693!==owner){
+        quickOwner693=owner;goalRead693++;goalMode='live1';pickedUid=activeTab=lastSig='';
+        groups693=groupBox693=null;byUid.clear();clearCellMarks();readGoal(owner);
+      }
+      if(bar.dataset.owner!==owner)bar.dataset.owner=owner;
+      if(!s?.mons?.length||!owner||!goalMode){
+        lastSig='';bar.firstElementChild.textContent='⚡ 胚子快筛读取中…';tray.replaceChildren();tray.hidden=true;
+        gridObs.disconnect();byUid.clear();groups693=groupBox693=null;clearCellMarks();return;
+      }
       if(!qData){loadQuickData().then(queueQuick);bar.firstElementChild.textContent='⚡ 胚子快筛加载资料中…';return}
       const tasteScope=[owner,s.items?.['mystery-candy']||0,s.items?.['taste-spicy']||0,s.items?.['taste-dry']||0,s.items?.['taste-bitter']||0,s.items?.['taste-sour']||0,s.items?.['taste-sweet']||0].join('|');
-      if(tasteScope!==tasteScope680){tasteScope680=tasteScope;tasteCache680.clear()}
-      const trackLv=activeTab==='train';
-      let monSig='',shinySig='';
-      for(let i=0;i<s.mons.length;i++){
-        const m=s.mons[i];
-        const lvTag=trackLv?m.l:(m.l>=100?1:0);
-        const tTag=m.r>=5||tasteBadgeOn?`:${m.td||0}:${m.taste?.h||''}:${m.taste?.up?Object.values(m.taste.up).join(','):''}`:'';
-        monSig+=`${m.u}:${m.i}:${lvTag}:${m.r}:${m.s?1:0}:${m.w||''}${tTag}|`;
-        if(m.s)shinySig+=`${m.u}:${m.i}:${m.r}:${m.fav?1:0}:${m.iv||0}:${m.w||''}|`;
+      if(tasteScope!==tasteScope680){tasteScope680=tasteScope;tasteCache680=new WeakMap()}
+      const box=PCP.quickBox693(s.mons);
+      // Only the two-copy species cap depends on which regions are open.
+      // Once an explicit list exists, story progress cannot change that cap.
+      const open=Array.isArray(s.capture505?.open)?s.capture505.open:
+        s.travelTo?.length?s.travelTo:[s.story?.badges,s.story?.unlocked];
+      const scope=JSON.stringify([tasteScope,goalMode,s.under?.gems,s.team,
+        s.under?.slots?.map(slot=>slot?.mons?.map(m=>m?.u??m?.uid??m)),
+        s.pension?.mons?.map(p=>p?.mon?.u??p?.mon?.uid??p?.u??p?.uid??p),
+        goalMode==='live2'?open:null,PCP.shinyLast563()]);
+      if(box!==groupBox693||scope!==groupScope693){
+        groups693=quickGroups693(s);groupBox693=box;groupScope693=scope;lastSig='';
+        if(pickedUid&&activeTab==='surplus'&&!groups693.surplus.some(m=>m.uid===pickedUid))pickedUid='';
       }
-      const sig=[owner,goalMode,activeTab,pickedUid,tasteBadgeOn?1:0,search.value||'',s.mons.length,JSON.stringify(s.under?.gems||{}),monSig].join('§');
-      if(sig===lastSig){if(tasteBadgeOn||pickedUid)stampVisibleCells();return}
+      const sig=JSON.stringify([activeTab,pickedUid,tasteBadgeOn,search.value]);
+      if(sig===lastSig){
+        if((tasteBadgeOn||pickedUid)&&(grid!==grid693||screen.querySelector('#team-slots')!==slots693)){
+          bindGridObs(screen);stampVisibleCells();
+        }
+        return;
+      }
       lastSig=sig;
-      const sp=qData.species?.sp||{},care=qData.care,gems=s.under?.gems||{};
-      const rankup=[],taste5=[],train=[];
-      byUid=new Map();
-      for(let i=0;i<s.mons.length;i++){
-        const m=s.mons[i];
-        const uid=String(m.u);byUid.set(uid,m);
-        const nm=sp[m.i]?.n||('#'+m.i);
-        if(m.l>=100&&m.r<5&&(!m.w||m.w==='box')&&typeof PCC?.gemTier==='function'&&PCC.gemTier(m.i)!=null){
-          const keys=PCC.gemKeys(m.i,qData);
-          const have=keys.reduce((sum,k)=>sum+(gems[k]||0),0);
-          if(have>=m.r+1)rankup.push({uid,id:m.i,s:!!m.s,nm,r:m.r,l:m.l,note:`R${m.r}→${m.r+1}`});
-        }
-        if(m.r>=1&&m.l<100)train.push({uid,id:m.i,s:!!m.s,nm,r:m.r,l:m.l,note:`R${m.r}·Lv.${m.l}`});
-        // Only evaluate rank-5 mons for the 5阶缺口味 capsule; visible cells compute lazily when 口味标 is ON.
-        if(m.r>=5&&care?.taste){
-          const info=tasteInfo680(m,s,care);
-          if(info&&!info.ok)taste5.push({uid,id:m.i,s:!!m.s,nm,r:m.r,l:m.l,note:info.txt});
-        }
-      }
-      rankup.sort((a,b)=>b.r-a.r||Number(b.s)-Number(a.s)||a.id-b.id);
-      taste5.sort((a,b)=>Number(b.s)-Number(a.s)||b.l-a.l||a.id-b.id);
-      train.sort((a,b)=>b.r-a.r||b.l-a.l||Number(b.s)-Number(a.s));
-      const nextSurSig=owner+'|'+goalMode+'|'+shinySig;
-      if(nextSurSig!==surplusSig680){
-        surplusSig680=nextSurSig;
-        const surRes=typeof PCP.surplusShinyTrade679==='function'?PCP.surplusShinyTrade679(s,qData,{goalMode}):null;
-        surplusCache680=(surRes?.surplusMons||[]).map(x=>({uid:x.uid,id:x.id,s:true,nm:x.name,r:x.rank,l:x.level,note:`身价${x.rawScore.toFixed(2)}`}));
-      }
-      const surplus=surplusCache680;
-      const groups={rankup,taste5,train,surplus};
+      const groups=groups693,{rankup,taste5,train,surplus}=groups;
       const tabs=[
         ['rankup',`💎 可升阶 ${rankup.length}`],
         ['taste5',`🍬 5阶缺口味 ${taste5.length}`],
@@ -19002,13 +19023,20 @@ const now=Date.now();
       else clearCellMarks();
     }
     watchScreen('screen-team',syncQuick,'.pc-filters,#pc-grid');
-    onWin('pcp-save-ready',queueQuick);
+    // watchScreen remounts on return, including saves received on other pages.
+    onWin('pcp-save-ready',()=>{
+      if(!document.hidden&&!paused&&!pureAFK&&el588('screen-team')?.classList.contains('active'))queueQuick();
+    });
+    onGlobal588(document,'input',e=>{
+      if(e.isTrusted&&e.target?.id==='pc-search'&&bar?.isConnected){pickedUid='';queueQuick()}
+    });
     onWin('pcp-pause',syncQuick);
     onWin('pcp-afk',syncQuick);
     window.__pcpOnCh?.((changes,area)=>{
       if(area!=='local')return;
       for(const k of Object.keys(changes)){
-        if(k.startsWith('pcp-shiny-goal679-')){
+        if(quickOwner693&&k==='pcp-shiny-goal679-'+quickOwner693){
+          goalRead693++;
           const g=changes[k]?.newValue;
           goalMode=(g==='fam1'||g==='live2'||g==='live1')?g:'live1';
           lastSig='';queueQuick();break;

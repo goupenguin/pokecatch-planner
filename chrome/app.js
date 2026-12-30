@@ -8499,7 +8499,7 @@ pcpAppBus588.on(document,'click',e=>{
     render();return;
   }
   if(e.target.closest?.('[data-s570-export]')&&window.PCP_UI570){
-    const txt=window.PCP_UI570.exportPrefs(),msg=$('[data-s570-prefmsg]');
+    const txt=window.PCP_UI570.exportPrefs(SNAP),msg=$('[data-s570-prefmsg]');
     if(navigator.clipboard?.writeText)navigator.clipboard.writeText(txt).then(()=>{if(msg)msg.textContent='✓ 已复制偏好配置 JSON'},()=>{if(msg)msg.textContent='复制受限，已输出到控制台';console.info(txt)});
     else{if(msg)msg.textContent='已输出到控制台';console.info(txt)}
     return;
@@ -8509,7 +8509,7 @@ pcpAppBus588.on(document,'click',e=>{
     const msg=$('[data-s570-prefmsg]');
     if(!raw)return;
     try{
-      const n=window.PCP_UI570.importPrefs(raw);
+      const n=window.PCP_UI570.importPrefs(raw,SNAP);
       try{
         const p=JSON.parse(localStorage.getItem('pcp-pref')||'null');
         if(p&&typeof p==='object'&&window.PCP_APPLY_PREF)window.PCP_APPLY_PREF(p);
