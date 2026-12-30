@@ -218,11 +218,13 @@ function blocRun(bid,key,manual=false){
     BLOCW.onmessage=e=>{if(worker!==BLOCW)return;const m=e.data;if(!m)return;if(m.t==='progress'){if(m.key===BLOCBUSY){BLOCPROG=m.label;const el=document.querySelector('[data-bloc-progress]');if(el&&!document.hidden)el.textContent=BLOCPROG}return}if(m.t!=='done'||m.key!==BLOCBUSY)return;if(m.err||!m.r||m.r.err)return blocFailure(m.key,m.err||m.r?.err||'没有结果');BLOCBUSY='';blocRetryKey='';blocArmIdle();const r=m.r;BLOCC={[m.key]:r};try{localStorage.setItem('pcp-bloc',JSON.stringify({key:m.key,r}))}catch(e){report588('bloc.cache.write',e)}if(!document.hidden)try{render()}catch(e){report588('bloc.render',e)}}}
   BLOC_IDLE_T=setTimeout(()=>{if(BLOCBUSY===key){blocRetryKey=key;blocFailure(key,'本轮未算完，请重试')}},Math.max(0,blocUntil-Date.now()));
   const bonus={};for(const m of SNAP.mons||[])bonus[m.u]=SH.bonus(m)||0;BLOCW.postMessage({t:'blocSummary581',key,bid,owner:PCP.ugOwner(SNAP),today:PCP.ugDate(),attempt:Math.min(2,PCP.eventDaily(SNAP,'bloc').used+1),taste:PCP.blocTaste81(SNAP,bid,CFST.day?.bloc),mons:PCB.pool?PCB.pool(SNAP.mons):SNAP.mons,bonus,tastes:BLOC_TASTE})}catch(e){blocFailure(key,'后台线程开不了：'+e.message)}}
-function banCard(r){const adv=r.adv||[];const byU=Object.fromEntries((SNAP.mons||[]).map(m=>[m.u,m]));const inTeam=new Set((r.team||[]).map(m=>m.u));
-  const list=adv.filter(x=>byU[x.u]).sort((a,b)=>(inTeam.has(b.u)-inTeam.has(a.u))||((b.best-b.now)-(a.best-a.now)));
+function banCard(r,byU){
   const head=`<h4 class="bh">🚫 技能禁用建议（仅方块）</h4>`;
-  const note=`<details class="why"><summary>为什么只禁方块招式</summary><p class="sub">方块仅按种族值与命中选招、不看口味和首领防御；其他玩法会自动挑最痛招式，无需禁招。</p></details>`;
-  if(!list.length)return head+`<p class="sub">✅ 方块出招已最优。</p>`+note;
+  const note=`<details class="why"><summary>换玩法前要恢复吗？</summary><p class="sub">这里比较这只宝可梦面对各个方块首领的平均相对伤害。方块选招会看威力、命中、属性和种族值，实际伤害还受口味和对手防御影响。打首领可在「通用技能」里点「单场对比」。请在游戏里手动调整。</p></details>`;
+  if(!Array.isArray(r.adv))return head+'<p class="sub">这次没算出禁招建议。</p>'+note;
+  const inTeam=new Set(r.team.map(m=>m.u));
+  const list=r.adv.filter(x=>byU[x.u]&&byU[x.u].i===x.i).sort((a,b)=>(inTeam.has(b.u)-inTeam.has(a.u))||((b.best-b.now)-(a.best-a.now)));
+  if(!list.length)return head+'<p class="sub">已评估的成员里，暂未找到能明显提高方块伤害的改法。</p>'+note;
   const rows=list.map(x=>{const m=byU[x.u];return `<tr><td data-l="宝可梦">${chip302(m)}${inTeam.has(x.u)?' <span class="gchip">推荐队里</span>':''}<small>${m.l} 级 · ${m.r} 阶</small></td><td data-l="建议禁用"><b class="hl">${x.add.map(esc).join('、')||'—'}</b>${x.drop.length?`<small>可以解除：${x.drop.map(esc).join('、')}</small>`:''}</td><td data-l="它自己的伤害">${Math.round(x.now*100)}% → <b>${Math.round(x.best*100)}%</b></td></tr>`}).join('');
   return head+`<table class="tbl"><thead><tr><th>宝可梦</th><th>建议禁用</th><th>它自己的伤害</th></tr></thead><tbody>${rows}</tbody></table>`+note}
 function blocKey462(bid,taste=PCP.blocTaste81(SNAP,bid,CFST.day?.bloc)){
@@ -242,7 +244,7 @@ function blocCard(b,manual=false){if(!window.PCB||!PCB.ready()||!SNAP)return `<d
   return `<div class="hero-mini"><div class="hm-t">🍬 宝可方块首领 · ${BLOC_TASTE.find(x=>x[0]===taste)[1]}口味 · 推荐 ${r.team.length}/10 只</div>${team6(r.team,{slots:r.team.length})}
   <table class="tbl"><thead><tr><th>当天口味</th><th>打到</th><th>打掉的血</th><th>能拿宝可方块</th><th>一场用时</th></tr></thead><tbody>${rows}</tbody></table>
   <p class="sub">${PCP.eventDaily(SNAP,'bloc').text}</p>${zoneWarn}
-  ${banCard(r)}
+  ${banCard(r,byU)}
   <details class="why"><summary>规则与算法</summary><p class="sub">按当天日期、口味与 10 只出场顺序模拟 150 秒输出，排除培育屋与地下在途队员；通关卡洛斯后每日 2 次。</p></details></div>`+bossTeamActions(b,r)}
 const BIOME=PCP_NAMES.biome;
 const TYPEZ=PCP.TYPE_ZH||{normal:'一般',fire:'火',water:'水',grass:'草',electric:'电',ice:'冰',fighting:'格斗',poison:'毒',ground:'地面',flying:'飞行',psychic:'超能力',bug:'虫',rock:'岩石',ghost:'幽灵',dragon:'龙',dark:'恶',steel:'钢',fairy:'妖精'};
@@ -2307,7 +2309,7 @@ function shelf94(){
     (ids.length<sourceIds.length?'<p class="sub">按出战限制与占用筛选，实际可用 '+ids.length+' 只。</p>':'')+'<div class="names94">'+mons.map(m=>esc(nm(m.i))).join(' · ')+'</div>'+(card||'<p class="sub">当前首领未解锁可复核的合法档位或队伍不合规。</p>'):
     '<p>请在游戏选齐 6 只，或打开首领详情优化推荐队。</p>';
   return '<details id="skills94" class="card" data-fold="skills94"><summary>'+title+'</summary>'+
-    '<p class="sub">红关、黄开、绿✓。满级后「备」可补少数对局，建议留着。「随」在样本中未被选用，可关。两者都不影响达标。换首领或打塔无需重调。</p>'+
+    '<p class="sub">红关、黄开、绿✓。「备」在少数对局有用，建议保留。「随」在这批样本中没用到。换首领可做单场对比。对战塔和糖厂开局时会记下当时的禁招，途中改动要等下一轮才生效。</p>'+
     mons.filter(Boolean).map(stored94).join('')+
     '<details data-fold="compare99"><summary>单场对比 · 不改变通用方案</summary><label>对手 <select id="foe94">'+choices.map(x=>'<option value="'+x+'" '+(x===bid?'selected':'')+'>'+esc(nm(x))+'</option>').join('')+'</select></label> <button type="button" class="chip" data-reset94>跟随游戏</button>'+body+'</details></details>';
 }
@@ -8570,12 +8572,12 @@ function showBoxCare(view,el,m,snap){
       PCP.tasteCompare680(fold,m,snap,plan,file=>spawnWorker588(file,'taste680',true),'data/',()=>CFST.day,()=>SNAP===snap);
     }
   }else{
-    const advice=PCB.banAdvice([m],C.shinyCtx(snap).bonus)[0];
+    const advice=PCB.banAdvice([m],(snap===SNAP?SH:C.shinyCtx(snap)).bonus)[0];
     add('div','已禁用　'+((m.b||[]).map(k=>careData.names.get(k)||k).join('、')||'无'));
     if(advice?.add.length)add('div','建议禁用　'+advice.add.join('、'));
     if(advice?.drop.length)add('div','建议恢复　'+advice.drop.join('、'));
     if(!advice)add('div','按当前等级和招式，暂未找到明显更好的组合。');
-    add('div','按宝可方块对战评估。其他战斗可能需要这些招式，请在游戏里手动调整。');
+    add('div','只比较方块伤害。打首领前可到「通用技能」做单场对比。请在游戏里手动调整，至少保留一招能造成伤害的招式。');
   }
 
 }

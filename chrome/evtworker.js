@@ -14,7 +14,8 @@ onmessage=async e=>{const m=e.data;if(!m)return;
       const t=PCB.best(m.bid,m.taste||'atk',pool,shb,{days:4,cand:14,today:m.today,attempt:m.attempt,owner:m.owner});
       if(!t){postMessage({t:'done',key:m.key,r:null});return}
       const rows=m.tastes.map(([k,zh],i)=>{postMessage({t:'progress',key:m.key,label:`\u8ba1\u7b97\u4e2d ${i+1}/${m.tastes.length}`});return {k,zh,s:k===m.taste?t.res:PCB.todayResult(t.team,m.bid,k,shb,m.today,m.attempt)}});
-      let adv=[];try{adv=PCB.banAdvice(pool.filter(x=>(x.l||0)>=50||(x.r||0)>=4),shb)}catch(_){}
+      let adv=null;
+      if(PCB.movesReady())try{adv=PCB.banAdvice(pool.filter(x=>(x.l||0)>=50||(x.r||0)>=4),shb)}catch(_){}
       postMessage({t:'done',key:m.key,r:{team:t.team.map(x=>x.u),rows,adv}});
     }catch(err){postMessage({t:'done',key:m.key,err:String(err&&err.message||err)})}
     return;
