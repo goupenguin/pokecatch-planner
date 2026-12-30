@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|PLAN693|72小时 优化清单 多余闪 快筛 收藏 口味标 留两只 经验 评分 同等级 quickBox693|chrome/game.js chrome/core.js chrome/save-worker.js chrome/vx570-ui.js chrome/app.js docs/PLAN693-72h.md|tests/plan693-box.test.cjs tests/plan693-quick.ui.cjs tests/frontend-e2e680.ui.cjs QA-PLAN693.md|
 |AWAY692|离线捕获 暂停 恢复 误触 倒计时 提示 只计时 连续刷新 单次|chrome/game.js chrome/away309.js chrome/away310.js|tests/away685.ui.cjs tests/boss686.start.test.cjs tests/boss686.resume.test.cjs tests/boss686.entry.cjs tests/boss677.chrome.cjs QA-AWAY692.md|
 |UG689|6.5.46 地下 四队 派出 焰白酋雷姆 炎白酋雷姆 车头 巨人洞窟 闪光保护 confirmRoad689 afterUnderground689|chrome/game.js chrome/giant.js chrome/team-switch630.js|tests/ug689-dispatch.ui.cjs tests/vx617-joint-watchdog.test.cjs QA-UG689.md|
 |TRADE688|创建交换 想要的种类 想要的异色 图鉴未解锁 可+1 优先排序 交换进化 在途|chrome/trade428.js chrome/game.js chrome/core.js|tests/trade688.test.cjs tests/trade688.ui.cjs tests/trade688.lifecycle.cjs tests/trade688.official.cjs tests/npc482.test.cjs QA-TRADE688.md|
