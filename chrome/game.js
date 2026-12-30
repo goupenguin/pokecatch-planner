@@ -13692,8 +13692,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
        !SP||opening?.running||opening?.friend472){stopDailyLend555();return}
     const day=PCP.ugDate(),owner=PCP.ugOwner(SNAP),slots=friendSlots472(pk);
     const saved=(SNAP.eventTeams?.[f.target]||[]).map(String);
-    const ownSet560=new Set((SNAP.mons||[]).map(m=>String(m.u)));
-    if(!owner||!synced630(pk,saved,slots,ownSet560,SNAP)){stopDailyLend555();return}
+    if(!owner||!synced630(pk,saved,slots,PCP.slotMembers689(SNAP),SNAP)){stopDailyLend555();return}
     const rows=friendRows472(pk);
     if(rows.some(r=>r.selected&&r.tier<0)){stopDailyLend555();dailyLend555={note:'已选好友倍率无法核实'};return}
     const offers=PCP.lendOffers472(SNAP,f.target,saveObject?.ugLend440,rows,slots,SP,day);
@@ -14572,9 +14571,8 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     const tabButton=pk.querySelector('#evt-seg:not([hidden]) [data-tab="lend"]');
     const current=friendSlots472(pk),target='under:'+r.bay,day=job.day;
     const same=(a,b)=>a.length===b.length&&a.every((u,i)=>String(u)===String(b[i]));
-    const ownSet560=s=>new Set((s?.mons||[]).map(m=>String(m.u)));
     const hasGuest=current.some(u=>u.startsWith('f:'));
-    if(!synced630(pk,snap.eventTeams?.[target],current,ownSet560(snap),snap))throw Error('地下队伍尚未同步');
+    if(!synced630(pk,snap.eventTeams?.[target],current,PCP.slotMembers689(snap),snap))throw Error('地下队伍尚未同步');
     const context=s=>friendKey507(job.owner,day,'under:batch',PCP.loanContext535(s,job,friendView507(s,anon507)));
     let witness;
     const makeProbe=(offers,choices)=>({state:context(snap),current,offers,choices,witness});
@@ -14634,7 +14632,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     }
     if(waited){
       const prev=snap;snap=read();
-      if(!synced630(pk,snap.eventTeams?.[target],current,ownSet560(snap),snap)||PCP.ugOwner(snap)!==job.owner||
+      if(!synced630(pk,snap.eventTeams?.[target],current,PCP.slotMembers689(snap),snap)||PCP.ugOwner(snap)!==job.owner||
          PCP.ugRoster(snap).stamp()!==PCP.ugRoster(prev).stamp()&&!ugBayStable565(snap,prev,r.bay,r.team,current,job.owner,day))throw Error('等待好友时队伍有变化，保留原队');
     }
     if(phase==='verify'){
@@ -14714,7 +14712,6 @@ function ugGain514(cmp,goal,planned=false,detail=false){
   batchTurbo566=async(job,initial,sp,read,check,openBay,closeBay,commitRow,setNote,baseValid,getUgBlock,same3)=>{
     const day=job.day,rows=job.rows;
     const same=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((u,i)=>String(u)===String(b[i]));
-    const ownSet560=s=>new Set((s?.mons||[]).map(m=>String(m.u)));
     const context=s=>friendKey507(job.owner,day,'under:batch',PCP.loanContext535(s,job,friendView507(s,anon507)));
     const origAll=new Set(Object.values(job.original535).flat().map(String));
     const readDomCards=(pk,valid,needWitness)=>{
@@ -14787,7 +14784,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
         openPk=opened.pk;openRow=pRow;openValid=opened.valid;openIdx=pIdx;
         snap0=check(job).s;
         const curSlots=friendSlots472(openPk);
-        if(!synced630(openPk,snap0.eventTeams?.['under:'+pRow.bay],curSlots,ownSet560(snap0),snap0))throw Error('地下队伍尚未同步');
+        if(!synced630(openPk,snap0.eventTeams?.['under:'+pRow.bay],curSlots,PCP.slotMembers689(snap0),snap0))throw Error('地下队伍尚未同步');
         const got=await waitDomCards(openPk,openValid,curSlots,anyOrigGuest,false);
         domDisabled=got.disabled;openTab=got.tab;rawDomRows=got.rows;witness=new Map(got.witness);
         if(got.waited)snap0=check(job).s;
@@ -14802,7 +14799,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
           openPk=opened2.pk;openRow=altRow;openValid=opened2.valid;openIdx=altIdx;
           snap0=check(job).s;
           const curSlots2=friendSlots472(openPk);
-          if(!synced630(openPk,snap0.eventTeams?.['under:'+altRow.bay],curSlots2,ownSet560(snap0),snap0))throw Error('地下队伍尚未同步');
+          if(!synced630(openPk,snap0.eventTeams?.['under:'+altRow.bay],curSlots2,PCP.slotMembers689(snap0),snap0))throw Error('地下队伍尚未同步');
           const got2=await waitDomCards(openPk,openValid,curSlots2,true,false);
           for(const [k,v] of got2.witness)if(!witness.has(k))witness.set(k,v);
           openTab=got2.tab;rawDomRows=got2.rows;
@@ -14837,7 +14834,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       for(const r of rows){
         const target='under:'+r.bay;
         const cur=(r===openRow&&openPk?friendSlots472(openPk):(snap0.eventTeams?.[target]||[]).map(String));
-        if(!synced630(r===openRow?openPk:null,snap0.eventTeams?.[target],cur,ownSet560(snap0),snap0))throw Error('地下队伍尚未同步');
+        if(!synced630(r===openRow?openPk:null,snap0.eventTeams?.[target],cur,PCP.slotMembers689(snap0),snap0))throw Error('地下队伍尚未同步');
         const hasGuest=cur.some(u=>u.startsWith('f:'));
         if(domDisabled){
           if(hasGuest)throw Error('无法核对当前借宠，保留原队');
@@ -14996,7 +14993,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
               if(!guestObj||!PCP.heldMatch535(mLive.witness,r.bay,guestObj)||!canBorrow472(guestObj.u,curSnap.ugLend440,day))
                 throw Error('原队借宠或加成已变化，停止配队');
             }
-            const own=PCP.ugRoster(curSnap),team=pick535.cmp.team.map(u=>probe.local.get(u)||own.byUid.get(String(u)));
+            const team=pick535.cmp.team.map(u=>probe.local.get(u)||roster.byUid.get(String(u)));
             const guest=team[pick535.cmp.slot];
             if(team.length!==3||!guest?.borrowed||guest.bonus!==pick535.cmp.bonus)throw Error('好友推荐未通过队伍核对');
             r.recheck535=!memMode;
@@ -15019,7 +15016,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
         try{
           const {s:liveSnap,roster:liveRoster}=check(job);
           const pkSlots=friendSlots472(pk);
-          if(!synced630(pk,liveSnap.eventTeams?.[target],pkSlots,ownSet560(liveSnap),liveSnap))throw Error('地下队伍尚未同步');
+          if(!synced630(pk,liveSnap.eventTeams?.[target],pkSlots,liveRoster.byUid,liveSnap))throw Error('地下队伍尚未同步');
           if(!same(pkSlots,probe.current)||probe.state!==context(liveSnap))throw Error('好友次数或可用队员已变化，请重新配队');
           const blocked=locks161(pk);
           if(pick535.team.some(u=>blocked.has(String(u))))throw Error('队员已被占用，停止配队');
@@ -15046,10 +15043,10 @@ function ugGain514(cmp,goal,planned=false,detail=false){
           if(pick535.cmp){
             const loan={day,tab,size:3,rule:PCC.BOSSRULE.ug,local:liveLocal,ug:true,bay:r.bay,b:r.b,
               verified546:probe.verified546||witnessAfter};
-            const own=PCP.ugRoster(liveSnap),team=pick535.cmp.team.map(u=>liveLocal.get(u)||own.byUid.get(String(u)));
+            const team=pick535.cmp.team.map(u=>liveLocal.get(u)||liveRoster.byUid.get(String(u)));
             const guest=team[pick535.cmp.slot];
             if(team.length!==3||!guest?.borrowed||team.filter(m=>m?.borrowed).length!==1||
-               team.some(m=>!m||reserved.has(String(m.u))||!m.borrowed&&(blocked.has(String(m.u))||own.reason(m.u,r.bay)))||
+               team.some(m=>!m||reserved.has(String(m.u))||!m.borrowed&&(blocked.has(String(m.u))||liveRoster.reason(m.u,r.bay)))||
                !PCC.teamLegal(team,PCC.BOSSRULE.ug)||guest.bonus!==pick535.cmp.bonus)throw Error('好友推荐未通过队伍核对');
             pick={team,guest,loan,cmp:pick535.cmp,note:ugGain514(pick535.cmp,job.goal,true),detail:ugGain514(pick535.cmp,job.goal,true,true)};
           }else{
@@ -15423,8 +15420,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
         showFriend472(a);s.painted20=true;
       }
     };
-    const ownSet560=new Set((snap.mons||[]).map(m=>String(m.u)));
-    if(!valid()||!synced630(pk,saved,slots,ownSet560,snap)||slots.some((u,i)=>u.startsWith('f:')&&!local.has(current[i]))){
+    if(!valid()||!synced630(pk,saved,slots,PCP.slotMembers689(snap),snap)||slots.some((u,i)=>u.startsWith('f:')&&!local.has(current[i]))){
       finish(daily&&rows.some(r=>r.selected&&r.tier<0)?'已选好友倍率无法核实 · 保留原队':'队伍或借用状态有变化 · 保留原队');return true;
     }
     s.running=true;active472=a;showFriend472(a);
