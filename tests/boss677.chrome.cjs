@@ -4,7 +4,7 @@
 const pw=require(process.env.PCP_PLAYWRIGHT||'playwright'),fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const {spawn}=require('node:child_process'),{StringDecoder}=require('node:string_decoder');
 const {app,host,gameFile,document677}=require('./boss677.browser-fixture.cjs');
-const root=path.resolve(process.env.PCP_DIST633||'dist/boss677'),ext=path.resolve(process.env.EXT669||'chrome');
+const root=path.resolve(process.env.PCP_SHOTS||process.env.PCP_DIST633||'dist/boss677'),ext=path.resolve(process.env.EXT669||'chrome');
 const has=x=>process.argv.includes(x),runtime=has('runtime'),packed=has('packed'),account=has('account');
 const timerOnly=has('timer'),blocked=has('blocked'),unknown=has('unknown');
 const probe=has('probe');
@@ -69,7 +69,7 @@ async function serve({requestId,request},id){
 }
 async function test(){
   const plain=has('plain');
-  body=document677({mode,live,retry,script,abort,packed,runtime,account,plain}).replace(gameFile,scriptURL);
+  body=document677({mode,live,retry,script,abort,packed,runtime,account,plain,chroma:has('shiny')}).replace(gameFile,scriptURL);
   const target=await until(async()=>(await tabs()).find(t=>t.url==='about:blank'),'initial tab');
   const setup=async targetId=>{
     const h=await attach(targetId);
@@ -79,6 +79,19 @@ async function test(){
   };
   const g=await setup(target.targetId);
   await g.send('Page.navigate',{url:host});
+  if(has('keep')){
+    assert(runtime&&live);g.tabId=target.targetId;
+    const find=async()=>{
+      const x=(await tabs()).find(t=>t.targetId!==g.tabId&&(script?t.url==='about:blank':t.url.includes('/away310.html')));
+      if(!x)return;
+      const h=await attach(x.targetId);h.tabId=x.targetId;
+      await h.send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
+      return h;
+    };
+    await require('./away690.live.cjs')({g,wait,until,mode,has,find,loads:()=>loadCount,tag:label,
+      active:t=>t.js('!document.hidden'),activate:t=>call('Target.activateTarget',{targetId:t.tabId})});
+    assert.deepEqual(errors,[]);return;
+  }
   const btn='[...document.querySelectorAll("[data-pcp=boss-live] button")].find(e=>e.textContent.includes("筛选"))';
   await wait(2300);
   console.log('init',await g.js('JSON.stringify([location.href,document.readyState,typeof client677,!!document.documentElement.dataset.pcpInst,document.querySelectorAll("[data-pcp]").length,document.hidden,window.client677?.Game?.S?.adv?.zone?.id,!!window.result677,localStorage.getItem("gachamon-save-v1")?.length,document.querySelector("[data-pcp=minbar]")?.innerText?.slice(0,130)])'),(await tabs()).map(t=>t.url.slice(0,42)),errors.slice(0,2));

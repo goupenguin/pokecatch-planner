@@ -129,11 +129,13 @@ runtime.launchAway677=async(options,send=async()=>({ok:true}))=>{
   page.addEventListener('pagehide',fail,{once:true});
   runAway677({
     view,limit:options.minutes,first:options.first,token:options.token,timer:options.timer,send,
+    live690:options.live690,closeTimer:()=>{page.removeEventListener('pagehide',fail);view.close()},
     guard:check,
     async activate(active){
       const dest=active?page:view;
       dest.focus();
-      await new Promise(ok=>setTimeout(ok,600));
+      if(options.live690&&!dest.document.hidden)return;
+      await new Promise(ok=>setTimeout(ok,options.live690?100:600));
       if(!dest.document.hidden)return;
       // A userscript cannot demand tab focus. If the browser blocks it, wait for
       // the actual visibility transition and keep both pages under user control.
@@ -152,6 +154,7 @@ runtime.launchAway677=async(options,send=async()=>({ok:true}))=>{
           await new Promise(ok=>setTimeout(ok,500));
       }finally{hint.remove()}
       check(active);
+      if(options.live690)doc.querySelector('#info').textContent='正在确认游戏进度…';
     },
     back:()=>{page.focus();view.close()},
     finish(end,balls){

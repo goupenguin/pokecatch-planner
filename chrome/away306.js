@@ -16,6 +16,16 @@ Adventure.awayPity=(enemy,zone,species)=>{
 };
 let first677=false,miss677=false;
 let prob307,safe685,shiny685;
+// A warm tab rolls from the previous catch-up or online step. Its battle
+// clock still starts at the hidden save, including the real berry expiry.
+const originalDice690=Game.awayDice,elite690=giantEngine.LegendZones.eliteKnobs;
+function warm690(s,ms,anchor){
+  if(!Number.isSafeInteger(anchor)||anchor<=0||anchor>s.lastTick||s.lastTick-anchor>20000)
+    throw Error('无法确认上一轮结算时间');
+  Game.awayDice=()=>originalDice690(anchor);
+  try{return {...replay307(s,ms),anchor}}
+  finally{Game.awayDice=originalDice690}
+}
 let balls306=0,wins306=0,loss306=0,target306,stop306,answer306;
 // The native loop enters a step with *any* time left. The first playable
 // millisecond is the start of the step plus one, even for a partial last step.
@@ -103,7 +113,7 @@ self.onmessage=({data:input})=>{
     if(z.chroma===2){
       const pair=input.chroma685;
       if(!Array.isArray(pair)||pair.length!==2||!pair.every(v=>Number.isFinite(v)&&v>0))throw Error('未核对异色首领参数');
-      const zones=giantEngine.LegendZones,base=zones.eliteKnobs;
+      const zones=giantEngine.LegendZones,base=elite690;
       CONFIG.ELITE.CHROMA.STAT=.15;
       zones.eliteKnobs=(id,foe,tier,chroma)=>{
         if(!chroma)return base(id,foe,tier,chroma);
@@ -114,7 +124,10 @@ self.onmessage=({data:input})=>{
     first677=input?.first===true&&[5,10].includes(input?.window310);
     const ms=Math.min([5,10].includes(input?.window310)?input.window310*60000:8*3600000,CONFIG.OFFLINE_MAX_MS);
 
-    if(input?.speed){
+    if(input?.anchor690!==undefined){
+      if(!safe685||![5,10].includes(input.window310))throw Error('离线窗口无效');
+      self.postMessage(warm690(s,ms,input.anchor690));
+    }else if(input?.speed){
       self.postMessage({speed:speed308(raw),target:+(z.foe??z.id)});
     }else if(compare){
       const pairs=compare307(raw,[0,1,250,1000,5000,15000],300000);

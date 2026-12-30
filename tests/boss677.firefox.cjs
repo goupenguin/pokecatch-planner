@@ -22,7 +22,7 @@ async function test(){
   await new Promise((ok,no)=>server.once('error',no).listen(0,'127.0.0.1',ok));
   const {port}=server.address();
   await new Promise(ok=>server.close(ok));
-  const body=document677({mode,retry:has('retry'),packed:has('packed')});
+  const body=document677({mode,retry:has('retry'),packed:has('packed'),runtime:has('keep'),live:has('keep'),chroma:has('shiny'),plain:has('plain')});
   const profile=fs.mkdtempSync(path.join(root,'gecko-'));
   const prefs={'network.proxy.type':1,'network.proxy.http':'127.0.0.1','network.proxy.http_port':9,
     'network.proxy.ssl':'127.0.0.1','network.proxy.ssl_port':9,'network.proxy.no_proxies_on':'localhost, 127.0.0.1',
@@ -94,6 +94,16 @@ async function test(){
     await send('browsingContext.activate',{context:game});
     if(!has('native'))await send('browsingContext.setViewport',{context:game,viewport:{width,height}});
     await send('browsingContext.navigate',{context:game,url:host,wait:'interactive'});
+    if(has('keep')){
+      const page=ctx=>({js:expr=>evaluate(ctx,expr),click:expr=>click(ctx,expr),shot:key=>shot(ctx,key)});
+      const find=async()=>{
+        const x=(await tabs()).find(t=>t.url.includes('/away310.html'));
+        if(!x)return;
+        return page(x.context);
+      };
+      await require('./away690.live.cjs')({g:page(game),wait,until,mode,has,find,loads:()=>loads,tag:'firefox-'+width+'-'+mode});
+      assert.equal(failed,'');return;
+    }
     const btn='[...document.querySelectorAll("[data-pcp=boss-live] button")].find(e=>e.textContent.includes("筛选"))';
     await until(()=>evaluate(game,'!!('+btn+')'),'native UI');
     await wait(1600);
