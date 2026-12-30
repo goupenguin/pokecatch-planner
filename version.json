@@ -1,11 +1,10 @@
 {
-  "version": "6.5.57",
-  "summary": "主队换人时提前查找下一只，混编好友少切页。手动接管、换号或遇见野生异色时停止。",
-  "sha256": "e6dc66e7df3c3e8b65ea002fb0908beac9d66ea1035038edbfc7e52722eb4b3e",
-  "firefoxSha256": "817ef41d2436edaf88f2d5025fdd3cf3b3b7617f97f9eb489989c995787daeb6",
-  "userscriptSha256": "5f81c7fac5605b2b75331aeae993aba5decdc1a51b13ff4055a2340bc3ea7de0",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/bf3c6dc52e47a0279cdc7647f1e49a66bfe89038/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/bf3c6dc52e47a0279cdc7647f1e49a66bfe89038/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/bf3c6dc52e47a0279cdc7647f1e49a66bfe89038/pcplanner.user.js",
-  "revision": "bf3c6dc52e47a0279cdc7647f1e49a66bfe89038"
+  "version": "6.5.58",
+  "summary": "换号后重读名单，地下派遣和团战帮手减少整箱解包",
+  "sha256": "6caa7cbb12a69149eee80e3eaf6033cf4f4edead7ffc73bfc7d632e2f105ac47",
+  "firefoxSha256": "a45cbf99c23f4cb496ccb4f4c9983f72facaafc160e8d47f3a14e5827f06b16b",
+  "userscriptSha256": "80f53cae8f54be153d0e5967dd43ee68457b9c2d7fac50dcb96edce8a2161ded",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }

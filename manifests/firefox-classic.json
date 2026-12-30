@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "6.5.57",
-  "description": "主队换人时提前查找下一只，混编好友少切页。手动接管、换号或遇见野生异色时停止。",
+  "version": "6.5.58",
+  "description": "换号后重读名单，地下派遣和团战帮手减少整箱解包",
   "browser_specific_settings": {
     "gecko": {
       "id": "{b527ddfa-b202-4855-9cf2-3094e3c1ab10}",
