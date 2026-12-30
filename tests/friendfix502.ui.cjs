@@ -1,6 +1,6 @@
 ﻿'use strict';
 const path=require('node:path'),fs=require('node:fs'),assert=require('node:assert/strict');
-process.env.PCP_OFFICIAL440=path.resolve(__dirname,'../dist/official453');
+process.env.PCP_OFFICIAL440||=path.resolve(__dirname,'../dist/official453');
 process.chdir(path.resolve(__dirname,'..'));
 const play=require(process.env.PCP_PLAYWRIGHT||require('node:os').homedir()+'/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
 const src=fs.readFileSync('tests/friends472.ui.cjs','utf8').replace('top:90px;left:45px','top:730px;left:190px')

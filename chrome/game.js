@@ -14255,7 +14255,22 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     });
   }
   let active472=null,friendWorker582=null,friendWorkerTimer582=0,friendReqSeq582=0;
+  let friendOpening703=null;
+  function getFriendWorker703(){
+    if(friendWorker582)return Promise.resolve(friendWorker582);
+    if(friendOpening703)return friendOpening703;
+    // Opening another picker may race the first fetch. Share the launch,
+    // never a team or a request. A page that has closed owns no new worker.
+    const opening=createPCPWorker('worker.js').then(worker=>{
+      if(friendOpening703!==opening){worker.terminate();return null}
+      friendWorker582=worker;
+      return worker;
+    }).finally(()=>{if(friendOpening703===opening)friendOpening703=null});
+    friendOpening703=opening;
+    return opening;
+  }
   function dropFriendWorker582(){
+    friendOpening703=null;
     clearTimeout(friendWorkerTimer582);friendWorkerTimer582=0;
     try{friendWorker582?.terminate()}catch(err){swallow588('friend.stop',err)}
     friendWorker582=null;
@@ -14264,15 +14279,15 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     clearTimeout(friendWorkerTimer582);
     if(friendWorker582)friendWorkerTimer582=setTimeout(dropFriendWorker582,180000);
   }
-  onGlobal588(window,'pagehide',dropFriendWorker582);
+  onGlobal588(window,'pagehide',()=>{stopFriend472(true);dropFriendWorker582()});
   onGlobal588(document,'visibilitychange',()=>{if(document.hidden&&!active472)dropFriendWorker582()});
   function stopFriend472(terminateWorker582=false){
     const a=active472;if(!a)return;
     clearTimeout(a.timer);
     if(a.worker){
       if(terminateWorker582||a.worker!==friendWorker582){
-        try{a.worker.terminate()}catch(err){swallow588('friend.cancel',err)}
         if(a.worker===friendWorker582)dropFriendWorker582();
+        else try{a.worker.terminate()}catch(err){swallow588('friend.cancel',err)}
       }else{
         a.worker.onmessage=a.worker.onerror=a.worker.onmessageerror=null;
         touchFriendWorker582();
@@ -15174,7 +15189,12 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     const timeout=()=>{if(a===active472)finish('借宠还没比完，已保留原队',true)};
     const apply=async(data,cached=false)=>{
         if(a!==active472||!data||data.t==='prog'||data.t==='warmed566')return;
-        if(!cached&&(ug?(data.gen!=null&&data.gen!==a.reqId582):(data.reqId582!=null&&data.reqId582!==a.reqId582)))return;
+        // Underground reports gen on results, id on failure. Other pickers
+        // use reqId582. A reply from the other protocol is never current.
+        if(!cached){
+          const request=ug?(data.t==='fail'?data.id:data.gen):data.reqId582;
+          if(!Number.isSafeInteger(request)||request!==a.reqId582)return;
+        }
         if(data.t==='idle'){if(ug)fail();return}
         if(f.k==='boss'&&data.error&&data.limited676){timeout();return}
         if(data.error||data.t==='fail'||ug&&(data.res?.budgetLimited||data.res?.unverified507||data.res?.err)||(!ug&&!data.result)){fail();return}
@@ -15196,6 +15216,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
           if(!currentSnap&&saveApplied!==saveSequence){
             await new Promise(r=>{const ok=()=>{clearTimeout(t);offGlobal588(window,'pcp-save-ready',ok);r()};const t=setTimeout(ok,600);onGlobal588(window,'pcp-save-ready',ok)});
             currentSnap=snapshot20();
+            if(!valid()){finish('队伍发生变化 · 已停止合排');return}
           }
           if(!currentSnap||currentSnap!==snap&&key!==friendKey507(owner,day,target,{...msg,snap:friendView507(currentSnap,anon)})&&
              !(ug&&ugBayStable565(currentSnap,snap,bay,[...(ugRec?.team||[]),...(ids||[])],slots,owner,day))&&
@@ -15243,20 +15264,18 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     }
     if(previous){apply(previous,true);return true}
     a.timer=setTimeout(f.k==='boss'&&offers.length?timeout:fail,Math.max(1,deadline-Date.now()));
-    const getFriendWorker582=friendWorker582?Promise.resolve(friendWorker582):
-      createPCPWorker('worker.js').then(w=>{friendWorker582=w;return w});
-    getFriendWorker582.then(worker=>{
+    getFriendWorker703().then(worker=>{
+      if(!worker||worker!==friendWorker582){fail();return}
       if(a!==active472||!valid()){
-        if(worker!==friendWorker582)try{worker.terminate()}catch(err){swallow588('friend.release',err)}
-        else touchFriendWorker582();
+        if(!active472||a===active472)touchFriendWorker582();
         fail();return;
       }
       clearTimeout(friendWorkerTimer582);
       a.worker=worker;
-      worker.onerror=worker.onmessageerror=()=>{dropFriendWorker582();fail()};
+      worker.onerror=worker.onmessageerror=()=>{if(worker===friendWorker582&&a.worker===worker)fail()};
       worker.onmessage=({data})=>apply(data);
       worker.postMessage(msg);
-    }).catch(()=>{dropFriendWorker582();fail()});
+    }).catch(fail);
     return true;
   }
   function preparePicker(pk){
