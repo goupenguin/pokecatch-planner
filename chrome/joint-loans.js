@@ -5,16 +5,115 @@ const eps=1e-9;
 const cmp=(a,b)=>Math.abs(a-b)<=eps?0:a-b;
 const better=(a,b)=>(a.priorityCount||0)-(b.priorityCount||0)||cmp(a.gain,b.gain)||cmp(a.floors,b.floors)||cmp(a.loot,b.loot)||
   b.borrow-a.borrow||b.changed-a.changed||(a.known===b.known&&a.known?cmp(b.seconds,a.seconds):0);
-function jointLoans535(pools,used={},opts=null){
+// The same (bay, departure) list occurs in up to six permutations.
+// Its quota, priority and ordering are valid only for this single solve.
+function loanBatch535(used,opts){
   const priority=opts?.priorityGroups?.length?new Set(opts.priorityGroups):null;
-  const upper=[];
+  const origins=new Map(),counts=new Map(),lists=new Map(),cards=new Map();
+  // A card may appear in many rows and turns. Resolve its identity here once.
+  const card=key=>{
+    let slot=cards.get(key);
+    if(!slot)cards.set(key,slot={held:false});
+    return slot;
+  };
+  if(opts?.bases689)opts.bases689.forEach((team,i)=>team.forEach(uid=>origins.set(String(uid),i)));
+  function prepare(pool){
+    if(!Array.isArray(pool)||pool.length>(origins.size?21:17))return null;
+    if(lists.has(pool))return lists.get(pool);
+    const rows=[];
+    let integral=true;
+    for(const r of pool){
+      const team=r?.team;
+      if(!Array.isArray(team)||team.length!==3||team[0]==null||team[1]==null||team[2]==null)return null;
+      const a=String(team[0]),b=String(team[1]),c=String(team[2]),group=r.group;
+      if(!a||!b||!c||a===b||a===c||b===c||!Number.isFinite(r.gain)||
+         !Number.isFinite(r.floors)||!Number.isFinite(r.loot))return null;
+      const loans=+a.startsWith('f:')+b.startsWith('f:')+c.startsWith('f:');
+      if(loans!==Number(!!group)||group&&typeof group!=='string')return null;
+      let quota=null;
+      if(group){
+        quota=counts.get(group);
+        if(!quota){
+          const n=used?.[group]??0;
+          if(!Number.isInteger(n)||n<0)return null;
+          counts.set(group,quota={n});
+        }
+        if(quota.n>=3)continue;
+      }
+      const known=Number.isFinite(r.seconds)&&r.seconds>0;
+      if(!Number.isInteger(r.gain)||Math.abs(r.gain)>=Number.MAX_SAFE_INTEGER/4)integral=false;
+      rows.push({r,a:card(a),b:card(b),c:card(c),quota,priorityCount:+!!(group&&priority?.has(group)),gain:r.gain,floors:r.floors,loot:r.loot,borrow:+!!group,
+        changed:+!r.retained,seconds:known?r.seconds:0,known});
+    }
+    if(!rows.length)return null;
+    rows.sort((a,b)=>better(b,a));
+    const entry={rows,integral};
+    lists.set(pool,entry);
+    return entry;
+  }
+  return {priority,origins,prepare};
+}
+// With integral gains only the top gain can tie the upper bound. Keep a
+// separate, looser bound if any of the four lists has a fractional gain.
+function limit535(entry,integral,p){
+  const key=(integral?'tight':'loose')+p;
+  if(entry[key]!==undefined)return entry[key];
+  const rows=entry.rows;
+  let gain=-Infinity;
+  for(const x of rows)if(x.priorityCount===p&&x.gain>gain)gain=x.gain;
+  if(gain===-Infinity)return entry[key]=null;
+  const limit={priorityCount:p,gain,floors:-Infinity,loot:-Infinity,borrow:1,changed:1,seconds:Infinity};
+  for(const x of rows){
+    if(x.priorityCount!==p||integral&&x.gain!==gain)continue;
+    limit.floors=Math.max(limit.floors,x.floors);
+    limit.loot=Math.max(limit.loot,x.loot);
+    limit.borrow=Math.min(limit.borrow,x.borrow);
+    limit.changed=Math.min(limit.changed,x.changed);
+    limit.seconds=Math.min(limit.seconds,x.seconds);
+  }
+  return entry[key]=limit;
+}
+function jointLoans535(pools,used={},opts=null){
+  return solve535(pools,loanBatch535(used,opts),opts);
+}
+function solve535(pools,batch,opts,incumbent=null){
   if(!Array.isArray(pools)||!pools.length||pools.length>4)return null;
-  const choices=[],held=new Set(),counts=new Map(),picks=[];
+  const {priority,origins,prepare}=batch;
+  const entries=Array.from(pools,prepare);
+  if(entries.includes(null))return null;
+  const integral=entries.every(x=>x.integral);
+  const upper=entries.map(x=>limit535(x,integral,x.rows[0].priorityCount));
+  // A priority lender with one use left cannot improve four bays. When the
+  // cap binds, consider every placement of the remaining priority picks.
+  // At most 16 patterns; this never prunes on which exact cards they use.
+  let cap=0,placements=null;
+  if(priority){
+    const groups=new Set();
+    for(const {rows} of entries)for(const x of rows){
+      if(!x.priorityCount)break;
+      groups.add(x.quota);
+    }
+    for(const group of groups)cap+=3-group.n;
+    if(cap<upper.reduce((n,x)=>n+x.priorityCount,0)){
+      placements=[];
+      const n=entries.length;
+      placements[n]=[[[]]];
+      for(let i=n-1;i>=0;i--){
+        const table=placements[i]=Array.from({length:n-i+1},()=>[]);
+        for(let p=0;p<=upper[i].priorityCount;p++){
+          const bound=limit535(entries[i],integral,p);
+          if(!bound)continue;
+          placements[i+1].forEach((paths,k)=>{
+            for(const path of paths)table[p+k].push([bound,...path]);
+          });
+        }
+      }
+    }
+  }
+  const choices=entries.map(x=>x.rows),picks=[];
   // A new owned choice may use a member freed by a different proposal. Only
   // accept an order in which the original proposal is vacated first. Nothing
   // already assigned by the game is unlocked for this search.
-  const origins=new Map();
-  if(opts?.bases689)opts.bases689.forEach((team,i)=>team.forEach(uid=>origins.set(String(uid),i)));
   const order689=()=>{
     const todo=picks.map((_,i)=>i),order=[];
     if(opts.open689>=0&&opts.open689<todo.length)todo.unshift(...todo.splice(opts.open689,1));
@@ -28,56 +127,31 @@ function jointLoans535(pools,used={},opts=null){
     return order;
   };
   const zero={...(priority?{priorityCount:0}:{}),gain:0,floors:0,loot:0,borrow:0,changed:0,seconds:0,known:true};
-  let best=null;
-  for(const pool of pools){
-    if(!Array.isArray(pool)||pool.length>(origins.size?21:17))return null;
-    const rows=[];
-    for(const r of pool){
-      if(!Array.isArray(r?.team))return null;
-      const keys=r.team.map(String),group=r.group;
-      if(keys?.length!==3||new Set(keys).size!==3||r.team.some(x=>x==null||String(x)==='')||
-         ![r.gain,r.floors,r.loot].every(Number.isFinite))return null;
-      const loans=keys.filter(k=>k.startsWith('f:'));
-      if(loans.length!==Number(!!group)||group&&typeof group!=='string')return null;
-      if(group){
-        const n=used?.[group]??0;
-        if(!Number.isInteger(n)||n<0)return null;
-        if(n>=3)continue;
-        counts.set(group,n);
-      }
-      const known=Number.isFinite(r.seconds)&&r.seconds>0;
-      rows.push({r,keys,group,...(priority?{priorityCount:Number(!!group&&priority.has(group))}:{}),gain:r.gain,floors:r.floors,loot:r.loot,borrow:+!!group,
-        changed:+!r.retained,seconds:known?r.seconds:0,known});
-    }
-    if(!rows.length)return null;
-    choices.push(rows.sort((a,b)=>better(b,a)));
-  }
-  // Ignore cross-bay conflicts for a strict upper bound. For ties also
-  // bound the secondary goals. Many offers yield the exact same loot.
-  // Add in search order so a large money value cannot flip a close tie.
-  const integral=choices.every(list=>list.every(x=>Number.isInteger(x.gain)&&Math.abs(x.gain)<Number.MAX_SAFE_INTEGER/4));
-  for(const rows of choices){
-    const p=priority&&rows.some(x=>x.priorityCount)?1:0;
-    const top=p?rows.filter(x=>x.priorityCount):rows;
-    const gain=Math.max(...top.map(x=>x.gain));
-    // Use the full range for loose floating-point comparisons. With small
-    // integers a lower gain can never tie this branch's upper bound.
-    const viable=integral?top.filter(x=>x.gain===gain):top;
-    upper.push({priorityCount:p,gain,floors:Math.max(...viable.map(x=>x.floors)),loot:Math.max(...viable.map(x=>x.loot)),
-      borrow:Math.min(...viable.map(x=>x.borrow)),changed:Math.min(...viable.map(x=>x.changed)),
-      seconds:Math.min(...viable.map(x=>x.seconds))});
-  }
-  function canImprove(i,total){
-    let p=total.priorityCount||0,g=total.gain;
-    for(let j=i;j<upper.length;j++){p+=upper[j].priorityCount;g+=upper[j].gain}
-    if(p!==(best.priorityCount||0))return p>(best.priorityCount||0);
+  let best=incumbent;
+  // Sum in search order, including for fractional money and near ties.
+  function beats(i,total,bounds){
+    let g=total.gain;
+    for(let j=i;j<bounds.length;j++)g+=bounds[j].gain;
     if(cmp(g,best.gain))return g>best.gain;
     let f=total.floors,l=total.loot,b=total.borrow,c=total.changed,s=total.seconds;
-    for(let j=i;j<upper.length;j++){
-      const x=upper[j];f+=x.floors;l+=x.loot;b+=x.borrow;c+=x.changed;s+=x.seconds;
+    for(let j=i;j<bounds.length;j++){
+      const x=bounds[j];f+=x.floors;l+=x.loot;b+=x.borrow;c+=x.changed;s+=x.seconds;
     }
     return (cmp(f,best.floors)||cmp(l,best.loot)||best.borrow-b||best.changed-c||
       (total.known&&best.known?cmp(best.seconds,s):0))>0;
+  }
+  function canImprove(i,total){
+    if(priority){
+      let possible=total.priorityCount;
+      for(let j=i;j<upper.length;j++)possible+=upper[j].priorityCount;
+      possible=Math.min(possible,cap);
+      if(possible!==best.priorityCount)return possible>best.priorityCount;
+      if(placements){
+        for(const path of placements[i][possible-total.priorityCount])if(beats(0,total,path))return true;
+        return false;
+      }
+    }
+    return beats(i,total,upper);
   }
   function search(i,total){
     if(best&&!canImprove(i,total))return;
@@ -89,19 +163,25 @@ function jointLoans535(pools,used={},opts=null){
       return;
     }
     for(const x of choices[i]){
-      const {keys,group}=x;
-      if(keys.some(k=>held.has(k))||group&&counts.get(group)>=3)continue;
-      keys.forEach(k=>held.add(k));
-      if(group)counts.set(group,counts.get(group)+1);
+      const {a,b,c,quota}=x;
+      if(a.held||b.held||c.held||quota&&quota.n>=3)continue;
+      const prev=best;
+      a.held=b.held=c.held=true;
+      if(quota)quota.n++;
       picks.push(x.r);
       search(i+1,{...(priority?{priorityCount:total.priorityCount+x.priorityCount}:{}),gain:total.gain+x.gain,floors:total.floors+x.floors,loot:total.loot+x.loot,
         borrow:total.borrow+x.borrow,changed:total.changed+x.changed,seconds:total.seconds+x.seconds,
         known:total.known&&x.known});
       picks.pop();
-      if(group)counts.set(group,counts.get(group)-1);
-      keys.forEach(k=>held.delete(k));
+      if(quota)quota.n--;
+      a.held=b.held=c.held=false;
+      if(prev!==best&&!canImprove(i,total))return;
     }
   }
+  // Rule out a whole departure only if even its optimistic bound cannot
+  // beat the incumbent. Otherwise preserve the standalone tie-breaking order.
+  if(best&&!canImprove(0,zero))return null;
+  best=null;
   search(0,zero);
   return best;
 }
@@ -109,22 +189,28 @@ function loanOptions535(row,result,local,current,note){
   const same=(a,b)=>a.length===b.length&&a.every((u,i)=>String(u)===String(b[i]));
   const choices=[],hasGuest=current.some(u=>String(u).startsWith('f:'));
   const base=result?.borrow440?.planned||result?.compared514?.planned;
+  const matches=x=>!base||x===base||x?.value===base.value&&x?.floor===base.floor&&
+    x?.loot?.value===base.loot?.value&&x?.seconds===base.seconds&&
+    x?.fixed252?.seq===base.fixed252?.seq&&x?.fixed252?.night===base.fixed252?.night;
   if(Array.isArray(row?.team)&&row.team.length===3)
     choices.push({team:row.team,group:'',gain:0,floors:0,loot:0,retained:same(row.team,current),
       seconds:base?.seconds||row.seconds,planned689:base,note});
   for(const own of result?.owned689||[]){
     const {team,planned,after}=own;
     if(!Array.isArray(team)||team.length!==3||team.some(k=>String(k).startsWith('lend440-')||String(k).startsWith('f:'))||
-       !planned?.loot||!after?.loot||after.value<planned.value)throw Error('自有队比较不完整，请重新配队');
+       !planned?.loot||!matches(planned)||!after?.loot||after.value<planned.value)throw Error('自有队比较不完整，请重新配队');
     choices.push({team,owned689:own,group:'',gain:after.value-planned.value,floors:after.floor-planned.floor,
       loot:after.loot.value-planned.loot.value,seconds:after.seconds,retained:same(team,current),
       note:'自有队重新搭配 · 预计通过 '+after.floor.toFixed(1)+' 层'});
   }
-  if(result?.borrow440?.better){
+  // A batch-only alternative can lose against a single bay's best reserve.
+  // Its reference is still the original proposal, verified below.
+  if(result?.borrow440?.better||result?.compared514?.planned&&result.alternatives535?.length){
     for(const cmp of result.alternatives535||[result.borrow440]){
       const guest=local.get(cmp.offer);
-      if(!guest?.borrowed||guest.bonus!==cmp.bonus||!cmp.better||cmp.team[cmp.slot]!==cmp.offer||
-        !cmp.planned?.loot||!cmp.after?.loot)throw Error('好友比较结果不完整，保留原队');
+      if(!guest?.borrowed||guest.bonus!==cmp.bonus||!cmp.better||!Array.isArray(cmp.team)||cmp.team.length!==3||
+        !Number.isInteger(cmp.slot)||cmp.slot<0||cmp.slot>2||cmp.team[cmp.slot]!==cmp.offer||
+        !cmp.planned?.loot||!matches(cmp.planned)||!cmp.after?.loot)throw Error('好友比较结果不完整，保留原队');
       const team=cmp.team.map((u,i)=>i===cmp.slot?guest.u:u);
       if(hasGuest&&cmp.retained&&!same(current,team))throw Error('原队借宠变化，保留原队');
       choices.push({team,cmp,group:P.inputHash(guest.u.split(':')[1]),retained:!!cmp.retained,
@@ -170,11 +256,11 @@ function jointDepartures689(probes,used,opts){
   if(!probes.some(p=>p.turns689))return jointLoans535(probes.map(p=>p.choices),used,opts);
   if(probes.some(p=>p.turns689?.length!==n||p.turns689.some(pool=>!pool?.length)))return null;
   let best=null,checked=0;
-  const dispatch=[],pools=new Array(n);
+  const dispatch=[],pools=new Array(n),batch=loanBatch535(used,opts);
   function place(mask){
     if(dispatch.length===n){
       checked++;
-      const candidate=jointLoans535(pools,used,opts);
+      const candidate=solve535(pools,batch,opts,best);
       if(candidate&&(!best||better(candidate,best)>0))best={...candidate,dispatch689:dispatch.slice()};
       return;
     }
