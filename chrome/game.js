@@ -8633,9 +8633,7 @@ const rewardNative174=(()=>{
   #screen-team:not([data-pcp-has-eta]) [data-local2113],
   #screen-trade:not([data-pcp-market72]) [data-local2113]{display:none}
   [data-pcp=routes169]{display:flex;flex:none;flex-wrap:wrap;gap:5px;box-sizing:border-box;width:100%;min-width:0;grid-column:1/-1;margin:4px 0}
-  [data-pcp-native-score]::after,[data-pcp-native-tip]::after{content:attr(data-pcp-native-score) attr(data-pcp-native-tip);display:block;font:600 10px/1.25 system-ui;color:#9ee4cf;white-space:normal;pointer-events:none;overflow-wrap:anywhere;max-width:100%}
-  .pc-cell[data-pcp-native-score]{position:relative}
-  .pc-cell[data-pcp-native-score]::after{position:absolute;bottom:1px;left:1px;right:1px;background:#142137e6;border-radius:4px;text-align:center;font-size:10px}
+  [data-pcp-native-tip]::after{content:attr(data-pcp-native-tip);display:block;font:600 10px/1.25 system-ui;color:#9ee4cf;white-space:normal;pointer-events:none;overflow-wrap:anywhere;max-width:100%}
   .cs-mult[data-pcp-native-tip]{outline:2px solid #ffd97d;outline-offset:-2px}
   [data-pcp=routes169] .btn{flex:1 1 72px;min-width:0;min-height:40px;font-family:inherit;font-size:13px;line-height:1.25;white-space:normal;padding:5px 2px}
   :is([data-pcp=taste],[data-pcp=candy-green],[data-pcp=raid8],[data-pcp=pension-eta],[data-pcp=market72],[data-pcp=tower-advice],[data-pcp=casino-helper],[data-pcp=rare-offer]){font-family:inherit!important;color:var(--text,inherit)!important;background:var(--panel,var(--card,#202942))!important;border:1px solid var(--line,#ffffff24)!important;border-radius:12px!important}
@@ -19212,15 +19210,25 @@ const now=Date.now();
   });
   onWin('pcp-candy-settings',()=>{redMemo648=null;lastEtaLv557=null;if(teamHost)renderTeamEta()});
   onWin('pcp-afk',renderTeamEta);
+  // The client mounts whole virtual rows, individual cells or a new UID on
+  // the same element. Ignore sprites, counters and our own badge mutations.
+  function eachCell697(node,slots,visit){
+    if(node.nodeType!==1)return;
+    if(node.classList.contains('pc-cell')||slots&&node.classList.contains('slot')){visit(node);return}
+    if(!node.firstElementChild)return;
+    for(const cell of node.querySelectorAll(slots?'.pc-cell,.slot':'.pc-cell'))visit(cell);
+  }
   // Box: only score intersecting cells, never scan or simulate the entire collection.
   (() => {
-    let host,io,observed=new Set(),visible=new Set(),frame=0,scrollTimer=0,index,byMons,byUid,loading,visRev=0,paintMons=null,paintDex=-1,paintVis=-1;
+    let host,io,frame=0,scrollTimer=0,index,byMons,byUid,loading,paintMons=null,paintDex;
+    const observed=new Set(),visible=new Set(),pending697=new Set();
     const cleanup=()=>{
-      io?.disconnect();layout.disconnect();
+      io?.disconnect();layout.disconnect();motion697.disconnect();
       if(scrollTimer){cancelRaw588(scrollTimer);scrollTimer=0}
       offGlobal588(window,'scroll',onScroll,true);
       for(const el of observed)el.removeAttribute('data-pcp-native-score');
-      observed.clear();visible.clear();host=null;byMons=null;byUid=null;index=null;paintMons=null;paintDex=-1;paintVis=-1;
+      teamPtrResume680.delete(queue);
+      observed.clear();visible.clear();pending697.clear();host=null;byMons=null;byUid=null;index=null;paintMons=null;paintDex=null;
       if(frame){cancelAnimationFrame(frame);frame=0}
     };
     // The number of registered shinies can stay constant when a region changes.
@@ -19228,7 +19236,7 @@ const now=Date.now();
     const queue=()=>{
       if(!host)return;
       const s=saveSnapshot;
-      if(s?.mons&&paintMons===PCP.quickBox693(s.mons)&&sameDex693(s.dexShiny)&&paintVis===visRev)return;
+      if(!pending697.size&&s?.mons&&paintMons===PCP.quickBox693(s.mons)&&sameDex693(s.dexShiny))return;
       if(!frame)frame=requestAnimationFrame(()=>{frame=0;paint()});
     };
     function sampleVis(){
@@ -19240,17 +19248,42 @@ const now=Date.now();
       if(!host?.isConnected||scrollTimer)return;
       scrollTimer=rawTimer588(()=>{scrollTimer=0;sampleVis()},100);
     }
-    const layout=new NativeObserver(()=>sync());
-    function sync(){
+    // The native search/sort animates cells from their old positions. A
+    // one-shot intersection sample can see mostly the old, offscreen rows.
+    // Sample the final positions once when the client's motion class clears.
+    const motion697=new NativeObserver(records=>{
+      if(host&&!host.classList.contains('vg-flat')&&records.some(r=>r.oldValue?.split(/\s+/).includes('vg-flat')))sampleVis();
+    });
+    const layout=new NativeObserver(records=>{
       if(!host?.isConnected)return;
-      const next=new Set(host.querySelectorAll('.pc-cell[data-uid]'));
-      let changed=false;
-      for(const el of observed)if(!next.has(el)){if(visible.delete(el))changed=true;el.removeAttribute('data-pcp-native-score')}
-      for(const el of next)if(!observed.has(el))changed=true;
-      observed=next;if(changed){visRev++;sampleVis()}else queue();
-    }
+      let moved=false;
+      const drop=el=>{
+        observed.delete(el);visible.delete(el);pending697.delete(el);
+        el.removeAttribute('data-pcp-native-score');
+        moved=true;
+      };
+      const attach=el=>{
+        if(!host.contains(el)||!el.dataset.uid){drop(el);return}
+        // A recycled DOM node is still intersecting. Do not wait for another
+        // intersection change, or let its previous occupant's score survive.
+        el.removeAttribute('data-pcp-native-score');
+        if(visible.has(el))pending697.add(el);
+        if(!observed.has(el)){observed.add(el);moved=true}
+      };
+      for(const r of records){
+        if(r.type==='attributes'){
+          if(r.target.classList.contains('pc-cell')&&r.oldValue!==r.target.getAttribute('data-uid'))attach(r.target);
+        }else if(!r.target.closest('.pc-cell')){
+          for(const n of r.removedNodes)eachCell697(n,false,drop);
+          for(const n of r.addedNodes)eachCell697(n,false,attach);
+        }
+      }
+      if(moved)sampleVis();
+      if(pending697.size)queue();
+    });
     function paint(){
-      if(feedBusy576||document.body?.classList.contains('mon-sorting'))return;
+      if(feedBusy576)return;
+      if(teamSorting680()){teamPtrResume680.add(queue);return}
       const s=saveSnapshot;
       if(host?.isConnected&&s?.seed&&!s.lockOnly&&!document.hidden&&syncInFlight578())return;
       if(!host?.isConnected||!s?.seed||s.lockOnly||saveApplied!==saveSequence||document.hidden||pureAFK||paused||dead()){
@@ -19261,17 +19294,28 @@ const now=Date.now();
         return;
       }
       const box=PCP.quickBox693(s.mons);
-      if(paintMons===box&&sameDex693(s.dexShiny)&&paintVis===visRev)return;
+      if(paintMons!==box||!sameDex693(s.dexShiny))for(const el of visible)pending697.add(el);
       if(byMons!==box){byMons=box;byUid=new Map(s.mons.map(m=>[String(m.u),m]))}
-      paintMons=box;paintDex=s.dexShiny||[];paintVis=visRev;
-      const cells=[...visible].filter(el=>el.isConnected).slice(0,48),members=cells.map(el=>byUid.get(el.dataset.uid)).filter(Boolean);
-      if(!members.length)return;
+      paintMons=box;paintDex=s.dexShiny||[];
+      const cells=[];
+      for(const el of pending697){
+        pending697.delete(el);
+        if(el.isConnected&&visible.has(el))cells.push(el);
+        if(cells.length===48)break;
+      }
+      if(pending697.size)queue();
+      if(!cells.length)return;
+      const members=cells.map(el=>byUid.get(el.dataset.uid)).filter(Boolean);
+      if(!members.length){
+        for(const el of cells)el.removeAttribute('data-pcp-native-score');
+        return;
+      }
       index??=PCC.scoreIndex(window.PCGIANT_GLOBAL);
       const {scores}=index(members,PCC.shinyCtx(s),true);
       for(const el of cells){
         const m=byUid.get(el.dataset.uid),v=m&&scores.get(m.u);
         if(!v){el.removeAttribute('data-pcp-native-score');continue}
-        const tip='潜 '+v.base.toFixed(0)+' · 培 '+v.training.toFixed(0);
+        const tip='潜'+v.base.toFixed(0)+' 培'+v.training.toFixed(0);
         if(el.dataset.pcpNativeScore!==tip)el.dataset.pcpNativeScore=tip;
       }
     }
@@ -19284,18 +19328,21 @@ const now=Date.now();
         // Disconnect right after sampling so 800 observed cells do not force
         // Blink to recompute intersections on every animation frame while idle.
         io?.disconnect();
-        let changed=false;
         for(const {target,isIntersecting} of entries){
-          if(isIntersecting){if(!visible.has(target)){visible.add(target);changed=true}}
-          else{if(visible.delete(target))changed=true;target.removeAttribute('data-pcp-native-score')}
+          if(!observed.has(target))continue;
+          if(isIntersecting){if(!visible.has(target)){visible.add(target);pending697.add(target)}}
+          else{visible.delete(target);pending697.delete(target);target.removeAttribute('data-pcp-native-score')}
         }
-        if(changed)visRev++;
         queue();
       });
       onGlobal588(window,'scroll',onScroll,{passive:true,capture:true});
-      layout.observe(host,{childList:true,subtree:true,attributes:true,attributeFilter:['data-uid']});sync();
+      motion697.observe(host,{attributes:true,attributeOldValue:true,attributeFilter:['class']});
+      layout.observe(host,{childList:true,subtree:true,attributeOldValue:true,attributeFilter:['data-uid']});
+      for(const el of host.querySelectorAll('.pc-cell[data-uid]'))observed.add(el);
+      sampleVis();
     }
     onWin('resize',onScroll);
+    onWin('pcp-quick-layout',onScroll);
     watchScreen('screen-team',bind,'#pc-grid');
     onWin('pcp-save-ready',queue);onWin('pcp-afk',bind);
   })();
@@ -19310,7 +19357,24 @@ const now=Date.now();
     const FLAV679={atk:'辣',spa:'涩',spd:'苦',def:'酸',spe:'甜'};
     const esc679=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     const quickBusy680=()=>feedBusy576||switchingTeam679||teamSorting680()||!!document.querySelector('#modal-root.open');
-    const gridObs=observe588(window.MutationObserver,()=>{if((tasteBadgeOn||pickedUid)&&!quickBusy680())stampVisibleCells()});
+    let deferredCells697=false;
+    const gridObs=observe588(window.MutationObserver,records=>{
+      if(!tasteBadgeOn&&!pickedUid)return;
+      const cells=new Set(),add=cell=>cells.add(cell);
+      for(const r of records){
+        if(r.type==='attributes'){
+          if(r.oldValue!==r.target.getAttribute('data-uid')&&r.target.matches('.pc-cell,.slot'))add(r.target);
+        }else if(r.target.matches('.pc-cell,.slot')){
+          // The native renderer sometimes replaces only the contents of a slot.
+          if(tasteBadgeOn)for(const n of r.removedNodes)if(n.hasAttribute?.('data-pcp-taste679'))add(r.target);
+        }else if(!r.target.closest('.pc-cell,.slot')){
+          for(const n of r.addedNodes)eachCell697(n,true,add);
+        }
+      }
+      if(!cells.size)return;
+      if(quickBusy680()){deferredCells697=true;deferQuick680();return}
+      stampVisibleCells(cells);
+    });
     const barSize694=typeof ResizeObserver==='function'?observe588(ResizeObserver,()=>{
       if(bar?.isConnected&&!quickBusy680())window.dispatchEvent(new Event('pcp-quick-layout'));
     }):null;
@@ -19367,6 +19431,7 @@ const now=Date.now();
     }
     function teardownQuick(){
       barSize694?.disconnect();
+      el588('screen-team')?.removeAttribute('data-pcp-grid697');
       gridObs.disconnect();
       modalCloseObs680?.disconnect();modalCloseObs680=null;
       if(qFrame){cancelFrame588(qFrame);qFrame=0}
@@ -19409,13 +19474,15 @@ const now=Date.now();
       pick695=null;pickedUid='';
       if(prev&&search?.value===prev.name)setNativeSearch(search,reset?'':prev.before);
     }
-    function stampVisibleCells(){
+    function stampVisibleCells(changed){
       if(quickBusy680())return;
       const screen=document.querySelector('#screen-team.active');
       if(!screen)return;
       const s=saveSnapshot,care=qData?.care;
-      const cells=screen.querySelectorAll('#pc-grid .pc-cell[data-uid],#team-slots .slot.filled[data-uid]');
+      const cells=changed||screen.querySelectorAll('#pc-grid .pc-cell[data-uid],#team-slots .slot.filled[data-uid]');
+      if(!changed)deferredCells697=false;
       for(const cell of cells){
+        if(changed&&(!cell.isConnected||!screen.contains(cell)))continue;
         const uid=String(cell.dataset.uid||'');
         if(pickedUid&&uid===pickedUid){
           if(cell.dataset.pcpPick679!=='1')cell.setAttribute('data-pcp-pick679','1');
@@ -19428,7 +19495,7 @@ const now=Date.now();
           tag=document.createElement('i');
           tag.setAttribute('data-pcp-taste679','');
           tag.className='pcp-tb679';
-          if(getComputedStyle(cell).position==='static')cell.style.position='relative';
+          if(!cell.classList.contains('pc-cell')&&getComputedStyle(cell).position==='static')cell.style.position='relative';
           cell.append(tag);
         }
         if(tag.textContent!==info.txt)tag.textContent=info.txt;
@@ -19438,10 +19505,11 @@ const now=Date.now();
     }
     function bindGridObs(screen){
       gridObs.disconnect();
-      if(!screen||(!tasteBadgeOn&&!pickedUid))return;
+      if(!screen||(!tasteBadgeOn&&!pickedUid)){deferredCells697=false;return}
       const grid=grid693=screen.querySelector('#pc-grid'),slots=slots693=screen.querySelector('#team-slots');
-      if(grid)gridObs.observe(grid,{childList:true,subtree:true,attributes:true,attributeFilter:['data-uid']});
-      if(slots)gridObs.observe(slots,{childList:true,subtree:true,attributes:true,attributeFilter:['data-uid']});
+      const options={childList:true,subtree:true,attributes:true,attributeOldValue:true,attributeFilter:['data-uid']};
+      if(grid)gridObs.observe(grid,options);
+      if(slots)gridObs.observe(slots,options);
     }
     function quickGroups693(s){
       const sp=qData.species?.sp||{},care=qData.care,gems=s.under?.gems||{};
@@ -19479,6 +19547,7 @@ const now=Date.now();
       const screen=!paused&&!pureAFK&&!dead()?document.querySelector('#screen-team.active'):null;
       const grid=screen?.querySelector('#pc-grid'),search=screen?.querySelector('#pc-search');
       if(!screen||!grid||!search){
+        el588('screen-team')?.removeAttribute('data-pcp-grid697');
         gridObs.disconnect();grid693=slots693=null;
         if(bar){
           if(pickedUid||tasteBadgeOn)clearCellMarks();
@@ -19501,6 +19570,21 @@ const now=Date.now();
           #screen-team .pcp-q679-mon img{width:20px;height:20px;image-rendering:pixelated;flex:none}
           #screen-team [data-pcp-pick679="1"]{outline:2px solid #f5c451!important;outline-offset:-2px;box-shadow:0 0 10px #f5c45188!important}
           #screen-team .pcp-tb679{position:absolute;left:2px;bottom:2px;z-index:3;pointer-events:none;padding:1px 4px;border-radius:4px;font:800 9.5px/1.15 system-ui,sans-serif;letter-spacing:0;white-space:nowrap;background:#0f172ae8;border:1px solid #475569;color:#cbd5e1}
+          /* Let the native virtual grid measure row spacing. The level, XP bar,
+             selection check and away overlay stay inside the original square. */
+          #screen-team[data-pcp-grid697] #pc-grid{padding-inline:6px;padding-bottom:20px;row-gap:19px}
+          #screen-team[data-pcp-grid697="taste"] #pc-grid{padding-inline:4px;padding-bottom:36px;row-gap:35px}
+          #screen-team[data-pcp-grid697] #pc-grid .pc-cell{position:relative;overflow:visible;overflow-clip-margin:36px}
+          #screen-team[data-pcp-grid697] #pc-grid .pc-cell[data-pcp-native-score]::before{
+            content:attr(data-pcp-native-score);display:block;position:absolute;top:calc(100% + 3px);left:-2px;right:-2px;
+            font:600 10px/14px system-ui;font-variant-numeric:tabular-nums;text-align:center;
+            white-space:nowrap;color:#a9e8d6;pointer-events:none;letter-spacing:0}
+          #screen-team[data-pcp-grid697="taste"] #pc-grid .pc-cell>.pcp-tb679{
+            inset:calc(100% + 18px) -2px auto;padding:0 1px;text-align:center;line-height:13px}
+          #screen-team[data-pcp-grid697="taste"] #team-slots{row-gap:23px;padding-bottom:19px}
+          #screen-team[data-pcp-grid697="taste"] #team-slots>.slot.filled{overflow:visible}
+          #screen-team[data-pcp-grid697="taste"] #team-slots>.slot.filled>.pcp-tb679{
+            inset:auto 0 -20px;margin-inline:auto;width:max-content}
           #screen-team .pcp-tb679[data-state="ok"]{border-color:#10b981;color:#a7f3d0;background:#022c22eb}
           #screen-team .pcp-tb679[data-state="reroll"]{border-color:#f59e0b;color:#fde68a;background:#451a03eb}
           #screen-team .pcp-tb679[data-state="feed"]{border-color:#60a5fa;color:#bfdbfe;background:#172554eb}`;
@@ -19562,10 +19646,13 @@ const now=Date.now();
       }
       if(bar.dataset.owner!==owner)bar.dataset.owner=owner;
       if(!s?.mons?.length||!owner){
+        screen.removeAttribute('data-pcp-grid697');
         lastSig=rowHTML695='';shown695=null;bar.firstElementChild.textContent='⚡ 胚子快筛读取中…';tray.replaceChildren();tray.hidden=true;
         gridObs.disconnect();byUid.clear();groups693=groupBox693=surplusBox693=null;clearCellMarks();return;
       }
       if(!qData){loadQuickData().then(queueQuick);bar.firstElementChild.textContent='⚡ 胚子快筛加载资料中…';return}
+      const layout697=tasteBadgeOn?'taste':'score';
+      if(screen.dataset.pcpGrid697!==layout697)screen.dataset.pcpGrid697=layout697;
       const tasteScope=[owner,s.items?.['mystery-candy']||0,s.items?.['taste-spicy']||0,s.items?.['taste-dry']||0,s.items?.['taste-bitter']||0,s.items?.['taste-sour']||0,s.items?.['taste-sweet']||0].join('|');
       if(tasteScope!==tasteScope680){tasteScope680=tasteScope;tasteCache680=new WeakMap()}
       const box=PCP.quickBox693(s.mons);
@@ -19606,7 +19693,7 @@ const now=Date.now();
       }
       const sig=JSON.stringify([activeTab,pickedUid,tasteBadgeOn,!!search.value]);
       if(sig===lastSig){
-        if((tasteBadgeOn||pickedUid)&&(grid!==grid693||screen.querySelector('#team-slots')!==slots693)){
+        if((tasteBadgeOn||pickedUid)&&(deferredCells697||grid!==grid693||screen.querySelector('#team-slots')!==slots693)){
           bindGridObs(screen);stampVisibleCells();
         }
         return;
