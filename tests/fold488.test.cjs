@@ -71,6 +71,7 @@ vm.runInNewContext([
   part('let counts163;', 'function homeQuick105('),
   part('let formIndex441', "document.addEventListener('click',e=>{\n  const b=e.target.closest?.('[data-form-how]')"),
   part('const GROUPS=[', "document.addEventListener('click',e=>{"),
+  part('function casino2111()', 'function targetIndex218('),
   'this.groups=GROUPS;',
   part('function route106(', 'function guardCard106('),
   part('function homeQuick105(', '// A burst of state'),
@@ -229,7 +230,10 @@ console.log('PASS dailyDone441 raid fold/reopen, new region, reroll, day rollove
 // 3. Home duplicate jump links check (Checklist 24/67)
 const tabs = c.groups.flatMap(g => g[2]);
 assert.equal(tabs.length, new Set(tabs).size);
-assert(tabs.includes('casino'));
+// Casino is reached through search and the home idle card.
+assert.match(part('function findTask218(', 'function anchor218('), /'游戏城','casino','老虎机 弹珠机 推币机 复投'/);
+assert.match(part('function pcpJumpTo(', 'function finishJump('), /'casino'/);
+assert.match(c.casino2111(), /data-game2111/);
 assert.match(c.casino2111(), /老虎机/);
 
 const agenda = { wild: {}, guard: { held: [] }, candy: { left: 1 }, actions: [{ kind: 'factory', tab: 'candy' }] };
