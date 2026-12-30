@@ -40,19 +40,26 @@
     if(!r.width||!r.height)return false;
     return ready(el,uid)&&gesture(el,center(r),null,check,()=>ready(el,uid));
   }
-  function waitSlots(root,read,ms=260){
+  function waitSlots(root,read,ms=260,signal){
+    if(signal?.aborted)return Promise.reject(Error('已停止自动换队'));
     const now=read();
     if(now)return Promise.resolve(now);
     return new Promise((resolve,reject)=>{
       const observer=new MutationObserver(()=>probe(false));
       const timer=setTimeout(()=>probe(true),ms);
+      function done(){
+        clearTimeout(timer);observer.disconnect();
+        signal?.removeEventListener('abort',cancel);
+      }
+      function cancel(){done();reject(Error('已停止自动换队'))}
+      signal?.addEventListener('abort',cancel,{once:true});
       function probe(last){
         try{
           const result=read();
           if(!last&&!result)return;
           resolve(result);
         }catch(err){reject(err)}
-        clearTimeout(timer);observer.disconnect();
+        done();
       }
       observer.observe(root,{childList:true,subtree:true,attributes:true,attributeFilter:['class','data-uid','data-out','hidden']});
       probe(false);
@@ -95,7 +102,7 @@
     return true;
   }
 
-  async function findCell({host,grid,input,uid,id,name,base,check,large=false}){
+  async function findCell({host,grid,input,uid,id,name,base,check,large=false,signal}){
     if(!grid?.isConnected||grid.hidden)return null;
     const selector='.pc-cell[data-uid="'+CSS.escape(String(uid))+'"]';
     const find=()=>{
@@ -137,18 +144,19 @@
       }
       return find();
     };
+    const waitTile=ms=>waitSlots(grid,find,ms,signal);
     const scan=async limit=>{
       const box=scroller();
       if(dialog&&box!==dialog&&dialog.scrollTop)dialog.scrollTop=0;
       const root=box===document.scrollingElement;
       const moved=(root?scrollY:box.scrollTop)!==0;
-      let tile=scroll(box,0)||(moved&&await waitSlots(grid,find,70));
+      let tile=scroll(box,0)||(moved&&await waitTile(70));
       if(tile)return tile;
       const height=(root?innerHeight:box.clientHeight)||160,step=Math.max(1,Math.floor(height*.8));
       const max=box.scrollHeight-height;
       for(let n=1;max>0&&n<=limit&&grid.isConnected;n++){
         const y=Math.min(max,n*step);
-        tile=scroll(box,y)||await waitSlots(grid,find,70);
+        tile=scroll(box,y)||await waitTile(70);
         if(tile||y===max)return tile;
       }
       return scroll(box,0);
@@ -156,29 +164,32 @@
     // Native friend grids render every offer. A missing guest cannot be
     // found by paging through the player's box. Allow one delayed redraw.
     if(grid.id==='evt-lend'&&grid.querySelector('.evt-lend-grid,.pg-empty')&&!input?.value)
-      return waitSlots(grid,find,120);
+      return waitTile(120);
     // Prefer the native indexed filter for a large event PC, including later
     // steps where a previous search already narrowed grid.scrollHeight.
-    const canFilter=grid.id==='evt-pc'&&+id>0&&input?.isConnected;
+    const party=grid.id==='pc-grid';
+    const canFilter=(grid.id==='evt-pc'||party&&large)&&+id>0&&input?.isConnected;
     const largePc=canFilter&&(large||grid.scrollHeight>2*grid.clientHeight&&grid.clientHeight>0);
     if(!largePc&&!(canFilter&&input.value)){
       hit=await scan(3);
       if(hit)return hit;
     }
-    const number=+id>999&&base?await base(id)||id:id;
+    // The party's own filter accepts a form's exact ID. Event pickers
+    // compare the base dex number instead.
+    const number=!party&&+id>999&&base?await base(id)||id:id;
     // An empty query after a failed exact search used to walk the entire
     // virtual grid. A visible sibling of the same species is not this UID.
-    const byDex=largePc&&Number.isInteger(+number)&&+number>0&&+number<=999;
+    const byDex=largePc&&Number.isInteger(+number)&&+number>0&&(party||+number<=999);
     for(const value of new Set((byDex?[number,name]:[number,name,'']).filter(x=>x!=null&&(!byDex||x!=='')).map(String))){
       check?.();
       if(!grid.isConnected||!input?.isConnected)return null;
       if(input.value!==value){
         input.value=value;
         input.dispatchEvent(new Event('input',{bubbles:true}));
-        hit=find()||scroll(scroller(),0)||await waitSlots(grid,find,prefix==='#pc'?900:220);
+        hit=find()||scroll(scroller(),0)||await waitTile(party?900:220);
         if(hit)return hit;
       }else{
-        hit=find();
+        hit=find()||party&&largePc&&await waitTile(240);
         if(hit)return hit;
       }
       if(!input.isConnected||input.value!==value)return null;
@@ -312,7 +323,7 @@
   // A plan is computed only over visible slots and the proposed members.
   // A returned path belongs to one immutable proposal. Each actual receipt
   // must match the previous predicted lineup before its next step can run.
-  function planEventOps(current,target,members,rule,{daily=false,legalTeam,swap=false,tapKey,path=false}={}){
+  function planEventOps(current,target,members,rule,{daily=false,legalTeam,swap=false,tapKey,path=false,loanFirst=false}={}){
     const size=current.length;
     // The two-seat event needs at most one intermediate lineup. Validate
     // the two real pairs, without allocating an edit search or a union.
@@ -424,7 +435,11 @@
           return true;
         };
         // Displace an old loan before trying to seat another one elsewhere.
-        const first=!compatible&&free.length>1?free.find(i=>borrowed(active[i])):undefined;
+        // A verified, already-open loan card can go into its final seat
+        // before the PC replacements, saving a return visit to each tab.
+        // Restrict reordering to full rows with a proven legal union.
+        const first=!compatible&&free.length>1?free.find(i=>borrowed(active[i])):
+          loanFirst&&compatible&&free.length>1&&active.length===target.length?free.find(i=>borrowed(target[i])):undefined;
         let ok=first==null||put(first);
         for(const pos of free)if(ok&&pos!==first)ok=put(pos);
         for(let i=active.length;ok&&i<target.length;i++)ok=put(i);
@@ -621,7 +636,7 @@
   }
   function nextMove689(target,members,rule,options){
     let ops=[],step=0;
-    return row=>{
+    const next=row=>{
       if(step<ops.length){
         const expected=ops[step-1].expected;
         if(row.length===expected.length&&row.every((u,i)=>u===expected[i]))return ops[step++];
@@ -631,9 +646,11 @@
       step=1;
       return ops[0];
     };
+    if(options.swap)next.peek=()=>ops[step];
+    return next;
   }
-  async function runEvent({picker,read,slots,target,members,rule,daily,legalTeam,tapKey,check,locate,drag,settle,progress}){
-    const size=read().length,seen=new Map(),next=nextMove689(target,members,rule,{daily,legalTeam,tapKey});
+  async function runEvent({picker,read,slots,target,members,rule,daily,legalTeam,tapKey,check,locate,drag,settle,progress,loanFirst}){
+    const size=read().length,seen=new Map(),next=nextMove689(target,members,rule,{daily,legalTeam,tapKey,loanFirst});
     let dragOnly=false,since=performance.now(),lastDrop=-1;
     for(let step=0;step<5*size+2;step++){
       check();
@@ -717,7 +734,7 @@
   }
   // Adventure has its own gesture targets and save receipt. Trailing vacancies are null.
   async function runMainParty({wanted,by,PCC,ids,names,sayProg,check,slots,signature,same,setTeamReadSlots,
-    readFullSaveForTeam,offerSave,sleep,setTeamFindCell,setTeamDrag,onChange}){
+    readFullSaveForTeam,offerSave,sleep,setTeamFindCell,setTeamDrag,onChange,large=false,search,signal}){
       const seen=new Map();
       let next;
       for(let step=0;step<30;step++){
@@ -747,20 +764,37 @@
         const {uid,to}=move,remove=move.type==='remove',from=current.indexOf(uid),i=wanted.indexOf(uid);
         const label=names?.[i]||'#'+by.get(uid).i;
         sayProg(remove?'正在移出冲突成员':'正在安排 '+label+' 到第 '+(to+1)+' 位');
-        const cell=from>=0?slots()[from]:await setTeamFindCell(uid,ids[i],label,null,check);
+        let cell=from>=0?slots()[from]:await setTeamFindCell(uid,ids[i],label,null,check,false,large,signal);
         check();
         if(signature()!==sig)continue;
         if(!cell||cell.classList.contains('away')||cell.classList.contains('ug-out'))throw Error('无法选入 '+label+'，请检查占用或地区限制');
         if(!cell.isConnected||cell.dataset.uid!==uid)continue;
+        // When the PC is already filtered, the next native refresh can load
+        // the following card during the current drop's save. This is only a
+        // search hint. Every gesture still needs its own exact UID and receipt.
+        if(large&&from<0&&search?.isConnected&&search.value){
+          const following=next.peek(),id=following&&by.get(following.uid)?.i;
+          if((following?.type==='add'||following?.type==='replace')&&Number.isInteger(id)&&id>0&&search.value!==String(id)){
+            search.value=String(id);
+            search.dispatchEvent(new Event('input',{bubbles:true}));
+            check();
+            // A client that redraws synchronously may have removed this tile.
+            if(!ready(cell,uid)){
+              cell=await setTeamFindCell(uid,ids[i],label,null,check,false,true,signal);
+              check();
+            }
+            if(!ready(cell,uid)||signature()!==sig)throw Error('主队或箱子已变化，请核对后重试');
+          }
+        }
         settleSlotMotion(slots());
         const dst=remove?document.querySelector('#screen-team.active #pc-grid'):slots()[to];
         if(!dst)throw Error('目标位置已变化');
         onChange();
         await setTeamDrag(cell,dst,check,undefined,()=>signature()!==sig);
         check();
-        if(move.expected&&signature()!==sig){
+        if(move.expected){
           const actual=setTeamReadSlots();
-          if(actual.length!==move.expected.length||actual.some((u,i)=>(u||'')!==move.expected[i]))
+          if(JSON.stringify(actual)!==sig&&(actual.length!==move.expected.length||actual.some((u,i)=>(u||'')!==move.expected[i])))
             throw Error('主队在换队途中变了，请核对顺序');
         }
       }

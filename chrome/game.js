@@ -16330,11 +16330,11 @@ let liveEta33;
     }
     return true;
   }
-  async function setTeamFindCell(uid,spId,name,eventSearch,check,lend=false,large=false){
+  async function setTeamFindCell(uid,spId,name,eventSearch,check,lend=false,large=false,signal){
     const host=document.querySelector(eventSearch?'#evt-pick.open':'#screen-team.active');
     return globalThis.PCTeamSwitch630.findCell({
       host,grid:host?.querySelector(eventSearch?(lend?'#evt-lend':'#evt-pc'):'#pc-grid'),
-      input:eventSearch||host?.querySelector('#pc-search'),uid,id:spId,name,check,large,
+      input:eventSearch||host?.querySelector('#pc-search'),uid,id:spId,name,check,large,signal,
       base:async id=>{
         try{return (DATA_RESOLVED566.get('species')||await loadDataOnce('species'))?.sp?.[id]?.b}
         catch(err){swallow588('team.species',err)}
@@ -16918,6 +16918,7 @@ let liveEta33;
       if(teamKey==='wb'&&uids.some(uid=>source.wb?.used?.[uid]))throw Error('成员今天已经出战');
       await globalThis.PCTeamSwitch630.runEvent({
         picker,read,slots,target:uids,members,rule,check,settle:opts.settle214,
+        loanFirst:zone678&&!!loan&&!!picker.querySelector('#evt-lend:not([hidden])'),
         // The two local raid slots keep the same cap while offline.
         daily:loan?.daily||teamKey.startsWith('raid:')&&size===6&&uids.length===2,
         legalTeam:list=>PCC.teamLegal(list,rule),
@@ -17014,10 +17015,14 @@ let liveEta33;
     const teamAc679=typeof AbortController==='function'?new AbortController():null;
     if(teamAc679&&typeof smooth74!=='undefined')try{smooth74?.beginFeed646?.(teamAc679.signal)}catch(err){swallow588('team.render',err)}
     let cancelled=false,search=null,oldQuery='',changed=false;
-    const until=Date.now()+24000;
-    const cancel=e=>{if(e.isTrusted)cancelled=true};
+    const until=Date.now()+24000,partyOwner=owner179(S);
+    const cancel=e=>{if(e.isTrusted&&(e.type!=='input'||e.target===search)){cancelled=true;teamAc679?.abort()}};
     const check=()=>{
-      if(ctx.owner219&&ctx.owner219!==PCP.ugOwner(saveSnapshot))throw Error('存档已切换');
+      // A native filter can finish after the account or encounter changed.
+      // Reuse the parsed save only while its raw contents still match.
+      const live=arReadSave(false,true);
+      if(!partyOwner||partyOwner!==owner179(live)||ctx.owner219&&ctx.owner219!==PCP.ugOwner(saveSnapshot))throw Error('存档已切换');
+      if(PCP.wildShinyEnemy(live.adv))throw Error('正在遭遇野生异色，暂不换队');
       if(ctx.roamGuard222&&!ctx.roamGuard222())throw Error('游走状态已变化或正在遭遇异色');
       if(ctx.passenger645&&(ctx.pilot?.order645!==ctx.passenger645.order||ctx.passenger645.order.day!==PCP.ugDate()))throw Error('培养队列已变化，停止本次换人');
       if(ctx.lead&&(ctx.valid164&&!ctx.valid164()||Date.now()>=ctx.lead.until||window.__pcpAutoResetState?.()?.on||window.__pcpFlow108?.blocked()))throw Error('计划结束或手动接管');
@@ -17028,6 +17033,7 @@ let liveEta33;
     const signature=()=>JSON.stringify(setTeamReadSlots());
     onGlobal588(document,'pointerdown',cancel,true);
     onGlobal588(document,'keydown',cancel,true);
+    onGlobal588(document,'input',cancel,true);
     try{
       if(!document.querySelector('#screen-team.active')){
         sayProg('正在打开队伍…');
@@ -17044,6 +17050,7 @@ let liveEta33;
       if(oldQuery)await setTeamSetSearch('');
       const result=await globalThis.PCTeamSwitch630.runMainParty({
         wanted,by,PCC,ids,names,sayProg,check,slots,signature,same,setTeamReadSlots,readFullSaveForTeam,
+        search,large:(S.mons?.length||0)>60,signal:teamAc679?.signal,
         offerSave,sleep,setTeamFindCell,setTeamDrag,onChange:()=>{changed=true}
       });
       if(result?.ok===false)pickerProblem669({message:result.msg});
@@ -17054,6 +17061,7 @@ let liveEta33;
       if(!cancelled&&search?.isConnected&&document.querySelector('#screen-team.active'))try{await setTeamSetSearch(oldQuery)}catch(err){swallow588('team.search',err)}
       offGlobal588(document,'pointerdown',cancel,true);
       offGlobal588(document,'keydown',cancel,true);
+      offGlobal588(document,'input',cancel,true);
       if(typeof switchingTeam679!=='undefined')switchingTeam679=false;
       try{teamAc679?.abort()}catch(err){swallow588('team.render',err)}
       autoFree('set-team',lease20);setTeamBusy=false;
