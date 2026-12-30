@@ -37,6 +37,84 @@ function warm690(s,ms,anchor){
   try{return {...replay307(s,ms),anchor}}
   finally{Game.awayDice=originalDice690}
 }
+// A return reads the native clock twice: first to measure the absence, then
+// to start the next roll. A later save is an upper bound, not the roll itself.
+function bounds699(s,anchor,upper){
+  if(!Number.isSafeInteger(anchor)||anchor<=0||!Number.isSafeInteger(upper)||upper<anchor||
+     upper>s.lastTick||s.lastTick-anchor>20000)throw Error('离线时刻已变化，请重新核对。');
+}
+function pair699(raw,s,ms,anchor,opts){
+  bounds699(s,anchor,opts.upper);
+  const primary=warm690(s,ms,anchor);
+  if(shots690)primary.shots=shots690;
+  if(opts.upper>anchor){
+    // A missed primary needs only the short alternative unless learned
+    // evidence favors the later reading. Never extend the player's window.
+    const end=primary.elapsed;
+    const horizon=opts.prefer===1?ms:Math.min(ms,end==null?(primary.balls?90000:1600):
+      end+Math.max(1600,Math.min(60000,Math.ceil(end/5))));
+    shots690=shots690?[]:null;
+    const alt=warm690(JSON.parse(raw),horizon,anchor+1);
+    if(shots690)alt.shots=shots690;
+    primary.adjacent=alt;
+  }
+  return primary;
+}
+// Keep only fields that can be compared across the public client and the
+// offline engine. No simulated ID, clock, save or trainer leaves this worker.
+function witness699(s){
+  const b=s.adv.battle,e=b?.enemies?.[0];
+  return [s.adv.node,b?.kind??null,b?.turn??null,e?.id??null,e?.hp??null,
+    s.stats?.battles??0,s.stats?.wins??0,s.stats?.throws??0];
+}
+function ahead699(raw,s,anchor,cfg){
+  const {lag,spread,gap,limit,upper,scan,prefer}=cfg;
+  bounds699(s,anchor,upper);
+  if(![lag,spread,gap,limit].every(Number.isSafeInteger)||lag<0||lag>200||spread<1||spread>20||
+     gap<0||gap>1500||limit<1000||limit>125000||![0,1].includes(prefer))throw Error('切页估计已过期。');
+  const start=s.lastTick,begin=performance.now();
+  const plan={count:0,marks:[]};
+  // With this build 1121..2240 ms advances the same two battle steps.
+  // The actual save on the next hide must still be replayed from scratch.
+  if(CONFIG.OFFLINE_STEP_MS!==1120||![1,4].includes(s.adv.speed))return plan;
+  shots690=null;
+  const prefix=state=>{
+    const r=warm690(state,1600,anchor+plan.marks.length);
+    if(r.elapsed||r.balls||!state.adv.zone||state.adv.pending)return null;
+    return witness699(state);
+  };
+  plan.marks.push(prefix(s));
+  let alt;
+  if(upper>anchor){
+    alt=JSON.parse(raw);
+    plan.marks.push(prefix(alt));
+  }
+  const use=prefer===1&&alt?1:0;
+  if(!scan||!plan.marks[use])return plan;
+  const future=use?alt:s;
+  const source=JSON.stringify(future);
+  // Probe a small neighborhood of possible *next* returns in the time
+  // already reserved for settlement. No spin waiting or wall clock changes.
+  const step=Math.min(18,spread);
+  const candidates=[];
+  for(let i=0;i<8;i++){
+    if(performance.now()-begin>220)break;
+    const delay=1360+step*i;
+    const at=start+delay+lag,copy=JSON.parse(source);
+    copy.lastTick=at+gap;
+    let r;
+    try{r=warm690(copy,limit,at)}catch{break}
+    plan.count++;
+    if(r.elapsed)candidates.push({delay,anchor:at,elapsed:r.elapsed,balls:r.balls});
+    if(i>=2&&candidates.length>=2&&candidates.some(x=>x.balls===1))break;
+  }
+  if(!candidates.length)return plan;
+  // Prefer a fast opportunity that also survives nearby timer variation.
+  const score=c=>candidates.reduce((sum,r)=>sum+Math.max(0,1-Math.abs(c.delay-r.delay)/(2*step))*
+    (limit+1120-r.elapsed),0)-c.delay;
+  candidates.sort((a,b)=>score(b)-score(a)||a.elapsed-b.elapsed);
+  return Object.assign(plan,candidates[0]);
+}
 let balls306=0,wins306=0,loss306=0,target306,stop306,answer306;
 // The native loop enters a step with *any* time left. The first playable
 // millisecond is the start of the step plus one, even for a partial last step.
@@ -155,8 +233,13 @@ self.onmessage=({data:input})=>{
 
     if(input?.anchor690!==undefined){
       if(!safe685||!fast&&![5,10].includes(input.window310))throw Error('离线窗口无效');
-      const d=warm690(s,ms,input.anchor690);
-      if(shots690)d.shots=shots690;
+      if(input.ahead699){
+        const ahead=ahead699(raw,s,input.anchor690,input.ahead699);
+        self.postMessage({ahead,target:+(z.foe??z.id),start:origin690,anchor:input.anchor690});
+        return;
+      }
+      const d=input.clock699?pair699(raw,s,ms,input.anchor690,input.clock699):warm690(s,ms,input.anchor690);
+      if(shots690&&!d.shots)d.shots=shots690;
       self.postMessage(d);
     }else if(input?.speed){
       self.postMessage({speed:speed308(raw,20000,Array.isArray(input.teams690)?input.teams690:[]),target:+(z.foe??z.id)});

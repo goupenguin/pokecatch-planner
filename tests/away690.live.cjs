@@ -104,6 +104,14 @@ module.exports=async({g,wait,until,mode,has,find,loads,active,activate,tag})=>{
       assert.equal(rows.length,1);
       assert.equal(rows[0].state,result.includes('已核实入包')?'caught':rows[0].balls>0&&result.includes('游戏已结算，本次未抓到')?'miss':'stop');
       assert(!/seed|uid|trainer|team|since/.test(JSON.stringify(rows)));
+      if(has('tune')){
+        const {key,party,rows:steps}=rows[0].clock699;
+        assert(key&&party&&steps.length>0&&steps.length<=31);
+        assert(steps.every(r=>Object.keys(r).every(k=>['lag','cycle','gap','stable','offset','aim','probes','ok','balls','span'].includes(k))));
+        console.log('clock699',JSON.stringify(steps));
+        if(has('ahead'))assert(steps.some(r=>r.probes>0),'no advance forecast');
+        if(has('unpaused'))assert(steps.some(r=>Number.isInteger(r.lag)),'no latency measurement');
+      }
       if(has('empty'))assert.match(result,/无法投球/);
       else if(!has('field')){
         assert.match(result,/已核实入包/);

@@ -125,9 +125,10 @@ async function runVisible690(host){
   function ensure(ok,text='标签页或任务已改变'){
     if(done||view.closed||!ok)throw Error(text);
   }
-  const call=async op=>{
+  let pausedThisTurn=false;
+  const call=async (op,queuedAt)=>{
     ensure(true);
-    const d=await host.send({pcp:'visible690',op,token,turn});
+    const d=await host.send({pcp:'visible690',op,token,turn,queuedAt,held:pausedThisTurn});
     ensure(d?.ok,d?.error||'未收到原游戏页的回执');
     return d;
   };
@@ -152,6 +153,7 @@ async function runVisible690(host){
   stop.onclick=()=>finish('已停止。');
   pause.onclick=()=>{
     if(done||changing)return;
+    pausedThisTurn=true;
     held=!held;pause.textContent=held?'继续自动切页':'暂停自动切页';
     if(held)title.textContent='已暂停 · 时间照常计算';
     wake?.();
@@ -169,6 +171,7 @@ async function runVisible690(host){
       turn++;
       // Wait for the actual hide and its synchronous save, not a synthetic event.
       const hiddenAt=Date.now();
+      pausedThisTurn=held;
       title.textContent='正在核对本轮战斗';clock.textContent='…';
       info.textContent='请保留两个标签页，保持联网。';
       await sleep(170);
@@ -179,7 +182,8 @@ async function runVisible690(host){
       caption.textContent=d.name+' · '+d.mode+' · 不刷新';
       info.textContent=d.detail+' 请保留两个标签页。';
       if(d.row){recent.unshift(d.row);recent.length=Math.min(3,recent.length);history.textContent=recent.join('\n')}
-      const due=Math.max(hiddenAt+1300,d.at+(hit?d.elapsed+1600:1280));
+      ensure(d.delay==null||!hit&&Number.isSafeInteger(d.delay)&&d.delay>=1300&&d.delay<=1970,'预选时间无效');
+      const due=Math.max(hiddenAt+1300,d.at+(hit?d.elapsed+1600:(d.delay||1280)));
       let nextCheck=Date.now()+30000;
       for(;;){
         ensure(true);
@@ -188,21 +192,22 @@ async function runVisible690(host){
           const b=d.berry,t=Math.max(0,Math.ceil((b.end-Date.now())/1000));
           fruit.textContent=!b.name?b.text:t?b.name+'还剩 '+Math.floor(t/60)+' 分 '+t%60+' 秒'+(hit&&d.at+d.elapsed>=b.end?' · 预计投中时已到期':''):'捕获树果已到期，后续按原倍率算';
         }
-        if(!held)title.textContent=hit?'预计第 '+d.balls+' 球抓到':d.title;
+        if(!held)title.textContent=hit?'预计第 '+d.balls+(d.otherBalls?' 或 '+d.otherBalls:'')+' 球抓到':d.title;
         clock.textContent=held&&!seconds?'等待继续':[Math.floor(seconds/60),seconds%60].map(n=>String(n).padStart(2,'0')).join(':');
         if(!held&&seconds===0)break;
         ensure(Date.now()-start<budget,'等待超时。');
         if(Date.now()>=nextCheck){
           await guard(false);await call('probe');nextCheck=Date.now()+30000;
         }
-        await sleep(Math.max(50,Math.min(1000,seconds?due-Date.now():1000)));
+        await sleep(Math.max(1,Math.min(1000,seconds?due-Date.now():1000)));
       }
+      const queuedAt=Date.now();
       await guard(false);
       if(held){while(held&&!done&&Date.now()-start<budget)await sleep(500);ensure(!held);await guard(false)}
       ensure(Date.now()-start<budget,'等待超时。');
       changing=true;pause.disabled=true;
       title.textContent=hit?'返回核对入包':'等待游戏结算';
-      await call('arm');
+      await call('arm',queuedAt);
       await guard(false);
       ensure(true);
       await host.activate(true);
