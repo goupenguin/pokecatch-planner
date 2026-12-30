@@ -3,7 +3,10 @@ const run=require('./page407.cjs'),assert=require('node:assert/strict'),fs=requi
 const engine=process.env.ENGINE407||'chromium';
 async function test(page,errors){
  const w=page.viewportSize().width;
- if(fs.existsSync('dist/official/live.css'))await page.addStyleTag({path:'dist/official/live.css'});
+ const css=process.env.PCP_DIST633&&process.env.PCP_CLIENT?
+   require('node:path').join(process.env.PCP_DIST633,'public-'+process.env.PCP_CLIENT+'.css'):'dist/official/live.css';
+ assert.ok(fs.existsSync(css),'native exchange layout requires the offline client stylesheet');
+ await page.addStyleTag({path:css});
  await page.addStyleTag({content:'body{background:#142332;color:#fff;margin:0} #screen-trade{display:block!important;position:relative;width:100%;max-width:960px;margin:42px auto 0} #trade-root{background:#202939} #trade-root .ot-end{font-size:14px;min-width:64px;text-align:center} #trade-root .ot-link{border-bottom:1px solid #43506a} #trade-root .ot-cable{text-align:center} #evt-pick,#ug-root{display:none!important}'});
  const original=await page.evaluate(()=>{
    const at=Date.now(),expires=at+180*60000;

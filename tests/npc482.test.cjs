@@ -479,7 +479,7 @@ function createDOM(){
   return {doc,Element};
 }
 
-function mountGameTradeHarness(gameSource,market221Source,{startNow,manualWorker=false,customRows=null}={}){
+function mountGameTradeHarness(gameSource,market221Source,{startNow,manualWorker=false,customRows=null,readIdle}={}){
   const {doc}=createDOM();
   let now=startNow??Date.parse('2026-12-27T10:55:00Z');
   let nextTimer=0,nextInterval=0;
@@ -581,7 +581,10 @@ function mountGameTradeHarness(gameSource,market221Source,{startNow,manualWorker
     document:doc,
     dispatchEvent(ev){for(const fn of winListeners.get(ev.type)||[])fn(ev)},
     __pcpBarRefresh(){},__pcpOnCh(){},
-    browser:{runtime:{getURL:p=>p},storage:{local:{get:(k,cb)=>{cb&&cb({});return Promise.resolve({})}}}},
+    browser:{runtime:{getURL:p=>p},storage:{local:{get:(k,cb)=>{
+      if(k==='pcpMarket221Idle'&&readIdle)return readIdle();
+      cb&&cb({});return Promise.resolve({});
+    }}}},
     localStorage:{getItem:()=>null,setItem(){}},
     setTimeout:(fn,ms)=>{const id=++nextTimer;timers.set(id,{fn,at:now+Math.max(0,ms)});return id},
     clearTimeout:id=>timers.delete(id),
@@ -614,6 +617,11 @@ function mountGameTradeHarness(gameSource,market221Source,{startNow,manualWorker
     tickIntervals:()=>{for(const iv of intervals.values())iv.fn()},
     getNow:()=>now,setNow:t=>{now=t},
     getNativeClicks:()=>nativeClicks,
+    cachedOffer(id){
+      const owner=PCP.ugOwner(saveSnapshot),stamp=env.marketStamp578(saveSnapshot,now),hour=Math.floor(now/HOUR);
+      return {pcpMarket221Idle:{owner,stamp,hour,key:owner+'|'+hour+'|'+stamp,
+        data:{now:hour*HOUR,until:(hour+4)*HOUR,hours:[],rows:[{id,at:now+1000,end:now+MIN,tier:0,shiny:true}]}}};
+    },
     setFailNextMarketJob:v=>{failNextMarketJob=v},
     setSave(uid,key,extra={}){
       rawObj=syntheticSave(20,uid,extra);
@@ -690,6 +698,43 @@ async function testAvatarsMysteryAndSearch(){
   assert.equal(h.getNativeClicks(),0,'must never trigger native trade click');
 }
 
+async function testLateStorage718(){
+  for(const scenario of ['reopen','close','owner','leave','changed','hour','timeout']){
+    const pending=[];
+    const h=mountGameTradeHarness(game,workerSource,{
+      readIdle:()=>new Promise(resolve=>pending.push(resolve)),
+      customRows:p=>({now:p.now,until:p.now+180*MIN,hours:[],rows:[]})
+    });
+    h.bind();await h.flush();
+    const sec=h.screen.querySelector('[data-market-preview]'),button=sec.querySelector('button');
+    const panel=sec.children.find(c=>c.tagName==='DIV');
+    button.click();await h.flush();
+    const late=pending.shift(),old=h.cachedOffer(25);
+    assert.equal(typeof late,'function');
+    if(scenario==='reopen'||scenario==='close')button.click();
+    if(scenario==='reopen'){
+      button.click();await h.flush();
+      pending.shift()(h.cachedOffer(7));await h.flush();
+      assert.equal(panel.querySelector('img')?.dataset.id,'7');
+    }
+    if(scenario==='leave'){h.screen.className='screen';h.bind()}
+    if(scenario==='owner'){h.setSave('tr-B','kB');h.tickIntervals()}
+    if(scenario==='changed')h.setSave('tr-A','different-wishes');
+    if(scenario==='hour')h.setNow(h.getNow()+6*MIN);
+    if(scenario==='timeout')await h.advanceTo(h.getNow()+3000);
+    late(scenario==='close'||scenario==='owner'?{}:old);
+    await h.flush();
+    assert.equal(panel.querySelector('img')?.dataset.id,scenario==='reopen'?'7':undefined,scenario+' late reply');
+    assert.equal(h.workerLog.filter(w=>w.file==='market221.js').length,['hour','timeout'].includes(scenario)?1:0,scenario+' orphan worker');
+    if(scenario==='close')assert.equal(panel.textContent,'');
+    if(scenario==='hour')assert.match(panel.children[0].textContent,/北京时间 19:01/);
+    h.screen.className='screen';h.bind();
+    assert.equal(h.timers.size,0,scenario+' teardown');
+    assert.equal(h.getNativeClicks(),0);
+  }
+  console.log('PASS NPC delayed storage after reopen, close, trainer, screen, changed save, hour and timeout');
+}
+
 async function testStaleFrame(){
   const h=mountGameTradeHarness(game,workerSource,{customRows:p=>({now:p.now,until:p.now-1,rows:[]})});
   h.bind();await h.flush();
@@ -744,6 +789,15 @@ async function testSegmented48hAndHourTimerRefresh(){
   assert.equal(panel.querySelectorAll('select')[1].selectedIndex,1,'shiny filter preserved across segments');
   assert.equal(panel.querySelectorAll('select')[2].selectedIndex,1,'missing filter preserved across segments');
 
+  // Folding the panel is a temporary action, not a new request.
+  sec.querySelector('button').click();await h.flush();
+  assert.equal(panel.children.length,0);
+  sec.querySelector('button').click();await h.flush();
+  assert.equal(mCalls().length,2,'same visit reopens without a new simulation');
+  assert.match(panel.children[0].textContent,/第 2\/16 段/);
+  assert.equal(panel.querySelectorAll('select')[1].selectedIndex,1);
+  assert.equal(panel.querySelectorAll('select')[2].selectedIndex,1);
+
   // Step back to seg 0 within same hour -> segCache HIT (0 worker calls!)
   panel.querySelector('[data-preview-seg="prev"]').click();
   await h.flush();
@@ -762,6 +816,8 @@ async function testSegmented48hAndHourTimerRefresh(){
   const headBeforeTimer=panel.children[0].textContent;
   await h.advanceTo(Date.parse('2026-12-27T11:00:05Z'));
   assert.equal(mCalls().length,callsBeforeTimer+1,'hourTimer must refresh preview across same-day hour boundary');
+  assert.equal(mCalls().at(-1).msg.now,t0+48*HOUR,'recompute only the added tail');
+  assert.equal(Math.round(mCalls().at(-1).msg.minutes*MIN),5*MIN+25);
   assert.notEqual(panel.children[0].textContent,headBeforeTimer,'header must update after hourTimer refresh');
   assert.equal(panel.querySelectorAll('select')[1].selectedIndex,1,'filters preserved across hourTimer refresh');
 
@@ -794,8 +850,14 @@ async function testTrainerSwitchEdgeCases(){
   await h.flush();
   assert.equal(h.pendingMarketJobs.length,1,'trainer A job dispatched');
   const jobA=h.pendingMarketJobs.shift();
+  // Same raw JSON, different request fingerprint (e.g. a new client build).
+  h.setSave('tr-A','kA-1');
   jobA.deliver();
   await h.flush();
+  assert.equal(h.screen.querySelectorAll('[data-market-preview]').length,0,'ignore superseded report');
+  assert.equal(h.pendingMarketJobs.length,1,'replacement must start without waiting for the next interval');
+  h.pendingMarketJobs.shift().deliver();await h.flush();
+  assert.ok(h.screen.querySelector('[data-market-preview]'));
 
   // Case A: Switch trainer while previous trainer's market72 job is IN FLIGHT
   // Trigger a refresh for trainer A by updating tradeKey72
@@ -843,6 +905,7 @@ async function testTrainerSwitchEdgeCases(){
 
 
 (async()=>{
+ await testLateStorage718();
  const long=testSchedule48hAndSegments();
  const days=testParisDayAndCoreCaches();
  const worker=await testMarket221WorkerEdgeCases();

@@ -823,13 +823,14 @@ self.onmessage=async event=>{
     const sameOwner702=PCP.sameSaveOwner702(snapshot.seed,lastOwner702);
     if(!sameOwner702){wildReady=false;lvKey=null;smartPlan=null}
     lastOwner702=snapshot.seed;
-    let wild=null,lv=null,observation=null,pace=null,party=null;
+    let wild=null,lv=null,observation=null,pace=null,party=null,tradeParty718;
     if(m.active){await dataReady();lvObservation=null;lvPace=null;try{wild=cachedWild(save,m.needWildUp!==false)}catch(_){}if(!m.quiet110)try{
       smartPlan??=self.PCC.smartCandyCache();
       const own=m.candy429?.owner&&m.candy429.owner===PCP.ugOwner(snapshot),reserve=own?m.candy429.n:0;
       candyPlan=smartPlan(self.PCC.partyView429({...snapshot,mons:Array.from(roster441(snapshot.mons,snapshot.team||[],PCP.ugOwner(snapshot),'u').values())}),candyData,reserve);
       const unpacked=decodedSave(save)||{},ids=Array.isArray(unpacked.team)?unpacked.team:[];
       const members=roster441(unpacked.mons,ids,PCP.ugOwner(snapshot),'uid');
+      tradeParty718=members;
       party=Array.from(members.values(),m=>({uid:m.uid,id:m.id}));
       const key=JSON.stringify([candyPlan.rules,candyPlan.lines,candyPlan.reserve,candyPlan.rows.filter(row=>ids.includes(row.uid)),unpacked.buddy&&unpacked.buddy.uid,ids.map(u=>{const m=members.get(u);return m?[u,m.uid,m.id,m.shiny,m.level,m.xp,m.rank]:[u]})]);
       // P-04: lvKey 未变时 pace 返回 null，避免每分钟重复写 pcpLvPace 触发全扩展 storage.onChanged 广播
@@ -889,9 +890,18 @@ self.onmessage=async event=>{
         snapshot={...snapshot,trade107:{...snapshot.trade107,offers}};
       }
     }
-    // Only the six party members are needed for stone conditions.
-    pageSave.tradeKey72=JSON.stringify([D0.travel?.to,D0.worldDay,D0.tradeWish,D0.worldTaken?.length,D0.worldTaken?.at(-1)?.id,
-      D0.tradeOut?.id,Array.isArray(D0.worldOuts)?D0.worldOuts.map(x=>x?.id):undefined,D0.link?.side,favorites175(D0.mons)]);
+    // The NPC board excludes the sole standing party member. Include only
+    // that exception, not individual hit points, in its local cache key.
+    tradeParty718??=roster441(D0.mons,Array.isArray(D0.team)?D0.team:[],PCP.ugOwner(snapshot),'uid');
+    let sole;
+    for(const m of tradeParty718.values())if(m.hp!==0){
+      if(sole){sole=null;break}
+      sole=m;
+    }
+    const tradeKey=[D0.travel?.to,D0.worldDay,D0.tradeWish,D0.worldTaken?.length,D0.worldTaken?.at(-1)?.id,
+      D0.tradeOut?.id,Array.isArray(D0.worldOuts)?D0.worldOuts.map(x=>x?.id):undefined,D0.link?.side,favorites175(D0.mons)];
+    if(sole)tradeKey.push(sole.uid);
+    pageSave.tradeKey72=JSON.stringify(tradeKey);
     if(save.adv?.zone?.id)pageSave.zoneAvailability220=[
       D0.mons?.length,D0.candy?.run?.mons?.map(m=>m?.src),D0.pension?.mons?.map(m=>m?.mon?.uid)
     ];
@@ -901,7 +911,9 @@ self.onmessage=async event=>{
        (D0.road.length!==pageSave.team.length||D0.road.some((uid,i)=>uid!==pageSave.team[i])))
       pageSave.questRoad672=D0.road.slice(0,6);
     pageSave.stoneParty=party||[];
-    if(!party&&pageSave.team.length)pageSave.stoneParty=Array.from(roster441(snapshot.mons,pageSave.team,PCP.ugOwner(snapshot),'u').values(),m=>({uid:m.u,id:m.i}));
+    if(!party&&pageSave.team.length)pageSave.stoneParty=tradeParty718.size===pageSave.team.length?
+      Array.from(tradeParty718.values(),m=>({uid:m.uid,id:m.id})):
+      Array.from(roster441(snapshot.mons,pageSave.team,PCP.ugOwner(snapshot),'u').values(),m=>({uid:m.u,id:m.i}));
     pageSave.bag166=D0.items||null;
     pageSave.prizes224=D0.casino?.sess?.pachi?.items||null;
     const push426=D0.casino?.sess?.push;
