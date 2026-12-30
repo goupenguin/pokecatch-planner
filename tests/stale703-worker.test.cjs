@@ -12,7 +12,9 @@ function make(source){
   const lane=source.indexOf('function friendLane472');
   const callbacks=cut('let active472=null,friendWorker582=', 'function bossTeamStable582(',0);
   const apply=cut('const apply=async(data,cached=false)=>','a.filling617=true;',lane);
-  const post=cut("a.timer=setTimeout(f.k==='boss'&&offers.length?",'\n    return true;\n  }\n  function preparePicker(',lane);
+  const phased=source.indexOf('function startComparison709()',lane)>=0;
+  const post=cut(phased?'function startComparison709()':"a.timer=setTimeout(f.k==='boss'&&offers.length?",'\n    return true;\n  }\n  function preparePicker(',lane);
+  const timeoutBody=phased?cut('const timeout=()=>{','const apply=async(data,cached=false)=>',lane):'const timeout=fail;';
   const pending=[],pool=[],posted=[],done=[],failed=[],listeners={},timeouts=new Map();
   let task=0;
   function createPCPWorker(){
@@ -27,7 +29,13 @@ function make(source){
    ${callbacks}
    function open(id,ug=false){
      stopFriend472();const a=active472={reqId582:id},f={k:ug?'ug':'boss'},offers=[{}],deadline=Date.now()+15000;
-     const valid=()=>a===active472,fail=()=>{if(valid()){failed.push(id);stopFriend472(true)}},timeout=fail,msg={id};
+     const valid=()=>a===active472,fail=()=>{if(valid()){failed.push(id);stopFriend472(true)}},msg={id};
+     const finish=fail,showFriend472=()=>{},budgetMs709=15000;
+     const snap={},snapshot20=()=>snap,slots=[],pk={},friendSlots472=()=>slots;
+     const day='today',PCP={ugDate:()=>a.nextDay?'tomorrow':day,wildShinyEnemy:()=>!!a.shiny},parsedSave=()=>({});
+     const navigator={get onLine(){return !a.offline}};
+     ${phased?'friendReqSeq582=Math.max(friendReqSeq582,id-1);':''}
+     ${timeoutBody}
      ${apply}
        done.push([id,data.marker]);stopFriend472()
      };
@@ -82,7 +90,38 @@ async function exercise(source){
     await own.active().worker.onmessage({data:mode==='ug'?{t:'fail',id:32}:{error:'bad',reqId582:32}});
     assert.deepEqual(own.failed,[32]);
     const timed=make(source);timed.open(32,mode==='ug');timed.pending[0].open();await tick();
-    Array.from(timed.timeouts.values()).find(t=>t.ms<=15000).fn();assert.deepEqual(timed.failed,[32]);
+    if(timed.active().started709===false){
+      const a=timed.active(),w=a.worker,fire=data=>w.onmessage({data});
+      const clock=()=>timed.timeouts.get(a.timer);
+      const start=id=>({t:'started709',[mode==='ug'?'gen':'reqId582']:id,deadline:Date.now()+60000});
+      assert.equal(clock().ms,30000);
+      const loading=clock();
+      await fire(start(31));await fire({...start(32),deadline:NaN});
+      await fire({t:'started709',[mode==='ug'?'reqId582':'gen']:32,deadline:Date.now()+60000});
+      assert.equal(clock(),loading);
+      await fire(start(32));const comparing=clock();
+      assert.equal(comparing.ms,15000);
+      await fire(start(32));assert.equal(clock(),comparing);
+      comparing.fn();assert.equal(timed.pending.length,2);assert.equal(w.closed,1);
+      assert.equal(a.reqId582,33);assert.equal(clock().ms,30000);
+      timed.pending[1].open();await tick();
+      const retry=a.worker;
+      await retry.onmessage({data:good[mode]});
+      assert.deepEqual(timed.done,[]);assert.equal(timed.active(),a);
+      await retry.onmessage({data:start(33)});clock().fn();
+      assert.equal(timed.pending.length,2);
+      for(const stop of ['loading','shiny','nextDay','offline']){
+        const r=make(source);r.open(42,mode==='ug');r.pending[0].open();await tick();
+        const turn=r.active();
+        if(stop!=='loading'){
+          await turn.worker.onmessage({data:start(42)});
+          turn[stop]=true;
+        }
+        r.timeouts.get(turn.timer).fn();
+        assert.deepEqual(r.failed,[42]);assert.equal(r.pending.length,1);
+      }
+    }else Array.from(timed.timeouts.values()).find(t=>t.ms<=15000).fn();
+    assert.deepEqual(timed.failed,[32]);
   }
   return report;
 }
@@ -91,5 +130,5 @@ async function exercise(source){
   for(const list of [old,current])console.log('cold opens',list[0][1],'late messages stopping or completing wrong job',list.filter(t=>t[0]==='stale').length,'ownership',list[1][1]);
   assert.equal(old[0][1],3);assert.ok(old.some(t=>t[0]==='stale'));
   assert.deepEqual(current,[['boots',1],['owned',true],['posted',[3]],['reused',true],['old boot rejection',[0,true,0]],['old boot completion',[1,true]],['old handler',[0,0,true]],['cancelled before creation',[]]]);
-  console.log('PASS delayed creation, page hide, boot rejection, reuse, old errors, 20 late replies and valid timeouts');
+  console.log('PASS boot, hide, reuse, 20 late replies, load/compare deadlines, one retry, shiny/day/offline stops');
 })().catch(e=>{console.error(e.stack.slice(0,980));process.exitCode=1});
