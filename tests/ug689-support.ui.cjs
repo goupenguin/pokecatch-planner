@@ -128,18 +128,20 @@ async function support(browser,fixed=false,change='',plates=false){
       };
     },{fixed,plates});
     await inject(page,s=>s
+      .replace('window.batch633=async()=>{',plates==='goal'?"window.batch633=async()=>{ugPreference='plate';":'window.batch633=async()=>{')
       .replace("const rows=['dark','crystal','volcanic'].map","const rows=['dark','crystal','volcanic','ancient'].map")
       .replace("await batch8('prepare');",`
         window.status689=()=>({busy:busy8,note:note8});
         window.offer689={pcp:'readSupport689',owner:offer8.owner,day:offer8.day,stamp:offer8.stamp,goal:offer8.goal,rows};
         window.prepare689=async()=>{await batch8('prepare');return {ok:ticket8?.prepared,note:note8,picks:ticket8?.rows.map(r=>({bay:r.bay,team:r.team,bonus:r.guest?.bonus,fixed:r.fixed252}))}};
-        window.current689=()=>({snapshot:snapshot20(),stamp:PCP.ugRoster(snapshot20()).stamp(),fl:snapshot20()?.ugLend440,owner:PCP.ugOwner(snapshot20())});
+        window.current689=()=>({snapshot:snapshot20(),stamp:PCP.ugRoster(undergroundSnap106(snapshot20())).stamp(),fl:snapshot20()?.ugLend440,owner:PCP.ugOwner(snapshot20())});
         return offer689;`)
       );
     const bgCode=bg.slice(bg.indexOf('B.runtime.onMessage.addListener',bg.indexOf('// The game tab owns its live')),bg.indexOf('// PLAN678/PLAN679: Route'));
     assert(bgCode.includes('pageSupport689'));
     await page.addScriptTag({content:'(()=>{const B=window.browser,bgSwallow588=console.error;'+bgCode+'})();'});
     await page.evaluate(()=>batch633());
+    if(plates==='goal')assert.equal(await page.evaluate(()=>offer689.goal),'plate');
     const audit=await page.evaluate(()=>({same:current689().stamp===offer689.stamp,counts:Object.values(current689().fl?.counts||{}).sort(),leak:JSON.stringify(current689().snapshot).includes('ugLend440')}));
     assert.deepEqual(audit,{same:true,counts:[1,2],leak:false});
     const run=()=>page.evaluate(()=>browser.runtime.sendMessage(offer689));
@@ -261,6 +263,8 @@ async function support(browser,fixed=false,change='',plates=false){
   for(const name of process.argv.slice(2).length?process.argv.slice(2):['chromium','firefox']){
     const b=await play[name].launch({headless:true});
     try{
+      await support(b,true,'','goal');
+      if(process.env.PCP_PLATES_ONLY==='goal')continue;
       await support(b,true,'',true);await support(b,true,'plates',true);
       if(process.env.PCP_PLATES_ONLY)continue;
       await support(b);await support(b,true);
