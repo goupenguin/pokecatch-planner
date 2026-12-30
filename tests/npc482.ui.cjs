@@ -53,6 +53,26 @@ require('./page407.cjs')(async(page,errors)=>{
   await page.waitForFunction(()=>document.querySelector('[data-market-preview]>div')?.hidden);
   await open.click();await next.waitFor();
   assert.equal(await q.inputValue(),'');assert.equal(await color.evaluate(x=>x.selectedIndex),0);
+  await q.fill('25');
+  await page.evaluate(()=>{
+    mock.mons[0].xp=123;mock.mons[0].hp=32;mock.money=77;mock.stats.battles++;
+    store161();window.__pcpFastSave(['stats']);
+  });
+  await page.waitForFunction(()=>window.__pcpFastSave(['stats'])?.stats?.battles===mock.stats.battles);
+  await page.waitForTimeout(600);
+  assert.equal(await q.inputValue(),'25','HP, XP and money do not clear an eligible board');
+  await page.evaluate(()=>{
+    for(const m of mock.mons.slice(1,6))m.hp=0;
+    store161();window.__pcpFastSave(['stats']);
+  });
+  await page.waitForFunction(()=>document.querySelector('[data-market-preview]>div')?.hidden);
+  await open.click();await next.waitFor();assert.equal(await q.inputValue(),'');
+  await page.evaluate(()=>{mock.travel.to=['johto'];store161();window.__pcpFastSave(['stats'])});
+  await page.waitForFunction(()=>document.querySelector('[data-market-preview]>div')?.hidden);
+  await open.click();await next.waitFor();
+  await page.evaluate(()=>{window.BUILD='94ea9c5723';dispatchEvent(new Event('pcp-save-ready'))});
+  await page.waitForFunction(()=>document.querySelector('[data-market-preview]>div')?.hidden);
+  await open.click();await next.waitFor();
   await open.click();assert.equal(await panel.isVisible(),false);
   await page.evaluate(()=>document.querySelector('#screen-trade').classList.remove('active'));
   await section.waitFor({state:'detached'});assert.equal(await page.evaluate(()=>orders482),0);

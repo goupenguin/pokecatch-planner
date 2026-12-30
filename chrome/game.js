@@ -22968,8 +22968,17 @@ const now=Date.now();
       if(!host.dataset.key||dirty72||patch72.size||root72!==document.getElementById('trade-root')||autoPrep72||Date.now()-lastDraw72>=60000)draw72(host,report72);
       return;
     }
-    if(preview221){stopPreview221();host.querySelector('[data-market-preview]')?.remove();host.dataset.key=''}
-    if(job72||now<retry72||!fresh72())return;
+    if(report72||preview221){
+      stopPreview221();report72=null;stamp72='';host.dataset.key='';
+      host.textContent='交换条件已变化，正在更新';
+    }
+    if(job72||!fresh72())return;
+    if(now<retry72){
+      // A second change can land inside the existing cooldown. Don't wait
+      // another polling interval, and never show the previous recommendations.
+      if(!wake72)wake72=setTimeout(()=>{wake72=0;refresh72()},retry72-now+1);
+      return;
+    }
     const job=job72={owner};retry72=now+4500;
     function finish(res){
       if(job72!==job)return;
