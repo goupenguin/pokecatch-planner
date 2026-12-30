@@ -22716,6 +22716,108 @@ const now=Date.now();
     return towerMemo466={snap,week,target,plan:PLAN,idle:towerIdle418,names:SPN,result,team,weekly};
   }
   onGlobal588(window,'pcp-goal635',()=>{if(towerBox?.isConnected)showTower()});
+  // SW706: compare the same seeds and actual payouts, never just mean floors.
+  function gain706(kind,on,off,s,week){
+    const candy=kind==='candy',n=candy?12:11;
+    if(on?.length!==n||off?.length!==n)return false;
+    const keys=candy?['exp-candy-big','exp-candy-xl','rare-candy']:['bp','eggs','frame','gold','look'];
+    const pay=f=>candy?PCF.predictRewards(f):PCT.week477(week,s.tower,f).total;
+    let wins=0;
+    for(let i=0;i<n;i++){
+      const a=on[i],b=off[i];
+      if(![a,b].every(f=>Number.isSafeInteger(f)&&f>=0&&f<=1000000))return false;
+      const x=pay(a),y=pay(b);
+      if(!x||!y)return false;
+      let better=false;
+      for(const k of keys){
+        const v=x[k]??0,u=y[k]??0;
+        if(!Number.isSafeInteger(v)||!Number.isSafeInteger(u)||v<u)return false;
+        if(v>u)better=true;
+      }
+      if(better)wins++;
+    }
+    return wins>n/2;
+  }
+  let pending706,handled706='',manual706=false;
+  function stop706(){
+    const j=pending706;pending706=null;
+    if(j){clearTimeout(j.timer);j.worker?.terminate()}
+  }
+  cleanup588(stop706);
+  onGlobal588(document,'click',e=>{
+    if(e.isTrusted&&e.target.closest?.('[data-sw="autoswitch"]')&&document.querySelector('#screen-raid.active [data-cr-go],#screen-tower.active [data-tw-go],#screen-raid.active [data-tw-go]')){
+      manual706=true;stop706();
+    }
+  },true);
+  onGlobal588(document,'visibilitychange',()=>{if(document.hidden)stop706()});
+  async function enable706(valid){
+    const root=document.querySelector('#modal-root'),button=document.querySelector('#options-btn');
+    if(!root||root.childElementCount||root.classList.contains('open')||!button||!valid())return false;
+    // The game queues the dialog on a promise chain. Observe its actual mount.
+    await new Promise(resolve=>{
+      const done=()=>{clearTimeout(timer);observer.disconnect();resolve()};
+      const observer=new NativeObserver(done),timer=setTimeout(done,500);
+      observer.observe(root,{childList:true});
+      button.click();
+    });
+    const modal=root.querySelector(':scope > .opt-modal');
+    if(!modal)return false;
+    try{
+      if(!valid()||!modal.querySelector(".dc-x"))return false;
+      if(!modal.querySelector('[data-sw="autoswitch"]'))modal.querySelector('[data-p="general"]')?.click();
+      const toggle=modal.querySelector('[data-sw="autoswitch"][role="switch"]');
+      if(toggle?.getAttribute('aria-checked')!=='false'||toggle.classList.contains('on')||!valid())return false;
+      toggle.click();
+      return toggle.getAttribute('aria-checked')==='true'&&toggle.classList.contains('on');
+    }finally{
+      if(modal.parentElement===root)modal.querySelector('.dc-x')?.click();
+    }
+  }
+  async function check706(kind,host,s,key,request,current,compare){
+    if(manual706||handled706===key||pending706?.key===key||s.autoSwitch!==false)return;
+    const safe=()=>!manual706&&!dead()&&!paused&&!document.hidden&&!tabOwner.blocked&&!conflict103()&&
+      !saving110()&&host.isConnected&&host.closest('#screen-raid.active,#screen-tower.active')&&!document.querySelector('#evt-pick.open')&&
+      snapshot20()?.autoSwitch===false&&PCP.ugOwner(snapshot20())===PCP.ugOwner(s)&&current(snapshot20());
+    if(!PCP.ugOwner(s)||!safe()||document.querySelector('#modal-root.open'))return;
+    stop706();
+    const j=pending706={key},valid=()=>pending706===j&&safe();
+    const finish=()=>{if(pending706===j)stop706()};
+    j.timer=setTimeout(()=>{handled706=key;finish()},29000);
+    try{
+      const w=await createPCPWorker(kind==='tower'?'evtworker.js':'candy-worker.js');
+      if(!valid()){w.terminate();finish();return}
+      j.worker=w;w.onerror=w.onmessageerror=()=>{if(pending706===j)handled706=key;finish()};
+      w.onmessage=async({data})=>{
+        if(data?.partial||data?.t==='progress')return;
+        try{
+          if(!valid())return;
+          handled706=key;
+          if(!data||data.err||data.t==='error')return;
+          const gain=compare(data);
+          if(gain&&await enable706(valid)){
+            const note=host.querySelector('[data-switch635]');
+            if(note)note.textContent='模拟中开启后奖励更多，已开启游戏的自动替换。';
+          }
+        }catch(err){swallow588('switch706.reply',err)}finally{finish()}
+      };
+      w.postMessage(request);
+    }catch(err){if(pending706===j)handled706=key;finish();swallow588('switch706.start',err)}
+  }
+  const towerKeys706=new WeakMap();
+  function tower706(host,s,week){
+    if(s.autoSwitch!==false||!s.seed||!s.tower||s.tower.runFloor||!host.querySelector('[data-tw-go]:enabled')||host.querySelector('[data-tw-quit]'))return;
+    const keyOf=x=>{
+      let k=towerKeys706.get(x);
+      if(!k){k=JSON.stringify([PCP.ugOwner(x),PCT.signature(x),x.tower]);towerKeys706.set(x,k)}
+      return week+k;
+    };
+    const key=keyOf(s);
+    const current=x=>week===PCT.weekKey(Date.now())&&!x.tower?.runFloor&&host.querySelector('[data-tw-go]:enabled')&&
+      !host.querySelector('[data-tw-quit]')&&(x===s||keyOf(x)===key);
+    check706('tower',host,s,key,{t:'run',kind:'tower',arg:week,snap:s,compare184:true,pairedOnly706:true,
+      base:B.runtime.getURL('data/'),deadline:Date.now()+28000},current,({res:r})=>
+      r?.auto===false&&r.mode==='fresh'&&r.n===11&&gain706('tower',r.pairedFloors?.[1],r.pairedFloors?.[0],s,week));
+  }
   function showTower(){
     const host=!dead()&&!paused&&!saving110()&&!document.hidden?
       document.querySelector('#screen-tower.active #tower-root,#screen-raid.active #tower-root'):null;
@@ -22727,6 +22829,7 @@ const now=Date.now();
     const snap=saveSnapshot;
     if(!card||!snap?.mons||snap.lockOnly||!globalThis.PCT){towerMemo466=null;rewardNative174('tower',null);towerBox?.remove();towerBox=null;return}
     const week=PCT.weekKey(Date.now());
+    tower706(host,snap,week);
     const {result,team,weekly}=towerReport466(snap,week);
     // The rewards panel belongs directly before the advice. Both are
     // observed by towerObserver, so moving either on every paint loops.
@@ -22968,6 +23071,13 @@ const now=Date.now();
     const saved=candyCache224.get(signature);
     const requested=refine===32||refine===256?refine:12;
     function paint(data){
+      if(!history&&!run&&s.autoSwitch===false&&mons.length===6&&data.floors.length>=12){
+        const current=x=>day===dayL()&&!x.candy?.run&&PCP.factoryDay108(x).left>0&&
+          host.querySelector('[data-cr-go]:enabled')&&!host.querySelector('[data-cr-stop]')&&JSON.stringify(x.eventTeams?.candy)===JSON.stringify(ids)&&
+          (x===s||JSON.stringify(PCF.experiment414(x,lineup441(x.mons,ids),day,info.type))===signature);
+        check706('candy',host,s,signature,{experiment:{...experiment,autoSwitch:false}},current,off=>
+          !!PCF.settle314(mons,off,12)&&gain706('candy',data.floors.slice(0,12),off.floors,s));
+      }
       const r=PCF.forecast414(data.floors);
       if(!r)return;
       const next=r.n<32?32:256;
@@ -23034,6 +23144,7 @@ const now=Date.now();
     },140);
   }
   function trainingNative140(root){
+    if(root&&!root.querySelector('.cr-hero,.cr-type,[data-cr-team],.tw-body .tw-card'))stop706();
     const s=saveSnapshot;
     if(!invest140||!root||!s?.mons||s.lockOnly||paused||saving110()||dead()||document.hidden)return invest140?.stop();
     const anchor=root.querySelector('.cr-hero,.cr-type,[data-cr-team],.bb-boss,[data-bb-team],.tw-body .tw-card');
@@ -23213,6 +23324,7 @@ const now=Date.now();
     const raid=visible&&document.getElementById('screen-raid')?.classList.contains('active');
     if(!raid){clear224();clear304()}
     if(!visible||(!raid&&!document.getElementById('screen-tower')?.classList.contains('active'))){
+      stop706();if(visible){manual706=false;handled706=''}
       if(raidTimer8){clearTimeout(raidTimer8);raidTimer8=0}
       return invest140?.stop();
     }

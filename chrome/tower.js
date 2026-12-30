@@ -604,7 +604,7 @@
     // Use its saved HP / DR / roster as a new attempt at the same floor.
     return {run,mode:'suspended',adv:null};
   }
-  function compare184(snap,week,live,until=Infinity,progress,goal){
+  function compare184(snap,week,live,until=Infinity,progress,goal,pairedOnly=false){
     const start=live?.run.floor||1,auto=switching(snap),pairs=[[],[]],mixed=[],begin=Date.now();
     const target=validGoal635(goal)?goal:nextTarget(snap,week);
     let eligibleAlive=null;
@@ -617,7 +617,7 @@
         const current=test(auto),other=test(!auto);
         if(Math.min(current,other)<start-1)throw Error('invalid floor');
         pairs[0].push(current);pairs[1].push(other);progress?.(pairs[0].length);
-        if(!live){try{const m=trial176({...snap,autoSwitch:false,towerSwitchAt:50},week,i,null,until-200,null,null,session);mixed.push(m.floor);}catch(e){if(e.message==='timeout')break;throw e;}}
+        if(!live&&!pairedOnly){try{const m=trial176({...snap,autoSwitch:false,towerSwitchAt:50},week,i,null,until-200,null,null,session);mixed.push(m.floor);}catch(e){if(e.message==='timeout')break;throw e;}}
       }catch(e){if(e.message==='timeout'&&pairs[0].length)break;throw e}
     }
     const summarize=values=>{
