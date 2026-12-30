@@ -2094,7 +2094,10 @@ function compareLend440(job,snap,roster,c,sh,rule){
       Number.isInteger(m.r)&&m.r>=0&&m.r<=5&&[0,1].includes(m.s)&&
       (l.auto472||!m.selected||l.offers.length===1&&open>=0)&&c.ugSupports(b,m.i);
   });
-  if(!offers.length&&(!turns||l.offers.length))return {none:1};
+  // A valid "only" filter can leave a bay with no preferred card. It
+  // still needs a measured owned fallback for the other bays to use.
+  const filtered689=only&&joint&&base&&l.offers.length&&!l.offers.some(preferred);
+  if(!offers.length&&!filtered689&&(!turns||l.offers.length))return {none:1};
   const legal=(m,i)=>{const team=owned.slice();team[i]=m;return c.teamLegal(team,rule)?team:null};
   // Preserve a representative of each lucrative tier and off-grid forms.
   const indices=open>=0?[open]:[0,1,2];
@@ -2123,6 +2126,52 @@ function compareLend440(job,snap,roster,c,sh,rule){
       mono.set(m,k);
     }
     return k;
+  };
+  const supply689=turns&&snap.under.plateOpen&&Number.isSafeInteger(snap.under.plateRemaining252)&&
+    snap.under.plateRemaining252>0?snap.under.plateRemaining252:undefined;
+  const payout=(floor,samples,meta,bonus,full,fixed252=null,draw=null,estimate=null)=>{
+    let value=0;
+    const loot=full?{money:0,shards:0,rare:0,exp:0,evo:0,berry:0,fossil:0,plate:0,geodes:0,legend:0,mega:0,value:0}:null;
+    // Report the *same* sampled floors as the decision. Do not price a
+    // fractional mean floor, or apply friendship to geodes, plates or fossils.
+    const count=fixed252?1:samples.length;
+    for(let si=0;si<count;si++){
+      const f=fixed252?floor:samples[si];
+      let ev=prices.get(f);
+      if(!ev){ev=c.ugLootEV(f,start,snap.under);prices.set(f,ev)}
+      if(draw){
+        // The composite shop valuation stays an expectation. The known
+        // geode counts and individual item totals are the local rolls.
+        const {geo,totals252:t}=draw;
+        ev={...ev,...t,geode0:geo[0],geode1:geo[1],geode2:geo[2],geode3:geo[3],geode4:geo[4],
+          value:ev.value+(t.money-ev.money)+10000*(t.fossil-ev.fossil)};
+      }
+      if(loot){
+        value+=PCP.ugLendPayout440(goal,ev,f,bonus);
+        for(const k of ['money','shards','rare','exp','evo','berry','fossil','plate','value'])
+          loot[k]+=PCP.ugLendPayout440(k,ev,f,bonus)||0;
+        loot.geodes+=(ev.geode0||0)+(ev.geode1||0)+(ev.geode2||0)+(ev.geode3||0)+(ev.geode4||0);
+        loot.legend+=ev.geode3||0;loot.mega+=ev.geode4||0;
+      }else{
+        const pk=f*32+bonus;
+        let pv=payMemo568.get(pk);
+        if(pv===undefined){pv=PCP.ugLendPayout440(goal,ev,f,bonus);payMemo568.set(pk,pv)}
+        value+=pv;
+      }
+    }
+    if(loot)for(const k of Object.keys(loot))loot[k]/=count;
+    if(fixed252)return Number.isFinite(value)?{value,floor,loot,seconds:fixed252.seconds,fixed252,estimate}:null;
+    return Number.isFinite(value)?{value:value/count,floor,...(loot?{loot,range:reachRange(samples),seconds:meta.seconds||null,...depthStats308(samples)}:{})}:null;
+  };
+  // Each floor has an independent local roll stream. Taking the last
+  // available plate skips two rolls on later plate draws. Reprice those
+  // drops without replaying the fight or changing its 96-trial reference.
+  const fixedPrice689=(fixed,turn,bonus,estimate,left=supply689)=>{
+    const floor=fixed.floor,key=(turn*1001+floor)*32+(left??0);
+    if(!known689.has(key))known689.set(key,PCP.ugPreview(snap,start,floor,turn,left));
+    const draw=known689.get(key);
+    if(supply689&&!draw)return null;
+    return payout(floor,null,null,bonus,true,{...fixed,night:!!sh.night,loot:draw},draw,estimate);
   };
   const score=(team,bonus,full,turn=offset)=>{
     const n=full?96:16;
@@ -2155,49 +2204,12 @@ function compareLend440(job,snap,roster,c,sh,rule){
     // A fixed expedition uses the actual local plan and fight streams in the
     // proposed order. Keep the full statistical run for comparison and for
     // clients whose source of randomness cannot be established.
-    let fixed252=null,draw=null,estimate=null;
     if(full&&fixed689){
-      fixed252=c.ugFixed252(b,team,fixedSh,start,snap.seed,seq+turn);
-      if(!fixed252)return null;
-      estimate={floor,range:reachRange(samples),seconds:meta.seconds};
-      floor=fixed252.floor;
-      const drawKey=turn*1001+floor;
-      if(!known689.has(drawKey))known689.set(drawKey,PCP.ugPreview(snap,start,floor,turn));
-      draw=known689.get(drawKey);
-      fixed252={...fixed252,night:!!sh.night,loot:draw};
+      const fixed=c.ugFixed252(b,team,fixedSh,start,snap.seed,seq+turn);
+      if(!fixed)return null;
+      return fixedPrice689(fixed,turn,bonus,{floor,range:reachRange(samples),seconds:meta.seconds});
     }
-    let value=0;
-    const loot=full?{money:0,shards:0,rare:0,exp:0,evo:0,berry:0,fossil:0,plate:0,geodes:0,legend:0,mega:0,value:0}:null;
-    // Report the *same* sampled floors as the decision. Do not price a
-    // fractional mean floor, or apply friendship to geodes, plates or fossils.
-    const count=fixed252?1:n;
-    for(let si=0;si<count;si++){
-      const f=fixed252?floor:samples[si];
-      let ev=prices.get(f);
-      if(!ev){ev=c.ugLootEV(f,start,snap.under);prices.set(f,ev)}
-      if(draw){
-        // The composite shop valuation stays an expectation. The known
-        // geode counts and individual item totals are the local rolls.
-        const {geo,totals252:t}=draw;
-        ev={...ev,...t,geode0:geo[0],geode1:geo[1],geode2:geo[2],geode3:geo[3],geode4:geo[4],
-          value:ev.value+(t.money-ev.money)+10000*(t.fossil-ev.fossil)};
-      }
-      if(loot){
-        value+=PCP.ugLendPayout440(goal,ev,f,bonus);
-        for(const k of ['money','shards','rare','exp','evo','berry','fossil','plate','value'])
-          loot[k]+=PCP.ugLendPayout440(k,ev,f,bonus)||0;
-        loot.geodes+=(ev.geode0||0)+(ev.geode1||0)+(ev.geode2||0)+(ev.geode3||0)+(ev.geode4||0);
-        loot.legend+=ev.geode3||0;loot.mega+=ev.geode4||0;
-      }else{
-        const pk=f*32+bonus;
-        let pv=payMemo568.get(pk);
-        if(pv===undefined){pv=PCP.ugLendPayout440(goal,ev,f,bonus);payMemo568.set(pk,pv)}
-        value+=pv;
-      }
-    }
-    if(loot)for(const k of Object.keys(loot))loot[k]/=count;
-    if(fixed252)return Number.isFinite(value)?{value,floor,loot,seconds:fixed252.seconds,fixed252,estimate}:null;
-    return Number.isFinite(value)?{value:value/count,floor,...(loot?{loot,range:reachRange(samples),seconds:meta.seconds||null,...depthStats308(samples)}:{})}:null;
+    return payout(floor,samples,meta,bonus,full);
   };
   if(l.auto472===true&&owned.some(m=>m&&!c.ugSupports(b,m.i)))return {none:1};
   const before=base?score(owned,0,true):null;
@@ -2223,7 +2235,7 @@ function compareLend440(job,snap,roster,c,sh,rule){
     if(!owned.every(m=>pool.includes(m)))return {none:1};
     let friends=[...distinct.values()].filter(m=>Number.isInteger(m.i)&&
       !roster.byUid.has(m.u)&&!locked.has(m.u)).sort((a,b)=>a.i-b.i||a.u.localeCompare(b.u));
-    if(!friends.length&&!turns)return {none:1};
+    if(!friends.length&&!turns&&!filtered689)return {none:1};
     // Large friend lists (e.g. 70-120 cards) previously exceeded the 3500-call
     // worker budget. Screen down to the biome-strongest 24 distinct offers plus
     // any currently selected loan so large rosters finish quickly and deterministically.
@@ -2413,7 +2425,7 @@ function compareLend440(job,snap,roster,c,sh,rule){
     const reserves689=screen.sort(order).slice(0,3);
     // Screen only once. The 96-trial baseline is shared, while actual
     // battles and item draws use this departure's own stream.
-    const forTurn=(turn,before,prior)=>{
+    const forTurn=(turn,before,prior,measure=(team,bonus)=>score(team,bonus,true,turn))=>{
       let baseline=before,baseTeam=ids,winner=prior;
       // A spare from the box can be the best replacement in several bays.
       // Keep the best measured ordering for each distinct owned trio.
@@ -2423,7 +2435,7 @@ function compareLend440(job,snap,roster,c,sh,rule){
         if(late())return {none:1};
         const {team,m}=row;
         if(!m&&team.every((v,i)=>v===owned[i])||prior&&team.every((v,i)=>v===prior.team[i]))continue;
-        const x=score(team,m?.bonus||0,true,turn);
+        const x=measure(team,m?.bonus||0);
         if(!x||late())return {none:1};
         if(!m){
           if(ownedSets&&x.value>=before.value&&order({x},{x:before})<0){
@@ -2446,7 +2458,7 @@ function compareLend440(job,snap,roster,c,sh,rule){
         if(baseTeam!==ids)owned689.push({team:baseTeam,planned:before,after:baseline});
         for(const row of reserves689){
           if(late())return {none:1,budgetLimited:true};
-          const x=score(row.team,0,true,turn);
+          const x=measure(row.team,0);
           if(!x&&turns)return {none:1,budgetLimited:true};
           if(x&&order({x},{x:before})<0&&x.value>=before.value)
             owned689.push({team:row.team.map(m=>m.u),planned:before,after:x});
@@ -2524,11 +2536,35 @@ function compareLend440(job,snap,roster,c,sh,rule){
       const original=turn===offset?before:score(owned,0,true,turn);
       const held=turn===offset||!prior?prior:{...prior,x:score(prior.team,prior.m.bonus,true,turn)};
       if(!original||held&&!held.x)return {none:1,budgetLimited:true};
-      const result=forTurn(turn,original,held);
+      const measured=turn&&supply689?new Map():null;
+      const result=forTurn(turn,original,held,measured?(team,bonus)=>{
+        const x=score(team,bonus,true,turn);
+        if(x)measured.set(team,x);
+        return x;
+      }:undefined);
       if(late()||!result.borrow440&&!result.compared514)return {none:1,budgetLimited:true};
+      if(measured){
+        // At or above the largest observed claim every draw is identical.
+        // Only smaller balances can change the ranking or priority cutoff.
+        let max=original.fixed252.loot.plateRolls;
+        if(held)max=Math.max(max,held.x.fixed252.loot.plateRolls);
+        for(const x of measured.values())max=Math.max(max,x.fixed252.loot.plateRolls);
+        const variants=[];
+        for(let left=0;left<max;left++){
+          if(late())return {none:1,budgetLimited:true};
+          const price=(x,bonus)=>x.fixed252.loot.plateRolls<=left?x:
+            fixedPrice689(x.fixed252,turn,bonus,x.estimate,left);
+          const ref=price(original,0),priorRow=held&&{...held,x:price(held.x,held.m.bonus)};
+          if(!ref||priorRow&&!priorRow.x)return {none:1,budgetLimited:true};
+          const row=forTurn(turn,ref,priorRow,(team,bonus)=>price(measured.get(team),bonus));
+          if(late()||!row.borrow440&&!row.compared514)return {none:1,budgetLimited:true};
+          variants.push(row);
+        }
+        result.plates689=variants;
+      }
       departures689.push(result);
     }
-    return {...departures689[offset],departures689};
+    return {...departures689[offset],departures689,...(supply689?{supply689}:{})};
   }
   const list=[...distinct.values()].filter(m=>indices.some(i=>legal(m,i)));
   // The live borrow tab may contain hundreds of cards. A reserve score

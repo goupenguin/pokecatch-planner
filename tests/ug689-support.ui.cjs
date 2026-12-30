@@ -68,11 +68,11 @@ async function showPanel(game,browser){
     console.log('PASS actual panel',browser.browserType().name(),'four rows, refresh, 3 viewports',note.slice(0,80));
   }finally{await p.close()}
 }
-async function support(browser,fixed=false,change=''){
+async function support(browser,fixed=false,change='',plates=false){
   const width=390,height=844;
   const page=await open(browser,width,height);
   try{
-    await page.evaluate(fixed=>{
+    await page.evaluate(({fixed,plates})=>{
       const a=client633,G=a.Game,S=G.S;
       if(fixed){
         if(!a.CONFIG.SOLO||a.Cloud.eggServer!==false)throw Error('unexpected public mode');
@@ -87,6 +87,16 @@ async function support(browser,fixed=false,change=''){
       S.fl.fp={guest3:[1,list[3].since]};
       S.fl.used={'f:guest3:p0':1,'f:guest3:old':1,'f:guest1:p0':1};
       S.under.extra=3;S.under.next.push('ancient');
+      if(plates){
+        S.under.n=6;S.seen[493]=1;
+        S.travel={to:['kanto','johto','hoenn','sinnoh','unova','kalos']};
+        // The fixture replaces the trainer after Game.load. Native travel
+        // also opens each recorded region on the story table.
+        for(const r of a.STORY.REGIONS)if(S.travel.to.includes(r.key))r.open=true;
+        if(!a.STORY.regionUnlocked('sinnoh',S.adv))throw Error('region was not opened');
+        S.under.plates=Object.fromEntries(Object.keys(a.CONFIG.UNDERGROUND.LOOT.PLATES).slice(1).map(k=>[k,1]));
+        if(!a.Underground.arceusOut())throw Error('plate pool expected');
+      }
       // Let the client restore unlocked story badges before measuring a stable roster.
       void a.Adventure.state;
       window.screen633='underground';
@@ -116,13 +126,13 @@ async function support(browser,fixed=false,change=''){
         })));
         return post.call(this,msg,...args);
       };
-    },fixed);
+    },{fixed,plates});
     await inject(page,s=>s
       .replace("const rows=['dark','crystal','volcanic'].map","const rows=['dark','crystal','volcanic','ancient'].map")
       .replace("await batch8('prepare');",`
         window.status689=()=>({busy:busy8,note:note8});
         window.offer689={pcp:'readSupport689',owner:offer8.owner,day:offer8.day,stamp:offer8.stamp,goal:offer8.goal,rows};
-        window.prepare689=async()=>{await batch8('prepare');return {ok:ticket8?.prepared,note:note8,picks:ticket8?.rows.map(r=>({bay:r.bay,team:r.team,bonus:r.guest?.bonus}))}};
+        window.prepare689=async()=>{await batch8('prepare');return {ok:ticket8?.prepared,note:note8,picks:ticket8?.rows.map(r=>({bay:r.bay,team:r.team,bonus:r.guest?.bonus,fixed:r.fixed252}))}};
         window.current689=()=>({snapshot:snapshot20(),stamp:PCP.ugRoster(snapshot20()).stamp(),fl:snapshot20()?.ugLend440,owner:PCP.ugOwner(snapshot20())});
         return offer689;`)
       );
@@ -139,7 +149,7 @@ async function support(browser,fixed=false,change=''){
     assert(result?.ok,JSON.stringify({result,requests:requests.length,errors:page.errors}));
     assert(!/guest|LocalName|trainer|seed|f:|lend440-/.test(JSON.stringify(result)));
     assert.equal(result.rows.length,4);
-    assert.equal(result.sequence,fixed?3:null);
+    assert.equal(result.sequence,fixed?(plates?6:3):null);
     assert.equal(result.checked689,fixed?24:undefined);
     assert(requests.every(r=>r.turns===(fixed?4:undefined)));
     assert(result.borrow>0);
@@ -152,7 +162,7 @@ async function support(browser,fixed=false,change=''){
     assert.deepEqual(await page.evaluate(()=>saved633().eventTeams),before);
     assert.equal((await page.evaluate(()=>browser.runtime.sendMessage({...offer689,owner:'wrong'}))).ok,false);
     assert.equal((await page.evaluate(()=>browser.runtime.sendMessage({...offer689,stamp:'stale'}))).ok,false);
-    if(fixed&&!change){
+    if(fixed&&!change&&!plates){
       const savedBefore=await page.evaluate(()=>saved633().eventTeams);
       await showPanel(page,browser);
       assert.deepEqual(await page.evaluate(()=>saved633().eventTeams),savedBefore);
@@ -167,7 +177,7 @@ async function support(browser,fixed=false,change=''){
     if(fixed){
       const order=await page.locator('[data-order689]').first().textContent();
       assert(order.includes(result.rows.map(r=>(r.bay+1)+' 号').join(' → ')),order);
-      if(!change)assert.notDeepEqual(result.rows.map(r=>r.bay),[0,1,2,3]);
+      if(!change&&!plates)assert.notDeepEqual(result.rows.map(r=>r.bay),[0,1,2,3]);
     }
     for(const r of prepared.picks){
       assert.deepEqual(saved['under:'+r.bay],r.team);
@@ -184,6 +194,7 @@ async function support(browser,fixed=false,change=''){
         const G=client633.Game;
         if(change==='withdraw')Cloud.friends.list=[];
         if(change==='sequence')G.S.under.n++;
+        if(change==='plates')G.S.under.plates[Object.keys(client633.CONFIG.UNDERGROUND.LOOT.PLATES)[0]]=1;
         if(change==='xp')G.getMon(picks[0].team.find(u=>!u.startsWith('f:'))).xp++;
         if(change==='taste'){
           const guest=picks.flatMap(r=>r.team).find(u=>u.startsWith('f:')).split(':');
@@ -224,6 +235,22 @@ async function support(browser,fixed=false,change=''){
       assert.equal(got.n,result.sequence+4);
       assert.deepEqual(got.slots,prepared.picks.map((r,i)=>[r.bay,r.team,result.rows[i].floor,r.bonus||0]));
       assert.deepEqual(got.used.sort(),[...old,...all.filter(u=>u.startsWith('f:'))].sort());
+      if(plates){
+        const actual=await page.evaluate(()=>client633.Game.S.under.slots.map(x=>{
+          const l=client633.Underground.lootSum(x,x.res.floors);
+          return [l.money,l.shards,l.geodes,l.plates.length,l.fossils.length];
+        }));
+        let left=1;
+        for(const [i,row] of prepared.picks.entries()){
+          const f=row.fixed,l=f.loot,v=l.totals252;
+          assert.equal(f.platesLeft689,left);
+          assert.deepEqual([v.money,v.shards,l.geo,v.plate,v.fossil],actual[i],'actual drop on trip '+(i+1));
+          left-=v.plate;
+        }
+        assert.equal(left,0);
+        assert.equal(actual[0][3],1,'the first team depleted the pool');
+        console.log('PASS final plate and three further drops',browser.browserType().name(),JSON.stringify(actual));
+      }
       console.log('PASS four native receipts',browser.browserType().name(),JSON.stringify(got.slots.map(([b,t,n,f])=>[b,n,f])));
     }
     assert(!page.errors.length,page.errors.join('\n'));
@@ -234,6 +261,8 @@ async function support(browser,fixed=false,change=''){
   for(const name of process.argv.slice(2).length?process.argv.slice(2):['chromium','firefox']){
     const b=await play[name].launch({headless:true});
     try{
+      await support(b,true,'',true);await support(b,true,'plates',true);
+      if(process.env.PCP_PLATES_ONLY)continue;
       await support(b);await support(b,true);
       for(const change of ['withdraw','sequence','xp','taste'])await support(b,true,change);
     }finally{await b.close()}
