@@ -367,21 +367,30 @@
       }
     }
     if(target.length>size)throw Error('队伍格数或成员重复异常');
-    for(let i=0;i<target.length;i++)if(target.indexOf(target[i])!==i)throw Error('队伍格数或成员重复异常');
-    if(current.every((u,i)=>u===(target[i]||'')))return [];
+    let first=0;
+    for(let i=0;i<target.length;i++){
+      if(target.indexOf(target[i])!==i)throw Error('队伍格数或成员重复异常');
+      if(i===first&&current[i]===(target[i]||''))first++;
+    }
+    if(first===target.length){
+      let i=first;
+      while(i<size&&current[i]==='')i++;
+      if(i===size)return [];
+    }
     const borrowed=u=>!!(u.startsWith('f:')||members?.get(u)?.borrowed);
     const gap=current.indexOf(''),active=gap<0?current:current.filter(Boolean);
     const canUse=ids=>{
       let guests=0;
-      const team=[];
-      for(const uid of ids){
-        const m=members.get(uid);
+      const team=new Array(ids.length);
+      for(let i=0;i<ids.length;i++){
+        const uid=ids[i],m=members.get(uid);
         if(!m||!daily&&(uid.startsWith('f:')||m.borrowed)&&++guests>1)return false;
-        team.push(m);
+        team[i]=m;
       }
       return legalTeam(team);
     };
-    if(active.some((u,i)=>active.indexOf(u)!==i)||!target.every(Boolean))throw Error('队员或上场条件已变化');
+    for(let i=0;i<active.length;i++)if(active.indexOf(active[i])!==i)throw Error('队员或上场条件已变化');
+    if(!target.every(Boolean))throw Error('队员或上场条件已变化');
     // For two disjoint full rows, a legal union proves the target and all
     // intermediate teams. All picker constraints here are upper bounds or
     // pair exclusions. Retain the individual checks when the union fails.
@@ -393,13 +402,13 @@
     // A valid target also proves every prefix valid. Append directly to
     // compact rows and avoid constructing two difference lists for one edit.
     if(legalTeam&&!daily&&target.length===size){
-      let first=0;
-      while(first<size&&current[first]===target[first])first++;
-      if(first===active.length){
-        const ops=[],row=current.slice();
+      // Disjoint legal full rows also need only a forward pass when
+      // there is no earlier loan to place on the already open tab.
+      if(first===active.length||union&&!loanFirst){
+        const type=union?'replace':'add',ops=[],row=current.slice();
         for(let i=first;i<size;i++){
           const uid=row[i]=target[i];
-          ops.push({type:'add',uid,to:i,expected:row.slice()});
+          ops.push({type,uid,to:i,expected:row.slice()});
           if(!path)break;
         }
         return ops;

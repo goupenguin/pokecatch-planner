@@ -2865,8 +2865,18 @@ C.canAdd=(team,m,rule={})=>{
 // Check each member once. Keep UID identity separate from species keys:
 // a normal and a shiny may coexist unless this is an elite or shared form.
 C.teamLegal=(team,rule={})=>{
-  // Real lineups have at most ten seats. A pair of short arrays avoids a
-  // hash table for each intermediate team, even for a two-card comparison.
+  // With one Mega and no legend quota the two- and three-seat rules
+  // reduce to pairs. Keep identity, form, color and exclusion checks.
+  if((team.length===2||team.length===3)&&(rule.maxMega??1)===1&&rule.maxLeg==null&&!rule.legNoShiny){
+    const a=team[0].m||team[0],b=team[1].m||team[1];
+    const x=C.teamKey(a.i,a.s,rule),y=C.teamKey(b.i,b.s,rule);
+    if(x===y||b.u!=null&&String(a.u)===String(b.u)||C.apart(a.i,b.i))return false;
+    if(team.length===2)return true;
+    const c=team[2].m||team[2],z=C.teamKey(c.i,c.s,rule);
+    return x!==z&&y!==z&&(c.u==null||String(c.u)!==String(a.u)&&String(c.u)!==String(b.u))&&
+      !C.apart(a.i,c.i)&&!C.apart(b.i,c.i);
+  }
+  // Real lineups have at most ten seats. Use short arrays for larger teams.
   const keys=[],uids=[];
   let restricted,megas=0,legends=0;
   for(const x of team){
