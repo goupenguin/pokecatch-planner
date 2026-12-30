@@ -75,6 +75,27 @@ assert(!F.daily654({...snap,program8:{day,candy:'fire'}},'rock',plans,strong));
 assert(F.keepProof654(snap,'rock',deep,strong));
 assert(F.keepProof654(snap,'rock',strong,weak));
 assert(!F.keepProof654(snap,'rock',weak,strong));
+// Older measured teams can lack the graduation comparison. It is additional
+// context, never a reason to throw away a stronger result at equal depth.
+for(const n of [12,32,256]){
+  const prior={...proof(old,95,n),graduation654:undefined};
+  assert(F.keepProof654(snap,'rock',prior,proof(target,85,n)),'more candy at '+n);
+  assert(F.keepProof654(snap,'rock',{...proof(old,99,n),graduation654:null},proof(target,95,n)),'more floors at '+n);
+  assert(!F.keepProof654(snap,'rock',prior,proof(target,95,n)),'graduate breaks a tie');
+  assert(!F.keepProof654(snap,'rock',prior,proof(old,95,n)),'same result can gain context');
+  assert(F.keepProof654(snap,'rock',{...proof(target,95,n),graduation654:null},proof(old,95,n)),'keep graduate in a tie');
+  assert(!F.keepProof654(snap,'rock',{...prior,receipts:[]},proof(target,85,n)));
+  assert(!F.keepProof654(snap,'rock',{...prior,key414:'stale'},proof(target,85,n)));
+  assert(!F.keepProof654(snap,'rock',prior,proof(target,96,n)));
+  const steady={...proof(old,35,n),graduation654:null},swing=proof(target,35,n);
+  swing.floors[0]=30;swing.floors[1]=40;swing.lo=30;swing.hi=40;
+  swing.receipts=swing.floors.map(f=>F.predictRewards(f));
+  assert.equal(F.rewardScore(steady.floors).mean,F.rewardScore(swing.floors).mean);
+  assert(F.keepProof654(snap,'rock',steady,swing),'better minimum at '+n);
+}
+const mismatch={...res,rows314:[{team:res.team,floors:[91,...res.floors.slice(1)]}]};
+assert(!F.daily654(snap,'rock',{...plans,k:{res:mismatch}},null));
+assert.deepEqual(F.daily654(snap,'rock',{...plans,k:{res:mismatch}},weak).team,weak.team);
 assert.deepEqual(F.daily654(saved,'rock',null,deep).team,target);
 const challenger=target.slice().reverse();
 const deepRes=F.final314(base,[run(old,92,32),run(challenger,90,32),run(target,92,32)],ref);

@@ -1129,8 +1129,8 @@ async function batch453(job,r,n,{store,signal,progress,valid,attached,onCurrent,
     if(!team)return;
     onCurrent(team);onCurrent=null;
   }
-  function settle(index,data){
-    const cur=targets[index],result=data&&PCF.settle314(cur.team,data,n);
+  function settle(index,data,restored){
+    const cur=targets[index],result=restored||data&&PCF.settle314(cur.team,data,n);
     if(!result)throw Error('逐趟奖励与游戏结算未对上，已停止推荐。');
     checkpoints[index]?.record(data);
     Object.assign(cur,{score:result.avg,floors:result.floors,receipts:data.receipts,pay:G.PCGraduate.candyPay(PCF,result.floors),reward:result.payout.mean,rewardLow:result.payout.low});
@@ -1142,7 +1142,7 @@ async function batch453(job,r,n,{store,signal,progress,valid,attached,onCurrent,
   }
   for(let index=0;index<targets.length;index++){
     const cp=checkpoints[index];
-    if(cp?.count===n)settle(index,cp.prefix);
+    if(cp?.count===n)settle(index,cp.prefix,cp.settled);
     else{
       (plan.before.has(targets[index])?queue:training).push(index);
       remaining+=n-(cp?.count||0);

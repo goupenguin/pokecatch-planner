@@ -1317,7 +1317,7 @@ F.replay404=(snap,mons,day,type,n,storage)=>{
   const key=P.inputHash(sig)+'-'+P.inputHash([...sig].reverse().join(''));
   const name='pcpCandyReplay404_'+key;
   const valid=(r,count)=>Array.isArray(r?.floors)&&Array.isArray(r?.receipts)&&count>0&&count<=256&&F.settle314(mons,r,count);
-  let prefix=null,indexed=false;
+  let prefix=null,indexed=false,settled=null;
   function history(row,size){
     const value={floors:row.floors.slice(0,size),receipts:row.receipts.slice(0,size).map(x=>({...x}))};
     if(typeof row.source450==='string'){
@@ -1328,9 +1328,13 @@ F.replay404=(snap,mons,day,type,n,storage)=>{
   }
   function load(data){
     const row=data?.[name];
-    if(row?.key!==key||!valid(row,row.floors?.length))return 0;
+    const result=row?.key===key&&valid(row,row.floors?.length);
+    if(!result)return 0;
     const size=Math.min(n,row.floors.length);
     prefix=history(row,size);
+    // Reuse the check only for the exact sample count it covered. A longer
+    // run still needs its own 12/32-trial prefix scored separately.
+    settled=size===n&&size===row.floors.length?{...result,floors:prefix.floors}:null;
     return size;
   }
   function record(r){
@@ -1342,7 +1346,7 @@ F.replay404=(snap,mons,day,type,n,storage)=>{
     try{storage?.set({[name]:{key,...prefix}})?.catch?.(()=>{})}catch{}
     return true;
   }
-  return {key,name,load,record,get prefix(){return prefix},get count(){return prefix?.floors.length||0}};
+  return {key,name,load,record,get prefix(){return prefix},get settled(){return settled},get count(){return prefix?.floors.length||0}};
 };
 F.compareSettled450=(a,b)=>(a.payout?.mean??a.reward)-(b.payout?.mean??b.reward)||
   (a.payout?.low??a.rewardLow??0)-(b.payout?.low??b.rewardLow??0)||(a.avg??a.score)-(b.avg??b.score);
@@ -1426,13 +1430,14 @@ F.daily654=(snap,type,plans,proof,checked)=>{
   if(currentType&&currentType!==type)return null;
   const measured=checked===undefined?P.checkedTeam403(snap,'candy',type,null,proof):checked;
   const pick=measured?.floors?.length===measured?.trials314&&measured?.trials314?measured:null;
-  const entry=plans?.[plans?.['last|candy|'+type]?.key],r=entry?.res;
+  const entry=plans?.[plans?.['last|candy|'+type]?.key],r=entry?.res,first=r?.rows314?.[0];
   const current=r&&(r.eventSignature===P.eventSignature(snap,'candy')||
     r.before495!==undefined&&P.savedCandy495(snap,r.team)&&r.eventSignature===P.eventSignature(snap,'candy',r.before495));
   if(!current||r.kind!=='candy'||r.type!==type||r.preview314||r.pending314||r.failed314||
       ![12,32,256].includes(r.trials314)||!Array.isArray(r.floors)||r.floors.length!==r.trials314||
-      !r.floors.every(f=>Number.isInteger(f)&&f>=0)||!Array.isArray(r.team)||r.team.length!==6||
-      r.avg!==r.floors.reduce((a,b)=>a+b,0)/r.trials314||!F.same654(r.team,r.rows314?.[0]?.team)||
+      !Array.isArray(first?.floors)||first.floors.length!==r.trials314||
+      !r.floors.every((f,i)=>Number.isInteger(f)&&f>=0&&f===first.floors[i])||
+      r.avg!==r.floors.reduce((a,b)=>a+b,0)/r.trials314||!F.same654(r.team,first.team)||
       !r.stamp150||r.stamp150!==P.candyStamp150(snap,r.team)||
       !P.eventDaily(snap,'candy').left||P.raidGuard106(snap).held.some(id=>r.team.some(u=>String(u)===String(id))))return pick||null;
   if(pick){
@@ -1459,7 +1464,10 @@ F.keepProof654=(snap,type,old,next)=>{
   const current=F.daily654(snap,type,null,old);
   if(!current)return false;
   if(old.n>next.n)return true;
-  if(!old.graduation654&&next.graduation654)return false;
+  // Enrich an identical measurement. A graduation comparison on its own
+  // cannot supersede a better payout, a better minimum or more floors.
+  if(!old.graduation654&&next.graduation654&&F.same654(old.team,next.team)&&
+     old.floors.every((f,i)=>f===next.floors[i]))return false;
   return F.first681({payout:F.rewardScore(old.floors),avg:old.score,team:old.team},
     {payout:F.rewardScore(next.floors),avg:next.score,team:next.team},next.graduation654||old.graduation654,snap);
 };
