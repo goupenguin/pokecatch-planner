@@ -15916,13 +15916,56 @@ let liveEta33;
   // 轻量即时读档缓存：游戏 ys() 每 3 秒才写一次 localStorage，而 Mega.drop / restartChapter(qe) 会同步写盘；
   // 仅在 localStorage 原文比 worker 更新时才同步解一次，零重复解析，彻底消除 1000ms 读档延迟与重置后旧 nodes 双重重置风险。
   let arRawStr=null,arRawObj=null;
+  // The game saves once per native gesture. Reuse only a byte-identical
+  // box. Trainer, encounters, occupied slots and loans are live on every read.
+  let readSwitch689=null;
+  function beginSwitchRead689(signal){
+    if(!signal||signal.aborted)return;
+    const marker='@pcp-switch-box';
+    let last,save,encoded,at=-1,misses=0;
+    function parse(raw){
+      if(raw===last)return save;
+      if(save?.trainer?.id&&last.length>=8192&&misses<2){
+        const key=save.fmt===2&&save.mz?'mz':'mons',box=save[key];
+        const rows=key==='mz'?box?.m:box;
+        if(Array.isArray(rows)&&rows.length>60){
+          const prefix='"'+key+'":';
+          if(!encoded){
+            encoded=prefix+JSON.stringify(box);
+            at=last.indexOf(encoded);
+          }
+          const offset=at<0?-1:raw.startsWith(encoded,at)?at:raw.indexOf(encoded);
+          if(offset>=0){
+            const head=raw.slice(0,offset+prefix.length),tail=raw.slice(offset+encoded.length);
+            // Nested fields and escaped or duplicate keys must not impersonate
+            // the root field. Fall back to a full read on any ambiguity.
+            if(!head.includes(marker)&&!tail.includes(marker)&&!head.includes('\\u')&&!tail.includes('\\u')){
+              const next=JSON.parse(head+'"'+marker+'"'+tail);
+              if(next?.[key]===marker&&(key==='mz')===!!(next.fmt===2&&next.mz)&&
+                 next.trainer?.id===save.trainer.id&&next.trainer?.since===save.trainer.since){
+                next[key]=box;
+                at=offset;last=raw;save=next;
+                return save;
+              }
+            }
+          }
+          misses++;
+        }
+      }
+      const next=raw===fullSaveRaw566&&fullSavePlain689?fullSaveObj566:JSON.parse(raw);
+      last=raw;save=next;encoded=null;
+      return save;
+    }
+    readSwitch689=parse;
+    signal.addEventListener('abort',()=>{if(readSwitch689===parse)readSwitch689=null},{once:true});
+  }
   function arReadSave(kickWorker=true,strict=false){
     const raw=rawSave();
     if(!raw)return strict?null:parsedSave();
     if(raw===saveRaw&&saveObject&&saveApplied===saveSequence)return saveObject;
     if(raw===arRawStr&&arRawObj)return arRawObj;
     try{
-      const S=JSON.parse(raw);
+      const S=typeof readSwitch689==='function'?readSwitch689(raw):JSON.parse(raw);
       arRawStr=raw;
       arRawObj={adv:S.adv,roam:S.roam,team:S.team,mega:S.mega,trainer:S.trainer,stats:S.stats,wildN:S.wildN,dex:S.dex,mons:S.mons,mz:S.mz,eventTeams:S.eventTeams,ugLend440:S.fl?PCP.ugLendSave440(S.fl):null,_fresh:true,
         items:PCP.questItems(S),questRoad672:S.road,pension:S.pension,under:S.under,buffs:{roam:S.buffs?.roam},
@@ -16314,12 +16357,16 @@ let liveEta33;
     return count===saved.length&&count>0;
   }
   function slotUid620(slot){return slot&&!slot.classList?.contains('evt-gone')?slot.dataset.uid||'':''}
-  let fullSaveRaw566=null,fullSaveObj566=null;
+  let fullSaveRaw566=null,fullSaveObj566=null,fullSavePlain689=false;
   function readFullSaveForTeam(){
     const raw=rawSave();
     if(raw){
       if(raw===fullSaveRaw566&&fullSaveObj566)return fullSaveObj566;
-      try{const p=JSON.parse(raw),u=PCP&&PCP.unpack?PCP.unpack(p):p;fullSaveRaw566=raw;fullSaveObj566=u;return u}catch(err){swallow588('team.save',err)}
+      try{
+        const p=readSwitch689?readSwitch689(raw):JSON.parse(raw),u=PCP&&PCP.unpack?PCP.unpack(p):p;
+        fullSaveRaw566=raw;fullSaveObj566=u;fullSavePlain689=p===u;
+        return u;
+      }catch(err){swallow588('team.save',err)}
     }
     return parsedSave();
   }
@@ -16735,6 +16782,7 @@ let liveEta33;
     const switchAc679=typeof AbortController==='function'?new AbortController():null;
     let switchStyle679=false;
     if(typeof switchingPicker679!=='undefined')switchingPicker679=picker;
+    if(typeof beginSwitchRead689==='function')beginSwitchRead689(switchAc679?.signal);
     if(switchAc679&&typeof smooth74!=='undefined')try{smooth74?.beginFeed646?.(switchAc679.signal)}catch(err){swallow588('team.render',err)}
     try{
       // The native raid ally button opens on the lending tab. Its PC grid
@@ -17042,6 +17090,7 @@ let liveEta33;
     if(!(lease20=autoTake('set-team',30000)))return {ok:false,msg:'其他操作进行中，请稍后再试'};
     setTeamBusy=true;if(typeof switchingTeam679!=='undefined')switchingTeam679=true;
     const teamAc679=typeof AbortController==='function'?new AbortController():null;
+    beginSwitchRead689(teamAc679?.signal);
     if(teamAc679&&typeof smooth74!=='undefined')try{smooth74?.beginFeed646?.(teamAc679.signal)}catch(err){swallow588('team.render',err)}
     let cancelled=false,search=null,oldQuery='',changed=false;
     const until=Date.now()+24000,partyOwner=owner179(S);

@@ -60,11 +60,14 @@ async function sample(h,browser,kind,label,round){
       if(kind==='form')picked.splice(1,1,g.find(m=>m.id===70091));
       const wanted=picked.map(m=>m.uid),ids=picked.map(m=>m.id);
       const start=performance.now(),now=()=>Math.round(performance.now()-start);
-      let triggered=false,flushes=0,parses=0,unpacks=0;
+      let triggered=false,flushes=0,parses=0,chars=0,boxes=0,unpacks=0;
       const parse=JSON.parse,unpack=PCP.unpack;
       JSON.parse=function(s,...args){
         const out=parse.call(this,s,...args);
-        if(out?.trainer&&(out?.mons||out?.mz))parses++;
+        if(out?.trainer&&(out?.mons||out?.mz)){
+          parses++;chars+=s.length;
+          if(Array.isArray(out?.mons)||Array.isArray(out?.mz?.m))boxes++;
+        }
         return out;
       };
       PCP.unpack=function(x,...args){
@@ -115,7 +118,7 @@ async function sample(h,browser,kind,label,round){
       const result=await test633.party(wanted,ids);
       JSON.parse=parse;PCP.unpack=unpack;
       return {result,ms:now(),queries,moves,scroll:steps.length,ids,wanted,saved:saved633().team,
-        initialMode,finalMode:mode.classList.contains('on'),flushes,parses,unpacks,
+        initialMode,finalMode:mode.classList.contains('on'),flushes,parses,chars,boxes,unpacks,
         sameSort:sort===G.S.pcSort&&order===JSON.stringify(G.S.pcOrder),
         original:orig,triggered,initialQuery,restored:search.value,
         slots:[...document.querySelectorAll('#team-slots > .slot')].map(s=>s.dataset.uid)};
@@ -133,6 +136,7 @@ async function sample(h,browser,kind,label,round){
       if(['deep','filter-switch','fresh'].includes(kind))assert.equal(m.flushes,2);
       if(['takeover','fallback'].includes(kind))assert.equal(m.flushes,0);
       if(kind==='fresh')assert.equal(m.unpacks,0,'current snapshot and final receipt need no full decode');
+      if(['deep','fresh','mixed','near'].includes(kind))assert(m.boxes<=1,'ordinary six drops decoded '+m.boxes+' full boxes');
     }
     if(['changed','takeover','withdraw','account','wild','filter-switch'].includes(kind)){
       if(kind==='account')assert.match(m.result.msg,/切换/);
@@ -153,7 +157,7 @@ async function sample(h,browser,kind,label,round){
       }
     }
     console.log('PASS',label,browser.browserType().name(),kind,round,m.ms,'ms',m.queries.length,'inputs',m.moves.length,'moves',
-      JSON.stringify({parses:m.parses,unpacks:m.unpacks,flushes:m.flushes,first:m.moves[0]?.[0],...times}));
+      JSON.stringify({parses:m.parses,chars:m.chars,boxes:m.boxes,unpacks:m.unpacks,flushes:m.flushes,first:m.moves[0]?.[0],...times}));
   }finally{await p.close()}
 }
 (async()=>{
