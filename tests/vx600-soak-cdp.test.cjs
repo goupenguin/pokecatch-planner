@@ -222,14 +222,27 @@ async function soak(browser,name) {
   await cdp.send('Performance.enable');
   await page.context().route('**/*',offline);
   await page.clock.install({time:start-10000});
-  await page.clock.pauseAt(start);
+  // The home screen is painted on a scheduled frame. Give the panel a
+  // short virtual warm-up, ending at the same time as the game fixture.
+  const startupMs=game?0:5000;
+  await page.clock.pauseAt(start-startupMs);
   await page.addInitScript(init,{fixture:game?save:snap,version:manifest.version,game});
   await page.goto(origin+(game?'/':'/planner.html'));
   const scripts=manifest.content_scripts[0].js.slice(0,manifest.content_scripts[0].js.indexOf('hud-health.js')+1);
   if (game) {
     await installGame(page,scripts);
   } else {
-    await page.waitForFunction(()=>document.querySelector('#main[data-page=home] .home105'),null,{timeout:5000});
+    // Local JSON and IndexedDB complete on the browser's own scheduler.
+    // Pump actual UI frames while waiting, then line up the first cycle.
+    const home=page.locator('#main[data-page=home] .home105');
+    let remaining=startupMs;
+    while(remaining>0&&!await home.count()){
+      await page.clock.runFor(50);remaining-=50;
+      if(!await home.count())await page.waitForTimeout(25);
+    }
+    if(remaining)await page.clock.fastForward(remaining);
+    assert.ok(await home.count(),'home screen did not finish loading');
+    assert.equal(await page.evaluate(()=>Date.now()),start);
   }
   let tabs=0, injections=0;
   const rows=[];
