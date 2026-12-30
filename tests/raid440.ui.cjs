@@ -124,6 +124,7 @@ async function planner(){
   assert.equal(await p.locator('[data-tier417]').count(),0);
   await tap(ordinary);
   await p.locator('#bdetail').waitFor({state:'detached'});
+  await tap(p.locator('details[data-fold="chapter699"]>summary'));
   await tap(p.locator('.bmini[data-bo]').first());
   await p.locator('.bgrid2 #bdetail').waitFor();
   assert.equal(await p.locator('[data-tier417]').count(),0);

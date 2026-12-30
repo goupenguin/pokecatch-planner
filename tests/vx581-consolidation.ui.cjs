@@ -147,6 +147,7 @@ function makeSampleSave() {
 
         // 4. Dex collection-advanced no longer embeds duplicate tradeGuide107
         await page.click('#tabs button[data-t="dex"]');
+        await page.locator('[data-fold=dex-filter699]>summary').click();
         await page.waitForSelector('details[data-fold="collection-advanced"]');
         await page.locator('details[data-fold="collection-advanced"] > summary').click();
         await page.waitForSelector('details[data-fold="collection-advanced"] [data-collection-lazy][data-ready="1"]');

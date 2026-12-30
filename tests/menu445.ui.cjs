@@ -40,6 +40,7 @@ async function run(browser,engine,width,height){
   const q=s=>page.locator(s),tap=s=>q(s)[width<1000?'tap':'click']();
   const show=async(kind,same=false)=>{
     await page.evaluate(([k,s])=>PCP_APP.fixture445(k,s),[kind,same]);
+    if(!await q('[data-fold=dex-filter699]').evaluate(e=>e.open))await tap('[data-fold=dex-filter699]>summary');
     if(!await q('.check-home').evaluate(e=>e.open))await tap('.check-home>summary');
   };
   async function check(name,selector){
