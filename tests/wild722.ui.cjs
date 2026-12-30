@@ -111,13 +111,19 @@ const cases={
     assert(!wrong,'out of order '+wrong?.title+' '+wrong?.chance);
     assert(rows.every(r=>r.text.includes(r.chance+'%')||r.text.includes(r.chance.toFixed(1)+'%')));
   },
-  async number({tap,loc,sort,allRows,items,shot,page}){
+  async number({tap,wait,loc,sort,allRows,items,shot,page}){
     await tap(period(2));await sort('number');
     const rows=await allRows();assert(rows.length>60);
     assert(rows.every((x,i)=>!i||x.dex>=rows[i-1].dex),'form code used as dex number');
     assert(rows.every(x=>x.number===x.dex),'number missing from list');
     assert(rows.some(x=>x.id===20101&&x.number===201)&&rows.some(x=>x.id===59201&&x.number===592));
-    await page.fill('#wild-search','201');await loc('.wild-grid [data-wid="20101"]').waitFor();
+    for(const q of ['201','#201','２０１']){
+      await page.fill('#wild-search',q);await loc('.wild-grid [data-wid="20101"]').waitFor();
+      assert((await allRows()).every(x=>x.dex===201));
+    }
+    await tap(queue);await wait('#ws-queue');assert.equal(await loc('#wild-results').count(),0);
+    await tap(queue);await wait('#ws-sort');assert.equal(await loc('#wild-search').inputValue(),'２０１');
+    assert.equal(await loc('#ws-sort').inputValue(),'number');
     await shot('form');await tap('.wild-grid [data-wid="20101"] [data-wq-add]');
     assert.deepEqual((await items()).map(x=>[x.formId,x.at]),[[20101,6021]]);
   },
