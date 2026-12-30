@@ -43,7 +43,14 @@ async function showPanel(game,browser){
     assert.match(note,/图鉴/);
     for(const [width,height] of [[390,844],[820,1180],[1280,800]]){
       await p.setViewportSize({width,height});
-      await card.evaluate(el=>{el.scrollIntoView({block:'start'});scrollBy(0,-96)});
+      await card.evaluate(el=>{
+        el.scrollIntoView({block:'start'});
+        const bottom=Math.max(0,...['header','#tabs'].map(q=>{
+          const node=document.querySelector(q);
+          return node&&['fixed','sticky'].includes(getComputedStyle(node).position)?node.getBoundingClientRect().bottom:0;
+        }));
+        if(bottom>0)scrollBy(0,-bottom-6);
+      });
       const bad=await card.evaluate(r=>[r,...r.querySelectorAll('*')].filter(n=>n.clientWidth&&n.scrollWidth>n.clientWidth+1).map(n=>n.className));
       assert.deepEqual(bad,[]);
       const dir=path.resolve('dist/ug689');
@@ -59,7 +66,7 @@ async function showPanel(game,browser){
     console.log('PASS actual panel',browser.browserType().name(),'four rows, refresh, 3 viewports',note.slice(0,80));
   }finally{await p.close()}
 }
-async function support(browser,fixed=false){
+async function support(browser,fixed=false,change=''){
   const width=390,height=844;
   const page=await open(browser,width,height);
   try{
@@ -78,6 +85,8 @@ async function support(browser,fixed=false){
       S.fl.fp={guest3:[1,list[3].since]};
       S.fl.used={'f:guest3:p0':1,'f:guest3:old':1,'f:guest1:p0':1};
       S.under.extra=3;S.under.next.push('ancient');
+      // Let the client restore unlocked story badges before measuring a stable roster.
+      void a.Adventure.state;
       window.screen633='underground';
       a.Cloud.friends.test?.(list);
       window.Cloud={friends:{list,loaded:true,isTest:true}};
@@ -109,7 +118,7 @@ async function support(browser,fixed=false){
     await inject(page,s=>s
       .replace("const rows=['dark','crystal','volcanic'].map","const rows=['dark','crystal','volcanic','ancient'].map")
       .replace("await batch8('prepare');",`
-        window.plan689={plan:rows};window.snapOriginal689=s;
+        window.status689=()=>({busy:busy8,note:note8});
         window.offer689={pcp:'readSupport689',owner:offer8.owner,day:offer8.day,stamp:offer8.stamp,goal:offer8.goal,rows};
         window.prepare689=async()=>{await batch8('prepare');return {ok:ticket8?.prepared,note:note8,picks:ticket8?.rows.map(r=>({bay:r.bay,team:r.team,bonus:r.guest?.bonus}))}};
         window.current689=()=>({snapshot:snapshot20(),stamp:PCP.ugRoster(snapshot20()).stamp(),fl:snapshot20()?.ugLend440,owner:PCP.ugOwner(snapshot20())});
@@ -139,7 +148,7 @@ async function support(browser,fixed=false){
     assert.deepEqual(await page.evaluate(()=>saved633().eventTeams),before);
     assert.equal((await page.evaluate(()=>browser.runtime.sendMessage({...offer689,owner:'wrong'}))).ok,false);
     assert.equal((await page.evaluate(()=>browser.runtime.sendMessage({...offer689,stamp:'stale'}))).ok,false);
-    if(fixed){
+    if(fixed&&!change){
       const savedBefore=await page.evaluate(()=>saved633().eventTeams);
       await showPanel(page,browser);
       assert.deepEqual(await page.evaluate(()=>saved633().eventTeams),savedBefore);
@@ -160,32 +169,52 @@ async function support(browser,fixed=false){
     assert(!all.includes('f:guest3:p0')&&!all.includes('f:guest1:p0'));
     assert(all.filter(u=>u.startsWith('f:guest3:')).length<=1);
     assert.equal(await page.evaluate(()=>requests689.flat().length),already,'prepare reuses the preview after checking live cards');
+    if(change){
+      await page.evaluate(({change,picks})=>{
+        const G=client633.Game;
+        if(change==='withdraw')Cloud.friends.list=[];
+        if(change==='sequence')G.S.under.n++;
+        if(change==='xp')G.getMon(picks[0].team.find(u=>!u.startsWith('f:'))).xp++;
+        if(change==='taste'){
+          const guest=picks.flatMap(r=>r.team).find(u=>u.startsWith('f:')).split(':');
+          Cloud.friends.list.find(f=>f.uid===guest[1]).lend.find(m=>m.u===guest[2]).taste={h:'atk',up:{spa:20}};
+        }
+        G.save();
+      },{change,picks:prepared.picks});
+      await page.locator('[data-batch8=send]').first().click();
+      await page.waitForFunction(()=>!status689().busy,null,{timeout:30000});
+      const end=await page.evaluate(()=>({...status689(),n:saved633().under.sent}));
+      assert.equal(end.n,0,JSON.stringify(end));
+      assert.match(end.note,/变化|核对|出发|核实/);
+      assert.deepEqual(page.errors,[]);
+      console.log('PASS',browser.browserType().name(),change,end.note);
+      return;
+    }
     if(fixed){
       const checked=await page.evaluate(async rows=>{
         const a=client633,G=a.Game,U=a.Underground,S=G.S,out=[];
         for(let i=0;i<rows.length;i++){
           const r=rows[i],party=S.eventTeams['under:'+r.bay].map(u=>G.getMon(u));
           const real=await U.simulate(party,U.themeOf(r.b),r.start,S.under.n+i);
-          const info={ids:party.map(m=>[m.id,m.level,m.rank,m.shiny]),night:snapOriginal689.bossNight,live:typeof a.DAYTIME?.night==='function'?a.DAYTIME.night():a.DAYTIME?.night};
-          if(r.floor!==real.floors){
-            const snap=snapOriginal689,D={};
-            for(const f of ['species','ug','rewards','story','xp','live','taste','evo','bloc','moves'])
-              D[f]=await (await fetch('/data/'+f+'.json')).json();
-            PCC.setData(D);
-            const sh={...PCC.shinyCtx(snap),ugXp123:PCC.candyRules(snap)};
-            const team=party.map(m=>m.lent?{i:m.id,l:m.level,r:m.rank,s:+m.shiny,u:m.uid,borrowed:true,sb:m.sb}:snap.mons.find(x=>x.u===m.uid));
-            const model=PCC.ugFixed252(r.b,team,sh,r.start,snap.seed,S.under.n+i,true);
-            const first=model.trace.findIndex((v,j)=>v[0]!==real.at[j]||party.some((t,k)=>v[k+1]!==Math.round(real.hp[t.uid][j]*100)));
-            Object.assign(info,{first,predicted:model.floor,at:model.trace[first],actual:[real.at[first],...party.map(m=>real.hp[m.uid][first])],
-              repeat:(await U.simulate(party,U.themeOf(r.b),r.start,S.under.n+i)).floors,
-              nightAlt:PCC.ugFixed252(r.b,team,{...sh,night:!sh.night},r.start,snap.seed,S.under.n+i).floor});
-          }
-          out.push([r.bay,r.floor,real.floors,info]);
+          out.push([r.bay,r.floor,real.floors]);
         }
         return out;
       },result.rows);
       console.log('Replays',JSON.stringify(checked));
       for(const [bay,expected,actual] of checked)assert.equal(actual,expected,JSON.stringify(checked));
+      const old=await page.evaluate(()=>Object.keys(saved633().fl.used));
+      await page.locator('[data-batch8=send]').first().click();
+      await page.waitForFunction(()=>!status689().busy,null,{timeout:30000});
+      const got=await page.evaluate(()=>{
+        const {under,fl}=saved633();
+        return {...status689(),sent:under.sent,n:under.n,used:Object.keys(fl.used),
+          slots:under.slots.map(x=>[x.bay,x.team,x.res.floors,Math.round((x.fb||0)*100)])};
+      });
+      assert.equal(got.sent,4,JSON.stringify(got));
+      assert.equal(got.n,result.sequence+4);
+      assert.deepEqual(got.slots,prepared.picks.map((r,i)=>[r.bay,r.team,result.rows[i].floor,r.bonus||0]));
+      assert.deepEqual(got.used.sort(),[...old,...all.filter(u=>u.startsWith('f:'))].sort());
+      console.log('PASS four native receipts',browser.browserType().name(),JSON.stringify(got.slots.map(([b,t,n,f])=>[b,n,f])));
     }
     assert(!page.errors.length,page.errors.join('\n'));
     console.log('PASS',browser.browserType().name(),width,JSON.stringify({borrow:result.borrow,gain:result.gain,workers:requests.length}));
@@ -194,6 +223,9 @@ async function support(browser,fixed=false){
 (async()=>{
   for(const name of process.argv.slice(2).length?process.argv.slice(2):['chromium','firefox']){
     const b=await play[name].launch({headless:true});
-    try{await support(b);await support(b,true)}finally{await b.close()}
+    try{
+      await support(b);await support(b,true);
+      for(const change of ['withdraw','sequence','xp','taste'])await support(b,true,change);
+    }finally{await b.close()}
   }
 })().catch(e=>{console.error(e);process.exitCode=1});
