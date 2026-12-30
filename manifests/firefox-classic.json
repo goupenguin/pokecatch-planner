@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "6.5.71",
-  "description": "闪光狙击直接看七期，点空期排序选宠，在我的队列里按顺序改选或取消。NPC 预报移到行情下，重开保留筛选，跨小时只补新增时段。",
+  "version": "6.5.72",
+  "description": "闪光狙击改选保留能赶上的目标，按图鉴号和出现率查找，标明跨区共用预约。对战塔区分可上场与后备，可按目标试算接下来两周。",
   "browser_specific_settings": {
     "gecko": {
       "id": "{b527ddfa-b202-4855-9cf2-3094e3c1ab10}",
