@@ -1798,6 +1798,12 @@ onWin('click',e=>{
   const uid=e.target?.closest?.('[data-uid]')?.dataset.uid;
   careClick=uid?{uid,at:performance.now()}:null;
 },true);
+// Adventure opens details by context menu or long press. A normal click on
+// this row switches the active fighter and must never be used to reopen it.
+for(const type of ['contextmenu','pointerdown'])onWin(type,e=>{
+  const uid=e.target?.closest?.('#screen-adventure.active #team-rail .tr-row[data-uid]')?.dataset.uid;
+  if(uid)careClick={uid,at:performance.now()};
+},true);
 function careUid(card){
   if(!careCards.has(card))careCards.set(card,careClick&&performance.now()-careClick.at<500?careClick.uid:null);
   return careCards.get(card);
@@ -2317,6 +2323,7 @@ function profileSnapshot185(view){
   }
   cleanup588(detach);
   const modalObs=observe588(window.MutationObserver,()=>{
+    if(active?.job&&!feedModal698(active))finish503(active,'游戏弹窗已变化，喂糖已停止');
     if(active?.box.isConnected&&active.candiesEl.isConnected&&active.action.isConnected)return;
     syncModal();
   });
@@ -2446,7 +2453,7 @@ function profileSnapshot185(view){
 
   function finish503(view,message=''){
     if(!view)return;
-    const hadJob=!!view.job;
+    const hadJob=!!view.job,promoting=view.job?.promoting;
     view.job?.controller.abort();
     view.job=null;
     if(hadJob&&feedBusy576){
@@ -2463,6 +2470,12 @@ function profileSnapshot185(view){
       schedule95();
     }
     view.message=message;
+    // If Firefox stopped delivering frames the last button must still leave
+    // the busy state. The next paint reconciles with the newest snapshot.
+    if(hadJob&&message&&view===active&&view.action.isConnected){
+      view.action.textContent=promoting?'升阶':'一键喂糖';
+      view.info.textContent=message;
+    }
     if(view===active)scheduleRefresh();
   }
   // Native card and team ETA share pcpCardLine615-<owner>. The panel planner stays yellow.
@@ -2494,6 +2507,76 @@ function profileSnapshot185(view){
         card.querySelector('.rk-btn')?.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
     });
   }
+  function verifyRank680(view){
+    const {card,member:m,owner}=view;
+    if(!m||!owner||active!==view||paused||pureAFK||dead()||document.hidden||navigator.onLine===false||
+       view.hold||!view.action.isConnected||!feedModal698(view)||target440(card)!==view.identity||
+       card.querySelector('.dc-tag.away')||reserve429.owner!==owner)return null;
+    const raw=rawSave();
+    if(!raw)return null;
+    try{
+      const tr=jsonSlice576(raw,'"trainer":');
+      if(tr){
+        if(PCP.ugOwner({seed:JSON.parse(tr.text)})!==owner)return 'owner';
+        const mon=extractMon576(raw,{uidTok:JSON.stringify(m.u)},m);
+        if(mon)return {l:mon.l,r:m.r};
+      }
+      const s=PCP.unpack(JSON.parse(raw));
+      if(PCP.ugOwner({seed:s?.trainer})!==owner)return 'owner';
+      const hit=s?.mons?.find(a=>String(a?.uid)===String(m.u));
+      if(hit&&hit.id===m.i&&!!hit.shiny===!!m.s&&(hit.rank||0)===m.r)return {l:hit.level,r:m.r};
+    }catch{return null}
+    return null;
+  }
+  function reopenRank698(view){
+    const {card,member:m}=view;
+    if(!view.reached100||view.reopened698||card.querySelector('.rk-btn')||switchingTeam679||
+       document.body.classList.contains('mon-sorting')||verifyRank680(view)?.l!==100||m.r>=5)return false;
+    const uid=String(m.u),attr='[data-uid="'+CSS.escape(uid)+'"]';
+    const from=()=>document.querySelector('#screen-team.active #team-slots > .slot.filled'+attr)||
+      document.querySelector('#screen-team.active #pc-grid .pc-cell:not(.away)'+attr)||
+      document.querySelector('#screen-adventure.active #team-rail .tr-row'+attr);
+    const slot=from(),close=card.closest('.mon-modal')?.querySelector('.dc-x');
+    if(!slot||!close||slot.closest('.dragging,.sorting,[inert]'))return false;
+    view.reopened698=true;
+    finish503(view);
+    close.click();
+    if(el588('modal-root')?.classList.contains('open')||slot!==from()||slot.dataset.uid!==uid)return false;
+    reopen691={uid,at:performance.now()};
+    if(slot.classList.contains('tr-row')){
+      // A secondary press clears the game's previous long-press latch. A
+      // primary press or a click here could select a fighter instead.
+      const options={bubbles:true,cancelable:true,button:2,pointerType:'mouse'};
+      slot.dispatchEvent(new PointerEvent('pointerdown',options));
+      slot.dispatchEvent(new MouseEvent('contextmenu',options));
+      slot.dispatchEvent(new PointerEvent('pointerup',options));
+    }else slot.click();
+    return true;
+  }
+  function cancelRank698(view){
+    view?.rankWait698?.abort();
+    if(view)view.rankWait698=null;
+  }
+  function waitRank698(view){
+    // The game refreshes details every 500 ms. Give it two chances, then
+    // refresh the exact card once. User input, interruptions and a late
+    // native button all take priority. No rank click or payment here.
+    if(view.rankScheduled698||view.job||view.hold||!view.member||!feedModal698(view))return;
+    view.rankScheduled698=true;
+    const ctrl=view.rankWait698=new AbortController();
+    const cancel=()=>cancelRank698(view);
+    for(const ev of ['pointerdown','wheel','keydown','pagehide','blur','pcp-interrupt200'])
+      onGlobal588(window,ev,cancel,{capture:true,passive:true,signal:ctrl.signal});
+    const timer=rawTimer588(()=>{
+      cancel();
+      if(active!==view||view.job||!view.reached100||view.card.querySelector('.rk-btn'))return;
+      if(!reopenRank698(view)&&active===view&&view.card.isConnected){
+        view.message='未显示升阶入口，请点升阶重试';
+        scheduleRefresh();
+      }
+    },1100);
+    ctrl.signal.addEventListener('abort',()=>cancelRaw588(timer),{once:true});
+  }
   function paint185(view){
     const {card,box,action}=view,snap=profileSnapshot185(view);
     const rank=RANKS[card.querySelector('.dc-hero .rk-n')?.textContent.trim()]||0;
@@ -2501,9 +2584,10 @@ function profileSnapshot185(view){
     const xpSpan=card.querySelector('.xpbar > span')?.textContent||'';
     const hasRkBtn=!!card.querySelector('.rk-btn');
     const xpMax576=/\S/.test(xpSpan)&&!parseLiveXp(xpSpan);
-    if(!xpMax576)view.reached100=false;
-    const cappedLow680=xpMax576&&rawLv>0&&rawLv<99&&!hasRkBtn&&!view.reached100&&!!card.querySelector('.dc-candy[disabled]');
-    const level=(rawLv>=99||hasRkBtn||view.reached100)&&xpMax576&&(hasRkBtn||card.querySelector('.dc-candy[disabled]'))?100:rawLv;
+    // The animated label may still be dozens of levels behind the final
+    // verified receipt. Manual feeding has no run503 completion callback.
+    const level=hasRkBtn||view.reached100?100:rawLv;
+    const cappedLow680=xpMax576&&level>0&&level<100&&!!card.querySelector('.dc-candy[disabled]');
     const red=view.mode615==='red',line=line615(view,rank);
     const manual=manualYellow676(view,rank);
     const head=manual?'红线 · 可一键喂糖':(red?'红线 ':'黄线 ')+line+' 级';
@@ -2542,11 +2626,18 @@ function profileSnapshot185(view){
       view.member=matches.length===1?matches[0]:null;
     }
     const full=level===100,rankBtn=card.querySelector('.rk-btn');
-    // The card observer receives the native insertion. Reveal it once, without
-    // polling forever when the game has not unlocked ranking.
+    if(full&&view.wasTraining698&&rank<5){
+      view.reached100=true;
+      view.wasTraining698=false;
+    }
+    if(level>0&&!full&&!cappedLow680)view.wasTraining698=true;
     if(full&&rankBtn&&view.reached100&&!view.job&&!view.hold){
+      cancelRank698(view);
       view.reached100=false;
+      view.message='';
       revealRank691(card);
+    }else if(full&&!rankBtn&&rank<5&&view.reached100&&snap&&view.owner===PCP.ugOwner(snap)){
+      waitRank698(view);
     }
     const locked615=!view.ready615||!!view.job||!snap||view.owner!==PCP.ugOwner(snap)||view.owner!==reserve429.owner;
     if(box.disabled!==locked615)box.disabled=locked615;
@@ -2561,7 +2652,7 @@ function profileSnapshot185(view){
     const disabled=!view.job&&!!reason;
     if(action.disabled!==disabled)action.disabled=disabled;
     const target=full?'100 级':(manual?'本次按黄线 '+line+' 级':head)+(line&&level>=line?' · 已达标':'');
-    const info=target+' · '+(view.message||reason||(full?'需游戏确认':view.job?'喂糖中':feedNote554(view,snap,level,line,rank)));
+    const info=target+' · '+(view.message||reason||(full?(rankBtn?'需游戏确认':'等待游戏显示升阶入口'):view.job?'喂糖中':feedNote554(view,snap,level,line,rank)));
     if(view.info.textContent!==info)view.info.textContent=info;
     if(view.rare.disabled!==!!view.job)view.rare.disabled=!!view.job;
     if(view.choice.hidden!==full)view.choice.hidden=full;
@@ -2575,7 +2666,7 @@ function profileSnapshot185(view){
     const id=m?.i||Number(card.querySelector('.dc-hero img.art')?.getAttribute('src')?.match(/\/(\d+)\.(?:gif|png|webp)/)?.[1])||0;
     const evoBtn=card.querySelector('.evo-btn');
     const canEvoDom=!!(evoBtn&&!evoBtn.disabled&&!evoBtn.hidden);
-    const canRkDom=!!(full&&rank<5&&rankBtn&&!rankBtn.disabled&&!rankBtn.hidden);
+    const canRkDom=full&&rank<5&&!view.action.disabled;
     const gtTile=card.querySelector('.gt-tile');
     const gtLocked=!gtTile||gtTile.dataset.gt==='lock';
     let gemNeed=rank<5?rank+1:0,gemHave=0,gemLabel='';
@@ -2659,7 +2750,7 @@ function profileSnapshot185(view){
       `<div class="pcp-ws679-row"><span class="pcp-ws679-k">🧬 进化</span><div class="pcp-ws679-v">${evoTxt}</div>`+
         `<button type="button" class="pcp-ws679-btn gold" data-ws679="evo" ${canEvoDom?'':'disabled'}>${canEvoDom?'立即进化 ▸':targets.length?'未满条件':'终形态'}</button></div>`+
       `<div class="pcp-ws679-row"><span class="pcp-ws679-k">💎 升阶</span><div class="pcp-ws679-v">${rkTxt}</div>`+
-        `<button type="button" class="pcp-ws679-btn gold" data-ws679="rank" ${canRkDom?'':'disabled'}>${rank>=5?'已满5阶':canRkDom?'立即升阶 ▸':level<100?'需100级':'缺宝石'}</button></div>`+
+        `<button type="button" class="pcp-ws679-btn gold" data-ws679="rank" ${canRkDom?'':'disabled'}>${rank>=5?'已满5阶':canRkDom?(rankBtn?'立即升阶 ▸':'查看升阶'):level<100?'需100级':rankBtn?.disabled&&gemHave<gemNeed?'缺宝石':'暂不可用'}</button></div>`+
       `<div class="pcp-ws679-row"><span class="pcp-ws679-k">🍬 口味</span><div class="pcp-ws679-v">${tasteHtml}</div>`+
         `<button type="button" class="pcp-ws679-btn" data-ws679="taste" ${gtLocked?'disabled':''}>${tasteBtnTxt}</button></div>`;
   }
@@ -2937,15 +3028,41 @@ function profileSnapshot185(view){
     if(gap<=0&&useRare&&rare>0)next.push({k:'rare',n:rare});
     return next;
   }
+  function feedModal698(view){
+    const root=el588('modal-root'),modal=view.card.closest('.mon-modal');
+    if(!modal||!root?.classList.contains('open')||root.hidden||modal.hidden||!root.contains(modal))return false;
+    // The game can put a settlement or account dialog above a still-connected
+    // card. Never operate through it or dismiss it.
+    const dialogs=root.getElementsByClassName('modal');
+    return dialogs.length===1&&dialogs[0]===modal;
+  }
+  function nextFeedFrame698(signal){
+    // A posted task does not guarantee a frame in Gecko. Stop if the browser
+    // cannot paint instead of running the queue on a timer in the background.
+    return new Promise(resolve=>{
+      let frame=0,timer=0;
+      const start=performance.now();
+      const done=painted=>{
+        if(frame)cancelFrame588(frame);
+        if(timer)cancelRaw588(timer);
+        signal.removeEventListener('abort',cancel);
+        resolve(painted&&performance.now()-start<1000);
+      };
+      const cancel=()=>done(false);
+      if(signal.aborted)return cancel();
+      signal.addEventListener('abort',cancel,{once:true});
+      frame=rawFrame588(()=>{frame=0;done(true)});
+      timer=rawTimer588(cancel,1000);
+    });
+  }
   async function run503(view){
     if(view.job){finish503(view,'已取消');return}
+    cancelRank698(view);
     const controller=new AbortController(),job={controller},opts={signal:controller.signal,capture:true};
     view.job=job;
     const stop=why=>view.job===job&&finish503(view,typeof why==='string'?why:
       why?.type==='pcp-candy-settings'?'设置已变化':'操作中断');
     const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-    const ch576=typeof MessageChannel==='function'?new MessageChannel():null;
-    const yieldTask576=()=>ch576?new Promise(resolve=>{ch576.port1.onmessage=resolve;ch576.port2.postMessage(0)}):wait(0);
     const config=reserve429,useRare=view.rare.checked,promote=view.action.textContent==='升阶';
     view.message='';
     if(!promote){
@@ -2954,6 +3071,7 @@ function profileSnapshot185(view){
       view.rare.disabled=true;view.box.disabled=true;
     }
     try{
+      if(!feedModal698(view)||navigator.onLine===false)return stop('请先处理游戏弹窗或检查网络');
       for(const event of ['pagehide','blur','pcp-interrupt200','pcp-candy-settings'])onGlobal588(window,event,stop,opts);
       onGlobal588(window,'storage',e=>{if(!e.key||e.key==='gachamon-save-v1')stop('存档已切换')},opts);
       onGlobal588(document,'visibilitychange',stop,opts);
@@ -2974,35 +3092,11 @@ function profileSnapshot185(view){
       if(promote){
         job.promoting=true;
         view.info.textContent='100 级 · 正在打开升阶…';
-        const verifyRank680=()=>{
-          const {card,member:m,owner:ow}=view;
-          const modalRoot=el588('modal-root');
-          if(!m||!ow||active!==view||paused||pureAFK||dead()||document.hidden||view.hold||
-             !card.isConnected||!view.action.isConnected||!modalRoot?.classList.contains('open')||modalRoot.hidden||!modalRoot.contains(card)||
-             target440(card)!==view.identity||card.querySelector('.dc-tag.away'))return null;
-          const raw=rawSave();
-          if(!raw)return null;
-          const trHit=jsonSlice576(raw,'"trainer":');
-          if(trHit){
-            try{if(PCP.ugOwner({seed:JSON.parse(trHit.text)})!==ow)return 'owner'}catch{}
-          }
-          const tmpJob={uidTok:JSON.stringify(m.u),fmt2:raw.includes('"fmt":2'),monOff:0};
-          let mon=extractMon576(raw,tmpJob,m);
-          if(!mon){
-            try{
-              const s=PCP.unpack(JSON.parse(raw));
-              if(PCP.ugOwner({seed:s?.trainer})!==ow)return 'owner';
-              const hit=s?.mons?.find(a=>String(a?.uid)===String(m.u));
-              if(hit&&hit.id===m.i&&!!hit.shiny===!!m.s&&(hit.rank||0)===m.r)mon={l:hit.level,x:hit.xp||0};
-            }catch{return null}
-          }
-          return mon?{l:mon.l,r:m.r}:null;
-        };
-        let st=verifyRank680();
+        let st=verifyRank680(view);
         for(let i=0;view.job===job&&!st&&i<12;i++){
           await wait(50);
           if(view.job!==job)return;
-          st=verifyRank680();
+          st=verifyRank680(view);
         }
         if(view.job!==job)return;
         if(st==='owner')return stop('账号或存档已变化');
@@ -3035,22 +3129,10 @@ function profileSnapshot185(view){
         }
         if(view.job!==job)return;
         rank=readyBtn();
-        const confirmed=verifyRank680();
+        const confirmed=verifyRank680(view);
         if(!confirmed||confirmed.l!==100||confirmed.r!==st.r)return stop('账号或宝可梦已变化');
         if(!rank){
-          // A suspended native detail timer cannot mount the control. Reopen
-          // only this exact team member on explicit request. Never confirm.
-          const uid=String(view.member.u);
-          const slot=document.querySelector('#screen-team.active #team-slots > .slot.filled[data-uid="'+CSS.escape(uid)+'"]');
-          if(!slot||!view.reached100||switchingTeam679||document.body.classList.contains('mon-sorting'))
-            return stop('游戏未显示升阶按钮，请核对地下解锁或重开卡片');
-          const close=view.card.closest('.mon-modal')?.querySelector('.dc-x');
-          if(!close)return stop('请重开这张卡片');
-          finish503(view);
-          close.click();
-          if(el588('modal-root')?.classList.contains('open')||!slot.isConnected||slot.dataset.uid!==uid)return;
-          reopen691={uid,at:performance.now()};
-          slot.click();
+          if(!reopenRank698(view))stop('游戏未显示升阶入口，请核对地下解锁或重开卡片');
           return;
         }
         if(rank.disabled)return stop(rank.title||'暂不可升阶（宝石不足）');
@@ -3103,7 +3185,6 @@ function profileSnapshot185(view){
         const row=JSON.stringify(job.mon),offset=initRaw.indexOf(row);
         if(offset>=0)job.monOff=offset+row.indexOf('"uid":'+job.uidTok);
       }
-      const modalRoot680=el588('modal-root');
       view.message='';paint185(view);
       const sameStock=r=>r&&r.state===state&&Object.keys(stock).every(k=>stock[k]===r.stock[k]&&buttons[k]===r.buttons[k]);
       // Keep the first cancellation window. After a confirmed dose, spend at
@@ -3119,8 +3200,6 @@ function profileSnapshot185(view){
         // saved preferences once, before re-reading the actual card and save.
         if(k==='rare'&&!rareChecked){
           if(stepIdx>0){
-            if(stepIdx<=5)await yieldTask576();
-            if(view.job!==job)return;
             const latest=await readSettings();
             if(view.job!==job)return;
             const error=settingsError(latest);
@@ -3129,10 +3208,10 @@ function profileSnapshot185(view){
           }
           rareChecked=true;
         }
+        if(!feedModal698(view)||navigator.onLine===false)return stop('游戏弹窗或网络已变化，喂糖已停止');
         const liveRaw=rawSave();
         const fastPreOk=liveRaw&&liveRaw===job.fastRaw&&config===reserve429&&active===view&&!paused&&!pureAFK&&!dead()&&
           !document.hidden&&!view.hold&&view.card.isConnected&&view.action.isConnected&&b.isConnected&&
-          modalRoot680?.classList.contains('open')&&!modalRoot680.hidden&&modalRoot680.contains(view.card)&&
           view.candiesEl.contains(b)&&view.card.contains(job.xpLabel)&&
           target440(view.card)===view.identity&&reserve429.owner===owner&&
           !b.disabled&&!b.hidden&&btnCounts[k]?.textContent.trim()===shown503(stock[k])&&
@@ -3181,7 +3260,7 @@ function profileSnapshot185(view){
           // Native storage and the card can settle just after click() returns.
           // Check the queued microtask and the next task before polling slowly.
           // Never resend this click, even when no acknowledgement arrives.
-          if(i>=82&&performance.now()-clickAt>=1000||i>=180)return stop('未确认扣糖或经验变化，已停止');
+          if(performance.now()-clickAt>=1000||i>=180)return stop('未确认扣糖或经验变化，已停止');
           if(i===8)view.info.textContent='已喂 '+stepIdx+' 颗 · 等待确认';
           if(i===0)await Promise.resolve();
           else if(i===1)await wait(0);
@@ -3195,15 +3274,16 @@ function profileSnapshot185(view){
           // If the mon is already near the line, allow a second tap before
           // spending the rare stock. A long XP run already gave that chance.
           const earlyRare=stepIdx<=5&&queue[0].k==='rare';
-          const sliceLimit=k==='rare'&&stepIdx<12?3:8;
+          const sliceLimit=k==='rare'&&stepIdx<12?3:6;
+          if(now-clickAt>=1000)return stop('游戏响应较慢，已暂停。点一键喂糖继续');
           if(stepIdx===1||earlyRare||inSlice>=sliceLimit||now-sliceStart>=8||queue[0].k!==k||navigator.scheduling?.isInputPending?.()){
             if(now-lastPaint>=80||view.info.textContent.endsWith('等待确认')){
               view.info.textContent=(view.mode615==='red'?'红线 ':'黄线 ')+line+' 级 · 已喂 '+stepIdx+' 颗';
               lastPaint=now;
             }
             if(stepIdx===1)await wait(24);
-            else if(earlyRare)await new Promise(resolve=>requestAnimationFrame(resolve));
-            else await yieldTask576();
+            if(view.job!==job)return;
+            if(!await nextFeedFrame698(controller.signal))return stop('画面暂停，已停止喂糖。恢复后可重新点按');
             sliceStart=performance.now();inSlice=0;
           }
         }
@@ -3211,9 +3291,9 @@ function profileSnapshot185(view){
       if(cur.l===100)view.reached100=true;
       if(view.job===job)finish503(view,cur.l===100?'':shortage());
     }catch(e){stop(e?.message?.startsWith('配置')?e.message:'读取存档或喂糖失败')}
-    finally{if(ch576){ch576.port1.onmessage=null;try{ch576.port1.close();ch576.port2.close()}catch(err){swallow588('worker.disconnect',err)}}}
   }
   function detach(){
+    cancelRank698(active);
     finish503(active);active?.row.remove();
     stopHold(active);
     active?.candiesEl.removeEventListener('pointerdown',startHold,true);
@@ -3330,7 +3410,7 @@ function profileSnapshot185(view){
       const act=b.dataset.ws679;
       if(act==='feed'){if(!action.disabled)run503(view)}
       else if(act==='evo'){const eb=card.querySelector('.evo-btn');if(eb&&!eb.disabled&&!eb.hidden)eb.click()}
-      else if(act==='rank'){const rb=card.querySelector('.rk-btn');if(rb&&!rb.disabled&&!rb.hidden)rb.click()}
+      else if(act==='rank'){if(!action.disabled&&action.textContent==='升阶')run503(view)}
       else if(act==='taste'){const gt=card.querySelector('.gt-tile');if(gt&&gt.dataset.gt!=='lock')gt.click()}
     };
     box.onclick=e=>{
