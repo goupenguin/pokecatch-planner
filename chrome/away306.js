@@ -51,7 +51,7 @@ function pair699(raw,s,ms,anchor,opts){
     // A missed primary needs only the short alternative unless learned
     // evidence favors the later reading. Never extend the player's window.
     const end=primary.elapsed;
-    const horizon=opts.prefer===1?ms:Math.min(ms,end==null?(primary.balls?90000:1600):
+    const horizon=opts.prefer===1||opts.last&&!end?ms:Math.min(ms,end==null?1600:
       end+Math.max(1600,Math.min(60000,Math.ceil(end/5))));
     shots690=shots690?[]:null;
     const alt=warm690(JSON.parse(raw),horizon,anchor+1);
@@ -99,7 +99,7 @@ function ahead699(raw,s,anchor,cfg){
   const candidates=[];
   for(let i=0;i<8;i++){
     if(performance.now()-begin>220)break;
-    const delay=1360+step*i;
+    const delay=1370+step*i;
     const at=start+delay+lag,copy=JSON.parse(source);
     copy.lastTick=at+gap;
     let r;

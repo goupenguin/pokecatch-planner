@@ -20,6 +20,12 @@ module.exports=async({g,wait,until,mode,has,find,loads,active,activate,tag})=>{
   if(has('berry'))assert.match(await gameText(),/金色蔓莓果还剩/);
   if(has('shiny'))assert.match(await gameText(),/异色首领每球 1%/);
   await g.shot('away690-'+tag+'-start');
+  if(has('unknown')){
+    assert(await g.js(start+'.disabled'));
+    assert.match(await gameText(),/版本未核对/);
+    assert.equal(loads(),1);assert.equal(await find(),undefined);
+    console.log('PASS no-reload stopped on unknown version');return;
+  }
   assert(await g.js('!'+start+'.disabled'));
   if(has('compare')){
     const selector='document.querySelector("[data-pcp=away-compare]")';
@@ -37,6 +43,7 @@ module.exports=async({g,wait,until,mode,has,find,loads,active,activate,tag})=>{
     await g.shot('away690-'+tag+'-compare');
     console.log('PASS lineup, team unchanged');return;
   }
+  const auditStart=has('audit')?await g.js('window.deltas699?.length||0'):0;
   if(has('blocked'))await g.js('window.open=()=>null');
   await g.js(`(()=>{
     const read=()=>JSON.parse(localStorage.getItem('gachamon-save-v1')||'{}');
@@ -45,7 +52,7 @@ module.exports=async({g,wait,until,mode,has,find,loads,active,activate,tag})=>{
     window.awayDiff690=()=>{
       const s=read(),keys=(a,b)=>[...new Set(Object.keys(a||{}).concat(Object.keys(b||{})))].filter(k=>JSON.stringify(a?.[k])!==JSON.stringify(b?.[k]));
       return JSON.stringify({changed:keys(hidden,s),adv:keys(hidden?.adv,s.adv),stats:keys(hidden?.stats,s.stats),
-        battle:keys(hidden?.adv?.battle,s.adv?.battle),roam:keys(hidden?.roam,s.roam),pension:keys(hidden?.pension,s.pension),
+        battle:keys(hidden?.adv?.battle,s.adv?.battle),enemy:keys(hidden?.adv?.battle?.enemies?.[0],s.adv?.battle?.enemies?.[0]),roam:keys(hidden?.roam,s.roam),pension:keys(hidden?.pension,s.pension),
         delta:s.lastTick-hidden?.lastTick,modal:[...document.querySelectorAll('#modal-root.open,.cu-veil,.modal:not([hidden])')].map(m=>m.className)});
     };
   })()`);
@@ -55,7 +62,7 @@ module.exports=async({g,wait,until,mode,has,find,loads,active,activate,tag})=>{
     await until(async()=>(await gameText()).includes('请允许打开计时页'),'popup blocked');
     assert.equal(loads(),1);console.log('PASS blocked, original game kept');return;
   }
-  const h=await until(find,'timer');
+  const h=await until(find,'timer').catch(async e=>{throw Error(e.message+' / '+(await gameText()).slice(0,230))});
   const helper=()=>h.js('document.body?.innerText||""');
   const assertGame=async()=>{
     assert.equal(loads(),1,'game reloaded');
@@ -107,10 +114,29 @@ module.exports=async({g,wait,until,mode,has,find,loads,active,activate,tag})=>{
       if(has('tune')){
         const {key,party,rows:steps}=rows[0].clock699;
         assert(key&&party&&steps.length>0&&steps.length<=31);
-        assert(steps.every(r=>Object.keys(r).every(k=>['lag','cycle','gap','stable','offset','aim','probes','ok','balls','span'].includes(k))));
+        assert(steps.every(r=>Object.keys(r).every(k=>['lag','prep','cycle','gap','stable','offset','aim','drift','probes','ok','balls','span'].includes(k))));
         console.log('clock699',JSON.stringify(steps));
+        if(has('audit')){
+          const deltas=await g.js('window.deltas699.slice('+auditStart+')');
+          assert(deltas.length===steps.length||deltas.length===steps.length+1);
+          assert(!has('pause'));
+          const offsets=steps.flatMap((r,i)=>Number.isInteger(r.offset)?[[r.offset,deltas[i]]]:[]);
+          console.log('audited',offsets.length,'distinguishable returns',JSON.stringify(offsets));
+          for(const [predicted,actual] of offsets)assert.equal(predicted,actual,'offset vs native clock');
+        }
         if(has('ahead'))assert(steps.some(r=>r.probes>0),'no advance forecast');
         if(has('unpaused'))assert(steps.some(r=>Number.isInteger(r.lag)),'no latency measurement');
+      }
+      if(has('learn')){
+        await g.click(receipt+'.querySelector("[data-pcp=away-toggle]")');
+        const more='document.querySelector("[data-pcp=away-compare]").closest("details")';
+        if(!await g.js(more+'.open'))await g.click(more+'.querySelector("summary")');
+        const ledger=more+'.querySelector("details")';
+        await g.click(ledger+'.querySelector("summary")');
+        const txt=await until(async()=>{const t=await g.js(ledger+'.innerText');return t.includes('本机校准')&&t},'timing stats');
+        assert.match(txt,/切回延迟中位数 \d+ 毫秒/);
+        await g.js(ledger+'.scrollIntoView({block:"center"})');
+        await g.shot('away699-'+tag+'-model');console.log('learning',txt.slice(0,245));
       }
       if(has('empty'))assert.match(result,/无法投球/);
       else if(!has('field')){

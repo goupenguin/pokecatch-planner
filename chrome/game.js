@@ -20457,7 +20457,7 @@ const now=Date.now();
     try{
       const key='pcp.awayLog690.'+owner;
       const data=JSON.parse(localStorage.getItem(key)||'[]');
-      const rows=Array.isArray(data)?data.slice(0,30).filter(x=>x&&Number.isSafeInteger(x.at)&&
+      const rows=Array.isArray(data)?data.slice(0,30).filter(x=>x&&Number.isSafeInteger(x.at)&&x.at>0&&x.at<=8640000000000000-28800000&&
         Number.isSafeInteger(x.id)&&['caught','miss','stop'].includes(x.state)):[];
       if(add){
         rows.unshift(add);rows.length=Math.min(30,rows.length);
@@ -20486,33 +20486,35 @@ const now=Date.now();
   // depends on the exact road team and boss. Clip every value read from storage.
   function tune699(j){
     const {key,party,rows,past}=j.tune;
-    const times=[],switches=[],pace=[],gaps=[],stable=[],offsets=[],checks=[];
+    const times=[],prep=[],switches=[],pace=[],gaps=[],stable=[],offsets=[],checks=[];
     const take=(r,same)=>{
       if(!r)return;
       const add=(v,to,lo,hi)=>{if(Number.isSafeInteger(v)&&v>=lo&&v<=hi)to.push(v)};
-      add(r.lag,times,0,200);add(r.gap,gaps,0,1500);add(r.cycle,switches,1120,8000);
+      add(r.lag,times,0,200);add(r.prep,prep,0,200);add(r.gap,gaps,0,1500);add(r.cycle,switches,1120,8000);
       add(r.stable,stable,0,1);add(r.offset,offsets,0,1);add(r.ok,checks,0,1);
       if(same&&Number.isSafeInteger(r.balls)&&r.balls>0&&r.balls<=200&&
           Number.isSafeInteger(r.span)&&r.span>=1120&&r.span<=1810000)
         add(Math.round(r.span/r.balls),pace,1120,1800000);
     };
-    for(const r of rows)take(r,true);
+    for(let i=rows.length-1;i>=0;i--)take(rows[i],true);
     for(const h of past.slice(0,30)){
       const t=h.clock699;
       if(t?.key!==key||!Array.isArray(t.rows))continue;
-      for(const r of t.rows.slice(-31))take(r,h.id===j.id&&h.shiny===j.shiny&&t.party===party);
+      for(const r of t.rows.slice(-31).reverse())take(r,h.id===j.id&&h.shiny===j.shiny&&t.party===party);
     }
-    const lag=median699(times.slice(0,48),15),sum=a=>a.reduce((n,x)=>n+x,0);
-    const spread=median699(times.slice(0,48).map(x=>Math.abs(x-lag)),3);
-    return {samples:times.length,lag,spread:Math.min(20,Math.max(1,spread)),gap:median699(gaps.slice(0,48),100),
+    // The first activation also loads the browser UI. Once we have
+    // several warm samples, let recent activations dominate a slow start.
+    const recent=times.slice(0,7);
+    const lag=median699(recent,10),sum=a=>a.reduce((n,x)=>n+x,0);
+    const spread=median699(recent.map(x=>Math.abs(x-lag)),3);
+    return {samples:times.length,lag,prep:Math.min(55,median699(prep.slice(0,12),8)+4),spread:Math.min(20,Math.max(1,spread)),gap:median699(gaps.slice(0,48),100),
       cycle:median699(switches.slice(0,48),0),pace:median699(pace.slice(0,16),0),
       stable:(sum(stable)+6)/(stable.length+6),shift:(sum(offsets)+1)/(offsets.length+8),
       confidence:(sum(checks)+7)/(checks.length+8),checks:checks.length,hits:sum(checks)};
   }
   function tuneText699(j){
     const m=tune699(j);
-    return '本机校准 · '+(m.samples?'切回延迟中位数 '+m.lag+' 毫秒（'+m.samples+' 次）':'等待有效切页')+
-      (m.checks?' · 可核实的预测中 '+m.hits+'/'+m.checks+' 次入包':'')+
+    return '本机计时 · '+(m.samples?'切回延迟中位数 '+m.lag+' 毫秒（近 '+Math.min(7,m.samples)+' 次）':'等待有效切页')+
       (m.pace?' · 同目标同队约 '+Math.ceil(m.pace/1000)+' 秒一球':'');
   }
   function clockKey699(){
@@ -20539,11 +20541,14 @@ const now=Date.now();
     return {pick:a,wait:cover?Math.max(a.elapsed,b.elapsed):a.elapsed,covered:cover,backup:cover?b:null};
   }
   function observe699(j,s,away,caught,miss=false){
-    if(!j.tune||!Number.isSafeInteger(away)||away<1120)return;
+    if(!j.tune||j.held||!Number.isSafeInteger(away)||away<1120)return;
     const r={},p=j.upcoming,base=j.sample.s;
     if(!j.prediction?.elapsed&&away<=2240){
       const lag=away-j.armedAfter;
-      if(Number.isSafeInteger(lag)&&lag>=0&&lag<=200)r.lag=lag;
+      if(Number.isSafeInteger(j.armedAfter)&&Number.isSafeInteger(lag)&&lag>=0&&lag<=200){
+        r.lag=lag;
+        if(Number.isSafeInteger(j.prepare)&&j.prepare>=0&&j.prepare<=200)r.prep=j.prepare;
+      }
       const b=s.adv?.battle,e=b?.enemies?.[0];
       const actual=[s.adv?.node,b?.kind??null,b?.turn??null,e?.id??null,e?.hp??null,
         s.stats?.battles??0,s.stats?.wins??0,s.stats?.throws??0];
@@ -20555,17 +20560,28 @@ const now=Date.now();
     const first=count690(base,j),last=caught?caught.tries:count690(s,j);
     const balls=Number.isSafeInteger(first)&&Number.isSafeInteger(last)?last-first:0;
     if(j.prediction?.elapsed&&away>=j.wait){
-      if(caught&&balls>0&&(balls===j.prediction.balls||balls===j.backup?.balls)){
-        r.ok=1;r.span=away;r.balls=balls;
-      }else if(!caught&&miss)r.ok=0;
+      const matched=d=>d?.elapsed&&d.balls===balls&&away>=d.elapsed;
+      if(caught&&balls>0&&(matched(j.prediction)||matched(j.backup)))r.ok=1;
+      else if(!caught&&miss)r.ok=0;
+      // A late return or an extended window for the other clock can
+      // confirm the catch without measuring the actual time to that ball.
+      const timely=d=>matched(d)&&away-d.elapsed<=5000;
+      if(balls>0&&((r.ok===1&&(timely(j.prediction)||timely(j.backup)))||
+          (r.ok===0&&away-j.wait<=5000))){
+        r.span=away;r.balls=balls;
+      }
     }
     if(p?.count)r.probes=p.count;
-    if(p?.delay)r.aim=0;
+    if(p?.delay){
+      r.aim=0;
+      const drift=base.lastTick+away-p.anchor;
+      if(Number.isSafeInteger(drift)&&Math.abs(drift)<=1000)r.drift=drift;
+    }
     j.tune.rows.push(r);
   }
   function calibrate699(j,s,same){
     const last=j.tune.rows.at(-1);
-    if(last){
+    if(last&&!j.held&&j.anchor){
       last.stable=+same;
       const gap=s.lastTick-j.anchor;
       if(same&&gap>=0&&gap<=1500)last.gap=gap;
@@ -20579,12 +20595,17 @@ const now=Date.now();
     const p=j.upcoming;
     return !!p?.delay&&d.anchor===p.anchor&&d.elapsed===p.elapsed&&d.balls===p.balls;
   }
+  function checkPlan699(j,choice){
+    return matchPlan699(j,choice.pick)||!!choice.backup&&matchPlan699(j,choice.backup);
+  }
   function note699(rows){
-    const visible=rows.filter(r=>r?.clock699&&Array.isArray(r.clock699.rows));
+    const visible=rows.filter(r=>r?.clock699&&Array.isArray(r.clock699.rows)&&r.clock699.key===clockKey699());
     if(!visible.length)return '';
     const steps=visible.flatMap(r=>r.clock699.rows.slice(-31)).filter(Boolean);
     const clean=steps.filter(r=>r.ok===0||r.ok===1),aim=steps.filter(r=>r.aim===0||r.aim===1);
+    const offsets=steps.filter(r=>r.offset===0||r.offset===1);
     return '本机校准 · '+(clean.length?'已核实预测 '+clean.filter(r=>r.ok).length+'/'+clean.length+' 次入包':'等待可核实的投球')+
+      (offsets.length?' · 可分辨的 '+offsets.length+' 次中有 '+offsets.filter(r=>r.offset).length+' 次吻合晚 1 毫秒的结果':'')+
       (aim.length?' · 预选起点复核一致 '+aim.filter(r=>r.aim).length+'/'+aim.length+' 次':'');
   }
   function record690(j,state,s,caught){
@@ -20712,7 +20733,7 @@ const now=Date.now();
       title:j.anchor?'战斗有新进展':'正在核对离线时间',detail:'让游戏先结算一次，再读取实际进度。'};
     const buff=legBuff(s,at);
     result.berry={text:berry690(s,j.shiny,at),name:j.shiny?'':buff.name,end:j.hiddenAt+(buff.until-at||0)};
-    j.sample=x;j.prediction=j.backup=null;j.wait=null;j.armedAfter=null;
+    j.sample=x;j.prediction=j.backup=null;j.wait=null;j.armedAfter=j.queuedAfter=j.prepare=null;
     if(j.misses&&!j.anchor)result.detail='上一轮实际未抓到，正在按游戏结算重新核对时间。';
     // An online turn invalidates both the preselected time and its projected battle.
     const same=!!j.anchor&&j.anchor<=at&&at-j.anchor<=20000&&j.adv===JSON.stringify(s.adv);
@@ -20724,7 +20745,7 @@ const now=Date.now();
       const req={raw:x.data,window310:j.minutes,first:j.mode==='first',safe685:true,
         anchor690:j.anchor,chroma685:j.shiny?PCC.awayChroma685(j.zone,j.id):null};
       const model=j.model,upper=Math.min(j.upper,at),prefer=+(model.shift>.5&&upper>j.anchor);
-      const pair=await play690(j,{...req,clock699:{upper,prefer}});
+      const pair=await play690(j,{...req,clock699:{upper,prefer,last:j.turn>=31||j.round>=29}});
       check690(j,true);
       if(pair?.error)throw Error(pair.error);
       const valid=(r,anchor)=>r?.target===j.id&&r.start===at&&r.anchor===anchor&&Number.isSafeInteger(r.balls)&&r.balls>=0&&
@@ -20732,11 +20753,11 @@ const now=Date.now();
         (r.elapsed===null||Number.isSafeInteger(r.elapsed)&&r.elapsed>=1&&r.elapsed<=r.ms&&r.balls&&(!req.first||r.balls===1));
       if(!valid(pair,j.anchor)||pair.ms!==j.minutes*60000||
          (upper>j.anchor?!valid(pair.adjacent,j.anchor+1):pair.adjacent))throw Error('回放结果和目标不符。');
-      const planned=j.upcoming?.delay&&(matchPlan699(j,pair)||pair.adjacent&&matchPlan699(j,pair.adjacent));
-      if(planned&&j.tune.rows.length)j.tune.rows.at(-1).aim=1;
-      j.upcoming=null;
       j.round++;
       const choice=choose699(j,pair),d=choice.pick;
+      const planned=!j.held&&checkPlan699(j,choice);
+      if(planned&&j.tune.rows.at(-1)?.aim===0)j.tune.rows.at(-1).aim=1;
+      j.upcoming=null;
       j.empty=pair.balls||pair.adjacent?.balls?0:j.empty+1;
       const now=Date.now();
       if(!j.lastRound)j.cost=(now-(j.calibrated||j.started))/Math.max(1,j.turn-(j.resetTurn||0)-1);
@@ -20761,7 +20782,7 @@ const now=Date.now();
       if(!j.wait&&j.empty<3&&j.turn<31&&j.round<30&&now<j.until&&now-j.hiddenAt<950){
         const planOpts={lag:model.lag,spread:model.spread,gap:model.gap,upper,prefer,
           limit:Math.min(125000,Math.max(45000,Math.round((model.pace||65000)*1.55))),
-          scan:!!d.balls&&(!model.samples||model.stable>=.3)&&model.gap<=1000};
+          scan:!!d.balls&&model.samples>0&&model.stable>=.3&&model.gap<=1000};
         const r=await play690(j,{...req,ahead699:planOpts});
         check690(j,true);
         if(r?.error)throw Error(r.error);
@@ -20773,7 +20794,7 @@ const now=Date.now();
           throw Error('预选时机已失效，请重新核对。');
         j.upcoming=p;
         if(p.delay&&Date.now()-j.hiddenAt<p.delay-25){
-          result.delay=p.delay;
+          result.delay=p.delay;result.prep=model.prep;
           result.title='已预选下一轮时机';
           result.detail='预看 '+p.count+' 个起点，有机会在 '+Math.ceil(p.elapsed/1000)+' 秒内抓到。切页后再核对。';
         }else if(p.delay)j.upcoming={marks:p.marks,count:p.count};
@@ -20879,12 +20900,22 @@ const now=Date.now();
         if(!sameAway677(j.sample.raw,rawSave()))throw Error('等待时游戏保存的内容有变化。');
         if(document.querySelector('#modal-root.open,.cu-veil,.modal:not([hidden])'))throw Error('等待时游戏有待确认的弹窗。');
         if(m.op==='arm'){
+          j.held=!!m.held;
           const delta=m.queuedAt-j.hiddenAt;
           if(Number.isSafeInteger(delta)&&delta>=1120&&delta<=2240&&!m.held&&
-              m.queuedAt<=Date.now()&&Date.now()-m.queuedAt<200)j.armedAfter=delta;
+              m.queuedAt<=Date.now()&&Date.now()-m.queuedAt<200)j.queuedAfter=delta;
           j.phase='armed';
         }
-      }else if(m.op==='settle')return {ok:true,...await land690(j)};
+      }else if(m.op==='settle'){
+        const sent=m.activatedAt-j.hiddenAt;
+        if(Number.isSafeInteger(j.queuedAfter)&&Number.isSafeInteger(sent)&&sent>=j.queuedAfter&&
+            sent-j.queuedAfter<=200&&m.activatedAt<=Date.now()){
+          j.armedAfter=sent;
+          const prep=sent-j.queuedAfter-m.skipped;
+          if(Number.isSafeInteger(prep)&&prep>=0&&prep<=sent-j.queuedAfter)j.prepare=prep;
+        }
+        return {ok:true,...await land690(j)};
+      }
       else if(m.op==='next'&&j.phase==='settled'){
         check690(j,false);
         // Crossing into the foreground reacquires the existing asynchronous tab lock.
@@ -20941,7 +20972,12 @@ const now=Date.now();
           j.turn++;j.phase='hidden';j.hiddenAt=Date.now();
           if(j.lease)autoFree('away690',j.lease);
           j.lease=null;
-        }else if(!document.hidden&&j.phase==='armed')j.phase='return';
+        }else if(!document.hidden&&j.phase==='armed'){
+          j.phase='return';
+          // A deliberate return is a fresh request for control. Use the
+          // normal exclusive lock and lease checks before any next action.
+          tabOwner.enter();
+        }
         else stop();
       };
       const manual=ev=>{if(ev.isTrusted&&!ev.target?.closest?.('[data-pcp=away-resume]')&&
@@ -21099,7 +21135,7 @@ const now=Date.now();
       job.berryUpdate(s);
       const ledger=document.createElement('details'),showLog=document.createElement('summary'),entries=document.createElement('div');
       showLog.textContent='本机不刷新捕获记录';showLog.style.cssText='padding:7px 0;cursor:pointer';
-      entries.style.cssText='font:12px/18px system-ui;white-space:pre-line;max-height:25vh;overflow:auto';
+      entries.style.cssText='font:12px/18px system-ui;white-space:pre-line;max-height:25vh;overflow:auto;padding-right:14px';
       ledger.append(showLog,entries);more.append(ledger);
       ledger.ontoggle=()=>{
         if(!ledger.open||job!==away306)return;

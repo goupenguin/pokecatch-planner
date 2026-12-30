@@ -126,9 +126,9 @@ async function runVisible690(host){
     if(done||view.closed||!ok)throw Error(text);
   }
   let pausedThisTurn=false;
-  const call=async (op,queuedAt)=>{
+  const call=async (op,queuedAt,activatedAt,skipped)=>{
     ensure(true);
-    const d=await host.send({pcp:'visible690',op,token,turn,queuedAt,held:pausedThisTurn});
+    const d=await host.send({pcp:'visible690',op,token,turn,queuedAt,activatedAt,skipped,held:pausedThisTurn});
     ensure(d?.ok,d?.error||'未收到原游戏页的回执');
     return d;
   };
@@ -183,7 +183,9 @@ async function runVisible690(host){
       info.textContent=d.detail+' 请保留两个标签页。';
       if(d.row){recent.unshift(d.row);recent.length=Math.min(3,recent.length);history.textContent=recent.join('\n')}
       ensure(d.delay==null||!hit&&Number.isSafeInteger(d.delay)&&d.delay>=1300&&d.delay<=1970,'预选时间无效');
-      const due=Math.max(hiddenAt+1300,d.at+(hit?d.elapsed+1600:(d.delay||1280)));
+      const aim=d.delay?d.at+d.delay:0;
+      const prep=aim&&Number.isSafeInteger(d.prep)?Math.min(55,Math.max(0,d.prep)):0;
+      const due=Math.max(hiddenAt+1300,aim?aim-prep:d.at+(hit?d.elapsed+1600:1280));
       let nextCheck=Date.now()+30000;
       for(;;){
         ensure(true);
@@ -208,10 +210,16 @@ async function runVisible690(host){
       changing=true;pause.disabled=true;
       title.textContent=hit?'返回核对入包':'等待游戏结算';
       await call('arm',queuedAt);
+      // Do the expensive checks before the selected slot. Always check
+      // actual tab ownership again at hand-off, even after a late wake.
+      const readyAt=Date.now(),remaining=aim-readyAt;
+      if(remaining>2&&remaining<=60)await sleep(remaining-2);
+      const skipped=Date.now()-readyAt;
       await guard(false);
-      ensure(true);
+      ensure(!doc.hidden&&Date.now()-start<budget);
+      const activatedAt=Date.now();
       await host.activate(true);
-      const result=await call('settle');
+      const result=await call('settle',undefined,activatedAt,skipped);
       if(result.miss&&recent.length){recent[0]+=' · 实际未中';history.textContent=recent.join('\n')}
       await guard(true);
       if(result.done){done=true;await host.closeTimer();return}
