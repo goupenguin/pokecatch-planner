@@ -2084,8 +2084,9 @@ function compareLend440(job,snap,roster,c,sh,rule){
   const priority=new Set(l.priorityFriends?.groups||[]);
   const only=priority.size&&l.priorityFriends.mode==='only';
   const preferred=m=>priority.size>0&&priority.has(m?.group);
-  const qualifies=(m,x,baseline)=>preferred(m)&&(!baseline||
-    x.value>=baseline.value*(only ? .70 : .85)||x.floor>=baseline.floor-(only?20:12));
+  const eligiblePriority=(x,baseline,exclusive)=>!baseline||
+    x.value>=baseline.value*(exclusive ? .70 : .85)||x.floor>=baseline.floor-(exclusive?20:12);
+  const qualifies=(m,x,baseline)=>preferred(m)&&eligiblePriority(x,baseline,only);
   const offers=l.offers.filter(m=>{
     if(only&&!preferred(m))return false;
     const sp=D.species.sp[m?.i];
@@ -2573,7 +2574,34 @@ function compareLend440(job,snap,roster,c,sh,rule){
         if(prior&&direct&&!expanded.some(x=>x.retained))expanded.unshift(describe(prior));
         if(expanded.length)out.alternatives535=expanded.concat(extra).slice(0,16);
       }
-      return finish(out);
+      finish(out);
+      // A weaker loan cannot win a single bay. It can still free an
+      // original member for a better team elsewhere in this batch. Fill
+      // only unused shortlist seats, without any new fight or priority pick.
+      if(batch689&&!prior&&!only&&l.rebalance689.length&&replayed.length){
+        const n=out.alternatives535?.length||(out.borrow440?1:0);
+        const room=Math.min(16,20-owned689.length)-n;
+        if(room>0){
+          const pairs=[],seen=new Set();
+          if(!out.alternatives535)replayed.sort(order);
+          for(const row of replayed){
+            if(preferred(row.m)||row.m.selected||improves(row.x,before))continue;
+            const own=row.team.filter(m=>m!==row.m).map(m=>String(m.u)).sort();
+            for(const alt of twins.get(row.m)||[row.m]){
+              if(alt.selected)continue;
+              const key=JSON.stringify([alt.u,...own]);
+              if(seen.has(key))continue;
+              seen.add(key);
+              pairs.push({...describe(row,alt,true),better:false,transfer689:true,
+                preferEligible689:eligiblePriority(row.x,baseline,false)});
+              if(pairs.length===room)break;
+            }
+            if(pairs.length===room)break;
+          }
+          if(pairs.length)out.transfers689=pairs;
+        }
+      }
+      return out;
     };
     if(!turns)return forTurn(offset,before,prior);
     const departures689=[];

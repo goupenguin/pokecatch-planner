@@ -39,6 +39,7 @@ function run(s,preferences=null,locked=false){
   return {results,probes,best};
 }
 for(const fixed of [false,true]){
+  draws=trials=0;
   const s={...snap,localUnder689:fixed};
   const {results,best}=run(s);
   const counts=[draws,trials],picked=best();
@@ -46,7 +47,19 @@ for(const fixed of [false,true]){
   if(process.argv.includes('--baseline'))continue;
   assert(!results[0].borrow440&&!results[0].alternatives535,'a worse offer must never be a standalone loan');
   assert.equal(PCP.loanOptions535({team:bases[0]},results[0],local,[]).length,1);
+  assert.deepEqual(counts,[fixed?144:0,2208],'same fights as 6.5.63');
   assert.equal(picked.gain,69);
+  assert.equal(picked.picks[0].cmp.transfer689,true);
+  assert.equal(picked.picks[0].cmp.better,false);
+  const broken=structuredClone(results[0]),first=broken.departures689?.[0]||broken;
+  assert(first.transfers689.length>0);
+  const attach=()=>PCP.loanTurns689({team:bases[0]},broken,local,[],null,s,0,2);
+  assert.throws(()=>PCP.loanTurns689({team:bases[0]},broken,new Map(),[],null,s,0,2),/好友/);
+  first.transfers689[0].better=true;
+  assert.throws(attach,/好友/);
+  first.transfers689[0].better=false;
+  first.transfers689[0].planned={...first.transfers689[0].planned,value:1};
+  assert.throws(attach,/好友/);
   assert.equal(picked.borrow,1);
   assert.equal(picked.picks[0].cmp.after.floor,99);
   assert.equal(picked.picks[1].owned689.after.floor,170);
@@ -58,7 +71,17 @@ for(const fixed of [false,true]){
   assert.equal(run(s,null,true).best().gain,0,'an occupied member cannot transfer');
   assert.equal(run(s,{mode:'only',groups:['other']}).best().borrow,0);
   recipient=101;
-  assert.equal(run(s).best().borrow,0,'no extra loan when the combined goal is tied');
+  // Depth ties can improve secondary loot. Make all three dimensions tie
+  // here, including the random-sample and local reward comparisons.
+  const totals=PCP.ugLendTotals689;
+  try{
+    PCP.ugLendTotals689=(...args)=>({...totals(...args),value:1});
+    assert.equal(run(s).best().borrow,0,'no loan for an exact tie');
+  }finally{PCP.ugLendTotals689=totals}
+  assert.equal(run(s).best().borrow,1,'same depth, more secondary loot');
+  recipient=105;donor=80;
+  assert.equal(run(s).best().borrow,0,'a net loss is not a transfer');
+  donor=99;
   recipient=100;
   assert.equal(run(s).best().borrow,0);
   recipient=170;

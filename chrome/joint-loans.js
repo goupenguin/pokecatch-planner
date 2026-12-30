@@ -30,6 +30,10 @@ function loanBatch535(used,opts){
          !Number.isFinite(r.floors)||!Number.isFinite(r.loot))return null;
       const loans=+a.startsWith('f:')+b.startsWith('f:')+c.startsWith('f:');
       if(loans!==Number(!!group)||group&&typeof group!=='string')return null;
+      if(r.cmp?.transfer689){
+        if(!origins.size||!group)continue;
+        if(priority?.has(group)&&!r.cmp.preferEligible689)continue;
+      }
       let quota=null;
       if(group){
         quota=counts.get(group);
@@ -115,6 +119,23 @@ function solve535(pools,batch,opts,incumbent=null){
   // accept an order in which the original proposal is vacated first. Nothing
   // already assigned by the game is unlocked for this search.
   const order689=()=>{
+    // Verify a pair against the owned teams at the same departure and
+    // plate balance. A different departure alone cannot justify a loan.
+    for(let i=0;i<picks.length;i++){
+      const loan=picks[i].cmp;
+      if(!loan?.transfer689)continue;
+      let net=loan.after.value-loan.planned.value,floors=loan.after.floor-loan.planned.floor;
+      let loot=loan.after.loot.value-loan.planned.loot.value,used=false;
+      for(const p of picks){
+        const own=p.owned689;
+        if(!own||!p.team.some(u=>origins.get(String(u))===i))continue;
+        used=true;
+        net+=own.after.value-own.planned.value;
+        floors+=own.after.floor-own.planned.floor;
+        loot+=own.after.loot.value-own.planned.loot.value;
+      }
+      if(!used||(cmp(net,0)||cmp(floors,0)||cmp(loot,0))<=0)return null;
+    }
     const todo=picks.map((_,i)=>i),order=[];
     if(opts.open689>=0&&opts.open689<todo.length)todo.unshift(...todo.splice(opts.open689,1));
     while(todo.length){
@@ -185,7 +206,7 @@ function solve535(pools,batch,opts,incumbent=null){
   search(0,zero);
   return best;
 }
-function loanOptions535(row,result,local,current,note){
+function loanOptions535(row,result,local,current,note,batch=false){
   const same=(a,b)=>a.length===b.length&&a.every((u,i)=>String(u)===String(b[i]));
   const choices=[],hasGuest=current.some(u=>String(u).startsWith('f:'));
   const base=result?.borrow440?.planned||result?.compared514?.planned;
@@ -205,10 +226,15 @@ function loanOptions535(row,result,local,current,note){
   }
   // A batch-only alternative can lose against a single bay's best reserve.
   // Its reference is still the original proposal, verified below.
-  if(result?.borrow440?.better||result?.compared514?.planned&&result.alternatives535?.length){
-    for(const cmp of result.alternatives535||[result.borrow440]){
-      const guest=local.get(cmp.offer);
-      if(!guest?.borrowed||guest.bonus!==cmp.bonus||!cmp.better||!Array.isArray(cmp.team)||cmp.team.length!==3||
+  const transfers=batch&&!hasGuest&&result?.transfers689;
+  if(result?.borrow440?.better||result?.compared514?.planned&&(result.alternatives535?.length||transfers?.length)){
+    const ordinary=result.alternatives535||(result.borrow440?[result.borrow440]:[]);
+    const rows=transfers?.length?ordinary.concat(transfers):ordinary;
+    for(let i=0;i<rows.length;i++){
+      const cmp=rows[i],guest=local.get(cmp.offer),transfer=i>=ordinary.length;
+      if(transfer!==!!cmp.transfer689||transfer&&(cmp.retained||cmp.selected||cmp.priorityFriend633||
+        !base||!(cmp.after?.value<=base.value+eps)))throw Error('跨队借宠比较不完整，保留原队');
+      if(!guest?.borrowed||guest.bonus!==cmp.bonus||transfer===!!cmp.better||!Array.isArray(cmp.team)||cmp.team.length!==3||
         !Number.isInteger(cmp.slot)||cmp.slot<0||cmp.slot>2||cmp.team[cmp.slot]!==cmp.offer||
         !cmp.planned?.loot||!matches(cmp.planned)||!cmp.after?.loot)throw Error('好友比较结果不完整，保留原队');
       const team=cmp.team.map((u,i)=>i===cmp.slot?guest.u:u);
@@ -226,7 +252,7 @@ function loanOptions535(row,result,local,current,note){
 // same original baseline, including an unchanged trio in a different slot.
 function loanTurns689(row,result,local,current,note,snap,offset,count){
   const all=result?.departures689;
-  if(!all)return {choices:loanOptions535(row,result,local,current,note)};
+  if(!all)return {choices:loanOptions535(row,result,local,current,note,count>=2&&count<=4)};
   const seq=snap?.under?.seq;
   if(!Array.isArray(all)||all.length!==count||count<2||count>4||!snap.localUnder689||snap.eggServer||
      snap.under.seqKnown252===false||!Number.isSafeInteger(seq)||seq<0||!Number.isSafeInteger(seq+count-1))
@@ -239,7 +265,7 @@ function loanTurns689(row,result,local,current,note,snap,offset,count){
   const linked=Number.isSafeInteger(supply)&&supply>0;
   if(linked?result.supply689!==supply:result.supply689!=null)throw Error('可用石板已变化，请重新配队');
   const options=(r,t,left)=>{
-    const choices=loanOptions535(row,r,local,current,note);
+    const choices=loanOptions535(row,r,local,current,note,true);
     for(const pick of choices){
       const x=metric689(pick);
       if(!valid(x,t))throw Error('出发顺序比较不完整，请重新配队');
