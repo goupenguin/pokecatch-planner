@@ -15,7 +15,10 @@ async function run(b,engine,name){
   const cfg={engine,width,height,hasTouch:true,boxCount:1544,distinctBox:true,plainJson:plain,numericUids:numeric,
     slot1Lv:line-1,slot1Rank:3,slot1XpGap:810000*3+202500,
     items:{'exp-candy-big':12,'exp-candy-xl':16,'exp-candy-m':20,'exp-candy-s':25,'rare-candy':25}};
-  const {page:p,errors}=await bootRealPage(b,cfg,src);
+  const mark='function read503(view,rules,allowDrift=false){';
+  assert.equal(src.split(mark).length,2);
+  const tracked=src.replace(mark,mark+'if(!rules&&window.m714)window.m714.initialChecks++;');
+  const {page:p,errors}=await bootRealPage(b,cfg,tracked);
   const action=p.locator(feed);
   const read=()=>p.evaluate(()=>window.state714());
   try{
@@ -23,7 +26,7 @@ async function run(b,engine,name){
       const G=real440.Game,S=G.S,uid=S.team[1],owner=PCP.ugOwner({seed:S.trainer});
       const reserve='pcpReserve429-'+owner;
       window.reserve714=reserve;
-      const m=window.m714={rows:0,full:0,one:0,slims:0,reads:[],begin:null},unpack=PCP.unpack,slim=PCP.slim;
+      const m=window.m714={rows:0,full:0,one:0,slims:0,initialChecks:0,reads:[],begin:null},unpack=PCP.unpack,slim=PCP.slim;
       PCP.unpack=function(v,...a){
         if(m.begin!=null&&Array.isArray(v?.mz?.m)){
           m.rows+=v.mz.m.length;
@@ -89,24 +92,74 @@ async function run(b,engine,name){
     await p.waitForTimeout(350);
     assert.equal((await read()).used.length,stopAt,'must wait for an explicit retry');
     await p.locator(feed+':enabled').waitFor();
+    const blocked=['owner','changed','factory','gone','empty','variant','rank','cancel-wait','timeout'].includes(name);
+    if(blocked||['stock','rare-stock','moved','delayed','replace-count'].includes(name))await p.evaluate(name=>{
+      // Change the real fixture after the retry starts reading preferences.
+      // The old visible card and stock counts have not yet been replaced.
+      const storage=browser.storage.local,get=storage.get;
+      storage.get=async keys=>{
+        const settings=await get(keys);
+        if(Array.isArray(keys)&&keys.includes(reserve714)){
+          storage.get=get;
+          const G=real440.Game,s=G.S,uid=s.team[1],m=G.getMon(uid);
+          if(name==='owner')s.trainer.id++;
+          if(name==='changed')m.id=25;
+          if(name==='rank')m.rank++;
+          if(name==='variant')m.shiny=!m.shiny;
+          if(name==='factory')s.candy={...s.candy,run:{mons:[{src:uid}]}};
+          if(name==='gone')s.mons=s.mons.filter(r=>r.uid!==uid);
+          if(name==='stock')s.items['exp-candy-big']=0;
+          if(name==='rare-stock')s.items['rare-candy']=9;
+          if(name==='empty')for(const k of Object.keys(s.items))if(k.startsWith('exp-candy-'))s.items[k]=0;
+          if(name==='moved')s.mons.push(s.mons.splice(s.mons.indexOf(m),1)[0]);
+          G.save();
+          if(['delayed','replace-count','cancel-wait','timeout'].includes(name)){
+            const label=document.querySelector('button.dc-candy:has(> img[src*="exp-candy-big"]) i');
+            const real=Object.getOwnPropertyDescriptor(Node.prototype,'textContent');
+            Object.defineProperty(label,'textContent',{configurable:true,get:()=>'-',set:v=>real.set.call(label,v)});
+            if(name==='cancel-wait')setTimeout(()=>window.dispatchEvent(new Event('blur')),85);
+            if(name!=='timeout')setTimeout(()=>{
+              delete label.textContent;
+              if(name==='replace-count')label.replaceWith(label.cloneNode(true));
+              else label.textContent=String(s.items['exp-candy-big']);
+            },345);
+          }
+          window.change714=true;
+        }
+        return settings;
+      };
+    },name);
     await action.tap();
     await p.waitForFunction(()=>document.querySelector('[data-pcp=feed503]').textContent!=='取消喂糖');
     await p.waitForTimeout(390);
+    if(blocked){
+      const out=await p.evaluate(()=>[window.change714,__doses680.length,real440.Game.S.items['rare-candy'],__illegalSaveWrites,!!document.querySelector('.rk-modal')]);
+      assert.deepEqual(out,[true,stopAt,25,[],false]);assert.deepEqual(errors,[]);
+      console.log(baseline?'BASELINE':'CHECK',engine,name,'blocked after',out[1]);
+      return;
+    }
+    if(['moved','stock','rare-stock','delayed','replace-count'].includes(name))assert(await p.evaluate(()=>window.change714));
     const after=await read();
-    const nRare=name==='no-rare'?0:name==='reserve'?4:red?5:15;
-    const exp=name==='natural'?[big,big,small]:[big,big,big,xl];
+    const nRare=name==='no-rare'||name==='rare-stock'?0:name==='reserve'?4:red?5:15;
+    const exp=name==='natural'?[big,big,small]:name==='stock'?[big,big,xl,xl,xl,xl,xl]:[big,big,big,xl];
     const expected=exp.concat(Array(nRare).fill(rare));
     console.log(baseline?'BASELINE':'CHECK',engine,name,'lvl',after.lv,'items',after.used.length,'rare',after.items[rare],'read',JSON.stringify(after.metrics));
     assert.deepEqual(after.used,expected,after.info);
     assert.equal(after.lv,line+nRare);
     assert.deepEqual(after.saved,[after.lv,after.xp,after.rank,after.items,after.team]);
     const stock={...before.items};
+    if(name==='stock')stock[big]=stopAt;
+    if(name==='rare-stock')stock[rare]=9;
     for(const key of expected)stock[key]--;
     assert.deepEqual(after.items,stock);
     assert.deepEqual(after.team,before.team);
     assert(after.allSame&&!after.confirm&&!after.cover&&after.rank===3);
     assert.deepEqual(after.writes,[]);assert.deepEqual(errors,[]);
     assert.equal(after.metrics.reads.length,2);
+    if(['delayed','replace-count'].includes(name)){
+      assert(after.metrics.reads[1]>=320,'must wait for the actual counter');
+      if(!baseline)assert(after.metrics.initialChecks<=5);
+    }
     if(!baseline){assert.equal(after.metrics.full,0);assert.equal(after.metrics.slims,0)}
     else if(!plain)assert.equal(after.metrics.rows>=before.rows,true,'initial load must reproduce whole-box decoding');
   }finally{await p.close()}
@@ -115,7 +168,7 @@ async function run(b,engine,name){
   for(const engine of process.env.ENGINE407?[process.env.ENGINE407]:['chromium','firefox']){
     const b=await pw[engine].launch({headless:true});
     try{
-      for(const name of (process.env.CASE714||'yellow,red,reserve,no-rare,natural,numeric,plain').split(','))await run(b,engine,name);
+      for(const name of (process.env.CASE714||'yellow,red,reserve,no-rare,natural,numeric,plain,moved,owner,changed,factory,gone,stock,rare-stock,empty,variant,rank,delayed,replace-count,cancel-wait,timeout').split(','))await run(b,engine,name);
     }finally{await b.close()}
   }
 })().catch(e=>{console.error(e);process.exitCode=1});
