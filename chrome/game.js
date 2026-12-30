@@ -15131,10 +15131,17 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       const bay=f.bay??f.roster?.bayOf(f.b),owner=PCP.ugOwner(SNAP),target='under:'+bay;
       if(!Number.isInteger(bay)||target!==session.target||pk.querySelectorAll('#evt-team > .slot').length!==3)return;
       const team=rec.team.map(monOf);
+      // Saves publish a new snapshot. Reuse this picker's index only while
+      // checking the very same snapshot, day and uninterrupted visit.
+      let indexed689,roster;
       const valid=()=>{
         const confirmed=snapshot20()||(session.running?saveSnapshot:null);
         if(session!==opening||!validEntry411(session)||!visible(pk)||paused||pureAFK||!PREF.mark||!confirmed||owner!==PCP.ugOwner(confirmed))return false;
-        const live=fightOf(pk),roster=PCP.ugRoster(confirmed);
+        const live=fightOf(pk);
+        if(indexed689!==confirmed){
+          roster=PCP.ugRoster(confirmed);
+          indexed689=confirmed;
+        }
         return (session.running||saveApplied===saveSequence)&&PCP.ugOwner(SNAP)===owner&&pickerFloor514(bay)===(rec.start||1)&&
           !rec.team.some(u=>pk.querySelector('#evt-pc [data-uid="'+CSS.escape(String(u))+'"]:is('+busyCell620+')'))&&
           (!rec.goal||rec.goal===PCP.ugGoal(SNAP)&&SNAP.ugGoal===ugPreference)&&live?.k==='ug'&&live.b===f.b&&(live.bay??roster.bayOf(f.b))===bay&&roster.canPick(f.b,bay)&&roster.valid(rec.team,bay);
@@ -16841,13 +16848,18 @@ let liveEta33;
     if(ctx.owner219&&ctx.owner219!==PCP.ugOwner(saveSnapshot))return {ok:false,msg:'存档已切换'};
     const why=setTeamBlockWhy(S?.adv);
     if(why)return {ok:false,msg:why};
-    const snap=PCP.slim(S),roster=PCC.storyRoster(snap,true);
+    const snap=PCP.slim(S);
+    // Only the requested party and saved occupants can take part. Keep
+    // duplicate rows for the roster's away/region exclusion checks.
+    const relevant=new Set([...wanted,...(S.team||[]).map(String)]);
+    const members=snap.mons.filter(m=>relevant.has(String(m.u)));
+    const roster=PCC.storyRoster({...snap,mons:members},true);
     if(ctx.lead){
       const latest=ctx.lead.giant503?PCGIANT.carry503(snap)?.team:PCFarm150.teams163(snap,PCP.ugDate()).get(ctx.lead.carry);
       if(PCP.ugOwner(snap)!==(ctx.pilot?.owner??ctx.owner164)||!latest||latest.some((m,i)=>String(m.u)!==wanted[i]))
         return {ok:false,msg:'原队或车头已变化'};
     }
-    const by=new Map(snap.mons.map(m=>[String(m.u),m]));
+    const by=new Map(members.map(m=>[String(m.u),m]));
     const eligible=new Map(roster.pool.map(m=>[String(m.u),m]));
     const team=wanted.map(u=>eligible.get(u));
     if(team.some(m=>!m)||!PCC.teamLegal(team,PCC.BOSSRULE.plain))return {ok:false,msg:'有成员已被占用、受地区限制或形态冲突，请重新配队'};

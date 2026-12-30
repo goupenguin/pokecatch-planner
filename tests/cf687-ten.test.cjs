@@ -26,9 +26,11 @@ let seed=687,steps=0,drags=0,worst=0,cases=0;
 const random=n=>((seed=Math.imul(seed,1664525)+1013904223>>>0)>>>8)%n;
 function test(start){
  const current=start.slice(),minimum=distance(start);
+ let route=[];
  let n=0;
  for(;;){
-  const [op]=planEventOps(current,goal,members,{},{legalTeam,tapKey});
+  if(!route.length)route=planEventOps(current,goal,members,{},{legalTeam,tapKey,path:process.argv.includes('--path')});
+  const op=route.shift();
   if(!op)break;
   const {type,uid,to}=op;
   const from=current.indexOf(uid);

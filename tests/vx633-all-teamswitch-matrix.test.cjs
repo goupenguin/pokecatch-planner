@@ -137,7 +137,7 @@ async function inject(page,transform=source=>source){
       function solve161(pk){if(window.case633)return;`)
     .replace("async function doSetTeam(", "window.test633.party=(team,ids)=>doSetTeam(team,ids,[],()=>{});async function doSetTeam(")
     .replace('function recOf(f,eligible){',`function recOf(f,eligible){
-      if(!f.waiting&&window.case633&&!case633.real&&f.k!=='league'&&f.k!=='world'){
+      if(!f.waiting&&window.case633&&Array.isArray(case633.own)&&!case633.real&&f.k!=='league'&&f.k!=='world'){
         if(f.k==='ug')f.roster=PCP.ugRoster(SNAP);
         return {team:case633.own,win:1,avg:10,floor:10,got:10,trials:24};
       }`)
@@ -565,7 +565,7 @@ async function matrix(browser,engine,width,height){
   await run(batch);
   console.log('PASS VX633B '+engine+' '+width+'x'+height+' 12 scenes, 12 UG themes, real daily worker, 84 offers, manual/auto/offline/retry, priority taps, 25 misses, 0 page errors');
 }
-module.exports={open,inject,scene,close,receipt};
+module.exports={open,inject,scene,close,receipt,cases,daily,party};
 if(require.main===module)(async()=>{
   for(const engine of ['chromium','firefox']){
     const browser=await play[engine].launch({headless:true});

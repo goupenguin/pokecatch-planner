@@ -2784,17 +2784,34 @@ C.singleOf=id=>{const b=id>=1000?Math.floor(id/100):id;return SINGLE_BASES.has(b
 C.isMegaForm=id=>MEGA_FORMS.has(id);
 // Game ko distinguishes normal/shiny for ordinary teams; elite Po uses Zs
 // (species regardless of shiny). FORMS.single and mega remain shared in both.
-C.teamKey=(id,shiny=false,rule={})=>C.isMegaForm(id)?'mega':(C.singleOf(id)?'single:'+C.singleOf(id):(rule.elite?'sp:':shiny?'shiny:':'mon:')+id);
-C.megaPair=(left,right)=>C.isMegaForm(left)&&Math.floor((left-70000)/10)===right||C.isMegaForm(right)&&Math.floor((right-70000)/10)===left;
-C.apart=(a,b)=>{
-  if(C.megaPair(a,b))return true;
-  const pairs=C.RULES.APART;
-  for(let i=0;i<pairs.length;i++){
-    const p=pairs[i];
-    if(a===p[0]&&p[1].includes(b)||b===p[0]&&p[1].includes(a))return true;
+// These keys depend only on the fixed form rules. Legend status still
+// comes from the current species data and must never be cached here.
+const formKeys689=new Map();
+C.teamKey=(id,shiny=false,rule={})=>{
+  let keys=formKeys689.get(id);
+  if(!keys){
+    const base=C.singleOf(id),shared=C.isMegaForm(id)?'mega':base?'single:'+base:null;
+    keys=shared?[shared,shared,shared]:['mon:'+id,'shiny:'+id,'sp:'+id];
+    if(Number.isInteger(id)&&id>0&&id<100000)formKeys689.set(id,keys);
   }
-  return false;
+  return keys[rule.elite?2:shiny?1:0];
 };
+C.megaPair=(left,right)=>C.isMegaForm(left)&&Math.floor((left-70000)/10)===right||C.isMegaForm(right)&&Math.floor((right-70000)/10)===left;
+// The exclusions are symmetric, independent of the team and the save.
+// Index both ends once, including each mega and its base form.
+const excludes689=new Map();
+function exclude689(a,b){
+  if(!excludes689.has(a))excludes689.set(a,new Set());
+  excludes689.get(a).add(b);
+}
+for(const [left,others] of C.RULES.APART)for(const right of others){
+  exclude689(left,right);exclude689(right,left);
+}
+for(const id of MEGA_FORMS){
+  const base=Math.floor((id-70000)/10);
+  exclude689(id,base);exclude689(base,id);
+}
+C.apart=(a,b)=>excludes689.get(a)?.has(b)===true;
 // 能不能再加一只：rule.maxLeg（传说数上限）、rule.maxMega（默认 1）、rule.legNoShiny
 C.canAdd=(team,m,rule={})=>{
   const id=m.i,uid=m.u==null?null:String(m.u);
@@ -2811,7 +2828,35 @@ C.canAdd=(team,m,rule={})=>{
   }
   return !(mega&&megas>=(rule.maxMega??1)||leg&&legends>=rule.maxLeg);
 };
-C.teamLegal=(team,rule={})=>{const acc=[];for(const x of team){const m=x.m||x;if(!C.canAdd(acc,m,rule))return false;acc.push(m)}return true};
+// Check each member once. Keep UID identity separate from species keys:
+// a normal and a shiny may coexist unless this is an elite or shared form.
+C.teamLegal=(team,rule={})=>{
+  // Real lineups have at most ten seats. A pair of short arrays avoids a
+  // hash table for each intermediate team, even for a two-card comparison.
+  const keys=[],uids=[];
+  let restricted,megas=0,legends=0;
+  for(const x of team){
+    const m=x.m||x,id=m.i,u=String(m.u);
+    if(m.u!=null&&uids.includes(u))return false;
+    uids.push(u);
+    const key=C.teamKey(id,m.s,rule);
+    if(key==='mega'){
+      if(megas++>=(rule.maxMega??1))return false;
+    }else{
+      if(keys.includes(key))return false;
+      keys.push(key);
+    }
+    if((rule.maxLeg!=null||rule.legNoShiny&&m.s)&&C.isLegend(id)&&
+       (rule.legNoShiny&&m.s||legends++>=rule.maxLeg))return false;
+    const excluded=excludes689.get(id);
+    if(excluded){
+      if(!restricted)restricted=[];
+      for(const other of restricted)if(excluded.has(other))return false;
+      restricted.push(id);
+    }
+  }
+  return true;
+};
 // 传说超级团体战：源码里队伍选择器传 elite 档位（1~5，捕捉档按 5），所以走 eliteTeam，每队最多 1 只传说，不限制异色（源码里没有传说不能异色的规则）。
 // 传说首领（传说区域的捕捉战，不是精英）游戏不限传说数量：plannedTeam 只在 zone.elite / league 时才过 eliteTeam（oneLegend）。精英和传说超级团体战每队最多 1 只传说。
 C.BOSSRULE={legend:{maxMega:1},elite:{maxLeg:1,maxMega:1,elite:1},mega:{maxLeg:1,maxMega:1,elite:1},plain:{maxMega:1},league:{maxLeg:1,maxMega:1,elite:1},ug:{maxMega:1}};

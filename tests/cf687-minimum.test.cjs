@@ -38,8 +38,10 @@ function verify(name,goal,other,{size=6,swap=false,daily=false,loan='',blocks=[]
  for(const s of queue){
    let cur=s;
    const actions=[];
+   let route=[];
    while(cur!==goal){
-     const [op]=planEventOps([...cur.padEnd(size)].map(u=>u.trim()),target,members,{},{legalTeam,swap,daily,tapKey});
+     if(!route.length)route=planEventOps([...cur.padEnd(size)].map(u=>u.trim()),target,members,{},{legalTeam,swap,daily,tapKey,path:process.argv.includes('--path')});
+     const op=route.shift();
      assert(op&&actions.length<20,JSON.stringify({name,s,cur,actions}));
      const {uid:u,to:i,type}=op;
      const j=cur.indexOf(u);
