@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|NPC718|PLAN693 NPC482 TRADE027 NPC 交换 报价 上架 预报 迟到 缓存 跨时段|chrome/game.js chrome/core.js chrome/idle416.js chrome/market221.js chrome/save-worker.js|tests/npc718.test.cjs tests/npc718-native.ui.cjs tests/npc482.ui.cjs tests/npc482.test.cjs QA-NPC718.md|
 |PUSH717|PLAN693 65 68 VX588 推币 连投 回币 扣款 迟到 钱包 结算|chrome/push425.js|tests/push717.ui.cjs tests/push717-native.ui.cjs tests/casino540.ui.cjs QA-PUSH717.md|
 |REL69|6.5.69 MOVES715 FR716 禁招 换号 好友重试|chrome/app.js chrome/evtworker.js|QA-MOVES715.md QA-FR716.md|
 |FR716|STALE703 FR709 AUDIT677 借宠 迟到 旧消息 加载 超时 重试 游戏日|chrome/game.js chrome/worker.js|tests/stale703-worker.test.cjs tests/audit677-bonus.test.cjs tests/fr709-picker.ui.cjs QA-FR716.md|
@@ -42,7 +43,7 @@
 |UG689-D|地下 出发顺序 派遣 预读 借宠 站位 重排 jointDepartures689 loanTurns689 dispatch689|chrome/compute.js chrome/joint-loans.js chrome/game.js chrome/app.js|tests/ug689-order.test.cjs tests/ug689-support.ui.cjs tests/ug689-official.cjs QA-UG689-D.md|
 |UG689-C2|战斗引擎 联盟 试次 方块 站位 地下支援 复用 速度 leagueLine689 league89 todayResult compareLend440|chrome/calc.js chrome/bloc.js chrome/evtworker.js chrome/bg.js chrome/app.js chrome/compute.js|tests/ug689-replay.test.cjs tests/ug689-engines.bench.cjs QA-UG689-C2.md|
 |QUICK695|快筛 同名 输入 恢复 高亮 选中 收藏 换号 搜索 层级 多余闪|chrome/game.js|tests/quick695-search.ui.cjs tests/plan693-quick.ui.cjs tests/hud694-team.ui.cjs QA-QUICK695.md|
-|SOAK696|真实时间 八小时 负载 长时 回调 内存 工作线程 静置 合成存档|chrome/game.js|tests/soak696-real.ui.cjs tests/heat515.ui.cjs tests/vx647-load.ui.cjs QA-QUICK695.md|
+|SOAK696|真实时间 八小时 负载 长时 回调 内存 工作线程 静置 合成存档|chrome/game.js scripts/bench-soak696-summary.py|tests/soak696-real.ui.cjs tests/heat515.ui.cjs tests/vx647-load.ui.cjs QA-QUICK695.md QA-SOAK696.md|
 |UG689-C|换队步骤 对位替换 借宠 双人 主队 每日团战 planEventOps nextMove689 teamLegal|chrome/team-switch630.js chrome/calc.js chrome/game.js|tests/ug689-switch.test.cjs tests/ug689-switch.ui.cjs tests/cf687-minimum.test.cjs QA-UG689-C.md|
 |WILD717|闪光狙击 横排期数 捕获门槛 天气 自己挑 图标选路 quickWildFilters|chrome/app.js|tests/wild690.ui.cjs tests/ordinary506.ui.cjs QA-WILD717.md|
 |WILD690|闪光狙击 全自动 预约优先 毕业队 多形态 Mega 交换热度 +1 死号 转糖 换经验糖 入包 wildUses690 wildPicks690 nearWild690|chrome/app.js chrome/game.js chrome/core.js|tests/wild690.test.cjs tests/wild690.ui.cjs tests/wild690.runtime.cjs tests/wild690.bench.cjs tests/wild561.ui.cjs QA-WILD690.md|
