@@ -1,11 +1,10 @@
 {
-  "version": "6.5.46",
-  "summary": "离线捕获点空白不中断，暂停后继续倒数，可恢复。刷新前可选单次或连续，也可只计时。另修复满级升阶和换位、地下四队补车头，交换可优先补图鉴。",
-  "sha256": "ac0a47eb892873037f23c6146ffe0f1466e3e0f6fadc42abb3cef62af3a1c69f",
-  "firefoxSha256": "e14aecb6aa3f96170e5e527a312c877f587d4dbde3267a8576d50f33c2f78c24",
-  "userscriptSha256": "17d7d2f4cf6a04a09bfb69c92a70d6be84177e581b6fb69d96d2448c05419bea",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/f7030bde2eb06e9bc52462053d07db80c67ac9e7/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/f7030bde2eb06e9bc52462053d07db80c67ac9e7/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/f7030bde2eb06e9bc52462053d07db80c67ac9e7/pcplanner.user.js",
-  "revision": "f7030bde2eb06e9bc52462053d07db80c67ac9e7"
+  "version": "6.5.47",
+  "summary": "糖果工厂和方块进场只换必要成员，借宠少切页。游戏没确认时先暂停，继续只补剩下的格子。收藏后立即移出多余闪，切换快筛少扫箱子。",
+  "sha256": "dd606839430e36300758cace95206fe894e21f45a97c2a070d894a429df802ef",
+  "firefoxSha256": "826907d7e6e8093007dde3a66a3213e159c1d49414e09a37c831e598ed2b4ee9",
+  "userscriptSha256": "f085beeceef0ed477af2197480f86fd479143969e3807916f6422942dad7c8e2",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
