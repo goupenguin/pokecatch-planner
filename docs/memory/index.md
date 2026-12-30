@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|PEN712|PEN710 靛莓果 加速果 失效确认 长按 库存 回执 箱子读取 在槽 已产蛋|chrome/pichu.js chrome/game.js|tests/pen712-confirm.ui.cjs tests/pen712-read.ui.cjs tests/ug689-reader.test.cjs tests/breed446.ui.cjs QA-PEN712.md|
 |FEED711|FEED680 RANK691 喂糖 升阶 详情 读档延迟 结算 打断 拖动|chrome/game.js|tests/feed711.ui.cjs tests/feed698.ui.cjs tests/frontend-e2e680.ui.cjs QA-FEED711.md|
 |PEN710|培育屋 饲育屋 升级 等级 等阶 靛莓果 产蛋 连点 长按 闪光|chrome/pichu.js chrome/game.js chrome/core.js|tests/pen710-level.test.cjs tests/pen710-feed.ui.cjs tests/plan678-pension.ui.cjs QA-PEN710.md|
 |REL709|发版 间隔 紧急修复|scripts/release-window.py|tests/release-window.test.py QA-PEN710.md|
