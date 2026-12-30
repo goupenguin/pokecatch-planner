@@ -9443,7 +9443,7 @@ function priorityInput633(){
   const {mode,groups}=priorityFriends633;
   return groups.length?{mode,groups}:null;
 }
-let ugUnifiedTask568=null,ugUnifiedTimer568=0,previewUnified568=null;
+let ugUnifiedTask568=null,ugUnifiedTimer568=0,previewUnified568=null,ugRead709=null;
 function fixedSupport689(snap,rows,r){
   const seq=snap?.under?.seq,offset=rows.indexOf(r);
   if(!snap?.localUnder689||snap.eggServer||snap.under.seqKnown252===false||!Number.isSafeInteger(seq)||seq<0||
@@ -9451,6 +9451,7 @@ function fixedSupport689(snap,rows,r){
   return {fixed252:true,offset252:offset,...(rows.length>1&&rows.length<=4&&Number.isSafeInteger(seq+rows.length-1)?{turns689:rows.length}:{})};
 }
 function cancelUnified568(clearData=false){
+  ugRead709=null;
   clearTimeout(ugUnifiedTimer568);ugUnifiedTimer568=0;
   if(ugUnifiedTask568){
     ugUnifiedTask568.aborted=true;
@@ -10172,7 +10173,7 @@ function undergroundProgress(data){
       if(action==='prepare'){
         const initial=check8(job);
         if(initial.roster.stamp()!==job.stamp&&(!job.core565||ugCore565(initial.s)!==job.core565))throw Error('规划已更新');
-        const joint=(job.rows.length>1||job.rows.length===1&&typeof cloudLiveList566==='function'&&!!cloudLiveList566())&&typeof batchFriends514==='function',probes=[];
+        const joint=job.rows.length>0&&typeof batchFriends514==='function',probes=[];
         if(joint&&typeof batchTurbo566==='function'){
           job.original535=Object.fromEntries(job.rows.map(r=>{
             const key='under:'+r.bay;
@@ -10245,7 +10246,7 @@ function undergroundProgress(data){
             if(confirmed.roster.matches(saved,'ugday'))localDayPlan=saved;
           }
         }
-        job.prepared=true;note8='已配好，请核对层数和队员。尚未派出。';
+        job.prepared=true;note8=(job.joint535&&!job.rows.some(r=>r.guest)&&job.rows.some(r=>r.note514?.includes('已比较'))?'未找到更好的借宠。':'')+'已配好，请核对层数和队员。尚未派出。';
         if(!ugUnified568||ugUnified568.stamp!==job.stamp||ugUnified568.owner!==job.owner||ugUnified568.day!==PCP.ugDate()||ugUnified568.goal!==job.goal){
           ugUnified568={sig:'prep|'+job.stamp,stamp:job.stamp,core565:job.core565||'',owner:job.owner,day:PCP.ugDate(),goal:job.goal,
             joint535:job.joint535||{gain:0,borrow:job.rows.filter(r=>r.guest).length,floors:0},
@@ -10341,7 +10342,12 @@ function undergroundProgress(data){
       }
     }catch(e){
       note8=(job.done?'已确认派出 '+job.done+' 队 · ':'')+e.message;
-      ticket8=ugPinned8=offer8=null;
+      const retryRoster=action==='prepare'&&fresh8(job)&&!job.rows.some(r=>r.applied535)&&e.message.includes('好友列表未加载完成');
+      // The live save may have invalidated the route during the read. Rebuild
+      // the offer from that save, never replay a previous quick dispatch.
+      if(retryRoster)ugRequested=true;
+      offer8=null;
+      ticket8=ugPinned8=null;
     }finally{
       if(sending)autoFree('ug-dispatch',lease20);
       if(!preOpen617){
@@ -10583,13 +10589,15 @@ function undergroundProgress(data){
       const sorted689=order689?.length===rows.length&&unifiedRows568.every(r=>r.unified568&&order689.includes(r.bay));
       if(sorted689)unifiedRows568.sort((a,b)=>order689.indexOf(a.bay)-order689.indexOf(b.bay));
       const anyUnified568=unifiedRows568.some(r=>r.unified568);
-      const uniBusy568=!anyUnified568&&!!ugUnifiedTask568&&ugUnifiedTask568.stamp===offer8?.stamp;
-      const rowKey=JSON.stringify([uniBusy568,unified568?.sig,unifiedRows568.map(r=>[r.bay,r.team,r.value,r.floor,r.guest?.bonus,r.guest?.dex689,r.unified568])]);
+      const state709=ugRead709&&ugRead709.stamp===offer8?.stamp&&ugRead709.owner===ownerNow568&&ugRead709.day===dayNow568&&ugRead709.goal===goal?ugRead709.status:'';
+      const uniBusy568=!anyUnified568&&(state709==='loading'||!!ugUnifiedTask568&&ugUnifiedTask568.stamp===offer8?.stamp);
+      const hint709=state709==='empty'?'已核对好友列表 · 暂无可借好友':state709==='error'?'好友列表未加载完成 · 点「配好」重试':'自有队方案 · 自动配队时核对可借好友';
+      const rowKey=JSON.stringify([uniBusy568,state709,unified568?.sig,unifiedRows568.map(r=>[r.bay,r.team,r.value,r.floor,r.guest?.bonus,r.guest?.dex689,r.unified568])]);
       if(teams._result!==result||teams._rowKey!==rowKey||teams._species!==species){
         teams._result=result;teams._rowKey=rowKey;teams._species=species;
         const borrowCnt568=unified568?.joint535?.borrow??unifiedRows568.filter(r=>r.guest).length;
         const gainTxt568=unified568?.joint535?.gain>1e-9?' · +'+PCP.ugAmount(goal,unified568.joint535.gain):'';
-        const syncTag568=rows.length?'<div data-ug-sync568 data-ug-unified568 style="font-size:11.5px;color:'+(anyUnified568?'#8de8cf':uniBusy568?'#ffd97d':'#9ec2e6')+';padding:2px 0 3px">'+(anyUnified568?'✓ 已比较好友支援'+(borrowCnt568?'（借 '+borrowCnt568+' 只'+gainTxt568+'）':gainTxt568)+(sorted689?' · 派出顺序 '+order689.map(b=>(b+1)+' 号').join(' → '):''):uniBusy568?'正在同步好友合排…':'自有队方案 · 自动配队时核对可借好友')+'</div>':'';
+        const syncTag568=rows.length?'<div data-ug-sync568 data-ug-unified568 style="font-size:11.5px;color:'+(anyUnified568?'#8de8cf':uniBusy568?'#ffd97d':'#9ec2e6')+';padding:2px 0 3px">'+(anyUnified568?'✓ 已比较好友支援'+(borrowCnt568?'（借 '+borrowCnt568+' 只'+gainTxt568+'）':gainTxt568)+(sorted689?' · 派出顺序 '+order689.map(b=>(b+1)+' 号').join(' → '):''):uniBusy568?'正在同步好友合排…':hint709)+'</div>':'';
         teams.innerHTML=syncTag568+unifiedRows568.map(r=>{
           const team=r.team.map((u,idx)=>{
             const su=String(u);
@@ -12424,7 +12432,7 @@ function freshBridge570(ms=4500){
   return !!(bridgeFriends570?.list&&bridgeFriends570.owner===bridgeOwner570()&&bridgeFriends570.day===PCP.ugDate()&&
     Date.now()-bridgeFriends570.at<ms&&navigator.onLine!==false&&globalThis.window?.ONLINE!==0);
 }
-async function refreshFriendBridge570(force=false){
+async function refreshFriendBridge570(force=false,deadline=Date.now()+rosterWait709){
   try{
     if(navigator.onLine===false||globalThis.window?.ONLINE===0){bridgeFriends570=bridgePromise570=bridgeState709=null;return null}
     const root=globalThis.window?.wrappedJSObject||globalThis.window;
@@ -12440,7 +12448,7 @@ async function refreshFriendBridge570(force=false){
     let timeout;
     job.pending=Promise.race([
       Promise.resolve(B0.runtime.sendMessage({pcp:'readFriends570',owner})).catch(err=>{swallow588('friend.read',err);return null}),
-      new Promise(r=>{timeout=setTimeout(()=>r(null),rosterWait709-500)})
+      new Promise(r=>{timeout=setTimeout(()=>r(null),Math.min(rosterWait709-500,Math.max(1,deadline-Date.now())))})
     ]).then(res=>{
       clearTimeout(timeout);
       if(bridgePromise570!==job)return null;
@@ -12482,15 +12490,32 @@ function rosterStatus709(pk,rows,probed=false){
   try{loaded=(window.wrappedJSObject?.Cloud||window.Cloud)?.friends?.loaded}
   catch(err){swallow588('friend.loaded',err)}
   if(offline)return 'offline';
-  if(loaded===false||shown>count)return 'loading';
+  if(loaded===false||shown>count||!list&&loaded!==true&&bridgeLoading709())return 'loading';
   if(count&&(shown===count||loaded===true||Array.isArray(list)))return 'ready';
   if(count)return 'unknown';
   if(list?.length===0)return 'empty';
   const nativeEmpty=!!pk.querySelector('#evt-lend:not([hidden]) .pg-empty');
   if(loaded===true&&(!list?.length||nativeEmpty))return 'empty';
-  if(bridgeState709?.owner===bridgeOwner570()&&bridgeState709.day===PCP.ugDate()&&bridgeState709.status==='loading')return 'loading';
   if(nativeEmpty&&!shown&&(probed||list)&&!bridgePromise570)return 'empty';
   return bridgePromise570?'loading':'unknown';
+}
+function bridgeLoading709(){
+  return bridgeState709?.owner===bridgeOwner570()&&bridgeState709.day===PCP.ugDate()&&bridgeState709.status==='loading';
+}
+// Share one in-flight read across preview, picker and preparation. For an
+// unavailable bridge, an open picker can still supply the native list.
+async function readRoster709(valid,deadline,canUseDom=false){
+  let delay=240;
+  while(valid()&&Date.now()<deadline&&navigator.onLine!==false&&window.ONLINE!==0){
+    const live=cloudLiveList566()||await refreshFriendBridge570(true,deadline);
+    if(!valid())return null;
+    if(Array.isArray(live))return live;
+    if(canUseDom&&!bridgeLoading709())return null;
+    const left=deadline-Date.now();
+    if(left<=0||!await control20.wait(Math.min(left,delay)))break;
+    delay=Math.min(1100,delay*2);
+  }
+  return null;
 }
 function rosterDone709(status){return status==='ready'||status==='empty'}
 function cloudRead566(list,snap,bays,day){
@@ -14526,6 +14551,44 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     const btn560=canRetry560?' <button type="button" class="pm-tg" data-pcp-resume="1">继续换队</button>':'';
     setChip('<div role="status" data-friend472>'+(a.confirmed&&a.priority||'')+esc(a.text)+'</div>'+(a.confirmed&&a.diff640?'<div class="pm-plan640" data-plan640>'+esc(a.diff640)+'</div>':'')+btn560);
   }
+  // A probe may visit the native tab, but it never leaves the user there.
+  // Keep one deadline across the initial MAIN read and any missing DOM rows.
+  function readDomCards(pk,valid,needWitness,probed){
+    const btn=pk.querySelector('#evt-seg:not([hidden]) [data-tab="lend"]');
+    if(!btn)return {disabled:true,tab:'pc',rows:[],witness:new Map()};
+    const tab=pk.querySelector('#evt-seg:not([hidden]) [data-tab].on')?.dataset.tab||'pc';
+    if(!valid())throw Error('地下配队已中断');
+    try{
+      if(btn.disabled||!friendTab472(pk,'lend'))return {status:'loading',tab};
+      let rows=friendRows472(pk);
+      if(Number(btn.querySelector('em')?.textContent)>rows.filter(x=>!x.selected).length&&clearPickerFilters560(pk))
+        rows=friendRows472(pk);
+      const status=rosterStatus709(pk,rows,probed);
+      const witness=needWitness&&rosterDone709(status)?PCP.heldCards535(pk):new Map();
+      return {disabled:false,tab,rows,witness,status};
+    }finally{if(valid())friendTab472(pk,tab)}
+  }
+  async function waitDomCards(pk,valid,current,needWitness,deadline=Date.now()+rosterWait709,probed=false){
+    let waited=false,pending=false,nextRead=0;
+    const blocked=()=>{
+      if(!valid())return true;
+      const slots=friendSlots472(pk);
+      return slots.length!==current.length||current.some((u,i)=>u!==slots[i]);
+    };
+    while(!blocked()){
+      const res=readDomCards(pk,valid,needWitness,probed);
+      if(res.disabled||rosterDone709(res.status))return {...res,waited};
+      const now=Date.now(),left=deadline-now;
+      if(left<=0||res.status==='offline')break;
+      if(!pending&&now>=nextRead&&!cloudLiveList566()){
+        pending=true;nextRead=now+650;
+        refreshFriendBridge570(true,deadline).then(()=>{pending=false;probed=true});
+      }
+      if(!await control20.wait(Math.min(left,waited?440:180)))break;
+      waited=true;
+    }
+    throw Error('好友列表未加载完成，保留原队。请重试');
+  }
   // The day plan has no live lending list. Resolve each row inside its own
   // native picker, reserving every other planned trio and pending lender use.
   batchFriends514=async(pk,r,job,snap,valid,sp,read,phase='single',probe,pick535)=>{
@@ -14545,24 +14608,11 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       if(applying&&(pick535.cmp||probe.offers.length||probe.state!==context(snap)||!same(current,probe.current)))throw Error('好友或可用队员变化，请重新配队');
       return {note};
     };
-    if(!tabButton||tabButton.disabled){
+    if(!tabButton){
       if(phase==='verify')throw Error('无法核对原队借宠，停止派遣');
       return ownOnly('未开放好友借位');
     }
-    const tab=pk.querySelector('#evt-seg:not([hidden]) [data-tab].on')?.dataset.tab||'pc';
-    const cards=()=>{
-      if(!valid()||!friendTab472(pk,'lend'))throw Error('好友列表未就绪');
-      try{
-        const needWitness=phase==='verify'||phase==='probe'&&Object.values(job.original535).some(a=>a.some(u=>String(u).startsWith('f:')));
-        if(needWitness)witness=PCP.heldCards535(pk);
-        let list560=friendRows472(pk);
-        if(Number(pk.querySelector('#evt-seg:not([hidden]) [data-tab="lend"] em')?.textContent)>list560.filter(x=>!x.selected).length&&clearPickerFilters560(pk)){
-          if(needWitness)witness=PCP.heldCards535(pk);
-          list560=friendRows472(pk);
-        }
-        return list560;
-      }finally{if(valid())friendTab472(pk,tab)}
-    };
+    const needWitness=phase==='verify'||phase==='probe'&&Object.values(job.original535).some(a=>a.some(u=>String(u).startsWith('f:')));
     const others=job.rows.filter(p=>p!==r),reserved=new Set(others.flatMap(p=>p.team.map(String)));
     const pending=new Map();
     for(const p of others)if(p.guest){
@@ -14583,16 +14633,9 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       return {offers:offers.filter(m=>local.has(m.u)),local};
     };
     const locked=()=>[...new Set([...reserved,...locks161(pk)])].map(anon507).sort();
-    const complete=rows=>!(Number(pk.querySelector('#evt-seg:not([hidden]) [data-tab="lend"] em')?.textContent)>rows.filter(x=>!x.selected).length);
-    let rows=cards(),waited=false;
-    for(const delay of [180,360,600,1000,0]){
-      let loaded;
-      try{loaded=(window.wrappedJSObject?.Cloud||window.Cloud)?.friends?.loaded}catch(err){swallow588('friend.loaded',err)}
-      const emptyDone566=!rows.length&&!Number(pk.querySelector('#evt-seg:not([hidden]) [data-tab="lend"] em')?.textContent)&&!!pk.querySelector('#evt-lend .pg-empty');
-      if(complete(rows)&&loaded!==false&&(rows.length||loaded||emptyDone566||waited||applying))break;
-      if(!delay||!await control20.wait(delay)||!valid()||!same(current,friendSlots472(pk)))throw Error('好友列表未加载完成，保留原队');
-      waited=true;rows=cards();
-    }
+    const {tab,rows,waited,witness:held,disabled}=await waitDomCards(pk,valid,current,needWitness);
+    if(disabled)throw Error('好友列表未加载完成，保留原队。请重试');
+    witness=held;
     if(waited){
       const prev=snap;snap=read();
       if(!synced630(pk,snap.eventTeams?.[target],current,ownSet560(snap),snap)||PCP.ugOwner(snap)!==job.owner||
@@ -14649,8 +14692,9 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       data=got.get('ugPicker');
     }
     if(!valid()||!same(current,friendSlots472(pk)))throw Error('比较时队伍发生变化');
-    const live=read(),last=cards(),verified=inspect(live,last);
-    if(!complete(last))throw Error('好友列表未加载完整，请重新配队');
+    const last=await waitDomCards(pk,valid,current,needWitness);
+    if(last.disabled)throw Error('好友列表未加载完整，请重新配队');
+    const live=read(),verified=inspect(live,last.rows);
     const again={...msg,snap:friendView507(live,anon507),jobs:[{tag:'ugPicker',job:{...work,locked:locked(),
       lend440:{...work.lend440,offers:verified.offers}}}]};
     const stable565=ugBayStable565(live,snap,r.bay,[...r.team,...(data.res?.borrow440?.team||[])],current,job.owner,day)&&
@@ -14678,36 +14722,6 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     const ownSet560=s=>new Set((s?.mons||[]).map(m=>String(m.u)));
     const context=s=>friendKey507(job.owner,day,'under:batch',PCP.loanContext535(s,job,friendView507(s,anon507)));
     const origAll=new Set(Object.values(job.original535).flat().map(String));
-    const readDomCards=(pk,valid,needWitness)=>{
-      const tabButton=pk.querySelector('#evt-seg:not([hidden]) [data-tab="lend"]');
-      if(!tabButton||tabButton.disabled)return {disabled:true,tab:'pc',rows:[],witness:new Map()};
-      const tab=pk.querySelector('#evt-seg:not([hidden]) [data-tab].on')?.dataset.tab||'pc';
-      if(!valid()||!friendTab472(pk,'lend'))throw Error('好友列表未就绪');
-      let witness=new Map(),list560;
-      try{
-        if(needWitness)witness=PCP.heldCards535(pk);
-        list560=friendRows472(pk);
-        if(Number(pk.querySelector('#evt-seg:not([hidden]) [data-tab="lend"] em')?.textContent)>list560.filter(x=>!x.selected).length&&clearPickerFilters560(pk)){
-          if(needWitness)witness=PCP.heldCards535(pk);
-          list560=friendRows472(pk);
-        }
-      }finally{if(valid())friendTab472(pk,tab)}
-      return {disabled:false,tab,rows:list560,witness};
-    };
-    const waitDomCards=async(pk,valid,current,needWitness,applying=false)=>{
-      const complete=list=>!(Number(pk.querySelector('#evt-seg:not([hidden]) [data-tab="lend"] em')?.textContent)>list.filter(x=>!x.selected).length);
-      let res=readDomCards(pk,valid,needWitness),waited=false;
-      if(res.disabled)return {...res,waited};
-      for(const delay of [180,360,600,1000,0]){
-        let loaded;
-        try{loaded=(window.wrappedJSObject?.Cloud||window.Cloud)?.friends?.loaded}catch(err){swallow588('friend.loaded',err)}
-        const emptyDone=!res.rows.length&&!Number(pk.querySelector('#evt-seg:not([hidden]) [data-tab="lend"] em')?.textContent)&&!!pk.querySelector('#evt-lend .pg-empty');
-        if(complete(res.rows)&&loaded!==false&&(res.rows.length||loaded||emptyDone||waited||applying))break;
-        if(!delay||!await control20.wait(delay)||!valid()||!same(current,friendSlots472(pk)))throw Error('好友列表未加载完成，保留原队');
-        waited=true;res=readDomCards(pk,valid,needWitness);
-      }
-      return {...res,waited};
-    };
     const inspectRow=(s,r,cardRows,current)=>{
       const target='under:'+r.bay,fl=s.ugLend440;
       if(fl&&fl.day!==day)throw Error('好友记录换日，等待游戏同步');
@@ -14734,7 +14748,12 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     try{
       // Phase 1: Single-pass probe. 0 picker opens in memory mode (Userscript/Firefox/Chrome MAIN bridge),
       // or 1 shared picker open (reused for Phase 3 apply) when bridge is unavailable.
-      const memList0=cloudLiveList566()||await refreshFriendBridge570(true);
+      const rosterDeadline=Date.now()+rosterWait709;
+      if(!cloudLiveList566())setNote('正在读取好友列表…');
+      const memList0=await readRoster709(baseValid,rosterDeadline,true);
+      if(!memList0&&Date.now()>=rosterDeadline)throw Error('好友列表未加载完成，保留原队。请重试');
+      if(!baseValid()||day!==PCP.ugDate()||job.owner!==bridgeOwner570())throw Error('地下配队已中断');
+      if(navigator.onLine===false||window.ONLINE===0)throw Error('当前离线，无法核对好友，保留原队。请重试');
       let mem0=memList0?cloudRead566(memList0,snap0,rows.map(r=>r.bay),day):null;
       let rawDomRows=null;
       if(mem0){
@@ -14749,7 +14768,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
         snap0=check(job).s;
         const curSlots=friendSlots472(openPk);
         if(!synced630(openPk,snap0.eventTeams?.['under:'+pRow.bay],curSlots,ownSet560(snap0),snap0))throw Error('地下队伍尚未同步');
-        const got=await waitDomCards(openPk,openValid,curSlots,anyOrigGuest,false);
+        const got=await waitDomCards(openPk,openValid,curSlots,anyOrigGuest,rosterDeadline,true);
         domDisabled=got.disabled;openTab=got.tab;rawDomRows=got.rows;witness=new Map(got.witness);
         if(got.waited)snap0=check(job).s;
         // Extract external native locks (excluding other idle bays' original mons).
@@ -14764,7 +14783,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
           snap0=check(job).s;
           const curSlots2=friendSlots472(openPk);
           if(!synced630(openPk,snap0.eventTeams?.['under:'+altRow.bay],curSlots2,ownSet560(snap0),snap0))throw Error('地下队伍尚未同步');
-          const got2=await waitDomCards(openPk,openValid,curSlots2,true,false);
+          const got2=await waitDomCards(openPk,openValid,curSlots2,true);
           for(const [k,v] of got2.witness)if(!witness.has(k))witness.set(k,v);
           openTab=got2.tab;rawDomRows=got2.rows;
           extLocks=[...locks161(openPk)].filter(u=>!origAll.has(String(u)));
@@ -14837,14 +14856,14 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       const live=check(job).s;
       let memAfter=null,rawAfter=null,witnessAfter=witness;
       if(memMode){
-        const listAfter=cloudLiveList566();
+        const listAfter=cloudLiveList566()||await refreshFriendBridge570(true);
         memAfter=listAfter?cloudRead566(listAfter,live,rows.map(r=>r.bay),day):null;
         if(!memAfter)throw Error('好友列表状态已变化，请重新配队');
         witnessAfter=memAfter.witness;
       }else if(openPk&&!domDisabled){
         if(!same(bayInfos[openIdx].cur,friendSlots472(openPk)))throw Error('比较时队伍发生变化');
-        const re=readDomCards(openPk,openValid,anyOrigGuest);
-        if(re.disabled||Number(openPk.querySelector('#evt-seg:not([hidden]) [data-tab="lend"] em')?.textContent)>re.rows.filter(x=>!x.selected).length)
+        const re=readDomCards(openPk,openValid,anyOrigGuest,true);
+        if(re.disabled||!rosterDone709(re.status))
           throw Error('好友列表未加载完整，请重新配队');
         rawAfter=re.rows;
         if(anyOrigGuest){
@@ -14936,7 +14955,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
           if(!same(current,probe.current)||probe.state!==context(curSnap))throw Error('好友次数或可用队员已变化，请重新配队');
           if(pick535.cmp){
             if(memMode){
-              const mList=cloudLiveList566(),mLive=mList?cloudRead566(mList,curSnap,rows.map(x=>x.bay),day):null;
+              const mList=cloudLiveList566()||await refreshFriendBridge570(true),mLive=mList?cloudRead566(mList,curSnap,rows.map(x=>x.bay),day):null;
               if(!mLive)throw Error('好友列表状态已变化，请重新配队');
               const guestObj=probe.local.get(pick535.cmp.offer);
               if(!guestObj||!PCP.heldMatch535(mLive.witness,r.bay,guestObj)||!canBorrow472(guestObj.u,curSnap.ugLend440,day))
@@ -14972,14 +14991,14 @@ function ugGain514(cmp,goal,planned=false,detail=false){
           let liveLocal=probe.local;
           if(!domDisabled){
             if(memMode){
-              const mList=cloudLiveList566(),mLive=mList?cloudRead566(mList,liveSnap,rows.map(x=>x.bay),day):null;
+              const mList=cloudLiveList566()||await refreshFriendBridge570(true),mLive=mList?cloudRead566(mList,liveSnap,rows.map(x=>x.bay),day):null;
               if(!mLive)throw Error('好友列表状态已变化，请重新配队');
               const liveInf=inspectRow(liveSnap,r,mLive.rowsFor(pkSlots),pkSlots);
               checkOffersFresh(liveInf.offers);
               liveLocal=liveInf.local;
               tab='pc';
             }else if(r!==openRow){
-              const domGot=await waitDomCards(pk,valid,pkSlots,false,true);
+              const domGot=await waitDomCards(pk,valid,pkSlots,false);
               if(domGot.disabled)throw Error('好友列表不可用，停止配队');
               tab=domGot.tab;
               const liveInf=inspectRow(liveSnap,r,domGot.rows,pkSlots);
@@ -15039,23 +15058,33 @@ function ugGain514(cmp,goal,planned=false,detail=false){
   previewUnified568=(offer,snap,sp,onDone,readOnly689=false)=>{
     const available=()=>!dead()&&!ugPinned8&&!paused&&!pureAFK&&(readOnly689||!document.hidden)&&!document.querySelector('#evt-pick.open');
     if(!offer?.rows?.length||!snap||!sp||!available())return null;
+    const rows=offer.rows,day=offer.day;
     const list0=cloudLiveList566();
     if(!list0){
-      if(readOnly689)return null;
-      refreshFriendBridge570(false).then(bl=>{
-        if(!available())return;
-        if(bl&&cloudLiveList566())previewUnified568(offer,snap,sp,onDone);
-        else if(ugUnified568){cancelUnified568(true);onDone?.()}
+      if(readOnly689||ugUnifiedTask568)return null;
+      const same=ugRead709?.stamp===offer.stamp&&ugRead709.owner===offer.owner&&ugRead709.day===day&&ugRead709.goal===offer.goal;
+      if(same&&(ugRead709.status==='loading'||ugRead709.status==='error'))return null;
+      const probe=ugRead709={stamp:offer.stamp,owner:offer.owner,goal:offer.goal,day,status:'loading'};
+      const valid=()=>ugRead709===probe&&available()&&PCP.ugDate()===day&&bridgeOwner570()===offer.owner;
+      readRoster709(valid,Date.now()+rosterWait709).then(list=>{
+        if(ugRead709!==probe)return;
+        if(!valid()){ugRead709=null;return}
+        probe.status=Array.isArray(list)?list.length?'ready':'empty':'error';
+        // Repaint once with a fresh snapshot. A timeout never confirms an empty list.
+        onDone?.();
       });
       return null;
     }
-    const rows=offer.rows,day=offer.day;
     let mem0;
-    try{mem0=cloudRead566(list0,snap,rows.map(r=>r.bay),day)}catch(_){}
+    try{mem0=cloudRead566(list0,snap,rows.map(r=>r.bay),day)}catch(err){swallow588('friend.preview',err)}
     if(!mem0||!mem0.allCards.length){
-      if(!readOnly689)cancelUnified568(true);
+      if(!readOnly689){
+        if(mem0)cancelUnified568(true);
+        ugRead709={stamp:offer.stamp,owner:offer.owner,goal:offer.goal,day,status:mem0?'empty':'error'};
+      }
       return null;
     }
+    if(!readOnly689)ugRead709=null;
     const sig=offerSig689(offer,snap,mem0);
     if(ugUnified568?.sig===sig)return ugUnified568;
     if(ugUnifiedTask568?.sig===sig){
@@ -15182,7 +15211,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
        m.xp689!=null&&(!snap.localUnder689||roster.fixedStamp646()!==m.xp689)||new Set(rows.map(r=>r.bay)).size!==rows.length||
        rows.some(r=>!Number.isInteger(r.bay)||!r.b||!roster.canPick(r.b,r.bay)||!roster.valid(r.team,r.bay)||
          ![1,25,50,75,100,150].includes(r.start))||new Set(rows.flatMap(r=>r.team.map(String))).size!==rows.length*3)return null;
-    const list=cloudLiveList566()||await refreshFriendBridge570(true);
+    const list=await readRoster709(()=>!dead()&&bridgeOwner570()===owner&&PCP.ugDate()===day,Date.now()+rosterWait709);
     if(!list||dead()||PCP.ugOwner(live())!==owner)return null;
     const mem=cloudRead566(list,snap,rows.map(r=>r.bay),day);
     if(!mem)return null;
