@@ -4607,11 +4607,45 @@ function tryRescue(head,s,now,reason='原目标窗口变化'){
   wildLast=0;
   return true;
 }
+const nearby690={};
+let huntTeams690,huntLoading690;
+function tryNearby690(){
+  const s=saveSnapshot,q=wildLockQueue;
+  if(!s?.seed||!q?.prefs?.length||!PCP.autoPref(q,s).autoPriority441||!wildData||!wildSpecies||!huntRates||
+    paused||dead()||document.hidden||navigator.onLine===false||saveApplied!==saveSequence||!tabOwner.tick()||
+    wildNav||huntBusy||travelling||travellingHome105||stoneBusy106()||s.rst?.battleShiny||s.rst?.why||
+    wildLock&&(wildLock.smart690||wildLock.seenBattleAt||wildLock.at-s.wildN<32||wildLockRec?.status!=='free')||
+    hunt&&(hunt.owner!==JSON.stringify(s.seed)||!autoMayYield106()||PCP.unlockRule(s,hunt.id)))return false;
+  if(huntTeams690===undefined){
+    huntLoading690??=loadDataOnce('endgame565').then(v=>{huntTeams690=v},()=>{huntTeams690=null});
+    return false;
+  }
+  const now=Date.now();
+  // The same immutable save can be delivered by several page events.
+  if(nearby690.snap===s&&nearby690.queue===q&&now<nearby690.until&&now>=nearby690.time)return false;
+  const data={wild:wildData,species:wildSpecies,capture:huntRates,evo:huntEvo,endgame565:huntTeams690,wx:window.__pcpWX};
+  const result=PCP.nearWild690(s,data,q,now,nearby690);
+  if(!result){
+    nearby690.snap=s;nearby690.queue=q;nearby690.time=now;
+    nearby690.until=Math.min(now+5000,(Math.floor(now/3600000)+1)*3600000,
+      ...Object.values(s.buffs||{}).filter(b=>b?.until>now).map(b=>b.until));
+    return false;
+  }
+  if(saveSnapshot!==s||q!==wildLockQueue||!wildFresh()||window.__pcpFlow108?.blocked())return false;
+  const {lock,pick}=result;
+  const add=PCP.wildLockQueueAdd(q,lock,wildData,s,{now,automatic31:true});
+  if(!add.added||add.replaced||add.active?.at!==lock.at)return false;
+  if(hunt)huntStop('先抓沿途的异色',true);
+  const msg='全自动 · '+wildNm(pick.id)+' · '+(pick.miss?pick.reason:pick.info.reasons[0]||pick.reason);
+  persistWildLockQueue(add.queue,{rec:null,msg});
+  wildLast=0;return true;
+}
 function huntTick(){
   if(conflict103()||window.__pcpFlow108?.blocked())return;
 
   if(typeof queueReady!=='undefined'&&!queueReady)return;
   syncWishes();
+  if(tryNearby690())return wildLockTick(true);
   if(!hunt)return nextHunt();
   if(typeof wildLockQueue!=='undefined'&&!huntBusy&&!hunt.pending&&
      wildLockQueue.wishes?.some(w=>w.owner===hunt.owner&&w.id===hunt.id&&w.auto)&&
@@ -4770,7 +4804,7 @@ function wildLockTick(){
   wlLastTickSig=tickSig;
   wlStats.reconciles++;
   const fresh=wildFresh();
-  if(!rescued&&fresh&&S?.seed&&lock.rescue102&&lock.at-S.wildN<12&&lock.at>=S.wildN&&reviewNear306(lock,S,now))return wildLockTick(true);
+  if(!rescued&&fresh&&S?.seed&&lock.rescue102&&!lock.smart690&&lock.at-S.wildN<12&&lock.at>=S.wildN&&reviewNear306(lock,S,now))return wildLockTick(true);
   if(fresh&&S?.rst&&S.wildN>=lock.at-24&&S.wildN<=lock.at+2){
     const fight=S.rst.wildBattle&&S.rst.battleWk===lock.at;
     noteLockTrail(lock,S,fight?'观察到目标序号战斗':(lock.normal506?'距普通目标 ':'距闪光 ')+(lock.at-S.wildN+1)+' 只（未计回退）',now,fight?'battle':'near');
@@ -4778,7 +4812,7 @@ function wildLockTick(){
   if(wildNav&&fresh&&S?.rst&&!S.rst.battleShiny&&lock.at>=S.wildN-1&&lock.at-S.wildN<32){
     wlLastTickSig='';return;
   }
-  if(!lock.normal506&&!rescued&&fresh&&S?.rst&&!S.rst.battleShiny&&!wildNav&&lock.at>=S.wildN-1&&lock.at-S.wildN<32&&
+  if(!lock.normal506&&!lock.smart690&&!lock.candy561&&!rescued&&fresh&&S?.rst&&!S.rst.battleShiny&&!wildNav&&lock.at>=S.wildN-1&&lock.at-S.wildN<32&&
      !PCP.autoPref(wildLockQueue,S).off){
     const ch=wlFindCh(lock.ci,lock.reg,lock.label);
     const guide=ch&&PCP.wildLockGuide(lock,S,ch,now);

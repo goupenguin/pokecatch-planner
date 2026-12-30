@@ -169,7 +169,7 @@ assert.ok(deadAt&&lowAt,'found dead (>=92%) and low (<45%) shiny ordinals');
   const encSnap={...s,wildN:deadAt+1,rst:{ch:0,node:0,nodeName:'Route 1',battle:true,battleKind:'wild',battleWk:deadAt,battleShiny:true,battleEnemyId:16,nodes:[{type:'wild',name:'Route 1'}]}};
   const recEnc=PCP.wildLockReconcile(norm,encSnap,simpleW,SP,{now,capture:CAP});
   assert.equal(recEnc.status,'encountered');
-  assert.match(recEnc.hudText,/死号转糖目标/);
+  assert.match(recEnc.hudText,/重复异色 .*等待结算/);
   assert.match(recEnc.hudSub,/不投球直接转同族经验糖/);
 
   const seenLock={...norm,...recEnc.lockPatch};
