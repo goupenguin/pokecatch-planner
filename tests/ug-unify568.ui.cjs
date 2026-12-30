@@ -1,24 +1,28 @@
 'use strict';
 const fs = require('node:fs');
+const { selected: client, expose } = require('./client673.cjs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
 
 const ROOT = path.resolve(__dirname, '..');
+const readClient = suffix => fs.readFileSync(path.join(process.env.PCP_DIST633 || path.join(ROOT, 'dist'), 'public-' + client.id + suffix), 'utf8');
 const OFFICIAL_DIR = process.env.PCP_OFFICIAL440 || 'dist/official453';
-const readOff = f => fs.readFileSync(path.join(ROOT, OFFICIAL_DIR, f), 'utf8');
+const readOff = f => fs.readFileSync(path.resolve(ROOT, OFFICIAL_DIR, f), 'utf8');
 const has0633 = fs.existsSync(path.join(ROOT, 'dist/public-0633-app.js')) &&
   fs.existsSync(path.join(ROOT, 'dist/public-0633-boot.js')) &&
   fs.existsSync(path.join(ROOT, 'dist/public-0633.css'));
 
 function extractHtml() {
-  const boot = has0633
+  const boot = client ? readClient('-boot.js').replaceAll('\r\n', '\n') : has0633
     ? fs.readFileSync(path.join(ROOT, 'dist/public-0633-boot.js'), 'utf8')
     : readOff('fetch440-boot.js');
-  const marker = 'd=' + String.fromCharCode(96) + '\n  <div id="app">';
+  const marker = 'd=' + String.fromCharCode(96) + '\n  <div id="app"';
   const a = boot.indexOf(marker) + 3;
+  assert.ok(a > 3, 'missing public client HTML');
   return boot.slice(a, boot.indexOf(String.fromCharCode(96), a));
 }
 function loadApp() {
+  if (client) return expose(readClient('-app.js'), 'real440');
   const appPath = path.join(ROOT, has0633 ? 'dist/public-0633-app.js' : 'dist/public509-app.js');
   const raw = fs.readFileSync(appPath, 'utf8');
   if (has0633) {
@@ -47,12 +51,12 @@ async function setupPage(browser, { isolated = false, bayCount = 4, withdrawAfte
   });
   const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(Date.now());
   const ver = JSON.parse(fs.readFileSync(path.join(extDir, 'manifest.json'), 'utf8')).version;
-  await page.addInitScript(({ day, version }) => {
+  await page.addInitScript(({ day, version, build }) => {
     localStorage.setItem('pokecatch.dayfile', JSON.stringify({ day }));
     Object.defineProperty(navigator, 'onLine', { get: () => true });
-    window.ONLINE = 1; window.BUILD = '6c8ff59690';
+    window.ONLINE = 1; window.BUILD = build;
     window.LANG_PICK = { pref: 'zh-Hans', lang: 'zh-Hans', LANGS: ['zh-Hans', 'fr'] };
-    window.Theme = { on() {}, get() { return 'dark'; }, pref: 'dark', apply() {} };
+    window.Theme = { on() {}, get() { return 'dark'; }, pref: 'dark', resolved: () => 'dark', set() {}, apply() {} };
     const sub = [], store = {};
     window.browser = {
       runtime: { id: 'sim568', getURL: x => location.origin + '/' + x, getManifest: () => ({ version }), sendMessage: async () => ({}), onMessage: { addListener() {} } },
@@ -65,11 +69,11 @@ async function setupPage(browser, { isolated = false, bayCount = 4, withdrawAfte
         }
       }
     };
-  }, { day, version: ver });
+  }, { day, version: ver, build: client?.build || '6c8ff59690' });
 
   await page.goto('https://pokecatch-online.app/');
-  await page.addStyleTag({ content: has0633 ? fs.readFileSync(path.join(ROOT, 'dist/public-0633.css'), 'utf8') : readOff('game440.css') });
-  await page.addScriptTag({ content: has0633 ? fs.readFileSync(path.join(ROOT, 'dist/public-0633-zh.js'), 'utf8') : readOff('zh440.js') });
+  await page.addStyleTag({ content: client ? readClient('.css') : has0633 ? fs.readFileSync(path.join(ROOT, 'dist/public-0633.css'), 'utf8') : readOff('game440.css') });
+  await page.addScriptTag({ content: client ? readClient('-zh.js') : has0633 ? fs.readFileSync(path.join(ROOT, 'dist/public-0633-zh.js'), 'utf8') : readOff('zh440.js') });
   await page.addScriptTag({ content: loadApp() });
 
   await page.evaluate(({ day, isolated, bayCount }) => {
@@ -159,7 +163,7 @@ async function runEngine(browser, engine) {
   // 1. MEM 4-bay: unified preview matches batch dispatch 100% with 0 extra worker compute on click!
   {
     const { page, errors } = await setupPage(browser, { isolated: false, bayCount: 4 });
-    await page.waitForFunction(() => /已合入好友/.test(document.querySelector('[data-ug-unified568]')?.innerText || ''), null, { timeout: 18000 });
+    await page.waitForFunction(() => /已比较好友支援|已合入好友/.test(document.querySelector('[data-ug-unified568]')?.innerText || ''), null, { timeout: 18000 });
     const pre = await page.evaluate(() => {
       const rows = [...document.querySelectorAll('[data-ug-team]')].map(el => ({
         bay: Number(el.dataset.ugBay),
@@ -221,7 +225,7 @@ async function runEngine(browser, engine) {
   // 1b. Clean MEM 4-bay: preview -> direct prepare with ZERO extra lendWorkers (100% memo507 hit!)
   {
     const { page, errors } = await setupPage(browser, { isolated: false, bayCount: 4 });
-    await page.waitForFunction(() => /已合入好友/.test(document.querySelector('[data-ug-unified568]')?.innerText || ''), null, { timeout: 18000 });
+    await page.waitForFunction(() => /已比较好友支援|已合入好友/.test(document.querySelector('[data-ug-unified568]')?.innerText || ''), null, { timeout: 18000 });
     const pre = await page.evaluate(() => ({
       rows: [...document.querySelectorAll('[data-ug-team]')].map(el => ({
         bay: Number(el.dataset.ugBay),
@@ -274,14 +278,14 @@ async function runEngine(browser, engine) {
       window.real440.Screens.underground.render();
     });
     await page.locator('.ug-bay[data-bay="1"] select[data-ug-from]').selectOption('1');
-    await page.waitForFunction(() => /纯自有底稿|自有底稿/.test(document.querySelector('[data-ug-unified568]')?.innerText || ''), null, { timeout: 8000 });
+    await page.waitForFunction(() => /纯自有底稿|自有底稿|自有队方案/.test(document.querySelector('[data-ug-unified568]')?.innerText || ''), null, { timeout: 8000 });
     await page.locator('[data-batch8=prepare]').first().tap();
     await page.locator('[data-batch8=send]').first().waitFor({ state: 'visible', timeout: 20000 });
     const dispatched = await page.evaluate(() =>
       Object.fromEntries([0, 1, 2, 3].map(b => [b, (window.real440.Game.S.eventTeams['under:' + b] || []).slice()]))
     );
     await page.locator('[data-batch8=cancel]').first().tap();
-    await page.waitForFunction(() => /已合入好友/.test(document.querySelector('[data-ug-unified568]')?.innerText || ''), null, { timeout: 8000 });
+    await page.waitForFunction(() => /已比较好友支援|已合入好友/.test(document.querySelector('[data-ug-unified568]')?.innerText || ''), null, { timeout: 8000 });
     const syncedIso = await page.evaluate(() =>
       Object.fromEntries([...document.querySelectorAll('[data-ug-team]')].map(el => [Number(el.dataset.ugBay), (el.dataset.ugUids || '').split(',')]))
     );
@@ -296,7 +300,7 @@ async function runEngine(browser, engine) {
   // 3. MEM 1-bay unified preview + turbo dispatch (0 extra workers)
   {
     const { page, errors } = await setupPage(browser, { isolated: false, bayCount: 1 });
-    await page.waitForFunction(() => /已合入好友/.test(document.querySelector('[data-ug-unified568]')?.innerText || ''), null, { timeout: 15000 });
+    await page.waitForFunction(() => /已比较好友支援|已合入好友/.test(document.querySelector('[data-ug-unified568]')?.innerText || ''), null, { timeout: 15000 });
     const pre = await page.evaluate(() => ({
       uids: (document.querySelector('[data-ug-team]')?.dataset.ugUids || '').split(','),
       lendWorkers: window.__t568.lendWorkers,
@@ -324,7 +328,7 @@ async function runEngine(browser, engine) {
   // 4. Friend withdrawal between preview and prepare: batchTurbo566 recomputes safely without withdrawn friend!
   {
     const { page, errors } = await setupPage(browser, { isolated: false, bayCount: 4 });
-    await page.waitForFunction(() => /已合入好友/.test(document.querySelector('[data-ug-unified568]')?.innerText || ''), null, { timeout: 18000 });
+    await page.waitForFunction(() => /已比较好友支援|已合入好友/.test(document.querySelector('[data-ug-unified568]')?.innerText || ''), null, { timeout: 18000 });
     await page.evaluate(() => { window.real440.Cloud.friends.list[0].lend = []; });
     await page.locator('[data-batch8=prepare]').first().tap();
     await page.locator('[data-batch8=send]').first().waitFor({ state: 'visible', timeout: 20000 });
