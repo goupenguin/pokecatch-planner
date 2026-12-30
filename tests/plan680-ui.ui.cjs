@@ -227,6 +227,8 @@ async function verifyNativeOnViewport(browser, engine, width, height) {
     await qBar.locator('[data-qtab679="clear"]').click();
     assert.equal(await page.locator('#pc-search').inputValue(), '');
     await qBar.locator('[data-qtab679="tb"]').click();
+    // GRID701 applies the saved preference on the next layout frame.
+    await page.locator('#pc-grid [data-pcp-taste679]').first().waitFor({state:'detached',timeout:2000});
     assert.equal(await page.locator('#pc-grid [data-pcp-taste679]').count(), 0);
 
     // Open Mewtwo detail card -> verify [data-pcp="workshop679"] below .dc-candies & strict 涩味方块库存 18

@@ -34,7 +34,10 @@ async function prepare699(browser,width,height,root=folder,embedded=false){
     await panel.waitForFunction(()=>window.PCP_APP?.data()?.capture&&PCP_APP.data().endgame565);
     return panel;
   };
-  const fixture=scenario=>panel.evaluate(scenario=>{
+  const fixture=scenario=>panel.evaluate(snapshot699,scenario);
+  return {page,load,fixture,errors,version:manifest.version};
+}
+function snapshot699(scenario){
     const all=Object.keys(PCP_APP.data().species.sp).map(Number);
     const ids=[123,26,6,130,143,80,248,473,461,464,471,131,94,68,1,144,383,382,25,2,129,25,25,445,59,121,123,123,123,1,1,1];
     const s=PCP.slim({trainer:{since:42,id:'offline'},adv:{chapter:0,unlocked:101,node:0,nodes:[{type:'wild',name:'Route 1'}]},
@@ -72,8 +75,6 @@ async function prepare699(browser,width,height,root=folder,embedded=false){
     }
     s.wildPace={owner:PCP.ugOwner(s),at:Date.now(),ms:2000,n:s.wildN};
     window.sample699=s;PCP_APP.setSnap(s,'manual');
-  },scenario);
-  return {page,load,fixture,errors,version:manifest.version};
 }
 async function run(browser,width,height){
   const {page,load,fixture,errors}=await prepare699(browser,width,height);
@@ -331,7 +332,7 @@ async function run(browser,width,height){
   }catch(e){console.error(errors,await page.evaluate(()=>clicks699.slice(-4)),(await page.locator('#main').innerText()).slice(0,180));await shot('failure');throw e}
   finally{await page.close()}
 }
-module.exports={prepare699};
+module.exports={prepare699,snapshot699};
 if(require.main===module)(async()=>{
   const browser=await play[engine].launch({headless:true});
   const sizes=process.env.PCP_WIDTH699==='320'?[[320,720]]:[[390,844],[820,1180],[1280,800]];
