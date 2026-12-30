@@ -385,6 +385,7 @@ pcpAppBus588.on(document,'click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;pcpAppBus588.on(document,'click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b||b.disabled||b.getAttribute('aria-disabled')==='true')return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(e){report588('bridge.reset',e)}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   pcpAppBus588.on(window,'message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['6.5.50','闪光狙击先看一只主推和两只备选。全自动先补图鉴，再按毕业队、Mega、种族值、多形态和交换热度挑能多留的异色。换经验糖只手动预约。'],
   ['6.5.49','首领战可不刷新捕获，按实际入包确认。队伍页时钟让出快筛和换位，点时间展开'],
   ['6.5.48','地下四队一起比较好友支援，按自己的地区图鉴计算异色借宠。可核实出发顺序时预读战斗，确认前再查可用次数和队员。'],
   ['6.5.47','糖果工厂和方块进场只换必要成员，借宠少切页。游戏没确认时先暂停，继续只补剩下的格子。收藏后立即移出多余闪，切换快筛少扫箱子。'],
