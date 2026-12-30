@@ -17,9 +17,14 @@ const helper=src.slice(src.indexOf('  function gain706'),src.indexOf('  function
  await page.evaluate(()=>{const a=client677;a.Game.load();document.querySelector('#options-btn').onclick=()=>a.Options.open()});
  for(const f of ['core','cf','tower-engine','tower'])await page.addScriptTag({path:'chrome/'+f+'.js'});
  await page.addScriptTag({content:`
- const NativeObserver=MutationObserver,cleanup588=()=>{},onGlobal588=(el,...args)=>el.addEventListener(...args);
+ const NativeObserver=MutationObserver,cleanup588=()=>{},onGlobal588=(el,...args)=>{el.addEventListener(...args);return ()=>el.removeEventListener(...args)};
  const paused=false,dead=()=>false,tabOwner={},conflict103=()=>false,saving110=()=>false;
  const B={runtime:{getURL:p=>'/sim/'+p}},snapshot20=()=>window.snap706,swallow588=console.error;
+ const offerSave=()=>{
+   const saved=JSON.parse(localStorage.getItem('gachamon-save-v1'));
+   window.snap706={...window.snap706,autoSwitch:saved?.autoSwitch===true};
+   window.dispatchEvent(new Event('pcp-save-ready'));
+ };
  const createPCPWorker=async f=>new Worker('/sim/'+f);
  `+helper});
  for(const [width,height] of [[390,844],[820,1180],[1280,800]]){
@@ -43,7 +48,8 @@ const helper=src.slice(src.indexOf('  function gain706'),src.indexOf('  function
    box.innerHTML='<button data-tw-go></button><div data-switch635></div>';
    const wait=async()=>{for(let i=0;pending706&&i<500;i++)await new Promise(r=>setTimeout(r,40))};
    tower706(box,s,week);await wait();
-   const tower=g.autoSwitch;
+   const tower=g.autoSwitch&&window.snap706.autoSwitch&&box.querySelector('[data-switch635]').textContent.includes('已开启');
+   box.querySelector('[data-switch635]').textContent='';
    g.autoSwitch=false;
    const mons=[384,382,383,150,249,250].map((i,j)=>({...s.mons[j],i,l:85}));
    const experiment=PCF.experiment414(s,mons,'2026-12-30','water');
@@ -55,7 +61,8 @@ const helper=src.slice(src.indexOf('  function gain706'),src.indexOf('  function
    await run('stale');window.snap706={...s,seed:{id:8,since:2}};await wait();
    const stale=g.autoSwitch;window.snap706=s;
    await run('current');await wait();
-   console.log(JSON.stringify([on.floors,window.off706?.floors,handled706,box.textContent]));return [tower,stale,g.autoSwitch,!!document.querySelector('#modal-root.open')];
+   const candy=g.autoSwitch&&window.snap706.autoSwitch&&box.querySelector('[data-switch635]').textContent.includes('已开启');
+   console.log(JSON.stringify([on.floors,window.off706?.floors,handled706,box.textContent]));return [tower,stale,candy,!!document.querySelector('#modal-root.open')];
  });
  console.log(engine.name(),'worker + options',result);
  assert.deepEqual(result,[true,false,true,false]);

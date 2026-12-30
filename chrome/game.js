@@ -22852,14 +22852,18 @@ const now=Date.now();
   let pending706,handled706='',manual706=false;
   function stop706(){
     const j=pending706;pending706=null;
-    if(j){clearTimeout(j.timer);j.worker?.terminate()}
+    if(j){clearTimeout(j.timer);j.worker?.terminate();j.cancel?.()}
   }
   cleanup588(stop706);
-  onGlobal588(document,'click',e=>{
-    if(e.isTrusted&&e.target.closest?.('[data-sw="autoswitch"]')&&document.querySelector('#screen-raid.active [data-cr-go],#screen-tower.active [data-tw-go],#screen-raid.active [data-tw-go]')){
+  function manualSwitch708(e){
+    if(!e.isTrusted||e.type==='keydown'&&e.key!=='Enter'&&e.key!==' ')return;
+    if(e.target.closest?.('[data-sw="autoswitch"]')&&!e.target.closest('.info-tip')&&
+       document.querySelector('#screen-raid.active [data-cr-go],#screen-tower.active [data-tw-go],#screen-raid.active [data-tw-go]')){
       manual706=true;stop706();
     }
-  },true);
+  }
+  onGlobal588(document,'click',manualSwitch708,true);
+  onGlobal588(document,'keydown',manualSwitch708,true);
   onGlobal588(document,'visibilitychange',()=>{if(document.hidden)stop706()});
   async function enable706(valid){
     const root=document.querySelector('#modal-root'),button=document.querySelector('#options-btn');
@@ -22884,14 +22888,34 @@ const now=Date.now();
       if(modal.parentElement===root)modal.querySelector('.dc-x')?.click();
     }
   }
+  // A painted toggle alone does not confirm a save. Use the existing read-only
+  // save pipeline once, and never click again while waiting for a receipt.
+  function saved708(j,valid){
+    return new Promise(resolve=>{
+      function finish(ok){
+        if(!j.cancel)return;
+        j.cancel=null;clearTimeout(timer);remove?.();resolve(ok);
+      }
+      function check(){
+        const x=snapshot20();
+        if(x?.autoSwitch===true)finish(valid(x,true));
+      }
+      const timer=setTimeout(()=>finish(false),2400);
+      j.cancel=()=>finish(false);
+      const remove=onGlobal588(window,'pcp-save-ready',check);
+      offerSave('switch706',false);
+      check();
+    });
+  }
   async function check706(kind,host,s,key,request,current,compare){
     if(manual706||handled706===key||pending706?.key===key||s.autoSwitch!==false)return;
-    const safe=()=>!manual706&&!dead()&&!paused&&!document.hidden&&!tabOwner.blocked&&!conflict103()&&
+    const owner=PCP.ugOwner(s);
+    const safe=(x=snapshot20(),enabled=false)=>!manual706&&!dead()&&!paused&&!document.hidden&&!tabOwner.blocked&&!conflict103()&&
       !saving110()&&host.isConnected&&host.closest('#screen-raid.active,#screen-tower.active')&&!document.querySelector('#evt-pick.open')&&
-      snapshot20()?.autoSwitch===false&&PCP.ugOwner(snapshot20())===PCP.ugOwner(s)&&current(snapshot20());
-    if(!PCP.ugOwner(s)||!safe()||document.querySelector('#modal-root.open'))return;
+      x?.autoSwitch===enabled&&PCP.ugOwner(x)===owner&&current(enabled?{...x,autoSwitch:false}:x);
+    if(!owner||!safe()||document.querySelector('#modal-root.open'))return;
     stop706();
-    const j=pending706={key},valid=()=>pending706===j&&safe();
+    const j=pending706={key},valid=(x,enabled)=>pending706===j&&safe(x,enabled);
     const finish=()=>{if(pending706===j)stop706()};
     j.timer=setTimeout(()=>{handled706=key;finish()},29000);
     try{
@@ -22902,10 +22926,11 @@ const now=Date.now();
         if(data?.partial||data?.t==='progress')return;
         try{
           if(!valid())return;
+          w.terminate();j.worker=null;
           handled706=key;
           if(!data||data.err||data.t==='error')return;
           const gain=compare(data);
-          if(gain&&await enable706(valid)){
+          if(gain&&await enable706(valid)&&pending706===j&&await saved708(j,valid)&&pending706===j){
             const note=host.querySelector('[data-switch635]');
             if(note)note.textContent='模拟中开启后奖励更多，已开启游戏的自动替换。';
           }
