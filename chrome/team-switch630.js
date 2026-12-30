@@ -353,7 +353,14 @@
       }
       return legalTeam(team);
     };
-    if(active.some((u,i)=>active.indexOf(u)!==i)||!target.every(Boolean)||legalTeam&&!canUse(target))throw Error('队员或上场条件已变化');
+    if(active.some((u,i)=>active.indexOf(u)!==i)||!target.every(Boolean))throw Error('队员或上场条件已变化');
+    // For two disjoint full rows, a legal union proves the target and all
+    // intermediate teams. All picker constraints here are upper bounds or
+    // pair exclusions. Retain the individual checks when the union fails.
+    const disjoint=legalTeam&&!daily&&active.length===size&&target.length===size&&
+      !active.some(u=>target.includes(u));
+    const union=disjoint?canUse(active.concat(target)):null;
+    if(legalTeam&&!union&&!canUse(target))throw Error('队员或上场条件已变化');
     const padded=row=>row.length===size?row:row.concat(Array(size-row.length).fill(''));
     // A valid target also proves every prefix valid. Append directly to
     // compact rows and avoid constructing two difference lists for one edit.
@@ -405,7 +412,7 @@
       // The target itself was verified above. Never reorder a split side.
       if(!daily&&active.length<=target.length&&missing.length&&active.every((u,i)=>u===target[i]||!target.includes(u))){
         const ops=[],row=active.slice();
-        const compatible=!free.length||missing.length>1&&canUse([...active,...missing]);
+        const compatible=!free.length||missing.length>1&&(union??canUse([...active,...missing]));
         const put=to=>{
           const uid=target[to],old=row[to];
           row[to]=uid;
@@ -435,7 +442,7 @@
 
       // Each outgoing member either leaves or is overwritten once. A new
       // member may be blocked by a form, a loan or a capped legendary.
-      const unrestricted=!free.length||canUse([...active,...missing]);
+      const unrestricted=!free.length||(union??canUse([...active,...missing]));
       // A factory twin still in the lineup forces its own seat. Resolve
       // that once per proposal, and keep checking each surviving lineup.
       const blocker=new Map();

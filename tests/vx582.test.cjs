@@ -159,10 +159,13 @@ const SH = ctx.PCC.shinyCtx(snap);
   const sNight = ctx.PCT.run({ ...snap, lastTick: nightTick }, wNight, 2);
   assert.equal(sDay.phase, 'day');
   assert.equal(sNight.phase, 'night');
+  assert.equal(ctx.PCT.run({ ...snap, lastTick: dayTick }, wDay, 2).phase, 'day');
+  assert.equal(sDay.phase, 'day', 'cached phase update must not mutate previous callers');
   // Ensure fresh engine produces exact same floor for both day and night
   const ctxT = makeSandbox();
   loadFiles(ctxT, ['engine-data570.js', 'turn-order.js', 'tower-engine.js', 'tower.js']);
   const sNightRef = ctxT.PCT.run({ ...snap, lastTick: nightTick }, wNight, 2);
+  assert.equal(sNight.phase, sNightRef.phase);
   assert.equal(sNight.floor, sNightRef.floor, 'phase-keyed cache574 must match fresh night engine');
   assert.equal(sNight.actions, sNightRef.actions, 'phase-keyed cache574 actions exact');
   console.log('PASS 4/5 vx579 tower learn579/noWx579/Ut-skip & day/night cache574 isolation');
@@ -185,7 +188,8 @@ const SH = ctx.PCC.shinyCtx(snap);
     async set(obj) { Object.assign(storeMem, obj); }
   };
   let workerCalls = 0;
-  const fakeRes = { team: mons.slice(0, 6).map(m => m.u), win: 0.999, dealt: 1, bossStage: ctx.PCC.bossStage(targets[0].tag, snap), bossModel: ctx.PCC.BOSS_MODEL, bossNight: false, bossWeather: null };
+  // PLAN674 rejects an idle preview without its complete trial counts.
+  const fakeRes = { team: mons.slice(0, 6).map(m => m.u), win: 0.999, trial: { wins: 999, n: 1000 }, dealt: 1, bossStage: ctx.PCC.bossStage(targets[0].tag, snap), bossModel: ctx.PCC.BOSS_MODEL, bossNight: false, bossWeather: null };
   const makeWorker = () => {
     workerCalls++;
     const w = {

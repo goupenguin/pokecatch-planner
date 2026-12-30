@@ -39,6 +39,7 @@ async function run(browser,width,height,relay){
   const msg=page.locator('#pairmsg'),now=page.locator('#pairnow'),badge=page.locator('#syncst');
   await now.waitFor();
   await badge.waitFor();
+  assert.match(await page.locator('#pairbox').innerText(),/30 分钟.*空闲计算/);
   if(relay)assert((await page.locator('#pairbox').innerText()).includes('山<b> & 海'),'name must be treated as text');
   assert.equal(await page.locator('#pairbox p b').count(),0);
   assert(!/private-message|a{24}|b{32}/.test(await page.locator('#pairbox').innerText()));

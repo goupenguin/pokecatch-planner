@@ -182,7 +182,7 @@ function syncNow655(msg){
   }catch(e){fail(e)}
 }
 function panel(){if(document.getElementById('pairbox'))return;get(['pcpSync','pcpSyncState']).then(o=>{if(!o||document.getElementById('pairbox'))return;const c=o.pcpSync||{};const st=o.pcpSyncState||{};if(c.relay){const d=document.createElement('div');d.id='pairbox';d.className='pairbox';
-  d.innerHTML=`<div class="pairin"><b>🔗 存档同步</b><p class="sub">已用链接配对<span id="pairlabel"></span>。游戏页开着时每 30 分钟把规划器读到的存档传到已配对的同步端。不传登录信息和训练家资料，不改游戏，也不改存档。</p>
+  d.innerHTML=`<div class="pairin"><b>🔗 存档同步</b><p class="sub">已用链接配对<span id="pairlabel"></span>。游戏页开着时每 30 分钟检查一次，空闲计算结束后也会检查。平时只传变化的部分，不传登录信息和训练家名字，不改存档。</p>
   <label class="chk"><input id="rlon" type="checkbox" ${c.on!==false?'checked':''}> 打开同步</label>
   <div class="pairbtns"><button id="pairnow" class="chip on">马上同步一次</button> <button id="pairclose" class="chip">关闭</button></div>
   <p class="sub" id="pairmsg"></p></div>`;describe664(d,c,st);document.body.appendChild(d);
@@ -197,7 +197,7 @@ function panel(){if(document.getElementById('pairbox'))return;get(['pcpSync','pc
     }
     if(id==='pairnow'&&!d.querySelector('#rlon').disabled)syncNow655(msg)});return}
 const d=document.createElement('div');d.id='pairbox';d.className='pairbox';
-  d.innerHTML=`<div class="pairin"><b>🔗 同步存档</b><p class="sub">打开后，游戏页开着时每 30 分钟把规划器读到的存档（宝可梦、等级、阶、异色、道具、地下、培育屋、蛋、钱、进度）传到自行配置的私有仓库。不传登录信息，不改游戏，也不改存档。</p>
+  d.innerHTML=`<div class="pairin"><b>🔗 同步存档</b><p class="sub">游戏页开着时每 30 分钟检查一次，空闲计算结束后也会检查。宝可梦、道具、地下、培育屋等进度同步到你设置的私有仓库。不传登录信息和训练家名字，不改存档。</p>
   <label>玩家名（字母、数字或中文，例如 player1、player2）<input id="pairname" maxlength="24" value=""></label>
   <label>同步口令（私有仓库的 github_pat_ 开头的一串）<input id="pairtok" type="password" autocomplete="off" placeholder="${c.token?'已保存，留空就不改':''}"></label>
   <label class="chk"><input id="pairon" type="checkbox" ${c.on!==false?'checked':''}> 打开同步</label>
