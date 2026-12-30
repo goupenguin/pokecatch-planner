@@ -30,12 +30,12 @@ const date=Date.parse('2027-01-05T07:00:00+08:00');
         if(process.env.SHOTS705){
           const dir=process.env.SHOTS705;fs.mkdirSync(dir,{recursive:true});
           await page.screenshot({path:path.join(dir,engine+'-'+width+'.png')});
-          console.log('hit',width,await page.evaluate(()=>[...window.__pcpBar.children].map(row=>{
-            const b=row.querySelector('button'),r=b.getBoundingClientRect();
-            return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.dataset?.pcp||document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.tagName;
-          })));
         }
-        await page.evaluate(()=>window.__pcpBar.querySelector('button').click());
+        assert.equal(await page.evaluate(()=>[...__pcpBar.querySelectorAll('button')].every(b=>{
+          const r=b.getBoundingClientRect();
+          return r.width>0&&document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===b;
+        })),true,'notice buttons can be reached');
+        await page.locator('[data-pcp=notice-close]').first().click();
         await page.waitForFunction(()=>window.__pcpBar.childElementCount===1);
         assert.match(await page.evaluate(()=>window.__pcpBar.textContent),/每周二轮换/);
         await page.evaluate(()=>browser.storage.local.set({pcpRem:{...setup407.pcpRem,on:{...setup407.pcpRem.on,weekly:false}}}));

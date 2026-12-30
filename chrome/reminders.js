@@ -111,6 +111,14 @@ const FAM={'razz-berry':'捕捉率','golden-razz-berry':'捕捉率','cheri-berry
 function visibleBerry510(s,v){
   return !!v&&Number.isFinite(+v.until)&&(G.PCP?.berryVisible510?G.PCP.berryVisible510(s,v):!(v.side==='from'&&(s.linkSide||s.link?.side)==='to'));
 }
+// Shared by the game banner and the background scheduler. Neither needs
+// the party, box, battle counters or the snapshot's capture time.
+function eventInputs(s,p){
+  const trade=p.on.trade&&(Array.isArray(s?.tradeDeadlines214)?s.tradeDeadlines214:
+    [s?.tradeExp,Array.isArray(s?.trade107?.offers)?s.trade107.offers.map(o=>o?.expires):null]);
+  return [!!s,s?.seed,p,p.on.berry&&[s?.linkSide||s?.link?.side,s?.buffs],
+    p.on.egg&&s?.eggs,trade,p.on.mega&&[s?.mega?.g,s?.mega?.s]];
+}
 // 返回提醒列表：每项 {key,kind,at(提醒时刻),title,body,urgent,span(显示多久)}
 function events(snap,prefs,data,now=Date.now()){const P=norm(prefs),out=[];if(!snap)return out;const lead=P.leadMin*MIN;
   const add=e=>{if(P.on[e.kind]){if(e.startMs==null)e.startMs=e.at;if(e.endMs==null)e.endMs=e.at+(e.span||30*MIN);out.push(e)}};
@@ -122,7 +130,8 @@ function events(snap,prefs,data,now=Date.now()){const P=norm(prefs),out=[];if(!s
     add({key:`berry|end|${fam}|${v.key}|${until}`,kind:'berry',at:until,span:30*MIN,urgent:true,
       title:`${nm}已经用完`,body:`${tag}在${HM(until)} 结束了。需要的话回游戏续上。只提醒，不会替你吃。`})}
   if(P.on.egg)for(const e of snap.eggs||[]){if(!e||!Number.isFinite(+e.hatchAt))continue;const t=+e.hatchAt;if(t<now-30*MIN)continue;
-    add({key:`egg|${e.id}|${t}|${e.laidAt||''}`,kind:'egg',at:t,span:60*MIN,urgent:false,title:'培育屋的蛋孵好了',body:eggBody(e,data,t)})}
+    add({key:`egg|${e.id}|${t}|${e.laidAt||''}`,kind:'egg',at:t,span:60*MIN,urgent:false,title:'培育屋的蛋孵好了',
+      brief:(e.shiny?'异色':'')+(eggName(e.id,data)||'蛋孵好'),body:eggBody(e,data,t)})}
   // nextParis is strictly in the future. Keep the active window too, even
   // on a cold start. Paris changes offset outside the first hour on Sunday,
   // never during the Tuesday rotation.
@@ -358,5 +367,5 @@ function todo(snap,data,now=Date.now()){const out=[];if(!snap)return out;
   }
   return out}
 const leftTxt=(at,now=Date.now())=>{const m=Math.max(0,Math.round((at-now)/MIN));if(m<1)return '不到 1 分钟';if(m<60)return `还有 ${m} 分钟`;const h=Math.floor(m/60),mm=m%60;return mm?`还有 ${h} 小时 ${mm} 分`:`还有 ${h} 小时`};
-G.PCR={ugTeams,bjWhen,todo,parisDay,hud,resetHM,resetNote,parisSummer,gainPush,gains,KINDS,DEFAULTS,norm,events,due,deadlines,leftTxt,nextParis,BJ,HM};
+G.PCR={ugTeams,bjWhen,todo,parisDay,hud,resetHM,resetNote,parisSummer,gainPush,gains,KINDS,DEFAULTS,norm,eventInputs,events,due,deadlines,leftTxt,nextParis,BJ,HM};
 })(typeof window!=='undefined'?window:globalThis);

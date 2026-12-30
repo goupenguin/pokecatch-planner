@@ -69,10 +69,7 @@ let RSIG=null,RDEP=null;async function reschedule(){
 async function scheduleAlarms588(){if(!B.notifications||!B.alarms||!await bgActive())return;const rev=BG_REV;const {snap,prefs,data}=await load();if(BG_PAUSED||rev!==BG_REV)return;const now=Date.now();
   // Only inputs used by PCR.events affect an alarm. A battle or an
   // underground dispatch never changes a timer by itself.
-  const trades=Array.isArray(snap?.tradeDeadlines214)?snap.tradeDeadlines214:
-    [snap?.tradeExp,Array.isArray(snap?.trade107?.offers)?snap.trade107.offers.map(o=>o?.expires):null];
-  const dep=JSON.stringify([rev,prefs,!!snap,snap?.seed,snap?.linkSide||snap?.link?.side,
-    snap?.eggs,trades,snap?.buffs,snap?.mega,!!data?.mega,Math.floor(now/3600000)]);
+  const dep=JSON.stringify([rev,PCR.eventInputs(snap,prefs),!!data?.mega,Math.floor(now/3600000)]);
   if(dep===RDEP&&RSIG!==null)return;
   // One wakeup serves every event at that instant. An October week in
   // Paris can last 169 hours, so include that next Tuesday as well.

@@ -3791,7 +3791,10 @@ function ensureFloatUI(){if(tb)return;
   const tbTick=()=>{try{const s=PCR.HM(Date.now());if(tbClock.textContent!==s)tbClock.textContent=s}catch(err){swallow588('render.clock',err)}};tbTick();tbTimer=setInterval(tbTick,10000);
   const lights=document.createElement('span');lights.setAttribute('data-pcp','lights');Object.assign(lights.style,{display:'inline-flex',alignItems:'center',gap:'0',flex:'none',marginRight:'4px'});
   lights.append(btnMk('#ff5f56','关闭并缩到最小',()=>{close();try{window.__pcpSetMini&&window.__pcpSetMini(true)}catch(err){swallow588('hud.mini',err)}},'×'),btnMk('#ffbd2e','变成悬浮条（HUD）',()=>{collapse();try{window.__pcpSetMini&&window.__pcpSetMini(false)}catch(err){swallow588('hud.mini',err)}},'−'),btnMk('#27c93f','窗口 / 铺满切换',()=>{/* 0.4.23：按现在实际看到的样子切：浮窗 → 铺满，铺满 → 浮窗（不再被 below 模式卡住） */const isFloat=PREF.float!==false&&PREF.mode!=='below';if(isFloat){PREF.float=false}else{PREF.float=true;if(PREF.mode==='below'){PREF.mode='side';if(PREF.widthPct>=99)PREF.widthPct=42}}stSet({pcpPref:{...PREF}});layout()},'+'));
-  tb.style.padding='0 8px 0 4px';tb.append(lights,t,tbClock);
+  const middle=document.createElement('div');middle.dataset.pcp='notice-slot';
+  middle.style.cssText='position:relative;display:flex;align-items:center;flex:1;min-width:0;height:100%';
+  middle.append(t);
+  tb.style.padding='0 8px 0 4px';tb.append(lights,middle,tbClock);
   // 0.4.18：点标题栏上的时间也能缩回悬浮条（兜底入口）
   tbClock.title='点时间缩回悬浮条';tbClock.setAttribute('role','button');tbClock.style.cursor='pointer';tbClock.style.touchAction='manipulation';tbClock.addEventListener('pointerdown',e=>e.stopPropagation());{const runC=tlRun(()=>{collapse();try{window.__pcpSetMini&&window.__pcpSetMini(false)}catch(err){swallow588('hud.mini',err)}});TLS.add({el:tbClock,run:runC})}
   gr=document.createElement('div');
@@ -3933,7 +3936,35 @@ const T_=f=>{try{f()}catch(err){swallow588('panel.close',err)}};
 function rmPanelDom(){cancelPanel517();cancelPanel517=()=>{};T_(()=>{TLS.clear()});for(const x of [fr,tb,gr,handle])T_(()=>{x&&x.remove()});T_(()=>{for(const e of document.querySelectorAll('iframe[data-pcp=panel],[data-pcp=fbar],[data-pcp=grip-l],[data-pcp=grip-r],[data-pcp=handle]'))e.remove()});fr=tb=gr=handle=null;if(tbTimer){T_(()=>clearInterval(tbTimer));tbTimer=0}}
 function collapse(){/* 0.4.17：不再因为 fr 为空就直接返回；0.4.23：先拆界面再做清理，每步隔离 */rmPanelDom();col=true;T_(()=>setPanelActive(false));T_(dropFloatUI);T_(hideBall);T_(()=>sheetObs.disconnect());T_(restoreMQ);T_(()=>{sty.textContent=''});T_(()=>banner(1));T_(()=>placeBtn(false));T_(()=>setLabel('规划'));T_(nudge);const rf=()=>{try{window.__pcpBarRefresh&&window.__pcpBarRefresh()}catch(err){swallow588('hud.refresh',err)}};rf();rawTimer588(rf,1400)}
 function expand(){if(!fr){col=false;open(true);return}setPanelActive(true);col=false;layout();placeBtn(false);setLabel('关闭');try{window.__pcpBarRefresh&&window.__pcpBarRefresh()}catch(err){swallow588('hud.refresh',err)}}
-function banner(f){if(!window.__pcpBar)return;const b=window.__pcpBar;b.style.left=(f*50)+'%';b.style.maxWidth='min(560px,'+(f*94)+'vw)'}
+function banner(f){
+  const b=window.__pcpBar;if(!b)return;
+  // Use only the planner's own free space. The strip follows the card
+  // during a drag without another layout read or a resize observer.
+  const slot=tb?.querySelector('[data-pcp=notice-slot]');
+  if(slot){
+    if(b.parentNode!==slot)slot.append(b);
+    slot.firstChild.style.transform=b.childElementCount?'translateY(-18px)':'';
+    Object.assign(b.style,{position:'absolute',left:'0',width:'100%',top:'9px',flex:'none'});
+    return;
+  }
+  // The docked planner has no title bar. On narrow layouts even the
+  // apparent gap is part of the game's profile button. Let flexbox share
+  // that space, leaving both the profile and the right-hand buttons usable.
+  const anchor=fr&&b.childElementCount&&document.querySelector('#topbar > :is([data-pcp=wake-status],.tb-acts)');
+  if(anchor){
+    const gap=anchor.parentElement.querySelector('.tb-sep');
+    if(gap&&getComputedStyle(gap).display!=='none'){
+      if(b.parentNode!==gap)gap.append(b);
+      Object.assign(b.style,{position:'static',width:'100%',flex:'none'});
+    }else{
+      if(b.nextSibling!==anchor)anchor.before(b);
+      Object.assign(b.style,{position:'static',width:'auto',flex:'1 1 150px'});
+    }
+  }else{
+    if(b.parentNode!==document.documentElement)document.documentElement.appendChild(b);
+    Object.assign(b.style,{position:'fixed',left:'6px',width:Math.max(1,(f?f*view().w:gameW())-12)+'px',top:'46px'});
+  }
+}
 let raf=0;const relayout=()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(layout)};
 onWin('resize',()=>{if(nudging)return;relayout()});onWin('orientationchange',relayout);
 if(window.visualViewport)onGlobal588(window.visualViewport,'resize',relayout);
@@ -6951,14 +6982,65 @@ function installDexMega(){
 }
 installDexMega();
 const bar=document.createElement('div');bar.setAttribute('data-pcp','banner');
-Object.assign(bar.style,{position:'fixed',top:'6px',left:'50%',transform:'translateX(-50%)',zIndex:2147483645,display:'flex',flexDirection:'column',gap:'6px',maxWidth:'min(560px,94vw)',pointerEvents:'none'});
+bar.style.cssText='position:fixed;z-index:2147483645;display:flex;gap:4px;justify-content:center;height:34px;pointer-events:none';
+const noticeStyle=document.createElement('style');noticeStyle.dataset.pcp='notice-style';
+noticeStyle.textContent=`
+  [data-pcp=banner] [data-pcp=toast]{container-type:inline-size}
+  [data-pcp=banner] button{text-wrap:balance}
+  @container (width < 66px){
+    [data-pcp=banner] [data-many] [data-pcp=notice-close]{display:none}
+  }
+`;
+document.documentElement.appendChild(noticeStyle);
 document.documentElement.appendChild(bar);window.__pcpBar=bar;layout();
-let BMINI={};
 let DIS={};stGet('pcpDismiss').then(o=>{DIS=o.pcpDismiss||{};syncBanner494()});
-let TSIG='',bannerTimer=0,TIN={};async function tick(force){const o=await MEMP;if(!panelActive||paused||document.hidden||dead())return;const now=Date.now();
-  // 0.4.21 偷懒：快照、提醒设置、已关掉的提醒和分钟数都没变时，不重算全部提醒（边界时刻另有定时器 force 触发）
-  const tk=Math.floor(now/60000)+'|'+Object.keys(DIS).length;if(!force&&o.pcpSnap===TIN.snap&&o.pcpRem===TIN.rem&&tk===TIN.k){window.__pcpTickStats.remSkip++;return}TIN={snap:o.pcpSnap,rem:o.pcpRem,k:tk};window.__pcpTickStats.remRun++;const P=PCR.norm(o.pcpRem);
-  const ev=PCR.events(o.pcpSnap,P,MEGA,now);const due=PCR.due(ev,now).filter(e=>!DIS[e.key]);
+let TSIG='',bannerTimer=0,TIN={};
+// Only the three visible notices need timing state. Repainting a sibling
+// must not reset, postpone or revive a notice's six-second deadline.
+const visible705=new Map();
+let expanded705='';
+function notice705(e,mini,single,expanded){
+  const d=document.createElement('div');d.dataset.pcp='toast';d.dataset.kind=e.kind;
+  const ic=({trade:'🔁',mega:'💎',egg:'🥚',daily:'☀️',weekly:'📆',berry:'🍒',world:'🌐'})[e.kind]||'🔔';
+  const name=e.brief||e.title,info=e.title+' · '+e.body;
+  d.style.cssText='box-sizing:border-box;pointer-events:auto;display:flex;align-items:center;min-width:0;border-radius:12px;background:'+(e.urgent?'#723914':'#21375e')+';border:1px solid '+(e.urgent?'#ffb84d':'#729dde')+';color:#fff;overflow:hidden;flex:'+(mini?'0 1 44px':'1 1 0');
+  const label=document.createElement('button');label.type='button';label.title=info;
+  label.setAttribute('aria-label',info);label.setAttribute('aria-expanded',String(expanded));
+  label.style.cssText='display:block;min-width:0;height:100%;flex:1;overflow:hidden;white-space:normal;overflow-wrap:anywhere;background:transparent;border:0;color:inherit;cursor:pointer;padding:0 2px;text-align:center;touch-action:manipulation;font:600 12px/15px system-ui,sans-serif';
+  if(mini){label.textContent=ic;label.style.fontSize='19px';d.dataset.mini='1'}
+  else if(expanded){
+    label.textContent=e.kind==='egg'?name+' · '+PCR.HM(e.at)+' 孵好':e.body;
+    label.style.overflowY='auto';label.style.touchAction='pan-y';
+  }
+  else label.textContent=single||e.kind==='egg'?ic+' '+name:name;
+  label.addEventListener('click',()=>{
+    const active=visible705.get(e.key);if(!active)return;
+    expanded705=expanded?'':e.key;
+    active.until=expanded?0:Date.now()+6000;
+    tick(true).catch(()=>{});
+  });
+  d.append(label);
+  if(!mini){
+    if(!single)d.dataset.many='';
+    const x=document.createElement('button');x.type='button';x.dataset.pcp='notice-close';
+    x.textContent='✕';x.title='关掉这条提醒（不影响游戏）';x.setAttribute('aria-label','关闭提醒 '+name);
+    x.style.cssText='flex:0 0 26px;height:100%;border:0;background:transparent;color:#fff;font:bold 14px sans-serif;cursor:pointer;touch-action:manipulation;padding:0';
+    x.addEventListener('click',()=>{
+      DIS[e.key]=Date.now();const ks=Object.keys(DIS);
+      for(const k of ks.slice(0,Math.max(0,ks.length-200)))delete DIS[k];
+      stSet({pcpDismiss:{...DIS}});tick(true).catch(()=>{});
+    });
+    d.append(x);
+  }
+  return d;
+}
+async function tick(force){
+  const o=await MEMP;if(!panelActive||paused||document.hidden||dead())return;
+  const now=Date.now(),P=PCR.norm(o.pcpRem);
+  const key=JSON.stringify(PCR.eventInputs(o.pcpSnap,P));
+  if(!force&&key===TIN.key&&now>=TIN.from&&now<TIN.until){window.__pcpTickStats.remSkip++;return}
+  window.__pcpTickStats.remRun++;
+  const ev=PCR.events(o.pcpSnap,P,MEGA,now),due=PCR.due(ev,now).filter(e=>!DIS[e.key]);
   // PCR.events is sorted. Include the lead-in countdown as well as active windows.
   const next0=ev.find(e=>e.at>now);
   clearTimeout(bannerTimer);bannerTimer=0;
@@ -6967,31 +7049,39 @@ let TSIG='',bannerTimer=0,TIN={};async function tick(force){const o=await MEMP;i
     if(e.startMs>now&&e.startMs<nextAt)nextAt=e.startMs;
     if(e.endMs>now&&e.endMs<nextAt)nextAt=e.endMs;
   }
-  // Future Mega windows only enter PCR.events within 48 hours. A quiet panel
-  // with every other reminder disabled still needs to discover them in time.
   if(P.on.mega&&MEGA?.mega&&o.pcpSnap)nextAt=Math.min(nextAt,now+86400000);
-  const liveCountdown=P.banner&&due.slice(0,3).some(e=>e.kind==='mega');
-  if(liveCountdown||P.ring&&next0&&next0.at-now<60*60000)nextAt=Math.min(nextAt,now+(60000-now%60000));
+  const rows=P.banner?due.slice(0,3):[];
+  if(rows.some(e=>e.kind==='mega')||P.ring&&next0&&next0.at-now<=60*60000)nextAt=Math.min(nextAt,now+(60000-now%60000));
   else if(P.ring&&next0)nextAt=Math.min(nextAt,next0.at-60*60000);
+  for(const id of visible705.keys())if(!rows.some(e=>e.key===id))visible705.delete(id);
+  for(const e of rows){
+    if(!visible705.has(e.key))visible705.set(e.key,{until:now+6000});
+    const {until}=visible705.get(e.key);
+    if(until>now)nextAt=Math.min(nextAt,until);
+  }
+  if(!(visible705.get(expanded705)?.until>now))expanded705='';
+  TIN={key,from:now,until:nextAt};
   if(Number.isFinite(nextAt))bannerTimer=setTimeout(()=>{bannerTimer=0;tick(true).catch(()=>{})},Math.max(10,Math.min(2147483647,nextAt-now+10)));
-  // 0.2.9.6：要显示的提醒和上次一样就什么都不动（以前每 20 秒把顶部提醒整块删掉重画）
-  const sig=(P.banner?due.slice(0,3).map(e=>e.key+'|'+e.title+'|'+e.body+(BMINI[e.key]===true?'m':'')).join(','):'')+'|'+due.length+'|'+(next0?next0.key+Math.floor((next0.at-now)/60000):'');
-  if(sig===TSIG&&(!P.banner||!due.length||bar.childElementCount))return;TSIG=sig;
-  bar.textContent='';
-  // 0.2.9.2：顶部提醒改成一行小胶囊，约 6 秒后缩成小圆标（点一下展开），✕ 关掉后按提醒记住
-  if(P.banner)for(const e of due.slice(0,3)){const d=document.createElement('div');d.setAttribute('data-pcp','toast');const mini=BMINI[e.key]===true;
-    d.style.cssText='pointer-events:auto;display:flex;align-items:center;gap:6px;align-self:center;background:'+(e.urgent?'#7a3b12':'#1c2a52')+';color:#fff;border:1px solid '+(e.urgent?'#ffb84d':'#6ab0ff')+';border-radius:16px;padding:'+(mini?'3px 9px':'3px 6px 3px 10px')+';font:14px/1.35 sans-serif;box-shadow:0 3px 10px #000a;max-width:min(520px,92vw);cursor:pointer';
-    const ic=(String(e.title).match(/交换/)?'🔁':String(e.title).match(/超级石/)?'💎':'🔔');
-    if(mini){Object.assign(d.style,{minWidth:'44px',minHeight:'44px',boxSizing:'border-box',justifyContent:'center',fontSize:'21px'});d.textContent=ic;d.title=e.title+' · '+e.body;d.addEventListener('click',()=>{BMINI[e.key]=false;tick(1).catch(()=>{})})}
-    else{const t2=document.createElement('span');t2.textContent=ic+' '+e.title+' · '+e.body;t2.style.cssText='white-space:nowrap;overflow:hidden;text-overflow:ellipsis';d.appendChild(t2);
-      const x=document.createElement('button');x.textContent='✕';x.title='关掉这条提醒（不影响游戏）';x.style.cssText='border:0;background:transparent;color:#fff;font:bold 14px sans-serif;cursor:pointer;padding:0 4px';
-      x.addEventListener('click',ev2=>{ev2.stopPropagation();DIS[e.key]=now;const ks=Object.keys(DIS);if(ks.length>200)for(const k of ks.slice(0,ks.length-200))delete DIS[k];stSet({pcpDismiss:DIS});d.remove();tick(true).catch(()=>{})});d.appendChild(x);
-      setTimeout(()=>{BMINI[e.key]=true;if(d.isConnected)tick(1).catch(()=>{})},6000)}
-    bar.appendChild(d)}
-  badge.style.display=due.length?'block':'none';badge.textContent=due.length;try{window.__pcpBallN&&window.__pcpBallN(due.length)}catch(err){swallow588('hud.notice',err)}
+  const shown=expanded705?rows.filter(e=>e.key===expanded705):rows;
+  const nodes=shown.map(e=>{
+    const item=visible705.get(e.key),mini=item.until<=now;
+    const sig=JSON.stringify([e.title,e.body,e.brief,e.urgent,mini,shown.length===1,!!expanded705]);
+    if(sig!==item.sig){
+      item.node=notice705(e,mini,shown.length===1,!!expanded705);
+      item.sig=sig;
+    }
+    return item.node;
+  });
+  if(bar.childElementCount!==nodes.length||nodes.some((n,i)=>bar.children[i]!==n)){
+    for(const child of [...bar.children])if(!nodes.includes(child))child.remove();
+    nodes.forEach((n,i)=>{if(bar.children[i]!==n)bar.insertBefore(n,bar.children[i]||null)});
+    banner();
+  }
   const next=next0;let fill=0;if(P.ring&&next&&next.at-now<60*60000)fill=Math.round((1-(next.at-now)/(60*60000))*100);
+  const sig=JSON.stringify([due.length,fill,next?.at,next?.title]);if(sig===TSIG)return;TSIG=sig;
+  badge.style.display=due.length?'block':'none';badge.textContent=due.length;try{window.__pcpBallN&&window.__pcpBallN(due.length)}catch(err){swallow588('hud.notice',err)}
   btn.style.background=fill>0?`linear-gradient(to top,#ffb84d ${fill}%,#6ab0ff ${fill}%)`:'#6ab0ff';btn.title=next?`最近一条提醒：${next.title}（北京时间 ${PCR.HM(next.at)}）`:'';}
-MEMSUB.push(()=>{if(panelActive)tick().catch(()=>{})});
+MEMSUB.push(changes=>{if(panelActive&&(changes?.pcpSnap||changes?.pcpRem))tick().catch(()=>{})});
 const syncBanner494=()=>{
   clearTimeout(bannerTimer);bannerTimer=0;
   if(panelActive&&!paused&&!document.hidden&&!dead())tick(true).catch(()=>{});
@@ -7001,7 +7091,7 @@ onWin('pcp-pause',syncBanner494);
 onWin('pcp-panel-change',()=>{
   clearTimeout(bannerTimer);bannerTimer=0;
   if(panelActive)tick(true).catch(()=>{});
-  else {bar.replaceChildren();badge.style.display='none';btn.style.background='#6ab0ff';btn.title=''}
+  else {bar.replaceChildren();TSIG='';TIN={};visible705.clear();expanded705='';badge.style.display='none';btn.style.background='#6ab0ff';btn.title=''}
 });
 let catalogKey104,catalogRows104,catalogData672;
 function stoneCatalog104(L,pin){
