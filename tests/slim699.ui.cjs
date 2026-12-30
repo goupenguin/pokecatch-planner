@@ -134,6 +134,7 @@ async function run(browser,width,height){
       if(pages.includes('home')){
         await jump('home');
         assert.equal(await page.locator('.route106').count(),1);
+        assert.equal(await page.locator('.home105 [data-t=wild]:visible').count(),1);
         const tasks=await page.locator('.route106>button').count();
         assert.ok(tasks>0&&tasks<=3);
         assert.equal(await page.locator('[data-cockpit570]>.ck570-rows>.ck570-row').count(),1);

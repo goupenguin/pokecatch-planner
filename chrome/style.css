@@ -1676,6 +1676,10 @@ body #main .home105 button[data-t]:active{filter:brightness(1.35)}
 /* Daily route and shared training resources */
 #main .progress106{display:flex;align-items:center;gap:8px;margin:0 3px 12px;color:#b8cde3;font-size:12px}
 #main .progress106 strong{color:#e4ecff;font-variant-numeric:tabular-nums}
+#main .home-top699{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center}
+#main .home-top699>:not(button){grid-column:1;min-width:0}
+#main .home-top699 .progress106{margin-block:0;flex-wrap:wrap}
+#main .home-top699>button{grid-area:1/2/3/3;min-height:var(--hit590,44px);color:#ffdc76;margin:0}
 .progress106 div{flex:1;height:5px;background:#273956;border-radius:6px;overflow:hidden}
 .progress106 i{display:block;height:100%;background:linear-gradient(90deg,#42d5c1,#93d5f7);border-radius:6px}
 #main .route106{border:1px solid #29575c;border-radius:16px;background:linear-gradient(120deg,#102f36,#13243b);padding:0 12px;margin-bottom:12px}
