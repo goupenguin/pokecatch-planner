@@ -95,13 +95,14 @@ async function test(){
     if(!has('native'))await send('browsingContext.setViewport',{context:game,viewport:{width,height}});
     await send('browsingContext.navigate',{context:game,url:host,wait:'interactive'});
     if(has('keep')){
-      const page=ctx=>({js:expr=>evaluate(ctx,expr),click:expr=>click(ctx,expr),shot:key=>shot(ctx,key)});
+      const page=ctx=>({context:ctx,js:expr=>evaluate(ctx,expr),click:expr=>click(ctx,expr),shot:key=>shot(ctx,key)});
+      const activate=({context})=>send('browsingContext.activate',{context});
       const find=async()=>{
         const x=(await tabs()).find(t=>t.url.includes('/away310.html'));
         if(!x)return;
         return page(x.context);
       };
-      await require('./away690.live.cjs')({g:page(game),wait,until,mode,has,find,loads:()=>loads,tag:'firefox-'+width+'-'+mode});
+      await require('./away690.live.cjs')({g:page(game),wait,until,mode,has,find,activate,loads:()=>loads,tag:'firefox-'+width+'-'+mode});
       assert.equal(failed,'');return;
     }
     const btn='[...document.querySelectorAll("[data-pcp=boss-live] button")].find(e=>e.textContent.includes("筛选"))';
