@@ -1129,8 +1129,8 @@ async function batch453(job,r,n,{store,signal,progress,valid,attached,onCurrent,
     if(!team)return;
     onCurrent(team);onCurrent=null;
   }
-  function settle(index,data){
-    const cur=targets[index],result=data&&PCF.settle314(cur.team,data,n);
+  function settle(index,data,restored){
+    const cur=targets[index],result=restored||data&&PCF.settle314(cur.team,data,n);
     if(!result)throw Error('逐趟奖励与游戏结算未对上，已停止推荐。');
     checkpoints[index]?.record(data);
     Object.assign(cur,{score:result.avg,floors:result.floors,receipts:data.receipts,pay:G.PCGraduate.candyPay(PCF,result.floors),reward:result.payout.mean,rewardLow:result.payout.low});
@@ -1142,7 +1142,7 @@ async function batch453(job,r,n,{store,signal,progress,valid,attached,onCurrent,
   }
   for(let index=0;index<targets.length;index++){
     const cp=checkpoints[index];
-    if(cp?.count===n)settle(index,cp.prefix);
+    if(cp?.count===n)settle(index,cp.prefix,cp.settled);
     else{
       (plan.before.has(targets[index])?queue:training).push(index);
       remaining+=n-(cp?.count||0);
@@ -1248,6 +1248,41 @@ function slot416(job,keys=[]){
 }
 const targetSlot=job=>'pcpGradTarget441_'+job.kind;
 const scopeKey=job=>JSON.stringify([PCP.ugOwner(job.snap),job.kind,job.day,job.arg,job.taste]);
+// An idle hit may have a stronger training card than the shared picker proof.
+// Recover it without replaying a battle or republishing an identical result.
+function restoreProof725(job,hit,previous){
+  const bloc=job.kind==='bloc',row=bloc?hit?.res.now:hit?.exact?.rows?.[0];
+  if(!row?.team?.length)return;
+  const n=hit.exact?.n||0;
+  if(bloc){
+    if(PCP.checkedTeam403(job.snap,job.kind,job.arg,job.taste,previous))return;
+  }else if(previous?.n>=n&&(previous.n>n||
+    PCF.same654(previous.team,row.team)&&(!row.graduation654||previous.graduation654)&&
+    Array.isArray(previous.floors)&&previous.floors.length===n&&previous.floors.every((f,i)=>f===row.floors?.[i]))&&
+    PCF.daily654(job.snap,job.arg,null,previous))return;
+  const patch=proof416(job,row,n,hit.exact,hit.res);
+  if(!patch)return false;
+  if(!bloc&&PCF.keepProof654(job.snap,job.arg,previous,patch.pcpChecked403_candy))return;
+  return patch;
+}
+async function saveCandy725(job,slot,key,res,exact,proof,store,valid){
+  const name='pcpChecked403_candy',next=proof[name];
+  const previous=(await store.get([name]))?.[name];
+  if(!valid())return false;
+  const keep=PCF.keepProof654(job.snap,job.arg,previous,next);
+  // Only read the large card again on a conflict. The other tab may have
+  // finished its 32-trial analysis while this 12-trial pass was running.
+  if(keep){
+    const saved=(await store.get([slot]))?.[slot];
+    if(!valid())return false;
+    if(saved?.exact?.n>=next.n&&savedCard495(job,saved,key)){
+      const old=proof416(job,saved.exact.rows?.[0],saved.exact.n,saved.exact,saved.res);
+      if(old&&PCF.keepProof654(job.snap,job.arg,old[name],next))return true;
+    }
+  }
+  await store.set({[slot]:entry495(job,key,res,exact),...(keep?null:proof)});
+  return true;
+}
 async function precompute416(job,{preparedSig,plans,store,makeWorker,url,signal,valid,resume}){
   const slot=slot416(job),key=(preparedSig??signature(job))+'|';
   const bloc=job.kind==='bloc',name=bloc&&targetSlot(job);
@@ -1255,10 +1290,9 @@ async function precompute416(job,{preparedSig,plans,store,makeWorker,url,signal,
   const data=await store.get(bloc?[slot,name,proofKey]:[slot,proofKey]),saved=data?.[slot];
   if(!valid())return false;
   const hit=savedCard495(job,saved,key)?saved:null;
-  const row=bloc?hit?.res.now:hit?.exact?.rows?.[0];
-  if(row?.team?.length&&!PCP.checkedTeam403(job.snap,job.kind,job.arg,job.taste,data?.[proofKey])){
-    const patch=proof416(job,row,hit.exact?.n||0,hit.exact,hit.res);
-    if(!patch)return false;
+  const patch=restoreProof725(job,hit,data?.[proofKey]);
+  if(patch===false)return false;
+  if(patch){
     await store.set(patch);
     if(!valid())return false;
   }
@@ -1301,14 +1335,9 @@ async function precompute416(job,{preparedSig,plans,store,makeWorker,url,signal,
   if(!valid())return false;
   const proof=proof416(job,exact?.rows?.[0]||res.now,exact?.n||0,exact,res);
   if(!proof&&res.now)return false;
-  // A 12-run idle pass can finish after a manual 32-run comparison.
-  let publish=proof;
   if(!bloc&&proof){
-    const previous=(await store.get([proofKey]))?.[proofKey];
-    if(!valid())return false;
-    if(PCF.keepProof654(job.snap,job.arg,previous,proof[proofKey]))publish=null;
-  }
-  await store.set({[slot]:entry495(job,key,res,exact),...publish,...extra});
+    if(!await saveCandy725(job,slot,key,res,exact,proof,store,valid))return false;
+  }else await store.set({[slot]:entry495(job,key,res,exact),...proof,...extra});
   if(!bloc&&resume)resume.candy=null;
   return true;
 }
@@ -1320,10 +1349,9 @@ async function precomputeDeep679(job,{preparedSig,plans,store,makeWorker,url,sig
   if(!valid())return false;
   const hit=savedCard495(job,saved,key)?saved:null;
   if(hit?.exact?.n>=32){
-    if(!PCP.checkedTeam403(job.snap,'candy',job.arg,null,data?.[proofKey])){
-      const patch=proof416(job,hit.exact.rows?.[0],hit.exact.n,hit.exact,hit.res);
-      if(patch)await store.set(patch);
-    }
+    const patch=restoreProof725(job,hit,data?.[proofKey]);
+    if(patch===false)return false;
+    if(patch)await store.set(patch);
     return 'hit';
   }
   fromPlan416(job,plans);
@@ -1336,14 +1364,7 @@ async function precomputeDeep679(job,{preparedSig,plans,store,makeWorker,url,sig
   const exact=await replay416(job,res,32,{store,makeWorker,signal,valid,refine448:true,joint453:true});
   if(!valid()||!exact)return false;
   const proof=proof416(job,exact.rows?.[0]||res.now,exact.n||32,exact,res);
-  let publish=proof;
-  if(proof){
-    const previous=(await store.get([proofKey]))?.[proofKey];
-    if(!valid())return false;
-    if(PCF.keepProof654(job.snap,job.arg,previous,proof[proofKey]))publish=null;
-  }
-  await store.set({[slot]:entry495(job,key,res,exact),...publish});
-  return true;
+  return proof?saveCandy725(job,slot,key,res,exact,proof,store,valid):false;
 }
 function controller(makeWorker,url,name,portrait){
   const store=(globalThis.browser||globalThis.chrome)?.storage?.local;

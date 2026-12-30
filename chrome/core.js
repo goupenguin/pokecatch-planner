@@ -4996,34 +4996,40 @@ function tasteCompare680(fold,m,snap,plan,spawn,base,dayInfo,current){
         if(!valid())return fail('存档已变，请重新打开口味。');
         if((mode==='candy'||mode==='bloc')&&!has(teams[mode]))return fail('这只不在'+text+'预设队里。');
         if(mode==='candy'&&!theme||mode==='bloc'&&(!bloc?.boss||!bloc.taste))return fail('今天的'+text+'资料还没同步。');
-        const w=await spawn(mode==='candy'?'candy-worker.js':'evtworker.js');
-        if(!valid()){w.terminate();return fail('请重新打开口味。')}
-        job.worker=w;
         const check=()=>{if(!valid()){fail('已停止，请重新打开口味。');return}job.timer=setTimeout(check,800)};
         check();
-        const ask=data=>new Promise((resolve,reject)=>{
-          const timeout=setTimeout(()=>reject(Error('timeout')),60000);
-          job.cancel=()=>{clearTimeout(timeout);reject(Error('cancel'))};
-          w.onerror=w.onmessageerror=()=>{clearTimeout(timeout);reject(Error('worker'))};
-          w.onmessage=({data:r})=>{
-            if(r.partial||r.t==='progress')return;
-            clearTimeout(timeout);if(r.err||r.t==='fail')reject(Error('trial'));else resolve(r);
-          };w.postMessage(data);
-        });
         let result;
         if(mode==='candy'){
-          const team=teams.candy.map(u=>snap.mons.find(x=>String(x.u)===String(u)));
+          const by=G.PCF.byUid681(snap),team=teams.candy.map(u=>by.get(String(u)));
           if(team.length!==6||team.some(x=>!x)||!G.PCF.TYPES.includes(theme)||!G.PCF.legal(team))return fail('请先核对糖厂六人队和今日属性。');
-          const scores=[];
-          for(const x of plan.builds){
-            const t=team.map(a=>a===m||String(a.u)===String(m.u)?{...a,taste:{h:x.minus,up:{[x.plus]:25},sw:{},n:25}}:a);
-            const trial=await ask({experiment:G.PCF.experiment414(snap,t,day,theme,12)});
-            if(!valid())return fail('请重新打开口味。');
-            const r=G.PCF.settle314(t,trial,12);if(!r)throw Error('receipt');
-            scores.push(r.avg.toFixed(1)+' 层 · 神奇糖果 '+r.rewards['rare-candy']+' 颗');
-          }
+          // Use the same ordered replay as training. These are hypothetical
+          // tastes, so only store trial receipts, never a picker proof.
+          const trialTeams=plan.builds.map(x=>({team:team.map(a=>String(a.u)===String(m.u)?
+            {...a,taste:{h:x.minus,up:{[x.plus]:25},sw:{},n:25}}:a)}));
+          const control=new AbortController(),store=(G.browser||G.chrome)?.storage?.local;
+          const timeout=setTimeout(()=>fail('本次试算未完成，请重试。'),60000);
+          job.cancel=()=>{clearTimeout(timeout);control.abort()};
+          try{
+            await G.PCGraduateView.replay416({snap,day,arg:theme},null,12,{
+              trialTeams,store,makeWorker:spawn,signal:control.signal,valid
+            });
+          }finally{clearTimeout(timeout)}
+          const scores=trialTeams.map(r=>r.score.toFixed(1)+' 层 · 神奇糖果 '+Math.round(r.pay['rare-candy']*10)/10+' 颗');
           result={scores,note:'今日糖厂预设队 · 12 趟模拟均值'};
-        }else result=await ask({t:'run',taste680:true,base,snap,mode,day,bloc,uid:m.u,builds:plan.builds});
+        }else{
+          const w=await spawn('evtworker.js');
+          if(!valid()){w.terminate();return fail('请重新打开口味。')}
+          job.worker=w;
+          result=await new Promise((resolve,reject)=>{
+            const timeout=setTimeout(()=>reject(Error('timeout')),60000);
+            job.cancel=()=>{clearTimeout(timeout);reject(Error('cancel'))};
+            w.onerror=w.onmessageerror=()=>{clearTimeout(timeout);reject(Error('worker'))};
+            w.onmessage=({data:r})=>{
+              if(r.partial||r.t==='progress')return;
+              clearTimeout(timeout);if(r.err||r.t==='fail')reject(Error('trial'));else resolve(r);
+            };w.postMessage({t:'run',taste680:true,base,snap,mode,day,bloc,uid:m.u,builds:plan.builds});
+          });
+        }
         if(!valid())return fail('请重新打开口味。');
         if(result.scores?.length===rows.length)rows.forEach((r,i)=>r.textContent=result.scores[i]);
         status.textContent=result.note||'缺少试算资料。';stop();

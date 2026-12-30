@@ -660,6 +660,10 @@ function verify314(key,entry,snap,tab){
   let w,timer,teams,deadline,resume404,reference654,packets654,saved654;
   const byUid654=new Map(snap.mons.map(m=>[String(m.u),m]));
   const memoKey=t=>JSON.stringify([signature,day,type,t,trials]);
+  function remember(k,value){
+    if(!completed315.has(k)&&completed315.size>=24)completed315.delete(completed315.keys().next().value);
+    completed315.set(k,value);
+  }
   function interrupt(){
     if(job!==active314||job.ended)return;
     finish(false).catch(e=>bgSwallow588('candy.interrupt',e));
@@ -714,7 +718,7 @@ function verify314(key,entry,snap,tab){
       result.deep314=!!base.deep314;
       result.light314=trials<32;
       cache[key]={at:Date.now(),res:result};
-      if(ok)completed315.set('done|'+JSON.stringify([key,result.eventSignature,result.team,result.rows314,trials]),true);
+      if(ok)remember('done|'+JSON.stringify([key,result.eventSignature,result.team,result.rows314,trials]),true);
       await B.storage.local.set({pcpEvtPlan:cache});
     }finally{stop()}
   }
@@ -722,16 +726,44 @@ function verify314(key,entry,snap,tab){
     if(e)bgSwallow588('candy.worker',e);
     return finish(false).catch(err=>bgSwallow588('candy.finish',err));
   };
+  function receive({data:r}){
+    if(job!==active314||job.ended)return;
+    try{
+      if(r.partial){
+        resume404?.record(r);arm();progress(rows.length*trials+r.n);
+        return;
+      }
+      const row=PCF.settle314(teams[rows.length],r,trials);
+      if(!row)return fail();
+      resume404?.record(r);
+      remember(memoKey(row.team),row);
+      rows.push(row);run();
+    }catch(e){fail(e)}
+  }
   function run(){
-    while(packets654[rows.length]?.cached)rows.push(packets654[rows.length].cached);
-    if(rows.length===teams.length){finish(true).catch(e=>bgSwallow588('candy.finish',e));return}
-    const {mons,checkpoint}=packets654[rows.length];
-    arm();
-    resume404=checkpoint;
-    const count=resume404?.load(saved654)||0;
-    progress(rows.length*trials+count,true);
-    if(count===trials)return w.onmessage({data:resume404.prefix});
-    w.postMessage({experiment:PCF.experiment414(snap,mons,day,type,trials,resume404?.prefix)});
+    // A restored batch can finish without opening a tab port or a worker.
+    // Advance in shortlist order, preserving the progress offset on a miss.
+    while(rows.length<teams.length){
+      const {cached,mons,checkpoint}=packets654[rows.length];
+      if(cached){rows.push(cached);continue}
+      const count=checkpoint?.load(saved654)||0;
+      if(count===trials){
+        const team=teams[rows.length];
+        const row=checkpoint.settled?{...checkpoint.settled,team}:PCF.settle314(team,checkpoint.prefix,trials);
+        if(!row)return fail();
+        remember(memoKey(team),row);rows.push(row);continue;
+      }
+      if(!w){
+        w=candyWorker412(tab);
+        w.onerror=w.onmessageerror=fail;
+        w.onmessage=receive;
+      }
+      arm();resume404=checkpoint;
+      progress(rows.length*trials+count,true);
+      w.postMessage({experiment:PCF.experiment414(snap,mons,day,type,trials,checkpoint?.prefix)});
+      return;
+    }
+    finish(true).catch(e=>bgSwallow588('candy.finish',e));
   }
   timer=setTimeout(fail,30000);deadline=setTimeout(fail,180000);
   (async()=>{
@@ -748,32 +780,14 @@ function verify314(key,entry,snap,tab){
     // One bounded read for the same-day shortlist. Each checkpoint still
     // validates its own ordered team, trial count and individual receipts.
     packets654=teams.map(team=>{
-      if(completed315.has(memoKey(team)))return {cached:completed315.get(memoKey(team))};
+      const cached=completed315.get(memoKey(team));
+      if(cached)return {cached};
       const mons=team.map(u=>byUid654.get(String(u)));
       return {mons,checkpoint:PCF.replay404(snap,mons,day,type,trials,B.storage.local)};
     });
     const names=packets654.map(x=>x?.checkpoint?.name).filter(Boolean);
     if(names.length&&B.storage.local.get)saved654=await P(names).catch(()=>null);
     if(job!==active314||job.ended)return;
-    w=candyWorker412(tab);
-    w.onerror=w.onmessageerror=fail;
-    w.onmessage=({data:r})=>{
-      if(job!==active314||job.ended)return;
-      try{
-        if(r.partial){
-          resume404?.record(r);arm();progress(rows.length*trials+r.n);
-          return;
-        }
-        const row=PCF.settle314(teams[rows.length],r,trials);
-        if(!row)return fail();
-        resume404?.record(r);
-        if(completed315.size>=24)completed315.delete(completed315.keys().next().value);
-        completed315.set(memoKey(row.team),row);
-        rows.push(row);
-        if(rows.length===teams.length)finish(true).catch(e=>bgSwallow588('candy.finish',e));
-        else run();
-      }catch(e){fail(e)}
-    };
     run();
   })().catch(fail);
 }

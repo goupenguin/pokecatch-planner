@@ -44,7 +44,7 @@ const names=Object.fromEntries(baseTeam.map(m=>[m.i,D.species.sp[m.i].n]));
     try{
       const page=await browser.newPage();
       await page.route('**/*',r=>r.abort());
-      await page.addScriptTag({path:'chrome/core.js'});
+      for(const f of ['core','calc','bloc','cf','graduation403'])await page.addScriptTag({path:'chrome/'+f+'.js'});
       await page.addScriptTag({content:fs.readFileSync('chrome/grad-view403.js','utf8').replace('G.PCGraduateView={','G.PCGraduateView={screen,')});
       for(const [width,height] of [[390,844],[820,1180],[1280,800]]){
         await page.setViewportSize({width,height});

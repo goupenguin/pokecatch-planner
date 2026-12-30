@@ -51,14 +51,20 @@ async function run(browser,engine,w,h){
     }
     assert.deepEqual(await publish(before,target,90,target),target,'tie prefers exact graduated six');
     await pick(target);
+    // Two replacements leave the middle three reversed. Either end can
+    // move first. Verify the four gestures and the game's exact save above.
+    const checkMoves=(moves,added)=>{
+      assert.deepEqual(moves.slice(0,2),added);
+      assert.equal(moves.length,4);
+      assert.equal(new Set(moves).size,4);
+      assert(moves.slice(2).every(u=>['rock1','rock2','rock3'].includes(u)));
+    };
     const first=await page.evaluate(()=>moves654.splice(0));
-    assert.deepEqual(first.slice(0,2),['rock0','rock5']);
-    // Inserting the second member shifts the third. Both then move in place.
-    assert.deepEqual(first,['rock0','rock5','rock1','rock2']);
+    checkMoves(first,['rock0','rock5']);
     assert.deepEqual(await publish(target,before,95,target),before,'higher yield wins');
     await pick(before);
     const second=await page.evaluate(()=>moves654.splice(0));
-    assert.deepEqual(second.slice(0,2),['rock6','rock7']);
+    checkMoves(second,['rock6','rock7']);
     assert.deepEqual(page.errors,[]);
     console.log('PASS',engine,w,h,'graduated and alternative ordered saves, no battle, moves',first.length,second.length);
   }finally{await page.close()}
