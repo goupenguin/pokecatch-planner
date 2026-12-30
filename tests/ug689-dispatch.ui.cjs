@@ -92,9 +92,17 @@ async function exercise(browser,scenario,width=390,height=844){
       }
     });
     const button=page.locator('[data-batch8=send]').first();
-    if(scenario!=='pace')assert.match(await page.locator('[data-follow689]').innerText(),/焰白酋雷姆.*临近闪光/);
+    if(scenario!=='pace'){
+      const note=await page.locator('[data-follow689]').innerText();
+      assert.match(note,/临近闪光/);
+      assert.equal(note.includes('焰白酋雷姆'),scenario!=='other');
+    }
     if(scenario==='normal'&&process.env.UG689_SHOTS){
-      await button.scrollIntoViewIfNeeded();
+      await button.evaluate(b=>b.scrollIntoView({block:'center',behavior:'instant'}));
+      await page.waitForFunction(()=>{
+        const b=document.querySelector('[data-batch8=send]'),r=b.getBoundingClientRect();
+        return b.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
+      });
       const file=path.join(process.env.UG689_SHOTS,browser.browserType().name()+'-'+width+'.png');
       await page.screenshot({path:file});
     }
