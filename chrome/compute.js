@@ -2118,7 +2118,8 @@ function compareLend440(job,snap,roster,c,sh,rule){
   }
   const prices=new Map(),simMemo568=l.auto472===true?new Map():null,payMemo568=new Map();
   let small568=false;
-  const fixedSh=fixed689?{...sh,ugXp123:c.candyRules(snap)}:null;
+  sh={...sh,ugActors689:new WeakMap()};
+  const fixedSh=fixed689?{...sh,ugActors689:new WeakMap(),ugXp123:c.candyRules(snap)}:null;
   const mono=new WeakMap(),known689=new Map();
   const monSig568=m=>{
     let k=mono.get(m);
@@ -2132,7 +2133,7 @@ function compareLend440(job,snap,roster,c,sh,rule){
     snap.under.plateRemaining252>0?snap.under.plateRemaining252:undefined;
   const expected689=floor=>{
     let ev=prices.get(floor);
-    if(!ev){ev=c.ugLootEV(floor,start,snap.under);prices.set(floor,ev)}
+    if(!ev){ev=c.ugLootEV(floor,start,snap.under,true);prices.set(floor,ev)}
     return ev;
   };
   const payout=(floor,samples,meta,bonus,full)=>{
@@ -2183,21 +2184,26 @@ function compareLend440(job,snap,roster,c,sh,rule){
   // has a separate stream. Position-sensitive traces are never requested here.
   const fixedByTurn=fixed689?[]:null,identities=fixed689?new Map():null;
   const estimates689=turns?new WeakMap():null;
+  const actorId=m=>{
+    let id=identities.get(m);
+    if(id===undefined){id=identities.size;identities.set(m,id)}
+    return id;
+  };
+  // Local IDs are assigned only to shortlisted members. Pack three
+  // 16-bit slots exactly, with an unbounded fallback for larger rosters.
+  const seatKey=(a,b,c)=>a<65536&&b<65536&&c<65536?(a*65536+b)*65536+c:[a,b,c].join(',');
   const replay689=(team,turn)=>{
     const cache=fixedByTurn[turn]??=new Map();
-    const ids=team.map(m=>{
-      if(!identities.has(m))identities.set(m,identities.size);
-      return identities.get(m);
-    });
-    const key=ids.join(',');
-    if(cache.has(key))return cache.get(key);
+    const ids=[actorId(team[0]),actorId(team[1]),actorId(team[2])];
+    const key=seatKey(ids[0],ids[1],ids[2]),hit=cache.get(key);
+    if(hit)return hit;
     const proof={};
     const result=c.ugFixed252(b,team,fixedSh,start,snap.seed,seq+turn,false,proof);
     if(!result)return null;
     cache.set(key,result);
     for(let j=1;j<6;j++)if(proof.mask&(1<<j)){
       const [a,b,c1]=c.ugOrders689[j];
-      cache.set(ids[a]+','+ids[b]+','+ids[c1],result);
+      cache.set(seatKey(ids[a],ids[b],ids[c1]),result);
     }
     return result;
   };
