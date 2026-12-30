@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "6.5.53",
-  "description": "地下四队按实际出发序号比较好友支援，确认页显示派出顺序。",
+  "version": "6.5.54",
+  "description": "箱子换位只更新变化的评分和口味，搜索后自动补齐。双人活动、糖厂和方块减少重复换队计算。",
   "browser_specific_settings": {
     "gecko": {
       "id": "{b527ddfa-b202-4855-9cf2-3094e3c1ab10}",
