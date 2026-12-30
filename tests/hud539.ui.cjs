@@ -8,6 +8,13 @@ if(source!=='working')process.env.CHROME515=source;
  const browser=await play[engine].launch();
  try{
   await setup(browser,viewport,async page=>{
+   // This suite exercises both expanded layouts. Open the temporary team
+   // clock first, as a player would. HUD694 covers the default placement.
+   const clock=page.locator('[data-pcp=minbar].mini .pcp-mini-time');
+   if(source==='working'){
+     await clock.waitFor({state:'visible'});
+     await clock.click();
+   }
    await page.waitForFunction(()=>window.__pcpWild?.next&&document.querySelector('[data-pcp=wildmod] b'));
    await page.waitForTimeout(2900);
    const bar=page.locator('[data-pcp=minbar]');
