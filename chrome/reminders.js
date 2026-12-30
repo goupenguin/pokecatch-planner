@@ -63,16 +63,43 @@ function megaWindows(mega){
   if(!windowTimes.has(rows))windowTimes.set(rows,rows.map(w=>({w,st:PAR(w.s),en:PAR(w.e)})));
   return windowTimes.get(rows);
 }
-function nextStones(nearby,missing,now){
+// Only cache the public membership of a slot, in catalogue order.
+// A hot update may reuse the windows but replace the catalogue.
+function missingStones723(slot,stones,missing){
+  if(slot.source!==stones){
+    slot.members=(stones||[]).filter(s=>slot.w.st?.includes(s.zh));
+    slot.source=stones;
+  }
+  return slot.members.filter(s=>missing.has(s));
+}
+// Cache the public shortlist, never the inventory. A finished collection
+// skips every slot even when the same save object is updated in place.
+function missingColours723(range,stones,snap){
+  if(!range.rows.length||!stones?.length)return;
+  if(range.source!==stones){
+    const names=new Set();
+    for(const {w} of range.rows)for(const name of w.st||[])names.add(name);
+    range.candidates=stones.filter(x=>names.has(x.zh));
+    range.source=stones;
+  }
+  const {g,s}=snap.mega||{};
+  let missing;
+  for(const stone of range.candidates){
+    const k=stone.k,colour=(g?.[k]?1:0)+(s?.[k]?2:0);
+    if(colour!==3)(missing??=new Map()).set(stone,colour);
+  }
+  return missing;
+}
+function nextStones(nearby,stones,missing,now){
   let cur=null,nx=null;
-  if(missing.length)for(const slot of nearby){
+  for(const slot of nearby){
     const {st,en,w}=slot;
     if(!(en>now)||st>now+86400000)continue;
     const active=st<=now;
     if(active?cur&&cur.en<=en:cur||nx&&nx.st<=st)continue;
-    const want=missing.filter(stone=>w.st?.includes(stone.zh));
+    const want=missingStones723(slot,stones,missing);
     if(!want.length)continue;
-    if(active)cur={...slot,want};else nx={...slot,want};
+    if(active)cur={st,en,w,want};else nx={st,en,w,want};
   }
   return cur||nx;
 }
@@ -81,17 +108,18 @@ function nextStones(nearby,missing,now){
 let range441;
 function nearbyStones441(mega,now){
   const all=megaWindows(mega);
-  if(range441?.all===all&&range441.from<=now&&now<range441.until)return range441.rows;
+  if(range441?.all===all&&range441.from<=now&&now<range441.until)return range441;
   const rows=[];let until=Infinity;
   for(const slot of all){
     if(!(slot.en>now))continue;
-    const enter=slot.st-86400000;
+    // Alerts look ahead 48 h. nextStones still enforces the 24 h todo limit.
+    const enter=slot.st-48*3600000;
     if(enter>now){until=Math.min(until,enter);continue}
     rows.push(slot);
     until=Math.min(until,slot.en);
   }
   range441={all,from:now,until,rows};
-  return rows;
+  return range441;
 }
 const NPC={};function nextParis(dow,h,m,ts){const ck=dow+'|'+h+'|'+m,c=NPC[ck];if(c&&ts>=c.from&&ts<c.at)return c.at;const r=nextParis0(dow,h,m,ts);if(r!=null)NPC[ck]={from:Math.floor(ts/(15*MIN))*15*MIN,at:r};return r}
 function nextParis0(dow,h,m,ts){let t=Math.floor(ts/(15*MIN))*15*MIN+15*MIN;for(let i=0;i<8*96+4;i++,t+=15*MIN){const p=parisAt(t);if((dow==null||p.dow===dow)&&p.h===h&&p.m===m)return t}return null}
@@ -153,10 +181,13 @@ function events(snap,prefs,data,now=Date.now()){const P=norm(prefs),out=[];if(!s
     if(P.on.weekly){if(p.dow===2&&p.h<3)weekly(midnight);weekly(nextParis(2,0,0,now))}
   }
   const wb=P.on.world&&nextParis(5,18,0,now);if(wb)add({key:`world|${wb}`,kind:'world',at:wb-lead,startMs:wb,endMs:wb,span:lead,urgent:false,title:'世界首领快开放',body:`${BJ(wb)} 开放世界首领。`});
-  if(P.on.mega&&data?.mega){const have=(k,t)=>!!((snap.mega||{})[t]||{})[k];const missing=data.mega.stones.filter(s=>!(have(s.k,'g')&&have(s.k,'s')));
-    if(missing.length)for(const {w,st,en} of megaWindows(data.mega)){if(!(en>now)||st>now+48*3600e3)continue;
-      const want=missing.filter(s=>(w.st||[]).includes(s.zh));if(!want.length)continue;
-      const names=want.map(s=>s.zh+((have(s.k,'g')?'（只缺异色）':have(s.k,'s')?'（只缺普通）':''))).join('、');
+  const schedule=P.on.mega&&data?.mega&&nearbyStones441(data.mega,now);
+  const missing=schedule&&missingColours723(schedule,data.mega.stones,snap);
+  if(missing){
+    for(const slot of schedule.rows){
+      const want=missingStones723(slot,data.mega.stones,missing);if(!want.length)continue;
+      const {w,st,en}=slot;
+      const names=want.map(s=>s.zh+(missing.get(s)===1?'（只缺异色）':missing.get(s)===2?'（只缺普通）':'')).join('、');
       add({key:`mega|${w.s}|${w.ch}`,kind:'mega',at:st-lead,startMs:st,endMs:en,span:en-(st-lead),urgent:false,title:now>=st?`\u8d85\u7ea7\u77f3\u65f6\u6bb5\u5df2\u5f00\u59cb\uff0c\u5269\u4f59 ${Math.ceil((en-now)/MIN)} \u5206\u949f`:`\u8d85\u7ea7\u77f3\u65f6\u6bb5 ${Math.ceil((st-now)/MIN)} \u5206\u949f\u540e\u5f00\u59cb`,body:`${HM(st)} 起：${w.ch}，可刷 ${names}。`})}}
   if(P.on.trade)for(const {at,key,label} of tradeTimers214(snap,now))
     add({key,kind:'trade',at:at-lead,startMs:at,endMs:at,span:lead,urgent:false,title:label+'快到期',body:`你挂出的${label}于 ${HM(at)} 到期。`});
@@ -199,7 +230,7 @@ const PCP_NAMES_G=()=>((typeof self!=='undefined'?self:window).PCP_NAMES)||{biom
 // Cache the active schedule only up to the next open/close. Never cache a player's inventory.
 let activeSchedule;
 function activeWindows(mega,now){
-  const rows=megaWindows(mega);
+  const rows=nearbyStones441(mega,now).rows;
   if(activeSchedule?.rows===rows&&now>=activeSchedule.from&&now<activeSchedule.until)return activeSchedule.slots;
   const slots=[];let until=Infinity;
   for(const x of rows){
@@ -351,10 +382,11 @@ function todo(snap,data,now=Date.now()){const out=[];if(!snap)return out;
   if(ready.length){const ns=[...new Set(ready.map(e=>eggName(e.id,data)).filter(Boolean))];out.push({pri:0,portraits:[...new Set(ready.map(e=>e.id))].slice(0,4),icon:'🥚',txt:`培育屋有 ${ready.length} 个蛋可以领了`,sub:ns.length?ns.slice(0,4).join('、')+(ns.length>4?' 等':''):'回培育屋领一下'})}
   else{const nx=eggs.filter(e=>+e.hatchAt>now).sort((a,b)=>a.hatchAt-b.hatchAt)[0];if(nx&&+nx.hatchAt-now<=12*3600e3){const n=eggName(nx.id,data);out.push({pri:6,portraits:[nx.id],icon:'🥚',txt:`下一个蛋 ${sh(+nx.hatchAt)}后孵好`,sub:`${n?n+'蛋，':''}${HM(+nx.hatchAt)}`})}}
   const nearby=data?.mega&&nearbyStones441(data.mega,now);
-  if(nearby?.length){const have=(k,t)=>!!((snap.mega||{})[t]||{})[k];const miss=(data.mega.stones||[]).filter(s=>!(have(s.k,'g')&&have(s.k,'s')));
+  const missing=nearby&&missingColours723(nearby,data.mega.stones,snap);
+  if(missing){
     // 游戏掉落规则：有普通的只会掉异色；有异色的只会掉普通；都没有时两种都可能（异色约 10%）
-    const drop=s=>have(s.k,'g')?'能掉异色':have(s.k,'s')?'能掉普通':'普通和异色都能掉';
-    const slot=nextStones(nearby,miss,now);
+    const drop=s=>missing.get(s)===1?'能掉异色':missing.get(s)===2?'能掉普通':'普通和异色都能掉';
+    const slot=nextStones(nearby.rows,data.mega.stones,missing,now);
     if(slot){
       const {st,en,w,want}=slot;
       const active=st<=now,shown=want.slice(0,3);

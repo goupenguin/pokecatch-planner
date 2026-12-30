@@ -26,11 +26,11 @@ const fixture='<!doctype html><meta charset="utf-8"><div id="screen-adventure"><
   '<div id="cs-sum"><b>120</b></div><div class="cs-push"><button class="cs-uauto" aria-pressed="false"></button>'+
   '<button class="cs-uqty">×1</button><button class="cs-ulaunch"><b class="cs-ucost">10</b></button></div></div></main>';
 const errors=[];
-async function boot(context,noLocks=false,content=scripts){
-  const page=await context.newPage();
-  page.on('pageerror',e=>errors.push(e.message));
+async function boot(context,noLocks=false,content=scripts,current=null){
+  const page=current||await context.newPage();
+  if(!current)page.on('pageerror',e=>errors.push(e.message));
   page.setDefaultTimeout(5000);
-  await page.goto(url);
+  if(current)await page.reload();else await page.goto(url);
   await page.evaluate(noLocks=>{
     if(noLocks)Object.defineProperty(navigator,'locks',{value:undefined});
     Object.defineProperty(document,'hidden',{get:()=>!!window.hidden441});
@@ -83,6 +83,47 @@ async function launch(page){
   });
 }
 const hide=(page,on)=>page.evaluate(on=>{window.hidden441=on;document.dispatchEvent(new Event('visibilitychange'))},on);
+async function reconnect723(context){
+  const a=await boot(context);
+  await a.waitForFunction(()=>guard441.tabOwner.tick());
+  const b=await boot(context,true,user);
+  await Promise.all([settled(a),settled(b)]);
+  const start=await a.evaluate(()=>{
+    window.stale723=guard441.autoTake('reset',30000);
+    window.wait723=guard441.control20.wait(15000);
+    return !!stale723&&guard441.control20.valid(stale723);
+  });
+  assert(start);assert.equal(await fire(b),0);
+  await context.setOffline(true);
+  await Promise.all([a,b].map(p=>p.waitForFunction(()=>!navigator.onLine&&guard441.control20.state().lastStop==='已断网')));
+  assert.equal(await a.evaluate(()=>wait723),false,'offline must cancel old waiters');
+  assert.deepEqual(await Promise.all([a,b].map(fire)),[0,0]);
+  await hide(a,true);
+  await b.waitForFunction(()=>guard441.tabOwner.tick());
+  assert.equal(await fire(b),0,'offline storage owner attempted a click');
+  await context.setOffline(false);
+  await Promise.all([a,b].map(p=>p.waitForFunction(()=>navigator.onLine&&guard441.saveReady())));
+  await hide(a,false);
+  assert.equal(await a.evaluate(()=>guard441.control20.valid(stale723)),false);
+  assert.deepEqual(await Promise.all([a,b].map(fire)),[0,1]);
+  const old=await b.evaluate(()=>document.documentElement.dataset.pcpInst);
+  await boot(context,true,user,b);
+  assert.notEqual(await b.evaluate(()=>document.documentElement.dataset.pcpInst),old);
+  // Whichever page won the reload race, exactly one may act.
+  await Promise.all([settled(a),settled(b)]);
+  const deadline=Date.now()+5000;
+  while(!(await Promise.all([probe(a),probe(b)])).some(Boolean)){
+    assert(Date.now()<deadline,'neither page recovered after reload');
+    await a.waitForTimeout(60);
+  }
+  const after=await Promise.all([a,b].map(fire));
+  assert.equal(after[0]+after[1],1,'reload allowed duplicate or missing click');
+  assert.equal(await a.evaluate(()=>guard441.control20.valid(stale723)),false);
+  await Promise.all([a,b].map(p=>p.goto('about:blank')));
+  await Promise.all([a,b].map(p=>p.close()));
+  assert.deepEqual(errors,[]);
+  console.log('PASS',engine,'offline, foreground handoff, reconnect and userscript reload',after);
+}
 (async()=>{
   const browser=await play[engine].launch({headless:true});
   try{
@@ -93,6 +134,7 @@ const hide=(page,on)=>page.evaluate(on=>{window.hidden441=on;document.dispatchEv
       if(u.startsWith(url)&&/^(?:data\/)?[\w.-]+\.(js|css|json)$/.test(f)&&fs.existsSync('chrome/'+f))return r.fulfill({path:'chrome/'+f});
       return r.abort();
     });
+    if(process.env.NETWORK723==='1')await reconnect723(context);
     const a=await boot(context);
     assert(await a.evaluate(()=>!!navigator.locks));
     await a.waitForFunction(()=>guard441.tabOwner.tick());

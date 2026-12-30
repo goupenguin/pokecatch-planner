@@ -7,6 +7,9 @@ const vm = require('node:vm');
 
 const ROOT = path.resolve(__dirname, '..');
 const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
+const core = {};
+core.self = core;
+vm.runInNewContext(read('chrome/core.js'), core);
 const DATA = Object.fromEntries(
   ['live', 'species', 'wx', 'xp', 'wild'].map(n => [
     'data/' + n + '.json',
@@ -92,7 +95,7 @@ function makeWatchHarness(overrides = {}) {
     wildData: { ch: [{ i: 83, routes: [{ nm: 'Route 1' }] }] },
     wlFindCh: () => ({ i: 83, routes: [{ nm: 'Route 1' }] }),
     WL_MARGIN: 12,
-    PCP: { wildMaxEntry: () => 20 },
+    PCP: { wildMaxEntry: () => 20, raidBattle207: core.PCP.raidBattle207 },
     get saveSnapshot() { return { wildN: 5000, rst: { battleShiny: state.battleShiny }, story: { pending: state.storyPending } }; },
     get saveObject() { return { adv: { zone: state.bossZone ? { id: 150 } : null, battle: state.raidBattle ? { raid: true } : null } }; },
     get pilot7() { return state.pilot7; },
@@ -390,6 +393,8 @@ function makeWatchHarness(overrides = {}) {
     let opts;
     const listeners = new Map();
     const ctx = {
+      PCP: w.scope.PCP,
+      saveSnapshot: {seed: save.trainer},
       PCPIdle416: { create(o) { opts = o; return { input() {}, changed() {}, state: () => ({ running: '', away: false, finished: [] }) }; } },
       PCGraduateView: { precompute416() {} },
       B: { storage: { local: {} }, runtime: { getURL: x => x } },
