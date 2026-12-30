@@ -1,11 +1,10 @@
 {
-  "version": "6.5.45",
-  "summary": "首领自动离线捕获能等刚保存的进度读完再启动。筛选更快，结果显示实际用时、核实过的普通传说投球数，保留游戏报告。",
-  "sha256": "443ff5e94c4c566eb80711ae974e6e83cb2cddaae487fa1e75e4d8ccfc27f946",
-  "firefoxSha256": "40db900134e4b42b141392e40f23215d2b7ff7a0db867e6087a607a33894eee3",
-  "userscriptSha256": "08f6feac9b4172d89db5a9e4759a0ae7513bfbaf09f225877d06810bad232ae2",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/21a70e69056a647892caec1f5af21c68d946cc6b/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/21a70e69056a647892caec1f5af21c68d946cc6b/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/21a70e69056a647892caec1f5af21c68d946cc6b/pcplanner.user.js",
-  "revision": "21a70e69056a647892caec1f5af21c68d946cc6b"
+  "version": "6.5.46",
+  "summary": "离线捕获点空白不中断，暂停后继续倒数，可恢复。刷新前可选单次或连续，也可只计时。另修复满级升阶和换位、地下四队补车头，交换可优先补图鉴。",
+  "sha256": "ac0a47eb892873037f23c6146ffe0f1466e3e0f6fadc42abb3cef62af3a1c69f",
+  "firefoxSha256": "e14aecb6aa3f96170e5e527a312c877f587d4dbde3267a8576d50f33c2f78c24",
+  "userscriptSha256": "17d7d2f4cf6a04a09bfb69c92a70d6be84177e581b6fb69d96d2448c05419bea",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
