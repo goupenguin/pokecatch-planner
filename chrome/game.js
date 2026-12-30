@@ -486,6 +486,7 @@ let tickClockAFK=()=>{},tickBoss441=null;
 window.__pcpDiagnostics20=()=>({events:control20.history().slice(-12).reverse(),applied:saveApplied,requested:saveSequence,
   session:control20.state(),precompute:idleQueue416?.state(),busy:saveBusy,fallback:saveFallback,recoveries:saveRecoveries20,readError:saveError20,queued:!!savePending,task:window.__pcpIdle105?.(),mode:economy110?'economy':pureAFK?'watch':'normal'});
 let pureAFK=false, panelActive=false, paused=false;
+let pullPension728,candyPicker728;
 let roamJob222=null,roamTimer222=0,roamBusy222=false,roamRaw222=null,roamParsed222=null;
 window.__pcpRoamActive222=()=>!!roamJob222;
 try{paused=localStorage.getItem('pcpPaused')==='1'}catch(err){swallow588('pause.read',err)}
@@ -6662,9 +6663,12 @@ try{onExtension588(B.runtime.onMessage,(m,s,send)=>{
     });
     return true;
   }
-  const fn=window.__pcpPenWithdraw678;
+  const fn=pullPension728;
   if(typeof fn!=='function'){send({ok:false,message:'培育屋控制器未就绪'});return}
-  fn(m.uids,{owner:m.owner,returnToCandy:m.target==='candy'}).then(send,e=>{
+  if(B.runtime.id==='pcplanner-userscript'&&s.url!==location.href&&!s.url?.startsWith(B.runtime.getURL('planner.html'))){
+    send({ok:false,message:'请在规划器里确认'});return;
+  }
+  fn(m.uids,{owner:m.owner,day:m.day,members:m.members,returnToCandy:m.target==='candy'}).then(send,e=>{
     swallow588('pension678.msg',e);send({ok:false,message:e?.message||'取出失败'});
   });
   return true;
@@ -9172,80 +9176,148 @@ function nurseryStrip422(valid){
       penBusy678=false;penCancel678=false;lastKey='';render();
     }
   }
-  async function withdrawFromPension678(uids,opts={}){
-    if(penBusy678||dead()||paused||conflict103())return {ok:false,withdrawn:0,message:'当前正在操作或暂停中'};
-    const targets=(uids||[]).map(String).filter(Boolean);
-    if(!targets.length)return {ok:false,withdrawn:0,message:'没有指定要取出的宝可梦'};
-    const startSnap=readLiveSnap678(),startOwner=PCP.ugOwner(startSnap);
-    if(!startSnap||!startOwner)return {ok:false,withdrawn:0,message:'尚未读到完整存档'};
-    if(opts.owner&&opts.owner!==startOwner)return {ok:false,withdrawn:0,message:'游戏账号与请求不一致，已取消'};
-    penBusy678=true;penCancel678=false;
-    let withdrawn=0,stopped='';
-    const withdrawnUids=[];
-    try{
-      // Close open event team picker cleanly before switching tabs.
-      const pk=document.getElementById('evt-pick');
-      if(pk?.classList.contains('open')){
-        const closeBtn=pk.querySelector('.ev-x,.modal-x,[data-close],.btn.ghost');
-        if(closeBtn)closeBtn.click();
-        else document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
-        await waitFor678(()=>!document.getElementById('evt-pick')?.classList.contains('open'),1200,50);
-      }
-      // Switch to pension screen via official nav button.
-      let penScreen=document.getElementById('screen-pension');
-      if(!penScreen?.classList.contains('active')){
-        const nav=document.querySelector('#tabs [data-screen="pension"], [data-screen="pension"]');
-        if(!nav)return {ok:false,withdrawn:0,message:'未找到培育屋入口按钮'};
-        nav.click();
-        penScreen=await waitFor678(()=>document.querySelector('#screen-pension.active'),2200,60);
-        if(!penScreen)return {ok:false,withdrawn:0,message:'未能切换到培育屋页面'};
-      }
-      const resTab=penScreen.querySelector('#pen-tabs [data-pen-tab="res"]');
-      if(resTab&&!resTab.classList.contains('on')){resTab.click();await sleep678(120)}
-      for(const uid of targets){
-        if(penCancel678||dead()||paused){stopped='已停止';break}
-        const live=readLiveSnap678();
-        if(!live||PCP.ugOwner(live)!==startOwner){stopped='账号已切换，已停止';break}
-        const inPen=(live.mons||[]).find(x=>String(x.u)===uid&&x.w==='pension');
-        if(!inPen)continue;
-        const btn=await waitFor678(()=>penScreen.querySelector('#pen-res .pen-res[data-uid="'+CSS.escape(uid)+'"]'),1500,60);
-        if(!btn){stopped='未在培育屋格子找到目标宝可梦';break}
-        btn.click();
-        const confirmBtn=await waitFor678(()=>document.querySelector('#modal-root.open .modal .modal-actions button:not(.ghost)'),1800,50);
-        if(!confirmBtn){stopped='未弹出取出确认框，已停止';break}
-        confirmBtn.click();
-        const left=await waitFor678(()=>{
-          const s2=readLiveSnap678();
-          return s2&&PCP.ugOwner(s2)===startOwner&&!(s2.mons||[]).some(x=>String(x.u)===uid&&x.w==='pension');
-        },2500,80);
-        if(!left){stopped='未确认宝可梦返回箱子，已停止';break}
-        withdrawn++;
-        withdrawnUids.push(uid);
-        await sleep678(120);
-      }
-      if(withdrawnUids.length>0&&opts.returnToCandy){
-        recordPenLoan679(startOwner,withdrawnUids);
-      }
-      offerSave?.('pension678',true);
-      if(withdrawn>0&&opts.returnToCandy&&!dead()&&!penCancel678){
-        const raidNav=document.querySelector('#tabs [data-screen="raid"], [data-screen="raid"]');
-        if(raidNav){
-          raidNav.click();
-          const raidScreen=await waitFor678(()=>document.querySelector('#screen-raid.active'),1800,60);
-          await sleep678(180);
-          const editBtn=raidScreen?.querySelector('[data-cr-team]');
-          if(editBtn&&!editBtn.disabled)editBtn.click();
+  // A fresh read for each action. The same serialized save can be polled
+  // repeatedly while waiting for the game, but never reuse a missing/bad save.
+  function withdrawalReader728(approved){
+    let previous,latest;
+    const ids=new Set(approved.map(m=>m.u));
+    return ()=>{
+      try{
+        const raw=localStorage.getItem('gachamon-save-v1');
+        if(raw&&raw===previous)return latest;
+        previous=latest=null;
+        if(!raw)return null;
+        const snap=PCP.slim(JSON.parse(raw)),rows=new Map();
+        if(!snap?.seed||snap.seed.id===''&&snap.seed.since===''||!Array.isArray(snap.mons))return null;
+        for(const m of snap.mons){
+          const id=String(m.u);
+          if(!ids.has(id))continue;
+          if(rows.has(id))return null;
+          rows.set(id,m);
         }
+        previous=raw;
+        return latest={owner:PCP.ugOwner(snap),seed:snap.seed,rows};
+      }catch{return null}
+    };
+  }
+  function withdrawalConfirm728(root,name){
+    if(!name||root?.children.length!==1)return;
+    const body=root.querySelector(':scope > .modal > .modal-body');
+    const buttons=root.querySelectorAll(':scope > .modal > .modal-actions > button');
+    if(!body||buttons.length!==2||!buttons[0].matches('.btn.ghost')||
+       !buttons[1].matches('.btn:not(.ghost):not(:disabled)')||!buttons[1].getClientRects().length)return;
+    const text=body.textContent.trim(),action=buttons[1].textContent.trim();
+    if(action==='领回'&&text==='要领回'+name+'吗？它会回到电脑，进度会重新计算。'||
+       action==='Récupérer'&&text==='Récupérer '+name+' ? Il retourne dans le PC et ses compteurs repartent à zéro.')return buttons[1];
+  }
+  async function withdrawFromPension678(uids,opts={}){
+    const fail=message=>({ok:false,withdrawn:0,message});
+    if(penBusy678)return fail('已有培育屋操作进行中');
+    const members=opts.members;
+    if(!opts.owner||!opts.day||!Array.isArray(uids)||!Array.isArray(members)||!uids.length||uids.length>4||
+       members.length!==uids.length||new Set(uids).size!==uids.length||
+       members.some((m,i)=>!m?.u||m.u!==uids[i]||typeof m.u!=='string'||m.u.startsWith('f:')||
+         !Number.isInteger(m.i)||m.i<=0||!(m.s===0||m.s===1)))return fail('请刷新队伍后重新确认');
+    const read=withdrawalReader728(members),cancel={},done=[];
+    let seed,reason='',returned=false;
+    const stop=message=>{reason=message;throw cancel};
+    const active=()=>{
+      if(dead()||paused||penCancel678||pureAFK||document.hidden||conflict103())stop('操作中断，请在游戏页核对');
+      if(PCP.ugDate()!==opts.day)stop('游戏日已改变，请重新选队');
+    };
+    const check=(receipt=false)=>{
+      active();
+      const live=read();
+      if(!live)stop('未读到完整的新存档，请先核对');
+      if(live.owner!==opts.owner||seed&&!PCP.sameSaveOwner702(seed,live.seed))stop('游戏账号已改变');
+      seed=live.seed;
+      for(const [i,m] of members.entries()){
+        const row=live.rows.get(m.u);
+        if(!row||+row.i!==m.i||Number(!!row.s)!==m.s||row.link89)stop('队员身份或状态已改变');
+        if(receipt&&i===done.length&&row.w==='box')continue;
+        if(row.w!==(i<done.length?'box':'pension'))stop('队员位置已改变，请重新选队');
       }
-      const msg=withdrawn>0?(stopped?`已取出 ${withdrawn} 只（${stopped}）`:`✅ 已从培育屋取出 ${withdrawn} 只`+(opts.returnToCandy?'，正在返回糖果工厂选队':'')):(`⚠️ ${stopped||'未能取出，请手动操作'}`);
-      setPenMsg678(msg,4500);
-      return {ok:withdrawn>0,withdrawn,message:msg};
+      return !receipt||live.rows.get(members[done.length].u).w==='box';
+    };
+    const clear=()=>{
+      if(document.querySelector('#modal-root.open,#evt-pick.open'))stop('请先处理游戏弹窗');
+    };
+    const available=screen=>{
+      if(!screen.matches('#screen-pension.active')||!screen.isConnected)stop('已离开培育屋');
+      if(screen.querySelector('#pen-grid .pc-cell.picked,#pen-res .pen-res.swap'))stop('已选中交换对象，请先取消交换');
+    };
+    penBusy678=true;penCancel678=false;
+    try{
+      check();
+      if(document.querySelector('#modal-root.open'))stop('请先处理游戏弹窗');
+      const picker=document.querySelector('#evt-pick.open');
+      if(picker){
+        if(opts.returnToCandy&&!candyPicker728?.(picker))stop('当前不是糖果工厂选队');
+        const close=picker.querySelector('[data-evt-close]');
+        if(!close||close.disabled)stop('请先关闭选队窗口');
+        close.click();
+        if(!await waitFor678(()=>!document.querySelector('#evt-pick.open'),1200,50))stop('未能关闭选队窗口');
+      }
+      clear();check();
+      let screen=document.querySelector('#screen-pension.active');
+      if(!screen){
+        const nav=document.querySelector('[data-screen="pension"]');
+        if(!nav||nav.disabled)stop('未找到培育屋入口');
+        nav.click();
+        screen=await waitFor678(()=>document.querySelector('#screen-pension.active'),2200);
+        if(!screen)stop('未能进入培育屋');
+      }
+      clear();available(screen);check();
+      lastKey='';render();
+      const tab=screen.querySelector('#pen-tabs [data-pen-tab="res"]');
+      if(tab&&!tab.classList.contains('on')){
+        tab.click();
+        if(!await waitFor678(()=>screen.querySelector('#pen-tabs [data-pen-tab="res"].on'),1200))stop('未打开寄养名单');
+      }
+      for(const m of members){
+        const sel='#pen-res .pen-res[data-uid="'+CSS.escape(m.u)+'"]';
+        const btn=await waitFor678(()=>screen.querySelector(sel),1500);
+        clear();available(screen);check();
+        const name=btn?.querySelector('.meta > b')?.firstChild?.textContent?.trim();
+        if(!name||btn.disabled||!btn.isConnected||!btn.getClientRects().length||screen.querySelectorAll(sel).length!==1)stop('未能确认培育屋格子');
+        const prior=document.querySelector('#modal-root .modal');
+        btn.click();
+        const root=await waitFor678(()=>document.querySelector('#modal-root.open'),1800,50);
+        available(screen);check();
+        const ok=withdrawalConfirm728(root,name);
+        if(!ok||root.querySelector('.modal')===prior||screen.querySelector(sel)!==btn||document.querySelector('#evt-pick.open'))
+          stop('未确认是这只的领回提示，请手动核对');
+        ok.click();
+        if(!await waitFor678(()=>check(true),2500,80))stop('未确认这只已回到盒子');
+        done.push(m.u);
+        if(opts.returnToCandy)recordPenLoan679(opts.owner,[m.u]);
+        if(!await waitFor678(()=>!document.querySelector('#modal-root.open'),1000))stop('游戏弹窗尚未关闭');
+        available(screen);check();
+      }
+      if(opts.returnToCandy){
+        clear();
+        const nav=document.querySelector('[data-screen="raid"]');
+        if(!nav||nav.disabled)stop('请手动返回糖果工厂');
+        nav.click();
+        const edit=await waitFor678(()=>document.querySelector('#screen-raid.active #candy-root [data-cr-team]:not(:disabled)'),1800);
+        clear();check();
+        if(!edit?.isConnected||!edit.getClientRects().length)stop('未找到糖果工厂选队入口');
+        edit.click();
+        returned=!!await waitFor678(()=>candyPicker728?.(document.querySelector('#evt-pick.open')),1800);
+        check();
+        if(!returned)stop('未能确认已回到糖果工厂选队');
+      }
     }catch(err){
-      swallow588('pension678.withdraw',err);
-      return {ok:false,withdrawn,message:'⚠️ 取出过程异常，请手动操作'};
+      if(err!==cancel){swallow588('pension678.withdraw',err);reason='操作中断，请在游戏页核对'}
     }finally{
-      penBusy678=false;penCancel678=false;lastKey='';render();
+      penBusy678=false;penCancel678=false;lastKey='';
+      if(done.length&&!dead())offerSave?.('pension678',true);
     }
+    const withdrawn=done.length,ok=!reason&&withdrawn===members.length;
+    const message=ok?'已领回 '+withdrawn+' 只'+(returned?'，已返回糖果工厂选队':''):
+      (withdrawn?'已确认回盒 '+withdrawn+'/'+members.length+' 只。':'')+reason;
+    if(!dead())setPenMsg678(message,5500);
+    return {ok,withdrawn,message};
   }
   const extStore679=()=>(globalThis.browser||globalThis.chrome)?.storage?.local;
   function recordPenLoan679(ownerId,uids){
@@ -9322,11 +9394,11 @@ function nurseryStrip422(valid){
     }
     return res;
   }
-  window.__pcpPenWithdraw678=withdrawFromPension678;
+  pullPension728=withdrawFromPension678;
   window.__pcpPenReturn679=returnToPension679;
   window.__pcpPenLoanInfo679={active:activePenLoanMons679,clear:clearPenLoan679};
   cleanup588(()=>{
-    if(window.__pcpPenWithdraw678===withdrawFromPension678)delete window.__pcpPenWithdraw678;
+    pullPension728=null;
     if(window.__pcpPenReturn679===returnToPension679)delete window.__pcpPenReturn679;
     if(window.__pcpPenLoanInfo679?.active===activePenLoanMons679)delete window.__pcpPenLoanInfo679;
     clearTimeout(penMsgTimer678);
@@ -12913,6 +12985,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     return factoryKind456(head)===target&&(target==='candy'?size===6&&!!head.querySelector('.type[data-type]')?.dataset.type:
       target==='bloc'&&size===10);
   }
+  candyPicker728=pk=>factoryEditor456(pk,'candy',6);
   // Native adventure setup can append badges of already cleared gyms on
   // the first save. Accept only that exact backfill for the open picker.
   let gyms456;
@@ -13665,7 +13738,18 @@ function ugGain514(cmp,goal,planned=false,detail=false){
   }
   const SPR=(id,sh)=>'https://pokecatch-online.app/assets/pokemon/'+(sh?'shiny/':'')+id+'.png';
   const bjHM=t=>{try{return PCR.HM(t)}catch(e){return ''}};
-  function busyNow(){const B=new Map();for(const m of (SNAP&&SNAP.mons)||[]){const w=m.w||'box';if(w==='pension')B.set(String(m.u),{where:'pension'});else if(w!=='box'&&!/^under\d+$/.test(w))B.set(String(m.u),{where:w});else if(/^under\d+$/.test(w)){const sl=((SNAP.under&&SNAP.under.slots)||[])[+w.slice(5)]||{};B.set(String(m.u),{where:'under',back:sl.end||null})}}return B}
+  // The alternate team contains at most ten members. The picker already
+  // owns a lazy UID index for this immutable save.
+  function busyNow(team){
+    const busy=new Map();
+    for(const u of team){
+      const m=monOf(u),w=m?.w;
+      if(!w||w==='box'||w==='team'||String(u).startsWith('f:'))continue;
+      const under=/^under\d+$/.test(w);
+      busy.set(String(u),under?{where:'under',back:SNAP.under?.slots?.[+w.slice(5)]?.end||null}:{where:w});
+    }
+    return busy;
+  }
   function whyMiss(u,f=cur?.f){
     if(f?.k==='ug'){const roster=f.roster||PCP.ugRoster(SNAP);return roster.reason(u,f.bay??roster.bayOf(f.b))||'在电脑里'}
     const m=monOf(u);if(!m)return '存档里找不到';const w=m.w||'box';if(w==='candy')return '在糖果工厂';if(w!=='box'&&w!=='pension'&&!/^under\d+$/.test(w))return '外出中';if(w==='pension')return '在培育屋';
@@ -14145,26 +14229,35 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       worker.postMessage({t:'compare91',base:B.runtime.getURL('data/'),snap,bid:f.bid,current:ids,plan:rec.team,normal:!f.mega&&!f.elite,...(f.mode575?{mode575:f.mode575}:{})});
     }catch(_){done(null)}
   }
+  let declined728=null,offer728=null;
   function busyPromptHtml678(rec,compact=false){
-    if(!rec?.evt||!rec?.full?.team)return '';
-    const B=busyNow(),busy=rec.full.team.filter(u=>{const w=B.get(String(u))?.where;return w&&w!=='team'&&!(rec.evt==='bloc'&&w==='candy')&&!String(u).startsWith('f:')});
-    if(!busy.length)return '';
-    const penBusy=busy.filter(u=>B.get(String(u))?.where==='pension');
-    const ugBusy=busy.filter(u=>B.get(String(u))?.where==='under');
-    const otherBusy=busy.filter(u=>!penBusy.includes(u)&&!ugBusy.includes(u));
+    if(!rec?.evt||!rec?.full?.team||rec.stale)return '';
+    const B=busyNow(rec.full.team);
+    if(rec.evt==='bloc')for(const [uid,b] of B)if(b.where==='candy')B.delete(uid);
+    if(!B.size)return '';
+    const pen=[],ug=[],other=[];
+    for(const [uid,b] of B)(b.where==='pension'?pen:b.where==='under'?ug:other).push(uid);
+    const full=new Set(rec.full.team.map(String)),subs=rec.team.filter(u=>!full.has(String(u)));
+    const label=u=>{const m=monOf(u);return esc((m?.s?'异色':'普通')+(SP?.[m?.i]?.n||'#'+m?.i))};
     let out='';
-    if(ugBusy.length){
-      const ugTxt=ugBusy.map(u=>{const b=B.get(String(u));return esc(nameOf(u))+(b?.back?'（预计 '+bjHM(b.back)+' 回来）':'（在地下）')}).join('、');
-      out+=`<div class="pm-r pm-bk" data-busy-ug678="1">⏳ 地下有更强主力：${ugTxt} · 建议等它回来再打</div>`;
+    if(ug.length){
+      const text=ug.map(u=>{const back=B.get(u).back;return label(u)+(back?'（预计北京时间 '+bjHM(back)+' 回来）':'')}).join('、');
+      out+='<div class="pm-r pm-bk" data-busy-ug678="1">⏳ 地下 '+text+' · 等回来后再换</div>';
     }
-    if(penBusy.length&&!window.__pcpPenDismiss678){
-      const penTxt=penBusy.map(u=>{const m=monOf(u);return esc(nameOf(u))+(m?'（'+m.l+'级'+m.r+'阶）':'')}).join('、');
-      out+=`<div class="pm-r pm-bk" data-busy-pen678="1">🏠 培育屋有更强主力：${penTxt} · 是否允许去培育屋取出并换上？`+
-        ` <button type="button" class="pm-tg" data-pcp-pen-pull678="1" data-uids="${esc(penBusy.map(String).join(','))}">允许取出并换上</button>`+
-        ` <button type="button" class="pm-tg" data-pcp-pen-dismiss678="1">先不取</button></div>`;
+    if(other.length&&!compact)out+='<div class="pm-r pm-bk">'+other.map(u=>label(u)+' '+esc(whyMiss(u))).join('、')+'</div>';
+    if(pen.length){
+      const owner=PCP.ugOwner(SNAP),day=PCP.ugDate();
+      const members=pen.map(u=>{const m=monOf(u);return {u,i:+m.i,s:+!!m.s}});
+      const key=JSON.stringify([owner,day,rec.evt,members]);
+      if(key!==declined728){
+        if(key!==offer728?.key)offer728={owner,day,members,key,evt:rec.evt,index:(offer728?.index||0)+1};
+        const text=pen.map(u=>{const m=monOf(u);return label(u)+'（'+m.l+'级'+m.r+'阶）'}).join('、');
+        out+='<div class="pm-r pm-bk" data-busy-pen678="1">🏠 培育屋 '+text+' · 领回会重置寄养进度'+(ug.length?'，仍需等地下队员':'')+
+          ' <button type="button" class="pm-tg" data-pcp-pen-pull678="'+offer728.index+'">领回 '+pen.length+' 只'+(rec.evt==='candy'?'并回选队':'')+'</button>'+
+          ' <button type="button" class="pm-tg" data-pcp-pen-dismiss678="'+offer728.index+'">先不取</button></div>';
+      }
     }
-    if(otherBusy.length&&!compact)out+=`<div class="pm-r pm-bk">更优主力：${otherBusy.map(u=>esc(nameOf(u))+' '+esc(whyMiss(u))).join('、')}</div>`;
-    return out;
+    return out&&subs.length?'<div class="pm-r" data-busy-subs728>现在可用 '+subs.map(label).join('、')+'</div>'+out:out;
   }
   function chipHtml(pk,compact=HUDMIN,row640){const f=cur.f,rec=cur.rec;const tg=`<button class="pm-tg pm-min" data-pcp-min="1">${compact?'展开':'收起'}</button>`;
     if(f.k==='ug'&&lendView440)return lendHtml440(tg,compact);
@@ -14227,7 +14320,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       return h+compareRow91(f,rec,inT)+'<div class="pm-r">'+have+'/6 · 候选 '+miss.map(u=>esc(nameOf(u))+(monOf(u)?.r?' '+Number(monOf(u).r)+'阶':'')).join('、')+'</div>';
     }
     if(!rec.two||!rec.full)h+=compareRow91(f,rec,inT);
-    if(rec.two&&rec.full){const B=busyNow();const busy=rec.full.team.filter(u=>B.has(String(u))&&!(f.k==='boss'&&B.get(String(u)).where==='candy'));const FS=new Set(rec.full.team.map(String));const subs=team.filter(u=>!FS.has(String(u)));
+    if(rec.two&&rec.full){const B=busyNow(rec.full.team);const busy=rec.full.team.filter(u=>B.has(String(u))&&!(f.k==='boss'&&B.get(String(u)).where==='candy'));const FS=new Set(rec.full.team.map(String));const subs=team.filter(u=>!FS.has(String(u)));
       const pc=x=>f.k==='boss'?bossPct(x):((x||0)<=0?'0%':x<0.01?'不到 1%':Math.round(x*100)+'%');const wd=p=>((p.win||0)>0?`${f.k==='boss'?'模拟胜率':'胜率'} ${pc(p.win)}`:`平均打掉 ${Math.round((p.dealt||0)*100)}% 血`);
       const nm2=u=>{const m=monOf(u);const b=B.get(String(u));const t=b&&b.where==='candy'?'（糖果工厂）':b&&b.where!=='under'&&b.where!=='pension'?'（外出中）':b&&b.where==='under'&&b.back?' '+bjHM(b.back):b&&b.where==='pension'?'（培育屋）':'';return esc(nameOf(u))+t};
       h=`<div class="pm-r1">${exact640?'✅':'🎯'} ${foe}${f.elite?' · 精英':''} · 现在就能上 · ${res}${tg}</div>${note640}`;
@@ -14247,13 +14340,18 @@ function ugGain514(cmp,goal,planned=false,detail=false){
   // 玩家自己点「换成方案一/二」：只换粉框标的队伍，不替玩家点游戏里的任何东西
   const tgStop=e=>{if(dead())return;const b=e.target&&e.target.closest&&e.target.closest('[data-pcp-tg],[data-pcp-min],[data-pcp-resume],[data-duel91],[data-movejump94],[data-retry97],[data-pcp-pen-pull678],[data-pcp-pen-dismiss678]');if(!b)return;e.stopPropagation();
     if(e.type!=='click')return;e.preventDefault();
-    if(b.dataset.pcpPenDismiss678&&e.isTrusted){window.__pcpPenDismiss678=true;teamSig=null;kick();return}
-    if(b.dataset.pcpPenPull678&&e.isTrusted){
-      const uids=(b.dataset.uids||'').split(',').filter(Boolean);
-      if(!uids.length||typeof window.__pcpPenWithdraw678!=='function')return;
-      b.disabled=true;b.textContent='正在取出…';
-      window.__pcpPenWithdraw678(uids,{owner:PCP.ugOwner(SNAP||saveSnapshot),returnToCandy:cur?.f?.k==='candy'}).then(r=>{
-        if(!r?.ok&&b.isConnected){b.disabled=false;b.textContent='允许取出并换上'}
+    const offerIndex=b.dataset.pcpPenPull678||b.dataset.pcpPenDismiss678;
+    if(offerIndex){
+      const offer=offer728;
+      if(!e.isTrusted||!chip?.contains(b)||!offer||+offerIndex!==offer.index||b.disabled||!visible(PKEL)||
+         !pullPension728||cur?.rec?.stale||cur?.f?.k!==offer.evt||PCP.ugOwner(SNAP)!==offer.owner||PCP.ugDate()!==offer.day)return;
+      if(b.dataset.pcpPenDismiss678){declined728=offer.key;teamSig=null;kick();return}
+      const uids=offer.members.map(m=>m.u);
+      if(!uids.every(uid=>cur.rec?.full?.team?.some(u=>String(u)===uid)))return;
+      const title=b.textContent;
+      b.disabled=true;b.textContent='正在领回…';
+      pullPension728(uids,{...offer,returnToCandy:offer.evt==='candy'}).then(r=>{
+        if(!r?.ok&&b.isConnected){b.disabled=!!r?.withdrawn;b.textContent=title;b.parentElement?.append(' '+r.message)}
       });
       return;
     }

@@ -68,7 +68,7 @@ async function prepare407(page){
       <section id="screen-adventure" class="screen"></section>
       <section id="screen-raid" class="screen">
         <div id="raid-root">
-          <div class="cr">
+          <div class="cr" id="candy-root">
             <div class="cr-hero"><span class="type" data-type="steel">钢</span></div>
             <button data-cr-team>选队</button>
             <button data-cr-go>开始</button>
@@ -93,7 +93,7 @@ async function prepare407(page){
       </section>
       <div id="evt-pick">
         <div class="evt-pick">
-          <div id="evt-pick-head"><h2>糖果工厂 · 队伍</h2><span class="type" data-type="steel">钢</span></div>
+          <div id="evt-pick-head"><h2>糖果工厂 · 队伍</h2><span class="type" data-type="steel">钢</span><button data-evt-close>关闭</button></div>
           <div id="evt-team">${freeTeam.map(m=>`<div class="slot" data-uid="${m.uid}">#${m.id}</div>`).join('')}</div>
           <input id="evt-search">
           <div id="evt-pc"></div>
@@ -105,7 +105,7 @@ async function prepare407(page){
 
     function renderPension(){
       const resEl=document.getElementById('pen-res');
-      resEl.innerHTML=mock.pension.mons.map(e=>`<div class="pen-res" data-uid="${e.mon.uid}">${e.mon.shiny?'✨':''}#${e.mon.id} Lv${e.mon.level}</div>`).join('');
+      resEl.innerHTML=mock.pension.mons.map(({mon:m})=>`<button class="pen-res" data-uid="${m.uid}" title="领回#${m.id}"><div class="meta"><b>#${m.id}${m.shiny?' <i>✨</i>':''} <small class="pen-lv">Lv${m.level}</small></b></div></button>`).join('');
       const q=(document.getElementById('pc-search').value||'').trim().toLowerCase();
       const busyUg=new Set((mock.under?.slots||[]).flatMap(s=>s.mons||[]));
       const gridEl=document.getElementById('pen-grid');
@@ -135,7 +135,8 @@ async function prepare407(page){
       if(!card)return;
       const uid=card.dataset.uid;
       const modal=document.getElementById('modal-root');
-      modal.innerHTML=`<div class="modal"><div>确认取出？</div><div class="modal-actions"><button class="btn ghost" data-cancel>取消</button><button class="btn" data-confirm="${uid}">确认取出</button></div></div>`;
+      const name=card.querySelector('.meta b').firstChild.textContent.trim();
+      modal.innerHTML=`<div class="modal"><div class="modal-body"><p>要领回${name}吗？它会回到电脑，进度会重新计算。</p></div><div class="modal-actions"><button class="btn ghost" data-cancel>取消</button><button class="btn" data-confirm="${uid}">领回</button></div></div>`;
       modal.classList.add('open');
     });
     document.getElementById('modal-root').addEventListener('click',e=>{
@@ -153,6 +154,7 @@ async function prepare407(page){
       }
       modal.classList.remove('open');modal.innerHTML='';
     });
+    document.querySelector('[data-evt-close]').onclick=()=>document.getElementById('evt-pick').classList.remove('open');
     document.getElementById('tabs').addEventListener('click',e=>{
       const btn=e.target.closest('[data-screen]');
       if(!btn)return;
@@ -244,17 +246,21 @@ async function test(engine,width,height){
     await page.locator('[data-busy-ug678]').waitFor({timeout:6000});
     await page.locator('[data-busy-pen678]').waitFor({timeout:6000});
     assert.match(await page.locator('[data-busy-ug678]').innerText(),/地下.*等.*回来/);
-    assert.match(await page.locator('[data-busy-pen678]').innerText(),/培育屋/);
+    assert.match(await page.locator('[data-busy-pen678]').innerText(),/培育屋.*重置寄养进度.*等地下队员/);
+    assert.match(await page.locator('[data-busy-subs728]').innerText(),/现在可用 .*盖欧卡.*普通莱希拉姆/);
+    await page.locator('[data-pcp-pen-pull678]').evaluate(b=>b.click());
+    assert.equal(await page.evaluate(()=>mock.pension.mons.length),4,'synthetic click is not user consent');
     await checkOverflow('evt-pick-busy');
     if(process.env.PCP_SHOTS&&engine==='chromium'){
       await page.screenshot({path:path.join(process.env.PCP_SHOTS,`plan678-picker-busy-${width}x${height}.png`)});
     }
 
-    // Clicking "允许取出并换上" withdraws pg_lv via official modal confirm and returns to candy picker without starting battle
+    // Explicit withdrawal only acts on the resident. No underground recall or battle.
     await page.locator('[data-pcp-pen-pull678]').click();
     await page.waitForFunction(()=>!mock.pension.mons.some(x=>x.mon.uid==='pg_lv')&&mock.mons.some(m=>m.uid==='pg_lv'),{timeout:8000});
     await page.waitForFunction(()=>document.getElementById('screen-raid')?.classList.contains('active')&&document.getElementById('evt-pick')?.classList.contains('open'),{timeout:6000});
     assert.equal(await page.evaluate(()=>window.pcpTestBattles678),0,'never auto-starts battle');
+    assert.equal(await page.evaluate(()=>mock.under.slots[0].mons[0].uid),'dia_ug','underground member stays in place');
     assert.equal(await page.evaluate(()=>window.pcpUnauthorizedSaveWrite678),0,'extension never directly writes gachamon-save-v1');
     assert.deepEqual(errors,[],'zero page errors');
     console.log(`PASS PLAN678 UI ${engine} ${width}x${height}`);

@@ -3,7 +3,10 @@
 // synthetic account. All requests are intercepted before opening the page.
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),play=require(process.env.PCP_PLAYWRIGHT||'playwright'),assert=require('node:assert/strict');
-const read=f=>fs.readFileSync(path.join(process.env.PCP_OFFICIAL440||'dist/official',f),'utf8');
+const {selected:client,expose}=require('./client673.cjs');
+const names={'game440.js':'-app.js','zh440.js':'-zh.js','fetch440-boot.js':'-boot.js','game440.css':'.css'};
+const read=f=>fs.readFileSync(client?path.join(process.env.PCP_DIST633||'dist','public-'+client.id+names[f]):
+  path.join(process.env.PCP_OFFICIAL440||'dist/official',f),'utf8');
 (async()=>{
  const width=+process.argv[2]||390,errors=[];
  fs.mkdirSync('dist/ux440lend',{recursive:true});
@@ -19,18 +22,19 @@ const read=f=>fs.readFileSync(path.join(process.env.PCP_OFFICIAL440||'dist/offic
  if(/\.(png|gif|webp)$/.test(p))return r.fulfill({status:200,body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=','base64'),contentType:'image/png'});
  return r.abort();
  });
- await page.addInitScript(({day})=>{
+ await page.addInitScript(({day,build})=>{
  localStorage.setItem('pokecatch.dayfile',day);
- window.ONLINE=1;window.BUILD='9e78ef7b17';window.LANG_PICK={pref:'zh-Hans',lang:'zh-Hans',LANGS:['zh-Hans','fr']};window.Theme={on(){},get(){return 'dark'},pref:'dark',apply(){}};
+ window.ONLINE=1;window.BUILD=build;window.LANG_PICK={pref:'zh-Hans',lang:'zh-Hans',LANGS:['zh-Hans','fr']};window.Theme={on(){},get(){return 'dark'},pref:'dark',resolved:()=> 'dark',apply(){}};
  const sub=[],store={};window.browser={runtime:{id:'simulation',getURL:x=>location.origin+'/'+x,getManifest:()=>({version:'4.0.40'}),sendMessage:async()=>({}),onMessage:{addListener(){}}},storage:{onChanged:{addListener(f){sub.push(f)}},local:{get:async k=>Object.fromEntries([].concat(k).map(key=>[key,store[key]])),set:async values=>{Object.assign(store,values);for(const f of sub)f(Object.fromEntries(Object.entries(values).map(([k,v])=>[k,{newValue:v}])),'local')},remove:async()=>{}}}};
  window.started=0;window.comparisons=0;
  window.Worker=class extends Worker{postMessage(d,...rest){if(d?.jobs?.[0]?.job?.lend440)comparisons++;return super.postMessage(d,...rest)}};
  document.addEventListener('click',e=>{if(e.target.closest('[data-ug-go],[data-batch8=send],[data-batch8=quick],[data-evt-go]')){started++;e.preventDefault();e.stopImmediatePropagation()}},true);
- },{day:JSON.stringify({day:new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris'}).format(Date.now())})});
+ },{build:client?.build||'9e78ef7b17',day:JSON.stringify({day:new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris'}).format(Date.now())})});
  await page.goto('https://pokecatch-online.app/');
  await page.addStyleTag({content:read('game440.css')});
  await page.addScriptTag({content:read('zh440.js')});
- await page.addScriptTag({content:read('game440.js').replace(',Gt()}()})();',',window.real440=a}()})();')});
+ const app=read('game440.js');
+ await page.addScriptTag({content:client?expose(app,'real440'):app.replace(/,(?:Gt|Nt)\(\)\}\(\)\}\)\(\);\s*$/,',window.real440=a}()})();')});
  const init=await page.evaluate(()=>{
  const a=window.real440,E=a.Game;E.load(); const S=E.S;
  const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris'}).format(E.time());
@@ -38,7 +42,8 @@ const read=f=>fs.readFileSync(path.join(process.env.PCP_OFFICIAL440||'dist/offic
  S.adv={chapter:0,unlocked:101,badges:['Maître Sinnoh',a.CONFIG.UNDERGROUND.OPEN_BADGE],nodes:[{name:'Route 1',type:'wild'}],node:0,gifts:{}};
  a.App.refresh=()=>a.Screens[a.App.current]?.render?.();
  const list=[{name:'样本',uid:'demo',since:123,pts:80,status:'accepted',lend:[{u:'a',id:149,level:100,rank:5,shiny:true},{u:'x',id:3,level:98,rank:4},{u:'z',id:6,level:78,rank:3}]}];
- a.Cloud={...a.Cloud,friends:{...a.Cloud.friends,list,loaded:true,isTest:true}};
+ if(a.Cloud?.friends?.test)a.Cloud.friends.test(list);
+ else a.Cloud={...a.Cloud,friends:{...a.Cloud.friends,list,loaded:true,isTest:true}};
  E.save();
  return [E.regionDone('sinnoh'),a.FriendLend.offers().length,a.Cloud.friends.list.length];
  });
