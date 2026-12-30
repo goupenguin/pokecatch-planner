@@ -1043,13 +1043,35 @@ function saveResult(m){
     return;
   }
   if(m.type==='result'&&m.id===saveSequence&&!paused){
-    failedRaw200=null;failCount200=0;
-    // A zero-change patch refers to precisely the already-applied roster.
-    // XP, order and identity changes all force reconsideration.
-    if(!m.delta||m.delta.changes.length)boxRevision522++;
+    function resync702(){
+      lockBase=null;
+      // A broken reply to a full read must not start a tight retry loop.
+      if(saveCurrent.why==='resync')return saveResult({type:'error',id:m.id});
+      saveBusy=false;saveCurrent=null;saveRaw=null;offerSave('resync',true);
+    }
+    if(m.delta!=null||m.lockRef!=null||m.lvRef!=null||m.wildRef!=null){
+      const seed=m.snapshot.seed;
+      if(!PCP.sameSaveOwner702(seed,saveSnapshot?.seed)||
+         m.save.trainer!=null&&!PCP.sameSaveOwner702(seed,m.save.trainer)||
+         m.lvRef!=null&&(m.lvRef!==saveApplied||!saveLv)||
+         m.wildRef!=null&&(m.wildRef!==saveApplied||!saveWild)||
+         m.lockRef!=null&&(!m.snapshot.lockOnly||!saveSnapshot.lockOnly||!lockBase||m.lockRef!==lockBase.id)||
+         m.delta!=null&&(!m.delta||m.snapshot.lockOnly||saveSnapshot.lockOnly))return resync702();
+    }
     if(m.delta){
-      if(m.delta.ref!==saveApplied||!saveSnapshot?.mons||saveSnapshot.lockOnly){
-        saveBusy=false;saveCurrent=null;saveRaw=null;offerSave('resync',true);return;
+      const changes=m.delta.changes,prior=saveSnapshot.mons;
+      if(m.delta.ref!==saveApplied||!Array.isArray(prior)||!Array.isArray(changes)||changes.length>prior.length)
+        return resync702();
+      // Both the packed and plain senders walk changed rows in ascending
+      // order. Check just those rows, without allocating a box-sized Set.
+      let prev=-1;
+      for(const row of changes){
+        if(!Array.isArray(row)||row.length!==2)return resync702();
+        const [i,mon]=row;
+        if(!Number.isSafeInteger(i)||i<=prev||i>=prior.length||!mon||Array.isArray(mon)||
+           !(Number.isSafeInteger(mon.u)||typeof mon.u==='string'&&mon.u.length)||
+           !Number.isSafeInteger(mon.i)||mon.i<0)return resync702();
+        prev=i;
       }
       if(m.delta.dex639){
         const restore=(part,old)=>{
@@ -1065,32 +1087,29 @@ function saveResult(m){
         const signature=restore(m.signature,saveSig),calcSignature=restore(m.calcSignature,saveCalcSig);
         const {dexShiny,dexCaught,dexLost,dexHere,dexNormal}=saveSnapshot;
         if(!signature||!calcSignature||!dexHere||!Array.isArray(dexCaught)||!Array.isArray(dexShiny)||
-           !Array.isArray(dexLost)||!Array.isArray(dexNormal)||JSON.stringify(saveSnapshot.seed)!==JSON.stringify(m.snapshot.seed)){
-          saveBusy=false;saveCurrent=null;saveRaw=null;offerSave('resync',true);return;
-        }
+           !Array.isArray(dexLost)||!Array.isArray(dexNormal))return resync702();
         m={...m,signature,calcSignature,snapshot:{...m.snapshot,dexShiny,dexCaught,dexLost,dexHere,dexNormal}};
       }
       // Firefox worker replies can be Xray wrappers. Build local objects before
       // patching. A write into the reply would throw after clearing the watchdog.
       // Only a nonempty patch writes rows. All other snapshot fields (including
       // receipts) are fresh even when the acknowledged roster is unchanged.
-      const mons=m.delta.changes.length?[...saveSnapshot.mons]:saveSnapshot.mons;
-      for(const [index,member] of m.delta.changes)mons[index]=member;
-      if(m.delta.changes.length)PCP.resetBox672(mons,saveSnapshot.mons,m.delta.changes);
+      const mons=changes.length?[...prior]:prior;
+      for(const [index,member] of changes)mons[index]=member;
+      if(changes.length)PCP.resetBox672(mons,prior,changes);
       m={...m,snapshot:{...m.snapshot,mons}};
       if(nightStats)nightStats.delta=(nightStats.delta||0)+1;
     }
     if(m.lockRef){
-      if(m.lockRef!==lockBase?.id){
-        saveBusy=false;saveCurrent=lockBase=null;saveRaw=null;
-        offerSave('resync',true);return;
-      }
       m={...m,snapshot:{...m.snapshot,...lockBase.fields}};
       if(nightStats){nightStats.reused++;if(m.identical)nightStats.identical=(nightStats.identical||0)+1}
     }else if(m.snapshot?.lockOnly){
       const {mons,dexCaught,dexLost,dexHere,dexNormal}=m.snapshot;
       lockBase={id:m.id,fields:{mons,dexCaught,dexLost,dexHere,dexNormal}};
     }else lockBase=null;
+    failedRaw200=null;failCount200=0;
+    // A rejected patch must not invalidate the current box or publish an event.
+    if(!m.delta||m.delta.changes.length)boxRevision522++;
     if(nightStats&&m.snapshot?.lockOnly)nightStats.saves++;
     if(nightStats&&m.quiet110)nightStats.quietSaves=(nightStats.quietSaves||0)+1;
   }

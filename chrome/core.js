@@ -910,6 +910,12 @@ function panelGate123(){
 function ugOwner(s){
   return s?.seed?inputHash(JSON.stringify([s.seed.since,s.seed.id])):null;
 }
+// A worker reference is useful only when the two saves identify the same
+// player. Compare the original fields, preserving zero and the value types.
+function sameSaveOwner702(a,b){
+  return !!(a&&b&&(a.id!=null&&a.id!==''||a.since!=null&&a.since!=='')&&
+    (a.id??'')===(b.id??'')&&(a.since??'')===(b.since??''));
+}
 // Shared by the embedded panel, the background reader and the userscript.
 // chrome.scripting serializes this function. Keep it free of module bindings.
 // No FriendLend.total/offers/lock calls: they can initialise or mutate Game.S.fl.
@@ -5007,7 +5013,7 @@ const exports512={tasteCompare680,berryVisible510,berryGain510,berryStart510,ber
 if(G.PCP?.ugOwner&&G.PCP?.unpack&&G.PCP?.slim)Object.assign(G.PCP,exports512);
 else G.PCP=exports512;
 
-Object.assign(G.PCP,{loanTaste677,friendPage662,normalizePriorityFriends633,priorityGroups633,ugWallSeconds620,ugPeak611,tradePaidFee611,tradeCancelNote611,ugLendSave440,ugLendOffers440,ugLendPayout440,lendOffers472,syncedEventSlots560,ugResolveSlots,lowTide555,questItems,resetBox672,quickBox693,sameMonNoXp583,itemResetRules555,itemResetRows555,itemResetPlan555,wildOrdinalInfo556,wildDeadCandy561});
+Object.assign(G.PCP,{sameSaveOwner702,loanTaste677,friendPage662,normalizePriorityFriends633,priorityGroups633,ugWallSeconds620,ugPeak611,tradePaidFee611,tradeCancelNote611,ugLendSave440,ugLendOffers440,ugLendPayout440,lendOffers472,syncedEventSlots560,ugResolveSlots,lowTide555,questItems,resetBox672,quickBox693,sameMonNoXp583,itemResetRules555,itemResetRows555,itemResetPlan555,wildOrdinalInfo556,wildDeadCandy561});
 G.PCP.casinoStone='通关卡洛斯后 · 密阿雷市游戏城推币机：每 3,300 次合资格投币排入中央展示位，推入有效奖槽后获得';
 // The game tests teamMons().map(baseOf) when building the map.
 const stoneTeams=new WeakMap();

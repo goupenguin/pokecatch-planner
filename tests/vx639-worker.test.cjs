@@ -4,12 +4,14 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),cp=require('nod
 const {make,sample,series,packet,sources,now,data}=require('./worker547.bench.cjs');
 const previous=process.env.BASELINE639||'317827da';
 sources[0]=['core','calc','save-worker'].map(name=>cp.execFileSync('git',['show',previous+':chrome/'+name+'.js'],{encoding:'utf8',maxBuffer:16<<20}));
-const game=fs.readFileSync('chrome/game.js','utf8');
-assert.ok(game.includes('blocks639:true'));
-function receiver(){
+const games=[cp.execFileSync('git',['show',previous+':chrome/game.js'],{encoding:'utf8',maxBuffer:16<<20}),fs.readFileSync('chrome/game.js','utf8')];
+assert.ok(games[1].includes('blocks639:true'));
+// Each wire format is paired with its own receiver. Old workers could send
+// a level reference across a player switch, which the new page rejects.
+function receiver(build=1,game=games[build],core=sources[build][0]){
   const body=game.slice(game.indexOf('function saveResult(m){'),game.indexOf('function useSaveFallback()'));
   const realm={};
-  new Function('self','globalThis',fs.readFileSync('chrome/core.js','utf8'))(realm,realm);
+  new Function('self','globalThis','window',core)(realm,realm,realm);
   return new Function('CustomEvent','PCP',String.raw`
     let saveTimer97,saveBusy=true,savePending,saveCurrent,saveApplied=0,saveSequence=0,saveFallback=false,
       saveFailures20=0,saveError20='',failedRaw200,failCount200,paused=false,pureAFK=false,nightStats={},
@@ -30,7 +32,7 @@ function receiver(){
 }
 const live=msg=>({...msg,ref566:true,blocks639:true});
 async function compare(){
-  const w=make(1),old=make(0),apply=receiver(),compat=receiver();
+  const w=make(1),old=make(0),apply=receiver(),compat=receiver(0);
   let state=sample(401),id=0,prevA=null,prevB=null,refs=0;
   async function step(extra={}){
     const msg=live(packet(state,++id,extra));
@@ -125,7 +127,7 @@ async function bench(){
       stats.push({hashed,bytes:Math.round(size/31),times:[],cold:[]});
     }
     for(let i=0;i<9;i++)for(const n of i%2?[0,1]:[1,0]){
-      const w=make(n),apply=receiver(),start=performance.now();
+      const w=make(n),apply=receiver(n),start=performance.now();
       apply(structuredClone(await w.run(rows[0])));
       const hot=performance.now();
       for(const msg of rows.slice(1))apply(structuredClone(await w.run(msg)));
@@ -140,4 +142,4 @@ if(require.main===module)(async()=>{
   if(process.argv.includes('--bench'))return bench();
   await compare();await invalid();
 })().catch(e=>{console.error(e.stack.slice(0,1250));process.exitCode=1});
-module.exports={receiver,sources,data,now,series,live};
+module.exports={receiver,sources,games,data,now,series,live};
