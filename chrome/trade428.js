@@ -106,7 +106,7 @@ function label(level,shiny,ds,weather,compact,commitment='2 小时内必成'){
 P.tradeMath428={chance,climate,delay,grade,label,shinyScore563,shinyQuote563,shinyLast563,bestWindow577};
 // Only the "receive" step, in either direction of the creation flow. Keep the
 // native buttons, callbacks, search and filters intact. CSS order is reversible.
-function wantPriority688({idOf,shiny,snapshot,active,loadRoom}){
+function wantPriority688({idOf,shiny,snapshot,active,loadRoom,syncing}){
   let state=null,tables=null,loading=null;
   const key=owner=>'pcp-want688-'+owner;
   function restore(v){
@@ -117,6 +117,7 @@ function wantPriority688({idOf,shiny,snapshot,active,loadRoom}){
     }
     v.list.removeAttribute('data-pcp-missing');
     v.list.removeAttribute('data-pcp-plus');
+    v.rest?.remove();
   }
   function clear(){
     if(!state)return;
@@ -139,6 +140,7 @@ function wantPriority688({idOf,shiny,snapshot,active,loadRoom}){
       button.onclick=e=>{
         e.stopPropagation();
         if(v!==state||!active()||P.ugOwner(snapshot())!==owner)return;
+        if(button.textContent!==label){button.textContent=label;button.title=tip}
         v.mask^=bit;
         button.setAttribute('aria-checked',String(!!(v.mask&bit)));
         try{localStorage.setItem(key(owner),String(v.mask))}catch{}
@@ -156,7 +158,7 @@ function wantPriority688({idOf,shiny,snapshot,active,loadRoom}){
       !!list.querySelector('.ot-any-cell,.ot-box.get .shiny-ico')||
       !!document.querySelector('#trade-root [data-ot-tab="1"].on');
     v.first=list.firstElementChild;v.last=list.lastElementChild;
-    v.cells=[];v.groups=[];
+    v.cells=[];v.groups=[];v.rest=null;
     let group=null;
     for(const node of list.children){
       if(node.classList.contains('ot-dem-sep')){
@@ -175,10 +177,16 @@ function wantPriority688({idOf,shiny,snapshot,active,loadRoom}){
     const v=state,s=snapshot();
     if(!v)return;
     if(!v.bar.isConnected||!active()||!s||s.linkSide||P.ugOwner(s)!==v.owner)return clear();
-    const cfg=s.capture505;
-    const stamp=s._calcSig?s._calcSig+JSON.stringify([cfg?.keep,cfg?.trades,cfg?.open,cfg?.to]):s;
-    if(v.stamp!==stamp||v.color!==v.bright||v.out!==v.give){
-      v.stamp=stamp;v.color=v.bright;v.out=v.give;v.room=null;v.dex=null;v.painted=false;
+    if(v.color!==v.bright||v.out!==v.give||v.save!==s){
+      const cfg=s.capture505;
+      // Only the roster prefix of the worker signature affects family capacity.
+      // Money, battles, timestamps and the rest of the page do not change it.
+      const roster=s._calcSig?.split('|',1)[0]||s.mons;
+      const rules=JSON.stringify([cfg?.keep,cfg?.trades,cfg?.open??s.travelTo,cfg?.to]);
+      if(v.roster!==roster||v.rules!==rules||v.color!==v.bright||v.out!==v.give)v.room=null;
+      if(v.color!==v.bright||!s._calcSig||v.save?._calcSig!==s._calcSig){v.dex=null;v.painted=false}
+      if(!v.room&&(v.mask&2))v.painted=false;
+      v.roster=roster;v.rules=rules;v.color=v.bright;v.out=v.give;v.save=s;
     }
     if(v.painted&&v.drawn===v.mask)return;
     if((v.mask&1)&&!v.dex){
@@ -193,12 +201,20 @@ function wantPriority688({idOf,shiny,snapshot,active,loadRoom}){
         v.room=id=>{if(!memo.has(id))memo.set(id,check(id));return memo.get(id)};
       }
     }
+    const second=v.bar.lastElementChild;
+    second.disabled=!!(s.capture505?.to||s.towerInput?.to||v.give===null||tables&&(v.mask&2)&&!v.room);
+    if(second.disabled){
+      second.title='当前无法确认箱子余位';second.setAttribute('aria-checked','false');
+    }else if(second.title==='当前无法确认箱子余位'){
+      second.title='按当前箱子，换回来能多留一只的排在前面';
+      second.setAttribute('aria-checked',String(!!(v.mask&2)));
+    }
     if(!tables&&!loading&&(v.mask&2)){
       loading=loadRoom().then(data=>{
         tables=data;
         if(state){state.painted=false;render()}
       }).catch(()=>{
-        if(state){
+        if(state?.mask&2){
           const b=state.bar.lastElementChild;
           b.textContent='重试 +1';b.title='本地资料未载入，点此重试';
           b.setAttribute('aria-checked','false');state.mask&=1;
@@ -223,14 +239,29 @@ function wantPriority688({idOf,shiny,snapshot,active,loadRoom}){
     }
     if(missing)list.dataset.pcpMissing='图鉴未解锁 · '+missing;else list.removeAttribute('data-pcp-missing');
     if(plus)list.dataset.pcpPlus='可 +1 · '+plus;else list.removeAttribute('data-pcp-plus');
+    // Demand sections already label the lower part of the give-first picker.
+    // The want-first picker has no separators of its own.
+    const rest=v.cells.length-missing-plus;
+    if(rest&&(missing||plus)&&!v.groups.length){
+      if(!v.rest){
+        v.rest=document.createElement('div');v.rest.dataset.pcp='wantRest688';
+        list.append(v.rest);v.last=v.rest;
+      }
+      v.rest.textContent='其他 · '+rest;
+    }else if(v.rest){
+      v.rest.remove();v.rest=null;v.last=list.lastElementChild;
+    }
     v.painted=true;v.drawn=mask;
   }
   function update(dialog,list){
     if(!list||!dialog.matches('.ot-pickdlg:not(.ot-wishdlg)'))return clear();
+    if(state?.list===list&&state.first===list.firstElementChild&&state.last===list.lastElementChild&&
+       state.bar.isConnected&&state.save===snapshot())return;
     const head=dialog.querySelector('.dc-head');
     if(!head||!dialog.querySelector('.ot-pick-search')||dialog.querySelector('.ot-pick-give .ot-box.get')||
        !list.querySelector('.ot-cell .ot-box.get')&&state?.list!==list)return clear();
     const s=snapshot(),owner=P.ugOwner(s);
+    if(!s&&syncing?.()&&state?.list===list)return;
     if(!owner||s.linkSide||s.lockOnly||!Array.isArray(s.mons))return clear();
     if(state?.list!==list||state.owner!==owner||!head.contains(state.bar)){
       clear();mount(head,list,owner);
@@ -243,7 +274,7 @@ function wantPriority688({idOf,shiny,snapshot,active,loadRoom}){
 // The picked monster is not tagged with a UID in the native dialog.
 // Keep every matching specimen and show a range when IVs differ.
 function tradeDialog428({Observer,idOf,shiny,load,snapshot,request,active,syncing,loadRoom}){
-  const priority=loadRoom&&wantPriority688({idOf,shiny,snapshot,active,loadRoom});
+  const priority=loadRoom&&wantPriority688({idOf,shiny,snapshot,active,loadRoom,syncing});
   const own='[data-pcp="quote428"]';
   let root=null,modal=null,grid=null,timer=null,task=0,pending=0,cache=null,prices=null,view=null;
   const seen=new Set(),marked=new Set();
@@ -353,6 +384,7 @@ function tradeDialog428({Observer,idOf,shiny,load,snapshot,request,active,syncin
     const ctx={data,m,weather,caps,ledger,trade:s.trade107,stock:cache.stock,short:!!grid,intro:modal.querySelector('.ot-pick-give'),now};
     if(!grid)compose(modal,ctx);
     else for(const node of seen)if(node.isConnected)compose(node,ctx);
+    cache.drawn=s;cache.minute=Math.floor(now/60000);cache.offline=globalThis.navigator?.onLine===false;
     if(!timer)timer=setTimeout(()=>{timer=null;draw()},60100-now%60000);
   }
   function refresh(){
@@ -378,7 +410,11 @@ function tradeDialog428({Observer,idOf,shiny,load,snapshot,request,active,syncin
     const owner=P.ugOwner(s);
     if(!owner)return;
     if(cache&&cache.owner!==owner)clear();
-    if(cache?.populated){draw();return}
+    if(cache?.populated){
+      if(!grid||cache.drawn!==s||cache.minute!==Math.floor(Date.now()/60000)||
+         cache.offline!==(globalThis.navigator?.onLine===false))draw();
+      return;
+    }
     if(pending)return;
     if(!cache){
       cache={owner,stock:new Map(),head:grid?.firstElementChild};

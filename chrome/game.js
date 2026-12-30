@@ -20746,8 +20746,8 @@ const now=Date.now();
   const dialog428=PCP.tradeDialog428?.({Observer:NativeObserver,idOf,shiny:shiny72,
     active:()=>ANNO&&screen72(),snapshot:()=>snapshot20(),syncing:syncInFlight578,
     loadRoom:async()=>{
-      const [species,wild,evo]=await Promise.all(['species','wild','evo'].map(loadDataOnce));
-      return {species,wild,evo};
+      const [wild,evo]=await Promise.all(['wild','evo'].map(loadDataOnce));
+      return {wild,evo};
     },
     load:()=>Promise.all(['species','market221'].map(loadDataOnce)),request:tradeIV428});
   const view75=new NativeObserver(()=>bind75());
@@ -20858,11 +20858,13 @@ const now=Date.now();
     [data-pcp=want688] button[aria-checked=true]{border-color:var(--trade,#54c3ff);background:color-mix(in srgb,var(--trade,#54c3ff) 15%,var(--panel,#172238));color:var(--text,#fff)}
     [data-pcp=want688] button[aria-checked=true]::before{background:radial-gradient(circle at 15px 6px,#fff 4px,transparent 4.5px) #1489ca}
     [data-pcp=want688] button:focus-visible{outline:2px solid var(--text,#fff);outline-offset:2px}
-    .ot-grid[data-pcp-missing]::before,.ot-grid[data-pcp-plus]::after{grid-column:1/-1;font:700 13px/1.3 system-ui;text-align:left}
-    .ot-grid[data-pcp-missing]::before{order:-4;content:attr(data-pcp-missing);color:var(--trade,#54c3ff)}
-    .ot-grid [data-pcp-want=missing]{order:-3}
-    .ot-grid[data-pcp-plus]::after{order:-2;content:attr(data-pcp-plus);color:var(--green,#48d6a8)}
-    .ot-grid [data-pcp-want=plus]{order:-1}
+    [data-pcp=want688] button:disabled{opacity:.6;cursor:default}
+    .ot-grid[data-pcp-missing]::before,.ot-grid[data-pcp-plus]::after,[data-pcp=wantRest688]{grid-column:1/-1;font:700 13px/1.3 system-ui;text-align:left}
+    .ot-grid[data-pcp-missing]::before{order:-5;content:attr(data-pcp-missing);color:var(--trade,#54c3ff)}
+    .ot-grid [data-pcp-want=missing]{order:-4}
+    .ot-grid[data-pcp-plus]::after{order:-3;content:attr(data-pcp-plus);color:var(--green,#48d6a8)}
+    .ot-grid [data-pcp-want=plus]{order:-2}
+    [data-pcp=wantRest688]{order:-1;color:var(--text-2,#bfd3ee)}
     .ot-grid .ot-dem-sep[data-pcp-empty]{display:none}
     @media(max-width:620px){
       [data-pcp=want688]{order:2;width:100%;justify-content:flex-end}
