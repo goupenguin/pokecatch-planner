@@ -81,17 +81,17 @@ function plan(snap,key){
     if(m.w==='pension')deposited.push(m);
     if(m.eggK165!=null)retained.push(m);
   }
-  const ditto=deposited.some(mon=>+mon.i===132);
-  const layers=deposited.filter(m=>!m.noEgg&&![132,137,556,707,17201].includes(+m.i));
-  const parents=layers.filter(mon=>+mon.i===25||+mon.i===26).length;
+  const pair=pensionParents207(snap,deposited),ditto=pair.ditto>0;
+  const parents=pair.ids.filter(id=>id===25||id===26).length;
   const slots=Math.max(1,snap.incubators||1), reasons=[];
   if(snap.eggEstimated165)reasons.push('存档缺少总蛋序，暂按已孵和在槽数量推算');
   if(snap.eggWait165>0)reasons.push('待发奖励蛋 '+snap.eggWait165+' 颗，入槽会占用蛋序，发放后复核');
   if(eggs.length>=slots)reasons.push('孵蛋槽已满，腾位后复核');
   if(!ditto)reasons.push('未寄放百变怪');
-  if(deposited.filter(m=>+m.i===132&&!m.noEgg).length>1)reasons.push('多只百变怪混放，建议只留一只百变怪，避免额外亲本占号');
+  if(!pair.verified)reasons.push('有亲本的产蛋资格待确认');
+  if(pair.ids.includes(132))reasons.push('多只百变怪混放，第二只也可能产蛋');
   if(!parents)reasons.push('缺可产蛋的皮卡丘或雷丘');
-  else if(layers.length>parents)reasons.push('混养可能选中其他亲本，不能确认这一颗会出');
+  else if(pair.ids.some(id=>![132,25,26].includes(id)))reasons.push('混养可能选中其他亲本，不能确认这一颗会出');
   const progress=Number.isFinite(snap.eggProgress)?Math.max(0,Math.min(1,snap.eggProgress)):0;
   const duration=Math.round((hit.count-progress)*eggMs);
   const base=[snap.eggTick,snap.lastTick,snap.readAt].find(time=>Number.isFinite(time)&&time>0&&time<8e15)||Date.now();
@@ -337,7 +337,7 @@ function fruitRisk710(s,key,kind){
   const candidates=seq.masks.slice(0,room);
   if(!candidates.some((m,i)=>i>=(s.belue||0)&&(m===14||m===8)))return null;
   const pen=(s.mons||[]).filter(m=>m.w==='pension'),parents=pensionParents207(s,pen);
-  if(parents.ditto!==1||!parents.colors.length||parents.questOnly)return null;
+  if(!parents.ditto||!parents.colors.length||!parents.verified)return null;
   const plain=futureEggs207(s,seq,room,parents);
   const boosted=futureEggs207({...s,belue:room},seq,room,parents);
   const at=plain.findIndex((x,i)=>!x.boost&&x.result===false&&boosted[i].result===true);
@@ -345,7 +345,7 @@ function fruitRisk710(s,key,kind){
   const elapsed=s.eggTick?Math.max(0,Date.now()-s.eggTick):0;
   const now=at===0&&(!Number.isFinite(s.eggProgress)||s.eggProgress*eggMs+elapsed+minutes*60000>=eggMs);
   const stock=+s.items?.['belue-berry']||0;
-  const context=JSON.stringify([s.seed.since,s.seed.id,stock,s.incubators,pen.map(m=>[m.u,m.i,m.s,m.noEgg])]);
+  const context=JSON.stringify([s.seed.since,s.seed.id,stock,s.incubators,parents.ids,pen.map(m=>[m.u,m.i,m.s,m.noEgg])]);
   const stamp=JSON.stringify([context,s.eggLaid,s.belue,room,kind,s.items?.[kind]]);
   return {now,stamp,stock,context};
 }
@@ -359,10 +359,11 @@ function guard305(read,key,dead,fresh){
     return hit?tag:'';
   }
   const off=()=>dead()||document.hidden||window.__pcpPaused?.()||window.__pcpAFK?.();
-  const layer=m=>m&&!m.noEgg&&!penNoEgg207.has(+m.i)&&+m.i!==132;
-  const wrong=m=>layer(m)&&![25,26].includes(+m.i);
   const pen=s=>s.mons?.filter(m=>m.w==='pension')||[];
-  const risky=p=>p.some(wrong)||p.filter(m=>+m.i===132).length>1;
+  const risky=(s,p)=>{
+    const pair=pensionParents207(s,p);
+    return !pair.verified||pair.ids.some(id=>id!==25&&id!==26);
+  };
   const close=()=>{const d=dialog;dialog=null;berryWatch=null;d?.close();d?.remove()};
   const dropDetached=()=>{if(dialog&&(!dialog.isConnected||!dialog.open))close()};
   function warn(s,action,reason,yes,berry=null){
@@ -398,7 +399,7 @@ function guard305(read,key,dead,fresh){
     if(dialog&&guardTag!==tag)close();
     if(!tag||tag===noticed||dialog||!s.mons)return;
     const p=pen(s);
-    if(!s.eggWait165&&(!risky(p)||!p.some(m=>+m.i===132)))return;
+    if(!s.eggWait165&&(!risky(s,p)||!p.some(m=>+m.i===132)))return;
     noticed=tag;
     warn(s,'',s.eggWait165?'有奖励蛋在等空位。':'当前搭配可能让其他亲本占用这颗蛋。');
   }
@@ -406,7 +407,7 @@ function guard305(read,key,dead,fresh){
     const p=pen(s);
     if(el.matches('.pen-egg.ready')){
       if((s.eggs?.length||0)<(s.incubators||1))return;
-      if(s.eggWait165||risky(p)&&p.some(m=>+m.i===132))return ['孵化','腾出空位后，其他蛋可能马上占用这次机会。'];
+      if(s.eggWait165||risky(s,p)&&p.some(m=>+m.i===132))return ['孵化','腾出空位后，其他蛋可能马上占用这次机会。'];
       return;
     }
     const swap=el.matches('.pen-res'),picked=document.querySelector('#pen-grid .pc-cell.picked[data-uid]');
@@ -414,7 +415,9 @@ function guard305(read,key,dead,fresh){
     const uid=(swap?picked:el).dataset.uid,m=s.mons?.find(x=>String(x.u)===uid);
     if(!m)return ['寄放','还没有读到这只宝可梦的资料。',uid];
     const rest=swap?p.filter(x=>String(x.u)!==el.dataset.uid):p;
-    if(wrong(m)||+m.i===132&&risky([...rest,m])||swap&&risky([...rest,m])&&!risky(p))
+    const after=[...rest,m],why=layerBlock730(s,m,after);
+    if(![132,25,26].includes(+m.i)&&(!why||why.endsWith('待核'))||
+       (+m.i===132||swap&&!risky(s,p))&&risky(s,after))
       return [swap?'替换':'寄放','这次操作可能让其他亲本占用这颗蛋。',uid,m.i];
   }
   function stopHold(){
@@ -652,10 +655,8 @@ function eggGrid173(seq,enabled,from,to,current){
 // Cache only serials and rolls. Re-apply actual berry charges and parents on each render.
 let opportunities183,timelineMemo207;
 function parents183(s){
-  const pen=(s.mons||[]).filter(m=>m.w==='pension');
-  const layers=pen.filter(m=>!m.noEgg&&+m.i!==132);
-  const ok=pen.filter(m=>+m.i===132).length===1&&layers.length>0&&layers.every(m=>[25,26].includes(+m.i));
-  return ok?layers.map(m=>!!m.s):[];
+  const p=pensionParents207(s);
+  return p.ditto&&p.verified&&p.ids.every(id=>id===25||id===26)?p.colors:[];
 }
 function timeline183(s,key,layers){
   if(eggServerOn(s))return null;
@@ -712,36 +713,91 @@ function spiky183(s,key){
     t.fruit.map(opportunity).join('')+(t.fruit.length<3?'<div>未来 10 万颗内只找到 '+t.fruit.length+' 次。</div>':'')+'</div>';
 }
 
-// Four chronological *future* eggs, independent of the occupied incubators.
-// QUEST_EGG can override NO_EGG for Spiritomb and Rotom.
-const penNoEgg207=new Set([137,556,707,17201]);
+// 0.6.354 canLay, including NO_EGG families and legendary forms. Phione
+// and Manaphy are explicit exceptions. The egg overlay runs before species
+// data loads. Check this small lookup against all species in pen730.official.
+const penNoEgg207=new Set([
+  137,233,474,556,707,17201,90025,90125,90225,
+  144,145,146,150,151,243,244,245,249,250,251,377,378,379,380,381,382,383,384,385,386,
+  480,481,482,483,484,485,486,487,488,491,492,493,494,638,639,640,641,642,643,644,645,646,647,648,649,
+  716,717,718,719,720,721,38601,38602,38603,48701,49201,64101,64201,64501,64601,64602,64801,64901,
+  64902,64903,64904,71501,71502,72001,73801,73811,73821,73831,73841,77191
+]);
+for(let id=49301;id<=49317;id++)penNoEgg207.add(id);
+// Other known forms. Leave new, unverified IDs undetermined.
+const penForms730=new Set([
+  35101,35102,35103,41201,41202,41301,41302,42101,42201,42301,47901,47902,47903,47904,47905,
+  52101,55001,55501,58501,58502,58503,58601,58602,58603,59201,59301,66801,66901,66902,66903,
+  66904,67001,67002,67003,67004,67101,67102,67103,67104,67801,68101,70031,70061,70062,70091,
+  70151,70181,70651,70801,70941,71001,71002,71003,71101,71102,71103,71151,71271,71301,71421,
+  71811,72081,72121,72141,72291,72481,72541,72571,72601,72821,73021,73031,73061,73081,73101,
+  73191,73231,73341,73541,73591,73621,73731,73761,74281,74451,74481,74601,74751,75311
+]);
+for(const [first,last] of [[20101,20127],[66601,66619],[67601,67609]])
+  for(let id=first;id<=last;id++)penForms730.add(id);
+const questEgg730={442:'spiritomb',479:'rotom-tv',47901:'rotom-heat',47902:'rotom-wash',
+  47903:'rotom-frost',47904:'rotom-fan',47905:'rotom-mow'};
+function layerBlock730(s,m,pen){
+  const id=+m.i;
+  if(m.noEgg||penNoEgg207.has(id))return '不能产蛋';
+  if(!(Number.isInteger(id)&&id>0&&id<=721)&&!penForms730.has(id))return '待核';
+  const gift=questEgg730[id];
+  if(gift){
+    if(!s.wildGifts)return '任务待核';
+    if(!s.wildGifts[gift]||id>479&&!s.wildGifts['rotom-tv'])return '任务未完成';
+  }
+  // Audino waits for its own stone only in a mixed, post-league nursery.
+  if((id===531||id===75311)&&pen.some(other=>other!==m&&+other.i!==132)){
+    const stones=s.mega?.[m.s?'s':'g'];
+    if(!stones?.audinite){
+      if(!s.story||!PCP.kalosMegaOpen633)return '待核';
+      if(PCP.kalosMegaOpen633(s))return stones?'照料中':'待核';
+    }
+  }
+  return '';
+}
 function pensionParents207(s,pen=(s.mons||[]).filter(m=>m.w==='pension')){
-  // Pichu/Raichu eligibility and parent order are verified against the engine.
-  // For other mixed parents, do not guess which creatures qualify.
-  const possible=pen.filter(m=>+m.i!==132&&!m.noEgg&&!penNoEgg207.has(+m.i));
-  return {questOnly:possible.length>0&&possible.every(m=>+m.i===442||+m.i===479||(+m.i>=47901&&+m.i<=47905)),ditto:pen.filter(m=>+m.i===132).length,colors:possible.map(m=>!!m.s),verified:possible.every(m=>[25,26].includes(+m.i))};
+  const ids=[],colors=[],blocked=[];
+  let ditto=0,pairShiny=false,verified=true;
+  for(const m of pen){
+    // The first Ditto pairs even if it has noEgg. Later ones are normal candidates.
+    if(+m.i===132&&++ditto===1){pairShiny=!!m.s;continue}
+    const why=layerBlock730(s,m,pen);
+    if(why){
+      if(why.endsWith('待核'))verified=false;
+      blocked.push([+m.i,why]);continue;
+    }
+    ids.push(+m.i);colors.push(!!m.s);
+  }
+  const questOnly=!ids.length&&blocked.some(([,reason])=>reason.startsWith('任务'));
+  return {ditto,pairShiny,ids,colors,blocked,verified,questOnly};
 }
 function futureEggs207(s,seq,count=4,p=pensionParents207(s)){
   if(eggServerOn(s))return Array.from({length:Math.min(count,24)},(_,i)=>({n:i+1,result:null,why:'待核'}));
-  const missing=p.ditto>1?'多只百变怪':!p.ditto&&!p.colors.length?'未放亲本':
-    !p.ditto?'缺百变怪':!p.colors.length?'缺亲本':p.questOnly?'任务蛋':'';
-  const known=!p.questOnly&&p.ditto===1&&p.colors.length>0&&!s.eggEstimated165&&!s.eggWait165&&!s.lockOnly;
+  const missing=!p.ditto&&!p.colors.length?'未放亲本':!p.ditto?'缺百变怪':p.questOnly?'任务蛋':
+    !p.verified?'亲本未定':!p.colors.length?'缺亲本':'';
+  const known=!missing&&!s.eggEstimated165&&!s.eggWait165&&!s.lockOnly;
   return seq.masks.slice(0,count).map((mask,i)=>{
     const boost=i<Math.max(0,+s.belue||0),normal=!!(mask&(boost?2:1)),shiny=!!(mask&(boost?8:4));
-    let result=null;
+    let result=null,parentIndex;
     if(known){
-      if(normal===shiny)result=normal;
-      else if(p.verified){const parent=p.colors[Math.floor(seq.roll('egg',seq.start+i,1)*p.colors.length)];result=parent?shiny:normal}
-      else if(p.colors.every(x=>x===p.colors[0]))result=p.colors[0]?shiny:normal;
+      // Only the three intermediate masks can distinguish parents, including
+      // whether a berry would change this egg. Keep the roll, never the pick.
+      if(mask===0||mask===15)result=normal;
+      else{
+        const picks=seq.picks730??=[];
+        parentIndex=p.colors.length===1?0:Math.floor((picks[i]??=seq.roll('egg',seq.start+i,1))*p.colors.length);
+        result=p.colors[parentIndex]?shiny:normal;
+      }
     }
     const why=result!==null?'':s.eggWait165?'奖励蛋排队':s.eggEstimated165||s.lockOnly?'等蛋序':missing||'亲本未定';
-    return {n:i+1,result,why,boost,normal,shiny};
+    return {n:i+1,result,why,boost,normal,shiny,parentIndex};
   });
 }
 function parentHint518(why){
   return ({'未放亲本':'请寄放一只百变怪和一只可生蛋的亲本','缺百变怪':'还缺一只百变怪',
-    '多只百变怪':'只保留一只百变怪','缺亲本':'再寄放一只可生蛋的亲本','任务蛋':'任务蛋需先确认任务条件',
-    '亲本未定':'有多只亲本，尚不能确定由哪只产蛋'})[why]||'';
+    '缺亲本':'再寄放一只可生蛋的亲本','任务蛋':'任务蛋需先确认任务条件',
+    '亲本未定':'产蛋资格待确认'})[why]||'';
 }
 function current446(s,seq){
   const memo=nativeSlotMemo208;
@@ -770,7 +826,7 @@ function eggAdvice300(s,key){
   if(next.result===null)return wait+(parentHint518(next.why)||'等待亲本同步')+(rare?' · '+warning:'');
   if(rare)return label+hint+' · '+warning;
   if(next.result)return label+hint;
-  if(!next.boost&&(seq.masks[0]&(parents.colors.every(Boolean)?8:2)))return label+' · 用靛莓果后预计会闪';
+  if(!next.boost&&(seq.masks[0]&(parents.colors[next.parentIndex]?8:2)))return label+' · 用靛莓果后预计会闪';
   if(next.shiny&&!next.normal&&parents.colors.every(x=>!x))return label+' · 换闪光亲本有机会'+(next.boost?'，保留靛莓果':'');
   const hit=rows.find(x=>x.result===true);
   if(hit)return label+' · 第 '+hit.n+' 颗预计会闪';

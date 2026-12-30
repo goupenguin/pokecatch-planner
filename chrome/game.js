@@ -3679,8 +3679,10 @@ loadDataOnce('wild').then(data=>{
     try{
       const obj=eggOnly&&hold?(hold.readReceipt??=receiptReader712())(raw):JSON.parse(raw);
       // These fields are not packed by SaveWire. Avoid decoding the box on every held berry.
-      const {trainer,pension,items,travel,updatedAt,lastTick,stats}=obj;
-      return eggSource422(PCP.slim(eggOnly?{trainer,pension,items,travel,updatedAt,lastTick,stats}:obj,{}));
+      const {trainer,pension,items,travel,updatedAt,lastTick,stats,adv,mega}=obj;
+      return eggSource422(PCP.slim(eggOnly?{trainer,pension,items,travel,updatedAt,lastTick,stats,
+        adv:adv&&{unlocked:adv.unlocked,badges:adv.badges,gifts:adv.gifts},
+        mega:mega&&{g:{audinite:mega.g?.audinite},s:{audinite:mega.s?.audinite}}}:obj,{}));
     }catch(err){swallow588('pension.read',err);return eggOnly?null:saveSnapshot}
   });
   cleanup588(()=>{
