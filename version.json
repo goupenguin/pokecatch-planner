@@ -1,11 +1,11 @@
 {
-  "version": "6.5.58",
-  "summary": "换号后重读名单，地下派遣和团战帮手减少整箱解包",
-  "sha256": "6caa7cbb12a69149eee80e3eaf6033cf4f4edead7ffc73bfc7d632e2f105ac47",
-  "firefoxSha256": "a45cbf99c23f4cb496ccb4f4c9983f72facaafc160e8d47f3a14e5827f06b16b",
-  "userscriptSha256": "80f53cae8f54be153d0e5967dd43ee68457b9c2d7fac50dcb96edce8a2161ded",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/8830475acc9bd8bb4155c3cca2418bea0110c258/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/8830475acc9bd8bb4155c3cca2418bea0110c258/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/8830475acc9bd8bb4155c3cca2418bea0110c258/pcplanner.user.js",
-  "revision": "8830475acc9bd8bb4155c3cca2418bea0110c258"
+  "version": "6.5.59",
+  "summary": "地下四队按剩余石板和好友次数选人。拿到最后一块后继续派出。快速重开配队时不采用上次的结果。",
+  "sha256": "63b6293a65cff18c4821319789a3d7aadd81ce9654245c7886bba3a6b28327ce",
+  "firefoxSha256": "90f680f125b6efdac855241b25d8458e060078a2761a42b78f295482aa58cfcf",
+  "userscriptSha256": "c3c7685f8cc97107cdcef558c9cc026eff7772ee41f0f20cd1313522aaf1c41a",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/4f3d46886f89d69a4fe7c0160dc7efb29fc442e5/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/4f3d46886f89d69a4fe7c0160dc7efb29fc442e5/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/4f3d46886f89d69a4fe7c0160dc7efb29fc442e5/pcplanner.user.js",
+  "revision": "4f3d46886f89d69a4fe7c0160dc7efb29fc442e5"
 }

@@ -235,18 +235,105 @@ function loanTurns689(row,result,local,current,note,snap,offset,count){
   const valid=(x,t)=>x?.fixed252?.seq===seq+t&&x.fixed252.night===!!snap.bossNight&&
     [x.value,x.floor,x.loot?.value,x.seconds].every(Number.isFinite);
   if(!valid(base,offset))throw Error('原队出发序号不符，请重新配队');
-  const turns689=all.map((r,t)=>{
+  const supply=snap.under.plateOpen&&snap.under.plateRemaining252;
+  const linked=Number.isSafeInteger(supply)&&supply>0;
+  if(linked?result.supply689!==supply:result.supply689!=null)throw Error('可用石板已变化，请重新配队');
+  const options=(r,t,left)=>{
     const choices=loanOptions535(row,r,local,current,note);
     for(const pick of choices){
-      const x=pick.cmp?.after||pick.owned689?.after||pick.planned689;
+      const x=metric689(pick);
       if(!valid(x,t))throw Error('出发顺序比较不完整，请重新配队');
+      if(linked){
+        const loot=x.fixed252.loot,n=loot?.plateRolls;
+        if(!loot?.plateOpen||loot.seq!==seq+t||!Number.isSafeInteger(n)||n<0||n>left||x.loot.plate!==n)
+          throw Error('石板预读已变化，请重新配队');
+      }
       pick.gain=x.value-base.value;
       pick.floors=x.floor-base.floor;
       pick.loot=x.loot.value-base.loot.value;
     }
     return choices;
+  };
+  const turns689=all.map((r,t)=>options(r,t,supply));
+  if(!linked)return {choices:turns689[offset],turns689};
+  const plates689=all.map((r,t)=>{
+    if(!t)return [];
+    const v=r.plates689;
+    if(!Array.isArray(v)||v.length>supply||turns689[t].some(x=>metric689(x).loot.plate>v.length))
+      throw Error('石板预读不完整，请重新配队');
+    return Array.from(v,(entry,left)=>options(entry,t,left));
   });
-  return {choices:turns689[offset],turns689};
+  return {choices:turns689[offset],turns689,plates689,supply689:supply};
+}
+function metric689(pick){return pick.cmp?.after||pick.owned689?.after||pick.planned689}
+// A different prefix may leave a different number of available plates.
+// Split only where that balance can affect a later card's value. Reuse
+// the same quota, team conflict and legal formation solver in every branch.
+function platePaths689(probes){
+  const n=probes.length,supply=probes[0].supply689;
+  if(!Number.isSafeInteger(supply)||supply<1||probes.some(p=>p.supply689!==supply||p.plates689?.length!==n))
+    throw Error('各队可用石板不一致，请重新配队');
+  const at=(i,t,left)=>probes[i].plates689[t][left]||probes[i].turns689[t];
+  let original=supply;
+  const refs=probes.map((p,i)=>{
+    const x=at(i,i,original)[0].planned689;
+    original-=x.loot.plate;
+    return x;
+  });
+  const cache=new Map();
+  function prepare(i,t,left){
+    const list=at(i,t,left);
+    if(cache.has(list))return cache.get(list);
+    const base=refs[i],groups=new Map(),all=[];
+    for(const pick of list){
+      const x=metric689(pick);
+      const r={...pick,gain:x.value-base.value,floors:x.floor-base.floor,loot:x.loot.value-base.loot.value};
+      all.push(r);
+      const cost=x.loot.plate;
+      if(!groups.has(cost))groups.set(cost,[]);
+      groups.get(cost).push(r);
+    }
+    const result={all,groups};cache.set(list,result);return result;
+  }
+  function visit(order,pools,solve){
+    const bound=[0,0,0,0,0];
+    for(let t=n-1;t>0;t--)bound[t]=bound[t+1]+probes[order[t]].plates689[t].length;
+    function descend(t,left){
+      const i=order[t],{all,groups}=prepare(i,t,left);
+      if(t===n-1){
+        pools[i]=all;solve();return;
+      }
+      if(!left||groups.size===1){
+        pools[i]=all;descend(t+1,left-metric689(all[0]).loot.plate);return;
+      }
+      // All later queries can use the full balance if even the largest
+      // claims in the remaining positions cannot run out.
+      const enough=[];
+      for(const [spent,rows] of groups){
+        if(left-spent>=bound[t+1]){enough.push(...rows);continue}
+        pools[i]=rows;descend(t+1,left-spent);
+      }
+      if(enough.length){
+        pools[i]=enough.length===all.length?all:enough;
+        descend(t+1,bound[t+1]);
+      }
+    }
+    descend(0,supply);
+  }
+  // Annotate only the winning copies. A cached proposal can still be used
+  // in a different order or with a different remaining lending quota.
+  function finish(best){
+    let left=supply;
+    for(const i of best.dispatch689){
+      const pick=best.picks[i],x=metric689(pick);
+      const next={...x,fixed252:{...x.fixed252,platesLeft689:left}};
+      best.picks[i]=pick.cmp?{...pick,cmp:{...pick.cmp,after:next}}:
+        pick.owned689?{...pick,owned689:{...pick.owned689,after:next}}:{...pick,planned689:next};
+      left-=x.loot.plate;
+    }
+    return best;
+  }
+  return {visit,finish};
 }
 // Visit the original order first so ties never shuffle a batch. A formation
 // order (order689) only decides which picker must free a card first.
@@ -257,11 +344,15 @@ function jointDepartures689(probes,used,opts){
   if(probes.some(p=>p.turns689?.length!==n||p.turns689.some(pool=>!pool?.length)))return null;
   let best=null,checked=0;
   const dispatch=[],pools=new Array(n),batch=loanBatch535(used,opts);
+  const plates=probes.some(p=>p.supply689!=null)?platePaths689(probes):null;
+  function solve(){
+    const candidate=solve535(pools,batch,opts,best);
+    if(candidate&&(!best||better(candidate,best)>0))best={...candidate,dispatch689:dispatch.slice()};
+  }
   function place(mask){
     if(dispatch.length===n){
       checked++;
-      const candidate=solve535(pools,batch,opts,best);
-      if(candidate&&(!best||better(candidate,best)>0))best={...candidate,dispatch689:dispatch.slice()};
+      if(plates)plates.visit(dispatch,pools,solve);else solve();
       return;
     }
     for(let i=0;i<n;i++)if(!(mask&(1<<i))){
@@ -270,7 +361,7 @@ function jointDepartures689(probes,used,opts){
     }
   }
   place(0);
-  return best&&{...best,checked689:checked};
+  return best&&{...(plates?plates.finish(best):best),checked689:checked};
 }
 // Compare all other game inputs while accounting for only our acknowledged
 // changes in these bays. An unreadable slot, outside edit or quota change stops.

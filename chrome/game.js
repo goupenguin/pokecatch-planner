@@ -9798,11 +9798,18 @@ function undergroundProgress(data){
       s=read8();roster=PCP.ugRoster(s);
       if(raw566){ugReadCache566.raw=raw566;ugReadCache566.key=key566;ugReadCache566.s=s;ugReadCache566.roster=roster}
     }
-    if(PCP.ugOwner(s)!==job.owner||!roster.current||PCP.ugGoal(s)!==job.goal||
-       +s.under.sent!==job.sent+job.done||roster.runs<job.rows.length-job.done)throw Error('剩余次数或目标变化');
     const expected=job.preparing689||job.rows[job.done]?.conditional252||job.rows[job.done]?.fixed252;
+    // ugGoal automatically falls back to legend when our previous trip
+    // reserved the final plate. The actual preference is checked by fresh8.
+    const goal=PCP.ugGoal(s);
+    const collected689=job.done>0&&job.preference==='plate'&&job.goal==='plate'&&goal==='legend'&&
+      job.rows[0]?.fixed252?.platesLeft689>0&&expected?.platesLeft689===0&&s.under?.plateRemaining252===0;
+    if(PCP.ugOwner(s)!==job.owner||!roster.current||goal!==job.goal&&!collected689||
+       +s.under.sent!==job.sent+job.done||roster.runs<job.rows.length-job.done)throw Error('剩余次数或目标变化');
     if(expected&&(!local252()||s.under.seqKnown252===false||s.under.seq!==expected.seq||expected.night!=null&&!!s.bossNight!==expected.night))
       throw Error('派遣序号或昼夜变化，已停止并等待重算');
+    if(expected?.platesLeft689!=null&&(!s.under.plateOpen||s.under.plateRemaining252!==expected.platesLeft689))
+      throw Error('可用石板数量已变化，停止派遣并等待重算');
     const quotas=new Map(),remaining=job.rows.slice(job.done);
     if(new Set(remaining.flatMap(r=>r.team.map(String))).size!==remaining.length*3)throw Error('队员重复占位');
     for(const r of remaining)if(r.guest){
@@ -14255,7 +14262,22 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     });
   }
   let active472=null,friendWorker582=null,friendWorkerTimer582=0,friendReqSeq582=0;
+  let friendOpening703=null;
+  function getFriendWorker703(){
+    if(friendWorker582)return Promise.resolve(friendWorker582);
+    if(friendOpening703)return friendOpening703;
+    // Opening another picker may race the first fetch. Share the launch,
+    // never a team or a request. A page that has closed owns no new worker.
+    const opening=createPCPWorker('worker.js').then(worker=>{
+      if(friendOpening703!==opening){worker.terminate();return null}
+      friendWorker582=worker;
+      return worker;
+    }).finally(()=>{if(friendOpening703===opening)friendOpening703=null});
+    friendOpening703=opening;
+    return opening;
+  }
   function dropFriendWorker582(){
+    friendOpening703=null;
     clearTimeout(friendWorkerTimer582);friendWorkerTimer582=0;
     try{friendWorker582?.terminate()}catch(err){swallow588('friend.stop',err)}
     friendWorker582=null;
@@ -14264,15 +14286,15 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     clearTimeout(friendWorkerTimer582);
     if(friendWorker582)friendWorkerTimer582=setTimeout(dropFriendWorker582,180000);
   }
-  onGlobal588(window,'pagehide',dropFriendWorker582);
+  onGlobal588(window,'pagehide',()=>{stopFriend472(true);dropFriendWorker582()});
   onGlobal588(document,'visibilitychange',()=>{if(document.hidden&&!active472)dropFriendWorker582()});
   function stopFriend472(terminateWorker582=false){
     const a=active472;if(!a)return;
     clearTimeout(a.timer);
     if(a.worker){
       if(terminateWorker582||a.worker!==friendWorker582){
-        try{a.worker.terminate()}catch(err){swallow588('friend.cancel',err)}
         if(a.worker===friendWorker582)dropFriendWorker582();
+        else try{a.worker.terminate()}catch(err){swallow588('friend.cancel',err)}
       }else{
         a.worker.onmessage=a.worker.onerror=a.worker.onmessageerror=null;
         touchFriendWorker582();
@@ -14699,7 +14721,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       job.joint535=loanSummary689(rows,best);
       // While committing formations, row zero may already have its NEW
       // departure number. Until all bays are saved guard the original head.
-      if(best.dispatch689)job.preparing689={seq:live.under.seq,night:!!live.bossNight};
+      if(best.dispatch689)job.preparing689={seq:live.under.seq,night:!!live.bossNight,platesLeft689:probes[0].supply689};
       publishUnified568(job,rows,best,probes,live,sp,'batch|'+job.stamp+'|'+best.borrow+'|'+Math.round(best.gain*1e6));
       for(const [i,r] of rows.entries()){
         const choice=best.picks[i],guest=probes[i].held;
@@ -15174,7 +15196,12 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     const timeout=()=>{if(a===active472)finish('借宠还没比完，已保留原队',true)};
     const apply=async(data,cached=false)=>{
         if(a!==active472||!data||data.t==='prog'||data.t==='warmed566')return;
-        if(!cached&&(ug?(data.gen!=null&&data.gen!==a.reqId582):(data.reqId582!=null&&data.reqId582!==a.reqId582)))return;
+        // Underground reports gen on results, id on failure. Other pickers
+        // use reqId582. A reply from the other protocol is never current.
+        if(!cached){
+          const request=ug?(data.t==='fail'?data.id:data.gen):data.reqId582;
+          if(!Number.isSafeInteger(request)||request!==a.reqId582)return;
+        }
         if(data.t==='idle'){if(ug)fail();return}
         if(f.k==='boss'&&data.error&&data.limited676){timeout();return}
         if(data.error||data.t==='fail'||ug&&(data.res?.budgetLimited||data.res?.unverified507||data.res?.err)||(!ug&&!data.result)){fail();return}
@@ -15196,6 +15223,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
           if(!currentSnap&&saveApplied!==saveSequence){
             await new Promise(r=>{const ok=()=>{clearTimeout(t);offGlobal588(window,'pcp-save-ready',ok);r()};const t=setTimeout(ok,600);onGlobal588(window,'pcp-save-ready',ok)});
             currentSnap=snapshot20();
+            if(!valid()){finish('队伍发生变化 · 已停止合排');return}
           }
           if(!currentSnap||currentSnap!==snap&&key!==friendKey507(owner,day,target,{...msg,snap:friendView507(currentSnap,anon)})&&
              !(ug&&ugBayStable565(currentSnap,snap,bay,[...(ugRec?.team||[]),...(ids||[])],slots,owner,day))&&
@@ -15243,20 +15271,18 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     }
     if(previous){apply(previous,true);return true}
     a.timer=setTimeout(f.k==='boss'&&offers.length?timeout:fail,Math.max(1,deadline-Date.now()));
-    const getFriendWorker582=friendWorker582?Promise.resolve(friendWorker582):
-      createPCPWorker('worker.js').then(w=>{friendWorker582=w;return w});
-    getFriendWorker582.then(worker=>{
+    getFriendWorker703().then(worker=>{
+      if(!worker||worker!==friendWorker582){fail();return}
       if(a!==active472||!valid()){
-        if(worker!==friendWorker582)try{worker.terminate()}catch(err){swallow588('friend.release',err)}
-        else touchFriendWorker582();
+        if(!active472||a===active472)touchFriendWorker582();
         fail();return;
       }
       clearTimeout(friendWorkerTimer582);
       a.worker=worker;
-      worker.onerror=worker.onmessageerror=()=>{dropFriendWorker582();fail()};
+      worker.onerror=worker.onmessageerror=()=>{if(worker===friendWorker582&&a.worker===worker)fail()};
       worker.onmessage=({data})=>apply(data);
       worker.postMessage(msg);
-    }).catch(()=>{dropFriendWorker582();fail()});
+    }).catch(fail);
     return true;
   }
   function preparePicker(pk){
