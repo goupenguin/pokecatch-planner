@@ -1,11 +1,10 @@
 {
-  "version": "6.5.50",
-  "summary": "闪光狙击先看一只主推和两只备选。全自动先补图鉴，再按毕业队、Mega、种族值、多形态和交换热度挑能多留的异色。换经验糖只手动预约。",
-  "sha256": "e4657e7d56bbdbaaf2719d17a976e161bb0198b229d702a96c3542cf71a2bad5",
-  "firefoxSha256": "415ada78197351b42835eae687bd3c3e57e6d789c0bf24f6312b654b396d05dc",
-  "userscriptSha256": "ffe4523182f4a4441b27cf118032b4b23aff2b6f29e0cd95bc295a2946c288f9",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/2524431d8d6c0d048569a8d75cc56c69317fd60b/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/2524431d8d6c0d048569a8d75cc56c69317fd60b/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/2524431d8d6c0d048569a8d75cc56c69317fd60b/pcplanner.user.js",
-  "revision": "2524431d8d6c0d048569a8d75cc56c69317fd60b"
+  "version": "6.5.51",
+  "summary": "快筛记住手输搜索，同组多只异色显示等级。换队按实际回执继续，减少重复计算",
+  "sha256": "8921ff4928646a69f0645fe021b7c2e0d36b1bc751c5e729e2245772e4ab9538",
+  "firefoxSha256": "ae5fe472f8cc3b0defd3fadcf10ccb6150fd72f25c0d9af50988c3358fdc5293",
+  "userscriptSha256": "dcdf69ed2a6cc35331e098a63699044971070894b2db0017155afbc75728aa93",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
