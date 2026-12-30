@@ -1,0 +1,165 @@
+'use strict';
+// Synthetic page only. Observe the production watch and action controller in
+// their actual scopes, including events that arrive between slow watch ticks.
+const assert=require('node:assert/strict'),fs=require('node:fs'),run=require('./page407.cjs');
+const engine=process.env.ENGINE407||'chromium';
+async function prepare407(page){
+  await page.evaluate(()=>{
+    const root=id=>document.getElementById(id)||Object.assign(document.body.appendChild(document.createElement('div')),{id});
+    root('modal-root');root('arena').appendChild(root('enemy-slot'));
+    document.getElementById('screen-adventure').classList.add('active');
+    const set=Storage.prototype.setItem;
+    window.measured723={writes:0,clicks:0,reads:0};
+    Storage.prototype.setItem=function(k,v){
+      if(k==='gachamon-save-v1')throw Error('unexpected game write '+(++measured723.writes));
+      return set.call(this,k,v);
+    };
+    const read=Storage.prototype.getItem;
+    Storage.prototype.getItem=function(k){
+      if(k==='gachamon-save-v1')measured723.reads++;
+      return read.call(this,k);
+    };
+    document.addEventListener('click',e=>{if(e.target.closest('#modal-root button'))measured723.clicks++},true);
+  });
+  const add=page.addScriptTag.bind(page);
+  page.addScriptTag=o=>{
+    if(o.path!=='chrome/game.js')return add(o);
+    let src=fs.readFileSync(o.path,'utf8');
+    function expose(mark,code){
+      assert.equal(src.split(mark).length,2,mark);
+      src=src.replace(mark,()=>code+'\n'+mark);
+    }
+    expose('function watchTick(){',`
+      window.night723={
+        state:()=>[watchPeriod,deepIdleActive583],ready:()=>!saveBusy&&!!saveSnapshot&&tabOwner.tick(),
+        take:()=>autoTake('reset',10000),valid:l=>control20.valid(l),free:l=>autoFree('reset',l),
+        session:()=>control20.state(),wait:ms=>control20.wait(ms),conflict:conflict103,
+        idle(){
+          this.clear();lastUserInput583=monoNow583()-180000;syncWatch();return this.state();
+        },
+        resetWatch(){syncWatch();return this.state()},
+        snapshot(k){
+          if(k==='boss')saveObject.adv.battle={kind:'boss'};
+          else if(k==='raid')saveObject.adv.battle={raid:true};
+          else if(k==='zone')saveObject.adv.battle={zone:0};
+          else if(k==='story')saveSnapshot.story={pending:true};
+          else if(k==='shiny')saveSnapshot.rst={battleShiny:true};
+          else if(k==='five')saveWild={next:{left:5}};
+          window.dispatchEvent(new CustomEvent('pcp-save-ready'));
+          return this.state();
+        }
+      };
+    `);
+    expose('function roamOwner222(S){',`
+      night723.clear=()=>{
+        pilot7=null;hunt=null;wildLock=null;wildNav=false;wildPending84=false;travelling=false;huntBusy=false;
+        wildLockRec=null;wildLockQueue=PCP.wildLockQueueClear();saveWild=null;wildPace=null;
+        saveObject.adv={chapter:0,unlocked:101,node:0,nodes:[{name:'Route 1',type:'wild'}]};
+        saveSnapshot.rst={battleShiny:false};saveSnapshot.story={pending:false};
+      };
+      night723.scheduled=(ms,field)=>{
+        pilot7={on:true,end:Date.now()+3600000};
+        if(field==='plan')pilot7.plan={until:Date.now()+ms};
+        else pilot7[field]=Date.now()+ms;
+        return night723.resetWatch();
+      };
+      night723.lock=(left,wait,pace)=>{
+        wildLock={ci:77777,nm:'Route 1'};wildData=wildData||{ch:[]};
+        wildLockRec={status:'free',left,wait};wildPace={ms:pace,at:Date.now()};
+        return night723.resetWatch();
+      };
+    `);
+    return add({content:src});
+  };
+}
+const cases={
+  async changes(page){
+    const got=await page.evaluate(()=>{
+      const out={};
+      for(const k of ['boss','raid','zone','story','shiny','five']){
+        out[k+'Before']=night723.idle();out[k]=night723.snapshot(k);
+      }
+      night723.idle();
+      return out;
+    });
+    console.log('events',JSON.stringify(got));
+    for(const [k,v] of Object.entries(got))assert.deepEqual(v,k.endsWith('Before')?[40000,true]:[1000,false],k);
+  },
+  async deadlines(page){
+    const x=await page.evaluate(()=>{
+      const out={};
+      for(const key of ['end','nextMap','plan']){
+        night723.idle();out[key+'Far']=night723.scheduled(120000,key);out[key]=night723.scheduled(45000,key);
+      }
+      night723.idle();out.lockFar=night723.lock(600,580,2500);
+      out.close=night723.lock(97,72,2500);out.fast=night723.lock(600,580,400);
+      out.recovered=night723.idle();
+      return out;
+    });
+    console.log('schedule',JSON.stringify(x));
+    for(const [k,v] of Object.entries(x)){
+      if(k.endsWith('Far')||k==='recovered')assert(v[1]&&v[0]>=15000,k);
+      else assert.deepEqual(v,[1000,false],k);
+    }
+  },
+  async enemy(page){
+    const result=await page.evaluate(async()=>{
+      const slot=document.getElementById('enemy-slot'),step=()=>new Promise(r=>setTimeout(r,0));
+      const img=shiny=>'<div class="enemy"><div class="wrap"><img src="/assets/pokemon/'+(shiny?'shiny/':'')+'25.png"></div></div>';
+      const initial=night723.idle(),start=measured723.reads;
+      for(let n=0;n<25;n++){slot.innerHTML=img(false);await step()}
+      const plain=night723.state(),reads=measured723.reads-start;
+      slot.innerHTML=img(true);await step();const wild=night723.state();
+      slot.replaceChildren();await step();const back=night723.idle();
+      slot.innerHTML=img(false);await step();slot.querySelector('img').src='/assets/pokemon/shiny/6.png';await step();
+      const changed=night723.state();slot.replaceChildren();return {initial,plain,reads,wild,back,changed};
+    });
+    console.log('enemy',JSON.stringify(result));
+    for(const k of ['initial','plain','back'])assert.deepEqual(result[k],[40000,true],k);
+    for(const k of ['wild','changed'])assert.deepEqual(result[k],[1000,false],k);
+    assert(result.reads<=2,'normal opponents triggered extra reads');
+  },
+  async dialogs(page){
+    const rows=await page.evaluate(async()=>{
+      const tick=()=>new Promise(resolve=>setTimeout(resolve,0)),root=document.getElementById('modal-root');
+      const result={};
+      for(const [k,cls,body] of [
+        ['saves','cl-modal','<div class="cl-saves"></div>'],['warn','cl-modal cl-warn',''],
+        ['otherTab','tab-modal',''],['gift','tab-modal merge-dlg',''],['normal','normal','']]){
+        night723.idle();
+        const lease=night723.take(),start=night723.session().epoch;
+        const pending=night723.wait(70);
+        root.innerHTML='<div class="modal dexcard-modal '+cls+'">'+body+'<button>ok</button></div>';
+        root.classList.add('open');
+        const immediate=night723.valid(lease);
+        await tick();const conflict=night723.conflict(),during=night723.valid(lease);
+        const revoked=night723.session().epoch-start;
+        root.classList.remove('open');root.replaceChildren();await tick();
+        const after=night723.valid(lease);night723.free(lease);
+        const next=night723.take(),fresh=night723.valid(next);night723.free(next);
+        result[k]={lease:!!lease,immediate,during,conflict,revoked,after,fresh,completed:await pending};
+      }
+      return result;
+    });
+    console.log('modal',JSON.stringify(rows));
+    for(const [k,item] of Object.entries(rows)){
+      const blocked=!['gift','normal'].includes(k);
+      assert.deepEqual(item,{lease:true,immediate:!blocked,during:!blocked,conflict:blocked,revoked:+blocked,after:!blocked,fresh:true,completed:!blocked},k);
+    }
+  }
+};
+(async()=>{
+  let bad=0;
+  for(const name of process.argv.length>2?process.argv.slice(2):Object.keys(cases)){
+    try{
+      await run(async(page,errors)=>{
+        await page.waitForFunction(()=>night723.ready());
+        await cases[name](page);
+        const stats=await page.evaluate(()=>measured723);
+        assert.equal(stats.writes,0);assert.equal(stats.clicks,0);assert.deepEqual(errors,[]);
+        console.log('PASS',engine,name);
+      },{economy:true,prepare407});
+    }catch(e){console.error('FAIL',engine,name,e);bad++}
+  }
+  if(bad)process.exitCode=1;
+})().catch(e=>{console.error(e);process.exitCode=1});
