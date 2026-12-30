@@ -7302,12 +7302,19 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
   window.__pcpSetMini=on=>setMini(on);
   raidHud416=()=>{
     if(dead()||document.documentElement.classList.contains('sleeping'))return;
-    const page=document.querySelector('#screen-casino.active .cs-tabs,#screen-pension.active #pen-pc,#screen-tower.active #tower-root,#screen-underground.active #ug-root,#screen-raid.active #raid-root :is(.rh-hb,[data-raid-page])')?.closest('#screen-casino,#screen-pension,#screen-tower,#screen-underground,#screen-raid')?.id||'';
+    // Use the existing clock for a visit to the team screen. Explicitly
+    // placed or resized panels keep their layout and the saved preference.
+    const team=POSOK&&!POS&&!HMAN&&el588('screen-team')?.classList.contains('active')&&el588('pc-grid');
+    const page=team?'screen-team':document.querySelector('#screen-casino.active .cs-tabs,#screen-pension.active #pen-pc,#screen-tower.active #tower-root,#screen-underground.active #ug-root,#screen-raid.active #raid-root :is(.rh-hb,[data-raid-page])')?.closest('#screen-casino,#screen-pension,#screen-tower,#screen-underground,#screen-raid')?.id||'';
     if(hudPage418===page)return;
     const active=!!page;
     hudPage418=page;
     line.toggleAttribute('data-event416',active);
-    if(raidView416===active){if(!POS)applyPos();return}
+    if(raidView416===active){
+      if(team&&!MINI)setMini(true,true);
+      else if(!POS)applyPos();
+      return;
+    }
     raidView416=active;
     if(active)priorMini416=MINI;
     const next=active||priorMini416;
@@ -7318,7 +7325,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
   const loadPos=()=>new Promise(r=>{let done=false;const fin=v=>{if(!done){done=true;r(v)}};const onGot=o=>{if(o&&Number.isFinite(+o.pcpHudOp))OP=Math.min(.95,Math.max(.25,+o.pcpHudOp));fin(o&&o.pcpToastPos)};try{const ks=['pcpToastPos','pcpHudOp'];const p=globalThis.browser?B.storage.local.get(ks):B.storage.local.get(ks,onGot);if(p&&p.then)p.then(onGot,()=>fin(null))}catch(e){fin(null)}setTimeout(()=>{try{fin(JSON.parse(localStorage.getItem('pcpToastPos')||'null'))}catch(_){fin(null)}},1500)});
   // 0.2.9.17：透明度滑条搬到规划器大页面，这里只听存储变化并实时生效
   try{window.__pcpOnCh((c,a)=>{if(a==='local'&&c.pcpHudOp&&Number.isFinite(+c.pcpHudOp.newValue)){OP=Math.min(.95,Math.max(.25,+c.pcpHudOp.newValue));try{localStorage.setItem('pcpHudOp',String(OP))}catch(err){swallow588('hud.store',err)}applyOp()}})}catch(err){swallow588('hud.sync',err)}
-  let POSOK=false;loadPos().then(v=>{if(v&&Number.isFinite(v.x))POS=v;POSOK=true;applyOp();applyPos()});
+  let POSOK=false;loadPos().then(v=>{if(v&&Number.isFinite(v.x))POS=v;POSOK=true;applyOp();raidHud416?.();applyPos()});
   function clamp(x,y){
     return hudBounds466().limit(x,y);
   }
@@ -7330,7 +7337,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
     const edge=tabs?.classList?.contains('side-nav')?tabs.getBoundingClientRect().top:0;
     const bottom=edge>innerHeight/2&&edge<innerHeight?edge:innerHeight;
     const xmax=innerWidth-w-4,ymax=bottom-h-4;
-    return {width,height,limit:(x,y)=>({x:Math.max(4,Math.min(xmax,x)),y:Math.max(4,Math.min(ymax,y))})};
+    return {width,height,bottom,limit:(x,y)=>({x:Math.max(4,Math.min(xmax,x)),y:Math.max(4,Math.min(ymax,y))})};
   }
   // 默认位置：左边有侧栏（宽屏）时贴在侧栏右边、顶部状态栏下面；窄屏贴左上。都不压按钮
   function defPos(){let x=8;try{const sd=document.querySelector('#side, aside.side, #sidebar');if(sd){const r=sd.getBoundingClientRect();if(r.width>60&&r.right<innerWidth*.6&&r.height>innerHeight*.3)x=Math.round(r.right+8)}}catch(err){swallow588('hud.layout',err)}
@@ -7339,13 +7346,13 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
   // 每轮只读取一次控件布局，优先保留原位置。
   const entrySelector456='#screen-raid.active [data-raid-drawer],#screen-map.active .mp-row[data-ch]';
   let FDC=null,FDT=0,FDW='',teamFit653=null;
-  function freeDefault({width,height,limit}){
-    const team=!MINI&&innerWidth>640&&document.getElementById('screen-team')?.classList.contains('active');
-    const canFit=team&&hudMode===2&&!HMAN&&!HSHR;
+  function freeDefault({width,height,bottom,limit}){
+    const team=!MINI&&document.getElementById('screen-team')?.classList.contains('active');
+    const canFit=team&&!HMAN&&!HSHR;
     // A resize caused by our own height limit must not remove and reapply it.
     const fitted=canFit&&teamFit653&&height===teamFit653.max;
-    const w=width||48,h=fitted?teamFit653.full:height||44,t=Date.now();
-    const key=[innerWidth,innerHeight,w,h,hudPage418,team,canFit].join('/');
+    const w=width||48,h=fitted?height+Math.max(0,line.scrollHeight-line.clientHeight):height||44,t=Date.now();
+    const key=[innerWidth,innerHeight,bottom,w,h,hudPage418,team,canFit,MINI].join('/');
     if(FDC&&FDW===key&&t>=FDT&&t-FDT<20000)return FDC;
     FDT=t;FDW=key;
     if(MINI&&raidView416){
@@ -7354,6 +7361,8 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
       if(gap&&gap.width>=w&&gap.top>=h/2)
         return FDC=limit(Math.round(gap.left+(gap.width-w)/2),Math.round(gap.top-h/2));
       const edge=bar?.getBoundingClientRect().bottom;
+      if(hudPage418==='screen-team'&&edge>0&&edge<innerHeight/3)
+        return FDC={...limit(Math.round((innerWidth-w)/2),Math.ceil(edge)),reserve:h+4};
       if(innerWidth<=640&&edge>0&&edge<innerHeight/3&&h<=38)
         return FDC=limit(8,Math.ceil(edge));
     }
@@ -7364,7 +7373,8 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
     const costs=choices.map(()=>0);
     const teamRects=team?[]:null;
     const extra=raidView416?',.screen.active .map-head,#topbar .side-wallet,[data-pcp=tower-advice] summary,[data-pcp=training-fold]>summary':'';
-    const sel='button,[role=button],a,input,select,.info-tip,[data-pcp=market72] summary,'+entrySelector456+extra;
+    const sel='button,[role=button],a,input,select,.info-tip,[data-pcp=market72] summary,'+entrySelector456+extra+
+      (team?',#screen-team .pc-sticky,#topbar':'');
     const roots=[];
     const collect557=parent=>{
       for(const c of parent?.children||[]){
@@ -7382,7 +7392,9 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
       // querySelectorAll on that element sees only its descendants.
       const children=root.querySelectorAll(sel);
       for(const el of root.matches(sel)?[root,...children]:children){
-        if(visited557.has(el)||el.closest('#pc-grid,#dex-grid'))continue;
+        // Treat a scrollable tray as a single visible area. Its clipped
+        // options are outside the viewport even if their own rect isn't.
+        if(visited557.has(el)||el.closest('#pc-grid,#dex-grid')||team&&el.parentElement?.closest('.pc-sticky'))continue;
         visited557.add(el);
         const widget=el.closest('[data-pcp]')?.dataset.pcp;
         const dispatch=el.hasAttribute('data-batch8');
@@ -7410,19 +7422,19 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
         }
         return right>=w+6?Math.floor(right-w-1):null;
       };
-      for(const y of new Set(choices.map(p=>p.y))){
+      const end=Math.floor(bottom)-8;
+      const starts=new Set(choices.map(p=>p.y));
+      for(const r of teamRects)if(r.bottom>0&&r.bottom<end)starts.add(Math.ceil(r.bottom+1));
+      for(const y of starts)if(y+h<=end){
         const x=gapAt(y,y+h);
-        if(x!==null)return FDC=limit(x,y);
+        if(x!==null)return FDC={x,y};
       }
-      // With all tools expanded the search bar may occupy the top few
-      // pixels of the only gap. Keep the largest usable scrolling area.
-      if(canFit){
-        const bottom=innerHeight-8;
-        const starts=new Set(teamRects.map(r=>Math.ceil(r.bottom+1)).filter(y=>y>bottom-h&&bottom-y>=h/2));
-        for(const y of [...starts].sort((a,b)=>a-b)){
-          const x=gapAt(y,bottom);
-          if(x!==null)return FDC={x,y,fit:{max:bottom-y,full:h}};
-        }
+      // Search and quick filters can span the entire row. A user opening
+      // the tools can scroll the panel below them, including in medium mode.
+      if(canFit)for(const y of [...starts].sort((a,b)=>a-b)){
+        if(end-y>=h||end-y<Math.min(160,h/2))continue;
+        const x=gapAt(y,end);
+        if(x!==null)return FDC={x,y,fit:{max:end-y}};
       }
     }
     return FDC=choices[costs.indexOf(Math.min(...costs))];
@@ -7435,12 +7447,27 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
     if(same&&line.style.getPropertyPriority(key)==='important')return;
     line.style.setProperty(key,value,'important');
   }
+  let dock694=null;
+  function reserveTeam694(px){
+    // The native mini team is a sibling of the app, not a team descendant.
+    const target=px?document.body:null;
+    if(dock694&&dock694!==target){
+      dock694.removeAttribute('data-pcp-dock694');
+      dock694.style.removeProperty('--pcp-gap694');
+    }
+    dock694=target;
+    if(target&&target.style.getPropertyValue('--pcp-gap694')!==px+'px'){
+      target.style.setProperty('--pcp-gap694',px+'px');
+      target.setAttribute('data-pcp-dock694','');
+    }
+  }
   function applyPos(){
     const box=(POSOK||POS)?hudBounds466():null;
     const sc566=!MINI&&line.scrollHeight>line.clientHeight;
     if(line.classList.contains('scrollable')!==sc566)line.classList.toggle('scrollable',sc566);
     if(!box)return;
     const d=POS||freeDefault(box);
+    if(dock694||d.reserve)reserveTeam694(box.width&&box.height&&d.reserve);
     if(d.fit)placeStyle443('max-height',d.fit.max+'px');
     else if(teamFit653)line.style.removeProperty('max-height');
     teamFit653=d.fit||null;
@@ -7463,6 +7490,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
     if(!POS&&(!positioned||changed))applyPos();
   }
   // 拖动（手指和鼠标都行），拖到哪记到哪，始终留在屏幕里；拖动不算点击
+  cleanup588(()=>reserveTeam694(0));
   onGlobal588(line,'pcp-hud-layout',applyPos);
   // Game dialogs can hide the HUD while its position is being calculated.
   // Measure again once it has a real box, preserving an explicit drag position.
@@ -7471,13 +7499,18 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
     const resize=observe588(ResizeObserver,([entry])=>{
       if(dead()||!line.isConnected){resize.disconnect();return}
       const box=entry.contentRect,stamp=box.width+'x'+box.height;
-      if(!box.width||!box.height){lastBox='';return}
+      if(!box.width||!box.height){lastBox='';if(dock694)reserveTeam694(0);return}
       if(stamp===lastBox||dg||rz)return;
       lastBox=stamp;applyPos();
     });
     resize.observe(line);
   }
   onWin('pcp-panel140',()=>{if(!POS&&!dg&&!dead()){FDC=null;applyPos()}});
+  const clearTeam694=()=>{
+    if(POS||dg||rz||MINI||dead()||document.hidden||!el588('screen-team')?.classList.contains('active'))return;
+    FDC=null;applyPos();
+  };
+  onWin('pcp-quick-layout',clearTeam694);
   // A scroll can put the confirmation under the HUD after the picker is drawn.
   let avoidFrame300=0;
   onWin('scroll',()=>{
@@ -7544,7 +7577,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
     if(dg.moved){dragged=true;if(!POS){const r=line.getBoundingClientRect();POS={x:r.left,y:r.top}}if(POS){try{window.__pcpPlaceReset&&window.__pcpPlaceReset()}catch(err){swallow588('hud.reset',err)}stSet({pcpToastPos:POS});try{localStorage.setItem('pcpToastPos',JSON.stringify(POS));}catch(err){swallow588('hud.store',err)}}setTimeout(()=>{dragged=false},50)}dg=null};
   onGlobal588(line,'pointerup',endDrag);onGlobal588(line,'pointercancel',endDrag);onWin('pointerup',endDrag,true);
   // 0.2.9.3：右下角的小三角可以拖着改大小。大一点多显示几行（按重要程度排），小一点少显示；大小记在扩展存储里
-  const ROWH=24,HMINW=56,HMINR=3,HCOLW=72,HCOLH=44;let HSHR=false,HSZ0=null;const defSize=()=>({w:Math.min(innerWidth-16,440),h:innerWidth<=480?11*20+48:7*ROWH+48});let HSZ=defSize(),HMAN=false;stGet('pcpHudSize').then(o=>{const v=o&&o.pcpHudSize;if(v&&Number.isFinite(v.w)&&Number.isFinite(v.h)){HSZ=v;HMAN=true;applySize();refresh().catch(()=>{})}});
+  const ROWH=24,HMINW=56,HMINR=3,HCOLW=72,HCOLH=44;let HSHR=false,HSZ0=null;const defSize=()=>({w:Math.min(innerWidth-16,440),h:innerWidth<=480?11*20+48:7*ROWH+48});let HSZ=defSize(),HMAN=false;stGet('pcpHudSize').then(o=>{const v=o&&o.pcpHudSize;if(v&&Number.isFinite(v.w)&&Number.isFinite(v.h)){HSZ=v;HMAN=true;if(hudPage418==='screen-team')raidHud416?.();applySize();refresh().catch(()=>{})}});
   const grip=document.createElement('span');grip.setAttribute('data-pcp','hudgrip');grip.textContent='◢';grip.title='拖这里改大小';
   Object.assign(grip.style,{position:'absolute',right:'0',bottom:'0',width:'24px',height:'24px',display:'flex',alignItems:'flex-end',justifyContent:'flex-end',padding:'0 2px 1px 0',boxSizing:'border-box',fontSize:'12px',color:'#9ec1ff',cursor:'nwse-resize',touchAction:'none',opacity:'.85'});
   function fitSize(v){const mw=Math.min(HMINW,innerWidth-8),mh=Math.min(30,innerHeight-8);return {w:Math.max(mw,Math.min(innerWidth-8,Math.round(v.w))),h:Math.max(mh,Math.min(innerHeight-8,Math.round(v.h)))}}
@@ -7622,6 +7655,9 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
 [data-pcp=minbar][data-mode]:not(.mini){border-color:rgba(128,158,255,.28)!important;
   background:linear-gradient(180deg,rgba(26,33,56,var(--pcp-op,.86)),rgba(20,25,43,var(--pcp-op,.86)))!important}
 [data-pcp=minbar][data-mode].mini{border-color:rgba(128,158,255,.28)!important;background:linear-gradient(135deg,#1c2440,#12172a)!important}
+body[data-pcp-dock694] #screen-team.active::before{display:block;content:"";height:var(--pcp-gap694);position:sticky;top:var(--topbar-h,0px);background:var(--bg);z-index:29}
+body[data-pcp-dock694] #team-mini{top:calc(var(--topbar-h,0px) + var(--pcp-gap694))}
+body[data-pcp-dock694] #screen-team .pc-sticky{top:calc(var(--topbar-h,0px) + var(--pcp-gap694) + var(--mini-h,0px))}
 [data-pcp-maximize] :is(select,button):focus-visible,[data-pcp-ug-toggle]:focus-visible{
   outline:2px solid #a9c6ff;outline-offset:2px}`;
 
@@ -19078,6 +19114,9 @@ const now=Date.now();
     const esc679=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     const quickBusy680=()=>feedBusy576||switchingTeam679||teamSorting680()||!!document.querySelector('#modal-root.open');
     const gridObs=observe588(window.MutationObserver,()=>{if((tasteBadgeOn||pickedUid)&&!quickBusy680())stampVisibleCells()});
+    const barSize694=typeof ResizeObserver==='function'?observe588(ResizeObserver,()=>{
+      if(bar?.isConnected&&!quickBusy680())window.dispatchEvent(new Event('pcp-quick-layout'));
+    }):null;
     function tasteInfo680(m,s,care){
       if(!m||!s||!care?.taste)return null;
       // An immutable slim row changes with level, moves and taste.
@@ -19130,6 +19169,7 @@ const now=Date.now();
       for(const n of document.querySelectorAll('#screen-team [data-pcp-pick679]'))n.removeAttribute('data-pcp-pick679');
     }
     function teardownQuick(){
+      barSize694?.disconnect();
       gridObs.disconnect();
       modalCloseObs680?.disconnect();modalCloseObs680=null;
       if(qFrame){cancelFrame588(qFrame);qFrame=0}
@@ -19234,7 +19274,7 @@ const now=Date.now();
       const grid=screen?.querySelector('#pc-grid'),search=screen?.querySelector('#pc-search');
       if(!screen||!grid||!search){
         gridObs.disconnect();grid693=slots693=null;
-        if(bar){bar.remove();bar=null;tray=null;lastSig=''}
+        if(bar){barSize694?.disconnect();bar.remove();bar=null;tray=null;lastSig=''}
         return;
       }
       if(!document.getElementById('pcp-q679-style')){
@@ -19265,6 +19305,7 @@ const now=Date.now();
         bar.append(row,tray);
         const anchor=screen.querySelector('.pc-filters')||search;
         anchor.after(bar);
+        barSize694?.disconnect();barSize694?.observe(bar);
         bar.onclick=e=>{
           const cap=e.target.closest?.('button[data-qtab679]');
           if(cap&&e.isTrusted){
@@ -19364,7 +19405,11 @@ const now=Date.now();
       if(tasteBadgeOn||pickedUid)stampVisibleCells();
       else clearCellMarks();
     }
-    watchScreen('screen-team',syncQuick,'.pc-filters,#pc-grid');
+    function syncQuickPage694(){
+      raidHud416?.();
+      syncQuick();
+    }
+    watchScreen('screen-team',syncQuickPage694,'.pc-filters,#pc-grid');
     // watchScreen remounts on return, including saves received on other pages.
     onWin('pcp-save-ready',()=>{
       if(!document.hidden&&!paused&&!pureAFK&&el588('screen-team')?.classList.contains('active'))queueQuick();

@@ -84,7 +84,10 @@ function trial(src){
   }
   ctx.POS=null;ctx.innerWidth=390;ctx.raidView416=true;ctx.hudPage418='raid';w=120;h=32;
   for(gap of [null,{width:200,left:80,top:30}]){api.clear();api.place();record()}
-  ctx.MINI=false;api.place();record();
+  // That historical build cached placement by dimensions alone. Compare
+  // its fresh expanded position against today's automatic invalidation
+  // when a clock and the expanded panel happen to have the same size.
+  ctx.MINI=false;if(src===base)api.clear();api.place();record();
   return {states,cold,idle,stableLayout,active,layout};
 }
 const candidate=patched();
