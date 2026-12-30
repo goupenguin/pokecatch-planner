@@ -5,6 +5,7 @@
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
 |REL71|6.5.71 闪光 七期 队列 交换 预报 多标签 切页|chrome/app.js chrome/game.js|QA-REL71.md QA-WILD719.md QA-NPC718.md QA-LIFE720.md|
+|WILD722|WILD719 闪光狙击 排序 图鉴编号 稀有度 改选 同次遇怪|chrome/app.js|tests/wild722.ui.cjs tests/wild719.ui.cjs tests/period479.test.cjs QA-WILD722.md|
 |WILD719|WILD717 WILD690 闪光狙击 七期 候选排序 队列 预约 改选 清空|chrome/app.js|tests/wild719.ui.cjs tests/wild690.ui.cjs tests/period479.test.cjs QA-WILD719.md|
 |LIFE720|PLAN693 连续切页 控件 释放 监听器 内存 定时器 路由 复用|chrome/game.js|tests/life720.ui.cjs QA-LIFE720.md|
 |NPC718|PLAN693 NPC482 TRADE027 NPC 交换 报价 上架 预报 迟到 缓存 跨时段|chrome/game.js chrome/core.js chrome/idle416.js chrome/market221.js chrome/save-worker.js|tests/npc718.test.cjs tests/npc718-native.ui.cjs tests/npc482.ui.cjs tests/npc482.test.cjs QA-NPC718.md|

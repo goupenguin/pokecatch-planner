@@ -54,7 +54,7 @@ async function run(browser,width,height){
     for(const order of ['odds','rare','number','time','smart']){
       await page.selectOption('#ws-sort',order);
       const values=await page.locator('.wild-grid .wild-row').evaluateAll(nodes=>nodes.map(n=>({
-        id:+n.dataset.wid,odds:+n.querySelector('[data-catch505]')?.innerText.match(/单球 ([\d.]+)/)?.[1],left:+n.innerText.match(/还差 (\d+) 只/)?.[1]})));
+        id:PCP_APP.data().species.sp[n.dataset.wid]?.b||+n.dataset.wid,odds:+n.querySelector('[data-catch505]')?.innerText.match(/单球 ([\d.]+)/)?.[1],left:+n.innerText.match(/还差 (\d+) 只/)?.[1]})));
       assert(values.length>=2);
       const key=({number:'id',odds:'odds',time:'left'})[order];
       if(key)assert(values.every((x,i,a)=>!i||(order==='odds'?x[key]<=a[i-1][key]:x[key]>=a[i-1][key])),JSON.stringify(values));

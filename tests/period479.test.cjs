@@ -72,7 +72,7 @@ function createHarness() {
     'wildLocation', 'wildPhaseAt', 'condition103', 'wildConditions', 'wildLabels', 'rowCanKeep679', 'wildCounts',
     'wildTabs', 'wildFallback', 'wildOrder',
     'wildOwnerOk479', 'wildReachable479', 'wildRowForms479', 'wildFormState479', 'wildAnalyzeRows479',
-    'wildOwnedRarity479', 'wildRankOwned479', 'wildOwnedBasis479', 'findNextWildGap479', 'wildPeriodEmpty479',
+    'wildDex722', 'wildChance722', 'wildOwnedRarity479', 'wildRankOwned479', 'wildOwnedBasis479', 'findNextWildGap479', 'wildPeriodEmpty479',
     'wildHighlights', 'wildRow', 'wildRoutes', 'wildRescueMarkup516', 'quickWildFilters', 'wildSort719', 'wildSortBar719', 'wildResults', 'updateWildResults', 'wildEntryText',
     'previewFor', 'waitTabs312', 'waitWild311', 'stopOrdinary506', 'ordinaryPanel506', 'wildPanel'
   ];
