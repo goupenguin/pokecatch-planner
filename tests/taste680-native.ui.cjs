@@ -47,7 +47,7 @@ require('./page407.cjs')(async(page,errors)=>{
  assert.match(await cmp.innerText(),/↓速度/);
  assert(await cmp.evaluate(x=>x.scrollWidth<=x.clientWidth+1&&x.getBoundingClientRect().right<=innerWidth+1));
 
- for(const mode of ['方块','首领']){
+ for(const mode of ['方块','首领','糖厂']){
    const btn=cmp.getByText(mode,{exact:true});
    await btn.tap();
    await page.waitForFunction(label=>{
@@ -55,11 +55,32 @@ require('./page407.cjs')(async(page,errors)=>{
      if(!s)return false;
      const bs=[...s.querySelectorAll('div b')].map(x=>x.textContent);
      return bs.length===4&&bs.every(x=>x&&!/NaN|undefined/.test(x))&&s.textContent.includes(label);
-   },mode==='方块'?'今日方块':'固拉多',{timeout:20000}).catch(async e=>{
+   },mode==='方块'?'今日方块':mode==='糖厂'?'今日糖厂':'固拉多',{timeout:20000}).catch(async e=>{
      console.error('DEBUG',mode,await cmp.innerText());
      throw e;
    });
  }
+ const scores=await cmp.locator('div b').allTextContents();
+ const posted=await page.evaluate(()=>posts725.length);
+ assert.equal(posted,4);
+ const candy=cmp.getByText('糖厂',{exact:true});
+ await candy.tap();await candy.waitFor();
+ assert.deepEqual(await cmp.locator('div b').allTextContents(),scores);
+ assert.equal(await page.evaluate(()=>posts725.length),posted);
+ // A stale click must not start a replay when a storage read finishes after closing.
+ await page.evaluate(()=>{
+   const local=browser.storage.local,get=local.get;
+   local.get=keys=>Array.isArray(keys)&&keys.some(k=>k.startsWith('pcpCandyReplay404_'))?
+     new Promise(resolve=>{window.unblock725=()=>{local.get=get;resolve({})}}):get(keys);
+ });
+ await candy.tap();await page.waitForFunction(()=>!!window.unblock725);
+ await fold.locator('> summary').tap();
+ await page.waitForFunction(()=>document.querySelector('[data-taste680]').textContent.includes('已停止试算'));
+ await page.evaluate(()=>unblock725());
+ await fold.locator('> summary').tap();
+ await candy.tap();await candy.waitFor();
+ assert.deepEqual(await cmp.locator('div b').allTextContents(),scores);
+ assert.equal(await page.evaluate(()=>posts725.length),posted);
  // Close fold cleanly
  await fold.locator('> summary').tap();
 
@@ -74,9 +95,14 @@ require('./page407.cjs')(async(page,errors)=>{
  assert.equal(await page.evaluate(()=>window.unwanted680),0);
  assert.equal(await page.evaluate(()=>localStorage.getItem('gachamon-save-v1')),before);
  assert.deepEqual(errors,[]);
- console.log('PASS taste680 native',process.env.ENGINE407||'chromium',width,'4-build bloc+boss fallback, minus-speed preserved, no writes/clicks');
+ console.log('PASS taste680 native',process.env.ENGINE407||'chromium',width,'bloc+boss+candy, repeat and late read after close, minus-speed preserved, no game writes/clicks');
 },{width,height:width===390?844:width===820?1180:800,mini:true,prepare407:async page=>{
   await page.evaluate(()=>{
+    window.posts725=[];
+    window.Worker=class extends Worker{postMessage(d,...args){
+      if(d?.experiment?.mode==='candy'&&d.experiment.mons?.[0]?.u===501)posts725.push(d.experiment.paired403);
+      return super.postMessage(d,...args);
+    }};
     const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris'}).format(Date.now());
     const d=new Date(day+'T12:00Z');d.setUTCDate(d.getUTCDate()-((d.getUTCDay()+5)%7));
     const tuesday=d.toISOString().slice(0,10);

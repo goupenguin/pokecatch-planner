@@ -1266,16 +1266,19 @@ F.summary414=fs=>{
   const lead=r.typical==null?'平均 '+Number(r.average.toFixed(2)):'最常到 '+r.typical;
   return lead+' 层 · 到 90 层 '+r.at90+'/'+r.n+' 次';
 };
+// A replay starts on floor 1 and stops after at most 20,000 worker steps.
+// Reject impossible stored counters before walking the reward schedule.
+const replayFloor725=f=>Number.isInteger(f)&&f>=0&&f<=20000;
 F.settle314=(team,r,n)=>{
-  if(r.floors?.length!==n||r.receipts?.length!==n)return null;
+  if(!n||!Array.isArray(r?.floors)||!Array.isArray(r.receipts)||r.floors.length!==n||r.receipts.length!==n)return null;
   const paid=new Map(),totals={'exp-candy-xl':0,'exp-candy-big':0,'rare-candy':0};
   for(let j=0;j<n;j++){
     const f=r.floors[j],got=r.receipts[j];
-    if(!Number.isInteger(f)||f<0||!got)return null;
+    if(!replayFloor725(f)||!got||typeof got!=='object'||Array.isArray(got))return null;
     if(!paid.has(f))paid.set(f,F.predictRewards(f));
     const pay=paid.get(f);
     for(const k in totals){
-      if((pay[k]||0)!==(got[k]||0))return null;
+      if((pay[k]||0)!==(got[k]??0))return null;
       totals[k]+=pay[k]||0;
     }
   }
@@ -1316,7 +1319,7 @@ F.replay404=(snap,mons,day,type,n,storage)=>{
     mons.map(m=>[m.u,m.i,m.l,m.r,!!m.s,m.b||[],m.taste?.h,stats.map(k=>m.taste?.up?.[k]||0)])]);
   const key=P.inputHash(sig)+'-'+P.inputHash([...sig].reverse().join(''));
   const name='pcpCandyReplay404_'+key;
-  const valid=(r,count)=>Array.isArray(r?.floors)&&Array.isArray(r?.receipts)&&count>0&&count<=256&&F.settle314(mons,r,count);
+  const valid=(r,count)=>count>0&&count<=256&&F.settle314(mons,r,count);
   let prefix=null,indexed=false,settled=null;
   function history(row,size){
     const value={floors:row.floors.slice(0,size),receipts:row.receipts.slice(0,size).map(x=>({...x}))};
@@ -1420,6 +1423,18 @@ F.final314=(res,results,ref=res.graduation654,by)=>{
     graduation654:F.comparison654(ref,rows),before495:res.before495,...(res.full?{full:res.full}:{}),...(res.wall679?{wall679:res.wall679}:{}),
     trials314:win.floors.length,light314:win.floors.length<32,deep314:!!res.deep314||win.floors.length>=32,rows314:rows.map(({team,floors})=>({team,floors})),...win};
 };
+function matchesWinner725(r){
+  const first=r.rows314?.[0],n=r.trials314;
+  if(![12,32,256].includes(n)||!Array.isArray(r.floors)||r.floors.length!==n||
+     !Array.isArray(first?.floors)||first.floors.length!==n||!F.same654(r.team,first.team))return false;
+  let sum=0,lo=Infinity,hi=0;
+  for(let i=0;i<n;i++){
+    const f=r.floors[i];
+    if(!replayFloor725(f)||f!==first.floors[i])return false;
+    sum+=f;lo=Math.min(lo,f);hi=Math.max(hi,f);
+  }
+  return r.avg===sum/n&&r.lo===lo&&r.hi===hi;
+}
 // One decision for the native picker and the training hub. A current verified
 // training result can include additional challengers. Never compare unlike
 // sample sizes by their raw mean, or replace a long run with a shorter one.
@@ -1430,14 +1445,11 @@ F.daily654=(snap,type,plans,proof,checked)=>{
   if(currentType&&currentType!==type)return null;
   const measured=checked===undefined?P.checkedTeam403(snap,'candy',type,null,proof):checked;
   const pick=measured?.floors?.length===measured?.trials314&&measured?.trials314?measured:null;
-  const entry=plans?.[plans?.['last|candy|'+type]?.key],r=entry?.res,first=r?.rows314?.[0];
+  const entry=plans?.[plans?.['last|candy|'+type]?.key],r=entry?.res;
   const current=r&&(r.eventSignature===P.eventSignature(snap,'candy')||
     r.before495!==undefined&&P.savedCandy495(snap,r.team)&&r.eventSignature===P.eventSignature(snap,'candy',r.before495));
   if(!current||r.kind!=='candy'||r.type!==type||r.preview314||r.pending314||r.failed314||
-      ![12,32,256].includes(r.trials314)||!Array.isArray(r.floors)||r.floors.length!==r.trials314||
-      !Array.isArray(first?.floors)||first.floors.length!==r.trials314||
-      !r.floors.every((f,i)=>Number.isInteger(f)&&f>=0&&f===first.floors[i])||
-      r.avg!==r.floors.reduce((a,b)=>a+b,0)/r.trials314||!F.same654(r.team,first.team)||
+      !matchesWinner725(r)||
       !r.stamp150||r.stamp150!==P.candyStamp150(snap,r.team)||
       !P.eventDaily(snap,'candy').left||P.raidGuard106(snap).held.some(id=>r.team.some(u=>String(u)===String(id))))return pick||null;
   if(pick){

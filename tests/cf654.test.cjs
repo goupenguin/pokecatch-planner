@@ -96,6 +96,16 @@ for(const n of [12,32,256]){
 const mismatch={...res,rows314:[{team:res.team,floors:[91,...res.floors.slice(1)]}]};
 assert(!F.daily654(snap,'rock',{...plans,k:{res:mismatch}},null));
 assert.deepEqual(F.daily654(snap,'rock',{...plans,k:{res:mismatch}},weak).team,weak.team);
+for(const invalid of [{lo:1},{hi:999},{floors:Array(12),avg:0,lo:0,hi:0}]){
+  assert(!F.daily654(snap,'rock',{...plans,k:{res:{...res,...invalid}}},null));
+}
+for(const receipt of [true,[],42,'ok',{'rare-candy':NaN}]){
+  assert(!F.settle314(old,{floors:Array(12).fill(0),receipts:Array(12).fill(receipt)},12));
+}
+assert(F.settle314(old,{floors:[0],receipts:[{}]},1));
+const predict725=F.predictRewards;
+F.predictRewards=()=>assert.fail('invalid floors must not walk the reward schedule');
+try{assert(!F.settle314(old,{floors:[20001],receipts:[{}]},1))}finally{F.predictRewards=predict725}
 assert.deepEqual(F.daily654(saved,'rock',null,deep).team,target);
 const challenger=target.slice().reverse();
 const deepRes=F.final314(base,[run(old,92,32),run(challenger,90,32),run(target,92,32)],ref);

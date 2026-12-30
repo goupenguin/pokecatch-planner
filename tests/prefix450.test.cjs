@@ -53,4 +53,34 @@ for(const [name,patch] of [
 }
 check('unmarked',input(12,{floors:partial.floors,receipts:partial.receipts}),base.result,12);
 assert.deepEqual(errors,[]);
+// One account, one ordered six. A 256-trial manual comparison consumes only
+// the 224 trials missing from its 32-trial record. Reopening costs no trials.
+const manual=PCF.replay404(snap,mons,day,type,256,{set:o=>Object.assign(saved,structuredClone(o))});
+assert(manual.record(full.result));
+const cached=PCF.replay404(snap,mons,day,type,256,{set:o=>Object.assign(saved,structuredClone(o))});
+assert.equal(cached.load(saved),32);
+const later=run(input(256,cached.prefix)),direct=run(input(256));
+assert.equal(later.trials,224);assert.equal(direct.trials,256);
+for(const key of ['floors','receipts','doubles'])assert.deepEqual(later.result[key],direct.result[key]);
+assert(cached.record(later.result));
+for(const n of [12,32,256]){
+  const row=PCF.replay404(snap,mons,day,type,n);
+  assert.equal(row.load(saved),n);
+  const measured=row.settled||PCF.settle314(mons,row.prefix,n);
+  assert.deepEqual(measured.floors,direct.result.floors.slice(0,n));
+  assert.deepEqual(row.prefix.receipts,direct.result.receipts.slice(0,n));
+}
+const key=(s=snap,t=mons,d=day,a=type)=>PCF.replay404(s,t,d,a,32).name;
+assert.equal(key({...snap,readAt:22,money:333},mons.map(m=>({...m,x:2098}))),cached.name);
+for(const update of [{seed:{id:99,since:1}},{seed:{id:7,since:2}},{buddy:mons[0].u},
+  {story:{...snap.story,unlocked:47}},{dexCaught:[6]},{dexShiny:[6]}]){
+  assert.notEqual(key({...snap,...update}),cached.name);
+}
+assert.notEqual(key(snap,mons,day,'steel'),cached.name);
+assert.notEqual(key(snap,mons,'2026-12-24'),cached.name);
+assert.notEqual(key(snap,mons.slice().reverse()),cached.name);
+for(const change of [{l:93},{r:5},{s:1},{b:['test']},{taste:{h:'spe',up:{spa:12}}},{taste:{h:'atk',up:{spa:13}}}]){
+  assert.notEqual(key(snap,mons.with(0,{...mons[0],...change})),cached.name);
+}
+console.log('PASS CF725 32 + 224 = 256, all receipts and doubles, 12/32/256 warm, day/owner/theme/difficulty/buddy/dex/team changes');
 console.log('PASS prefix450: 4→12, 12→32, storage round trip, foreign and unmarked prefixes');
