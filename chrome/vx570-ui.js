@@ -566,15 +566,20 @@ function tradeListingAdvisor(snap, D){
 }
 
 /* ---------- 4b. PLAN679: Late-Game Living Shiny Bag Goal + Reverse 120m Trade Matcher ---------- */
-const tradeUiState679 = { selectedUid: '', targetReg: 'all', targetQuery: '', showBand2: false };
+let tradeUiState679, tradeUiKey693;
 function shinyGoalKey679(snap){
   const owner = G.PCP?.ugOwner?.(snap) || '';
   return owner ? 'pcp-shiny-goal679-' + owner : 'pcp-shiny-goal679';
 }
 function readShinyGoal679(snap){
+  const key=shinyGoalKey679(snap);
+  if(key!==tradeUiKey693){
+    tradeUiKey693=key;
+    tradeUiState679={selectedUid:'',targetReg:'all',targetQuery:'',showBand2:false};
+  }
   let goalMode = 'live1', protectRank = 1, protectFav = true, protectTaste = true;
   try{
-    const raw = localStorage.getItem(shinyGoalKey679(snap)) || localStorage.getItem('pcp-shiny-goal679');
+    const raw = localStorage.getItem(key);
     if(raw && ['fam1', 'live1', 'live2'].includes(raw)) goalMode = raw;
     const praw = localStorage.getItem('pcp-trade-prot679');
     if(praw){
@@ -589,13 +594,12 @@ function readShinyGoal679(snap){
 function writeShinyGoal679(snap, patch = {}){
   const cur = readShinyGoal679(snap);
   const next = { ...cur, ...patch };
-  if(['fam1', 'live1', 'live2'].includes(next.goalMode)){
+  if(patch.goalMode!==undefined&&['fam1', 'live1', 'live2'].includes(next.goalMode)){
     const k = shinyGoalKey679(snap);
     try{
-      localStorage.setItem('pcp-shiny-goal679', next.goalMode);
       localStorage.setItem(k, next.goalMode);
       const api = G.browser || G.chrome;
-      api?.storage?.local?.set?.({ [k]: next.goalMode, 'pcp-shiny-goal679': next.goalMode });
+      api?.storage?.local?.set?.({ [k]: next.goalMode });
     }catch(e){G.PCPD?.swallow?.('pref.write', e)}
   }
   if(patch.protectRank !== undefined || patch.protectFav !== undefined || patch.protectTaste !== undefined){
@@ -723,25 +727,29 @@ function livingShinyCard679(snap, D, wildRows = []){
 }
 
 /* ---------- 5. Settings Quick-5 Hub + Pref Export/Import + Cloud Diff Bar ---------- */
-function exportPrefs(){
+function exportPrefs(snap){
   const out = { format: 'pcp-prefs-v1', exportedAt: new Date().toISOString(), prefs: {} };
   try{
     for(const k of PREF_ALLOWLIST){
-      const v = localStorage.getItem(k);
+      // Portable settings contain the active preference, never its owner key.
+      const v = localStorage.getItem(k==='pcp-shiny-goal679'?shinyGoalKey679(snap):k);
       if(v !== null) out.prefs[k] = v;
     }
   }catch(_){return JSON.stringify(out,null,2)}
   return JSON.stringify(out, null, 2);
 }
 
-function importPrefs(jsonText){
+function importPrefs(jsonText,snap){
   const obj = JSON.parse(String(jsonText || ''));
   if(!obj || obj.format !== 'pcp-prefs-v1' || !obj.prefs || typeof obj.prefs !== 'object')
     throw Error('无效的偏好配置格式（需要 pcp-prefs-v1）');
   let applied = 0;
   for(const k of PREF_ALLOWLIST){
     if(Object.hasOwn(obj.prefs, k) && typeof obj.prefs[k] === 'string' && obj.prefs[k].length <= 2000){
-      localStorage.setItem(k, obj.prefs[k]);
+      if(k==='pcp-shiny-goal679'){
+        if(!['fam1','live1','live2'].includes(obj.prefs[k]))continue;
+        writeShinyGoal679(snap,{goalMode:obj.prefs[k]});
+      }else localStorage.setItem(k, obj.prefs[k]);
       applied++;
     }
   }

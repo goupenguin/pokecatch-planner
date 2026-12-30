@@ -428,35 +428,6 @@ function sameMon123(a,b){
   return Object.keys(b).length===count;
 }
 let restMemo583=null;
-function sameTaste583(a,b){
-  if(a===b)return true;
-  if(!a||!b||typeof a!=='object'||typeof b!=='object')return false;
-  if(a.n!==b.n||a.h!==b.h)return false;
-  if(!a.up&&!b.up&&!a.sw&&!b.sw){
-    let ca=0,cb=0;
-    for(const k in a){ca++;if(a[k]!==b[k])return false}
-    for(const _ in b)cb++;
-    return ca===cb;
-  }
-  return JSON.stringify(a)===JSON.stringify(b);
-}
-function sameMonNoXp583(a,b){
-  if(a===b)return true;
-  if(!a||!b)return false;
-  if(a.u!==b.u||a.i!==b.i||a.l!==b.l||a.s!==b.s||a.r!==b.r||a.w!==b.w||a.td!==b.td||a.fav!==b.fav||a.c!==b.c)return false;
-  let ca=0,cb=0;
-  for(const k in a){
-    ca++;
-    if(k==='x')continue;
-    const x=a[k],y=b[k];
-    if(x!==y){
-      if(k==='taste'){if(!sameTaste583(x,y))return false}
-      else if(!x||!y||typeof x!=='object'||typeof y!=='object'||JSON.stringify(x)!==JSON.stringify(y))return false;
-    }
-  }
-  for(const _ in b)cb++;
-  return ca===cb&&('x' in a)===('x' in b);
-}
 function fingerprints110(snap,quiet=false,worker174=false,blocks639=false,patch639=null){
   const {imul,floor}=Math;
   let a=0x12345678,b=0x9abcdef0,c=0x23456789,d=0x89abcdef;
@@ -494,7 +465,7 @@ function fingerprints110(snap,quiet=false,worker174=false,blocks639=false,patch6
       let onlyXp=k<mons.length;
       if(onlyXp){
         for(let i=k;i<mons.length;i++){
-          if(mons[i]!==prior.mons[i]&&!sameMonNoXp583(mons[i],prior.mons[i])){onlyXp=false;break}
+          if(mons[i]!==prior.mons[i]&&!PCP.sameMonNoXp583(mons[i],prior.mons[i])){onlyXp=false;break}
         }
       }
       if(onlyXp){reuseCalc=true;c=prior.c;d=prior.d}
