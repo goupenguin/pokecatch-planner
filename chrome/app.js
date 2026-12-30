@@ -383,6 +383,7 @@ pcpAppBus588.on(document,'click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;pcpAppBus588.on(document,'click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b||b.disabled||b.getAttribute('aria-disabled')==='true')return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(e){report588('bridge.reset',e)}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   pcpAppBus588.on(window,'message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['6.5.76','今日待办优先限时机会和本人预约，返回时恢复筛选与位置。糖厂列出可用替补，培育屋领回前防误交换，逐只确认回盒。'],
   ['6.5.75','糖厂保留已测更好阵容和深度复核结果，口味试算复用相同对局。合练共用背包，双属性升阶提示手选宝石，方块调整后备只复算受影响的阵容。'],
   ['6.5.74','大箱子开关口味标时只更新可见格和上场队员。快筛保留键盘焦点，切页换号后清掉旧名单。修复面板暂时读不到扩展存储时的报错。'],
   ['6.5.73','省电时遇到异色或首领会提前复查。存档或标签页冲突会撤销之前等待的操作。超级石提醒只核对近期时段需要的库存。'],

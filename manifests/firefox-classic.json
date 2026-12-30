@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "6.5.75",
-  "description": "糖厂保留已测更好阵容和深度复核结果，口味试算复用相同对局。合练共用背包，双属性升阶提示手选宝石，方块调整后备只复算受影响的阵容。",
+  "version": "6.5.76",
+  "description": "今日待办优先限时机会和本人预约，返回时恢复筛选与位置。糖厂列出可用替补，培育屋领回前防误交换，逐只确认回盒。",
   "browser_specific_settings": {
     "gecko": {
       "id": "{b527ddfa-b202-4855-9cf2-3094e3c1ab10}",
