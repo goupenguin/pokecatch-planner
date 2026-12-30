@@ -23159,6 +23159,12 @@ const now=Date.now();
       else host.prepend(penReturnBar679);
     }
   }
+  function candyStart708(host,day){
+    const from=Number(host.querySelector('[data-cr-from].on')?.dataset.crFrom||1);
+    const type=host.querySelector('.cr-type .type[data-type],.cr-hero .type[data-type]')?.dataset.type||
+      (DAY.candy?.day===day?DAY.candy.type:null);
+    return {day,from,type};
+  }
   function mount224(host,s,refine){
     syncPenReturnBar679(host,s);
     const day=dayL(),last=s.candy?.last,run=s.candy?.run;
@@ -23168,7 +23174,7 @@ const now=Date.now();
     const prior=last?.team?.length&&last.day&&last.type;
     const history=prior&&(last224||!run&&!current?.length);
     const ids=history?last.team:current;
-    const info=history?last:run||{day,from:Number(host.querySelector('[data-cr-from].on')?.dataset.crFrom||1),type:host.querySelector('.cr-type .type[data-type],.cr-hero .type[data-type]')?.dataset.type||(DAY.candy?.day===day?DAY.candy.type:null)};
+    const info=history?last:run||candyStart708(host,day);
     if(!card224){
       // Native redraws reuse any same-tag child at the same index and
       // strip its attributes and handlers. Keep the forecast a distinct
@@ -23208,9 +23214,13 @@ const now=Date.now();
     const requested=refine===32||refine===256?refine:12;
     function paint(data){
       if(!history&&!run&&s.autoSwitch===false&&mons.length===6&&data.floors.length>=12){
-        const current=x=>day===dayL()&&!x.candy?.run&&PCP.factoryDay108(x).left>0&&
-          host.querySelector('[data-cr-go]:enabled')&&!host.querySelector('[data-cr-stop]')&&JSON.stringify(x.eventTeams?.candy)===JSON.stringify(ids)&&
-          (x===s||JSON.stringify(PCF.experiment414(x,lineup441(x.mons,ids),day,info.type))===signature);
+        const current=x=>{
+          // Start floor and theme can change without producing a new save.
+          const live=candyStart708(host,day);
+          return !last224&&live.from===1&&live.type===info.type&&day===dayL()&&!x.candy?.run&&PCP.factoryDay108(x).left>0&&
+            host.querySelector('[data-cr-go]:enabled')&&!host.querySelector('[data-cr-stop]')&&JSON.stringify(x.eventTeams?.candy)===JSON.stringify(ids)&&
+            (x===s||JSON.stringify(PCF.experiment414(x,lineup441(x.mons,ids),day,info.type))===signature);
+        };
         check706('candy',host,s,signature,{experiment:{...experiment,autoSwitch:false}},current,off=>
           !!PCF.settle314(mons,off,12)&&gain706('candy',data.floors.slice(0,12),off.floors,s));
       }
