@@ -9405,14 +9405,38 @@ function nurseryStrip422(valid){
     if(window.__pcpPenLoanInfo679?.active===activePenLoanMons679)delete window.__pcpPenLoanInfo679;
     clearTimeout(penMsgTimer678);
   });
-  function buildActionBar678(snap){
+  function actionPlans730(snap){
+    // penMemo belongs to a single immutable save. Timers, messages and
+    // returning loans stay live without rescoring every box occupant.
+    const day=PCP.ugDate(),week=MEM.pcpCandyWeek,old=penMemo.actions;
+    if(old&&old.day===day&&old.week===week&&old.data===penData678&&old.archive===archive&&old.table===parentTable)return old;
     const mergedD={...(archive||{}),...(penData678||{}),nursery:penData678?.nursery||parentTable?.table||null};
-    const ditto=PCP.pickPensionDitto678?PCP.pickPensionDitto678(snap):{status:'none',free:0};
-    const lvPlan=PCP.pickPensionLevelers678?PCP.pickPensionLevelers678(snap,mergedD,undefined,{weekCandy:MEM.pcpCandyWeek,nursery:mergedD.nursery}):{open:1,used:0,free:0,picks:[]};
-    const shinyPlan=PCP.pickPensionShinyParents679?PCP.pickPensionShinyParents679(snap,mergedD):{free:0,picks:[],needDitto:false,ditto:null};
+    const pen=penMemo.pen,ditto=PCP.pickPensionDitto678(snap,pen);
+    let owned;
+    const opts={pen,ditto,weekCandy:week,nursery:mergedD.nursery,owned:()=>owned??=PCP.shinyOwned(snap)};
+    const lvPlan=PCP.pickPensionLevelers678(snap,mergedD,undefined,opts);
+    const shinyPlan=PCP.pickPensionShinyParents679(snap,mergedD,undefined,opts);
+    const pair=PCP.pichu.pensionParents207(snap,pen);
+    return penMemo.actions={day,week,data:penData678,archive,table:parentTable,mergedD,ditto,lvPlan,shinyPlan,pair};
+  }
+  function pairHint730(s,p,spN){
+    const parts=[];
+    if(!p.ditto)parts.push('缺百变怪，配对位普闪都行');
+    else parts.push((p.ditto>1?'第一只':'')+(p.pairShiny?'异色':'普通')+'百变怪配对，颜色不加成');
+    if(p.ids.length)parts.push('产蛋位 '+p.ids.map((id,i)=>(p.colors[i]?'异色':'普通')+spN(id)).join('、'));
+    else if(p.verified)parts.push('还缺产蛋亲本');
+    if(p.blocked.length)parts.push(p.blocked.map(([id,why])=>spN(id)+why).join('、'));
+    if((s.eggs?.length||0)>=(s.incubators||1))parts.push('槽已满，先腾位');
+    if(s.belue>0)parts.push('靛莓果只加成接下来 '+s.belue+' 颗新蛋');
+    if(s.eggServer)parts.push('闪光待孵化结算');
+    return parts.join(' · ');
+  }
+  function buildActionBar678(snap){
+    const {mergedD,ditto,lvPlan,shinyPlan,pair}=actionPlans730(snap);
     const loanMons=lvPlan.free>0?activePenLoanMons679(snap).slice(0,lvPlan.free):[];
     const spMap=(penData678?.species?.sp||archive?.species?.sp||parentTable?.species?.sp)||{};
     const spN=id=>spMap[id]?.n||('#'+id);
+    const pairHint=pairHint730(snap,pair,spN);
     const bCss='flex:0 1 auto;min-height:34px;padding:4px 9px;border-radius:8px;font:650 11.5px/1.35 system-ui;cursor:pointer;white-space:nowrap;border:1px solid ';
     const dittoLabel=ditto.status==='present'?'✅ 已放百变怪':ditto.status==='full'?'🧬 放百变怪（已满）':ditto.status==='none'?'🧬 无空闲百变怪':('🧬 一键放'+(ditto.mon?.s?'✨':'')+'百变怪');
     const dittoDis=penBusy678||ditto.status!=='ready';
@@ -9426,12 +9450,12 @@ function nurseryStrip422(valid){
     const stopBtn=penBusy678?`<button type="button" data-pcp-pen-stop678="1" style="${bCss}#ff8f8f66;background:#4a1d24;color:#ffd8dc">停止</button>`:'';
     const statusLine=penMsg678?`<div data-pcp-pen-status678="1" role="status" style="font-size:11.5px;color:#ffe49c;margin-top:3px;line-height:1.4">${escH(penMsg678)}</div>`:'';
     return {
-      ditto,lvPlan,shinyPlan,loanMons,
-      sig:[ditto.status,ditto.mon?.u||'',lvPlan.free,lvPlan.picks.map(p=>p.mon.u+':'+p.mon.l+':'+p.mon.r+':'+p.reason).join(','),shinyPlan.needDitto?1:0,shinyPlan.picks.map(p=>p.mon.u).join(','),loanMons.map(m=>m.u).join(','),penBusy678?1:0,penMsg678].join('|'),
+      ditto,lvPlan,shinyPlan,loanMons,pair,
+      sig:[ditto.status,ditto.mon?.u||'',dittoLabel,pairHint,lvPlan.free,preview,shinyPreview,returnBtn,penBusy678?1:0,penMsg678].join('|'),
       html:`<div data-pcp-pen-actions678="1" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:5px;padding-top:4px;border-top:1px solid #ffffff16">`+
         `<button type="button" data-pcp-pen-ditto678="1" ${dittoDis?'disabled':''} style="${bCss}${dittoDis?'#ffffff1e;background:#1a2438;color:#7f93ab;cursor:default':'#6cd6b866;background:#153d38;color:#c9fff0'}">${escH(dittoLabel)}</button>`+
         `<button type="button" data-pcp-pen-fill678="1" ${fillDis?'disabled':''} style="${bCss}${fillDis?'#ffffff1e;background:#1a2438;color:#7f93ab;cursor:default':'#7aa6ff66;background:#1d325c;color:#e3efff'}">${escH(fillLabel)}</button>`+
-        `${shinyBtn}${returnBtn}${stopBtn}</div>${preview}${shinyPreview}${statusLine}`
+        `${shinyBtn}${returnBtn}${stopBtn}</div>${statusLine}<div data-pcp-pen-pair730 style="font-size:12px;line-height:1.45;margin-top:4px;overflow-wrap:anywhere">${escH(pairHint)}</div>${preview}${shinyPreview}`
     };
   }
   let lastActionPlan678=null;
@@ -9565,8 +9589,6 @@ function nurseryStrip422(valid){
     const badges=[];
     if(readyEggs)badges.push(`<span style="background:#1e6b43;color:#d9ffe9;padding:1px 6px;border-radius:99px;font-weight:700">🥚 ${readyEggs} 颗可孵化</span>`);
     if(eggs.length>=slots&&!readyEggs)badges.push(`<span style="background:#5c3d12;color:#ffe6b5;padding:1px 6px;border-radius:99px;font-weight:700">孵蛋槽已满</span>`);
-    if(belue>0)badges.push(`<span style="background:#2b356e;color:#d7deff;padding:1px 6px;border-radius:99px;font-weight:700">🫐 靛蓝果 ×${belue}</span>`);
-    if(penMons.length&&!hasDitto)badges.push(`<span style="background:#4a2530;color:#ffd0dc;padding:1px 6px;border-radius:99px">未放百变怪</span>`);
     const summaryBits=[`寄养 ${penMons.length} 只`,`孵蛋 ${eggs.length}/${slots} 槽`];
     if(feedMon)summaryBits.push('喂糖 '+spName(feedMon.mon.i)+' '+(feedMon.mon.l>=feedMon.line?'已到':remaining(feedMon.feedMs)));
     if(soonMon)summaryBits.push('100 级 '+spName(soonMon.mon.i)+' '+remaining(soonMon.ms));
@@ -9598,7 +9620,8 @@ function nurseryStrip422(valid){
         }).join('');
         const prog=Number.isFinite(snap.eggProgress)?` · 下一颗蛋进度 ${Math.round(snap.eggProgress*100)}%`:'';
         const emptyHint=eggs.length<slots&&hasDitto?`（还有 ${slots-eggs.length} 个空孵蛋槽${prog}）`:prog;
-        rows.push(`<div style="margin-top:6px"><div style="font-size:11px;color:#9ec5ff;font-weight:700;margin-bottom:3px">孵蛋与生蛋规划${escH(emptyHint)}</div>${eggItems?`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(175px,100%),1fr));gap:4px">${eggItems}</div>`:'<div style="opacity:.8">孵蛋槽空闲，可继续下蛋。</div>'}</div>`);
+        const canLay=hasDitto&&act678.pair.verified&&act678.pair.ids.length>0;
+        rows.push(`<div style="margin-top:6px"><div style="font-size:11px;color:#9ec5ff;font-weight:700;margin-bottom:3px">孵蛋与生蛋规划${escH(emptyHint)}</div>${eggItems?`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(175px,100%),1fr));gap:4px">${eggItems}</div>`:canLay?'<div style="opacity:.8">孵蛋槽空闲，可继续下蛋。</div>':''}</div>`);
       }
       body=rows.join('');
     }

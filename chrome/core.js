@@ -8404,24 +8404,30 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
  Object.assign(P,{
    parsePickerMode575,simPct575,winAudit575,
    // PLAN678: Pension one-click Ditto & leveling candidate pickers (pure, read-only).
-   pickPensionDitto678(snap){
+   pickPensionDitto678(snap,residents){
      if(!snap?.mons)return {status:'none',open:1,used:0,free:0,mon:null};
      const open=Math.min(4,Math.max(1,+snap.penSlots107||1));
-     const pen=snap.mons.filter(m=>m&&m.w==='pension');
-     const existing=pen.find(m=>+m.i===132);
-     if(existing)return {status:'present',open,used:pen.length,free:Math.max(0,open-pen.length),mon:existing};
-     const free=Math.max(0,open-pen.length);
-     if(free<=0)return {status:'full',open,used:pen.length,free:0,mon:null};
-     const teamSet=new Set((snap.team||[]).map(String));
-     const cands=snap.mons.filter(m=>m&&+m.i===132&&(!m.w||m.w==='box')&&!m.link89&&!teamSet.has(String(m.u)));
-     if(!cands.length)return {status:'none',open,used:pen.length,free,mon:null};
-     cands.sort((a,b)=>Number(!!b.s)-Number(!!a.s)||(+b.r||0)-(+a.r||0)||(+b.l||0)-(+a.l||0)||String(a.u).localeCompare(String(b.u)));
-     return {status:'ready',open,used:pen.length,free,mon:cands[0]};
+     let used=residents?.length||0,existing=residents?.find(m=>+m.i===132),best=null;
+     if(!existing&&used<open){
+       const teamSet=new Set((snap.team||[]).map(String));
+       const compare=(a,b)=>Number(!!b.s)-Number(!!a.s)||(+b.r||0)-(+a.r||0)||(+b.l||0)-(+a.l||0)||String(a.u).localeCompare(String(b.u));
+       for(const m of snap.mons){
+         if(!m)continue;
+         if(!residents&&m.w==='pension'){
+           used++;if(+m.i===132)existing??=m;
+         }
+         if(existing||used>=open||+m.i!==132||(m.w&&m.w!=='box')||m.link89||m.lent||m.borrowed||
+            m.u==null||String(m.u)===''||String(m.u).startsWith('f:')||teamSet.has(String(m.u)))continue;
+         if(!best||compare(m,best)<0)best=m;
+       }
+     }
+     const free=Math.max(0,open-used);
+     return {status:existing?'present':!free?'full':best?'ready':'none',open,used,free,mon:existing||free&&best||null};
    },
    pickPensionLevelers678(snap,D,limit,opts){
      if(!snap?.mons)return {open:1,used:0,free:0,picks:[]};
      const open=Math.min(4,Math.max(1,+snap.penSlots107||1));
-     const pen=snap.mons.filter(m=>m&&m.w==='pension');
+     const pen=opts?.pen||snap.mons.filter(m=>m&&m.w==='pension');
      const free=Math.max(0,open-pen.length);
      const want=limit!=null?Math.min(free,Math.max(0,limit)):free;
      if(want<=0)return {open,used:pen.length,free,picks:[]};
@@ -8457,8 +8463,8 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
        }
      }
      const nursery=opts?.nursery||D?.nursery||null;
-     const shinySet=nursery?P.shinyOwned(snap):null;
-     const hasDitto=pen.some(m=>+m.i===132)||snap.mons.some(m=>m&&+m.i===132&&(!m.w||m.w==='box')&&!m.link89&&!teamSet.has(String(m.u)));
+     const hasDitto=nursery&&(opts?.ditto||P.pickPensionDitto678(snap,pen)).mon;
+     const shinySet=hasDitto?(opts?.owned?.()||P.shinyOwned(snap)):null;
      const coreMap=new Map();
      for(const row of (D?.endgame565?.cores||[])){
        const [i,s,,,candy,bloc,ug]=row;
@@ -8538,26 +8544,26 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
    },
    // PLAN679: Pick breedable non-Ditto parents whose egg family still lacks shiny dex,
    // prioritizing shiny parents (official 1/16 shiny egg rate) and under-Lv100 parents (leveling + shiny eggs).
-   pickPensionShinyParents679(snap,D,limit){
+   pickPensionShinyParents679(snap,D,limit,opts){
      const nursery=D?.nursery;
      if(!snap?.mons||!nursery?.pairs)return {open:1,used:0,free:0,hasDitto:false,ditto:null,needDitto:false,picks:[]};
      const open=Math.min(4,Math.max(1,+snap.penSlots107||1));
-     const pen=snap.mons.filter(m=>m&&m.w==='pension');
+     const pen=opts?.pen||snap.mons.filter(m=>m&&m.w==='pension');
      const free=Math.max(0,open-pen.length);
      const hasDitto=pen.some(m=>+m.i===132);
-     const dittoRes=hasDitto?null:P.pickPensionDitto678(snap);
+     const dittoRes=hasDitto?null:opts?.ditto||P.pickPensionDitto678(snap,pen);
      const needDitto=!hasDitto&&dittoRes?.status==='ready';
      const slotsForParents=Math.max(0,free-(needDitto?1:0));
      const want=limit!=null?Math.min(slotsForParents,Math.max(0,limit)):Math.min(slotsForParents,2);
      if(want<=0||(!hasDitto&&!needDitto))return {open,used:pen.length,free,hasDitto,ditto:dittoRes?.mon||null,needDitto,picks:[]};
-     const shinySet=P.shinyOwned(snap);
+     const shinySet=opts?.owned?.()||P.shinyOwned(snap);
      if(Array.isArray(nursery.forms))for(const [i,b] of nursery.forms)if(shinySet.has(+i))shinySet.add(+b);
      const teamSet=new Set((snap.team||[]).map(String));
      const penBabies=new Set(pen.filter(m=>+m.i!==132).map(m=>nursery.pairs[m.i]).filter(Boolean));
      const sp=D?.species?.sp||{};
      const rows=[];
      for(const m of snap.mons){
-       if(!m||m.u==null||String(m.u).startsWith('f:'))continue;
+       if(!m||m.u==null||String(m.u)===''||String(m.u).startsWith('f:')||m.lent||m.borrowed)continue;
        if((m.w&&m.w!=='box')||m.link89||teamSet.has(String(m.u)))continue;
        if(+m.i===132||+m.i===90225||m.noEgg||m.protected)continue;
        const baby=nursery.pairs[m.i];
