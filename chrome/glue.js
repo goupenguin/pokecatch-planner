@@ -36,7 +36,23 @@ function notify652(tag,send){
   const failed=e=>globalThis.PCPD?.swallow?.(tag,e);
   try{send()?.catch?.(failed)}catch(e){failed(e)}
 }
-window.PCP_REFRESH=()=>{if(window.parent!==window)window.parent.postMessage({pcp:'refresh'},'*');else {notify652('panel.refresh',()=>B.runtime.sendMessage({pcp:'refresh-game'}));get('pcpSnap',o=>o.pcpSnap&&PCP_APP.setSnap(o.pcpSnap,'manual'))}};
+// The visible standalone page calls ONREADY and REFRESH in the same turn.
+// Keep the actual refresh request. Its first storage read can be shared.
+let opening704=null,read704=0,applied704=0;
+function showSnap704(s,id,source){
+  if(id!==read704||id<=applied704)return;
+  applied704=id;
+  if(s)window.PCP_APP?.setSnap(s,source||s.src);
+}
+function manual704(id){
+  get('pcpSnap',o=>{if(o?.pcpSnap)showSnap704(o.pcpSnap,id,'manual')});
+}
+window.PCP_REFRESH=()=>{
+  if(window.parent!==window){window.parent.postMessage({pcp:'refresh'},'*');return}
+  notify652('panel.refresh',()=>B.runtime.sendMessage({pcp:'refresh-game'}));
+  if(opening704&&!opening704.started){opening704.refresh=true;return}
+  manual704(++read704);
+};
 window.PCP_PREF_SAVE=pref=>{notify652('panel.pref',()=>B.storage.local.set({pcpPref:pref}));if(window.parent!==window)window.parent.postMessage({pcp:'pref',pref},'*')};
 window.PCP_REM=PCR.norm(null);
 try{window.PCP_VERSION=B.runtime.getManifest().version}catch(e){}
@@ -45,11 +61,67 @@ window.PCP_MEGAQ=[];window.PCP_MEGAQ_SAVE=q=>{window.PCP_MEGAQ=q||[];notify652('
 
 window.PCP_TEST_NOTIFY=()=>{notify652('panel.test',()=>B.runtime.sendMessage({pcp:'test'}));};
 window.PCP_RAID_RATES={};
-window.PCP_ONREADY=()=>{get(null,o=>{o=o||{};window.PCP_XPLOG=o.pcpXpLog||null;window.PCP_LVPACE=o.pcpLvPace||null;window.PCP_GAINLOG=o.pcpGainLog||null;window.PCP_REM=PCR.norm(o.pcpRem);
-  for(const [k,v] of Object.entries(o))if(k.startsWith('pcpRaidCycleV2:'))window.PCP_RAID_RATES[k.slice(15)]=v;
-  if(o.pcpPref&&window.PCP_APPLY_PREF)PCP_APPLY_PREF(o.pcpPref);if(o.pcpSnap)PCP_APP.setSnap(o.pcpSnap,o.pcpSnap.src);if(o.pcpSaveClock435)PCP_APP.saveTime435(o.pcpSaveClock435);window.PCP_MEGAQ=Array.isArray(o.pcpMegaQ)?o.pcpMegaQ:[];try{localStorage.setItem('pcp-mega-q',JSON.stringify(window.PCP_MEGAQ))}catch(e){}})};
-try{B.storage.onChanged.addListener((c,a)=>{if(a!=='local')return;if(c.pcpXpLog&&c.pcpXpLog.newValue)window.PCP_XPLOG=c.pcpXpLog.newValue;if(c.pcpLvPace&&c.pcpLvPace.newValue)window.PCP_LVPACE=c.pcpLvPace.newValue;if(c.pcpGainLog&&c.pcpGainLog.newValue)window.PCP_GAINLOG=c.pcpGainLog.newValue;if(c.pcpRem&&c.pcpRem.newValue)window.PCP_REM=PCR.norm(c.pcpRem.newValue);if(c.pcpSnap&&c.pcpSnap.newValue)PCP_APP.setSnap(c.pcpSnap.newValue,'live572');if(c.pcpSaveClock435?.newValue)PCP_APP.saveTime435(c.pcpSaveClock435.newValue);if(c.pcpPref&&c.pcpPref.newValue&&window.PCP_APPLY_PREF)PCP_APPLY_PREF(c.pcpPref.newValue);if(c.pcpMegaQ){window.PCP_MEGAQ=Array.isArray(c.pcpMegaQ.newValue)?c.pcpMegaQ.newValue:[];try{localStorage.setItem('pcp-mega-q',JSON.stringify(window.PCP_MEGAQ))}catch(e){}}
-  for(const [k,v] of Object.entries(c))if(k.startsWith('pcpRaidCycleV2:'))window.PCP_RAID_RATES[k.slice(15)]=v.newValue})}catch(e){}
+// The only variable names in the initial panel data are raid timers. New
+// storage APIs can list keys without cloning unrelated simulations and sync
+// configuration. Older browsers keep the original single-read fallback.
+const fields704=['pcpXpLog','pcpLvPace','pcpGainLog','pcpRem','pcpPref','pcpMegaQ','pcpSnap','pcpSaveClock435'];
+function loadPanel704(cb){
+  const local=B.storage.local;
+  if(typeof local.getKeys!=='function'){get(null,cb);return}
+  let settled=false;
+  function pick(keys){
+    if(settled)return;
+    settled=true;
+    get(Array.isArray(keys)?fields704.concat(keys.filter(k=>k.startsWith('pcpRaidCycleV2:'))):null,cb);
+  }
+  try{
+    const p=globalThis.browser?local.getKeys():local.getKeys(keys=>pick(B.runtime.lastError?null:keys));
+    p?.then?.(pick,()=>pick(null));
+  }catch(e){pick(null)}
+}
+function applyPanel704(o,id,source){
+  if('pcpXpLog' in o)window.PCP_XPLOG=o.pcpXpLog||null;
+  if('pcpLvPace' in o)window.PCP_LVPACE=o.pcpLvPace||null;
+  if('pcpGainLog' in o)window.PCP_GAINLOG=o.pcpGainLog||null;
+  if('pcpRem' in o)window.PCP_REM=PCR.norm(o.pcpRem);
+  if(o.pcpPref&&window.PCP_APPLY_PREF)PCP_APPLY_PREF(o.pcpPref);
+  if('pcpMegaQ' in o){
+    window.PCP_MEGAQ=Array.isArray(o.pcpMegaQ)?o.pcpMegaQ:[];
+    try{localStorage.setItem('pcp-mega-q',JSON.stringify(window.PCP_MEGAQ))}catch(e){}
+  }
+  if('pcpSnap' in o)showSnap704(o.pcpSnap,id,source);
+  if(o.pcpSaveClock435)window.PCP_APP?.saveTime435(o.pcpSaveClock435);
+}
+window.PCP_ONREADY=()=>{
+  if(opening704)return;
+  const job=opening704={id:++read704,changed:new Set()};
+  queueMicrotask(()=>{
+    job.started=true;
+    loadPanel704(data=>{
+      if(opening704!==job)return;
+      opening704=null;
+      const o={};
+      // A notification may have updated only one setting while get() waited.
+      // Restore the others without rolling the changed one back.
+      for(const k of fields704)if(!job.changed.has(k)&&k!=='pcpSnap')o[k]=data?.[k];
+      for(const k of Object.keys(data||{}))if(k.startsWith('pcpRaidCycleV2:')&&!job.changed.has(k))window.PCP_RAID_RATES[k.slice(15)]=data[k];
+      if(data?.pcpSnap&&!job.changed.has('pcpSnap'))o.pcpSnap=data.pcpSnap;
+      applyPanel704(o,job.id,job.refresh?'manual':null);
+      if(job.refresh&&!o.pcpSnap&&job.id===read704&&job.id>applied704)manual704(job.id);
+    });
+  });
+};
+try{B.storage.onChanged.addListener((c,a)=>{
+  if(a!=='local')return;
+  const o={};
+  for(const k of Object.keys(c)){
+    if(k.startsWith('pcpRaidCycleV2:'))window.PCP_RAID_RATES[k.slice(15)]=c[k].newValue;
+    else if(fields704.includes(k))o[k]=c[k].newValue;
+    else continue;
+    opening704?.changed.add(k);
+  }
+  applyPanel704(o,'pcpSnap' in o?++read704:0,'live572');
+})}catch(e){}
 if(REMOTE.length>1){const ctl=new AbortController();setTimeout(()=>ctl.abort(),3000);
   window.PCP_DATA_PROBE=fetch(REMOTE+'meta.json',{signal:ctl.signal,cache:'no-cache'}).then(r=>{if(r.ok)window.PCP_DATA_BASE=REMOTE}).catch(()=>{})}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#open-tab');if(!b)return;try{const p=B.tabs.create({url:B.runtime.getURL('planner.html')});if(p&&p.catch)p.catch(()=>{});window.PCP_PANEL_CMD('close')}catch(err){console.warn('Unable to open planner tab',err)}});
