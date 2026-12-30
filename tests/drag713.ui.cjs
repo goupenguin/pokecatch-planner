@@ -12,15 +12,18 @@ async function check(browser,engine,scenario,w=390,h=844){
   const {page:p,errors}=await bootRealPage(browser,cfg,source);
   try{
     const cdp=touch?await p.context().newCDPSession(p):null;
-    const slot=p.locator('#team-slots > .slot.filled');
+    const mini=scenario==='mini'||scenario==='box';
+    const slot=p.locator((mini?'#team-mini':'#team-slots')+' > .slot.filled');
+    const slots=mini?'#team-mini':'#team-slots';
     await p.locator('[data-pcp="pc-quick679"]').waitFor();
     await p.waitForFunction(()=>document.querySelector('[data-pcp="team-eta-fold"]'));
+    if(mini)await p.evaluate(()=>window.scrollTo(0,520));
     await p.waitForTimeout(180);
     const before=await p.evaluate(()=>{
       window.get713=()=>{
         const team=real440.Game.S.team.slice(),saved=JSON.parse(localStorage.getItem(real440.CONFIG.SAVE_KEY)).team;
         const dom=[...document.querySelectorAll('#team-slots > .slot.filled')].map(x=>x.dataset.uid);
-        const markers=document.querySelectorAll('body.mon-sorting,#team-slots .dragging,#team-slots .lift,#team-slots .drop-over,#team-slots .swap-out,#pc-grid.drop-over,#pc-grid .dragging');
+        const markers=document.querySelectorAll('body.mon-sorting,:is(#team-slots,#team-mini,#pc-grid) :is(.dragging,.lift,.drop-over,.swap-out),#pc-grid.drop-over');
         return {team,dom,saved,marks:markers.length,errors:__illegalSaveWrites.slice()};
       };
       window.addEventListener('pointerdown',e=>{if(e.isTrusted)window.ptr713=e.pointerId},true);
@@ -42,14 +45,24 @@ async function check(browser,engine,scenario,w=390,h=844){
       await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y,id:1}]});
       await p.waitForTimeout(380);
       for(let i=1;i<=6;i++)await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+(tx-x)*i/6,y:y+(ty+34-y)*i/6,id:1}]});
+    }else if(scenario==='box'){
+      const cell=await p.evaluate(()=>{
+        const cut=document.getElementById('team-mini').getBoundingClientRect().bottom;
+        for(const c of document.querySelectorAll('#pc-grid .pc-cell[data-uid]')){
+          const r=c.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;
+          if(y>cut+30&&y<innerHeight-90&&document.elementFromPoint(x,y)?.closest('.pc-cell')===c)return [x,y];
+        }
+      });
+      assert(cell,'box source');
+      await p.mouse.move(...cell);await p.mouse.down();await p.mouse.move(...await point(5),{steps:8});
     }else await move();
-    const moving=await p.evaluate(()=>[get713().marks,!!document.querySelector('#team-slots .drop-over'),window.BUILD]);
+    const moving=await p.evaluate(slots=>[get713().marks,!!document.querySelector(slots+' .drop-over'),window.BUILD],slots);
     assert(moving[0]>=2&&moving[1],scenario+': no native target '+JSON.stringify(moving));
     if(touch)await cdp.send('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]});
     else if(scenario==='normal')await p.mouse.up();
     else await p.evaluate(scenario=>{
       const screen=document.getElementById('screen-team');
-      if(scenario==='cancel')document.dispatchEvent(new PointerEvent('pointercancel',{pointerId:ptr713,pointerType:'mouse',bubbles:true}));
+      if(scenario==='cancel'||scenario==='mini'||scenario==='box')document.dispatchEvent(new PointerEvent('pointercancel',{pointerId:ptr713,pointerType:'mouse',bubbles:true}));
       if(scenario==='blur')window.dispatchEvent(new Event('blur'));
       if(scenario==='hide'){
         Object.defineProperty(document,'hidden',{value:true,configurable:true});
@@ -61,6 +74,10 @@ async function check(browser,engine,scenario,w=390,h=844){
         real440.Screens.team.leave?.();
       }
       if(scenario==='pagehide')window.dispatchEvent(new Event('pagehide'));
+      if(scenario==='new-target'){
+        const G=real440.Game;
+        G.S.team[0]=G.S.mons[8].uid;G.save();real440.Screens.team.render();
+      }
     },scenario);
     await p.waitForTimeout(90);
     const mid=await p.evaluate(()=>get713());
@@ -77,14 +94,30 @@ async function check(browser,engine,scenario,w=390,h=844){
     const wanted=await p.evaluate(()=>real440.Game.S.team.slice());
     if(!touch&&scenario!=='normal')await p.mouse.up();
     await p.waitForTimeout(500);
-    const after=await p.evaluate(()=>get713());
+    let after=await p.evaluate(()=>get713());
     const expected=before.team.slice();
     if(scenario==='normal')[expected[0],expected[1]]=[expected[1],expected[0]];
     if(scenario==='replacement')expected[1]=wanted[1];
+    if(scenario==='new-target')expected[0]=wanted[0];
     const same=x=>JSON.stringify(x)===JSON.stringify(expected);
+    if(!old&&scenario==='new-target'){
+      assert.notEqual(expected[0],before.team[0]);
+      assert(same(after.team)&&same(after.saved),'a stale drag must not swap the replacement');
+      // The native controller skips render() during a live sort. The test
+      // app has no tick. Prove a second drag on that stale UI also cannot
+      // commit before the next official refresh. Then run that refresh.
+      if(!same(after.dom)){
+        await move();await p.mouse.up();await p.waitForTimeout(480);
+        const again=await p.evaluate(()=>get713());
+        assert(same(again.team)&&same(again.saved)&&again.marks===0,'stale display accepted another drop');
+      }
+      after=await p.evaluate(()=>{real440.App.refresh();return get713()});
+    }
     console.log(old?'BASELINE':'CHECK',engine,w,scenario,'midMarks',mid.marks,'afterMarks',after.marks,'team',same(after.team),'saved',same(after.saved),'dom',same(after.dom));
-    if(!old||scenario==='normal'){
-      assert.equal(mid.marks,0,scenario+' stale drag');
+    if(old&&scenario!=='normal'){
+      assert(!same(after.team)&&!same(after.saved),'old release did not reproduce '+scenario);
+    }else{
+      if(scenario!=='new-target')assert.equal(mid.marks,0,scenario+' stale drag');
       assert.deepEqual(after,{team:expected,saved:expected,dom:expected,marks:0,errors:[]});
       await move();await p.mouse.up();await p.waitForTimeout(500);
       [expected[0],expected[1]]=[expected[1],expected[0]];
@@ -98,8 +131,9 @@ if(require.main===module)(async()=>{
   for(const engine of process.env.ENGINE407?[process.env.ENGINE407]:['chromium','firefox']){
     const b=await pw[engine].launch({headless:true});
     try{
-      const names=(process.env.CASE713||'normal,cancel,blur,hide,leave,replacement,pagehide,touch-cancel').split(',');
-      for(const name of names)if(engine==='chromium'||name!=='touch-cancel')await check(b,engine,name);
+      const names=(process.env.CASE713||'normal,cancel,blur,hide,leave,replacement,new-target,pagehide,touch-cancel,mini,box').split(',');
+      const [w,h]=(process.env.VIEW713||'390x844').split('x').map(Number);
+      for(const name of names)if(engine==='chromium'||name!=='touch-cancel')await check(b,engine,name,w,h);
     }finally{await b.close()}
   }
 })().catch(e=>{console.error(e);process.exitCode=1});
