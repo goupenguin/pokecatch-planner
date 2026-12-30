@@ -46,7 +46,7 @@ for(let i=0;i<10;i++){
 }
 const rows=[];
 function add(key,size,goal,start,opts={}){
-  rows.push({key,goal:Object.freeze(goal),start:Object.freeze(start.concat(Array(size-start.length).fill(''))),opts});
+  rows.push({key,goal,start:start.concat(Array(size-start.length).fill('')),opts});
 }
 for(const [name,n,kind] of [['festival',2],['under',3,'ug'],['boss',6,'elite'],['mega',6,'mega'],['legend',6,'legend'],['league',6,'league'],['world',6],['factory',6],['bloc',10],['party',6]]){
   const opts={rule:kind||'plain',swap:name==='party',factory:name==='factory'||name==='bloc'};
@@ -103,7 +103,10 @@ function measure(engine,cases,reps,validate=false){
   const used=process.cpuUsage(cpu);
   return {calls,checked,gestures,ms:performance.now()-t,cpu:(used.user+used.system)/1000,signature};
 }
+// The same proposal can be used to verify a visible editor and saved receipt.
+// Reordering a full main party must not mutate either of those inputs.
 const got=measure(current,rows,1,true);
+measure(current,rows.map(r=>({...r,start:Object.freeze(r.start.slice()),goal:Object.freeze(r.goal.slice())})),1,true);
 if(baseline){
   const old=measure(baseline,rows,1,true);
   assert.equal(old.gestures,got.gestures);
