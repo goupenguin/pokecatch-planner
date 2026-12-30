@@ -78,7 +78,11 @@ window.PCP_RAID_RATES={};
 // configuration. Older browsers keep the original single-read fallback.
 const fields704=['pcpXpLog','pcpLvPace','pcpGainLog','pcpRem','pcpPref','pcpMegaQ','pcpSnap','pcpSaveClock435'];
 function loadPanel704(cb){
-  const local=B.storage.local;
+  // A standalone preview or a reloading extension may have no storage API.
+  // Finish this opening so a later refresh can read the restored storage.
+  let local;
+  try{local=B?.storage?.local}catch(e){cb({});return}
+  if(!local){cb({});return}
   if(typeof local.getKeys!=='function'){get(null,cb);return}
   let settled=false;
   function pick(keys){
