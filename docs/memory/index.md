@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|REL69|6.5.69 MOVES715 FR716 禁招 换号 好友重试|chrome/app.js chrome/evtworker.js|QA-MOVES715.md QA-FR716.md|
 |FR716|STALE703 FR709 AUDIT677 借宠 迟到 旧消息 加载 超时 重试 游戏日|chrome/game.js chrome/worker.js|tests/stale703-worker.test.cjs tests/audit677-bonus.test.cjs tests/fr709-picker.ui.cjs QA-FR716.md|
 |MOVES715|MOVES440 TASTE680 禁招 详情 电磁波 超音波 麻痹 混乱 换号 单场对比|chrome/app.js chrome/bloc.js chrome/evtworker.js|tests/moves715.test.cjs tests/moves715.ui.cjs tests/moves440.ui.cjs QA-MOVES715.md|
 |FEED714|PLAN693 FEED698 FEED711 一键喂糖 预留 续喂 打断 黄线 红线 经验 库存|chrome/game.js|tests/feed714.ui.cjs tests/frontend-e2e680.ui.cjs tests/feed698.ui.cjs tests/feed711.ui.cjs QA-FEED714.md|
