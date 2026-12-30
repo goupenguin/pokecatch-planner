@@ -1331,15 +1331,20 @@
           "version": "6.5.54",
           "update_link": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
           "update_hash": "sha256:36b01a97c10a1519606901e8b8cfc69e7df7ec6e207b427bb6394c0762c4ecf1"
+        },
+        {
+          "version": "6.5.55",
+          "update_link": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+          "update_hash": "sha256:59661a6ad66c785173ba9bff928f1a52fd8f269b97e0727d186bd8853a2e5c43"
         }
       ]
     },
     "pcplanner@519.one": {
       "updates": [
         {
-          "version": "6.5.54",
+          "version": "6.5.55",
           "update_link": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
-          "update_hash": "sha256:36b01a97c10a1519606901e8b8cfc69e7df7ec6e207b427bb6394c0762c4ecf1"
+          "update_hash": "sha256:59661a6ad66c785173ba9bff928f1a52fd8f269b97e0727d186bd8853a2e5c43"
         }
       ]
     }
