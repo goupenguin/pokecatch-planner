@@ -4611,19 +4611,25 @@ const nearby690={};
 let huntTeams690,huntLoading690;
 function tryNearby690(){
   const s=saveSnapshot,q=wildLockQueue;
-  if(!s?.seed||!q?.prefs?.length||!PCP.autoPref(q,s).autoPriority441||!wildData||!wildSpecies||!huntRates||
+  if(!s?.seed||s.lockOnly||!q?.prefs?.length||!PCP.autoPref(q,s).autoPriority441||!wildData||!wildSpecies||!huntRates||
     paused||dead()||document.hidden||navigator.onLine===false||saveApplied!==saveSequence||!tabOwner.tick()||
     wildNav||huntBusy||travelling||travellingHome105||stoneBusy106()||s.rst?.battleShiny||s.rst?.why||
     wildLock&&(wildLock.smart690||wildLock.seenBattleAt||wildLock.at-s.wildN<32||wildLockRec?.status!=='free')||
     hunt&&(hunt.owner!==JSON.stringify(s.seed)||!autoMayYield106()||PCP.unlockRule(s,hunt.id)))return false;
   if(huntTeams690===undefined){
-    huntLoading690??=loadDataOnce('endgame565').then(v=>{huntTeams690=v},()=>{huntTeams690=null});
+    huntLoading690??=loadDataOnce('endgame565').then(v=>v||null,()=>null).then(v=>{
+      huntTeams690=v;
+      // Loading can finish after a pause, an account change or a manual edit.
+      // Go through the regular eligibility checks against the current save.
+      if(!dead()&&!paused&&!document.hidden&&s.seed.since===saveSnapshot?.seed?.since&&s.seed.id===saveSnapshot?.seed?.id)huntTick();
+    }).catch(err=>swallow588('wild.recheck',err));
     return false;
   }
   const now=Date.now();
   // The same immutable save can be delivered by several page events.
   if(nearby690.snap===s&&nearby690.queue===q&&now<nearby690.until&&now>=nearby690.time)return false;
   const data={wild:wildData,species:wildSpecies,capture:huntRates,evo:huntEvo,endgame565:huntTeams690,wx:window.__pcpWX};
+  if(nearby690.rejected?.snapshot!==s)nearby690.rejected=null;
   const result=PCP.nearWild690(s,data,q,now,nearby690);
   if(!result){
     nearby690.snap=s;nearby690.queue=q;nearby690.time=now;
@@ -4639,6 +4645,24 @@ function tryNearby690(){
   const msg='全自动 · '+wildNm(pick.id)+' · '+(pick.miss?pick.reason:pick.info.reasons[0]||pick.reason);
   persistWildLockQueue(add.queue,{rec:null,msg});
   wildLast=0;return true;
+}
+// A temporary selection is dispensable until battle starts. Never remove a
+// player's own booking or release a sighting whose receipt is still pending.
+function retireNearby690(s,head,rec,now){
+  if(!head.smart690||!s?.seed||!s.rst||s.lockOnly||head.seed!==s.seed.since+':'+s.seed.id||
+    s!==saveSnapshot||head!==wildLock||s.rst.battleShiny||s.rst.battleWk===head.at||head.seenBattleAt||
+    head.at<s.wildN||wildNav||travelling||!wildFresh()||!tabOwner.tick())return false;
+  const unavailable=s.capture505?.on===false||s.capture505?.shiny===false||s.huntCapture===false||s.capture505?.full;
+  if(!unavailable&&rec?.status!=='drift_pause')return false;
+  const removed=PCP.wildLockQueueRemove(wildLockQueue,head.uid,wildData,s,{now,automatic31:true});
+  if(!removed.removed?.smart690)return false;
+  stopWildFastTimer();wildLast=0;
+  persistWildLockQueue(removed.queue,{rec:null,msg:unavailable?'全自动暂停，等待可以捕获异色':'路线已变化，全自动重新挑选目标'});
+  if(!unavailable){
+    // Do not immediately rebook a forecast that disagreed with the live route.
+    nearby690.rejected={snapshot:s,head};
+  }
+  return true;
 }
 function huntTick(){
   if(conflict103()||window.__pcpFlow108?.blocked())return;
@@ -4830,6 +4854,10 @@ function wildLockTick(){
       return drift}
   });
   if(!res)return;
+  if(lock.smart690&&!rescued&&fresh&&!res.changed&&!res.pendingUnlock&&retireNearby690(S,lock,res.rec,now)){
+    if(wildLock)return wildLockTick(true);
+    return huntTick();
+  }
   if(res.pendingUnlock){
     // A busy save worker may never catch up with rapid writes. Verify a
     // completed encounter directly, never authorize travel from this read.
@@ -4983,7 +5011,7 @@ window.__pcpWildLockHud=()=>{
     const takeover=rec?.status==='free'?PCP.wildEta(wildPace,rec.wait,now):null;
     const timing=timed?(eta?' · '+eta.text:' · 测速中'):'';
     const portrait=wildLock.formId||wildLock.id;
-    const backup102=wildLock.normal506?'普通 · ':wildLock.rescue102?'补闪 · ':'';
+    const backup102=wildLock.normal506?'普通 · ':wildLock.smart690?'全自动 · ':wildLock.rescue102?'补闪 · ':'';
     const next=wildLockQueue?.items?.find(x=>x&&x.at>wildLock.at);
     let following=after(wishes[0]);
     if(next){
@@ -20054,7 +20082,7 @@ const now=Date.now();
     const key=WILD?.key||LIVE?.key,seed=snap?.seed;
     if(!W?.next||!key||!seed||!PCP.wildOrdinalInfo556)return null;
     const now=Date.now(),starfNow=PCP.huntActive?PCP.huntActive(snap,'shiny',now):null;
-    const mKey=[seed.since,seed.id,W.next.at,W.rate,W.done?1:0,starfNow?.until||0,!!nativeWildCap556,!!window.__pcpSP,snap.capture505?.on!==false?1:0,W.cur?.id??'',Math.floor(now/3600000),snap.mons?.length||0,W.next.left<=30?W.next.left:0].join('|');
+    const mKey=[seed.since,seed.id,W.next.at,W.rate,W.done?1:0,starfNow?.until||0,!!nativeWildCap556,!!window.__pcpSP,snap.capture505?.on!==false?1:0,!!snap.capture505?.full,snap.capture505?.target||'',W.cur?.id??'',Math.floor(now/3600000),snap.mons?.length||0,W.next.left<=30&&W.next.left>=0&&wildOrdMemo556?.val?.ord?.impossible?W.next.left:0].join('|');
     if(wildOrdMemo556?.key===mKey)return wildOrdMemo556.val;
     const R=PCP.mkRoll(key,seed.since,seed.id);
     if(!R)return null;
@@ -20066,36 +20094,38 @@ const now=Date.now();
     const baseRate=PCP.wildRate(base,!!W.done,1);
     const starfOnly=!!(starfNow&&R('wild',W.next.at,0)>=baseRate);
     let deadCandyTop=null,deadCandyTotal=0,curCandyWhy='';
-    if(ord?.impossible&&WILD&&window.__pcpSP&&nativeWildCap556&&PCP.wildDeadCandy561&&snap.capture505?.on!==false){
+    if((ord?.impossible||W.cur)&&WILD&&window.__pcpSP&&nativeWildCap556&&PCP.wildDeadCandy561&&snap.capture505?.on!==false){
       try{
         const shot=PCP.wildCatcher505(snap,WILD,window.__pcpSP,nativeWildCap556,{R});
         if(W.cur){
           const curRes=shot(W.cur.id,W.next.at,now,W.reg||WILD.ch?.[W.ci]?.reg||'kanto',true,undefined,{ci:W.ci,nm:W.cur.nm||''});
           curCandyWhy=curRes?.why||'';
         }
-        const unlocked=Number.isInteger(snap.story?.unlocked)?snap.story.unlocked:999;
-        const registered=PCP.wildRegistered(window.__pcpSP,snap);
-        const shIdx=PCP.wildShinyIndex(snap);
-        const openRegs=[...new Set((WILD.ch||[]).filter(c=>c.i<=unlocked).map(c=>c.reg))];
-        const phaseOf=t=>PCP.wildPhaseAt(t,unlocked);
-        const wxOf=(ci,nm,indoor,t)=>PCP.wildSky(ci,nm,indoor,t,snap.roam,window.__pcpWX);
-        const tierOf=id=>+(window.__pcpSP?.sp?.[id]?.y||0);
-        const bctx=t=>PCP.wildBuffCtx({buffs:snap.buffs||{},dexHere:snap.dexHere||{},tierOf,linkSide:snap.linkSide||'',W:WILD,now:t});
-        const pred=PCP.predictWildRegions(R,snap.wildN,WILD,{
-          unlocked,buff:starfNow?2:1,phase:phaseOf(now),registered,shiny:snap.dexShiny||[],shinyState:shIdx,
-          regions:window.__pcpSP.regions||{},regs:openRegs,enterAt:now,period:0,light:true,wxOf,phaseOf,patternZone:snap.patternZone,buffOf:bctx
-        });
-        const candRows=[];
-        for(const rg of pred){
-          if(!rg.next||rg.next.at!==W.next.at)continue;
-          for(const entry of rg.maps||[]){
-            const fid=entry.formId??entry.id;
-            candRows.push({region:rg,entry,id:fid,part:entry.part,state:PCP.wildShinyState(fid,shIdx),shot:shot(fid,rg.next.at,now,rg.reg,true,undefined,entry)});
+        if(ord.impossible&&!snap.capture505?.full){
+          const unlocked=Number.isInteger(snap.story?.unlocked)?snap.story.unlocked:999;
+          const registered=PCP.wildRegistered(window.__pcpSP,snap);
+          const shIdx=PCP.wildShinyIndex(snap);
+          const openRegs=[...new Set((WILD.ch||[]).filter(c=>c.i<=unlocked).map(c=>c.reg))];
+          const phaseOf=t=>PCP.wildPhaseAt(t,unlocked);
+          const wxOf=(ci,nm,indoor,t)=>PCP.wildSky(ci,nm,indoor,t,snap.roam,window.__pcpWX);
+          const tierOf=id=>+(window.__pcpSP?.sp?.[id]?.y||0);
+          const bctx=t=>PCP.wildBuffCtx({buffs:snap.buffs||{},dexHere:snap.dexHere||{},tierOf,linkSide:snap.linkSide||'',W:WILD,now:t});
+          const pred=PCP.predictWildRegions(R,snap.wildN,WILD,{
+            unlocked,buff:starfNow?2:1,phase:phaseOf(now),registered,shiny:snap.dexShiny||[],shinyState:shIdx,
+            regions:window.__pcpSP.regions||{},regs:openRegs,enterAt:now,period:0,light:true,wxOf,phaseOf,patternZone:snap.patternZone,buffOf:bctx
+          });
+          const candRows=[];
+          for(const rg of pred){
+            if(!rg.next||rg.next.at!==W.next.at)continue;
+            for(const entry of rg.maps||[]){
+              const fid=entry.formId??entry.id;
+              candRows.push({region:rg,entry,id:fid,part:entry.part,state:PCP.wildShinyState(fid,shIdx),shot:shot(fid,rg.next.at,now,rg.reg,true,undefined,entry)});
+            }
           }
+          const dc=PCP.wildDeadCandy561(snap,WILD,window.__pcpSP,nativeWildCap556,{R,rows:candRows,shot,now,unlocked});
+          deadCandyTotal=dc.total;
+          deadCandyTop=dc.top[0]||null;
         }
-        const dc=PCP.wildDeadCandy561(snap,WILD,window.__pcpSP,nativeWildCap556,{R,rows:candRows,shot,now,unlocked});
-        deadCandyTotal=dc.total;
-        deadCandyTop=dc.top[0]||null;
       }catch(err){swallow588('wild.candy',err)}
     }
     const val={ord,next2,ord2,starfOnly,starfUntil:starfNow?.until||0,deadCandyTop,deadCandyTotal,curCandyWhy};
@@ -20117,7 +20147,7 @@ const now=Date.now();
     const capBuff=snap&&PCP.huntActive?PCP.huntActive(snap,'capture',now)?.key||'':'';
     const starfBag=+(snap?.items?.['starf-berry']||0),goldBag=+(snap?.items?.['golden-razz-berry']||0),razzBag=+(snap?.items?.['razz-berry']||0);
     const owner=snap&&PCP.ugOwner?PCP.ugOwner(snap):'';
-    const sig=[owner,W.next.at,W.ci,W.cur?.id??'',capBuff,meta.starfOnly?1:0,meta.starfUntil||0,meta.next2?.at??'',W.done?1:0,!!capMap,starfBag>0?1:0,goldBag>0?1:0,razzBag>0?1:0,meta.curCandyWhy||'',meta.deadCandyTotal||0,meta.deadCandyTop?.formId??''].join('|');
+    const sig=[owner,W.next.at,W.ci,W.cur?.id??'',snap?.capture505?.on!==false,!!snap?.capture505?.full,capBuff,meta.starfOnly?1:0,meta.starfUntil||0,meta.next2?.at??'',W.done?1:0,!!capMap,starfBag>0?1:0,goldBag>0?1:0,razzBag>0?1:0,meta.curCandyWhy||'',meta.deadCandyTotal||0,meta.deadCandyTop?.formId??''].join('|');
     if(!card){
       card=document.createElement('details');
       card.dataset.pcp='wild-native-guide';
@@ -20149,8 +20179,14 @@ const now=Date.now();
     const esc561=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
     let curLine='';
     if(W.cur&&capMap&&snap){
-      if(ord.impossible&&meta.curCandyWhy==='candy'){
+      if(snap.capture505?.on===false||snap.huntCapture===false){
+        curLine='游戏已关闭捕捉，开启后再核对这条路线。';
+      }else if(meta.curCandyWhy==='candy'){
         curLine='🍬 '+esc561(curName)+' 已没有空位，重复异色会直接换同族经验糖，不投球。';
+      }else if(snap.capture505?.full){
+        curLine='PC 仓库已满，请先腾出一个空位。';
+      }else if(meta.curCandyWhy&&!['hit','escape'].includes(meta.curCandyWhy)){
+        curLine='当前路线 '+esc561(curName)+' · '+esc561(PCP.wildReason505(meta.curCandyWhy));
       }else{
         const odds=PCP.wildChance505(snap,W.cur.id,now,capMap,window.__pcpSP);
         if(Number.isFinite(odds)){
@@ -20164,7 +20200,7 @@ const now=Date.now();
     const tone=ord.impossible?'#fca5a5':ord.need>=.6?'#fde68a':'#86efac';
     const dcTop=meta.deadCandyTop;
 
-    const badge=ord.impossible?(meta.deadCandyTotal>0?'投球抓不到 · 可换糖':'金果也抓不到'):ord.need>=.75?'需金果':ord.need>=.6?'需蔓莓/金果':'常规可抓';
+    const badge=ord.impossible?(meta.deadCandyTotal>0?'投球抓不到 · 可换糖':'金果也抓不到'):ord.need>=.75?'需金果':ord.need>=.6?'需蔓莓/金果':'按路线判断';
     const next2Txt=meta.next2&&meta.ord2?'下期 #'+meta.next2.at+'（差 '+meta.next2.left+' 只）门槛 '+(meta.ord2.need*100).toFixed(1)+'%'+(meta.ord2.impossible?' 金果也抓不到':' 还要核对路线'):'';
     const starfLeftMin=meta.starfUntil>now?Math.max(1,Math.ceil((meta.starfUntil-now)/60000)):0;
     const tips=[];

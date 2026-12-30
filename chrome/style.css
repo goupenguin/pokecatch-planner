@@ -2354,9 +2354,12 @@ body :is(button,summary,select,input):focus-visible{
 #wildcard .ws-kicker,#wildcard .ws-subhead{margin:12px 0 7px;font-size:14px;line-height:1.45;font-weight:650;color:#ffda77}
 #wildcard .ws-subhead{color:#b8c9dd;font-size:13px}
 #wildcard .ws-pick{padding:11px 0;gap:10px;grid-template-columns:48px minmax(0,1fr) auto;align-items:center;border-color:#364155}
-#wildcard .ws-pick>img{width:48px;height:48px;object-fit:contain}
+#wildcard .ws-face{display:grid;position:relative;place-items:center;aspect-ratio:1;min-width:0;background:radial-gradient(closest-side,#597a9b40,transparent);color:#c7d6eb}
+#wildcard .ws-face img{grid-area:1/1;object-fit:contain}
+#wildcard .ws-face:has(.x)::after{content:attr(data-number);grid-area:1/1;padding:4px;font:600 11px/1.35 system-ui;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#wildcard .ws-pick .ws-face img{width:48px;height:48px}
 #wildcard .ws-pick.ws-lead{padding:15px;grid-template-columns:78px minmax(0,1fr) auto;border-radius:15px;border:1px solid #88703e;background:linear-gradient(105deg,#37313a 0%,#23293b 62%,#222a3a 100%)}
-#wildcard .ws-lead>img{width:78px;height:78px;filter:drop-shadow(0px 4px 6px #12162280)}
+#wildcard .ws-lead .ws-face img{width:78px;height:78px;filter:drop-shadow(0px 4px 6px #12162280)}
 #wildcard .ws-pick .wild-title{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 9px}
 #wildcard .ws-pick .wild-title b{color:#f7fbff;font-size:16px}
 #wildcard .ws-lead .wild-title b{font-size:21px}
@@ -2387,9 +2390,9 @@ body :is(button,summary,select,input):focus-visible{
  #main #wildcard .ws-period option{color:#ecf3ff;background:#202a3b}
  #wildcard .ws-tools :is(#wild-search,select){font-size:13px;padding:0 6px}
  #wildcard .ws-pick{grid-template-columns:38px minmax(0,1fr) auto;gap:6px}
- #wildcard .ws-pick>img{width:38px;height:38px}
+ #wildcard .ws-pick .ws-face img{width:38px;height:38px}
  #wildcard .ws-pick.ws-lead{grid-template-columns:62px minmax(0,1fr);gap:8px;padding:12px}
- #wildcard .ws-lead>img{width:62px;height:62px}
+ #wildcard .ws-lead .ws-face img{width:62px;height:62px}
  #wildcard .ws-lead .wild-act{grid-column:1/-1}
  #wildcard .ws-lead .wild-act button{width:100%}
  #wildcard .ws-lead .wild-title b{font-size:19px}

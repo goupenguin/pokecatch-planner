@@ -92,6 +92,47 @@ test('real data: a keepable second Scyther on a complete dex, no candy, and a ne
   const ahead=P.nearWild690(s,D,{...q,items:[other]},now,cache);
   assert.equal(ahead.lock.at,5034);
 });
+test('a raised-rate-only roll and an impossible roll never hide a nearby reachable shiny',()=>{
+  for(const [start,blocked,winner] of [[459509,459528,459540],[676597,676626,676628]]){
+    const s={...full(),wildN:start,dexShiny:[]},q=auto(s),cache={};
+    const found=P.nearWild690(s,D,q,now,cache);
+    assert.equal(found?.lock.at,winner);assert(cache.slots.includes(blocked));
+    assert.equal(P.nearWild690({...s,wildN:start+1},D,q,now,cache)?.lock.at,winner);
+    assert.equal(P.nearWild690({...s,wildN:start-1},D,q,now,cache),null);
+    assert.equal(P.nearWild690(s,D,q,now,cache)?.lock.at,winner);
+  }
+});
+test('repeated cancellation, a later manual booking and drift keep independent constraints',()=>{
+  const s=full(),q=auto(s),first=P.nearWild690(s,D,q,now);
+  const a=P.wildLockQueueAdd(q,first.lock,D.wild,s,{now,automatic31:true});
+  const b=P.wildLockQueueAdd(a.queue,{...first.lock,at:5111,uid:'next',smart690:false,rescue102:false},D.wild,s,{now:now+1});
+  const x=P.wildLockQueueRemove(b.queue,a.active.uid,D.wild,s,{now:now+2});
+  assert.equal(x.active.uid,'next');
+  const y=P.wildLockQueueRemove(x.queue,'next',D.wild,s,{now:now+3});
+  const saved=P.wildLockQueueNormalize(JSON.parse(JSON.stringify(y.queue)),D.wild,s);
+  assert.equal(P.nearWild690(s,D,saved,now),null);
+  assert(P.autoPref(saved,s).skipped690.includes(5034));
+  const replacement=P.nearWild690(s,D,q,now,{rejected:{snapshot:s,head:first.lock}});
+  assert(replacement);
+  assert.notDeepEqual([replacement.lock.ci,replacement.lock.part],[first.lock.ci,first.lock.part]);
+  assert.equal(P.nearWild690({...s},D,q,now,{rejected:{snapshot:s,head:first.lock}}).lock.formId,123);
+});
+test('a missing or conflicting receipt is never counted as a successful catch',()=>{
+  const s=full(),q=auto(s),{lock}=P.nearWild690(s,D,q,now);
+  const a=P.wildLockQueueAdd(q,lock,D.wild,s,{now,automatic31:true});
+  const observed={...s,wildN:lock.at+1,rst:{ch:lock.ci,nodeName:lock.nm,battle:true,battleKind:'wild',battleShiny:true,
+    battleWk:lock.at,wildBattle:true,battleEnemyId:lock.formId}};
+  const opt={now,capture:D.capture,allowUnlock:true};
+  const pending=P.wildLockQueueReconcile(a.queue,observed,D.wild,D.species,opt);
+  assert(pending.active.seenBattleAt);assert.equal(pending.settled.length,0);
+  const end={...observed,rst:{ch:lock.ci,nodeName:lock.nm}};
+  const miss=P.wildLockQueueReconcile(pending.queue,end,D.wild,D.species,opt);
+  assert.equal(miss.settled[0].rec.outcome,'pending');
+  const conflict=P.wildLockQueueReconcile(pending.queue,{...end,mons:[...end.mons,{i:5,s:1,wk:lock.at}]},D.wild,D.species,opt);
+  assert.equal(conflict.settled.length,0);assert.equal(conflict.missed.length,1);
+  const caught=P.wildLockQueueReconcile(pending.queue,{...end,mons:[...end.mons,{i:lock.formId,s:1,wk:lock.at}]},D.wild,D.species,opt);
+  assert.equal(caught.settled[0].rec.outcome,'caught');
+});
 test('runtime accepts a single safe lock and does not interrupt a special or a player action',()=>{
   const vm=require('node:vm'),src=require('node:fs').readFileSync('chrome/game.js','utf8');
   const code=src.slice(src.indexOf('const nearby690='),src.indexOf('function huntTick()'));

@@ -86,6 +86,10 @@ async function run(browser,width,height){
     assert.match(await loc(lead).innerText(),/超级巨钳螳螂.*糖厂、地下毕业队/s);
     assert.match(await loc(lead).innerText(),/还差 30 只.*10:01:00/);
     await inspect('keep',true);await shot('keep');
+    assert.equal(await loc('#wild-owned').inputValue(),'smart');
+    await page.fill('#wild-search','飞天螳螂');await loc('.wild-grid [data-wid="123"]').waitFor();
+    await page.fill('#wild-search','');await loc(lead).waitFor();
+    await tap('[data-ws-gap]');await loc('.ws-links [role=status]').waitFor();
     await tap(lead+' summary');assert.match(await loc(lead).innerText(),/预计能抓到|预计可抓|预判命中/);
     await tap(lead+' summary');
     await tap('[data-hunt-priority="auto"]');await loc('[data-hunt-priority="auto"][aria-pressed=true]').waitFor();

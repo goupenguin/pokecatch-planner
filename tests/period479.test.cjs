@@ -112,7 +112,7 @@ function createHarness() {
     let D = { wild: null, species: { regions: {}, sp: {} }, wx: null, evo: null, capture: {} };
     let SNAP = null, MAINHTML = null;
     // Exercise the complete raw encounter list here. Capture filtering is checked separately below.
-    let WCATCH505=false,ordinary506=null;
+    let WCATCH505=false,ordinary506=null,wildSuggest690=false; // explicit historical collection filters
     let WMAP = '', WCH = null, WREG = 'all', WFILT = 'miss', WPERIOD = 0;
     let WQUEUE = { v: 1, updatedAt: 0, items: [] }, WLOCK = null, WLOCK_NOTICE = null, WLOCK_MSG = '', WLOCK_TOAST = '', WCHOICES = [];
     let wildMode = 'all', wildEdit = null, guide105 = false, huntByPeriod = true, huntOpen = true, MSCROLL = false;

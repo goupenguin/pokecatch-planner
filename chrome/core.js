@@ -3940,6 +3940,7 @@ function wildLockQueueNormalize(raw,wildData,snap,fallbackLock){
   const prefs=(Array.isArray(raw?.prefs)?raw.prefs:[]).filter(p=>typeof p?.owner==='string').map(p=>({
     owner:p.owner,off:p.off===true,...(p.off!==true&&p.autoPriority441===true?{autoPriority441:true}:{}),
     ...(Number.isSafeInteger(p.skipAt690)&&p.skipAt690>=0?{skipAt690:p.skipAt690}:{}),
+    ...(Array.isArray(p.skipped690)?{skipped690:p.skipped690.filter(x=>Number.isSafeInteger(x)&&x>=0).slice(-20)}:{}),
     skip:autoTargets.filter(id=>Array.isArray(p.skip)&&p.skip.includes(id))}));
   return {v:1,updatedAt,items,...(Number.isSafeInteger(raw?.edit31)&&raw.edit31>0?{edit31:raw.edit31}:{}),...(Number.isSafeInteger(raw?.closed31)&&raw.closed31>0?{closed31:raw.closed31}:{}),...(prefs.length?{prefs}:{}),...(wishes.length?{wishes}:{})};
 }
@@ -4014,8 +4015,11 @@ function wildLockQueueRemove(rawQueue,uidOrAt,wildData,snap,opt){
   const removed=nextItems.splice(idx,1)[0];
   const sorted=wildLockQueueTagStatus(wildLockQueueSort(nextItems));
   let nextQueue={...q,updatedAt:now,items:sorted,...(opt.automatic31?{}:{edit31:Math.max(now,(q.edit31||0)+1)})};
-  if(!opt.automatic31&&snap?.seed&&removed.seed===snap.seed.since+':'+snap.seed.id&&autoPref(q,snap).autoPriority441)
-    nextQueue=setAutoPref(nextQueue,snap,{skipAt690:removed.at});
+  if(!opt.automatic31&&snap?.seed&&removed.seed===snap.seed.since+':'+snap.seed.id&&autoPref(q,snap).autoPriority441){
+    const pref=autoPref(q,snap);
+    const skipped690=[...new Set([...(pref.skipped690||[]),pref.skipAt690])].filter(x=>x>=snap.wildN&&x!==removed.at).slice(-20);
+    nextQueue=setAutoPref(nextQueue,snap,{skipAt690:removed.at,skipped690});
+  }
   const nextActive=wildLockQueueActive(nextQueue);
   const activeChanged=prevActive?.uid!==nextActive?.uid||prevActive?.formId!==nextActive?.formId||prevActive?.part!==nextActive?.part;
   return {queue:nextQueue,removed,active:nextActive,activeChanged};
@@ -8736,7 +8740,9 @@ function wildUses690(D,now=Date.now()){
     }
     index={eg,rules,teams,forms,paths:new Map()};indexes.set(S,index);
   }
-  const cache=new Map();
+  const climate=P.shinyLast563(now);
+  if(index.climate!==climate){index.values=new Map();index.climate=climate}
+  const cache=index.values;
   return id=>{
     if(cache.has(id))return cache.get(id);
     let path=index.paths.get(id);
@@ -8750,7 +8756,9 @@ function wildUses690(D,now=Date.now()){
       const targets=[...children,...megas].filter(i=>index.teams.has(i));
       const grad=targets.includes(id)?id:targets.sort((a,b)=>index.teams.get(b).size-index.teams.get(a).size)[0];
       const power=i=>S.statTotal?.[i]||0;
-      const strong=[...children].sort((a,b)=>power(b)-power(a))[0];
+      // A different evolution branch's stats do not describe the team member.
+      const strong=megas.has(grad)?[...children].find(i=>rules.mega[i]?.includes(grad)):
+        grad||[...children].sort((a,b)=>power(b)-power(a))[0];
       path={grad,teams:[...(index.teams.get(grad)||[])],mega:megas.size>0,megaGrad:megas.has(grad),
         multi:index.forms.has(sp[id]?.b||id)||children.has(676)||children.has(666),
         strong,bst:power(strong)};
@@ -8761,9 +8769,9 @@ function wildUses690(D,now=Date.now()){
     const heat=tradable?P.shinyScore563(base,now):0;
     const {grad,teams,mega,megaGrad,multi,strong,bst}=path,reasons=[];
     const title=i=>sp[i]?.n||('#'+i);
-    if(grad)reasons.push((grad===id?'':(megaGrad?'Mega 后为':'进化成')+title(grad)+' · ')+teams.join('、')+'毕业队');
-    if(mega&&!megaGrad)reasons.push(rules.mega[id]?.length?'可 Mega 进化':'进化后可 Mega');
-    if(bst>=500)reasons.push((strong===id?'':title(strong)+' ')+'种族值 '+bst);
+    if(grad)reasons.push((grad===id?'':'进化成'+title(grad)+' · ')+teams.join('、')+'毕业队');
+    if(mega)reasons.push(megaGrad?'需 Mega 进化':rules.mega[id]?.length?'可 Mega 进化':'进化后可 Mega');
+    if(bst>=500)reasons.push((strong===id||grad===strong?'':title(strong)+' ')+'种族值 '+bst);
     if(multi)reasons.push('多形态');
     if(heat>=2)reasons.push('交换热度 ×'+heat.toFixed(1));
     // Rank by practical uses, then by strength and demand within the group.
@@ -8779,7 +8787,7 @@ function wildPicks690(s,D,q,rows,opt={}){
   const bookings=(q.items||[]).filter(x=>!x.seed||x.seed===seed);
   const reserved=new Set(bookings.map(x=>x.at)),planned=new Set(bookings.filter(x=>!x.normal506&&!x.candy561).map(x=>x.formId||x.id));
   const idx=opt.shIdx||P.wildShinyIndex(s),family=P.wildFamily102(D.wild,D.species,D.evo);
-  const covered=new Set([...idx.dexShiny,...idx.monShiny,...planned].map(family));
+  let covered;
   const use=wildUses690(D,now),best=P.encounterBest(D.wild,s.story.unlocked);
   const rewind=+(s.rst?.battleKind==='wild'&&s.rst?.battleWk===s.wildN-1);
   const compare=(a,b)=>{
@@ -8792,7 +8800,7 @@ function wildPicks690(s,D,q,rows,opt={}){
     const {entry:m,region}=row,at=region?.next?.at,left=at-s.wildN+1;
     if(!m||row.locked||m.ci>s.story.unlocked||!Number.isSafeInteger(at)||left<=0||!m.wildCount||
        left+rewind<=m.wildBefore||reserved.has(at)||opt.automatic&&(
-         at===pref.skipAt690||bookings.some(x=>P.ordinaryOverlap506({at,ci:m.ci,part:m.part,nm:m.nm},x,D.wild))))continue;
+         at===pref.skipAt690||pref.skipped690?.includes(at)||bookings.some(x=>P.ordinaryOverlap506({at,ci:m.ci,part:m.part,nm:m.nm},x,D.wild))))continue;
     const stages=m.stages?.length?m.stages:[{id:row.id,p:1}],eligible=[];
     for(const stage of stages){
       const {id,p}=stage;
@@ -8810,8 +8818,10 @@ function wildPicks690(s,D,q,rows,opt={}){
     const safe=eligible.reduce((sum,x)=>sum+x.prob,0);
     if(!eligible.length||opt.automatic&&safe<.999999)continue;
     for(const item of eligible){
-      const {id,prob,miss,state}=item,info=use(id),fresh=!covered.has(family(id));
-      const tier=P.shinyTier105(id,!fresh),rare=best.get(m.id)??m.share??1;
+      const {id,prob,miss,state}=item,info=miss?null:use(id);
+      if(miss)covered??=new Set([...idx.dexShiny,...idx.monShiny,...planned].map(family));
+      const fresh=miss&&!covered.has(family(id));
+      const tier=miss?P.shinyTier105(id,!fresh):0,rare=best.get(m.id)??m.share??1;
       const rank=[miss?0:1,prob>=.999999?0:1,...(miss?[tier,m.restriction?0:1,rare]:
         [info.grad?0:1,-info.teams.length,-info.uses,-info.bst,-info.heat,Number(state!=='gone')]),
         -prob,left,m.ci===s.rst?.ch?0:1,m.wildBefore,m.ci,m.part,id];
@@ -8821,7 +8831,10 @@ function wildPicks690(s,D,q,rows,opt={}){
       if(!byId.has(id)||compare(pick,byId.get(id))<0)byId.set(id,pick);
     }
   }
-  return [...byId.values()].sort(compare);
+  const ranked=[...byId.values()].sort(compare);
+  if(opt.limit>0)ranked.length=Math.min(ranked.length,opt.limit);
+  for(const pick of ranked)pick.info??=use(pick.id);
+  return ranked;
 }
 // Only inspect nearby encounters. Even the longest current chapter has 25
 // wild slots. Outside this horizon the existing special hunt keeps running.
@@ -8836,35 +8849,49 @@ function nearWild690(s,D,q,now=Date.now(),cache={}){
      q.wishes?.some(w=>w.owner===pref.owner&&!w.auto))return null;
   const buff=P.wildShinyBuff(s,now),maxRate=P.wildRate(W.shinyRate,true,buff);
   const R=P.mkRoll(W.key,s.seed.since,s.seed.id),limit=Math.min(n+32,q.items[0]?.at??Infinity);
-  // The next roll can only enter through the far end of this sliding window.
-  let start=n;
-  if(cache.seed===seed&&cache.W===W&&cache.rate===maxRate&&cache.start<=n&&cache.end>=n)
-    start=Math.min(limit,cache.end);
-  let at=start;
-  while(at<limit&&R('wild',at,0)>=maxRate)at++;
-  Object.assign(cache,{seed,W,rate:maxRate,start:n,end:at});
-  if(at>=limit||at===pref.skipAt690||q.items.some(it=>P.ordinaryOverlap506({at},it,W))||P.wildOrdinalInfo556(R,at).impossible)return null;
-  const forecast=P.wildForecast(R,n,W,s,s.wildPace,now),left=at-n+1,time=forecast.timeOf(left);
-  const roll=R('wild',at,0),registered=P.wildRegistered(D.species,s),shIdx=P.wildShinyIndex(s);
-  const regs=[...new Set(W.ch.filter(c=>c.i<=s.story.unlocked&&D.species.regions[c.reg]).map(c=>c.reg))]
-    .filter(reg=>roll<P.wildRate(W.shinyRate,P.wildRegionDone(D.species.regions[reg],registered),P.wildShinyBuff(s,time)));
-  if(!regs.length)return null;
+  // Retain every possible roll in the window. A boosted-only roll, a cancelled
+  // opportunity or a failed capture must not mask the one directly after it.
+  const reuse=cache.seed===seed&&cache.W===W&&cache.rate===maxRate&&cache.start<=n&&cache.end>=n&&Array.isArray(cache.slots);
+  const slots=reuse?cache.slots.filter(at=>at>=n&&at<limit):[];
+  for(let at=reuse?cache.end:n;at<limit;at++)if(R('wild',at,0)<maxRate)slots.push(at);
+  Object.assign(cache,{seed,W,rate:maxRate,start:n,end:limit,slots});
+  let registered,forecast,shIdx,shot,backup;
+  for(const at of slots){
+    if(at===pref.skipAt690||pref.skipped690?.includes(at)||q.items.some(it=>P.ordinaryOverlap506({at},it,W))||P.wildOrdinalInfo556(R,at)?.impossible)continue;
+    forecast??=P.wildForecast(R,n,W,s,s.wildPace,now);
+    registered??=P.wildRegistered(D.species,s);
+    const left=at-n+1,time=forecast.timeOf(left),roll=R('wild',at,0);
+    const regs=[...new Set(W.ch.filter(c=>c.i<=s.story.unlocked&&D.species.regions[c.reg]).map(c=>c.reg))]
+      .filter(reg=>roll<P.wildRate(W.shinyRate,P.wildRegionDone(D.species.regions[reg],registered),P.wildShinyBuff(s,time)));
+    if(!regs.length)continue;
+    shIdx??=P.wildShinyIndex(s);
+    shot??=P.wildCatcher505(s,W,D.species,D.capture,{R});
+    const result=nearAt690(s,D,q,now,{R,regs,buff,registered,shIdx,shot,forecast,at,left,time,seed},cache.rejected?.snapshot===s?cache.rejected.head:null);
+    if(result?.pick.miss)return result;
+    if(result&&!backup)backup=result;
+  }
+  return backup||null;
+}
+function nearAt690(s,D,q,now,{R,regs,buff,registered,shIdx,shot,forecast,at,left,time,seed},rejected){
+  const W=D.wild;
   P.setWildMeta(W,s.wildGifts);
-  const regions=P.predictWildRegions(R,n,W,{unlocked:s.story.unlocked,regs,buff,registered,shinyState:shIdx,
+  const buffs=P.wildBuffCtx({...s,now:time,W,tierOf:id=>D.species.sp?.[id]?.y||0});
+  const regions=P.predictWildRegions(R,s.wildN,W,{unlocked:s.story.unlocked,regs,buff,registered,shinyState:shIdx,
     regions:D.species.regions,enterAt:now,patternZone:s.patternZone,phaseOf:P.wildPhaseAt,
     forecast:{...forecast,hits:rate=>[{at,left,time,rate:at>=forecast.cut?rate/2:rate}]},
-    wxOf:(ci,name,indoor,t)=>P.wildSky(ci,name,indoor,t,s.roam,D.wx),buffOf:t=>P.wildBuffCtx({...s,now:t,W})});
+    wxOf:(ci,name,indoor,t)=>P.wildSky(ci,name,indoor,t,s.roam,D.wx),buffOf:()=>buffs});
   const rows=[];
-  for(const region of regions)for(const entry of region.maps)
+  for(const region of regions)for(const entry of region.maps){
+    if(rejected?.at===at&&rejected.ci===entry.ci&&rejected.part===entry.part&&rejected.nm===entry.nm)continue;
     rows.push({entry,region,id:entry.formId||entry.id,part:entry.part});
-  const shot=P.wildCatcher505(s,W,D.species,D.capture,{R});
+  }
   const picks=wildPicks690(s,D,q,rows,{now,shIdx,shot,automatic:true});
   for(const pick of picks){
     const {entry:m,region:r,id}=pick,ch=W.ch.find(x=>x.i===m.ci);
     const lock={ci:m.ci,part:m.part,nm:m.nm,label:m.label,reg:r.reg,rate:r.rate,id:m.id,formId:id,
       at,seed,smart690:true,rescue102:true,alternates102:pick.alternates,requireCatch505:true};
     const guide=P.wildLockGuide(lock,s,ch,now);
-    if(guide.phenomWarn||!['wait','continue','switch','restart'].includes(guide.state))continue;
+    if(guide.phenomWarn||!['wait','continue','continueToEnd','switch','restart'].includes(guide.state))continue;
     return {lock,pick};
   }
   return null;
