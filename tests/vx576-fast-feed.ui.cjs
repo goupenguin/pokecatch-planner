@@ -15,9 +15,7 @@ assert(bStart > 2, 'boot html missing');
 const html = boot.slice(bStart, boot.indexOf(String.fromCharCode(96), bStart));
 const gameSrc = require('./bootstrap576.cjs')(process.env.PCP_PUBLIC_APP || 'dist/public509-app.js');
 
-const baseRev = cp.spawnSync('git',['cat-file','-e','8789339:chrome/game.js']).status===0?'8789339':'078300e9';
-const baseGameJs = cp.execFileSync('git', ['show', baseRev+':chrome/game.js'], { encoding: 'utf8', maxBuffer: 16e6 });
-if(require('node:crypto').createHash('sha256').update(baseGameJs).digest('hex')!=='704faf61beca796cc4049062f6c4dc951ae1fb77ce2c534fbbe2e7615bc71563')throw Error('5.2.0 baseline differs');
+const baseGameJs = require('./history630.cjs')('8789339:chrome/game.js');
 const newGameJs = fs.readFileSync('chrome/game.js', 'utf8');
 
 function instrument(code) {

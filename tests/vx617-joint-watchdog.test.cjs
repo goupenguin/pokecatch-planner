@@ -520,9 +520,9 @@ async function testBrowserBehaviors() {
 // 5. Same-input A/B/B/A Performance Benchmark vs 6.1.6 (4a646f9): <= 80%
 // ---------------------------------------------------------------------------
 function testPerformanceReduction() {
-  const oldGame = execFileSync('git', ['show', '4a646f9:chrome/game.js'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
+  const oldGame = require('./history630.cjs')('4a646f9:chrome/game.js');
   const newGame = read('chrome/game.js');
-  const oldBossCalc = execFileSync('git', ['show', '4a646f9:chrome/boss-calc584.js'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
+  const oldBossCalc = require('./history630.cjs')('4a646f9:chrome/boss-calc584.js');
   const newBossCalc = read('chrome/boss-calc584.js');
 
   // 0.6.354 has a different rage model. Read the real discriminator in

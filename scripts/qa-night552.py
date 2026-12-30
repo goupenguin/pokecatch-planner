@@ -28,6 +28,8 @@ def fingerprint():
         if name in os.environ:
             item = Path(os.environ[name])
             paths.extend(item.glob('*') if item.is_dir() else [item])
+    if os.environ.get('PCP_HISTORY630'):
+        paths.extend(Path(os.environ['PCP_HISTORY630']).glob('*/chrome/*.js'))
     return {p: digest(p) for p in paths if p.is_file()}
 
 

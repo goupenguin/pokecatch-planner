@@ -116,7 +116,7 @@ with sync_playwright() as pw:
       Date.now=()=>Date.parse('2026-12-14T06:59:30+08:00');
       SNAP=PCP.slim({trainer:{id:'honey0',since:123456},vivz:{z:'cn'},wildN:5,items:{},mons:[],adv:{unlocked:101,chapter:1,badges:[],nodes:[]}});
       SNAP.wildPace={owner:PCP.ugOwner(SNAP),n:5,at:Date.now(),count:10,ms:8000};
-      huntOpen=true;huntByPeriod=true;WQUEUE={items:[]};WLOCK=null;WPERIOD=0;WREG='all';WFILT='all';wildQuery='';wildMode='all';WCATCH505=true;TAB='wild';render();
+      defaultWild105();WQUEUE={items:[]};WLOCK=null;TAB='wild';render();
     };
     window.checkPreview=()=>{
       const at=Date.now(),s=SNAP;
@@ -247,6 +247,11 @@ with sync_playwright() as pw:
  assert not errors,errors
  print('PASS underground mode switching at 360px')
  p.evaluate('testForecast()')
+ # Changing the fixture owner resets the smart shortlist. Restore the
+ # original full forecast via the same control a player uses.
+ if not p.locator('#ws-filter').is_visible():p.locator('[data-ws-toggle="ws-filter"]').click()
+ p.locator('#wild-owned').select_option('all')
+ assert p.locator('#wild-owned').input_value()=='all'
  p.evaluate('checkPreview()')
  p.locator('#wild-period690').wait_for()
  assert p.locator('#wild-period690 option').evaluate_all("opts=>opts.map(o=>o.value)")==list(map(str,range(7)))

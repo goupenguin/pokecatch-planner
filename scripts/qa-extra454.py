@@ -44,6 +44,7 @@ if __name__ == '__main__':
         run('node', 'scripts/audit-tower222.cjs', str(fixture))
     for browser in ('chromium', 'firefox'):
         run(sys.executable, 'scripts/test-hud454.py', browser=browser)
+        run(sys.executable, 'scripts/test-tower630.py', browser=browser)
         run('node', 'tests/hunt-origin552.ui.cjs', browser=browser)
     for browser in ('chromium', 'firefox'):
         run('node','tests/vx576-fast-feed.ui.cjs',browser=browser)
