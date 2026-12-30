@@ -246,17 +246,21 @@ async function test(engine,width,height){
     await page.locator('[data-busy-ug678]').waitFor({timeout:6000});
     await page.locator('[data-busy-pen678]').waitFor({timeout:6000});
     assert.match(await page.locator('[data-busy-ug678]').innerText(),/地下.*等.*回来/);
-    assert.match(await page.locator('[data-busy-pen678]').innerText(),/培育屋/);
+    assert.match(await page.locator('[data-busy-pen678]').innerText(),/培育屋.*重置寄养进度.*等地下队员/);
+    assert.match(await page.locator('[data-busy-subs728]').innerText(),/现在可用 .*盖欧卡.*普通莱希拉姆/);
+    await page.locator('[data-pcp-pen-pull678]').evaluate(b=>b.click());
+    assert.equal(await page.evaluate(()=>mock.pension.mons.length),4,'synthetic click is not user consent');
     await checkOverflow('evt-pick-busy');
     if(process.env.PCP_SHOTS&&engine==='chromium'){
       await page.screenshot({path:path.join(process.env.PCP_SHOTS,`plan678-picker-busy-${width}x${height}.png`)});
     }
 
-    // Clicking "允许取出并换上" withdraws pg_lv via official modal confirm and returns to candy picker without starting battle
+    // Explicit withdrawal only acts on the resident. No underground recall or battle.
     await page.locator('[data-pcp-pen-pull678]').click();
     await page.waitForFunction(()=>!mock.pension.mons.some(x=>x.mon.uid==='pg_lv')&&mock.mons.some(m=>m.uid==='pg_lv'),{timeout:8000});
     await page.waitForFunction(()=>document.getElementById('screen-raid')?.classList.contains('active')&&document.getElementById('evt-pick')?.classList.contains('open'),{timeout:6000});
     assert.equal(await page.evaluate(()=>window.pcpTestBattles678),0,'never auto-starts battle');
+    assert.equal(await page.evaluate(()=>mock.under.slots[0].mons[0].uid),'dia_ug','underground member stays in place');
     assert.equal(await page.evaluate(()=>window.pcpUnauthorizedSaveWrite678),0,'extension never directly writes gachamon-save-v1');
     assert.deepEqual(errors,[],'zero page errors');
     console.log(`PASS PLAN678 UI ${engine} ${width}x${height}`);

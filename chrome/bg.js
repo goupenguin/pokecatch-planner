@@ -1027,7 +1027,8 @@ B.runtime.onMessage.addListener((m,s,send)=>{
   // The userscript already delivers this message to the game listener in
   // the same document. Forwarding through its tabs shim calls us again.
   if(script431)return;
-  if(s?.id!==B.runtime.id||!s.url?.startsWith(B.runtime.getURL('planner.html'))){send({ok:false,message:'权限校验未通过'});return}
+  const native=s?.tab?.id&&s.frameId===0&&s.url?.startsWith('https://pokecatch-online.app/');
+  if(s?.id!==B.runtime.id||!native&&!s.url?.startsWith(B.runtime.getURL('planner.html'))){send({ok:false,message:'权限校验未通过'});return}
   const uids=Array.isArray(m.uids)?m.uids.map(String).filter(Boolean).slice(0,4):[];
   if(!uids.length){send({ok:false,message:'未指定目标宝可梦'});return}
   const pull=m.pcp==='pensionWithdraw678';
@@ -1035,8 +1036,9 @@ B.runtime.onMessage.addListener((m,s,send)=>{
     send({ok:false,message:'请刷新队伍后重新确认'});return;
   }
   (async()=>{
-    const tabs=await B.tabs.query({url:'https://pokecatch-online.app/*'});
-    for(const tab of (tabs||[]).slice().sort((a,b)=>Number(!!b.active)-Number(!!a.active))){
+    const tabs=native?[s.tab]:await B.tabs.query({url:'https://pokecatch-online.app/*'});
+    const preferred=tab=>tab.id===s.tab?.id?2:Number(!!tab.active);
+    for(const tab of (tabs||[]).slice().sort((a,b)=>preferred(b)-preferred(a))){
       if(!tab?.id)continue;
       try{
         const r=await B.tabs.sendMessage(tab.id,{pcp:m.pcp,owner:m.owner,uids,target:m.target||'candy',

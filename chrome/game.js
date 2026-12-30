@@ -6665,7 +6665,7 @@ try{onExtension588(B.runtime.onMessage,(m,s,send)=>{
   }
   const fn=pullPension728;
   if(typeof fn!=='function'){send({ok:false,message:'培育屋控制器未就绪'});return}
-  if(B.runtime.id==='pcplanner-userscript'&&!s.url?.startsWith(B.runtime.getURL('planner.html'))){
+  if(B.runtime.id==='pcplanner-userscript'&&s.url!==location.href&&!s.url?.startsWith(B.runtime.getURL('planner.html'))){
     send({ok:false,message:'请在规划器里确认'});return;
   }
   fn(m.uids,{owner:m.owner,day:m.day,members:m.members,returnToCandy:m.target==='candy'}).then(send,e=>{
@@ -9188,7 +9188,7 @@ function nurseryStrip422(valid){
         previous=latest=null;
         if(!raw)return null;
         const snap=PCP.slim(JSON.parse(raw)),rows=new Map();
-        if(!PCP.sameSaveOwner702(snap?.seed,snap?.seed)||!Array.isArray(snap.mons))return null;
+        if(!snap?.seed||snap.seed.id===''&&snap.seed.since===''||!Array.isArray(snap.mons))return null;
         for(const m of snap.mons){
           const id=String(m.u);
           if(!ids.has(id))continue;

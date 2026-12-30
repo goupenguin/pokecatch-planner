@@ -41,9 +41,9 @@ const space='box-sizing:border-box;max-width:100%;min-width:0;overflow-wrap:anyw
 function add(el,text='',css='',tag='div'){
   const node=document.createElement(tag);node.style.cssText=css;node.textContent=text;el.append(node);return node;
 }
-function button(el,text,onClick){
+function button(el,text,onClick,trusted=false){
   const b=add(el,text,space+'font:inherit;line-height:1.35;font-weight:650;border:1px solid var(--border-2,#568b98);border-radius:10px;padding:6px 10px;background:#163f4f;color:#cff9f4;cursor:pointer;min-height:40px','button');
-  b.type='button';b.onclick=e=>{e.stopPropagation();onClick(b,e)};return b;
+  b.type='button';b.onclick=e=>{e.stopPropagation();if(!trusted||e.isTrusted)onClick(b)};return b;
 }
 function hash(text){
   let a=2166136261,b=5381;
@@ -650,8 +650,8 @@ function screen(box,res,job,api){
       add(card,'领回会重置寄养进度。'+(hasUg?'只领回培育屋成员，地下队员仍需等候。':''),soft+';color:#ffd98a;margin-top:3px');
       const actRow=add(card,'',space+'display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px');
       const statusEl=add(card,'',soft+';margin-top:4px;color:#cde8ff');
-      const pullBtn=button(actRow,'领回 '+ba.pension.length+' 只并回选队',async(_,event)=>{
-        if(!event?.isTrusted||pullBtn.disabled)return;
+      const pullBtn=button(actRow,'领回 '+ba.pension.length+' 只并回选队',async()=>{
+        if(pullBtn.disabled)return;
         pullBtn.disabled=true;statusEl.textContent='正在通知游戏页从培育屋取出…';
         try{
           const B=globalThis.browser||globalThis.chrome;
@@ -663,8 +663,8 @@ function screen(box,res,job,api){
           });
           statusEl.textContent=r?.ok?(r.message||'✅ 已从培育屋取出，可回游戏糖厂换队'):('⚠️ '+(r?.message||'未能取出'));
           if(r?.withdrawn===0)pullBtn.disabled=false;
-        }catch{statusEl.textContent='⚠️ 取出请求失败，请手动操作';pullBtn.disabled=false}
-      });
+        }catch{statusEl.textContent='⚠️ 未收到回执，请先查看培育屋'}
+      },true);
       pullBtn.dataset.pcpPenPull678='1';
     }
     box.insertBefore(card,status);
