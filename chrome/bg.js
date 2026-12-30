@@ -384,7 +384,10 @@ async function checkPublic(force=false){
       const revision=data.revision;
       if((compareVer(data.version,'4.0.31')>=0||revision!==undefined)&&
         (typeof revision!=='string'||!/^[a-f0-9]{40}$/.test(revision)))throw Error('invalid revision');
-      const summary=typeof data.summary==='string'?data.summary.replace(/\s+/g,' ').trim().slice(0,112):'';
+      // Old Android clients only understand summary. Current builds can use
+      // the full notes without showing one-time migration advice again.
+      const note=typeof data.releaseNotes==='string'?data.releaseNotes:data.summary;
+      const summary=typeof note==='string'?note.replace(/\s+/g,' ').trim().slice(0,112):'';
       latest={version:data.version,summary,at:Date.now()};
       if(hash)latest.hash=hash;
       if(revision)latest.revision=revision;
