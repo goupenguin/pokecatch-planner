@@ -242,16 +242,24 @@
   // every unmatched target costs one insertion in addition to the roster edits.
   function alignReplacements(active,target,wanted,present){
     const n=target.length,m=Math.max(n,active.length);
-    const match=(i,j)=>active[i]===target[j]||!wanted.has(active[i])&&!present.has(target[j]);
-    const length=Array.from({length:m+1},()=>new Uint8Array(n+1));
-    for(let i=m-1;i>=0;i--)for(let j=n-1;j>=0;j--)
-      length[i][j]=match(i,j)?1+length[i+1][j+1]:Math.max(length[i+1][j],length[i][j+1]);
+    // Encode the two wildcard classes once. All incoming cards share
+    // the same marker as outgoing seats. Real target indices start at 1.
+    const stride=n+1,table=new Uint8Array((m+1)*stride),left=[],right=[];
+    for(let i=0;i<m;i++)left.push(target.indexOf(active[i])+1);
+    for(let j=0;j<n;j++)right.push(present.has(target[j])?j+1:0);
+    for(let i=m-1;i>=0;i--){
+      const r=i*stride,x=left[i];
+      for(let j=n-1;j>=0;j--){
+        const p=r+j;
+        table[p]=x===right[j]?1+table[p+stride+1]:Math.max(table[p+stride],table[p+1]);
+      }
+    }
     const plan=[],free=[],extra=[];
     for(let i=0,j=0;i<m||j<n;){
-      if(i<m&&j<n&&match(i,j)){
+      if(i<m&&j<n&&left[i]===right[j]){
         if(!wanted.has(active[i]))plan[i]=target[j];
         i++;j++;
-      }else if(j===n||i<m&&length[i+1][j]>=length[i][j+1]){
+      }else if(j===n||i<m&&table[(i+1)*stride+j]>=table[i*stride+j+1]){
         if(!wanted.has(active[i]))free.push(i);
         i++;
       }else{
@@ -260,7 +268,7 @@
       }
     }
     extra.forEach((uid,k)=>{plan[free[k]]=uid});
-    return {plan,moves:n-length[0][0]};
+    return {plan,moves:n-table[0]};
   }
 
   // Main-party deletion compacts the list. Try only the sets of slots that
@@ -306,6 +314,30 @@
   // must match the previous predicted lineup before its next step can run.
   function planEventOps(current,target,members,rule,{daily=false,legalTeam,swap=false,tapKey,path=false}={}){
     const size=current.length;
+    // The two-seat event needs at most one intermediate lineup. Validate
+    // the two real pairs, without allocating an edit search or a union.
+    if(size===2&&target.length===2&&legalTeam&&!daily&&!swap&&!tapKey){
+      const a=target[0],b=target[1],x=current[0],y=current[1];
+      if(a===b)throw Error('队伍格数或成员重复异常');
+      if(a===x&&b===y)return [];
+      if(!a||!b||x&&x===y)throw Error('队员或上场条件已变化');
+      const first=members.get(a),second=members.get(b);
+      if(!first||!second)throw Error('队员或上场条件已变化');
+      if(!first.borrowed&&!second.borrowed&&!a.startsWith('f:')&&!b.startsWith('f:')){
+        if(!legalTeam([first,second]))throw Error('队员或上场条件已变化');
+        if(x===b&&y===a)return [{type:'move',uid:b,to:1,expected:[a,b]}];
+        if(x===a)return [{type:y?'replace':'add',uid:b,to:1,expected:[a,b]}];
+        if(x!==b&&y!==a&&(x||!y)){
+          if(y===b)return [{type:'replace',uid:a,to:0,expected:[a,b]}];
+          const kept=y&&members.get(y);
+          if(!y||kept&&legalTeam([first,kept])){
+            const op={type:x?'replace':'add',uid:a,to:0,expected:[a,y]};
+            return path?[op,{type:y?'replace':'add',uid:b,to:1,expected:[a,b]}]:[op];
+          }
+        }
+        // Shifted members and mutually exclusive forms use the full solver.
+      }
+    }
     if(target.length>size)throw Error('队伍格数或成员重复异常');
     for(let i=0;i<target.length;i++)if(target.indexOf(target[i])!==i)throw Error('队伍格数或成员重复异常');
     if(current.every((u,i)=>u===(target[i]||'')))return [];
@@ -323,6 +355,31 @@
     };
     if(active.some((u,i)=>active.indexOf(u)!==i)||!target.every(Boolean)||legalTeam&&!canUse(target))throw Error('队员或上场条件已变化');
     const padded=row=>row.length===size?row:row.concat(Array(size-row.length).fill(''));
+    // A valid target also proves every prefix valid. Append directly to
+    // compact rows and avoid constructing two difference lists for one edit.
+    if(legalTeam&&!daily&&target.length===size){
+      let first=0;
+      while(first<size&&current[first]===target[first])first++;
+      if(first===active.length){
+        const ops=[],row=current.slice();
+        for(let i=first;i<size;i++){
+          const uid=row[i]=target[i];
+          ops.push({type:'add',uid,to:i,expected:row.slice()});
+          if(!path)break;
+        }
+        return ops;
+      }
+      if(active.length===size){
+        let next=first+1;
+        while(next<size&&current[next]===target[next])next++;
+        if(next===size){
+          const old=current[first],uid=target[first],op={type:'replace',uid,to:first,expected:target.slice()};
+          if(!swap&&(borrowed(uid)&&borrowed(old)||tapKey&&members.has(old)&&
+            tapKey(members.get(old))===tapKey(members.get(uid))&&!canUse([old,uid])))op.tap=true;
+          return [op];
+        }
+      }
+    }
     const free=[],missing=[];
     for(let i=0;i<active.length;i++)if(!target.includes(active[i]))free.push(i);
     for(const u of target)if(!active.includes(u))missing.push(u);
@@ -526,7 +583,17 @@
         return false;
       };
       for(let budget=start.min;budget<=size*3;budget++){
-        if(solve(active,start,budget))return path?solved.reverse():[solved.at(-1)];
+        if(solve(active,start,budget)){
+          if(!path)return [solved.at(-1)];
+          solved.reverse();
+          // A constrained search stops as soon as membership is correct.
+          // Append the remaining native reorders now, only for that same
+          // verified set. Unrestricted one-step searches may still lack cards.
+          const last=solved.at(-1)?.expected;
+          if(last&&last.length===target.length&&last.every(u=>wanted.has(u))&&last.some((u,i)=>u!==target[i]))
+            solved.push(...order(last));
+          return solved;
+        }
       }
       throw Error('没有可安全替换的位置，请核对队伍');
     }
