@@ -6660,7 +6660,10 @@ try{onExtension588(B.runtime.onMessage,(m,s,send)=>{
   if(m.pcp==='pensionReturn679'){
     const fn=window.__pcpPenReturn679;
     if(typeof fn!=='function'){send({ok:false,message:'培育屋控制器未就绪'});return}
-    fn(m.uids,{owner:m.owner}).then(send,e=>{
+    if(!m.owner||B.runtime.id==='pcplanner-userscript'&&s.url!==location.href&&!s.url?.startsWith(B.runtime.getURL('planner.html'))){
+      send({ok:false,message:'请在规划器确认要放回的队员'});return;
+    }
+    fn(m.uids,{owner:m.owner,day:m.day}).then(send,e=>{
       swallow588('pension679.msg',e);send({ok:false,message:e?.message||'放回失败'});
     });
     return true;
@@ -9072,14 +9075,6 @@ function nurseryStrip422(valid){
   };
   const escH=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const sleep678=ms=>new Promise(r=>setTimeout(r,ms));
-  // Read-only live save check for receipt verification (never writes gachamon-save-v1).
-  function readLiveSnap678(){
-    try{
-      const raw=localStorage.getItem('gachamon-save-v1');
-      if(!raw)return saveSnapshot||null;
-      return PCP.slim(JSON.parse(raw));
-    }catch{return saveSnapshot||null}
-  }
   async function waitFor678(fn,timeoutMs=2500,stepMs=60){
     const end=Date.now()+timeoutMs;
     while(Date.now()<end){
@@ -9122,61 +9117,117 @@ function nurseryStrip422(valid){
     }
     return null;
   }
-  async function depositToPension678(mons,label){
-    if(penBusy678||dead()||paused||conflict103())return {ok:false,placed:0,message:'当前无法操作培育屋'};
-    const screen=document.getElementById('screen-pension');
-    if(!screen?.classList.contains('active'))return {ok:false,placed:0,message:'请先打开培育屋页面'};
-    const startSnap=readLiveSnap678(),startOwner=PCP.ugOwner(startSnap);
-    if(!startSnap||!startOwner)return {ok:false,placed:0,message:'尚未读到存档'};
-    const list=(mons||[]).filter(Boolean);
-    if(!list.length)return {ok:false,placed:0,message:'没有可放入的宝可梦'};
-    penBusy678=true;penCancel678=false;
-    const input=findSearch(screen);
-    const prevQ=input?input.value:'';
-    let placed=0,stopped='';
-    try{
-      const resTab=screen.querySelector('#pen-tabs [data-pen-tab="res"]');
-      if(resTab&&!resTab.classList.contains('on')){resTab.click();await sleep678(120)}
-      clearPenFilters678(screen);
-      for(let idx=0;idx<list.length;idx++){
-        if(penCancel678||dead()||paused||!screen.classList.contains('active')){stopped='已停止';break}
-        const m=list[idx],spNm=(penData678?.species?.sp?.[m.i]?.n||archive?.species?.sp?.[m.i]?.n||('#'+m.i));
-        const live=readLiveSnap678();
-        if(!live||PCP.ugOwner(live)!==startOwner){stopped='账号已切换，已停止';break}
-        const openSlots=Math.min(4,Math.max(1,+live.penSlots107||1));
-        const curPen=(live.mons||[]).filter(x=>x.w==='pension');
-        if(curPen.length>=openSlots){stopped='培育屋空位已满';break}
-        const liveMon=(live.mons||[]).find(x=>String(x.u)===String(m.u));
-        if(!liveMon||(liveMon.w&&liveMon.w!=='box'))continue;
-        setPenMsg678(`正在放入 ${m.s?'✨':''}${spNm}（${idx+1}/${list.length}）…`);
-        const curInput=findSearch(screen);
-        if(curInput)setSearch678(curInput,String(m.i));
-        await sleep678(190);
-        const cell=await findGridCell678(screen,m.u);
-        if(!cell){stopped=`未在列表中找到 ${m.s?'✨':''}${spNm}`;break}
-        cell.click();
-        const confirmed=await waitFor678(()=>{
-          const s2=readLiveSnap678();
-          return s2&&PCP.ugOwner(s2)===startOwner&&(s2.mons||[]).some(x=>String(x.u)===String(m.u)&&x.w==='pension');
-        },2200,80);
-        if(!confirmed){stopped=`未确认 ${m.s?'✨':''}${spNm} 进入培育屋，已停止`;break}
-        placed++;
-        await sleep678(100);
+  async function depositToPension678(mons,label,plan,returning=false){
+    const fail=message=>({ok:false,placed:0,message});
+    if(penBusy678)return fail('已有培育屋操作进行中');
+    if(!plan?.seed||!plan.day||!Array.isArray(mons)||!mons.length||mons.length>4)return fail('请刷新后重新选择');
+    const list=mons.map(m=>({u:String(m.u??''),i:+m.i,s:+!!m.s,level:+m.l,rank:+m.r||0,noEgg:!!m.noEgg}));
+    if(new Set(list.map(m=>m.u)).size!==list.length||list.some(m=>!m.u||m.u.startsWith('f:')||!Number.isInteger(m.i)||m.i<1))return fail('请核对成员');
+    const read=withdrawalReader728(list),cancel={},done=[];
+    const stop=msg=>{throw Object.assign(cancel,{msg})};
+    let screen,input,query,original,reason='',initial,interrupted=false;
+    const check=(receipt=false)=>{
+      if(penCancel678||dead()||paused||pureAFK||document.hidden||interrupted)stop('已停止，请核对培育屋');
+      if(PCP.ugDate()!==plan.day)stop('游戏日已改变，请重新选择');
+      if(conflict103()||document.querySelector('#modal-root.open,#evt-pick.open,dialog[open]'))stop('请先处理游戏弹窗');
+      if(screen){
+        if(!screen.isConnected||!screen.matches('#screen-pension.active'))stop('已离开培育屋');
+        if(screen.querySelector('#pen-grid .pc-cell.picked,#pen-res .pen-res.swap'))stop('请先取消交换');
+        if(input&&(!input.isConnected||input!==findSearch(screen)||input.value!==query))stop('搜索已改变，已停止');
       }
-      const endInput=findSearch(screen);
-      if(endInput&&endInput.value!==prevQ)setSearch678(endInput,prevQ);
-      offerSave?.('pension678',true);
-      const msg=placed?(stopped?`已放入 ${placed} 只（${stopped}）`:`✅ ${label||'已放入'} ${placed} 只`):(`⚠️ ${stopped||'未能放入，请重试'}`);
-      setPenMsg678(msg,4500);
-      return {ok:placed>0,placed,message:msg};
+      const live=read();
+      if(!live)stop('未读到完整存档，已停止');
+      if(!PCP.sameSaveOwner702(plan.seed,live.seed))stop('游戏账号已改变');
+      if(returning){
+        const loan=MEM.pcpPenLoan679;
+        if(loan?.owner!==live.owner||loan.day!==plan.day||!list.every(m=>loan.uids?.includes(m.u)))stop('放回名单已改变');
+      }
+      const arrived=receipt&&live.rows.get(list[done.length].u)?.w==='pension';
+      const count=done.length+Number(arrived);
+      initial??=live.residents;
+      if(live.residents.length!==initial.length+count||
+         initial.some((r,i)=>r.some((v,j)=>v!==live.residents[i][j]))||live.open<initial.length+list.length)stop('寄养成员或空位已改变');
+      for(const [i,m] of list.entries()){
+        const row=live.rows.get(m.u);
+        if(!row||+row.i!==m.i||+!!row.s!==m.s||row.link89||live.team.has(m.u)||live.borrowed.has(m.u)||
+           row.w!==(i<count?'pension':'box'))stop('成员或位置已改变，请重新选择');
+        if(i>=count&&(+row.l!==m.level||(+row.r||0)!==m.rank||!!row.noEgg!==m.noEgg))stop('培养状态已改变，请重新选择');
+      }
+      return !receipt||arrived;
+    };
+    // A tab switch or manual input cancels the pending click, even if the
+    // previous screen returns while the virtual list is still searching.
+    const interrupt=e=>{
+      if(e.type==='pointerdown'&&e.target.closest?.('[data-pcp-pen-stop678]')){penCancel678=true;return}
+      if(e.isTrusted||e.type==='pagehide')interrupted=true;
+    };
+    const signals=['pagehide','visibilitychange','pointerdown','keydown','input'];
+    penBusy678=true;penCancel678=false;
+    for(const type of signals)window.addEventListener(type,interrupt,true);
+    try{
+      check();
+      screen=document.querySelector('#screen-pension.active');
+      if(!screen&&returning){
+        const nav=document.querySelector('#tabs [data-screen="pension"],[data-screen="pension"]');
+        if(!nav||nav.disabled)stop('未找到培育屋入口');
+        nav.click();
+        screen=await waitFor678(()=>document.querySelector('#screen-pension.active'),2200);
+      }
+      if(!screen)stop('请先打开培育屋');
+      check();
+      const resTab=screen.querySelector('#pen-tabs [data-pen-tab="res"]');
+      if(resTab&&!resTab.classList.contains('on')){
+        resTab.click();
+        if(!await waitFor678(()=>screen.querySelector('#pen-tabs [data-pen-tab="res"].on'),1200))stop('未打开寄养名单');
+        check();
+      }
+      for(const m of list){
+        check();
+        const name=penData678?.species?.sp?.[m.i]?.n||archive?.species?.sp?.[m.i]?.n||('#'+m.i);
+        setPenMsg678('正在放入 '+(m.s?'✨':'')+name+'（'+(done.length+1)+'/'+list.length+'）…');
+        const sel='#pen-grid .pc-cell[data-uid="'+CSS.escape(m.u)+'"]';
+        let cell=screen.querySelector(sel);
+        if(!cell?.getClientRects().length){
+          check();
+          if(!input){
+            input=findSearch(screen);
+            if(!input)stop('未找到搜索框');
+            original=query=input.value;
+            clearPenFilters678(screen);
+            check();
+          }
+          if(query!==String(m.i))setSearch678(input,query=String(m.i));
+          cell=await findGridCell678(screen,m.u);
+        }
+        // No asynchronous gap between this last read and the official click.
+        check();
+        if(!cell?.isConnected||!cell.getClientRects().length||cell.matches(':disabled,.disabled,[aria-disabled=true]')||
+           screen.querySelectorAll(sel).length!==1||screen.querySelector(sel)!==cell)stop('未找到唯一可用的 '+name);
+        cell.click();
+        if(!await waitFor678(()=>check(true),2200,80))stop('未确认 '+name+' 进入培育屋，已停止');
+        done.push(m.u);
+        if(done.length<list.length)await sleep678(100);
+      }
     }catch(err){
-      swallow588('pension678.deposit',err);
-      const msg='⚠️ 放入过程异常，已停止';
-      setPenMsg678(msg,4000);
-      return {ok:false,placed,message:msg};
+      if(err!==cancel)swallow588('pension678.deposit',err);
+      reason=err===cancel?cancel.msg:'放入过程异常，已停止';
     }finally{
-      penBusy678=false;penCancel678=false;lastKey='';render();
+      for(const type of signals)window.removeEventListener(type,interrupt,true);
+      try{
+        if(input?.isConnected&&input===findSearch(screen)&&input.value===query&&query!==original&&
+           screen.matches('#screen-pension.active')&&!interrupted&&!dead()&&!paused&&!conflict103()&&
+           PCP.sameSaveOwner702(plan.seed,read()?.seed))setSearch678(input,original);
+      }catch(err){swallow588('pension678.restore',err)}
+      penBusy678=false;penCancel678=false;lastKey='';
     }
+    const placed=done.length,ok=!reason&&placed===list.length;
+    const message=ok?'✅ '+label+' '+placed+' 只':(placed?'已确认放入 '+placed+'/'+list.length+' 只。':'')+(reason||'已停止');
+    if(returning&&placed&&MEM.pcpPenLoan679?.owner===PCP.ugOwner(plan)&&MEM.pcpPenLoan679?.day===plan.day)clearPenLoan679(done);
+    if(!dead()){
+      if(placed)offerSave?.('pension678',true);
+      setPenMsg678(message,4500);
+    }
+    return {ok,placed,message};
   }
   // A fresh read for each action. The same serialized save can be polled
   // repeatedly while waiting for the game, but never reuse a missing/bad save.
@@ -9189,16 +9240,30 @@ function nurseryStrip422(valid){
         if(raw&&raw===previous)return latest;
         previous=latest=null;
         if(!raw)return null;
-        const snap=PCP.slim(JSON.parse(raw)),rows=new Map();
+        const source=PCP.unpack(JSON.parse(raw));
+        if(!Array.isArray(source?.mons)||!Array.isArray(source.pension?.mons))return null;
+        // Project just the requested box rows. Keep every resident and
+        // underground slot so duplicates and moves remain detectable.
+        const {trainer,pension,under,candy,team:party,link}=source;
+        const mons=[],rows=new Map(),residents=[],borrowed=new Set();
+        for(const m of source.mons){
+          if(!m||!ids.has(String(m.uid)))continue;
+          if(m.lent||m.borrowed)borrowed.add(String(m.uid));
+          mons.push(m);
+        }
+        const snap=PCP.slim({trainer,pension,under,candy,team:party,link,mons});
         if(!snap?.seed||snap.seed.id===''&&snap.seed.since===''||!Array.isArray(snap.mons))return null;
         for(const m of snap.mons){
           const id=String(m.u);
+          if(m.w==='pension')residents.push([id,+m.i,+!!m.s]);
           if(!ids.has(id))continue;
           if(rows.has(id))return null;
           rows.set(id,m);
         }
+        if(residents.length!==source.pension.mons.length)return null;
+        const team=new Set((snap.team||[]).map(String));
         previous=raw;
-        return latest={owner:PCP.ugOwner(snap),seed:snap.seed,rows};
+        return latest={owner:PCP.ugOwner(snap),seed:snap.seed,rows,residents,team,borrowed,open:snap.penSlots107};
       }catch{return null}
     };
   }
@@ -9358,43 +9423,21 @@ function nurseryStrip422(valid){
     const free=[];
     for(const u of loan.uids){
       const m=byU.get(String(u));
-      if(!m||(+m.l||1)>=100||m.w==='pension')continue;
+      if(!m||m.lent||m.borrowed||String(m.u).startsWith('f:')||(+m.l||1)>=100||m.w==='pension')continue;
       if((!m.w||m.w==='box')&&!m.link89&&!teamSet.has(String(m.u)))free.push(m);
     }
     return free;
   }
   async function returnToPension679(uids,opts={}){
-    if(penBusy678||dead()||paused||conflict103())return {ok:false,placed:0,message:'当前正在操作或暂停中'};
-    const startSnap=readLiveSnap678(),startOwner=PCP.ugOwner(startSnap);
-    if(!startSnap||!startOwner)return {ok:false,placed:0,message:'尚未读到完整存档'};
-    if(opts.owner&&opts.owner!==startOwner)return {ok:false,placed:0,message:'游戏账号与请求不一致，已取消'};
-    const pk=document.getElementById('evt-pick');
-    if(pk?.classList.contains('open')){
-      const closeBtn=pk.querySelector('.ev-x,.modal-x,[data-close],.btn.ghost');
-      if(closeBtn)closeBtn.click();
-      else document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
-      await waitFor678(()=>!document.getElementById('evt-pick')?.classList.contains('open'),1200,50);
-    }
-    let penScreen=document.getElementById('screen-pension');
-    if(!penScreen?.classList.contains('active')){
-      const nav=document.querySelector('#tabs [data-screen="pension"], [data-screen="pension"]');
-      if(!nav)return {ok:false,placed:0,message:'未找到培育屋入口按钮'};
-      nav.click();
-      penScreen=await waitFor678(()=>document.querySelector('#screen-pension.active'),2200,60);
-      if(!penScreen)return {ok:false,placed:0,message:'未能切换到培育屋页面'};
-      await sleep678(140);
-    }
-    const wantSet=new Set((uids?.length?uids:activePenLoanMons679(startSnap).map(m=>m.u)).map(String));
-    const live=readLiveSnap678()||startSnap;
-    const mons=(live.mons||[]).filter(m=>wantSet.has(String(m.u))&&(!m.w||m.w==='box')&&(+m.l||1)<100);
-    if(!mons.length){clearPenLoan679([...wantSet]);return {ok:true,placed:0,message:'目标宝可梦已在培育屋或已满级'}}
-    const res=await depositToPension678(mons,'已放回培育屋');
-    const after=readLiveSnap678();
-    if(after){
-      const backUids=(after.mons||[]).filter(m=>wantSet.has(String(m.u))&&m.w==='pension').map(m=>String(m.u));
-      if(backUids.length)clearPenLoan679(backUids);
-    }
-    return res;
+    const loan=MEM.pcpPenLoan679,snap=saveSnapshot||MEM.pcpSnap;
+    const fail=()=>({ok:false,placed:0,message:'请核对刚领回的队员'});
+    if(!snap?.seed||!loan?.uids?.length||loan.owner!==PCP.ugOwner(snap)||loan.day!==PCP.ugDate()||
+       opts.owner&&opts.owner!==loan.owner||opts.seed&&!PCP.sameSaveOwner702(snap.seed,opts.seed)||
+       opts.day&&opts.day!==loan.day||!Array.isArray(uids)||!uids.length||uids.length>4)return fail();
+    const active=opts.loanMons||activePenLoanMons679(snap);
+    const mons=uids.map(u=>active.find(m=>String(m.u)===String(u)));
+    if(mons.some(m=>!m||!loan.uids.includes(String(m.u))))return fail();
+    return depositToPension678(mons,'已放回培育屋',{seed:snap.seed,day:loan.day},true);
   }
   pullPension728=withdrawFromPension678;
   window.__pcpPenReturn679=returnToPension679;
@@ -9432,7 +9475,7 @@ function nurseryStrip422(valid){
     return parts.join(' · ');
   }
   function buildActionBar678(snap){
-    const {mergedD,ditto,lvPlan,shinyPlan,pair}=actionPlans730(snap);
+    const {mergedD,ditto,lvPlan,shinyPlan,pair,day}=actionPlans730(snap);
     const loanMons=lvPlan.free>0?activePenLoanMons679(snap).slice(0,lvPlan.free):[];
     const spMap=(penData678?.species?.sp||archive?.species?.sp||parentTable?.species?.sp)||{};
     const spN=id=>spMap[id]?.n||('#'+id);
@@ -9450,7 +9493,7 @@ function nurseryStrip422(valid){
     const stopBtn=penBusy678?`<button type="button" data-pcp-pen-stop678="1" style="${bCss}#ff8f8f66;background:#4a1d24;color:#ffd8dc">停止</button>`:'';
     const statusLine=penMsg678?`<div data-pcp-pen-status678="1" role="status" style="font-size:11.5px;color:#ffe49c;margin-top:3px;line-height:1.4">${escH(penMsg678)}</div>`:'';
     return {
-      ditto,lvPlan,shinyPlan,loanMons,pair,
+      ditto,lvPlan,shinyPlan,loanMons,pair,day,seed:snap.seed,
       sig:[ditto.status,ditto.mon?.u||'',dittoLabel,pairHint,lvPlan.free,preview,shinyPreview,returnBtn,penBusy678?1:0,penMsg678].join('|'),
       html:`<div data-pcp-pen-actions678="1" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:5px;padding-top:4px;border-top:1px solid #ffffff16">`+
         `<button type="button" data-pcp-pen-ditto678="1" ${dittoDis?'disabled':''} style="${bCss}${dittoDis?'#ffffff1e;background:#1a2438;color:#7f93ab;cursor:default':'#6cd6b866;background:#153d38;color:#c9fff0'}">${escH(dittoLabel)}</button>`+
@@ -9506,14 +9549,14 @@ function nurseryStrip422(valid){
         if(dittoBtn){
           e.stopPropagation();
           if(!e.isTrusted||dittoBtn.disabled||!lastActionPlan678?.ditto?.mon)return;
-          depositToPension678([lastActionPlan678.ditto.mon],'已放入百变怪');
+          depositToPension678([lastActionPlan678.ditto.mon],'已放入百变怪',lastActionPlan678);
           return;
         }
         const fillBtn=e.target.closest?.('[data-pcp-pen-fill678]');
         if(fillBtn){
           e.stopPropagation();
           if(!e.isTrusted||fillBtn.disabled||!lastActionPlan678?.lvPlan?.picks?.length)return;
-          depositToPension678(lastActionPlan678.lvPlan.picks.map(p=>p.mon),'已放入升级怪');
+          depositToPension678(lastActionPlan678.lvPlan.picks.map(p=>p.mon),'已放入升级怪',lastActionPlan678);
           return;
         }
         const shinyBtn=e.target.closest?.('[data-pcp-pen-shiny679]');
@@ -9522,7 +9565,7 @@ function nurseryStrip422(valid){
           const spPlan=lastActionPlan678?.shinyPlan;
           if(!e.isTrusted||shinyBtn.disabled||!spPlan?.picks?.length)return;
           const toPut=[...(spPlan.needDitto&&spPlan.ditto?[spPlan.ditto]:[]),...spPlan.picks.map(p=>p.mon)];
-          depositToPension678(toPut,'已配好缺闪亲本');
+          depositToPension678(toPut,'已配好缺闪亲本',lastActionPlan678);
           return;
         }
         const retBtn=e.target.closest?.('[data-pcp-pen-return-btn679]');
@@ -9530,7 +9573,7 @@ function nurseryStrip422(valid){
           e.stopPropagation();
           const lMons=lastActionPlan678?.loanMons;
           if(!e.isTrusted||retBtn.disabled||!lMons?.length)return;
-          returnToPension679(lMons.map(m=>m.u));
+          returnToPension679(lMons.map(m=>m.u),lastActionPlan678);
           return;
         }
         if(!e.target.closest?.('[data-pcp-pen-toggle]'))return;
