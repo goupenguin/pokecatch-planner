@@ -22639,9 +22639,11 @@ const now=Date.now();
         try{idle=(await B.storage.local.get('pcpMarket221Idle'))?.pcpMarket221Idle}
         catch(err){swallow588('trade.forecast',err)}
         if(!valid())return;
-        if(idle?.owner===state.owner&&idle.hour===state.hour&&idle.stamp===state.stamp&&Array.isArray(idle.data?.rows)&&idle.data.now<=from&&idle.data.until>=until){
-          const sliced={...idle.data,now:from,until,rows:idle.data.rows.filter(r=>r.at<until&&r.end>from)};
-          segCache.set(0,sliced);show(sliced);return;
+        if(idle?.owner===state.owner&&idle.hour===state.hour&&idle.stamp===state.stamp&&idle.data?.now<=from&&idle.data.until>=until){
+          const sliced=PCP.marketBlocks718(idle.data,state.hour*3600000,(state.hour+4)*3600000)?
+            PCP.marketSlice718(idle.data,from,until):Array.isArray(idle.data.rows)?
+              {now:from,until,rows:idle.data.rows.filter(r=>r.at<until&&r.end>from)}:null;
+          if(sliced){segCache.set(0,sliced);show(sliced);return}
         }
       }
       panel.textContent='正在本机计算…';

@@ -91,7 +91,7 @@ const FN_MYST=fnvInit221('myst:');
 const FN_NEW=fnvInit221('new:');
 const FN_BAND=fnvInit221('band:');
 const FN_LACK=fnvInit221('lack:');
-function schedule221(S,data,market,now,minutes=180){
+function schedule221(S,data,market,now,minutes=180,scoreAt=now){
   if(!S?.trainer?.id||!S.dex||!Array.isArray(S.mons)||S.link)
     throw Error(S?.link?'跨区连接中，暂不推算分区报价':'请先同步训练家、盒子与图鉴');
   const {score,forms}=market,{sp}=data,tiers=data.market72.tiers;
@@ -105,13 +105,13 @@ function schedule221(S,data,market,now,minutes=180){
     if(d?.shiny){known.add(id);known.add(b);if(b<800)knownArr[b]=1}
   }
   const normal=id=>id<800?normalArr[id]===1:(S.dex[id]?.n===1||normalArr[base(id)]===1);
-  const sScoreOf=id=>{const b=base(id);if(b<800){let v=sScoreArr[b];if(!v){v=globalThis.PCP.shinyScore563(b,now);sScoreArr[b]=v}return v}return globalThis.PCP.shinyScore563(b,now)};
+  const sScoreOf=id=>{const b=base(id);if(b<800){let v=sScoreArr[b];if(!v){v=globalThis.PCP.shinyScore563(b,scoreAt);sScoreArr[b]=v}return v}return globalThis.PCP.shinyScore563(b,scoreAt)};
   const quests=new Set([442,479,47901,47902,47903,47904,47905,636,637,610,611,612,17201]);
   // Official 0.6.332 OnlineTrade o() passes all game-open regions (Kanto..Kalos).
   const ids=Object.keys(score).map(Number);
   const poolSet=new Set(ids);
   for(const id of ids){
-    if(id<800){tierArr[id]=tiers[id];scoreArr[id]=score[id];sScoreArr[id]=globalThis.PCP.shinyScore563(id,now)}
+    if(id<800){tierArr[id]=tiers[id];scoreArr[id]=score[id];sScoreArr[id]=globalThis.PCP.shinyScore563(id,scoreAt)}
   }
   const activeForms=forms||{};
   const wanted=(S.tradeWish||[]).filter(w=>w&&(poolSet.has(w.id)||activeForms[base(w.id)]?.includes(w.id)));
@@ -327,7 +327,11 @@ else self.onmessage=async ({data})=>{
     data221??=Promise.all(['species','market221'].map(k=>fetch(root+'data/'+k+'.json').then(x=>x.json())));
     const [species,market]=await data221;
     const now=data?.now!=null&&Number.isFinite(Number(data.now))?Number(data.now):Date.now();
-    postMessage(schedule221(PCP.unpack(JSON.parse(data.raw)),species,market,now,clampMinutes221(data?.minutes)));
+    // A new tail can start after the daily score change. Full-board weights
+    // are evaluated at the requested window's start, not at the tail.
+    const at=data.compact718&&Number.isFinite(data.scoreAt)?data.scoreAt:now;
+    const board=schedule221(PCP.unpack(JSON.parse(data.raw)),species,market,now,clampMinutes221(data?.minutes),at);
+    postMessage(data.compact718?PCP.packMarket718(board):board);
   }catch(e){
     const msg=e?.message||'';
     if(!/^(跨区|请先)/.test(msg))data221=null;

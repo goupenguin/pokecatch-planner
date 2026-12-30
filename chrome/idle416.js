@@ -379,10 +379,21 @@ async function prepareMarketIdle577(item,{store,makeWorker,valid,signal}){
   let saved;
   try{saved=(await store.get(slot))?.[slot]}catch(err){swallow416('idle.market.read',err)}
   check();
-  if(saved?.key===item.key&&Array.isArray(saved.data?.rows))return 'hit';
-  const data=await execute(makeWorker,'market221.js',{raw:item.raw,now:item.now,minutes:240},signal);
+  const H=3600000,until=item.now+4*H,old=saved?.data;
+  let keep=[];
+  if(saved?.owner===item.owner&&saved.stamp===item.stamp&&Number.isInteger(saved.hour)&&saved.hour<=item.hour&&saved.hour>item.hour-4){
+    const start=saved.hour*H;
+    if(G.PCP.marketBlocks718(old,start,start+4*H)&&G.PCP.shinyLast563(start)===G.PCP.shinyLast563(item.now)){
+      if(saved.hour===item.hour&&saved.key===item.key)return 'hit';
+      if(saved.hour<item.hour)keep=old.blocks.slice(item.hour-saved.hour);
+    }else if(saved.key===item.key&&Array.isArray(old?.rows))return 'hit';
+  }
+  const request=keep.length?{now:item.now+keep.length*H,minutes:(4-keep.length)*60}:{now:item.now,minutes:240};
+  const next=await execute(makeWorker,'market221.js',{raw:item.raw,...request,compact718:true,scoreAt:item.now},signal);
   check();
-  if(!data||data.error||!Array.isArray(data.rows))throw Error(data?.error||'NPC 上架预告未算完');
+  const data=Array.isArray(next?.rows)&&!keep.length?next:
+    G.PCP.marketBlocks718(next,request.now,until)?{now:item.now,until,blocks:keep.concat(next.blocks)}:null;
+  if(!data)throw Error(next?.error||'NPC 上架预告未算完');
   try{await store.set({[slot]:{key:item.key,hour:item.hour,owner:item.owner,stamp:item.stamp,at:Date.now(),data}})}catch(err){swallow416('idle.market.store',err)}
   return true;
 }

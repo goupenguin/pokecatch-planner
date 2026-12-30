@@ -7481,6 +7481,50 @@ function climate221(hour){
 // The hourly market and posted orders use the same board mood.
 P.marketSequence221=sequence221;
 P.marketClimate221=climate221;
+// WebExtension storage and the userscript both round-trip JSON. Keep hour
+// buckets of integers instead of retaining thousands of small offer objects.
+const marketHour718=3600000;
+P.packMarket718=({now,until,rows})=>{
+  const count=(until-now)/marketHour718;
+  if(now%marketHour718||!Number.isInteger(count)||count<1||count>4)return null;
+  const blocks=Array.from({length:count},(_,i)=>({at:now+i*marketHour718,values:[]}));
+  for(const r of rows){
+    const b=blocks[Math.floor((r.at-now)/marketHour718)];
+    const flags=r.tier|(r.shiny<<2)|(r.wish<<3)|(r.any<<4)|(r.can<<5)|(r.missing<<6);
+    b.values.push(r.at-b.at,r.end-r.at,r.id,r.want,flags,Math.round(r.minScore*100));
+  }
+  return {now,until,blocks};
+};
+P.marketBlocks718=(data,from,until)=>{
+  if(!data||data.now!==from||data.until!==until||!Array.isArray(data.blocks)||
+     data.blocks.length!==(until-from)/marketHour718)return false;
+  for(let j=0;j<data.blocks.length;j++){
+    const block=data.blocks[j],v=block?.values;
+    if(block?.at!==from+j*marketHour718||!Array.isArray(v)||v.length%6)return false;
+    for(let i=0;i<v.length;i+=6){
+      for(let k=i;k<i+6;k++)if(!Number.isSafeInteger(v[k])||v[k]<0)return false;
+      if(v[i]>=marketHour718||(i&&v[i]<v[i-6])||!v[i+1]||v[i+1]>4*marketHour718||
+         v[i+4]>127||(v[i+4]&3)===3)return false;
+    }
+  }
+  return true;
+};
+P.marketSlice718=(data,from,until)=>{
+  const rows=[],hours=[];
+  for(const {at:base,values:v} of data.blocks){
+    if(base>=until)break;
+    hours.push({at:base,level:climate221(base/marketHour718)});
+    for(let i=0;i<v.length;i+=6){
+      const at=base+v[i],end=at+v[i+1],flags=v[i+4];
+      if(at>=until)break;
+      // Keep still-live listings from the beginning of this hour.
+      if(end<=from)continue;
+      rows.push({at,end,tier:flags&3,id:v[i+2],shiny:!!(flags&4),wish:!!(flags&8),
+        want:v[i+3],any:!!(flags&16),can:!!(flags&32),minScore:v[i+5]/100,missing:!!(flags&64)});
+    }
+  }
+  return {now:from,until,hours,rows};
+};
 const WORLD_SHINY563='gLWI9HhNPYPWXQSLLJVgVWaWYORSSLFfZWNLZWKLIJTQSYaVVZYZbMNdWdXeZZXULUTSZRXOOFL7URhgcdccdUVhkQVSQJnbYXZUWbgXXVVfTQfVcbXeZOWQMXSbeTdWABKnSQNSNTRSOZe---SFN--WNRIHCNFPZdXZcdbZFYaTMLbXZaedZXRPbNZVXbMSZckJQYVXgZeZabZdefiPUgUbUadUMUVXcZWggRWVAcadSVXUeS---WGV---aKMPFITKMSYTYdZWXgTPOcWYccKOYXZZXUaeFgUYaXXXWVOZSWfihebVOklYeeaUVabaVQXPZcZbYTJYVPKWZSQbXZgYWOMQKKHSabYaVLTeXcVPOSUWYfYaHLaDU----------ZLOJEAVHOTLLVaYgZRMSXeSLLaUVTXZLPaaUTWTMSNUXcYVfnRSWWWZgXFRXecYYVVQSXebRhdQbZcVVQaYRWOLIOUTZf---------------XIKOEEZMMVZbYZVYVVVVUVaaXMJWUcUSVTcPccaakQTOQdKTUNKOROKZMIIUWTbScfaQNPMYOMMMJLJNHJMLISdUQLYVXYoKRWUQVVejXRRdWUTSVXbaIMWPSYLbLRRYXdTTOOKXOXWDPVS------------VTTaRJdVVYTQUJWVVVWYVTTVaVUYVgWURTUSOPYVSKXVSRaRZUJTVUjWUTeZVSYWRN------';
 const B62_563='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
 const KALOS_SINCE563=Date.parse('2026-12-07');
