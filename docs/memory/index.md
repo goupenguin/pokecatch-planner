@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|LIFE720|PLAN693 连续切页 控件 释放 监听器 内存 定时器 路由 复用|chrome/game.js|tests/life720.ui.cjs QA-LIFE720.md|
 |NPC718|PLAN693 NPC482 TRADE027 NPC 交换 报价 上架 预报 迟到 缓存 跨时段|chrome/game.js chrome/core.js chrome/idle416.js chrome/market221.js chrome/save-worker.js|tests/npc718.test.cjs tests/npc718-native.ui.cjs tests/npc482.ui.cjs tests/npc482.test.cjs QA-NPC718.md|
 |PUSH717|PLAN693 65 68 VX588 推币 连投 回币 扣款 迟到 钱包 结算|chrome/push425.js|tests/push717.ui.cjs tests/push717-native.ui.cjs tests/casino540.ui.cjs QA-PUSH717.md|
 |REL69|6.5.69 MOVES715 FR716 禁招 换号 好友重试|chrome/app.js chrome/evtworker.js|QA-MOVES715.md QA-FR716.md|
