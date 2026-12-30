@@ -46,6 +46,7 @@ const engine=process.env.ENGINE407||'chromium';
           push440();
         });
         const tap=locator=>locator[width<1200?'tap':'click']();
+        await tap(page.locator('#tabs [data-t="lv"]').first());
         await tap(page.locator('#tabs [data-t="box"]').first());
         const shelf=page.locator('#skills94'),toggle=shelf.locator(':scope>summary');
         await tap(toggle);

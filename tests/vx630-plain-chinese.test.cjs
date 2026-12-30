@@ -29,7 +29,8 @@ async function verify(browser,width,height){
   },raw);
   await page.click('#tabs [data-t=raids]');
   const hub='.hub-nav567 [data-t=megashiny630]';
-  assert.equal(await page.textContent(hub),'🔥 传说超级闪光攻略');
+  assert.equal(await page.textContent(hub),'闪光攻略');
+  assert.equal(await page.getAttribute(hub,'aria-label'),'传说超级闪光攻略');
   await page.click(hub);
   const guide=page.locator('#megashiny630-root');
   await guide.waitFor();

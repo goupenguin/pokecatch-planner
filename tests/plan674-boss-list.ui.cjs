@@ -50,6 +50,9 @@ function fixture674(){
   root.dataset.page='bosses';
   function render674(filter=false){
     BFILT.boss.cant=filter;
+    // This probe compares the expanded ranking, the current lineup and the region list.
+    foldScope486=PCP.ugOwner(SNAP)+'|'+PCP.ugDate();
+    root.innerHTML='<details data-fold="boss-order699" open></details><details data-fold="boss-grid699" open></details>';
     root.innerHTML=bosses('boss');
     const get=selector=>root.querySelector(selector)?.textContent.trim().replace(/\s+/g,' ')||'';
     const keys=selector=>Array.from(root.querySelectorAll(selector),n=>Number(n.dataset.lo||n.dataset.bo));

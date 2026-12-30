@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|SLIM699|PLAN693 六页 导航 超级石 图鉴 活体 总览 终极培养 交换 团战 首领|chrome/app.js chrome/core.js chrome/vx570-ui.js chrome/endgame-view565.js chrome/planner-store569.js|tests/slim699.ui.cjs tests/slim699-header.ui.cjs tests/slim699-packed.ui.cjs tests/slim699-perf.cjs QA-SLIM699.md|
 |UG689-I|地下 四队 好友 亲密度 石板 预读 出发顺序|chrome/core.js chrome/compute.js chrome/joint-loans.js chrome/game.js|tests/ug689-plates.test.cjs tests/ug689-support.ui.cjs QA-UG689-I.md|
 |STALE703|借宠 好友 合排 地下 首领 迟到 错序 快速重开|chrome/game.js chrome/worker.js|tests/stale703-worker.test.cjs tests/stale703-picker.ui.cjs tests/friend490.test.cjs tests/friendfix502.ui.cjs QA-STALE703.md|
 |SAVE702|读档 存档 增量 解包 账号 锁定 回执 丢序 换号|chrome/core.js chrome/save-worker.js chrome/game.js|tests/save702-receipts.test.cjs tests/save702-root.test.cjs tests/save702-live.ui.cjs tests/vx639-worker.ui.cjs QA-SAVE702.md|

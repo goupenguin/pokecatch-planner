@@ -104,6 +104,7 @@ function makeSampleSave() {
         // 2. Endgame / Training consolidation check (1 unified spotlight+ROI card, streamlined global569)
         await page.click('#tabs button[data-t="lv"]');
         await page.waitForSelector('[data-roi570="1"]');
+        await page.locator('[data-global569="1"]>summary').click();
         const lvStats = await page.evaluate(() => ({
           todayCards: document.querySelectorAll('[data-endgame-today565="1"]').length,
           roiCards: document.querySelectorAll('[data-roi570="1"]').length,
@@ -117,7 +118,7 @@ function makeSampleSave() {
         assert.equal(lvStats.roiCards, 1);
         assert.equal(lvStats.sameCard, true, 'Today spotlight and Stock ROI must be unified into 1 card');
         assert.equal(lvStats.globalRows, 0, 'global569 must not repeat 3rd top-5 core list');
-        assert.match(lvStats.globalText, /全局资源优先级/);
+        assert.match(lvStats.globalText, /好友借用与活动预告/);
         assert.match(lvStats.globalText, /世界首领多期轮换挑战/);
         assert.ok(!lvStats.advButtons.includes('feed'), 'duplicate feed subtab removed');
         assert.ok(lvStats.ov <= 0, name + ' lv overflow: ' + lvStats.ov);
@@ -146,6 +147,7 @@ function makeSampleSave() {
 
         // 4. Dex collection-advanced no longer embeds duplicate tradeGuide107
         await page.click('#tabs button[data-t="dex"]');
+        await page.locator('[data-fold=dex-filter699]>summary').click();
         await page.waitForSelector('details[data-fold="collection-advanced"]');
         await page.locator('details[data-fold="collection-advanced"] > summary').click();
         await page.waitForSelector('details[data-fold="collection-advanced"] [data-collection-lazy][data-ready="1"]');

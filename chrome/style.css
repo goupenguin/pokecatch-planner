@@ -142,6 +142,8 @@ table{font-size:15px}th{font-size:14px}
 .card.fresh{border-color:#6f9bff88}
 details.card>summary{min-height:36px}
 .pill{white-space:nowrap}
+#notice{min-width:0}
+#notice .pill.new{box-sizing:border-box;max-width:calc(100% - 4px);white-space:normal;overflow-wrap:anywhere;border-radius:12px}
 @media (prefers-reduced-transparency:reduce){#tabs{background:#1a1f33}}
 /* 精灵图原始大小就是 68×56，按 1 倍显示才清晰（不做非整数缩放）*/
 .spr{width:68px;height:56px}.slot .spr{width:68px;height:56px}
@@ -1738,7 +1740,7 @@ body #main .route106 button:focus-visible,body #main .route106 button:hover{outl
 #main .farmSummary162 details{margin-top:7px}
 #main .farmSummary162 p{font-size:13px;line-height:1.6}
 #main .farmLinks162{display:flex;flex-wrap:wrap;gap:6px;justify-content:space-between;margin:6px 0}
-#main .pilot105 .pilotLaunch105 [data-pilot7=train162]{grid-column:1/-1}
+#main .pilot105 .pilotLaunch105 [data-pilot7=train162],#main .pilot105 .pilotLaunch105 [data-fold=rare169]{grid-column:1/-1}
 #main .pilot105 .pilotLaunch105 [data-pilot7=auto]{background:#213951;color:#e1f4ff;border:1px solid #84b6cd55}
 #main .cfweek166{margin:10px 0;padding:10px;border:1px solid var(--line);background:var(--panel);border-radius:12px}
 #main .cfhead166,#main .cfpick166{display:flex;gap:4px 8px;align-items:center;justify-content:space-between;flex-wrap:wrap;font-size:14px}
@@ -1778,9 +1780,6 @@ body #main .route106 button:focus-visible,body #main .route106 button:hover{outl
 #main .cfdays166 button{grid-column:span 3}#main .cfdays166 button:nth-child(n+5){grid-column:span 4}}
 
 /* Game navigation, with a separate planner shortcut row. */
-html body #tabs .tools2111{display:grid;grid-template-columns:minmax(0,1fr) minmax(56px,19%);width:100%;flex:1 0 100%;gap:5px}
-html body #tabs .tools2111 button{min-width:0;padding:3px!important;border:1px solid #424c69;border-radius:10px;font:600 13px/1.2 var(--ui);color:#eef1f8;background:#252a3d}
-html body #tabs .tools2111 button:last-child{color:#ffdc56}
 html body #tabs .main-tabs button{position:relative}
 html body #tabs [data-ug-mark]{position:absolute;right:1px;top:0;color:#ffcb05;font-size:10px;line-height:1}
 html body #tabs button:focus-visible,dialog.task2111 button:focus-visible{outline:2px solid #ffcb05;outline-offset:-2px}
@@ -1808,9 +1807,6 @@ html[data-skin=native] body #main .home105 .daily105 button[data-t]{background:#
 html[data-skin=native] body #main .home105 .progress106 i{background:#ffcb05}
 
 /* Planner sheets and action hierarchy. Keep group controls outside the scroll area. */
-html body #tabs .tools2111{grid-template-columns:minmax(0,1fr) repeat(2,minmax(54px,20%));gap:5px}
-html body #tabs .tools2111 [data-find218]{text-align:left;padding-inline:10px!important}
-html body #tabs .tools2111 [data-find218]::before{content:"";display:inline-block;vertical-align:middle;width:16px;height:16px;margin-right:6px;background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23c3c9d8' stroke-width='2'%3E%3Ccircle cx='8' cy='8' r='6'/%3E%3Cpath d='M12 12L18 18'/%3E%3C/svg%3E")}
 dialog.task2111{box-sizing:border-box;width:min(94vw,460px);max-width:96vw;max-height:90vh;max-height:90dvh;overflow:hidden;padding:12px;border:2px solid #435474;border-radius:14px;background:#102538;color:#eef1f8;overscroll-behavior:contain}
 dialog.task2111[open]{display:flex;flex-direction:column;gap:9px}
 dialog.task2111 .sheetTop2112{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:16px}
@@ -1900,7 +1896,7 @@ body main .hours312 button{min-width:0;padding:6px 1px;font-size:13px;line-heigh
 /* Five destinations, with both daily reward guides on the first row. */
 html[data-fit] body #tabs .main-tabs,html body #tabs .main-tabs{grid-template-columns:repeat(5,minmax(0,1fr))!important}
 html[data-fit] body #tabs .main-tabs>button[data-t]{min-width:0!important;padding-inline:2px!important}
-html[data-fit] body #tabs :is(.main-tabs,.subtabs)>button[data-t],html[data-fit] body #tabs .tools2111>button{min-height:var(--hit590,44px)!important;touch-action:manipulation}
+html[data-fit] body #tabs :is(.main-tabs,.subtabs)>button[data-t]{min-height:var(--hit590,44px)!important;touch-action:manipulation}
 
 [data-line="yellow"]{--feed441:#ffd25b}
 [data-line] .dot.g{background:var(--feed441)}
@@ -2144,7 +2140,6 @@ body header>button,body header #tools>summary{
   min-height:44px;min-width:44px;line-height:42px;border-radius:var(--control610)
 }
 body #tabs{margin:0;padding-block:4px 6px;border-bottom:1px solid var(--edge610)}
-body #tabs .tools2111{max-width:1164px;margin:5px auto 0}
 html[data-fit] body #tabs .main-tabs>button[data-t]{border-radius:var(--control610)!important}
 html[data-fit] body #tabs .main-tabs>button[data-t].on::after{
   content:"";position:absolute;bottom:3px;inset-inline:32%;height:2px;
@@ -2399,4 +2394,172 @@ body :is(button,summary,select,input):focus-visible{
  #wildcard .wq-row[data-wq-uid]{grid-template-columns:40px minmax(0,1fr);padding:8px}
  #wildcard .ws-edit{grid-column:1/-1;grid-template-columns:1.6fr 1fr;max-width:none}
  #wildcard .ws-alt .wild-place,#wildcard .ws-alt .ws-time{font-size:12px}
+}
+
+/* SLIM699 · keep the three frequent actions beside refresh, outside the zoomed tab rail. */
+body header .tools2111{display:flex;flex:none;gap:2px;align-items:center}
+body header .tools2111 button{
+  display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:44px;min-height:44px;
+  padding:4px 9px;background:transparent;color:inherit;font:650 14px/1.2 var(--ui,sans-serif);touch-action:manipulation
+}
+body header .tools2111 button:last-child{color:var(--mint,#ffdc56)}
+body header .tools2111 button:is(:focus-visible,:hover){background:var(--surface-2,#26344a)}
+@media(min-width:621px){
+  html[data-fit] body #tabs .subtabs[data-group86]{grid-template-columns:repeat(var(--nav-count699),minmax(0,1fr))!important}
+}
+@media(max-width:740px){
+  body header{padding-inline:5px;gap:3px}
+  body header .tools2111 button{padding-inline:3px}
+  body header .tools2111 [data-find218] span{display:none}
+  body header .brand{
+    flex:1 1 0;min-width:0;display:grid;grid-template-columns:auto auto auto;
+    grid-template-rows:auto auto;align-content:center;column-gap:4px;row-gap:0;justify-content:start
+  }
+  body header .brand #buddy{grid-row:1/3}
+  body header .brand h1{grid-column:2/-1;grid-row:1;font-size:15px;line-height:1.2;margin:0}
+  body header .brand #ver,body header .brand #pcpclock{padding:0;border:0;background:none;margin:0;font-size:12px;line-height:1.2}
+  body header .brand #ver{grid-column:2;grid-row:2}
+  body header .brand #pcpclock{grid-column:3;grid-row:2}
+}
+@media(max-width:510px){
+  body header:has(#minpanel:not([hidden])) .brand #buddy{display:none}
+}
+@media(max-width:480px){
+  body header{padding-inline:3px;gap:1px}
+  body header .tools2111{gap:1px}
+  body header .tools2111 button{padding-inline:1px;width:44px}
+}
+@media(min-width:381px) and (max-width:460px){
+  body header:has(#minpanel:not([hidden])) .brand{grid-template-columns:auto}
+  body header:has(#minpanel:not([hidden])) .brand h1{display:none}
+  body header:has(#minpanel:not([hidden])) .brand #ver{grid-area:1/1}
+  body header:has(#minpanel:not([hidden])) .brand #pcpclock{grid-area:2/1}
+}
+@media(max-width:380px){
+  body header .brand #buddy{display:none}
+  body header:has(#minpanel:not([hidden])){display:grid;grid-template-columns:44px minmax(0,1fr) repeat(3,44px)}
+  body header:has(#minpanel:not([hidden])) .tools2111{grid-row:2;grid-column:1/-1;justify-content:space-around}
+  body header:has(#minpanel:not([hidden])) .tools2111 button{flex:1}
+  body header:has(#minpanel:not([hidden])) .tools2111 [data-find218] span{display:inline}
+}
+@media(max-width:355px){
+  body header:has(#minpanel[hidden]) .brand{grid-template-columns:auto}
+  body header:has(#minpanel[hidden]) .brand h1{display:none}
+  body header:has(#minpanel[hidden]) .brand #ver{grid-area:1/1}
+  body header:has(#minpanel[hidden]) .brand #pcpclock{grid-area:2/1}
+}
+
+/* Quick decisions and full, on-demand lists. */
+html[data-fit] body #main[data-page] .panel-fold699>summary{
+  min-height:var(--hit590,44px);display:list-item;align-content:center;cursor:pointer;
+  padding:6px 2px;font-size:1em;line-height:1.45;color:var(--text);font-weight:650
+}
+html[data-fit] body #main[data-page] :is(.panel-fold699.card,.mq-card:has(>.mq-add:only-child)){padding-block:2px}
+#main .focus699 .head84 strong{color:var(--mint)}
+#main .focus699 .head84 small,#main .stone-next699{color:var(--muted)}
+#main .stone-next699{margin-top:8px;padding:5px 3px;line-height:1.5}
+#main .stone-time699{margin-top:3px;border-top:1px solid var(--line)}
+#main .stone-route699{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+#main .stone-route699 small{display:block;margin-top:6px}
+#main .stone-main699{display:flex;align-items:center;gap:7px;padding-block:5px}
+#main .stone-main699>button[data-st]{display:flex;align-items:center;gap:9px;min-width:0;flex:1;line-height:1.6;background:transparent;border:0;box-shadow:none;text-align:left;color:inherit;padding:4px}
+#main .stone-main699 .stn{width:34px;height:34px;object-fit:contain;image-rendering:pixelated}
+#main .stone-main699 b{display:block;font-size:1.25em}
+#main .stone-main699 small{display:block;color:var(--muted);font-size:1em}
+#main .stone-main699 .next86{color:var(--mint)}
+html[data-fit] body #main[data-page] .stone-main699 .pcp-go{min-height:var(--hit590,44px);padding-inline:10px;color:var(--mint);font-weight:700}
+/* Collection: one mode, one search and the matching missing or owned rows. */
+body #main .dex-tools699{display:flex;gap:4px;flex-wrap:wrap;margin-top:5px}
+html[data-fit] body #main[data-page=dex] .dex-tools699>.dex-tool699{padding:1px 6px;flex:1 1 auto;margin:0}
+#main .dex-tools699 :is(.dex-tool699[open],.card-order){flex-basis:100%}
+body #main .dex-tool699>summary,.dex-filter699>summary{
+  min-height:var(--hit590,44px);cursor:pointer;align-content:center;line-height:1.4;font-weight:600
+}
+#main #rotom-times[data-now699]>summary{color:var(--mint)}
+#main .dex-modes699,#main .dex-query699,#main .dex-status699{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
+#main .dex-modes699 button{
+  flex:1;min-height:var(--hit590,44px);min-width:0;padding:4px;border-radius:9px;
+  color:var(--text);background:transparent;border:1px solid var(--line);font-weight:650
+}
+#main .dex-modes699 button[aria-pressed=true]{border-color:var(--mint);color:var(--mint);background:#2b9d9a20}
+#main .dex-query699{margin-top:7px}
+#main .dex-query699 :is(input,select){min-height:var(--hit590,44px);min-width:0;border-radius:9px}
+#main .dex-query699 input{flex:1 1 42%;padding-inline:10px}
+#main .dex-filter699{padding-inline:5px}
+#main .dex-filter699[open]{flex:1 0 100%}
+html[data-fit] body #main[data-page=dex] .dex-filter699 button{grid-column:auto}
+#main .dex-status699{margin-block:5px 9px}
+#main .dex-status699>.pcp-pager{margin:0 0 0 auto;gap:5px;flex-wrap:nowrap}
+#main .dex-status699>.pcp-pager button{padding-inline:6px;min-width:var(--hit590,44px);font:700 22px/1 var(--ui,sans-serif)}
+#main .dex-status699>.chip{flex:1 0 auto}
+#main #dex-gaps>.sub{margin:6px 2px}
+@media(max-width:620px){
+  #main .dex-status699>.chip{padding-inline:5px}
+  #main .dex-status699>.pcp-pager{margin-inline:auto}
+  html[data-fit] body #main[data-page=dex] .dex-tool699>summary{padding-inline:1px}
+}
+
+#main .dex-row{grid-template-columns:48px minmax(0,1fr) auto;gap:3px 7px}
+#main .dex-row .spr{grid-column:1;grid-row:1/4;max-width:48px}
+#main .dex-row .dex-n{grid-column:2;grid-row:1}
+#main #dex-gaps .dex-row .dex-rg{grid-column:2;grid-row:2;max-width:none;line-height:1.4}
+#main .dex-row .dex-how{grid-column:2/-1;grid-row:3;line-height:1.55}
+#main .dex-row .wild699{display:flex;align-items:center;justify-content:space-between;gap:6px}
+#main .dex-row .wild699>span>span{white-space:nowrap}
+#main .dex-row .wild699 button{flex:none;min-height:var(--hit590,44px)}
+#main .dex-row .chan570{grid-column:3;grid-row:1/3;justify-self:end;max-width:10em;min-height:var(--hit590,44px);font-size:1em;margin:0}
+
+#main .trade699 h3{display:flex;align-items:center;justify-content:space-between;gap:5px}
+#main .trade699 h3 small{font-weight:500;color:var(--muted)}
+#main .trade699 :is(.trade-adv570,.tr679-box){padding:0;margin:0;border:0;background:none}
+#main .trade699 :is(.tr-give699,.tr-target699){
+  display:flex;gap:9px;align-items:center;padding:8px;overflow-wrap:anywhere;line-height:1.5
+}
+#main .tr-give699{border-radius:10px;background:var(--surface-2,#15273e)}
+#main .tr-give699 strong{font-size:1.17em;color:var(--mint)}
+#main .tr-target699{border-bottom:1px solid var(--line)}
+#main .tr-lead699 small{display:block;line-height:1.5;color:var(--muted);font-size:.95em}
+#main .tr-lead699>small{margin:7px 3px}
+#main .tr679-picks{display:flex;flex-wrap:wrap;gap:6px;margin-block:6px}
+#main .trade699 :is(select,summary,label){min-height:var(--hit590,44px);align-content:center}
+#main .trade699 label{display:inline-flex;align-items:center;gap:4px}
+#main .trade699 summary{cursor:pointer;border-top:1px solid var(--line)}
+#main .trade699 .tr679-evo{padding:7px;line-height:1.45}
+#main .trade699 .ta570-h{margin:4px}
+#main .trade699 .ta570-h small:only-child{line-height:1.6}
+#main .cockpit570 [data-fold=daily699]>summary,#main .cockpit7 details>summary{
+  cursor:pointer;min-height:var(--hit590,44px);align-content:center;line-height:1.5
+}
+#main .earn162>details{width:100%}
+#main .eg565-tabs{scroll-margin-top:calc(var(--hdrh,50px) + var(--tabsh,120px) + 10px)}
+
+/* Keep the same five destinations in one row, including on phones. */
+#main .battle699{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.55fr) minmax(0,1fr);gap:3px;padding:3px}
+html[data-fit] body #main[data-page] .battle699 button{
+  min-width:0;min-height:var(--hit590,44px);padding:3px 1px;line-height:1.25;overflow-wrap:anywhere;white-space:normal
+}
+#main .boss-focus699>strong,#main .raid-title699{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}
+#main .boss-focus699>strong small,#main .raid-title699 small{color:var(--muted);font-weight:400}
+#main #raid440 .boss-focus699{margin:0;padding:2px 0 5px}
+#main .best86.boss-focus699 button[data-bo]{
+  display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:3px 7px;padding:6px 2px;min-height:var(--hit590,44px);
+  min-width:0;text-align:left;line-height:1.45
+}
+#main .boss-focus699 button[data-bo]>img{grid-row:1/span 2}
+#main .best86.boss-focus699 button[data-bo]>:is(small,b,.lineup699){grid-column:2;margin:0;text-align:left}
+#main .boss-focus699 .lineup699{display:flex;align-items:center;flex-wrap:wrap;gap:2px}
+#main .boss-focus699 .lineup699 img{width:26px;height:26px}
+#main .raid-choose699 [hidden]{display:none!important}
+#main .raid-choose699{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin:5px 0}
+#main .raid-choose699 select{flex:1 1 130px;min-width:120px;max-width:100%;min-height:var(--hit590,44px)}
+#main #raid440 :is(.raid91 .pcp-go,summary),#main .bf86 summary{min-height:var(--hit590,44px);align-content:center;cursor:pointer;line-height:1.5}
+#main #raid440 .daily-pair699 img{vertical-align:middle}
+#main #raid440 .daily-pair699 small{display:block;color:var(--muted)}
+#main :is([data-fold="chapter699"],[data-fold="boss-grid699"]) .bgen{border:0;padding:3px;margin:0}
+#main .boss-focus699 button[aria-expanded=true] b{color:var(--mint)}
+#main .shield699{max-width:100%;white-space:normal}
+#main #raid440>#skills94{background:none;border:none;border-top:1px solid var(--line);border-radius:0;padding:0;margin:0}
+
+html[data-fit] body #main #endgame565-card :is([data-action641],.eg565-tabs button,.eg610-scope button,summary){
+  min-height:var(--hit590,44px)!important;align-content:center
 }

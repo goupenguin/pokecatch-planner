@@ -22,12 +22,16 @@ const D = {
   species: loadJson('species'),
   evo: loadJson('evo'),
   mega: loadJson('mega'),
+  wild: loadJson('wild'),
   moves: loadJson('moves'),
   taste: loadJson('taste')
 };
 
 // 1. Move & evolution family search helper
 const sh = ctx.PCP.searchHelper679(D);
+for(const q of ['3','#003','３']){
+  assert.deepEqual([1,2,3,4,130,333].filter(id=>sh.matchMon(id,q).ok),[3],'pure number matches only the exact dex ID');
+}
 assert.deepEqual({ ...sh.matchMon(491, '暗黑洞') }, { ok: true, kind: 'move', hint: 'Lv.28 暗黑洞' }, 'Darkrai learns status move Dark Void at Lv.28');
 assert.match(sh.matchMon(1, '催眠粉')?.hint || '', /催眠粉/, 'Bulbasaur learns status move Sleep Powder');
 assert.match(sh.matchMon(479, '伏特替换')?.hint || '', /伏特替换/, 'Rotom learns Volt Switch');
@@ -117,9 +121,35 @@ assert.ok(!surplusUids1.includes('u_rotom_ug') && !surplusUids1.includes('u_roto
 const trBulb = ctx.PCP.surplusShinyTrade679(snap, D, { goalMode: 'live1', selectedUid: 'u_bulb1', now });
 assert.equal(trBulb.selected.id, 1);
 assert.equal(trBulb.evoAdvice?.kind, 'keep_base', 'Bulbasaur warns against evolving before trading');
-assert.ok(trBulb.band3.length > 50, 'High-value Bulbasaur matches many >=2.5x 120-min guaranteed missing shinies');
+assert.ok(trBulb.band3.length > 50, 'High-value Bulbasaur has many estimated high-demand targets');
 assert.ok(trBulb.band3.every(t => t.ratio >= 2.5 && t.missingForGoal), 'All band3 targets are >=2.5x and missing');
 assert.ok(trBulb.band2.every(t => t.ratio >= 0.8 && t.ratio < 2.5 && t.missingForGoal), 'All band2 targets are 0.8x..2.5x and missing');
+
+const targets = m=>[...m.band3,...m.band2];
+assert.equal(trBulb.roomKnown,true);
+assert.ok(targets(trBulb).every(t=>t.tier===trBulb.selected.tier&&t.id!==1&&t.id!==132),'same rarity only, no self or Ditto');
+const offer=(s,extra={})=>ctx.PCP.surplusShinyTrade679(s,D,{now,...extra});
+const early=offer({...snap,capture505:{open:['kanto']}});
+assert.ok(targets(early).length&&targets(early).every(t=>t.reg==='kanto'),'region must be open');
+const johto=offer(snap,{targetReg:'johto'});
+assert.ok(targets(johto).length&&targets(johto).every(t=>t.reg==='johto'),'requested region narrows the open ones');
+assert.equal(targets(offer({...snap,capture505:{open:['kanto']}},{targetReg:'johto'})).length,0);
+const day=ctx.PCP.tradeState107(snap,D.species,now).day;
+const exhausted={...snap,trade107:{day,used:[0,0,1],offers:[]}};
+assert.equal(offer(exhausted).selected.id,129,'prefer a spare with quota');
+assert.equal(offer(exhausted,{selectedUid:'u_bulb1'}).selected.id,1,'manual preview stays selected');
+const noSpare=offer({...snap,mons:snap.mons.map(m=>({...m,fav:true}))});
+assert.equal(noSpare.selected,null);
+assert.deepEqual(targets(noSpare),[]);
+const colors=offer({...snap,mons:[{i:1,u:'s',s:1},{i:1,u:'n',s:0},{i:1,u:'friend',s:1,borrowed:true}]});
+assert.equal(colors.selected,null,'an ordinary copy or loan is never a spare shiny');
+const occupied={...snap,mons:snap.mons.map(m=>({...m})),capture505:{open:['kanto'],trades:[]}};
+const id=targets(offer(occupied)).find(t=>!D.wild.catch505.kids[t.id]?.length)?.id;
+assert.ok(id,'pick a final form with an actual candidate');
+occupied.capture505.trades=[[id,true,'kanto'],[id,true,'kanto']];
+assert.equal(ctx.PCP.tradeRoom688(occupied,D,true,1)(id),false,'in-flight copies fill the slot');
+assert.ok(!targets(offer({...occupied})).some(t=>t.id===id),'no full destinations');
+assert.equal(offer({...snap,capture505:{to:'johto'}}).roomKnown,false,'no room claim across linked sides');
 
 // Check Magikarp evolution value-up advice!
 const trKarp = ctx.PCP.surplusShinyTrade679(snap, D, { goalMode: 'live1', selectedUid: 'u_karp2', now });

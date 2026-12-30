@@ -12,7 +12,7 @@ const BIOME_ZH={flooded:'水草电',volcanic:'火山',crystal:'水晶',dark:'幽
 const space='box-sizing:border-box;max-width:100%;min-width:0;overflow-wrap:anywhere;white-space:normal;';
 const soft='color:#b5c6da;font-size:12px;line-height:1.42';
 
-let subView='todo'; // todo | all | missing | teams
+let subView='today'; // today | todo | all | missing | teams
 let teamKind='candy'; // candy | bloc | ug
 const scopeKey='pcp-eg-scope610';
 let scope610='open';
@@ -513,14 +513,8 @@ function queueCard641(spot,q,nm,badge,change){
       control(buttons,r.pinned&&!index?'unpin':'pin',r.pinned&&!index?'取消置顶':index?'排第一':'置顶',x,r.pinned&&!index);
       control(buttons,'skip','今天跳过',x);
     }
-    if(q.rows.length)info(spot,'按顺序共用背包。材料不够的先等，不扣库存。');
+    if(q.rows.length>1)info(spot,'两只共用库存，按顺序分配。');
     if(q.follow&&q.rows.length)info(spot,'已设为挂机优先。外出、已到换人等级或受保护的成员会跳过。','#b8d7ff');
-    if(q.spare){
-      const row=actions(spot);
-      chip(row,q.spare.i,q.spare.s,nm,28);
-      el(row,'备选 · '+name(q.spare),space+soft+';flex:1');
-      control(row,'pin','排第一',q.spare);
-    }
   }
   if(q.skipped.length||q.waiting.length){
     const pending=el(spot,'',space+'margin-top:6px','details');
@@ -537,6 +531,13 @@ function queueCard641(spot,q,nm,badge,change){
   const opts=el(spot,'',space+'margin-top:5px','details');
   opts.dataset.fold631='options641';
   el(opts,'调整目标 · 每天 '+q.limit+' 只 · '+labels[q.focus],soft+';cursor:pointer;color:#b8d7ff;font-size:13px;padding:8px 0','summary');
+  if(!q.paused&&!cap&&q.spare){
+    const row=actions(opts);
+    chip(row,q.spare.i,q.spare.s,nm,28);
+    el(row,'备选 · '+name(q.spare),space+soft+';flex:1');
+    control(row,'pin','排第一',q.spare);
+  }
+  info(opts,'材料暂时不够的成员会等待，不扣库存。');
   const limits=actions(opts);
   control(limits,'one','每天 1 只',null,q.limit===1);
   control(limits,'two','每天 2 只',null,q.limit===2);
@@ -621,8 +622,16 @@ function render(box,snap,D,api={}){
   const pct=Math.round(done.length*100/Math.max(1,items.length));
   const badge=(label,i)=>megaBadge(D,label,i);
 
-  // 1. Hero progress card
-  const hero=el(box,'',space+glass+'padding:10px 11px;border-radius:12px;margin-bottom:8px');
+  // The live queue stays first. Until a list is requested there is no second
+  // rendering of the same pair or a long roster for the browser to lay out.
+  const spot=el(box,'',space+glass+'padding:9px 10px;border-radius:10px;margin-bottom:8px');
+  const today=subView==='today';
+  const hero=el(box,'',space+glass+'padding:5px 10px;border-radius:12px;margin-bottom:8px',today?'details':'div');
+  if(today){
+    hero.dataset.fold631='progress699';
+    el(hero,(data.scope==='allMega'?'含全传说 Mega':'已开放终极')+' · 已毕业 '+done.length+'/'+items.length+' 只',
+      space+'cursor:pointer;min-height:44px;align-content:center;font-weight:650;color:#c8daff','summary');
+  }
   const scopes=el(hero);
   scopes.className='eg610-scope';
   for(const [scope,label] of [['open','已开放终极'],['allMega','含全传说 Mega']]){
@@ -640,7 +649,7 @@ function render(box,snap,D,api={}){
   el(head,done.length+' / '+items.length+' 只已毕业（'+pct+'%）','font-size:14px;font-weight:750;color:#8bf3d4','div');
   const barBg=el(hero,'','height:7px;border-radius:99px;background:#0e1222;overflow:hidden;margin:8px 0');
   el(barBg,'','height:100%;width:'+pct+'%;background:linear-gradient(90deg,#8b5cf6,#8aa6ff,#62dfcd);border-radius:99px');
-  el(hero,'已拿到、还要练的有 '+todo.length+' 只 · 待收集 '+missing.length+' 只 · 覆盖 18 系糖厂 + 16 方块首领 + '+ugCount+' 个地下主题',soft+';color:#d0e6f5');
+  el(hero,'持有待练 '+todo.length+' 只 · 待收集 '+missing.length+' 只 · 覆盖 18 系糖厂 + 16 方块首领 + '+ugCount+' 个地下主题',soft+';color:#d0e6f5');
   el(hero,(data.scope==='allMega'?'含尚未开放的传说 Mega，仅供规划。':'含已预告的原始固拉多。')+'普通形态和 Mega 分开算，各有固定口味。',soft+';margin-top:3px');
 
   // 2. VX581: Unified Today + Inventory-Aware Top-3 Priority Card (merges spot + roi570 into 1 card)
@@ -652,7 +661,6 @@ function render(box,snap,D,api={}){
     render(box,snap,D,api);
     if(op==='pin')box.querySelector('[data-roi570]')?.scrollIntoView?.({block:'nearest'});
   };
-  const spot=el(box,'',space+glass+'padding:9px 10px;border-radius:10px;margin-bottom:8px');
   spot.className='roi570';
   spot.dataset.endgameToday565='1';
   spot.dataset.roi570='1';
@@ -663,7 +671,7 @@ function render(box,snap,D,api={}){
     badge(el(spot,'🎯 下一步推荐练：'+(top.s?'✨':'普通 ')+nm(top.i)+'（通用 '+top.total+' 场）','font-size:13.5px;font-weight:750;color:#8ff2d5'),top.i);
     el(spot,top.deficit+(top.stockNote?' · '+top.stockNote:''),soft+';color:#ffd98a;margin-top:2px');
   }else{
-    el(spot,'🎉 手里已有的终极核心已全部毕业！可切到「未拥有待补」继续集齐剩余图鉴。','font-size:13.5px;font-weight:750;color:#8ff2d5');
+    el(spot,missing.length?'持有的核心都已毕业，点「未拥有」查看还缺哪些。':'所有核心都已毕业。','font-size:13.5px;font-weight:750;color:#8ff2d5');
   }
   // VX600: compact collapsible cross-mode priority surface inside the unified card
   // (no new top-level card, so the VX581 consolidation invariants stay intact).
@@ -678,7 +686,12 @@ function render(box,snap,D,api={}){
   }
 
   if(api.jump){
-    const acts=el(spot,'','display:flex;gap:6px;flex-wrap:wrap;margin-top:7px');
+    const quick=today?el(spot,'',space,'details'):spot;
+    if(today){
+      quick.dataset.fold631='jumps699';
+      el(quick,'试算糖厂、方块和对战塔收益',soft+';cursor:pointer;min-height:42px;align-content:center;color:#c0d7ff','summary');
+    }
+    const acts=el(quick,'','display:flex;gap:6px;flex-wrap:wrap;margin-top:7px');
     btn(acts,'去今日糖厂看多打几层',false,()=>api.jump('candy'));
     btn(acts,'去今日方块看多拿几个',false,()=>api.jump('bloc'));
     btn(acts,'对战塔冲目标层',false,()=>api.jump('tower'));
@@ -687,12 +700,22 @@ function render(box,snap,D,api={}){
   // 3. Sub-view tabs
   const nav=el(box,'','margin-bottom:9px');
   nav.className='eg565-tabs';
-  const setView=v=>{subView=v;render(box,snap,D,api)};
+  const setView=v=>{
+    if(v===subView)return;
+    subView=v;
+    render(box,snap,D,api);
+    const next=box.querySelector('.eg565-tabs');
+    next?.querySelector('button[aria-pressed="true"]')?.focus({preventScroll:true});
+    if(next&&subView!=='today'&&next.getBoundingClientRect().bottom>innerHeight-120)next.scrollIntoView({block:'start'});
+  };
   btn(nav,'🔥 待练优先 ('+todo.length+')',subView==='todo',()=>setView('todo'));
   btn(nav,'✅ 全部核心 ('+items.length+')',subView==='all',()=>setView('all'));
   btn(nav,'🔍 未拥有 ('+missing.length+')',subView==='missing',()=>setView('missing'));
   btn(nav,'📋 各玩法最强队',subView==='teams',()=>setView('teams'));
 
+  if(today)return;
+  const back=btn(nav,'收起列表',false,()=>{setView('today');box.querySelector('[data-roi570]')?.scrollIntoView?.({block:'start'})});
+  back.removeAttribute('aria-pressed');
   const body=el(box,'',space);
   if(subView==='teams'){
     const tNav=el(body,'','display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px');
