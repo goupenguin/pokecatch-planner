@@ -6745,6 +6745,11 @@ onWin('mon-moves',e=>{if(e.detail!=null)focus93=String(e.detail);schedule95()});
 onVis(schedule95);
 restore95();
 onWin('message',e=>{if(!pcpFromPanel(e)||!e.data||typeof e.data!=='object')return;
+  if(e.data.pcp==='panel-input707'){
+    if(e.origin===origin517&&e.data.tk===PCP_TK&&fr?.isConnected&&e.source===fr.contentWindow&&
+       panelActive&&!document.hidden&&!paused&&!dead())idleQueue416?.input();
+    return;
+  }
   if(e.data.pcp==='diagnose669'){
     if(e.origin!==origin517||e.data.tk!==PCP_TK||!fr?.isConnected||e.source!==fr.contentWindow)return;
     const port=e.ports?.[0];

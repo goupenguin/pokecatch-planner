@@ -14,6 +14,18 @@ if(window.parent!==window&&PCP_TK){
     if(e.source===parent&&e.origin===host&&e.data?.pcp==='panel-check517')reply(e.data.id);
   });
   window.addEventListener('DOMContentLoaded',()=>reply(0),{once:true});
+  // Input inside the embedded planner does not bubble to the game window.
+  // Send only an activity signal. One gesture often emits several events.
+  let lastInput=-Infinity;
+  function input707(e){
+    if(!e.isTrusted||document.hidden)return;
+    const now=performance.now();
+    if(now-lastInput<1000)return;
+    lastInput=now;
+    window.parent.postMessage({pcp:'panel-input707',tk:PCP_TK},host);
+  }
+  for(const type of ['pointerdown','pointermove','touchstart','touchmove','keydown','wheel','click'])
+    window.addEventListener(type,input707,{capture:true,passive:true});
 }
 // srcdoc resolves bare fragments relative to the game URL. Keep them local.
 document.addEventListener('click',e=>{
