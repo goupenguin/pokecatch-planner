@@ -8454,6 +8454,7 @@ function fillBox(){
   const grid=$('#boxg'),query=$('#q'),pager=$('#box-pages');
   if(!grid||!query||!pager)return;
   const size=compactPanel()?18:36;
+  let newSnapshot=grid._snap!==SNAP;
   grid._rows=boxRows;grid._snap=SNAP;query.value=boxSearch;
   function paint(){
     const sHelper679=boxSearch&&window.PCP?.searchHelper679?PCP.searchHelper679(D):null;
@@ -8463,11 +8464,23 @@ function fillBox(){
     const nextHtml=section600('box-cards',[boxRows,boxSearch,boxPage,size],
       ()=>rows.slice(boxPage*size,(boxPage+1)*size).map(grid._render).join('')||'<p>没有匹配的成员</p>');
     const nextPager=`<button data-prev ${boxPage?'':'disabled'}>上一页</button> ${boxPage+1} / ${pages} · ${rows.length} 只 <button data-next ${boxPage+1<pages?'':'disabled'}>下一页</button>`;
-    if(grid._html578!==nextHtml){
-      const openCare=new Set([...grid.querySelectorAll('details[data-box-care][open]')].map(d=>d.dataset.boxCare));
-      grid.innerHTML=nextHtml;grid._html578=nextHtml;
-      if(openCare.size)for(const d of grid.querySelectorAll('details[data-box-care]'))if(openCare.has(d.dataset.boxCare))d.open=true;
+    const changed=grid._html578!==nextHtml;
+    if(changed||newSnapshot){
+      const openCare=new Map([...grid.querySelectorAll('details[data-box-care][open]')].map(d=>[d.dataset.boxCare,d]));
+      if(changed){grid.innerHTML=nextHtml;grid._html578=nextHtml}
+      if(openCare.size){
+        const visible=new Map(rows.slice(boxPage*size,(boxPage+1)*size).map(m=>[String(m.u),m]));
+        for(const d of grid.querySelectorAll('details[data-box-care]')){
+          const uid=d.dataset.boxCare,prev=openCare.get(uid),m=visible.get(uid);
+          if(!prev||!m)continue;
+          const last=prev._care715?.member;
+          if(last&&(last.i!==m.i||!!last.s!==!!m.s))continue;
+          if(d!==prev)d.replaceWith(prev);
+          updateCare715(prev,m);
+        }
+      }
     }
+    newSnapshot=false;
     if(pager._html578!==nextPager){pager.innerHTML=nextPager;pager._html578=nextPager}
   }
   grid._render=boxCard;
@@ -8481,6 +8494,46 @@ function fillBox(){
 let boxCard;
 // The native candy buttons stay fixed. Compute individual advice only on demand.
 let moveNames;
+function openCare715(el,m){
+  moveNames??=new Map([...(PCP.skills98?.dict||[]),...D.moves.mv.map(x=>[x[0],x[6]])]);
+  const view=el._care715={tab:0,member:m,redraw:()=>showBoxCare(view,el,view.member,SNAP)};
+  view.redraw();
+}
+function careInputs715(m,tab){
+  const items=SNAP.items||{};
+  const inputs=[m.i,!!m.s,m.l,m.r,m.b,m.taste,m.s?SH.bonus(m):0,m.td,items['mystery-candy'],
+    items['taste-spicy'],items['taste-dry'],items['taste-bitter'],items['taste-sour'],items['taste-sweet']];
+  if(tab===0){
+    if(m.r<5)inputs.push(SNAP.under?.gems);
+    if(m.l<100)inputs.push(m.x,items['rare-candy'],items['exp-candy-big'],items['exp-candy-xl'],
+      items['exp-candy-m'],items['exp-candy-s'],SNAP.story?.unlocked,SNAP.story?.badges,SNAP.travelTo,SNAP.linkSide);
+  }
+  return JSON.stringify(inputs);
+}
+function tasteScope715(snap){
+  // Only the save worker can certify that two snapshots have identical
+  // combat inputs. Without that signature require the very same snapshot.
+  return snap?._calcSig?[PCP.ugOwner(snap),snap._calcSig,PCP.programKey106(snap.program8)].join('|'):snap;
+}
+function updateCare715(el,m){
+  const view=el._care715;
+  if(!view)return openCare715(el,m);
+  view.member=m;
+  if(view.inputs!==careInputs715(m,view.tab)||view.moves!==D.moves||view.bloc!==D.bloc||
+      view.tab===1&&view.calc!==tasteScope715(SNAP))view.redraw();
+}
+function refreshMember715(el){
+  const view=el?._care715;
+  if(!view)return;
+  const old=view.member;
+  // XP and item-only saves keep the same order. Check identity before
+  // reusing a position, including the normal/shiny split.
+  if(SNAP.mons[view.pos]?.u!==old.u)view.pos=SNAP.mons.findIndex(m=>m.u===old.u);
+  const m=SNAP.mons[view.pos];
+  if(!m||m.i!==old.i||!!m.s!==!!old.s)return;
+  updateCare715(el,m);
+  return m;
+}
 pcpAppBus588.on(document,'toggle',e=>{
   const el=e.target;
   if(el.dataset?.fold!=='ug-pool301'||!el.open||!SNAP)return;
@@ -8498,12 +8551,10 @@ pcpAppBus588.on(document,'click',e=>{
   pane.innerHTML='<button type="button" style="float:right">返回名单</button><h3>'+esc((m?m.s?'✨ ':'普通 ':'目标 · 闪光 ')+nm(id))+'</h3>';
   pane.querySelector('h3').insertAdjacentHTML('afterbegin',sprImg(id,m?m.s:true,'face302'));
   pane.firstChild.onclick=()=>pane.close();
-  pane.onclose=()=>{pane.remove();if(SNAP===s&&btn.isConnected){const host=btn.closest('[data-ug302]');if(host&&ugRanks302?.stamp!==ugStamp302(s,PCP.ugDate())){refreshUg503(host,s)}}};
+  pane.onclose=()=>{pane.querySelector('[data-pcp=taste-preview]')?._stopTaste680?.();pane.remove();if(SNAP===s&&btn.isConnected){const host=btn.closest('[data-ug302]');if(host&&ugRanks302?.stamp!==ugStamp302(s,PCP.ugDate())){refreshUg503(host,s)}}};
   if(m){
     pane.insertAdjacentHTML('beforeend','<p>'+m.l+' 级 · '+m.r+' 阶</p><details open></details>');
-    moveNames??=new Map(D.moves.mv.map(m=>[m[0],m[6]]));
-    const view={tab:0,redraw:()=>showBoxCare(view,pane.lastChild,m,s)};
-    view.redraw();
+    openCare715(pane.lastChild,m);
   }else if(d.ugMember!=null)pane.append('存档已变化，请重新打开名单。');
   else {
     const st=megaOf(id),raid=D.guides.megaRaids?.find(x=>+x.foe===id);
@@ -8516,20 +8567,28 @@ pcpAppBus588.on(document,'click',e=>{
 
 pcpAppBus588.on(document,'toggle',e=>{
   const el=e.target;
-  if(!el.open||!el.matches?.('details[data-box-care]')||el.dataset.ready)return;
+  if(!el.isConnected||!el.matches?.('details[data-box-care]'))return;
+  if(!el.open){
+    const fold=el.querySelector('[data-pcp=taste-preview][open]');
+    if(fold)fold.open=false;
+    return;
+  }
   const m=SNAP.mons.find(mon=>String(mon.u)===el.dataset.boxCare);
   if(!m)return;
-  moveNames??=new Map(D.moves.mv.map(m=>[m[0],m[6]]));
-  const view={tab:0,redraw:()=>showBoxCare(view,el,m,SNAP)};
-  view.redraw();el.dataset.ready='1';
+  updateCare715(el,m);
 },true);
 function showBoxCare(view,el,m,snap){
+  view.inputs=careInputs715(m,view.tab);view.calc=view.tab===1?tasteScope715(snap):null;
+  if(view.moves!==D.moves||view.bloc!==D.bloc)view.bans=null;
+  view.moves=D.moves;view.bloc=D.bloc;
   const id=m.i,rank=m.r,level=m.l,gems=snap.under?.gems||{};
   const careData={...D,names:moveNames},goal=PCP.careDefault(m,snap,careData);
   const keys=C.gemKeys(id,careData),have=keys.reduce((n,k)=>n+(+gems[k]||0),0);
   const left=15-rank*(rank+1)/2,need=rank+1,tier=['普通','少见','稀有','传说','至尊'][C.gemTier(id)];
   const stone=!left?'已满阶':!keys.length||!tier?'宝石类型待核对':'还需升 '+(5-rank)+' 次 · 共 '+left+' 颗';
   const plan=PCP.careTaste(m,snap,goal,careData);
+  const oldFold=el.querySelector('[data-pcp=taste-preview]');
+  oldFold?._stopTaste680?.();
   el.replaceChildren();
   const add=(tag,text,parent=el)=>{
     const node=document.createElement(tag);node.textContent=text;parent.append(node);return node;
@@ -8541,7 +8600,7 @@ function showBoxCare(view,el,m,snap){
   ['💎 升阶','🌈 口味','🚫 禁招'].forEach((label,i)=>{
     const b=add('button',label,tabs);b.type='button';b.setAttribute('aria-pressed',String(i===view.tab));
     b.style.cssText='cursor:pointer;flex:1 1 auto;min-height:34px;font:inherit;color:inherit;border:0;border-radius:8px;background:'+(i===view.tab?'rgba(49,190,163,.38)':'rgba(120,150,190,.16)');
-    b.onclick=()=>{view.tab=i;redraw()};
+    b.onclick=()=>{if(view.tab!==i){view.tab=i;redraw()}};
   });
   if(!view.tab){
     const rules=C.candyRules(snap,D);
@@ -8570,10 +8629,14 @@ function showBoxCare(view,el,m,snap){
         if(!plan.keep&&plan.route?.n===i+1)line.style.color='#85edb5';
       });
       add('small',plan.detail,fold);
-      PCP.tasteCompare680(fold,m,snap,plan,file=>spawnWorker588(file,'taste680',true),'data/',()=>CFST.day,()=>SNAP===snap);
+      if(oldFold?.open)fold.open=true;
+      const scope=view.calc;
+      PCP.tasteCompare680(fold,m,snap,plan,file=>spawnWorker588(file,'taste680',true),'data/',()=>CFST.day,()=>SNAP===snap||!!scope&&scope===tasteScope715(SNAP));
     }
   }else{
-    const advice=PCB.banAdvice([m],(snap===SNAP?SH:C.shinyCtx(snap)).bonus)[0];
+    const key=JSON.stringify([m.i,m.l,m.r,m.b,m.taste,!!m.s,m.s?SH.bonus(m):0]);
+    if(view.banKey!==key||!view.bans){view.bans=PCB.banAdvice([m],SH.bonus);view.banKey=key}
+    const advice=view.bans[0];
     add('div','已禁用　'+((m.b||[]).map(k=>careData.names.get(k)||k).join('、')||'无'));
     if(advice?.add.length)add('div','建议禁用　'+advice.add.join('、'));
     if(advice?.drop.length)add('div','建议恢复　'+advice.drop.join('、'));
@@ -10970,6 +11033,8 @@ function setSnap(s,src){if(!s||!s.mons)return;if(!dataReady){pendingSnap={s,src}
       // look up the UID against the latest snapshot, including inventory.
       carryPanel638(SNAP,s);
       SNAP=s;
+      refreshMember715(document.querySelector('.ug302pane[open] details'));
+      if(TAB==='box')for(const el of document.querySelectorAll('[data-box-care][open]'))refreshMember715(el);
       refreshStamp435(s);
       return;
     }
@@ -11007,9 +11072,9 @@ function setSnap(s,src){if(!s||!s.mons)return;if(!dataReady){pendingSnap={s,src}
   if(SNAP&&!panelChanged638)carryPanel638(SNAP,s);
   const nextShiny=C.shinyCtx(s);
   if(TAB==='home'&&SH?.reg!==nextShiny.reg&&document.querySelector('[data-fold="regions"]>div'))MAINHTML=null;
-  const detail302=document.querySelector('.ug302pane');
-  if(detail302&&(PCP.ugOwner(SNAP)!==PCP.ugOwner(s)||!s.mons.some(m=>String(m.u)===detail302.dataset.uid&&+m.i===+detail302.dataset.form&&+!!m.s===+detail302.dataset.sh)))detail302.close();
+  const detail302=document.querySelector('.ug302pane[open]');
   if(ownerChanged588){
+    detail302?.close();
     // A scroll or held story target may delay paint. Drop the previous
     // owner's controls before any of their actions can see the new save.
     defer225=false;release225();moving218=0;
@@ -11017,6 +11082,14 @@ function setSnap(s,src){if(!s||!s.mons)return;if(!dataReady){pendingSnap={s,src}
   }
   prevSnap558=SNAP&&PCP.ugOwner(SNAP)===PCP.ugOwner(s)?SNAP:null;
   SNAPSIG=sig;SNAP=s;if(lastReserveOwner429!==owner7())shareReserve429();roamRosterMemo223=null;SH=nextShiny;try{C.ensureTiers(s)}catch(e){report588('snap.tiers',e)};ugCache=null;BOSS_EXTRA_TRIED.clear();
+  if(detail302&&!ownerChanged588){
+    const member715=refreshMember715(detail302.querySelector('details'));
+    if(!member715)detail302.close();
+    else{
+      const label=detail302.querySelector('p'),value=member715.l+' 级 · '+member715.r+' 阶';
+      if(label&&label.textContent!==value)label.textContent=value;
+    }
+  }
   if(!ownerChanged588&&panelChanged638&&window.PCBossCalc584?._state?.bid){
     const root=TAB==='bosscalc'&&document.getElementById('bc584-root');
     window.PCBossCalc584.refreshSnapshot667?.(root?bossCalcCtx584():null,root);
