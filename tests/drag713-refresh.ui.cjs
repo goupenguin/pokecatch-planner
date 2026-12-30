@@ -56,6 +56,21 @@ async function verify(b,engine,test){
       },test);
       await p.waitForTimeout(test==='long'?12200:175);
       const held=await p.evaluate(()=>state713());
+      if(test==='cancel'||test==='hide'){
+        await p.evaluate(test=>{
+          if(test==='cancel')document.dispatchEvent(new PointerEvent('pointercancel',{pointerId:ptr713,pointerType:'mouse',bubbles:true}));
+          else{
+            Object.defineProperty(document,'hidden',{value:true,configurable:true});
+            document.dispatchEvent(new Event('visibilitychange'));
+            delete document.hidden;
+            document.dispatchEvent(new Event('visibilitychange'));
+          }
+        },test);
+        await p.waitForTimeout(280);
+        const recovered=await p.evaluate(()=>state713());
+        console.log(old?'BASELINE':'CHECK',engine,test,'before any extra release',recovered.join(','));
+        if(!old)assert.deepEqual(recovered,[true,true]);
+      }
       await p.mouse.up();
       await p.waitForTimeout(285);
       const resumed=await p.evaluate(()=>state713());
@@ -72,7 +87,7 @@ async function verify(b,engine,test){
 (async()=>{
   for(const engine of process.env.ENGINE407?[process.env.ENGINE407]:['chromium','firefox']){
     const b=await pw[engine].launch({headless:true});
-    try{for(const t of (process.env.CASE713||'taps,release,second,immediate,long').split(','))await verify(b,engine,t)}
+    try{for(const t of (process.env.CASE713||'taps,release,second,immediate,cancel,hide,long').split(','))await verify(b,engine,t)}
     finally{await b.close()}
   }
 })().catch(e=>{console.error(e);process.exitCode=1});

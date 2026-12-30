@@ -19324,6 +19324,7 @@ const now=Date.now();
   // drag must clear its native drop target first (discardDrop713 below).
   let slotTap691=null;
   const delivered691=e=>{
+    if(teamGesture713?.endClick&&teamGesture713.id===e.pointerId)clearTeamPtr680();
     if(slotTap691?.id!==e.pointerId)return;
     if(slotTap691.timer)cancelRaw588(slotTap691.timer);
     slotTap691=null;
@@ -19356,7 +19357,9 @@ const now=Date.now();
     if(!g?.el||dead()||PCP.clientCompat558?.()?.version!=='0.6.354')return false;
     if(!g.el.classList.contains('dragging'))return !document.body.classList.contains('mon-sorting');
     const zones=[g.row,el588('team-slots'),el588('team-mini'),el588('pc-grid')].filter(Boolean);
-    const x=Math.floor(Math.min(0,...zones.map(el=>el.getBoundingClientRect().left)))-8;
+    // A swallowed cancel may already have moved outside once. Use another
+    // point so the transform still acknowledges the recovery move.
+    const x=Math.floor(Math.min(0,...zones.map(el=>el.getBoundingClientRect().left)))-(g.endClick?16:8);
     const before=g.el.style.transform;
     document.dispatchEvent(new PointerEvent('pointermove',{pointerId:g.id,pointerType:g.type,clientX:x,clientY:g.y}));
     return g.el.style.transform!==before&&zones.every(el=>!el.classList.contains('drop-over')&&!el.querySelector('.drop-over,.swap-out'));
@@ -19365,7 +19368,7 @@ const now=Date.now();
   const leftTeam713=g=>g?.el&&(!g.screen.isConnected||!g.screen.classList.contains('active')||
     !g.el.isConnected||g.uid!==g.el.dataset.uid||document.hidden);
   function staleDrop713(g){
-    if(!g?.el?.classList?.contains('dragging')||paused||pureAFK||dead())return false;
+    if(paused||pureAFK||dead())return false;
     // During sorting the native card renderer can still show the old six.
     // Trust an acknowledged read only when it matches the current bytes.
     const raw=rawSave();
@@ -19381,6 +19384,7 @@ const now=Date.now();
   }
   const clearTeamPtr680=()=>{
     if(!teamPtrDown680&&!teamPtrResume680.size)return;
+    teamGesture713?.endClick?.();
     teamPtrDown680=false;teamGesture713=null;
     if(teamPtrTimer680){cancelRaw588(teamPtrTimer680);teamPtrTimer680=0}
     if(teamPtrResume680.size&&!teamResumeFrame713){
@@ -19395,11 +19399,26 @@ const now=Date.now();
   const releaseTeam713=e=>{
     const g=teamGesture713;
     if(g&&e.pointerId!==g.id)return;
-    if(g&&(e.type==='pointercancel'||leftTeam713(g)||staleDrop713(g)))discardDrop713(g);
+    if(g?.el?.classList?.contains('dragging')){
+      if(e.type==='pointercancel'||leftTeam713(g)||staleDrop713(g))discardDrop713(g);
+      // A descendant may swallow the release before the native document
+      // listener runs. Normal delivery cancels this fallback in the same turn.
+      if(!g.endClick){
+        const recover=()=>{if(teamGesture713===g)interruptTeam713()};
+        // Let native cancel install its own one-click guard before the
+        // browser turns a lost release into a detail-card click.
+        g.endClick=onGlobal588(document,'click',e=>{
+          if(e.isTrusted&&e.detail&&g.el.contains(e.target))recover();
+        },{capture:true,passive:true});
+        teamPtrTimer680=rawTimer588(recover,0);
+      }
+      return;
+    }
     clearTeamPtr680();
   };
   const interruptTeam713=()=>{
     const g=teamGesture713;
+    g?.endClick?.();
     teamGesture713=null;
     if(g&&discardDrop713(g)){
       slotTap691=null;

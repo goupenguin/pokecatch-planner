@@ -62,6 +62,12 @@ async function check(browser,engine,scenario,w=390,h=844){
     else if(scenario==='normal')await p.mouse.up();
     else await p.evaluate(scenario=>{
       const screen=document.getElementById('screen-team');
+      if(scenario==='swallowed')document.body.addEventListener('pointerup',e=>e.stopPropagation(),{capture:true,once:true});
+      if(scenario==='lost-cancel'){
+        const drag=screen.querySelector('#team-slots .dragging');
+        drag.addEventListener('pointercancel',e=>e.stopPropagation(),{once:true});
+        drag.dispatchEvent(new PointerEvent('pointercancel',{pointerId:ptr713,pointerType:'mouse',bubbles:true}));
+      }
       if(scenario==='cancel'||scenario==='mini'||scenario==='box')document.dispatchEvent(new PointerEvent('pointercancel',{pointerId:ptr713,pointerType:'mouse',bubbles:true}));
       if(scenario==='blur')window.dispatchEvent(new Event('blur'));
       if(scenario==='hide'){
@@ -74,6 +80,14 @@ async function check(browser,engine,scenario,w=390,h=844){
         real440.Screens.team.leave?.();
       }
       if(scenario==='pagehide')window.dispatchEvent(new Event('pagehide'));
+      if(scenario==='account'){
+        const G=real440.Game;
+        G.S.trainer.id++;G.save();
+      }
+      if(scenario==='xp'){
+        const G=real440.Game;
+        G.getMon(G.S.team[1]).xp++;G.save();
+      }
       if(scenario==='new-target'){
         const G=real440.Game;
         G.S.team[0]=G.S.mons[8].uid;G.save();real440.Screens.team.render();
@@ -96,7 +110,7 @@ async function check(browser,engine,scenario,w=390,h=844){
     await p.waitForTimeout(500);
     let after=await p.evaluate(()=>get713());
     const expected=before.team.slice();
-    if(scenario==='normal')[expected[0],expected[1]]=[expected[1],expected[0]];
+    if(scenario==='normal'||scenario==='xp')[expected[0],expected[1]]=[expected[1],expected[0]];
     if(scenario==='replacement')expected[1]=wanted[1];
     if(scenario==='new-target')expected[0]=wanted[0];
     const same=x=>JSON.stringify(x)===JSON.stringify(expected);
@@ -114,12 +128,18 @@ async function check(browser,engine,scenario,w=390,h=844){
       after=await p.evaluate(()=>{real440.App.refresh();return get713()});
     }
     console.log(old?'BASELINE':'CHECK',engine,w,scenario,'midMarks',mid.marks,'afterMarks',after.marks,'team',same(after.team),'saved',same(after.saved),'dom',same(after.dom));
-    if(old&&scenario!=='normal'){
+    if(old&&scenario==='swallowed'){
+      assert(after.marks>0&&same(after.team)&&same(after.saved),'missing release should leave a stuck sort on baseline');
+    }else if(old&&scenario!=='normal'&&scenario!=='xp'){
       assert(!same(after.team)&&!same(after.saved),'old release did not reproduce '+scenario);
     }else{
-      if(scenario!=='new-target')assert.equal(mid.marks,0,scenario+' stale drag');
+      if(!['new-target','account','xp','swallowed'].includes(scenario))assert.equal(mid.marks,0,scenario+' stale drag');
       assert.deepEqual(after,{team:expected,saved:expected,dom:expected,marks:0,errors:[]});
-      await move();await p.mouse.up();await p.waitForTimeout(500);
+      if(scenario==='account')await p.waitForFunction(()=>window.__pcpFastSave?.(['trainer'])?.trainer?.id===real440.Game.S.trainer.id);
+      if(scenario==='swallowed')assert.equal(await p.locator('#modal-root.open').count(),0,'lost release opened a detail');
+      await move();
+      assert(await p.locator(slots+' .drop-over').count(),scenario+' next drop blocked');
+      await p.mouse.up();await p.waitForTimeout(500);
       [expected[0],expected[1]]=[expected[1],expected[0]];
       assert.deepEqual(await p.evaluate(()=>get713()),{team:expected,saved:expected,dom:expected,marks:0,errors:[]});
     }
@@ -131,7 +151,7 @@ if(require.main===module)(async()=>{
   for(const engine of process.env.ENGINE407?[process.env.ENGINE407]:['chromium','firefox']){
     const b=await pw[engine].launch({headless:true});
     try{
-      const names=(process.env.CASE713||'normal,cancel,blur,hide,leave,replacement,new-target,pagehide,touch-cancel,mini,box').split(',');
+      const names=(process.env.CASE713||'normal,cancel,blur,hide,leave,replacement,new-target,account,xp,pagehide,touch-cancel,mini,box,swallowed,lost-cancel').split(',');
       const [w,h]=(process.env.VIEW713||'390x844').split('x').map(Number);
       for(const name of names)if(engine==='chromium'||name!=='touch-cancel')await check(b,engine,name,w,h);
     }finally{await b.close()}
