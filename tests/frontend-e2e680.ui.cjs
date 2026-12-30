@@ -83,11 +83,16 @@ async function bootRealPage(browser, opts = {}) {
   }, { build: client.build, lite: !!opts.lite });
   await page.addStyleTag({ content: appCss });
   await page.addScriptTag({ content: appZh });
+  if (opts.stalledRank) await page.evaluate(() => {
+    // Delay only the official detail-card refresh. Reopening builds it synchronously.
+    const interval = window.setInterval;
+    window.setInterval = (fn, ms, ...args) => interval(fn, ms === 500 ? 60000 : ms, ...args);
+  });
   await page.addScriptTag({ content: appJs });
   await page.evaluate(cfg => {
     const a = real440, E = a.Game, s = E.load();
     // Skip multi-second rank-up firework animation in headless E2E while keeping real RankUp logic
-    if (a.Perf) a.Perf.on = () => false;
+    if (a.Perf && !cfg.reward) a.Perf.on = () => false;
     const mons = [];
     const teamIds = cfg.teamIds || [6, 130, 150, 248, 383, 490];
     const teamLvs = cfg.teamLvs || [100, cfg.slot1Lv || 78, cfg.slot2Lv || 100, 100, 100, 100];
@@ -551,11 +556,58 @@ async function testPostFeedDragMatrix(browser, engine) {
   }
 }
 
+async function testRankRecovery(browser, engine) {
+  for (const stalledRank of [true, false]) {
+    const touch = engine === 'chromium';
+    const { page, errors } = await bootRealPage(browser, { engine, width: 390, height: 844, boxCount: 200,
+      slot1Lv: 85, slot1Rank: 3, hasTouch: touch, reward: true, stalledRank });
+    try {
+      const slots = page.locator('#team-slots > .slot');
+      const before = await page.evaluate(() => [...real440.Game.S.team]);
+      // A lost release leaves the official sorter holding the old card through rank-up.
+      if (!stalledRank) await page.evaluate(() => {
+        document.querySelectorAll('#team-slots > .slot')[1].addEventListener('pointerup', e => e.stopPropagation(), {once:true});
+      });
+      if (touch) await slots.nth(1).tap(); else await slots.nth(1).click();
+      const feed = page.locator('[data-pcp=feed503]');
+      await feed.click();
+      await page.waitForFunction(() => document.querySelector('[data-pcp=feed503]')?.textContent === '升阶');
+      if (stalledRank) {
+        assert.equal(await page.locator('.rk-btn').count(), 0);
+        await feed.click();
+        await page.waitForSelector('.rk-btn:enabled', {timeout: 4000});
+      }
+      const rank = page.locator('.rk-btn');
+      await rank.waitFor();
+      await page.waitForFunction(() => {
+        const b=document.querySelector('.rk-btn')?.getBoundingClientRect();
+        return b && document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)?.closest('.rk-btn');
+      });
+      assert.equal(await page.locator('.rk-modal').count(), 0);
+      await rank.click();
+      await page.locator('.rk-modal button.gold').last().click();
+      await page.locator('.rk-ok').click();
+      await page.locator('.mon-modal .dc-x').click();
+      if (touch) await dragTouch(page, await page.context().newCDPSession(page), slots.nth(1), slots.nth(0));
+      else await dragMouse(page, slots.nth(1), slots.nth(0));
+      await page.waitForTimeout(300);
+      const result = await page.evaluate(() => [real440.Game.S.team, [...document.querySelectorAll('#team-slots > .slot')].map(x=>x.dataset.uid),
+        real440.Game.getMon('m2a2b3c4d5').rank, window.__illegalSaveWrites]);
+      const expected = [before[1],before[0],...before.slice(2)];
+      assert.deepEqual(result, [expected,expected,4,[]]);
+      assert.deepEqual(errors, []);
+      console.log('PASS',engine,stalledRank?'delayed rank':'lost release');
+    } finally { await page.close(); }
+  }
+}
+
 (async () => {
   const engines = process.env.ENGINE407 ? [process.env.ENGINE407] : ['chromium', 'firefox'];
   for (const engine of engines) {
     const browser = await play[engine].launch({ headless: true });
     try {
+      await testRankRecovery(browser, engine);
+      if (process.env.RANK_ONLY) continue;
       await testLargeBoxFeed(browser, engine);
       await testRankUpAndViewports(browser, engine);
       await testPostFeedDragMatrix(browser, engine);

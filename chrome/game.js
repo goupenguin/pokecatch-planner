@@ -2429,7 +2429,6 @@ function profileSnapshot185(view){
 
   function finish503(view,message=''){
     if(!view)return;
-    if(view.rkCheck680){cancelRaw588(view.rkCheck680);view.rkCheck680=0}
     const hadJob=!!view.job;
     view.job?.controller.abort();
     view.job=null;
@@ -2470,6 +2469,13 @@ function profileSnapshot185(view){
       if(have<calc.candyXpTo({l:level,x:xp.xp,r:rank},line,rules))return '经验糖不足 · 不用神奇糖 · 留 '+keep+' 颗';
     }
     return '神奇糖至多 '+max+' 颗 · 留 '+keep+' 颗';
+  }
+  let reopen691=null;
+  function revealRank691(card){
+    rawFrame588(()=>{
+      if(active?.card===card&&card.isConnected&&!active.job&&!active.hold)
+        card.querySelector('.rk-btn')?.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
+    });
   }
   function paint185(view){
     const {card,box,action}=view,snap=profileSnapshot185(view);
@@ -2519,10 +2525,11 @@ function profileSnapshot185(view){
       view.member=matches.length===1?matches[0]:null;
     }
     const full=level===100,rankBtn=card.querySelector('.rk-btn');
-    if(full&&rank<5&&!rankBtn&&view.reached100&&!view.rkCheck680&&!view.job){
-      view.rkCheck680=rawTimer588(()=>{view.rkCheck680=0;if(active===view&&!view.job)scheduleRefresh()},600);
-    }else if((!full||rankBtn||rank>=5)&&view.rkCheck680){
-      cancelRaw588(view.rkCheck680);view.rkCheck680=0;
+    // The card observer receives the native insertion. Reveal it once, without
+    // polling forever when the game has not unlocked ranking.
+    if(full&&rankBtn&&view.reached100&&!view.job&&!view.hold){
+      view.reached100=false;
+      revealRank691(card);
     }
     const locked615=!view.ready615||!!view.job||!snap||view.owner!==PCP.ugOwner(snap)||view.owner!==reserve429.owner;
     if(box.disabled!==locked615)box.disabled=locked615;
@@ -2995,8 +3002,8 @@ function profileSnapshot185(view){
           const more=view.card.querySelector('.more-actions')||view.card;
           await new Promise(resolve=>{
             let settled=false;
-            let obs=null,t1=0,t2=0;
-            const done=()=>{if(settled)return;settled=true;obs?.disconnect();clearTimeout(t1);clearInterval(t2);resolve()};
+            let obs=null,t1=0;
+            const done=()=>{if(settled)return;settled=true;obs?.disconnect();clearTimeout(t1);resolve()};
             const check=()=>{
               if(view.job!==job)return done();
               rank=readyBtn();
@@ -3005,14 +3012,30 @@ function profileSnapshot185(view){
             obs=observe588(window.MutationObserver,check);
             obs.observe(more,{childList:true,subtree:true,attributes:true,attributeFilter:['disabled','hidden','title']});
             job.controller.signal.addEventListener('abort',done,{once:true});
-            t2=setInterval(check,60);
-            t1=setTimeout(done,1600);
+            t1=setTimeout(done,rank?1600:1000);
             check();
           });
         }
         if(view.job!==job)return;
         rank=readyBtn();
-        if(!rank)return stop('游戏未显示升阶按钮，请核对地下解锁或刷新卡片');
+        const confirmed=verifyRank680();
+        if(!confirmed||confirmed.l!==100||confirmed.r!==st.r)return stop('账号或宝可梦已变化');
+        if(!rank){
+          // A suspended native detail timer cannot mount the control. Reopen
+          // only this exact team member on explicit request. Never confirm.
+          const uid=String(view.member.u);
+          const slot=document.querySelector('#screen-team.active #team-slots > .slot.filled[data-uid="'+CSS.escape(uid)+'"]');
+          if(!slot||!view.reached100||switchingTeam679||document.body.classList.contains('mon-sorting'))
+            return stop('游戏未显示升阶按钮，请核对地下解锁或重开卡片');
+          const close=view.card.closest('.mon-modal')?.querySelector('.dc-x');
+          if(!close)return stop('请重开这张卡片');
+          finish503(view);
+          close.click();
+          if(el588('modal-root')?.classList.contains('open')||!slot.isConnected||slot.dataset.uid!==uid)return;
+          reopen691={uid,at:performance.now()};
+          slot.click();
+          return;
+        }
         if(rank.disabled)return stop(rank.title||'暂不可升阶（宝石不足）');
         finish503(view);
         rank.click();
@@ -3172,7 +3195,6 @@ function profileSnapshot185(view){
     finally{if(ch576){ch576.port1.onmessage=null;try{ch576.port1.close();ch576.port2.close()}catch(err){swallow588('worker.disconnect',err)}}}
   }
   function detach(){
-    if(active?.rkCheck680){cancelRaw588(active.rkCheck680);active.rkCheck680=0}
     finish503(active);active?.row.remove();
     stopHold(active);
     active?.candiesEl.removeEventListener('pointerdown',startHold,true);
@@ -3315,7 +3337,10 @@ function profileSnapshot185(view){
     };
     candiesEl.addEventListener('pointerdown',startHold,true);
     watchCard642(view);
-    
+    const pending=reopen691;
+    reopen691=null;
+    if(pending&&performance.now()-pending.at<1000&&String(card.dataset.uid||careUid(card))===pending.uid)
+      revealRank691(card);
     refresh();
     ensureData().then(()=>{if(active?.box===box)refresh()}).catch(()=>{
       if(active?.box===box)box.textContent='暂不可用';
@@ -18458,6 +18483,29 @@ const now=Date.now();
     return map;
   }
   let teamEta,teamFold,teamHost,teamScreen,lastEtaLv557=null,lastEtaTeam557='',lastEtaOpen557=false,lastEtaMode648='',teamPtrDown680=false,teamPtrTimer680=0;
+  // Native sorting starts on slot pointerdown and ends at document bubble.
+  // Recover only a swallowed tap release. Native cancel can commit a moved
+  // drag, so never synthesize one after movement or during sorting.
+  let slotTap691=null;
+  const delivered691=e=>{if(slotTap691?.id===e.pointerId)slotTap691=null};
+  onGlobal588(document,'pointermove',e=>{
+    const tap=slotTap691;
+    if(tap&&tap.id===e.pointerId&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)>=6)slotTap691=null;
+  },{capture:true,passive:true});
+  const release691=e=>{
+    const tap=slotTap691;
+    if(!tap||tap.id!==e.pointerId)return;
+    rawTimer588(()=>{
+      if(slotTap691!==tap)return;
+      slotTap691=null;
+      if(!dead()&&!paused&&!document.body.classList.contains('mon-sorting')&&!document.querySelector('#team-slots .dragging'))
+        document.dispatchEvent(new PointerEvent('pointercancel',{pointerId:tap.id,pointerType:tap.type}));
+    },0);
+  };
+  for(const type of ['pointerup','pointercancel']){
+    onGlobal588(document,type,release691,{capture:true,passive:true});
+    onGlobal588(document,type,delivered691,{passive:true});
+  }
   const teamPtrResume680=new Set();
   const clearTeamPtr680=()=>{
     if(!teamPtrDown680&&!teamPtrResume680.size)return;
@@ -18469,6 +18517,9 @@ const now=Date.now();
     }
   };
   onGlobal588(document,'pointerdown',e=>{
+    if(e.isTrusted&&e.isPrimary&&e.button===0)
+      slotTap691=e.target?.closest?.('#screen-team.active #team-slots > .slot.filled')?
+        {id:e.pointerId,type:e.pointerType,x:e.clientX,y:e.clientY}:null;
     if(e.target?.closest?.('#team-slots,#team-mini,#team-rail,#pc-grid')){
       teamPtrDown680=true;
       if(teamPtrTimer680)cancelRaw588(teamPtrTimer680);
