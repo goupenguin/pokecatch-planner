@@ -1067,7 +1067,26 @@ function tradeIV428(ids){
     }catch(_){done(null)}
   });
 }
+let towerQuery721=null,towerToken721=0;
+function readTower721(week,done){
+  towerQuery721?.finish(null);
+  if(!saveWorker||saveBusy||!snapshot20()||conflict103())return done(null);
+  const token=++towerToken721,id=saveApplied;
+  const finish=result=>{
+    if(towerQuery721?.token!==token)return;
+    clearTimeout(timer);towerQuery721=null;
+    done(result&&id===saveApplied&&snapshot20()&&!conflict103()&&week===PCT.weekKey()?result:null);
+  };
+  const timer=setTimeout(()=>finish(null),3500);
+  towerQuery721={finish,token};
+  try{saveWorker.postMessage({type:'tower721',id,week,token})}catch(_){finish(null)}
+}
+cleanup588(()=>towerQuery721?.finish(null));
 function saveResult(m){
+  if(m.type==='tower721'){
+    if(m.token===towerQuery721?.token&&towerQuery721)towerQuery721.finish(m.id===saveApplied?m.result:null);
+    return;
+  }
   if(m.type==='quote428'){
     if(m.token===tradeWait428?.token&&tradeWait428)tradeWait428.done(m.id===saveApplied&&saveApplied===saveSequence?m.items:null);
     return;
@@ -23392,6 +23411,59 @@ const now=Date.now();
       base:B.runtime.getURL('data/'),deadline:Date.now()+28000},current,({res:r})=>
       r?.auto===false&&r.mode==='fresh'&&r.n===11&&gain706('tower',r.pairedFloors?.[1],r.pairedFloors?.[0],s,week));
   }
+  function floor721(box,snap,week){
+    let fold=box.querySelector('[data-floor721]');
+    const floor=snap.tower?.runFloor,owner=PCP.ugOwner(snap);
+    if(!floor||!owner||conflict103()){fold?.remove();return}
+    if(fold&&fold.owner721!==owner){fold.remove();fold=null}
+    if(!fold){
+      fold=document.createElement('details');fold.dataset.floor721='';fold.owner721=owner;
+      const label=document.createElement('summary'),list=document.createElement('div');
+      label.style.cssText='cursor:pointer;font-size:13px;padding:8px 0;color:#a7efdf';
+      list.style.cssText='font-size:12px;line-height:1.65;overflow-wrap:anywhere;padding-bottom:7px';
+      fold.append(label,list);box.prepend(fold);
+      fold.ontoggle=()=>{if(fold.open&&fold.isConnected)showTower()};
+    }
+    const title=fold.firstChild,body=fold.lastChild;
+    if(fold.floor721!==floor||fold.week721!==week){
+      fold.floor721=floor;fold.week721=week;fold.ack721=null;fold.key721='';
+      title.textContent='第 '+floor+' 层 · 查看能上场的成员和后备';
+      body.textContent='等待读取本层名单…';
+    }
+    if(!fold.open||!snapshot20()||fold.ack721===saveApplied&&fold.names721===SPN)return;
+    const ack=fold.ack721=saveApplied;
+    fold.names721=SPN;
+    readTower721(week,r=>{
+      if(!fold.isConnected||!fold.open||fold.ack721!==ack||ack!==saveApplied||!snapshot20()||dead()||paused||
+         week!==PCT.weekKey()||owner!==PCP.ugOwner(saveSnapshot)||document.hidden){
+        if(fold.ack721===ack)fold.ack721=null;
+        return;
+      }
+      if(!r||r.floor!==floor){
+        fold.key721='';title.textContent='第 '+floor+' 层 · 名单待确认';
+        body.textContent='等游戏保存后再查看。未用重打名单代替。';fold.ack721=null;return;
+      }
+      const key=JSON.stringify(r);
+      if(fold.key721===key&&fold.renderNames721===SPN)return;
+      fold.key721=key;fold.renderNames721=SPN;
+      title.textContent='第 '+floor+' 层 · 可上场 '+r.team.length+' 只 · 后备 '+r.reserve+' 只';
+      const line=document.createElement('div');
+      line.style.cssText='display:flex;flex-wrap:wrap;gap:4px 12px';
+      const member=(host,m)=>{
+        const item=document.createElement('span');item.style.display='inline-flex';item.style.alignItems='center';
+        item.textContent=(m.s?'✨':'')+(SPN[m.i]?.n||'#'+m.i)+' '+m.l+'级';
+        portrait721(item,m);host.append(item);
+      };
+      for(const m of r.team)member(line,m);
+      body.replaceChildren(line);
+      if(r.next){
+        const p=document.createElement('div');p.append('首位后备 ');member(p,r.next);
+        p.append('。前面有空位才补入，换层再按等级排。');body.append(p);
+      }
+      const reasons=PCT.reasons721(r);
+      if(reasons){const p=document.createElement('div');p.textContent=reasons;body.append(p)}
+    });
+  }
   function showTower(){
     const host=!dead()&&!paused&&!saving110()&&!document.hidden?
       document.querySelector('#screen-tower.active #tower-root,#screen-raid.active #tower-root'):null;
@@ -23417,13 +23489,13 @@ const now=Date.now();
       const pace=+snap.training?.speed>=4?2.5:1;
       const durMin=result.gameMs>0?Math.max(1,Math.round(result.gameMs/(pace*60000))):0;
       const durStr=durMin>0?` · 约 ${durMin>=60?Math.floor(durMin/60)+'小时'+(durMin%60?durMin%60+'分':''):durMin+'分钟'}`:'';
-      const text=`开局可选 ${team.join('、')}。从第 1 层重打，约八成落在 ${result.range.join('–')} 层${durStr}。共 ${result.roster.length} 只，首层可选 ${result.eligible} 只，示例中上场 ${result.entered.length} 只。\n${weekly.rewardText}。\n${weekly.themeText}。`;
-      let d=towerBox.querySelector('details');
+      const text=`重打首层可上场 ${team.length} 只，${team.join('、')}。另有 ${result.bench} 只后备，有空位才补入。共 ${result.roster.length} 只，示例中上场 ${result.entered.length} 只。约八成落在 ${result.range.join('–')} 层${durStr}。\n${weekly.rewardText}。\n${weekly.themeText}。`;
+      let d=towerBox.querySelector('details:not([data-floor721])');
       if(!d){
         d=document.createElement('details');
         const title=document.createElement('summary');title.style.cssText='padding:7px 0;font-size:13px;cursor:pointer;color:#a7efdf';
         const body=document.createElement('div');body.style.cssText='white-space:pre-line;overflow-wrap:anywhere;font-size:12px;line-height:1.65;padding:2px 0 7px';
-        d.append(title,body);towerBox.replaceChildren(d);
+        d.append(title,body);towerBox.replaceChildren(...towerBox.querySelectorAll('[data-floor721]'),d);
       }
       const target=PCT.nextTarget(snap,week,result.floor),n=result.floors.length;
       const hits=result.floors.filter(f=>f>=target).length;
@@ -23432,6 +23504,7 @@ const now=Date.now();
         (actual>result.range[1]?' · 本周已过 '+actual+' 层':'');
       if(d.firstChild.textContent!==short)d.firstChild.textContent=short;
       if(d.lastChild.textContent!==text)d.lastChild.textContent=text;
+      floor721(towerBox,snap,week);
       globalThis.PCInvestView?.switchAdvice635?.(towerBox,snap,'tower');
       return;
     }
@@ -23454,18 +23527,20 @@ const now=Date.now();
       });
       const preview=document.createElement('div');
       preview.style.cssText='color:#bfd2e4;line-height:1.5;font-size:12px;margin-top:4px;overflow-wrap:anywhere';
-      preview.textContent=weekly.themeText;towerBox.replaceChildren(button,preview);
+      preview.textContent=weekly.themeText;towerBox.replaceChildren(...towerBox.querySelectorAll('[data-floor721]'),button,preview);
     }
     button.disabled=towerBusy||saveApplied!==saveSequence;
     const towerLabel=towerBusy?'正在模拟对战塔…':towerError?'计算失败，重试':'模拟本周对战塔 · 查看全队轮换';
     if(button.textContent!==towerLabel)button.textContent=towerLabel;
+    floor721(towerBox,snap,week);
     globalThis.PCInvestView?.switchAdvice635?.(towerBox,snap,'tower');
   }
   let raidBox8,raidData8,raidPromise8,raidTimer8=0,raidKey8='',raidSnap8,raidSnapBase8,raidSnapKey8;
-  const invest140=services611.view('raid',cleanup588,(file='evtworker.js')=>createPCPWorker(file),B.runtime.getURL('data/'),id=>SPN[id]?.n||'#'+id,(el,m)=>{
+  function portrait721(el,m){
     if(!m)return;const img=document.createElement('img');img.width=img.height=29;img.alt='';img.loading='lazy';
     img.style.verticalAlign='middle';img.src='https://pokecatch-online.app/assets/pokemon/'+(m.s?'shiny/':'')+Number(m.i)+'.png';el.prepend(img);
-  });
+  }
+  const invest140=services611.view('raid',cleanup588,(file='evtworker.js')=>createPCPWorker(file),B.runtime.getURL('data/'),id=>SPN[id]?.n||'#'+id,portrait721);
   // CF224 – only read snapshots. Never call the game's challenge controls.
   const candyCache224=new Map(),rosters441=new WeakMap();
   function lineup441(box,ids){

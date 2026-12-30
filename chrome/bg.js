@@ -879,10 +879,11 @@ async function evtPlan(m,req){if(!await bgActive())return {err:'paused'};const r
   const signature=kind==='tower'?null:globalThis.PCP?.eventSignature?.(snap,kind);
   const stamp=kind==='tower'?null:signature||evtHash(JSON.stringify(snap));
   const taste=kind==='bloc'?PCP.blocTaste81(snap,arg,m.day===PCP.ugDate()&&m.taste?{boss:+arg,day:m.day,taste:m.taste}:o.pcpEvtDay?.bloc):null;
-  const key=kind==='tower'?PCT.key418(snap,arg,ver,+m.pace||2.5):kind+'|'+arg+'|'+ver+'|'+stamp+(taste?'|'+taste:'');
+  const towerSig721=kind==='tower'?PCT.signature(snap):null;
+  const key=kind==='tower'?PCT.key418(snap,arg,ver,+m.pace||2.5,towerSig721):kind+'|'+arg+'|'+ver+'|'+stamp+(taste?'|'+taste:'');
   const C0=o.pcpEvtPlan&&typeof o.pcpEvtPlan==='object'?o.pcpEvtPlan:{};
   if(kind==='tower'&&!m.force){
-    const res=PCT.report418(snap,arg,ver,C0,o.pcpTower418,+m.pace||2.5);
+    const res=PCT.report418(snap,arg,ver,C0,o.pcpTower418,+m.pace||2.5,towerSig721);
     if(res?.samples===11)return {ok:1,cached:1,key,res};
     if(C0[key])m={...m,force:true};
   }
@@ -927,7 +928,7 @@ async function evtPlan(m,req){if(!await bgActive())return {err:'paused'};const r
     if(held?.length&&res?.team?.some(u=>held.includes(String(u))))return {err:'reserved'};
     if(!o2.pcpSnap||PCP.ugOwner(o2.pcpSnap)!==PCP.ugOwner(snap))return {err:'owner'};
     if(signature&&signature!==PCP.eventSignature(o2.pcpSnap,kind))return {err:'stage-changed'};
-    if(kind==='tower'&&PCT.signature(snap)!==PCT.signature(o2.pcpSnap))return {err:'stage-changed'};
+    if(kind==='tower'&&towerSig721!==PCT.signature(o2.pcpSnap))return {err:'stage-changed'};
     const C1=o2.pcpEvtPlan&&typeof o2.pcpEvtPlan==='object'?o2.pcpEvtPlan:{};
     const ks=Object.keys(C1).filter(k=>k.startsWith(kind+'|')).sort((a,b)=>(C1[a].at||0)-(C1[b].at||0));const limit=kind==='candy'?18:kind==='tower'?4:12;while(ks.length>=limit)delete C1[ks.shift()];
     if(signature)res.eventSignature=signature;

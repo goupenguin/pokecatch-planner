@@ -724,8 +724,23 @@ function outcomeProof520(S,owner){
   }
   return out;
 }
+let readId721=0;
 self.onmessage=async event=>{
   const m=event.data||{};
+  // The expanded tower card is the only reader. Never attach a live lineup
+  // to a stored/synced snapshot, or unpack a second copy of the whole box.
+  if(m.type==='tower721'){
+    let result=null;
+    try{
+      if(m.id===readId721&&decodedReady&&decodedSource===previousSave&&slimSave===previousSave&&
+         decodedValue?.tower?.run&&PCP.sameSaveOwner702(slimSnapshot?.seed,decodedValue.trainer)&&typeof importScripts==='function'){
+        if(!self.createTowerEngine)importScripts((self.__PCP_BASE||'')+'tower-engine.js');
+        if(!self.PCT)importScripts((self.__PCP_BASE||'')+'tower.js');
+        if(m.week===self.PCT.weekKey())result=self.PCT.lineup721(slimSnapshot,decodedValue.tower.run,m.week);
+      }
+    }catch(_){result=null}
+    self.postMessage({type:'tower721',id:m.id,token:m.token,result});return;
+  }
   // P-04: 轻量时间心跳（存档原串未变时只检查天气/树果整点变化，免传 411KB 与 structuredClone 整包快照）
   if(m.type==='timeTick'){
     if(!previousSave){self.postMessage({type:'timeTickResult',id:m.id,unchanged:true});return}
@@ -754,6 +769,7 @@ self.onmessage=async event=>{
   }
   if(m.type!=='save')return;
   try{
+    readId721=0;
     const save=parseSave(m.raw),blocks639=m.blocks639===true;
     let snapshot,signature,calcSignature,patch639=null;
     if(!m.quiet110&&!m.delta174||m.lockOnly)quietBase123=null;
@@ -973,6 +989,7 @@ self.onmessage=async event=>{
     const canRefer=m.ref566&&m.ack123&&sameOwner702&&m.patch123!==false;
     const lvReuse=!!(canRefer&&lv&&m.ack123===lastLvAck566&&lv===lastLvVal566);
     const wildReuse=!!(canRefer&&wild&&m.ack123===lastWildAck566&&wild===lastWildVal566);
+    readId721=m.id;
     lastLvAck566=lv?m.id:0;lastLvVal566=lv||null;
     lastWildAck566=wild?m.id:0;lastWildVal566=wild||null;
     self.postMessage({type:'result',id:m.id,why:m.why,save:pageSave,snapshot,...(delta?{delta}:{}),signature,calcSignature,...(wildReuse?{wildRef:m.ack123}:{wild}),...(lvReuse?{lvRef:m.ack123}:{lv}),observation,pace,...(m.quiet110?{quiet110:true}:{})});

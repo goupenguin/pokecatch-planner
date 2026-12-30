@@ -49,8 +49,9 @@
   if(typeof module==='object'&&module.exports)Object.assign(module.exports,{
     combatEngine432:(math=Math,date=Date)=>engine252(math,date),setForms432,formLearn252
   });
-  let catalog,catalog184;
-  const tower = () => (catalog ||= engine252(Math, Date).Tower);
+  let catalog;
+  const catalog721=()=>catalog ||= engine252(Math,Date);
+  const tower = () => catalog721().Tower;
   const weekKey = (time = Date.now()) => {
     const date = new Date(time);
     date.setUTCDate(date.getUTCDate() - (date.getUTCDay() + 6) % 7);
@@ -109,7 +110,7 @@
   // on one roster and week. An idle write must never replace other events.
   const key418=(snap,week,ver,pace=2.5,sig=signature(snap))=>
     ['tower',week,ver,build,sig,'p'+pace].join('|');
-  function valid418(r,snap,week,pace,sig){
+  function valid418(r,snap,week,pace,sig,allowed721){
     const n=r?.samples;
     if(!Number.isInteger(n)||n<1||n>11||r.autoSwitch!==true||r.switchAt!=null||r.model!==4||r.build!==build||r.kind!=='tower'||
        r.week!==week||r.signature!==sig||r.pace!==pace||!Array.isArray(r.floors)||r.floors.length!==n||
@@ -118,7 +119,7 @@
     if(r.floor!==(sorted[Math.floor(n/2)]+q(.5))/2||r.range[0]!==q(.1)||r.range[1]!==q(.9)||r.max!==sorted[n-1])return false;
     const first=r.first418;
     if(first?.seed!==1||first.floor!==r.floors[0]||!Array.isArray(r.roster)||!r.roster.length)return false;
-    const roster=new Set(r.roster),allowed=new Set(pool(snap).map(m=>m.u));
+    const roster=new Set(r.roster),allowed=allowed721||new Set(pool(snap).map(m=>m.u));
     const validTeam=x=>Array.isArray(x.team)&&x.team.length&&Number.isInteger(x.openingLimit)&&
       x.team.length<=x.openingLimit&&new Set(x.team).size===x.team.length&&x.team.every(u=>roster.has(u))&&
       Array.isArray(x.entered)&&x.entered.every(pair=>Array.isArray(pair)&&roster.has(pair[0])&&Number.isInteger(pair[1]));
@@ -126,18 +127,33 @@
       Array.isArray(first.roster)&&first.roster.length===r.roster.length&&
       first.roster.every((u,i)=>u===r.roster[i])&&validTeam(r)&&validTeam(first);
   }
-  function complete418(r,snap,week,pace=2.5,sig=signature(snap)){
-    return r?.samples===11&&valid418(r,snap,week,pace,sig);
+  function complete418(r,snap,week,pace=2.5,sig=signature(snap),allowed721){
+    return r?.samples===11&&valid418(r,snap,week,pace,sig,allowed721);
   }
-  function report418(snap,week,ver,plans,idle,pace=2.5,preparedSig){
+  function report418(snap,week,ver,plans,idle,pace=2.5,preparedSig,allowed721){
     if(!snap?.mons||snap.lockOnly||(!plans?.['last|tower|'+week]&&!idle))return null;
     const sig=preparedSig??signature(snap),key=key418(snap,week,ver,pace,sig);
     const manual=plans?.[key]?.res;
-    if(complete418(manual,snap,week,pace,sig))return manual;
-    if(idle?.key===key&&complete418(idle.res,snap,week,pace,sig))return idle.res;
+    if(complete418(manual,snap,week,pace,sig,allowed721))return manual;
+    if(idle?.key===key&&complete418(idle.res,snap,week,pace,sig,allowed721))return idle.res;
     // A foreground attempt may finish a smaller batch on a slow device.
     // Keep its actual sample count visible. Idle work still requires eleven.
-    return manual?.samples<11&&valid418(manual,snap,week,pace,sig)?manual:null;
+    return manual?.samples<11&&valid418(manual,snap,week,pace,sig,allowed721)?manual:null;
+  }
+  // Project the chosen floor onto existing reports. A new target, a changed
+  // party and an absent future report never trigger a background simulation.
+  function weeks721(snap,week,ver,plans,idle,target){
+    const dates=[0,1,2].map(n=>new Date(Date.parse(week)+n*604800000).toISOString().slice(0,10));
+    let sig,allowed;
+    if(snap?.mons&&!snap.lockOnly&&(idle||dates.some(w=>plans?.['last|tower|'+w]))){
+      const available=pool(snap);
+      sig=hashInputs600(inputs(snap,available));
+      allowed=new Set(available.map(m=>m.u));
+    }
+    return dates.map(w=>{
+      const r=allowed?report418(snap,w,ver,plans,idle,2.5,sig,allowed):null;
+      return {week:w,report:r,hits:r?r.floors.filter(f=>f>=target).length:null,theme:theme478(target,w)};
+    });
   }
   function stateOf(engine, snap, prep583=null) {
     const state = engine.Game.freshState();
@@ -194,6 +210,42 @@
       }
       previous=level;return ordered=fit;
     };
+  }
+  // Read only the saved run, never substitute a new run or infer the order
+  // from the player's current box. Keep trainer and individual IDs local.
+  function lineup721(snap,run,week){
+    if(!run||run.week!==week||!validGoal635(run.floor)||run.floor!==snap?.tower?.runFloor||
+       !Array.isArray(snap.mons)||!Array.isArray(run.mons)||!run.mons.length)return null;
+    const {Game:g,Tower,CONFIG}=catalog721(),uid=new Set(),sources=new Set(),groups=new Set(),unique=[];
+    const group=id=>g.singleOf(id)||id;
+    for(const m of run.mons){
+      if(!m||m.uid==null||m.src==null||uid.has(m.uid)||sources.has(m.src)||!Number.isSafeInteger(m.id)||!g.DEX[m.id]||
+         !Number.isSafeInteger(m.level)||m.level<1||m.level>CONFIG.TOWER.LEVEL_MAX||
+         m.hp!=null&&!Number.isFinite(m.hp))return null;
+      uid.add(m.uid);sources.add(m.src);
+      const key=group(m.id);
+      if(g.DEX[m.id].unique||groups.has(key))continue;
+      groups.add(key);unique.push(m);
+    }
+    const state=g.freshState(),level=Tower.levelOf(run.floor);
+    state.adv={tower:{}};
+    for(const id of snap.dexShiny||[])state.dex[id]={caught:1,shiny:true};
+    // A tower copy gets the regional shiny bonus only while its original
+    // is still owned. Without the source UID the game uses the guest bonus.
+    for(const m of snap.mons)if(sources.has(m.u))state.mons.push({uid:m.u});
+    const ordered=g.sandbox(state,()=>roster459(unique,m=>g.statsOf(m),group)(level));
+    const alive=ordered.filter(m=>m.hp==null||m.hp>0),limit=CONFIG.TEAM_SIZE;
+    const member=m=>({i:m.id,l:m.level,s:!!m.shiny});
+    const available=pool(snap);
+    let same=0;
+    for(const m of available)if(!sources.has(m.u)&&groups.has(group(m.i)))same++;
+    return {floor:run.floor,level,team:alive.slice(0,limit).map(member),next:alive[limit]?member(alive[limit]):null,
+      reserve:Math.max(0,alive.length-limit),knocked:ordered.length-alive.length,low:unique.length-ordered.length,
+      same,unavailable:snap.mons.length-available.length};
+  }
+  function reasons721(r){
+    return [r.low&&('低于 '+(r.level-10)+' 级 '+r.low+' 只'),r.knocked&&('已倒下 '+r.knocked+' 只'),
+      r.same&&('同种或同组形态另有 '+r.same+' 只'),r.unavailable&&('培育屋或不可用区域 '+r.unavailable+' 只')].filter(Boolean).join(' · ');
   }
   function indexTeam(engine) {
     const {Tower, CONFIG} = engine;
@@ -493,14 +545,18 @@
       throw new Error('missing towerEnd');
     });
   }
-  // Keep only deterministic trials from the most recent roster and clock.
-  let recentKey, recent=[];
+  // Retain three weeks for one immutable input, never multiple full boxes.
+  let recentKey;
+  const weeksCache721=new Map();
   function simulate(snap, week, pace, samples, progress, deadline=Infinity,frame) {
     const start = Date.now();
     if (!Number.isSafeInteger(samples) || samples < 1) throw new Error('invalid samples');
     const {input:inp583,shiny,available}=frame;
-    const key=week+'|'+inp583;
-    if(key!==recentKey){recentKey=key;recent=[]}
+    if(inp583!==recentKey){recentKey=inp583;weeksCache721.clear()}
+    const recent=weeksCache721.get(week)||[];
+    weeksCache721.delete(week);
+    if(weeksCache721.size===3)weeksCache721.delete(weeksCache721.keys().next().value);
+    weeksCache721.set(week,recent);
     let session, prep583;
     const runs = [], clock=()=>root.performance?.now?.()??Date.now(), t0=clock();
     for(let index=0;index<samples;index++){
@@ -784,9 +840,9 @@
     if(!r||r.rows.length<2||r.next.before===s.values.length||r.rows[0].hits===s.values.length)return r;
     return route640(r);
   }
-  root.PCT = {rankTraining640,route640,retarget640,week477,key418,complete418,report418,trainingSession:sessionC05,nextTarget,record635,validGoal635,group184:id=>(catalog184??=engine252(Math,Date).Game).singleOf(id)||id,checkpoint184,compare184,trainingOrder,bpOf:f=>tower().bpOf(f),steps:f=>tower().steps(f),weekKey, signature, pool, plan, run, RULES:{SPEED_PACE:2.5}, set() {},
+  root.PCT = {rankTraining640,route640,retarget640,week477,key418,complete418,report418,trainingSession:sessionC05,nextTarget,record635,validGoal635,group184:id=>catalog721().Game.singleOf(id)||id,lineup721,checkpoint184,compare184,trainingOrder,bpOf:f=>tower().bpOf(f),steps:f=>tower().steps(f),weekKey, signature, pool, plan, run, RULES:{SPEED_PACE:2.5}, set() {},
     ZH:{normal:'一般',fire:'火',water:'水',grass:'草',electric:'电',ice:'冰',fighting:'格斗',poison:'毒',ground:'地面',flying:'飞行',psychic:'超能力',bug:'虫',rock:'岩石',ghost:'幽灵',dragon:'龙',dark:'恶',steel:'钢',fairy:'妖精'},
-    roster459,floorOf:(week, floor) => tower().floorOf(floor, week),
+    roster459,reasons721,weeks721,floorOf:(week, floor) => tower().floorOf(floor, week),
     themeOf:theme478,
     poolOf:theme => tower().poolOf(theme).map(mon => mon.id),
     levelOf:floor => tower().levelOf(floor), isBoss:floor => tower().isBoss(floor),
