@@ -4455,7 +4455,12 @@ function wildShinyIndex(snap,force){
   if(dexArr){for(let i=0;i<dexArr.length;i++){const id=+dexArr[i];if(id>0)dexShiny.add(id)}}
   else if(snap.dexShiny instanceof Set){for(const v of snap.dexShiny){const id=+v;if(id>0)dexShiny.add(id)}}
   if(rawDex){for(const [k,d] of Object.entries(rawDex)){if(d&&d.shiny){const id=+k;if(id>0)dexShiny.add(id)}}}
-  const addMon=m=>{if(!m||typeof m!=='object')return;const sh=m.s!==undefined?!!m.s:!!m.shiny;if(!sh)return;const id=+(m.i!=null?m.i:m.id);if(id>0)monShiny.add(id)};
+  const addMon=m=>{
+    if(!m||typeof m!=='object'||m.lent||m.borrowed)return;
+    const sh=m.s!==undefined?!!m.s:!!m.shiny;
+    if(!sh||String(m.u??m.uid).startsWith('f:'))return;
+    const id=+(m.i??m.id);if(id>0)monShiny.add(id);
+  };
   if(monsArr)for(let i=0;i<monsArr.length;i++)addMon(monsArr[i]);
   if(Array.isArray(snap.team))for(let i=0;i<snap.team.length;i++){if(snap.team[i]&&typeof snap.team[i]==='object')addMon(snap.team[i])}
   if(penArr)for(let i=0;i<penArr.length;i++){const x=penArr[i];addMon(x&&x.mon?x.mon:x)}
@@ -8168,11 +8173,20 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
  }
  const keepGraph601=new WeakMap();
  const regionDex601={kanto:[1,151],johto:[152,251],hoenn:[252,386],sinnoh:[387,493],unova:[494,649],kalos:[650,721]};
+ // The species flag alone also covers size variants, costumes and Hoopa.
+ const isMegaId601=(id,info)=>!!(info?.m&&info.b&&id>=70000&&id<80000&&Math.floor((id-70000)/10)===+info.b);
+ function openRegions601(s){
+   const open=new Set(['kanto']);
+   const list=Array.isArray(s.capture505?.open)?s.capture505.open:Array.isArray(s.travelTo)&&s.travelTo.length?s.travelTo:null;
+   if(list){for(const k of list)if(regions.includes(k))open.add(k)}
+   else for(let i=0;i<regions.length;i++)if(s.story?.badges?.includes(medals[i])||s.story?.unlocked>last[i])open.add(regions[i]);
+   return open;
+ }
  function keepRules601(D){
    if(D?.wild?.catch505)return D.wild.catch505;
    const sp=D?.species?.sp;if(!sp)return null;
    let cached=keepGraph601.get(sp);
-   if(cached)return cached;
+   if(cached&&cached.from===D.evo?.from)return cached.rules;
    const parent={},kids={},mega={},other={},legend=[];
    const addEdge=(from,to)=>{
      if(!sp[from]||!sp[to])return;
@@ -8185,14 +8199,13 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
    }
    addEdge(233,474);
    for(const [f,t] of [[41201,41301],[41202,41302],[42201,42301],[59201,59301]])addEdge(f,t);
-   const isMegaId=(id,info)=>!!(info?.m&&info.b&&id>=70000&&id<80000&&Math.floor((id-70000)/10)===info.b);
-   const rootOf=id=>{let x=isMegaId(id,sp[id])?sp[id].b:id;while(parent[x]!=null)x=parent[x];return x};
+   const rootOf=id=>{let x=isMegaId601(id,sp[id])?sp[id].b:id;while(parent[x]!=null)x=parent[x];return x};
    const roots={};
    for(const [idStr,info] of Object.entries(sp)){
      const id=+idStr;if(!info)continue;
      if(info.b)other[id]=info.b;
      if(info.L)legend.push(id);
-     if(isMegaId(id,info)&&!sp[info.b]?.L)(mega[info.b]||(mega[info.b]=[])).push(id);
+     if(isMegaId601(id,info)&&!sp[info.b]?.L)(mega[info.b]||(mega[info.b]=[])).push(id);
      const r=rootOf(id);if(r!==id)roots[id]=r;
    }
    for(const [k,arr] of Object.entries(kids)){
@@ -8200,7 +8213,7 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
      if(filt.length)kids[k]=filt;else delete kids[k];
    }
    cached={roots,kids,mega,other,one:[489,17201],legend};
-   keepGraph601.set(sp,cached);
+   keepGraph601.set(sp,{from:D.evo?.from,rules:cached});
    return cached;
  }
  // Reward and trade receipts both use isDup (not the wild-only overRoom check).
@@ -8210,10 +8223,7 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
    const rules=keepRules601(D);
    if(!rules||!s||!Array.isArray(s.mons)||(!s.mons.length&&(s.dexShiny?.length||0)>0))return unknown;
    const cfg=s.capture505;
-   const open=new Set(['kanto']);
-   const openSrc=Array.isArray(cfg?.open)?cfg.open:Array.isArray(s.travelTo)&&s.travelTo.length?s.travelTo:null;
-   if(openSrc){for(const k of openSrc)if(typeof k==='string')open.add(k)}
-   else for(let i=0;i<regions.length;i++)if(s.story?.badges?.includes(medals[i])||s.story?.unlocked>last[i])open.add(regions[i]);
+   const open=openRegions601(s);
    const ranges=[];
    for(const k of open)if(regionDex601[k])ranges.push(regionDex601[k]);
    const reached=i=>{
@@ -8227,7 +8237,7 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
    const hold=new Map();
    const add=(mid,z)=>{if(mid>0){const key=mid*2+z;hold.set(key,(hold.get(key)||0)+1)}};
    for(const m of s.mons){
-     if(!m||m.lent||m.borrowed||!!(m.s||m.shiny)!==shiny)continue;
+     if(!m||m.lent||m.borrowed||!!(m.s||m.shiny)!==shiny||String(m.u??m.uid).startsWith('f:'))continue;
      add(+m.i,to&&m.link89!=null?+m.link89:side(m.towerRegion));
    }
    if(giveId){
@@ -8682,96 +8692,154 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
    searchCache679.set(sp,helper);
    return helper;
  }
+ // Totals are static for a given roster, evolution table and set of open regions.
+ // Only the expanded collection needs them. The team's surplus filter just needs a cap.
+ const livingCatalog729=new WeakMap();
+ function livingPlan729(D,rules,open){
+   const sp=D.species.sp,ids=D.obtainable?.ids,megas=D.obtainable?.megas;
+   let cache=livingCatalog729.get(sp);
+   if(!cache||cache.rules!==rules||cache.ids!==ids||cache.idsN!==ids?.length||
+      cache.megas!==megas||cache.megasN!==megas?.length){
+     cache={rules,ids,megas,idsN:ids?.length,megasN:megas?.length,plans:new Map()};
+     livingCatalog729.set(sp,cache);
+   }
+   const keys=regions.filter(k=>open.has(k)),key=keys.join('|');
+   if(cache.plans.has(key))return cache.plans.get(key);
+   const megaOpen=open.has('kalos');
+   const base=id=>+(sp[id]?.b||rules.other?.[id]||id);
+   const region=id=>{
+     const n=base(id);
+     for(const k of keys)if(n>=regionDex601[k][0]&&n<=regionDex601[k][1])return k;
+     return '';
+   };
+   const reached=id=>!!region(id);
+   const headOf=mid=>{
+     let h=rules.roots?.[mid]||mid;
+     while(!reached(h)&&rules.kids?.[h]?.length===1)h=rules.kids[h][0];
+     return h;
+   };
+   const limits=new Map();
+   function limit(id){
+     if(limits.has(id))return limits.get(id);
+     const info=sp[id];if(!info)return null;
+     const isOne=!!rules.one?.includes(id),isLeg=!!(info.L||rules.legend?.includes(id));
+     const isMega=isMegaId601(id,info),head=headOf(isMega?base(id):id);
+     const slotCap=isOne||isMega?1:isLeg||id===head?2:1;
+     const x={isOne,isLeg,isMega,head,slotCap};
+     limits.set(id,x);return x;
+   }
+   const hasList=!!(ids?.length||megas?.length);
+   let available;
+   function listed(id){
+     if(!sp[id]||id===90125||id===90225||!reached(id))return false;
+     if(id===base(id))return true;
+     if(isMegaId601(id,sp[id])&&!megaOpen)return false;
+     if(!available){
+       // Same sources as dexForms. The raid and Arceus lists supplement the stone catalogue.
+       available=new Set([...(ids||[]),...(megas||[]),...megaIds417].map(Number));
+       if(!hasList)for(const list of Object.values(rules.mega||{}))for(const mg of list)available.add(+mg);
+     }
+     return available.has(id)||hasList&&base(id)===493;
+   }
+   let totals;
+   function regionsBlank(){
+     if(!totals){
+       totals={};
+       for(const k of keys)totals[k]={dexTotal:0,dexCount:0,live1Have:0,live1Total:0,live2Have:0,live2Total:0,
+         formTotal:0,formHave:0,exactDexCount:0,goneCount:0};
+       for(const raw in sp){
+         const id=+raw;if(!listed(id))continue;
+         const r=totals[region(id)];
+         if(id===base(id))r.dexTotal++;else r.formTotal++;
+         r.live1Total++;r.live2Total+=limit(id).slotCap;
+       }
+     }
+     return Object.fromEntries(keys.map(k=>[k,{...totals[k]}]));
+   }
+   const plan={base,region,reached,headOf,megaOpen,limit,listed,hasList,regionsBlank};
+   cache.plans.set(key,plan);return plan;
+ }
  function livingShiny679(snap,D){
    const sp=D?.species?.sp;
    if(!snap||!sp||!Array.isArray(snap.mons))return null;
-   let bySp=livingCache679.get(snap);
-   if(bySp?.sp===sp)return bySp.res;
    const rules=keepRules601(D);
    if(!rules)return null;
-   const evalKeepRaw=shinyKeep601(snap,D);
-   const evalKeep=typeof evalKeepRaw==='function'?evalKeepRaw:(id,reg)=>shinyKeep601(snap,D,id,reg);
+   const cfg=snap.capture505,prev=livingCache679.get(snap);
+   const inputs=[sp,rules,D.obtainable?.ids,D.obtainable?.ids?.length,D.obtainable?.megas,D.obtainable?.megas?.length,
+     snap.seed?.id,snap.seed?.since,snap._sig,snap.mons,snap.mons.length,snap.dexShiny,snap.dexShiny?.length,
+     cfg?.open,cfg?.open?.length,cfg?.to,snap.travelTo,snap.travelTo?.length,snap.story?.unlocked,
+     snap.story?.badges,snap.story?.badges?.length,cfg?.trades,cfg?.trades?.length,snap.league89?.link,snap.towerInput?.to];
+   if(prev&&inputs.every((v,i)=>v===prev.inputs[i]))return prev.res;
+   const plan=livingPlan729(D,rules,openRegions601(snap));
+   const {base,region,reached,headOf,megaOpen,limit,listed}=plan;
    const ownById=new Map(),specimensById=new Map();
    for(const m of snap.mons){
-     if(!m||m.lent||m.borrowed||String(m.u).startsWith('f:')||!(m.s||m.shiny))continue;
+     if(!m||!(m.s??m.shiny)||m.lent||m.borrowed||String(m.u??m.uid).startsWith('f:'))continue;
      const id=+m.i;if(!id)continue;
      ownById.set(id,(ownById.get(id)||0)+1);
      let arr=specimensById.get(id);
      if(!arr){arr=[];specimensById.set(id,arr)}
      arr.push(m);
    }
-   const dexSet=new Set((snap.dexShiny||[]).map(Number));
-   for(const id of ownById.keys())dexSet.add(id);
-   const open=new Set(['kanto']);
-   const cfg=snap.capture505;
-   const openSrc=Array.isArray(cfg?.open)?cfg.open:Array.isArray(snap.travelTo)&&snap.travelTo.length?snap.travelTo:null;
-   if(openSrc){for(const k of openSrc)if(typeof k==='string')open.add(k)}
-   else for(let i=0;i<regions.length;i++)if(snap.story?.badges?.includes(medals[i])||snap.story?.unlocked>last[i])open.add(regions[i]);
-   const megaOpen=open.has('kalos');
-   const ranges=[...open].map(k=>regionDex601[k]).filter(Boolean);
-   const reached=i=>{
-     const num=rules.other?.[i]||sp[i]?.b||i;
-     for(let r=0;r<ranges.length;r++)if(num>=ranges[r][0]&&num<=ranges[r][1])return true;
-     return false;
-   };
-   const kids=i=>rules.kids?.[i]||[];
-   const headOf=mid=>{
-     const root=rules.roots?.[mid]||mid;
-     let h=root;
-     while(!reached(h)&&kids(h).length===1)h=kids(h)[0];
-     return h;
-   };
+   const dexSet=new Set(Array.from(snap.dexShiny||[],Number));
+   // Receiving an extra for a later evolution does not make this form a missing copy.
+   // Use the actual receipt rule separately, including the outgoing trade or the wild roll.
+   function missing(id,goal){
+     id=+id;
+     const n=ownById.get(id)||0;
+     if(goal!=='live2'&&n||goal==='fam1'&&dexSet.has(id)||!listed(id))return false;
+     return n<(goal==='live2'?limit(id).slotCap:1);
+   }
    const evalCache=new Map();
+   let evalKeep;
    function evalId(id,reg){
-     const mid=+id;
-     const cKey=mid+'|'+(reg||'');
+     const mid=+id,cKey=mid+'|'+(reg||'');
      if(evalCache.has(cKey))return evalCache.get(cKey);
-     const info=sp[mid];
-     if(!info)return null;
-     const own=ownById.get(mid)||0;
-     const inDex=dexSet.has(mid);
-     const keep=evalKeep(mid,reg);
-     const isOne=!!rules.one?.includes(mid);
-     const isLeg=!!(rules.legend?.includes(mid)||info.L);
-     const isMega=!!(info.m&&mid>=70000);
-     const baseId=isMega?(info.b||mid):mid;
-     const head=headOf(baseId);
-     const slotCap=isOne?1:isLeg?2:isMega?1:(mid===head?2:1);
-     const goneInBag=inDex&&own===0;
-     const needLive1=own===0;
-     const canAdd=keep?.canKeep===true;
-     const needLive2=canAdd&&(isLeg?own<2:(own<slotCap||keep.keepTag==='mega'||keep.keepTag==='evo'||keep.keepTag==='spare'));
-     const candyTrap=own>0&&keep?.canKeep===false&&!isOne;
-     const out={id:mid,own,inDex,keep,isOne,isLeg,isMega,head,slotCap,goneInBag,needLive1,needLive2,canAdd,candyTrap};
-     evalCache.set(cKey,out);
-     return out;
-   }
-   let baseDexCount=0,live1Have=0,live1Total=0,live2Have=0,live2Total=0,goneCount=0,spareReady=0;
-   const goneSample=[];
-   for(let id=1;id<=721;id++){
-     if(!sp[id]||!reached(id)||id===90125||id===90225)continue;
-     live1Total++;
-     const e=evalId(id);
-     if(e.inDex)baseDexCount++;
-     if(e.own>=1)live1Have++;
-     if(e.goneInBag){goneCount++;if(goneSample.length<24)goneSample.push(id)}
-     const cap2=e.slotCap;
-     live2Total+=cap2;
-     live2Have+=Math.min(e.own,cap2);
-     if(e.own>=1&&e.needLive2)spareReady++;
-     if(megaOpen&&rules.mega?.[id]){
-       for(const mg of rules.mega[id]){
-         if(!sp[mg])continue;
-         live1Total++;live2Total++;
-         const em=evalId(mg);
-         if(em.own>=1){live1Have++;live2Have++}
-         if(em.goneInBag){goneCount++;if(goneSample.length<24)goneSample.push(mg)}
-       }
+     const spec=limit(mid);if(!spec)return null;
+     const own=ownById.get(mid)||0,inDex=dexSet.has(mid);
+     if(!evalKeep){
+       const check=shinyKeep601(snap,D);
+       evalKeep=typeof check==='function'?check:()=>check;
      }
+     const keep=evalKeep(mid,reg),canAdd=keep?.canKeep===true;
+     const out={id:mid,own,inDex,keep,...spec,goneInBag:inDex&&!own,needLive1:!own,
+       needLive2:canAdd&&own<spec.slotCap,canAdd,candyTrap:own>0&&keep?.canKeep===false&&!spec.isOne};
+     evalCache.set(cKey,out);return out;
    }
-   const res={ownById,specimensById,dexSet,megaOpen,reached,headOf,evalId,
-     summary:{dexCount:baseDexCount,live1Have,live1Total,live2Have,live2Total,goneCount,spareReady,goneSample}};
-   livingCache679.set(snap,{sp,res});
+   let summary;
+   function summarize(){
+     const byRegion=plan.regionsBlank(),national=new Set(),goneSample=[];
+     const eligible=id=>id!==90125&&id!==90225&&sp[id]&&reached(id);
+     for(const [id,n] of ownById){
+       if(!eligible(id))continue;
+       const r=byRegion[region(id)],cap=limit(id).slotCap;
+       // Keep an already owned special form visible even when the catalogue is incomplete.
+       if(!listed(id)){r.formTotal++;r.live1Total++;r.live2Total+=cap}
+       r.live1Have++;r.live2Have+=Math.min(n,cap);
+       if(id!==base(id))r.formHave++;
+     }
+     for(const id of dexSet){
+       if(!eligible(id))continue;
+       const r=byRegion[region(id)],b=base(id);
+       if(!national.has(b)){national.add(b);r.dexCount++}
+       if(!listed(id)&&!ownById.has(id))continue;
+       r.exactDexCount++;
+       if(!ownById.has(id)){r.goneCount++;if(goneSample.length<24)goneSample.push(id)}
+     }
+     const sum={};
+     for(const row of Object.values(byRegion))for(const k in row)sum[k]=(sum[k]||0)+row[k];
+     let spareReady;
+     return {...sum,byRegion,goneSample,hasList:plan.hasList,get spareReady(){
+       if(spareReady==null){
+         spareReady=0;
+         for(const id of ownById.keys())if(missing(id,'live2')&&evalId(id).canAdd)spareReady++;
+       }
+       return spareReady;
+     }};
+   }
+   const res={ownById,specimensById,dexSet,megaOpen,reached,headOf,evalId,missing,
+     get summary(){return summary??=summarize()}};
+   livingCache679.set(snap,{inputs,res});
    return res;
  }
  function surplusShinyTrade679(snap,D,opts={}){
@@ -8863,9 +8931,9 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
      if(!Number.isInteger(tier)||tier<0||tier>2)continue;
      const reg=regOf(id);
      if(!living.reached(id)||tReg&&reg!==tReg||tQ&&!info.n.toLowerCase().normalize('NFKC').includes(tQ)&&String(id)!==tQ)continue;
-     const ev=living.evalId(id);
-     const missingForGoal=goalMode==='fam1'?(!ev.inDex):goalMode==='live2'?(ev.needLive1||ev.needLive2):ev.needLive1;
+     const missingForGoal=living.missing(id,goalMode);
      if(onlyMissing&&!missingForGoal||room&&!room(id))continue;
+     const ev=living.evalId(id);
      targetPool.push({
        id,name:info.n,reg,tier,tierTxt:tierNames[tier],
        score:P.shinyScore563(id,now),inDex:ev.inDex,own:ev.own,goneInBag:ev.goneInBag,

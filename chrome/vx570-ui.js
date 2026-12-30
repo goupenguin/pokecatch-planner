@@ -711,7 +711,7 @@ function surplusShinyReverseHtml679(snap,D,now,res,prefs,sprite,state,fold){
   const sum = living?.summary || { live1Have: 0, live1Total: 0, live2Have: 0, live2Total: 0 };
   const goalBtns = [
     ['live1', `每形态留1 (${sum.live1Have}/${sum.live1Total})`],
-    ['live2', `双份满仓留2 (${sum.live2Have}/${sum.live2Total})`],
+    ['live2', `按形态留 1 或 2 (${sum.live2Have}/${sum.live2Total})`],
     ['fam1', '家族留1 (冲图鉴)']
   ].map(([k, lbl]) => `<button type="button" class="chip ${goalMode === k ? 'on' : ''}" data-goal679="${k}" aria-pressed="${goalMode === k}">${esc(lbl)}</button>`).join('');
   const rankOpts = [[1, '护≥1阶'], [3, '护≥3阶'], [5, '护5阶'], [99, '不限阶']]
@@ -774,59 +774,49 @@ function surplusShinyReverseHtml679(snap,D,now,res,prefs,sprite,state,fold){
   </section>`;
 }
 
-function livingShinyCard679(snap, D, wildRows = []){
-  if(!G.PCP?.livingShiny679 || !D?.species?.sp || !snap?.mons) return '';
-  const liv = G.PCP.livingShiny679(snap, D);
-  if(!liv) return '';
-  const { goalMode } = readShinyGoal679(snap);
-  const s = liv.summary;
-  const sp = D.species.sp;
-  const seenGood = new Set(), seenTrap = new Set();
-  const goodHits = [], trapHits = [];
-  for(const r of wildRows || []){
-    const id = +(r?.id || r?.entry?.formId || r?.entry?.id || 0);
-    if(!id || !sp[id]) continue;
-    const ev = liv.evalId(id, r?.region?.reg);
-    if(!ev) continue;
-    const matchGoal = goalMode === 'fam1' ? !ev.inDex : goalMode === 'live2' ? (ev.needLive1 || ev.needLive2) : ev.needLive1;
-    if(matchGoal && ev.canAdd && !seenGood.has(id)){
-      seenGood.add(id);
-      goodHits.push({ id, name: sp[id].n, tag: !ev.inDex ? '新闪图' : ev.own === 0 ? '箱0·补活体' : ev.keep?.keepLabel || '可+1双份', left: r?.region?.next?.left });
-    }else if(ev.candyTrap && !seenTrap.has(id)){
-      seenTrap.add(id);
-      const headName = sp[ev.head]?.n || ('#' + ev.head);
-      trapHits.push({ id, name: sp[id].n, headName });
-    }
+function livingShinyCard679(snap,D,wildRows=[],sprite=()=>'',showRejected=false){
+  if(!G.PCP?.livingShiny679||!D?.species?.sp||!snap?.mons)return '';
+  const liv=G.PCP.livingShiny679(snap,D);
+  if(!liv)return '';
+  const {goalMode}=readShinyGoal679(snap),s=liv.summary,sp=D.species.sp;
+  const good=new Map(),candy=new Set();
+  for(const r of wildRows){
+    const id=+(r.entry?.formId||r.id||r.entry?.id);
+    if(!id||!sp[id])continue;
+    if(r.shot?.why==='candy'&&showRejected)candy.add(id);
+    if(!r.shot?.ok||r.shot.why!=='hit'||!liv.missing(id,goalMode))continue;
+    const left=r.region.next.left;
+    if(good.has(id)&&good.get(id).left<=left)continue;
+    const ev=liv.evalId(id,r.region.reg);
+    if(!ev?.canAdd)continue;
+    good.set(id,{id,left,tag:ev.own?'补第 2 只':ev.inDex?'补回':'未登记'});
   }
-  const goalBtns = [
-    ['fam1', `点亮闪图鉴 (${s.dexCount})`],
-    ['live1', `每形态留1只 (${s.live1Have}/${s.live1Total})`],
-    ['live2', `双份/Mega塞满 (${s.live2Have}/${s.live2Total})`]
-  ].map(([k, lbl]) => `<button type="button" class="chip ${goalMode === k ? 'on' : ''}" data-goal679="${k}" aria-pressed="${goalMode === k}">${esc(lbl)}</button>`).join('');
-  const goodHtml = goodHits.length
-    ? `<div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:6px"><small style="align-self:center">🎯 本期可进包：</small>${goodHits.slice(0, 14).map(x =>
-        `<button type="button" class="chip" data-wsearch679="${esc(x.name)}" title="点击在下方列表筛选该目标">✨${esc(x.name)} <small>${esc(x.tag)}${x.left ? ' · +' + x.left : ''}</small></button>`
-      ).join('')}</div>`
-    : `<p class="sub" style="margin:5px 0 0">本期当前筛选下暂无未满仓的野生目标，可切预测期数或去交换页用重复闪换。</p>`;
-  const trapHtml = trapHits.length
-    ? `<p class="sub" style="margin:5px 0 0;color:#fca5a5">⚠️ <b>防变糖提醒：</b>本期野生的 ${trapHits.slice(0, 6).map(x => `<b>${esc(x.name)}</b>（需抓最初形态${esc(x.headName)}）`).join('、')} 包里对应阶位已满，直接抓会 100% 变经验糖！</p>`
-    : '';
-  const goneHtml = s.goneCount > 0
-    ? `<details style="margin-top:6px"><summary style="cursor:pointer;font-size:12px">📂 图鉴曾亮但包里 0 只的空缺形态（共 ${s.goneCount} 种 · 多为进化后留空）</summary><div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:5px">${s.goneSample.map(id =>
-        `<span class="ta570-item">${esc(sp[id]?.n || ('#' + id))} ${dexChannelHtml(id, D, snap, 'spark')}</span>`
-      ).join('')}</div></details>`
-    : '';
-  return `<details class="card tr679-wild" data-pcp="living-shiny679" data-fold="living-shiny679" data-living679="1" style="margin:8px 0;padding:10px 12px">
-    <summary style="cursor:pointer;font-weight:700">✨ 后期活体闪光仓管指导 · 活体 ${s.live1Have}/${s.live1Total}${s.goneCount ? ` · 曾亮缺活体 ${s.goneCount}` : ''} · 双份仓 ${s.live2Have}/${s.live2Total}</summary>
-    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-top:7px">
-      <small>存包目标：</small>${goalBtns}
-      <button type="button" class="chip" data-wfilt679="${goalMode === 'live2' ? 'keep2' : goalMode === 'live1' ? 'unowned' : 'miss'}" title="把下方狙击列表一键切到当前存包目标">⚡ 按此目标筛下方列表</button>
-    </div>
-    <small class="sub" style="display:block;margin-top:5px">规则核实：单段怪自带 +1 余位可存 <b>2 只</b>（有 Mega 可存 <b>3 只</b>）；多段进化家族的 +1 余位<b>只给最初形态</b>（可存 2 只 1 阶 + 各进化阶/Mega 各 1 只），直接抓已满的二三阶必变糖。</small>
-    ${goodHtml}${trapHtml}${goneHtml}
+  const buttons=[
+    ['fam1','补形态登记',s.exactDexCount,s.live1Total],
+    ['live1','每形态留 1',s.live1Have,s.live1Total],
+    ['live2','按形态留 2',s.live2Have,s.live2Total]
+  ].map(([k,label,n,total])=>`<button type="button" class="chip ${goalMode===k?'on':''}" data-goal679="${k}" aria-pressed="${goalMode===k}">${label}<small>${n}/${total}</small></button>`).join('');
+  const matches=good.size?`<div class="living-hits729">${[...good.values()].slice(0,14).map(({id,left,tag})=>
+    `<button type="button" class="chip" data-wsearch679="${esc(sp[id].n)}" data-wid729="${id}">${sprite(id,true,'sm')}<span>${esc(sp[id].n)}<small>${tag} · +${left}</small></span></button>`
+  ).join('')}</div>`:'<p class="sub">这个范围暂无能直接补上的目标。</p>';
+  const gone=s.goneCount?`<details data-fold="living-gone729"><summary>已登记，手里没有 · ${s.goneCount} 种${s.goneCount>s.goneSample.length?'，列前 '+s.goneSample.length+' 种':''}</summary>
+    <div class="tr679-picks">${s.goneSample.map(id=>`<span class="ta570-item">${sprite(id,true,'sm')}${esc(sp[id].n)} ${dexChannelHtml(id,D,snap,'spark')}</span>`).join('')}</div></details>`:'';
+  const regionRows=Object.entries(s.byRegion).map(([k,r])=>
+    `<tr data-region729="${k}"><th scope="row">${esc(D.species.regions?.[k]?.zh||k)}</th><td>${r.dexCount}/${r.dexTotal}</td><td>${r.formHave}/${r.formTotal}</td><td>${r.live1Have}/${r.live1Total}</td><td>${r.live2Have}/${r.live2Total}</td></tr>`
+  ).join('');
+  return `<details class="card tr679-wild" data-pcp="living-shiny679" data-fold="living-shiny679" data-living679="1">
+    <summary>异色收藏 · 图鉴 ${s.dexCount}/${s.dexTotal} · 活体 ${s.live1Have}/${s.live1Total}</summary>
+    <div class="living-goals729">${buttons}</div>
+    <button type="button" class="chip" data-wfilt679="goal">只看能补上收藏的路线${good.size?' · '+good.size+' 种':''}</button>
+    <small class="sub">${goalMode==='live2'?'初始形态和传说留 2 只，进化后、超级进化或限一只的留 1 只。':goalMode==='fam1'?'只补还没登记过、手里也没有的异色形态。':'进化后空出的形态也算缺口。'}同次遇怪只能选一只。</small>
+    <details data-fold="living-regions729"><summary>已开放地区 · 特殊形态 ${s.formHave}/${s.formTotal}</summary>
+      <table data-rta="1"><thead><tr><th>地区</th><th>图鉴</th><th>特殊</th><th>留 1</th><th>留 2</th></tr></thead><tbody>${regionRows}</tbody></table>
+      <small class="sub">图鉴按全国编号合并登记。活体按当前持有的异色形态分开计数，包含特殊形态，不计好友借宠。${s.hasList?'':'可得形态清单待同步。'}</small>
+    </details>
+    ${gone}${matches}
+    ${candy.size?`<details data-fold="living-candy729"><summary>本次会变糖 · ${candy.size} 种</summary><p class="sub">${[...candy].slice(0,6).map(i=>esc(sp[i].n)).join('、')}${candy.size>6?'等':''}。这次不会入包。</p></details>`:''}
   </details>`;
 }
-
 /* ---------- 5. Settings Quick-5 Hub + Pref Export/Import + Cloud Diff Bar ---------- */
 function exportPrefs(snap){
   const out = { format: 'pcp-prefs-v1', exportedAt: new Date().toISOString(), prefs: {} };

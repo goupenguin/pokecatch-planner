@@ -2316,6 +2316,20 @@ body :is(button,summary,select,input):focus-visible{
 .eg631-done{color:#8bf2cd}.eg631-todo{color:#ffda90}.eg631-missing{color:#b9c7e0}
 /* PLAN679 · 活体闪光仓管与重复闪反向查交易 */
 .tr679-box,.tr679-wild{box-sizing:border-box;max-width:100%;overflow-wrap:anywhere}
+#main .tr679-wild{margin:8px 0;padding:10px 12px}
+.tr679-wild>summary{font-weight:700}
+.living-goals729,.living-hits729{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:9px 0}
+.living-hits729{grid-template-columns:repeat(auto-fit,minmax(min(100%,138px),1fr))}
+#main .tr679-wild .chip{max-width:100%;margin:0;white-space:normal;min-height:42px;border-radius:11px;padding:5px;font-size:13px}
+#main .tr679-wild .chip small{display:block;line-height:1.3;margin-top:2px;font-size:12px;font-weight:500}
+#main .tr679-wild [data-wid729]{display:flex;align-items:center;gap:4px;text-align:left}
+#main .tr679-wild .spr{flex:none;width:36px;height:32px;object-fit:contain}
+#main .tr679-wild [data-wfilt679]{width:100%;margin:0 0 6px;background:#173e42;border-color:#35736c;color:#a9f1d6}
+.tr679-wild>.sub{display:block;line-height:1.5}
+.tr679-wild details{margin-top:8px}
+.tr679-wild table{display:table;width:100%;margin:7px 0;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
+.tr679-wild :is(td,th){text-align:right;padding:5px 1px;border-bottom:1px solid #8196b333}
+.tr679-wild th:first-child{text-align:left}
 .tr679-evo{margin:6px 0;padding:7px 10px;border-radius:8px;font-size:12px;line-height:1.45}
 .tr679-evo.up{background:rgba(16,185,129,.14);border:1px solid rgba(16,185,129,.45);color:#a7f3d0}
 .tr679-evo.keep{background:rgba(245,158,11,.14);border:1px solid rgba(245,158,11,.45);color:#fde68a}

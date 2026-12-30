@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|DEX729|PLAN693 异色 图鉴 地区 形态 留一 留二 活体 收藏 交换 chrome/style.css|chrome/core.js chrome/app.js chrome/vx570-ui.js|tests/dex729.test.cjs tests/dex729.ui.cjs tests/dex729.perf.cjs tests/dex446.ui.cjs QA-DEX729.md|
 |REL76|6.5.76 今日 提醒 图鉴 培育屋 领回 三端|chrome/app.js chrome/core.js chrome/game.js chrome/grad-view403.js|QA-REL76.md QA-DAY727.md QA-PEN728.md tests/day727-script.ui.cjs|
 |PEN728|PLAN693 培育屋 领回 交换 回执 地下 替补|chrome/game.js chrome/bg.js chrome/grad-view403.js|tests/pen728-guard.ui.cjs tests/pen728-panel.ui.cjs tests/pen728.official.cjs tests/pen728.perf.cjs QA-PEN728.md|
 |DAY727|PLAN693 今日 安排 待办 跳转 返回 预约 图鉴 闪光团体战 地下空位|chrome/app.js chrome/core.js chrome/decisions.js|tests/day727.test.cjs tests/day727-roster.test.cjs tests/day727.ui.cjs tests/day727-wild.ui.cjs tests/day727.perf.cjs QA-DAY727.md|

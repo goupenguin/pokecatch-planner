@@ -323,16 +323,17 @@ async function verifyPanelOnViewport(browser, srv, engine, width, height) {
     const wildCard = page.locator('[data-pcp="living-shiny679"]');
     await wildCard.locator('> summary').click();
     await wildCard.locator('[data-goal679="live2"]').waitFor();
-    const goneFold = wildCard.locator('details');
+    const goneFold = wildCard.locator('[data-fold="living-gone729"]');
     if (await goneFold.count()) await goneFold.locator('> summary').click();
     assert.match(await wildCard.innerText(), /皮卡丘/, 'Highlights Pikachu evolved-away (0 in bag despite shiny dex)');
     await wildCard.locator('[data-goal679="live2"]').click();
     await page.waitForSelector('[data-pcp="living-shiny679"] [data-goal679="live2"][aria-pressed="true"]', { state: 'attached' });
     const wildCard2 = page.locator('[data-pcp="living-shiny679"]');
     if (!(await wildCard2.evaluate(e => e.open))) await wildCard2.locator('> summary').click();
-    await wildCard2.locator('[data-wfilt679="keep2"]').click();
-    await page.waitForFunction(() => document.querySelector('#wild-owned')?.value === 'keep2');
-    assert.equal(await page.locator('#wild-owned').inputValue(), 'keep2', 'Quick filter syncs #wild-owned to keep2');
+    await wildCard2.locator('[data-wfilt679="goal"]').click();
+    await page.waitForFunction(() => document.querySelector('#wild-owned')?.value === 'goal');
+    assert.equal(await page.locator('#wild-owned').inputValue(), 'goal', 'Show only unmet living targets');
+    assert.equal(await page.locator('#wild-owned option[value="keep2"]').count(), 1, 'The independent +1 filter is still available');
     // Reset goalMode back to live1 so trade tab verifies live1 surplus (where 2nd/3rd Bulbasaurs are surplus)
     const wildCard3 = page.locator('[data-pcp="living-shiny679"]');
     if (!(await wildCard3.evaluate(e => e.open))) await wildCard3.locator('> summary').click();
