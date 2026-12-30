@@ -19452,18 +19452,24 @@ const now=Date.now();
   }
   let teamEta,teamFold,teamHost,teamScreen,lastEtaLv557=null,lastEtaTeam557='',lastEtaOpen557=false,lastEtaMode648='',teamPtrDown680=false,teamPtrTimer680=0;
   // Native sorting starts on slot pointerdown and ends at document bubble.
-  // Recover only a swallowed tap release. Native cancel can commit a moved
-  // drag, so never synthesize one after movement or during sorting.
+  // Recover only a swallowed tap release in this path. An interrupted
+  // drag must clear its native drop target first (discardDrop713 below).
   let slotTap691=null;
-  const delivered691=e=>{if(slotTap691?.id===e.pointerId)slotTap691=null};
+  const delivered691=e=>{
+    if(teamGesture713?.endClick&&teamGesture713.id===e.pointerId)clearTeamPtr680();
+    if(slotTap691?.id!==e.pointerId)return;
+    if(slotTap691.timer)cancelRaw588(slotTap691.timer);
+    slotTap691=null;
+  };
   onGlobal588(document,'pointermove',e=>{
+    if(e.isTrusted&&teamGesture713?.id===e.pointerId&&teamGesture713.el&&!(e.buttons&1))interruptTeam713();
     const tap=slotTap691;
     if(tap&&tap.id===e.pointerId&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)>=6)slotTap691=null;
   },{capture:true,passive:true});
   const release691=e=>{
     const tap=slotTap691;
     if(!tap||tap.id!==e.pointerId)return;
-    rawTimer588(()=>{
+    tap.timer=rawTimer588(()=>{
       if(slotTap691!==tap)return;
       slotTap691=null;
       if(!dead()&&!paused&&!document.body.classList.contains('mon-sorting')&&!document.querySelector('#team-slots .dragging'))
@@ -19475,28 +19481,108 @@ const now=Date.now();
     onGlobal588(document,type,delivered691,{passive:true});
   }
   const teamPtrResume680=new Set();
+  let teamGesture713=null,teamResumeFrame713=0;
+  // In 0.6.354 the native team controller uses the last move as the drop
+  // target even on pointercancel. Move outside both drop zones before ending
+  // an interrupted gesture. Never edit the roster, save, or native classes.
+  function discardDrop713(g){
+    if(!g?.el||dead()||PCP.clientCompat558?.()?.version!=='0.6.354')return false;
+    if(!g.el.classList.contains('dragging'))return !document.body.classList.contains('mon-sorting');
+    const zones=[g.row,el588('team-slots'),el588('team-mini'),el588('pc-grid')].filter(Boolean);
+    // A swallowed cancel may already have moved outside once. Use another
+    // point so the transform still acknowledges the recovery move.
+    const x=Math.floor(Math.min(0,...zones.map(el=>el.getBoundingClientRect().left)))-(g.endClick?16:8);
+    const before=g.el.style.transform;
+    document.dispatchEvent(new PointerEvent('pointermove',{pointerId:g.id,pointerType:g.type,clientX:x,clientY:g.y}));
+    return g.el.style.transform!==before&&zones.every(el=>!el.classList.contains('drop-over')&&!el.querySelector('.drop-over,.swap-out'));
+  }
+  const teamIds713=()=>Array.from(el588('team-slots')?.children||[],el=>el.dataset.uid).filter(Boolean);
+  const leftTeam713=g=>g?.el&&(!g.screen.isConnected||!g.screen.classList.contains('active')||
+    !g.el.isConnected||g.uid!==g.el.dataset.uid||document.hidden);
+  function staleDrop713(g){
+    if(paused||pureAFK||dead())return false;
+    // During sorting the native card renderer can still show the old six.
+    // Trust an acknowledged read only when it matches the current bytes.
+    const raw=rawSave();
+    let team,owner;
+    if(raw&&raw===saveRaw&&saveApplied===saveSequence&&saveSnapshot){
+      team=saveSnapshot.team;owner=saveSnapshot.seed;
+    }else if(raw){
+      try{const data=JSON.parse(raw);team=data?.team;owner=data?.trainer}
+      catch(err){swallow588('team.drop',err)}
+    }
+    const matches=ids=>Array.isArray(ids)&&ids.length===g.slots.length&&ids.every((uid,i)=>String(uid)===g.slots[i]);
+    return !matches(team)||!matches(teamIds713())||!!g.owner&&!PCP.sameSaveOwner702(g.owner,owner);
+  }
   const clearTeamPtr680=()=>{
     if(!teamPtrDown680&&!teamPtrResume680.size)return;
-    teamPtrDown680=false;
+    teamGesture713?.endClick?.();
+    teamPtrDown680=false;teamGesture713=null;
     if(teamPtrTimer680){cancelRaw588(teamPtrTimer680);teamPtrTimer680=0}
-    if(teamPtrResume680.size){
-      const fns=[...teamPtrResume680];teamPtrResume680.clear();
-      rawFrame588(()=>{if(!teamPtrDown680)for(const fn of fns)fn()});
+    if(teamPtrResume680.size&&!teamResumeFrame713){
+      teamResumeFrame713=rawFrame588(()=>{
+        teamResumeFrame713=0;
+        if(teamPtrDown680)return;
+        const fns=[...teamPtrResume680];teamPtrResume680.clear();
+        for(const fn of fns)fn();
+      });
     }
   };
+  const releaseTeam713=e=>{
+    const g=teamGesture713;
+    if(g&&e.pointerId!==g.id)return;
+    if(g?.el?.classList?.contains('dragging')){
+      if(e.type==='pointercancel'||leftTeam713(g)||staleDrop713(g))discardDrop713(g);
+      // A descendant may swallow the release before the native document
+      // listener runs. Normal delivery cancels this fallback in the same turn.
+      if(!g.endClick){
+        const recover=()=>{if(teamGesture713===g)interruptTeam713()};
+        // Let native cancel install its own one-click guard before the
+        // browser turns a lost release into a detail-card click.
+        g.endClick=onGlobal588(document,'click',e=>{
+          if(e.isTrusted&&e.detail&&g.el.contains(e.target))recover();
+        },{capture:true,passive:true});
+        teamPtrTimer680=rawTimer588(recover,0);
+      }
+      return;
+    }
+    clearTeamPtr680();
+  };
+  const interruptTeam713=()=>{
+    const g=teamGesture713;
+    g?.endClick?.();
+    teamGesture713=null;
+    if(g&&discardDrop713(g)){
+      slotTap691=null;
+      document.dispatchEvent(new PointerEvent('pointercancel',{pointerId:g.id,pointerType:g.type}));
+    }
+    clearTeamPtr680();
+  };
   onGlobal588(document,'pointerdown',e=>{
+    if(teamGesture713&&e.pointerId!==teamGesture713.id)return;
+    if(teamGesture713?.el&&e.isTrusted&&e.button===0)interruptTeam713();
     if(e.isTrusted&&e.isPrimary&&e.button===0)
       slotTap691=e.target?.closest?.('#screen-team.active #team-slots > .slot.filled')?
         {id:e.pointerId,type:e.pointerType,x:e.clientX,y:e.clientY}:null;
-    if(e.target?.closest?.('#team-slots,#team-mini,#team-rail,#pc-grid')){
+    const row=e.target?.closest?.('#team-slots,#team-mini,#team-rail,#pc-grid');
+    if(row){
+      // The native floating mini row moves outside the screen when scrolling.
+      const screen=e.isTrusted&&e.isPrimary&&e.button===0&&row.id!=='team-rail'&&
+        (row.id==='team-mini'?document.querySelector('#screen-team.active'):row.closest('#screen-team.active'));
+      const el=screen&&e.target.closest('.slot.filled[data-uid],.pc-cell[data-uid]');
+      teamGesture713={id:e.pointerId,type:e.pointerType,y:e.clientY,screen,row,el,uid:el?.dataset?.uid,
+        slots:el&&teamIds713(),owner:el&&saveSnapshot?.seed};
       teamPtrDown680=true;
       if(teamPtrTimer680)cancelRaw588(teamPtrTimer680);
-      teamPtrTimer680=rawTimer588(clearTeamPtr680,12000);
+      // A real held slot is not a lost release, even after twelve seconds.
+      // Keep the fallback for programmatic gestures and non-sortable surfaces.
+      teamPtrTimer680=el?0:rawTimer588(clearTeamPtr680,12000);
     }
   },{capture:true,passive:true});
-  onGlobal588(document,'pointerup',clearTeamPtr680,{capture:true,passive:true});
-  onGlobal588(document,'pointercancel',clearTeamPtr680,{capture:true,passive:true});
-  onGlobal588(window,'blur',clearTeamPtr680,{passive:true});
+  onGlobal588(window,'pointerup',releaseTeam713,{capture:true,passive:true});
+  onGlobal588(window,'pointercancel',releaseTeam713,{capture:true,passive:true});
+  onGlobal588(window,'blur',interruptTeam713,{passive:true});
+  onGlobal588(window,'pagehide',interruptTeam713,{passive:true});
   const teamSorting680=()=>teamPtrDown680||document.body?.classList.contains('mon-sorting')||
     el588('team-rail')?.classList.contains('sorting')||!!el588('team-slots')?.querySelector('.lifted,.dragging')||
     !!el588('team-mini')?.querySelector('.lifted,.dragging');
@@ -19662,7 +19748,10 @@ const now=Date.now();
     }
     cell(red648?'当前按红线估算（0～1 阶不喂，2～5 阶 96/89/83/77 级），与详情卡吃糖策略同步。':'同队共用一份糖，第一位不分。满级时间按不喂糖、持续获得经验估算。','#aebfd4','left').style.gridColumn='1 / -1';
   }
-  watchScreen('screen-team',renderTeamEta);
+  watchScreen('screen-team',()=>{
+    if(leftTeam713(teamGesture713))interruptTeam713();
+    renderTeamEta();
+  });
   onWin('pcp-save-ready',()=>{if(teamHost)renderTeamEta()});
   onWin('pcp-line615',()=>{
     if(teamHost)renderTeamEta();
