@@ -1,9 +1,9 @@
 {
   "version": "6.5.60",
-  "summary": "精简总览、培养、图鉴、超级石、交换和首领团战。先看当前目标与材料缺口，展开查看完整名单。交换优先推荐能补图鉴或进毕业队的同档异色。",
-  "sha256": "8164520a955bac41bfbd6774c695698b11000c75932ee3c8b3d683f5a18a6535",
-  "firefoxSha256": "bdd3cda7d5336f415778d629fa15af67f1bac2768d2fe8286859003c69331c05",
-  "userscriptSha256": "aaaae8f2e56f1d0c12b813794497e64cb026461b21bcb14124806c9daa8ffbac",
+  "summary": "总览、培养、图鉴、超级石、交换和首领团战先看目标与缺口，更多选项点开查。交换优先推荐补图鉴或进毕业队的同档异色。面板打开时减少重复读档，换号不沿用旧名单。",
+  "sha256": "7a2568ca3ae778044f9c556d90008dbbccac8d8a3b14d136844d293e5540f386",
+  "firefoxSha256": "a5c0f6aa24ca974c7aec004f2c66c082b7a9f96fe8fa59763b87ca862f78c233",
+  "userscriptSha256": "745289fba461b414af4b222b6b67db020d86fd49456cadb83cf7020003bb6485",
   "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
   "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
   "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"

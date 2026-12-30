@@ -21,13 +21,22 @@ async function check(page){
   await page.waitForFunction(()=>window.__pcpFastSave?.(['stats'])?.stats&&!document.documentElement.hasAttribute('data-pcp-waiting'));
   const tag='iframe[data-pcp=panel]';
   const input=await page.evaluate(()=>localStorage.getItem('gachamon-save-v1'));
-  async function open(){
+  async function open(checkSource=false){
     await page.evaluate(()=>window.__pcpOpen(true));
     const frame=await (await page.waitForSelector(tag+'[data-health=ok]')).contentFrame();
     await frame.waitForFunction(()=>window.PCP_APP?.data()?.moves);
     await frame.waitForFunction(async()=>(await browser.storage.local.get('pcpSnap')).pcpSnap?.mons?.length===1544);
-    await frame.locator('#tabs [data-t=dex]').first().evaluate(b=>b.click());
-    await frame.locator('#tabs [data-t=box],.chan570[data-t=box]').first().evaluate(b=>b.click());
+    if(checkSource){
+      // A Dex evolution link intentionally narrows the box to one form and color.
+      await frame.locator('#tabs .main-tabs [data-t=dex]').click();
+      await frame.locator('.chan570[data-prev699="1"][data-shiny699="0"]').first().click();
+      await frame.locator('#boxg .bcard').first().waitFor();
+      assert.equal(await frame.locator('#boxf').inputValue(),'source699');
+      assert.match(await frame.locator('#box-pages').innerText(),/\b147\s*只/);
+      await frame.locator('#tabs .main-tabs [data-t=home]').click();
+    }
+    await frame.locator('#tabs .main-tabs [data-t=lv]').click();
+    await frame.locator('#tabs .subtabs [data-t=box]').click();
     await frame.waitForFunction(()=>document.querySelector('#box-pages')?.textContent.replace(/[,\s]/g,'').includes('1544')&&
       document.querySelector('#boxg .bcard'));
     return frame;
@@ -41,7 +50,7 @@ async function check(page){
     // Same click-through guard used by an actual close or minimize action.
     if(reopen)await page.waitForTimeout(1350);
   }
-  let frame=await open();
+  let frame=await open(true);
   const first=await frame.evaluate(async()=>{
     const api=browser.storage.local;
     const value=(await api.get('pcpSnap')).pcpSnap;
