@@ -43,7 +43,7 @@ function add(el,text='',css='',tag='div'){
 }
 function button(el,text,onClick){
   const b=add(el,text,space+'font:inherit;line-height:1.35;font-weight:650;border:1px solid var(--border-2,#568b98);border-radius:10px;padding:6px 10px;background:#163f4f;color:#cff9f4;cursor:pointer;min-height:40px','button');
-  b.type='button';b.onclick=e=>{e.stopPropagation();onClick(b)};return b;
+  b.type='button';b.onclick=e=>{e.stopPropagation();onClick(b,e)};return b;
 }
 function hash(text){
   let a=2166136261,b=5381;
@@ -634,34 +634,38 @@ function screen(box,res,job,api){
     card.dataset.busyAdvice678='1';
     const hasPen=ba.pension?.length>0,hasUg=ba.under?.length>0;
     const fmtHM=ts=>{try{return new Date(ts).toLocaleTimeString('zh-CN',{timeZone:'Asia/Shanghai',hour:'2-digit',minute:'2-digit',hour12:false})}catch{return ''}};
-    add(card,hasPen?'🏠 有更强队员在培育屋':'⏳ 有更强队员在地下','font-weight:750;font-size:13.5px;color:#ffe29a');
+    add(card,hasPen?'🏠 等队员回来后可再提升':'⏳ 有更强队员在地下','font-weight:750;font-size:13.5px;color:#ffe29a');
     const parts=[];
     if(hasPen)parts.push('培育屋：'+ba.pension.map(m=>nm(m)+'（'+m.l+'级'+m.r+'阶）').join('、'));
-    if(hasUg)parts.push('地下：'+ba.under.map(m=>nm(m)+(m.backAt?'（预计 '+fmtHM(m.backAt)+' 回来）':'')).join('、'));
+    if(hasUg)parts.push('地下：'+ba.under.map(m=>nm(m)+(m.backAt?'（预计北京时间 '+fmtHM(m.backAt)+' 回来）':'')).join('、'));
     add(card,parts.join(' · '),soft+';color:#fff3d6;margin-top:2px');
-    add(card,'上场预计 '+fmt(now.score)+' → '+fmt(ba.score)+' 层 · '+payout(ba.delta),soft+';color:#9df2d6;margin-top:2px');
+    const full=new Set(ba.team.map(m=>String(m.u)));
+    const subs=now.team.filter(m=>!full.has(String(m.u)));
+    if(subs.length)add(card,'现在可用 '+subs.map(nm).join('、'),soft+';margin-top:3px');
+    add(card,'现在约 '+fmt(now.score)+' 层 → 全员回来后约 '+fmt(ba.score)+' 层 · '+payout(ba.delta),soft+';color:#9df2d6;margin-top:2px');
     if(hasUg&&!hasPen){
       add(card,'建议等地下队伍回来后再打今天场次。',soft+';color:#ffd98a;margin-top:3px');
     }
     if(hasPen){
+      add(card,'领回会重置寄养进度。'+(hasUg?'只领回培育屋成员，地下队员仍需等候。':''),soft+';color:#ffd98a;margin-top:3px');
       const actRow=add(card,'',space+'display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px');
       const statusEl=add(card,'',soft+';margin-top:4px;color:#cde8ff');
-      const pullBtn=button(actRow,'允许取出并换上糖厂',async()=>{
-        if(pullBtn.disabled)return;
+      const pullBtn=button(actRow,'领回 '+ba.pension.length+' 只并回选队',async(_,event)=>{
+        if(!event?.isTrusted||pullBtn.disabled)return;
         pullBtn.disabled=true;statusEl.textContent='正在通知游戏页从培育屋取出…';
         try{
           const B=globalThis.browser||globalThis.chrome;
           const r=await new Promise(resolve=>{
-            const msg={pcp:'pensionWithdraw678',owner:PCP.ugOwner(job.snap),uids:ba.pension.map(m=>String(m.u)),target:'candy'};
+            const members=ba.pension.map(m=>({u:String(m.u),i:+m.i,s:+!!m.s}));
+            const msg={pcp:'pensionWithdraw678',owner:PCP.ugOwner(job.snap),day:job.day,members,uids:members.map(m=>m.u),target:'candy'};
             if(globalThis.browser)B.runtime.sendMessage(msg).then(resolve,()=>resolve({ok:false,message:'连接游戏页失败'}));
             else B.runtime.sendMessage(msg,x=>resolve(B.runtime.lastError?{ok:false,message:'连接游戏页失败'}:x));
           });
           statusEl.textContent=r?.ok?(r.message||'✅ 已从培育屋取出，可回游戏糖厂换队'):('⚠️ '+(r?.message||'未能取出'));
-          if(!r?.ok)pullBtn.disabled=false;
+          if(r?.withdrawn===0)pullBtn.disabled=false;
         }catch{statusEl.textContent='⚠️ 取出请求失败，请手动操作';pullBtn.disabled=false}
       });
       pullBtn.dataset.pcpPenPull678='1';
-      if(hasUg)add(actRow,'（地下的建议等回来再打）',soft+';color:#ffd98a','span');
     }
     box.insertBefore(card,status);
   }

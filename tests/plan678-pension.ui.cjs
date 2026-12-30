@@ -68,7 +68,7 @@ async function prepare407(page){
       <section id="screen-adventure" class="screen"></section>
       <section id="screen-raid" class="screen">
         <div id="raid-root">
-          <div class="cr">
+          <div class="cr" id="candy-root">
             <div class="cr-hero"><span class="type" data-type="steel">钢</span></div>
             <button data-cr-team>选队</button>
             <button data-cr-go>开始</button>
@@ -93,7 +93,7 @@ async function prepare407(page){
       </section>
       <div id="evt-pick">
         <div class="evt-pick">
-          <div id="evt-pick-head"><h2>糖果工厂 · 队伍</h2><span class="type" data-type="steel">钢</span></div>
+          <div id="evt-pick-head"><h2>糖果工厂 · 队伍</h2><span class="type" data-type="steel">钢</span><button data-evt-close>关闭</button></div>
           <div id="evt-team">${freeTeam.map(m=>`<div class="slot" data-uid="${m.uid}">#${m.id}</div>`).join('')}</div>
           <input id="evt-search">
           <div id="evt-pc"></div>
@@ -105,7 +105,7 @@ async function prepare407(page){
 
     function renderPension(){
       const resEl=document.getElementById('pen-res');
-      resEl.innerHTML=mock.pension.mons.map(e=>`<div class="pen-res" data-uid="${e.mon.uid}">${e.mon.shiny?'✨':''}#${e.mon.id} Lv${e.mon.level}</div>`).join('');
+      resEl.innerHTML=mock.pension.mons.map(({mon:m})=>`<button class="pen-res" data-uid="${m.uid}" title="领回#${m.id}"><div class="meta"><b>#${m.id}${m.shiny?' <i>✨</i>':''} <small class="pen-lv">Lv${m.level}</small></b></div></button>`).join('');
       const q=(document.getElementById('pc-search').value||'').trim().toLowerCase();
       const busyUg=new Set((mock.under?.slots||[]).flatMap(s=>s.mons||[]));
       const gridEl=document.getElementById('pen-grid');
@@ -135,7 +135,8 @@ async function prepare407(page){
       if(!card)return;
       const uid=card.dataset.uid;
       const modal=document.getElementById('modal-root');
-      modal.innerHTML=`<div class="modal"><div>确认取出？</div><div class="modal-actions"><button class="btn ghost" data-cancel>取消</button><button class="btn" data-confirm="${uid}">确认取出</button></div></div>`;
+      const name=card.querySelector('.meta b').firstChild.textContent.trim();
+      modal.innerHTML=`<div class="modal"><div class="modal-body"><p>要领回${name}吗？它会回到电脑，进度会重新计算。</p></div><div class="modal-actions"><button class="btn ghost" data-cancel>取消</button><button class="btn" data-confirm="${uid}">领回</button></div></div>`;
       modal.classList.add('open');
     });
     document.getElementById('modal-root').addEventListener('click',e=>{
@@ -153,6 +154,7 @@ async function prepare407(page){
       }
       modal.classList.remove('open');modal.innerHTML='';
     });
+    document.querySelector('[data-evt-close]').onclick=()=>document.getElementById('evt-pick').classList.remove('open');
     document.getElementById('tabs').addEventListener('click',e=>{
       const btn=e.target.closest('[data-screen]');
       if(!btn)return;
