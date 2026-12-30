@@ -12,6 +12,18 @@ async function run(){
     try{await fn();checks[name]=1}catch(e){errors.push(name+': '+String(e.message).split('\n')[0].slice(0,110))}
   }
   const state=sample(1544),worker=make(1,true);
+  await check('one decode for repeated requests with different views',async()=>{
+    const w=make(1,true),apply=receiver();
+    let n=0,prior;
+    for(const opts of [{quiet110:true},{},{rewards174:true},{needWildUp:false},{needWildUp:true},{quiet110:true}]){
+      const r=apply(copy(await w.run(live(packet(state,++n,opts)))));
+      assert.equal(r.resync,0);assert.equal(r.saveApplied,n);
+      assert.equal(r.saveObject.reward174.loaded,!!opts.rewards174);
+      if(prior)assert.equal(r.snap.mons,prior.snap.mons);
+      prior=r;
+    }
+    assert.equal(w.counts.big,1);assert.equal(w.counts.decoded,1544);
+  });
   const send=async(id,opts={})=>copy(await worker.run(live(packet(state,id,opts))));
   const a=await send(1);
   const counts={...worker.counts};

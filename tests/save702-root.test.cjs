@@ -1,9 +1,9 @@
 'use strict';
 // Root fields never pass through the packed roster or dex decoder. Compare
-// the real page checks to 6.5.56, including rejected actions and valid runs.
+// the real page checks to 6.5.57, including rejected actions and valid runs.
 const assert=require('node:assert/strict'),fs=require('node:fs'),cp=require('node:child_process');
 const {sample}=require('./worker547.bench.cjs');
-const previous='71381094';
+const previous='169f77c0';
 function part(text,begin,end){
   const i=text.indexOf(begin),j=text.indexOf(end,i+1);
   assert.ok(i>=0&&j>i,begin);return text.slice(i,j);
