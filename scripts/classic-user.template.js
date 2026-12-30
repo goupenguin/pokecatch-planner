@@ -141,17 +141,25 @@ runtime.launchAway677=async(options,send=async()=>({ok:true}))=>{
       // the actual visibility transition and keep both pages under user control.
       if(view.closed||page.document.hidden===doc.hidden)throw Error('页面已切换，未继续操作。');
       const cancel=doc.querySelector('button'),until=Date.now()+60000;
-      const hint=page.document.createElement('div');
+      const hint=(active?doc:page.document).createElement(options.live690?'button':'div');
       hint.dataset.pcp='away-resume';
       hint.style.cssText='color:#86ebde;font:600 13px/20px system-ui;flex-basis:100%;order:-15';
-        if(active)doc.querySelector('#info').textContent='浏览器限制了自动切页。请在 60 秒内切回游戏，看到提示后再切回本页。';
-      else{
-        hint.textContent='请在 60 秒内切回计时页，继续筛选。';
-        page.document.querySelector('[data-pcp=minbar]')?.prepend(hint);
+      if(options.live690){
+        hint.type='button';
+        hint.style.cssText+=';background:#10384a;border:1px solid #65dcca;border-radius:8px;padding:7px 10px;cursor:pointer';
+        hint.textContent=active?'切回游戏':'切回计时页继续';
+        hint.onclick=e=>{e.stopPropagation();if(e.isTrusted&&!dest.closed&&dest.document.hidden)dest.focus()};
+      }
+      if(active){
+        doc.querySelector('#info').textContent='浏览器限制了自动切页。请在 60 秒内切回游戏，看到提示后再切回本页。';
+        if(options.live690)doc.querySelector('main').append(hint);
+      }else{
+        if(!options.live690)hint.textContent='请在 60 秒内切回计时页，继续筛选。';
+        (page.document.querySelector('[data-pcp=minbar]')||page.document.body).prepend(hint);
       }
       try{
         while(!view.closed&&dest.document.hidden&&!cancel.hidden&&Date.now()<until)
-          await new Promise(ok=>setTimeout(ok,500));
+          await new Promise(ok=>setTimeout(ok,options.live690?110:500));
       }finally{hint.remove()}
       check(active);
       if(options.live690)doc.querySelector('#info').textContent='正在确认游戏进度…';

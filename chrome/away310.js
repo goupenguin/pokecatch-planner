@@ -112,9 +112,12 @@ async function runVisible690(host){
   pause.type='button';pause.textContent='暂停自动切页';
   pause.style.cssText='background:#83e5cf;color:#102230;margin:0 0 10px';
   history.style.cssText='color:#b6cce4;font-size:13px;white-space:pre-line;margin:0 0 16px;font-variant-numeric:tabular-nums';
-  stop.before(history,pause);stop.textContent='停止捕获';back.textContent='回到原游戏页';
-  let turn=0,done=false,held=false,changing=false,waiting=false,wake;
+  const fruit=doc.createElement('div');fruit.style.cssText='font:13px/1.5 system-ui;color:#86ebde;margin-bottom:10px';
+  stop.before(fruit,history,pause);stop.textContent='停止捕获';back.textContent='回到原游戏页';
+  let turn=0,done=false,held=false,changing=false,wake;
   const recent=[],start=Date.now();
+  back.removeAttribute('href');back.tabIndex=0;back.setAttribute('role','button');
+  back.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();back.click()}};
   const sleep=ms=>new Promise(resolve=>{
     const timer=view.setTimeout(()=>{wake=null;resolve()},ms);
     wake=()=>{view.clearTimeout(timer);wake=null;resolve()};
@@ -180,6 +183,10 @@ async function runVisible690(host){
       for(;;){
         ensure(true);
         const seconds=Math.max(0,Math.ceil((due-Date.now())/1000));
+        if(d.berry){
+          const b=d.berry,t=Math.max(0,Math.ceil((b.end-Date.now())/1000));
+          fruit.textContent=!b.name?b.text:t?b.name+'还剩 '+Math.floor(t/60)+' 分 '+t%60+' 秒'+(hit&&d.at+d.elapsed>=b.end?' · 预计投中时已到期':''):'捕获树果已到期，后续按原倍率算';
+        }
         if(!held)title.textContent=hit?'预计第 '+d.balls+' 球抓到':d.title;
         clock.textContent=held&&!seconds?'等待继续':[Math.floor(seconds/60),seconds%60].map(n=>String(n).padStart(2,'0')).join(':');
         if(!held&&seconds===0)break;
@@ -187,7 +194,8 @@ async function runVisible690(host){
         await sleep(Math.max(50,Math.min(1000,seconds?due-Date.now():1000)));
       }
       await guard(false);
-      if(held){while(held&&!done&&Date.now()-start<1260000)await sleep(500);ensure(!held)}
+      if(held){while(held&&!done&&Date.now()-start<1260000)await sleep(500);ensure(!held);await guard(false)}
+      ensure(Date.now()-start<1260000,'等待超时。');
       changing=true;pause.disabled=true;
       title.textContent=hit?'返回核对入包':'等待游戏结算';
       await call('arm');
@@ -195,6 +203,7 @@ async function runVisible690(host){
       ensure(true);
       await host.activate(true);
       const result=await call('settle');
+      if(result.miss&&recent.length){recent[0]+=' · 实际未中';history.textContent=recent.join('\n')}
       await guard(true);
       if(result.done){done=true;await host.closeTimer();return}
       await call('next');

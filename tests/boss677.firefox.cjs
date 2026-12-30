@@ -8,7 +8,7 @@ const {spawn}=require('node:child_process');
 const firefox=process.env.PCP_NATIVE_FIREFOX;
 assert(firefox&&fs.existsSync(firefox),'Set PCP_NATIVE_FIREFOX to a stock Firefox executable');
 const {app,host,gameFile,document677}=require('./boss677.browser-fixture.cjs');
-const has=x=>process.argv.includes(x),mode=has('first')?'first':has('ten')?'10':'5';
+const has=x=>process.argv.includes(x),mode=has('fast')?'fast':has('first')?'first':has('ten')?'10':'5';
 const [width,height]=has('desktop')?[1280,800]:has('tablet')?[820,1180]:[390,844];
 const root=path.resolve(process.env.PCP_SHOTS||'dist/boss677');
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
@@ -22,7 +22,7 @@ async function test(){
   await new Promise((ok,no)=>server.once('error',no).listen(0,'127.0.0.1',ok));
   const {port}=server.address();
   await new Promise(ok=>server.close(ok));
-  const body=document677({mode,retry:has('retry'),packed:has('packed'),runtime:has('keep'),live:has('keep'),chroma:has('shiny'),plain:has('plain')});
+  const body=document677({mode,retry:has('retry'),packed:has('packed'),runtime:has('keep'),live:has('keep'),chroma:has('shiny'),berry:has('berry'),plain:has('plain')});
   const profile=fs.mkdtempSync(path.join(root,'gecko-'));
   const prefs={'network.proxy.type':1,'network.proxy.http':'127.0.0.1','network.proxy.http_port':9,
     'network.proxy.ssl':'127.0.0.1','network.proxy.ssl_port':9,'network.proxy.no_proxies_on':'localhost, 127.0.0.1',

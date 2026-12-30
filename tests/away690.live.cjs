@@ -13,9 +13,21 @@ module.exports=async({g,wait,until,mode,has,find,loads,active,activate,tag})=>{
   await g.js('document.querySelector("[aria-label=离线捕获目标]").value='+JSON.stringify(mode));
   const elapsed=()=>Date.now()-now;
   const gameText=()=>g.js('document.querySelector("[data-pcp=boss-live]")?.innerText||""');
+  if(has('berry'))assert.match(await gameText(),/金色蔓莓果还剩/);
+  if(has('shiny'))assert.match(await gameText(),/异色首领每球 1%/);
   await g.shot('away690-'+tag+'-start');
   assert(await g.js('!'+start+'.disabled'));
   if(has('blocked'))await g.js('window.open=()=>null');
+  await g.js(`(()=>{
+    const read=()=>JSON.parse(localStorage.getItem('gachamon-save-v1')||'{}');
+    let hidden;
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)hidden=read()});
+    window.awayDiff690=()=>{
+      const s=read(),keys=(a,b)=>[...new Set(Object.keys(a||{}).concat(Object.keys(b||{})))].filter(k=>JSON.stringify(a?.[k])!==JSON.stringify(b?.[k]));
+      return JSON.stringify({changed:keys(hidden,s),adv:keys(hidden?.adv,s.adv),stats:keys(hidden?.stats,s.stats),
+        delta:s.lastTick-hidden?.lastTick,modal:[...document.querySelectorAll('#modal-root.open,.cu-veil,.modal:not([hidden])')].map(m=>m.className)});
+    };
+  })()`);
   const now=Date.now();
   await g.click(start);
   if(has('blocked')){
@@ -42,7 +54,7 @@ module.exports=async({g,wait,until,mode,has,find,loads,active,activate,tag})=>{
       await assertGame();console.log('PASS interrupted',tag);return;
     }
   }
-  let previous='',shot=false,last=0;
+  let previous='',shot=false,last=0,buttons=0,expired=false;
   for(;;){
     const result=await g.js(receipt+'?.innerText||""');
     if(result){
@@ -59,18 +71,26 @@ module.exports=async({g,wait,until,mode,has,find,loads,active,activate,tag})=>{
     }
     const text=await helper().catch(()=>null);
     if(text!==null){
+      if(has('berry')&&text.includes('捕获树果已到期'))expired=true;
       const clean=text.replace(/\d+:\d+/g,'…').replace(/\n+/g,' ');
       if(previous!==clean){console.log('timer',elapsed(),clean.slice(0,126));previous=clean}
-      if(/已停止/.test(text))throw Error(text+' '+(await gameText()).slice(-125));
+      if(/已停止/.test(text))throw Error(text+' '+(await gameText()).slice(-125)+' '+await g.js('awayDiff690()'));
       if(!shot&&/预计第 .+ 球抓到/.test(text)){
         shot=true;await h.shot('away690-'+tag+'-wait');
       }
       if(has('script')&&text.includes('浏览器限制了自动切页')&&await active(h)&&
-         (await helper()).includes('浏览器限制了自动切页')){await activate(g);last++}
-      if(has('script')&&await active(g)&&await g.js('!!document.querySelector("[data-pcp=away-resume]")')){await activate(h);last++}
+         (await helper()).includes('浏览器限制了自动切页')){
+        await h.click('document.querySelector("[data-pcp=away-resume]")');buttons++;await wait(180);
+        if(await active(h).catch(()=>false)&&await g.js('document.hidden')){await activate(g);last++}
+      }
+      if(has('script')&&await active(g)&&await g.js('!!document.querySelector("[data-pcp=away-resume]")')){
+        await g.click('document.querySelector("[data-pcp=away-resume]")');buttons++;await wait(180);
+        if(await active(g)){await activate(h);last++}
+      }
     }
     if(elapsed()>690000)throw Error('timeout '+(await gameText()).slice(-130));
     await wait(320);
   }
-  console.log('PASS',tag,'loads',loads(),'manual switches',last);
+  if(has('berry')&&!has('field')&&elapsed()>27000)assert(expired,'timer missed real berry expiry');
+  console.log('PASS',tag,'loads',loads(),'manual switches',last,'button taps',buttons,'berry expired',expired);
 };

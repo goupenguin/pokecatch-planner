@@ -18071,7 +18071,14 @@ const now=Date.now();
   function legSave(){try{const ks=Object.keys(LEG);if(ks.length>40)for(const k of ks.slice(0,ks.length-40))delete LEG[k];const value=JSON.stringify({owner:legOwner201,rows:LEG});
     if(value!==lastLeg201){localStorage.setItem('pcpLegHud201',value);lastLeg201=value}}catch(err){swallow588('hud.store',err)}}
   function legName(id){try{const sp=window.__pcpSP&&window.__pcpSP.sp;return sp&&sp[id]&&sp[id].n||('#'+id)}catch(_){return '#'+id}}
-  function legBuff(S){try{const b=S&&S.buffs&&S.buffs.capture;if(!b||!(+b.until>Date.now()))return {mult:1,name:''};if(b.key==='golden-razz-berry')return {mult:1.5,name:'金色蔓莓果'};if(b.key==='razz-berry')return {mult:1.25,name:'蔓莓果'};return {mult:1,name:''}}catch(_){return {mult:1,name:''}}}
+  function legBuff(S,now=Date.now()){
+    const b=S?.buffs?.capture,side=S?.link?.side??S?.linkSide308??S?.linkSide;
+    if(b?.until>now&&!(b.side==='from'&&side==='to')){
+      if(b.key==='golden-razz-berry')return {mult:1.5,name:'金色蔓莓果',until:b.until};
+      if(b.key==='razz-berry')return {mult:1.25,name:'蔓莓果',until:b.until};
+    }
+    return {mult:1,name:''};
+  }
   function legCatch(S,wb,tries=0,shiny=false,elite=0,chroma=0){
     if(wb)return {p:0.01,pity:0,odds:null,buff:{mult:1,name:''}};
     const buff=legBuff(S);
@@ -19037,29 +19044,52 @@ const now=Date.now();
   // Evaluate on accepted saves, even between battles or while the route worker
   // is busy. This is display-only and never starts a simulation.
   let boss201,mini201,hadZone201=false;
-  function estimate307(pair,chroma){
-    const p=chroma===2 ? .01 : 3/255;
-    if(!(pair.rate>0&&pair.balls>=3))return null;
-    const quantile=x=>Math.ceil(Math.log1p(-x)/Math.log1p(-p));
-    const duration=x=>Math.ceil(quantile(x)*60/pair.rate);
-    return {half:duration(.5),high:duration(.9),n:quantile(.5),cap:Math.round(100*(1-(1-p)**Math.floor(pair.rate*8)))};
+  // Use the active side and the actual time of each throw. For an estimate
+  // the throws are evenly spaced. Exact previews use the game's battle clock.
+  function berry690(s,shiny,now=Date.now()){
+    const b=legBuff(s,now);
+    if(shiny)return '异色首领每球 1%，树果不加成';
+    if(!b.name)return '当前无捕获加成，不会自动吃果';
+    const seconds=Math.ceil((b.until-now)/1000);
+    return b.name+'还剩 '+(seconds>=60?Math.floor(seconds/60)+' 分 ':'')+(seconds%60)+' 秒，到期按原倍率算';
+  }
+  function odds690(s,rate,shiny,now,n,extra){
+    const zone=s?.adv?.zone,tries=s?.legTries?.[zone?.foe??zone?.id]||0;
+    const b=extra||legBuff(s,now);
+    const every=3600000/rate;
+    let left=1,half=0,high=0,cap=n?null:0;
+    for(let k=1;k<=Math.max(n,250);k++){
+      const mult=now+k*every<b.until?b.mult:1;
+      const p=shiny?.01:PCP.legendCatch559(tries+k-1,mult).rate;
+      left*=1-p;
+      if(!half&&left<=.5)half=k;
+      if(!high&&left<=.1)high=k;
+      if(k===n)cap=1-left;
+      if(high&&cap!=null)break;
+      if(high&&left<1e-12){cap=1;break}
+    }
+    return {half,high,cap};
+  }
+  function estimate307(pair,chroma,s=parsedSave(),now=Date.now()){
+    if(!(pair.rate>0&&Number.isFinite(pair.rate)&&pair.balls>=3))return null;
+    const q=odds690(s,pair.rate,chroma===2,now,Math.floor(pair.rate*8));
+    const duration=n=>Math.ceil(n*60/pair.rate);
+    return {half:duration(q.half),high:duration(q.high),n:q.half,cap:Math.round(100*q.cap)};
   }
   function window308(s,rate,minutes,now){
-    const active=s.buffs?.capture;
-    const current=active?.until>now&&!(active.side==='from'&&s.linkSide308==='to')?active:null;
-    const n=Math.floor(rate*minutes/60);
-    const chance=(m,k=n)=>1-(1-3*m/255)**k*(1-3/255)**(n-k);
+    const n=Math.floor(rate*minutes/60),active=legBuff(s,now);
+    const chance=b=>odds690(s,rate,false,now,n,b).cap;
     const pct=x=>(100*x).toFixed(1)+'%';
-    const gold='golden-razz-berry',red='razz-berry';
-    const mult=current?.key===gold?1.5:current?.key===red?1.25:1;
-    const k=current?Math.min(n,Math.floor(rate*(current.until-now)/3600000)):0;
-    const keep=chance(mult,k);
-    const opts=[[red,1.25,'蔓莓果'],[gold,1.5,'金色蔓莓果']];
-    const can=opts.filter(([key,m])=>m>=mult&&+s.bag166?.[key]>0&&chance(m)>keep);
-    const pick=can.find(([,m])=>chance(m)>=.5);
-    const note=!n?'预计不足1球，先提速':keep>=.5?'不追加也有五成机会':pick?'五成方案 · 1颗'+pick[2]:can.length?'现有果也不到五成，省果可延长时间':'不建议为了刷新吃果';
-    const report='约'+n+'球 · 不追加 '+pct(keep)+' · '+opts.map(([key,m,name])=>name+' '+pct(chance(m))+(+s.bag166?.[key]>0?'':current?.key===key&&k===n?'（生效中）':'（缺）')).join(' · ');
-    return {n,keep,report,note,replace:current&&can.some(([key])=>key!==current.key)};
+    const keep=chance();
+    const report='约 '+n+' 球 · 当前 '+pct(keep);
+    if(active.name)return {n,keep,report,note:berry690(s,false,now)};
+    if(!n)return {n,keep,report,note:'预计不足 1 球，先检查队伍'};
+    const opts=[['razz-berry',1.25,'蔓莓果'],['golden-razz-berry',1.5,'金色蔓莓果']];
+    const items=opts.filter(([key])=>+s?.bag166?.[key]>0)
+      .map(([key,mult,name])=>({name,p:chance({mult,until:now+3600000})}));
+    const pick=items.find(x=>x.p>=.5);
+    const note=keep>=.5?'当前估计已达五成':pick?'手动使用 1 颗'+pick.name+'预计可达五成':items.length?'吃果后估计仍不足五成':'没有可用的捕获树果';
+    return {n,keep,report:report+items.map(x=>' · '+x.name+' '+pct(x.p)).join(''),note};
   }
   function target308(job,host,rate){
     const select=document.createElement('select'),detail=document.createElement('div');
@@ -19074,7 +19104,7 @@ const now=Date.now();
       if(!s||job!==away306)return;
       const minutes=Number(select.value),r=window308(s,rate,minutes,Date.now());
       job.goal308=minutes;
-      detail.textContent=r.report+'。'+r.note+(r.replace?'。换果会覆盖当前效果':'');
+      detail.textContent=r.report+'。'+r.note;
     };
     host.append('当前队 · 目标 ',select,detail);
     select.onchange=render;select.onclick=e=>e.stopPropagation();render();
@@ -19115,7 +19145,7 @@ const now=Date.now();
           const desc=x=>Math.round(x.rate)+'球/时';
           const suggestion=faster?'可试'+legName(best.id)+'首发 · 自动换人'+(best.on?'开':'关')+' · '+desc(current)+' → '+desc(best):current.balls>=3?'保留当前首发和换人设置':'胜场太少，请先检查队伍';
           const med=faster?estimate307(best,zone.chroma)?.half:0;
-          const when=med&&med<=480?' · 无果约'+med+'分达50%':'';
+          const when=med&&med<=480?' · 约'+med+'分达50%':'';
           done('试了'+size+'只首发 · '+suggestion+when+(ongoing?'（含当前战斗）':''));
           if(faster&&!zone.chroma){
             const fasterLine=document.createElement('div');
@@ -19381,7 +19411,7 @@ const now=Date.now();
         if(!fresh()||!d||d.error||String(d.target)!==foe||d.start!==start||d.elapsed!==null&&(!Number.isFinite(d.elapsed)||d.elapsed<0||d.elapsed>600000)){fail();return}
         cancel();
         const t=Math.max(1,Math.ceil(d.elapsed/1000));
-        job.summary.textContent='本场预测 · 北京时间 '+PCR.HM(d.start)+' 离线 · '+(d.elapsed==null?'超过 10 分钟':(t>=60?Math.floor(t/60)+'分':'')+(t%60?t%60+'秒':'')+'抓到');
+        job.summary.textContent='刷新预测 · 北京时间 '+PCR.HM(d.start)+' 离线 · '+(d.elapsed==null?'超过 10 分钟':(t>=60?Math.floor(t/60)+'分':'')+(t%60?t%60+'秒':'')+'抓到');
       };
       w.postMessage(replayInput685(raw,{window310:10}));
     }).catch(fail);
@@ -19682,9 +19712,50 @@ const now=Date.now();
   }
   // Warm returns use the last catch-up clock, not the cold-start save tick.
   // Keep the task in this document only. Losing either tab never authorizes a reload.
+  function count690(s,t){
+    const v=s.elite?.[t.zone],x=t.shiny?(v?.cxf?v.cxf[t.id]:v?.cx)?.tries:s.legTries?.[t.id];
+    return x==null?0:Number.isSafeInteger(x)&&x>=0?x:null;
+  }
+  // Local to this browser, without the game save, its seed or any individual
+  // identifiers. Separate cancellations from attempts that reached a result.
+  function history690(owner,add){
+    try{
+      const key='pcp.awayLog690.'+owner;
+      const data=JSON.parse(localStorage.getItem(key)||'[]');
+      const rows=Array.isArray(data)?data.slice(0,30).filter(x=>x&&Number.isSafeInteger(x.at)&&
+        Number.isSafeInteger(x.id)&&['caught','miss','stop'].includes(x.state)):[];
+      if(add){
+        rows.unshift(add);rows.length=Math.min(30,rows.length);
+        localStorage.setItem(key,JSON.stringify(rows));
+      }
+      return rows;
+    }catch{return []}
+  }
+  function historyText690(owner){
+    const list=history690(owner),completed=list.filter(r=>r.state!=='stop'),success=completed.filter(r=>r.state==='caught');
+    if(!list.length)return '本机暂无记录。';
+    const head=completed.length?'完成 '+completed.length+' 次，核实入包 '+success.length+' 次（'+Math.round(100*success.length/completed.length)+'%）':'暂无完成的捕获';
+    const records=list.map(r=>{
+      const when=new Date(r.at+28800000).toISOString().slice(5,16).replace('T',' ');
+      const state={caught:'入包',miss:'未抓到',stop:'中断'}[r.state];
+      return when+' '+(r.shiny?'异色':'普通')+legName(r.id)+' · '+state+' · '+r.sec+' 秒'+(Number.isSafeInteger(r.balls)?' · '+r.balls+' 球':'')+' · 预测 '+r.round+' 次';
+    });
+    return [head+'，中断 '+(list.length-completed.length)+' 次。最近 30 次，按北京时间记录。中断不计入比例。',...records].join('\n');
+  }
+  function record690(j,state,s,caught){
+    const after=s?(caught?caught.tries:count690(s,j)):null;
+    const balls=Number.isSafeInteger(after)&&Number.isSafeInteger(j.before)&&after>=j.before+(caught?1:0)?after-j.before:null;
+    if(!j.recorded&&j.turn){
+      j.recorded=true;
+      history690(j.owner,{at:j.started,id:j.id,shiny:j.shiny,sec:Math.max(0,Math.ceil((Date.now()-j.started)/1000)),
+        balls,round:j.round,state});
+    }
+    return balls;
+  }
   function close690(j,msg){
     if(live690!==j)return;
     live690=null;
+    if(!j.recorded)record690(j,'stop');
     j.cancel?.();j.worker?.terminate();cancelRaw588(j.expire);
     for(const off of j.off)off?.();
     if(j.lease)autoFree('away690',j.lease);
@@ -19721,7 +19792,8 @@ const now=Date.now();
       j.worker.postMessage(data);
     });
   }
-  function show690(j,text){
+  function show690(j,text,s,caught){
+    const balls=record690(j,caught?'caught':'miss',s,caught);
     close690(j);
     if(dead()||document.hidden)return;
     const ui=pane685(j);
@@ -19731,18 +19803,32 @@ const now=Date.now();
     ui.button.textContent='关闭';
     dockReceipt686(ui,j);
     ui.heading.querySelector('summary').textContent='不刷新 · '+j.round+' 次预测 · 查看记录';
+    if(balls!=null)ui.hint.textContent='本次共投 '+balls+' 球。'+ui.hint.textContent;
+    if(j.empty>=3){
+      const compare=document.createElement('button');
+      compare.type='button';compare.textContent='查看首领配队';
+      compare.style.cssText='background:#83ead2;color:#103039;border:none;border-radius:6px;padding:5px 12px';
+      compare.onclick=e=>{
+        if(!e.isTrusted||paused||dead()||!saveObject||owner685(saveObject)!==j.owner)return;
+        ui.button.click();window.__pcpOpenJump='bosses:target-'+j.id;window.__pcpOpen?.(true);
+      };
+      ui.box.append(compare);
+    }
   }
   async function sample690(j){
     check690(j,true);
-    if(j.phase!=='hidden'||Date.now()>=j.until)throw Error('未确认本次切页或已到时限。');
+    if(j.phase!=='hidden'||j.turn>31||j.round>=30||Date.now()>=j.until)throw Error('未确认本次切页或已到时限。');
     const x=captureState690(j),s=x.s;
     match685(j,s);
     if(s.lastTick<j.min||s.lastTick<=j.previous||Math.abs(Date.now()-s.lastTick)>20000)
       throw Error('没有新的保存时间，请核对游戏校时。');
     const at=s.lastTick;
-    const result={name:j.name,mode:j.mode==='first'?'第一球':j.mode+' 分钟',at,
+    const result={name:j.name,mode:j.mode==='first'?'第一球':j.mode+' 分钟',at:j.hiddenAt,
       title:j.anchor?'战斗有新进展':'正在核对离线时间',detail:'让游戏先结算一次，再读取实际进度。'};
+    const buff=legBuff(s,at);
+    result.berry={text:berry690(s,j.shiny,at),name:j.shiny?'':buff.name,end:j.hiddenAt+(buff.until-at||0)};
     j.sample=x;j.prediction=null;
+    if(j.misses&&!j.anchor)result.detail='上一轮实际未抓到，正在按游戏结算重新核对时间。';
     // An online turn can reset the client's private clock between the last
     // receipt and this hide. Never use the old prediction across such a turn.
     if(j.anchor&&j.anchor<=at&&at-j.anchor<=20000&&j.adv===JSON.stringify(s.adv)){
@@ -19771,21 +19857,40 @@ const now=Date.now();
     j.phase='sampled';
     return result;
   }
+  // A prize may produce an intermediate save. Only resume after a complete
+  // native miss report, with no extra items, catches or pending choices.
+  function plainMiss690(j,base,s){
+    if(j.shiny||s.mons.length!==base.mons.length||s.stats?.caught!==base.stats?.caught||
+        !(s.legTries?.[j.id]>(base.legTries?.[j.id]||0))||
+        document.querySelector('.cu-veil,.cl-warn,.cl-saves,.ti-taken')||
+        document.querySelectorAll('#modal-root .modal').length!==1)return null;
+    const recap=document.querySelector('#modal-root.open .modal.dexcard-modal.oc-modal:not(.dp-modal)');
+    if(!recap?.querySelector('.dc-head .dc-sum')||!recap.querySelector('.oc-facts')||
+        recap.querySelectorAll('.oc-note').length!==1||recap.querySelector('.oc-trophy,.oc-grid,.oc-sec,.oc-gem,.oc-pen,.oc-items,.oc-tile,.shiny-ico')||
+        recap.querySelectorAll('.modal-actions button').length!==1)return null;
+    const b=recap.querySelector('.modal-actions button.gold');
+    return b&&!b.disabled&&b.getClientRects().length?b:null;
+  }
   async function land690(j){
     if(!['armed','return'].includes(j.phase))throw Error('返回时机已改变。');
     const x=j.sample,base=x.s,deadline=performance.now()+18000;
-    let seen=x.raw;
+    let seen=x.raw,current,stamp=0;
     while(live690===j&&performance.now()<deadline){
       if(j.phase==='return'&&!document.hidden){
         check690(j,false);
         const raw=rawSave();
         if(raw&&raw!==seen){
           seen=raw;
-          const {s}=captureState690(j),away=(s.stats?.awayMs||0)-(base.stats?.awayMs||0);
+          const {s}=captureState690(j);
+          current=s;
+          stamp=performance.now();
+        }
+        if(current&&raw===seen&&!document.querySelector('.cu-veil')&&!saving110()){
+          const s=current,away=(s.stats?.awayMs||0)-(base.stats?.awayMs||0);
           const caught=receipt685(s,j.proof);
           if(caught){
             const note=throwReport686(caught,base,s,j.prediction||{},j);
-            show690(j,'已核实入包 · '+j.name+note);
+            show690(j,'已核实入包 · '+j.name+note,s,caught);
             return {done:true};
           }
           if(s.mons?.some(m=>+m.id===j.id&&!!m.shiny===j.shiny&&!j.proof.old.has(m.uid)))
@@ -19795,21 +19900,36 @@ const now=Date.now();
             const anchor=base.lastTick+away;
             if(!Number.isSafeInteger(anchor)||anchor>s.lastTick||s.lastTick-anchor>20000||
                 Math.abs(Date.now()-s.lastTick)>20000)throw Error('游戏时间不一致，请检查校时。');
-            if(j.prediction?.elapsed){
-              show690(j,away<j.prediction.elapsed?'实际离线时长不足，请核对校时。':'未核实入包，请查看游戏结算。');
+            const hit=j.prediction?.elapsed;
+            const limit=j.turn>=31||j.round>=30||Date.now()>=j.until;
+            if(hit){
+              // Leave unrecognized reports and rewards untouched. The client
+              // can mount its offline summary one frame after the final save.
+              const close=plainMiss690(j,base,s);
+              if((!close||!tabOwner.tick())&&performance.now()-stamp<1600&&performance.now()<deadline-1000){
+                await new Promise(resolve=>rawTimer588(resolve,90));continue;
+              }
+              if(away<hit||limit||!close||!tabOwner.tick()||rawSave()!==seen){
+                show690(j,away<hit?'实际离线时长不足，请核对校时。':'未核实入包，请查看游戏结算。',s);
+                return {done:true};
+              }
+              check690(j,false);
+              if(plainMiss690(j,base,s)!==close)throw Error('离线报告已变化。');
+              close.click();
+              j.misses++;
+              j.rows[0]+=' · 实际未中';
+              j.anchor=null;
+            }else if(j.empty>=3||limit){
+              show690(j,j.empty>=3?'连续 3 次预计无法投球，请检查队伍或选择更长时限。':'筛选已结束，未核实入包。',s);
               return {done:true};
-            }
-            if(j.empty>=3||j.turn>=31||Date.now()>=j.until){
-              show690(j,j.empty>=3?'连续 3 次预计无法投球，请检查队伍或选择更长时限。':'筛选已结束，未核实入包。');
-              return {done:true};
-            }
-            j.anchor=anchor;j.adv=JSON.stringify(s.adv);j.previous=base.lastTick;
+            }else j.anchor=anchor;
+            j.adv=JSON.stringify(s.adv);j.previous=base.lastTick;
             j.sample=null;j.phase='settled';
-            return {done:false};
+            return {done:false,miss:!!hit};
           }
         }
       }
-      await new Promise(resolve=>rawTimer588(resolve,35));
+      await new Promise(resolve=>rawTimer588(resolve,45));
     }
     throw Error('未确认游戏离线进度，已保留原页。');
   }
@@ -19822,20 +19942,25 @@ const now=Date.now();
       if(m.op==='sample')return {ok:true,...await sample690(j)};
       if(m.op==='arm'&&j.phase==='sampled'){
         check690(j,true);
-        if(!sameAway677(j.sample.raw,rawSave())||document.querySelector('#modal-root.open,.cu-veil,.modal:not([hidden])'))
-          throw Error('等待时存档或弹窗有变化。');
+        if(!sameAway677(j.sample.raw,rawSave()))throw Error('等待时游戏保存的内容有变化。');
+        if(document.querySelector('#modal-root.open,.cu-veil,.modal:not([hidden])'))throw Error('等待时游戏有待确认的弹窗。');
         j.phase='armed';
       }else if(m.op==='settle')return {ok:true,...await land690(j)};
       else if(m.op==='next'&&j.phase==='settled'){
         check690(j,false);
         // Crossing into the foreground reacquires the existing asynchronous tab lock.
         const deadline=performance.now()+2200;
-        while(!tabOwner.tick()){
+        while(!tabOwner.tick()||j.misses&&document.querySelector('#modal-root.open .oc-modal')){
           if(performance.now()>=deadline)throw Error('尚未取回本页控制权。');
           await new Promise(resolve=>rawTimer588(resolve,40));check690(j,false);
         }
         if(saving110()||document.querySelector('#modal-root.open,.cu-veil,.modal:not([hidden])'))
           throw Error('有待确认的游戏操作，请手动核对。');
+        const s=captureState690(j).s;
+        match685(j,s);
+        if(Date.now()>=j.until||s.lastTick<=j.previous||s.lastTick<j.min||Math.abs(Date.now()-s.lastTick)>20000||
+          s.mons.some(m=>+m.id===j.id&&!!m.shiny===j.shiny&&!j.proof.old.has(m.uid)))
+          throw Error('进度或时间已变，请核对游戏。');
         j.lease=autoTake('away690',15000);
         if(!j.lease)throw Error('其他操作已接管。');
         j.phase='leaving';
@@ -19861,19 +19986,20 @@ const now=Date.now();
       if(!lease)throw Error('请先停止其他自动操作。');
       job.cancel312?.();job.stop308?.();job.round=null;
       live690=j={...target,job,token,started,until:started+600000,lease,mode,minutes:mode==='5'?5:10,
-        name:(target.shiny?'异色':'普通')+legName(target.id),phase:'leaving',turn:0,round:0,empty:0,
-        min:s.lastTick,previous:0,off:[],rows:[],proof:{...target,tick:s.lastTick,
+        name:(target.shiny?'异色':'普通')+legName(target.id),phase:'leaving',turn:0,round:0,empty:0,misses:0,
+        min:s.lastTick,previous:0,before:count690(s,target),off:[],rows:[],proof:{...target,tick:s.lastTick,
           old:new Set(prior.map(m=>m.uid)),before:Math.max(0,...prior.map(m=>+m.caughtAt||0))}};
       const stop=()=>close690(j,'已停止，原游戏页保留。');
       const vis=()=>{
         if(document.hidden&&j.phase==='leaving'){
-          j.turn++;j.phase='hidden';
+          j.turn++;j.phase='hidden';j.hiddenAt=Date.now();
           if(j.lease)autoFree('away690',j.lease);
           j.lease=null;
         }else if(!document.hidden&&j.phase==='armed')j.phase='return';
         else stop();
       };
-      const manual=ev=>{if(ev.isTrusted&&ev.target?.closest?.('button,a,input,select,[role=button],#arena,#tabs,.modal'))stop()};
+      const manual=ev=>{if(ev.isTrusted&&!ev.target?.closest?.('[data-pcp=away-resume]')&&
+        ev.target?.closest?.('button,a,input,select,[role=button],#arena,#tabs,.modal'))stop()};
       j.off=[onGlobal588(document,'visibilitychange',vis),onGlobal588(window,'offline',stop),
         onGlobal588(window,'pagehide',stop),onGlobal588(window,'pcp-pause',stop),cleanup588(stop),
         onGlobal588(document,'pointerdown',manual,true),onGlobal588(document,'keydown',stop,true),
@@ -19883,6 +20009,7 @@ const now=Date.now();
       const ok=api310.runtime.launchAway677?await api310.runtime.launchAway677(opts,m=>dispatch690(m,j)):
         await api310.runtime.sendMessage(opts);
       if(!ok)throw Error('请允许打开计时页，并只保留一个未固定的游戏标签页。');
+      if(live690===j)job.summary.textContent='不刷新捕获中 · 请保持联网，切页由计时页控制。';
     }catch(err){
       if(j)close690(j);
       job.errorUntil=Date.now()+8500;job.summary.textContent=err.message;
@@ -19892,7 +20019,7 @@ const now=Date.now();
     const z=s.adv.zone;
     if(!zone||z.mch||z.mcap||z.wb||z.riddle||zone.zid==='493'||zone.elite&&zone.chroma!==2||s.adv.event)return drop306();
     const key=JSON.stringify([s.trainer.id,s.trainer.since,zone.key,s.team,s.eventTeams?.['zone:'+z.id],s.autoSwitch,s.buffs?.capture,s.bag166?.['razz-berry'],s.bag166?.['golden-razz-berry']]);
-    if(away306?.key===key){away306.track?.(s,zone);if(away306.summary&&away306.verified)preview312(away306,s,zone);return}
+    if(away306?.key===key){away306.berryUpdate?.(s);away306.track?.(s,zone);if(away306.summary&&away306.verified)preview312(away306,s,zone);return}
     drop306();
     const el=document.createElement('div'),btn=document.createElement('button'),msg=document.createElement('span');
     const panel=document.createElement('div'),compare=document.createElement('button');
@@ -19974,7 +20101,19 @@ const now=Date.now();
       const caution=document.createElement('div');
       caution.style.cssText='font:12px/17px system-ui;color:#ffd994';
       caution.textContent='自动切页有账号风险，预测不保证抓到。';
-      el.prepend(summary,row,caution);
+      const fruit=document.createElement('div');fruit.dataset.pcp='away-berry';
+      fruit.style.cssText='font:12px/17px system-ui;color:#c5dfeb';
+      job.berryUpdate=data=>{
+        const text=berry690(data,zone.c2);
+        if(fruit.textContent!==text)fruit.textContent=text;
+      };
+      job.berryUpdate(s);
+      const ledger=document.createElement('details'),showLog=document.createElement('summary'),entries=document.createElement('div');
+      showLog.textContent='本机不刷新捕获记录';showLog.style.cssText='padding:7px 0;cursor:pointer';
+      entries.style.cssText='font:12px/18px system-ui;white-space:pre-line;max-height:25vh;overflow:auto';
+      ledger.append(showLog,entries);more.append(ledger);
+      ledger.ontoggle=()=>{if(ledger.open&&job===away306)entries.textContent=historyText690(owner685(s))};
+      el.prepend(summary,row,fruit,caution);
       job.verified=known677();
       keep.disabled=auto.disabled=!job.verified;
       help.textContent='不刷新捕获会切到计时页，保留原游戏页，结算时自动切回。请勿关闭两个标签页。自动离线捕获会刷新本页，最多筛选 30 次，命中后自动返回核对。5、10 分钟从选中的离线起点算，第一球只看该起点后 10 分钟内首次投球。筛选时可能已经投过球。请保持前台联网，自动操作有账号风险。'+(zone.c2?'':'选关页模式需自行返回。');
