@@ -6703,10 +6703,13 @@ onWin('message',e=>{if(!pcpFromPanel(e)||!e.data||typeof e.data!=='object')retur
       else if(conflict103())error='conflict';
       else if(!e.data.owner||e.data.owner!==PCP.ugOwner(saveSnapshot))error='owner';
       else {
-        const raw=rawSave(),state=raw&&PCP.unpack(JSON.parse(raw));
+        // The checkpoint reads only tower and adv. Decode the roster once,
+        // inside slim(), after validating the checkpoint and trainer.
+        const raw=rawSave(),state=raw&&JSON.parse(raw);
         if(state){
           const point=PCT.checkpoint184(state);
           if(!point)error=state.tower?.run?'checkpoint':'no-run';
+          else if(!PCP.sameSaveOwner702(state.trainer,saveSnapshot.seed))error='owner';
           else {
             const full=PCP.slim(state);
             if(PCP.ugOwner(full)!==e.data.owner)error='owner';
@@ -10165,7 +10168,9 @@ function undergroundProgress(data){
           let prev=before;
           await wait8(job,()=>{
             const raw=rawSave();if(!raw||raw===prev)return false;
-            prev=raw;const state=PCP.unpack(JSON.parse(raw)),u=state.under;
+            // Dispatched members and their loan receipts are in under.slots,
+            // not the packed box. Always read the fresh root after the click.
+            prev=raw;const state=JSON.parse(raw),u=state.under;
             const sl=u?.slots?.find(x=>x&&+x.bay===r.bay);
             if(PCP.ugOwner({seed:state.trainer})!==job.owner||u?.day!==job.day||+u.sent!==job.sent+job.done+1||
                !sl||!same8(sl.mons?.map(m=>m.uid),r.team)||+(sl.from||1)!==r.start)return false;
@@ -14071,7 +14076,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     // Bots are generated and saved by the game. Only use the current
     // boss's actual suffix, in native group order, with no owner fields.
     try{
-      const raids=PCP.unpack(JSON.parse(rawSave())).raids;
+      const raids=JSON.parse(rawSave()).raids;
       const rows=raids?.bots?.[region];
       if(raids?.botsV!==3||+raids.botsBoss?.[region]!==+bid||!Array.isArray(rows)||rows.length<6)return [];
       const team=rows.flatMap(g=>g.mons||[]).slice(0,4);
