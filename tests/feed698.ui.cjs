@@ -189,6 +189,13 @@ async function check(browser, engine, kind) {
     if(kind==='manual')assert.equal(after.n,1);
     else if(!large)assert.equal(after.rare,before.rare-21);
     if(['team','box','adventure','large'].includes(kind)){
+      // The incoming card accepts a hit even during the native fade-in.
+      // Verify the settled state too, before taking the screenshot.
+      await page.waitForTimeout(450);
+      const settled=await state();
+      assert(settled.rankVisible);
+      assert.equal(settled.opened,after.opened);
+      assert.equal(settled.n,after.n);
       await page.screenshot({path:path.join(out,engine+'-'+size+'-'+kind+'.png')});
       await page.locator('.mon-modal .rk-btn').click();
       await page.locator('.rk-modal').waitFor();
