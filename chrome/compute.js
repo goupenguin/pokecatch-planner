@@ -2181,6 +2181,7 @@ function compareLend440(job,snap,roster,c,sh,rule){
   // Never share results beyond this immutable picker request. Each turn
   // has a separate stream. Position-sensitive traces are never requested here.
   const fixedByTurn=fixed689?[]:null,identities=fixed689?new Map():null;
+  const estimates689=turns?new WeakMap():null;
   const replay689=(team,turn)=>{
     const cache=fixedByTurn[turn]??=new Map();
     const ids=team.map(m=>{
@@ -2201,7 +2202,14 @@ function compareLend440(job,snap,roster,c,sh,rule){
   };
   const score=(team,bonus,full,turn=offset)=>{
     const n=full?96:16;
-    let floor,samples,meta=null;
+    let floor,samples,meta=null,stats;
+    // The same candidate array is visited once per departure. Its 96
+    // comparison trials and quantiles do not depend on the local sequence.
+    const priorEstimate=full&&estimates689?.get(team);
+    if(priorEstimate){
+      const fixed=replay689(team,turn);
+      return fixed&&fixedPrice689(fixed,turn,bonus,priorEstimate);
+    }
     if(simMemo568&&(!small568||turns&&full)){
       let a=monSig568(team[0]),d=monSig568(team[1]),v=monSig568(team[2]);
       // Statistical battles shuffle the same three compiled allies. Their
@@ -2220,7 +2228,7 @@ function compareLend440(job,snap,roster,c,sh,rule){
         hit={floor:fl,samples:sArr,meta:mObj};
         simMemo568.set(sk,hit);
       }
-      floor=hit.floor;samples=hit.samples;meta=hit.meta;
+      floor=hit.floor;samples=hit.samples;meta=hit.meta;stats=hit;
     }else{
       samples=[];meta=full?{}:null;
       const engine=full?c.ugDepth:c.ugDepthFast;
@@ -2233,7 +2241,10 @@ function compareLend440(job,snap,roster,c,sh,rule){
     if(full&&fixed689){
       const fixed=replay689(team,turn);
       if(!fixed)return null;
-      return fixedPrice689(fixed,turn,bonus,{floor,range:reachRange(samples),seconds:meta.seconds});
+      const estimate=stats?.estimate||{floor,range:reachRange(samples),seconds:meta.seconds};
+      if(stats)stats.estimate=estimate;
+      estimates689?.set(team,estimate);
+      return fixedPrice689(fixed,turn,bonus,estimate);
     }
     return payout(floor,samples,meta,bonus,full);
   };

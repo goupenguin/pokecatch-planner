@@ -98,3 +98,44 @@ for(const [i,b] of Object.keys(D.ug.biomes).entries())for(const [j,lineup] of li
 }
 assert(shared>0&&different>0);
 console.log('PASS',checked,'orders',probes,'claims',shared,'shared',floors,'floor receipts',different,'different outcomes kept separate');
+
+// Compare every prepared candidate against replaying seats individually.
+// Change real combat attributes, the available friend and the departure stream.
+const allSlots=PCC.ugFixed252;
+function solveRoster(s,card,oneByOne,used){
+  PCJ.setData({...D});
+  let calls=0;
+  PCC.ugFixed252=function(...args){
+    calls++;
+    return allSlots(...(oneByOne?args.slice(0,7):args));
+  };
+  try{
+    const responses=bases.map((team,i)=>PCJ.run({
+      k:'ugPicker',bay:i,b:s.under.next[i],start:75,locked:bases[1-i],fixed252:true,offset252:i,turns689:2,
+      lend440:{auto472:true,joint535:true,base:team,slot:-1,offers:card?[card]:[],rebalance689:bases[1-i]}
+    },s,'reserve-real689'));
+    const loans=new Map(card?[[guest,{...card,u:'f:helper:one'}]]:[]);
+    const options=responses.map((r,i)=>PCP.loanTurns689({team:bases[i]},r,loans,[],null,s,i,2));
+    const choice=PCP.jointDepartures689(options,{[offer.group]:used},{bases689:bases});
+    assert.equal(choice?.checked689,2);
+    assert(responses.every(r=>r.departures689?.length===2));
+    if(!card||used>=3)assert.equal(choice.borrow,0);
+    return {calls,result:{responses,options,choice}};
+  }finally{PCC.ugFixed252=allSlots}
+}
+let oldCount=0,newCount=0;
+for(const [j,seq] of [0,1,43,44,44,0].entries()){
+  const s={...snap,travelTo:['kanto','johto','hoenn','sinnoh','unova','kalos'],
+    ugGoal:['depth','money','shards'][j%3],dexShiny:j===0?[]:[65,149,130],
+    mons:[64602,149,130,384,68,445].map((i,k)=>({...mons[k],i,l:85+(k+j)%5,r:k%6,s:k%2,x:10+j*k})),
+    under:{...snap.under,seq,plateOpen:true,plateRemaining252:j%3}};
+  assert(PCC.candyRules(s).cap>90);
+  const card=j===4?null:{...offer,l:93,s:1,sb:j%2?0:12,bonus:j===2?6:15};
+  const used=j===3?3:1;
+  const a=solveRoster(s,card,true,used),b=solveRoster(s,card,false,used);
+  assert.deepEqual(b.result,a.result);
+  assert(b.calls>0&&b.calls<=a.calls);
+  oldCount+=a.calls;newCount+=b.calls;
+}
+assert(newCount<oldCount);
+console.log('PASS all prepared options, actual tables, growth, friendship, quota and removal',oldCount,newCount);
