@@ -42,6 +42,8 @@ async function run(browser,width,height){
  const before=await inspect();assert(!before.collision&&before.over<=1,JSON.stringify(before));
  await page.waitForTimeout(250);assert.deepEqual(await inspect(),before);
  if(shots){fs.mkdirSync(shots,{recursive:true});await page.screenshot({path:shots+'/hunt441-'+engine+'-'+width+'.png'})}
+ assert.equal(await button(fill).count(),0);
+ await tap('[data-ws-toggle="ws-queue"]');
  await tap(manual);assert.equal(await pressed(auto),'false');assert.equal(await pressed(fill),'true');
  await tap(auto);await tap(fill);assert.equal(await pressed(auto),'false');assert.equal(await pressed(fill),'false');
  await tap(fill);assert.equal(await pressed(manual),'true');

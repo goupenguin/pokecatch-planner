@@ -40,6 +40,8 @@ async function run(browser,width,height){
    const report=await page.locator('[data-fold="snipe-book"]').innerText();
    assert.match(report,/转糖/);assert.match(report,/15.9%/);assert.doesNotMatch(report,/遇到未捕获/);
    await tap('[data-wfilt=have]');
+   await page.locator('.ws-chosen').waitFor();
+   assert.match(await page.locator('.ws-chosen').innerText(),/已有/);
    assert.equal(await page.locator('#wild-owned').inputValue(),'have');
    assert.equal(await box.locator('[data-wempty]').count(),0);
    assert.equal(await page.evaluate(()=>!!huntStore441.pcpWildLockQueue),false);

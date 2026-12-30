@@ -69,7 +69,7 @@ function createHarness() {
   // Extract patched functions verbatim from appSource.
   const fnNames = [
     'megaSeed', 'saveWildFilt', 'capRate', 'capTxt', 'stageTxt', 'wildName', 'wildBadge',
-    'wildLocation', 'wildPhaseAt', 'condition103', 'wildConditions', 'wildLabels', 'wildCounts',
+    'wildLocation', 'wildPhaseAt', 'condition103', 'wildConditions', 'wildLabels', 'rowCanKeep679', 'wildCounts',
     'wildTabs', 'wildFallback', 'wildOrder',
     'wildOwnerOk479', 'wildReachable479', 'wildRowForms479', 'wildFormState479', 'wildAnalyzeRows479',
     'wildOwnedRarity479', 'wildRankOwned479', 'wildOwnedBasis479', 'findNextWildGap479', 'wildPeriodEmpty479',
@@ -122,7 +122,10 @@ function createHarness() {
     let wildRareCache = { index: new Map(), best: new Map() };
     let snipeLog = [], huntPanelState = { id: null, msg: '' };
     let renderCalls = 0;
-    const render = () => { renderCalls++; if (SNAP && D.wild) wildPanel(); };
+    const render = () => { renderCalls++; if (SNAP && D.wild) wildPanel(); else if (wildView) {
+      document.getElementById('wild-owned').value = WFILT;
+      updateWildResults();
+    } };
     const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
     const esc0 = esc;
     const nm = id => namesMap[+id] || ('#' + id);

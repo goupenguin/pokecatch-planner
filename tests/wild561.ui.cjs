@@ -62,23 +62,24 @@ process.env.ENGINE407=engine;
     await box.locator('[data-dead-candy561]').waitFor();
     const rescueTxt=await box.innerText();
     assert.doesNotMatch(rescueTxt,/30 糖/,'inaccurate 30 candy wording must be removed');
-    assert.match(rescueTxt,/死号转糖止损（不投球必成）/);
-    assert.match(rescueTxt,/同族经验糖|直升 Lv\./);
+    assert.match(rescueTxt,/重复异色可以换经验糖/);
+    assert.match(rescueTxt,/不投球、不入包/);assert.doesNotMatch(rescueTxt,/死号|死序号|转塘|必成/);
+    assert.match(rescueTxt,/同族经验|直升 Lv\./);
 
     // Tap dedicated 🍬 死号转糖 tab -> shows ranked candy rows even under WFILT=miss
-    const candyTab=page.locator('[data-wcatch505="candy"]').first();
+    const candyTab=box.locator('[data-wcatch505="candy"]');
     await candyTab.waitFor();
     await candyTab.tap();
     await box.locator('.wild-row').first().waitFor();
     const rowTxt=await box.locator('.wild-row').first().innerText();
-    assert.match(rowTxt,/重复直接转糖（不投球，无视 \d+\.\d+% 门槛）/);
-    assert.match(rowTxt,/预约转糖/);
+    assert.match(rowTxt,/重复异色不投球，换同族经验糖/);
+    assert.match(rowTxt,/预约换糖/);
 
     // One-click book candy target -> enters queue with 🍬 死号转糖 badge & no ⚠️ escape warning
     await box.locator('.wild-row button[data-wq-add]').first().tap();
     await page.locator('.wq-row').first().waitFor();
     const qTxt=await page.locator('.wq-row').first().innerText();
-    assert.match(qTxt,/死号转糖/);
+    assert.match(qTxt,/换经验糖/);
     assert.match(qTxt,/预计不投球直接转同族经验糖/);
     assert.doesNotMatch(qTxt,/⚠️ 已不再触发转糖/);
 
@@ -116,7 +117,7 @@ process.env.ENGINE407=engine;
         }
         window.__pcpPaintWildNative556?.();
       },{deadAt,startWildN,allDex,completedMons});
-      await npage.waitForFunction(()=>document.querySelector('[data-pcp="wild-native-guide"]')?.textContent?.includes('转糖止损'));
+      await npage.waitForFunction(()=>document.querySelector('[data-pcp="wild-native-guide"]')?.textContent?.includes('换同族经验糖'));
       const nInfo=await npage.evaluate(()=>{
         const card=document.querySelector('[data-pcp="wild-native-guide"]');
         const summary=card.querySelector('summary');
@@ -133,7 +134,7 @@ process.env.ENGINE407=engine;
       assert.equal(nInfo.sameSummary,true,'countdown preserves summary DOM node');
       assert.equal(nInfo.left,'80');
       assert.doesNotMatch(nInfo.text,/30 糖/);
-      assert.match(nInfo.text,/转糖止损：/);
+      assert.match(nInfo.text,/换同族经验糖.*不投球、不入包/);
       assert.equal(nInfo.hasBtn,true,'native card shows jump-to-candy button');
       console.log('PASS native #screen-adventure dead-shiny candy stop-loss guide',engine);
     });

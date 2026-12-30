@@ -26,6 +26,7 @@ async function run(browser,width,height){
   page.on('pageerror',e=>console.error(e.message));
   await page.evaluate(()=>PCP_APP.fixture(100));
   const state=()=>page.evaluate(()=>PCP_APP.view506());
+  await page.locator('[data-ws-toggle=ws-filter]').click();
   const enabled=page.locator('[data-wcatch505=hit]');
   assert.equal(await enabled.getAttribute('aria-pressed'),'true');
   assert.equal(await page.locator('[data-catch505=escape]').count(),0);

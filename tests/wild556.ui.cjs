@@ -131,7 +131,7 @@ async function verifyNativeAndPlannerWildUI(){
       assert.equal(info.sameSummary,true,'countdown must not rebuild native wild guide DOM');
       assert.equal(info.leftText,info.expectedLeft);
       assert.match(info.text,/门槛 \d+\.\d+%/);
-      assert.match(info.text,/过 1 小时或换天气会变吗？/);
+      assert.match(info.text,/等天气有用吗？/);
       assert.match(info.hudHead,/门槛 \d+\.\d+%/);
       console.log('PASS native #screen-adventure wild threshold guide & HUD',engine);
     });
@@ -188,13 +188,15 @@ async function verifyNativeAndPlannerWildUI(){
     await page.locator('[data-t=wild]:visible').first().tap();
     const box=page.locator('#wild-results');
     await box.locator('[data-wild-explain556]').waitFor();
+    await box.locator('[data-wild-explain556]>summary').tap();
+    await box.locator('[data-fold="ws-rescue"]>summary').tap();
     const txt=await box.innerText();
     assert.match(txt,new RegExp('#'+deadAt+' 门槛 \\d+\\.\\d+%'));
-    assert.match(txt,/隐藏 \d+ 处必逃/);
+    assert.match(txt,/隐藏 \d+ 处抓不到或无法入包的路线/);
     assert.match(txt,/预约 #\d+ 必逃/);
-    assert.match(txt,/停刷等星桃果到期跳过死序号/);
+    assert.match(txt,/停刷，等星桃果到期后再找下一只/);
     assert.match(txt,new RegExp('#'+rescueAt));
-    assert.match(txt,/下一期可抓闪点/);
+    assert.match(txt,/下一期可抓的异色/);
     // Tap 查看全部及原因 -> verify per-row shake index & threshold comparison
     await box.locator('[data-wcatch505="all"]').tap();
     await box.locator('.wild-row').first().waitFor();
