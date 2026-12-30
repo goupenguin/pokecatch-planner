@@ -3,15 +3,17 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const play=require(process.env.PCP_PLAYWRIGHT||'playwright');
 const engine=process.env.ENGINE407||'chromium',shots=process.env.PCP_SHOTS,baseline=!!process.env.PCP_BASE699;
-const root=path.resolve(process.env.PCP_PANEL699||'chrome'),manifest=JSON.parse(fs.readFileSync(path.join(root,'manifest.json')));
-const pages=(process.env.PCP_PAGES699||'mega dex home lv trade raids').split(' ');
-async function run(browser,width,height){
+const folder=path.resolve(process.env.PCP_PANEL699||'chrome');
+const pages=(process.env.PCP_PAGES699||'mega dex home lv trade raids bosses').split(' ');
+async function prepare699(browser,width,height,root=folder,embedded=false){
+  const manifest=JSON.parse(fs.readFileSync(path.join(root,'manifest.json')));
   const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:+process.env.PCP_SCALE699||1,hasTouch:width<1000,timezoneId:'Asia/Shanghai'});
   page.setDefaultTimeout(8000);
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.clock.setFixedTime(Date.UTC(2026,11,30,4,15));
   await page.route('**/*',r=>{
     const u=new URL(r.request().url()),file=path.join(root,u.pathname);
+    if(embedded&&u.href==='http://localhost/embed699')return r.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8"><style>body{margin:0}iframe{width:100%;height:100vh;border:0;display:block}</style><iframe name="planner" src="planner.html?tk=offline"></iframe>'});
     if(u.origin==='http://localhost'&&/^\/(?:data\/)?[\w.-]+$/.test(u.pathname)&&fs.existsSync(file))return r.fulfill({path:file});
     if(process.env.PCP_ICONS699==='1'&&u.origin==='https://pokecatch-online.app'&&r.request().resourceType()==='image'&&!u.search&&
        /^\/assets\/(pokemon\/(shiny\/)?\d+|items\/[\w-]+)\.png$/.test(u.pathname))return r.continue();
@@ -25,13 +27,18 @@ async function run(browser,width,height){
     window.browser={runtime:{id:'offline',getManifest:()=>({version}),getURL:p=>location.origin+'/'+p,sendMessage:async()=>({}),onMessage:{addListener(){}}},
       storage:{local:{get:async()=>store,set:async m=>Object.assign(store,m),remove:async()=>{}},onChanged:{addListener(){}}}};
   },manifest.version);
-  await page.goto('http://localhost/planner.html');
-  await page.waitForFunction(()=>window.PCP_APP?.data()?.capture&&PCP_APP.data().endgame565);
-  const fixture=scenario=>page.evaluate(scenario=>{
+  let panel=page;
+  const load=async()=>{
+    await page.goto('http://localhost/'+(embedded?'embed699':'planner.html'));
+    if(embedded)panel=page.frame({name:'planner'});
+    await panel.waitForFunction(()=>window.PCP_APP?.data()?.capture&&PCP_APP.data().endgame565);
+    return panel;
+  };
+  const fixture=scenario=>panel.evaluate(scenario=>{
     const all=Object.keys(PCP_APP.data().species.sp).map(Number);
     const ids=[123,26,6,130,143,80,248,473,461,464,471,131,94,68,1,144,383,382,25,2,129,25,25,445,59,121,123,123,123,1,1,1];
     const s=PCP.slim({trainer:{since:42,id:'offline'},adv:{chapter:0,unlocked:101,node:0,nodes:[{type:'wild',name:'Route 1'}]},
-      mons:Array.from({length:scenario==='empty'?0:155},(_,i)=>({id:ids[i]||i+1,level:i%4===0?100:60,rank:i%6,shiny:i%2===0||i>=25&&i<=31,uid:i+1,iv:0.7})),
+      mons:Array.from({length:scenario==='empty'?0:scenario==='large'?1544:155},(_,i)=>({id:ids[i]||i%721+1,level:i%4===0?100:60,rank:i%6,shiny:i%2===0||i>=25&&i<=31,uid:i+1,iv:0.7})),
       team:[1,2,3,4,5,6],wildN:5005,mega:{},elite:{}},{});
     Object.assign(s,{seed:{id:'offline',since:42},wildN:5005,wildGifts:{},buffs:{},dexCaught:[...new Set(s.mons.map(m=>m.i))],dexShiny:[...new Set(s.mons.filter(m=>m.s).map(m=>m.i))],
       items:{'rare-candy':30,'exp-candy-big':20,'mystery-candy':10,'taste-dry':15},rst:{ch:0,node:0,nodes:[{type:'wild',name:'Route 1'}]},
@@ -58,6 +65,11 @@ async function run(browser,width,height){
     s.wildPace={owner:PCP.ugOwner(s),at:Date.now(),ms:2000,n:s.wildN};
     window.sample699=s;PCP_APP.setSnap(s,'manual');
   },scenario);
+  return {page,load,fixture,errors,version:manifest.version};
+}
+async function run(browser,width,height){
+  const {page,load,fixture,errors}=await prepare699(browser,width,height);
+  await load();
   const jump=async to=>{
     await page.evaluate(to=>postMessage({pcp:'jump',to},location.origin),to);
     await page.waitForFunction(t=>document.querySelector('main')?.dataset.page===t,to.split(':')[0]);
@@ -272,7 +284,8 @@ async function run(browser,width,height){
   }catch(e){console.error(errors,await page.evaluate(()=>clicks699.slice(-4)),(await page.locator('#main').innerText()).slice(0,180));await shot('failure');throw e}
   finally{await page.close()}
 }
-(async()=>{
+module.exports={prepare699};
+if(require.main===module)(async()=>{
   const browser=await play[engine].launch({headless:true});
   const sizes=process.env.PCP_WIDTH699==='320'?[[320,720]]:[[390,844],[820,1180],[1280,800]];
   try{for(const size of sizes)if(!process.env.PCP_WIDTH699||+process.env.PCP_WIDTH699===size[0])await run(browser,...size)}
