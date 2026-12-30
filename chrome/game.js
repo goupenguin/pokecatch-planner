@@ -3329,8 +3329,14 @@ function profileSnapshot185(view){
           }
         }
       }
-      if(cur.l===100)view.reached100=true;
-      if(view.job===job)finish503(view,cur.l===100?'':shortage());
+      if(view.job===job){
+        if(cur.l===100)view.reached100=true;
+        finish503(view,cur.l===100?'':shortage());
+        // The last native dose is already confirmed. Start listening for
+        // interruptions now, even if decoding the new profile takes longer
+        // than the detail refresh. Reopening still verifies the live save.
+        if(cur.l===100&&cur.r<5&&!view.card.querySelector('.rk-btn'))waitRank698(view);
+      }
     }catch(e){stop(e?.message?.startsWith('配置')?e.message:'读取存档或喂糖失败')}
   }
   function detach(){
