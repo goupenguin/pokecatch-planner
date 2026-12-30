@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|SAVE702|读档 存档 增量 解包 账号 锁定 回执 丢序 换号|chrome/core.js chrome/save-worker.js chrome/game.js|tests/save702-receipts.test.cjs tests/save702-root.test.cjs tests/save702-live.ui.cjs tests/vx639-worker.ui.cjs QA-SAVE702.md|
 |UG689-H|主队 箱子 预读 搜索 等待 中断 混编好友|chrome/game.js chrome/team-switch630.js|tests/ug689-party.ui.cjs tests/plan671-native.ui.cjs tests/audit678-pick.ui.cjs QA-UG689-H.md|
 |GRID701|箱子 布局警告 行距 口味 高度 虚拟列表 ResizeObserver|chrome/game.js chrome/render-mode.js|tests/grid701-size.ui.cjs tests/grid697-cells.ui.cjs QA-GRID701.md|
 |UG689-G|地下 四队 好友支援 自有替补 冲突 优先名额 出发顺序 分支限界 |chrome/compute.js chrome/joint-loans.js|tests/ug689-conflicts.test.cjs tests/ug689-order.test.cjs tests/joint535.test.cjs QA-UG689-G.md|
