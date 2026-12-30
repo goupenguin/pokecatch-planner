@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|AWAY692|离线捕获 暂停 恢复 误触 倒计时 提示 只计时 连续刷新 单次|chrome/game.js chrome/away309.js chrome/away310.js|tests/away685.ui.cjs tests/boss686.start.test.cjs tests/boss686.resume.test.cjs tests/boss686.entry.cjs tests/boss677.chrome.cjs QA-AWAY692.md|
 |UG689|6.5.46 地下 四队 派出 焰白酋雷姆 炎白酋雷姆 车头 巨人洞窟 闪光保护 confirmRoad689 afterUnderground689|chrome/game.js chrome/giant.js chrome/team-switch630.js|tests/ug689-dispatch.ui.cjs tests/vx617-joint-watchdog.test.cjs QA-UG689.md|
 |TRADE688|创建交换 想要的种类 想要的异色 图鉴未解锁 可+1 优先排序 交换进化 在途|chrome/trade428.js chrome/game.js chrome/core.js|tests/trade688.test.cjs tests/trade688.ui.cjs tests/trade688.lifecycle.cjs tests/trade688.official.cjs tests/npc482.test.cjs QA-TRADE688.md|
 |BOSS686|首领 自动离线捕获 未启动 读档 联区 首球 实等 成功率 用时 回执|chrome/game.js chrome/save-worker.js chrome/away306.js|tests/boss686.start.test.cjs tests/boss686.resume.test.cjs tests/boss686.entry.cjs tests/boss686.field.cjs tests/away685.ui.cjs QA-BOSS686.md|
