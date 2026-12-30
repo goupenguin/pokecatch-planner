@@ -61,6 +61,10 @@ async function check(p){
   await tab('surplus').tap();await pill(19).waitFor();await settle();
   const query=await pill(19).getAttribute('data-qname679');
   assert.equal(query,await pill(28).getAttribute('data-qname679'));
+  if(!trace){
+    assert.match(await pill(19).textContent(),/40级 · 身价/);
+    assert.match(await pill(28).textContent(),/50级 · 身价/);
+  }
   await search.fill('火');await settle();
   await pill(19).tap();await expect('select',query,'19');
   await p.locator('#pc-grid .pc-cell[data-uid="19"][data-pcp-pick679]').waitFor({state:'attached'});
@@ -75,6 +79,7 @@ async function check(p){
   await pill(28).tap();await expect('restore','火');
   await pill(19).tap();await save('fav');
   await expect('favorited','火');assert.equal(await pill(19).count(),0);
+  assert.doesNotMatch(await pill(28).textContent(),/级 ·/);
   await pill(28).tap();await search.fill('杰尼');await save('xp');
   await expect('typed','杰尼');
   await pill(28).tap();await save('owner');

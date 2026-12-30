@@ -19396,7 +19396,10 @@ const now=Date.now();
         // Never guess who can be traded while storage is unavailable. Other
         // filters do not depend on the retention rule and remain usable.
         const res=goalMode&&PCP.surplusShinyTrade679(s,qData,{goalMode,surplusOnly:true});
-        groups693.surplus=(res?.surplusMons||[]).map(x=>({uid:x.uid,id:x.id,s:true,nm:x.name,r:x.rank,l:x.level,note:'身价'+x.rawScore.toFixed(2)}));
+        groups693.surplus=(res?.surplusMons||[]).map(x=>({
+          uid:x.uid,id:x.id,s:true,nm:x.name,r:x.rank,l:x.level,
+          note:(x.surplusCount>1?x.level+'级 · ':'')+'身价'+x.rawScore.toFixed(2)
+        }));
         surplusBox693=box;surplusScope693=surplusScope;lastSig='';
       }
       if(pick695){
