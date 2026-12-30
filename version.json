@@ -1,11 +1,10 @@
 {
-  "version": "6.5.68",
-  "summary": "拖动时保留队伍位置，取消、换人和切页不再按旧落点换位。喂糖被打断后手动续喂，只核对当前成员和剩余用量。",
-  "sha256": "f6332e92201bf0670db8349232b5ca20f135d8a3ce82939c440b2fb69395275c",
-  "firefoxSha256": "ff5361f27afd9ffd01ad2c7ce5ebe28b069050e1f8e3ff0aa7060b13f4a07abb",
-  "userscriptSha256": "db877f4f65f719879d2c006f54efbb225048683717b9284d4d0f1c7c0d886522",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/f5e8471567adc90be57121fda3b2bf1fb6b3d2b5/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/f5e8471567adc90be57121fda3b2bf1fb6b3d2b5/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/f5e8471567adc90be57121fda3b2bf1fb6b3d2b5/pcplanner.user.js",
-  "revision": "f5e8471567adc90be57121fda3b2bf1fb6b3d2b5"
+  "version": "6.5.69",
+  "summary": "禁招详情保留当前页签，换号立即清除旧结果",
+  "sha256": "8ba213557b7582061d30294f54f0b3d69f0e2fdd03faaeae017a734945433b7d",
+  "firefoxSha256": "edfed7848cbd838dd04ae207150769e35954828460f162484eeb7a868b9871db",
+  "userscriptSha256": "3e4473577c12a46f699c367cbbd295f2ac4ca72d02e4cc01a638da8cb1a3264f",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }

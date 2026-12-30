@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "6.5.68",
-  "description": "拖动时保留队伍位置，取消、换人和切页不再按旧落点换位。喂糖被打断后手动续喂，只核对当前成员和剩余用量。",
+  "version": "6.5.69",
+  "description": "禁招详情保留当前页签，换号立即清除旧结果",
   "browser_specific_settings": {
     "gecko": {
       "id": "{b527ddfa-b202-4855-9cf2-3094e3c1ab10}",
