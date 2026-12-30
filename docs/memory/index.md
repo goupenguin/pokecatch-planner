@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|UG689-Q|地下 反复计算 进度 经验 晶洞 取消|chrome/compute.js chrome/worker.js chrome/core.js chrome/game.js chrome/idle416.js|tests/ug689-route.ui.cjs tests/ug689-route.test.cjs tests/under440.ui.cjs QA-UG689-Q.md|
 |PEN731|PLAN693 放入 配对 停止 放回 培育屋 搜索 回执 换号|chrome/game.js|tests/pen731-guard.ui.cjs tests/pen731-read.ui.cjs tests/pen728-guard.ui.cjs QA-PEN731.md|
 |PEN730|PLAN693 百变怪 配对 产蛋 寄养 靛莓果 任务蛋|chrome/core.js chrome/game.js chrome/pichu.js|tests/pen730.official.cjs tests/pen730.ui.cjs tests/pen730.perf.cjs QA-PEN730.md|
 |DEX729|PLAN693 异色 图鉴 地区 形态 留一 留二 活体 收藏 交换 chrome/style.css|chrome/core.js chrome/app.js chrome/vx570-ui.js|tests/dex729.test.cjs tests/dex729.ui.cjs tests/dex729.perf.cjs tests/dex446.ui.cjs QA-DEX729.md|

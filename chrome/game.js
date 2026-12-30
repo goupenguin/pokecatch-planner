@@ -9773,9 +9773,9 @@ function publishUnified568(job,rows,best,probes,snap,sp,sig,readOnly689=false){
 let ugSearch='standard';
 const ugSearchNames={fast:'快速',standard:'标准',deep:'深度',max:'极限'};
 function undergroundProgress(data){
+  const {index,count,label,done,total}=data.route;
   const percent=Math.min(99.9,Math.floor(data.fraction*1000)/10);
-  const seconds=Math.max(.1,Math.round(data.elapsed*(1-data.fraction)/data.fraction/100)/10);
-  return {percent,status:percent+'% · '+(data.elapsed?'约剩 '+seconds+' 秒':'估算中')};
+  return {percent,status:'第 '+(index+1)+'/'+count+' 步 · '+label+(total?' '+done+'/'+total:'')};
 }
 (function(){
   const B=globalThis.browser||globalThis.chrome;
@@ -10049,20 +10049,16 @@ function undergroundProgress(data){
     if(!bayTask)return;
     clearTimeout(bayTask.timer);bayTask.worker?.terminate();bayTask=null;
   }
-  async function calculateBays(snap,roster,attempt=0,deadline=Date.now()+14750){
-    const item=routeItem418(snap,roster);
+  async function calculateBays(item){
     if(!item)return;
-    const key=item.key;
+    const {basis,roster}=item,deadline=Date.now()+14750;
     if(!ugActive()||paused||document.hidden||ticket8||busy8)return;
     cancelBays();
-    const task=bayTask={key,percent:0,status:'0% · 估算中'};
+    const task=bayTask={basis,percent:0,status:'正在读取配队数据'};
     const fail=()=>{
       if(task!==bayTask||task.failed)return;
       clearTimeout(task.timer);task.worker?.terminate();task.failed=true;
-      if(attempt<2&&Date.now()+1000*(attempt+1)<deadline)task.timer=setTimeout(()=>{
-        if(task===bayTask&&ugActive()&&!paused&&!document.hidden)calculateBays(snap,roster,attempt+1,deadline);
-      },1000*(attempt+1));
-      else{task.error=true;paint()}
+      task.error=true;paint();
     };
     task.timer=setTimeout(fail,Math.max(1,deadline-Date.now()));
     try{
@@ -10071,23 +10067,30 @@ function undergroundProgress(data){
       task.worker=worker;worker.onerror=worker.onmessageerror=fail;
       worker.onmessage=({data})=>{
         if(task!==bayTask||task.failed)return;
-        if(data.t==='prog'&&data.fraction>0){
+        if(data.t==='prog'&&data.route&&Number.isFinite(data.fraction)){
           Object.assign(task,undergroundProgress(data));
           const status=document.querySelector('#ug-root [data-ug-progress]');
           const bar=status?.querySelector('progress');
-          if(bar&&bar.value!==task.percent){
-            bar.value=task.percent;
-            status.lastElementChild.textContent=task.status;
+          if(bar){
+            if(bar.value!==task.percent)bar.value=task.percent;
+            if(status.lastElementChild.textContent!==task.status)status.lastElementChild.textContent=task.status;
           }
         }else if(data.t==='done'){
           const entry={tag:'ugday',res:data.res};
-          if(!roster.matches(entry,'ugday')){fail();return}
+          if(!roster.matches(entry,'ugday')||!data.res.route||data.res.over||data.res.budgetLimited){fail();return}
+          // A real input change invalidates the result, but never tear down
+          // a worker just for an XP tick before it can report its dependencies.
+          const source=saveSnapshot||MEM.pcpSnap,live=undergroundSnap106(source);
+          const current=live&&!live.lockOnly&&routeItem418(live,roster35(source,live));
+          if(!current||current.basis!==basis||!current.roster.matches(entry,'ugday')){
+            cancelBays();paint();return;
+          }
           localDayPlan=entry;
           // Share a completed route, never a save. The full planner still
           // computes investment advice, future themes and alternate teams.
-          if(PCPIdle416.usable418(item,entry)){
+          if(PCPIdle416.usable418(current,entry)){
             try{
-              const route=PCPIdle416.record418(item,entry);
+              const route=PCPIdle416.record418(current,entry);
               B.storage.local.set({pcpRoute176v026:route})?.catch?.(()=>{});
             }catch(err){swallow588('idle.route',err)}
           }
@@ -10104,7 +10107,7 @@ function undergroundProgress(data){
       const route=data.pcpRoute176v026;
       if(route&&saveSnapshot?.mons&&!localDayPlan){
         const snap=undergroundSnap106(saveSnapshot),item=routeItem418(snap,PCP.ugRoster(snap));
-        if(item&&route.key===item.key&&PCPIdle416.usable418(item,route.entry))localDayPlan=route.entry;
+        if(item&&(route.key===item.key||route.basis===item.basis)&&PCPIdle416.usable418(item,route.entry))localDayPlan=route.entry;
       }
       if(!ugCalcSeen)ugCalc=data.pcpCalcCache026;
       ugCalcSeen=true;ugLoading=false;
@@ -10670,13 +10673,13 @@ function undergroundProgress(data){
     show8();
   }
   // UG35: never interpret an unavailable roster as an exhausted allowance.
-  let lastUgSource,lastUgRoster,lastUgProgram,lastUgGoal,lastUgRelease;
+  let lastUgSource,lastUgRoster,lastUgProgram,lastUgGoal,lastUgRelease,lastUgStart;
   function roster35(source,snap){
     const day=PCP.ugDate();
     if(source!==lastUgSource||lastUgRoster?.day!==day||lastUgProgram!==snap.program8||
-       lastUgGoal!==snap.ugGoal||lastUgRelease!==snap.release106){
+       lastUgGoal!==snap.ugGoal||lastUgRelease!==snap.release106||lastUgStart!==snap.ugStart){
       lastUgRoster=PCP.ugRoster(snap,day);
-      lastUgSource=source;lastUgProgram=snap.program8;lastUgGoal=snap.ugGoal;lastUgRelease=snap.release106;
+      lastUgSource=source;lastUgProgram=snap.program8;lastUgGoal=snap.ugGoal;lastUgRelease=snap.release106;lastUgStart=snap.ugStart;
     }
     return lastUgRoster;
   }
@@ -10774,7 +10777,11 @@ function undergroundProgress(data){
     // Wait for native idle bays and confirmed saves, never dispatch in paint().
     const last164=ready&&roster.current&&roster.runs<=2&&!!document.querySelector('#ug-root .ug-bay.idle');
     if(!(ugRequested||last164)||!ready||result||ticket8||busy8||pickerOpen560)cancelBays();
-    else if(ugCalcSeen&&bayTask?.key!==routeItem418(snap,roster)?.key)calculateBays(snap,roster);
+    else if(ugCalcSeen){
+      const item=routeItem418(snap,roster);
+      if(!item)cancelBays();
+      else if(bayTask?.basis!==item.basis)calculateBays(item);
+    }
     const goal=PCP.ugGoal(snap);
     const grid=document.querySelector('#screen-underground.active [data-ug-bays]');
     let list=grid?.parentElement.querySelector('[data-pcp-ug-route]');
@@ -10997,6 +11004,12 @@ function undergroundProgress(data){
       }
       const summary=list.querySelector('[data-ug-summary]'),progress=list.querySelector('[data-ug-progress]');
       const busy=!!bayTask&&!bayTask.error;
+      // An older planner can leave its loading line above the native bays.
+      // Preserve any real lineup, rewards and plate count in that card.
+      const oldHint=document.querySelector('#screen-underground .pcp-native-slot[data-pcp-slot="underground"] > .pcp-slot-head + div');
+      if(oldHint&&oldHint.childElementCount===0&&oldHint.textContent==='正在计算含好友借出的地下最优三元组…'){
+        oldHint.textContent='配队进度和结果见下方';
+      }
       if(summary.textContent!==headerMeta)summary.textContent=headerMeta;
       if(busy){
         if(progress.hidden){

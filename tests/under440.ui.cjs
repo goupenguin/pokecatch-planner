@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const width=+(process.argv[2]||390),height=width===390?844:width===820?1180:800;
 require('./page407.cjs')(async(page,errors)=>{
   const q=s=>page.locator(s),tap=async s=>q(s)[width<1200?'tap':'click']({timeout:3200});
-  const toggle='[data-pcp-ug-toggle]',picker='[data-pcp-maximize] select',route='[data-pcp-ug-route]',prepare='[data-batch8=prepare]';
+  const toggle='[data-pcp-ug-toggle]',picker='[data-ug-goal-sel]',route='[data-pcp-ug-route]',prepare='[data-batch8=prepare]';
   await page.evaluate(()=>{
     const root=document.getElementById('ug-root');
     const screen=document.createElement('section');
@@ -62,9 +62,9 @@ require('./page407.cjs')(async(page,errors)=>{
   assert.equal(await q('[data-pcp=training140]').count(),0);
   assert.equal((await state()).rerender,false);
   assert.equal((await state()).routes,1);
-  await q(picker).selectOption('rare');
+  await q(picker).selectOption('money');
   await q(prepare).waitFor({timeout:22000});
-  assert.match(await q(route).innerText(),/神奇糖果/);
+  assert.match(await q(route).innerText(),/金币/);
   const end=await state();
   assert(end.stable&&end.routes===2&&end.training===1&&end.dispatch===0,JSON.stringify(end));
   await page.evaluate(()=>{

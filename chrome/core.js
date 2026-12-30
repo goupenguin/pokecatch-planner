@@ -1586,7 +1586,16 @@ function ugRoster(snap,day=ugDate()){
     return growth646;
   }
   function freshXp646(result){
-    return !result?.fixedPlan252&&!result?.ugXp646||result?.ugXp646===fixedStamp646();
+    if(!result?.fixedPlan252&&!result?.ugXp646||result?.ugXp646===fixedStamp646())return true;
+    // Only a complete route worker records every actor whose XP could alter
+    // its decision. Older entries, changed rosters and partial runs stay strict.
+    const checked=result?.search?.checkedXp689;
+    return !!(result?.fixedPlan252&&!result.over&&!result.budgetLimited&&result.ugSig===stamp()&&
+      Array.isArray(checked)&&checked.every(row=>{
+        if(!Array.isArray(row)||row.length!==2)return false;
+        const m=members().get(String(row[0]));
+        return m&&(m.x??0)===row[1];
+      }));
   }
   function stamp(){
     if(!signature){

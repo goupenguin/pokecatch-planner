@@ -176,7 +176,10 @@ function route418(snap,roster,search,fixed,ver){
   if(!owner)return;
   const mode=fixed&&snap.under.seqKnown252!==false&&Number.isSafeInteger(snap.under.seq);
   const key=[ver,day,owner,search,mode?'sequence|'+roster.fixedStamp646():'sample',roster.stamp()].join('|');
-  return {key,snap,roster,search,fixed:mode,ver,day,owner};
+  // Let the running solver finish when only XP moved. Acceptance still
+  // checks every simulated actor against the latest snapshot.
+  const basis=mode?[ver,day,owner,search,'sequence',roster.stamp()].join('|'):key;
+  return {key,basis,snap,roster,search,fixed:mode,ver,day,owner};
 }
 function request418(item,base,deadline=Date.now()+19500){
   const {snap,ver,search:ugSearch,fixed}=item;
@@ -191,7 +194,7 @@ function usable418(item,entry){
   try{return item.roster.matches(entry,'ugday')}catch{return false}
 }
 function record418(item,entry){
-  return {version:item.ver,day:item.day,owner:item.owner,key:item.key,entry};
+  return {version:item.ver,day:item.day,owner:item.owner,key:item.key,basis:item.basis,entry};
 }
 async function prepareRoute418(item,{store,makeWorker,url,valid,signal,cached,accept}){
   const check=()=>{if(signal.aborted||!valid()||item.day!==G.PCP.ugDate())throw Error('地下条件已变化')};
@@ -202,7 +205,7 @@ async function prepareRoute418(item,{store,makeWorker,url,valid,signal,cached,ac
   let previous;
   try{previous=(await store.get('pcpRoute176v026'))?.pcpRoute176v026}catch(err){swallow416('idle.route.read',err)}
   check();
-  if(previous?.key===item.key&&usable418(item,previous.entry)){accept(previous.entry);return 'hit'}
+  if((previous?.key===item.key||item.basis&&previous?.basis===item.basis)&&usable418(item,previous.entry)){accept(previous.entry);return 'hit'}
   const data=await execute(makeWorker,'worker.js',request418(item,url),signal);
   check();
   const entry={tag:'ugday',res:data?.res};

@@ -26,12 +26,23 @@ PCJ.MOBILE=false;
 // that allow shared memory; it never blocks the page thread.
 let RUN_MS=phone?8:40,SLEEP_MS=phone?20:2;let last=Date.now(),lastPost=0,calls=0,curTag='',curGen=0,cancelGen=0;
 PCJ.setCancel(()=>curGen<cancelGen);
-let stage=0,stageEnd=1,stageStart=0,estimate=1,started=0;
+let stage=0,stageEnd=1,stageStart=0,estimate=1,started=0,routeStage689=null;
+const routeSteps689=['筛选队员','试排队伍','复核替补','比较出发顺序','比较换队','核对路线'];
+function routeProgress689(index,done=0,total=0){
+  const count=routeSteps689.length;
+  const label=routeSteps689[index],now=Date.now();
+  const fraction=(index+(total?done/total:0))/count;
+  if(routeStage689&&(fraction<routeStage689.fraction||
+     index===routeStage689.index&&(done===routeStage689.done||now-lastPost<40&&done<total)))return;
+  routeStage689={index,count,label,done,total,fraction};
+  lastPost=now;
+  postMessage({t:'prog',tag:curTag,calls,fraction,elapsed:now-started,route:routeStage689,gen:curGen});
+}
 PCC.ugStage=(from,to,count)=>{stage=from;stageEnd=to;estimate=count;stageStart=calls};
 PCC.tick=()=>{
   calls++;
   const now=Date.now();
-  if(now-lastPost>=40){
+  if(!PCC.ugRouteStage689&&now-lastPost>=40){
     lastPost=now;
     const work=calls-stageStart;
     const fraction=stage+(stageEnd-stage)*work/(work+estimate);
@@ -412,9 +423,12 @@ onmessage=async e=>{const m=e.data;if(!m)return;
       const share=priority?room:Math.max(replay?2200:1000,room/Math.max(1,m.remaining||1));
       PCJ.setDeadline?.(started+Math.min(room,share));
       PCC.ugStage(0,1,j.job.k==='ug'?60:j.expected||300);
+      routeStage689=null;
+      PCC.ugRouteStage689=j.job.k==='ugday'&&j.job.routeOnly?routeProgress689:null;
       PCC.storyPreview=j.job.k==='story'&&!m.background?
         preview=>postMessage({t:'storyPreview',tag:j.tag,gen:m.gen,preview}):null;
       let res;try{res=PCJ.run(j.job,snapshot,m.ver,frame212)}catch(err){res={err:String(err&&err.message||err)}}
+      finally{PCC.ugRouteStage689=null}
       if(m.gen<cancelGen)break;
       postMessage({t:'done',key:j.key,tag:j.tag,res,gen:m.gen,calls,elapsed:(self.performance?.now()??Date.now())-jobStart,th:!!ia})}
     postMessage({t:'idle',id:m.id,gen:m.gen})}catch(err){postMessage({t:'fail',id:m.id,err:String(err&&err.message||err)})}};
