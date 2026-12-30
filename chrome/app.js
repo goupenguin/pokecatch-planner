@@ -9029,8 +9029,8 @@ let navState220='';
 function refreshNav220(){
   const tabs=$('#tabs'),key=TAB;
   if(navState220===key&&tabs.firstElementChild){refreshMark220();return false}
-  const bar=tabs.querySelector('.main-tabs'),tools=tabs.querySelector('.tools2111');
-  if(bar&&tools&&bar.childElementCount===GROUPS.length){
+  const bar=tabs.querySelector('.main-tabs');
+  if(bar&&bar.childElementCount===GROUPS.length){
     // The main buttons and tools never change labels. Only the group rail
     // depends on the selected page and the current story unlocks.
     const group=group2111(key);
@@ -9040,7 +9040,7 @@ function refreshNav220(){
       else button.removeAttribute('aria-current');
     }
     tabs.querySelector('.subtabs')?.remove();
-    if(group[2].length>1)tools.insertAdjacentHTML('beforebegin',navHtml(true));
+    if(group[2].length>1)bar.insertAdjacentHTML('afterend',navHtml(true));
   }else tabs.innerHTML=navHtml();
   refreshMark220();
   navState220=key;
@@ -9061,13 +9061,12 @@ function navHtml(subOnly=false){
   const kalosDone=!!SNAP?.story?.badges?.includes('Maître Kalos');
   const short={home:'总览',farm:'挂机练级',story:kalosDone?'主线(已通)':'主线',raids:'首领团战',box:'盒子',lv:'终极培养',ug:'地下',bloc:'宝可方块',candy:'糖果工厂'};
   const btn=(k,label,active,title,extra='')=>'<button type="button" data-t="'+k+'" aria-label="'+title+'" title="'+title+'" class="'+(active?'on':'')+'"'+(active?' aria-current="page"':'')+'>'+label+extra+'</button>';
-  const isSubOn=k=>k===TAB||k==='raids'&&(TAB==='bosses'||TAB==='league')||k==='farm'&&(TAB==='giant'||TAB==='gain'||TAB==='casino');
+  const isSubOn=k=>k===TAB||k==='raids'&&['bosses','league','bosscalc','megashiny630'].includes(TAB)||k==='farm'&&(TAB==='giant'||TAB==='gain'||TAB==='casino');
   const sub=group[2].map(k=>btn(k,short[k]||TABLABEL[k],isSubOn(k),TABLABEL[k])).join('');
-  const rail=group[2].length>1?'<div class="subtabs" data-group86="'+group[0]+'">'+sub+'</div>':'';
+  const rail=group[2].length>1?'<div class="subtabs" data-group86="'+group[0]+'" style="--nav-count699:'+group[2].length+'">'+sub+'</div>':'';
   if(subOnly)return rail;
   const main=GROUPS.map(g=>btn(g[0],g[1],g===group,g[1],g[0]==='home'?'<span data-ug-mark></span>':'')).join('');
-  return '<div class="main-tabs">'+main+'</div>'+rail+
-    '<div class="tools2111"><button type="button" data-find218>搜索功能或首领</button><button type="button" data-today2112 aria-haspopup="dialog">待办</button><button type="button" data-t="home" data-pilot-jump105>挂机</button></div>';
+  return '<div class="main-tabs">'+main+'</div>'+rail;
 }
 pcpAppBus588.on(document,'click',e=>{
   if(!e.target.closest?.('[data-pilot-jump105]'))return;

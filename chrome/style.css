@@ -1778,9 +1778,6 @@ body #main .route106 button:focus-visible,body #main .route106 button:hover{outl
 #main .cfdays166 button{grid-column:span 3}#main .cfdays166 button:nth-child(n+5){grid-column:span 4}}
 
 /* Game navigation, with a separate planner shortcut row. */
-html body #tabs .tools2111{display:grid;grid-template-columns:minmax(0,1fr) minmax(56px,19%);width:100%;flex:1 0 100%;gap:5px}
-html body #tabs .tools2111 button{min-width:0;padding:3px!important;border:1px solid #424c69;border-radius:10px;font:600 13px/1.2 var(--ui);color:#eef1f8;background:#252a3d}
-html body #tabs .tools2111 button:last-child{color:#ffdc56}
 html body #tabs .main-tabs button{position:relative}
 html body #tabs [data-ug-mark]{position:absolute;right:1px;top:0;color:#ffcb05;font-size:10px;line-height:1}
 html body #tabs button:focus-visible,dialog.task2111 button:focus-visible{outline:2px solid #ffcb05;outline-offset:-2px}
@@ -1808,9 +1805,6 @@ html[data-skin=native] body #main .home105 .daily105 button[data-t]{background:#
 html[data-skin=native] body #main .home105 .progress106 i{background:#ffcb05}
 
 /* Planner sheets and action hierarchy. Keep group controls outside the scroll area. */
-html body #tabs .tools2111{grid-template-columns:minmax(0,1fr) repeat(2,minmax(54px,20%));gap:5px}
-html body #tabs .tools2111 [data-find218]{text-align:left;padding-inline:10px!important}
-html body #tabs .tools2111 [data-find218]::before{content:"";display:inline-block;vertical-align:middle;width:16px;height:16px;margin-right:6px;background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23c3c9d8' stroke-width='2'%3E%3Ccircle cx='8' cy='8' r='6'/%3E%3Cpath d='M12 12L18 18'/%3E%3C/svg%3E")}
 dialog.task2111{box-sizing:border-box;width:min(94vw,460px);max-width:96vw;max-height:90vh;max-height:90dvh;overflow:hidden;padding:12px;border:2px solid #435474;border-radius:14px;background:#102538;color:#eef1f8;overscroll-behavior:contain}
 dialog.task2111[open]{display:flex;flex-direction:column;gap:9px}
 dialog.task2111 .sheetTop2112{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:16px}
@@ -1900,7 +1894,7 @@ body main .hours312 button{min-width:0;padding:6px 1px;font-size:13px;line-heigh
 /* Five destinations, with both daily reward guides on the first row. */
 html[data-fit] body #tabs .main-tabs,html body #tabs .main-tabs{grid-template-columns:repeat(5,minmax(0,1fr))!important}
 html[data-fit] body #tabs .main-tabs>button[data-t]{min-width:0!important;padding-inline:2px!important}
-html[data-fit] body #tabs :is(.main-tabs,.subtabs)>button[data-t],html[data-fit] body #tabs .tools2111>button{min-height:var(--hit590,44px)!important;touch-action:manipulation}
+html[data-fit] body #tabs :is(.main-tabs,.subtabs)>button[data-t]{min-height:var(--hit590,44px)!important;touch-action:manipulation}
 
 [data-line="yellow"]{--feed441:#ffd25b}
 [data-line] .dot.g{background:var(--feed441)}
@@ -2144,7 +2138,6 @@ body header>button,body header #tools>summary{
   min-height:44px;min-width:44px;line-height:42px;border-radius:var(--control610)
 }
 body #tabs{margin:0;padding-block:4px 6px;border-bottom:1px solid var(--edge610)}
-body #tabs .tools2111{max-width:1164px;margin:5px auto 0}
 html[data-fit] body #tabs .main-tabs>button[data-t]{border-radius:var(--control610)!important}
 html[data-fit] body #tabs .main-tabs>button[data-t].on::after{
   content:"";position:absolute;bottom:3px;inset-inline:32%;height:2px;
@@ -2399,4 +2392,40 @@ body :is(button,summary,select,input):focus-visible{
  #wildcard .wq-row[data-wq-uid]{grid-template-columns:40px minmax(0,1fr);padding:8px}
  #wildcard .ws-edit{grid-column:1/-1;grid-template-columns:1.6fr 1fr;max-width:none}
  #wildcard .ws-alt .wild-place,#wildcard .ws-alt .ws-time{font-size:12px}
+}
+
+/* SLIM699 · keep the three frequent actions beside refresh, outside the zoomed tab rail. */
+body header .tools2111{display:flex;flex:none;gap:2px;align-items:center}
+body header .tools2111 button{
+  display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:44px;min-height:44px;
+  padding:4px 9px;background:transparent;color:inherit;font:650 14px/1.2 var(--ui,sans-serif);touch-action:manipulation
+}
+body header .tools2111 button:last-child{color:var(--mint,#ffdc56)}
+body header .tools2111 button:is(:focus-visible,:hover){background:var(--surface-2,#26344a)}
+@media(min-width:621px){
+  html[data-fit] body #tabs .subtabs[data-group86]{grid-template-columns:repeat(var(--nav-count699),minmax(0,1fr))!important}
+}
+@media(max-width:590px){
+  body header{padding-inline:6px;gap:3px}
+  body header .tools2111 button{padding-inline:5px}
+  body header .tools2111 [data-find218] span{display:none}
+  body header .brand{display:grid;grid-template-columns:auto auto auto;grid-template-rows:repeat(2,20px);gap:0 5px;justify-content:start}
+  body header .brand #buddy{grid-row:1/-1}
+  body header .brand h1{grid-column:2/-1;font-size:15px}
+  body header .brand #ver,body header .brand #pcpclock{padding:0;border:0;background:none;margin:0;font-size:12px}
+  body header .brand #ver{grid-column:2}
+  body header .brand #pcpclock{grid-column:3}
+}
+@media(max-width:465px){
+  body header:has(#minpanel:not([hidden])) .brand{grid-template-columns:auto auto}
+  body header:has(#minpanel:not([hidden])) .brand :is(h1,#buddy){display:none}
+  body header:has(#minpanel:not([hidden])) .brand :is(#ver,#pcpclock){grid-column:1}
+}
+@media(max-width:375px){
+  body header .brand #buddy{display:none}
+  body header .brand{column-gap:2px}
+  body header:has(#minpanel:not([hidden])){flex-wrap:wrap}
+  body header:has(#minpanel:not([hidden])) .tools2111{order:1;flex:1 0 100%;justify-content:space-around}
+  body header:has(#minpanel:not([hidden])) .brand :is(#buddy,h1){display:block}
+  body header:has(#minpanel:not([hidden])) .brand :is(#ver,#pcpclock){grid-column:auto}
 }
