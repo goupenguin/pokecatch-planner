@@ -45,6 +45,12 @@ async function prepare699(browser,width,height,root=folder,embedded=false){
       under:{day:PCP.ugDate(),gems:{},slots:[],next:[],shown:[]},travelTo:['johto','hoenn','sinnoh','unova','kalos'],
       capture505:{on:true,shiny:true,open:Object.keys(PCP_APP.data().species.regions)}});
     s.story.unlocked=101;
+    if(scenario==='evolution'){
+      s.mons=s.mons.filter(m=>m.i!==1&&m.i!==2);
+      s.mons.push({i:1,u:801,s:1,l:35,w:'under0'},{i:1,u:802,s:0,l:21,w:'box'},
+        {i:1,u:'f:guest:1',s:1,l:35,w:'box'},{i:2,u:804,s:1,l:30,borrowed:true},{i:2,u:805,s:0,l:20,lent:{}});
+      s.dexCaught=s.dexCaught.filter(i=>i!==2);s.dexShiny=s.dexShiny.filter(i=>i!==2);
+    }
     if(scenario==='full'){s.dexCaught=all;s.dexShiny=all}
     if(scenario==='empty'){s.seed={id:'other',since:53};s.team=[]}
     if(scenario==='early')s.story.unlocked=3;
@@ -56,11 +62,13 @@ async function prepare699(browser,width,height,root=folder,embedded=false){
     if(scenario==='limited'){
       s.trade107={day:PCP.ugDate(),totalOffers:3,offers:[],used:[0,0,1],wishes:[{id:212,shiny:true}]};
     }
-    if(scenario==='draw'||scenario==='done'){
+    if(['draw','done','rerolled','unconfirmed'].includes(scenario)){
       const day=PCP.ugDate();
       s.story.badges=['Maître Kalos','Maître Johto'];
       s.program8={day,seed:'daily',bosses:{kanto:25,johto:160,hoenn:260,sinnoh:392,unova:500,kalos:658}};
       s.raidDaily={day,open:true,draw:{day,reg:'kanto',regs:['kanto','johto']},done:scenario==='done'?['kanto']:[]};
+      if(scenario==='rerolled')s.raidDaily.reroll={day,from:'kanto',to:'johto'};
+      if(scenario==='unconfirmed')s.raidDaily.draw=null;
     }
     s.wildPace={owner:PCP.ugOwner(s),at:Date.now(),ms:2000,n:s.wildN};
     window.sample699=s;PCP_APP.setSnap(s,'manual');
@@ -213,10 +221,16 @@ async function run(browser,width,height){
         assert.ok(await page.locator('#foe94 option').count()>10);await noOverlap('skills');
         await tap('[data-fold=skills94]>summary');await expand('raidRules86');
         await loc('#foe304').selectOption('73831');await loc('[data-prep304]').waitFor();
+        await fixture('unconfirmed');await loc('#dailydet').waitFor();
+        assert.doesNotMatch(await loc('#dailydet>summary').innerText(),/还能捕获/);
         await fixture('draw');await loc('#dailydet').waitFor();
+        assert.match(await loc('#dailydet>summary').innerText(),/今日还能捕获 1 只/);
         assert.equal(await loc('#dailydet').evaluate(d=>d.open),true);
         await expand('regions86');assert.equal(await page.locator('.dgrid .dmini').count(),6);
+        await fixture('rerolled');await loc('#dailydet>summary').filter({hasText:'已重抽'}).waitFor();
+        assert.match(await loc('#dailydet>summary').innerText(),/今日还能捕获 1 只.*大力鳄/);
         await fixture('done');await loc('#dailydet.done441').waitFor();
+        assert.doesNotMatch(await loc('#dailydet>summary').innerText(),/还能捕获/);
         assert.equal(await loc('#dailydet').evaluate(d=>d.open),false);
         await fixture('early');await loc('#raid440').waitFor();
         assert.equal(await page.locator('.boss-focus699 [data-raid90]').count(),0);
@@ -226,6 +240,11 @@ async function run(browser,width,height){
         assert.equal(await page.locator('#bdetail').count(),1);
         await tap('[data-dclose=boss]');await expand('boss-grid699');await loc('.bmini').waitFor();
         assert.ok(await page.locator('.bmini').count()>50);
+        const regionOrder=()=>page.locator('[data-fold=boss-grid699] .bgen>h3').allTextContents();
+        const regions=await regionOrder();
+        await expand('card-order');await tap('.card-order [data-move="1"]');
+        assert.deepEqual(await regionOrder(),[regions[1],regions[0],...regions.slice(2)]);
+        await tap('.card-order [data-reset-order]');assert.deepEqual(await regionOrder(),regions);
         await tap('.bmini[data-bo="145"]');await loc('.bgrid2 #bdetail').waitFor();
         assert.equal(await page.locator('#bdetail').count(),1);
         await tap('[data-dclose=boss]');await expand('boss-order699');await loc('.legord').waitFor();
@@ -236,6 +255,23 @@ async function run(browser,width,height){
         await jump('dex');
         assert((await inspect()).dex<340,'dex controls visible');
         assert((await loc('.dex-row').boundingBox()).y<height*.7,'sources above fold');
+        await jump('box');await loc('#boxf').selectOption('used');await loc('#q').fill('006');
+        await fixture('evolution');await jump('dex');await tap('[data-dex-mode="shiny"]');
+        await loc('#dex-find').fill('#002');
+        await tap('.dex-row [data-prev699="1"][data-shiny699="1"]');
+        await loc('#boxg .bcard').waitFor();assert.equal(await page.locator('#boxg .bcard').count(),1);
+        assert.match(await loc('#boxf option:checked').innerText(),/异色妙蛙种子/);
+        assert.equal(await page.evaluate(()=>localStorage.getItem('pcp-boxf')),'used');
+        await jump('dex');await tap('[data-dex-mode="both"]');
+        await loc('#dex-find').fill('#002');await loc('.dex-row [data-prev699="1"]').waitFor();
+        assert.match(await loc('.dex-row').innerText(),/两色都缺/);
+        await loc('#dexf').selectOption('held');
+        await tap('.dex-row [data-prev699="1"][data-shiny699="0"]');
+        await loc('#boxg .bcard').waitFor();assert.equal(await page.locator('#boxg .bcard').count(),1);
+        assert.match(await loc('#boxf option:checked').innerText(),/普通妙蛙种子/);
+        await jump('home');await jump('box');
+        assert.equal(await loc('#boxf').inputValue(),'used');assert.equal(await loc('#q').inputValue(),'006');
+        await fixture('normal');await jump('dex');await loc('#dex-find').fill('');
         await tap('[data-dex-mode="shiny"]');await loc('[data-dex-mode="shiny"][aria-pressed=true]').waitFor();
         await tap('[data-dex-mode="both"]');await loc('#dexf').selectOption('spark');await loc('[data-dex-mode="spark"]').waitFor();
         await loc('#dexf').selectOption('held');await loc('[data-dex-mode="held"]').waitFor();
@@ -251,7 +287,7 @@ async function run(browser,width,height){
         await tap('.check-grid [data-collection=shiny]');await loc('[data-dex-mode="shiny"][aria-pressed=true]').waitFor();
         await expand('dex-filter699');await expand('rotom699');await loc('#rotom-times .rotom-slot').waitFor();
         await expand('collection-advanced');await loc('[data-collection-lazy][data-ready]').waitFor();
-        assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth),0);
+        await noOverlap('Dex tools and multi-catch notice');
         console.log('PASS',engine,width,'dex five modes, ID, paging, filters, goals, weather, tools');
       }
       if(pages.includes('mega')){

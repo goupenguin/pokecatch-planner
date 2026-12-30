@@ -430,7 +430,7 @@ function getOwnedBaseSet(snap, D){
   if(cached) return cached;
   const ownedIds = new Set(), normalIds = new Set(), shinyIds = new Set(), ownedBases = new Set(), shinyBases = new Set();
   for(const m of snap?.mons || []){
-    if(!m || String(m.u).startsWith('f:')) continue;
+    if(!m || m.lent || m.borrowed || String(m.u).startsWith('f:')) continue;
     const id = +m.i;
     ownedIds.add(id);
     (m.s ? shinyIds : normalIds).add(id);
@@ -452,10 +452,12 @@ function dexChannel(id, D, snap, dexMode = 'normal'){
   const isRaid = !!(D?.boss?.kind?.[numId] === 'raid' || D?.boss?.kind?.[numId] === 'legend' || D?.boss?.kind?.[numId] === 'mega');
   const prevList = D?.evo?.from?.[numId] || D?.evo?.from?.[String(numId)] || [];
   const evoPool = wantShiny ? info.shinyIds : dexMode === 'held' ? info.normalIds : info.ownedIds;
-  const hasPrev = Array.isArray(prevList) && prevList.some(e => e && evoPool.has(+e.from));
+  const prev = Array.isArray(prevList) && prevList.find(e => e && evoPool.has(+e.from));
 
-  if(hasPrev){
-    return { key: 'evo', cls: 'c-evo', label: '查看进化前身', jump: 'box' };
+  if(prev){
+    const source = +prev.from, shiny = wantShiny || !info.normalIds.has(source);
+    const name = D?.species?.sp?.[source]?.n;
+    return { key: 'evo', cls: 'c-evo', label: name ? '查看'+(shiny?'异色':'普通')+name : '查看进化前身', jump: 'box', source, shiny };
   }
   if(wantShiny && huntIds.includes(numId)){
     return { key: 'snipe', cls: 'c-snipe', label: '✨ 预约野闪狙击', jump: 'wild', special: numId };
@@ -475,7 +477,8 @@ function dexChannel(id, D, snap, dexMode = 'normal'){
 
 function dexChannelHtml(id, D, snap, dexMode){
   const ch = dexChannel(id, D, snap, dexMode);
-  const attr = ch.special ? `data-special-jump="${ch.special}"` : `data-t="${ch.jump}"`;
+  const attr = ch.source ? `data-t="box" data-prev699="${ch.source}" data-shiny699="${Number(ch.shiny)}"` :
+    ch.special ? `data-special-jump="${ch.special}"` : `data-t="${ch.jump}"`;
   return `<button type="button" class="chan570 ${ch.cls}" ${attr} title="点击直达对应补缺页面">${esc(ch.label)}</button>`;
 }
 

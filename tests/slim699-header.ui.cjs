@@ -57,6 +57,13 @@ async function check(browser,embedded){
     assert.equal(await p.locator('#zoom-value').textContent(),'91%');
     await p.locator('header [data-pilot-jump105]').tap();
     await p.locator('.cockpit7').waitFor();
+    if(embedded){
+      const rare=p.locator('[data-fold="rare169"]');
+      assert.ok(await rare.evaluate(d=>d.previousElementSibling?.dataset.pilot7==='night'&&!d.open));
+      await rare.locator('summary').tap();
+      assert.match(await rare.innerText(),/新增收入摇老虎机，再打弹珠.*清档或封号/);
+      assert.ok(await rare.locator('button[data-pilot7="rare169"]').isVisible());
+    }
     assert.deepEqual(errors,[]);assert.equal(await p.evaluate(()=>saveWrites),0);
     return failures.length;
   }finally{await page.close()}

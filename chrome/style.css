@@ -142,6 +142,8 @@ table{font-size:15px}th{font-size:14px}
 .card.fresh{border-color:#6f9bff88}
 details.card>summary{min-height:36px}
 .pill{white-space:nowrap}
+#notice{min-width:0}
+#notice .pill.new{box-sizing:border-box;max-width:calc(100% - 4px);white-space:normal;overflow-wrap:anywhere;border-radius:12px}
 @media (prefers-reduced-transparency:reduce){#tabs{background:#1a1f33}}
 /* 精灵图原始大小就是 68×56，按 1 倍显示才清晰（不做非整数缩放）*/
 .spr{width:68px;height:56px}.slot .spr{width:68px;height:56px}
@@ -1738,7 +1740,7 @@ body #main .route106 button:focus-visible,body #main .route106 button:hover{outl
 #main .farmSummary162 details{margin-top:7px}
 #main .farmSummary162 p{font-size:13px;line-height:1.6}
 #main .farmLinks162{display:flex;flex-wrap:wrap;gap:6px;justify-content:space-between;margin:6px 0}
-#main .pilot105 .pilotLaunch105 [data-pilot7=train162]{grid-column:1/-1}
+#main .pilot105 .pilotLaunch105 [data-pilot7=train162],#main .pilot105 .pilotLaunch105 [data-fold=rare169]{grid-column:1/-1}
 #main .pilot105 .pilotLaunch105 [data-pilot7=auto]{background:#213951;color:#e1f4ff;border:1px solid #84b6cd55}
 #main .cfweek166{margin:10px 0;padding:10px;border:1px solid var(--line);background:var(--panel);border-radius:12px}
 #main .cfhead166,#main .cfpick166{display:flex;gap:4px 8px;align-items:center;justify-content:space-between;flex-wrap:wrap;font-size:14px}
