@@ -526,7 +526,7 @@ function testPerformanceReduction() {
     const fn = new Function('PCP', 'PCC', code);
     return fn(
       { ugDexLimit: () => 721, inputHash: s => 'h' + s.length },
-      { BOSS_MODEL: 'v617' }
+      { BOSS_MODEL: 'v617', bossModel677: snap => snap?.legacyBoss677 ? 13 : 'v617' }
     );
   }
 

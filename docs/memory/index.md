@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|UG689|6.5.46 地下 四队 派出 焰白酋雷姆 炎白酋雷姆 车头 巨人洞窟 闪光保护 confirmRoad689 afterUnderground689|chrome/game.js chrome/giant.js chrome/team-switch630.js|tests/ug689-dispatch.ui.cjs tests/vx617-joint-watchdog.test.cjs QA-UG689.md|
 |BOSS686|首领 自动离线捕获 未启动 读档 联区 首球 实等 成功率 用时 回执|chrome/game.js chrome/save-worker.js chrome/away306.js|tests/boss686.start.test.cjs tests/boss686.resume.test.cjs tests/boss686.entry.cjs tests/boss686.field.cjs tests/away685.ui.cjs QA-BOSS686.md|
 |CF682|6.5.44 糖果工厂 方块 重复换人 调位 借宠 分栏 手动接管 绿框 重复注入 planEventOps|chrome/team-switch630.js chrome/game.js chrome/evtworker.js chrome/bg.js|tests/cf682-picker.ui.cjs tests/cf682-party.ui.cjs tests/cf682-split.ui.cjs tests/cf682-workers.test.cjs tests/audit677-permutations.test.cjs tests/vx588-app-hygiene.test.cjs QA-CF682.md|
 |AWAY685|离线 捕获 自动 首领 异色 标题页 第一球 等待 继续 入包|chrome/game.js chrome/away306.js chrome/giant-engine.js chrome/calc.js|tests/away685.official.cjs tests/away685.ui.cjs QA-AWAY685.md|
