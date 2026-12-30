@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "6.5.54",
-  "description": "箱子换位只更新变化的评分和口味，搜索后自动补齐。双人活动、糖厂和方块减少重复换队计算。",
+  "version": "6.5.55",
+  "description": "队伍喂糖卡顿或遇到结算就停，满级后找回升阶按钮，由你确认。同步保留最新进度，首领捕获复核切页时机，优化换队和地下计算。",
   "browser_specific_settings": {
     "gecko": {
       "id": "{b527ddfa-b202-4855-9cf2-3094e3c1ab10}",

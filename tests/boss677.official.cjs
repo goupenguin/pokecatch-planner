@@ -71,7 +71,7 @@ function official(withFriend=false){
   }
   return {A,make,cold,ids:L.ZONES.filter(z=>!z.mega&&!z.mch&&!z.wb&&!z.roam).map(z=>z.id)};
 }
-function worker(){
+function worker({meter=false}={}){
   const c=vm.createContext({performance,console,structuredClone,location:{hostname:'pokecatch-online.app'}});
   c.self=c;let output;
   c.postMessage=m=>{output=m};
@@ -79,6 +79,9 @@ function worker(){
   run(read('combat-core569.js'));run(read('engine-data570.js'));run(read('giant-engine.js'));
   c.importScripts=()=>{};
   run(read('away306.js'));
+  // Count actual battle clock advances in a test worker, including a step
+  // interrupted by capture. Do not infer step counts from the time window.
+  if(meter)run('const originalClock699=Game.setClock;self.ticks699=0;Game.setClock=function(t){if(t!=null)self.ticks699++;return originalClock699.call(this,t)}');
   run('const observe677=Adventure.observeAway;Adventure.observeAway=(e,at)=>{if(self.trace)trace.push([at-self.start,e.type,e.enemy?.id,e.damage,e.move?.key,e.success,e.prob]);observe677(e,at)}');
   const predict=(raw,minutes,first=false,trace=false,safe685=false,anchor690)=>{
     output=null;c.trace=trace?[]:null;c.start=JSON.parse(raw).lastTick;
@@ -88,6 +91,7 @@ function worker(){
     return {id:output.target,balls:output.balls,elapsed:output.elapsed,events:c.trace,...(output.shots?{shots:output.shots}:{})};
   };
   predict.message=data=>{output=null;c.trace=null;c.onmessage({data});return JSON.parse(JSON.stringify(output))};
+  if(meter)predict.ticks=()=>c.ticks699;
   return predict;
 }
 function verify(ref,sim,detail){

@@ -22,7 +22,7 @@ async function test(){
   await new Promise((ok,no)=>server.once('error',no).listen(0,'127.0.0.1',ok));
   const {port}=server.address();
   await new Promise(ok=>server.close(ok));
-  const body=document677({mode,retry:has('retry'),packed:has('packed'),runtime:has('keep'),live:has('keep'),chroma:has('shiny'),berry:has('berry'),plain:has('plain')});
+  const body=document677({mode,retry:has('retry'),packed:has('packed'),runtime:has('keep'),live:has('keep'),chroma:has('shiny'),berry:has('berry'),midPity:has('mid'),plain:has('plain')});
   const profile=fs.mkdtempSync(path.join(root,'gecko-'));
   const prefs={'network.proxy.type':1,'network.proxy.http':'127.0.0.1','network.proxy.http_port':9,
     'network.proxy.ssl':'127.0.0.1','network.proxy.ssl_port':9,'network.proxy.no_proxies_on':'localhost, 127.0.0.1',

@@ -340,7 +340,13 @@
       return trial176(snap,week,seed,observe,until,null,null,session,prep583);
     if(Date.now()>=until)throw Error('timeout');
     const key=preKey583?(preKey583+'|'+seed):JSON.stringify([snap.seed,week,seed,clockKey614(snap.lastTick),prep583?.input??inputs(snap),prep583?.shiny??shinyIds600(snap)]);
-    if(trials176.has(key))return structuredClone(trials176.get(key));
+    if(trials176.has(key)){
+      // Trials are valid throughout the UTC day. The displayed phase still
+      // belongs to the clock of this request, including future weeks.
+      const hit=structuredClone(trials176.get(key));
+      hit.phase=(session||sessionC05(snap,week)).phase;
+      return hit;
+    }
     // Re-run official selection after an upgrade. An unchanged starting
     // roster, dex, chapter, phase and seed gives the very same trial.
     let opening;
@@ -381,7 +387,7 @@
       cache574={unitNames:new Map(),direct:[],moveMap:new Map(),matchup:new Map(),matchupArr:[],status:[],singleMv:[]};
       sharedTower575.caches579.set(phaseKey,cache574);
     }
-    return {engine:sharedTower575.engine,clock,cache574,reset:seed=>{sharedTower575.ctrl.stream=seed},stream:()=>sharedTower575.ctrl.stream};
+    return {engine:sharedTower575.engine,clock,phase:phaseKey,cache574,reset:seed=>{sharedTower575.ctrl.stream=seed},stream:()=>sharedTower575.ctrl.stream};
   }
   function trial176(snap, week, seed, observe, until=Infinity,lookup=null,live=null,session=null,prep583=null) {
     const {engine,clock,cache574,reset,stream}=session||sessionC05(snap,week);
@@ -403,7 +409,7 @@
         }
       }else if(!Adventure.startTower(true))throw new Error('tower start');
       const repeated=lookup?.(Tower.run(),clock,state);
-      if(repeated)return repeated;
+      if(repeated){repeated.phase=DAYTIME.phase().key;return repeated}
       state.pcpReady574=state.adv;
       state.pcpTower574=cache574;
       state.pcpHeadless583=!observe;

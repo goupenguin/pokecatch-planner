@@ -1,11 +1,11 @@
 {
-  "version": "6.5.54",
-  "summary": "箱子换位只更新变化的评分和口味，搜索后自动补齐。双人活动、糖厂和方块减少重复换队计算。",
-  "sha256": "3cc0fd79f85e73d46aa1562750f30f1407a4d5cf6cb949a1bbe1c994b1796e98",
-  "firefoxSha256": "36b01a97c10a1519606901e8b8cfc69e7df7ec6e207b427bb6394c0762c4ecf1",
-  "userscriptSha256": "50d2d0278805e9160fe4a846dacb6a9233d148d66665c767e0873a7e5cf25b8a",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/183e58fa7e57a9f3026e6403936efa02244f25f6/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/183e58fa7e57a9f3026e6403936efa02244f25f6/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/183e58fa7e57a9f3026e6403936efa02244f25f6/pcplanner.user.js",
-  "revision": "183e58fa7e57a9f3026e6403936efa02244f25f6"
+  "version": "6.5.55",
+  "summary": "队伍喂糖卡顿或遇到结算就停，满级后找回升阶按钮，由你确认。同步保留最新进度，首领捕获复核切页时机，优化换队和地下计算。",
+  "sha256": "2dc44017a2e72d2f44e3d4195e405445cf05074659d45adb685f3b4546fda9d1",
+  "firefoxSha256": "59661a6ad66c785173ba9bff928f1a52fd8f269b97e0727d186bd8853a2e5c43",
+  "userscriptSha256": "d152eae47c2d72e8661db43f239181bc4cdbe674fc32110b5f6454639dd55086",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/4a8a3951a65a04f9abbac8591d89e261be8cd333/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/4a8a3951a65a04f9abbac8591d89e261be8cd333/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/4a8a3951a65a04f9abbac8591d89e261be8cd333/pcplanner.user.js",
+  "revision": "4a8a3951a65a04f9abbac8591d89e261be8cd333"
 }

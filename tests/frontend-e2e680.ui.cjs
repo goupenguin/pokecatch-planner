@@ -33,7 +33,7 @@ const PNG_1X1 = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0l
 const shotDir = path.resolve(__dirname, '../dist/e2e680-shots');
 fs.mkdirSync(shotDir, { recursive: true });
 
-async function bootRealPage(browser, opts = {}) {
+async function bootRealPage(browser, opts = {}, gameSource) {
   const width = opts.width || 390;
   const height = opts.height || 844;
   const page = await browser.newPage({
@@ -114,6 +114,9 @@ async function bootRealPage(browser, opts = {}) {
     Object.assign(s, {
       trainer: { id: 103, since: 123, name: 'E2E680' },
       adv: {
+        // Chapter numbers below use the current map. A missing layout makes
+        // the first Adventure.state read migrate 101 to 94 mid-test (cap 67).
+        layout: 6,
         chapter: cfg.chapter ?? 81,
         unlocked: cfg.unlocked ?? 101,
         gifts: {},
@@ -129,6 +132,7 @@ async function bootRealPage(browser, opts = {}) {
       candyRare: true,
       items: cfg.items || { 'exp-candy-s': 1520, 'exp-candy-m': 412, 'exp-candy-xl': 350, 'exp-candy-big': 220, 'rare-candy': 230 }
     });
+    if (cfg.boxed) s.team[1] = mons[6].uid;
     s.under ??= {};
     const rKey = a.Underground.rankOf(E.getMon(mons[1].uid)).key;
     s.under.gems = cfg.noGems ? {} : { [rKey]: 10 };
@@ -169,7 +173,7 @@ async function bootRealPage(browser, opts = {}) {
     };
   }, opts);
   for (const f of manifestScripts) {
-    const src = fs.readFileSync(path.join(__dirname, '../chrome', f), 'utf8') + '\n//# sourceURL=pcp-plugin-' + f;
+    const src = (f === 'game.js' && gameSource || fs.readFileSync(path.join(__dirname, '../chrome', f), 'utf8')) + '\n//# sourceURL=pcp-plugin-' + f;
     await page.addScriptTag({ content: src });
   }
   await page.waitForFunction(() => window.__pcpFastSave?.(['stats'])?.stats, null, { timeout: 12000 });
@@ -607,7 +611,8 @@ async function testRankRecovery(browser, engine) {
   }
 }
 
-(async () => {
+module.exports = { bootRealPage };
+if (require.main === module) (async () => {
   const engines = process.env.ENGINE407 ? [process.env.ENGINE407] : ['chromium', 'firefox'];
   for (const engine of engines) {
     const browser = await play[engine].launch({ headless: true });

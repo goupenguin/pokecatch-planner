@@ -69,7 +69,7 @@ async function serve({requestId,request},id){
 }
 async function test(){
   const plain=has('plain');
-  body=document677({mode,live,retry,script,abort,packed,runtime,account,plain,chroma:has('shiny'),berry:has('berry')}).replace(gameFile,scriptURL);
+  body=document677({mode,live,retry,script,abort,packed,runtime,account,plain,chroma:has('shiny'),berry:has('berry'),midPity:has('mid')}).replace(gameFile,scriptURL);
   const target=await until(async()=>(await tabs()).find(t=>t.url==='about:blank'),'initial tab');
   const setup=async targetId=>{
     const h=await attach(targetId);
