@@ -58,6 +58,14 @@
       probe(false);
     });
   }
+  // EventTeam uses Web Animations after a drop, even when CSS transitions
+  // are disabled. A moving slot can otherwise be measured at its old seat.
+  function settleSlotMotion(slots){
+    for(const slot of slots)for(const motion of slot?.getAnimations?.()||[]){
+      if(motion.playState!=='running'||!motion.effect?.getKeyframes().some(k=>k.transform))continue;
+      if(Number.isFinite(motion.effect.getComputedTiming().endTime))motion.finish();
+    }
+  }
   async function dragEl(src,dst,{check,receipt,root,swallow}={}){
     const uid=src?.dataset.uid;
     const valid=()=>ready(src,uid)&&dst?.isConnected;
@@ -81,7 +89,10 @@
     if(!receipt)return true;
     const accepted=await waitSlots(root||dst.parentElement||document,receipt);
     check?.();
-    return !!accepted;
+    // false is reserved for a gesture we never sent. Once released, a
+    // delayed or missing receipt cannot authorize another drop.
+    if(!accepted)throw Error('游戏尚未确认换队，请核对队伍');
+    return true;
   }
 
   async function findCell({host,grid,input,uid,id,name,base,check,large=false}){
@@ -295,7 +306,7 @@
 
   // A plan is computed only over visible slots and the proposed members.
   // No search through the PC. Dispatch one step, then require its full receipt.
-  function planEventOps(current,target,members,rule,{daily=false,legalTeam,swap=false}={}){
+  function planEventOps(current,target,members,rule,{daily=false,legalTeam,swap=false,tapKey}={}){
     const size=current.length;
     if(target.length>size||new Set(target).size!==target.length)throw Error('队伍格数或成员重复异常');
     if(current.every((u,i)=>u===(target[i]||'')))return [];
@@ -340,6 +351,15 @@
         else next.splice(i,0,u);
         return {type,uid:u,to:i,expected:next};
       };
+      // A correct prefix plus aligned substitutions already attains the
+      // membership bound. Don't build a search tree for a straightforward fill.
+      if(!daily&&unrestricted&&active.length<=target.length&&missing.length&&!missing.some(borrowed)&&
+         active.every((u,i)=>u===target[i]||!wanted.has(u))){
+        const i=active.length<target.length?active.length:free[0];
+        const op=changed(active,i,target[i],i===active.length?'add':'replace');
+        op.expected=padded(op.expected);
+        return [op];
+      }
       const info=row=>{
         const have=new Set(row),parts=[];
         let min=0,straight=0;
@@ -359,8 +379,8 @@
       // Explore only legal edits that fit the current gesture budget. In a
       // normal picker, a reorder commutes with a replacement or removal and
       // can wait until the end. Split caps and PC compaction are different.
-      function* edits(row,state,budget){
-        const {parts,min,straight}=state;
+      function* edits(row,state){
+        const {parts}=state;
         for(const {offset,a,side,need,out,plan} of parts){
           const full=a.length===cap(side);
           const places=full?out.slice():[a.length,...out];
@@ -380,7 +400,6 @@
             const op=pick(i,u);
             if(op)yield op;
           }
-          if(unrestricted&&!daily&&(!swap||!out.length||straight===min&&a.length<=target.length))continue;
           if(!unrestricted||daily)for(const i of places){
             if(daily&&full&&i!==a.length-1)continue;
             for(const u of need)if(plan[i]!==u){
@@ -406,13 +425,25 @@
         }
       }
       const start=info(active),failed=new Map();
+      // On native factory screens two taps can replace two drags at equal
+      // save count. Only take that route with a retained card, a verified
+      // newcomer at the tail and a proof the first tap still hits the bound.
+      if(tapKey&&unrestricted&&!daily&&!swap&&active.length===target.length&&
+         free.length&&free.length<active.length&&start.min>missing.length&&!present.has(target.at(-1))){
+        for(const i of free){
+          const op=changed(active,i,active[i],'remove');
+          if(1+info(op.expected).min!==start.min)continue;
+          op.expected=padded(op.expected);op.preflight=target.at(-1);
+          return [op];
+        }
+      }
       const solve=(row,state,left)=>{
         if(left<state.min)return;
         if(!state.parts.some(p=>p.need.length||p.out.length))return true;
         const key=JSON.stringify(row);
         if(failed.get(key)>=left)return;
         failed.set(key,left);
-        for(const op of edits(row,state,left)){
+        for(const op of edits(row,state)){
           if(unrestricted&&!daily&&(!swap||left>=state.straight))return op;
           if(solve(op.expected,info(op.expected),left-1))return op;
         }
@@ -420,6 +451,14 @@
       for(let budget=start.min;budget<=size*3;budget++){
         const op=solve(active,start,budget);
         if(op){
+          if(op.type==='replace'&&!swap){
+            const prev=active[op.to],guest=borrowed(op.uid);
+            // Only tap when the game itself has a unique forced seat.
+            const forced=daily?active.filter(u=>borrowed(u)===guest).length===(guest?4:2):
+              guest&&borrowed(prev)||tapKey&&members.has(prev)&&!canUse([prev,op.uid])&&
+              tapKey(members.get(prev))===tapKey(members.get(op.uid));
+            if(forced)op.tap=true;
+          }
           op.expected=padded(op.expected);
           return [op];
         }
@@ -441,19 +480,20 @@
     if(gap<0||!uid)throw Error('没有可安全替换的位置，请核对队伍');
     return [{type:'add',uid,to:daily?target.indexOf(uid):gap}];
   }
-  async function runEvent({picker,read,slots,target,members,rule,daily,legalTeam,check,locate,drag,settle,progress}){
+  async function runEvent({picker,read,slots,target,members,rule,daily,legalTeam,tapKey,check,locate,drag,settle,progress}){
     const size=read().length,seen=new Map();
-    let dragOnly=false,since=performance.now();
+    let dragOnly=false,since=performance.now(),lastDrop=-1;
     for(let step=0;step<5*size+2;step++){
       check();
       const before=read(),sig=JSON.stringify(before);
       if(before.length!==size)throw Error('编队窗口已变化');
-      const [op]=planEventOps(before,target,members,rule,{daily,legalTeam});
+      const [op]=planEventOps(before,target,members,rule,{daily,legalTeam,tapKey});
       if(!op)return;
       if((seen.get(sig)||0)>=2)throw Error('第 '+(op.to+1)+' 格未能调整，请检查筛选和占用');
       seen.set(sig,(seen.get(sig)||0)+1);
       const {type,uid,to}=op;
       progress(op);
+      if(op.preflight&&!ready(await locate(op.preflight),op.preflight))throw Error('找不到可上场的队员，请检查筛选、占用和组队限制');
       const cell=type==='add'||type==='replace'?await locate(uid):slots()[before.indexOf(uid)];
       check();
       const different=row=>row.length!==size||row.some((uid,i)=>uid!==before[i]);
@@ -465,17 +505,29 @@
       if(type==='add'&&slots()[to]?.matches('.evt-gone')&&!picker.querySelector('#evt-foot')&&
          !before.some(Boolean)&&cell.closest('#evt-pc'))dragOnly=true;
       let tapped=false;
-      if(type!=='move'&&type!=='replace'&&!dragOnly){
+      if(type!=='move'&&(type!=='replace'||op.tap)&&!dragOnly){
         if(!tapEl(cell,check))throw Error('队员状态已变化，请点继续换队');
         check();
-        tapped=changed()||await waitSlots(picker,changed,60)||changed();
-        if(!tapped)dragOnly=true;
+        if(changed())tapped=true;
+        else{
+          // Modern EventTeam mounts #evt-go even outside battle. Only
+          // older drag-only grids need a tap-to-drag compatibility probe.
+          const native=!!picker.querySelector('#evt-go');
+          tapped=await waitSlots(picker,changed,native?260:60)||changed();
+          check();
+          if(!tapped&&native)throw Error('游戏尚未确认换队，请核对队伍');
+          if(!tapped)dragOnly=true;
+        }
       }
       if(!tapped){
         check();
         if(!ready(cell,uid))continue;
+        // EventTeam rebuilds the entire row and animates just the last
+        // dropped member. Do not inspect every slot on each replacement.
+        if(lastDrop>=0)settleSlotMotion([slots()[lastDrop]]);
         await drag(cell,to,step,changed,type);
       }
+      lastDrop=tapped||type==='remove'?-1:to;
       if(settle)await settle();
       // Give inputs, cancellation, paint and save receipts a turn on slow
       // devices. Check the entire expected lineup again after yielding.
@@ -544,12 +596,7 @@
         if(signature()!==sig)continue;
         if(!cell||cell.classList.contains('away')||cell.classList.contains('ug-out'))throw Error('无法选入 '+label+'，请检查占用或地区限制');
         if(!cell.isConnected||cell.dataset.uid!==uid)continue;
-        // Native reorder animations keep the old coordinates for the next
-        // pointer event. Finish only the moving party slots before measuring.
-        for(const slot of slots())for(const motion of slot.getAnimations?.()||[]){
-          if(motion.playState!=='running'||!motion.effect?.getKeyframes().some(k=>k.transform))continue;
-          if(Number.isFinite(motion.effect.getComputedTiming().endTime))motion.finish();
-        }
+        settleSlotMotion(slots());
         const dst=remove?document.querySelector('#screen-team.active #pc-grid'):slots()[to];
         if(!dst)throw Error('目标位置已变化');
         onChange();

@@ -19,6 +19,7 @@ function verify(name,goal,other,{size=6,swap=false,daily=false,loan='',blocks=[]
  const legalTeam=ms=>legal(ms.map(x=>x.u).join(''));
  const end=(s,u)=>!daily||side(u)?s.length:[...s].filter(x=>!side(x)).length;
  const seat=(s,i)=>!daily||i+1===end(s,s[i])||[...s].filter(x=>side(x)===side(s[i])).length<(side(s[i])?4:2);
+ const tapKey=!daily&&!swap&&!loan&&goal.length===size?m=>m.u.toLowerCase():null;
  const target=[...goal],dist=new Map([[goal,0]]),queue=[goal];
  let steps=0,bad=0,max=0,examples=[];
  for(const s of queue){
@@ -38,7 +39,7 @@ function verify(name,goal,other,{size=6,swap=false,daily=false,loan='',blocks=[]
    let cur=s;
    const actions=[];
    while(cur!==goal){
-     const [op]=planEventOps([...cur.padEnd(size)].map(u=>u.trim()),target,members,{},{legalTeam,swap,daily});
+     const [op]=planEventOps([...cur.padEnd(size)].map(u=>u.trim()),target,members,{},{legalTeam,swap,daily,tapKey});
      assert(op&&actions.length<20,JSON.stringify({name,s,cur,actions}));
      const {uid:u,to:i,type}=op;
      const j=cur.indexOf(u);
@@ -48,6 +49,7 @@ function verify(name,goal,other,{size=6,swap=false,daily=false,loan='',blocks=[]
        cur=swap?exchange(cur,i,j):insert(drop(cur,j),i,u);
      }else if(type==='replace'){
        assert(j<0&&goal.includes(u)&&i<cur.length&&!goal.includes(cur[i])&&side(u)===side(cur[i])&&seat(cur,i));
+       if(op.tap&&!daily)assert(borrow(u)&&borrow(cur[i])||!legal(cur[i]+u));
        cur=put(cur,i,u);
      }else if(type==='remove'){
        assert(j===i&&!goal.includes(u));cur=drop(cur,j);
@@ -75,7 +77,12 @@ verify('partial-conflict','abcdef','A23',{blocks:['aA']});
 verify('loan','abcdeg','12h',{loan:'gh'});
 verify('short','abcd','123');
 verify('party','abcdef','123',{swap:true});
+verify('party-forms','abcdef','ABC',{swap:true,blocks:['aA','bB','cC']});
+verify('two-blockers','abcdef','AB1',{blocks:['aA','aB','bA']});
+verify('borrowed-form','abcdeg','A1h',{loan:'gh',blocks:['gA','ah']});
+verify('underground','abg','12h',{size:3,loan:'gh'});
 verify('short-party','abcd','123',{swap:true});
 verify('daily','abghij','12kl',{daily:true,loan:'ghijkl'});
+verify('daily-forms','abghij','12kl',{daily:true,loan:'ghijkl',blocks:['ak','1h']});
 verify('daily-short','abgh','12klm',{daily:true,loan:'ghklm'});
 assert.equal(failures,0,'every eligible transition must match BFS');
