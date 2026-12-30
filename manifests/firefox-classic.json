@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "6.5.45",
-  "description": "首领自动离线捕获能等刚保存的进度读完再启动。筛选更快，结果显示实际用时、核实过的普通传说投球数，保留游戏报告。",
+  "version": "6.5.46",
+  "description": "离线捕获点空白不中断，暂停后继续倒数，可恢复。刷新前可选单次或连续，也可只计时。另修复满级升阶和换位、地下四队补车头，交换可优先补图鉴。",
   "browser_specific_settings": {
     "gecko": {
       "id": "{b527ddfa-b202-4855-9cf2-3094e3c1ab10}",
