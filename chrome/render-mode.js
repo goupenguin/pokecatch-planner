@@ -291,6 +291,13 @@ globalThis.PCP.renderMode519=function({dead,onVis,syncWatch,state}){
     html[data-pcp-boost579] :is(.ot-link-row,.ot-dr-list>*){content-visibility:auto;contain-intrinsic-block-size:auto 56px;contain:layout style}
     html[data-pcp-boost579] #shop-grid :is(.shop-item,.sh-card){content-visibility:auto;contain-intrinsic-block-size:auto 76px;contain:layout style}
     html[data-pcp-boost579] body:not(.mon-sorting) :is(#pc-grid,#evt-pc,#pen-grid) .pc-cell:not(.dragging):not(.lifted){content-visibility:auto;contain-intrinsic-block-size:auto 96px}
+    /* VGrid positions four rows per block with its own spacer. Skip whole
+       buffer blocks during a relayout. Leave room for the last row's labels
+       and keep native dragging and search animations outside containment. */
+    @supports (overflow-clip-margin:36px) and (contain-intrinsic-block-size:auto 384px){
+      html[data-pcp-boost579] body:not(.mon-sorting) #screen-team[data-pcp-grid697] #pc-grid:not(.vg-flat)>.vg-block{
+        content-visibility:auto;contain-intrinsic-block-size:auto 384px;overflow-clip-margin:36px}
+    }
     html[data-pcp-boost579].no-bg body::before{animation:none!important;will-change:auto!important}
     html[data-pcp-boost579].no-glass :is(.modal-root,.evt-pick-back,.arena-hud,.arena .adv-controls,.sb-pill,.fx-skip,#screen-adventure .newsbar,.weather-strike,.weather-fx,[data-pcp=minbar]){backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
     html[data-pcp-boost579].no-weather :is(.season-fx,.season-fx i,canvas.weather-fx){display:none!important;visibility:hidden!important;animation:none!important}

@@ -95,12 +95,26 @@ async function race(style){
   wait.shift()();await tick();
   assert.equal(applied.at(-1)[0],7);
 }
+async function unavailable(style,throws){
+  const {ctx,traffic,applied,wait}=create(style);
+  const api=ctx.browser||ctx.chrome,store=api.storage;
+  if(throws)Object.defineProperty(api,'storage',{configurable:true,get(){throw Error('reloading')}});
+  else delete api.storage;
+  ctx.PCP_ONREADY();ctx.PCP_REFRESH();await tick();
+  assert.deepEqual(traffic,[]);assert.deepEqual(applied,[]);
+  Object.defineProperty(api,'storage',{configurable:true,value:store});
+  ctx.PCP_ONREADY();await tick();
+  assert.equal(wait.length,1,'storage available again');
+  wait.shift()();await tick();
+  assert.deepEqual(applied,[[1,'disk']]);
+}
 (async()=>{
   for(const style of ['promise','callback']){
     const n=await boot(style,'keys');
     for(const mode of ['legacy','reject','throw'])await boot(style,mode);
     await boot(style,'keys',true);
     if(!baseline)await boot(style,'keys',false,true);
+    if(!baseline)for(const throws of [false,true])await unavailable(style,throws);
     await race(style);
     console.log('PASS',style,baseline?'baseline':'current','boot bytes',n,'startup, reverse refresh, removal and live account');
   }

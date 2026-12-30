@@ -105,6 +105,12 @@ async function check(page){
           if(rect(child).bottom>top+0.5)reasons.add('level, experience or sprite hidden');
         }
         if((css.contentVisibility==='auto'||css.contain.includes('paint'))&&px(css.overflowClipMargin)+r.bottom<edge)reasons.add('paint clipped');
+        const block=el.closest('.vg-block');
+        if(block&&getComputedStyle(block).contentVisibility==='auto'){
+          const margin=px(getComputedStyle(block).overflowClipMargin),b=rect(block);
+          if(!Number.isFinite(margin)||b.bottom+margin<edge)reasons.add('last row clipped');
+          if(block.checkVisibility?.({contentVisibilityAuto:true})===false)reasons.add('visible block skipped');
+        }
         if(tag&&(rect(tag).top<bottom-0.5||tag.scrollWidth>tag.clientWidth+1||getComputedStyle(tag).pointerEvents!=='none'))reasons.add('taste overlap');
         const next=cells.find(x=>rect(x).top>r.bottom+1);
         if(next&&rect(next).top<edge-0.5)reasons.add('next row collision');
@@ -120,7 +126,11 @@ async function check(page){
         if(b.top<r.bottom-0.5||b.bottom>rect(document.getElementById('team-slots')).bottom+0.5)reasons.add('team badge outside row');
         if(got.some(x=>rect(x).top>=r.bottom-0.5&&rect(x).top<b.bottom-0.5))reasons.add('team row collision');
       }
-      return {n:cells.length,team:got.length,reasons:[...reasons]};
+      const grid=document.getElementById('pc-grid');
+      const marked=Array.from(grid.querySelectorAll('.pcp-tb679'),tag=>tag.parentElement);
+      if(!t&&marked.length)reasons.add('hidden taste tags left behind');
+      if(t&&marked.some(el=>!el.dataset.pcpNativeScore))reasons.add('unscored buffer cell tagged');
+      return {n:cells.length,team:got.length,marked:marked.length,reasons:[...reasons]};
     },taste);
     assert.ok(geo.n>0&&geo.team===6,JSON.stringify(geo));
     assert.deepEqual(geo.reasons,[],name+' '+phase+' '+JSON.stringify(geo));
@@ -185,7 +195,11 @@ async function check(page){
     return {end:read697(end),bottom:end.getBoundingClientRect().bottom,h:innerHeight};
   });
   assert.ok(bottom.end.every(Boolean)&&bottom.bottom<=bottom.h+1,JSON.stringify(bottom));
-  await page.screenshot({path:'dist/'+name+'-end.png'});
+  await snap('end',true);
+  // Exercise the boundary of adjacent virtual blocks far from the sticky
+  // controls, with a large backwards jump and no intermediate scroll events.
+  await grid.evaluate(el=>window.scrollBy(0,el.getBoundingClientRect().top+el.clientHeight/2));
+  await snap('middle',true);
   await move();await settle(true);
   const search=page.locator('#screen-team #pc-search');
   await search.fill('杰尼龟');await move();await settle(true);

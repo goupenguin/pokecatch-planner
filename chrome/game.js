@@ -19847,17 +19847,35 @@ const now=Date.now();
     if(!node.firstElementChild)return;
     for(const cell of node.querySelectorAll(slots?'.pc-cell,.slot':'.pc-cell'))visit(cell);
   }
+  // Scores and taste badges address the same cells. Keep positions, not
+  // members: an XP-only snapshot can reuse the order with new records.
+  const teamPositions724=new WeakMap();
+  function positions724(mons,box=PCP.quickBox693(mons)){
+    if(!box)return;
+    let positions=teamPositions724.get(box);
+    if(!positions){
+      positions=new Map();
+      for(let i=0;i<mons.length;i++)positions.set(String(mons[i].u),i);
+      teamPositions724.set(box,positions);
+    }
+    return positions;
+  }
+  // VGrid also mounts several screens of buffer rows. Share the score
+  // observer's sample with the optional taste labels, including after search.
+  const visibleCells724=new Set();
+  let tasteView724;
   // Box: only score intersecting cells, never scan or simulate the entire collection.
   (() => {
-    let host,io,frame=0,scrollTimer=0,index,byMons,byUid,loading,paintMons=null,paintDex;
-    const observed=new Set(),visible=new Set(),pending697=new Set();
+    let host,io,frame=0,scrollTimer=0,index,loading,paintMons=null,paintDex;
+    const observed=new Set(),visible=visibleCells724,pending697=new Set();
     const cleanup=()=>{
       io?.disconnect();layout.disconnect();motion697.disconnect();
       if(scrollTimer){cancelRaw588(scrollTimer);scrollTimer=0}
       offGlobal588(window,'scroll',onScroll,true);
       for(const el of observed)el.removeAttribute('data-pcp-native-score');
+      tasteView724?.(null,visible);
       teamPtrResume680.delete(queue);
-      observed.clear();visible.clear();pending697.clear();host=null;byMons=null;byUid=null;index=null;paintMons=null;paintDex=null;
+      observed.clear();visible.clear();pending697.clear();host=null;index=null;paintMons=null;paintDex=null;
       if(frame){cancelAnimationFrame(frame);frame=0}
     };
     // The number of registered shinies can stay constant when a region changes.
@@ -19887,7 +19905,8 @@ const now=Date.now();
       if(!host?.isConnected)return;
       let moved=false;
       const drop=el=>{
-        observed.delete(el);visible.delete(el);pending697.delete(el);
+        observed.delete(el);pending697.delete(el);
+        if(visible.delete(el))tasteView724?.(null,[el]);
         el.removeAttribute('data-pcp-native-score');
         moved=true;
       };
@@ -19924,7 +19943,6 @@ const now=Date.now();
       }
       const box=PCP.quickBox693(s.mons);
       if(paintMons!==box||!sameDex693(s.dexShiny))for(const el of visible)pending697.add(el);
-      if(byMons!==box){byMons=box;byUid=new Map(s.mons.map(m=>[String(m.u),m]))}
       paintMons=box;paintDex=s.dexShiny||[];
       const cells=[];
       for(const el of pending697){
@@ -19934,7 +19952,8 @@ const now=Date.now();
       }
       if(pending697.size)queue();
       if(!cells.length)return;
-      const members=cells.map(el=>byUid.get(el.dataset.uid)).filter(Boolean);
+      const positions=positions724(s.mons,box);
+      const members=cells.map(el=>s.mons?.[positions?.get(el.dataset.uid)]).filter(Boolean);
       if(!members.length){
         for(const el of cells)el.removeAttribute('data-pcp-native-score');
         return;
@@ -19942,7 +19961,7 @@ const now=Date.now();
       index??=PCC.scoreIndex(window.PCGIANT_GLOBAL);
       const {scores}=index(members,PCC.shinyCtx(s),true);
       for(const el of cells){
-        const m=byUid.get(el.dataset.uid),v=m&&scores.get(m.u);
+        const m=s.mons[positions.get(el.dataset.uid)],v=m&&scores.get(m.u);
         if(!v){el.removeAttribute('data-pcp-native-score');continue}
         const tip='潜'+v.base.toFixed(0)+' 培'+v.training.toFixed(0);
         if(el.dataset.pcpNativeScore!==tip)el.dataset.pcpNativeScore=tip;
@@ -19957,12 +19976,20 @@ const now=Date.now();
         // Disconnect right after sampling so 800 observed cells do not force
         // Blink to recompute intersections on every animation frame while idle.
         io?.disconnect();
+        const enter=[],leave=[];
         for(const {target,isIntersecting} of entries){
           if(!observed.has(target))continue;
-          if(isIntersecting){if(!visible.has(target)){visible.add(target);pending697.add(target)}}
-          else{visible.delete(target);pending697.delete(target);target.removeAttribute('data-pcp-native-score')}
+          if(isIntersecting){if(!visible.has(target)){visible.add(target);pending697.add(target);enter.push(target)}}
+          else if(visible.delete(target)){
+            pending697.delete(target);target.removeAttribute('data-pcp-native-score');leave.push(target);
+          }
         }
-        queue();
+        if(enter.length||leave.length)tasteView724?.(enter,leave);
+        // A previously scored row can reappear when a quick list closes.
+        // The observer has just sampled the layout. Reuse the current score
+        // index now, without a second animation frame for the same row.
+        if(!frame&&paintMons&&enter.length&&pending697.size<=48)paint();
+        else queue();
       });
       onGlobal588(window,'scroll',onScroll,{passive:true,capture:true});
       motion697.observe(host,{attributes:true,attributeOldValue:true,attributeFilter:['class']});
@@ -19971,17 +19998,19 @@ const now=Date.now();
       sampleVis();
     }
     onWin('resize',onScroll);
-    onWin('pcp-quick-layout',onScroll);
+    // The quick list has just changed size. Recheck the exposed row in this
+    // layout cycle, independently of the ordinary scroll throttle.
+    onWin('pcp-quick-layout',sampleVis);
     watchScreen('screen-team',bind,'#pc-grid');
     onWin('pcp-save-ready',queue);onWin('pcp-afk',bind);
   })();
   // PLAN679: Native #screen-team embryo quick-filter capsules + opt-in taste badges
   (()=>{
-    let bar=null,tray=null,activeTab='',pickedUid='',tasteBadgeOn=false,goalMode='live1',qData=null,qLoading=null,qFrame=0,lastSig='',byUid=new Map();
+    let bar=null,tray=null,activeTab='',pickedUid='',tasteBadgeOn=false,goalMode='live1',qData=null,qLoading=null,qFrame=0,lastSig='';
     let tasteScope680='',tasteCache680=new WeakMap(),deferredQuick680=false,modalCloseObs680=null;
     let groups693=null,groupBox693=null,groupScope693='',goalRead693=0,quickOwner693='',grid693,slots693;
     let surplusBox693=null,surplusScope693='';
-    let pick695=null,shown695=null,rowHTML695='';
+    let pick695=null,shown695=null;
     try{tasteBadgeOn=localStorage.getItem('pcpPcTaste679')==='1'}catch(err){swallow588('filter.read',err)}
     const FLAV679={atk:'辣',spa:'涩',spd:'苦',def:'酸',spe:'甜'};
     const esc679=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -20078,6 +20107,10 @@ const now=Date.now();
       }
       screen.dataset.pcpGrid697=mode;
     }
+    function clearGroups724(){
+      groups693=groupBox693=surplusBox693=shown695=null;
+      groupScope693=surplusScope693=lastSig='';
+    }
     function teardownQuick(){
       releaseGrid701?.();
       barSize694?.disconnect();
@@ -20088,7 +20121,7 @@ const now=Date.now();
       clearCellMarks();
       bar?.remove();bar=null;tray=null;lastSig='';tasteCache680=new WeakMap();
       pick695=shown695=null;
-      goalRead693++;groups693=groupBox693=surplusBox693=grid693=slots693=null;byUid.clear();
+      goalRead693++;clearGroups724();grid693=slots693=null;
       document.getElementById('pcp-q679-style')?.remove();
     }
     cleanup588(teardownQuick);
@@ -20129,7 +20162,14 @@ const now=Date.now();
       const screen=document.querySelector('#screen-team.active');
       if(!screen)return;
       const s=saveSnapshot,care=qData?.care;
-      const cells=changed||screen.querySelectorAll('#pc-grid .pc-cell[data-uid],#team-slots .slot.filled[data-uid]');
+      const positions=tasteBadgeOn&&care?positions724(s?.mons):null;
+      // A pick also outlines a matching cell before it scrolls into view.
+      // Keep the six team slots marked even when the box fills the screen.
+      const virtual=typeof IntersectionObserver==='function';
+      const cells=changed||(pickedUid||!virtual
+        ?screen.querySelectorAll('#pc-grid .pc-cell[data-uid],#team-slots .slot.filled[data-uid]')
+        :[...visibleCells724,...screen.querySelectorAll('#team-slots .slot.filled[data-uid]')]);
+      if(!changed&&!pickedUid)for(const el of screen.querySelectorAll('[data-pcp-pick679]'))el.removeAttribute('data-pcp-pick679');
       if(!changed)deferredCells697=false;
       for(const cell of cells){
         if(changed&&(!cell.isConnected||!screen.contains(cell)))continue;
@@ -20137,15 +20177,15 @@ const now=Date.now();
         if(pickedUid&&uid===pickedUid){
           if(cell.dataset.pcpPick679!=='1')cell.setAttribute('data-pcp-pick679','1');
         }else if(cell.hasAttribute('data-pcp-pick679'))cell.removeAttribute('data-pcp-pick679');
+        if(virtual&&cell.classList.contains('pc-cell')&&!visibleCells724.has(cell))continue;
         let tag=cell.querySelector(':scope > [data-pcp-taste679]');
         if(!tasteBadgeOn){tag?.remove();continue}
-        const m=byUid.get(uid),info=m&&care?tasteInfo680(m,s,care):null;
+        const m=positions&&s.mons[positions.get(uid)],info=m&&care?tasteInfo680(m,s,care):null;
         if(!info){tag?.remove();continue}
         if(!tag){
           tag=document.createElement('i');
           tag.setAttribute('data-pcp-taste679','');
           tag.className='pcp-tb679';
-          if(!cell.classList.contains('pc-cell')&&getComputedStyle(cell).position==='static')cell.style.position='relative';
           cell.append(tag);
         }
         if(tag.textContent!==info.txt)tag.textContent=info.txt;
@@ -20153,6 +20193,13 @@ const now=Date.now();
         if(tag.title!==info.tip)tag.title=info.tip;
       }
     }
+    tasteView724=(enter,leave)=>{
+      if(!tasteBadgeOn)return;
+      for(const el of leave)el.querySelector(':scope > [data-pcp-taste679]')?.remove();
+      if(!enter?.length)return;
+      if(quickBusy680()){deferredCells697=true;deferQuick680();return}
+      stampVisibleCells(enter);
+    };
     function bindGridObs(screen){
       gridObs.disconnect();
       if(!screen||(!tasteBadgeOn&&!pickedUid)){deferredCells697=false;return}
@@ -20164,10 +20211,9 @@ const now=Date.now();
     function quickGroups693(s){
       const sp=qData.species?.sp||{},care=qData.care,gems=s.under?.gems||{};
       const rankup=[],taste5=[],train=[];
-      byUid=new Map();
       for(let i=0;i<s.mons.length;i++){
         const m=s.mons[i];
-        const uid=String(m.u);byUid.set(uid,m);
+        const uid=String(m.u);
         const nm=sp[m.i]?.n||('#'+m.i);
         if(m.l>=100&&m.r<5&&(!m.w||m.w==='box')&&typeof PCC?.gemTier==='function'&&PCC.gemTier(m.i)!=null){
           const keys=PCC.gemKeys(m.i,qData);
@@ -20234,6 +20280,9 @@ const now=Date.now();
           #screen-team[data-pcp-grid697="taste"] #pc-grid .pc-cell>.pcp-tb679{
             inset:calc(100% + 18px) -2px auto;padding:0 1px;text-align:center;line-height:13px}
           #screen-team[data-pcp-grid697="taste"] #team-slots{row-gap:23px;padding-bottom:19px}
+          /* Use the client's own positioning when present. Do not flush
+             layout once per slot between inserting two badges. */
+          :where(#screen-team[data-pcp-grid697="taste"] #team-slots>.slot.filled){position:relative}
           #screen-team[data-pcp-grid697="taste"] #team-slots>.slot.filled{overflow:visible}
           #screen-team[data-pcp-grid697="taste"] #team-slots>.slot.filled>.pcp-tb679{
             inset:auto 0 -20px;margin-inline:auto;width:max-content}
@@ -20243,7 +20292,7 @@ const now=Date.now();
         document.head.append(css);
       }
       if(!bar||!bar.isConnected){
-        lastSig=rowHTML695='';shown695=null;
+        lastSig='';shown695=null;
         bar=document.createElement('div');bar.dataset.pcp='pc-quick679';bar.className='pcp-q679';
         const row=document.createElement('div');row.className='pcp-q679-bar';
         tray=document.createElement('div');tray.className='pcp-q679-tray';tray.hidden=true;
@@ -20294,13 +20343,13 @@ const now=Date.now();
       if(quickOwner693!==owner){
         releasePick695(search,true);
         quickOwner693=owner;goalRead693++;goalMode='live1';activeTab=lastSig='';
-        groups693=groupBox693=surplusBox693=null;byUid.clear();clearCellMarks();readGoal(owner);
+        clearGroups724();clearCellMarks();readGoal(owner);
       }
       if(bar.dataset.owner!==owner)bar.dataset.owner=owner;
       if(!s?.mons?.length||!owner){
         screen.removeAttribute('data-pcp-grid697');
-        lastSig=rowHTML695='';shown695=null;bar.firstElementChild.textContent='⚡ 胚子快筛读取中…';tray.replaceChildren();tray.hidden=true;
-        gridObs.disconnect();byUid.clear();groups693=groupBox693=surplusBox693=null;clearCellMarks();return;
+        lastSig='';shown695=null;bar.firstElementChild.textContent='⚡ 胚子快筛读取中…';tray.replaceChildren();tray.hidden=true;
+        gridObs.disconnect();clearGroups724();clearCellMarks();return;
       }
       if(!qData){loadQuickData().then(queueQuick);bar.firstElementChild.textContent='⚡ 胚子快筛加载资料中…';return}
       layoutGrid701(screen,grid,tasteBadgeOn?'taste':'score');
@@ -20355,13 +20404,27 @@ const now=Date.now();
         ['rankup',`💎 可升阶 ${rankup.length}`],
         ['taste5',`🍬 5阶缺口味 ${taste5.length}`],
         ['train',`📈 有阶未满 ${train.length}`],
-        ['surplus',`✨ 多余闪 ${goalMode?surplus.length:goalMode===null?'读取中':'重试'}`]
+        ['surplus',`✨ 多余闪 ${goalMode?surplus.length:goalMode===null?'读取中':'重试'}`],
+        ['tb','🏷️ 口味标']
       ];
-      const rowHTML=
-        tabs.map(([k,lbl])=>`<button type="button" class="pcp-q679-cap" data-qtab679="${k}" aria-pressed="${activeTab===k}">${lbl}</button>`).join('')+
-        `<button type="button" class="pcp-q679-cap tb" data-qtab679="tb" aria-pressed="${tasteBadgeOn}" title="在格子左下角显示推荐口味与进度">🏷️ 口味标</button>`+
-        ((pickedUid||search.value)?`<button type="button" class="pcp-q679-cap" data-qtab679="clear">✕ 清空筛选</button>`:'');
-      if(rowHTML!==rowHTML695){bar.firstElementChild.innerHTML=rowHTML;rowHTML695=rowHTML}
+      // Keep focus and the next keystroke on the same control. Only the
+      // trailing clear button is conditional, so the other positions are fixed.
+      const row=bar.firstElementChild;
+      if(!row.firstElementChild)row.textContent='';
+      if(pickedUid||search.value)tabs.push(['clear','✕ 清空筛选']);
+      for(const [i,[k,label]] of tabs.entries()){
+        let cap=row.children[i];
+        if(!cap){
+          cap=document.createElement('button');cap.type='button';cap.dataset.qtab679=k;
+          cap.className='pcp-q679-cap'+(k==='tb'?' tb':'');
+          if(k==='tb')cap.title='在格子下方显示推荐口味与进度';
+          row.append(cap);
+        }
+        if(cap.textContent!==label)cap.textContent=label;
+        const pressed=String(k==='tb'?tasteBadgeOn:activeTab===k);
+        if(k!=='clear'&&cap.getAttribute('aria-pressed')!==pressed)cap.setAttribute('aria-pressed',pressed);
+      }
+      if(row.childElementCount>tabs.length)row.lastElementChild.remove();
       const list=activeTab?groups[activeTab]:null;
       tray.hidden=!activeTab;
       if(!activeTab&&tray.firstChild)tray.replaceChildren();
@@ -20389,9 +20452,15 @@ const now=Date.now();
     }
     watchScreen('screen-team',syncQuickPage694,'.pc-filters,#pc-grid');
     // watchScreen remounts on return, including saves received on other pages.
-    onWin('pcp-save-ready',()=>{
-      if(!document.hidden&&!paused&&!pureAFK&&el588('screen-team')?.classList.contains('active'))queueQuick();
-    });
+    function quickSave724(){
+      if(!document.hidden&&!paused&&!pureAFK&&el588('screen-team')?.classList.contains('active')){queueQuick();return}
+      // Preserve the search and current tab for a return to the same team.
+      // Release obsolete lists while away without rebuilding a hidden grid.
+      if(groupBox693&&(PCP.quickBox693(saveSnapshot?.mons)!==groupBox693||
+         quickOwner693!==PCP.ugOwner(saveSnapshot)))clearGroups724();
+    }
+    onWin('pcp-save-ready',quickSave724);
+    onWin('pcp-lock-ready',quickSave724);
     onGlobal588(document,'input',e=>{
       if(e.isTrusted&&e.target?.id==='pc-search'&&bar?.isConnected&&e.target.closest('#screen-team.active')){
         pick695=null;pickedUid='';queueQuick();

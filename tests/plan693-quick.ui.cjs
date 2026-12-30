@@ -49,7 +49,11 @@ async function prepare(p){
       .replace('function syncQuick(){','function syncQuick(){work693.render++;')
       .replaceAll('for(let i=0;i<s.mons.length;i++){','for(let i=0;i<s.mons.length;i++){work693.scanned++;');
     assert.ok(section.includes('work693.scanned++')&&section.includes('work693.render++'));
-    return add({content:source.slice(0,start).replace('byUid=new Map(s.mons.map(', 'work693.score+=s.mons.length;byUid=new Map(s.mons.map(')+section+source.slice(end)});
+    const prefix=source.slice(0,start)
+      .replace('byUid=new Map(s.mons.map(', 'work693.score+=s.mons.length;byUid=new Map(s.mons.map(')
+      .replace('teamPositions724.set(box,positions);','work693.score+=mons.length;teamPositions724.set(box,positions);');
+    assert.ok(prefix.includes('work693.score+='),'missing index instrumentation');
+    return add({content:prefix+section+source.slice(end)});
   };
 }
 async function run(page){

@@ -23,7 +23,7 @@ function loadPlaywright() {
 }
 
 const pw = loadPlaywright();
-const root = path.resolve(__dirname, '../chrome');
+const root = path.resolve(process.env.CHROME515 || path.resolve(__dirname, '../chrome'));
 const distDir = path.resolve(__dirname, '../dist');
 fs.mkdirSync(distDir, { recursive: true });
 
@@ -277,7 +277,7 @@ async function verifyPanelOnViewport(browser, srv, engine, width, height) {
   const port = srv.address().port;
   const page = await browser.newPage({ viewport: { width, height }, hasTouch: width <= 820 });
   const errors = [];
-  page.on('pageerror', e => errors.push(e.message));
+  page.on('pageerror', e => errors.push(e.stack || e.message));
   try {
     await page.goto(`http://127.0.0.1:${port}/planner.html`, { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => window.PCP_APP?.setSnap);
