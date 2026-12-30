@@ -610,13 +610,13 @@ function setPaused(value,persist=true){
   window.dispatchEvent(new CustomEvent('pcp-pause',{detail:paused}));
 }
 window.__pcpSetPaused=setPaused;
-// The snapshot publisher is installed by the panel module below.
-let publishPanel655=null;
+// Opening and expanding share one read, including the quiet-to-full upgrade.
+let readPanel655=null;
 function setPanelActive(value){
   panelActive=!!value;
   if(!panelActive||paused)obsEach('suspend');
   else {
-    if(typeof offerSave==='function'&&!offerSave('panel',false)&&saveApplied===saveSequence)publishPanel655?.(true);
+    readPanel655?.('panel');
     for(const job of timers.values())if(job.repeat&&!job.hud)job.next=Date.now()+job.period;
     obsEach('resume');
   }
@@ -1959,6 +1959,19 @@ function logXp(s){if(!dueLog110('pcpXpLog',s))return;stGet('pcpXpLog',true).then
 function logGain(s){if(!dueLog110('pcpGainLog',s))return;stGet('pcpGainLog',true).then(o=>{if(!o)return;noteLog110('pcpGainLog',o.pcpGainLog);const L=PCR.gainPush(o.pcpGainLog,s);if(L)stSet({pcpGainLog:L})}).catch(()=>{})}
 // 0.2.9.3 省电：存档内容没变就不再写一遍（以前每 5 分钟都写，规划器、底栏、提醒都会跟着整页重算一次）
 let lastSig='',lastPublished=0,publishPending=false,lastMinute435=0,publishRevision655=0;
+// Track actual storage notifications. The previous in-memory copy may still
+// be visible while a write is pending. Never start a second write for that.
+let panelCopyChanged704=false;
+window.__pcpOnCh((c,area)=>{if(area==='local'&&c.pcpSnap)panelCopyChanged704=true});
+function panelCopyMissing704(s,program){
+  if(!panelCopyChanged704||!panelActive||document.hidden||dead()||tabOwner.blocked||conflict103())return false;
+  const copy=MEM.pcpSnap;
+  if(!copy||!PCP.sameSaveOwner702(copy.seed,s.seed)||copy._sig!==saveSig||
+     !Array.isArray(copy.mons)||copy.mons.length!==s.mons?.length||
+     !!copy.eggServer!==!!s.eggServer||PCP.programKey106(copy.program8)!==program)return true;
+  panelCopyChanged704=false;
+  return false;
+}
 const panelGate123=PCP.panelGate123(),field123=PCP.fieldMeter123();
 onWin('pcp-pause',field123.reset);onWin('pagehide',field123.reset);
 onWin('offline',field123.reset);
@@ -1973,7 +1986,7 @@ function publishSnapshot(force=false){
   const file=program8(),program=PCP.programKey106(file),key8=saveSig+'|'+program+(s.eggServer?'|serverEgg':'');
   s.program8=file;
   const minute435=Math.floor((s.savedAt435||0)/60000);
-  if(key8===lastSig){
+  if(key8===lastSig&&!((force||publishPending)&&panelCopyMissing704(s,program))){
     if(minute435!==lastMinute435&&(force||panelActive)){
       const clock=PCP.saveClock435(s);
       if(clock){stSet({pcpSaveClock435:clock});lastMinute435=minute435}
@@ -1993,11 +2006,12 @@ function publishSnapshot(force=false){
   // Reopen/refresh may retry a rejected write even with an identical save.
   // Do not schedule a timer or invalidate a newer trainer's successful write.
   const revision=++publishRevision655;
+  panelCopyChanged704=false;
   stSet({pcpSnap:{...s,program8:file}},()=>{
     if(revision===publishRevision655){lastSig='';lastMinute435=0}
   });
 }
-publishPanel655=publishSnapshot;
+readPanel655=read;
 refreshDay103=f=>{
   if(f&&saveSnapshot&&!pureAFK&&!saveSnapshot.lockOnly&&saveApplied===saveSequence){
     const k=saveSig+'|'+PCP.programKey106(f);
@@ -3558,7 +3572,17 @@ loadDataOnce('wild').then(data=>{
     observe();
   }
 }).catch(error=>console.warn('[PC规划器] 培育屋倒计时',error));
-function read(why){if(paused)return null;publishPending=true;const changed=offerSave(why,false);if(!changed&&saveApplied===saveSequence){publishPending=false;publishSnapshot(true);return saveSnapshot}return null}
+function read(why){
+  if(paused||feedBusy576)return null;
+  const raw=rawSave();
+  if(!raw)return null;
+  publishPending=true;
+  if(offerSave(why,false,raw)||saveApplied!==saveSequence)return null;
+  publishPending=false;
+  if(raw!==saveRaw)return null;
+  publishSnapshot(true);
+  return saveSnapshot;
+}
 
 // 0.2.9.8 一次性配对链接：#pcp-pair=<配对码>。存进扩展存储（只在本机），马上把地址栏里的码去掉，再让后台同步一次。
 (()=>{try{const m=/(?:^#|&)pcp-pair=([A-Za-z0-9_-]{24,80})(?:&|$)/.exec(location.hash||'');if(!m)return;const code=m[1];const B=globalThis.browser||globalThis.chrome;
@@ -3928,7 +3952,7 @@ function mkHandle(){if(handle)return;handle=document.createElement('div');handle
   handle.addEventListener('dblclick',()=>{PREF.widthPct=42;layout();stSet({pcpPref:{...PREF}})});
   document.documentElement.appendChild(handle)}
 
-function open(force){if(Date.now()-(window.__pcpTlAt||0)<1300)return;if(saving110())setAFK(false);/* 0.4.18：刚点了缩小/关闭的 1.3 秒内任何入口都不准重新打开（防点击穿透） */if(fr&&!fr.isConnected)fr=null;if(paused){try{setPaused(false)}catch(err){swallow588('pause.store',err)}}try{col=false;if(PREF.ball){PREF.ball=false;stSet({pcpPref:{...PREF}})}hideBall()}catch(err){swallow588('panel.open',err)}/* 0.4.9: paused -> auto resume, then open panel */if(!force&&Date.now()<(window.__pcpResettingUntil||0))return;if(fr){if(col)expand();try{if(window.__pcpOpenJump){const j=window.__pcpOpenJump;window.__pcpOpenJump='';setTimeout(()=>{try{fr.contentWindow&&fr.contentWindow.postMessage({pcp:'jump',to:j},'*')}catch(err){swallow588('bridge.panel',err)}},400)}}catch(err){swallow588('bridge.panel',err)}return}try{setPanelActive(true)}catch(err){swallow588('panel.open',err)}col=false;try{read('点了规划')}catch(err){swallow588('panel.open',err)}fr=document.createElement('iframe');fr.setAttribute('data-pcp','panel');const jmp=window.__pcpOpenJump?('&jump='+encodeURIComponent(window.__pcpOpenJump)):'';window.__pcpOpenJump='';const query403='?embed=1&tk='+PCP_TK+'&v='+encodeURIComponent(B.runtime.getManifest().version)+jmp;
+function open(force){if(Date.now()-(window.__pcpTlAt||0)<1300)return;if(saving110())setAFK(false);/* 0.4.18：刚点了缩小/关闭的 1.3 秒内任何入口都不准重新打开（防点击穿透） */if(fr&&!fr.isConnected)fr=null;if(paused){try{setPaused(false)}catch(err){swallow588('pause.store',err)}}try{col=false;if(PREF.ball){PREF.ball=false;stSet({pcpPref:{...PREF}})}hideBall()}catch(err){swallow588('panel.open',err)}/* 0.4.9: paused -> auto resume, then open panel */if(!force&&Date.now()<(window.__pcpResettingUntil||0))return;if(fr){if(col)expand();try{if(window.__pcpOpenJump){const j=window.__pcpOpenJump;window.__pcpOpenJump='';setTimeout(()=>{try{fr.contentWindow&&fr.contentWindow.postMessage({pcp:'jump',to:j},'*')}catch(err){swallow588('bridge.panel',err)}},400)}}catch(err){swallow588('bridge.panel',err)}return}try{setPanelActive(true)}catch(err){swallow588('panel.open',err)}col=false;fr=document.createElement('iframe');fr.setAttribute('data-pcp','panel');const jmp=window.__pcpOpenJump?('&jump='+encodeURIComponent(window.__pcpOpenJump)):'';window.__pcpOpenJump='';const query403='?embed=1&tk='+PCP_TK+'&v='+encodeURIComponent(B.runtime.getManifest().version)+jmp;
 mountPanel517(fr,query403);
   Object.assign(fr.style,{position:'fixed',top:'0',right:'0',height:'100%',zIndex:2147483646,border:'0',background:'#12141c'});
   document.documentElement.appendChild(fr);try{mkHandle()}catch(err){swallow588('panel.open',err)}try{setLabel('关闭')}catch(err){swallow588('panel.open',err)}try{sheetObs.observe(document.head||document.documentElement,{childList:true})}catch(err){swallow588('panel.layout',err)}try{layout()}catch(err){swallow588('panel.layout',err)}try{window.__pcpPlaceReset&&window.__pcpPlaceReset()}catch(err){swallow588('hud.reset',err)}try{window.__pcpBarRefresh&&window.__pcpBarRefresh()}catch(err){swallow588('hud.refresh',err)}}
@@ -15916,13 +15940,56 @@ let liveEta33;
   // 轻量即时读档缓存：游戏 ys() 每 3 秒才写一次 localStorage，而 Mega.drop / restartChapter(qe) 会同步写盘；
   // 仅在 localStorage 原文比 worker 更新时才同步解一次，零重复解析，彻底消除 1000ms 读档延迟与重置后旧 nodes 双重重置风险。
   let arRawStr=null,arRawObj=null;
+  // The game saves once per native gesture. Reuse only a byte-identical
+  // box. Trainer, encounters, occupied slots and loans are live on every read.
+  let readSwitch689=null;
+  function beginSwitchRead689(signal){
+    if(!signal||signal.aborted)return;
+    const marker='@pcp-switch-box';
+    let last,save,encoded,at=-1,misses=0;
+    function parse(raw){
+      if(raw===last)return save;
+      if(save?.trainer?.id&&last.length>=8192&&misses<2){
+        const key=save.fmt===2&&save.mz?'mz':'mons',box=save[key];
+        const rows=key==='mz'?box?.m:box;
+        if(Array.isArray(rows)&&rows.length>60){
+          const prefix='"'+key+'":';
+          if(!encoded){
+            encoded=prefix+JSON.stringify(box);
+            at=last.indexOf(encoded);
+          }
+          const offset=at<0?-1:raw.startsWith(encoded,at)?at:raw.indexOf(encoded);
+          if(offset>=0){
+            const head=raw.slice(0,offset+prefix.length),tail=raw.slice(offset+encoded.length);
+            // Nested fields and escaped or duplicate keys must not impersonate
+            // the root field. Fall back to a full read on any ambiguity.
+            if(!head.includes(marker)&&!tail.includes(marker)&&!head.includes('\\u')&&!tail.includes('\\u')){
+              const next=JSON.parse(head+'"'+marker+'"'+tail);
+              if(next?.[key]===marker&&(key==='mz')===!!(next.fmt===2&&next.mz)&&
+                 next.trainer?.id===save.trainer.id&&next.trainer?.since===save.trainer.since){
+                next[key]=box;
+                at=offset;last=raw;save=next;
+                return save;
+              }
+            }
+          }
+          misses++;
+        }
+      }
+      const next=raw===fullSaveRaw566&&fullSavePlain689?fullSaveObj566:JSON.parse(raw);
+      last=raw;save=next;encoded=null;
+      return save;
+    }
+    readSwitch689=parse;
+    signal.addEventListener('abort',()=>{if(readSwitch689===parse)readSwitch689=null},{once:true});
+  }
   function arReadSave(kickWorker=true,strict=false){
     const raw=rawSave();
     if(!raw)return strict?null:parsedSave();
     if(raw===saveRaw&&saveObject&&saveApplied===saveSequence)return saveObject;
     if(raw===arRawStr&&arRawObj)return arRawObj;
     try{
-      const S=JSON.parse(raw);
+      const S=typeof readSwitch689==='function'?readSwitch689(raw):JSON.parse(raw);
       arRawStr=raw;
       arRawObj={adv:S.adv,roam:S.roam,team:S.team,mega:S.mega,trainer:S.trainer,stats:S.stats,wildN:S.wildN,dex:S.dex,mons:S.mons,mz:S.mz,eventTeams:S.eventTeams,ugLend440:S.fl?PCP.ugLendSave440(S.fl):null,_fresh:true,
         items:PCP.questItems(S),questRoad672:S.road,pension:S.pension,under:S.under,buffs:{roam:S.buffs?.roam},
@@ -16314,12 +16381,16 @@ let liveEta33;
     return count===saved.length&&count>0;
   }
   function slotUid620(slot){return slot&&!slot.classList?.contains('evt-gone')?slot.dataset.uid||'':''}
-  let fullSaveRaw566=null,fullSaveObj566=null;
+  let fullSaveRaw566=null,fullSaveObj566=null,fullSavePlain689=false;
   function readFullSaveForTeam(){
     const raw=rawSave();
     if(raw){
       if(raw===fullSaveRaw566&&fullSaveObj566)return fullSaveObj566;
-      try{const p=JSON.parse(raw),u=PCP&&PCP.unpack?PCP.unpack(p):p;fullSaveRaw566=raw;fullSaveObj566=u;return u}catch(err){swallow588('team.save',err)}
+      try{
+        const p=readSwitch689?readSwitch689(raw):JSON.parse(raw),u=PCP&&PCP.unpack?PCP.unpack(p):p;
+        fullSaveRaw566=raw;fullSaveObj566=u;fullSavePlain689=p===u;
+        return u;
+      }catch(err){swallow588('team.save',err)}
     }
     return parsedSave();
   }
@@ -16735,6 +16806,7 @@ let liveEta33;
     const switchAc679=typeof AbortController==='function'?new AbortController():null;
     let switchStyle679=false;
     if(typeof switchingPicker679!=='undefined')switchingPicker679=picker;
+    if(typeof beginSwitchRead689==='function')beginSwitchRead689(switchAc679?.signal);
     if(switchAc679&&typeof smooth74!=='undefined')try{smooth74?.beginFeed646?.(switchAc679.signal)}catch(err){swallow588('team.render',err)}
     try{
       // The native raid ally button opens on the lending tab. Its PC grid
@@ -17008,11 +17080,14 @@ let liveEta33;
     if(setTeamBusy||busy)return {ok:false,msg:'上一次换队或重置操作还在进行中，请稍候'};
     if(!Array.isArray(uids)||!uids.length||uids.length>6||uids.some(u=>!u)||new Set(uids.map(String)).size!==uids.length)
       return {ok:false,msg:'名单不完整或重复，请重新配队'};
-    const wanted=uids.map(String),S=readFullSaveForTeam();
+    // A full worker reply already contains the ordered party and decoded box.
+    // The equality check covers the entire save, including availability and account.
+    const ack=snapshot20(),current=ack&&saveRaw&&rawSave()===saveRaw?ack:null;
+    const wanted=uids.map(String),S=current?saveObject:readFullSaveForTeam();
     if(ctx.owner219&&ctx.owner219!==PCP.ugOwner(saveSnapshot))return {ok:false,msg:'存档已切换'};
     const why=setTeamBlockWhy(S?.adv);
     if(why)return {ok:false,msg:why};
-    const snap=PCP.slim(S);
+    const snap=current||PCP.slim(S);
     // Only the requested party and saved occupants can take part. Keep
     // duplicate rows for the roster's away/region exclusion checks.
     const relevant=new Set([...wanted,...(S.team||[]).map(String)]);
@@ -17039,6 +17114,7 @@ let liveEta33;
     if(!(lease20=autoTake('set-team',30000)))return {ok:false,msg:'其他操作进行中，请稍后再试'};
     setTeamBusy=true;if(typeof switchingTeam679!=='undefined')switchingTeam679=true;
     const teamAc679=typeof AbortController==='function'?new AbortController():null;
+    beginSwitchRead689(teamAc679?.signal);
     if(teamAc679&&typeof smooth74!=='undefined')try{smooth74?.beginFeed646?.(teamAc679.signal)}catch(err){swallow588('team.render',err)}
     let cancelled=false,search=null,oldQuery='',changed=false;
     const until=Date.now()+24000,partyOwner=owner179(S);
@@ -17075,8 +17151,10 @@ let liveEta33;
       if(clear&&!ctx.roamGuard222){clear.click();await yieldFast566();check()}
       if(oldQuery)await setTeamSetSearch('');
       const result=await globalThis.PCTeamSwitch630.runMainParty({
-        wanted,by,PCC,ids,names,sayProg,check,slots,signature,same,setTeamReadSlots,readFullSaveForTeam,
-        search,large:(S.mons?.length||0)>60,signal:teamAc679?.signal,
+        wanted,by,PCC,ids,names,sayProg,check,slots,signature,same,setTeamReadSlots,
+        // Receipt needs the saved order. Recheck the raw bytes, without unpacking the box again.
+        readFullSaveForTeam:()=>arReadSave(false,true),
+        search,large:snap.mons.length>60,signal:teamAc679?.signal,
         offerSave,sleep,setTeamFindCell,setTeamDrag,onChange:()=>{changed=true}
       });
       if(result?.ok===false)pickerProblem669({message:result.msg});

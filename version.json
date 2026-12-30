@@ -1,11 +1,11 @@
 {
-  "version": "6.5.59",
-  "summary": "地下四队按剩余石板和好友次数选人。拿到最后一块后继续派出。快速重开配队时不采用上次的结果。",
-  "sha256": "63b6293a65cff18c4821319789a3d7aadd81ce9654245c7886bba3a6b28327ce",
-  "firefoxSha256": "90f680f125b6efdac855241b25d8458e060078a2761a42b78f295482aa58cfcf",
-  "userscriptSha256": "c3c7685f8cc97107cdcef558c9cc026eff7772ee41f0f20cd1313522aaf1c41a",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/4f3d46886f89d69a4fe7c0160dc7efb29fc442e5/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/4f3d46886f89d69a4fe7c0160dc7efb29fc442e5/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/4f3d46886f89d69a4fe7c0160dc7efb29fc442e5/pcplanner.user.js",
-  "revision": "4f3d46886f89d69a4fe7c0160dc7efb29fc442e5"
+  "version": "6.5.60",
+  "summary": "总览、培养、图鉴、超级石、交换和首领团战先看目标与缺口，更多选项点开查。交换优先推荐补图鉴或进毕业队的同档异色。打开面板和换队时减少重复读档，换号不沿用旧名单。",
+  "sha256": "5a9ad9086a1dba02d32583501b46e279a0cca1589b76fe99b854bc606ce77130",
+  "firefoxSha256": "d61fcbf8067a4e51c42dd2e91b6c436e83539bb66abbcde1257ef5dfd68e7d2a",
+  "userscriptSha256": "f66cf927727dae4e191bf797ef5378212e94828096320e3d177fa0737e507630",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/1e40971c11048ceb9c7ac8abf5c7d3b6dbd186dd/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/1e40971c11048ceb9c7ac8abf5c7d3b6dbd186dd/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/1e40971c11048ceb9c7ac8abf5c7d3b6dbd186dd/pcplanner.user.js",
+  "revision": "1e40971c11048ceb9c7ac8abf5c7d3b6dbd186dd"
 }

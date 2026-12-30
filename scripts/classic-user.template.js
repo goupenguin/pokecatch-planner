@@ -84,6 +84,7 @@ function update(changes){
   queueMicrotask(()=>{for(const fn of change.listeners)try{fn(changes,'local')}catch{}});
 }
 const localStore={
+  async getKeys(cb){const keys=Object.keys(store);cb?.(keys);return keys},
   async get(q,cb){const out={};for(const k of q==null?Object.keys(store):typeof q==='string'?[q]:Array.isArray(q)?q:Object.keys(q)){
     if(Object.hasOwn(store,k))out[k]=store[k];else if(q&&!Array.isArray(q)&&typeof q==='object')out[k]=q[k]
   }const copy=structuredClone(out);cb?.(copy);return copy},

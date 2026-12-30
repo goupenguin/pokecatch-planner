@@ -66,14 +66,17 @@ const engine = process.argv[2] || 'chromium';
           }
           return [...ys.values()];
         });
-        assert.deepEqual(rows, [3, 3], '768px home subtabs must be symmetric 3x2, got ' + JSON.stringify(rows));
+        assert.deepEqual(rows, [6], '768px shows all six shortcuts on one row, got ' + JSON.stringify(rows));
       }
 
       // Open Training -> Endgame & verify Global Resource Optimizer card renders cleanly
       await page.locator('#tabs .main-tabs button[data-t="lv"]').click();
       await page.locator('[data-global569="1"]').waitFor();
-      const globalTxt = await page.locator('[data-global569="1"]').innerText();
-      assert.match(globalTxt, /全局资源优先级/);
+      const note=page.locator('[data-global569="1"]');
+      assert.equal(await note.evaluate(e=>e.open),false);
+      await note.locator('summary').click();
+      const globalTxt = await note.innerText();
+      assert.match(globalTxt, /好友借用与活动预告/);
       assert.match(globalTxt, /世界首领多期轮换挑战/);
 
       // Open Tools menu and click #export-diag569
@@ -93,7 +96,7 @@ const engine = process.argv[2] || 'chromium';
       assert.ok(ov <= 1, 'horizontal overflow at ' + width + ': ' + ov);
       assert.deepEqual(errors, []);
       await page.close();
-      console.log('PASS vx569-ui', engine, width + 'x' + height, '3x2 tablet subtabs, global optimizer card, diag569 export, ov=' + ov);
+      console.log('PASS vx569-ui', engine, width + 'x' + height, 'single-row tablet subtabs, global optimizer card, diag569 export, ov=' + ov);
     }
   } finally {
     await browser.close();

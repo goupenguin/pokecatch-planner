@@ -121,6 +121,7 @@ async function ui(launcher){
     for(const [width,height] of [[390,844],[820,1180],[1280,800]]){
       await page.setViewportSize({width,height});
       await load();
+      await hub.locator('[data-fold631=progress699] > summary').click();
       assert.equal(await chip('open').innerText(),'已开放终极');
       assert.equal(await chip('allMega').innerText(),'含全传说 Mega');
       assert.equal(await chip('open').getAttribute('aria-pressed'),'true');
@@ -144,6 +145,7 @@ async function ui(launcher){
       await check('open');
       await load();
       await check('allMega');
+      await hub.locator('[data-fold631=progress699] > summary').click();
       await chip('open').click();
       assert.equal(await page.evaluate(()=>localStorage.getItem('pcp-eg-scope610')),'open');
       assert.deepEqual(errors,[]);
