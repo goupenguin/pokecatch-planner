@@ -221,9 +221,9 @@ function blocReplay600(job,D,B){
   const {snap,day,boss,taste,used=0,left=1}=job;
   const frame=JSON.stringify([snap.seed,day,boss,taste,used,left,job.ver,job.version,D.meta?.game?.version,
     snap.bossNight,snap.bossWeather,snap.dexShiny,D.bloc.cfg,D.bloc.bosses[boss],B.steps(taste)]);
-  if(lastBloc600?.frame!==frame||lastBloc600.data!==D.bloc||lastBloc600.moves!==D.moves||
+  if(lastBloc600?.frame!==frame||lastBloc600.units.size>=4096||lastBloc600.data!==D.bloc||lastBloc600.moves!==D.moves||
      lastBloc600.battles!==D.bloc._bmv||lastBloc600.plan!==B.plan)
-    lastBloc600={frame,data:D.bloc,moves:D.moves,battles:D.bloc._bmv,plan:B.plan,units:[],scores:new Map()};
+    lastBloc600={frame,data:D.bloc,moves:D.moves,battles:D.bloc._bmv,plan:B.plan,units:new Map(),scores:new Map()};
   return lastBloc600;
 }
 function blocArena({B,day,shb,used=0,left=1,world=false,samples=8,replay=null}){
@@ -233,18 +233,15 @@ function blocArena({B,day,shb,used=0,left=1,world=false,samples=8,replay=null}){
     let fresh=null;
     for(let i=0;i<team.length;i++)if(!templates.has(team[i]))(fresh??=[]).push(team[i]);
     if(fresh)for(const [m,t] of B.templates403(day.boss,fresh,shb)){
-      const id=ids.size;
+      let id=ids.size;
       if(replay){
-        // Local ids are assigned in encounter order. Validate each id before
-        // using it, including the uid used by the RNG and the resolved attack.
-        const unit=JSON.stringify([m.u,m.i,m.s,t.L,t.st,t.max,t.mv,t.stab,t.types]);
-        if(id<replay.units.length&&replay.units[id]!==unit){
-          replay.scores.clear();
-          replay.units.length=id;
-        }
-        replay.units[id]=unit;
+        // A promotion or a different shortlist order must not invalidate teams
+        // that still use exactly the same battle templates in the same slots.
+        const unit=JSON.stringify([m.u,m.i,m.s,t.L,t.st,t.max,t.mv,t.cat,t.stab,t.types]);
+        id=replay.units.get(unit);
+        if(id===undefined){id=replay.units.size;replay.units.set(unit,id)}
       }
-      // Each local id takes exactly two code units, independent of uid text.
+      // Each id takes exactly two code units, independent of uid text.
       templates.set(m,t);ids.set(m,String.fromCharCode(id>>>16,id));
     }
   };
@@ -259,9 +256,12 @@ function blocArena({B,day,shb,used=0,left=1,world=false,samples=8,replay=null}){
       id+=tid;
     }
     const hit=memo.get(id);
-    if(hit)return hit;
+    if(hit)return hit.team.every((m,i)=>m===team[i])?hit:{...hit,team};
     const saved=replay?.scores.get(id);
     if(saved){
+      // Keep the current search reusable even after several edits fill the cache.
+      replay.scores.delete(id);
+      replay.scores.set(id,saved);
       const out={team,...saved};
       if(memo.size<12000)memo.set(id,out);
       return out;
@@ -278,7 +278,10 @@ function blocArena({B,day,shb,used=0,left=1,world=false,samples=8,replay=null}){
     }
     const got=gSum/n,rb=rbSum/n;
     const out={team,values,got,rb,reward:got+rb,score:sSum/n,mean:stSum/n,cap};
-    if(replay&&replay.scores.size<4096)replay.scores.set(id,{values,got,rb,reward:out.reward,score:out.score,mean:out.mean,cap});
+    if(replay){
+      if(replay.scores.size>=4096)replay.scores.delete(replay.scores.keys().next().value);
+      replay.scores.set(id,{values,got,rb,reward:out.reward,score:out.score,mean:out.mean,cap});
+    }
     if(memo.size<12000)memo.set(id,out);
     return out;
   }

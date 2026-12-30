@@ -51,17 +51,27 @@ C.candyText=dose=>candyNames.map((key,index)=>dose[key]?['特大','XL','M','S','
 C.trainingPrice172=function(team,snap,reserve=0){
   const rules=C.candyRules(snap);
   if(rules?.cap!==100||!snap.items)return null;
+  // The same individual may improve more than one mode. Never merge by species.
+  if(team.length>1){
+    const seen=new Set();
+    team=team.filter(m=>m.u==null||!seen.has(String(m.u))&&seen.add(String(m.u)));
+  }
   const out={big:0,xl:0,m:0,s:0,rare:0,short:0,missing:0};
   const left=Object.fromEntries(candyNames.map(k=>[k,candyCount(snap.items[k==='rare'?'rare-candy':'exp-candy-'+k])]));
   left.rare=Math.max(0,left.rare-Math.max(0,Math.floor(+reserve||0)));
-  const gems={...snap.under?.gems};
-  for(const m of team){
-    if(!snap.under?.gems||C.gemTier(m.i)==null)out.missing=null;
-    if(out.missing!=null){
-      const lack=C.reserveRanks(m,gems).missing;
-      out.missing+=lack;
-      if(lack)for(const k of C.gemKeys(m.i))gems[k]=0;
+  const gems=snap.under?.gems;
+  if(team.length===1){
+    const m=team[0];
+    if(m.r<5){
+      const keys=gems&&C.gemTier(m.i)!=null&&D.species?.sp&&C.gemKeys(m.i);
+      out.missing=keys?.length?Math.max(0,rankNeed726(m)-keys.reduce((v,k)=>v+candyCount(gems[k]),0)):null;
     }
+  }else if(team.some(m=>m.r<5)){
+    const plan=C.rankPlan726(team,gems);
+    out.missing=plan?.missing??null;
+    if(plan?.rows.some(row=>row.manual))out.split726=plan.rows.map(row=>row.manual||'');
+  }
+  for(const m of team){
     for(let r=m.r;r<=5;r++){
       const at=r===m.r?{l:m.l,x:m.x||0,r}:{l:5,x:0,r};
       const line=Math.max(YELLOW[r],at.l,100-left.rare);
@@ -247,29 +257,95 @@ const rankGemTiers=new Map();
 ].forEach((ids,tier)=>{for(const id of ids)rankGemTiers.set(id,tier)});
 C.gemTier=id=>rankGemTiers.get(+id);
 C.gemKeys=(id,data=D)=>[...new Set((data.species.sp[id]?.t||[]).map(type=>type.toLowerCase()+':'+C.gemTier(id)))];
+const rankNeed726=m=>15-m.r*(m.r+1)/2;
 function payGems(id,need,gems,data){
-  const keys=C.gemKeys(id,data).sort((first,second)=>(gems[second]||0)-(gems[first]||0));
-  if(keys.reduce((sum,key)=>sum+(gems[key]||0),0)<need)return null;
+  const keys=C.gemKeys(id,data).sort((first,second)=>candyCount(gems[second])-candyCount(gems[first]));
+  if(keys.reduce((sum,key)=>sum+candyCount(gems[key]),0)<need)return null;
   const pay={};
-  for(const key of keys){const used=Math.min(need,gems[key]||0);if(used){pay[key]=used;gems[key]-=used;need-=used}}
+  for(const key of keys){const used=Math.min(need,candyCount(gems[key]));if(used){pay[key]=used;gems[key]-=used;need-=used}}
   return pay;
 }
 C.reserveRanks=(mon,gems,data=D)=>{
   const paid={};
-  let remaining=15-mon.r*(mon.r+1)/2;
+  let remaining=rankNeed726(mon);
   for(let rank=mon.r+1;rank<=5;rank++){
     const split=payGems(mon.i,rank,gems,data);
     if(!split)break;
     for(const [key,count] of Object.entries(split))paid[key]=(paid[key]||0)+count;
     remaining-=rank;
   }
-  const left=C.gemKeys(mon.i,data).reduce((sum,key)=>sum+(gems[key]||0),0);
+  const left=C.gemKeys(mon.i,data).reduce((sum,key)=>sum+candyCount(gems[key]),0);
   return {paid,remaining,missing:Math.max(0,remaining-left)};
 };
 // Price only upgrades measured on the same dispatch. Two changes to the same
 // team are not additive. No writes to inventory, simulated members or results.
 const ugGemType106=G.PCPCombatCore569?.TYPE_ZH||{normal:'一般',fire:'火',water:'水',grass:'草',electric:'电',ice:'冰',fighting:'格斗',poison:'毒',ground:'地面',flying:'飞行',psychic:'超能力',bug:'虫',rock:'岩石',ghost:'幽灵',dragon:'龙',dark:'恶',steel:'钢',fairy:'妖精'};
 const gemName106=k=>{const [t,r]=k.split(':');return (ugGemType106[t]||t)+'系'+['普通','少见','稀有','传说','至尊'][r]+'宝石'};
+// Augmenting paths preserve earlier paid counts while moving flexible payments.
+// The underground search needs a complete match. A quote also needs the exact gap.
+function matchGemRows726(rows,gems,partial=false){
+  const paid=rows.map(()=>({})),left={...gems},holders=new Map();
+  function place(i,visited){
+    for(const k of rows[i].keys){
+      if(visited.has(k)||!gems[k])continue;
+      visited.add(k);
+      if(!holders.has(k))holders.set(k,[]);
+      const owners=holders.get(k);
+      if(owners.length<gems[k]){owners.push(i);return true}
+      for(let j=0;j<owners.length;j++)if(place(owners[j],visited)){owners[j]=i;return true}
+    }
+    return false;
+  }
+  for(let i=0;i<rows.length;i++)for(let n=0;n<rows[i].price;n++)if(!place(i,new Set())){
+    if(!partial)return null;
+    break;
+  }
+  for(const [k,list] of holders)for(const i of list){left[k]--;paid[i][k]=(paid[i][k]||0)+1}
+  return {left,paid};
+}
+// Follow the game's default high-stock-first split until that would strand a
+// later member. Only then solve the small joint plan and quote manual overrides.
+C.rankPlan726=(team,stock,data=D)=>{
+  if(!stock||!data.species?.sp)return null;
+  const gems={},left={...stock},rows=[];
+  let missing=0,flexible=false,conflict=false;
+  for(const m of team){
+    if(!Number.isInteger(m.r)||m.r<0||m.r>5)return null;
+    const price=rankNeed726(m),keys=price?C.gemKeys(m.i,data):[];
+    if(price&&(!keys.length||C.gemTier(m.i)==null))return null;
+    for(const key of keys)if(!Object.hasOwn(gems,key))gems[key]=left[key]=candyCount(stock[key]);
+    const have=keys.reduce((n,k)=>n+left[k],0),lack=Math.max(0,price-have);
+    const paid=lack?{}:price?C.reserveRanks(m,left,data).paid:{};
+    if(lack){
+      if(flexible)conflict=true;
+      for(const k of keys)if(left[k]){paid[k]=left[k];left[k]=0}
+    }
+    rows.push({keys,price,have,paid,missing:lack});
+    missing+=lack;
+    if(keys.length>1)flexible=true;
+  }
+  if(!conflict)return {rows,left,missing};
+  const exact=matchGemRows726(rows,gems,true);
+  const gaps=rows.map((row,i)=>row.price-Object.values(exact.paid[i]).reduce((n,v)=>n+v,0));
+  if(!rows.some((row,i)=>gaps[i]<row.missing))return {rows,left,missing};
+  for(const [i,row] of rows.entries()){
+    const m=team[i],paid=exact.paid[i];
+    row.have=row.keys.reduce((n,k)=>n+gems[k],0);
+    row.paid=paid;row.missing=gaps[i];
+    if(row.missing){for(const [k,v] of Object.entries(paid))gems[k]-=v;continue}
+    const budget={...paid},steps=[];
+    for(let rank=m.r+1;rank<=5;rank++){
+      const auto=payGems(m.i,rank,{...gems},data);
+      const manual=Object.keys(auto).some(k=>auto[k]>(budget[k]||0));
+      const split=manual?payGems(m.i,rank,{...budget},data):auto;
+      for(const [k,n] of Object.entries(split)){budget[k]-=n;gems[k]-=n}
+      if(manual)steps.push(rank+' 阶手选'+Object.entries(split).map(([k,n])=>gemName106(k)+' × '+n).join('、'));
+      (row.steps??=[]).push({rank,split,manual});
+    }
+    if(steps.length)row.manual=steps.join('，');
+  }
+  return {rows,left:{...left,...exact.left},missing:gaps.reduce((n,v)=>n+v,0)};
+};
 C.ugBudget106=(snap,investments,goal,reserve=0,data=D)=>{
   const stock=Object.fromEntries(candyNames.map(k=>[k,candyCount(snap?.items?.[k==='rare'?'rare-candy':'exp-candy-'+k])]));
   reserve=Math.min(stock.rare,candyCount(reserve));
@@ -285,24 +361,6 @@ C.ugBudget106=(snap,investments,goal,reserve=0,data=D)=>{
     return {rank:m.r,from:m.l,need};
   }
   const feed=stages=>feedStages429(stages,available,rules,xpTotal);
-  function pay(rows){
-    const paid=rows.map(()=>({})),left={...gems},holders=new Map();
-    function place(i,visited){
-      for(const k of rows[i].keys){
-        if(visited.has(k)||!gems[k])continue;
-        visited.add(k);
-        if(!holders.has(k))holders.set(k,[]);
-        const owners=holders.get(k);
-        if(owners.length<gems[k]){owners.push(i);return true}
-        // Move an earlier dual-type payment to the other type when necessary.
-        for(let j=0;j<owners.length;j++)if(place(owners[j],visited)){owners[j]=i;return true}
-      }
-      return false;
-    }
-    for(let i=0;i<rows.length;i++)for(let n=0;n<rows[i].price;n++)if(!place(i,new Set()))return null;
-    for(const [k,list] of holders)for(const i of list){left[k]--;paid[i][k]=(paid[i][k]||0)+1}
-    return {left,paid};
-  }
   const compare=(a,b)=>b.gain-a.gain||String(a.u).localeCompare(String(b.u),'en')||a.kind.localeCompare(b.kind,'en');
   const candidates=[];
   for(const x of investments){
@@ -349,7 +407,7 @@ C.ugBudget106=(snap,investments,goal,reserve=0,data=D)=>{
       if(result.checked>=4096){result.truncated=true;return}
       result.checked++;
       chosen.push(row);
-      const payment=pay(chosen);
+      const payment=matchGemRows726(chosen,gems);
       const budget=payment&&feed(chosen.flatMap(r=>r.stages));
       if(budget&&!budget.lack){
         if(total>result.gain){

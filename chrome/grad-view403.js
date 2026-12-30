@@ -109,14 +109,17 @@ function stock406(x,snap,C,nm){
   }
   if(x.input.gems&&C?.gemKeys){
     const bag={...snap.under?.gems};
-    for(const m of x.gemUsers||[]){
-      const k=C.gemKeys(m.i),tier=['普通','少见','稀有','传说','至尊'][C.gemTier(m.i)];
+    const users=x.gemUsers||[];
+    const plan=users.length>1&&C.rankPlan726?.(users,snap.under?.gems);
+    for(const [i,m] of users.entries()){
+      const row=plan?.rows?.[i];
+      const k=row?.keys||C.gemKeys(m.i),tier=['普通','少见','稀有','传说','至尊'][C.gemTier(m.i)];
       const need=15-m.r*(m.r+1)/2;
       if(!need)continue;
-      const available=tier&&k?.length&&snap.under?.gems?k.reduce((sum,key)=>sum+(+bag[key]||0),0):null;
+      const available=row?.have??(tier&&k?.length&&snap.under?.gems?k.reduce((sum,key)=>sum+(Number.isSafeInteger(+bag[key])&&bag[key]>0?+bag[key]:0),0):null);
       const types=k.map(t=>type406[t.split(':')[0]]||'').filter(Boolean).join('或');
-      lines.push(describe((x.gemUsers.length>1?nm(m)+' · ':'')+types+(tier||'')+'宝石',need,available));
-      if(available!=null&&C.reserveRanks){
+      lines.push(describe((users.length>1?nm(m)+' · ':'')+types+(tier||'')+'宝石',need,available)+(row?.manual?' · '+row.manual:''));
+      if(!row&&users.length>1&&available!=null&&C.reserveRanks){
         const paid=C.reserveRanks(m,bag);
         if(paid.missing)for(const key of k)bag[key]=0;
       }

@@ -183,6 +183,7 @@ function towerGoal215(body,res,job,by,label,portrait){
       const xp=p.short>=1e8?Math.ceil(p.short/1e6)/100+' 亿':Math.ceil(p.short/10000)+' 万';
       add(body,'按黄线合计 · '+(costs||'没有可用糖')+(p.short?' · 还需练 '+xp+'经验':' · 糖够用')+
         (p.missing==null?' · 宝石库存待核':p.missing?' · 共缺 '+p.missing+' 颗宝石':'')+(job.reserve635?' · 已留 '+job.reserve635+' 颗神奇糖':''),'margin-top:5px;color:#c6d6e9');
+      p.split726?.forEach((step,i)=>{if(step)add(body,label(team[i])+' · '+step,'color:#ffda88')});
     }else add(body,'当前等级上限或库存未核实，暂不估算用糖。','color:#ffcf83');
   }
 }
@@ -314,6 +315,7 @@ function paint(body,res,job,name,portrait){
         const gems=option.steps.reduce((n,x)=>{const r=by.get(x.u)?.r||0;return n+15-r*(r+1)/2},0);
         const price=joint.price;
         add(d,'合计需 '+gems+' 颗升阶宝石'+(price?.missing==null?'，需核对属性和品级':price.missing?'，按顺序还缺 '+price.missing+' 颗':'，库存足够')+'。升阶后从 5 级重练。');
+        price?.split726?.forEach((step,i)=>{if(step)add(d,label(by.get(option.steps[i].u))+' · '+step,'color:#ffda88')});
         if(price)add(d,'按上次库存依次喂 · 特大 '+price.big+'、XL '+price.xl+'、M '+(price.m||0)+'、S '+(price.s||0)+'、神奇糖果 '+price.rare+'。'+(price.short?'还要练约 '+Math.ceil(price.short/10000)+' 万经验。':'预计糖够。')+'不提前计入挑战奖励。');
 
       }

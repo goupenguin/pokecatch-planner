@@ -128,6 +128,8 @@ async function browserTests(){
   }}finally{await browser.close()}
  }
 }
-if(process.argv.includes('--bench')){
+if(require.main!==module){
+  module.exports={setup,files,D};
+}else if(process.argv.includes('--bench')){
   require('./plan642-goals.perf.cjs')(files,D,setup);
 }else (process.argv.includes('--ui')?browserTests():nodeTests()).catch(e=>{console.error(e);process.exitCode=1});
