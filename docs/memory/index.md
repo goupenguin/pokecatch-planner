@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|FEED711|FEED680 RANK691 喂糖 升阶 详情 读档延迟 结算 打断 拖动|chrome/game.js|tests/feed711.ui.cjs tests/feed698.ui.cjs tests/frontend-e2e680.ui.cjs QA-FEED711.md|
 |UG689-M|UG689 地下 好友 调人 跨队 借宠 石板 奖励|chrome/joint-loans.js chrome/compute.js chrome/calc.js chrome/game.js chrome/app.js|tests/ug689-transfer.test.cjs tests/ug689-plates.test.cjs tests/ug689-support.ui.cjs tests/ug689-reserves.test.cjs tests/ug-turbo566.ui.cjs QA-UG689-M.md|
 |IDLE707|PLAN693 47 预计算 面板 触摸 键盘 低电 充电 换号 换日 空闲 性能|chrome/idle416.js chrome/game.js chrome/glue.js|tests/idle707-input.ui.cjs tests/idle707-rest.test.cjs QA-IDLE707.md|
 |UG689-L|UG689 自动换队 步骤规划 六人队 地区 好友 合法性 性能|chrome/team-switch630.js chrome/calc.js chrome/app.js|tests/ug689-lineups.test.cjs tests/ug689-switch.test.cjs tests/ug689-switch.ui.cjs tests/plan671-pairs.ui.cjs QA-UG689-L.md|
