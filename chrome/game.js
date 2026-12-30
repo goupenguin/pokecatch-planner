@@ -19108,7 +19108,7 @@ const now=Date.now();
     let host,io,frame=0,scrollTimer=0,index,byMons,byUid,loading,paintMons=null,paintDex;
     const observed=new Set(),visible=new Set(),pending697=new Set();
     const cleanup=()=>{
-      io?.disconnect();layout.disconnect();
+      io?.disconnect();layout.disconnect();motion697.disconnect();
       if(scrollTimer){cancelRaw588(scrollTimer);scrollTimer=0}
       offGlobal588(window,'scroll',onScroll,true);
       for(const el of observed)el.removeAttribute('data-pcp-native-score');
@@ -19133,6 +19133,12 @@ const now=Date.now();
       if(!host?.isConnected||scrollTimer)return;
       scrollTimer=rawTimer588(()=>{scrollTimer=0;sampleVis()},100);
     }
+    // The native search/sort animates cells from their old positions. A
+    // one-shot intersection sample can see mostly the old, offscreen rows.
+    // Sample the final positions once when the client's motion class clears.
+    const motion697=new NativeObserver(records=>{
+      if(host&&!host.classList.contains('vg-flat')&&records.some(r=>r.oldValue?.split(/\s+/).includes('vg-flat')))sampleVis();
+    });
     const layout=new NativeObserver(records=>{
       if(!host?.isConnected)return;
       let moved=false;
@@ -19215,6 +19221,7 @@ const now=Date.now();
         queue();
       });
       onGlobal588(window,'scroll',onScroll,{passive:true,capture:true});
+      motion697.observe(host,{attributes:true,attributeOldValue:true,attributeFilter:['class']});
       layout.observe(host,{childList:true,subtree:true,attributeOldValue:true,attributeFilter:['data-uid']});
       for(const el of host.querySelectorAll('.pc-cell[data-uid]'))observed.add(el);
       sampleVis();
