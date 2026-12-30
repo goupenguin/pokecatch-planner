@@ -80,6 +80,35 @@ async function test(){
   await panel.waitFor();
   console.log('title',loads,await panel.innerText());
 
+  if(process.argv.includes('directstop')||process.argv.includes('restore')){
+    assert.match(await panel.innerText(),/第 1 \/ 30 次/);
+    const end=panel.locator('[data-pcp=away-end]');
+    assert(await end.isVisible());
+    assert.match(await end.innerText(),/停止/);
+    await shots('running',panel);
+    await end.tap();assert.equal(await panel.count(),0);
+    assert.equal(await p.evaluate(()=>sessionStorage.getItem('pcp.away685')),null);
+    await p.waitForTimeout(1200);assert.equal(loads,2);
+    if(process.argv.includes('restore')){
+      // A legacy record on an ordinary refresh is not the planner's navigation.
+      await p.evaluate(()=>{
+        const at=Date.now();
+        sessionStorage.setItem('pcp.away685',JSON.stringify({mode:'5',round:4,rows:[],until:at+500000,at,
+          name:'测试',id:150,once:false,shiny:false,previous:0}));
+      });
+      await p.reload({waitUntil:'domcontentloaded'});await panel.waitFor();
+      assert.match(await panel.innerText(),/继续上次的刷新捕获/);
+      assert.match(await panel.innerText(),/第 4 \/ 30 次/);
+      assert(await end.evaluate(b=>document.activeElement===b));
+      await shots('restore',panel);await p.waitForTimeout(1600);
+      assert.equal(loads,3);assert(await end.isVisible());
+      await end.tap();assert.equal(await panel.count(),0);
+      await p.reload({waitUntil:'domcontentloaded'});await p.waitForTimeout(1400);
+      assert.equal(await panel.count(),0);assert.equal(loads,4);
+      assert.equal(await p.evaluate(()=>sessionStorage.getItem('pcp.away685')),null);
+    }
+    return;
+  }
   if(process.argv.includes('touch')){
     const left=async()=>Number((await panel.innerText()).match(/(\d+) 秒后/)?.[1]);
     await p.waitForFunction(()=>/秒后返回结算/.test(document.querySelector('[data-pcp=away-auto]')?.innerText));

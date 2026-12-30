@@ -31,6 +31,7 @@ async function open(browser,width,height){
   page.setDefaultTimeout(7000);
   await page.route('**/*',r=>{
     const u=new URL(r.request().url());
+    if(u.protocol==='chrome-extension:')return r.continue();
     if(u.origin!==origin)return r.abort();
     if(u.pathname==='/')return r.fulfill({contentType:'text/html',body:'<!doctype html><html lang="fr" class="px"><meta charset=utf-8><body>'+html+'</body></html>'});
     if(/\.(png|svg|webp|gif)$/.test(u.pathname))return r.fulfill({contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=','base64')});
@@ -480,9 +481,9 @@ async function fallback(page){
   await page.evaluate(()=>{delete navigator.onLine;Cloud.friends.loaded=false});
   await scene(page,{...daily,detach:true});
   const retry=page.locator('[data-pcp-resume="1"]').first();
-  await retry.waitFor({timeout:9000});
+  await retry.waitFor({timeout:12000});
   assert.equal(await retry.innerText(),'继续换队');
-  assert.match((await inspect(page)).chip,/好友列表未就绪/);
+  assert.match((await inspect(page)).chip,/好友列表未加载完成/);
   await page.evaluate(()=>Cloud.friends.loaded=true);
   await retry.tap();
   const r=await receipt(page,daily);

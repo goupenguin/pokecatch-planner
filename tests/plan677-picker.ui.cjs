@@ -23,7 +23,7 @@ async function run(engine,vacant=false,width=390){
       a.Game.save();
       window.Worker=class extends Worker{postMessage(m,...rest){
         if(m.t==='friends472'&&m.kind==='boss'){
-          if(vacant==='retry'&&!window.slow679){window.slow679=true;m={...m,deadline:Date.now()+750}}
+          if(vacant==='retry'&&(window.slow679=(window.slow679||0)+1)<=2)m={...m,budgetMs709:750};
           window.isLegacy677=!!m.snap.legacyBoss677;
           this.addEventListener('message',({data})=>{if(data.result)window.solved677=data.result});
         }
@@ -47,10 +47,10 @@ async function run(engine,vacant=false,width=390){
     if(process.env.PCP_SHOTS679)await page.screenshot({path:require('node:path').join(process.env.PCP_SHOTS679,engine+'-'+width+'-'+name+'.png')});
   };
   if(vacant==='retry'){
-    await page.getByText('借宠还没比完，已保留原队',{exact:true}).waitFor({timeout:16000});
+    await page.getByText('借宠比较超时 · 已保留原队',{exact:true}).waitFor({timeout:16000});
     const [actual,saved,starts]=await state();
     assert.deepEqual(actual,['u0','u1','u2','u3','u4']);assert.deepEqual(actual,saved);assert.equal(starts,0);
-    await capture('timeout');
+    assert.equal(await page.evaluate(()=>slow679),2);await capture('timeout');
     await page.locator('[data-pcp-resume="1"]').click();
   }
   await page.waitForFunction(()=>window.solved677&&document.querySelector('[data-friend472]')?.textContent.includes('未开战'),null,{timeout:24000});

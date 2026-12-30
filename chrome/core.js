@@ -924,6 +924,7 @@ function friendPage662(owner,kind,root=window){
   try{
     if(!owner||root.navigator?.onLine===false||root.ONLINE===0)return offline;
     const game=root.Game,save=game?.S,trainer=save?.trainer,fr=root.Cloud?.friends;
+    if(kind==='local'&&fr?.loaded===false)return {ok:false,status:'loading'};
     if(!trainer||!(trainer.since!=null&&trainer.since!==''||trainer.id!=null&&trainer.id!=='')||
        !fr?.loaded||!Array.isArray(fr.list)||!root.Cloud?.user&&!fr.isTest)return offline;
     // Same input and digest as ugOwner / inputHash, never copy identifiers out.

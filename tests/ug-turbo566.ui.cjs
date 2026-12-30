@@ -124,10 +124,35 @@ async function runScenario(browser, { name, isolated, kind, doSend = false }) {
       S.under.next=['flooded','crystal','ancient','volcanic'];
       list.length=0;
     }
+    const cold=kind.startsWith('cold'),bays=cold?Number(kind.slice(-1)):4;
+    if(cold){
+      S.under.extra=bays-1;S.under.next=S.under.next.slice(0,bays);
+      S.under.sent=8+Math.min(2,bays-1)-bays;
+    }
     E.save();
     if (typeof a.Cloud?.friends?.test === 'function') a.Cloud.friends.test(list);
     else a.Cloud = { ...a.Cloud, eggServer: false, friends: { ...a.Cloud.friends, list, loaded: true, isTest: true } };
     if (!isolated) window.Cloud = a.Cloud; else delete window.Cloud;
+    if(cold){
+      const set=rows=>{if(a.Cloud.friends.test)a.Cloud.friends.test(rows);else a.Cloud.friends.list=rows};
+      set([]);window.loaded709=false;window.reads709=0;
+      const send=browser.runtime.sendMessage;
+      browser.runtime.sendMessage=async m=>{
+        if(m.pcp!=='readFriends570')return send(m);
+        window.reads709++;
+        if(kind.includes('Cancel'))return new Promise(()=>{});
+        if(kind.includes('None')&&!window.retry709)return {ok:false,status:'loading'};
+        if(!loaded709){
+          if(kind.includes('Dom')){
+            if(!window.timer709)window.timer709=setTimeout(()=>{set(list);window.loaded709=true},2300);
+            return {ok:false,status:'loading'};
+          }
+          await new Promise(r=>setTimeout(r,1900));
+          set(list);window.loaded709=true;
+        }
+        return PCP.friendPage662(m.owner,'local',a);
+      };
+    }
     document.body.classList.remove('titled');
     document.querySelectorAll('.title-fx,#screen-title').forEach(x => x.remove());
     Object.defineProperty(a.App, 'current', { get: () => 'underground' });
@@ -205,6 +230,19 @@ async function runScenario(browser, { name, isolated, kind, doSend = false }) {
   const prepare = page.locator('[data-batch8=prepare]').first();
   const send = page.locator('[data-batch8=send]').first();
   await prepare.waitFor({ state: 'visible' });
+  const cold=kind.startsWith('cold'),bays=cold?Number(kind.slice(-1)):4;
+  let preview709;
+  if(cold){
+    assert.match(await prepare.innerText(),new RegExp(bays+'\\s*队'));
+    if(kind.includes('Preview')){
+      await page.waitForFunction(()=>/已比较好友/.test(document.querySelector('[data-ug-unified568]')?.innerText),null,{timeout:18000});
+      assert(await page.evaluate(()=>__t566.workers>=1&&__t566.opens===0));
+      preview709=await page.evaluate(()=>Object.fromEntries([...document.querySelectorAll('[data-ug-team]')].map(el=>
+        ['under:'+el.dataset.ugBay,el.dataset.ugUids.split(',').filter(Boolean)])));
+      assert.equal(Object.keys(preview709).length,bays);
+      if(process.env.PCP_SHOTS)await page.screenshot({path:path.join(process.env.PCP_SHOTS,name+'.png')});
+    }
+  }
   const t0 = Date.now();
   await prepare.tap();
 
@@ -222,7 +260,32 @@ async function runScenario(browser, { name, isolated, kind, doSend = false }) {
     return;
   }
 
-  await send.waitFor({ state: 'visible', timeout: 20000 });
+  if(cold&&kind.includes('Cancel')){
+    const stop=page.locator('[data-batch8=cancel]');
+    await page.waitForFunction(()=>reads709&&document.querySelector('[data-pcp-batch8]')?.textContent.includes('正在读取好友'),null,{timeout:5000});
+    const clicked=Date.now();
+    await stop.tap();
+    await stop.waitFor({state:'hidden',timeout:1300});
+    assert.equal(await page.locator('#evt-pick.open').count(),0);
+    assert.equal(await send.count(),0);
+    assert(await page.evaluate(()=>__t566.edits===0&&__t566.workers===0));
+    assert.equal(await page.evaluate(()=>real440.Game.S.under.sent),8+Math.min(2,bays-1)-bays);
+    assert.deepEqual(errors,[]);
+    console.log('PASS pending read interrupted',name,Date.now()-clicked);
+    await page.close();return;
+  }
+  if(cold&&kind.includes('None')){
+    await page.waitForFunction(()=>/未加载完成/.test(document.querySelector('[data-pcp-batch8]')?.innerText),null,{timeout:16000});
+    assert.equal(await page.locator('#evt-pick.open').count(),0);
+    assert.equal(await send.count(),0);
+    assert(await page.evaluate(()=>__t566.edits===0&&__t566.workers===0));
+    try{await prepare.waitFor({state:'visible',timeout:4000})}
+    catch(e){console.log('retry',await page.evaluate(()=>[document.querySelector('[data-pcp-batch8]')?.innerText,document.querySelector('[data-pcp-ug-toggle]')?.innerText,document.querySelector('[data-ug-unified568]')?.innerText,document.querySelector('[data-pcp-batch8]')?.outerHTML.slice(0,450)]),errors);throw e}
+    await page.evaluate(()=>{window.retry709=true});
+    await prepare.tap();
+  }
+  try{await send.waitFor({ state: 'visible', timeout: 20000 })}
+  catch(e){console.error(name,await page.evaluate(()=>[document.querySelector('[data-pcp-batch8]')?.innerText,__t566,window.reads709]),errors);throw e}
   const prepMs = Date.now() - t0;
   const st = await page.evaluate(() => ({
     t: window.__t566,
@@ -232,15 +295,19 @@ async function runScenario(browser, { name, isolated, kind, doSend = false }) {
   }));
   assert.equal(st.t.leaked, false, name + ': zero privacy leak');
   assert.equal(st.picker, false, name + ': picker closed');
-  assert.equal(st.sent, 0, name + ': prepare never dispatches');
+  assert.equal(st.sent, cold?8+Math.min(2,bays-1)-bays:0, name + ': prepare never dispatches');
   assert.ok(st.t.opens <= 4, name + ': opens <= 4 (got ' + st.t.opens + ')');
   if (kind === 'empty') assert.equal(st.t.workers, 0, name + ': 0 workers when no friends');
   else assert.ok(st.t.workers >= 1 && st.t.workers <= 2, name + ': batched <=2 workers (got ' + st.t.workers + ')');
+  if(preview709)for(const [key,team] of Object.entries(preview709)){
+    assert.equal(team.length,3);
+    assert.deepEqual(st.teams[key],team,name+' preview must match all three saved slots in '+key);
+  }
   const flat = Object.values(st.teams).flat();
-  assert.equal(flat.length, 12, name + ': all 4 bays filled');
-  assert.equal(new Set(flat).size, 12, name + ': no duplicate mons');
+  assert.equal(flat.length, 3*bays, name + ': all 4 bays filled');
+  assert.equal(new Set(flat).size, 3*bays, name + ': no duplicate mons');
   if (kind === 'priorLoan') assert.ok(!flat.includes('f:fA:z1'), name + ': weak prior loan replaced');
-  if (kind !== 'empty') assert.ok(flat.filter(u => u.startsWith('f:')).length >= 3, name + ': borrowed friends');
+  if (kind !== 'empty') assert.ok(flat.filter(u => u.startsWith('f:')).length >= Math.min(3,bays), name + ': borrowed friends');
 
   if (doSend === 'withdrawBeforeSend') {
     await page.evaluate(() => {
@@ -273,6 +340,10 @@ async function runScenario(browser, { name, isolated, kind, doSend = false }) {
   for (const engine of engines) {
     const browser = await pw[engine].launch({ headless: true });
     try {
+      if(process.env.COLD709){
+        for(const kind of process.env.COLD709.split(','))await runScenario(browser,{name:engine+'-'+kind,isolated:true,kind});
+        continue;
+      }
       if(process.env.RECOVER612){
         let expected;
         for(const kind of ['recoverNormal','recover','recoverData','recoverChannel','recoverHang']){

@@ -356,7 +356,7 @@ async function runEngine(browser, engine) {
       window.real440.Screens.underground.render();
     });
     await page.locator('.ug-bay[data-bay="1"] select[data-ug-from]').selectOption('1');
-    await page.waitForFunction(() => /纯自有底稿|自有底稿|自有队方案/.test(document.querySelector('[data-ug-unified568]')?.innerText || ''), null, { timeout: 8000 });
+    await page.waitForFunction(() => /好友列表未加载完成/.test(document.querySelector('[data-ug-unified568]')?.innerText || ''), null, { timeout: 12500 });
     await page.locator('[data-batch8=prepare]').first().tap();
     await page.locator('[data-batch8=send]').first().waitFor({ state: 'visible', timeout: 20000 });
     const dispatched = await page.evaluate(() =>
