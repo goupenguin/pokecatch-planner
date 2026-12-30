@@ -19,7 +19,12 @@ assert.equal(light.count,4);
 assert(PCP.candyStamp150(snap,team));
 assert.equal(ck(12,{...snap,money:42,story:{...snap.story,chapter:4}},mons.map(m=>({...m,x:999}))).load(saved),4);
 assert.equal(ck(12,{...snap,seed:{since:3,id:4}}).load(saved),0);
-assert.equal(ck(12,{...snap,autoSwitch:false}).load(saved),0);
+// Native candy battles always switch automatically, independent of the world map.
+const off={...snap,autoSwitch:false};
+assert.deepEqual(PCF.experiment414(off,mons,day,type),PCF.experiment414(snap,mons,day,type));
+assert.equal(ck(12,off).load(saved),4);
+assert.equal(ck(12,{...snap,buddy:'different'}).load(saved),0);
+assert.equal(ck(12,{...snap,mons:[...mons,{...mons[0],u:'other',r:3}]}).load(saved),4);
 assert.equal(ck(12,snap,mons.slice().reverse()).load(saved),0);
 assert.equal(ck(12,snap,mons,'2026-12-24').load(saved),0);
 assert.equal(ck(12,snap,mons,day,'dragon').load(saved),0);

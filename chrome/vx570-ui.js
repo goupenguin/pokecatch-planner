@@ -23,7 +23,7 @@ const PREF_ALLOWLIST = [
 const stockCache638 = new WeakMap();
 // Never mark a plan as affordable from the number of Rare Candies alone.
 // Only cost the shortlist. The score before pricing is an upper bound.
-function stockQuote638(x, snap, reserve=0){
+function stockQuote638(x, snap, reserve=0, prior=null){
   const m=x.m, C=G.PCC, items=snap?.items;
   const need=x.fill||0, rb=x.rainbow||0;
   const colorOk=!need||Number(items?.[T_ITEM[x.plus]])>=need;
@@ -34,6 +34,17 @@ function stockQuote638(x, snap, reserve=0){
   const valid=Number.isInteger(m?.l)&&m.l>=1&&m.l<=100&&Number.isInteger(m.r)&&m.r>=0&&m.r<=5;
   const done=valid&&m.r===5&&m.l===100;
   const price=done?{short:0,rare:0,missing:0}:valid&&items&&C?.trainingPrice172?.([m],snap,reserve);
+  let split;
+  if(price?.missing>0&&!price.short&&!busy&&canFinishTasteNow&&prior?.paid&&C.rankPlan726&&C.gemKeys(prior.x.m.i).length>1&&
+      C.gemKeys(m.i).some(k=>prior.paid[k])){
+    const bag={...snap.under.gems};
+    for(const [k,n] of Object.entries(prior.paid))bag[k]=(+bag[k]||0)+n;
+    const plan=C.rankPlan726([prior.x.m,m],bag);
+    if(plan&&plan.missing<price.missing){
+      price.missing=plan.missing;
+      split=plan;
+    }
+  }
   const readyNow=!!(!busy&&canFinishTasteNow&&price&&price.short===0&&(m.r===5||price.missing===0));
   const notes=[];
   if(busy)notes.push(m.w==='under'?'等地下队回来':m.w==='pension'?'还在培育屋':'外出中');
@@ -54,18 +65,25 @@ function stockQuote638(x, snap, reserve=0){
   }
   const cost=price&&C?.candyText?.(price);
   const tag=readyNow?'材料够'+(cost?' · '+cost:''):(notes.join(' · ')||'材料待核对');
-  return {x,readyNow,canFinishTasteNow,price,tag};
+  const quote={x,readyNow,canFinishTasteNow,price,tag};
+  if(split)quote.split726=split;
+  return quote;
 }
 function stockKey641(snap,reserve){
   const it=snap.items||{};
   return JSON.stringify([reserve,snap.story?.unlocked,snap.story?.badges,snap.travelTo,snap.linkSide,
     snap.under?.gems,...['rare-candy','mystery-candy','exp-candy-big','exp-candy-xl','exp-candy-m','exp-candy-s',...Object.values(T_ITEM)].map(k=>it[k])]);
 }
-function endgameStockRoi(summary, snap, reserve=0, boost=null, cacheKey=null){
+function queueInput726(snap,reserve){
+  if(!snap)return '';
+  return stockKey641(snap,Math.max(0,Math.trunc(+reserve||0)))+JSON.stringify([
+    snap.candy?.run?.mons,snap.under?.slots?.map(s=>s?.mons)]);
+}
+function endgameStockRoi(summary, snap, reserve=0, boost=null, cacheKey=null, prior=null){
   if(!summary?.todo?.length||!snap)return [];
   reserve=Math.max(0,Math.trunc(+reserve||0));
   const stamp=cacheKey||stockKey641(snap,reserve);
-  const prev=!boost&&stockCache638.get(summary);
+  const prev=!boost&&!prior&&stockCache638.get(summary);
   if(prev?.snap===snap&&prev.stamp===stamp)return prev.out;
   const top=[],stock=snap.items||{};
   const freeRare=Math.max(0,(+stock['rare-candy']||0)-reserve);
@@ -83,14 +101,14 @@ function endgameStockRoi(summary, snap, reserve=0, boost=null, cacheKey=null){
       if(!taste&&base<=floor)continue;
       if(noXp&&(rankGap||levelGap>freeRare&&!x.m?.x)&&base+300<=floor)continue;
     }
-    const entry=stockQuote638(x,snap,reserve);
+    const entry=stockQuote638(x,snap,reserve,prior);
     entry.roiScore=base+(entry.readyNow?1000:0)+(entry.canFinishTasteNow?300:0);
     const i=top.findIndex(y=>y.roiScore<entry.roiScore);
     if(i>=0)top.splice(i,0,entry);
     else if(top.length<3)top.push(entry);
     if(top.length>3)top.pop();
   }
-  if(!boost)stockCache638.set(summary,{snap,stamp,out:top});
+  if(!boost&&!prior)stockCache638.set(summary,{snap,stamp,out:top});
   return top;
 }
 
@@ -163,15 +181,34 @@ function passengerQueue645(snap,D,info,reserve){
 }
 // Choose complete replay plans first. Never add two independent deltas,
 // and never displace a user-pinned individual to make a pair fit.
-function spend641(x,entry,left,gems,used){
+function spend641(x,entry,left,gems,used,prior){
+  if(entry.split726){
+    const {rows,left:balance}=entry.split726;
+    Object.assign(gems,balance);
+    prior.paid=rows[0].paid;
+    prior.manual726=rows[0].manual;
+    // The first member may need a different split to leave the advertised
+    // minimum gap. Keep every gem of a blocked second member in the bag.
+    if(!entry.readyNow){
+      for(const [k,n] of Object.entries(rows[1].paid))gems[k]+=n;
+    }else{
+      entry.paid=rows[1].paid;
+      if(rows[1].manual)entry.manual726=rows[1].manual;
+    }
+    delete entry.split726;
+  }
+  if(!entry.readyNow)return;
   function use(k,n){
     if(n>0){left[k]=Math.max(0,(+left[k]||0)-n);used[k]=(used[k]||0)+n}
   }
   for(const k of ['big','xl','m','s','rare'])use(k==='rare'?'rare-candy':'exp-candy-'+k,entry.price[k]);
   use(T_ITEM[x.plus],x.fill);use('mystery-candy',x.rainbow);
-  if(x.m.r<5)entry.paid=G.PCC.reserveRanks(x.m,gems).paid;
+  if(x.m.r<5&&!entry.paid)entry.paid=G.PCC.reserveRanks(x.m,gems).paid;
 }
-function measuredOrder642(plans,chosen,slots,q,snap,busy,reserve){
+function remaining641(snap,left,gems){
+  return {...snap,items:snap.items&&left,under:snap.under?.gems?{...snap.under,gems}:snap.under};
+}
+function measuredOrder642(plans,chosen,slots,q,snap,busy,reserve,prefix=null){
   const eligible=plans.filter(p=>(q.focus==='auto'||p.kind===q.focus)&&p.targets.length<=slots&&
     p.targets.every(x=>!q.skip.includes(queueId641(x))&&!busy.has(String(x.m.u))));
   const uid=x=>String(x.m.u);
@@ -181,26 +218,29 @@ function measuredOrder642(plans,chosen,slots,q,snap,busy,reserve){
     const order=base.map(x=>p.targets.find(y=>uid(y)===uid(x))||x);
     for(const x of p.targets)if(!order.some(y=>uid(y)===uid(x)))order.push(x);
     if(order.length>slots)continue;
-    const left={...snap.items},gems={...snap.under?.gems},used={};
-    const enough=order.every(x=>{
-      const item=stockQuote638(x,{...snap,items:snap.items&&left,under:snap.under?.gems?{...snap.under,gems}:snap.under},reserve);
-      if(!item.readyNow)return false;
-      spend641(x,item,left,gems,used);
-      return true;
-    });
-    const result={order,p};
-    if(enough)return result;
+    // Keep the winning quote and its private balances. A second independent
+    // mode can extend the first quote without charging the first member again.
+    const seed=prefix&&order[0]===prefix.order[0]?prefix:null;
+    const left={...(seed?.left||snap.items)},gems={...(seed?.gems||snap.under?.gems)},used={...seed?.used};
+    const rows=seed?[{...seed.rows[0]}]:[];
+    for(let i=rows.length;i<order.length;i++){
+      const x=order[i],prior=rows[0]?.readyNow?rows[0]:null;
+      const item=stockQuote638(x,prior?remaining641(snap,left,gems):snap,reserve,prior);
+      item.prior=!!prior;item.pinned=q.pins.includes(queueId641(x));rows.push(item);
+      spend641(x,item,left,gems,used,prior);
+    }
+    const result={order,p,rows,left,gems,used};
+    if(rows.every(r=>r.readyNow))return result;
     fallback??=result;
   }
   return fallback;
 }
 
 const sharedCache641=new WeakMap();
-function trainingQueue641(summary,snap,reserve=0,prefs=queuePrefs641(snap),evidence=null){
+function trainingQueue641(summary,snap,reserve=0,prefs=queuePrefs641(snap),evidence=null,stock=queueInput726(snap,reserve)){
   const {key,state}=prefs,{pins,skip,limit,focus,paused}=state;
   reserve=Math.max(0,Math.trunc(+reserve||0));
-  const stock=snap?stockKey641(snap,reserve):'';
-  const stampFor=value=>stock+(evidence?.stamp||'')+JSON.stringify([key,value,snap?.candy?.run?.mons,snap?.under?.slots?.map(s=>s?.mons)]);
+  const stampFor=value=>stock+(evidence?.stamp||'')+JSON.stringify([key,value]);
   const stamp=stampFor(prefs.stamp);
   const hit=sharedCache641.get(summary);
   if(hit&&hit.snap===snap&&hit.stamp===stamp)return hit.q;
@@ -249,44 +289,52 @@ function trainingQueue641(summary,snap,reserve=0,prefs=queuePrefs641(snap),evide
     if(focus==='auto'&&slots===2&&decision.order.length===1){
       const next=measured.filter(p=>p.kind!==decision.p.kind&&p.targets.length===1&&
         p.targets[0].m.u!==decision.order[0].m.u);
-      const alternate=measuredOrder642(next,decision.order,slots,q,snap,busy,reserve);
-      if(alternate)decision.order=alternate.order;
+      const alternate=measuredOrder642(next,decision.order,slots,q,snap,busy,reserve,decision);
+      if(alternate)Object.assign(decision,alternate,{p:decision.p});
     }
     const ids=new Set(decision.order.map(x=>String(x.m.u)));
-    chosen.splice(0,chosen.length,...decision.order,...chosen.filter(x=>!ids.has(String(x.m.u))));
+    for(let i=chosen.length-1;i>=0;i--)if(ids.has(String(chosen[i].m.u)))chosen.splice(i,1);
     for(let i=pool.length-1;i>=0;i--)if(ids.has(String(pool[i].m.u)))pool.splice(i,1);
+    rows.push(...decision.rows);
+    Object.assign(left,decision.left);Object.assign(gems,decision.gems);Object.assign(used,decision.used);
   }
   if(focus==='tower'||decision&&focus!=='auto')pool.length=0;
   const boost=x=>focus==='auto'?0:(focus==='raid'?x.raid:x[focus]?.length)?2000:0;
   const source=pool.length===summary.todo.length?summary:{todo:pool};
   const bonus=focus==='auto'?null:boost;
-  let rank=chosen.length>=slots?[]:endgameStockRoi(source,snap,reserve,bonus,stock);
+  let rank=rows.length+chosen.length>=slots||rows[0]?.readyNow?[]:endgameStockRoi(source,snap,reserve,bonus,stock);
   const automatic=new Set();
   while(rows.length<slots){
-    const prior=rows.some(y=>y.readyNow);
-    const current=prior?{...snap,items:left,under:snap.under?.gems?{...snap.under,gems}:snap.under}:snap;
+    const first=rows[0]?.readyNow?rows[0]:null;
+    const prior=!!first;
+    const current=prior?remaining641(snap,left,gems):snap;
     const pin=chosen.shift();
     // Reprice only after an actual reservation. Manual order always wins.
     if(!pin&&prior&&pool.length>automatic.size)
-      rank=endgameStockRoi({todo:pool.filter(x=>!automatic.has(x))},current,reserve,bonus);
-    const quote=pin?stockQuote638(pin,current,reserve):rank.find(y=>!automatic.has(y.x));
+      rank=endgameStockRoi({todo:pool.filter(x=>!automatic.has(x))},current,reserve,bonus,null,first);
+    const quote=pin?stockQuote638(pin,current,reserve,first):rank.find(y=>!automatic.has(y.x));
     if(!quote)break;
     const x=quote.x;
     if(!pin)automatic.add(x);
     const entry={...quote,pinned:!!pin&&pins.includes(queueId641(x)),prior};
     rows.push(entry);
     // Only earmark a complete step. A blocked plan never silently consumes stock.
-    if(!entry.readyNow)continue;
-    spend641(x,entry,left,gems,used);
+    spend641(x,entry,left,gems,used,first);
   }
   if(decision){
-    const included=new Set(rows.map(r=>r.x.goal642));
+    const included=new Map(rows.map(r=>[r.x.goal642,r.readyNow]));
     const kinds=new Set();
-    q.gains=[decision.p,...measured].filter(p=>{
-      if(kinds.has(p.kind)||!p.targets.every(x=>included.has(x.goal642)))return false;
+    q.gains=[];q.pendingGains726=[];
+    for(const p of [decision.p,...measured]){
+      if(kinds.has(p.kind)||!p.targets.every(x=>included.has(x.goal642)))continue;
+      if(!p.targets.every(x=>included.get(x.goal642))){
+        if(!q.pendingGains726.some(g=>g.kind===p.kind))q.pendingGains726.push(p);
+        continue;
+      }
       kinds.add(p.kind);
-      return true;
-    });
+      q.gains.push(p);
+    }
+    q.pendingGains726=q.pendingGains726.filter(p=>!kinds.has(p.kind));
   }
   q.spare=chosen[0]||rank.find(y=>!automatic.has(y.x))?.x||pool.find(x=>!automatic.has(x))||null;
   const watched=rows.map(r=>queueId641(r.x)).filter(Boolean);
@@ -385,6 +433,7 @@ function dailyCockpit(snap, D, ctx = {}){
     else if(top){
       roiTone = top.readyNow ? 'ok' : 'info';
       roiText = (top.x.s?'异色 ':'普通 ')+nm(top.x.i)+' · '+top.tag;
+      if(top.manual726)roiText+=' · '+top.manual726;
       if(queue.gains?.length)roiText+=' · '+(queue.gains[0].targets.length>1?'两只合练 · ':'')+queue.gains[0].note;
       else if(top.x.total)roiText+=' · 通用 '+top.x.total+' 场';
     }else if(queue.focus==='tower')roiText='去对战塔复核目标层，再决定练谁';
@@ -935,7 +984,7 @@ function settingsQuickHub(snap, ctx = {}){
 }
 
 G.PCP_UI570 = {
-  endgameStockRoi,stockQuote638,queuePrefs641,trainingQueue641,queueId641,changeQueue641,passengerPlan645,passengerQueue645,
+  endgameStockRoi,stockQuote638,queueInput726,queuePrefs641,trainingQueue641,queueId641,changeQueue641,passengerPlan645,passengerQueue645,
   dailyCockpit,
   dexChannel,
   dexChannelHtml,

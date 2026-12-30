@@ -20,9 +20,10 @@ if(!isMainThread){
 }else main().catch(e=>{console.error(e);process.exit(1)});
 async function main(){
  const cores=6;
- const read=f=>require('node:fs').readFileSync(__dirname+'/../chrome/'+f,'utf8');
+ const root=process.env.PCP_ROOT726||__dirname+'/../chrome';
+ const read=f=>require('node:fs').readFileSync(root+'/'+f,'utf8');
  const assets=list=>Object.fromEntries(list.split(' ').map(f=>[f,read(f)]));
- const candy=assets('candy-worker.js turn-order.js engine-data570.js candy-engine.js');
+ const candy=assets('candy-worker.js turn-order.js combat-core569.js engine-data570.js candy-engine.js');
  const files=assets('core.js calc.js cf.js graduation403.js grad-view403.js');
  const {ctx,load}=sandbox(files);
  ctx.navigator={hardwareConcurrency:cores};
@@ -75,18 +76,25 @@ async function main(){
   for(const r of all)Object.assign(r,unique.get(sig(r.team)));
   assert.equal(base.reward,all[0].reward);assert.equal(base.score,all[0].score);
   console.log('anchor',base.team.map(m=>m.i).join(','),base.score,base.reward);
+  const oracle=[];
   for(const {x,six} of groups){
    const got=get(x);
    for(const {control} of six)assert(F.compareSettled450(base,control)>=0);
    const {r,control}=six.reduce((a,b)=>F.compareSettled450(b.r,a.r)>0?b:a);
    const better=F.compareSettled450(r,got)>0;
+   oracle.push({i:x.i,reward:r.reward,score:r.score});
    console.log(x.key,six.map(({r,control})=>[r.slot,seen.has(sig(r.team))&&seen.has(sig(control.team))?'+':'-',r.reward,r.score].join('/')).join(' '),'pick',got.reward,got.score,'best',r.slot,better);
    assert(six.every(({r,control})=>seen.has(sig(r.team))&&seen.has(sig(control.team)))&&!better);
   }
   assert.equal(unique.size,31);
   assert.equal(groups.filter(g=>g.six.length===6).length,2);
   const rank=V.ranked419(singles.map(x=>({...x,baseline:base,after:get(x)})),true);
-  if(n===12)assert.equal(rank.top.map(x=>x.i).join(','),'64601,483,365,471,144,716,486,382');
+  // Compare against the independent measured substitutions above. Old rankings
+  // predate the native tie order and cannot be used as current payout data.
+  assert.equal(oracle.length,8);
+  assert(oracle.every(r=>r.reward>base.reward&&r.score>base.score));
+  oracle.sort((a,b)=>b.reward-a.reward||b.score-a.score||a.i-b.i);
+  assert.equal(rank.top.map(x=>x.i).join(','),oracle.map(x=>x.i).join(','));
   console.log('PASS',n,'all legal substitutions and controls',rank.top.map(x=>x.key).join(','));
  }
 }

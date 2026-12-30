@@ -73,6 +73,9 @@ assert(sum.todayFocus[0].todayHit.length===2,'Yveltal hits both today ghost cand
 assert.equal(sum.todayFocus[0].deficit,'已满级满阶 · 蓝·涩×25');
 assert.equal(sum.todayFocus[0].fill,25);
 assert.match(sum.todayFocus[0].stockNote,/蓝·涩有40够/);
+snap.items['taste-dry']=21;
+assert.equal(E.summarize(snap,D,C),sum);
+assert.match(sum.todayFocus[0].stockNote,/蓝·涩有21缺4/);
 assert.equal(sum.byKey.get('48701:1').keptOther.k,girAlt);
 assert.equal(sum.done.length+sum.todo.length+sum.missing.length,eg.cores.length);
 
