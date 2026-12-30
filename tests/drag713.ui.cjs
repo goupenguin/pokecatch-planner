@@ -5,8 +5,8 @@ const {execFileSync}=require('node:child_process');
 const pw=require(process.env.PCP_PLAYWRIGHT||'playwright');
 const {bootRealPage}=require('./frontend-e2e680.ui.cjs');
 const old=process.argv.includes('--baseline713');
-const source=old?execFileSync('git',['show','4aebfe55:chrome/game.js'],{encoding:'utf8',windowsHide:true,maxBuffer:12e6}):
-  fs.readFileSync('chrome/game.js','utf8');
+const source=old?execFileSync('git',['show','c41dfcf6:chrome/game.js'],{encoding:'utf8',windowsHide:true,maxBuffer:12e6}):
+  fs.readFileSync(process.env.SOURCE713||'chrome/game.js','utf8');
 async function check(browser,engine,scenario,w=390,h=844){
   const touch=scenario==='touch-cancel',cfg={engine,width:w,height:h,boxCount:1544,hasTouch:true,slot2Lv:74};
   const {page:p,errors}=await bootRealPage(browser,cfg,source);
@@ -32,6 +32,12 @@ async function check(browser,engine,scenario,w=390,h=844){
     assert.equal(before.team.length,6);
     assert.deepEqual(before.team,before.saved);
     assert.deepEqual(before.team,before.dom);
+    const capture=async stage=>{
+      if(!process.env.SHOTS713||scenario!=='cancel')return;
+      const dir='dist/'+process.env.SHOTS713;
+      fs.mkdirSync(dir,{recursive:true});
+      await p.screenshot({path:dir+'/'+engine+'-'+w+'-'+stage+'.png'});
+    };
     const point=async i=>{
       const v=await slot.nth(i).boundingBox();
       assert(v&&v.width>10);return [v.x+v.width/2,v.y+v.height/2];
@@ -40,6 +46,7 @@ async function check(browser,engine,scenario,w=390,h=844){
       const [x,y]=await point(1),[tx,ty]=await point(0);
       await p.mouse.move(x,y);await p.mouse.down();await p.mouse.move(tx,ty,{steps:5});
     };
+    await capture('before');
     if(touch){
       const [x,y]=await point(1),[tx,ty]=await point(0);
       await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y,id:1}]});
@@ -58,6 +65,7 @@ async function check(browser,engine,scenario,w=390,h=844){
     }else await move();
     const moving=await p.evaluate(slots=>[get713().marks,!!document.querySelector(slots+' .drop-over'),window.BUILD],slots);
     assert(moving[0]>=2&&moving[1],scenario+': no native target '+JSON.stringify(moving));
+    await capture('drag');
     if(touch)await cdp.send('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]});
     else if(scenario==='normal')await p.mouse.up();
     else await p.evaluate(scenario=>{
@@ -109,6 +117,7 @@ async function check(browser,engine,scenario,w=390,h=844){
     if(!touch&&scenario!=='normal')await p.mouse.up();
     await p.waitForTimeout(500);
     let after=await p.evaluate(()=>get713());
+    await capture('cancel');
     const expected=before.team.slice();
     if(scenario==='normal'||scenario==='xp')[expected[0],expected[1]]=[expected[1],expected[0]];
     if(scenario==='replacement')expected[1]=wanted[1];

@@ -4,8 +4,8 @@ const pw=require(process.env.PCP_PLAYWRIGHT||'playwright');
 const {execFileSync}=require('node:child_process');
 const {bootRealPage}=require('./frontend-e2e680.ui.cjs');
 const old=process.argv.includes('--baseline713');
-let src=old?execFileSync('git',['show','4aebfe55:chrome/game.js'],{encoding:'utf8',windowsHide:true,maxBuffer:12e6}):
-  fs.readFileSync('chrome/game.js','utf8');
+let src=old?execFileSync('git',['show','c41dfcf6:chrome/game.js'],{encoding:'utf8',windowsHide:true,maxBuffer:12e6}):
+  fs.readFileSync(process.env.SOURCE713||'chrome/game.js','utf8');
 const mark='if(slotTap691!==tap)return;';
 assert.equal(src.split(mark).length,2);
 src=src.replace(mark,'window.wakes713++;'+mark);
