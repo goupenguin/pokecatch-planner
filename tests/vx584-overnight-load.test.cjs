@@ -390,6 +390,8 @@ function makeWatchHarness(overrides = {}) {
     let opts;
     const listeners = new Map();
     const ctx = {
+      PCP: w.scope.PCP,
+      saveSnapshot: {seed: save.trainer},
       PCPIdle416: { create(o) { opts = o; return { input() {}, changed() {}, state: () => ({ running: '', away: false, finished: [] }) }; } },
       PCGraduateView: { precompute416() {} },
       B: { storage: { local: {} }, runtime: { getURL: x => x } },

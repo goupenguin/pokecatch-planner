@@ -243,6 +243,7 @@ function createIntegratedHarness(gameSrc, PCP, opts = {}) {
   };
 
   let fastCb = null;
+  const cleanups = new Set();
   const ctx = {
     Date: FakeDate,
     Math, Number, String, Array, Object, Set, Map, JSON, Promise, Infinity, Error,
@@ -251,6 +252,7 @@ function createIntegratedHarness(gameSrc, PCP, opts = {}) {
     Event: FakeEvent,
     window: bus.win,
     document: bus.doc,
+    cleanup588(fn) { cleanups.add(fn); return () => cleanups.delete(fn); },
     navigator: { onLine: true, userAgent: 'SynthMobile/1.0' },
     localStorage: {
       getItem(k) {

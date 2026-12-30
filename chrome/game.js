@@ -284,9 +284,10 @@ const priorBridges611=bridges611();
 let resetPulse212=null;
 function conflict103(){
   const root=el588('modal-root');
-  return !!(root?.classList.contains('open')&&(root.querySelector('.cl-modal .cl-saves')||root.querySelector('.cl-modal.cl-warn')));
+  // The client also uses tab-modal for ordinary merge/reward dialogs.
+  return !!(root?.classList.contains('open')&&root.querySelector('.cl-modal .cl-saves,.cl-modal.cl-warn,.tab-modal:not(.merge-dlg)'));
 }
-const conflictMsg103='游戏发现两份存档，已暂停操作。请在游戏中选择保留哪份。';
+const conflictMsg103='已暂停操作。请先在游戏里确认要使用的存档或标签页。';
 const INST=Date.now().toString(36)+Math.random().toString(36).slice(2,8);document.documentElement.dataset.pcpInst=INST;
 const dead=()=>{if(stopped588)return true;try{const B=globalThis.browser||globalThis.chrome;if(!B||!B.runtime||!B.runtime.id)return true}catch(e){return true}return document.documentElement.dataset.pcpInst!==INST};
 // Completed numerical comparisons only. Do not persist the roster itself.
@@ -1635,18 +1636,18 @@ function watchControls651(includeModal){
   const casino=document.getElementById('screen-casino');
   return !!(casino?.classList.contains('active')&&casino.querySelector('[data-stop425]:not([style*="display: none"])'));
 }
-function urgentRealtime583(now){
-  if(AUTO.who&&AUTO.until>now)return true;
-  if(wildFastTimer||roamJob222||wildUrgent657())return true;
+function priorityEncounter723(now){
+  if(wildFastTimer||roamJob222||wildUrgent657()||window.__pcpWildReminder?.())return true;
   if(saveSnapshot?.rst?.battleShiny||typeof wildDomGuard207==='function'&&wildDomGuard207(saveSnapshot?.rst))return true;
+  const adv583=saveObject?.adv,bt583=adv583?.battle;
+  if(saveSnapshot?.story?.pending||adv583?.zone||bt583?.raid||bt583?.megaRaid||bt583?.roam||bt583?.boss||bt583?.kind==='boss'||bt583?.zone!=null)return true;
+  const p=pilotState657();
+  return !!(p?.on&&(p.resume||p.end-now<=60000||(p.nextMap>0&&p.nextMap-now<=60000)||(p.plan?.until>0&&p.plan.until-now<=60000)));
+}
+function urgentRealtime583(now){
+  if(AUTO.who&&AUTO.until>now||priorityEncounter723(now))return true;
   if(window.__pcpAutoResetState?.()?.on||window.__pcpStoneTravel105?.()||window.__pcpFlow108?.waiting?.()||window.__pcpIdle105?.())return true;
   if(globalThis.__pcpCasinoHold164?.()||candyOwns166()||casinoBatch164(saveSnapshot)?.owns)return true;
-  const adv583=saveObject?.adv,bt583=adv583?.battle;
-  if(saveSnapshot?.story?.pending||adv583?.zone||bt583?.raid||bt583?.megaRaid||bt583?.roam||bt583?.boss||bt583?.kind==='boss')return true;
-  const p=pilotState657();
-  if(p?.on){
-    if(p.resume||p.end-now<=60000||(p.nextMap>0&&p.nextMap-now<=60000)||(p.plan?.until>0&&p.plan.until-now<=60000))return true;
-  }
   return watchControls651(true);
 }
 function isDeepIdle583(now=Date.now()){
@@ -1689,7 +1690,7 @@ function syncWatch(){
     const p=pilotState657();
     if(p?.on){
       const soon=Math.min(p.end||Infinity,p.nextMap>now?p.nextMap:Infinity,p.plan?.until>now?p.plan.until:Infinity);
-      if(Number.isFinite(soon)&&soon-now<period+20000)period=Math.max(2500,Math.min(period,Math.floor((soon-now)/2)));
+      if(Number.isFinite(soon))period=Math.min(period,Math.max(1000,soon-now-60000));
     }
   }else period=lite&&!urgent&&!watchBusy516()?2500:1000;
   if(period===watchPeriod)return;
@@ -1848,6 +1849,45 @@ onWin('offline',()=>boundary200('已断网'));
 onWin('pagehide',()=>boundary200('页面已离开'));
 onVis(()=>{if(document.hidden)boundary200('页面已隐藏')},{pre:true});
 onWin('pcp-owner',()=>{if(tabOwner.blocked&&AUTO.who)boundary200('控制权已转移')});
+// An acknowledgement or a native dialog can arrive just after a 40 s tick.
+// Wake the existing clock; a DOM signal alone never grants an action.
+{
+  let dialog,slot,blocked=false;
+  function dialogChanged(){
+    if(dead())return;
+    const next=conflict103();
+    if(next===blocked)return;
+    blocked=next;
+    if(next)boundary200(conflictMsg103);
+    else if(!paused&&!document.hidden&&navigator.onLine!==false)offerSave('conflict-end',false);
+    syncWatch();
+  }
+  const dialogs=observe588(window.MutationObserver,dialogChanged);
+  const enemies=observe588(window.MutationObserver,()=>{
+    if(!deepIdleActive583||paused||document.hidden||dead()||!wildDomGuard207(saveSnapshot?.rst))return;
+    syncWatch();
+    idleQueue416?.changed();
+  });
+  function bind(){
+    if(dead())return;
+    if(!dialog?.isConnected){
+      dialogs.disconnect();dialog=el588('modal-root');
+      if(dialog)dialogs.observe(dialog,{childList:true,attributes:true,attributeFilter:['class']});
+      dialogChanged();
+    }
+    if(deepIdleActive583&&!slot?.isConnected){
+      enemies.disconnect();slot=el588('enemy-slot');
+      if(slot)enemies.observe(slot,{childList:true,subtree:true,attributes:true,attributeFilter:['src']});
+    }else if(!deepIdleActive583&&slot){enemies.disconnect();slot=null}
+  }
+  function saveReady(){
+    if(!dialog?.isConnected||deepIdleActive583&&!slot?.isConnected)bind();
+    if(deepIdleActive583&&priorityEncounter723(Date.now()))syncWatch();
+  }
+  for(const name of ['pcp-save-ready','pcp-lock-ready'])onWin(name,saveReady,true);
+  onWin('pcp-deep-idle583',bind);
+  bind();
+}
 // Coalesce delayed pulses. A game writing every tick must not starve the pilot.
 onWin('pcp-save-ready',()=>{
   if(deferredWatch200)queueMicrotask(()=>{
@@ -24073,6 +24113,7 @@ const now=Date.now();
          // While actively using the panel (<10m idle), defer; after >=10m untouched,
          // silently precompute even if the floating panel remains open.
          wildFastTimer||roamBusy222||AUTO.who&&AUTO.who!=='hunt'&&AUTO.until>Date.now()||conflict103()||
+         typeof priorityEncounter723==='function'&&priorityEncounter723(Date.now())||
          document.querySelector('#evt-pick.open,#modal-root.open,#screen-casino.active,#screen-raid.active .rh-pn[data-pn],#screen-underground.active'))return false;
       const bat=readBattery220();
       bindPower(bat);
