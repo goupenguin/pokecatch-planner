@@ -90,11 +90,19 @@ module.exports=async({g,wait,until,mode,has,find,loads,active,activate,tag})=>{
     const result=await g.js(receipt+'?.innerText||""');
     if(result){
       await wait(500);await assertGame();
+      const clear=await g.js(`(()=>{
+        const box=document.querySelector('[data-pcp=away-auto]'),area=e=>e.getBoundingClientRect();
+        const title=area(box.querySelector('summary')),dismiss=area(box.querySelector('[data-pcp=away-toggle]'));
+        const native=document.querySelector('#modal-root.open .oc-modal');
+        return title.right<dismiss.left&&dismiss.right<=innerWidth&&area(box).left>=0&&
+          (!native||area(box).bottom<=area(native).top);
+      })()`);
+      assert(clear,'receipt overlaps a control or the native summary');
       await g.shot('away690-'+tag+'-receipt');
       console.log('result',elapsed(),result.slice(0,170));
       const rows=JSON.parse(await g.js("localStorage.getItem(Object.keys(localStorage).find(k=>k.startsWith('pcp.awayLog690.')))||'[]'"));
       assert.equal(rows.length,1);
-      assert.equal(rows[0].state,result.includes('已核实入包')?'caught':'miss');
+      assert.equal(rows[0].state,result.includes('已核实入包')?'caught':rows[0].balls>0&&result.includes('游戏已结算，本次未抓到')?'miss':'stop');
       assert(!/seed|uid|trainer|team|since/.test(JSON.stringify(rows)));
       if(has('empty'))assert.match(result,/无法投球/);
       else if(!has('field')){

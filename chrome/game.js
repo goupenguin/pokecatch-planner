@@ -20201,6 +20201,8 @@ const now=Date.now();
   function record690(j,state,s,caught){
     const after=s?(caught?caught.tries:count690(s,j)):null;
     const balls=Number.isSafeInteger(after)&&Number.isSafeInteger(j.before)&&after>=j.before+(caught?1:0)?after-j.before:null;
+    // Count a miss only after an actual throw, never from a forecast alone.
+    if(state==='miss'&&!(balls>0))state='stop';
     if(!j.recorded&&j.turn){
       j.recorded=true;
       history690(j.owner,{at:j.started,id:j.id,shiny:j.shiny,sec:Math.max(0,Math.ceil((Date.now()-j.started)/1000)),
@@ -20249,8 +20251,8 @@ const now=Date.now();
       j.worker.postMessage(data);
     });
   }
-  function show690(j,text,s,caught){
-    const balls=record690(j,caught?'caught':'miss',s,caught);
+  function show690(j,text,s,caught,confirmedMiss=false){
+    const balls=record690(j,caught?'caught':confirmedMiss?'miss':'stop',s,caught);
     close690(j);
     if(dead()||document.hidden)return;
     const ui=pane685(j);
@@ -20260,6 +20262,7 @@ const now=Date.now();
     ui.button.textContent='关闭';
     dockReceipt686(ui,j);
     ui.heading.querySelector('summary').textContent='不刷新 · '+j.round+' 次预测 · 查看记录';
+    ui.heading.querySelector('summary').style.maxWidth='calc(100% - 60px)';
     if(balls!=null)ui.hint.textContent='本次共投 '+balls+' 球。'+ui.hint.textContent;
     if(j.empty>=3){
       const compare=document.createElement('button');
@@ -20406,7 +20409,8 @@ const now=Date.now();
                 await new Promise(resolve=>rawTimer588(resolve,90));continue;
               }
               if(away<hit||limit||!close||!tabOwner.tick()||rawSave()!==seen){
-                show690(j,away<hit?'实际离线时长不足，请核对校时。':'未核实入包，请查看游戏结算。',s);
+                const miss=away>=hit&&!!close&&rawSave()===seen;
+                show690(j,away<hit?'实际离线时长不足，请核对校时。':miss?'游戏已结算，本次未抓到。':'未核实入包，请查看游戏结算。',s,null,miss);
                 return {done:true};
               }
               check690(j,false);
@@ -20436,15 +20440,11 @@ const now=Date.now();
       if(j.busy||m.turn!==j.turn)throw Error('切页顺序有变化。');
       j.busy=true;
       if(m.op==='sample')return {ok:true,...await sample690(j)};
-      if(m.op==='probe'&&j.phase==='sampled'){
-        check690(j,true);
-        return {ok:true};
-      }
-      if(m.op==='arm'&&j.phase==='sampled'){
+      if((m.op==='probe'||m.op==='arm')&&j.phase==='sampled'){
         check690(j,true);
         if(!sameAway677(j.sample.raw,rawSave()))throw Error('等待时游戏保存的内容有变化。');
         if(document.querySelector('#modal-root.open,.cu-veil,.modal:not([hidden])'))throw Error('等待时游戏有待确认的弹窗。');
-        j.phase='armed';
+        if(m.op==='arm')j.phase='armed';
       }else if(m.op==='settle')return {ok:true,...await land690(j)};
       else if(m.op==='next'&&j.phase==='settled'){
         check690(j,false);
@@ -20633,7 +20633,7 @@ const now=Date.now();
       }
       warning.append(warn,actions);
       duration.addEventListener('change',()=>{
-        caution.textContent=duration.value==='fast'?'按投球和切页耗时估算，不保证最快或抓到。自动操作有账号风险。':duration.value==='first'?'第一球查看 10 分钟内的首次投球。自动操作有账号风险。':'只计时不刷新，需手动返回。自动操作有账号风险。';
+        caution.textContent=duration.value==='fast'?'按投球和切页耗时估算，不保证最快或抓到。自动操作有账号风险。':duration.value==='first'?'第一球查看 10 分钟内的首次投球。自动操作有账号风险。':'不刷新捕获会自动切回原页。只计时需手动返回。自动操作有账号风险。';
         toggle(false);
       });
       scan.addEventListener('click',()=>toggle(false));
@@ -20650,7 +20650,7 @@ const now=Date.now();
       more.insertBefore(help,btn);
       const caution=document.createElement('div');
       caution.style.cssText='font:12px/17px system-ui;color:#ffd994';
-      caution.textContent='只计时不刷新，需手动返回。自动操作有账号风险。';
+      caution.textContent='不刷新捕获会自动切回原页。只计时需手动返回。自动操作有账号风险。';
       const fruit=document.createElement('div');fruit.dataset.pcp='away-berry';
       fruit.style.cssText='font:12px/17px system-ui;color:#c5dfeb';
       job.berryUpdate=data=>{
