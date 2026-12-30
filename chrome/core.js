@@ -8718,10 +8718,20 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
    }
    surplusMons.sort((a,b)=>b.effScore-a.effScore||b.tier-a.tier||a.id-b.id);
    if(opts.surplusOnly)return {surplusMons};
-   // Build tradeable target pool (1..721 non-legend, non-Ditto, non-special)
-   const regRanges=regionDex601;
+   const ledger=snap.trade107?globalThis.PCTradeView590?.ledger?.(snap,D.species,now):null;
+   const allowance=opts.allowance||(snap.trade107&&P.tradeState107?.(snap,D.species,now));
+   const sel=surplusMons.find(x=>x.uid===String(opts.selectedUid||''))||
+     surplusMons.find(x=>allowance?.left?.[x.tier]>0)||surplusMons[0]||null;
+   if(!sel)return {goalMode,protectRank,protectFav,protectTaste,surplusMons,selected:null,band3:[],band2:[],evoAdvice:null,living,ledger};
+   const onlyMissing=opts.onlyMissing!==false;
+   const tReg=opts.targetReg&&opts.targetReg!=='all'?opts.targetReg:'';
+   const tQ=String(opts.targetQuery||'').trim().toLowerCase().normalize('NFKC');
+   const room=P.tradeRoom688?.(snap,D,true,sel.id);
+   // A named trade must match the exact rarity. Keep the other tiers only for
+   // a possible evolution into that tier. Skip inaccessible and full targets.
+   const regRanges=Object.entries(regionDex601);
    const regOf=id=>{
-     for(const [rk,[lo,hi]] of Object.entries(regRanges))if(id>=lo&&id<=hi)return rk;
+     for(const [rk,[lo,hi]] of regRanges)if(id>=lo&&id<=hi)return rk;
      return '';
    };
    const targetPool=[];
@@ -8730,27 +8740,23 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
      if(!info||id===132||info.L||info.x)continue;
      const tier=tiersMap[id];
      if(!Number.isInteger(tier)||tier<0||tier>2)continue;
+     const reg=regOf(id);
+     if(!living.reached(id)||tReg&&reg!==tReg||tQ&&!info.n.toLowerCase().normalize('NFKC').includes(tQ)&&String(id)!==tQ)continue;
      const ev=living.evalId(id);
      const missingForGoal=goalMode==='fam1'?(!ev.inDex):goalMode==='live2'?(ev.needLive1||ev.needLive2):ev.needLive1;
+     if(onlyMissing&&!missingForGoal||room&&!room(id))continue;
      targetPool.push({
-       id,name:info.n,reg:regOf(id),tier:Math.min(2,tier),tierTxt:tierNames[Math.min(2,tier)],
+       id,name:info.n,reg,tier,tierTxt:tierNames[tier],
        score:P.shinyScore563(id,now),inDex:ev.inDex,own:ev.own,goneInBag:ev.goneInBag,
        keepLabel:ev.keep?.keepLabel||'',canAdd:ev.canAdd,missingForGoal
      });
    }
-   const sel=surplusMons.find(x=>x.uid===String(opts.selectedUid||''))||surplusMons[0]||null;
    let band3=[],band2=[],evoAdvice=null;
-   if(sel){
-     const onlyMissing=opts.onlyMissing!==false;
-     const tReg=opts.targetReg&&opts.targetReg!=='all'?opts.targetReg:'';
-     const tQ=String(opts.targetQuery||'').trim().toLowerCase().normalize('NFKC');
-     const matchTargets=(effScore)=>{
+   {
+     const matchTargets=(effScore,giveId,giveTier)=>{
        const b3=[],b2=[];
        for(const t of targetPool){
-         if(t.id===sel.baseId)continue;
-         if(onlyMissing&&!t.missingForGoal)continue;
-         if(tReg&&t.reg!==tReg)continue;
-         if(tQ&&!t.name.toLowerCase().normalize('NFKC').includes(tQ)&&String(t.id)!==tQ)continue;
+         if(t.id===giveId||t.tier!==giveTier)continue;
          const ratio=effScore/t.score;
          if(ratio>=2.5)b3.push({...t,ratio});
          else if(ratio>=0.8)b2.push({...t,ratio});
@@ -8759,7 +8765,7 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
        b2.sort((a,b)=>b.ratio-a.ratio||b.score-a.score);
        return {b3,b2};
      };
-     const curRes=matchTargets(sel.effScore);
+     const curRes=matchTargets(sel.effScore,sel.baseId,sel.tier);
      band3=curRes.b3;band2=curRes.b2;
      // Check direct & downstream evolutions for trade value gain OR loss trap!
      const rules=keepRules601(D);
@@ -8773,7 +8779,7 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
          const cTier=tiersMap[cid];
          if(!Number.isInteger(cTier)||cTier<0||cTier>2)continue;
          const cRaw=P.shinyScore563(cid,now),cEff=cRaw*(0.9+0.2*sel.iv);
-         const cRes=matchTargets(cEff);
+         const cRes=matchTargets(cEff,cid,cTier);
          const ways=D?.evo?.from?.[cid]||[];
          const wayTxt=ways[0]?.level?('Lv.'+ways[0].level):(ways[0]?.item||'条件进化');
          const item={id:cid,name:sp[cid].n,wayTxt,rawScore:cRaw,effScore:cEff,tier:Math.min(2,cTier),tierTxt:tierNames[Math.min(2,cTier)],b3Count:cRes.b3.length,b2Count:cRes.b2.length};
@@ -8781,15 +8787,14 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
          if(cEff<sel.effScore*0.85&&(!worstDrop||item.effScore<worstDrop.effScore))worstDrop=item;
        }
        if(bestUp){
-         const gainTxt=(bestUp.b3Count>band3.length||band3.length>0)?`120分钟必成目标 ${band3.length} → ${bestUp.b3Count} 只`:`有需求目标 ${band2.length} → ${bestUp.b2Count} 只`;
+         const gainTxt=(bestUp.b3Count>band3.length||band3.length>0)?`预计高需求目标 ${band3.length} → ${bestUp.b3Count} 只`:`有需求目标 ${band2.length} → ${bestUp.b2Count} 只`;
          evoAdvice={kind:'up',text:`💡 进化升值：先进化成「${bestUp.name}」（${bestUp.wayTxt}），身价 ${sel.rawScore.toFixed(2)} → ${bestUp.rawScore.toFixed(2)}（${sel.tierTxt}→${bestUp.tierTxt}额度），${gainTxt}`};
        }else if(worstDrop){
-         evoAdvice={kind:'keep_base',text:`⚠️ 勿进化直接换：当前「${sel.name}」初始形态身价更高（${sel.rawScore.toFixed(2)} vs 进化${worstDrop.name} ${worstDrop.rawScore.toFixed(2)}），进化反而贬值`};
+         evoAdvice={kind:'keep_base',text:`想拿来交换，建议先别进化。${sel.name}身价 ${sel.rawScore.toFixed(2)}，进化成${worstDrop.name}后约 ${worstDrop.rawScore.toFixed(2)}。`};
        }
      }
    }
-   const ledger=snap.trade107?globalThis.PCTradeView590?.ledger?.(snap,D.species,now):null;
-   return {goalMode,protectRank,protectFav,protectTaste,surplusMons,selected:sel,band3,band2,evoAdvice,living,ledger};
+   return {goalMode,protectRank,protectFav,protectTaste,surplusMons,selected:sel,band3,band2,evoAdvice,living,ledger,roomKnown:!!room};
  }
  Object.assign(P,{searchHelper679,livingShiny679,surplusShinyTrade679});
 })(typeof window!=='undefined'?window.PCP:globalThis.PCP);

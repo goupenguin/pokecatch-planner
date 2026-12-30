@@ -120,7 +120,7 @@ for (const f of ['core.js', 'calc.js', 'push425.js', 'endgame-view565.js', 'diag
 
   // 5. Daily Cockpit, Missing-Dex Channel Badges, Trade Listing Advisor & Pref Export/Import
   const ck = PCP_UI570.dailyCockpit(snap, D, { now: Date.now() });
-  assert.ok(ck.includes('data-cockpit570="1"') && ck.includes('今日 5 项速检') && ck.includes('地下通道') && ck.includes('今日最优培养'));
+  assert.ok(ck.includes('data-cockpit570="1"') && ck.includes('今日进度')&&ck.includes('data-fold="daily699"') && ck.includes('地下通道') && ck.includes('今日最优培养'));
   const chWild = PCP_UI570.dexChannel(16, D, snap, 'normal'); // Pidgey wild
   assert.equal(chWild.key, 'wild');
   const chEvo = PCP_UI570.dexChannel(2, D, { ...snap, mons: [{ u: 'x1', i: 1, l: 10, r: 0, s: 0 }] }, 'normal'); // Ivysaur from owned Bulbasaur

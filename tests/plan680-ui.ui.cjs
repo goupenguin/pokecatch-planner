@@ -343,8 +343,9 @@ async function verifyPanelOnViewport(browser, srv, engine, width, height) {
     const trCard = page.locator('[data-pcp="trade-rev679"]');
     const trTxt = await trCard.innerText();
     assert.match(trTxt, /妙蛙种子/, 'Surplus shiny Bulbasaur listed');
-    assert.match(trTxt, /勿进化直接换/, 'Bulbasaur devaluation warning shown');
-    assert.match(trTxt, /120\s*分钟必成/, '120-minute guaranteed band3 targets rendered');
+    assert.match(trTxt, /建议先别进化/, 'Bulbasaur devaluation warning shown');
+    assert.match(trTxt, /只有游戏标为高需求的指定挂单才适用 120 分钟承诺/, 'estimates distinguished from confirmed listings');
+    assert.doesNotMatch(trTxt, /必成/);
     assert.equal(await page.locator('[data-trade-adv570="1"]').count(), 1, 'Existing tradeListingAdvisor wrapper preserved');
     await page.screenshot({ path: path.join(distDir, `plan679-trade-${engine}-${width}.png`) });
 

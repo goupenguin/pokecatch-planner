@@ -69,8 +69,7 @@
     const endgame = D.endgame565 || null;
     const todayCandy = snap.program8?.candy || null;
     const todayBloc = snap.program8?.bloc?.boss || null;
-    const ugRuns = Number(ctx.ugRuns ?? (snap.under ? Math.max(0, 10 - (snap.under.sent || 0)) : 0));
-    const raidCount = Object.keys(snap.program8?.bosses || {}).length;
+    const {loanPlan,upcoming}=loanOutlook699(snap,D,ctx);
 
     // 1. Index player's best owned copy per (speciesId, shiny)
     const bestOwned = new Map();
@@ -188,25 +187,6 @@
 
     actions.sort((a, b) => (b.canDoNow - a.canDoNow) || (b.hitsToday - a.hitsToday) || (b.roi - a.roi) || (b.coverage - a.coverage));
 
-    // 3. Daily 3-per-friend Loan Quota Allocation (Underground vs Daily Raids / Legends)
-    const rules = D.eventRules569 || null;
-    const perFriend = rules?.loanQuota?.perFriendPerDay || 3;
-    const ugShare = ugRuns > 0 ? Math.min(2, perFriend) : 0;
-    const raidShare = Math.max(0, perFriend - ugShare);
-    const loanPlan = {
-      perFriend,
-      ugShare,
-      raidShare,
-      ugRuns,
-      raidCount,
-      note: ugRuns > 0 && raidCount > 0
-        ? '今日地下剩 ' + ugRuns + ' 趟、团战 ' + raidCount + ' 场：同位高友谊好友建议「地下留 ' + ugShare + ' 次 + 团战/传说留 ' + raidShare + ' 次」，避免先刷地下用爆 3 次名额导致限时团战借不到主力。'
-        : ugRuns > 0
-          ? '今日地下剩 ' + ugRuns + ' 趟：同位好友 3 次名额可全投入地下四区联合合排。'
-          : '今日地下已派完：好友 3 次名额可全留给限时团战、传说首领与联盟精英。'
-    };
-
-    const upcoming = Array.isArray(rules?.upcomingEvents) ? rules.upcomingEvents : [];
     const top = actions.slice(0, 5);
     const readyCount = actions.filter(a => a.canDoNow).length;
     const summary = top.length
@@ -220,35 +200,46 @@
     if (!snap) return null;
     const key = [
       snap.seed?.id, snap.seed?.since, snap.updatedAt,
-      snap.under?.sent, snap.program8?.day, snap.program8?.candy, snap.program8?.bloc?.boss,
+      snap.under?.sent, cache?.ugRuns, cache?.ugCurrent, snap.program8?.day, snap.program8?.candy, snap.program8?.bloc?.boss,
       snap.items?.['rare-candy'], snap.items?.['mystery-candy']
     ].join('|');
     const prev = memoCache.get(snap);
     if (prev && prev.key === key && prev.D === D) return prev.val;
     const val = {
       key,
-      global: globalPlan(snap, D, { ugRuns: cache?.ugRuns }),
+      global: globalPlan(snap, D, cache),
       events: D?.eventRules569 || null
     };
     memoCache.set(snap, { key, D, val });
     return val;
   }
 
-  function renderGlobalCard(snap, D, cache) {
-    const view = project(snap, D, cache);
-    if (!view) return '';
-    const g = view.global;
-    // VX581: Top-N core list is now unified inside #endgame565-card; keep cross-mode loan quota & upcoming schedule here without duplication.
+  function loanOutlook699(snap,D,ctx={}){
+    const rules=D.eventRules569;
+    const perFriend=rules?.loanQuota?.perFriendPerDay||3;
+    const known=ctx.ugCurrent!==false&&(ctx.ugRuns!=null||!!snap.under);
+    const ugRuns=Number(ctx.ugRuns??ugRunsLeft600(snap));
+    const raidCount=Object.keys(snap.program8?.bosses||{}).length;
+    const ugShare=ugRuns>0?Math.min(2,perFriend):0;
+    const raidShare=Math.max(0,perFriend-ugShare);
+    const note=!known?'还没同步今日地下记录，先去地下确认剩余次数。':
+      ugRuns>0&&raidCount>0?'地下还剩 '+ugRuns+' 趟，团战 '+raidCount+' 场。建议同一位好友留 '+ugShare+' 次给地下，'+raidShare+' 次给团战或传说。':
+      ugRuns>0?'今日地下还剩 '+ugRuns+' 趟。借用前先核对这位好友的剩余次数。':
+      '今日地下已派完，可把剩余借用次数留给团战、传说或联盟。';
+    return {loanPlan:{perFriend,ugShare,raidShare,ugRuns,raidCount,note},upcoming:Array.isArray(rules?.upcomingEvents)?rules.upcomingEvents:[]};
+  }
+
+  function renderGlobalCard(snap,D,cache){
+    if(!snap||!D)return '';
+    // The queue above already checks this inventory. No second roster ranking.
+    const g=loanOutlook699(snap,D,cache);
     const upcomingHtml = g.upcoming.length
       ? '<div class="gs569-up">' + g.upcoming.map(ev =>
         '<span>📅 <b>' + escHtml(ev.title) + '</b>（' + escHtml(ev.effectiveFrom || '待定') + ' · 未开放预告）：' + escHtml(ev.note) + '</span>'
       ).join('') + '</div>'
       : '';
-    return '<section class="card gs569-card" data-global569="1">' +
-      '<h3>🧭 全局资源优先级（跨玩法名额与预告）</h3>' +
-      '<p class="sub">' + escHtml(g.loanPlan.note) + (g.readyCount ? ' · 当前库存立即可练 ' + g.readyCount + ' 只（见上方 Top 列表）' : '') + '</p>' +
-      upcomingHtml +
-      '</section>';
+    return '<details class="card gs569-card" data-global569="1" data-fold="loans699">' +
+      '<summary>好友借用与活动预告</summary><p class="sub">'+escHtml(g.loanPlan.note)+'</p>'+upcomingHtml+'</details>';
   }
 
   // ===== VX600: Cross-Mode "Today's Top ROI" Priority Engine =====

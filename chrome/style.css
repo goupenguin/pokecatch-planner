@@ -2431,11 +2431,11 @@ body header .tools2111 button:is(:focus-visible,:hover){background:var(--surface
 }
 
 /* Quick decisions and full, on-demand lists. */
-html[data-fit] body #main[data-page] .stone-fold699>summary{
+html[data-fit] body #main[data-page] .panel-fold699>summary{
   min-height:var(--hit590,44px);display:list-item;align-content:center;cursor:pointer;
   padding:6px 2px;font-size:1em;line-height:1.45;color:var(--text);font-weight:650
 }
-html[data-fit] body #main[data-page] :is(.stone-fold699.card,.mq-card:has(>.mq-add:only-child)){padding-block:2px}
+html[data-fit] body #main[data-page] :is(.panel-fold699.card,.mq-card:has(>.mq-add:only-child)){padding-block:2px}
 #main .focus699 .head84 strong{color:var(--mint)}
 #main .focus699 .head84 small,#main .stone-next699{color:var(--muted)}
 #main .stone-next699{margin-top:8px;padding:5px 3px;line-height:1.5}
@@ -2487,3 +2487,27 @@ html[data-fit] body #main[data-page=dex] .dex-filter699 button{grid-column:auto}
 #main .dex-row .dex-rg{grid-column:2;grid-row:2}
 #main .dex-row .dex-how{grid-column:2/-1;grid-row:3;line-height:1.55}
 #main .dex-row .chan570{grid-column:3;grid-row:1/3;justify-self:end;max-width:10em;min-height:var(--hit590,44px);font-size:1em;margin:0}
+
+#main .trade699 h3{display:flex;align-items:center;justify-content:space-between;gap:5px}
+#main .trade699 h3 small{font-weight:500;color:var(--muted)}
+#main .trade699 :is(.trade-adv570,.tr679-box){padding:0;margin:0;border:0;background:none}
+#main .trade699 :is(.tr-give699,.tr-target699){
+  display:flex;gap:9px;align-items:center;padding:8px;overflow-wrap:anywhere;line-height:1.5
+}
+#main .tr-give699{border-radius:10px;background:var(--surface-2,#15273e)}
+#main .tr-give699 strong{font-size:1.17em;color:var(--mint)}
+#main .tr-target699{border-bottom:1px solid var(--line)}
+#main .tr-lead699 small{display:block;line-height:1.5;color:var(--muted);font-size:.95em}
+#main .tr-lead699>small{margin:7px 3px}
+#main .tr679-picks{display:flex;flex-wrap:wrap;gap:6px;margin-block:6px}
+#main .trade699 :is(select,summary,label){min-height:var(--hit590,44px);align-content:center}
+#main .trade699 label{display:inline-flex;align-items:center;gap:4px}
+#main .trade699 summary{cursor:pointer;border-top:1px solid var(--line)}
+#main .trade699 .tr679-evo{padding:7px;line-height:1.45}
+#main .trade699 .ta570-h{margin:4px}
+#main .trade699 .ta570-h small:only-child{line-height:1.6}
+#main .cockpit570 [data-fold=daily699]>summary,#main .cockpit7 details>summary{
+  cursor:pointer;min-height:var(--hit590,44px);align-content:center;line-height:1.5
+}
+#main .earn162>details{width:100%}
+#main .eg565-tabs{scroll-margin-top:calc(var(--hdrh,50px) + var(--tabsh,120px) + 10px)}

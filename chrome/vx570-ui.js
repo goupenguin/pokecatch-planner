@@ -308,7 +308,7 @@ function dailyCockpit(snap, D, ctx = {}){
   const nm = ctx.name || (id => D?.species?.sp?.[id]?.n || ('#' + id));
 
   // Row 1: Underground slots
-  const u = snap.under || null;
+  const u = ctx.ugCurrent===false ? null : snap.under || null;
   const extraSlots = Math.max(0, Math.min(3, Math.floor(+(u?.extra || 0))));
   const maxSlots = 1 + extraSlots;
   const perDay = 8 + Math.min(2, extraSlots);
@@ -319,7 +319,7 @@ function dailyCockpit(snap, D, ctx = {}){
   const idleSlots = Math.max(0, maxSlots - activeSlots);
   const ugTone = !u ? 'muted' : claimable > 0 ? 'warn' : (idleSlots > 0 && runsLeft > 0) ? 'info' : 'ok';
   const ugText = !u
-    ? '还没读到地下通道的记录'
+    ? '今日地下次数待同步'
     : claimable > 0
       ? `${claimable} 队已回城可领奖 · 空槽 ${idleSlots}`
       : runsLeft === 0
@@ -373,7 +373,7 @@ function dailyCockpit(snap, D, ctx = {}){
         : '培育屋暂无在槽蛋';
 
   // Row 5: Today's Highest-ROI Endgame Core (cached via PCEndgameView565.summarize)
-  let roiTone = 'muted', roiText = '进入「终极培养」查看 125 只毕业路线';
+  let roiTone = 'muted', roiText = '去终极培养查看毕业路线',trainingDone=false;
   try{
     const eg=G.PCEndgameView565;
     const sum=eg?.summarize?.(snap,D,G.PCC,{scope:eg.activeScope?.(),todayCandy:ctx.todayCandy,todayBloc:ctx.todayBloc});
@@ -381,7 +381,7 @@ function dailyCockpit(snap, D, ctx = {}){
     const queue=trainingQueue641(sum,snap,ctx.reserve,undefined,evidence),top=queue.rows[0];
     ctx.onQueue?.(passengerPlan645(snap,queue));
     if(queue.paused)roiText='培养队列已暂停，顺序已保留';
-    else if(queue.finished.length>=queue.limit){roiTone='ok';roiText='今天计划的 '+queue.limit+' 只已练好'}
+    else if(queue.finished.length>=queue.limit){trainingDone=true;roiTone='ok';roiText='今天计划的 '+queue.limit+' 只已练好'}
     else if(top){
       roiTone = top.readyNow ? 'ok' : 'info';
       roiText = (top.x.s?'异色 ':'普通 ')+nm(top.x.i)+' · '+top.tag;
@@ -391,7 +391,7 @@ function dailyCockpit(snap, D, ctx = {}){
     else if(queue.skipped.length||queue.waiting.length){
       roiText=[queue.waiting.length?'等 '+queue.waiting.length+' 只回来':'',queue.skipped.length?'今天跳过 '+queue.skipped.length+' 只':''].filter(Boolean).join(' · ');
     }else if(sum && !sum.todo.length){
-      roiTone = 'ok'; roiText = '已有的主力都练满了 ✓';
+      trainingDone=true; roiTone = 'ok'; roiText = '已有的主力都练满了 ✓';
     }
   }catch(_){roiTone='muted'}
 
@@ -403,12 +403,23 @@ function dailyCockpit(snap, D, ctx = {}){
     { icon: '🏆', name: '今日最优培养', tone: roiTone, text: roiText, btn: '<button type="button" class="chip" data-t="lv" data-queue641>看队列 ›</button>' }
   ];
 
-  const doneN = rows.filter(r => r.tone === 'ok').length;
+  // Keep an expiring trade or a missed collection visible, without repeating
+  // the same urgent action already present in the player's three next steps.
+  const planned=new Set(ctx.actions?.slice(0,3).map(a=>a.kind));
+  const show=[claimable>0&&!planned.has('return'),false,
+    expiringTrade||hasLock&&!planned.has('catch')&&!planned.has('book'),
+    readyEggs>0&&!planned.has('egg'),!trainingDone];
+  const row=r=>`<div class="ck570-row tone-${r.tone}"><span class="ck570-dot" aria-hidden="true"></span><div class="ck570-main"><b>${r.icon} ${r.name}</b><small>${esc(r.text)}</small></div><div class="ck570-acts">${r.btn}</div></div>`;
+  const top=rows.filter((_,i)=>show[i]);
+  const more=rows.filter((_,i)=>!show[i]);
+  const left=[candyRunning?'糖厂进行中':candyLeft?'糖厂剩 '+candyLeft+' 次':'',
+    blocRunning?'方块进行中':blocLeft?'方块剩 '+blocLeft+' 次':''].filter(Boolean);
+  const brief=left.join(' · ')||'糖厂和方块已完成';
   return `<section class="card cockpit570" data-cockpit570="1" data-order="今日体检">
-    <div class="ck570-head"><strong>🧭 今日 5 项速检</strong><span class="ck570-stat">${doneN}/5 就绪</span></div>
-    <div class="ck570-rows">${rows.map(r =>
-      `<div class="ck570-row tone-${r.tone}"><span class="ck570-dot" aria-hidden="true"></span><div class="ck570-main"><b>${r.icon} ${r.name}</b><small>${esc(r.text)}</small></div><div class="ck570-acts">${r.btn}</div></div>`
-    ).join('')}</div>
+    ${top.length?'<div class="ck570-rows">'+top.map(row).join('')+'</div>':''}
+    <details data-fold="daily699"><summary>今日进度 · ${esc(brief)}</summary>
+      <div class="ck570-rows">${more.map(row).join('')}</div>
+    </details>
   </section>`;
 }
 
@@ -475,8 +486,9 @@ function tradeStatus590(snap,data,now){
   const ledger=G.PCTradeView590?.ledger(snap,data,now);
   const total=values=>values.reduce((sum,n)=>sum+n,0);
   const known=ledger&&ledger.offers.length===t.offers.length&&ledger.offers.every(o=>o.tier>=0);
-  const held=known?total(ledger.active):'待核';
+  const held=known&&t.day?total(ledger.active):'待核';
   const used=ledger&&t.day&&ledger.used.length===3?total(ledger.used):'待核';
+  if(!t.day&&!t.offers.length&&!t.normalOffers?.length)return '';
   const quota=ledger?'今日异色 · 暂占 '+held+' · 已扣 '+used:'异色挂单暂占 · 成交后才计入已扣';
   const expiry=ledger&&total(ledger.expired)?'到期退费待核对':'自然到期退费';
   const offers=t.offers.map((o,i)=>{
@@ -499,12 +511,28 @@ function tradeStatus590(snap,data,now){
   t.normalOffers?.forEach(o=>addFee(o,'普通'));
   return `<small data-trade-status590 style="display:block;overflow-wrap:anywhere">${quota} · ${expiry}${offers.length?'<br>'+offers.join(' · '):''}${fees.length?'<br>'+fees.join('<br>'):''}</small>`;
 }
-function tradeListingAdvisor(snap, D){
+function tradeListingAdvisor(snap, D, sprite=()=>'',state=null,fold=(key,title,content)=>
+  `<details data-fold="${key}"><summary>${title}</summary>${content()}</details>`){
   if(!D?.species?.sp) return '';
   const now = Date.now();
   const status = tradeStatus590(snap,D.species,now);
   if(!snap?.mons?.length) return status;
+  const prefs=readShinyGoal679(snap);
+  // A small, read-only status view can load before the evolution and catch tables.
+  const ready=!!(D.evo?.from&&D.wild?.catch505);
+  const match=G.PCP?.surplusShinyTrade679?.(snap,D,{...prefs,now,allowance:state,surplusOnly:!ready});
+  const revHtml=ready?surplusShinyReverseHtml679(snap,D,now,match,prefs,sprite,state,fold):'';
+  const stock=fold('trade-stock699','推荐挂单 · 普通与异色余量',()=>tradeStock699(snap,D,now,match,sprite));
+  return `<div class="trade-adv570" data-trade-adv570="1">
+    ${revHtml}${stock}
+    ${status?'<div class="ta570-h">'+status+'</div>':''}
+  </div>`;
+}
+function tradeStock699(snap,D,now,match,sprite){
+  const spare=match&&new Set(match.surplusMons.map(m=>m.uid));
   const teamSet = new Set((snap.team || []).map(String));
+  for(const slot of snap.under?.slots||[])for(const m of slot?.mons||[])teamSet.add(String(m?.u??m?.uid??m));
+  for(const m of snap.pension?.mons||[])teamSet.add(String(m?.mon?.u??m?.mon?.uid??m?.u??m?.uid??m));
   const coreKeys = new Set((D.endgame565?.cores || []).map(([i, s]) => i + ':' + s));
   const tiersMap = D.species.market72?.tiers || {};
   const baseOf = id => D.species.sp[id]?.b || id;
@@ -520,12 +548,14 @@ function tradeListingAdvisor(snap, D){
   }
   const counts = new Map();
   for(const m of snap.mons){
-    if(!m || String(m.u).startsWith('f:') || m.w === 'pension') continue;
+    if(!m||m.lent||m.borrowed||String(m.u).startsWith('f:')||m.w==='pension')continue;
     if(m.s && +m.i === 132) continue; // Ditto cannot shiny-trade
     const key = m.i + ':' + Number(!!m.s);
     const rec = counts.get(key) || { i: +m.i, s: +!!m.s, total: 0, spare: 0 };
     rec.total++;
-    if(!teamSet.has(String(m.u)) && !m.fav && (m.r || 0) <= 1 && (m.l || 0) < 95) rec.spare++;
+    const safe=m.s&&spare?spare.has(String(m.u)):
+      !teamSet.has(String(m.u))&&(!m.w||m.w==='box')&&!m.fav&&(m.r||0)<=1&&!Object.values(m.taste?.up||{}).some(v=>v>0.5);
+    if(safe&&(m.l||0)<95)rec.spare++;
     counts.set(key, rec);
   }
   const tierLabel = ['灰', '蓝', '紫'];
@@ -553,19 +583,16 @@ function tradeListingAdvisor(snap, D){
   }
   candidates.sort((a, b) => b.score - a.score || b.surplus - a.surplus);
   const top = candidates.slice(0, 5);
-  const revHtml = surplusShinyReverseHtml679(snap, D, now);
-  if(!top.length && !revHtml) return status;
-  return `<div class="trade-adv570" data-trade-adv570="1">
-    ${top.length ? `<div class="ta570-h">${status}<b>📦 推荐挂单 Top ${top.length}</b><small>只列非主力余量 · 按身价估算，需求以游戏为准</small></div>
+  if(!top.length)return '<p>没有适合挂单的重复个体。</p>';
+  return `<small>已排除主力和受保护的个体。身价以游戏为准。</small>
     <div class="ta570-list">${top.map(x =>
-      `<span class="ta570-item ${x.s ? 'shiny' : ''}">${x.s ? '✨' : ''}${esc(x.name)}<small>[${x.tierTxt}]</small> <b>余 ${x.surplus}</b>${x.s && x.dem3Pct > 0 ? `<em>估高需覆盖${x.dem3Pct}%</em>` : (x.isHot ? '<em>高身价</em>' : '')}</span>`
-    ).join('')}</div>` : `<div class="ta570-h">${status}</div>`}
-    ${revHtml}
-  </div>`;
+      `<span class="ta570-item ${x.s ? 'shiny' : ''}">${sprite(x.i,!!x.s,'sm')}${x.s?'异色':'普通'}${esc(x.name)}<small>[${x.tierTxt}]</small> <b>余 ${x.surplus}</b>${x.s && x.dem3Pct > 0 ? `<em>预计高需求占 ${x.dem3Pct}%</em>` : (x.isHot ? '<em>高身价</em>' : '')}</span>`
+    ).join('')}</div>`;
 }
 
 /* ---------- 4b. PLAN679: Late-Game Living Shiny Bag Goal + Reverse 120m Trade Matcher ---------- */
 let tradeUiState679, tradeUiKey693;
+const tradeChoices699=new WeakMap();
 function shinyGoalKey679(snap){
   const owner = G.PCP?.ugOwner?.(snap) || '';
   return owner ? 'pcp-shiny-goal679-' + owner : 'pcp-shiny-goal679';
@@ -578,9 +605,9 @@ function readShinyGoal679(snap){
   }
   let goalMode = 'live1', protectRank = 1, protectFav = true, protectTaste = true;
   try{
-    const raw = localStorage.getItem(key);
+    const raw = G.localStorage?.getItem(key);
     if(raw && ['fam1', 'live1', 'live2'].includes(raw)) goalMode = raw;
-    const praw = localStorage.getItem('pcp-trade-prot679');
+    const praw = G.localStorage?.getItem('pcp-trade-prot679');
     if(praw){
       const p = JSON.parse(praw);
       if([1, 3, 5, 99].includes(+p?.rank)) protectRank = +p.rank;
@@ -610,16 +637,17 @@ function writeShinyGoal679(snap, patch = {}){
       }));
     }catch(e){G.PCPD?.swallow?.('pref.write', e)}
   }
+  if(patch.choice699 !== undefined){
+    const uid=tradeChoices699.get(snap)?.[patch.choice699];
+    if(uid!=null)tradeUiState679.selectedUid=uid;
+  }
   if(patch.selectedUid !== undefined) tradeUiState679.selectedUid = String(patch.selectedUid || '');
   if(patch.targetReg !== undefined) tradeUiState679.targetReg = String(patch.targetReg || 'all');
   if(patch.targetQuery !== undefined) tradeUiState679.targetQuery = String(patch.targetQuery || '');
   if(patch.showBand2 !== undefined) tradeUiState679.showBand2 = !!patch.showBand2;
   return readShinyGoal679(snap);
 }
-function surplusShinyReverseHtml679(snap, D, now = Date.now()){
-  if(!G.PCP?.surplusShinyTrade679 || !D?.species?.sp || !snap?.mons?.length) return '';
-  const prefs = readShinyGoal679(snap);
-  const res = G.PCP.surplusShinyTrade679(snap, D, { ...prefs, now });
+function surplusShinyReverseHtml679(snap,D,now,res,prefs,sprite,state,fold){
   if(!res) return '';
   const { goalMode, protectRank, protectFav, surplusMons, selected, band3, band2, evoAdvice, living } = res;
   const sum = living?.summary || { live1Have: 0, live1Total: 0, live2Have: 0, live2Total: 0 };
@@ -632,44 +660,60 @@ function surplusShinyReverseHtml679(snap, D, now = Date.now()){
     .map(([v, lbl]) => `<option value="${v}"${protectRank === v ? ' selected' : ''}>${lbl}</option>`).join('');
   let body = '';
   if(!surplusMons.length){
-    body = `<p class="sub" style="margin:6px 0 2px">当前按「${goalMode === 'live2' ? '双份满仓留 2 只' : goalMode === 'fam1' ? '每家族留 1 只' : '每形态留 1 只'}」及阶位/收藏保护后，包里没有多余可换的异色个体（已为你锁好留包收藏）。</p>`;
+    body='<p>没有可换的重复异色。已按下方设置保留收藏和主力。</p>';
   }else{
-    const pills = surplusMons.slice(0, 24).map(m => {
+    tradeChoices699.set(snap,surplusMons.map(m=>m.uid));
+    const pills = () => surplusMons.map((m,index) => {
       const on = selected && selected.uid === m.uid;
-      return `<button type="button" class="chip ${on ? 'on' : ''}" data-trsel679="${esc(m.uid)}" aria-pressed="${!!on}" title="身价 ${m.rawScore.toFixed(2)} · 消耗${m.tierTxt}异色额度">✨${esc(m.name)} <small>Lv.${m.level}${m.rank ? '·R' + m.rank : ''} [${m.tierTxt}] 存${m.groupTotal}</small></button>`;
+      return `<button type="button" class="chip ${on ? 'on' : ''}" data-trsel679="${index}" aria-pressed="${!!on}" title="身价 ${m.rawScore.toFixed(2)} · 消耗${m.tierTxt}异色额度">✨${esc(m.name)} <small>Lv.${m.level}${m.rank ? '·R' + m.rank : ''} [${m.tierTxt}] 存${m.groupTotal}</small></button>`;
     }).join('');
     const evoHtml = evoAdvice
       ? `<div class="tr679-evo ${evoAdvice.kind === 'up' ? 'up' : 'keep'}">${esc(evoAdvice.text)}</div>`
       : '';
     const regOpts = [['all', '全地区目标'], ['kanto', '关都'], ['johto', '城都'], ['hoenn', '丰缘'], ['sinnoh', '神奥'], ['unova', '合众'], ['kalos', '卡洛斯']]
       .map(([k, lbl]) => `<option value="${k}"${prefs.targetReg === k ? ' selected' : ''}>${lbl}</option>`).join('');
-    const renderTargets = (list, limit, badgeTxt) => list.slice(0, limit).map(t => {
-      const tag = !t.inDex ? '新闪图' : t.own === 0 ? '箱0补活体' : '可+1双份';
-      return `<span class="ta570-item shiny" title="身价比 ${t.ratio.toFixed(2)}× · ${badgeTxt}">✨${esc(t.name)} <small>#${t.id}[${t.tierTxt}]</small> <em>${tag} · ${t.ratio.toFixed(1)}×</em></span>`;
-    }).join('');
-    const b3Html = band3.length
-      ? `<div class="ta570-list" style="margin-top:5px">${renderTargets(band3, 36, '120分钟高需求必成')}${band3.length > 36 ? `<small class="sub">…另有 ${band3.length - 36} 只必成目标，可按地区筛选</small>` : ''}</div>`
-      : `<p class="sub" style="margin:4px 0">这只身价（${selected.rawScore.toFixed(2)}）暂无 ≥2.5× 的 120 分钟必成缺口目标，可看下方「有需求」档或换一只高身价重复闪。</p>`;
-    const b2Html = band2.length
-      ? `<details style="margin-top:5px"${prefs.showBand2 || !band3.length ? ' open' : ''} data-trb2-679><summary style="cursor:pointer;font-size:12px">⚡ 有需求可换目标（0.8×～2.5×）· ${band2.length} 只</summary><div class="ta570-list" style="margin-top:5px">${renderTargets(band2, 30, '有需求档')}</div></details>`
-      : '';
-    body = `<div class="tr679-picks" style="display:flex;flex-wrap:wrap;gap:5px;margin:6px 0">${pills}${surplusMons.length > 24 ? `<small class="sub">共 ${surplusMons.length} 只可换</small>` : ''}</div>
-      ${evoHtml}
-      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0">
-        <b style="font-size:12.5px">🎯 拿「✨${esc(selected.name)}」反查未齐目标：🔥 120分必成 ${band3.length} 只</b>
-        <select data-trreg679 aria-label="目标地区" style="min-height:28px;font-size:12px">${regOpts}</select>
+    const use=D.wild?.catch505&&G.PCP?.wildUses690?.(D,now);
+    const wish=new Set(state?.shiny?.map(x=>+(x.id??x))||[]);
+    // Choose from the same eligible pool as the full list. An owned form is
+    // only a fallback after new entries and missing living specimens.
+    const tag=t=>!t.inDex?'新异色':!t.own?'补回活体':'多留一只';
+    const value=t=>!t.inDex?2:!t.own?1:0;
+    const picks=[...band3,...band2].map(t=>({...t,use:use?use(t.id):null,wish:wish.has(t.id)}))
+      .sort((a,b)=>value(b)-value(a)||Number(b.wish)-Number(a.wish)||Number(b.ratio>=2.5)-Number(a.ratio>=2.5)||
+        Number(!!b.use?.grad)-Number(!!a.use?.grad)||(b.use?.uses||0)-(a.use?.uses||0)||b.score-a.score||a.id-b.id).slice(0,3);
+    const target=t=>`<div class="tr-target699">${sprite(t.id,true,'sm')}<div><b>${esc(t.name)}</b> · ${tag(t)}
+      <small>${esc([t.wish?'在心愿单里':'',t.use?.reasons?.[0],t.ratio>=2.5?'预计高需求':'预计有需求'].filter(Boolean).join(' · '))}</small></div></div>`;
+    const renderTargets=list=>list.map(t=>
+      `<span class="ta570-item shiny" title="身价比 ${t.ratio.toFixed(2)}×">✨${esc(t.name)} <small>#${t.id}[${t.tierTxt}]</small> <em>${tag(t)} · ${t.ratio.toFixed(1)}×</em></span>`).join('');
+    const pool=()=>`<select data-trreg679 aria-label="目标地区">${regOpts}</select>
+      ${band3.length?`<div>预计高需求 · ${band3.length} 只</div><div class="ta570-list">${renderTargets(band3)}</div>`:''}
+      ${band2.length?`<details data-trb2-679${prefs.showBand2||!band3.length?' open':''}><summary>预计有需求 · ${band2.length} 只</summary><div class="ta570-list">${renderTargets(band2)}</div></details>`:''}
+      <p class="sub">身价比达到 2.5 倍按高需求估算，达到 0.8 倍按有需求估算。实际需求和成交以游戏为准。</p>`;
+    const quota=state&&snap.trade107?.day?state.left[selected.tier]:null;
+    const blocked=state&&!state.concurrentLeft?'挂单位置已满，等结算后再换。':quota===0?'这档今天没有剩余额度。':'';
+    const n=selected.groupTotal,stock=goalMode==='fam1'?'家族合计':'持有';
+    body=`<div class="tr-lead699">
+        <div class="tr-give699">${sprite(selected.id,true,'sm')}<div><strong>${blocked||!picks.length?'备选 · 异色'+esc(selected.name):'用异色'+esc(selected.name)+'换其中一只'}</strong>
+        <small>Lv.${selected.level} · ${stock} ${n} 只，换后剩 ${n-1} 只 · ${selected.tierTxt}档${quota==null?'':'余 '+quota+' 次'}</small></div></div>
+        ${blocked?'<p class="warn">'+blocked+'</p>':''}
+        ${picks.map(target).join('')||'<p>这个范围没有合适的同档目标，换一只或试试其他地区。</p>'}
+        ${evoHtml}
+        <small>只作参考，需在游戏里手动确认。${res.roomKnown?'':'请核对能否收下。'}只有游戏标为高需求的指定挂单才适用 120 分钟承诺。</small>
       </div>
-      ${b3Html}${b2Html}`;
+      ${fold('trade-give699','换一只重复异色 · 可选 '+surplusMons.length+' 只',()=>'<div class="tr679-picks">'+pills()+'</div>')}
+      ${fold('trade-target699','同档目标 · '+esc(prefs.targetReg==='all'?'全部地区':D.species.regions?.[prefs.targetReg]?.zh||'已筛选')+' '+(band3.length+band2.length)+' 只',pool)}`;
   }
-  return `<details class="tr679-box" data-pcp="trade-rev679" data-fold="trade-rev679" data-trade-rev679="1" open style="margin-top:8px;padding-top:8px;border-top:1px solid rgba(148,163,184,.2)">
-    <summary style="cursor:pointer;font-weight:700">🔁 多余重复闪 → 反向查 120 分钟必成目标（已护留包 · 只读不自动挂单）</summary>
-    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-top:6px">
-      <small>留包标准：</small>${goalBtns}
-      <select data-trprot679 aria-label="阶位保护" style="min-height:28px;font-size:12px">${rankOpts}</select>
-      <label style="font-size:12px;display:inline-flex;align-items:center;gap:3px"><input type="checkbox" data-trfav679 ${protectFav ? 'checked' : ''}>护收藏</label>
-    </div>
+  const keep=goalMode==='live2'?'按容量留双份':goalMode==='fam1'?'每家族留一只':'每形态留一只';
+  return `<section class="tr679-box" data-pcp="trade-rev679" data-trade-rev679="1">
     ${body}
-  </details>`;
+    <details data-fold="trade-protect699"><summary>保留设置 · ${keep}</summary>
+      <div class="tr679-picks">${goalBtns}
+      <select data-trprot679 aria-label="阶位保护">${rankOpts}</select>
+      <label><input type="checkbox" data-trfav679 ${protectFav?'checked':''}>保护收藏</label>
+      <label><input type="checkbox" data-trtaste699 ${prefs.protectTaste?'checked':''}>保护已喂口味</label></div>
+      <small>主队、地下和培育屋成员始终保留。双份按形态可留的数量计算。</small>
+    </details>
+  </section>`;
 }
 
 function livingShinyCard679(snap, D, wildRows = []){

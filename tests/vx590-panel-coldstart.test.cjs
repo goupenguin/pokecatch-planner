@@ -82,8 +82,9 @@ async function sample(browser, build, width, height) {
       const inspect = () => ({
         page:main.dataset.page, html:main.innerHTML, overflow:document.documentElement.scrollWidth-innerWidth,
         inner:main.scrollWidth-main.clientWidth,
-        touch:Math.min(...Array.from(document.querySelectorAll('#tabs button,#main .ck570-acts button'), b => {
+        touch:Math.min(...Array.from(document.querySelectorAll('#tabs button,header .tools2111 button,#main .ck570-acts button'), b => {
           const rect=b.getBoundingClientRect();
+          if(b.closest('details:not([open])'))return Infinity;
           return Math.round(Math.min(rect.height,rect.width));
         }))
       });
