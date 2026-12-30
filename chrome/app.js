@@ -11006,6 +11006,12 @@ function setSnap(s,src){if(!s||!s.mons)return;if(!dataReady){pendingSnap={s,src}
   if(TAB==='home'&&SH?.reg!==nextShiny.reg&&document.querySelector('[data-fold="regions"]>div'))MAINHTML=null;
   const detail302=document.querySelector('.ug302pane');
   if(detail302&&(PCP.ugOwner(SNAP)!==PCP.ugOwner(s)||!s.mons.some(m=>String(m.u)===detail302.dataset.uid&&+m.i===+detail302.dataset.form&&+!!m.s===+detail302.dataset.sh)))detail302.close();
+  if(ownerChanged588){
+    // A scroll or held story target may delay paint. Drop the previous
+    // owner's controls before any of their actions can see the new save.
+    defer225=false;release225();moving218=0;
+    $('#main').replaceChildren();
+  }
   prevSnap558=SNAP&&PCP.ugOwner(SNAP)===PCP.ugOwner(s)?SNAP:null;
   SNAPSIG=sig;SNAP=s;if(lastReserveOwner429!==owner7())shareReserve429();roamRosterMemo223=null;SH=nextShiny;try{C.ensureTiers(s)}catch(e){report588('snap.tiers',e)};ugCache=null;BOSS_EXTRA_TRIED.clear();
   if(!ownerChanged588&&panelChanged638&&window.PCBossCalc584?._state?.bid){
