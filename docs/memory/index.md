@@ -6,6 +6,7 @@
 |---|---|---|---|
 |FEED711|FEED680 RANK691 喂糖 升阶 详情 读档延迟 结算 打断 拖动|chrome/game.js|tests/feed711.ui.cjs tests/feed698.ui.cjs tests/frontend-e2e680.ui.cjs QA-FEED711.md|
 |PEN710|培育屋 饲育屋 升级 等级 等阶 靛莓果 产蛋 连点 长按 闪光|chrome/pichu.js chrome/game.js chrome/core.js|tests/pen710-level.test.cjs tests/pen710-feed.ui.cjs tests/plan678-pension.ui.cjs QA-PEN710.md|
+|FR709|好友 借宠 首领 地下 冷启动 预览 超时 更新 刷新捕获 重载 注入|chrome/game.js chrome/core.js chrome/worker.js chrome/bg.js chrome/app.js|tests/fr709-mv3.ui.cjs tests/fr709-picker.ui.cjs tests/fr709-background.test.cjs tests/ug-turbo566.ui.cjs tests/away685.ui.cjs QA-FR709.md|
 |REL709|发版 间隔 紧急修复|scripts/release-window.py|tests/release-window.test.py QA-PEN710.md|
 |UG689-N|UG689 地下 单队 四队 好友 取消 借宠 性能|chrome/game.js|tests/ug-unify568.ui.cjs tests/ug-turbo566.ui.cjs tests/ug689-support.ui.cjs QA-UG689-N.md|
 |SW708|PLAN693 SW706 糖厂 糖果工厂 对战塔 自动替换 换人 补发 键盘 保存回执 换号|chrome/game.js chrome/tower.js chrome/cf.js|tests/sw708-rewards.test.cjs tests/sw708-controls.ui.cjs tests/sw708-live.ui.cjs tests/sw706.ui.cjs QA-SW708.md|
