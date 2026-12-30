@@ -39,6 +39,10 @@ async function run(browser,width,height){
   const show=async (kind,tab='dex')=>{
     await page.evaluate(([a,b])=>PCP_APP.fixture(a,b),[kind,tab]);
     await page.waitForFunction(()=>!!document.querySelector('#main .card, #main .done441'));
+    if(tab==='dex'){
+      assert.equal(await q('.check-home').evaluate(e=>e.open),false);
+      await tap('.check-home>summary');
+    }
     assert.deepEqual(errors,[]);
   };
   async function check(name,selector){

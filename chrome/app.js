@@ -5383,12 +5383,14 @@ function megaQueuePanel(){const M=(SNAP&&SNAP.mega)||{};const L=D.live||{};const
       <div class="mq-ops"><button type="button" data-mq="up" data-i="${i}" ${i?'' :'disabled'}>↑</button><button type="button" data-mq="dn" data-i="${i}" ${i<q.length-1?'':'disabled'}>↓</button><button type="button" data-mq="rm" data-i="${i}">✕</button></div></div>`}).join('');
   const owner=owner7(),host=owner&&hostKey7===owner?host7:null,active=host?.on&&host.end>Date.now();
   if(owner&&Date.now()-requested7>30000){requested7=Date.now();talk7('status')}
-  const picks=miss.filter(s=>!inQ.has(s.k)).sort((a,b)=>Number(b.cat?.includes('chapter_raid'))-Number(a.cat?.includes('chapter_raid'))).map(s=>`<label class="mq-pick"><input type="checkbox" data-mqadd="${esc(s.k)}"><img class="stn xs" src="${itemUrl(s.k)}" alt=""><span>${esc(s.zh.replace(/进化石$/,'石'))}<small>${esc(placeOf(s))} ${D.live?.raids?.some(x=>x.key===s.k)?raidButton90(s.k):travelButton(placeOf(s))} · ${can(s)}</small></span></label>`).join('');
-  return `<section class="card mq-card"><div class="mg-top"><h3 style="margin:0">🎯 刷石排队</h3><span class="sub">${active?'挂机中':'挂机未开启'}</span></div>
-    <small>需前台挂机。章节团战按顺序自动配队开战，闪光优先。野外目标优先补石。</small>
-    ${q.length&&window.parent!==window&&window.PCP_TK?'<div class="v7-line"><span>'+esc(warning71||host?.note||'')+'</span><button class="chip" data-pilot7="'+(active?'stop':'auto')+'">'+(active?'停止挂机':'开启 24 小时轮班')+'</button></div>':''}
-    <div class="mq-list">${rows||'<p class="sub">勾选后开启挂机，自动跳过已集齐的石头。</p>'}</div>
-    <details class="mq-add" data-fold="mq-add"><summary>＋ 选择目标（${miss.length}）</summary><div class="mq-picks">${picks||'<p class="sub">没有可刷的了</p>'}</div></details></section>`}
+  const picks=()=>miss.filter(s=>!inQ.has(s.k)).sort((a,b)=>Number(b.cat?.includes('chapter_raid'))-Number(a.cat?.includes('chapter_raid'))).map(s=>`<label class="mq-pick"><input type="checkbox" data-mqadd="${esc(s.k)}"><img class="stn xs" src="${itemUrl(s.k)}" alt=""><span>${esc(s.zh.replace(/进化石$/,'石'))}<small>${esc(placeOf(s))} ${D.live?.raids?.some(x=>x.key===s.k)?raidButton90(s.k):travelButton(placeOf(s))} · ${can(s)}</small></span></label>`).join('');
+  const more=miss.length-inQ.size;
+  const choices=more?stoneFold699('mq-add',(q.length?'＋ 添加目标':'刷石排队 · 选择目标')+'（'+more+'）',
+    ()=>' <small>需在前台挂机。章节团战按顺序自动配队，闪光优先。野外优先补石，已集齐的会自动跳过。</small><div class="mq-picks">'+picks()+'</div>','mq-add'):'';
+  if(!q.length)return '<section class="card mq-card" data-order="刷石排队">'+(choices||'没有尚待排队的目标')+'</section>';
+  return `<section class="card mq-card" data-order="刷石排队"><div class="mg-top"><h3 style="margin:0">刷石排队 · ${q.length}</h3><span class="sub">${active?'挂机中':'挂机未开启'} · 需保持前台</span></div>
+    ${window.parent!==window&&window.PCP_TK?'<div class="v7-line"><span>'+esc(warning71||host?.note||'')+'</span><button class="chip" data-pilot7="'+(active?'stop':'auto')+'">'+(active?'停止挂机':'开启 24 小时轮班')+'</button></div>':''}
+    <div class="mq-list">${rows}</div>${choices}</section>`}
 // 刷取路线（0.2.9）：按游戏源码导出的章节步骤算。在哪一章按地图上的「重新开始」、第几个地点、大约第几场、每轮几成
 function paceSec(){const P=SNAP&&SNAP.pace;if(!P||!P.b)return null;const v=P.ms/1000/P.b;return v>2&&v<600?v:null}
 function fmtDur(sec){if(sec<3600)return Math.max(1,Math.round(sec/60))+' 分钟';const h=sec/3600;return h<48?(h<10?h.toFixed(1):Math.round(h))+' 小时':(h/24).toFixed(1)+' 天'}
@@ -7641,15 +7643,32 @@ function wildPanel(){syncSnipeLog();const W=D.wild;if(!W||!SNAP)return '';const 
   return queueHtml+'</div><div data-order="挑选目标">'+pickHtml+(editing||guide105?'':ordinaryPanel506(owner)+livingCard679)+'</div></section>';
 }
 
+// Keep the existing controls and their event handlers. Closed sections have no
+// rows to build or images to load. Reopening uses the current save and time.
+function stoneOpen699(key){
+  return foldScope486===(PCP.ugOwner(SNAP)||'')+'|'+PCP.ugDate()&&document.querySelector('#main details[data-fold="'+key+'"][open]');
+}
+function stoneFold699(key,title,content,cls='card',force=false){
+  const open=force||stoneOpen699(key);
+  return `<details class="${cls} stone-fold699" data-fold="${key}"${open?' open':' data-stone-load'}><summary>${title}</summary>${open?content():''}</details>`;
+}
+pcpAppBus588.on(document,'toggle',e=>{
+  const d=e.target;
+  if(TAB!=='mega'||!d.open||!d.isConnected||!d.hasAttribute('data-stone-load'))return;
+  const key=d.dataset.fold,focused=d.contains(document.activeElement);
+  render();
+  if(focused)document.querySelector('#main details[data-fold="'+key+'"]>summary')?.focus({preventScroll:true});
+},true);
 let stoneView84='need',stoneMinute84=0;
 function timetable84(st,now,sd,view=stoneView84,more=null,rankAt=ranksForView442()){
   if(TAB==='mega')stoneMinute84=Math.floor(now/60000);
   const H=3600000,day=Math.floor((now+8*H)/(24*H))*24*H-8*H;
   const rows=[],byKey=new Map(st.map(r=>[r.s.k,r]));
+  const matches=({r,kind,s})=>view==='need'?!r.done:view==='raid'?kind==='团战':view==='now'?s<=now:true;
   function push(stone,s,e,ch,kind){
     if(!(s<=now+24*H&&e>now&&s<e))return;
     const r=byKey.get(stone.k);
-    if(view==='need'&&r.done||view==='raid'&&kind!=='团战'||view==='now'&&s>now)return;
+    if(TAB!=='mega'&&!matches({r,kind,s}))return;
     if(kind==='野外'){
       const ranks=rankAt(Math.max(s,now)).get(stone.k);
       if(ranks){
@@ -7678,13 +7697,21 @@ function timetable84(st,now,sd,view=stoneView84,more=null,rankAt=ranksForView442
     }
   }
   const byTime=(a,b)=>(a.s>now)-(b.s>now)||(a.s<=now?a.e-b.e:a.s-b.s)||Number(b.kind==='团战')-Number(a.kind==='团战')||a.e-b.e;
-  const list=rows.sort(byTime),live=list.filter(x=>x.s<=now),future=list.slice(live.length);
+  rows.sort(byTime);
+  const list=TAB==='mega'?rows.filter(matches):rows,live=list.filter(x=>x.s<=now),future=list.slice(live.length);
   const time=t=>(t>=day+48*H?'后':t>=day+24*H?'明':'')+sd(t).slice(6);
-  const row=({s,e,ch,kind,r})=>{
+  const row=({s,e,ch,kind,r},lead=false)=>{
     const next=!r.done&&s<=now&&megaNextOf(r.s);
     const progress=!r.done&&s<=now&&MEGA_SPOTS.has(r.s.k)?'<small class="next86">'+esc(spotCard2111(r.s.k).title)+'</small>':next&&(next.u==='raid')===(kind==='团战')&&Number.isFinite(next.left)?
       '<small class="next86">预计再'+(next.u==='raid'?'赢 '+next.left+' 场':'判定 '+next.left+' 次')+' · '+(next.sh?'异色':'普通')+'</small>':'';
-    const on=s<=now,what=r.done?'已齐':r.g?'缺异色':r.sh?'缺普通':'均缺';
+    const on=s<=now,what=r.done?'已齐':r.g?'缺异色':r.sh?'缺普通':'两色都缺';
+    if(lead===true){
+      const live=s<=now,when=live?'至 '+time(e):time(s)+' 开始';
+      return `<div class="stone-main699"><button type="button" data-st="${esc(r.s.k)}">
+        <img class="stn" alt="" src="${itemUrl(r.s.k)}"><span><b>${esc(r.s.zh)}</b><small>${kind} · ${what} · ${when}</small>
+        <small>${esc(ch||'查看来源')}</small>${progress}</span></button>
+        ${kind==='团战'?raidButton90(r.s.k,s):travelButton(ch)}</div>`;
+    }
     return '<div class="slot84"><button data-st="'+esc(r.s.k)+'"><span class="hour84 '+(on?'on':'')+'">'+(on?(e-now<=3600000?'余'+Math.ceil((e-now)/60000)+'分':'进行中'):time(s))+'<small>至 '+time(e)+'</small></span><span><b>'+esc(r.s.zh)+'</b> <small>'+kind+' · '+what+'</small><small class="loc84">'+esc(ch||'查看来源')+'</small>'+progress+'</span></button>'+(kind==='团战'?raidButton90(r.s.k,s):travelButton(ch))+'</div>';
   };
   function block(title,items,n){
@@ -7692,8 +7719,42 @@ function timetable84(st,now,sd,view=stoneView84,more=null,rankAt=ranksForView442
     if(more&&items.length>n)more.set('more84-'+title,()=>items.slice(n).map(row).join(''));
     return '<h4>'+title+' · '+items.length+'</h4>'+items.slice(0,n).map(row).join('')+(items.length>n?'<details data-fold="more84-'+title+'"><summary>另有 '+(items.length-n)+' 场</summary>'+(more?'':items.slice(n).map(row).join(''))+'</details>':'');
   }
-  const end=megaForecastEnd();
-  return '<section class="schedule84"><div class="head84"><strong>'+(TAB==='home'?'超级石日程':'超级石排班')+'</strong><small>北京时间 · 未来 24 小时</small></div><div class="filters84">'+Object.entries({need:'未集齐',now:'现在',raid:'团战',all:'全部'}).map(([k,v])=>'<button data-view84="'+k+'" aria-pressed="'+(k===view)+'">'+v+'</button>').join('')+'</div>'+block('正在开放',live,TAB==='home'?1:2)+block('接下来',future,TAB==='home'?1:2)+(!list.length?'<p>当前筛选下没有已知限时场次。</p>':'')+'<small>仅列限时场次 · '+(end>now?'团战按小时更新 · 天气预报至 '+sd(end):'团战按小时更新 · 天气预报待更新')+'</small></section>';
+  const filters={need:'未集齐',now:'现在',raid:'团战',all:'全部'};
+  const table=()=>{
+    const end=megaForecastEnd(),n=TAB==='home'?1:2;
+    return '<div class="filters84">'+Object.entries(filters).map(([k,v])=>'<button data-view84="'+k+'" aria-pressed="'+(k===view)+'">'+v+'</button>').join('')+'</div>'+
+      block('正在开放',live,n)+block('接下来',future,n)+(!list.length?'<p>当前筛选下没有已知限时场次。</p>':'')+
+      '<small>仅列限时场次 · '+(end>now?'团战按小时更新 · 天气预报至 '+sd(end):'团战按小时更新 · 天气预报待更新')+'</small>';
+  };
+  if(TAB!=='mega')return '<section class="schedule84"><div class="head84"><strong>超级石日程</strong><small>北京时间 · 未来 24 小时</small></div>'+table()+'</section>';
+  if(st.length&&st.every(r=>r.done))return '<section class="schedule84"><div class="head84"><strong>超级石排班</strong><small>北京时间 · 未来 24 小时</small></div>'+table()+'</section>';
+  const needed=rows.filter(x=>!x.r.done),current=needed.filter(x=>x.s<=now),later=needed.find(x=>x.s>now);
+  const ranks=rankAt(now),pinned=megaQueueLoad().find(x=>{
+    const r=byKey.get(x.k);
+    return r&&!r.done&&(x.want==='s'?!r.sh:x.want==='n'?!r.g:true)&&
+      (ranks.get(x.k)?.length||current.some(y=>y.r===r&&y.kind==='团战'));
+  });
+  const timed=pinned?current.find(x=>x.r.s.k===pinned.k):current.find(x=>x.kind==='团战')||current.find(x=>ranks.get(x.r.s.k)?.length);
+  const best=pinned?ranks.get(pinned.k)?.[0]:ranks.combos?.[0];
+  const gap=r=>r.g?'缺异色':r.sh?'缺普通':'两色都缺';
+  const locked=PCP.stoneCheck(null,'',SNAP).block;
+  let title='',lead='';
+  if(locked){
+    title='先打通卡洛斯联盟';
+    lead='<div class="stone-route699">解锁超级石后再刷。<button class="chip" data-t="story">去主线</button></div>';
+  }else if(timed){
+    title=pinned?'按队列刷':'先刷限时';
+    lead=row(timed,true);
+  }else if(best){
+    title=pinned?'按队列刷':'野外顺路补石';
+    const targets=(pinned?[pinned.k]:best.keys).map(k=>byKey.get(k)).filter(r=>r&&!r.done);
+    lead='<div class="stone-route699"><div>'+targets.map(r=>`<button class="chip" data-st="${esc(r.s.k)}">${esc(r.s.zh)} · ${gap(r)}</button>`).join('')+
+      '<small>'+esc(D.wild?.ch?.find(x=>x.i===best.ci)?.label||best.label)+' · '+stoneRate108(best)+'</small></div>'+travelButton(best.ci)+'</div>';
+  }else if(later){
+    title='下一场';lead=row(later,true);
+  }else title='暂时没有可刷的缺石路线';
+  const next=!locked&&later&&(timed||best)?`<div class="stone-next699">下一场　${time(later.s)} · ${esc(later.r.s.zh)} · ${gap(later.r)}</div>`:'';
+  return `<section class="schedule84 focus699"><div class="head84"><strong>${title}</strong><small>北京时间</small></div>${lead}${next}${stoneFold699('stone-time699','未来 24 小时排班 · '+filters[view]+' '+list.length+' 场',table,'stone-time699')}</section>`;
 }
 pcpAppBus588.on(document,'click',e=>{
   const raid=e.target.closest?.('[data-raid84]')?.dataset.raid84;
@@ -7718,7 +7779,18 @@ pcpEvery(()=>{if(TAB==='mega'&&SNAP&&!document.hidden&&stoneMinute84!==Math.floo
 function mega(){
   const now=Date.now(),H=3600000,hh=new Date(now+8*H).getUTCHours();
   const sd=stoneClock,rankAt=ranksForView442();
-  const st=D.mega.stones.map(s=>{const g=PCP.ownCnt(SNAP.mega,s.k,false)>0,sh=PCP.ownCnt(SNAP.mega,s.k,true)>0;
+  const st=D.mega.stones.map(s=>{
+    const g=PCP.ownCnt(SNAP.mega,s.k,false)>0,sh=PCP.ownCnt(SNAP.mega,s.k,true)>0;
+    return {s,g,sh,done:g&&sh};
+  });
+  const ng=st.filter(x=>x.g).length,ns=st.filter(x=>x.sh).length,tot=st.length;
+  const active=st.filter(r=>!r.done),done=st.filter(r=>r.done);
+  const complete=tot>0&&!active.length;
+  const progress=`普通 ${ng}/${tot} · 异色 ${ns}/${tot}`;
+  const selected=st.find(r=>r.s.k===MSEL);
+  // Keep the detail in the same grid as its selected tile, including deep links.
+  function grid699(group,detailOnly=false){
+  const cards=group.map(({s,g,sh})=>{
     if(g&&sh&&s.k!==MSEL)return {s,g,sh,done:true,live:false,soon:Infinity};
     
     const av=availRanges(s,hh);
@@ -7740,8 +7812,7 @@ function mega(){
     let live2=live;if(fcNow)live2=true;const routes108=rankAt(now).get(s.k);if(routes108)live2=!!routes108.length;
     let soon2=soon;if(av.kind==='weather'){soon2=fcNow?0:(fcNext?fcNext.s:Infinity)}
     return {s,g,sh,av,raids,live:live2,soon:soon2,fc,fcNow,fcNext,done:g&&sh}});
-  st.sort((a,b)=>(a.done-b.done)||(b.live-a.live)||(a.soon-b.soon)||a.s.zh.localeCompare(b.s.zh,'zh'));
-  const ng=st.filter(x=>x.g).length,ns=st.filter(x=>x.sh).length,tot=st.length;
+  cards.sort((a,b)=>(b.live-a.live)||(a.soon-b.soon)||a.s.zh.localeCompare(b.s.zh,'zh'));
   const dropHint=r=>r.done?'':`<small class="dh">${!r.g&&!r.sh?'普通、异色都可能掉（9 成普通、1 成异色）':r.g?'下一颗掉的一定是异色':'下一颗掉的一定是普通'}</small>`;
   const card=r=>{const cls=r.done?'full'+(r.sh?' sh2':''):(r.g||r.sh)?'part':'none';
     let when='';if(r.done)when='<div class="when">已经集齐了</div>';
@@ -7756,7 +7827,7 @@ function mega(){
     return `<button class="stc ${cls}${r.live&&!r.done?' live':''}${MSEL===r.s.k?' sel':''}" data-st="${esc(r.s.k)}" title="${esc(r.s.zh)}"><span class="art"><img class="stn" src="${itemUrl(r.s.k)}" alt=""><img class="mgs" src="${sprUrl(r.s.mega,false)}" alt=""></span>
       <span class="mnm">${esc(r.s.megaZh)}</span><span class="snm">${esc(r.s.zh)}</span>
       <span class="dots"><span class="dp${r.g?' on':''}">普通</span><span class="dp${r.sh?' on s':''}">异色</span></span>${dropHint(r)}${megaCardCd(r)}${when}</button>`};
-  let det='';const sel=st.find(r=>r.s.k===MSEL);
+  let det='';const sel=cards.find(r=>r.s.k===MSEL);
   if(sel){const r=sel,s0=r.s;
     const nightNow=(hh>=DAYRULE.night||hh<DAYRULE.morning),dayNow=!nightNow;
     // 时间：合并跨午夜的夜晚成一段
@@ -7783,17 +7854,23 @@ function mega(){
     if(!where)where='📍 '+(s0.src||[]).map(x=>esc(place(x))).slice(0,1).join('');
     // 多久出一颗
     let how=megaFarmLine(s0,spotU);
-    det=`<section class="card mdet"><div class="dhead"><h3><img class="stn" src="${itemUrl(s0.k)}" alt=""> ${esc(s0.zh)}（${esc(s0.megaZh)}）</h3><button class="dclose" data-dclose="mega" title="收起这个详情">✕ 关闭</button></div>
+    det=`<section class="card mdet" data-stone-detail="${esc(s0.k)}"><div class="dhead"><h3><img class="stn" src="${itemUrl(s0.k)}" alt=""> ${esc(s0.zh)}（${esc(s0.megaZh)}）</h3><button class="dclose" data-dclose="mega" title="收起这个详情">✕ 关闭</button></div>
       <div class="mrows">${formPanel103(s0)}<div class="mrow">${when}</div>${routeBlock(s0)||`<div class="mrow">${where}</div>`}${how?`<details class="why" open><summary>掉落进度条</summary><div class="mrow">${how}</div></details>`:''}</div>
       <details class="why"><summary>看详情</summary><div class="plist">${(s0.src||[]).map(x=>`<div class="prow">${placeCell(x)}</div>`).join('')}</div>${(s0.srcS||[]).length?`<div class="plist"><div class="plh">✨ 异色在这里</div>${s0.srcS.map(x=>`<div class="prow">${placeCell(x)}</div>`).join('')}</div>`:''}</details></section>`}
-  const liveN=st.filter(x=>x.live&&!x.done).length;
-  const complete=tot>0&&ng===tot&&ns===tot;
-  const cards=megaQueuePanel()+megaRoad7(complete)+`<section class="card"><div class="mg-top"><h3 style="margin:0">💎 超级石图鉴</h3><span>普通 <b class="num">${ng}</b>/${tot}</span><span>异色 <b class="num">${ns}</b>/${tot}</span>${liveN?`<span class="pill ok">现在可刷 ${liveN} 颗</span>`:''}</div>
-   </section>`;
-  const active=st.filter(r=>!r.done),done=st.filter(r=>r.done);
-  const grid=rows=>rows.length?'<div class="mgrid">'+rows.map(card).join('')+'</div>':'';
-  return timetable84(st,now,sd,undefined,null,rankAt)+(complete?'':cards+comboCard()+grid(active))+
-    (done.length?`<details class="mdone done441" data-fold="done441-stones"><summary>已完成 · 超级石 ${done.length} 组</summary>${complete?cards:''}${grid(done)}</details>`:'')+det+megaRaidOverview()}
+  if(detailOnly)return det;
+  return '<div class="mgrid">'+cards.map(card).join('')+'</div>'+det;
+  }
+  const completed=done.length?`<details class="mdone done441" data-fold="done441-stones"><summary>已完成 · 超级石 ${done.length} 组</summary>${complete?'<p>'+progress+'</p>'+megaQueuePanel()+megaRoad7(true)+timetable84(st,now,sd,undefined,null,rankAt):''}${grid699(done)}</details>`:'';
+  if(complete)return completed;
+  const joint=rankAt(now).joint?.[0],routes=rankAt(now).combos||[];
+  const together=routes.length||joint?stoneFold699('stone-routes699','同图补石'+(joint?' · '+esc(joint.ch)+' 可补 '+joint.ds.length+' 种':''),
+    ()=>megaRoad7()+comboCard()):stoneFold699('stone-routes699','同图补石 · 路线设置',()=>megaRoad7());
+  const inline=selected&&!selected.done&&active.length>1&&!stoneOpen699('stone-grid699')?grid699([selected],true):'';
+  const guide=stoneFold699('stone-grid699','超级石图鉴　'+progress,()=>grid699(active),'card',active.length===1);
+  const raids=(D.live?.raids||[]).filter(r=>(!r.shiny&&!PCP.ownCnt(SNAP.mega,r.key,false))||!PCP.ownCnt(SNAP.mega,r.key,true));
+  return timetable84(st,now,sd,undefined,null,rankAt)+inline+megaQueuePanel()+together+guide+
+    (raids.length?stoneFold699('stone-raids699','团战掉落进度 · '+raids.length+' 种',megaRaidOverview):'')+completed;
+}
 // Never carry a route across renders, owners, inventory or buff changes.
 function ranksForView442(){
   const times=new Map();
@@ -7897,12 +7974,14 @@ function rotomDex(now=Date.now()){
   const active=need.filter(x=>x.current);
   const total=PCP.rotomRoutes.length;
   if(total&&done.length===total)return `<details class="card done441" id="rotom-times" data-fold="done441-rotom"><summary>已完成 · 洛托姆异色 ${total}/${total}</summary><p>${total===6?'六':total}种异色形态均已登记。</p>${done.join('')}${rotomRules()}</details>`;
-  return `<section class="card" id="rotom-times"><h3>洛托姆天气预报 · ${done.length}/${total} 异色</h3>
+  const hit=active.find(x=>x.state==='事件已解锁');
+  const hint=hit?esc(wildName(hit.rule.id))+' · 至 '+stamp(hit.current.end).slice(6):'洛托姆天气';
+  return `<details class="card dex-tool699" id="rotom-times" data-fold="rotom699" data-order="洛托姆天气预报"${hit?' data-now699':''}><summary>${hint}</summary><h3>洛托姆天气预报 · ${done.length}/${total} 异色</h3>
     ${active.length?`<p><b>当前符合天气：</b>${active.map(x=>esc(wildName(x.rule.id))).join('、')}</p>`:''}
     ${nextRows.length?`<p><b>下一期：</b>${nextRows.map(x=>esc(wildName(x.rule.id))).join('、')} · ${stamp(nextRows[0].upcoming[0].start)}</p>`:''}
     ${need.length?`<div><b>未收集 · ${need.length}</b>${need.map(row).join('')}</div>`:'<p>等待同步</p>'}
     ${done.length?`<details data-fold="rotom-done"><summary>已收集 · ${done.length}</summary>${done.join('')}</details>`:''}
-    ${rotomRules()}</section>`;
+    ${rotomRules()}</details>`;
   function rotomRules(){return '<details data-fold="rotom-rules"><summary>天气与出场规则（北京时间）</summary><p class="sub">按当前规则、设备昼夜及已知游走天气预测；临时天气可能改变。电器形态需先抓普通洛托姆并完成对应事件。完成森之洋馆任务后，卡洛斯第9章「超能徽章」荒废酒店也可全天遇见普通洛托姆。异色步数到狙击页查询。</p></details>'}
 }
 function howToGet(id,hasChan=false){const sp=D.species.sp[id]||{};
@@ -7997,7 +8076,7 @@ function plateProgress441(exact){
   return {count,total:types.size};
 }
 function collectionChecklist(){
-  const {all,counts,exact,sets}=collection(SNAP);
+  const {all,counts,exact,sets,goals}=collection(SNAP);
   const stones=D.mega?.stones||[];
   const modes=[['normal','图鉴登记'],['shiny','异色登记'],['held','普通持有'],['spark','异色持有'],['both','两色都有']];
   const missing=SNAP.mega?.g&&SNAP.mega?.s?stoneCounts163(stones).missing:[];
@@ -8027,15 +8106,18 @@ function collectionChecklist(){
   const doors=locked.length?`<details data-fold="doors445"><summary>石门解谜 · 还差 ${locked.length} 项</summary>${locked.map(doorRow445).join('')}</details>`:
     solved.length?'':'<p class="sub">石门解谜 · 待同步</p>';
   const grid=rows=>rows.length?'<div class="check-grid">'+rows.join('')+'</div>':'';
-  return `<section class="card check-home" data-order="收集清单"><h3>收集清单</h3>
-  ${grid(pending)}
+  let goal;
+  for(const x of goals)if(!exact.spark.has(x.id)&&(!goal||x.zone.split('、').length>goal.zone.split('、').length))goal=x;
+  return `<details class="card check-home dex-tool699" data-fold="dex-check699" data-order="收集清单"><summary>收集进度</summary>
+  ${pending.length?'<div data-fold="collection86">'+grid(pending)+'</div>':''}
+  ${goal?'<p class="sub">地下队还缺异色'+esc(nm(goal.id))+' · '+esc(goal.zone)+'</p>':''}
   ${open.length?`<details data-fold="first441"><summary>首次事件 · ${SNAP.wildGifts?'还差 '+open.length+' 项':'待同步'}</summary>${eventRows(open)}</details>`:''}
   ${doors}
   ${completed441('dex',done.length+' 项',grid(done))}
   <p class="sub">按全国编号统计。登记过的宝可梦即使已交换，也会保留图鉴记录。</p>
   ${need?`<button class="chip" data-special-jump="${need.id}">${sprImg(need.id,true,'sm')} 狙击缺少的异色 · ${esc(nm(need.id))} ›</button>`:''}
   <button class="chip" data-t="breed">🥚 查能孵出的异色</button>
-  ${missing.length?`<details data-fold="stone-list"><summary>缺少的超级石 · ${missing.length} 组</summary>${missing.map(([st,gap])=>`<button class="chip" data-st-jump="${esc(st.k)}">${esc(st.zh)} · ${gap} ›</button>`).join('')}</details>`:''}</section>`;
+  ${missing.length?`<details data-fold="stone-list"><summary>缺少的超级石 · ${missing.length} 组</summary>${missing.map(([st,gap])=>`<button class="chip" data-st-jump="${esc(st.k)}">${esc(st.zh)} · ${gap} ›</button>`).join('')}</details>`:''}</details>`;
 }
 const doorHints445={
   377:'沙漠遗迹，展示一只格斗系宝可梦。',
@@ -8108,14 +8190,13 @@ function dex(){
       if(lazy.parentElement.open)MAINHTML=null;
     }else old.exact=exact;
   }
-  const modes={normal:'图鉴未登记',shiny:'异色未登记',held:'缺普通个体',spark:'缺异色个体',both:'两色未集齐'};
-  if(!Object.hasOwn(modes,DEXF))DEXF='normal';
+  if(!Object.hasOwn(data.sets,DEXF))DEXF='normal';
   const parts=section600('dex',[data,dexExtras638(SNAP),DEXF,dexQuery,dexRegion,dexPriority,dexDone,dexPage,window.PCP_UI570?.dexChannelHtml],
-    ()=>({checklist:collectionChecklist(),list:dexList600(data,modes),page:dexPage}));
+    ()=>({checklist:collectionChecklist(),list:dexList600(data),page:dexPage}));
   dexPage=parts.page;
-  return parts.checklist+rotomDex()+parts.list;
+  return parts.checklist+rotomDex()+'<details class="card dex-tool699" data-order="更多收集工具" data-fold="collection-advanced"><summary>形态与来源</summary><div data-collection-lazy></div></details>'+parts.list;
 }
-function dexList600({sets,counts,all,exact,goals},modes){
+function dexList600({sets,counts,all,exact,goals}){
   const rows=[];
   const needle=dexQuery.trim().replace(/^#/,'');
   const sHelper679=needle&&window.PCP?.searchHelper679?PCP.searchHelper679(D):null;
@@ -8137,11 +8218,12 @@ function dexList600({sets,counts,all,exact,goals},modes){
   for(const {id,region,zone} of missing.slice(dexPage*36,dexPage*36+36)){
     const gap=DEXF==='both'&&!dexDone?(stock.held.has(id)?'缺异色':stock.spark.has(id)?'缺普通':'两色都缺'):'';
     const mhTag=moveHits679?.get(id)||'';
-    const chan570=!dexDone&&window.PCP_UI570?.dexChannelHtml?window.PCP_UI570.dexChannelHtml(id,D,SNAP,DEXF):'';
+    const channelMode=DEXF==='both'&&stock.spark.has(id)?'held':DEXF;
+    const chan570=!dexDone&&window.PCP_UI570?.dexChannelHtml?window.PCP_UI570.dexChannelHtml(id,D,SNAP,channelMode):'';
     rows.push(`<div class="dex-row">${dexDone?sprImg(id,DEXF==='shiny'||DEXF==='spark')+`<span class="dex-n">${esc(nm(id))}</span><span class="dex-how">✓ 已完成</span>`:howToGet(id,!!chan570)+chan570}<span class="dex-rg">${[mhTag?'🎯 '+mhTag:'',region,zone?'地下·'+zone:'',gap].filter(Boolean).join(' / ')}</span></div>`);
   }
   const opts=(obj,key)=>Object.entries(obj).map(([k,label])=>`<option value="${k}"${key===k?' selected':''}>${esc(label)}</option>`).join('');
-  const pager=pages>1?`<div class="pcp-pager"><button class="chip" data-dex-step="-1" ${!dexPage?'disabled':''}>上一页</button> ${dexPage+1} / ${pages} <button class="chip" data-dex-step="1" ${dexPage+1>=pages?'disabled':''}>下一页</button></div>`:'';
+  const pager=short=>pages>1?`<div class="pcp-pager"><button class="chip" data-dex-step="-1" aria-label="上一页" ${!dexPage?'disabled':''}>${short?'‹':'上一页'}</button> ${dexPage+1} / ${pages} <button class="chip" data-dex-step="1" aria-label="下一页" ${dexPage+1>=pages?'disabled':''}>${short?'›':'下一页'}</button></div>`:'';
   // Keep all 36 entries searchable and keyboard-accessible. Let the browser
   // skip entire offscreen batches, not 36 independent layout containers.
   const batches=[];
@@ -8149,17 +8231,43 @@ function dexList600({sets,counts,all,exact,goals},modes){
     const part=rows.slice(i,i+12);
     batches.push(part.length===12?'<div class="dex-batch638">'+part.join('')+'</div>':part.join(''));
   }
-  const sr=DEXF==='shiny'?`<p class="sub">异色加成只算非传说、非幻、非交换任务的种类；每个地区每满 10% 加 2%。异色率基础 1/2048，地区图鉴全齐后该地区 ×2。</p>`:'';
   const full=!dexDone&&!dexPriority&&!dexRegion&&!needle&&visible.length>0&&doneCount===visible.length;
-  const head=full?`<details class="card done441" data-fold="done441-gaps" id="dex-gaps"><summary>已完成 · ${esc(({normal:'图鉴登记',shiny:'异色登记',held:'普通持有',spark:'异色持有',both:'两色都有'})[DEXF])} ${doneCount} 种</summary>`:'<section class="card" id="dex-gaps"><h3>图鉴收集</h3>';
-  return head+`
-  <div class="pcp-filters"><button class="chip ${!dexDone?'on':''}" data-dex-done="0" aria-pressed="${!dexDone}">未收集 · ${visible.length-doneCount}</button><button class="chip ${dexDone?'on':''}" data-dex-done="1" aria-pressed="${dexDone}">已收集 · ${doneCount}</button></div>
-  <div class="pcp-filters"><input type="search" id="dex-find" placeholder="名称、编号或招式名（如 暗黑洞）" aria-label="搜索收集种类" maxlength="40" style="min-height:38px;width:100%">
-  <select id="dexf"  aria-label="收集目标">${opts(modes,DEXF)}</select>
-  <select id="dex-region" aria-label="地区">${opts({'':'全部地区',...Object.fromEntries(Object.entries(D.species.regions).map(([k,v])=>[k,v.zh]))},dexRegion)}</select>
-  ${all.some(x=>x.zone)?`<button class="chip ${dexPriority?'on':''}" aria-pressed="${dexPriority}" id="dex-priority">只看地下主力和替补</button>`:''}</div>
-  <p class="sub">${specific?'按终极队所需形态核对持有。':'按全国编号合并形态。'}</p>${sr}
-  ${pager}<div class="dex-list">${batches.join('')||(full?'':'<p>当前筛选没有匹配种类</p>')}</div>${pager}${full?'</details>':'</section>'}<details class="card" data-fold="collection-advanced"><summary>更多收集工具</summary><div data-collection-lazy></div></details>`}
+  const live=!!exact[DEXF];
+  const type=live?'持有':'登记',miss=live?'缺少':'未登记',have=live?'持有':'已登记';
+  const target=live?({held:'普通',spark:'异色',both:'两色'})[DEXF]:DEXF==='shiny'?'异色':'图鉴';
+  const tabs=[['normal','图鉴登记'],['shiny','异色登记'],[live?DEXF:'both','活体持有']];
+  const tabsHtml=tabs.map(([k,label])=>`<button type="button" aria-pressed="${DEXF===k}" data-dex-mode="${k}">${label}</button>`).join('');
+  const region=D.species.regions[dexRegion]?.zh;
+  const extra=[region,dexPriority?'地下队':''].filter(Boolean).join(' · ');
+  const filters=`<details class="dex-filter699" data-fold="dex-filter699"><summary>${esc(extra||'筛选')}</summary>
+    <div class="pcp-filters"><select id="dex-region" aria-label="地区">${opts({'':'全部地区',...Object.fromEntries(Object.entries(D.species.regions).map(([k,v])=>[k,v.zh]))},dexRegion)}</select>
+    ${all.some(x=>x.zone)?`<button class="chip ${dexPriority?'on':''}" aria-pressed="${dexPriority}" id="dex-priority">只看地下主力和替补</button>`:''}</div>
+    <small>${specific?'按终极队所需形态核对持有。':'按全国编号合并形态。'}${DEXF==='shiny'?'每个地区每满 10% 加 2%，仅计非传说、非幻、非交换任务的种类。基础异色率 1/2048，该地区图鉴全齐后 ×2。':''}</small></details>`;
+  const start=full?`<details class="done441" data-fold="done441-gaps"><summary>已完成 · ${target}${type} ${doneCount} 种</summary>`:'';
+  return `<section class="card" id="dex-gaps" data-order="图鉴收集">
+    <div class="dex-modes699" role="group" aria-label="收集目标">${tabsHtml}</div>
+    <div class="dex-query699">
+    ${live?`<select id="dexf" aria-label="持有颜色">${opts({held:'普通',spark:'异色',both:'两色'},DEXF)}</select>`:''}
+    <input type="search" id="dex-find" placeholder="名称、编号或招式名" aria-label="搜索收集种类" maxlength="40">
+    ${filters}</div>
+    <p class="sub">${live?'只算当前持有的个体。'+(DEXF==='both'?'普通和异色各有一只才算齐。':''):'按登记记录统计，交换出去也算。'}</p>
+    ${start}<div class="dex-status699">
+    <button class="chip ${!dexDone?'on':''}" data-dex-done="0" aria-pressed="${!dexDone}">${miss} · ${visible.length-doneCount}</button>
+    <button class="chip ${dexDone?'on':''}" data-dex-done="1" aria-pressed="${dexDone}">${have} · ${doneCount}</button>
+    ${pager(true)}</div>
+    <div class="dex-list">${batches.join('')||(full?'':'<p>没有匹配的种类，试试切换到「'+(dexDone?miss:have)+'」或更改筛选。</p>')}</div>
+    ${pager(false)}${full?'</details>':''}</section>`;
+}
+pcpAppBus588.on(document,'click',e=>{
+  const btn=e.target.closest('[data-dex-mode]');
+  if(btn&&btn.dataset.dexMode!==DEXF){
+    DEXF=btn.dataset.dexMode;dexPage=0;dexDone=false;
+    localStorage.setItem('pcp-dexf',DEXF);render();
+  }
+  if(e.target.closest('a[href="#rotom-times"]')){
+    const node=$('#rotom-times');if(node)node.open=true;
+  }
+});
 function fillCollectionAdvanced(main){
   const node=main?.querySelector('details[data-fold="collection-advanced"][open] > [data-collection-lazy]');
   if(!node||node.dataset.ready)return;
@@ -9582,7 +9690,7 @@ function placeBossDetail(scroll){const d=document.getElementById('bdetail');if(!
     const r=d.getBoundingClientRect();if(r.top>innerHeight-40)d.scrollIntoView({block:'nearest',behavior:'smooth'})})}}
 // 超级石详情：插在点开的那张卡所在行的后面，点开后不跳到页顶
 let MSCROLL=false;
-function placeMegaDetail(scroll){const d=document.querySelector('#main .mdet');const sel=document.querySelector('#main .stc.sel');if(!d||!sel)return;if(scroll&&sel.closest('.mdone'))sel.closest('.mdone').open=true;const grid=sel.closest('.mgrid');if(!grid)return;
+function placeMegaDetail(scroll){const d=document.querySelector('#main .mdet');const sel=document.querySelector('#main .stc.sel');if(!d)return;if(!sel){if(scroll)d.scrollIntoView({block:'nearest',behavior:'instant'});return}if(scroll&&sel.closest('details'))sel.closest('details').open=true;const grid=sel.closest('.mgrid');if(!grid)return;
   if(d.parentElement===grid)d.remove();const cards=[...grid.querySelectorAll('.stc')];const top=sel.offsetTop;
   let last=sel;for(const c of cards){if(Math.abs(c.offsetTop-top)<=2)last=c}
   if(last.nextElementSibling!==d)last.after(d);
@@ -9874,17 +9982,6 @@ function arrangeMobile86(main){
     d.className='ex86';d.dataset.fold=key;sm.textContent=label;
     nodes[0].before(d);d.append(sm,...nodes);
     return d;
-  }
-  if(TAB==='dex'){
-    const home=one('.check-home'),grid=home?.querySelector(':scope > .check-grid');
-    if(home&&grid){
-      const more=fold([grid,...home.querySelectorAll(':scope>p.sub')],'收集进度与目标','collection86');
-      if(more)more.open=true;
-      const header=home.querySelector('h3');
-      if(header)header.textContent='图鉴 · '+(grid.querySelector('button[aria-pressed=true]')?.firstChild?.textContent||'收集清单');
-      const total=grid.querySelector('button[aria-pressed=true] b')?.textContent;
-      if(header&&total)header.append('  '+total);
-    }
   }
   if(TAB==='raids'||TAB==='bosses'||TAB==='bloc'){
     const best=one('.best86'),filter=one('.bf86'),rules=one('[data-fold="raidRules86"]');
@@ -10234,8 +10331,8 @@ function paintMain(html,same){
     home:/^$/,gain:/收获|新抓到|经验/,rem:/提醒|显示/,
     story:/战斗|推荐|补级/,bosses:/关都|城都|丰缘|神奥|合众|卡洛斯/,raids:/传说超级|章节超级|世界首领/,bloc:/方块|配队/,
     candy:/工厂|理论/,tower:/对战塔|纪录/,ug:/地下|派|剩余|主题|最强/,lv:/培养|路线|属性/,giant:/练级|前十/,
-    farm:/刷钱|刷糖|技巧|地点/,breed:/异色|现在的蛋|皮丘/,mega:/排班|补石|图鉴|一起刷|排队|团体战/,
-    wild:/^$/,dex:/清单|形态|补缺|特殊获取|稀有图鉴|洛托姆/,box:/宝可梦/
+    farm:/刷钱|刷糖|技巧|地点/,breed:/异色|现在的蛋|皮丘/,
+    wild:/^$/,box:/宝可梦/
   };
   const links=[];
   if(TAB==='breed'){
@@ -10262,9 +10359,7 @@ function paintMain(html,same){
   }
   if(links.length>=2||TAB==='ug'&&links.length){
     const nav=document.createElement('div');nav.className='jump84';nav.append(...links);
-    if(TAB==='mega')links[0].textContent='排班';
-    if(TAB==='mega')main.querySelector('.schedule84').after(nav);
-    else if(TAB==='wild')main.querySelector('[data-wq-panel]')?.after(nav);
+    if(TAB==='wild')main.querySelector('[data-wq-panel]')?.after(nav);
     else if(['bosses','raids','dex'].includes(TAB)){
       const fold=document.createElement('details');fold.className='jumpFold86';fold.dataset.fold='jump-'+TAB;
       const title=document.createElement('summary');title.textContent=TAB==='bosses'?'按地区跳转':TAB==='wild'?'目标与记录':TAB==='dex'?'图鉴目录':'团战分类';
@@ -10376,22 +10471,9 @@ function pageAdvice105(){
       else advise105('先选还缺异色的首领','展开配队，先看当前阵容能否过关，再决定用糖。');
     }
   }else if(TAB==='mega'){
-    const stones=D.mega?.stones||[],{normal,shiny}=stoneCounts163(stones);
-    if(stones.length&&!normal&&!shiny)return '';
-    const ranks=rock105(),queue=megaQueueLoad(),pinned=queue.find(x=>ranks.get(x.k)?.length&&(x.want==='s'?missCol(x.k).s:x.want==='n'?missCol(x.k).n:Object.values(missCol(x.k)).some(Boolean)));
-    const best=pinned?ranks.get(pinned.k)[0]:ranks.combos?.[0];
-    const timed=(D.live?.raids||[]).filter(x=>Object.values(missCol(x.key)).some(Boolean)&&raidWinInfo(x.key).live).sort((a,b)=>raidWinInfo(a.key).key-raidWinInfo(b.key).key)[0];
-    if(PCP.stoneCheck(null,'',SNAP).block)advise105('先推进卡洛斯联盟','解锁超级石后再排刷取路线。','story','主线');
-    else if(!pinned&&timed)advise105('先刷限时 '+(stoneOf(timed.key)?.zh||timed.key),raidWinInfo(timed.key).txt,'raids','团战');
-    else if(best)advise105((pinned?'按队列刷 ':'野外优先 ')+(pinned?[pinned.k]:best.keys).map(k=>stoneOf(k)?.zh||k).join('、'),(D.wild.ch.find(x=>x.i===best.ci)?.label||best.label)+' · '+stoneRate108(best));
-    else advise105('查看下一段开放时间','目前没有可推荐的野外缺石路线。','wild','补异色');
+    return '';
   }else if(TAB==='dex'){
-    const {goals,exact,counts,all}=collection(SNAP);
-    const missing=goals.filter(x=>!exact.spark.has(x.id)).sort((a,b)=>b.zone.split('、').length-a.zone.split('、').length);
-    if(live.active)raid();
-    else if(all.length&&counts.shiny===all.length)advise105('检查异色形态缺口','基础图鉴已经登记齐全。');
-    else if(missing.length)advise105('地下队候选 · '+nm(missing[0].id),'未持有对应异色，可用于理论队的'+missing[0].zone+'。先核对获取途径。');
-    else advise105('先补整个家族都没有的异色','先看最近可达的一期。','wild','看队列');
+    if(live.active)raid();else return '';
   }else if(TAB==='breed'){
     const ready=(SNAP.eggs||[]).filter(e=>e.hatchAt>0&&e.hatchAt<=now);
     if(ready.length)advise105('先领取 '+ready.length+' 枚蛋','空出孵化槽后再配下一组。');
@@ -10803,7 +10885,7 @@ pcpEvery(()=>{
   dashboardDay=day;ugCache=null;rosterView=null;dailyFold486=null;MAINHTML=null;
   if(SNAP)render();
 },60000);
-let wildHour=Math.floor(Date.now()/3600000);pcpEvery(()=>{const h=Math.floor(Date.now()/3600000);if(h!==wildHour){wildHour=h;if(!document.hidden&&TAB==='wild'&&SNAP)render();if(TAB==='dex'&&SNAP&&$('#rotom-times'))$('#rotom-times').outerHTML=rotomDex()}},30000);
+let wildHour=Math.floor(Date.now()/3600000);pcpEvery(()=>{const h=Math.floor(Date.now()/3600000);if(h!==wildHour){wildHour=h;if(!document.hidden&&TAB==='wild'&&SNAP)render();if(TAB==='dex'&&SNAP&&$('#rotom-times'))render()}},30000);
 let LASTCSIG='',LASTSCHED=0,HIDDENDIRTY=false;blocEvents588.document.addEventListener('visibilitychange',()=>{if(document.hidden){if(giantJob?.worker){giantJob.worker.terminate();giantJob=null}if(fullRun)fullRun.paused=true;flushSnapSave();if(window.PCP_CACHE)(PCP_CACHE.cancel||PCP_CACHE.stop)();if(!BLOCBUSY)blocDrop();else stopBlocAuto();watchExtras();HIDDENDIRTY=true}else if(HIDDENDIRTY){HIDDENDIRTY=false;watchExtras();try{if(fullRun)scheduleFullRun(false);else scheduleVisible(false);render()}catch(e){console.warn(e)}}});
 const brand105=$('#buddy');
 if(brand105){

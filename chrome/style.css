@@ -2429,3 +2429,61 @@ body header .tools2111 button:is(:focus-visible,:hover){background:var(--surface
   body header:has(#minpanel:not([hidden])) .brand :is(#buddy,h1){display:block}
   body header:has(#minpanel:not([hidden])) .brand :is(#ver,#pcpclock){grid-column:auto}
 }
+
+/* Quick decisions and full, on-demand lists. */
+html[data-fit] body #main[data-page] .stone-fold699>summary{
+  min-height:var(--hit590,44px);display:list-item;align-content:center;cursor:pointer;
+  padding:6px 2px;font-size:1em;line-height:1.45;color:var(--text);font-weight:650
+}
+html[data-fit] body #main[data-page] :is(.stone-fold699.card,.mq-card:has(>.mq-add:only-child)){padding-block:2px}
+#main .focus699 .head84 strong{color:var(--mint)}
+#main .focus699 .head84 small,#main .stone-next699{color:var(--muted)}
+#main .stone-next699{margin-top:8px;padding:5px 3px;line-height:1.5}
+#main .stone-time699{margin-top:3px;border-top:1px solid var(--line)}
+#main .stone-route699{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+#main .stone-route699 small{display:block;margin-top:6px}
+#main .stone-main699{display:flex;align-items:center;gap:7px;padding-block:5px}
+#main .stone-main699>button[data-st]{display:flex;align-items:center;gap:9px;min-width:0;flex:1;line-height:1.6;background:transparent;border:0;box-shadow:none;text-align:left;color:inherit;padding:4px}
+#main .stone-main699 .stn{width:34px;height:34px;object-fit:contain;image-rendering:pixelated}
+#main .stone-main699 b{display:block;font-size:1.25em}
+#main .stone-main699 small{display:block;color:var(--muted);font-size:1em}
+#main .stone-main699 .next86{color:var(--mint)}
+html[data-fit] body #main[data-page] .stone-main699 .pcp-go{min-height:var(--hit590,44px);padding-inline:10px;color:var(--mint);font-weight:700}
+/* Collection: one mode, one search and the matching missing or owned rows. */
+body #main[data-page=dex]{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) minmax(0,1fr);column-gap:5px;align-items:start}
+body #main[data-page=dex]>*{grid-column:1/-1;min-width:0}
+body #main[data-page=dex]>.dex-tool699:not([open]){grid-column:auto}
+html[data-fit] body #main[data-page=dex]>.dex-tool699{padding:2px 6px}
+body #main .dex-tool699>summary,.dex-filter699>summary{
+  min-height:var(--hit590,44px);cursor:pointer;align-content:center;line-height:1.4;font-weight:600
+}
+#main #rotom-times[data-now699]>summary{color:var(--mint)}
+#main .dex-modes699,#main .dex-query699,#main .dex-status699{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
+#main .dex-modes699 button{
+  flex:1;min-height:var(--hit590,44px);min-width:0;padding:4px;border-radius:9px;
+  color:var(--text);background:transparent;border:1px solid var(--line);font-weight:650
+}
+#main .dex-modes699 button[aria-pressed=true]{border-color:var(--mint);color:var(--mint);background:#2b9d9a20}
+#main .dex-query699{margin-top:7px}
+#main .dex-query699 :is(input,select){min-height:var(--hit590,44px);min-width:0;border-radius:9px}
+#main .dex-query699 input{flex:1 1 42%;padding-inline:10px}
+#main .dex-filter699{padding-inline:5px}
+#main .dex-filter699[open]{flex:1 0 100%}
+html[data-fit] body #main[data-page=dex] .dex-filter699 button{grid-column:auto}
+#main .dex-status699{margin-block:5px 9px}
+#main .dex-status699>.pcp-pager{margin:0 0 0 auto;gap:5px;flex-wrap:nowrap}
+#main .dex-status699>.pcp-pager button{padding-inline:6px;min-width:var(--hit590,44px);font:700 22px/1 var(--ui,sans-serif)}
+#main .dex-status699>.chip{flex:1 0 auto}
+#main #dex-gaps>.sub{margin:6px 2px}
+@media(max-width:620px){
+  #main .dex-status699>.chip{padding-inline:5px}
+  #main .dex-status699>.pcp-pager{margin-inline:auto}
+  html[data-fit] body #main[data-page=dex]>.dex-tool699>summary{padding-inline:1px}
+}
+
+#main .dex-row{grid-template-columns:48px minmax(0,1fr) auto;gap:3px 7px}
+#main .dex-row .spr{grid-column:1;grid-row:1/4;max-width:48px}
+#main .dex-row .dex-n{grid-column:2;grid-row:1}
+#main .dex-row .dex-rg{grid-column:2;grid-row:2}
+#main .dex-row .dex-how{grid-column:2/-1;grid-row:3;line-height:1.55}
+#main .dex-row .chan570{grid-column:3;grid-row:1/3;justify-self:end;max-width:10em;min-height:var(--hit590,44px);font-size:1em;margin:0}

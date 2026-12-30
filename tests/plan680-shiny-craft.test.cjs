@@ -28,6 +28,9 @@ const D = {
 
 // 1. Move & evolution family search helper
 const sh = ctx.PCP.searchHelper679(D);
+for(const q of ['3','#003','３']){
+  assert.deepEqual([1,2,3,4,130,333].filter(id=>sh.matchMon(id,q).ok),[3],'pure number matches only the exact dex ID');
+}
 assert.deepEqual({ ...sh.matchMon(491, '暗黑洞') }, { ok: true, kind: 'move', hint: 'Lv.28 暗黑洞' }, 'Darkrai learns status move Dark Void at Lv.28');
 assert.match(sh.matchMon(1, '催眠粉')?.hint || '', /催眠粉/, 'Bulbasaur learns status move Sleep Powder');
 assert.match(sh.matchMon(479, '伏特替换')?.hint || '', /伏特替换/, 'Rotom learns Volt Switch');

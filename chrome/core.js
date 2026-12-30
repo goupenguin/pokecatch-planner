@@ -8507,7 +8507,7 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
    }
    const famText=new Map();
    for(const [root,ids] of famMembers){
-     const txt=ids.map(i=>(sp[i]?.n||'')+' '+i).join(' ').toLowerCase().normalize('NFKC');
+     const txt=ids.map(i=>sp[i]?.n||'').join(' ').toLowerCase().normalize('NFKC');
      famText.set(root,txt);
    }
    const mvList=D?.moves?.mv||null,learnMap=D?.moves?.learn||null;
@@ -8548,7 +8548,9 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
      const q=String(rawQuery||'').trim().replace(/^#/,'').toLowerCase().normalize('NFKC');
      if(!q)return {ok:true,kind:'',hint:''};
      const name=String(sp[id]?.n||'').toLowerCase().normalize('NFKC');
-     if(String(id)===q||name.includes(q))return {ok:true,kind:'direct',hint:''};
+     // A number is a Pokédex ID. Never match substrings in other families' IDs.
+     if(/^\d+$/.test(q))return +id===+q?{ok:true,kind:'direct',hint:''}:{ok:false,kind:'',hint:''};
+     if(name.includes(q))return {ok:true,kind:'direct',hint:''};
      const root=rootOf(id);
      if((famText.get(root)||'').includes(q))return {ok:true,kind:'family',hint:'同家族'};
      const mvHint=matchMove(id,q);

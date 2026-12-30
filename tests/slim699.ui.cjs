@@ -17,6 +17,7 @@ async function run(browser,width,height){
   });
   await page.addInitScript(version=>{
     const store=window.testStore={};
+    window.clicks699=[];document.addEventListener('click',e=>clicks699.push([e.target.tagName,e.target.className,e.clientY,scrollY]),true);
     const write=Storage.prototype.setItem;window.saveWrites=0;
     Storage.prototype.setItem=function(k,v){if(k==='gachamon-save-v1')throw new Error('attempted save write '+(++saveWrites));return write.call(this,k,v)};
     window.browser={runtime:{id:'offline',getManifest:()=>({version}),getURL:p=>location.origin+'/'+p,sendMessage:async()=>({}),onMessage:{addListener(){}}},
@@ -75,8 +76,63 @@ async function run(browser,width,height){
       assert.ok(stats.body.length>20,key+' empty');
       if(!baseline){assert.ok(stats.over<=1&&!stats.overlaps,key+' '+JSON.stringify(numbers))}
     }
+    if(!baseline&&!process.env.PCP_LOOK699){
+      const loc=s=>page.locator(s).first(),tap=async s=>{await loc(s)[width<1000?'tap':'click']();await page.waitForTimeout(205)};
+      const expand=async key=>{
+        const sel='[data-fold="'+key+'"]';
+        if(!await loc(sel).evaluate(e=>e.open))await tap(sel+'>summary');
+        await loc(sel+'[open]').waitFor();
+      };
+      if(pages.includes('dex')){
+        await jump('dex');
+        assert((await inspect()).dex<340,'dex controls visible');
+        assert((await loc('.dex-row').boundingBox()).y<height*.7,'sources above fold');
+        await tap('[data-dex-mode="shiny"]');await loc('[data-dex-mode="shiny"][aria-pressed=true]').waitFor();
+        await tap('[data-dex-mode="both"]');await loc('#dexf').selectOption('spark');await loc('[data-dex-mode="spark"]').waitFor();
+        await loc('#dexf').selectOption('held');await loc('[data-dex-mode="held"]').waitFor();
+        await tap('[data-dex-mode="normal"]');await tap('[data-dex-done="1"]');
+        const input=loc('#dex-find');await input.fill('#006');
+        await page.waitForFunction(()=>document.querySelectorAll('.dex-row').length===1);
+        assert.match(await loc('.dex-row').innerText(),/喷火龙/);
+        await input.fill('');await page.waitForFunction(()=>document.querySelectorAll('.dex-row').length===36);
+        await tap('[data-dex-done="0"]');await tap('[data-dex-step="1"]');
+        await page.waitForFunction(()=>document.querySelector('.pcp-pager').innerText.includes('2 /'));
+        await expand('dex-filter699');await loc('#dex-region').selectOption({index:1});await tap('#dex-priority');
+        await loc('#dex-priority[aria-pressed=true]').waitFor();await expand('dex-check699');
+        await tap('.check-grid [data-collection=shiny]');await loc('[data-dex-mode="shiny"][aria-pressed=true]').waitFor();
+        await expand('rotom699');await loc('#rotom-times .rotom-slot').waitFor();
+        await expand('collection-advanced');await loc('[data-collection-lazy][data-ready]').waitFor();
+        assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth),0);
+        console.log('PASS',engine,width,'dex five modes, ID, paging, filters, goals, weather, tools');
+      }
+      if(pages.includes('mega')){
+        await jump('mega');
+        const main=await inspect();assert(main.first<=10&&main.height<=height+5,JSON.stringify(main.tags));
+        assert.equal(await page.locator('.mgrid>.stc,.mq-pick,.mraid-card').count(),0);
+        const target=await loc('.focus699 [data-st]').getAttribute('data-st');
+        await tap('.focus699 [data-st]');await loc('.mdet').waitFor();
+        assert.equal(await loc('.mdet').getAttribute('data-stone-detail'),target);
+        await tap('[data-dclose="mega"]');await loc('.mdet').waitFor({state:'detached'});assert.equal(await page.locator('.mdet').count(),0);
+        await expand('stone-time699');await tap('[data-view84="raid"]');
+        await loc('[data-view84="raid"][aria-pressed="true"]').waitFor();
+        await expand('more84-接下来');assert.ok(await page.locator('.stone-time699 .slot84').count()>2);
+        await tap('[data-view84="need"]');await tap('[data-fold="stone-time699"]>summary');
+        await expand('mq-add');let first=await loc('[data-mqadd]').getAttribute('data-mqadd');
+        await tap('[data-mqadd]');await loc('[data-qk="'+first+'"]').waitFor();
+        await tap('[data-mqadd]');assert.equal(await page.locator('[data-qk]').count(),2);
+        await tap('[data-qk] [data-mq="dn"]');assert.notEqual(await loc('[data-qk]').getAttribute('data-qk'),first);
+        await tap('[data-mq="rm"]');await tap('[data-mq="rm"]');assert.equal(await page.locator('[data-qk]').count(),0);
+        await tap('[data-fold="mq-add"]>summary');
+        await expand('stone-routes699');await loc('.v7-panel [data-pilot7],.v7-panel input,.v7-panel button').waitFor();
+        await expand('stone-raids699');await loc('.mraid-card').waitFor();
+        await expand('stone-grid699');assert.equal(await page.locator('.mgrid>.stc').count(),42);
+        await jump('dex');await jump('mega:'+target);await loc('.mdet').waitFor();
+        assert.equal(await loc('.mdet').getAttribute('data-stone-detail'),target);
+        console.log('PASS',engine,width,'mega filters, all cards, queue, order, detail, links');
+      }
+    }
     assert.deepEqual(errors,[]);assert.equal(await page.evaluate(()=>saveWrites),0);
-  }catch(e){console.error(errors,(await page.locator('#main').innerText()).slice(0,460));await shot('failure');throw e}
+  }catch(e){console.error(errors,await page.evaluate(()=>clicks699.slice(-4)),(await page.locator('#main').innerText()).slice(0,180));await shot('failure');throw e}
   finally{await page.close()}
 }
 (async()=>{

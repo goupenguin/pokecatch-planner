@@ -417,17 +417,17 @@ const dexChannelCache = new WeakMap();
 function getOwnedBaseSet(snap, D){
   let cached = dexChannelCache.get(snap);
   if(cached) return cached;
-  const ownedIds = new Set(), shinyIds = new Set(), ownedBases = new Set(), shinyBases = new Set();
+  const ownedIds = new Set(), normalIds = new Set(), shinyIds = new Set(), ownedBases = new Set(), shinyBases = new Set();
   for(const m of snap?.mons || []){
     if(!m || String(m.u).startsWith('f:')) continue;
     const id = +m.i;
     ownedIds.add(id);
-    if(m.s) shinyIds.add(id);
+    (m.s ? shinyIds : normalIds).add(id);
     const b = +(D?.species?.sp?.[id]?.b || id);
     ownedBases.add(b);
     if(m.s) shinyBases.add(b);
   }
-  cached = { ownedIds, shinyIds, ownedBases, shinyBases };
+  cached = { ownedIds, normalIds, shinyIds, ownedBases, shinyBases };
   dexChannelCache.set(snap, cached);
   return cached;
 }
@@ -440,18 +440,17 @@ function dexChannel(id, D, snap, dexMode = 'normal'){
   const huntIds = G.PCP?.huntIds || [];
   const isRaid = !!(D?.boss?.kind?.[numId] === 'raid' || D?.boss?.kind?.[numId] === 'legend' || D?.boss?.kind?.[numId] === 'mega');
   const prevList = D?.evo?.from?.[numId] || D?.evo?.from?.[String(numId)] || [];
-  const evoPool = wantShiny ? info.shinyIds : info.ownedIds;
+  const evoPool = wantShiny ? info.shinyIds : dexMode === 'held' ? info.normalIds : info.ownedIds;
   const hasPrev = Array.isArray(prevList) && prevList.some(e => e && evoPool.has(+e.from));
 
   if(hasPrev){
-    return { key: 'evo', cls: 'c-evo', label: '💎 已有进化前·直接进化', jump: 'box' };
+    return { key: 'evo', cls: 'c-evo', label: '查看进化前身', jump: 'box' };
   }
   if(wantShiny && huntIds.includes(numId)){
     return { key: 'snipe', cls: 'c-snipe', label: '✨ 预约野闪狙击', jump: 'wild', special: numId };
   }
   if(Array.isArray(loc) && loc.length){
-    const pct = Math.round((+loc[0][1] || 0) * 100);
-    return { key: 'wild', cls: 'c-wild', label: `🌿 野外直刷${pct > 0 ? ' ' + pct + '%' : ''}`, jump: 'wild' };
+    return { key: 'wild', cls: 'c-wild', label: '野外捕捉', jump: 'wild' };
   }
   if(isRaid){
     return { key: 'raid', cls: 'c-raid', label: '🔥 等团战/传说开放', jump: 'raids' };
