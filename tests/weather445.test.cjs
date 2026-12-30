@@ -33,8 +33,8 @@ async function preview(){
  const job={summary:{}},state={lastTick:day,stats:{battles:1}},zone={key:'test',foe:'150'};
  const create=async()=>worker={terminate(){},postMessage(msg){assert.equal(msg.window310,10)}};
  const fx=new Function('PCR','createPCPWorker','away306',
-   "const document={hidden:false},search310=null,LEG={},legCnt=()=>({v:0}),rawSave=()=>saveRaw,saveRaw='{}',saveSequence=1,saveApplied=1;"+
-   part('  function preview312(','  function show306(')+'return preview312')(PCR,create,job);
+   "const document={hidden:false},search310=null,run685=null,live690=null,LEG={},legCnt=()=>({v:0}),rawSave=()=>saveRaw,saveRaw='{}',saveSequence=1,saveApplied=1;"+
+   part('  function preview312(','  // A single trusted start')+part('  function replayInput685(','  // Warm returns')+'return preview312')(PCR,create,job);
  fx(job,state,zone);await Promise.resolve();
  worker.onmessage({data:{target:150,start:day-1,elapsed:9000}});
  assert.equal(job.summary.textContent,'等待下一场');
@@ -45,6 +45,8 @@ async function preview(){
  const last=worker;
  fx(job,state,zone);await Promise.resolve();
  assert.equal(last,worker,'same battle must not restart the offline worker');
+ job.duration={value:'fast'};state.stats.battles++;
+ fx(job,state,zone);await Promise.resolve();assert.equal(last,worker,'no cold replay while using warm timing');
 }
 function official(path){
  const code=fs.readFileSync(path,'utf8');

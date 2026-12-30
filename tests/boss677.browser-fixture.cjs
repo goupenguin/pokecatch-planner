@@ -82,10 +82,11 @@ async function battle({ticks,seed,change,live,packed,runtime,account,auto685}){
   document.querySelector('#screen-adventure').classList.add('active');
   Object.defineProperty(a.App,'current',{get:()=> 'adventure',configurable:true});
 }
-function document677({mode='5',live=false,retry=false,script=false,abort=false,packed=false,runtime=false,account=false,plain=false,auto685=false,chroma=false}={}){
+function document677({mode='5',live=false,retry=false,script=false,abort=false,packed=false,runtime=false,account=false,plain=false,auto685=false,chroma=false,berry=false}={}){
   if(runtime)assert(live,'the startup test requires real elapsed time');
   const {make}=official(),sim=worker();
   const seed=make({at:Date.now()-5000,tries:live&&!plain?820:0,chroma}),ticks=[];
+  if(berry)seed.buffs.capture={key:'golden-razz-berry',until:Date.now()+23000};
   for(let k=0;!live&&k<2000;k++){
     const tick=Date.now()+500+k,d=sim(JSON.stringify({...seed,lastTick:tick}),mode==='5'?5:10,mode==='first');
     if(!d.elapsed&&retry&&!ticks.length)ticks.push(tick);
