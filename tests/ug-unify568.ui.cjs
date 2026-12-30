@@ -39,7 +39,7 @@ async function setupPage(browser, { isolated = false, bayCount = 4, withdrawAfte
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, serviceWorkers: 'block' });
   page.setDefaultTimeout(15000);
   const html = extractHtml();
-  page.on('pageerror', e => errors.push(e.message));
+  page.on('pageerror', e => errors.push(e.message + '\n' + (e.stack || '').slice(0,1600)));
   await page.route('**/*', r => {
     const u = r.request().url();
     const p = new URL(u).pathname;
