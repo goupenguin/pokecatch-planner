@@ -93,6 +93,7 @@ async function run(p,width,change){
         if(root.querySelector('[data-cr-from]'))throw Error('check new client start options');
         root.insertAdjacentHTML('beforeend','<button class="on" data-cr-from="51">51</button>');
       }else if(action==='type')document.querySelector('#raid-root .cr-type .type[data-type],#raid-root .cr-hero .type[data-type]').dataset.type='fire';
+      else if(action==='reenter')return sw708.resume();
       else if(action){
         const g=real440.Game;
         if(action==='swap')g.S.eventTeams.candy.reverse();
@@ -104,7 +105,7 @@ async function run(p,width,change){
       }
       sw708.resume();
     },change);
-    const expect=!change||change==='xp'||base;
+    const expect=!change||change==='xp'||change==='reenter'||base;
     if(expect)await p.waitForFunction(id=>{
       const d=__pcpDiagnostics20();
       return d.applied>id&&d.applied===d.requested&&real440.Game.S.autoSwitch===true&&!document.querySelector('#modal-root.open');
@@ -119,6 +120,31 @@ async function run(p,width,change){
     assert.equal(d.save,expect);if(expect)assert.ok(d.applied>before.applied);
     assert.equal(d.switched,+expect);assert.equal(d.settings,+expect);
     if(!base&&expect){assert.equal(d.forecasts,1);assert.equal(d.paused,1)}
+    if(change==='reenter'){
+      // A manual override lasts for the visit, even after swapping members.
+      await p.evaluate(()=>document.querySelector('#options-btn').click());
+      const dialog=p.locator('#modal-root .opt-modal');await dialog.waitFor({state:'attached'});
+      if(!await dialog.locator('[data-sw=autoswitch]').count())await dialog.locator('[data-p=general]').evaluate(el=>el.click());
+      const toggle=dialog.locator('[data-sw=autoswitch]');await toggle.focus();
+      assert.equal(await toggle.getAttribute('aria-checked'),'true');
+      await p.keyboard.press('Space');assert.equal(await toggle.getAttribute('aria-checked'),'false');
+      await dialog.locator('.dc-x').evaluate(el=>el.click());
+      await p.waitForFunction(()=>!document.querySelector('#modal-root.open'));
+      await p.evaluate(()=>{const g=real440.Game;g.S.eventTeams.candy.reverse();g.S.stats.battles++;g.save()});
+      await p.waitForFunction(()=>__pcpFastSave(['stats'])?.stats?.battles===46&&sw708.forecasts>1);
+      await p.waitForTimeout(350);
+      const manual=await state();
+      assert.equal(manual.save,false);assert.equal(manual.paused,1);assert.equal(manual.switched,1);
+      await p.evaluate(()=>document.querySelector('#screen-raid').classList.remove('active'));
+      await p.waitForFunction(()=>!document.querySelector('pcp-candy-forecast'));
+      await p.evaluate(()=>document.querySelector('#screen-raid').classList.add('active'));
+      await p.waitForFunction(()=>sw708.paused===2);
+      await p.evaluate(()=>sw708.resume());
+      await p.waitForFunction(id=>real440.Game.S.autoSwitch&&__pcpDiagnostics20().applied>id&&!document.querySelector('#modal-root.open'),manual.applied);
+      const again=await state();
+      assert.equal(again.save,true);assert.equal(again.switched,2);assert.equal(again.settings,3);
+      assert.equal(again.paused,2);assert.equal(again.forecasts,2);assert.equal(again.go,0);
+    }
     console.log(base?'BASE':'PASS',p.context().browser().browserType().name(),width,script?'script':'extension',change||'unchanged',
       'native toggle and save',d.actual,'forecasts',d.forecasts,'off jobs',d.paused);
   }catch(e){console.log(await state());throw e}
@@ -127,7 +153,7 @@ async function run(p,width,change){
   const b=await pw[process.env.ENGINE407||'chromium'].launch({headless:true});
   try{
     for(const width of (process.env.WIDTH708||'390').split(',').map(Number))
-      for(const mode of (process.env.CHANGE708||'start,type,keep,owner,swap,rank,xp').split(','))
+      for(const mode of (process.env.CHANGE708||'start,type,keep,owner,swap,rank,xp,reenter').split(','))
         await setup(b,width,p=>run(p,width,mode==='keep'?'':mode),null,prepare);
   }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -118,6 +118,39 @@ async function run(b,width){
       assert.equal(d.clicks,1,reason+' '+JSON.stringify(d));assert.equal(d.stopped,1,reason);
       assert.equal(d.open,1,reason);assert.ok(d.note,reason);assert.equal(d.go,0,reason);
     }
+    // A player's choice applies to this trainer. A different trainer should
+    // get an independent comparison even if the same page is still open.
+    await reset();await p.evaluate(async()=>{await ctx708.start();window.reply708=ctx708.result()});
+    await p.waitForFunction(()=>ctx708.log.clicks>ctx708.initial.clicks);await closed();
+    const changed=await open();await changed.focus();await p.keyboard.press('Enter');await close();
+    await p.evaluate(async()=>{
+      const q=ctx708;await reply708;q.deliver(false);
+      await q.start('changed party');
+    });
+    const afterManual=await read();
+    assert.ok(afterManual.manual);assert.equal(afterManual.native,false);
+    assert.equal(afterManual.jobs,1);assert.equal(afterManual.pending,false);assert.equal(afterManual.note,'');
+    await p.evaluate(async()=>{
+      const q=ctx708;
+      q.snap={...q.snap,seed:{id:33,since:88}};await q.start('new trainer');
+      if(pending706)window.reply708=q.result();
+    });
+    await p.waitForFunction(()=>ctx708.log.clicks>ctx708.initial.clicks+1||!pending706);await closed();
+    await p.evaluate(()=>ctx708.deliver());await p.evaluate(()=>reply708);
+    const independent=await read();
+    assert.equal(independent.jobs,2);assert.equal(independent.clicks,2);assert.ok(independent.note);
+    assert.equal(independent.go,0);assert.deepEqual(independent.errors,[]);
+    // A new, unread native save can land while Options.open() is mounting.
+    await reset();
+    await p.evaluate(async()=>{
+      const q=ctx708;
+      q.open.addEventListener('click',()=>{q.raw='fresh roster'},{once:true});
+      await q.start();await q.result();
+    });
+    await closed();
+    const duringMount=await read();
+    assert.equal(duringMount.clicks,0);assert.equal(duringMount.open,1);
+    assert.equal(duringMount.native,false);assert.equal(duringMount.note,'');assert.equal(duringMount.go,0);
     await reset();
     await p.evaluate(async()=>{await ctx708.start();await ctx708.result();await ctx708.start()});
     const miss=await read();assert.equal(miss.note,'');assert.equal(miss.clicks,1);assert.equal(miss.jobs,1);assert.equal(miss.go,0);
