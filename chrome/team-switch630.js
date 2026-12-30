@@ -344,6 +344,19 @@
       // Each outgoing member either leaves or is overwritten once. A new
       // member may be blocked by a form, a loan or a capped legendary.
       const unrestricted=canUse([...active,...missing]);
+      // A factory twin still in the lineup forces its own seat. Resolve
+      // that once per proposal, and keep checking each surviving lineup.
+      const blocker=new Map();
+      if(!unrestricted&&tapKey&&!daily&&!swap){
+        const byForm=new Map();
+        for(const u of active){
+          if(!wanted.has(u)&&members.has(u))byForm.set(tapKey(members.get(u)),u);
+        }
+        for(const u of missing){
+          const old=byForm.get(tapKey(members.get(u)));
+          if(old&&!canUse([old,u]))blocker.set(u,old);
+        }
+      }
       const changed=(row,i,u,type)=>{
         const next=row.slice();
         if(type==='remove')next.splice(i,1);
@@ -379,7 +392,7 @@
       // Explore only legal edits that fit the current gesture budget. In a
       // normal picker, a reorder commutes with a replacement or removal and
       // can wait until the end. Split caps and PC compaction are different.
-      function* edits(row,state){
+      function* edits(row,state,left){
         const {parts}=state;
         for(const {offset,a,side,need,out,plan} of parts){
           const full=a.length===cap(side);
@@ -393,6 +406,11 @@
           // Prefer a visible loan only among equal-cost assignments.
           if(!daily&&!swap&&need.length>1&&need.some(borrowed))picks.sort((x,y)=>borrowed(y[1])-borrowed(x[1]));
           const pick=(i,u)=>{
+            // With exactly one gesture per newcomer left, no later
+            // removal or reorder can repair a misplaced substitution.
+            if(!daily&&left===need.length&&target[i]!==u)return;
+            const old=blocker.get(u);
+            if(old&&a[i]!==old&&a.includes(old))return;
             const op=changed(row,offset+i,u,i<a.length?'replace':'add');
             if(unrestricted||canUse(op.expected))return op;
           };
@@ -408,6 +426,7 @@
             }
           }
         }
+        if(!daily&&left===parts[0].need.length)return;
         for(const {offset,a,b,out,side} of parts){
           if(!out.length)continue;
           if(a.length>b.length||swap||!unrestricted||daily)
@@ -443,7 +462,7 @@
         const key=JSON.stringify(row);
         if(failed.get(key)>=left)return;
         failed.set(key,left);
-        for(const op of edits(row,state)){
+        for(const op of edits(row,state,left)){
           if(unrestricted&&!daily&&(!swap||left>=state.straight))return op;
           if(solve(op.expected,info(op.expected),left-1))return op;
         }
@@ -455,8 +474,7 @@
             const prev=active[op.to],guest=borrowed(op.uid);
             // Only tap when the game itself has a unique forced seat.
             const forced=daily?active.filter(u=>borrowed(u)===guest).length===(guest?4:2):
-              guest&&borrowed(prev)||tapKey&&members.has(prev)&&!canUse([prev,op.uid])&&
-              tapKey(members.get(prev))===tapKey(members.get(op.uid));
+              guest&&borrowed(prev)||blocker.get(op.uid)===prev;
             if(forced)op.tap=true;
           }
           op.expected=padded(op.expected);
