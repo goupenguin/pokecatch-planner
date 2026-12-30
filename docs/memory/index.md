@@ -4,6 +4,8 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|QUICK695|快筛 同名 输入 恢复 高亮 选中 收藏 换号 搜索 层级 多余闪|chrome/game.js|tests/quick695-search.ui.cjs tests/plan693-quick.ui.cjs tests/hud694-team.ui.cjs QA-QUICK695.md|
+|SOAK696|真实时间 八小时 负载 长时 回调 内存 工作线程 静置 合成存档|chrome/game.js|tests/soak696-real.ui.cjs tests/heat515.ui.cjs tests/vx647-load.ui.cjs QA-QUICK695.md|
 |UG689-C|换队步骤 对位替换 借宠 双人 主队 每日团战 planEventOps nextMove689 teamLegal|chrome/team-switch630.js chrome/calc.js chrome/game.js|tests/ug689-switch.test.cjs tests/ug689-switch.ui.cjs tests/cf687-minimum.test.cjs QA-UG689-C.md|
 |WILD690|闪光狙击 全自动 预约优先 毕业队 多形态 Mega 交换热度 +1 死号 转糖 换经验糖 入包 wildUses690 wildPicks690 nearWild690|chrome/app.js chrome/game.js chrome/core.js|tests/wild690.test.cjs tests/wild690.ui.cjs tests/wild690.runtime.cjs tests/wild690.bench.cjs tests/wild561.ui.cjs QA-WILD690.md|
 |HUD694|队伍 悬浮条 时钟 快筛 遮挡 原生搜索 位置 旋转 触屏 72小时 虚拟时钟|chrome/game.js chrome/hud-style.js|tests/hud694-team.ui.cjs tests/hud539.ui.cjs tests/dom466.test.cjs tests/vx600-soak-cdp.test.cjs QA-HUD694.md|
