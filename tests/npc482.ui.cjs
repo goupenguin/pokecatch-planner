@@ -6,9 +6,12 @@ require('./page407.cjs')(async(page,errors)=>{
   page.setDefaultTimeout(6500);
   const section=page.locator('[data-pcp="market72"] [data-market-preview]'),panel=section.locator(':scope > div');
   await page.evaluate(()=>{
-    window.orders482=0;window.jobs482=0;
+    window.orders482=0;window.jobs482=[];
     const send=Worker.prototype.postMessage;
-    Worker.prototype.postMessage=function(d,...a){if(d?.minutes===180&&d.raw)jobs482++;return send.call(this,d,...a)};
+    Worker.prototype.postMessage=function(d,...a){
+      if(d?.raw&&Number.isFinite(d.minutes))jobs482.push([d.now,d.minutes]);
+      return send.call(this,d,...a);
+    };
     document.body.insertAdjacentHTML('beforeend','<div id="screen-trade"><div id="trade-root"></div></div>');
     const trade=document.querySelector('#screen-trade');
     trade.querySelector('#trade-root').innerHTML='<div class="ot-tabs"><button class="on" data-ot-tab="1">异色</button></div><div class="ot-board"><button>接受</button></div>';
@@ -30,13 +33,20 @@ require('./page407.cjs')(async(page,errors)=>{
   await color.selectOption({index:1});await q.fill('25');
   await next.click();await panel.getByText(/第 2\/16 段/).waitFor();
   assert.equal(await color.evaluate(x=>x.selectedIndex),1);assert.equal(await q.inputValue(),'25');
+  await open.click();assert.equal(await panel.isVisible(),false);
+  await open.click();await panel.getByText(/第 2\/16 段/).waitFor();
+  assert.equal(await color.evaluate(x=>x.selectedIndex),1);assert.equal(await q.inputValue(),'25');
   await prev.click();await next.waitFor();assert.equal(await q.inputValue(),'25');
-  const count=await page.evaluate(()=>jobs482);assert.equal(count,2,'only one worker per segment');
+  assert.deepEqual(await page.evaluate(()=>jobs482.map(x=>x[1])),[180,180],'only one worker per segment');
   assert.ok(await section.evaluate(s=>s.scrollWidth<=s.clientWidth+1&&s.parentElement.scrollWidth<=s.parentElement.clientWidth+1),'horizontal overflow');
   await page.evaluate(()=>{const now=Date.now;Date.now=()=>now()+3600000;dispatchEvent(new Event('pcp-save-ready'))});
-  await page.waitForFunction(()=>jobs482>2||document.querySelector('[data-market-preview]>div')?.hidden);
+  await page.waitForFunction(()=>jobs482.length>2||document.querySelector('[data-market-preview]>div')?.hidden);
   if(await panel.isVisible()){
     await next.waitFor();
+    const calls=await page.evaluate(()=>jobs482);
+    assert.equal(calls.length,3);
+    assert.equal(calls[2][0],calls[0][0]+180*60000);
+    assert.ok(calls[2][1]>=60&&calls[2][1]<61,'shift one hour without repeating retained hours');
     assert.notEqual((await panel.innerText()).split('\n')[0],before.split('\n')[0]);
   }
   await page.evaluate(()=>{mock.trainer.id=481;store161()});
@@ -48,4 +58,4 @@ require('./page407.cjs')(async(page,errors)=>{
   await section.waitFor({state:'detached'});assert.equal(await page.evaluate(()=>orders482),0);
   assert.deepEqual(errors,[]);
   console.log('PASS NPC 48h',process.env.ENGINE407||'chromium',width,'real worker, filters, cache, hour, owner, teardown, zero trades');
-},{width,height:width<=410?844:1180,economy:false}).catch(e=>{console.error(e);process.exitCode=1});
+},{width,height:width<=410?844:width<=820?1180:800,economy:false}).catch(e=>{console.error(e);process.exitCode=1});

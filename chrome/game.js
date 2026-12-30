@@ -22450,6 +22450,7 @@ const now=Date.now();
     for(const rec of records){
       if(dirty72)break;
       const t=rec.target;
+      if(host72?.contains(t))continue;
       if(rec.type==='attributes'){
         if(t.tagName!=='IMG'&&!t.matches('[data-oid],.ot-sp[data-k]'))continue;
         const card=t.closest('[data-oid],.ot-sp[data-k]');if(card)patch72.add(card);
@@ -22569,6 +22570,7 @@ const now=Date.now();
   function stopPreview221(){
     if(!preview221)return;
     preview221.worker?.terminate();
+    preview221.endRead?.();
     clearTimeout(preview221.timeout);
     clearTimeout(preview221.hourTimer);
     preview221=null;
@@ -22588,22 +22590,36 @@ const now=Date.now();
     const SEG_MIN=180,MAX_SEG=15,SEG_CACHE_MAX=4;
     const segCache=new Map();
     const filt={tier:0,color:0,goal:0,q:''};
-    let segIdx=0,baseNow=0,baseHour=-1,baseDay='';
+    let segIdx=0,baseNow=0,baseHour=-1,baseDay='',baseStamp='';
     const open=button(section,'NPC 上架预告 · 48 小时',()=>{
+      if(!section.isConnected)return;
       open.setAttribute('aria-expanded',String(panel.hidden));
-      if(!panel.hidden){stopPreview221();segCache.clear();panel.hidden=true;panel.replaceChildren();return}
-      filt.tier=0;filt.color=0;filt.goal=0;filt.q='';
-      panel.hidden=false;start(0,false);
+      if(!panel.hidden){stopPreview221();panel.hidden=true;panel.replaceChildren();return}
+      if(baseStamp!==stamp72){filt.tier=0;filt.color=0;filt.goal=0;filt.q='';segIdx=0}
+      panel.hidden=false;start(segIdx,false);
     });
     open.style.color='#9ad8ff';open.setAttribute('aria-expanded','false');
     add(section,'small','　每段 3 小时 · 预读有清档风险');
     const panel=add(section,'div','');panel.hidden=true;
     const refresh=()=>{panel.replaceChildren();button(panel,'重新计算',()=>start(segIdx,true))};
+    function rowsOf(frame){
+      const d=frame.source;
+      if(d.blocks)return PCP.marketSlice718(d,frame.now,frame.until);
+      if(d.now===frame.now&&d.until===frame.until)return d;
+      return {now:frame.now,until:frame.until,rows:d.rows.filter(r=>r.at<frame.until&&r.end>frame.now)};
+    }
+    function remember(seg,frame){
+      if(segCache.size>=SEG_CACHE_MAX)segCache.delete(segCache.keys().next().value);
+      segCache.set(seg,frame);
+    }
     async function start(nextSeg=segIdx,force=false){
+      if(!section.isConnected||panel.hidden)return;
       const now=Date.now(),hour=Math.floor(now/3600000),day=PCP.ugDate(now);
       segIdx=Math.max(0,Math.min(MAX_SEG,nextSeg|0));
-      if(force||!baseNow||baseHour!==hour||baseDay!==day){
-        segCache.clear();baseNow=now;baseHour=hour;baseDay=day;
+      const rolling=!force&&baseHour>=0&&baseHour<hour&&baseDay===day&&baseStamp===stamp72;
+      const prior=rolling&&segCache.get(segIdx);
+      if(force||!baseNow||baseHour!==hour||baseDay!==day||baseStamp!==stamp72){
+        segCache.clear();baseNow=now;baseHour=hour;baseDay=day;baseStamp=stamp72;
       }
       stopPreview221();
       if(!fresh72()||!isShiny75(screen72())||!report72||report72.owner!==PCP.ugOwner(saveSnapshot)||!stamp72||stamp72!==marketStamp578(saveSnapshot,now)){refresh();add(panel,'div','等待本机存档同步');return}
@@ -22612,9 +22628,9 @@ const now=Date.now();
         onHour(){
           if(preview221!==state||!section.isConnected||panel.hidden||!isShiny75(screen72()))return;
           const t=Date.now();
-          if(PCP.ugDate(t)!==state.day){refresh72();return}
+          if(PCP.ugDate(t)!==state.day||marketStamp578(saveSnapshot,t)!==state.stamp){refresh72();return}
           if(Math.floor(t/3600000)===state.hour)return;
-          start(segIdx,true);
+          start(segIdx,false);
         }
       };
       state.hourTimer=setTimeout(()=>state.onHour(),3600000-now%3600000+25);
@@ -22633,20 +22649,29 @@ const now=Date.now();
       }
       const from=baseNow+segIdx*SEG_MIN*60000,until=from+SEG_MIN*60000;
       const cached=segCache.get(segIdx);
-      if(cached&&cached.now===from&&cached.until===until&&now<until){show(cached);return}
-      if(!force&&segIdx===0&&B?.storage?.local){
+      if(cached&&cached.now===from&&cached.until===until&&now<until){show(rowsOf(cached));return}
+      if(!force&&!rolling&&segIdx===0&&B?.storage?.local){
         let idle;
-        try{idle=(await B.storage.local.get('pcpMarket221Idle'))?.pcpMarket221Idle}
+        panel.textContent='正在读取本机预报…';
+        const timeout=new Promise(resolve=>{
+          const timer=setTimeout(resolve,2500);
+          state.endRead=()=>{clearTimeout(timer);resolve()};
+        });
+        try{idle=(await Promise.race([B.storage.local.get('pcpMarket221Idle'),timeout]))?.pcpMarket221Idle}
         catch(err){swallow588('trade.forecast',err)}
+        finally{state.endRead();state.endRead=null}
         if(!valid())return;
         if(idle?.owner===state.owner&&idle.hour===state.hour&&idle.stamp===state.stamp&&idle.data?.now<=from&&idle.data.until>=until){
-          const sliced=PCP.marketBlocks718(idle.data,state.hour*3600000,(state.hour+4)*3600000)?
-            PCP.marketSlice718(idle.data,from,until):Array.isArray(idle.data.rows)?
-              {now:from,until,rows:idle.data.rows.filter(r=>r.at<until&&r.end>from)}:null;
-          if(sliced){segCache.set(0,sliced);show(sliced);return}
+          if(PCP.marketBlocks718(idle.data,state.hour*3600000,(state.hour+4)*3600000)||
+             (!idle.data.blocks&&Array.isArray(idle.data.rows))){
+            const frame={now:from,until,source:idle.data};
+            remember(0,frame);show(rowsOf(frame));return;
+          }
         }
       }
       panel.textContent='正在本机计算…';
+      const tail=prior&&prior.now<from&&from<prior.until&&
+        PCP.shinyLast563(prior.now)===PCP.shinyLast563(from)?prior.until:from;
       const fail=msg=>{if(valid()){refresh();add(panel,'div',msg);stopPreview221()}};
       state.timeout=setTimeout(()=>fail('计算超时'),18000);
       try{
@@ -22658,15 +22683,22 @@ const now=Date.now();
           worker.terminate();clearTimeout(state.timeout);
           if(!valid())return;
           if(data?.error){fail(data.error);return}
-          if(!data||data.now!==from||data.until!==until||data.until<=Date.now()||!Array.isArray(data.rows)){
+          if(!data||data.now!==tail||data.until!==until||data.until<=Date.now()||
+             !(data.blocks?PCP.marketBlocks718(data,tail,until):Array.isArray(data.rows))){
             fail('时段已变化，请重新计算');return;
           }
           state.worker=null;
-          if(segCache.size>=SEG_CACHE_MAX)segCache.delete(segCache.keys().next().value);
-          segCache.set(segIdx,data);
-          show(data);
+          const frame={now:tail,until,source:data};
+          const board=rowsOf(frame);
+          if(tail>from){
+            // Use a half-open interval so simultaneous offers keep their order.
+            const prefix=rowsOf(prior).rows.filter(r=>r.at>=from&&r.at<tail);
+            board.now=from;board.rows=prefix.concat(board.rows);
+            frame.now=from;frame.source=PCP.packMarket718(board);
+          }
+          remember(state.seg,frame);show(board);
         };
-        worker.postMessage({raw:saveRaw,now:from,minutes:SEG_MIN});
+        worker.postMessage({raw:saveRaw,now:tail,minutes:(until-tail)/60000,scoreAt:from,compact718:true});
       }catch{fail('请刷新交换页再试')}
     }
     function show(data){
@@ -22689,7 +22721,7 @@ const now=Date.now();
       };
       const tier=select(['全部档位',...labels],filt.tier),color=select(['全部颜色','异色','非异色'],filt.color),goal=select(['全部目标','缺图鉴','可换缺闪','心愿触发'],filt.goal);
       const search=add(controls,'input','');search.type='search';search.placeholder='名字或图鉴编号';search.setAttribute('aria-label',search.placeholder);search.value=filt.q;search.style.cssText='min-width:90px;flex:1;width:8em;min-height:32px;font:inherit';search.oninput=filter;
-      const bar=add(panel,'div','');bar.style.cssText='display:flex;gap:5px;align-items:center;flex-wrap:wrap';
+      const bar=add(panel,'div','');bar.dataset.marketPaging='';bar.style.cssText='display:flex;gap:4px;align-items:center;flex-wrap:wrap';
       const prev=button(bar,'上页',()=>{page--;paint()}),count=add(bar,'span',''),next=button(bar,'下页',()=>{page++;paint()});
       button(bar,'重算',()=>start(segIdx,true));
       const prevSeg=button(bar,'前 3 小时',()=>{if(segIdx>0)start(segIdx-1,false)});
@@ -22908,12 +22940,17 @@ const now=Date.now();
     }
     if(!timer75)timer75=hudInterval(refresh72,12000);
     if(busy72)return;
-    let host=host72?.parentNode===root?host72:root.querySelector('[data-pcp="market72"]');
+    let host=host72;
     if(!host){
       host=document.createElement('section');host.dataset.pcp='market72';
-      host.style.cssText='box-sizing:border-box;width:100%;min-width:0;max-height:36vh;overflow:auto;padding:0 9px;background:#132a40;border-radius:10px;color:#eaf6ff;font:13px/1.6 system-ui;overflow-wrap:anywhere';
-      root.append(host);
+      host.style.cssText='box-sizing:border-box;flex:none;width:100%;min-width:0;max-height:36vh;overflow:auto;padding:0 9px;background:#132a40;border-radius:10px;color:#eaf6ff;font:13px/1.6 system-ui;overflow-wrap:anywhere';
+      host.addEventListener('click',ev=>ev.stopPropagation());
     }
+    // Keep the one existing control by the hourly strip even after a native
+    // board replacement. Never append it below hundreds of trade cards.
+    if(band409&&root.contains(band409)){
+      if(band409.nextElementSibling!==host)band409.after(host);
+    }else if(host.parentNode!==root)root.append(host);
     host72=host;
     if(owner72&&owner72!==owner||report72&&report72.owner!==owner){
       stopPreview221();autoPrep72='';report72=null;stamp72='';retry72=0;status72='';
@@ -22971,6 +23008,11 @@ const now=Date.now();
     [data-pcp="hours409"]>span:nth-child(2){box-shadow:inset 0 0 0 1px var(--trade,#3fc1ff)}
     [data-pcp="hours409"] [data-mood="2"]{color:var(--green,#48d6a8)}
     [data-pcp="hours409"] [data-mood="3"]{color:var(--warn,#edac58)}
+    #screen-trade [data-market-paging] button:disabled{opacity:.5;cursor:default!important}
+    @media(max-width:480px){
+      #screen-trade [data-market-paging]{font-size:12px}
+      #screen-trade [data-market-paging] button{padding-inline:4px!important}
+    }
     #screen-trade .ot-link-act[data-pcp-npc409]{height:auto;min-width:0}
     #screen-trade [data-pcp="npc409"]{color:var(--text-2,#aac1d0);font:600 12px/1.35 system-ui;font-variant-numeric:tabular-nums;text-align:inherit;text-wrap:balance;overflow-wrap:anywhere}
     #screen-trade [data-pcp="npc409"][data-state="match"]{color:var(--trade,#74e6c2)}

@@ -699,7 +699,7 @@ async function testAvatarsMysteryAndSearch(){
 }
 
 async function testLateStorage718(){
-  for(const scenario of ['reopen','close','owner','leave','changed','hour']){
+  for(const scenario of ['reopen','close','owner','leave','changed','hour','timeout']){
     const pending=[];
     const h=mountGameTradeHarness(game,workerSource,{
       readIdle:()=>new Promise(resolve=>pending.push(resolve)),
@@ -721,17 +721,18 @@ async function testLateStorage718(){
     if(scenario==='owner'){h.setSave('tr-B','kB');h.tickIntervals()}
     if(scenario==='changed')h.setSave('tr-A','different-wishes');
     if(scenario==='hour')h.setNow(h.getNow()+6*MIN);
+    if(scenario==='timeout')await h.advanceTo(h.getNow()+3000);
     late(scenario==='close'||scenario==='owner'?{}:old);
     await h.flush();
     assert.equal(panel.querySelector('img')?.dataset.id,scenario==='reopen'?'7':undefined,scenario+' late reply');
-    assert.equal(h.workerLog.filter(w=>w.file==='market221.js').length,scenario==='hour'?1:0,scenario+' orphan worker');
+    assert.equal(h.workerLog.filter(w=>w.file==='market221.js').length,['hour','timeout'].includes(scenario)?1:0,scenario+' orphan worker');
     if(scenario==='close')assert.equal(panel.textContent,'');
     if(scenario==='hour')assert.match(panel.children[0].textContent,/北京时间 19:01/);
     h.screen.className='screen';h.bind();
     assert.equal(h.timers.size,0,scenario+' teardown');
     assert.equal(h.getNativeClicks(),0);
   }
-  console.log('PASS NPC delayed storage after reopen, close, trainer, screen, changed save and hour');
+  console.log('PASS NPC delayed storage after reopen, close, trainer, screen, changed save, hour and timeout');
 }
 
 async function testStaleFrame(){
@@ -788,6 +789,15 @@ async function testSegmented48hAndHourTimerRefresh(){
   assert.equal(panel.querySelectorAll('select')[1].selectedIndex,1,'shiny filter preserved across segments');
   assert.equal(panel.querySelectorAll('select')[2].selectedIndex,1,'missing filter preserved across segments');
 
+  // Folding the panel is a temporary action, not a new request.
+  sec.querySelector('button').click();await h.flush();
+  assert.equal(panel.children.length,0);
+  sec.querySelector('button').click();await h.flush();
+  assert.equal(mCalls().length,2,'same visit reopens without a new simulation');
+  assert.match(panel.children[0].textContent,/第 2\/16 段/);
+  assert.equal(panel.querySelectorAll('select')[1].selectedIndex,1);
+  assert.equal(panel.querySelectorAll('select')[2].selectedIndex,1);
+
   // Step back to seg 0 within same hour -> segCache HIT (0 worker calls!)
   panel.querySelector('[data-preview-seg="prev"]').click();
   await h.flush();
@@ -806,6 +816,8 @@ async function testSegmented48hAndHourTimerRefresh(){
   const headBeforeTimer=panel.children[0].textContent;
   await h.advanceTo(Date.parse('2026-12-27T11:00:05Z'));
   assert.equal(mCalls().length,callsBeforeTimer+1,'hourTimer must refresh preview across same-day hour boundary');
+  assert.equal(mCalls().at(-1).msg.now,t0+48*HOUR,'recompute only the added tail');
+  assert.equal(Math.round(mCalls().at(-1).msg.minutes*MIN),5*MIN+25);
   assert.notEqual(panel.children[0].textContent,headBeforeTimer,'header must update after hourTimer refresh');
   assert.equal(panel.querySelectorAll('select')[1].selectedIndex,1,'filters preserved across hourTimer refresh');
 

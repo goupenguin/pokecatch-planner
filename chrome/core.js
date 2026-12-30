@@ -7485,8 +7485,8 @@ P.marketClimate221=climate221;
 // buckets of integers instead of retaining thousands of small offer objects.
 const marketHour718=3600000;
 P.packMarket718=({now,until,rows})=>{
-  const count=(until-now)/marketHour718;
-  if(now%marketHour718||!Number.isInteger(count)||count<1||count>4)return null;
+  const count=Math.ceil((until-now)/marketHour718);
+  if(!Number.isSafeInteger(now)||!Number.isSafeInteger(until)||count<1||count>4)return null;
   const blocks=Array.from({length:count},(_,i)=>({at:now+i*marketHour718,values:[]}));
   for(const r of rows){
     const b=blocks[Math.floor((r.at-now)/marketHour718)];
@@ -7497,13 +7497,13 @@ P.packMarket718=({now,until,rows})=>{
 };
 P.marketBlocks718=(data,from,until)=>{
   if(!data||data.now!==from||data.until!==until||!Array.isArray(data.blocks)||
-     data.blocks.length!==(until-from)/marketHour718)return false;
+     data.blocks.length!==Math.ceil((until-from)/marketHour718)||data.blocks.length>4||!data.blocks.length)return false;
   for(let j=0;j<data.blocks.length;j++){
     const block=data.blocks[j],v=block?.values;
     if(block?.at!==from+j*marketHour718||!Array.isArray(v)||v.length%6)return false;
     for(let i=0;i<v.length;i+=6){
       for(let k=i;k<i+6;k++)if(!Number.isSafeInteger(v[k])||v[k]<0)return false;
-      if(v[i]>=marketHour718||(i&&v[i]<v[i-6])||!v[i+1]||v[i+1]>4*marketHour718||
+      if(v[i]>=marketHour718||block.at+v[i]>=until||(i&&v[i]<v[i-6])||!v[i+1]||v[i+1]>4*marketHour718||
          v[i+4]>127||(v[i+4]&3)===3)return false;
     }
   }
@@ -7511,9 +7511,9 @@ P.marketBlocks718=(data,from,until)=>{
 };
 P.marketSlice718=(data,from,until)=>{
   const rows=[],hours=[];
+  for(let h=Math.floor(from/marketHour718);h*marketHour718<until;h++)hours.push({at:h*marketHour718,level:climate221(h)});
   for(const {at:base,values:v} of data.blocks){
     if(base>=until)break;
-    hours.push({at:base,level:climate221(base/marketHour718)});
     for(let i=0;i<v.length;i+=6){
       const at=base+v[i],end=at+v[i+1],flags=v[i+4];
       if(at>=until)break;
