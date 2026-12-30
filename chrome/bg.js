@@ -85,13 +85,18 @@ async function scheduleAlarms588(){if(!B.notifications||!B.alarms||!await bgActi
   const keep=new Set(want.map(e=>'pcp|ev|'+e.key));for(const a of all)if(!BG_PAUSED&&rev===BG_REV&&a.name.startsWith('pcp|ev|')&&!keep.has(a.name))await B.alarms.clear(a.name);
   if(BG_PAUSED||rev!==BG_REV)return;
   const have=new Map(all.map(a=>[a.name,a.scheduledTime]));for(const e of want){const n='pcp|ev|'+e.key;if(have.get(n)!==e.at)B.alarms.create(n,{when:e.at})?.catch?.(e=>{RDEP=RSIG=null;bgSwallow588('alarms.event',e)})}}
-function bgNotify(id,opts){
-  const retry=e=>{
-    bgSwallow588('notify.create',e);
+async function bgNotify(id,opts,rev,snap,kind){
+  // Firefox may reject requireInteraction. Keep the same notification id
+  // on fallback, and never save a receipt for a rejected request.
+  try{return await B.notifications.create(id,opts)===id}
+  catch(e){bgSwallow588('notify.create',e)}
+  try{
+    const current=await load();
+    if(BG_PAUSED||rev!==BG_REV||!current.prefs.notify||!current.prefs.on[kind]||!current.snap||
+      current.snap.seed?.id!==snap.seed?.id||current.snap.seed?.since!==snap.seed?.since)return false;
     const fallback={...opts};delete fallback.requireInteraction;
-    bgWatch588('notify.retry',()=>B.notifications.create(id,fallback));
-  };
-  try{B.notifications.create(id,opts)?.catch?.(retry)}catch(e){retry(e)}
+    return await B.notifications.create(id,fallback)===id;
+  }catch(e){bgSwallow588('notify.retry',e);return false}
 }
 // Alarms created by older builds can still arrive together. Serialize the
 // read and write of pcpSent, then arm tomorrow even without a new save.
@@ -112,10 +117,14 @@ async function fireDue705(job){
   if(BG_PAUSED||rev!==BG_REV)return;
   const {snap,prefs,data}=await load();
   if(BG_PAUSED||rev!==BG_REV||!prefs.notify||!snap)return;
-  const sent=o.pcpSent||{};let ch=false;
+  const sent=o.pcpSent||{},pending=[];let ch=false;
   const now=Date.now();job.again=false;
-  for(const e of PCR.due(PCR.events(snap,prefs,data,now),now)){if(sent[e.key])continue;if(now-e.at>20*60000)continue;sent[e.key]=now;ch=true;
-    bgNotify('pcp-'+e.key,{type:'basic',iconUrl:B.runtime.getURL('icon-96.png'),title:e.title,message:e.body,priority:e.urgent?2:0,requireInteraction:!!e.urgent})}
+  for(const e of PCR.due(PCR.events(snap,prefs,data,now),now)){
+    if(sent[e.key]||(e.legacyKey&&sent[e.legacyKey])||now-e.at>20*60000)continue;
+    const opts={type:'basic',iconUrl:B.runtime.getURL('icon-96.png'),title:e.title,message:e.body,priority:e.urgent?2:0,requireInteraction:!!e.urgent};
+    pending.push(bgNotify('pcp-'+e.key,opts,rev,snap,e.kind).then(ok=>{if(ok){sent[e.key]=now;ch=true}}));
+  }
+  if(pending.length)await Promise.all(pending);
   for(const k of Object.keys(sent))if(now-sent[k]>3*864e5){delete sent[k];ch=true}
   if(ch)await B.storage.local.set({pcpSent:sent})}
 if(B.alarms)B.alarms.onAlarm.addListener(a=>{if(a.name&&a.name.startsWith('pcp|'))fire().catch(e=>bgSwallow588('alarms.fire',e))});

@@ -46,7 +46,7 @@ function create(now=t-min){
     bgSwallow588:(k,e)=>failures.push([k,String(e)]),bgActive:async()=>!ctx.BG_PAUSED,load:async()=>({snap:state,prefs:settings,data:{}}),
     P:async k=>{if(k==='pcpSent')stats.reads++;return structuredClone(saved)},
     B:{runtime:{getURL:q=>q},storage:{local:{set:async x=>{stats.writes++;Object.assign(saved,structuredClone(x))}},
-      onChanged:{addListener:fn=>watchers.push(fn)}},notifications:{create:async id=>notes.push(id)},
+      onChanged:{addListener:fn=>watchers.push(fn)}},notifications:{create:async id=>{notes.push(id);return id}},
       alarms:{onAlarm:{addListener:fn=>callbacks.push(fn)},
         getAll:async()=>[...alarms.values()],clear:async k=>alarms.delete(k),
         create:(name,o)=>alarms.set(name,{name,scheduledTime:o.when})}}};
@@ -102,6 +102,39 @@ async function check(){
     await tick();await tick();assert.equal(a.notes.length,5);
   }
   assert.deepEqual(a.failures,[]);
+  if(!base){
+    const twins=create(t);
+    twins.settings.on={...twins.settings.on,daily:false,weekly:false};
+    twins.state.eggs=[{id:4,uid:3,hatchAt:t},{id:4,uid:2,hatchAt:t,shiny:true}];
+    await twins.ctx.fire();
+    assert.equal(new Set(twins.notes).size,2);
+    twins.state.eggs.reverse();await twins.ctx.fire();assert.equal(twins.notes.length,2);
+    const eggs=when=>twins.ctx.PCR.due(twins.ctx.PCR.events(twins.state,twins.settings,{},when),when);
+    assert.equal(eggs(t+hour-1).length,2);assert.equal(eggs(t+hour).length,0);
+    const legacy=eggs(t)[0].legacyKey;twins.saved.pcpSent={[legacy]:t};
+    await twins.ctx.fire();assert.equal(twins.notes.length,2,'old receipts survive update');
+    for(const egg of twins.state.eggs)delete egg.uid;
+    assert.equal(new Set(eggs(t).map(e=>e.key)).size,2);
+    console.log('PASS same-species eggs, reorder, legacy receipt, full display window');
+    const denied=create(t),allowed=[];
+    denied.ctx.B.notifications.create=async(id,opts)=>{
+      if('requireInteraction' in opts||id.includes('weekly'))throw Error('not supported');
+      allowed.push(id);return id;
+    };
+    await denied.ctx.fire();
+    assert.deepEqual(allowed,['pcp-daily|'+t]);
+    assert.deepEqual(Object.keys(denied.saved.pcpSent),['daily|'+t]);
+    denied.ctx.B.notifications.create=async id=>{allowed.push(id);return id};
+    await denied.ctx.fire();
+    assert.deepEqual(allowed,['pcp-daily|'+t,'pcp-weekly|'+t]);
+    const changed=create(t),calls=[];
+    changed.ctx.B.notifications.create=async id=>{
+      calls.push(id);changed.ctx.load=async()=>({snap:{seed:{id:5}},prefs,data:{}});throw Error('blocked');
+    };
+    await changed.ctx.fire();
+    assert.equal(calls.length,2);assert.equal(changed.stats.writes,0);
+    console.log('PASS only accepted notifications recorded, retry after failure and account switch');
+  }
   const b=create();
   await b.schedule();b.alarms.clear();b.ctx.BG_REV+=2;
   await b.schedule();

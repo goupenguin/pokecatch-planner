@@ -6993,6 +6993,7 @@ noticeStyle.textContent=`
 `;
 document.documentElement.appendChild(noticeStyle);
 document.documentElement.appendChild(bar);window.__pcpBar=bar;layout();
+cleanup588(()=>{noticeStyle.remove();bar.remove()});
 let DIS={};stGet('pcpDismiss').then(o=>{DIS=o.pcpDismiss||{};syncBanner494()});
 let TSIG='',bannerTimer=0,TIN={};
 // Only the three visible notices need timing state. Repainting a sibling
@@ -7040,7 +7041,7 @@ async function tick(force){
   const key=JSON.stringify(PCR.eventInputs(o.pcpSnap,P));
   if(!force&&key===TIN.key&&now>=TIN.from&&now<TIN.until){window.__pcpTickStats.remSkip++;return}
   window.__pcpTickStats.remRun++;
-  const ev=PCR.events(o.pcpSnap,P,MEGA,now),due=PCR.due(ev,now).filter(e=>!DIS[e.key]);
+  const ev=PCR.events(o.pcpSnap,P,MEGA,now),due=PCR.due(ev,now).filter(e=>!DIS[e.key]&&!(e.legacyKey&&DIS[e.legacyKey]));
   // PCR.events is sorted. Include the lead-in countdown as well as active windows.
   const next0=ev.find(e=>e.at>now);
   clearTimeout(bannerTimer);bannerTimer=0;

@@ -129,9 +129,19 @@ function events(snap,prefs,data,now=Date.now()){const P=norm(prefs),out=[];if(!s
       title:`${nm}快用完了`,body:`${tag}还剩约 ${P.leadMin} 分钟，${HM(until)} 结束。同种最多续到 8 小时。只提醒，不会替你吃。`});
     add({key:`berry|end|${fam}|${v.key}|${until}`,kind:'berry',at:until,span:30*MIN,urgent:true,
       title:`${nm}已经用完`,body:`${tag}在${HM(until)} 结束了。需要的话回游戏续上。只提醒，不会替你吃。`})}
-  if(P.on.egg)for(const e of snap.eggs||[]){if(!e||!Number.isFinite(+e.hatchAt))continue;const t=+e.hatchAt;if(t<now-30*MIN)continue;
-    add({key:`egg|${e.id}|${t}|${e.laidAt||''}`,kind:'egg',at:t,span:60*MIN,urgent:false,title:'培育屋的蛋孵好了',
-      brief:(e.shiny?'异色':'')+(eggName(e.id,data)||'蛋孵好'),body:eggBody(e,data,t)})}
+  if(P.on.egg&&snap.eggs?.length){
+    const count=new Map();
+    for(const e of snap.eggs){
+      const t=+e?.hatchAt;if(!Number.isFinite(t)||t<=now-60*MIN)continue;
+      const old=`egg|${e.id}|${t}|${e.laidAt||''}`;
+      // Two eggs can share their species and the same hatch time. Keep
+      // their receipts separate, including on older snapshots without uid.
+      const id=e.uid==null?old:old+'|u'+e.uid,dup=count.get(id)||0;
+      count.set(id,dup+1);
+      add({key:id+(dup?'|n'+dup:''),legacyKey:e.uid==null?undefined:old,kind:'egg',at:t,span:60*MIN,
+        urgent:false,title:'培育屋的蛋孵好了',brief:(e.shiny?'异色':'')+(eggName(e.id,data)||'蛋孵好'),body:eggBody(e,data,t)});
+    }
+  }
   // nextParis is strictly in the future. Keep the active window too, even
   // on a cold start. Paris changes offset outside the first hour on Sunday,
   // never during the Tuesday rotation.
