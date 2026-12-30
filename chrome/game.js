@@ -3038,6 +3038,8 @@ function profileSnapshot185(view){
         }
         if(rank.disabled)return stop(rank.title||'暂不可升阶（宝石不足）');
         finish503(view);
+        // Cancel returns a new native card with its scroll position reset.
+        reopen691={identity:view.identity};
         rank.click();
         return;
       }
@@ -3339,7 +3341,8 @@ function profileSnapshot185(view){
     watchCard642(view);
     const pending=reopen691;
     reopen691=null;
-    if(pending&&performance.now()-pending.at<1000&&String(card.dataset.uid||careUid(card))===pending.uid)
+    if(pending&&card.querySelector('.rk-btn')&&(pending.identity?target440(card)===pending.identity:
+       performance.now()-pending.at<1000&&String(card.dataset.uid||careUid(card))===pending.uid))
       revealRank691(card);
     refresh();
     ensureData().then(()=>{if(active?.box===box)refresh()}).catch(()=>{
@@ -18560,6 +18563,12 @@ const now=Date.now();
     }
     if(host&&saveSnapshot?.team&&saveLv&&syncInFlight578())return;
     if(!host||!saveSnapshot?.team||!saveLv||saveApplied!==saveSequence){
+      // The native swap can finish before its save is decoded. Keep the
+      // existing fold in place only for the same six (or fewer) members.
+      if(host&&teamFold?.isConnected&&saveSnapshot?.team&&saveApplied!==saveSequence){
+        const ids=[...host.querySelectorAll(':scope > .slot[data-uid]')].map(x=>x.dataset.uid).filter(Boolean);
+        if(ids.length&&ids.sort().join('|')===lastEtaTeam557.split('|').sort().join('|'))return;
+      }
       clearTeamNative();return;
     }
     const owner648=PCP.ugOwner(saveSnapshot),lineMode648=cardLineMode648(owner648),red648=lineMode648==='red';

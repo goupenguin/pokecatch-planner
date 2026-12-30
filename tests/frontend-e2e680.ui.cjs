@@ -335,7 +335,10 @@ async function testRankUpAndViewports(browser, engine) {
         await page.screenshot({ path: path.join(shotDir, `${engine}-${width}x${height}-rankready.png`) });
       }
       const rkBtn = page.locator('.mon-modal .more-actions .rk-btn');
-      await rkBtn.scrollIntoViewIfNeeded();
+      await page.waitForFunction(() => {
+        const b=document.querySelector('.mon-modal .more-actions .rk-btn')?.getBoundingClientRect();
+        return b && b.top>=0 && b.bottom<=innerHeight;
+      },null,{timeout:3000});
       const rkBox = await rkBtn.boundingBox();
       assert(rkBox && rkBox.width > 40 && rkBox.height > 24, `${engine} ${width}x${height} native .rk-btn missing/collapsed`);
       assert(rkBox.y >= 0 && rkBox.y + rkBox.height <= height + 2, `${engine} ${width}x${height} native .rk-btn outside viewport after scroll: ${JSON.stringify(rkBox)}`);
@@ -423,7 +426,7 @@ async function testPostFeedDragMatrix(browser, engine) {
         dom: [...document.querySelectorAll('#team-slots > .slot')].map(el => el.dataset.uid),
         sorting: document.body.classList.contains('mon-sorting'),
         modalOpen: document.getElementById('modal-root').classList.contains('open'),
-        slotY: Math.round(document.querySelectorAll('#team-slots > .slot')[0].getBoundingClientRect().y)
+        slotY: Math.round(document.querySelector('#team-slots').getBoundingClientRect().y)
       }));
       assert.equal(tMid.team[0], tBefore[1], `${cfg.label} swap1 failed: ${JSON.stringify(tMid.team)} vs ${JSON.stringify(tBefore)}`);
       assert.deepEqual(tMid.dom, tMid.team, `${cfg.label} swap1 DOM/save mismatch`);
@@ -431,6 +434,8 @@ async function testPostFeedDragMatrix(browser, engine) {
       assert.equal(tMid.modalOpen, false, `${cfg.label} accidental modal open`);
 
       // Wait briefly and verify zero >12px fold-clear bounce across consecutive swap 2 (slot 0 -> slot 2)
+      // Official slots use a 420 ms transform from the finger's lifted
+      // position. Measure the grid itself while that animation is running.
       const y1 = tMid.slotY;
       await page.evaluate(() => {
         window.__dragBounce680 = 0;
@@ -449,12 +454,13 @@ async function testPostFeedDragMatrix(browser, engine) {
       const tAfter = await page.evaluate(() => ({
         team: [...real440.Game.S.team],
         dom: [...document.querySelectorAll('#team-slots > .slot')].map(el => el.dataset.uid),
-        slotY: Math.round(document.querySelectorAll('#team-slots > .slot')[0].getBoundingClientRect().y),
+        slotY: Math.round(document.querySelector('#team-slots').getBoundingClientRect().y),
         foldPresent: !!document.querySelector('[data-pcp=team-eta-fold]')
       }));
       assert.equal(tAfter.team[2], tMid.team[0], `${cfg.label} swap2 failed: ${JSON.stringify(tAfter.team)}`);
       assert.deepEqual(tAfter.dom, tAfter.team, `${cfg.label} swap2 DOM/save mismatch`);
       assert.equal(midDragBounce, 0, `${cfg.label} vertical shift during drag: ${midDragBounce}px`);
+      assert(midDragBounce <= 12, cfg.label + ' grid moved during drag: ' + midDragBounce);
       assert.equal(tAfter.foldPresent, true, `${cfg.label} team-eta-fold vanished between swaps`);
       assert(Math.abs(tAfter.slotY - y1) <= 22, `${cfg.label} fold-clear bounce between swaps: y1=${y1} y2=${tAfter.slotY}`);
       if (engine === 'chromium' && cfg.label === 'last-learner-0ms-mouse') {
