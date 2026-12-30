@@ -27,8 +27,8 @@ async function test(){
  const port=ffExt?await freePort():0;
  const ctx=await pw[firefox?'firefox':'chromium'].launchPersistentContext('',{
   headless:true,executablePath:firefox?process.env.FIREFOX685:process.env.CHROME685||pw.chromium.executablePath(),
-  proxy:{server:'http://127.0.0.1:9'},viewport:{width:390,height:844},
-  args:ffExt?['--remote-debugging-port='+port]:chrome?['--disable-extensions-except='+path.resolve('chrome'),'--load-extension='+path.resolve('chrome')]:[]});
+  proxy:{server:'http://127.0.0.1:9'},viewport:{width:390,height:844},hasTouch:true,
+  args:ffExt?['--remote-debugging-port='+port]:chrome?['--disable-extensions-except='+path.resolve(process.env.EXT669||'chrome'),'--load-extension='+path.resolve(process.env.EXT669||'chrome')]:[]});
  let p,ws,loads=0;
  try{
   if(ffExt)ws=await install(port);
@@ -66,18 +66,73 @@ async function test(){
   assert.match(await p.locator('[data-pcp=boss-live]').innerText(),/^(首领|异色捕捉) · 超梦 · /);
   console.log('starting',await start.isEnabled());
   if(process.argv.includes('first'))await p.locator('[aria-label=离线捕获目标]').selectOption('first');
-  await start.click();await panel.waitFor();
+  await start.click();
+  const warning=p.locator('[data-pcp=away-warning]');
+  {
+    assert(await warning.isVisible());assert.equal(loads,1);
+    assert.match(await warning.innerText(),/30 次[\s\S]*流量[\s\S]*账号/);
+    await shots('warning',warning);
+    await warning.locator('[data-pcp=away-cancel]').click();assert.equal(loads,1);
+    assert(!await warning.isVisible());
+    await start.click();
+    await warning.locator(process.argv.includes('once')?'[data-pcp=away-once]':'[data-pcp=away-repeat]').click();
+  }
+  await panel.waitFor();
   console.log('title',loads,await panel.innerText());
+
+  if(process.argv.includes('touch')){
+    const left=async()=>Number((await panel.innerText()).match(/(\d+) 秒后/)?.[1]);
+    await p.waitForFunction(()=>/秒后返回结算/.test(document.querySelector('[data-pcp=away-auto]')?.innerText));
+    const before=await left();
+    await p.touchscreen.tap(16,25);await p.mouse.click(15,24);await p.keyboard.press('ArrowDown');
+    await p.waitForTimeout(1200);
+    assert((await left())<before,'background tap stopped countdown: '+await panel.innerText());
+    assert(!/已交还|已停止|已暂停/.test(await panel.innerText()));
+    assert.equal(loads,2);
+    const toggle=panel.locator('[data-pcp=away-toggle]');
+    await toggle.click();
+    const paused=async()=>Number((await panel.innerText()).match(/还剩 (\d+) 秒/)?.[1]);
+    const startLeft=await paused();
+    assert(startLeft>0&&startLeft<=before);
+    await p.waitForTimeout(1200);
+    assert((await paused())<startLeft);
+    assert.match(await panel.innerText(),/恢复自动捕获/);
+    await shots('paused',panel);
+    if(conflict){
+      await p.evaluate(()=>window.dispatchEvent(new StorageEvent('storage',{key:'gachamon-save-v1'})));
+      assert.match(await panel.innerText(),/其他页面更新/);
+      assert(!/恢复自动捕获/.test(await panel.innerText()));
+      assert.equal(loads,2);return;
+    }
+    if(process.argv.includes('expired')){
+      await p.waitForFunction(()=>document.querySelector('[data-pcp=away-auto]')?.innerText.includes('已到时间'),null,{timeout:35000});
+      await p.waitForTimeout(1100);
+      assert(await p.evaluate(()=>document.body.classList.contains('titled')));
+      assert.equal(loads,2);
+    }
+    await toggle.click();
+    assert(!/已暂停|已改变/.test(await panel.innerText()));
+    console.log('touch, pause, resume',before,startLeft,process.argv.includes('expired')?'after deadline':'before deadline');
+  }
 
   if(conflict){
    await p.evaluate(()=>window.dispatchEvent(new StorageEvent('storage',{key:'gachamon-save-v1'})));
    await p.waitForTimeout(1500);
    assert.match(await panel.innerText(),/其他页面更新/);assert.equal(loads,2);return;
   }
-  if(stop){await panel.locator('button').click();await p.waitForTimeout(1200);assert.match(await panel.innerText(),/已取消/);assert.equal(loads,2);return}
+  if(stop){
+    await panel.locator('[data-pcp=away-toggle]').click();await p.waitForTimeout(1200);
+    assert.match(await panel.innerText(),/已暂停/);
+    await panel.locator('[data-pcp=away-end]').click();assert.equal(await panel.count(),0);
+    assert.equal(loads,2);return;
+  }
   await shots('title',panel);
   await p.waitForFunction(()=>/已核实入包|自动操作已停止/.test(document.querySelector('[data-pcp=away-auto]')?.innerText||''),null,{timeout:370000});
   console.log('result',loads,await panel.innerText());
+  if(process.argv.includes('miss')){
+    assert.match(await panel.innerText(),/筛选结束/);assert.equal(loads,2);
+    await p.waitForTimeout(2500);assert.equal(loads,2);return;
+  }
   if(process.argv.includes('exhaust')){
    assert.equal(loads,31);assert.match(await panel.innerText(),/筛选结束/);return;
   }

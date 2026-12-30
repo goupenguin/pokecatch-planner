@@ -7,7 +7,9 @@ function compile(path){
   const i=src.indexOf('  function receipt685('),j=src.indexOf('    const saved=sessionStorage.getItem(carry685);',i);
   const k=src.lastIndexOf('\n  try{',j);
   assert(i>0&&j>k&&k>i);
-  return new vm.Script(src.slice(i,k)+'\n;dockReceipt686=()=>{};');
+  const manual=src.indexOf('  function manual692(');
+  return new vm.Script((manual<0?'':src.slice(manual,src.indexOf('  async function settleStart686(',manual)))+
+    src.slice(i,k)+'\n;dockReceipt686=()=>{};');
 }
 async function exercise(script,options={}){
   const tick=1800000000000;
@@ -16,7 +18,7 @@ async function exercise(script,options={}){
   const original={owner:1,lastTick:tick,stats:{awayMs:200},team:[1],mons:[],legTries:{150:2}};
   let now=job.at,title=true,clicked=null,next=null,reads=0,delays=0,freed=0;
   const listeners=new Map();
-  const ui={box:{isConnected:true,contains:()=>false},history:{},status:{},hint:{},button:{},mask:{remove(){}}};
+  const ui={box:{isConnected:true,contains:()=>false,remove(){}},end:{hidden:true,remove(){}},history:{},status:{},hint:{},button:{},mask:{remove(){}}};
   const button={textContent:'继续',getClientRects:()=>[1],click(){assert(title);title=false;clicked=now}};
   const context={
     window:{},document:{body:{classList:{contains:()=>title}},querySelector:()=>null,
@@ -32,7 +34,10 @@ async function exercise(script,options={}){
     rawTimer588(fn,ms){
       if(ms===12000)return 1; // synchronous worker above
       delays++;now+=ms;
-      if(options.takeover&&!clicked)listeners.get('keydown')?.({isTrusted:true});
+      if(options.takeover&&!clicked){
+        listeners.get('keydown')?.({isTrusted:true,type:'keydown',key:'Escape'});
+        assert.equal(ui.end.hidden,false);ui.end.onclick({isTrusted:true});
+      }
       if(options.conflict&&clicked)listeners.get('storage')?.({key:'gachamon-save-v1'});
       fn();return 2;
     },
@@ -76,7 +81,7 @@ async function exercise(script,options={}){
     {job:{mode:'first'},forecast:{elapsed:42000,balls:2}}]){
     const r=await exercise(script,args);assert.equal(r.clicked,null);assert.equal(r.next,null);
   }
-  for(const args of [{job:{round:30}},{job:{until:1800000003000}},{advance:2499},{ready:Infinity},
+  for(const args of [{job:{once:true}},{job:{round:30}},{job:{until:1800000003000}},{advance:2499},{ready:Infinity},
     {swap:true},{team:true},{lost:true},{conflict:true}]){
     const r=await exercise(script,args);assert.equal(r.clicked,2800);assert.equal(r.next,null);
   }
@@ -91,5 +96,5 @@ async function exercise(script,options={}){
   assert.match(wrong.note,/未核实离线球数/);
   const online=await exercise(script,{caught:true});
   assert.match(online.note,/已核实入包/);assert(!online.note.includes('离线第'));
-  console.log('PASS BOSS686 6 native save timings, 14 stops, 5 receipt and grace-period cases');
+  console.log('PASS BOSS686 6 native save timings, 15 stops, 5 receipt and grace-period cases');
 })().catch(e=>{console.error(e);process.exitCode=1});
