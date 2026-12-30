@@ -1704,9 +1704,11 @@ function homeQuick105(now){
   }
   const shownTiles=items.filter(([k])=>!primary.has(k)&&(k!=='mega'||normal+shiny>0||!stones.length));
   const progress=`<div class="progress106"><span>异色图鉴</span><strong>${counts.shiny} / ${all.length}</strong><div><i style="width:${Math.min(100,counts.shiny*100/Math.max(1,all.length))}%"></i></div></div>`;
+  const shortcut=hasCockpit&&!primary.has('wild')&&!WLOCK?.id;
   return `<section class="home105" aria-label="常用功能">
-    <div class="where105"><b>${esc(ch?.label||'冒险进度')}</b><span>${phase==='night'?'🌙 夜间':phase==='morning'?'🌅 清晨':'☀️ 白天'}${weather&&!r.indoor?' · '+weather:''}</span></div>
+    <div class="home-top699"><div class="where105"><b>${esc(ch?.label||'冒险进度')}</b><span>${phase==='night'?'🌙 夜间':phase==='morning'?'🌅 清晨':'☀️ 白天'}${weather&&!r.indoor?' · '+weather:''}</span></div>
     ${all.length&&counts.shiny===all.length?completed441('shiny','异色图鉴',progress):progress}
+    ${shortcut?'<button type="button" class="chip" data-t="wild">闪光狙击 ›</button>':''}</div>
     ${route106(dayPlan,extras)}${teamNotes542(dayPlan)}
     ${hasCockpit?'':`<div class="quick302"><button data-action302="ug:roster">地下先练谁</button><button data-action302="tower:train">冲塔培养</button><button data-action302="candy:train">工厂培养</button><button data-action302="bloc:train">方块培养</button></div>`}
     ${shownTiles.length?`<div class="tiles105">${shownTiles.map(([key,title,sub,path])=>`<button type="button" data-t="${key}"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${path}"/></svg><b>${title}</b><small>${esc(sub)}</small></button>`).join('')}</div>`:''}
