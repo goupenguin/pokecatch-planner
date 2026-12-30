@@ -351,7 +351,7 @@ function fruitRisk710(s,key,kind){
 }
 // Never pause the game, mutate the save or auto-choose a parent.
 function guard305(read,key,dead,fresh){
-  let cachedTag='',hit=false,noticed='',dialog=null,permit=null,drag=null,hold=null,guardTag='';
+  let cachedTag='',hit=false,noticed='',dialog=null,permit=null,drag=null,hold=null,guardTag='',berryWatch=null;
   function next(s){
     if(!s?.seed||!key||s.lockOnly||s.johtoEgg183===false||s.eggEstimated165||!Number.isSafeInteger(s.eggLaid)||s.eggLaid<0)return '';
     const tag=(s.seed.since||'')+':'+(s.seed.id||'')+':'+s.eggLaid;
@@ -363,7 +363,8 @@ function guard305(read,key,dead,fresh){
   const wrong=m=>layer(m)&&![25,26].includes(+m.i);
   const pen=s=>s.mons?.filter(m=>m.w==='pension')||[];
   const risky=p=>p.some(wrong)||p.filter(m=>+m.i===132).length>1;
-  const close=()=>{const d=dialog;dialog=null;d?.close();d?.remove()};
+  const close=()=>{const d=dialog;dialog=null;berryWatch=null;d?.close();d?.remove()};
+  const dropDetached=()=>{if(dialog&&(!dialog.isConnected||!dialog.open))close()};
   function warn(s,action,reason,yes,berry=null){
     close();
     const d=dialog=document.createElement('dialog');
@@ -388,9 +389,9 @@ function guard305(read,key,dead,fresh){
   function refresh(){
     if(off()){stopHold();close();return}
     if(hold&&!document.querySelector('#screen-pension.active'))stopHold();
-    if(dialog&&(!dialog.isConnected||!dialog.open))close();
+    dropDetached();
     if(dialog?.dataset.pcp==='berry710'){
-      if(!document.querySelector('#screen-pension.active'))close();
+      if(!document.querySelector('#screen-pension.active')||!berryWatch?.())close();
       return;
     }
     const s=read(),tag=next(s);
@@ -425,8 +426,9 @@ function guard305(read,key,dead,fresh){
   }
   function guardBerry(e,el){
     if(e.type==='pointerdown'&&e.button!==0)return;
+    dropDetached();
     const kind=el.dataset.berry;
-    const readEgg=()=>fresh?fresh(true):read();
+    const readEgg=job=>fresh?fresh(true,job):read();
     const s=readEgg(),first=fruitRisk710(s,key,kind);
     if(!first&&!hold&&!dialog)return;
     e.preventDefault();e.stopImmediatePropagation();
@@ -437,11 +439,23 @@ function guard305(read,key,dead,fresh){
     const check=(snap,risk)=>{
       if(!risk?.now)return false;
       stopHold();
+      const valid=()=>{
+        const target=button(),latest=target&&fruitRisk710(readEgg(),key,kind);
+        return latest?.now&&latest.stamp===risk.stamp?target:null;
+      };
       warn(snap,'直接产蛋','按当前亲本推算，用靛莓果才会闪。现在加速就会错过。',()=>{
-        const target=button(),current=readEgg();
-        const latest=fruitRisk710(current,key,kind);
-        if(target&&latest?.now&&latest.stamp===risk.stamp)once(target);
+        const target=valid();
+        if(target)once(target);
       },risk);
+      // An intervening save can revoke a prompt even if the old counts return.
+      // DOM-only updates don't require another read.
+      let seen=read();
+      berryWatch=()=>{
+        const next=read();
+        if(next===seen)return true;
+        seen=next;
+        return !!valid();
+      };
       return true;
     };
     if(check(s,first))return;
@@ -452,8 +466,8 @@ function guard305(read,key,dead,fresh){
     let last=s,delay=380,batch=1,fast=0;
     const repeat=()=>{
       if(hold!==job)return;
-      for(let i=0;i<batch;i++){
-        const b=button(),v=readEgg();
+      for(let i=0;i<batch&&hold===job;i++){
+        const b=button(),v=readEgg(job);
         const delta=v?.eggLaid-last.eggLaid;
         if(!b||!v||v.items?.[kind]!==last.items?.[kind]-1||!(delta===0||delta===1)||
            v.eggs?.length!==last.eggs?.length+delta||v.belue!==Math.max(0,last.belue-delta)||dialog){stopHold();return}

@@ -11,9 +11,10 @@ const source=f=>old?execFileSync('git',['show','4aebfe55:chrome/'+f+'.js'],{enco
 function reader712(){
   const js=source('game').replaceAll('\r\n','\n');
   const a=js.indexOf('function eggSource422('),b=js.indexOf('\n}',a);
-  const k=js.indexOf('(eggOnly=false)=>{',js.indexOf('PCP.pichu.mount(')),l=js.indexOf('\n  });',k);
-  assert(a>0&&b>a&&k>b&&l>k);
-  return '(()=>{'+js.slice(a,b+2)+'\n'+
+  const k=js.indexOf('(eggOnly=false',js.indexOf('PCP.pichu.mount(')),l=js.indexOf('\n  });',k);
+  const r=old?a:js.indexOf('function receiptReader712(');
+  assert(r>0&&r<=a&&b>a&&k>b&&l>k);
+  return '(()=>{'+js.slice(r,b+2)+'\n'+
     'let saveRaw=null,saveSnapshot=null,saveApplied=1,saveSequence=1;'+
     'const rawSave=()=>window.inject712??localStorage.getItem(client633.CONFIG.SAVE_KEY),swallow588=(k,e)=>{window.readErrors712.push(k)};'+
     'window.readErrors712=[];window.ack712=()=>{saveRaw=rawSave();saveSnapshot=eggSource422(PCP.slim(JSON.parse(saveRaw),{}))};'+
@@ -43,7 +44,7 @@ async function confirm(browser,engine,w,h){
       const yes=()=>dialog().querySelector('button:last-child');
       const close=()=>dialog()?.querySelector('button').click();
       const res={};
-      for(const name of ['stock','empty','refill','cancel','reopen','escape','pagehide','return','removed','server','parent','egg','speed','owner','waiting','irrelevant','accept']){
+      for(const name of ['stock','empty','refill','cancel','reopen','escape','pagehide','return','removed','server','parent','egg','speed','owner','waiting','restocked','relogin','irrelevant','accept']){
         const n=start712(239,name==='refill'?0:5);
         button().click();
         if(!dialog()?.open)throw Error('missing dialog '+name);
@@ -64,7 +65,13 @@ async function confirm(browser,engine,w,h){
           case 'speed':S.items['berry-oran']--;G.save();break;
           case 'owner':S.trainer.id++;G.save();break;
           case 'waiting':S.pension.wait=[{id:25}];G.save();break;
-          case 'irrelevant':S.mons[0].xp++;G.save();break;
+          case 'restocked':
+            S.items['belue-berry']--;G.save();ack712();refresh710();
+            S.items['belue-berry']++;G.save();ack712();refresh710();break;
+          case 'relogin':
+            S.trainer.id++;G.save();ack712();refresh710();
+            S.trainer.id--;G.save();ack712();refresh710();break;
+          case 'irrelevant':S.mons[0].xp++;G.save();ack712();refresh710();break;
         }
         const before=state710();
         ok.click();
@@ -81,7 +88,7 @@ async function confirm(browser,engine,w,h){
     const used=Object.entries(result).filter(([,r])=>r[0]).map(([n])=>n);
     if(old){
       console.log('BASELINE',engine,w,'consumed',used.join(','));
-      assert(used.includes('stock')&&used.includes('cancel'));
+      assert(used.includes('stock')&&used.includes('cancel')&&used.includes('restocked')&&used.includes('relogin'));
     }else{
       for(const [name,v] of Object.entries(result)){
         const count=+['irrelevant','accept'].includes(name);
