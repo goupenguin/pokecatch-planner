@@ -1,11 +1,11 @@
 {
-  "version": "6.5.51",
-  "summary": "快筛记住手输搜索，同组多只异色显示等级。换队按实际回执继续，减少重复计算",
-  "sha256": "8921ff4928646a69f0645fe021b7c2e0d36b1bc751c5e729e2245772e4ab9538",
-  "firefoxSha256": "ae5fe472f8cc3b0defd3fadcf10ccb6150fd72f25c0d9af50988c3358fdc5293",
-  "userscriptSha256": "dcdf69ed2a6cc35331e098a63699044971070894b2db0017155afbc75728aa93",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/73c0401fd3f48a27fdfb2ea46f051c2de1a44dd0/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/73c0401fd3f48a27fdfb2ea46f051c2de1a44dd0/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/73c0401fd3f48a27fdfb2ea46f051c2de1a44dd0/pcplanner.user.js",
-  "revision": "73c0401fd3f48a27fdfb2ea46f051c2de1a44dd0"
+  "version": "6.5.52",
+  "summary": "联盟和能量方块按实际队员复用已核实的战斗，地下好友支援保留逐个站位复核。",
+  "sha256": "ecf33757b025cec8a1780098d6b78f97e534c13e8d5769b4064f1e9faf3a3774",
+  "firefoxSha256": "2464094129e20857d220a8ec6324ccefa099e8ed5af85cafd3515d3111cd9d9c",
+  "userscriptSha256": "6878198deec5b90dc7bbbb9c0e5e8b91937d61de34dad2a6c8f5a49a67c4f69c",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/0c81981c9695636ef52f1cc7565e4b3e407b1abf/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/0c81981c9695636ef52f1cc7565e4b3e407b1abf/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/0c81981c9695636ef52f1cc7565e4b3e407b1abf/pcplanner.user.js",
+  "revision": "0c81981c9695636ef52f1cc7565e4b3e407b1abf"
 }
