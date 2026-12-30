@@ -5782,6 +5782,7 @@ function familyBook(){
 }
 let wildMode='all',wildEdit=null,guide105=false;
 function defaultWild105(){
+  if(typeof wildView!=='undefined'&&wildView)wildView.more690=false;
   WREG='all';saveWildFilt('smart');WMAP='';WCH=null;WPERIOD=0;
   wildMode='all';wildEdit=null;wildPage=0;wildQuery='';guide105=false;
   WCANDY561=false;WCATCH505=true;delay312=0;change312='all';
@@ -6304,6 +6305,9 @@ function wildResults(){
 function updateWildResults(){
   const box=document.getElementById('wild-results');
   if(!box||!wildView)return;
+  // Scrolling can defer a new snapshot's paint past a tap. Keep the user's
+  // selection and rebuild with the new snapshot before projecting route rows.
+  if(wildView.snap690!==SNAP){render();return}
   const folds=new Set(Array.from(box.querySelectorAll?.('details[data-fold][open]')||[],node=>node.dataset.fold));
   box.innerHTML=wildResults();
   if(folds.size)for(const node of box.querySelectorAll('details[data-fold]'))if(folds.has(node.dataset.fold))node.open=true;
@@ -7289,7 +7293,7 @@ function wildPanel(){syncSnipeLog();const W=D.wild;if(!W||!SNAP)return '';const 
   const activeLock=activeOfQueueUi(viewQ)||WLOCK;
   const qExactMap=new Map(),qByAtMap=new Map();
   for(let qi=0;qi<qItems.length;qi++){const it=qItems[qi];qExactMap.set(it.ci+'|'+it.nm+'|'+(it.part||1)+'|'+it.at,{idx:qi,item:it});qByAtMap.set(it.at,{idx:qi,item:it});}
-  let h=`<section class="card wild-card" id="wildcard" data-scope="${esc0(JSON.stringify([WREG,WPERIOD]))}">
+  let h=`<section class="card wild-card" id="wildcard">
     <div data-order="当前目标与队列">`;
   WCHOICES=[];
   if(WLOCK_NOTICE&&WLOCK_NOTICE.msg){
@@ -7414,7 +7418,7 @@ function wildPanel(){syncSnipeLog();const W=D.wild;if(!W||!SNAP)return '';const 
   if(editing)h='<div id="hunt-periods"><div class="edit105">替换 '+esc(wildName(editing.formId||editing.id))+' · 同一次遇怪<button data-wq-back>取消</button></div><div class="ws-tools editing">';
   // On the recommendation screen only the three chosen routes need labels,
   // rarity and family details. Build the sortable list on explicit request.
-  const more690=previous?.querySelector?.('[data-ws-more][aria-expanded="true"]')!=null&&previous.dataset.scope===JSON.stringify([WREG,WPERIOD]);
+  const more690=!!(previous&&wildView?.more690&&wildView.period===WPERIOD&&wildView.reg===WREG);
   const smart690=!editing&&huntByPeriod&&!guide105&&wildMode==='all'&&!delay312&&wildSuggest690&&WFILT==='miss'&&WCATCH505;
   let preview690;
   if(smart690){
@@ -7531,7 +7535,7 @@ function wildPanel(){syncSnipeLog();const W=D.wild;if(!W||!SNAP)return '';const 
     rewind,owner,reg:WREG,unlocked,complete,allUnlocked,patternZone:SNAP.patternZone??null,nextGap};
   wildView.timed=forecast.timed;wildView.cut=forecast.cut;
   wildView.hasCandy690=hasDeadCandy561;wildView.snap690=SNAP;
-  wildView.more690=more690;
+  wildView.more690=!!(smart690&&more690);
   wildView.auto690=!!pref.autoPriority441;wildView.skip690=[pref.skipAt690,...(pref.skipped690||[])];wildView.active690=activeLock;
   wildView.picks690=()=>wildOwnerOk479(wildView)&&SNAP===memo.s&&preview690?preview690.picks:[];
   const filterOpen=expanded('ws-filter'),showSmart=wildMode==='all'&&!editing&&!delay312&&WCATCH505;
