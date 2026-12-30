@@ -44,7 +44,10 @@ if(ref.status===0){
     original.lastIndexOf('})(api,api,get,localWorker403);')+'})(api,api,get,localWorker403);'.length);
   assert.deepEqual([ref.stdout.length,Buffer.byteLength(originalScope),bundle.length],[before,3393207,4488604]);
   const originalPack=JSON.parse(zlib.gunzipSync(Buffer.from(bundle,'base64')));
-  for(const name of Object.keys(originalPack))assert.ok(Object.hasOwn(pack,name),'missing '+name);
+  // CF682 moved the factory block handler into the shared event worker.
+  assert.deepEqual(Object.keys(originalPack).filter(name=>!Object.hasOwn(pack,name)),['blocworker.js']);
+  assert.ok(Object.hasOwn(pack,'evtworker.js'));
+  assert.match(files.get('app.js'),/spawnWorker588\('evtworker\.js\?[^\n]*'bloc'\)/);
 }
 console.log('702fcea bytes',before,'local',3393207,'bundle',4488604,'other',13424);
 console.log('candidate bytes',bytes,'local',localBytes,'bundle',compressed.length,'other',bytes-localBytes-compressed.length);
