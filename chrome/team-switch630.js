@@ -210,35 +210,32 @@
     return compare(remaining,slots,members);
   }
 
-  // One native drag removes and inserts a slot. A longest increasing
-  // subsequence of target positions can stay put. With at most ten slots we
-  // can check each single insertion without searching whole team histories.
-  function insertion677(current,target){
+  // Keep one longest increasing subsequence. Insert every other member
+  // immediately before its already placed successor, from right to left.
+  // A split picker keeps both sides in their original order relative to
+  // each other, so none of these gestures crosses the own/loan boundary.
+  function insertion677(current,target,size,all){
     const n=current.length,order=current.map(u=>target.indexOf(u));
-    const length=seq=>{
-      const tails=[];
-      for(const i of seq){
-        let j=0;
-        while(j<tails.length&&tails[j]<i)j++;
-        tails[j]=i;
-      }
-      return tails.length;
-    };
-    const kept=length(order);
-    if(kept===n)return [];
-    for(let pass=0;pass<2;pass++)for(let k=0;k<n;k++){
-      const from=order.indexOf(k);
-      if(!pass&&from===k)continue;
-      for(let to=pass?0:k;to<(pass?n:k+1);to++){
-        if(to===from||pass&&to===k)continue;
-        const trial=order.slice();
-        trial.splice(from,1);trial.splice(to,0,k);
-        if(length(trial)>kept){
-          return [{type:'move',uid:current[from],to,expected:trial.map(i=>target[i])}];
-        }
-      }
+    const tails=[],prev=[];
+    for(let i=0;i<n;i++){
+      let j=0;
+      while(j<tails.length&&order[tails[j]]<order[i])j++;
+      prev[i]=j?tails[j-1]:-1;
+      tails[j]=i;
     }
-    throw Error('出战顺序无法核对，请重新选队');
+    const keep=new Set(),row=current.slice(),ops=[];
+    for(let i=tails.at(-1);i>=0;i=prev[i])keep.add(current[i]);
+    for(let k=n-1;k>=0;k--){
+      const uid=target[k];
+      if(keep.has(uid))continue;
+      const from=row.indexOf(uid);
+      row.splice(from,1);
+      const to=k===n-1?row.length:row.indexOf(target[k+1]);
+      row.splice(to,0,uid);
+      ops.push({type:'move',uid,to,expected:row.concat(Array(size-n).fill(''))});
+      if(!all)break;
+    }
+    return ops;
   }
   // Treat a departing member as one wildcard, and a vacant tail slot as
   // another. A match keeps that slot's relative order. With no restrictions
@@ -305,8 +302,9 @@
   }
 
   // A plan is computed only over visible slots and the proposed members.
-  // No search through the PC. Dispatch one step, then require its full receipt.
-  function planEventOps(current,target,members,rule,{daily=false,legalTeam,swap=false,tapKey}={}){
+  // A returned path belongs to one immutable proposal. Each actual receipt
+  // must match the previous predicted lineup before its next step can run.
+  function planEventOps(current,target,members,rule,{daily=false,legalTeam,swap=false,tapKey,path=false}={}){
     const size=current.length;
     if(target.length>size||new Set(target).size!==target.length)throw Error('队伍格数或成员重复异常');
     if(current.every((u,i)=>u===(target[i]||'')))return [];
@@ -318,15 +316,16 @@
     const missing=target.filter(u=>!present.has(u));
     const padded=row=>row.concat(Array(size-row.length).fill(''));
     const order=row=>{
-      if(swap){
-        const to=target.findIndex((uid,i)=>row[i]!==uid);
-        if(to<0)return [];
-        const uid=target[to],from=row.indexOf(uid),expected=padded(row);
+      if(!swap)return insertion677(row,target,size,path);
+      const expected=padded(row),ops=[];
+      for(let to=0;to<target.length;to++){
+        const uid=target[to];
+        if(expected[to]===uid)continue;
+        const from=expected.indexOf(uid);
         [expected[from],expected[to]]=[expected[to],expected[from]];
-        return [{type:'move',uid,to,expected}];
+        ops.push({type:'move',uid,to,expected:expected.slice()});
+        if(!path)break;
       }
-      const ops=insertion677(row,target);
-      if(ops.length)ops[0].expected=padded(ops[0].expected);
       return ops;
     };
     if(!missing.length&&!free.length)return order(active);
@@ -343,7 +342,7 @@
 
       // Each outgoing member either leaves or is overwritten once. A new
       // member may be blocked by a form, a loan or a capped legendary.
-      const unrestricted=canUse([...active,...missing]);
+      const unrestricted=!free.length||canUse([...active,...missing]);
       // A factory twin still in the lineup forces its own seat. Resolve
       // that once per proposal, and keep checking each surviving lineup.
       const blocker=new Map();
@@ -366,12 +365,22 @@
       };
       // A correct prefix plus aligned substitutions already attains the
       // membership bound. Don't build a search tree for a straightforward fill.
-      if(!daily&&unrestricted&&active.length<=target.length&&missing.length&&!missing.some(borrowed)&&
-         active.every((u,i)=>u===target[i]||!wanted.has(u))){
-        const i=active.length<target.length?active.length:free[0];
-        const op=changed(active,i,target[i],i===active.length?'add':'replace');
-        op.expected=padded(op.expected);
-        return [op];
+      if(unrestricted&&active.length<=target.length&&missing.length&&
+         (!free.length||!daily&&!missing.some(borrowed))&&active.every((u,i)=>u===target[i]||!wanted.has(u))){
+        const ops=[];
+        let row=active;
+        // All intermediate teams are subsets of the legal union.
+        for(let pos=active.length;pos<target.length;pos++){
+          const op=changed(row,pos,target[pos],'add');
+          row=op.expected;op.expected=padded(row);ops.push(op);
+          if(!path)return ops;
+        }
+        for(const pos of free){
+          const op=changed(row,pos,target[pos],'replace');
+          row=op.expected;op.expected=padded(row);ops.push(op);
+          if(!path)return ops;
+        }
+        return ops;
       }
       const info=row=>{
         const have=new Set(row),parts=[];
@@ -382,7 +391,11 @@
           a.forEach((u,i)=>{if(!wanted.has(u))out.push(i)});
           const base=Math.max(need.length,out.length);
           const edit=swap?partyOrder(a,b,need.length,out):alignReplacements(a,b,wanted,have);
-          min+=swap?edit.min:base+edit.moves;
+          // A full raid side can overwrite only its last seat. Changing
+          // any earlier seat needs one removal or reorder beyond the
+          // membership bound. Alignment may already include that cost.
+          const unseat=daily&&a.length===cap(side)&&b.length===a.length&&out.some(i=>i<a.length-1);
+          min+=swap?edit.min:base+Math.max(edit.moves,+!!unseat);
           straight+=swap?edit.straight:base+edit.moves;
           parts.push({offset,a,b,side,need,out,plan:edit.plan});
           offset+=a.length;
@@ -396,7 +409,12 @@
         const {parts}=state;
         for(const {offset,a,side,need,out,plan} of parts){
           const full=a.length===cap(side);
-          const places=full?out.slice():[a.length,...out];
+          // Removing an outgoing member creates one vacancy. Replace any
+          // remaining non-tail cards before filling it to avoid another
+          // forced last-seat edit. This changes search order only.
+          if(daily&&full&&out.some(i=>i<a.length-1))
+            for(const i of out)yield changed(row,offset+i,a[i],'remove');
+          const places=full?out.slice():daily?[...out,a.length]:[a.length,...out];
           const picks=[];
           for(const i of places){
             if(daily&&full&&i!==a.length-1)continue;
@@ -429,7 +447,8 @@
         if(!daily&&left===parts[0].need.length)return;
         for(const {offset,a,b,out,side} of parts){
           if(!out.length)continue;
-          if(a.length>b.length||swap||!unrestricted||daily)
+          const removedFirst=daily&&a.length===cap(side)&&out.some(i=>i<a.length-1);
+          if(!removedFirst&&(a.length>b.length||swap||!unrestricted||daily))
             for(const i of out)yield changed(row,offset+i,a[i],'remove');
           // Only a same-side move can expose a different last card on a
           // full raid side. Adventure can also swap before compacting.
@@ -456,30 +475,31 @@
           return [op];
         }
       }
+      const solved=[];
       const solve=(row,state,left)=>{
-        if(left<state.min)return;
+        if(left<state.min)return false;
         if(!state.parts.some(p=>p.need.length||p.out.length))return true;
         const key=JSON.stringify(row);
-        if(failed.get(key)>=left)return;
+        if(failed.get(key)>=left)return false;
         failed.set(key,left);
         for(const op of edits(row,state,left)){
-          if(unrestricted&&!daily&&(!swap||left>=state.straight))return op;
-          if(solve(op.expected,info(op.expected),left-1))return op;
+          if(unrestricted&&!daily&&(!swap||left>=state.straight)||solve(op.expected,info(op.expected),left-1)){
+            if(op.type==='replace'&&!swap){
+              const prev=row[op.to],guest=borrowed(op.uid);
+              // Only tap when the game itself has a unique forced seat.
+              const forced=daily?row.filter(u=>borrowed(u)===guest).length===(guest?4:2):
+                guest&&borrowed(prev)||blocker.get(op.uid)===prev;
+              if(forced)op.tap=true;
+            }
+            op.expected=padded(op.expected);
+            solved.push(op);
+            return true;
+          }
         }
+        return false;
       };
       for(let budget=start.min;budget<=size*3;budget++){
-        const op=solve(active,start,budget);
-        if(op){
-          if(op.type==='replace'&&!swap){
-            const prev=active[op.to],guest=borrowed(op.uid);
-            // Only tap when the game itself has a unique forced seat.
-            const forced=daily?active.filter(u=>borrowed(u)===guest).length===(guest?4:2):
-              guest&&borrowed(prev)||blocker.get(op.uid)===prev;
-            if(forced)op.tap=true;
-          }
-          op.expected=padded(op.expected);
-          return [op];
-        }
+        if(solve(active,start,budget))return path?solved.reverse():[solved.at(-1)];
       }
       throw Error('没有可安全替换的位置，请核对队伍');
     }
@@ -498,14 +518,27 @@
     if(gap<0||!uid)throw Error('没有可安全替换的位置，请核对队伍');
     return [{type:'add',uid,to:daily?target.indexOf(uid):gap}];
   }
+  function nextMove689(target,members,rule,options){
+    let ops=[],step=0;
+    return row=>{
+      if(step<ops.length){
+        const expected=ops[step-1].expected;
+        if(row.length===expected.length&&row.every((u,i)=>u===expected[i]))return ops[step++];
+        throw Error('队伍在换队途中变了，请点继续换队');
+      }
+      ops=planEventOps(row,target,members,rule,{...options,path:true});
+      step=1;
+      return ops[0];
+    };
+  }
   async function runEvent({picker,read,slots,target,members,rule,daily,legalTeam,tapKey,check,locate,drag,settle,progress}){
-    const size=read().length,seen=new Map();
+    const size=read().length,seen=new Map(),next=nextMove689(target,members,rule,{daily,legalTeam,tapKey});
     let dragOnly=false,since=performance.now(),lastDrop=-1;
     for(let step=0;step<5*size+2;step++){
       check();
       const before=read(),sig=JSON.stringify(before);
       if(before.length!==size)throw Error('编队窗口已变化');
-      const [op]=planEventOps(before,target,members,rule,{daily,legalTeam,tapKey});
+      const op=next(before);
       if(!op)return;
       if((seen.get(sig)||0)>=2)throw Error('第 '+(op.to+1)+' 格未能调整，请检查筛选和占用');
       seen.set(sig,(seen.get(sig)||0)+1);
@@ -585,6 +618,7 @@
   async function runMainParty({wanted,by,PCC,ids,names,sayProg,check,slots,signature,same,setTeamReadSlots,
     readFullSaveForTeam,offerSave,sleep,setTeamFindCell,setTeamDrag,onChange}){
       const seen=new Map();
+      let next;
       for(let step=0;step<30;step++){
         check();
         const current=setTeamReadSlots(),sig=JSON.stringify(current);
@@ -601,8 +635,11 @@
           continue;
         }
         if(current.some(u=>u&&!by.has(u)))throw Error('队伍成员已变化，请重新计算');
-        const rule=PCC.BOSSRULE.plain;
-        const [move]=planEventOps(current.map(u=>u||''),wanted,by,rule,{swap:true,legalTeam:list=>PCC.teamLegal(list,rule)});
+        if(!next){
+          const rule=PCC.BOSSRULE.plain;
+          next=nextMove689(wanted,by,rule,{swap:true,legalTeam:list=>PCC.teamLegal(list,rule)});
+        }
+        const move=next(current.map(u=>u||''));
         if(!move)break;
         if((seen.get(sig)||0)>=3)throw Error('队伍没有响应，请检查筛选及上场限制');
         seen.set(sig,(seen.get(sig)||0)+1);

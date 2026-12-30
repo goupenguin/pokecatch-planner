@@ -34,8 +34,10 @@ function test(start){
  const legalTeam=ms=>{checks++;return PCC.teamLegal(ms,rule)};
  const prev=checks;
  let row=start.slice(),n=0;
+ let route=[];
  while(row.join()!==target.join()){
-  const [op]=planEventOps(row,target,members,rule,{legalTeam,tapKey});
+  if(!route.length)route=planEventOps(row,target,members,rule,{legalTeam,tapKey,path:process.argv.includes('--path')});
+  const op=route.shift();
   const {type,uid,to}=op;
   assert(++n<=12);
   if(type==='remove'){
