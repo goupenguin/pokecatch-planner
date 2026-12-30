@@ -1072,7 +1072,7 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
   function view(){
     const cap=credit(),r=run,manualReady=!r&&!blocked&&native();
     if(!r){
-      input.value=String(cap);
+      display425(input,'value',String(cap));
       forecast?.preview552?.(cap);
     }
     display425(input,'disabled',!!r);
@@ -1090,9 +1090,23 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
     if(note.textContent!==txt)note.textContent=txt;
     renderPlan574();
   }
+  function confirmed570(r){
+    return !r.wait&&r.receipt474===r.done&&r.income===r.confirmedIncome;
+  }
+  function summary570(r){
+    const span=el.querySelector('[data-receipt570] span');
+    if(!span)return;
+    const spent=r.done*price,back=r.income,net=back-spent;
+    let result='回币待核对';
+    if(confirmed570(r)){
+      const netTxt=net>0?'净赚 +'+net+' 币':net<0?'净花 '+(-net)+' 币':'持平';
+      result='回 '+back+'（回币率 '+Math.round(back*100/spent)+'%）· '+netTxt;
+    }
+    display425(span,'textContent','🧾 本局小结 · 投 '+r.done+' 枚 · 扣 '+spent+' · '+result+r.elapsed570);
+  }
   function line(r,prefix){
     const coins=r.recycle?('已投 '+r.done+' 枚（剩 '+Math.max(0,amount||0)+' 币）'):('已投 '+r.done+'/'+r.limit+' 枚');
-    const net=r.income-r.done*price,confirmed=r.receipt474===r.done&&r.income===r.confirmedIncome;
+    const net=r.income-r.done*price,confirmed=confirmed570(r);
     return [prefix,coins,r.wait?'等扣款':'已扣 '+r.done*price,r.income?(confirmed?'收回 ':'待核收回 ')+r.income:'',
       !r.wait&&confirmed&&r.done&&prefix?(net<0?'净花 '+(-net):net>0?'净赚 '+net:'持平'):''].filter(Boolean).join(' · ');
   }
@@ -1110,27 +1124,22 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
       settled=run.done>0&&!run.wait&&(!run.halt||run.halt==='已停止')&&
         ['投完了','已停止'].includes(text)?{run,text}:null;
       if(run.done>0&&!quit){
-        const spent=run.done*price,back=run.income||0,net=back-spent;
-        const rate=spent>0?Math.round(back*100/spent):0;
-        const elapsedTxt=run.startedAt?(' · 用时 '+fmtEta574((performance.now()-run.startedAt)/1000)):'';
+        run.elapsed570=run.startedAt?(' · 用时 '+fmtEta574((performance.now()-run.startedAt)/1000)):'';
         let pill=el.querySelector('[data-receipt570]');
         if(!pill){
           pill=document.createElement('div');pill.dataset.receipt570='1';
           pill.style.cssText='grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:4px;padding:4px 8px;border-radius:8px;background:#132a3c;border:1px solid #356785;color:#c9ebff;font:600 12px/1.35 system-ui;font-variant-numeric:tabular-nums';
           el.append(pill);
         }
-        const netTxt=net>0?'净赚 +'+net+' 币':net<0?'净花 '+(-net)+' 币':'持平';
         pill.textContent='';
         const span=document.createElement('span');
-        span.textContent='🧾 本局小结：投 '+run.done+' 枚 · 扣 '+spent+' · 回 '+back+'（回币率 '+rate+'%）· '+netTxt+elapsedTxt;
         const x=document.createElement('button');x.type='button';x.textContent='×';x.setAttribute('aria-label','关闭小结');
         x.style.cssText='min-width:24px!important;min-height:24px!important;padding:0 6px!important;border-radius:6px;background:transparent;color:#9fc0db;border:1px solid #345670;cursor:pointer';
         x.onclick=()=>pill.remove();
-        pill.append(span,x);
+        pill.append(span,x);summary570(run);
       }
     }
     run=null;
-    input.value=String(credit());
     if(!quit)view();
   }
   function stopNow(why){
@@ -1185,12 +1194,13 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
     const delta=next-before,r=run;
     if(delta>0&&!r?.wait&&ledger)ledger={...ledger,coins:next,pending:true};
     if(!r){
-      input.value=String(credit());
+      display425(input,'value',String(credit()));
       if(delta===-price){flight436();forecast?.coin()}
       if(delta<0){ledger=null;settled=null}
       if(settled&&delta>0){
         settled.run.income+=delta;
         message=line(settled.run,settled.text);
+        summary570(settled.run);
       }
       return;
     }
@@ -1231,10 +1241,11 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
     if(!b||!r.done||r.wait)return;
     const c=snapshot(),p=c?.push;
     if(!p||p.played!==b.played+r.done||p.paid!==b.paid+r.done*price||
-      !Number.isSafeInteger(p.won)||p.won<b.won||c.coins!==amount)return;
+      !Number.isSafeInteger(p.won)||p.won<b.won+(r.confirmedIncome||0)||c.coins!==amount)return;
+    if(confirmed570(r)&&r.confirmedIncome===p.won-b.won)return;
     r.receipt474=r.done;r.confirmedIncome=r.income=p.won-b.won;
     ledger={coins:amount,played:p.played,paid:p.paid,won:p.won};
-    if(!run&&settled)message=line(r,settled.text);
+    if(!run&&settled){message=line(r,settled.text);summary570(r)}
   }
   function receipt(){
     const r=run;
@@ -1242,7 +1253,7 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
     const c=snapshot(),p=c?.push,b=r.base;
     // A simultaneous prize can mask one or more debits in a batch. Use paired
     // native totals only when the initial and final ledgers reconcile to the header.
-    if(!p||!Number.isSafeInteger(p.won)||p.won<b.won||c.coins!==amount)return;
+    if(!p||!Number.isSafeInteger(p.won)||p.won<b.won+(r.confirmedIncome||0)||c.coins!==amount)return;
     const delta=p.played-(b.played+r.done);
     const cap=Math.max(1,r.inFlight582||1);
     if(delta<1||delta>cap)return;
@@ -1289,10 +1300,11 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
         if(after!==quantities[(quantities.indexOf(before)+1)%quantities.length])return finish('切换到 ×'+targetQty+' 失败');
       }
     }
-    if(count()!==targetQty||cost()!==price*targetQty||!usable(launch)||!usable(qty)||launch!==get('.cs-ulaunch')||qty!==get('.cs-uqty'))return finish('请核对发射倍率与单价');
+    const intact=()=>count()===targetQty&&cost()===price*targetQty&&usable(launch)&&usable(qty)&&launch===get('.cs-ulaunch')&&qty===get('.cs-uqty');
+    if(!intact())return finish('请核对发射倍率与单价');
     if(total()!==amount||amount===null||amount<price*targetQty)return finish('请核对代币余额');
     r.armed=true;
-    return {launch,qty:targetQty};
+    return {launch,qty:targetQty,intact};
   }
   function singleLaunch(r){
     const res=armLaunch582(r,1);
@@ -1378,7 +1390,6 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
     if(!armed)return;
     const launch=armed.launch,batchQty=armed.qty;
     const burstClicks585=batchQty===1&&smart.burst>1?Math.min(smart.burst,Math.max(1,leftDrops568())):1;
-    const totalBatch585=batchQty*burstClicks585;
     const effectiveLead=(batchQty===smart.qty&&burstClicks585===(smart.burst||1))?smart.leadPx:(burstClicks585===2?20.6:0);
     const useLead585=r.unified570||!!r.fastAla585;
     r.smartTag582=batchQty===smart.qty?smart.tag:'并发精准 · ×1';
@@ -1467,9 +1478,22 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
     }
     if(r!==run||r.pause||r.halt)return;
     if(!valid()||!native())return finish('已让出操作');
-    r.inFlight582=totalBatch585;r.batchQty582=batchQty;
-    r.wait=true;r.until=performance.now()+11000+totalBatch585*260;r.phase='';view();schedule(1100);
-    own=true;try{for(let k=0;k<burstClicks585;k++)launch.click()}finally{own=false}
+    // A native click can synchronously pause, replace this table or stop us.
+    // Only wait for launches that were actually sent to the native queue.
+    r.inFlight582=batchQty;r.batchQty582=batchQty;
+    r.wait=true;r.until=performance.now()+11000+batchQty*260;r.phase='';view();schedule(1100);
+    own=true;
+    try{
+      launch.click();
+      for(let k=1;k<burstClicks585&&run===r&&r.wait&&!r.pause&&!r.halt;k++){
+        const reason=reasons();
+        if(reason)return stopNow(reason);
+        if(!armed.intact())return stopNow('请核对发射倍率与单价');
+        if(total()!==amount)return stopNow('请核对代币余额');
+        r.inFlight582++;r.until+=260;
+        launch.click();
+      }
+    }finally{own=false}
   }
   function start(){
     if(!valid()||blocked)return;
