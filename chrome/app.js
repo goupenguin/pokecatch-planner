@@ -3255,7 +3255,18 @@ function trialKey108(s){
 function trialState108(){
   const job=trial108;
   if(job&&job.snapshot!==SNAP){
-    if(job.key!==trialKey108(SNAP))return trial108=null;
+    if(job.key!==trialKey108(SNAP)){
+      // Progress and results are painted directly after the page renders.
+      // The template may still be identical to its initial empty state.
+      trial108=null;
+      const result=document.querySelector('#raid440 [data-result108]');
+      if(result){
+        result.replaceChildren();
+        const button=result.previousElementSibling;
+        if(button?.matches('[data-diancie103]'))button.textContent='比较六人队';
+      }
+      return null;
+    }
     job.snapshot=SNAP;
     if(job.report)job.html=results108(job.report,SNAP);
   }
