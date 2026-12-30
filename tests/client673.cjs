@@ -8,7 +8,9 @@ const builds=[
  {id:'06353',version:'0.6.353',build:'fcec65bbe0',tail:'ft().catch(ja)}()})();',name:'As',
   hash:'a8d6877e98abb0276c9a0520c0fdcd29f847709432fad74938eeda8596b06623'},
  {id:'06354',version:'0.6.354',liveRage:true,build:'94ea9c5723',tail:'ht().catch(Ba)}()})();',name:'Rs',
-  hash:'a1d85fb417e219a91033558c1585adf8fa86c87c79a43aa329e50549142d033f'}
+  hash:'a1d85fb417e219a91033558c1585adf8fa86c87c79a43aa329e50549142d033f'},
+ {id:'0640',version:'0.6.40',liveRage:true,build:'4e68b45bee',tail:'Dn().catch(ja)}()})();',name:'hs',
+  hash:'89f6c77a6ff3642bef1512f3d337ff2ad76332e9aac483d473001febdae752c1'}
 ];
 const digest=source=>createHash('sha256').update(source).digest('hex');
 const byHash=hash=>builds.find(b=>b.hash===hash);
