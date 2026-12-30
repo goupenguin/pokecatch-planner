@@ -1,24 +1,28 @@
 'use strict';
 const fs = require('node:fs');
+const { selected: client, expose } = require('./client673.cjs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
 
 const ROOT = path.resolve(__dirname, '..');
+const readClient = suffix => fs.readFileSync(path.join(process.env.PCP_DIST633 || path.join(ROOT, 'dist'), 'public-' + client.id + suffix), 'utf8');
 const OFFICIAL_DIR = process.env.PCP_OFFICIAL440 || 'dist/official453';
-const readOff = f => fs.readFileSync(path.join(ROOT, OFFICIAL_DIR, f), 'utf8');
+const readOff = f => fs.readFileSync(path.resolve(ROOT, OFFICIAL_DIR, f), 'utf8');
 const has0633 = fs.existsSync(path.join(ROOT, 'dist/public-0633-app.js')) &&
   fs.existsSync(path.join(ROOT, 'dist/public-0633-boot.js')) &&
   fs.existsSync(path.join(ROOT, 'dist/public-0633.css'));
 
 function extractHtml() {
-  const boot = has0633
+  const boot = client ? readClient('-boot.js').replaceAll('\r\n', '\n') : has0633
     ? fs.readFileSync(path.join(ROOT, 'dist/public-0633-boot.js'), 'utf8')
     : readOff('fetch440-boot.js');
-  const marker = 'd=' + String.fromCharCode(96) + '\n  <div id="app">';
+  const marker = 'd=' + String.fromCharCode(96) + '\n  <div id="app"';
   const a = boot.indexOf(marker) + 3;
+  assert.ok(a > 3, 'missing public client HTML');
   return boot.slice(a, boot.indexOf(String.fromCharCode(96), a));
 }
 function loadApp() {
+  if (client) return expose(readClient('-app.js'), 'real440');
   const appPath = path.join(ROOT, has0633 ? 'dist/public-0633-app.js' : 'dist/public509-app.js');
   const raw = fs.readFileSync(appPath, 'utf8');
   if (has0633) {
@@ -35,7 +39,7 @@ async function setupPage(browser, { isolated = false, bayCount = 4, withdrawAfte
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, serviceWorkers: 'block' });
   page.setDefaultTimeout(15000);
   const html = extractHtml();
-  page.on('pageerror', e => errors.push(e.message));
+  page.on('pageerror', e => errors.push(e.message + '\n' + (e.stack || '').slice(0,1600)));
   await page.route('**/*', r => {
     const u = r.request().url();
     const p = new URL(u).pathname;
@@ -47,12 +51,12 @@ async function setupPage(browser, { isolated = false, bayCount = 4, withdrawAfte
   });
   const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(Date.now());
   const ver = JSON.parse(fs.readFileSync(path.join(extDir, 'manifest.json'), 'utf8')).version;
-  await page.addInitScript(({ day, version }) => {
+  await page.addInitScript(({ day, version, build }) => {
     localStorage.setItem('pokecatch.dayfile', JSON.stringify({ day }));
     Object.defineProperty(navigator, 'onLine', { get: () => true });
-    window.ONLINE = 1; window.BUILD = '6c8ff59690';
+    window.ONLINE = 1; window.BUILD = build;
     window.LANG_PICK = { pref: 'zh-Hans', lang: 'zh-Hans', LANGS: ['zh-Hans', 'fr'] };
-    window.Theme = { on() {}, get() { return 'dark'; }, pref: 'dark', apply() {} };
+    window.Theme = { on() {}, get() { return 'dark'; }, pref: 'dark', resolved: () => 'dark', set() {}, apply() {} };
     const sub = [], store = {};
     window.browser = {
       runtime: { id: 'sim568', getURL: x => location.origin + '/' + x, getManifest: () => ({ version }), sendMessage: async () => ({}), onMessage: { addListener() {} } },
@@ -65,11 +69,11 @@ async function setupPage(browser, { isolated = false, bayCount = 4, withdrawAfte
         }
       }
     };
-  }, { day, version: ver });
+  }, { day, version: ver, build: client?.build || '6c8ff59690' });
 
   await page.goto('https://pokecatch-online.app/');
-  await page.addStyleTag({ content: has0633 ? fs.readFileSync(path.join(ROOT, 'dist/public-0633.css'), 'utf8') : readOff('game440.css') });
-  await page.addScriptTag({ content: has0633 ? fs.readFileSync(path.join(ROOT, 'dist/public-0633-zh.js'), 'utf8') : readOff('zh440.js') });
+  await page.addStyleTag({ content: client ? readClient('.css') : has0633 ? fs.readFileSync(path.join(ROOT, 'dist/public-0633.css'), 'utf8') : readOff('game440.css') });
+  await page.addScriptTag({ content: client ? readClient('-zh.js') : has0633 ? fs.readFileSync(path.join(ROOT, 'dist/public-0633-zh.js'), 'utf8') : readOff('zh440.js') });
   await page.addScriptTag({ content: loadApp() });
 
   await page.evaluate(({ day, isolated, bayCount }) => {
@@ -159,7 +163,7 @@ async function runEngine(browser, engine) {
   // 1. MEM 4-bay: unified preview matches batch dispatch 100% with 0 extra worker compute on click!
   {
     const { page, errors } = await setupPage(browser, { isolated: false, bayCount: 4 });
-    await page.waitForFunction(() => /已合入好友/.test(document.querySelector('[data-ug-unified568]')?.innerText || ''), null, { timeout: 18000 });
+    await page.waitForFunction(() => /已比较好友支援|已合入好友/.test(document.querySelector('[data-ug-unified568]')?.innerText || ''), null, { timeout: 18000 });
     const pre = await page.evaluate(() => {
       const rows = [...document.querySelectorAll('[data-ug-team]')].map(el => ({
         bay: Number(el.dataset.ugBay),
@@ -210,18 +214,73 @@ async function runEngine(browser, engine) {
     }));
     assert.equal(post.leaked, false);
     assert.deepEqual(post.teams[0], bay0Want, engine + ' batch preserves manual unified bay 0');
+    for (const row of pre.rows) assert.deepEqual(post.teams[row.bay], row.uids);
+    assert.equal(post.lendWorkers, pre.lendWorkers, 'adopting a preview must not repeat any loan simulations');
+    assert.equal(await page.evaluate(() => window.__t568.opens), 4, 'do not reopen the already saved bay');
     const all12 = Object.values(post.teams).flat();
     assert.equal(all12.length, 12);
     assert.equal(new Set(all12).size, 12);
+    await page.locator('[data-batch8=send]').first().tap();
+    await page.waitForFunction(() => window.real440.Game.S.under.sent === 4, null, { timeout: 15000 });
+    const trips = await page.evaluate(() => real440.Game.S.under.slots.filter(Boolean).map(s => s.mons.map(m=>m.uid)));
+    assert.deepEqual(trips, pre.rows.map(r=>r.uids), 'native trips contain the twelve confirmed members');
     assert.deepEqual(errors, []);
     await page.close();
     console.log('PASS', engine, 'MEM 4-bay manual bay0 === unified + batch follow-up', prepMs + 'ms');
   }
 
+  // Reusing the old simulation is safe ONLY if the proposals are still intact.
+  for (const change of ['withdraw-held','changed-held','withdraw-other','change-points','switch']) {
+    const { page, errors } = await setupPage(browser, { isolated:false, bayCount:4 });
+    await page.waitForFunction(() => /已比较好友支援/.test(document.querySelector('[data-ug-unified568]')?.innerText || ''), null, {timeout:18000});
+    const before = await page.evaluate(() => ({
+      teams: [...document.querySelectorAll('[data-ug-team]')].map(r=>r.dataset.ugUids.split(',')),
+      workers: __t568.lendWorkers
+    }));
+    await page.locator('[data-ug-slot="0.0"]').tap();
+    await page.waitForFunction(want=>JSON.stringify(real440.Game.S.eventTeams['under:0'])===JSON.stringify(want),before.teams[0]);
+    await page.locator('[data-evt-close]').tap();
+    await page.locator('#evt-pick.open').waitFor({state:'hidden'});
+    const other = before.teams.slice(1).flat().find(u=>u.startsWith('f:'));
+    const held = before.teams[0].find(u=>u.startsWith('f:'));
+    assert(held&&other);
+    await page.evaluate(({change,held,other})=>{
+      const a=real440,S=a.Game.S,list=a.Cloud.friends.list;
+      const [,who,card]=(change.endsWith('held')?held:other).split(':');
+      const f=list.find(f=>f.uid===who);
+      if(change.startsWith('withdraw'))f.lend=f.lend.filter(x=>x.u!==card);
+      if(change==='changed-held')f.lend.find(x=>x.u===card).level--;
+      if(change==='change-points')f.pts=0;
+      if(change==='switch'){S.trainer.id++;a.Game.save()}
+    },{change,held,other});
+    if(change==='switch'){
+      await page.waitForFunction(()=>!document.querySelector('[data-ug-unified568]')?.innerText?.includes('已比较好友支援'));
+      assert.equal(await page.locator('[data-batch8=send]').count(),0);
+    }else{
+      await page.locator('[data-batch8=prepare]').first().tap();
+      if(change.endsWith('held')){
+        await page.waitForFunction(()=>/停止|保留|已变化/.test(document.querySelector('[data-pcp-batch8]')?.innerText||''));
+        assert.equal(await page.locator('[data-batch8=send]').count(),0);
+        assert.equal(await page.evaluate(()=>__t568.opens),1);
+        assert.deepEqual(await page.evaluate(()=>real440.Game.S.eventTeams['under:0']),before.teams[0]);
+      }else{
+        await page.locator('[data-batch8=send]').first().waitFor({state:'visible',timeout:20000});
+        assert(await page.evaluate(()=>__t568.lendWorkers)>before.workers,'changed loan inputs must be rescored');
+        const now=await page.evaluate(()=>Object.values(real440.Game.S.eventTeams).flat());
+        assert.equal(new Set(now).size,12);
+        if(change==='withdraw-other')assert(!now.includes(other));
+      }
+    }
+    assert.equal(await page.evaluate(()=>real440.Game.S.under.sent),0);
+    assert.deepEqual(errors,[]);
+    await page.close();
+    console.log('PASS',engine,'adoption guard',change);
+  }
+
   // 1b. Clean MEM 4-bay: preview -> direct prepare with ZERO extra lendWorkers (100% memo507 hit!)
   {
     const { page, errors } = await setupPage(browser, { isolated: false, bayCount: 4 });
-    await page.waitForFunction(() => /已合入好友/.test(document.querySelector('[data-ug-unified568]')?.innerText || ''), null, { timeout: 18000 });
+    await page.waitForFunction(() => /已比较好友支援|已合入好友/.test(document.querySelector('[data-ug-unified568]')?.innerText || ''), null, { timeout: 18000 });
     const pre = await page.evaluate(() => ({
       rows: [...document.querySelectorAll('[data-ug-team]')].map(el => ({
         bay: Number(el.dataset.ugBay),
@@ -274,20 +333,39 @@ async function runEngine(browser, engine) {
       window.real440.Screens.underground.render();
     });
     await page.locator('.ug-bay[data-bay="1"] select[data-ug-from]').selectOption('1');
-    await page.waitForFunction(() => /纯自有底稿|自有底稿/.test(document.querySelector('[data-ug-unified568]')?.innerText || ''), null, { timeout: 8000 });
+    await page.waitForFunction(() => /纯自有底稿|自有底稿|自有队方案/.test(document.querySelector('[data-ug-unified568]')?.innerText || ''), null, { timeout: 8000 });
     await page.locator('[data-batch8=prepare]').first().tap();
     await page.locator('[data-batch8=send]').first().waitFor({ state: 'visible', timeout: 20000 });
     const dispatched = await page.evaluate(() =>
       Object.fromEntries([0, 1, 2, 3].map(b => [b, (window.real440.Game.S.eventTeams['under:' + b] || []).slice()]))
     );
     await page.locator('[data-batch8=cancel]').first().tap();
-    await page.waitForFunction(() => /已合入好友/.test(document.querySelector('[data-ug-unified568]')?.innerText || ''), null, { timeout: 8000 });
+    await page.locator('[data-ug-saved689]').waitFor({state:'visible',timeout:8000});
+    assert.match(await page.locator('[data-ug-saved689]').innerText(), /尚未派出/);
+    assert.doesNotMatch(await page.locator('[data-ug-teams]').innerText(), /收益|已比较|图鉴|预计/);
     const syncedIso = await page.evaluate(() =>
       Object.fromEntries([...document.querySelectorAll('[data-ug-team]')].map(el => [Number(el.dataset.ugBay), (el.dataset.ugUids || '').split(',')]))
     );
     for (let b = 0; b < 4; b++) {
       assert.deepEqual(syncedIso[b], dispatched[b], engine + ' ISO bay ' + b + ' synced after batch');
     }
+    assert.equal(await page.evaluate(()=>window.real440.Game.S.under.sent),0);
+    const dir = path.join(ROOT,'dist','ug689');
+    fs.mkdirSync(dir,{recursive:true});
+    for (const [width,height] of [[390,844],[820,1180],[1280,800]]) {
+      await page.setViewportSize({width,height});
+      const list = page.locator('[data-ug-teams]');
+      await list.evaluate(el=>el.scrollIntoView({block:'center'}));
+      assert.deepEqual(await list.evaluate(el=>[el,...el.querySelectorAll('*')].filter(x=>x.clientWidth&&x.scrollWidth>x.clientWidth+1).map(x=>x.tagName)),[]);
+      assert.equal(await list.locator('[data-ug-team]').count(),4);
+      await page.screenshot({path:path.join(dir,'cancelled-'+engine+'-'+width+'.png')});
+    }
+    await page.evaluate(()=>{
+      const a=window.real440;
+      a.Game.S.eventTeams['under:1']=[];
+      a.Game.save(); a.Screens.underground.render();
+    });
+    await page.locator('[data-ug-saved689]').waitFor({state:'detached'});
     assert.deepEqual(errors, []);
     await page.close();
     console.log('PASS', engine, 'ISO hint + post-batch sync + solve161 floor override');
@@ -296,7 +374,7 @@ async function runEngine(browser, engine) {
   // 3. MEM 1-bay unified preview + turbo dispatch (0 extra workers)
   {
     const { page, errors } = await setupPage(browser, { isolated: false, bayCount: 1 });
-    await page.waitForFunction(() => /已合入好友/.test(document.querySelector('[data-ug-unified568]')?.innerText || ''), null, { timeout: 15000 });
+    await page.waitForFunction(() => /已比较好友支援|已合入好友/.test(document.querySelector('[data-ug-unified568]')?.innerText || ''), null, { timeout: 15000 });
     const pre = await page.evaluate(() => ({
       uids: (document.querySelector('[data-ug-team]')?.dataset.ugUids || '').split(','),
       lendWorkers: window.__t568.lendWorkers,
@@ -324,7 +402,7 @@ async function runEngine(browser, engine) {
   // 4. Friend withdrawal between preview and prepare: batchTurbo566 recomputes safely without withdrawn friend!
   {
     const { page, errors } = await setupPage(browser, { isolated: false, bayCount: 4 });
-    await page.waitForFunction(() => /已合入好友/.test(document.querySelector('[data-ug-unified568]')?.innerText || ''), null, { timeout: 18000 });
+    await page.waitForFunction(() => /已比较好友支援|已合入好友/.test(document.querySelector('[data-ug-unified568]')?.innerText || ''), null, { timeout: 18000 });
     await page.evaluate(() => { window.real440.Cloud.friends.list[0].lend = []; });
     await page.locator('[data-batch8=prepare]').first().tap();
     await page.locator('[data-batch8=send]').first().waitFor({ state: 'visible', timeout: 20000 });
