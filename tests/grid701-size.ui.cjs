@@ -80,6 +80,18 @@ async function inspect(page){
       values.push(v);
     }
     assert.ok(values[1].h>values[0].h);
+    // Real screen visibility changes, without re-initialising the native
+    // team's observers. The cached quick filter must survive a second visit.
+    for(let n=0;n<2;n++){
+      await page.evaluate(()=>document.getElementById('screen-team').classList.remove('active'));
+      await bar.waitFor({state:'detached'});
+      await page.waitForTimeout(100);
+      await page.evaluate(()=>document.getElementById('screen-team').classList.add('active'));
+      await bar.waitFor();
+      const v=await wait('score');
+      assert.equal(v.css,values[0].css);
+      if(!trace)assert.ok(Math.abs(v.h-values[0].h)<=1+v.h*.001,'height changed on return');
+    }
   }
   const {sizes,errors,writes}=await page.evaluate(()=>grid701);
   const count=errors.filter(e=>/ResizeObserver/i.test(e)).length;
