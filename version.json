@@ -1,11 +1,10 @@
 {
-  "version": "6.5.62",
-  "summary": "糖果工厂和对战塔开战前对比自动替换。多数模拟多拿奖励、其余没有损失时才自动开启，手动关回后本次不再干预。",
-  "sha256": "900224137a3fbcfe6603a31836fed2960eb9f0f2fe6528b288287f3500576dfb",
-  "firefoxSha256": "d837bd4083506e058209f41f01cb172a75f568d923ea8b0d535bc1a122f48429",
-  "userscriptSha256": "2d83f0bc9c4b5199ae7b4ab3df4fc80d47b41935f10b937c291a2bf1057ed883",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/e64c036627922722cf74011e58a5018e3441b54d/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/e64c036627922722cf74011e58a5018e3441b54d/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/e64c036627922722cf74011e58a5018e3441b54d/pcplanner.user.js",
-  "revision": "e64c036627922722cf74011e58a5018e3441b54d"
+  "version": "6.5.63",
+  "summary": "精简自动换队计算，切换地区后清除旧的六人队试算，修正周二换日和同刻提醒。",
+  "sha256": "898dc74db79ec5d2b13ee92a3e09b861469afa042ef59a99b70a5fd33d933642",
+  "firefoxSha256": "bd43c8753b8faf067a8989b37303ece5851d2481c71a4917ff54a5e6f5896047",
+  "userscriptSha256": "02a83ec792d28ad6512701b4111d3ae037e5233723b95ebd897fc5082419387d",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }

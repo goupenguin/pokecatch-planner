@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "6.5.62",
-  "description": "糖果工厂和对战塔开战前对比自动替换。多数模拟多拿奖励、其余没有损失时才自动开启，手动关回后本次不再干预。",
+  "version": "6.5.63",
+  "description": "精简自动换队计算，切换地区后清除旧的六人队试算，修正周二换日和同刻提醒。",
   "permissions": [
     "alarms",
     "storage",
