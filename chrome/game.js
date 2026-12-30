@@ -2988,11 +2988,12 @@ function profileSnapshot185(view){
   // Only a delayed number needs observation. Keep the existing 12 ms safety
   // poll if the node is removed or no mutation arrives. Recheck every receipt
   // after waking, including cancellation, owner, target and XP.
-  function waitCount649(job,counter){
+  function waitCount649(job,counter,limit=12){
     if(!job.countObserver){
       job.countObserver=observe588(window.MutationObserver,()=>{
         const wait=job.countWait;
         if(!wait)return;
+        if(!wait.label.isConnected)return wait.done();
         if(wait.xp!==undefined){
           const xp=parseLiveXp(wait.label.textContent);
           if(xp?.xp===wait.xp&&xp.max===wait.max)wait.done();
@@ -3007,9 +3008,9 @@ function profileSnapshot185(view){
         cancelRaw588(timer);
         resolve();
       };
-      const timer=rawTimer588(done,12);
+      const timer=rawTimer588(done,limit);
       job.countWait={...counter,done};
-      job.countObserver.observe(counter.label,{childList:true,subtree:true,characterData:true});
+      job.countObserver.observe(counter.host||counter.label,{childList:true,subtree:true,characterData:true});
     });
   }
   function candyRulesFast576(s,data){
@@ -3025,32 +3026,31 @@ function profileSnapshot185(view){
   // the open modal's XP bar stays frozen until a candy button is clicked.
   function read503(view,rules,allowDrift=false){
     const {card,member:m,owner}=view;
-    if(!m||!owner||active!==view||paused||pureAFK||dead()||document.hidden||view.hold||
+    if(!view.job||m?.u==null||!owner||active!==view||paused||pureAFK||dead()||document.hidden||view.hold||
        !card.isConnected||!view.action.isConnected||!card.closest('#modal-root.open:not([hidden])')||
        target440(card)!==view.identity||reserve429.owner!==owner||card.querySelector('.dc-tag.away'))return;
-    const raw=rawSave(),job=view.job,same=raw&&raw===job?.raw;
-    let s=same?job.save:JSON.parse(raw),mon;
-    // One full snapshot sets the plan. Later receipts need only this UID,
-    // the five stock counts and the same account, team and candy settings.
-    if(same)mon=job.mon;
-    else if(rules&&s?.fmt===2&&Array.isArray(s.mz?.m)){
-      const rows=s.mz.m,match=a=>String(Array.isArray(a)?a[7]?.uid??a[0]:a?.uid)===String(m.u);
-      if(!match(rows[job.index]))job.index=rows.findIndex(match);
-      if(job.index>=0)mon=PCP.unpack({fmt:2,mz:{r:s.mz.r,w:s.mz.w,m:[rows[job.index]]}}).mons[0];
-    }else{
-      s=PCP.unpack(s);
-      if(s?.mons){
-        job.index=s.mons.findIndex(a=>String(a?.uid)===String(m.u));
-        mon=s.mons[job.index];
-      }
-    }
+    const raw=rawSave(),job=view.job,same=raw&&raw===job.raw;
+    const s=same?job.save:JSON.parse(raw);
     if(!s||PCP.ugOwner({seed:s.trainer})!==owner){
       finish503(view,'账号或存档已变化');return;
     }
-    if(!mon||mon.id!==m.i||!!mon.shiny!==!!m.s||(mon.rank||0)!==m.r){
+    // The first press and a manual retry need the same evidence as a later
+    // receipt. Locate this member in the current box, then decode only its row.
+    const uid=String(m.u);
+    let mon=job.mon;
+    if(!same){
+      const packed=s.fmt===2&&s.mz,rows=packed?packed.m:s.mons;
+      const match=a=>a!=null&&String(packed&&Array.isArray(a)?a[7]?.uid??a[0]:a.uid)===uid;
+      if(!Array.isArray(rows))return finish503(view,'未能核实盒中成员');
+      if(!match(rows[job.index]))job.index=rows.findIndex(match);
+      const row=rows[job.index];
+      mon=packed&&row?PCP.unpack({fmt:2,mz:{r:packed.r,w:packed.w,m:[row]}}).mons[0]:row;
+    }
+    if(!mon||String(mon.uid)!==uid||mon.id!==m.i||!!mon.shiny!==!!m.s||(mon.rank||0)!==m.r){
       finish503(view,'宝可梦已变化');return;
     }
-    if(job){job.raw=raw;job.save=s;job.mon=mon}
+    if(s.candy?.run?.mons?.some(cm=>String(cm?.src)===uid))return finish503(view,'宝可梦不在盒中');
+    job.raw=raw;job.save=s;job.mon=mon;
     const l=mon.level,x=mon.xp||0;
     const domLv=Number(card.querySelector('.dc-facts .lvl')?.textContent.match(/\d+/)?.[0]);
     // The native level label trails the XP bar during level-up animations.
@@ -3062,7 +3062,7 @@ function profileSnapshot185(view){
       if((!rules||l===100)&&l!==domLv&&!domFull)return;
       if(l<100&&(xp?.xp!==x||rules&&xp.max!==calc.candyXpTo({l,x:0,r:m.r},l+1,rules)))return;
     }else{
-      const checkRules=rules||calc.candyRules(PCP.slim(s,{}),dataPack);
+      const checkRules=rules||candyRulesFast576(s,dataPack);
       if(checkRules?.cap!==100||!Number.isInteger(l)||l<1||l>100)return;
       const saveMax=l<100?calc.candyXpTo({l,x:0,r:m.r},l+1,checkRules):-1;
       if(l<100&&(x<0||x>=saveMax))return;
@@ -3078,35 +3078,36 @@ function profileSnapshot185(view){
       cur=atLeast503(saveCur,domCur)?saveCur:domCur;
     }
     const stock={},buttons={};
-    for(const [id,k] of Object.entries(CANDY_MAP)){
+    for(const [id,k] of CANDY_ENTRIES576){
       const b=view.candiesEl.querySelector('button.dc-candy:has(> img[src*="'+id+'"])');
       const n=s.items?.[id]??0;
       if(!b||!Number.isSafeInteger(n)||n<0)return;
-      const count=b.querySelector('i')?.textContent.trim();
-      if(count!==shown503(n))return;
+      const label=b.querySelector('i'),text=shown503(n);
+      if(label?.textContent.trim()!==text){
+        if(!rules&&label)job.stockWait714={label,text,host:view.candiesEl};
+        return;
+      }
       stock[k]=n;buttons[k]=b;
     }
     const state=JSON.stringify([s.team,s.travel?.to,s.travelTo,s.adv?.unlocked,s.adv?.badges,s.linkSide,s.candyBig,s.candyRare,mon.where,mon.reg||'kanto',mon.region]);
     return {s,cur:{...cur},saveCur,domCur:domCur||saveCur,stock,buttons,state};
   }
   function doses503(input,line,rules,useRare){
-    const {stock,cur}=input;
-    let gap=cur.l>=line?0:calc.candyXpTo(cur,line,rules);
-    const fill=calc.candyFill550(gap,stock,rules),doses=[];
-    for(const k of ['big','xl','m','s']){
-      const n=fill[k];
-      if(n){doses.push({k,n});gap-=n*rules.amount[k]}
-    }
-    const rare=Math.max(0,stock.rare-reserve429.n);
-    if(gap<=0&&useRare&&rare)doses.push({k:'rare',n:rare});
-    return doses;
+    return remaining714(input.cur,input.stock,line,rules,useRare);
   }
   function replan556(cur,stock,line,rules,useRare){
+    return remaining714(cur,stock,line,rules,useRare);
+  }
+  // A fresh press and a change in XP share one stock and reserve calculation.
+  function remaining714(cur,stock,line,rules,useRare){
     let gap=cur.l>=line?0:calc.candyXpTo(cur,line,rules);
-    const fill=calc.candyFill550(gap,stock,rules),next=[];
-    for(const k of ['big','xl','m','s']){
-      const n=fill[k];
-      if(n){next.push({k,n});gap-=n*rules.amount[k]}
+    const next=[];
+    if(gap>0){
+      const fill=calc.candyFill550(gap,stock,rules);
+      for(const k of ['big','xl','m','s']){
+        const n=fill[k];
+        if(n){next.push({k,n});gap-=n*rules.amount[k]}
+      }
     }
     const rare=Math.min(Math.max(0,stock.rare-reserve429.n),100-Math.max(cur.l,line));
     if(gap<=0&&useRare&&rare>0)next.push({k:'rare',n:rare});
@@ -3231,10 +3232,21 @@ function profileSnapshot185(view){
       if(view.job!==job)return;
       const initialError=settingsError(settings);
       if(initialError)return stop(initialError);
-      const getStart=()=>read503(view)||read503(view,null,true);
+      const getStart=()=>{
+        job.stockWait714=null;
+        const found=read503(view);
+        if(found||job.stockWait714||view.job!==job)return found;
+        return read503(view,null,true);
+      };
       let start=getStart();
+      const until=performance.now()+1500;
       for(let i=0;view.job===job&&!start&&i<20;i++){
-        await wait(75);
+        const left=until-performance.now();
+        if(left<=0)break;
+        // Only a mismatched inventory label needs a wake-up. Recheck the
+        // entire card when it catches up, including replacements and owner.
+        if(job.stockWait714)await waitCount649(job,job.stockWait714,Math.min(left,250));
+        else await wait(Math.min(left,75));
         if(view.job!==job)return;
         start=getStart();
       }
@@ -3245,9 +3257,7 @@ function profileSnapshot185(view){
       if(cur.l===100)return stop('等级已更新，请核对目标');
       const rules=candyRulesFast576(start.s,dataPack),line=line615(view,cur.r);
       if(!line||rules?.cap!==100)return stop('无法核实满级上限');
-      const uStr=String(view.member.u),inCandy=(start.s.candy?.run?.mons||[]).some(cm=>String(cm?.src)===uStr);
-      if(inCandy||!start.s.mons?.some(m=>String(m?.uid)===uStr))return stop('宝可梦不在盒中');
-      let queue=doses503(start,line,rules,useRare).map(d=>({...d}));
+      let queue=doses503(start,line,rules,useRare);
       const shortage=()=>cur.l<line?'经验糖不足':!useRare?'已到线，未选神奇糖':'神奇糖不足或已预留';
       if(!queue.length)return stop(shortage());
       feedBusy576=true;
