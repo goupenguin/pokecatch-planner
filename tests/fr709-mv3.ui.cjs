@@ -14,11 +14,15 @@ const ext=path.resolve(process.env.EXT669||'chrome'),idle=process.argv.includes(
     const bg=ctx.serviceWorkers()[0]||await ctx.waitForEvent('serviceworker',{timeout:10000});
     assert.match(bg.url(),/^chrome-extension:.*\/bg\.js/);
     console.log('MV3',ctx.browser()?.version(),await bg.evaluate(()=>chrome.runtime.getManifest().version));
-    const state=()=>bg.evaluate(async()=>{
+    // Reading through an inert extension document does not depend on a
+    // particular MV3 worker surviving the whole observation.
+    const probe=await ctx.newPage();
+    await probe.goto(new URL('/icon-96.png',bg.url()).href);
+    const state=()=>probe.evaluate(async()=>{
       const o=await chrome.storage.local.get(['pcpLastReload','pcpReloadTarget709']);
       return [o.pcpLastReload||0,o.pcpReloadTarget709||''];
     });
-    const initial=await state();
+    const initial=await state();assert.deepEqual(initial,[0,'']);
     let injections=0,navigations=0;
     const page=await open({newPage:async()=>{
       const p=await ctx.newPage();

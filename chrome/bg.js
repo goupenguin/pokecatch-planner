@@ -162,8 +162,11 @@ function forgetInjection709(id){
   pendingTabs200.delete(id);injected709.delete(id);
   if(B.storage?.session)bgWatch588('tabs.forget',()=>B.storage.session.remove(injectionKey709(id)));
 }
-B.tabs.onRemoved?.addListener(forgetInjection709);
-B.tabs.onUpdated?.addListener((id,info)=>{if(info.status==='loading')forgetInjection709(id)});
+B.tabs?.onRemoved?.addListener(forgetInjection709);
+B.tabs?.onUpdated?.addListener((id,info,tab)=>{
+  if(info.status==='loading'&&(pendingTabs200.has(id)||injected709.has(id)||tab?.url?.startsWith('https://pokecatch-online.app/')))
+    forgetInjection709(id);
+});
 async function ensureTab(t){
   if(!t||t.id==null||t.discarded||t.status==='loading'||!/^https:\/\/pokecatch-online\.app\//.test(t.url||''))return false;
   if(pendingTabs200.has(t.id))return pendingTabs200.get(t.id);
@@ -224,8 +227,8 @@ function checkDisk(){
     if(validVersion431(o.pcpReloadTarget709)&&compareVer(cur,o.pcpReloadTarget709)>=0)
       await B.storage.local.remove('pcpReloadTarget709');
     if(!v||compareVer(v,cur)<=0)return 'unchanged';
-    if(o.pcpReloadTarget709===v)return 'attempted';
     if(o.pcpLastReload&&now-o.pcpLastReload<60000)return 'cooldown';
+    if(o.pcpReloadTarget709===v)return 'attempted';
     await B.storage.local.set({pcpReopen:now,pcpLastReload:now,pcpReloadTarget709:v});
     if(BG_PAUSED||rev!==BG_REV)return 'paused';
     B.runtime.reload();return 'loading';
