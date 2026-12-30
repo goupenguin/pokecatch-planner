@@ -1064,11 +1064,15 @@ function checkCpSolo579(e,ok,cp,run,nO,lq){
 const ugIsBorrowed=m=>!!(m&&(m.borrowed||m.lent||typeof m.u==='string'&&(m.u.startsWith('f:')||m.u.startsWith('lend440-'))));
 const borrowedShinyBonus559=m=>m?.sb!=null&&m.sb!==''&&Number.isFinite(+m.sb)&&+m.sb>=0?Math.min(20,+m.sb)/100:.1;
 C.borrowedShinyBonus559=borrowedShinyBonus559;
+// 0.6.354 Underground.simulate clones all three members into the sandbox's
+// box. Game.isMine is true there even for a loan. The dex belongs to the
+// original trainer. Other modes still use the lender's sb outside that box.
+C.ugShinyBonus689=ugShinyBonus;
 function ugShinyBonus(m,sh){
   if(!m?.s)return 0;
+  if(sh?.reg&&typeof sh.regionOf==='function')return sh.reg[sh.regionOf(m.i)]?.bonus||0;
   if(ugIsBorrowed(m))return borrowedShinyBonus559(m);
   if(!sh)return 0;
-  if(sh.reg&&typeof sh.regionOf==='function')return sh.reg[sh.regionOf(m.i)]?.bonus||0;
   if(typeof sh.bonus==='function')return sh.bonus(m);
   return 0;
 }
@@ -2328,7 +2332,10 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
       if(act<0||aHp[act]<=0){act=pickActive(encounter);steps++;if(act<0)break}
       const al=allies[act];
       const sA=al.spe*(aSt[act]===5?0.25:1),sF=fSpe*(fSt===5?0.25:1);
-      const allyFirst=sA>sF?true:sF>sA?false:(fixed?fRand()>=0.5:fRand()<0.5);
+      // The public client sorts [ally, enemy] with a random comparator
+      // on speed ties. Engines can pass the two arguments in opposite orders.
+      // Run exactly that two-item sort on the device consuming this sequence.
+      const allyFirst=sA>sF?true:sF>sA?false:(fixed?[0,1].sort(()=>fRand()-.5)[0]===0:fRand()<.5);
       for(let step=0;step<2&&fHp>0&&aliveN>0;step++){
         const isAlly=step===0?allyFirst:!allyFirst;steps++;
         const al=allies[act];
