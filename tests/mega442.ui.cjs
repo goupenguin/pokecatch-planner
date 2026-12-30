@@ -53,7 +53,9 @@ async function compare(browser,engine,width,height){
         await page.clock.setFixedTime(new Date(date));
         const out=await page.evaluate(()=>{
           PCP_APP.setup442();
-          const html=PCP_APP.draw442(false);
+          let html=PCP_APP.draw442(false);
+          const guide=document.querySelector('[data-fold=stone-grid699]');
+          if(guide){guide.open=true;html=PCP_APP.draw442()}
           const cards=[...document.querySelectorAll('#main .mgrid>.stc.none')];
           const rows=cards.map(el=>[el.dataset.st,el.querySelector('.when')?.outerHTML,el.outerHTML]);
           const stable=Array.from({length:3},()=>PCP_APP.draw442()===html).every(Boolean);

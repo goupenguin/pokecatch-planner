@@ -37,13 +37,17 @@ const slimD={species:D.species,whole403:D.whole403,live:D.live,endgame565:D.endg
           const host=document.body.appendChild(document.createElement('section'));
           PCEndgameView565.render(host,snap,D,{jump(){}});
         },{snap,D:slimD});
+        const today=await page.locator('section').innerText();
+        assert.match(today,/下一步推荐练|今天先练谁/);
+        assert.equal(await page.locator('[data-core-row565]').count(),0);
+        await page.getByRole('button',{name:/待练优先/}).click();
         const text=await page.locator('section').innerText();
         assert.match(text,/全游戏终极毕业进度/);
         assert.match(text,/2 \/ \d+ 只已毕业/);
-        assert.match(text,/今天最值得先练的终极核心/);
+        assert.match(text,/下一步推荐练|今天先练谁/);
         assert.match(text,/异色 伊裴尔塔尔/);
-        assert.match(text,/已满级满阶 · 缺吃蓝·涩×25/);
-        assert.match(text,/88级4阶 · 缺升5阶\+经验糖\+红·辣×25/);
+        assert.match(text,/已满级满阶 · (?:缺吃)?蓝·涩×25/);
+        assert.match(text,/88级4阶 · 升到 5 阶、练到 100 级、红·辣×25/);
         const overflow1=await page.locator('section').evaluate(el=>el.scrollWidth>el.clientWidth+1);
         assert.equal(overflow1,false,'no overflow on todo view at '+width+'x'+height);
         if(process.env.PCP_SHOTS&&engine==='chromium'&&width===390){
@@ -59,6 +63,7 @@ const slimD={species:D.species,whole403:D.whole403,live:D.live,endgame565:D.endg
         if(process.env.PCP_SHOTS&&engine==='chromium'&&width===390){
           await page.locator('section').screenshot({path:process.env.PCP_SHOTS+'/endgame565-teams-390.png'});
         }
+        await page.getByRole('button',{name:'收起列表'}).click();
         console.log('ENDGAME UI PASS',engine,width+'x'+height);
       }
     }finally{await browser.close()}

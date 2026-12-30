@@ -184,8 +184,25 @@
       check?.();
       if(!grid.isConnected||!input?.isConnected)return null;
       if(input.value!==value){
+        // One native search takes 150 ms to redraw. On the first deep
+        // lookup only, a reversible display filter can flush the new query.
+        // Skip it when input was intercepted, or the card is already here.
+        const start=party&&largePc&&!input.value&&value===String(id);
+        let delivered=false;
+        const seen=()=>{delivered=true};
+        if(start)input.addEventListener('input',seen,{once:true});
         input.value=value;
-        input.dispatchEvent(new Event('input',{bubbles:true}));
+        try{input.dispatchEvent(new Event('input',{bubbles:true}))}
+        finally{if(start)input.removeEventListener('input',seen)}
+        if(delivered&&input.value===value&&!find()){
+          const mode=input.closest('.pc-filters')?.querySelector('button#pc-shiny:not(.on):not(:disabled)');
+          if(mode?.isConnected&&mode.querySelector('.shiny-ico')&&host.contains(mode)){
+            // Both clicks must finish in the same task, before any gesture.
+            try{mode.click()}
+            finally{if(mode.isConnected&&mode.classList.contains('on'))mode.click()}
+            if(!mode.isConnected||mode.classList.contains('on'))throw Error('请核对箱子筛选');
+          }
+        }
         hit=find()||scroll(scroller(),0)||await waitTile(party?900:220);
         if(hit)return hit;
       }else{

@@ -64,7 +64,7 @@ const D = { bloc, species, endgame565, eventRules569 };
 const snap = {
   seed: { id: 7, since: 11 },
   updatedAt: 1700000000,
-  program8: { day: '2026-12-26', candy: 'ghost', bloc: { boss: 71 }, bosses: { kanto: 150, johto: 249 } },
+  program8: { day: '2026-12-26', candy: 'dark', bloc: { boss: 306 }, bosses: { kanto: 150, johto: 249 } },
   under: { sent: 4, gems: { 'dark.2': 5, 'flying.2': 5, 'water.2': 0 } },
   items: { 'rare-candy': 20, 'exp-candy-big': 50, 'mystery-candy': 4, 'taste-dry': 40, 'taste-spicy': 30 },
   mons: [
@@ -81,13 +81,16 @@ const proj2 = store569.project(snap, D, { ugRuns: 6 });
 assert.equal(proj1, proj2, 'PlannerStore memoizes unchanged snapshot');
 assert.ok(proj1.global.actions.length >= 2);
 assert.equal(proj1.global.actions.some(a => a.id === 48701), false, 'protected full other-taste mon is not pushed for rewash');
+assert.equal(proj1.global.actions[0].hitsToday, 2);
 assert.equal(proj1.global.actions[0].id, 717, 'today-active immediately-promotable endgame core ranks #1');
 assert.equal(proj1.global.loanPlan.perFriend, 3);
 assert.equal(proj1.global.loanPlan.ugShare + proj1.global.loanPlan.raidShare, 3);
 assert.equal(proj1.global.upcoming[0].status, 'announced_unreleased');
 const html = store569.renderGlobalCard(snap, D, { ugRuns: 6 });
-assert.match(html, /全局资源优先级/);
+assert.match(html, /好友借用与活动预告/);
 assert.match(html, /世界首领多期轮换挑战.*未开放预告/);
+assert.match(store569.renderGlobalCard(snap,D,{ugRuns:0,ugCurrent:false}),/还没同步/);
+assert.match(store569.renderGlobalCard(snap,D,{ugRuns:0,ugCurrent:true}),/已派完/);
 console.log('PASS 3/5 vx569 planner-store569 global optimizer, loan split, rewash guard & event-rules569');
 
 // 4. Zero-PII Diagnostic Exporter

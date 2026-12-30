@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "6.5.59",
-  "description": "地下四队按剩余石板和好友次数选人。拿到最后一块后继续派出。快速重开配队时不采用上次的结果。",
+  "version": "6.5.60",
+  "description": "总览、培养、图鉴、超级石、交换和首领团战先看目标与缺口，更多选项点开查。交换优先推荐补图鉴或进毕业队的同档异色。打开面板和换队时减少重复读档，换号不沿用旧名单。",
   "browser_specific_settings": {
     "gecko": {
       "id": "{b527ddfa-b202-4855-9cf2-3094e3c1ab10}",

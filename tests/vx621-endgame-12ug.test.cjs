@@ -62,6 +62,7 @@ async function ui(launcher){
         PCEndgameView565.render(document.querySelector('.card'),snap,data,{todayCandy:'ghost',modeSummaries:{tower:{winsNeeded:4,nextTier:'S'}}});
       },{species:D.species,whole403:D.whole403,endgame565:eg});
       const hub=page.locator('[data-endgame565]');
+      await hub.locator('[data-fold631=progress699] > summary').click();
       await hub.getByRole('button',{name:/各玩法最强队/}).click();
       await hub.getByRole('button',{name:/地下通道 · 12生态/}).click();
       for(const scope of ['open','allMega']){

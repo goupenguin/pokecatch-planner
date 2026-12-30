@@ -82,8 +82,9 @@ async function sample(browser, build, width, height) {
       const inspect = () => ({
         page:main.dataset.page, html:main.innerHTML, overflow:document.documentElement.scrollWidth-innerWidth,
         inner:main.scrollWidth-main.clientWidth,
-        touch:Math.min(...Array.from(document.querySelectorAll('#tabs button,#main .ck570-acts button'), b => {
+        touch:Math.min(...Array.from(document.querySelectorAll('#tabs button,header .tools2111 button,#main .ck570-acts button'), b => {
           const rect=b.getBoundingClientRect();
+          if(b.closest('details:not([open])'))return Infinity;
           return Math.round(Math.min(rect.height,rect.width));
         }))
       });
@@ -205,7 +206,8 @@ async function benchmark(browser) {
         console.log('PASS '+engine+' '+width+'x'+height+' 28 tables, zero overflow, zero page errors, lazy='+r.lazy);
       }
       await checkFallback(browser);
-      if(engine==='chromium')await benchmark(browser);
+      // The historical benchmark also requires identical markup on both builds.
+      if(engine==='chromium'&&!process.argv.includes('--smoke'))await benchmark(browser);
     } finally {await browser.close()}
   }
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>server.close());
