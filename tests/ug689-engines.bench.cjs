@@ -5,7 +5,20 @@
 const path=require('node:path'),fs=require('node:fs'),assert=require('node:assert/strict');
 const base=path.resolve(process.env.PCP_ROOT689||'chrome');
 global.self=global.window=global;
-for(const f of ['core','joint-loans','combat-core569','engine-data570','calc','compute','raid417','cf','bloc'])require(path.join(base,f+'.js'));
+const vm=require('node:vm');
+const countTrials=process.argv.includes('--count');
+for(const f of ['core','joint-loans','combat-core569','engine-data570','calc','compute','raid417','cf','bloc']){
+  const file=path.join(base,f+'.js');
+  if(f!=='calc'||!countTrials){require(file);continue}
+  const source=fs.readFileSync(file,'utf8');
+  const markers=[['ran++;totalTurns+=turn;','bossBattles'],['const r=run(allyU,foeU,na,nf,autoSw,nextRand,elite);','leagueBattles']];
+  let instrumented=source;
+  for(const [before,key] of markers){
+    assert.equal(source.split(before).length,2);
+    instrumented=instrumented.replace(before,'globalThis.count689.'+key+'++;'+before);
+  }
+  vm.runInThisContext(instrumented,{filename:file});
+}
 const D=Object.fromEntries(['species','ug','rewards','xp','live','taste','evo','bloc','moves','story','boss'].map(k=>[k,require(path.join(base,'data',k+'.json'))]));
 PCJ.setData(D);
 PCB.set(D.bloc);PCB.setMoves(D.moves);
@@ -30,7 +43,7 @@ const loans=[409,142,376,445,130,65,149,143,68,94,59,34].map((i,j)=>({
 }));
 const gyms=D.story.chapters.filter(c=>c.league&&c.reg==='kanto').flatMap(c=>c.gyms);
 let counts;
-for(const [obj,name] of [[C,'bossWin'],[C,'storyUnit'],[C,'teamLegal'],[C,'ugDepth'],[C,'ugDepthFast'],[C,'ugFixed252'],[PCB,'todayResult']]){
+for(const [obj,name] of [[C,'bossWin'],[C,'storyUnit'],[C,'teamLegal'],[C,'ugDepth'],[C,'ugDepthFast'],[C,'ugFixed252'],[PCB,'todayResult'],[PCF,'run']]){
   const original=obj[name];
   obj[name]=function(...args){
     counts[name]=(counts[name]||0)+1;
@@ -69,6 +82,10 @@ for(const [name,run] of Object.entries(plan)){
     if(phase==='tick'){s.gold=512;s.wildN=10;s.mons[0].x++}
     if(phase==='change'){s.mons[0].r=2;s.mons[0].l=88}
     C.resetUgStats();PCJ.setDeadline(Date.now()+120000);counts={};
+    if(countTrials){
+      counts.bossBattles=counts.leagueBattles=0;
+      global.count689=counts;
+    }
     const cpu=process.cpuUsage(),now=performance.now();
     const r=run(s);
     const ms=performance.now()-now,used=process.cpuUsage(cpu);
@@ -78,7 +95,7 @@ for(const [name,run] of Object.entries(plan)){
     const info={name,phase,n:mons.length,ms:+ms.toFixed(2),cpu:(used.system+used.user)/1000,counts,...(name==='underground'?{stats:{...C.ugStats}}:{}),
       quick:!!r.quick,limited:!!r.limited,trial:r.trial?.n,selected:Array.isArray(target)?target.map(x=>x.u??x):target};
     console.log(JSON.stringify(info));
-    results.push({phase,r});
+    results.push({phase,r:structuredClone(r)});
   }
   if(process.env.PCP_OUT689)fs.writeFileSync(path.join(process.env.PCP_OUT689,name+'.json'),JSON.stringify(results));
 }

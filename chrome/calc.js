@@ -5548,11 +5548,11 @@ function storyStrike(pair,i,j,hp,rand,elite){
   return true;
 }
 function storySpeed(u,i){return storyStatus[i]===5?u.spe*.25:u.spe}
-function storyPickAlly1(na,nf,fi,curAi){
+function storyPickAlly1(na,nf,fi,curAi,allAlive=false){
   let best=-1,bs=-1e9;
   for(let k=0;k<na;k++){
-    if(storyAHpBuf[k]<=0)continue;
-    const s=storyCoBuf[k*nf+fi]+(k===curAi&&storyAHpBuf[curAi]>0?0.1:0);
+    if(!allAlive&&storyAHpBuf[k]<=0)continue;
+    const s=storyCoBuf[k*nf+fi]+(k===curAi?0.1:0);
     if(s>bs){bs=s;best=k}
   }
   return best;
@@ -5690,7 +5690,32 @@ C.storyFightOnce=(ally,foe,rngFn,simOpt=null)=>{
   const dbl=!!(simOpt&&simOpt.double&&nf>=2),autoSw=!!(simOpt&&simOpt.autoSwitch);
   return !!(dbl?storyRun2v2Trial:storySingleTrial)(ally,foe,na,nf,autoSw,rngFn,simOpt?.elite??foe[0].elite).won;
 };
-const storyTape176={seed:null,used:0,words:new Uint32Array(32768)};
+// In singles without an allied knockout the picker only runs after a foe
+// falls. Its choices then depend on the matchup, tie order and previous
+// fighter. Two lineups selecting the same individual in every such position
+// fight exactly the same seeded trial until the first ally faints. Reserve
+// health still changes the margin, so store damage rather than a win score.
+function leagueLine689(round,units,nf,auto,N){
+  let at=-1,hp=0;
+  const path=[];
+  for(const u of units)hp+=u.hp;
+  if(!Number.isSafeInteger(hp)||hp<=0||hp>65535)return null;
+  for(let fi=0;fi<nf;fi++){
+    at=auto?storyPickAlly1(units.length,nf,fi,at,true):0;
+    if(at<0)return null;
+    path.push(round.identify(units[at]));
+  }
+  const key=path.join(',');
+  let row=round.lines.get(key);
+  if(!row||row.turns.length<N){
+    if(!row&&round.lines.size>=384)round.lines.delete(round.lines.keys().next().value);
+    const turns=new Uint8Array(N),lost=new Uint16Array(N);
+    if(row){turns.set(row.turns);lost.set(row.lost)}
+    row={turns,lost};
+    round.lines.set(key,row);
+  }
+  return {hp,...row};
+}
 function storyWinUnits(allyU,foeU,n=1000,floorWin=-1,pairMap=null,simOpt=null){
   simOpt?.checkpoint?.();
   const na=allyU.length,nf=foeU.length;
@@ -5736,9 +5761,25 @@ function storyWinUnits(allyU,foeU,n=1000,floorWin=-1,pairMap=null,simOpt=null){
   const first=N>64&&record?.[64];
   let w=first?.w||0,marginSum=first?.marginSum??0,turnSum=first?.turnSum||0;
   const run=dbl?storyRun2v2Trial:storySingleTrial,elite=simOpt?.elite??foeU[0].elite;
+  const line=round&&!dbl?leagueLine689(round,allyU,nf,autoSw,N):null;
   for(let trial=first?64:0;trial<N;trial++){
+    const turns=line?.turns[trial];
+    if(turns&&turns!==255){
+      w++;marginSum+=(line.hp-line.lost[trial])/line.hp;turnSum+=turns;
+      continue;
+    }
     state176=((seed176^storyImul(trial+1,0x9e3779b1))>>>0)||1;
     const r=run(allyU,foeU,na,nf,autoSw,nextRand,elite);
+    if(line&&!turns){
+      let hp=0;
+      if(r.won&&storyFHpBuf[nf-1]<=0)for(let i=0;i<na;i++){
+        if(storyAHpBuf[i]<=0){hp=0;break}
+        hp+=storyAHpBuf[i];
+      }
+      // 255 forbids reuse for this trial (combat limit is 200 turns).
+      line.turns[trial]=hp?r.turns:255;
+      if(hp)line.lost[trial]=line.hp-hp;
+    }
     if(r.won)w++;marginSum+=r.hpMargin;turnSum+=r.turns;
     if(floorWin>=0&&w+(N-1-trial)<minWinsNeeded)return {win:-1,hpMargin:-1,turns:200,n:N,ally:na,foe:nf};
   }
@@ -5782,7 +5823,7 @@ C.league89=(s,gyms,tier,region,offers=[])=>{
       const opt=storyFoeOpt(g,g.team.length,s,{elite:tier,autoSwitch:s.autoSwitch!==false});
       const enemies=g.team.map(([i])=>C.storyUnit({i:region==='unova'&&s.bossNight&&i===643?644:i,l:100,r:tier},null,opt));
       if(enemies.some(x=>!x))throw Error('缺少对手数据');
-      opt.leagueTape={identify:unit=>profile(unit).id,results:new Map()};
+      opt.leagueTape={identify:unit=>profile(unit).id,results:new Map(),lines:new Map()};
       return {opt,enemies,cache:new WeakMap(),name:g.leaderZh||g.leader};
     });
     leagueMemo689={scope,rounds,profiles,profile};
