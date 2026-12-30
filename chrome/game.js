@@ -930,11 +930,55 @@ function clientSource558(){
   const script=document.querySelector('script[src*="/bundle/app."]');
   return script?.src||document.querySelector('link[as="script"][href*="/bundle/app."]')?.href||'';
 }
+// One reader per gesture. Reuse an unchanged ordinary or SaveWire box only
+// after validating its root key, format and owner. Never reuse the outer save.
+function receiptReader712(readFull=JSON.parse){
+  const marker='@pcp-switch-box';
+  let last,save,encoded,at=-1,misses=0;
+  function parse(raw){
+    if(raw===last)return save;
+    if(save?.trainer?.id&&last.length>=8192&&misses<2){
+      const key=save.fmt===2&&save.mz?'mz':'mons',box=save[key];
+      const rows=key==='mz'?box?.m:box;
+      if(Array.isArray(rows)&&rows.length>60){
+        const prefix='"'+key+'":';
+        if(!encoded){
+          encoded=prefix+JSON.stringify(box);
+          at=last.indexOf(encoded);
+        }
+        const offset=at<0?-1:raw.startsWith(encoded,at)?at:raw.indexOf(encoded);
+        if(offset>=0){
+          const head=raw.slice(0,offset+prefix.length),tail=raw.slice(offset+encoded.length);
+          // Nested fields and escaped or duplicate keys must not impersonate
+          // the root field. Fall back to a full read on any ambiguity.
+          if(!head.includes(marker)&&!tail.includes(marker)&&!head.includes('\\u')&&!tail.includes('\\u')){
+            const next=JSON.parse(head+'"'+marker+'"'+tail);
+            if(next?.[key]===marker&&(key==='mz')===!!(next.fmt===2&&next.mz)&&
+               next.trainer?.id===save.trainer.id&&next.trainer?.since===save.trainer.since){
+              next[key]=box;
+              at=offset;last=raw;save=next;
+              return save;
+            }
+          }
+        }
+        misses++;
+      }
+    }
+    const next=readFull(raw);
+    last=raw;save=next;encoded=null;
+    return save;
+  }
+  return parse;
+}
 // Optional public signal in game builds exposing Cloud. Never infer the
 // egg resolver from account or sync status, and never query game services.
-function eggSource422(s){
-  if(s&&typeof s.eggServer!=='boolean'){
-    try{if((window.wrappedJSObject?.Cloud||window.Cloud)?.eggServer===true)s.eggServer=true}catch(err){swallow588('save.eggServer',err)}
+function eggSource422(s,live=false){
+  if(s&&(live||typeof s.eggServer!=='boolean')){
+    try{
+      const flag=(window.wrappedJSObject?.Cloud||window.Cloud)?.eggServer;
+      if(live)return typeof flag==='boolean'&&flag!==!!s.eggServer?{...s,eggServer:flag}:s;
+      if(flag===true)s.eggServer=true;
+    }catch(err){swallow588('save.eggServer',err)}
   }
   return s;
 }
@@ -3552,15 +3596,15 @@ function profileSnapshot185(view){
 })();
 loadDataOnce('wild').then(data=>{
   if(dead())return;
-  const refresh=PCP.pichu.mount(()=>saveSnapshot,data.key,dead,(eggOnly=false)=>{
+  const refresh=PCP.pichu.mount(()=>saveSnapshot,data.key,dead,(eggOnly=false,hold)=>{
     const raw=rawSave();
     if(!raw)return eggOnly?null:saveSnapshot;
-    if(raw===saveRaw&&saveApplied===saveSequence)return saveSnapshot;
+    if(raw===saveRaw&&saveApplied===saveSequence)return eggOnly?eggSource422(saveSnapshot,true):saveSnapshot;
     try{
-      const obj=JSON.parse(raw);
+      const obj=eggOnly&&hold?(hold.readReceipt??=receiptReader712())(raw):JSON.parse(raw);
       // These fields are not packed by SaveWire. Avoid decoding the box on every held berry.
-      const {trainer,pension,items,travel}=obj;
-      return eggSource422(PCP.slim(eggOnly?{trainer,pension,items,travel}:obj,{}));
+      const {trainer,pension,items,travel,updatedAt,lastTick,stats}=obj;
+      return eggSource422(PCP.slim(eggOnly?{trainer,pension,items,travel,updatedAt,lastTick,stats}:obj,{}));
     }catch(err){swallow588('pension.read',err);return eggOnly?null:saveSnapshot}
   });
   cleanup588(()=>{
@@ -16169,41 +16213,7 @@ let liveEta33;
   let readSwitch689=null;
   function beginSwitchRead689(signal){
     if(!signal||signal.aborted)return;
-    const marker='@pcp-switch-box';
-    let last,save,encoded,at=-1,misses=0;
-    function parse(raw){
-      if(raw===last)return save;
-      if(save?.trainer?.id&&last.length>=8192&&misses<2){
-        const key=save.fmt===2&&save.mz?'mz':'mons',box=save[key];
-        const rows=key==='mz'?box?.m:box;
-        if(Array.isArray(rows)&&rows.length>60){
-          const prefix='"'+key+'":';
-          if(!encoded){
-            encoded=prefix+JSON.stringify(box);
-            at=last.indexOf(encoded);
-          }
-          const offset=at<0?-1:raw.startsWith(encoded,at)?at:raw.indexOf(encoded);
-          if(offset>=0){
-            const head=raw.slice(0,offset+prefix.length),tail=raw.slice(offset+encoded.length);
-            // Nested fields and escaped or duplicate keys must not impersonate
-            // the root field. Fall back to a full read on any ambiguity.
-            if(!head.includes(marker)&&!tail.includes(marker)&&!head.includes('\\u')&&!tail.includes('\\u')){
-              const next=JSON.parse(head+'"'+marker+'"'+tail);
-              if(next?.[key]===marker&&(key==='mz')===!!(next.fmt===2&&next.mz)&&
-                 next.trainer?.id===save.trainer.id&&next.trainer?.since===save.trainer.since){
-                next[key]=box;
-                at=offset;last=raw;save=next;
-                return save;
-              }
-            }
-          }
-          misses++;
-        }
-      }
-      const next=raw===fullSaveRaw566&&fullSavePlain689?fullSaveObj566:JSON.parse(raw);
-      last=raw;save=next;encoded=null;
-      return save;
-    }
+    const parse=receiptReader712(raw=>raw===fullSaveRaw566&&fullSavePlain689?fullSaveObj566:JSON.parse(raw));
     readSwitch689=parse;
     signal.addEventListener('abort',()=>{if(readSwitch689===parse)readSwitch689=null},{once:true});
   }
