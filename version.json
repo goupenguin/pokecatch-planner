@@ -1,11 +1,10 @@
 {
-  "version": "6.5.73",
-  "summary": "省电时遇到异色或首领会提前复查。存档或标签页冲突会撤销之前等待的操作。超级石提醒只核对近期时段需要的库存。",
-  "sha256": "1e109f8f6acbb74ea5849bb9732cb9ede9ba1e5480473b438ef2e33e91a17979",
-  "firefoxSha256": "2bc47762f4728027bcb601794abd6e5498189fbde37a6fa2a87bdbb95c058a0e",
-  "userscriptSha256": "692ba3b24cfed36121f49be389bc6bd517374c24cde35275f1c86c4f0ee8fd25",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/909ea1bc50229884ec47ad0caf098e5d6d2b2d37/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/909ea1bc50229884ec47ad0caf098e5d6d2b2d37/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/909ea1bc50229884ec47ad0caf098e5d6d2b2d37/pcplanner.user.js",
-  "revision": "909ea1bc50229884ec47ad0caf098e5d6d2b2d37"
+  "version": "6.5.74",
+  "summary": "大箱子开关口味标时只更新可见格和上场队员。快筛保留键盘焦点，切页换号后清掉旧名单。修复面板暂时读不到扩展存储时的报错。",
+  "sha256": "67e013f3b86037be2c07d54e7c1e6d7c1f15285b684a69fc6365bf3d1553b8ea",
+  "firefoxSha256": "ba5a44dfee8a1b2ac02350ca0149cb8dbdfec55a526651a2ab72c5ca00c49dcc",
+  "userscriptSha256": "89e6b85e082ea4ce001f8b03444144e6288729264ee288efdefaae5da98bb9da",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }

@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "6.5.73",
-  "description": "省电时遇到异色或首领会提前复查。存档或标签页冲突会撤销之前等待的操作。超级石提醒只核对近期时段需要的库存。",
+  "version": "6.5.74",
+  "description": "大箱子开关口味标时只更新可见格和上场队员。快筛保留键盘焦点，切页换号后清掉旧名单。修复面板暂时读不到扩展存储时的报错。",
   "browser_specific_settings": {
     "gecko": {
       "id": "{b527ddfa-b202-4855-9cf2-3094e3c1ab10}",
