@@ -144,7 +144,8 @@ async function run(browser,width,height){
     await tap('.ws-period [data-wperiod="6"]');await loc('.ws-period [data-wperiod="6"][aria-pressed=true]').waitFor();
     assert(await loc('.ws-period [aria-pressed=true]').evaluate(b=>b.getBoundingClientRect().right<=innerWidth));
     await tap('.ws-period [data-wperiod="1"]');await loc('.ws-period [data-wperiod="1"][aria-pressed=true]').waitFor();
-    await tap('.ws-period [data-wperiod="0"]');await loc('.ws-lead[data-wstate=miss]').waitFor();
+    await tap('.ws-period [data-wperiod="0"]');await loc('#ws-sort').waitFor();
+    await tap('[data-ws-home]');await loc('.ws-lead[data-wstate=miss]').waitFor();
     await tap('[data-ws-species]');await loc('.wild-grid .wild-row').waitFor();
     await tap('.wild-grid [data-wq-add]');await loc(row).waitFor();
     assert.equal(String((await queued())[0].formId),id);

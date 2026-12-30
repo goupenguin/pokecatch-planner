@@ -73,7 +73,7 @@ function createHarness() {
     'wildTabs', 'wildFallback', 'wildOrder',
     'wildOwnerOk479', 'wildReachable479', 'wildRowForms479', 'wildFormState479', 'wildAnalyzeRows479',
     'wildOwnedRarity479', 'wildRankOwned479', 'wildOwnedBasis479', 'findNextWildGap479', 'wildPeriodEmpty479',
-    'wildHighlights', 'wildRow', 'wildRoutes', 'wildRescueMarkup516', 'wildResults', 'updateWildResults', 'wildEntryText',
+    'wildHighlights', 'wildRow', 'wildRoutes', 'wildRescueMarkup516', 'quickWildFilters', 'wildSort719', 'wildSortBar719', 'wildResults', 'updateWildResults', 'wildEntryText',
     'previewFor', 'waitTabs312', 'waitWild311', 'stopOrdinary506', 'ordinaryPanel506', 'wildPanel'
   ];
   const extracted = fnNames.map(n => extractFn(appSource, n)).join('\n');
@@ -117,6 +117,8 @@ function createHarness() {
     let WQUEUE = { v: 1, updatedAt: 0, items: [] }, WLOCK = null, WLOCK_NOTICE = null, WLOCK_MSG = '', WLOCK_TOAST = '', WCHOICES = [];
     let wildMode = 'all', wildEdit = null, guide105 = false, huntByPeriod = true, huntOpen = true, MSCROLL = false;
     let wildView = null, wildQuery = '', wildPage = 0;
+    const wildNav719={list:false,queue:false,routes:true,sort:'smart'};
+    let WCANDY561=false;
     let previewMemo;
     let delay312 = 0, change312 = 'all', owner312 = null;
     let wildRareCache = { index: new Map(), best: new Map() };
