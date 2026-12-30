@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|UG689-L|UG689 自动换队 步骤规划 六人队 地区 好友 合法性 性能|chrome/team-switch630.js chrome/calc.js chrome/app.js|tests/ug689-lineups.test.cjs tests/ug689-switch.test.cjs tests/ug689-switch.ui.cjs tests/plan671-pairs.ui.cjs QA-UG689-L.md|
 |UG689-K|UG689 地下 好友支援 出借 跨队替补 排列 站位 时间 血量 性能|chrome/calc.js chrome/compute.js|tests/ug689-reserves.test.cjs tests/ug689-plates.test.cjs tests/ug689-switch.ui.cjs QA-UG689-K.md|
 |SLIM699|PLAN693 六页 导航 超级石 图鉴 活体 总览 终极培养 交换 团战 首领|chrome/app.js chrome/core.js chrome/vx570-ui.js chrome/endgame-view565.js chrome/planner-store569.js|tests/slim699.ui.cjs tests/slim699-header.ui.cjs tests/slim699-packed.ui.cjs tests/slim699-perf.cjs QA-SLIM699.md|
 |PANEL704|面板 开关 快照 换号 读取 启动 旧回执 classic-user.template.js|chrome/game.js chrome/glue.js|tests/panel704-reads.ui.cjs tests/panel704-start.test.cjs tests/panel704-embed.ui.cjs QA-PANEL704.md|
