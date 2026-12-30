@@ -66,25 +66,25 @@ const ext=path.resolve(process.env.EXT669||'chrome'),idle=process.argv.includes(
       const a=client633,z=a.LegendZones.get(145);
       const cfg={key:'zone:145',zone:145,size:6,label:'队伍',cap:z.level,borrow:a.FriendLend.stepBorrow('zone:145','kanto')};
       const b=document.createElement('button');b.id='open709';b.dataset.lzTeam='145';b.textContent='队伍';
-      b.style.cssText='position:fixed;top:95px;left:45px;display:block;z-index:9000';
+      b.style.cssText='position:fixed;top:53vh;left:45px;display:block;z-index:9000';
       b.onclick=()=>{b.remove();a.EventTeam.open(145,cfg)};
       document.body.appendChild(b);
     });
     await page.waitForTimeout(1250);
     await page.locator('#open709').tap();
-    console.log('loaded',await bg.evaluate(async()=>Object.keys(await chrome.storage.local.get(null)).filter(k=>k==='pcpSnap'||k==='pcpPaused')),await page.evaluate(()=>[document.hidden,!!document.querySelector('#evt-seg [data-tab=lend]'),!!document.querySelector('#evt-pick-head .evt-leg img[data-id]')]));
+    assert(await page.locator('#evt-pick.open #evt-seg [data-tab=lend]').isVisible());
     try{
       await page.waitForFunction(()=>stats709().probes>0,null,{timeout:5000});
       await page.waitForTimeout(3900);
       const before=await page.evaluate(()=>stats709());
       console.log('waiting',before);
-      assert.equal(before.slots,5);
+      assert.equal(before.slots,5);assert(before.labels.some(x=>x.includes('读取好友')));
       assert(!before.labels.some(x=>/暂无可借|已选自有|保留原队/.test(x)));
       await page.evaluate(()=>enable709());
       await page.waitForFunction(c=>{
         const slots=[...document.querySelectorAll('#evt-team>.slot')].map(x=>x.dataset.uid);
         const saved=saved633().eventTeams?.[c.key];
-        return slots.filter(Boolean).length===6&&slots.some(x=>x.startsWith('f:'))&&JSON.stringify(saved)===JSON.stringify(slots);
+        return slots.filter(Boolean).length===6&&slots.slice(0,5).every((u,i)=>u==='u'+i)&&slots[5]==='f:demo:b'&&JSON.stringify(saved)===JSON.stringify(slots);
       },c,{timeout:48000});
       await page.waitForFunction(()=>/已借入/.test(document.querySelector('[data-friend472]')?.textContent),null,{timeout:5000});
       console.log('PASS MV3 cold roster and native saved borrowed team',await page.evaluate(()=>stats709()),await metrics());

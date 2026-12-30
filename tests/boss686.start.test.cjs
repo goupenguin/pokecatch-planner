@@ -19,7 +19,7 @@ function setup(kind='new'){
     navigator:{onLine:true},PCP:{inputHash:x=>x,megaIds417:[]},legName:()=>'',known677:()=>true,paused:false,
     dead:()=>false,saving110:()=>false,conflict103:()=>false,tabOwner:{tick:()=>true},
     sessionStorage:{setItem:(k,v)=>carry.set(k,v),getItem:k=>carry.get(k),removeItem:k=>carry.delete(k)},
-    location:{reload(){c.reloads++}},AUTO:{},search310:null,away306:job,
+    location:{reload(){c.reloads++;assert.equal(carry.size,0);dispatch('pagehide',{persisted:false})}},AUTO:{},search310:null,away306:job,
     saveObject:{trainer:{...game.trainer},linkSide308:'to'},saveSequence:2,saveApplied:kind==='pending'?1:2,
     raw:JSON.stringify(game),rawSave(){c.reads++;return c.raw},
     offerSave(reason,force,raw){
@@ -33,7 +33,11 @@ function setup(kind='new'){
   };
   c.saveRaw=['new','instant','refused'].includes(kind)?'older':c.raw;
   for(const target of [c.window,c.document]){
-    target.addEventListener=(ev,fn)=>{const set=hooks.get(ev)||new Set();set.add(fn);hooks.set(ev,set)};
+    target.addEventListener=(ev,fn,opts)=>{
+      const set=hooks.get(ev)||new Set();
+      const once=data=>{set.delete(once);fn(data)};
+      set.add(opts?.once?once:fn);hooks.set(ev,set);
+    };
     target.removeEventListener=(ev,fn)=>hooks.get(ev).delete(fn);
   }
   const dispatch=(ev,data={})=>{for(const fn of hooks.get(ev)||[])fn(data)};
@@ -50,7 +54,7 @@ function setup(kind='new'){
     assert.equal(carry.size,+launch);
     if(launch){
       const row=JSON.parse(carry.get('pcp.away685'));
-      assert.equal(row.round,1);assert.equal(row.id,150);assert.equal(row.mode,select.value);
+      assert.equal(row.fromLaunch709,true);assert.equal(row.round,1);assert.equal(row.id,150);assert.equal(row.mode,select.value);
       assert.equal(row.min,t);assert.equal(row.until,t+600000);
       assert(!('raw' in row)&&!('trainer' in row));
     }
