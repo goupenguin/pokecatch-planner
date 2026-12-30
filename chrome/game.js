@@ -22985,7 +22985,7 @@ const now=Date.now();
       job72=null;clearTimeout(job.timer);if(!res){pool72?.terminate();pool72=null}
       if(!isShiny75(screen72())||!ANNO)return;
       if(owner!==PCP.ugOwner(saveSnapshot)){retry72=0;refresh72();return}
-      if(saveRaw!==raw||!fresh72()){retry72=0;refresh72();return}
+      if(saveRaw!==raw||!fresh72()||marketStamp578(saveSnapshot)!==key){retry72=0;refresh72();return}
       if(res&&(res.minute!==Math.floor(Date.now()/60000)||res.daily?.until<=Date.now())){retry72=0;refresh72();return}
       if(saveSnapshot.trade107&&res?.trade&&JSON.stringify(PCP.tradeState107(saveSnapshot,{sp:TD.sp,market72:{tiers:TD.tiers}}))!==JSON.stringify(res.trade)){retry72=0;host.textContent="交换状态已变化，正在同步";refresh72();return}
       if(!res){host.textContent='报价未同步，稍后自动重试';retry72=Date.now()+30000;return}

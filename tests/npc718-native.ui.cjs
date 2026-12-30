@@ -4,7 +4,8 @@ const assert=require('node:assert/strict'),path=require('node:path');
 const play=require(process.env.PCP_PLAYWRIGHT||'playwright');
 const setup=require('./heat515.ui.cjs');
 assert.equal(require('./client673.cjs').selected?.id,'06354');
-process.env.REF515='working';
+const script=process.env.PCP_USER718;
+process.env.REF515=script?'off':'working';
 const engine=process.env.ENGINE407||'chromium';
 const section='[data-pcp=market72] [data-market-preview]';
 const baseline=process.env.OLD718==='1';
@@ -37,6 +38,13 @@ async function seed(p){
 async function run(browser,width){
   await setup(browser,width,async p=>{
     p.setDefaultTimeout(10000);
+    if(script){
+      // Exercise the unmodified export with its own IndexedDB and blob workers.
+      await seed(p);
+      await p.evaluate(()=>{delete window.browser});
+      await p.addScriptTag({path:path.resolve(script)});
+      await p.waitForFunction(()=>window.__PCP_USERSCRIPT_3015_STABLE__&&window.__pcpFastSave?.(['stats'])?.stats);
+    }
     const panel=p.locator(section+' > div'),open=p.locator(section+' > button');
     const next=panel.locator('[data-preview-seg=next]'),back=panel.locator('[data-preview-seg=prev]');
     const q=panel.getByLabel('名字或图鉴编号'),color=panel.getByLabel('全部颜色',{exact:true});
@@ -92,7 +100,7 @@ async function run(browser,width){
     const stats=await p.evaluate(()=>({...stats718,same:localStorage.getItem(real440.CONFIG.SAVE_KEY)===before718}));
     assert.equal(stats.writes,0);assert.equal(stats.actions,0);assert.ok(stats.same);
     assert.deepEqual(stats.minutes,Array(baseline?7:2).fill(180));
-    assert.equal(stats.reads,baseline?6:1);
+    assert.equal(stats.reads,script?0:baseline?6:1,'extension mock reads only');
     await tap(open);await p.evaluate(()=>visit515('team'));
     await open.waitFor({state:'detached'});
     console.log('PASS',engine,width,'NPC718',JSON.stringify(stats),'button center',Math.round(first.y),'reopen median ms',times.sort((a,b)=>a-b)[2].toFixed(2));

@@ -33,7 +33,21 @@ require('./page407.cjs')(async(page,errors)=>{
   await color.selectOption({index:1});await q.fill('25');
   await next.click();await panel.getByText(/第 2\/16 段/).waitFor();
   assert.equal(await color.evaluate(x=>x.selectedIndex),1);assert.equal(await q.inputValue(),'25');
+  // The game replaces its tabs and quotes together. Reattach our existing
+  // section once and keep the active controls usable through another redraw.
+  const redraw=async()=>{
+    await page.evaluate(()=>{
+      const root=document.querySelector('#trade-root');
+      window.original482??=root.querySelector('[data-pcp="market72"]');
+      root.replaceChildren(...['.ot-tabs','.ot-board'].map(sel=>root.querySelector(sel).cloneNode(true)));
+    });
+    await page.waitForFunction(()=>document.querySelector('.ot-tabs + [data-pcp="hours409"] + [data-pcp="market72"]')===original482);
+    assert.equal(await section.count(),1);
+  };
+  await redraw();
+  assert.equal(await q.inputValue(),'25');
   await open.click();assert.equal(await panel.isVisible(),false);
+  await redraw();
   await open.click();await panel.getByText(/第 2\/16 段/).waitFor();
   assert.equal(await color.evaluate(x=>x.selectedIndex),1);assert.equal(await q.inputValue(),'25');
   await prev.click();await next.waitFor();assert.equal(await q.inputValue(),'25');

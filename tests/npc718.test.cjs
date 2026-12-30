@@ -101,6 +101,12 @@ async function check(share){
     assert.deepEqual(PCP.marketSlice718(compact,from,until),schedule221(save,species,market,from,180));
   }
   now+=H;await run('v2');assert.equal(calls.at(-1).minutes,240);
+  const original=cache.pcpMarket221Idle.data;
+  for(const change of [v=>v.splice(-6),v=>{v.length=0},v=>{v[4]^=32}]){
+    const copy=structuredClone(original);
+    change(copy.blocks[1].values);
+    assert.equal(PCP.marketBlocks718(copy,now,now+4*H),false,'incomplete or altered offers');
+  }
   cache.pcpMarket221Idle.data.blocks[1].values.pop();
   await run('v2');assert.equal(calls.at(-1).minutes,240);same();
   cache.pcpMarket221Idle.owner='old';

@@ -7484,6 +7484,13 @@ P.marketClimate221=climate221;
 // WebExtension storage and the userscript both round-trip JSON. Keep hour
 // buckets of integers instead of retaining thousands of small offer objects.
 const marketHour718=3600000;
+// A length divisible by six alone misses whole lost rows and changed flags.
+// Keep the check on each block so rolling the window doesn't re-pack it.
+function marketCheck718(v){
+  let check=v.length;
+  for(let i=0;i<v.length;i++)check=(Math.imul(check,31)+v[i])|0;
+  return check;
+}
 P.packMarket718=({now,until,rows})=>{
   const count=Math.ceil((until-now)/marketHour718);
   if(!Number.isSafeInteger(now)||!Number.isSafeInteger(until)||count<1||count>4)return null;
@@ -7493,6 +7500,7 @@ P.packMarket718=({now,until,rows})=>{
     const flags=r.tier|(r.shiny<<2)|(r.wish<<3)|(r.any<<4)|(r.can<<5)|(r.missing<<6);
     b.values.push(r.at-b.at,r.end-r.at,r.id,r.want,flags,Math.round(r.minScore*100));
   }
+  for(const b of blocks)b.check=marketCheck718(b.values);
   return {now,until,blocks};
 };
 P.marketBlocks718=(data,from,until)=>{
@@ -7506,6 +7514,7 @@ P.marketBlocks718=(data,from,until)=>{
       if(v[i]>=marketHour718||block.at+v[i]>=until||(i&&v[i]<v[i-6])||!v[i+1]||v[i+1]>4*marketHour718||
          v[i+4]>127||(v[i+4]&3)===3)return false;
     }
+    if(block.check!==marketCheck718(v))return false;
   }
   return true;
 };

@@ -850,8 +850,14 @@ async function testTrainerSwitchEdgeCases(){
   await h.flush();
   assert.equal(h.pendingMarketJobs.length,1,'trainer A job dispatched');
   const jobA=h.pendingMarketJobs.shift();
+  // Same raw JSON, different request fingerprint (e.g. a new client build).
+  h.setSave('tr-A','kA-1');
   jobA.deliver();
   await h.flush();
+  assert.equal(h.screen.querySelectorAll('[data-market-preview]').length,0,'ignore superseded report');
+  assert.equal(h.pendingMarketJobs.length,1,'replacement must start without waiting for the next interval');
+  h.pendingMarketJobs.shift().deliver();await h.flush();
+  assert.ok(h.screen.querySelector('[data-market-preview]'));
 
   // Case A: Switch trainer while previous trainer's market72 job is IN FLIGHT
   // Trigger a refresh for trainer A by updating tradeKey72
