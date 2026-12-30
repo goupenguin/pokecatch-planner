@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|LIFE724|PLAN693 快筛 口味 评分 同名 搜索 焦点 选队 面板 存储 滚动 重开 回收 慢设备|chrome/game.js chrome/render-mode.js chrome/glue.js|tests/life724.ui.cjs tests/life724-index.ui.cjs tests/life724-speed.ui.cjs tests/grid697-cells.ui.cjs tests/grid701-size.ui.cjs tests/quick695-search.ui.cjs tests/panel704-start.test.cjs QA-LIFE724.md|
 |REL73|6.5.73 夜间 省电 存档冲突 重连 提醒 试算|chrome/game.js chrome/core.js chrome/reminders.js|QA-REL73.md QA-NIGHT723.md|
 |NIGHT723|PLAN693 夜间 异色 首领 活动 提醒 存档冲突 标签页 断网 重载|chrome/core.js chrome/game.js chrome/reminders.js chrome/idle416.js|tests/night723.ui.cjs tests/night723-native.ui.cjs tests/night723-events.test.cjs tests/owner441.ui.cjs QA-NIGHT723.md|
 |REL72|6.5.72 闪光 改选 可达 对战塔 后备 目标层|chrome/app.js chrome/game.js chrome/tower.js|QA-REL72.md QA-WILD722.md QA-TOWER721.md|

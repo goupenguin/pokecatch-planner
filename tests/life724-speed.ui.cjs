@@ -2,6 +2,8 @@
 // Usage: node tests/life724-speed.ui.cjs <previous unpacked Chrome> [candidate]
 // Measure trusted taps in a slow Chromium renderer. The frame metric is the
 // second animation callback after the requested DOM state, not a GPU timestamp.
+// Separately verify that every visible native cell has its score and (when
+// enabled) taste. Count this waiting time too, even if the button changed early.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const {DatabaseSync}=require('node:sqlite'),pw=require(process.env.PCP_PLAYWRIGHT||'playwright');
 const setup=require('./heat515.ui.cjs'),[base,candidate='chrome']=process.argv.slice(2);
@@ -45,6 +47,17 @@ async function trial(browser,db,arm,folder,pair){
             const rowCount=bar.querySelectorAll('[data-quid679]').length;
             const badges=document.querySelectorAll('#screen-team [data-pcp-taste679]').length;
             s.valid=rowCount===(name==='train'&&on?36:0)&&((badges>0)===(name==='tb'&&on));
+            const visible=()=>{
+              const cells=Array.from(document.querySelectorAll('#pc-grid .pc-cell[data-uid]')).filter(el=>{
+                const r=el.getBoundingClientRect();
+                return r.width>0&&r.bottom>0&&r.top<innerHeight;
+              });
+              if(cells.length&&cells.every(el=>el.dataset.pcpNativeScore&&
+               !!el.querySelector('[data-pcp-taste679]')===(name==='tb'&&on))){
+                s.checked=now();s.count=cells.length;
+              }else requestAnimationFrame(visible);
+            };
+            visible();
           }));
         };
         const watch=new MutationObserver(done);
@@ -69,10 +82,11 @@ async function trial(browser,db,arm,folder,pair){
       const tab=p.locator('[data-qtab679="'+name+'"]');
       await p.evaluate(([name,on])=>arm724(name,on),[name,on]);
       await tab.tap();
-      await p.waitForFunction(()=>!!sample724.frame);
+      await p.waitForFunction(()=>!!sample724.checked);
       const s=await p.evaluate(()=>{const v=sample724;window.sample724=null;return v});
       assert(s.valid&&s.frame>=s.changed&&s.changed>=s.click&&s.click>=s.start,JSON.stringify(s));
-      return {kind:name+(on?'+':'-'),first:s.changed-s.start,complete:s.frame-s.start,handler:s.changed-s.click};
+      return {kind:name+(on?'+':'-'),first:s.changed-s.start,complete:s.frame-s.start,
+        visible:s.checked-s.start,count:s.count,handler:s.changed-s.click};
     };
     // One warmup pair per action. Save raw timings independently of the summary.
     for(let i=-1;i<repeat;i++)for(const name of (i%2?['train','tb']:['tb','train']))for(const on of [true,false]){
@@ -102,7 +116,7 @@ function report(values){
     for(const k of ['train+','train-','tb+','tb-'])for(const [arm,values] of Object.entries(arms)){
       const v=values.filter(x=>x.kind===k);
       assert.equal(v.length,repeat*pairs);
-      console.log(arm,k,v.length,JSON.stringify(Object.fromEntries(['first','complete','handler'].map(x=>[x,report(v.map(q=>q[x]))]))));
+      console.log(arm,k,v.length,JSON.stringify(Object.fromEntries(['first','complete','visible','handler'].map(x=>[x,report(v.map(q=>q[x]))]))));
     }
   }finally{await b.close();db.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

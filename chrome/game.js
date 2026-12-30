@@ -19985,7 +19985,11 @@ const now=Date.now();
           }
         }
         if(enter.length||leave.length)tasteView724?.(enter,leave);
-        queue();
+        // A previously scored row can reappear when a quick list closes.
+        // The observer has just sampled the layout. Reuse the current score
+        // index now, without a second animation frame for the same row.
+        if(!frame&&paintMons&&enter.length&&pending697.size<=48)paint();
+        else queue();
       });
       onGlobal588(window,'scroll',onScroll,{passive:true,capture:true});
       motion697.observe(host,{attributes:true,attributeOldValue:true,attributeFilter:['class']});
@@ -19994,7 +19998,9 @@ const now=Date.now();
       sampleVis();
     }
     onWin('resize',onScroll);
-    onWin('pcp-quick-layout',onScroll);
+    // The quick list has just changed size. Recheck the exposed row in this
+    // layout cycle, independently of the ordinary scroll throttle.
+    onWin('pcp-quick-layout',sampleVis);
     watchScreen('screen-team',bind,'#pc-grid');
     onWin('pcp-save-ready',queue);onWin('pcp-afk',bind);
   })();
