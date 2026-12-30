@@ -32,11 +32,15 @@ async function check(browser,name,width,height){
       await outer.addStyleTag({path:path.join(root,'style.css')});
       for(const f of files)await outer.addScriptTag({path:path.join(root,f+'.js')});
     }
-    await p.evaluate(()=>{
+    await p.evaluate(embedded=>{
       const host=document.createElement('main');
-      host.id='main';host.innerHTML='<section id="hub" class="card"></section>';
-      document.body.replaceChildren(host);
-    });
+      // Keep the live script's #main intact. Its asynchronous home refresh owns
+      // that element and would replace the synthetic queue during this test.
+      host.id=embedded?'test-queue726':'main';
+      host.innerHTML='<section id="hub" class="card"></section>';
+      if(embedded)document.body.prepend(host);
+      else document.body.replaceChildren(host);
+    },!!script);
     await p.evaluate(setup,D);
     await p.evaluate(()=>{
       const t=fixture642;

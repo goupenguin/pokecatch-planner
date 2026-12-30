@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|REL75|6.5.75 糖厂 口味 合练 宝石 方块 三端|chrome/core.js chrome/vx570-ui.js chrome/graduation403.js|QA-REL75.md QA-BAG726.md QA-CF725.md tests/cf725-script.ui.cjs|
 |BAG726|PLAN693 合练 阶位 口味 宝石 共用库存 方块 后备|chrome/calc.js chrome/vx570-ui.js chrome/endgame-view565.js chrome/graduation403.js chrome/grad-view403.js chrome/view140.js|tests/bag726.test.cjs tests/bag726.official.cjs tests/bag726-bloc.test.cjs tests/bag726.perf.cjs tests/bag726.ui.cjs QA-BAG726.md|
 |CF725|PLAN693 糖厂 口味 复核 选队 缓存 库存 迟到 培养 回执|chrome/cf.js chrome/core.js chrome/bg.js chrome/grad-view403.js|tests/cf725-background.test.cjs tests/cf725-order.test.cjs tests/cf725-taste.official.cjs tests/taste680.ui.cjs tests/taste680-native.ui.cjs tests/cf654.test.cjs tests/prefix450.test.cjs QA-CF725.md|
 |REL74|6.5.74 大箱子 口味标 操作 键盘 控件回收 裁切 搜索动画|chrome/game.js chrome/render-mode.js chrome/glue.js|QA-REL74.md QA-LIFE724.md tests/life724-motion.ui.cjs|

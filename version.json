@@ -1,11 +1,10 @@
 {
-  "version": "6.5.74",
-  "summary": "大箱子开关口味标时只更新可见格和上场队员。快筛保留键盘焦点，切页换号后清掉旧名单。修复面板暂时读不到扩展存储时的报错。",
-  "sha256": "67e013f3b86037be2c07d54e7c1e6d7c1f15285b684a69fc6365bf3d1553b8ea",
-  "firefoxSha256": "ba5a44dfee8a1b2ac02350ca0149cb8dbdfec55a526651a2ab72c5ca00c49dcc",
-  "userscriptSha256": "89e6b85e082ea4ce001f8b03444144e6288729264ee288efdefaae5da98bb9da",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/eb966ca0ce353d73998279538d7e351a51e644c1/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/eb966ca0ce353d73998279538d7e351a51e644c1/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/eb966ca0ce353d73998279538d7e351a51e644c1/pcplanner.user.js",
-  "revision": "eb966ca0ce353d73998279538d7e351a51e644c1"
+  "version": "6.5.75",
+  "summary": "糖厂保留已测更好阵容和深度复核结果，口味试算复用相同对局。合练共用背包，双属性升阶提示手选宝石，方块调整后备只复算受影响的阵容。",
+  "sha256": "afc8b011a22e7c184470ad7d1b10937441f45b743c56cf286628ebd27544201e",
+  "firefoxSha256": "51f21ab7c6e16e7862b6e1145ec457a7cadd765e978e7ab7a65bd23d73a07b96",
+  "userscriptSha256": "53be9c619f57ea49d1b98e586561be74db89a02804cf456148f2b44f8922c2cc",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
