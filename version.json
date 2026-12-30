@@ -1,11 +1,11 @@
 {
-  "version": "6.5.45",
-  "summary": "首领自动离线捕获能等刚保存的进度读完再启动。筛选更快，结果显示实际用时、核实过的普通传说投球数，保留游戏报告。",
-  "sha256": "443ff5e94c4c566eb80711ae974e6e83cb2cddaae487fa1e75e4d8ccfc27f946",
-  "firefoxSha256": "40db900134e4b42b141392e40f23215d2b7ff7a0db867e6087a607a33894eee3",
-  "userscriptSha256": "08f6feac9b4172d89db5a9e4759a0ae7513bfbaf09f225877d06810bad232ae2",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/21a70e69056a647892caec1f5af21c68d946cc6b/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/21a70e69056a647892caec1f5af21c68d946cc6b/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/21a70e69056a647892caec1f5af21c68d946cc6b/pcplanner.user.js",
-  "revision": "21a70e69056a647892caec1f5af21c68d946cc6b"
+  "version": "6.5.47",
+  "summary": "糖果工厂和方块进场只换必要成员，借宠少切页。游戏没确认时先暂停，继续只补剩下的格子。收藏后立即移出多余闪，切换快筛少扫箱子。",
+  "sha256": "dd606839430e36300758cace95206fe894e21f45a97c2a070d894a429df802ef",
+  "firefoxSha256": "826907d7e6e8093007dde3a66a3213e159c1d49414e09a37c831e598ed2b4ee9",
+  "userscriptSha256": "f085beeceef0ed477af2197480f86fd479143969e3807916f6422942dad7c8e2",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/69f2e81926f4b39ad436ec8073a96de741aa572d/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/69f2e81926f4b39ad436ec8073a96de741aa572d/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/69f2e81926f4b39ad436ec8073a96de741aa572d/pcplanner.user.js",
+  "revision": "69f2e81926f4b39ad436ec8073a96de741aa572d"
 }

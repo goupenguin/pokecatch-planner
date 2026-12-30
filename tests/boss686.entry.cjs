@@ -33,6 +33,7 @@ async function run(i,delay){
   });
   const at=Date.now();
   await start.click();
+  await page.locator('[data-pcp=away-repeat]').click();
   for(let x=0;x<30&&loads===1;x++)await page.waitForTimeout(100);
   if(loads===1){
     const msg=await page.locator('[data-pcp=boss-live]').innerText();
@@ -42,8 +43,10 @@ async function run(i,delay){
   const note=await panel.innerText();
   assert.match(note,/普通超梦/);
   const took=Date.now()-at;
-  await panel.locator('button').click();
-  await page.waitForFunction(()=>document.querySelector('[data-pcp=away-auto]')?.innerText.includes('已取消'));
+  await panel.locator('[data-pcp=away-toggle]').click();
+  await page.waitForFunction(()=>document.querySelector('[data-pcp=away-auto]')?.innerText.includes('已暂停'));
+  await panel.locator('[data-pcp=away-end]').click();
+  assert.equal(await panel.count(),0);
   assert.equal(loads,2);
   console.log('START',i,delay,JSON.stringify(before),took);return true;
  }finally{await ctx.close()}

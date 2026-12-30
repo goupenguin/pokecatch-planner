@@ -104,9 +104,177 @@ function label(level,shiny,ds,weather,compact,commitment='2 小时内必成'){
   return (shiny?'3 小时内':'1 小时内')+'约 '+percent+'% 能成 · 平均等 '+howLong;
 }
 P.tradeMath428={chance,climate,delay,grade,label,shinyScore563,shinyQuote563,shinyLast563,bestWindow577};
+// Only the "receive" step, in either direction of the creation flow. Keep the
+// native buttons, callbacks, search and filters intact. CSS order is reversible.
+function wantPriority688({idOf,shiny,snapshot,active,loadRoom,syncing}){
+  let state=null,tables=null,loading=null;
+  const key=owner=>'pcp-want688-'+owner;
+  function restore(v){
+    for(const cell of v.cells)if(cell.node.hasAttribute('data-pcp-want'))cell.node.removeAttribute('data-pcp-want');
+    for(const {node,b,count} of v.groups){
+      node.removeAttribute('data-pcp-empty');
+      if(b&&b.textContent!==count)b.textContent=count;
+    }
+    v.list.removeAttribute('data-pcp-missing');
+    v.list.removeAttribute('data-pcp-plus');
+    v.rest?.remove();
+  }
+  function clear(){
+    if(!state)return;
+    if(state.list.isConnected)restore(state);
+    state.bar.remove();state=null;
+  }
+  function mount(head,list,owner){
+    const bar=document.createElement('div');
+    bar.dataset.pcp='want688';bar.setAttribute('role','group');bar.setAttribute('aria-label','交换目标优先排序');
+    const v=state={bar,list,owner,cells:[],groups:[],mask:1};
+    try{
+      const pref=localStorage.getItem(key(owner));
+      if(/^[0-3]$/.test(pref))v.mask=+pref;
+    }catch{}
+    const caption=document.createElement('span');caption.textContent='优先';bar.append(caption);
+    for(const [bit,label,tip] of [[1,'图鉴未解锁','未解锁的排在最前面'],[2,'可 +1','按当前箱子，换回来能多留一只的排在前面']]){
+      const button=document.createElement('button');
+      button.type='button';button.textContent=label;button.title=tip;button.setAttribute('role','switch');
+      button.setAttribute('aria-checked',String(!!(v.mask&bit)));
+      button.onclick=e=>{
+        e.stopPropagation();
+        if(v!==state||!active()||P.ugOwner(snapshot())!==owner)return;
+        if(button.textContent!==label){button.textContent=label;button.title=tip}
+        v.mask^=bit;
+        button.setAttribute('aria-checked',String(!!(v.mask&bit)));
+        try{localStorage.setItem(key(owner),String(v.mask))}catch{}
+        render();list.scrollTop=0;
+      };
+      bar.append(button);
+    }
+    head.insertBefore(bar,head.querySelector('.dc-sum'));
+  }
+  function readCells(v,dialog){
+    const {list}=v,intro=dialog.querySelector('.ot-pick-give .ot-box.give');
+    const kind=dialog.querySelector('.ot-kind[data-shiny]');
+    v.give=intro?idOf(intro):0;
+    v.bright=intro?shiny(intro):kind?kind.getAttribute('aria-pressed')==='true':
+      !!list.querySelector('.ot-any-cell,.ot-box.get .shiny-ico')||
+      !!document.querySelector('#trade-root [data-ot-tab="1"].on');
+    v.first=list.firstElementChild;v.last=list.lastElementChild;
+    v.cells=[];v.groups=[];v.rest=null;
+    let group=null;
+    for(const node of list.children){
+      if(node.classList.contains('ot-dem-sep')){
+        const b=node.querySelector('b');
+        group={node,b,count:b?.textContent};v.groups.push(group);
+      }else if(node.classList.contains('ot-cell')){
+        const box=node.querySelector('.ot-box.get:not(.any)');
+        // The native badge is color-specific and includes registered alternate forms.
+        const id=box&&!node.disabled&&!node.classList.contains('ot-wait')?idOf(box):null;
+        v.cells.push({node,group,id,registered:!!box?.querySelector('.ot-owned')});
+      }
+    }
+    v.painted=false;
+  }
+  function render(){
+    const v=state,s=snapshot();
+    if(!v)return;
+    if(!v.bar.isConnected||!active()||!s||s.linkSide||P.ugOwner(s)!==v.owner)return clear();
+    if(v.color!==v.bright||v.out!==v.give||v.save!==s){
+      const cfg=s.capture505;
+      // Only the roster prefix of the worker signature affects family capacity.
+      // Money, battles, timestamps and the rest of the page do not change it.
+      const roster=s._calcSig?.split('|',1)[0]||s.mons;
+      const rules=JSON.stringify([cfg?.keep,cfg?.trades,cfg?.open??s.travelTo,cfg?.to]);
+      if(v.roster!==roster||v.rules!==rules||v.color!==v.bright||v.out!==v.give)v.room=null;
+      if(v.color!==v.bright||!s._calcSig||v.save?._calcSig!==s._calcSig){v.dex=null;v.painted=false}
+      if(!v.room&&(v.mask&2))v.painted=false;
+      v.roster=roster;v.rules=rules;v.color=v.bright;v.out=v.give;v.save=s;
+    }
+    if(v.painted&&v.drawn===v.mask)return;
+    if((v.mask&1)&&!v.dex){
+      // Match the native trade filter: normal uses the Pokédex (even if lost),
+      // shiny uses shinyGot, including the base entry of registered forms.
+      v.dex=v.bright?new Set(s.dexShiny):new Set([...(s.dexCaught||[]),...(s.dexLost||[])]);
+    }
+    if((v.mask&2)&&!v.room&&tables&&v.give!==null){
+      const check=P.tradeRoom688(s,tables,v.bright,v.give);
+      if(check){
+        const memo=new Map();
+        v.room=id=>{if(!memo.has(id))memo.set(id,check(id));return memo.get(id)};
+      }
+    }
+    const second=v.bar.lastElementChild;
+    second.disabled=!!(s.capture505?.to||s.towerInput?.to||v.give===null||tables&&(v.mask&2)&&!v.room);
+    if(second.disabled){
+      second.title='当前无法确认箱子余位';second.setAttribute('aria-checked','false');
+    }else if(second.title==='当前无法确认箱子余位'){
+      second.title='按当前箱子，换回来能多留一只的排在前面';
+      second.setAttribute('aria-checked',String(!!(v.mask&2)));
+    }
+    if(!tables&&!loading&&(v.mask&2)){
+      loading=loadRoom().then(data=>{
+        tables=data;
+        if(state){state.painted=false;render()}
+      }).catch(()=>{
+        if(state?.mask&2){
+          const b=state.bar.lastElementChild;
+          b.textContent='重试 +1';b.title='本地资料未载入，点此重试';
+          b.setAttribute('aria-checked','false');state.mask&=1;
+        }
+      }).finally(()=>{loading=null});
+    }
+    const {list,mask}=v;
+    let missing=0,plus=0;
+    for(const g of v.groups)g.left=0;
+    for(const {node,group,id,registered} of v.cells){
+      let rank='';
+      if(id&&(mask&1)&&!registered&&!v.dex.has(id)){rank='missing';missing++}
+      else if(id&&(mask&2)&&v.room?.(id)){rank='plus';plus++}
+      else if(group)group.left++;
+      if(rank){
+        if(node.dataset.pcpWant!==rank)node.dataset.pcpWant=rank;
+      }else if(node.hasAttribute('data-pcp-want'))node.removeAttribute('data-pcp-want');
+    }
+    for(const {node,b,left} of v.groups){
+      node.toggleAttribute('data-pcp-empty',!left);
+      if(b&&b.textContent!==String(left))b.textContent=String(left);
+    }
+    if(missing)list.dataset.pcpMissing='图鉴未解锁 · '+missing;else list.removeAttribute('data-pcp-missing');
+    if(plus)list.dataset.pcpPlus='可 +1 · '+plus;else list.removeAttribute('data-pcp-plus');
+    // Demand sections already label the lower part of the give-first picker.
+    // The want-first picker has no separators of its own.
+    const rest=v.cells.length-missing-plus;
+    if(rest&&(missing||plus)&&!v.groups.length){
+      if(!v.rest){
+        v.rest=document.createElement('div');v.rest.dataset.pcp='wantRest688';
+        list.append(v.rest);v.last=v.rest;
+      }
+      v.rest.textContent='其他 · '+rest;
+    }else if(v.rest){
+      v.rest.remove();v.rest=null;v.last=list.lastElementChild;
+    }
+    v.painted=true;v.drawn=mask;
+  }
+  function update(dialog,list){
+    if(!list||!dialog.matches('.ot-pickdlg:not(.ot-wishdlg)'))return clear();
+    if(state?.list===list&&state.first===list.firstElementChild&&state.last===list.lastElementChild&&
+       state.bar.isConnected&&state.save===snapshot())return;
+    const head=dialog.querySelector('.dc-head');
+    if(!head||!dialog.querySelector('.ot-pick-search')||dialog.querySelector('.ot-pick-give .ot-box.get')||
+       !list.querySelector('.ot-cell .ot-box.get')&&state?.list!==list)return clear();
+    const s=snapshot(),owner=P.ugOwner(s);
+    if(!s&&syncing?.()&&state?.list===list)return;
+    if(!owner||s.linkSide||s.lockOnly||!Array.isArray(s.mons))return clear();
+    if(state?.list!==list||state.owner!==owner||!head.contains(state.bar)){
+      clear();mount(head,list,owner);
+    }
+    if(state.first!==list.firstElementChild||state.last!==list.lastElementChild)readCells(state,dialog);
+    render();
+  }
+  return {update,clear};
+}
 // The picked monster is not tagged with a UID in the native dialog.
 // Keep every matching specimen and show a range when IVs differ.
-function tradeDialog428({Observer,idOf,shiny,load,snapshot,request,active,syncing}){
+function tradeDialog428({Observer,idOf,shiny,load,snapshot,request,active,syncing,loadRoom}){
+  const priority=loadRoom&&wantPriority688({idOf,shiny,snapshot,active,loadRoom,syncing});
   const own='[data-pcp="quote428"]';
   let root=null,modal=null,grid=null,timer=null,task=0,pending=0,cache=null,prices=null,view=null;
   const seen=new Set(),marked=new Set();
@@ -118,7 +286,7 @@ function tradeDialog428({Observer,idOf,shiny,load,snapshot,request,active,syncin
     marked.clear();
   }
   function hide(){
-    watch.disconnect();clear();root=modal=grid=null;
+    watch.disconnect();priority?.clear();clear();root=modal=grid=null;
   }
   function tradeLevel(node){
     const t=node?.querySelector('.ot-lv,.ot-cell-l')?.textContent||'';
@@ -216,12 +384,15 @@ function tradeDialog428({Observer,idOf,shiny,load,snapshot,request,active,syncin
     const ctx={data,m,weather,caps,ledger,trade:s.trade107,stock:cache.stock,short:!!grid,intro:modal.querySelector('.ot-pick-give'),now};
     if(!grid)compose(modal,ctx);
     else for(const node of seen)if(node.isConnected)compose(node,ctx);
+    cache.drawn=s;cache.minute=Math.floor(now/60000);cache.offline=globalThis.navigator?.onLine===false;
     if(!timer)timer=setTimeout(()=>{timer=null;draw()},60100-now%60000);
   }
   function refresh(){
     if(!root||!active())return hide();
     const dialog=root.querySelector('.ot-dlg');
     const list=dialog?.querySelector('.ot-grid');
+    if(root.classList.contains('open'))priority?.update(dialog,list);
+    else priority?.clear();
     if(!root.classList.contains('open')||!dialog||!dialog.querySelector('.ot-dem')||
         (list?!dialog.querySelector('.ot-pick-give'):!dialog.querySelector('.ot-dlg-top .ot-facts .ot-dem'))){
       if(modal){clear();modal=grid=null}
@@ -239,7 +410,11 @@ function tradeDialog428({Observer,idOf,shiny,load,snapshot,request,active,syncin
     const owner=P.ugOwner(s);
     if(!owner)return;
     if(cache&&cache.owner!==owner)clear();
-    if(cache?.populated){draw();return}
+    if(cache?.populated){
+      if(!grid||cache.drawn!==s||cache.minute!==Math.floor(Date.now()/60000)||
+         cache.offline!==(globalThis.navigator?.onLine===false))draw();
+      return;
+    }
     if(pending)return;
     if(!cache){
       cache={owner,stock:new Map(),head:grid?.firstElementChild};
@@ -285,7 +460,6 @@ function tradeDialog428({Observer,idOf,shiny,load,snapshot,request,active,syncin
     if(!current)return hide();
     if(current!==root||!watch.active){
       hide();root=current;
-      watch.observe(root,{attributes:true,attributeFilter:['class']});
       watch.observe(root,{childList:true,subtree:true});
     }
     refresh();

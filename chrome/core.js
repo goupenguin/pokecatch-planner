@@ -1970,13 +1970,54 @@ function itemTotal555(item,snap,live){
 function itemMonId555(m){
   return m?.id??m?.i??m?.[7]?.id??m?.[1];
 }
+function sameTaste583(a,b){
+  if(a===b)return true;
+  if(!a||!b||typeof a!=='object'||typeof b!=='object')return false;
+  if(a.n!==b.n||a.h!==b.h)return false;
+  if(!a.up&&!b.up&&!a.sw&&!b.sw){
+    let ca=0,cb=0;
+    for(const k in a){ca++;if(a[k]!==b[k])return false}
+    for(const _ in b)cb++;
+    return ca===cb;
+  }
+  return JSON.stringify(a)===JSON.stringify(b);
+}
+function sameMonNoXp583(a,b){
+  if(a===b)return true;
+  if(!a||!b)return false;
+  if(a.u!==b.u||a.i!==b.i||a.l!==b.l||a.s!==b.s||a.r!==b.r||a.w!==b.w||a.td!==b.td||a.fav!==b.fav||a.c!==b.c)return false;
+  let ca=0,cb=0;
+  for(const k in a){
+    ca++;
+    if(k==='x')continue;
+    const x=a[k],y=b[k];
+    if(x!==y){
+      if(k==='taste'){if(!sameTaste583(x,y))return false}
+      else if(!x||!y||typeof x!=='object'||typeof y!=='object'||JSON.stringify(x)!==JSON.stringify(y))return false;
+    }
+  }
+  for(const _ in b)cb++;
+  return ca===cb&&('x' in a)===('x' in b);
+}
 // Only worker snapshots are immutable. An acknowledged XP-only patch may share
 // membership with its predecessor without retaining old mon records.
+// Quick filters and visible scores ignore only within-level XP. Keep their
+// tokens separate from the broader membership check used by the reset page.
+const quickBoxes693=new WeakMap();
+function quickBox693(rows){
+  if(!Array.isArray(rows))return null;
+  let key=quickBoxes693.get(rows);
+  if(!key)quickBoxes693.set(rows,key={});
+  return key;
+}
 const resetBoxes672=new WeakMap();
 function resetBox672(rows,prev,changes){
   if(!Array.isArray(rows))return null;
   let key=resetBoxes672.get(rows);
   if(!key){
+    const quick=quickBoxes693.get(prev);
+    if(quick&&rows.length===prev.length&&changes.every(([i,m])=>sameMonNoXp583(prev[i],m)))
+      quickBoxes693.set(rows,quick);
     const before=resetBoxes672.get(prev);
     const same=before&&rows.length===prev.length&&changes.every(([i,m])=>{
       const p=prev[i];
@@ -4966,7 +5007,7 @@ const exports512={tasteCompare680,berryVisible510,berryGain510,berryStart510,ber
 if(G.PCP?.ugOwner&&G.PCP?.unpack&&G.PCP?.slim)Object.assign(G.PCP,exports512);
 else G.PCP=exports512;
 
-Object.assign(G.PCP,{loanTaste677,friendPage662,normalizePriorityFriends633,priorityGroups633,ugWallSeconds620,ugPeak611,tradePaidFee611,tradeCancelNote611,ugLendSave440,ugLendOffers440,ugLendPayout440,lendOffers472,syncedEventSlots560,ugResolveSlots,lowTide555,questItems,resetBox672,itemResetRules555,itemResetRows555,itemResetPlan555,wildOrdinalInfo556,wildDeadCandy561});
+Object.assign(G.PCP,{loanTaste677,friendPage662,normalizePriorityFriends633,priorityGroups633,ugWallSeconds620,ugPeak611,tradePaidFee611,tradeCancelNote611,ugLendSave440,ugLendOffers440,ugLendPayout440,lendOffers472,syncedEventSlots560,ugResolveSlots,lowTide555,questItems,resetBox672,quickBox693,sameMonNoXp583,itemResetRules555,itemResetRows555,itemResetPlan555,wildOrdinalInfo556,wildDeadCandy561});
 G.PCP.casinoStone='通关卡洛斯后 · 密阿雷市游戏城推币机：每 3,300 次合资格投币排入中央展示位，推入有效奖槽后获得';
 // The game tests teamMons().map(baseOf) when building the map.
 const stoneTeams=new WeakMap();
@@ -8048,9 +8089,9 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
    keepGraph601.set(sp,cached);
    return cached;
  }
- // Exact mirror of official Game.isDup / fitsFamily / unplaced for shiny rewards
- // (including Daily Shiny Raid captures where room=false so only isDup blocks +1).
- function shinyKeep601(s,D,id,reg){
+ // Reward and trade receipts both use isDup (not the wild-only overRoom check).
+ // Index one color once. An offered specimen leaves before a trade is received.
+ function receiptRoom601(s,D,shiny,giveId){
    const unknown={canKeep:null,keepTag:null,keepLabel:'',ownCopies:null};
    const rules=keepRules601(D);
    if(!rules||!s||!Array.isArray(s.mons)||(!s.mons.length&&(s.dexShiny?.length||0)>0))return unknown;
@@ -8072,10 +8113,16 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
    const hold=new Map();
    const add=(mid,z)=>{if(mid>0){const key=mid*2+z;hold.set(key,(hold.get(key)||0)+1)}};
    for(const m of s.mons){
-     if(!m||m.lent||m.borrowed||!(m.s||m.shiny))continue;
+     if(!m||m.lent||m.borrowed||!!(m.s||m.shiny)!==shiny)continue;
      add(+m.i,to&&m.link89!=null?+m.link89:side(m.towerRegion));
    }
-   for(const tr of cfg?.trades||[])if(tr&&tr[1])add(+tr[0],side(tr[2]));
+   if(giveId){
+     const key=giveId*2;
+     if(!hold.has(key))return unknown;
+     hold.set(key,hold.get(key)-1);
+   }
+   for(const tr of cfg?.trades||[])if(tr&&!!tr[1]===shiny)add(+tr[0],side(tr[2]));
+   const keep=shiny?null:new Set(cfg?.keep);
    const evalOne=(mid,rk)=>{
      if(!mid||!Number.isInteger(+mid))return unknown;
      mid=+mid;
@@ -8104,8 +8151,10 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
        visit(root,false);
        return Math.max(0,spare-(useRootSpare&&!reached(head)&&!n(head)&&!(plus&&head===mid)?1:0));
      };
-     const fits=outside(true,megaOpen,true)===outside(false,megaOpen,true);
+     const spare=shiny||root===132||keep.has(root);
+     const fits=outside(true,megaOpen,spare)===outside(false,megaOpen,spare);
      if(!fits)return {canKeep:false,keepTag:'candy',keepLabel:'拿不了·变糖',ownCopies};
+     if(!shiny)return {canKeep:true,ownCopies};
      if(megaOpen&&outside(true,false,true)!==outside(false,false,true)){
        return {canKeep:true,keepTag:'mega',keepLabel:'可+1·留超级',ownCopies};
      }
@@ -8114,7 +8163,27 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
      }
      return {canKeep:true,keepTag:'spare',keepLabel:'可+1·余位',ownCopies};
    };
-   return id!=null?evalOne(id,reg):evalOne;
+   return evalOne;
+ }
+ function shinyKeep601(s,D,id,reg){
+   const evalOne=receiptRoom601(s,D,true);
+   return id!=null&&typeof evalOne==='function'?evalOne(id,reg):evalOne;
+ }
+ function tradeRoom688(s,D,shiny,giveId){
+   if(!s||s.linkSide||s.capture505?.to||s.towerInput?.to||!D?.wild?.catch505||!D.evo?.from)return null;
+   const check=receiptRoom601(s,D,shiny,giveId);
+   if(typeof check!=='function')return null;
+   // A link-cable evolution with room is accepted first. Otherwise the game
+   // tries to keep the original form. Never call tradePreview on the live save.
+   const cable=new Map();
+   for(const [to,ways] of Object.entries(D.evo.from))
+     for(const w of ways)if(w.item==='link-cable')cable.set(w.from,+to);
+   const {kids,other}=D.wild.catch505;
+   return id=>{
+     if(check(id).canKeep===true)return true;
+     const next=cable.get(other[id]||id);
+     return !!next&&!!kids[id]?.some(to=>(other[to]||to)===next&&check(to).canKeep===true);
+   };
  }
  function raids8(s,D,day=P.ugDate()){
    const f=s?.program8;if(!f||f.day!==day||!D?.evo||!D.species?.sp)return null;
@@ -8157,7 +8226,7 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
    return {rows,current,next,first,used,finished,action,locked:!!draw,keepRows,candyRows,
      text:(used?'已重抽 ':draw?'本次 ':'首抽预计 ')+label(a)+(b?.id?' → 重抽 '+label(b):'')};
  }
- Object.assign(P,{day8,order8,raids8,raidStatus488,family8,megaIds417,megaEvent417,shinyKeep601});
+ Object.assign(P,{day8,order8,raids8,raidStatus488,family8,megaIds417,megaEvent417,shinyKeep601,tradeRoom688});
  // VX575: Explicit #evt-pick difficulty parser (精英✦ vs 精英 I..V) + statistically rigorous win-rate auditor.
  const ROMAN575={I:1,II:2,III:3,IV:4,V:5,'Ⅰ':1,'Ⅱ':2,'Ⅲ':3,'Ⅳ':4,'Ⅴ':5};
  function parsePickerMode575(h2,marked,elite){
@@ -8585,8 +8654,11 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
  function surplusShinyTrade679(snap,D,opts={}){
    const sp=D?.species?.sp,tiersMap=D?.species?.market72?.tiers;
    if(!snap||!sp||!tiersMap||!Array.isArray(snap.mons))return null;
-   const living=livingShiny679(snap,D);
-   if(!living)return null;
+   // The team filter only needs the owned extras. Only live2 needs species
+   // caps. The complete ledger and matching offers belong to the trade panel.
+   const needLiving=!opts.surplusOnly||opts.goalMode==='live2';
+   const living=needLiving?livingShiny679(snap,D):null;
+   if(needLiving&&!living)return null;
    const now=opts.now||Date.now();
    const goalMode=['fam1','live1','live2'].includes(opts.goalMode)?opts.goalMode:'live1';
    const protectRank=[1,3,5,99].includes(+opts.protectRank)?+opts.protectRank:1;
@@ -8628,22 +8700,22 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
        ((b.iv??0.5)-(a.iv??0.5))
      );
      const sampleId=+ordered[0].i;
-     const ev=living.evalId(sampleId);
+     const ev=living?.evalId(sampleId);
      const keepMin=goalMode==='fam1'?1:goalMode==='live2'?(ev?.slotCap||2):1;
-     const extras=ordered.slice(keepMin);
+     const extras=ordered.slice(keepMin).filter(m=>!isProtected(m));
      for(const m of extras){
-       if(isProtected(m))continue;
        const id=+m.i,bId=baseOf(id),tier=Math.min(2,tiersMap[bId]);
        const iv=Number.isFinite(+m.iv)?Math.max(0,Math.min(1,+m.iv)):0.5;
        const rawScore=P.shinyScore563(bId,now);
        const effScore=rawScore*(0.9+0.2*iv);
        surplusMons.push({
          uid:String(m.u),id,baseId:bId,name:sp[id]?.n||('#'+id),level:m.l||1,rank:m.r||0,iv,
-         tier,tierTxt:tierNames[tier],rawScore,effScore,groupTotal:ordered.length,keepMin,surplusCount:extras.filter(x=>!isProtected(x)).length
+         tier,tierTxt:tierNames[tier],rawScore,effScore,groupTotal:ordered.length,keepMin,surplusCount:extras.length
        });
      }
    }
    surplusMons.sort((a,b)=>b.effScore-a.effScore||b.tier-a.tier||a.id-b.id);
+   if(opts.surplusOnly)return {surplusMons};
    // Build tradeable target pool (1..721 non-legend, non-Ditto, non-special)
    const regRanges=regionDex601;
    const regOf=id=>{
