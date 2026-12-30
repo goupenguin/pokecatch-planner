@@ -1638,9 +1638,11 @@ function watchControls651(includeModal){
 }
 function priorityEncounter723(now){
   if(wildFastTimer||roamJob222||wildUrgent657()||window.__pcpWildReminder?.())return true;
-  if(saveSnapshot?.rst?.battleShiny||typeof wildDomGuard207==='function'&&wildDomGuard207(saveSnapshot?.rst))return true;
+  // A new image can precede its save. It may wake the watch even while
+  // the previous snapshot is an activity. Only action guards classify it.
+  if(saveSnapshot?.rst?.battleShiny||typeof wildDomGuard207==='function'&&wildDomGuard207())return true;
   const adv583=saveObject?.adv,bt583=adv583?.battle;
-  if(saveSnapshot?.story?.pending||adv583?.zone||bt583?.raid||bt583?.megaRaid||bt583?.roam||bt583?.boss||bt583?.kind==='boss'||bt583?.zone!=null)return true;
+  if(saveSnapshot?.story?.pending||saveSnapshot?.rst?.raidBattle||adv583?.zone||bt583?.roam||bt583?.boss||bt583&&PCP.raidBattle207(adv583))return true;
   const p=pilotState657();
   return !!(p?.on&&(p.resume||p.end-now<=60000||(p.nextMap>0&&p.nextMap-now<=60000)||(p.plan?.until>0&&p.plan.until-now<=60000)));
 }
@@ -1786,7 +1788,7 @@ function watchTick(){
       // No extra timer and no team planning. Reuse the five second watch
       // pulse to follow boss counters, including the save after leaving.
       const a=saveObject?.adv;
-      const viewing=a?.zone||a?.battle?.raid||a?.battle?.megaRaid||a?.battle?.roam||a?.battle?.boss||a?.battle?.kind==='boss'||a?.battle?.zone!=null;
+      const viewing=a?.zone||a?.battle?.roam||a?.battle?.boss||a?.battle&&PCP.raidBattle207(a);
       if(viewing||qs588('#screen-adventure.active')){
         const raw=rawSave();
         if(!raw&&viewing){invalidateSave();saveSnapshot=saveObject=null;boundary200('等待读档恢复')}
@@ -1863,8 +1865,11 @@ onWin('pcp-owner',()=>{if(tabOwner.blocked&&AUTO.who)boundary200('控制权已�
     syncWatch();
   }
   const dialogs=observe588(window.MutationObserver,dialogChanged);
-  const enemies=observe588(window.MutationObserver,()=>{
-    if(!deepIdleActive583||paused||document.hidden||dead()||!wildDomGuard207(saveSnapshot?.rst))return;
+  const enemies=observe588(window.MutationObserver,records=>{
+    if(!deepIdleActive583||paused||document.hidden||dead())return;
+    // Ignore damage text and removals. Only a new element or changed
+    // image can introduce the client's shiny marker.
+    if(!records.some(r=>r.type==='attributes'||Array.prototype.some.call(r.addedNodes,n=>n.nodeType===1))||!wildDomGuard207())return;
     syncWatch();
     idleQueue416?.changed();
   });
