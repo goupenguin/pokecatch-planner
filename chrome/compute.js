@@ -2178,6 +2178,27 @@ function compareLend440(job,snap,roster,c,sh,rule){
     return Number.isFinite(result.value)?{...result,floor,seconds:fixed.seconds,estimate,
       fixed252:{...fixed,night:!!sh.night,loot:row.draw}}:null;
   };
+  // Never share results beyond this immutable picker request. Each turn
+  // has a separate stream. Position-sensitive traces are never requested here.
+  const fixedByTurn=fixed689?[]:null,identities=fixed689?new Map():null;
+  const replay689=(team,turn)=>{
+    const cache=fixedByTurn[turn]??=new Map();
+    const ids=team.map(m=>{
+      if(!identities.has(m))identities.set(m,identities.size);
+      return identities.get(m);
+    });
+    const key=ids.join(',');
+    if(cache.has(key))return cache.get(key);
+    const proof={};
+    const result=c.ugFixed252(b,team,fixedSh,start,snap.seed,seq+turn,false,proof);
+    if(!result)return null;
+    cache.set(key,result);
+    for(let j=1;j<6;j++)if(proof.mask&(1<<j)){
+      const [a,b,c1]=c.ugOrders689[j];
+      cache.set(ids[a]+','+ids[b]+','+ids[c1],result);
+    }
+    return result;
+  };
   const score=(team,bonus,full,turn=offset)=>{
     const n=full?96:16;
     let floor,samples,meta=null;
@@ -2210,7 +2231,7 @@ function compareLend440(job,snap,roster,c,sh,rule){
     // proposed order. Keep the full statistical run for comparison and for
     // clients whose source of randomness cannot be established.
     if(full&&fixed689){
-      const fixed=c.ugFixed252(b,team,fixedSh,start,snap.seed,seq+turn);
+      const fixed=replay689(team,turn);
       if(!fixed)return null;
       return fixedPrice689(fixed,turn,bonus,{floor,range:reachRange(samples),seconds:meta.seconds});
     }
@@ -2398,7 +2419,7 @@ function compareLend440(job,snap,roster,c,sh,rule){
       }
     }
     const finalists=[...ownTop,...finals];
-    const orders689=[[0,1,2],[0,2,1],[1,0,2],[1,2,0],[2,0,1],[2,1,0]];
+    const orders689=c.ugOrders689;
     if(fixed689){
       const tested=new Set();
       // Order affects the deterministic shuffle. Recheck all six orders for

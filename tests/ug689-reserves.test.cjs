@@ -44,3 +44,57 @@ assert.equal(run({...snap,localUnder689:false}).gain,50);
 assert.equal(run({...snap,eggServer:true}).gain,50);
 assert.equal(run({...snap,under:{...snap.under,seqKnown252:false}}).gain,50);
 [PCC.ugDepth,PCC.ugDepthFast,PCC.ugFixed252]=initial;
+
+// A reuse claim must hold for every floor and the HP of each individual.
+// Traces below always run the requested seating, even if its result can be shared.
+const sh={ugLimit:721,bonus:m=>m.s ? .12 : 0,ugXp123:{mult:1,cap:100}};
+const starts=[1,25,75,100,150];
+const lineups=[[64602,384,149],[132,91,214],[149,149,6],[130,65,68],
+  [25,129,201],[644,150,149],[64602,384,445],[248,472,473],[382,383,384]]
+  .map(team=>team.map((i,j)=>({i,l:100,r:5,s:j%2,u:'t'+j,w:'box',b:[],x:0})));
+lineups[1][2].b=['pin-missile'];
+lineups[2][1].s=0;
+Object.assign(lineups[3][1],{borrowed:true,sb:8,statMult:1.1,bonus:10});
+lineups[4].forEach((m,j)=>Object.assign(m,{l:j+1,r:0}));
+lineups[5][0].taste={up:{atk:25},h:'spe'};
+for(const i of [3,6,8])lineups[i].forEach((m,j)=>Object.assign(m,{l:68+3*j,x:100+j}));
+const perms=[[0,1,2],[0,2,1],[1,0,2],[1,2,0],[2,0,1],[2,1,0]];
+assert.deepEqual(PCC.ugOrders689,perms);
+let checked=0,shared=0,different=0,floors=0,probes=0;
+for(const [i,b] of Object.keys(D.ug.biomes).entries())for(const [j,lineup] of lineups.entries()){
+  const seq=i*23+j,start=starts[(i+j)%starts.length],seed={id:'fixture',since:1};
+  const ctx={...sh,ugCoin252:!!(i%2)};
+  const actual=perms.map(order=>{
+    const team=order.map(k=>lineup[k]),proof={};
+    const plain=PCC.ugFixed252(b,team,ctx,start,seed,seq,false,proof);
+    const trace=PCC.ugFixed252(b,team,ctx,start,seed,seq,true);
+    assert(plain&&trace&&proof.mask>=1&&proof.mask<64);
+    const {trace:hp,...metrics}=trace;
+    assert.deepEqual(metrics,plain);
+    const cached={};
+    assert.deepEqual(PCC.ugFixed252(b,team,ctx,start,seed,seq,false,cached),plain);
+    assert.deepEqual(cached,proof);
+    checked++;
+    return {plain,hp,mask:proof.mask};
+  });
+  for(const [a,r] of actual.entries())for(const [k,perm] of perms.entries()){
+    const index=perms.findIndex(v=>v.every((x,t)=>perms[a][perm[t]]===x));
+    const other=actual[index];
+    probes++;
+    if(!(r.mask&(1<<k))){
+      if(r.plain.floor!==other.plain.floor||r.plain.seconds!==other.plain.seconds)different++;
+      continue;
+    }
+    if(k===0)continue;
+    shared++;
+    assert.deepEqual(other.plain,r.plain);
+    assert.equal(other.hp.length,r.hp.length);
+    for(let at=0;at<r.hp.length;at++){
+      const v=r.hp[at];
+      assert.deepEqual(other.hp[at],[v[0],v[1+perm[0]],v[1+perm[1]],v[1+perm[2]]]);
+      floors++;
+    }
+  }
+}
+assert(shared>0&&different>0);
+console.log('PASS',checked,'orders',probes,'claims',shared,'shared',floors,'floor receipts',different,'different outcomes kept separate');
