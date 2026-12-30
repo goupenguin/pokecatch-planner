@@ -107,6 +107,9 @@ async function run(browser,width,height){
     await fixture('new');await loc('.ws-lead[data-wstate=miss]').waitFor();await inspect('new',true);await shot('new');
     assert.match(await loc('.ws-overview').innerText(),/门槛 4.1%/);
     assert.match(await loc('.ws-lead summary').innerText(),/白天.*单球/s);
+    await loc('[data-ws-species]').scrollIntoViewIfNeeded();await page.waitForTimeout(150);
+    if(shots)await page.screenshot({path:path.join(shots,'choose-'+engine+'-'+width+'.png')});
+    await tap('[data-ws-filters]');await loc('#ws-filter:visible').waitFor();await tap(filter);
     const icon=loc('[data-ws-species]'),id=await icon.getAttribute('data-ws-species');
     await icon.click();await loc('.wild-grid .wild-row').waitFor();
     assert(await page.locator('.wild-grid .wild-row').evaluateAll((rs,id)=>rs.every(r=>r.dataset.wid===id),id));
@@ -137,6 +140,11 @@ async function run(browser,width,height){
     assert(await loc('.ws-period [aria-pressed=true]').evaluate(b=>b.getBoundingClientRect().right<=innerWidth));
     await tap('.ws-period [data-wperiod="1"]');await loc('.ws-period [data-wperiod="1"][aria-pressed=true]').waitFor();
     await tap('.ws-period [data-wperiod="0"]');await loc('.ws-lead[data-wstate=miss]').waitFor();
+    await tap('[data-ws-species]');await loc('.wild-grid .wild-row').waitFor();
+    await tap('.wild-grid [data-wq-add]');await loc(row).waitFor();
+    assert.equal(String((await queued())[0].formId),id);
+    await tap(row+' [data-wq-del]');await loc(row).waitFor({state:'detached'});
+    assert.equal((await queued()).length,0);
     await fixture('full');await loc('.ws-empty').waitFor();assert.match(await loc('.ws-empty').innerText(),/仓库已满/);
     assert.equal(await page.locator('#wild-results [data-wq-add]').count(),0);await inspect('full');
     await fixture('off');await loc('.ws-empty').filter({hasText:'已关闭捕捉'}).waitFor();assert.equal(await page.locator('#wild-results [data-wq-add]').count(),0);

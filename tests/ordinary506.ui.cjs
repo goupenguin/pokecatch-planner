@@ -27,10 +27,10 @@ async function run(browser,width,height){
   await page.evaluate(()=>PCP_APP.fixture(100));
   const state=()=>page.evaluate(()=>PCP_APP.view506());
   await page.locator('[data-ws-toggle=ws-filter]').click();
-  const enabled=page.locator('[data-wcatch505=hit]');
+  const enabled=page.locator('#ws-filter [data-wcatch505=hit]');
   assert.equal(await enabled.getAttribute('aria-pressed'),'true');
   assert.equal(await page.locator('[data-catch505=escape]').count(),0);
-  await page.locator('[data-wcatch505=all]').first().click();
+  await page.locator('#ws-filter [data-wcatch505=all]').click();
   await page.waitForFunction(()=>!PCP_APP.view506().only);
   assert(await page.locator('[data-catch505]').count()>0);
   await enabled.click();

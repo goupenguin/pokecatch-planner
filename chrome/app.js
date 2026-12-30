@@ -6429,8 +6429,8 @@ function wildResults(){
     }
     if(ords.length){
       const minNeed=Math.min(...ords.map(x=>x.need)),deadAll=ords.every(x=>x.impossible);
-      const threshold=ords.length===1?'门槛 '+(minNeed*100).toFixed(1)+'%':'各区门槛 '+ords.map(x=>(x.need*100).toFixed(1)+'%').join(' / ');
-      const count=smart&&!q&&!species&&wildView.onlyHits&&!found.length?rows.length:found.length;
+      const threshold=ords.length===1?'本期门槛 '+(minNeed*100).toFixed(1)+'%':'各区门槛 '+ords.map(x=>(x.need*100).toFixed(1)+'%').join(' / ');
+      const count=smart&&!q&&!species&&wildView.onlyHits&&!found.length&&!wildView.more690?rows.length:found.length;
       overview='<div class="ws-overview">'+esc(threshold)+' · '+(deadAll?'金果也抓不到':count+(wildView.onlyHits?' 处预计可抓':' 处匹配路线'))+'</div>';
       // Only rejected routes can contribute to the hidden count.
       let hiddenN=0;
