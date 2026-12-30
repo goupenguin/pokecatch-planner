@@ -11625,18 +11625,24 @@ function cfAsk(ty,manual,deadline=Date.now()+28900){
       else CFST.err[ty]=err==='paused'?'后台计算已暂停':('计算失败：'+err)}
     renderEndgame654();if(!document.hidden&&TAB==='candy')try{render()}catch(e){report588('factory.ask',e)}};
   try{const msg={pcp:'evtPlan',deadline,kind:'candy',type:ty,preview314:PCF.preview108(SNAP,CFST,PCP.ugDate()).c?.type!==ty,force:!!manual};const p=globalThis.browser?CFB.runtime.sendMessage(msg):CFB.runtime.sendMessage(msg,fin);if(p&&p.then)p.then(fin,e=>fin({err:String(e&&e.message||e)}))}catch(e){fin({err:String(e&&e.message||e)})}}
-function twAsk(week,manual,deadline=Date.now()+19500){
-  if(!week||TWST.busy===week)return;
+function twAsk(week,manual,deadline=Date.now()+19500,reuse721=false){
+  if(!week||TWST.busy||!SNAP?.mons)return;
+  const owner=PCP.ugOwner(SNAP),startWeek=PCT.weekKey(SNAP.lastTick||Date.now());
   if(manual){TWST.err[week]='';TWST.tries[week]=0;clearTimeout(TWST.timers[week]);TWST.timers[week]=0}
   else if(TWST.err[week]||TWST.timers[week])return;
-  TWST.busy=week;let settled=false;const timer=setTimeout(()=>fin({err:"timeout"}),Math.max(0,deadline-Date.now()));
-  const fin=r=>{if(settled)return;settled=true;clearTimeout(timer);TWST.busy='';
+  TWST.busy=week;const ticket=TWST.ticket={};
+  ticket.timer=setTimeout(()=>fin({err:"timeout"}),Math.max(0,deadline-Date.now()));
+  const fin=r=>{if(TWST.ticket!==ticket)return;clearTimeout(ticket.timer);TWST.ticket=null;TWST.busy='';
+    if(!SNAP?.mons||owner!==PCP.ugOwner(SNAP)||startWeek!==PCT.weekKey(SNAP.lastTick||Date.now())){
+      if(TAB==='tower'&&!document.hidden&&SNAP?.mons)render();
+      return;
+    }
     if(r&&r.ok){TWST.err[week]='';TWST.tries[week]=0;if(r.res&&r.key){CFST.plan=CFST.plan||{};CFST.plan[r.key]={res:r.res,at:r.at||Date.now()};CFST.plan['last|tower|'+week]={key:r.key,at:Date.now()}}}
     else{const err=(r&&r.err)||'nores';const n=(TWST.tries[week]||0)+1;TWST.tries[week]=n;
-      if(err!=='paused'&&err!=='timeout'&&n<=EVT_RETRY_MS.length&&Date.now()+EVT_RETRY_MS[n-1]+500<deadline){TWST.timers[week]=setTimeout(()=>{TWST.timers[week]=0;if(!document.hidden&&TAB==='tower')twAsk(week,false,deadline)},EVT_RETRY_MS[n-1])}
+      if(!['paused','timeout','owner','stage-changed'].includes(err)&&n<=EVT_RETRY_MS.length&&Date.now()+EVT_RETRY_MS[n-1]+500<deadline){TWST.timers[week]=setTimeout(()=>{TWST.timers[week]=0;if(!document.hidden&&TAB==='tower'&&SNAP?.mons&&owner===PCP.ugOwner(SNAP)&&startWeek===PCT.weekKey(SNAP.lastTick||Date.now()))twAsk(week,false,deadline)},EVT_RETRY_MS[n-1])}
       else TWST.err[week]=err==='paused'?'后台计算已暂停':('计算失败：'+err)}
     if(!document.hidden&&TAB==='tower')try{render()}catch(e){report588('tower.ask',e)}};
-  try{const msg={pcp:'evtPlan',deadline,kind:'tower',week,force:!!manual};const p=globalThis.browser?CFB.runtime.sendMessage(msg):CFB.runtime.sendMessage(msg,fin);if(p&&p.then)p.then(fin,e=>fin({err:String(e&&e.message||e)}))}catch(e){fin({err:String(e&&e.message||e)})}}
+  try{const msg={pcp:'evtPlan',deadline,kind:'tower',week,force:!!manual&&!reuse721};const p=globalThis.browser?CFB.runtime.sendMessage(msg):CFB.runtime.sendMessage(msg,fin);if(p&&p.then)p.then(fin,e=>fin({err:String(e&&e.message||e)}))}catch(e){fin({err:String(e&&e.message||e)})}}
 // 0.4.22-acc2：糖果工厂耗时。源码 run.ms 是 1× 等效游戏计时（ys() 乘 M() 累加，离线 D() 每步 +ACTION_MS=2800ms）；
 // 现实等待时间 = run.ms ÷ speedPace(adv.speed)（×1 速为 1，×4 速为 SPEED_PACE[4]=2.5）。
 // 有上次实打（candy.last.ms/floor）就按上次每层节奏换算现实分钟，并附步数加权区间；无实打时按源码步数×ACTION_MS(2800ms)估算。
@@ -12320,6 +12326,11 @@ function run184(j,snap,live,error){
     const w=j.worker=spawnWorker588('evtworker.js','tower');
     w.onmessage=({data})=>{
       if(data.t==='progress'){
+        if(j===tower184&&data.lineup721&&data.lineup721.floor===SNAP?.tower?.runFloor&&
+           j.owner===PCP.ugOwner(SNAP)&&j.week===PCT.weekKey(SNAP.lastTick||Date.now())){
+          j.lineup721=data.lineup721;
+          if(TAB==='tower'&&!document.hidden)render();
+        }
         if(j===tower184&&Number.isInteger(data.completed)){
           j.completed=data.completed;
           const node=document.querySelector('[data-compare184-progress]');
@@ -12363,6 +12374,14 @@ function compareCard184(week,prior){
   j=tower184;
   const r=j?.res,btn='<button class="chip" data-compare184>'+ (floor?'按最新战况续算':'对比开关自动换人')+'</button>';
   let h=floor?'<p><b>已过 '+(floor-1)+' 层 · 当前第 '+floor+' 层</b> · '+(floor>target?'已达目标 '+target+' 层':'距通过 '+target+' 层还差 '+(target+1-floor)+' 层')+'</p>':'';
+  const current=j?.lineup721;
+  if(current&&current.floor===floor){
+    const member=m=>sprImg(m.i,m.s,'face302')+esc((m.s?'✨':'')+nm(m.i))+' '+m.l+'级';
+    h+='<div data-lineup721><b>续算时可上场 '+current.team.length+' 只</b> · 后备 '+current.reserve+' 只<p>'+
+      current.team.map(member).join('　')+'</p>'+
+      (current.next?'首位后备 '+member(current.next)+'。有空位才补入。':'')+
+      '<p class="sub">'+esc(PCT.reasons721(current))+'</p></div>';
+  }
   const record=Math.max(floor-1,SNAP.tower?.bestWeek===week?SNAP.tower.bestFloor:0);
   if(prior&&record>prior.range[1])h+='<p style="color:#ffcd75">实战已过 '+record+' 层，高于重打样本 P90（'+prior.range[1]+' 层）。暂停按这组结果推荐培养。</p>';
   if(j?.pending)return h+'<p role="status">正在按相同随机种子比较自动换人开关… <span data-compare184-progress>'+(j.completed?'已完成 '+j.completed+'/11 组配对模拟':'')+'</span></p>';
@@ -12447,18 +12466,39 @@ pcpAppBus588.on(document,'click',event=>{
   }catch(_){finish(null)}
   render();
 });
+function towerWeeks721(weeks,target){
+  const body=weeks.slice(1).map(({week,theme,report:r,hits},i)=>{
+    const label=(i?'下下周':'下周')+' '+week.slice(5)+' · '+theme.map(t=>PCT.ZH[t]).join('/');
+    const result=r?'<b>'+hits+'/'+r.samples+' 趟达标</b> · 中位 '+r.floor+' 层':'';
+    const wait=TWST.busy===week;
+    const ask=r?.samples===11?'':'<button type="button" class="chip" data-week721="'+week+'"'+(TWST.busy?' disabled':'')+'>'+
+      (wait?'试算中…':TWST.err[week]?'重试':r?'补算':'试算')+'</button>';
+    return '<div style="display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;padding:6px 0"><span style="flex:1 1 140px">'+esc(label)+'</span>'+
+      result+ask+(TWST.err[week]?'<small>'+esc(TWST.err[week])+'</small>':'')+'</div>';
+  }).join('');
+  return '<details data-fold="tower-weeks721"><summary>接下来两周 · 看第 '+target+' 层主题和达标次数</summary>'+
+    '<p class="sub">按当前阵容从第 1 层重打。点哪一周就算哪一周，沿用本周目标做比较。</p>'+body+'</details>';
+}
+pcpAppBus588.on(document,'click',e=>{
+  const week=e.target.closest?.('[data-week721]')?.dataset.week721;
+  if(!week||TAB!=='tower'||TWST.busy||!SNAP?.mons||document.hidden)return;
+  const diff=Date.parse(week)-Date.parse(PCT.weekKey(SNAP.lastTick||Date.now()));
+  if(diff!==604800000&&diff!==1209600000)return;
+  twAsk(week,true,undefined,true);render();
+});
 function towerCard(){if(!CFST.loaded||!SNAP?.mons)return '';
   const week=window.PCT&&PCT.weekKey?PCT.weekKey((SNAP&&SNAP.lastTick)||Date.now()):new Date().toISOString().slice(0,10);
-  const r=towerReport418(week);
   const hist=SNAP&&SNAP.tower;
   const target=PCT.nextTarget(SNAP,week);
+  const weeks=PCT.weeks721(SNAP,week,CFB.runtime.getManifest().version,CFST.plan,TWST.idle,target);
+  const r=weeks[0].report;
   const weekly=PCT.week477(week,hist,Math.floor(r?.floor),r&&target);
-  const weekInfo='<p class="sub">'+esc(weekly.themeText)+'</p>';
+  const weekInfo=towerWeeks721(weeks,target)+'<p class="sub">'+esc(weekly.themeText)+'</p>';
   const histTxt=hist&&hist.bestFloor&&hist.bestWeek===week?('本周存档最高第 '+hist.bestFloor+' 层'):(hist&&hist.top?('历史最高第 '+hist.top+' 层'):'');
   let body='';
-  const compare='<details data-fold="tower-current"><summary>本轮战况 · 默认自动换人（可对比）</summary>'+compareCard184(week,r)+'</details>';
+  const compare='<details data-fold="tower-current"><summary>'+(hist?.runFloor?'本层名单与后备 · 按存档续算':'对比自动换人开关')+'</summary>'+compareCard184(week,r)+'</details>';
   if(hist?.runFloor){
-    return '<div id="towercard" class="card hero-mini"><div class="hm-t"><b>对战塔 · 本轮续算</b><span>'+esc(histTxt)+'</span></div><p>当前第 '+hist.runFloor+' 层 · 已过 '+(hist.runFloor-1)+' 层</p>'+compare+weekInfo+
+    return '<div id="towercard" class="card hero-mini"><div class="hm-t"><b>对战塔 · 本轮续算</b><span>'+esc(histTxt)+'</span></div><p>当前第 '+hist.runFloor+' 层 · 已过 '+(hist.runFloor-1)+' 层 · '+(hist.runFloor>target?'已达 '+target+' 层目标':'离目标还差 '+(target+1-hist.runFloor)+' 层')+'</p>'+compare+weekInfo+
       (r?'<details data-fold="tower-batch"><summary>高级：批量培养试算（不改变当前塔）</summary><p>自动换人开启 · 中位 '+r.floor+' 层 · P10–P90 为 '+r.range.join('–')+' 层。培养仅在重打生效。</p>'+towerTraining(r,Object.fromEntries(SNAP.mons.map(m=>[m.u,m])))+'</details>':'<button class="chip" data-evt-retry="tower" data-evt-arg="'+esc(week)+'">按目标层数试算重打</button>')+'</div>';
   }
   if(!r){
@@ -12471,7 +12511,7 @@ function towerCard(){if(!CFST.loaded||!SNAP?.mons)return '';
     const label=u=>{const m=byU[u];return m?chip302(m)+' · '+m.l+'级 '+m.r+'阶':'—'};
     const list=r.roster.map((u,i)=>(i+1)+'　'+label(u)+' · '+(entries.has(u)?'第 '+entries.get(u)+' 层首次上场':'本趟未上场')).join('<br>');
     if(team.length){
-      advise105('全名单 '+r.roster.length+' 只 · 首层达标 '+r.eligible+' 只','本周预计中位数 '+r.floor+' 层，查看后备轮换和培养增益。');
+      advise105('首层可上场 '+team.length+' 只 · 后备 '+r.bench+' 只','目标 '+target+' 层，重打 '+r.samples+' 趟有 '+weeks[0].hits+' 趟达标。');
       const curBest558=hist?.bestWeek===week?hist.bestFloor||0:0;
       auditRecord7({kind:'tower',week,base:curBest558,expected:Math.round(r.floor),range:Array.isArray(r.range)?r.range.slice(0,2):null,id:'tw558|'+week+'|'+curBest558+'|'+r.signature});
     }
@@ -12480,7 +12520,9 @@ function towerCard(){if(!CFST.loaded||!SNAP?.mons)return '';
     const estMin=rawGameMs>0?Math.max(1,Math.round(rawGameMs/spPace/60000)):0;
     const estTxt=estMin>0?` · 在线关动画估约 <b>${estMin>=60?Math.floor(estMin/60)+' 小时 '+(estMin%60)+' 分':estMin+' 分钟'}</b>`:'';
     body=`<details data-fold="tower-sim"><summary>对战塔完整战报与重打模拟 · 中位 <b>${r.floor}</b> 层（P10–P90：${r.range.join('–')}）</summary>
-      <p><b>入塔名单 ${r.roster.length} 只</b> · 首层达标 ${r.eligible} 只 · 开局可选 ${team.length} 只 · 达标后备 ${r.bench} 只</p>
+      <p><b>入塔名单 ${r.roster.length} 只</b> · 首层可上场 ${team.length} 只 · 后备 ${r.bench} 只</p>
+      <p data-opening721>${team.map(m=>chip302(m)).join(' ')}</p>
+      ${r.bench?'<p class="sub">后备要等前面有空位才补入。换层后按新等级重新选。</p>':''}
       <details data-fold="tower-roster"><summary>代表趟过 ${r.floors.slice().sort((a,b)=>a-b)[Math.floor(r.samples/2)]} 层 · 上场 ${r.entered.length} 只 · 查看全名单</summary><p class="sub">${list}</p></details>`
       +`<p class="sub">存档周（${esc(r.week)}）重打中位 <b>${r.floor} 层</b>（${r.samples} 趟 · P10–P90：${r.range.join('–')} · 最高 ${Math.max(...r.floors)}${estTxt}）· 首层主题：${esc(th)}。</p>`
       +'<p>'+esc(weekly.rewardText)+'。</p>'
@@ -12490,6 +12532,7 @@ function towerCard(){if(!CFST.loaded||!SNAP?.mons)return '';
       +'</details>';
   }
   return `<div class="card hero-mini" id="towercard"><div class="hm-t"><b>对战塔 · 从第 1 层模拟</b><span class="ug-countdown">${esc(histTxt)}</span></div>`
+    +(r?'<p data-target721><b>目标 '+target+' 层 · '+weeks[0].hits+'/'+r.samples+' 趟达标</b> · 重打中位 '+r.floor+' 层</p>':'')
     +compare
     +body+weekInfo
     +`<details><summary>这个模拟怎么算的</summary><p class="sub">按存档时间取 UTC 周一。每 10 层换一对属性，整十层从种族值前 8 抽取 3 只。等级封顶 100，阶数按分段曲线增加，35 层后首领额外加 2 点，超过全队上限的点数提升能力。箱子和地下通道按六维总和排序，排除培育屋和锁区，按指定形态组去重。优先从存活且与楼层基础等级相差不超过 10 级的成员中选人。前 6 个位置不足时，高出 10 级以上的后备按等级、六维总和由低到高补位，同层也会补位。逐次抽样速度平手、命中、伤害和异常状态；结果是估计，不保证刷新纪录。</p></details></div>`}
@@ -12500,6 +12543,9 @@ pcpAppBus588.on(document,'click',e=>{const b=e.target.closest&&e.target.closest(
 // Cancel the owners as well as their workers: a dead job must not retain a
 // busy flag, retry timer or pending promise when switching accounts.
 function stopJobs588(){
+  clearTimeout(TWST.ticket?.timer);TWST.ticket=null;TWST.busy='';
+  for(const timer of Object.values(TWST.timers))clearTimeout(timer);
+  TWST.timers={};TWST.tries={};TWST.err={};
   window.PCBossCalc584?.stopSizes667?.();
   for(const stop of [stopSkill,stopReplay,end417,stopCompare108,stopOrdinary506,
                      stop89,stop7,stop313,clear184,stopTowerTrial,blocDrop,()=>investView140?.stop()]){

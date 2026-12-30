@@ -164,6 +164,10 @@ onmessage=async e=>{const m=e.data;if(!m)return;
     const week=/^\d{4}-\d{2}-\d{2}$/.test(arg)?arg:PCT.weekKey(snap.lastTick||Date.now());
     const pace=+m.pace||PCT.RULES.SPEED_PACE;
     if(m.compare184){
+      if(m.live&&!m.pairedOnly706){
+        const lineup721=PCT.lineup721(snap,m.live.run,week);
+        if(lineup721)postMessage({t:'progress',lineup721});
+      }
       postMessage({t:'done',res:PCT.compare184(snap,week,m.live,deadline,completed=>postMessage({t:"progress",completed}),m.target635,m.pairedOnly706===true)});return;
     }
     const res=m.training?PCT.plan(snap,week,pace,m.samples,completed=>postMessage({t:'progress',completed}),deadline):PCT.plan(snap,week,pace,11,null,deadline);
