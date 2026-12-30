@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "6.5.69",
-  "description": "禁招详情保留当前页签，换号立即清除旧结果",
+  "version": "6.5.70",
+  "description": "闪光狙击横滑看七期，直接看天气和投球门槛，点图标选路线。推币中断及时停发，分开核对钱包与本局回币",
   "browser_specific_settings": {
     "gecko": {
       "id": "{b527ddfa-b202-4855-9cf2-3094e3c1ab10}",

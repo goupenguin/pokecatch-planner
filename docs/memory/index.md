@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|PUSH717|PLAN693 65 68 VX588 推币 连投 回币 扣款 迟到 钱包 结算|chrome/push425.js|tests/push717.ui.cjs tests/push717-native.ui.cjs tests/casino540.ui.cjs QA-PUSH717.md|
 |REL69|6.5.69 MOVES715 FR716 禁招 换号 好友重试|chrome/app.js chrome/evtworker.js|QA-MOVES715.md QA-FR716.md|
 |FR716|STALE703 FR709 AUDIT677 借宠 迟到 旧消息 加载 超时 重试 游戏日|chrome/game.js chrome/worker.js|tests/stale703-worker.test.cjs tests/audit677-bonus.test.cjs tests/fr709-picker.ui.cjs QA-FR716.md|
 |MOVES715|MOVES440 TASTE680 禁招 详情 电磁波 超音波 麻痹 混乱 换号 单场对比|chrome/app.js chrome/bloc.js chrome/evtworker.js|tests/moves715.test.cjs tests/moves715.ui.cjs tests/moves440.ui.cjs QA-MOVES715.md|
@@ -43,6 +44,7 @@
 |QUICK695|快筛 同名 输入 恢复 高亮 选中 收藏 换号 搜索 层级 多余闪|chrome/game.js|tests/quick695-search.ui.cjs tests/plan693-quick.ui.cjs tests/hud694-team.ui.cjs QA-QUICK695.md|
 |SOAK696|真实时间 八小时 负载 长时 回调 内存 工作线程 静置 合成存档|chrome/game.js|tests/soak696-real.ui.cjs tests/heat515.ui.cjs tests/vx647-load.ui.cjs QA-QUICK695.md|
 |UG689-C|换队步骤 对位替换 借宠 双人 主队 每日团战 planEventOps nextMove689 teamLegal|chrome/team-switch630.js chrome/calc.js chrome/game.js|tests/ug689-switch.test.cjs tests/ug689-switch.ui.cjs tests/cf687-minimum.test.cjs QA-UG689-C.md|
+|WILD717|闪光狙击 横排期数 捕获门槛 天气 自己挑 图标选路 quickWildFilters|chrome/app.js|tests/wild690.ui.cjs tests/ordinary506.ui.cjs QA-WILD717.md|
 |WILD690|闪光狙击 全自动 预约优先 毕业队 多形态 Mega 交换热度 +1 死号 转糖 换经验糖 入包 wildUses690 wildPicks690 nearWild690|chrome/app.js chrome/game.js chrome/core.js|tests/wild690.test.cjs tests/wild690.ui.cjs tests/wild690.runtime.cjs tests/wild690.bench.cjs tests/wild561.ui.cjs QA-WILD690.md|
 |HUD694|队伍 悬浮条 时钟 快筛 遮挡 原生搜索 位置 旋转 触屏 72小时 虚拟时钟|chrome/game.js chrome/hud-style.js|tests/hud694-team.ui.cjs tests/hud539.ui.cjs tests/dom466.test.cjs tests/vx600-soak-cdp.test.cjs QA-HUD694.md|
 |AWAY690|离线捕获 不刷新 尽快 第一球 计时 树果到期 借宠 比较队伍 实际入包 start690 land690 runVisible690 warm690 classic-user.template.js|chrome/game.js chrome/away306.js chrome/away310.js chrome/worker.js chrome/bg.js|tests/away690.rules.test.cjs tests/away690.flow.test.cjs tests/away690.official.cjs tests/away690.teams.cjs tests/away690.live.cjs tests/boss677.chrome.cjs tests/boss677.firefox.cjs QA-AWAY690.md|

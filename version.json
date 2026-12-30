@@ -1,11 +1,11 @@
 {
-  "version": "6.5.69",
-  "summary": "禁招详情保留当前页签，换号立即清除旧结果",
-  "sha256": "8ba213557b7582061d30294f54f0b3d69f0e2fdd03faaeae017a734945433b7d",
-  "firefoxSha256": "edfed7848cbd838dd04ae207150769e35954828460f162484eeb7a868b9871db",
-  "userscriptSha256": "3e4473577c12a46f699c367cbbd295f2ac4ca72d02e4cc01a638da8cb1a3264f",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/c878bd9922b37330909422a00705a2e8061c81e6/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/c878bd9922b37330909422a00705a2e8061c81e6/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/c878bd9922b37330909422a00705a2e8061c81e6/pcplanner.user.js",
-  "revision": "c878bd9922b37330909422a00705a2e8061c81e6"
+  "version": "6.5.70",
+  "summary": "闪光狙击横滑看七期，直接看天气和投球门槛，点图标选路线。推币中断及时停发，分开核对钱包与本局回币",
+  "sha256": "80c6cd6da8eac7f942efc63cf6b66e8f9464b81986946b29c7b5b65c15fef0ca",
+  "firefoxSha256": "518e376fef34448f9e3f9d5a1e4fcabdab3211222fc1c731bfe6bd03c5b13b2b",
+  "userscriptSha256": "603c814afbb2fcba48bee6b0d6c17dbf4f3fed0d0c9ff31b72f683829148f561",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/53e7c4d6e0ce345dc79a8345020f1b677fdd5be8/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/53e7c4d6e0ce345dc79a8345020f1b677fdd5be8/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/53e7c4d6e0ce345dc79a8345020f1b677fdd5be8/pcplanner.user.js",
+  "revision": "53e7c4d6e0ce345dc79a8345020f1b677fdd5be8"
 }

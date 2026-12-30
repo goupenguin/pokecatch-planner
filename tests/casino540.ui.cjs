@@ -17,31 +17,54 @@ const setup=require('./heat515.ui.cjs');
    const result=await page.evaluate(async()=>{
     const game=real440.Game,el=document.querySelector('.cs-mwallet .cs-money'),money=game.S.money;
     const updates=[];
-    for(const n of [999999,1000000,money+1,money+2,money+3,money+4]){
+    // A text-only wallet change no longer necessarily invalidates styles.
+    // Keep all six amounts and add six real affordability changes. Observe
+    // each wallet mutation directly, independently of Chromium's trace.
+    const observer=new MutationObserver(records=>{changed+=records.length});
+    let changed=0;
+    observer.observe(el,{subtree:true,childList:true,characterData:true});
+    for(const n of [999999,1000000,money+1,money+2,money+3,money+4,2499,money,1,money,0,money]){
+     changed=0;
      game.S.money=n;game.save();
      // The game refreshes its balance on a separate native tick.
      const until=performance.now()+2600;
      while(el.textContent.replace(/\D/g,'')!==String(n)&&performance.now()<until)
        await new Promise(r=>requestAnimationFrame(r));
-     updates.push([n,el.textContent.replace(/\D/g,''),el.getBoundingClientRect().width>0,getComputedStyle(el).visibility]);
+     updates.push([n,el.textContent.replace(/\D/g,''),el.getBoundingClientRect().width>0,getComputedStyle(el).visibility,changed+observer.takeRecords().length]);
     }
+    observer.disconnect();
     return updates;
    });
    const done=new Promise(resolve=>cdp.once('Tracing.tracingComplete',resolve));
    await cdp.send('Tracing.end');await done;
-   for(const [n,v,shown,state] of result){assert.equal(v,String(n));assert.ok(shown);assert.equal(state,'visible')}
+   assert.equal(result.length,12);
+   for(const [n,v,shown,state,changes] of result){
+    assert.equal(v,String(n));assert.ok(shown);assert.equal(state,'visible');assert.ok(changes>0,'missing native wallet mutation '+n);
+   }
    const entries=events.filter(e=>e.name==='ScheduleStyleInvalidationTracking'&&e.args.data.changedPseudo==='has');
    const game=entries.filter(e=>e.args.data.nodeName.includes("id='app'")).length;
    const documentRoot=entries.filter(e=>e.args.data.nodeName.startsWith('HTML')).length;
    const counts=events.filter(e=>e.name==='UpdateLayoutTree').map(e=>e.args.elementCount).filter(x=>x>0);
-   assert.ok(counts.length>=result.length,'missing native updates');
+   assert.ok(counts.length>=6,'missing style updates at affordability boundaries');
    console.log('wallet540',result.length,'native',game,'root',documentRoot,'elements',Math.max(...counts));
    assert.equal(documentRoot,0);
-   const selector=await page.evaluate(()=>[...document.styleSheets].some(sheet=>{
-     try{return [...sheet.cssRules].some(r=>r.cssRules?.[0]?.selectorText?.includes('#raid-root > .rh-pn ~ :not(.rh-pn)'))}
-     catch(_){return false}
-   }));
-   assert.ok(selector,'scoped mobile panel rule active');
+   // 0.6.354 moved panel state onto .pn-on. Older sheets use the planner's
+   // sibling selectors. Neither may leave the broad :has() rule active.
+   const selectors=await page.evaluate(()=>{
+     const out=[];
+     function scan(rules){
+       for(const r of rules){
+         if(r.media&&!matchMedia(r.conditionText).matches)continue;
+         if(r.selectorText?.includes('#raid-root')&&r.style.display==='none')out.push(r.selectorText);
+         if(r.cssRules)scan(r.cssRules);
+       }
+     }
+     for(const sheet of document.styleSheets)try{scan(sheet.cssRules)}catch(_){}
+     return out;
+   });
+   assert.ok(!selectors.some(s=>s.includes('#raid-root:has(')),JSON.stringify(selectors));
+   const expected=process.env.PCP_CLIENT==='06354'?'#raid-root.pn-on > :not(.rh-pn)':'#raid-root > .rh-pn ~ :not(.rh-pn)';
+   assert.ok(selectors.some(s=>s.includes(expected)),JSON.stringify(selectors));
    console.log('PASS casino540 native wallet changes without document invalidation');
   });
  }finally{await browser.close()}
