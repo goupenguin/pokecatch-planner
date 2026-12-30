@@ -31,7 +31,8 @@ const cases=['bloc','candy'].map(kind=>{
     try{
       const page=await browser.newPage();
       await page.route('**/*',r=>r.abort());
-      await page.addScriptTag({path:'chrome/core.js'});
+      // The browser side of the graduation panel also reads PCF.reason654.
+      for(const file of ['core','combat-core569','cf'])await page.addScriptTag({path:'chrome/'+file+'.js'});
       await page.addScriptTag({content:fs.readFileSync('chrome/grad-view403.js','utf8').replace('G.PCGraduateView={','G.PCGraduateView={screen,')});
       for(const width of [320,390,768,820,1280])for(const item of cases){
         await page.setViewportSize({width,height:width===390?844:width===820?1180:800});
