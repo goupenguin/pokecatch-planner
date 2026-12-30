@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|UG689-D|地下 出发顺序 派遣 预读 借宠 站位 重排 jointDepartures689 loanTurns689 dispatch689|chrome/compute.js chrome/joint-loans.js chrome/game.js chrome/app.js|tests/ug689-order.test.cjs tests/ug689-support.ui.cjs tests/ug689-official.cjs QA-UG689-D.md|
 |UG689-C2|战斗引擎 联盟 试次 方块 站位 地下支援 复用 速度 leagueLine689 league89 todayResult compareLend440|chrome/calc.js chrome/bloc.js chrome/evtworker.js chrome/bg.js chrome/app.js chrome/compute.js|tests/ug689-replay.test.cjs tests/ug689-engines.bench.cjs QA-UG689-C2.md|
 |QUICK695|快筛 同名 输入 恢复 高亮 选中 收藏 换号 搜索 层级 多余闪|chrome/game.js|tests/quick695-search.ui.cjs tests/plan693-quick.ui.cjs tests/hud694-team.ui.cjs QA-QUICK695.md|
 |SOAK696|真实时间 八小时 负载 长时 回调 内存 工作线程 静置 合成存档|chrome/game.js|tests/soak696-real.ui.cjs tests/heat515.ui.cjs tests/vx647-load.ui.cjs QA-QUICK695.md|
