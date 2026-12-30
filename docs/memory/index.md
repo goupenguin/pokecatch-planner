@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|FR716|STALE703 FR709 AUDIT677 借宠 迟到 旧消息 加载 超时 重试 游戏日|chrome/game.js chrome/worker.js|tests/stale703-worker.test.cjs tests/audit677-bonus.test.cjs tests/fr709-picker.ui.cjs QA-FR716.md|
 |FEED714|PLAN693 FEED698 FEED711 一键喂糖 预留 续喂 打断 黄线 红线 经验 库存|chrome/game.js|tests/feed714.ui.cjs tests/frontend-e2e680.ui.cjs tests/feed698.ui.cjs tests/feed711.ui.cjs QA-FEED714.md|
 |DRAG713|PLAN693 RANK691 拖动 中断 换位 取消 松手 触摸 队伍 快筛 倒计时|chrome/game.js|tests/drag713.ui.cjs tests/drag713-refresh.ui.cjs tests/frontend-e2e680.ui.cjs QA-DRAG713.md|
 |PEN712|PEN710 靛莓果 加速果 失效确认 长按 库存 回执 箱子读取 在槽 已产蛋|chrome/pichu.js chrome/game.js|tests/pen712-confirm.ui.cjs tests/pen712-read.ui.cjs tests/ug689-reader.test.cjs tests/breed446.ui.cjs QA-PEN712.md|
