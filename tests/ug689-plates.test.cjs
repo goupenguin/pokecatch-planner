@@ -189,3 +189,25 @@ const broken=structuredClone(single.results[1]);
 planned(broken.departures689[0]).fixed252.loot.plateRolls=2;
 assert.throws(()=>PCP.loanTurns689({team:bases[1]},broken,local,[],null,mk(1),1,4),/石板/);
 console.log('PASS depletion, priorities, verified turns, no offers, unknown rolls, original baseline, exhaustive tuples',examined);
+
+// Only static reward rates can share a table. No draws, members or
+// friendship factors may be carried over to an unrelated comparison.
+const ev=PCC.ugLootEV;
+let prior;
+for(const [left,open,mega,start] of [[1,true,true,150],[0,true,true,150],[0,false,true,150],
+  [0,false,false,150],[0,false,false,75],[1,true,false,75],[1,true,true,150]]){
+  const opts={plateRemaining252:left,plateOpen:open,megaReady:mega};
+  const current=ev(270,start,opts,true);
+  assert.notEqual(current,prior);
+  prior=current;
+  for(const floor of [0,1,74,75,149,150,205,270,370,572,999,1000]){
+    const rates=ev(floor,start,opts,true);
+    assert(Object.isFrozen(rates));
+    assert.equal(rates,ev(floor,start,opts,true));
+    const mutable=ev(floor,start,opts);
+    assert.deepEqual(rates,mutable);
+    mutable.money=-1;
+    assert.notEqual(rates.money,mutable.money);
+  }
+}
+console.log('PASS isolated rates across starting floors, plate pool and Mega availability');

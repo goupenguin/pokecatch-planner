@@ -9455,7 +9455,17 @@ function cancelUnified568(clearData=false){
   if(clearData)ugUnified568=null;
 }
 function loanSummary689(rows,best){
+  const transfers=[];
+  for(let i=0;i<rows.length;i++){
+    if(!best.picks[i].cmp)continue;
+    for(let j=0;j<rows.length;j++){
+      if(i===j||!best.picks[j].owned689)continue;
+      if(best.picks[j].team.some(u=>rows[i].team.some(v=>String(v)===String(u))))
+        transfers.push((rows[i].bay+1)+' 号队借宠后，队员调到 '+(rows[j].bay+1)+' 号队。');
+    }
+  }
   return {gain:best.gain,borrow:best.borrow,floors:best.floors,
+    ...(transfers.length?{transferNote689:transfers.join('')}:{}),
     ...(best.dispatch689?{bays689:best.dispatch689.map(i=>rows[i].bay),checked689:best.checked689}:{})};
 }
 function publishUnified568(job,rows,best,probes,snap,sp,sig,readOnly689=false){
@@ -10006,7 +10016,8 @@ function undergroundProgress(data){
     const result=job?.prepared&&job.joint535;
     const sequence=result?.bays689?'<div data-order689>派出顺序 '+result.bays689.map(b=>(b+1)+' 号').join(' → ')+' · 比过 '+result.checked689+' 种顺序</div>':'';
     const extra=result?'<div data-joint535 style="color:#a7f3d0;margin-bottom:6px">本批 '+rows.length+' 队 · 借 '+result.borrow+' 只 · '+
-      (result.borrow||Math.abs(result.gain)>1e-9?'预计'+escUg(PCP.ugGoals[job.goal])+' '+(Math.abs(result.gain)>1e-9?(result.gain>0?'+':'−')+PCP.ugAmount(job.goal,Math.abs(result.gain)):'持平'):'保留好友名额')+sequence+'</div>':'';
+      (result.borrow||Math.abs(result.gain)>1e-9?'预计'+escUg(PCP.ugGoals[job.goal])+' '+(Math.abs(result.gain)>1e-9?(result.gain>0?'+':'−')+PCP.ugAmount(job.goal,Math.abs(result.gain)):'持平'):'保留好友名额')+sequence+
+      (result.transferNote689?'<div data-transfer689>'+escUg(result.transferNote689)+'</div>':'')+'</div>':'';
     const follow=job?.prepared&&!busy8&&rows.length===4?
       '<p data-follow689>'+(rows.some(r=>r.ids.includes(64602))?'会确认焰白酋雷姆离队。':'')+
       '四队出发后补车头，保留后五位顺序。只重置当前的巨人洞窟，临近闪光时保留进度。</p>':'';
@@ -15150,12 +15161,12 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     const result=await previewUnified568({rows,day,goal,stamp,owner},snap,sp,null,true);
     const now=live();
     if(!result||dead()||!now||day!==PCP.ugDate()||PCP.ugOwner(now)!==owner||stamp!==PCP.ugRoster(now,day).stamp())return null;
-    const {bays689,checked689,borrow,gain}=result.joint535;
+    const {bays689,checked689,borrow,gain,transferNote689}=result.joint535;
     const ordered=bays689?bays689.map(bay=>rows.find(r=>r.bay===bay)):rows;
     if(ordered.length!==rows.length||ordered.some(r=>!r)||new Set(ordered).size!==rows.length)return null;
     const sequence=snap.localUnder689&&snap.under.seqKnown252!==false&&ordered.every((r,i)=>result.byBay.get(r.bay)?.fixed252?.seq===snap.under.seq+i)?snap.under.seq:null;
     if(bays689&&sequence==null)return null;
-    return {ok:true,owner,stamp,sequence,borrow,gain,...(bays689?{checked689}:{}),
+    return {ok:true,owner,stamp,sequence,borrow,gain,...(bays689?{checked689}:{}),...(transferNote689?{transferNote689}:{}),
       rows:ordered.map(r=>{
         const pick=result.byBay.get(r.bay);
         return {bay:r.bay,b:r.b,start:r.start,floor:pick.floor,value:pick.value,

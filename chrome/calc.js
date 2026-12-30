@@ -780,7 +780,15 @@ const UG_EV_TABLE=(()=>{
   }
   return {fight,guard,norm,normNoPlate,normNoMega,normNoBoth,grd,grdNoPlate,grdNoMega,grdNoBoth,keys};
 })();
-C.ugLootEV=(floorReached,start=1,opts=null)=>{
+// Only the immutable public table can share these rates. Ordinary callers
+// get a fresh object; account-specific draws and bonuses are never stored.
+let rateBook689;
+C.ugLootEV=function expectedLoot(floorReached,start=1,opts=null,shared=false){
+  if(shared===true&&Number.isInteger(floorReached)&&floorReached>=0&&floorReached<=1000){
+    const flags=(opts?.plateOpen===false?1:0)+(opts?.megaReady===false?2:0)+(opts?.plateRemaining252===0?4:0);
+    if(rateBook689?.start!==start||rateBook689.flags!==flags)rateBook689={start,flags,rows:[]};
+    return rateBook689.rows[floorReached]??=Object.freeze(expectedLoot(floorReached,start,opts));
+  }
   const {fight,guard,norm,normNoPlate,normNoMega,normNoBoth,grd,grdNoPlate,grdNoMega,grdNoBoth,keys}=UG_EV_TABLE;
   const noP=opts?.plateOpen===false,noM=opts?.megaReady===false;
   const nTbl=!opts?norm:(noP&&noM?normNoBoth:noP?normNoPlate:noM?normNoMega:norm);
@@ -2184,7 +2192,16 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
   const night=false;
   const R0=D.ug.rules;
   if(foePool570.foeDmg!==R0.FOE_DAMAGE||foePool570.foes.length>=32768){resetFoePool570();foePool570.foeDmg=R0.FOE_DAMAGE}
-  let allies=team.map(m=>intern176(ugCompileAlly(m,sh,night,!!fixed)));
+  // One immutable loan comparison may visit a member in many teams.
+  // Statistical and local fights each own their lookup for this request.
+  const actors=sh?.ugActors689;
+  let allies=team.map(m=>{
+    const cached=actors?.get(m);
+    if(cached&&allies176.get(cached.key)===cached)return cached;
+    const ally=intern176(ugCompileAlly(m,sh,night,!!fixed));
+    actors?.set(m,ally);
+    return ally;
+  });
   const limit=sh?.ugLimit??721;
   // Each run has an independent seed. When a larger sample is requested
   // for the same inputs, extend its prefix in the same summation order.

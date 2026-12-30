@@ -3948,6 +3948,7 @@ function supportCard689(plan,roster){
     (m.s?'<div>图鉴 +'+Math.round(C.ugShinyBonus689(m,SH)*100)+'%</div>':'')+'</div>';
   return header+'<p>本轮 '+rows.length+' 队，'+(result.borrow?'借 '+Number(result.borrow)+' 只':'建议用自有队')+
     '。'+esc(PCP.ugGoals[goal])+'预计'+esc(change)+'。</p>'+
+    (result.transferNote689?'<p data-transfer689>'+esc(result.transferNote689)+'</p>':'')+
     '<p class="sub">'+(Number.isSafeInteger(result.sequence)?(result.checked689?'已比较 '+Number(result.checked689)+' 种出发顺序。按 '+result.rows.map(r=>(r.bay+1)+' 号').join(' → ')+' 派出。':'按下方顺序预读了这批队伍的战斗。')+'换顺序后需要重算。':'未核实本地出发序列，按平均收益比较。')+'</p>'+
     result.rows.map(r=>'<div class="remz" style="overflow-wrap:anywhere"><b>'+(r.bay+1)+' 号 · '+esc(BIOME[r.b]||r.b)+
       ' · 第 '+r.start+' 层出发</b>'+(Number.isFinite(r.floor)?'，预计通过第 '+(Number.isInteger(r.floor)?r.floor:r.floor.toFixed(1))+' 层':'')+
