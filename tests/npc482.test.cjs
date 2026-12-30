@@ -479,7 +479,7 @@ function createDOM(){
   return {doc,Element};
 }
 
-function mountGameTradeHarness(gameSource,market221Source,{startNow,manualWorker=false,customRows=null}={}){
+function mountGameTradeHarness(gameSource,market221Source,{startNow,manualWorker=false,customRows=null,readIdle}={}){
   const {doc}=createDOM();
   let now=startNow??Date.parse('2026-12-27T10:55:00Z');
   let nextTimer=0,nextInterval=0;
@@ -581,7 +581,10 @@ function mountGameTradeHarness(gameSource,market221Source,{startNow,manualWorker
     document:doc,
     dispatchEvent(ev){for(const fn of winListeners.get(ev.type)||[])fn(ev)},
     __pcpBarRefresh(){},__pcpOnCh(){},
-    browser:{runtime:{getURL:p=>p},storage:{local:{get:(k,cb)=>{cb&&cb({});return Promise.resolve({})}}}},
+    browser:{runtime:{getURL:p=>p},storage:{local:{get:(k,cb)=>{
+      if(k==='pcpMarket221Idle'&&readIdle)return readIdle();
+      cb&&cb({});return Promise.resolve({});
+    }}}},
     localStorage:{getItem:()=>null,setItem(){}},
     setTimeout:(fn,ms)=>{const id=++nextTimer;timers.set(id,{fn,at:now+Math.max(0,ms)});return id},
     clearTimeout:id=>timers.delete(id),
@@ -614,6 +617,11 @@ function mountGameTradeHarness(gameSource,market221Source,{startNow,manualWorker
     tickIntervals:()=>{for(const iv of intervals.values())iv.fn()},
     getNow:()=>now,setNow:t=>{now=t},
     getNativeClicks:()=>nativeClicks,
+    cachedOffer(id){
+      const owner=PCP.ugOwner(saveSnapshot),stamp=env.marketStamp578(saveSnapshot,now),hour=Math.floor(now/HOUR);
+      return {pcpMarket221Idle:{owner,stamp,hour,key:owner+'|'+hour+'|'+stamp,
+        data:{now:hour*HOUR,until:(hour+4)*HOUR,hours:[],rows:[{id,at:now+1000,end:now+MIN,tier:0,shiny:true}]}}};
+    },
     setFailNextMarketJob:v=>{failNextMarketJob=v},
     setSave(uid,key,extra={}){
       rawObj=syntheticSave(20,uid,extra);
@@ -688,6 +696,42 @@ async function testAvatarsMysteryAndSearch(){
   assert.doesNotMatch(list.children[1].textContent,/已下架/);
   assert.equal(h.workerLog.filter(w=>w.file==='market221.js').length,1);
   assert.equal(h.getNativeClicks(),0,'must never trigger native trade click');
+}
+
+async function testLateStorage718(){
+  for(const scenario of ['reopen','close','owner','leave','changed','hour']){
+    const pending=[];
+    const h=mountGameTradeHarness(game,workerSource,{
+      readIdle:()=>new Promise(resolve=>pending.push(resolve)),
+      customRows:p=>({now:p.now,until:p.now+180*MIN,hours:[],rows:[]})
+    });
+    h.bind();await h.flush();
+    const sec=h.screen.querySelector('[data-market-preview]'),button=sec.querySelector('button');
+    const panel=sec.children.find(c=>c.tagName==='DIV');
+    button.click();await h.flush();
+    const late=pending.shift(),old=h.cachedOffer(25);
+    assert.equal(typeof late,'function');
+    if(scenario==='reopen'||scenario==='close')button.click();
+    if(scenario==='reopen'){
+      button.click();await h.flush();
+      pending.shift()(h.cachedOffer(7));await h.flush();
+      assert.equal(panel.querySelector('img')?.dataset.id,'7');
+    }
+    if(scenario==='leave'){h.screen.className='screen';h.bind()}
+    if(scenario==='owner'){h.setSave('tr-B','kB');h.tickIntervals()}
+    if(scenario==='changed')h.setSave('tr-A','different-wishes');
+    if(scenario==='hour')h.setNow(h.getNow()+6*MIN);
+    late(scenario==='close'||scenario==='owner'?{}:old);
+    await h.flush();
+    assert.equal(panel.querySelector('img')?.dataset.id,scenario==='reopen'?'7':undefined,scenario+' late reply');
+    assert.equal(h.workerLog.filter(w=>w.file==='market221.js').length,scenario==='hour'?1:0,scenario+' orphan worker');
+    if(scenario==='close')assert.equal(panel.textContent,'');
+    if(scenario==='hour')assert.match(panel.children[0].textContent,/北京时间 19:01/);
+    h.screen.className='screen';h.bind();
+    assert.equal(h.timers.size,0,scenario+' teardown');
+    assert.equal(h.getNativeClicks(),0);
+  }
+  console.log('PASS NPC delayed storage after reopen, close, trainer, screen, changed save and hour');
 }
 
 async function testStaleFrame(){
@@ -843,6 +887,7 @@ async function testTrainerSwitchEdgeCases(){
 
 
 (async()=>{
+ await testLateStorage718();
  const long=testSchedule48hAndSegments();
  const days=testParisDayAndCoreCaches();
  const worker=await testMarket221WorkerEdgeCases();

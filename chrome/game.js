@@ -1264,7 +1264,8 @@ const syncInFlight578=()=>!paused&&!pureAFK&&!dead()&&!conflict103()&&saveApplie
 function marketStamp578(snap,now=Date.now()){
   const owner=snap&&PCP.ugOwner(snap);
   if(!owner||!snap.mons)return '';
-  return [owner,PCP.ugDate(now),saveObject?.tradeKey72,JSON.stringify(snap.trade107),JSON.stringify(snap.eventTeams),snap.dexShiny?.join(),snap.dexCaught?.join(),snap.mons.length,(snap.team||[]).join(),snap.story?.unlocked,snap._calcSig,snap.under?.used&&JSON.stringify(snap.under.used)].join('|');
+  const client=PCP.clientCompat558?.(),ver=(globalThis.browser||globalThis.chrome)?.runtime?.getManifest?.()?.version;
+  return [owner,PCP.ugDate(now),ver,client?.hash,client?.build,PCP.shinyLast563(now),saveObject?.tradeKey72,JSON.stringify(snap.trade107),JSON.stringify(snap.eventTeams),snap.dexShiny?.join(),snap.dexCaught?.join(),snap.mons.length,(snap.team||[]).join(),snap.story?.unlocked,snap._calcSig,snap.under?.used&&JSON.stringify(snap.under.used)].join('|');
 }
 // Check live zone members independently of the weekly mega schedule.
 function zoneGuest218(s,uid,onRoad,underIds){
@@ -22605,7 +22606,7 @@ const now=Date.now();
         segCache.clear();baseNow=now;baseHour=hour;baseDay=day;
       }
       stopPreview221();
-      if(!fresh72()||!isShiny75(screen72())||!report72||report72.owner!==PCP.ugOwner(saveSnapshot)||!stamp72){refresh();add(panel,'div','等待本机存档同步');return}
+      if(!fresh72()||!isShiny75(screen72())||!report72||report72.owner!==PCP.ugOwner(saveSnapshot)||!stamp72||stamp72!==marketStamp578(saveSnapshot,now)){refresh();add(panel,'div','等待本机存档同步');return}
       const state=preview221={
         owner:PCP.ugOwner(saveSnapshot),stamp:stamp72,hour:baseHour,day:baseDay,seg:segIdx,
         onHour(){
@@ -22617,21 +22618,34 @@ const now=Date.now();
         }
       };
       state.hourTimer=setTimeout(()=>state.onHour(),3600000-now%3600000+25);
+      function valid(){
+        if(preview221!==state||panel.hidden||!section.isConnected||!isShiny75(screen72())||
+           state.owner!==PCP.ugOwner(saveSnapshot)||state.stamp!==stamp72)return false;
+        const t=Date.now();
+        if(Math.floor(t/3600000)!==state.hour){state.onHour();return false}
+        if(!fresh72()){
+          // A normal save can be in flight. Resume only on a matching refresh.
+          state.update=()=>{if(preview221===state&&fresh72())start(state.seg,force)};
+          panel.textContent='等待本机存档同步';return false;
+        }
+        if(state.stamp!==marketStamp578(saveSnapshot,t)){refresh72();return false}
+        return true;
+      }
       const from=baseNow+segIdx*SEG_MIN*60000,until=from+SEG_MIN*60000;
       const cached=segCache.get(segIdx);
       if(cached&&cached.now===from&&cached.until===until&&now<until){show(cached);return}
       if(!force&&segIdx===0&&B?.storage?.local){
-        try{
-          const idle=(await B.storage.local.get('pcpMarket221Idle'))?.pcpMarket221Idle;
-          if(idle?.owner===state.owner&&idle.hour===state.hour&&idle.stamp===state.stamp&&Array.isArray(idle.data?.rows)&&idle.data.until>=until){
-            const sliced={...idle.data,now:from,until,rows:idle.data.rows.filter(r=>r.at<until&&r.end>from)};
-            segCache.set(0,sliced);show(sliced);return;
-          }
-        }catch(err){swallow588('trade.forecast',err)}
+        let idle;
+        try{idle=(await B.storage.local.get('pcpMarket221Idle'))?.pcpMarket221Idle}
+        catch(err){swallow588('trade.forecast',err)}
+        if(!valid())return;
+        if(idle?.owner===state.owner&&idle.hour===state.hour&&idle.stamp===state.stamp&&Array.isArray(idle.data?.rows)&&idle.data.now<=from&&idle.data.until>=until){
+          const sliced={...idle.data,now:from,until,rows:idle.data.rows.filter(r=>r.at<until&&r.end>from)};
+          segCache.set(0,sliced);show(sliced);return;
+        }
       }
       panel.textContent='正在本机计算…';
-      function valid(){return preview221===state&&section.isConnected&&state.owner===PCP.ugOwner(saveSnapshot)&&state.stamp===stamp72&&isShiny75(screen72())}
-      const fail=msg=>{if(valid()){refresh();add(panel,'div',msg)}if(preview221===state)stopPreview221()};
+      const fail=msg=>{if(valid()){refresh();add(panel,'div',msg);stopPreview221()}};
       state.timeout=setTimeout(()=>fail('计算超时'),18000);
       try{
         const worker=await createPCPWorker('market221.js');
@@ -22642,7 +22656,6 @@ const now=Date.now();
           worker.terminate();clearTimeout(state.timeout);
           if(!valid())return;
           if(data?.error){fail(data.error);return}
-          if(Math.floor(Date.now()/3600000)!==state.hour){state.onHour();return}
           if(!data||data.now!==from||data.until!==until||data.until<=Date.now()||!Array.isArray(data.rows)){
             fail('时段已变化，请重新计算');return;
           }
