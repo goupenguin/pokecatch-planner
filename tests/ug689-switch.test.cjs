@@ -11,8 +11,9 @@ function load(dir){
   PCC.setData({species});
   return {C:PCC,plan:PCTeamSwitch630.planEventOps};
 }
-const baseline=process.env.PCP_BASE689&&load(process.env.PCP_BASE689);
-const current=load(path.resolve(__dirname,'..'));
+const sample=process.argv.includes('--sample');
+const baseline=!sample&&process.env.PCP_BASE689&&load(process.env.PCP_BASE689);
+const current=load(sample&&process.env.PCP_SAMPLE689||path.resolve(__dirname,'..'));
 const {C}=current,all=Object.keys(species.sp).map(Number);
 const exclusion=(a,b)=>C.megaPair(a,b)||C.RULES.APART.some(([id,others])=>
   a===id&&others.includes(b)||b===id&&others.includes(a));
@@ -103,6 +104,23 @@ function measure(engine,cases,reps,validate=false){
   const used=process.cpuUsage(cpu);
   return {calls,checked,gestures,ms:performance.now()-t,cpu:(used.user+used.system)/1000,signature};
 }
+// Keep each engine in its own process for timing. A shared call site can
+// otherwise optimize for the first implementation even on identical input.
+const jobs=[['combined',rows,100]];
+if(process.argv.includes('--perf'))for(const key of new Set(rows.map(r=>r.key)))
+  jobs.push([key,rows.filter(r=>r.key===key),key==='daily'?24:key==='bloc'?120:600]);
+if(sample){
+  const scale=Number(process.env.PCP_SCALE689||1);
+  assert(Number.isSafeInteger(scale)&&scale>0);
+  measure(current,rows,1,true);
+  const values={};
+  for(const [name,list,reps] of jobs){
+    measure(current,list,Math.max(2,Math.floor(reps*scale/5)));
+    values[name]=measure(current,list,reps*scale);
+  }
+  console.log(JSON.stringify(values));
+  return;
+}
 // The same proposal can be used to verify a visible editor and saved receipt.
 // Reordering a full main party must not mutate either of those inputs.
 const got=measure(current,rows,1,true);
@@ -125,15 +143,35 @@ if(baseline){
   const old=measure(baseline,rows,1,true);
   assert.equal(old.gestures,got.gestures);
   console.log('one pass',JSON.stringify({old,got}));
-  const med=xs=>xs.toSorted((a,b)=>a-b)[Math.floor(xs.length/2)];
+  const med=xs=>{
+    const sorted=xs.toSorted((a,b)=>a-b),mid=sorted.length>>1;
+    return sorted.length%2?sorted[mid]:(sorted[mid-1]+sorted[mid])/2;
+  };
+  const isolated=process.argv.includes('--isolated'),runs=[[],[]];
+  if(isolated){
+    const {execFileSync}=require('node:child_process');
+    const args=[__filename,'--sample',...(process.argv.includes('--perf')?['--perf']:[])];
+    for(const i of [0,1,1,0,0,1,1,0,0,1,1,0]){
+      const text=execFileSync(process.execPath,args,{windowsHide:true,encoding:'utf8',
+        env:{...process.env,PCP_SAMPLE689:i?'':process.env.PCP_BASE689}});
+      runs[i].push(JSON.parse(text.trim().split('\n').at(-1)));
+    }
+  }
   function report(name,list,reps){
-    const engines=[baseline,current],results=[[],[]];
-    for(const e of engines)measure(e,list,Math.max(2,Math.floor(reps/5)));
-    for(const i of [0,1,1,0,0,1,1,0,0,1])results[i].push(measure(engines[i],list,reps));
+    const engines=[baseline,current],results=runs.map(series=>series.map(r=>r[name]));
+    if(isolated){
+      reps*=Number(process.env.PCP_SCALE689||1);
+      for(const r of results.flat()){
+        assert.equal(r.gestures,results[0][0].gestures);
+        assert.equal(r.signature,results[0][0].signature);
+      }
+    }else{
+      for(const e of engines)measure(e,list,Math.max(2,Math.floor(reps/5)));
+      for(const i of [0,1,1,0,0,1,1,0,0,1])results[i].push(measure(engines[i],list,reps));
+    }
     const pair=k=>results.map(xs=>+med(xs.map(r=>r[k])).toFixed(2)),time=pair('ms');
     console.log(name,JSON.stringify({reps,calls:pair('calls'),legal:pair('checked'),ms:time,cpu:pair('cpu'),ratio:+(time[1]/time[0]).toFixed(3)}));
   }
-  report('combined',rows,100);
-  if(process.argv.includes('--perf'))for(const key of new Set(rows.map(r=>r.key)))report(key,rows.filter(r=>r.key===key),key==='daily'?24:key==='bloc'?120:600);
+  for(const job of jobs)report(...job);
 }
 console.log('PASS',rows.length,'edits, legal teams, exact saved order and retained members',got.gestures,'gestures');

@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|UG689-L|UG689 自动换队 步骤规划 六人队 地区 好友 合法性 性能|chrome/team-switch630.js chrome/calc.js chrome/app.js|tests/ug689-lineups.test.cjs tests/ug689-switch.test.cjs tests/ug689-switch.ui.cjs tests/plan671-pairs.ui.cjs QA-UG689-L.md|
 |REM705|PLAN693 44 提醒 周二 轮换 换日 夏令时 孵蛋 闹钟 同刻 重复写入 通知 读档|chrome/bg.js chrome/game.js chrome/reminders.js|tests/rem705-calendar.test.cjs tests/rem705-banner.ui.cjs tests/rem705-controls.ui.cjs tests/idle518.test.cjs QA-REM705.md|
 |SW706|糖厂 糖果工厂 对战塔 自动换人 自动替换 奖励|chrome/game.js chrome/tower.js chrome/evtworker.js|tests/sw706.test.cjs tests/sw706.ui.cjs QA-SW706.md|
 |UG689-K|UG689 地下 好友支援 出借 跨队替补 排列 站位 时间 血量 性能|chrome/calc.js chrome/compute.js|tests/ug689-reserves.test.cjs tests/ug689-plates.test.cjs tests/ug689-switch.ui.cjs QA-UG689-K.md|

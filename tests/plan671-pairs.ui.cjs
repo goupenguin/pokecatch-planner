@@ -42,10 +42,12 @@ async function run(browser){
     },raw);
     await p.click('#tabs button[data-t="raids"]');
     const fold=p.locator('details[data-fold="diancie108"]'),output=p.locator('[data-result108]');
-    await fold.waitFor({state:'attached'});
+    // The comparison is mounted by the outer fold when the player opens it.
     for(const key of ['raidRules86','diancie108']){
       const d=p.locator('details[data-fold="'+key+'"]');
+      await d.waitFor({state:'attached'});
       if(!await d.evaluate(el=>el.open))await d.locator(':scope > summary').click();
+      await p.locator('details[open][data-fold="'+key+'"]').waitFor();
     }
     await p.click('[data-diancie103]');
     await p.waitForFunction(()=>document.querySelector('[data-result108]')?.textContent.includes('另一地区'));
@@ -76,6 +78,12 @@ async function run(browser){
       PCP_APP.setSnap(s,'test671');
     });
     await p.waitForFunction(()=>!document.querySelector('[data-result108]')?.textContent.includes('另一地区'));
+    assert.equal(await output.locator('section').count(),0);
+    assert.equal(await p.locator('[data-diancie103]').textContent(),'比较六人队');
+    await p.click('[data-diancie103]');
+    await p.waitForFunction(()=>document.querySelectorAll('[data-result108] section').length===5);
+    assert.doesNotMatch(await output.innerText(),/另一地区|87 级/);
+    assert.match(await output.innerText(),/100 级/);
     assert.deepEqual(errors,[]);
     console.log('PASS PLAN671',name,'3 sizes, training cost, five pairs, eight targets, changed region cleared stale results');
   }catch(e){console.error(errors.slice(0,4),await p.evaluate(()=>document.querySelector('[data-result108]')?.innerText.slice(0,330)));throw e}
