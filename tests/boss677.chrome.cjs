@@ -4,12 +4,12 @@
 const pw=require(process.env.PCP_PLAYWRIGHT||'playwright'),fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const {spawn}=require('node:child_process'),{StringDecoder}=require('node:string_decoder');
 const {app,host,gameFile,document677}=require('./boss677.browser-fixture.cjs');
-const root=path.resolve(process.env.PCP_DIST633||'dist/boss677'),ext=path.resolve(process.env.EXT669||'chrome');
+const root=path.resolve(process.env.PCP_SHOTS||process.env.PCP_DIST633||'dist/boss677'),ext=path.resolve(process.env.EXT669||'chrome');
 const has=x=>process.argv.includes(x),runtime=has('runtime'),packed=has('packed'),account=has('account');
 const timerOnly=has('timer'),blocked=has('blocked'),unknown=has('unknown');
 const probe=has('probe');
 const scriptURL=unknown?gameFile.replace('a1d85fb417','deadbeef00'):gameFile;
-const script=process.argv.includes('script'),mode=process.argv.includes('first')?'first':process.argv.includes('ten')?'10':'5';
+const script=process.argv.includes('script'),mode=has('fast')?'fast':process.argv.includes('first')?'first':process.argv.includes('ten')?'10':'5';
 const retry=process.argv.includes('retry'),abort=process.argv.includes('abort'),cancel=process.argv.includes('cancel'),live=process.argv.includes('live');
 const outage=process.argv.includes('outage'),tablet=process.argv.includes('tablet'),desktop=process.argv.includes('desktop');
 const [width,height]=desktop?[1280,800]:tablet?[820,1180]:[390,844];
@@ -24,7 +24,7 @@ const base=fs.mkdtempSync(path.join(root,'profile-'));
 const child=spawn(pw.chromium.executablePath(),['--headless=new','--no-first-run','--no-default-browser-check','--user-data-dir='+base,'--remote-debugging-pipe','--proxy-server=http://127.0.0.1:9','--disable-background-networking',...script?['--disable-extensions']:['--disable-extensions-except='+ext,'--load-extension='+ext],'about:blank'],{stdio:['ignore','ignore','ignore','pipe','pipe'],windowsHide:true});
 let next=0,buf='',body='',loadCount=0;const q=new Map(),decode=new StringDecoder('utf8'),errors=[];
 const call=(method,params={},sessionId)=>new Promise((ok,no)=>{
-  const id=++next,t=setTimeout(()=>{q.delete(id);no(Error(method+' timed out'))},method==='Page.navigate'?30000:12000);
+  const id=++next,t=setTimeout(()=>{q.delete(id);no(Error(method+' timed out'))},has('keep')?45000:method==='Page.navigate'?30000:12000);
   q.set(id,m=>{clearTimeout(t);m.error?no(Error(method+': '+m.error.message)):ok(m.result)});
   child.stdio[3].write(JSON.stringify({id,method,params,sessionId})+'\0');
 });
@@ -69,7 +69,7 @@ async function serve({requestId,request},id){
 }
 async function test(){
   const plain=has('plain');
-  body=document677({mode,live,retry,script,abort,packed,runtime,account,plain,chroma:has('shiny')}).replace(gameFile,scriptURL);
+  body=document677({mode,live,retry,script,abort,packed,runtime,account,plain,chroma:has('shiny'),berry:has('berry')}).replace(gameFile,scriptURL);
   const target=await until(async()=>(await tabs()).find(t=>t.url==='about:blank'),'initial tab');
   const setup=async targetId=>{
     const h=await attach(targetId);
@@ -79,6 +79,19 @@ async function test(){
   };
   const g=await setup(target.targetId);
   await g.send('Page.navigate',{url:host});
+  if(has('keep')){
+    assert(runtime&&live);g.tabId=target.targetId;
+    const find=async()=>{
+      const x=(await tabs()).find(t=>t.targetId!==g.tabId&&(script?t.url==='about:blank':t.url.includes('/away310.html')));
+      if(!x)return;
+      const h=await attach(x.targetId);h.tabId=x.targetId;
+      await h.send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
+      return h;
+    };
+    await require('./away690.live.cjs')({g,wait,until,mode,has,find,loads:()=>loadCount,tag:label,
+      active:t=>t.js('!document.hidden'),activate:t=>call('Target.activateTarget',{targetId:t.tabId})});
+    assert.deepEqual(errors,[]);return;
+  }
   const btn=timerOnly&&!unknown?'[...document.querySelectorAll("[data-pcp=boss-live] button")].find(e=>e.textContent==="只计时")':
     '[...document.querySelectorAll("[data-pcp=boss-live] button")].find(e=>e.textContent.includes("筛选"))';
   await wait(2300);

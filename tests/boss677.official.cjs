@@ -8,11 +8,18 @@ const {client}=require('./client673.cjs');
 const read=f=>fs.readFileSync('chrome/'+f,'utf8');
 const file=process.env.PCP_OFFICIAL677||path.join(process.env.PCP_DIST633||'dist/boss677','public-06354-app.js');
 const day=Date.parse('2026-12-29T10:21:02+08:00');
-function official(){
+function official(withFriend=false){
   assert.equal(client(file).id,'06354');
   const {win:A,storage}=loadOfficialBundle(file,{instrument(src){
     for(const marker of ['offline:dr,zonePool','g(Be)&&h++,Be.type==="victory"'])assert.equal(src.split(marker).length,2);
-    return src.replace('offline:dr,zonePool','newPage677:()=>{jr=null},offline:dr,zonePool')
+    if(withFriend){
+      // The shared harness normally truncates the UI section before FriendLend.
+      // Include the client's own copy resolver for active guest comparisons.
+      const a=src.indexOf('Rs.FriendLend=function()'),b=src.indexOf(',function(){const a=Rs.ADMIN_FILES',a);
+      assert(a>0&&b>a);
+      src=src.replace(',Rs.Sfx=new Proxy',()=>','+src.slice(a,b)+',Rs.Sfx=new Proxy');
+    }
+    return src.replace('offline:dr,zonePool','newPage677:(anchor=null)=>{jr=anchor},offline:dr,zonePool')
       .replace('g(Be)&&h++,Be.type==="victory"','Rs.observe677?.(Be,u-fs-v+1),g(Be)&&h++,Be.type==="victory"');
   }});
   const {Game:G,Adventure:B,LegendZones:L}=A;
@@ -42,9 +49,9 @@ function official(){
     G.setClock(null);assert(x.adv.zone,'already out '+id);
     return x;
   }
-  function cold(raw,ms,trace=false){
+  function cold(raw,ms,trace=false,anchor){
     const data=JSON.parse(raw),id=data.adv.zone.foe??data.adv.zone.id;
-    B.newPage677();G.time=()=>data.lastTick+ms;
+    B.newPage677(anchor);G.time=()=>data.lastTick+ms;
     storage.clear();storage.setItem(A.CONFIG.SAVE_KEY,raw);
     G.load();B.ensure();
     const events=[];let balls=0,elapsed=null;
@@ -73,13 +80,15 @@ function worker(){
   c.importScripts=()=>{};
   run(read('away306.js'));
   run('const observe677=Adventure.observeAway;Adventure.observeAway=(e,at)=>{if(self.trace)trace.push([at-self.start,e.type,e.enemy?.id,e.damage,e.move?.key,e.success,e.prob]);observe677(e,at)}');
-  return (raw,minutes,first=false,trace=false,safe685=false)=>{
+  const predict=(raw,minutes,first=false,trace=false,safe685=false,anchor690)=>{
     output=null;c.trace=trace?[]:null;c.start=JSON.parse(raw).lastTick;
     const z=JSON.parse(raw).adv.zone;
-    c.onmessage({data:{raw,window310:minutes,first,safe685,chroma685:z.chroma===2?global.PCC.awayChroma685(z.id,z.foe??z.id):null}});
+    c.onmessage({data:{raw,window310:minutes,first,safe685,anchor690,chroma685:z.chroma===2?global.PCC.awayChroma685(z.id,z.foe??z.id):null}});
     assert(output&&!output.error,output?.error||'no response');
-    return {id:output.target,balls:output.balls,elapsed:output.elapsed,events:c.trace};
+    return {id:output.target,balls:output.balls,elapsed:output.elapsed,events:c.trace,...(output.shots?{shots:output.shots}:{})};
   };
+  predict.message=data=>{output=null;c.trace=null;c.onmessage({data});return JSON.parse(JSON.stringify(output))};
+  return predict;
 }
 function verify(ref,sim,detail){
   assert.equal(sim.id,ref.id);assert.equal(sim.balls,ref.balls,detail+' throws');

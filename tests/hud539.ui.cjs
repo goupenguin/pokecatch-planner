@@ -8,6 +8,13 @@ if(source!=='working')process.env.CHROME515=source;
  const browser=await play[engine].launch();
  try{
   await setup(browser,viewport,async page=>{
+   // This suite exercises both expanded layouts. Open the temporary team
+   // clock first, as a player would. HUD694 covers the default placement.
+   const clock=page.locator('[data-pcp=minbar].mini .pcp-mini-time');
+   if(source==='working'){
+     await clock.waitFor({state:'visible'});
+     await clock.click();
+   }
    await page.waitForFunction(()=>window.__pcpWild?.next&&document.querySelector('[data-pcp=wildmod] b'));
    await page.waitForTimeout(2900);
    const bar=page.locator('[data-pcp=minbar]');
@@ -141,7 +148,18 @@ if(source!=='working')process.env.CHROME515=source;
     await lead.click({trial:true,timeout:1800});
     await bar.locator('[data-pcp=hud-count]').evaluate(b=>b.click());
     await page.waitForFunction(()=>!document.querySelector('[data-pcp=wildmod]')?.offsetWidth);
-    assert.equal(await bar.evaluate(el=>el.style.maxHeight),'','release the automatic height limit');
+    // A wrapped search row plus the new filters can also need a limit in
+    // medium mode. Verify the buttons remain accessible, and that the limit
+    // actually goes away when the viewport has room again.
+    if(await bar.evaluate(el=>!!el.style.maxHeight)){
+      assert(await bar.evaluate(el=>el.scrollHeight>el.clientHeight),'automatic cap only when content overflows');
+      await page.locator('[data-qtab679=surplus]').click({trial:true,timeout:2000});
+      const original=page.viewportSize();
+      await page.setViewportSize({width:original.width,height:original.height+900});
+      await page.waitForFunction(()=>!document.querySelector('[data-pcp=minbar]')?.style.maxHeight);
+      assert.equal(await bar.evaluate(el=>el.style.maxHeight),'','release the automatic height limit');
+      await page.setViewportSize(original);
+    }
     await lead.click({trial:true,timeout:1800});
    }
    const guarded=await page.evaluate(()=>{
