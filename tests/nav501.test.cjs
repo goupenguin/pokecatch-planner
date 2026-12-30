@@ -332,6 +332,8 @@ function createHarness(gameSrc, opts = {}) {
     clearTimeout(id) { return ctx.window.clearTimeout(id); },
     navigator: { onLine: true },
     document,
+    qs588: selector=>document.querySelector(selector),
+    swallow588(_where,error){throw error},
     getComputedStyle: () => ({ visibility: 'visible', display: 'block', opacity: '1' }),
     localStorage: {
       getItem: k => (ls.has(k) ? ls.get(k) : null),
@@ -350,6 +352,7 @@ function createHarness(gameSrc, opts = {}) {
     dead: () => false,
     paused: false,
     pureAFK: false,
+    deepIdleActive583: false,
     queueReady: true,
     conflict103: () => false,
     conflictMsg103: 'conflict',
@@ -434,6 +437,9 @@ function createHarness(gameSrc, opts = {}) {
 
   // Load exact slices from game.js: control20/autoTake/autoFree, readRawWildLive..wildTakeover, wildLockTick, casinoHold164, routeSession108, capture441.
   const code = [
+    'const rawTimers588=new Set(),stopped588=false;',
+    gameSrc.includes('function rawTimer588(')?sliceBetween(gameSrc, 'function rawTimer588(', 'function rawFrame588('):'',
+    gameSrc.match(/^function stopWildFastTimer\(\).*$/m)?.[0]||'',
     sliceBetween(gameSrc, 'const AUTO={who:', 'let tickClockAFK='),
     sliceBetween(gameSrc, 'function wildFresh(){', '// 0.4.24（POK-17）+ 0.4.26 修复'),
     sliceBetween(gameSrc, 'function wildLockTick(){', 'function targets212('),

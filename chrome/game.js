@@ -4388,7 +4388,7 @@ function snipeRows(s,res,now){
     const encounter=observed||steps.slice().reverse().find(x=>x.battle===at&&!!x.shiny===!item.normal506&&(!seen||x.when>=seen.seenBattleAt));
     const actualId=actual?.i??observed?.battleEnemyId??encounter?.enemy??seen?.seenEnemy;
     if(status==='pending'&&item.normal506)reason=reason||'普通目标缺少入箱回执';
-    else if(status==='pending')reason=actualId?'已见异色，未确认投球或收取结果。重复捕获可能直接转糖。':'未记录到本次野生异色，出现与捕获均待确认。';
+    else if(status==='pending')reason=actualId?'已见异色，未确认投球或收取结果。重复异色可能已换成经验糖。':'未记录到本次野生异色，出现与捕获均待确认。';
     const report={target:item.ci,targetRoute:item.nm||null,actualId,encounterCh:encounter?.ch??seen?.seenCh??null,
       encounterNode:encounter?.node??seen?.seenNode??null,encounterNodeName:encounter?.nodeName??seen?.seenNodeName??null,
       phase:seen?.seenPhase??encounter?.phase??null,buffs:seen?.seenBuffs??encounter?.buffs??null,steps,
@@ -4427,7 +4427,7 @@ function saveSnipeResults(s,res,now){
     for(const r of [...rows,...log]){
       if(!r)continue;
       const k=(r.normal506?'n/':'')+r.at+'/'+r.id,prev=kept.get(k);
-      if(!prev||prev.status!=='caught'&&r.status==='caught')kept.set(k,r.status==='uncaught'?{...r,status:'pending',reason:'旧记录缺少捕获回执，可能已转糖。'}:r);
+      if(!prev||prev.status!=='caught'&&r.status==='caught')kept.set(k,r.status==='uncaught'?{...r,status:'pending',reason:'旧记录缺少捕获回执，可能已换成经验糖。'}:r);
     }
     const list=[...kept.values()].sort((a,b)=>b.when-a.when).slice(0,50);
     await api.storage.local.set({[key]:list});
@@ -4652,11 +4652,69 @@ function tryRescue(head,s,now,reason='原目标窗口变化'){
   wildLast=0;
   return true;
 }
+const nearby690={};
+let huntTeams690,huntLoading690;
+function tryNearby690(){
+  const s=saveSnapshot,q=wildLockQueue;
+  if(!s?.seed||s.lockOnly||!q?.prefs?.length||!PCP.autoPref(q,s).autoPriority441||!wildData||!wildSpecies||!huntRates||
+    paused||dead()||document.hidden||navigator.onLine===false||saveApplied!==saveSequence||!tabOwner.tick()||
+    wildNav||huntBusy||travelling||travellingHome105||stoneBusy106()||s.rst?.battleShiny||s.rst?.why||
+    wildLock&&(wildLock.smart690||wildLock.seenBattleAt||wildLock.at-s.wildN<32||wildLockRec?.status!=='free')||
+    hunt&&(hunt.owner!==JSON.stringify(s.seed)||!autoMayYield106()||PCP.unlockRule(s,hunt.id)))return false;
+  if(huntTeams690===undefined){
+    huntLoading690??=loadDataOnce('endgame565').then(v=>v||null,()=>null).then(v=>{
+      huntTeams690=v;
+      // Loading can finish after a pause, an account change or a manual edit.
+      // Go through the regular eligibility checks against the current save.
+      if(!dead()&&!paused&&!document.hidden&&s.seed.since===saveSnapshot?.seed?.since&&s.seed.id===saveSnapshot?.seed?.id)huntTick();
+    }).catch(err=>swallow588('wild.recheck',err));
+    return false;
+  }
+  const now=Date.now();
+  // The same immutable save can be delivered by several page events.
+  if(nearby690.snap===s&&nearby690.queue===q&&now<nearby690.until&&now>=nearby690.time)return false;
+  const data={wild:wildData,species:wildSpecies,capture:huntRates,evo:huntEvo,endgame565:huntTeams690,wx:window.__pcpWX};
+  if(nearby690.rejected?.snapshot!==s)nearby690.rejected=null;
+  const result=PCP.nearWild690(s,data,q,now,nearby690);
+  if(!result){
+    nearby690.snap=s;nearby690.queue=q;nearby690.time=now;
+    nearby690.until=Math.min(now+5000,(Math.floor(now/3600000)+1)*3600000,
+      ...Object.values(s.buffs||{}).filter(b=>b?.until>now).map(b=>b.until));
+    return false;
+  }
+  if(saveSnapshot!==s||q!==wildLockQueue||!wildFresh()||window.__pcpFlow108?.blocked())return false;
+  const {lock,pick}=result;
+  const add=PCP.wildLockQueueAdd(q,lock,wildData,s,{now,automatic31:true});
+  if(!add.added||add.replaced||add.active?.at!==lock.at)return false;
+  if(hunt)huntStop('先抓沿途的异色',true);
+  const msg='全自动 · '+wildNm(pick.id)+' · '+(pick.miss?pick.reason:pick.info.reasons[0]||pick.reason);
+  persistWildLockQueue(add.queue,{rec:null,msg});
+  wildLast=0;return true;
+}
+// A temporary selection is dispensable until battle starts. Never remove a
+// player's own booking or release a sighting whose receipt is still pending.
+function retireNearby690(s,head,rec,now){
+  if(!head.smart690||!s?.seed||!s.rst||s.lockOnly||head.seed!==s.seed.since+':'+s.seed.id||
+    s!==saveSnapshot||head!==wildLock||s.rst.battleShiny||s.rst.battleWk===head.at||head.seenBattleAt||
+    head.at<s.wildN||wildNav||travelling||!wildFresh()||!tabOwner.tick())return false;
+  const unavailable=s.capture505?.on===false||s.capture505?.shiny===false||s.huntCapture===false||s.capture505?.full;
+  if(!unavailable&&rec?.status!=='drift_pause')return false;
+  const removed=PCP.wildLockQueueRemove(wildLockQueue,head.uid,wildData,s,{now,automatic31:true});
+  if(!removed.removed?.smart690)return false;
+  stopWildFastTimer();wildLast=0;
+  persistWildLockQueue(removed.queue,{rec:null,msg:unavailable?'全自动暂停，等待可以捕获异色':'路线已变化，全自动重新挑选目标'});
+  if(!unavailable){
+    // Do not immediately rebook a forecast that disagreed with the live route.
+    nearby690.rejected={snapshot:s,head};
+  }
+  return true;
+}
 function huntTick(){
   if(conflict103()||window.__pcpFlow108?.blocked())return;
 
   if(typeof queueReady!=='undefined'&&!queueReady)return;
   syncWishes();
+  if(tryNearby690())return wildLockTick(true);
   if(!hunt)return nextHunt();
   if(typeof wildLockQueue!=='undefined'&&!huntBusy&&!hunt.pending&&
      wildLockQueue.wishes?.some(w=>w.owner===hunt.owner&&w.id===hunt.id&&w.auto)&&
@@ -4815,7 +4873,7 @@ function wildLockTick(){
   wlLastTickSig=tickSig;
   wlStats.reconciles++;
   const fresh=wildFresh();
-  if(!rescued&&fresh&&S?.seed&&lock.rescue102&&lock.at-S.wildN<12&&lock.at>=S.wildN&&reviewNear306(lock,S,now))return wildLockTick(true);
+  if(!rescued&&fresh&&S?.seed&&lock.rescue102&&!lock.smart690&&lock.at-S.wildN<12&&lock.at>=S.wildN&&reviewNear306(lock,S,now))return wildLockTick(true);
   if(fresh&&S?.rst&&S.wildN>=lock.at-24&&S.wildN<=lock.at+2){
     const fight=S.rst.wildBattle&&S.rst.battleWk===lock.at;
     noteLockTrail(lock,S,fight?'观察到目标序号战斗':(lock.normal506?'距普通目标 ':'距闪光 ')+(lock.at-S.wildN+1)+' 只（未计回退）',now,fight?'battle':'near');
@@ -4823,7 +4881,7 @@ function wildLockTick(){
   if(wildNav&&fresh&&S?.rst&&!S.rst.battleShiny&&lock.at>=S.wildN-1&&lock.at-S.wildN<32){
     wlLastTickSig='';return;
   }
-  if(!lock.normal506&&!rescued&&fresh&&S?.rst&&!S.rst.battleShiny&&!wildNav&&lock.at>=S.wildN-1&&lock.at-S.wildN<32&&
+  if(!lock.normal506&&!lock.smart690&&!lock.candy561&&!rescued&&fresh&&S?.rst&&!S.rst.battleShiny&&!wildNav&&lock.at>=S.wildN-1&&lock.at-S.wildN<32&&
      !PCP.autoPref(wildLockQueue,S).off){
     const ch=wlFindCh(lock.ci,lock.reg,lock.label);
     const guide=ch&&PCP.wildLockGuide(lock,S,ch,now);
@@ -4841,6 +4899,10 @@ function wildLockTick(){
       return drift}
   });
   if(!res)return;
+  if(lock.smart690&&!rescued&&fresh&&!res.changed&&!res.pendingUnlock&&retireNearby690(S,lock,res.rec,now)){
+    if(wildLock)return wildLockTick(true);
+    return huntTick();
+  }
   if(res.pendingUnlock){
     // A busy save worker may never catch up with rapid writes. Verify a
     // completed encounter directly, never authorize travel from this read.
@@ -4994,7 +5056,7 @@ window.__pcpWildLockHud=()=>{
     const takeover=rec?.status==='free'?PCP.wildEta(wildPace,rec.wait,now):null;
     const timing=timed?(eta?' · '+eta.text:' · 测速中'):'';
     const portrait=wildLock.formId||wildLock.id;
-    const backup102=wildLock.normal506?'普通 · ':wildLock.rescue102?'补闪 · ':'';
+    const backup102=wildLock.normal506?'普通 · ':wildLock.smart690?'全自动 · ':wildLock.rescue102?'补闪 · ':'';
     const next=wildLockQueue?.items?.find(x=>x&&x.at>wildLock.at);
     let following=after(wishes[0]);
     if(next){
@@ -7782,7 +7844,7 @@ body[data-pcp-dock694] #screen-team .pc-sticky{top:calc(var(--topbar-h,0px) + va
     const lock=rows.find(h=>h.wlActive);
     const recent=env.recent;
     if(recent&&now>=recent.when&&now-recent.when<180000&&!['takeover','handoff','drift_pause','guard','encountered'].includes(lock?.wlStatus)&&!(env.left>0&&env.left<=10)){
-      return (({caught:'✅ 已捕获 ',escaped:'未抓到 ',converted:'已转糖 ',landed:'已抓到 ',disabled:'未投球 ',missed:'⚠️ 未命中 '})[recent.status]||'🔎 记录不足 ')+recent.name;
+      return (({caught:'✅ 已捕获 ',escaped:'未抓到 ',converted:'已换经验糖 ',landed:'已抓到 ',disabled:'未投球 ',missed:'⚠️ 未命中 '})[recent.status]||'🔎 记录不足 ')+recent.name;
     }
     if(lock){
       if(lock.wlStatus==='encountered')return '✨ 闪光战斗中';
@@ -20980,52 +21042,56 @@ const now=Date.now();
     const key=WILD?.key||LIVE?.key,seed=snap?.seed;
     if(!W?.next||!key||!seed||!PCP.wildOrdinalInfo556)return null;
     const now=Date.now(),starfNow=PCP.huntActive?PCP.huntActive(snap,'shiny',now):null;
-    const mKey=[seed.since,seed.id,W.next.at,W.rate,W.done?1:0,starfNow?.until||0,!!nativeWildCap556,!!window.__pcpSP,snap.capture505?.on!==false?1:0,W.cur?.id??'',Math.floor(now/3600000),snap.mons?.length||0,W.next.left<=30?W.next.left:0].join('|');
-    if(wildOrdMemo556?.key===mKey)return wildOrdMemo556.val;
+    const mKey=[seed.since,seed.id,W.next.at,W.rate,W.done?1:0,starfNow?.until||0,!!nativeWildCap556,!!window.__pcpSP,snap.capture505?.on!==false?1:0,!!snap.capture505?.full,snap.capture505?.target||'',W.cur?.id??'',Math.floor(now/3600000),snap.mons?.length||0].join('|');
+    // Recheck route reachability only when the approach window changes.
+    const approach=W.next.left<=30&&W.next.left>=0?W.next.left:null;
+    if(wildOrdMemo556?.key===mKey&&(!wildOrdMemo556.val.ord?.impossible||wildOrdMemo556.approach===approach))return wildOrdMemo556.val;
     const R=PCP.mkRoll(key,seed.since,seed.id);
     if(!R)return null;
     const ord=PCP.wildOrdinalInfo556(R,W.next.at);
     const hits2=Number.isFinite(W.rate)&&W.rate>0?PCP.predictWildShinies(R,W.next.at+1,W.rate,1):[];
-    const next2=hits2[0]?{at:hits2[0].at,left:W.next.left+hits2[0].left}:null;
+    const next2=hits2[0]||null;
     const ord2=next2?PCP.wildOrdinalInfo556(R,next2.at):null;
     const base=+(WILD?.shinyRate||LIVE?.k?.SHINY_RATE||1/2048);
     const baseRate=PCP.wildRate(base,!!W.done,1);
     const starfOnly=!!(starfNow&&R('wild',W.next.at,0)>=baseRate);
     let deadCandyTop=null,deadCandyTotal=0,curCandyWhy='';
-    if(ord?.impossible&&WILD&&window.__pcpSP&&nativeWildCap556&&PCP.wildDeadCandy561&&snap.capture505?.on!==false){
+    if((ord?.impossible||W.cur)&&WILD&&window.__pcpSP&&nativeWildCap556&&PCP.wildDeadCandy561&&snap.capture505?.on!==false){
       try{
         const shot=PCP.wildCatcher505(snap,WILD,window.__pcpSP,nativeWildCap556,{R});
         if(W.cur){
           const curRes=shot(W.cur.id,W.next.at,now,W.reg||WILD.ch?.[W.ci]?.reg||'kanto',true,undefined,{ci:W.ci,nm:W.cur.nm||''});
           curCandyWhy=curRes?.why||'';
         }
-        const unlocked=Number.isInteger(snap.story?.unlocked)?snap.story.unlocked:999;
-        const registered=PCP.wildRegistered(window.__pcpSP,snap);
-        const shIdx=PCP.wildShinyIndex(snap);
-        const openRegs=[...new Set((WILD.ch||[]).filter(c=>c.i<=unlocked).map(c=>c.reg))];
-        const phaseOf=t=>PCP.wildPhaseAt(t,unlocked);
-        const wxOf=(ci,nm,indoor,t)=>PCP.wildSky(ci,nm,indoor,t,snap.roam,window.__pcpWX);
-        const tierOf=id=>+(window.__pcpSP?.sp?.[id]?.y||0);
-        const bctx=t=>PCP.wildBuffCtx({buffs:snap.buffs||{},dexHere:snap.dexHere||{},tierOf,linkSide:snap.linkSide||'',W:WILD,now:t});
-        const pred=PCP.predictWildRegions(R,snap.wildN,WILD,{
-          unlocked,buff:starfNow?2:1,phase:phaseOf(now),registered,shiny:snap.dexShiny||[],shinyState:shIdx,
-          regions:window.__pcpSP.regions||{},regs:openRegs,enterAt:now,period:0,light:true,wxOf,phaseOf,patternZone:snap.patternZone,buffOf:bctx
-        });
-        const candRows=[];
-        for(const rg of pred){
-          if(!rg.next||rg.next.at!==W.next.at)continue;
-          for(const entry of rg.maps||[]){
-            const fid=entry.formId??entry.id;
-            candRows.push({region:rg,entry,id:fid,part:entry.part,state:PCP.wildShinyState(fid,shIdx),shot:shot(fid,rg.next.at,now,rg.reg,true,undefined,entry)});
+        if(ord.impossible&&!snap.capture505?.full){
+          const unlocked=Number.isInteger(snap.story?.unlocked)?snap.story.unlocked:999;
+          const registered=PCP.wildRegistered(window.__pcpSP,snap);
+          const shIdx=PCP.wildShinyIndex(snap);
+          const openRegs=[...new Set((WILD.ch||[]).filter(c=>c.i<=unlocked).map(c=>c.reg))];
+          const phaseOf=t=>PCP.wildPhaseAt(t,unlocked);
+          const wxOf=(ci,nm,indoor,t)=>PCP.wildSky(ci,nm,indoor,t,snap.roam,window.__pcpWX);
+          const tierOf=id=>+(window.__pcpSP?.sp?.[id]?.y||0);
+          const bctx=t=>PCP.wildBuffCtx({buffs:snap.buffs||{},dexHere:snap.dexHere||{},tierOf,linkSide:snap.linkSide||'',W:WILD,now:t});
+          const pred=PCP.predictWildRegions(R,snap.wildN,WILD,{
+            unlocked,buff:starfNow?2:1,phase:phaseOf(now),registered,shiny:snap.dexShiny||[],shinyState:shIdx,
+            regions:window.__pcpSP.regions||{},regs:openRegs,enterAt:now,period:0,light:true,wxOf,phaseOf,patternZone:snap.patternZone,buffOf:bctx
+          });
+          const candRows=[];
+          for(const rg of pred){
+            if(!rg.next||rg.next.at!==W.next.at)continue;
+            for(const entry of rg.maps||[]){
+              const fid=entry.formId??entry.id;
+              candRows.push({region:rg,entry,id:fid,part:entry.part,state:PCP.wildShinyState(fid,shIdx),shot:shot(fid,rg.next.at,now,rg.reg,true,undefined,entry)});
+            }
           }
+          const dc=PCP.wildDeadCandy561(snap,WILD,window.__pcpSP,nativeWildCap556,{R,rows:candRows,shot,now,unlocked});
+          deadCandyTotal=dc.total;
+          deadCandyTop=dc.top[0]||null;
         }
-        const dc=PCP.wildDeadCandy561(snap,WILD,window.__pcpSP,nativeWildCap556,{R,rows:candRows,shot,now,unlocked});
-        deadCandyTotal=dc.total;
-        deadCandyTop=dc.top[0]||null;
       }catch(err){swallow588('wild.candy',err)}
     }
     const val={ord,next2,ord2,starfOnly,starfUntil:starfNow?.until||0,deadCandyTop,deadCandyTotal,curCandyWhy};
-    wildOrdMemo556={key:mKey,val};
+    wildOrdMemo556={key:mKey,approach,val};
     return val;
   }
   window.__pcpPaintWildNative556=()=>{
@@ -21043,7 +21109,7 @@ const now=Date.now();
     const capBuff=snap&&PCP.huntActive?PCP.huntActive(snap,'capture',now)?.key||'':'';
     const starfBag=+(snap?.items?.['starf-berry']||0),goldBag=+(snap?.items?.['golden-razz-berry']||0),razzBag=+(snap?.items?.['razz-berry']||0);
     const owner=snap&&PCP.ugOwner?PCP.ugOwner(snap):'';
-    const sig=[owner,W.next.at,W.ci,W.cur?.id??'',capBuff,meta.starfOnly?1:0,meta.starfUntil||0,meta.next2?.at??'',W.done?1:0,!!capMap,starfBag>0?1:0,goldBag>0?1:0,razzBag>0?1:0,meta.curCandyWhy||'',meta.deadCandyTotal||0,meta.deadCandyTop?.formId??''].join('|');
+    const sig=[owner,W.next.at,W.ci,W.cur?.id??'',snap?.capture505?.on!==false,!!snap?.capture505?.full,capBuff,meta.starfOnly?1:0,meta.starfUntil||0,meta.next2?.at??'',W.done?1:0,!!capMap,starfBag>0?1:0,goldBag>0?1:0,razzBag>0?1:0,meta.curCandyWhy||'',meta.deadCandyTotal||0,meta.deadCandyTop?.formId??''].join('|');
     if(!card){
       card=document.createElement('details');
       card.dataset.pcp='wild-native-guide';
@@ -21063,58 +21129,68 @@ const now=Date.now();
         }catch(err){swallow588('bridge.panel',err)}
       });
     }
+    const nextLeft=meta.next2?String(W.next.left+meta.next2.left):'';
     if(nativeWildSig556===sig){
       const leftEl=card.querySelector('[data-pcp-wleft]');
       const leftTxt=String(W.next.left);
       if(leftEl&&leftEl.textContent!==leftTxt)leftEl.textContent=leftTxt;
+      const later=card.querySelector('[data-pcp-wleft2]');
+      if(later&&later.textContent!==nextLeft)later.textContent=nextLeft;
       return;
     }
     nativeWildSig556=sig;
     const sp=window.__pcpSP?.sp||{},ord=meta.ord,needPct=(ord.need*100).toFixed(1)+'%';
     const curName=W.cur?((sp[W.cur.id]?.n)||('#'+W.cur.id))+(W.cur.myth?'（幻兽）':''):'当前章剩余野生格不足';
+    const esc561=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
     let curLine='';
     if(W.cur&&capMap&&snap){
-      if(ord.impossible&&meta.curCandyWhy==='candy'){
-        curLine='🍬 当前路线 '+curName+'：已集齐家族，不投球直接转 1 份同族经验糖（无视 '+needPct+' 门槛）';
+      if(snap.capture505?.on===false||snap.huntCapture===false){
+        curLine='游戏已关闭捕捉，开启后再核对这条路线。';
+      }else if(meta.curCandyWhy==='candy'){
+        curLine='🍬 '+esc561(curName)+' 已没有空位，重复异色会直接换同族经验糖，不投球。';
+      }else if(snap.capture505?.full){
+        curLine='PC 仓库已满，请先腾出一个空位。';
+      }else if(meta.curCandyWhy&&!['hit','escape'].includes(meta.curCandyWhy)){
+        curLine='当前路线 '+esc561(curName)+' · '+esc561(PCP.wildReason505(meta.curCandyWhy));
       }else{
         const odds=PCP.wildChance505(snap,W.cur.id,now,capMap,window.__pcpSP);
         if(Number.isFinite(odds)){
           const threshold=Math.pow(odds,.25);
           let shakes=0;while(shakes<4&&ord.rolls[shakes]<threshold)shakes++;
           const ok=shakes===4;
-          curLine='当前路线 '+curName+'：单球 '+(odds*100).toFixed(1)+'% '+(ok?'> 门槛 '+needPct+'（预计必抓）':'≤ 门槛 '+needPct+'（预计第 '+(shakes+1)+' 摇挣脱）');
+          curLine='当前路线 '+esc561(curName)+' · 单球 '+(odds*100).toFixed(1)+'% '+(ok?'> 门槛 '+needPct+'（预计能抓到）':'≤ 门槛 '+needPct+'（预计第 '+(shakes+1)+' 摇挣脱）');
         }
       }
     }
     const tone=ord.impossible?'#fca5a5':ord.need>=.6?'#fde68a':'#86efac';
     const dcTop=meta.deadCandyTop;
-    const esc561=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-    const badge=ord.impossible?(meta.deadCandyTotal>0?'必逃 · 🍬 可转糖 '+meta.deadCandyTotal+' 处':'超 90% 上限 · 必逃'):ord.need>=.75?'需金果':ord.need>=.6?'需蔓莓/金果':'常规可抓';
-    const next2Txt=meta.next2&&meta.ord2?'下期 #'+meta.next2.at+'（差 '+meta.next2.left+' 只）门槛 '+(meta.ord2.need*100).toFixed(1)+'%'+(meta.ord2.impossible?' 仍必逃':' 可抓'):'';
+
+    const badge=ord.impossible?(meta.deadCandyTotal>0?'投球抓不到 · 可换糖':'金果也抓不到'):ord.need>=.75?'需金果':ord.need>=.6?'需蔓莓/金果':'按路线判断';
+    const next2Txt=meta.next2&&meta.ord2?'下期 #'+meta.next2.at+'（差 <span data-pcp-wleft2>'+nextLeft+'</span> 只）门槛 '+(meta.ord2.need*100).toFixed(1)+'%'+(meta.ord2.impossible?' 金果也抓不到':' 还要核对路线'):'';
     const starfLeftMin=meta.starfUntil>now?Math.max(1,Math.ceil((meta.starfUntil-now)/60000)):0;
     const tips=[];
     if(ord.impossible){
-      if(dcTop)tips.push('🍬 <b>转糖止损：</b>去 '+esc561(dcTop.label)+'·第'+dcTop.part+'段 撞 <b>'+esc561(dcTop.name)+'</b>（'+esc561(dcTop.summary)+'）');
-      if(meta.starfOnly&&starfLeftMin)tips.push('⏳ 停刷约 '+starfLeftMin+' 分钟等星桃果到期可跳过此死号');
+      if(dcTop)tips.push('🍬 <b>换同族经验糖</b> · '+esc561(dcTop.label)+' 第 '+dcTop.part+' 段遇到重复的 <b>'+esc561(dcTop.name)+'</b>，不投球、不入包。'+esc561(dcTop.summary));
+      if(meta.starfOnly&&starfLeftMin)tips.push('⏳ 停刷约 '+starfLeftMin+' 分钟等星桃果到期，再核对下一只异色');
       else if(!meta.starfUntil&&starfBag>0)tips.push('⭐ 吃星桃果（余 '+starfBag+'）可在前面插入新闪点');
       if(next2Txt)tips.push('⏭ '+next2Txt);
     }else{
-      tips.push('💡 换高捕获率路线或等天气/昼夜'+(ord.need>=.75?'，配金果（余 '+goldBag+'）':ord.need>=.6?'，配蔓莓/金果':'')+'即可稳抓');
+      tips.push('💡 换高捕获率路线或等天气/昼夜'+(ord.need>=.75?'，配金果（余 '+goldBag+'）':ord.need>=.6?'，配蔓莓/金果':'')+'后再核对投球结果');
     }
     const wxShort=ord.impossible
-      ?'<b>过 1 小时或换天气会变吗？</b>不会（门槛 '+needPct+' 超金果 90% 上限，同序号新闪必逃）。'
-      :'<b>过 1 小时或换天气会变吗？</b>会（低于金果 90% 上限，换高捕获率物种即可抓）。';
+      ?'<b>等天气有用吗？</b> 同一序号用金色蔓莓果也抓不到。'
+      :'<b>等天气有用吗？</b> 有可能换成更容易抓的种类。';
     const wasOpen=card.open;
     card.innerHTML='<summary style="cursor:pointer;font-weight:700;color:'+tone+'">🎯 #'+W.next.at+'（差 <span data-pcp-wleft>'+W.next.left+'</span> 只）· 门槛 '+needPct+' · '+badge+'</summary>'
       +'<div style="margin-top:6px;display:flex;flex-direction:column;gap:4px;color:var(--text,#e5e7eb)">'
       +(curLine?'<div style="font-weight:600">'+curLine+'</div>':'')
       +tips.map(t=>'<div>'+t+'</div>').join('')
       +'<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:2px">'
-      +(ord.impossible&&meta.deadCandyTotal>0?'<button type="button" data-pcp-open-candy561="1" class="btn small" style="min-height:30px;padding:3px 10px;border-radius:7px;cursor:pointer">🍬 预约死号转糖（'+meta.deadCandyTotal+' 处）</button>':'')
+      +(ord.impossible&&meta.deadCandyTotal>0?'<button type="button" data-pcp-open-candy561="1" class="btn small" style="min-height:30px;padding:3px 10px;border-radius:7px;cursor:pointer">🍬 看换糖路线（'+meta.deadCandyTotal+' 处）</button>':'')
       +'<button type="button" data-pcp-open-wild556="1" class="btn small ghost" style="min-height:30px;padding:3px 10px;border-radius:7px;cursor:pointer">查看各图方案</button>'
       +'</div>'
       +'<details style="margin-top:2px;opacity:.82;font-size:11px"><summary style="cursor:pointer">'+wxShort+'（展开原理）</summary>'
-      +'<div style="margin-top:4px">每个野生序号固定 4 摇门槛（无果上限 60%、蔓莓 75%、金果 90%），单球 &gt; 门槛必抓否则必逃；已集齐异色家族重复不投球，直接转 1 份同族经验糖（低级 0 阶同名异色可直升野怪等级）。</div></details>'
+      +'<div style="margin-top:4px">每个野生序号固定 4 摇门槛（无果上限 60%、蔓莓 75%、金果 90%），捕获率要高于门槛。重复异色留不下时，游戏会给同族经验糖，或给符合条件的同名 0 阶异色直接升级。</div></details>'
       +'</div>';
     card.open=wasOpen;
   };
