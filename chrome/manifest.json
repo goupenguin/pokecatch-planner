@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "6.5.51",
-  "description": "快筛记住手输搜索，同组多只异色显示等级。换队按实际回执继续，减少重复计算",
+  "version": "6.5.52",
+  "description": "联盟和能量方块按实际队员复用已核实的战斗，地下好友支援保留逐个站位复核。",
   "permissions": [
     "alarms",
     "storage",
