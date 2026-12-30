@@ -11,9 +11,12 @@ function run(before,goal,swap=false){
    const [move]=planEventOps(a,b,by,{}, {legalTeam:()=>true,swap});
    if(!move)break;
    const {uid,to}=move,from=a.indexOf(uid);
-   assert(to>=0&&to<a.length&&b.includes(uid)&&to!==from);
-   if(from<0){
-     assert(!b.includes(a[to]),'do not remove a wanted member');
+   assert(to>=0&&to<a.length);
+   if(move.type==='remove'){
+     assert(swap&&from===to&&!b.includes(uid),'only an outgoing party member may leave');
+     a.splice(from,1);a.push('');
+   }else if(from<0){
+     assert(b.includes(uid)&&!b.includes(a[to]),'do not remove a wanted member');
      if(!a[to])assert.equal(a.indexOf(''),to,'append must use first empty slot');
      a[to]=uid;
    }else if(swap){
@@ -21,6 +24,8 @@ function run(before,goal,swap=false){
    }else{
      a.splice(from,1);a.splice(to,0,uid);
    }
+   if(move.type==='move')assert.notEqual(to,from);
+   for(const u of before.map(String))if(b.includes(u))assert(a.includes(u));
    if(move.expected)assert.deepEqual(a,move.expected);
    assert(++count<=b.length*2,'must converge');
  }

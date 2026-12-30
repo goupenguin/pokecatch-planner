@@ -14,7 +14,7 @@ function receiver(){
     let saveTimer97,saveBusy=true,savePending,saveCurrent,saveApplied=0,saveSequence=0,saveFallback=false,
       saveFailures20=0,saveError20='',failedRaw200,failCount200,paused=false,pureAFK=false,nightStats={},
       saveObject,saveSnapshot,saveReason,saveSig,saveCalcSig,saveWild,saveLv,saveLvObservation,quietTeam34,
-      boxRevision522=0,lockBase=null,saveRaw,events=0,resync=0;
+      boxRevision522=0,lockBase=null,saveRaw,events=0,resync=0,feedBusy576=false,deferredSaveReady680=false;
     const globalThis={browser:{storage:{local:{set(){}}}}};
     const window={dispatchEvent:e=>{events++}},eggSource422=s=>s,undergroundSnap106=s=>({...s});
     const offerSave=(why,force)=>{if(why!=='resync'||!force)throw Error(why);resync++};
