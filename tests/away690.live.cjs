@@ -21,6 +21,22 @@ module.exports=async({g,wait,until,mode,has,find,loads,active,activate,tag})=>{
   if(has('shiny'))assert.match(await gameText(),/异色首领每球 1%/);
   await g.shot('away690-'+tag+'-start');
   assert(await g.js('!'+start+'.disabled'));
+  if(has('compare')){
+    const selector='document.querySelector("[data-pcp=away-compare]")';
+    await g.click(selector+'.closest("details").querySelector("summary")');
+    const before=await g.js('JSON.stringify([client677.Game.S.team,client677.Game.S.road,client677.Game.S.eventTeams])');
+    await g.click(selector);
+    await until(async()=>/比较了 .+ 只首发|未比完|暂不可用|加载失败|等待完整|超时|存档同步中/.test(await gameText()),'comparison',45000)
+      .catch(async e=>{throw Error(e.message+' / '+(await gameText()).slice(-300))});
+    const status=await gameText();console.log(status.slice(-290));
+    assert.match(status,/比较了 .+ 只首发/);
+    assert.doesNotMatch(status,/候选队未核实|换果会覆盖/);
+    assert.equal(before,await g.js('JSON.stringify([client677.Game.S.team,client677.Game.S.road,client677.Game.S.eventTeams])'));
+    assert.equal(loads(),1);
+    await g.js(selector+'.closest("details").querySelector("details").scrollIntoView({block:"center"})');
+    await g.shot('away690-'+tag+'-compare');
+    console.log('PASS lineup, team unchanged');return;
+  }
   if(has('blocked'))await g.js('window.open=()=>null');
   await g.js(`(()=>{
     const read=()=>JSON.parse(localStorage.getItem('gachamon-save-v1')||'{}');
@@ -29,6 +45,7 @@ module.exports=async({g,wait,until,mode,has,find,loads,active,activate,tag})=>{
     window.awayDiff690=()=>{
       const s=read(),keys=(a,b)=>[...new Set(Object.keys(a||{}).concat(Object.keys(b||{})))].filter(k=>JSON.stringify(a?.[k])!==JSON.stringify(b?.[k]));
       return JSON.stringify({changed:keys(hidden,s),adv:keys(hidden?.adv,s.adv),stats:keys(hidden?.stats,s.stats),
+        battle:keys(hidden?.adv?.battle,s.adv?.battle),roam:keys(hidden?.roam,s.roam),pension:keys(hidden?.pension,s.pension),
         delta:s.lastTick-hidden?.lastTick,modal:[...document.querySelectorAll('#modal-root.open,.cu-veil,.modal:not([hidden])')].map(m=>m.className)});
     };
   })()`);
@@ -46,6 +63,16 @@ module.exports=async({g,wait,until,mode,has,find,loads,active,activate,tag})=>{
     assert(await g.js("sessionStorage.getItem('pcp.away685')===null"));
   };
   await until(async()=>/不刷新|正在核对/.test(await helper()),'timer text');
+  if(has('interrupt')||has('netloss')||has('manual')){
+    await h.click('document.querySelector("button")');await wait(600);
+    if(has('manual'))await activate(g);
+    else if(has('netloss'))await g.js("window.dispatchEvent(new Event('offline'))");
+    else await g.js("window.dispatchEvent(new Event('pagehide'))");
+    if(!has('manual'))await h.click('document.querySelector("button")');
+    await until(async()=>/已停止/.test(await helper()),'interrupt stop',10000);
+    await assertGame();
+    console.log('PASS safe stop',tag);return;
+  }
   if(has('pause')||has('cancel')||has('conflict')){
     await h.click('document.querySelector("button")');await wait(2400);
     assert.match(await helper(),/已暂停|等待继续/);

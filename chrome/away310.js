@@ -180,6 +180,7 @@ async function runVisible690(host){
       info.textContent=d.detail+' 请保留两个标签页。';
       if(d.row){recent.unshift(d.row);recent.length=Math.min(3,recent.length);history.textContent=recent.join('\n')}
       const due=Math.max(hiddenAt+1300,d.at+(hit?d.elapsed+1600:1280));
+      let nextCheck=Date.now()+30000;
       for(;;){
         ensure(true);
         const seconds=Math.max(0,Math.ceil((due-Date.now())/1000));
@@ -191,6 +192,9 @@ async function runVisible690(host){
         clock.textContent=held&&!seconds?'等待继续':[Math.floor(seconds/60),seconds%60].map(n=>String(n).padStart(2,'0')).join(':');
         if(!held&&seconds===0)break;
         ensure(Date.now()-start<budget,'等待超时。');
+        if(Date.now()>=nextCheck){
+          await guard(false);await call('probe');nextCheck=Date.now()+30000;
+        }
         await sleep(Math.max(50,Math.min(1000,seconds?due-Date.now():1000)));
       }
       await guard(false);
