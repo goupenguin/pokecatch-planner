@@ -2864,7 +2864,7 @@ function wildCatcher505(s,W,species,capture,opt={}){
   return fn;
 }
 function wildReason505(why){
-  return ({random:'普通投球随机判定',silph:'缺少西尔佛检视镜，无法捕捉',devon:'缺少得文侦测镜，无法捕捉',off:'捕捉已关',target:'捕捉设置跳过',full:'满仓，无法投球',candy:'重复直接转糖',unknown:'条件不足，无法预判',hit:'预计能抓到',escape:'预计会挣脱'})[why]||'捕获条件待核实';
+  return ({random:'普通投球随机判定',silph:'缺少西尔佛检视镜，无法捕捉',devon:'缺少得文侦测镜，无法捕捉',off:'捕捉已关',target:'捕捉设置跳过',full:'满仓，无法投球',candy:'重复个体会换成经验糖，不入包',unknown:'条件不足，无法预判',hit:'预计能抓到',escape:'预计会挣脱'})[why]||'捕获条件待核实';
 }
 function wildShot480(s,id,now,capture,species){
   return wildChance505(s,id,now,capture,species,s.rst?.wildRate);
@@ -2904,7 +2904,7 @@ function wildPreflight505(lock,s,W,species,capture,now){
   if(lock.candy561){
     const shot=wildCatcher505(s,W,species,capture)(lock.formId||lock.id,at,time,lock.reg,true,undefined,lock);
     if(shot.why==='candy')return '';
-    return shot.why==='off'?'捕捉已关，无法触发转糖':'已不再触发重复转糖（'+wildReason505(shot.why)+'）';
+    return shot.why==='off'?'捕捉已关，无法换经验糖':'这次不会换经验糖（'+wildReason505(shot.why)+'）';
   }
   if(lock.normal506){
     const target=lock.formId||lock.id;
@@ -3551,7 +3551,7 @@ function ordinaryPlan506(s,W,species,wx,capture,queue,options={}){
       rows.push(row);
     }
   }
-  return {rows,scanned,timed:forecast.timed,why:rows.length?'':off.has('candy')?'当前重复个体会转糖。可检查游戏里的家族保留设置。':off.has('target')?'捕捉设置会跳过目标。':off.size?wildReason505(off.values().next().value):'所查范围内没有可投球并保留的目标'};
+  return {rows,scanned,timed:forecast.timed,why:rows.length?'':off.has('candy')?'重复个体会换成经验糖，无法多留一只。可检查游戏里的家族保留设置。':off.has('target')?'捕捉设置会跳过目标。':off.size?wildReason505(off.values().next().value):'所查范围内没有可投球并保留的目标'};
 }
 function ordinaryRecord506(s,at,lock){
   if(!Number.isSafeInteger(at)||s.wildN<=at||s.rst?.battleWk===at)return null;
@@ -3595,7 +3595,7 @@ function ordinaryStep506(lock,s,W,sp,ch,opt,now,who){
     }
     const result=wildProof505(lock,s,now);
     const msg={escaped:'已投 1 球，未抓到'+(Number.isFinite(lock.seenOdds)?' · 单球 '+Math.round(lock.seenOdds*1000)/10+'%':''),
-      converted:'重复转糖，没有新增个体',disabled:'捕捉关闭，未投球',landed:'已投球捕获，入箱待核'};
+      converted:'已换经验糖，没有新增个体',disabled:'捕捉关闭，未投球',landed:'已投球捕获，入箱待核'};
     return report('settled',msg[result]||'缺少同一次野生入箱记录','none',null,result||'pending');
   }
   const reset=lock.seenBattleAt?{seenBattleAt:null,seenEnemy:null,seenTag508:null,seenNode:null,seenOdds:null,seenShakes:null,seenThrows:null,seenCaught:null,seenWildN:null,seenOff:false}:null;
@@ -3649,6 +3649,7 @@ function wildLockNormalize(raw,wildData,snap){
     at,
     ...(['new','add'].includes(raw.normal506)?{normal506:raw.normal506,count506:Number.isSafeInteger(raw.count506)&&raw.count506>=0?raw.count506:null,requireCatch505:true}:raw.candy561===true?{candy561:true}:raw.requireCatch505===true?{requireCatch505:true}:{}),
     ...(raw.rescue102===true?{rescue102:true,alternates102:Array.isArray(raw.alternates102)?raw.alternates102.filter(Number.isSafeInteger).slice(0,3):[]}:{}),
+    ...(raw.smart690===true&&raw.rescue102===true&&raw.requireCatch505===true&&!raw.normal506&&!raw.candy561?{smart690:true}:{}),
     ...(Number.isInteger(raw.period)&&raw.period>=0&&raw.period<20?{period:raw.period}:{}),
     rate:Number.isFinite(+raw.rate)&&+raw.rate>0?+raw.rate:null,
     seenBattleAt:raw.seenBattleAt!=null&&Number.isFinite(+raw.seenBattleAt)&&+raw.seenBattleAt>0?+raw.seenBattleAt:null,
@@ -3733,9 +3734,9 @@ function wildLockReconcile(rawLock,snap,wildData,speciesData,opt){
     const isCandy=!!lock.candy561;
     return {status:'encountered',action:'none',unlock:false,reason:'',guide:{state:'done',left},
       lockPatch:{seenBattleAt:lock.seenBattleAt||now,armedWildN:at,...sighting},left:0,wait:0,gap:0,yieldAR:true,blockManualReset:true,
-      hudText:(isCandy?'🍬 死号转糖目标 ':'✨ 目标异色 ')+who+' 已出现！（战斗结算中）',
-      hudSub:place+' · '+(sighting.seenOff||lock.seenOff?'捕捉已关':isCandy?'不投球直接转同族经验糖':(sighting.seenShakes??lock.seenShakes)==null?'请留在本章等待结算':(sighting.seenShakes??lock.seenShakes)===4?'若投球，预计能抓到':'若投球，预计会挣脱'),
-      panelText:(isCandy?'死号转糖目标 ':'目标异色 ')+who+' 已出现，正在战斗结算中，请留在本章，结算后将自动解除锁定。'};
+      hudText:(isCandy?'🍬 重复异色 ':'✨ 目标异色 ')+who+' 已出现，等待结算',
+      hudSub:place+' · '+(sighting.seenOff||lock.seenOff?'捕捉已关':isCandy?'不投球、不入包，换同族经验糖':(sighting.seenShakes??lock.seenShakes)==null?'请留在本章等待结算':(sighting.seenShakes??lock.seenShakes)===4?'若投球，预计能抓到':'若投球，预计会挣脱'),
+      panelText:(isCandy?'换经验糖的重复异色 ':'目标异色 ')+who+' 已出现。请留在本章，结算后自动解除锁定。'};
   }
   if(caughtTarget||settledAfterSeen||settledAfterArmed){
     // Missing from the box is inconclusive even after a sighting (duplicate-to-candy).
@@ -3744,7 +3745,7 @@ function wildLockReconcile(rawLock,snap,wildData,speciesData,opt){
     const chance=Number.isFinite(lock.seenOdds)?' · 目击时单球 '+Math.round(lock.seenOdds*1000)/10+'%':'';
     const result=caughtTarget?'✅ 已捕获 '+spName(+caughtMon.i):({
       escaped:'未抓到 '+actual+' · 已投 1 球，挣脱了'+chance,
-      converted:lock.candy561?'🍬 转糖完成 '+actual+' · 死号止损，未投球直接转同族经验糖':actual+' · 未投球，重复转糖',
+      converted:lock.candy561?'🍬 已换经验糖 '+actual+' · 未投球，未入包':actual+' · 未投球，已换经验糖',
       landed:actual+' · 已投球捕获，入箱待核',
       disabled:actual+' · 捕捉关闭，未投球'
     })[outcome]||('🔎 '+(settledAfterSeen?'已遇到 '+actual+'，缺少单次投球记录'+chance:who+' 出现与捕获待确认'));
@@ -3979,6 +3980,8 @@ function wildLockQueueNormalize(raw,wildData,snap,fallbackLock){
   }
   const prefs=(Array.isArray(raw?.prefs)?raw.prefs:[]).filter(p=>typeof p?.owner==='string').map(p=>({
     owner:p.owner,off:p.off===true,...(p.off!==true&&p.autoPriority441===true?{autoPriority441:true}:{}),
+    ...(Number.isSafeInteger(p.skipAt690)&&p.skipAt690>=0?{skipAt690:p.skipAt690}:{}),
+    ...(Array.isArray(p.skipped690)?{skipped690:p.skipped690.filter(x=>Number.isSafeInteger(x)&&x>=0).slice(-20)}:{}),
     skip:autoTargets.filter(id=>Array.isArray(p.skip)&&p.skip.includes(id))}));
   return {v:1,updatedAt,items,...(Number.isSafeInteger(raw?.edit31)&&raw.edit31>0?{edit31:raw.edit31}:{}),...(Number.isSafeInteger(raw?.closed31)&&raw.closed31>0?{closed31:raw.closed31}:{}),...(prefs.length?{prefs}:{}),...(wishes.length?{wishes}:{})};
 }
@@ -4052,7 +4055,12 @@ function wildLockQueueRemove(rawQueue,uidOrAt,wildData,snap,opt){
   const nextItems=q.items.slice();
   const removed=nextItems.splice(idx,1)[0];
   const sorted=wildLockQueueTagStatus(wildLockQueueSort(nextItems));
-  const nextQueue={...q,updatedAt:now,items:sorted,...(opt.automatic31?{}:{edit31:Math.max(now,(q.edit31||0)+1)})};
+  let nextQueue={...q,updatedAt:now,items:sorted,...(opt.automatic31?{}:{edit31:Math.max(now,(q.edit31||0)+1)})};
+  if(!opt.automatic31&&snap?.seed&&removed.seed===snap.seed.since+':'+snap.seed.id&&autoPref(q,snap).autoPriority441){
+    const pref=autoPref(q,snap);
+    const skipped690=[...new Set([...(pref.skipped690||[]),pref.skipAt690])].filter(x=>x>=snap.wildN&&x!==removed.at).slice(-20);
+    nextQueue=setAutoPref(nextQueue,snap,{skipAt690:removed.at,skipped690});
+  }
   const nextActive=wildLockQueueActive(nextQueue);
   const activeChanged=prevActive?.uid!==nextActive?.uid||prevActive?.formId!==nextActive?.formId||prevActive?.part!==nextActive?.part;
   return {queue:nextQueue,removed,active:nextActive,activeChanged};
@@ -4076,6 +4084,12 @@ function autoPref(q,s){
 function setAutoPref(q,s,patch){
   const p={...autoPref(q,s),...patch};
   if(p.off)delete p.autoPriority441;
+  if(!p.autoPriority441&&s?.seed&&q.items?.some(x=>x.smart690)){
+    const seed=s.seed.since+':'+s.seed.id;
+    // A sighting already in progress must finish its receipt checks.
+    const items=q.items.filter(x=>!x.smart690||x.seed!==seed||x.seenBattleAt||x.at<s.wildN||s.rst?.battleShiny);
+    if(items.length!==q.items.length)q={...q,items:wildLockQueueTagStatus(wildLockQueueSort(items))};
+  }
   return {...q,prefs:[...(q.prefs||[]).filter(x=>x.owner!==p.owner),p]};
 }
 const encounterCache=new WeakMap();
@@ -8776,6 +8790,185 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
    return {goalMode,protectRank,protectFav,protectTaste,surplusMons,selected:sel,band3,band2,evoAdvice,living,ledger};
  }
  Object.assign(P,{searchHelper679,livingShiny679,surplusShinyTrade679});
+})(typeof window!=='undefined'?window.PCP:globalThis.PCP);
+// The panel and the running hunt use the same evidence for a retained shiny.
+// Cache only the static relationships. Space, capture settings and weather are live.
+(function(P){
+'use strict';
+const indexes=new WeakMap();
+function wildUses690(D,now=Date.now()){
+  const S=D.species,sp=S.sp,rules=D.wild?.catch505,eg=D.endgame565;
+  let index=indexes.get(S);
+  if(!index||index.eg!==eg||index.rules!==rules){
+    const teams=new Map(),forms=new Set(),mega=new Set();
+    for(const ids of Object.values(rules?.mega||{}))for(const id of ids)mega.add(+id);
+    for(const [id,base] of S.forms||S.shinyForms251||[])if(!mega.has(id)&&id<90000)forms.add(base);
+    for(const [key,label] of [['candy','糖厂'],['bloc','方块'],['ug','地下']]){
+      for(const group of Object.values(eg?.[key]||{}))for(const [id,shiny] of group){
+        if(!shiny)continue;
+        if(!teams.has(id))teams.set(id,new Set());
+        teams.get(id).add(label);
+      }
+    }
+    index={eg,rules,teams,forms,paths:new Map()};indexes.set(S,index);
+  }
+  const climate=P.shinyLast563(now);
+  if(index.climate!==climate){index.values=new Map();index.climate=climate}
+  const cache=index.values;
+  return id=>{
+    if(cache.has(id))return cache.get(id);
+    let path=index.paths.get(id);
+    if(!path){
+      // Walk forward only. An evolved branch cannot be trained into its sibling.
+      const children=new Set([id]),megas=new Set();
+      for(const i of children){
+        for(const to of rules?.kids?.[i]||[])if(sp[to])children.add(to);
+        for(const to of rules?.mega?.[i]||[])if(sp[to])megas.add(to);
+      }
+      const targets=[...children,...megas].filter(i=>index.teams.has(i));
+      const grad=targets.includes(id)?id:targets.sort((a,b)=>index.teams.get(b).size-index.teams.get(a).size)[0];
+      const power=i=>S.statTotal?.[i]||0;
+      // A different evolution branch's stats do not describe the team member.
+      const strong=megas.has(grad)?[...children].find(i=>rules.mega[i]?.includes(grad)):
+        grad||[...children].sort((a,b)=>power(b)-power(a))[0];
+      path={grad,teams:[...(index.teams.get(grad)||[])],mega:megas.size>0,megaGrad:megas.has(grad),
+        multi:index.forms.has(sp[id]?.b||id)||children.has(676)||children.has(666),
+        strong,bst:power(strong)};
+      index.paths.set(id,path);
+    }
+    const info=sp[id],base=info?.b||id,tier=S.market72?.tiers?.[base];
+    const tradable=info&&id!==132&&!info.L&&!info.x&&!info.m&&Number.isInteger(tier)&&tier>=0&&tier<=2;
+    const heat=tradable?P.shinyScore563(base,now):0;
+    const {grad,teams,mega,megaGrad,multi,strong,bst}=path,reasons=[];
+    const title=i=>sp[i]?.n||('#'+i);
+    if(grad)reasons.push((grad===id?'':'进化成'+title(grad)+' · ')+teams.join('、')+'毕业队');
+    if(mega)reasons.push(megaGrad?'需 Mega 进化':rules.mega[id]?.length?'可 Mega 进化':'进化后可 Mega');
+    if(bst>=500)reasons.push((strong===id||grad===strong?'':title(strong)+' ')+'种族值 '+bst);
+    if(multi)reasons.push('多形态');
+    if(heat>=2)reasons.push('交换热度 ×'+heat.toFixed(1));
+    // Rank by practical uses, then by strength and demand within the group.
+    const uses=Number(mega)+Number(multi)+Number(heat>=2)+Number(bst>=500);
+    const result={...path,heat,uses,reasons};
+    cache.set(id,result);return result;
+  };
+}
+function wildPicks690(s,D,q,rows,opt={}){
+  if(!s?.seed||!D?.species?.sp||!D.wild||!Number.isSafeInteger(s.wildN)||!Number.isInteger(s.story?.unlocked)||
+    s.capture505?.on===false||s.capture505?.full||s.huntCapture===false||s.rst?.battleShiny)return [];
+  const now=opt.now??Date.now(),pref=P.autoPref(q,s),skip=new Set(pref.skip),seed=s.seed.since+':'+s.seed.id;
+  const bookings=(q.items||[]).filter(x=>!x.seed||x.seed===seed);
+  const reserved=new Set(bookings.map(x=>x.at)),planned=new Set(bookings.filter(x=>!x.normal506&&!x.candy561).map(x=>x.formId||x.id));
+  const idx=opt.shIdx||P.wildShinyIndex(s),family=P.wildFamily102(D.wild,D.species,D.evo);
+  let covered;
+  const use=wildUses690(D,now),best=P.encounterBest(D.wild,s.story.unlocked);
+  const rewind=+(s.rst?.battleKind==='wild'&&s.rst?.battleWk===s.wildN-1);
+  const compare=(a,b)=>{
+    for(let i=0;i<a.rank.length;i++)if(a.rank[i]!==b.rank[i])return a.rank[i]-b.rank[i];
+    return 0;
+  };
+  const byId=new Map();
+  let keep;
+  for(const row of rows){
+    const {entry:m,region}=row,at=region?.next?.at,left=at-s.wildN+1;
+    if(!m||row.locked||m.ci>s.story.unlocked||!Number.isSafeInteger(at)||left<=0||!m.wildCount||
+       left+rewind<=m.wildBefore||reserved.has(at)||opt.automatic&&(
+         at===pref.skipAt690||pref.skipped690?.includes(at)||bookings.some(x=>P.ordinaryOverlap506({at,ci:m.ci,part:m.part,nm:m.nm},x,D.wild))))continue;
+    const stages=m.stages?.length?m.stages:[{id:row.id,p:1}],eligible=[];
+    for(const stage of stages){
+      const {id,p}=stage;
+      if(!(p>0)||!D.species.sp[id]||skip.has(id)||planned.has(id)||id===666&&!P.vivGroups?.[s.patternZone]||
+         P.huntIds.includes(id)&&P.huntBlock(s,id))continue;
+      const shot=id===row.id&&row.shot?row.shot:opt.shot?.(id,at,region.next.time??now,region.reg,true,undefined,m);
+      if(!shot?.ok||shot.why!=='hit')continue;
+      const state=idx.stateOf(id),miss=state==='miss';
+      if(!miss){
+        keep??=P.shinyKeep601(s,D);
+        if(typeof keep!=='function'||keep(id,region.reg)?.canKeep!==true)continue;
+      }
+      eligible.push({id,prob:p,shot,state,miss});
+    }
+    const safe=eligible.reduce((sum,x)=>sum+x.prob,0);
+    if(!eligible.length||opt.automatic&&safe<.999999)continue;
+    for(const item of eligible){
+      const {id,prob,miss,state}=item,info=miss?null:use(id);
+      if(miss)covered??=new Set([...idx.dexShiny,...idx.monShiny,...planned].map(family));
+      const fresh=miss&&!covered.has(family(id));
+      const tier=miss?P.shinyTier105(id,!fresh):0,rare=best.get(m.id)??m.share??1;
+      const rank=[miss?0:1,prob>=.999999?0:1,...(miss?[tier,m.restriction?0:1,rare]:
+        [info.grad?0:1,-info.teams.length,-info.uses,-info.bst,-info.heat,Number(state!=='gone')]),
+        -prob,left,m.ci===s.rst?.ch?0:1,m.wildBefore,m.ci,m.part,id];
+      const reason=miss?(tier===0?'稀有形态':fresh?'家族首闪':'图鉴还缺这个形态'):
+        state==='gone'?'补回缺少的异色':'可多留一只';
+      const pick={...row,...item,rank,info,reason,safe,alternates:eligible.map(x=>x.id)};
+      if(!byId.has(id)||compare(pick,byId.get(id))<0)byId.set(id,pick);
+    }
+  }
+  const ranked=[...byId.values()].sort(compare);
+  if(opt.limit>0)ranked.length=Math.min(ranked.length,opt.limit);
+  for(const pick of ranked)pick.info??=use(pick.id);
+  return ranked;
+}
+// Only inspect nearby encounters. Even the longest current chapter has 25
+// wild slots. Outside this horizon the existing special hunt keeps running.
+function nearWild690(s,D,q,now=Date.now(),cache={}){
+  const W=D?.wild,n=s?.wildN,a=s?.rst;
+  if(!W?.key||!D.species?.regions||!D.capture||!s?.seed||!Number.isSafeInteger(n)||n<0||
+      !a||a.why||a.battleShiny||s.lockOnly||!s.wildGifts||!Array.isArray(s.mons)||!s.mons.length||
+      !Number.isInteger(s.story?.unlocked)||!s.capture505?.on||s.capture505.shiny===false||
+      s.capture505.full||s.huntCapture===false||!q?.items||q.items.length>=20)return null;
+  const pref=P.autoPref(q,s),seed=s.seed.since+':'+s.seed.id;
+  if(pref.off||!pref.autoPriority441||q.items.some(x=>x.at<n||x.seenBattleAt||x.seed&&x.seed!==seed)||
+     q.wishes?.some(w=>w.owner===pref.owner&&!w.auto))return null;
+  const buff=P.wildShinyBuff(s,now),maxRate=P.wildRate(W.shinyRate,true,buff);
+  const R=P.mkRoll(W.key,s.seed.since,s.seed.id),limit=Math.min(n+32,q.items[0]?.at??Infinity);
+  // Retain every possible roll in the window. A boosted-only roll, a cancelled
+  // opportunity or a failed capture must not mask the one directly after it.
+  const reuse=cache.seed===seed&&cache.W===W&&cache.rate===maxRate&&cache.start<=n&&cache.end>=n&&Array.isArray(cache.slots);
+  const slots=reuse?cache.slots.filter(at=>at>=n&&at<limit):[];
+  for(let at=reuse?cache.end:n;at<limit;at++)if(R('wild',at,0)<maxRate)slots.push(at);
+  Object.assign(cache,{seed,W,rate:maxRate,start:n,end:limit,slots});
+  let registered,forecast,shIdx,shot,backup;
+  for(const at of slots){
+    if(at===pref.skipAt690||pref.skipped690?.includes(at)||q.items.some(it=>P.ordinaryOverlap506({at},it,W))||P.wildOrdinalInfo556(R,at)?.impossible)continue;
+    forecast??=P.wildForecast(R,n,W,s,s.wildPace,now);
+    registered??=P.wildRegistered(D.species,s);
+    const left=at-n+1,time=forecast.timeOf(left),roll=R('wild',at,0);
+    const regs=[...new Set(W.ch.filter(c=>c.i<=s.story.unlocked&&D.species.regions[c.reg]).map(c=>c.reg))]
+      .filter(reg=>roll<P.wildRate(W.shinyRate,P.wildRegionDone(D.species.regions[reg],registered),P.wildShinyBuff(s,time)));
+    if(!regs.length)continue;
+    shIdx??=P.wildShinyIndex(s);
+    shot??=P.wildCatcher505(s,W,D.species,D.capture,{R});
+    const result=nearAt690(s,D,q,now,{R,regs,buff,registered,shIdx,shot,forecast,at,left,time,seed},cache.rejected?.snapshot===s?cache.rejected.head:null);
+    if(result?.pick.miss)return result;
+    if(result&&!backup)backup=result;
+  }
+  return backup||null;
+}
+function nearAt690(s,D,q,now,{R,regs,buff,registered,shIdx,shot,forecast,at,left,time,seed},rejected){
+  const W=D.wild;
+  P.setWildMeta(W,s.wildGifts);
+  const buffs=P.wildBuffCtx({...s,now:time,W,tierOf:id=>D.species.sp?.[id]?.y||0});
+  const regions=P.predictWildRegions(R,s.wildN,W,{unlocked:s.story.unlocked,regs,buff,registered,shinyState:shIdx,
+    regions:D.species.regions,enterAt:now,patternZone:s.patternZone,phaseOf:P.wildPhaseAt,
+    forecast:{...forecast,hits:rate=>[{at,left,time,rate:at>=forecast.cut?rate/2:rate}]},
+    wxOf:(ci,name,indoor,t)=>P.wildSky(ci,name,indoor,t,s.roam,D.wx),buffOf:()=>buffs});
+  const rows=[];
+  for(const region of regions)for(const entry of region.maps){
+    if(rejected?.at===at&&rejected.ci===entry.ci&&rejected.part===entry.part&&rejected.nm===entry.nm)continue;
+    rows.push({entry,region,id:entry.formId||entry.id,part:entry.part});
+  }
+  const picks=wildPicks690(s,D,q,rows,{now,shIdx,shot,automatic:true});
+  for(const pick of picks){
+    const {entry:m,region:r,id}=pick,ch=W.ch.find(x=>x.i===m.ci);
+    const lock={ci:m.ci,part:m.part,nm:m.nm,label:m.label,reg:r.reg,rate:r.rate,id:m.id,formId:id,
+      at,seed,smart690:true,rescue102:true,alternates102:pick.alternates,requireCatch505:true};
+    const guide=P.wildLockGuide(lock,s,ch,now);
+    if(guide.phenomWarn||!['wait','continue','continueToEnd','switch','restart'].includes(guide.state))continue;
+    return {lock,pick};
+  }
+  return null;
+}
+Object.assign(P,{wildUses690,wildPicks690,nearWild690});
 })(typeof window!=='undefined'?window.PCP:globalThis.PCP);
 // Expand a static default only for the open card or the current lineup.
 globalThis.PCP.plan98=function(m){

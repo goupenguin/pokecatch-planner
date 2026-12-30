@@ -163,21 +163,21 @@ assert.ok(deadAt&&lowAt,'found dead (>=92%) and low (<45%) shiny ordinals');
   // Preflight passes while dup+capture ON, pauses if capture turned OFF or dup broken
   assert.equal(PCP.wildPreflight505(norm,s,simpleW,SP,CAP,now),'');
   assert.match(PCP.wildPreflight505(norm,{...s,capture505:{on:false,shiny:true}},simpleW,SP,CAP,now),/捕捉已关/);
-  assert.match(PCP.wildPreflight505(norm,{...s,mons:[]},simpleW,SP,CAP,now),/不再触发重复转糖/);
+  assert.match(PCP.wildPreflight505(norm,{...s,mons:[]},simpleW,SP,CAP,now),/这次不会换经验糖/);
 
   // Reconcile encountered & settled (converted: balls=0, caught=+1)
   const encSnap={...s,wildN:deadAt+1,rst:{ch:0,node:0,nodeName:'Route 1',battle:true,battleKind:'wild',battleWk:deadAt,battleShiny:true,battleEnemyId:16,nodes:[{type:'wild',name:'Route 1'}]}};
   const recEnc=PCP.wildLockReconcile(norm,encSnap,simpleW,SP,{now,capture:CAP});
   assert.equal(recEnc.status,'encountered');
-  assert.match(recEnc.hudText,/死号转糖目标/);
-  assert.match(recEnc.hudSub,/不投球直接转同族经验糖/);
+  assert.match(recEnc.hudText,/重复异色 .*等待结算/);
+  assert.match(recEnc.hudSub,/不投球、不入包，换同族经验糖/);
 
   const seenLock={...norm,...recEnc.lockPatch};
   const setSnap={...s,wildN:deadAt+1,capture505:{...s.capture505,throws:10,caught:11},rst:{ch:0,node:1,nodeName:'Route 1',battle:false,nodes:[{type:'wild',name:'Route 1'},{type:'wild',name:'Route 1'}]}};
   const recSet=PCP.wildLockReconcile(seenLock,setSnap,simpleW,SP,{now:now+5000,capture:CAP});
   assert.equal(recSet.status,'settled');
   assert.equal(recSet.outcome,'converted');
-  assert.match(recSet.result,/🍬 转糖完成/);
+  assert.match(recSet.result,/🍬 已换经验糖/);
   console.log('PASS 3/4 wildRescue516 dead_candy, candy561 preflight & reconcile lifecycle');
 }
 

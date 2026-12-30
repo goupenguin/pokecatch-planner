@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('node:fs'),assert=require('node:assert/strict'),play=require(process.env.PCP_PLAYWRIGHT||'playwright');
-const engine=process.argv[2]||'chromium',shots=process.env.PCP_SHOTS;
+const engine=process.argv[2]||process.env.ENGINE407||'chromium',shots=process.env.PCP_SHOTS;
 async function run(browser,width,height){
  const page=await browser.newPage({viewport:{width,height},hasTouch:width<1000,timezoneId:'Asia/Shanghai'});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(9000);
@@ -40,6 +40,8 @@ async function run(browser,width,height){
  await tap('[data-t=wild]');
  const box=page.locator('#wild-results'),card=box.locator('[data-combo521]');
  try{
+   const comboFold=box.locator('[data-fold="wild-combo690"]');
+   await comboFold.locator('>summary').click();
    const hit=card.filter({hasText:'本期可试'});
    await hit.waitFor();
    const full=await card.innerText();
@@ -58,6 +60,9 @@ async function run(browser,width,height){
    await card.filter({hasText:'换图或等待也没找到'}).waitFor();
    assert.equal(await page.evaluate(()=>queries521),2);
    await page.evaluate(()=>PCP_APP.setSnap({...s521,seed:{id:5,since:651}},'离线测试'));
+   await card.filter({hasText:'遇怪速度稳定'}).waitFor({state:'attached'});
+   assert.equal(await comboFold.evaluate(e=>e.open),false,'new player starts collapsed');
+   await comboFold.locator('>summary').click();
    await card.filter({hasText:'遇怪速度稳定'}).waitFor();
    assert.doesNotMatch(await card.innerText(),/本期可试|#140/);
    assert.equal(await page.evaluate(()=>s521.items['razz-berry']),1);

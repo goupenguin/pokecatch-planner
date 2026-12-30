@@ -320,6 +320,7 @@ async function verifyPanelOnViewport(browser, srv, engine, width, height) {
     await page.waitForSelector('[data-pcp="living-shiny679"]');
     const wildCard = page.locator('[data-pcp="living-shiny679"]');
     await wildCard.locator('> summary').click();
+    await wildCard.locator('[data-goal679="live2"]').waitFor();
     const goneFold = wildCard.locator('details');
     if (await goneFold.count()) await goneFold.locator('> summary').click();
     assert.match(await wildCard.innerText(), /皮卡丘/, 'Highlights Pikachu evolved-away (0 in bag despite shiny dex)');

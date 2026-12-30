@@ -29,7 +29,7 @@ test('79 duplicate-to-candy, wrong or missing receipts never prove a failed thro
    assert.equal(res.settled[0].rec.outcome,'pending');assert.equal(res.queue.items.length,0);
    const rows=ctx.snipeRows(end,res,start+4000),row=rows[0];
    assert.equal(row.status,'pending');assert.equal(row.report.actualId,25);
-   const html=ctx.snipeBook(end,rows);assert.match(html,/实出 M25/);assert.match(html,/转糖/);assert.doesNotMatch(html,/遇到未捕获|未捕获 1/);
+   const html=ctx.snipeBook(end,rows);assert.match(html,/实出 M25/);assert.match(html,/可能已换成经验糖/);assert.doesNotMatch(html,/已换经验糖，未入包/);assert.doesNotMatch(html,/遇到未捕获|未捕获 1/);
    assert.match(html,/10\.6%/);assert.match(html,/估算/);
    assert.match(ctx.snipeBook(shot(8,null,[receipt]),rows),/已捕获 M25/);
  }
@@ -103,7 +103,7 @@ test('505 only a single adjacent throw can settle a failed catch, direct convers
    assert.equal(rows[0].status,status);
    const html=ctx.snipeBook(end,rows);
    if(status==='escaped'){assert.match(html,/未抓到/);assert.match(html,/已投 1 球/);assert.match(html,/10\.6%/)}
-   if(status==='converted')assert.match(html,/未投球，重复转糖/);
+   if(status==='converted')assert.match(html,/未投球，已换经验糖/);
    if(status==='disabled')assert.match(html,/捕捉关闭，未投球/);
    if(status==='pending')assert.doesNotMatch(html,/已投 1 球/);
    assert.equal(ctx.traceRows(rows)[0].status,status);

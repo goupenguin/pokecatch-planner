@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "6.5.49",
-  "description": "首领战可不刷新捕获，按实际入包确认。队伍页时钟让出快筛和换位，点时间展开",
+  "version": "6.5.50",
+  "description": "闪光狙击先看一只主推和两只备选。全自动先补图鉴，再按毕业队、Mega、种族值、多形态和交换热度挑能多留的异色。换经验糖只手动预约。",
   "browser_specific_settings": {
     "gecko": {
       "id": "{b527ddfa-b202-4855-9cf2-3094e3c1ab10}",

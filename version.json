@@ -1,11 +1,11 @@
 {
-  "version": "6.5.49",
-  "summary": "首领战可不刷新捕获，按实际入包确认。队伍页时钟让出快筛和换位，点时间展开",
-  "sha256": "4b895ea81abbb7ef0c9e2fed1d1a46ee7d4dfd3aa1d5cf8dcbb71bf4670cb5b2",
-  "firefoxSha256": "6b04c24cdde22a75f1b9a1da8dd5abdf6e460869248ca3af86fd2f6d87ab5bdb",
-  "userscriptSha256": "f7aecf1d97a2c1ed9af6328921f1b7799883011a2857979d3d5b9988a5105e92",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/c2a5f827eba3bf71820ab656ac3168923d0b2533/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/c2a5f827eba3bf71820ab656ac3168923d0b2533/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/c2a5f827eba3bf71820ab656ac3168923d0b2533/pcplanner.user.js",
-  "revision": "c2a5f827eba3bf71820ab656ac3168923d0b2533"
+  "version": "6.5.50",
+  "summary": "闪光狙击先看一只主推和两只备选。全自动先补图鉴，再按毕业队、Mega、种族值、多形态和交换热度挑能多留的异色。换经验糖只手动预约。",
+  "sha256": "e4657e7d56bbdbaaf2719d17a976e161bb0198b229d702a96c3542cf71a2bad5",
+  "firefoxSha256": "415ada78197351b42835eae687bd3c3e57e6d789c0bf24f6312b654b396d05dc",
+  "userscriptSha256": "ffe4523182f4a4441b27cf118032b4b23aff2b6f29e0cd95bc295a2946c288f9",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/2524431d8d6c0d048569a8d75cc56c69317fd60b/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/2524431d8d6c0d048569a8d75cc56c69317fd60b/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/2524431d8d6c0d048569a8d75cc56c69317fd60b/pcplanner.user.js",
+  "revision": "2524431d8d6c0d048569a8d75cc56c69317fd60b"
 }
