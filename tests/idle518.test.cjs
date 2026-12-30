@@ -24,10 +24,10 @@ for(const f of ['core.js','reminders.js'])vm.runInContext(read(f),context);
  assert.equal(skip(),false);
  const prefs={notify:true,on:{berry:true,daily:false,egg:false,trade:false,mega:false,under:false,candy:false,bloc:false,raid:false},leadMin:5};
  const bg=read('bg.js');
- const start=bg.indexOf('let RSIG='),end=bg.indexOf('function bgNotify',start);
+ const start=bg.indexOf('let RSIG='),end=bg.lastIndexOf('\n',bg.indexOf('function bgNotify',start));
  assert.ok(start>=0&&end>start);
  const records=new Map();let computations=0;
- const sim={PCR:{events(...args){computations++;return PCR.events(...args)}},BG_PAUSED:false,BG_REV:1,bgActive:async()=>true,
+  const sim={PCR:{...PCR,events(...args){computations++;return PCR.events(...args)}},BG_PAUSED:false,BG_REV:1,bgActive:async()=>true,
    load:async()=>({snap,prefs,data:{}}),
    B:{notifications:{},alarms:{getAll:async()=>[...records.values()],create:(name,o)=>records.set(name,{name,scheduledTime:o.when}),clear:async key=>records.delete(key)}}};
  vm.runInNewContext(bg.slice(start,end),sim);

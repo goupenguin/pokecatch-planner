@@ -25,7 +25,6 @@ let fetchingNotes=false,notesAttempt211=-Infinity;
 // while the initial read is pending take precedence over that stale result.
 let BG_PAUSED=true,BG_REV=0,RQ=0;const BG_TIMERS=new Set(),BG_WORKERS=new Set();
 const bgTimer=(fn,ms)=>{if(BG_PAUSED)return 0;const id=setTimeout(()=>{BG_TIMERS.delete(id);if(!BG_PAUSED)fn()},ms);BG_TIMERS.add(id);return id};
-const cancelBgTimer=id=>{clearTimeout(id);BG_TIMERS.delete(id)};
 async function clearPlannerAlarms(){if(!B.alarms)return;const rev=BG_REV;try{const all=await B.alarms.getAll();if(!BG_PAUSED||rev!==BG_REV)return;for(const a of all)if(BG_PAUSED&&rev===BG_REV&&(a.name==='pcp-upd'||a.name==='pcp-pubver'||a.name.startsWith('pcp|')))await B.alarms.clear(a.name)}catch(e){bgSwallow588('alarms.clear',e)}}
 async function startBackground(){
   if(BG_PAUSED)return;
@@ -48,40 +47,92 @@ async function bgActive(){await BG_READY;return !BG_PAUSED}
 
 let MEGA=null;async function megaData(){if(MEGA)return MEGA;try{const r=await fetch(B.runtime.getURL('data/mega.json'));const m=await r.json();let sp=null;try{const r2=await fetch(B.runtime.getURL('data/species.json'));const j=await r2.json();sp={sp:Object.fromEntries(Object.entries(j.sp||{}).map(([k,v])=>[k,{n:v&&v.n}]))}}catch(e){bgSwallow588('data.species',e)}MEGA={mega:m,species:sp}}catch(e){bgSwallow588('data.mega',e);MEGA=null}return MEGA}
 // 0.2.9.6：快照和提醒设置读一次放内存，之后只靠变化通知更新（以前每分钟都从存储里整包取一次）
-let BMEM=null;try{B.storage.onChanged.addListener((c,a)=>{if(a!=='local'||!BMEM)return;if(c.pcpSnap)BMEM.pcpSnap=c.pcpSnap.newValue;if(c.pcpRem)BMEM.pcpRem=c.pcpRem.newValue})}catch(e){bgSwallow588('storage.reminders',e)}
-async function load(){if(!BMEM){const o=await P(['pcpSnap','pcpRem']);if(!BMEM)BMEM={pcpSnap:o.pcpSnap,pcpRem:o.pcpRem}}return {snap:BMEM.pcpSnap,prefs:PCR.norm(BMEM.pcpRem),data:await megaData()}}
+const BMEM={},remKeys705=['pcpSnap','pcpRem'];
+let remBoot705,remData705;
+try{B.storage.onChanged.addListener((c,a)=>{
+  if(a==='local')for(const k of remKeys705)if(c[k])BMEM[k]=c[k].newValue;
+})}catch(e){bgSwallow588('storage.reminders',e)}
+async function load(){
+  // The alarm and startup may both be the first reader. Preserve any
+  // notification that reached us before the initial storage read completed.
+  await (remBoot705??=P(remKeys705).then(o=>{
+    for(const k of remKeys705)if(!(k in BMEM))BMEM[k]=o[k];
+  }));
+  const data=await (remData705??=megaData().finally(()=>{remData705=null}));
+  return {snap:BMEM.pcpSnap,prefs:PCR.norm(BMEM.pcpRem),data};
+}
 // 0.2.9.6：存档快照变了但提醒时刻没变，就不再把几百个闹钟全删了重建
 // P-14：删除 1 分钟轮询 pcp|tick（省下每天 1,440 次无意义后台唤醒），事件本身已按精确时刻 pcp|ev| 调度。
 let RSIG=null,RDEP=null;async function reschedule(){
   try{await scheduleAlarms588()}catch(e){RDEP=RSIG=null;bgSwallow588('alarms.schedule',e)}
 }
 async function scheduleAlarms588(){if(!B.notifications||!B.alarms||!await bgActive())return;const rev=BG_REV;const {snap,prefs,data}=await load();if(BG_PAUSED||rev!==BG_REV)return;const now=Date.now();
-  const dep=JSON.stringify([prefs,snap?.seed,snap?.linkSide??snap?.link?.side,snap?.under,snap?.eggs,snap?.trade107,snap?.tradeDeadlines214,snap?.raidDaily,snap?.candy,snap?.bloc,snap?.buffs,snap?.story?.unlocked,snap?.story?.badges,snap?.mega,Math.floor(now/3600000)]);
+  // Only inputs used by PCR.events affect an alarm. A battle or an
+  // underground dispatch never changes a timer by itself.
+  const dep=JSON.stringify([rev,PCR.eventInputs(snap,prefs),!!data?.mega,Math.floor(now/3600000)]);
   if(dep===RDEP&&RSIG!==null)return;
-  const want=prefs.notify?PCR.events(snap,prefs,data,now).slice(0,200).filter(e=>e.at>now&&e.at<now+7*864e5):[];
-  const sig=want.map(e=>e.key+'@'+e.at).join(',');const all=await B.alarms.getAll();if(BG_PAUSED||rev!==BG_REV)return;
+  // One wakeup serves every event at that instant. An October week in
+  // Paris can last 169 hours, so include that next Tuesday as well.
+  const want=[];
+  if(prefs.notify)for(const e of PCR.events(snap,prefs,data,now)){
+    if(!(e.at>now)||e.at>now+169*3600000||want.at(-1)?.at===e.at)continue;
+    want.push(e);if(want.length===200)break;
+  }
+  const sig=rev+'|'+want.map(e=>e.key+'@'+e.at).join(',');const all=await B.alarms.getAll();if(BG_PAUSED||rev!==BG_REV)return;
   if(all.some(a=>a.name==='pcp|tick'))await B.alarms.clear('pcp|tick');
   RDEP=dep;
   if(sig===RSIG)return;RSIG=sig;
   const keep=new Set(want.map(e=>'pcp|ev|'+e.key));for(const a of all)if(!BG_PAUSED&&rev===BG_REV&&a.name.startsWith('pcp|ev|')&&!keep.has(a.name))await B.alarms.clear(a.name);
   if(BG_PAUSED||rev!==BG_REV)return;
   const have=new Map(all.map(a=>[a.name,a.scheduledTime]));for(const e of want){const n='pcp|ev|'+e.key;if(have.get(n)!==e.at)B.alarms.create(n,{when:e.at})?.catch?.(e=>{RDEP=RSIG=null;bgSwallow588('alarms.event',e)})}}
-function bgNotify(id,opts){
-  const retry=e=>{
-    bgSwallow588('notify.create',e);
+async function bgNotify(id,opts,rev,snap,kind){
+  // Firefox may reject requireInteraction. Keep the same notification id
+  // on fallback, and never save a receipt for a rejected request.
+  try{return await B.notifications.create(id,opts)===id}
+  catch(e){bgSwallow588('notify.create',e)}
+  try{
+    const current=await load();
+    if(BG_PAUSED||rev!==BG_REV||!current.prefs.notify||!current.prefs.on[kind]||!current.snap||
+      current.snap.seed?.id!==snap.seed?.id||current.snap.seed?.since!==snap.seed?.since)return false;
     const fallback={...opts};delete fallback.requireInteraction;
-    bgWatch588('notify.retry',()=>B.notifications.create(id,fallback));
-  };
-  try{B.notifications.create(id,opts)?.catch?.(retry)}catch(e){retry(e)}
+    return await B.notifications.create(id,fallback)===id;
+  }catch(e){bgSwallow588('notify.retry',e);return false}
 }
-async function fire(){if(!await bgActive())return;const rev=BG_REV;const {snap,prefs,data}=await load();if(BG_PAUSED||rev!==BG_REV)return;if(!prefs.notify||!snap)return;const now=Date.now();
-  const o=await P('pcpSent');if(BG_PAUSED||rev!==BG_REV)return;const sent=o.pcpSent||{};let ch=false;
-  for(const e of PCR.due(PCR.events(snap,prefs,data,now),now)){if(sent[e.key])continue;if(now-e.at>20*60000)continue;sent[e.key]=now;ch=true;
-    bgNotify('pcp-'+e.key,{type:'basic',iconUrl:B.runtime.getURL('icon-96.png'),title:e.title,message:e.body,priority:e.urgent?2:0,requireInteraction:!!e.urgent})}
+// Alarms created by older builds can still arrive together. Serialize the
+// read and write of pcpSent, then arm tomorrow even without a new save.
+let firing705=null;
+async function fire(){
+  if(firing705){firing705.again=true;return}
+  const job=firing705={};
+  try{
+    do{
+      job.again=false;
+      try{await fireDue705(job)}finally{if(!BG_PAUSED)await reschedule()}
+    }while(job.again);
+  }finally{firing705=null}
+}
+async function fireDue705(job){
+  if(!await bgActive())return;
+  const rev=BG_REV,o=await P('pcpSent');
+  if(BG_PAUSED||rev!==BG_REV)return;
+  const {snap,prefs,data}=await load();
+  if(BG_PAUSED||rev!==BG_REV||!prefs.notify||!snap)return;
+  const sent=o.pcpSent||{},pending=[];let ch=false;
+  const now=Date.now();job.again=false;
+  for(const e of PCR.due(PCR.events(snap,prefs,data,now),now)){
+    if(sent[e.key]||(e.legacyKey&&sent[e.legacyKey])||now-e.at>20*60000)continue;
+    const opts={type:'basic',iconUrl:B.runtime.getURL('icon-96.png'),title:e.title,message:e.body,priority:e.urgent?2:0,requireInteraction:!!e.urgent};
+    pending.push(bgNotify('pcp-'+e.key,opts,rev,snap,e.kind).then(ok=>{if(ok){sent[e.key]=now;ch=true}}));
+  }
+  if(pending.length)await Promise.all(pending);
   for(const k of Object.keys(sent))if(now-sent[k]>3*864e5){delete sent[k];ch=true}
   if(ch)await B.storage.local.set({pcpSent:sent})}
 if(B.alarms)B.alarms.onAlarm.addListener(a=>{if(a.name&&a.name.startsWith('pcp|'))fire().catch(e=>bgSwallow588('alarms.fire',e))});
-try{B.storage.onChanged.addListener((c,a)=>{if(!BG_PAUSED&&a==='local'&&(c.pcpSnap||c.pcpRem)){cancelBgTimer(RQ);RQ=bgTimer(reschedule,2000)}})}catch(e){bgSwallow588('storage.reschedule',e)}
+// A stream of saves must not keep moving the first update into the future.
+try{B.storage.onChanged.addListener((c,a)=>{
+  if(!BG_PAUSED&&!RQ&&a==='local'&&(c.pcpSnap||c.pcpRem))
+    RQ=bgTimer(()=>{RQ=0;return reschedule()},2000);
+})}catch(e){bgSwallow588('storage.reschedule',e)}
 // 扩展刚装上/重新载入后：把新版本脚本注入已经打开的游戏页（不刷新游戏页）；如果是点「更新」触发的，再让页面把规划器打开
 // 更新或重新载入后，已经开着的游戏页里还是旧脚本（连不上扩展了）。这里先问一声「你还在吗」，没人应答才把脚本重新放进去；
 // 刚更新完会隔几秒再查两次，之后切回游戏页、每 5 分钟也会顺手查一次，所以不用重启浏览器、也不用刷新游戏页。
