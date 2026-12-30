@@ -2988,11 +2988,12 @@ function profileSnapshot185(view){
   // Only a delayed number needs observation. Keep the existing 12 ms safety
   // poll if the node is removed or no mutation arrives. Recheck every receipt
   // after waking, including cancellation, owner, target and XP.
-  function waitCount649(job,counter){
+  function waitCount649(job,counter,limit=12){
     if(!job.countObserver){
       job.countObserver=observe588(window.MutationObserver,()=>{
         const wait=job.countWait;
         if(!wait)return;
+        if(!wait.label.isConnected)return wait.done();
         if(wait.xp!==undefined){
           const xp=parseLiveXp(wait.label.textContent);
           if(xp?.xp===wait.xp&&xp.max===wait.max)wait.done();
@@ -3007,9 +3008,9 @@ function profileSnapshot185(view){
         cancelRaw588(timer);
         resolve();
       };
-      const timer=rawTimer588(done,12);
+      const timer=rawTimer588(done,limit);
       job.countWait={...counter,done};
-      job.countObserver.observe(counter.label,{childList:true,subtree:true,characterData:true});
+      job.countObserver.observe(counter.host||counter.label,{childList:true,subtree:true,characterData:true});
     });
   }
   function candyRulesFast576(s,data){
@@ -3025,32 +3026,31 @@ function profileSnapshot185(view){
   // the open modal's XP bar stays frozen until a candy button is clicked.
   function read503(view,rules,allowDrift=false){
     const {card,member:m,owner}=view;
-    if(!m||!owner||active!==view||paused||pureAFK||dead()||document.hidden||view.hold||
+    if(!view.job||m?.u==null||!owner||active!==view||paused||pureAFK||dead()||document.hidden||view.hold||
        !card.isConnected||!view.action.isConnected||!card.closest('#modal-root.open:not([hidden])')||
        target440(card)!==view.identity||reserve429.owner!==owner||card.querySelector('.dc-tag.away'))return;
-    const raw=rawSave(),job=view.job,same=raw&&raw===job?.raw;
-    let s=same?job.save:JSON.parse(raw),mon;
-    // One full snapshot sets the plan. Later receipts need only this UID,
-    // the five stock counts and the same account, team and candy settings.
-    if(same)mon=job.mon;
-    else if(rules&&s?.fmt===2&&Array.isArray(s.mz?.m)){
-      const rows=s.mz.m,match=a=>String(Array.isArray(a)?a[7]?.uid??a[0]:a?.uid)===String(m.u);
-      if(!match(rows[job.index]))job.index=rows.findIndex(match);
-      if(job.index>=0)mon=PCP.unpack({fmt:2,mz:{r:s.mz.r,w:s.mz.w,m:[rows[job.index]]}}).mons[0];
-    }else{
-      s=PCP.unpack(s);
-      if(s?.mons){
-        job.index=s.mons.findIndex(a=>String(a?.uid)===String(m.u));
-        mon=s.mons[job.index];
-      }
-    }
+    const raw=rawSave(),job=view.job,same=raw&&raw===job.raw;
+    const s=same?job.save:JSON.parse(raw);
     if(!s||PCP.ugOwner({seed:s.trainer})!==owner){
       finish503(view,'账号或存档已变化');return;
     }
-    if(!mon||mon.id!==m.i||!!mon.shiny!==!!m.s||(mon.rank||0)!==m.r){
+    // The first press and a manual retry need the same evidence as a later
+    // receipt. Locate this member in the current box, then decode only its row.
+    const uid=String(m.u);
+    let mon=job.mon;
+    if(!same){
+      const packed=s.fmt===2&&s.mz,rows=packed?packed.m:s.mons;
+      const match=a=>a!=null&&String(packed&&Array.isArray(a)?a[7]?.uid??a[0]:a.uid)===uid;
+      if(!Array.isArray(rows))return finish503(view,'未能核实盒中成员');
+      if(!match(rows[job.index]))job.index=rows.findIndex(match);
+      const row=rows[job.index];
+      mon=packed&&row?PCP.unpack({fmt:2,mz:{r:packed.r,w:packed.w,m:[row]}}).mons[0]:row;
+    }
+    if(!mon||String(mon.uid)!==uid||mon.id!==m.i||!!mon.shiny!==!!m.s||(mon.rank||0)!==m.r){
       finish503(view,'宝可梦已变化');return;
     }
-    if(job){job.raw=raw;job.save=s;job.mon=mon}
+    if(s.candy?.run?.mons?.some(cm=>String(cm?.src)===uid))return finish503(view,'宝可梦不在盒中');
+    job.raw=raw;job.save=s;job.mon=mon;
     const l=mon.level,x=mon.xp||0;
     const domLv=Number(card.querySelector('.dc-facts .lvl')?.textContent.match(/\d+/)?.[0]);
     // The native level label trails the XP bar during level-up animations.
@@ -3062,7 +3062,7 @@ function profileSnapshot185(view){
       if((!rules||l===100)&&l!==domLv&&!domFull)return;
       if(l<100&&(xp?.xp!==x||rules&&xp.max!==calc.candyXpTo({l,x:0,r:m.r},l+1,rules)))return;
     }else{
-      const checkRules=rules||calc.candyRules(PCP.slim(s,{}),dataPack);
+      const checkRules=rules||candyRulesFast576(s,dataPack);
       if(checkRules?.cap!==100||!Number.isInteger(l)||l<1||l>100)return;
       const saveMax=l<100?calc.candyXpTo({l,x:0,r:m.r},l+1,checkRules):-1;
       if(l<100&&(x<0||x>=saveMax))return;
@@ -3078,35 +3078,36 @@ function profileSnapshot185(view){
       cur=atLeast503(saveCur,domCur)?saveCur:domCur;
     }
     const stock={},buttons={};
-    for(const [id,k] of Object.entries(CANDY_MAP)){
+    for(const [id,k] of CANDY_ENTRIES576){
       const b=view.candiesEl.querySelector('button.dc-candy:has(> img[src*="'+id+'"])');
       const n=s.items?.[id]??0;
       if(!b||!Number.isSafeInteger(n)||n<0)return;
-      const count=b.querySelector('i')?.textContent.trim();
-      if(count!==shown503(n))return;
+      const label=b.querySelector('i'),text=shown503(n);
+      if(label?.textContent.trim()!==text){
+        if(!rules&&label)job.stockWait714={label,text,host:view.candiesEl};
+        return;
+      }
       stock[k]=n;buttons[k]=b;
     }
     const state=JSON.stringify([s.team,s.travel?.to,s.travelTo,s.adv?.unlocked,s.adv?.badges,s.linkSide,s.candyBig,s.candyRare,mon.where,mon.reg||'kanto',mon.region]);
     return {s,cur:{...cur},saveCur,domCur:domCur||saveCur,stock,buttons,state};
   }
   function doses503(input,line,rules,useRare){
-    const {stock,cur}=input;
-    let gap=cur.l>=line?0:calc.candyXpTo(cur,line,rules);
-    const fill=calc.candyFill550(gap,stock,rules),doses=[];
-    for(const k of ['big','xl','m','s']){
-      const n=fill[k];
-      if(n){doses.push({k,n});gap-=n*rules.amount[k]}
-    }
-    const rare=Math.max(0,stock.rare-reserve429.n);
-    if(gap<=0&&useRare&&rare)doses.push({k:'rare',n:rare});
-    return doses;
+    return remaining714(input.cur,input.stock,line,rules,useRare);
   }
   function replan556(cur,stock,line,rules,useRare){
+    return remaining714(cur,stock,line,rules,useRare);
+  }
+  // A fresh press and a change in XP share one stock and reserve calculation.
+  function remaining714(cur,stock,line,rules,useRare){
     let gap=cur.l>=line?0:calc.candyXpTo(cur,line,rules);
-    const fill=calc.candyFill550(gap,stock,rules),next=[];
-    for(const k of ['big','xl','m','s']){
-      const n=fill[k];
-      if(n){next.push({k,n});gap-=n*rules.amount[k]}
+    const next=[];
+    if(gap>0){
+      const fill=calc.candyFill550(gap,stock,rules);
+      for(const k of ['big','xl','m','s']){
+        const n=fill[k];
+        if(n){next.push({k,n});gap-=n*rules.amount[k]}
+      }
     }
     const rare=Math.min(Math.max(0,stock.rare-reserve429.n),100-Math.max(cur.l,line));
     if(gap<=0&&useRare&&rare>0)next.push({k:'rare',n:rare});
@@ -3231,10 +3232,21 @@ function profileSnapshot185(view){
       if(view.job!==job)return;
       const initialError=settingsError(settings);
       if(initialError)return stop(initialError);
-      const getStart=()=>read503(view)||read503(view,null,true);
+      const getStart=()=>{
+        job.stockWait714=null;
+        const found=read503(view);
+        if(found||job.stockWait714||view.job!==job)return found;
+        return read503(view,null,true);
+      };
       let start=getStart();
+      const until=performance.now()+1500;
       for(let i=0;view.job===job&&!start&&i<20;i++){
-        await wait(75);
+        const left=until-performance.now();
+        if(left<=0)break;
+        // Only a mismatched inventory label needs a wake-up. Recheck the
+        // entire card when it catches up, including replacements and owner.
+        if(job.stockWait714)await waitCount649(job,job.stockWait714,Math.min(left,250));
+        else await wait(Math.min(left,75));
         if(view.job!==job)return;
         start=getStart();
       }
@@ -3245,9 +3257,7 @@ function profileSnapshot185(view){
       if(cur.l===100)return stop('等级已更新，请核对目标');
       const rules=candyRulesFast576(start.s,dataPack),line=line615(view,cur.r);
       if(!line||rules?.cap!==100)return stop('无法核实满级上限');
-      const uStr=String(view.member.u),inCandy=(start.s.candy?.run?.mons||[]).some(cm=>String(cm?.src)===uStr);
-      if(inCandy||!start.s.mons?.some(m=>String(m?.uid)===uStr))return stop('宝可梦不在盒中');
-      let queue=doses503(start,line,rules,useRare).map(d=>({...d}));
+      let queue=doses503(start,line,rules,useRare);
       const shortage=()=>cur.l<line?'经验糖不足':!useRare?'已到线，未选神奇糖':'神奇糖不足或已预留';
       if(!queue.length)return stop(shortage());
       feedBusy576=true;
@@ -19452,18 +19462,24 @@ const now=Date.now();
   }
   let teamEta,teamFold,teamHost,teamScreen,lastEtaLv557=null,lastEtaTeam557='',lastEtaOpen557=false,lastEtaMode648='',teamPtrDown680=false,teamPtrTimer680=0;
   // Native sorting starts on slot pointerdown and ends at document bubble.
-  // Recover only a swallowed tap release. Native cancel can commit a moved
-  // drag, so never synthesize one after movement or during sorting.
+  // Recover only a swallowed tap release in this path. An interrupted
+  // drag must clear its native drop target first (discardDrop713 below).
   let slotTap691=null;
-  const delivered691=e=>{if(slotTap691?.id===e.pointerId)slotTap691=null};
+  const delivered691=e=>{
+    if(teamGesture713?.endClick&&teamGesture713.id===e.pointerId)clearTeamPtr680();
+    if(slotTap691?.id!==e.pointerId)return;
+    if(slotTap691.timer)cancelRaw588(slotTap691.timer);
+    slotTap691=null;
+  };
   onGlobal588(document,'pointermove',e=>{
+    if(e.isTrusted&&teamGesture713?.id===e.pointerId&&teamGesture713.el&&!(e.buttons&1))interruptTeam713();
     const tap=slotTap691;
     if(tap&&tap.id===e.pointerId&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)>=6)slotTap691=null;
   },{capture:true,passive:true});
   const release691=e=>{
     const tap=slotTap691;
     if(!tap||tap.id!==e.pointerId)return;
-    rawTimer588(()=>{
+    tap.timer=rawTimer588(()=>{
       if(slotTap691!==tap)return;
       slotTap691=null;
       if(!dead()&&!paused&&!document.body.classList.contains('mon-sorting')&&!document.querySelector('#team-slots .dragging'))
@@ -19475,28 +19491,108 @@ const now=Date.now();
     onGlobal588(document,type,delivered691,{passive:true});
   }
   const teamPtrResume680=new Set();
+  let teamGesture713=null,teamResumeFrame713=0;
+  // In 0.6.354 the native team controller uses the last move as the drop
+  // target even on pointercancel. Move outside both drop zones before ending
+  // an interrupted gesture. Never edit the roster, save, or native classes.
+  function discardDrop713(g){
+    if(!g?.el||dead()||PCP.clientCompat558?.()?.version!=='0.6.354')return false;
+    if(!g.el.classList.contains('dragging'))return !document.body.classList.contains('mon-sorting');
+    const zones=[g.row,el588('team-slots'),el588('team-mini'),el588('pc-grid')].filter(Boolean);
+    // A swallowed cancel may already have moved outside once. Use another
+    // point so the transform still acknowledges the recovery move.
+    const x=Math.floor(Math.min(0,...zones.map(el=>el.getBoundingClientRect().left)))-(g.endClick?16:8);
+    const before=g.el.style.transform;
+    document.dispatchEvent(new PointerEvent('pointermove',{pointerId:g.id,pointerType:g.type,clientX:x,clientY:g.y}));
+    return g.el.style.transform!==before&&zones.every(el=>!el.classList.contains('drop-over')&&!el.querySelector('.drop-over,.swap-out'));
+  }
+  const teamIds713=()=>Array.from(el588('team-slots')?.children||[],el=>el.dataset.uid).filter(Boolean);
+  const leftTeam713=g=>g?.el&&(!g.screen.isConnected||!g.screen.classList.contains('active')||
+    !g.el.isConnected||g.uid!==g.el.dataset.uid||document.hidden);
+  function staleDrop713(g){
+    if(paused||pureAFK||dead())return false;
+    // During sorting the native card renderer can still show the old six.
+    // Trust an acknowledged read only when it matches the current bytes.
+    const raw=rawSave();
+    let team,owner;
+    if(raw&&raw===saveRaw&&saveApplied===saveSequence&&saveSnapshot){
+      team=saveSnapshot.team;owner=saveSnapshot.seed;
+    }else if(raw){
+      try{const data=JSON.parse(raw);team=data?.team;owner=data?.trainer}
+      catch(err){swallow588('team.drop',err)}
+    }
+    const matches=ids=>Array.isArray(ids)&&ids.length===g.slots.length&&ids.every((uid,i)=>String(uid)===g.slots[i]);
+    return !matches(team)||!matches(teamIds713())||!!g.owner&&!PCP.sameSaveOwner702(g.owner,owner);
+  }
   const clearTeamPtr680=()=>{
     if(!teamPtrDown680&&!teamPtrResume680.size)return;
-    teamPtrDown680=false;
+    teamGesture713?.endClick?.();
+    teamPtrDown680=false;teamGesture713=null;
     if(teamPtrTimer680){cancelRaw588(teamPtrTimer680);teamPtrTimer680=0}
-    if(teamPtrResume680.size){
-      const fns=[...teamPtrResume680];teamPtrResume680.clear();
-      rawFrame588(()=>{if(!teamPtrDown680)for(const fn of fns)fn()});
+    if(teamPtrResume680.size&&!teamResumeFrame713){
+      teamResumeFrame713=rawFrame588(()=>{
+        teamResumeFrame713=0;
+        if(teamPtrDown680)return;
+        const fns=[...teamPtrResume680];teamPtrResume680.clear();
+        for(const fn of fns)fn();
+      });
     }
   };
+  const releaseTeam713=e=>{
+    const g=teamGesture713;
+    if(g&&e.pointerId!==g.id)return;
+    if(g?.el?.classList?.contains('dragging')){
+      if(e.type==='pointercancel'||leftTeam713(g)||staleDrop713(g))discardDrop713(g);
+      // A descendant may swallow the release before the native document
+      // listener runs. Normal delivery cancels this fallback in the same turn.
+      if(!g.endClick){
+        const recover=()=>{if(teamGesture713===g)interruptTeam713()};
+        // Let native cancel install its own one-click guard before the
+        // browser turns a lost release into a detail-card click.
+        g.endClick=onGlobal588(document,'click',e=>{
+          if(e.isTrusted&&e.detail&&g.el.contains(e.target))recover();
+        },{capture:true,passive:true});
+        teamPtrTimer680=rawTimer588(recover,0);
+      }
+      return;
+    }
+    clearTeamPtr680();
+  };
+  const interruptTeam713=()=>{
+    const g=teamGesture713;
+    g?.endClick?.();
+    teamGesture713=null;
+    if(g&&discardDrop713(g)){
+      slotTap691=null;
+      document.dispatchEvent(new PointerEvent('pointercancel',{pointerId:g.id,pointerType:g.type}));
+    }
+    clearTeamPtr680();
+  };
   onGlobal588(document,'pointerdown',e=>{
+    if(teamGesture713&&e.pointerId!==teamGesture713.id)return;
+    if(teamGesture713?.el&&e.isTrusted&&e.button===0)interruptTeam713();
     if(e.isTrusted&&e.isPrimary&&e.button===0)
       slotTap691=e.target?.closest?.('#screen-team.active #team-slots > .slot.filled')?
         {id:e.pointerId,type:e.pointerType,x:e.clientX,y:e.clientY}:null;
-    if(e.target?.closest?.('#team-slots,#team-mini,#team-rail,#pc-grid')){
+    const row=e.target?.closest?.('#team-slots,#team-mini,#team-rail,#pc-grid');
+    if(row){
+      // The native floating mini row moves outside the screen when scrolling.
+      const screen=e.isTrusted&&e.isPrimary&&e.button===0&&row.id!=='team-rail'&&
+        (row.id==='team-mini'?document.querySelector('#screen-team.active'):row.closest('#screen-team.active'));
+      const el=screen&&e.target.closest('.slot.filled[data-uid],.pc-cell[data-uid]');
+      teamGesture713={id:e.pointerId,type:e.pointerType,y:e.clientY,screen,row,el,uid:el?.dataset?.uid,
+        slots:el&&teamIds713(),owner:el&&saveSnapshot?.seed};
       teamPtrDown680=true;
       if(teamPtrTimer680)cancelRaw588(teamPtrTimer680);
-      teamPtrTimer680=rawTimer588(clearTeamPtr680,12000);
+      // A real held slot is not a lost release, even after twelve seconds.
+      // Keep the fallback for programmatic gestures and non-sortable surfaces.
+      teamPtrTimer680=el?0:rawTimer588(clearTeamPtr680,12000);
     }
   },{capture:true,passive:true});
-  onGlobal588(document,'pointerup',clearTeamPtr680,{capture:true,passive:true});
-  onGlobal588(document,'pointercancel',clearTeamPtr680,{capture:true,passive:true});
-  onGlobal588(window,'blur',clearTeamPtr680,{passive:true});
+  onGlobal588(window,'pointerup',releaseTeam713,{capture:true,passive:true});
+  onGlobal588(window,'pointercancel',releaseTeam713,{capture:true,passive:true});
+  onGlobal588(window,'blur',interruptTeam713,{passive:true});
+  onGlobal588(window,'pagehide',interruptTeam713,{passive:true});
   const teamSorting680=()=>teamPtrDown680||document.body?.classList.contains('mon-sorting')||
     el588('team-rail')?.classList.contains('sorting')||!!el588('team-slots')?.querySelector('.lifted,.dragging')||
     !!el588('team-mini')?.querySelector('.lifted,.dragging');
@@ -19662,7 +19758,10 @@ const now=Date.now();
     }
     cell(red648?'当前按红线估算（0～1 阶不喂，2～5 阶 96/89/83/77 级），与详情卡吃糖策略同步。':'同队共用一份糖，第一位不分。满级时间按不喂糖、持续获得经验估算。','#aebfd4','left').style.gridColumn='1 / -1';
   }
-  watchScreen('screen-team',renderTeamEta);
+  watchScreen('screen-team',()=>{
+    if(leftTeam713(teamGesture713))interruptTeam713();
+    renderTeamEta();
+  });
   onWin('pcp-save-ready',()=>{if(teamHost)renderTeamEta()});
   onWin('pcp-line615',()=>{
     if(teamHost)renderTeamEta();

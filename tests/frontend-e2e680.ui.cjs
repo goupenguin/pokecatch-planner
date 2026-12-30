@@ -101,12 +101,15 @@ async function bootRealPage(browser, opts = {}, gameSource) {
       const m = E.makeMon(teamIds[i], teamLvs[i], { shiny: i === 1 });
       m.rank = teamRanks[i];
       m.uid = cfg.numericUids ? (100000 + i + 1) : ('m' + (i + 1) + 'a2b3c4d5');
-      if (i === 1 && cfg.slot1XpGap) m.xp = Math.max(0, E.xpForNext(m.level, m) - cfg.slot1XpGap);
       mons.push(m);
     }
     const extra = cfg.boxCount ?? 1400;
+    // Repeated species may be merged on load, awarding XP to the family.
+    // Keep those old stress fixtures, and allow exact XP tests to opt out.
+    const distinct = cfg.distinctBox && Object.keys(E.DEX).map(Number).filter(id => !teamIds.includes(id));
     for (let i = 0; i < extra; i++) {
-      const m = E.makeMon((i % 700) + 1, (i % 99) + 1, { shiny: i % 20 === 0 });
+      const id = distinct ? distinct[Math.floor(i / 2)] : (i % 700) + 1;
+      const m = E.makeMon(id, (i % 99) + 1, { shiny: distinct ? i % 2 === 1 : i % 20 === 0 });
       m.rank = i % 6;
       m.uid = cfg.numericUids ? (200000 + i) : ('b' + i + 'a2b3c4d5');
       mons.push(m);
@@ -136,9 +139,18 @@ async function bootRealPage(browser, opts = {}, gameSource) {
     s.under ??= {};
     const rKey = a.Underground.rankOf(E.getMon(mons[1].uid)).key;
     s.under.gems = cfg.noGems ? {} : { [rKey]: 10 };
-    const serialized = cfg.plainJson ? JSON.stringify(s) : JSON.stringify(a.SaveWire.pack(s));
-    localStorage.setItem('gachamon-save-v1', serialized);
-    E.load();
+    const loadFixture = state => {
+      const serialized = JSON.stringify(cfg.plainJson ? state : a.SaveWire.pack(state));
+      localStorage.setItem('gachamon-save-v1', serialized);
+      E.load();
+    };
+    loadFixture(s);
+    // XP costs depend on the loaded game's travel and story progress.
+    if (cfg.slot1XpGap) {
+      const m = mons[1];
+      m.xp = Math.max(0, E.xpForNext(m.level, m) - cfg.slot1XpGap);
+      loadFixture(s);
+    }
     document.querySelectorAll('.screen.active').forEach(el => el.classList.remove('active'));
     document.getElementById(cfg.screen || 'screen-team').classList.add('active');
     a.App.refresh = () => { a.Screens.team.render(); a.Screens.adventure?.refreshTeam?.(); };

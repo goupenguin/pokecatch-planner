@@ -1,11 +1,11 @@
 {
-  "version": "6.5.67",
-  "summary": "首领和地下等好友名单读完再配队，比较超时会重试。先选任一地下队再配四队，保留已选成员和起层。培育屋换亲本或库存变化后需重新确认。连续刷新可随时停止，同一更新只自动重载一次。",
-  "sha256": "340b100d18d3842686ed5e3cc2a0a416faa1f0ee36c71f1ed38618e947019d92",
-  "firefoxSha256": "cecb0b0a15e02c686c37b81abb46f8c8a8b0eee3492132f92e2e25a1f6de18a3",
-  "userscriptSha256": "cea9ab34afd3852a6384b2c7fc1e4332bab7d75cb48a05b036c7d50fc9d365ca",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/a4378bd3be24161ac220b1d86996adbf1025f34e/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/a4378bd3be24161ac220b1d86996adbf1025f34e/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/a4378bd3be24161ac220b1d86996adbf1025f34e/pcplanner.user.js",
-  "revision": "a4378bd3be24161ac220b1d86996adbf1025f34e"
+  "version": "6.5.68",
+  "summary": "拖动时保留队伍位置，取消、换人和切页不再按旧落点换位。喂糖被打断后手动续喂，只核对当前成员和剩余用量。",
+  "sha256": "f6332e92201bf0670db8349232b5ca20f135d8a3ce82939c440b2fb69395275c",
+  "firefoxSha256": "ff5361f27afd9ffd01ad2c7ce5ebe28b069050e1f8e3ff0aa7060b13f4a07abb",
+  "userscriptSha256": "db877f4f65f719879d2c006f54efbb225048683717b9284d4d0f1c7c0d886522",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/f5e8471567adc90be57121fda3b2bf1fb6b3d2b5/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/f5e8471567adc90be57121fda3b2bf1fb6b3d2b5/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/f5e8471567adc90be57121fda3b2bf1fb6b3d2b5/pcplanner.user.js",
+  "revision": "f5e8471567adc90be57121fda3b2bf1fb6b3d2b5"
 }
