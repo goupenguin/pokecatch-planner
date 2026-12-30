@@ -41,6 +41,8 @@ async function showPanel(game,browser){
     assert.equal(await card.locator('.remz').count(),4);
     assert(!/LocalName|f:guest/.test(note));
     assert.match(note,/图鉴/);
+    assert.match(note,/已比较 24 种出发顺序/);
+    assert(note.includes(results.at(-1).rows.map(r=>(r.bay+1)+' 号').join(' → ')));
     for(const [width,height] of [[390,844],[820,1180],[1280,800]]){
       await p.setViewportSize({width,height});
       await card.evaluate(el=>{
@@ -109,7 +111,7 @@ async function support(browser,fixed=false,change=''){
       const post=Worker.prototype.postMessage;
       Worker.prototype.postMessage=function(msg,...args){
         if(msg?.jobs?.some(x=>x.job?.lend440))requests689.push(msg.jobs.map(({job:j})=>({
-          bay:j.bay,offers:j.lend440.offers.map(o=>[o.u,o.bonus,o.sb,o.taste]),
+          bay:j.bay,turns:j.turns689,offers:j.lend440.offers.map(o=>[o.u,o.bonus,o.sb,o.taste]),
           leak:/LocalName|f:guest|guest[0-9]/.test(JSON.stringify(msg))
         })));
         return post.call(this,msg,...args);
@@ -138,6 +140,8 @@ async function support(browser,fixed=false,change=''){
     assert(!/guest|LocalName|trainer|seed|f:|lend440-/.test(JSON.stringify(result)));
     assert.equal(result.rows.length,4);
     assert.equal(result.sequence,fixed?3:null);
+    assert.equal(result.checked689,fixed?24:undefined);
+    assert(requests.every(r=>r.turns===(fixed?4:undefined)));
     assert(result.borrow>0);
     assert.equal(requests.length,4);
     assert(requests.every(r=>!r.leak&&r.offers.length===10));
@@ -159,6 +163,12 @@ async function support(browser,fixed=false,change=''){
     const prepared=await page.evaluate(()=>prepare689());
     assert(prepared.ok,JSON.stringify(prepared));
     const saved=await page.evaluate(()=>saved633().eventTeams);
+    assert.deepEqual(prepared.picks.map(r=>r.bay),result.rows.map(r=>r.bay));
+    if(fixed){
+      const order=await page.locator('[data-order689]').first().textContent();
+      assert(order.includes(result.rows.map(r=>(r.bay+1)+' 号').join(' → ')),order);
+      if(!change)assert.notDeepEqual(result.rows.map(r=>r.bay),[0,1,2,3]);
+    }
     for(const r of prepared.picks){
       assert.deepEqual(saved['under:'+r.bay],r.team);
       const p=result.rows.find(p=>p.bay===r.bay);

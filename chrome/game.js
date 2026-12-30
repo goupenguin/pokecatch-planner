@@ -9214,7 +9214,7 @@ function fixedSupport689(snap,rows,r){
   const seq=snap?.under?.seq,offset=rows.indexOf(r);
   if(!snap?.localUnder689||snap.eggServer||snap.under.seqKnown252===false||!Number.isSafeInteger(seq)||seq<0||
      offset<0||offset>=4||!Number.isSafeInteger(seq+offset))return {};
-  return {fixed252:true,offset252:offset};
+  return {fixed252:true,offset252:offset,...(rows.length>1&&rows.length<=4&&Number.isSafeInteger(seq+rows.length-1)?{turns689:rows.length}:{})};
 }
 function cancelUnified568(clearData=false){
   clearTimeout(ugUnifiedTimer568);ugUnifiedTimer568=0;
@@ -9225,6 +9225,10 @@ function cancelUnified568(clearData=false){
     ugUnifiedTask568=null;
   }
   if(clearData)ugUnified568=null;
+}
+function loanSummary689(rows,best){
+  return {gain:best.gain,borrow:best.borrow,floors:best.floors,
+    ...(best.dispatch689?{bays689:best.dispatch689.map(i=>rows[i].bay),checked689:best.checked689}:{})};
 }
 function publishUnified568(job,rows,best,probes,snap,sp,sig,readOnly689=false){
   const roster=PCP.ugRoster(snap,job.day),byBay=new Map();
@@ -9250,7 +9254,7 @@ function publishUnified568(job,rows,best,probes,snap,sp,sig,readOnly689=false){
   }
   const preview={
     sig,stamp:job.stamp,core565:job.core565||'',owner:job.owner,day:job.day,goal:job.goal,
-    joint535:{gain:best.gain,borrow:best.borrow,floors:best.floors},
+    joint535:loanSummary689(rows,best),
     byBay
   };
   if(!readOnly689)ugUnified568=preview;
@@ -9688,7 +9692,7 @@ function undergroundProgress(data){
     }
     if(PCP.ugOwner(s)!==job.owner||!roster.current||PCP.ugGoal(s)!==job.goal||
        +s.under.sent!==job.sent+job.done||roster.runs<job.rows.length-job.done)throw Error('剩余次数或目标变化');
-    const expected=job.rows[job.done]?.conditional252||job.rows[job.done]?.fixed252;
+    const expected=job.preparing689||job.rows[job.done]?.conditional252||job.rows[job.done]?.fixed252;
     if(expected&&(!local252()||s.under.seqKnown252===false||s.under.seq!==expected.seq||expected.night!=null&&!!s.bossNight!==expected.night))
       throw Error('派遣序号或昼夜变化，已停止并等待重算');
     const quotas=new Map(),remaining=job.rows.slice(job.done);
@@ -9765,12 +9769,13 @@ function undergroundProgress(data){
     const day=(job||offer8)?.planEntry?.res?.fixedPlan252?.day226;
     const summary=day&&order&&!rows.some(r=>r.guest)&&order.bays.length===rows.length?'<div style="color:#a7f3d0;margin-bottom:6px">本批 '+day.exec.map(b=>(b+1)+'号').join(' → ')+' · '+'余下 '+day.path.length+' 趟预计'+escUg(PCP.ugGoals[(job||offer8).goal])+' '+PCP.ugAmount((job||offer8).goal,day.after)+'</div>':order&&order.bays.length===rows.length?'<div style="color:#a7f3d0;margin-bottom:6px">'+order.bays.map(b=>(b+1)+'号').join(' → ')+' · '+escUg(PCP.ugGoals[(job||offer8).goal])+' '+PCP.ugAmount((job||offer8).goal,order.before)+' → '+PCP.ugAmount((job||offer8).goal,order.after)+'</div>':'';
     const result=job?.prepared&&job.joint535;
+    const sequence=result?.bays689?'<div data-order689>派出顺序 '+result.bays689.map(b=>(b+1)+' 号').join(' → ')+' · 比过 '+result.checked689+' 种顺序</div>':'';
     const extra=result?'<div data-joint535 style="color:#a7f3d0;margin-bottom:6px">本批 '+rows.length+' 队 · 借 '+result.borrow+' 只 · '+
-      (result.borrow?'预计'+escUg(PCP.ugGoals[job.goal])+' '+(result.gain>1e-9?'+'+PCP.ugAmount(job.goal,result.gain):'持平'):'保留好友名额')+'</div>':'';
+      (result.borrow||Math.abs(result.gain)>1e-9?'预计'+escUg(PCP.ugGoals[job.goal])+' '+(Math.abs(result.gain)>1e-9?(result.gain>0?'+':'−')+PCP.ugAmount(job.goal,Math.abs(result.gain)):'持平'):'保留好友名额')+sequence+'</div>':'';
     const follow=job?.prepared&&!busy8&&rows.length===4?
       '<p data-follow689>'+(rows.some(r=>r.ids.includes(64602))?'会确认焰白酋雷姆离队。':'')+
       '四队出发后补车头，保留后五位顺序。只重置当前的巨人洞窟，临近闪光时保留进度。</p>':'';
-    const bodyHtml=warning+(rows.some(r=>r.guest||r.owned689)?'':summary)+extra+cards+follow+(note8?'<p role="status">'+escUg(note8)+'</p>':'');
+    const bodyHtml=warning+(sequence||rows.some(r=>r.guest||r.owned689)?'':summary)+extra+cards+follow+(note8?'<p role="status">'+escUg(note8)+'</p>':'');
     const html=bodyHtml+buttons;
     const dup=panel8.querySelectorAll('[data-batch8=prepare]').length>1;
     const changed=panel8._html!==html||dup;
@@ -10320,6 +10325,9 @@ function undergroundProgress(data){
         const uRow=unified568?.byBay?.get(r.bay);
         return uRow&&uRow.b===r.b&&uRow.start===r.start?{...r,team:uRow.team,ids:uRow.ids,guest:uRow.guest,value:uRow.value,floor:uRow.floor,range:uRow.range||r.range,seconds:uRow.seconds||r.seconds,unified568:true}:r;
       });
+      const order689=unified568?.joint535?.bays689;
+      const sorted689=order689?.length===rows.length&&unifiedRows568.every(r=>r.unified568&&order689.includes(r.bay));
+      if(sorted689)unifiedRows568.sort((a,b)=>order689.indexOf(a.bay)-order689.indexOf(b.bay));
       const anyUnified568=unifiedRows568.some(r=>r.unified568);
       const uniBusy568=!anyUnified568&&!!ugUnifiedTask568&&ugUnifiedTask568.stamp===offer8?.stamp;
       const rowKey=JSON.stringify([uniBusy568,unified568?.sig,unifiedRows568.map(r=>[r.bay,r.team,r.value,r.floor,r.guest?.bonus,r.guest?.dex689,r.unified568])]);
@@ -10327,7 +10335,7 @@ function undergroundProgress(data){
         teams._result=result;teams._rowKey=rowKey;teams._species=species;
         const borrowCnt568=unified568?.joint535?.borrow??unifiedRows568.filter(r=>r.guest).length;
         const gainTxt568=unified568?.joint535?.gain>1e-9?' · +'+PCP.ugAmount(goal,unified568.joint535.gain):'';
-        const syncTag568=rows.length?'<div data-ug-sync568 data-ug-unified568 style="font-size:11.5px;color:'+(anyUnified568?'#8de8cf':uniBusy568?'#ffd97d':'#9ec2e6')+';padding:2px 0 3px">'+(anyUnified568?'✓ 已比较好友支援'+(borrowCnt568?'（借 '+borrowCnt568+' 只'+gainTxt568+'）':''):uniBusy568?'正在同步好友合排…':'自有队方案 · 自动配队时核对可借好友')+'</div>':'';
+        const syncTag568=rows.length?'<div data-ug-sync568 data-ug-unified568 style="font-size:11.5px;color:'+(anyUnified568?'#8de8cf':uniBusy568?'#ffd97d':'#9ec2e6')+';padding:2px 0 3px">'+(anyUnified568?'✓ 已比较好友支援'+(borrowCnt568?'（借 '+borrowCnt568+' 只'+gainTxt568+'）':gainTxt568)+(sorted689?' · 派出顺序 '+order689.map(b=>(b+1)+' 号').join(' → '):''):uniBusy568?'正在同步好友合排…':'自有队方案 · 自动配队时核对可借好友')+'</div>':'';
         teams.innerHTML=syncTag568+unifiedRows568.map(r=>{
           const team=r.team.map((u,idx)=>{
             const su=String(u);
@@ -10376,7 +10384,7 @@ function undergroundProgress(data){
             return `<div style="padding:6px 8px;border-radius:9px;background:#202947;border:1px solid #809eff30;border-left:3px solid #98afff"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px"><b>第${row.number}场 · ${row.bay+1}号位 · ${escUg(zoneTxt)}${reset483?.departures[index]?.today===false?'（预计来不及）':row.wave?'（待领回复核）':''}</b><span style="color:#ffd97d;font-weight:700">${row.start}层起 → ${escUg(endTxt)} · 约${fmtUgDur(row.seconds)}</span></div><div style="color:#d6e0ff;margin-top:2px">${escUg(row.team.map((uid,i)=>monNm(uid)+(row.copyNotes?.[i]?'（'+row.copyNotes[i]+'）':'')).join('、'))} <span style="color:#b8c9ee">· 预计${PCP.ugGoals[result.res.goal]} ${PCP.ugAmount(result.res.goal,row.value)}${row.seconds>0?' · 每小时约 '+PCP.ugAmount(result.res.goal,3600*row.value/row.seconds):''}</span></div>${fixedInfo?'<div style="color:var(--muted,#b9d9ed)">'+escUg(fixedInfo)+'</div>':''}</div>`;
           });
           const elapsed=daily226?.wall??[...rounds.values()].reduce((a,b)=>a+b,0);
-          const detailMeta=`${reset483?.miss?'全路线含预计来不及的场次 · ':''}已排 ${route.filter(row=>row.team.length===3).length} 场 · 约 ${Math.round(floors)} 层 · 需 ${fmtUgDur(elapsed)}`;
+          const detailMeta=`${anyUnified568?'自有队参考 · ':''}${reset483?.miss?'全路线含预计来不及的场次 · ':''}已排 ${route.filter(row=>row.team.length===3).length} 场 · 约 ${Math.round(floors)} 层 · 需 ${fmtUgDur(elapsed)}`;
           const stats=result.res.search,order=result.res.fixedPlan252?.order224,steps=[];
           if(order?.checked>1)steps.push('比较了 '+order.checked+' 种出发顺序');
           if(stats?.blocks)steps.push('多队重组 '+stats.blocks+' 次，采用 '+stats.blockWins+' 次');
@@ -14500,13 +14508,14 @@ function ugGain514(cmp,goal,planned=false,detail=false){
         }
         const cardRows=buildRowsFor(r,cur,memMode?mem0:rawDomRows,witness);
         const info=inspectRow(snap0,r,cardRows,cur);
-        if(!info.offers.length){
+        const fixed=fixedSupport689(snap0,rows,r);
+        if(!info.offers.length&&!(fixed.turns689&&(memMode?mem0.allCards.length:rawDomRows.length||anyOrigGuest))){
           if(hasGuest)throw Error('无法核对当前借宠，保留原队');
           bayInfos.push({r,target,cur,hasGuest,offers:[],local:info.local,note:cardRows.length?'好友名额已用或队员被占用':'暂无可借好友'});
           continue;
         }
         const locked=[...new Set([...info.reserved,...extLocks])].map(anon507).sort();
-        const work={k:'ugPicker',bay:r.bay,b:r.b,start:r.start,locked,...fixedSupport689(snap0,rows,r),
+        const work={k:'ugPicker',bay:r.bay,b:r.b,start:r.start,locked,...fixed,
           lend440:{auto472:true,priorityFriends:priorityInput633(),joint535:true,current:cur.map(anon507),base:r.team.slice(),slot:-1,
             rebalance689:[...info.reserved].filter(u=>!extLocks.includes(u)&&!origAll.has(u)).sort(),offers:info.offers}};
         const singleMsg={t:'run',id:1,gen:1,deadline,base:baseUrl,snap:view0,ver,jobs:[{tag:'ugPicker',job:work}]};
@@ -14551,7 +14560,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       const probes=[];
       for(const info of bayInfos){
         const {r,target,cur,hasGuest,offers,local,tag}=info;
-        if(!offers.length){
+        if(!tag){
           if(!ctxSame&&(snap0.localUnder689||!ugBayStable565(live,snap0,r.bay,r.team,cur,job.owner,day)))throw Error('好友或可用队员已变化，请重新配队');
           probes.push({state:context(live),current:cur,offers:[],choices:PCP.loanOptions535(r,null,null,cur,info.note),witness:witnessAfter,local,held:false});
           continue;
@@ -14565,19 +14574,22 @@ function ugGain514(cmp,goal,planned=false,detail=false){
         if(!sameOffers||!stable)throw Error('好友或可用队员已变化，请重新配队');
         const cmp=data.res.borrow440,note='已比较 '+offers.length+' 只好友 · '+(cmp?.better?'本批优先借给收益更高的队':'自有队更合适');
         if(!cmp?.better&&!data.res.compared514)throw Error('未能完整比较借宠，已停止配队');
-        const choices=PCP.loanOptions535(r,data.res,local,cur,note);
+        const options=PCP.loanTurns689(r,data.res,local,cur,note,live,probes.length,rows.length);
         probes.push({
           state:context(live),current:cur,
           offers:offers.map(m=>({u:m.u,sig:JSON.stringify(m),from535:PCP.inputHash(local.get(m.u).u.split(':')[1])})),
-          choices,witness:witnessAfter,local,
+          ...options,witness:witnessAfter,local,
           held:hasGuest&&[...local.values()].find(m=>m.selected)
         });
       }
       // Phase 2: Joint optimization across all bays (0 opens!).
-      const best=PCP.jointLoans535(probes.map(p=>p.choices),live.ugLend440?.counts,
+      const best=PCP.jointDepartures689(probes,live.ugLend440?.counts,
         {priorityGroups:priorityFriends633.groups,bases689:rows.map(r=>r.team),open689:openIdx});
       if(!best)throw Error('本批借用次数或队员冲突，已保留原队');
-      job.joint535={gain:best.gain,borrow:best.borrow,floors:best.floors};
+      job.joint535=loanSummary689(rows,best);
+      // While committing formations, row zero may already have its NEW
+      // departure number. Until all bays are saved guard the original head.
+      if(best.dispatch689)job.preparing689={seq:live.under.seq,night:!!live.bossNight};
       publishUnified568(job,rows,best,probes,live,sp,'batch|'+job.stamp+'|'+best.borrow+'|'+Math.round(best.gain*1e6));
       for(const [i,r] of rows.entries()){
         const choice=best.picks[i],guest=probes[i].held;
@@ -14708,6 +14720,15 @@ function ugGain514(cmp,goal,planned=false,detail=false){
           if(pk?.isConnected&&pk.classList.contains('open'))await closeBay(job,pk);
         }
       }
+      if(best.dispatch689){
+        const planned=best.dispatch689.map(i=>rows[i]),numbers=rows.map(r=>r.number);
+        if(planned.some((r,i)=>!r.applied535||r.fixed252?.seq!==job.preparing689.seq+i))
+          throw Error('编队回执和出发顺序不符，停止派遣');
+        planned.forEach((r,i)=>{r.number=numbers[i]??job.sent+i+1});
+        job.rows=planned;
+        delete job.preparing689;
+        check(job);
+      }
     }finally{
       if(openPk?.isConnected&&openPk.classList.contains('open')){
         try{openPk.querySelector('[data-evt-close]')?.click()}catch(err){swallow588('friend.close',err)}
@@ -14783,12 +14804,13 @@ function ugGain514(cmp,goal,planned=false,detail=false){
         for(const r of rows){
           const target='under:'+r.bay,cur=(snap0.eventTeams?.[target]||[]).map(String);
           const cardRows=mem.rowsFor(cur),info=inspectRow(snap0,r,cardRows,cur);
-          if(!info.offers.length){
+          const fixed=fixedSupport689(snap0,rows,r);
+          if(!info.offers.length&&!fixed.turns689){
             bayInfos.push({r,target,cur,offers:[],local:info.local,note:'暂无可借好友'});
             continue;
           }
           const locked=[...info.reserved].map(anon507).sort();
-          const work={k:'ugPicker',bay:r.bay,b:r.b,start:r.start,locked,...fixedSupport689(snap0,rows,r),
+          const work={k:'ugPicker',bay:r.bay,b:r.b,start:r.start,locked,...fixed,
             lend440:{auto472:true,priorityFriends:priorityInput633(),joint535:true,current:cur.map(anon507),base:r.team.slice(),slot:-1,
               rebalance689:[...info.reserved].filter(u=>!origAll.has(u)).sort(),offers:info.offers}};
           const singleMsg={t:'run',id:1,gen:1,deadline,base:baseUrl,snap:view0,ver,jobs:[{tag:'ugPicker',job:work}]};
@@ -14815,7 +14837,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
         const probes=[];
         for(const info of bayInfos){
           const {r,cur,offers,local,tag}=info;
-          if(!offers.length){
+          if(!tag){
             probes.push({choices:PCP.loanOptions535(r,null,null,cur,info.note),local});
             continue;
           }
@@ -14825,9 +14847,9 @@ function ugGain514(cmp,goal,planned=false,detail=false){
           const data=cached.get(tag),cmp=data?.res?.borrow440;
           const note='已比较 '+offers.length+' 只好友 · '+(cmp?.better?'本批优先借给收益更高的队':'自有队更合适');
           if(!cmp?.better&&!data?.res?.compared514)throw Error('incomplete');
-          probes.push({choices:PCP.loanOptions535(r,data.res,local,cur,note),local});
+          probes.push({...PCP.loanTurns689(r,data.res,local,cur,note,live,probes.length,rows.length),local});
         }
-        const best=PCP.jointLoans535(probes.map(p=>p.choices),live.ugLend440?.counts,
+        const best=PCP.jointDepartures689(probes,live.ugLend440?.counts,
           {priorityGroups:priorityFriends633.groups,bases689:rows.map(r=>r.team)});
         if(!best||!valid())return;
         published617=publishUnified568(offer,rows,best,probes,live,sp,sig,readOnly689&&!task.onDone);
@@ -14876,8 +14898,13 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     const result=await previewUnified568({rows,day,goal,stamp,owner},snap,sp,null,true);
     const now=live();
     if(!result||dead()||!now||day!==PCP.ugDate()||PCP.ugOwner(now)!==owner||stamp!==PCP.ugRoster(now,day).stamp())return null;
-    return {ok:true,owner,stamp,sequence:snap.localUnder689&&snap.under.seqKnown252!==false&&rows.every((r,i)=>result.byBay.get(r.bay)?.fixed252?.seq===snap.under.seq+i)?snap.under.seq:null,borrow:result.joint535.borrow,gain:result.joint535.gain,
-      rows:rows.map(r=>{
+    const {bays689,checked689,borrow,gain}=result.joint535;
+    const ordered=bays689?bays689.map(bay=>rows.find(r=>r.bay===bay)):rows;
+    if(ordered.length!==rows.length||ordered.some(r=>!r)||new Set(ordered).size!==rows.length)return null;
+    const sequence=snap.localUnder689&&snap.under.seqKnown252!==false&&ordered.every((r,i)=>result.byBay.get(r.bay)?.fixed252?.seq===snap.under.seq+i)?snap.under.seq:null;
+    if(bays689&&sequence==null)return null;
+    return {ok:true,owner,stamp,sequence,borrow,gain,...(bays689?{checked689}:{}),
+      rows:ordered.map(r=>{
         const pick=result.byBay.get(r.bay);
         return {bay:r.bay,b:r.b,start:r.start,floor:pick.floor,value:pick.value,
           mons:pick.mons.map(({i,s,borrowed,bonus})=>({i,s,borrowed,bonus,...(borrowed&&s?{dex689:pick.guest.dex689}:{})}))};

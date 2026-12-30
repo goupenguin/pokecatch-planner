@@ -2066,7 +2066,13 @@ function sharedShiny(snap){
 function compareLend440(job,snap,roster,c,sh,rule){
   const {bay,b,start,lend440:l}=job,goal=PCP.ugGoal(snap);
   const ids=l.base,open=l.slot,locked=new Set((job.locked||[]).map(String));
-  if(!Array.isArray(ids)||ids.length!==3||!Array.isArray(l.offers)||!l.offers.length||
+  const joint=l.auto472===true&&l.joint535===true,offset=job.offset252,seq=snap.under?.seq;
+  const fixed689=joint&&job.fixed252===true&&snap.localUnder689===true&&!snap.eggServer&&
+    snap.under?.seqKnown252!==false&&Number.isSafeInteger(seq)&&seq>=0&&Number.isSafeInteger(offset)&&
+    offset>=0&&offset<4&&Number.isSafeInteger(seq+offset)&&D.rewards?.solo&&D.rewards.version==='0.6.252';
+  const turns=fixed689&&Number.isInteger(job.turns689)&&job.turns689>1&&job.turns689<=4&&offset<job.turns689&&
+    Number.isSafeInteger(seq+job.turns689-1)?job.turns689:0;
+  if(!Array.isArray(ids)||ids.length!==3||!Array.isArray(l.offers)||!turns&&!l.offers.length||
      !Number.isInteger(open)||open< -1||open>2)return {none:1};
   const owned=ids.map(u=>u==null?null:roster.byUid.get(String(u)));
   if(ids.some((u,i)=>u==null?open!==i:!owned[i]||roster.reason(u,bay)||locked.has(String(u)))||
@@ -2088,11 +2094,11 @@ function compareLend440(job,snap,roster,c,sh,rule){
       Number.isInteger(m.r)&&m.r>=0&&m.r<=5&&[0,1].includes(m.s)&&
       (l.auto472||!m.selected||l.offers.length===1&&open>=0)&&c.ugSupports(b,m.i);
   });
-  if(!offers.length)return {none:1};
+  if(!offers.length&&(!turns||l.offers.length))return {none:1};
   const legal=(m,i)=>{const team=owned.slice();team[i]=m;return c.teamLegal(team,rule)?team:null};
   // Preserve a representative of each lucrative tier and off-grid forms.
   const indices=open>=0?[open]:[0,1,2];
-  const joint=l.auto472===true&&l.joint535===true,distinct=new Map(),twins=new Map();
+  const distinct=new Map(),twins=new Map();
   for(const m of offers){
     if(joint&&(locked.has(m.u)||roster.byUid.has(m.u)))continue;
     const key=JSON.stringify([m.i,m.l,m.r,m.s,m.s?c.ugShinyBonus689(m,sh):0,m.taste,m.b,joint?m.bonus:null,
@@ -2108,10 +2114,6 @@ function compareLend440(job,snap,roster,c,sh,rule){
   }
   const prices=new Map(),simMemo568=l.auto472===true?new Map():null,payMemo568=new Map();
   let small568=false;
-  const offset=job.offset252,seq=snap.under?.seq;
-  const fixed689=joint&&job.fixed252===true&&snap.localUnder689===true&&!snap.eggServer&&
-    snap.under?.seqKnown252!==false&&Number.isSafeInteger(seq)&&seq>=0&&Number.isSafeInteger(offset)&&
-    offset>=0&&offset<4&&Number.isSafeInteger(seq+offset)&&D.rewards?.solo&&D.rewards.version==='0.6.252';
   const fixedSh=fixed689?{...sh,ugXp123:c.candyRules(snap)}:null;
   const mono=new WeakMap(),known689=new Map();
   const monSig568=m=>{
@@ -2122,10 +2124,10 @@ function compareLend440(job,snap,roster,c,sh,rule){
     }
     return k;
   };
-  const score=(team,bonus,full)=>{
+  const score=(team,bonus,full,turn=offset)=>{
     const n=full?96:16;
     let floor,samples,meta=null;
-    if(simMemo568&&!small568){
+    if(simMemo568&&(!small568||turns&&full)){
       let a=monSig568(team[0]),d=monSig568(team[1]),v=monSig568(team[2]);
       // Statistical battles shuffle the same three compiled allies. Their
       // 96-sample comparison is shared even when we replay the six actual
@@ -2155,12 +2157,13 @@ function compareLend440(job,snap,roster,c,sh,rule){
     // clients whose source of randomness cannot be established.
     let fixed252=null,draw=null,estimate=null;
     if(full&&fixed689){
-      fixed252=c.ugFixed252(b,team,fixedSh,start,snap.seed,seq+offset);
+      fixed252=c.ugFixed252(b,team,fixedSh,start,snap.seed,seq+turn);
       if(!fixed252)return null;
       estimate={floor,range:reachRange(samples),seconds:meta.seconds};
       floor=fixed252.floor;
-      if(!known689.has(floor))known689.set(floor,PCP.ugPreview(snap,start,floor,offset));
-      draw=known689.get(floor);
+      const drawKey=turn*1001+floor;
+      if(!known689.has(drawKey))known689.set(drawKey,PCP.ugPreview(snap,start,floor,turn));
+      draw=known689.get(drawKey);
       fixed252={...fixed252,night:!!sh.night,loot:draw};
     }
     let value=0;
@@ -2220,7 +2223,7 @@ function compareLend440(job,snap,roster,c,sh,rule){
     if(!owned.every(m=>pool.includes(m)))return {none:1};
     let friends=[...distinct.values()].filter(m=>Number.isInteger(m.i)&&
       !roster.byUid.has(m.u)&&!locked.has(m.u)).sort((a,b)=>a.i-b.i||a.u.localeCompare(b.u));
-    if(!friends.length)return {none:1};
+    if(!friends.length&&!turns)return {none:1};
     // Large friend lists (e.g. 70-120 cards) previously exceeded the 3500-call
     // worker budget. Screen down to the biome-strongest 24 distinct offers plus
     // any currently selected loan so large rosters finish quickly and deterministically.
@@ -2336,8 +2339,6 @@ function compareLend440(job,snap,roster,c,sh,rule){
         }
       }
     }
-    let baseline=before,baseTeam=ids,winner=prior;
-    const replayed=prior?[prior]:[];
     const ownSorted=own.sort(order);
     const ownedKey=owned.map(v=>String(v.u)).sort().join('|');
     const ownedFastRow=ownSorted.find(r=>r.team.map(v=>String(v.u)).sort().join('|')===ownedKey);
@@ -2380,29 +2381,10 @@ function compareLend440(job,snap,roster,c,sh,rule){
         }
       }
     }
-    for(const row of finalists){
-      if(late())return {none:1};
-      const {team,m}=row;
-      if(!m&&team.every((v,i)=>v===owned[i])||prior&&team.every((v,i)=>v===prior.team[i]))continue;
-      const x=score(team,m?.bonus||0,true);
-      if(!x||late())return {none:1};
-      if(!m){
-        if(x.value>baseline.value){baseline=x;baseTeam=team.map(v=>v.u)}
-      }else{
-        const scored={team,m,x};
-        if(!winner||order(scored,winner)<0)winner=scored;
-        if(joint||preferred(m))replayed.push(scored);
-      }
-    }
-    // Keep the original fallback and measured owned improvements in the
-    // joint choice. A better owned trio must not disappear merely because it
-    // was used to reject a loan. Other bays may free an unassigned member.
-    const owned689=[];
+    const screen=[];
     if(joint&&Array.isArray(l.rebalance689)){
-      if(baseTeam!==ids)owned689.push({team:baseTeam,planned:before,after:baseline});
       const reserves=(l.rebalance689||[]).slice(0,9).map(u=>roster.byUid.get(String(u)))
         .filter(m=>m&&locked.has(String(m.u))&&!roster.reason(m.u,bay)&&c.ugSupports(b,m.i));
-      const screen=[];
       for(const m of reserves){
         let best;
         for(let i=0;i<3;i++){
@@ -2413,56 +2395,104 @@ function compareLend440(job,snap,roster,c,sh,rule){
         }
         if(best)screen.push(best);
       }
-      for(const row of screen.sort(order).slice(0,3)){
-        if(late())return {none:1,budgetLimited:true};
-        const x=score(row.team,0,true);
-        if(x&&order({x},{x:before})<0&&x.value>=before.value)
-          owned689.push({team:row.team.map(m=>m.u),planned:before,after:x});
-      }
     }
-    const ownedResults=owned689.length?{owned689}:{};
-    const beatsPrior560=(x,m)=>!prior||x.value>prior.x.value*(m===prior.m?1.01:1)+1e-9;
-    if(prior&&!beatsPrior560(winner.x,winner.m))winner=prior;
-    if(late())return {none:1,budgetLimited:true};
-    // Keep the selected goal first. Equal depth or equal geodes can still
-    // yield more resources. Do not spend a loan on an exact tie.
-    const improves=winner&&(winner.x.value>baseline.value+1e-9||
-      Math.abs(winner.x.value-baseline.value)<=1e-9&&
-      (winner.x.floor>baseline.floor+1e-9||Math.abs(winner.x.floor-baseline.floor)<=1e-9&&
-       winner.x.loot.value>baseline.loot.value+1e-9));
-    const priorityPick=priority.size&&replayed.filter(r=>qualifies(r.m,r.x,baseline)).sort(order)[0];
-    if(priorityPick)winner=priorityPick;
-    if(!priorityPick&&!improves&&(!prior||prior.x.value+1e-9<baseline.value))
-      return {none:1,...ownedResults,compared514:{before:baseline,planned:before,after:winner?.x,checked:offers.length}};
-    const describe=(row,offer=row.m)=>{
-      const {team,m,x}=row,slot=team.indexOf(m);
-      return {team:team.map(v=>v===m?offer.u:v.u),baseTeam,before:baseline,planned:before,checked:offers.length,
-        ...(row===prior&&offer===m?{retained:true}:{}),after:x,slot,out:baseTeam[slot],offer:offer.u,
-        bonus:offer.bonus,dex689:Math.round(c.ugShinyBonus689(offer,sh)*100),selected:offer.selected,better:true,
-        ...(qualifies(offer,x,baseline)?{priorityFriend633:true}:{})};
-    };
-    const out={bay,b,start,goal,...ownedResults,borrow440:describe(winner)};
-    if(joint){
-      // Preserve verified priority options before the 16-choice limit.
-      // The joint search still checks quotas and conflicts across bays.
-      const expanded=[],seenGuests=new Set(),extra=[];
-      const qualified=row=>qualifies(row.m,row.x,baseline);
-      for(const row of replayed.sort((a,b)=>Number(qualified(b))-Number(qualified(a))||order(a,b))){
-        const {x,m}=row;
-        if(row!==prior&&!qualified(row)&&(!beatsPrior560(x,m)||x.value<baseline.value-1e-9||
-          Math.abs(x.value-baseline.value)<=1e-9&&(x.floor<baseline.floor-1e-9||
-          Math.abs(x.floor-baseline.floor)<=1e-9&&x.loot.value<=baseline.loot.value+1e-9)))continue;
-        for(const alt of row===prior?[m]:twins.get(m)||[m]){
-          if(seenGuests.has(alt.u)){if(extra.length<16)extra.push(describe(row,alt));continue}
-          seenGuests.add(alt.u);expanded.push(describe(row,alt));
+    const reserves689=screen.sort(order).slice(0,3);
+    // Screen only once. The 96-trial baseline is shared, while actual
+    // battles and item draws use this departure's own stream.
+    const forTurn=(turn,before,prior)=>{
+      let baseline=before,baseTeam=ids,winner=prior;
+      const replayed=prior?[prior]:[];
+      for(const row of finalists){
+        if(late())return {none:1};
+        const {team,m}=row;
+        if(!m&&team.every((v,i)=>v===owned[i])||prior&&team.every((v,i)=>v===prior.team[i]))continue;
+        const x=score(team,m?.bonus||0,true,turn);
+        if(!x||late())return {none:1};
+        if(!m){
+          if(x.value>baseline.value||turns&&x.value===baseline.value&&order({x},{x:baseline})<0){baseline=x;baseTeam=team.map(v=>v.u)}
+        }else{
+          const scored={team,m,x};
+          if(!winner||order(scored,winner)<0)winner=scored;
+          if(joint||preferred(m))replayed.push(scored);
+        }
+      }
+      // Keep the original fallback and measured owned improvements in the
+      // joint choice. A better owned trio must not disappear merely because it
+      // was used to reject a loan. Other bays may free an unassigned member.
+      const owned689=[];
+      if(joint&&Array.isArray(l.rebalance689)){
+        if(baseTeam!==ids)owned689.push({team:baseTeam,planned:before,after:baseline});
+        for(const row of reserves689){
+          if(late())return {none:1,budgetLimited:true};
+          const x=score(row.team,0,true,turn);
+          if(!x&&turns)return {none:1,budgetLimited:true};
+          if(x&&order({x},{x:before})<0&&x.value>=before.value)
+            owned689.push({team:row.team.map(m=>m.u),planned:before,after:x});
+        }
+      }
+      const ownedResults=owned689.length?{owned689}:{};
+      const beatsPrior560=(x,m)=>!prior||x.value>prior.x.value*(m===prior.m?1.01:1)+1e-9;
+      if(prior&&!beatsPrior560(winner.x,winner.m))winner=prior;
+      if(late())return {none:1,budgetLimited:true};
+      // Keep the selected goal first. Equal depth or equal geodes can still
+      // yield more resources. Do not spend a loan on an exact tie.
+      const improves=winner&&(winner.x.value>baseline.value+1e-9||
+        Math.abs(winner.x.value-baseline.value)<=1e-9&&
+        (winner.x.floor>baseline.floor+1e-9||Math.abs(winner.x.floor-baseline.floor)<=1e-9&&
+         winner.x.loot.value>baseline.loot.value+1e-9));
+      const priorityPick=priority.size&&replayed.filter(r=>qualifies(r.m,r.x,baseline)).sort(order)[0];
+      if(priorityPick)winner=priorityPick;
+      if(!priorityPick&&!improves&&(!prior||prior.x.value+1e-9<baseline.value))
+        return {none:1,...ownedResults,compared514:{before:baseline,planned:before,after:winner?.x,checked:offers.length}};
+      const describe=(row,offer=row.m)=>{
+        const {team,m,x}=row,slot=team.indexOf(m);
+        return {team:team.map(v=>v===m?offer.u:v.u),baseTeam,before:baseline,planned:before,checked:offers.length,
+          ...(row===prior&&offer===m?{retained:true}:{}),after:x,slot,out:baseTeam[slot],offer:offer.u,
+          bonus:offer.bonus,dex689:Math.round(c.ugShinyBonus689(offer,sh)*100),selected:offer.selected,better:true,
+          ...(qualifies(offer,x,baseline)?{priorityFriend633:true}:{})};
+      };
+      const out={bay,b,start,goal,...ownedResults,borrow440:describe(winner)};
+      if(joint){
+        // Preserve verified priority options before the 16-choice limit.
+        // The joint search still checks quotas and conflicts across bays.
+        const expanded=[],seenGuests=new Set(),extra=[],trios=new Set();
+        const qualified=row=>qualifies(row.m,row.x,baseline);
+        for(const row of replayed.sort((a,b)=>Number(qualified(b))-Number(qualified(a))||order(a,b))){
+          const {x,m}=row;
+          if(row!==prior&&!qualified(row)&&(!beatsPrior560(x,m)||x.value<baseline.value-1e-9||
+            Math.abs(x.value-baseline.value)<=1e-9&&(x.floor<baseline.floor-1e-9||
+            Math.abs(x.floor-baseline.floor)<=1e-9&&x.loot.value<=baseline.loot.value+1e-9)))continue;
+          for(const alt of row===prior?[m]:twins.get(m)||[m]){
+            // For a given turn and the exact same three cards, a weaker
+            // ordering cannot unlock any other team. Keep the held lineup too.
+            if(turns&&row!==prior){
+              const key=JSON.stringify(row.team.map(v=>v===m?alt.u:String(v.u)).sort());
+              if(trios.has(key))continue;
+              trios.add(key);
+            }
+            if(seenGuests.has(alt.u)){if(extra.length<16)extra.push(describe(row,alt));continue}
+            seenGuests.add(alt.u);expanded.push(describe(row,alt));
+            if(expanded.length>=16)break;
+          }
           if(expanded.length>=16)break;
         }
-        if(expanded.length>=16)break;
+        if(prior&&!expanded.some(x=>x.retained))expanded.unshift(describe(prior));
+        out.alternatives535=expanded.concat(extra).slice(0,16);
       }
-      if(prior&&!expanded.some(x=>x.retained))expanded.unshift(describe(prior));
-      out.alternatives535=expanded.concat(extra).slice(0,16);
+      return out;
+    };
+    if(!turns)return forTurn(offset,before,prior);
+    const departures689=[];
+    for(let turn=0;turn<turns;turn++){
+      if(late())return {none:1,budgetLimited:true};
+      const original=turn===offset?before:score(owned,0,true,turn);
+      const held=turn===offset||!prior?prior:{...prior,x:score(prior.team,prior.m.bonus,true,turn)};
+      if(!original||held&&!held.x)return {none:1,budgetLimited:true};
+      const result=forTurn(turn,original,held);
+      if(late()||!result.borrow440&&!result.compared514)return {none:1,budgetLimited:true};
+      departures689.push(result);
     }
-    return out;
+    return {...departures689[offset],departures689};
   }
   const list=[...distinct.values()].filter(m=>indices.some(i=>legal(m,i)));
   // The live borrow tab may contain hundreds of cards. A reserve score
