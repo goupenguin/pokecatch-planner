@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "6.5.61",
-  "description": "地下四队借到好友后，腾出的成员能补到另一队。能确定出发序号时，比较入围替补的六种站位，减少重复战斗计算。",
+  "version": "6.5.62",
+  "description": "糖果工厂和对战塔开战前对比自动替换。多数模拟多拿奖励、其余没有损失时才自动开启，手动关回后本次不再干预。",
   "browser_specific_settings": {
     "gecko": {
       "id": "{b527ddfa-b202-4855-9cf2-3094e3c1ab10}",
