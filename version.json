@@ -1,11 +1,10 @@
 {
-  "version": "6.5.64",
-  "summary": "在规划器里触摸或按键，后台预计算就会暂停。当天算完后等到换日，切换账号后重新计时。",
-  "sha256": "98c8669a5b774f3210ac2326ce117c696abb858c643f484d6581117ab5c24896",
-  "firefoxSha256": "58cf9803c233df22d2d83b05a05008b26f9dc55129753dbd03a762cb0cc4ece3",
-  "userscriptSha256": "1e984c9fbfd0c25df1a3774967e324dc48eef9006137638d98cce8d610f8f999",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/1ff7adc1559452cf8c98154d78798271fc1ebc0c/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/1ff7adc1559452cf8c98154d78798271fc1ebc0c/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/1ff7adc1559452cf8c98154d78798271fc1ebc0c/pcplanner.user.js",
-  "revision": "1ff7adc1559452cf8c98154d78798271fc1ebc0c"
+  "version": "6.5.65",
+  "summary": "地下四队一起配时，会比较借宠后把主力调给另一队的总收益。确认派出前能看到队员调到了哪一队。",
+  "sha256": "9a90678474da41b68da41a200a3e9aa371b9b79d4a05949f4666fb193addd178",
+  "firefoxSha256": "05ff518dd33e986063f4ed24f8ab42bcfd86b7b7318aebf514f51070ea9de34b",
+  "userscriptSha256": "8fd66af14899b0a93c5c674b775207b1dfd9dc9ebb8fbf1740a048ce628aaf9b",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }

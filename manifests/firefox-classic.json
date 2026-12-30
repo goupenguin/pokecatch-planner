@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "6.5.64",
-  "description": "在规划器里触摸或按键，后台预计算就会暂停。当天算完后等到换日，切换账号后重新计时。",
+  "version": "6.5.65",
+  "description": "地下四队一起配时，会比较借宠后把主力调给另一队的总收益。确认派出前能看到队员调到了哪一队。",
   "browser_specific_settings": {
     "gecko": {
       "id": "{b527ddfa-b202-4855-9cf2-3094e3c1ab10}",
