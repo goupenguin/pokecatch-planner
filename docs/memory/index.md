@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|REL73|6.5.73 夜间 省电 存档冲突 重连 提醒 试算|chrome/game.js chrome/core.js chrome/reminders.js|QA-REL73.md QA-NIGHT723.md|
 |NIGHT723|PLAN693 夜间 异色 首领 活动 提醒 存档冲突 标签页 断网 重载|chrome/core.js chrome/game.js chrome/reminders.js chrome/idle416.js|tests/night723.ui.cjs tests/night723-native.ui.cjs tests/night723-events.test.cjs tests/owner441.ui.cjs QA-NIGHT723.md|
 |REL72|6.5.72 闪光 改选 可达 对战塔 后备 目标层|chrome/app.js chrome/game.js chrome/tower.js|QA-REL72.md QA-WILD722.md QA-TOWER721.md|
 |TOWER721|C05 TOWER32-GUIDE SW708 对战塔 候补 后备 六位 目标层 多周 试算|chrome/tower.js chrome/app.js chrome/bg.js chrome/evtworker.js chrome/game.js chrome/save-worker.js|tests/tower721.official.cjs tests/tower721-weeks.test.cjs tests/tower721-native.ui.cjs tests/tower721-panel.ui.cjs QA-TOWER721.md|

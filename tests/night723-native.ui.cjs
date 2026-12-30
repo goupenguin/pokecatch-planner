@@ -43,6 +43,20 @@ async function check(browser,kind,width){
         epoch:after.epoch-before.epoch,writes:probe723.writes,clicks:probe723.clicks};
     },kind);
     assert.deepEqual(result,{open:true,native:true,epoch:kind==='gift'?0:1,writes:0,clicks:0},JSON.stringify({kind,result}));
+    if(process.env.SHOTS723){
+      const button=p.locator('#modal-root .modal-actions button').first();
+      await button.waitFor({state:'visible'});
+      await p.waitForTimeout(280);
+      const box=()=>button.evaluate(b=>{
+        const r=b.getBoundingClientRect();
+        if(r.width<=0||r.height<=0||r.left<0||r.top<0||r.bottom>innerHeight||r.right>innerWidth||
+          !b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)))throw Error('native control covered');
+        return [r.x,r.y,r.width,r.height];
+      });
+      const first=await box();
+      await p.screenshot({path:path.join(process.env.SHOTS723,[engine,script?'script':'extension',width,kind].join('-')+'.png')});
+      assert.deepEqual(await box(),first,'native button moved');
+    }
     console.log('PASS',engine,width,script?'userscript':'extension',kind,JSON.stringify(result));
   },prepare);
 }

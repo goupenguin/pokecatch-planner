@@ -1,11 +1,10 @@
 {
-  "version": "6.5.72",
-  "summary": "闪光狙击改选保留能赶上的目标，按图鉴号和出现率查找，标明跨区共用预约。对战塔区分可上场与后备，可按目标试算接下来两周。",
-  "sha256": "97a28a7903d3a59328f4c7228d5cc3a7c4bebc8841e4f933b64fcfb650ba0498",
-  "firefoxSha256": "70464ae674677b7c21723088afa5f8c0c281bbfccc92cfb23fdb80e189159b60",
-  "userscriptSha256": "801627b8d8cd15d2241ca2886bc071c23f7ee77acf851e3666c4865ed1037cf5",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/ddba782d6ac82330fb6b884bfd654dfe2f943f15/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/ddba782d6ac82330fb6b884bfd654dfe2f943f15/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/ddba782d6ac82330fb6b884bfd654dfe2f943f15/pcplanner.user.js",
-  "revision": "ddba782d6ac82330fb6b884bfd654dfe2f943f15"
+  "version": "6.5.73",
+  "summary": "省电时遇到异色或首领会提前复查。存档或标签页冲突会撤销之前等待的操作。超级石提醒只核对近期时段需要的库存。",
+  "sha256": "1e109f8f6acbb74ea5849bb9732cb9ede9ba1e5480473b438ef2e33e91a17979",
+  "firefoxSha256": "2bc47762f4728027bcb601794abd6e5498189fbde37a6fa2a87bdbb95c058a0e",
+  "userscriptSha256": "692ba3b24cfed36121f49be389bc6bd517374c24cde35275f1c86c4f0ee8fd25",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }

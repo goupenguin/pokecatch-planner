@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "6.5.72",
-  "description": "闪光狙击改选保留能赶上的目标，按图鉴号和出现率查找，标明跨区共用预约。对战塔区分可上场与后备，可按目标试算接下来两周。",
+  "version": "6.5.73",
+  "description": "省电时遇到异色或首领会提前复查。存档或标签页冲突会撤销之前等待的操作。超级石提醒只核对近期时段需要的库存。",
   "permissions": [
     "alarms",
     "storage",
