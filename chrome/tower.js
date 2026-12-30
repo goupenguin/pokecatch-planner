@@ -49,8 +49,9 @@
   if(typeof module==='object'&&module.exports)Object.assign(module.exports,{
     combatEngine432:(math=Math,date=Date)=>engine252(math,date),setForms432,formLearn252
   });
-  let catalog,catalog184;
-  const tower = () => (catalog ||= engine252(Math, Date).Tower);
+  let catalog;
+  const catalog721=()=>catalog ||= engine252(Math,Date);
+  const tower = () => catalog721().Tower;
   const weekKey = (time = Date.now()) => {
     const date = new Date(time);
     date.setUTCDate(date.getUTCDate() - (date.getUTCDay() + 6) % 7);
@@ -194,6 +195,38 @@
       }
       previous=level;return ordered=fit;
     };
+  }
+  // Read only the saved run, never substitute a new run or infer the order
+  // from the player's current box. Keep trainer and individual IDs local.
+  function lineup721(snap,run,week){
+    if(!run||run.week!==week||!validGoal635(run.floor)||run.floor!==snap?.tower?.runFloor||
+       !Array.isArray(snap.mons)||!Array.isArray(run.mons)||!run.mons.length)return null;
+    const {Game:g,Tower,CONFIG}=catalog721(),uid=new Set(),sources=new Set(),groups=new Set(),unique=[];
+    const group=id=>g.singleOf(id)||id;
+    for(const m of run.mons){
+      if(!m||m.uid==null||m.src==null||uid.has(m.uid)||sources.has(m.src)||!Number.isSafeInteger(m.id)||!g.DEX[m.id]||
+         !Number.isSafeInteger(m.level)||m.level<1||m.level>CONFIG.TOWER.LEVEL_MAX||
+         m.hp!=null&&!Number.isFinite(m.hp))return null;
+      uid.add(m.uid);sources.add(m.src);
+      const key=group(m.id);
+      if(g.DEX[m.id].unique||groups.has(key))continue;
+      groups.add(key);unique.push(m);
+    }
+    const state=g.freshState(),level=Tower.levelOf(run.floor);
+    state.adv={tower:{}};
+    for(const id of snap.dexShiny||[])state.dex[id]={caught:1,shiny:true};
+    // A tower copy gets the regional shiny bonus only while its original
+    // is still owned. Without the source UID the game uses the guest bonus.
+    for(const m of snap.mons)if(sources.has(m.u))state.mons.push({uid:m.u});
+    const ordered=g.sandbox(state,()=>roster459(unique,m=>g.statsOf(m),group)(level));
+    const alive=ordered.filter(m=>m.hp==null||m.hp>0),limit=CONFIG.TEAM_SIZE;
+    const member=m=>({i:m.id,l:m.level,s:!!m.shiny});
+    const available=pool(snap);
+    let same=0;
+    for(const m of available)if(!sources.has(m.u)&&groups.has(group(m.i)))same++;
+    return {floor:run.floor,level,team:alive.slice(0,limit).map(member),next:alive[limit]?member(alive[limit]):null,
+      reserve:Math.max(0,alive.length-limit),knocked:ordered.length-alive.length,low:unique.length-ordered.length,
+      same,unavailable:snap.mons.length-available.length};
   }
   function indexTeam(engine) {
     const {Tower, CONFIG} = engine;
@@ -784,7 +817,7 @@
     if(!r||r.rows.length<2||r.next.before===s.values.length||r.rows[0].hits===s.values.length)return r;
     return route640(r);
   }
-  root.PCT = {rankTraining640,route640,retarget640,week477,key418,complete418,report418,trainingSession:sessionC05,nextTarget,record635,validGoal635,group184:id=>(catalog184??=engine252(Math,Date).Game).singleOf(id)||id,checkpoint184,compare184,trainingOrder,bpOf:f=>tower().bpOf(f),steps:f=>tower().steps(f),weekKey, signature, pool, plan, run, RULES:{SPEED_PACE:2.5}, set() {},
+  root.PCT = {rankTraining640,route640,retarget640,week477,key418,complete418,report418,trainingSession:sessionC05,nextTarget,record635,validGoal635,group184:id=>catalog721().Game.singleOf(id)||id,lineup721,checkpoint184,compare184,trainingOrder,bpOf:f=>tower().bpOf(f),steps:f=>tower().steps(f),weekKey, signature, pool, plan, run, RULES:{SPEED_PACE:2.5}, set() {},
     ZH:{normal:'一般',fire:'火',water:'水',grass:'草',electric:'电',ice:'冰',fighting:'格斗',poison:'毒',ground:'地面',flying:'飞行',psychic:'超能力',bug:'虫',rock:'岩石',ghost:'幽灵',dragon:'龙',dark:'恶',steel:'钢',fairy:'妖精'},
     roster459,floorOf:(week, floor) => tower().floorOf(floor, week),
     themeOf:theme478,
