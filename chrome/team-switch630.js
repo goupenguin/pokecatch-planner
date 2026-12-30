@@ -251,16 +251,16 @@
       prev[i]=j?tails[j-1]:-1;
       tails[j]=i;
     }
-    const keep=new Set(),row=current.slice(),ops=[];
-    for(let i=tails.at(-1);i>=0;i=prev[i])keep.add(current[i]);
+    const keep=[],row=current.slice(),ops=[];
+    for(let i=tails.at(-1);i>=0;i=prev[i])keep[order[i]]=true;
     for(let k=n-1;k>=0;k--){
       const uid=target[k];
-      if(keep.has(uid))continue;
+      if(keep[k])continue;
       const from=row.indexOf(uid);
       row.splice(from,1);
       const to=k===n-1?row.length:row.indexOf(target[k+1]);
       row.splice(to,0,uid);
-      ops.push({type:'move',uid,to,expected:row.concat(Array(size-n).fill(''))});
+      ops.push({type:'move',uid,to,expected:n===size?row.slice():row.concat(Array(size-n).fill(''))});
       if(!all)break;
     }
     return ops;
@@ -381,11 +381,11 @@
     const gap=current.indexOf(''),active=gap<0?current:current.filter(Boolean);
     const canUse=ids=>{
       let guests=0;
-      const team=new Array(ids.length);
-      for(let i=0;i<ids.length;i++){
-        const uid=ids[i],m=members.get(uid);
+      const team=[];
+      for(const uid of ids){
+        const m=members.get(uid);
         if(!m||!daily&&(uid.startsWith('f:')||m.borrowed)&&++guests>1)return false;
-        team[i]=m;
+        team.push(m);
       }
       return legalTeam(team);
     };
