@@ -1662,11 +1662,15 @@ function ugFoeBaseOf(fid,fLv=100){
     let imm=0;if(sp[1].includes('fire'))imm|=2;if(sp[1].includes('poison')||sp[1].includes('steel'))imm|=4;if(sp[1].includes('ice'))imm|=16;if(sp[1].includes('electric'))imm|=32;
     e={ty:sp[1],st,imm,index:++baseSeq210};if(engUgFoeCache.size>=16384)engUgFoeCache.clear();engUgFoeCache.set(fk,e)}
   return e}
-function ugCompileAlly(m,sh,night=false,local252=false){
+function ugAllyBase689(m,sh){
   const o=m._o||EMPTY_O,lv=Math.min(100,o.level??m.l??100),rk=Math.min(5,Math.max(0,Math.floor(+(o.rank??m.r)||0)));
   const shB=ugShinyBonus(m,sh),Yn=(1+shB)*Math.pow(D.ug.rules.RANK_STAT,rk);
-  const sp=D.bloc.sp[m.i],st=ugEngStatsOf(m.i,lv,Yn,m,o);
+  const st=ugEngStatsOf(m.i,lv,Yn,m,o);
   const Et=Math.min(2.5,1+1.5*lv/100),maxHp=Math.floor(st.hp*Et*1.1);
+  return {o,lv,Yn,st,maxHp};
+}
+function ugCompileAlly(m,sh,night=false,local252=false){
+  const {o,lv,Yn,st,maxHp}=ugAllyBase689(m,sh),sp=D.bloc.sp[m.i];
   let imm=0;if(sp[1].includes('fire'))imm|=2;if(sp[1].includes('poison')||sp[1].includes('steel'))imm|=4;if(sp[1].includes('ice'))imm|=16;if(sp[1].includes('electric'))imm|=32;
   // Only effective stats influence combat. Training changes inside the
   // same rounded stat band can safely reuse the previous simulation.
@@ -1760,8 +1764,9 @@ function ugEncounter(allies,fid,lv,sf){
 // challengers; the full simulation still decides whether to replace anyone.
 C.ugReserveRank=(m,sh)=>{
   if(!D.bloc?.sp?.[m.i])return 0;
-  const a=ugCompileAlly(m,sh),s=a.st;
-  return a.maxHp*(s.def+s.spd)*Math.max(s.atk,s.spa);
+  // Screening needs just the rounded stats, no ban keys or move tables.
+  const {st:s,maxHp}=ugAllyBase689(m,sh);
+  return maxHp*(s.def+s.spd)*Math.max(s.atk,s.spa);
 };
 C.ugCoverageProbe=(b,sh,team)=>{
   if(team.length!==3||!C.canEngUg(b,team))return null;
@@ -1834,18 +1839,33 @@ function trialMap210(b,limit,start,seed,wild,guards,R,rankPow,noStore=false){
   function path(run){
     if(paths[run])return paths[run];
     const roll=rng(((seed>>>0)+Math.imul(run+1,2654435761))>>>0||1);
+    // Statistical CRN draws for the two swaps depend on the fight position,
+    // never on the combatants. Carry the permutation across camps and path
+    // extensions. Keep its three 2-bit slots below the bounded foe index.
+    const order=[0,1,2],runKey=(seed>>>0)^Math.imul(run+1,2654435761);
     let a=new Int32Array(1024),pos=0;
+    function append(idx,f,k){
+      let fa=(runKey^Math.imul(f,2246822519)^Math.imul(k,3266489917))||2;
+      for(let i=2;i>0;i--){
+        fa=fa+0x6D2B79F5|0;
+        let t=Math.imul(fa^fa>>>15,1|fa);t=t+Math.imul(t^t>>>7,61|t)^t;
+        const j=(((t^t>>>14)>>>0)*2.3283064365386963e-10*(i+1))|0,tmp=order[i];
+        order[i]=order[j];order[j]=tmp;
+      }
+      a[pos++]=(idx<<6)|(order[2]<<4)|(order[1]<<2)|order[0];
+    }
     const ensure=need=>{if(pos+need>=a.length){const na=new Int32Array(a.length*2);na.set(a);a=na;p.a=a}};
     const p={a,until:start-1,extend(end){
     for(let f=p.until+1;f<=end;f++){
       ensure(10);
       const lv=Math.min(100,Math.round(R.LV0+(f-1)*R.STEP)),scale=f<=last?1:1+(f-last)*(F.AFTER||0);
       const x=f<F.FROM?0:Math.min(mx,(f-F.FROM)/F.EVERY),lo=x|0,hi=f<F.FROM?0:Math.min(mx,lo+1),chance=x-lo;
-      const add=()=>{const id=wild[(roll()*wild.length)|0],r=lo===hi||roll()<chance?hi:lo;a[pos++]=foePoolIndex570(id,lv,rankPow[r]*scale)};
+      let k=0;
+      const add=()=>{const id=wild[(roll()*wild.length)|0],r=lo===hi||roll()<chance?hi:lo;append(foePoolIndex570(id,lv,rankPow[r]*scale),f,++k)};
       add();
       if(f>E.FROM){const ex=E.MAX*Math.min(1,(f-E.FROM)/(E.TO-E.FROM)),n=(ex|0)+(ex%1&&roll()<ex%1?1:0);for(let i=0;i<n;i++)add()}
       if(roll()<R.CAMP)a[pos++]=-2;
-      if(f%R.GUARD_EVERY===0){a[pos++]=-2;a[pos++]=foePoolIndex570(guards[(roll()*guards.length)|0],lv,(scale*R.GUARD_MULT)*rankPow[hi])}
+      if(f%R.GUARD_EVERY===0){a[pos++]=-2;append(foePoolIndex570(guards[(roll()*guards.length)|0],lv,(scale*R.GUARD_MULT)*rankPow[hi]),f,++k)}
       a[pos++]=-1;
     }
     p.until=end;
@@ -1943,14 +1963,10 @@ function ugTrySec579(mv,sr,curSt,curCnf,imm){
 // Compact single-entry kernel for statistical 3-ally fights (~3.4 KB bytecode);
 // rare multi-hit and status application rolls delegate to tiny helpers so TurboFan
 // keeps cursor, HP and status registers hot with zero trampoline call overhead.
-function fightStat3(al0,al1,al2,encounter,seed,curRun,fCur,fightIdx,aHp,aSt,aSlp,aBit,aCnf,aPity,aSR,order,stOut,FOE_DMG){
+function fightStat3(al0,al1,al2,encounter,runKey,fCur,fightIdx,aHp,aSt,aSlp,aBit,aCnf,aPity,aSR,slots,stOut,FOE_DMG){
   let steps=stOut[0]+1,aliveN=stOut[1];
-  let fa=(((seed>>>0)^Math.imul(curRun+1,2654435761)^Math.imul(fCur,2246822519)^Math.imul(fightIdx,3266489917))>>>0)||2;
-  let t,j,tmp;
-  fa=fa+0x6D2B79F5|0;t=Math.imul(fa^fa>>>15,1|fa);t=t+Math.imul(t^t>>>7,61|t)^t;
-  j=(((t^t>>>14)>>>0)*2.3283064365386963e-10*3)|0;tmp=order[2];order[2]=order[j];order[j]=tmp;
-  fa=fa+0x6D2B79F5|0;t=Math.imul(fa^fa>>>15,1|fa);t=t+Math.imul(t^t>>>7,61|t)^t;
-  j=(((t^t>>>14)>>>0)*2.3283064365386963e-10*2)|0;tmp=order[1];order[1]=order[j];order[j]=tmp;
+  // The route already consumed both Fisher-Yates draws.
+  let fa=((runKey^Math.imul(fCur,2246822519)^Math.imul(fightIdx,3266489917))||2)+2*0x6D2B79F5|0,t;
   const eidx=encounter.idx,fb=encounter.foe,fConfSelf=encounter.conf;
   let sc0=al0.scores570[eidx];if(!sc0)sc0=al0.scores570[eidx]=ugSwitchScore(al0,fb);
   let sc1=al1.scores570[eidx];if(!sc1)sc1=al1.scores570[eidx]=ugSwitchScore(al1,fb);
@@ -1958,9 +1974,9 @@ function fightStat3(al0,al1,al2,encounter,seed,curRun,fCur,fightIdx,aHp,aSt,aSlp
   const fMaxHp=fb.maxHp,fSpe=fb.st.spe;
   aSR[0]=aSR[1]=aSR[2]=0;aCnf[0]=aCnf[1]=aCnf[2]=0;
   let act=-1,bs=-1,oi;
-  oi=order[0];if(aHp[oi]>0){const sc=oi===0?sc0:oi===1?sc1:sc2;if(sc>bs){bs=sc;act=oi}}
-  oi=order[1];if(aHp[oi]>0){const sc=oi===0?sc0:oi===1?sc1:sc2;if(sc>bs){bs=sc;act=oi}}
-  oi=order[2];if(aHp[oi]>0){const sc=oi===0?sc0:oi===1?sc1:sc2;if(sc>bs){bs=sc;act=oi}}
+  oi=slots&3;if(aHp[oi]>0){const sc=oi===0?sc0:oi===1?sc1:sc2;if(sc>bs){bs=sc;act=oi}}
+  oi=(slots>>>2)&3;if(aHp[oi]>0){const sc=oi===0?sc0:oi===1?sc1:sc2;if(sc>bs){bs=sc;act=oi}}
+  oi=(slots>>>4)&3;if(aHp[oi]>0){const sc=oi===0?sc0:oi===1?sc1:sc2;if(sc>bs){bs=sc;act=oi}}
   if(act>=0&&!aSt[act]){
     const al=act===0?al0:act===1?al1:al2;
     let inst=al.instant570[eidx];
@@ -1971,9 +1987,9 @@ function fightStat3(al0,al1,al2,encounter,seed,curRun,fCur,fightIdx,aHp,aSt,aSlp
   while(fHp>0&&aliveN>0){
     if(act<0||aHp[act]<=0){
       act=-1;bs=-1;
-      oi=order[0];if(aHp[oi]>0){const sc=oi===0?sc0:oi===1?sc1:sc2;if(sc>bs){bs=sc;act=oi}}
-      oi=order[1];if(aHp[oi]>0){const sc=oi===0?sc0:oi===1?sc1:sc2;if(sc>bs){bs=sc;act=oi}}
-      oi=order[2];if(aHp[oi]>0){const sc=oi===0?sc0:oi===1?sc1:sc2;if(sc>bs){bs=sc;act=oi}}
+      oi=slots&3;if(aHp[oi]>0){const sc=oi===0?sc0:oi===1?sc1:sc2;if(sc>bs){bs=sc;act=oi}}
+      oi=(slots>>>2)&3;if(aHp[oi]>0){const sc=oi===0?sc0:oi===1?sc1:sc2;if(sc>bs){bs=sc;act=oi}}
+      oi=(slots>>>4)&3;if(aHp[oi]>0){const sc=oi===0?sc0:oi===1?sc1:sc2;if(sc>bs){bs=sc;act=oi}}
       steps++;if(act<0)break;
     }
     const alTurn=act===0?al0:act===1?al1:al2;
@@ -2053,9 +2069,9 @@ function fightStat3(al0,al1,al2,encounter,seed,curRun,fCur,fightIdx,aHp,aSt,aSlp
         }
         if(aHp[act]<=0&&aliveN>0){
           act=-1;bs=-1;
-          oi=order[0];if(aHp[oi]>0){const sc=oi===0?sc0:oi===1?sc1:sc2;if(sc>bs){bs=sc;act=oi}}
-          oi=order[1];if(aHp[oi]>0){const sc=oi===0?sc0:oi===1?sc1:sc2;if(sc>bs){bs=sc;act=oi}}
-          oi=order[2];if(aHp[oi]>0){const sc=oi===0?sc0:oi===1?sc1:sc2;if(sc>bs){bs=sc;act=oi}}
+          oi=slots&3;if(aHp[oi]>0){const sc=oi===0?sc0:oi===1?sc1:sc2;if(sc>bs){bs=sc;act=oi}}
+          oi=(slots>>>2)&3;if(aHp[oi]>0){const sc=oi===0?sc0:oi===1?sc1:sc2;if(sc>bs){bs=sc;act=oi}}
+          oi=(slots>>>4)&3;if(aHp[oi]>0){const sc=oi===0?sc0:oi===1?sc1:sc2;if(sc>bs){bs=sc;act=oi}}
           steps++;break;
         }
       }else{
@@ -2123,9 +2139,9 @@ function fightStat3(al0,al1,al2,encounter,seed,curRun,fCur,fightIdx,aHp,aSt,aSlp
         }
         if(aHp[act]<=0&&aliveN>0){
           act=-1;bs=-1;
-          oi=order[0];if(aHp[oi]>0){const sc=oi===0?sc0:oi===1?sc1:sc2;if(sc>bs){bs=sc;act=oi}}
-          oi=order[1];if(aHp[oi]>0){const sc=oi===0?sc0:oi===1?sc1:sc2;if(sc>bs){bs=sc;act=oi}}
-          oi=order[2];if(aHp[oi]>0){const sc=oi===0?sc0:oi===1?sc1:sc2;if(sc>bs){bs=sc;act=oi}}
+          oi=slots&3;if(aHp[oi]>0){const sc=oi===0?sc0:oi===1?sc1:sc2;if(sc>bs){bs=sc;act=oi}}
+          oi=(slots>>>2)&3;if(aHp[oi]>0){const sc=oi===0?sc0:oi===1?sc1:sc2;if(sc>bs){bs=sc;act=oi}}
+          oi=(slots>>>4)&3;if(aHp[oi]>0){const sc=oi===0?sc0:oi===1?sc1:sc2;if(sc>bs){bs=sc;act=oi}}
           steps++;break;
         }
       }
@@ -2220,7 +2236,7 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
       aHp[0]=mHp0;aHp[1]=mHp1;aHp[2]=mHp2;
       aSt[0]=aSt[1]=aSt[2]=0;aSlp[0]=aSlp[1]=aSlp[2]=0;aBit[0]=aBit[1]=aBit[2]=0;
       aCnf[0]=aCnf[1]=aCnf[2]=0;aPity[0]=aPity[1]=aPity[2]=0;
-      order[0]=0;order[1]=1;order[2]=2;
+      const runKey=(seed>>>0)^Math.imul(run+1,2654435761);
       stOut[0]=0;stOut[1]=3;
       let prevAlive=3,cleared=start-1,wallExtra=0,lastAt=0;
       const path=map.path(run);
@@ -2236,8 +2252,9 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
         const inA0=al0.instant570,inA1=al1.instant570,inA2=al2.instant570;
         const pa=path.a;
         for(;;){
-          const idx=pa[pos++];if(idx===-1)break;
-          if(idx===-2){stOut[0]++;aHp[0]=mHp0;aHp[1]=mHp1;aHp[2]=mHp2;aSt[0]=aSt[1]=aSt[2]=0;aSlp[0]=aSlp[1]=aSlp[2]=0;aBit[0]=aBit[1]=aBit[2]=0;aCnf[0]=aCnf[1]=aCnf[2]=0;stOut[1]=3;continue}
+          const slots=pa[pos++];if(slots===-1)break;
+          if(slots===-2){stOut[0]++;aHp[0]=mHp0;aHp[1]=mHp1;aHp[2]=mHp2;aSt[0]=aSt[1]=aSt[2]=0;aSlp[0]=aSlp[1]=aSlp[2]=0;aBit[0]=aBit[1]=aBit[2]=0;aCnf[0]=aCnf[1]=aCnf[2]=0;stOut[1]=3;continue}
+          const idx=slots>>>6;
           fightIdx++;
           if(stOut[1]===3&&(aSt[0]|aSt[1]|aSt[2])===0){
             const s0=scA0[idx],s1=scA1[idx],s2=scA2[idx];
@@ -2245,17 +2262,11 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
               const bestAct=s0>s1?(s0>s2?0:2):(s1>s2?1:2);
               const inst=bestAct===0?inA0[idx]:bestAct===1?inA1[idx]:inA2[idx];
               if(inst===2){
-                let fa=(((seed>>>0)^Math.imul(run+1,2654435761)^Math.imul(f,2246822519)^Math.imul(fightIdx,3266489917))>>>0)||2;
-                let t,j,tmp;
-                fa=fa+0x6D2B79F5|0;t=Math.imul(fa^fa>>>15,1|fa);t=t+Math.imul(t^t>>>7,61|t)^t;
-                j=(((t^t>>>14)>>>0)*2.3283064365386963e-10*3)|0;tmp=order[2];order[2]=order[j];order[j]=tmp;
-                fa=fa+0x6D2B79F5|0;t=Math.imul(fa^fa>>>15,1|fa);t=t+Math.imul(t^t>>>7,61|t)^t;
-                j=(((t^t>>>14)>>>0)*2.3283064365386963e-10*2)|0;tmp=order[1];order[1]=order[j];order[j]=tmp;
                 aCnf[0]=aCnf[1]=aCnf[2]=0;aPity[bestAct]=0;stOut[0]+=2;continue;
               }
             }
           }
-          if(!fightStat3(al0,al1,al2,foes[idx],seed,run,f,fightIdx,aHp,aSt,aSlp,aBit,aCnf,aPity,aSR,order,stOut,FOE_DMG))break floors570;
+          if(!fightStat3(al0,al1,al2,foes[idx],runKey,f,fightIdx,aHp,aSt,aSlp,aBit,aCnf,aPity,aSR,slots,stOut,FOE_DMG))break floors570;
         }
         cleared=f;
         wallExtra+=(f>=UG_WALL_DEEP.FROM?ugDeepSteps:wallBase)[prevAlive];
@@ -2467,7 +2478,7 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
         for(;;){
           const idx=path.a[pos++];if(idx===-1)break;
           if(idx===-2){healTeam();continue}
-          if(!fight(0,0,0,idx))break floors210;
+          if(!fight(0,0,0,idx>>>6))break floors210;
         }
       }else{
       const fLv=Math.min(100,Math.round(R.LV0+(f-1)*R.STEP));
