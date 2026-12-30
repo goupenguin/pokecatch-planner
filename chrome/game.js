@@ -18742,6 +18742,7 @@ const now=Date.now();
     let bar=null,tray=null,activeTab='',pickedUid='',tasteBadgeOn=false,goalMode='live1',qData=null,qLoading=null,qFrame=0,lastSig='',byUid=new Map();
     let tasteScope680='',tasteCache680=new WeakMap(),deferredQuick680=false,modalCloseObs680=null;
     let groups693=null,groupBox693=null,groupScope693='',goalRead693=0,quickOwner693='',grid693,slots693;
+    let surplusBox693=null,surplusScope693='';
     try{tasteBadgeOn=localStorage.getItem('pcpPcTaste679')==='1'}catch(err){swallow588('filter.read',err)}
     const FLAV679={atk:'辣',spa:'涩',spd:'苦',def:'酸',spe:'甜'};
     const esc679=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -18804,7 +18805,7 @@ const now=Date.now();
       if(qFrame){cancelFrame588(qFrame);qFrame=0}
       clearCellMarks();
       bar?.remove();bar=null;tray=null;lastSig='';tasteCache680=new WeakMap();
-      goalRead693++;groups693=groupBox693=grid693=slots693=null;byUid.clear();
+      goalRead693++;groups693=groupBox693=surplusBox693=grid693=slots693=null;byUid.clear();
       document.getElementById('pcp-q679-style')?.remove();
     }
     cleanup588(teardownQuick);
@@ -18814,14 +18815,15 @@ const now=Date.now();
       const apply=v=>{
         if(request!==goalRead693||dead()||owner!==PCP.ugOwner(saveSnapshot))return;
         const g=v?.[key];
-        const next=(g==='fam1'||g==='live2'||g==='live1')?g:'live1';
+        // A failed read is different from a successful read with no preference.
+        const next=v==null?'':(g==='fam1'||g==='live2'||g==='live1')?g:'live1';
         if(next!==goalMode){goalMode=next;lastSig='';queueQuick()}
       };
       try{
         if(!api?.get)return;
         goalMode=null;
         if(globalThis.browser)api.get([key]).then(apply,()=>apply(null));
-        else api.get([key],v=>apply(v||{}));
+        else api.get([key],v=>apply(globalThis.chrome?.runtime?.lastError?null:v));
       }catch(err){apply(null);swallow588('filter.read',err)}
     }
     function setNativeSearch(inp,val){
@@ -18888,9 +18890,7 @@ const now=Date.now();
       rankup.sort((a,b)=>b.r-a.r||Number(b.s)-Number(a.s)||a.id-b.id);
       taste5.sort((a,b)=>Number(b.s)-Number(a.s)||b.l-a.l||a.id-b.id);
       train.sort((a,b)=>b.r-a.r||b.l-a.l||Number(b.s)-Number(a.s));
-      const surRes=PCP.surplusShinyTrade679(s,qData,{goalMode,surplusOnly:true});
-      const surplus=(surRes?.surplusMons||[]).map(x=>({uid:x.uid,id:x.id,s:true,nm:x.name,r:x.rank,l:x.level,note:'身价'+x.rawScore.toFixed(2)}));
-      return {rankup,taste5,train,surplus};
+      return {rankup,taste5,train,surplus:groups693?.surplus||[]};
     }
     function queueQuick(){
       if(quickBusy680()){deferQuick680();return}
@@ -18940,6 +18940,9 @@ const now=Date.now();
           if(cap&&e.isTrusted){
             e.preventDefault();
             const k=cap.dataset.qtab679;
+            if(k==='surplus'&&!goalMode){
+              readGoal(quickOwner693);lastSig='';syncQuick();return;
+            }
             if(k==='tb'){
               tasteBadgeOn=!tasteBadgeOn;
               try{localStorage.setItem('pcpPcTaste679',tasteBadgeOn?'1':'0')}catch(err){swallow588('filter.write',err)}
@@ -18966,27 +18969,35 @@ const now=Date.now();
       const owner=PCP.ugOwner(s)||'';
       if(quickOwner693!==owner){
         quickOwner693=owner;goalRead693++;goalMode='live1';pickedUid=activeTab=lastSig='';
-        groups693=groupBox693=null;byUid.clear();clearCellMarks();readGoal(owner);
+        groups693=groupBox693=surplusBox693=null;byUid.clear();clearCellMarks();readGoal(owner);
       }
       if(bar.dataset.owner!==owner)bar.dataset.owner=owner;
-      if(!s?.mons?.length||!owner||!goalMode){
+      if(!s?.mons?.length||!owner){
         lastSig='';bar.firstElementChild.textContent='⚡ 胚子快筛读取中…';tray.replaceChildren();tray.hidden=true;
-        gridObs.disconnect();byUid.clear();groups693=groupBox693=null;clearCellMarks();return;
+        gridObs.disconnect();byUid.clear();groups693=groupBox693=surplusBox693=null;clearCellMarks();return;
       }
       if(!qData){loadQuickData().then(queueQuick);bar.firstElementChild.textContent='⚡ 胚子快筛加载资料中…';return}
       const tasteScope=[owner,s.items?.['mystery-candy']||0,s.items?.['taste-spicy']||0,s.items?.['taste-dry']||0,s.items?.['taste-bitter']||0,s.items?.['taste-sour']||0,s.items?.['taste-sweet']||0].join('|');
       if(tasteScope!==tasteScope680){tasteScope680=tasteScope;tasteCache680=new WeakMap()}
       const box=PCP.quickBox693(s.mons);
+      const scope=JSON.stringify([tasteScope,s.under?.gems]);
+      if(box!==groupBox693||scope!==groupScope693){
+        groups693=quickGroups693(s);groupBox693=box;groupScope693=scope;lastSig='';
+      }
       // Only the two-copy species cap depends on which regions are open.
       // Once an explicit list exists, story progress cannot change that cap.
       const open=Array.isArray(s.capture505?.open)?s.capture505.open:
         s.travelTo?.length?s.travelTo:[s.story?.badges,s.story?.unlocked];
-      const scope=JSON.stringify([tasteScope,goalMode,s.under?.gems,s.team,
+      const surplusScope=JSON.stringify([goalMode,s.team,
         s.under?.slots?.map(slot=>slot?.mons?.map(m=>m?.u??m?.uid??m)),
         s.pension?.mons?.map(p=>p?.mon?.u??p?.mon?.uid??p?.u??p?.uid??p),
         goalMode==='live2'?open:null,PCP.shinyLast563()]);
-      if(box!==groupBox693||scope!==groupScope693){
-        groups693=quickGroups693(s);groupBox693=box;groupScope693=scope;lastSig='';
+      if(box!==surplusBox693||surplusScope!==surplusScope693){
+        // Never guess who can be traded while storage is unavailable. Other
+        // filters do not depend on the retention rule and remain usable.
+        const res=goalMode&&PCP.surplusShinyTrade679(s,qData,{goalMode,surplusOnly:true});
+        groups693.surplus=(res?.surplusMons||[]).map(x=>({uid:x.uid,id:x.id,s:true,nm:x.name,r:x.rank,l:x.level,note:'身价'+x.rawScore.toFixed(2)}));
+        surplusBox693=box;surplusScope693=surplusScope;lastSig='';
         if(pickedUid&&activeTab==='surplus'&&!groups693.surplus.some(m=>m.uid===pickedUid))pickedUid='';
       }
       const sig=JSON.stringify([activeTab,pickedUid,tasteBadgeOn,search.value]);
@@ -19002,7 +19013,7 @@ const now=Date.now();
         ['rankup',`💎 可升阶 ${rankup.length}`],
         ['taste5',`🍬 5阶缺口味 ${taste5.length}`],
         ['train',`📈 有阶未满 ${train.length}`],
-        ['surplus',`✨ 多余闪 ${surplus.length}`]
+        ['surplus',`✨ 多余闪 ${goalMode?surplus.length:goalMode===null?'读取中':'重试'}`]
       ];
       bar.firstElementChild.innerHTML=
         tabs.map(([k,lbl])=>`<button type="button" class="pcp-q679-cap" data-qtab679="${k}" aria-pressed="${activeTab===k}">${lbl}</button>`).join('')+
@@ -19010,6 +19021,7 @@ const now=Date.now();
         ((pickedUid||search.value)?`<button type="button" class="pcp-q679-cap" data-qtab679="clear">✕ 清空筛选</button>`:'');
       const list=activeTab?(groups[activeTab]||[]):[];
       tray.hidden=!activeTab;
+      if(!activeTab&&tray.firstChild)tray.replaceChildren();
       if(activeTab){
         const GAME='https://pokecatch-online.app/assets/';
         tray.innerHTML=list.length?list.slice(0,36).map(x=>
