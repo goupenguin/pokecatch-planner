@@ -525,14 +525,14 @@ async function runEvtInline(kind,arg,snap,pace,deadline=Date.now()+28000,taste="
     const taste=PCF.tasteGain?PCF.tasteGain(r.team.map(u=>box.find(m=>String(m.u)===String(u))).filter(Boolean),arg,shb,{maxDex,today:PCF.today()}):null;
     res={kind,type:arg,top314:r.top.map(x=>x.u),specialists678:r.specialists678,wall679:r.wall679,team:r.team,avg:r.avg,lo:r.lo,hi:r.hi,cal:PCF.CAL,edge:r.edge,payout:r.payout,gaps:r.gaps,wave:r.wave,orders:r.orders,coverage:r.coverage,poolSize:r.poolSize,maxDex,rewards:rew,taste,time,floors:r.floors};
   }else{
-    const r=PCB.best(+arg,taste,box,shb,{days:4,cand:14,deadline,today,attempt});if(!r)throw new Error('nores');
+    const r=PCB.best(+arg,taste,box,shb,{days:4,cand:14,deadline,today,attempt,owner:PCP.ugOwner(snap)});if(!r)throw new Error('nores');
     res={kind,bid:+arg,taste,attempt,team:r.team.map(x=>x.u),step:PCB.stepName(r.res.medStep,taste),dmg:r.res.dmg,got:r.res.got,rb:r.res.rb,dur:r.res.dur,tastes:{}};
     for(const k of [taste]){const s=r.res;if(s)res.tastes[k]={step:PCB.stepName(s.medStep,k),got:s.got,rb:s.rb,dur:s.dur,dmg:s.dmg}}
   }
   const all=PCF.returning453(roster,box);
   if(all){
     if(kind==='candy'){const ideal=PCF.best(all,arg,shb,{maxDex,deadline,today:PCF.today(),last:snap.candy?.last});if(ideal&&ideal.payout.mean>res.payout.mean&&ideal.team.some(u=>!box.some(mon=>String(mon.u)===String(u))))res.full={team:ideal.team,avg:ideal.avg}}
-    else{const ideal=PCB.best(+arg,taste,all,shb,{days:4,cand:14,deadline,today,attempt});if(ideal&&ideal.team.some(u=>!box.some(mon=>String(mon.u)===String(u))))res.full={team:ideal.team.map(x=>x.u),step:PCB.stepName(ideal.res.medStep,taste)}}
+    else{const ideal=PCB.best(+arg,taste,all,shb,{days:4,cand:14,deadline,today,attempt,owner:PCP.ugOwner(snap)});if(ideal&&ideal.team.some(u=>!box.some(mon=>String(mon.u)===String(u))))res.full={team:ideal.team.map(x=>x.u),step:PCB.stepName(ideal.res.medStep,taste)}}
   }
   res.ms=Date.now()-t0;res.at=Date.now();return res;
 }
