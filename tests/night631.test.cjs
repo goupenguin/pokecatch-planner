@@ -76,6 +76,13 @@ function fixture(){
    h.wlWaitDom=async()=>{now.t+=3500;return scenario==='late-success'};
    await run();
    assert.equal(h.clicks,1);assert.equal(p.on,false,scenario);assert(!p.resume);
+   // A continuous raid can span Paris midnight. A stale receipt may not
+   // resume it, and resuming the shift cannot charge that same span twice.
+   p.skipRaid631=p.pendingRaid631;delete p.pendingRaid631;
+   p.on=true;now.t+=60000;
+   await run();assert.equal(h.clicks,1,'same raid window after midnight');
+   now.t=key.until+1000;key.until=p.end=now.t+3600000;
+   await run();assert.equal(h.clicks,2,'another window');
  }
  const cancel=fixture();cancel.h.wildLock=null;
  cancel.h.wlClickMapChapter=async()=>({ok:false,aborted:true});

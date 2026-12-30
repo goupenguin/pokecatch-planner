@@ -5923,7 +5923,9 @@ async function queuedRaid87(p,s,now){
   const target=raidTarget87(q,s,live,mega,now);
   if(!target)return false;
   const {ci,k,reg,zone,name,until}=target;
-  const attempt=JSON.stringify([day,k,zone,until]);
+  // Adjacent hours can be one raid even across the Paris reset. Validate
+  // the day on the worker receipt, but deduplicate by the continuous window.
+  const attempt=JSON.stringify([k,zone,until]);
   let entering=false;
   function failed(reason){
     // A day change invalidates the receipt but cannot prove no entry was spent.

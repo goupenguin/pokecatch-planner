@@ -6,6 +6,14 @@ with sync_playwright() as pw:
  b=launch216(pw,executable_path=os.getenv('CHROMIUM_PATH'),args=['--no-sandbox'])
  p=b.new_page(timezone_id='Asia/Shanghai',viewport={'width':360,'height':700})
  p.set_default_timeout(12000)
+ # A projected tray may be expanded while its parent is still switching tabs.
+ # Do not toggle it closed based on a transient zero-sized ancestor.
+ def open_tray(name):
+  button=p.locator(f'[data-ws-toggle="{name}"]')
+  button.wait_for()
+  if button.get_attribute('aria-expanded')=='false':button.click()
+  assert button.get_attribute('aria-expanded')=='true'
+  p.locator('#'+name).wait_for()
  errors=[]
  p.on('pageerror',lambda e: errors.append(e.stack or str(e)))
  # glue.js reads extension storage before app.js installs its schedule fixture.
@@ -171,7 +179,7 @@ with sync_playwright() as pw:
  assert '天冠山' in p.locator('.hunt-box').inner_text()
  p.locator('[data-pick-period]').click()
  # Original queue cases include encounters without a confirmed throw.
- if not p.locator('#ws-filter').is_visible():p.locator('[data-ws-toggle="ws-filter"]').click()
+ open_tray('ws-filter')
  p.locator('[data-wcatch505="all"][aria-pressed]').click()
  p.locator('[data-wcatch505="all"][aria-pressed=true]').wait_for()
  for i in (0,2,4):
@@ -182,15 +190,15 @@ with sync_playwright() as pw:
  before=p.evaluate('queueIds()')
  print(before)
  assert len(before)==3
- if not p.locator('#ws-queue').is_visible():p.locator('[data-ws-toggle="ws-queue"]').click()
+ open_tray('ws-queue')
  p.locator('[data-wq-panel] #ws-queue').wait_for()
- assert int(p.locator('[data-wq-count]').inner_text())==p.evaluate('queueIds().length+tasks().length')
+ assert int(p.locator('[data-wq-count]').inner_text())==p.evaluate('queueIds().length+tasks().length'),p.evaluate("[document.querySelector('[data-wq-count]').innerText,queueIds().length,tasks()]")
  p.locator(f'[data-wq-uid="{before[1][1]}"] [data-wq-open]').click()
  p.locator('.edit105').wait_for()
  assert p.evaluate('editState()')==[2,before[1][1],before[1][0]]
 
  assert p.locator('#wild-region').input_value()!='all'
- if not p.locator('#ws-filter').is_visible():p.locator('[data-ws-toggle="ws-filter"]').click()
+ open_tray('ws-filter')
  p.locator('[data-wcatch505="all"][aria-pressed]').click()
  p.locator('[data-wq-add]').first.click()
  after=p.evaluate('queueIds()')
@@ -249,7 +257,7 @@ with sync_playwright() as pw:
  p.evaluate('testForecast()')
  # Changing the fixture owner resets the smart shortlist. Restore the
  # original full forecast via the same control a player uses.
- if not p.locator('#ws-filter').is_visible():p.locator('[data-ws-toggle="ws-filter"]').click()
+ open_tray('ws-filter')
  p.locator('#wild-owned').select_option('all')
  assert p.locator('#wild-owned').input_value()=='all'
  p.evaluate('checkPreview()')
@@ -257,11 +265,11 @@ with sync_playwright() as pw:
  assert p.locator('#wild-period690 option').evaluate_all("opts=>opts.map(o=>o.value)")==list(map(str,range(7)))
  assert p.locator('#hunt-special').is_visible()
  assert p.locator('.wild-row').first.get_attribute('data-wid') in ['664','665','666','676']
- if not p.locator('#ws-filter').is_visible():p.locator('[data-ws-toggle="ws-filter"]').click()
+ open_tray('ws-filter')
  p.locator('[data-wmode=forms]').click()
  assert '多丽米亚' in p.locator('#wild-results').inner_text()
  assert '彩粉蝶' in p.locator('#wild-results').inner_text()
- if not p.locator('#ws-filter').is_visible():p.locator('[data-ws-toggle="ws-filter"]').click()
+ open_tray('ws-filter')
  p.locator('[data-wmode=honey]').click()
  honey=p.locator('.wild-row[data-wid="420"]').first
  assert '甜甜蜜' in honey.inner_text(),p.locator('#wild-results').inner_text()
@@ -275,7 +283,7 @@ with sync_playwright() as pw:
  current.wait_for()
  assert current.count()==1 and current.get_attribute('data-wq-uid')==p.evaluate('queueIds()[0][1]')
  assert p.locator('[data-wlock-status]').is_visible() and p.locator('[data-wlock-status]').inner_text().strip()
- if not p.locator('#ws-filter').is_visible():p.locator('[data-ws-toggle="ws-filter"]').click()
+ open_tray('ws-filter')
  p.locator('[data-wmode=special]').click()
  assert p.locator('.wild-row').count()>0
  assert not errors,errors
@@ -296,13 +304,15 @@ with sync_playwright() as pw:
  assert current.count()==1 and current.get_attribute('data-wq-uid')==p.evaluate('queueIds()[0][1]')
  assert p.locator('[data-wlock-status]').is_visible() and p.locator('[data-wlock-status]').inner_text().strip()
  p.evaluate('testForecast()')
+ p.locator('#wild-period690').wait_for()
  for i in range(7):
-  if not p.locator('#ws-filter').is_visible():p.locator('[data-ws-toggle="ws-filter"]').click()
+  open_tray('ws-filter')
   p.locator('[data-wcatch505="all"][aria-pressed]').click()
   period=p.locator('#wild-period690')
   period.select_option(str(i))
   assert period.input_value()==str(i) and period.locator('option:checked').inner_text().startswith(f'第 {i+1} 期')
   p.locator('[data-wq-add][aria-label^="预约"]').first.click()
+  assert len(p.evaluate('queueIds()'))==i+1
  fixed=p.evaluate('queueIds()')
  assert len(fixed)==7
  p.locator('.switch105 [data-special]').click()
@@ -321,9 +331,14 @@ with sync_playwright() as pw:
  p.locator('.hunt-cards [data-special="446"][aria-pressed=true]').wait_for()
  p.locator('#hunt-act').click()
  assert p.evaluate('tasks()')==[479,446]
- if not p.locator('#ws-queue').is_visible():p.locator('[data-ws-toggle="ws-queue"]').click()
+ # Like the first wish, require the actual selected card to acknowledge
+ # the addition. The old visible tray can still contain the previous count
+ # while paint218 defers a scroll-preserving render.
+ p.locator('#hunt-act:disabled').wait_for()
+ assert p.locator('.hunt-cards [data-special="446"][aria-pressed=true]').count()==1
+ open_tray('ws-queue')
  p.locator('[data-wq-panel] #ws-queue').wait_for()
- assert int(p.locator('[data-wq-count]').inner_text())==p.evaluate('queueIds().length+tasks().length')
+ assert int(p.locator('[data-wq-count]').inner_text())==p.evaluate('queueIds().length+tasks().length'),p.evaluate("[document.querySelector('[data-wq-count]').innerText,queueIds().length,tasks()]")
  p.locator('[data-wish-remove]').first.click()
  assert p.evaluate('tasks()')==[446]
  assert p.evaluate('queueIds()')==fixed

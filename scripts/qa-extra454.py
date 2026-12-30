@@ -30,6 +30,10 @@ if __name__ == '__main__':
     run('node','tests/night627.test.cjs')
     run('node','tests/night630.test.cjs')
     run('node','tests/night631.test.cjs')
+    run('node','tests/cycle484.test.cjs')
+    # Measure before the long UI suites. Retain both browsers and the original limits.
+    for browser in ('chromium', 'firefox'):
+        run('node','tests/vx576-fast-feed.ui.cjs',browser=browser)
     run('node','tests/night629-depth.test.cjs')
     run('node','tests/night629-bloc.test.cjs')
     run('node','tests/vx617-joint-watchdog.test.cjs')
@@ -47,8 +51,6 @@ if __name__ == '__main__':
         run(sys.executable, 'scripts/test-hud454.py', browser=browser)
         run(sys.executable, 'scripts/test-tower630.py', browser=browser)
         run('node', 'tests/hunt-origin552.ui.cjs', browser=browser)
-    for browser in ('chromium', 'firefox'):
-        run('node','tests/vx576-fast-feed.ui.cjs',browser=browser)
     run('node','tests/vx633-priority-friends-rotom.test.cjs')
     for browser in ('chromium', 'firefox'):
         run('node','tests/audit679-stress.ui.cjs',browser=browser)

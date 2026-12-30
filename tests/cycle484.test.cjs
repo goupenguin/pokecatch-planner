@@ -7,6 +7,17 @@ global.localStorage={getItem:k=>bank.get(k),setItem:(k,v)=>bank.set(k,v)};
 require('../chrome/core.js');
 const file=fs.readFileSync('chrome/game.js','utf8');
 function cut(a,b){const i=file.indexOf(a),j=file.indexOf(b,i);assert(i>=0&&j>i,a);return file.slice(i,j)}
+// Run the same root lookup and combined modal selectors as the injected script.
+function installDom(env){
+  env.stopped588=false;
+  env.document.getElementById=id=>{
+    const state=id.startsWith('screen-')?'active':'open';
+    const node=env.document.querySelector('#'+id+'.'+state);
+    if(node)node.classList={contains:name=>name===state};
+    return node;
+  };
+  vm.runInNewContext(cut('const nodes588=new Map()', 'const pcpDomCache588='),env);
+}
 const logic=cut('function cycle166(', 'function slots164(');
 const select=cut('  function batches222(','  function pending224(')+cut('  const budgetMemo424=','  function wait217(');
 const decide={PCP,rate217:()=>254,hourly217:()=>0};
@@ -30,6 +41,7 @@ function fixture(){
     pilotNote7:m=>{err=m},pilotSave7:()=>{saved=structuredClone(p.cycle166);return true},
     document:{hasFocus:()=>focused,querySelector:q=>q==='#screen-casino.active'?cs:null},
     pilotReady7:yes,gap83:yes,wildDomGuard207:()=>shiny,wildFresh:yes,autoTake:yes,autoFree:()=>{}};
+  installDom(env);
   vm.runInNewContext(logic,env);
   return {p,s,a,bag,env,cs,mult,get bets(){return bets},get err(){return err},
     flag(k,v){if(k==='focus')focused=v;else shiny=v},
@@ -109,6 +121,7 @@ for(const event of ['ok','zeroSpent','pending','expired','lock','newUser','modal
   const env={PCP,pilot7:p,saveSnapshot:s,pilotSave7:()=>true,pilotNote7:()=>{},pilotReady7:()=>!s.lockOnly,
     gap83:()=>true,travelling:false,wildDomGuard207:()=>false,panelActive:false,Date:{now:()=>now},
     document:{hasFocus:()=>true,querySelector:q=>q==='#screen-casino.active'?{querySelector:()=>null}:q.startsWith('#evt-pick')&&event==='modal'?{}:null}};
+  installDom(env);
   vm.runInNewContext(cut('function slots164(','async function pilotTick7('),env);
   if(event==='lock')s.lockOnly=true;
   if(event==='newUser')s.seed.id='changed';
