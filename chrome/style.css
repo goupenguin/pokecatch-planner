@@ -2328,12 +2328,10 @@ body :is(button,summary,select,input):focus-visible{
 #wildcard :is(.ws-head,.ws-tools,.ws-tray,.ws-pick,.ws-tracking,.ws-empty,.ws-candy,.ws-note){overflow-wrap:anywhere;line-height:1.5}
 #wildcard .ws-bar,#wildcard .ws-tools{display:grid;align-items:center;gap:7px;grid-template-columns:minmax(0,1fr) auto}
 #wildcard .ws-modes{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:0}
-#wildcard .ws-tools{grid-template-columns:minmax(80px,28%) minmax(0,1fr) auto;margin:10px 0 8px}
+#wildcard .ws-tools{grid-template-columns:minmax(0,1fr) auto;margin:10px 0 8px}
 #wildcard .ws-tools.editing{grid-template-columns:minmax(0,1fr) auto}
 #wildcard .ws-tools :is(#wild-search,select){grid-column:auto;box-sizing:border-box;min-width:0;width:100%;height:40px;margin:0;font-size:14px;color:#e0eef8;background:#161d2d;border:1px solid #414e66;border-radius:9px;padding:0 8px;text-overflow:ellipsis}
 #wildcard .ws-tools #wild-search::placeholder{color:#adbbce}
-#wildcard .ws-period{position:relative;min-width:0}
-#wildcard .ws-period span{display:none}
 #main #wildcard :is(.ws-bar button,.ws-toggle,.ws-settings button,.ws-links button,.ws-chosen button,.ws-edit button){min-height:38px;padding:6px 11px;border-radius:9px;border:1px solid #42516a;background:#253045;color:#d3e3f7;font-size:13px;font-weight:600;line-height:1.35;cursor:pointer}
 #main #wildcard :is(.ws-modes button,.ws-toggle){min-height:40px;font-size:14px}
 #main #wildcard .ws-toggle{min-width:74px}
@@ -2383,10 +2381,6 @@ body :is(button,summary,select,input):focus-visible{
 @container (max-width:460px){
  #wildcard .ws-tools,#wildcard .ws-bar{gap:5px}
  #main #wildcard .ws-toggle{min-width:61px;padding:5px 8px}
- #wildcard .ws-tools{grid-template-columns:76px minmax(0,1fr) auto}
- #wildcard .ws-period span{display:grid;place-items:center;position:absolute;inset:0;pointer-events:none;color:#e2edff;font-size:14px}
- #main #wildcard .ws-period select{appearance:none;color:transparent!important;background-image:none!important}
- #main #wildcard .ws-period option{color:#ecf3ff;background:#202a3b}
  #wildcard .ws-tools :is(#wild-search,select){font-size:13px;padding:0 6px}
  #wildcard .ws-pick{grid-template-columns:38px minmax(0,1fr) auto;gap:6px}
  #wildcard .ws-pick .ws-face img{width:38px;height:38px}
@@ -2567,3 +2561,16 @@ html[data-fit] body #main[data-page] .battle699 button{
 html[data-fit] body #main #endgame565-card :is([data-action641],.eg565-tabs button,.eg610-scope button,summary){
   min-height:var(--hit590,44px)!important;align-content:center
 }
+
+#wildcard .ws-period{grid-column:1/-1;display:flex;gap:5px;overflow-x:auto;scrollbar-width:thin;padding:2px 0 4px}
+#wildcard .ws-period button{flex:1 0 78px;display:grid;gap:1px;justify-items:center;padding:5px 7px;font-size:13px;line-height:1.35;white-space:nowrap;font-variant-numeric:tabular-nums}
+#wildcard .ws-period small{font-size:12px}
+#wildcard :is(.ws-period,.ws-quick) button[aria-pressed=true]{background:#214a4c;color:#b3ffe7;border-color:#50c8ad}
+#wildcard .ws-overview{font-size:13px;color:#c7d6eb;margin:6px 0;overflow-wrap:anywhere}
+#wildcard :is(.ws-sky,.ws-odds){display:block;font-size:12px;line-height:1.5;color:#c7d6eb}
+#wildcard .ws-odds{color:#93e4c8}
+#wildcard .ws-quick{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0}
+#wildcard .ws-quick button{flex:auto;padding:5px;font-size:12px;min-height:34px}
+#wildcard .ws-icons{display:grid;grid-template-columns:repeat(auto-fit,minmax(58px,1fr));gap:4px}
+#wildcard .ws-icons button{display:grid;justify-items:center;align-content:start;gap:2px;min-width:0;padding:4px 1px;font-size:12px;overflow-wrap:anywhere}
+#wildcard .ws-icons img{width:38px;height:38px;object-fit:contain}
