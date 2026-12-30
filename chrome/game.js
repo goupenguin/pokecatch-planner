@@ -474,7 +474,7 @@ const control20=(()=>{
   }
   return {take,free,valid,note,interrupt,bind,wait,deadline,huntBlocked,state:()=>({epoch,lastStop,waiting:waiting.size}),history:()=>events.map(e=>({...e}))};
 })();
-let idleQueue416=null,raidHud416=null;
+let idleQueue416=null,raidHud416=null,panelInput707=null;
 function autoTake(who,ms,localPair633=false){
   const lease=control20.take(who,ms,localPair633);
   if(lease)idleQueue416?.changed();
@@ -6745,6 +6745,11 @@ onWin('mon-moves',e=>{if(e.detail!=null)focus93=String(e.detail);schedule95()});
 onVis(schedule95);
 restore95();
 onWin('message',e=>{if(!pcpFromPanel(e)||!e.data||typeof e.data!=='object')return;
+  if(e.data.pcp==='panel-input707'){
+    if(e.origin===origin517&&e.data.tk===PCP_TK&&fr?.isConnected&&e.source===fr.contentWindow&&
+       panelActive&&!document.hidden&&!paused&&!dead())panelInput707?.();
+    return;
+  }
   if(e.data.pcp==='diagnose669'){
     if(e.origin!==origin517||e.data.tk!==PCP_TK||!fr?.isConnected||e.source!==fr.contentWindow)return;
     const port=e.ports?.[0];
@@ -23475,6 +23480,10 @@ const now=Date.now();
     const store=B.storage.local,url=B.runtime.getURL('data/'),makeWorker=file=>createPCPWorker(file);
     const resume={};
     let away=false,battery=null,selection=0,idlePassDoneAt583=0,idlePassDay583='';
+    let nextPass707=0,passSeed707=null;
+    function clearPass(){
+      idlePassDoneAt583=nextPass707=0;idlePassDay583='';passSeed707=null;
+    }
     const powerEvents=['levelchange','chargingchange'];
     function bindPower(b){
       if(b===battery)return;
@@ -23488,7 +23497,11 @@ const now=Date.now();
       const curDay583=typeof dayL==='function'?dayL():'';
       // VX583: After completing 1 full prewarm pass during an uninterrupted idle/overnight stretch,
       // stop re-launching heavy Web Workers on every level-up or hourly tick until the user returns or a new game day starts.
-      if(idlePassDoneAt583>0&&idlePassDay583===curDay583)return false;
+      if(idlePassDoneAt583>0){
+        if(idlePassDay583===curDay583)return false;
+        // Re-enable save checks before any job can start on the new day.
+        clearPass();
+      }
       const afk560=typeof pureAFK!=='undefined'?pureAFK:saving110();
       if(away||document.hidden||paused||afk560||tabOwner.blocked||(panelActive&&idleMs<10*60*1000)||towerBusy||
          // While actively using the panel (<10m idle), defer; after >=10m untouched,
@@ -23580,8 +23593,12 @@ const now=Date.now();
     const root=document.documentElement;
     function notify(status,kind){
       if(dead())return;
-      if(status==='idle'){idlePassDoneAt583=Date.now();idlePassDay583=typeof dayL==='function'?dayL():''}
-      else if(status==='active'){idlePassDoneAt583=0;idlePassDay583=''}
+      if(status==='idle'){
+        idlePassDoneAt583=Date.now();idlePassDay583=typeof dayL==='function'?dayL():'';
+        nextPass707=PCP.resetAt479?.(idlePassDoneAt583,idlePassDay583)||0;
+        const seed=saveSnapshot?.seed;
+        passSeed707=seed?{id:seed.id,since:seed.since}:null;
+      }else if(status==='active')clearPass();
       if(status==='active'||status==='stop')delete root.dataset.pcpIdle;
       else root.dataset.pcpIdle=status==='start'?kind:status==='idle'?'ready':status+'-'+kind;
       if((status==='done'||status==='hit'||status==='idle')&&typeof store?.set==='function'){
@@ -23593,20 +23610,25 @@ const now=Date.now();
     }
     function changed(e){
       if(dead()){idleQueue416.stop();return}
-      if(e?.type==='pcp-save-ready'){
-        const st=idleQueue416.state?.();
-        if(st&&!st.running&&!st.away)return;
+      if(e?.type==='pcp-save-ready'&&passSeed707){
+        const seed=saveSnapshot?.seed;
+        if(seed&&(seed.id!==passSeed707.id||seed.since!==passSeed707.since)){
+          clearPass();
+          if(!away&&!document.hidden)idleQueue416.input();
+        }
+        return;
       }
       idleQueue416.changed();
     }
-    idleQueue416=create({allow,snapshot,jobs,notify,
+    idleQueue416=create({allow,snapshot,jobs,notify,notBefore:()=>nextPass707,
       limited:()=>typeof smooth74!=='undefined'&&smooth74.limited(),
       idle:typeof window.requestIdleCallback==='function'&&typeof window.cancelIdleCallback==='function'?{
         request:fn=>window.requestIdleCallback(fn,{timeout:2000}),cancel:id=>window.cancelIdleCallback(id)
       }:null});
     const inputs=['pointerdown','pointermove','touchstart','touchmove','keydown','wheel','click'];
     const events=['pcp-save-ready','pcp-owner','pcp-afk','pcp-economy110','pcp-pause','pcp-interrupt200','pcp-panel-change','pcp-mode8','pcp-probe441'];
-    const input=e=>{if(dead())idleQueue416.stop();else if(e.isTrusted&&!away&&!document.hidden){idlePassDoneAt583=0;idlePassDay583='';idleQueue416.input()}};
+    panelInput707=()=>{if(!away&&!document.hidden){clearPass();idleQueue416.input()}};
+    const input=e=>{if(dead())idleQueue416.stop();else if(e.isTrusted)panelInput707?.()};
     function visibility(){
       if(dead())idleQueue416.stop();
       else if(away||document.hidden)idleQueue416.suspend();
@@ -23616,7 +23638,7 @@ const now=Date.now();
     const show=()=>{away=false;visibility()};
     const stop=idleQueue416.stop;
     idleQueue416.stop=()=>{
-      idleBattery416=null;
+      idleBattery416=panelInput707=null;
       const index=typeof ONCH==='undefined'?-1:ONCH.indexOf(storageChanged);
       if(index>=0)ONCH.splice(index,1);
       bindPower(null);

@@ -4,22 +4,27 @@
 // VX590: route a swallowed error into diag569's zero-PII telemetry (best-effort).
 function swallow416(tag,err){try{globalThis.PCPD?.swallow?.(tag,err)}catch{return}}
 const AFTER=5*60*1000,RECHECK=60000;
-function create({now=Date.now,schedule=setTimeout,clear=clearTimeout,allow,snapshot,jobs,notify=()=>{},limited=()=>false,idle=null}){
+function create({now=Date.now,schedule=setTimeout,clear=clearTimeout,allow,snapshot,jobs,notify=()=>{},limited=()=>false,idle=null,notBefore=null}){
   let last=now(),timer=null,running=null,stopped=false,cycle='',ready=false;
   const completed=new Map(),retry=new Map(),checked=new Set();
-  let batch,idleId=null;
+  let batch,idleId=null,resting=false;
   const same=(a,b)=>a?.cycle===b.cycle&&a.snap===b.snap&&a.info===b.info&&
     a.program===b.program&&a.selection===b.selection;
   function arm(ms){
     if(stopped||timer!==null||idleId!==null)return;
+    // The host can finish a whole game day of work. A single wall-clock
+    // deadline replaces minute retries until activity invalidates that pass.
+    const until=notBefore?.(),wait=until?until-now():0;
+    if(wait>0&&Number.isFinite(wait)){ms=wait;resting=true}
     timer=schedule(()=>{
-      timer=null;
+      timer=null;resting=false;
       if(idle&&limited()&&now()-last>=AFTER&&allow(now()-last)){
         idleId=idle.request(()=>{idleId=null;tick()});
       }else tick();
     },Math.max(1,ms));
   }
   function halt(){
+    if(resting){clear(timer);timer=null;resting=false}
     if(idleId!==null){idle.cancel(idleId);idleId=null}
     batch=null;checked.clear();
     const r=running;
@@ -31,7 +36,7 @@ function create({now=Date.now,schedule=setTimeout,clear=clearTimeout,allow,snaps
   function input(){
     if(stopped)return;
     last=now();
-    if(!running&&!batch&&!ready&&timer!==null)return;
+    if(!running&&!batch&&!ready&&!resting&&timer!==null)return;
     halt();
     if(ready){ready=false;notify('active')}
     arm(AFTER);
