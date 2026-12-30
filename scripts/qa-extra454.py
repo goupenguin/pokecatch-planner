@@ -29,6 +29,7 @@ if __name__ == '__main__':
     run('node','tests/night576.test.cjs')
     run('node','tests/night627.test.cjs')
     run('node','tests/night630.test.cjs')
+    run('node','tests/night631.test.cjs')
     run('node','tests/night629-depth.test.cjs')
     run('node','tests/night629-bloc.test.cjs')
     run('node','tests/vx617-joint-watchdog.test.cjs')

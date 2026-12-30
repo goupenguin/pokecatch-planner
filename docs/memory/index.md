@@ -4,7 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
-|NIGHT630|UI216 NIGHT301 NIGHT629 挂机 地下 慢刷新 禁招 首层|chrome/game.js chrome/team-switch630.js chrome/app.js|tests/night630.test.cjs scripts/test-queue.py scripts/test-ug-batch.py QA-NIGHT630.md|
+|NIGHT630|UI216 NIGHT301 NIGHT629 挂机 地下 慢刷新 禁招 首层|chrome/game.js chrome/team-switch630.js chrome/app.js|tests/night630.test.cjs tests/night631.test.cjs scripts/test-queue.py scripts/test-ug-batch.py QA-NIGHT630.md|
 |FEED714|PLAN693 FEED698 FEED711 一键喂糖 预留 续喂 打断 黄线 红线 经验 库存|chrome/game.js|tests/feed714.ui.cjs tests/frontend-e2e680.ui.cjs tests/feed698.ui.cjs tests/feed711.ui.cjs QA-FEED714.md|
 |DRAG713|PLAN693 RANK691 拖动 中断 换位 取消 松手 触摸 队伍 快筛 倒计时|chrome/game.js|tests/drag713.ui.cjs tests/drag713-refresh.ui.cjs tests/frontend-e2e680.ui.cjs QA-DRAG713.md|
 |PEN712|PEN710 靛莓果 加速果 失效确认 长按 库存 回执 箱子读取 在槽 已产蛋|chrome/pichu.js chrome/game.js|tests/pen712-confirm.ui.cjs tests/pen712-read.ui.cjs tests/ug689-reader.test.cjs tests/breed446.ui.cjs QA-PEN712.md|

@@ -26,6 +26,9 @@ for(const id of ['2',2,{uid:'2'},{u:2}]){
   assert.equal(env.pilotReady7(true),false);
   delete s.candy;
 }
+s.candy={run:{mons:[{uid:'c:2',src:2}]}};
+assert.match(env.teamBlock216(s),/糖果工厂/);
+delete s.candy;
 s.owner='B';assert.equal(env.pilotReady7(),false);
 s.owner='A';s.team=[1,'1',3,4,5,6];assert.equal(env.pilotReady7(),false);
 s.team=team;assert.equal(env.pilotReady7(),true);
