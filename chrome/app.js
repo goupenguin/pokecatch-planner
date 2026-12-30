@@ -10834,6 +10834,7 @@ function paintMain(html,same){
     for(const node of main.querySelectorAll(homeDrawers488))if(expanded.has(node.dataset.fold))fillDrawer488(node);
   }
   if(foldStates578?.size)for(const node of main.querySelectorAll('details[data-fold]'))if(foldStates578.has(node.dataset.fold))node.open=foldStates578.get(node.dataset.fold);
+  if(TAB==='tower'&&expanded?.has('tower-roster'))fillTowerRoster721(main);
   if(TAB==='breed'||TAB==='dex'){if(TAB==='breed')fillBreedCompact(main);else fillCollectionAdvanced(main);if(foldStates578?.size)for(const node of main.querySelectorAll('details[data-fold]'))if(foldStates578.has(node.dataset.fold))node.open=foldStates578.get(node.dataset.fold);}
   if(wild){
     mountAtlas(main.querySelector('#shine-atlas'));
@@ -12522,6 +12523,26 @@ pcpAppBus588.on(document,'click',e=>{
   if(diff!==604800000&&diff!==1209600000)return;
   twAsk(week,true,undefined,true);render();
 });
+// Keep the full roster out of the DOM until both disclosures are visible.
+// Re-read the signed report on open so a previous trainer's list cannot linger.
+function fillTowerRoster721(main){
+  const report=main.querySelector('[data-fold="tower-sim"]');
+  const list=report?.querySelector('[data-fold="tower-roster"]'),out=list?.querySelector('[data-roster721]');
+  if(!out)return;
+  if(!report.open||!list.open){out.replaceChildren();return}
+  if(out.childElementCount||!SNAP?.mons)return;
+  const week=PCT.weekKey(SNAP.lastTick||Date.now());
+  const r=PCT.report418(SNAP,week,CFB.runtime.getManifest().version,CFST.plan,TWST.idle);
+  if(!r||out.dataset.roster721!==[week,r.signature,r.samples].join('|'))return;
+  const entries=new Map(r.entered),byU=new Map(SNAP.mons.map(m=>[m.u,m]));
+  out.innerHTML=r.roster.map((u,i)=>{
+    const m=byU.get(u),label=m?chip302(m)+' · '+m.l+'级 '+m.r+'阶':'—';
+    return (i+1)+'　'+label+' · '+(entries.has(u)?'第 '+entries.get(u)+' 层首次上场':'本趟未上场');
+  }).join('<br>');
+}
+pcpAppBus588.on(document,'toggle',e=>{
+  if(TAB==='tower'&&e.target?.isConnected&&['tower-sim','tower-roster'].includes(e.target.dataset?.fold))fillTowerRoster721($('#main'));
+},true);
 function towerCard(){if(!CFST.loaded||!SNAP?.mons)return '';
   const week=window.PCT&&PCT.weekKey?PCT.weekKey((SNAP&&SNAP.lastTick)||Date.now()):new Date().toISOString().slice(0,10);
   const hist=SNAP&&SNAP.tower;
@@ -12543,11 +12564,7 @@ function towerCard(){if(!CFST.loaded||!SNAP?.mons)return '';
   else{
     const byU=Object.fromEntries(((SNAP&&SNAP.mons)||[]).map(m=>[m.u,m]));const team=(r.team||[]).map(u=>byU[u]).filter(Boolean);
     const th=(r.theme||[]).map(t=>((typeof PCT!=='undefined'&&PCT.ZH&&PCT.ZH[t])||TYPEZ[t]||t)).join(' / ');
-    const entries=new Map(r.entered);
-    const label=u=>{const m=byU[u];return m?chip302(m)+' · '+m.l+'级 '+m.r+'阶':'—'};
-    const list=r.roster.map((u,i)=>(i+1)+'　'+label(u)+' · '+(entries.has(u)?'第 '+entries.get(u)+' 层首次上场':'本趟未上场')).join('<br>');
     if(team.length){
-      advise105('首层可上场 '+team.length+' 只 · 后备 '+r.bench+' 只','目标 '+target+' 层，重打 '+r.samples+' 趟有 '+weeks[0].hits+' 趟达标。');
       const curBest558=hist?.bestWeek===week?hist.bestFloor||0:0;
       auditRecord7({kind:'tower',week,base:curBest558,expected:Math.round(r.floor),range:Array.isArray(r.range)?r.range.slice(0,2):null,id:'tw558|'+week+'|'+curBest558+'|'+r.signature});
     }
@@ -12555,11 +12572,11 @@ function towerCard(){if(!CFST.loaded||!SNAP?.mons)return '';
     const rawGameMs=r.gameMs||(r.actions?r.actions*2800:0);
     const estMin=rawGameMs>0?Math.max(1,Math.round(rawGameMs/spPace/60000)):0;
     const estTxt=estMin>0?` · 在线关动画估约 <b>${estMin>=60?Math.floor(estMin/60)+' 小时 '+(estMin%60)+' 分':estMin+' 分钟'}</b>`:'';
-    body=`<details data-fold="tower-sim"><summary>对战塔完整战报与重打模拟 · 中位 <b>${r.floor}</b> 层（P10–P90：${r.range.join('–')}）</summary>
-      <p><b>入塔名单 ${r.roster.length} 只</b> · 首层可上场 ${team.length} 只 · 后备 ${r.bench} 只</p>
+    body=`<details data-fold="tower-sim"><summary>首层可上场 ${team.length} 只 · 后备 ${r.bench} 只 · 看完整战报</summary>
+      <p><b>入塔名单 ${r.roster.length} 只</b></p>
       <p data-opening721>${team.map(m=>chip302(m)).join(' ')}</p>
       ${r.bench?'<p class="sub">后备要等前面有空位才补入。换层后按新等级重新选。</p>':''}
-      <details data-fold="tower-roster"><summary>代表趟过 ${r.floors.slice().sort((a,b)=>a-b)[Math.floor(r.samples/2)]} 层 · 上场 ${r.entered.length} 只 · 查看全名单</summary><p class="sub">${list}</p></details>`
+      <details data-fold="tower-roster"><summary>代表趟过 ${r.floors.slice().sort((a,b)=>a-b)[Math.floor(r.samples/2)]} 层 · 上场 ${r.entered.length} 只 · 查看全名单</summary><p class="sub" data-roster721="${esc([week,r.signature,r.samples].join('|'))}"></p></details>`
       +`<p class="sub">存档周（${esc(r.week)}）重打中位 <b>${r.floor} 层</b>（${r.samples} 趟 · P10–P90：${r.range.join('–')} · 最高 ${Math.max(...r.floors)}${estTxt}）· 首层主题：${esc(th)}。</p>`
       +'<p>'+esc(weekly.rewardText)+'。</p>'
        +`<p><b>实战纪录：</b>${hist?.bestWeek===week?hist.bestFloor+' 层':'本周暂无'} · ${target} 层样本：${r.floors.filter(f=>f>=target).length}/${r.samples} 趟。${hist?.bestWeek===week&&hist.bestFloor>Math.max(...r.floors)?' 实战超样本上限，模型未校准。':''}</p>`
