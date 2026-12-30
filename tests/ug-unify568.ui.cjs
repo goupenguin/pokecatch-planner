@@ -214,12 +214,67 @@ async function runEngine(browser, engine) {
     }));
     assert.equal(post.leaked, false);
     assert.deepEqual(post.teams[0], bay0Want, engine + ' batch preserves manual unified bay 0');
+    for (const row of pre.rows) assert.deepEqual(post.teams[row.bay], row.uids);
+    assert.equal(post.lendWorkers, pre.lendWorkers, 'adopting a preview must not repeat any loan simulations');
+    assert.equal(await page.evaluate(() => window.__t568.opens), 4, 'do not reopen the already saved bay');
     const all12 = Object.values(post.teams).flat();
     assert.equal(all12.length, 12);
     assert.equal(new Set(all12).size, 12);
+    await page.locator('[data-batch8=send]').first().tap();
+    await page.waitForFunction(() => window.real440.Game.S.under.sent === 4, null, { timeout: 15000 });
+    const trips = await page.evaluate(() => real440.Game.S.under.slots.filter(Boolean).map(s => s.mons.map(m=>m.uid)));
+    assert.deepEqual(trips, pre.rows.map(r=>r.uids), 'native trips contain the twelve confirmed members');
     assert.deepEqual(errors, []);
     await page.close();
     console.log('PASS', engine, 'MEM 4-bay manual bay0 === unified + batch follow-up', prepMs + 'ms');
+  }
+
+  // Reusing the old simulation is safe ONLY if the proposals are still intact.
+  for (const change of ['withdraw-held','changed-held','withdraw-other','change-points','switch']) {
+    const { page, errors } = await setupPage(browser, { isolated:false, bayCount:4 });
+    await page.waitForFunction(() => /已比较好友支援/.test(document.querySelector('[data-ug-unified568]')?.innerText || ''), null, {timeout:18000});
+    const before = await page.evaluate(() => ({
+      teams: [...document.querySelectorAll('[data-ug-team]')].map(r=>r.dataset.ugUids.split(',')),
+      workers: __t568.lendWorkers
+    }));
+    await page.locator('[data-ug-slot="0.0"]').tap();
+    await page.waitForFunction(want=>JSON.stringify(real440.Game.S.eventTeams['under:0'])===JSON.stringify(want),before.teams[0]);
+    await page.locator('[data-evt-close]').tap();
+    await page.locator('#evt-pick.open').waitFor({state:'hidden'});
+    const other = before.teams.slice(1).flat().find(u=>u.startsWith('f:'));
+    const held = before.teams[0].find(u=>u.startsWith('f:'));
+    assert(held&&other);
+    await page.evaluate(({change,held,other})=>{
+      const a=real440,S=a.Game.S,list=a.Cloud.friends.list;
+      const [,who,card]=(change.endsWith('held')?held:other).split(':');
+      const f=list.find(f=>f.uid===who);
+      if(change.startsWith('withdraw'))f.lend=f.lend.filter(x=>x.u!==card);
+      if(change==='changed-held')f.lend.find(x=>x.u===card).level--;
+      if(change==='change-points')f.pts=0;
+      if(change==='switch'){S.trainer.id++;a.Game.save()}
+    },{change,held,other});
+    if(change==='switch'){
+      await page.waitForFunction(()=>!document.querySelector('[data-ug-unified568]')?.innerText?.includes('已比较好友支援'));
+      assert.equal(await page.locator('[data-batch8=send]').count(),0);
+    }else{
+      await page.locator('[data-batch8=prepare]').first().tap();
+      if(change.endsWith('held')){
+        await page.waitForFunction(()=>/停止|保留|已变化/.test(document.querySelector('[data-pcp-batch8]')?.innerText||''));
+        assert.equal(await page.locator('[data-batch8=send]').count(),0);
+        assert.equal(await page.evaluate(()=>__t568.opens),1);
+        assert.deepEqual(await page.evaluate(()=>real440.Game.S.eventTeams['under:0']),before.teams[0]);
+      }else{
+        await page.locator('[data-batch8=send]').first().waitFor({state:'visible',timeout:20000});
+        assert(await page.evaluate(()=>__t568.lendWorkers)>before.workers,'changed loan inputs must be rescored');
+        const now=await page.evaluate(()=>Object.values(real440.Game.S.eventTeams).flat());
+        assert.equal(new Set(now).size,12);
+        if(change==='withdraw-other')assert(!now.includes(other));
+      }
+    }
+    assert.equal(await page.evaluate(()=>real440.Game.S.under.sent),0);
+    assert.deepEqual(errors,[]);
+    await page.close();
+    console.log('PASS',engine,'adoption guard',change);
   }
 
   // 1b. Clean MEM 4-bay: preview -> direct prepare with ZERO extra lendWorkers (100% memo507 hit!)
@@ -295,6 +350,16 @@ async function runEngine(browser, engine) {
       assert.deepEqual(syncedIso[b], dispatched[b], engine + ' ISO bay ' + b + ' synced after batch');
     }
     assert.equal(await page.evaluate(()=>window.real440.Game.S.under.sent),0);
+    const dir = path.join(ROOT,'dist','ug689');
+    fs.mkdirSync(dir,{recursive:true});
+    for (const [width,height] of [[390,844],[820,1180],[1280,800]]) {
+      await page.setViewportSize({width,height});
+      const list = page.locator('[data-ug-teams]');
+      await list.evaluate(el=>el.scrollIntoView({block:'center'}));
+      assert.deepEqual(await list.evaluate(el=>[el,...el.querySelectorAll('*')].filter(x=>x.clientWidth&&x.scrollWidth>x.clientWidth+1).map(x=>x.tagName)),[]);
+      assert.equal(await list.locator('[data-ug-team]').count(),4);
+      await page.screenshot({path:path.join(dir,'cancelled-'+engine+'-'+width+'.png')});
+    }
     await page.evaluate(()=>{
       const a=window.real440;
       a.Game.S.eventTeams['under:1']=[];
