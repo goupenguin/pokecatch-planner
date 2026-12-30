@@ -92,7 +92,8 @@ async function test(){
       active:t=>t.js('!document.hidden'),activate:t=>call('Target.activateTarget',{targetId:t.tabId})});
     assert.deepEqual(errors,[]);return;
   }
-  const btn='[...document.querySelectorAll("[data-pcp=boss-live] button")].find(e=>e.textContent.includes("筛选"))';
+  const btn=timerOnly&&!unknown?'[...document.querySelectorAll("[data-pcp=boss-live] button")].find(e=>e.textContent==="只计时")':
+    '[...document.querySelectorAll("[data-pcp=boss-live] button")].find(e=>e.textContent.includes("筛选"))';
   await wait(2300);
   console.log('init',await g.js('JSON.stringify([location.href,document.readyState,typeof client677,!!document.documentElement.dataset.pcpInst,document.querySelectorAll("[data-pcp]").length,document.hidden,window.client677?.Game?.S?.adv?.zone?.id,!!window.result677,localStorage.getItem("gachamon-save-v1")?.length,document.querySelector("[data-pcp=minbar]")?.innerText?.slice(0,130)])'),(await tabs()).map(t=>t.url.slice(0,42)),errors.slice(0,2));
   await g.shot('boss677-init-'+label);
@@ -134,8 +135,6 @@ async function test(){
   }
   if(blocked){assert(script);await g.js('window.open=()=>null')}
   if(timerOnly){
-    await g.click('document.querySelector("[data-pcp=boss-live] summary")');
-    await wait(400);
     await g.click('[...document.querySelectorAll("[data-pcp=boss-live] button")].find(b=>b.textContent==="只计时")');
   }else await g.click(btn);
   if(blocked){

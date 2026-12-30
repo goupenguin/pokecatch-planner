@@ -83,11 +83,16 @@ async function bootRealPage(browser, opts = {}) {
   }, { build: client.build, lite: !!opts.lite });
   await page.addStyleTag({ content: appCss });
   await page.addScriptTag({ content: appZh });
+  if (opts.stalledRank) await page.evaluate(() => {
+    // Delay only the official detail-card refresh. Reopening builds it synchronously.
+    const interval = window.setInterval;
+    window.setInterval = (fn, ms, ...args) => interval(fn, ms === 500 ? 60000 : ms, ...args);
+  });
   await page.addScriptTag({ content: appJs });
   await page.evaluate(cfg => {
     const a = real440, E = a.Game, s = E.load();
     // Skip multi-second rank-up firework animation in headless E2E while keeping real RankUp logic
-    if (a.Perf) a.Perf.on = () => false;
+    if (a.Perf && !cfg.reward) a.Perf.on = () => false;
     const mons = [];
     const teamIds = cfg.teamIds || [6, 130, 150, 248, 383, 490];
     const teamLvs = cfg.teamLvs || [100, cfg.slot1Lv || 78, cfg.slot2Lv || 100, 100, 100, 100];
@@ -330,7 +335,10 @@ async function testRankUpAndViewports(browser, engine) {
         await page.screenshot({ path: path.join(shotDir, `${engine}-${width}x${height}-rankready.png`) });
       }
       const rkBtn = page.locator('.mon-modal .more-actions .rk-btn');
-      await rkBtn.scrollIntoViewIfNeeded();
+      await page.waitForFunction(() => {
+        const b=document.querySelector('.mon-modal .more-actions .rk-btn')?.getBoundingClientRect();
+        return b && b.top>=0 && b.bottom<=innerHeight;
+      },null,{timeout:3000});
       const rkBox = await rkBtn.boundingBox();
       assert(rkBox && rkBox.width > 40 && rkBox.height > 24, `${engine} ${width}x${height} native .rk-btn missing/collapsed`);
       assert(rkBox.y >= 0 && rkBox.y + rkBox.height <= height + 2, `${engine} ${width}x${height} native .rk-btn outside viewport after scroll: ${JSON.stringify(rkBox)}`);
@@ -418,7 +426,7 @@ async function testPostFeedDragMatrix(browser, engine) {
         dom: [...document.querySelectorAll('#team-slots > .slot')].map(el => el.dataset.uid),
         sorting: document.body.classList.contains('mon-sorting'),
         modalOpen: document.getElementById('modal-root').classList.contains('open'),
-        slotY: Math.round(document.querySelectorAll('#team-slots > .slot')[0].getBoundingClientRect().y)
+        slotY: Math.round(document.querySelector('#team-slots').getBoundingClientRect().y)
       }));
       assert.equal(tMid.team[0], tBefore[1], `${cfg.label} swap1 failed: ${JSON.stringify(tMid.team)} vs ${JSON.stringify(tBefore)}`);
       assert.deepEqual(tMid.dom, tMid.team, `${cfg.label} swap1 DOM/save mismatch`);
@@ -426,6 +434,8 @@ async function testPostFeedDragMatrix(browser, engine) {
       assert.equal(tMid.modalOpen, false, `${cfg.label} accidental modal open`);
 
       // Wait briefly and verify zero >12px fold-clear bounce across consecutive swap 2 (slot 0 -> slot 2)
+      // Official slots use a 420 ms transform from the finger's lifted
+      // position. Measure the grid itself while that animation is running.
       const y1 = tMid.slotY;
       await page.evaluate(() => {
         window.__dragBounce680 = 0;
@@ -444,12 +454,13 @@ async function testPostFeedDragMatrix(browser, engine) {
       const tAfter = await page.evaluate(() => ({
         team: [...real440.Game.S.team],
         dom: [...document.querySelectorAll('#team-slots > .slot')].map(el => el.dataset.uid),
-        slotY: Math.round(document.querySelectorAll('#team-slots > .slot')[0].getBoundingClientRect().y),
+        slotY: Math.round(document.querySelector('#team-slots').getBoundingClientRect().y),
         foldPresent: !!document.querySelector('[data-pcp=team-eta-fold]')
       }));
       assert.equal(tAfter.team[2], tMid.team[0], `${cfg.label} swap2 failed: ${JSON.stringify(tAfter.team)}`);
       assert.deepEqual(tAfter.dom, tAfter.team, `${cfg.label} swap2 DOM/save mismatch`);
       assert.equal(midDragBounce, 0, `${cfg.label} vertical shift during drag: ${midDragBounce}px`);
+      assert(midDragBounce <= 12, cfg.label + ' grid moved during drag: ' + midDragBounce);
       assert.equal(tAfter.foldPresent, true, `${cfg.label} team-eta-fold vanished between swaps`);
       assert(Math.abs(tAfter.slotY - y1) <= 22, `${cfg.label} fold-clear bounce between swaps: y1=${y1} y2=${tAfter.slotY}`);
       if (engine === 'chromium' && cfg.label === 'last-learner-0ms-mouse') {
@@ -551,11 +562,58 @@ async function testPostFeedDragMatrix(browser, engine) {
   }
 }
 
+async function testRankRecovery(browser, engine) {
+  for (const stalledRank of [true, false]) {
+    const touch = engine === 'chromium';
+    const { page, errors } = await bootRealPage(browser, { engine, width: 390, height: 844, boxCount: 200,
+      slot1Lv: 85, slot1Rank: 3, hasTouch: touch, reward: true, stalledRank });
+    try {
+      const slots = page.locator('#team-slots > .slot');
+      const before = await page.evaluate(() => [...real440.Game.S.team]);
+      // A lost release leaves the official sorter holding the old card through rank-up.
+      if (!stalledRank) await page.evaluate(() => {
+        document.querySelectorAll('#team-slots > .slot')[1].addEventListener('pointerup', e => e.stopPropagation(), {once:true});
+      });
+      if (touch) await slots.nth(1).tap(); else await slots.nth(1).click();
+      const feed = page.locator('[data-pcp=feed503]');
+      await feed.click();
+      await page.waitForFunction(() => document.querySelector('[data-pcp=feed503]')?.textContent === '升阶');
+      if (stalledRank) {
+        assert.equal(await page.locator('.rk-btn').count(), 0);
+        await feed.click();
+        await page.waitForSelector('.rk-btn:enabled', {timeout: 4000});
+      }
+      const rank = page.locator('.rk-btn');
+      await rank.waitFor();
+      await page.waitForFunction(() => {
+        const b=document.querySelector('.rk-btn')?.getBoundingClientRect();
+        return b && document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)?.closest('.rk-btn');
+      });
+      assert.equal(await page.locator('.rk-modal').count(), 0);
+      await rank.click();
+      await page.locator('.rk-modal button.gold').last().click();
+      await page.locator('.rk-ok').click();
+      await page.locator('.mon-modal .dc-x').click();
+      if (touch) await dragTouch(page, await page.context().newCDPSession(page), slots.nth(1), slots.nth(0));
+      else await dragMouse(page, slots.nth(1), slots.nth(0));
+      await page.waitForTimeout(300);
+      const result = await page.evaluate(() => [real440.Game.S.team, [...document.querySelectorAll('#team-slots > .slot')].map(x=>x.dataset.uid),
+        real440.Game.getMon('m2a2b3c4d5').rank, window.__illegalSaveWrites]);
+      const expected = [before[1],before[0],...before.slice(2)];
+      assert.deepEqual(result, [expected,expected,4,[]]);
+      assert.deepEqual(errors, []);
+      console.log('PASS',engine,stalledRank?'delayed rank':'lost release');
+    } finally { await page.close(); }
+  }
+}
+
 (async () => {
   const engines = process.env.ENGINE407 ? [process.env.ENGINE407] : ['chromium', 'firefox'];
   for (const engine of engines) {
     const browser = await play[engine].launch({ headless: true });
     try {
+      await testRankRecovery(browser, engine);
+      if (process.env.RANK_ONLY) continue;
       await testLargeBoxFeed(browser, engine);
       await testRankUpAndViewports(browser, engine);
       await testPostFeedDragMatrix(browser, engine);

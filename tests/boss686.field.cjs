@@ -34,7 +34,7 @@ async function trial(mode,key){
   assert.deepEqual(init,[0,false]);
   await page.locator('[aria-label=离线捕获目标]').selectOption(mode);
   if(key.endsWith('-1'))await page.screenshot({path:path.join(root,key+'-start.png')});
-  click=Date.now();await btn.click();
+  await btn.click();click=Date.now();await page.locator('[data-pcp=away-repeat]').click();
   while(Date.now()-click<1310000){
    const state=await page.evaluate(()=>{
     const pane=document.querySelector('[data-pcp=away-auto]');
