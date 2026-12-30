@@ -161,7 +161,7 @@ function createHarness() {
         if ('wildPage' in st) wildPage = st.wildPage;
         if ('delay312' in st) delay312 = st.delay312;
         if ('change312' in st) change312 = st.change312;
-        if ('wildView' in st) wildView = st.wildView;
+        if ('wildView' in st) wildView = st.wildView && {snap690: SNAP, ...st.wildView};
         if ('rareIndex' in st) wildRareCache = { index: st.rareIndex, best: st.rareBest || new Map() };
       },
       getState: () => ({ WREG, WFILT, WPERIOD, WQUEUE, WLOCK, WCHOICES, wildMode, wildEdit, wildQuery, wildPage, delay312, wildView, previewMemo, renderCalls }),

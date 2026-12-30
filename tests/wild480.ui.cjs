@@ -38,7 +38,7 @@ async function run(browser,width,height){
    assert.match(await summary.innerText(),/记录不足/);
    await summary.click();
    const report=await page.locator('[data-fold="snipe-book"]').innerText();
-   assert.match(report,/转糖/);assert.match(report,/15.9%/);assert.doesNotMatch(report,/遇到未捕获/);
+   assert.match(report,/可能已换成经验糖/);assert.doesNotMatch(report,/已换经验糖，未入包/);assert.match(report,/15.9%/);assert.doesNotMatch(report,/遇到未捕获/);
    await tap('[data-wfilt=have]');
    await page.locator('.ws-chosen').waitFor();
    assert.match(await page.locator('.ws-chosen').innerText(),/已有/);

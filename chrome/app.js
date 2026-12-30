@@ -6153,7 +6153,7 @@ function wildRow(row,view){
   const odds=capTxt(capRate(id,GOLD_RAZZ));
   const ordCmp556=ord556&&row.shot?.shakes!=null?' '+(row.shot.ok?'>':'≤')+' 门槛 '+(ord556.need*100).toFixed(1)+'%':'';
   const shake556=row.shot?.why==='escape'&&Number.isInteger(row.shot.shakes)?'（第 '+(row.shot.shakes+1)+' 摇开）':'';
-  const candyNote561=row.candy561Info?.summary?' · '+row.candy561Info.summary+(row.candy561Info.certain?'':'（多形态转糖率 '+Math.round(row.candy561Info.candyProb*100)+'%）'):'';
+  const candyNote561=row.candy561Info?.summary?' · '+row.candy561Info.summary+(row.candy561Info.certain?'':'（换到经验糖的概率约 '+Math.round(row.candy561Info.candyProb*100)+'%）'):'';
   const verdict=row.shot?(row.shot.why==='candy'?'重复异色不投球，换同族经验糖'+candyNote561:PCP.wildReason505(row.shot.why)+shake556+(Number.isFinite(row.shot.odds)&&row.shot.shakes!=null?' · 单球 '+capTxt(row.shot.odds)+ordCmp556:'')):'';
   const limits=condition103(view.chByIdx.get(m.ci),{...m,part},m.phase,m.wx,view.arrival(rr.next.left));
   if(row.info){
@@ -6161,7 +6161,7 @@ function wildRow(row,view){
     const reasons=info.reasons.slice(0,lead&&!info.grad?2:1);
     const name=wildName(id),when=view.clock(rr.next.left);
     const timing=when&&when!=='当前环境'?' · 预计 '+when:'';
-    const warning=uncertain?'此形态约 '+Math.round(prob*100)+'%'+(row.safe<.999999?'，其他形态可能抓不到或变糖':''):'';
+    const warning=uncertain?'此形态约 '+Math.round(prob*100)+'%'+(row.safe<.999999?'，其他形态可能抓不到或换成经验糖':''):'';
     const route=esc(m.label)+' · 第 '+part+' 段';
     return `<article class="wild-row ws-pick${lead?' ws-lead':''}" data-wid="${id}" data-wstate="${state}" data-hit-period="${period}" data-ws-pick="${lead?'first':'alt'}">
       <span class="ws-face" data-number="#${id}" aria-hidden="true">${sprImg(id,true)}</span><details data-fold="wp-${m.ci}-${part}-${at}">
@@ -6210,7 +6210,7 @@ function wildRescueMarkup516(view,srcRows){
   if(!view||!PCP.wildRescue516||!D.wild||!D.species||!D.capture||!SNAP?.seed)return '';
   const info=view.rescue516?.(srcRows,WFILT);
   if(!info)return '';
-  const needTxt=Number.isFinite(info.minNeed)?(info.impossibleAt?'这次至少要超过 '+(info.minNeed*100).toFixed(1)+'%，金果最高只有 90%。':'本期最低门槛 '+(info.minNeed*100).toFixed(1)+'%，单球捕获率要高于这个数。'):'';
+  const needTxt=Number.isFinite(info.minNeed)?(info.impossibleAt?'这次的单球捕获率要超过 '+(info.minNeed*100).toFixed(1)+'%，金果最高只有 90%。':'本期最低门槛 '+(info.minNeed*100).toFixed(1)+'%，单球捕获率要高于这个数。'):'';
   const fmtList=list=>(list||[]).map(x=>esc(x.name)+'（'+esc(x.label)+(x.count&&info.timed?' · 需 '+x.count+' 颗':'')+'）').join('、');
   const qw=info.queuedWarn;
   const qAlert=qw?`<p class="sub" data-wqueue-warn556 style="color:#fca5a5"><b>⚠️ 预约 #${qw.idx+1} 必逃</b> · ${esc(qw.name)}（#${qw.at} 门槛 ${(qw.need*100).toFixed(1)}% · 当前 ${capTxt(qw.odds)}，第 ${(qw.shakes??0)+1} 摇脱${qw.impossible?' · 超90%上限':''}） <button type="button" class="chip" data-wq-del="${esc(qw.uid)}">移出</button></p>`:'';
@@ -7061,8 +7061,8 @@ function snipeBook(snap,log){
   const held=(snap.mons||[]).filter(m=>m.s&&!m.o&&!m.ot&&Number.isInteger(m.wk)&&m.wk>=0);
   const seen=new Set(held.map(m=>m.wk+'/'+m.i));
   const rows=log.filter(r=>r&&Number.isInteger(r.id)&&Number.isInteger(r.at)&&Number.isFinite(r.when)&&r.when>0&&r.when<8640000000000000).slice(0,50)
-    .map(r=>(r.normal506?PCP.ordinaryRecord506(snap,r.at)?.i===r.id:seen.has(r.at+'/'+r.id))?{...r,status:'caught',reason:r.normal506&&r.status==='caught'?r.reason:''}:r.status==='uncaught'?{...r,status:'pending',reason:'旧记录里没写捕获结果，重复抓到的可能已变成糖果。'}:r);
-  const status={caught:'✅ 已捕获',registered:'已收录',escaped:'未抓到',converted:'重复转糖',landed:'已抓到，入箱待核',disabled:'捕捉关闭，未投球',pending:'🔎 记录不足',missed:'⚠️ 错过或解除'};
+    .map(r=>(r.normal506?PCP.ordinaryRecord506(snap,r.at)?.i===r.id:seen.has(r.at+'/'+r.id))?{...r,status:'caught',reason:r.normal506&&r.status==='caught'?r.reason:''}:r.status==='uncaught'?{...r,status:'pending',reason:'旧记录缺少捕获结果，重复异色可能已换成经验糖。'}:r);
+  const status={caught:'✅ 已捕获',registered:'已收录',escaped:'未抓到',converted:'已换经验糖，未入包',landed:'已抓到，入箱待核',disabled:'捕捉关闭，未投球',pending:'🔎 记录不足',missed:'⚠️ 错过或解除'};
   const count=k=>rows.filter(r=>r.status===k).length;
   const stamp=t=>dateCN(t).slice(5)+' '+PCR.HM(t);
   function detail(r){
@@ -7077,7 +7077,7 @@ function snipeBook(snap,log){
     if(d.off)lines.push('目击时捕捉开关关闭。');
     if(Number.isInteger(d.shakes)&&!d.off)lines.push(d.shakes===4?'按目击时条件预判，若投球能抓到。':'按目击时条件预判，若投球会挣脱。');
     if(['escaped','converted','disabled','landed'].includes(r.status))lines.push(r.reason);
-    if(odds)lines.push(odds+'，按当时的树果加成计算。直接转糖不投球，出手前加成也可能变化。');
+    if(odds)lines.push(odds+'，按当时的树果加成计算。换经验糖时不会投球。出手前加成也可能变化。');
     if(r.status==='pending')lines.push(r.reason||'未确认投球或收取结果。');
     if(r.status==='caught')lines.push(r.normal506?'普通个体入箱记录与本次野生序号相符。':'同一训练家、野生序号及异色形态的捕获记录相符。');
     for(const x of d.steps||[]){
@@ -7091,7 +7091,7 @@ function snipeBook(snap,log){
   const recent=past[0];
   const extra=recent?`<div class="sub">✨ 预约记录外的野生异色 · ${esc(nm(recent.i))} · #${recent.wk}（按野生序号）</div>`:'';
   return `${extra}<details class="pcp-book" data-fold="snipe-book"><summary>📒 狙击战报 · ${rows.length?status[rows[0].status]+' '+esc(nm(rows[0].id)):'等待首次记录'}</summary>
-  <p>最近 ${rows.length} 条 · 捕获 ${count('caught')+count('landed')} · 未抓到 ${count('escaped')} · 转糖 ${count('converted')} · 未投球 ${count('disabled')} · 记录不足 ${count('pending')} · 错过或解除 ${count('missed')}</p>
+  <p>最近 ${rows.length} 条 · 捕获 ${count('caught')+count('landed')} · 未抓到 ${count('escaped')} · 换经验糖 ${count('converted')} · 未投球 ${count('disabled')} · 记录不足 ${count('pending')} · 错过或解除 ${count('missed')}</p>
   <p class="sub">北京时间，按记录时间排列。按同一野生序号与形态核对，普通和异色分开记。每位训练家在本机保留最近 50 条。</p>
   <div class="sub">${typeof snipeSync==='string'?snipeSync:''}</div>
   ${rows.map(one).join('')}
@@ -7167,7 +7167,7 @@ function ordinaryPanel506(owner){
   const rows=v.rows.filter(r=>r.at>=SNAP.wildN);
   h+='<div class="wild-tabs" role="group" aria-label="普通目标"><button data-normal506="new" aria-pressed="'+(v.mode==='new')+'">首次收录</button><button data-normal506="add" aria-pressed="'+(v.mode==='add')+'">数量 +1</button></div>'+
     '<form id="search506" class="wild-tabs"><input id="query506" aria-label="普通目标" type="search" maxlength="40" style="min-width:0;flex:1" placeholder="名字或编号，留空查全部" value="'+esc0(v.draft??v.query)+'"><button type="submit">查找</button></form>'+
-    '<small class="sub">普通投球现场判定，单球概率见下方。'+(v.mode==='add'?'重复转糖不计入数量。':'曾收录的目标请选数量 +1。')+'优先保留异色、原预约和活动。</small>';
+    '<small class="sub">普通投球现场判定，单球概率见下方。'+(v.mode==='add'?'换成经验糖的个体不计入数量。':'曾收录的目标请选数量 +1。')+'优先保留异色、原预约和活动。</small>';
   if(v.worker)h+='<p aria-live="polite">正在核对可达地点和捕捉条件…</p>';
   else if(!rows.length)h+='<p class="wild-none">'+esc(v.why||'本批目标已走过，请重新查找。')+'</p>';
   else{
@@ -7324,7 +7324,7 @@ function wildPanel(){syncSnipeLog();const W=D.wild;if(!W||!SNAP)return '';const 
     if(sp&&sp.id!==it.id)line.push('⚠️ 预计会出 '+wildName(sp.id)+'，原预约保留');
     const prediction=shot(it.formId||it.id,it.at,t,it.reg,!it.normal506,undefined,it);
     if(it.candy561){
-      line.push(prediction.why==='candy'?'🍬 预计不投球直接转同族经验糖':'⚠️ 已不再触发转糖（'+PCP.wildReason505(prediction.why)+'）');
+      line.push(prediction.why==='candy'?'🍬 预计不投球、不入包，换同族经验糖':'⚠️ 这次不会换经验糖（'+PCP.wildReason505(prediction.why)+'）');
     }else{
       line.push((prediction.ok?'':'⚠️ ')+PCP.wildReason505(prediction.why)+(prediction.shakes!=null||prediction.why==='random'?' · 单球 '+capTxt(prediction.odds):''));
     }

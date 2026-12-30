@@ -4388,7 +4388,7 @@ function snipeRows(s,res,now){
     const encounter=observed||steps.slice().reverse().find(x=>x.battle===at&&!!x.shiny===!item.normal506&&(!seen||x.when>=seen.seenBattleAt));
     const actualId=actual?.i??observed?.battleEnemyId??encounter?.enemy??seen?.seenEnemy;
     if(status==='pending'&&item.normal506)reason=reason||'普通目标缺少入箱回执';
-    else if(status==='pending')reason=actualId?'已见异色，未确认投球或收取结果。重复捕获可能直接转糖。':'未记录到本次野生异色，出现与捕获均待确认。';
+    else if(status==='pending')reason=actualId?'已见异色，未确认投球或收取结果。重复异色可能已换成经验糖。':'未记录到本次野生异色，出现与捕获均待确认。';
     const report={target:item.ci,targetRoute:item.nm||null,actualId,encounterCh:encounter?.ch??seen?.seenCh??null,
       encounterNode:encounter?.node??seen?.seenNode??null,encounterNodeName:encounter?.nodeName??seen?.seenNodeName??null,
       phase:seen?.seenPhase??encounter?.phase??null,buffs:seen?.seenBuffs??encounter?.buffs??null,steps,
@@ -4427,7 +4427,7 @@ function saveSnipeResults(s,res,now){
     for(const r of [...rows,...log]){
       if(!r)continue;
       const k=(r.normal506?'n/':'')+r.at+'/'+r.id,prev=kept.get(k);
-      if(!prev||prev.status!=='caught'&&r.status==='caught')kept.set(k,r.status==='uncaught'?{...r,status:'pending',reason:'旧记录缺少捕获回执，可能已转糖。'}:r);
+      if(!prev||prev.status!=='caught'&&r.status==='caught')kept.set(k,r.status==='uncaught'?{...r,status:'pending',reason:'旧记录缺少捕获回执，可能已换成经验糖。'}:r);
     }
     const list=[...kept.values()].sort((a,b)=>b.when-a.when).slice(0,50);
     await api.storage.local.set({[key]:list});
@@ -7808,7 +7808,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
     const lock=rows.find(h=>h.wlActive);
     const recent=env.recent;
     if(recent&&now>=recent.when&&now-recent.when<180000&&!['takeover','handoff','drift_pause','guard','encountered'].includes(lock?.wlStatus)&&!(env.left>0&&env.left<=10)){
-      return (({caught:'✅ 已捕获 ',escaped:'未抓到 ',converted:'已转糖 ',landed:'已抓到 ',disabled:'未投球 ',missed:'⚠️ 未命中 '})[recent.status]||'🔎 记录不足 ')+recent.name;
+      return (({caught:'✅ 已捕获 ',escaped:'未抓到 ',converted:'已换经验糖 ',landed:'已抓到 ',disabled:'未投球 ',missed:'⚠️ 未命中 '})[recent.status]||'🔎 记录不足 ')+recent.name;
     }
     if(lock){
       if(lock.wlStatus==='encountered')return '✨ 闪光战斗中';
@@ -20546,13 +20546,15 @@ const now=Date.now();
     const key=WILD?.key||LIVE?.key,seed=snap?.seed;
     if(!W?.next||!key||!seed||!PCP.wildOrdinalInfo556)return null;
     const now=Date.now(),starfNow=PCP.huntActive?PCP.huntActive(snap,'shiny',now):null;
-    const mKey=[seed.since,seed.id,W.next.at,W.rate,W.done?1:0,starfNow?.until||0,!!nativeWildCap556,!!window.__pcpSP,snap.capture505?.on!==false?1:0,!!snap.capture505?.full,snap.capture505?.target||'',W.cur?.id??'',Math.floor(now/3600000),snap.mons?.length||0,W.next.left<=30&&W.next.left>=0&&wildOrdMemo556?.val?.ord?.impossible?W.next.left:0].join('|');
-    if(wildOrdMemo556?.key===mKey)return wildOrdMemo556.val;
+    const mKey=[seed.since,seed.id,W.next.at,W.rate,W.done?1:0,starfNow?.until||0,!!nativeWildCap556,!!window.__pcpSP,snap.capture505?.on!==false?1:0,!!snap.capture505?.full,snap.capture505?.target||'',W.cur?.id??'',Math.floor(now/3600000),snap.mons?.length||0].join('|');
+    // Recheck route reachability only when the approach window changes.
+    const approach=W.next.left<=30&&W.next.left>=0?W.next.left:null;
+    if(wildOrdMemo556?.key===mKey&&(!wildOrdMemo556.val.ord?.impossible||wildOrdMemo556.approach===approach))return wildOrdMemo556.val;
     const R=PCP.mkRoll(key,seed.since,seed.id);
     if(!R)return null;
     const ord=PCP.wildOrdinalInfo556(R,W.next.at);
     const hits2=Number.isFinite(W.rate)&&W.rate>0?PCP.predictWildShinies(R,W.next.at+1,W.rate,1):[];
-    const next2=hits2[0]?{at:hits2[0].at,left:W.next.left+hits2[0].left}:null;
+    const next2=hits2[0]||null;
     const ord2=next2?PCP.wildOrdinalInfo556(R,next2.at):null;
     const base=+(WILD?.shinyRate||LIVE?.k?.SHINY_RATE||1/2048);
     const baseRate=PCP.wildRate(base,!!W.done,1);
@@ -20593,7 +20595,7 @@ const now=Date.now();
       }catch(err){swallow588('wild.candy',err)}
     }
     const val={ord,next2,ord2,starfOnly,starfUntil:starfNow?.until||0,deadCandyTop,deadCandyTotal,curCandyWhy};
-    wildOrdMemo556={key:mKey,val};
+    wildOrdMemo556={key:mKey,approach,val};
     return val;
   }
   window.__pcpPaintWildNative556=()=>{
@@ -20631,10 +20633,13 @@ const now=Date.now();
         }catch(err){swallow588('bridge.panel',err)}
       });
     }
+    const nextLeft=meta.next2?String(W.next.left+meta.next2.left):'';
     if(nativeWildSig556===sig){
       const leftEl=card.querySelector('[data-pcp-wleft]');
       const leftTxt=String(W.next.left);
       if(leftEl&&leftEl.textContent!==leftTxt)leftEl.textContent=leftTxt;
+      const later=card.querySelector('[data-pcp-wleft2]');
+      if(later&&later.textContent!==nextLeft)later.textContent=nextLeft;
       return;
     }
     nativeWildSig556=sig;
@@ -20665,7 +20670,7 @@ const now=Date.now();
     const dcTop=meta.deadCandyTop;
 
     const badge=ord.impossible?(meta.deadCandyTotal>0?'投球抓不到 · 可换糖':'金果也抓不到'):ord.need>=.75?'需金果':ord.need>=.6?'需蔓莓/金果':'按路线判断';
-    const next2Txt=meta.next2&&meta.ord2?'下期 #'+meta.next2.at+'（差 '+meta.next2.left+' 只）门槛 '+(meta.ord2.need*100).toFixed(1)+'%'+(meta.ord2.impossible?' 金果也抓不到':' 还要核对路线'):'';
+    const next2Txt=meta.next2&&meta.ord2?'下期 #'+meta.next2.at+'（差 <span data-pcp-wleft2>'+nextLeft+'</span> 只）门槛 '+(meta.ord2.need*100).toFixed(1)+'%'+(meta.ord2.impossible?' 金果也抓不到':' 还要核对路线'):'';
     const starfLeftMin=meta.starfUntil>now?Math.max(1,Math.ceil((meta.starfUntil-now)/60000)):0;
     const tips=[];
     if(ord.impossible){

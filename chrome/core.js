@@ -2864,7 +2864,7 @@ function wildCatcher505(s,W,species,capture,opt={}){
   return fn;
 }
 function wildReason505(why){
-  return ({random:'普通投球随机判定',silph:'缺少西尔佛检视镜，无法捕捉',devon:'缺少得文侦测镜，无法捕捉',off:'捕捉已关',target:'捕捉设置跳过',full:'满仓，无法投球',candy:'重复直接转糖',unknown:'条件不足，无法预判',hit:'预计能抓到',escape:'预计会挣脱'})[why]||'捕获条件待核实';
+  return ({random:'普通投球随机判定',silph:'缺少西尔佛检视镜，无法捕捉',devon:'缺少得文侦测镜，无法捕捉',off:'捕捉已关',target:'捕捉设置跳过',full:'满仓，无法投球',candy:'重复个体会换成经验糖，不入包',unknown:'条件不足，无法预判',hit:'预计能抓到',escape:'预计会挣脱'})[why]||'捕获条件待核实';
 }
 function wildShot480(s,id,now,capture,species){
   return wildChance505(s,id,now,capture,species,s.rst?.wildRate);
@@ -2904,7 +2904,7 @@ function wildPreflight505(lock,s,W,species,capture,now){
   if(lock.candy561){
     const shot=wildCatcher505(s,W,species,capture)(lock.formId||lock.id,at,time,lock.reg,true,undefined,lock);
     if(shot.why==='candy')return '';
-    return shot.why==='off'?'捕捉已关，无法触发转糖':'已不再触发重复转糖（'+wildReason505(shot.why)+'）';
+    return shot.why==='off'?'捕捉已关，无法换经验糖':'这次不会换经验糖（'+wildReason505(shot.why)+'）';
   }
   if(lock.normal506){
     const target=lock.formId||lock.id;
@@ -3551,7 +3551,7 @@ function ordinaryPlan506(s,W,species,wx,capture,queue,options={}){
       rows.push(row);
     }
   }
-  return {rows,scanned,timed:forecast.timed,why:rows.length?'':off.has('candy')?'当前重复个体会转糖。可检查游戏里的家族保留设置。':off.has('target')?'捕捉设置会跳过目标。':off.size?wildReason505(off.values().next().value):'所查范围内没有可投球并保留的目标'};
+  return {rows,scanned,timed:forecast.timed,why:rows.length?'':off.has('candy')?'重复个体会换成经验糖，无法多留一只。可检查游戏里的家族保留设置。':off.has('target')?'捕捉设置会跳过目标。':off.size?wildReason505(off.values().next().value):'所查范围内没有可投球并保留的目标'};
 }
 function ordinaryRecord506(s,at,lock){
   if(!Number.isSafeInteger(at)||s.wildN<=at||s.rst?.battleWk===at)return null;
@@ -3595,7 +3595,7 @@ function ordinaryStep506(lock,s,W,sp,ch,opt,now,who){
     }
     const result=wildProof505(lock,s,now);
     const msg={escaped:'已投 1 球，未抓到'+(Number.isFinite(lock.seenOdds)?' · 单球 '+Math.round(lock.seenOdds*1000)/10+'%':''),
-      converted:'重复转糖，没有新增个体',disabled:'捕捉关闭，未投球',landed:'已投球捕获，入箱待核'};
+      converted:'已换经验糖，没有新增个体',disabled:'捕捉关闭，未投球',landed:'已投球捕获，入箱待核'};
     return report('settled',msg[result]||'缺少同一次野生入箱记录','none',null,result||'pending');
   }
   const reset=lock.seenBattleAt?{seenBattleAt:null,seenEnemy:null,seenTag508:null,seenNode:null,seenOdds:null,seenShakes:null,seenThrows:null,seenCaught:null,seenWildN:null,seenOff:false}:null;
@@ -3735,7 +3735,7 @@ function wildLockReconcile(rawLock,snap,wildData,speciesData,opt){
     return {status:'encountered',action:'none',unlock:false,reason:'',guide:{state:'done',left},
       lockPatch:{seenBattleAt:lock.seenBattleAt||now,armedWildN:at,...sighting},left:0,wait:0,gap:0,yieldAR:true,blockManualReset:true,
       hudText:(isCandy?'🍬 重复异色 ':'✨ 目标异色 ')+who+' 已出现，等待结算',
-      hudSub:place+' · '+(sighting.seenOff||lock.seenOff?'捕捉已关':isCandy?'不投球直接转同族经验糖':(sighting.seenShakes??lock.seenShakes)==null?'请留在本章等待结算':(sighting.seenShakes??lock.seenShakes)===4?'若投球，预计能抓到':'若投球，预计会挣脱'),
+      hudSub:place+' · '+(sighting.seenOff||lock.seenOff?'捕捉已关':isCandy?'不投球、不入包，换同族经验糖':(sighting.seenShakes??lock.seenShakes)==null?'请留在本章等待结算':(sighting.seenShakes??lock.seenShakes)===4?'若投球，预计能抓到':'若投球，预计会挣脱'),
       panelText:(isCandy?'换经验糖的重复异色 ':'目标异色 ')+who+' 已出现。请留在本章，结算后自动解除锁定。'};
   }
   if(caughtTarget||settledAfterSeen||settledAfterArmed){
@@ -3745,7 +3745,7 @@ function wildLockReconcile(rawLock,snap,wildData,speciesData,opt){
     const chance=Number.isFinite(lock.seenOdds)?' · 目击时单球 '+Math.round(lock.seenOdds*1000)/10+'%':'';
     const result=caughtTarget?'✅ 已捕获 '+spName(+caughtMon.i):({
       escaped:'未抓到 '+actual+' · 已投 1 球，挣脱了'+chance,
-      converted:lock.candy561?'🍬 转糖完成 '+actual+' · 未投球，重复异色转为同族经验糖':actual+' · 未投球，重复转糖',
+      converted:lock.candy561?'🍬 已换经验糖 '+actual+' · 未投球，未入包':actual+' · 未投球，已换经验糖',
       landed:actual+' · 已投球捕获，入箱待核',
       disabled:actual+' · 捕捉关闭，未投球'
     })[outcome]||('🔎 '+(settledAfterSeen?'已遇到 '+actual+'，缺少单次投球记录'+chance:who+' 出现与捕获待确认'));

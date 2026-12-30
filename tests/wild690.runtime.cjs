@@ -25,6 +25,19 @@ process.env.BOX515='6';
       assert(first.requireCatch505&&!first.candy561);
       await pulse();await pulse();assert.equal((await get()).items.length,1);
       assert.equal(await page.evaluate(()=>saved690===localStorage.getItem('gachamon-save-v1')),true);
+      // Switching back to manual removes the unobserved temporary target
+      // but retains a real later player booking, including its identity.
+      const manual=await page.evaluate(()=>{
+        const q=readQueue690(),s=PCP.slim(real440.Game.S,{}),item=q.items[0];
+        // Next predicted Kalos encounter for this trainer, in Route 22.
+        const later={ci:84,part:4,nm:'Route 22',reg:'kalos',rate:1/2048,id:129,formId:129,
+          seed:item.seed,at:6021,uid:'later',requireCatch505:true};
+        const queue=PCP.setAutoPref({...q,items:[item,later]},s,{autoPriority441:false});
+        __pcpWildLockQueueSet(queue);__pcpWildLockPulse();
+        return readQueue690()?.items.map(x=>[x.uid,x.at,!!x.smart690]);
+      });
+      assert.deepEqual(manual,[['later',6021,false]]);
+      await setAuto(true);await expectSmart();
       await page.evaluate(()=>__pcpWildLockCancel());await pulse();
       const cancelled=await get();assert.equal(cancelled.items.length,0);assert.equal(cancelled.prefs[0].skipAt690,5034);
       await setAuto(true);await expectSmart();
@@ -54,7 +67,7 @@ process.env.BOX515='6';
       }));
       assert.match(result.notice,/已捕获 飞天螳螂/);
       assert(result.same);assert.equal(result.writes,0);
-      console.log('PASS WILD690 runtime',engine,'automatic keep +1, cancel, disabled capture, re-enable, observed, caught, no planner save writes');
+      console.log('PASS WILD690 runtime',engine,'automatic keep +1, manual booking retained, cancel, disabled capture, re-enable, observed, caught, no planner save writes');
     }catch(error){
       console.error(await page.evaluate(()=>{
         const s=PCP.slim(real440.Game.S,{}),q=readQueue690();

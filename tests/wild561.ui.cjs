@@ -80,8 +80,8 @@ process.env.ENGINE407=engine;
     await page.locator('.wq-row').first().waitFor();
     const qTxt=await page.locator('.wq-row').first().innerText();
     assert.match(qTxt,/换经验糖/);
-    assert.match(qTxt,/预计不投球直接转同族经验糖/);
-    assert.doesNotMatch(qTxt,/⚠️ 已不再触发转糖/);
+    assert.match(qTxt,/预计不投球、不入包，换同族经验糖/);
+    assert.doesNotMatch(qTxt,/⚠️ 这次不会换经验糖/);
 
     const over=await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth);
     assert(over<=1,'no horizontal overflow: '+over);
@@ -118,21 +118,29 @@ process.env.ENGINE407=engine;
         window.__pcpPaintWildNative556?.();
       },{deadAt,startWildN,allDex,completedMons});
       await npage.waitForFunction(()=>document.querySelector('[data-pcp="wild-native-guide"]')?.textContent?.includes('换同族经验糖'));
-      const nInfo=await npage.evaluate(()=>{
+      const nInfo=await npage.evaluate(deadAt=>{
+        // The client timer may publish a newer countdown while the capture
+        // data loads. Deliver both test frames in one task after it is ready.
+        window.__pcpWild={...window.__pcpWild,next:{at:deadAt,left:81}};
+        window.__pcpPaintWildNative556();
         const card=document.querySelector('[data-pcp="wild-native-guide"]');
+        card.open=true;
         const summary=card.querySelector('summary');
         const leftNode=card.querySelector('[data-pcp-wleft]');
+        const later=card.querySelector('[data-pcp-wleft2]'),before=Number(later?.textContent);
         window.__pcpWild={...window.__pcpWild,next:{...window.__pcpWild.next,left:80}};
         window.__pcpPaintWildNative556?.();
         return {
-          sameSummary:summary===card.querySelector('summary'),
-          left:leftNode?.textContent,
+          sameSummary:summary===card.querySelector('summary'),open:card.open,
+          left:leftNode?.textContent,delta:before-Number(later?.textContent),
           text:card.textContent,
           hasBtn:!!card.querySelector('[data-pcp-open-candy561]')
         };
-      });
+      },deadAt);
+      assert.equal(nInfo.open,true);
       assert.equal(nInfo.sameSummary,true,'countdown preserves summary DOM node');
       assert.equal(nInfo.left,'80');
+      assert.equal(nInfo.delta,1,'second countdown advances with the first without a rescan');
       assert.doesNotMatch(nInfo.text,/30 糖/);
       assert.match(nInfo.text,/换同族经验糖.*不投球、不入包/);
       assert.equal(nInfo.hasBtn,true,'native card shows jump-to-candy button');
