@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "6.5.55",
-  "description": "队伍喂糖卡顿或遇到结算就停，满级后找回升阶按钮，由你确认。同步保留最新进度，首领捕获复核切页时机，优化换队和地下计算。",
+  "version": "6.5.56",
+  "description": "修复箱子开关口味时的重复布局和安卓 Firefox 捕获首领时首次切页误停。地下四队争用同一只替补时，一起比较好友支援与出发顺序。",
   "permissions": [
     "alarms",
     "storage",
