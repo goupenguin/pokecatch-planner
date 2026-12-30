@@ -1,11 +1,22 @@
 'use strict';
-// One fresh worker per replay. Keep the game's dice, battle loop and capture rules.
+// Each replay resets its state. Keep the game's dice, battle loop and capture rules.
 let clock306;
 Date.now=()=>clock306;
 importScripts('giant-engine.js');
 const {Game,Adventure,CONFIG}=giantEngine;
 giantEngine.UI={fmt:String};
 // These rules apply only to the bundled offline replay. The live game is never patched.
+// The bundled replay predates FriendLend. Resolve a verified road copy
+// without adding it to owned mons (which would change shiny dex bonuses).
+const ally690=giantEngine.Raids.allyMon;
+giantEngine.Raids.allyMon=function(uid){
+  if(!String(uid).startsWith('f:'))return ally690?.(uid);
+  const m=Game.S.fl?.copies?.[uid];
+  if(!m||!m.lent||m.uid!==uid||uid!=='f:'+m.lent.from+':'+m.lent.u||
+     !Number.isInteger(m.id)||!Game.DEX[m.id]||Game.isLegend(m.id)||!Number.isInteger(m.level)||m.level<1||m.level>100)
+    throw Error('借用队员信息不全，请先核对队伍');
+  return m;
+};
 CONFIG.LEGEND_ZONE.RAGE_TEAM=true;
 Adventure.observeAway=observe306;
 Adventure.awayPity=(enemy,zone,species)=>{
@@ -15,7 +26,7 @@ Adventure.awayPity=(enemy,zone,species)=>{
   return Math.max(0,(Game.S.legTries?.[enemy.id]||0)-p.FROM+1)*p.STEP;
 };
 let first677=false,miss677=false;
-let prob307,safe685,shiny685;
+let prob307,safe685,shiny685,shots690,origin690;
 // A warm tab rolls from the previous catch-up or online step. Its battle
 // clock still starts at the hidden save, including the real berry expiry.
 const originalDice690=Game.awayDice,elite690=giantEngine.LegendZones.eliteKnobs;
@@ -38,6 +49,7 @@ function observe306(e,at){
   if(e.type==='capture'&&+e.enemy.id===target306){
     if(safe685&&(!e.zone||!!e.enemy.shiny!==shiny685))throw Error('捕获对象不匹配');
     balls306++;prob307=e.prob;
+    if(shots690)shots690.push([at-origin690,e.prob]);
     if(e.success){answer306=at;throw stop306}
     if(first677){miss677=true;throw stop306}
   }
@@ -68,24 +80,39 @@ function compare307(raw,offsets,limit){
   return pairs.map(x=>({...x,rate:x.balls*3600000/x.exposure}));
 }
 // Compare only members admitted by the engine. Never edit a live game or reorder its party.
-function speed308(raw,limit=20000){
+function speed308(raw,limit=20000,choices=[]){
   const start=performance.now(),s=JSON.parse(raw),zone=s.adv.zone;
-  const party=Game.sandbox(s,()=>Game.teamMons().map(m=>({uid:m.uid,id:m.id})));
+  const members=a=>Game.sandbox(a,()=>Game.teamMons().map(m=>({uid:m.uid,id:m.id,shiny:!!m.shiny,loan:!!m.lent})));
+  const party=members(s);
   if(!party?.length||party.length>6)throw Error('请先检查首领战队伍');
-  const rows=[];
-  for(const {uid,id} of party)for(const on of [true,false]){
-    rows.push({uid,id,on,balls:0,loss:0,exposure:0,rate:0});
+  const rows=[],key='zone:'+zone.id;
+  const add=(team,alt)=>{
+    const uid=team[0].uid,id=team[0].id;
+    for(const on of [true,false])rows.push({uid,id,on,team,alt,balls:0,loss:0,exposure:0,rate:0});
+  };
+  for(const member of party)add([member,...party.filter(m=>m.uid!==member.uid)],false);
+  function arrange(a,ids){
+    a.road=ids.slice();
+    (a.eventTeams||={})[key]=ids.slice();
+  }
+  for(const ids of choices.slice(0,2)){
+    if(ids?.length!==6||new Set(ids).size!==6||ids.some(id=>String(id).startsWith('f:')&&!party.some(m=>m.uid===id))||
+       rows.some(x=>x.team.length===6&&x.team.every((m,i)=>m.uid===ids[i])))continue;
+    const a=JSON.parse(raw);
+    arrange(a,ids);
+    const alt=members(a);
+    if(alt.length===6&&alt.every((m,i)=>m.uid===ids[i]))add(alt,true);
   }
   const ordered=()=>rows.slice().sort((x,y)=>y.rate-x.rate||x.loss-y.loss);
-  const current=rows.find(x=>x.uid===party[0].uid&&x.on===(s.autoSwitch!==false));
-  const key='zone:'+zone.id;
+  const current=rows.find(x=>!x.alt&&x.uid===party[0].uid&&x.on===(s.autoSwitch!==false));
   function trial(row,delta){
     const a=JSON.parse(raw);
     a.lastTick+=delta;a.autoSwitch=row.on;
-    const order=[row.uid,...party.filter(m=>m.uid!==row.uid).map(m=>m.uid)];
-    a.road=order.slice();
-    if(a.eventTeams?.[key]?.length)a.eventTeams[key]=order;
-    else a.team=order;
+    arrange(a,row.team.map(m=>m.uid));
+    // Compare fresh parties at the same route node. Do not give a challenger
+    // the current lead's saved HP, move or turn queue from an ongoing fight.
+    a.adv.battle=null;
+    Game.sandbox(a,()=>Game.healTeam());
     const d=replay307(a,180000);
     row.balls+=d.balls;row.loss+=d.loss;
     row.exposure+=d.elapsed==null?180000:Math.max(1,d.elapsed);
@@ -101,7 +128,7 @@ function speed308(raw,limit=20000){
     trial(row,delta);
   }
   const best=finalists.sort((a,b)=>b.rate-a.rate)[0];
-  return {best,current,size:party.length,ongoing:!!s.adv.battle};
+  return {best,current,size:party.length,extras:rows.length/2-party.length,ongoing:!!s.adv.battle};
 }
 self.onmessage=({data:input})=>{
   try{
@@ -121,14 +148,18 @@ self.onmessage=({data:input})=>{
         return {hp:pair[0],power:pair[1]};
       };
     }
+    const fast=input?.window310===30&&safe685&&input?.anchor690!==undefined&&input?.first===false;
+    shots690=fast?[]:null;origin690=s.lastTick;
     first677=input?.first===true&&[5,10].includes(input?.window310);
-    const ms=Math.min([5,10].includes(input?.window310)?input.window310*60000:8*3600000,CONFIG.OFFLINE_MAX_MS);
+    const ms=Math.min(fast||[5,10].includes(input?.window310)?input.window310*60000:8*3600000,CONFIG.OFFLINE_MAX_MS);
 
     if(input?.anchor690!==undefined){
-      if(!safe685||![5,10].includes(input.window310))throw Error('离线窗口无效');
-      self.postMessage(warm690(s,ms,input.anchor690));
+      if(!safe685||!fast&&![5,10].includes(input.window310))throw Error('离线窗口无效');
+      const d=warm690(s,ms,input.anchor690);
+      if(shots690)d.shots=shots690;
+      self.postMessage(d);
     }else if(input?.speed){
-      self.postMessage({speed:speed308(raw),target:+(z.foe??z.id)});
+      self.postMessage({speed:speed308(raw,20000,Array.isArray(input.teams690)?input.teams690:[]),target:+(z.foe??z.id)});
     }else if(compare){
       const pairs=compare307(raw,[0,1,250,1000,5000,15000],300000);
       self.postMessage({pairs,target:+(z.foe??z.id),on:s.autoSwitch!==false});

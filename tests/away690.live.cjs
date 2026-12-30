@@ -10,7 +10,11 @@ module.exports=async({g,wait,until,mode,has,find,loads,active,activate,tag})=>{
     await g.click('document.querySelector("#modal-root.open .oc-modal .modal-actions button.gold")');
     await wait(500);
   }
-  await g.js('document.querySelector("[aria-label=离线捕获目标]").value='+JSON.stringify(mode));
+  await g.js('(()=>{const sel=document.querySelector("[aria-label=离线捕获目标]");sel.value='+JSON.stringify(mode)+';sel.dispatchEvent(new Event("change",{bubbles:true}))})()');
+  if(has('fast')){
+    assert(await g.js('document.querySelector("[data-pcp=away-start]").hidden'));
+    assert(!await g.js(start+'.hidden'));
+  }
   const elapsed=()=>Date.now()-now;
   const gameText=()=>g.js('document.querySelector("[data-pcp=boss-live]")?.innerText||""');
   if(has('berry'))assert.match(await gameText(),/金色蔓莓果还剩/);
@@ -61,6 +65,10 @@ module.exports=async({g,wait,until,mode,has,find,loads,active,activate,tag})=>{
       await wait(500);await assertGame();
       await g.shot('away690-'+tag+'-receipt');
       console.log('result',elapsed(),result.slice(0,170));
+      const rows=JSON.parse(await g.js("localStorage.getItem(Object.keys(localStorage).find(k=>k.startsWith('pcp.awayLog690.')))||'[]'"));
+      assert.equal(rows.length,1);
+      assert.equal(rows[0].state,result.includes('已核实入包')?'caught':'miss');
+      assert(!/seed|uid|trainer|team|since/.test(JSON.stringify(rows)));
       if(has('empty'))assert.match(result,/无法投球/);
       else if(!has('field')){
         assert.match(result,/已核实入包/);
@@ -88,7 +96,7 @@ module.exports=async({g,wait,until,mode,has,find,loads,active,activate,tag})=>{
         if(await active(g)){await activate(h);last++}
       }
     }
-    if(elapsed()>690000)throw Error('timeout '+(await gameText()).slice(-130));
+    if(elapsed()>(has('fast')?2475000:1275000))throw Error('timeout '+(await gameText()).slice(-130));
     await wait(320);
   }
   if(has('berry')&&!has('field')&&elapsed()>27000)assert(expired,'timer missed real berry expiry');

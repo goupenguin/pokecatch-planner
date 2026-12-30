@@ -115,7 +115,7 @@ async function runVisible690(host){
   const fruit=doc.createElement('div');fruit.style.cssText='font:13px/1.5 system-ui;color:#86ebde;margin-bottom:10px';
   stop.before(fruit,history,pause);stop.textContent='停止捕获';back.textContent='回到原游戏页';
   let turn=0,done=false,held=false,changing=false,wake;
-  const recent=[],start=Date.now();
+  const recent=[],start=Date.now(),budget=660000+Math.max(10,host.limit)*60000;
   back.removeAttribute('href');back.tabIndex=0;back.setAttribute('role','button');
   back.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();back.click()}};
   const sleep=ms=>new Promise(resolve=>{
@@ -162,7 +162,7 @@ async function runVisible690(host){
   });
   view.addEventListener('offline',()=>finish('网络已断开。'),{once:true});
   try{
-    ensure(/^[a-f0-9-]{36}$/.test(token)&&[5,10].includes(host.limit),'参数不完整。');
+    ensure(/^[a-f0-9-]{36}$/.test(token)&&([5,10].includes(host.limit)||host.limit===30&&!host.first),'参数不完整。');
     if(host.extension)ensure(!host.restore(),'请从游戏页重新启动。');
     caption.textContent='不刷新捕获 · 原游戏页保留';
     while(turn<31){
@@ -190,12 +190,12 @@ async function runVisible690(host){
         if(!held)title.textContent=hit?'预计第 '+d.balls+' 球抓到':d.title;
         clock.textContent=held&&!seconds?'等待继续':[Math.floor(seconds/60),seconds%60].map(n=>String(n).padStart(2,'0')).join(':');
         if(!held&&seconds===0)break;
-        ensure(Date.now()-start<1260000,'等待超时。');
+        ensure(Date.now()-start<budget,'等待超时。');
         await sleep(Math.max(50,Math.min(1000,seconds?due-Date.now():1000)));
       }
       await guard(false);
-      if(held){while(held&&!done&&Date.now()-start<1260000)await sleep(500);ensure(!held);await guard(false)}
-      ensure(Date.now()-start<1260000,'等待超时。');
+      if(held){while(held&&!done&&Date.now()-start<budget)await sleep(500);ensure(!held);await guard(false)}
+      ensure(Date.now()-start<budget,'等待超时。');
       changing=true;pause.disabled=true;
       title.textContent=hit?'返回核对入包':'等待游戏结算';
       await call('arm');

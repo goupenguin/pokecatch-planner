@@ -62,6 +62,35 @@ async function ensure(b,underground=false,boss=false,needStory=true,generation=n
   f.forEach((n,i)=>{if(got[i]!=null)D[n==='ug-ult'?'ugUlt':n]=got[i]});PCC.validateCombat(D);PCJ.setData(D);base=b;loaded=boss?'boss':underground?(needStory?'ug':'ugLite'):'all'}
 onmessage=async e=>{const m=e.data;if(!m)return;
   if(m.t==='cancel'){cancelGen=Math.max(cancelGen,m.gen||0);return}
+  // Shortlist in the boss worker. Full offline replays are limited to the
+  // actual party and at most two admitted alternatives, including a verified
+  // active guest. This never changes the game's road or the player's box.
+  if(m.t==='awayTeams690'){
+    try{
+      await ensure((self.__PCP_BASE||'')+'data/',false,true);
+      const {snap:s,bid,ids,shiny}=m,rule=shiny?PCC.BOSSRULE.elite:PCC.BOSSRULE.legend;
+      const tier=shiny?5:0;
+      PCC.setTiers(s);
+      if(!PCC.isZoneBoss671(bid)||!PCC.setBattleMode(bid,tier,shiny))throw Error('zone');
+      const view=PCC.bossRoster670(s,bid);
+      if(view.pending)throw Error('side');
+      const sh=PCC.shinyCtx(s),actual=PCC.zoneTeam164(s,ids,bid,tier);
+      const guest=actual.find(x=>x.borrowed),slot=ids.find(id=>String(id).startsWith('f:'));
+      const candidates=view.pool,teams=[];
+      const add=pool=>{
+        if(pool.length<6)return;
+        const ms=PCC.bossTeam(bid,pool,sh,6,[],rule)?.team?.map(x=>x.m);
+        if(ms?.length!==6||!PCC.teamLegal(ms,rule))return;
+        const row=ms.map(x=>x===guest?slot:x.u);
+        if(row.some(u=>u==null)||new Set(row.map(String)).size!==6)return;
+        if(!teams.some(t=>t.every((u,i)=>u===row[i])))teams.push(row);
+      };
+      add(candidates);
+      if(slot&&guest&&actual.length===ids.length)add([...candidates,guest]);
+      postMessage({t:'awayTeams690',teams});
+    }catch(e){swallowWorker('away.teams',e);postMessage({t:'awayTeams690',teams:[],unavailable:true})}
+    return;
+  }
   if(m.t==='bossSizes667'){
     try{
       await ensure((self.__PCP_BASE||'')+'data/',false,true);

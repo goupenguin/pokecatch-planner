@@ -24,7 +24,7 @@ const base=fs.mkdtempSync(path.join(root,'profile-'));
 const child=spawn(pw.chromium.executablePath(),['--headless=new','--no-first-run','--no-default-browser-check','--user-data-dir='+base,'--remote-debugging-pipe','--proxy-server=http://127.0.0.1:9','--disable-background-networking',...script?['--disable-extensions']:['--disable-extensions-except='+ext,'--load-extension='+ext],'about:blank'],{stdio:['ignore','ignore','ignore','pipe','pipe'],windowsHide:true});
 let next=0,buf='',body='',loadCount=0;const q=new Map(),decode=new StringDecoder('utf8'),errors=[];
 const call=(method,params={},sessionId)=>new Promise((ok,no)=>{
-  const id=++next,t=setTimeout(()=>{q.delete(id);no(Error(method+' timed out'))},method==='Page.navigate'?30000:12000);
+  const id=++next,t=setTimeout(()=>{q.delete(id);no(Error(method+' timed out'))},has('keep')?45000:method==='Page.navigate'?30000:12000);
   q.set(id,m=>{clearTimeout(t);m.error?no(Error(method+': '+m.error.message)):ok(m.result)});
   child.stdio[3].write(JSON.stringify({id,method,params,sessionId})+'\0');
 });
