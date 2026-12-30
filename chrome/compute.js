@@ -2178,9 +2178,38 @@ function compareLend440(job,snap,roster,c,sh,rule){
     return Number.isFinite(result.value)?{...result,floor,seconds:fixed.seconds,estimate,
       fixed252:{...fixed,night:!!sh.night,loot:row.draw}}:null;
   };
+  // Never share results beyond this immutable picker request. Each turn
+  // has a separate stream. Position-sensitive traces are never requested here.
+  const fixedByTurn=fixed689?[]:null,identities=fixed689?new Map():null;
+  const estimates689=turns?new WeakMap():null;
+  const replay689=(team,turn)=>{
+    const cache=fixedByTurn[turn]??=new Map();
+    const ids=team.map(m=>{
+      if(!identities.has(m))identities.set(m,identities.size);
+      return identities.get(m);
+    });
+    const key=ids.join(',');
+    if(cache.has(key))return cache.get(key);
+    const proof={};
+    const result=c.ugFixed252(b,team,fixedSh,start,snap.seed,seq+turn,false,proof);
+    if(!result)return null;
+    cache.set(key,result);
+    for(let j=1;j<6;j++)if(proof.mask&(1<<j)){
+      const [a,b,c1]=c.ugOrders689[j];
+      cache.set(ids[a]+','+ids[b]+','+ids[c1],result);
+    }
+    return result;
+  };
   const score=(team,bonus,full,turn=offset)=>{
     const n=full?96:16;
-    let floor,samples,meta=null;
+    let floor,samples,meta=null,stats;
+    // The same candidate array is visited once per departure. Its 96
+    // comparison trials and quantiles do not depend on the local sequence.
+    const priorEstimate=full&&estimates689?.get(team);
+    if(priorEstimate){
+      const fixed=replay689(team,turn);
+      return fixed&&fixedPrice689(fixed,turn,bonus,priorEstimate);
+    }
     if(simMemo568&&(!small568||turns&&full)){
       let a=monSig568(team[0]),d=monSig568(team[1]),v=monSig568(team[2]);
       // Statistical battles shuffle the same three compiled allies. Their
@@ -2199,7 +2228,7 @@ function compareLend440(job,snap,roster,c,sh,rule){
         hit={floor:fl,samples:sArr,meta:mObj};
         simMemo568.set(sk,hit);
       }
-      floor=hit.floor;samples=hit.samples;meta=hit.meta;
+      floor=hit.floor;samples=hit.samples;meta=hit.meta;stats=hit;
     }else{
       samples=[];meta=full?{}:null;
       const engine=full?c.ugDepth:c.ugDepthFast;
@@ -2210,9 +2239,12 @@ function compareLend440(job,snap,roster,c,sh,rule){
     // proposed order. Keep the full statistical run for comparison and for
     // clients whose source of randomness cannot be established.
     if(full&&fixed689){
-      const fixed=c.ugFixed252(b,team,fixedSh,start,snap.seed,seq+turn);
+      const fixed=replay689(team,turn);
       if(!fixed)return null;
-      return fixedPrice689(fixed,turn,bonus,{floor,range:reachRange(samples),seconds:meta.seconds});
+      const estimate=stats?.estimate||{floor,range:reachRange(samples),seconds:meta.seconds};
+      if(stats)stats.estimate=estimate;
+      estimates689?.set(team,estimate);
+      return fixedPrice689(fixed,turn,bonus,estimate);
     }
     return payout(floor,samples,meta,bonus,full);
   };
@@ -2398,6 +2430,7 @@ function compareLend440(job,snap,roster,c,sh,rule){
       }
     }
     const finalists=[...ownTop,...finals];
+    const orders689=c.ugOrders689;
     if(fixed689){
       const tested=new Set();
       // Order affects the deterministic shuffle. Recheck all six orders for
@@ -2406,7 +2439,7 @@ function compareLend440(job,snap,roster,c,sh,rule){
         const key=JSON.stringify(team.map(v=>v.u).sort());
         if(tested.has(key))continue;
         tested.add(key);
-        for(const [a,d,v] of [[0,1,2],[0,2,1],[1,0,2],[1,2,0],[2,0,1],[2,1,0]]){
+        for(const [a,d,v] of orders689){
           if(!a&&d===1&&!team.every((x,i)=>x===owned[i]))continue;
           finalists.push({team:[team[a],team[d],team[v]],m});
         }
@@ -2427,7 +2460,11 @@ function compareLend440(job,snap,roster,c,sh,rule){
         if(best)screen.push(best);
       }
     }
-    const reserves689=screen.sort(order).slice(0,3);
+    // The release of a card by another bay changes our available trios.
+    // Keep the same three shortlisted replacements. In a known local stream,
+    // check every seating, with the original placement winning exact ties.
+    const reserves689=screen.sort(order).slice(0,3).map(({team})=>fixed689?
+      orders689.map(([a,b,c])=>[team[a],team[b],team[c]]):[team]);
     // Screen only once. The 96-trial baseline is shared, while actual
     // battles and item draws use this departure's own stream.
     const forTurn=(turn,before,prior,measure=(team,bonus)=>score(team,bonus,true,turn))=>{
@@ -2461,12 +2498,16 @@ function compareLend440(job,snap,roster,c,sh,rule){
       const owned689=[];
       if(ownedSets){
         if(baseTeam!==ids)owned689.push({team:baseTeam,planned:before,after:baseline});
-        for(const row of reserves689){
-          if(late())return {none:1,budgetLimited:true};
-          const x=measure(row.team,0);
-          if(!x&&turns)return {none:1,budgetLimited:true};
-          if(x&&order({x},{x:before})<0&&x.value>=before.value)
-            owned689.push({team:row.team.map(m=>m.u),planned:before,after:x});
+        for(const arrangements of reserves689){
+          let best;
+          for(const team of arrangements){
+            if(late())return {none:1,budgetLimited:true};
+            const x=measure(team,0);
+            if(!x&&turns)return {none:1,budgetLimited:true};
+            if(x&&(!best||order({x},best)<0))best={team,x};
+          }
+          if(best&&order(best,{x:before})<0&&best.x.value>=before.value)
+            owned689.push({team:best.team.map(m=>m.u),planned:before,after:best.x});
         }
       }
       // Keep the previous options first, staying within 21 choices including the original.

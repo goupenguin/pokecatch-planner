@@ -1,11 +1,11 @@
 {
-  "version": "6.5.60",
-  "summary": "总览、培养、图鉴、超级石、交换和首领团战先看目标与缺口，更多选项点开查。交换优先推荐补图鉴或进毕业队的同档异色。打开面板和换队时减少重复读档，换号不沿用旧名单。",
-  "sha256": "5a9ad9086a1dba02d32583501b46e279a0cca1589b76fe99b854bc606ce77130",
-  "firefoxSha256": "d61fcbf8067a4e51c42dd2e91b6c436e83539bb66abbcde1257ef5dfd68e7d2a",
-  "userscriptSha256": "f66cf927727dae4e191bf797ef5378212e94828096320e3d177fa0737e507630",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/1e40971c11048ceb9c7ac8abf5c7d3b6dbd186dd/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/1e40971c11048ceb9c7ac8abf5c7d3b6dbd186dd/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/1e40971c11048ceb9c7ac8abf5c7d3b6dbd186dd/pcplanner.user.js",
-  "revision": "1e40971c11048ceb9c7ac8abf5c7d3b6dbd186dd"
+  "version": "6.5.61",
+  "summary": "地下四队借到好友后，腾出的成员能补到另一队。能确定出发序号时，比较入围替补的六种站位，减少重复战斗计算。",
+  "sha256": "2b3a24563b898c89e97b35d43a393bb948ae26a148517c8958573c939990bffa",
+  "firefoxSha256": "c13cdbe3c775daeac17f042499b7a22194bc813ffea152703ba2bcfa1b0938a9",
+  "userscriptSha256": "7784df07329714d1a6bfa61ed0aa0637ec0f83f343de4fa04447046f77644b98",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/b6e09b3e9d3613c1f6ce2fda1e09f87dcf540290/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/b6e09b3e9d3613c1f6ce2fda1e09f87dcf540290/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/b6e09b3e9d3613c1f6ce2fda1e09f87dcf540290/pcplanner.user.js",
+  "revision": "b6e09b3e9d3613c1f6ce2fda1e09f87dcf540290"
 }

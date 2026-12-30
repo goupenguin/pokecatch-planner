@@ -2159,6 +2159,24 @@ function fightStat3(al0,al1,al2,encounter,runKey,fCur,fightIdx,aHp,aSt,aSlp,aBit
   }
   stOut[0]=steps;stOut[1]=aliveN;return aliveN>0;
 }
+// The local game shuffles slot indices independently of the cards. A different
+// seating changes the fight only if it picks a different active member on a
+// tie. Intersect the compatible seatings on every choice, including knockouts.
+const orders689=Object.freeze([[0,1,2],[0,2,1],[1,0,2],[1,2,0],[2,0,1],[2,1,0]].map(Object.freeze));
+C.ugOrders689=orders689;
+function sameAct689(mask,tied,winner,order){
+  for(let j=1;j<6;j++){
+    if(!(mask&(1<<j)))continue;
+    const p=orders689[j];
+    for(let k=0;k<3;k++){
+      const member=p[order[k]];
+      if(!(tied&(1<<member)))continue;
+      if(member!==winner)mask&=~(1<<j);
+      break;
+    }
+  }
+  return mask;
+}
 function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixed=null){
   if(C.tick)C.tick();C.ugStats.calls++;
   const K=team.length;if(!K)return 0;
@@ -2227,6 +2245,7 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
   const teamOrder252=K<=3?ugBufOrd252:new Int32Array(K);
   const aHp=K<=3?ugBufHp:new Int32Array(K),aSt=K<=3?ugBufSt:new Uint8Array(K),aSlp=K<=3?ugBufSlp:new Uint8Array(K),aBit=K<=3?ugBufBit:new Uint8Array(K),aCnf=K<=3?ugBufCnf:new Uint8Array(K),aPity=K<=3?ugBufPity:new Uint8Array(K),aSR=K<=3?ugBufSR:new Uint8Array(K),order=K<=3?ugBufOrd:new Int32Array(K);
   let [totFloors,totSec,totSteps,totKo]=prefix?.totals||[0,0,0,0];
+  let sameOrders=fixed&&K===3?63:1;
   const statFast=!!(map&&!fixed&&!growing&&K===3);
   if(statFast){
     const al0=allies[0],al1=allies[1],al2=allies[2],mHp0=al0.maxHp,mHp1=al1.maxHp,mHp2=al2.maxHp,foes=map.foes;
@@ -2288,15 +2307,16 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
   const shuffle252=arr=>{for(let i=K-1;i>0;i--){const j=(fRand()*(i+1))|0,t=arr[i];arr[i]=arr[j];arr[j]=t}};
   const healTeam=()=>{steps++;if(fixed){shuffle252(teamOrder252);shuffle252(order);for(let i=0;i<K;i++)order[i]=teamOrder252[i]}for(let i=0;i<K;i++){aHp[i]=allies[i].maxHp;aSt[i]=0;aSlp[i]=0;aBit[i]=0;aCnf[i]=0}aliveN=K};
   const pickActive=encounter=>{
-    let best=-1,bs=-1;
-    if(map){
-      const eidx=encounter.idx;
-      for(let oi=0;oi<K;oi++){const i=order[oi];if(aHp[i]<=0)continue;const sc=allies[i].scores570[eidx];if(sc>bs){bs=sc;best=i}}
-    }else{
-      const scs=encounter.scores;
-      for(let oi=0;oi<K;oi++){const i=order[oi];if(aHp[i]<=0)continue;const sc=scs[i];if(sc>bs){bs=sc;best=i}}
+    let best=-1,bs=-1,tied=0;
+    for(let oi=0;oi<K;oi++){
+      const i=order[oi];if(aHp[i]<=0)continue;
+      const sc=map?allies[i].scores570[encounter.idx]:encounter.scores[i];
+      if(sc>bs){bs=sc;best=i;tied=1<<i}
+      else if(sc===bs)tied|=1<<i;
     }
-    return best};
+    if(sameOrders>1&&(tied&(tied-1)))sameOrders=sameAct689(sameOrders,tied,best,order);
+    return best;
+  };
   const fight=(fid,fLv,sf,index)=>{
     steps++;
     // Per-fight Common Random Numbers (CRN) in statistical mode: prevent an
@@ -2517,6 +2537,7 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
   }
   }
   const out={floor:totFloors/N,floors,secs,stepArr,totals:[totFloors,totSec,totSteps,totKo],meta:{...(fixed?.trace?{trace:fixed.trace}:{}),seconds:totSec/N,steps:totSteps/N,koFloor:totKo/N,n:N,...(growing?{growth:true}:{})}};
+  if(fixed)out.meta.sameOrders689=sameOrders;
   if(!hit||N>hit.meta.n||fixed?.trace){
     if(!hit&&engUgMemo.size>=4096)engUgMemo.delete(engUgMemo.keys().next().value);
     engUgMemo.set(mk,out);
@@ -2524,9 +2545,10 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
   if(metaOut)Object.assign(metaOut,out.meta);
   return out.floor}
 // Do not present an approximate battle model as an exact official result.
-C.ugFixed252=(b,team,sh,start,seed,seq,trace=false)=>{
+C.ugFixed252=(b,team,sh,start,seed,seq,trace=false,proof=null)=>{
   if(!ugPath252(b,sh?.ugLimit??721,start,seed,seq)||!C.canEngUg(b,team))return null;
   const meta={},floor=engUgDepth(b,team,sh,start,1,7,null,meta,{seed,seq,trace:trace?[]:null});
+  if(proof&&!trace)proof.mask=meta.sameOrders689||1;
   return {floor,...(trace?{trace:meta.trace}:{}),reach:Math.min(1000,floor+1),seconds:meta.seconds,seq,model:'local252-estimate'};
 };
 C.ugDepth=(b,team,sh,start=1,n=200,seed=7,samples=null,metaOut=null)=>{

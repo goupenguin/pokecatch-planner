@@ -52,11 +52,18 @@ async function sample(browser,which,h,round){
         if(k!==key||!t)return get.call(this,k);
         const a=performance.now(),out=get.call(this,k);t.readMs+=performance.now()-a;t.reads++;return out;
       };
+      // Count the independent test receipt separately from page and planner work.
+      const verify=window.saved633;
+      let testing=false;
+      window.saved633=function(...args){
+        testing=true;
+        try{return verify.apply(this,args)}finally{testing=false}
+      };
       JSON.parse=function(s,...args){
         const t=window.metric689;
         if(!t||s?.length<75000)return parse.call(this,s,...args);
         const a=performance.now(),out=parse.call(this,s,...args);
-        if(out?.trainer&&out?.mons){t.parses++;t.parseMs+=performance.now()-a}
+        if(out?.trainer&&out?.mons){if(testing)t.external++;else t.inApp++;t.parses++;t.parseMs+=performance.now()-a}
         return out;
       };
       const legal=PCC.teamLegal;
@@ -84,7 +91,7 @@ async function sample(browser,which,h,round){
     for(const c of rows){
       if(process.env.PCP_CASE689&&!new RegExp(process.env.PCP_CASE689).test(c.key))continue;
       const initial=await stats();
-      await p.evaluate(()=>window.metric689={calls:0,fill:0,moves:0,searches:0,reads:0,readMs:0,parses:0,parseMs:0,legal:0,saves:0,saveMs:0,unsafe:0});
+      await p.evaluate(()=>window.metric689={calls:0,fill:0,external:0,inApp:0,moves:0,searches:0,reads:0,readMs:0,parses:0,parseMs:0,legal:0,saves:0,saveMs:0,unsafe:0});
       const start=performance.now();
       if(c.key==='party'){
         const r=await h.party(p);
@@ -98,7 +105,7 @@ async function sample(browser,which,h,round){
       const wall=performance.now()-start;
       const t=await p.evaluate(()=>{const r=metric689;window.metric689=null;return r});
       const end=await stats();
-      assert.equal(t.unsafe,0);
+      assert.equal(t.unsafe,0);assert.equal(t.external,1);assert.equal(t.external+t.inApp,t.parses);
       for(const k in end)t[k]=end[k]-initial[k];
       const line={which,engine,round,key:c.key,count,wall,...t};
       for(const k in line)if(Number.isFinite(line[k]))line[k]=+line[k].toFixed(2);
