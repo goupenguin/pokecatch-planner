@@ -11542,8 +11542,8 @@ async function showPubBanner(){const el=document.getElementById('pubbanner');if(
       const revision=typeof u.revision==='string'&&/^[a-f0-9]{40}$/.test(u.revision)?u.revision:'main';
       const file=script?'pcplanner.user.js':nightly?'pcplanner-firefox-android-nightly.xpi':'pcplanner-chrome.zip';
       const href='https://raw.githubusercontent.com/goupenguin/pokecatch-planner/'+revision+'/'+file;
-      const label=script?'更新脚本':nightly?'下载 Firefox Nightly 版':'下载 Chrome 版';
-      const hint=script?'脚本管理器更新后，刷新游戏页。':nightly?'未签名，需支持该安装方式的 Nightly。':
+      const label=script?'更新脚本':nightly?'下载 Nightly 扩展包':'下载 Chrome 版';
+      const hint=script?'脚本管理器更新后，刷新游戏页。':nightly?'下载后，在 Nightly 设置中选「从文件安装扩展」，选刚下载的 .xpi，刷新游戏核对版本。仅适用于支持未签名扩展的 Nightly。':
         ready?'新版已在本机，重新加载后生效。':'保持开发者模式开启，解压到原扩展目录后重新加载。';
       const download=ready?'':' <a href="'+href+'" target="_blank" rel="noopener noreferrer">'+label+'</a>';
       const reload=script||nightly?'':' <button type="button" id="reload431">重新加载</button>';
