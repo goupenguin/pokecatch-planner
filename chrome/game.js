@@ -12415,37 +12415,42 @@ function verifyOffer472(list,m){
   return offer;
 }
 let fillOpenPicker=null,progressPicker640=null,batchFriends514=null,batchTurbo566=null,verifyLoansMem566=null,warmLoanWorker566=null;
-let bridgeFriends570=null,bridgePromise570=null;
+let bridgeFriends570=null,bridgePromise570=null,bridgeState709=null;
+const rosterWait709=9000;
 function bridgeOwner570(){
   return typeof saveSnapshot!=='undefined'&&saveSnapshot?PCP.ugOwner(saveSnapshot):null;
 }
 function freshBridge570(ms=4500){
-  return !!(bridgeFriends570?.list&&bridgeFriends570.owner===bridgeOwner570()&&
+  return !!(bridgeFriends570?.list&&bridgeFriends570.owner===bridgeOwner570()&&bridgeFriends570.day===PCP.ugDate()&&
     Date.now()-bridgeFriends570.at<ms&&navigator.onLine!==false&&globalThis.window?.ONLINE!==0);
 }
 async function refreshFriendBridge570(force=false){
   try{
-    if(navigator.onLine===false||globalThis.window?.ONLINE===0){bridgeFriends570=bridgePromise570=null;return null}
+    if(navigator.onLine===false||globalThis.window?.ONLINE===0){bridgeFriends570=bridgePromise570=bridgeState709=null;return null}
     const root=globalThis.window?.wrappedJSObject||globalThis.window;
     const owner=bridgeOwner570();
     if(root?.Cloud?.friends?.loaded&&Array.isArray(root.Cloud.friends.list))return cloudLiveList566();
     if(!owner)return null;
     if(!force&&freshBridge570(4000))return bridgeFriends570.list;
-    if(bridgePromise570?.owner===owner)return bridgePromise570.pending;
+    const day=PCP.ugDate();
+    if(bridgePromise570?.owner===owner&&bridgePromise570.day===day)return bridgePromise570.pending;
     const B0=globalThis.browser||globalThis.chrome;
     if(typeof B0?.runtime?.sendMessage!=='function')return null;
-    const job={owner};bridgePromise570=job;
+    const job={owner,day};bridgePromise570=job;
     let timeout;
     job.pending=Promise.race([
       Promise.resolve(B0.runtime.sendMessage({pcp:'readFriends570',owner})).catch(err=>{swallow588('friend.read',err);return null}),
-      new Promise(r=>{timeout=setTimeout(()=>r(null),force?1400:750)})
+      new Promise(r=>{timeout=setTimeout(()=>r(null),rosterWait709-500)})
     ]).then(res=>{
       clearTimeout(timeout);
       if(bridgePromise570!==job)return null;
       bridgePromise570=bridgeFriends570=null;
+      if(day!==PCP.ugDate()||owner!==bridgeOwner570())return null;
+      bridgeState709={owner,day,status:res?.status==='loading'?'loading':'error'};
       if(res?.ok&&res.owner===owner&&owner===bridgeOwner570()&&Array.isArray(res.list)&&
          navigator.onLine!==false&&globalThis.window?.ONLINE!==0){
-        bridgeFriends570={at:Date.now(),owner,list:res.list};
+        bridgeState709=null;
+        bridgeFriends570={at:Date.now(),owner,day,list:res.list};
         return res.list;
       }
       return null;
@@ -12466,6 +12471,28 @@ function cloudLiveList566(){
     return freshBridge570()?bridgeFriends570.list:null;
   }catch(err){swallow588('friend.list',err);return null}
 }
+// A missing badge is not a zero. Read the native empty state while the
+// lending tab is visible. Never infer completion from a delay or a prior team.
+function rosterStatus709(pk,rows,probed=false){
+  const list=cloudLiveList566(),offline=navigator.onLine===false||window.ONLINE===0;
+  const badge=pk.querySelector('#evt-seg:not([hidden]) [data-tab="lend"] em')?.textContent.trim();
+  const shown=/^\d+$/.test(badge||'')?Number(badge):null;
+  const count=rows.filter(row=>!row.selected).length;
+  let loaded;
+  try{loaded=(window.wrappedJSObject?.Cloud||window.Cloud)?.friends?.loaded}
+  catch(err){swallow588('friend.loaded',err)}
+  if(offline)return 'offline';
+  if(loaded===false||shown>count)return 'loading';
+  if(count&&(shown===count||loaded===true||Array.isArray(list)))return 'ready';
+  if(count)return 'unknown';
+  if(list?.length===0)return 'empty';
+  const nativeEmpty=!!pk.querySelector('#evt-lend:not([hidden]) .pg-empty');
+  if(loaded===true&&(!list?.length||nativeEmpty))return 'empty';
+  if(bridgeState709?.owner===bridgeOwner570()&&bridgeState709.day===PCP.ugDate()&&bridgeState709.status==='loading')return 'loading';
+  if(nativeEmpty&&!shown&&(probed||list)&&!bridgePromise570)return 'empty';
+  return bridgePromise570?'loading':'unknown';
+}
+function rosterDone709(status){return status==='ready'||status==='empty'}
 function cloudRead566(list,snap,bays,day){
   if(!Array.isArray(list))return null;
   const fl=snap.ugLend440;
@@ -14025,7 +14052,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       if(s.running||s.picker!==PKEL||!visible(PKEL)||!PREF.mark||paused||pureAFK||
          !validEntry411(s)||!s.friend472.matches()||!snapshot20())return;
       clearTimeout(s.retry472);
-      Object.assign(s,{friend472:null,retry472:null,noBorrow472:false,loanSince530:null,tries472:0,
+      Object.assign(s,{friend472:null,retry472:null,loanRead709:null,loanProbed709:false,loanSince530:null,tries472:0,
         done:false,painted20:false,settled447:false,message:'',manual91:true});
       kick();return;
     }
@@ -14093,7 +14120,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
         }else{
           stopFriend472();
           s.target=tgt560;s.zone=zone632;s.size=sz560;s.viewOnly440=false;s.manual20=true;
-          clearTimeout(s.retry472);s.retry472=null;s.friend472=null;s.noBorrow472=false;s.loanSince530=null;s.tries472=0;
+          clearTimeout(s.retry472);s.retry472=null;s.friend472=null;s.loanRead709=null;s.loanProbed709=false;s.loanSince530=null;s.tries472=0;
           s.done=false;s.cancelled=false;s.painted20=false;s.message='';s.manual91=true;
         }
         kick();
@@ -15192,32 +15219,38 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       else{stopFriend472();s.cancelled=true;setChip(null)}
       return true;
     }
-    if(s.done||s.running||s.noBorrow472||!['boss','league','ug','pair'].includes(f.k)||
+    if(s.done||s.running||!['boss','league','ug','pair'].includes(f.k)||
        f.k==='pair'&&!f.split||f.k==='ug'&&!ugRec)return false;
     const btn=pk.querySelector('#evt-seg:not([hidden]) [data-tab="lend"]');
     if(!btn||btn.disabled)return false;
     const daily=f.k==='pair',ug=f.k==='ug',league=f.k==='league';
     const slots=friendSlots472(pk),hasLoan=slots.some(uid=>uid.startsWith('f:'));
-    // Chrome's isolated world usually cannot see Cloud. One bounded re-read of
-    // an empty native tab catches an in-flight list without polling idle pages.
-    let loaded;
-    try{loaded=(window.wrappedJSObject?.Cloud||window.Cloud)?.friends?.loaded}catch(err){swallow588('friend.loaded',err)}
-    const waitList=()=>{
+    const waitList=(offline=false)=>{
       const now=Date.now();
       s.loanSince530??=now;
-      if(now-s.loanSince530>=3600){
-        clearTimeout(s.retry472);s.retry472=null;s.done=true;
+      const remaining=rosterWait709-(now-s.loanSince530);
+      if(remaining<=0||offline){
+        clearTimeout(s.retry472);s.retry472=null;s.done=true;s.loanRead709=null;
         const msg565={matches:()=>validEntry411(s)&&manualBoss20(pk)&&
-          (!daily||splitRaid472(pk)&&+pk.querySelector('#evt-pick-head .evt-leg img[data-id]')?.dataset.id===f.bid),text:'好友列表未就绪 · 保留原队'};
+          (!daily||splitRaid472(pk)&&+pk.querySelector('#evt-pick-head .evt-leg img[data-id]')?.dataset.id===f.bid),
+          text:(offline?'当前离线':'好友列表未加载完成')+' · 保留原队'};
         s.friend472=msg565;
         showFriend472(msg565);return true;
       }
+      const current=()=>s===opening&&s.picker===pk&&pk.isConnected&&validEntry411(s)&&manualBoss20(pk)&&
+        !s.done&&!s.running&&!s.cancelled&&!document.hidden&&!paused&&!pureAFK&&PREF.mark;
+      const resume=()=>{clearTimeout(s.retry472);s.retry472=null;if(current())kick()};
       if(!s.retry472){
-        showFriend472({text:'正在等好友列表'});
-        s.retry472=setTimeout(()=>{
-          s.retry472=null;
-          if(s===opening&&validEntry411(s)&&manualBoss20(pk)&&!s.done&&!s.running)kick();
-        },loaded===false?360:540);
+        showFriend472({text:'正在读取好友列表…'});
+        s.retry472=setTimeout(resume,Math.min(remaining,s.loanProbed709?650:350));
+      }
+      if(!s.loanRead709&&!cloudLiveList566()){
+        const probe=s.loanRead709=refreshFriendBridge570(true);
+        probe.then(list=>{
+          if(s.loanRead709!==probe)return;
+          s.loanRead709=null;s.loanProbed709=true;
+          if(Array.isArray(list)&&current())resume();
+        });
       }
       return true;
     };
@@ -15232,9 +15265,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     if(!owner||s.owner&&s.owner!==owner||target!==expected||!tabOwner.tick()||
        PCP.wildShinyEnemy(parsedSave()?.adv))return true;
     s.owner=owner;
-    const empty=btn.querySelector('em')?.textContent.trim()==='0';
-    if(daily&&!hasLoan&&navigator.onLine===false){s.noBorrow472=true;return false}
-    if(loaded===false||loaded==null&&empty&&s.loanSince530==null&&!hasLoan)return waitList();
+    if(navigator.onLine===false||window.ONLINE===0)return hasLoan?waitList(true):false;
     if(s.retry472)return true;
     const lease=autoTake('set-team',2000);
     if(!lease){
@@ -15247,20 +15278,18 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     let rows;
     try{
       if(s.loanSince530!=null&&tab==='lend'&&!friendTab472(pk,'pc'))return waitList();
-      if(!friendTab472(pk,'lend')){
-        if(daily&&empty&&!hasLoan){s.noBorrow472=true;return false}
-        return waitList();
-      }
+      if(!friendTab472(pk,'lend'))return waitList();
       rows=friendRows472(pk);
       const shown=Number(pk.querySelector('#evt-seg:not([hidden]) [data-tab="lend"] em')?.textContent);
       if(shown>rows.filter(r=>!r.selected).length&&clearPickerFilters560(pk))rows=friendRows472(pk);
-      if(shown>rows.filter(r=>!r.selected).length)return waitList();
+      const state=rosterStatus709(pk,rows,s.loanProbed709);
+      if(!rosterDone709(state))return waitList(state==='offline');
     }finally{
       if(s===opening&&!s.cancelled&&pk.isConnected&&control20.valid(lease))friendTab472(pk,tab);
       autoFree('set-team',lease);
     }
     const offers=PCP.lendOffers472(snap,target,saveObject?.ugLend440,rows,slots,SP,day);
-    if(!offers.length&&!league&&!hasLoan){s.noBorrow472=true;return false}
+    if(!offers.length&&!league&&!hasLoan)return false;
     const aliases=new Map(rows.map(row=>['lend440-'+PCP.inputHash(row.uid),row.uid]));
     const local=new Map(offers.map(m=>[m.u,{...m,u:aliases.get(m.u)}]));
     const anon=u=>String(u).startsWith('f:')?'lend440-'+PCP.inputHash(String(u)):String(u);

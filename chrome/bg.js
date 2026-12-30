@@ -936,7 +936,7 @@ B.runtime.onMessage.addListener((m,s,send)=>{
     target:{tabId:s.tab.id,frameIds:[0]},world:'MAIN',func:PCP.friendPage662,args:[m.owner,'local']
   })).then(res=>{
     const data=res?.[0]?.result;
-    send(data?.ok&&data.owner===m.owner&&Array.isArray(data.list)?data:{ok:false});
+    send(data?.ok&&data.owner===m.owner&&Array.isArray(data.list)?data:data?.status==='loading'?{ok:false,status:'loading'}:{ok:false});
   },e=>{bgSwallow588('friends570.inject',e);send({ok:false})});
   return true;
 });
