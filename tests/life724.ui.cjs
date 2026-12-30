@@ -109,6 +109,7 @@ async function trial(p,db){
     assert(last.groups.picker.reused>0,'native grid should reuse cells');
     assert.equal(last.groups.picker.detached,0,'detached cells held');
     assert.equal(last.groups.picker.alive,await p.locator('#evt-pick #evt-pc .pc-cell').count());
+    if(!off)assert.equal(last.groups.marks.released,last.groups.marks.total,'picker hints retained');
   }
   if(cdp)await cdp.detach();
   console.log('DONE',version,engine,width,cycles,run);

@@ -19847,9 +19847,22 @@ const now=Date.now();
     if(!node.firstElementChild)return;
     for(const cell of node.querySelectorAll(slots?'.pc-cell,.slot':'.pc-cell'))visit(cell);
   }
+  // Scores and taste badges address the same cells. Keep positions, not
+  // members: an XP-only snapshot can reuse the order with new records.
+  const teamPositions724=new WeakMap();
+  function positions724(mons,box=PCP.quickBox693(mons)){
+    if(!box)return;
+    let positions=teamPositions724.get(box);
+    if(!positions){
+      positions=new Map();
+      for(let i=0;i<mons.length;i++)positions.set(String(mons[i].u),i);
+      teamPositions724.set(box,positions);
+    }
+    return positions;
+  }
   // Box: only score intersecting cells, never scan or simulate the entire collection.
   (() => {
-    let host,io,frame=0,scrollTimer=0,index,byMons,byUid,loading,paintMons=null,paintDex;
+    let host,io,frame=0,scrollTimer=0,index,loading,paintMons=null,paintDex;
     const observed=new Set(),visible=new Set(),pending697=new Set();
     const cleanup=()=>{
       io?.disconnect();layout.disconnect();motion697.disconnect();
@@ -19857,7 +19870,7 @@ const now=Date.now();
       offGlobal588(window,'scroll',onScroll,true);
       for(const el of observed)el.removeAttribute('data-pcp-native-score');
       teamPtrResume680.delete(queue);
-      observed.clear();visible.clear();pending697.clear();host=null;byMons=null;byUid=null;index=null;paintMons=null;paintDex=null;
+      observed.clear();visible.clear();pending697.clear();host=null;index=null;paintMons=null;paintDex=null;
       if(frame){cancelAnimationFrame(frame);frame=0}
     };
     // The number of registered shinies can stay constant when a region changes.
@@ -19924,7 +19937,6 @@ const now=Date.now();
       }
       const box=PCP.quickBox693(s.mons);
       if(paintMons!==box||!sameDex693(s.dexShiny))for(const el of visible)pending697.add(el);
-      if(byMons!==box){byMons=box;byUid=new Map(s.mons.map(m=>[String(m.u),m]))}
       paintMons=box;paintDex=s.dexShiny||[];
       const cells=[];
       for(const el of pending697){
@@ -19934,7 +19946,8 @@ const now=Date.now();
       }
       if(pending697.size)queue();
       if(!cells.length)return;
-      const members=cells.map(el=>byUid.get(el.dataset.uid)).filter(Boolean);
+      const positions=positions724(s.mons,box);
+      const members=cells.map(el=>s.mons?.[positions?.get(el.dataset.uid)]).filter(Boolean);
       if(!members.length){
         for(const el of cells)el.removeAttribute('data-pcp-native-score');
         return;
@@ -19942,7 +19955,7 @@ const now=Date.now();
       index??=PCC.scoreIndex(window.PCGIANT_GLOBAL);
       const {scores}=index(members,PCC.shinyCtx(s),true);
       for(const el of cells){
-        const m=byUid.get(el.dataset.uid),v=m&&scores.get(m.u);
+        const m=s.mons[positions.get(el.dataset.uid)],v=m&&scores.get(m.u);
         if(!v){el.removeAttribute('data-pcp-native-score');continue}
         const tip='潜'+v.base.toFixed(0)+' 培'+v.training.toFixed(0);
         if(el.dataset.pcpNativeScore!==tip)el.dataset.pcpNativeScore=tip;
@@ -19977,7 +19990,7 @@ const now=Date.now();
   })();
   // PLAN679: Native #screen-team embryo quick-filter capsules + opt-in taste badges
   (()=>{
-    let bar=null,tray=null,activeTab='',pickedUid='',tasteBadgeOn=false,goalMode='live1',qData=null,qLoading=null,qFrame=0,lastSig='',byUid=new Map();
+    let bar=null,tray=null,activeTab='',pickedUid='',tasteBadgeOn=false,goalMode='live1',qData=null,qLoading=null,qFrame=0,lastSig='';
     let tasteScope680='',tasteCache680=new WeakMap(),deferredQuick680=false,modalCloseObs680=null;
     let groups693=null,groupBox693=null,groupScope693='',goalRead693=0,quickOwner693='',grid693,slots693;
     let surplusBox693=null,surplusScope693='';
@@ -20078,6 +20091,10 @@ const now=Date.now();
       }
       screen.dataset.pcpGrid697=mode;
     }
+    function clearGroups724(){
+      groups693=groupBox693=surplusBox693=shown695=null;
+      groupScope693=surplusScope693=lastSig='';
+    }
     function teardownQuick(){
       releaseGrid701?.();
       barSize694?.disconnect();
@@ -20088,7 +20105,7 @@ const now=Date.now();
       clearCellMarks();
       bar?.remove();bar=null;tray=null;lastSig='';tasteCache680=new WeakMap();
       pick695=shown695=null;
-      goalRead693++;groups693=groupBox693=surplusBox693=grid693=slots693=null;byUid.clear();
+      goalRead693++;clearGroups724();grid693=slots693=null;
       document.getElementById('pcp-q679-style')?.remove();
     }
     cleanup588(teardownQuick);
@@ -20129,6 +20146,7 @@ const now=Date.now();
       const screen=document.querySelector('#screen-team.active');
       if(!screen)return;
       const s=saveSnapshot,care=qData?.care;
+      const positions=tasteBadgeOn&&care?positions724(s?.mons):null;
       const cells=changed||screen.querySelectorAll('#pc-grid .pc-cell[data-uid],#team-slots .slot.filled[data-uid]');
       if(!changed)deferredCells697=false;
       for(const cell of cells){
@@ -20139,7 +20157,7 @@ const now=Date.now();
         }else if(cell.hasAttribute('data-pcp-pick679'))cell.removeAttribute('data-pcp-pick679');
         let tag=cell.querySelector(':scope > [data-pcp-taste679]');
         if(!tasteBadgeOn){tag?.remove();continue}
-        const m=byUid.get(uid),info=m&&care?tasteInfo680(m,s,care):null;
+        const m=positions&&s.mons[positions.get(uid)],info=m&&care?tasteInfo680(m,s,care):null;
         if(!info){tag?.remove();continue}
         if(!tag){
           tag=document.createElement('i');
@@ -20164,10 +20182,9 @@ const now=Date.now();
     function quickGroups693(s){
       const sp=qData.species?.sp||{},care=qData.care,gems=s.under?.gems||{};
       const rankup=[],taste5=[],train=[];
-      byUid=new Map();
       for(let i=0;i<s.mons.length;i++){
         const m=s.mons[i];
-        const uid=String(m.u);byUid.set(uid,m);
+        const uid=String(m.u);
         const nm=sp[m.i]?.n||('#'+m.i);
         if(m.l>=100&&m.r<5&&(!m.w||m.w==='box')&&typeof PCC?.gemTier==='function'&&PCC.gemTier(m.i)!=null){
           const keys=PCC.gemKeys(m.i,qData);
@@ -20294,13 +20311,13 @@ const now=Date.now();
       if(quickOwner693!==owner){
         releasePick695(search,true);
         quickOwner693=owner;goalRead693++;goalMode='live1';activeTab=lastSig='';
-        groups693=groupBox693=surplusBox693=null;byUid.clear();clearCellMarks();readGoal(owner);
+        clearGroups724();clearCellMarks();readGoal(owner);
       }
       if(bar.dataset.owner!==owner)bar.dataset.owner=owner;
       if(!s?.mons?.length||!owner){
         screen.removeAttribute('data-pcp-grid697');
         lastSig=rowHTML695='';shown695=null;bar.firstElementChild.textContent='⚡ 胚子快筛读取中…';tray.replaceChildren();tray.hidden=true;
-        gridObs.disconnect();byUid.clear();groups693=groupBox693=surplusBox693=null;clearCellMarks();return;
+        gridObs.disconnect();clearGroups724();clearCellMarks();return;
       }
       if(!qData){loadQuickData().then(queueQuick);bar.firstElementChild.textContent='⚡ 胚子快筛加载资料中…';return}
       layoutGrid701(screen,grid,tasteBadgeOn?'taste':'score');
@@ -20389,9 +20406,15 @@ const now=Date.now();
     }
     watchScreen('screen-team',syncQuickPage694,'.pc-filters,#pc-grid');
     // watchScreen remounts on return, including saves received on other pages.
-    onWin('pcp-save-ready',()=>{
-      if(!document.hidden&&!paused&&!pureAFK&&el588('screen-team')?.classList.contains('active'))queueQuick();
-    });
+    function quickSave724(){
+      if(!document.hidden&&!paused&&!pureAFK&&el588('screen-team')?.classList.contains('active')){queueQuick();return}
+      // Preserve the search and current tab for a return to the same team.
+      // Release obsolete lists while away without rebuilding a hidden grid.
+      if(groupBox693&&(PCP.quickBox693(saveSnapshot?.mons)!==groupBox693||
+         quickOwner693!==PCP.ugOwner(saveSnapshot)))clearGroups724();
+    }
+    onWin('pcp-save-ready',quickSave724);
+    onWin('pcp-lock-ready',quickSave724);
     onGlobal588(document,'input',e=>{
       if(e.isTrusted&&e.target?.id==='pc-search'&&bar?.isConnected&&e.target.closest('#screen-team.active')){
         pick695=null;pickedUid='';queueQuick();
