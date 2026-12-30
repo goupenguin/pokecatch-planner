@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器",
-  "version": "6.5.70",
-  "description": "闪光狙击横滑看七期，直接看天气和投球门槛，点图标选路线。推币中断及时停发，分开核对钱包与本局回币",
+  "version": "6.5.71",
+  "description": "闪光狙击直接看七期，点空期排序选宠，在我的队列里按顺序改选或取消。NPC 预报移到行情下，重开保留筛选，跨小时只补新增时段。",
   "browser_specific_settings": {
     "gecko": {
       "id": "{b527ddfa-b202-4855-9cf2-3094e3c1ab10}",

@@ -1,11 +1,10 @@
 {
-  "version": "6.5.70",
-  "summary": "闪光狙击横滑看七期，直接看天气和投球门槛，点图标选路线。推币中断及时停发，分开核对钱包与本局回币",
-  "sha256": "80c6cd6da8eac7f942efc63cf6b66e8f9464b81986946b29c7b5b65c15fef0ca",
-  "firefoxSha256": "518e376fef34448f9e3f9d5a1e4fcabdab3211222fc1c731bfe6bd03c5b13b2b",
-  "userscriptSha256": "603c814afbb2fcba48bee6b0d6c17dbf4f3fed0d0c9ff31b72f683829148f561",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/53e7c4d6e0ce345dc79a8345020f1b677fdd5be8/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/53e7c4d6e0ce345dc79a8345020f1b677fdd5be8/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/53e7c4d6e0ce345dc79a8345020f1b677fdd5be8/pcplanner.user.js",
-  "revision": "53e7c4d6e0ce345dc79a8345020f1b677fdd5be8"
+  "version": "6.5.71",
+  "summary": "闪光狙击直接看七期，点空期排序选宠，在我的队列里按顺序改选或取消。NPC 预报移到行情下，重开保留筛选，跨小时只补新增时段。",
+  "sha256": "efab2cbfb0075b4c6a79d8f91cd083ec9331021fb10622c07ba8a89ee160601b",
+  "firefoxSha256": "9d23b921e9e1c9226e01fab06c613c7a4a2b2a24656397595c387ee7d254eea8",
+  "userscriptSha256": "6a74a31a1b13d08f1979d065e84865d7037d070cdf88ac08f2fc9768445b91e3",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
