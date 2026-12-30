@@ -14792,7 +14792,12 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       // or 1 shared picker open (reused for Phase 3 apply) when bridge is unavailable.
       const rosterDeadline=Date.now()+rosterWait709;
       if(!cloudLiveList566())setNote('正在读取好友列表…');
-      const memList0=await readRoster709(baseValid,rosterDeadline,true);
+      // Cancelling this batch must not cancel a read shared with another picker.
+      let memList0;
+      try{
+        memList0=await Promise.race([readRoster709(baseValid,rosterDeadline,true),
+          new Promise(resolve=>{job.stopLoan=()=>resolve(null)})]);
+      }finally{job.stopLoan=null}
       if(!memList0&&Date.now()>=rosterDeadline)throw Error('好友列表未加载完成，保留原队。请重试');
       if(!baseValid()||day!==PCP.ugDate()||job.owner!==bridgeOwner570())throw Error('地下配队已中断');
       if(navigator.onLine===false||window.ONLINE===0)throw Error('当前离线，无法核对好友，保留原队。请重试');
@@ -15506,8 +15511,10 @@ function ugGain514(cmp,goal,planned=false,detail=false){
           showFriend472(a);return;
         }
         if(data.t==='idle'){if(ug)fail();return}
-        if(data.error&&data.limited676||ug&&data.res?.budgetLimited){timeout();return}
-        if(data.error||data.t==='fail'||ug&&(data.res?.budgetLimited||data.res?.unverified507||data.res?.err)||(!ug&&!data.result)){fail();return}
+        // A partial screen may include a six-member fallback. It is not a
+        // completed comparison and must not replace the player's team.
+        if(ug?data.res?.budgetLimited:data.limited676||data.result?.limited676){timeout();return}
+        if(data.error||data.t==='fail'||ug&&(data.res?.unverified507||data.res?.err)||(!ug&&!data.result)){fail();return}
         if(ug&&data.t!=='done')return;
         a.filling617=true;
         stopFriend472();
@@ -15533,7 +15540,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
              !(!ug&&typeof bossTeamStable582==='function'&&bossTeamStable582(currentSnap,snap,target,team.map(m=>m.u),slots,owner,day,f))){
             finish('战斗条件已变化 · 保留原队');return;
           }
-          if(!cached&&(!ug||cmp?.better)&&!data.res?.partial&&!cmp?.limited676)remember507(key,data);
+          if(!cached&&(!ug||cmp?.better)&&!data.res?.partial)remember507(key,data);
           const q=cmp?.win??cmp?.estimate;
           const pace514=f.k==='boss'?PCC.bossPace514(cmp):
             f.k==='league'&&q===1&&Number.isFinite(cmp.turns)?' · 整轮平均 '+cmp.turns.toFixed(1)+' 回合':
@@ -15556,7 +15563,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
             if(a.unverifiedLoan){
               finish((msg.capture?'异色捕捉 · ':cmp?.retained?'模拟优势不足 · ':'')+result);return;
             }
-            finish(a.confirmed?(msg.capture?'异色捕捉 · 保留当前队':cmp?.retained?(f.k==='boss'&&PCC.bossPerfect514?.(cmp,4000)?(cmp.limited676?'当前队模拟全胜，借宠还没比完':'当前队模拟全胜，没找到稳定更快的队'):'优势不足 · 保留当前队'):'已核对当前队')+rate:result);return;
+            finish(a.confirmed?(msg.capture?'异色捕捉 · 保留当前队':cmp?.retained?(f.k==='boss'&&PCC.bossPerfect514?.(cmp,4000)?'当前队模拟全胜，没找到稳定更快的队':'优势不足 · 保留当前队'):'已核对当前队')+rate:result);return;
           }
           a.text=count?'正在排入 '+count+' 只好友宝可梦':'正在排入自有队';showFriend472(a);
           const result=await fillOpenPicker(pk,target,team,valid,team.map(m=>SP[m.i]?.n||''),owner,null,a);

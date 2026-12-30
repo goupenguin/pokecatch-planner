@@ -37,6 +37,7 @@ async function test(b,engine,kind,w=390,h=844){
       }).observe(document.body,{childList:true,subtree:true});
     },kind);
     await inject(page,source=>source
+      .replace("},30000);\n      getFriendWorker703()",kind==='loadTimeout'?"},430);\n      getFriendWorker703()":"},30000);\n      getFriendWorker703()")
       .replace('function friendRows472(pk){',`function friendRows472(pk){
         if(window.late709){
           // Native list has not rendered yet. No count and no known-empty placeholder.
@@ -48,7 +49,17 @@ async function test(b,engine,kind,w=390,h=844){
           const run=++try709.posted;
           if(window.late709)try709.early++;
           const mode=${JSON.stringify(kind)};
-          if(mode==='timeout'||mode==='retry'&&run===1){
+          if(mode==='loadTimeout')return;
+          if(mode==='invalid'){
+            setTimeout(()=>this.onmessage?.({data:{t:'friends472',reqId582:msg.reqId582,result:{team:['unavailable']}}}),40);return;
+          }
+          if(mode==='partial'){
+            setTimeout(()=>this.onmessage?.({data:{t:'friends472',reqId582:msg.reqId582,result:{team:msg.current,retained:true,limited676:true}}}),40);return;
+          }
+          if(mode==='stale'&&run===2){
+            setTimeout(()=>this.onmessage?.({data:{t:'friends472',reqId582:msg.reqId582-1,error:'late'}}),22);
+          }
+          if(mode==='timeout'||(mode==='retry'||mode==='stale')&&run===1){
             setTimeout(()=>this.onmessage?.({data:{t:'started709',reqId582:msg.reqId582,deadline:Date.now()+120}}),10);return;
           }
           if(mode==='error'){setTimeout(()=>this.onerror?.(new Error('fixture')),30);return}
@@ -83,18 +94,21 @@ async function test(b,engine,kind,w=390,h=844){
       },kind);
       await page.waitForTimeout(1900);
       assert.equal(await page.evaluate(()=>try709.posted),0);
-    }else if(['timeout','never','error'].includes(kind)){
+    }else if(['timeout','never','error','invalid','loadTimeout','partial'].includes(kind)){
       await page.waitForFunction(()=>test633.status().done&&!test633.status().running,null,{timeout:12000});
       const [label,posted]=await page.evaluate(()=>[document.querySelector('[data-friend472]')?.innerText,try709.posted]);
-      assert.doesNotMatch(label,/正在/);assert.match(label,/保留原队/);
-      assert.equal(posted,kind==='never'?0:kind==='timeout'?2:1);
+      assert.doesNotMatch(label,/正在/);assert.match(label,kind==='invalid'?/停止合排|保留原队/:/保留原队/);
+      if(kind==='loadTimeout')assert.match(label,/数据加载超时/);
+      if(kind==='partial')assert.match(label,/比较超时/);
+      assert.equal(posted,kind==='never'?0:['timeout','partial'].includes(kind)?2:1);
+      assert.equal(await page.locator('#evt-team>.slot[data-uid]:not([data-uid=""])').count(),0);
       assert(await page.locator('[data-pcp-resume]').count());
     }else{
       page.setDefaultTimeout(12000);
       await receipt(page,c);
       const stats=await page.evaluate(()=>try709);
       assert(!stats.bad&&!stats.early);
-      assert.equal(stats.posted,kind==='retry'?2:1);
+      assert.equal(stats.posted,['retry','stale'].includes(kind)?2:1);
       if(['cold','daily','league'].includes(kind))assert(stats.calls>=1&&stats.calls<5);
     }
     assert.deepEqual(page.errors,[]);
@@ -105,7 +119,7 @@ async function test(b,engine,kind,w=390,h=844){
  for(const name of process.env.ENGINE407?[process.env.ENGINE407]:['chromium','firefox']){
   const b=await pw[name].launch({headless:true});
   try{
-    for(const kind of (process.env.ONLY709?.split(',')||(base?['cold']:['cold','daily','league','change','close','coldWorker','retry','timeout','error','never','slowStart'])))await test(b,name,kind);
+    for(const kind of (process.env.ONLY709?.split(',')||(base?['cold']:['cold','daily','league','change','close','coldWorker','retry','timeout','error','invalid','stale','loadTimeout','partial','never','slowStart'])))await test(b,name,kind);
     if(!base&&!process.env.ONLY709)for(const [w,h] of [[820,1180],[1280,800]])await test(b,name,'cold',w,h)
   }finally{await b.close()}
  }

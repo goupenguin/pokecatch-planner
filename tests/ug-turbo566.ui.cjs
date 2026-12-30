@@ -140,6 +140,7 @@ async function runScenario(browser, { name, isolated, kind, doSend = false }) {
       browser.runtime.sendMessage=async m=>{
         if(m.pcp!=='readFriends570')return send(m);
         window.reads709++;
+        if(kind.includes('Cancel'))return new Promise(()=>{});
         if(kind.includes('None')&&!window.retry709)return {ok:false,status:'loading'};
         if(!loaded709){
           if(kind.includes('Dom')){
@@ -230,11 +231,15 @@ async function runScenario(browser, { name, isolated, kind, doSend = false }) {
   const send = page.locator('[data-batch8=send]').first();
   await prepare.waitFor({ state: 'visible' });
   const cold=kind.startsWith('cold'),bays=cold?Number(kind.slice(-1)):4;
+  let preview709;
   if(cold){
     assert.match(await prepare.innerText(),new RegExp(bays+'\\s*队'));
     if(kind.includes('Preview')){
       await page.waitForFunction(()=>/已比较好友/.test(document.querySelector('[data-ug-unified568]')?.innerText),null,{timeout:18000});
       assert(await page.evaluate(()=>__t566.workers>=1&&__t566.opens===0));
+      preview709=await page.evaluate(()=>Object.fromEntries([...document.querySelectorAll('[data-ug-team]')].map(el=>
+        ['under:'+el.dataset.ugBay,el.dataset.ugUids.split(',').filter(Boolean)])));
+      assert.equal(Object.keys(preview709).length,bays);
       if(process.env.PCP_SHOTS)await page.screenshot({path:path.join(process.env.PCP_SHOTS,name+'.png')});
     }
   }
@@ -255,6 +260,20 @@ async function runScenario(browser, { name, isolated, kind, doSend = false }) {
     return;
   }
 
+  if(cold&&kind.includes('Cancel')){
+    const stop=page.locator('[data-batch8=cancel]');
+    await page.waitForFunction(()=>reads709&&document.querySelector('[data-pcp-batch8]')?.textContent.includes('正在读取好友'),null,{timeout:5000});
+    const clicked=Date.now();
+    await stop.tap();
+    await stop.waitFor({state:'hidden',timeout:1300});
+    assert.equal(await page.locator('#evt-pick.open').count(),0);
+    assert.equal(await send.count(),0);
+    assert(await page.evaluate(()=>__t566.edits===0&&__t566.workers===0));
+    assert.equal(await page.evaluate(()=>real440.Game.S.under.sent),8+Math.min(2,bays-1)-bays);
+    assert.deepEqual(errors,[]);
+    console.log('PASS pending read interrupted',name,Date.now()-clicked);
+    await page.close();return;
+  }
   if(cold&&kind.includes('None')){
     await page.waitForFunction(()=>/未加载完成/.test(document.querySelector('[data-pcp-batch8]')?.innerText),null,{timeout:16000});
     assert.equal(await page.locator('#evt-pick.open').count(),0);
@@ -280,6 +299,10 @@ async function runScenario(browser, { name, isolated, kind, doSend = false }) {
   assert.ok(st.t.opens <= 4, name + ': opens <= 4 (got ' + st.t.opens + ')');
   if (kind === 'empty') assert.equal(st.t.workers, 0, name + ': 0 workers when no friends');
   else assert.ok(st.t.workers >= 1 && st.t.workers <= 2, name + ': batched <=2 workers (got ' + st.t.workers + ')');
+  if(preview709)for(const [key,team] of Object.entries(preview709)){
+    assert.equal(team.length,3);
+    assert.deepEqual(st.teams[key],team,name+' preview must match all three saved slots in '+key);
+  }
   const flat = Object.values(st.teams).flat();
   assert.equal(flat.length, 3*bays, name + ': all 4 bays filled');
   assert.equal(new Set(flat).size, 3*bays, name + ': no duplicate mons');
