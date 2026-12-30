@@ -14712,6 +14712,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
   batchTurbo566=async(job,initial,sp,read,check,openBay,closeBay,commitRow,setNote,baseValid,getUgBlock,same3)=>{
     const day=job.day,rows=job.rows;
     const same=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((u,i)=>String(u)===String(b[i]));
+    const ownSet560=PCP.slotMembers689;
     const context=s=>friendKey507(job.owner,day,'under:batch',PCP.loanContext535(s,job,friendView507(s,anon507)));
     const origAll=new Set(Object.values(job.original535).flat().map(String));
     const readDomCards=(pk,valid,needWitness)=>{
@@ -14784,7 +14785,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
         openPk=opened.pk;openRow=pRow;openValid=opened.valid;openIdx=pIdx;
         snap0=check(job).s;
         const curSlots=friendSlots472(openPk);
-        if(!synced630(openPk,snap0.eventTeams?.['under:'+pRow.bay],curSlots,PCP.slotMembers689(snap0),snap0))throw Error('地下队伍尚未同步');
+        if(!synced630(openPk,snap0.eventTeams?.['under:'+pRow.bay],curSlots,ownSet560(snap0),snap0))throw Error('地下队伍尚未同步');
         const got=await waitDomCards(openPk,openValid,curSlots,anyOrigGuest,false);
         domDisabled=got.disabled;openTab=got.tab;rawDomRows=got.rows;witness=new Map(got.witness);
         if(got.waited)snap0=check(job).s;
@@ -14799,7 +14800,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
           openPk=opened2.pk;openRow=altRow;openValid=opened2.valid;openIdx=altIdx;
           snap0=check(job).s;
           const curSlots2=friendSlots472(openPk);
-          if(!synced630(openPk,snap0.eventTeams?.['under:'+altRow.bay],curSlots2,PCP.slotMembers689(snap0),snap0))throw Error('地下队伍尚未同步');
+          if(!synced630(openPk,snap0.eventTeams?.['under:'+altRow.bay],curSlots2,ownSet560(snap0),snap0))throw Error('地下队伍尚未同步');
           const got2=await waitDomCards(openPk,openValid,curSlots2,true,false);
           for(const [k,v] of got2.witness)if(!witness.has(k))witness.set(k,v);
           openTab=got2.tab;rawDomRows=got2.rows;
@@ -14834,7 +14835,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       for(const r of rows){
         const target='under:'+r.bay;
         const cur=(r===openRow&&openPk?friendSlots472(openPk):(snap0.eventTeams?.[target]||[]).map(String));
-        if(!synced630(r===openRow?openPk:null,snap0.eventTeams?.[target],cur,PCP.slotMembers689(snap0),snap0))throw Error('地下队伍尚未同步');
+        if(!synced630(r===openRow?openPk:null,snap0.eventTeams?.[target],cur,ownSet560(snap0),snap0))throw Error('地下队伍尚未同步');
         const hasGuest=cur.some(u=>u.startsWith('f:'));
         if(domDisabled){
           if(hasGuest)throw Error('无法核对当前借宠，保留原队');
