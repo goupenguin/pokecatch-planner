@@ -70,6 +70,8 @@ function setup(kind='new'){
       assert(r.job.starting686);assert.equal(r.c.reloads,0);
       await r.start();assert.equal(r.c.cancelled,1);
       r.dispatch('pointerdown',{isTrusted:false});r.dispatch('storage',{key:'unrelated'});
+      r.dispatch('pointerdown',{type:'pointerdown',isTrusted:true,target:{closest:()=>null}});
+      r.dispatch('keydown',{type:'keydown',isTrusted:true,key:'ArrowDown'});
       r.c.now+=29;r.done();
     }
     await w;r.check(true,kind==='pending'?0:1);assert.equal(r.c.reads,2);
@@ -84,7 +86,9 @@ function setup(kind='new'){
     r=>r.c.document.hidden=true,r=>r.c.paused=true,r=>r.c.tabOwner.tick=()=>false,r=>r.c.conflict103=()=>true,
     r=>r.c.document.querySelector=()=>true,r=>r.c.known677=()=>false,r=>r.c.navigator.onLine=false,
     r=>r.c.AUTO={who:'another',until:1e6},r=>r.c.search310={until:1e6},r=>r.c.cleanup(),
-    ...['pointerdown','keydown','visibilitychange','pagehide','offline'].map(ev=>r=>r.dispatch(ev,user)),
+    r=>r.dispatch('pointerdown',{...user,type:'pointerdown',target:{closest:()=>true}}),
+    r=>r.dispatch('keydown',{...user,type:'keydown',key:'Escape'}),
+    ...['visibilitychange','pagehide','offline'].map(ev=>r=>r.dispatch(ev,user)),
     r=>r.dispatch('storage',{key:null}),r=>r.dispatch('storage',{key:'gachamon-save-v1'})
   ]){
     const r=setup(),pending=r.start();act(r);r.done();await pending;r.check(false);

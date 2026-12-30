@@ -19426,7 +19426,7 @@ const now=Date.now();
   function launch685(job,s){
     check685();
     if(document.body.classList.contains('titled')||document.querySelector('#modal-root.open,.cu-veil,.modal:not([hidden])')||
-       Date.now()>=job.until||job.round>=30||s.lastTick<=job.previous||Math.abs(Date.now()-s.lastTick)>20000)
+       Date.now()>=job.until||job.round>=(job.once?1:30)||s.lastTick<=job.previous||Math.abs(Date.now()-s.lastTick)>20000)
       throw Error('未确认新的起点或已到筛选上限，已停止。');
     match685(job,s);
     const at=Date.now();
@@ -19436,13 +19436,18 @@ const now=Date.now();
   // The game can finish a save between rendering the card and a trusted tap.
   // Ask the existing reader for that exact save once. Never transfer a tap
   // to a different save or retry it after the player takes over.
+  function manual692(e){
+    if(!e.isTrusted)return false;
+    if(e.type==='keydown')return e.key==='Escape'||(e.key==='Enter'||e.key===' ')&&!!e.target?.closest?.('button,a,[role="button"]');
+    return !!e.target?.closest?.('button,a,input,select,textarea,[role="button"],[contenteditable],summary,[data-action],#modal-root.open');
+  }
   async function settleStart686(job,raw,info){
     const deadline=performance.now()+2500;
     let interrupted=false,wake,timer;
     const ready=new Promise(resolve=>{wake=resolve});
     const stop=()=>{interrupted=true;wake()};
     const applied=()=>{if(raw!==saveRaw||saveSequence===saveApplied)wake()};
-    const manual=e=>{if(e.isTrusted)stop()};
+    const manual=e=>{if(manual692(e))stop()};
     const off=[onGlobal588(document,'pointerdown',manual,true),onGlobal588(document,'keydown',manual,true),
       onGlobal588(document,'visibilitychange',stop),onGlobal588(window,'pagehide',stop),
       onGlobal588(window,'offline',stop),onGlobal588(window,'pcp-save-ready',applied),cleanup588(stop),
@@ -19458,7 +19463,7 @@ const now=Date.now();
         throw Error('未确认同一份存档，已停止。');
     }finally{if(timer)cancelRaw588(timer);for(const remove of off)remove?.()}
   }
-  async function start685(e,job,select,info,zone){
+  async function start685(e,job,select,info,zone,once=false){
     e.stopPropagation();
     if(!e.isTrusted||job!==away306||run685||job.starting686||!select.isConnected)return;
     const busy=()=>AUTO.who&&AUTO.until>Date.now()||search310&&Date.now()<search310.until;
@@ -19476,7 +19481,7 @@ const now=Date.now();
         if(job!==away306||run685||busy()||!select.isConnected||mode!==select.value||owner685(saveObject)!==t.owner)
           throw Error('操作或账号已变化，已停止。');
       }
-      launch685({...t,name:legName(t.id),mode,previous:0,until,round:0,rows:[]},s);
+      launch685({...t,name:legName(t.id),mode,once,previous:0,until,round:0,rows:[]},s);
     }catch(err){job.errorUntil=Date.now()+7000;info.textContent=err.message}
     finally{job.starting686=false}
   }
@@ -19485,20 +19490,22 @@ const now=Date.now();
     box.dataset.pcp='away-auto';box.setAttribute('aria-label','离线捕获');
     box.style.cssText='position:fixed;z-index:2147483646;left:50%;top:50%;transform:translate(-50%,-50%);width:min(366px,92vw);max-height:86dvh;overflow:auto;box-sizing:border-box;border:1px solid #538b99;border-radius:16px;background:#102230;color:#e7f7fb;box-shadow:0 10px 40px #00172366;padding:16px;font:14px/1.55 system-ui;text-align:left';
     const node=(tag,css,text='')=>{const el=document.createElement(tag);el.style.cssText=css;el.textContent=text;box.append(el);return el};
-    const heading=node('div','color:#75e6ce;font-weight:700','离线捕获  ·  '+(j.shiny?'异色':'普通')+(j.name||legName(j.id))+'  ·  第 '+j.round+' / 30 次');
+    const heading=node('div','color:#75e6ce;font-weight:700','离线捕获  ·  '+(j.shiny?'异色':'普通')+(j.name||legName(j.id))+'  ·  '+(j.once?'只刷新一次':'第 '+j.round+' / 30 次'));
     const status=node('div','font-size:18px;font-weight:750;margin:7px 0','正在核对起点…');
     const history=node('div','font:13px/1.7 system-ui;font-variant-numeric:tabular-nums;white-space:pre-line;color:#bed8e6');
     const goal=j.mode==='first'?'离线第一球，限 10 分钟':'离线 '+j.mode+' 分钟内';
     const hint=node('div','font-size:12px;margin:8px 0;color:#aac5d4',goal+'，筛选另计。北京时间 · 请保持本页打开，勿在其他设备登录。');
-    const button=node('button','padding:9px 16px;background:#83ead2;color:#103039;border:0;border-radius:9px;font:600 14px system-ui;width:100%','停止自动捕获');
-    button.type='button';
+    const button=node('button','padding:10px 14px;background:#83ead2;color:#103039;border:0;border-radius:9px;font:600 14px system-ui;width:100%','暂停自动捕获');
+    const end=node('button','padding:9px 0;color:#d8e6ef;background:transparent;border:0;font:600 14px system-ui;width:100%','结束并关闭');
+    button.type=end.type='button';button.dataset.pcp='away-toggle';end.dataset.pcp='away-end';end.hidden=true;
+    status.style.fontVariantNumeric='tabular-nums';
     box.style.margin='0';box.style.right='auto';box.style.bottom='auto';
     const mask=document.createElement('style');
     mask.textContent='[data-pcp=minbar]{visibility:hidden!important}body.titled .title-fx .ti-menu{opacity:0!important;pointer-events:none!important}';
     box.append(mask);document.body.append(box);
     if(box.showPopover){box.popover='manual';box.showPopover()}
     cleanup588(()=>box.remove());
-    return {box,heading,status,history,hint,button,mask};
+    return {box,heading,status,history,hint,button,end,mask};
   }
   function receipt685(s,j){
     return s.mons?.find(m=>+m.id===j.id&&!!m.shiny===j.shiny&&m.caughtAt>j.before&&m.caughtAt>=j.tick-20000&&
@@ -19522,7 +19529,7 @@ const now=Date.now();
     const {box,heading,status,history,hint,button}=ui;
     box.style.cssText+=';top:max(6px,env(safe-area-inset-top));transform:translateX(-50%);padding:6px 12px';
     const details=document.createElement('details'),summary=document.createElement('summary');
-    summary.textContent='第 '+j.round+' / 30 次 · 查看预测';
+    summary.textContent=(j.once?'只刷新一次':'第 '+j.round+' / 30 次')+' · 查看预测';
     summary.style.cssText='cursor:pointer;width:fit-content;font:600 13px/1.5 system-ui';
     history.style.fontWeight='400';
     details.append(summary,history);heading.replaceChildren(details);
@@ -19544,26 +19551,54 @@ const now=Date.now();
   }
   async function resume685(j){
     const ui=pane685(j);
-    let worker,timer,abort,lease;
+    const originalHint=ui.hint.textContent;
+    let worker,timer,abort,lease,wake,raw,due=0,hit=false,held='',submitted=false;
+    // One waiter per run. While hidden or paused at zero only user input wakes it.
+    const delay=ms=>new Promise(resolve=>{
+      let id;
+      const done=wake=()=>{if(id)cancelRaw588(id);wake=null;resolve()};
+      if(ms!=null)id=rawTimer588(done,ms);
+    });
+    const release=()=>{if(lease)autoFree('away685',lease);lease=null};
     const finish=(text,received=false)=>{
       if(run685!==j)return;
-      run685=null;if(lease)autoFree('away685',lease);ui.mask.remove();worker?.terminate();cancelRaw588(timer);abort?.();
+      run685=null;release();ui.mask.remove();worker?.terminate();cancelRaw588(timer);abort?.();wake?.();
       for(const off of listeners)off?.();
+      ui.end?.remove();
       ui.status.textContent=text;ui.hint.textContent=elapsed686(j.until)+'自动操作已停止，以游戏入包为准。';
       ui.button.textContent='关闭';ui.button.onclick=()=>ui.box.remove();
       if(received)dockReceipt686(ui,j);
     };
-    const interrupt=e=>{if(e.isTrusted&&!ui.box.contains(e.target))finish('已交还手动操作。')};
+    function paint(){
+      const left=Math.max(0,Math.ceil((due-Date.now())/1000));
+      const next=hit?'返回结算':!j.once&&j.round<30&&Date.now()<j.until?'返回换起点':'返回游戏';
+      const text=held?'已暂停 · '+(!due?'等待恢复':left?'还剩 '+left+' 秒':'已到时间'):due?left+' 秒后'+next:'正在核对起点…';
+      if(ui.status.textContent!==text)ui.status.textContent=text;
+      return left;
+    }
+    function hold(reason){
+      if(run685!==j)return;
+      if(submitted)return finish('已停止后续操作，请核对游戏结算。');
+      held=reason;release();
+      ui.hint.textContent=reason+' 倒计时继续，到点等你恢复。';
+      ui.button.textContent='恢复自动捕获';ui.end.hidden=false;
+      paint();wake?.();
+    }
+    const interrupt=e=>{
+      if(e.key==='Escape'&&e.isTrusted)return hold('已暂停。');
+      if(!ui.box.contains(e.target)&&manual692(e))hold('已交还手动操作。');
+    };
     const listeners=['pointerdown','keydown'].map(name=>onGlobal588(document,name,interrupt,true));
-    listeners.push(onGlobal588(document,'visibilitychange',()=>{if(document.hidden)finish('已切出页面，停止自动捕获。')}));
-    ui.button.onclick=()=>finish('已取消。');
-    listeners.push(onGlobal588(window,'offline',()=>finish('网络已断开，请联网后手动返回。')));
+    listeners.push(onGlobal588(document,'visibilitychange',()=>{
+      if(document.hidden)hold('已切出页面。');
+      else if(held){paint();wake?.()}
+    }));
+    listeners.push(onGlobal588(window,'offline',()=>hold('网络已断开，请联网后恢复。')));
     listeners.push(onGlobal588(window,'storage',e=>{
       if(e.key===null||e.key==='gachamon-save-v1')finish('其他页面更新了存档，已停止。');
     }));
-    const delay=ms=>new Promise(resolve=>rawTimer588(resolve,ms));
     const guard=()=>{
-      if(run685!==j||!ui.box.isConnected||lease&&!control20.valid(lease))throw Error('已停止');
+      if(run685!==j||held||!ui.box.isConnected||lease&&!control20.valid(lease))throw Error('已停止');
       check685();
     };
     const go=()=>{
@@ -19572,23 +19607,45 @@ const now=Date.now();
          ['继续','继续游戏','恢复游戏','Continuer','Continue','Resume'].includes(b.textContent.trim())&&
          !document.querySelector('#modal-root.open,.modal:not([hidden]),.cu-veil:not(.cu-launch)'))return b;
     };
+    ui.end.onclick=e=>{
+      if(!e.isTrusted||!held||run685!==j)return;
+      finish('已取消。');ui.box.remove();
+    };
+    ui.button.onclick=e=>{
+      if(!e.isTrusted||run685!==j)return;
+      if(!held)return hold('已暂停自动操作。');
+      try{
+        check685();
+        if(raw){
+          if(!go()||!sameAway677(raw,rawSave()))return finish('标题页或存档已改变，请手动核对。');
+          lease=autoTake('away685',720000);
+          if(!lease)throw Error('另一项操作尚未结束。');
+        }
+        held='';ui.hint.textContent=originalHint;
+        ui.button.textContent='暂停自动捕获';ui.end.hidden=true;
+        paint();wake?.();
+      }catch(err){ui.hint.textContent=err.message}
+    };
     try{
       const deadline=j.at+40000;
-      while(run685===j&&(!go()||!tabOwner.tick()||!known677())){
+      while(run685===j&&(held||!go()||!tabOwner.tick()||!known677())){
+        if(held){await delay();continue}
         if(Date.now()>deadline)throw Error('未找到原生继续按钮，未替你选档或登录。');
         await delay(300);
       }
       guard();
       lease=autoTake('away685',720000);
       if(!lease)throw Error('另一项操作尚未结束。');
-      const raw=rawSave(),input=replayInput685(raw,{window310:j.mode==='5'?5:10,first:j.mode==='first',safe685:true}),s=JSON.parse(input.raw);
+      raw=rawSave();
+      const input=replayInput685(raw,{window310:j.mode==='5'?5:10,first:j.mode==='first',safe685:true}),s=JSON.parse(input.raw);
       match685(j,s);
       if(s.lastTick<j.min||s.lastTick<=j.previous||Math.abs(j.at-s.lastTick)>20000)throw Error('离线起点已变化。');
       const tick=s.lastTick,minutes=j.mode==='5'?5:10;
       const prior=s.mons.filter(m=>+m.id===j.id&&!!m.shiny===j.shiny);
       const proof={...j,tick,old:new Set(prior.map(m=>m.uid)),before:Math.max(0,...prior.map(m=>+m.caughtAt||0))};
       worker=await createPCPWorker('away306.js');
-      guard();
+      if(run685!==j){worker.terminate();return}
+      if(!held)guard();
       const d=await new Promise((resolve,reject)=>{
         abort=()=>reject(Error('已停止'));
         timer=rawTimer588(()=>reject(Error('模拟超时')),12000);
@@ -19598,29 +19655,29 @@ const now=Date.now();
       });
       worker.terminate();cancelRaw588(timer);abort=null;
       if(d.error)throw Error(d.error);
-      const hit=d.elapsed!==null;
+      hit=d.elapsed!==null;
       if(d.start!==tick||d.target!==j.id||!Number.isSafeInteger(d.balls)||d.balls<0||
          hit&&(!(d.elapsed>0&&d.elapsed<=minutes*60000)||!d.balls||j.mode==='first'&&d.balls!==1))throw Error('捕获预测与目标不符。');
       const time=new Date(tick+28800000).toISOString().slice(11,23);
       const rows=[time+'  ·  '+(hit?'预计第 '+d.balls+' 球，'+Math.ceil(d.elapsed/1000)+' 秒':d.balls?'预计 '+d.balls+' 球，未命中':'预计没有投球机会'),...j.rows].slice(0,3);
       ui.history.textContent=rows.join('\n');
-      const due=hit?Math.max(j.at+21000,tick+d.elapsed+8000):Date.now()+2000;
+      due=hit?Math.max(j.at+21000,tick+d.elapsed+8000):Date.now()+2000;
       // Only the countdown changes between actions. Revalidate the entire
       // snapshot and title immediately before clicking, even after throttling.
-      guard();
-      if(!go())throw Error('标题页已变化。');
+      if(!held){guard();if(!go())throw Error('标题页已变化。')}
       for(;;){
         if(run685!==j)return;
-        if(!document.body.classList.contains('titled')||Date.now()>due+30000)throw Error('标题页或返回时间已变化。');
-        const left=Math.ceil((due-Date.now())/1000);
-        if(left<=0)break;
-        ui.status.textContent=left+' 秒后'+(hit?'返回结算':j.round<30?'返回换起点':'返回游戏');
-        await delay(1000);
+        if(!document.body.classList.contains('titled'))throw Error('标题页已变化。');
+        const left=paint();
+        if(!held&&!left)break;
+        await delay(left&&!document.hidden?1000:null);
+        if(!held&&Date.now()>due+30000&&(!lease||lease.start<due))hold('返回时间已过，请确认后恢复。');
       }
       if(!sameAway677(raw,rawSave()))throw Error('等待时存档已改变，未自动进入。');
       guard();
       const button=go();
       if(!button)throw Error('未确认继续按钮。');
+      submitted=true;ui.button.textContent='停止后续操作';
       ui.status.textContent='正在核对实际入包…';
       button.click();
       const started=Date.now();
@@ -19642,7 +19699,7 @@ const now=Date.now();
         // gets the full settlement grace period before any further action.
         if(now.lastTick<tick+2500||hit&&Date.now()-started<5000){await delay(1200);continue}
         if(hit&&!((now.stats?.awayMs||0)>(s.stats?.awayMs||0)))throw Error('未确认离线结算，请联网检查游戏时间。');
-        if(j.round>=30||Date.now()>=j.until)return finish(!d.balls?'筛选结束，本轮预计无法投球，请检查队伍或延长时限。':'筛选结束，未核实入包。');
+        if(j.once||j.round>=30||Date.now()>=j.until)return finish(!d.balls?'筛选结束，本轮预计无法投球，请检查队伍或延长时限。':'筛选结束，未核实入包。');
         const recap=document.querySelector('#modal-root.open .oc-modal');
         if(recap&&!closed&&document.querySelectorAll('#modal-root .modal').length===1){
           const close=recap.querySelector('.modal-actions button.gold');
@@ -19664,6 +19721,7 @@ const now=Date.now();
       const j=JSON.parse(saved),age=Date.now()-j.at;
       if(performance.getEntriesByType('navigation')[0]?.type==='reload'&&age>=0&&age<40000&&
          j.until>=j.at&&j.until<=j.at+600000&&Number.isInteger(j.round)&&j.round>=1&&j.round<=30&&
+         (j.once===undefined||j.once===false||j.once===true&&j.round===1)&&
          ['5','10','first'].includes(j.mode)&&Array.isArray(j.rows)&&j.rows.length<=3){
         run685=j;rawTimer588(()=>resume685(j),0);
       }
@@ -19701,7 +19759,8 @@ const now=Date.now();
       duration.onclick=e=>e.stopPropagation();
       timer.onclick=async e=>{
         e.stopPropagation();
-        if(job!==away306||timer.disabled)return;
+        if(!e.isTrusted||job!==away306||timer.disabled||timer.hidden||job.starting686||run685||![5,10].includes(Number(duration.value)))return;
+        toggle(false);
         timer.disabled=true;
         try{
           const api=globalThis.browser||globalThis.chrome;
@@ -19745,23 +19804,58 @@ const now=Date.now();
       const auto=document.createElement('button');
       auto.type='button';auto.textContent='自动离线捕获';auto.dataset.pcp='away-start';
       auto.style.cssText=scan.style.cssText+';background:#ffe08b;color:#172433';
-      auto.onclick=e=>start685(e,job,duration,summary,zone);
-      row.append(duration,auto);
+      const warning=document.createElement('div');
+      warning.dataset.pcp='away-warning';warning.id='pcp-away-warning';
+      warning.style.cssText='margin:5px 0;padding:8px;border:1px solid #9e8051;border-radius:8px;background:#302b22;color:#ffe1a5;font:13px/1.5 system-ui';
+      const warn=document.createElement('div');
+      warn.setAttribute('role','alert');
+      warn.textContent='连续模式最多刷新 30 次，会增加服务器流量，可能触发风控。自动操作有账号风险，无法保证抓到。';
+      const actions=document.createElement('div');
+      actions.style.cssText=row.style.cssText;
+      const toggle=open=>{
+        warning.hidden=!open;caution.hidden=open||job.verified===false;auto.setAttribute('aria-expanded',String(open));
+      };
+      auto.setAttribute('aria-controls',warning.id);
+      auto.onclick=e=>{
+        e.stopPropagation();
+        if(!e.isTrusted||job!==away306||job.starting686||run685)return;
+        toggle(warning.hidden);
+      };
+      for(const [id,text,color] of [['once','只刷新一次','#83ead2'],['repeat','连续刷新','#ffe08b'],['cancel','取消','#c0d6de']]){
+        const choice=document.createElement('button');
+        choice.type='button';choice.dataset.pcp='away-'+id;choice.textContent=text;
+        choice.style.cssText=auto.style.cssText+';background:'+color;
+        choice.onclick=e=>{
+          e.stopPropagation();
+          if(!e.isTrusted||warning.hidden||job!==away306)return;
+          toggle(false);
+          if(id==='cancel'){auto.focus({preventScroll:true});return}
+          start685(e,job,duration,summary,zone,id==='once');
+        };
+        actions.append(choice);
+      }
+      warning.append(warn,actions);
+      duration.addEventListener('change',()=>{
+        caution.textContent=duration.value==='first'?'第一球查看 10 分钟内的首次投球。自动操作有账号风险。':'只计时不刷新，需手动返回。自动操作有账号风险。';
+        toggle(false);
+      });
+      scan.addEventListener('click',()=>toggle(false));
+      timer.style.cssText=scan.style.cssText;
+      row.append(duration,timer,auto);
       if(!zone.c2)row.append(scan);
-      else duration.onchange=null;
       const help=document.createElement('div');
       help.style.cssText='font:12px/17px system-ui;color:#d0e1ec;padding:4px 0';
       more.insertBefore(help,btn);
-      if(!zone.c2)more.insertBefore(timer,panel);
       const caution=document.createElement('div');
       caution.style.cssText='font:12px/17px system-ui;color:#ffd994';
-      caution.textContent='自动切页有账号风险，预测不保证抓到。';
-      el.prepend(summary,row,caution);
+      caution.textContent='只计时不刷新，需手动返回。自动操作有账号风险。';
+      toggle(false);
+      el.prepend(summary,row,warning,caution);
       job.verified=known677();
       auto.disabled=!job.verified;
-      help.textContent='自动离线捕获会刷新本页，最多筛选 30 次，命中后自动返回核对。5、10 分钟从选中的离线起点算，第一球只看该起点后 10 分钟内首次投球。筛选时可能已经投过球。请保持前台联网，自动操作有账号风险。'+(zone.c2?'':'选关页模式需自行返回。');
+      help.textContent='本场预测只在本机计算，存档变化后会失效。自动离线捕获可只刷新一次，或连续筛选最多 30 次。暂停后倒计时照走，点恢复才会自动返回。5、10 分钟从选中的离线起点算，第一球只看该起点后 10 分钟内首次投球。筛选时可能已经投过球。请保持前台联网。'+(zone.c2?'':'关页模式需自行返回。');
       if(job.verified)preview312(job,s,zone);
-      else{scan.disabled=true;caution.hidden=true;summary.textContent='游戏版本未核对，仅可计时'}
+      else{scan.disabled=true;caution.hidden=true;duration.options[2].disabled=true;summary.textContent='游戏版本未核对，仅可计时'}
     }
     btn.onclick=compare.onclick=async e=>{
       const comparing=e.currentTarget===compare;
