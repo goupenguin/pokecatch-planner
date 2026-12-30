@@ -22815,17 +22815,32 @@ const now=Date.now();
   // SW706: compare the same seeds and actual payouts, never just mean floors.
   function gain706(kind,on,off,s,week){
     const candy=kind==='candy',n=candy?12:11;
-    if(on?.length!==n||off?.length!==n)return false;
-    const keys=candy?['exp-candy-big','exp-candy-xl','rare-candy']:['bp','eggs','frame','gold','look'];
-    const pay=f=>candy?PCF.predictRewards(f):PCT.week477(week,s.tower,f).total;
+    if((!candy&&kind!=='tower')||!Array.isArray(on)||!Array.isArray(off)||on.length!==n||off.length!==n)return false;
+    // The tower pays catch-up on the saved best even without a new run.
+    // Every floor beyond it adds BP and no milestone reward ever decreases.
+    // Validate the week and ledger once, not a full formatted report per run.
+    const weekly=candy?null:PCT.week477(week,s?.tower,0);
+    if(!candy&&!weekly.total)return false;
+    const cache=candy?new Map():null;
+    const pay=f=>{
+      if(!cache.has(f))cache.set(f,PCF.predictRewards(f));
+      return cache.get(f);
+    };
     let wins=0;
     for(let i=0;i<n;i++){
       const a=on[i],b=off[i];
       if(![a,b].every(f=>Number.isSafeInteger(f)&&f>=0&&f<=1000000))return false;
+      if(a===b)continue;
+      if(!candy){
+        const x=Math.max(weekly.record,a),y=Math.max(weekly.record,b);
+        if(x<y)return false;
+        if(x>y)wins++;
+        continue;
+      }
       const x=pay(a),y=pay(b);
       if(!x||!y)return false;
       let better=false;
-      for(const k of keys){
+      for(const k of ['exp-candy-big','exp-candy-xl','rare-candy']){
         const v=x[k]??0,u=y[k]??0;
         if(!Number.isSafeInteger(v)||!Number.isSafeInteger(u)||v<u)return false;
         if(v>u)better=true;
