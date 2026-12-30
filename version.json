@@ -1,11 +1,10 @@
 {
-  "version": "6.5.76",
-  "summary": "今日待办优先限时机会和本人预约，返回时恢复筛选与位置。糖厂列出可用替补，培育屋领回前防误交换，逐只确认回盒。",
-  "sha256": "b0b3eb74c3f2fcaeae8d006cd4b3ecfe5e99bdca47dd1138c30ce0eb0ba41487",
-  "firefoxSha256": "e105df04d8bd04f90a421e9dd2696729e8623b478569290b37c0c9a20726e911",
-  "userscriptSha256": "32be70e326e2b0966c0dd30cfe56c8ad29349f87dd369059c398f8c72f2e96de",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/b669126612fe450b9f668d2e64cac64d0cfae3d9/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/b669126612fe450b9f668d2e64cac64d0cfae3d9/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/b669126612fe450b9f668d2e64cac64d0cfae3d9/pcplanner.user.js",
-  "revision": "b669126612fe450b9f668d2e64cac64d0cfae3d9"
+  "version": "6.5.77",
+  "summary": "图鉴分清异色记录与活体缺口。寄养标明配对和产蛋，核对每只放入回执。地下十趟不再因无关成员涨经验反复重算。",
+  "sha256": "db1f8fff853e2b35686f1c63752a8fe3e2a8ed55776361ca0452c29f2682556b",
+  "firefoxSha256": "c1cf70c2651c256c17afb03c9bc33d093f7cf137fd12ff36cb8f5cee9d023e79",
+  "userscriptSha256": "9908cf152956f74d653794b2911942709bdabdfaf39b7bea839c45588a9171d8",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }

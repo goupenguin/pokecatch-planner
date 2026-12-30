@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "6.5.76",
-  "description": "今日待办优先限时机会和本人预约，返回时恢复筛选与位置。糖厂列出可用替补，培育屋领回前防误交换，逐只确认回盒。",
+  "version": "6.5.77",
+  "description": "图鉴分清异色记录与活体缺口。寄养标明配对和产蛋，核对每只放入回执。地下十趟不再因无关成员涨经验反复重算。",
   "permissions": [
     "alarms",
     "storage",
