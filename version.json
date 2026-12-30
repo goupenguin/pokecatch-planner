@@ -1,11 +1,10 @@
 {
-  "version": "6.5.63",
-  "summary": "精简自动换队计算，切换地区后清除旧的六人队试算，修正周二换日和同刻提醒。",
-  "sha256": "898dc74db79ec5d2b13ee92a3e09b861469afa042ef59a99b70a5fd33d933642",
-  "firefoxSha256": "bd43c8753b8faf067a8989b37303ece5851d2481c71a4917ff54a5e6f5896047",
-  "userscriptSha256": "02a83ec792d28ad6512701b4111d3ae037e5233723b95ebd897fc5082419387d",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/d4d38f83ec58eef64883ca29dfe40f46dc2eda7e/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/d4d38f83ec58eef64883ca29dfe40f46dc2eda7e/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/d4d38f83ec58eef64883ca29dfe40f46dc2eda7e/pcplanner.user.js",
-  "revision": "d4d38f83ec58eef64883ca29dfe40f46dc2eda7e"
+  "version": "6.5.64",
+  "summary": "在规划器里触摸或按键，后台预计算就会暂停。当天算完后等到换日，切换账号后重新计时。",
+  "sha256": "98c8669a5b774f3210ac2326ce117c696abb858c643f484d6581117ab5c24896",
+  "firefoxSha256": "58cf9803c233df22d2d83b05a05008b26f9dc55129753dbd03a762cb0cc4ece3",
+  "userscriptSha256": "1e984c9fbfd0c25df1a3774967e324dc48eef9006137638d98cce8d610f8f999",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }

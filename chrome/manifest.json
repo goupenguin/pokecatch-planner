@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "6.5.63",
-  "description": "精简自动换队计算，切换地区后清除旧的六人队试算，修正周二换日和同刻提醒。",
+  "version": "6.5.64",
+  "description": "在规划器里触摸或按键，后台预计算就会暂停。当天算完后等到换日，切换账号后重新计时。",
   "permissions": [
     "alarms",
     "storage",
