@@ -9211,18 +9211,18 @@ function nurseryStrip422(valid){
     const bCss='flex:0 1 auto;min-height:34px;padding:4px 9px;border-radius:8px;font:650 11.5px/1.35 system-ui;cursor:pointer;white-space:nowrap;border:1px solid ';
     const dittoLabel=ditto.status==='present'?'✅ 已放百变怪':ditto.status==='full'?'🧬 放百变怪（已满）':ditto.status==='none'?'🧬 无空闲百变怪':('🧬 一键放'+(ditto.mon?.s?'✨':'')+'百变怪');
     const dittoDis=penBusy678||ditto.status!=='ready';
-    const fillLabel=lvPlan.free<=0?'⬆️ 放升级怪（已满）':!lvPlan.picks.length?'⬆️ 无待升级怪':`⬆️ 一键放升级怪（${lvPlan.picks.length}只）`;
+    const fillLabel=lvPlan.free<=0?'⬆️ 放升级怪（已满）':!lvPlan.picks.length?'⬆️ 暂无可放的 70–99 级宝可梦':`⬆️ 一键放升级怪（${lvPlan.picks.length}只）`;
     const fillDis=penBusy678||!lvPlan.picks.length;
     const shinyDis=penBusy678||!shinyPlan.picks.length;
     const shinyBtn=mergedD.nursery?`<button type="button" data-pcp-pen-shiny679="1" ${shinyDis?'disabled':''} style="${bCss}${shinyDis?'#ffffff1e;background:#1a2438;color:#7f93ab;cursor:default':'#f0b35a66;background:#442d14;color:#ffe6ba'}">${escH(lvPlan.free<=0?'🥚 配缺闪亲本（已满）':!shinyPlan.picks.length?'🥚 无可配缺闪亲本':'🥚 一键配缺闪亲本（'+(shinyPlan.needDitto?'百变怪+':'')+shinyPlan.picks.length+'只）')}</button>`:'';
     const returnBtn=loanMons.length?`<button type="button" data-pcp-pen-return-btn679="1" ${penBusy678?'disabled':''} style="${bCss}#98e6a866;background:#183e26;color:#d8ffe0">↩️ 放回刚借出的 ${escH(loanMons.map(m=>(m.s?'✨':'')+spN(m.i)).join('、'))}</button>`:'';
-    const preview=!penBusy678&&lvPlan.picks.length?`<div data-pcp-pen-preview678="1" style="font-size:11px;color:#b8d4f0;margin-top:3px;line-height:1.4;overflow-wrap:anywhere">将放入：${lvPlan.picks.map(p=>escH((p.mon.s?'✨':'')+spN(p.mon.i)+' Lv.'+p.mon.l+'（'+p.reason+'）')).join('、')}</div>`:'';
+    const preview=!penBusy678&&lvPlan.picks.length?`<div data-pcp-pen-preview678="1" style="font-size:11px;color:#b8d4f0;margin-top:3px;line-height:1.4;overflow-wrap:anywhere">将放入：${lvPlan.picks.map(p=>escH((p.mon.s?'✨':'')+spN(p.mon.i)+' Lv.'+p.mon.l+' · '+(+p.mon.r||0)+'阶'+(p.reason.split('·').filter(t=>!/^\d阶$/.test(t)).map(t=>' · '+t).join('')))).join('、')}</div>`:'';
     const shinyPreview=!penBusy678&&shinyPlan.picks.length?`<div data-pcp-pen-shiny-preview679="1" style="font-size:11px;color:#f3d6a4;margin-top:2px;line-height:1.4;overflow-wrap:anywhere">缺闪亲本：${shinyPlan.needDitto?'先补'+(shinyPlan.ditto?.s?'✨':'')+'百变怪 + ':''}${shinyPlan.picks.map(p=>escH((p.mon.s?'✨':'')+spN(p.mon.i)+' Lv.'+p.mon.l+'（'+p.reason+'）')).join('、')}</div>`:'';
     const stopBtn=penBusy678?`<button type="button" data-pcp-pen-stop678="1" style="${bCss}#ff8f8f66;background:#4a1d24;color:#ffd8dc">停止</button>`:'';
     const statusLine=penMsg678?`<div data-pcp-pen-status678="1" role="status" style="font-size:11.5px;color:#ffe49c;margin-top:3px;line-height:1.4">${escH(penMsg678)}</div>`:'';
     return {
       ditto,lvPlan,shinyPlan,loanMons,
-      sig:[ditto.status,ditto.mon?.u||'',lvPlan.free,lvPlan.picks.map(p=>p.mon.u+':'+p.mon.l+':'+p.reason).join(','),shinyPlan.needDitto?1:0,shinyPlan.picks.map(p=>p.mon.u).join(','),loanMons.map(m=>m.u).join(','),penBusy678?1:0,penMsg678].join('|'),
+      sig:[ditto.status,ditto.mon?.u||'',lvPlan.free,lvPlan.picks.map(p=>p.mon.u+':'+p.mon.l+':'+p.mon.r+':'+p.reason).join(','),shinyPlan.needDitto?1:0,shinyPlan.picks.map(p=>p.mon.u).join(','),loanMons.map(m=>m.u).join(','),penBusy678?1:0,penMsg678].join('|'),
       html:`<div data-pcp-pen-actions678="1" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:5px;padding-top:4px;border-top:1px solid #ffffff16">`+
         `<button type="button" data-pcp-pen-ditto678="1" ${dittoDis?'disabled':''} style="${bCss}${dittoDis?'#ffffff1e;background:#1a2438;color:#7f93ab;cursor:default':'#6cd6b866;background:#153d38;color:#c9fff0'}">${escH(dittoLabel)}</button>`+
         `<button type="button" data-pcp-pen-fill678="1" ${fillDis?'disabled':''} style="${bCss}${fillDis?'#ffffff1e;background:#1a2438;color:#7f93ab;cursor:default':'#7aa6ff66;background:#1d325c;color:#e3efff'}">${escH(fillLabel)}</button>`+

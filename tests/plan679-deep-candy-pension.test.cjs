@@ -69,11 +69,11 @@ const mk=(u,i,s,l=100,r=5,w='box',extra={})=>{
     dexShiny:[1,4,7], // Bulbasaur, Charmander, Squirtle already shiny; Pichu (172) & Phione (489) NOT shiny!
     mons:[
       mk('ditto_s',132,1,30,2,'box'),
-      // Two R4 Lv50 cores: one hits today's Steel candy (#647 Keldeo), one doesn't (#382 Kyogre)
-      mk('kel_lv',647,1,50,4,'box'),
-      mk('kyo_lv',382,1,50,4,'box'),
+      // Two R4 Lv90 cores: one hits today's Steel candy (#647 Keldeo), one doesn't (#382 Kyogre)
+      mk('kel_lv',647,1,90,4,'box'),
+      mk('kyo_lv',382,1,90,4,'box'),
       // Upcoming electric candy core (#644 Zekrom)
-      mk('zek_lv',644,1,50,4,'box'),
+      mk('zek_lv',644,1,90,4,'box'),
       // Breedable parents: shiny Pikachu Lv70 (missing shiny Pichu #172 -> 1/16 + leveling!), normal Charizard (Charmander #4 already shiny!), Manaphy (#490 -> lays #489 Phione!), Illustrator Pikachu (#90225 excluded!)
       mk('pika_s',25,1,70,2,'box'),
       mk('char_s',6,1,80,3,'box'),
