@@ -19,7 +19,7 @@ function verify(name,goal,other,{size=6,swap=false,daily=false,loan='',blocks=[]
  const legalTeam=ms=>legal(ms.map(x=>x.u).join(''));
  const end=(s,u)=>!daily||side(u)?s.length:[...s].filter(x=>!side(x)).length;
  const seat=(s,i)=>!daily||i+1===end(s,s[i])||[...s].filter(x=>side(x)===side(s[i])).length<(side(s[i])?4:2);
- const tapKey=!daily&&!swap&&!loan&&goal.length===size?m=>m.u.toLowerCase():null;
+ const tapKey=size>2&&!daily&&!swap&&!loan&&goal.length===size?m=>m.u.toLowerCase():null;
  const target=[...goal],dist=new Map([[goal,0]]),queue=[goal];
  let steps=0,bad=0,max=0,examples=[];
  for(const s of queue){
@@ -73,6 +73,9 @@ function verify(name,goal,other,{size=6,swap=false,daily=false,loan='',blocks=[]
  console.log(name,queue.length,'states',steps,'gestures',bad,'non-minimal',max,'max excess',JSON.stringify(examples));
  failures+=bad;
 }
+verify('festival','ab','123',{size:2});
+verify('festival-forms','ab','ABC',{size:2,blocks:['aA','bB','aC','bC']});
+verify('festival-blocked','ab','AB1',{size:2,blocks:['aA','aB','bA']});
 verify('factory','abcdef','123');
 verify('same-form','abcdef','ABC',{blocks:['aA','bB','cC']});
 verify('partial-conflict','abcdef','A23',{blocks:['aA']});
