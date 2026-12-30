@@ -5,14 +5,22 @@
 const P=G.PCP;
 const measured=new Set(['direct','legend','mega']);
 function nextWild(s,q,lock){
+  if(!lock&&!q?.items?.length&&!q?.wishes?.length)return {first:null,wanted:undefined,left:null,manual:false};
   const owner=JSON.stringify(s.seed),key=s.seed?.since+':'+s.seed?.id;
   const valid=x=>x&&Number.isSafeInteger(x.at)&&(!x.seed||x.seed===key)&&
     (!x.owner||x.owner===owner)&&!['settled','missed','cancelled'].includes(x.status)&&
     (!Number.isSafeInteger(s.wildN)||x.at>=s.wildN);
-  const first=P.wildLockQueueActive({items:[lock,...(q?.items||[])].filter(valid)});
-  const wishes=(q?.wishes||[]).filter(w=>w.owner===owner);
-  const wanted=wishes.find(w=>!w.auto)||wishes[0];
-  return {first,wanted,left:first&&Number.isSafeInteger(s.wildN)?first.at-s.wildN+1:null};
+  const items=[lock,...(q?.items||[])].filter(valid);
+  const first=P.wildLockQueueActive({items});
+  let wanted;
+  for(const w of q?.wishes||[]){
+    if(!w||w.owner!==owner)continue;
+    if(!w.auto){wanted=w;break}
+    wanted??=w;
+  }
+  // Change the order of the reminders only. The queue still runs in encounter order.
+  const manual=!!(wanted&&!wanted.auto)||items.some(x=>!x.rescue102&&!x.smart690&&!x.auto);
+  return {first,wanted,left:first&&Number.isSafeInteger(s.wildN)?first.at-s.wildN+1:null,manual};
 }
 // Keep this read-only. Only the owner of the cache can validate its model,
 // weather and roster stamps. A hit is still unusable until it is complete.
@@ -52,7 +60,7 @@ function battle542(s,guard,slots,roster,read){
   const steps=r.win===1&&Number.isFinite(t.meanWinSteps)&&t.meanWinSteps>0?t.meanWinSteps:null;
   return {assigned,steps,win:r.win,team:r.team};
 }
-function plan(s,{now=Date.now(),queue,lock,roster=P.ugRoster(s,P.ugDate(now)),result,read,budget,missingStones=0}={}){
+function plan(s,{now=Date.now(),queue,lock,roster=P.ugRoster(s,P.ugDate(now)),result,read,budget,missingStones=0,dexComplete=false}={}){
   const day=P.ugDate(now),guard=roster.guard,slots=(s.under?.slots||[]).filter(Boolean);
   const due=x=>x.rc!=null||Number.isFinite(x.end)&&x.end>0&&x.end<=now;
   const back=slots.filter(due),inRaid=x=>x.mons?.some(u=>guard.held.includes(String(u)));
@@ -61,7 +69,13 @@ function plan(s,{now=Date.now(),queue,lock,roster=P.ugRoster(s,P.ugDate(now)),re
   const end=guard.active?G.PCR.nextParis(null,0,0,now):null;
   const latest=away.length?Math.max(...away.map(x=>x.end||Infinity)):0;
   const wild=nextWild(s,queue,lock);
-  const candy=P.eventDaily(s,'candy',now),eggs=(s.eggs||[]).filter(e=>e.hatchAt>0&&e.hatchAt<=now);
+  const candy=P.eventDaily(s,'candy',now,day),bloc=P.eventDaily(s,'bloc',now,day);
+  const eggs=(s.eggs||[]).filter(e=>e?.hatchAt>0&&e.hatchAt<=now);
+  // Only advertise an unused capture when the current region and today's
+  // receipt are both known. A predicted draw is not a confirmed one.
+  const daily=s.program8?.day===day&&s.raidDaily?.day===day&&Array.isArray(s.raidDaily.done)&&
+    !s.raidDaily.done.length?P.raidStatus488(s,day):null;
+  const dailyId=daily?.open&&daily.current?Number(s.program8.bosses?.[daily.current])||0:0;
   const goal=P.ugGoal(s);
   if(read)result=roster.current&&roster.runs&&!back.length?completed542(read,'ugday'):null;
   const best=nextTeam542(s,result,roster,goal,now);
@@ -76,23 +90,28 @@ function plan(s,{now=Date.now(),queue,lock,roster=P.ugRoster(s,P.ugDate(now)),re
     return false;
   });
   const actions=[],add=(kind,tab)=>actions.push({kind,tab});
-  if(s.rst?.battleShiny||wild.left>0&&wild.left<=20)add('catch','wild');
+  const urgent=s.rst?.battleShiny||wild.left>0&&wild.left<=20;
+  if(urgent)add('catch','wild');
   if(raidBack)add('return','ug');
   if(guard.active)add('raid','raids');
+  else if(dailyId>0)add('daily','raids');
+  if(!urgent&&wild.manual)add('book','wild');
   if(back.length&&!raidBack)add('return','ug');
   if(s.candy?.run)add('running','candy');
+  if(s.bloc?.run)add('bloc','bloc');
   if(eggs.length)add('egg','breed');
   if(canSend)add('dispatch','ug');
   if(candy.left)add('factory','candy');
-  if(!actions.some(a=>a.tab==='wild')&&(wild.first||wild.wanted))add('book','wild');
+  if(bloc.left)add('bloc','bloc');
+  if(!urgent&&!wild.manual&&(wild.first||wild.wanted))add('book','wild');
   if(missingStones>0&&!P.stoneCheck(null,'',s).block)add('stone','mega');
   if(!roster.current&&s.under)add('sync','ug');
-  add('dex','dex');
+  if(!dexComplete)add('dex','dex');
   const raid=guard.active&&now<end?battle542(s,guard,slots,roster,read):null;
   const training=best&&budget?.(result,s)?.picks?.find(p=>p.bay===best.bay&&p.b===best.b&&
     Number.isFinite(p.gain)&&p.gain>0&&best.team.some(u=>String(u)===String(p.u)))||null;
   const seen=new Set();
-  return {day,guard,end,latest,raidBack,back:back.length,dueOnly,open,canSend,best,wild,candy,eggs:eggs.length,goal,
+  return {day,guard,end,latest,raidBack,back:back.length,dueOnly,open,canSend,best,wild,candy,bloc,dailyId,eggs:eggs.length,goal,
     raid,training,ordered:!!(best&&(result.fixedPlan252||best.conditional252||best.fixed252)),actions:actions.filter(a=>!seen.has(a.tab)&&seen.add(a.tab))};
 }
 // No dependency on gold, HUD clock or adventure counters. Cache the last
@@ -276,8 +295,7 @@ function speciesSources(table){
   sources123.set(table,index);return index;
 }
 function agenda(s,options,stones){
-  let missingStones=0;
-  for(const x of stones||[])for(const shiny of [false,true])missingStones+=Number(!P.ownCnt(s.mega,x.k,shiny));
+  const missingStones=options?.missingStones??Number(!!stones?.some(x=>!P.ownCnt(s.mega,x.k,false)||!P.ownCnt(s.mega,x.k,true)));
   return plan(s,{...options,missingStones});
 }
 // Convolve stage entry time with a geometric waiting time. With a team

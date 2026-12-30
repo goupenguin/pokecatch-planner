@@ -1023,6 +1023,26 @@ function ugBody302(s){
   ugRanks302={pool,stamp,html};return html;
 }
 const collectionCache=new WeakMap();
+const regions727=new WeakMap();
+function regionalRows727(species){
+  let rows=regions727.get(species);
+  if(rows)return rows;
+  rows=[];
+  for(const [key,r] of Object.entries(species.regions))
+    for(let id=r.lo;id<=r.hi;id++)if(species.sp[id])rows.push({id,key,region:r.zh});
+  regions727.set(species,rows);
+  return rows;
+}
+function shinyComplete727(snap){
+  const saved=collectionCache.get(snap);
+  if(saved&&saved.species===D.species)return saved.all.length>0&&saved.counts.shiny===saved.all.length;
+  // Opening the agenda on a different tab must not build the full living collection.
+  if(!snap.dexShiny?.length||!D.species?.regions)return false;
+  const rows=regionalRows727(D.species);
+  if(!rows.length||snap.dexShiny.length<rows.length)return false;
+  const ids=new Set(snap.dexShiny.map(i=>+(D.species.sp[i]?.b||i)));
+  return rows.every(x=>ids.has(x.id));
+}
 function collection(snap){
   const cached=collectionCache.get(snap);
   if(cached&&cached.species===D.species&&cached.source===ugSource301())return cached;
@@ -1045,9 +1065,7 @@ function collection(snap){
       if(!need.has(+id))need.set(+id,new Set());
       need.get(+id).add(label);
     }
-  const all=[];
-  for(const [key,r] of Object.entries(D.species.regions))
-    for(let id=r.lo;id<=r.hi;id++)if(D.species.sp[id])all.push({id,key,region:r.zh,zone:priority.get(id)});
+  const all=regionalRows727(D.species).map(({id,key,region})=>({id,key,region,zone:priority.get(id)}));
   const sets={normal:registered,shiny,held,spark,both};
   const counts=Object.fromEntries(Object.entries(sets).map(([name,set])=>[name,all.filter(x=>set.has(x.id)).length]));
   const regions=new Map(all.map(x=>[x.id,x]));
@@ -1567,9 +1585,11 @@ function route106(day,extras){
       !SNAP.rst?.battleShiny&&wild.left>0?'还差 '+wild.left+' 只 · 结算后继续下一项':'等游戏保存捕获结果'],
     return:[(dueOnly?'查看到时的 ':'领回 ')+back+' 支地下队',dueOnly?'有 '+dueOnly+' 队到时，奖励以实际领取为准':raidBack?'团战成员已归来，领回后再配队':'领回后再分配空闲队员'],
     raid:[nm(guard.id)+' · '+guard.stage, timing+' · '+BJ(end)+' 截止'+(battle?'。'+battle:'')],
+    daily:['闪光团体战'+(day.dailyId?' · '+nm(day.dailyId):''),'今天还能捕获 1 只，先看队伍和好友支援'],
     running:['继续糖果工厂','按实收奖励更新今天的培养预算'],
     dispatch:[best?'先看 '+(BIOME[best.b]||best.b)+' · '+best.start+' 层起':'比较地下队 · 今日余 '+ugView().runs+' 趟',best?(day.ordered?'按当前顺序估算，':'')+'自有队预计 '+pay+' '+PCP.ugAmount(goal,best.value)+(Number.isFinite(best.seconds)&&best.seconds>0?' · 约 '+fmtDur(best.seconds):'')+'。选队时再核对好友名额':'按'+pay+'比较收益，选队时再核对好友名额'],
     factory:['糖果工厂 · 剩 '+candy.left+' 次','查看今日属性和推荐出场顺序'],
+    bloc:[SNAP.bloc?.run?'继续宝可方块':'宝可方块 · 剩 '+(day.bloc?.left||0)+' 次','查看今天的首领、口味和队伍'],
     egg:['领取 '+eggs+' 枚蛋','腾出位置继续生蛋'],
     book:['查看闪光队列',target?wildName(target.formId||target.id):'选择未收集目标'],
     stone:['刷缺少的超级石','查看当前限时与兼刷路线'],
@@ -1577,10 +1597,11 @@ function route106(day,extras){
     dex:['查看异色图鉴缺口','优先补还没有异色的家族']
   };
   const list=day.actions.slice(0,3);
+  if(!list.length)return '<div class="route106"><small>暂时没有优先待办</small></div>';
   return '<div class="route106">'+list.map(({kind,tab},i)=>{
     const [title,hint]=names[kind],tag=kind==='raid'?'data-live105':'data-t="'+tab+'"';
     const urgent=i&&kind==='raid'?BJ(end)+' 截止':i&&kind==='return'&&raidBack?'领回后可配团战队':'';
-    return `<button type="button" ${tag} class="${i?'after106':'focus105'}"><span class="index106">${['现在','随后','再做'][i]}</span><span><b>${esc(title)}</b>${!i||urgent?'<small>'+esc(urgent||hint)+'</small>':''}${extras?.has(tab)?'<small class="merged2113">'+esc(extras.get(tab))+'</small>':''}</span><span aria-hidden="true">›</span></button>`;
+    return `<button type="button" ${tag} data-todo727="${kind}" class="${i?'after106':'focus105'}"><span class="index106">${['现在','随后','再做'][i]}</span><span><b>${esc(title)}</b>${!i||urgent?'<small>'+esc(urgent||hint)+'</small>':''}${extras?.has(tab)?'<small class="merged2113">'+esc(extras.get(tab))+'</small>':''}</span><span aria-hidden="true">›</span></button>`;
   }).join('')+'</div>';
 }
 function teamNotes542(day){
@@ -1630,8 +1651,11 @@ function investment106(result,goal){
 
 let renderAgenda123;
 function dayAgenda123(now){
-  return renderAgenda123||=PCDecisions.agenda(SNAP,{now,queue:WQUEUE,lock:WLOCK,roster:ugView(),read:cacheGet,
-    budget:(result,s)=>budget106(s,result,Number(config7().reserve)||0,D,true)},D.mega?.stones);
+  if(renderAgenda123)return renderAgenda123;
+  const {normal,shiny}=stoneCounts163(D.mega?.stones||[]);
+  return renderAgenda123=PCDecisions.agenda(SNAP,{now,queue:WQUEUE,lock:WLOCK,roster:ugView(),read:cacheGet,
+    missingStones:normal+shiny,dexComplete:shinyComplete727(SNAP),
+    budget:(result,s)=>budget106(s,result,Number(config7().reserve)||0,D,true)});
 }
 // The daily order is rendered on demand. Keep time-critical encounters visible.
 let today2112=null;
