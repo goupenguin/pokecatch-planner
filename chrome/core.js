@@ -1541,6 +1541,24 @@ function ugRoster(snap,day=ugDate()){
     return null;
   }
   const can=(uid,theme)=>runs>0&&!reason(uid,bayOf(theme));
+  // This roster belongs to one snapshot and game day. An unreserved member
+  // is eligible for every bay or none. A reserved member counts only in the
+  // assigned bay. Resume the same scan if another bay still needs a third.
+  let supply;
+  function canFill(bay){
+    if(!runs)return false;
+    const a=supply??={entries:members().entries(),free:0,assigned:new Map()};
+    while(a.free+(a.assigned.get(bay)||0)<3){
+      if(!a.entries)return false;
+      const next=a.entries.next();
+      if(next.done){a.entries=null;return false}
+      const [key,mon]=next.value,slot=reserved.get(key);
+      if(restriction(mon,key,slot))continue;
+      if(slot==null)a.free++;
+      else a.assigned.set(slot,(a.assigned.get(slot)||0)+1);
+    }
+    return true;
+  }
   const pools=new Map();
   function available(bay){
     if(!pools.has(bay)){
@@ -1642,7 +1660,7 @@ function ugRoster(snap,day=ugDate()){
     const efficiency=elapsed?' · 每小时约 '+reward(result.income*3600/elapsed):'';
     return [ugDayLabel483(result,reset),(reset?.miss?'全路线 · ':'')+'预计 '+amount(floors)+' 层 · 并行约 '+duration(elapsed)+(delay?'（含换队 '+delay/60+' 分）':'')+efficiency,...lines].join('\n\n');
   }
-  return {day,current,perDay,runs,size,guard,get byUid(){return members()},bayOf,canPick,reason,can,pool,available,valid,stamp,fixedStamp646,freshXp646,bayStamp560,matches,itinerary};
+  return {day,current,perDay,runs,size,guard,get byUid(){return members()},bayOf,canPick,canFill,reason,can,pool,available,valid,stamp,fixedStamp646,freshXp646,bayStamp560,matches,itinerary};
 }
 const wG=r=>(r=Math.imul(r^r>>>16,2146121005),r=Math.imul(r^r>>>15,2221713035),((r^r>>>16)>>>0)/4294967296);const wSpotCache=new Map();
 function wSpotZone(r,h){const Re=r.rare&&Math.floor(Date.parse(r.from)/864e5);if(!r.rare||h<Re)return r.zones[(Math.imul(h,2654435761)>>>0)%r.zones.length];
@@ -8140,6 +8158,14 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
    }
    return {open,draw,reroll,current,count};
  }
+ // A predicted region or an old capture receipt is not a remaining attempt.
+ function dailyTarget727(s,day=P.ugDate()){
+   const r=s?.raidDaily,bosses=s?.program8?.bosses;
+   if(!bosses||s.program8.day!==day||r?.day!==day||!Array.isArray(r.done)||r.done.length)return 0;
+   const state=raidStatus488(s,day);
+   const id=state.open&&state.current?Number(bosses[state.current]):0;
+   return Number.isSafeInteger(id)&&id>0?id:0;
+ }
  const keepGraph601=new WeakMap();
  const regionDex601={kanto:[1,151],johto:[152,251],hoenn:[252,386],sinnoh:[387,493],unova:[494,649],kalos:[650,721]};
  function keepRules601(D){
@@ -8274,7 +8300,7 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
    };
  }
  function raids8(s,D,day=P.ugDate()){
-   const f=s?.program8;if(!f||f.day!==day||!D?.evo||!D.species?.sp)return null;
+   const f=s?.program8;if(!f?.bosses||f.day!==day||!D?.evo||!D.species?.sp)return null;
    const have=P.shinyOwned(s),uid=s.seed?.id;
    const state=raidStatus488(s,day),{draw,reroll}=state;
    const eligible=regions.filter((k,i)=>s.story?.badges?.includes(medals[i])||s.story?.unlocked>last[i]);
@@ -8314,7 +8340,7 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
    return {rows,current,next,first,used,finished,action,locked:!!draw,keepRows,candyRows,
      text:(used?'已重抽 ':draw?'本次 ':'首抽预计 ')+label(a)+(b?.id?' → 重抽 '+label(b):'')};
  }
- Object.assign(P,{day8,order8,raids8,raidStatus488,family8,megaIds417,megaEvent417,shinyKeep601,tradeRoom688});
+ Object.assign(P,{day8,order8,raids8,raidStatus488,dailyTarget727,family8,megaIds417,megaEvent417,shinyKeep601,tradeRoom688});
  // VX575: Explicit #evt-pick difficulty parser (精英✦ vs 精英 I..V) + statistically rigorous win-rate auditor.
  const ROMAN575={I:1,II:2,III:3,IV:4,V:5,'Ⅰ':1,'Ⅱ':2,'Ⅲ':3,'Ⅳ':4,'Ⅴ':5};
  function parsePickerMode575(h2,marked,elite){

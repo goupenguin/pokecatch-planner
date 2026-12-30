@@ -5,12 +5,20 @@ const play=require(process.env.PCP_PLAYWRIGHT||'playwright');
 const engine=process.env.ENGINE407||'chromium',shots=process.env.PCP_SHOTS,baseline=!!process.env.PCP_BASE699;
 const folder=path.resolve(process.env.PCP_PANEL699||'chrome');
 const pages=(process.env.PCP_PAGES699||'mega dex home lv trade raids bosses').split(' ');
-async function prepare699(browser,width,height,root=folder,embedded=false){
+async function prepare699(browser,width,height,root=folder,embedded=false,nativeTimer=false){
   const manifest=JSON.parse(fs.readFileSync(path.join(root,'manifest.json')));
   const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:+process.env.PCP_SCALE699||1,hasTouch:width<1000,timezoneId:'Asia/Shanghai'});
   page.setDefaultTimeout(8000);
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
-  await page.clock.setFixedTime(Date.UTC(2026,11,30,4,15));
+  const clock=Date.UTC(2026,11,30,4,15);
+  if(nativeTimer)await page.addInitScript(t=>{
+    const NativeDate=Date;
+    window.Date=class extends NativeDate{
+      constructor(...args){super(...(args.length?args:[t]))}
+      static now(){return t}
+    };
+  },clock);
+  else await page.clock.setFixedTime(clock);
   await page.route('**/*',r=>{
     const u=new URL(r.request().url()),file=path.join(root,u.pathname);
     if(embedded&&u.href==='http://localhost/embed699')return r.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8"><style>body{margin:0}iframe{width:100%;height:100vh;border:0;display:block}</style><iframe name="planner" src="planner.html?tk=offline"></iframe>'});

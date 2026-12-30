@@ -12,8 +12,9 @@ const day=P.ugDate(),wh=D.whole403;
 // Same synthetic box as list408. Check the actual filter before truncation.
 const pool=[73831,73841,493,382,73821,460,74601,382].map(i=>[i,'spa',1]);
 const eligible=G.collect(pool,wh),all=G.collect(pool,wh,()=>true,true);
-assert.deepEqual(eligible.map(G.key),['493:0','382:1','382:0','73821:1','73821:0','460:1','460:0','74601:1','74601:0']);
-assert.deepEqual(all.filter(m=>m.future).map(G.key),['73831:1','73831:0','73841:1','73841:0','493:1']);
+// Both colors of Primal Groudon are eligible (AUDIT677, PLAN679).
+assert.deepEqual(eligible.map(G.key),['73831:1','73831:0','493:0','382:1','382:0','73821:1','73821:0','460:1','460:0','74601:1','74601:0']);
+assert.deepEqual(all.filter(m=>m.future).map(G.key),['73841:1','73841:0','493:1']);
 for(const kind of ['candy','bloc']){
   const legal=kind==='bloc'?B.legal:F.legal;
   for(const [i,j] of [[382,73821],[460,74601]]){

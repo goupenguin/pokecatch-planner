@@ -71,11 +71,7 @@ function plan(s,{now=Date.now(),queue,lock,roster=P.ugRoster(s,P.ugDate(now)),re
   const wild=nextWild(s,queue,lock);
   const candy=P.eventDaily(s,'candy',now,day),bloc=P.eventDaily(s,'bloc',now,day);
   const eggs=(s.eggs||[]).filter(e=>e?.hatchAt>0&&e.hatchAt<=now);
-  // Only advertise an unused capture when the current region and today's
-  // receipt are both known. A predicted draw is not a confirmed one.
-  const daily=s.program8?.day===day&&s.raidDaily?.day===day&&Array.isArray(s.raidDaily.done)&&
-    !s.raidDaily.done.length?P.raidStatus488(s,day):null;
-  const dailyId=daily?.open&&daily.current?Number(s.program8.bosses?.[daily.current])||0:0;
+  const dailyId=P.dailyTarget727(s,day);
   const goal=P.ugGoal(s);
   if(read)result=roster.current&&roster.runs&&!back.length?completed542(read,'ugday'):null;
   const best=nextTeam542(s,result,roster,goal,now);
@@ -84,11 +80,7 @@ function plan(s,{now=Date.now(),queue,lock,roster=P.ugRoster(s,P.ugDate(now)),re
     const b=s.under?.next?.[i];
     if(b&&roster.canPick(b,i))open.push(i);
   }
-  const canSend=!!best||open.some(bay=>{
-    let n=0;
-    for(const mon of roster.byUid.values())if(!roster.reason(mon.u,bay)&&++n===3)return true;
-    return false;
-  });
+  const canSend=!!best||open.some(bay=>roster.canFill(bay));
   const actions=[],add=(kind,tab)=>actions.push({kind,tab});
   const urgent=s.rst?.battleShiny||wild.left>0&&wild.left<=20;
   if(urgent)add('catch','wild');
