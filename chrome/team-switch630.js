@@ -306,18 +306,29 @@
   // must match the previous predicted lineup before its next step can run.
   function planEventOps(current,target,members,rule,{daily=false,legalTeam,swap=false,tapKey,path=false}={}){
     const size=current.length;
-    if(target.length>size||new Set(target).size!==target.length)throw Error('队伍格数或成员重复异常');
+    if(target.length>size)throw Error('队伍格数或成员重复异常');
+    for(let i=0;i<target.length;i++)if(target.indexOf(target[i])!==i)throw Error('队伍格数或成员重复异常');
     if(current.every((u,i)=>u===(target[i]||'')))return [];
     const borrowed=u=>!!(u.startsWith('f:')||members?.get(u)?.borrowed);
-    const active=current.filter(Boolean),present=new Set(active),wanted=new Set(target);
-    const canUse=ids=>ids.every(u=>members.has(u))&&(daily||ids.filter(borrowed).length<=1)&&legalTeam(ids.map(u=>members.get(u)));
-    if(active.length!==present.size||!target.every(Boolean)||legalTeam&&!canUse(target))throw Error('队员或上场条件已变化');
-    const gap=current.indexOf(''),free=current.map((_,i)=>i).filter(i=>current[i]&&!wanted.has(current[i]));
-    const missing=target.filter(u=>!present.has(u));
-    const padded=row=>row.concat(Array(size-row.length).fill(''));
+    const gap=current.indexOf(''),active=gap<0?current:current.filter(Boolean);
+    const canUse=ids=>{
+      let guests=0;
+      const team=[];
+      for(const uid of ids){
+        const m=members.get(uid);
+        if(!m||!daily&&(uid.startsWith('f:')||m.borrowed)&&++guests>1)return false;
+        team.push(m);
+      }
+      return legalTeam(team);
+    };
+    if(active.some((u,i)=>active.indexOf(u)!==i)||!target.every(Boolean)||legalTeam&&!canUse(target))throw Error('队员或上场条件已变化');
+    const padded=row=>row.length===size?row:row.concat(Array(size-row.length).fill(''));
+    const free=[],missing=[];
+    for(let i=0;i<active.length;i++)if(!target.includes(active[i]))free.push(i);
+    for(const u of target)if(!active.includes(u))missing.push(u);
     const order=row=>{
       if(!swap)return insertion677(row,target,size,path);
-      const expected=padded(row),ops=[];
+      const expected=padded(row.slice()),ops=[];
       for(let to=0;to<target.length;to++){
         const uid=target[to];
         if(expected[to]===uid)continue;
@@ -331,6 +342,31 @@
     if(!missing.length&&!free.length)return order(active);
 
     if(legalTeam){
+      // When retained cards already have their final seats, each missing
+      // member costs one native gesture. Check the legal union once or
+      // prove the intervening lineups individually if the union conflicts.
+      // The target itself was verified above. Never reorder a split side.
+      if(!daily&&active.length<=target.length&&missing.length&&active.every((u,i)=>u===target[i]||!target.includes(u))){
+        const ops=[],row=active.slice();
+        const compatible=!free.length||missing.length>1&&canUse([...active,...missing]);
+        const put=to=>{
+          const uid=target[to],old=row[to];
+          row[to]=uid;
+          if(!compatible&&ops.length+1<missing.length&&!canUse(row))return false;
+          const op={type:old?'replace':'add',uid,to,expected:padded(row.slice())};
+          if(old&&!swap&&!compatible&&(borrowed(uid)&&borrowed(old)||tapKey&&members.has(old)&&
+             tapKey(members.get(old))===tapKey(members.get(uid))&&!canUse([old,uid])))op.tap=true;
+          ops.push(op);
+          return true;
+        };
+        // Displace an old loan before trying to seat another one elsewhere.
+        const first=!compatible&&free.length>1?free.find(i=>borrowed(active[i])):undefined;
+        let ok=first==null||put(first);
+        for(const pos of free)if(ok&&pos!==first)ok=put(pos);
+        for(let i=active.length;ok&&i<target.length;i++)ok=put(i);
+        if(ok)return path?ops:[ops[0]];
+      }
+      const wanted=new Set(target),present=new Set(active);
       const own=u=>!borrowed(u);
       const sides=daily?[own,borrowed]:[()=>true];
       const goals=daily?sides.map(side=>target.filter(side)):[target];
@@ -363,22 +399,13 @@
         else next.splice(i,0,u);
         return {type,uid:u,to:i,expected:next};
       };
-      // A correct prefix plus aligned substitutions already attains the
-      // membership bound. Don't build a search tree for a straightforward fill.
-      if(unrestricted&&active.length<=target.length&&missing.length&&
-         (!free.length||!daily&&!missing.some(borrowed))&&active.every((u,i)=>u===target[i]||!wanted.has(u))){
-        const ops=[];
-        let row=active;
-        // All intermediate teams are subsets of the legal union.
+      if(daily&&!free.length&&missing.length&&active.every((u,i)=>u===target[i])){
+        const ops=[],row=active.slice();
         for(let pos=active.length;pos<target.length;pos++){
-          const op=changed(row,pos,target[pos],'add');
-          row=op.expected;op.expected=padded(row);ops.push(op);
-          if(!path)return ops;
-        }
-        for(const pos of free){
-          const op=changed(row,pos,target[pos],'replace');
-          row=op.expected;op.expected=padded(row);ops.push(op);
-          if(!path)return ops;
+          const uid=target[pos];
+          row.push(uid);
+          ops.push({type:'add',uid,to:pos,expected:padded(row.slice())});
+          if(!path)break;
         }
         return ops;
       }

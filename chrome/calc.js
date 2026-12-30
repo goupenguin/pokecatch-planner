@@ -2784,7 +2784,18 @@ C.singleOf=id=>{const b=id>=1000?Math.floor(id/100):id;return SINGLE_BASES.has(b
 C.isMegaForm=id=>MEGA_FORMS.has(id);
 // Game ko distinguishes normal/shiny for ordinary teams; elite Po uses Zs
 // (species regardless of shiny). FORMS.single and mega remain shared in both.
-C.teamKey=(id,shiny=false,rule={})=>C.isMegaForm(id)?'mega':(C.singleOf(id)?'single:'+C.singleOf(id):(rule.elite?'sp:':shiny?'shiny:':'mon:')+id);
+// These keys depend only on the fixed form rules. Legend status still
+// comes from the current species data and must never be cached here.
+const formKeys689=new Map();
+C.teamKey=(id,shiny=false,rule={})=>{
+  let keys=formKeys689.get(id);
+  if(!keys){
+    const base=C.singleOf(id),shared=C.isMegaForm(id)?'mega':base?'single:'+base:null;
+    keys=shared?[shared,shared,shared]:['mon:'+id,'shiny:'+id,'sp:'+id];
+    if(Number.isInteger(id)&&id>0&&id<100000)formKeys689.set(id,keys);
+  }
+  return keys[rule.elite?2:shiny?1:0];
+};
 C.megaPair=(left,right)=>C.isMegaForm(left)&&Math.floor((left-70000)/10)===right||C.isMegaForm(right)&&Math.floor((right-70000)/10)===left;
 // The exclusions are symmetric, independent of the team and the save.
 // Index both ends once, including each mega and its base form.
@@ -2820,18 +2831,20 @@ C.canAdd=(team,m,rule={})=>{
 // Check each member once. Keep UID identity separate from species keys:
 // a normal and a shiny may coexist unless this is an elite or shared form.
 C.teamLegal=(team,rule={})=>{
-  const keys=new Set(),uids=new Set();
+  // Real lineups have at most ten seats. A pair of short arrays avoids a
+  // hash table for each intermediate team, even for a two-card comparison.
+  const keys=[],uids=[];
   let restricted,megas=0,legends=0;
   for(const x of team){
     const m=x.m||x,id=m.i,u=String(m.u);
-    if(m.u!=null&&uids.has(u))return false;
-    uids.add(u);
+    if(m.u!=null&&uids.includes(u))return false;
+    uids.push(u);
     const key=C.teamKey(id,m.s,rule);
     if(key==='mega'){
       if(megas++>=(rule.maxMega??1))return false;
     }else{
-      if(keys.has(key))return false;
-      keys.add(key);
+      if(keys.includes(key))return false;
+      keys.push(key);
     }
     if((rule.maxLeg!=null||rule.legNoShiny&&m.s)&&C.isLegend(id)&&
        (rule.legNoShiny&&m.s||legends++>=rule.maxLeg))return false;

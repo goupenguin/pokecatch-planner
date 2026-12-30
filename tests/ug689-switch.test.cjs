@@ -46,7 +46,7 @@ for(let i=0;i<10;i++){
 }
 const rows=[];
 function add(key,size,goal,start,opts={}){
-  rows.push({key,goal,start:start.concat(Array(size-start.length).fill('')),opts});
+  rows.push({key,goal:Object.freeze(goal),start:Object.freeze(start.concat(Array(size-start.length).fill(''))),opts});
 }
 for(const [name,n,kind] of [['festival',2],['under',3,'ug'],['boss',6,'elite'],['mega',6,'mega'],['legend',6,'legend'],['league',6,'league'],['world',6],['factory',6],['bloc',10],['party',6]]){
   const opts={rule:kind||'plain',swap:name==='party',factory:name==='factory'||name==='bloc'};
