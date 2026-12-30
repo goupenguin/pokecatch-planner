@@ -45,6 +45,28 @@ async function check(browser, engine, kind) {
     else await page.locator('#team-slots > .slot').nth(1).tap();
     await page.locator(button+':enabled').waitFor();
     const before = await state();
+    if(kind==='holdCover'){
+      const small=page.locator('.dc-candy:has(> img[src*="exp-candy-s"])');
+      await small.scrollIntoViewIfNeeded();
+      const r=await small.boundingBox();
+      await page.mouse.move(r.x+r.width/2,r.y+r.height/2);
+      await page.mouse.down();
+      try{
+        await page.waitForFunction(()=>__doses680.length>0);
+        const held=await page.evaluate(()=>{
+          const cover=document.createElement('div');
+          cover.className='modal dexcard-modal oc-modal';
+          document.getElementById('modal-root').appendChild(cover);
+          return __doses680.length;
+        });
+        await page.waitForTimeout(850);
+        const after=await state();
+        assert.equal(after.recap,true);
+        assert.equal(after.n,held,'native hold must end when settlement opens');
+        assert.deepEqual(after.illegal,[]);
+      }finally{await page.mouse.up()}
+      return;
+    }
     await page.evaluate(kind=>{
       let last=0, prev=performance.now();
       const raf=window.requestAnimationFrame.bind(window), cancel=window.cancelAnimationFrame.bind(window);
@@ -110,7 +132,23 @@ async function check(browser, engine, kind) {
       await action.tap();
     }
     await page.waitForFunction(()=>__doses680.length&&real440.Game.getMon('m2a2b3c4d5').level===100,null,{timeout:30000});
-    if(kind==='owner'||kind==='close'||kind==='replace'||kind==='explicit'||kind==='interrupt'){
+    if(kind==='focus'||kind==='blur'){
+      await page.waitForFunction(()=>document.querySelector('[data-pcp=feed503]')?.textContent==='升阶');
+      await page.evaluate(kind=>{
+        // Repainting the workshop removes its focused button. Only a blur
+        // of the window itself means the player left this page.
+        const target=kind==='focus'?document.querySelector('[data-pcp=feed503]'):window;
+        target.dispatchEvent(new FocusEvent('blur'));
+      },kind);
+      if(kind==='blur'){
+        await page.waitForTimeout(1600);
+        const after=await state();
+        assert.equal(after.opened,1);assert.equal(after.confirm,false);
+        assert.equal(after.rank,before.rank);assert.deepEqual(after.illegal,[]);
+        return;
+      }
+    }
+    if(['owner','close','replace','explicit','interrupt','rankCover'].includes(kind)){
       await page.waitForFunction(()=>document.querySelector('[data-pcp=feed503]')?.textContent==='升阶');
       if(kind==='explicit')await action.tap();
       else{
@@ -118,6 +156,12 @@ async function check(browser, engine, kind) {
           if(kind==='owner'){real440.Game.S.trainer.id++;real440.Game.save()}
           if(kind==='replace')document.querySelector('.mon-card').dataset.uid='changed';
           if(kind==='interrupt')window.dispatchEvent(new Event('offline'));
+          if(kind==='rankCover'){
+            const cover=document.createElement('div');
+            cover.className='modal dexcard-modal oc-modal';
+            document.getElementById('modal-root').appendChild(cover);
+            setTimeout(()=>cover.remove(),250);
+          }
           if(kind==='close')document.querySelector('.mon-card .dc-x').click();
         },kind);
         await page.waitForTimeout(1800);
@@ -160,7 +204,7 @@ async function check(browser, engine, kind) {
   }
 }
 (async()=>{
-  const list=cases.length?cases:['team','box','adventure','manual','workshop','large','frozen','recap','explicit','owner','replace','interrupt','close'];
+  const list=cases.length?cases:['team','box','adventure','manual','workshop','large','frozen','recap','explicit','owner','replace','interrupt','close','focus','blur','holdCover','rankCover'];
   for(const engine of (process.env.ENGINE407?[process.env.ENGINE407]:['chromium','firefox'])){
     const browser=await play[engine].launch({headless:true});
     try{

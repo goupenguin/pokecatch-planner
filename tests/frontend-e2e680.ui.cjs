@@ -114,6 +114,9 @@ async function bootRealPage(browser, opts = {}, gameSource) {
     Object.assign(s, {
       trainer: { id: 103, since: 123, name: 'E2E680' },
       adv: {
+        // Chapter numbers below use the current map. A missing layout makes
+        // the first Adventure.state read migrate 101 to 94 mid-test (cap 67).
+        layout: 6,
         chapter: cfg.chapter ?? 81,
         unlocked: cfg.unlocked ?? 101,
         gifts: {},

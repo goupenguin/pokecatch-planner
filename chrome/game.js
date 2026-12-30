@@ -2323,7 +2323,11 @@ function profileSnapshot185(view){
   }
   cleanup588(detach);
   const modalObs=observe588(window.MutationObserver,()=>{
-    if(active?.job&&!feedModal698(active))finish503(active,'游戏弹窗已变化，喂糖已停止');
+    if((active?.job||active?.hold||active?.rankWait698)&&!feedModal698(active)){
+      cancelRank698(active);
+      stopHold(active);
+      if(active?.job)finish503(active,'游戏弹窗已变化，喂糖已停止');
+    }
     if(active?.box.isConnected&&active.candiesEl.isConnected&&active.action.isConnected)return;
     syncModal();
   });
@@ -2565,8 +2569,11 @@ function profileSnapshot185(view){
     view.rankScheduled698=true;
     const ctrl=view.rankWait698=new AbortController();
     const cancel=()=>cancelRank698(view);
-    for(const ev of ['pointerdown','wheel','keydown','pagehide','blur','pcp-interrupt200'])
+    for(const ev of ['pointerdown','wheel','keydown','pagehide','pcp-interrupt200'])
       onGlobal588(window,ev,cancel,{capture:true,passive:true,signal:ctrl.signal});
+    // The workshop replaces its own focused button on completion. Capturing
+    // that element's blur would cancel the pending rank reveal.
+    onGlobal588(window,'blur',cancel,{signal:ctrl.signal});
     const timer=rawTimer588(()=>{
       cancel();
       if(active!==view||view.job||!view.reached100||view.card.querySelector('.rk-btn'))return;
@@ -3072,7 +3079,8 @@ function profileSnapshot185(view){
     }
     try{
       if(!feedModal698(view)||navigator.onLine===false)return stop('请先处理游戏弹窗或检查网络');
-      for(const event of ['pagehide','blur','pcp-interrupt200','pcp-candy-settings'])onGlobal588(window,event,stop,opts);
+      for(const event of ['pagehide','pcp-interrupt200','pcp-candy-settings'])onGlobal588(window,event,stop,opts);
+      onGlobal588(window,'blur',stop,{signal:controller.signal});
       onGlobal588(window,'storage',e=>{if(!e.key||e.key==='gachamon-save-v1')stop('存档已切换')},opts);
       onGlobal588(document,'visibilitychange',stop,opts);
       onGlobal588(window,'pointerdown',e=>{if(!view.action.contains(e.target))stop()},opts);
