@@ -95,11 +95,11 @@ const mk=(u,i,s,l=100,r=5,w='box',extra={})=>{
     mk('in_ug',484,1,85,5,'under0'),
     mk('lv100',383,1,100,5,'box'),
     mk('ditto',132,1,15,5,'box'),
-    mk('pg',73831,1,60,5,'box'),         // endgame core + mega + R5 + shiny + taste25 -> top priority
+    mk('pg',73831,1,89,5,'box'),         // endgame core + mega + R5 + shiny + taste25 -> top priority
     mk('kel',647,1,75,5,'box'),          // endgame core + R5 + shiny + taste25
     mk('trash1',10,0,5,0,'box'),         // low priority Caterpie
     mk('trash2',11,0,6,0,'box'),         // same family as Caterpie
-    mk('yv',717,1,50,4,'box')            // endgame core + R4 + shiny
+    mk('yv',717,1,71,4,'box')            // endgame core + R4 + shiny
   ]};
   const res=P.pickPensionLevelers678(snap,D);
   assert.equal(res.free,3);

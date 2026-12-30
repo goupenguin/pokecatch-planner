@@ -4,6 +4,8 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|PEN710|培育屋 饲育屋 升级 等级 等阶 靛莓果 产蛋 连点 长按 闪光|chrome/pichu.js chrome/game.js chrome/core.js|tests/pen710-level.test.cjs tests/pen710-feed.ui.cjs tests/plan678-pension.ui.cjs QA-PEN710.md|
+|REL709|发版 间隔 紧急修复|scripts/release-window.py|tests/release-window.test.py QA-PEN710.md|
 |UG689-N|UG689 地下 单队 四队 好友 取消 借宠 性能|chrome/game.js|tests/ug-unify568.ui.cjs tests/ug-turbo566.ui.cjs tests/ug689-support.ui.cjs QA-UG689-N.md|
 |SW708|PLAN693 SW706 糖厂 糖果工厂 对战塔 自动替换 换人 补发 键盘 保存回执 换号|chrome/game.js chrome/tower.js chrome/cf.js|tests/sw708-rewards.test.cjs tests/sw708-controls.ui.cjs tests/sw708-live.ui.cjs tests/sw706.ui.cjs QA-SW708.md|
 |UG689-M|UG689 地下 好友 调人 跨队 借宠 石板 奖励|chrome/joint-loans.js chrome/compute.js chrome/calc.js chrome/game.js chrome/app.js|tests/ug689-transfer.test.cjs tests/ug689-plates.test.cjs tests/ug689-support.ui.cjs tests/ug689-reserves.test.cjs tests/ug-turbo566.ui.cjs QA-UG689-M.md|
