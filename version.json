@@ -1,11 +1,11 @@
 {
-  "version": "6.5.47",
-  "summary": "糖果工厂和方块进场只换必要成员，借宠少切页。游戏没确认时先暂停，继续只补剩下的格子。收藏后立即移出多余闪，切换快筛少扫箱子。",
-  "sha256": "dd606839430e36300758cace95206fe894e21f45a97c2a070d894a429df802ef",
-  "firefoxSha256": "826907d7e6e8093007dde3a66a3213e159c1d49414e09a37c831e598ed2b4ee9",
-  "userscriptSha256": "f085beeceef0ed477af2197480f86fd479143969e3807916f6422942dad7c8e2",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/69f2e81926f4b39ad436ec8073a96de741aa572d/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/69f2e81926f4b39ad436ec8073a96de741aa572d/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/69f2e81926f4b39ad436ec8073a96de741aa572d/pcplanner.user.js",
-  "revision": "69f2e81926f4b39ad436ec8073a96de741aa572d"
+  "version": "6.5.48",
+  "summary": "地下四队一起比较好友支援，按自己的地区图鉴计算异色借宠。可核实出发顺序时预读战斗，确认前再查可用次数和队员。",
+  "sha256": "49a3c838e98e5d30a0a7291eeb0ab5b75220eb0a4741b2c452e5c42639fbe203",
+  "firefoxSha256": "f637eae0cc560f528efc33e9f8f3b6860602ca5937770d6dd3fd473648216f87",
+  "userscriptSha256": "6fbb3502a54c1fa36eb1f4383a060715f8cb46eca67db670ad4362c0aaf09c42",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/3b17d684f122a1716a61f873f4d952563ae43f69/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/3b17d684f122a1716a61f873f4d952563ae43f69/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/3b17d684f122a1716a61f873f4d952563ae43f69/pcplanner.user.js",
+  "revision": "3b17d684f122a1716a61f873f4d952563ae43f69"
 }

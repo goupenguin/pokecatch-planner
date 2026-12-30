@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "6.5.47",
-  "description": "糖果工厂和方块进场只换必要成员，借宠少切页。游戏没确认时先暂停，继续只补剩下的格子。收藏后立即移出多余闪，切换快筛少扫箱子。",
+  "version": "6.5.48",
+  "description": "地下四队一起比较好友支援，按自己的地区图鉴计算异色借宠。可核实出发顺序时预读战斗，确认前再查可用次数和队员。",
   "permissions": [
     "alarms",
     "storage",

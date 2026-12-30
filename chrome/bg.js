@@ -901,6 +901,25 @@ B.runtime.onMessage.addListener((m,s,send)=>{
   if(m?.pcp!=='readFriendsAnyTab584')return;
   return readMatchingFriends662(m,s,send,'cards');
 });
+// The game tab owns its live offers and the worker that scores them. No
+// private lending data is written to extension storage or sent to a server.
+B.runtime.onMessage.addListener((m,s,send)=>{
+  if(m?.pcp!=='readSupport689')return;
+  if(s?.id!==B.runtime.id||!s.url?.startsWith(B.runtime.getURL('planner.html'))||
+     !/^[a-z0-9]{1,14}$/.test(m.owner||'')||!Array.isArray(m.rows)||m.rows.length>4){send({ok:false});return}
+  (async()=>{
+    const tabs=await B.tabs.query({url:'https://pokecatch-online.app/*'});
+    for(const tab of (tabs||[]).slice().sort((a,b)=>Number(!!b.active)-Number(!!a.active))){
+      if(!tab?.id)continue;
+      try{
+        const result=await B.tabs.sendMessage(tab.id,{...m,pcp:'pageSupport689'},{frameId:0});
+        if(result?.ok&&result.owner===m.owner&&result.stamp===m.stamp)return result;
+      }catch(err){bgSwallow588('support689.tab',err)}
+    }
+    return {ok:false};
+  })().then(send,err=>{bgSwallow588('support689.read',err);send({ok:false})});
+  return true;
+});
 // PLAN678/PLAN679: Route explicit user-approved pension withdrawal / return from Planner panel to active game tab.
 B.runtime.onMessage.addListener((m,s,send)=>{
   if(m?.pcp!=='pensionWithdraw678'&&m?.pcp!=='pensionReturn679')return;
