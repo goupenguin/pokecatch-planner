@@ -829,7 +829,9 @@ function dispatchDay(snap,roster,shiny,fixed=false){
   }
   // Per-plan caches only. Sequence, order, start and theme are significant.
   const battles210=new Map(),loot210=new Map();
-  const fixedMemo=new Map(),fixedSh={...shiny,ugXp123:calc.candyRules(snap)};
+  // The same member can enter thousands of local trials. Keep one compiled
+  // actor per immutable member and record the entire field, including losers.
+  const fixedMemo=new Map(),fixedSh={...shiny,ugXp123:calc.candyRules(snap),ugActors689:new Map()};
   let fixedChecks=0,fixedComplete=false;
   function reward218(ev,floor,loot){
       const g=loot?.geo;
@@ -947,6 +949,8 @@ function dispatchDay(snap,roster,shiny,fixed=false){
   // Use the same coverage-first comparison as the independent final trials.
   const coverage=rows=>rows.filter(r=>r.team.length===3).length;
   const prefer=(a,b)=>coverage(a)!==coverage(b)?coverage(a)>coverage(b):sum(a)>sum(b);
+  const report=calc.ugRouteStage689;
+  report?.(0);
   let best=seed(bays);
   for(let offset=1;offset<Math.min(2,bays.length)&&!late();offset++){
     const candidate=seed(bays.slice(offset).concat(bays.slice(0,offset)));
@@ -969,6 +973,7 @@ function dispatchDay(snap,roster,shiny,fixed=false){
     if(prefer(balanced,best))best=balanced;
   }
   const filled=best.filter(row=>row.team.length),taken=new Set(filled.flatMap(row=>row.team.map(mon=>mon.u)));
+  report?.(1);
   for(let pass=0;pass<2&&!late();pass++){
     let moved583=false;
     for(const row of filled){
@@ -981,17 +986,21 @@ function dispatchDay(snap,roster,shiny,fixed=false){
         }
       }
     }
-    for(const [index,left] of filled.entries())for(const right of filled.slice(index+1)){
-      if(late())break;
-      for(let first=0;first<3;first++)for(let second=0;second<3;second++){
-        const one=left.team.slice(),two=right.team.slice();[one[first],two[second]]=[two[second],one[first]];
-        if(!legal(left,one)||!legal(right,two))continue;
-        const before=left.value+right.value,oneScore=score(left,one),twoScore=score(right,two);
-        if(oneScore.value+twoScore.value>before){Object.assign(left,oneScore,{team:one});Object.assign(right,twoScore,{team:two});moved583=true}
+    for(const [index,left] of filled.entries()){
+      report?.(1,pass*filled.length+index,2*filled.length);
+      for(const right of filled.slice(index+1)){
+        if(late())break;
+        for(let first=0;first<3;first++)for(let second=0;second<3;second++){
+          const one=left.team.slice(),two=right.team.slice();[one[first],two[second]]=[two[second],one[first]];
+          if(!legal(left,one)||!legal(right,two))continue;
+          const before=left.value+right.value,oneScore=score(left,one),twoScore=score(right,two);
+          if(oneScore.value+twoScore.value>before){Object.assign(left,oneScore,{team:one});Object.assign(right,twoScore,{team:two});moved583=true}
+        }
       }
     }
     if(!moved583)break;
   }
+  report?.(2);
   // Reconsider starts after swapping members. Independently resample the entire
   // route, including probability-weighted future themes, before accepting it.
   if(!fixedStart602)for(const row of filled)for(const st of unlockedStarts){
@@ -1033,7 +1042,8 @@ function dispatchDay(snap,roster,shiny,fixed=false){
   }
   // Validate the most promising replacements against the same battles.
   // Exclude everyone already assigned to any other trip, including future waves.
-  for(const row of best){
+  for(const [rowIndex,row] of best.entries()){
+    report?.(2,rowIndex,best.length);
     if(!row.team.length||late()||row.wave||!row.b)continue;
     const options=[];
     for(const mon of row.pool.slice(0,24)){
@@ -1101,6 +1111,7 @@ function dispatchDay(snap,roster,shiny,fixed=false){
   }
   // Re-evaluate starting floor and drops using final UIDs after copy selection.
   J.ugCopyReview(best,roster,shiny);
+  report?.(3);
   // Evaluate actual local sequence for all scheduled departures, conditioned on
   // the cave weights; undisclosed later cave themes still use probability.
   // The original statistical samples are retained for reporting/model error.
@@ -1214,8 +1225,12 @@ function dispatchDay(snap,roster,shiny,fixed=false){
   const mode=['fast','deep','max'].includes(snap.ugSearch)?snap.ugSearch:'standard';
   const rounds={fast:0,standard:1,deep:2,max:4}[mode];
   const search={mode,tested:0,accepted:0,states:0,model:fixedComplete?'local':'samples'};
-  function refine(rows,attempt,pass=0){
+  function refine(rows,attempt,pass=0,track=false){
     const n=rows.length;
+    // Count the actual groups traversed, including groups rejected as illegal.
+    const pairs=n*(n-1)/2,total=pairs+n;
+    let checked=pass*total;
+    const advance=()=>{if(track)report?.(4,++checked,rounds*total)};
     const replace=(team,i,m)=>{const t=team.slice();t[i]=m;return t};
     const move=changes=>{
       if(late())return;
@@ -1246,6 +1261,7 @@ function dispatchDay(snap,roster,shiny,fixed=false){
         const x=k%3,y=Math.floor(k/3),a=rows[i].team,b=rows[j].team;
         move([[i,replace(a,x,b[y])],[j,replace(b,y,a[x])]]);
       }
+      advance();
     }
     for(let i=0;i<n&&!late();i++){
       const used=new Set(rows.flatMap(r=>r.team.map(m=>m.u)));
@@ -1258,6 +1274,7 @@ function dispatchDay(snap,roster,shiny,fixed=false){
       if(fixedComplete)for(const bay of bays)for(const start of unlockedStarts){
         if(start!==rows[i].start||bay!==rows[i].bay)move([[i,rows[i].team,start,bay]]);
       }
+      advance();
     }
     return rows;
   }
@@ -1401,6 +1418,7 @@ function dispatchDay(snap,roster,shiny,fixed=false){
     for(let i=0;i<n&&original;i++)original=step(original,i,i,best[i].bay);
     let beam=[seedState],examined=0;
     for(let i=0;i<n&&beam.length&&!late();i++){
+      report?.(3,i,n*(n>3&&rounds?2:1));
       const next=[];
       for(const state of beam){
         const unused=best.map((_,j)=>j).filter(j=>!(state.used&(1<<j)));
@@ -1552,6 +1570,7 @@ function dispatchDay(snap,roster,shiny,fixed=false){
       if(n>3&&rounds){
         let frontier=[seedState];
         for(let i=0;i<n&&!late();i++){
+          report?.(3,n+i,2*n);
           const unique=new Map();
           for(const state of frontier)for(let j=0;j<n;j++){
             if(state.used&(1<<j)||late())continue;
@@ -1589,11 +1608,13 @@ function dispatchDay(snap,roster,shiny,fixed=false){
       }
       const rebuilt=rounds&&replay(winner.rows);
       if(rebuilt&&cmp(rebuilt,winner)<=0)winner=rebuilt;
+      report?.(4);
       for(let pass=0;pass<rounds&&!late();pass++)refine(winner.rows,(rows)=>{
         const candidate=replay(rows);
         if(!candidate||late()||cmp(candidate,winner)>=0)return false;
         winner=candidate;return true;
-      },pass);
+      },pass,true);
+      report?.(5);
       // For small final rosters, enumerate the entire modeled choice set.
       // Never report a certificate if a simulation was missing or interrupted.
       if(n===1&&rounds>=2&&bays.every(b=>rosters.get(b).list.length<=6)){
@@ -1697,6 +1718,7 @@ function dispatchDay(snap,roster,shiny,fixed=false){
     const koFloor=result.floor>=1000?1000:Math.min(1000,result.floor+1);
     return {number,bay,wave,b,odds,copyNotes:row.copyNotes,...(row.fixedChoice?{fixed252:row.fixedChoice.known||undefined,conditional252:{seq:row.fixedChoice.seq,value:row.fixedChoice.value,floor:row.fixedChoice.floor,seconds:row.fixedChoice.seconds,geo:row.fixedChoice.geo}}:{}),alternative,direct:result.direct,legend:result.legend,mega:result.mega,team:team.map(mon=>mon.u),floor:result.floor,koFloor,range:result.range,...result.stats308,expectedGeodes:result.expectedGeodes,value:result.mean,start:result.start,seconds,cleared};
   };
+  if(!fixedComplete)report?.(4);
   const route=best.map((r,i)=>evaluate(r,i,!(rounds&&!fixedComplete)));
   if(fixedComplete||route.length>=2&&route[0]?.fixed252&&route[1]?.fixed252){
     const n=linkLoot499(snap,route,(r,loot)=>reward218(payout(r.floor,r.start),r.floor,loot));
@@ -1727,7 +1749,7 @@ function dispatchDay(snap,roster,shiny,fixed=false){
             report[i]=proposed[k];next[i].start=report[i].start;scores[i]=screen(next[i]);
           });
           return true;
-        },pass);
+        },pass,!live);
       }
       return {report,rows};
     }
@@ -1747,6 +1769,7 @@ function dispatchDay(snap,roster,shiny,fixed=false){
       indices.forEach((i,k)=>{tmpRoute[i]=projected[k];next[i].start=tmpRoute[i].start});
       return next;
     });
+    report?.(5);
     const finalRoute=rows.map((r,i)=>evaluate(r,i,true));
     route.splice(0,route.length,...finalRoute);
     policy(rows,(i,j,b)=>{
@@ -1755,6 +1778,7 @@ function dispatchDay(snap,roster,shiny,fixed=false){
       return {value:sum(route)-route[i].value+first.mean+second,miss:0};
     });
   }
+  report?.(5);
   search.after=sum(route);
   // Relax team and timing constraints. Cumulative loot is nonnegative
   // and the local rolls form a prefix for each fixed start and sequence.
@@ -1773,6 +1797,12 @@ function dispatchDay(snap,roster,shiny,fixed=false){
     if(!late()&&Number.isFinite(upper)&&upper>=search.after)search.ceiling=upper;
   }
   const plan=route.filter(row=>!row.wave&&row.b&&row.team.length);
+  if(fixedComplete&&report){
+    search.checkedXp689=[];
+    for(const m of fixedSh.ugActors689.keys()){
+      if(m.l<100)search.checkedXp689.push([m.u,m.x??0]);
+    }
+  }
   const totals=Object.fromEntries(['direct','legend','mega'].map(k=>[k,route.reduce((a,r)=>a+(r[k]||0),0)]));
   return {goal,totals,search,checks:trials[0].scores,...(fixedComplete?{fixedPlan252:{day226,order224,count:route.filter(r=>r.conditional252).length,value:route.reduce((n,r)=>n+(r.conditional252?.value||0),0),checks:fixedChecks,conditional:true}}:{}),route,plan,total:plan.reduce((total,row)=>total+row.floor,0),income:sum(route),joint:true,over:late()};
 }

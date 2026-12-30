@@ -16,7 +16,11 @@ const prepare407=async page=>page.evaluate(()=>{
   const root=document.querySelector('#ug-root'),screen=document.createElement('section');
   screen.className='screen active';screen.id='screen-underground';document.body.prepend(screen);screen.append(root);
   root.innerHTML='<div data-ug-bays>'+mock.under.next.map((_,i)=>'<div class="ug-bay idle" data-bay="'+i+'"><select data-ug-from="'+i+'"><option>1</option><option>150</option></select><button data-ug-go="'+i+'">出发</button></div>').join('')+'</div>';
-  document.body.style.cssText='margin:10px;background:#141827;color:white';
+  document.body.style.cssText='margin:10px;padding-top:96px;background:#141827;color:white';
+  const previous=document.createElement('div');
+  previous.className='pcp-native-slot';previous.dataset.pcpSlot='underground';
+  previous.innerHTML='<div class="pcp-slot-head"><span class="pcp-slot-title">⛏️ 地下最优解</span></div><div>正在计算含好友借出的地下最优三元组…</div><div>石板收集进度 10/17</div>';
+  root.before(previous);
   const log=window.routeLog={runs:0,done:0,canceled:0,progress:[],stages:[],updates:0,dispatch:0};
   root.addEventListener('click',e=>{if(e.target.closest('[data-ug-go],[data-batch8=send],[data-batch8=quick]'))log.dispatch++});
   window.addEventListener('pcp-save-ready',()=>log.updates++);
@@ -28,13 +32,15 @@ const prepare407=async page=>page.evaluate(()=>{
       this.addEventListener('message',({data:d})=>{
         if(d.t==='done'){log.done++;log.length=d.res?.route?.length;this.routeActive=false}
         if(d.t==='prog')log.stages.push(d.route?.label||'');
-      });
+      },{capture:true});
     }
     return post.call(this,m,...rest);
   };
   Worker.prototype.terminate=function(){
-    if(this.routeActive)log.canceled++;
-    this.routeActive=false;return stop.call(this);
+    // Chromium can run the overlay's onmessage before our capture listener.
+    // Count a termination only when no result arrived in this same event.
+    if(this.routeActive)setTimeout(()=>{if(this.routeActive)log.canceled++},0);
+    return stop.call(this);
   };
   new MutationObserver(()=>{
     const bar=root.querySelector('progress');
@@ -54,7 +60,10 @@ require('./page407.cjs')(async(page,errors)=>{
   const finish=()=>page.waitForFunction(()=>routeLog.done&&document.querySelector('[data-pcp-ug-toggle]')?.textContent==='路线详情',null,{timeout:26000});
   await toggle.waitFor({state:'visible'});await toggle.click();
   await page.waitForFunction(()=>routeLog.runs>0);
+  const image=tag=>process.env.UG_QA_DIR?page.screenshot({path:process.env.UG_QA_DIR+'/'+process.env.ENGINE407+'-'+width+'-'+tag+'.png'}):null;
   await page.evaluate(()=>{for(let i=1;i<=8;i++)setTimeout(changeSave,i*115)});
+  await page.waitForFunction(()=>routeLog.stages.length>0);
+  await image('progress');
   await page.waitForTimeout(1150);
   const print=async()=>{
     const {progress,stages,...r}=await stat();
@@ -74,6 +83,10 @@ require('./page407.cjs')(async(page,errors)=>{
     assert(p.value<p.max&&!p.status.includes('约剩'),p.status);
   });
   assert.equal(await box.locator('progress').count(),0);
+  const old=page.locator('[data-pcp-slot="underground"]');
+  assert.match(await old.innerText(),/10\/17/);
+  assert.doesNotMatch(await old.innerText(),/正在计算/);
+  await image('result');
   assert(await box.evaluate(n=>n.scrollWidth<=n.clientWidth+1));
   await page.evaluate(()=>{changeSave();document.querySelector('#ug-root').replaceChildren(document.querySelector('[data-ug-bays]'))});
   await toggle.waitFor({state:'visible'});await page.waitForTimeout(450);
