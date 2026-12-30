@@ -5,7 +5,14 @@ const base=process.argv.includes('--baseline'),shots=process.env.PCP_SHOTS;
 async function test(b,engine,kind,w=390,h=844){
   const page=await open(b,w,h);
   try{
-    const c=kind==='daily'?daily:kind==='league'?cases[5]:cases[4];
+    const c=kind==='slowStart'?{...daily,real:true}:kind==='daily'?daily:kind==='league'?cases[5]:cases[4];
+    if(kind==='slowStart'){
+      const source=require('node:fs').readFileSync('chrome/worker.js','utf8');
+      const marker="if(m.t==='friends472'){";
+      assert(source.includes(marker));
+      await page.route('**/worker.js',r=>r.fulfill({contentType:'text/javascript',
+        body:source.replace(marker,marker+'await new Promise(r=>setTimeout(r,16000));')}));
+    }
     await page.evaluate(kind=>{
       const a=client633,list=window.Cloud.friends.list;
       window.try709={calls:0,posted:0,ended:0,ready:false,bad:false,early:0};
@@ -61,7 +68,15 @@ async function test(b,engine,kind,w=390,h=844){
       assert.match(before[2]||'',/好友/);
       if(shots&&engine==='chromium'&&kind==='cold')await page.screenshot({path:path.join(shots,'fr709-'+w+'.png')});
     }
-    if(kind==='change'||kind==='close'){
+    if(kind==='slowStart'){
+      const chip=page.locator('[data-friend472]');
+      await page.waitForFunction(()=>document.querySelector('[data-friend472]')?.textContent.includes('加载合排数据'));
+      await page.waitForTimeout(15100);
+      assert.match(await chip.innerText(),/加载合排数据/);
+      const v=await receipt(page,c);
+      assert.equal(v.post.offers,84);
+      assert.equal(v.status.confirmed,true);
+    }else if(kind==='change'||kind==='close'){
       await page.evaluate(kind=>{
         if(kind==='close')document.querySelector('#evt-pick.open [data-evt-close]').click();
         else {client633.Game.S.trainer.id++;client633.Game.save();test633.refresh()}
@@ -90,7 +105,7 @@ async function test(b,engine,kind,w=390,h=844){
  for(const name of process.env.ENGINE407?[process.env.ENGINE407]:['chromium','firefox']){
   const b=await pw[name].launch({headless:true});
   try{
-    for(const kind of (process.env.ONLY709?.split(',')||(base?['cold']:['cold','daily','league','change','close','coldWorker','retry','timeout','error','never'])))await test(b,name,kind);
+    for(const kind of (process.env.ONLY709?.split(',')||(base?['cold']:['cold','daily','league','change','close','coldWorker','retry','timeout','error','never','slowStart'])))await test(b,name,kind);
     if(!base&&!process.env.ONLY709)for(const [w,h] of [[820,1180],[1280,800]])await test(b,name,'cold',w,h)
   }finally{await b.close()}
  }

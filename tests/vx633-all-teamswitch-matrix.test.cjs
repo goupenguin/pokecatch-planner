@@ -31,6 +31,7 @@ async function open(browser,width,height){
   page.setDefaultTimeout(7000);
   await page.route('**/*',r=>{
     const u=new URL(r.request().url());
+    if(u.protocol==='chrome-extension:')return r.continue();
     if(u.origin!==origin)return r.abort();
     if(u.pathname==='/')return r.fulfill({contentType:'text/html',body:'<!doctype html><html lang="fr" class="px"><meta charset=utf-8><body>'+html+'</body></html>'});
     if(/\.(png|svg|webp|gif)$/.test(u.pathname))return r.fulfill({contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=','base64')});

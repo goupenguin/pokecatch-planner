@@ -10607,7 +10607,10 @@ function undergroundProgress(data){
       // A route is immutable. A native redraw or a different set of pickable bays can
       // change its visible rows without changing the saved route.
       const ownerNow568=PCP.ugOwner(snap),dayNow568=PCP.ugDate();
-      unified568=ugUnified568&&ugUnified568.owner===ownerNow568&&ugUnified568.day===dayNow568&&ugUnified568.goal===goal&&
+      // A prepared lineup survives cancellation, but a cached loan estimate
+      // cannot stand in for a still-unknown live roster.
+      const state709=ugRead709&&ugRead709.stamp===offer8?.stamp&&ugRead709.owner===ownerNow568&&ugRead709.day===dayNow568&&ugRead709.goal===goal?ugRead709.status:'';
+      unified568=state709!=='loading'&&state709!=='error'&&ugUnified568&&ugUnified568.owner===ownerNow568&&ugUnified568.day===dayNow568&&ugUnified568.goal===goal&&
         (!offer8||!ugUnified568.stamp||ugUnified568.stamp===offer8.stamp||ugUnified568.core565&&offer8.core565&&ugUnified568.core565===offer8.core565)?ugUnified568:null;
       if(savedRows689&&(savedRows689.owner!==ownerNow568||savedRows689.day!==dayNow568||
          savedRows689.goal!==goal||!savedRows689.rows.every(r=>
@@ -10623,7 +10626,6 @@ function undergroundProgress(data){
       const sorted689=order689?.length===rows.length&&unifiedRows568.every(r=>r.unified568&&order689.includes(r.bay));
       if(sorted689)unifiedRows568.sort((a,b)=>order689.indexOf(a.bay)-order689.indexOf(b.bay));
       const anyUnified568=unifiedRows568.some(r=>r.unified568);
-      const state709=ugRead709&&ugRead709.stamp===offer8?.stamp&&ugRead709.owner===ownerNow568&&ugRead709.day===dayNow568&&ugRead709.goal===goal?ugRead709.status:'';
       const uniBusy568=!anyUnified568&&(state709==='loading'||!!ugUnifiedTask568&&ugUnifiedTask568.stamp===offer8?.stamp);
       const hint709=state709==='empty'?'已核对好友列表 · 暂无可借好友':state709==='error'?'好友列表未加载完成 · 点「配好」重试':'自有队方案 · 自动配队时核对可借好友';
       const rowKey=JSON.stringify([!!savedOnly689,uniBusy568,state709,unified568?.sig,unifiedRows568.map(r=>[r.bay,r.team,r.value,r.floor,r.guest?.bonus,r.guest?.dex689,r.unified568])]);
@@ -15135,8 +15137,10 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     const list0=cloudLiveList566();
     if(!list0){
       if(readOnly689||ugUnifiedTask568)return null;
-      const same=ugRead709?.stamp===offer.stamp&&ugRead709.owner===offer.owner&&ugRead709.day===day&&ugRead709.goal===offer.goal;
-      if(same&&(ugRead709.status==='loading'||ugRead709.status==='error'))return null;
+      const same=ugRead709?.owner===offer.owner&&ugRead709.day===day&&ugRead709.goal===offer.goal;
+      if(same&&(ugRead709.status==='loading'||ugRead709.status==='error')){
+        ugRead709.stamp=offer.stamp;return null;
+      }
       const probe=ugRead709={stamp:offer.stamp,owner:offer.owner,goal:offer.goal,day,status:'loading'};
       const valid=()=>ugRead709===probe&&available()&&PCP.ugDate()===day&&bridgeOwner570()===offer.owner;
       readRoster709(valid,Date.now()+rosterWait709).then(list=>{
