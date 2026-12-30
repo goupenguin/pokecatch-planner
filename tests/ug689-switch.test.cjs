@@ -106,6 +106,20 @@ function measure(engine,cases,reps,validate=false){
 // The same proposal can be used to verify a visible editor and saved receipt.
 // Reordering a full main party must not mutate either of those inputs.
 const got=measure(current,rows,1,true);
+for(const n of [3,6,10]){
+  const rule=C.BOSSRULE.plain,legalTeam=team=>C.teamLegal(team,rule);
+  const opts={path:true,legalTeam};
+  const good=six(n),before=old(n);
+  const trial=measure(current,[{goal:good,start:before,opts:{rule:'plain'}}],1,true);
+  assert.equal(trial.checked,1);
+  assert.equal(trial.gestures,n);
+  assert.throws(()=>current.plan(before,good.with(1,'copy0'),members,rule,opts));
+  assert.throws(()=>current.plan(before,good.with(0,'f:L:0').with(1,'f:L:1'),members,rule,opts));
+  const mixed=before.with(1,'copy0');
+  const conflict=current.plan(mixed,good,members,rule,opts);
+  assert(conflict.length);
+  for(const op of conflict)assert(legalTeam(op.expected.filter(Boolean).map(u=>members.get(u))));
+}
 measure(current,rows.map(r=>({...r,start:Object.freeze(r.start.slice()),goal:Object.freeze(r.goal.slice())})),1,true);
 if(baseline){
   const old=measure(baseline,rows,1,true);
