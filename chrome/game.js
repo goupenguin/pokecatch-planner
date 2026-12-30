@@ -22745,77 +22745,117 @@ const now=Date.now();
     clearTimeout(notice75);
     notice75=setTimeout(()=>{status72='';const line=host72?.querySelector('[data-market-msg]');if(line)line.textContent=''},5500);
   }
-  let host72=null,pool72=null,root72=null,dirty72=true,lastM72=null,wake72=0;
+  let host72=null,pool72=null,root72=null,dirty72=false,wake72=0;
+  let wishKey72='',wishList72=new Set(),selector72='',paintTimer72=0;
   const cards72=new Map(),patch72=new Set();
-  function teardown72(){
-    stopPreview221();
-    if(timer75){clearInterval(timer75);timer75=0}
-    marketMO72.disconnect();report72=null;owner72='';stamp72='';retry72=0;host72?.closest?.('#screen-trade')?.removeAttribute('data-pcp-market72');host72?.remove();host72=null;root72=null;lastM72=null;dirty72=true;
+  function clearCards72(){
+    clearTimeout(paintTimer72);paintTimer72=0;
+    marketMO72.disconnect();root72=null;dirty72=false;wishKey72='';selector72='';wishList72.clear();
     for(const card of cards72.keys())card.removeAttribute('data-pcp-hard');
+    cards72.clear();patch72.clear();
+  }
+  function teardown72(){
+    stopPreview221();clearCards72();
+    if(timer75){clearInterval(timer75);timer75=0}
+    report72=null;owner72='';stamp72='';retry72=0;host72?.closest?.('#screen-trade')?.removeAttribute('data-pcp-market72');host72?.remove();host72=null;
     status72='';seenPrep72='';clearTimeout(notice75);
-    cards72.clear();patch72.clear();pool72?.terminate();pool72=null;
+    pool72?.terminate();pool72=null;
     if(job72){clearTimeout(job72.timer);job72=null}
     clearTimeout(wake72);wake72=0;
   }
+  // The native exchange keys a wish by form and colour. A boxed favourite
+  // only prevents sending that individual. It never creates a trade wish.
+  function track72(board){
+    const tab=board?.querySelector('.ot-tabs [data-ot-tab].on')?.dataset.otTab;
+    const snap=(tab===''||tab==='0'||tab==='1')&&!document.documentElement.hasAttribute('data-pcp-safe')&&snapshot20();
+    const owner=snap&&PCP.ugOwner(snap),colour=tab==='1'?1:0;
+    const keys=[];
+    if(owner)for(const w of snap.trade107?.wishes||[]){
+      if(Number.isSafeInteger(w?.id)&&w.id>0&&Boolean(w.shiny)===(colour===1))keys.push(w.id+':'+colour);
+    }
+    if(!keys.length){
+      if(root72)clearCards72();
+      return false;
+    }
+    const key=owner+'|'+keys.join(',');
+    if(board!==root72||wishKey72!==key){
+      clearCards72();root72=board;wishKey72=key;dirty72=true;
+      wishList72=new Set(keys);
+      // Select only the native groups and receive slots of these wishes.
+      selector72=[...wishList72].map(k=>{
+        const id=k.split(':')[0];
+        return 'button.ot-sp[data-k="'+k+'"],.ot-tile[data-oid] .ot-box.get img[data-id="'+id+'"]';
+      }).join(',');
+      marketMO72.observe(board,{childList:true,subtree:true,attributes:true,attributeFilter:['src','data-oid','data-k','data-id','data-n','class','hidden']});
+    }
+    return true;
+  }
   function changed72(records){
-    if(!records.length)return;
+    if(!records.length||!root72)return;
+    function collect(card){
+      if(card&&(cards72.has(card)||wishList72.has(card.dataset.k)||card.hasAttribute('data-oid')))patch72.add(card);
+    }
     for(const rec of records){
       if(dirty72)break;
       const t=rec.target;
       if(host72?.contains(t))continue;
       if(rec.type==='attributes'){
-        if(t.tagName!=='IMG'&&!t.matches('[data-oid],.ot-sp[data-k]'))continue;
-        const card=t.closest('[data-oid],.ot-sp[data-k]');if(card)patch72.add(card);
+        collect(cards72.has(t)?t:t.closest('[data-oid],.ot-sp[data-k]'));
         continue;
       }
       if(t.classList?.contains('ot-time')||t.hasAttribute?.('data-until'))continue;
       if(rec.addedNodes.length+rec.removedNodes.length>28){dirty72=true;break}
       for(const nodes of [rec.addedNodes,rec.removedNodes])for(const n of nodes){
         if(n.nodeType!==1)continue;
-        if(n.hasAttribute('data-oid')||n.matches('.ot-sp[data-k]'))patch72.add(n);
-        else if(n.classList.contains('ot-board')||n.querySelector('[data-oid],.ot-sp[data-k]'))dirty72=true;
-        else{const card=t.closest('[data-oid],.ot-sp[data-k]');if(card)patch72.add(card)}
+        if(n.hasAttribute('data-oid')||n.matches('.ot-sp[data-k]'))collect(n);
+        else if(n.classList.contains('ot-board')||n.querySelector(selector72))dirty72=true;
+        else collect(t.closest('[data-oid],.ot-sp[data-k]'));
       }
     }
-    if((dirty72||patch72.size)&&!wake72)wake72=setTimeout(()=>{wake72=0;refresh72()},180);
+    if((dirty72||patch72.size)&&!paintTimer72)paintTimer72=setTimeout(()=>{
+      paintTimer72=0;
+      const screen=ANNO&&screen72();
+      if(!track72(screen?.querySelector?.('#trade-root')))return;
+      if(isShiny75(screen)&&report72&&host72?.isConnected&&owner72===PCP.ugOwner(saveSnapshot)&&stamp72===marketStamp578(saveSnapshot))draw72(host72,report72);
+      else matches72(null,visible72());
+    },180);
   }
   const marketMO72=new NativeObserver(changed72);
-  function visible72(force=false){
-    const root=document.getElementById('trade-root'),m=report72;
-    if(!root||!m)return [];
-    if(root!==root72){
-      marketMO72.disconnect();root72=root;dirty72=true;
-      marketMO72.observe(root,{childList:true,subtree:true,attributes:true,attributeFilter:['src','data-oid','data-k','class']});
-    }
+  function visible72(){
+    const root=root72;
+    if(!root)return [];
     const mutations=marketMO72.mo.takeRecords();
     if(mutations.length)changed72(mutations);
-    const full=force||dirty72||m!==lastM72||patch72.size>32;
-    if(!full&&!patch72.size)return cards72.values();
-    function read(img){
-      const src=img.getAttribute('src');if(!src)return;
-      const id=Number(img.dataset.id)||parseInt(src.slice(src.lastIndexOf('/')+1),10);
-      if(!m.missingSet.has(id))return;
-      const group=img.closest('button.ot-sp[data-k]');
+    if(!dirty72&&!patch72.size)return cards72.values();
+    clearTimeout(paintTimer72);paintTimer72=0;
+    function read(node){
+      const group=node.matches('button.ot-sp[data-k]')?node:null;
+      const tile=group||node.closest('.ot-tile[data-oid]');
+      if(!tile||tile.matches('.own,.ot-gone,.done,[hidden]'))return;
+      if(group&&(!wishList72.has(group.dataset.k)||group.hasAttribute('data-n')&&!(+group.dataset.n>0)))return;
+      const get=tile.querySelector('.ot-box.get');
+      if(!get||get.classList.contains('any'))return;
+      const id=idOf(get),shiny=group?group.dataset.k===id+':1':shiny72(get);
+      if(!id||!wishList72.has(id+':'+(+shiny))||group&&group.dataset.k!==id+':'+(+shiny))return;
       if(group){
-        if(shiny72(group)&&(!force||group.getClientRects().length))cards72.set(group,{id,tile:group,group:true});
-        return;
+        if(!get.classList.contains('unknown')&&shiny!==shiny72(get))return;
+        cards72.set(tile,{id,shiny,tile,group:true,unknown:get.classList.contains('unknown')});return;
       }
-      const tile=img.closest('.ot-tile[data-oid]:not(.own):not(.ot-gone)');
-      if(!tile||force&&!tile.getClientRects().length)return;
-      const get=img.closest('.ot-box'),give=tile.querySelector('.ot-box.give');
-      if(!give||!shiny72(get)||get.classList.contains('any')||get.classList.contains('unknown'))return;
+      if(get.classList.contains('unknown'))return;
+      const give=tile.querySelector('.ot-box.give');
+      if(!give)return;
       const any=give.classList.contains('any'),want=any?0:idOf(give);
-      if(any||want)cards72.set(tile,{id,want,key:tile.dataset.oid,tile,any});
+      if(any||want)cards72.set(tile,{id,shiny,want,key:tile.dataset.oid,tile,any});
     }
-    if(full){
-      for(const tile of cards72.keys())if(tile.isConnected)tile.removeAttribute('data-pcp-hard');
+    if(dirty72||patch72.size>32){
+      for(const tile of cards72.keys())tile.removeAttribute('data-pcp-hard');
       cards72.clear();
-      for(const img of root.querySelectorAll('.ot-box.get img[src*="pokemon/"]'))read(img);
+      for(const node of root.querySelectorAll(selector72))read(node);
     }else for(const tile of patch72){
       if(cards72.delete(tile))tile.removeAttribute('data-pcp-hard');
-      if(root.contains(tile)){const img=tile.querySelector('.ot-box.get img[src*="pokemon/"]');if(img)read(img)}
+      if(root.contains(tile))read(tile);
     }
-    dirty72=false;patch72.clear();lastM72=m;
+    dirty72=false;patch72.clear();
     return cards72.values();
   }
   // The sorted stock belongs to one worker report. Reuse only within that report.
@@ -22835,11 +22875,12 @@ const now=Date.now();
   function matches72(m,live){
     const result=[];
     for(const v of live){
-      if(!v.tile.getClientRects().length)continue;
-      const hard=m.compare[v.id]?.hard&&m.missingSet.has(v.id);
-      if(!m.missingSet.has(v.id)){v.tile.removeAttribute('data-pcp-hard');continue}
-      const gap=m.familyGaps?.get(v.id);
-      const label=(hard?'缺闪 · '+(m.compare[v.id].cost8?.grade||'难抓'):'缺闪')+(gap>1?' · 族缺'+gap:'');
+      if(!v.tile.getClientRects().length){v.tile.removeAttribute('data-pcp-hard');continue}
+      const missing=v.shiny&&m?.missingSet.has(v.id);
+      const hard=missing&&m.compare[v.id]?.hard;
+      const gap=missing&&m.familyGaps?.get(v.id);
+      const label=(v.shiny?'异色心愿':'普通心愿')+(missing?' · 缺闪':'')+
+        (hard?' · '+(m.compare[v.id].cost8?.grade||'难抓'):'')+(gap>1?' · 族缺'+gap:'');
       if(v.tile.dataset.pcpHard!==label)v.tile.dataset.pcpHard=label;
       if(!hard)continue;
       if(v.group)continue; // A grouped card has no visible requested Pokémon.
@@ -23104,10 +23145,16 @@ const now=Date.now();
   let lastDraw72=0;
   function draw72(host,m){
     lastDraw72=Date.now();
+    track72(document.getElementById('trade-root'));
     const now=Date.now(),{result}=matches72(m,visible72());
 
     const notes=PCP.tradeNotes221(saveSnapshot.trade107?.offers,now);
-    const signature=[stamp72,notes.map(n=>n.text),result.slice(0,3).map(x=>x.key)].join('|');
+    const wished=new Map();
+    for(const card of cards72.values())if(card.shiny&&card.group&&card.tile.dataset.pcpHard){
+      wished.set(card.id,card);
+    }
+    const signature=[stamp72,notes.map(n=>n.text),result.slice(0,3).map(x=>x.key),
+      [...wished.values()].map(v=>v.id+':'+v.unknown)].join('|');
     if(host.dataset.key===signature)return;
     host.dataset.key=signature;
     const prior=preview221&&preview221.owner===m.owner&&preview221.stamp===stamp72?host.querySelector('[data-market-preview]'):null;
@@ -23123,9 +23170,10 @@ const now=Date.now();
     details.dataset.k='more';details.open=opened.has('more');
     const lateNotes566=notes.filter(n=>n.late);
     const lateWin566=lateNotes566.length&&lateNotes566.every(n=>n.winTxt&&n.winTxt===lateNotes566[0].winTxt)?lateNotes566[0].winTxt:'';
-    const title=lateNotes566.length?'高需求已满'+(lateWin566?' '+lateWin566:'承诺时长')+'，核对成交':best?'可核对 '+name72(best.id):'异色交换';
+    const title=lateNotes566.length?'高需求已满'+(lateWin566?' '+lateWin566:'承诺时长')+'，核对成交':best?'可核对 '+name72(best.id):wished.size?wished.size+' 种心愿有报价':'异色交换';
     const summary=add(details,'summary',title+' · 心愿 '+m.wishes.length+'/5');
     summary.style.cssText='cursor:pointer;color:#8df1da;line-height:32px;font-weight:650';
+    for(const v of wished.values())if(!v.unknown)add(details,'div',name72(v.id)+' · '+v.tile.dataset.pcpHard);
     for(const row of PCP.tradeQuota221(m.trade))add(details,'div',row);
     for(const n of notes)add(details,'div',name72(n.id)+' · '+n.text);
     add(details,'small',PCP.tradeRule221);
@@ -23143,7 +23191,7 @@ const now=Date.now();
   }
   onWin('pcp-mode8',()=>{bind75();window.__pcpBarRefresh?.()});
   const isShiny75=root=>!document.documentElement.hasAttribute('data-pcp-safe')&&!!root&&!!root.querySelector('#trade-root [data-ot-tab="1"].on');
-  let board75=null,tab75=null,timer75=0;
+  let board75=null,tab75=null,normal75=null,timer75=0;
   // Forecast on the game's own offer. Native controls and expiry stay intact.
   let clock409=0,band409=null;
   function hours409(board){
@@ -23232,17 +23280,21 @@ const now=Date.now();
     const board=root?.querySelector('#trade-root')||null;
     hours409(board);
     const tab=board?.querySelector('[data-ot-tab="1"]')||null;
-    const changed=board!==board75||tab!==tab75;
+    const normal=board?.querySelector('.ot-tabs [data-ot-tab=""],.ot-tabs [data-ot-tab="0"]')||null;
+    const changed=board!==board75||tab!==tab75||normal!==normal75;
     if(changed||!view75.active||!root){
-      view75.disconnect();board75=board;tab75=tab;
+      view75.disconnect();board75=board;tab75=tab;normal75=normal;
       if(root)view75.observe(root,{childList:true});
       if(board)view75.observe(board,{childList:true});
       if(tab)view75.observe(tab,{attributes:true,attributeFilter:['class']});
+      if(normal)view75.observe(normal,{attributes:true,attributeFilter:['class']});
     }
     if(!root||!isShiny75(root)){
       if(host72||job72||report72||pool72||timer75){autoPrep72='';teardown72()}
+      if(track72(board)&&dirty72)matches72(null,visible72());
       return;
     }
+    if(track72(board)&&dirty72)matches72(null,visible72());
     if(!host72?.isConnected||!report72||changed)refresh72();
   }
   function refresh72(){
@@ -23301,9 +23353,12 @@ const now=Date.now();
       if(res&&(res.minute!==Math.floor(Date.now()/60000)||res.daily?.until<=Date.now())){retry72=0;refresh72();return}
       if(saveSnapshot.trade107&&res?.trade&&JSON.stringify(PCP.tradeState107(saveSnapshot,{sp:TD.sp,market72:{tiers:TD.tiers}}))!==JSON.stringify(res.trade)){retry72=0;host.textContent="交换状态已变化，正在同步";refresh72();return}
       if(!res){host.textContent='报价未同步，稍后自动重试';retry72=Date.now()+30000;return}
-      report72={...res,owner,hard:new Set(res.missing.filter(id=>res.compare[id]?.hard)),by:new Map(res.rows.map(x=>[x.key,x])),missingSet:new Set(res.missing),eligibleSet:new Set(res.eligible)};stamp72=key;host.dataset.key='';
+      report72={...res,owner,missingSet:new Set(res.missing),eligibleSet:new Set(res.eligible)};stamp72=key;host.dataset.key='';
       report72.familyGaps=new Map();
-      for(const id of res.missing){if(report72.familyGaps.has(id))continue;const family=PCP.family8(TD.evo,id);const gap=family.filter(x=>report72.missingSet.has(x)).length;for(const x of family)report72.familyGaps.set(x,gap)}
+      for(const {id} of res.wishes)if(report72.missingSet.has(id)){
+        const family=PCP.family8(TD.evo,id);
+        report72.familyGaps.set(id,family.filter(x=>report72.missingSet.has(x)).length);
+      }
 
       if(host.isConnected)draw72(host,report72);
     }
@@ -23341,8 +23396,8 @@ const now=Date.now();
     #screen-trade #trade-root .ot-sp[data-k]{content-visibility:auto;contain-intrinsic-block-size:auto 121px}
     #screen-trade #trade-root .ot-sp[data-k] :is(.tglow,.sprbox,img,.shiny-ico){animation:none!important;filter:none!important;transition:none!important}
     #screen-trade #trade-root .ot-sp[data-k] .tglow{display:none}
-    #screen-trade [data-pcp-hard]{outline:2px solid #ffc35c;outline-offset:-2px;position:relative}
-    #screen-trade [data-pcp-hard]::after{content:attr(data-pcp-hard);position:absolute;left:3px;top:2px;z-index:2;padding:2px 4px;background:#382819;color:#ffd782;font:700 11px/1.4 system-ui;border-radius:5px;pointer-events:none}
+    #screen-trade [data-pcp-hard]{box-shadow:inset 0 0 0 2px #ffc35c,inset 0 -30px 24px -18px #ffc35c26}
+    #screen-trade [data-pcp-hard] .ot-cell-l{color:var(--warn,#ffcf74)}
     .ot-pickdlg .dc-head:has([data-pcp=want688]){flex-wrap:wrap;row-gap:6px}
     [data-pcp=want688]{display:flex;align-items:center;gap:6px;margin-left:auto;font:600 12px/1.2 system-ui;color:var(--text-2,#bfd3ee)}
     [data-pcp=want688]+.dc-sum{margin-left:4px}
@@ -23368,9 +23423,20 @@ const now=Date.now();
   (document.head||document.documentElement).append(style);
   onWin('pcp-save-ready',()=>{
     if(marks409.size||saveObject?.npc409?.length)orders409();
-    if(ANNO&&screen72())dialog428?.refresh();
+    if(ANNO&&screen72()){
+      dialog428?.refresh();
+      if(track72(document.getElementById('trade-root'))&&dirty72)matches72(null,visible72());
+    }
     if(!ANNO||!isShiny75(screen72()))return;
     if(owner72&&owner72!==PCP.ugOwner(saveSnapshot)){refresh72();return}
+    if(report72){
+      const live=saveSnapshot?.trade107?.wishes?.filter(w=>w.shiny)||[];
+      if(live.length!==report72.wishes.length||live.some((w,i)=>w.id!==report72.wishes[i].id)){
+        // Don't leave the previous count above a newly edited native list.
+        // Keep the worker cooldown when several changes arrive together.
+        refresh72();return;
+      }
+    }
     if(!wake72)wake72=setTimeout(()=>{wake72=0;refresh72()},450);
   });
   watchScreen('screen-trade',bind75,'.ot-link.on,.ot-tabs');

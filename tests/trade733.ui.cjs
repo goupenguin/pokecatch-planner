@@ -96,7 +96,8 @@ async function run(browser,width){
       assert.ok(all.length>1,'baseline should reproduce non-wish highlights');return;
     }
     await check([],'normal wish cannot match shiny');
-    await wish([[id,false],[sid,true]]);await check([sid+':1'],'shiny only');await overview.waitFor();
+    await wish([[id,false],[sid,true]]);await check([sid+':1'],'shiny only');
+    await overview.filter({hasText:'1 种心愿有报价 · 心愿 1/5'}).waitFor();
     await shot('shiny');
     const counted=await p.evaluate(()=>({
       saved:localStorage.getItem(real440.CONFIG.SAVE_KEY),writes:stats733.writes,
