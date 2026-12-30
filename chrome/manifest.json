@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Poke'Catch 规划器",
-  "version": "6.5.52",
-  "description": "联盟和能量方块按实际队员复用已核实的战斗，地下好友支援保留逐个站位复核。",
+  "version": "6.5.53",
+  "description": "地下四队按实际出发序号比较好友支援，确认页显示派出顺序。",
   "permissions": [
     "alarms",
     "storage",
