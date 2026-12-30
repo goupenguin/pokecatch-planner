@@ -2398,6 +2398,7 @@ function compareLend440(job,snap,roster,c,sh,rule){
       }
     }
     const finalists=[...ownTop,...finals];
+    const orders689=[[0,1,2],[0,2,1],[1,0,2],[1,2,0],[2,0,1],[2,1,0]];
     if(fixed689){
       const tested=new Set();
       // Order affects the deterministic shuffle. Recheck all six orders for
@@ -2406,7 +2407,7 @@ function compareLend440(job,snap,roster,c,sh,rule){
         const key=JSON.stringify(team.map(v=>v.u).sort());
         if(tested.has(key))continue;
         tested.add(key);
-        for(const [a,d,v] of [[0,1,2],[0,2,1],[1,0,2],[1,2,0],[2,0,1],[2,1,0]]){
+        for(const [a,d,v] of orders689){
           if(!a&&d===1&&!team.every((x,i)=>x===owned[i]))continue;
           finalists.push({team:[team[a],team[d],team[v]],m});
         }
@@ -2427,7 +2428,11 @@ function compareLend440(job,snap,roster,c,sh,rule){
         if(best)screen.push(best);
       }
     }
-    const reserves689=screen.sort(order).slice(0,3);
+    // The release of a card by another bay changes our available trios.
+    // Keep the same three shortlisted replacements. In a known local stream,
+    // check every seating, with the original placement winning exact ties.
+    const reserves689=screen.sort(order).slice(0,3).map(({team})=>fixed689?
+      orders689.map(([a,b,c])=>[team[a],team[b],team[c]]):[team]);
     // Screen only once. The 96-trial baseline is shared, while actual
     // battles and item draws use this departure's own stream.
     const forTurn=(turn,before,prior,measure=(team,bonus)=>score(team,bonus,true,turn))=>{
@@ -2461,12 +2466,16 @@ function compareLend440(job,snap,roster,c,sh,rule){
       const owned689=[];
       if(ownedSets){
         if(baseTeam!==ids)owned689.push({team:baseTeam,planned:before,after:baseline});
-        for(const row of reserves689){
-          if(late())return {none:1,budgetLimited:true};
-          const x=measure(row.team,0);
-          if(!x&&turns)return {none:1,budgetLimited:true};
-          if(x&&order({x},{x:before})<0&&x.value>=before.value)
-            owned689.push({team:row.team.map(m=>m.u),planned:before,after:x});
+        for(const arrangements of reserves689){
+          let best;
+          for(const team of arrangements){
+            if(late())return {none:1,budgetLimited:true};
+            const x=measure(team,0);
+            if(!x&&turns)return {none:1,budgetLimited:true};
+            if(x&&(!best||order({x},best)<0))best={team,x};
+          }
+          if(best&&order(best,{x:before})<0&&best.x.value>=before.value)
+            owned689.push({team:best.team.map(m=>m.u),planned:before,after:best.x});
         }
       }
       // Keep the previous options first, staying within 21 choices including the original.
