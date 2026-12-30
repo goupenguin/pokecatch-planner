@@ -49,6 +49,9 @@ function casinoStyle438(el){
 [data-game425=push] [data-plan574][hidden]{display:none!important}
 @media(min-width:621px) and (max-height:900px){
  [data-game425=push]{display:grid;grid-template-columns:minmax(300px,1.08fr) minmax(248px,1fr);align-items:center;gap:10px}
+ /* Reserve the dashboard's extra height. The game handles its own fitting
+    and hit testing whenever the surrounding stage changes size. */
+ #screen-casino[data-tab=push] [data-game425=push]~.cs-stagebox>.cs-scene{min-height:max(414px,calc(100svh - var(--topbar-h) - 210px - var(--cs-frame)))}
  [data-game425=push][data-expanded425]{display:block}
  [data-game425=push] [data-sky426]{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 }
@@ -71,12 +74,17 @@ function casinoStyle438(el){
   container:push510 / inline-size;display:grid!important;width:100%;
   grid-template-columns:minmax(116px,1.4fr) auto minmax(86px,1fr) auto;align-items:center
 }
+[data-game425=push] [data-push425][data-has-line474]:not([data-running425]){
+  grid-template-columns:minmax(116px,1fr) auto min(148px,calc(100% - 128px))
+}
+[data-receipt570] span{min-width:0;text-wrap:balance;word-break:keep-all;overflow-wrap:anywhere}
+[data-receipt570] button{flex:none}
 [data-push425] [data-go425]{grid-column:1/2}
 [data-push425] [data-stop425]{grid-column:2/3;min-width:56px!important}
 [data-push425] [data-line474]{grid-column:3/-1;display:flex;align-items:center;gap:6px;min-width:0}
 [data-game425=push] [data-line474] :is(select,button){min-height:40px!important}
 [data-push425] [data-note425]{grid-column:1/-1;width:100%;text-align:left!important;margin-top:2px}
-@container push510 (max-width:310px){
+@container push510 (max-width:279px){
   [data-game425=push] [data-push425][data-has-line474]{grid-template-columns:minmax(108px,1fr) auto auto}
   [data-push425] [data-go425]{grid-column:1/2}
   [data-push425] [data-stop425]{grid-column:2/4}
@@ -1056,8 +1064,8 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
     const modeTag=run?.smartTag582?' · '+run.smartTag582:'';
     const etaLine=run?
       '⏱ 剩 '+fmt(amount)+' 币 → 约 '+fmt(p.remainShots)+' 投 · 预计还需 '+p.etaText+'（回币 '+Math.round(p.returnRate*100)+'%'+modeTag+'）':
-      '⏱ 投完 '+fmt(amount)+' 币：约 '+fmt(p.remainShots)+' 投 · 预计 '+p.etaText+'（含预计回币 ~'+fmt(p.estReturnCoins)+'）';
-    const retParts=['🎁 预计 '+fmt(p.skyDrops)+' 次空投 / 实收约 '+p.estItems+' 件'];
+      '⏱ 投完 '+fmt(amount)+' 币约 '+fmt(p.remainShots)+' 投 · 预计 '+p.etaText+' · 约回 '+fmt(p.estReturnCoins)+' 币';
+    const retParts=['🎁 预计 '+fmt(p.skyDrops)+' 次空投，约 '+p.estItems+' 件'];
     if(p.estSellMoney>0)retParts.push('折现约 '+fmtMoney574(p.estSellMoney)+'（≈'+fmt(p.estSellCoinEq)+'币）');
     if(p.estHighGems>=0.1)retParts.push('紫/橙宝石约 '+p.estHighGems+' 颗');
     if(p.mega){
@@ -1086,8 +1094,9 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
     display425(go,'title',!r&&cap?'一键投光全部 '+amount+' 代币（含推回币，直到 <10 币）':label);
     display425(go,'disabled',r?!!(r.halt||waitingDone||r.pause&&r.wait):!manualReady||!!forecast?.blocked?.()||!cap);
     const txt=blocked?'扣款未确认，请重新进入推币机':r?line(r,r.halt||(r.pause?'已暂停':r.phase||'')):
-      message||(!manualReady?'请先关掉原生自动':amount===null?'正在读余额':!cap?'余额不足 10 代币':'已就绪 · 点击「一键投完所有」自动投光全部代币（含回币，胡地进化石上台自动暂停）');
+      message||(!manualReady?'请先关掉原生自动':amount===null?'正在读余额':!cap?'余额不足 10 代币':'回币会继续投，胡地进化石上台时自动暂停');
     if(note.textContent!==txt)note.textContent=txt;
+    display425(note,'hidden',!!(message&&settled?.summary?.isConnected&&txt===message&&message.startsWith(settled.text)));
     renderPlan574();
   }
   function confirmed570(r){
@@ -1102,7 +1111,8 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
       const netTxt=net>0?'净赚 +'+net+' 币':net<0?'净花 '+(-net)+' 币':'持平';
       result='回 '+back+'（回币率 '+Math.round(back*100/spent)+'%）· '+netTxt;
     }
-    display425(span,'textContent','🧾 本局小结 · 投 '+r.done+' 枚 · 扣 '+spent+' · '+result+r.elapsed570);
+    const title=settled?.run===r?settled.text:'本局小结';
+    display425(span,'textContent','🧾 '+title+' · 投 '+r.done+' 枚 · 扣 '+spent+' · '+result+r.elapsed570);
   }
   function line(r,prefix){
     const coins=r.recycle?('已投 '+r.done+' 枚（剩 '+Math.max(0,amount||0)+' 币）'):('已投 '+r.done+'/'+r.limit+' 枚');
@@ -1127,7 +1137,7 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
         run.elapsed570=run.startedAt?(' · 用时 '+fmtEta574((performance.now()-run.startedAt)/1000)):'';
         let pill=el.querySelector('[data-receipt570]');
         if(!pill){
-          pill=document.createElement('div');pill.dataset.receipt570='1';
+          pill=document.createElement('div');pill.dataset.receipt570='1';pill.setAttribute('role','status');
           pill.style.cssText='grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:4px;padding:4px 8px;border-radius:8px;background:#132a3c;border:1px solid #356785;color:#c9ebff;font:600 12px/1.35 system-ui;font-variant-numeric:tabular-nums';
           el.append(pill);
         }
@@ -1135,7 +1145,8 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
         const span=document.createElement('span');
         const x=document.createElement('button');x.type='button';x.textContent='×';x.setAttribute('aria-label','关闭小结');
         x.style.cssText='min-width:24px!important;min-height:24px!important;padding:0 6px!important;border-radius:6px;background:transparent;color:#9fc0db;border:1px solid #345670;cursor:pointer';
-        x.onclick=()=>pill.remove();
+        if(settled)settled.summary=pill;
+        x.onclick=()=>{pill.remove();if(settled?.summary===pill)settled.summary=null;note.hidden=false};
         pill.append(span,x);summary570(run);
       }
     }
