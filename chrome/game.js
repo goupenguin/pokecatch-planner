@@ -932,9 +932,13 @@ function clientSource558(){
 }
 // Optional public signal in game builds exposing Cloud. Never infer the
 // egg resolver from account or sync status, and never query game services.
-function eggSource422(s){
-  if(s&&typeof s.eggServer!=='boolean'){
-    try{if((window.wrappedJSObject?.Cloud||window.Cloud)?.eggServer===true)s.eggServer=true}catch(err){swallow588('save.eggServer',err)}
+function eggSource422(s,live=false){
+  if(s&&(live||typeof s.eggServer!=='boolean')){
+    try{
+      const flag=(window.wrappedJSObject?.Cloud||window.Cloud)?.eggServer;
+      if(live)return typeof flag==='boolean'&&flag!==!!s.eggServer?{...s,eggServer:flag}:s;
+      if(flag===true)s.eggServer=true;
+    }catch(err){swallow588('save.eggServer',err)}
   }
   return s;
 }
@@ -3555,7 +3559,7 @@ loadDataOnce('wild').then(data=>{
   const refresh=PCP.pichu.mount(()=>saveSnapshot,data.key,dead,(eggOnly=false)=>{
     const raw=rawSave();
     if(!raw)return eggOnly?null:saveSnapshot;
-    if(raw===saveRaw&&saveApplied===saveSequence)return saveSnapshot;
+    if(raw===saveRaw&&saveApplied===saveSequence)return eggOnly?eggSource422(saveSnapshot,true):saveSnapshot;
     try{
       const obj=JSON.parse(raw);
       // These fields are not packed by SaveWire. Avoid decoding the box on every held berry.

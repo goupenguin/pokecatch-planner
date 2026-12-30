@@ -53,7 +53,7 @@ async function confirm(browser,engine,w,h){
           case 'empty':S.items['belue-berry']=0;G.save();break;
           case 'refill':S.items['belue-berry']=1;G.save();break;
           case 'cancel':close();break;
-          case 'reopen':close();button().click();break;
+          case 'reopen':close();button().click();d.dispatchEvent(new Event('cancel'));break;
           case 'escape':d.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));break;
           case 'pagehide':window.dispatchEvent(new Event('pagehide'));break;
           case 'return':screen.classList.remove('active');refresh710();screen.classList.add('active');refresh710();break;
@@ -92,11 +92,55 @@ async function confirm(browser,engine,w,h){
     assert.deepEqual(p.errors,[]);
   }finally{await p.close()}
 }
+async function hold(browser,engine){
+  const p=await fixture(browser);
+  try{
+    const counts={};
+    for(const test of ['parent','stock','owner','server','return','miss','cancel','hidden','release','unchanged']){
+      await p.evaluate(()=>{window.Cloud.eggServer=false;start712(180)});
+      const b=p.locator('#pen-berries [data-berry="berry-oran"]');
+      await b.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+      const box=await b.boundingBox();
+      await p.mouse.move(box.x+box.width/2,box.y+box.height/2);
+      await p.mouse.down();
+      await p.evaluate(test=>{
+        const G=client633.Game,S=G.S,screen=document.querySelector('#screen-pension');
+        if(state710()[1]!==99)throw Error('first native item was not consumed');
+        switch(test){
+          case 'stock':S.items['belue-berry']--;G.save();break;
+          case 'parent':S.pension.mons[1].mon.uid+='x';G.save();break;
+          case 'owner':S.trainer.id++;G.save();break;
+          case 'server':window.Cloud.eggServer=true;break;
+          case 'return':screen.classList.remove('active');refresh710();screen.classList.add('active');refresh710();break;
+          case 'miss':window.inject712=JSON.stringify({...saved633(),items:{...S.items,'berry-oran':100}});break;
+          case 'cancel':window.dispatchEvent(new PointerEvent('pointercancel'));break;
+          case 'hidden':window.dispatchEvent(new Event('pagehide'));break;
+        }
+      },test);
+      if(test==='release')await p.mouse.up();
+      await p.waitForTimeout(520);
+      if(test!=='release')await p.mouse.up();
+      counts[test]=await p.evaluate(test=>{
+        const G=client633.Game;
+        if(test==='owner'){G.S.trainer.id--;G.save()}
+        delete window.inject712;
+        return 100-state710()[1];
+      },test);
+    }
+    console.log(old?'BASELINE hold':'CHECK hold',engine,JSON.stringify(counts));
+    if(old)assert(counts.parent>1&&counts.stock>1&&counts.return>1);
+    else for(const [test,n] of Object.entries(counts))assert(test==='unchanged'?n>=2:n===1,test+' '+n);
+    assert.deepEqual(p.errors,[]);
+  }finally{await p.close()}
+}
 module.exports={fixture,old,reader712,source};
 if(require.main===module)(async()=>{
   for(const name of process.env.ENGINE407?[process.env.ENGINE407]:['chromium','firefox']){
     const b=await pw[name].launch({headless:true});
-    try{for(const [w,h] of old?[[390,844]]:[[390,844],[820,1180],[1280,800]])await confirm(b,name,w,h)}
+    try{
+      for(const [w,h] of old?[[390,844]]:[[390,844],[820,1180],[1280,800]])await confirm(b,name,w,h);
+      await hold(b,name);
+    }
     finally{await b.close()}
   }
 })().catch(e=>{console.error(e);process.exitCode=1});
