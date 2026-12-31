@@ -12010,10 +12010,16 @@ async function showPubBanner(){const el=document.getElementById('pubbanner');if(
       const download=ready?'':' <a href="'+href+'" target="_blank" rel="noopener noreferrer">'+label+'</a>';
       const reload=script||nightly?'':' <button type="button" id="reload431">重新加载</button>';
       const note=typeof u.summary==='string'&&u.summary?'<small>'+esc(u.summary.slice(0,112))+'</small>':'';
-      html='<div class="pubban" role="status">运行中 v'+esc(cur)+' → <b>v'+esc(ready?disk:u.version)+'</b>'+download+reload+retryBtn+
-        note+'<small>'+hint+(error?' '+error:'')+'</small></div>';
-    }else if(error)html='<div class="pubban" role="status">更新'+error+retryBtn+'</div>';
-    if(el.innerHTML!==html)el.innerHTML=html;
+      html='<div class="pubban" role="status"><span>运行中 v'+esc(cur)+' → <b>v'+esc(ready?disk:u.version)+'</b></span>'+download+reload+retryBtn+
+        '<details><summary>更新说明</summary>'+note+'<small>'+hint+(error?' '+error:'')+'</small></details></div>';
+    }else if(error)html='<div class="pubban pub-retry767" role="status"><span>更新检查 · '+error+'</span>'+retryBtn+'</div>';
+    // A storage event for the same version must not close the instructions.
+    if(el._pub767!==html||(html&&!el.firstChild)){
+      el.innerHTML=html;el._pub767=html;
+    }else{
+      const retry=el.querySelector?.('#retry-pub431');
+      if(retry?.disabled){retry.disabled=false;retry.textContent='立即重试'}
+    }
     el.hidden=!html;
   }catch(e){report588('version.read',e)}}
 try{(window.browser||window.chrome).storage.onChanged.addListener((changes,area)=>{if(area==='local'&&(changes.pcpPubUpdate||changes.pcpPubError||changes.pcpPubErrorReason))showPubBanner()})}catch(e){report588('version.listen',e)}
