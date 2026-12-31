@@ -14,9 +14,11 @@ async function probe(page,unused,kind){
  const before=await read();
  assert.equal(await btn.textContent(),'黄线 '+yellow+' 级');
  const rect=await btn.boundingBox();assert(rect.height>=32&&rect.x>=0&&rect.x+rect.width<=page.viewportSize().width);
- for(const expected of [true,false,true]){
+ const orange=[99,96,91,84,78,72][rank];
+ for(const expected of ['orange','red','yellow','orange','red']){
    await btn.tap();
-   assert.equal(await btn.textContent(),expected?(red?'红线 '+red+' 级':'红线 · 可一键喂糖'):'黄线 '+yellow+' 级');
+   assert.equal(await btn.getAttribute('data-mode'),expected);
+   assert.equal(await btn.textContent(),expected==='orange'?'橙线 '+orange+' 级':expected==='red'?(red?'红线 '+red+' 级':'红线 · 可一键喂糖'):'黄线 '+yellow+' 级');
    assert.deepEqual(await read(),before);
    assert(await action.isEnabled());
  }

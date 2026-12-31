@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|FEED759|喂糖 橙线 黄线 红线 神奇糖 等级 预留 队伍 倒计时 悬浮条|chrome/game.js chrome/calc.js|tests/feed759.test.cjs tests/feed759.ui.cjs tests/feed759-installed.ui.cjs tests/vx648-team-redline.ui.cjs tests/feed714.ui.cjs QA-FEED759.md|
 |NIGHT689-Z|夜算 预计算 批量读取 经验 占用 糖厂 方块|chrome/game.js chrome/grad-view403.js|tests/night689-read.test.cjs tests/night689.test.cjs QA-NIGHT689-Z.md|
 |NIGHT689-Y|次日 预计算 夜间 升级 重复 进度 糖厂 方块 地下 对战塔|chrome/idle416.js chrome/grad-view403.js|tests/idle416.test.cjs tests/night689.test.cjs QA-NIGHT689-Y.md|
 |UG762|地下 双队 重排 候补 站位 晶洞 备选|chrome/compute.js chrome/calc.js chrome/core.js chrome/app.js chrome/game.js|tests/ug762-pairs.test.cjs tests/ug762-pairs.official.cjs tests/ug762-pairs.ui.cjs QA-UG762.md|

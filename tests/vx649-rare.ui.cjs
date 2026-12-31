@@ -22,6 +22,7 @@ function prepare(kind){
    if(kind==='invalid')result[rare]='false';
    if(kind==='reserve')result['pcpReserve429-'+owner]=25;
    if(kind==='line')result['pcpCardLine615-'+owner]='red';
+   if(kind==='orange')result['pcpCardLine615-'+owner]='orange';
    if(kind==='rejected')throw Error('offline setting unavailable');
    if(kind==='cancel')await new Promise(resolve=>{t.release=resolve});
   }
@@ -53,5 +54,5 @@ async function probe(page,unused,kind){
 }
 (async()=>{
  const kinds=process.argv.slice(3);
- for(const k of kinds.length?kinds:['toggle','reserve','line','invalid','rejected','cancel','same'])await run(k,{prepare,probe});
+ for(const k of kinds.length?kinds:['toggle','reserve','line','orange','invalid','rejected','cancel','same'])await run(k,{prepare,probe});
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -10,7 +10,7 @@ const feed='[data-pcp="feed503"]',redBtn='.dc-head [data-pcp=candy-green]';
 const big='exp-candy-big',xl='exp-candy-xl',small='exp-candy-s',rare='rare-candy';
 const width=+(process.env.WIDTH714||390),height=({390:844,820:1180,1280:800})[width];
 async function run(b,engine,name){
-  const red=name==='red',line=red?89:79,numeric=name==='numeric',plain=name==='plain';
+  const red=name==='red',orange=name==='orange',line=red?89:orange?84:79,numeric=name==='numeric',plain=name==='plain';
   const stopAt=name==='reserve'?6:2;
   const cfg={engine,width,height,hasTouch:true,boxCount:1544,distinctBox:true,plainJson:plain,numericUids:numeric,
     slot1Lv:line-1,slot1Rank:3,slot1XpGap:810000*3+202500,
@@ -65,8 +65,9 @@ async function run(b,engine,name){
     },{stopAt,red});
     await p.locator('#team-slots > .slot').nth(1).tap();
     await p.locator(feed+':enabled').waitFor();
+    if(!baseline&&(red||orange))await p.locator(redBtn).tap();
     if(red)await p.locator(redBtn).tap();
-    await p.waitForFunction(({redBtn,red})=>document.querySelector(redBtn)?.dataset.mode===(red?'red':'yellow'),{redBtn,red});
+    await p.waitForFunction(({redBtn,mode})=>document.querySelector(redBtn)?.dataset.mode===mode,{redBtn,mode:red?'red':orange?'orange':'yellow'});
     const before=await read();
     assert.equal(before.lv,line-1);
     assert.equal(before.gap,cfg.slot1XpGap,'fixture must match the loaded region');
@@ -168,7 +169,9 @@ async function run(b,engine,name){
   for(const engine of process.env.ENGINE407?[process.env.ENGINE407]:['chromium','firefox']){
     const b=await pw[engine].launch({headless:true});
     try{
-      for(const name of (process.env.CASE714||'yellow,red,reserve,no-rare,natural,numeric,plain,moved,owner,changed,factory,gone,stock,rare-stock,empty,variant,rank,delayed,replace-count,cancel-wait,timeout').split(','))await run(b,engine,name);
+      for(const name of (process.env.CASE714||'yellow,orange,red,reserve,no-rare,natural,numeric,plain,moved,owner,changed,factory,gone,stock,rare-stock,empty,variant,rank,delayed,replace-count,cancel-wait,timeout').split(',')){
+        if(!(baseline&&name==='orange'))await run(b,engine,name);
+      }
     }finally{await b.close()}
   }
 })().catch(e=>{console.error(e);process.exitCode=1});
