@@ -13,6 +13,7 @@
 |STAT735|0.6.40 宝石 升阶 选属性 阿尔宙斯 请假王 种族值|chrome/core.js chrome/calc.js chrome/combat-core569.js chrome/game.js chrome/tower.js chrome/view140.js chrome/graduation403.js|tests/stats735.test.cjs tests/gems735.test.cjs tests/choice735.test.cjs tests/gems735.ui.cjs tests/bag726.official.cjs QA-STAT735.md|
 |NIGHT-UG689-ROUTE|地下 对战塔 换日 经验 中断 进度 夜间|chrome/idle416.js chrome/game.js chrome/cache.js chrome/worker.js chrome/evtworker.js chrome/tower.js chrome/vx570-ui.js|tests/night689-route.test.cjs tests/night689-route.ui.cjs tests/night689-status.ui.cjs QA-NIGHT-UG689-ROUTE.md|
 |UG689-R|地下 产出 顺序 石板 换日 快筛 精算 性能 0.6.40|chrome/compute.js chrome/calc.js|tests/ug689-yield.test.cjs tests/ug689-grid.test.cjs tests/clock483.test.cjs QA-UG689-R.md|
+|FLOW693|PLAN693 连续 喂糖 升阶 拖队 派遣 换队 捕获 交换 心愿|chrome/game.js|tests/flow693.live.cjs tests/boss677.browser-fixture.cjs tests/boss677.chrome.cjs tests/away690.live.cjs QA-FLOW693.md|
 |REL78|6.5.78 夜间 饲育屋 双蛋 交换 确认 安卓|chrome/game.js chrome/pichu.js chrome/grad-view403.js chrome/idle416.js|QA-REL78.md QA-NIGHT-UG689.md QA-PEN734.md QA-TRADE733.md QA-FF682-R.md|
 |PEN734|0.6.40 饲育屋 培育屋 寄养 辅助 百变怪 双蛋 经验 果汁 领回|chrome/app.js chrome/core.js chrome/pichu.js chrome/game.js|tests/pen734.official.cjs tests/pen734.ui.cjs QA-PEN734.md|
 |NIGHT-UG689|次日 夜间 巴黎 换日 静默 糖厂 方块 低电|chrome/idle416.js chrome/grad-view403.js chrome/evtworker.js chrome/game.js chrome/core.js chrome/app.js chrome/view140.js|tests/night689.test.cjs tests/night689.ui.cjs tests/night689-script.ui.cjs tests/idle707-rest.test.cjs QA-NIGHT-UG689.md|

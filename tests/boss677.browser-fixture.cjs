@@ -86,9 +86,9 @@ async function battle({ticks,seed,change,live,packed,runtime,account,auto685}){
   document.querySelector('#screen-adventure').classList.add('active');
   Object.defineProperty(a.App,'current',{get:()=> 'adventure',configurable:true});
 }
-function document677({mode='5',live=false,retry=false,script=false,abort=false,packed=false,runtime=false,account=false,plain=false,auto685=false,chroma=false,berry=false,midPity=false}={}){
+function document677({mode='5',live=false,retry=false,script=false,abort=false,packed=false,runtime=false,account=false,plain=false,auto685=false,chroma=false,berry=false,midPity=false}={},prepare){
   if(runtime)assert(live,'the startup test requires real elapsed time');
-  const {make}=official(),sim=worker();
+  const {make,A}=official(),sim=worker();
   const seed=make({at:Date.now()-5000,tries:midPity?389:live&&!plain?820:0,chroma}),ticks=[];
   if(berry)seed.buffs.capture={key:'golden-razz-berry',until:Date.now()+23000};
   const modern=selected.id==='0640';
@@ -106,6 +106,7 @@ function document677({mode='5',live=false,retry=false,script=false,abort=false,p
     if(d.elapsed&&(!retry||ticks.length===1)){ticks.push(tick);break}
   }
   if(!live)assert.equal(ticks.length,retry?2:1);
+  if(prepare){assert(runtime&&live);prepare(seed,A)}
   return '<!doctype html><html lang="fr" class="px"><meta charset=utf-8><style>'+css+'</style><body>'+shell+
     '<script>('+settings+')('+JSON.stringify(selected.build)+')</script><script src="'+gameFile+'"></script><script>('+battle+')('+JSON.stringify({seed,ticks,change:abort,live,packed,runtime,account,auto685})+')</script>'+
     (script?'<script src="/fixture.js"></script>':'')+'</body></html>';
