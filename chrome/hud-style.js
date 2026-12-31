@@ -291,4 +291,21 @@ html[data-pcp-waiting] [data-pcp=minbar].mini{outline:2px solid #ffcd73}
   [data-pcp=minbar][data-mode].mini[data-event416] .pcp-mini-copy{gap:0}
 }
 [data-pcp=minbar][data-mode] .guide107{display:flex;flex-direction:column;align-items:flex-start;box-sizing:border-box;width:100%;order:-5;gap:3px;border:1px solid #295454;background:#133238;border-radius:10px;color:#8de9d6;padding:7px 10px;font:650 13px/1.4 system-ui;overflow-wrap:anywhere;white-space:normal}
-[data-pcp=minbar][data-mode] .guide107 small{font:500 12px/1.4 system-ui;color:#c2d8e2}`;
+[data-pcp=minbar][data-mode] .guide107 small{font:500 12px/1.4 system-ui;color:#c2d8e2}
+/* Only planner-owned inserts. Never restyle a game button or the friends menu. */
+html[data-pcp-inst] :is([data-pcp-slot600="pension-eta"],[data-pcp="eggs171"],[data-pcp="training-fold"]){
+  box-sizing:border-box;border:1px solid #344a65!important;border-radius:12px!important;
+  background:#162235!important;color:#eef5ff!important;box-shadow:none!important;font-variant-numeric:tabular-nums
+}
+html[data-pcp-inst] [data-pcp-slot600="pension-eta"]{
+  padding:7px 10px!important;line-height:1.5!important
+}
+html[data-pcp-inst] [data-pcp-pen-actions678]>button{
+  min-height:38px!important;border-radius:9px!important;line-height:1.4!important;
+  font:600 13px/1.4 system-ui,sans-serif!important;white-space:normal;flex:1 1 auto;max-width:100%
+}
+html[data-pcp-inst] [data-pcp-pen-actions678]>button:disabled{color:#b1bfd3!important;background:#202f44!important}
+html[data-pcp-inst] [data-pcp-pen-pair730]{padding:7px 9px;border-radius:8px;background:#112e38;color:#b0f1e5;font-size:13px!important}
+html[data-pcp-inst] [data-pcp="nav408"] button[aria-expanded=true]{background:#193f46;color:#99eada}
+html[data-pcp-inst] :is([data-pcp="nav408"],[data-pcp="minbar"],[data-pcp-pen-actions678]) button:focus-visible{outline:2px solid #91eddd;outline-offset:-2px}
+`;

@@ -8644,7 +8644,7 @@ function breed(){const B=D.breed,x=SNAP.pen734;const now=Date.now();
   const nest=PCP.pichu.clutch767(view);
   const held=SNAP.eggs?.length||0,capacity=x?.eggs??SNAP.incubators;
   const aides=x?.aid.map(a=>`<span class="aid767">${sprImg(a.id,a.shiny,'ag-face')}<span>${a.shiny?'✨ ':''}${esc(nm(a.id))} ${a.rank} 阶${a.until>now?'<small>北京时间 '+esc(BJ(a.until))+' 可领回</small>':''}</span></span>`).join('');
-  const state=x?`<div class="pen-stats767"><span>异色概率<b>×${x.mult}</b></span><span>双蛋<b>${x.twin}%</b></span><span>新蛋孵化<b>${x.hatch} 分钟</b></span></div>
+  const state=x?`<div class="pen-stats767"><span>异色倍率<b>×${x.mult}</b></span><span>双蛋<b>${x.twin}%</b></span><span>新蛋孵化<b>${x.hatch} 分钟</b></span></div>
     <div class="pen-aids767"><span>辅助 ${x.aid.length}/${x.open}</span>${aides||'空闲'}</div>
     ${x.returning?'<p>'+PCP.penReturn749(x)+'</p>':''}
     ${x.autoFruit?'<p>谢米每 '+x.autoFruit+' 分钟检查用果</p>':''}
@@ -9411,7 +9411,7 @@ function berryCard(){const L=berryStates(SNAP);const bx=SNAP.belue||0;
     <td><span class="pips${x.full?'':' low'}">${Array.from({length:x.max},(_,i)=>`<i class="${i<Math.round(x.stacks)?'on':''}"></i>`).join('')}</span> 约 ${x.stacks.toFixed(1)} / ${x.max} 层${x.full?' <span class="pill ok">暂不能续</span>':' <span class="pill new">可续 '+Math.floor(x.gain/60000)+' 分钟</span>'}</td></tr>`}).join('');
   return `<section class="card"><h3>🫐 树果续期提醒</h3><p class="sub">同种树果每颗最多续 60 分钟，剩余 7 小时 55 分及以下可续，最多叠到 8 小时。同类换果会重置为 1 小时。此处只提醒。</p>
   <table><tr><th>树果</th><th>剩余时间</th><th>叠加层数</th></tr>${rows||'<tr><td colspan=3>现在没有生效中的树果加成</td></tr>'}</table>
-  <p><img class="icn" src="${itemUrl('belue-berry')}" alt="">培育屋靛莓果（提高异色蛋几率）：已叠 <b>${bx}</b> / ${BERRY.belueMax} 层${bx<BERRY.belueMax?'，还没叠满':''}。<small class="sub">靛莓果是按窝算的叠加，没有倒计时。</small></p></section>`}
+  <p><img class="icn" src="${itemUrl('belue-berry')}" alt="">培育屋靛莓果（提高异色蛋几率）：已叠 <b>${bx}</b> / ${BERRY.belueMax} 层${bx<BERRY.belueMax?'，还没叠满':''}。<small class="sub">每颗蛋消耗一层，双蛋消耗两层。只有一层时给第一颗，没有倒计时。</small></p></section>`}
 let BBDIS={};try{BBDIS=JSON.parse(localStorage.getItem('pcp-bbdis')||'{}')||{}}catch(e){report588('berry.read',e)}
 // Skip unchanged DOM writes so visible controls retain focus.
 const bannerHTML442=new WeakMap();
@@ -10003,6 +10003,14 @@ function refreshMark220(){
     el._mark220=mark;
   }
 }
+// Navigation keeps the text label and a single button target.
+const groupPaths767={
+  home:'M4 5h16v16H4zM4 10h16M8 3v4m8-4v4m-8 8 3 3 5-5',
+  lv:'M4 19V9m5 10V4m5 15v-7m5 7V7M3 21h18',
+  dex:'M6 3h13a1 1 0 0 1 1 1v16H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM4 18a2 2 0 0 1 2-2h14M9 7h7m-7 4h4',
+  farm:'M12 2a10 10 0 1 1 0 20 10 10 0 1 1 0-20ZM16 8l-2.5 5.5L8 16l2.5-5.5Z',
+  rem:'M3 6h3m4 0h11M3 12h11m4 0h3M3 18h3m4 0h11M6 6a2 2 0 1 0 4 0 2 2 0 1 0-4 0M14 12a2 2 0 1 0 4 0 2 2 0 1 0-4 0M6 18a2 2 0 1 0 4 0 2 2 0 1 0-4 0'
+};
 function navHtml(subOnly=false){
   const group=group2111(TAB);
   const kalosDone=!!SNAP?.story?.badges?.includes('Maître Kalos');
@@ -10012,7 +10020,8 @@ function navHtml(subOnly=false){
   const sub=group[2].map(k=>btn(k,short[k]||TABLABEL[k],isSubOn(k),TABLABEL[k])).join('');
   const rail=group[2].length>1?'<div class="subtabs" data-group86="'+group[0]+'" style="--nav-count699:'+group[2].length+'">'+sub+'</div>':'';
   if(subOnly)return rail;
-  const main=GROUPS.map(g=>btn(g[0],g[1],g===group,g[1],g[0]==='home'?'<span data-ug-mark></span>':'')).join('');
+  const icon=k=>'<svg aria-hidden="true" focusable="false" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="'+groupPaths767[k]+'"/></svg>';
+  const main=GROUPS.map(g=>btn(g[0],icon(g[0])+g[1],g===group,g[1],g[0]==='home'?'<span data-ug-mark></span>':'')).join('');
   return '<div class="main-tabs">'+main+'</div>'+rail;
 }
 pcpAppBus588.on(document,'click',e=>{
@@ -11329,7 +11338,7 @@ function paintMain(html,same){
     home:/^$/,gain:/收获|新抓到|经验/,rem:/提醒|显示/,
     story:/战斗|推荐|补级/,bosses:/关都|城都|丰缘|神奥|合众|卡洛斯/,raids:/传说超级|章节超级|世界首领/,bloc:/方块|配队/,
     candy:/工厂|理论/,tower:/对战塔|纪录/,ug:/地下|派|剩余|主题|最强/,lv:/培养|路线|属性/,giant:/练级|前十/,
-    farm:/刷钱|刷糖|技巧|地点/,breed:/异色|现在的蛋|皮丘/,
+    farm:/刷钱|刷糖|技巧|地点/,breed:/现在的蛋|皮丘/,
     wild:/^$/,box:/宝可梦/
   };
   const links=[];
@@ -11856,7 +11865,8 @@ function setSnap(s,src){if(!s||!s.mons)return;if(!dataReady){pendingSnap={s,src}
   // VX572/578：非基本面变动（仅金币/经验/战斗计数/背包掉落，!calcChanged）在重计算规划页、盒子及饲育屋蛋数不变时直接跳过重排与 900 怪遍历
   const breedChanged749=SNAP&&TAB==='breed'&&(SNAP.eggLaid!==s.eggLaid||SNAP.belue!==s.belue||
     SNAP.pen734?.autoBelueFrom!==s.pen734?.autoBelueFrom||
-    s.pen734?.autoBelueFrom&&SNAP.items?.['belue-berry']!==s.items?.['belue-berry']||
+    SNAP.items?.['belue-berry']!==s.items?.['belue-berry']||
+    !!SNAP.eggWait165!==!!s.eggWait165||!!SNAP.eggEstimated165!==!!s.eggEstimated165||
     JSON.stringify(SNAP.pen734?.aid)!==JSON.stringify(s.pen734?.aid)||
     JSON.stringify(SNAP.eggs||[])!==JSON.stringify(s.eggs||[]));
   const idlePanel583=Date.now()-lastPanelInput583>=180000;

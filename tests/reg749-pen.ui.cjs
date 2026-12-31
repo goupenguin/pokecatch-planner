@@ -63,7 +63,7 @@ async function compare(browser,w,h){
     };
   });
   const states=[
-   ['basic',{shiny:false}],['shiny',{}],['spiky',{serial:252}],['twins',{helperId:242,serial:252}],['mixed',{helperId:242,mixed:true,serial:252}],
+   ['basic',{shiny:false}],['shiny',{}],['spiky',{serial:252}],['twins',{helperId:242,serial:252}],['twinStock',{helperId:242,serial:252,stock:2}],['mixed',{helperId:242,mixed:true,serial:252}],
    ['auto',{helperId:492,stock:0}],['stock',{helperId:492,stock:4}],['spent',{helperId:492,stock:0}],['silent0',{helperId:492,serial:0}],['silent1',{helperId:492,serial:0,stock:1}],['silent8',{helperId:492,serial:0,stock:8}],
    ['helperOff',{}],['server',{server:true}],['local',{}],['coins',{coins:1}],['pending',{occupied:true,server:true}],['ordinary',{occupied:true,server:true,confirmed:0}],
    ['resolved',{occupied:true,server:true,confirmed:1}],['resolvedOff',{occupied:true,confirmed:1}],['recordLost',{occupied:true}],['removed',{missing:true}],['owner',{owner:634}],['again',{}]
@@ -103,6 +103,12 @@ async function compare(browser,w,h){
       overflow:el.clientWidth>0&&el.scrollWidth>el.clientWidth+1
     });
     const native=await box.evaluate(read),panel=await pane.evaluate(read);
+    if(label==='twinStock'||label==='twins'){
+      for(const c of [box,p.locator('.pen-now767')]){
+        const fruit=await c.locator('.nest-title767').textContent();
+        if(!fruit.includes('背包 '+(option.stock||0)+' 颗'))mismatches.push([label,'stock',fruit]);
+      }
+    }
     const marks=await n.locator('#pen-eggs [data-pcp-egg-mark]').evaluateAll(all=>all.map(e=>e.dataset.pcpEggMark));
     for(const [screen,info] of Object.entries({native,panel})){
       const bad=[];
@@ -111,7 +117,7 @@ async function compare(browser,w,h){
       const known=option.confirmed===1?'shiny':option.confirmed===0?'normal':null;
       if(info.known!==known||!!(option.occupied&&option.server&&!known)!==info.waiting)bad.push('recorded colour');
       if(info.overflow)bad.push('overflow');
-      if(info.auto!==!!option.stock)bad.push('auto');
+      if(info.auto!==(option.helperId===492&&!!option.stock))bad.push('auto');
       if(option.server){
         if(!info.unknown||info.rows.length||marks.some(v=>v.includes('闪'))!==(known==='shiny'))bad.push('server');
         if(option.occupied&&marks[0]!==({normal:'普',shiny:'✨ 闪'}[known]||'待孵化'))bad.push('slot marker');
