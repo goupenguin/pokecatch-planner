@@ -730,7 +730,7 @@
     const old=root?.__bc584Ctx;
     const snap=ctx.SNAP,id=state.bid,roster=roster670(ctx);
     const prior=old&&roster670(old);
-    const clientChanged=!!old?.SNAP?.client640!==!!snap.client640;
+    const clientChanged=!!old?.SNAP?.client640!==!!snap.client640||!!old?.SNAP?.client641!==!!snap.client641;
     const team=state.slots.concat(state.baselineSlots||[]).map(toSimMember).filter(Boolean);
     let changed=!old||clientChanged||old.D!==ctx.D||panelConditions739(old,team)!==panelConditions739(ctx,team);
     if(old){
@@ -941,7 +941,7 @@
       }
       return copy;
     });
-    return {t:'bossSizes667',bid:entry.bid,tier,chroma,team,...(ctx.SNAP?.client640?{client640:true}:ctx.SNAP?.legacyBoss677?{legacyBoss677:true}:{}),night:!!(C.bossUsesClockNight559?.(entry.bid,tier)&&SH.night),weather:SH.weather?.[entry.bid]||null};
+    return {t:'bossSizes667',bid:entry.bid,tier,chroma,team,...(ctx.SNAP?.client640?{client640:true,client641:!!ctx.SNAP.client641}:ctx.SNAP?.legacyBoss677?{legacyBoss677:true}:{}),night:!!(C.bossUsesClockNight559?.(entry.bid,tier)&&SH.night),weather:SH.weather?.[entry.bid]||null};
   }
   function costText667(row,delay){
     if(!row.wins)return '没打赢，无法估时';

@@ -290,6 +290,7 @@ const schedule0=(snap,guides,meta,codeVer,opts={},prepared=null)=>{
     ...(m.borrowed?{borrowed:true}:{}),...(m.lent?{lent:true}:{}),...(m.link89?{link89:true}:{})})),dexShiny:snap.dexShiny||[],dexCaught:snap.dexCaught||[],elite:snap.elite||null,cur:snap.cur||null,under:snap.under,story:snap.story||null,training:snap.training||null,team:snap.team,buddy:snap.buddy,mega:snap.mega};
   if(snap.client640){
     slim.client640=true;
+    if(snap.client641)slim.client641=true;
     if(snap.god736)slim.god736=snap.god736;
     if(snap.world736&&need.some(({job})=>PCJ.usesWorld736(job)))slim.world736=snap.world736;
   }else if(snap.legacyBoss677)slim.legacyBoss677=true;

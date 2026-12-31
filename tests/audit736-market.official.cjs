@@ -15,7 +15,8 @@ const {win:a}=loadOfficialBundle(file,{instrument(src){
   const client=build.name,marker=','+client+'.Sfx=new Proxy';
   const from=src.indexOf(','+client+'.WORLD_POP='),to=src.indexOf(','+client+'.MarketFx=',from);
   assert(from>0&&to>from&&src.includes(marker));
-  const harness=build.version==='0.6.401'?'ye=bright;const pool=Be(regs,ok,"all");return {pool,batch:m=>q(m,pool,mine),wish:(m,i)=>k(m,pool,mine,i)}':
+  const harness=build.version==='0.6.41'?'Se=bright;const pool=Qe(regs,ok,"all");return {pool,batch:m=>V(m,pool,mine),wish:(m,i)=>b(m,pool,mine,i)}':
+    build.version==='0.6.401'?'ye=bright;const pool=Be(regs,ok,"all");return {pool,batch:m=>q(m,pool,mine),wish:(m,i)=>k(m,pool,mine,i)}':
     modern?'Z=bright;const pool=Ve(regs,ok,"all");return {pool,batch:m=>A(m,pool,mine),wish:(m,i)=>w(m,pool,mine,i)}':
     'C=bright;const pool=Q(regs,ok,"all");return {pool,batch:m=>b(m,pool,mine),wish:(m,i)=>M(m,pool,mine,i)}';
   const extra=src.slice(from,to).replace('.WorldTrade={','.WorldTrade={bench(regs,ok,mine,bright){'+harness+'},');
@@ -29,7 +30,7 @@ const regs=['kanto','johto','hoenn','sinnoh','unova','kalos'];
 const cases=[0,21,62,98,100,...(modern?[87]:[])],duration=+process.env.MIN736||60;
 const report={cases:0,rows:0,shiny:0,wishes:0,more:0,can:0,unknown:0};
 for(const share of cases){
- const raw={trainer:{id:'board736-'+share,since:700},dex:{},mons:[],team:[],client640:modern,market354:!modern,
+ const raw={trainer:{id:'board736-'+share,since:700},dex:{},mons:[],team:[],client640:modern,client641:build.version==='0.6.41',market354:!modern,
    tradeWish:[{id:25,shiny:true},{id:7,shiny:false},{id:66603,shiny:true}]};
  const avoid=new Set([442,479,636,637,610,611,612,132]);
  for(const id of ids){

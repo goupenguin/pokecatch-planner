@@ -102,7 +102,7 @@ function legendaryZoneRules(official, calcJs) {
   }
   const ids = [...zones.keys(),...M.RAIDS.map(r=>r.mega)];
   C.setData({boss:{bosses:ids}});
-  C.setTiers({client640:true});
+  C.setTiers({client640:true,client641:official.CONFIG.VERSION==='0.6.41'});
   const same = (row,expected)=>!!row && row.hp === expected.hp && row.pwr === expected.power;
   for (const r of M.RAIDS) rules['chapterMega'+r.mega] = same(C.zoneInfo(r.mega),r);
   for (const [id,z] of zones) {

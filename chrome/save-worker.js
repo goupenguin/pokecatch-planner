@@ -794,6 +794,7 @@ self.onmessage=async event=>{
       const snapshot=identical?{...lastLockSnapshot,readAt:Date.now()}:PCP.lockSnapshot(state,stable?lastLockSnapshot:null);
       const modern=m.client640??!!(state.megaRaid?.pick||state.wb?.fight?.types||Number.isFinite(state.bossN));
       if(modern)snapshot.client640=true;else delete snapshot.client640;
+      if(modern&&m.client641)snapshot.client641=true;else delete snapshot.client641;
       lastLockSource=state;lastLockSnapshot=snapshot;slimSource174=rosterHash174=null;
       rosterPatch639=decodedPatch639=null;
       const {mons,dexCaught,dexLost,dexHere,dexNormal,...live}=snapshot;
@@ -819,12 +820,12 @@ self.onmessage=async event=>{
           cxTries:cx?{[z.id]:{tries:cx.tries,caught:cx.caught}}:{}};
       }
       self.postMessage({type:'result',id:m.id,why:m.why,identical,...(reuse?{lockRef:lockBase.id,snapshot:live}:{snapshot}),
-        save:{adv:state.adv,trainer:state.trainer,stats:state.stats,buffs:state.buffs,...counters}});
+        save:{adv:state.adv,trainer:state.trainer,stats:state.stats,buffs:state.buffs,...(snapshot.client641?{client641:true}:{}),...counters}});
       return;
     }
     lastLockSource=lastLockSnapshot=lockBase=null;
     const epoch221=Math.floor(Date.now()/3600000);
-    const clientKey736=m.noMegaSupport?'401':m.client640;
+    const clientKey736=m.client641?'41':m.noMegaSupport?'401':m.client640;
     const worldKey736=m.worldCache736?JSON.stringify(m.worldCache736):'';
     if(worldKey736===slimWorld736&&clientKey736===slimClient736&&save===slimSave&&m.device===slimDevice&&slimSnapshot&&slimHour221===m.pageHour221&&slimEpoch221===epoch221&&blocks639===slimBlocks639){
       snapshot={...slimSnapshot,readAt:Date.now(),savedAt435:saveTime435};signature=slimSignature;calcSignature=slimCalcSig;
@@ -841,7 +842,7 @@ self.onmessage=async event=>{
       // Patch only a known one-to-one prefix with an unchanged appended tail.
       const changed639=!sameBox&&sameStorage&&decodedPatch639&&decodedPatch639.prev===old.mons&&decodedPatch639.next===now.mons&&
         aligned639.has(slimSnapshot.mons)&&decodedPatch639.indices.every(i=>now.mons[i]?.uid&&now.mons[i].id)?decodedPatch639.indices:null;
-      snapshot=PCP.slim(now,{device:m.device,pageHour221:m.pageHour221,client640:m.client640,noMegaSupport:m.noMegaSupport,worldCache736:m.worldCache736},{drops499,boxFacts547,mons:sameBox?slimSnapshot.mons:null,
+      snapshot=PCP.slim(now,{device:m.device,pageHour221:m.pageHour221,client640:m.client640,client641:m.client641,noMegaSupport:m.noMegaSupport,worldCache736:m.worldCache736},{drops499,boxFacts547,mons:sameBox?slimSnapshot.mons:null,
         old:sameRun?old.mons:null,rows:slimSnapshot?.mons,aligned639,changed639,dex:match&&now.dex===old.dex?slimSnapshot:null});
       // One new five-star form changes every owned Arceus, including the
       // immutable daycare/underground tail. Let the ordinary delta path
@@ -879,6 +880,7 @@ self.onmessage=async event=>{
     const z445=save.adv?.zone;
     if(snapshot.client640){
       pageSave.client640=true;pageSave.bossN=D0.bossN??0;
+      if(snapshot.client641)pageSave.client641=true;
       const edition=snapshot.world736?.n||D0.wb?.fight?.n;
       if(+z445?.id===493&&edition!=null&&D0.wb?.tryEd!==edition)
         pageSave.legTries={...pageSave.legTries,493:0};
@@ -942,8 +944,8 @@ self.onmessage=async event=>{
     const tradeKey=[D0.travel?.to,D0.worldDay,D0.tradeWish,D0.worldTaken?.length,D0.worldTaken?.at(-1)?.id,
       D0.tradeOut?.id,Array.isArray(D0.worldOuts)?D0.worldOuts.map(x=>x?.id):undefined,D0.link?.side,favorites175(D0.mons)];
     if(sole)tradeKey.push(sole.uid);
-    if(snapshot.client640||D0.shinyNew?.length)tradeKey.push(D0.shinyNew,snapshot.wildGifts,
-      D0.pension?.mons?.map(x=>[x.mon?.id,!!x.mon?.shiny,!!x.mon?.fav,!!(x.sup&&x.at&&x.at+(x.hold||21600000)>snapshot.readAt)]));
+    if(snapshot.client640||D0.shinyNew?.length)tradeKey.push(!!snapshot.client641,D0.shinyNew,snapshot.wildGifts,
+      D0.pension?.mons?.map(x=>[x.mon?.id,!!x.mon?.shiny,!!x.mon?.fav,PCP.penUntil836(x,snapshot.client641,snapshot.readAt)>snapshot.readAt]));
     pageSave.tradeKey72=JSON.stringify(tradeKey);
     if(save.adv?.zone?.id)pageSave.zoneAvailability220=[
       D0.mons?.length,D0.candy?.run?.mons?.map(m=>m?.src),D0.pension?.mons?.map(m=>m?.mon?.uid)

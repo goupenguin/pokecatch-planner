@@ -16,7 +16,9 @@ const builds=[
  // The fixture id selects the 0.6.40 battle family. Always use the pinned
  // hash, actual version and matching boot for a particular client.
  {id:'0640',version:'0.6.401',liveRage:true,build:'facbf5cb7b',tail:'An().catch(Ka)}()})();',name:'ds',
-  hash:'95b6422fe049dd5f13948a18e9efe90ca6c09f76d7edf0008c0235b67ff78336'}
+  hash:'95b6422fe049dd5f13948a18e9efe90ca6c09f76d7edf0008c0235b67ff78336'},
+ {id:'0640',version:'0.6.41',liveRage:true,build:'8d943327fc',tail:'_().catch(yt)}()})();',name:'cs',
+  hash:'b24eef46296f786b553799317c35bab96ca95d9cb3f69efde312d363ecf2bde9'}
 ];
 const digest=source=>createHash('sha256').update(source).digest('hex');
 const byHash=hash=>builds.find(b=>b.hash===hash);

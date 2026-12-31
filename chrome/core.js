@@ -245,13 +245,38 @@ function doorFlags445(doors){
 const penLevels734=[[60,'slots'],[800,'eggs'],[2500,'support'],[6000,'slots'],[13000,'eggs'],[25000,'slots'],[44000,'eggs']];
 const penTypeXp734={36:['fairy','normal','dragon'],200:['ghost','dark','electric'],226:['water','ice','flying'],
   307:['fighting','psychic','steel'],322:['fire','rock','ground'],682:['grass','bug','poison']};
-function pensionState734(S,noMegaSupport){
+// A Ditto living in the laying place does not occupy a support place.
+// The same deadline governs the nursery card and the NPC inventory.
+const penHold836=new Set([132,113,440,242,241,115,517,765,494,719]);
+function penUntil836(row,client641,now){
+  if(!row?.sup||!(row.at>0))return 0;
+  if(!client641)return +row.at+(+row.hold>0?+row.hold:21600000);
+  const m=row.mon;
+  if(row.lay||!penHold836.has(m?.id)||m.id===132&&!m.shiny)return 0;
+  return Math.min(+row.at,now)+14400000;
+}
+const penBoost836={
+  eggs:[1.05,1.08,1.10,1.15,1.20,1.25,1.30],hatch:[260,250,240,230,220,210,210],
+  twin:[10,12,14,16,18,20,25],level:[10,20,30,40,50,60,70],
+  xp:[.10,.15,.20,.30,.40,.50,.65],typexp:[.15,.25,.35,.45,.60,.80,1]
+};
+const penBoost734={
+  eggs:[1.03,1.05,1.08,1.12,1.18,1.25,1.30],hatch:[265,260,250,240,230,210,210],
+  twin:[5,7,10,13,16,20,25],level:[10,15,20,30,40,60,70],
+  xp:[.05,.10,.15,.25,.35,.5,.65],typexp:[.08,.16,.25,.4,.55,.8,1]
+};
+function pensionState734(S,noMegaSupport,client641,now){
   const p=S.pension;
   if(!p||!(p.supIn||p.lvSeen||Number.isFinite(p.pts)||p.open?.support||p.mons?.some?.(x=>x?.sup)))return null;
   const residents=Array.isArray(p.mons)?p.mons:[],slots=residents.filter(r=>r?.sup&&r.mon);
   // The client returns these four formerly eligible forms on its first tick.
   // Until its receipt arrives, keep them unavailable and omit their effects.
-  const helpers=noMegaSupport?slots.filter(r=>![71151,73021,75311,77191].includes(+r.mon.id)):slots;
+  const rates=client641?penBoost836:penBoost734;
+  // Old saves can still carry an ordinary Ditto as sup until the next tick.
+  const lay=client641&&(slots.find(r=>r.lay)||slots.find(r=>r.mon.id===132&&!r.mon.shiny));
+  const helpers=client641||noMegaSupport?slots.filter(r=>r!==lay&&
+    !(client641&&(r.mon.id===385||r.mon.id===132&&!r.mon.shiny))&&
+    ![71151,73021,75311,77191].includes(+r.mon.id)):slots;
   let pts=Number.isFinite(p.pts)?p.pts:Math.max(0,+S.stats?.hatched||0)*500;
   const opened={slots:1,eggs:1,support:1};
   for(const [threshold,kind] of penLevels734)if(++opened[kind]<=p.open?.[kind])pts=Math.max(pts,threshold);
@@ -262,25 +287,26 @@ function pensionState734(S,noMegaSupport){
   const aid=helpers.map(row=>{
     const m=row.mon,rank=Math.max(0,Math.min(5,Math.floor(+m.rank||0)));
     const lift=helpers.some(a=>a!==row&&a.mon.id===494);
-    const hold=+row.hold>0?+row.hold:21600000;
-    const until=m.id===385&&(+p.prep?.wishAt||0)+86400000<=(p.tick||0)?0:row.at>0?+row.at+hold:0;
+    const until=m.id===385&&(+p.prep?.wishAt||0)+86400000<=(p.tick||0)?0:penUntil836(row,client641,now);
     return {id:+m.id,shiny:!!m.shiny,rank:rank+Number(lift),until};
   });
   const result={lv,pts,next:penLevels734[lv-1]?.[0]??null,unlock:penLevels734[lv-1]?.[1]||'',
     open:places('support',helpers.length),slots:places('slots',residents.length-slots.length),eggs:places('eggs',p.eggs?.length||0),
     aid,mult:1,hatch:270,born:5,twin:0,juice:Math.max(0,Math.floor(+p.prep?.juice||0)),jv:+p.prep?.jv||.15,
     xp:[],fun:Array.isArray(p.fun)?p.fun.length:0};
-  if(helpers.length!==slots.length)result.returning=slots.length-helpers.length;
+  if(lay)result.lay={shiny:!!lay.mon.shiny};
+  const returning=slots.length-helpers.length-Number(!!lay);
+  if(returning){result.returning=returning;if(client641)result.migrating=true}
   for(const helper of aid){
     const a=helper.id===151?aid.find(x=>x!==helper):helper;
     if(!a)continue;
     const id=a.id===75311?531:a.id,r=a.rank;
-    if(id===531)result.xp.push([null,[.05,.1,.15,.25,.35,.5,.65][r]]);
-    else if(penTypeXp734[id])result.xp.push([penTypeXp734[id],[.08,.16,.25,.4,.55,.8,1][r]]);
+    if(id===531)result.xp.push([null,rates.xp[r]]);
+    else if(penTypeXp734[id])result.xp.push([penTypeXp734[id],rates.typexp[r]]);
     else if(a!==helper)continue;
-    else if(id===132&&a.shiny)result.mult=[1.03,1.05,1.08,1.12,1.18,1.25,1.30][r];
-    else if([113,440,242].includes(id)){result.hatch=[265,260,250,240,230,210,210][r];result.twin=[5,7,10,13,16,20,25][r]}
-    else if([241,115,517,765,71151].includes(id))result.born=[10,15,20,30,40,60,70][r];
+    else if(id===132&&a.shiny)result.mult=rates.eggs[r];
+    else if([113,440,242].includes(id)){result.hatch=rates.hatch[r];result.twin=rates.twin[r]}
+    else if([241,115,517,765,71151].includes(id))result.born=rates.level[r];
     else if(id===492||id===49201){
       const interval=[10,9,8,7,6,5,4][r];
       result.autoFruit=interval;
@@ -288,11 +314,13 @@ function pensionState734(S,noMegaSupport){
         // Shaymin prioritizes Belue from rank five. The client lays a
         // finished egg before feeding at an equal timestamp. While full
         // it can still charge Belue, but cannot spend acceleration berries.
-        const untilFeed=Math.max(0,interval*60000-Math.max(0,+p.prep?.feed||0));
+        const feed=client641?helpers.find(row=>row.mon.id===id)?.feed:p.prep?.feed;
+        const untilFeed=Math.max(0,interval*60000-Math.max(0,+feed||0));
         const goal=p.eggGoal>0?p.eggGoal:14400000;
         const untilEgg=Math.round(14400000*(1-Math.min(1,Math.max(0,+p.egg||0)/goal)));
         const held=p.eggs?.length>=result.eggs&&p.eggs.every(e=>e.hatchAt>0&&e.hatchAt-p.tick>=untilFeed);
         result.autoBelueFrom=untilEgg<=untilFeed&&!held?2:1;
+        if(client641&&untilEgg>untilFeed&&untilEgg<=untilFeed+interval*60000&&!held)result.oneFeed=true;
       }
     }
   }
@@ -394,7 +422,9 @@ function worldState736(s,cache,now=Date.now(),normal=0){
 function slim(raw,meta,reuse174=null){
   const S=unpack(raw)||{},changed639=reuse174?.changed639;
   const modern=meta?.client640??G.PCP.client640?.();
-  const pen734=pensionState734(S,meta?.noMegaSupport??G.PCP.client640?.noMegaSupport);
+  const client641=meta?.client641??G.PCP.client640?.client641;
+  const readAt=Date.now();
+  const pen734=pensionState734(S,meta?.noMegaSupport??G.PCP.client640?.noMegaSupport,client641,readAt);
   const client640=modern??!!(pen734||S.wb?.fight?.types||S.megaRaid?.pick||Number.isFinite(S.bossN));
   const mons=reuse174?.mons||(changed639?reuse174.rows.slice():[]);
   const existing736=godRows736.get(reuse174?.mons||reuse174?.rows);
@@ -420,7 +450,7 @@ function slim(raw,meta,reuse174=null){
     if(m.shiny&&m.wk!=null&&Number.isInteger(+m.wk))mon.wk=+m.wk;
     if(m.penCandy!=null&&Number.isFinite(+m.penCandy))mon.penCandy=+m.penCandy;
     if(client640&&m.wbt&&isGod736(m.id))mon.pickType735=true;
-    if(where==='pension'&&m.penSupport)mon.penSupport=true;
+    if(where==='pension'&&m.penSupport){mon.penSupport=true;if(client641&&m.penLay)mon.penLay=true}
     if(m.ot)mon.o=1;
     if(m.tries!=null&&Number.isFinite(+m.tries)&&+m.tries>0)mon.tries=Math.floor(+m.tries);
     if(Array.isArray(m.ban)&&m.ban.length){
@@ -459,7 +489,7 @@ function slim(raw,meta,reuse174=null){
   if(changed639||mons.length===sMons?.length)reuse174?.aligned639?.add(mons);
   if(!changed639){
   const penMons=S.pension?.mons;
-  if(penMons?.length)for(let i=0;i<penMons.length;i++){const x=penMons[i],m=x&&x.mon;if(!m)continue;const mm={...m,penSupport:!!x.sup};if(Number.isFinite(+x.candy))mm.penCandy=+x.candy;add(mm,'pension')}
+  if(penMons?.length)for(let i=0;i<penMons.length;i++){const x=penMons[i],m=x&&x.mon;if(!m)continue;const mm={...m,penSupport:!!x.sup,penLay:!!x.lay||m.id===132&&!m.shiny};if(Number.isFinite(+x.candy))mm.penCandy=+x.candy;add(mm,'pension')}
   const uSlots=S.under?.slots;
   if(uSlots?.length)for(let j=0;j<uSlots.length;j++){const sm=uSlots[j]?.mons;if(sm?.length)for(let k=0;k<sm.length;k++)if(!sm[k]?.lent)add(sm[k],'under'+j)}
   }
@@ -537,11 +567,11 @@ function slim(raw,meta,reuse174=null){
   const zone=S.adv?.zone, battle=S.adv?.battle;
   const zoneBattle=!!(zone&&battle&&battle.zone!=null&&String(battle.zone)===String(zone.id));
   const cur=zone&&typeof zone==='object'?{zone:String(zone.id??''),foe:String(client640&&+zone.id===493?493:(zoneBattle?battle.enemies?.[0]?.id:null)??zone.foe??(+zone.id>=9000000?+zone.id-9000000:zone.id)??''),elite:Math.max(0,Math.min(5,Math.floor(+(zoneBattle?battle.elite:zone.elite)||0))),chroma:Math.max(0,Math.min(2,Math.floor(+(zoneBattle?battle.chroma:zone.chroma)||0))),inBattle:zoneBattle,...(zone.again?{again:true}:{})}:null;
-  const readAt=Date.now(),todayDay=ugDate(readAt),hour=Number.isInteger(meta?.pageHour221)&&meta.pageHour221>=0&&meta.pageHour221<24?meta.pageHour221:new Date(readAt).getHours();
+  const todayDay=ugDate(readAt),hour=Number.isInteger(meta?.pageHour221)&&meta.pageHour221>=0&&meta.pageHour221<24?meta.pageHour221:new Date(readAt).getHours();
   const bossNight=(hour>=20||hour<8)&&!(S.adv?.chapter===0&&!S.adv?.unlocked);
   const bossWeather=zoneWeather(S.adv?.zone?.back??S.adv?.chapter??0,readAt,bossNight,S.roam);
   const world736=client640?worldState736(S,meta?.worldCache736,readAt,god736?.normal):undefined;
-  return {v:1,...(client640?{client640:true,bossN:Math.max(0,Math.floor(+S.bossN||0)),world736,...(god736?{god736}:{})}:{}),capture505:captureSettings505(S),patternZone:patternZone508(S),huntCapture:S.adv?.capture?.on!==false&&S.adv?.capture?.shiny!==false,towerInput:{chapter:S.adv?.chapter??0,unlocked:S.adv?.unlocked??0,to:S.link?.to||null},autoSwitch:S.autoSwitch!==false,readAt,bossNight,bossWeather,money:Number.isFinite(+S.money)?+S.money:null,lastTick:S.lastTick||null,savedAt435:validTime435(S.updatedAt),device:(meta&&meta.device)||'',mons,dexShiny,dexCaught,dexLost,dexHere,dexNormal,linkSide:(S.link&&S.link.side)||null,travelTo:Array.isArray(S.travel?.to)?S.travel.to.slice():[],roam:wildRoamSlim(S.roam,S.adv,S.buffs,S.link?.side),mega,battles,wildN,items,
+  return {v:1,...(client641?{client641:true,wishAt836:Math.max(+S.wish?.at||0,+S.pension?.prep?.wishAt||0)}:{}),...(client640?{client640:true,bossN:Math.max(0,Math.floor(+S.bossN||0)),world736,...(god736?{god736}:{})}:{}),capture505:captureSettings505(S),patternZone:patternZone508(S),huntCapture:S.adv?.capture?.on!==false&&S.adv?.capture?.shiny!==false,towerInput:{chapter:S.adv?.chapter??0,unlocked:S.adv?.unlocked??0,to:S.link?.to||null},autoSwitch:S.autoSwitch!==false,readAt,bossNight,bossWeather,money:Number.isFinite(+S.money)?+S.money:null,lastTick:S.lastTick||null,savedAt435:validTime435(S.updatedAt),device:(meta&&meta.device)||'',mons,dexShiny,dexCaught,dexLost,dexHere,dexNormal,linkSide:(S.link&&S.link.side)||null,travelTo:Array.isArray(S.travel?.to)?S.travel.to.slice():[],roam:wildRoamSlim(S.roam,S.adv,S.buffs,S.link?.side),mega,battles,wildN,items,
     giantContext:{gifts:S.adv?.gifts||{},stones:S.stonesFound||{},townAt:S.adv?.townAt,townAny:S.adv?.townAny,keepDup:S.keepDup,buddyKo:S.buddy?.ko||0},
     ...((S.worldOuts?.length||S.tradeOut)?{tradeDeadlines214:posted214.map(o=>Math.round(+o.expires)).filter(t=>Number.isSafeInteger(t)&&t>0).sort((a,b)=>a-b)}:{}),
     trade107:{wishes:(Array.isArray(S.tradeWish)?S.tradeWish:[]).filter(w=>w&&Number.isInteger(w.id)).map(w=>({id:w.id,shiny:!!w.shiny})),
@@ -5408,7 +5438,22 @@ function tasteCompare680(fold,m,snap,plan,spawn,base,dayInfo,current){
 const exports512={tasteCompare680,berryVisible510,berryGain510,berryStart510,berryReceipt510,huntActive,wildRoamSlim,patternZone508,normalCaught508,manualHunt506,ordinaryPlan506,ordinaryRecord506,ordinaryOverlap506,wildPreflight505,wildRescue516,wildCatcher505,wildChance505,wildShakes505,wildReason505,battleTaste403,checkedTeam403,savedCandy495,ugPeak308:r=>r?.trials308?' · 样本最高到 '+r.peak+' 层 · 到达 390 层 '+r.hits390+'/'+r.trials308+' 次':'',roamTarget222,roamStep222,ugAudit218,ugBranch218,resetAt479,UG_PREP479,ugReset479,ugDayLabel483,ugPairs762,spotForecast2111,candyStamp150,candyRecent150,fieldMeter123,panelGate123,eventArrival,programKey106,raidGuard106,raidPriority105,shinyTier105,eventOpen104,wildRestriction,form103,stone103,raidStage103,wildGemDry,wildGemChance,wildGemStats,spotChance,raidChance,autoTargets,autoPref,setAutoPref,syncAuto,shinyOwned,huntRescue,rescueReason102,wildFamily102,encounterBest,instruments,instrumentHTML,careDefault,careTaste,careStatus95,huntWish,wildForecastEntry,wildForecast,wildSky,wildPattern,vivGroups,ugSelection201,ugStartFloors602,ugStartPref602,ugStart,ugStartSelection602,ugGoals,ugGoal,ugAmount,ugPayout161,wildProgress,raidBattle207,wildBattleSource,wildShinyEnemy,spotWindows,wildMeter,wildEta,unlockRule,huntGate,firstEvents,firstEventPlan,wildRouteAt,huntRoutes,huntIds,huntNames,huntBerry,huntCatch,huntBlock,huntMove,huntSearch,wildRegistered,wildRegionDone,lockSnapshot,wildPriority,wildSpecialNames,setWildRareIndex,rotomRoutes,rotomActive,wildGifts,SAVE_KEY,unpack,slim,validTime435,saveLabel435,saveClock435,applyClock435,ugDate,ugRoster,ugRuleStamp736,ugOwner,ugTeamKey,ugPair,ugSelection,ugDexLimit,eventSignature,inputHash,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildQueueOrder31,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile};
 if(G.PCP?.ugOwner&&G.PCP?.unpack&&G.PCP?.slim)Object.assign(G.PCP,exports512);
 else G.PCP=exports512;
-G.PCP.penReturn749=x=>x?.returning?x.returning+' 只超级进化宝可梦待退回电脑，预报已扣除辅助加成。':'';
+G.PCP.penUntil836=penUntil836;
+// Only the visible nursery needs the best Jirachi. A stable roster can
+// reuse it while the game day or the wish receipt changes independently.
+const wishes836=new WeakMap();
+G.PCP.wish836=(s,now=Date.now())=>{
+  if(!s?.client641||!s.mons||s.lockOnly)return null;
+  let best=wishes836.get(s.mons);
+  if(best===undefined){
+    best=null;
+    for(const m of s.mons)if(m.i===385&&!m.borrowed&&!m.lent&&!String(m.u).startsWith('f:')&&
+      (!best||m.r>best.r||m.r===best.r&&m.s>best.s))best=m;
+    wishes836.set(s.mons,best);
+  }
+  return best&&{rank:best.r,shiny:!!best.s,ready:!s.wishAt836||ugDate(Math.min(now,s.wishAt836))!==ugDate(now)};
+};
+G.PCP.penReturn749=x=>x?.returning?x.returning+(x.migrating?' 只原辅助待退回电脑，预报已扣除加成。':' 只超级进化宝可梦待退回电脑，预报已扣除辅助加成。'):'';
 G.PCP.wxEpoch739=wxEpoch739;
 // Quest gifts unlock shiny trades even without a normal dex entry. Evolved
 // forms inherit the original quest when they have no separate quest record.
@@ -6451,7 +6496,7 @@ function towerBase487(d,done){
   const info={all,families,baseOf};
   lists.set(key,info);return info;
 }
-function towerHistory174(version){return version==='0.6.351'||version==='0.6.353'||version==='0.6.354'||version==='0.6.40'||version==='0.6.401'}
+function towerHistory174(version){return version==='0.6.351'||version==='0.6.353'||version==='0.6.354'||version==='0.6.40'||version==='0.6.401'||version==='0.6.41'}
 G.PCP.towerHistory174=towerHistory174;
 function tower174(s,p,d,week,version){
   // openEgg consumes FIFO. Only catchUp appends earned milestones to the queue.
@@ -7772,6 +7817,7 @@ function audit7(s,log,now){
   return log;
 }
 const AUDITED_BUNDLES558=Object.freeze({
+  'b24eef4629':{ver:'0.6.41',build:'8d943327fc',rewards:true,odds:true,solo:false},
   '95b6422fe0':{ver:'0.6.401',build:'facbf5cb7b',rewards:true,odds:true,solo:false},
   '279cf4dacc':{ver:'0.6.40',build:'4e68b45bee',rewards:true,odds:true,solo:false},
   '89f6c77a6f':{ver:'0.6.40',build:'4e68b45bee',rewards:true,odds:true,solo:false},
@@ -7800,7 +7846,7 @@ function auditClient558(src='',buildTag='',domOk=true){
   const hash=m?m[1]:'';
   const entry=hash&&Object.hasOwn(AUDITED_BUNDLES558,hash)?AUDITED_BUNDLES558[hash]:null;
   const rec=entry?.build&&buildTag&&buildTag!==entry.build?null:entry;
-  const buildVer=hash&&!rec?'':buildTag==='facbf5cb7b'?'0.6.401':buildTag==='4e68b45bee'?'0.6.40':buildTag==='94ea9c5723'?'0.6.354':buildTag==='fcec65bbe0'?'0.6.353':buildTag==='ab134b0fa7'?'0.6.351':buildTag==='4683d5b759'?'0.6.35':buildTag==='e2057e16bb'?'0.6.332':buildTag==='2c808b8f01'?'0.6.33':buildTag==='9e78ef7b17'?'0.6.32':'';
+  const buildVer=hash&&!rec?'':buildTag==='8d943327fc'?'0.6.41':buildTag==='facbf5cb7b'?'0.6.401':buildTag==='4e68b45bee'?'0.6.40':buildTag==='94ea9c5723'?'0.6.354':buildTag==='fcec65bbe0'?'0.6.353':buildTag==='ab134b0fa7'?'0.6.351':buildTag==='4683d5b759'?'0.6.35':buildTag==='e2057e16bb'?'0.6.332':buildTag==='2c808b8f01'?'0.6.33':buildTag==='9e78ef7b17'?'0.6.32':'';
   const knownBuild=!!buildVer;
   const known=!!rec||knownBuild;
   const driftBlock=!!hash&&!known&&domOk===false;
@@ -9082,8 +9128,9 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
      if(!snap?.mons)return {status:'none',open:1,used:0,free:0,mon:null};
      const open=snap.pen734?.open??Math.min(4,Math.max(1,+snap.penSlots107||1));
      if(snap.pen734)residents=snap.mons.filter(m=>m?.penSupport);
-     let used=residents?.length||0,existing=residents?.find(m=>+m.i===132),best=null;
-     if(!existing&&used<open){
+     let used=(residents?.length||0)-Number(!!snap.pen734?.lay),existing=residents?.find(m=>+m.i===132),best=null;
+     const layFree=snap.client641&&!snap.pen734?.lay;
+     if(!existing&&(used<open||layFree)){
        const teamSet=new Set((snap.team||[]).map(String));
        const compare=(a,b)=>Number(!!b.s)-Number(!!a.s)||(+b.r||0)-(+a.r||0)||(+b.l||0)-(+a.l||0)||String(a.u).localeCompare(String(b.u));
        for(const m of snap.mons){
@@ -9091,13 +9138,13 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
          if(!residents&&m.w==='pension'){
            used++;if(+m.i===132)existing??=m;
          }
-         if(existing||used>=open||+m.i!==132||(m.w&&m.w!=='box')||m.link89||m.lent||m.borrowed||
+         if(existing||+m.i!==132||used>=open&&(!layFree||m.s)||(m.w&&m.w!=='box')||m.link89||m.lent||m.borrowed||
             m.u==null||String(m.u)===''||String(m.u).startsWith('f:')||teamSet.has(String(m.u)))continue;
          if(!best||compare(m,best)<0)best=m;
        }
      }
      const free=Math.max(0,open-used);
-     return {status:existing?'present':!free?'full':best?'ready':'none',open,used,free,mon:existing||free&&best||null};
+     return {status:existing?'present':best?'ready':!free?'full':'none',open,used,free,mon:existing||best||null};
    },
    pickPensionLevelers678(snap,D,limit,opts){
      if(!snap?.mons)return {open:1,used:0,free:0,picks:[]};
@@ -9225,7 +9272,7 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
      const open=Math.min(4,Math.max(1,+snap.penSlots107||1));
      const pen=opts?.pen||snap.mons.filter(m=>m&&m.w==='pension'&&!m.penSupport);
      const free=Math.max(0,open-pen.length);
-     const hasDitto=snap.pen734?snap.pen734.aid.some(m=>m.id===132):pen.some(m=>+m.i===132);
+     const hasDitto=snap.pen734?!!snap.pen734.lay||snap.pen734.aid.some(m=>m.id===132):pen.some(m=>+m.i===132);
      const dittoRes=hasDitto?null:opts?.ditto||P.pickPensionDitto678(snap,pen);
      const needDitto=!hasDitto&&dittoRes?.status==='ready';
      const slotsForParents=Math.max(0,free-(needDitto&&!snap.pen734?1:0));
@@ -9673,6 +9720,7 @@ for(const [id,fruit] of [[19,'樱子果'],[43,'靛莓果'],[120,'星桃果'],[16
   support753.set(id,'带回'+fruit);
 function wildSupport753(s,id){
   if(!s?.client640&&!s?.pen734)return '';
+  if(s.client641&&+id===385)return '';
   const effect=support753.get(+id);
   if(!effect)return '';
   const badges=s.story?.badges;

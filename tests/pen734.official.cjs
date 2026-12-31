@@ -16,8 +16,8 @@ Object.assign(S,{adv:{gifts:{},badges:[],unlocked:80},mega:{g:{},s:{}},mons:[],t
 const mon=(id,shiny=false,rank=0,uid='m'+id)=>({id,uid,level:80,xp:0,reg:'kanto',shiny,rank});
 const row=(m,sup=false)=>({mon:m,candy:0,...(sup?{sup:1}:{})});
 const set=(guests=[],aides=[],pts=44000)=>S.pension={pts,mons:[...guests.map(m=>row(m)),...aides.map(m=>row(m,true))],supIn:1,eggs:[],laid:0,tick:G.time(),egg:0};
-const noMegaSupport=build.version==='0.6.401';
-const snap=()=>PCP.slim(S,{noMegaSupport});
+const client641=build.version==='0.6.41',noMegaSupport=client641||build.version==='0.6.401';
+const snap=()=>PCP.slim(S,{noMegaSupport,client641});
 let slots=0,checks=0,twins=0,forms=0;
 for(const pts of [0,59,60,799,800,2499,2500,5999,6000,12999,13000,24999,25000,43999,44000]){
   set([],[],pts);

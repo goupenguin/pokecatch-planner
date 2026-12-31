@@ -51,6 +51,7 @@ function posted(snap,job){
     const {snap:s,ver,jobs}=msg;
     assert.equal(jobs[0].key,J.keyOf(job,s,C.shinyCtx(s),ver),'page and worker keys differ for '+job.k+' '+job.bid);
     assert.equal(!!s.client640,!!snap.client640);
+    assert.equal(!!s.client641,!!snap.client641);
     assert.deepEqual(s.god736,snap.god736);
     assert.deepEqual(s.world736,J.usesWorld736(job)?snap.world736:undefined);
     assert.equal(s.mons.find(m=>m.i===493).god736,snap.god736?.bonus);
@@ -65,6 +66,10 @@ for(const job of [{k:'boss',bid:493,size:6,noUps:1,rule:C.BOSSRULE.legend},
   {k:'boss',bid:73831,size:6,noUps:1,rule:C.BOSSRULE.mega},
   {k:'boss',bid:145,size:6,noUps:1,rule:C.BOSSRULE.legend},{k:'ugday',goal:'legend'}]){
   const a=posted(modern,job),b=posted(old,job);
+  if(job.k==='boss'){
+    const v41=posted({...modern,client641:true},job);
+    assert.notEqual(v41,a,'elite damage rules must invalidate the boss result');
+  }
   assert.notEqual(a,b);
   assert.equal(posted(modern,job),a);
   const changed=structuredClone(modern);changed.world736.types[0]='fairy';
@@ -200,5 +205,28 @@ require('../chrome/save-worker');
       assert.equal(PCP.megaCapture640(result.snapshot,73831,true).rate,c.rate);
     }
   }
-  console.log('PASS save processor full/lock, new/old/new, no mega inventory');
+  // Keep every byte identical. Only the active build changes, as on refresh.
+  const state=structuredClone(raw);
+  state.adv.zone={id:493,foe:493};
+  state.stats={battles:2};
+  state.pension={supIn:1,pts:44000,laid:5,tick:time,eggs:[],mons:[
+    {mon:{id:132,uid:'ditto',rank:2,level:50},sup:1,at:time},
+    {mon:{id:113,uid:'speed',rank:5,level:80},sup:1,at:time}]};
+  const payload=JSON.stringify(state);
+  const source=require('node:fs').readFileSync(require.resolve('../chrome/game.js'),'utf8');
+  const view=require('node:vm').runInNewContext('('+source.slice(source.indexOf('function friendView507('),source.indexOf('  const friendRosterJson617')).trim()+')');
+  for(const lockOnly of [false,true,false])for(const client641 of [false,true,true,false,true]){
+    await run({data:{type:'save',id:++id,raw:payload,client640:true,noMegaSupport:true,client641,active:false,lockOnly}});
+    assert.equal(result.type,'result',result.message);
+    const s=result.snapshot;
+    assert.equal(!!s.client641,client641);
+    assert.equal(!!result.save.client641,client641);
+    assert.equal(C.bossModel677(s),client641?16:15);
+    if(lockOnly)continue;
+    assert.equal(!!s.pen734.lay,client641);
+    assert.equal(s.pen734.aid.length,client641?1:2);
+    const ally=view(s,u=>u);
+    assert.equal(C.bossModel677(ally),C.bossModel677(s),'friend preview must use the same rules');
+  }
+  console.log('PASS save processor full/lock, new/old/new, no mega inventory, 0.6.401 and 0.6.41 same payload');
 })().catch(e=>{console.error(e);process.exitCode=1});
