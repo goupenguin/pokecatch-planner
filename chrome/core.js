@@ -6011,6 +6011,8 @@ const COIN_MONEY_EV570=CS_BASE_BET/CS_BASE_EV;
 const SELL_PRICE570=Object.freeze({
   'kings-rock':125000,'metal-coat':125000,'dragon-scale':125000,'prism-scale':125000,
   'deep-sea-tooth':125000,'deep-sea-scale':125000,'link-cable':125000,'soothe-bell':125000,
+  'oval-stone':125000,'protector':125000,'electirizer':125000,'magmarizer':125000,'reaper-cloth':125000,
+  'razor-claw':125000,'razor-fang':125000,'sachet':125000,'whipped-dream':125000,
   'fire-stone':25000,'water-stone':25000,'thunder-stone':25000,'leaf-stone':25000,'moon-stone':25000,
   'sun-stone':25000,'shiny-stone':25000,'dusk-stone':25000,'dawn-stone':25000,'ice-stone':25000,
   'exp-candy-big':24000,'exp-candy-xl':12000,'exp-candy-m':1800,'exp-candy-s':300,
