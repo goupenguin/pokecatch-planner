@@ -29,7 +29,30 @@ async function run(b,w,h){
    await p.evaluate(()=>window.scrollTo(0,0));
    await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r()))));
  };
+ const inspect=async key=>{
+   const state=await p.evaluate(()=>{
+     const els=sel=>Array.from(document.querySelectorAll(sel)),nav=els('#tabs .main-tabs button');
+     const rect=e=>e.getBoundingClientRect(),on=sel=>els(sel+' [aria-current=page]').map(n=>n.dataset.t);
+     const misses=nav.filter((el,i)=>{const b=rect(el);return b.left<-.5||b.right>innerWidth+.5||b.height<43.5||
+       (i&&rect(nav[i-1]).right>b.left+.5)||!el.contains(document.elementFromPoint(b.left+b.width/2,b.top+b.height/2))});
+     return {misses:misses.map(n=>n.dataset.t),count:nav.length,main:on('.main-tabs'),sub:on('.subtabs'),
+       icons:els('#tabs .main-tabs [aria-hidden=true] path').length,wide:document.documentElement.scrollWidth-innerWidth,
+       now:els('.pen-now767').length,colors:els('.pen-now767 [data-color767]').map(el=>el.dataset.color767),
+       twin:els('[data-order303][data-twin767]').slice(0,2).map(el=>el.dataset.twin767),
+       jumps:els('.jump84 button').map(el=>el.textContent),
+       overlap:els('.pcp-clutch767,.nest-egg767,.pen-info767,.route106 button,.home-top699,.s570-row,.pen-aids767').filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.className)
+     };
+   });
+   assert.equal(state.count,5);assert.equal(state.icons,5);assert.deepEqual(state.misses,[],key);
+   assert.equal(state.main.length,1);assert.deepEqual(state.sub,key==='rem'?[]:[key]);
+   assert.equal(state.wide,0,key);assert.deepEqual(state.overlap,[],key);
+   if(key==='breed'){
+     assert.equal(state.now,1);assert.deepEqual(state.colors,['normal','shiny']);
+     assert.deepEqual(state.twin,['first','second']);assert.deepEqual(state.jumps,['孵蛋预测','寄养倒计时','现在的蛋']);
+   }
+ };
  const record=async key=>{
+   if(!preview)await inspect(key);
    const data=await p.evaluate(()=>{
     const main=document.querySelector('#main');
     return {wide:document.documentElement.scrollWidth-innerWidth,top:Math.round(main.getBoundingClientRect().top),items:[...main.children].slice(0,8).map(x=>x.className||x.tagName),head:main.innerText.slice(0,61),writes:window.saveWrites};
@@ -40,7 +63,7 @@ async function run(b,w,h){
  };
  try{
   await p.evaluate(demo);await signal('home');await record('home');
-  for(const [group,tabs] of [['lv',['breed','box']],['dex',['wild','trade']],['home',['ug','raids']],['farm',['story']],['rem',[]]]){
+  for(const [group,tabs] of [['lv',['breed','box']],['dex',['mega','wild','trade']],['home',['bloc','candy','ug','raids','tower']],['farm',['story']],['rem',[]]]){
    await tap('#tabs .main-tabs [data-t="'+group+'"]');await signal(group);
    if(!quick)await record(group);
    for(const tab of tabs){
@@ -48,6 +71,25 @@ async function run(b,w,h){
      await tap('#tabs .subtabs [data-t="'+tab+'"]');await signal(tab);
      if(tab==='breed')await loc('[data-breed-lazy=eggs] [data-current446]').waitFor({state:'attached'});
      await record(tab);
+     if(!preview&&tab==='breed'){
+       const fold='details[data-fold=breed-predictions]';
+       await tap(fold+'>summary');assert.equal(await loc(fold).evaluate(e=>e.open),false);
+       await tap('.jump84 button:first-child');await loc(fold+'[open] [data-current446]').waitFor({state:'visible'});
+       await signal('breed');
+       if(!quick){
+         for(const skin of ['oled','neon','blue','native']){
+           await p.evaluate(k=>document.documentElement.dataset.skin=k,skin);await inspect('breed');
+         }
+         for(const mode of ['large','small','auto']){
+           if(!await loc('#tools').evaluate(e=>e.open))await tap('#tools>summary');
+           await tap('#tools [data-fit="'+mode+'"]');
+           if(await loc('#tools').evaluate(e=>e.open))await tap('#tools>summary');
+           await signal('breed');assert.equal(await p.locator('html').getAttribute('data-fit'),mode);
+           if(mode==='auto')await inspect('breed');
+           else assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth),0,mode);
+         }
+       }
+     }
    }
    if(quick)break;
   }
