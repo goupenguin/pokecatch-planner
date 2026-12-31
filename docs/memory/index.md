@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|SHOP760|商店 卖垃圾 分类 保留 价格 回执|chrome/game.js chrome/core.js|tests/shop760-native.ui.cjs tests/ug736-mechanics.official.cjs QA-SHOP760.md|
 |LEG758|地图 传说 首领 投球 命中 胜场 预计用时|chrome/game.js chrome/calc.js chrome/app.js|tests/leg758.ui.cjs tests/away736.official.cjs QA-LEG758.md|
 |NAV693 HUD694|PLAN693 手机 活动 菜单 交换 首次解锁 洛托姆 地下 时钟 遮挡|chrome/game.js|tests/nav693-hud.ui.cjs tests/hunt441-return.test.cjs tests/flow693.live.cjs QA-NAV693.md|
 |WILD753|闪光狙击 培育屋 孵化屋 饲育屋 辅助 自动 手选 优先|chrome/app.js chrome/core.js chrome/game.js|tests/wild753.test.cjs tests/wild753.ui.cjs tests/wild753.official.cjs tests/wild753.bench.cjs tests/wild690.runtime.cjs QA-WILD753.md|
