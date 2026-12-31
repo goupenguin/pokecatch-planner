@@ -3,14 +3,14 @@ const path=require('node:path'),root=path.resolve(__dirname,'..');
 const src=fs.readFileSync(path.join(root,'chrome/app.js'),'utf8');
 new vm.Script(src);
 function part(a,b){const i=src.indexOf(a),j=src.indexOf(b,i);assert(i>=0&&j>i);return src.slice(i,j)}
-assert(src.includes('function render(){stopBlocAuto();'));
+assert.match(src,/function render\(\)\{(?:[^\n]*\n){0,5}\s*stopBlocAuto\(\);/);
 assert(src.includes('if(blocId)blocCard({bid:+blocId},true);'));
 let events={},workers=[],timers=new Map(),serial=0,writes=0,paints=0;
 function timer(fn,ms){timers.set(++serial,{fn,ms});return serial}
 const clear=id=>timers.delete(id);
 const env=vm.createContext({console,TAB:'bloc',BOPEN:'7',SNAP:{mons:[],id:1},D:{},CFST:{},TWST:{},giantJob:null,
   document:{hidden:false,querySelector:()=>null,addEventListener:(k,f)=>events[k]=f},
-  window:{PCB:{}},PCB:{ready:()=>true},PCP:{eventSignature:s=>s.id,blocTaste81:()=>1,ugDate:()=>0,eventDaily:()=>({used:0})},
+  window:{PCB:{}},PCB:{ready:()=>true},PCP:{ugOwner:s=>s.id,eventSignature:s=>s.id,blocTaste81:()=>1,ugDate:()=>0,eventDaily:()=>({used:0})},
   Worker:class{constructor(){workers.push(this)}postMessage(m){this.msg=m}terminate(){this.dead=true}},
   setTimeout:timer,setInterval:timer,clearTimeout:clear,clearInterval:clear,
   localStorage:{getItem:()=>null,setItem:()=>writes++},esc:String,

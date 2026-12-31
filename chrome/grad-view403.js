@@ -1299,7 +1299,7 @@ function nightSlot689(job){
   return ['pcpNight689',parity,job.kind,job.arg,job.taste].join('_');
 }
 function nightKey689(job,key){
-  const version=(G.browser||G.chrome)?.runtime?.getManifest?.()?.version||'local';
+  const version=(globalThis.browser||globalThis.chrome)?.runtime?.getManifest?.()?.version||'local';
   return ['2',version,job.day,key].join('|');
 }
 function advice689(job){
@@ -1362,45 +1362,45 @@ async function warmNight689(item,{store,makeWorker,url,signal,valid,resume,bosse
     for(const job of cases){
       check();
       try{
-      const key=signature(job)+'|',slot=nightSlot689(job),id=nightKey689(job,key);
-      const old=(await store.get(slot))?.[slot];
-      check();
-      if(old?.id===id&&old.data&&(job.kind!=='bloc'||advice.ready))continue;
-      // At most one unfinished comparison per game tab. Reuse its exact
-      // replay prefixes after input without evicting today's 320 checkpoints.
-      const partial=resume.night?.id===id?resume.night:(resume.night={id,rows:{}});
-      if(!partial.res){
-        const m={...job,base:url,graduate403:true,picks:[],deep:false,advice689:!advice?.ready};
-        const data=await idle.execute(workers.search,'evtworker.js',m,signal,null,true);
+        const key=signature(job)+'|',slot=nightSlot689(job),id=nightKey689(job,key);
+        const old=(await store.get(slot))?.[slot];
         check();
-        if(data?.res?.kind!==job.kind)throw Error('night result');
-        partial.res=data.res;partial.summary=data.summary689;
-        await rest();
-      }
-      check();
-      const res=partial.res;
-      if(!res.now){resume.night=null;continue}
-      const checkpoints={
-        get:async keys=>Object.fromEntries(keys.map(k=>[k,partial.rows[k]])),
-        set:async patch=>{Object.assign(partial.rows,patch)}
-      };
-      const exact=job.kind==='candy'?await batch453(job,res,12,{store:checkpoints,signal,valid,rest,refine448:true,joint453:true},workers.lane):null;
-      check();
-      if(job.kind==='candy'&&(!exact?.rows?.[0]||exact.n!==12))throw Error('night replay');
-      const entry=entry495(job,key,res,exact),patch={};
-      if(partial.summary){
-        const {adv,...summary}=partial.summary;
-        if(!advice.ready&&Array.isArray(adv)){
-          patch[advice.name]={id:advice.id,data:await packNight689(adv)};
+        if(old?.id===id&&old.data&&(job.kind!=='bloc'||advice.ready))continue;
+        // At most one unfinished comparison per game tab. Reuse its exact
+        // replay prefixes after input without evicting today's 320 checkpoints.
+        const partial=resume.night?.id===id?resume.night:(resume.night={id,rows:{}});
+        if(!partial.res){
+          const m={...job,base:url,graduate403:true,picks:[],deep:false,advice689:!advice?.ready};
+          const data=await idle.execute(workers.search,'evtworker.js',m,signal,null,true);
+          check();
+          if(data?.res?.kind!==job.kind)throw Error('night result');
+          partial.res=data.res;partial.summary=data.summary689;
+          await rest();
         }
-        if(advice.ready||patch[advice.name])entry.summary689=summary;
-      }
-      const data=await packNight689(entry);
-      check();
-      await store.set({[slot]:{id,data},...patch});
-      if(advice&&patch[advice.name])advice.ready=true;
-      computed++;resume.night=null;
-      await rest();
+        check();
+        const res=partial.res;
+        if(!res.now){resume.night=null;continue}
+        const checkpoints={
+          get:async keys=>Object.fromEntries(keys.map(k=>[k,partial.rows[k]])),
+          set:async patch=>{Object.assign(partial.rows,patch)}
+        };
+        const exact=job.kind==='candy'?await batch453(job,res,12,{store:checkpoints,signal,valid,rest,refine448:true,joint453:true},workers.lane):null;
+        check();
+        if(job.kind==='candy'&&(!exact?.rows?.[0]||exact.n!==12))throw Error('night replay');
+        const entry=entry495(job,key,res,exact),patch={};
+        if(partial.summary){
+          const {adv,...summary}=partial.summary;
+          if(!advice.ready&&Array.isArray(adv)){
+            patch[advice.name]={id:advice.id,data:await packNight689(adv)};
+          }
+          if(advice.ready||patch[advice.name])entry.summary689=summary;
+        }
+        const data=await packNight689(entry);
+        check();
+        await store.set({[slot]:{id,data},...patch});
+        if(advice&&patch[advice.name])advice.ready=true;
+        computed++;resume.night=null;
+        await rest();
       }catch(err){
         check();
         // A single unavailable event must not block the other 113. Drop

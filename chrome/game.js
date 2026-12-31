@@ -24379,7 +24379,12 @@ const now=Date.now();
     const resume={};
     const night=!!(view.warmNight689&&globalThis.PCF?.TYPES&&typeof CompressionStream==='function'&&typeof DecompressionStream==='function');
     const rest689=15*60000,window689=9*3600000;
-    const due689=(now,idle)=>night&&idle>=rest689&&now>=PCP.resetAt479(now)-window689;
+    let nextReset689=0;
+    const due689=(now,idle)=>{
+      if(!night||idle<rest689)return false;
+      if(nextReset689<=now||nextReset689-now>25*3600000)nextReset689=PCP.resetAt479(now);
+      return now>=nextReset689-window689;
+    };
     let away=false,battery=null,selection=0,idlePassDoneAt583=0,idlePassDay583='';
     let nextPass707=0,passSeed707=null;
     function clearPass(){
