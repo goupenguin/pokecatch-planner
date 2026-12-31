@@ -99,7 +99,13 @@ async function run(b,name,w,h){
    throw e;
  }finally{await page.close()}
 }
+// A disconnected browser can leave an unresolved promise with no live handles.
+// Node then exits successfully without ever reaching a viewport assertion.
+let finished=false;
+process.once('beforeExit',()=>{
+ if(!finished&&!process.exitCode){console.error('PEN734 incomplete browser run');process.exitCode=1}
+});
 (async()=>{for(const name of process.env.ENGINE407?[process.env.ENGINE407]:['chromium','firefox']){
  const b=await pw[name].launch({headless:true});
  try{for(const [w,h] of [[390,844],[820,1180],[1280,800]])await run(b,name,w,h)}finally{await b.close()}
-}})().catch(e=>{console.error(e);process.exitCode=1});
+}finished=true})().catch(e=>{console.error(e);process.exitCode=1});
