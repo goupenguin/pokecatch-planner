@@ -27,8 +27,8 @@ function tradeTimers214(snap,now){
 const KINDS=[
  ['berry','树果快用完 / 已用完',true,'生效中的树果快结束和刚结束时各提醒一次。同种树果剩余 7 小时 55 分及以下可续。'],
  ['egg','培育屋的蛋孵好了',true,'培育屋里每个蛋到了孵化时间就提醒。'],
- ['daily','每日刷新（北京时间每天 07:00 左右）',true,'今日异色团体战换新、地下探险次数重置。'],
- ['weekly','每周二轮换（北京时间周二 07:00 左右）',true,'传说超级团体战换首领。'],
+ ['daily','每日刷新（北京时间，欧洲夏令时 06:00，冬令时 07:00）',true,'今日异色团体战换新、地下探险次数重置。'],
+ ['weekly','每周二轮换（北京时间，欧洲夏令时 06:00，冬令时 07:00）',true,'传说超级团体战换首领。'],
  ['world','世界首领开放（北京时间周六凌晨）',false,'每周五晚（欧洲时间）开放，折合北京时间是周六凌晨 01:00 左右，默认关闭。'],
  ['mega','想要的超级石：刷取时段快开始',false,'只提醒你还缺（普通或异色）的超级石的时段，提前提醒。默认关闭（时段很多，会比较吵）。'],
  ['trade','交换报价快到期',true,'你挂出去的交换报价还剩不到提前提醒的时间。']];
@@ -122,13 +122,34 @@ function nearbyStones441(mega,now){
   return range441;
 }
 const NPC={};function nextParis(dow,h,m,ts){const ck=dow+'|'+h+'|'+m,c=NPC[ck];if(c&&ts>=c.from&&ts<c.at)return c.at;const r=nextParis0(dow,h,m,ts);if(r!=null)NPC[ck]={from:Math.floor(ts/(15*MIN))*15*MIN,at:r};return r}
-function nextParis0(dow,h,m,ts){let t=Math.floor(ts/(15*MIN))*15*MIN+15*MIN;for(let i=0;i<8*96+4;i++,t+=15*MIN){const p=parisAt(t);if((dow==null||p.dow===dow)&&p.h===h&&p.m===m)return t}return null}
-// 每天换日 = 巴黎时间 0 点：冬令时是北京时间 07:00，夏令时是 06:00。按当前是不是夏令时来写。
+function nextParis0(dow,h,m,ts){
+  // Daily reset, Tuesday rotation and Friday world boss are outside
+  // the repeated/skipped Paris hour. Check the actual time zone at the
+  // destination too, since a Sunday clock change may intervene.
+  if(m===0&&(h===0||h===18)&&Number.isFinite(ts)&&(dow==null||Number.isInteger(dow)&&dow>=0&&dow<7)){
+    const p=parisAt(ts);
+    let minutes=(h-p.h)*60-p.m;
+    if(dow!=null)minutes+=((dow-p.dow+7)%7)*1440;
+    if(minutes<=0)minutes+=dow==null?1440:7*1440;
+    const estimate=(Math.floor(ts/MIN)+minutes)*MIN;
+    for(const at of [estimate,estimate-60*MIN,estimate+60*MIN]){
+      if(at<=ts)continue;
+      const q=parisAt(at);
+      if((dow==null||q.dow===dow)&&q.h===h&&q.m===m)return at;
+    }
+  }
+  let t=Math.floor(ts/(15*MIN))*15*MIN+15*MIN;
+  for(let i=0;i<8*96+4;i++,t+=15*MIN){
+    const p=parisAt(t);
+    if((dow==null||p.dow===dow)&&p.h===h&&p.m===m)return t;
+  }
+  return null;
+}
+// 每天换日 = 巴黎时间 0 点：冬令时是北京时间 07:00，夏令时是 06:00。显示下一次实际换日的时刻。
 function parisSummer(ts){if(ts==null)ts=Date.now();const off=t=>{const p=parisAt(t);return (p.h*60+p.m)-(new Date(t).getUTCHours()*60+new Date(t).getUTCMinutes())};let d=off(ts);if(d<-720)d+=1440;if(d>720)d-=1440;return d===120}
-const resetHM=ts=>parisSummer(ts)?'06:00':'07:00';
-const resetNote=ts=>parisSummer(ts)?'每天 06:00（冬令时 07:00）':'每天 07:00（夏令时 06:00）';
-const resetTxt=ts=>parisSummer(ts)?'北京时间 06:00，冬令时 07:00':'北京时间 07:00，夏令时 06:00';
-for(const k of KINDS){if(k[0]==='daily')k[1]='每日刷新：'+resetTxt();if(k[0]==='weekly')k[1]='每周二轮换：'+resetTxt().replace('北京时间 ','北京时间周二 ')}
+const resetHM=(ts,dow=null)=>HM(nextParis(dow,0,0,ts??Date.now()));
+const resetNote=ts=>'下次在北京时间 '+resetHM(ts);
+
 // 0.2.9.6：时间格式化器建一次反复用（以前每写一个时间就新建一个，手机上很费）
 const IF={};const IFX=(k,loc,o)=>IF[k]||(IF[k]=new Intl.DateTimeFormat(loc,o));
 const BJ=t=>IFX('bj','zh-CN',{timeZone:'Asia/Shanghai',hour12:false,month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}).format(new Date(t));
