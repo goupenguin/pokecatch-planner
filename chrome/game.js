@@ -12886,6 +12886,11 @@ function rosterStatus709(pk,rows,probed=false){
   if(loaded===false||shown>count||!list&&loaded!==true&&bridgeLoading709())return 'loading';
   if(count&&(shown===count||loaded===true||Array.isArray(list)))return 'ready';
   if(count)return 'unknown';
+  // A full split raid can hide all four usable loans and leave only locked
+  // siblings. After one local probe, report the unresolved tier without
+  // polling an already-rendered zero-offer grid. Never authorize a move.
+  if(probed&&shown===0&&!bridgePromise570&&rows.some(r=>r.selected&&r.tier<0)&&
+      pk.querySelector('#evt-lend:not([hidden]) .evt-lend-grid .pc-cell.evt-lock[data-uid]'))return 'unknown-tier';
   if(list?.length===0)return 'empty';
   const nativeEmpty=!!pk.querySelector('#evt-lend:not([hidden]) .pg-empty');
   if(loaded===true&&(!list?.length||nativeEmpty))return 'empty';
@@ -15709,6 +15714,90 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     supportPanel689(m).then(result=>send(result||{ok:false}),err=>{swallow588('friend.support',err);send({ok:false})});
     return true;
   });
+  // A confirmed drag is a receipt for the slots, not a permanent loan.
+  // Native hides selected cards, so a missing card alone proves nothing.
+  function lenderRows740(pk,groups){
+    const rows=[];
+    for(const cell of pk.querySelectorAll('#evt-lend .evt-lend-grid .pc-cell[data-uid^="f:"]')){
+      const uid=cell.dataset.uid;
+      if(!groups.has(uid.split(':')[1]))continue;
+      const head=cell.closest('.evt-lend-grid').previousElementSibling;
+      rows.push([uid,head?.querySelector('.fg-hb span')?.textContent.trim()]);
+    }
+    return JSON.stringify(rows.sort());
+  }
+  function matchesLoans740(guests,list,bonus){
+    for(const m of guests){
+      const from=m.u.split(':')[1],f=list.find(x=>x?.status==='accepted'&&String(x.uid)===from);
+      if(!f)return false;
+      let offer;
+      try{offer=verifyOffer472([f],m)}catch(_){return false}
+      // Only split raids and underground use a numerical friendship bonus.
+      // A retained story boss slot instead shows +1 friendship point.
+      const tier=bonus?cloudFriendTier555(from,f):-1;
+      if((m.s&&Number(offer.sb??10)!==(m.sb??10))||
+         JSON.stringify(PCP.battleTaste403(PCP.loanTaste677(offer.taste)))!==JSON.stringify(PCP.battleTaste403(m.taste))||
+         bonus&&[0,3,6,10,15][tier]!==m.bonus)return false;
+    }
+    return true;
+  }
+  function watchLoans740(s,a){
+    const pk=s.picker,slots=friendSlots472(pk);
+    const guests=slots.filter(uid=>uid.startsWith('f:')).map(uid=>a.local.get('lend440-'+PCP.inputHash(uid)));
+    if(!guests.length||guests.some(m=>!m))return;
+    const groups=new Set(guests.map(m=>m.u.split(':')[1]));
+    const list=cloudLiveList566(),known=!!list,bonus=a.ug||a.daily;
+    const rows=known?null:lenderRows740(pk,groups);
+    const current=()=>s===opening&&s.friend472===a&&a.confirmed&&!s.cancelled&&pk===PKEL;
+    const expire=()=>{
+      a.watch740=a.save740=null;a.confirmed=false;a.diff640='';a.priority='';
+      a.text='请核对借宠 · 保留原队';
+      if(!paused&&!pureAFK&&visible(pk))showFriend472(a);
+    };
+    if(list&&!matchesLoans740(guests,list,bonus)){expire();return}
+    // Read the decoded receipt, never the box or raw JSON. Reuse the keys on
+    // subsequent saves and include all guests from the same lender in its cap.
+    const claims=guests.map(m=>({m,key:PCP.inputHash(m.u),count:guests.filter(x=>x.group===m.group).length}));
+    a.save740=()=>{
+      if(!current()||!snapshot20())return;
+      const fl=saveObject.ugLend440;
+      if(fl?.day===a.day&&claims.every(({m,key,count})=>!fl.used?.[key]&&
+         (fl.counts?.[m.group]||0)+count<=3&&sameFriend472(m,fl.copies?.[key])))return;
+      if(validEntry411(s)&&a.matches())expire();
+    };
+    let checking=false,again=false;
+    a.watch740=async records=>{
+      const slot=records.some(r=>r.target.id==='evt-team'||r.target.parentElement?.id==='evt-team'||
+        r.attributeName==='data-id'&&r.target.closest?.('#evt-team')||
+        r.target===pk&&[...r.addedNodes,...r.removedNodes].some(n=>n.id==='evt-team'));
+      const roster=records.some(r=>r.type==='childList'&&(
+        r.target.id==='evt-lend'||r.target.closest?.('#evt-lend .fg-hb,#evt-lendline,#evt-seg [data-tab="lend"]')||
+        [...r.addedNodes,...r.removedNodes].some(n=>n.id==='evt-lend'||n.dataset?.uid&&groups.has(n.dataset.uid.split(':')[1])))||
+        r.attributeName==='data-uid'&&r.target.closest?.('#evt-lend'));
+      if(!slot&&!roster||!current()||!validEntry411(s)||!a.matches())return;
+      if(slot){
+        const now=friendSlots472(pk);
+        if(now.length!==slots.length||now.some((uid,i)=>uid!==slots[i])||
+           guests.some(m=>!pk.querySelector('#evt-team .slot.lent[data-uid="'+CSS.escape(m.u)+'"] img[data-id="'+m.i+'"]'))){
+          expire();return;
+        }
+      }
+      if(!roster)return;
+      // One local read per native redraw. Never switch tabs, refresh the server,
+      // recalculate, or move a slot in response to a roster notification.
+      if(checking){again=true;return}
+      checking=true;
+      try{
+        do{
+          again=false;
+          const latest=await refreshFriendBridge570(true);
+          if(!current()||!validEntry411(s)||!a.matches())return;
+          if(again)continue;
+          if(latest?!matchesLoans740(guests,latest,bonus):known||lenderRows740(pk,groups)!==rows)expire();
+        }while(again);
+      }finally{checking=false}
+    };
+  }
   function friendLane472(pk,f,ugRec){
     const s=opening;
     if(s?.picker!==pk||s.cancelled||!s.manual20||!PREF.mark||!fillOpenPicker||!f||ugPinned8)return false;
@@ -15723,15 +15812,15 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     if(!btn||btn.disabled)return false;
     const daily=f.k==='pair',ug=f.k==='ug',league=f.k==='league';
     const slots=friendSlots472(pk),hasLoan=slots.some(uid=>uid.startsWith('f:'));
-    const waitList=(offline=false)=>{
+    const waitList=(reason='')=>{
       const now=Date.now();
       s.loanSince530??=now;
       const remaining=rosterWait709-(now-s.loanSince530);
-      if(remaining<=0||offline){
+      if(remaining<=0||reason){
         clearTimeout(s.retry472);s.retry472=null;s.done=true;s.loanRead709=null;
         const msg565={matches:()=>validEntry411(s)&&manualBoss20(pk)&&
           (!daily||splitRaid472(pk)&&+pk.querySelector('#evt-pick-head .evt-leg img[data-id]')?.dataset.id===f.bid),
-          text:(offline?'当前离线':'好友列表未加载完成')+' · 保留原队'};
+          text:(reason||'好友列表未加载完成')+' · 保留原队'};
         s.friend472=msg565;
         showFriend472(msg565);return true;
       }
@@ -15763,7 +15852,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     if(!owner||s.owner&&s.owner!==owner||target!==expected||!tabOwner.tick()||
        PCP.wildShinyEnemy(parsedSave()?.adv))return true;
     s.owner=owner;
-    if(navigator.onLine===false||window.ONLINE===0)return hasLoan?waitList(true):false;
+    if(navigator.onLine===false||window.ONLINE===0)return hasLoan?waitList('当前离线'):false;
     if(s.retry472)return true;
     const lease=autoTake('set-team',2000);
     if(!lease){
@@ -15781,7 +15870,8 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       const shown=Number(pk.querySelector('#evt-seg:not([hidden]) [data-tab="lend"] em')?.textContent);
       if(shown>rows.filter(r=>!r.selected).length&&clearPickerFilters560(pk))rows=friendRows472(pk);
       const state=rosterStatus709(pk,rows,s.loanProbed709);
-      if(!rosterDone709(state))return waitList(state==='offline');
+      if(daily&&state==='unknown-tier')return waitList('已选好友倍率无法核实');
+      if(!rosterDone709(state))return waitList(state==='offline'?'当前离线':'');
     }finally{
       if(s===opening&&!s.cancelled&&pk.isConnected&&control20.valid(lease))friendTab472(pk,tab);
       autoFree('set-team',lease);
@@ -15835,6 +15925,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       a.filling617=false;
       if(active472===a)stopFriend472(terminate);
       s.running=false;s.done=true;a.text=text;
+      if(a.confirmed&&valid())watchLoans740(s,a);
       if(valid()||(s===opening&&!s.cancelled&&pk.isConnected&&pk.classList.contains('open'))){
         showFriend472(a);s.painted20=true;
       }
@@ -16491,6 +16582,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       if(filling412(PKEL)&&chip?.querySelector('[data-filling412]'))progress412(PKEL);
       return;
     }
+    opening?.friend472?.watch740?.(records);
     if(records.some(r=>r.target===PKEL||r.target.id==='evt-lend'||
        r.target.closest?.('#evt-lend .evt-lend-grid')&&!r.target.closest('[data-pcp-pfr-btn]')||
        [...r.addedNodes,...r.removedNodes].some(n=>n.id==='evt-lend')))paintPri633(PKEL);
@@ -16595,6 +16687,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
   onGlobal588(window,'pcp-save-ready',()=>{
     // A save may still be in flight on tab restore. Retry only on the
     // completed read; do not poll or restart automatic team selection.
+    opening?.friend472?.save740?.();
     if(lastOpen&&(cur||opening?.picker===PKEL&&!opening.done&&!opening.cancelled)||!chip&&opening?.boss414&&preview414(PKEL)||!opening&&PKEL?.classList.contains('open'))kick();
   });
   bindPk();

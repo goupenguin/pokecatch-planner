@@ -6,7 +6,7 @@ const engine=process.env.ENGINE407||'chromium',shots=process.env.PCP_SHOTS;
 const width=+process.argv[2]||390,baseline=process.argv.includes('--baseline');
 async function run(b,mode,change){
   const {page:p,state,errors}=await setup(b,mode,width,'',{
-    current:!!process.env.PCP_CLIENT,
+    current:!!process.env.PCP_CLIENT,root:process.env.PCP_ROOT740,bundle:process.env.PCP_USER740,
     beforeOpen:page=>page.evaluate(change=>{
       window.reads740=0;
       const send=browser.runtime.sendMessage;
@@ -34,6 +34,9 @@ async function run(b,mode,change){
     });
     await p.waitForTimeout(100);
     const initial=await snapshot(),before=await state();
+    if(process.env.PCP_USER740)assert(await p.evaluate(()=>!!window.__PCP_USERSCRIPT_3015_STABLE__));
+    await p.evaluate(()=>{window.noisy740=0;const el=document.querySelector('[data-friend472]');
+      new MutationObserver(()=>noisy740++).observe(el.parentElement,{childList:true,subtree:true,characterData:true})});
     assert.equal(initial.comparisons,1);assert.equal(initial.tab,'pc');assert.equal(initial.retry,false);
     assert.equal(before[2],0);assert.deepEqual(before[0],before[1]);
     await p.evaluate(()=>{
@@ -49,12 +52,29 @@ async function run(b,mode,change){
     });
     await p.waitForTimeout(125);
     const afterNoise=await snapshot();
+    assert.equal(await p.evaluate(()=>noisy740),0,'unchanged chip must not repaint');
     assert.equal(afterNoise.caption,initial.caption);assert.equal(afterNoise.reads,initial.reads,'noise must not query list');
     await p.evaluate(change=>{
       const list=real440.Cloud.friends.list,root=document.querySelector('#evt-lend');
       const slots=[...document.querySelectorAll('#evt-team > .slot.lent')],slot=slots.at(-1);
       const [,from,id]=slot.dataset.uid.split(':'),owner=list.find(f=>f.uid===from),offer=owner.lend.find(m=>m.u===id);
       window.backup740=structuredClone(list);
+      if(['used','limit','money','copy','owner'].includes(change)){
+        const a=real440.Game,s=a.S;
+        if(change==='used')s.fl.used[slot.dataset.uid]=1;
+        if(change==='limit')s.fl.used['f:demo:other']=1;
+        if(change==='money')s.money=(s.money||0)+123;
+        // Native rebuilds copies from the lender on save, so update the offer.
+        if(change==='copy')offer.level--;
+        if(change==='owner')s.trainer.id++;
+        window.addEventListener('pcp-save-ready',()=>{window.read740=true},{once:true});
+        a.save();
+        const fl=JSON.parse(localStorage.getItem(real440.CONFIG.SAVE_KEY)).fl;
+        if(change==='copy'&&fl.copies[slot.dataset.uid]?.level!==offer.level)throw Error('missing native copy receipt');
+        if(change==='used'&&!fl.used[slot.dataset.uid])throw Error('missing native daily use');
+        if(change==='limit'&&!fl.used['f:demo:other'])throw Error('missing native lender cap');
+        return;
+      }
       if(change==='gone'||change==='retry'){
         for(const f of list)f.lend=[];
         root.replaceChildren();return;
@@ -77,17 +97,26 @@ async function run(b,mode,change){
       // A native repaint can produce identical markup. Selected cards are absent even when available.
       for(let i=0;i<4;i++)root.replaceChildren(...root.childNodes);
     },change);
+    if(['used','limit','money','copy','owner'].includes(change))
+      await p.waitForFunction(()=>!!window.read740,null,{timeout:13000});
+    let expected=before;
     if(change==='late'&&!baseline){
       await p.waitForFunction(()=>!!window.reply740);
+      assert.deepEqual(await state(),before,'no change while reading the list');
       await p.locator('#evt-pick [data-evt-close]').first().click();
+      // Native can prune a withdrawn guest on close. Freeze the native receipt
+      // before the isolated-world reply arrives, so it may not alter that result.
+      expected=await state();
+      assert.deepEqual(expected[0],expected[1]);assert.equal(expected[2],0);
+      assert.deepEqual(expected[0].filter(uid=>!uid.startsWith('f:')),before[0].filter(uid=>!uid.startsWith('f:')));
       await p.evaluate(()=>reply740());
     }
     await p.waitForTimeout(410);
     const end=await snapshot();
-    const passThrough=change==='unrelated'||change==='same';
+    const passThrough=change==='unrelated'||change==='same'||change==='money';
     if(baseline||passThrough){
       assert.equal(end.caption,initial.caption);assert.equal(end.retry,false);
-    }else if(change==='late')assert.equal(end.caption,undefined);
+    }else if(change==='late'||change==='owner')assert.equal(end.caption,undefined);
     else{
       assert.match(end.caption,/核对借宠|借宠.*变化|借宠.*核实/);
       assert.doesNotMatch(end.caption,/估胜|已借入|好友收益|预计|金币|撤回/);
@@ -97,7 +126,7 @@ async function run(b,mode,change){
     }
     assert.equal(end.comparisons,initial.comparisons);assert.equal(end.gestures,initial.gestures);
     assert.equal(end.sentPersonal,false);assert.equal(end.started,0);
-    assert.deepEqual(await state(),before);
+    assert.deepEqual(await state(),expected);
     if(change==='retry'&&!baseline){
       await p.evaluate(()=>{real440.Cloud.friends.list=backup740;window.Cloud=real440.Cloud});
       await p.locator('[data-pcp-resume="1"]').click();
