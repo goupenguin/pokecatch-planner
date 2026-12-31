@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|PERF752|方块 次日 预热 复用 培养 重新排名|chrome/evtworker.js chrome/graduation403.js chrome/grad-view403.js|tests/night689.test.cjs QA-PERF752.md|
 |REG749|塔 跨周 联结 自动换人 饲育屋 辅助 首闪|chrome/tower.js chrome/app.js chrome/game.js chrome/core.js chrome/pichu.js|tests/reg749-tower.ui.cjs tests/reg749-pen.ui.cjs tests/reg749-pen.official.cjs tests/sw708-controls.ui.cjs QA-REL79.md|
 |BUILD749|0.6.401 客户端 辅助 退回 孵蛋|chrome/core.js chrome/game.js chrome/save-worker.js|tests/client673.cjs tests/pen734.official.cjs tests/choice735.test.cjs tests/away736.official.cjs QA-REL79.md|
 |UG739 UG745|地下 重算 逐层 地图 轮换 至尊 属性 派遣|chrome/core.js chrome/calc.js chrome/compute.js chrome/game.js chrome/app.js|tests/ug739.ui.cjs tests/ug745-target.test.cjs tests/ug745-target.ui.cjs tests/ug745-theme.official.cjs tests/ug745-floors.official.cjs QA-REL79.md|
