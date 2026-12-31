@@ -1207,7 +1207,7 @@ async function batch453(job,r,n,{store,signal,progress,valid,attached,onCurrent,
               if(data.partial){
                 const size=data.floors?.length;
                 if(cp?cp.record(data):size>prefix&&size<n){
-                  prefix=size;progress?.(done,targets.length,true);
+                  prefix=size;valid.progress?.();progress?.(done,targets.length,true);
                 }
                 return;
               }
@@ -1454,7 +1454,7 @@ function nightCases689(item,bosses){
 const work843='pcpNightWork843';
 async function warmNight689(item,{store,makeWorker,url,signal,valid,resume,bosses,rest,durable=false,onCard}){
   const idle=G.PCPIdle416,workers=workers644(makeWorker);
-  rest??=idle.nightPace689(signal);
+  rest??=valid.rest||idle.nightPace689(signal);
   const check=()=>{if(signal.aborted||!valid()||Date.now()>=item.reset)throw Error('night expired')};
   let computed=0,failed=0,advice,sent,active;
   try{

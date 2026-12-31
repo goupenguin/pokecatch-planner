@@ -87,8 +87,9 @@ function create({now=Date.now,schedule=setTimeout,clear=clearTimeout,allow,snaps
     for(const job of order){
       if(checked.has(job.kind))continue;
       const due=retry.get(job.kind);
+      if(due&&turn(job)>=2)continue;
       if(due>now()){
-        if(turn(job)<2)revisit=Math.min(revisit,due);
+        revisit=Math.min(revisit,due);
         continue;
       }
       let item;
@@ -141,11 +142,17 @@ function create({now=Date.now,schedule=setTimeout,clear=clearTimeout,allow,snaps
         defer(RETRY);
         halt();notify('deferred',job.kind);arm(limited()?60000:900);
       };
-      if(job.paced){
-        valid.progress=(sleep=0)=>{r.until=now()+19500+sleep};
+      if(job.paced||job.overnight){
+        // An unresponsive tab or lost message must not block every other
+        // mode until morning. Credit completed work and deliberate pauses
+        // only. Neither can extend the actual event deadline.
+        const interval=job.overnight?5*RECHECK:19500;
+        const end=job.overnight?item.reset:Infinity;
+        valid.progress=(sleep=0)=>{r.until=Math.min(end,now()+interval+sleep)};
+        valid.progress();
         valid.rest=nightPace689(abort.signal,now,schedule,clear,G.document,valid.progress);
       }
-      r.deadline=schedule(timeout,job.overnight?Math.max(1,item.reset-now()):19500);
+      r.deadline=schedule(timeout,r.until?Math.max(1,r.until-now()):19500);
       let cached=false;
       try{
         notify('start',job.kind);
@@ -315,7 +322,7 @@ async function prepareRoute418(item,{store,makeWorker,url,valid,signal,cached,ac
   live=check();
   const hit=savedRoute689(live,previous?.[slot])||(!item.reset&&savedRoute689(live,previous?.pcpMorningUg026));
   if(hit){accept(hit,live);return 'hit'}
-  const data=await execute(makeWorker,'worker.js',request418(live,url),signal);
+  const data=await execute(makeWorker,'worker.js',request418(live,url),signal,()=>valid.progress?.());
   live=check();
   const entry={tag:'ugday',res:data?.res};
   if(!usable418(live,entry))throw Error('地下路线未算完');
@@ -325,6 +332,7 @@ async function prepareRoute418(item,{store,makeWorker,url,valid,signal,cached,ac
     // Some Android workers cannot use shared memory. Account for any
     // outstanding rest before the scheduler starts another simulation.
     const remaining=Math.ceil((data.elapsed-data.waited689)*9-data.waited689);
+    valid.progress?.(Math.max(0,remaining));
     if(remaining>0)await new Promise((resolve,reject)=>{
       const done=()=>{signal.removeEventListener('abort',cancel);resolve()};
       const id=setTimeout(done,remaining);
@@ -365,7 +373,7 @@ async function prepareTower418(item,{store,makeWorker,url,valid,signal,plans,idl
   const request={t:'run',kind:'tower',arg:week,pace:2.5,snap,base:url,deadline:item.reset||Date.now()+19300};
   let data;
   if(item.reset){
-    rest??=nightPace689(signal);
+    rest??=valid.rest||nightPace689(signal);
     // Transfer the box once. Further turns ask for one more completed trial.
     const worker=await makeWorker('evtworker.js');
     try{
