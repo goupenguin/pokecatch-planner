@@ -326,7 +326,45 @@ async function growth689(){
   }
   console.log('PASS NIGHT689-Y two mid-card level-ups, XP, stale rejection, selective repair, exact teams, rewards and advice');
 }
+async function resume775(){
+  const {gunzipSync}=require('node:zlib'),bosses={[71]:D.bloc.bosses[71]};
+  const before=structuredClone(snap);
+  before.mons.push({u:'tiny',i:10,l:1,r:0,s:0,w:'box',x:0});
+  const next=structuredClone(before);next.mons.at(-1).l++;
+  assert.notEqual(V.nightItem689(before).key,V.nightItem689(next).key);
+  const resume={},arg=PCF.TYPES[1],matches=k=>k.endsWith('_candy_'+arg+'_');
+  const first=PCF.TYPES[0],unpack=v=>JSON.parse(gunzipSync(Buffer.from(v.data,'base64')));
+  async function run(input,mode){
+    const stop=new AbortController(),start=trials,begin=performance.now();
+    let mark,entry;
+    await assert.rejects(V.warmNight689(V.nightItem689(input),{...opts,signal:stop.signal,
+      bosses:mode==='cold'?null:bosses,resume:mode==='cold'?{}:resume,
+      rest:async()=>{if(mode==='pause'&&trials-mark>=240)stop.abort()},
+      store:{get:mode==='cold'?async()=>({}):store.get,set:async patch=>{
+        const name=Object.keys(patch)[0];
+        if(mode!=='cold')await store.set(patch);
+        if(name.endsWith('_candy_'+first+'_'))mark=trials;
+        if(mode==='block'&&name.includes('_bloc_'))stop.abort();
+        if(matches(name)){entry=unpack(patch[name]);stop.abort()}
+      }}
+    }),/night expired|interrupted|中断/);
+    const count=trials-(mark??start);
+    console.log('resume',mode,'target',count,'total',trials-start,'ms',Math.round(performance.now()-begin));
+    return {count,entry};
+  }
+  const partial=await run(before,'pause');
+  assert.equal(partial.count,240);assert.equal(partial.entry,undefined);
+  assert.ok(Object.keys(resume.night.candy.rows).length);
+  await run(next,'block');
+  const after=await run(next,'resume'),cold=await run(next,'cold');
+  assert.ok(after.entry&&cold.entry);
+  assert.deepEqual(after.entry,cold.entry);
+  assert.equal(after.count+partial.count,cold.count,'unchanged trials replayed after a second interruption');
+  assert.equal(starts,stops);
+  console.log('PASS NIGHT775-R interrupted factory, level up, second interruption, full receipts');
+}
 async function main(){
+  if(process.argv.includes('--resume'))return resume775();
   if(process.argv.includes('--growth'))return growth689();
   const night=V.nightItem689(snap),bosses=D.bloc.bosses;
   const cases=V.nightCases689(night,bosses);

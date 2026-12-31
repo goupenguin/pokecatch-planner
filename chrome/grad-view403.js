@@ -1453,7 +1453,15 @@ async function warmNight689(item,{store,makeWorker,url,signal,valid,resume,bosse
   const check=()=>{if(signal.aborted||!valid()||Date.now()>=item.reset)throw Error('night expired')};
   let computed=0,failed=0,advice,sent,active;
   try{
-    const cases=nightCases689(item,bosses);
+    const cases=nightCases689(item,bosses),pending=resume.night??={};
+    // Repair blocks first. The unfinished factory type then gets the first
+    // factory slot, before any newly stale types can replace its history.
+    if(pending.candy){
+      const first=cases.findIndex(j=>j.kind==='candy');
+      const index=cases.findIndex(j=>j.kind==='candy'&&trialScope689(j)===pending.candy.scope);
+      if(index<0)pending.candy=null;
+      else if(index>first)cases.splice(first,0,cases.splice(index,1)[0]);
+    }
     let page,end=0,single=false;
     for(const [index,{kind,arg,taste}] of cases.entries()){
       check();
@@ -1480,17 +1488,20 @@ async function warmNight689(item,{store,makeWorker,url,signal,valid,resume,bosse
         }
         const old=(single?await store.get(slot):page)?.[slot];
         check();
-        if(old?.id===id&&old.data&&(job.kind!=='bloc'||advice.ready))continue;
-        // At most one unfinished comparison per game tab. Reuse its exact
-        // replay prefixes after input without evicting today's 320 checkpoints.
+        if(old?.id===id&&old.data&&(job.kind!=='bloc'||advice.ready)){
+          if(pending[kind]?.id===id)pending[kind]=null;
+          continue;
+        }
+        // One unfinished comparison per event kind, in memory only.
+        // replay404 checks each ordered lineup and reward before reuse.
         const candy=job.kind==='candy';
-        let partial=resume.night;
+        let partial=pending[kind];
         if(partial?.id!==id){
           const scope=candy?trialScope689(job):null;
           const rows=candy?await readTrials689(job,old):{};
           check();
           if(scope&&partial?.scope===scope)Object.assign(rows,partial.rows);
-          partial=resume.night={id,scope,rows,used:new Set()};
+          partial=pending[kind]={id,scope,rows,used:new Set()};
         }
         if(!partial.res){
           // Send a new box only after the snapshot's inputs really change.
@@ -1513,7 +1524,7 @@ async function warmNight689(item,{store,makeWorker,url,signal,valid,resume,bosse
         }
         check();
         const res=partial.res;
-        if(!res.now){resume.night=null;continue}
+        if(!res.now){pending[kind]=null;continue}
         const checkpoints={
           get:async keys=>{
             for(const key of keys)partial.used.add(key);
@@ -1545,13 +1556,13 @@ async function warmNight689(item,{store,makeWorker,url,signal,valid,resume,bosse
           await store.set({[slot]:{id,data},...patch});
         }
         if(advice&&patch[advice.name])advice.ready=true;
-        computed++;resume.night=null;
+        computed++;pending[kind]=null;
         await rest();
       }catch(err){
         check();
         // A single unavailable event must not block the other 113. Drop
         // terminated workers before asking the next one to handle a case.
-        workers.close();sent=null;resume.night=null;failed++;
+        workers.close();sent=null;pending[kind]=null;failed++;
         swallow403('grad.night.case',err);
         await rest(true);
       }
