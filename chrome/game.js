@@ -15311,7 +15311,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     loanXPKeys689.set(key,{value,used:snap.under?.used,day});
     return value;
   }
-  function friendKey507(owner,day,target,msg){
+  function friendKey507(owner,day,target,msg,actors82){
     const scope=JSON.stringify([owner,day,PCC.bossModel677(msg.snap)]);
     if(scope507!==scope){memo507.clear();scope507=scope}
     const {snap,deadline,budgetMs709,base,gen,id,reqId582,...input}=msg;
@@ -15333,7 +15333,11 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       regionBlocked:under.regionBlocked,slots:(under.slots||[]).map(row=>row?.mons)}:under?.slots?.map(row=>row?.mons);
     const fixed=underground&&(msg.jobs?.some(x=>x.job?.fixed252)||target==='under:batch'&&snap.localUnder689);
     const factors=[scope,target,input,rules];
-    if(fixed)factors.push([under.seq,under.seqKnown252,story?.chapter,story?.unlocked,story?.badges,bossNight,loanXP689(snap,day)]);
+    if(fixed){
+      const byId=actors82&&PCP.ugRoster(snap,day).byUid;
+      const xp=byId?actors82.map(u=>byId.get(u)?.x??0):loanXP689(snap,day);
+      factors.push([under.seq,under.seqKnown252,story?.chapter,story?.unlocked,story?.badges,bossNight,xp]);
+    }
     const prefix=JSON.stringify(factors);
     const suffix=JSON.stringify([underKey,candy?.run?.mons]);
     return prefix.slice(0,-1)+','+rosterJson+','+suffix.slice(1);
@@ -15791,7 +15795,8 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     const day=job.day,rows=job.rows;
     const same=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((u,i)=>String(u)===String(b[i]));
     const ownSet560=PCP.slotMembers689;
-    const context=s=>friendKey507(job.owner,day,'under:batch',PCP.loanContext535(s,job,friendView507(s,anon507)));
+    let actors82;
+    const context=s=>friendKey507(job.owner,day,'under:batch',PCP.loanContext535(s,job,friendView507(s,anon507)),actors82);
     const origAll=new Set(Object.values(job.original535).flat().map(String));
     const inspectRow=(s,r,cardRows,current)=>{
       const target='under:'+r.bay,fl=s.ugLend440;
@@ -15865,7 +15870,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
           extLocks=[...locks161(openPk)].filter(u=>!origAll.has(String(u)));
         }
       }
-      const state0=context(snap0);
+      const initialContext=PCP.loanContext535(snap0,job,friendView507(snap0,anon507));
       const accepted=memMode&&ugUnified568?.manual689?.appliedStamp===job.stamp&&initial.roster.stamp()===job.stamp&&
         adoptedPreview689(job,snap0,mem0);
       if(job.planEntry?.tag==='ugwave689'&&!accepted)throw Error('队员或好友已变化，保留原队，请重新配队');
@@ -15954,7 +15959,12 @@ function ugGain514(cmp,goal,planned=false,detail=false){
           for(const [k,v] of witness)if(v?.bay===openRow.bay&&!witnessAfter.has(k))witnessAfter.set(k,v);
         }
       }
-      const ctxSame=context(live)===state0;
+      // Scope only the in-flight comparison. Persistent memo keys and manual
+      // previews remain strict, as do results without a complete actor list.
+      if(snap0.localUnder689&&!accepted&&bayInfos.every(x=>!x.tag||Array.isArray(cached.get(x.tag)?.res?.actors82))){
+        actors82=[...new Set(bayInfos.flatMap(x=>[...x.r.team.map(String),...(x.tag?cached.get(x.tag).res.actors82:[])]))];
+      }
+      const liveState=context(live),ctxSame=liveState===friendKey507(job.owner,day,'under:batch',initialContext,actors82);
       if(accepted&&(!ctxSame||adoptedPreview689(job,live,memAfter)!==accepted))
         throw Error('队伍或好友已变化，请重新配队');
       const probes=[];
@@ -15962,7 +15972,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
         const {r,target,cur,hasGuest,offers,local,tag}=info;
         if(!tag){
           if(!ctxSame&&(snap0.localUnder689||!ugBayStable565(live,snap0,r.bay,r.team,cur,job.owner,day)))throw Error('好友或可用队员已变化，请重新配队');
-          probes.push({state:context(live),current:cur,offers:[],choices:PCP.loanOptions535(r,null,null,cur,info.note),witness:witnessAfter,local,held:false});
+          probes.push({state:liveState,current:cur,offers:[],choices:PCP.loanOptions535(r,null,null,cur,info.note),witness:witnessAfter,local,held:false});
           continue;
         }
         const data=cached.get(tag);
@@ -15980,7 +15990,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
           options=PCP.loanTurns689(r,data.res,local,cur,note,live,probes.length,rows.length);
         }
         probes.push({
-          state:context(live),current:cur,
+          state:liveState,current:cur,
           offers:offers.map(m=>({u:m.u,sig:JSON.stringify(m),from535:PCP.inputHash(local.get(m.u).u.split(':')[1])})),
           ...options,witness:witnessAfter,local,
           held:hasGuest&&[...local.values()].find(m=>m.selected)
