@@ -9349,11 +9349,13 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
 // Cache only the static relationships. Space, capture settings and weather are live.
 (function(P){
 'use strict';
-const indexes=new WeakMap();
-function wildUses690(D,now=Date.now()){
+const wildIndexes690=[new WeakMap(),new WeakMap()];
+function wildUses690(D,now=Date.now(),snap){
   const S=D.species,sp=S.sp,rules=D.wild?.catch505,eg=D.endgame565;
+  const modern=snap?.client640===true,indexes=wildIndexes690[+modern];
+  const totals=globalThis.PCPCombatCore569?.statTotal735?.(S.statTotal,modern)??S.statTotal;
   let index=indexes.get(S);
-  if(!index||index.eg!==eg||index.rules!==rules){
+  if(!index||index.eg!==eg||index.rules!==rules||index.totals!==totals){
     const teams=new Map(),forms=new Set(),mega=new Set();
     for(const ids of Object.values(rules?.mega||{}))for(const id of ids)mega.add(+id);
     for(const [id,base] of S.forms||S.shinyForms251||[])if(!mega.has(id)&&id<90000)forms.add(base);
@@ -9364,7 +9366,7 @@ function wildUses690(D,now=Date.now()){
         teams.get(id).add(label);
       }
     }
-    index={eg,rules,teams,forms,paths:new Map()};indexes.set(S,index);
+    index={eg,rules,teams,forms,totals,paths:new Map()};indexes.set(S,index);
   }
   const climate=P.shinyLast563(now);
   if(index.climate!==climate){index.values=new Map();index.climate=climate}
@@ -9381,7 +9383,7 @@ function wildUses690(D,now=Date.now()){
       }
       const targets=[...children,...megas].filter(i=>index.teams.has(i));
       const grad=targets.includes(id)?id:targets.sort((a,b)=>index.teams.get(b).size-index.teams.get(a).size)[0];
-      const power=i=>S.statTotal?.[i]||0;
+      const power=i=>totals?.[i]||0;
       // A different evolution branch's stats do not describe the team member.
       const strong=megas.has(grad)?[...children].find(i=>rules.mega[i]?.includes(grad)):
         grad||[...children].sort((a,b)=>power(b)-power(a))[0];
@@ -9414,7 +9416,7 @@ function wildPicks690(s,D,q,rows,opt={}){
   const reserved=new Set(bookings.map(x=>x.at)),planned=new Set(bookings.filter(x=>!x.normal506&&!x.candy561).map(x=>x.formId||x.id));
   const idx=opt.shIdx||P.wildShinyIndex(s),family=P.wildFamily102(D.wild,D.species,D.evo);
   let covered;
-  const use=wildUses690(D,now),best=P.encounterBest(D.wild,s.story.unlocked);
+  const use=wildUses690(D,now,s),best=P.encounterBest(D.wild,s.story.unlocked);
   const rewind=+(s.rst?.battleKind==='wild'&&s.rst?.battleWk===s.wildN-1);
   const compare=(a,b)=>{
     for(let i=0;i<a.rank.length;i++)if(a.rank[i]!==b.rank[i])return a.rank[i]-b.rank[i];

@@ -994,7 +994,7 @@ function ugStamp302(s,day){
   // member, slot and training cost is unchanged. Compare the inputs used by
   // ugBuild302 / ugCare302, not the object identity or elapsed battle time.
   const u=s.under,stock=s.items||{};
-  return JSON.stringify([PCP.ugOwner(s),day,s.release106,s.program8,s.ugGoal,PCP.ugStart?.(s)||0,s.story?.unlocked,s.story?.badges,PCP.ugRuleStamp736(s),
+  return JSON.stringify([PCP.ugOwner(s),!!s.client640,day,s.release106,s.program8,s.ugGoal,PCP.ugStart?.(s)||0,s.story?.unlocked,s.story?.badges,PCP.ugRuleStamp736(s),
     s.travelTo,s.linkSide,s.bossNight,s.dexShiny,s.dexCaught,s.mega?.ready,s.elite,s.zoneTeam218,s.eventTeams,
     !!PCP.stoneCheck(null,'',s).block,s.candy?.run?.mons,u?.day,u?.used,u?.sent,u?.extra,u?.regionBlocked,
     u?.slots?.map(x=>[x.bay,x.theme,x.mons]),u?.next,u?.gems,u?.geodes,
@@ -1008,8 +1008,8 @@ function ugBody302(s){
   const stock=s.under?.gems,free={...stock},geo=s.under?.geodes;
   const colors=['灰','绿','蓝','紫','金'],tier=i=>GEODES_ZH[i]?colors[i]+'色'+GEODES_ZH[i]:'晶洞档位待核对';
   const list=[],events=[],seen=new Set(),notes=new Map();
-  const keys=id=>C.gemKeys(id,D),sum=(id,g)=>keys(id).reduce((a,k)=>a+(+g?.[k]||0),0);
-  const have=(id)=>tier(C.gemTier(id))+' · '+keys(id).map(k=>(TYPEZ[k.split(':')[0]]||k)+(stock?'×'+(+stock[k]||0):'待同步')).join(' / ');
+  const keys=id=>C.gemKeys(id,D,s),sum=(id,g)=>keys(id).reduce((a,k)=>a+(+g?.[k]||0),0);
+  const have=(id)=>tier(C.gemTier(id,s))+' · '+keys(id).map(k=>(TYPEZ[k.split(':')[0]]||k)+(stock?'×'+(+stock[k]||0):'待同步')).join(' / ');
   const link=m=>chip302(m);
   const target=(id,msg)=>'<button class="ug302" data-ug-target="'+id+'">'+sprImg(id,true,'face302')+esc('✨ '+nm(id)+' · '+msg)+' ›</button>';
   function plan(m){
@@ -2988,7 +2988,7 @@ function raidClock84(p,B,now,end){
 function raidText107(task){
   if(!task.report)return task.text;
   const reserve=Number(config7().reserve)||0;
-  const sign=JSON.stringify([SNAP.under?.gems,SNAP.story?.unlocked,SNAP.story?.badges,SNAP.linkSide,SNAP.travelTo,reserve,
+  const sign=JSON.stringify([!!SNAP.client640,SNAP.under?.gems,SNAP.story?.unlocked,SNAP.story?.badges,SNAP.linkSide,SNAP.travelTo,reserve,
     ['rare-candy','exp-candy-big','exp-candy-xl','exp-candy-m','exp-candy-s'].map(k=>SNAP.items?.[k]),
     task.report.rows.map(x=>{const m=monBy(x.u);return [m?.x,m?.w]})]);
   if(task.priced===sign)return task.text;
@@ -3302,7 +3302,7 @@ function price108(pair,s){
   const list=pair.map(({m,i})=>{
     if(m)m=s.mons.find(v=>v.u===m.u)||m;
     const r=m?.r||0,need=15-r*(r+1)/2;
-    const keys=C.gemKeys(i,D);
+    const keys=C.gemKeys(i,D,s);
     let xp=null,big=null;
     if(m&&rules?.cap===100){
       xp=0;big=0;
@@ -3402,7 +3402,7 @@ function results108(report,s){
     const pairName=pair.map(x=>esc(name(x.full))).join('＋');
     const label=ready?'':pair.some(x=>x.otherSide)?'跨地区，暂时不能用 · ':pair.some(x=>!x.m)?'待获取 · ':'待归队 · ';
     const cost=price.list.map(x=>{
-      const keys=x.keys.map(k=>TYPEZ[k.split(':')[0]]+'系').join('或')+GT[C.gemTier(x.i)]+'宝石';
+      const keys=x.keys.map(k=>TYPEZ[k.split(':')[0]]+'系').join('或')+GT[C.gemTier(x.i,s)]+'宝石';
       return esc(nm(x.i))+' · '+keys+' × '+x.need+(price.gap!=null&&x.gap?'（缺 '+x.gap+'）':'');
     }).join('<br>');
     const xp=price.xp!=null?'含升阶后从 5 级重练，共需 '+price.xp.toLocaleString('zh-CN')+' 经验':
@@ -3712,7 +3712,7 @@ function comparisonKey108(result){
   return JSON.stringify([PCP.ugOwner(SNAP),ugView().stamp(),result.ugXp646,result.goal,PCP.ugStart(SNAP),g.token,g.released,ugDelay(),
     (price106(result)?.picks||[]).map(x=>[x.u,x.kind]),
     g.active&&g.ids.length===6?[g.ids,g.stage,SNAP.bossNight,SNAP.bossWeather?.[g.id],SNAP.linkSide,SNAP.travelTo,SNAP.story?.badges,
-      SNAP.under.gems,Number(config7().reserve)||0,SNAP.mons.filter(m=>g.ids.includes(String(m.u))).map(m=>m.x),
+      !!SNAP.client640,SNAP.under.gems,Number(config7().reserve)||0,SNAP.mons.filter(m=>g.ids.includes(String(m.u))).map(m=>m.x),
       ['rare-candy','exp-candy-big','exp-candy-xl','exp-candy-m','exp-candy-s'].map(k=>SNAP.items?.[k])]:null,
     SNAP.under.slots.map(s=>[s.bay,s.end,s.rc]),result.route.map(x=>[x.bay,x.b,x.wave,x.team,x.start,x.value,x.seconds])]);
 }
@@ -4506,7 +4506,7 @@ pcpAppBus588.on(document,'click',e=>{const j=e.target.closest&&e.target.closest(
   setTimeout(go,120)},true);
 // ---------- 给谁用：手里能花的资源（晶洞、传说属性宝石）----------
 const GEODES_ZH=['普通晶洞','少见晶洞','稀有晶洞','传说晶洞','至尊晶洞'];
-const gemTierOf=id=>C.gemTier(id);
+const gemTierOf=id=>C.gemTier(id,SNAP);
 const fl1=x=>(Math.round(x*10)/10).toString();
 function resourceCard(){
   const U=SNAP.under||{},geo=U.geodes||[],gems=Object.entries(U.gems||{}).filter(([k,v])=>/:[34]$/.test(k)&&v>0);
@@ -4528,7 +4528,7 @@ function lvData(goal){const hit=cacheGet('lv|'+goal);if(hit&&hit.res&&hit.res.c)
   // Calculations run in the background; wait for the cached result.
   return null}
 // 升阶要的宝石：颗数 = 目标阶数，属性和稀有度要和这只一样（游戏的升阶规则）
-function rankGem(m){const sp=D.species.sp[m.i]||{};const tier=gemTierOf(m.i);const keys=C.gemKeys(m.i,D);const have=keys.reduce((sum,key)=>sum+(Number(SNAP.under?.gems?.[key])||0),0);const need=m.r+1;
+function rankGem(m){const sp=D.species.sp[m.i]||{};const tier=gemTierOf(m.i);const keys=C.gemKeys(m.i,D,SNAP);const have=keys.reduce((sum,key)=>sum+(Number(SNAP.under?.gems?.[key])||0),0);const need=m.r+1;
   const ty=(sp.t||[]).map(t=>TYPEZ[String(t).toLowerCase()]||t).join('或');const relv=C.hours(C.xpTo({l:5,x:0,r:m.r+1},100),false);
   return {need,have,ty,tier:GT[tier]||'',relv,enough:have>=need}}
 function lvGain(x,goal,o){if(!o)return null;
@@ -4585,7 +4585,7 @@ function scoreCost(mon){
   if(mon.l<100)parts.push('先练到 100 级');
   if(mon.r<5){
     const info=rankGem(mon),total=15-mon.r*(mon.r+1)/2;
-    const stock=C.gemKeys(mon.i,D).map(key=>`${TYPEZ[key.split(':')[0]]} ${SNAP.under?.gems?.[key]||0}`).join('、');
+    const stock=C.gemKeys(mon.i,D,SNAP).map(key=>`${TYPEZ[key.split(':')[0]]} ${SNAP.under?.gems?.[key]||0}`).join('、');
     parts.push(`${info.tier}宝石下阶 ${info.need}，到 5 阶共 ${total}（库存 ${stock}，缺 ${Math.max(0,total-info.have)}）`);
   }
   return parts.join(' · ')||'等级和阶数已满';
@@ -4654,7 +4654,7 @@ function dailyTraining(result,targets){
     if(!mon||mon.l<100)todo.push('练到 100 级');
     if(!mon||mon.r<5){
       const target=mon||{i:id,r:0},info=rankGem(target);
-      const {paid,remaining,missing}=C.reserveRanks(target,gems,D);
+      const {paid,remaining,missing}=C.reserveRanks(target,gems,D,SNAP);
       const split=Object.entries(paid).map(([key,count])=>TYPEZ[key.split(':')[0]]+' '+count).join('、');
       todo.push(`${mon?'':'假设从 0 阶起，'}升至 5 阶共需 ${15-target.r*(target.r+1)/2} 颗${info.ty}·${info.tier}宝石，已预留 ${split||'0'}${remaining?`，尚需 ${remaining}（此时缺 ${missing}）`:''}，每阶回 5 级重练到 100 级`);
     }
@@ -4753,7 +4753,7 @@ function planBudgets(steps,targets){
     if(!m||(!item.catchFirst&&!!m.s!==!!s.ownShiny)||!Number.isInteger(m.r)||m.r<0||m.r>5||!(m.l>=1&&m.l<=100))continue;
     let xp=C.xpTo(m,100),n=0;
     for(let r=m.r+1;r<=5;r++){n+=r;xp+=C.xpTo({l:5,x:0,r},100)}
-    const keys=C.gemKeys(m.i,D),minutes=xp?60*C.hours(xp,false):0;
+    const keys=C.gemKeys(m.i,D,SNAP),minutes=xp?60*C.hours(xp,false):0;
     if((!n||keys.length)&&Number.isFinite(minutes)&&(!xp||D.xp?.rate_base>0))costs.set(item,{minutes,n,keys});
   }
   const best=new Map(),zones=[...paths.values()];
@@ -7814,7 +7814,7 @@ function wildPanel(){syncSnipeLog();const W=D.wild;if(!W||!SNAP)return '';const 
   const manual105=wishes.filter(w=>!w.auto),auto105=wishes.filter(w=>w.auto);
   const pref=PCP.autoPref(viewQ,SNAP);
   const queueOpen=wildNav719.queue&&!editing;
-  const uses690=PCP.wildUses690(D,now);
+  const uses690=PCP.wildUses690(D,now,SNAP);
   const actions690=`<div class="queueOpts105 ws-modes" role="group" aria-label="狙击模式">
     <button type="button" data-hunt-priority="manual" aria-pressed="${!pref.autoPriority441}">预约优先</button>
     <button type="button" data-hunt-priority="auto" aria-pressed="${!!pref.autoPriority441}">全自动</button>
@@ -8933,7 +8933,7 @@ function careInputs715(m,tab){
   const inputs=[!!SNAP.client640,m.i,!!m.s,m.l,m.r,m.b,m.taste,m.s?SH.bonus(m):0,m.td,items['mystery-candy'],
     items['taste-spicy'],items['taste-dry'],items['taste-bitter'],items['taste-sour'],items['taste-sweet']];
   if(tab===0){
-    if(m.r<5)inputs.push(SNAP.under?.gems);
+    if(m.r<5)inputs.push(!!SNAP.client640,SNAP.under?.gems);
     if(m.l<100)inputs.push(m.x,items['rare-candy'],items['exp-candy-big'],items['exp-candy-xl'],
       items['exp-candy-m'],items['exp-candy-s'],SNAP.story?.unlocked,SNAP.story?.badges,SNAP.travelTo,SNAP.linkSide);
   }
@@ -9012,8 +9012,8 @@ function showBoxCare(view,el,m,snap){
   view.moves=D.moves;view.bloc=D.bloc;
   const id=m.i,rank=m.r,level=m.l,gems=snap.under?.gems||{};
   const careData={...D,moves:panelMoves736(snap),names:panelMoveNames736(snap)},goal=PCP.careDefault(m,snap,careData);
-  const keys=C.gemKeys(id,careData),have=keys.reduce((n,k)=>n+(+gems[k]||0),0);
-  const left=15-rank*(rank+1)/2,need=rank+1,tier=['普通','少见','稀有','传说','至尊'][C.gemTier(id)];
+  const keys=C.gemKeys(id,careData,snap),have=keys.reduce((n,k)=>n+(+gems[k]||0),0);
+  const left=15-rank*(rank+1)/2,need=rank+1,tier=['普通','少见','稀有','传说','至尊'][C.gemTier(id,snap)];
   const stone=!left?'已满阶':!keys.length||!tier?'宝石类型待核对':'还需升 '+(5-rank)+' 次 · 共 '+left+' 颗';
   const plan=PCP.careTaste(m,snap,goal,careData);
   const oldFold=el.querySelector('[data-pcp=taste-preview]');
@@ -12189,7 +12189,7 @@ function lineup166(day,selected,ty,rows){
     const r=CFST.plan?.[CFST.plan?.['last|candy|'+t]?.key]?.res;
     return r&&r.eventSignature===sig?r.team:null;
   });
-  const scope=JSON.stringify([day,mode,sig,SNAP.autoSwitch,SNAP.buddy,SNAP.eventTeams?.candy,teams,ev.left,ev.max,SNAP.seed,SNAP.travelTo,SNAP.linkSide,reserve172(),
+  const scope=JSON.stringify([day,mode,sig,!!SNAP.client640,SNAP.autoSwitch,SNAP.buddy,SNAP.eventTeams?.candy,teams,ev.left,ev.max,SNAP.seed,SNAP.travelTo,SNAP.linkSide,reserve172(),
     SNAP.items?.['rare-candy'],SNAP.items?.['exp-candy-big'],SNAP.items?.['exp-candy-xl'],SNAP.under?.gems,
     SNAP.mons.filter(m=>m.protected).map(m=>m.u),SNAP.under?.slots?.map(x=>x?.mons),SNAP.candy?.run?.mons,SNAP.team,held]);
   if(scope173!==scope){scope173=scope;plans173.clear();daily173.clear();weekly173=null}

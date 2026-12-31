@@ -384,6 +384,39 @@
     }
     return dex;
   }
+  // These assets load independently of the battle tables. Keep one view per
+  // client and input, even when callers pass a derived view back to us.
+  function statViews735(convert){
+    const cache=new WeakMap();
+    return (table,modern)=>{
+      if(!table)return table;
+      let pair=cache.get(table);
+      if(!pair){
+        if(!modern)return table;
+        const next=convert(table);
+        pair=[table,next];
+        cache.set(table,pair);
+        cache.set(next,pair);
+      }
+      return pair[modern?1:0];
+    };
+  }
+  const wbStats735=statViews735(table=>{
+    const out={...table};
+    for(const [id,key,,,next] of baseStats736){
+      if(!table[id]||(key!=='atk'&&key!=='spa'))continue;
+      if(out[id]===table[id])out[id]=table[id].slice();
+      out[id][key==='atk'?0:1]=next;
+    }
+    return out;
+  });
+  const statTotal735=statViews735(table=>{
+    const out={...table};
+    for(const [id,,,old,next] of baseStats736){
+      if(Number.isFinite(out[id]))out[id]+=next-old;
+    }
+    return out;
+  });
   const tables736=new WeakMap();
   function bloc736(table,modern){
     if(!table?.sp)return table;
@@ -578,6 +611,7 @@
   }
 
   const api = Object.freeze({
+    wbStats735, statTotal735,
     dynamic736, power736, cure736, mean736, applyMoves736, moveData736, skillData736, species736, bloc736,
     rankScale590,
     chapterIndex590,

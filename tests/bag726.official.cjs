@@ -1,7 +1,10 @@
 'use strict';
 // Validate the read-only split built into the public client. No rankUp/save.
 const assert=require('node:assert/strict'),path=require('node:path');
-const A=require('../scripts/audit-official569.cjs').loadOfficialBundle(process.argv[2]||path.join(process.env.PCP_OFFICIAL,'game440.js')).win;
+const file=process.argv[2]||path.join(process.env.PCP_OFFICIAL,'game440.js');
+const {win:A,src}=require('../scripts/audit-official569.cjs').loadOfficialBundle(file);
+const hash=require('node:crypto').createHash('sha256').update(src).digest('hex');
+const snap={client640:require('./client673.cjs').byHash(hash)?.id==='0640'};
 const root=path.resolve(process.env.PCP_ROOT726||'chrome');
 global.self=global;
 require(path.join(root,'calc.js'));
@@ -15,14 +18,14 @@ A.Game.sandbox(s,()=>{
     if(!A.Game.DEX[i]){unavailable.push(i);continue}
     const m={id:i,level:100,rank:4,uid:1};
     s.mons=[m];
-    assert.deepEqual(Array.from(A.Underground.rankOf(m).kinds,x=>x.key),PCC.gemKeys(i),'kinds '+i);
+    assert.deepEqual(Array.from(A.Underground.rankOf(m).kinds,x=>x.key),PCC.gemKeys(i,undefined,snap),'kinds '+i);
     kinds++;
   }
   // Reproduce each rank separately. The client deducts exactly the proposed
   // amounts. Advance only the isolated synthetic balance, never the game.
   function verify(ids,ranks,gems){
     const team=ids.map((i,j)=>({i,r:ranks[j],u:j+1}));
-    const result=PCC.rankPlan726(team,gems);
+    const result=PCC.rankPlan726(team,gems,undefined,snap);
     if(result.missing)return;
     s.mons=team.map(m=>({id:m.i,rank:m.r,uid:m.u,level:100}));
     s.under.gems={...gems};teams++;
@@ -57,6 +60,9 @@ A.Game.sandbox(s,()=>{
       verify([130,149,147],[4,r,4],gems);
       verify([149,130,147],[r,4,4],gems);
     }
+  }
+  for(const id of [287,288,289,493,...Array.from({length:17},(_,i)=>49301+i)]){
+    if(A.Game.DEX[id])verify([id],[0],{[A.Underground.gemKeys(id)[0]]:15});
   }
   // The second allocation forces two different flexible members to move.
   for(const r of [0,1,2,3,4])for(const r2 of [0,1,2,3,4]){
