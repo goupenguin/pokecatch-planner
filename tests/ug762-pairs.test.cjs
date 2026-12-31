@@ -58,6 +58,11 @@ for(const [s,direct,mega] of [[A,6,0],[B,9,2],[{...B,ugGoal:'legend'},10,0]]){
     assert(row.fixed252.trace?.length);
     assert.deepEqual(row.fixed252.loot,PCP.ugPreview(s,row.start,row.floor,i));
   }
+  // Having a friend directory says nothing about loan availability.
+  // The owned shortlist and its rewards must still be optimized.
+  const withFriends=solve({...s,ugLoanAware:true});
+  assert.deepEqual(withFriends.totals,r.totals);
+  assert.deepEqual(withFriends.plan,r.plan);
   console.log(s.ugGoal,s.under.seq,o,r.totals);
 }
 
