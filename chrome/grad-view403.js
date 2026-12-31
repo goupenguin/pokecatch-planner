@@ -1355,6 +1355,22 @@ async function unpackNight689(data,limit){
 function trialScope689(job){
   return nightKey689(job,['trials',PCP.ugOwner(job.snap),job.arg,!!job.snap.client640].join('|'));
 }
+// A new capture invalidates the card's outer key. Offer its comparison
+// only for the same event, and bind the digest to the exact stored bytes.
+function blocSeal752(job,card,key){
+  return hash(JSON.stringify([nightKey689(job,'bloc752'),job.night689,PCP.ugOwner(job.snap),!!job.snap.client640,
+    job.arg,job.taste,job.used,job.left,card.id,key,card.data]));
+}
+async function readBloc752(job,old){
+  const key=old?.rank752?.key;
+  if(typeof key!=='string'||!/^[a-z0-9]{1,14}$/.test(key)||typeof old.data!=='string'||old.data.length>524288||
+     old.rank752.seal!==blocSeal752(job,old,key))return;
+  try{
+    const entry=await unpackNight689(old.data,2*1024*1024),res=entry?.res;
+    if(old.id===nightKey689(job,entry?.key)&&res?.kind==='bloc'&&res.now&&res.left===job.left&&res.used===job.used)
+      return {key,res};
+  }catch(err){swallow403('grad.night.bloc',err)}
+}
 async function readTrials689(job,old){
   const out=Object.create(null),saved=old?.trials689;
   if(!saved||saved.scope!==trialScope689(job)||typeof saved.data!=='string'||saved.data.length>65536)return out;
@@ -1444,12 +1460,20 @@ async function warmNight689(item,{store,makeWorker,url,signal,valid,resume,bosse
         if(!partial.res){
           // This pass owns the worker. Bind it to the exact snapshot and
           // day once; only the individual event inputs change thereafter.
+          const prior=!candy&&await readBloc752(job,old);
+          check();
           const m={...job,base:url,graduate403:true,picks:[],deep:false,advice689:!advice?.ready,
             nightKey689:item.key,snap:sent===job.snap?undefined:job.snap};
+          if(!candy)m.rank752=prior?.key||'';
           const data=await idle.execute(workers.search,'evtworker.js',m,signal,null,true);
           check();
           if(data?.res?.kind!==job.kind)throw Error('night result');
+          if(data.res.reused752){
+            if(!prior||prior.key!==data.rank752)throw Error('night comparison');
+            data.res=prior.res;
+          }
           sent=job.snap;
+          partial.rank752=data.rank752;
           partial.res=data.res;partial.summary=data.summary689;
           await rest();
         }
@@ -1477,10 +1501,11 @@ async function warmNight689(item,{store,makeWorker,url,signal,valid,resume,bosse
         const data=await packNight689(entry),card={id,data};
         const trials=candy&&await packTrials689(job,partial);
         if(trials)card.trials689=trials;
+        if(!candy&&partial.rank752)card.rank752={key:partial.rank752,seal:blocSeal752(job,card,partial.rank752)};
         check();
         try{await store.set({[slot]:card,...patch})}
         catch(err){
-          if(!trials)throw err;
+          if(!trials&&!card.rank752)throw err;
           check();
           // A full extension store must never cost the player the card.
           await store.set({[slot]:{id,data},...patch});
