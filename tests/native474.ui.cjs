@@ -2,11 +2,14 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const read=f=>fs.readFileSync(path.join(process.env.PCP_OFFICIAL440||process.env.PCP_OFFICIAL||'dist/official453',f),'utf8');
-async function setup(browser,width){
+async function setup(browser,width,coins=220){
  const errors=[];
- const page=await browser.newPage({viewport:{width,height:width<460?844:width<1000?1180:800},hasTouch:true,serviceWorkers:"block",offline:true});
+ const {selected:client,expose}=require('./client673.cjs');
+ const fixture=s=>fs.readFileSync(path.join(process.env.PCP_DIST633||'dist','public-'+client.id+s),'utf8');
+ const page=await browser.newPage({viewport:{width,height:width<460?844:width<1000?1180:800},hasTouch:true,serviceWorkers:"block",offline:browser.browserType().name()!=='firefox'});
  page.setDefaultTimeout(7000);
- const boot=read('fetch440-boot.js'),a=boot.indexOf('d='+String.fromCharCode(96)+'\n  <div id="app">')+3,html=boot.slice(a,boot.indexOf(String.fromCharCode(96),a));
+ const boot=(client?fixture('-boot.js'):read('fetch440-boot.js')).replaceAll('\r\n','\n'),a=boot.indexOf('d='+String.fromCharCode(96)+'\n  <div id="app"')+3,html=boot.slice(a,boot.indexOf(String.fromCharCode(96),a));
+ assert.ok(a>3&&html.includes('id="screen-casino"'),'unknown client boot');
  page.on('pageerror',e=>errors.push(e.message));
  await page.route('**/*',r=>{let p=new URL(r.request().url()).pathname;
  if(r.request().url()==='https://pokecatch-online.app/')return r.fulfill({contentType:'text/html',body:'<!doctype html><html lang="zh-Hans" class="px"><head><meta charset="utf-8"></head><body>'+html+'</body></html>'});
@@ -14,11 +17,11 @@ async function setup(browser,width){
  if(/\.(png|gif|webp)$/.test(p))return r.fulfill({status:200,body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=','base64'),contentType:'image/png'});
  return r.abort();
  });
- await page.addInitScript(({day,version})=>{
+ await page.addInitScript(({day,version,build})=>{
  localStorage.setItem('pokecatch.dayfile',day);
  // All requests are intercepted offline. Simulate the native online flag.
  Object.defineProperty(navigator,'onLine',{get:()=>true});
- window.ONLINE=1;window.BUILD='9e78ef7b17';window.LANG_PICK={pref:'zh-Hans',lang:'zh-Hans',LANGS:['zh-Hans','fr']};window.Theme={on(){},get(){return 'dark'},pref:'dark',apply(){}};
+ window.ONLINE=1;window.BUILD=build;window.LANG_PICK={pref:'zh-Hans',lang:'zh-Hans',LANGS:['zh-Hans','fr']};window.Theme={on(){},get(){return 'dark'},pref:'dark',apply(){}};
  const sub=[],store={};window.browser={runtime:{id:'simulation',getURL:x=>location.origin+'/'+x,getManifest:()=>({version}),sendMessage:async()=>({}),onMessage:{addListener(){}}},storage:{onChanged:{addListener(f){sub.push(f)}},local:{get:async k=>Object.fromEntries([].concat(k).map(key=>[key,store[key]])),set:async values=>{Object.assign(store,values);for(const f of sub)f(Object.fromEntries(Object.entries(values).map(([k,v])=>[k,{newValue:v}])),'local')},remove:async()=>{}}}};
 
  window.blocked=[];
@@ -27,36 +30,47 @@ async function setup(browser,width){
    blocked.push(type);e.preventDefault();e.stopImmediatePropagation();
   }
  },true);
- },{version:require("../chrome/manifest.json").version,day:JSON.stringify({day:new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris'}).format(Date.now())})});
+ },{build:client?.build||'9e78ef7b17',version:require("../chrome/manifest.json").version,day:JSON.stringify({day:new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris'}).format(Date.now())})});
  await page.goto('https://pokecatch-online.app/');
- await page.addStyleTag({content:read('game440.css')});
- await page.addScriptTag({content:read('zh440.js')});
- await page.addScriptTag({content:read('game440.js').replace(',Nt()}()})();',',window.real440=a}()})();')});
- const init=await page.evaluate(()=>{
+ await page.addStyleTag({content:client?fixture('.css'):read('game440.css')});
+ await page.addScriptTag({content:client&&client.id!=='06351'?fixture('-zh.js'):read('zh440.js')});
+ await page.addScriptTag({content:client?expose(fixture('-app.js'),'real440'):read('game440.js').replace(',Nt()}()})();',',window.real440=a}()})();')});
+ const init=await page.evaluate(coins=>{
  const a=window.real440,E=a.Game;E.load(); const S=E.S;
- const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris'}).format(E.time());
-
- Object.assign(S,{trainer:{id:498,since:651,name:'Demo'},team:[],mons:[],adv:{chapter:0,unlocked:101,badges:['Ma\u00eetre Kanto','Ma\u00eetre Sinnoh'],nodes:[{name:'Route 1',type:'wild'}],node:0,gifts:{}}});
+ Object.assign(S,{trainer:{id:498,since:651,name:'Demo'},team:[],mons:[],adv:{chapter:0,unlocked:101,badges:['Ma\u00eetre Kanto','Ma\u00eetre Sinnoh','Ma\u00eetre Kalos'],nodes:[{name:'Route 1',type:'wild'}],node:0,gifts:{}}});
  S.casino={bonus:0,balls:0,free:0,push:{played:8,k:1,tb:a.CoinPusher.pack(a.CoinPusher.create({},474))}};
- E.addItem('coin',220);
+ E.addItem('coin',coins);
  a.CoinPusher3D.webgl=()=>false;
- a.App.current='casino';
+ Object.defineProperty(a.App,'current',{get:()=>'casino'});
  a.App.refresh=()=>a.Screens.casino.render();
  E.save();
+ // Native screen changes clear the compact adventure layout outside that tab.
+ document.getElementById('app').classList.remove('on-adv');
  document.querySelectorAll('.screen.active').forEach(x=>x.classList.remove('active'));
  document.querySelector('#screen-casino').classList.add('active');
  a.Screens.casino.init();a.Screens.casino.enter();a.Screens.casino.render();
  return [E.itemCount('coin'),E.regionDone('kanto')];
+ },coins);
+ assert.deepEqual(init,[coins,true]);
+ // Firefox needs the locally routed worker imports before context-wide offline mode.
+ const loaded=browser.browserType().name()==='firefox'&&page.waitForEvent('worker',{
+   predicate:w=>w.evaluate(()=>typeof exactHits==='function'&&!!self.PCP)
  });
- assert.deepEqual(init,[220,true]);
  for(const f of require('../chrome/manifest.json').content_scripts[0].js)await page.addScriptTag({path:'chrome/'+f});
  await page.locator('[data-cs-tab=push]').evaluate(b=>b.click());
  await page.locator('[data-push425] [data-pcp-cs-toggle]').waitFor({state:'visible'});
- await page.waitForTimeout(1500);
- await page.screenshot({path:'dist/native-push474-'+width+'.png'});
+ await page.locator('[data-plan-eta574]').filter({hasText:'投完 '+coins.toLocaleString('zh-CN')+' 币'}).waitFor({state:'visible'});
+ await page.locator('.cs-ulaunch').waitFor({state:'visible'});
+ if(loaded){await loaded;await page.context().setOffline(true)}
+ await page.screenshot({path:path.join(process.env.PCP_SHOTS||'dist','native-push474-'+width+'-'+coins+'.png')});
+ assert.equal(await page.locator('[data-budget474],[data-pct474],[data-all425]').count(),0);
+ assert.equal(await page.locator('[data-go425]').textContent(),'一键投完所有');
+ assert.equal(await page.locator('[data-count425]').inputValue(),String(Math.floor(coins/10)));
+ assert.equal(await page.locator('[data-aim440]').inputValue(),'value');
  const result=await page.evaluate(()=>{
-   const controls=['[data-pct474="10"]','[data-pct474="25"]','[data-pct474="50"]','[data-aim440]','[data-all425]','[data-go425]','[data-push425] [data-pcp-cs-toggle]','.cs-uauto','.cs-ulaunch'];
-   return {blocked,controls:controls.map(selector=>{
+   const controls=['[data-aim440]','[data-go425]','[data-push425] [data-pcp-cs-toggle]','.cs-uauto','.cs-ulaunch','.cs-uqty'];
+   const native=real440.Game;
+   return {blocked,coins:native.itemCount('coin'),launches:native.S.casino.n?.push?.coins||0,controls:controls.map(selector=>{
      const el=document.querySelector('#screen-casino '+selector);
      if(!el)return {selector,ok:false};
      const {left,top,right,bottom,width,height}=el.getBoundingClientRect();
@@ -66,16 +80,22 @@ async function setup(browser,width){
      return {selector,ok,rect:[left,top,width,height].map(Math.round),hits:hits.filter(Boolean).length};
    })};
  });
- console.log(width,JSON.stringify(result),errors);
+ console.log(client?.version||"legacy",width,JSON.stringify(result),errors);
  assert.deepEqual(errors,[]);
  assert.deepEqual(result.blocked,[]);
- assert.ok(result.controls.every(c=>c.ok));
+ assert.equal(result.coins,coins);assert.equal(result.launches,0);
+ assert.deepEqual(result.controls.filter(c=>!c.ok),[],'covered or unavailable controls at '+width);
  await page.close();
 }
 (async()=>{
  const play=require(process.env.PCP_PLAYWRIGHT||path.join(process.env.USERPROFILE,'.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright'));
- const exe=process.env.PCP_CHROMIUM||path.join(process.env.LOCALAPPDATA||'.','ms-playwright/chromium-1255/chrome-win64/chrome.exe');
-
- const browser=await play.chromium.launch({executablePath:exe,args:['--disable-background-networking','--host-resolver-rules=MAP * ~NOTFOUND']});
- try{const results=await Promise.allSettled([390,820,1280].map(width=>setup(browser,width)));for(const r of results)if(r.status==="rejected")throw r.reason}finally{await browser.close()}
+ const engine=process.env.ENGINE407||'chromium';
+ const browser=await play[engine].launch(engine==='firefox'?{headless:true}:{executablePath:process.env.PCP_CHROMIUM,args:['--disable-background-networking','--host-resolver-rules=MAP * ~NOTFOUND']});
+ try{
+   // A larger wallet wraps the return estimate. Check both layouts.
+   for(const [coins,widths] of [[220,[390,820,1280]],[200000,[390,820]]]){
+     const results=await Promise.allSettled(widths.map(width=>setup(browser,width,coins)));
+     for(const r of results)if(r.status==='rejected')throw r.reason;
+   }
+ }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

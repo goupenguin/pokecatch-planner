@@ -32,7 +32,14 @@ function casinoStyle438(el){
 #screen-casino:is([data-tab=push],[data-tab=shop]) #cs-sum{font-size:13px;line-height:20px;margin-inline-start:auto}
 #screen-casino:is([data-tab=push],[data-tab=shop]) .cs-fbody{padding-top:6px}
 #screen-casino:is([data-tab=push],[data-tab=shop]) .cs-tabs{margin-bottom:6px}
-#screen-casino[data-tab=push] .cs-stagebox{max-width:max(220px,calc(83svh - 405px));margin-inline:auto}
+/* Reserve the top bar, frame and navigation. The game sizes its own board
+   from the remaining row after the controls and wrapped forecast. */
+#screen-casino[data-tab=push] #cs-root:not([hidden]):has(>[data-game425=push]:not([data-expanded425])){
+  display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(330px,1fr);
+  min-height:calc(100svh - var(--topbar-h) - var(--cs-frame) - var(--nav-h) + 12px - env(safe-area-inset-bottom,0px))
+}
+#screen-casino[data-tab=push] [data-game425=push]:not([data-expanded425])~.cs-stagebox{container-type:size}
+#screen-casino[data-tab=push] [data-game425=push]:not([data-expanded425])~.cs-stagebox>.cs-scene{max-width:max(200px,calc((100cqh - 90px) / 1.2));margin-inline:auto}
 #screen-casino[data-tab=push] .cs-uctl button{scroll-margin-block:84px}
 [data-push425]{column-gap:4px!important}
 [data-push425] button{padding-inline:3px!important;font-size:12px!important}
@@ -47,11 +54,13 @@ function casinoStyle438(el){
 [data-game425=push] [data-plan574] [data-plan-eta574]{color:#8df0cc;font-weight:600}
 [data-game425=push] [data-plan574] [data-plan-ret574]{color:#cfe2f8}
 [data-game425=push] [data-plan574][hidden]{display:none!important}
-@media(min-width:621px) and (max-height:900px){
- [data-game425=push]{display:grid;grid-template-columns:minmax(300px,1.08fr) minmax(248px,1fr);align-items:center;gap:10px}
+@media(min-width:621px){
  /* Reserve the dashboard's extra height. The game handles its own fitting
     and hit testing whenever the surrounding stage changes size. */
  #screen-casino[data-tab=push] [data-game425=push]~.cs-stagebox>.cs-scene{min-height:max(414px,calc(100svh - var(--topbar-h) - 210px - var(--cs-frame)))}
+}
+@media(min-width:621px) and (max-height:900px){
+ [data-game425=push]{display:grid;grid-template-columns:minmax(300px,1.08fr) minmax(248px,1fr);align-items:center;gap:10px}
  [data-game425=push][data-expanded425]{display:block}
  [data-game425=push] [data-sky426]{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 }

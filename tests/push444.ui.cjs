@@ -2,8 +2,8 @@
 // Offline DOM and synthetic wallet only. No game page, account or paid action.
 const assert=require('node:assert/strict'),fs=require('node:fs'),{execFileSync}=require('node:child_process');
 const play=require(process.env.PCP_PLAYWRIGHT||'playwright');
-const previous=execFileSync('git',['show','bc8b424:chrome/push425.js'],{encoding:'utf8'});
-const baseline=execFileSync('git',['show','c64781f:chrome/push425.js'],{encoding:'utf8'});
+const previous=execFileSync('git',['show','bc8b424:chrome/push425.js'],{encoding:'utf8',windowsHide:true});
+const baseline=execFileSync('git',['show','c64781f:chrome/push425.js'],{encoding:'utf8',windowsHide:true});
 const candidate=fs.readFileSync('chrome/push425.js','utf8');
 async function sample(browser,source,width,height){
  const p=await browser.newPage({viewport:{width,height}});
@@ -33,7 +33,7 @@ async function sample(browser,source,width,height){
    const obs=new MutationObserver(()=>{});
    obs.observe(box,{subtree:true,childList:true,attributes:true,characterData:true});
    const states=[],record=()=>states.push([box.textContent,go.disabled,input.disabled,input.max,forecast.aim.disabled,
-     forecast.toggle.getAttribute('aria-expanded'),forecast.toggle.hidden,details.hidden,forecast.blocked()]);
+     forecast.toggle.getAttribute('aria-expanded'),forecast.toggle.hidden,details.hidden,forecast.blocked(),input.validity.rangeOverflow]);
    function repeat(){
     reads=reports=previews=0;obs.takeRecords();
     for(let i=0;i<100;i++)update();
@@ -56,11 +56,13 @@ async function sample(browser,source,width,height){
    auto.setAttribute('aria-pressed','true');update();record();
    auto.setAttribute('aria-pressed','false');auto.classList.add('on');update();record();
    auto.classList.remove('on');update();record();
-   input.value='30';input.dispatchEvent(new Event('input'));record();
+   input.value='30';input.dispatchEvent(new Event('input'));
+   const overLimit={type:input.type,value:input.value,max:input.max,disabled:go.disabled};
+   record();
    screen.querySelector('#cs-sum b').textContent='400';await Promise.resolve();update();record();
    update(null,null);record();update();record();
    forecast.toggle.click();record();obs.disconnect();window.release444=()=>state.destroy();
-   return {states,closed,opened,cloned,clicks};
+   return {states,closed,opened,cloned,clicks,overLimit,mode:forecast.aim.value};
   });
   assert.deepEqual(errors,[]);
   result.screenshot=await p.screenshot({animations:'disabled'});
@@ -83,7 +85,12 @@ async function sample(browser,source,width,height){
     // VX474 changes the displayed strategy and progress. Check all old
     // control states, then check rendering is stable with the new data.
     // While a Mega stone is pending, Start is disabled before the user taps.
-    assert.deepEqual(c.states.map(x=>x.slice(1)),a.states.map(x=>[x[1]||x[8],...x.slice(2)]));
+    // The old editable count rejected 30 launches on a 220-token balance.
+    // The hidden full-wallet count must restore 22, never allow 30.
+    assert.deepEqual(a.overLimit,{type:'number',value:'30',max:'22',disabled:true});
+    assert.deepEqual(c.overLimit,{type:'hidden',value:'22',max:'22',disabled:false});
+    assert.deepEqual(c.states.map(x=>x.slice(1)),a.states.map(x=>[(x[1]&&!x[9])||x[8],...x.slice(2,9),false]));
+    assert.equal(c.mode,'value');
     assert.equal(c.clicks,0);assert.match(c.states[0][0],/道具优先/);
     assert.match(c.states[1][0],/有效投币|3260\/3300/);
     assert(c.screenshot.equals((await sample(b,candidate,w,h)).screenshot),'unstable current controls');
