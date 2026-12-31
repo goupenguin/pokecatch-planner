@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|WILD842|闪光狙击 呆火驼 前身 跨期搜索 巨人洞窟 抓不到 转糖 补回 形态 +1|chrome/app.js chrome/core.js chrome/game.js chrome/worker.js|tests/wild842.test.cjs tests/wild842.ui.cjs tests/hunt441-return.test.cjs QA-WILD842.md|
 |UX841|闪光狙击 本期自选 选期 攻略 搜索 返回 预约 全自动|chrome/app.js|tests/wild835.ui.cjs tests/wild690.ui.cjs QA-UX841.md|
 |AWAY783|多标签 接管 断线 跨小时 存档冲突 夜间 推币机|chrome/game.js chrome/push425.js|tests/away783.test.cjs tests/away783.ui.cjs tests/resume498.test.cjs QA-AWAY783.md|
 |SIZE840 / SIZE765|安卓 安装包 无损 压缩 地下 首领 数据旧版兼容|scripts/deflate765.cjs scripts/classic-build.cjs chrome/calc.js|tests/size765.test.cjs tests/build-release755.test.cjs QA-SIZE765.md|
