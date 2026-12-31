@@ -88,17 +88,23 @@ function run(check,pin=false){
   cp.execFileSync(process.env.PYTHON||(process.platform==='win32'?'python':'python3'),['scripts/classic-pack.py',...check?['--check']:[]],{cwd:root,stdio:'inherit'});
   if(!check)write(script,source);
   assert.equal(read(script)===source,true,'stale userscript');
-  const info={version,summary:chrome.description,sha256:sha(zip),firefoxSha256:sha(xpi),userscriptSha256:sha(script),zip:url+zip,xpi:url+xpi,userscript:url+script};
+  // 6.5.35 already reads only the first 112 characters of summary. A new
+  // panel cannot tell that installed copy how to move to the other ID.
+  const migration='安卓 6.5.37 及更早版本先导出配置、停用旧版。Nightly 设置 → 从文件安装扩展，选下载的 .xpi，刷新游戏后导入配置。';
+  const info={version,summary:migration+chrome.description,releaseNotes:chrome.description,sha256:sha(zip),firefoxSha256:sha(xpi),userscriptSha256:sha(script),zip:url+zip,xpi:url+xpi,userscript:url+script};
   pinned431(info,pin,check);
   if(process.argv.includes('--require-pin'))assert.ok(info.revision,'commit verified packages and run node scripts/classic-build.cjs --pin');
   if(pin)put('version.json',info);
   const updates=json('updates.json'),id=firefox.browser_specific_settings.gecko.id,records=updates.addons[id].updates;
   const entry={version,update_link:url+xpi,update_hash:'sha256:'+info.firefoxSha256};
+  // Legacy copies require Firefox >=115. Keep their in-app download notice,
+  // but don't offer Gecko a cross-ID package as an automatic update.
+  const notice={...entry,applications:{gecko:{strict_max_version:'114.*'}}};
   if(!check){
     put('version.json',info);put('firefox-version.json',{version});
     updates.addons[id].updates=records.filter(x=>x.version!==version).concat(entry);
     for(const [aid,block] of Object.entries(updates.addons)){
-      if(aid!==id&&block&&Array.isArray(block.updates))block.updates=[entry];
+      if(aid!==id&&block&&Array.isArray(block.updates))block.updates=[notice];
     }
     put('updates.json',updates);
   }
@@ -107,7 +113,7 @@ function run(check,pin=false){
   const savedUpdates=json('updates.json');
   assert.deepEqual(savedUpdates.addons[id].updates.at(-1),entry);
   for(const [aid,block] of Object.entries(savedUpdates.addons)){
-    if(aid!==id&&block&&Array.isArray(block.updates))assert.deepEqual(block.updates.at(-1),entry);
+    if(aid!==id&&block&&Array.isArray(block.updates))assert.deepEqual(block.updates.at(-1),notice);
   }
   assert.ok(!/localStorage\s*\.\s*setItem\s*\(\s*['"]gachamon-save-v1['"]/.test(source));
   assert.ok(!/(?:pcp-qa-save|[A-Za-z]:\\\\Users\\\\|[a-z0-9._+-]@[\w.-]+\.[a-z]{2,})/i.test(source));

@@ -1,6 +1,20 @@
 /* Isolated event-team calculations. The caller owns cache and worker lifetime. */
 importScripts(...['combat-core569.js','calc.js','bloc.js','cf.js'].map(file=>(self.__PCP_BASE||'')+file));
 let loaded=null,base=null,tables403,blocDirect581=false;
+// The panel and the overnight pass must use exactly the same shortlist,
+// ordered team and battle seeds. The advice is independent of boss and taste.
+function blocSummary581(m,shb,progress,advice=true){
+  const pool=PCB.pool?PCB.pool(m.mons):m.mons;
+  const t=PCB.best(m.bid,m.taste||'atk',pool,shb,{days:4,cand:14,today:m.today,attempt:m.attempt,owner:m.owner});
+  if(!t)return null;
+  const rows=m.tastes.map(([k,zh],i)=>{
+    progress?.(i+1);
+    return {k,zh,s:k===m.taste?t.res:PCB.todayResult(t.team,m.bid,k,shb,m.today,m.attempt)};
+  });
+  let adv=null;
+  if(advice&&PCB.movesReady())try{adv=PCB.banAdvice(pool.filter(x=>(x.l||0)>=50||(x.r||0)>=4),shb)}catch(_){}
+  return {team:t.team.map(x=>x.u),rows,adv};
+}
 async function ensure(b){if(loaded&&base===b)return;const names=['species','evo','bloc','moves'];const values=await Promise.all(names.map(n=>fetch(b+n+'.json').then(r=>{if(!r.ok)throw new Error('data '+n);return r.json()})));const D=Object.fromEntries(names.map((n,i)=>[n,values[i]]));PCC.validateCombat(D);tables403=D;PCC.setData(D);PCB.set(D.bloc);PCB.setMoves(D.moves);PCF.set(D.bloc,D.moves,D.species,D.evo);base=b;loaded=true}
 onmessage=async e=>{const m=e.data;if(!m)return;
   // The panel sends its block tables once before requesting summaries.
@@ -10,13 +24,8 @@ onmessage=async e=>{const m=e.data;if(!m)return;
     try{
       const bon=m.bonus||{};const shb=x=>bon[x.u]||0;
       postMessage({t:'progress',key:m.key,label:'\u8ba1\u7b97\u4e2d\uff1a\u63a8\u8350\u961f\u4f0d'});
-      const pool=PCB.pool?PCB.pool(m.mons):m.mons;
-      const t=PCB.best(m.bid,m.taste||'atk',pool,shb,{days:4,cand:14,today:m.today,attempt:m.attempt,owner:m.owner});
-      if(!t){postMessage({t:'done',key:m.key,r:null});return}
-      const rows=m.tastes.map(([k,zh],i)=>{postMessage({t:'progress',key:m.key,label:`\u8ba1\u7b97\u4e2d ${i+1}/${m.tastes.length}`});return {k,zh,s:k===m.taste?t.res:PCB.todayResult(t.team,m.bid,k,shb,m.today,m.attempt)}});
-      let adv=null;
-      if(PCB.movesReady())try{adv=PCB.banAdvice(pool.filter(x=>(x.l||0)>=50||(x.r||0)>=4),shb)}catch(_){}
-      postMessage({t:'done',key:m.key,r:{team:t.team.map(x=>x.u),rows,adv}});
+      const r=blocSummary581(m,shb,i=>postMessage({t:'progress',key:m.key,label:`\u8ba1\u7b97\u4e2d ${i}/${m.tastes.length}`}));
+      postMessage({t:'done',key:m.key,r});
     }catch(err){postMessage({t:'done',key:m.key,err:String(err&&err.message||err)})}
     return;
   }
@@ -99,18 +108,26 @@ onmessage=async e=>{const m=e.data;if(!m)return;
     // ensure replaces tables403 when the asset base changes. A road worker
     // serves just one open comparison and keeps only its static inputs.
     let tables=tables403;
-    if(!m.road441||!tables.shortlist403){
+    const preview=m.night689,needCandy=m.kind==='candy'&&!m.road441&&!m.search440&&!m.slate654;
+    if(!tables.shortlist403||needCandy&&!tables['candy-best']||!m.road441&&!preview){
       const keys=['live','taste','whole403','shortlist403','endgame565'];
-      if(m.kind==='candy'&&!m.road441&&!m.search440&&!m.slate654)keys.push('candy-best');
+      if(needCandy)keys.push('candy-best');
       const extra=await Promise.all(keys.map(k=>fetch(m.base+k+'.json').then(r=>r.ok?r.json():k==='endgame565'?null:Promise.reject(Error('asset '+k)))));
       tables={...tables403,...Object.fromEntries(keys.map((k,i)=>[k,extra[i]]))};
       PCC.setData(tables);
-      if(m.road441)tables403=tables;
+      if(m.road441||preview)tables403=tables;
     }
-    if(PCP.ugDate()!==m.day)throw Error('expired-day');
+    const now=Date.now(),current=PCP.ugDate(now);
+    if(preview?preview!==current||m.used!==0||m.day!==PCP.ugDate(PCP.resetAt479(now,current)):current!==m.day)throw Error('expired-day');
     if(m.kind==='candy'&&!m.road441&&!tables.endgame565?.candy?.[m.arg])throw Error('missing-candy-reference');
     const result=PCGraduate[m.kind]({...m,boss:+m.arg},tables);
-    postMessage({t:'done',res:result});return;
+    let summary689;
+    if(preview&&m.kind==='bloc'&&result.now){
+      const sh=PCC.shinyCtx(snap);
+      summary689=blocSummary581({mons:snap.mons,bid:+m.arg,taste:m.taste,owner:PCP.ugOwner(snap),
+        today:m.day,attempt:1,tastes:['atk','def','spa','spd','spe','all'].map(k=>[k])},x=>sh.bonus(x)||0,null,m.advice689);
+    }
+    postMessage({t:'done',res:result,summary689});return;
   }
   if(m.kind==='prep304'){
     await ensure(m.base);

@@ -7,7 +7,7 @@ const read=f=>base?require('node:child_process').execFileSync('git',['show','def
 const game=read('game.js'),i=game.indexOf('  if(globalThis.PCPIdle416&&'),j=game.indexOf('\n})();',i);
 assert.ok(i>0&&j>i);
 const min=60000,h=60*min,day=24*h,flush=()=>new Promise(resolve=>setImmediate(resolve));
-function make(start){
+function make(start,night=false){
   let t=Date.parse(start+'+08:00'),seq=0,wakes=0;
   const events={},pending=new Map(),runs=[],writes=[],battery={level:.8,charging:false,
     addEventListener:(k,f)=>events[k]=f,removeEventListener:k=>delete events[k]};
@@ -24,6 +24,18 @@ function make(start){
     panelActive:false,towerBusy:false,roamBusy222:false,wildFastTimer:0,AUTO:{},conflict103:()=>false,saveSnapshot:snap(1)});
   ctx.window=ctx.self=ctx;
   for(const f of ['core.js','idle416.js','reminders.js'])vm.runInContext(read(f),ctx);
+  if(night){
+    Object.assign(ctx,{CompressionStream,DecompressionStream,PCF:{TYPES:['fire']},readToday689(){},
+      smooth74:{limited:()=>false,noPrecompute:()=>ctx.safe},loadDataOnce:async()=>({bosses:{}})});
+    Object.assign(ctx.PCGraduateView,{
+      nightItem689:s=>({key:'next'+s.seed.id,jobs:{bloc:true},reset:ctx.PCP.resetAt479(t)}),
+      warmNight689:(item,{valid,signal})=>{
+        assert.ok(valid());runs.push(item.key);
+        if(!ctx.hold)return true;
+        return new Promise(resolve=>signal.addEventListener('abort',()=>{runs.push('aborted');resolve(false)},{once:true}));
+      }
+    });
+  }
   assert.equal(typeof ctx.PCP.resetAt479,'function');
   assert.equal(ctx.PCR.nextParis(null,0,0,t),ctx.PCP.resetAt479(t));
   vm.runInContext(game.slice(i,j),ctx);
@@ -99,4 +111,45 @@ async function complete(q){
     assert.equal(s.writes.filter(x=>x==='idle').length,3);
   }
   console.log('PASS day rollover interruption, suspended account switch, battery and same-day cache');
+  if(!game.includes('nightItem689'))return;
+  for(const [start,delay] of [['2026-12-30T20:00:00',2*h],['2026-07-06T20:00:00',h],['2026-12-30T23:00:00',15*min]]){
+    const s=make(start,true);
+    s.ctx.document.hidden=true;s.events.visibilitychange();
+    await s.advance(delay-1);assert.deepEqual(s.runs,[]);
+    await s.advance(1);assert.deepEqual(s.runs,['next1']);
+    await s.advance(2*min);assert.equal(s.writes.at(-1),'idle');
+    const midnight=s.ctx.PCP.resetAt479(s.now());
+    assert.equal([...s.pending.values()][0].at,midnight);
+    await s.advance(midnight-s.now()+h);
+    assert.deepEqual(s.runs,['next1']);assert.equal(s.pending.size,1);
+    assert.equal([...s.pending.values()][0].at,s.ctx.PCP.resetAt479(s.now())-9*h);
+    s.events.pagehide();assert.equal(s.pending.size,0);
+  }
+  {
+    const s=make('2026-12-30T23:10:00',true);
+    s.ctx.hold=true;s.ctx.document.querySelector=k=>k==='#screen-underground.active';
+    s.battery.level=.25;await s.advance(16*min);assert.deepEqual(s.runs,[]);
+    s.battery.charging=true;s.events.chargingchange();
+    s.ctx.safe=true;await s.advance(2*min);assert.deepEqual(s.runs,[]);
+    s.ctx.safe=false;await s.advance(min);assert.deepEqual(s.runs,['next1']);
+    s.touch();assert.equal(s.runs.at(-1),'aborted');
+    await s.advance(15*min);assert.equal(s.runs.at(-1),'next1');
+    s.save(2);assert.equal(s.runs.at(-1),'aborted');
+    await s.advance(min);assert.equal(s.runs.at(-1),'next2');
+    s.ctx.paused=true;s.events['pcp-pause']();assert.equal(s.runs.at(-1),'aborted');
+    s.ctx.paused=false;await s.advance(min);
+    s.battery.charging=false;s.events.chargingchange();assert.equal(s.runs.at(-1),'aborted');
+    s.events.pagehide();assert.equal(s.pending.size,0);
+  }
+  {
+    let t=0,waiting,cleared=false;
+    const q=make('2026-12-31T23:10:00',true),c=new AbortController();
+    const rest=q.ctx.PCPIdle416.nightPace689(c.signal,()=>t,(fn,ms)=>{waiting={fn,ms};return 1},()=>{cleared=true});
+    t+=100;await rest();assert.ok(!waiting);
+    t+=40;const p=rest();assert.equal(waiting.ms,1260);
+    t+=waiting.ms;waiting.fn();await p;
+    t+=500;const pause=rest();assert.equal(waiting.ms,4500);c.abort();await assert.rejects(pause,/interrupted/);
+    assert.equal(cleared,true);
+  }
+  console.log('PASS overnight 15min threshold, summer/winter, deep sleep, 10% work schedule, touch, account, low power, pause');
 })().catch(e=>{console.error(e);process.exitCode=1});

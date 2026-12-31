@@ -240,8 +240,50 @@ function doorFlags445(doors){
   return {377:solved(doors.regirock),378:solved(doors.regice),379:solved(doors.registeel),
     486:solved(doors.regigigas),645:solved(doors.landorus),647:solved(doors.keldeo)};
 }
+// 0.6.40 uses separate guest and support places. Older running tabs keep
+// the old layout until the game has actually migrated the pension.
+const penLevels734=[[60,'slots'],[800,'eggs'],[2500,'support'],[6000,'slots'],[13000,'eggs'],[25000,'slots'],[44000,'eggs']];
+const penTypeXp734={36:['fairy','normal','dragon'],200:['ghost','dark','electric'],226:['water','ice','flying'],
+  307:['fighting','psychic','steel'],322:['fire','rock','ground'],682:['grass','bug','poison']};
+function pensionState734(S){
+  const p=S.pension;
+  if(!p||!(p.supIn||p.lvSeen||Number.isFinite(p.pts)||p.open?.support||p.mons?.some?.(x=>x?.sup)))return null;
+  const residents=Array.isArray(p.mons)?p.mons:[],helpers=residents.filter(r=>r?.sup&&r.mon);
+  let pts=Number.isFinite(p.pts)?p.pts:Math.max(0,+S.stats?.hatched||0)*500;
+  const opened={slots:1,eggs:1,support:1};
+  for(const [threshold,kind] of penLevels734)if(++opened[kind]<=p.open?.[kind])pts=Math.max(pts,threshold);
+  const levels={slots:1,eggs:1,support:1};
+  let lv=1;
+  for(const [threshold,kind] of penLevels734)if(pts>=threshold){levels[kind]++;lv++}
+  const places=(key,n)=>Math.min(key==='support'?2:4,Math.max(+p.open?.[key]||1,levels[key],n));
+  const aid=helpers.map(row=>{
+    const m=row.mon,rank=Math.max(0,Math.min(5,Math.floor(+m.rank||0)));
+    const lift=helpers.some(a=>a!==row&&a.mon.id===494);
+    const hold=+row.hold>0?+row.hold:21600000;
+    const until=m.id===385&&(+p.prep?.wishAt||0)+86400000<=(p.tick||0)?0:row.at>0?+row.at+hold:0;
+    return {id:+m.id,shiny:!!m.shiny,rank:rank+Number(lift),until};
+  });
+  const result={lv,pts,next:penLevels734[lv-1]?.[0]??null,unlock:penLevels734[lv-1]?.[1]||'',
+    open:places('support',helpers.length),slots:places('slots',residents.length-helpers.length),eggs:places('eggs',p.eggs?.length||0),
+    aid,mult:1,hatch:270,born:5,twin:0,juice:Math.max(0,Math.floor(+p.prep?.juice||0)),jv:+p.prep?.jv||.15,
+    xp:[],fun:Array.isArray(p.fun)?p.fun.length:0};
+  for(const helper of aid){
+    const a=helper.id===151?aid.find(x=>x!==helper):helper;
+    if(!a)continue;
+    const id=a.id===75311?531:a.id,r=a.rank;
+    if(id===531)result.xp.push([null,[.05,.1,.15,.25,.35,.5,.65][r]]);
+    else if(penTypeXp734[id])result.xp.push([penTypeXp734[id],[.08,.16,.25,.4,.55,.8,1][r]]);
+    else if(a!==helper)continue;
+    else if(id===132&&a.shiny)result.mult=[1.03,1.05,1.08,1.12,1.18,1.25,1.30][r];
+    else if([113,440,242].includes(id)){result.hatch=[265,260,250,240,230,210,210][r];result.twin=[5,7,10,13,16,20,25][r]}
+    else if([241,115,517,765,71151].includes(id))result.born=[10,15,20,30,40,60,70][r];
+    else if(id===492||id===49201)result.autoFruit=[10,9,8,7,6,5,4][r];
+  }
+  return result;
+}
 function slim(raw,meta,reuse174=null){
   const S=unpack(raw)||{},changed639=reuse174?.changed639;
+  const pen734=pensionState734(S);
   const mons=reuse174?.mons||(changed639?reuse174.rows.slice():[]);
   const posted214=S.worldOuts?.length||S.tradeOut?currentOffers214(S):[];
   const linkTo=S.link?.to||null;
@@ -262,6 +304,7 @@ function slim(raw,meta,reuse174=null){
     }
     if(m.shiny&&m.wk!=null&&Number.isInteger(+m.wk))mon.wk=+m.wk;
     if(m.penCandy!=null&&Number.isFinite(+m.penCandy))mon.penCandy=+m.penCandy;
+    if(where==='pension'&&m.penSupport)mon.penSupport=true;
     if(m.ot)mon.o=1;
     if(m.tries!=null&&Number.isFinite(+m.tries)&&+m.tries>0)mon.tries=Math.floor(+m.tries);
     if(Array.isArray(m.ban)&&m.ban.length){
@@ -296,7 +339,7 @@ function slim(raw,meta,reuse174=null){
   if(changed639||mons.length===sMons?.length)reuse174?.aligned639?.add(mons);
   if(!changed639){
   const penMons=S.pension?.mons;
-  if(penMons?.length)for(let i=0;i<penMons.length;i++){const x=penMons[i],m=x&&x.mon;if(!m)continue;const mm={...m};if(Number.isFinite(+x.candy))mm.penCandy=+x.candy;add(mm,'pension')}
+  if(penMons?.length)for(let i=0;i<penMons.length;i++){const x=penMons[i],m=x&&x.mon;if(!m)continue;const mm={...m,penSupport:!!x.sup};if(Number.isFinite(+x.candy))mm.penCandy=+x.candy;add(mm,'pension')}
   const uSlots=S.under?.slots;
   if(uSlots?.length)for(let j=0;j<uSlots.length;j++){const sm=uSlots[j]?.mons;if(sm?.length)for(let k=0;k<sm.length;k++)if(!sm[k]?.lent)add(sm[k],'under'+j)}
   }
@@ -408,13 +451,14 @@ function slim(raw,meta,reuse174=null){
     ...(S.link?.from?{penFrom528:S.link.from}:{}),
     ...((S.tradeOut||S.worldOuts?.length||S.tradeIn||S.mktOut?.length)?{spikyHeld527:
       [S.tradeOut,...(Array.isArray(S.worldOuts)?S.worldOuts:[]),S.tradeIn,...(Array.isArray(S.mktOut)?S.mktOut:[])].filter(o=>o?.mon?.id===17201).length}:{}),
-    penSlots107:Math.min(4,Math.max(+S.pension?.open?.slots||1,S.pension?.mons?.length||0)),
+    ...(pen734?{pen734}:{}),
+    penSlots107:pen734?.slots??Math.min(4,Math.max(+S.pension?.open?.slots||1,S.pension?.mons?.length||0)),
     johtoEgg183:Array.isArray(S.travel?.to)?S.travel.to.includes('johto'):null,
     eggWait165:Array.isArray(S.pension?.wait)?S.pension.wait.length:0,
     eggEstimated165:!Number.isFinite(S.pension?.laid),
     eggProgress:Number.isFinite(S.pension?.egg)?Math.min(1,Math.max(0,S.pension.egg/(Number.isFinite(S.pension.eggGoal)&&S.pension.eggGoal>0?S.pension.eggGoal:14400000))):null,
     eggTick:S.pension?.tick||S.updatedAt||S.lastTick||null,
-    eggLaid:Number.isFinite(S.pension?.laid)?Math.max(0,Math.floor(S.pension.laid)):Math.max(0,(+S.stats?.hatched||0)+(S.pension?.eggs||[]).length),incubators:Math.min(4,Math.max(S.pension?.open?.eggs??1,(S.pension?.eggs||[]).length,1)),team:S.team||[],teamSets:S.teamSets||null,buddy:(S.buddy&&S.buddy.uid)||null,buffs:slimBuffs(S.buffs),tradeExp:(posted214.includes(S.tradeOut)&&Number.isFinite(+S.tradeOut?.expires)&&+S.tradeOut.expires>0)?Math.round(+S.tradeOut.expires):null,belue:Math.max(0,Math.min(4,+((S.pension&&S.pension.bx)||0))),eggs:((S.pension&&S.pension.eggs)||[]).map(e=>({uid:e.uid,id:e.id||e.mon&&e.mon.id,k:e.k,sp:e.sp,bx:!!e.bx,known:Number.isInteger(e.so)||'shiny' in e||!!e.mon,parent:e.pa?.id,hatchAt:e.hatchAt,laidAt:e.laidAt,shiny:Number.isInteger(e.so)?e.so===1:!!(e.shiny||e.mon&&e.mon.shiny)})),under,
+    eggLaid:Number.isFinite(S.pension?.laid)?Math.max(0,Math.floor(S.pension.laid)):Math.max(0,(+S.stats?.hatched||0)+(S.pension?.eggs||[]).length),incubators:pen734?.eggs??Math.min(4,Math.max(S.pension?.open?.eggs??1,(S.pension?.eggs||[]).length,1)),team:S.team||[],teamSets:S.teamSets||null,buddy:(S.buddy&&S.buddy.uid)||null,buffs:slimBuffs(S.buffs),tradeExp:(posted214.includes(S.tradeOut)&&Number.isFinite(+S.tradeOut?.expires)&&+S.tradeOut.expires>0)?Math.round(+S.tradeOut.expires):null,belue:Math.max(0,Math.min(4,+((S.pension&&S.pension.bx)||0))),eggs:((S.pension&&S.pension.eggs)||[]).map(e=>({uid:e.uid,id:e.id||e.mon&&e.mon.id,k:e.k,sp:e.sp,bx:!!e.bx,...(e.sd>0?{sd:+e.sd}:{}),...(e.hl>0?{hl:+e.hl}:{}),...(e.two&&Number.isSafeInteger(e.two.k)?{two:{k:e.two.k,bx:!!e.two.bx}}:{}),known:Number.isInteger(e.so)||'shiny' in e||!!e.mon,parent:e.pa?.id,hatchAt:e.hatchAt,laidAt:e.laidAt,shiny:Number.isInteger(e.so)?e.so===1:!!(e.shiny||e.mon&&e.mon.shiny)})),under,
     story:S.adv?{unlocked:Math.max(0,+S.adv.unlocked||0),chapter:Math.max(0,+S.adv.chapter||0),node:Math.max(0,+S.adv.node||0),nodeType:S.adv.nodes?.[+S.adv.node||0]?.type||null,gymLeader:S.adv.nodes?.[+S.adv.node||0]?.gym?.leader||null,battleKind:S.adv.battle?.kind||null,activity:S.adv.event?'event':S.adv.zone?'zone':S.adv.tower?'tower':S.adv.league?'league':null,pending:!!S.adv.pending,badges:Array.isArray(S.adv.badges)?S.adv.badges.slice():Object.keys(S.adv.badges||{}).filter(k=>S.adv.badges[k]),paid:Object.keys(S.adv.paidLeaders||{}).filter(k=>S.adv.paidLeaders[k]),
       doors445:doorFlags445(S.zoneDoors)}:null,
     training:S.adv?{speed:+S.adv.speed||1,paused:!!S.adv.paused,loops:Array.isArray(S.adv.loops)?S.adv.loops.map(String).slice(0,100):(S.adv.repeat?[String(S.adv.chapter)]:[]),runs:Math.max(0,+S.adv.runs||0),autoSwitch:S.autoSwitch!==false}:null,
@@ -766,7 +810,7 @@ function candyInput495(s,team,links){
   return inputHash(JSON.stringify([true,s.buddy,ugDexLimit(s.story),team,s.candy?.run?.mons,s.story?.unlocked,s.story?.badges,
     s.candy?.runs,s.candy?.last?.day,s.candy?.last?.team,s.candy?.last?.floor,s.candy?.last?.type,s.candy?.played,links]));
 }
-function eventSignature(snap,kind,selected){
+function eventSignature(snap,kind,selected,day=ugDate()){
   if(!snap?.mons)return '';
   let row=eventInputs.get(snap);
   if(!row||row.owner!==snap.seed?.id||row.since!==snap.seed?.since){
@@ -782,7 +826,6 @@ function eventSignature(snap,kind,selected){
   }
   // Day files and save-independent release tokens can change in place.
   // Keep the large roster hash, but always check the live reservation.
-  const day=ugDate();
   if(kind==='candy'&&selected===undefined){
     const team=snap.eventTeams?.candy;
     if(Array.isArray(team)?row.team?.length!==team.length||row.team.some((u,i)=>u!==team[i]):row.team!==null){
@@ -6335,14 +6378,16 @@ G.PCP.ugPreviewChain=ugPreviewChain;
 let eggMemo167;
 function eggWindows(s){
   if(!s?.seed||(!s.seed.since&&!s.seed.id)||!Number.isSafeInteger(s.eggLaid)||s.eggLaid<0)return [];
-  if(eggMemo167&&eggMemo167.start===s.eggLaid&&eggMemo167.id===s.seed.id&&eggMemo167.since===s.seed.since)
+  const mult=s.pen734?.mult||1;
+  if(s.eggServer||s.eggEstimated165||s.eggWait165||s.lockOnly)return [];
+  if(eggMemo167&&eggMemo167.mult===mult&&eggMemo167.start===s.eggLaid&&eggMemo167.id===s.seed.id&&eggMemo167.since===s.seed.since)
     return eggMemo167.result.slice();
   const next=[null,null,null,null];
   const remember=()=>{
-    eggMemo167={start:s.eggLaid,id:s.seed.id,since:s.seed.since,result:next.slice()};
+    eggMemo167={mult,start:s.eggLaid,id:s.seed.id,since:s.seed.since,result:next.slice()};
     return next;
   };
-  const key=forecast100.key(s,'egg'),saved=forecast100.get(key);
+  const key=forecast100.key(s,mult===1?'egg':'egg-'+mult),saved=forecast100.get(key);
   let first=s.eggLaid;
   const events=[];
   function accept(seq,tier){
@@ -6359,7 +6404,7 @@ function eggWindows(s){
   for(;seq<s.eggLaid+8192&&next[0]===null;seq++){
     forecast100.stats.eggs++;
     const v=R('egg',seq);
-    if(v<1/8)accept(seq,v<1/512?0:v<1/256?1:v<1/16?2:3);
+    if(v<mult/8)accept(seq,v<mult/512?0:v<mult/256?1:v<mult/16?2:3);
   }
   if(events.length<=1024)forecast100.put(key,[s.eggLaid,seq-1,events]);
   return remember();
@@ -7968,7 +8013,12 @@ P.tradeReport72=(raw,D,now=Date.now())=>{
     if(!m.owned.has(id))missing.push(id);
     if(m.unlocked(id)&&id!==132)eligible.push(id);
   }
-  for(const id of eligible){const c=m.compare(id);if(c.hard)compare[id]=c}
+  // Live offer annotation only needs the selected shiny wishes. Daily
+  // recommendations, quota and the manual preview keep their full pools.
+  for(const {id} of m.wishes){
+    if(!m.candidates.has(id)||m.owned.has(id)||id===132||!m.unlocked(id))continue;
+    const c=m.compare(id);if(c.hard)compare[id]=c;
+  }
   return {wishRates:{normal:.032,shiny:.032*.2},stats:m.stats,daily:m.dailyPlan,minute:Math.floor(now/60000),compare,eligible,missing,left:m.left,caps:m.caps,side:m.side,
     recommend:m.recommend,wishes:m.wishes,trade:m.trade,safe:m.safe,
     rows:m.rows.filter(x=>x.shiny&&compare[x.id]&&x.missing).sort((a,b)=>a.at-b.at)};
@@ -8425,7 +8475,8 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
    // PLAN678: Pension one-click Ditto & leveling candidate pickers (pure, read-only).
    pickPensionDitto678(snap,residents){
      if(!snap?.mons)return {status:'none',open:1,used:0,free:0,mon:null};
-     const open=Math.min(4,Math.max(1,+snap.penSlots107||1));
+     const open=snap.pen734?.open??Math.min(4,Math.max(1,+snap.penSlots107||1));
+     if(snap.pen734)residents=snap.mons.filter(m=>m?.penSupport);
      let used=residents?.length||0,existing=residents?.find(m=>+m.i===132),best=null;
      if(!existing&&used<open){
        const teamSet=new Set((snap.team||[]).map(String));
@@ -8446,7 +8497,7 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
    pickPensionLevelers678(snap,D,limit,opts){
      if(!snap?.mons)return {open:1,used:0,free:0,picks:[]};
      const open=Math.min(4,Math.max(1,+snap.penSlots107||1));
-     const pen=opts?.pen||snap.mons.filter(m=>m&&m.w==='pension');
+     const pen=opts?.pen||snap.mons.filter(m=>m&&m.w==='pension'&&!m.penSupport);
      const free=Math.max(0,open-pen.length);
      const want=limit!=null?Math.min(free,Math.max(0,limit)):free;
      if(want<=0)return {open,used:pen.length,free,picks:[]};
@@ -8567,12 +8618,12 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
      const nursery=D?.nursery;
      if(!snap?.mons||!nursery?.pairs)return {open:1,used:0,free:0,hasDitto:false,ditto:null,needDitto:false,picks:[]};
      const open=Math.min(4,Math.max(1,+snap.penSlots107||1));
-     const pen=opts?.pen||snap.mons.filter(m=>m&&m.w==='pension');
+     const pen=opts?.pen||snap.mons.filter(m=>m&&m.w==='pension'&&!m.penSupport);
      const free=Math.max(0,open-pen.length);
-     const hasDitto=pen.some(m=>+m.i===132);
+     const hasDitto=snap.pen734?snap.pen734.aid.some(m=>m.id===132):pen.some(m=>+m.i===132);
      const dittoRes=hasDitto?null:opts?.ditto||P.pickPensionDitto678(snap,pen);
      const needDitto=!hasDitto&&dittoRes?.status==='ready';
-     const slotsForParents=Math.max(0,free-(needDitto?1:0));
+     const slotsForParents=Math.max(0,free-(needDitto&&!snap.pen734?1:0));
      const want=limit!=null?Math.min(slotsForParents,Math.max(0,limit)):Math.min(slotsForParents,2);
      if(want<=0||(!hasDitto&&!needDitto))return {open,used:pen.length,free,hasDitto,ditto:dittoRes?.mon||null,needDitto,picks:[]};
      const shinySet=opts?.owned?.()||P.shinyOwned(snap);
@@ -8594,7 +8645,7 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
        let sc=0;
        const tags=[];
        // Official rule: shiny non-Ditto parent gives 1/16 shiny egg odds vs 1/512 normal!
-       if(m.s){sc+=50000;tags.push('闪亲1/16')}
+       if(m.s){sc+=50000;tags.push(snap.pen734?'异色亲本':'闪亲1/16')}
        else tags.push('缺闪#'+(sp[child]?.n||child));
        if(under100){sc+=20000;tags.push('顺带升级')}
        if(child===+baby)sc+=4000;

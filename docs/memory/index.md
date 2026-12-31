@@ -4,6 +4,11 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|REL78|6.5.78 夜间 饲育屋 双蛋 交换 确认 安卓|chrome/game.js chrome/pichu.js chrome/grad-view403.js chrome/idle416.js|QA-REL78.md QA-NIGHT-UG689.md QA-PEN734.md QA-TRADE733.md QA-FF682-R.md|
+|PEN734|0.6.40 饲育屋 培育屋 寄养 辅助 百变怪 双蛋 经验 果汁 领回|chrome/app.js chrome/core.js chrome/pichu.js chrome/game.js|tests/pen734.official.cjs tests/pen734.ui.cjs QA-PEN734.md|
+|NIGHT-UG689|次日 夜间 巴黎 换日 静默 糖厂 方块 低电|chrome/idle416.js chrome/grad-view403.js chrome/evtworker.js chrome/game.js chrome/core.js chrome/app.js chrome/view140.js|tests/night689.test.cjs tests/night689.ui.cjs tests/night689-script.ui.cjs tests/idle707-rest.test.cjs QA-NIGHT-UG689.md|
+|TRADE733 HUD734|定向交换 交换助手 心愿单 标记 悬浮条 位置|chrome/game.js chrome/core.js chrome/app.js|QA-TRADE733.md tests/trade733.ui.cjs tests/trade733-board.ui.cjs|
+|FF682-R|安卓 Firefox Nightly 停用 旧版 切换 标识 迁移 升级|chrome/app.js chrome/bg.js scripts/classic-build.cjs|tests/legacy-update-bridge682.test.cjs tests/update431.test.cjs tests/ff682-update.ui.cjs QA-FF682-R.md|
 |REL77|6.5.77 收藏 配对 放入 地下 重算 合并|chrome/game.js chrome/core.js chrome/compute.js|QA-REL77.md QA-DEX729.md QA-PEN730.md QA-PEN731.md QA-UG689-Q.md|
 |UG689-Q|地下 反复计算 进度 经验 晶洞 取消|chrome/compute.js chrome/worker.js chrome/core.js chrome/game.js chrome/idle416.js|tests/ug689-route.ui.cjs tests/ug689-route.test.cjs tests/under440.ui.cjs QA-UG689-Q.md|
 |PEN731|PLAN693 放入 配对 停止 放回 培育屋 搜索 回执 换号|chrome/game.js|tests/pen731-guard.ui.cjs tests/pen731-read.ui.cjs tests/pen728-guard.ui.cjs QA-PEN731.md|
