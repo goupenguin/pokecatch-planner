@@ -2383,7 +2383,7 @@ body :is(button,summary,select,input):focus-visible{
 #wildcard :is(.ws-head,.ws-tools,.ws-tray,.ws-pick,.ws-tracking,.ws-empty,.ws-candy,.ws-note){overflow-wrap:anywhere;line-height:1.5}
 #wildcard .ws-bar,#wildcard .ws-tools{display:grid;align-items:center;gap:7px;grid-template-columns:minmax(0,1fr) auto}
 #wildcard .ws-modes{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:0}
-#wildcard .ws-tools{grid-template-columns:minmax(0,1fr) auto;margin:10px 0 8px}
+#wildcard .ws-tools{margin:6px 0 8px}
 #wildcard .ws-tools.editing{grid-template-columns:minmax(0,1fr) auto}
 #wildcard .ws-tools :is(#wild-search,select){grid-column:auto;box-sizing:border-box;min-width:0;width:100%;height:40px;margin:0;font-size:14px;color:#e0eef8;background:#161d2d;border:1px solid #414e66;border-radius:9px;padding:0 8px;text-overflow:ellipsis}
 #wildcard .ws-tools #wild-search::placeholder{color:#adbbce}
@@ -2422,7 +2422,9 @@ body :is(button,summary,select,input):focus-visible{
 #wildcard .ws-reason{color:#ffdc8c}
 #wildcard .ws-risk{color:#ffb695}
 #wildcard .ws-lead :is(.ws-time,.ws-reason){font-size:14px;font-weight:600;margin-block:3px}
-#main #wildcard .ws-lead .wild-act button{min-height:44px;padding:9px 16px;font-size:15px;font-weight:750;white-space:nowrap;border-radius:11px;color:#30210a!important;border:1px solid #ffdb73!important;background:#ffce43!important;box-shadow:inset 0 -2px #e8a40d!important}
+#wildcard .ws-lead .wild-act{display:grid;gap:6px}
+#main #wildcard .ws-lead .wild-act button{min-height:44px;padding:8px 12px;font-size:15px;font-weight:700;border-radius:10px;overflow-wrap:anywhere}
+#main #wildcard .ws-lead [data-wq-add]{color:#30210a!important;border:1px solid #ffdb73!important;background:#ffce43!important;box-shadow:inset 0 -2px #e8a40d!important}
 #wildcard .ws-alt{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,328px),1fr));gap:0 18px}
 #main #wildcard :is(.ws-links button,.ws-chosen button){border-color:#3b4a63;background:transparent;color:#a8dafe;min-height:36px}
 #wildcard .ws-note{margin:5px 0;padding:0;background:transparent;border:none;color:#c4d1e4;font-size:13px}
@@ -2443,7 +2445,7 @@ body :is(button,summary,select,input):focus-visible{
  #wildcard .ws-pick .ws-face img{width:38px;height:38px}
  #wildcard .ws-pick.ws-lead{grid-template-columns:62px minmax(0,1fr);gap:8px;padding:12px}
  #wildcard .ws-lead .ws-face img{width:62px;height:62px}
- #wildcard .ws-lead .wild-act{grid-column:1/-1}
+ #wildcard .ws-lead .wild-act{grid-column:1/-1;grid-template-columns:minmax(0,1fr) auto}
  #wildcard .ws-lead .wild-act button{width:100%}
  #wildcard .ws-lead .wild-title b{font-size:19px}
  #wildcard .wq-row[data-wq-uid]{grid-template-columns:40px minmax(0,1fr);padding:8px}
@@ -2661,9 +2663,15 @@ html[data-fit] body #main #endgame565-card :is([data-action641],.eg565-tabs butt
 #wildcard [data-state=booked] .ws-state,#wildcard [data-state=partial] .ws-state{color:#80ebc8}
 #wildcard .ws-period [data-state=booked]{border-color:#347468;background:#173238}
 #wildcard .ws-compact button{justify-content:center;min-height:44px;padding:4px 1px}
-#wildcard :is(.ws-board-head,.ws-choice-head,.ws-booked,.ws-sort,.edit105){display:flex;align-items:center;justify-content:space-between;gap:7px;margin:4px 0;color:#e6efff;font-size:15px;line-height:1.45}
-#wildcard .ws-board-head span{font-size:13px;color:#afc0d9}
-#wildcard .ws-board-head{grid-column:1/-1;margin:0}
+#wildcard :is(.ws-choice-head,.ws-booked,.ws-sort,.edit105){display:flex;align-items:center;justify-content:space-between;gap:7px;margin:4px 0;color:#e6efff;font-size:15px;line-height:1.45}
+#wildcard #wild-results .switch105{margin:4px 0 0}
+#wildcard .ws-board-head{display:flex;align-items:baseline;justify-content:space-between;gap:4px;font-size:12px;line-height:1.4;color:#afc0d9;margin:2px 0}
+#wildcard .ws-board-head b{color:#dfebff}
+#wildcard .ws-kicker{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:2px 8px;margin:0 0 4px}
+#wildcard .ws-kicker .ws-overview{font-weight:400;font-size:12px;margin:0}
+#wildcard .ws-browsing .ws-board{grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+#wildcard .ws-browsing .ws-board button{display:block;min-height:44px;padding:1px;text-align:center;font-size:12px}
+#wildcard .ws-browsing :is(.ws-board-head,.ws-samples,.ws-state,.ws-date small){display:none}
 #wildcard .ws-sort select{flex:1 1 0;min-width:0;max-width:100%}
 #main #wildcard :is(.ws-choice-head button,.ws-booked button,.ws-sort button,.ws-sort select,.edit105 button,.ws-quick button,.wild-pages button){color:#c9e7ff;border:1px solid #405472;background:#202e43;border-radius:9px;font-size:14px;line-height:1.35;min-height:43px;padding:6px 9px}
 #main #wildcard .ws-quick button{font-size:13px;padding:6px 5px}
@@ -2679,9 +2687,9 @@ html[data-fit] body #main #endgame565-card :is([data-action641],.eg565-tabs butt
 #main #wildcard [data-wq-panel] .ws-edit button{min-height:44px}
 #wildcard #ws-queue .wq-list{gap:0}
 #wildcard .ws-head:not(:has([aria-expanded=true])) .wq-row.active{margin:7px 0;gap:5px;padding:7px}
-#wildcard .ws-head:not(:has([aria-expanded=true])) .wq-row.active :is(.wq-loc,.ws-note,.ws-reason){display:none}
-#wildcard .ws-overview+.ws-kicker{margin-top:5px}
-#wildcard .ws-board+input{margin-top:3px}
+#wildcard .ws-head:not(:has([aria-expanded=true])) .wq-row.active :is(.ws-note,.ws-reason){display:none}
+#wildcard :is([data-wq-panel],#hunt-special){scroll-margin-top:calc(var(--hdrh,48px) + var(--tabsh,48px) + 12px)}
+#wildcard .ws-board [data-state=free] .ws-state{color:#87e7d6}
 @container (max-width:1000px){
   #wildcard .ws-board{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
   #wildcard .ws-board button{grid-template-columns:80px minmax(0,1fr) 62px;min-height:50px;padding:4px 5px;text-align:left}
@@ -2690,8 +2698,8 @@ html[data-fit] body #main #endgame565-card :is([data-action641],.eg565-tabs butt
   #wildcard .ws-board .ws-date{gap:0}
 }
 @container (max-width:780px){
-  #wildcard .ws-board{grid-template-columns:minmax(0,1fr);gap:3px}
-  #wildcard .ws-board button{padding:3px 7px;min-height:46px}
+  #wildcard .ws-board{grid-template-columns:minmax(0,1fr);gap:2px}
+  #wildcard .ws-board button{padding:2px 7px;min-height:44px}
 }
 @container (max-width:460px){
   #wildcard .ws-samples{gap:3px}
