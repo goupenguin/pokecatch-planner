@@ -1,10 +1,13 @@
 'use strict';
 // Validate the read-only split built into the public client. No rankUp/save.
 const assert=require('node:assert/strict'),path=require('node:path');
-const file=process.argv[2]||path.join(process.env.PCP_OFFICIAL,'game440.js');
+const file=process.argv[2]||process.env.PCP_PUBLIC_APP||path.join(process.env.PCP_OFFICIAL,'game440.js');
 const {win:A,src}=require('../scripts/audit-official569.cjs').loadOfficialBundle(file);
 const hash=require('node:crypto').createHash('sha256').update(src).digest('hex');
-const snap={client640:require('./client673.cjs').byHash(hash)?.id==='0640'};
+const {selected,byHash}=require('./client673.cjs'),client=byHash(hash);
+// An explicit file wins. The paired environment must agree when it selects the fixture.
+if(!process.argv[2]&&selected)assert.equal(client?.id,selected.id,'unexpected offline client');
+const snap={client640:client?.id==='0640'};
 const root=path.resolve(process.env.PCP_ROOT726||'chrome');
 global.self=global;
 require(path.join(root,'calc.js'));
@@ -71,4 +74,5 @@ A.Game.sandbox(s,()=>{
   }
 });
 assert(kinds>=909&&manual>50&&teams>750&&checked===rankChecks);
-console.log('PASS BAG726 client',{kinds,unavailable,teams,rankChecks,manual});
+if(client?.id==='0640'||client?.id==='06354')assert.deepEqual(unavailable,[]);
+console.log('PASS BAG726 client',client?.version||'legacy fixture',{kinds,unavailable,teams,rankChecks,manual});
