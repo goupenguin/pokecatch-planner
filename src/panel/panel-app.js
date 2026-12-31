@@ -536,12 +536,11 @@
   }
 
   // =========================================================================
-  // TAB 3: 「闪光狙击」 (2-Mode Toggle + Now/+1h/+2h Weather Table + Offline Boss Reroll)
+  // TAB 3: 「闪光狙击」 (2-Mode Toggle + Now/+1h/+2h Weather Table)
   // =========================================================================
   function renderSnipeTab() {
     const sp = state.snipePlan;
     const wxComp = state.forecast?.wildWeatherComparison || [];
-    const bossReroll = state.forecast?.offlineBossReroll;
 
     const modeCard =
       `<section class="pcp-card is-hero">` +
@@ -577,19 +576,7 @@
       `<tbody>${wxRows || '<tr><td colspan="4">加载中…</td></tr>'}</tbody></table>` +
       `</section>`;
 
-    const rec = bossReroll?.recommended;
-    const rerollCard =
-      `<section class="pcp-card">` +
-      `<div class="pcp-card-hd"><span class="pcp-card-title">⏱️ 离线首领闪光换位改命（5–10分钟甜点窗）</span><span class="pcp-badge-warn">短时离线复核</span></div>` +
-      (rec
-        ? `<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">` +
-          `<div>${iconHtml(rec.bossId, true, 26, rec.bossName)} <b>${esc(rec.bossName)}</b> · 方案：<span style="color:var(--pcp-accent-emerald);font-weight:700">${esc(rec.swapAction)}</span></div>` +
-          `<span class="pcp-cost-pill">预计 ${rec.etaMinutes} 分钟后出闪 (${rec.loopsNeeded}轮)</span>` +
-          `</div>`
-        : `<div class="pcp-card-sub">当前首领暂无30分钟内换位闪光窗，建议继续挂常规路线</div>`) +
-      `</section>`;
-
-    return `<div class="pcp-stack">${modeCard}${wxCard}${rerollCard}</div>`;
+    return `<div class="pcp-stack">${modeCard}${wxCard}</div>`;
   }
 
   // =========================================================================

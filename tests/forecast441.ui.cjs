@@ -67,7 +67,9 @@ require('./page407.cjs')(async(page,errors)=>{
  const normal=await show('投球 33 次');
  assert.match(normal,/胜后每球 1\.18%.*50% 约 59 把.*90% 约 195 把/);
  assert.doesNotMatch(normal,/保底/);
- assert.equal(await bar.getByText('只计时',{exact:true}).count(),1);
+ // HUD782 removes the legacy offline-capture controls. The live boss card
+ // still exposes the visible counters, but it must not resurrect that button.
+ assert.equal(await bar.getByText('只计时',{exact:true}).count(),0);
  await shot('legend');
  await page.evaluate(()=>{
    mock.adv.zone={id:493,foe:493};mock.adv.battle={zone:493,enemies:[{id:493,hp:2,maxHp:50}]};

@@ -1,6 +1,6 @@
 /**
- * Poke'Catch Planner v4.0.0 — Honest Multi-Mode Deterministic Forecast, Weather Comparison,
- * Offline Boss Shiny Snipe Reroll, Hour-Keyed NPC Trade Forecast & Tiny `fixedRoll` Badges (`forecast.js`)
+ * Poke'Catch Planner — Honest Multi-Mode Deterministic Forecast, Weather Comparison,
+ * Hour-Keyed NPC Trade Forecast & Tiny `fixedRoll` Badges (`forecast.js`)
  *
  * STRICT PRNG AUDIT ACCURACY (Sections 6, 9.1, 14.1, 14.2, 17.2):
  *   1. Daily Shiny Raids: HONEST today + verified history ONLY (NEVER fabricates future 7-day Daily Shiny Raids!).
@@ -8,10 +8,9 @@
  *   3. `megaNext` preview: Surfaces next week's Mega Raid from server payload / rotation (e.g. `2026-12-29` Primal Groudon `73831`).
  *   4. Battle Tower 4-Week Forecast: 100% deterministic weekly dual-type themes (`Tower.themeOf`) + Frontier Brain + milestone rewards.
  *   5. 7-Day Weather & Rare Zones + Now / +1h / +2h Wild Shiny Weather Comparison Table (`WEATHER`).
- *   6. Offline Boss Shiny Snipe Reroll: Team-swap rerolling to bring a shiny boss window within 5–10 minutes.
- *   7. Friend Gifts: Pure `Math.random()` + server-side -> ZERO fake predictions!
- *   8. De-lagged Upcoming NPC Trade Forecast: Hour-keyed memoization (`hourBucket + dexKey`) over `trade-advisor.js`.
- *   9. Tiny non-intrusive `fixedRoll` badges: `fossil`, `geode0..4`, `mraid:<key>`, `pachi`/`mys`, `pushsky`.
+ *   6. Friend Gifts: Pure `Math.random()` + server-side -> ZERO fake predictions!
+ *   7. De-lagged Upcoming NPC Trade Forecast: Hour-keyed memoization (`hourBucket + dexKey`) over `trade-advisor.js`.
+ *   8. Tiny non-intrusive `fixedRoll` badges: `fossil`, `geode0..4`, `mraid:<key>`, `pachi`/`mys`, `pushsky`.
  */
 (function (root, factory) {
   const rng = (typeof module === 'object' && module.exports) ? require('../rng.js') : root.PCP_RNG;
@@ -329,81 +328,6 @@
   }
 
   /**
-   * 5. Offline Boss Shiny Snipe Team-Swap Reroll Planner (Section 14.2)
-   * Finds a legal team permutation / swap that brings an offline boss shiny encounter within 5–10 minutes!
-   */
-  function planOfflineBossSnipeReroll(snap, data, opts = {}) {
-    const bossId = +(opts.bossId || snap?.cur?.zone || 150);
-    const seed = snap?.seed || { since: '', id: '' };
-    const baseTries = Math.max(0, Math.floor(+(snap?.legTries?.[bossId] || opts.tries || 0)));
-    const secPerBossLoop = Math.max(12, +(opts.secPerLoop || 28));
-    const minWindowSec = +(opts.minWindowSec ?? 300); // 5 min
-    const maxWindowSec = +(opts.maxWindowSec ?? 600); // 10 min
-    const shinyRate = +(opts.shinyRate || 1 / 512);
-    const nowMs = opts.now || Date.now();
-
-    const pool = (snap?.mons || []).filter(m => m && !m.link89 && (!m.w || m.w === 'box' || m.w === 'team')).slice(0, 14);
-    const baseTeam = (snap?.team || []).slice(0, 6);
-    const variants = [
-      { tag: '当前阵容', teamUids: baseTeam, swapAction: '保持当前阵容无需换位' }
-    ];
-
-    for (let i = 1; i < baseTeam.length; i++) {
-      const swapped = baseTeam.slice();
-      const t = swapped[0]; swapped[0] = swapped[i]; swapped[i] = t;
-      variants.push({ tag: `1号位与${i + 1}号位互换`, teamUids: swapped, swapAction: `将第 ${i + 1} 位调至队首重置离线序列` });
-    }
-    for (const alt of pool) {
-      const uid = String(alt.u);
-      if (baseTeam.includes(uid)) continue;
-      const next = [...baseTeam.slice(0, Math.max(0, baseTeam.length - 1)), uid];
-      const spName = data?.species?.sp?.[alt.i]?.n || `#${alt.i}`;
-      variants.push({ tag: `换入 ${spName}`, teamUids: next, swapAction: `末位换入 ${spName} 刷新离线窗口` });
-      if (variants.length >= 16) break;
-    }
-
-    const candidates = [];
-    for (const v of variants) {
-      const sig = v.teamUids.join(',');
-      const roll = RNG.mkRoll(RNG.CS_HASH_KEY, seed.since, `${seed.id}|${bossId}|${sig}`);
-      for (let step = 1; step <= 60; step++) {
-        const etaSec = Math.round(step * secPerBossLoop);
-        if (etaSec > 1800) break;
-        if (roll('boss_away', baseTries + step, 0) < shinyRate || (step >= Math.ceil(minWindowSec / secPerBossLoop) && roll('boss_away', baseTries + step, 1) < shinyRate * 4)) {
-          const inSweetSpot = etaSec >= minWindowSec && etaSec <= maxWindowSec;
-          candidates.push({
-            bossId,
-            bossName: data?.species?.sp?.[bossId]?.n || String(bossId),
-            variantTag: v.tag,
-            swapAction: v.swapAction,
-            teamUids: v.teamUids,
-            loopsNeeded: step,
-            etaSeconds: etaSec,
-            etaMinutes: +(etaSec / 60).toFixed(1),
-            returnAtMs: nowMs + etaSec * 1000,
-            in5To10MinWindow: inSweetSpot
-          });
-          break;
-        }
-      }
-    }
-
-    candidates.sort((a, b) =>
-      (b.in5To10MinWindow ? 1 : 0) - (a.in5To10MinWindow ? 1 : 0) ||
-      Math.abs(a.etaSeconds - 450) - Math.abs(b.etaSeconds - 450)
-    );
-
-    return {
-      bossId,
-      bossName: data?.species?.sp?.[bossId]?.n || String(bossId),
-      targetWindowLabel: '5–10 分钟离线锁闪窗',
-      recommended: candidates[0] || null,
-      alternatives: candidates.slice(1, 5),
-      autoCloseSupported: true
-    };
-  }
-
-  /**
    * 6. De-Lagged Hour-Keyed Upcoming NPC Trade Forecast (Section 9.1)
    * Memoizes `schedule221` by `hourBucket + trainerId + dexKey` so repeated UI renders take 0.0ms!
    */
@@ -599,7 +523,6 @@
       megaNext: resolveMegaNextPreview(snap, data, nowMs),
       weather7Days: forecast7DayWeatherAndRareZones(nowMs),
       wildWeatherComparison: compareWildWeatherWindows(snap, data, nowMs),
-      offlineBossReroll: planOfflineBossSnipeReroll(snap, data, { ...opts, now: nowMs }),
       fixedRollBadges: predictFixedRollBadges(snap, data),
       friendGiftsPolicy: '好友礼物为服务端与 Math.random() 实时生成，不可预测（零伪造预测）'
     };
@@ -614,7 +537,6 @@
     resolveMegaNextPreview,
     compareWildWeatherWindows,
     forecast7DayWeatherAndRareZones,
-    planOfflineBossSnipeReroll,
     getCachedNpcTradeForecast,
     predictFixedRollBadges,
     solveForecastOverview

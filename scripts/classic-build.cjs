@@ -81,7 +81,7 @@ function userScript(files,packed=packedTables748(files)){
   // Bundle only local panel code and data. Private relay enrollment stays extension-only.
   const pack={};
   for(const f of list){
-    if(!/\.(png|html|css|json|js|woff2)$/.test(f)||['bg.js','drive-auto.js','vault.js','drive.js','backup.html','sync.js','manifest.json','away309.html','away309.js','away310.js','recovery.js'].includes(f))continue;
+    if(!/\.(png|html|css|json|js|woff2)$/.test(f)||['bg.js','drive-auto.js','vault.js','drive.js','backup.html','sync.js','manifest.json','recovery.js'].includes(f))continue;
     if(content.includes(f)&&!panel.includes('"'+f+'"')&&!['save-worker.js','farm-worker.js'].includes(f))continue;
     pack[f]=shared.get(f)??(f.endsWith('.png')?fs.readFileSync(path.join(root,'chrome',f)).toString('base64'):files.get(f));
   }
@@ -93,7 +93,7 @@ function userScript(files,packed=packedTables748(files)){
   const decoder=files.get('calc.js').match(/function decodeGrid748\([\s\S]*?\n\}/)?.[0];
   assert.ok(decoder,'missing grid decoder');
   const bundle=zlib.gzipSync(JSON.stringify(pack),{level:9}).toString('base64');
-  const src=read('scripts/classic-user.template.js').replace('__VERSION__',version).replace('__BUNDLE__',()=>bundle).replace('__GRID_LEVELS__',String(levels)).replace('__GRID_DECODER__',()=>decoder).replace('__AWAY_CONTROLLER__',()=>files.get('away310.js')).replace('__LOCAL_CODE__',()=>scope);
+  const src=read('scripts/classic-user.template.js').replace('__VERSION__',version).replace('__BUNDLE__',()=>bundle).replace('__GRID_LEVELS__',String(levels)).replace('__GRID_DECODER__',()=>decoder).replace('__LOCAL_CODE__',()=>scope);
   return ["// ==UserScript==","// @name         Poke'Catch 规划器","// @namespace    https://pokecatch-online.app/","// @version      "+version,
     "// @description  "+chrome.description,"// @match        https://pokecatch-online.app/*","// @updateURL    "+url+script,
     "// @downloadURL  "+url+script,"// @grant        none","// @run-at       document-idle","// @noframes","// ==/UserScript==","",src].join('\n');

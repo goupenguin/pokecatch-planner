@@ -430,7 +430,7 @@ pcpAppBus588.on(document,'click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;pcpAppBus588.on(document,'click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b||b.disabled||b.getAttribute('aria-disabled')==='true')return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(e){report588('bridge.reset',e)}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   pcpAppBus588.on(window,'message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
-  ['6.5.84','首页导航和培育屋信息层级优化，安卓小窗更新提示收紧。'],
+  ['6.5.85','移除无效的睡前值守、8 小时和 24 小时长期挂机及旧离线首领入口。首领 HUD 显示剩余场次和基于实测战斗速度的预计完成时间，规划页列出所有队伍耗时并标记最快队。保留手动练级、闪光预约、刷石排队、首领规划和自动老虎机。'],
   ['6.5.83','地图和规划页显示传说首领还需几球、几胜和预计用时。自动和手选异色优先培育屋帮手。地下派完补车头，临近换日减少派队。减少地下、次日方块和盒子重复计算。修复活动菜单被关、计时连点和推币机按钮遮挡。'],
   ['6.5.80','地下按换日前收益排队，错过出发时间会重排，无关经验变化不重算。夜间准备次日糖厂、方块、地下和对战塔。修复升阶按钮移位、连续切页、首领换队、石板计数和推币机结算。'],
   ['6.5.79','地下可看逐层对手和派遣收益，按目标属性攒至尊晶洞。修复重复计算、换队和交换心愿追踪。适配阿尔宙斯与饲育屋帮手，普通首领新增星标好友备选队。'],
@@ -1212,7 +1212,7 @@ function homeFlight(){
   return `<div class="cockpit ${target||earnings?'':'quiet86'}">
     <button data-t="wild">${target?sprImg(target,true):'✦'} <span>${target?esc(nm(target))+' · ':''}${current}</span> ›</button>
     ${d&&target?PCP.instrumentHTML(d):''}
-    <button data-t="gain">${earnings?'近 '+Math.round(earnings.mins)+' 分钟 · 经验 '+fN(earnings.exp)+(earnings.gold==null?'':' · 金币 '+fN(earnings.gold)):'挂机收获'} ›</button>
+    <button data-t="gain">${earnings?'近 '+Math.round(earnings.mins)+' 分钟 · 经验 '+fN(earnings.exp)+(earnings.gold==null?'':' · 金币 '+fN(earnings.gold)):'收益记录'} ›</button>
   </div>`;
 }
 let sampleAt7=0,host7=null,hostKey7='',requested7=0;
@@ -1243,29 +1243,10 @@ function updateOrder645(order){
 }
 function talk7(action){
   if(window.parent===window||!window.PCP_TK)return;
-  const rare169=action==='rare169',smart=action==='smart163',auto=action==='auto',focus=rare169||action==='train162'||smart,quick=action==='night'||auto||focus;
-  const c=focus?{objective:'xp',hours:8,cap:0,back:true,rotate:true,line:true,flash:false,mega:false}:auto?{objective:'auto',hours:24,cap:0,back:true,rotate:true,line:true,flash:true}:quick?{objective:"sleep",hours:8,cap:3,back:true,rotate:true,line:true,flash:true,mega:false}:config7();
-  const night301=action==='night'||action==='start'&&c.objective==='sleep'&&+c.hours===8;
-  if(quick)action='start';
-  const earn162=action==='start'&&['auto','xp','resources','sleep'].includes(c.objective)?
-    PCFarm150.read162(owner7(),rare169?'rare':smart||c.objective==='auto'||(quick&&c.objective==='sleep')?'smart':c.objective==='resources'?'coin':config7().earnMode):null;
-  if(action!=='status'){
-    const pending=waiting71={owner:owner7(),action};
-    warning71='';
-    setTimeout(()=>{
-      if(waiting71!==pending)return;
-      waiting71=null;requested7=0;
-      if(SNAP&&pending.owner===owner7()){
-        warning71='未收到游戏确认，请检查当前标签页和插件版本。';
-        if(TAB==='home')render();
-      }
-    },4000);
-  }
-  window.parent.postMessage({pcp:'pilot7',tk:window.PCP_TK,action,owner:owner7(),objective:c.objective||'custom',
-    ...PCP.schedule83([c.task0??'mega',c.task1??'dex',c.task2??'xp',c.task3??'resources'],c.minutes),
-    reinvest166:focus&&!smart&&earn162?.mode==='rare',night301,slotIdle164:night301?config7().nightSlots301!==false:action==='start'&&c.objective==='auto'&&config7().slotIdle164===true,earn162,farm:action==='start'&&(c.objective==='story'||c.objective==='auto'&&!PCFarm150.plan162(earn162,SNAP.story?.unlocked))?storyFarm8():null,hours:+c.hours||8,
-    order645:(action==='start'&&c.rotate||action==='resume')?currentQueue645():null,
-    back:c.back!==false,rotate:!!c.rotate,lines:c.rotate&&c.line?C.YELLOW:null,flash:!!c.flash,mega:!!c.mega,cap:+c.cap||0},'*');
+  // The long-running controller was removed. Keep a tiny stop/status bridge so
+  // an older open panel can release its stale state without starting anything.
+  const safe=action==='status'?'status':'stop';
+  window.parent.postMessage({pcp:'pilot7',tk:window.PCP_TK,action:safe,owner:owner7()},'*');
 }
 pcpAppBus588.on(window,'message',e=>{
   const m=e.data;
@@ -1333,8 +1314,13 @@ function select7(key,values,sel,label){
   return `<label>${label} <select data-pref7="${key}">${Object.entries(values).map(([v,t])=>'<option value="'+v+'" '+(String(sel)===v?'selected':'')+'>'+t+'</option>').join('')}</select></label>`;
 }
 const check7=(k,t,on)=>'<label><input type="checkbox" data-pref7="'+k+'" '+(on?'checked':'')+'> '+t+'</label>';
-const guide96=[["省电时能自动重置吗？","可以。先开自动重置或轮班，再点悬浮条的省电值守。显示省电挂机时会保留任务、锁闪和天气核对，暂停练级面板估算及部分动画。空闲时开启只保留锁闪值守和更新恢复。点开规划器退出省电。请保持游戏前台在线。"],["第一次用，怎么开？", "在游戏里打开规划器首页，找到「挂机」。选择智能选图时先核对车头排名，其他模式检查主队第一位，关闭游戏弹窗，保持游戏前台在线，退出暂停和省电值守。自动操作有账号风险。", "「自主轮班 24 小时」按补超级石 → 补普通图鉴 → 练级 → 刷金币循环，每班 30 分钟。智能模式按练级计划换车头，其他选图模式保留首位。乘客到喂糖线时尝试轮换。空档补排稀有异色，本轮狙击不用果。", "「睡前值守」按练级规划选图，狙击后继续。也会补排稀有异色和轮换队员，本轮狙击最多尝试用果 3 次。一键智能挂机和连续练级不新增狙击，已有预约仍优先。修改推币记录后下次启动生效。"], ["只想刷石或练级，怎么设？", "展开「自定义挂机」，目标选「自主轮班」。按顺序填最多四项，不需要的选「跳过」，每班可选 15、30、60 或 120 分钟。总时长选 8 或 24 小时。看清预览后点「按以上设置开启」。", "只刷石就只留第一项「补超级石」。想多练级可排「练级、补超级石、练级、原图训练」。四项全跳过会恢复默认四项。设置保存在当前浏览器对应训练家名下。", "不想自动换人就取消换人。取消「空档补排」只停止新增稀有预约，已有预约和已勾选的团战仍可接管。只想留在原图时也要检查这两份清单。"], ["闪光、团战和轮班，谁先？", "你在游戏页手动点击或按键后，管家让出 90 秒，再次操作会重新计时。切图、换人还要等待游戏进度同步和弹窗关闭。", "正在狙击，或预约已不是自由行动、测速不可靠、预计剩余不超过两分钟时，普通轮班让路。自由行动且可靠余量超过两分钟才可继续普通任务。", "已有闪光锁定时，即使可以自由行动，也不会自动进入章节团战。没有锁定时，先检查已勾选且开放的章节团战，再尝试补排稀有异色、轮换队员和执行普通班次。"], ["勾了 Mega，为什么没开打？", "在 Mega 石页勾选需要的版本，排在前面的可用目标优先。勾选只加入清单，还要启动挂机。检查是否在当班时间内、章节已解锁、目标版本仍缺、没有闪光锁定或其他活动占用。", "符合条件时会计算六只可用队员，尝试进入对应团战并核对队伍。如队员被占用、入口未确认或没有算出完整队伍，稍后重试。看到「已进入团战」或「正在打」才算确认。普通补石切图和团战是两件事。", "本功能不负责自动派地下队，也不保证为团战提前召回队员。重要团战临近时，给主力留出回队时间。"], ["为什么跳过、重复或不切图？", "班次按启动时刻计时。比如 20:00 开默认轮班，20:30 轮到图鉴。若 20:00 没有缺石路线，会先借用后面的可用任务，20:30 仍按原表检查图鉴。被狙击占用的时间也计入总时长。", "补石按当前可用路线的每百只预期收益选图，优先清单。补普通图鉴要求开启捕捉。练级看经验，金币看净增，买卖也会影响记录。", "选「沿用历史实测」时，练级和金币各需至少两张已解锁地图，每张累计至少 10 分钟、20 只野怪且对应收益为正。样本不足时练级用推荐图或原图，金币跳过。可以先手动在不同图积累样本。", "当前图有收益且最佳图提升不超过两成时，通常留在当前图。全部不可用时回启动原图训练。普通轮班一般每两分钟复查，切图失败会延后重试。下班预告是计划，实际以当时可用目标为准。"], ["会喂糖、用果或换掉主力吗？", "不会自动喂糖。智能选图会先换车头并确认，其他模式保留首位。其他位置按满级或启动时的喂糖等级检查，连续三次失败会停止本轮换人。团战会另配六只，不受普通换人保留首位的限制。", "用果上限只限制本轮狙击尝试次数。结束后原预约仍保留，恢复原用果规则。收获统计是本轮存档变化，包含手动操作。"], ["卡住、刷新或想停止怎么办？", "看首页挂机状态、下一班和「本轮记录」。长时间没有进度，先检查网络、战斗暂停、奖励弹窗，以及是否有别的标签页接管。手机锁屏或切到后台可能停止执行，倒计时仍继续。", "同一标签页刷新后，自主轮班会在进度同步后继续，其他挂机模式需点「继续上轮」。关掉标签页后不保证恢复。切换训练家会结束本轮。", "点「停止挂机」停止管家，原预约和清单会保留，已经换过的队伍和地图不会自动还原。改顺序时先结束，再从自定义挂机重新开启。"]];
-function manual96(){return '<details class="more-home" data-fold="guide96"><summary>自主轮班 · 使用说明</summary></details>'}
+const guide96=[
+  ['怎么用','手动练级页按当前存档比较地图和队伍，结果只供参考。需要实际开始时，请回到游戏页面手动操作。'],
+  ['闪光预约','先在闪光页设置目标，预约会保留。重要目标会在 HUD 和首页提示。'],
+  ['刷石排队','规划页列出缺石目标、预计路线和队伍。进入游戏后请手动切图、选队和开战。'],
+  ['首领规划','首领页按当前存档显示胜率、还需场次、预计时间，以及所有已算队伍的测速结果。']
+];
+function manual96(){return '<details class="more-home" data-fold="guide96"><summary>手动练级与规划说明</summary></details>'}
 function guideBody163(){
   return guide96.map(([title,...lines],i)=>
     '<details data-fold="guide96-'+i+'"><summary>'+esc(title)+'</summary>'+lines.map(t=>'<p>'+esc(t)+'</p>').join('')+'</details>').join('');
@@ -1445,54 +1431,17 @@ function training162(active,p,c,now){
     PCFarm150.preview162(SNAP,inputs,now,period)+'<button type="button" data-t="farm">比较地图收益，记录推币收入 ›</button>'+(active?'':'</details>')+'</div>';
   trainingView165={s:SNAP,stamp,html};return html;
 }
-function custom163(c){return `<div class="v7-bar">${select7('objective',Object.fromEntries(Object.entries(PCP.presets8).map(([k,v])=>[k,v[0]])),c.objective||'custom','目标')}${select7('hours',{8:'8 小时',24:'24 小时'},c.hours||8,'时长')}${select7('cap',{0:'不用',1:'1 次',3:'3 次',10:'10 次',30:'30 次'},c.cap||0,'狙击用果上限')}</div>
-  ${shift83(c)}
-  <small>${({story:'按已解锁的练级图备战，实测优先。挑战请进主线。',resources:'按可换游戏币选图，包含卖款。',xp:'使用上方的练级选图设置。',mixed:'闪光预约优先，空档补石和练级。',sleep:'前台值守，狙击用果按所选上限。'})[c.objective]||''}</small>
-  <div class="v7-options">${check7('flash','空档补排稀有异色',c.flash)}${c.objective==='auto'?'':check7('back',c.mega?'无可刷目标时回卡洛斯':'狙击后回原图',c.back!==false)+check7('mega','优先切到缺石收益最高的地图',c.mega)}${check7('rotate','保留首位，轮换其他队员',c.rotate)}${c.rotate?check7('line','到喂糖等级就换，未选则等满级',c.line):''}</div>
-  ${window.parent!==window&&window.PCP_TK?'<button data-pilot7="start">按以上设置开启</button>':'<small>从游戏内打开面板即可开启</small>'}`}
+function custom163(){return '<p class="sub">长期挂机、睡前值守、8 小时和 24 小时轮班已移除。这里保留手动练级、闪光预约、刷石排队和游戏城入口。</p><div class="chips-row"><button type="button" class="chip" data-t="farm">手动练级与收益</button><button type="button" class="chip" data-t="wild">闪光预约</button><button type="button" class="chip" data-t="mega">刷石排队</button><button type="button" class="chip" data-t="casino">游戏城</button></div>'}
 function dashboard7(){
-  const now=Date.now(),owner=owner7(),c=config7(),p=owner&&owner===hostKey7?host7:null,active=p?.on&&p.end>now;
-  const connected=window.parent!==window&&window.PCP_TK&&owner;
-  if(owner&&(now-requested7>30000||hostKey7&&hostKey7!==owner)){requested7=now;talk7('status')}
-  const pending=waiting71?.owner===owner;
-  const mode=active?PCP.presets8[p.objective]?.[0]||'自定义':'待命';
-  const cur=p?.initial?(active&&p.stats||PCP.sessionStats(SNAP)):null;
-  const launch=connected?`<div class="pilotLaunch105">
-    <button data-pilot7="train162">${c.earnMode==='rare'?'神奇糖果挂机':(c.earnMode||'smart')==='smart'?'一键智能挂机':'连续练级'} · 8 小时<small>${c.earnMode==='rare'?'自动换队 · 保留所有糖果，仅卖可售新增树果和进化道具 · 用新增收入摇老虎机，再打弹珠，可能封号':(c.earnMode||'smart')==='smart'?'自动换车头和乘客 · 不新增狙击':'保留首位 · 不新增狙击'}</small></button>
-    ${c.earnMode&&c.earnMode!=='smart'?'<button data-pilot7="smart163">一键智能挂机 · 8 小时<small>自动选图，替换车头和乘客</small></button>':''}
-    <button data-pilot7="auto">自主轮班 · 24 小时<small>智能切换 · ${c.slotIdle164!==true?'不转老虎机':'空闲转老虎机 · 按游戏城预算'}</small></button>
-    <button data-pilot7="night">睡前值守 · 8 小时<small>巨人洞窟挂机，优先狙击，间歇补 Mega 石 · 最多用果 3 次</small></button>
-    ${!active&&c.earnMode!=='rare'?'<details data-fold="rare169"><summary>神奇糖果挂机 · 8 小时</summary><p>回到冒险页挂机，约半小时后首次检查。只卖符合条件的新增物品，按游戏城预算用新增收入摇老虎机，再打弹珠。自动操作有清档或封号风险。</p><button data-pilot7="rare169">开启神奇糖果挂机 · 8 小时</button></details>':''}
-    </div>`:'<small>在游戏中打开规划器即可启动</small>';
-  const schedule=active&&p.objective==='auto'?PCP.schedule83(p.tasks,p.minutes):null;
-  const metrics=p?.initial?Object.entries({wild:'遇怪',shiny:'异色',stones:'石头',eggs:'产蛋'}).map(([k,v])=>{
-    const n=cur[k]-p.initial[k];return Number.isFinite(n)?v+' '+(n>0?'+':'')+n:'';
-  }).filter(Boolean).join('　'):'';
-  return `<section class="v7-panel cockpit7 pilot105" aria-label="挂机管家">
-    <div class="pilotHead105"><div><strong>挂机 · ${esc(mode)}</strong>${active?'<small data-remaining105>还剩 '+pilotLeft105(p.end-now)+'</small>':''}</div>
-    ${(active||p?.idle164)&&!pending?'<button data-pilot7="stop">'+(active?'停止挂机':'停止空闲练级')+'</button>':''}</div>
+  const owner=owner7(),legacy=owner&&owner===hostKey7?host7:null;
+  if(owner&&Date.now()-requested7>30000){requested7=Date.now();talk7('status')}
+  const stale=legacy?.on||legacy?.interrupted||legacy?.cycle166||legacy?.slots164;
+  return `<section class="v7-panel cockpit7 plannerHome782" aria-label="规划入口">
+    <div class="plannerHome782-head"><div><strong>现在做什么</strong><small>只读规划 · 时间按北京时间显示</small></div>${stale?'<span class="pill warn">旧挂机状态已停用</span>':''}</div>
     ${warning71?'<p role="alert">'+esc(warning71)+'</p>':''}
-    ${pending?'<p role="status">等待游戏确认…</p>':active?cockpitPlan105(p,now):`
-    ${p?.idle164||p?.note?'<small>'+esc(p.idle164||p.note)+'</small>':''}
-    ${connected&&p?.interrupted&&p.end>now?'<button data-pilot7="resume">继续上轮 · 到 '+PCR.HM(p.end)+'</button>':''}
-    ${launch}${connected?'<small>需保持前台在线。自动操作可能导致清档或永久封禁。</small>':''}
-    ${training162(false,p,c,now)}`}
-    ${active?'<small>'+(p.night301?'结束回巨人洞窟，未解锁留在原图。':'结束后回卡洛斯「打败联盟后」，未解锁留在原图。车头去地下时自动换替补。')+'</small>':''}
-    ${active&&!p.night301?training162(true,p,c,now):''}
-    ${active&&p.cycle166?'<small>神奇糖果 · '+(p.cycle166.off?'自动复投已停':('新增现金预算 '+p.cycle166.pct+'%'))+' · 卖出 '+p.cycle166.sold+' 件 · 投出 '+p.cycle166.balls+' 球</small>':''}
-    ${active&&p.slots164?'<small>老虎机 · 预算 '+p.slots164.pct+'% · '+esc(p.slots164.status)+' · '+p.slots164.turns+' 把，支出 '+p.slots164.spent+' ₽，实收 '+p.slots164.won+' 枚</small>':''}
-    ${connected&&!active&&!pending?'<details data-fold="idle699"><summary>空闲转老虎机 · '+(c.nightSlots301!==false?'睡前已开':'睡前已关')+' · '+(c.slotIdle164===true?'轮班已开':'轮班已关')+'</summary><div class="v7-options">'+check7('nightSlots301','睡前空闲转老虎机，沿用游戏城预算',c.nightSlots301!==false)+check7('slotIdle164','自主轮班空闲时前台转老虎机，代币最多',c.slotIdle164===true)+'</div><div class="chips-row" style="margin:6px 0"><button type="button" class="chip" data-game2111>🎰 打开游戏城</button><button type="button" class="chip" data-t="farm">挂机收益与一拖五</button></div><small>官方将代玩、预读列为作弊，可能清档或永久封禁。摇老虎机使用游戏内 ₽，沿用游戏城预算（默认 100%），关面板后在前台运行。</small></details>':''}
-    ${active&&metrics?'<div class="pilotGain105">'+esc(metrics)+'</div>':''}
-    ${routeReceipts108(owner)}
-    <details data-fold="v7-pilot" data-config163="${esc(JSON.stringify(c))}"><summary>${active?'本轮设置与记录':'自定义挂机'}</summary>
-  ${active?'':'<div data-custom163></div>'}
-
-    ${schedule?'<p>每班 '+schedule.minutes+' 分钟 · '+schedule.tasks.map(k=>PCP.tasks83[k]).join(' → ')+'</p>':''}
-    ${p?'<p>补排 '+(+p.planned||0)+' 期 · 狙击用果 '+(+p.used||0)+' / '+(+p.cap||0)+'</p>':''}
-    ${active?'<p>'+[p.flash?'空档补闪':'',p.rotate?(p.lines?'到喂糖等级换人':'满级换人'):'',p.back&&p.objective!=='auto'?'狙击后返图':''].filter(Boolean).join(' · ')+'</p>':''}
-    ${active?'':'<small>睡前值守结束回巨人洞窟，其他模式回卡洛斯「打败联盟后」。没解锁就留在原图。车头去地下时自动换替补。</small>'}
-    <small>时间为北京时间。停止挂机后已有预约继续执行。</small>
-    <div class="pilotLog105">${(Array.isArray(p?.log)?p.log:[]).slice(-6).reverse().map(x=>'<small>'+PCR.HM(+x[0])+' '+esc(String(x[1]))+'</small>').join('')}</div></details>
+    <p class="sub">长期挂机、睡前值守、8 小时和 24 小时轮班已经删除。规划器只展示结果，不自动换队，也不开战。</p>
+    <div class="plannerHome782-actions"><button type="button" class="chip" data-t="farm">🌱 手动练级</button><button type="button" class="chip" data-t="wild">✨ 闪光预约</button><button type="button" class="chip" data-t="mega">💎 刷石排队</button><button type="button" class="chip" data-t="bosses">👑 首领规划</button><button type="button" class="chip" data-game2111>🎰 游戏城</button></div>
+    <div class="plannerHome782-grid"><div><b>HUD 会显示</b><span>首领还需多少场、按最近实测速度预计多久完成</span></div><div><b>规划页会列出</b><span>所有已算队伍的秒数，最快队伍会单独标记</span></div><div><b>实际操作</b><span>切图、选队、开战和老虎机都由你在游戏里确认</span></div></div>
     ${manual96()}
   </section>`;
 }
@@ -1900,7 +1849,7 @@ function home(){
     <div class="drawer-stack">
     <div class="card card-group" data-order="待办与树果">${blocks.todo}</div>
     <details class="card" data-fold="forecast558"><summary>未来七天预告</summary><div data-forecast558></div></details>
-    <details class="card" data-local-summary="pcpNight" data-fold="night" hidden></details>${blocks.goals}
+    ${blocks.goals}
     <details class="card" data-fold="checks520"><summary>预测与实际结果</summary><div data-checks520></div></details>
     <details class="card" data-fold="latest311"><summary>规划器更新 · v${plannerNotes[0][0]}</summary><p>${esc0(plannerNotes[0][1])}</p><p>v${plannerNotes[1][0]} · ${esc0(plannerNotes[1][1])}</p></details>
     <details class="card" data-fold="more300"><summary>游戏资讯、地区加成与数据来源</summary></details>
@@ -2111,6 +2060,29 @@ function bossOrder674(a,b){
 function readyBoss674(list){
   return list.map(b=>({b,use:availableBoss674(b.plan)}))
     .filter(({use})=>!bossNote674(use)&&use.win>=.8).sort(bossOrder674);
+}
+function bossSpeedTable782(list){
+  const rows=[];
+  for(const b of list){
+    const p=b.plan;
+    const choices=p?.anyBusy?[p.alt&&{label:'当前替补',p:p.alt},{label:'主力归队',p}].filter(Boolean):[{label:'当前队',p}];
+    if(!choices.length)choices.push({label:'当前队',p:null});
+    for(const choice of choices){
+      const q=choice.p,t=bossTrial674(q),sample=t?.n||0;
+      const ready=!!q&&!bossNote674(q)&&!q.quick&&!q.partial&&!q.stale&&sample>=2000;
+      const seconds=ready?C.bossDuration782(q,1,4):null;
+      const team=Array.isArray(q?.team)?q.team:[];
+      rows.push({b,label:choice.label,p:q,t,sample,seconds,team});
+    }
+  }
+  if(!rows.length)return '';
+  rows.sort((a,b)=>(a.seconds??Infinity)-(b.seconds??Infinity)||b.sample-a.sample||String(a.b.title).localeCompare(String(b.b.title),'zh-CN'));
+  const fastest=rows.find(x=>x.seconds!=null)?.seconds;
+  const fmt=x=>x.seconds!=null?'4×约 '+Math.round(x.seconds)+' 秒':x.sample?'测速中 · '+x.sample+'/2000 场':'测速中';
+  const team=x=>x.team.length?x.team.slice(0,6).map(m=>sprImg(m.i,m.s,'xs')).join(''):'—';
+  const names=x=>x.team.length?x.team.slice(0,6).map(m=>esc(nm(m.i))+(m.borrowed?'（好友）':'')).join('、'):'尚未算出队伍';
+  const body=rows.map((x,i)=>`<tr data-speed782="${esc(String(x.b.bid))}"><td>${i+1}</td><td>${sprImg(x.b.bid,false,'xs')}<b>${esc(x.b.title)}</b><small>${esc(x.label)} · ${esc(x.b.cat||'首领')}</small></td><td>${team(x)}<small>${names(x)}</small></td><td><b>${fmt(x)}${x.seconds!=null&&x.seconds===fastest?' · 最快':''}</b><small>${x.p&&Number.isFinite(x.p.win)?'胜率 '+pct(x.p.win):'等待配队'}</small></td></tr>`).join('');
+  return `<details class="card boss-speed782" data-boss-speed782 open><summary>所有已算队伍 · 按 4×每场用时排序（${rows.length} 队）</summary><p class="sub">只显示已经完成同口径样本的秒数。样本不足或正在重算的队伍标为“测速中”。</p><div class="boss-speed-scroll"><table><thead><tr><th>#</th><th>首领</th><th>队伍</th><th>每场</th></tr></thead><tbody>${body}</tbody></table></div></details>`;
 }
 function winText(p){
   if(!p)return '';
@@ -3667,6 +3639,7 @@ function bosses(mode){const G=D.guides;const isBloc=mode==='bloc',isRaid=mode===
       if(order.length)h+=panelFold699('boss-order699','传说首领 · 完整推荐顺序',()=>legOrderCard(order,F.gen!=='all'||F.cant));
     }
     h+=filters;
+    h+=bossSpeedTable782(shown);
   }
   if(isRaid){for(const c of RAIDCATS){if(!isBloc&&c==='传说超级团体战')continue;const sub=shown.filter(b=>b.cat===c);if(sub.length)secs.push([CATZ[c],sub])}}
   else for(const [gk,gz] of GENZ){const list=shown.filter(b=>b.gen===gk);if(list.length)secs.push([gz,list])}
@@ -4082,38 +4055,7 @@ function loadLocalSummary(main){
   const show=data=>{
     const record=data?.[key];
     if(!record||!host.isConnected)return;
-    if(key==='pcpNight'){
-      const mins=Math.floor((record.at-record.start)/60000);
-      const summary=document.createElement('summary'),detail=document.createElement('p');
-      summary.textContent='值守报告 · '+(mins<1?'不足 1 分钟':(mins>=60?Math.floor(mins/60)+' 小时 ':'')+mins%60+' 分钟');
-      detail.className='sub';
-      const stamp=t=>dateCN(t).slice(5)+' '+PCR.HM(t);
-      detail.textContent=stamp(record.start)+' → '+stamp(record.at)+(record.finished?' · 已退出':' · 最后采样')+
-        (record.saves?' · 图鉴复用 '+record.reused+'/'+record.saves+' 次':'')+
-        (record.peak!=null?' · 页面 JS 内存 '+record.first+' → '+record.mb+' MB，峰值 '+record.peak+' MB':'');
-      if(Number.isSafeInteger(record.reloads)&&record.reloads>0)detail.textContent+=' · 页面重载 '+record.reloads+' 次';
-      if(record.updates)detail.textContent+=' · 更新点击 '+record.updates+' 次 · 尝试继续 '+(record.resumes||0)+' 次';
-      if(record.lastBackupCheck)detail.textContent+=' · 最近备份检查 '+stamp(record.lastBackupCheck)+'，新增 '+(record.copies||0)+' 份';
-      if(record.backupErrors)detail.textContent+=' · 备份检查失败 '+record.backupErrors+' 次';
-      if(record.charge!=null)detail.textContent+=' · 整机电量 '+record.initialCharge+'% → '+record.charge+'%'+(record.plugged?'（采样时有充电）':'（含游戏和屏幕）');
-      if(record.delta)detail.textContent+=' · 只传变化成员 '+record.delta+' 次';
-      if(record.published||record.batched)detail.textContent+=' · 面板同步 '+(record.published||0)+' 次，合并 '+(record.batched||0)+' 次';
-      if(record.activeMode)detail.textContent+=' · 省电挂机，省去练级面板计算 '+(record.quietSaves||0)+' 次';
-      if(record.identical)detail.textContent+=' · 省去重复图鉴扫描 '+record.identical+' 次';
-      if(record.gaps)detail.textContent+=' · 采样间隔超过 7 分钟共 '+record.gaps+' 次，最长 '+PCR.HM(record.gapStart)+'–'+PCR.HM(record.gapEnd)+'（'+(record.gapCause||'原因未记录')+'）';
-      for(const [key,label] of [['hidden','页面转入后台'],['offline','浏览器离线']]){
-        const count=record[key+'Count'];if(!count)continue;
-        const duration=(record[key+'Ms']||0)+(record[key+'At']?Math.max(0,record.at-record[key+'At']):0);
-        detail.textContent+=' · '+label+' '+count+' 次，累计 '+Math.ceil(duration/60000)+' 分钟';
-      }
-      if(record.gaps||record.offlineCount)detail.textContent+=' · 断档期间以游戏恢复后的实际结算为准，未按离线时长另加收益';
-      if(record.lock!=null)detail.textContent+=record.lock?' · 末次已锁闪':' · 末次未锁闪';
-      host.replaceChildren(summary,detail);
-      const copy=document.createElement('button');copy.className='chip';copy.textContent='复制诊断';
-      copy.onclick=async()=>{try{await navigator.clipboard.writeText('规划器 '+apiVersion()+' · '+summary.textContent+' '+detail.textContent);copy.textContent='已复制'}catch(_){copy.textContent='请长按上方文字复制'}};
-      function apiVersion(){return (window.browser||window.chrome).runtime.getManifest().version}
-      host.append(copy);
-    }else{
+    {
       if(!owner||record.owner!==owner||!Array.isArray(record.items))return;
       const excluded=Array.isArray(record.excluded)?record.excluded:[];
       if(!record.items.length&&!excluded.length)return;
@@ -5852,10 +5794,9 @@ function megaQueuePanel(){const M=(SNAP&&SNAP.mega)||{};const L=D.live||{};const
   const picks=()=>miss.filter(s=>!inQ.has(s.k)).sort((a,b)=>Number(b.cat?.includes('chapter_raid'))-Number(a.cat?.includes('chapter_raid'))).map(s=>`<label class="mq-pick"><input type="checkbox" data-mqadd="${esc(s.k)}"><img class="stn xs" src="${itemUrl(s.k)}" alt=""><span>${esc(s.zh.replace(/进化石$/,'石'))}<small>${esc(placeOf(s))} ${D.live?.raids?.some(x=>x.key===s.k)?raidButton90(s.k):travelButton(placeOf(s))} · ${can(s)}</small></span></label>`).join('');
   const more=miss.length-inQ.size;
   const choices=more?panelFold699('mq-add',(q.length?'＋ 添加目标':'刷石排队 · 选择目标')+'（'+more+'）',
-    ()=>' <small>需在前台挂机。章节团战按顺序自动配队，闪光优先。野外优先补石，已集齐的会自动跳过。</small><div class="mq-picks">'+picks()+'</div>','mq-add'):'';
+    ()=>' <small>按队列查看缺石路线。进入游戏后请手动切图、选队和开战。</small><div class="mq-picks">'+picks()+'</div>','mq-add'):'';
   if(!q.length)return '<section class="card mq-card" data-order="刷石排队">'+(choices||'没有尚待排队的目标')+'</section>';
-  return `<section class="card mq-card" data-order="刷石排队"><div class="mg-top"><h3 style="margin:0">刷石排队 · ${q.length}</h3><span class="sub">${active?'挂机中':'挂机未开启'} · 需保持前台</span></div>
-    ${window.parent!==window&&window.PCP_TK?'<div class="v7-line"><span>'+esc(warning71||host?.note||'')+'</span><button class="chip" data-pilot7="'+(active?'stop':'auto')+'">'+(active?'停止挂机':'开启 24 小时轮班')+'</button></div>':''}
+  return `<section class="card mq-card" data-order="刷石排队"><div class="mg-top"><h3 style="margin:0">刷石排队 · ${q.length}</h3><span class="sub">手动路线 · 只读预测</span></div>
     <div class="mq-list">${rows}</div>${choices}</section>`}
 // 刷取路线（0.2.9）：按游戏源码导出的章节步骤算。在哪一章按地图上的「重新开始」、第几个地点、大约第几场、每轮几成
 function paceSec(){const P=SNAP&&SNAP.pace;if(!P||!P.b)return null;const v=P.ms/1000/P.b;return v>2&&v<600?v:null}
@@ -9880,8 +9821,8 @@ function bossCalcPage584(){
   return window.PCBossCalc584.renderPage(bossCalcCtx584());
 }
 function farmHub567(){
-  const items=[['farm','📈 挂机收益'],['giant','⚡ 巨人一拖五'],['gain','📦 最近收获']];
-  return `<div class="hub-nav567" role="group" aria-label="挂机与练级">${items.map(([k,label])=>
+  const items=[['farm','📈 练级收益'],['giant','⚡ 巨人一拖五'],['gain','📦 最近收获']];
+  return `<div class="hub-nav567" role="group" aria-label="练级与收益">${items.map(([k,label])=>
     `<button type="button" data-t="${k}" aria-pressed="${TAB===k}">${label}</button>`).join('')}</div>`;
 }
 function casino2111(){
@@ -9889,7 +9830,7 @@ function casino2111(){
   return '<section class="card"><h3>游戏城</h3><p>现金　<b>'+ (Number.isFinite(SNAP.money)?fN(SNAP.money):'待同步')+'</b>　代币　<b>'+(Number.isFinite(c?.coins)?fN(c.coins):'待同步')+'</b></p>'+
     '<p>在游戏城的老虎机页查看最优方案、预计用时和升级糖范围。弹珠机和复投选项也在同一处。</p>'+
     '<button type="button" class="primary" data-game2111>打开游戏城</button><p role="status" data-game-note></p>'+
-    '<button class="chip" data-t="home" data-pilot-jump105>空闲时摇老虎机 · 挂机设置</button> <button class="chip" data-t="farm">挂机收益</button></section>';
+    '<button class="chip" data-t="home">返回规划首页</button> <button class="chip" data-t="farm">练级收益</button></section>';
 }
 function targetIndex218(){
   const guides=D.guides||{};
@@ -10806,12 +10747,6 @@ function finishJump(){
   }
   const node=page==='breed'&&['eggs','eta'].includes(key)?document.querySelector('[data-fold="breed-'+(key==='eggs'?'predictions':'eta')+'"]'):page==='home'&&key==='pilot'?document.querySelector('.cockpit7'):key==='train'?document.querySelector('[data-pcp="training140"]'):key?.startsWith('target-')?document.getElementById('bdetail')||document.getElementById('raid440'):page==='home'?document.querySelector('.dashboard'):page==='dex'&&key==='trade'?document.querySelector('[data-fold="trade107"]'):page==='raids'&&key?.startsWith('skills')?document.getElementById('skills94'):page==='dex'&&key==='gaps'?document.getElementById('dex-gaps'):page==='wild'&&key==='results'?document.querySelector('[data-fold="snipe-book"]'):
     page==='wild'&&key==='hunt'?document.getElementById('hunt-special'):null;
-  if(page==='home'&&key==='rare'){
-    const details=document.querySelector('[data-fold="rare169"]');
-    if(details)details.open=true;
-    const launch=details||document.querySelector('[data-pilot7="train162"]');
-    if(launch){launch.scrollIntoView({block:'center'});return}
-  }
   if(node){if(node.tagName==='DETAILS'){node.open=true;if(page==='breed')fillBreedCompact($('#main'))}node.scrollIntoView({block:'start'})}
   else if(page==='wild')pcpScrollWild();
   else if(page!=='mega'||!MSEL)window.scrollTo(0,0);
