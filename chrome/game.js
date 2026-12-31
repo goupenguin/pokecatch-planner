@@ -4920,13 +4920,15 @@ function huntSoon(ms){
 async function huntClick(job,s,hit,move,ch){
   const park=move.type==='park'||move.type==='restartPark',farm=move.type==='farm';
   const dest=park?9:farm?0:ch.i,trip=captureStart441(s,dest);
-  if(!trip)return;
+  // On mobile a native menu opens over the still-active adventure screen.
+  // A background hunt must not close it. Timed encounters use wildTakeover.
+  if(!trip||qs588('#tabs .nav-grp.sheet'))return;
   let lease20;
   if(huntBusy||wildNav||Date.now()<huntAfter||!(lease20=autoTake('hunt',8500)))return;
   huntBusy=true;
   const valid=()=>{
     if(!control20.valid(lease20)||!captureLive441(trip)||window.__pcpFlow108?.blocked()||hunt!==job||wildLock||job.created&&!wildLockQueue.wishes?.some(w=>w.created===job.created&&w.owner===job.owner&&w.id===job.id)||dead()||paused||document.hidden||saveApplied!==saveSequence||
-       saveSnapshot!==s||rawSave()!==saveRaw||qs588('#modal-root.open,#evt-pick.open'))return false;
+       saveSnapshot!==s||rawSave()!==saveRaw||qs588('#modal-root.open,#evt-pick.open,#tabs .nav-grp.sheet'))return false;
     const live=readRawWildLive();
     if(!live||live.battleShiny||live.n!==s.wildN||live.rw!==(s.rst.battleKind==='wild'&&s.rst.battleWk===s.wildN-1))return false;
     const fresh=PCP.huntMove(s,hit,ch,Date.now());
@@ -4979,11 +4981,11 @@ async function huntUnlock(job,s,rule,now){
   huntSay('首次解锁 · '+plan.why,rule.place+' · 完成后接着狙击');
   if(plan.act==='wait'){huntAfter=now+700;return}
   const trip=captureStart441(s,rule.chapter);
-  if(!trip)return;
+  if(!trip||qs588('#tabs .nav-grp.sheet'))return;
   let lease20;
   if(wildNav||huntCache.lastNodes===adv.nodes||!(lease20=autoTake('hunt',8500)))return;
   const valid=()=>control20.valid(lease20)&&captureLive441(trip)&&job===hunt&&(!job.created||wildLockQueue.wishes?.some(w=>w.created===job.created&&w.owner===job.owner&&w.id===job.id))&&!wildLock&&!paused&&!dead()&&!document.hidden&&saveApplied===saveSequence&&
-    saveSnapshot===s&&saveObject?.adv===adv&&rawSave()===saveRaw&&!(document.querySelector('#modal-root .modal,#evt-pick.open')||wildDomGuard207(s.rst))&&
+    saveSnapshot===s&&saveObject?.adv===adv&&rawSave()===saveRaw&&!(document.querySelector('#modal-root .modal,#evt-pick.open,#tabs .nav-grp.sheet')||wildDomGuard207(s.rst))&&
     navigator.onLine!==false&&!conflict103()&&readRawWildLive()?.battleShiny===false&&read().act===plan.act;
   // Only this unsent first-unlock navigation can yield to a manual target.
   // A berry, a timed reservation or a dispatched map change is never revoked.
@@ -7911,7 +7913,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
       if(gap&&gap.width>=w&&gap.top>=h/2)
         return FDC=limit(Math.round(gap.left+(gap.width-w)/2),Math.round(gap.top-h/2));
       const edge=bar?.getBoundingClientRect().bottom;
-      if((hudPage418==='screen-team'||hudPage418==='screen-trade'||hudPage418==='screen-pension')&&edge>0&&edge<innerHeight/3)
+      if((hudPage418==='screen-team'||hudPage418==='screen-trade'||hudPage418==='screen-pension'||hudPage418==='screen-underground')&&edge>0&&edge<innerHeight/3)
         return FDC={...limit(Math.round((innerWidth-w)/2),Math.ceil(edge)),reserve:h+4};
       if(innerWidth<=640&&edge>0&&edge<innerHeight/3&&h<=38)
         return FDC=limit(8,Math.ceil(edge));
@@ -8215,7 +8217,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
 [data-pcp=minbar][data-mode]:not(.mini){border-color:rgba(128,158,255,.28)!important;
   background:linear-gradient(180deg,rgba(26,33,56,var(--pcp-op,.86)),rgba(20,25,43,var(--pcp-op,.86)))!important}
 [data-pcp=minbar][data-mode].mini{border-color:rgba(128,158,255,.28)!important;background:linear-gradient(135deg,#1c2440,#12172a)!important}
-body[data-pcp-dock694] :is(#screen-team,#screen-trade,#screen-pension).active::before{display:block;content:"";height:var(--pcp-gap694);position:sticky;top:var(--topbar-h,0px);background:var(--bg);z-index:29}
+body[data-pcp-dock694] :is(#screen-team,#screen-trade,#screen-pension,#screen-underground).active::before{display:block;content:"";height:var(--pcp-gap694);position:sticky;top:var(--topbar-h,0px);background:var(--bg);z-index:29}
 #toasts[style*="--pcp-note734"]{top:var(--pcp-note734)}
 body[data-pcp-dock694] #screen-trade.active #trade-root>.ot-headonly{margin-top:0}
 body[data-pcp-dock694] #screen-trade.active :is(button,input,select,summary){scroll-margin-top:calc(var(--topbar-h,56px) + var(--pcp-gap694))}
