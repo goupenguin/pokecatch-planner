@@ -2378,7 +2378,7 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
   }
   C.ugStats.simulations++;
   const wild=C.ugWild(b,limit),guards=C.ugGuards(b),nw=wild.length,ng=guards.length;
-  const fixedPath=fixed?.path||null;
+  const fixedPath=fixed&&(fixed.path||ugPath252(b,limit,start,fixed.seed,fixed.seq));
   const R=R0,F=R.FOE_RANKS,E=R.EXTRA_FIGHTS,RMAX=R.RANK_MAX,RSTAT=R.RANK_STAT,FOE_DMG=R.FOE_DAMAGE;
   const wallBase=ugWallSteps[start]??ugWallSteps[1];
   const rpk=RMAX+'|'+RSTAT;
