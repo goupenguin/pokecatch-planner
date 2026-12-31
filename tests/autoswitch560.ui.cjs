@@ -1,5 +1,5 @@
 'use strict';
-// End-to-end regression for VX560 on live 0.6.332 VGrid + 0.6.32 fallback:
+// End-to-end regression for VX560 on a pinned PCP_CLIENT or the legacy offline VGrid:
 // 1. 5507.jpg: 800-mon VGrid + 82 friend offers + stale pruned f:... slot (2 mons + 1 empty) +
 //    400ms background Giant Chasm XP/candy/chapter saves -> auto-compares 82 friends, fills 3 slots,
 //    and never flickers/changes team across background saves.
@@ -17,23 +17,27 @@ const assert = require('node:assert/strict');
 
 const root = path.resolve(__dirname, '..');
 const extDir = process.env.EXT517 ? path.resolve(process.env.EXT517) : path.join(root, 'chrome');
+const { selected: client, expose } = require('./client673.cjs');
+const readClient = suffix => fs.readFileSync(path.join(process.env.PCP_DIST633 || path.join(root, 'dist'), 'public-' + client.id + suffix), 'utf8');
 const has0633 = fs.existsSync(path.join(root, 'dist/public-0633-app.js')) &&
   fs.existsSync(path.join(root, 'dist/public-0633-boot.js')) &&
   fs.existsSync(path.join(root, 'dist/public-0633.css'));
 const readOff = f => fs.readFileSync(path.join(root, process.env.PCP_OFFICIAL440 || 'dist/official453', f), 'utf8');
 
 function extractAppHtml() {
-  const boot = has0633
+  const boot = client ? readClient('-boot.js').replaceAll('\r\n', '\n') : has0633
     ? fs.readFileSync(path.join(root, 'dist/public-0633-boot.js'), 'utf8')
     : readOff('fetch440-boot.js');
-  const marker = 'd=' + String.fromCharCode(96) + '\n  <div id="app">';
+  const marker = 'd=' + String.fromCharCode(96) + '\n  <div id="app"';
   const a = boot.indexOf(marker);
   assert.ok(a > 0, 'boot html template');
+  if (client) assert.ok(boot.includes('app.' + client.hash.slice(0, 10) + '.js') && boot.includes(client.build), 'client and boot must match');
   const start = a + 3;
   return boot.slice(start, boot.indexOf(String.fromCharCode(96), start));
 }
 
 function loadClientCode() {
+  if (client) return expose(readClient('-app.js'), 'real440');
   if (has0633) {
     const raw = fs.readFileSync(path.join(root, 'dist/public-0633-app.js'), 'utf8');
     // Expose internal namespace `t` as `window.real440` right before IIFE end.
@@ -52,13 +56,14 @@ async function openHarness(browser, width = 390) {
   const page = await browser.newPage({
     viewport: { width, height: 844 },
     hasTouch: true,
-    serviceWorkers: 'block'
+    serviceWorkers: 'block',
+    ...(browser.browserType().name() === 'firefox' ? { proxy: { server: 'http://127.0.0.1:9' } } : { offline: true })
   });
   page.setDefaultTimeout(12000);
   page.on('pageerror', e => errors.push(e.message));
   const html = extractAppHtml();
-  const css = has0633 ? fs.readFileSync(path.join(root, 'dist/public-0633.css'), 'utf8') : readOff('game440.css');
-  const zh = has0633 && fs.existsSync(path.join(root, 'dist/public-0633-zh.js'))
+  const css = client ? readClient('.css') : has0633 ? fs.readFileSync(path.join(root, 'dist/public-0633.css'), 'utf8') : readOff('game440.css');
+  const zh = client ? readClient('-zh.js') : has0633 && fs.existsSync(path.join(root, 'dist/public-0633-zh.js'))
     ? fs.readFileSync(path.join(root, 'dist/public-0633-zh.js'), 'utf8')
     : readOff('zh440.js');
   const appCode = loadClientCode();
@@ -70,7 +75,7 @@ async function openHarness(browser, width = 390) {
       return r.fulfill({
         contentType: 'text/html',
         body: '<!doctype html><html lang="zh-Hans" class="px"><head><meta charset="utf-8">' +
-          '<script src="https://pokecatch-online.app/bundle/' + (has0633 ? 'app.c66a5bfb29.js' : 'app.84d26a2ecc.js') + '"></script>' +
+          '<script src="https://pokecatch-online.app/bundle/' + (client ? 'app.' + client.hash.slice(0, 10) + '.js' : has0633 ? 'app.c66a5bfb29.js' : 'app.84d26a2ecc.js') + '"></script>' +
           '</head><body>' + html + '</body></html>'
       });
     }
@@ -123,7 +128,7 @@ async function openHarness(browser, width = 390) {
   }, {
     dayStr: day,
     version: JSON.parse(fs.readFileSync(path.join(extDir, 'manifest.json'), 'utf8')).version,
-    buildTag: has0633 ? 'e2057e16bb' : '9e78ef7b17'
+    buildTag: client ? client.build : has0633 ? 'e2057e16bb' : '9e78ef7b17'
   });
 
   await page.goto('https://pokecatch-online.app/');
@@ -185,7 +190,7 @@ async function runSuite(browser, engine) {
             day: dayStr,
             best: 150,
             extra: 2,
-            used: {},
+            used: {u2:true},
             slots: [],
             sent: 0,
             n: 4,
@@ -245,7 +250,7 @@ async function runSuite(browser, engine) {
       const stampCheck = await page.evaluate(() => {
         const s1 = PCP.slim(JSON.parse(localStorage.getItem(real440.CONFIG.SAVE_KEY)));
         const s2 = { ...s1, story: { ...s1.story, chapter: 55 } };
-        return [PCP.ugRoster(s1).stamp() === PCP.ugRoster(s2).stamp(), PCP.auditClient558('app.c66a5bfb29.js', 'e2057e16bb', true).known];
+        return [PCP.ugRoster(s1).stamp() === PCP.ugRoster(s2).stamp(), PCP.auditClient558(document.querySelector('script[src*="/bundle/app."]').src, window.BUILD, true).known];
       });
       assert.deepEqual(stampCheck, [true, true]);
 
@@ -257,7 +262,9 @@ async function runSuite(browser, engine) {
           S.money = (S.money || 0) + 120;
           S.items['exp-candy-m'] = (S.items['exp-candy-m'] || 0) + 1;
           S.adv.node = (S.adv.node + 1) % 38;
-          S.mons[1].xp += 511;
+          // While verifying the fixed route, only an adventurer already used
+          // underground gains XP. Every tick still writes an actual XP change.
+          S.mons[window.__recheck560 ? 2 : 1].xp += 511;
           window.__bgTicks560++;
           // Update localStorage directly like adventure background save without overriding unpruned test state before first click
           real440.Game.save();
@@ -265,7 +272,7 @@ async function runSuite(browser, engine) {
       });
 
       // Open Bay 1 (队伍2 · 水晶, which had ['top3', 'top4', 'f:vanishedFriend:oldLoan99'] -> 2 slots + 1 empty in DOM!)
-      await page.locator('#ug-root .ug-bay[data-bay="1"] [data-ug-from]').selectOption('150').catch(() => {});
+      await page.locator('#ug-root .ug-bay[data-bay="1"] [data-ug-from]').selectOption('150');
       await page.locator('#ug-root [data-ug-slot="1.0"]').click();
       await page.locator('#evt-pick.open').waitFor();
 
@@ -302,11 +309,21 @@ async function runSuite(browser, engine) {
       await page.locator('#evt-pick [data-evt-close]').click();
       await page.locator('#evt-pick.open').waitFor({ state: 'hidden' });
 
-      // Pre-compute day route first with Mega Geode goal (至尊晶洞) at 150 层起 so Bay 0 starts with ugday `第 1 个派出 · 至尊晶洞 · 150 层起` just like 5508.jpg!
-      await page.locator('[data-pcp-maximize] select').selectOption('mega');
-      await page.locator('#ug-root .ug-bay[data-bay="0"] [data-ug-from]').selectOption('150').catch(() => {});
+      // A native override is bay-specific. Give the day planner the same floor.
+      await page.locator('[data-pcp-maximize] [data-ug-goal-sel]').selectOption('mega');
+      await page.locator('[data-pcp-maximize] [data-ug-start602]').selectOption('150');
+      await page.waitForFunction(() => document.querySelector('#ug-root .ug-bay[data-bay="0"] [data-ug-from]')?.value === '150');
       await page.locator('[data-pcp-ug-toggle]').click();
       await page.waitForFunction(() => /路线详情|收起详情/.test(document.querySelector('[data-pcp-ug-toggle]')?.innerText || ''), null, { timeout: 20000 });
+      // A fixed route whose XP inputs changed is display-only. Keep the 400ms
+      // saves running, settle that one input and request a verified route.
+      await page.locator('[data-ug-previous739]').waitFor();
+      assert.equal(await page.locator('[data-ug-recheck739]').innerText(), '重新核对');
+      assert.equal(await page.locator('[data-batch8=prepare]:visible').count(), 0);
+      await page.evaluate(() => { window.__recheck560 = true; });
+      await page.locator('[data-ug-recheck739]').click();
+      await page.waitForFunction(() => window.__store560.pcpRoute176v026?.entry?.res?.goal === 'mega' &&
+        document.querySelector('[data-ug-recheck739]')?.textContent === '重算', null, { timeout: 20000 });
 
       // Open Bay 0 and immediately tap the pc tab (and remove any slots if ultra-fast auto-fill beat CDP)
       // to simulate user manual inspection (5508.jpg: 3 empty slots, shows 3 recommended mons)
@@ -326,11 +343,12 @@ async function runSuite(browser, engine) {
         const chipText = document.querySelector('.pm-chip')?.textContent || '';
         const hasResume = !!document.querySelector('.pm-chip [data-pcp-resume="1"]');
         const route = window.__store560.pcpRoute176v026?.entry?.res?.plan?.find(p => p.bay === 0);
-        return { names, chipText, hasResume, firstUid: route?.team?.[0] };
+        return { names, chipText, hasResume, firstUid: route?.team?.[0], start: route?.start, ticks: window.__bgTicks560, xp: real440.Game.S.mons[2].xp };
       });
       assert.equal(recBefore.names.length, 3, JSON.stringify(recBefore));
       assert.match(recBefore.chipText, /第 \d+ 个派出/, '5508.jpg must start with ugday dispatch order');
       assert.equal(recBefore.hasResume, true, 'cancelled picker must offer one-tap 一键换队/继续换队 button');
+      assert.equal(recBefore.start, 150);
       assert.ok(recBefore.firstUid, 'ugday must provide bay 0 firstUid');
 
       // Drag the #1 recommended mon into Slot 0 inside the SAME open #evt-pick (exact 5508.jpg -> 5509.jpg user gesture!)
@@ -378,7 +396,18 @@ async function runSuite(browser, engine) {
           document.querySelectorAll('#evt-team > .slot[data-uid]').length === 3;
       }, null, { timeout: 25000 });
 
-      await page.evaluate(() => clearInterval(window.__bgTimer560));
+      const resumed = await page.evaluate(() => {
+        clearInterval(window.__bgTimer560);
+        return {
+          slots: [...document.querySelectorAll('#evt-team > .slot[data-uid]')].map(e => e.dataset.uid),
+          saved: JSON.parse(localStorage.getItem(real440.CONFIG.SAVE_KEY)).eventTeams['under:0'],
+          ticks: window.__bgTicks560, xp: real440.Game.S.mons[2].xp, caption: document.querySelector('[data-friend472]').textContent
+        };
+      });
+      assert.ok(resumed.ticks >= recBefore.ticks + 2, 'background saves continued');
+      assert.ok(resumed.xp >= recBefore.xp + 2 * 511, 'XP continued to advance');
+      assert.deepEqual(resumed.slots, resumed.saved);
+      assert.match(resumed.caption, /已(借入|选自有队|核对).*未出发/);
       assert.deepEqual(errors, []);
       console.log('PASS', engine, '5507.jpg (800 VGrid + 82 friends + stale pruned loan + 400ms saves) & 5508->5509.jpg stability + resume');
     } finally {
@@ -566,7 +595,7 @@ async function runSuite(browser, engine) {
       assert.ok(out.slots.some(u => u.startsWith('f:')), mode + ' must borrow optimal friend: ' + JSON.stringify(out));
       assert.match(out.caption, /已借入.*未开战/);
       assert.deepEqual(errors, []);
-      console.log('PASS', engine, '0.6.332 VGrid + stale pruned loan auto-switch:', mode, out.caption);
+      console.log('PASS', engine, client?.version || (has0633 ? '0.6.332' : '0.6.32'), 'VGrid + stale pruned loan auto-switch:', mode, out.caption);
     } finally {
       await page.close();
     }
