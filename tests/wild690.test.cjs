@@ -63,12 +63,15 @@ test('prefer the known stage to a lottery and never automate a possible conversi
 const full=()=>snap([123],{wildN:5005,dexShiny:Object.keys(D.species.sp).map(Number),
   rst:{ch:0,node:0,nodes:[{type:'wild',name:'Route 1'}]}});
 const auto=s=>P.setAutoPref({items:[]},s,{autoPriority441:true});
-test('real data: a keepable second Scyther on a complete dex, no candy, and a new shiny first',()=>{
+test('complete dex: restore a strong missing shiny before a keepable second Scyther',()=>{
   const s=full(),q=auto(s),cache={};
   assert.equal(P.nearWild690(s,D,{items:[]},now),null);
   const decision=P.nearWild690(s,D,q,now,cache),{pick,lock}=decision;
-  assert.equal(lock.at,5034);assert.equal(lock.formId,123);assert.equal(pick.state,'have');
-  assert.deepEqual(pick.info.teams,['糖厂','地下']);assert.equal(pick.info.grad,72121);
+  assert.equal(lock.at,5034);assert.equal(lock.formId,628);assert.equal(pick.state,'gone');
+  assert.equal(pick.reason,'补回强力异色');
+  const [copy]=P.wildPicks690(s,D,q,[row(123,95,5034)],{now,automatic:true});
+  assert.equal(copy.state,'have');assert.deepEqual(copy.info.teams,['糖厂','地下']);assert.equal(copy.info.grad,72121);
+  assert.equal(copy.tier842,7);
   assert.equal(P.wildPreflight505(lock,s,D.wild,D.species,D.capture,now),'');
   const more=P.nearWild690({...s,dexShiny:[123]},D,q,now,cache);
   assert(more?.pick.miss);assert.notEqual(more.lock.formId,123);
@@ -115,7 +118,7 @@ test('repeated cancellation, a later manual booking and drift keep independent c
   const replacement=P.nearWild690(s,D,q,now,{rejected:{snapshot:s,head:first.lock}});
   assert(replacement);
   assert.notDeepEqual([replacement.lock.ci,replacement.lock.part],[first.lock.ci,first.lock.part]);
-  assert.equal(P.nearWild690({...s},D,q,now,{rejected:{snapshot:s,head:first.lock}}).lock.formId,123);
+  assert.equal(P.nearWild690({...s},D,q,now,{rejected:{snapshot:s,head:first.lock}}).lock.formId,first.lock.formId);
 });
 test('a missing or conflicting receipt is never counted as a successful catch',()=>{
   const s=full(),q=auto(s),{lock}=P.nearWild690(s,D,q,now);
@@ -148,7 +151,7 @@ test('runtime accepts a single safe lock and does not interrupt a special or a p
     env.tryNearby690();env.tryNearby690();return saved;
   }
   const saved=run();assert.equal(saved.length,1);assert(saved[0].queue.items[0].smart690);
-  assert.equal(saved[0].queue.items[0].formId,123);assert.match(saved[0].opts.msg,/毕业队/);
+  assert.equal(saved[0].queue.items[0].formId,628);assert.match(saved[0].opts.msg,/补回强力异色/);
   for(const changes of [{hunt:{id:479,owner}},{wildFresh:()=>false},{tabOwner:{tick:()=>false}},{paused:true},{saveApplied:0},
     {travelling:true},{document:{hidden:true}},{navigator:{onLine:false}},{window:{__pcpFlow108:{blocked:()=>true}}},
     {huntBusy:true},{wildNav:true},{stoneBusy106:()=>true},{wildLock:{at:5034}},{wildLockQueue:{items:[]}}])

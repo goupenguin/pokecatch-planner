@@ -84,15 +84,16 @@ async function run(browser,width,height){
   };
   try{
     await fixture('keep');await tap('[data-t=wild]:visible');
-    const lead='.ws-lead[data-wid="123"]',row='.wq-row.active',filter='[data-ws-toggle="ws-filter"]';
+    const lead='.ws-lead[data-wid="628"]',row='.wq-row.active',filter='[data-ws-toggle="ws-filter"]';
     await loc(lead).waitFor();
     assert.equal(await page.locator('.ws-alt .ws-pick').count()<=2,true);
-    assert.match(await loc(lead).innerText(),/飞天螳螂.*可留 \+1/s);
-    assert.match(await loc(lead).innerText(),/超级巨钳螳螂.*糖厂、地下毕业队/s);
+    assert.match(await loc(lead).innerText(),/勇士雄鹰.*补回强力异色/s);
+    assert.match(await loc(lead).innerText(),/低捕获率.*种族值 510/s);
     assert.match(await loc(lead).innerText(),/还差 30 只.*10:01:00/);
     await inspect('keep',true);await shot('keep');
     assert.equal(await loc('#wild-owned').inputValue(),'smart');
-    await page.fill('#wild-search','飞天螳螂');await loc('.wild-grid [data-wid="123"]').waitFor();
+    await page.fill('#wild-search','飞天螳螂');await loc('.wild-grid [data-wid="123"] [data-wq-add]').waitFor();
+    assert.match(await loc('.wild-grid [data-wid="123"]').innerText(),/已有.*糖厂、地下毕业队/s);
     await page.fill('#wild-search','');await loc(lead).waitFor();
     await tap('[data-ws-gap]');await loc('.ws-links [role=status]').waitFor();
     await tap(lead+' summary');assert.match(await loc(lead).innerText(),/预计能抓到|预计可抓|预判命中/);
@@ -101,7 +102,7 @@ async function run(browser,width,height){
     assert(await page.evaluate(()=>PCP.autoPref(testStore.pcpWildLockQueue,current690).autoPriority441));
     await tap(lead+' [data-wq-add]');await loc(row).waitFor();
     const queued=()=>page.evaluate(()=>testStore.pcpWildLockQueue.items);
-    const [item]=await queued();assert.equal(item.at,5034);assert.equal(item.formId,123);assert(item.requireCatch505&&!item.smart690);
+    const [item]=await queued();assert.equal(item.at,5034);assert.equal(item.formId,628);assert(item.requireCatch505&&!item.smart690);
     assert.match(await loc('.ws-period button').innerText(),/✓/);await inspect('booked');await shot('booked');
     await tap(row+' [data-wq-open]');await loc('[data-wq-back]').waitFor();
     await tap('[data-wq-back]');await loc('[data-wq-back]').waitFor({state:'detached'});
@@ -155,14 +156,14 @@ async function run(browser,width,height){
     assert.equal(await page.locator('#wild-results [data-wq-add]').count(),0);await inspect('full');
     await fixture('off');await loc('.ws-empty').filter({hasText:'已关闭捕捉'}).waitFor();assert.equal(await page.locator('#wild-results [data-wq-add]').count(),0);
     await fixture('other');await loc('[data-hunt-priority=manual][aria-pressed=true]').waitFor();
-    await fixture('candy');await loc('.ws-candy').waitFor();
+    await fixture('candy');await loc('.ws-empty').waitFor();
     assert.doesNotMatch(await loc('#wildcard').innerText(),/死号|死序号|转塘|止损|不投球必成/);
     assert.equal(await page.locator('.ws-pick').count(),0);await inspect('candy');await shot('candy');
     await tap('[data-t=dex]:visible');await loc('#wildcard').waitFor({state:'detached'});
     await page.evaluate(()=>postMessage({pcp:'jump',to:'wild:candy561'},location.origin));
-    await loc('[data-wcatch505=candy][aria-pressed=true]').waitFor({state:'attached'});
-    await loc('#wild-results .wild-row [data-wq-add]').waitFor();
-    assert.match(await loc('#wild-results').innerText(),/重复异色不会入包/);
+    await loc('.ws-empty').waitFor();
+    assert.match(await loc('.ws-empty').innerText(),/抓不到.*巨人洞窟/s);
+    assert.equal(await page.locator('[data-wcatch505=candy],.ws-candy,[data-dead-candy561],.wild-row [data-wq-add]').count(),0);
     assert.equal((await queued()).length,0);assert.equal(await page.evaluate(()=>saveWrites),0);
     assert.deepEqual(errors,[]);console.log('PASS WILD690',engine,width,height);
   }catch(err){

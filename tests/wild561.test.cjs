@@ -62,67 +62,11 @@ assert.ok(deadAt&&lowAt,'found dead (>=92%) and low (<45%) shiny ordinals');
   console.log('PASS 1/4 official 0.6.33 engine parity & wildCatcher505 dead-ordinal dup-to-candy');
 }
 
-// 2. wildDeadCandy561 ranking: certain > partial, rise > inTeam > maxRank > wildLv > full-Lv100, capture OFF blocked
-{
-  const allDex=Object.keys(SP.sp).map(Number).filter(id=>id<=721);
-  // Build 4 completed shiny families:
-  // - Rattata (19,20): 3 shiny slots -> 19 Lv.10 r0 (will RISE to wild Lv.45!)
-  // - Pidgey (16,17,18 + Mega 70181): 5 shiny slots -> 18 Lv.80 r3 in team (uncapped + inTeam + high rank)
-  // - Caterpie (10,11,12): 4 shiny slots -> all Lv.100 (hasGain = false, overflow)
-  // - Spearow (21,22): 3 shiny slots -> only own 21+21+21 (full slots on 21, NOT holding 22 -> multi-stage [21:0.7, 22:0.3] is partial!)
-  const mons=[
-    {u:1,i:19,l:10,r:0,s:1},{u:2,i:19,l:100,r:0,s:1},{u:3,i:20,l:100,r:0,s:1},
-    {u:4,i:16,l:100,r:0,s:1},{u:5,i:16,l:100,r:0,s:1},{u:6,i:17,l:100,r:0,s:1},{u:7,i:18,l:80,r:3,s:1},{u:15,i:70181,l:100,r:0,s:1},
-    {u:8,i:10,l:100,r:0,s:1},{u:9,i:10,l:100,r:0,s:1},{u:10,i:11,l:100,r:0,s:1},{u:11,i:12,l:100,r:0,s:1},
-    {u:12,i:21,l:50,r:0,s:1},{u:13,i:21,l:100,r:0,s:1},{u:14,i:21,l:100,r:0,s:1}
-  ];
-  const s={
-    seed:SEED,wildN:deadAt-20,story:{unlocked:101,badges:['Maître Kalos']},
-    team:[7],buddy:{uid:7},dexCaught:allDex,dexShiny:[10,11,12,16,17,18,19,20,21],dexHere:{},mons,
-    items:{},buffs:{},patternZone:'cn',capture505:{on:true,shiny:true,target:'new',full:false}
-  };
-  const shot=PCP.wildCatcher505(s,W,SP,CAP,{R});
-  const mkRow=(id,ci,lv,stages)=>({
-    region:{reg:'kanto',rate:rate2x,next:{at:deadAt,left:21,time:now}},
-    entry:{ci,nm:'Route '+ci,label:'测试章'+ci,part:1,id,formId:id,lv,wildBefore:0,wildCount:5,stages:stages||[{id,p:1}]},
-    id,part:1,state:'have',shot:shot(id,deadAt,now,'kanto',true)
-  });
-  const rows=[
-    mkRow(10,1,30), // full Lv100
-    mkRow(16,2,35), // uncapped inTeam r3
-    mkRow(19,3,45), // r0 rise Lv.10 -> Lv.45
-    mkRow(21,4,40,[{id:21,p:0.7},{id:22,p:0.3}]) // partial multi-stage (22 not owned -> escapes 30%)
-  ];
-  const dc=PCP.wildDeadCandy561(s,W,SP,CAP,{R,rows,shot,now,unlocked:101});
-  assert.equal(dc.blocked,'');
-  assert.equal(dc.total,4);
-  assert.equal(dc.certainCount,3);
-  assert.equal(dc.gainCount,3);
-  assert.equal(dc.items[0].formId,19,'r0 direct level rise ranks #1');
-  assert.ok(dc.items[0].rise&&dc.items[0].rise.from===10&&dc.items[0].rise.to===45);
-  assert.match(dc.items[0].summary,/直升 Lv\.10 → Lv\.45/);
-  assert.equal(dc.items[1].formId,16,'inTeam r3 uncapped ranks #2');
-  assert.equal(dc.items[1].inTeam,true);
-  assert.match(dc.items[1].summary,/1 份同族经验糖.*含在队\/伙伴/);
-  assert.equal(dc.items[2].formId,10,'certain full-Lv100 ranks ahead of uncertain partial');
-  assert.equal(dc.items[2].hasGain,false);
-  assert.equal(dc.items[3].formId,21,'partial multi-stage ranks last');
-  assert.equal(dc.items[3].certain,false);
-  assert.ok(Math.abs(dc.items[3].candyProb-0.7)<1e-6);
+// 2. A duplicate can still be converted by the game. It must not be a travel target.
+assert.equal(PCP.wildDeadCandy561,undefined);
+console.log('PASS 2/4 no candy-only ranking');
 
-  // Capture OFF -> blocked
-  const dcOff=PCP.wildDeadCandy561({...s,capture505:{on:false,shiny:true}},W,SP,CAP,{R,rows,now,unlocked:101});
-  assert.equal(dcOff.blocked,'off');
-  assert.equal(dcOff.total,0);
-
-  // Non-dead ordinal -> ignored by default
-  const lowRows=[{...rows[0],region:{reg:'kanto',rate:rate2x,next:{at:lowAt,left:21,time:now}}}];
-  const dcLow=PCP.wildDeadCandy561(s,W,SP,CAP,{R,rows:lowRows,shot,now,unlocked:101});
-  assert.equal(dcLow.total,0);
-  console.log('PASS 2/4 wildDeadCandy561 ranking, multi-stage certainty, rise/XP gain & capture-off guard');
-}
-
-// 3. wildRescue516 emits dead_candy, skips queuedWarn for candy561 locks, and preflight/reconcile handle candy561 safely
+// 3. Old bookings expire. An actual sighting remains until the native receipt.
 {
   const allDex=Object.keys(SP.sp).map(Number).filter(id=>id<=721);
   const mons=[
@@ -144,41 +88,34 @@ assert.ok(deadAt&&lowAt,'found dead (>=92%) and low (<45%) shiny ordinals');
     entry:{ci:0,nm:'Route 1',label:'关都第1章',part:1,id:16,formId:16,lv:40,wildBefore:0,wildCount:5,stages:[{id:16,p:1}]},
     id:16,part:1,state:'have',shot:shot(16,deadAt,now,'kanto',true)
   }];
-  // Normalize preserves candy561:true
-  const norm=PCP.wildLockNormalize({ci:0,reg:'kanto',label:'关都第1章',nm:'Route 1',part:1,id:16,formId:16,at:deadAt,candy561:true},simpleW,s);
-  assert.equal(norm.candy561,true);
-  assert.equal(norm.requireCatch505,undefined);
-
-  // wildRescue516 emits dead_candy and does NOT warn on a candy561 reservation
-  const qByAtMap=new Map([[deadAt,{idx:0,item:norm}]]);
+  const old={ci:0,reg:'kanto',label:'关都第1章',nm:'Route 1',part:1,id:16,formId:16,at:deadAt,candy561:true};
+  assert.equal(PCP.wildLockNormalize(old,simpleW,s),null);
+  assert(!PCP.wildLockQueueAdd({items:[]},old,simpleW,s).added);
+  assert.match(PCP.wildPreflight505(old,s,simpleW,SP,CAP,now),/停止/);
   const res=PCP.wildRescue516(s,simpleW,SP,CAP,{
     R,rows,allRows:rows,regs:[rows[0].region],openRegs:['kanto'],period:0,
-    wxOf,shot,now,filter:'miss',qByAtMap
+    wxOf,shot,now,filter:'miss',qByAtMap:new Map()
   });
+  assert.equal(rows[0].shot.why,'candy');
   assert.equal(res.impossibleAt,true);
-  assert.equal(res.queuedWarn,undefined,'candy561 lock must not trigger doomed-catch queuedWarn');
-  const opt=res.options.find(o=>o.kind==='dead_candy');
-  assert.ok(opt&&opt.total===1&&opt.top[0].formId===16,'wildRescue516 returns dead_candy recommendation');
-
-  // Preflight passes while dup+capture ON, pauses if capture turned OFF or dup broken
-  assert.equal(PCP.wildPreflight505(norm,s,simpleW,SP,CAP,now),'');
-  assert.match(PCP.wildPreflight505(norm,{...s,capture505:{on:false,shiny:true}},simpleW,SP,CAP,now),/捕捉已关/);
-  assert.match(PCP.wildPreflight505(norm,{...s,mons:[]},simpleW,SP,CAP,now),/这次不会换经验糖/);
+  assert(!res.deadCandy&&!res.options.some(o=>o.kind==='dead_candy'));
 
   // Reconcile encountered & settled (converted: balls=0, caught=+1)
   const encSnap={...s,wildN:deadAt+1,rst:{ch:0,node:0,nodeName:'Route 1',battle:true,battleKind:'wild',battleWk:deadAt,battleShiny:true,battleEnemyId:16,nodes:[{type:'wild',name:'Route 1'}]}};
+  const norm=PCP.wildLockNormalize({...old,seenBattleAt:now},simpleW,encSnap);
+  assert(norm.requireCatch505&&!norm.candy561);
   const recEnc=PCP.wildLockReconcile(norm,encSnap,simpleW,SP,{now,capture:CAP});
   assert.equal(recEnc.status,'encountered');
-  assert.match(recEnc.hudText,/重复异色 .*等待结算/);
-  assert.match(recEnc.hudSub,/不投球、不入包，换同族经验糖/);
+  assert.match(recEnc.hudText,/等待结算/);
+  assert.equal(recEnc.action,'none');
 
   const seenLock={...norm,...recEnc.lockPatch};
   const setSnap={...s,wildN:deadAt+1,capture505:{...s.capture505,throws:10,caught:11},rst:{ch:0,node:1,nodeName:'Route 1',battle:false,nodes:[{type:'wild',name:'Route 1'},{type:'wild',name:'Route 1'}]}};
   const recSet=PCP.wildLockReconcile(seenLock,setSnap,simpleW,SP,{now:now+5000,capture:CAP});
   assert.equal(recSet.status,'settled');
   assert.equal(recSet.outcome,'converted');
-  assert.match(recSet.result,/🍬 已换经验糖/);
-  console.log('PASS 3/4 wildRescue516 dead_candy, candy561 preflight & reconcile lifecycle');
+  assert.match(recSet.result,/已换经验糖/);
+  console.log('PASS 3/4 no candy dispatch, retain observed receipt');
 }
 
 // 4. Shared wildCatcher505 _share equivalence check (performance optimization must produce identical verdicts!)
