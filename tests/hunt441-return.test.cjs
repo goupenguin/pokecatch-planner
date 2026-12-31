@@ -58,7 +58,7 @@ function setup(chapter=44){
  const ticket=fast.e.captureStart441(fast.s,55);assert.equal(ticket.from,72);
  fast.s.rst.ch=55;fast.finish(ticket);await fast.step();assert.deepEqual(fast.moves,[]);
  fast.s.lockOnly=false;fast.go(55);await fast.step();assert.deepEqual(fast.moves,[72]);
- for(const mode of ['auto','manual','interrupt','battle','casino','changed']){
+ for(const mode of ['auto','manual','interrupt','battle','casino','changed','sheet','sheet-interrupt']){
    const t=setup(72),{e,s,go}=t;
    const job={id:47903,owner:JSON.stringify(s.seed),created:1};
    const rule={id:47903,chapter:55,hint:'夜间暴风雪',place:'217号道路'};
@@ -70,6 +70,10 @@ function setup(chapter=44){
      wlClickMapChapter:async(ci,region,kind,valid)=>{
        assert(valid());assert.equal(ci,55);assert.equal(kind,'switch');
        if(mode==='interrupt')t.user();
+       if(mode==='sheet-interrupt'){
+         const query=e.document.querySelector;
+         e.document.querySelector=q=>q.includes('#tabs .nav-grp.sheet')?{}:query(q);
+       }
        if(mode==='battle')s.rst.battleShiny=true;
        if(mode==='casino')t.screen('casino');
        if(mode==='changed')s.seed.id=22;
@@ -78,8 +82,15 @@ function setup(chapter=44){
      }});
    e.saveObject.adv.nodes=[];e.PCP.firstEventPlan=()=>current;e.PCP.eventArrival=()=>current;
    vm.runInNewContext(part('async function huntUnlock(','const autoSleep='),e);
+   if(mode==='sheet'){
+     const query=e.document.querySelector;
+     e.document.querySelector=q=>q.includes('#tabs .nav-grp.sheet')?{}:query(q);
+     for(let i=0;i<8;i++)await e.huntUnlock(job,s,rule,e.now+i*1000);
+     assert.deepEqual([sent,release,t.moves.length,e.wildLockQueue.wishes.length],[0,0,0,1],'native menu owns navigation');
+     e.document.querySelector=query;
+   }
    await e.huntUnlock(job,s,rule,e.now);
-   assert.equal(release,1);assert.equal(sent,Number(mode==='auto'||mode==='manual'),mode);
+   assert.equal(release,1);assert.equal(sent,Number(['auto','manual','sheet'].includes(mode)),mode);
    current={act:'wait',why:'等夜间暴风雪 · 217号道路'};
    await e.huntUnlock(job,s,rule,e.now+3000);await t.step();
    assert.deepEqual(t.moves,sent?[72]:[],mode);assert.equal(e.wildLockQueue.wishes.length,1);
