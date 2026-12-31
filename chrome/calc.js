@@ -78,8 +78,11 @@ C.setData=d=>{
 // One table for profile feeding, party ETA, pension, and route costs.
 const YELLOW=Object.freeze([98,91,85,79,73,67]);
 const RED615=Object.freeze([null,null,96,89,83,77]);
+// A natural finish costs zero rare candies. Round a half candy down.
+const ORANGE759=Object.freeze(YELLOW.map((level,r)=>Math.ceil((level+(RED615[r]??100))/2)));
 C.YELLOW=YELLOW;
 C.RED615=RED615;
+C.ORANGE759=ORANGE759;
 const candyNames=['big','xl','m','s','rare'];
 C.candyText=dose=>candyNames.map((key,index)=>dose[key]?['特大','XL','M','S','神奇糖果'][index]+'×'+dose[key]:'').filter(Boolean).join(' → ');
 // Reserve both candidates against the same stock, including intermediate rank resets.
@@ -563,18 +566,35 @@ C.remainingCandy429=(held,cur,stock,rules)=>{
 
 // Keep one projection per consumer. The save worker never sorts the box.
 // The panel can still plan later batches using the remaining stock.
-C.partyView429=snap=>{
-  const wanted=new Set((snap.team||[]).slice(1,6)),mons=[];
-  if(wanted.size)for(const m of snap.mons||[]){
-    if(wanted.delete(m.u))mons.push(m);
-    if(!wanted.size)break;
+C.partyView429=(snap,positions)=>{
+  const wanted=new Set((snap.team||[]).slice(1,6).filter(u=>u!=null)),mons=[];
+  // Reuse only indices. Always take fresh rows and check every passenger ID.
+  const rows=snap.mons||[];
+  if(positions&&positions.length===wanted.size){
+    for(const i of positions){
+      const m=rows[i];
+      if(!m||!wanted.delete(m.u))break;
+      mons.push(m);
+    }
+    if(wanted.size){
+      for(const m of mons)wanted.add(m.u);
+      mons.length=0;
+    }
+  }
+  if(!mons.length){
+    if(positions)positions.length=0;
+    if(wanted.size)for(let i=0;i<rows.length;i++){
+      const m=rows[i];
+      if(wanted.delete(m.u)){mons.push(m);positions?.push(i)}
+      if(!wanted.size)break;
+    }
   }
   const {team,buddy,travelTo,story,linkSide,items,under}=snap;
   return {seed:snap.seed,team,buddy,travelTo,story,linkSide,items,under,mons,partyOnly429:true,...(snap.client640?{client640:true}:{})};
 };
 C.smartCandyCache=(mode='yellow')=>{
   let prior,context,plan,source;
-  const red=mode==='red';
+  const makePlan=mode==='red'?C.candyPlanRed615:mode==='orange'?C.candyPlanOrange759:null;
   return (snap,data,reserve=0)=>{
     const mons=snap.mons||[];
     const next=JSON.stringify([snap.seed?.id,snap.seed?.since,snap.team,snap.buddy,reserve,snap.partyOnly429,!!snap.client640,snap.travelTo,snap.linkSide,snap.story?.unlocked,snap.story?.badges,
@@ -587,7 +607,7 @@ C.smartCandyCache=(mode='yellow')=>{
       if(a.l<100&&a.x!==b.x&&plan.lines[a.r]!=null&&a.l>=plan.lines[a.r])same=false;
     }
     if(!same){
-      plan=red?C.candyPlanRed615(snap,data,false,reserve):C.candyPlan(snap,data,'yellow',false,reserve);
+      plan=makePlan?makePlan(snap,data,false,reserve):C.candyPlan(snap,data,'yellow',false,reserve);
       prior=mons.map(({u,i,r,l,s,fav,w,x,pickType735})=>({u,i,r,l,s,fav,w,x,pickType735}));
       context=next;source=data;
     }
@@ -671,6 +691,7 @@ function candyPlanLines648(snap,data,baseLines,mode,now=false,reserve=0){
 // never change the new level targets or bypass the rare-candy reserve.
 C.candyPlan=(snap,data=D,_legacy,now=false,reserve=0)=>candyPlanLines648(snap,data,YELLOW,'yellow',now,reserve);
 C.candyPlanRed615=(snap,data=D,now=false,reserve=0)=>candyPlanLines648(snap,data,RED615,'red',now,reserve);
+C.candyPlanOrange759=(snap,data=D,now=false,reserve=0)=>candyPlanLines648(snap,data,ORANGE759,'orange',now,reserve);
 function rng(seed){let a=seed>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 // ---- 异色加成（游戏源码 shinyStat：自己的异色 = 所属地区异色图鉴每满10%加2%，最多20%） ----
 C.shinyCtx=snap=>{

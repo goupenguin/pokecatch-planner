@@ -18,8 +18,14 @@ async function probe(page,unused,kind){
     steps:at440.map(x=>x[1]),msg:document.querySelector('[data-pcp=feed514]').innerText};
  });
  await toggle.tap();
+ assert.equal(await toggle.getAttribute('data-mode'),'orange');
+ await toggle.tap();
  if(kind==='optout')await row.locator('input').uncheck();
- if(kind==='reserve')await page.evaluate(()=>browser.storage.local.set({['pcpReserve429-'+PCP.ugOwner(PCP.slim(real440.Game.S,{}))]:19}));
+ if(kind==='reserve'){
+   await page.evaluate(()=>browser.storage.local.set({['pcpReserve429-'+PCP.ugOwner(PCP.slim(real440.Game.S,{}))]:19}));
+   // The fixture starts at 10. Wait for the requested 19, including the refreshed snapshot.
+   await page.waitForFunction(()=>document.querySelector('[data-pcp=feed514]')?.textContent.includes('留 19 颗'));
+ }
  // A cold device can load XP data after the line preferences. Only allow
  // that specific loading state to settle. A disabled ready card still fails.
  await page.waitForFunction(()=>!document.querySelector('[data-pcp=feed514]')?.textContent.includes('正在读取资料'),null,{timeout:4500});
