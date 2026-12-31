@@ -385,6 +385,7 @@ function request(kind,snap,info,allowReceipt=false){
   }
   if(!arg||kind==='bloc'&&!['all','atk','def','spa','spd','spe'].includes(taste))return '请打开今天的'+titles[kind]+'同步活动信息。';
   return {kind,snap,day,arg,taste,held:kind==='candy'?PCP.raidGuard106(snap,day).held:[],left:ev.left,used:ev.used,t:'run',invest:true,goalFirst215:kind==='tower',
+    ...(d&&!p[kind]&&kind!=='tower'?{observed689:JSON.stringify([day,arg,taste])}:{}),
     ...(kind==='tower'?{target635:PCT.nextTarget(snap,arg)}:{})};
 }
 // Only completed runs can advance a type's record. Never mix estimates into it.

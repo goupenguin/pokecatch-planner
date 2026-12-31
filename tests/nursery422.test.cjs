@@ -33,9 +33,11 @@ const {PCP}=ctx;
 PCP.mkRoll=()=>((domain,k,slot)=>slot===2?0.8:0);
 PCP.eggRoll105=(key,seed,start)=>start+22;
 const local={seed:{since:1,id:1},eggs:[{id:172,uid:1,k:0}],mons:[],eggLaid:1,incubators:2};
-const server={...local,eggServer:true},cell={dataset:{egg:'1'},classList:{contains:()=>true},attributes:new Set(['data-egg']),
+const server={...local,eggServer:true},cell={dataset:{egg:'1'},classList:{contains:name=>name==='pen-egg'},attributes:new Set(['data-egg']),
+  matches:selector=>selector.split(',').includes('.pen-egg'),
   hasAttribute(a){return this.attributes.has(a)},removeAttribute(a){this.attributes.delete(a)},toggleAttribute(a,b){if(b)this.attributes.add(a);else this.attributes.delete(a)}};
-const panel={querySelector:()=>({children:[cell]})};
+const locked={matches:selector=>selector.split(',').includes('.pen-nest')};
+const panel={querySelector:()=>({children:[locked,cell]})};
 const marker=s=>{PCP.pichu.markNativeSlots208(panel,s,'abc');return cell.dataset.pcpEggMark};
 assert.equal(marker(local),'✨ 预计闪');
 assert.equal(marker(server),'待孵化');
