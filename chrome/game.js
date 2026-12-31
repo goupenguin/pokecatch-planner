@@ -3919,18 +3919,44 @@ body{width:${gw}px !important;max-width:${gw}px !important;min-height:100vh !imp
 const TB=46;
 function clampN(v,a,b){return Math.min(b,Math.max(a,v))}
 // 0.4.14：标题栏改成 Mac 红黄绿三个圆点；外圈 30×34 的透明可点区域，按下就记住，松手在按钮上就执行（不靠 click，标题栏拖动/重绘也抢不走），click 只作兜底且不会重复执行
-// 0.4.16：安卓火狐 Nightly 上红/黄失效的根因：0.4.15 只在 click 里执行、触屏靠 450ms 兜底；火狐安卓上按钮在 touch-action:none 的标题栏里，click 常常不发，兜底执行后标题栏被拆掉，
-// 紧跟着的补发 click/mouseup 落到下面刚露出的悬浮条/规划按钮上，又把面板打开（800ms 守卫不够长）。现在触屏在 pointerup/touchend 当场执行，并开 1.2 秒的「吞点击」罩，后续 click/mouseup/touchend 全部吃掉。
-function tlShield(){const until=Date.now()+1200;window.__pcpTlAt=Date.now();const eat=e=>{if(!window.__pcpTlAt||Date.now()>until){for(const k of KS)offGlobal588(window,k,eat,true);return}e.stopPropagation();e.stopImmediatePropagation();if(e.cancelable)e.preventDefault()};const KS=['click','mouseup','mousedown','touchend','pointerup','auxclick','dblclick'];for(const k of KS)onGlobal588(window,k,eat,true);rawTimer588(()=>{for(const k of KS)offGlobal588(window,k,eat,true)},1250)}
+// GeckoView may dispatch compatibility mouse events after touchend removed
+// the title bar. Swallow that tail, but never another intentional gesture.
+let endTitleGuard=null;
+function tlShield(){
+  endTitleGuard?.();
+  const until=(window.__pcpTlAt=Date.now())+1200;
+  const events=['click','mouseup','mousedown','touchend','pointerup','auxclick','dblclick'];
+  function eat(e){
+    if(Date.now()>until)return release();
+    e.stopImmediatePropagation();if(e.cancelable)e.preventDefault();
+  }
+  function release(){
+    if(endTitleGuard!==release)return;
+    endTitleGuard=null;
+    for(const k of events)offGlobal588(window,k,eat,true);
+    cancelRaw588(timer);
+  }
+  endTitleGuard=release;
+  for(const k of events)onGlobal588(window,k,eat,true);
+  const timer=rawTimer588(release,1250);
+}
+function newTitleGesture(){
+  endTitleGuard?.();
+  window.__pcpTlAt=0;
+}
 // 0.4.18：安卓火狐（GeckoView）兜底——不靠按钮自己的监听，在 window 捕获阶段按坐标判断点没点中红/黄/绿/时间，点中就当场执行；
 // 这样即使按钮收不到 pointerup/click（被别的层或手势吃掉），只要点在它的位置上也一定生效。执行后同步开吞点击罩，补发的 click 落不到底下的悬浮条。
 const TLS=new Set();function tlHit(e){if(!TLS.size)return null;const direct=e.target?.closest?.('[data-pcp=tl]');if(direct)for(const item of TLS)if(item.el===direct)return item;let x,y;const t=e.changedTouches&&e.changedTouches[0];if(t){x=t.clientX;y=t.clientY}else{x=e.clientX;y=e.clientY}if(typeof x!=='number'||typeof y!=='number')return null;for(const it of TLS){if(!it.el.isConnected){TLS.delete(it);continue}if(it.el.closest('[data-pcp=minbar]'))continue;const r=it.el.getBoundingClientRect();if(r.width&&x>=r.left-4&&x<=r.right+4&&y>=r.top-4&&y<=r.bottom+4)return it}return null}
 let draggingFloat=false;
 onGlobal588(window,'pointerdown',e=>{
   draggingFloat=false;
-  if(e.isTrusted&&e.isPrimary&&e.button===0&&e.target.closest?.('[data-pcp=minbar],[data-pcp=btn]'))window.__pcpTlAt=0;
+  if(e.isTrusted&&e.isPrimary&&e.button===0)newTitleGesture();
+},true);
+onGlobal588(window,'keydown',e=>{
+  if(e.isTrusted&&!e.repeat&&(e.key==='Enter'||e.key===' '))newTitleGesture();
 },true);
 function tlCatch(e){
+  if(endTitleGuard)return;
   if(draggingFloat&&!(e.type==='click'&&e.detail===0)){
     if(e.type==='click'&&e.target.closest?.('[data-pcp=fbar]')){e.preventDefault();e.stopImmediatePropagation()}
     return;
@@ -3938,7 +3964,7 @@ function tlCatch(e){
   if(e.type==='pointerup'&&e.pointerType==='mouse')return;
   const it=tlHit(e);if(!it)return;e.stopPropagation();e.stopImmediatePropagation();if(e.cancelable)e.preventDefault();it.run()}
 for(const k of ['pointerup','touchend','click'])onGlobal588(window,k,tlCatch,{capture:true,passive:false});
-function tlRun(fn){let fired=0;return ()=>{if(Date.now()-fired<700)return;fired=Date.now();window.__pcpTlAt=Date.now();tlShield();try{fn()}catch(err){console.warn('[PC planner titlebar]',err)}}}
+function tlRun(fn){let fired=0;return ()=>{if(Date.now()-fired<700)return;fired=Date.now();tlShield();try{fn()}catch(err){console.warn('[PC planner titlebar]',err)}}}
 function btnMk(color,title,fn,glyph){const b=document.createElement('button');b.type='button';b.title=title;b.setAttribute('aria-label',title);b.setAttribute('data-pcp','tl');
   Object.assign(b.style,{width:'44px',height:'44px',minWidth:'44px',position:'relative',zIndex:'2',border:'0',margin:'0',padding:'0',background:'transparent',display:'inline-flex',alignItems:'center',justifyContent:'center',cursor:'pointer',touchAction:'manipulation',flex:'none',WebkitTapHighlightColor:'transparent'});
   const dot=document.createElement('span');Object.assign(dot.style,{width:'27px',height:'27px',borderRadius:'50%',background:color,boxShadow:'inset 0 0 0 1px rgba(0,0,0,.25),0 1px 2px rgba(0,0,0,.35)',display:'flex',alignItems:'center',justifyContent:'center',font:'900 17px/1 -apple-system,sans-serif',color:'rgba(60,0,0,.75)',transition:'transform .08s',pointerEvents:'none'});dot.style.setProperty('background',color,'important');dot.textContent=glyph||'';b.appendChild(dot);
@@ -9679,7 +9705,7 @@ function nurseryStrip422(valid){
     }
     else if(!p.ditto)parts.push('缺百变怪，配对位普闪都行');
     else parts.push((p.ditto>1?'第一只':'')+(p.pairShiny?'异色':'普通')+'百变怪配对，颜色不加成');
-    if(p.ids.length)parts.push('产蛋位 '+p.ids.map((id,i)=>(p.colors[i]?'异色':'普通')+spN(id)).join('、'));
+    if(p.ids.length)parts.push((s.client641?'产蛋亲本 ':'产蛋位 ')+p.ids.map((id,i)=>(p.colors[i]?'异色':'普通')+spN(id)).join('、'));
     else if(p.verified)parts.push('还缺产蛋亲本');
     if(p.blocked.length)parts.push(p.blocked.map(([id,why])=>spN(id)+why).join('、'));
     if((s.eggs?.length||0)>=(s.incubators||1))parts.push('槽已满，先腾位');

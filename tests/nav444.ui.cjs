@@ -80,13 +80,41 @@ async function check(page,errors){
   await view.waitForFunction(()=>window.PCP_APP?.data()?.moves);
   await view.waitForFunction(t=>document.querySelector('[data-t="'+t+'"][aria-current=page]')&&document.querySelector('#main')?.innerText.length>12,target);
   await shot(key);
-  await tap(page.locator('[data-pcp=tl]').first());
+  const minimize=key==='legacy';
+  await tap(page.locator('[data-pcp=tl]').nth(minimize?1:0));
   await frame.waitFor({state:'detached'});
-  await page.waitForFunction(()=>Date.now()-(window.__pcpTlAt||0)>=1300);
+  // A browser may deliver a late touchend / compatibility mouse event
+  // after the title bar disappears. None of these is a fresh press.
+  const bar=page.locator('[data-pcp=minbar]');
+  await bar.waitFor({state:'visible'});
+  assert.equal(await bar.evaluate(el=>el.classList.contains('mini')),!minimize);
+  assert.deepEqual(await bar.evaluate(el=>{
+   const out=[];
+   el.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,isPrimary:true,button:0}));
+   for(const type of ['touchend','mousedown','mouseup','click']){
+    const ev=new MouseEvent(type,{bubbles:true,cancelable:true,detail:1});
+    out.push(el.dispatchEvent(ev));
+   }
+   return out;
+  }),[false,false,false,false]);
+  assert.equal(await frame.count(),0);
+  // A fresh trusted tap must work on the first try, including outside the HUD.
+  if(key==='rem'){
+   await tap(bar.locator('.pcp-mini-ic'));
+   assert.equal(await bar.evaluate(el=>el.classList.contains('mini')),false);
+  }else if(key==='legacy'){
+   const open=await list.isVisible();
+   if(width===1280)await head.press('Enter');
+   else await tap(head);
+   assert.equal(await list.isVisible(),!open);
+   assert.equal(await head.getAttribute('aria-expanded'),String(!open));
+  }else{
+   await tap(page.locator('#tabs [data-screen=friends]'));
+   assert.equal(await page.evaluate(()=>friend444.clicks),1);
+  }
  }
  if(await list.isVisible())await tap(head);
  await checkIcons();
- await tap(page.locator('#tabs [data-screen=friends]'));
  assert(await page.evaluate(()=>{
   const {btn,screen,initial,content,clicks}=friend444;
   return btn===document.querySelector('#tabs [data-screen=friends]')&&btn.outerHTML===initial&&clicks===1&&

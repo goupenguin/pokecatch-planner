@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器 · Nightly",
-  "version": "6.5.87",
-  "description": "闪光狙击先看下一只、进章地点和时间，一键预约或自己挑。切换训练家后隔离捕获提示。培育屋操作前置，夜间先算方块，糖厂中断后接着算。",
+  "version": "6.5.88",
+  "description": "适配 0.6.41 的产蛋位、帮手、每日许愿和首领战斗。今日直达饲育屋，设置保留刚选的开关。地下复用好友配队结果，确认前提示暂留位置。收起面板后可立即操作。",
   "browser_specific_settings": {
     "gecko": {
       "id": "{b527ddfa-b202-4855-9cf2-3094e3c1ab10}",

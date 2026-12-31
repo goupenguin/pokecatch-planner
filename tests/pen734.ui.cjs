@@ -93,6 +93,13 @@ async function run(b,name,w,h){
   assert.equal(result.ok,true,JSON.stringify(result));
   assert.deepEqual(await page.evaluate(()=>[saved633().pension.mons.length,saved633().pension.mons.filter(x=>x.sup).length]),[2,1]);
   if(v41){
+    if(script){
+      // Return from the userscript panel to the native screen before
+      // checking the toolbar, toasts or handling a second batch.
+      await page.locator('[data-pcp=tl]').first().click();
+      await page.locator('iframe[data-pcp=panel]').waitFor({state:'detached'});
+      await page.locator('[data-pcp=minbar]').waitFor({state:'visible'});
+    }
     // Native 0.6.41: both support places occupied and no available shiny.
     // The normal Ditto must land in the laying place, leaving both helpers intact.
     await page.evaluate(()=>{
@@ -104,6 +111,8 @@ async function run(b,name,w,h){
     });
     await page.waitForFunction(()=>document.querySelector('[data-pcp-pen-pair730]')?.textContent.includes('产蛋位可用')&&
       !document.querySelector('[data-pcp-pen-ditto678]')?.disabled,null,{timeout:5500});
+    assert.match(await page.locator(hint).textContent(),/产蛋亲本 (普通|异色)/);
+    assert.doesNotMatch(await page.locator(hint).textContent(),/产蛋位 (普通|异色)(?!百变怪)/);
     await shot('layEmpty');
     await page.locator(btn).click({timeout:2900});
     await page.waitForFunction(()=>saved633().pension.mons.find(x=>x.lay)?.mon.uid==='plain',null,{timeout:3900});
