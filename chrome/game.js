@@ -11288,11 +11288,13 @@ function undergroundProgress(data){
           const detailMeta=`${anyUnified568?'自有队参考 · ':''}${reset483?.miss?'全路线含预计来不及的场次 · ':''}已排 ${route.filter(row=>row.team.length===3).length} 场 · 约 ${Math.round(floors)} 层 · 需 ${fmtUgDur(elapsed)}`;
           const stats=result.res.search,order=result.res.fixedPlan252?.order224,steps=[];
           if(order?.checked>1)steps.push('比较了 '+order.checked+' 种出发顺序');
+          const pairs=historical||savedOnly689?'':PCP.ugPairs762(result.res,reset483,names,monNm,escUg);
+          if(stats?.pairs762?.tested)steps.push('两队一起重排，比较 '+stats.pairs762.tested+' 种搭配，复核 '+stats.pairs762.replayed+' 条全天路线');
           if(stats?.blocks)steps.push('多队重组 '+stats.blocks+' 次，采用 '+stats.blockWins+' 次');
           if(stats?.enumerated)steps.push('末场检查了 '+stats.enumerated+' 种组合');
           else if(stats?.tested)steps.push('比较 '+stats.tested+' 种调整，采用 '+stats.accepted+' 种');
           const process=steps.length?'<details data-ug-steps441><summary style="cursor:pointer;line-height:34px;color:#a9bfdc">计算过程</summary>'+steps.map(escUg).join('<br>')+'</details>':'';
-          sig=`ok|${ugSearch}|${ugExpanded?1:0}|${roster.stamp()}|${result.res.income}|${JSON.stringify([stats?.policy,reset483?.count,reset483?.scheduled,reset483?.occupied,reset483?.pending,Math.ceil(reset483?.freeAt/60),reset483?.estimated,stats?.ceiling])}|${route.map(r=>r.team.join(',')).join(';')}|${activeSlots.length}|${Math.floor(elapsed/60)}|${rowHtmls.join('').length}|${PCP.inputHash(rowHtmls.join(''))}`;
+          sig=`ok|${ugSearch}|${ugExpanded?1:0}|${roster.stamp()}|${result.res.income}|${JSON.stringify([pairs,stats?.policy,reset483?.count,reset483?.scheduled,reset483?.occupied,reset483?.pending,Math.ceil(reset483?.freeAt/60),reset483?.estimated,stats?.ceiling])}|${route.map(r=>r.team.join(',')).join(';')}|${activeSlots.length}|${Math.floor(elapsed/60)}|${rowHtmls.join('').length}|${PCP.inputHash(rowHtmls.join(''))}`;
           // A changed loan can leave the owned team text unchanged.
           if(anyUnified568||savedOnly689)sig+='|'+rowKey;
           const sum=fixedRows.reduce((a,l)=>({sup:a.sup+(l.geo?.[4]||0),legend:a.legend+(l.geo?.[3]||0),candy:a.candy+(l.candy||0)}),{sup:0,legend:0,candy:0});
@@ -11302,7 +11304,7 @@ function undergroundProgress(data){
           const totals=fixedRows.length?'<div style="margin-top:6px;color:var(--muted,#b9d9ed)">当前顺序条件试算（'+fixedRows.length+' 队） · 至尊 '+sum.sup+' · 传说 '+sum.legend+' · 神奇糖果 '+sum.candy+'</div>':'';
           const branches=PCP.ugBranch218(result.res,names,monNm,reset483);
           const policyText=branches.length?'<div style="margin:8px 0;line-height:1.65;color:#b9e6ed">'+branches.map(escUg).join('<br>')+'</div>':'';
-          bodyHtml=`<div style="margin-top:5px;color:#cbddf8">${escUg(note+detailMeta)}</div>${dailyText}${fullText}${totals}<div style="display:grid;gap:5px;margin-top:7px;max-height:36vh;overflow:auto">${rowHtmls.join('')}</div>${policyText}${process}`;
+          bodyHtml=`<div style="margin-top:5px;color:#cbddf8">${escUg(note+detailMeta)}</div>${dailyText}${fullText}${totals}<div style="display:grid;gap:5px;margin-top:7px;max-height:36vh;overflow:auto">${rowHtmls.join('')}</div>${pairs}${policyText}${process}`;
         }
       }else if(bayTask?.error){
         headerMeta='配队未完成';
@@ -11343,8 +11345,10 @@ function undergroundProgress(data){
       if(btn.getAttribute('aria-expanded')!==expanded)btn.setAttribute('aria-expanded',expanded);
       if(ugExpanded&&ugRouteSig!==sig){
         ugRouteSig=sig;
+        const showPairs=itinerary.querySelector('[data-ug-pairs762]')?.open;
         const showSteps=itinerary.querySelector('[data-ug-steps441]')?.open;
         itinerary.innerHTML=bodyHtml;
+        if(showPairs)itinerary.querySelector('[data-ug-pairs762]')?.setAttribute('open','');
         if(showSteps)itinerary.querySelector('[data-ug-steps441]')?.setAttribute('open','');
       }
       let advice226=grid.parentElement.querySelector('[data-pcp-hold226]');

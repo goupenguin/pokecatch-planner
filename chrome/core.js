@@ -1259,6 +1259,38 @@ function ugDayLabel483(result,reset){
   return (reset.miss?'换日前约 '+reset.count+'/'+result.route.length+' 场':'余 '+result.route.length+' 场')+
     ' · 预计'+unit+' '+ugAmount(goal,reset.scheduled);
 }
+// Only compare fresh, wholly scheduled routes. Each alternative is an
+// indivisible batch in departure order, never an actionable dispatch ticket.
+function ugPairs762(result,reset,names,member,escape){
+  const options=result?.search?.pairs762?.alternatives,goal=result?.goal;
+  if(!options?.length||!reset||reset.miss||result.over||result.budgetLimited||
+     !Number.isFinite(reset.scheduled)||!result.plan?.length)return '';
+  const num=n=>Number.isInteger(n)?String(n):n.toFixed(2);
+  const amount=n=>goal==='depth'?num(n)+' 层':ugAmount(goal,n);
+  const label=goal==='legend'?'传说折算':goal==='depth'?'终层合计':ugGoals[goal];
+  const rewards=v=>'至尊 '+num(v.mega)+' · 直出传说 '+num(v.direct);
+  const cards=[];
+  for(const option of options){
+    if(option.head?.length!==result.plan.length||option.until<=reset.plannedAt)continue;
+    const delta=option.value-reset.scheduled;
+    const diff=Math.abs(delta)<1e-7?'目标收益相同':(delta>0?'多 ':'少 ')+amount(Math.abs(delta));
+    const rows=option.head.map((r,i)=>{
+      const label=(i+1)+'. '+(r.bay+1)+' 号位 · '+(names[r.b]||r.b)+' · '+r.start+' → '+Math.round(r.floor)+' 层';
+      return '<div style="margin-top:4px">'+escape(label)+'<br>'+r.team.map(uid=>escape(member(uid))).join('、')+'</div>';
+    });
+    const target=result.gem745;
+    const gem=target?.state==='local'&&Number.isFinite(option.batch)?
+      ' · 本批'+(target.hits.some(x=>x>target.own&&x<=target.own+option.batch)?'够开到目标':'未覆盖目标'):'';
+    cards.push('<section style="border-top:1px solid #819aca55;margin-top:7px;padding-top:6px"><b>'+
+      escape('备选 '+(cards.length+1)+' · '+diff+gem)+'</b><div>'+escape(rewards(option))+'</div>'+rows.join('')+'</section>');
+  }
+  if(!cards.length)return '';
+  const scope='按今天剩余 '+result.route.length+' 趟估算'+(reset.estimated?'，联机结果会波动':result.route.length>result.plan.length?'，未揭晓洞窟按概率计入':'');
+  return '<details data-ug-pairs762 style="margin-top:6px;overflow-wrap:anywhere;line-height:1.55"><summary style="cursor:pointer;line-height:34px">查看另外 '+cards.length+
+    ' 种配队</summary><div style="padding:6px 8px;border:1px solid #819aca55;border-radius:9px">'+
+    escape(scope)+'<div><b>'+escape('推荐 · '+label+' '+amount(reset.scheduled))+'</b></div><div>'+escape(rewards(reset.totals))+
+    '</div>'+cards.join('')+'<div style="margin-top:7px">按顺序列出本批队伍。备选仅供比较，不会自动派出。</div></div></details>';
+}
 function ugBranch218(result,names,member,liveReset=result?.search?.reset){
   const p=result?.search?.policy,r=result?.route;
   const reset=liveReset,cap=result?.search?.ceiling;
@@ -1822,7 +1854,7 @@ function ugRoster(snap,day=ugDate()){
       const resList=[...reserved].sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0);
       const st602=ugStart(snap);
       const gem=gemKey745(snap);
-      return (review?'ugView739:':'ug176:')+inputHash(JSON.stringify([ugOwner(snap),...(gem?['gem:'+gem]:[]),...(modern?['640',ugRuleStamp736(snap,review)]:[]),!!G.PCP.stoneCheck(null,'',snap).block,ugGoal(snap),guard.held,snap?.zoneTeam218,ugDexLimit(snap?.story),snap?.story?.unlocked,snap?.story?.badges,snap?.travelTo,snap?.linkSide??null,day,under.day,current,Object.keys(under.used||{}).filter(u=>under.used[u]).sort(),sent,under.seq,under.seqKnown252,under.plateRemaining252,under.plateOpen,extra,ugPeak611(under),under.shown,nextThemes,
+      return (review?'ugView739:':'ug762:')+inputHash(JSON.stringify([ugOwner(snap),...(gem?['gem:'+gem]:[]),...(modern?['640',ugRuleStamp736(snap,review)]:[]),!!G.PCP.stoneCheck(null,'',snap).block,ugGoal(snap),guard.held,snap?.zoneTeam218,ugDexLimit(snap?.story),snap?.story?.unlocked,snap?.story?.badges,snap?.travelTo,snap?.linkSide??null,day,under.day,current,Object.keys(under.used||{}).filter(u=>under.used[u]).sort(),sent,under.seq,under.seqKnown252,under.plateRemaining252,under.plateOpen,extra,ugPeak611(under),under.shown,nextThemes,
         slots.map((slot,i)=>[slotBays[i],slot?.theme,slot?.mons,slot?.from||1,slot?.end,slot?.rc!=null]),resList,[...candy],[...blocked],snap?.dexShiny||[],snap?.dexCaught||[],
         mons.map(mon=>[mon.u,mon.i,review&&mon.l>0&&mon.l<100?1:mon.l,mon.r,!!mon.s,mon.c,!!mon.o,mon.w,battleTaste403(mon.taste),mon.b||null,mon.sb,mon._o,!!mon.borrowed,!!mon.lent,mon.statMult]),...(st602?['st602:'+st602]:[]) ]));
   }
@@ -5366,7 +5398,7 @@ function tasteCompare680(fold,m,snap,plan,spawn,base,dayInfo,current){
   }
   status.textContent='点玩法试算，不会消耗糖果。';box.append(status);
 }
-const exports512={tasteCompare680,berryVisible510,berryGain510,berryStart510,berryReceipt510,huntActive,wildRoamSlim,patternZone508,normalCaught508,manualHunt506,ordinaryPlan506,ordinaryRecord506,ordinaryOverlap506,wildPreflight505,wildRescue516,wildCatcher505,wildChance505,wildShakes505,wildReason505,battleTaste403,checkedTeam403,savedCandy495,ugPeak308:r=>r?.trials308?' · 样本最高到 '+r.peak+' 层 · 到达 390 层 '+r.hits390+'/'+r.trials308+' 次':'',roamTarget222,roamStep222,ugAudit218,ugBranch218,resetAt479,UG_PREP479,ugReset479,ugDayLabel483,spotForecast2111,candyStamp150,candyRecent150,fieldMeter123,panelGate123,eventArrival,programKey106,raidGuard106,raidPriority105,shinyTier105,eventOpen104,wildRestriction,form103,stone103,raidStage103,wildGemDry,wildGemChance,wildGemStats,spotChance,raidChance,autoTargets,autoPref,setAutoPref,syncAuto,shinyOwned,huntRescue,rescueReason102,wildFamily102,encounterBest,instruments,instrumentHTML,careDefault,careTaste,careStatus95,huntWish,wildForecastEntry,wildForecast,wildSky,wildPattern,vivGroups,ugSelection201,ugStartFloors602,ugStartPref602,ugStart,ugStartSelection602,ugGoals,ugGoal,ugAmount,ugPayout161,wildProgress,raidBattle207,wildBattleSource,wildShinyEnemy,spotWindows,wildMeter,wildEta,unlockRule,huntGate,firstEvents,firstEventPlan,wildRouteAt,huntRoutes,huntIds,huntNames,huntBerry,huntCatch,huntBlock,huntMove,huntSearch,wildRegistered,wildRegionDone,lockSnapshot,wildPriority,wildSpecialNames,setWildRareIndex,rotomRoutes,rotomActive,wildGifts,SAVE_KEY,unpack,slim,validTime435,saveLabel435,saveClock435,applyClock435,ugDate,ugRoster,ugRuleStamp736,ugOwner,ugTeamKey,ugPair,ugSelection,ugDexLimit,eventSignature,inputHash,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildQueueOrder31,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile};
+const exports512={tasteCompare680,berryVisible510,berryGain510,berryStart510,berryReceipt510,huntActive,wildRoamSlim,patternZone508,normalCaught508,manualHunt506,ordinaryPlan506,ordinaryRecord506,ordinaryOverlap506,wildPreflight505,wildRescue516,wildCatcher505,wildChance505,wildShakes505,wildReason505,battleTaste403,checkedTeam403,savedCandy495,ugPeak308:r=>r?.trials308?' · 样本最高到 '+r.peak+' 层 · 到达 390 层 '+r.hits390+'/'+r.trials308+' 次':'',roamTarget222,roamStep222,ugAudit218,ugBranch218,resetAt479,UG_PREP479,ugReset479,ugDayLabel483,ugPairs762,spotForecast2111,candyStamp150,candyRecent150,fieldMeter123,panelGate123,eventArrival,programKey106,raidGuard106,raidPriority105,shinyTier105,eventOpen104,wildRestriction,form103,stone103,raidStage103,wildGemDry,wildGemChance,wildGemStats,spotChance,raidChance,autoTargets,autoPref,setAutoPref,syncAuto,shinyOwned,huntRescue,rescueReason102,wildFamily102,encounterBest,instruments,instrumentHTML,careDefault,careTaste,careStatus95,huntWish,wildForecastEntry,wildForecast,wildSky,wildPattern,vivGroups,ugSelection201,ugStartFloors602,ugStartPref602,ugStart,ugStartSelection602,ugGoals,ugGoal,ugAmount,ugPayout161,wildProgress,raidBattle207,wildBattleSource,wildShinyEnemy,spotWindows,wildMeter,wildEta,unlockRule,huntGate,firstEvents,firstEventPlan,wildRouteAt,huntRoutes,huntIds,huntNames,huntBerry,huntCatch,huntBlock,huntMove,huntSearch,wildRegistered,wildRegionDone,lockSnapshot,wildPriority,wildSpecialNames,setWildRareIndex,rotomRoutes,rotomActive,wildGifts,SAVE_KEY,unpack,slim,validTime435,saveLabel435,saveClock435,applyClock435,ugDate,ugRoster,ugRuleStamp736,ugOwner,ugTeamKey,ugPair,ugSelection,ugDexLimit,eventSignature,inputHash,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildQueueOrder31,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile};
 if(G.PCP?.ugOwner&&G.PCP?.unpack&&G.PCP?.slim)Object.assign(G.PCP,exports512);
 else G.PCP=exports512;
 G.PCP.penReturn749=x=>x?.returning?x.returning+' 只超级进化宝可梦待退回电脑，预报已扣除辅助加成。':'';
