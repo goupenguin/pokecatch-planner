@@ -1,5 +1,6 @@
 'use strict';
 const assert = require('node:assert/strict');
+const dockScreens694=['screen-team','screen-trade','screen-pension','screen-underground','screen-shop','screen-casino'];
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');

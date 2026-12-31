@@ -1,6 +1,7 @@
 'use strict';
 // node tests/dom466.test.cjs — no checkout changes, network, browser profile or save files.
 const assert=require('node:assert/strict'),vm=require('node:vm'),path=require('node:path');
+const dockScreens694=['screen-team','screen-trade','screen-pension','screen-underground','screen-shop','screen-casino'];
 const base=require('node:child_process').execFileSync('git',['show','6dffb9f:chrome/game.js'],
   {cwd:__dirname,encoding:'utf8',maxBuffer:16<<20});
 function patched(){return require('node:fs').readFileSync('chrome/game.js','utf8')}

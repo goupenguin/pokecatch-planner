@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|REG783|HUD ???? ??????|chrome/game.js|tests/dom466.test.cjs tests/vx610-native-ui.test.cjs QA-REG783.md|
 |SHOP760|商店 卖垃圾 分类 保留 价格 回执|chrome/game.js chrome/core.js|tests/shop760-native.ui.cjs tests/ug736-mechanics.official.cjs QA-SHOP760.md|
 |REG766|推币机 商店 报价 闪烁 地下 拖放 选队|chrome/push425.js chrome/game.js|tests/shop438.ui.cjs tests/slot479.ui.cjs tests/friends472.ui.cjs QA-REG766.md|
 |NPC759|交换 NPC 上架 预报 防闪 心愿|chrome/game.js chrome/app.js|tests/npc759-flicker.ui.cjs tests/npc759-app.ui.cjs tests/npc737.ui.cjs QA-NPC759.md|
