@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|WAKE693|PLAN693 提醒 跨天 换日 夏令时 冬令时 周二 冻结 重连|chrome/app.js chrome/reminders.js|tests/wake693-clock.test.cjs tests/wake693-rem.ui.cjs tests/wake693.ui.cjs QA-WAKE693.md|
 |REL78|6.5.78 夜间 饲育屋 双蛋 交换 确认 安卓|chrome/game.js chrome/pichu.js chrome/grad-view403.js chrome/idle416.js|QA-REL78.md QA-NIGHT-UG689.md QA-PEN734.md QA-TRADE733.md QA-FF682-R.md|
 |PEN734|0.6.40 饲育屋 培育屋 寄养 辅助 百变怪 双蛋 经验 果汁 领回|chrome/app.js chrome/core.js chrome/pichu.js chrome/game.js|tests/pen734.official.cjs tests/pen734.ui.cjs QA-PEN734.md|
 |NIGHT-UG689|次日 夜间 巴黎 换日 静默 糖厂 方块 低电|chrome/idle416.js chrome/grad-view403.js chrome/evtworker.js chrome/game.js chrome/core.js chrome/app.js chrome/view140.js|tests/night689.test.cjs tests/night689.ui.cjs tests/night689-script.ui.cjs tests/idle707-rest.test.cjs QA-NIGHT-UG689.md|
