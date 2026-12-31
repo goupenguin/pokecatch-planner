@@ -1451,14 +1451,15 @@ function megaRoad7(complete=false){
 }
 function breedPlan107(s,F,windows){
   const team=new Set((s.team||[]).map(String)),reserved=new Set((PCP.raidGuard106?.(s)?.held||[]).map(String));
-  const mons=s.mons||[],pen=mons.filter(m=>m.w==='pension');
+  const mons=s.mons||[],pen=mons.filter(m=>m.w==='pension'&&!m.penSupport);
   const available=m=>m.w==='pension'||m.w==='box'&&!team.has(String(m.u))&&!reserved.has(String(m.u))&&
     !(s.linkSide&&typeof m.link89==='boolean'&&m.link89!==(s.linkSide==='to'));
-  const ditto=pen.find(m=>+m.i===132)||mons.find(m=>+m.i===132&&available(m));
+  const ditto=s.pen734?PCP.pickPensionDitto678(s).mon:pen.find(m=>+m.i===132)||mons.find(m=>+m.i===132&&available(m));
   const slots=s.penSlots107;
   if(!slots)return ['同步饲育屋','读取已开放的寄养位后再排亲本。'];
-  if(slots<2)return ['还需开放第二个寄养位','百变怪和产蛋亲本各占一个位置。'];
-  if(!ditto)return [mons.some(m=>+m.i===132)?'先让百变怪空闲':'还缺百变怪','百变怪要和产蛋亲本一起寄养。'];
+  if(s.pen734&&!ditto&&s.pen734.aid.length>=s.pen734.open)return ['辅助位已满','等辅助宝可梦可以领回后，再把百变怪放进辅助位。'];
+  if(!s.pen734&&slots<2)return ['还需开放第二个寄养位','百变怪和产蛋亲本各占一个位置。'];
+  if(!ditto)return [mons.some(m=>+m.i===132)?'先让百变怪空闲':'还缺百变怪',s.pen734?'百变怪放辅助位，产蛋亲本放寄养位。':'百变怪要和产蛋亲本一起寄养。'];
   if((s.eggs||[]).length>=(s.incubators||1))return ['先腾出一个孵化位','满槽时暂停产蛋。'];
   const rows=[],layers=new Set();
   for(const f of F.families.values()){
@@ -1473,7 +1474,7 @@ function breedPlan107(s,F,windows){
   if(!rows.length)return ['暂无空闲亲本能直接补基础异色','下方家族列表还可查进化分支。'];
   rows.sort((a,b)=>(a.n||Infinity)-(b.n||Infinity)||Number(a.known)-Number(b.known)||
     +!!b.m.s-+!!a.m.s||a.change-b.change||a.id-b.id);
-  const {m,id,n,change}=rows[0],need=Math.max(0,pen.length+change+ +(ditto.w!=='pension')-slots);
+  const {m,id,n,change}=rows[0],need=Math.max(0,pen.length+change+ +(!s.pen734&&ditto.w!=='pension')-slots);
   layers.delete(String(m.u));
   const hints=[nm(id)+'蛋'+(n?' · 预计第 '+n+' 枚新蛋出异色':' · '+(m.s?'异色':'普通')+'亲本')];
   if(need)hints.push('先腾出 '+need+' 个寄养位');
@@ -5948,7 +5949,7 @@ function familyIndex(){
     if(m.s){seen.add(id);f.known=true;f.held.add(id)}
     // XP uses the family root. Ownership and the selected parent's shiny flag stay on the actual individual.
     const rootId=root(+sp[id]?.b||id);
-    if(m.noEgg||noEgg.has(f.base)||noEgg.has(rootId))continue;
+    if(m.penSupport||m.noEgg||noEgg.has(f.base)||noEgg.has(rootId))continue;
     const quest=quests.get(id);
     if(quest&&[442,479,47901,47902,47903,47904,47905].includes(id)&&
       (!SNAP.wildGifts?.[quest.key]||id>=47901&&!SNAP.wildGifts?.['rotom-tv']))continue;
@@ -5993,7 +5994,7 @@ function familyBook(){
   return `<section class="card"><h3>🥚 孵蛋补异色 · ${first.length} 个异色亲本家族</h3>
     <div style="max-height:9em;overflow:auto">${groups.filter(x=>x.shiny&&!F.seen.has(x.id)).map(x=>'<div>✨ '+esc([...new Set(F.families.get(x.id)?.parents.filter(m=>m.s).map(m=>wildName(+m.i))||[])].join('、'))+' → '+esc(wildName(x.id))+'（缺异色）</div>').join('')||'暂无可用异色亲本直接补的基础形态'}</div>
     ${eggs.length?'<p>从下一枚新产蛋起 · 预计首个异色</p><div class="ug-goals">'+eggs.map((n,i)=>'<b>'+['普通','普通＋靛莓','异色','异色＋靛莓'][i]+' '+(n?'第 '+n+' 枚':'超过 8192 枚')+'</b>').join('')+'</div><details class="ex86" data-fold="egg86"><summary>序号与靛莓条件</summary><p class="sub">所有产蛋位共用序号，已产出的蛋不计入。每列假设本枚满足对应条件，靛莓需在目标蛋产出时有效。</p></details>':''}
-    <details class="ex86" data-fold="parent86"><summary>全部可补图鉴的亲本 · 含未推荐和外出成员</summary><p class="sub">下表列持有的亲本，页首只推荐可调配的组合。多个产蛋亲本同时寄养时，每枚蛋随机选一个。选中异色亲本产蛋时，异色率 1/16，靛莓果生效时 1/8。每个分支需单独一只，进化不会复制原宝可梦。特殊形态、寄放限制以游戏为准。</p></details>
+    <details class="ex86" data-fold="parent86"><summary>全部可补图鉴的亲本 · 含未推荐和外出成员</summary><p class="sub">下表列持有的亲本，页首只推荐可调配的组合。多个亲本同时寄养时，每窝随机选一个。异色亲本的基础异色率 1/16，靛莓果生效时 1/8。${SNAP.pen734?'当前辅助倍率 ×'+SNAP.pen734.mult+'。':''}每个分支需单独一只，进化不会复制原宝可梦。特殊形态、寄放限制以游戏为准。</p></details>
     ${first.map(x=>x.html).join('')||'暂时没有异色亲本能补的新图鉴。'}
     <details data-fold="egg-normal"><summary>普通亲本也能尝试 · ${other.length} 个家族 · 基础 1/512</summary>${other.map(x=>x.html).join('')}</details></section>`;
 }
@@ -7204,7 +7205,7 @@ function atlasRows(unlocked,onlyOpen){
       kind='化石';detail=wildName(fossil)+' · 同种化石每次复活 1/'+(doubled?1024:2048)+(id!==fossil?' → Lv.'+D.evo.from[id][0].level+(dayEvos.has(id)?' 日间':nightEvos.has(id)?' 夜间':''):'');
     }
     if([172,173,174,175,236,238,239,240,298,360,406,433,438,439,440,447,458].includes(id)){
-      kind='孵蛋';detail='已产出目标蛋时，基础 1/512，异色亲本 1/16，靛莓果再翻倍';
+      kind='孵蛋';detail='已产出目标蛋时，基础 1/512，异色亲本 1/16，靛莓果再翻倍'+(SNAP.pen734?'，辅助倍率 ×'+SNAP.pen734.mult:'');
     }
     if([351,35101,35102,35103].includes(id)){kind='孵蛋';detail='飘浮泡泡出壳 · '+({351:'其他天气',35101:'大晴天',35102:'雨或雷暴',35103:'雪'})[id]+'（培育屋天气）'}
     if(!r&&!fossil&&rulesForHint(id)){
@@ -8279,7 +8280,7 @@ function farm(){
   return '<div class="farmLinks162"><button data-t="home" data-pilot-jump105>‹ 自动挂机</button><button data-t="giant">巨人洞窟车头 ›</button></div>'+PCFarm150.html(SNAP)
 }
 // 培育屋满级倒计时：家族糖果经验（源码 pensionTick + feedFamily/wo）
-// 每 CANDY_MIN=5 分钟，每只非百变怪寄养精灵产出 1 点糖果（异色×10）；点数按家族未满级成员均分，每人再×candyXp(等级)。
+// 经验按寄养成员计算。辅助位单独加成，旧版异色 ×10，0.6.40 异色 ×5。
 // 「家族外部加成」= 同家族其他寄养精灵的产出，以及盒子/队伍里未满级同族分摊后仍算进这只的那一份。
 function penEtaRows(){
   const estimates=PCP.pensionEstimates(SNAP,D,currentCandy().lines);
@@ -8302,12 +8303,16 @@ function penEtaRows(){
 }
 
 // ---------- 培育 ----------
-function breed(){const B=D.breed;const now=Date.now();
+function breed(){const B=D.breed,x=SNAP.pen734;const now=Date.now();
+  const state=x?`<p>饲育屋 Lv.${x.lv} · ${x.pts} 点 · ${x.next?'还差 '+(x.next-x.pts)+' 点开放新'+({eggs:'孵化位',support:'辅助位',slots:'寄养位'})[x.unlock]:'已满级'}</p>
+  <p>辅助 ${x.aid.length}/${x.open} · ${x.aid.map(a=>(a.shiny?'✨ ':'')+esc(nm(a.id))+' '+a.rank+' 阶'+(a.until>now?'（北京时间 '+esc(BJ(a.until))+' 可领回）':'')).join('、')||'空闲'} · 寄养 ${SNAP.mons.filter(m=>m.w==='pension'&&!m.penSupport).length}/${x.slots} · 蛋窝 ${SNAP.eggs?.length||0}/${x.eggs}</p>
+  <p>新蛋孵化 ${x.hatch} 分钟 · 出生最高 Lv.${x.born} · 异色概率 ×${x.mult}${x.twin?' · 双蛋 '+x.twin+'%':''}${x.juice?' · 果汁 '+x.juice+' 次，每次加速效果 +'+Math.round(100*x.jv)+'%':''}${x.autoFruit?' · 谢米每 '+x.autoFruit+' 分钟检查用果':''}</p>`:'';
+  const rules=x?'百变怪放辅助位，亲本放寄养位。每只寄养成员每 5 分钟给饲育屋 1 点，使用加速树果按每分钟 4 点，孵出每颗蛋加 250 点。异色寄养成员产出 5 倍家族经验。辅助通常需等 6 小时才能领回。双蛋共用一个窝，分别判色和消耗靛莓果。':null;
   const eggs=(SNAP.eggs||[]).map(e=>{const left=Number(e.hatchAt)>0?Math.max(0,e.hatchAt-now):null;const start=+e.laidAt,end=+e.hatchAt;
     const bar=start>0&&end>start?meter(Math.floor(100*(now-start)/(end-start)),100,'孵化进度'):'';
-    return `<tr><td>${e.id?sprImg(e.id,e.shiny,'ag-face'):''}${+e.id===17201?'刺刺耳皮丘':esc(nm(e.id||'?'))}${e.shiny?' ✨':''}${+e.id===490?'<br><small class="sub">任务蛋固定颜色 · 无需异色树果</small>':''}</td><td><span data-egg-start="${start||0}" data-egg-end="${end||0}">${left==null?'—':left<=0?'可以领了':cd(left)}</span>${bar}</td></tr>`}).join('')||'<tr><td colspan=2>培育屋里没有蛋</td></tr>';
-  return `<section class="card"><h3>🥚 现在的蛋</h3><table><tr><th>蛋</th><th>剩余时间</th></tr>${eggs}</table><details><summary>培育规则与说明</summary><p class="sub">${esc(String(B.note||'').split('不能下蛋')[0].replace(/^游戏源码：/,'按游戏里的规则：')+'花岩怪与洛托姆需完成对应事件后再检查产蛋资格。')}</p>
-  <p>基础孵化 <b>${B.hatchMin} 分钟</b>（4小时）。下蛋也是每 <b>${B.eggMin||240} 分钟</b>总共 1 颗（与孵蛋器数量无关）；槽满时暂停下蛋。树果加速：${B.berries.map(x=>`<span class="mchip">${esc(x.zh)} <b>−${x.min}分</b></span>`).join('')}已开寄养位 ${SNAP.penSlots107??"待同步"} / ${B.slots}，孵化位 ${SNAP.incubators??"待同步"} / ${B.incubators}。</p>
+    return `<tr><td>${e.id?sprImg(e.id,e.shiny,'ag-face'):''}${+e.id===17201?'刺刺耳皮丘':esc(nm(e.id||'?'))}${e.shiny?' ✨':''}${e.two?' · 双蛋':''}${e.sd?' · 产蛋时 ×'+e.sd:''}${+e.id===490?'<br><small class="sub">任务蛋固定颜色 · 无需异色树果</small>':''}</td><td><span data-egg-start="${start||0}" data-egg-end="${end||0}">${left==null?'—':left<=0?'可以领了':cd(left)}</span>${bar}</td></tr>`}).join('')||'<tr><td colspan=2>培育屋里没有蛋</td></tr>';
+  return `<section class="card"><h3>🥚 现在的蛋</h3>${state}<table><tr><th>蛋</th><th>剩余时间</th></tr>${eggs}</table><details><summary>培育规则与说明</summary><p class="sub">${esc(rules||String(B.note||'').split('不能下蛋')[0].replace(/^游戏源码：/,'按游戏里的规则：')+'花岩怪与洛托姆需完成对应事件后再检查产蛋资格。')}</p>
+  <p>基础孵化 <b>${x?270:B.hatchMin} 分钟</b>。每 <b>${B.eggMin||240} 分钟</b>产 1 窝（与孵蛋器数量无关）；槽满时暂停下蛋。树果加速：${B.berries.map(x=>`<span class="mchip">${esc(x.zh)} <b>−${x.min}分</b></span>`).join('')}已开寄养位 ${SNAP.penSlots107??"待同步"} / ${B.slots}，孵化位 ${SNAP.incubators??"待同步"} / ${B.incubators}。</p>
   <p>异色蛋：基础 1/${Math.round(1/B.shiny)}；选中的产蛋亲本为异色 → 1/${Math.round(1/B.shinyParent)}；喂${B.belue}再×${B.belueMult}（每枚消耗一次，可预存 ${B.belueMax} 次）。</p>
   
   <p class="note">暂无可靠的交易价格，优先孵能补齐图鉴的蛋。</p></details></section>`+

@@ -44,7 +44,7 @@ for(const shiny of [true,false])for(const rank of [0,1,2,3,4,5])for(const other 
     pen.egg=14400000;pen.tick=G.time()-10;pen.laid=k;pen.bx=k%5;pen.eggs=[];
     const s=snap(),p=s.pen734;
     assert.equal(p.mult,shiny?G.support('eggs'):1);
-    assert.equal(p.twin,G.twinRate());
+    assert.equal(p.twin,other===113||other===242?G.twinRate(rank):0);
     const predicted=PCP.pichu.futureEggs207(s,PCP.pichu.getSequence166(s,key),2);
     G.pensionTick();
     const egg=pen.eggs[0];assert.ok(egg,'native deposit');
