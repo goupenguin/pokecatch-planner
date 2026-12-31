@@ -8,6 +8,7 @@ let now=0;
 Date.now=()=>now;
 const D=Object.fromEntries('species ug rewards story xp live taste evo bloc moves'.split(' ').map(k=>[k,require('../chrome/data/'+k+'.json')]));
 const make=(count=45)=>({
+  client640:process.argv.includes('--640'),
   seed:{id:1,since:123},lastTick:now,dexShiny:[149],dexCaught:[149,384],towerInput:{chapter:100,unlocked:101,to:null},
   tower:{top:97,bestWeek:T.weekKey(),bestFloor:78},story:{chapter:100,unlocked:101,badges:['Maître Kalos']},
   travelTo:['kanto','johto','hoenn','sinnoh','unova','kalos'],ugGoal:'mega',ugStart:150,eventTeams:{},
@@ -121,6 +122,7 @@ async function tower(time){
   assert(!T.report418({...live,seed:{id:2,since:123}},item.week,ver,null,cache));
   assert(!T.report418({...live,mons:live.mons.slice(1)},item.week,ver,null,cache));
   assert(!T.report418(live,item.week,'later',null,cache));
+  assert(!T.report418({...live,client640:!live.client640},item.week,ver,null,cache));
   assert.equal(await I.prepareTower418(I.tower418(live,ver),{...o,idle:cache}),'hit');
   await assert.rejects(I.prepareTower418(item,{...o,idle:cache}));
   console.log('PASS next tower',time,today.week,item.week,report.samples,'trials');
