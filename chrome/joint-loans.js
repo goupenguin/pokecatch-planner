@@ -87,7 +87,29 @@ function limit535(entry,integral,p){
   return entry[key]=limit;
 }
 function jointLoans535(pools,used={},opts=null){
-  return solve535(pools,loanBatch535(used,opts),opts);
+  const mixed=solve535(pools,loanBatch535(used,opts),opts);
+  return globalOwnedGate535(pools,used,opts,mixed);
+}
+// Keep the player's own route as a first-class candidate.  The old batch
+// solver compared every loan with the trio already shown in that bay.  That
+// is safe for a single bay, but it can still spend several friend cards when
+// a different all-owned formation wins across the whole batch.  Solve the
+// owned-only choices with the same quota/conflict rules, then allow a mixed
+// result only when it beats that baseline on the batch objective.
+function globalOwnedGate535(pools,used,opts,mixed){
+  if(!mixed||opts?.priorityGroups?.length||!Array.isArray(pools)||
+     !pools.some(list=>list?.some(row=>row?.group)))return mixed;
+  const ownedPools=pools.map(list=>Array.isArray(list)?list.filter(row=>!row?.group):[]);
+  if(ownedPools.some(list=>!list.length))return mixed;
+  const ownOpts=opts?{...opts,priorityGroups:[]}:{};
+  const owned=solve535(ownedPools,loanBatch535(used,ownOpts),ownOpts);
+  if(!owned)return mixed;
+  const chosen=better(mixed,owned)>0?mixed:owned;
+  const metric=x=>x&&({gain:x.gain,floors:x.floors,loot:x.loot,borrow:x.borrow});
+  chosen.globalGate535=chosen===mixed?'mixed':'owned';
+  chosen.ownedBaseline535=metric(owned);
+  chosen.mixedCandidate535=metric(mixed);
+  return chosen;
 }
 function solve535(pools,batch,opts,incumbent=null){
   if(!Array.isArray(pools)||!pools.length||pools.length>4)return null;
@@ -382,7 +404,22 @@ function jointDepartures689(probes,used,opts){
   const plates=probes.some(p=>p.supply689!=null)?platePaths689(probes):null;
   function solve(){
     const candidate=solve535(pools,batch,opts,best);
-    if(candidate&&(!best||better(candidate,best)>0))best={...candidate,dispatch689:dispatch.slice()};
+    let gated=candidate;
+    if(candidate&&!opts?.priorityGroups?.length&&pools.some(list=>list?.some(row=>row?.group))){
+      const ownedPools=pools.map(list=>Array.isArray(list)?list.filter(row=>!row?.group):[]);
+      if(ownedPools.every(list=>list.length)){
+        const ownOpts=opts?{...opts,priorityGroups:[]}:{};
+        const owned=solve535(ownedPools,loanBatch535(used,ownOpts),ownOpts);
+        if(owned){
+          gated=better(candidate,owned)>0?candidate:owned;
+          const metric=x=>x&&({gain:x.gain,floors:x.floors,loot:x.loot,borrow:x.borrow});
+          gated.globalGate535=gated===candidate?'mixed':'owned';
+          gated.ownedBaseline535=metric(owned);
+          gated.mixedCandidate535=metric(candidate);
+        }
+      }
+    }
+    if(gated&&(!best||better(gated,best)>0))best={...gated,dispatch689:dispatch.slice()};
   }
   function place(mask){
     if(dispatch.length===n){
@@ -435,5 +472,5 @@ function heldMatch535(cards,bay,m){
   const row=cards?.get(m.u);
   return !!row&&row.bay===bay&&row.i===m.i&&row.l===m.l&&row.r===m.r&&row.s===+m.s&&row.bonus===m.bonus;
 }
-Object.assign(P,{jointLoans535,loanOptions535,loanTurns689,jointDepartures689,loanContext535,heldCards535,heldMatch535});
+Object.assign(P,{jointLoans535,globalOwnedGate535,loanOptions535,loanTurns689,jointDepartures689,loanContext535,heldCards535,heldMatch535});
 })(PCP);

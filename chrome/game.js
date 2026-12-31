@@ -10028,7 +10028,13 @@ function loanSummary689(rows,best){
         transfers.push((rows[i].bay+1)+' 号队借宠后，队员调到 '+(rows[j].bay+1)+' 号队。');
     }
   }
-  return {gain:best.gain,borrow:best.borrow,floors:best.floors,
+  const audit=best.ownedBaseline535&&best.mixedCandidate535?{
+    globalGate535:best.globalGate535,
+    ownedGain535:best.ownedBaseline535.gain,
+    mixedGain535:best.mixedCandidate535.gain,
+    delta535:best.mixedCandidate535.gain-best.ownedBaseline535.gain
+  }:{};
+  return {gain:best.gain,borrow:best.borrow,floors:best.floors,...audit,
     ...(transfers.length?{transferNote689:transfers.join('')}:{}),
     ...(best.dispatch689?{bays689:best.dispatch689.map(i=>rows[i].bay),checked689:best.checked689}:{})};
 }
@@ -10621,8 +10627,13 @@ function undergroundProgress(data){
     const summary=day&&order&&!rows.some(r=>r.guest)&&order.bays.length===rows.length?'<div style="color:#a7f3d0;margin-bottom:6px">本批 '+day.exec.map(b=>(b+1)+'号').join(' → ')+' · '+'换日前 '+(day.path.length-(day.miss||0))+' 趟预计'+escUg(PCP.ugGoals[(job||offer8).goal])+' '+PCP.ugAmount((job||offer8).goal,day.scheduled??day.after)+'</div>':order&&order.bays.length===rows.length?'<div style="color:#a7f3d0;margin-bottom:6px">'+order.bays.map(b=>(b+1)+'号').join(' → ')+' · '+escUg(PCP.ugGoals[(job||offer8).goal])+' '+PCP.ugAmount((job||offer8).goal,order.before)+' → '+PCP.ugAmount((job||offer8).goal,order.after)+'</div>':'';
     const result=job?.prepared&&job.joint535;
     const sequence=result?.bays689?'<div data-order689>派出顺序 '+result.bays689.map(b=>(b+1)+' 号').join(' → ')+' · 比过 '+result.checked689+' 种顺序</div>':'';
+    const gateText=result?.globalGate535==='owned'?'全自有基线更高，保留自有队':result?.globalGate535==='mixed'?'混合方案严格更高，才借好友':'';
+    const auditText=result&&Number.isFinite(result.ownedGain535)&&Number.isFinite(result.mixedGain535)?
+      ' · 全自有 '+(result.ownedGain535>=0?'+':'−')+PCP.ugAmount(job.goal,Math.abs(result.ownedGain535))+
+      ' · 混合 '+(result.mixedGain535>=0?'+':'−')+PCP.ugAmount(job.goal,Math.abs(result.mixedGain535))+
+      (gateText?' · '+gateText:''):'';
     const extra=result?'<div data-joint535 style="color:#a7f3d0;margin-bottom:6px">本批 '+rows.length+' 队 · 借 '+result.borrow+' 只 · '+
-      (result.borrow||Math.abs(result.gain)>1e-9?'预计'+escUg(PCP.ugGoals[job.goal])+' '+(Math.abs(result.gain)>1e-9?(result.gain>0?'+':'−')+PCP.ugAmount(job.goal,Math.abs(result.gain)):'持平'):'保留好友名额')+sequence+
+      (result.borrow||Math.abs(result.gain)>1e-9?'预计'+escUg(PCP.ugGoals[job.goal])+' '+(Math.abs(result.gain)>1e-9?(result.gain>0?'+':'−')+PCP.ugAmount(job.goal,Math.abs(result.gain)):'持平'):'保留好友名额')+auditText+sequence+
       (result.transferNote689?'<div data-transfer689>'+escUg(result.transferNote689)+'</div>':'')+'</div>':'';
     const white=rows.some(r=>r.ids.includes(64602));
     const follow=!busy8&&(job?.prepared||!job&&offer8?.quick)&&(white||rows.length===4)?
@@ -10804,7 +10815,7 @@ function undergroundProgress(data){
           }
           const best=PCP.jointLoans535(probes.map(p=>p.choices),initial.s.ugLend440?.counts,{priorityGroups:priorityFriends633.groups,faces736:initial.s.god736?.faces});
           if(!best)throw Error('本批借用次数或队员冲突，已保留原队');
-          job.joint535={gain:best.gain,borrow:best.borrow,floors:best.floors};
+          job.joint535=loanSummary689(job.rows,best);
           for(const [i,r] of job.rows.entries()){
             const choice=best.picks[i];
             const guest=probes[i].held;
@@ -11311,7 +11322,11 @@ function undergroundProgress(data){
         teams._result=result;teams._rowKey=rowKey;teams._species=species;
         const borrowCnt568=unified568?.joint535?.borrow??unifiedRows568.filter(r=>r.guest).length;
         const gainTxt568=unified568?.joint535?.gain>1e-9?' · +'+PCP.ugAmount(goal,unified568.joint535.gain):'';
-        const syncTag568=historical?'<div data-ug-previous739 role="status">上次试算 · 等级或经验已变化，配队前请重新核对。</div>':savedOnly689?'<div data-ug-sync568 data-ug-unified568 data-ug-saved689 style="font-size:12px;color:#9ec2e6">游戏已保存的队伍 · 尚未派出，重新配队时再核对好友</div>':rows.length?'<div data-ug-sync568 data-ug-unified568 style="font-size:11.5px;color:'+(anyUnified568?'#8de8cf':uniBusy568?'#ffd97d':'#9ec2e6')+';padding:2px 0 3px">'+(anyUnified568?'✓ 已比较好友支援'+(borrowCnt568?'（借 '+borrowCnt568+' 只'+gainTxt568+'）':gainTxt568)+(sorted689?' · 派出顺序 '+order689.map(b=>(b+1)+' 号').join(' → '):''):uniBusy568?'正在同步好友合排…':hint709)+'</div>':'';
+        const gateTxt568=unified568?.joint535?.globalGate535==='owned'?' · 全自有更高，保留自有':unified568?.joint535?.globalGate535==='mixed'?' · 混合方案更高':'';
+        const auditTxt568=unified568?.joint535&&Number.isFinite(unified568.joint535.ownedGain535)&&Number.isFinite(unified568.joint535.mixedGain535)?
+          ' · 全自有 '+(unified568.joint535.ownedGain535>=0?'+':'−')+PCP.ugAmount(goal,Math.abs(unified568.joint535.ownedGain535))+
+          ' / 混合 '+(unified568.joint535.mixedGain535>=0?'+':'−')+PCP.ugAmount(goal,Math.abs(unified568.joint535.mixedGain535)):'';
+        const syncTag568=historical?'<div data-ug-previous739 role="status">上次试算 · 等级或经验已变化，配队前请重新核对。</div>':savedOnly689?'<div data-ug-sync568 data-ug-unified568 data-ug-saved689 style="font-size:12px;color:#9ec2e6">游戏已保存的队伍 · 尚未派出，重新配队时再核对好友</div>':rows.length?'<div data-ug-sync568 data-ug-unified568 style="font-size:11.5px;color:'+(anyUnified568?'#8de8cf':uniBusy568?'#ffd97d':'#9ec2e6')+';padding:2px 0 3px">'+(anyUnified568?'✓ 已比较好友支援'+(borrowCnt568?'（借 '+borrowCnt568+' 只'+gainTxt568+'）':gainTxt568)+auditTxt568+gateTxt568+(sorted689?' · 派出顺序 '+order689.map(b=>(b+1)+' 号').join(' → '):''):uniBusy568?'正在同步好友合排…':hint709)+'</div>':'';
         teams.innerHTML=syncTag568+unifiedRows568.map(r=>{
           const team=r.team.map((u,idx)=>{
             const su=String(u);
