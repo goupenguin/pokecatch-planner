@@ -2,7 +2,8 @@
 // Offline synthetic comparison suite for zones504.patch (E1 Chapter Mega, E2 Roaming Bosses,
 // normal-attack 0.85x wild scaling, end-of-round stall/max-round/lockCd alignment, and
 // isolation across elite / normal / shiny / weather / night / no-context).
-// Compares eebf500:chrome/calc.js (base) vs working chrome/calc.js (patched) vs dist/public478-app.js (official).
+// Compares eebf500:chrome/calc.js (base) vs working chrome/calc.js (patched) vs the 0.6.401 public client.
+// Use PCP_DIST633/public-0640-app.js or pass the local bundle as argv[2].
 // Touches no tracked files, reads no private saves, makes no network calls.
 
 const fs = require('node:fs');
@@ -11,95 +12,69 @@ const vm = require('node:vm');
 const { execFileSync } = require('node:child_process');
 const assert = require('node:assert/strict');
 
-const DIST = path.join(__dirname,'../dist');
-const ROOT = path.resolve(DIST, '..');
+const ROOT = path.resolve(__dirname, '..');
+const { loadOfficialBundle } = require('../scripts/audit-official569.cjs');
+const { client } = require('./client673.cjs');
+const file = process.argv[2] || path.join(process.env.PCP_DIST633 || path.join(ROOT, 'dist'), 'public-0640-app.js');
+assert.equal(client(file).version, '0.6.401');
+const MODERN = { client640: true };
+let dice = null;
+const { win: APP } = loadOfficialBundle(file, { random: () => dice ? dice() : 0.5 });
+
+// Only the historical control uses eebf500's engine and data.
 const readBase = rel => execFileSync('git', ['-C', ROOT, 'show', `eebf500:${rel}`], {
-  encoding: 'utf8', maxBuffer: 32 * 1024 * 1024
+  encoding: 'utf8', windowsHide: true, maxBuffer: 32 * 1024 * 1024
 });
 
-function makeSandboxWindow() {
-  const noop = () => {};
-  const win = {
-    document: { documentElement: {}, addEventListener: noop, querySelector: () => null, querySelectorAll: () => [] },
-    location: { hostname: 'localhost', search: '' },
-    navigator: { language: 'fr' },
-    localStorage: { getItem: () => null, setItem: noop, removeItem: noop },
-    LANG_PICK: { pref: 'fr', lang: 'fr', LANGS: ['fr'] },
-    fetch: () => new Promise(noop),
-    performance: { now: () => Date.now() },
-    setTimeout: () => 1, clearTimeout: noop,
-    setInterval: () => 1, clearInterval: noop,
-    requestAnimationFrame: () => 1, cancelAnimationFrame: noop,
-    addEventListener: noop, removeEventListener: noop, dispatchEvent: noop,
-    CustomEvent: function (t, o) { this.type = t; this.detail = o && o.detail; },
-    Node: function () {},
-    AbortController, crypto, structuredClone, atob, btoa, TextEncoder, TextDecoder, URL, URLSearchParams, Intl,
-    console: { log: noop, warn: noop, error: noop, info: noop }
-  };
-  win.window = win.self = win.globalThis = win;
-  return win;
-}
-
-// 1. Official headless engine from dist/public478-app.js
-const appSrc = fs.readFileSync(path.join(DIST, 'public478-app.js'), 'utf8');
-const sfxCut = appSrc.indexOf(',a.Sfx=new Proxy');
-assert.ok(sfxCut > 0, 'public478-app.js headless marker found');
-const appWin = makeSandboxWindow();
-vm.runInContext(appSrc.slice(0, sfxCut) + ';globalThis.__APP=a})();', vm.createContext(appWin));
-const APP = appWin.__APP;
-
-// 2. Public data pack from eebf500
+const read = rel => fs.readFileSync(path.join(ROOT, 'chrome', rel), 'utf8');
 const CORE_SRC = readBase('chrome/core.js');
 const BASE_CALC_SRC = readBase('chrome/calc.js');
-const PATCHED_CALC_SRC = fs.readFileSync(path.join(ROOT, 'chrome/calc.js'), 'utf8');
-const DATA = {};
+const PATCHED_CALC_SRC = read('calc.js');
+const CURRENT_CORE = [read('combat-core569.js'), read('core.js')];
+const DATA = {}, CURRENT = {};
 for (const name of ['bloc', 'moves', 'species', 'boss', 'ug', 'story', 'taste', 'evo']) {
   DATA[name] = JSON.parse(readBase(`chrome/data/${name}.json`));
-}
-
-function loadCalc(src) {
-  const ctx = vm.createContext({ console, performance });
-  ctx.self = ctx.window = ctx.globalThis = ctx;
-  vm.runInContext(CORE_SRC, ctx);
-  const hooked = src.replace(
-    'G.PCC=C;',
-    'G.__INT={LZT,bossNight,bossModeCfg,compileAlly,engBestMove,engCounterMove,engBurstMove,engLethalMoves,engBossWin,battleBonus472,bossCfgCache,engAllyCache,engWinMemo};G.PCC=C;'
-  );
-  vm.runInContext(hooked, ctx);
-  ctx.PCC.setData(DATA);
-  return { C: ctx.PCC, INT: ctx.__INT, ctx };
+  CURRENT[name] = JSON.parse(read(`data/${name}.json`));
 }
 
 function loadCustomEng(src, overrideBody) {
   const ctx = vm.createContext({ console, performance });
   ctx.self = ctx.window = ctx.globalThis = ctx;
-  vm.runInContext(CORE_SRC, ctx);
+  const historical = src === BASE_CALC_SRC;
+  for (const core of historical ? [CORE_SRC] : CURRENT_CORE) vm.runInContext(core, ctx);
   const hooked = src.replace('G.PCC=C;', overrideBody + '\nG.PCC=C;');
   vm.runInContext(hooked, ctx);
-  ctx.PCC.setData(DATA);
+  ctx.PCC.setData(historical ? DATA : CURRENT);
+  if (!historical) ctx.PCC.setTiers(null, undefined, MODERN);
   return ctx;
 }
 
+function loadCalc(src) {
+  const burst = src === BASE_CALC_SRC ? '' : ',buildBossBurstPool,selectBurst736';
+  const ctx = loadCustomEng(src, `G.__INT={bossModeCfg,compileAlly,engLethalMoves${burst}};`);
+  return { C: ctx.PCC, INT: ctx.__INT, ctx };
+}
+
 function makeSynthSnap(dexShiny = [], extra = {}) {
-  return { seed: { id: 'syn504', since: 1 }, dexShiny, dexCaught: [], mons: [], story: { chapter: 0, unlocked: 100, badges: [] }, ...extra };
+  return { ...MODERN, seed: { id: 'syn504', since: 1 }, dexShiny, dexCaught: [], mons: [], story: { chapter: 0, unlocked: 100, badges: [] }, ...extra };
 }
 
 // Deterministic official Adventure battle runner (returns winRate, meanNormDmg, meanCounterDmg, meanBurstDmg, meanTurns)
 function runOfficialBattles({ setupState, setupBattle, trials = 300, seedBase = 50401 }) {
   let wins = 0, totalTurns = 0, normDmg = 0, normHits = 0, firstNormDmg = 0, firstNormHits = 0, cntDmg = 0, cntHits = 0, bstDmg = 0, bstHits = 0;
   let allyActs = 0, foeActs = 0;
-  const origRand = Math.random;
   for (let i = 0; i < trials; i++) {
     const st = APP.Game.freshState();
+    st.trainer = { ...st.trainer, id: 'syn504', since: 1 };
     let turns = 0, won = false, sawFirstNorm = false;
     try {
       APP.Game.sandbox(st, () => {
         APP.Adventure.ensure();
         setupState(st);
-        const dice = APP.Game.awayDice(seedBase + i);
-        Math.random = dice;
+        dice = APP.Game.awayDice(seedBase + i);
         APP.Game.setDice(dice);
         setupBattle(st);
+        assert.ok(st.adv.battle, `battle did not start: ${seedBase + i}`);
         for (let step = 0; step < 5000; step++) {
           const evs = APP.Adventure.step();
           for (const ev of evs) {
@@ -122,9 +97,10 @@ function runOfficialBattles({ setupState, setupBattle, trials = 300, seedBase = 
           if (b) turns = Math.max(turns, b.turn || 0);
           else break;
         }
+        assert.ok(!st.adv.battle, `battle did not finish: ${seedBase + i}`);
       });
     } finally {
-      Math.random = origRand;
+      dice = null;
       APP.Game.setDice(null);
       APP.DAYTIME.force(null);
       APP.WEATHER.force(null);
@@ -166,8 +142,9 @@ check('T2-E1-all-10-chapters', () => {
   const teamR0 = [145, 243, 644, 642, 462, 135].map((id, k) => ({ u: 'm' + k, i: id, l: 100, r: 0, s: false }));
   const teamR3 = [145, 243, 644, 642, 462, 135].map((id, k) => ({ u: 'm' + k, i: id, l: 100, r: 3, s: false }));
   const shPolluted = FIX.C.shinyCtx(makeSynthSnap([], { bossWeather: Object.fromEntries(APP.MegaChapters.RAIDS.map(r => [r.mega, 'sun'])) }));
-  FIX.C.setTiers(null);
+  FIX.C.setTiers(null, undefined, MODERN);
 
+  assert.equal(APP.MegaChapters.RAIDS.length, 10);
   for (const team of [teamR0, teamR3]) {
     for (const r of APP.MegaChapters.RAIDS) {
       const cfg = FIX.INT.bossModeCfg(r.mega, FIX.C.bossIdx(r.mega), team, null, shPolluted);
@@ -212,7 +189,7 @@ check('T3-E1-battle-parity', () => {
   const shBase = BASE.C.shinyCtx(makeSynthSnap());
   const shFix = FIX.C.shinyCtx(makeSynthSnap());
   BASE.C.setTiers(null);
-  FIX.C.setTiers(null);
+  FIX.C.setTiers(null, undefined, MODERN);
 
   const baseCfg = BASE.INT.bossModeCfg(70801, BASE.C.bossIdx(70801), team70801, null, shBase);
   const fixCfg = FIX.INT.bossModeCfg(70801, FIX.C.bossIdx(70801), team70801, null, shFix);
@@ -220,16 +197,23 @@ check('T3-E1-battle-parity', () => {
   const fixAl0 = FIX.INT.compileAlly(team70801[0], shFix, fixCfg);
   const baseZapMid = Math.round(Math.floor(baseAl0.bBest[0].base * 0.925) * baseCfg.pwr);
   const fixZapMid = Math.round(Math.floor(fixAl0.bBest[0].base * 0.925) * fixCfg.normPwr);
-  const appZapMid = Math.round(Math.floor(fixAl0.bBest[0].base * 0.925) * (0.85 * 0.6));
+  const chapter = APP.MegaChapters.RAIDS.find(r => r.mega === 70801);
+  const power = APP.MegaChapters.knobs(chapter.key).power;
+  const wild = APP.CONFIG.ENEMY_DAMAGE.wild;
+  const appZapMid = Math.round(Math.floor(fixAl0.bBest[0].base * 0.925) * (wild * power));
   assert.equal(fixZapMid, appZapMid, 'Zapdos normal-turn median damage exact match');
-  assert.ok(baseZapMid > appZapMid * 1.15, 'base had +17.6% normal-turn error');
+  const scaledBase = Math.round(Math.floor(baseAl0.bBest[0].base * 0.925) * (wild * baseCfg.pwr));
+  assert.ok(baseZapMid > scaledBase * 1.15, 'base omitted wild scaling at its own power');
 
   // Counter & Burst must still use 1.0*pwr (NOT 0.85*pwr)!
-  const fixCntMid = Math.round(Math.floor(fixAl0.bCnt[0].base * 0.925) * (fixCfg.pwr * 0.3));
-  const fixBstMid = Math.round(Math.floor(fixAl0.bBst[0].base * 0.925) * fixCfg.pwr);
-  assert.equal(fixCfg.pwr, 0.6);
-  assert.equal(fixCfg.normPwr, 0.51);
-  assert.ok(fixCntMid > 0 && fixBstMid > 0);
+  assert.equal(fixCfg.pwr, power);
+  assert.equal(fixCfg.normPwr, wild * power);
+  const allies = [fixAl0];
+  const pool = FIX.INT.buildBossBurstPool(fixCfg, allies);
+  const burst = FIX.INT.selectBurst736(allies, 1, pool, [0], 1, 0, [fixAl0.maxHp], [0], 0, fixCfg.bMaxHp, fixCfg.bMaxHp);
+  const expected = (move, scale) => move.base * 0.925 * (1 + APP.CONFIG.CRIT_CHANCE * (APP.CONFIG.CRIT_MULT - 1)) * scale;
+  const expectedCnt = expected(fixAl0.bCnt[0], fixCfg.pwr * APP.CONFIG.LEGEND_ZONE.COUNTER);
+  const expectedBst = expected(burst.specs[0], fixCfg.pwr * APP.CONFIG.LEGEND_ZONE.BURST);
 
   // Stronger team on #70801 (Lv100 R0 counters -> sensitive mid-band win rate + normal-turn dmg check)
   const midTeam = [644, 243, 145, 642, 462, 465].map((id, k) => ({ u: 'e' + k, i: id, l: 100, r: 0, s: false }));
@@ -282,7 +266,9 @@ check('T3-E1-battle-parity', () => {
       APP.Game.healTeam();
     }
   });
-  const fixZapExp = fixAl0.bBest[0].base * 0.925 * (1 + 0.5 / 24) * fixCfg.normPwr;
+  const fixZapExp = expected(fixAl0.bBest[0], fixCfg.normPwr);
+  assert.ok(app1v1.cntHits > 80 && Math.abs(expectedCnt / app1v1.meanCntDmg - 1) < 0.05, 'counter damage uses static power');
+  assert.ok(app1v1.bstHits > 80 && Math.abs(expectedBst / app1v1.meanBstDmg - 1) < 0.05, 'burst damage uses static power');
   assert.ok(fixWin.win > baseWin.win, `70801 fix win (${fixWin.win.toFixed(3)}) > base (${baseWin.win.toFixed(3)})`);
   assert.ok(Math.abs(fixWin.win - app70801.winRate) < 0.08, `70801 winRate parity: fix=${fixWin.win.toFixed(3)} vs app=${app70801.winRate.toFixed(3)}`);
   assert.ok(app1v1.firstNormHits > 80 && Math.abs(fixZapExp / app1v1.meanFirstNormDmg - 1) < 0.03,
@@ -295,12 +281,13 @@ check('T3-E1-battle-parity', () => {
 // =========================================================================
 check('T4-E2-all-8-roamers-modes', () => {
   const roamIds = [243, 244, 245, 380, 381, 481, 641, 642];
+  assert.deepEqual(Array.from(APP.LegendZones.ROAM_ZONES, z => z.id).sort((a, b) => a - b), roamIds);
   const teamR3 = [248, 635, 212, 461, 442, 553].map((id, k) => ({ u: 'r' + k, i: id, l: 100, r: 3, s: false }));
   const shRain = FIX.C.shinyCtx(makeSynthSnap([], { bossWeather: Object.fromEntries(roamIds.map(id => [id, 'rain'])) }));
 
   for (const id of roamIds) {
     // A) Normal / Wild Roamer (tier=0)
-    FIX.C.setTiers(null);
+    FIX.C.setTiers(null, undefined, MODERN);
     const wCfg = FIX.INT.bossModeCfg(id, FIX.C.bossIdx(id), teamR3, null, shRain);
     let appWildHp = 0;
     APP.Game.sandbox(APP.Game.freshState(), () => {
@@ -321,7 +308,7 @@ check('T4-E2-all-8-roamers-modes', () => {
     assert.equal(wCfg.weather, expWildWx, `Roamer #${id} wild weather=${expWildWx}`);
 
     // B) Elite T1..T5 & Chroma (inside LegendZones ROAM_ZONES)
-    for (const [tier, chroma] of [[1, false], [3, false], [5, false], [5, true]]) {
+    for (const [tier, chroma] of [[1, false], [2, false], [3, false], [4, false], [5, false], [5, true]]) {
       assert.equal(FIX.C.setBattleMode(id, tier, chroma), true);
       const eCfg = FIX.INT.bossModeCfg(id, FIX.C.bossIdx(id), teamR3, null, shRain);
       const ek = APP.LegendZones.eliteKnobs(id, id, tier, chroma);
@@ -330,7 +317,9 @@ check('T4-E2-all-8-roamers-modes', () => {
         APP.Adventure.ensure();
         APP.Game.S.adv.zone = { id, foe: id, level: 100, back: 0, elite: tier, ...(chroma ? { chroma: 2 } : {}) };
         const foe = APP.Game.makeMon(id, 100, { shiny: chroma });
-        foe.rank = chroma ? 5 : tier;
+        foe.foe = true;
+        if (chroma) foe.sb = APP.CONFIG.ELITE.CHROMA.STAT * 100;
+        foe.rank = foe.elite = tier;
         foe.hpMult = 4.5 * ek.hp;
         appEliteHp = APP.Game.maxHp(foe);
       });
@@ -348,8 +337,8 @@ check('T4-E2-all-8-roamers-modes', () => {
       assert.equal(eCfg.weather, expEliteWx, `Roamer #${id} E${tier} weather=${expEliteWx}`);
     }
   }
-  FIX.C.setTiers(null);
-  return '8/8 Roamers x5 modes (wild + E1/E3/E5/Chroma) bit-exact HP/pwr/normPwr/ss/isZone/weather';
+  FIX.C.setTiers(null, undefined, MODERN);
+  return '8/8 Roamers x7 modes (wild + E1..E5/Chroma) bit-exact HP/pwr/normPwr/ss/isZone/weather';
 });
 
 // =========================================================================
@@ -362,7 +351,7 @@ check('T5-E2-battle-parity', () => {
   const shBase = BASE.C.shinyCtx(makeSynthSnap());
   const shFix = FIX.C.shinyCtx(makeSynthSnap());
   BASE.C.setTiers(null);
-  FIX.C.setTiers(null);
+  FIX.C.setTiers(null, undefined, MODERN);
 
   // 5a) Exact combat503 E2 team on #481: base was win=0.395, official=1.000, fix MUST be ~1.000 & hp=13365 & aura=1!
   const base481 = BASE.C.bossWin(481, team481, shBase, 400, { trialSeed: 50312 });
@@ -372,7 +361,7 @@ check('T5-E2-battle-parity', () => {
   assert.equal(fix481.trial.aura, 1, 'fix 481 wild trial.aura=1');
   assert.ok(fix481.win > 0.98, `fix 481 wild win=${fix481.win}`);
 
-  // 5b) Mid-band wild roamer #481 (Lv72 team) vs official wild roamer
+  // 5b) Mid-band wild roamer #481 (Lv95 team) vs official wild roamer
   const fix481Mid = FIX.C.bossWin(481, team481Mid, shFix, 600, { trialSeed: 50421 });
   const app481Mid = runOfficialBattles({
     trials: 250, seedBase: 50421,
@@ -409,7 +398,7 @@ check('T5-E2-battle-parity', () => {
     { u: 'e6', i: 553, l: 100, r: 1, s: false }
   ];
   FIX.C.setBattleMode(481, 1, false);
-  const fix481E1 = FIX.C.bossWin(481, eliteTeam481, shFix, 600, { trialSeed: 50422 });
+  const fix481E1 = FIX.C.bossWin(481, eliteTeam481, shFix, 2000, { trialSeed: 50422 });
   const app481E1 = runOfficialBattles({
     trials: 250, seedBase: 50422,
     setupState: st => {
@@ -427,7 +416,7 @@ check('T5-E2-battle-parity', () => {
       APP.Adventure.step(); // calls Ps -> Nt -> Rn(l)
     }
   });
-  FIX.C.setTiers(null);
+  FIX.C.setTiers(null, undefined, MODERN);
   assert.ok(Math.abs(fix481E1.win - app481E1.winRate) < 0.08,
     `#481 Elite T1 parity: fix=${fix481E1.win.toFixed(3)} vs app=${app481E1.winRate.toFixed(3)}`);
   return `#481 combat503 base=${base481.win.toFixed(3)}->fix=${fix481.win.toFixed(3)}; mid wild fix=${fix481Mid.win.toFixed(3)} vs app=${app481Mid.winRate.toFixed(3)}; E1 fix=${fix481E1.win.toFixed(3)} vs app=${app481E1.winRate.toFixed(3)}`;
@@ -521,23 +510,21 @@ check('T6-turn-stall-maxrounds-lockcd-lethal', () => {
   // 6d) Normal attack uses normPwr (0.85x), while burst & counter keep pwr (1.0x)
   const normOnly = runSynth(PATCHED_CALC_SRC, { hp: 10000, allyDmg: 0, bossDmg: 1000, normPwr: 0.51 });
   assert.equal(normOnly.res.win, 0);
-  // Check lethal(true, ...) passes normPwr=0.51 instead of pwr=0.60 on Mega Slowbro #70801
-  FIX.C.setTiers(null);
+  // Use the current chapter power for the lethal threshold and its unscaled control.
+  FIX.C.setTiers(null, undefined, MODERN);
   const sh = FIX.C.shinyCtx(makeSynthSnap());
   const m = { u: 'z1', i: 145, l: 100, r: 0, s: false };
   const cfg70801 = FIX.INT.bossModeCfg(70801, FIX.C.bossIdx(70801), [m], null, sh);
   const al70801 = FIX.INT.compileAlly(m, sh, cfg70801);
-  const lm51 = FIX.INT.engLethalMoves(70801, 100, null, cfg70801.bStats, cfg70801.bTy, al70801.aStats, al70801.aTy, 100, cfg70801.weather, cfg70801.night, null, 0.51, 0);
-  const lm60 = FIX.INT.engLethalMoves(70801, 100, null, cfg70801.bStats, cfg70801.bTy, al70801.aStats, al70801.aTy, 100, cfg70801.weather, cfg70801.night, null, 0.60, 0);
-  // Pick an HP strictly between max minDmg at 0.51 and max minDmg at 0.60
-  const max51 = lm51[lm51.length - 1].minDmg;
-  const max60 = lm60[lm60.length - 1].minDmg;
-  assert.ok(max60 > max51, `lethal threshold differs: 0.51->${max51}, 0.60->${max60}`);
-  const testHp = max51 + 1;
-  assert.equal(al70801.lethal(true, 0, testHp), null, 'enemy lethal uses normPwr=0.51 (not 0.60)');
-  assert.ok(al70801.lethal(true, 0, max51) !== null, 'enemy lethal triggers at normPwr=0.51 threshold');
+  const threshold = scale => FIX.INT.engLethalMoves(70801, 100, null, cfg70801.bStats, cfg70801.bTy,
+    al70801.aStats, al70801.aTy, 100, cfg70801.weather, cfg70801.night, null, scale, 0).at(-1).minDmg;
+  const full = threshold(cfg70801.pwr);
+  const scaled = threshold(cfg70801.pwr * APP.CONFIG.ENEMY_DAMAGE.wild);
+  assert.ok(full > scaled, `lethal threshold differs: ${scaled} vs ${full}`);
+  assert.equal(al70801.lethal(true, 0, scaled + 1), null, 'enemy lethal excludes unscaled damage');
+  assert.ok(al70801.lethal(true, 0, scaled), 'enemy lethal triggers at scaled threshold');
 
-  return `pureStall ${basePure.allyCalls}->${fixPure.allyCalls}(app=${appPureStall.allyActs}), maxRounds ${baseMax.allyCalls}->${fixMax.allyCalls}(app=${appMaxRounds.allyActs}), OHKO turns=${fixOhko.res.trial.meanTurns}, lethal threshold=${max51} vs ${max60}`;
+  return `pureStall ${basePure.allyCalls}->${fixPure.allyCalls}(app=${appPureStall.allyActs}), maxRounds ${baseMax.allyCalls}->${fixMax.allyCalls}(app=${appMaxRounds.allyActs}), OHKO turns=${fixOhko.res.trial.meanTurns}, lethal threshold=${scaled} vs ${full}`;
 });
 
 // =========================================================================
@@ -565,30 +552,30 @@ check('T7-isolation-no-cross-bleed', () => {
   // Run warm polluted engine vs fresh cold engine across every mode transition
   const warm = loadCalc(PATCHED_CALC_SRC);
   const scenarios = [
-    ['481-wild-noctx', () => { warm.C.setTiers(null); return warm.C.bossWin(481, teamMix, shNone, 64, { trialSeed: 701 }); },
-      cold => { cold.C.setTiers(null); return cold.C.bossWin(481, teamMix, shNone, 64, { trialSeed: 701 }); }],
-    ['481-wild-empty', () => { warm.C.setTiers(null); return warm.C.bossWin(481, teamMix, shEmpty, 64, { trialSeed: 701 }); },
-      cold => { cold.C.setTiers(null); return cold.C.bossWin(481, teamMix, shEmpty, 64, { trialSeed: 701 }); }],
-    ['481-wild-rain-night', () => { warm.C.setTiers(null); return warm.C.bossWin(481, teamMix, shNightRain, 64, { trialSeed: 701 }); },
-      cold => { cold.C.setTiers(null); return cold.C.bossWin(481, teamMix, shNightRain, 64, { trialSeed: 701 }); }],
+    ['481-wild-noctx', () => { warm.C.setTiers(null, undefined, MODERN); return warm.C.bossWin(481, teamMix, shNone, 64, { trialSeed: 701 }); },
+      cold => { cold.C.setTiers(null, undefined, MODERN); return cold.C.bossWin(481, teamMix, shNone, 64, { trialSeed: 701 }); }],
+    ['481-wild-empty', () => { warm.C.setTiers(null, undefined, MODERN); return warm.C.bossWin(481, teamMix, shEmpty, 64, { trialSeed: 701 }); },
+      cold => { cold.C.setTiers(null, undefined, MODERN); return cold.C.bossWin(481, teamMix, shEmpty, 64, { trialSeed: 701 }); }],
+    ['481-wild-rain-night', () => { warm.C.setTiers(null, undefined, MODERN); return warm.C.bossWin(481, teamMix, shNightRain, 64, { trialSeed: 701 }); },
+      cold => { cold.C.setTiers(null, undefined, MODERN); return cold.C.bossWin(481, teamMix, shNightRain, 64, { trialSeed: 701 }); }],
     ['481-E1-rain-night', () => { warm.C.setBattleMode(481, 1, false); return warm.C.bossWin(481, teamMix, shNightRain, 64, { trialSeed: 701 }); },
       cold => { cold.C.setBattleMode(481, 1, false); return cold.C.bossWin(481, teamMix, shNightRain, 64, { trialSeed: 701 }); }],
     ['481-E5-chroma', () => { warm.C.setBattleMode(481, 5, true); return warm.C.bossWin(481, teamMix, shNightRain, 64, { trialSeed: 701 }); },
       cold => { cold.C.setBattleMode(481, 5, true); return cold.C.bossWin(481, teamMix, shNightRain, 64, { trialSeed: 701 }); }],
     ['481-back-to-wild', () => { warm.C.setBattleMode(481, 0, false); return warm.C.bossWin(481, teamMix, shDayClear, 64, { trialSeed: 701 }); },
       cold => { cold.C.setBattleMode(481, 0, false); return cold.C.bossWin(481, teamMix, shDayClear, 64, { trialSeed: 701 }); }],
-    ['70801-mc-noctx', () => { warm.C.setTiers(null); return warm.C.bossWin(70801, teamMix, shNone, 64, { trialSeed: 702 }); },
-      cold => { cold.C.setTiers(null); return cold.C.bossWin(70801, teamMix, shNone, 64, { trialSeed: 702 }); }],
-    ['70801-mc-polluted', () => { warm.C.setTiers(null); return warm.C.bossWin(70801, teamMix, shNightRain, 64, { trialSeed: 702 }); },
-      cold => { cold.C.setTiers(null); return cold.C.bossWin(70801, teamMix, shNightRain, 64, { trialSeed: 702 }); }],
-    ['74481-mc-indoor', () => { warm.C.setTiers(null); return warm.C.bossWin(74481, teamMix, shNightRain, 64, { trialSeed: 703 }); },
-      cold => { cold.C.setTiers(null); return cold.C.bossWin(74481, teamMix, shNightRain, 64, { trialSeed: 703 }); }],
+    ['70801-mc-noctx', () => { warm.C.setTiers(null, undefined, MODERN); return warm.C.bossWin(70801, teamMix, shNone, 64, { trialSeed: 702 }); },
+      cold => { cold.C.setTiers(null, undefined, MODERN); return cold.C.bossWin(70801, teamMix, shNone, 64, { trialSeed: 702 }); }],
+    ['70801-mc-polluted', () => { warm.C.setTiers(null, undefined, MODERN); return warm.C.bossWin(70801, teamMix, shNightRain, 64, { trialSeed: 702 }); },
+      cold => { cold.C.setTiers(null, undefined, MODERN); return cold.C.bossWin(70801, teamMix, shNightRain, 64, { trialSeed: 702 }); }],
+    ['74481-mc-indoor', () => { warm.C.setTiers(null, undefined, MODERN); return warm.C.bossWin(74481, teamMix, shNightRain, 64, { trialSeed: 703 }); },
+      cold => { cold.C.setTiers(null, undefined, MODERN); return cold.C.bossWin(74481, teamMix, shNightRain, 64, { trialSeed: 703 }); }],
     ['150-normal-vs-E1', () => { warm.C.setBattleMode(150, 1, false); return warm.C.bossWin(150, teamMix, shDayClear, 64, { trialSeed: 704 }); },
       cold => { cold.C.setBattleMode(150, 1, false); return cold.C.bossWin(150, teamMix, shDayClear, 64, { trialSeed: 704 }); }],
-    ['150-back-normal', () => { warm.C.setTiers(null); return warm.C.bossWin(150, teamMix, shNone, 64, { trialSeed: 704 }); },
-      cold => { cold.C.setTiers(null); return cold.C.bossWin(150, teamMix, shNone, 64, { trialSeed: 704 }); }],
-    ['25-daily-noctx', () => { warm.C.setTiers(null); return warm.C.bossWin(25, teamMix, shNone, 64, { daily472: true, trialSeed: 705 }); },
-      cold => { cold.C.setTiers(null); return cold.C.bossWin(25, teamMix, shNone, 64, { daily472: true, trialSeed: 705 }); }]
+    ['150-back-normal', () => { warm.C.setTiers(null, undefined, MODERN); return warm.C.bossWin(150, teamMix, shNone, 64, { trialSeed: 704 }); },
+      cold => { cold.C.setTiers(null, undefined, MODERN); return cold.C.bossWin(150, teamMix, shNone, 64, { trialSeed: 704 }); }],
+    ['25-daily-noctx', () => { warm.C.setTiers(null, undefined, MODERN); return warm.C.bossWin(25, teamMix, shNone, 64, { daily472: true, trialSeed: 705 }); },
+      cold => { cold.C.setTiers(null, undefined, MODERN); return cold.C.bossWin(25, teamMix, shNone, 64, { daily472: true, trialSeed: 705 }); }]
   ];
 
   const out = {};
@@ -609,7 +596,7 @@ check('T7-isolation-no-cross-bleed', () => {
   assert.equal(out['70801-mc-polluted'].trial.weather, 'rain');
   assert.equal(out['74481-mc-indoor'].trial.weather, null);
   // Verify 481 wild with rain vs clear has different cfg.weather while 481 E1 ignores rain
-  warm.C.setTiers(null);
+  warm.C.setTiers(null, undefined, MODERN);
   const cfg481WildRain = warm.INT.bossModeCfg(481, warm.C.bossIdx(481), teamMix, null, shNightRain);
   const cfg481WildNone = warm.INT.bossModeCfg(481, warm.C.bossIdx(481), teamMix, null, null);
   assert.equal(cfg481WildRain.weather, 'rain');
@@ -635,30 +622,65 @@ check('T8-non-regression', () => {
   const shFix = FIX.C.shinyCtx(makeSynthSnap());
   const shBase = BASE.C.shinyCtx(makeSynthSnap());
 
-  // #150 Mewtwo normal & Elite T1
-  FIX.C.setTiers(null); BASE.C.setTiers(null);
-  const m150Base = BASE.C.bossWin(150, team, shBase, 400, { trialSeed: 50301 });
-  const m150Fix = FIX.C.bossWin(150, team, shFix, 400, { trialSeed: 50301 });
-  assert.equal(m150Fix.trial.hp, m150Base.trial.hp, '#150 normal HP unchanged');
-  assert.equal(m150Fix.win, m150Base.win, '#150 normal win identical (non-stall battle)');
-
-  // #73831 Primal Groudon (mg:1)
-  const gBase = BASE.C.bossWin(73831, [team[0]], shBase, 200, { trialSeed: 50481 });
-  const gFix = FIX.C.bossWin(73831, [team[0]], shFix, 200, { trialSeed: 50481 });
-  assert.equal(gFix.trial.hp, gBase.trial.hp, '#73831 mg HP unchanged');
-  assert.equal(gFix.win, gBase.win, '#73831 mg win unchanged');
+  // 0.6.401 changes these encounters. Check the game-created enemy and
+  // full sample against the current client; keep the old controls separate.
+  FIX.C.setTiers(null, undefined, MODERN); BASE.C.setTiers(null);
+  for (const [id, tier, roster, trials, seedBase, oldHp, oldWins] of [
+    [150, 0, team, 400, 50301, 19163, 398],
+    [73831, 1, [team[0]], 200, 50481, 18022, 0]
+  ]) {
+    const prior = BASE.C.bossWin(id, roster, shBase, trials, { trialSeed: seedBase });
+    assert.deepEqual([prior.trial.hp, prior.trial.wins], [oldHp, oldWins], `#${id} historical control`);
+    const current = FIX.C.bossWin(id, roster, shFix, trials, { trialSeed: seedBase });
+    const zone = APP.LegendZones.get(id);
+    const app = runOfficialBattles({
+      trials, seedBase,
+      setupState: st => {
+        st.mons = roster.map(m => ({ uid: m.u, id: m.i, level: m.l, rank: m.r, shiny: m.s, xp: 0 }));
+        st.team = roster.map(m => m.u); st.road = st.team.slice();
+        if (zone.mega) st.elite = { [id]: { t: 0, mc: { caught: true } } };
+      },
+      setupBattle: st => {
+        st.adv.zone = { id, foe: id, level: 100, back: 0, elite: tier };
+        st.adv.nodes = [{ name: zone.zone, bg: zone.bg, weather: zone.weather, type: 'static', id, level: 100, zone: id, elite: tier }];
+        st.adv.node = 0;
+        APP.Game.healTeam();
+        // Pin weekly availability only for entry. Keep native eligibility and combat.
+        const gone = APP.MegaRaid.gone;
+        try {
+          if (zone.mega) APP.MegaRaid.gone = () => false;
+          APP.Adventure.step();
+        } finally {
+          APP.MegaRaid.gone = gone;
+        }
+        const enemy = st.adv.battle?.enemies[0];
+        assert.equal(enemy?.id, id);
+        assert.equal(current.trial.hp, APP.Game.maxHp(enemy), `#${id} HP`);
+      }
+    });
+    assert.equal(current.trial.n, trials);
+    assert.ok(Math.abs(current.win - app.winRate) < 0.08, `#${id} win: ${current.win} vs ${app.winRate}`);
+  }
 
   // #64901 Genesect Burn Drive Chroma
   BASE.C.setBattleMode(64901, 5, true); FIX.C.setBattleMode(64901, 5, true);
   const dBase = BASE.INT.bossModeCfg(64901, BASE.C.bossIdx(64901), team, null, shBase);
   const dFix = FIX.INT.bossModeCfg(64901, FIX.C.bossIdx(64901), team, null, shFix);
-  assert.equal(dFix.bMaxHp, dBase.bMaxHp);
-  assert.equal(dFix.pwr, dBase.pwr);
+  assert.deepEqual([dBase.bMaxHp, dBase.pwr], [32183, 2.16], 'historical drive control');
+  const drive = APP.LegendZones.eliteKnobs(64901, 64901, 5, true);
+  APP.Game.sandbox(APP.Game.freshState(), () => {
+    APP.Adventure.ensure();
+    APP.Game.S.adv.zone = { id: 64901, foe: 64901, elite: 5, chroma: 2 };
+    const foe = APP.Game.makeMon(64901, 100, { shiny: true });
+    Object.assign(foe, { foe: true, rank: 5, elite: 5, sb: APP.CONFIG.ELITE.CHROMA.STAT * 100, hpMult: 4.5 * drive.hp });
+    assert.equal(dFix.bMaxHp, APP.Game.maxHp(foe));
+  });
+  assert.equal(dFix.pwr, drive.power);
   assert.equal(dFix.normPwr, dFix.pwr);
   assert.equal(dFix.bShiny, true);
 
   // #25 Daily Raid (static 1.0x, shiny=true, ss=1.1, weather='storm', raidTypes=['electric'])
-  FIX.C.setTiers(null); BASE.C.setTiers(null);
+  FIX.C.setTiers(null, undefined, MODERN); BASE.C.setTiers(null);
   const rBase = BASE.INT.bossModeCfg(25, -1, team, { daily472: true }, shBase);
   const rFix = FIX.INT.bossModeCfg(25, -1, team, { daily472: true }, shFix);
   assert.equal(rFix.bMaxHp, rBase.bMaxHp);
@@ -669,7 +691,7 @@ check('T8-non-regression', () => {
   assert.deepEqual(rFix.raidTypes, ['electric']);
   assert.equal(rFix.isWild, false);
 
-  return '#150, #73831, #64901 Chroma, #25 Daily all match baseline exactly';
+  return '#150, #73831, #64901 Chroma match 0.6.401; #25 Daily unchanged';
 });
 
 console.log(`\n=== ZONES504 SUMMARY: ${passed}/${passed + failed} PASS ===`);
