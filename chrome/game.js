@@ -2697,10 +2697,35 @@ function profileSnapshot185(view){
   }
   let reopen691=null;
   function revealRank691(card){
+    // The native 500 ms refresh can land between pressing and releasing
+    // Rank. Keep that card still, including a reveal queued for this frame.
+    if(active?.keepRankPosition)return;
     rawFrame588(()=>{
-      if(active?.card===card&&card.isConnected&&!active.job&&!active.hold)
+      if(active?.card===card&&card.isConnected&&!active.job&&!active.hold&&!active.keepRankPosition)
         card.querySelector('.rk-btn')?.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
     });
+  }
+  function holdRankPosition693(view){
+    view.keepRankPosition=true;
+    // On tall displays the native actions also make the centered card grow
+    // upwards. Use the same temporary height limit as a held candy button.
+    const modal=view.card.closest('.mon-modal');
+    if(!modal||view.hold||view.releaseRankPress||view.card.querySelector('.rk-btn'))return;
+    const controller=new AbortController();
+    modal.style.setProperty('--pcp-feed-height',modal.offsetHeight+'px');
+    const release=view.releaseRankPress=()=>{
+      controller.abort();
+      view.releaseRankPress=null;
+      if(!view.hold)modal.style.removeProperty('--pcp-feed-height');
+    };
+    // A touch click is hit-tested after pointerup. Keep the same layout
+    // through that click without capturing the pointer or synthesizing one.
+    onGlobal588(window,'pointerup',()=>rawFrame588(()=>{
+      if(view.releaseRankPress===release)release();
+    }),{capture:true,once:true,passive:true,signal:controller.signal});
+    for(const ev of ['pointercancel','pointerdown','pagehide','pcp-interrupt200'])
+      onGlobal588(window,ev,release,{capture:true,passive:true,signal:controller.signal});
+    onGlobal588(window,'blur',release,{signal:controller.signal});
   }
   function verifyRank680(view){
     const {card,member:m,owner}=view;
@@ -3515,6 +3540,7 @@ function profileSnapshot185(view){
   }
   function detach(){
     cancelRank698(active);
+    active?.releaseRankPress?.();
     finish503(active);active?.row.remove();
     stopHold(active);
     active?.candiesEl.removeEventListener('pointerdown',startHold,true);
@@ -3645,6 +3671,7 @@ function profileSnapshot185(view){
     };
     action.onpointerdown=e=>{
       if(!e.isTrusted||!e.isPrimary||e.button!==0||view!==active)return;
+      if(action.dataset.state==='rank'&&!action.disabled)holdRankPosition693(view);
       if(view.job?.promoting){view.cancelTap636=false;return}
       view.cancelTap636=!!view.job;
       if(view.cancelTap636)finish503(view,'已取消');

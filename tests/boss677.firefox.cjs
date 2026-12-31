@@ -22,7 +22,9 @@ async function test(){
   await new Promise((ok,no)=>server.once('error',no).listen(0,'127.0.0.1',ok));
   const {port}=server.address();
   await new Promise(ok=>server.close(ok));
-  const body=document677({mode,retry:has('retry'),packed:has('packed'),runtime:has('keep'),live:has('keep'),chroma:has('shiny'),berry:has('berry'),midPity:has('mid'),plain:has('plain')});
+  const flow=has('flow693')?require('./flow693.live.cjs'):null;
+  if(flow)assert(has('keep')&&!has('shiny')&&!has('field'));
+  const body=document677({mode,retry:has('retry'),packed:has('packed'),runtime:has('keep'),live:has('keep'),chroma:has('shiny'),berry:has('berry'),midPity:has('mid'),plain:has('plain')},flow?.prepare);
   const profile=fs.mkdtempSync(path.join(root,'gecko-'));
   const prefs={'network.proxy.type':1,'network.proxy.http':'127.0.0.1','network.proxy.http_port':9,
     'network.proxy.ssl':'127.0.0.1','network.proxy.ssl_port':9,'network.proxy.no_proxies_on':'localhost, 127.0.0.1',
@@ -51,7 +53,7 @@ async function test(){
     if(u===host){type='text/html';content=body;loads++}
     else if(u===gameFile){type='text/javascript';content=app}
     else if(u.startsWith(host+'?clock=')){type='text/plain';content=''}
-    else if(/\.(png|svg|webp|gif)$/.test(u)){type='image/png';content=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=','base64')}
+    else if(/\.(png|svg|webp|gif)$/.test(new URL(u).pathname)){type='image/png';content=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=','base64')}
     else return send('network.failRequest',{request});
     await send('network.provideResponse',{request,statusCode:200,headers:[header('Content-Type',type+'; charset=utf-8'),
       header('Cache-Control','no-store'),header('Date',new Date().toUTCString())],
@@ -93,6 +95,8 @@ async function test(){
     const game=(await tabs())[0].context;
     await send('browsingContext.activate',{context:game});
     if(!has('native'))await send('browsingContext.setViewport',{context:game,viewport:{width,height}});
+    if(flow)await send('script.addPreloadScript',{contexts:[game],
+      functionDeclaration:'()=>('+flow.settings+')('+has('fx')+')'});
     await send('browsingContext.navigate',{context:game,url:host,wait:'interactive'});
     if(has('keep')){
       const page=ctx=>({context:ctx,js:expr=>evaluate(ctx,expr),click:expr=>click(ctx,expr),shot:key=>shot(ctx,key)});
@@ -102,7 +106,24 @@ async function test(){
         if(!x)return;
         return page(x.context);
       };
-      await require('./away690.live.cjs')({g:page(game),wait,until,mode,has,find,activate,loads:()=>loads,tag:'firefox-'+width+'-'+mode});
+      const g=page(game),tag='firefox-'+width+'-'+mode;
+      const driver={...g,
+        // BiDi returns typed arrays and key/value pairs, so serialize the
+        // shared flow's plain data inside this isolated fixture.
+        js:async expr=>{
+          const value=await evaluate(game,'JSON.stringify('+expr+')');
+          return value==null?undefined:JSON.parse(value);
+        },
+        mouse:async(type,x,y)=>{
+          const actions=[{type:'pointerMove',x:Math.round(x),y:Math.round(y),duration:0}];
+          if(type!=='mouseMoved')actions.push({type:type==='mousePressed'?'pointerDown':'pointerUp',button:0});
+          await send('input.performActions',{context:game,actions:[{type:'pointer',id:'flow693',parameters:{pointerType:'mouse'},actions}]});
+        }
+      };
+      const session=flow?.open({g:driver,wait,until,tag,loads:()=>loads});
+      if(session)await session.beforeCapture();
+      await require('./away690.live.cjs')({g,wait,until,mode,has,find,activate,loads:()=>loads,tag});
+      if(session)await session.afterCapture();
       assert.equal(failed,'');return;
     }
     const btn='[...document.querySelectorAll("[data-pcp=boss-live] button")].find(e=>e.textContent.includes("筛选"))';

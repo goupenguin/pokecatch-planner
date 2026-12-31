@@ -1,5 +1,6 @@
 'use strict';
 // Run through boss677.chrome.cjs with: keep runtime live first flow693 [script] [tablet|desktop] [fx].
+// Stock Firefox with a temporary XPI: boss677.firefox.cjs keep first flow693 [tablet|desktop] [fx].
 // One temporary, proxy-blocked profile, one load and a single native save.
 const assert=require('node:assert/strict');
 
@@ -48,7 +49,7 @@ function prepare(s,a){
 function open({g,wait,until,tag,loads}){
   const evalPage=(fn,...args)=>g.js('('+fn+')(...'+JSON.stringify(args)+')');
   const check=(fn,label,ms)=>until(()=>evalPage(fn),label,ms);
-  const mouse=(type,x,y)=>g.send('Input.dispatchMouseEvent',{type,x,y,button:'left',buttons:type==='mouseReleased'?0:1,clickCount:1});
+  const mouse=g.mouse||((type,x,y)=>g.send('Input.dispatchMouseEvent',{type,x,y,button:'left',buttons:type==='mouseReleased'?0:1,clickCount:1}));
   const point=async(selector,scroll=true)=>{
     const p=await evalPage((sel,scroll)=>{
       const el=[...document.querySelectorAll(sel)].find(el=>el.offsetWidth&&el.offsetHeight&&!el.disabled);
