@@ -86,7 +86,7 @@ function createHarness() {
   const filtClickSnippet = appSource.slice(listenerStart, listenerEnd);
 
   // Extract the native [data-wperiod] click listener verbatim.
-  const perClickIdx = appSource.indexOf("const tab=e.target.closest('[data-wperiod]');");
+  const perClickIdx = appSource.indexOf("const tab=e.target.closest('[data-wperiod]");
   assert(perClickIdx > 0, '[data-wperiod] listener missing');
   const perStart = appSource.lastIndexOf("document.addEventListener('click',e=>{", perClickIdx);
   const perEnd = appSource.indexOf('\n});', perClickIdx) + 4;
@@ -654,7 +654,7 @@ function makeIdx(monIds = [], dexIds = monIds) {
   api.setState({ SNAP: snapAP0Done, WREG: 'all', WFILT: 'miss', WPERIOD: 0, wildMode: 'all', wildQuery: '', wildEdit: null, delay312: 0 });
   api.wildPanel();
   const jumpBtn = { dataset: { wperiod: '1' } };
-  const jumpEvent = { target: { closest: sel => sel === '[data-wperiod]' ? jumpBtn : null } };
+  const jumpEvent = { target: { closest: sel => sel.split(',').includes('[data-wperiod]') ? jumpBtn : null } };
   for (const fn of listeners.click) fn(jumpEvent);
   assert.equal(api.getState().WPERIOD, 1, 'clicking data-wperiod must advance WPERIOD to 1');
   const htmlAfterJump = api.wildResults();
