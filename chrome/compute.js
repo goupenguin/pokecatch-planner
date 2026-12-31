@@ -1,4 +1,4 @@
-/* 重计算（地下、首领、练级队列）：不碰界面。可在后台（扩展后台）、Web Worker 或页面里运行。
+﻿/* 重计算（地下、首领、练级队列）：不碰界面。可在后台（扩展后台）、Web Worker 或页面里运行。
    只读：输入是存档的副本和攻略数据，输出是纯数据。结果按「输入指纹」缓存，输入没变就不重算。 */
 (function(G){
 'use strict';
@@ -928,7 +928,7 @@ function dispatchDay(snap,roster,shiny,fixed=false,planAt689,lifetime){
     pools.set(stamp,sorted);return sorted;
   }
   // Per-plan caches only. Sequence, order, start and theme are significant.
-  const battles210=new Map(),loot210=new Map();
+  const battles210=new Map(),loot210=new Map(),allSeats762=new WeakSet();
   // The same member can enter thousands of local trials. Keep one compiled
   // actor per immutable member and record the entire field, including losers.
   const fixedMemo=new Map(),fixedSh={...shiny,ugXp123:calc.candyRules(snap),ugActors689:new Map()};
@@ -975,6 +975,7 @@ function dispatchDay(snap,roster,shiny,fixed=false,planAt689,lifetime){
         r=calc.ugFixed252(biome,team,fixedSh,start,snap.seed,under.seq+offset,false,proof);
         if(r){
           results.set(seats,r);
+          if(proof.mask===63)allSeats762.add(r);
           // Only permutations proven to pick the same actor on every tie.
           // The final positional HP trace is always simulated separately.
           for(let j=1;j<6;j++)if(proof.mask&(1<<j)){
@@ -1367,10 +1368,19 @@ function dispatchDay(snap,roster,shiny,fixed=false,planAt689,lifetime){
   // including once-per-day forms. Rank bench players by how they actually
   // fight beside two incumbents, not just by their individual biome rank.
   const options762=[];
+  // Reserve time for the actionable trace, policy, and worker response.
+  // An optional deeper search must never invalidate an already verified day.
+  const finishReserve762=450,searchReserve762=2*finishReserve762;
+  function soft762(reserve=searchReserve762){
+    if(!(deadline&&Date.now()+reserve>=deadline||DL&&checks+4096>=DL))return false;
+    stats762().limited=true;
+    return true;
+  }
   function field762(rows,i,j){
     const team=rows[i].team.concat(rows[j].team);
     const used=new Set(rows.flatMap(r=>r.team.map(dailyKey)));
     if(team.length!==6||used.size!==3*rows.length)return [];
+    const cap=rows.length===2&&rounds>1?(rounds===4?12:10):8;
     const lists=[i,j].map(k=>{
       const row=rows[k],list=[];
       for(const m of pool(row)){
@@ -1384,22 +1394,40 @@ function dispatchDay(snap,roster,shiny,fixed=false,planAt689,lifetime){
       if(m&&!used.has(dailyKey(m))){team.push(m);used.add(dailyKey(m))}
     };
     const all=new Set(lists.flat());
-    if(all.size<=2){all.forEach(add);return team}
+    if(rows.length===2&&cap>8){
+      // Also consider the other revealed bays if only two tickets remain.
+      for(const bay of bays){
+        const b=under.next?.[bay];
+        if(b&&!under.slots?.some(x=>x.bay===bay))for(const m of pool({b,bay,odds:{[b]:1}})){
+          if(!used.has(dailyKey(m)))all.add(m);
+          if(all.size>=cap)break;
+        }
+      }
+    }
+    if(all.size<=cap-6){all.forEach(add);return team}
+    const ranks=[];
     for(const [h,k] of [i,j].entries()){
       const row=rows[k];
-      let best=null;
+      const ranked=[];
       for(const m of lists[h]){
-        if(used.has(dailyKey(m))||late())continue;
+        if(late()||soft762())return [];
+        let best=null;
         for(let x=0;x<3;x++){
           const party=row.team.slice();party[x]=m;
           if(!legal(row,party))continue;
           const f=score(row,party,6,row.start,137);
           if(!best||f.value>best.value||f.value===best.value&&f.floor>best.floor)best={m,...f};
         }
+        if(best)ranked.push(best);
       }
-      add(best?.m);
+      ranked.sort((a,b)=>b.value-a.value||b.floor-a.floor);
+      ranks.push(ranked);
     }
-    for(const m of all)if(team.length<8)add(m);
+    while(team.length<cap&&ranks.some(rank=>rank.length))for(const rank of ranks){
+      while(rank.length&&used.has(dailyKey(rank[0].m)))rank.shift();
+      if(team.length<cap)add(rank.shift()?.m);
+    }
+    for(const m of all)if(team.length<cap)add(m);
     return team;
   }
   function triples762(field,bay){
@@ -1413,10 +1441,9 @@ function dispatchDay(snap,roster,shiny,fixed=false,planAt689,lifetime){
   function stats762(){
     return search.pairs762??={groups:0,tested:0,replayed:0,wins:0};
   }
-  // Pair search may change the composition of two departures, but it must
-  // never silently discard a friend loan that was already part of the plan.
-  // Keep the count stable while comparing alternatives.  The UID fallback
-  // covers synthetic friend cards before their `borrowed` flag is attached.
+  // Keep already selected friend loans while evaluating owned-team swaps.
+  // A friend directory can exist before any loan is available, so it must not
+  // disable local pairing search.
   const borrowed762=m=>!!(m?.borrowed||m?.lent||/^(?:f:|f-|rl-|npc\d*:|lend440-)/.test(String(m?.u??m?.uid??'')));
   const borrowedCount762=rows=>rows.reduce((n,r)=>n+(r.team||[]).filter(borrowed762).length,0);
   const borrowedAvailable762=rows=>{
@@ -1424,7 +1451,6 @@ function dispatchDay(snap,roster,shiny,fixed=false,planAt689,lifetime){
     for(const r of rows)for(const m of pool(r))if(borrowed762(m))ids.add(dailyKey(m));
     return Math.min(3,ids.size);
   };
-  const hasBorrowed762=rows=>rows.some(r=>/(?:"u"\s*:\s*"(?:f:|f-|rl-|npc\d*:|lend440-)|"uid"\s*:\s*"(?:f:|f-|rl-|npc\d*:|lend440-))/.test(JSON.stringify(r.team||[]))||(r.team||[]).some(borrowed762));
   // Compare only complete, timed itineraries. The detailed backups never
   // participate in a launch. A new snapshot always has to be re-planned.
   function remember762(rows,value,miss){
@@ -1971,15 +1997,8 @@ function dispatchDay(snap,roster,shiny,fixed=false,planAt689,lifetime){
       knownBatch745();
       // On revealed caves, pair the disjoint trios by bitmask. Each fight
       // depends on its own departure index and start. Reprice the second
-      // trip after the first trip and all intervening plate draws. Fixed
-      // local routes are resolved by the later friend-loan pass, so keep
-      // their original team order intact before that pass can choose loans.
-      // Early local saves reach this worker before the page has attached the
-      // friend directory. Leave their base route alone so the loan resolver
-      // can still place all eligible guests. Mature local saves carry the
-      // explicit marker, while the independent solver keeps its old coverage.
-      const pairEligible762=!snap.localUnder689||(!snap.ugLoanAware&&Number(snap.story?.chapter||0)>0);
-      if(rounds&&width>=2&&!late()&&pairEligible762&&!hasBorrowed762(winner.rows)){
+      // trip after the first trip and all intervening plate draws.
+      if(rounds&&width>=2&&!soft762()&&!late()){
         const stats=stats762(),initial=winner;
         const head=winner.rows.findIndex(r=>r.wave);
         const size=Math.min(width,head<0?n:head);
@@ -1987,35 +2006,45 @@ function dispatchDay(snap,roster,shiny,fixed=false,planAt689,lifetime){
         for(let gap=1;gap<size;gap++)for(let i=0;i+gap<size;i++)pairs.push([i,i+gap]);
         if(!pairs.length&&n===2)pairs.push([0,1]);
         remember762(winner.rows,winner.scheduled,winner.miss);
-        const byRank=(a,b)=>cmp(a,b);
-        function pair(i,j){
-          const rows=winner.rows,first=rows[i],last=rows[j];
-          const borrowedBefore=Math.max(borrowedCount762(rows),borrowedAvailable762(rows));
-          const field=field762(rows,i,j);
-          if(field.length<6||late())return;
-          stats.groups++;
-          const table=new Map(),triples=new Map(),middle=new Map();
-          const dest=bay=>({bay,b:under.next[bay],odds:weights([under.next[bay]])});
-          const starts=unlockedStarts.length===1||n===2||rounds>1?unlockedStarts:[...new Set([first.start,last.start])];
-          function line(k,bay,plates){
+        let incomplete=false;
+        const dest=bay=>({bay,b:under.next[bay],odds:weights([under.next[bay]])});
+        function certificate(field,top){
+          if(!top||incomplete||soft762()||live.some(Boolean))return;
+          const ids=new Set(field);
+          if(open.every(bay=>rosters.get(bay).list.every(m=>ids.has(m)))){
+            stats.allKnown=field.length;stats.bestKnown=top.scheduled;
+          }
+        }
+        function pricesFor(field,starts,whole=false){
+          stats.field=Math.max(stats.field||0,field.length);
+          const table=new Map(),triples=new Map();
+          return function line(k,bay,plates){
             const tag=k+'/'+bay+'/'+plateKey(plates);
             if(table.has(tag))return table.get(tag);
             const row=dest(bay),out=[];
             if(!triples.has(bay))triples.set(bay,triples762(field,bay));
             for(const {team,mask} of triples.get(bay)){
-              if(late())break;
+              // Once the simulation budget expires, the multi-team table may
+              // combine already proven fights for half the remaining reserve.
+              // Never start a new trial here or certify a partial table.
+              if(soft762(whole?finishReserve762:searchReserve762)||late()){incomplete=true;return []}
               // For the same trio and remaining supply, retain its best
               // outcome and the strongest tradeoff in the other currency.
               const groups=new Map();
               for(const start of starts){
-                const battleKey=k+'|'+start+'|'+row.b,seen=new Set();
+                const battleKey=k+'|'+start+'|'+row.b;
+                let first,seen;
                 for(const order of calc.ugOrders689){
-                  const party=order.map(x=>team[x]);
-                  const proven=battles210.get(battleKey)?.get(party.map(memberId).join(','));
-                  if(proven&&seen.has(proven))continue;
+                  const party=order===calc.ugOrders689[0]?team:[team[order[0]],team[order[1]],team[order[2]]];
+                  const seat=memberId(party[0])+','+memberId(party[1])+','+memberId(party[2]);
+                  const proven=battles210.get(battleKey)?.get(seat);
+                  if(whole&&!proven&&soft762()){incomplete=true;continue}
+                  if(proven&&(proven===first||seen?.has(proven)))continue;
                   const f=previewScore(row,party,start,k,plates);
-                  if(!f?.known)continue;
-                  seen.add(battles210.get(battleKey).get(party.map(memberId).join(',')));
+                  if(!f?.known){incomplete=true;break}
+                  if(!f.known.loot)incomplete=true;
+                  const fight=proven||battles210.get(battleKey).get(seat);
+                  if(!first)first=fight;else (seen??=new Set()).add(fight);
                   const item={mask,bay,team:party,start,f,scheduled:f.value,target:f.value,mega:f.mega,direct:f.direct,
                     layers:Math.max(0,f.floor-start+1),legend:f.legend,wall:f.seconds,t:0,miss:0,prizes:0,immediate:1};
                   const key=plateKey(f.supply);
@@ -2025,17 +2054,31 @@ function dispatchDay(snap,roster,shiny,fixed=false,planAt689,lifetime){
                   const alt=goal==='mega'?'direct':'mega';
                   if(item[alt]>g.other[alt]||item[alt]===g.other[alt]&&cmp(item,g.other)<0)g.other=item;
                   if(item.wall<g.quick.wall)g.quick=item;
+                  // The combat engine proved every seat order picks the
+                  // same active member, even at switches and knockouts.
+                  if(allSeats762.has(fight))break;
                 }
               }
               for(const g of groups.values()){
                 out.push(g.best);
+                if(whole)continue;
                 if(g.other!==g.best)out.push(g.other);
                 if(n>size&&g.quick!==g.other&&g.quick!==g.best)out.push(g.quick);
               }
             }
             table.set(tag,out);
             return out;
-          }
+          };
+        }
+        const byRank=(a,b)=>cmp(a,b);
+        function pair(i,j){
+          const rows=winner.rows,first=rows[i],last=rows[j];
+          const borrowedBefore=Math.max(borrowedCount762(rows),borrowedAvailable762(rows));
+          const field=field762(rows,i,j);
+          if(field.length<6||soft762()||late())return;
+          stats.groups++;
+          const starts=unlockedStarts.length===1||n===2||rounds>1?unlockedStarts:[...new Set([first.start,last.start])];
+          const line=pricesFor(field,starts),middle=new Map();
           function bridge(p){
             if(j===i+1)return {p,value:0,mega:0,direct:0,layers:0,legend:0};
             const key=plateKey(p);
@@ -2054,9 +2097,9 @@ function dispatchDay(snap,roster,shiny,fixed=false,planAt689,lifetime){
           let secondary,quick;
           const alt=goal==='mega'?'direct':'mega';
           for(const aBay of available)for(const bBay of available){
-            if(aBay===bBay||late())continue;
+            if(aBay===bBay||soft762()||late())continue;
             for(const a of line(i,aBay,first.priorPlates)){
-              if(late())return;
+              if(soft762()||late())return;
               const mid=bridge(a.f.supply);
               if(!mid)continue;
               for(const b of line(j,bBay,mid.p)){
@@ -2077,6 +2120,7 @@ function dispatchDay(snap,roster,shiny,fixed=false,planAt689,lifetime){
               }
             }
           }
+          if(soft762()||late())return;
           for(const v of new Set([...leaders,secondary,quick])){
             if(!v||late())continue;
             const changed=rows.slice();
@@ -2084,6 +2128,8 @@ function dispatchDay(snap,roster,shiny,fixed=false,planAt689,lifetime){
             const candidate=replay(changed);stats.replayed++;
             if(!candidate||late())continue;
             if(borrowedCount762(candidate.rows)<borrowedBefore)continue;
+            if(n===2&&v===leaders[0]&&candidate.immediate===n&&!candidate.miss&&
+              Math.abs(candidate.scheduled-v.scheduled)<1e-7)certificate(field,v);
             remember762(candidate.rows,candidate.scheduled,candidate.miss);
             if(cmp(candidate,winner)<0){winner=candidate;stats.wins++}
           }
@@ -2096,9 +2142,88 @@ function dispatchDay(snap,roster,shiny,fixed=false,planAt689,lifetime){
           }
           if(winner===prior)break;
         }
+        // When the day can end entirely in known, idle caves, position and
+        // remaining plate supply completely determine the next encounter.
+        // Merge partial assignments only if they reserve the same members
+        // and caves and leave the same supply. No formation is dispatched
+        // from this table; the winning route still goes through replay().
+        function endgame(){
+          const rows=winner.rows,field=rows.flatMap(r=>r.team);
+          const used=new Set(field.map(dailyKey));
+          if(used.size!==3*n)return;
+          const max=3*n+2;
+          for(let p=0;p<54&&field.length<max;p++)for(const bay of open){
+            const m=pool(dest(bay))[p];
+            if(!m||used.has(dailyKey(m)))continue;
+            field.push(m);used.add(dailyKey(m));
+            if(field.length===max)break;
+          }
+          if(soft762())return;
+          const line=pricesFor(field,unlockedStarts,true);
+          let frontier=[{used:0,caves:0,plates:startPlates,scheduled:0,target:0,mega:0,layers:0,legend:0,wall:0}];
+          let transitions=0;
+          for(let k=0;k<n;k++){
+            const next=new Map();
+            let tick=0;
+            for(const state of frontier){
+              if(!(tick++&31)&&(late()||soft762(finishReserve762)))return;
+              for(const bay of open){
+                if(state.caves&1<<bay)continue;
+                const caves=state.caves|1<<bay;
+                const list=line(k,bay,state.plates);
+                if(soft762(finishReserve762))return;
+                for(const t of list){
+                  if(t.mask&state.used)continue;
+                  transitions++;
+                  const used=state.used|t.mask,plates=t.f.supply;
+                  // Each mask has at most 14 members and four caves.
+                  const key=(plates??0)*262144+caves*16384+used;
+                  const old=next.get(key),value=state.scheduled+t.target;
+                  if(old&&value<old.scheduled-1e-7)continue;
+                  const entry={used,caves,plates,scheduled:value,target:value,mega:state.mega+t.mega,
+                    layers:state.layers+t.layers,legend:state.legend+t.legend,wall:Math.max(state.wall,t.wall),
+                    prizes:0,miss:0,immediate:k+1,t:0,parent:state,pick:t};
+                  if(!old||cmp(entry,old)<0)next.set(key,entry);
+                }
+              }
+              if(next.size>65536)return;
+            }
+            if(!next.size||late()||soft762(finishReserve762))return;
+            frontier=[...next.values()];
+          }
+          const top=frontier.reduce((a,b)=>cmp(a,b)<=0?a:b);
+          const changed=rows.slice();
+          let cursor=top;
+          for(let k=n-1;k>=0;k--){
+            const t=cursor.pick;
+            changed[k]={...rows[k],team:t.team,bay:t.bay,start:t.start,copyNotes:[]};
+            cursor=cursor.parent;
+          }
+          const candidate=replay(changed);
+          if(!candidate||late()||candidate.immediate!==n||candidate.miss||Math.abs(candidate.scheduled-top.scheduled)>1e-7)return;
+          stats.replayed++;stats.transitions=transitions;
+          certificate(field,top);
+          remember762(candidate.rows,candidate.scheduled,candidate.miss);
+          // A partial table may improve the requested reward. A tie on
+          // that reward must not replace the previous route for floors alone.
+          if(incomplete&&candidate.prizes<=winner.prizes&&candidate.scheduled<=winner.scheduled+1e-7)return;
+          if(cmp(candidate,winner)<0){winner=candidate;stats.wins++}
+        }
+        if(rounds===4&&width===n&&n>2&&!late()&&!soft762())endgame();
         // Re-establish the whole-trio optimum for the new roster, including
         // any additional early gem draw. Never apply only part of a swap.
-        if(winner!==initial&&!late())knownBatch745();
+        if(winner!==initial&&!late()&&!soft762())knownBatch745();
+        // With unrevealed trips left, speculative extra floors are a poor
+        // reason to replace an equally rewarding first wave. Keep its loan
+        // options unless the selected reward or actual launch window improves.
+        if(n>width&&winner!==initial&&winner.prizes===initial.prizes&&
+           winner.scheduled<=initial.scheduled+1e-7&&winner.miss>=initial.miss&&
+           winner.target<=initial.target+1e-7&&winner.mega<=initial.mega+1e-7&&
+           winner.immediate<=initial.immediate&&winner.legend<=initial.legend+1e-7){
+          winner=initial;
+          stats.wins=0;
+          stats.keptTiedWave=true;
+        }
       }
       policy(winner.rows,(i,j,b)=>{
         let state=seedState;
@@ -2285,19 +2410,19 @@ function dispatchDay(snap,roster,shiny,fixed=false,planAt689,lifetime){
     // No local dice in online mode. Screen on common random numbers, then
     // demand a gain on fresh exact samples and on the timed reporting batch.
     const known=rows.map((r,i)=>!r.wave&&r.b&&window?.departures[i]?.today?i:-1).filter(i=>i>=0);
-    if(known.length>1&&!mix&&!late()){
+    if(known.length>1&&!mix&&!soft762()&&!late()){
       const stats=stats762();
       remember762(finalRoute,window.scheduled,window.miss);
       for(const [pos,i] of known.entries())for(const j of known.slice(pos+1)){
-        if(late())break;
+        if(soft762()||late())break;
         const field=field762(rows,i,j);
         if(field.length<6)continue;
-        stats.groups++;
+        stats.groups++;stats.field=Math.max(stats.field||0,field.length);
         const table=[i,j].map(k=>{
           const row=rows[k],start=finalRoute[k].start;
           const list=[];
           for(const {team,mask} of triples762(field,row.bay)){
-            if(late())break;
+            if(soft762()||late())break;
             const f=score(row,team,8,start,149);
             list.push({team,mask,start,value:f.value,floor:f.floor});
           }
@@ -2315,14 +2440,14 @@ function dispatchDay(snap,roster,shiny,fixed=false,planAt689,lifetime){
         const check=(k,team,start)=>scoreExact(prior[k],team,48,start,229,true).value;
         let reference;
         for(const {a,b} of leaders.slice(0,2+rounds)){
-          if(late())break;
+          if(soft762()||late())break;
           const next=prior.slice(),report=priorRoute.slice();
           for(const [k,v] of [[i,a],[j,b]]){
             next[k]={...prior[k],team:v.team,start:v.start,copyNotes:[]};
             report[k]=evaluate(next[k],k,true);
             next[k].start=report[k].start;
           }
-          if(late())break;
+          if(soft762()||late())break;
           stats.replayed++;
           const w=timed(report);
           if(!w||w.count<window.count)continue;
@@ -3242,10 +3367,7 @@ function compareLend440(job,snap,roster,c,sh,rule){
       }
       return out;
     };
-    // The replay memo already knows every actor, including losing alternatives.
-    const withActors=result=>fixed689?{...result,actors82:[...identities.keys()]
-      .filter(m=>!m.borrowed&&m.l<100).map(m=>String(m.u))}:result;
-    if(!turns)return withActors(forTurn(offset,before,prior));
+    if(!turns)return forTurn(offset,before,prior);
     const departures689=[];
     for(let turn=0;turn<turns;turn++){
       if(late())return {none:1,budgetLimited:true};
@@ -3280,7 +3402,7 @@ function compareLend440(job,snap,roster,c,sh,rule){
       }
       departures689.push(result);
     }
-    return withActors({...departures689[offset],departures689,...(supply689?{supply689}:{})});
+    return {...departures689[offset],departures689,...(supply689?{supply689}:{})};
   }
   const list=[...distinct.values()].filter(m=>indices.some(i=>legal(m,i)));
   // The live borrow tab may contain hundreds of cards. A reserve score

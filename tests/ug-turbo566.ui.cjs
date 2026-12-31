@@ -51,6 +51,11 @@ async function runScenario(browser, { name, isolated, kind, doSend = false }) {
   const page = await browser.newPage({ viewport: kind==='recoverData'?{width:820,height:1180}:kind==='recoverHang'?{width:1280,height:800}:{ width: 390, height: 844 }, hasTouch: true, serviceWorkers: 'block' });
   page.setDefaultTimeout(20000);
   page.on('pageerror', e => errors.push(e.message));
+  // Use the same game day and time in the native page and in every worker.
+  // Keep durations ticking so deadlines, cancel and confirmation still run.
+  const at=Date.parse(kind==='flightLate'?'2026-12-31T21:28:00Z':'2026-12-31T04:00:00Z');
+  const clock='globalThis.Date=class extends Date{static now(){return super.now()+'+(at-Date.now())+'}constructor(...args){super(...(args.length?args:[Date.now()]))}};\n';
+  await page.addInitScript({content:clock});
   const html = extractHtml();
   const css = client ? readClient('.css') : has0633 && !process.env.PCP_PUBLIC_APP
     ? fs.readFileSync(path.join(root, 'dist/public-0633.css'), 'utf8')
@@ -66,6 +71,7 @@ async function runScenario(browser, { name, isolated, kind, doSend = false }) {
       return r.fulfill({ contentType: 'text/html', body: '<!doctype html><html lang="zh-Hans" class="px"><head><meta charset="utf-8"></head><body>' + html + '</body></html>' });
     }
     if (/^blob:|^data:/.test(u)) return r.continue();
+    if (p==='/worker.js'||p==='/save-worker.js')return r.fulfill({contentType:'text/javascript',body:clock+fs.readFileSync(path.join(extDir,p),'utf8')});
     if (/^\/(?:data\/)?[\w.-]+\.(js|css|json)$/.test(p) && fs.existsSync(path.join(extDir, p))) return r.fulfill({ path: path.join(extDir, p) });
     if (/\.(png|gif|webp|svg|woff2)$/.test(p)) {
       return r.fulfill({ status: 200, body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=', 'base64'), contentType: 'image/png' });
@@ -73,7 +79,7 @@ async function runScenario(browser, { name, isolated, kind, doSend = false }) {
     return r.abort();
   });
 
-  const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(Date.now());
+  const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(at);
   const version = JSON.parse(fs.readFileSync(path.join(extDir, 'manifest.json'), 'utf8')).version;
   await page.addInitScript(({ day, version, buildTag }) => {
     localStorage.setItem('pokecatch.dayfile', JSON.stringify({ day }));
@@ -90,6 +96,9 @@ async function runScenario(browser, { name, isolated, kind, doSend = false }) {
   }, { day, version, buildTag: client?.build || (has0633 && !process.env.PCP_PUBLIC_APP ? 'e2057e16bb' : '9e78ef7b17') });
 
   await page.goto('https://pokecatch-online.app/');
+  if(kind==='flightLocal'||kind==='flightLate')await page.evaluate(hash=>{
+    const tag=document.createElement('script');tag.type='application/json';tag.src='/bundle/app.'+hash+'.js';document.head.append(tag);
+  },client.hash.slice(0,10));
   await page.addStyleTag({ content: css });
   await page.addScriptTag({ content: zh });
   if(kind.endsWith('Xp'))await page.evaluate(hash=>{
@@ -125,6 +134,9 @@ async function runScenario(browser, { name, isolated, kind, doSend = false }) {
       const m = list[0].lend[1], key = 'f:fA:z1';
       S.fl.copies[key] = { ...m, uid: key, xp: 0, lent: { from: 'fA', u: 'z1' } };
       S.eventTeams['under:0'] = [key, 'u0', 'u1'];
+    }
+    if(kind==='flightLocal'||kind==='flightLate'){
+      S.adv.layout=6;a.Adventure.ensure();
     }
     if(kind.startsWith('recover')){
       S.under.next=['flooded','crystal','ancient','volcanic'];
@@ -184,8 +196,16 @@ async function runScenario(browser, { name, isolated, kind, doSend = false }) {
     document.addEventListener('pointerdown', e => {
       if (!e.isTrusted && e.target?.closest?.('#evt-pick')) window.__t566.edits++;
     }, true);
+    // Hold only synthetic preview replies until the user presses Prepare.
+    // The workers still run the real battles, with their normal deadlines.
+    const gate762=kind.startsWith('flight')&&new Promise(resolve=>{window.finish762=resolve});
     const origPost = Worker.prototype.postMessage;
     Worker.prototype.postMessage = function(x, ...args) {
+      if(gate762&&x?.jobs?.some(j=>j.job?.lend440)){
+        if(kind==='flightLocal'||kind==='flightLate')__t566.local762=!!(x.snap.localUnder689&&x.jobs[0].job.fixed252);
+        const receive=this.onmessage;
+        this.onmessage=e=>gate762.then(()=>receive.call(this,e));
+      }
       if(kind.startsWith('recover')&&x?.jobs?.some(j=>j.job?.k==='ugPicker'&&!j.job.lend440)){
         window.__t566.workers++;
         if(kind==='recoverNormal')return origPost.call(this,x,...args);
@@ -262,8 +282,35 @@ async function runScenario(browser, { name, isolated, kind, doSend = false }) {
       if(process.env.PCP_SHOTS)await page.screenshot({path:path.join(process.env.PCP_SHOTS,name+'.png')});
     }
   }
+  const flight=kind.startsWith('flight');
+  if(flight)await page.waitForFunction(()=>__t566.workers===2);
+  const late=kind==='flightLate';
+  const initialHold=late?await page.locator('[data-pcp-hold226]').first().textContent():'';
+  if(late)assert.match(initialHold,/本批先派 3 队.*暂留 .*位.*后续批次/);
   const t0 = Date.now();
   await prepare.tap();
+  if(flight){
+    const cancel=page.locator('[data-batch8=cancel]');
+    await cancel.waitFor({state:'visible'});
+    if(kind==='flightCancel')await cancel.tap();
+    await page.evaluate(kind=>{
+      const a=window.real440,S=a.Game.S;
+      if(kind==='flightWithdraw')a.Cloud.friends.list.forEach(f=>{f.lend=[]});
+      if(kind==='flightSwitch'){S.trainer.id++;a.Game.save()}
+      if(kind==='flightWild'){S.adv.battle={kind:'wild',enemies:[{uid:'w1',id:19,shiny:true}]};a.Game.save()}
+      window.finish762();
+    },kind);
+    if(kind==='flightLocal'||kind==='flightLate')assert(await page.evaluate(()=>__t566.local762));
+    if(kind!=='flight'&&kind!=='flightLocal'&&kind!=='flightLate'){
+      await cancel.waitFor({state:'hidden',timeout:8000});
+      const st=await page.evaluate(()=>({t:__t566,sent:real440.Game.S.under.sent}));
+      assert.equal(st.t.edits,0);assert.equal(st.sent,0);assert.equal(st.t.leaked,false);
+      assert.equal(await send.count(),0);assert.deepEqual(errors,[]);
+      await page.close();
+      console.log('PASS stopped before first edit',name);
+      return;
+    }
+  }
 
   if (['withdraw', 'priorGone', 'switch', 'wild', 'actorXp'].includes(kind)) {
     await page.waitForFunction(() => window.__t566.faulted, null, { timeout: 15000 });
@@ -324,6 +371,21 @@ async function runScenario(browser, { name, isolated, kind, doSend = false }) {
     assert.deepEqual(st.teams[key],team,name+' preview must match all three saved slots in '+key);
   }
   const flat = Object.values(st.teams).flat();
+  if(late){
+    assert.equal(flat.length,9);
+    assert.equal(new Set(flat).size,9);
+    const held=await page.locator('[data-batch-hold226]').textContent();
+    assert(initialHold.startsWith(held));
+    const bay=+held.match(/暂留 (\d+)号/)[1]-1;
+    assert.equal(st.teams['under:'+bay]?.length||0,0);
+    assert.equal(st.t.opens,3);assert.equal(st.t.workers,2);
+    assert.match(await send.textContent(),/确认派出 3 队/);
+    assert.deepEqual(errors,[]);
+    if(process.env.PCP_SHOTS)await page.screenshot({path:path.join(process.env.PCP_SHOTS,name+'.png')});
+    await page.close();
+    console.log('PASS delayed bay',held);
+    return;
+  }
   assert.equal(flat.length, 3*bays, name + ': all 4 bays filled');
   assert.equal(new Set(flat).size, 3*bays, name + ': no duplicate mons');
   if (kind === 'priorLoan') assert.ok(!flat.includes('f:fA:z1'), name + ': weak prior loan replaced');
@@ -366,6 +428,11 @@ async function runScenario(browser, { name, isolated, kind, doSend = false }) {
       }
       if(process.env.COLD709){
         for(const kind of process.env.COLD709.split(','))await runScenario(browser,{name:engine+'-'+kind,isolated:true,kind});
+        continue;
+      }
+      if(process.env.FLIGHT762){
+        for(const kind of process.env.FLIGHT762.split(','))await runScenario(browser,
+          {name:engine+'-'+kind,isolated:false,kind,doSend:kind==='flight'||kind==='flightLocal'?'dispatch':false});
         continue;
       }
       if(process.env.RECOVER612){
