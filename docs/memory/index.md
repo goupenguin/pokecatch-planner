@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|UG754|地下 后排 首批 至尊晶洞 属性 预留 换日 一键派出 焰白酋雷姆 车头|chrome/compute.js chrome/core.js chrome/game.js|tests/ug745-target.test.cjs tests/ug689-window.ui.cjs tests/ug689-yield.test.cjs tests/ug689-dispatch.ui.cjs QA-UG754.md|
 |BACK693|PLAN693 AWAY690 计时 返回 连点 断网 结算 多标签 away309.html|chrome/away309.js chrome/away310.js|tests/back693.test.cjs tests/away690.live.cjs tests/boss677.chrome.cjs tests/boss677.firefox.cjs tests/boss677.browser-fixture.cjs tests/away699.android.test.cjs QA-BACK693.md|
 |PERF752|方块 次日 预热 复用 培养 重新排名|chrome/evtworker.js chrome/graduation403.js chrome/grad-view403.js|tests/night689.test.cjs QA-PERF752.md|
 |REL80 FF682-R|6.5.80 安卓 Firefox 旧版 文件安装 夜间 排队 产出|scripts/classic-build.cjs chrome/app.js|tests/legacy-update-bridge682.test.cjs tests/ff682-update.ui.cjs tests/night689.test.cjs QA-REL80.md|

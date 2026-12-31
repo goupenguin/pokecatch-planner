@@ -10401,6 +10401,13 @@ function undergroundProgress(data){
     if(PCP.clientCompat558?.().driftBlock)throw Error('客户端关键节点已变动，暂停自动派遣，请手动核对');
     yieldDispatch84();
     if(!fresh8(job))throw Error('画面、日期或操作状态变化，请重新配队');
+    // Recheck before preparation and before each native click. Never abandon
+    // a click already sent while waiting for its save receipt.
+    if(job.planEntry?.res?.fixedPlan252){
+      const now=Date.now();
+      if(!(PCP.resetAt479(now,job.day)-now>PCP.UG_PREP479*1000*(job.rows.length-job.done)))
+        throw Error('换日前时间不足，已停止后续派遣，请重新配队');
+    }
     const raw566=rawSave(),key566=PCP.ugDate()+'|'+ugPreference+'|'+release106+'|'+(saveSnapshot?.zoneTeam218?.length||0);
     let s,roster;
     if(raw566&&raw566===ugReadCache566.raw&&key566===ugReadCache566.key&&ugReadCache566.s&&ugReadCache566.roster){
@@ -10480,7 +10487,11 @@ function undergroundProgress(data){
   function show8(){
     if(dead()||!panel8?.isConnected)return;
     const job=ticket8,rows=job?.rows||offer8?.rows||[];
-    const button=(k,label)=>'<button type="button" data-batch8="'+k+'" style="background:'+(k==='cancel'?'#374764':'#68edcf')+';color:'+(k==='cancel'?'white':'#102337')+';border:0;border-radius:9px;font-weight:bold;min-height:42px;padding:6px 12px">'+label+'</button>';
+    const button=(k,label)=>{
+      const secondary=k==='cancel'||k==='prepare'&&offer8?.quick;
+      return '<button type="button" data-batch8="'+k+'" style="flex:1 1 auto;min-width:0;min-height:44px;padding:6px 8px;border-radius:9px;font-weight:bold;'+
+        (secondary?'background:#243454;color:#eaf6ff;border:1px solid #607999':'background:#68edcf;color:#102337;border:0')+'">'+label+'</button>';
+    };
     const cards=job?rows.map((r,i)=>'<div style="margin:6px 0;border-left:3px solid #65e1d2;padding-left:8px;overflow-wrap:anywhere">'+
       (i<job.done?'✓ ':'')+(r.bay+1)+' 号 · '+escUg(names[r.b])+' · <b>第 '+r.start+' 层起</b><br>'+r.labels.map(escUg).join(' · ')+
       (r.fixed252?'<div>按出发序号 '+r.fixed252.seq+' 预计通过 '+r.fixed252.floor+' 层</div>':'')+
@@ -10499,9 +10510,11 @@ function undergroundProgress(data){
     const extra=result?'<div data-joint535 style="color:#a7f3d0;margin-bottom:6px">本批 '+rows.length+' 队 · 借 '+result.borrow+' 只 · '+
       (result.borrow||Math.abs(result.gain)>1e-9?'预计'+escUg(PCP.ugGoals[job.goal])+' '+(Math.abs(result.gain)>1e-9?(result.gain>0?'+':'−')+PCP.ugAmount(job.goal,Math.abs(result.gain)):'持平'):'保留好友名额')+sequence+
       (result.transferNote689?'<div data-transfer689>'+escUg(result.transferNote689)+'</div>':'')+'</div>':'';
-    const follow=job?.prepared&&!busy8&&rows.length===4?
-      '<p data-follow689>'+(rows.some(r=>r.ids.includes(64602))?'会确认焰白酋雷姆离队。':'')+
-      '四队出发后补车头，保留后五位顺序。只重置当前的巨人洞窟，临近闪光时保留进度。</p>':'';
+    const white=rows.some(r=>r.ids.includes(64602));
+    const follow=!busy8&&(job?.prepared||!job&&offer8?.quick)&&(white||rows.length===4)?
+      '<p data-follow689 style="margin:6px 0">'+(white?'会确认焰白酋雷姆离队。':'')+
+      (rows.length===4?'四队出发后补车头，保留后五位顺序。只重置当前的巨人洞窟，临近闪光时保留进度。':
+        '本批出发后补空缺车头，保留后五位顺序和当前进度。')+'</p>':'';
     const target=job?.prepared&&!job.done&&job.goal==='mega'&&job.planEntry?.res?.gem745;
     const amount=target&&rows.length&&rows.every((r,i)=>r.fixed252?.seq===saveSnapshot?.under?.seq+i&&Number.isSafeInteger(r.value))?
       rows.reduce((n,r)=>n+r.value,0):null;
@@ -10518,6 +10531,7 @@ function undergroundProgress(data){
         if(!bodyEl||!btnsEl||dup){
           bodyEl=document.createElement('div');bodyEl.dataset.body8='';
           btnsEl=document.createElement('div');btnsEl.dataset.btns8='';
+          btnsEl.style.cssText='display:flex;flex-wrap:wrap;gap:6px';
           panel8._body=panel8._btns=null;
           panel8.replaceChildren(bodyEl,btnsEl);
         }
@@ -10778,8 +10792,10 @@ function undergroundProgress(data){
           const verified=check8(job,true,job.done>0);
           if(liveLoans689&&job.done&&r.guest&&!verifyLoansMem566([r],verified.s,job.day))
             throw Error('好友列表状态已变化，请重新配队');
-          if(!job.done&&action==='send'&&job.rows.length===4){
-            job.party689={team:verified.s.team.slice(),chapter:verified.s.story?.chapter};
+          if(!job.done){
+            const team=verified.s.team?.slice()||[];
+            const lost=team.length===6&&job.rows.some(row=>row.team.some(u=>String(u)===String(team[0])));
+            job.party689={team,chapter:verified.s.story?.chapter,refill:lost||team.length===5||job.rows.length===4&&!job.runNow224};
           }
           if(r.fixed252?r.fixed252.seq===verified.s.under.seq:r.range?.length===2){
             const members=r.team.map(u=>r.guest?.u===u?r.guest:verified.roster.byUid.get(String(u)));
@@ -10812,7 +10828,7 @@ function undergroundProgress(data){
         }
         const loans=job.rows.filter(r=>r.guest);
         note8='✓ 已派出 '+job.done+' 队'+(loans.length?' · 已核实 '+loans.length+' 只好友（'+loans.map(r=>(r.bay+1)+' 号 +'+r.guest.bonus+'%').join('、')+'）':' · 全部自有');
-        const finish=job.party689&&job.done===4&&fresh8(job)&&control20.valid(lease20);
+        const finish=job.party689?.refill&&job.done===job.rows.length&&fresh8(job)&&control20.valid(lease20);
         ticket8=ugPinned8=offer8=null;
         localDayPlan=null;ugRouteSig='';
         if(finish&&mapActions.afterUnderground689){
@@ -10983,7 +10999,8 @@ function undergroundProgress(data){
     const daily226=result?.res?.fixedPlan252?.day226;
     const reset483=result&&PCP.ugReset479(result.res,snap.under);
     nextLaunch483=reset483?.nextAt||Infinity;
-    const hold226=daily226&&!ticket8&&daily226.skipped.length?'暂留 '+daily226.skipped.map(b=>(b+1)+'号').join('、')+'位 · '+(plan.length?'本批先派 '+plan.length+' 队':'等 '+(daily226.path[0]+1)+' 号位领回后重算'):'';
+    const noLaunch=reset483?.count===0;
+    const hold226=daily226&&!ticket8&&daily226.skipped.length?noLaunch?'换日前来不及再派，换日后重新配队':'暂留 '+daily226.skipped.map(b=>(b+1)+'号').join('、')+'位 · '+(plan.length?'本批先派 '+plan.length+' 队':'等 '+(daily226.path[0]+1)+' 号位领回后重算'):'';
 
     // Replan only after the roster, availability, objective or departure changes.
     // Never restart a cancelled run, a closed page, or an in-flight batch,
@@ -11324,8 +11341,10 @@ function undergroundProgress(data){
       let advice226=grid.parentElement.querySelector('[data-pcp-hold226]');
       if(hold226){
         if(!advice226){advice226=document.createElement('div');advice226.dataset.pcpHold226='1';advice226.style.cssText='margin:5px 0;padding:7px;background:#342c1c;color:#ffe193;border-radius:8px;font:600 13px/1.5 system-ui';grid.before(advice226)}
-        const eta=Math.max(0,daily226.wait-(Date.now()-daily226.plannedAt)/1000);
-        const msg=hold226+(eta>0?' · 约 '+fmtUgDur(eta):'')+' · '+PCP.ugGoals[goal]+' '+PCP.ugAmount(goal,daily226.before)+' → '+PCP.ugAmount(goal,daily226.after);
+        const eta=daily226.wait-Math.max(0,Date.now()-daily226.plannedAt)/1000;
+        const gain=daily226.scheduled-daily226.beforeScheduled;
+        const msg=noLaunch?hold226:hold226+(eta>0?' · 约 '+fmtUgDur(eta):'')+
+          (gain>1e-7?' · 换日前多得'+PCP.ugGoals[goal]+' '+PCP.ugAmount(goal,gain):'');
         if(advice226.textContent!==msg)advice226.textContent=msg
       }else advice226?.remove();
     }else list?.remove();
@@ -17414,7 +17433,7 @@ let liveEta33;
     if(!guard()||j.uids.some(u=>!mons.has(u)))return {ok:false,msg:'主队成员已变化，请重新配队'};
     return doSetTeam(j.uids,j.uids.map(u=>mons.get(u)),[],()=>{},{owner219:j.owner,roamGuard222:guard});
   };
-  // Once all four receipts are in, leave the underground screen's lease
+  // Once all batch receipts are in, leave the underground screen's lease
   // behind. The existing party editor and restart button own their own leases.
   mapActions.afterUnderground689=async job=>{
     const {owner,day,rows,party689}=job;
@@ -17434,7 +17453,7 @@ let liveEta33;
       if(raw!==lastRaw){
         const s=readFullSaveForTeam(),u=s?.under;
         if(fullSaveRaw566!==raw||!s||PCP.ugOwner({seed:s.trainer})!==owner||setTeamBlockWhy(s.adv)||s.adv.pending||
-           u?.day!==day||u.sent!==job.sent+4||!rows.every(r=>{
+           u?.day!==day||u.sent!==job.sent+rows.length||!rows.every(r=>{
              const slot=u.slots?.find(x=>x&&+x.bay===r.bay);
              return slot&&slot.recalled==null&&+(slot.from||1)===r.start&&same(slot.mons?.map(m=>m.uid),r.team.map(String));
            }))return;
@@ -17450,7 +17469,7 @@ let liveEta33;
     const check=()=>{const s=live();return s&&same(s.team,ids)&&s};
     const canReset=()=>{
       const s=check();
-      return !!s&&party689.chapter===83&&s.adv.chapter===83&&!s.adv.paused&&!s.adv.pending&&
+      return !!s&&rows.length===4&&party689.chapter===83&&s.adv.chapter===83&&!s.adv.paused&&!s.adv.pending&&
         !window.__pcpWildLockBlockManual?.()&&!window.__pcpWildHandoff?.()?.yield&&!arCheckHandoff(s).yield;
     };
     onGlobal588(document,'pointerdown',input,true);
