@@ -963,26 +963,6 @@ try{B.runtime.onMessage.addListener((m,s,send)=>{if(m&&m.pcp==='evtPlan'){queueB
 try{B.runtime.onMessage.addListener((m,s)=>{if(!m||(m.pcp!=='panel-collapse'&&m.pcp!=='panel-close'))return;const id=s&&s.tab&&s.tab.id;if(id==null)return;bgWatch588('panel.send',()=>B.tabs.sendMessage(id,m,{frameId:0}))})}catch(e){bgSwallow588('panel.listen',e)}
 
 B.runtime.onMessage.addListener((m,s,send)=>{
-  if(m?.pcp!=='away309'||!s.tab||!s.url?.startsWith('https://pokecatch-online.app/')||![5,10].includes(m.minutes))return;
-  if(script431){send(false);return}
-  const url=B.runtime.getURL('away309.html')+'#'+s.tab.id+','+m.minutes;
-  B.tabs.create({url:url+','+(Date.now()+m.minutes*60000),active:true}).then(()=>send(true),()=>send(false));
-  return true;
-});
-
-B.runtime.onMessage.addListener((m,s,send)=>{
-  if(m?.pcp!=='search310'||!s.tab?.active||s.tab.pinned||!s.url?.startsWith('https://pokecatch-online.app/')||
-     !([5,10].includes(m.minutes)||m.live690===true&&m.minutes===30&&m.first===false)||!/^[-a-f0-9]{36}$/.test(m.token))return;
-  if(script431){send(false);return}
-  B.tabs.query({url:'https://pokecatch-online.app/*'}).then(async list=>{
-    if(list.length!==1||list[0].id!==s.tab.id)return false;
-    const url=B.runtime.getURL('away310.html')+'#'+[s.tab.id,m.minutes,m.token,m.first===true?1:0].join(',')+(m.live690?',keep':'');
-    await B.tabs.create({url,windowId:s.tab.windowId,active:true});return true;
-  }).then(send,()=>send(false));
-  return true;
-});
-
-B.runtime.onMessage.addListener((m,s,send)=>{
   if(m?.pcp!=='readFriends570'||!s.tab?.id||!s.url?.startsWith('https://pokecatch-online.app/'))return;
   if(s.id&&s.id!==B.runtime.id||!m.owner||!B.scripting?.executeScript){send({ok:false});return}
   // Only the sending content script may receive the unredacted local list.
@@ -1088,7 +1068,7 @@ function readMatchingFriends662(m,s,send,kind){
 // VX567: Native moz-extension:// worker proxy for Firefox MV2 / Firefox Android Nightly.
 // Content-script blob:https:// workers in Gecko cannot reliably importScripts/fetch
 // moz-extension:// scripts/JSONs and can race synchronous URL.revokeObjectURL.
-const BG_PORT_FILES567=new Set(['worker.js','evtworker.js','candy-worker.js','save-worker.js','farm-worker.js','market221.js','giant-worker.js','away306.js']);
+const BG_PORT_FILES567=new Set(['worker.js','evtworker.js','candy-worker.js','save-worker.js','farm-worker.js','market221.js','giant-worker.js']);
 // Keep only fixed call-site tags and error classes, never payloads or URLs.
 // Lazily allocated so early import failures can be recorded too.
 function bgSwallow588(tag,err){
