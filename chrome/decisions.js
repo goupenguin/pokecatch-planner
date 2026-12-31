@@ -117,7 +117,7 @@ function makeBudget(calc){
     const ids=new Set(list.map(x=>String(x.u)));
     const sign=JSON.stringify([P.ugOwner(s),!!s.client640,goal,reserve,s.under?.gems,s.story?.badges,s.story?.unlocked,s.linkSide,s.travelTo,
       ['rare-candy','exp-candy-big','exp-candy-xl','exp-candy-m','exp-candy-s'].map(k=>s.items?.[k]),
-      s.mons.filter(m=>ids.has(String(m.u))).map(m=>[m.u,m.i,m.l,m.r,m.x,m.w])]);
+      s.mons.filter(m=>ids.has(String(m.u))).map(m=>[m.u,m.i,m.l,m.r,m.x,m.w,m.pickType735])]);
     if(previous?.list===list&&previous.data===data&&previous.sign===sign)return previous.value;
     if(readOnly)return null;
     const value=calc(s,list,goal,reserve,data);

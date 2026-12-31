@@ -9,6 +9,7 @@ const tasteShort564={atk:'红·辣',spa:'蓝·涩',def:'黄·酸',spd:'绿·苦'
 const tasteItem564={atk:'taste-spicy',spa:'taste-dry',def:'taste-sour',spd:'taste-bitter',spe:'taste-sweet'};
 function deficit564(x){
   if(!x?.now)return '';
+  if(x.now.pickType735)return '请先选属性，再核对升阶宝石';
   const l=+x.now.l||0,r=+x.now.r||0,plus=x.plus,pName=tasteShort564[plus]||'口味';
   if(x.rewash&&x.otherTaste){
     const oName=tasteShort564[x.otherTaste.k]||x.otherTaste.k;
@@ -53,7 +54,7 @@ function hash(text){
 function signature(job,selected){
   const {snap:s,kind:k,day,arg,taste,used,left,held}=job;
   return hash(JSON.stringify([k==='bloc'?'moves565':'g565',!!job.includeFuture,G.PCP.eventSignature(s,k,selected,day),k,day,arg,taste,used,left,held,selected===undefined?s.eventTeams?.[k]:selected,
-    k==='candy'?s.candy?.last?.at:[s.bloc?.last?.at,s.bloc?.last?.team],s.story?.badges,s.story?.unlocked,s.under?.slots?.map(x=>x.mons),s.mons.filter(m=>m.td||m.protected).map(m=>[m.u,m.td,!!m.protected])]));
+    k==='candy'?s.candy?.last?.at:[s.bloc?.last?.at,s.bloc?.last?.team],s.story?.badges,s.story?.unlocked,s.under?.slots?.map(x=>x.mons),s.mons.filter(m=>m.td||m.protected||m.pickType735).map(m=>m.pickType735?[m.u,m.td,!!m.protected,true]:[m.u,m.td,!!m.protected])]));
 }
 // The published ranking compares completed builds. Inventory must never decide the result.
 function best406(rows,candy=false){
@@ -112,6 +113,7 @@ function stock406(x,snap,C,nm){
     const users=x.gemUsers||[];
     const plan=users.length>1&&C.rankPlan726?.(users,snap.under?.gems,undefined,snap);
     for(const [i,m] of users.entries()){
+      if(m.pickType735){lines.push('阿尔宙斯请先选属性');continue}
       const row=plan?.rows?.[i];
       const k=row?.keys||C.gemKeys(m.i,undefined,snap),tier=['普通','少见','稀有','传说','至尊'][C.gemTier(m.i,snap)];
       const need=15-m.r*(m.r+1)/2;
@@ -974,7 +976,7 @@ function screen(box,res,job,api){
       el.dataset.rank419=String(rank);
       add(pick,String(rank),'font:700 12px/1.1 system-ui;color:'+(rank<=3?'#ffdc84':'#b5c6da'));
     }
-    const cb=add(pick,'','','input');cb.type='checkbox';cb.checked=picks.has(x.key);cb.dataset.key403=x.key;
+    const cb=add(pick,'','','input');cb.type='checkbox';cb.disabled=!!x.now?.pickType735;cb.checked=!cb.disabled&&picks.has(x.key);cb.dataset.key403=x.key;
     cb.setAttribute('aria-label','选择'+nm(x));checks.push(cb);
     cb.onchange=()=>{if(cb.checked)picks.add(x.key);else picks.delete(x.key);remember();update()};
     const details=add(el,'',space,'details');

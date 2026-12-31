@@ -64,7 +64,7 @@ C.trainingPrice172=function(team,snap,reserve=0){
   if(team.length===1){
     const m=team[0];
     if(m.r<5){
-      const keys=gems&&D.species?.sp&&C.gemKeys(m.i,D,snap);
+      const keys=gems&&D.species?.sp&&rankKeys735(m,D,snap);
       out.missing=keys?.length?Math.max(0,rankNeed726(m)-keys.reduce((v,k)=>v+candyCount(gems[k]),0)):null;
     }
   }else if(team.some(m=>m.r<5)){
@@ -272,6 +272,9 @@ C.gemKeys=(id,data=D,snap)=>{
   return [...new Set((data.species.sp[id]?.t||[]).map(type=>type.toLowerCase()+':'+tier))];
 };
 const rankNeed726=m=>15-m.r*(m.r+1)/2;
+// New catches can still be waiting for the player's choice of type. The
+// temporary Normal form cannot reserve gems, even with a full inventory.
+const rankKeys735=(m,data,snap)=>m.pickType735?[]:C.gemKeys(m.i,data,snap);
 function payGems(kinds,need,gems){
   // Types are fixed across ranks. Reorder only the payment copy for today's balance.
   const keys=kinds.length<2?kinds:kinds.slice().sort((first,second)=>candyCount(gems[second])-candyCount(gems[first]));
@@ -280,10 +283,11 @@ function payGems(kinds,need,gems){
   for(const key of keys){const used=Math.min(need,candyCount(gems[key]));if(used){pay[key]=used;gems[key]-=used;need-=used}}
   return pay;
 }
-C.reserveRanks=(mon,gems,data=D,snap)=>reserveRanks735(mon,gems,C.gemKeys(mon.i,data,snap));
+C.reserveRanks=(mon,gems,data=D,snap)=>reserveRanks735(mon,gems,rankKeys735(mon,data,snap));
 function reserveRanks735(mon,gems,keys){
   const paid={};
   let remaining=rankNeed726(mon);
+  if(remaining&&!keys.length)return {paid,remaining,missing:null};
   for(let rank=mon.r+1;rank<=5;rank++){
     const split=payGems(keys,rank,gems);
     if(!split)break;
@@ -292,7 +296,7 @@ function reserveRanks735(mon,gems,keys){
   }
   const left=keys.reduce((sum,key)=>sum+candyCount(gems[key]),0);
   return {paid,remaining,missing:Math.max(0,remaining-left)};
-};
+}
 // Price only upgrades measured on the same dispatch. Two changes to the same
 // team are not additive. No writes to inventory, simulated members or results.
 const ugGemType106=G.PCPCombatCore569?.TYPE_ZH||{normal:'一般',fire:'火',water:'水',grass:'草',electric:'电',ice:'冰',fighting:'格斗',poison:'毒',ground:'地面',flying:'飞行',psychic:'超能力',bug:'虫',rock:'岩石',ghost:'幽灵',dragon:'龙',dark:'恶',steel:'钢',fairy:'妖精'};
@@ -327,7 +331,7 @@ C.rankPlan726=(team,stock,data=D,snap)=>{
   let missing=0,flexible=false,conflict=false;
   for(const m of team){
     if(!Number.isInteger(m.r)||m.r<0||m.r>5)return null;
-    const price=rankNeed726(m),keys=price?C.gemKeys(m.i,data,snap):[];
+    const price=rankNeed726(m),keys=price?rankKeys735(m,data,snap):[];
     if(price&&!keys.length)return null;
     for(const key of keys)if(!Object.hasOwn(gems,key))gems[key]=left[key]=candyCount(stock[key]);
     const have=keys.reduce((n,k)=>n+left[k],0),lack=Math.max(0,price-have);
@@ -385,10 +389,11 @@ C.ugBudget106=(snap,investments,goal,reserve=0,data=D)=>{
     if(!Number.isFinite(gain)||gain<=0||!mon||!Number.isInteger(mon.l)||mon.l<1||mon.l>100||
        !Number.isInteger(mon.r)||mon.r<0||mon.r>5||(rank?mon.r===5:mon.l===100))continue;
     const item={...x,gain,txt:x.txt||((data.species?.sp?.[mon.i]?.n||'#'+mon.i)+(rank?' 升阶再练满':' 练到 100 级'))};
-    const lack=[],keys=rank&&data.species?.sp?C.gemKeys(mon.i,data,snap):[],price=rank?mon.r+1:0;
+    const lack=[],keys=rank&&data.species?.sp?rankKeys735(mon,data,snap):[],price=rank?mon.r+1:0;
     if(rank){
       const gap=price-keys.reduce((n,k)=>n+(gems[k]||0),0);
-      if(!keys.length)lack.push('升阶宝石类型未确认');
+      if(mon.pickType735)lack.push('请先选属性');
+      else if(!keys.length)lack.push('升阶宝石类型未确认');
       else if(gap>0)lack.push('还差 '+gap+' 颗'+keys.map(gemName106).join('或'));
     }
     if(mon.w&&mon.w!=='box')lack.push('当前外出中');
@@ -543,13 +548,13 @@ C.smartCandyCache=(mode='yellow')=>{
     let same=source===data&&plan&&context===next&&prior.length===mons.length;
     for(let i=0;same&&i<mons.length;i++){
       const a=prior[i],b=mons[i];
-      same=a.u===b.u&&a.i===b.i&&a.r===b.r&&a.l===b.l&&a.s===b.s&&a.fav===b.fav&&a.w===b.w;
+      same=a.u===b.u&&a.i===b.i&&a.r===b.r&&a.l===b.l&&a.s===b.s&&a.fav===b.fav&&a.w===b.w&&a.pickType735===b.pickType735;
       // Below a fixed threshold the recipe starts from zero XP at that level.
       if(a.l<100&&a.x!==b.x&&plan.lines[a.r]!=null&&a.l>=plan.lines[a.r])same=false;
     }
     if(!same){
       plan=red?C.candyPlanRed615(snap,data,false,reserve):C.candyPlan(snap,data,'yellow',false,reserve);
-      prior=mons.map(({u,i,r,l,s,fav,w,x})=>({u,i,r,l,s,fav,w,x}));
+      prior=mons.map(({u,i,r,l,s,fav,w,x,pickType735})=>({u,i,r,l,s,fav,w,x,pickType735}));
       context=next;source=data;
     }
     return plan;
@@ -565,7 +570,7 @@ function candyPlanLines648(snap,data,baseLines,mode,now=false,reserve=0){
   const totals=moveRules736?.statTotal735?.(data.species?.statTotal,modern)??data.species?.statTotal;
   const forms=moveRules736?.bloc736?.(data.bloc,modern)?.sp??data.bloc?.sp;
   for(const mon of snap.mons||[]){
-    if(mon.w!=='box'||mon.r<0||mon.r>5)continue;
+    if(mon.w!=='box'||mon.r<0||mon.r>5||mon.pickType735)continue;
     if(snap.team?.[0]===mon.u)continue;
     if(snap.partyOnly429&&(!team.has(mon.u)||mon.l>=100))continue;
     const power=totals?.[mon.i]??forms?.[mon.i]?.[0]?.reduce((sum,value)=>sum+value,0)??0;

@@ -60,7 +60,7 @@ function compare(kind,base,after,o){
 }
 const upgraded=m=>({...m,l:100,r:5});
 const trainedEvent736=(m,snap)=>snap?.client640?G.PCF.promoted736(snap,upgraded(m)):upgraded(m);
-const trainable=m=>(m.r||0)<5||m.l<100;
+const trainable=m=>!m.pickType735&&((m.r||0)<5||m.l<100);
 // Restrict battles, never the legal team itself. Retain attack specialists.
 function screen(pool,ctx,protectedIds,limit=24){
   const board=G.PCGIANT_GLOBAL;

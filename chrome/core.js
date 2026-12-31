@@ -402,6 +402,7 @@ function slim(raw,meta,reuse174=null){
     }
     if(m.shiny&&m.wk!=null&&Number.isInteger(+m.wk))mon.wk=+m.wk;
     if(m.penCandy!=null&&Number.isFinite(+m.penCandy))mon.penCandy=+m.penCandy;
+    if(client640&&m.wbt&&isGod736(m.id))mon.pickType735=true;
     if(where==='pension'&&m.penSupport)mon.penSupport=true;
     if(m.ot)mon.o=1;
     if(m.tries!=null&&Number.isFinite(+m.tries)&&+m.tries>0)mon.tries=Math.floor(+m.tries);

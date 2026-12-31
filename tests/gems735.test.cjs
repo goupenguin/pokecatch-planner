@@ -38,6 +38,14 @@ if(process.env.PCP_PUBLIC_APP){
   }
   assert.deepEqual(bad,[],'rank gem mismatch');
   assert.equal(checked,910);
+  const state=A.Game.freshState();
+  A.Game.sandbox(state,()=>{
+    const m={uid:'pending',id:493,level:100,shiny:true,wbt:['normal','fire','fairy']};
+    state.mons=[m];state.under={gems:{'normal:3':15,'normal:4':15}};
+    assert.equal(!!A.Underground.rankOf(m).why,snap.client640);
+    delete m.wbt;
+    assert.equal(A.Underground.rankOf(m).why,null);
+  });
 }
 for(const id of [...ids,289]){
   const m=mon(id),type=data.species.sp[id].t[0].toLowerCase();
@@ -72,4 +80,37 @@ for(const id of [...ids,289]){
 }
 assert.equal(reads,100);
 assert.equal(C.gemTier(49318,{client640:true}),undefined);
+// Choosing Normal can leave both the ID and the inventory unchanged.
+const raw={trainer:{id:12,since:20},team:[],mons:[{uid:'pending',id:493,level:100,shiny:true,wbt:['normal','fire','fairy']}]};
+const read=()=>PCP.slim(raw,{client640:true}).mons[0];
+const locked=read(),gems={'normal:4':15,'fire:4':15};
+assert.equal(locked.pickType735,true);
+assert.equal(locked.wbt,undefined);
+assert.equal(PCP.slim(raw,{client640:false}).mons[0].pickType735,undefined);
+delete raw.mons[0].wbt;
+const normal=read();
+raw.mons[0].id=49301;
+const fire=read();
+const cache=C.smartCandyCache();
+for(const m of [locked,normal,fire,locked]){
+  const s=snapshot(m,gems,true),lockedNow=m===locked;
+  const budget=C.ugBudget106(s,[{kind:'rank',u:m.u,bay:0,before:{direct:0},after:{direct:1}}],'direct');
+  const price=C.trainingPrice172([m],s);
+  const bag={...gems};
+  const receipt=C.reserveRanks(m,bag,data,s);
+  const q=C.rankPlan726([m],gems,data,s);
+  assert.equal(price.missing,lockedNow?null:0);
+  assert.equal(budget.picks.length,lockedNow?0:1);
+  if(lockedNow){
+    assert.equal(q,null);
+    assert.deepEqual(bag,gems);
+    assert.deepEqual(receipt.paid,{});
+    assert.match(budget.pending[0].cost,/先选属性/);
+    assert.match(PCGraduateView.stock406({input:{gems:15},gemUsers:[m]},s,C,()=>String(m.i))[0],/先选属性/);
+  }else{
+    assert.deepEqual(q.rows[0].paid,{[m===normal?'normal:4':'fire:4']:15});
+  }
+  const sample=snapshot({...m,r:4},gems,true);
+  assert.equal(cache(sample,data).promote.length,lockedNow?0:1);
+}
 console.log('PASS STAT735 gem tiers',ids.length,'changed + 289 unchanged, official forms',checked);
