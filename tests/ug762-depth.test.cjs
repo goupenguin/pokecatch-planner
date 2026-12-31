@@ -69,3 +69,21 @@ try{
   assert(PCP.ugRoster(s).matches({tag:'ugday',res:z},'ugday'));
 }finally{PCJ.setDeadline(0)}
 console.log('PASS UG762-B wider exact search and deadline');
+
+// Preserve the same first wave when only speculative extra floors differ.
+// A strict gain in the selected reward must still take precedence.
+function partialDay(seq,goal){
+  const q=make(['flooded','industrial'],seq,goal,'standard',true,bigger.slice(0,9));
+  q.under.sent=6;
+  const result=solve(q);
+  assert.equal(result.plan.length,2);
+  assert.equal(result.route.length,3);
+  assert(PCP.ugRoster(q).matches({tag:'ugday',res:result},'ugday'));
+  return result;
+}
+const tied=partialDay(72,'mega'),gain=partialDay(24,'legend');
+assert(tied.search.pairs762.keptTiedWave);
+assert.equal(tied.search.pairs762.wins,0);
+assert.deepEqual(tied.plan.map(row=>row.team),[['m8','m2','m6'],['m0','m4','m7']]);
+assert(!gain.search.pairs762.keptTiedWave&&gain.search.pairs762.wins>0);
+console.log('PASS UG762-C tied opening and improved reward');
