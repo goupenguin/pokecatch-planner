@@ -26,7 +26,11 @@ async function openWild(browser,width,height){
   },manifest.version);
   await page.goto('http://localhost/planner.html');
   await page.waitForFunction(()=>window.PCP_APP?.data()?.capture&&PCP_APP.data().endgame565);
-  const fixture=(scenario)=>page.evaluate(scenario=>{
+  const fixture=scenario=>page.evaluate(fixture690,scenario);
+  const loc=s=>page.locator(s).first(),tap=s=>loc(s)[width<1000?'tap':'click']();
+  return {page,errors,fixture,loc,tap};
+}
+function fixture690(scenario){
     const now=Date.now(),all=Object.keys(PCP_APP.data().species.sp).map(Number);
     const s=PCP.slim({trainer:{since:42,id:'offline'},adv:{chapter:0,unlocked:101,node:0,nodes:[{type:'wild',name:'Route 1'}]},
       mons:[{id:80,uid:1,level:63,rank:3},{id:123,uid:2,shiny:true,rank:0,level:32}],team:[1],wildN:5005,mega:{},elite:{}},{});
@@ -45,11 +49,9 @@ async function openWild(browser,width,height){
     }
     s.wildPace={owner:PCP.ugOwner(s),at:now,ms:2000,n:s.wildN};
     window.current690=s;PCP_APP.setSnap(s,'manual');
-  },scenario);
-  const loc=s=>page.locator(s).first(),tap=s=>loc(s)[width<1000?'tap':'click']();
-  return {page,errors,fixture,loc,tap};
 }
 module.exports=openWild;
+module.exports.fixture690=fixture690;
 async function run(browser,width,height){
   const {page,errors,fixture,loc,tap}=await openWild(browser,width,height);
   const shot=async name=>{

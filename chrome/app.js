@@ -430,6 +430,7 @@ pcpAppBus588.on(document,'click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;pcpAppBus588.on(document,'click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b||b.disabled||b.getAttribute('aria-disabled')==='true')return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(e){report588('bridge.reset',e)}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   pcpAppBus588.on(window,'message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['6.5.89','闪光狙击先补稀有形态和图鉴，最后才留 +1。搜名字或编号可查最近能抓的目标和前身。列表标明能否抓到，取消换图转糖。改选保留期数，切回前台先核对进度。'],
   ['6.5.88','适配 0.6.41 的产蛋位、帮手、每日许愿和首领战斗。今日直达饲育屋，设置保留刚选的开关。地下复用好友配队结果，确认前提示暂留位置。收起面板后可立即操作。'],
   ['6.5.87','闪光狙击先看下一只、进章地点和时间，一键预约或自己挑。切换训练家后隔离捕获提示。培育屋操作前置，夜间先算方块，糖厂中断后接着算。'],
   ['6.5.86','地下整批收益门禁：先算全自有基线，好友方案只有严格提高目标产出、层数或掉落才会借用。'],
@@ -6216,7 +6217,7 @@ function findText842(){
   const when=eta?'预计北京时间 '+eta.clock:'测速中，暂按当前环境估算';
   const btn=row.stages.length===1?`<button type="button" data-book842="${row.at}">预约${esc(choices[0])}</button>`:'';
   return `<div class="ws-match842" role="status" data-result842="${row.formId}">
-    <b>${esc(v.rechecked?'已复核 · '+target:title)} · ${esc(what)}</b>
+    <b>${v.rechecked?'已复核':'最近可抓'} · ${direct?esc(target)+' · ':''}${esc(what)}</b>
     <span>${esc(when)} · 还差 ${row.left.toLocaleString('zh-CN')} 只</span>
     <span>${esc(row.label)} · 第 ${row.part} 段 · ${esc(wildConditions(row.phase,row.wx,row.indoor))}</span>
     <small>${row.stages.length>1?'最低单球':'单球'} ${capTxt(Math.min(...row.stages.map(x=>x.odds)))} ＞ 门槛 ${(row.need*100).toFixed(1)}%。换图、变速或使用树果后需复核。${direct?'':'进化条件和材料另计。'}</small>
@@ -6912,7 +6913,7 @@ function wildResults(front){
       const minNeed=Math.min(...ords.map(x=>x.need)),deadAll=ords.every(x=>x.impossible);
       const threshold=ords.length===1?'本期门槛 '+(minNeed*100).toFixed(1)+'%':'各区门槛 '+ords.map(x=>(x.need*100).toFixed(1)+'%').join(' / ');
       const count=smart&&!q&&!species&&wildView.onlyHits&&!found.length&&!wildView.more690?rows.length:found.length;
-      overview='<div class="ws-overview">'+esc(threshold)+' · '+(deadAll?'金果也抓不到':count+(wildView.onlyHits?' 处预计可抓':' 处匹配路线'))+'</div>';
+      overview='<div class="ws-overview">'+esc(threshold)+' · '+(deadAll?'金果也抓不到':count+(wildView.onlyHits?(q?' 处匹配且预计可抓':' 处预计可抓'):' 处匹配路线'))+'</div>';
       // Only rejected routes can contribute to the hidden count.
       let hiddenN=0;
       if(wildView.onlyHits&&rawList.length>rows.length){
@@ -6993,7 +6994,7 @@ function wildResults(front){
     return tabs+bookedHtml+overview+'<div class="ws-empty">'+why+'<div class="ws-links"><button data-wfilt="keep2">查看能再留一只的目标</button></div></div>'+explain556;
   }
   if(!found.length&&!f&&wildView.onlyHits&&(off||full||!q&&blocked690||rawList.some(r=>!r.shot?.ok&&matchesFilter(r)))){
-    const why=off?'游戏已关闭捕捉，请先在冒险页开启。':full?'PC 仓库已满，请先腾出一个空位。':q?'没有符合搜索条件且能抓到的目标。':blocked690?'这次用金果也抓不到。':'本期暂无符合条件且能抓到的目标。';
+    const why=off?'游戏已关闭捕捉，请先在冒险页开启。':full?'PC 仓库已满，请先腾出一个空位。':q?'第 '+(period+1)+' 期没有能直接抓到的匹配目标。':blocked690?'这次用金果也抓不到。':'本期暂无符合条件且能抓到的目标。';
     const rescue=!q&&!wildEdit&&wildMode==='all'?wildRescueMarkup516(wildView,rawList):'';
     const jump=!off&&!full&&!q&&!wildEdit&&wildMode==='all'?nextFree():'';
     return present(tabs+bookedHtml+'<div class="ws-empty"><b>'+why+(wildEdit?'原预约保留。':'')+'</b>'+

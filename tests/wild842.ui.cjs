@@ -30,6 +30,7 @@ async function check(browser,width,height){
    await query('呆火驼');await wait(result);assert.match(await text(result),/直接捕获.*北京时间 10:01:00.*还差 30 只/s);
    assert.equal(await page.evaluate(()=>document.activeElement.id),'wild-search');await inspect('numel');
    await query('喷火驼');await wait(result);assert.match(await text(result),/呆火驼 → 进化成 喷火驼/);
+   assert.doesNotMatch(await text('#wildcard'),/没有符合搜索条件且能抓到的目标/);
    assert.deepEqual(await items(),[]);await inspect('camerupt');
    await page.evaluate(()=>{
      const s=structuredClone(current690);s.wildN++;s.wildPace.n=s.wildN;
