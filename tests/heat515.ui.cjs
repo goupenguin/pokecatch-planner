@@ -2,7 +2,7 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const read=f=>fs.readFileSync(path.join(process.env.PCP_OFFICIAL440||process.env.PCP_OFFICIAL||'dist/official453',f),'utf8');
-async function setup(browser,width,probe,beforeGame,beforeLoad,{oneOfflinePush=false,nativeNetwork=false}={}){
+async function setup(browser,width,probe,beforeGame,beforeLoad,{oneOfflinePush=false,nativeNetwork=false,offlineCasino=oneOfflinePush}={}){
  const errors=[];
  const dir=path.resolve(process.env.CHROME515||'chrome');
  const manifest=JSON.parse(fs.readFileSync(path.join(dir,'manifest.json'),'utf8'));
@@ -21,8 +21,10 @@ async function setup(browser,width,probe,beforeGame,beforeLoad,{oneOfflinePush=f
  if(/\.(png|gif|webp)$/.test(p))return r.fulfill({status:200,body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=','base64'),contentType:'image/png'});
  return r.abort();
  });
- if(oneOfflinePush)assert.equal(client?.id,'06354','use the verified offline fixture');
+ if(oneOfflinePush)assert.ok(['0.6.354','0.6.40','0.6.401'].includes(client?.version),'use the verified offline fixture');
  await page.addInitScript(({day,version,build,oneOfflinePush,nativeNetwork})=>{
+ // A packaged planner iframe needs its real WebExtension storage and runtime.
+ if(['chrome-extension:','moz-extension:'].includes(location.protocol))return;
  localStorage.setItem('pokecatch.dayfile',day);
  // All requests are intercepted offline. Simulate the native online flag.
  if(!nativeNetwork)Object.defineProperty(navigator,'onLine',{get:()=>true});
@@ -92,6 +94,10 @@ async function setup(browser,width,probe,beforeGame,beforeLoad,{oneOfflinePush=f
    Object.defineProperty(a.App,'current',{get:()=>window.current515});
    E.save();visit515('team');
  },{box:+process.env.BOX515||800,coins:oneOfflinePush?10:111});
+ // Register before injection so even a fast startup cannot miss the worker.
+ const farmReady=offlineCasino&&page.waitForEvent('worker',{
+   predicate:w=>w.evaluate(()=>typeof exactHits==='function'&&!!self.PCP),timeout:12000
+ });
  if(origin!=='off')for(const f of manifest.content_scripts[0].js){
    if(!process.env.CHROME515&&origin!=='working'&&f==='game.js'){
     const content=require('node:child_process').execFileSync('git',['show',origin+':chrome/game.js'],{encoding:'utf8',maxBuffer:8e6,windowsHide:true});
@@ -104,7 +110,12 @@ async function setup(browser,width,probe,beforeGame,beforeLoad,{oneOfflinePush=f
  if(origin!=='off')await page.waitForFunction(()=>window.__pcpFastSave?.(['stats'])?.stats);
  // Firefox rejects even intercepted navigation in offline mode. Boot from
  // the local routes above before also switching the context offline.
- if(oneOfflinePush)await page.context().setOffline(true);
+ if(offlineCasino){
+   // In this fixture even extension resources use intercepted HTTP URLs.
+   // Let the startup workers finish importing them before forcing offline.
+   await farmReady;
+   await page.context().setOffline(true);
+ }
  if(probe){
   try{await probe(page);assert.deepEqual(errors,[]);assert.deepEqual(await page.evaluate(()=>blocked),[])}
   finally{await page.close()}

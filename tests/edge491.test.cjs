@@ -23,13 +23,19 @@ for(const d of [1,-1])for(let i=0;i<=1359;i++){
     cases.push([near,prev]);
     assert(Math.abs(now.drift-(prev?drift:0))<1e-9);
     assert.equal(now.left,d===1);
+    const edge=Math.min(x,272-x),delta=Math.min(10,Math.max(0,-d*(prev?x-prev.x:0)));
     if(y<151&&i<870){
       skipped++;
-      const delta=Math.min(10,Math.max(0,-d*(prev?x-prev.x:0)));
-      const outside=56+.60*(87-Math.min(x,272-x)+2*delta);
+      const outside=56+.60*(87-edge+2*delta);
       assert.equal(now.target,Math.round(136-d*Math.min(outside,80)));
       assert(now.edge491);
       assert(now.target>=56&&now.target<=216);
+    }else if(y>=151&&y<204&&(edge<38||edge<45&&delta>=2)){
+      skipped++;
+      const outside=Math.min(56,46+Math.max(0,40-edge)*.60+delta);
+      assert.equal(now.target,Math.round(136-d*outside));
+      assert(now.edge491);
+      assert(now.target>=80&&now.target<=192);
     }else{
       scanned++;
       assert(!now.edge491);

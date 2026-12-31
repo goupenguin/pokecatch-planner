@@ -26,9 +26,10 @@ function fixture(){
     querySelector:()=>({textContent:'12500'}),click:()=>{assert.equal(saved?.wait?.cost,12500);bets++}};
   const root={querySelector:q=>({'.cs-mult':mult,'.cs-start':btn,'.cs-auto':{}}[q])};
   const cs={dataset:{tab:'slots'},querySelector:q=>q==='.cs-slots'?root:null,querySelectorAll:()=>[]};
-  const yes=()=>true,env={PCP,pilot7:p,saveSnapshot:s,saveObject:{bag166:bag},panelActive:false,travelling:false,
+  const yes=()=>true,query=sel=>sel.split(',').map(q=>q.trim()).map(q=>q==='#screen-casino.active'?cs:null).find(Boolean)||null;
+  const env={PCP,pilot7:p,saveSnapshot:s,saveObject:{bag166:bag},panelActive:false,travelling:false,
     pilotNote7:m=>{err=m},pilotSave7:()=>{saved=structuredClone(p.cycle166);return true},
-    document:{hasFocus:()=>focused,querySelector:q=>q==='#screen-casino.active'?cs:null},
+    qs588:query,document:{hasFocus:()=>focused,querySelector:query},
     pilotReady7:yes,gap83:yes,wildDomGuard207:()=>shiny,wildFresh:yes,autoTake:yes,autoFree:()=>{}};
   vm.runInNewContext(logic,env);
   return {p,s,a,bag,env,cs,mult,get bets(){return bets},get err(){return err},
@@ -106,9 +107,10 @@ for(const event of ['ok','zeroSpent','pending','expired','lock','newUser','modal
   const a={owns:true,pct:25,next:0,batch,spent:0,turns:0,won:0,wait:{time:now-2000,owner:batch.owner,key:'5x3',m:5,cost:12500,coins:15,at:0}};
   const p={objective:'auto',owner:batch.owner,slots164:a,active:now,end:now+300000,nextMap:now+80000,
     plan:{task:'home',ci:s.story?.chapter,until:event==='expired'?now:now+80000}};
+  const query=sel=>sel.split(',').map(q=>q.trim()).map(q=>q==='#screen-casino.active'?{querySelector:()=>null}:q.startsWith('#evt-pick')&&event==='modal'?{}:null).find(Boolean)||null;
   const env={PCP,pilot7:p,saveSnapshot:s,pilotSave7:()=>true,pilotNote7:()=>{},pilotReady7:()=>!s.lockOnly,
     gap83:()=>true,travelling:false,wildDomGuard207:()=>false,panelActive:false,Date:{now:()=>now},
-    document:{hasFocus:()=>true,querySelector:q=>q==='#screen-casino.active'?{querySelector:()=>null}:q.startsWith('#evt-pick')&&event==='modal'?{}:null}};
+    qs588:query,document:{hasFocus:()=>true,querySelector:query}};
   vm.runInNewContext(cut('function slots164(','async function pilotTick7('),env);
   if(event==='lock')s.lockOnly=true;
   if(event==='newUser')s.seed.id='changed';
