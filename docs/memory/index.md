@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|WILD835|闪光狙击 七期预览 预约 改选 操作顺序 样式|chrome/app.js|tests/wild835.ui.cjs tests/wild690.bench.cjs tests/wild719.ui.cjs tests/wild722.ui.cjs QA-WILD835.md|
 
 
 |SHOP760|商店 卖垃圾 分类 保留 价格 回执|chrome/game.js chrome/core.js|tests/shop760-native.ui.cjs tests/ug736-mechanics.official.cjs QA-SHOP760.md|

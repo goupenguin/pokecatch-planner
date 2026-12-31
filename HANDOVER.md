@@ -1,3 +1,7 @@
+## 2027-01-01 北京时间 · WILD835
+
+基线 7a730e8d。先看目标与进章时间，预约和自己挑并列，七期全部保留。主推、搜索、改选、日切和指定已在双浏览器离线回放。筛选中保留焦点。手挑不再算隐藏推荐。保留捕捉判定与队列写入。仅离线验收，未测实体机。
+
 ## REL86 - 6.5.86 - 2027-01-01
 
 Underground friend selection is now gated by a full-batch all-owned baseline in `e631d3f1`. `jointLoans535` and fixed-order `jointDepartures689` solve owned and mixed candidates with the same objective. Mixed wins only on a strict `gain -> floors -> loot` improvement. Ties keep owned teams. Explicit friend priority remains available. The underground UI shows both totals. See `QA-UG535.md`. This is an urgent fix because 6.5.85 could borrow friends even when the player's own batch was at least as good. Latest private save, real friend list, Android handset, and live dispatch remain untested.
