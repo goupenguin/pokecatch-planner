@@ -19,7 +19,8 @@ const engine=process.env.ENGINE407||'chromium';
      {status:'paused',kind:'next-tower',done:['night','next-under']},
      {status:'idle',done:['night','next-under'],total:3},
      {status:'running',kind:'night',done:[]},
-     {status:'running',kind:'next-tower',done:['night','next-under','night']}
+     {status:'running',kind:'next-tower',done:['night','next-under','night']},
+     null
     ].map(idle=>{
      document.getElementById('view').innerHTML=PCP_UI570.settingsQuickHub({}, {...ctx,idle575:idle});
      const el=document.querySelector('[data-s575-idle]'),text=el.querySelector('small'),rect=el.getBoundingClientRect();
@@ -33,10 +34,11 @@ const engine=process.env.ENGINE407||'chromium';
    });
    if(process.env.UG_QA_DIR)await page.screenshot({path:process.env.UG_QA_DIR+'/status-'+engine+'-'+width+'.png'});
    assert.deepEqual(data.map(v=>v.text),['本次没有需要计算的任务','已预热 6/6 项','明日地下已就绪 · 沿用本机结果',
-     '明日对战塔已暂停 · 已完成 2 项','已预热 2/3 项','正在算明日糖厂和方块 · 已完成 0 项','正在算明日对战塔 · 已完成 2 项']);
+     '明日对战塔已暂停 · 已完成 2 项','已预热 2/3 项','正在算明日糖厂和方块 · 已完成 0 项','正在算明日对战塔 · 已完成 2 项',
+     '连续 10 分钟无操作后开始计算。触屏、使用键鼠或电量不足时暂停。']);
    assert(data.every(v=>v.ok),JSON.stringify(data));
    assert.deepEqual(errors,[]);await page.close();
-   console.log('PASS',engine,width,'7 overnight, old numeric, cache, paused, no overlap');
+   console.log('PASS',engine,width,'8 overnight, old numeric, cache, paused, 10m threshold, no overlap');
   }
  }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

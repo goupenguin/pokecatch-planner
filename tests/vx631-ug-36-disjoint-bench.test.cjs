@@ -57,7 +57,7 @@ for(const all of [false,true]){
 const total=t=>Object.values(t.ugFloors).reduce((a,b)=>a+b,0);
 assert(total(eg.allMega)>=total(eg));
 const start=performance.now();
-execFileSync(process.execPath,['scripts/precompute-endgame565.cjs','--check'],{cwd:root,timeout:10000});
+execFileSync(process.execPath,['scripts/precompute-endgame565.cjs','--check','--ug'],{cwd:root,windowsHide:true,timeout:10000});
 const elapsed=performance.now()-start;
 assert(elapsed<10000);
-console.log('PASS deterministic precompute --check '+Math.round(elapsed)+' ms');
+console.log('PASS deterministic precompute --check --ug '+Math.round(elapsed)+' ms');

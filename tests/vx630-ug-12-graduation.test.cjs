@@ -56,7 +56,7 @@ for(const tier of [eg,eg.allMega]){
   }
 }
 console.log('PASS 192 legal guide teams, engine floors and 24 endgame teams');
-execFileSync(process.execPath,['scripts/precompute-endgame565.cjs','--check'],{cwd:root,timeout:15000});
+execFileSync(process.execPath,['scripts/precompute-endgame565.cjs','--check','--ug'],{cwd:root,windowsHide:true,timeout:15000});
 const job={k:'theo',scope:'ug',ids},snap={mons:[]};
 const actual=J.run(job,snap,'630');
 for(const b of themes){
@@ -78,4 +78,4 @@ assert.equal(new Set(Object.values(result.zone).flatMap(z=>z.ids)).size,36);
 assert.deepEqual(J.run(job,snap,'630'),result);
 const elapsed=Math.round(performance.now()-start);
 assert(elapsed<15000,'theo took '+elapsed+'ms');
-console.log('PASS precompute --check and 12 empty-cand theory zones in '+elapsed+'ms');
+console.log('PASS precompute --check --ug and 12 empty-cand theory zones in '+elapsed+'ms');

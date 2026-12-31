@@ -3,7 +3,9 @@
 'use strict';
 // VX590: route a swallowed error into diag569's zero-PII telemetry (best-effort).
 function swallow416(tag,err){try{globalThis.PCPD?.swallow?.(tag,err)}catch{return}}
-const AFTER=5*60*1000,RECHECK=60000;
+// The initial wait follows the last real input. Keep the existing retry
+// interval independent so a failure cannot cost another full idle period.
+const AFTER=10*60*1000,RECHECK=60000,RETRY=5*RECHECK;
 function create({now=Date.now,schedule=setTimeout,clear=clearTimeout,allow,snapshot,jobs,notify=()=>{},limited=()=>false,idle=null,notBefore=null}){
   let last=now(),timer=null,running=null,stopped=false,cycle='',ready=false;
   const completed=new Map(),retry=new Map(),checked=new Set(),retried=new Set();
@@ -33,9 +35,11 @@ function create({now=Date.now,schedule=setTimeout,clear=clearTimeout,allow,snaps
   }
   // Input can arrive at pointer frequency. Keep one timer and check the
   // remaining time when it fires instead of rescheduling on every move.
-  function input(){
+  function input(age=0){
     if(stopped)return;
-    last=now();
+    const time=now();
+    // A delayed frame notification cannot undo a more recent game input.
+    last=Number.isFinite(age)&&age>0&&time>=last?Math.max(last,time-Math.min(1000,age)):time;
     if(!running&&!batch&&!ready&&!resting&&timer!==null)return;
     halt();
     retried.clear();
@@ -108,7 +112,7 @@ function create({now=Date.now,schedule=setTimeout,clear=clearTimeout,allow,snaps
       };
       r.deadline=schedule(()=>{
         if(running!==r)return;
-        retry.set(job.kind,now()+AFTER);
+        retry.set(job.kind,now()+RETRY);
         halt();notify('deferred',job.kind);arm(limited()?60000:900);
       },job.overnight?Math.max(1,item.reset-now()):19500);
       let cached=false;
@@ -121,7 +125,7 @@ function create({now=Date.now,schedule=setTimeout,clear=clearTimeout,allow,snaps
           cached=result==='hit';notify(cached?'hit':'done',job.kind);
         }else retry.set(job.kind,now()+RECHECK);
       }catch{
-        if(running===r){retry.set(job.kind,now()+AFTER);notify('deferred',job.kind)}
+        if(running===r){retry.set(job.kind,now()+RETRY);notify('deferred',job.kind)}
       }finally{
         if(running===r){
           clear(r.deadline);running=null;abort.abort();

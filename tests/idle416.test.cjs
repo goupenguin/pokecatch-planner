@@ -26,14 +26,14 @@ function clock(){
   };
 }
 async function main(){
-  assert.equal(AFTER,300000);
+  assert.equal(AFTER,600000);
   {
     const c=clock(),runs=[],events=[],s={cycle:'test',snap:{},nightOnly:true};
     const q=create({...c,allow:()=>true,snapshot:()=>s,notify:e=>events.push(e),jobs:[
       {kind:'night',overnight:true,prepare:()=>({key:'today+1',reset:8*3600000}),run(){runs.push('fail');throw Error('offline')}},
       {kind:'next-under',overnight:true,prepare:()=>({key:'ug',reset:8*3600000}),run(){runs.push('ok');return true}}
     ]});
-    await c.advance(AFTER*2-1);assert.deepEqual(runs,['fail','ok']);assert(!events.includes('idle'));
+    await c.advance(AFTER+300000-1);assert.deepEqual(runs,['fail','ok']);assert(!events.includes('idle'));
     await c.advance(901);assert.deepEqual(runs,['fail','ok','fail']);assert.equal(events.at(-1),'idle');
     assert.deepEqual(q.state().pending,['night']);q.stop();
   }
@@ -122,29 +122,33 @@ async function main(){
   const file=fs.readFileSync('chrome/game.js','utf8'),start=file.indexOf('  if(globalThis.PCPIdle416&&');
   const guards={},doc={},root={dataset:{}},bat={level:.20,charging:false,addEventListener:(e,f)=>guards[e]=f};
   let opts;
-  const context={PCPIdle416:{create(o){opts=o;return {input(){},changed(){}}}},PCGraduateView:{precompute416(){}},
+  const context={PCPIdle416:{AFTER,create(o){opts=o;return {input(){},changed(){}}}},PCGraduateView:{precompute416(){}},
     B:{storage:{local:{}},runtime:{getURL:x=>x}},idleQueue416:null,idleBattery416:null,pendingBattery489:false,
     window:{addEventListener(){}},document:{documentElement:root,hidden:false,addEventListener(){},querySelector(){return doc.open}},
     onWin(){},dead:()=>false,paused:false,saving110:()=>false,tabOwner:{blocked:false},panelActive:false,towerBusy:false,
     roamBusy222:false,wildFastTimer:0,AUTO:{},conflict103:()=>false,readBattery220:()=>bat};
   assert(start>0);
   vm.runInNewContext(file.slice(start,file.lastIndexOf('\n})();')),context);
-  assert(opts&&!opts.allow());assert(guards.levelchange&&guards.chargingchange);
-  bat.charging=true;assert(opts.allow());bat.charging=false;bat.level=.25;assert(!opts.allow());
-  bat.level=.3;assert(opts.allow());
-  for(const k of ['panelActive','towerBusy','roamBusy222','wildFastTimer','paused']){
-    context[k]=true;assert(!opts.allow(),k);context[k]=false;
+  const allowed=()=>opts.allow(AFTER);
+  assert(opts&&!allowed());assert(guards.levelchange&&guards.chargingchange);
+  bat.charging=true;assert(allowed());bat.charging=false;bat.level=.25;assert(!allowed());
+  bat.level=.3;assert(allowed());
+  for(const open of [true,false]){
+    context.panelActive=open;assert(!opts.allow(AFTER-1));assert(allowed());
   }
-  context.document.hidden=true;assert(!opts.allow());context.document.hidden=false;
-  context.tabOwner.blocked=true;assert(!opts.allow());context.tabOwner.blocked=false;
-  doc.open=true;assert(!opts.allow());doc.open=false;assert(opts.allow());
+  for(const k of ['towerBusy','roamBusy222','wildFastTimer','paused']){
+    context[k]=true;assert(!allowed(),k);context[k]=false;
+  }
+  context.document.hidden=true;assert(!allowed());context.document.hidden=false;
+  context.tabOwner.blocked=true;assert(!allowed());context.tabOwner.blocked=false;
+  doc.open=true;assert(!allowed());doc.open=false;assert(allowed());
   for(const who of ['wild','set-team','ug-dispatch','reset']){
-    context.AUTO={who,until:Date.now()+5000};assert(!opts.allow(),who);
+    context.AUTO={who,until:Date.now()+5000};assert(!allowed(),who);
   }
-  context.AUTO={who:'hunt',until:Date.now()+5000};assert(opts.allow());
-  context.wildFastTimer=1;assert(!opts.allow());context.wildFastTimer=0;
-  doc.open=true;assert(!opts.allow());doc.open=false;
-  context.document.hidden=true;assert(!opts.allow());context.document.hidden=false;
+  context.AUTO={who:'hunt',until:Date.now()+5000};assert(allowed());
+  context.wildFastTimer=1;assert(!allowed());context.wildFastTimer=0;
+  doc.open=true;assert(!allowed());doc.open=false;
+  context.document.hidden=true;assert(!allowed());context.document.hidden=false;
   const s={seed:{since:1,id:1},mons:[{u:'demo',i:1,l:5,r:1}],story:{}};
   const j={day:PCP.ugDate(),kind:'candy',snap:s,arg:'dragon',used:0,left:2};
   const sign=PCGraduateView.signature(j),changed=fields=>PCGraduateView.signature({...j,snap:{...s,...fields}});
@@ -158,6 +162,6 @@ async function main(){
   const store={async get(k){assert.deepEqual(k,[slot,'pcpChecked403_candy']);return {[slot]:record}},async set(){assert.fail('a hit must not rewrite the prior result')}};
   const p=await PCGraduateView.precompute416(j,{store,valid:()=>true,makeWorker(){assert.fail('unnecessary replay')}});
   assert.equal(p,'hit');
-  console.log('PASS idle 5 min, one timer/worker, priority, battery, day/owner, signatures, budget, cancellation and cache');
+  console.log('PASS idle 10 min, one timer/worker, priority, battery, day/owner, signatures, budget, cancellation and cache');
 }
 main().catch(e=>{console.error(e);process.exitCode=1});

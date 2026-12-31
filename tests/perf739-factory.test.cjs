@@ -113,4 +113,3 @@ for(const [list,o,sh] of [
   assert.equal(now.work.searches,count+1);
 }
 console.log('PASS fresh owner, attempt, taste, skill, availability, Arceus bonus, cost-independent battle outputs');
-

@@ -338,8 +338,17 @@ onmessage=async e=>{const m=e.data;if(!m)return;
             if(!PCC.bossUpgrade514(next,old)){keep();result.trial=old.trial}
           }
         }
-        // Compare against the fully replayed normal or retained lineup.
-        if(!only&&lockedOffers.length&&Date.now()<dl582-900){
+        // A verified points opportunity is a separate, user-confirmed choice.
+        // Its extra simulations must never invalidate the normal comparison.
+        const voluntary746=m.normal&&!m.capture&&!mode575?.tier&&!mode575?.chroma&&lockedOffers.length&&
+          m.friend746?.zone===PCC.bossZone(bid)&&PCC.bossStage('boss|'+bid+'|6|e',s)===bid+':normal'&&!s.cur?.again;
+        if(voluntary746){
+          if(!limited676&&Date.now()<dl582-900)try{
+            const extra=PCC.friendTeam746(bid,base.map(u=>rows.get(String(u))),lockedOffers,rule,m.friend746,
+              result.team,replayOnce582,canReplay);
+            if(extra)result.friend746=extra;
+          }catch(_){/* A missing optional replay leaves the verified lineup intact. */}
+        }else if(!only&&lockedOffers.length&&Date.now()<dl582-900){
           const pick=compareLoans(lockedOffers,true);
           if(pick?.team?.length===6&&pick.team.some(u=>priority.has(rows.get(String(u))?.group))){
             const team=pick.team.map(u=>rows.get(String(u)));

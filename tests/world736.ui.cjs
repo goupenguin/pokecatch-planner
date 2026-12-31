@@ -44,7 +44,10 @@ async function run(browser){
     if(!await card.count())await p.click('button.bmini[data-bo="493"]');
     await card.waitFor();
   };
+  const stage=async lab=>assert.equal(await p.locator('button.bmini[data-bo="493"] .lstg').innerText(),lab);
   const check=async name=>{
+    await stage(({first:'第一面护盾',second:'第二面护盾',normal:'普通捕获',elite:'精英 5',chroma:'异色捕获 · 1%'})[name]);
+    if(name==='first'||name==='second')assert.doesNotMatch(await p.locator('button.bmini[data-bo="493"] .pill').innerText(),/模拟|胜率|%|秒/);
     for(const [width,height] of [[390,844],[820,1180],[1280,800]]){
       await p.setViewportSize({width,height});
       await card.evaluate(el=>el.scrollIntoView({block:'center'}));
@@ -91,8 +94,9 @@ async function run(browser){
     await check('second');
     await send('spent');await shown('今日护盾次数已用完');assert.equal(await details.count(),0);
     await send('locked');await shown('先完成本期普通捕获战');assert.equal(await details.count(),0);
-    await send('stale');await shown('本期待同步');await shown('请先打开世界首领页');assert.equal(await details.count(),0);
-    await send('unknown',{493:{ed:4,t:4}});await shown('属性尚未全部揭晓');
+    await send('stale');await shown('本期待同步');await shown('请先打开世界首领页');await stage('本期待同步');assert.equal(await details.count(),0);
+    await send('unknown',{493:{ed:4,t:4}});await shown('属性尚未全部揭晓');await stage('属性待揭晓');
+    assert.doesNotMatch(await p.locator('button.bmini[data-bo="493"] .pill').innerText(),/模拟|胜率|%|秒/);
     assert.equal(await p.locator('#bdetail #pcp-boss-setteam').count(),0);
     await send('normal');await shown('普通捕获 · 每胜一球');await check('normal');await jump('normal');
     await send('elite',{493:{ed:4,t:4}});await open();await shown('精英 5 档');await check('elite');await jump('elite5');

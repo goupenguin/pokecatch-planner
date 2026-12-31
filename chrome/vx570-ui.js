@@ -916,9 +916,16 @@ function priorityFriendsCard633(prefs, friends, message='', busy=false){
   const locked=groups.map((g,i)=>button('remove',esc(labels[g]||'好友 '+(i+1))+' ✕',`data-index="${i}" aria-label="解锁 ${esc(labels[g]||'好友 '+(i+1))}"`)).join('');
   const directory=(friends||[]).map((f,i)=>{
     const on=groups.includes(f.group);
+    const today=f.today746,known=today&&today.day===globalThis.PCP?.ugDate?.();
+    const progress=known?[
+      today.used>=3?'今天 3/3 只已借完':'今天已借 '+today.used+'/3 只',
+      today.under==null?'地下未核实':today.under?'地下已得点':'地下尚未得点',
+      today.raid==null?'团战未核实':today.raid?'今日团战已结算':'今日团战尚未得点'
+    ].join(' · '):'今日借宠和得点记录未同步';
     return `<div style="display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px;padding:6px 0">
       <div style="overflow-wrap:anywhere"><b>${esc(f.name||'好友 '+(i+1))}</b> · Lv.${esc(f.tier)}
-      <div class="sub">${f.pts==null?'':esc(f.pts)+' 点 · '}${f.tier===4?'已满级':f.nextPts==null?'进度未显示':'差 '+esc(f.nextPts)+' 点升下级'}${f.lendCount==null?'':' · 借出 '+esc(f.lendCount)+' 只'}</div></div>
+      <div class="sub">${f.pts==null?'':esc(f.pts)+' 点 · '}${f.tier===4?'已满级':f.nextPts==null?'进度未显示':'差 '+esc(f.nextPts)+' 点升下级'}${f.lendCount==null?'':' · 借出 '+esc(f.lendCount)+' 只'}</div>
+      ${on?'<div class="sub" data-friend746>'+esc(progress)+'</div>':''}</div>
       ${button('toggle',on?'💖 已锁定':'☆ 锁定',`data-index="${i}" aria-pressed="${on}"`)}
     </div>`;
   }).join('');
@@ -928,6 +935,7 @@ function priorityFriendsCard633(prefs, friends, message='', busy=false){
     ${radio('prefer','💖 优先刷这几位（日常/地下优先用，高难打不过才换别人）')}
     ${radio('only','🔒 只借这几位（其他人一概不借）')}
     <div style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0">${locked?locked+button('clear','清空全部'):'还没锁定好友，按原规则借用。'}</div>
+    ${groups.length?'<p class="sub">每人每天最多借 3 只。普通首领抓到才加 1 点，同一关只能拿一次。地下有效返回每天每人限 1 点。当天首次带好友抓到非节庆团战目标，队中每位好友各加 1 点。重新读取名单可更新记录。</p>':''}
     ${button('read','🔄 读取游戏好友列表')}
     <div role="status" class="sub">${esc(message)}</div>
     <div style="max-height:45vh;overflow:auto" data-directory633>${directory}</div>
@@ -959,7 +967,7 @@ function settingsQuickHub(snap, ctx = {}){
   const done = Array.isArray(idle?.done) ? new Set(idle.done).size : Number(idle?.done)||0;
   const job = idleMap[idle?.kind] || '队伍';
   const finished = idle?.total > 0 ? '已预热 '+done+'/'+idle.total+' 项' : '已完成 '+done+' 项';
-  const idleTxt = !idle ? '闲置 5 分钟后开始计算。操作时或电量不足时暂停。'
+  const idleTxt = !idle ? '连续 10 分钟无操作后开始计算。触屏、使用键鼠或电量不足时暂停。'
     : idle.status==='running' ? '正在算'+job+' · '+finished
     : idle.status==='paused'||idle.status==='deferred' ? job+'已暂停 · '+finished
     : idle.status==='hit' ? job+'已就绪 · 沿用本机结果'

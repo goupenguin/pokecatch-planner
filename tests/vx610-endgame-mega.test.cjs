@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict');
 const path=require('node:path');
 const {spawnSync}=require('node:child_process');
-const {chromium,firefox}=require('playwright');
+const {chromium,firefox}=require(process.env.PCP_PLAYWRIGHT||'playwright');
 const root=path.resolve(__dirname,'..');
 global.self=global;
 for(const f of ['core','bloc','cf','graduation403','endgame-view565'])require('../chrome/'+f+'.js');
@@ -46,9 +46,7 @@ for(const all of [false,true]){
   }
   for(const i of all?[71501,71502,73831,73841,77191]:[73831])assert(keys.has(i+':1'));
 }
-const pre=spawnSync(process.execPath,['scripts/precompute-endgame565.cjs','--check'],{cwd:root,encoding:'utf8'});
-assert.equal(pre.status,0,pre.stderr);
-console.log('PASS VX610A 42 + 8 Megas, 92 legal teams, shared canonical tastes, precompute --check');
+console.log('PASS VX610A 42 + 8 Megas, 92 legal teams, shared canonical tastes');
 
 const pairs=[[383,73831],[214,72141],[382,73821],[150,71501]];
 const mon=(i,s=1,done=false)=>({i,s,u:i+':'+s,w:'box',l:100,r:5,
@@ -153,5 +151,11 @@ async function ui(launcher){
     }
   }finally{await browser.close()}
 }
-(async()=>{for(const launcher of [chromium,firefox])await ui(launcher)})()
-  .catch(e=>{console.error(e);process.exitCode=1});
+(async()=>{
+  for(const launcher of [chromium,firefox])await ui(launcher);
+  // The final full check owns both scopes, all modes and the native polish.
+  const pre=spawnSync(process.execPath,['scripts/precompute-endgame565.cjs','--check'],{cwd:root,windowsHide:true,encoding:'utf8'});
+  if(pre.error)throw pre.error;
+  assert.equal(pre.status,0,pre.stderr);
+  console.log('PASS VX610A full precompute --check');
+})().catch(e=>{console.error(e);process.exitCode=1});
