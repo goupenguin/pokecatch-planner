@@ -13,9 +13,78 @@ function decodeGrid748(raw,levels){
   for(let x=0,j=0;x<width;x++)for(let i=x,v=0;i<grid.length;i+=width)grid[i]=v+=delta.charCodeAt(j++);
   return grid;
 }
+function decodeGrid765(raw,cfg){
+  if(typeof raw!=='string'||raw.charCodeAt(0)!==33||!Array.isArray(cfg)||cfg.length<3)throw Error('地下数据损坏');
+  const lo=cfg[0],hi=cfg[1],levels=cfg.length-2;
+  if(!Number.isInteger(lo)||!Number.isInteger(hi)||lo<0||hi>255||lo>hi)throw Error('地下数据损坏');
+  const zz=[];
+  for(let p=1;p<raw.length;){
+    const c1=raw.charCodeAt(p++);
+    if(c1<35||c1>126||c1===92)throw Error('地下数据损坏');
+    let v=c1-35-(c1>92?1:0);
+    if(v>=88){
+      if(p>=raw.length)throw Error('地下数据损坏');
+      const c2=raw.charCodeAt(p++);
+      if(c2<35||c2>126||c2===92)throw Error('地下数据损坏');
+      v=88+(v-88)*91+(c2-35-(c2>92?1:0));
+      if(v>255)throw Error('地下数据损坏');
+    }
+    zz.push(v);
+  }
+  const width=zz.length/levels;
+  if(!Number.isInteger(width)||width<1)throw Error('地下数据损坏');
+  const grid=new Uint8Array(zz.length);
+  for(let x=0,j=0;x<width;x++){
+    let prev=hi;
+    for(let q=0;q<levels;q++){
+      let pred;
+      if(q===0)pred=hi;
+      else if(prev===hi||prev===lo)pred=prev;
+      else{pred=prev+cfg[q+2];if(pred<lo)pred=lo;else if(pred>hi)pred=hi}
+      const z=zz[j++],d=(z&1)?(256-((z+1)>>1)):(z>>1),v=(pred+d)&255;
+      grid[q*width+x]=v;prev=v;
+    }
+  }
+  return grid;
+}
 function unpackTables748(d){
   if(d?.ug?.grid748!==undefined&&d.ug.grid748!==1)throw Error('地下数据格式不支持');
+  if(d?.ug?.grid765!==undefined){
+    const cfg=d.ug.grid765,qLen=d.ug.Q?.length;
+    if(d.ug.grid748!==undefined||!Array.isArray(cfg)||!Number.isInteger(qLen)||qLen<1||cfg.length!==qLen+2||
+      !cfg.every(v=>Number.isInteger(v)&&Math.abs(v)<=255)||cfg[2]!==0||cfg[0]<0||cfg[1]>255||cfg[0]>cfg[1])throw Error('地下数据格式不支持');
+  }
   const boss=d?.boss,p=boss?.cand;
+  if(p?.planes765!==undefined){
+    const fail=()=>{throw Error('首领数据损坏')};
+    if(p.planes748!==undefined||p.planes765!==1||!Array.isArray(p.ids)||!Array.isArray(boss.bosses)||!Array.isArray(p.ex))fail();
+    const width=boss.bosses.length,n=p.ids.length*width;
+    if(!n||n>1<<20||typeof p.d!=='string'||p.d.length!==n*5)fail();
+    const dStr=p.d,dig=new Uint8Array(n*5);
+    for(let i=0;i<dStr.length;i++){
+      const c=dStr.charCodeAt(i);
+      if(c<35||c>126||c===92)fail();
+      dig[i]=c-35-(c>92?1:0);
+    }
+    const cand={};let exi=0;
+    for(let i=0;i<p.ids.length;i++){
+      const id=p.ids[i];
+      if(typeof id!=='string'||!Number.isSafeInteger(+id)||+id<=0||String(+id)!==id||Object.hasOwn(cand,id))fail();
+      const row=cand[id]=new Array(width);
+      for(let j=0,k=i*width;j<width;j++,k++){
+        const u0=dig[k]+91*dig[k+n]+8281*dig[k+2*n];
+        let u1=dig[k+3*n]+91*dig[k+4*n];
+        if(u1===8280){
+          if(exi>=p.ex.length||!Number.isSafeInteger(p.ex[exi])||p.ex[exi]<8280||p.ex[exi]>0xffffff)fail();
+          u1=p.ex[exi++];
+        }
+        row[j]=[u0/1e6,u1/100];
+      }
+    }
+    if(exi!==p.ex.length)fail();
+    boss.cand=cand;
+    return;
+  }
   if(p?.planes748===undefined)return;
   const fail=()=>{throw Error('首领数据损坏')};
   if(p.planes748!==1||!Array.isArray(p.ids)||!Array.isArray(boss.bosses))fail();
@@ -882,8 +951,9 @@ function grid(b,id,mask=-1){
   // changed too, so even an unchanged ally can have a different cost.
   const s=!D.moves?.client640&&D.ug.biomes[b].cand[id];
   if(!s)return grids[key]=synthGrid562(b,id,mask);
-  if(D.ug.grid748===1){
-    const biome=D.ug.biomes[b],levels=D.ug.Q.length,bin=decodeGrid748(s,levels);
+  if(D.ug.grid765||D.ug.grid748===1){
+    const biome=D.ug.biomes[b],levels=D.ug.Q.length;
+    const bin=D.ug.grid765?decodeGrid765(s,D.ug.grid765):decodeGrid748(s,levels);
     if(bin.length!==levels*(biome.wild.length+biome.guards.length))throw Error('地下数据损坏');
     const a=new Float32Array(bin.length);
     for(let i=0;i<bin.length;i++)a[i]=(bin[i]-190)/20;

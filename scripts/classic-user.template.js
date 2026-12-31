@@ -17,11 +17,7 @@ const binary=decode600(compressed);
 const files=await new Response(new Blob([binary]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
 if(active441())return; // An extension can start while the bundle decompresses.
 // Restore the original byte grids once, before creating worker URLs.
-__GRID_DECODER__
-files['data/ug.json']=files['data/ug.json'].replace(/"([A-Za-z0-9+/]{80,}={0,2})"/g,(_,raw)=>{
-  const grid=decodeGrid748(raw,__GRID_LEVELS__);
-  return '"'+(grid.toBase64?grid.toBase64():btoa(String.fromCharCode(...grid)))+'"';
-});
+__GRID_RESTORE__
 const types={html:'text/html',json:'application/json',js:'text/javascript',css:'text/css',png:'image/png'};
 const assets=Object.create(null);
 function blob(src,type='text/javascript'){return URL.createObjectURL(new Blob([src],{type}))}
