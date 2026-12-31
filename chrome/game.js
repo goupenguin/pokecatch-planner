@@ -24604,9 +24604,26 @@ const now=Date.now();
     const nightDue689=(now,idle)=>due689(now,idle)||idle>=rest689&&towerTail689(now);
     const wake689=(now,idle)=>Math.max(now+Math.max(0,rest689-idle),towerTail689(now)?now:PCP.resetAt479(now)-window689);
     let away=false,battery=null,selection=0,idlePassDoneAt583=0,idlePassDay583='';
-    let nextPass707=0,passSeed707=null,review689=0;
+    let nextPass707=0,passSeed707=null,review689=0,reviewQueued=false;
     function clearPass(){
-      idlePassDoneAt583=nextPass707=review689=0;idlePassDay583='';passSeed707=null;
+      idlePassDoneAt583=nextPass707=review689=0;idlePassDay583='';passSeed707=null;reviewQueued=false;
+    }
+    // This is only a wake-up hint, never evidence that a result is usable.
+    // The save worker has already excluded XP, money and battle counters.
+    function changeHint(){
+      if(typeof saveCalcSig==='string'&&saveCalcSig)return saveCalcSig;
+      const s=saveSnapshot;
+      return s?._calcSig||PCP.eventSignature?.(s,'candy')||'';
+    }
+    function reviewPass(){
+      if(!passSeed707||reviewQueued||!nextPass707||away||!idlePassDoneAt583)return;
+      // Coalesce a burst into one check against the latest save. After a
+      // pass, leave a full quiet interval for continuous levelling. Never
+      // push back a Paris reset, the start of the night or a booked review.
+      const at=review689||Math.max(Date.now()+60000,idlePassDoneAt583+rest689);
+      if(at>=nextPass707)return;
+      nextPass707=Math.max(Date.now()+1,at);reviewQueued=true;
+      idleQueue416.reschedule();
     }
     const powerEvents=['levelchange','chargingchange'];
     function bindPower(b){
@@ -24757,7 +24774,8 @@ const now=Date.now();
           review689=nextPass707-90*60000;
         }
         const seed=saveSnapshot?.seed;
-        passSeed707=seed?{id:seed.id,since:seed.since}:null;
+        reviewQueued=false;
+        passSeed707=seed?{id:seed.id,since:seed.since,hint:changeHint()}:null;
       }else if(status==='active')clearPass();
       if(status==='active'||status==='stop')delete root.dataset.pcpIdle;
       else root.dataset.pcpIdle=status==='start'?kind:status==='idle'?'ready':status+'-'+kind;
@@ -24782,12 +24800,7 @@ const now=Date.now();
         if(seed&&(seed.id!==passSeed707.id||seed.since!==passSeed707.since)){
           clearPass();
           if(!away&&(!document.hidden||night))idleQueue416.input();
-        }else if(seed&&review689){
-          // One timer, set only after a save. The queue compares the latest
-          // per-job keys at wake-up and skips all unchanged jobs.
-          nextPass707=Math.min(nextPass707,Math.max(Date.now()+1,review689));
-          review689=0;idleQueue416.reschedule();
-        }
+        }else if(seed&&!reviewQueued&&changeHint()!==passSeed707.hint)reviewPass();
         return;
       }
       idleQueue416.changed();
@@ -24837,7 +24850,7 @@ const now=Date.now();
     function storageChanged(c,a){
       if(a!=='local'||dead())return;
       if(c.pcpGradTarget441_bloc)selection++;
-      if(c.pcpGradTarget441_bloc||c.pcpEvtDay)changed();
+      if(c.pcpGradTarget441_bloc||c.pcpEvtDay){reviewPass();changed()}
     }
     window.__pcpOnCh?.(storageChanged);
     document.addEventListener('visibilitychange',visibility);

@@ -60,6 +60,39 @@ async function complete(q){
   assert.deepEqual(q.runs,['bloc1','candy1']);assert.equal(q.writes.at(-1),'idle');assert.equal(q.pending.size,1);
 }
 (async()=>{
+  if(!base){
+    const s=make('2026-12-30T12:00:00');
+    const {ctx}=s,save=()=>s.events['pcp-save-ready']({type:'pcp-save-ready'});
+    ctx.saveCalcSig='stable';
+    ctx.PCInvestView.request=(kind,s)=>({kind,id:s.seed.id+(kind==='candy'&&s.mons[0].l!==30?'.'+s.mons[0].l:'')});
+    await complete(s);
+    const start=s.wakes();
+    for(let i=0;i<90;i++){
+      ctx.saveSnapshot={...ctx.saveSnapshot,money:i,battles:i,wildN:i,mons:[{...ctx.saveSnapshot.mons[0],x:i}]};
+      save();await s.advance(2*min);
+    }
+    assert.equal(s.wakes(),start,'XP and money alone must not wake daytime work');
+    for(let l=31;l<=38;l++){
+      ctx.saveSnapshot={...ctx.saveSnapshot,mons:[{...ctx.saveSnapshot.mons[0],l}]};
+      ctx.saveCalcSig='roster'+l;save();
+    }
+    assert.equal(s.pending.size,1);
+    await s.advance(min-1);assert.equal(s.runs.length,2);
+    await s.advance(1);assert.deepEqual(s.runs,['bloc1','candy1','candy1.38'],'refresh just the affected event after idle growth');
+    await s.advance(1000);
+    for(let l=39;l<=48;l++){
+      ctx.saveSnapshot={...ctx.saveSnapshot,mons:[{...ctx.saveSnapshot.mons[0],l}]};
+      ctx.saveCalcSig='roster'+l;save();await s.advance(30000);
+    }
+    assert.equal(s.runs.length,3,'frequent growth cannot monopolize idle work');
+    await s.advance(5*min);assert.deepEqual(s.runs.slice(3),['candy1.48']);
+    s.events.storage({pcpGradTarget441_bloc:{newValue:'changed'}},'local');
+    await s.advance(1);s.touch();
+    await s.advance(threshold-1);assert.equal(s.runs.length,4);
+    await s.advance(1000);assert.equal(s.runs.at(-1),'bloc1');
+    s.events.pagehide();assert.equal(s.pending.size,0);
+    console.log('PASS daytime: 90 irrelevant saves, two bursts of level-ups, one timer, only affected jobs');
+  }
   const q=make('2026-12-30T18:00:00');await complete(q);
   const begin=q.wakes();
   for(let n=0;n<120;n++){q.save(1);await q.advance(4*min)}
