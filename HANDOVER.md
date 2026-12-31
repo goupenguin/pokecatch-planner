@@ -1846,3 +1846,6 @@ Firefox Android identity 弹窗仍有兼容问题（Mozilla 1986765）。候选�
 7. 已在 3.0.15 修改稿落地：`pcpSync` 默认开启（`on !== false`）+ `periodInMinutes: 30`（`sync.js` / `glue.js` / `app.js`）。
 
 以后 GPT/Codex 接手：先 `git checkout v3.0.15`，再看 `BASELINE-COMPARE.md` 与本段，**不要**从 `v4.0.1` 树继续改壳。
+## REL82 · GAME761 · 2026-12-31 北京时间
+
+游戏厅自动老虎机和弹珠台减少重复等待与回执读取。双浏览器主场景、安全停止和最后一球核对通过。老虎机原有回执未改为盲点，余额不足、暂停、切页和迟到回执都会停。单项耗时下降约 6.4%–16.3%，尚未达到 20% 目标，未测实体安卓和真实服务器。[验证](QA-GAME761.md)
