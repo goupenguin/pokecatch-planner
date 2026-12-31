@@ -7736,14 +7736,16 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
     if(dead()||document.documentElement.classList.contains('sleeping'))return;
     // Use the existing clock for a visit to the team screen. Explicitly
     // placed or resized panels keep their layout and the saved preference.
-    const team=POSOK&&!POS&&!HMAN&&el588('screen-team')?.classList.contains('active')&&el588('pc-grid');
-    const page=team?'screen-team':document.querySelector('#screen-casino.active .cs-tabs,#screen-pension.active #pen-pc,#screen-tower.active #tower-root,#screen-underground.active #ug-root,#screen-raid.active #raid-root :is(.rh-hb,[data-raid-page])')?.closest('#screen-casino,#screen-pension,#screen-tower,#screen-underground,#screen-raid')?.id||'';
+    const auto=POSOK&&!POS&&!HMAN;
+    const team=auto&&el588('screen-team')?.classList.contains('active')&&el588('pc-grid');
+    const trade=auto&&el588('screen-trade')?.classList.contains('active')&&el588('trade-root');
+    const page=team?'screen-team':trade?'screen-trade':document.querySelector('#screen-casino.active .cs-tabs,#screen-pension.active #pen-pc,#screen-tower.active #tower-root,#screen-underground.active #ug-root,#screen-raid.active #raid-root :is(.rh-hb,[data-raid-page])')?.closest('#screen-casino,#screen-pension,#screen-tower,#screen-underground,#screen-raid')?.id||'';
     if(hudPage418===page)return;
     const active=!!page;
     hudPage418=page;
     line.toggleAttribute('data-event416',active);
     if(raidView416===active){
-      if(team&&!MINI)setMini(true,true);
+      if((team||trade)&&!MINI)setMini(true,true);
       else if(!POS)applyPos();
       return;
     }
@@ -7793,7 +7795,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
       if(gap&&gap.width>=w&&gap.top>=h/2)
         return FDC=limit(Math.round(gap.left+(gap.width-w)/2),Math.round(gap.top-h/2));
       const edge=bar?.getBoundingClientRect().bottom;
-      if(hudPage418==='screen-team'&&edge>0&&edge<innerHeight/3)
+      if((hudPage418==='screen-team'||hudPage418==='screen-trade')&&edge>0&&edge<innerHeight/3)
         return FDC={...limit(Math.round((innerWidth-w)/2),Math.ceil(edge)),reserve:h+4};
       if(innerWidth<=640&&edge>0&&edge<innerHeight/3&&h<=38)
         return FDC=limit(8,Math.ceil(edge));
@@ -8087,7 +8089,9 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
 [data-pcp=minbar][data-mode]:not(.mini){border-color:rgba(128,158,255,.28)!important;
   background:linear-gradient(180deg,rgba(26,33,56,var(--pcp-op,.86)),rgba(20,25,43,var(--pcp-op,.86)))!important}
 [data-pcp=minbar][data-mode].mini{border-color:rgba(128,158,255,.28)!important;background:linear-gradient(135deg,#1c2440,#12172a)!important}
-body[data-pcp-dock694] #screen-team.active::before{display:block;content:"";height:var(--pcp-gap694);position:sticky;top:var(--topbar-h,0px);background:var(--bg);z-index:29}
+body[data-pcp-dock694] :is(#screen-team,#screen-trade).active::before{display:block;content:"";height:var(--pcp-gap694);position:sticky;top:var(--topbar-h,0px);background:var(--bg);z-index:29}
+body[data-pcp-dock694] #screen-trade.active #trade-root>.ot-headonly{margin-top:0}
+body[data-pcp-dock694] #screen-trade.active :is(button,input,select,summary){scroll-margin-top:calc(var(--topbar-h,56px) + var(--pcp-gap694))}
 body[data-pcp-dock694] #team-mini{top:calc(var(--topbar-h,0px) + var(--pcp-gap694))}
 body[data-pcp-dock694] #screen-team .pc-sticky{top:calc(var(--topbar-h,0px) + var(--pcp-gap694) + var(--mini-h,0px))}
 [data-pcp-maximize] :is(select,button):focus-visible,[data-pcp-ug-toggle]:focus-visible{
@@ -23439,7 +23443,7 @@ const now=Date.now();
     }
     if(!wake72)wake72=setTimeout(()=>{wake72=0;refresh72()},450);
   });
-  watchScreen('screen-trade',bind75,'.ot-link.on,.ot-tabs');
+  watchScreen('screen-trade',()=>{if(typeof raidHud416==='function')raidHud416();bind75()},'.ot-link.on,.ot-tabs');
   onWin('pcp-afk',bind75);
   onWin('pageshow',bind75);
   onVis(()=>{if(!paused&&!pureAFK&&(marks409.size||saveObject?.npc409?.length))orders409()});
