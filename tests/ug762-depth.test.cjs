@@ -87,3 +87,45 @@ assert.equal(tied.search.pairs762.wins,0);
 assert.deepEqual(tied.plan.map(row=>row.team),[['m8','m2','m6'],['m0','m4','m7']]);
 assert(!gain.search.pairs762.keptTiedWave&&gain.search.pairs762.wins>0);
 console.log('PASS UG762-C tied opening and improved reward');
+
+// Deterministic slow-device replay. A cached fight can finish a better
+// four-cave matching when the full six-start table would run out of time.
+// Keep the same simulation budget on every machine and never certify it.
+PCJ.setData({...D});
+PCC.resetUgStats();
+const box=ids.concat([130,350,462,143,466,243,244,249,250,483,716,644,64602,73081,73761]);
+const themes=['dark','flooded','galleries','ancient'];
+const auto=make(themes,74,'legend','max',true,box);
+auto.ugStart=0;
+Date.now=()=>now+Math.floor(PCC.ugStats.simulations*.6);
+PCJ.setDeadline(now+14000);
+try{
+  const z=solve(auto);
+  assert(!z.over&&!z.budgetLimited);
+  assert(z.search.pairs762.limited&&!z.search.pairs762.allKnown);
+  assert.equal(z.plan.length,4);
+  assert.equal(new Set(z.plan.flatMap(t=>t.team)).size,12);
+  assert(PCP.ugRoster(auto).matches({tag:'ugday',res:z},'ugday'));
+  assert.deepEqual(z.fixedPlan252.day226.exec,z.plan.map(t=>t.bay));
+  assert(z.plan.every(t=>t.fixed252?.trace?.length));
+  // The same field scored 17.57204 in an unrestricted calculation.
+  assert(z.search.scheduled>=17.57204-1e-7,z.search.scheduled);
+  assert(z.search.pairs762.transitions>0);
+  assert(Date.now()<now+14000);
+  console.log('PASS UG762-E completed from proven fights',z.search.scheduled,PCC.ugStats.simulations);
+  PCJ.setData({...D});
+  PCC.resetUgStats();
+  const tie=make(themes,58,'mega','max',true,box.slice(0,12));
+  tie.ugStart=0;
+  const keep=solve(tie);
+  assert(keep.search.pairs762.limited&&!keep.search.pairs762.allKnown);
+  assert(keep.search.pairs762.transitions>0);
+  assert.equal(keep.totals.mega,3);
+  assert(keep.totals.direct>=8);
+  assert.equal(keep.plan.length,4);
+  assert(!keep.over&&!keep.budgetLimited);
+  console.log('PASS UG762-E no loss on a tied main goal',keep.totals);
+}finally{
+  PCJ.setDeadline(0);
+  Date.now=()=>now;
+}
