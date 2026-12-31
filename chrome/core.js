@@ -283,6 +283,23 @@ function pensionState734(S){
 }
 const isGod736=id=>+id===493||(+id>=49301&&+id<=49317);
 const godRows736=new WeakMap();
+const godBonus736=count=>count>=18?.2:count*.01;
+// Training proposals only change a handful of members. A second colour
+// of an already mastered plate must not contribute twice.
+function refreshGod736(snap,changed){
+  const prev=snap.god736;
+  if(!snap.client640||!changed?.length||prev&&!prev.mastered)return prev;
+  const full=new Set(prev?.mastered),byUid=new Map();
+  for(const m of changed){
+    if(!isGod736(m?.i)||m.borrowed||m.lent||String(m.u).startsWith('f:'))continue;
+    if(m.r>=5)full.add(m.i);
+    byUid.set(String(m.u),m);
+  }
+  if(!byUid.size)return prev;
+  const count=full.size,bonus=godBonus736(count);
+  const faces=(prev?.faces||[]).map(m=>({...byUid.get(String(m.u))||m,god736:bonus}));
+  return {...prev,faces,count,bonus,mastered:[...full]};
+}
 function godState736(mons,rows,s){
   godRows736.set(mons,rows);
   if(!rows.length)return;
@@ -294,7 +311,7 @@ function godState736(mons,rows,s){
     if(!m.s)normal.add(m.i);
     if(m.w.startsWith('under'))away.add(!!m.s);
   }
-  const count=full.size,bonus=count>=18?.20:count*.01;
+  const count=full.size,bonus=godBonus736(count);
   for(const i of rows){
     let m=mons[i];
     if(m.god736!==bonus||!!m.godAway736!==away.has(!!m.s)){
@@ -303,7 +320,7 @@ function godState736(mons,rows,s){
     }
     if((m.w==='box'||m.w==='candy')&&!m.godAway736)faces.push(m);
   }
-  return {count,bonus,faces,mastered:[...full],normal:normal.size};
+  return {count,bonus,faces,mastered:[...full],normal:normal.size,away:(away.has(false)?1:0)|(away.has(true)?2:0)};
 }
 // The game's world event resets at 18:00 in Paris. Subtracting a fixed
 // number of hours from UTC would misclassify the two DST weekends.
@@ -312,20 +329,21 @@ function wbDay736(at){
   wbClock736??=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Paris',hour:'2-digit',hourCycle:'h23'});
   return wDayParis(at)-Number(+wbClock736.format(at)<18);
 }
-function worldState736(s,cache,now=Date.now()){
+function worldState736(s,cache,now=Date.now(),normal=0){
   const wb=s.wb||{},f=wb.fight,b=s.adv?.battle?.enemies?.[0];
   const first=Number(cache?.first||f?.first);
   if(!f&&!b?.trio&&!first&&!cache?.phase)return;
   const days=first>0&&first<864e13?wbDay736(now)-wbDay736(first):null;
-  const n=days!=null?Math.max(0,1+Math.floor(days/7)):+(cache?.n||f?.n)||0;
+  const n=days!=null?(now<first?0:Math.max(1,1+Math.floor(days/7))):+(cache?.n||f?.n)||0;
   const day=days==null?+cache?.day||0:(days+7)%7;
-  const edition=cache?.ed?.n===n?cache.ed:cache?.phase?cache:null;
-  const saved=f?.n===n?f:null,fallAt=+(edition||saved)?.fallAt||0;
-  const sec=edition?.s2||edition?.second||(!edition&&saved?.s2?{...saved,fallAt:saved.s2}:null);
+  const edition=cache?.ed?.n===n?cache.ed:cache?.phase&&cache.n===n?cache:null;
+  const saved=f?.n===n&&!cache?.first?f:null,fallAt=+(edition||saved)?.fallAt||0;
+  const sec=edition?.s2?.at?edition.s2:edition?.second||(!edition&&saved?.s2?{...saved,fallAt:saved.s2}:null);
   const second=!!(sec?.fallAt&&sec.fallAt<=now);
   const captureEnd=fallAt?fallAt+(second?2:1)*864e5:0;
   const stage=!n?'calm':fallAt&&now>=fallAt?(now<captureEnd?'capture':'over'):day<3?'shield':'gone';
   const two=stage==='capture'&&!!sec&&!second;
+  const caught=!!n&&wb.caught===n,ready=caught||normal===18;
   const valid=t=>t==='normal'||PLATE_TYPES252.includes(t);
   const trio=v=>Array.isArray(v)&&v.length===3?v.map(t=>valid(t)?t:null):null;
   const live=Array.isArray(b?.trio)&&b.trio.length===3&&b.trio.every(isGod736)?
@@ -339,9 +357,10 @@ function worldState736(s,cache,now=Date.now()){
   const fresh=active&&counter?.ed===n&&counter.day===day;
   const used=fresh?Object.keys(counter.used||{}).filter(u=>counter.used[u]):[];
   const boost=two?1:+edition?.boost?.[day]||1;
+  const stale=!edition||stage==='over'&&!second&&!(cache?.at>=captureEnd);
   return {types,hpx,live,phase:live?Math.max(0,Math.min(2,b.ph|0)):0,type,
-    n,day,first:first||0,second,two,stage,fallAt,captureEnd,used,boost,
-    left:active?Math.max(0,3-(fresh?+counter.n||0:0)):0,caught:!!n&&wb.caught===n};
+    n,day,first:first||0,second,two,stage,fallAt,captureEnd,used,boost,caught,ready,stale,
+    left:active&&!stale&&(!two||ready)?Math.max(0,3-(fresh?+counter.n||0:0)):0};
 }
 function slim(raw,meta,reuse174=null){
   const S=unpack(raw)||{},changed639=reuse174?.changed639;
@@ -505,7 +524,8 @@ function slim(raw,meta,reuse174=null){
   const readAt=Date.now(),todayDay=ugDate(readAt),hour=Number.isInteger(meta?.pageHour221)&&meta.pageHour221>=0&&meta.pageHour221<24?meta.pageHour221:new Date(readAt).getHours();
   const bossNight=(hour>=20||hour<8)&&!(S.adv?.chapter===0&&!S.adv?.unlocked);
   const bossWeather=zoneWeather(S.adv?.zone?.back??S.adv?.chapter??0,readAt,bossNight,S.roam);
-  return {v:1,...(client640?{client640:true,bossN:Math.max(0,Math.floor(+S.bossN||0)),world736:worldState736(S,meta?.worldCache736,readAt),...(god736?{god736}:{})}:{}),capture505:captureSettings505(S),patternZone:patternZone508(S),huntCapture:S.adv?.capture?.on!==false&&S.adv?.capture?.shiny!==false,towerInput:{chapter:S.adv?.chapter??0,unlocked:S.adv?.unlocked??0,to:S.link?.to||null},autoSwitch:S.autoSwitch!==false,readAt,bossNight,bossWeather,money:Number.isFinite(+S.money)?+S.money:null,lastTick:S.lastTick||null,savedAt435:validTime435(S.updatedAt),device:(meta&&meta.device)||'',mons,dexShiny,dexCaught,dexLost,dexHere,dexNormal,linkSide:(S.link&&S.link.side)||null,travelTo:Array.isArray(S.travel?.to)?S.travel.to.slice():[],roam:wildRoamSlim(S.roam,S.adv,S.buffs,S.link?.side),mega,battles,wildN,items,
+  const world736=client640?worldState736(S,meta?.worldCache736,readAt,god736?.normal):undefined;
+  return {v:1,...(client640?{client640:true,bossN:Math.max(0,Math.floor(+S.bossN||0)),world736,...(god736?{god736}:{})}:{}),capture505:captureSettings505(S),patternZone:patternZone508(S),huntCapture:S.adv?.capture?.on!==false&&S.adv?.capture?.shiny!==false,towerInput:{chapter:S.adv?.chapter??0,unlocked:S.adv?.unlocked??0,to:S.link?.to||null},autoSwitch:S.autoSwitch!==false,readAt,bossNight,bossWeather,money:Number.isFinite(+S.money)?+S.money:null,lastTick:S.lastTick||null,savedAt435:validTime435(S.updatedAt),device:(meta&&meta.device)||'',mons,dexShiny,dexCaught,dexLost,dexHere,dexNormal,linkSide:(S.link&&S.link.side)||null,travelTo:Array.isArray(S.travel?.to)?S.travel.to.slice():[],roam:wildRoamSlim(S.roam,S.adv,S.buffs,S.link?.side),mega,battles,wildN,items,
     giantContext:{gifts:S.adv?.gifts||{},stones:S.stonesFound||{},townAt:S.adv?.townAt,townAny:S.adv?.townAny,keepDup:S.keepDup,buddyKo:S.buddy?.ko||0},
     ...((S.worldOuts?.length||S.tradeOut)?{tradeDeadlines214:posted214.map(o=>Math.round(+o.expires)).filter(t=>Number.isSafeInteger(t)&&t>0).sort((a,b)=>a-b)}:{}),
     trade107:{wishes:(Array.isArray(S.tradeWish)?S.tradeWish:[]).filter(w=>w&&Number.isInteger(w.id)).map(w=>({id:w.id,shiny:!!w.shiny})),
@@ -549,7 +569,7 @@ function slim(raw,meta,reuse174=null){
       reroll:S.raids?.reroll?.to?{day:S.raids.reroll.day,from:S.raids.reroll.from,to:S.raids.reroll.to}:null,open:!!S.raids?.ignoreLock,done:REGS566.filter(k=>S.raids?.done?.[k+'|'+todayDay])},
     wbUsed:Object.keys(S.wb?.used||{}).filter(uid=>S.wb.used[uid]),
     eventTeams:S.eventTeams&&typeof S.eventTeams==='object'?Object.fromEntries(Object.entries(S.eventTeams).filter(([k,v])=>/^(league:[a-z]+|zone:\d+|under:\d+|raid:[a-z]+|wb|bloc|candy)$/.test(k)&&Array.isArray(v)).map(([k,v])=>[k,v.slice(0,k.startsWith('under:')?3:10)])): {},
-    legTries:Object.fromEntries(Object.entries(S.legTries||{}).filter(([k,v])=>/^\d+$/.test(k)&&Number.isFinite(+v)&&+v>=0).map(([k,v])=>[k,Math.floor(+v)])),
+    legTries:Object.fromEntries(Object.entries(S.legTries||{}).filter(([k,v])=>/^\d+$/.test(k)&&Number.isFinite(+v)&&+v>=0&&!(+k===493&&world736?.n&&world736.n!==S.wb?.tryEd)).map(([k,v])=>[k,Math.floor(+v)])),
     ...(S.megaRaid?.pick&&/^\d{4}-\d\d-\d\d$/.test(S.megaRaid.pick.w)&&G.PCP.megaIds417.includes(S.megaRaid.pick.id)?
       {megaPick640:{w:S.megaRaid.pick.w,id:S.megaRaid.pick.id}}:{}),
     badges:S.adv&&S.adv.badges?Object.keys(S.adv.badges).length:null,cur,elite:(S.elite&&typeof S.elite==='object')?Object.fromEntries(Object.entries(S.elite).filter(([k,v])=>v&&typeof v==='object').map(([k,v])=>[k,{...(client640&&isGod736(k)&&Number.isSafeInteger(v.ed)?{ed:v.ed}:{}),mcCaught:!!v.mc?.caught||v.got?.[1]==='capture',...(v.mc?{mcTries:Math.max(0,Math.floor(+v.mc.tries||0))}:{}),t:Math.max(0,Math.min(5,+((v.r&&typeof v.r==='object')?v.r.t:v.t)||0)),cx:v.cx&&typeof v.cx==='object'?{...(client640&&isGod736(k)&&Number.isSafeInteger(v.cx.ed)?{ed:v.cx.ed}:{}),tries:Math.max(0,Math.floor(+v.cx.tries||0)),won:!!v.cx.won,caught:!!v.cx.caught}:null}])):null,bloc:S.bloc&&typeof S.bloc==='object'?{runs:S.bloc.runs??null,ignoreLock:!!S.bloc.ignoreLock,played:typeof S.bloc.played==='string'?S.bloc.played:null,best:Number.isFinite(+S.bloc.best)?+S.bloc.best:null,last:S.bloc.last&&typeof S.bloc.last==='object'?{day:S.bloc.last.day||null,boss:+S.bloc.last.boss||null,taste:S.bloc.last.taste||null,step:+S.bloc.last.step||0,
@@ -5234,7 +5254,7 @@ else G.PCP=exports512;
 // Quest gifts unlock shiny trades even without a normal dex entry. Evolved
 // forms inherit the original quest when they have no separate quest record.
 G.PCP.tradeQuest736=(id,S)=>!!S.adv?.gifts?.[questById.get(id===637?636:id===612?610:id)];
-Object.assign(G.PCP,{isGod736,worldState736,wbDay736});
+Object.assign(G.PCP,{isGod736,worldState736,wbDay736,refreshGod736,godBonus736});
 
 Object.assign(G.PCP,{sameSaveOwner702,loanTaste677,friendPage662,normalizePriorityFriends633,priorityGroups633,ugWallSeconds620,ugPeak611,tradePaidFee611,tradeCancelNote611,ugLendSave440,ugLendOffers440,ugLendPayout440,ugLendTotals689,lendOffers472,slotMembers689,syncedEventSlots560,ugResolveSlots,lowTide555,questItems,resetBox672,quickBox693,sameMonNoXp583,itemResetRules555,itemResetRows555,itemResetPlan555,wildOrdinalInfo556,wildDeadCandy561});
 G.PCP.casinoStone='通关卡洛斯后 · 密阿雷市游戏城推币机：每 3,300 次合资格投币排入中央展示位，推入有效奖槽后获得';
@@ -7687,7 +7707,11 @@ function weekForecast558(snap,data,weekMap,now=Date.now()){
   const lendUsed=snap?.ugLend440?.counts?Object.values(snap.ugLend440.counts).reduce((a,b)=>a+(+b||0),0):0;
   const giftLine=(nearReset?`距巴黎换日仅剩约 ${Math.max(1,Math.ceil(leftMs/60000))} 分钟（北京 ${resetBj}）：`:hasTueSoon?'临近周二传说超级团体战：':'每日好友礼物与借宠额度提醒：')+
     `每位好友每日最多可借 3 次${lendUsed?`（今日已记录借用 ${lendUsed} 次）`:''}；建议优先保留好友礼物互动与高亲密好友借宠名额给高难团战（第 6 档异色捕捉/精英）或地下冲层，未确认阵容前勿提前耗尽同好友额度。`;
-  const arceusNote='世界首领（阿尔宙斯）：官方 12 月 25 日已确认延期至下周，具体开启钟点与异色规则尚未公告，暂列未知排期且不混入当前已开放培养榜。';
+  const w736=snap?.world736;
+  const arceusNote=snap?.client640?(!w736?.n||w736.stale?'阿尔宙斯 · 本期进度待同步，打开游戏内世界首领页后再查看。':
+    '阿尔宙斯 · 第 '+w736.n+' 期 · '+(w736.left?(w736.two?'第二面':'第一面')+'护盾还可出战 '+w736.left+' 次':
+    w736.stage==='capture'?(!w736.ready?'先完成普通捕获战':w736.second?'可查看精英和异色进度':'等待第二面护盾进展'):w736.stage==='shield'?'今日出战次数已用完':'本期已结束')):
+    '世界首领（阿尔宙斯）· 以游戏世界首领页的当期进度为准。';
   return {
     today,
     resetBj,
@@ -8199,10 +8223,10 @@ P.dailyTiles=(s,now=Date.now())=>{
     if(ready||left||!known)add('ug','ug','⛏️','地下',ready?'领'+ready:known?left:'待核',ready||!known?0:max,
       '地下通道 · 可领 '+ready+' 队 · '+(known?'还可派 '+left+' 趟':'派遣次数待同步'));
   }
-  if(s.world736?.n&&badges.includes('Maître Sinnoh')){
+  if(s.world736?.n&&!s.world736.stale&&badges.includes('Maître Sinnoh')){
     const w=s.world736;
     if(w.left)add('world','raids','🌐',w.two?'二盾':'护盾',w.left,3,'阿尔宙斯 · '+(w.two?'第二面护盾':'第一面护盾')+'今天还可打 '+w.left+' 次');
-    if(w.stage==='capture'&&!w.caught&&w.captureEnd>now)add('worldCatch','raids','🌐','捕获','开放',0,'阿尔宙斯 · 距捕获结束约 '+Math.ceil((w.captureEnd-now)/60000)+' 分钟');
+    if(w.stage==='capture'&&!w.caught&&!(w.ready&&(w.two||w.second))&&w.captureEnd>now)add('worldCatch','raids','🌐','捕获','开放',0,'阿尔宙斯 · 距捕获结束约 '+Math.ceil((w.captureEnd-now)/60000)+' 分钟');
   }else if(s.worldLive&&badges.includes('Maître Sinnoh')){
     worldHour201 ||= new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Paris',hour:'2-digit',hourCycle:'h23'});
     const hour=worldHour201.format(now);

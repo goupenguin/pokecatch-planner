@@ -3,13 +3,15 @@
 // actual game overlay and worker, with only the browser storage simulated.
 const assert=require('node:assert/strict');
 const width=+(process.argv[2]||390),height=width===390?844:width===820?1180:800;
-const prepare407=async page=>page.evaluate(()=>{
+const modern=process.env.PCP_CLIENT==='0640';
+const prepare407=async page=>page.evaluate(modern=>{
   const marker=document.createElement('script');
-  marker.type='application/json';marker.src='/bundle/app.a1d85fb417.js';document.head.append(marker);
-  window.BUILD='94ea9c5723';
+  marker.type='application/json';marker.src=modern?'/bundle/app.89f6c77a6f.js':'/bundle/app.a1d85fb417.js';document.head.append(marker);
+  window.BUILD=modern?'4e68b45bee':'94ea9c5723';
   Object.assign(setup407,{pcpUgStart:150,pcpUgGoal:'mega'});
   mock.mons=Array.from({length:1544},(_,i)=>({uid:i+1,id:1+i*317%721,level:i<90?100:45+i%55,rank:i<60?5:i%5,shiny:i%3===0,xp:0}));
   mock.mons[417]={uid:418,id:10,level:2,rank:0,xp:0};
+  if(modern)for(let i=0;i<5;i++)Object.assign(mock.mons[i+6],{id:i?49300+i:493,shiny:false});
   mock.team=[1,2,3,4,5,418];mock.eventTeams={};
   Object.assign(mock.under,{n:123,best:392,extra:3,used:{},sent:0,next:['ossuary','meteor','flooded','ancient']});
   store161();
@@ -28,9 +30,14 @@ const prepare407=async page=>page.evaluate(()=>{
   Worker.prototype.postMessage=function(m,...rest){
     if(m?.jobs?.[0]?.job?.k==='ugday'){
       log.runs++;log.fixed=m.jobs[0].job.fixed252;log.start=m.snap.ugStart;log.goal=m.snap.ugGoal;
+      log.modern=!!m.snap.client640&&!!m.snap.under.rules640;
+      log.forms=m.snap.god736?.faces?.length;
       this.routeActive=true;
       this.addEventListener('message',({data:d})=>{
-        if(d.t==='done'){log.done++;log.length=d.res?.route?.length;this.routeActive=false}
+        if(d.t==='done'){
+          log.done++;log.length=d.res?.route?.length;this.routeActive=false;
+          log.gods=d.res?.route?.flatMap(r=>r.team).filter(u=>[7,8,9,10,11].includes(+u)).length;
+        }
         if(d.t==='prog')log.stages.push(d.route?.label||'');
       },{capture:true});
     }
@@ -53,7 +60,7 @@ const prepare407=async page=>page.evaluate(()=>{
     const bay=root.querySelector('.ug-bay');
     bay.classList.toggle('refreshed');
   };
-});
+},modern);
 require('./page407.cjs')(async(page,errors)=>{
   const toggle=page.locator('[data-pcp-ug-toggle]'),box=page.locator('[data-pcp-ug-route]');
   const stat=()=>page.evaluate(()=>routeLog);
@@ -73,6 +80,8 @@ require('./page407.cjs')(async(page,errors)=>{
   await page.waitForTimeout(400);
   await print();
   const a=await stat();
+  assert.equal(a.modern,modern);
+  if(modern){assert(a.forms>=5);assert(a.gods<=1)}
   assert(a.updates>=4);assert.equal(a.start,150);assert.equal(a.goal,'mega');assert(a.fixed);
   assert.equal(a.runs,1,'XP drift outside the simulated pool must leave the worker running');
   assert.equal(a.done,1);assert.equal(a.canceled,0);assert.equal(a.length,10);

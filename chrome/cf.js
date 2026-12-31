@@ -71,7 +71,7 @@ F.promoted736=(snap,m)=>{
   const mastered=snap.god736?.mastered;
   if(!mastered&&snap.god736)return m;
   const count=mastered?(mastered.length+Number(!mastered.includes(m.i))):1;
-  const god736=count>=18 ? .20 : count*.01;
+  const god736=G.PCP?.godBonus736?.(count)??(count>=18?.2:count*.01);
   return m.god736===god736?m:{...m,god736};
 };
 F.useClient736=snap=>{

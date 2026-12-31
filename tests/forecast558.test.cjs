@@ -249,7 +249,7 @@ PCC.setData(D);
   assert.ok(wf.days[2].unknown.some(t=>t.includes('待官方当日公布')));
   assert.ok(wf.days.some(d=>d.wd===2&&d.confirmed.some(t=>t.includes('周二传说超级团体战'))));
   assert.ok(wf.days.some(d=>d.wd===1&&d.confirmed.some(t=>t.includes('对战塔换周重置'))));
-  assert.match(wf.arceusNote,/阿尔宙斯.*延期至下周/);
+  assert.match(wf.arceusNote,/阿尔宙斯.*(?:本期进度待同步|当期进度为准|第 \d+ 期)/);
   assert.match(wf.trainLine,/黄线 79 级/);
   assert.match(wf.giftLine,/每日最多可借 3 次/);
   assert.match(wf.giftLine,/仅剩约/);

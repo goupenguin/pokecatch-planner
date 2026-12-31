@@ -52,7 +52,7 @@ function posted(snap,job){
     assert.equal(jobs[0].key,J.keyOf(job,s,C.shinyCtx(s),ver),'page and worker keys differ for '+job.k+' '+job.bid);
     assert.equal(!!s.client640,!!snap.client640);
     assert.deepEqual(s.god736,snap.god736);
-    assert.deepEqual(s.world736,job.bid===493?snap.world736:undefined);
+    assert.deepEqual(s.world736,J.usesWorld736(job)?snap.world736:undefined);
     assert.equal(s.mons.find(m=>m.i===493).god736,snap.god736?.bonus);
     if(J.usesUgRoster(job)){
       assert.deepEqual(PCP.raidGuard106(s,day).held,PCP.raidGuard106(snap,day).held);
@@ -77,6 +77,107 @@ for(const job of [{k:'boss',bid:493,size:6,noUps:1,rule:C.BOSSRULE.legend},
   if(job.k==='ugday')assert.notEqual(posted(noPick,job),a);
   console.log('PASS cache',job.k,job.bid||job.goal);
 }
+
+// The weekly world encounter can change without replacing the box. Exercise
+// the page key, actual posted worker payload, job memo and shared boss pass.
+const guides=require('../chrome/data/guides.json'),world=structuredClone(modern);
+Object.assign(world.world736,{n:4,caught:true,second:true,stage:'capture',stale:false,
+  types:['fire','water','dragon'],hpx:[1.2,1.6,1.1,1.3]});
+world.elite[493]={ed:4,t:3};
+const scheduled=(s,tiers)=>J.battleJobs466(s,guides,493,tiers).boss;
+const first={...scheduled(world)[0],noUps:1};
+assert.equal(J.tagOf(first),'boss|493|6|e');
+assert.deepEqual(J.bossJobs(guides,493).map(j=>J.tagOf(j)),['boss|493|6','boss|493|6|e']);
+assert.deepEqual(scheduled(old).map(j=>J.tagOf(j)),['boss|493|6']);
+assert.equal(scheduled(world,new Set(['493|6|0'])).length,0);
+assert.equal(scheduled(world,new Set(['493|6|1'])).length,1);
+const changedWorld=fields=>({...world,world736:{...world.world736,...fields}});
+const normal=changedWorld({caught:false}),capture=structuredClone(world),done=structuredClone(world);
+capture.elite[493].t=5;done.elite[493].cx={ed:4,caught:true};
+assert.deepEqual(scheduled(normal).map(j=>J.tagOf(j)),['boss|493|6']);
+assert.equal(scheduled(done).length,0);
+assert.equal(C.bossStage(J.tagOf(first),capture),'493:capture');
+assert.equal(C.bossStage(J.tagOf(first),changedWorld({n:5})),'493:1');
+const live=changedWorld({live:['water','dragon','fire']});
+const changed=[live,changedWorld({phase:1}),changedWorld({types:['fire','dragon','water']}),
+  changedWorld({hpx:[1.9,1.6,1.1,1.3]}),changedWorld({second:false}),changedWorld({n:5}),normal,capture];
+const baselineKey=posted(world,first);
+for(const s of changed)assert.notEqual(posted(s,first),baselineKey);
+const unchanged={...world,money:10,battles:1,readAt:Date.now()+1000};
+assert.equal(posted(unchanged,first),baselineKey);
+const unrelated={k:'boss',bid:145,size:6,elite:1,noUps:1,rule:C.BOSSRULE.elite};
+assert.equal(posted(world,unrelated),posted(normal,unrelated),'unrelated elite must ignore 493 tier');
+const run=(j,s)=>J.run(j,s,'world736');
+const r=run(first,world);
+assert.equal(r.bossStage,'493:4');assert.equal(C.zoneInfo(493).tier,4);
+assert.equal(r.trial.n,2000);assert.equal(r.team.length,6);
+assert(C.bossMatches(J.tagOf(first),world,r));
+for(const s of changed)assert(!C.bossMatches(J.tagOf(first),s,r));
+const before=J.stat.passRun;
+const viaAlt=run({...first,k:'bossAlt'},world);
+assert.equal(J.stat.passRun,before);assert.equal(viaAlt.win,r.win);
+assert.equal(viaAlt.battleStamp736,r.battleStamp736);
+const second=run(first,live);
+assert(J.stat.passRun>before);
+assert.notDeepEqual([second.win,second.dealt],[r.win,r.dealt]);
+assert.equal(run(first,world).win,r.win);
+for(const j of [{...first,k:'bossUps'},{k:'lv',goal:'boss:493'},
+    {k:'bossCur',bid:493,uids:r.team,mode:{elite:4,chroma:0}},
+    {...first,k:'theo',scope:'boss',ids:world.mons.map(m=>m.i)}]){
+  assert.notEqual(posted(world,j),posted(live,j));
+  const summary=run(j,world);
+  if(j.k==='theo'){
+    assert.equal(summary.ids?.length,6,'world theory requires a real team');
+    assert(!summary.ids.some(i=>i===493||i>=49301&&i<=49317));
+  }
+  assert.equal(summary.battleStamp736,r.battleStamp736,j.k);
+  assert(C.bossMatches(J.tagOf(j),world,summary));
+  assert(!C.bossMatches(J.tagOf(j),live,summary));
+}
+const busy=structuredClone(world);busy.mons.find(m=>m.u===r.team[0]).w='under0';
+const dual=run(first,busy);
+assert(dual.alt?.team?.length,'available backup was not computed');
+assert.equal(dual.alt.battleStamp736,dual.battleStamp736);
+assert(!dual.alt.team.includes(r.team[0]));
+for(const [tier,chroma] of [[0,false],[2,false],[5,true]]){
+  const j={...first,mode575:{tier,chroma}};
+  assert.notEqual(posted(world,j),baselineKey);
+  const result=run(j,world);assert(result.team?.length);
+  const active=C.zoneInfo(493);assert.equal(active.tier,tier);assert.equal(active.chroma,chroma);
+}
+const thrown=structuredClone(world);thrown.elite[73831].cx.tries++;
+assert.deepEqual(run(first,world),r);
+const oldRun=J.stat.passRun;
+assert.deepEqual(run(first,thrown),r);assert.equal(J.stat.passRun,oldRun);
+const reserved=structuredClone(raw);
+reserved.under.slots=[{mons:[{id:49304,uid:'f:borrowed',shiny:false,lent:true}]}];
+const away=PCP.slim(reserved,{client640:true});away.program8=modern.program8;
+assert.equal(away.god736.away,1);
+assert(away.mons.filter(m=>m.i===493||m.i===49301).every(m=>m.godAway736));
+assert.equal(away.mons.length,modern.mons.length);
+for(const j of [unrelated,{k:'boss',bid:73831,size:6,noUps:1,splitAlt:1,rule:C.BOSSRULE.mega}]){
+  assert.notEqual(posted(away,j),posted(modern,j));
+  assert.notEqual(C.battleStamp736(away,j.bid),C.battleStamp736(modern,j.bid));
+}
+const active={k:'bossCur',bid:145,uids:[4,11,12,13,14,15],mode:{elite:0,chroma:0}};
+const original=run(active,modern);assert.equal(original.trial.n,400);
+assert(!C.bossMatches(J.tagOf(active),away,original));
+assert(run(active,away).none,'the other form of a deployed colour cannot battle');
+assert.deepEqual(run(active,modern),original);
+reserved.under.slots[0].mons[0].shiny=true;
+const otherColour=PCP.slim(reserved,{client640:true});
+assert.equal(otherColour.god736.away,2);
+assert.equal(run(active,otherColour).trial.n,400,'the opposite colour stays available');
+// Keep the box and the active roster identical. Only the borrowed colour
+// changes, so this exercises passMemo as well as the public cache key.
+const spare={k:'bossAlt',bid:145,size:6,noUps:1,rule:C.BOSSRULE.legend};
+const free=run(spare,modern),passes=J.stat.passRun;
+const occupied=run(spare,away);
+assert.equal(J.stat.passRun,passes+1);
+assert.notEqual(occupied.battleStamp736,free.battleStamp736);
+assert(!occupied.team.some(uid=>uid===4||uid===5));
+assert.deepEqual(run(spare,modern),free);
+console.log('PASS world progress, live order, mastery, colour, shared pass, tier override and result checks');
 
 // Reuse a single save processor across version switches, with and without
 // roster expansion. A synthetic save may have no "mega" inventory at all.

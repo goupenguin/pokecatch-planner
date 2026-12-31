@@ -91,7 +91,20 @@ const nm=id=>(D.species.sp[id]&&D.species.sp[id].n)||('#'+id);
 // 版本指纹：游戏版本 + 游戏包 + 本扩展版本（算法一变就整体作废）
 J.verOf=(meta,codeVer)=>['rules026',(meta&&meta.game&&meta.game.version)||'',(meta&&meta.game&&meta.game.bundle)||'',codeVer||''].join('|');
 // ---- 任务清单（总览/后台预算用）----
-J.bossJobs=(g,only=null,tiers=null)=>{
+function worldElite736(snap){
+  const stage=C().bossStage('boss|493|6',snap);
+  return !!stage&&!stage.endsWith(':normal');
+}
+// Jobs queued before the shield fell must pick up the new rules. A manual
+// tier is a deliberate preview and remains authoritative for that request.
+function worldJob736(job,snap){
+  if(!snap?.client640||+job.bid!==493||!(job.k==='boss'||job.k==='bossAlt'||job.k==='bossUps'||
+     job.k==='theo'&&job.scope==='boss'))return job;
+  const elite=Number.isInteger(job.mode575?.tier)?job.mode575.tier>0:worldElite736(snap);
+  const rule=elite?C().BOSSRULE.elite:C().BOSSRULE.plain;
+  return !!job.elite===elite&&job.rule===rule?job:{...job,rule,elite:elite?1:0};
+}
+J.bossJobs=(g,only=null,tiers=null,snap=null)=>{
   const BR=C().BOSSRULE,out=[],dr=g.dailyRaids,today=dr?.days?.[dr.latest]||{};
   const matches=id=>only===null||+id===only;
   const add=(id,rule,size=6,elite=0)=>{
@@ -107,13 +120,19 @@ J.bossJobs=(g,only=null,tiers=null)=>{
   for(const id of legs)add(id,BR.elite,6,1);
   for(const id of legs)add(id,BR.legend);
   if(!tiers)for(const b of g.bloc?.bosses||[])add(b.id,BR.plain,10);
-  if(g.world?.boss!=null)add(g.world.boss,BR.plain);
+  if(+g.world?.boss===493&&matches(493)){
+    // Without a snapshot this is a catalogue lookup, not the run queue.
+    const elite=snap?.client640&&worldElite736(snap);
+    if(!snap||!elite)add(493,BR.plain);
+    if(!snap||elite)add(493,BR.elite,6,1);
+  }else if(g.world?.boss!=null)add(g.world.boss,BR.plain);
   return out;
 };
 // 已经打完的不再算（游戏源码 LegendZones）：精英档 eliteBest = S.elite[id].r.t（或 .t），5 档都打完后只剩异色捕捉；
 // 超级团体战：chromaStage 在 cx.caught 时为 3（已抓），就算打完；普通传说：cx.caught 或已经抓到
 J.MEGA_RAID_IDS=[71501,73801,73821,77191,71502,73841,73811,73831];
 J.cleared=(snap,j)=>{if(!j||j.k!=='boss')return false;const E=(snap&&snap.elite)||{};const e=E[C().bossZone(j.bid)];const cx=e&&e.cx;
+  if(snap?.client640&&+j.bid===493)return C().bossStage('boss|493|6',snap)?.endsWith(':done')||false;
   if(J.MEGA_RAID_IDS.includes(+j.bid))return !!(cx&&cx.caught);
   if(j.elite)return !!(e&&(+(e.r?.t??e.t)||0)>=5&&cx&&cx.caught);
   return false};
@@ -127,7 +146,7 @@ J.battleJobs466=(snap,guides,only=null,tiers=null)=>{
   const ids=snap.dexCaught||[],caught=only===null?new Set(ids):null;
   const has=id=>caught?caught.has(id):ids.includes(id);
   let drives;
-  const boss=J.bossJobs(guides,only,tiers).filter(j=>{
+  const boss=J.bossJobs(guides,only,tiers,snap).filter(j=>{
     if(C().isDrive93(j.bid)){
       drives??=C().driveMask496(snap);
       const stage=C().driveStage496(j.bid,snap,drives);
@@ -228,13 +247,22 @@ function snapBoxHash(snap,c){
 }
 // A persistent worker can see several clients. Keep combat inputs in its
 // memo and the page's cache keys without including battle counters or XP.
-J.usesWorld736=job=>+(job.goal?.startsWith('boss:')?job.goal.slice(5):job.bid)===493;
+const target736=job=>+(job.goal?.startsWith('boss:')?job.goal.slice(5):job.bid);
+J.usesWorld736=job=>target736(job)===493;
 function rulesVersion736(job,snap,ver){
   if(!snap?.client640||J.usesUgRoster(job))return ver; // UG stamps include these inputs.
-  const w=J.usesWorld736(job)&&snap.world736;
-  return ver+'|640|'+(snap.god736?.bonus||0)+(w?'|'+JSON.stringify([w.n,!!w.second,w.type,w.types,w.hpx]):'');
+  const id=target736(job),stamp=id?C().battleStamp736(snap,id):snap.god736?.bonus||0;
+  return ver+'|640|'+stamp+(id===493&&job.mode575?'|preview:'+job.mode575.tier+':'+Number(!!job.mode575.chroma):'');
+}
+// A worker for a different boss receives no world event. Ignore unrelated
+// elite stages as well, as they cannot affect this individual fight.
+function bossTierKey736(job,snap,legacy){
+  if(!snap.client640)return legacy;
+  const id=target736(job);
+  return C().bossStage('boss|'+id+'|6|e',snap)||'';
 }
 J.keyOf=(job,snap,SH,ver,roster,batch={})=>{
+  job=worldJob736(job,snap);
   ver=rulesVersion736(job,snap,ver);
   const stage=C().bossStage(J.tagOf(job),snap);
   if(stage)ver+='|stage:'+stage;
@@ -254,7 +282,7 @@ J.keyOf=(job,snap,SH,ver,roster,batch={})=>{
     const mode=job.mode||'obtainable';
     const oh=mode==='all'?'all':obtainableIds(job.ids).hash;
     const extra=Math.max(0,Math.min(3,+(snap.under&&snap.under.extra)||0));
-    return 'ugult-v5|'+mode+'|'+hash(SH.ugLimit+'|'+ver+'|'+c.shK+'|'+snapNonPenHash(snap,c)+'|'+(snap.mons||[]).filter(m=>m.w==='pension'&&m.s).map(mk).join(';')+'|'+extra+'|'+oh);
+    return 'ugult-v5|'+mode+'|'+hash(SH.ugLimit+'|'+ver+'|'+ugTrainingKey736(snap)+c.shK+'|'+snapNonPenHash(snap,c)+'|'+(snap.mons||[]).filter(m=>m.w==='pension'&&m.s).map(mk).join(';')+'|'+extra+'|'+oh);
   }
   if(job.k==='story'){
     const t=job.target||{};
@@ -268,7 +296,8 @@ J.keyOf=(job,snap,SH,ver,roster,batch={})=>{
   const phaseBid=job.goal?.startsWith('boss:')?+job.goal.slice(5):+job.bid;
   const phaseNight=C().bossUsesClockNight559?.(phaseBid,isElBoss)&&snap.bossNight?1:0;
   const phase=job.k.startsWith('boss')||job.goal?.startsWith('boss:')?'|boss-v'+C().bossModel677(snap)+':'+phaseNight+'|'+weatherFor(job,snap)+raidInput440(job,snap):'';
-  const baseNoBusy=ver+'|boss-eng-v2-full-pool|availability-v2|ug-eng-v2|'+c.shK+(isElBoss?'|t'+c.tierKey:'')+phase;
+  const tierKey=isElBoss||job.k==='bossCur'||job.goal?.startsWith('boss:')?bossTierKey736(job,snap,c.tierKey):'';
+  const baseNoBusy=ver+'|boss-eng-v2-full-pool|availability-v2|ug-eng-v2|'+c.shK+(isElBoss?'|t'+tierKey:'')+phase;
   const base=baseNoBusy+'|b'+c.busyHash;
   if(job.k==='boss'||job.k==='bossAlt'||job.k==='bossUps')batch.poolHash??=bossPoolHash(snap);
   if(job.k==='boss'){
@@ -280,8 +309,8 @@ J.keyOf=(job,snap,SH,ver,roster,batch={})=>{
   if(job.k==='bossAlt')return 'bossAlt|'+job.bid+'|'+job.size+'|'+hash(JSON.stringify(job.rule||{})+batch.poolHash+base+JSON.stringify(job.mode575||null));
   if(job.k==='bossUps')return 'bossUps|'+job.bid+'|'+job.size+'|'+hash(JSON.stringify(job.rule||{})+batch.poolHash+baseNoBusy+JSON.stringify(job.mode575||null));
   if(job.k==='cur')return 'cur|'+job.theme+(job.preview?'|preview':'')+(job.fixed252?'|local252:'+JSON.stringify([snap.seed,snap.under?.seq,job.offset252||0,!!SH.ugCoin252,snap.under?.plateOpen,snap.under?.plateRemaining252,snap.travelTo]):'')+(job.start&&job.start>1?'|s'+job.start:'')+'|'+hash(job.uids.map(u=>{const m=snap.mons.find(x=>x.u===u);return m?mk(m)+JSON.stringify([m.b,m._o,m.x,!!(m.borrowed||m.lent)]):u}).join(';')+baseNoBusy+'|'+SH.ugLimit+'|'+JSON.stringify(C().candyRules(snap)));
-  if(job.k==='bossCur')return 'bossCur|'+job.bid+'|'+hash(job.uids.map(u=>{const m=snap.mons.find(x=>String(x.u)===String(u));return m?mk(m)+','+(m.w||'box')+','+JSON.stringify(m.b||[]):String(u)}).join(';')+base+'|t'+c.tierKey+'|mode:'+JSON.stringify(job.mode||null));
-  if(job.k==='lv')return 'lv-eng-v1|'+job.goal+'|'+hash(snapAllHash(snap,c)+base+(job.goal&&job.goal.startsWith('boss:')?'|t'+c.tierKey+'|caught:'+JSON.stringify(snap.dexCaught||[]):''));
+  if(job.k==='bossCur')return 'bossCur|'+job.bid+'|'+hash(job.uids.map(u=>{const m=snap.mons.find(x=>String(x.u)===String(u));return m?mk(m)+','+(m.w||'box')+','+JSON.stringify(m.b||[]):String(u)}).join(';')+base+'|t'+tierKey+'|mode:'+JSON.stringify(job.mode||null));
+  if(job.k==='lv')return 'lv-eng-v1|'+job.goal+'|'+hash(snapAllHash(snap,c)+base+(job.goal&&job.goal.startsWith('boss:')?'|t'+tierKey+'|caught:'+JSON.stringify(snap.dexCaught||[]):''));
   return job.k+'|'+hash(JSON.stringify(job)+base)};
 J.tagOf=job=>job.k==='ugult'?'ugult|'+(job.mode||'obtainable'):job.k==='story'?'story|'+(job.tid||(job.target&&(job.target.key||((job.target.ch!=null?job.target.ch+':':'')+(job.target.leader||''))))||'cur'):job.k==='bossUps'?'bossUps|'+job.bid+'|'+job.size+(job.elite?'|e':''):job.k==='bossAlt'?'bossAlt|'+job.bid+'|'+job.size+(job.elite?'|e':''):job.k==='theo'?'theo|'+job.scope+(job.scope==='boss'?'|'+job.bid+'|'+job.size+(job.elite?'|e':''):''):job.k==='ug'?'ug|'+job.b:job.k==='cur'?'cur|'+job.theme+'|'+job.uids.length:job.k==='bossCur'?'bossCur|'+job.bid:job.k==='boss'?'boss|'+job.bid+'|'+job.size+(job.elite?'|e':''):job.k==='ugday'?'ugday':'lv|'+job.goal;
 // ---- 真正的计算 ----
@@ -327,8 +356,10 @@ function levelCands(goal,snap,SH,roster){
       out.push({u:p.u,g:best.g,kind:'ug',mode,why:best.why,to:mode==='rank'?5:100,lv:res.level||null,rk:res.rank||null})}}
   else{const bid=+goal.slice(5);const kind=(D.boss.kind||{})[bid]||'legend';
     const caught=new Set((snap.dexCaught||[]).map(Number)),baseId=+(D.species.sp[bid]&&D.species.sp[bid].b||bid);
-    const elite=kind==='legend'&&(Cc.isDrive93(bid)?Cc.driveStage496(bid,snap)==='capture':caught.has(bid)||caught.has(baseId));
-    const R=kind==='legend'?(elite?Cc.BOSSRULE.elite:Cc.BOSSRULE.legend):(Cc.BOSSRULE[kind]||Cc.BOSSRULE.legend);
+    const world=snap.client640&&bid===493;
+    const elite=world?worldElite736(snap):kind==='legend'&&(Cc.isDrive93(bid)?Cc.driveStage496(bid,snap)==='capture':caught.has(bid)||caught.has(baseId));
+    const R=world?(elite?Cc.BOSSRULE.elite:Cc.BOSSRULE.plain):
+      kind==='legend'?(elite?Cc.BOSSRULE.elite:Cc.BOSSRULE.legend):(Cc.BOSSRULE[kind]||Cc.BOSSRULE.legend);
     // A first capture uses the ordinary legend fight, not the elite tier.
     if(kind==='legend'&&!elite)Cc.setTiers(null,undefined,snap);
     const plan=Cc.bossPlan(bid,ownedBest(all,SH),SH,6,R);
@@ -494,7 +525,10 @@ function legendOnce(mons,score){const sp=D.species.sp;const best={};const out=[]
 const famOf=i=>{const s=D.species.sp[i]||{};return s.L?'L'+(s.b||i):'S'+i};
 function theoRun(job,ver){const Cc=C();const SHT=J.theoSH();const OK=new Set((job.ids||[]).map(Number));
   const allIds=Object.keys(D.species.sp).map(Number);const key=t=>t.map(m=>m.i).sort((a,b)=>a-b).join(',');
-  if(job.scope==='boss'){const bi=Cc.bossIdx(job.bid);if(bi<0)return {none:1};const R=job.rule||{};
+  if(job.scope==='boss'){
+    // 493 is simulated from the live encounter and has no legacy matrix row.
+    if(Cc.bossIdx(job.bid)<0&&!(+job.bid===493&&Cc.is640()))return {none:1};
+    const R=job.rule||{};
     const powers=new Map();const pw=m=>{if(!powers.has(m.i))powers.set(m.i,Cc.bossPower(job.bid,[m],SHT));return powers.get(m.i)};
     const mk=mons=>{let p=legendOnce(mons,pw);return p.map(m=>({m,v:pw(m)})).sort((a,b)=>b.v-a.v).slice(0,40).map(x=>x.m)};
     const plan=pool=>{let r=null;budget(9000);try{r=Cc.bossPlan(job.bid,pool,SHT,job.size,R)}catch(e){r=null}
@@ -1849,20 +1883,26 @@ function snapBaseIn(snap){
 function jobInputs(job,snap,ver,roster,frameCache){return JSON.stringify([job,ver,C().compat,J.MOBILE,roster?.stamp(),job.k==='cur'?[PCP.ugDexLimit(snap.story),C().candyRules(snap),job.uids.map(u=>{const m=snap.mons.find(x=>x.u===u);return m?[m.x,!!(m.borrowed||m.lent),m.sb]:null}),job.fixed252?[snap.seed,snap.under?.seq,snap.under?.plateOpen,snap.under?.plateRemaining252,snap.travelTo,snap.story?.chapter,snap.story?.unlocked,snap.story?.badges]:null]:null,
   job.k==='bossAlt'||job.k==='boss'&&!job.splitAlt?
     (frameCache?(frameCache.busy??=[...J.busyOf(snap).keys()]):[...J.busyOf(snap).keys()]):null,
-  (job.k==='boss'||job.k==='bossAlt'||job.k==='bossUps'||job.k==='bossCur'||job.k==='lv'&&job.goal&&job.goal.startsWith('boss:'))?snap.elite:null,raidInput440(job,snap)])}
+  (job.k==='boss'||job.k==='bossAlt'||job.k==='bossUps'||job.k==='bossCur'||job.k==='lv'&&job.goal&&job.goal.startsWith('boss:'))?
+    bossTierKey736(job,snap,snap.elite):null,raidInput440(job,snap)])}
 
 // P-02: 与存档无关的理论部分（分区终极队 + 10 趟出发顺序，占原 21.95s 的 81.6%）独立缓存，并支持构建期预计算 data/ug-ult.json 秒出。
 function ugUltEngOn(){const Cc=C(),bs=Cc.ugBiomes();return !!(bs.length&&Cc.canEngUg&&Cc.canEngUg(bs[0],[{i:644,l:100,r:5,s:true}]))}
-function ugUltSig(mode,poolIds){
-  const bs=C().ugBiomes();
-  return hash('daily-v4|'+(ugUltEngOn()?'eng|':'fast|')+mode+'|'+bs.join(',')+'|'+poolIds.join(',')+'|'+JSON.stringify(D.ug&&D.ug.rules||{}));
+function ugTrainingKey736(snap){
+  if(!snap.client640)return '';
+  const u=snap.under;
+  return JSON.stringify([PCP.ugRuleStamp736(snap),u?.plateOpen,u?.plateRemaining252===0])+'|';
 }
-function ugUltTheory(mode,poolIds,noPrecomp){
-  const sig=ugUltSig(mode,poolIds);
+function ugUltSig(mode,poolIds,modern=C().is640?.()){
+  const bs=C().ugBiomes();
+  return hash((modern?'daily-v4-640|':'daily-v4|')+(ugUltEngOn()?'eng|':'fast|')+mode+'|'+bs.join(',')+'|'+poolIds.join(',')+'|'+JSON.stringify(D.ug&&D.ug.rules||{}));
+}
+function ugUltTheory(mode,poolIds,noPrecomp,modern=C().is640?.()){
+  const sig=ugUltSig(mode,poolIds,modern);
   const memoKey=mode+'|'+sig;
   let th=ugUltTheoMemo.get(memoKey);
   if(th&&!noPrecomp)return th;
-  const preKey=ugUltEngOn()?(mode+'_eng'):mode;
+  const preKey=mode+(modern?'640':'')+(ugUltEngOn()?'_eng':'');
   const preObj=D&&D.ugUlt&&(D.ugUlt[preKey]?.sig===sig?D.ugUlt[preKey]:D.ugUlt[mode]?.sig===sig?D.ugUlt[mode]:null);
   if(!noPrecomp&&preObj&&preObj.zone&&preObj.trips){
     th={sig,zone:preObj.zone,trips:preObj.trips,precomp:true};
@@ -1870,7 +1910,12 @@ function ugUltTheory(mode,poolIds,noPrecomp){
     return th;
   }
   const Cc=C(),bs=Cc.ugBiomes(),SHT=J.theoSH();
-  const hasCand=i=>bs.some(b=>D.ug.biomes[b].cand[i]);
+  if(modern){
+    const faces=J.theoMons(poolIds.filter(PCP.isGod736));
+    for(const face of faces)face._o.cm=1/face._o.taste;
+    SHT.god736={count:faces.length,bonus:PCP.godBonus736(faces.length),faces};
+  }
+  const hasCand=i=>modern&&PCP.isGod736(i)||bs.some(b=>D.ug.biomes[b].cand[i]);
   const allSpIds=Object.keys(D.species.sp).map(Number);
   // 1) 各区联合不重复终极队（直接调 ugJointPlan，跳过无用的另一模式、alts、ugJointUps、train、future）
   let tm=J.theoMons(poolIds.filter(hasCand));
@@ -1893,7 +1938,8 @@ function ugUltTheory(mode,poolIds,noPrecomp){
   const byUid=new Map(eligible.map(mon=>[mon.u,mon]));
   const trips=ugDayPlan({mons:eligible,under:{},dexShiny:poolIds},SHT,{},10,[]).map(trip=>({b:trip.b,floor:trip.floor,ids:trip.team.map(uid=>byUid.get(uid).i)}));
   const members=new Map(eligible.map(mon=>[mon.i,mon]));
-  const value=floor=>Cc.ugLootEV(floor).value;
+  const rewardRules=modern?{rules640:true}:null;
+  const value=floor=>Cc.ugLootEV(floor,1,rewardRules,true).value;
   const fastDep=Cc.ugDepthFast||Cc.ugDepth;
   const score=(biome,ids)=>{
     const team=ids.map(id=>members.get(id));
@@ -1965,7 +2011,12 @@ function ugBestSeed5(b,availMons,SH,shK){
   ugCurMemo.set(ck,res);
   return res;
 }
-J.ultimateIds=(mode,ids)=>mode==='all'?Object.keys(D.species.sp).map(Number):obtainableIds(ids).ids;
+J.ultimateIds=(mode,ids,modern=C().is640?.())=>{
+  const pool=mode==='all'?Object.keys(D.species.sp).map(Number):obtainableIds(ids).ids;
+  // The legacy acquisition table ends with Steel. The current plate
+  // pool also grants Fairy and completes the eighteenth distinct form.
+  return modern&&D.species.sp[49317]&&pool.includes(49316)&&!pool.includes(49317)?[...pool,49317]:pool;
+};
 // Each exact form needs one shiny individual. Prefer rank, then level,
 // since ranking up resets levels. Keep current strength estimates separate.
 J.undergroundTargets=(mons,SH)=>{
@@ -2013,10 +2064,11 @@ J.compareMissing=spec=>{
   return result;
 };
 function ugUltimate(job,snap,ver){
-  const Cc=C(),bs=Cc.ugBiomes(),SH=Cc.shinyCtx(snap),shK=shKey(SH)+'|'+SH.ugLimit+'|'+(SH.night?1:0);
+  const Cc=C(),bs=Cc.ugBiomes(),SH=Cc.shinyCtx(snap),shK=ugTrainingKey736(snap)+shKey(SH)+'|'+SH.ugLimit+'|'+(SH.night?1:0);
+  const loot=floor=>Cc.ugLootEV(floor,1,snap.under);
   const mode=job.mode==='all'?'all':'obtainable';
-  const poolIds=J.ultimateIds(mode,job.ids);
-  const th=ugUltTheory(mode,poolIds,!!job.noPrecomp);
+  const poolIds=J.ultimateIds(mode,job.ids,!!snap.client640);
+  const th=ugUltTheory(mode,poolIds,!!job.noPrecomp,!!snap.client640);
   const zone=th.zone,current={},steps=[];
   const availMons=(snap.mons||[]).filter(m=>(m.w||'box')!=='pension');
   const targets=J.undergroundTargets(snap.mons||[],SH);
@@ -2065,30 +2117,30 @@ function ugUltimate(job,snap,ver){
         if(!best||f>best.f)best={next,f};
       }
       if(!own&&best&&best.f>floor+.01)bSteps.push({kind:'catch',id,b,before:floor,after:floor,gain:0,effort:3,ownShiny:true});
-      if(best&&best.f>floor+.01){bSteps.push({kind:slot>=0&&team[slot].u===m.u?'rank':'replace',id,b,before:floor,after:best.f,gain:Cc.ugLootEV(best.f).value-Cc.ugLootEV(floor).value,effort:5,ownShiny:true});team=best.next;floor=best.f}
+      if(best&&best.f>floor+.01){bSteps.push({kind:slot>=0&&team[slot].u===m.u?'rank':'replace',id,b,before:floor,after:best.f,gain:loot(best.f).value-loot(floor).value,effort:5,ownShiny:true});team=best.next;floor=best.f}
       const k=team.findIndex(x=>x.i===id&&x.s);if(k<0)continue;
       const feed=Cc.ugFeedPlan(team[k]);
       if(feed){
         const next=team.slice();next[k]=feed.mon;
         const f=Cc.ugDepth(b,next,SH,1,80,5),after=Math.max(floor,f);
-        if(after>floor+0.01){bSteps.push({kind:'taste',label:feed.label,n:feed.n,id,b,before:floor,after,gain:Cc.ugLootEV(after).value-Cc.ugLootEV(floor).value,effort:2,ownShiny:!!team[k].s});team=next;floor=after}
+        if(after>floor+0.01){bSteps.push({kind:'taste',label:feed.label,n:feed.n,id,b,before:floor,after,gain:loot(after).value-loot(floor).value,effort:2,ownShiny:!!team[k].s});team=next;floor=after}
       }
     }
     for(let k=0;k<team.length;k++){
       const m=team[k];if(m._o?.rank===5||m.l>=100&&m.r>=5||!m.s&&zIds.includes(m.i))continue;
       const next=team.slice();next[k]={...m,_o:{...(m._o||{}),level:100,rank:5}};
       const f=Cc.ugDepth(b,next,SH,1,80,5);
-      if(f>floor+.01){bSteps.push({kind:'rank',id:m.i,b,before:floor,after:f,gain:Cc.ugLootEV(f).value-Cc.ugLootEV(floor).value,effort:5,ownShiny:!!m.s});floor=f;team=next}
+      if(f>floor+.01){bSteps.push({kind:'rank',id:m.i,b,before:floor,after:f,gain:loot(f).value-loot(floor).value,effort:5,ownShiny:!!m.s});floor=f;team=next}
     }
     if(ugStepMemo.size>48)ugStepMemo.clear();
     ugStepMemo.set(stepKey,{cur:curRec,steps:bSteps});
     for(let si=0;si<bSteps.length;si++)steps.push(bSteps[si]);
   }
-  const allocation=th.trips.map(p=>({b:p.b,floor:p.floor,ids:p.ids.slice(),loot:Cc.ugLootEV(p.floor)}));
+  const allocation=th.trips.map(p=>({b:p.b,floor:p.floor,ids:p.ids.slice(),loot:loot(p.floor)}));
   const route=allocation.map((trip,index)=>{
     const team=trip.ids.map(id=>bestBySp.get(id)?.m);
     const baseline=team.every(Boolean)?Cc.ugDepth(trip.b,team,SH,1,200,5):0;
-    const gain=trip.loot.value-Cc.ugLootEV(baseline).value;
+    const gain=trip.loot.value-loot(baseline).value;
     return {index,baseline,gain};
   }).sort((left,right)=>right.gain-left.gain);
   return {mode,zone,current,steps,allocation,route,runs:Math.min(10,8+[0,1,2,2][Math.max(0,Math.min(3,+(snap.under&&snap.under.extra)||0))]),approx:true,precomp:!!th.precomp};
@@ -2891,7 +2943,9 @@ const run0=(job,snap,ver,roster)=>{const Cc=C();J._ver=ver;if(job.k==='theo')ret
     // Hold the full roster once instead of copying it into every boss key.
     const rosterKey=snapBaseIn(snap);
     if(passSource!==rosterKey){passSource=rosterKey;passMemo.clear()}
-    const pk=JSON.stringify([job.bid,job.size,job.rule||null,job.elite||0,job.mode575||null,job.noUps?1:0,!!job.checkBase,ver,Cc.compat,Cc.bossModel677(snap),J.MOBILE,!!(Cc.bossUsesClockNight559?.(job.bid,isEl)&&snap.bossNight),snap.bossWeather?.[job.bid],snap.elite,isEl&&Cc.tierKey?Cc.tierKey():null,raidInput440(job,snap)]);
+    const pk=JSON.stringify([job.bid,job.size,job.rule||null,job.elite||0,job.mode575||null,job.noUps?1:0,!!job.checkBase,ver,Cc.compat,Cc.bossModel677(snap),J.MOBILE,!!(Cc.bossUsesClockNight559?.(job.bid,isEl)&&snap.bossNight),snap.bossWeather?.[job.bid],
+      snap.client640?Cc.battleStamp736(snap,job.bid):snap.elite,
+      isEl?bossTierKey736(job,snap,!snap.client640&&Cc.tierKey?Cc.tierKey():null):null,raidInput440(job,snap)]);
     const h=passMemo.get(pk);if(h){J.stat.passHit++;return JSON.parse(h)}J.stat.passRun++;const r=run0({...job,_p:1},snap,ver);
     if(r&&!r.err&&!r.quick&&!late()){if(passMemo.size>=256)passMemo.delete(passMemo.keys().next().value);passMemo.set(pk,JSON.stringify(r))}return r}
   if(job.k==='boss'&&job.size===6&&J.MEGA_RAID_IDS.includes(+job.bid)){
@@ -3152,6 +3206,7 @@ function roster212(snap,cache){
   return cache.roster;
 }
 J.run=(job,snap,ver,cache)=>{DL=0;partial176=false;
+  job=worldJob736(job,snap);
   ver=rulesVersion736(job,snap,ver);
   const frameCache=cache?.snapshot===snap&&snap?cache:null;
   const roster=J.usesUgRoster(job)?roster212(snap,frameCache):null;
@@ -3163,7 +3218,13 @@ J.run=(job,snap,ver,cache)=>{DL=0;partial176=false;
       job.k!=='lv'&&!!(job.elite||job.rule?.elite)!==stage.endsWith(':capture'))
       return {none:true,bossStage:stage};
   }
-  const S=(roster||job.k==='lv'||job.k==='theo'||job.k==='cur'||job.k==='bossCur'||job.k==='ugult'||job.k==='story'||job.k==='boss'||job.k==='bossAlt'||job.k==='bossUps')?snap:combatPool(snap);try{C().setTiers(job&&(job.k==='boss'||job.k==='bossAlt'||job.k==='bossUps')&&!J.MEGA_RAID_IDS.includes(+job.bid)&&!job.elite&&!(job.rule&&job.rule.elite)?null:S,undefined,snap);if(job&&job.k==='bossCur'&&job.mode)C().setBattleMode(job.bid,job.mode.elite,job.mode.chroma)}catch(e){J.optionalFailures++}
+  const S=(roster||job.k==='lv'||job.k==='theo'||job.k==='cur'||job.k==='bossCur'||job.k==='ugult'||job.k==='story'||job.k==='boss'||job.k==='bossAlt'||job.k==='bossUps')?snap:combatPool(snap);
+  try{
+    const ordinary=(job.k==='boss'||job.k==='bossAlt'||job.k==='bossUps')&&!J.MEGA_RAID_IDS.includes(+job.bid)&&!job.elite&&!job.rule?.elite;
+    C().setTiers(ordinary?null:S,undefined,snap);
+    if(job.k==='bossCur'&&job.mode)C().setBattleMode(job.bid,job.mode.elite,job.mode.chroma);
+    else if(snap.client640&&+job.bid===493&&Number.isInteger(job.mode575?.tier))C().setBattleMode(493,job.mode575.tier,!!job.mode575.chroma);
+  }catch(e){J.optionalFailures++}
   // Use the complete job, version and actual tier rather than a save revision or
   // a lossy hash. Results are plain data, so callers cannot mutate the cache.
   let tk=null;if(job&&job.k==='theo'){tk=JSON.stringify([ver,job,job.scope==='boss'?C().bossModel677(snap):null,job.scope==='boss'&&C().tierScaleOf?C().tierScaleOf(job.bid):null]);
@@ -3193,6 +3254,8 @@ J.run=(job,snap,ver,cache)=>{DL=0;partial176=false;
     if(r&&J.MEGA_RAID_IDS.includes(+job.bid)&&['boss','bossAlt','bossUps'].includes(job.k))r.raidStamp440=raidInput440(job,snap);
     if(r&&(lvBoss||job.k.startsWith('boss')||job.k==='theo'&&job.scope==='boss')){
       r.bossModel=C().bossModel677(snap);
+      const stamp736=C().battleStamp736(snap,target736(job));
+      if(stamp736){r.battleStamp736=stamp736;if(r.alt)r.alt.battleStamp736=stamp736}
       if(J.MEGA_RAID_IDS.includes(+job.bid)&&['boss','bossAlt','bossUps'].includes(job.k))r.roster91=C().roster91(snap);
       r.bossWeather=weatherFor(job,snap)||null;r.bossNight=!!snap.bossNight;
       if(r.alt){r.alt.bossModel=r.bossModel;r.alt.bossNight=r.bossNight;r.alt.bossWeather=r.bossWeather}

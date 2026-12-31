@@ -927,7 +927,7 @@ function ugPool301(data){
   ugPoolMemo.set(data,pool);return pool;
 }
 function ugSource301(){
-  return D.ugUlt?.obtainable_eng||D.ugUlt?.obtainable;
+  return (SNAP?.client640&&D.ugUlt?.obtainable640_eng)||D.ugUlt?.obtainable_eng||D.ugUlt?.obtainable;
 }
 const ugSummary302=new WeakMap();
 function ugList301(){
@@ -958,9 +958,10 @@ function ugBuild302(s,pool,day){
     }
   }
   const teams=pool.trips.map(t=>({b:t.b,team:[],ids:t.ids}));
+  const daily=m=>s.client640&&m.god736!=null?roster.dailyKey(m):key(m);
   const use=(row,m)=>{
-    if(!m||used.has(String(m.u))||forms.has(key(m))||blocked(m,roster.bayOf(row.b))||!C.canAdd(row.team,m,C.BOSSRULE.ug))return false;
-    row.team.push(m);used.add(String(m.u));forms.add(key(m));return true;
+    if(!m||used.has(String(m.u))||forms.has(daily(m))||blocked(m,roster.bayOf(row.b))||!C.canAdd(row.team,m,C.BOSSRULE.ug))return false;
+    row.team.push(m);used.add(String(m.u));forms.add(daily(m));return true;
   };
   // Protect matching slots across all trips before using substitutes.
   const match=(row,k)=>use(row,index.get(k))||available.get(k)?.some(m=>use(row,m));
@@ -993,7 +994,7 @@ function ugStamp302(s,day){
   // member, slot and training cost is unchanged. Compare the inputs used by
   // ugBuild302 / ugCare302, not the object identity or elapsed battle time.
   const u=s.under,stock=s.items||{};
-  return JSON.stringify([PCP.ugOwner(s),day,s.release106,s.program8,s.ugGoal,PCP.ugStart?.(s)||0,s.story?.unlocked,s.story?.badges,
+  return JSON.stringify([PCP.ugOwner(s),day,s.release106,s.program8,s.ugGoal,PCP.ugStart?.(s)||0,s.story?.unlocked,s.story?.badges,PCP.ugRuleStamp736(s),
     s.travelTo,s.linkSide,s.bossNight,s.dexShiny,s.dexCaught,s.mega?.ready,s.elite,s.zoneTeam218,s.eventTeams,
     !!PCP.stoneCheck(null,'',s).block,s.candy?.run?.mons,u?.day,u?.used,u?.sent,u?.extra,u?.regionBlocked,
     u?.slots?.map(x=>[x.bay,x.theme,x.mons]),u?.next,u?.gems,u?.geodes,
@@ -2625,7 +2626,7 @@ function bossDetail(b){const p=b.plan;if(p&&p.quick&&window.PCP_CACHE&&PCP_CACHE
     if(race)h='<p class="stale-note" data-boss-race647>当前队 → 推荐队 · '+esc(race)+'</p>'+h;
   }
   if(p.savedBest&&!p.quick&&!p.stale)h='<p class="stale-note">建议保留好友预设 · 模拟胜率 '+pcW(p.savedBest.win)+C.bossPace514(p.savedBest)+'。下方为自有队和培养建议。</p>'+h;
-  if(b.isLeg&&!p.stale&&!p.quick&&!b.tier?.elite)
+  if(b.isLeg&&b.bid!==493&&!p.stale&&!p.quick&&!b.tier?.elite)
     h+=replayCard(SI?p.alt.team:p.team,{mode:'legend',bid:+b.bid});
   if(b.isLeg&&!p.stale&&String(SNAP.cur?.foe)!==String(b.bid)){
     const activeOwn560=SI?p.alt:p;
@@ -2707,6 +2708,10 @@ function bossDetail(b){const p=b.plan;if(p&&p.quick&&window.PCP_CACHE&&PCP_CACHE
 // 游戏源码（variants/live.js）：LegendZones.eliteBest = S.elite[id].r.t（或 .t）；eliteCan(id,tier) 要 tier === eliteBest+1；chromaStage：5 档打完、捕捉 ✨ 没赢/没抓 = 1/2，抓到 = 3；
 // 精英战每队最多 1 只传说或幻兽（CONFIG.ELITE.LEGENDS = 1）。还没抓到的传说，打的是普通捕捉战，传说数量不限。
 function bossTier(bid,caught=new Set((SNAP?.dexCaught||[]).map(Number)),drives){
+  if(+bid===493&&SNAP?.client640){
+    const w=C.worldBattle736(SNAP),best=w.chroma||w.stage==='done'?5:Math.max(0,w.tier-1);
+    return {elite:w.tier,best,done:w.stage==='done',chroma:w.chroma,txt:w.issue||(w.chroma?'异色捕获':w.elite?'精英 '+w.tier:'普通捕获')};
+  }
   if(C.isDrive93(+bid)){
     const st=C.driveStage496(+bid,SNAP,drives);
     if(st==='normal')return {elite:0,drive:st,txt:'卡带无精英档：现在打的是普通捕捉战，队伍里传说数量不限'};
@@ -2726,7 +2731,7 @@ function legendCaptureInfo(b,T){
   if(T.drive==='locked')return '<p class="sub">卡带无精英档：需先捕获本体盖诺赛克特异色后才解锁卡带异色捕捉。</p>';
   if(T.elite){const E=(SNAP&&SNAP.elite)||{};const zone=C.bossZone(b.bid)??b.bid;const e=E[zone]||E[b.bid]||{};const cx=e.cx||{};const ct=SNAP?.cxTries?.[zone]||SNAP?.cxTries?.[b.bid];const n=Math.max(0,Math.floor(+((ct&&ct.tries)??cx.tries)||0));
     const own=(SNAP.mons||[]).filter(m=>+m.i===+b.bid);const ownT=own.length?'你箱子里有 '+own.length+' 只'+esc(nm(b.bid))+(own.some(m=>m.s)?'（含异色 ✨）':'')+'。':'';
-    if(T.best>=5){if(cx.caught)return '<p class="sub">异色已经抓到了。'+ownT+'</p>';return '<p class="sub">异色捕捉：本阶段已经打赢并掷捕捉 '+n+' 次（游戏里显示「第 '+(n+1)+' 次尝试」），每次打赢固定 1% 抓到，树果没用。'+ownT+'</p>'}
+    if(T.best>=5){if(cx.caught)return '<p class="sub">异色已经抓到了。'+ownT+'</p>';return '<p class="sub">异色捕捉：本阶段已经打赢并掷捕捉 '+n+' 次（游戏里显示「第 '+(n+1)+' 次尝试」），每次打赢固定 1% 抓到，树果没用。'+fixedBall736()+''+ownT+'</p>'}
     return ownT?'<p class="sub">'+ownT+'精英档打赢不投球，不算捕捉次数。</p>':''}
   const tries=SNAP&&SNAP.legTries;
   const count=tries&&Number.isFinite(+tries[b.bid])?Math.max(0,Math.floor(+tries[b.bid])):0;
@@ -2759,13 +2764,13 @@ function legStage(bid,tier){
   else if(!T.elite)v={n:0,lab:'普通捕捉',tip:T.drive?'卡带无精英档：打普通捕捉战':'还没抓到：打普通捕捉战'};
   else if(T.best<5)v={n:T.best+1,lab:'精英 '+(T.best+1),tip:'精英 '+(T.best+1)+' 档（通过 V 后进入异色捕获）'};
   else{const E=(SNAP&&SNAP.elite)||{};const e=E[C.bossZone(bid)]||{};const cx=e.cx||{};
-  v=T.done||cx.caught?{n:8,lab:'已通关',tip:'异色已经抓到'}:{n:7,lab:'异色捕获 · 1%',tip:'每胜投球一次，固定 1%，不吃莓果加成'}}
+  v=T.done||bid!==493&&cx.caught?{n:8,lab:'已通关',tip:'异色已经抓到'}:{n:7,lab:'异色捕获 · 1%',tip:'每胜投球一次，固定 1%，不吃莓果加成'}}
   LSTG[bid]={k,v};return v}
 function legStageTag(bid,tier){const s=legStage(bid,tier);return ' <span class="lstg" title="'+esc(s.tip)+'">'+esc(s.lab)+'</span>'}
 let LEGORD=null;
 function legOrderCard(L,filtered=false){
   const ex=localStorage.getItem('pcp-legex')!=='0';
-  const legs=L.filter(b=>b.isLeg&&!b.cleared&&!b.roaming222&&b.tier?.drive!=='locked');
+  const legs=L.filter(b=>b.isLeg&&b.bid!==493&&!b.cleared&&!b.roaming222&&b.tier?.drive!=='locked');
   // bossList creates new row objects when an owner, selection or cached
   // result changes. Equal percentages alone do not identify a lineup.
   if(LEGORD&&LEGORD.snap===SNAP&&LEGORD.places===LEGPL&&LEGORD.ex===ex&&LEGORD.filtered===filtered&&
@@ -2851,25 +2856,24 @@ if(!window.__pcpBossTeamHooked){
 }
 
 // 0.4.20：阿尔宙斯现场诊断（全部读当前玩家自己的存档；按存档快照缓存，只在点开阿尔宙斯时算）
-const WB={TEAM:6,REF:1300,RUN_S:60,EXP:0.5,MIN_S:20,MAX_S:80,SHINY:0.1,RANK:1.15,CANDY_COST:96000};
+const WB_CANDY_COST=96000;
 const WB_BAN=['自爆','大爆炸','食梦','地裂','断头钳','角钻','反击','打鼾','破釜沉舟','真气拳','击掌奇袭','打嗝','同步干扰','上手击'];
 const WB_FIGHT=[68,297,534,214,448,475,620];
 let WBST=null,WBSTP=null,ARC=null;
 function wbStats(){if(WBST)return WBST;if(!WBSTP)WBSTP=fetch((window.PCP_DATA_BASE||'data/')+'wbstats.json').then(r=>r.json()).then(j=>{WBST=j;ARC=null;try{if(TAB==='bosses')render()}catch(e){report588('world.render',e)}}).catch(()=>{WBSTP=null});return null}
-function wbO(m,ST){const sp=D.species.sp;const s=ST[m.i]||ST[(sp[m.i]&&sp[m.i].b)||m.i];if(!s)return 0;const W=(m.s?1+WB.SHINY:1)*Math.pow(WB.RANK,m.r||0);const f=b=>Math.floor((Math.floor(2*b*(m.l||1)/100)+5)*W);return Math.max(f(s[0]),f(s[1]))}
-function wbDur(sum){return sum?Math.min(WB.MAX_S,Math.max(WB.MIN_S,WB.RUN_S*Math.pow(sum/WB.REF,WB.EXP))):0}
-function wbCalc(S,ST){const sp=D.species.sp;const ms=(S.mons||[]).filter(mon=>!mon.w||mon.w==='box'||mon.w==='candy').map(m=>({m,o:wbO(m,ST)})).filter(x=>x.o>0).sort((a,b)=>b.o-a.o);const used=new Set(S.wbUsed||[]),runs=[];
-  for(let k=0;k<3;k++){const team=[];for(const x of ms){if(used.has(String(x.m.u))||!C.canAdd(team,x.m,C.BOSSRULE.plain))continue;team.push(x);if(team.length>=WB.TEAM)break}
-    team.forEach(x=>used.add(String(x.m.u)));const sum=team.reduce((a,x)=>a+x.o,0),dur=wbDur(sum);runs.push({team,sum,dur,dmg:team.reduce((a,x)=>a+Math.round(x.o*dur),0)})}
+function wbCalc(S,ST){
+  const sp=D.species.sp,result=C.worldShield736(S,ST,sp,D.bloc?.tc);
+  if(S.client640)return result;
+  const {power}=result;
   const isT=(m,t)=>((sp[m.i]&&sp[m.i].t)||[]).includes(t);
-  const ace=(S.mons||[]).filter(m=>m.s&&!isT(m,'Ghost')&&(m.r||0)>=2&&(m.l||0)>=90).sort((a,b)=>((b.r||0)-(a.r||0))||(b.l-a.l)||(wbO(b,ST)-wbO(a,ST))).slice(0,8);
+  const ace=(S.mons||[]).filter(m=>m.s&&!isT(m,'Ghost')&&(m.r||0)>=2&&(m.l||0)>=90).sort((a,b)=>((b.r||0)-(a.r||0))||(b.l-a.l)||(power(b)-power(a))).slice(0,8);
   const fightIds=new Set(WB_FIGHT);const fight=(S.mons||[]).filter(m=>isT(m,'Fighting')&&!isT(m,'Ghost')).sort((a,b)=>(fightIds.has(+b.i)-fightIds.has(+a.i))||((b.s||0)-(a.s||0))||((b.r||0)-(a.r||0))||(b.l-a.l)).filter((m,i,arr)=>arr.findIndex(x=>x.i===m.i)===i).slice(0,8);
   const near=[...ace,...fight].filter((m,i,arr)=>arr.indexOf(m)===i&&(m.l||0)<100&&(m.l||0)>=80).slice(0,6).map(m=>({m,n:C.bigToMax(m,C.candyRules(S,D))})).filter(entry=>entry.n!=null);
-  return {runs,ace,fight,near}}
-function shield304(run,ST){
+  return {...result,ace,fight,near}}
+function shield304(run,result){
   const rules=C.candyRules(SNAP,D);
   if(!run.team.length||rules?.cap!==100)return '';
-  const dmg=t=>{const a=t.map(m=>wbO(m,ST)),dur=wbDur(a.reduce((n,v)=>n+v,0));return a.reduce((n,v)=>n+Math.round(v*dur),0)};
+  const dmg=t=>result.estimate(t).dmg;
   const base=run.team.map(x=>x.m);
   const rows=base.flatMap((m,j)=>{
     const goals=[m.r,...new Set([Math.min(5,m.r+1),5])];
@@ -2890,18 +2894,61 @@ function shield304(run,ST){
     return '<details><summary>'+label+'配 · 首队伤害 +'+gain+' · 宝石 '+list.reduce((a,x)=>a+x.gems,0)+' · 约特大糖 '+list.reduce((a,x)=>a+x.big,0)+'</summary>'+list.map(x=>sprImg(x.m.i,x.m.s,'sm')+esc(nm(x.m.i))+' '+x.m.r+'阶'+x.m.l+'级 → '+x.up.r+'阶100级').join('<br>')+'</details>';
   }).join('');
 }
-function arceusCard(){const ST=wbStats();if(!ST)return '<p class="sub">正在读取阿尔宙斯诊断数据…</p>';const key=SNAP&&(SNAP.readAt+'|'+(SNAP.mons||[]).length);if(!ARC||ARC.key!==key)ARC={key,r:wbCalc(SNAP,ST)};const R=ARC.r;
+function fixedBall736(){
+  const f=SNAP?.bossN!=null&&PCP.bossForecast736?.(SNAP,{mode:'fixed'});
+  if(!f)return '';
+  const hit=f.first===1?'下一球预计命中':f.first?'从下一球起，第 '+f.first+' 球预计命中':'接下来 '+f.limit+' 球暂未命中';
+  return ' · '+hit+'。首领投球共用顺序，刷新不会重抽。';
+}
+function worldCard736(result,chips){
+  const w=SNAP.world736,g=SNAP.god736,b=C.worldBattle736(SNAP);
+  const name=t=>TYPEZ[t]||'待揭晓',types=w?.live||w?.types;
+  const active=w?.n&&!w.stale,phase=!active?'本期待同步':w.stage==='shield'?'第一面护盾':
+    w.stage==='capture'?(w.two?'第二面护盾':w.second?'第二面护盾已破':'普通捕获'):'本期已结束';
+  let h='<div class="arc" id="arcdiag"><h4>阿尔宙斯 · '+(active?'第 '+w.n+' 期 · ':'')+phase+'</h4>';
+  h+='<p>普通形态 '+(g?.normal||0)+'/18 · 五阶形态 '+(g?.count||0)+'/18 · 我方阿尔宙斯战斗属性 +'+Math.round((g?.bonus||0)*100)+'%</p>';
+  if(types?.length)h+='<p>'+(w.live?'本场顺序 · '+types.map(name).join(' → ')+' · 当前第 '+(w.phase+1)+' 段':
+    '本期属性 · '+types.map(name).join('、')+(w.second?' · 试算覆盖六种出场顺序':''))+'</p>';
+  if(active&&w.stage==='capture')h+='<p>捕获截止 '+new Date(w.captureEnd).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false})+'（北京时间）</p>';
+  if(active&&(w.stage==='shield'||w.two)){
+    if(result.issue)h+='<p>'+result.issue+'</p>';
+    else{
+      const runs=result.runs;
+      h+='<p>今天还可打 '+w.left+' 次 · 已排除本面出战成员'+(w.two?' · 当前'+name(w.type)+'属性，克制它的成员伤害 ×1.5':' · 追赶倍率 ×'+result.boost)+'</p>';
+      if(!runs.length)h+='<p>没有可用队员。</p>';
+      else{
+        h+='<p>'+runs.length+' 队预计合计 <b>'+runs.reduce((a,x)=>a+x.dmg,0).toLocaleString()+'</b> 点伤害。按当前属性估算，每次有 ±10% 波动。</p>';
+        for(const [i,r] of runs.entries()){
+          const label='第 '+(i+1)+' 队 · '+r.team.length+' 只 · '+r.dur.toFixed(1)+' 秒 · 约 '+r.dmg.toLocaleString()+' 点';
+          h+='<details'+(i?'':' open')+'><summary>'+label+'</summary><div class="arc-team">'+chips(r.team.map(x=>x.m))+'</div></details>';
+        }
+        h+=shield304(runs[0],result);
+      }
+    }
+  }
+  if(b.issue)h+='<p class="sub">'+b.issue+'</p>';
+  else if(b.chroma||!b.elite)h+='<p>'+(b.chroma?'异色':'普通')+'捕获 · 每胜一球，固定 1%，树果无效，无保底'+fixedBall736()+'</p>';
+  else h+='<p>精英 '+b.tier+' 档 · 每队最多一只传说或幻兽，通关五档后可挑战异色捕获战。</p>';
+  h+='<button type="button" class="chip" data-open-bosscalc584="493">试算阿尔宙斯战斗</button>';
+  return h+'</div>';
+}
+function arceusCard(){
+  const ST=wbStats();
+  if(!ST)return '<p class="sub">正在读取阿尔宙斯诊断数据…</p>';
+  if(!ARC||ARC.snap!==SNAP||ARC.tc!==D.bloc?.tc)ARC={snap:SNAP,tc:D.bloc?.tc,r:wbCalc(SNAP,ST)};
+  const R=ARC.r;
   const nm2=m=>esc(nm(m.i))+(m.s?'✨':'')+' '+m.l+'级'+(m.r||0)+'阶';const chips=list=>list.map(m=>'<span class="mini">'+sprImg(m.i,m.s,'sm')+'<small>'+nm2(m)+'</small></span>').join(' ');
-  const r0=R.runs[0],day=R.runs.reduce((a,x)=>a+x.dmg,0);const money=+((SNAP&&SNAP.money)||0);const totalCandy=R.near.reduce((a,x)=>a+x.n,0);
+  if(SNAP.client640)return worldCard736(R,chips);
+  const r0=R.runs[0]||{dmg:0,dur:0,team:[]},day=R.runs.reduce((a,x)=>a+x.dmg,0);const money=+((SNAP&&SNAP.money)||0);const totalCandy=R.near.reduce((a,x)=>a+x.n,0);
   let h='<div class="arc" id="arcdiag"><p>点游戏里的「更换」自动填队。护盾战排除当天已出战成员。捕获战另选六只，按攻值和属性估排，不自动开战。</p><h4>🛡️ 第 1 阶段：全服一起打护盾</h4><p class="sub">每天 3 次、每次 6 只、同一天每只只能上 1 次。按游戏公式（每只取物攻、特攻里高的那项，异色 ×1.1，每升 1 阶 ×1.15；时长 = 60 秒 × √(总和 ÷ 1300)，限 20~80 秒）：</p>';
   h+='<p>最强 6 只单次约 <b>'+r0.dmg.toLocaleString()+'</b> 点伤害（'+r0.dur.toFixed(1)+' 秒），今天 3 次不重复 18 只合计约 <b>'+day.toLocaleString()+'</b> 点（不含当天的追赶加成）。</p><div class="arc-team">'+chips(r0.team.map(x=>x.m))+'</div>';
-  h+=shield304(r0,ST);
+  h+=shield304(r0,R);
   h+='<h4>⚔️ 第 2 阶段：护盾打破后 24 小时内的捕获战</h4><p class="sub">阿尔宙斯 100 级、纯一般属性，只怕格斗，幽灵系招式对它完全无效；打赢后每次固定 1% 抓到，树果没用。光环陷阱：非异色宝可梦升阶会抬高它的光环，血量跟着光环涨、攻击按光环的平方涨，所以给非异色升阶几乎没用；异色宝可梦不算额外光环，异色加高阶最划算。</p>';
   h+='<p>你手里现成最值得上的异色高阶主力（2 阶以上、90 级以上、不含幽灵系）：'+(R.ace.length?'':'<span class="sub">暂时没有</span>')+'</p><div class="arc-team">'+chips(R.ace)+'</div>';
   const FIGHT_WHERE={66:'关都第5章「粉红徽章」一带',296:'丰缘第2章「拳头徽章」一带',532:'合众第2章「基础徽章」一带',214:'城都第2章「昆虫徽章」一带',447:'神奥第5章「湿地徽章」一带',280:'城都第6章「钢铁徽章」一带',619:'合众第5章「伏特徽章」一带'};
   const fightHint=!R.fight.length?'<span class="sub">箱子里还没有格斗系，可以去抓：腕力（'+esc(FIGHT_WHERE[66])+'）、幕下力士（'+esc(FIGHT_WHERE[296])+'）、搬运小匠（'+esc(FIGHT_WHERE[532])+'）、赫拉克罗斯（'+esc(FIGHT_WHERE[214])+'）、利欧路（'+esc(FIGHT_WHERE[447])+'）、拉鲁拉丝（'+esc(FIGHT_WHERE[280])+'）、功夫鼬（'+esc(FIGHT_WHERE[619])+'）</span>':'';
   h+='<p>现成的格斗系候选：'+(R.fight.length?'':fightHint)+'</p><div class="arc-team">'+chips(R.fight)+'</div>';
-  h+='<h4>🍬 单用特大补到 100 级（独立对照，不与智能批次叠加）</h4>'+(R.near.length?'<p>本地区每颗 '+C.candyRules(SNAP,D).amount.big+' 经验，8 枚本地徽章解锁，每颗 96000 金币：'+R.near.map(x=>nm2(x.m)+' '+x.n+' 颗').join('，')+'。合计 '+totalCandy+' 颗，若全部购买需 '+(totalCandy*WB.CANDY_COST).toLocaleString()+' 金币；现有 '+money.toLocaleString()+' 金币。</p>':'<p class="sub">没有可确认能补到满级的 80 级以上候选。</p>');
+  h+='<h4>🍬 单用特大补到 100 级（独立对照，不与智能批次叠加）</h4>'+(R.near.length?'<p>本地区每颗 '+C.candyRules(SNAP,D).amount.big+' 经验，8 枚本地徽章解锁，每颗 96000 金币：'+R.near.map(x=>nm2(x.m)+' '+x.n+' 颗').join('，')+'。合计 '+totalCandy+' 颗，若全部购买需 '+(totalCandy*WB_CANDY_COST).toLocaleString()+' 金币；现有 '+money.toLocaleString()+' 金币。</p>':'<p class="sub">没有可确认能补到满级的 80 级以上候选。</p>');
   h+='<p class="warn">🚫 游戏禁用的 14 个技能（带了也不会出手）：'+WB_BAN.join('、')+'。</p></div>';return h}
 // Use only the result for this exact snapshot; never present an old team as current.
 function currentJobResult(job){try{if(!window.PCP_CACHE||!window.PCJ||!SNAP)return null;const ver=PCJ.verOf(D.meta,(window.PCP_VERSION||'0')+'|calc-stage4-start1');const hit=PCP_CACHE.get(PCJ.keyOf(job,SNAP,SH,ver));return hit&&hit.res&&!hit.res.err?hit.res:null}catch(_){return null}}
@@ -3030,7 +3077,7 @@ pcpAppBus588.on(document,'change',e=>{if(e.target.id==='pcp-roam-berry222')roamB
 function megaJump630(bid){
   return '<button type="button" class="chip" data-t="megashiny630" data-mega630="'+Number(bid)+'">🔥 传说超级闪光攻略</button>';
 }
-function bossDetailMode(b){BOSS_LAST_REC=null;const roaming=b.cat==='传说首领'&&PCP.roamTarget222(SNAP,b.bid);if(roaming)return roamingBoss222(b,roaming)+theoBossSection(b);if(b.cat==='宝可方块首领')return blocCard(b);if(b.cat==='世界首领')return arceusCard()+(b.model?currentBossTeamInfo(b)+bossDetail(b):'');if(b.cat==='传说超级团体战'){
+function bossDetailMode(b){BOSS_LAST_REC=null;const roaming=b.cat==='传说首领'&&PCP.roamTarget222(SNAP,b.bid);if(roaming)return roamingBoss222(b,roaming)+theoBossSection(b);if(b.cat==='宝可方块首领')return blocCard(b);if(b.cat==='世界首领')return arceusCard()+(b.model&&(!SNAP.client640||!C.worldBattle736(SNAP).issue)?currentBossTeamInfo(b)+bossDetail(b):'');if(b.cat==='传说超级团体战'){
     const step=C.bossStage('boss|'+b.bid+'|6',SNAP)?.split(':')[1];
     const phase=step==='initial'?'普通捕获 · 每胜一球':step==='done'?'已完成':step==='capture'?'异色捕获 · 每胜一球':step?'精英 '+step:'请核对游戏内阶段';
     return '<div class="hero-mini">'+phase+(SNAP.client640&&(step==='initial'||step==='capture')?' · '+megaOdds640(b.bid,step==='capture'):'')+'</div>'+megaJump630(b.bid)+raidWindow84(b,step)+currentBossTeamInfo(b)+bossDetail(b)+theoBossSection(b);
@@ -3050,13 +3097,13 @@ function bossList0(){const G=D.guides,L=[];
     const st=(D.mega.stones||[]).find(s=>s.k===r.key);const title=(st&&st.megaZh)||('超级'+((D.live.gz&&D.live.gz[r.key])||r.key));
     L.push({bid,title,cat:'章节超级团体战',size:6,rule:bossRule('plain'),raidKey:r.key,gen:REG2GEN[r.reg]||''})}
   for(const b of G.bloc.bosses)L.push({bid:+b.id,title:b.zh,cat:'宝可方块首领',size:10,rule:bossRule('plain')});
-  if(G.world&&G.world.boss!=null)L.push({bid:+G.world.boss,title:'阿尔宙斯（世界首领）',cat:'世界首领',size:6,rule:bossRule('plain')});
+  if(G.world&&G.world.boss!=null)L.push({bid:+G.world.boss,title:'阿尔宙斯（世界首领）',cat:'世界首领',size:6,...(SNAP?.client640?{isLeg:1,rule:bossRule('legend'),ruleN:bossRule('legend',1)}:{rule:bossRule('plain')})});
   const EL=SNAP?.elite||{},caught=new Set((SNAP?.dexCaught||[]).map(Number)),drives=C.driveMask496(SNAP);
   for(const b of L){const e=EL[C.bossZone(b.bid)];const cx=e&&e.cx;
     if(b.cat==='传说超级团体战')b.cleared=!!(cx&&cx.caught);
     else if(b.isLeg){
       b.tier=bossTier(b.bid,caught,drives);
-      if(b.tier.elite)b.cleared=!!(b.tier.done||e&&((e.r&&e.r.t!=null?+e.r.t:+e.t)||0)>=5&&cx&&cx.caught);
+      if(b.tier.elite)b.cleared=!!(b.tier.done||b.bid!==493&&e&&((e.r&&e.r.t!=null?+e.r.t:+e.t)||0)>=5&&cx&&cx.caught);
     }
   }
   for(const b of L){b.gen=genOf(b.bid);b.roaming222=b.cat==='传说首领'&&!!PCP.roamTarget222(SNAP,b.bid);if(b.roaming222){b.tier={elite:0,txt:'游走捕获 · 使用冒险主队'};b.rule=C.BOSSRULE.plain;b.plan=null;b.model=true;continue}if(b.isLeg){if(b.tier.drive==='locked'){b.rule=b.ruleN;b.plan=null}else if(!b.tier.elite){b.rule=b.ruleN;b.plan=bossPlanFor(b.bid,b.size,b.ruleN,0,b)}else b.plan=b.cleared?null:bossPlanFor(b.bid,b.size,b.rule,1,b)}else b.plan=b.cleared?null:bossPlanFor(b.bid,b.size,b.rule,0,b);b.model=C.canBossModel?C.canBossModel(b.bid):C.bossIdx(b.bid)>=0}
@@ -11367,7 +11414,7 @@ $('#recalc-all')?.addEventListener('click',()=>{
 function trainingBossJobs674(){
   if(!GOAL.startsWith('boss:'))return null;
   const bid=+GOAL.slice(5),elite=!!(D.guides.legends?.[bid]&&bossTier(bid).elite);
-  const base=PCJ.bossJobs(D.guides,bid).find(j=>j.bid===bid&&!!j.elite===elite);
+  const base=PCJ.bossJobs(D.guides,bid,null,SNAP).find(j=>j.bid===bid&&!!j.elite===elite);
   if(!base)return null;
   const row={},plan=bossPlanFor(bid,base.size,base.rule,elite,row);
   const alt=row.needsAlt674||plan?.altQuick?{k:'bossAlt',bid,size:base.size,rule:base.rule,elite:base.elite||0}:null;
@@ -11847,7 +11894,7 @@ function progressFrames(update){
 pcpAppBus588.on(document,'click',e=>{const c=e.target.closest&&e.target.closest('[data-st-jump]');if(!c||e.target.closest('[data-travel]'))return;MSEL=c.dataset.stJump;TAB='mega';render();setTimeout(()=>{const d=document.querySelector('.mdet .route')||document.querySelector('.mdet');if(d){d.scrollIntoView({block:'start'});d.classList.add('jumpflash');setTimeout(()=>d.classList.remove('jumpflash'),4200)}},80)},true);
 
 // ---- 0.4.1/0.4.25：糖果工厂与对战塔（P-19 合并监听、有限退避重试、每周重置；P-10 L2 对战塔真规则）----
-const CF_TZH={normal:'一般',fire:'火',water:'水',grass:'草',electric:'电',ice:'冰',fighting:'格斗',poison:'毒',ground:'地面',flying:'飞行',psychic:'超能力',bug:'虫',rock:'岩石',ghost:'幽灵',dragon:'龙',dark:'恶',steel:'钢',fairy:'妖精'};
+const CF_TZH=TYPEZ;
 const EVT_RETRY_MS=[3000,8000];
 let CFST={day:null,plan:null,pick:null,busy:'',loaded:false,err:{},tries:{},timers:{}};
 let TWST={busy:'',err:{},tries:{},timers:{}};

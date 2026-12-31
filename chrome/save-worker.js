@@ -677,6 +677,13 @@ function bossChroma445(state,foe){
   const v=state.elite?.[state.adv?.zone?.id];
   return v?.cxf?v.cxf[foe]:v?.cx;
 }
+function bossTarget736(state){
+  const {zone:z,battle:b}=state.adv||{},enemy=b?.enemies?.[0]?.id;
+  if(!z)return enemy;
+  if(+z.id===493)return 493;
+  // Wild encounters on the way to a boss never use the boss pity counter.
+  return (b?.zone!=null&&String(b.zone)===String(z.id)?enemy:null)??z.foe??z.id;
+}
 // Native postMessage clones its payload. The local fallback hands objects to
 // the page directly, so it must build a fresh counter map on every message.
 let eliteMemo588=null;
@@ -797,13 +804,14 @@ self.onmessage=async event=>{
       const z=state.adv?.zone,b=state.adv?.battle;
       let counters;
       if(z||b?.megaRaid||b?.raid||b?.zone!=null||b?.roam){
-        const foe=+z?.id===493?493:b?.enemies?.[0]?.id??z?.foe??z?.id,cx=bossChroma445(state,foe);
+        const foe=bossTarget736(state),cx=bossChroma445(state,foe);
         const edition=state.wb?.fight?.n;
         const key=b?.megaRaid||z?.mch,mega=state.mega;
         const zid=z?.id??b?.zone,etKey=zid!=null?'zone:'+zid:null;
-        const et=etKey&&Array.isArray(state.eventTeams?.[etKey])?{[etKey]:state.eventTeams[etKey].slice(0,6)}:null;
+        const et=etKey&&Array.isArray(state.eventTeams?.[etKey])?{[etKey]:state.eventTeams[etKey].slice(0,6)}:
+          +zid===493&&Array.isArray(state.eventTeams?.wb)?{wb:state.eventTeams.wb.slice(0,6)}:null;
         counters={...bossCounters441(state),...(modern?{client640:true,bossN:state.bossN??0}:{}),team:state.team?.slice(0,6),road:state.road?.slice(0,6),
-          ...(et?{eventTeams:et}:{}),
+          ...(et?{eventTeams:et}:{}),...(z?{linkSide308:state.link?.side}:{}),
           ...(b?.roam?{bag166:{'master-ball':state.items?.['master-ball']}}:{}),
           legTries:{[foe]:modern&&+foe===493&&edition!=null&&state.wb.tryEd!==edition?0:state.legTries?.[foe]},mega:key&&mega&&typeof mega==='object'?{
             r:{[key]:mega.r?.[key]},g:{[key]:mega.g?.[key]},s:{[key]:mega.s?.[key]},dry:{[key]:mega.dry?.[key]}
@@ -834,7 +842,11 @@ self.onmessage=async event=>{
         aligned639.has(slimSnapshot.mons)&&decodedPatch639.indices.every(i=>now.mons[i]?.uid&&now.mons[i].id)?decodedPatch639.indices:null;
       snapshot=PCP.slim(now,{device:m.device,pageHour221:m.pageHour221,client640:m.client640,worldCache736:m.worldCache736},{drops499,boxFacts547,mons:sameBox?slimSnapshot.mons:null,
         old:sameRun?old.mons:null,rows:slimSnapshot?.mons,aligned639,changed639,dex:match&&now.dex===old.dex?slimSnapshot:null});
-      if(changed639)patch639={prev:slimSnapshot.mons,next:snapshot.mons,indices:changed639};
+      // One new five-star form changes every owned Arceus, including the
+      // immutable daycare/underground tail. Let the ordinary delta path
+      // compare changed references on that rare transition.
+      if(changed639&&snapshot.god736?.bonus===slimSnapshot.god736?.bonus)
+        patch639={prev:slimSnapshot.mons,next:snapshot.mons,indices:changed639};
       snapshot.savedAt435=saveTime435;
       slimSource174=now;
       [signature,calcSignature]=fingerprints110(snapshot,!!m.quiet110,true,blocks639,patch639);
@@ -871,7 +883,7 @@ self.onmessage=async event=>{
         pageSave.legTries={...pageSave.legTries,493:0};
     }
     if(z445&&D0.elite?.[z445.id]?.cxf){
-      const cx=bossChroma445(D0,save.adv.battle?.enemies?.[0]?.id??z445.foe??z445.id);
+      const cx=bossChroma445(D0,bossTarget736(D0));
       pageSave.cxTries={...cxTries,[z445.id]:{tries:cx?.tries??0,caught:!!cx?.caught,won:!!cx?.won}};
     }
     if(z445||save.adv?.battle)Object.assign(pageSave,bossCounters441(D0));

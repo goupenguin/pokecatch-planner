@@ -26,12 +26,33 @@ function timeline(rows,s,now,delay,ids){
   }
   return {trips,ready:unknown?null:ready,used,alreadyAway};
 }
+// Use the same reference roster for each counterfactual. Only a trained
+// plate changes the face pool or the shared rank-five bonus.
+function trainedSnapshot736(s,apply){
+  const changed=[],slots=[];
+  const mons=s.mons.map((m,i)=>{
+    const next=apply(m);
+    if(m.god736!=null){
+      slots.push(i);
+      if(m!==next)changed.push(next);
+    }
+    return next;
+  });
+  if(!changed.length)return {...s,mons};
+  const god736=P.refreshGod736(s,changed);
+  for(const i of slots)if(mons[i].god736!==god736.bonus)mons[i]={...mons[i],god736:god736.bonus};
+  return {...s,mons,god736};
+}
 function scenario(s,result,now,delay,emit,picks=[],showStarts,memo665){
   const roster=P.ugRoster(s,P.ugDate(now)),guard=roster.guard,goal=P.ugGoal(s);
   if(!roster.matches({res:result,tag:'ugday'},'ugday')||!result.route?.length||result.goal!==goal)throw Error('请先更新地下计划');
+  C.setTiers(s);
   const rules=C.BOSSRULE.ug,sh=C.shinyCtx(s);
   const current=result.route.filter(x=>x.b&&x.wave===0&&x.team.length===3&&roster.canPick(x.b,x.bay));
-  const usedLater=new Set(result.route.filter(x=>!current.includes(x)).flatMap(r=>r.team.map(String)));
+  const dailyKey=m=>roster.dailyKey?roster.dailyKey(m):String(m.u);
+  const usedLater=new Set(result.route.filter(x=>!current.includes(x)).flatMap(r=>r.team.map(u=>{
+    const m=roster.byUid.get(String(u));return m?dailyKey(m):String(u);
+  })));
   // Reuse only the most recent manual comparison. Clocks, occupancy and
   // training/raid decisions are always recalculated from the current save.
   const stamp=roster.stamp();
@@ -103,7 +124,7 @@ function scenario(s,result,now,delay,emit,picks=[],showStarts,memo665){
   }
   if(current.length>1){
     for(const row of current){
-      const available=[...roster.byUid.values()].filter(m=>!usedLater.has(String(m.u))&&!roster.reason(m.u,row.bay));
+      const available=[...roster.byUid.values()].filter(m=>!usedLater.has(dailyKey(m))&&!roster.reason(m.u,row.bay));
       lookup.set(row,C.ugPool(row.b,available,sh,54));
     }
     function fill(order,balanced){
@@ -111,8 +132,8 @@ function scenario(s,result,now,delay,emit,picks=[],showStarts,memo665){
       for(let turn=0;turn<(balanced?3:1);turn++)for(const row of turn===1?[...order].reverse():order){
         const team=teams.get(row);
         for(const m of lookup.get(row)){
-          if(picked.has(String(m.u))||!C.canAdd(team,m,rules))continue;
-          picked.add(String(m.u));team.push(m);
+          if(picked.has(dailyKey(m))||!C.canAdd(team,m,rules))continue;
+          picked.add(dailyKey(m));team.push(m);
           if(balanced||team.length===3)break;
         }
       }
@@ -132,11 +153,11 @@ function scenario(s,result,now,delay,emit,picks=[],showStarts,memo665){
   let funded;
   if(picks.length){
     const train=new Map(picks.map(p=>[String(p.u),p.kind]));
-    const trained={...s,mons:s.mons.map(m=>{
+    const trained=trainedSnapshot736(s,m=>{
       const kind=train.get(String(m.u));
       if(!kind||m.w!=='box')return m;
       return {...m,l:100,r:Math.min(5,m.r+Number(kind==='rank')),x:0};
-    })};
+    });
     const plan=J.run({k:'ugday',routeOnly:true},trained,'trained108');
     if(plan?.route&&P.ugRoster(trained).matches({res:plan,tag:'ugday'},'ugday')){
       if(!plan.over)funded=plan;
@@ -244,7 +265,7 @@ function jointTrials(s,weights,picks,emit,funded){
   for(const pick of picks||[]){
     const m=s.mons.find(x=>String(x.u)===String(pick.u));
     if(!m||m.w!=='box'||!['level','rank'].includes(pick.kind))continue;
-    const trained={...s,mons:s.mons.map(x=>x!==m?x:{...x,l:100,r:Math.min(5,x.r+Number(pick.kind==='rank')),x:0})};
+    const trained=trainedSnapshot736(s,x=>x!==m?x:{...x,l:100,r:Math.min(5,x.r+Number(pick.kind==='rank')),x:0});
     const plan=picks.length===1&&funded?funded:run(trained);
     if(plan&&plan.route.filter(x=>x.team.length).length===baseline.route.filter(x=>x.team.length).length)
       {singles.push({pick,after:plan.income,mon:trained.mons[s.mons.indexOf(m)]});
@@ -259,7 +280,7 @@ function jointTrials(s,weights,picks,emit,funded){
       if(group.length<2)continue;
       const byId=new Map(group.map(x=>[String(x.mon.u),x.mon]));
       if(byId.size!==group.length)continue;
-      const plan=group.length===picks.length&&funded?funded:run({...s,mons:s.mons.map(m=>byId.get(String(m.u))||m)});
+      const plan=group.length===picks.length&&funded?funded:run(trainedSnapshot736(s,m=>byId.get(String(m.u))||m));
       if(plan&&plan.route.filter(r=>r.team.length).length===baseline.route.filter(r=>r.team.length).length)
         emit({group:group.map(x=>x.pick),before:baseline.income,after:plan.income,
           extra:plan.income-baseline.income-group.reduce((total,x)=>total+x.after-baseline.income,0)});

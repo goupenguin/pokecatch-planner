@@ -511,6 +511,14 @@
       lists.set(code, list);
       return list;
     }
+    // Status-only moves never need a max-HP calculation. The other attacks
+    // depend on one side only, even when both fighters have lost HP.
+    function livePower(v,m,target,select){
+      const d=v.dyn,own=d===7||d===9,other=d===4||d===8;
+      return power736(d,m.status,target.status,
+        own?game.curHp(m):null,own?game.maxHp(m):null,
+        other?game.curHp(target):null,other?game.maxHp(target):null,v.obj.power,select);
+    }
     // A null result here requests the original path, including struggle and custom moves.
     function best(m, target, node) {
       if (Array.isArray(target)) return null;
@@ -525,8 +533,7 @@
       const ra = atk / def, rs = spa / spd;
       let score = 0, winner = null;
       for (let i = 0; i < list.length; i++) {
-        const v = list[i], p = level * v.obj.power * (!v.dyn?1:power736(v.dyn,m.status,target.status,
-          game.curHp(m),game.maxHp(m),game.curHp(target),game.maxHp(target),v.obj.power,true));
+        const v = list[i], p = level * v.obj.power * (v.dyn?livePower(v,m,target,true):1);
         // The giant engine divides after multiplying. Changing the order can break ties.
         const hit = ratioFirst&&!modern ? p * (v.phys ? ra : rs) : p * (v.phys ? atk : spa) / (v.phys ? def : spd);
         const value = (hit / 50 + 2) * v.accStab * clampEff(effByIds(matrix, v.ti, d0, d1));
@@ -556,8 +563,7 @@
         const eff = clampEff(effByIds(matrix, v.ti, d0, d1));
         if (eff === 0) continue;
         const stab = weather ? v.stab * (a.WEATHER.damageMult(node, mv.type) ?? 1) : v.stab;
-        const power=v.dyn?v.min*power736(v.dyn,m.status,target.status,game.curHp(m),game.maxHp(m),
-          game.curHp(target),game.maxHp(target),mv.power):v.min;
+        const power=v.dyn?v.min*livePower(v,m,target,false):v.min;
         const base = level * power * (v.phys ? atk : spa) / (v.phys ? def : spd) / 50 + 2;
         const raw = Math.max(1, Math.floor(base * stab * eff * gap * .85));
         const min = ally ? raw : Math.max(1, Math.round(raw * scale));

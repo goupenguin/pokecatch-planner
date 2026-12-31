@@ -645,7 +645,7 @@ C.shinyCtx=snap=>{
   }
   const story=snap.story,ch=D.story?.chapters?.[story?.chapter],badge={kanto:'Foudre',johto:'Plaine',hoenn:'Dynamo',sinnoh:'Pavé',unova:'Volt',kalos:'Tension'}[ch?.reg];
   const ugCoin252=!!(badge&&(story.badges?.includes(badge)||D.story.chapters.some(x=>x.i<story.unlocked&&x.gyms?.some(g=>g.badge===badge))));
-  return {...ctx,god736:snap.god736,ugCoin252,ugLimit:G.PCP?.ugDexLimit?.(snap.story),night:snap.bossNight,weather:snap.bossWeather};
+  return {...ctx,client640:!!snap.client640,god736:snap.god736,ugCoin252,ugLimit:G.PCP?.ugDexLimit?.(snap.story),night:snap.bossNight,weather:snap.bossWeather};
 };
 // 能力倍率：等级（近似，按 Lv/100）× 异色 × 1.15^R
 const rankMult=Array.from({length:6},(_,r)=>Math.pow(1.15,r));
@@ -1164,8 +1164,13 @@ function ugShinyBonus(m,sh){
   if(typeof sh.bonus==='function')return sh.bonus(m);
   return 0;
 }
+function ugPromotes736(m,sh){
+  return sh?.client640&&(m._o?.rank??m.r)>=5&&(!sh.god736||sh.god736.mastered&&!sh.god736.mastered.includes(m.i));
+}
 function ugGod736(m,sh){
-  return (m.i===493||m.i>=49301&&m.i<=49317)&&!ugIsBorrowed(m)?+(m.god736??sh?.god736?.bonus??0):0;
+  if(!(m.i===493||m.i>=49301&&m.i<=49317)||ugIsBorrowed(m))return 0;
+  if(ugPromotes736(m,sh))return G.PCP.godBonus736((sh.god736?.count||0)+1);
+  return +(sh?.god736?.bonus??m.god736??0);
 }
 function ugStatMult(m,sh,o={}){
   const lv=o.level??m.l,r=o.rank??m.r;
@@ -2358,6 +2363,14 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
   if(foePool570.foeDmg!==R0.FOE_DAMAGE||foePool570.foes.length>=32768){resetFoePool570();foePool570.foeDmg=R0.FOE_DAMAGE}
   // One immutable loan comparison may visit a member in many teams.
   // Statistical and local fights each own their lookup for this request.
+  // A proposed fifth rank improves every owned form used during this
+  // fight. Reuse the unmodified actor cache only for the original bonus.
+  const godSlot=sh?.god736?.faces?.length?team.findIndex(m=>(m.i===493||m.i>=49301&&m.i<=49317)&&!ugIsBorrowed(m)):-1;
+  const origin=team[godSlot];
+  if(origin&&ugPromotes736(origin,sh)){
+    const upgraded={...origin,r:5,l:origin._o?.level??origin.l};
+    sh={...sh,god736:G.PCP.refreshGod736(sh,[upgraded]),ugActors689:null};
+  }
   const actors=sh?.ugActors689;
   const compile=m=>{
     const cached=actors?.get(m);
@@ -2369,8 +2382,7 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
   let allies=team.map(compile);
   // The expedition sandbox keeps the chosen three plus owned Arceus forms
   // of the same color. Slot identity survives a transformation.
-  const godSlot=sh?.god736?.faces?.length?team.findIndex(m=>(m.i===493||m.i>=49301&&m.i<=49317)&&!ugIsBorrowed(m)):-1;
-  const origin=team[godSlot],faces=origin?sh.god736.faces.filter(m=>String(m.u)!==String(origin.u)&&!!m.s===!!origin.s&&
+  const faces=origin?sh.god736.faces.filter(m=>String(m.u)!==String(origin.u)&&!!m.s===!!origin.s&&
     !ugIsBorrowed(m)&&!!D.bloc.sp[m.i]&&(!('link89' in origin)||!!m.link89===!!origin.link89)).map(compile):null;
   const changes=!!faces?.length;
   const limit=sh?.ugLimit??721;
@@ -2931,14 +2943,16 @@ C.bossIdx=id=>bossIndex.get(+id)??-1;
 // Keep legacy rows. A form added after the matrix was built requires
 // complete combat data and must not be marked as excluded in the dex.
 C.theoBossIds=(bid,ids)=>{
-  const bi=C.bossIdx(bid);if(bi<0)return [];
+  const bi=C.bossIdx(bid),world=+bid===493&&client640;
+  if(bi<0&&!world)return [];
   const legacy=D.boss.cand,eng=canEngSim(+bid);
   return ids.filter(i=>{
+    if(world&&isArceus736(+i))return false;
     if(legacy?.[i]?.[bi])return true;
     const sp=D.species.sp[i];
     if(!eng||!sp||sp.x||!D.bloc.sp[i])return false;
     const learn=D.moves.learn[i];
-    return !!learn?.length&&learn.every(k=>D.moves.mv[k]);
+    return !!learn?.length&&learn.length%2===0&&learn.every((k,j)=>j%2?D.moves.mv[k]:Number.isFinite(k));
   });
 };
 // Only the player's two slots participate in the daily raid recommendation.
@@ -3330,6 +3344,65 @@ C.worldIssue736=(bid,tier,team,w=world736)=>{
     return '第二面护盾的属性尚未全部揭晓，暂不估算精英胜率';
   return '';
 };
+// A shield attack uses only the higher offensive stat and one shared roll.
+// Keep the native picker's stable tie order. Type bonuses do not stretch time.
+C.worldShield736=(snap,table,sp=D.species?.sp,tc=D.bloc?.tc,opt={})=>{
+  const modern=!!snap?.client640,w=modern?snap.world736:null;
+  const st=G.PCPCombatCore569?.wbStats735?.(table,modern)??table;
+  const capture=!!opt.capture&&!modern;
+  const boost=w?.boost>0?w.boost:1;
+  const issue=!modern?'':!w?.n||w.stale?'请先打开世界首领页同步本期进度':
+    w.two&&!w.ready?'先完成本期普通捕获战':w.stage!=='shield'&&!w.two?'当前没有可攻击的护盾':
+    !w.left?'今日护盾次数已用完':w.two&&(!w.type||!tc)?'等待第二面护盾属性':'';
+  const used=new Set(capture?[]:(w?.used||snap.wbUsed||[]).map(String));
+  const power=m=>{
+    const pair=st[m.i]||st[sp[m.i]?.b];
+    if(!pair)return 0;
+    const mult=(m.s?1.1:1)*1.15**Math.min(5,Math.max(0,m.r|0));
+    return Math.floor((Math.floor(2*Math.max(pair[0],pair[1])*(m.l||1)/100)+5)*mult);
+  };
+  const row=m=>{
+    const o=power(m),types=sp[m.i]?.t||[];
+    const mul=w?.two&&types.some(t=>tc?.[t.toLowerCase()]?.[w.type]>1)?1.5:1;
+    const score=capture?o*(types.includes('Fighting')?2:1)*(types.includes('Ghost')?.6:1):o*mul;
+    return {m,o,mul,score};
+  };
+  const plan=(team,roll=.5)=>{
+    const sum=team.reduce((a,x)=>a+x.o,0),dur=sum?Math.min(80,Math.max(20,60*Math.sqrt(sum/1300))):0;
+    const spread=1+.1*(2*roll-1);
+    const dmg=team.reduce((v,x)=>v+Math.round(x.o*dur*spread*boost*x.mul),0);
+    return {team,sum,dur,dmg};
+  };
+  const runs=[],limit=issue?0:Math.min(opt.limit??3,w?.left??3);
+  if(limit){
+    const pool=[];
+    for(const m of opt.mons||snap.mons||[]){
+      const uid=String(m.u);
+      if(m.w&&m.w!=='box'&&m.w!=='candy'||m.link89||isArceus736(+m.i)||dailyGuest505(m)||
+          uid.startsWith('c:')||used.has(uid)||opt.locked?.has(uid))continue;
+      const x=row(m);if(x.o)pool.push(x);
+    }
+    pool.sort((a,b)=>b.score-a.score);
+    for(let i=0;i<limit;i++){
+      const team=[];
+      for(const x of pool){
+        const uid=String(x.m.u);
+        if(used.has(uid)||!C.canAdd(team,x.m,C.BOSSRULE.plain))continue;
+        team.push(x);used.add(uid);
+        if(team.length===6)break;
+      }
+      if(!team.length)break;
+      runs.push(plan(team));
+    }
+  }
+  return {runs,issue,boost,power,estimate:(team,roll)=>plan(team.map(row),roll)};
+};
+C.battleStamp736=(s,id)=>{
+  if(!s?.client640)return '';
+  const g=s.god736,w=+id===493&&s.world736;
+  return g||w?JSON.stringify([g?.bonus||0,g?.away||0,g?.normal||0,
+    w?[w.n,w.second,w.type,w.types,w.hpx,w.live,w.phase,w.caught,w.stage,w.stale]:null]):'';
+};
 function worldProgress736(snap){
   const w=snap.world736,e=snap.elite?.[worldForm736(w)];
   if(!worldReady736(snap)||C.worldIssue736(493,1,null,w))return 'normal';
@@ -3337,6 +3410,18 @@ function worldProgress736(snap){
   const best=w.types?.length&&w.n&&e?.ed!==w.n?0:+(e?.r?.t??e?.t)||0;
   return best>=5?'capture':String(best+1);
 }
+// The first catch stays open while the second shield is being attacked.
+// Only an eligible player can proceed to the current edition's elite ladder.
+C.worldBattle736=(snap,now=Date.now())=>{
+  const w=snap?.world736,stage=worldProgress736(snap);
+  const issue=!w?.n||w.stale?'请先打开世界首领页同步本期进度':
+    w.stage!=='capture'||w.captureEnd<=now?'捕获战当前未开放':
+    stage==='done'?'本期异色捕获已完成':
+    (w.caught||w.ready&&(w.two||w.second))&&!w.second?'等待第二面护盾击破':
+    w.second&&w.ready?C.worldIssue736(493,1,null,w):'';
+  const elite=stage!=='normal';
+  return {issue,stage,elite,tier:elite?+stage||5:0,chroma:stage==='capture'};
+};
 const wbHp736=[1.6,1.41,1.25,1.11,1,1],wbPower736=[.505,.618,.767,.883,1,1];
 function elitePair736(data,tier,chroma){
   const row=data[1][tier-1]||data[1][0];
@@ -3474,7 +3559,7 @@ C.bossRegion670=id=>{
   for(const [key,r] of Object.entries(D.species?.regions||{}))if(base>=r.lo&&base<=r.hi)return key;
   return null;
 };
-C.isZoneBoss671=id=>!!LZT[+id]&&!LZT[+id].wb;
+C.isZoneBoss671=id=>!!LZT[+id];
 const bossBoxes670=new WeakMap();
 C.bossRoster670=(s,id)=>{
   const mons=s.mons||[],to=s.league89?.link||s.towerInput?.to;
@@ -3604,7 +3689,7 @@ const keys91=new WeakMap();
 C.roster91=snap=>{
   if(!snap)return '';
   if(!keys91.has(snap))keys91.set(snap,G.PCP.inputHash(JSON.stringify([snap.dexShiny||[],snap.dexCaught||[],
-    (snap.mons||[]).map(m=>[m.u,m.i,m.l,m.r,!!m.s,G.PCP.battleTaste403(m.taste),m.b||null,m.c,m.o]) ])));
+    (snap.mons||[]).map(m=>[m.u,m.i,m.l,m.r,!!m.s,G.PCP.battleTaste403(m.taste),m.b||null,m.c,m.o]),snap.god736?.bonus,snap.god736?.away ])));
   return keys91.get(snap);
 };
 C.BOSS_MODEL=14;
@@ -3621,7 +3706,7 @@ C.bossMatches=(tag,snap,result)=>{
   if(!LZT[id]?.mg&&result?.team?.length===6&&/^boss(?:Alt)?\|/.test(tag)&&
      result.ownStamp647!=null&&result.ownStamp647!==C.bossOwnStamp647(snap,id))return false;
   if(!training&&!theoretical&&!/^boss(?:Alt|Ups|Cur)?\|/.test(tag))return true;
-  if(result?.bossModel!==C.bossModel677(snap))return false;
+  if(result?.bossModel!==C.bossModel677(snap)||(result.battleStamp736||'')!==C.battleStamp736(snap,id))return false;
   if(theoretical)return true;
   const usesClock=!!(LZT[id]?.rm&&(stage?.endsWith(':normal')||stage===null));
   return (usesClock?result.bossNight===!!snap?.bossNight:typeof result?.bossNight==='boolean')&&
@@ -4548,7 +4633,7 @@ function bossRunTrials571(allies,K,N,seed,cfg,bImm,bConfSelf,bHurtDmg,partyHp,bu
               }
             }
           }
-          if(bSt!==0&&bHp>0){
+          if(bSt!==0&&bHp>0&&aliveN>0){
             if(bSt===5){if(bBit>=(bCap>0?bCap:3)){bSt=0;bBit=0;bCap=0}}
             else if(bSt===1||bSt===2){calm=0;bHp=Math.max(limit,bHp-bHurtDmg);if(bHp<=0){won=1;break}if(++bBit>=4){bSt=0;bBit=0}}
           }
@@ -4764,7 +4849,7 @@ const unitOf=(m,bi,sh,o)=>{const r=D.boss&&D.boss.cand&&D.boss.cand[m.i];if(!r||
   const rec=D.taste&&D.taste.by&&D.taste.by[m.i]&&D.taste.by[m.i].up;
   let tm=1;if(m.taste&&rec)tm=tasteMultOf(m,rec,ov);else if(ov.taste)tm=ov.taste;
   return {off:of*s*tm,def:df*s*s}};
-const unitsOf=(team,bi,sh)=>{const bid=D.boss&&D.boss.bosses&&D.boss.bosses[bi];
+const unitsOf=(team,bi,sh,bid=D.boss?.bosses?.[bi])=>{
   if(bid!=null&&canEngSim(+bid)&&team.every(m=>D.bloc.sp[m.i])){
     const out=[];
     for(const m of team){const u=engUnitOf(m,+bid,bi,sh);if(u)out.push(u)}return out}
@@ -5845,7 +5930,7 @@ C.bossUpgrades=(bid,plan,all,sh,rule={})=>{const team=plan.team;const base=plan.
   out.sort((a,b)=>b.gain-a.gain);const seen=new Set(),res=[];for(const o of out){const k=o.kind+o.u+(o.out||'');if(seen.has(k))continue;seen.add(k);res.push(o)}return res.slice(0,8)};
 
 // 首领「期望伤害」：去随机的解析值，每回合打首领血量的比例；胜率已经 100% 时用它区分强弱（每回合多打 = 打得更快更稳）
-C.bossPower=(bid,team,sh)=>{const bi=C.bossIdx(bid);if(bi<0&&!canEngSim(+bid))return 0;let t=0;for(const u of unitsOf(team,bi,sh))t+=u.off*Math.min(1,u.def);return t};
+C.bossPower=(bid,team,sh)=>{const bi=C.bossIdx(bid);if(bi<0&&!canEngSim(+bid))return 0;let t=0;for(const u of unitsOf(team,bi,sh,bid))t+=u.off*Math.min(1,u.def);return t};
 // 首领升级清单（含练级页共用）。每一项：{kind,u,i,txt,w0,w1,p0,p1}
 C.bossUps=(bid,plan,all,sh,rule={},n=SIMN)=>{const out=[];const team=plan.team;
   // P-09: 已经稳赢（>99.5%）直接返回，免重跑基线；基线与候选共用 800 场配对随机数，方差更小

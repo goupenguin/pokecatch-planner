@@ -59,7 +59,7 @@
   // Distinct R5 forms include residents outside the Tower pool. Older slim
   // snapshots and standalone replays may lack the precomputed form list.
   const god736=m=>(m.i===493||m.i>=49301&&m.i<=49317)&&!m.lent&&!m.borrowed&&!String(m.u).startsWith('f:');
-  const bonus736=n=>n===18?.2:n*.01;
+  const bonus736=root.PCP?.godBonus736||(n=>n===18?.2:n*.01);
   function mastered736(snap){
     if(snap.god736?.mastered)return snap.god736.mastered;
     const forms=new Set();

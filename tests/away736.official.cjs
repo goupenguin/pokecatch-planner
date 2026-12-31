@@ -14,6 +14,7 @@ function part(a,b){
 }
 const ui={PCP,PCC,document:{scripts:[]},performance:{getEntriesByName:()=>[]}};
 vm.runInNewContext(part('  function legBuff(','  const pctL=')+
+  part('  function berry690(','  function target308(')+
   part('  function legProfile658(','  function legEstimate658(')+
   part('  const bundle677=', '  function snapshot310(')+
   part('  function legKey(','  // Count only observed transitions.')+
@@ -68,6 +69,18 @@ const forecast=options=>PCP.bossForecast736(view,{tries:249,...options});
 const normal=forecast({}),berry=forecast({mult:1.5});
 assert(berry.first<normal.first);
 assert.equal(berry.base,normal.first);
+const now=Date.now(),rate=60,latest=now+berry.first*60000;
+const profile=until=>({...view,bossN:0,buffs:{capture:{key:'golden-razz-berry',until}},bag166:{'golden-razz-berry':1}});
+for(const [delta,n] of [[-1,normal.first],[0,normal.first],[1,berry.first]]){
+  const active=profile(latest+delta);
+  assert.equal(ui.hitTime736(active,rate,false,now).n,n);
+  assert.equal(ui.estimate307({balls:3,rate},0,active,now).minutes,n);
+  assert.equal(ui.window308(active,rate,berry.first,now).keep,delta===1);
+}
+assert.match(ui.window308(profile(0),rate,berry.first,now).note,/手动使用 1 颗金色蔓莓果/);
+assert.match(ui.window308(profile(0),rate,normal.first,now).note,/无需吃果/);
+assert.equal(ui.hitTime736(profile(latest+1),rate,true,now).n,PCP.bossForecast736(view,{mode:'fixed'}).first);
+assert.equal(ui.hitTime736({...profile(latest+1),client640:false},rate,false,now),null);
 assert.equal(forecast({limit:1}).first,0);
 assert.equal(PCP.bossForecast736(seed),null);
 assert.equal(PCP.bossForecast736({...view,bossN:-1}),null);
@@ -96,4 +109,35 @@ for(const id of [145,150,379,716,483,484])for(const chroma of [false,true])for(c
   const raw=JSON.stringify(s),ref=cold(raw,300000,true),sim=predict(raw,5,false,true,true);
   verify(ref,sim,id+' '+chroma+' '+variant);events+=ref.events.length;cases++;
 }
-console.log('PASS AWAY736',scenarios,'native profiles',throws,'native throws',cases,'Arceus cases',events,'events');
+async function projections(){
+  require('../chrome/reminders.js');
+  require('../chrome/save-worker.js');
+  const trail=make({id:150,tries:250,step:1});
+  assert.equal(trail.adv.battle.kind,'wild');
+  trail.bossN=52;
+  trail.link={side:'to'};
+  trail.buffs.capture={side:'from',key:'golden-razz-berry',until:now+1e7};
+  const world={...trail,adv:{...trail.adv,zone:{id:493},battle:{kind:'static',zone:493,enemies:[{id:49309}]}},
+    eventTeams:{wb:['m0','m1']},wb:{fight:{n:3},tryEd:3},legTries:{493:21}};
+  for(const lockOnly of [false,true]){
+    let m,sequence=0;
+    const run=global.__pcpCreateSaveProcessor({PCP,PCC,postMessage:r=>{m=r}});
+    const load=async s=>{
+      await run({data:{type:'save',id:++sequence,raw:JSON.stringify(s),client640:true,lockOnly,active:false}});
+      assert.equal(m.type,'result',m.message);
+      assert.equal(m.save.client640,true);assert.equal(m.save.bossN,s.bossN);
+      return m.save;
+    };
+    const active=await load(trail);
+    assert.equal(active.legTries[150],250,'route wild must not replace the boss');
+    assert.equal(ui.legBuff(active,now).mult,1,'inherited berry is not active here');
+    const first=await load(world);
+    assert.equal(first.legTries[493],21);
+    assert.deepEqual(first.eventTeams.wb,['m0','m1']);
+    const next=await load({...world,bossN:53,wb:{...world.wb,tryEd:2}});
+    assert.equal(next.legTries[493],0,'new edition resets the displayed counter');
+    assert.equal(first.legTries[493],21,'the old snapshot is immutable');
+  }
+}
+projections().then(()=>console.log('PASS AWAY736',scenarios,'native profiles',throws,'native throws',cases,'Arceus cases',events,'events, both save modes'))
+  .catch(e=>{console.error(e);process.exitCode=1});

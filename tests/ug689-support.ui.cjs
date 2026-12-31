@@ -38,11 +38,17 @@ async function showPanel(game,browser){
     await card.locator('[data-refresh-support689]').waitFor({state:'attached'});
     const note=await card.innerText();
     assert(results.at(-1)?.ok,JSON.stringify([note,errors]));
-    assert.equal(await card.locator('.remz').count(),4);
+    // Native fight outcomes can change the first wave. A planned wait
+    // must not create rows for a second wave which cannot depart yet.
+    const rows=results.at(-1).rows;
+    assert(rows.length>=1&&rows.length<=4);
+    assert.equal(await card.locator('.remz').count(),rows.length);
     assert(!/LocalName|f:guest/.test(note));
     assert.match(note,/图鉴/);
-    assert.match(note,/已比较 24 种出发顺序/);
-    assert(note.includes(results.at(-1).rows.map(r=>(r.bay+1)+' 号').join(' → ')));
+    if(rows.length>1){
+      assert(note.includes('已比较 '+[1,1,2,6,24][rows.length]+' 种出发顺序'));
+      assert(note.includes(rows.map(r=>(r.bay+1)+' 号').join(' → ')));
+    }
     for(const [width,height] of [[390,844],[820,1180],[1280,800]]){
       await p.setViewportSize({width,height});
       await card.evaluate(el=>{
@@ -65,20 +71,23 @@ async function showPanel(game,browser){
     assert.equal(await card.locator('.remz').count(),0);
     await game.evaluate(()=>{Cloud.friends.list=list689});
     assert.deepEqual(errors,[]);
-    console.log('PASS actual panel',browser.browserType().name(),'four rows, refresh, 3 viewports',note.slice(0,80));
+    console.log('PASS actual panel',browser.browserType().name(),rows.length,'rows, refresh, 3 viewports',note.slice(0,80));
   }finally{await p.close()}
 }
-async function support(browser,fixed=false,change='',plates=false){
+async function support(browser,fixed=false,change='',plates=false,arceus=false){
   const transfer=plates==='transfer',modern=process.env.PCP_CLIENT==='0640';
   const width=390,height=844;
   const page=await open(browser,width,height);
   try{
-    await page.evaluate(({fixed,plates})=>{
+    await page.evaluate(({fixed,plates,arceus})=>{
       const a=client633,G=a.Game,S=G.S;
       if(fixed){
         if(!a.CONFIG.SOLO||a.Cloud.eggServer!==false)throw Error('unexpected public mode');
         const script=document.createElement('script');script.type='application/json';
         script.src=window.BUILD==='4e68b45bee'?'/bundle/app.89f6c77a6f.js':'/bundle/app.a1d85fb417.js';document.head.append(script);
+      }
+      if(arceus)for(const [i,id] of [[10,493],[35,49303],[36,49301],[37,49302],[38,49304]]){
+        Object.assign(S.mons[i],{id,shiny:false,level:100,rank:5,reg:'sinnoh'});
       }
       const list=window.Cloud.friends.list.slice(0,4);
       list.forEach((friend,i)=>{
@@ -140,12 +149,12 @@ async function support(browser,fixed=false,change='',plates=false){
       Worker.prototype.postMessage=function(msg,...args){
         if(msg?.jobs?.some(x=>x.job?.lend440))requests689.push(msg.jobs.map(({job:j})=>({
           bay:j.bay,turns:j.turns689,offers:j.lend440.offers.map(o=>[o.u,o.bonus,o.sb,o.taste]),
-          modern:!!msg.snap.client640&&!!msg.snap.under.rules640,
+          modern:!!msg.snap.client640&&!!msg.snap.under.rules640,forms:msg.snap.god736?.faces?.length,
           leak:/LocalName|f:guest|guest[0-9]/.test(JSON.stringify(msg))
         })));
         return post.call(this,msg,...args);
       };
-    },{fixed,plates});
+    },{fixed,plates,arceus});
     await inject(page,s=>s
       .replace('window.batch633=async()=>{',transfer?"window.batch633=async()=>{ugPreference='depth';":
         plates==='goal'?"window.batch633=async()=>{ugPreference='plate';":'window.batch633=async()=>{')
@@ -179,12 +188,24 @@ async function support(browser,fixed=false,change='',plates=false){
     assert(result.borrow>0);
     assert.equal(requests.length,4);
     if(fixed)assert(requests.every(r=>r.modern===modern));
+    if(arceus)assert(requests.every(r=>r.forms===5));
     assert(requests.every(r=>!r.leak&&r.offers.length===(transfer?2:10)));
     assert.deepEqual([...new Set(requests[0].offers.map(o=>o[1]))].sort((a,b)=>a-b),transfer?[6,15]:[0,6,10,15]);
     if(transfer){
       if(modern)assert.match(result.transferNote689,/1 号队借宠后，队员调到 2 号队。4 号队借宠后，队员调到 3 号队/);
       else assert.match(result.transferNote689,/4 号队借宠后，队员调到 2 号队/);
-      assert.equal(result.gain,modern?243:236);
+      // The public client itself clears a different number of floors in
+      // one baseline fight on SpiderMonkey. Replay it on this same engine.
+      const before=await page.evaluate(async()=>{
+        const {Game:G,Underground:U}=client633;
+        let floors=0;
+        for(const [i,row] of offer689.rows.entries()){
+          const party=row.team.map(u=>G.getMon(u));
+          floors+=(await U.simulate(party,U.themeOf(row.b),row.start,G.S.under.n+i)).floors;
+        }
+        return floors;
+      });
+      assert.equal(result.gain,result.rows.reduce((n,r)=>n+r.floor,0)-before);
       assert.deepEqual(result.rows.map(r=>[r.bay,r.floor]),modern?[[2,299],[3,280],[1,269],[0,260]]:[[0,288],[3,293],[2,249],[1,280]]);
     }
     assert.equal(result.rows.flatMap(r=>r.mons).filter(m=>m.borrowed&&m.bonus===15).length<=1,true);
@@ -193,7 +214,7 @@ async function support(browser,fixed=false,change='',plates=false){
     assert.deepEqual(await page.evaluate(()=>saved633().eventTeams),before);
     assert.equal((await page.evaluate(()=>browser.runtime.sendMessage({...offer689,owner:'wrong'}))).ok,false);
     assert.equal((await page.evaluate(()=>browser.runtime.sendMessage({...offer689,stamp:'stale'}))).ok,false);
-    if(fixed&&!change&&!plates){
+    if(fixed&&!change&&!plates&&!arceus){
       const savedBefore=await page.evaluate(()=>saved633().eventTeams);
       await showPanel(page,browser);
       assert.deepEqual(await page.evaluate(()=>saved633().eventTeams),savedBefore);
@@ -232,6 +253,7 @@ async function support(browser,fixed=false,change='',plates=false){
     }
     const all=prepared.picks.flatMap(r=>r.team);
     assert.equal(new Set(all).size,12);
+    if(arceus)assert.equal(all.filter(u=>['m10','m35','m36','m37','m38'].includes(u)).length,1);
     assert(!all.includes('f:guest3:p0')&&!all.includes('f:guest1:p0'));
     assert(all.filter(u=>u.startsWith('f:guest3:')).length<=1);
     assert.equal(await page.evaluate(()=>requests689.flat().length),already,'prepare reuses the preview after checking live cards');
@@ -308,6 +330,7 @@ async function support(browser,fixed=false,change='',plates=false){
   for(const name of process.argv.slice(2).length?process.argv.slice(2):['chromium','firefox']){
     const b=await play[name].launch({headless:true});
     try{
+      if(process.env.PCP_CLIENT==='0640')await support(b,true,'',false,true);
       await support(b,true,'','transfer');
       if(process.env.PCP_PLATES_ONLY==='transfer')continue;
       await support(b,true,'','goal');

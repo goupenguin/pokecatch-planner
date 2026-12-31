@@ -21,7 +21,7 @@ box.self=box.window=box;
 const run=(f,src=read(f))=>vm.runInContext(src,box,{filename:f});
 box.importScripts=(...files)=>files.forEach(f=>run(f));
 run('combat-core569.js');run('core.js');
-const internals='D,storyPairSpec,storyStrike,storyReset,storyAHpBuf,storyFHpBuf,storyStatus,storyAge,liveMove736,engCounterMove,engBurstMove,specialBase736,buildBossBurstPool,selectBurst736,bossDoBurst571,ebBurst571,ebCur571,bossU32_571';
+const internals='D,ENG_SM,ENG_SZ,storyPairSpec,storyStrike,storyReset,storyAHpBuf,storyFHpBuf,storyStatus,storyAge,liveMove736,engCounterMove,engBurstMove,specialBase736,buildBossBurstPool,selectBurst736,bossDoBurst571,ebBurst571,ebCur571,bossU32_571';
 run('calc.js',read('calc.js').replace('G.PCC=C;',()=> 'G.test736={'+internals+'};G.PCC=C;'));
 run('giant-engine.js',read('giant-engine.js')+'\n;self.replay736=giantEngine;');
 const {test736:T,PCC:C,PCPCombatCore569:M,replay736:replay}=box;
@@ -47,11 +47,14 @@ function tables(a){
   assert.equal(!!box.PCP.plan98({i:716,l:64}).moves.find(m=>m.key==='geomancy'),false);
   assert.equal(!!box.PCP.plan98({i:716,l:65}).moves.find(m=>m.key==='geomancy'),modern);
   const attackKeys=new Set(t.mv.map(x=>x[0]));
+  const statusIndex=new Map(T.ENG_SZ.map(([key],i)=>[key,i]));
   for(const id of ids){
     const all=g.DEX[id].learnAll,row=t.learn[id],actual=[];
     for(let i=0;i<row.length;i+=2)actual.push([row[i],t.mv[row[i+1]][0]]);
     assert.equal(asJSON(actual),asJSON(all.filter(([,key])=>g.movePower(key)>0).map(([lv,key])=>[lv,key])),id+' attack table');
     assert.equal(asJSON(replay.Game.DEX[id].learnAll),asJSON(all),id+' replay');
+    const statusRows=all.filter(([,key])=>statusIndex.has(key)).flatMap(([lv,key])=>[lv,statusIndex.get(key)]);
+    assert.equal(asJSON(T.ENG_SM[id]||[]),asJSON(statusRows),id+' status');
     const guide=skills.rows[id][1],learned=[];
     for(let i=0;i<guide.length;i+=2){
       const key=skills.dict[guide[i+1]][0];
@@ -97,15 +100,21 @@ function verifyPower(){
   });
 }
 verifyPower();
+const replaySelectors=M.battleMoves590(replay,(m,key)=>{
+  const effect=replay.CONFIG.STATUS_FX.STAT[m.status];
+  return effect?.[0]===key?effect[1]:1;
+},false);
 function verifyBattle(a){
   const modern=a===next,G=a.Game,O=a.Adventure.test736;
   C.setTiers({client640:modern});
-  G.setClock(Date.parse('2026-12-30T12:00:00+08:00'));
-  G.sandbox(G.freshState(),()=>{
+  replay.client640=modern;M.applyMoves736(replay);
+  const noon=Date.parse('2026-12-30T12:00:00+08:00');
+  G.setClock(noon);replay.Game.setClock(noon);
+  replay.Game.sandbox(replay.Game.freshState(),()=>G.sandbox(G.freshState(),()=>{
     const make=id=>G.makeMon(+id,100,{shiny:false});
     const unit=m=>({...G.statsOf(m),i:m.id,l:100,types:G.DEX[m.id].types,hp:G.maxHp(m)});
     const foes=[6,94,132,184,289,308,445,493,660,716,73081].map(make);
-    let count=0,ko=0,live=0,areas=0,special=0;
+    let count=0,ko=0,live=0,areas=0,special=0,unpruned=0,retained=0;
     const selected=new Set();
     for(const id of ids){
       if(!G.DEX[id].learnAll.some(([,k])=>M.dynamic736(k))&&![6,184,308,498,660,716].includes(+id))continue;
@@ -119,6 +128,7 @@ function verifyBattle(a){
           const label=[modern,id,b.id,s,t,m.hp,b.hp].join('/');
           let normal,finish;
           if(pair.live){
+            unpruned+=G.attacksOf(m).length;retained+=pair.live.best.length;
             normal=T.liveMove736(pair.live,s,t,m.hp,b.hp,0);
             const turn=T.liveMove736(pair.live,s,t,m.hp,b.hp,1);
             finish=turn.ko736?turn:null;live++;
@@ -129,6 +139,9 @@ function verifyBattle(a){
           }
           assert.equal(normal.key,pick.key,'move '+label);
           assert.equal(finish?.key,kill?.key,'guaranteed KO '+label);
+          const cached=replaySelectors.best(m,b,null);
+          if(!pick.typeless)assert.equal(cached?.key,pick.key,'replay move '+label);
+          assert.equal(replaySelectors.finish(m,b,null,true,1,b.hp)?.mv?.key,kill?.key,'replay KO '+label);
           if(kill)ko++;
           if(M.dynamic736(normal.key)&&modern)selected.add(normal.key);
           if(!normal.mhKind){
@@ -164,11 +177,15 @@ function verifyBattle(a){
       }
     }
     assert.ok(ko>0&&areas>0);
-    if(modern)assert.ok(live>0&&special>0);
+    if(modern){
+      assert.ok(live>0&&special>0);
+      assert.ok(retained<=.8*unpruned);
+      console.log('PASS MOVES736 normal attack candidates before/after exact pruning',unpruned,retained);
+    }
     else assert.equal(live,0);
     console.log('PASS MOVES736',modern?'0.6.40':'0.6.354',{count,ko,live,areas,special,selected:selected.size});
-  });
-  G.setClock(null);
+  }));
+  G.setClock(null);replay.Game.setClock(null);
 }
 verifyBattle(old);verifyBattle(next);
 // Isolate each conditional attack by banning the others through the same

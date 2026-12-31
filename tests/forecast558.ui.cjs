@@ -106,7 +106,7 @@ async function checkWidth(browser,width){
   const wfTxt=await wfFold.innerText();
   assert.match(wfTxt,/已确认：.*火系（已同步）/);
   assert.match(wfTxt,/待公布 \/ 服务端：.*待官方当日公布/);
-  assert.match(wfTxt,/阿尔宙斯.*延期至下周/);
+  assert.match(wfTxt,/阿尔宙斯.*(?:本期进度待同步|当期进度为准|第 \d+ 期)/);
   assert.match(wfTxt,/黄线 79 级/);
   assert.match(wfTxt,/每日最多可借 3 次/);
 
