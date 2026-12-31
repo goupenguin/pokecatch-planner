@@ -11,14 +11,13 @@ const scripts=files.map(f=>f==='game.js'?read(f).replace('function refreshOwner(
   .replace('function stopFarm(){','window.guard441.farmReady=()=>!!farmValue&&!farmStarting&&!farmPending&&!farmNext&&!farmFallback;function stopFarm(){'):read(f)).join('\n;\n');
 const tail=scripts.slice(scripts.indexOf('/* 游戏页里的只读桥'));
 assert(tail.includes('window.guard441='));
-// Exercise the real userscript bootstrap, using the existing packed local
-// assets and this worktree's content files. No background service is started.
-const bundle=fs.readFileSync('pcplanner.user.js','utf8').match(/const compressed='([^']+)'/)[1];
-const user=source('scripts/classic-user.template.js').replace('__VERSION__','1').replace('__BUNDLE__',()=>bundle)
-  .replace('__AWAY_CONTROLLER__',()=>read('away310.js'))
-  .replace('__LOCAL_CODE__',()=>'(function(browser,chrome,fetch,Worker){\n'+scripts.replaceAll('globalThis.browser','browser')
+// Keep the complete published bootstrap and the shared asset offsets intact.
+// Run our observable content scripts in place of the background service.
+const packed=fs.readFileSync('pcplanner.user.js','utf8'),start='\nlocalCode600();\n';
+assert.equal(packed.split(start).length,2);
+const user=packed.replace(start,()=>'\n(function(browser,chrome,fetch,Worker){\n'+scripts.replaceAll('globalThis.browser','browser')
     .replaceAll('globalThis.chrome','chrome').replaceAll('window.browser','browser').replaceAll('window.chrome','chrome')+
-    '\n})(api,api,get,localWorker403);');
+    '\n})(api,api,get,localWorker403);\n');
 const engine=process.env.ENGINE407||'chromium';
 const url='https://owner441.invalid/';
 const fixture='<!doctype html><meta charset="utf-8"><div id="screen-adventure"></div><div id="modal-root"></div><button id="native441">Action</button>'+
