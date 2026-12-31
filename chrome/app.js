@@ -206,10 +206,57 @@ function blocFailure(key,err){
     else if(!document.hidden)render();
   },1500);
 }
+// The two visible summaries may be the first consumers after a rollover,
+// including in a detached planner. Join an outstanding read and revalidate
+// the observed event before letting a cold calculation start.
+const panelReads689=new Map();
+function waitNight689(kind,arg,onMiss){
+  const V=globalThis.PCGraduateView,I=globalThis.PCInvestView,store=(globalThis.browser||globalThis.chrome)?.storage?.local;
+  if(!V?.adoptNight689||!I?.request||!store?.get||!SNAP?.mons||SNAP.lockOnly)return false;
+  const job=I.request(kind,SNAP,CFST.day);
+  if(!job?.left||job.used||String(job.arg)!==String(arg))return false;
+  const key=V.signature(job),old=panelReads689.get(kind);
+  if(old?.key===key)return old.pending;
+  const row={key,pending:true};
+  panelReads689.set(kind,row);
+  const valid=()=>{
+    if(panelReads689.get(kind)!==row||!SNAP?.mons||SNAP.lockOnly||blocEvents588.paused)return false;
+    const live=I.request(kind,SNAP,CFST.day);
+    return !!live?.left&&V.signature(live)===key;
+  };
+  (async()=>{
+    try{
+      const hit=await V.adoptNight689(job,store,valid);
+      if(!hit||!valid())return;
+      if(kind==='bloc'){
+        const r=hit.summary689,by=new Map(SNAP.mons.map(x=>[x.u,x]));
+        if(!r||r.rows?.length!==BLOC_TASTE.length||!r.rows.every((x,i)=>x.k===BLOC_TASTE[i][0])||
+           r.team?.length!==10||!PCB.legal(r.team.map(u=>by.get(u)).filter(Boolean))||
+           !r.team.every(u=>by.has(u)&&PCB.available453(by.get(u))))return;
+        BLOCC={[blocKey462(arg,job.taste)]:{...r,rows:r.rows.map((x,i)=>({...x,zh:BLOC_TASTE[i][1]}))}};
+      }else{
+        const proof=(await store.get('pcpChecked403_candy'))?.pcpChecked403_candy;
+        if(!valid()||!PCF.daily654(SNAP,arg,null,proof))return;
+        CFST.proof654=proof;
+      }
+      row.hit=true;
+    }catch(e){report588('event.warm.read',e)}
+    finally{
+      row.pending=false;
+      if(valid()&&!document.hidden){
+        if(!row.hit)onMiss();
+        else if(TAB===kind)render();
+        else if(kind==='candy')renderEndgame654();
+      }
+    }
+  })();
+  return true;
+}
 function blocRun(bid,key,manual=false){
   if(!manual&&(document.hidden||TAB!=='bloc'||BOPEN!==String(bid)))return;
   if(BLOCBUSY===key){if(manual)blocManual=true;return}
   if(BLOCBUSY&&blocManual&&!manual)return;
+  if(!manual&&waitNight689('bloc',bid,()=>{if(blocKey462(bid)===key)blocRun(bid,key)}))return;
   if(BLOCBUSY)blocDrop();
   blocManual=manual;blocBid=bid;
   if(blocRetryKey!==key)blocUntil=Date.now()+29000;BLOCBUSY=key;clearTimeout(BLOC_IDLE_T);BLOC_IDLE_T=0;try{if(!BLOCW){BLOCW=spawnWorker588('evtworker.js?v='+encodeURIComponent(PCP_VERSION_SAFE()),'bloc');BLOCW.postMessage({t:'data',bloc:D.bloc,moves:D.moves||null});
@@ -11786,6 +11833,9 @@ function cfAsk(ty,manual,deadline=Date.now()+28900){
   if(!ty||CFST.busy||!SNAP?.mons)return;
   if(manual){CFST.err[ty]='';CFST.tries[ty]=0;clearTimeout(CFST.timers[ty]);CFST.timers[ty]=0}
   else if(CFST.err[ty]||CFST.timers[ty])return;
+  if(!manual&&typeof waitNight689==='function'&&waitNight689('candy',ty,()=>{
+    if((TAB==='candy'||TAB==='lv'&&trainingView==='endgame')&&!PCF.daily654(SNAP,ty,CFST.plan,CFST.proof654))cfAsk(ty,false,deadline);
+  }))return;
   CFST.busy=ty;let settled=false;const timer=setTimeout(()=>fin({err:"timeout"}),Math.max(0,deadline-Date.now()));
   const fin=r=>{if(settled)return;settled=true;clearTimeout(timer);CFST.busy='';
     if(r?.ok&&r.res?.eventSignature!==PCP.eventSignature(SNAP,'candy'))r={err:'存档已更新，请重新计算'};

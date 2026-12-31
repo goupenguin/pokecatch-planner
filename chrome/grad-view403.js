@@ -52,7 +52,7 @@ function hash(text){
 }
 function signature(job,selected){
   const {snap:s,kind:k,day,arg,taste,used,left,held}=job;
-  return hash(JSON.stringify([k==='bloc'?'moves565':'g565',!!job.includeFuture,G.PCP.eventSignature(s,k,selected),k,day,arg,taste,used,left,held,selected===undefined?s.eventTeams?.[k]:selected,
+  return hash(JSON.stringify([k==='bloc'?'moves565':'g565',!!job.includeFuture,G.PCP.eventSignature(s,k,selected,day),k,day,arg,taste,used,left,held,selected===undefined?s.eventTeams?.[k]:selected,
     k==='candy'?s.candy?.last?.at:[s.bloc?.last?.at,s.bloc?.last?.team],s.story?.badges,s.story?.unlocked,s.under?.slots?.map(x=>x.mons),s.mons.filter(m=>m.td||m.protected).map(m=>[m.u,m.td,!!m.protected])]));
 }
 // The published ranking compares completed builds. Inventory must never decide the result.
@@ -1102,7 +1102,7 @@ async function replay416(job,r,n,options){
   try{return await batch453(job,r,n,options,workers.lane)}
   finally{workers.close()}
 }
-async function batch453(job,r,n,{store,signal,progress,valid,attached,onCurrent,trialTeams,refine448=false,joint453=false},laneWorker){
+async function batch453(job,r,n,{store,signal,progress,valid,attached,onCurrent,trialTeams,refine448=false,joint453=false,rest},laneWorker){
   const nav=G.navigator;
   let battery=progress&&G.__pcpHealthInput220?.(Date.now())?.battery;
   // The planner iframe doesn't own the HUD. Resolve its battery in parallel
@@ -1185,7 +1185,9 @@ async function batch453(job,r,n,{store,signal,progress,valid,attached,onCurrent,
                 }
                 return;
               }
-              settle(index,data);progress?.(done,targets.length);next();
+              settle(index,data);progress?.(done,targets.length);
+              if(rest)await rest();
+              next();
             }catch(err){reject(err)}
           };
           w.postMessage({experiment:PCF.experiment414(snap,targets[index].team,job.day,job.arg,n,cp?.prefix)});
@@ -1207,14 +1209,14 @@ async function batch453(job,r,n,{store,signal,progress,valid,attached,onCurrent,
   if(refine448&&!trialTeams&&(n===12||n===32)){
     // Compare all legal swaps of owned targets on the quick pass. Models wait for 32.
     const extra=plan.refine448(n===12);
-    if(extra.length)await batch453(job,null,n,{store,signal,progress:progress&&((i,m,a)=>progress(i,m,a,'逐位核对')),valid,attached,trialTeams:extra},laneWorker);
+    if(extra.length)await batch453(job,null,n,{store,signal,progress:progress&&((i,m,a)=>progress(i,m,a,'逐位核对')),valid,attached,trialTeams:extra,rest},laneWorker);
     check();
   }
   let focus453;
   if(joint453&&!trialTeams){
     const combo=plan.joint453();
     focus453=combo.focus453;
-    if(combo.extra.length)await batch453(job,null,n,{store,signal,progress:progress&&((i,m,a)=>progress(i,m,a,'核对合练')),valid,attached,trialTeams:combo.extra},laneWorker);
+    if(combo.extra.length)await batch453(job,null,n,{store,signal,progress:progress&&((i,m,a)=>progress(i,m,a,'核对合练')),valid,attached,trialTeams:combo.extra,rest},laneWorker);
     check();
   }
   const result=plan.finish();
@@ -1290,14 +1292,185 @@ async function saveCandy725(job,slot,key,res,exact,proof,store,valid){
   await store.set({[slot]:entry495(job,key,res,exact),...(keep?null:proof)});
   return true;
 }
+// Keep tomorrow's guesses separate from the live cards, picker proofs and
+// replay index. Two alternating calendar days bound storage without a scan.
+function nightSlot689(job){
+  const parity=(Date.parse(job.day+'T00:00Z')/86400000)&1;
+  return ['pcpNight689',parity,job.kind,job.arg,job.taste].join('_');
+}
+function nightKey689(job,key){
+  const version=(G.browser||G.chrome)?.runtime?.getManifest?.()?.version||'local';
+  return ['2',version,job.day,key].join('|');
+}
+function advice689(job){
+  const name=nightSlot689({...job,arg:'advice',taste:''});
+  return {name,id:nightKey689(job,PCP.eventSignature(job.snap,'bloc',undefined,job.day))};
+}
+async function packNight689(entry){
+  const raw=JSON.stringify(entry);
+  const stream=new Blob([raw]).stream().pipeThrough(new CompressionStream('gzip'));
+  const bytes=new Uint8Array(await new Response(stream).arrayBuffer());
+  let out='';
+  for(let i=0;i<bytes.length;i+=8192)out+=String.fromCharCode(...bytes.subarray(i,i+8192));
+  return btoa(out);
+}
+async function unpackNight689(data){
+  if(typeof data!=='string'||data.length>524288)return;
+  const bytes=Uint8Array.from(atob(data),c=>c.charCodeAt(0));
+  const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+  return JSON.parse(await new Response(stream).text());
+}
+function nightItem689(snap,now=Date.now()){
+  const source=PCP.ugDate(now),reset=PCP.resetAt479(now,source),day=PCP.ugDate(reset);
+  if(!source||!Number.isFinite(reset)||!day||!PCP.ugOwner(snap)||snap.lockOnly||!snap.mons?.length)return;
+  const jobs={};
+  for(const kind of ['candy','bloc']){
+    const ev=PCP.eventDaily(snap,kind,reset,day);
+    if(!ev.left||ev.used||snap[kind]?.run)continue;
+    const held=kind==='candy'?PCP.raidGuard106(snap,day).held:[];
+    jobs[kind]={t:'run',invest:true,kind,day,snap,used:0,left:ev.left,held,night689:source};
+  }
+  if(!jobs.candy&&!jobs.bloc)return;
+  return {reset,day,jobs,key:day+'|'+Object.values(jobs).map(j=>signature(j)).join('|')};
+}
+function nightCases689(item,bosses){
+  const {candy,bloc}=item.jobs,all=[];
+  const types=candy?PCF.TYPES:[],ids=bloc?Object.keys(bosses||{}).map(Number):[];
+  // Cover every type, boss and taste. Weekend ordering is only a hint from
+  // the offline client. It never decides which card a live player sees.
+  const order=Object.keys(tastes);
+  if([0,6].includes(new Date(item.day+'T12:00Z').getUTCDay()))order.unshift(order.pop());
+  const blocks=order.flatMap(taste=>ids.map(arg=>({...bloc,taste,arg})));
+  for(let i=0;i<Math.max(blocks.length,types.length);i++){
+    if(types[i])all.push({...candy,arg:types[i],taste:null});
+    if(blocks[i])all.push(blocks[i]);
+  }
+  return all;
+}
+async function warmNight689(item,{store,makeWorker,url,signal,valid,resume,bosses,rest}){
+  const idle=G.PCPIdle416,workers=workers644(makeWorker);
+  rest??=idle.nightPace689(signal);
+  const check=()=>{if(signal.aborted||!valid()||Date.now()>=item.reset)throw Error('night expired')};
+  let computed=0,failed=0,advice;
+  try{
+    const cases=nightCases689(item,bosses);
+    if(item.jobs.bloc){
+      advice=advice689(item.jobs.bloc);
+      const cached=(await store.get(advice.name))?.[advice.name];
+      if(cached?.id===advice.id&&cached.data)advice.ready=true;
+    }
+    for(const job of cases){
+      check();
+      try{
+      const key=signature(job)+'|',slot=nightSlot689(job),id=nightKey689(job,key);
+      const old=(await store.get(slot))?.[slot];
+      check();
+      if(old?.id===id&&old.data&&(job.kind!=='bloc'||advice.ready))continue;
+      // At most one unfinished comparison per game tab. Reuse its exact
+      // replay prefixes after input without evicting today's 320 checkpoints.
+      const partial=resume.night?.id===id?resume.night:(resume.night={id,rows:{}});
+      if(!partial.res){
+        const m={...job,base:url,graduate403:true,picks:[],deep:false,advice689:!advice?.ready};
+        const data=await idle.execute(workers.search,'evtworker.js',m,signal,null,true);
+        check();
+        if(data?.res?.kind!==job.kind)throw Error('night result');
+        partial.res=data.res;partial.summary=data.summary689;
+        await rest();
+      }
+      check();
+      const res=partial.res;
+      if(!res.now){resume.night=null;continue}
+      const checkpoints={
+        get:async keys=>Object.fromEntries(keys.map(k=>[k,partial.rows[k]])),
+        set:async patch=>{Object.assign(partial.rows,patch)}
+      };
+      const exact=job.kind==='candy'?await batch453(job,res,12,{store:checkpoints,signal,valid,rest,refine448:true,joint453:true},workers.lane):null;
+      check();
+      if(job.kind==='candy'&&(!exact?.rows?.[0]||exact.n!==12))throw Error('night replay');
+      const entry=entry495(job,key,res,exact),patch={};
+      if(partial.summary){
+        const {adv,...summary}=partial.summary;
+        if(!advice.ready&&Array.isArray(adv)){
+          patch[advice.name]={id:advice.id,data:await packNight689(adv)};
+        }
+        if(advice.ready||patch[advice.name])entry.summary689=summary;
+      }
+      const data=await packNight689(entry);
+      check();
+      await store.set({[slot]:{id,data},...patch});
+      if(advice&&patch[advice.name])advice.ready=true;
+      computed++;resume.night=null;
+      await rest();
+      }catch(err){
+        check();
+        // A single unavailable event must not block the other 113. Drop
+        // terminated workers before asking the next one to handle a case.
+        workers.close();resume.night=null;failed++;
+        swallow403('grad.night.case',err);
+        await rest(true);
+      }
+    }
+    return failed?false:computed?true:'hit';
+  }finally{workers.close()}
+}
+// Only consume a matching, unused live event. Reconstruct the usual proof
+// against today's actual roster, reservations and reward receipts first.
+async function adoptNight689(job,store,valid,known){
+  if(!job?.left||job.used||job.includeFuture||job.night689||job.day!==PCP.ugDate()||
+     job.snap?.lockOnly||job.snap?.linkSide==='to'||job.snap?.[job.kind]?.run||
+     !PCP.ugOwner(job.snap)||!store?.get||!store?.set||!['bloc','candy'].includes(job.kind))return;
+  const file=job.snap.program8,actual=file?.day===job.day&&file[job.kind];
+  if(actual?(job.kind==='candy'?actual!==job.arg:+actual.boss!==+job.arg||actual.taste!==job.taste):
+     job.observed689!==JSON.stringify([job.day,job.arg,job.taste]))return;
+  const slot=slot416(job),proofKey='pcpChecked403_'+job.kind,key=signature(job)+'|';
+  const name=nightSlot689(job),live=()=>valid()&&job.day===PCP.ugDate();
+  try{
+    const data=known||await store.get([slot,proofKey]);
+    if(!live())return;
+    const current=data?.[slot];
+    if(savedCard495(job,current,key)&&(job.kind==='bloc'||current.exact?.n>=12)){
+      const patch=restoreProof725(job,current,data?.[proofKey]);
+      if(patch===false)return;
+      if(patch&&live())await store.set(patch);
+      return live()?current:null;
+    }
+    const advice=job.kind==='bloc'?advice689(job):null;
+    const packed=await store.get(advice?[name,advice.name]:name),candidate=packed?.[name];
+    if(!live()||candidate?.id!==nightKey689(job,key))return;
+    const entry=await unpackNight689(candidate.data);
+    if(!live()||entry?.key!==key||entry.res?.kind!==job.kind||!entry.res.now||entry.res.left!==job.left)return;
+    const {res,exact}=entry,candy=job.kind==='candy';
+    if(candy&&exact?.n!==12||!candy&&res.used!==job.used)return;
+    if(entry.summary689&&advice){
+      const shared=packed?.[advice.name];
+      const adv=shared?.id===advice.id&&await unpackNight689(shared.data);
+      if(Array.isArray(adv))entry.summary689.adv=adv;
+      else delete entry.summary689;
+    }
+    const proof=proof416(job,candy?exact.rows[0]:res.now,exact?.n||0,exact,res);
+    if(!proof||!live())return;
+    if(candy){
+      if(!await saveCandy725(job,slot,key,res,exact,proof,store,live))return;
+    }else{
+      const latest=await store.get([slot,proofKey]);
+      if(!live())return;
+      if(savedCard495(job,latest?.[slot],key))return latest[slot];
+      const keep=PCP.checkedTeam403(job.snap,job.kind,job.arg,job.taste,latest?.[proofKey]);
+      await store.set({[slot]:entry,...(keep?null:proof)});
+    }
+    return live()?entry:null;
+  }catch(err){swallow403('grad.cache.load',err)}
+}
 async function precompute416(job,{preparedSig,plans,store,makeWorker,url,signal,valid,resume}){
   const slot=slot416(job),key=(preparedSig??signature(job))+'|';
   const bloc=job.kind==='bloc',name=bloc&&targetSlot(job);
   const proofKey='pcpChecked403_'+job.kind;
   const data=await store.get(bloc?[slot,name,proofKey]:[slot,proofKey]),saved=data?.[slot];
   if(!valid())return false;
-  const hit=savedCard495(job,saved,key)?saved:null;
-  const patch=restoreProof725(job,hit,data?.[proofKey]);
+  const ordinary=savedCard495(job,saved,key);
+  const hit=ordinary?saved:await adoptNight689(job,store,valid,data);
+  if(!valid())return false;
+  const patch=ordinary?restoreProof725(job,hit,data?.[proofKey]):null;
   if(patch===false)return false;
   if(patch){
     await store.set(patch);
@@ -1743,6 +1916,10 @@ function controller(makeWorker,url,name,portrait){
         if(!current(id))await attached493(id);
         if(load&&current(id)&&data?.[name]?.key===k&&Array.isArray(data[name].picked))targets.set(k,data[name]);
         hit=data?.[slot];
+        if(!keys.length&&!savedCard495(job,hit,storedKey)&&current(id)){
+          hit=await adoptNight689(job,store,()=>current(id),known);
+          if(hit)known=null;
+        }
       }catch(err){swallow403('grad.cache.load',err)}
       if(!current(id))await attached493(id);
       if(!current(id))return;
@@ -1942,5 +2119,6 @@ function controller(makeWorker,url,name,portrait){
   }
   return {mount,stop};
 }
-G.PCGraduateView={today453,tradeoff450,priority444,audit441,road441,choose441,lanes440,replay416,updateClock435,ranked419,gain419,deficit564,rewashNote564,controller,signature,precompute416,precomputeDeep679,best406,rounds406,blocHeadline406,changes406,conflict406,input406,stock406};
+G.PCGraduateView={today453,tradeoff450,priority444,audit441,road441,choose441,lanes440,replay416,updateClock435,ranked419,gain419,deficit564,rewashNote564,controller,signature,precompute416,precomputeDeep679,best406,rounds406,blocHeadline406,changes406,conflict406,input406,stock406,
+  nightItem689,nightCases689,warmNight689,adoptNight689};
 })(globalThis);
