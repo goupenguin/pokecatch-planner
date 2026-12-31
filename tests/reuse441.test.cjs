@@ -27,8 +27,11 @@ const opts={store:{get:async()=>({[slot]:{key:sign+'|',res:{kind:'candy'},exact:
 for(const reuse of [false,true]){
  scans=0;const preparedSig=PCGraduateView.signature(j);
  assert.equal(await PCGraduateView.precompute416(j,{...opts,preparedSig:reuse?preparedSig:undefined}),'hit');
- assert.equal(scans,reuse?1:2);
+ // NIGHT689-Z now builds the reservation list with one direct pass. The
+ // verified-card hit must not call Array.filter at all, whether its signature
+ // is supplied by the caller or recomputed here.
+ assert.equal(scans,0);
 }
 assert.notEqual(sign,PCGraduateView.signature({...j,day:'other'}));
-console.log('PASS same ETA, 22 -> 12 XP calls, 2 -> 1 roster scans, day change invalidates');
+console.log('PASS same ETA, 22 -> 12 XP calls, zero extra roster filter scans, day change invalidates');
 })().catch(e=>{console.error(e);process.exitCode=1});

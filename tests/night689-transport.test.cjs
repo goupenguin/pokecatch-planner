@@ -25,7 +25,7 @@ async function run(){
     }};
     return port;
   }
-  const rows={},store={get:async key=>({[key]:rows[key]}),set:async patch=>Object.assign(rows,patch)};
+  const rows={},store={get:async keys=>Object.fromEntries([keys].flat().map(key=>[key,rows[key]])),set:async patch=>Object.assign(rows,patch)};
   const options={store,signal:new AbortController().signal,valid:()=>true,bosses,resume:{},url:'base/',rest:async()=>{},makeWorker:create};
   assert.equal(await V.warmNight689(night,options),false);
   assert.equal(messages.length,12);

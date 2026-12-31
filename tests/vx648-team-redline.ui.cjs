@@ -53,6 +53,7 @@ require('./page407.cjs')(async(page,errors)=>{
         '<button class="dc-candy dc-candy-max">最大</button></div></div></div></div>';
     };
     window.closeCard648=()=>{modal.replaceChildren();modal.className=''};
+    window.__pcpSetMini(false);
     store161();
     window.owner648=PCP.ugOwner(PCP.slim(s,{}));
   });
@@ -73,6 +74,8 @@ require('./page407.cjs')(async(page,errors)=>{
 
   // 1. Default yellow mode matches expected 5 passengers
   await page.waitForFunction(f=>document.querySelectorAll(f+' summary small').length===5&&document.querySelector(f+' summary')?.dataset.mode==='yellow',fold,{timeout:6000});
+  await page.waitForFunction(()=>window.__pcpLv?.list?.filter(x=>!x.lead).length===5,null,{timeout:6000});
+  await page.evaluate(()=>window.__pcpSetMini(true));
   const saveBefore=await page.evaluate(()=>localStorage.getItem('gachamon-save-v1'));
   const yellowRows=await readSummary();
   assert.deepEqual(yellowRows.map(r=>r.goal),['黄线 85级','黄线 67级','黄线 79级','黄线 73级','黄线 98级']);
@@ -89,9 +92,24 @@ require('./page407.cjs')(async(page,errors)=>{
     await page.screenshot({path:path.join(shotDir,`vx648-yellow-${process.env.ENGINE407||'chromium'}-${width}.png`)});
   }
 
-  // 2. Open detail modal (Kyogre, rank 2), click top toggle -> switches to red line and syncs outside team-eta immediately
+  // 2. Cycle from the detail card. Each mode must reach the table and HUD.
   await page.evaluate(()=>openCard648(2));
   await page.waitForFunction(q=>document.querySelector(q)?.textContent==='黄线 85 级'&&!document.querySelector(q)?.disabled,cardBtn);
+  await page.locator(cardBtn).click();
+  await page.waitForFunction(q=>document.querySelector(q)?.textContent==='橙线 91 级',cardBtn);
+  await page.waitForFunction(f=>document.querySelector(f+' summary')?.dataset.mode==='orange',fold);
+  const orangeRows=await readSummary(),orangeTable=await readTable();
+  assert.deepEqual(orangeRows.map(r=>r.goal),['橙线 91级','橙线 72级','橙线 84级','橙线 78级','橙线 99级']);
+  assert.deepEqual(orangeTable.map(r=>r.sub),['到 91 级','到 72 级','到 84 级','到 78 级','到 99 级']);
+  assert.equal(await page.locator(modeBtn).textContent(),'橙线 ⇄');
+  assert.equal(await page.evaluate(()=>localStorage.getItem('gachamon-save-v1')),saveBefore);
+  const hud=await page.evaluate(()=>{
+    const line=document.createElement('div');
+    window.__pcpPaintLv(line);
+    return [...line.querySelectorAll('.pcp-lc')].map(x=>x.textContent);
+  });
+  assert.equal(hud.length,5);
+  for(const [i,level] of [91,72,84,78,99].entries())assert(hud[i].includes('橙'+level+'级'),hud[i]);
   await page.locator(cardBtn).click();
   await page.waitForFunction(q=>document.querySelector(q)?.textContent==='红线 96 级',cardBtn);
   await page.waitForFunction(f=>document.querySelector(f+' summary')?.dataset.mode==='red',fold);
@@ -107,6 +125,8 @@ require('./page407.cjs')(async(page,errors)=>{
   // Ranks 2..5 red line countdowns must be strictly longer than yellow line countdowns
   for(let i=0;i<4;i++){
     assert(parseMinutes(redRows[i].time)>parseMinutes(yellowRows[i].time),`slot ${i}: red ${redRows[i].time} <= yellow ${yellowRows[i].time}`);
+    assert(parseMinutes(orangeRows[i].time)>parseMinutes(yellowRows[i].time));
+    assert(parseMinutes(orangeRows[i].time)<parseMinutes(redRows[i].time));
     assert(redRows[i].overflowB<=1&&redRows[i].overflowS<=1,JSON.stringify(redRows[i]));
   }
   assert(redRows[4].overflowB<=1&&redRows[4].overflowS<=1,JSON.stringify(redRows[4]));
@@ -128,6 +148,14 @@ require('./page407.cjs')(async(page,errors)=>{
 
   // 4. Reverse direction: click outside table header button -> syncs back to detail card
   await page.locator(modeBtn).click();
+  await page.waitForFunction(f=>document.querySelector(f+' summary')?.dataset.mode==='orange',fold);
+  assert.deepEqual((await readSummary()).map(r=>[r.time,r.goal]),orangeRows.map(r=>[r.time,r.goal]));
+  for(const r of orangeRows)assert(r.overflowB<=1&&r.overflowS<=1,JSON.stringify(r));
+  if(shotDir)await page.screenshot({path:path.join(shotDir,`feed759-team-${process.env.ENGINE407||'chromium'}-${width}.png`)});
+  await page.evaluate(()=>openCard648(2));
+  await page.waitForFunction(q=>document.querySelector(q)?.textContent==='橙线 91 级'&&!document.querySelector(q)?.disabled,cardBtn);
+  await page.evaluate(()=>closeCard648());
+  await page.locator(modeBtn).click();
   await page.waitForFunction(f=>document.querySelector(f+' summary')?.dataset.mode==='red',fold);
   await page.evaluate(()=>openCard648(2));
   await page.waitForFunction(q=>document.querySelector(q)?.textContent==='红线 96 级'&&!document.querySelector(q)?.disabled,cardBtn);
@@ -138,6 +166,9 @@ require('./page407.cjs')(async(page,errors)=>{
   // 5. Boundary: rank 2 at Lv.88 is feedable on yellow (85) but still counting down on red (96)
   await page.evaluate(()=>{mock.mons[1].level=88;store161()});
   await page.waitForFunction(f=>document.querySelector(f+' summary > span:first-child b')?.textContent==='可喂糖',fold);
+  await page.locator(modeBtn).click();
+  await page.waitForFunction(f=>document.querySelector(f+' summary > span:first-child small')?.textContent==='橙线 91级',fold);
+  assert.match((await readSummary())[0].time,/\d[时分]/);
   await page.locator(modeBtn).click();
   await page.waitForFunction(f=>document.querySelector(f+' summary')?.dataset.mode==='red'&&document.querySelector(f+' summary > span:first-child small')?.textContent==='红线 96级',fold);
   const lv88Red=(await readSummary())[0];
@@ -157,6 +188,8 @@ require('./page407.cjs')(async(page,errors)=>{
   await page.waitForFunction(f=>document.querySelector(f+' summary > span:first-child b')?.textContent==='可喂糖',fold,{timeout:6000});
   await page.locator(modeBtn).click();
   await page.waitForFunction(f=>document.querySelector(f+' summary')?.dataset.mode==='yellow'&&document.querySelector(f+' summary > span:first-child small')?.textContent==='满级 · 未分糖',fold,{timeout:6000});
+  await page.locator(modeBtn).click();
+  await page.waitForFunction(f=>document.querySelector(f+' summary')?.dataset.mode==='orange'&&document.querySelector(f+' summary > span:first-child small')?.textContent==='满级 · 未分糖',fold);
   await page.locator(modeBtn).click();
   await page.waitForFunction(f=>document.querySelector(f+' summary')?.dataset.mode==='red'&&document.querySelector(f+' summary > span:first-child b')?.textContent==='可喂糖',fold,{timeout:6000});
   await page.evaluate(()=>browser.storage.local.set({['pcpReserve429-'+owner648]:1}));
@@ -181,4 +214,4 @@ require('./page407.cjs')(async(page,errors)=>{
   assert(saveBefore&&saveAfterSwitch);
   assert.deepEqual(errors,[]);
   console.log('PASS vx648-team-redline',process.env.ENGINE407||'chromium',width,height);
-},{width,height,mini:width<1000}).catch(e=>{console.error(e);process.exitCode=1});
+},{width,height,mini:width<1000,economy:false}).catch(e=>{console.error(e);process.exitCode=1});

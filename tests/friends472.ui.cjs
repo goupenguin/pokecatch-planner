@@ -78,10 +78,10 @@ async function setup(browser,mode='legend',width=390,abort='',fixture={}){
    await page.waitForFunction(()=>window.__PCP_USERSCRIPT_3015_STABLE__&&document.querySelector('[data-pcp=btn]'));
  }else for(const f of require(path.resolve(root,'manifest.json')).content_scripts[0].js){
    if(f==='game.js'&&fixture.saveOnDrop){
-     // Reproduce the native read beginning before the picker awaits its receipt.
-     const source=fs.readFileSync('chrome/game.js','utf8'),point='await setTeamDrag(cell,slots()[to],check,step,zoneReceipt);';
+     // Both taps and drags reach the same per-slot save check.
+     const source=fs.readFileSync(path.join(root,f),'utf8'),point='settle:opts.settle214,';
      assert(source.includes(point));
-     await page.addScriptTag({content:source.replace(point,point+"offerSave('set-team',false);window.drop479=(window.drop479||0)+1;")});
+     await page.addScriptTag({content:source.replace(point,"settle:()=>{offerSave('set-team',false);window.drop479=(window.drop479||0)+1;return opts.settle214()},")});
    }else await page.addScriptTag({path:path.join(root,f)});
  }
 
