@@ -1,0 +1,324 @@
+'use strict';
+// Offline 0.6.401, fresh synthetic trainers only. The shared fixture intercepts
+// every request, serves local CSS/JS and substitutes 1 px artwork.
+const assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs');
+const play=require(process.env.PCP_PLAYWRIGHT||'playwright');
+process.env.PCP_CLIENT||='0640';
+const {selected}=require('./client673.cjs'),{open}=require('./vx633-all-teamswitch-matrix.test.cjs');
+assert.equal(selected.version,'0.6.401');
+const engine=process.argv[2]||'chromium',shots=process.env.SHOTS760||'dist/shop760';
+const box='[data-pcp=shop760]',start='[data-sell760]',settings='[data-settings760]',status=box+' [role=status]';
+const basics={'exp-candy-s':9,'exp-candy-m':7,'exp-candy-xl':2,'exp-candy-big':4,'rare-candy':2,
+  'fire-stone':5,'water-stone':2,'thunder-stone':1,protector:2,'berry-oran':8,'berry-pecha':3,
+  'razz-berry':1,'pinap-berry':5,'dome-fossil':7,'sail-fossil':2,coin:2000,'no-price':82};
+const cash=100007;
+async function pageFor(browser,width,height,zh=true){
+  // Install the local translation before the public app reads LANG_PICK.
+  const locale={async newPage(options){
+    const page=await browser.newPage(options),add=page.addScriptTag.bind(page);
+    page.addScriptTag=async opts=>{
+      if(opts.content?.includes('window.client633=')){
+        page.addScriptTag=add;
+        await page.evaluate(()=>{window.LANG_PICK={pref:'zh-Hans',lang:'zh-Hans',LANGS:['zh-Hans','fr']}});
+        await add({path:path.join(process.env.PCP_DIST633||'dist','public-0640-zh.js')});
+      }
+      return add(opts);
+    };
+    return page;
+  }};
+  const p=await open(zh?locale:browser,width,height);
+  p.setDefaultTimeout(7000);
+  await p.evaluate(([items,money])=>{
+    const a=client633,G=a.Game,s=G.S,shop=a.Screens.shop;
+    window.screen633='shop';
+    document.querySelectorAll('.screen.active').forEach(n=>n.classList.remove('active'));
+    document.getElementById('screen-shop').classList.add('active');
+    s.money=money;s.items=items;s.dex={};s.stats.sold=0;s.stats.moneyIn=0;
+    G.save();
+    a.App.refresh=()=>{
+      document.getElementById('money').textContent=s.money.toLocaleString(document.documentElement.lang);
+      shop.render();
+    };
+    shop.init();shop.enter();a.App.refresh();
+    const old=G.sell,write=Storage.prototype.setItem;
+    window.audit760={calls:[],clicks:0,writes:0};
+    G.sell=function(key,n){
+      audit760.calls.push([key,n]);audit760.selling=true;
+      try{return old.call(this,key,n)}finally{audit760.selling=false}
+    };
+    Storage.prototype.setItem=function(k,v){
+      if(k===a.CONFIG.SAVE_KEY&&!audit760.selling)audit760.writes++;
+      return write.call(this,k,v);
+    };
+    document.addEventListener('click',e=>{if(e.target.closest?.('#screen-shop button.sell'))audit760.clicks++},true);
+  },[basics,cash]);
+  for(const f of require('../chrome/manifest.json').content_scripts[0].js)await p.addScriptTag({path:'chrome/'+f});
+  await p.waitForFunction(()=>window.__pcpFastSave?.(['stats'])?.stats);
+  assert.equal(await p.locator(box).count(),0,'no shop tools on buy page');
+  await p.evaluate(()=>document.querySelector('[data-sh-mode=sell]').click());
+  await p.waitForSelector(settings);
+  await p.waitForFunction(()=>document.querySelector('[data-settings760]')?.disabled===false);
+  return p;
+}
+async function configure(p,key,n){
+  const check=p.locator('[data-group760='+key+']');
+  const keep=p.locator('[data-keep760='+key+']');
+  await keep.fill(String(n));await check.check();
+}
+const audit=p=>p.evaluate(()=>({calls:audit760.calls,clicks:audit760.clicks,writes:audit760.writes,
+  bag:client633.Game.S.items,money:client633.Game.S.money,sales:client633.Game.S.stats.sold,
+  state:document.querySelector('[data-pcp=shop760] [role=status]')?.innerText||'',errors:window.__pcpGameErrors588||[]}));
+async function shot(p,width,kind){
+  await p.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
+  await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+  const result=await p.evaluate(()=>{
+    const node=document.querySelector('[data-pcp=shop760]'),b=node.getBoundingClientRect(),bad=[];
+    for(const e of node.querySelectorAll('button,input')){
+      if(!e.getClientRects().length)continue;
+      const r=e.getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+      if(r.left<b.left-1||r.right>b.right+1||r.width<16||r.bottom>innerHeight||!e.contains(hit))bad.push([e.outerHTML.slice(0,80),hit?.outerHTML?.slice(0,80)]);
+    }
+    const native=document.querySelector('#shop-grid .sh-tabs').getBoundingClientRect();
+    const toasts=[...document.querySelectorAll('#toasts .toast')].filter(t=>t.getClientRects().length&&t.textContent.includes('₽'));
+    return {bad,overlap:b.bottom>native.top+0.5,wide:node.scrollWidth>node.clientWidth+1||b.right>innerWidth,left:b.left<0,toasts:toasts.length};
+  });
+  await p.screenshot({path:path.join(shots,[engine,width,kind].join('-')+'.png')});
+  assert.deepEqual(result,{bad:[],overlap:false,wide:false,left:false,toasts:0},kind+': '+JSON.stringify(result));
+}
+async function normal(browser,width,height){
+  const p=await pageFor(browser,width,height);
+  try{
+    const run=p.locator(start),btn=p.locator(settings),info=p.locator('[data-preview760]');
+    assert.equal(await run.isDisabled(),true);await btn.click();
+    assert.equal(await p.locator('[data-group760]:checked').count(),0);
+    await configure(p,'berry',2);await configure(p,'stone',2);await configure(p,'fossil',0);
+    assert.equal(await p.locator('[data-id=dome-fossil]').count(),0,'unregistered story trade cannot be sold');
+    assert.equal(await info.innerText(),'4 种 · 12 件 · +98,500 ₽');
+    const changes=await p.evaluate(()=>{
+      const node=document.querySelector('[data-pcp=shop760]'),field=node.querySelector('[data-keep760=stone]');
+      field.focus();
+      const top=field.getBoundingClientRect().top;
+      const mo=new MutationObserver(()=>{});mo.observe(node,{subtree:true,attributes:true,childList:true,characterData:true});
+      for(let i=0;i<12;i++){client633.Screens.shop.render();window.dispatchEvent(new Event('pcp-save-ready'))}
+      return {same:node===document.querySelector('[data-pcp=shop760]'),focus:field===document.activeElement,
+        shift:Math.abs(top-field.getBoundingClientRect().top),changes:mo.takeRecords().length};
+    });
+    assert.deepEqual(changes,{same:true,focus:true,shift:0,changes:0});
+    await shot(p,width,'settings');
+    await btn.click();await shot(p,width,'preview');
+    await run.evaluate(n=>n.click());await p.waitForTimeout(310);
+    assert.deepEqual((await audit(p)).calls,[],'synthetic click rejected');
+    if(width===390)await run.tap();else await run.click();
+    await p.waitForFunction(()=>audit760.calls.length>=1);
+    await shot(p,width,'selling');
+    await p.waitForFunction(()=>document.querySelector('[data-pcp=shop760] [role=status]').textContent.startsWith('完成'));
+    const result=await audit(p);
+    assert.deepEqual(result.calls,[['fire-stone',3],['berry-oran',6],['berry-pecha',1],['sail-fossil',2]]);
+    assert.equal(result.clicks,4);assert.equal(result.sales,98500);assert.equal(result.money,cash+98500);
+    assert.deepEqual(result.bag,{...basics,'fire-stone':2,'berry-oran':2,'berry-pecha':2,'sail-fossil':0});
+    assert.equal(result.writes,0);assert.deepEqual(result.errors,[]);
+    assert.equal(await run.isDisabled(),true);
+    await shot(p,width,'complete');
+    await p.evaluate(()=>document.querySelector('[data-sh-mode=buy]').click());
+    assert.equal(await p.locator(box).count(),0);
+    await p.evaluate(()=>document.querySelector('[data-sh-mode=sell]').click());
+    await btn.click();assert.equal(await p.locator('[data-group760]:checked').count(),3);
+    assert.equal(await p.locator('[data-keep760=fossil]').inputValue(),'0');
+    assert.deepEqual(p.errors,[]);
+    console.log('PASS',engine,width+'x'+height,result.state,JSON.stringify(changes));
+  }finally{await p.close()}
+}
+async function safety(browser){
+  const p=await pageFor(browser,390,844),run=p.locator(start),panel=p.locator(settings);
+  try{
+    await panel.click();
+    await configure(p,'berry',2);
+    const keep=p.locator('[data-keep760=berry]');
+    for(const n of ['','-2','1.2','1e2','9007199254740992','8','9']){
+      await keep.fill(n);
+      assert.equal(await run.isDisabled(),true,'blocked '+n);
+    }
+    await keep.fill('2');
+    assert.equal(await p.locator('[data-preview760]').innerText(),'2 种 · 7 件 · +3,500 ₽');
+    await panel.click();
+    await p.evaluate(()=>{
+      const native=document.querySelector('.sh-item[data-id=berry-oran]');
+      for(const key of ['unknown-berry','it:berry-oran','__proto__']){
+        const clone=native.cloneNode(true);clone.dataset.id=key;native.after(clone);
+      }
+      const stop=document.querySelector('[data-group760=rare]');
+      stop.click();stop.closest('label').click();
+      document.querySelector('[data-sell760]').click();
+    });
+    await p.waitForTimeout(290);
+    assert.deepEqual((await audit(p)).calls,[]);
+    assert.equal(await p.locator('[data-group760=rare]').isChecked(),false,'untrusted checkbox and label clicks must not persist');
+    await p.evaluate(()=>window.dispatchEvent(new Event('pcp-save-ready')));
+    assert.equal(await p.locator('[data-preview760]').innerText(),'2 种 · 7 件 · +3,500 ₽');
+    // Poison the preview between rendering and the player's click. Do not
+    // normalize bad native fields or let a forged row consume another item.
+    const corrupt=['price','total','unit','max','have','icon','disabled','hidden','duplicate','wallet','mode'];
+    for(const key of corrupt){
+      await p.evaluate(k=>{
+        client633.Screens.shop.render();
+        const r=document.querySelector('.sh-item[data-id=berry-oran]'),get=s=>r.querySelector(s);
+        if(k==='price')get('small').textContent='单价 5.00 ₽';
+        if(k==='total')get('.total').textContent='+5,00 ₽';
+        if(k==='unit')get('.unit').textContent='2/8';
+        if(k==='max')get('input').max='8.0';
+        if(k==='have')get('.have').textContent='×08';
+        if(k==='icon')get('img').src='assets/items/pinap-berry.png';
+        if(k==='disabled')get('button.sell').disabled=true;
+        if(k==='hidden')get('button.sell').hidden=true;
+        if(k==='duplicate')r.after(r.cloneNode(true));
+        if(k==='wallet')document.querySelector('#shop-sum b').textContent='100,008 ₽';
+        if(k==='mode')document.querySelector('[data-sh-mode=buy]').classList.add('on');
+        window.dispatchEvent(new Event('pcp-save-ready'));
+      },key);
+      assert.equal(!await run.count()||await run.isDisabled(),true,key);
+    }
+    await p.evaluate(()=>client633.Screens.shop.render());
+    await p.waitForFunction(()=>document.querySelector('[data-sell760]')?.disabled===false);
+    await run.dblclick();await p.waitForTimeout(560);
+    assert.deepEqual((await audit(p)).calls,[],'double tap');
+    for(const kind of ['stop','keyboard','blur','offline','disconnected','modal','shiny','handoff','stale','native-input','lost','switch','account']){
+      await p.waitForFunction(()=>document.querySelector('[data-sell760]')?.disabled===false);
+      await run.click();
+      if(kind==='stop')await run.click();
+      else if(kind==='keyboard')await p.keyboard.press('Escape');
+      else await p.evaluate(k=>{
+        const G=client633.Game;
+        if(k==='blur'||k==='offline')window.dispatchEvent(new Event(k));
+        if(k==='disconnected')window.ONLINE=0;
+        if(k==='modal')document.querySelector('#modal-root').classList.add('open');
+        if(k==='shiny')document.querySelector('#enemy-slot').insertAdjacentHTML('beforeend','<i class="shiny probe760"></i>');
+        if(k==='handoff'){window.orig760=window.__pcpWildHandoff;window.__pcpWildHandoff=()=>({yield:true})}
+        if(k==='stale')document.querySelector('#shop-sum b').textContent='100,009 ₽';
+        if(k==='native-input')document.querySelector('.sh-item[data-id=berry-oran] input').oninput=()=>{};
+        if(k==='lost')document.querySelector('.sh-item[data-id=berry-oran] input').addEventListener('input',()=>client633.Screens.shop.render(),{once:true});
+        if(k==='switch')document.querySelector('[data-sh-mode=buy]').click();
+        if(k==='account'){G.S.trainer.id++;G.save()}
+      },kind);
+      await p.waitForTimeout(350);
+      assert.deepEqual((await audit(p)).calls,[],kind);
+      assert.equal((await audit(p)).clicks,0,kind);
+      assert.equal(await p.evaluate(()=>document.querySelector('[data-sell760]')?.textContent==='停止出售'),false,kind);
+      await p.evaluate(k=>{
+        if(k==='disconnected')window.ONLINE=1;
+        if(k==='handoff')window.__pcpWildHandoff=window.orig760;
+        document.querySelector('.probe760')?.remove();document.querySelector('#modal-root').classList.remove('open');
+        if(k==='switch')document.querySelector('[data-sh-mode=sell]').click();
+        client633.Screens.shop.render();
+      },kind);
+    }
+    await p.waitForFunction(()=>window.__pcpFastSave?.(['trainer'])?.trainer?.id===634);
+    await panel.click();
+    assert.equal(await p.locator('[data-group760]:checked').count(),0,'new account starts empty');
+    await configure(p,'stone',0);
+    await p.evaluate(()=>{const G=client633.Game;G.S.trainer.id--;G.save()});
+    await p.waitForFunction(()=>window.__pcpFastSave?.(['trainer'])?.trainer?.id===633);
+    await panel.click();
+    assert.equal(await p.locator('[data-group760=berry]').isChecked(),true);
+    assert.equal(await p.locator('[data-group760=stone]').isChecked(),false);
+    assert.equal(await keep.inputValue(),'2');
+    assert.deepEqual((await audit(p)).calls,[]);assert.deepEqual(p.errors,[]);
+    console.log('PASS',engine,'7 invalid/empty cases,',corrupt.length,'DOM guards, takeover, shutdown, double tap, isolated settings, zero native sale clicks');
+  }finally{await p.close()}
+}
+async function receipts(browser){
+  for(const kind of ['money','sold','income','qty','other','dom','wallet','account','shiny','blur','missing']){
+    const p=await pageFor(browser,390,844,false);
+    try{
+      await p.locator(settings).click();await configure(p,'berry',2);
+      await p.locator(settings).click();
+      await p.evaluate(k=>{
+        const a=client633,G=a.Game,s=G.S,draw=a.App.refresh;
+        // Inject faults in the fixture after the real native handler returns.
+        a.App.refresh=()=>{
+          if(k==='money')s.money++;
+          if(k==='income')s.stats.moneyIn++;
+          if(k==='sold')s.stats.sold--;
+          if(k==='qty')s.items['berry-oran']++;
+          if(k==='other')s.items['berry-pecha']++;
+          if(k==='wallet')s.link={side:'to',stash:{items:{},money:0}};
+          if(k==='account')s.trainer.since++;
+          if(['money','income','sold','qty','other','wallet','account'].includes(k))G.save();
+          draw();
+          if(k==='shiny')window.__pcpWildHandoff=()=>({yield:true});
+          if(k==='blur')window.dispatchEvent(new Event('blur'));
+          if(k==='dom')document.querySelector('#shop-sum b').textContent='1 ₽';
+        };
+        if(k==='missing')document.querySelector('[data-id=berry-oran] button.sell').onclick=()=>{};
+      },kind);
+      await p.locator(start).click();
+      await p.waitForFunction(()=>audit760.clicks>=1);
+      await p.waitForFunction(()=>document.querySelector('[data-sell760]')?.textContent==='一键卖垃圾');
+      await p.waitForTimeout(520);
+      const result=await audit(p);
+      assert.equal(result.clicks,1,kind+' must not retry');
+      assert.deepEqual(result.calls,kind==='missing'?[]:[['berry-oran',6]],kind);
+      if(kind!=='account')assert.match(result.state,/已停止/,kind);
+      assert.doesNotMatch(result.state,/完成|已确认 6 件/,kind);
+      assert.deepEqual(result.errors,[],kind);assert.deepEqual(p.errors,[],kind);
+      console.log('PASS',engine,kind,'no retry, clicks',result.clicks,result.state);
+    }finally{await p.close()}
+  }
+}
+async function catalog(browser){
+  const p=await pageFor(browser,1280,800);
+  try{
+    const expected=await p.evaluate(()=>{
+      const a=client633,G=a.Game,s=G.S;
+      for(let n=1;n<=720;n++)s.dex[n]={caught:1};
+      const ids=[...a.CONFIG.SHOP.map(x=>x.id),...Object.keys(a.CONFIG.SELL.VALUE)];
+      const rows=ids.map((key,i)=>[key,i%4+1]);
+      s.items={...Object.fromEntries(rows),coin:20,'unknown-berry':99};
+      s.stats.shop760=1;G.save();a.App.refresh();audit760.writes=0;
+      const sold=rows.filter(([key])=>!['exp-candy-s','exp-candy-m'].includes(key));
+      for(const [key] of sold){
+        if(PCP.pushItemEconomy570(key,{client640:true,dex:s.dex,travelTo:['hoenn','sinnoh','unova']}).sellMoney!==G.sellPrice(key))
+          throw new Error('price mismatch: '+key);
+      }
+      return {items:rows.length,rows:sold,total:sold.reduce((n,[,v])=>n+v,0),cash:sold.reduce((n,[k,v])=>n+G.sellPrice(k)*v,0)};
+    });
+    await p.waitForFunction(()=>window.__pcpFastSave?.(['stats'])?.stats?.shop760===1,null,{timeout:15000});
+    await p.locator(settings).click();
+    const ids=await p.locator('[data-group760]').evaluateAll(nodes=>nodes.map(n=>n.dataset.group760));
+    assert.equal(ids.length,7);
+    for(const key of ids)await configure(p,key,0);
+    const info=await p.locator('[data-preview760]').textContent();
+    assert.equal(info,expected.rows.length+' 种 · '+expected.total+' 件 · +'+expected.cash.toLocaleString('zh-CN')+' ₽');
+    const reads=await p.evaluate(()=>{
+      const old=Element.prototype.getClientRects;
+      let work=0;
+      Element.prototype.getClientRects=function(){if(this.closest('#shop-grid .sh-item'))work++;return old.call(this)};
+      try{for(let i=0;i<20;i++)window.dispatchEvent(new Event('pcp-save-ready'))}finally{Element.prototype.getClientRects=old}
+      return work;
+    });
+    assert.equal(reads,0,'unchanged save signals do no layout reads');
+    console.log(engine,'catalog',expected.items,info,'repeated layout reads',reads);
+    await p.locator(settings).click();await p.locator(start).click();
+    await p.waitForFunction(()=>document.querySelector('[data-sell760]')?.textContent==='一键卖垃圾',null,{timeout:40000});
+    const result=await audit(p);
+    assert.equal(result.calls.length,expected.rows.length,result.state);
+    assert.deepEqual(result.calls.sort(),expected.rows.sort());
+    assert.equal(result.sales,expected.cash);assert.equal(result.money,cash+expected.cash);
+    assert.equal(result.clicks,expected.rows.length);assert.equal(result.writes,0);
+    assert.equal(result.bag['exp-candy-s'],1);assert.equal(result.bag['exp-candy-m'],2);
+    assert.equal(result.bag['unknown-berry'],99);assert.equal(result.bag.coin,20);
+    for(const [key] of expected.rows)assert.equal(result.bag[key],0,key);
+    assert.deepEqual(result.errors,[]);assert.deepEqual(p.errors,[]);
+    console.log('PASS',engine,'sell all, native prices, exact receipts',expected.rows.length,result.state);
+  }finally{await p.close()}
+}
+(async()=>{
+  fs.mkdirSync(shots,{recursive:true});
+  const browser=await play[engine].launch({headless:true});
+  const pick=k=>!process.argv[3]||process.argv.slice(3).includes(k);
+  try{
+    if(pick('layout'))for(const [w,h] of [[390,844],[820,1180],[1280,800]])await normal(browser,w,h);
+    if(pick('safety'))await safety(browser);
+    if(pick('receipt'))await receipts(browser);
+    if(pick('catalog'))await catalog(browser);
+  }finally{await browser.close()}
+})().catch(err=>{console.error(err);process.exitCode=1});

@@ -7868,13 +7868,14 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
     const auto=POSOK&&!POS&&!HMAN;
     const team=auto&&el588('screen-team')?.classList.contains('active')&&el588('pc-grid');
     const trade=auto&&el588('screen-trade')?.classList.contains('active')&&el588('trade-root');
-    const page=team?'screen-team':trade?'screen-trade':document.querySelector('#screen-casino.active .cs-tabs,#screen-pension.active #pen-pc,#screen-tower.active #tower-root,#screen-underground.active #ug-root,#screen-raid.active #raid-root :is(.rh-hb,[data-raid-page])')?.closest('#screen-casino,#screen-pension,#screen-tower,#screen-underground,#screen-raid')?.id||'';
+    const shop=auto&&qs588('#screen-shop.active')?.querySelector('[data-pcp=shop760]');
+    const page=team?'screen-team':trade?'screen-trade':shop?'screen-shop':document.querySelector('#screen-casino.active .cs-tabs,#screen-pension.active #pen-pc,#screen-tower.active #tower-root,#screen-underground.active #ug-root,#screen-raid.active #raid-root :is(.rh-hb,[data-raid-page])')?.closest('#screen-casino,#screen-pension,#screen-tower,#screen-underground,#screen-raid')?.id||'';
     if(hudPage418===page)return;
     const active=!!page;
     hudPage418=page;
     line.toggleAttribute('data-event416',active);
     if(raidView416===active){
-      if((team||trade)&&!MINI)setMini(true,true);
+      if((team||trade||shop)&&!MINI)setMini(true,true);
       else if(!POS)applyPos();
       return;
     }
@@ -7924,7 +7925,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
       if(gap&&gap.width>=w&&gap.top>=h/2)
         return FDC=limit(Math.round(gap.left+(gap.width-w)/2),Math.round(gap.top-h/2));
       const edge=bar?.getBoundingClientRect().bottom;
-      if((hudPage418==='screen-team'||hudPage418==='screen-trade'||hudPage418==='screen-pension'||hudPage418==='screen-underground')&&edge>0&&edge<innerHeight/3)
+      if((hudPage418==='screen-team'||hudPage418==='screen-trade'||hudPage418==='screen-pension'||hudPage418==='screen-underground'||hudPage418==='screen-shop')&&edge>0&&edge<innerHeight/3)
         return FDC={...limit(Math.round((innerWidth-w)/2),Math.ceil(edge)),reserve:h+4};
       if(innerWidth<=640&&edge>0&&edge<innerHeight/3&&h<=38)
         return FDC=limit(8,Math.ceil(edge));
@@ -8228,7 +8229,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
 [data-pcp=minbar][data-mode]:not(.mini){border-color:rgba(128,158,255,.28)!important;
   background:linear-gradient(180deg,rgba(26,33,56,var(--pcp-op,.86)),rgba(20,25,43,var(--pcp-op,.86)))!important}
 [data-pcp=minbar][data-mode].mini{border-color:rgba(128,158,255,.28)!important;background:linear-gradient(135deg,#1c2440,#12172a)!important}
-body[data-pcp-dock694] :is(#screen-team,#screen-trade,#screen-pension,#screen-underground).active::before{display:block;content:"";height:var(--pcp-gap694);position:sticky;top:var(--topbar-h,0px);background:var(--bg);z-index:29}
+body[data-pcp-dock694] :is(#screen-team,#screen-trade,#screen-pension,#screen-underground,#screen-shop).active::before{display:block;content:"";height:var(--pcp-gap694);position:sticky;top:var(--topbar-h,0px);background:var(--bg);z-index:29}
 #toasts[style*="--pcp-note734"]{top:var(--pcp-note734)}
 body[data-pcp-dock694] #screen-trade.active #trade-root>.ot-headonly{margin-top:0}
 body[data-pcp-dock694] #screen-trade.active :is(button,input,select,summary){scroll-margin-top:calc(var(--topbar-h,56px) + var(--pcp-gap694))}
@@ -13111,6 +13112,336 @@ function undergroundProgress(data){
   }
   watchScreen('screen-casino',()=>{raidHud416?.();render()},'#cs-root,.cs-tabs,.cs-gains,.cs-push,#cs-sum,.cs-ca,#screen-casino[data-tab=shop] #cs-sum>span');
   onWin('pcp-save-ready',render);
+
+// SHOP760 · A single player-started batch. The native shop rebuilds #shop-grid
+// after each sale. Keep settings outside it and reacquire each row by item ID.
+(function mountShop760(){
+  const id='shop760',groups=[
+    ['berry','复投可用树果'],['fruit','其他树果'],['stone','进化石'],['evo','进化道具'],
+    ['fossil','化石'],['xp','XL、特大经验糖'],['rare','神奇糖果']
+  ];
+  // The client also sells these nine evolution items. Do not change the
+  // casino's valuation or apply its "new prizes only" rule to manual sales.
+  const types=new Map();
+  for(const key of Object.keys(PCP.SELL_PRICE570)){
+    const type=goods224.has(key)?'berry':['starf-berry','belue-berry','pinap-berry','golden-razz-berry'].includes(key)?'fruit':
+      key==='rare-candy'?'rare':key==='exp-candy-xl'||key==='exp-candy-big'?'xp':
+      key.endsWith('-fossil')||key==='old-amber'?'fossil':
+      Object.hasOwn(evo224,key)?(PCP.SELL_PRICE570?.[key]===25000?'stone':'evo'):null;
+    if(type)types.set(key,type);
+  }
+  const count=n=>Number.isSafeInteger(n)&&n>=0;
+  const one=(root,selector)=>{const nodes=root?.querySelectorAll(selector);return nodes?.length===1?nodes[0]:null};
+  function visible(node){
+    if(!node?.isConnected||!node.getClientRects().length||node.matches(':disabled')||
+       node.closest('[hidden],[inert],[aria-hidden=true],[aria-disabled=true]'))return false;
+    const css=getComputedStyle(node);
+    return css.visibility==='visible'&&css.opacity!=='0'&&(!node.matches('input,button')||css.pointerEvents!=='none');
+  }
+  const moneyText=node=>node?.textContent.trim().replace(/[\u00a0\u202f]/g,' ');
+  let lang,fmt;
+  const num=n=>{
+    const current=document.documentElement.lang||'fr';
+    if(lang!==current){fmt=new Intl.NumberFormat(current);lang=current}
+    return fmt.format(n).replace(/[\u00a0\u202f]/g,' ');
+  };
+  const validSeed=s=>s?.seed&&[s.seed.id,s.seed.since].every(x=>count(x)||typeof x==='string'&&x.trim().length)&&
+    PCP.sameSaveOwner702(s.seed,saveObject?.trainer);
+  const price=(key,s)=>PCP.pushItemEconomy570(key,s).sellMoney;
+  let box,action,settings,fields,preview,detail,status,account,stored,quote,batch,cool=0,suppress=false;
+  const controls=new Map();
+  function shop(){
+    if(dead()||paused||pureAFK||document.hidden)return;
+    const root=qs588('#screen-shop.active');
+    if(!root||document.querySelector('.screen.active:not(#screen-shop)'))return;
+    const grid=one(root,'.shop-panel > #shop-grid');
+    if(!grid?.classList.contains('sh-selling')||!one(grid,':scope > .sh-counter'))return;
+    const mode=one(grid,':scope > .sh-tabs > button.on');
+    if(mode?.dataset.shMode==='sell'&&visible(mode))return grid;
+  }
+  function wallet(grid,value){
+    const el=one(grid.parentElement,'.map-head > #shop-sum > span > b');
+    return count(value)&&visible(el)&&moneyText(el)===num(value)+' ₽';
+  }
+  function readRow(row,key,n,unit){
+    if(!row?.classList.contains('sh-sell')||row.dataset.id!==key||!count(n)||!n||!count(unit)||!unit)return;
+    const input=one(row,'.sh-buy > input.sh-qty'),sell=one(row,'.sh-buy > button.sell');
+    const icon=one(row,'.sh-ic > img')?.getAttribute('src')||'',label=one(row,'.sh-name > h4')?.textContent.trim();
+    const cost=moneyText(one(row,'.sh-name > small')),q=Number(input?.value);
+    if(!label||icon.match(/^assets\/(?:items|ui)\/([\w-]+)\.(?:png|svg)$/)?.[1]!==key||
+       !visible(input)||!visible(sell)||input.readOnly||input.type!=='number'||input.min!=='1'||input.step!=='1'||input.max!==String(n)||
+       !count(q)||!q||q>n||input.value!==String(q)||!count(q*unit)||moneyText(one(row,'.have'))!=='×'+num(n)||
+       !cost?.includes(num(unit)+' ₽')||cost.replace(num(unit)+' ₽','').match(/[\d.,+−₽-]/)||
+       moneyText(one(row,'.sh-price > .total'))!=='+'+num(q*unit)+' ₽')return;
+    // The game sells a closed-over quantity, not necessarily input.value.
+    const line=moneyText(one(row,'.sh-price > .unit'));
+    if(!line?.startsWith(num(q))||!line.endsWith(num(n))||!/^[^\d.,+−-]+$/.test(line.slice(num(q).length,-num(n).length)))return;
+    return {input,sell,label,icon};
+  }
+  function prefs(){
+    const result={};
+    for(const [key,{check,keep}] of controls){
+      const n=/^\d+$/.test(keep.value)?Number(keep.value):NaN;
+      result[key]={on:check.checked,keep:count(n)?n:null};
+    }
+    return result;
+  }
+  function load(){
+    let data;
+    try{data=JSON.parse(localStorage.getItem(account)||'{}')}catch(err){swallow588('shop760.read',err)}
+    for(const [key,{check,keep}] of controls){
+      const row=data?.[key];
+      check.checked=row?.on===true&&count(row.keep);
+      keep.value=String(count(row?.keep)?row.keep:1);
+    }
+    stored=JSON.stringify(prefs());
+  }
+  function plan(grid,s){
+    const rules=prefs(),bag=saveObject?.bag166;
+    if(!validSeed(s)||!bag||s.lockOnly||s.linkSide==='to'||s.linkSide&&s.linkSide!=='from')return {error:'请先回到本人的背包'};
+    if(!Object.values(rules).some(r=>r.on))return {error:'先在设置中勾选要卖的分类'};
+    if(Object.values(rules).some(r=>r.on&&r.keep===null))return {error:'保留数须填 0 或正整数'};
+    if(!wallet(grid,s.money))return {error:'钱包与存档不一致，请刷新商店'};
+    const list=[],seen=new Set();
+    let total=0,cash=0;
+    for(const row of grid.querySelectorAll(':scope > .sh-counter > .sh-grid > .sh-item[data-id]')){
+      const key=row.dataset.id,rule=rules[types.get(key)];
+      if(!rule?.on)continue;
+      const unit=price(key,s),before=bag[key];
+      if(!unit)continue;
+      const item=readRow(row,key,before,unit);
+      if(!item||seen.has(key))return {error:'商品或数量无法核对，请刷新商店'};
+      seen.add(key);
+      const qty=before-rule.keep;
+      if(qty<=0)continue;
+      total+=qty;cash+=unit*qty;
+      list.push({key,before,unit,qty,label:item.label});
+    }
+    if(!count(total)||!count(cash)||!count(s.money+cash))return {error:'数量或金额超出范围'};
+    if(!list.length)return {error:'没有超过保留数的可售物品'};
+    const stamp=JSON.stringify([s.seed.id,s.seed.since,s.linkSide,s.money,rules,list]);
+    return {list,total,cash,stamp};
+  }
+  function text(el,value){if(el.textContent!==value)el.textContent=value}
+  // Battle ticks and worker notifications must not remeasure every product.
+  // Native replacements are handled by watchScreen. Clicks always re-read.
+  function stockKey(s){
+    if(!validSeed(s))return '';
+    const bag=saveObject.bag166;
+    return JSON.stringify([s.seed.id,s.seed.since,s.linkSide,s.money,!!bag,
+      ...Array.from(types,([key,type])=>type==='fossil'&&bag?.[key]?[bag[key],price(key,s)]:bag?.[key])]);
+  }
+  function draw(){
+    const grid=shop(),s=saveSnapshot;
+    if(batch){
+      if(grid!==batch.grid||!box?.isConnected||!PCP.sameSaveOwner702(batch.seed,s?.seed))finish('页面或账号已变化');
+      return;
+    }
+    if(!grid){
+      pcpSlotRegistry600.unmount(id);if(box)raidHud416?.();box=account=quote=null;
+      return;
+    }
+    const key=validSeed(s)?'pcp-shop760-'+PCP.ugOwner(s):'';
+    box=pcpSlotRegistry600.mount(id,grid.parentElement,id,()=>create(grid));
+    if(!box)return;
+    if(account!==key){
+      account=key;load();fields.hidden=true;settings.setAttribute('aria-expanded','false');text(status,'');
+    }
+    settings.disabled=!key;
+    quote=key&&snapshot20()?plan(grid,s):{error:'正在核对存档'};
+    quote.stock=stockKey(snapshot20());
+    action.disabled=!!quote.error||!!cool;
+    text(preview,quote.error||quote.list.length+' 种 · '+fmtN(quote.total)+' 件 · +'+fmtN(quote.cash)+' ₽');
+    text(detail,quote.list?.map(r=>r.label+'\u00a0×'+fmtN(r.qty)).join('、')||'');
+  }
+  function edit(e){
+    if(!e.isTrusted||batch||!account||!validSeed(saveSnapshot)||account!=='pcp-shop760-'+PCP.ugOwner(saveSnapshot))return;
+    // Only the field the player edited may change a saved rule. A scripted
+    // checkbox click can produce a trusted input event in both engines.
+    const key=e.target.dataset.group760||e.target.dataset.keep760,field=controls.get(key);
+    const rules=JSON.parse(stored),draft=prefs();
+    if(e.target===field?.check)rules[key].on=draft[key].on;
+    else if(e.target===field?.keep)rules[key].keep=draft[key].keep;
+    else return;
+    const raw=JSON.stringify(rules);
+    if(raw!==JSON.stringify(draft)){load();draw();return}
+    if(stored===raw)return;
+    try{
+      localStorage.setItem(account,raw);stored=raw;
+      text(status,'');
+    }catch(err){swallow588('shop760.write',err);load();text(status,'设置未保存，请检查浏览器存储')}
+    draw();
+  }
+  function create(grid){
+    const node=nativeHint(id);
+    node.style.cssText+=';margin:10px 12px 0;padding:10px 12px;border:1px solid var(--line,#40516b);background:var(--panel,#192338);color:var(--text,#eef4ff);font:600 13px/1.5 system-ui';
+    node.innerHTML='<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn primary" data-sell760 style="flex:1;min-height:39px">一键卖垃圾</button>'+
+      '<button type="button" class="btn ghost" data-settings760 aria-expanded="false" style="min-height:39px">设置</button></div>'+
+      '<div data-preview760 style="margin-top:7px"></div><div role="status" style="color:#ffd779"></div>'+
+      '<div data-fields760 hidden><div style="margin:8px 0 5px">勾选后，每种各留指定件数。填 0 卖光。</div>'+
+      '<div data-rows760 style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:4px 14px"></div>'+
+      '<div style="margin-top:6px">S、M 经验糖已锁定。出售后无法撤销。</div><div data-detail760 style="color:#8ae5bb;max-height:7.5em;overflow:auto"></div></div>';
+    action=node.querySelector('[data-sell760]');settings=node.querySelector('[data-settings760]');
+    preview=node.querySelector('[data-preview760]');status=node.querySelector('[role=status]');
+    fields=node.querySelector('[data-fields760]');detail=node.querySelector('[data-detail760]');
+    controls.clear();
+    for(const [key,label] of groups){
+      const line=document.createElement('div');
+      line.style.cssText='display:flex;align-items:center;gap:6px;min-width:0';
+      line.innerHTML='<label style="display:flex;align-items:center;gap:6px;flex:1;min-height:38px;cursor:pointer"><input type="checkbox" style="width:18px;height:18px;margin:0;accent-color:#46bd83" data-group760="'+key+'">'+label+'</label>'+
+        '留<input type="number" inputmode="numeric" min="0" step="1" autocomplete="off" data-keep760="'+key+'" aria-label="'+label+'每种保留" style="width:72px;min-width:0;box-sizing:border-box;height:34px;border:1px solid #56637c;border-radius:6px;background:#101624;color:white;font:600 16px system-ui;text-align:center">';
+      controls.set(key,{check:line.querySelector('input'),keep:line.lastElementChild});
+      fields.querySelector('[data-rows760]').append(line);
+    }
+    fields.onclick=e=>{
+      if(!e.isTrusted){e.preventDefault();return}
+      if(e.target.type==='checkbox')edit(e);
+    };
+    fields.oninput=e=>{if(e.target.type==='number')edit(e)};
+    settings.onclick=e=>{
+      if(!e.isTrusted||batch)return;
+      fields.hidden=!fields.hidden;settings.setAttribute('aria-expanded',String(!fields.hidden));
+    };
+    let pressed;
+    action.onpointerdown=e=>{if(e.isTrusted&&!cool){suppress=false;pressed=quote?.stamp}};
+    action.onkeydown=e=>{
+      if(e.key==='Enter'||e.key===' '){
+        if(e.repeat)e.preventDefault();
+        else if(e.isTrusted&&!cool)suppress=false;
+      }
+    };
+    action.onclick=e=>{
+      if(!e.isTrusted||action.disabled||suppress)return;
+      if(batch)return finish('已手动停止');
+      if(e.detail>1)return;
+      if(e.detail&&pressed!==quote?.stamp)return text(status,'预览已变化，请核对后再点');
+      start();
+    };
+    grid.before(node);account=null;raidHud416?.();
+    return node;
+  }
+  function finish(reason){
+    const a=batch;if(!a)return;
+    batch=null;a.events.abort();cancelRaw588(a.timer);
+    if(stopped588)return;
+    text(action,'一键卖垃圾');settings.disabled=false;
+    for(const {check,keep} of controls.values())check.disabled=keep.disabled=false;
+    text(status,(reason?'已停止 · '+reason+' · ':'完成 · ')+'已确认 '+fmtN(a.done)+' 件，+'+fmtN(a.proceeds)+' ₽'+(a.wait?'。请核对最后一笔':''));
+    // Swallow the release of a second tap on Stop, even if the session ended
+    // between pointerdown and click. No pending action survives cancellation.
+    cool=rawTimer588(()=>{cool=0;if(box)draw()},450);
+    draw();
+  }
+  function guard(a){
+    const s=saveSnapshot;
+    if(batch!==a||shop()!==a.grid||box?.parentElement!==a.grid.parentElement||!visible(action)||panelActive||
+       !document.hasFocus()||navigator.onLine===false||globalThis.ONLINE===0||qs588('#modal-root.open,#evt-pick.open')||conflict103())return '页面已变化、失焦或离线';
+    if(!validSeed(s)||!PCP.sameSaveOwner702(a.seed,s.seed)||s.linkSide!==a.side||!manualSafe166()||
+       window.__pcpWildHandoff?.(s)?.yield!==false||casinoBattle461(s.rst)||manual166||pending169||
+       casinoBatch164(s)?.owns||window.__pcpFlow108?.blocked()||!tabOwner.tick()||a.serial!==AUTO.serial)return '账号、存档或操作状态变化';
+    if(JSON.stringify(prefs())!==stored||localStorage.getItem(account)!==stored)return '设置已变化';
+    if(s.money!==a.money||!wallet(a.grid,a.money)||(saveObject.stats?.sold??0)!==a.sold||
+       (saveObject.stats?.moneyIn??0)!==a.income)return '钱包或到账不符';
+    const items=saveObject.bag166;
+    if(!items||Object.keys(items).length!==Object.keys(a.bag).length||
+       Object.keys(a.bag).some(k=>items[k]!==a.bag[k]))return '库存不符';
+  }
+  function current(a,r){
+    const row=one(a.grid,':scope > .sh-counter > .sh-grid > .sh-item[data-id="'+r.key+'"]');
+    if(price(r.key,saveSnapshot)!==r.unit)return;
+    const parsed=readRow(row,r.key,r.before,r.unit);
+    return parsed?.label===r.label?parsed:null;
+  }
+  function step(a){
+    if(batch!==a)return;
+    let lease;
+    try{
+      const reason=guard(a);
+      if(reason)return finish(reason);
+      const r=a.list[a.index],item=current(a,r);
+      if(!item||a.bag[r.key]!==r.before)return finish('商品已变化');
+      lease=autoTake(id,1500);
+      if(!lease)return finish('其他任务正在操作');
+      a.serial=lease.serial;
+      const {input,sell}=item;
+      input.value=String(r.qty);
+      input.dispatchEvent(new Event('input',{bubbles:true}));
+      if(batch!==a)return;
+      const after=current(a,r);
+      if(after?.sell!==sell||after.input!==input||input.value!==String(r.qty)||guard(a)||
+         !control20.valid(lease)||batch!==a)return finish('数量或状态变化');
+      const amount=r.unit*r.qty;
+      a.bag[r.key]-=r.qty;a.money+=amount;a.sold+=amount;a.income+=amount;
+      a.wait=saveApplied;
+      a.timer=rawTimer588(()=>{if(batch===a)finish('回执超时')},3000);
+      const toasts=el588('toasts'),previous=toasts?.lastElementChild;
+      sell.click();
+      // The native stack otherwise covers Stop on phones. Replace only this
+      // click's matching visual toast with the verified receipt in the card.
+      const toast=toasts?.lastElementChild;
+      if(toast&&toast!==previous&&toast.className==='toast'&&toast.textContent.includes(r.label)&&
+         moneyText(toast).includes('+'+num(amount)+' ₽')&&
+         toast.querySelector('.toast-ic img')?.getAttribute('src')===item.icon)toast.style.display='none';
+      if(batch===a)offerSave('商店出售',false);
+    }catch(err){swallow588('shop760.sell',err);finish('出售异常')}
+    finally{if(lease)autoFree(id,lease)}
+  }
+  function receipt(){
+    const a=batch;
+    if(!a){if(box&&(!box.isConnected||quote?.stock!==stockKey(snapshot20())))draw();return}
+    if(!a.wait||saveApplied===a.wait)return;
+    try{
+      const reason=guard(a);
+      if(reason)return finish(reason);
+      const r=a.list[a.index],left=a.bag[r.key];
+      if(left?!current(a,{...r,before:left}):a.grid.querySelector('.sh-item[data-id="'+r.key+'"]'))return finish('商品回执不符');
+      cancelRaw588(a.timer);
+      a.done+=r.qty;a.proceeds+=r.unit*r.qty;a.wait=0;a.index++;
+      if(a.index===a.list.length)return finish('');
+      text(status,'已确认 '+a.index+' / '+a.list.length+' 种，+'+fmtN(a.proceeds)+' ₽');
+      a.timer=rawTimer588(()=>step(a),180);
+    }catch(err){swallow588('shop760.receipt',err);finish('无法核对回执')}
+  }
+  function start(){
+    try{
+      const grid=shop(),s=snapshot20(),now=grid&&s&&plan(grid,s);
+      if(!quote?.stamp||quote.stamp!==now?.stamp||rawSave()!==saveRaw||account!=='pcp-shop760-'+PCP.ugOwner(s)){
+        text(status,'预览已变化，请核对后再点');offerSave('商店预览',false);draw();return;
+      }
+      const sold=saveObject.stats?.sold??0,income=saveObject.stats?.moneyIn??0;
+      if(!count(sold)||!count(income)||!count(sold+now.cash)||!count(income+now.cash))return text(status,'无法核对出售记录');
+      const a=batch={grid,seed:{...s.seed},side:s.linkSide,serial:AUTO.serial,bag:{...saveObject.bag166},money:s.money,sold,income,
+        list:now.list,index:0,proceeds:0,done:0,events:new AbortController()};
+      const reason=guard(a);
+      if(reason)return finish(reason);
+      const options={capture:true,signal:a.events.signal};
+      const stop=e=>{
+        if(!e.isTrusted||batch!==a)return;
+        if(e.target===action&&e.type==='pointerdown')suppress=true;
+        if(e.target===action&&e.type==='keydown'&&(e.key===' '||e.key==='Enter'))e.preventDefault();
+        finish(e.target===action?'手动停止':'手动接管');
+      };
+      for(const ev of ['pointerdown','keydown','click','input'])onGlobal588(window,ev,stop,options);
+      for(const ev of ['blur','offline','pagehide','pcp-interrupt200','pcp-panel-change'])onGlobal588(window,ev,()=>finish('操作已中断'),{signal:a.events.signal});
+      onGlobal588(window,'storage',e=>{
+        if(!e.key||e.key===account||e.key==='gachamon-save-v1')finish('其他页面改动了数据');
+      },options);
+      settings.disabled=true;
+      for(const {check,keep} of controls.values())check.disabled=keep.disabled=true;
+      text(action,'停止出售');text(status,'准备出售 '+now.list.length+' 种');
+      a.timer=rawTimer588(()=>step(a),240);
+    }catch(err){swallow588('shop760.start',err);if(batch)finish('无法核对状态');else text(status,'无法核对状态')}
+  }
+  cleanup588(()=>finish('已退出'));
+  watchScreen('screen-shop',()=>{
+    if(!batch&&shop()){
+      const raw=rawSave();
+      if(raw&&raw!==saveRaw)offerSave('商店预览',false,raw);
+    }
+    draw();
+  },'#shop-grid,.sh-tabs,.sh-counter');
+  onWin('pcp-save-ready',receipt);
+})();
 })();
 
 // The native tabs render synchronously. Never read a hidden list left over
