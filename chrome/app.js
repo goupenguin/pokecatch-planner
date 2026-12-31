@@ -206,10 +206,57 @@ function blocFailure(key,err){
     else if(!document.hidden)render();
   },1500);
 }
+// The two visible summaries may be the first consumers after a rollover,
+// including in a detached planner. Join an outstanding read and revalidate
+// the observed event before letting a cold calculation start.
+const panelReads689=new Map();
+function waitNight689(kind,arg,onMiss){
+  const V=globalThis.PCGraduateView,I=globalThis.PCInvestView,store=(globalThis.browser||globalThis.chrome)?.storage?.local;
+  if(!V?.adoptNight689||!I?.request||!store?.get||!SNAP?.mons||SNAP.lockOnly)return false;
+  const job=I.request(kind,SNAP,CFST.day);
+  if(!job?.left||job.used||String(job.arg)!==String(arg))return false;
+  const key=V.signature(job),old=panelReads689.get(kind);
+  if(old?.key===key)return old.pending;
+  const row={key,pending:true};
+  panelReads689.set(kind,row);
+  const valid=()=>{
+    if(panelReads689.get(kind)!==row||!SNAP?.mons||SNAP.lockOnly||blocEvents588.paused)return false;
+    const live=I.request(kind,SNAP,CFST.day);
+    return !!live?.left&&V.signature(live)===key;
+  };
+  (async()=>{
+    try{
+      const hit=await V.adoptNight689(job,store,valid);
+      if(!hit||!valid())return;
+      if(kind==='bloc'){
+        const r=hit.summary689,by=new Map(SNAP.mons.map(x=>[x.u,x]));
+        if(!r||r.rows?.length!==BLOC_TASTE.length||!r.rows.every((x,i)=>x.k===BLOC_TASTE[i][0])||
+           r.team?.length!==10||!PCB.legal(r.team.map(u=>by.get(u)).filter(Boolean))||
+           !r.team.every(u=>by.has(u)&&PCB.available453(by.get(u))))return;
+        BLOCC={[blocKey462(arg,job.taste)]:{...r,rows:r.rows.map((x,i)=>({...x,zh:BLOC_TASTE[i][1]}))}};
+      }else{
+        const proof=(await store.get('pcpChecked403_candy'))?.pcpChecked403_candy;
+        if(!valid()||!PCF.daily654(SNAP,arg,null,proof))return;
+        CFST.proof654=proof;
+      }
+      row.hit=true;
+    }catch(e){report588('event.warm.read',e)}
+    finally{
+      row.pending=false;
+      if(valid()&&!document.hidden){
+        if(!row.hit)onMiss();
+        else if(TAB===kind)render();
+        else if(kind==='candy')renderEndgame654();
+      }
+    }
+  })();
+  return true;
+}
 function blocRun(bid,key,manual=false){
   if(!manual&&(document.hidden||TAB!=='bloc'||BOPEN!==String(bid)))return;
   if(BLOCBUSY===key){if(manual)blocManual=true;return}
   if(BLOCBUSY&&blocManual&&!manual)return;
+  if(!manual&&waitNight689('bloc',bid,()=>{if(blocKey462(bid)===key)blocRun(bid,key)}))return;
   if(BLOCBUSY)blocDrop();
   blocManual=manual;blocBid=bid;
   if(blocRetryKey!==key)blocUntil=Date.now()+29000;BLOCBUSY=key;clearTimeout(BLOC_IDLE_T);BLOC_IDLE_T=0;try{if(!BLOCW){BLOCW=spawnWorker588('evtworker.js?v='+encodeURIComponent(PCP_VERSION_SAFE()),'bloc');BLOCW.postMessage({t:'data',bloc:D.bloc,moves:D.moves||null});
@@ -383,6 +430,7 @@ pcpAppBus588.on(document,'click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;pcpAppBus588.on(document,'click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b||b.disabled||b.getAttribute('aria-disabled')==='true')return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(e){report588('bridge.reset',e)}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   pcpAppBus588.on(window,'message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
+  ['6.5.78','闲置时提前算好次日糖厂和方块，换日核对后再用。饲育屋分开辅助位与亲本，支持双蛋。交换只标记普通和异色心愿，悬浮条避开按钮。安卓旧版补充迁移指引。'],
   ['6.5.77','图鉴分清异色记录与活体缺口。寄养标明配对和产蛋，核对每只放入回执。地下十趟不再因无关成员涨经验反复重算。'],
   ['6.5.76','今日待办优先限时机会和本人预约，返回时恢复筛选与位置。糖厂列出可用替补，培育屋领回前防误交换，逐只确认回盒。'],
   ['6.5.75','糖厂保留已测更好阵容和深度复核结果，口味试算复用相同对局。合练共用背包，双属性升阶提示手选宝石，方块调整后备只复算受影响的阵容。'],
@@ -10513,7 +10561,7 @@ function tradeGuide107(){
   </section>${guide}`;
 }
 let TRADEANNO=null;function tradeAnnoCard(){if(TRADEANNO==null){TRADEANNO=true;try{const B0=globalThis.browser||globalThis.chrome;const f=o=>{const v=!(o&&o.pcpTradeAnno===false);if(v!==TRADEANNO){TRADEANNO=v;render()}};const q=globalThis.browser?B0.storage.local.get('pcpTradeAnno'):B0.storage.local.get('pcpTradeAnno',f);if(q&&q.then)q.then(f,()=>{})}catch(e){report588('trade.read',e)}}
-  return `<button class="chip" id="tradeanno" aria-pressed="${!!TRADEANNO}">异色交换助手 · ${TRADEANNO?'开':'关'}</button>`}
+  return `<button class="chip" id="tradeanno" aria-pressed="${!!TRADEANNO}" title="普通和异色上新只标记对应心愿单的报价">交换助手 · ${TRADEANNO?'开':'关'}</button>`}
 
 // Keep the full collection walk off the prediction path. A restored open card is rendered by wildPanel.
 pcpAppBus588.on(document,'toggle',e=>{
@@ -11611,8 +11659,8 @@ async function showPubBanner(){const el=document.getElementById('pubbanner');if(
       const revision=typeof u.revision==='string'&&/^[a-f0-9]{40}$/.test(u.revision)?u.revision:'main';
       const file=script?'pcplanner.user.js':nightly?'pcplanner-firefox-android-nightly.xpi':'pcplanner-chrome.zip';
       const href='https://raw.githubusercontent.com/goupenguin/pokecatch-planner/'+revision+'/'+file;
-      const label=script?'更新脚本':nightly?'下载 Firefox Nightly 版':'下载 Chrome 版';
-      const hint=script?'脚本管理器更新后，刷新游戏页。':nightly?'未签名，需支持该安装方式的 Nightly。':
+      const label=script?'更新脚本':nightly?'下载 Nightly 扩展包':'下载 Chrome 版';
+      const hint=script?'脚本管理器更新后，刷新游戏页。':nightly?'下载后，在 Nightly 设置中选「从文件安装扩展」，选刚下载的 .xpi，刷新游戏核对版本。仅适用于支持未签名扩展的 Nightly。':
         ready?'新版已在本机，重新加载后生效。':'保持开发者模式开启，解压到原扩展目录后重新加载。';
       const download=ready?'':' <a href="'+href+'" target="_blank" rel="noopener noreferrer">'+label+'</a>';
       const reload=script||nightly?'':' <button type="button" id="reload431">重新加载</button>';
@@ -11855,6 +11903,9 @@ function cfAsk(ty,manual,deadline=Date.now()+28900){
   if(!ty||CFST.busy||!SNAP?.mons)return;
   if(manual){CFST.err[ty]='';CFST.tries[ty]=0;clearTimeout(CFST.timers[ty]);CFST.timers[ty]=0}
   else if(CFST.err[ty]||CFST.timers[ty])return;
+  if(!manual&&typeof waitNight689==='function'&&waitNight689('candy',ty,()=>{
+    if((TAB==='candy'||TAB==='lv'&&trainingView==='endgame')&&!PCF.daily654(SNAP,ty,CFST.plan,CFST.proof654))cfAsk(ty,false,deadline);
+  }))return;
   CFST.busy=ty;let settled=false;const timer=setTimeout(()=>fin({err:"timeout"}),Math.max(0,deadline-Date.now()));
   const fin=r=>{if(settled)return;settled=true;clearTimeout(timer);CFST.busy='';
     if(r?.ok&&r.res?.eventSignature!==PCP.eventSignature(SNAP,'candy'))r={err:'存档已更新，请重新计算'};

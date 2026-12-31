@@ -889,7 +889,7 @@ function candyInput495(s,team,links){
   return inputHash(JSON.stringify([true,s.buddy,ugDexLimit(s.story),team,s.candy?.run?.mons,s.story?.unlocked,s.story?.badges,
     s.candy?.runs,s.candy?.last?.day,s.candy?.last?.team,s.candy?.last?.floor,s.candy?.last?.type,s.candy?.played,links]));
 }
-function eventSignature(snap,kind,selected){
+function eventSignature(snap,kind,selected,day=ugDate()){
   if(!snap?.mons)return '';
   let row=eventInputs.get(snap);
   if(!row||row.owner!==snap.seed?.id||row.since!==snap.seed?.since){
@@ -905,7 +905,6 @@ function eventSignature(snap,kind,selected){
   }
   // Day files and save-independent release tokens can change in place.
   // Keep the large roster hash, but always check the live reservation.
-  const day=ugDate();
   if(kind==='candy'&&selected===undefined){
     const team=snap.eventTeams?.candy;
     if(Array.isArray(team)?row.team?.length!==team.length||row.team.some((u,i)=>u!==team[i]):row.team!==null){
@@ -8266,7 +8265,12 @@ P.tradeReport72=(raw,D,now=Date.now())=>{
     if(!m.owned.has(id))missing.push(id);
     if(m.unlocked(id)&&id!==132)eligible.push(id);
   }
-  for(const id of eligible){const c=m.compare(id);if(c.hard)compare[id]=c}
+  // Live offer annotation only needs the selected shiny wishes. Daily
+  // recommendations, quota and the manual preview keep their full pools.
+  for(const {id} of m.wishes){
+    if(!m.candidates.has(id)||m.owned.has(id)||id===132||!m.unlocked(id))continue;
+    const c=m.compare(id);if(c.hard)compare[id]=c;
+  }
   return {wishRates:{normal:.032,shiny:.032*.2},stats:m.stats,daily:m.dailyPlan,minute:Math.floor(now/60000),compare,eligible,missing,left:m.left,caps:m.caps,side:m.side,
     recommend:m.recommend,wishes:m.wishes,trade:m.trade,safe:m.safe,
     rows:m.rows.filter(x=>x.shiny&&compare[x.id]&&x.missing).sort((a,b)=>a.at-b.at)};

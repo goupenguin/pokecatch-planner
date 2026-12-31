@@ -3,9 +3,19 @@
 ## 最新版下载与升级指路
 
 - **Chrome / Edge 扩展包**：[pcplanner-chrome.zip](https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip)（解压覆盖原目录后在扩展页点重新加载）
-- **安卓 Firefox Nightly 扩展包（未签名）**：[pcplanner-firefox-android-nightly.xpi](https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi)（`6.5.38` 起改用独立扩展标识；旧版用户点击下载安装新版后，卸载旧版即可，后续照常自动提示更新）
+- **安卓 Firefox Nightly 扩展包（未签名）**：[下载 .xpi](https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi) · [安装或解决旧版卡住](#安卓更新)
 - **油猴用户脚本（Tampermonkey / Violentmonkey）**：[pcplanner.user.js](https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js)（支持自动更新）
 - **版本清单**：[version.json](https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/version.json) · [updates.json](https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/updates.json)
+
+## 安卓更新
+
+6.5.38 起换了扩展标识。如果始终显示 6.5.35，先在 Firefox 的「扩展」里点开规划器，进「详情」核对版本。两份同名扩展可以同时存在。
+
+1. 在旧规划器「设置」里选「导出配置」，把内容保存在本机。只停用 6.5.37 及更早的那份，保留备份。不要清浏览器数据。
+2. 如果已有 6.5.38 或更新版，启用它，直接刷新游戏。否则下载上面的 .xpi，在 Nightly「设置」→「从文件安装扩展」中选刚下载的文件，按提示添加。看不到入口时，可在「关于 Firefox Nightly」连续点按标志，返回设置查找。
+3. 刷新游戏，核对规划器左上角版本。换过标识才需要在新版「设置」里「导入配置」。此功能只迁移可导出的偏好，本机备份、同步配对和预约不会随扩展标识迁移。
+
+此包只适用于允许未签名扩展的 Nightly 测试环境。如果提示未验证，请保留原有扩展。不要为此清除存档或降低日常浏览器的安全设置。
 
 ## 3.1.3 · 糖厂减算、方块红蓝最优与页签固定
 

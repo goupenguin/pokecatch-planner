@@ -9,7 +9,7 @@ function create({now=Date.now,schedule=setTimeout,clear=clearTimeout,allow,snaps
   const completed=new Map(),retry=new Map(),checked=new Set();
   let batch,idleId=null,resting=false;
   const same=(a,b)=>a?.cycle===b.cycle&&a.snap===b.snap&&a.info===b.info&&
-    a.program===b.program&&a.selection===b.selection;
+    a.program===b.program&&a.selection===b.selection&&a.nightReady===b.nightReady&&a.nightOnly===b.nightOnly;
   function arm(ms){
     if(stopped||timer!==null||idleId!==null)return;
     // The host can finish a whole game day of work. A single wall-clock
@@ -60,7 +60,7 @@ function create({now=Date.now,schedule=setTimeout,clear=clearTimeout,allow,snaps
     if(idle<0){last=now();arm(AFTER);return}
     if(idle<AFTER){arm(AFTER-idle);return}
     if(!allow(idle)){batch=null;arm(RECHECK);return}
-    const state=snapshot();
+    const state=snapshot(idle);
     if(!state?.cycle){batch=null;arm(RECHECK);return}
     // Only skip a completed prefix within this pass over one immutable save.
     // A new pass rechecks even settings that live outside the save.
@@ -68,6 +68,7 @@ function create({now=Date.now,schedule=setTimeout,clear=clearTimeout,allow,snaps
     if(state.cycle!==cycle){cycle=state.cycle;completed.clear();retry.clear()}
     ready=true;
     for(const job of jobs){
+      if(state.nightOnly&&!job.overnight)continue;
       if(checked.has(job.kind)||(retry.get(job.kind)||0)>now())continue;
       let item;
       try{item=job.prepare(state)}catch{retry.set(job.kind,now()+RECHECK);continue}
@@ -78,8 +79,8 @@ function create({now=Date.now,schedule=setTimeout,clear=clearTimeout,allow,snaps
       let previous=state;
       const valid=r.valid=()=>{
         if(running!==r||abort.signal.aborted||!allow(now()-last))return false;
-        const live=snapshot();
-        if(live?.cycle!==state.cycle)return false;
+        const live=snapshot(now()-last);
+        if(live?.cycle!==state.cycle||live.nightOnly&&!job.overnight)return false;
         if(!same(previous,live)){
           try{if(job.prepare(live)?.key!==item.key)return false}catch{return false}
           previous=live;
@@ -90,7 +91,7 @@ function create({now=Date.now,schedule=setTimeout,clear=clearTimeout,allow,snaps
         if(running!==r)return;
         retry.set(job.kind,now()+AFTER);
         halt();notify('deferred',job.kind);arm(limited()?60000:900);
-      },19500);
+      },job.overnight?Math.max(1,item.reset-now()):19500);
       let cached=false;
       try{
         notify('start',job.kind);
@@ -113,18 +114,20 @@ function create({now=Date.now,schedule=setTimeout,clear=clearTimeout,allow,snaps
       }
       return;
     }
-    batch=null;notify('idle');arm(5*RECHECK);
+    batch=null;notify('idle','',idle);arm(5*RECHECK);
   }
   arm(AFTER);
   return {input,changed,suspend,stop,state:()=>({away:ready,running:running?.kind||'',finished:[...completed.keys()]})};
 }
 // Aborting during script loading also terminates the late worker.
-function execute(makeWorker,file,message,signal,progress){
+function execute(makeWorker,file,message,signal,progress,reuse=false){
   return new Promise((resolve,reject)=>{
     let w,done=false;
     function finish(value,error){
       if(done)return;
-      done=true;signal.removeEventListener('abort',cancel);w?.terminate();
+      done=true;signal.removeEventListener('abort',cancel);
+      if(reuse&&w&&!error)w.onmessage=w.onmessageerror=w.onerror=null;
+      else w?.terminate();
       if(error)reject(error);else resolve(value);
     }
     const cancel=()=>finish(null,new Error('interrupted'));
@@ -144,6 +147,22 @@ function execute(makeWorker,file,message,signal,progress){
       w.postMessage(message);
     }).catch(cancel);
   });
+}
+// Measure complete work slices, including the worker's runtime. Never accrue
+// unused credits during a long Android suspension. Input cancels the wait.
+function nightPace689(signal,clock=()=>performance.now(),timer=setTimeout,clear=clearTimeout){
+  let since=clock();
+  return async function rest(force=false){
+    const busy=Math.max(0,clock()-since);
+    if(signal.aborted)throw Error('interrupted');
+    if(!force&&busy<125)return;
+    if(busy>0)await new Promise((ok,no)=>{
+      const id=timer(()=>{signal.removeEventListener('abort',cancel);ok()},Math.ceil(busy*9));
+      function cancel(){clear(id);no(Error('interrupted'))}
+      signal.addEventListener('abort',cancel,{once:true});
+    });
+    since=clock();
+  };
 }
 // Rehearse only a real saved selection. A stronger replacement with the
 // same species and colour is a different training target.
@@ -402,5 +421,5 @@ async function prepareMarketIdle577(item,{store,makeWorker,valid,signal}){
   try{await store.set({[slot]:{key:item.key,hour:item.hour,owner:item.owner,stamp:item.stamp,at:Date.now(),data}})}catch(err){swallow416('idle.market.store',err)}
   return true;
 }
-G.PCPIdle416={create,execute,AFTER,blocPicks441,route418,request418,usable418,record418,prepareRoute418,tower418,prepareTower418,boss575,bossTargets579,bossIdleKey579,matchBossCache579,prepareBoss575,towerInvest577,prepareTowerInvest577,marketIdle577,prepareMarketIdle577};
+G.PCPIdle416={create,execute,nightPace689,AFTER,blocPicks441,route418,request418,usable418,record418,prepareRoute418,tower418,prepareTower418,boss575,bossTargets579,prepareBoss575,bossIdleKey579,matchBossCache579,towerInvest577,prepareTowerInvest577,marketIdle577,prepareMarketIdle577};
 })(globalThis);

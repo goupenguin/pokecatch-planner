@@ -10,7 +10,18 @@ async function run(b,name,w,h){
  const page=await open(b,w,h);
  const btn='[data-pcp-pen-ditto678]',hint='[data-pcp-pen-pair730]';
  const shot=async label=>{
+   const fit=await page.evaluate(()=>{
+     const bar=document.querySelector('[data-pcp=minbar]'),screen=document.getElementById('screen-pension');
+     const r=bar?.getBoundingClientRect(),box=document.getElementById('toasts')?.getBoundingClientRect();
+     const head=screen.querySelector('.map-head,.pen-head')?.getBoundingClientRect();
+     if(!r?.height||!box)return {missing:true};
+     return {bottom:r.bottom,top:box.top,title:head?.top,scroll:screen.scrollTop};
+   });
    if(out)await page.screenshot({path:path.join(out,'pen734-'+name+'-'+w+'-'+label+'.png')});
+   if(label!=='failure'){
+     assert(fit.top>=fit.bottom,'native confirmations must clear the clock '+JSON.stringify(fit));
+     if(label==='empty'&&!fit.scroll&&fit.title!=null)assert(fit.title>=fit.bottom,'title must clear the clock '+JSON.stringify(fit));
+   }
  };
  try{
   await page.evaluate(setupPension710);
@@ -88,7 +99,13 @@ async function run(b,name,w,h){
    throw e;
  }finally{await page.close()}
 }
+// A disconnected browser can leave an unresolved promise with no live handles.
+// Node then exits successfully without ever reaching a viewport assertion.
+let finished=false;
+process.once('beforeExit',()=>{
+ if(!finished&&!process.exitCode){console.error('PEN734 incomplete browser run');process.exitCode=1}
+});
 (async()=>{for(const name of process.env.ENGINE407?[process.env.ENGINE407]:['chromium','firefox']){
  const b=await pw[name].launch({headless:true});
  try{for(const [w,h] of [[390,844],[820,1180],[1280,800]])await run(b,name,w,h)}finally{await b.close()}
-}})().catch(e=>{console.error(e);process.exitCode=1});
+}finished=true})().catch(e=>{console.error(e);process.exitCode=1});
