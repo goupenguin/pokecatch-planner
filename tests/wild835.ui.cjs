@@ -58,6 +58,23 @@ async function check(browser,width,height){
     await tap(lead);await wait('.wq-row.active');
     assert.deepEqual((await queue()).map(x=>[x.at,x.formId]),[[5034,id]]);
     assert((await audit('booked')).visible);
+    const switchMode=async mode=>{
+      const toggle='[data-hunt-priority="'+mode+'"]';
+      await tap(toggle);await wait(toggle+'[aria-pressed=true]');
+      await page.waitForFunction(mode=>!!PCP.autoPref(testStore.pcpWildLockQueue,current690).autoPriority441===(mode==='auto'),mode);
+    };
+    // Preference edits bump the queue clock, but may not change any booking fields.
+    const bookings=async()=>(await queue()).map(({updatedAt,...item})=>item);
+    const booked=await bookings();
+    await switchMode('auto');
+    assert(await page.evaluate(()=>testStore.pcpWildLockQueue.wishes.some(w=>w.auto)),'fixture needs automatic targets');
+    assert.equal(await page.locator('.ws-mode-note:visible').count(),1,'automatic targets must not hide the reservation rule');
+    assert.match(await loc('.ws-mode-note').innerText(),/预约/);
+    assert.deepEqual(await bookings(),booked,'auto changed the explicit booking');
+    await audit('auto');
+    await switchMode('manual');
+    assert.equal(await page.locator('.ws-mode-note:visible').count(),0,'old auto rule leaked back');
+    assert.deepEqual(await bookings(),booked,'return to manual changed queue');
     assert.equal(await page.locator('[data-wq-toast]').count(),0,'do not repeat the current card as a toast');
     assert(await loc('.wq-row.active .wq-loc').isVisible(),'where to go is visible without opening the queue');
     assert.match(await loc('.wq-row.active .wq-loc').innerText(),/钢铁徽章.*第\s*2\s*段/);
@@ -71,9 +88,27 @@ async function check(browser,width,height){
     assert.equal(await page.evaluate(()=>wildCalls835.picks),before,'manual list should not compute an invisible recommendation');
     await audit('period');await page.fill('#wild-search','大钳蟹');await wait('.wild-grid [data-wq-add]');
     assert.equal(await page.evaluate(()=>document.activeElement.id),'wild-search');
+    const periodSelection=()=>page.evaluate(()=>({
+      period:document.querySelector('.ws-period [aria-pressed=true]')?.dataset.wperiod,
+      search:document.getElementById('wild-search')?.value,
+      candidate:document.querySelector('.wild-grid [data-wid]')?.dataset.wid,
+      pending:testStore.pcpWildLockQueue?.items?.map(x=>x.at)||[]
+    }));
+    const state=await periodSelection();
+    assert.equal(state.period,'1');assert.equal(state.search,'大钳蟹');assert.ok(state.candidate);
+    for(const tab of ['[data-guide105]','.switch105 [data-special]']){
+      await tap(tab);await wait(tab+'[aria-pressed=true]');
+      await tap('[data-pick-period]');await wait('#wild-search');
+      assert.deepEqual(await periodSelection(),state,'lost period or search after '+tab);
+    }
     await page.fill('#wild-search','');await tap('[data-ws-home]');await wait('.ws-lead');
     assert.equal(await loc('.ws-board [aria-pressed=true] [data-ws-preview]').getAttribute('data-ws-preview'),await loc('.ws-lead').getAttribute('data-wid'));
+    const ranked=await page.evaluate(()=>wildCalls835.picks);
     await tap('[data-ws-more]');await wait('[data-ws-more][aria-expanded=true]');await audit('choose');
+    assert.equal(await page.locator('.ws-choice-head [data-ws-home]').count(),1);
+    assert.equal(await loc('.ws-period [aria-pressed=true]').getAttribute('data-wperiod'),'1');
+    assert.equal(await page.evaluate(()=>wildCalls835.picks),ranked);
+    assert.equal((await queue()).length,0);
     await tap('[data-ws-more][aria-expanded=true]');await wait('.ws-lead');
     await tap('[data-special]');await wait('[data-special][aria-pressed=true]');await tap('[data-pick-period]');await wait(lead);
     await tap('[data-guide105]');await wait('[data-guide105][aria-pressed=true]');await tap('[data-pick-period]');await wait(lead);
