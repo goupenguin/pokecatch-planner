@@ -1647,6 +1647,16 @@ function scoreValue213(b,atkIndex,lv,rank,bonus,tasteMult){
 // Compare the same form at its current stats and at the solo board target.
 // No battles, no worker startup. Retain only the latest roster, keyed by UID.
 const scoreStatic219=new WeakMap();
+// A displayed score also depends on the regional dex and the current board.
+// Give the native grid an opaque identity, without exposing the data tables.
+let scoreSource756;
+C.scoreSource756=()=>{
+  const {bloc,species}=D,sp=bloc?.sp,board=G.PCGIANT_GLOBAL;
+  if(!scoreSource756||scoreSource756.bloc!==bloc||scoreSource756.sp!==sp||
+     scoreSource756.species!==species||scoreSource756.board!==board)
+    scoreSource756={bloc,sp,species,board,key:{}};
+  return scoreSource756.key;
+};
 C.scoreIndex=board=>{
   let shared=scoreStatic219.get(board);
   if(!shared){shared={forms:new Map(board.rows.map(row=>[row.id,row])),targets:null};scoreStatic219.set(board,shared)}
