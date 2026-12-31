@@ -1581,7 +1581,9 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
     if(target?.closest?.('button')&&!target.closest('.cs-scene'))return;
     settled=null;stopNow('已手动接管');
   };
+  const ownerChange=()=>{if(run&&reasons())leave()};
   const events=[[window,'blur',leave],[window,'offline',leave],[window,'pagehide',leave],[window,'pcp-pause',leave],
+    [window,'pcp-interrupt200',leave],[window,'pcp-owner',ownerChange],
     [document,'visibilitychange',visibility],[document,'pointerdown',manual],[document,'click',manual],[document,'keydown',key]];
   for(const [target,name,fn] of events)target.addEventListener(name,fn,true);
   view();
