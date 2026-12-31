@@ -4,7 +4,10 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
-|NIGHT775|夜间 次日 方块 糖厂 中断 顺序|chrome/grad-view403.js|tests/night689.test.cjs tests/night689.ui.cjs tests/night689-script.ui.cjs QA-NIGHT775.md|
+|SHOP760|商店 卖垃圾 分类 保留 价格 回执|chrome/game.js chrome/core.js|tests/shop760-native.ui.cjs tests/ug736-mechanics.official.cjs QA-SHOP760.md|
+|REG766|推币机 商店 报价 闪烁 地下 拖放 选队|chrome/push425.js chrome/game.js|tests/shop438.ui.cjs tests/slot479.ui.cjs tests/friends472.ui.cjs QA-REG766.md|
+|NPC759|交换 NPC 上架 预报 防闪 心愿|chrome/game.js chrome/app.js|tests/npc759-flicker.ui.cjs tests/npc759-app.ui.cjs tests/npc737.ui.cjs QA-NPC759.md|
+|FEED759|喂糖 橙线 黄线 红线 神奇糖 等级 预留 队伍 倒计时 悬浮条|chrome/game.js chrome/calc.js|tests/feed759.test.cjs tests/feed759.ui.cjs tests/feed759-installed.ui.cjs tests/vx648-team-redline.ui.cjs tests/feed714.ui.cjs QA-FEED759.md|
 |NIGHT689-Z|夜算 预计算 批量读取 经验 占用 糖厂 方块|chrome/game.js chrome/grad-view403.js|tests/night689-read.test.cjs tests/night689.test.cjs QA-NIGHT689-Z.md|
 |NIGHT689-Y|次日 预计算 夜间 升级 重复 进度 糖厂 方块 地下 对战塔|chrome/idle416.js chrome/grad-view403.js|tests/idle416.test.cjs tests/night689.test.cjs QA-NIGHT689-Y.md|
 |UG762|地下 双队 重排 候补 站位 晶洞 备选|chrome/compute.js chrome/calc.js chrome/core.js chrome/app.js chrome/game.js|tests/ug762-pairs.test.cjs tests/ug762-pairs.official.cjs tests/ug762-pairs.ui.cjs QA-UG762.md|
@@ -351,3 +354,6 @@
 - 运行版本取浏览器或已载入的脚本。解压版只重新载入已替换且版本更高的目录，脚本版在游戏页活动时检查。Firefox Nightly 的未签名包不保证浏览器自动安装。参见 [Firefox 更新](https://extensionworkshop.com/documentation/manage/updating-your-extension/)、[签名和分发](https://extensionworkshop.com/documentation/publish/signing-and-distribution-overview/)、[Chrome runtime](https://developer.chrome.com/docs/extensions/reference/api/runtime) 和 [脚本管理器元数据](https://www.tampermonkey.net/documentation.php#meta:updateURL)。
 - GAME761 · 游戏厅提速候选 f1fec1f1。双浏览器 0.6.401 合成测试通过，单次老虎机和弹珠台不重复扣款，耗时下降 6.4%–16.3%，未达 20% 目标。[QA-GAME761.md](../QA-GAME761.md)
 - REL82 · 6.5.82 候选 f841437a，合入 REG753、BLOC758、GAME761。详见 [QA-REL82.md](../QA-REL82.md)。
+- REL83 · 6.5.83 候选合入 UGFIX82、UG762、NIGHT689-Z、FEED759、NPC759、REG766、SHOP760。[QA-REL83.md](../QA-REL83.md)
+
+|NIGHT775-R|夜算 中断 糖厂 方块 继续 升级|chrome/grad-view403.js|tests/night689.test.cjs QA-NIGHT775.md|
