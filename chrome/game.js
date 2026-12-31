@@ -25681,7 +25681,7 @@ const now=Date.now();
   if(globalThis.PCPIdle416&&globalThis.PCGraduateView?.precompute416){
     const {create}=globalThis.PCPIdle416,view=globalThis.PCGraduateView;
     const store=B.storage.local,url=B.runtime.getURL('data/'),makeWorker=file=>createPCPWorker(file);
-    const resume={};
+    const resume={},nightBoxes689=new WeakMap();
     const cardsNight689=!!(view.warmNight689&&globalThis.PCF?.TYPES&&typeof CompressionStream==='function'&&typeof DecompressionStream==='function');
     const towerNight689=!!(globalThis.PCT?.report418&&PCPIdle416.nextTower689);
     const routeNight689=typeof idleUnder418!=='undefined'&&!!idleUnder418?.next;
@@ -25808,7 +25808,7 @@ const now=Date.now();
     });
     if(cardsNight689)jobs.push({
       kind:'night',overnight:true,
-      prepare:state=>state.nightReady?view.nightItem689(state.snap):null,
+      prepare:state=>state.nightReady?view.nightItem689(state.snap,Date.now(),nightBoxes689):null,
       async run(item,signal,valid){
         const bosses=item.jobs.bloc?(await loadDataOnce('bloc')).bosses:null;
         if(!valid())return false;

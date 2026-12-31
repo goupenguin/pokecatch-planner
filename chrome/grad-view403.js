@@ -51,10 +51,18 @@ function hash(text){
   for(let i=0;i<text.length;i++){a=Math.imul(a^text.charCodeAt(i),16777619);b=Math.imul(b,33)^text.charCodeAt(i)}
   return (a>>>0).toString(36)+'-'+(b>>>0).toString(36);
 }
-function signature(job,selected){
+function reserved689(mons,links){
+  const reserved=[];
+  for(const m of mons){
+    if(links&&m.link89)links.push(m.u);
+    if(m.td||m.protected||m.pickType735)reserved.push(m.pickType735?[m.u,m.td,!!m.protected,true]:[m.u,m.td,!!m.protected]);
+  }
+  return reserved;
+}
+function signature(job,selected,reserved){
   const {snap:s,kind:k,day,arg,taste,used,left,held}=job;
   return hash(JSON.stringify([k==='bloc'?'moves565':'g565',!!job.includeFuture,G.PCP.eventSignature(s,k,selected,day),k,day,arg,taste,used,left,held,selected===undefined?s.eventTeams?.[k]:selected,
-    k==='candy'?s.candy?.last?.at:[s.bloc?.last?.at,s.bloc?.last?.team],s.story?.badges,s.story?.unlocked,s.under?.slots?.map(x=>x.mons),s.mons.filter(m=>m.td||m.protected||m.pickType735).map(m=>m.pickType735?[m.u,m.td,!!m.protected,true]:[m.u,m.td,!!m.protected])]));
+    k==='candy'?s.candy?.last?.at:[s.bloc?.last?.at,s.bloc?.last?.team],s.story?.badges,s.story?.unlocked,s.under?.slots?.map(x=>x.mons),reserved??reserved689(s.mons)]));
 }
 // The published ranking compares completed builds. Inventory must never decide the result.
 function best406(rows,candy=false){
@@ -1398,9 +1406,10 @@ async function packTrials689(job,partial){
     if(data.length<=65536)return {scope:trialScope689(job),data};
   }catch(err){swallow403('grad.night.pack',err)}
 }
-function nightItem689(snap,now=Date.now()){
+function nightItem689(snap,now=Date.now(),boxes){
   const source=PCP.ugDate(now),reset=PCP.resetAt479(now,source),day=PCP.ugDate(reset);
-  if(!source||!Number.isFinite(reset)||!day||!PCP.ugOwner(snap)||snap.lockOnly||!snap.mons?.length)return;
+  const owner=PCP.ugOwner(snap);
+  if(!source||!Number.isFinite(reset)||!day||!owner||snap.lockOnly||snap.linkSide==='to'||!snap.mons?.length)return;
   const jobs={};
   for(const kind of ['candy','bloc']){
     const ev=PCP.eventDaily(snap,kind,reset,day);
@@ -1409,7 +1418,21 @@ function nightItem689(snap,now=Date.now()){
     jobs[kind]={t:'run',invest:true,kind,day,snap,used:0,left:ev.left,held,night689:source};
   }
   if(!jobs.candy&&!jobs.bloc)return;
-  return {reset,day,jobs,key:day+'|'+Object.values(jobs).map(j=>signature(j)).join('|')};
+  // Scope controls whether the batch may continue, never a cache hit.
+  // Only the idle queue supplies immutable worker snapshots. A verified
+  // XP-only patch shares a token. Never retain the roster or the activity.
+  const box=boxes&&PCP.quickBox693(snap.mons);
+  let flags=box&&boxes.get(box);
+  if(!flags){
+    const links=[];
+    flags={reserved:reserved689(snap.mons,links),links};
+    if(box)boxes.set(box,flags);
+  }
+  const {reserved,links}=flags,list=Object.values(jobs);
+  const nightScope689=JSON.stringify([owner,day,reset,!!snap.client640,snap.god736?.bonus,snap.linkSide,
+    list.map(j=>[j.kind,j.left,j.held,snap.eventTeams?.[j.kind]]),snap.under?.slots?.map(x=>x.mons),reserved,
+    links]);
+  return {reset,day,jobs,reserved,nightScope689,key:day+'|'+list.map(j=>signature(j,undefined,reserved)).join('|')};
 }
 function nightCases689(item,bosses){
   const {candy,bloc}=item.jobs,all=[];
@@ -1431,19 +1454,34 @@ async function warmNight689(item,{store,makeWorker,url,signal,valid,resume,bosse
   const idle=G.PCPIdle416,workers=workers644(makeWorker);
   rest??=idle.nightPace689(signal);
   const check=()=>{if(signal.aborted||!valid()||Date.now()>=item.reset)throw Error('night expired')};
-  let computed=0,failed=0,advice,sent;
+  let computed=0,failed=0,advice,sent,active;
   try{
     const cases=nightCases689(item,bosses);
-    if(item.jobs.bloc){
-      advice=advice689(item.jobs.bloc);
-      const cached=(await store.get(advice.name))?.[advice.name];
-      if(cached?.id===advice.id&&cached.data)advice.ready=true;
-    }
-    for(const job of cases){
+    let page,end=0,single=false;
+    for(const [index,{kind,arg,taste}] of cases.entries()){
       check();
+      const current=valid.item||item;
+      if(current.key!==active?.key){
+        end=0;
+        active=current;
+        if(active.jobs.bloc){
+          advice=advice689(active.jobs.bloc);
+          const cached=(await store.get(advice.name))?.[advice.name];
+          if(cached?.id===advice.id&&cached.data)advice.ready=true;
+          check();
+        }
+      }
+      const job={...active.jobs[kind],arg,taste};
       try{
-        const key=signature(job)+'|',slot=nightSlot689(job),id=nightKey689(job,key);
-        const old=(await store.get(slot))?.[slot];
+        const key=signature(job,undefined,active.reserved)+'|',slot=nightSlot689(job),id=nightKey689(job,key);
+        // Only read the next group of compressed cards. Keep all per-card
+        // checks and writes independent, including after a failed batch.
+        if(!single&&index>=end){
+          const keys=cases.slice(index,index+12).map(nightSlot689);
+          try{page=await store.get(keys);end=index+keys.length}
+          catch(err){check();single=true;swallow403('grad.night.read',err)}
+        }
+        const old=(single?await store.get(slot):page)?.[slot];
         check();
         if(old?.id===id&&old.data&&(job.kind!=='bloc'||advice.ready))continue;
         // At most one unfinished comparison per game tab. Reuse its exact
@@ -1458,12 +1496,11 @@ async function warmNight689(item,{store,makeWorker,url,signal,valid,resume,bosse
           partial=resume.night={id,scope,rows,used:new Set()};
         }
         if(!partial.res){
-          // This pass owns the worker. Bind it to the exact snapshot and
-          // day once; only the individual event inputs change thereafter.
+          // Send a new box only after the snapshot's inputs really change.
           const prior=!candy&&await readBloc752(job,old);
           check();
           const m={...job,base:url,graduate403:true,picks:[],deep:false,advice689:!advice?.ready,
-            nightKey689:item.key,snap:sent===job.snap?undefined:job.snap};
+            nightKey689:active.key,snap:sent===active.key?undefined:job.snap};
           if(!candy)m.rank752=prior?.key||'';
           const data=await idle.execute(workers.search,'evtworker.js',m,signal,null,true);
           check();
@@ -1472,7 +1509,7 @@ async function warmNight689(item,{store,makeWorker,url,signal,valid,resume,bosse
             if(!prior||prior.key!==data.rank752)throw Error('night comparison');
             data.res=prior.res;
           }
-          sent=job.snap;
+          sent=active.key;
           partial.rank752=data.rank752;
           partial.res=data.res;partial.summary=data.summary689;
           await rest();

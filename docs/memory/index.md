@@ -4,6 +4,8 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|NIGHT689-Z|夜算 预计算 批量读取 经验 占用 糖厂 方块|chrome/game.js chrome/grad-view403.js|tests/night689-read.test.cjs tests/night689.test.cjs QA-NIGHT689-Z.md|
+|NIGHT689-Y|次日 预计算 夜间 升级 重复 进度 糖厂 方块 地下 对战塔|chrome/idle416.js chrome/grad-view403.js|tests/idle416.test.cjs tests/night689.test.cjs QA-NIGHT689-Y.md|
 |UG762|地下 双队 重排 候补 站位 晶洞 备选|chrome/compute.js chrome/calc.js chrome/core.js chrome/app.js chrome/game.js|tests/ug762-pairs.test.cjs tests/ug762-pairs.official.cjs tests/ug762-pairs.ui.cjs QA-UG762.md|
 |BLOC758|能量方块 回放 寄养 培育屋 帮手 警告 缺员 动画|chrome/game.js chrome/core.js|tests/bloc758.official.cjs tests/bloc758.ui.cjs tests/pen734.ui.cjs tests/pen731-guard.ui.cjs QA-BLOC758.md|
 |REG753 REG755 REG756 REG757|测试 目标 页签 返回章节 读档 挂机 能耗 营地|chrome/game.js chrome/app.js|tests/return452.ui.cjs tests/away685.ui.cjs tests/vx637-camp.test.cjs tests/heat515.ui.cjs tests/vx640-goals.ui.cjs tests/pages443.ui.cjs tests/save466.test.cjs QA-REG753.md|
