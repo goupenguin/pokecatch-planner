@@ -7851,6 +7851,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
   let POS=null,miniT=0,dragged=false;let MINI=false;try{MINI=localStorage.getItem('pcpHudMini')==='1'}catch(err){swallow588('hud.mini',err)}
   // The large idle panel covers the activity grid on touch screens.
   // Reuse the same clock for this visit without rewriting saved preferences.
+  const dockScreens694=['screen-team','screen-trade','screen-pension','screen-underground','screen-shop','screen-casino'];
   let raidView416=false,priorMini416=false,hudPage418='';
   function setMini(on,temporary=false){
     const expanding=MINI&&!on;
@@ -7925,7 +7926,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
       if(gap&&gap.width>=w&&gap.top>=h/2)
         return FDC=limit(Math.round(gap.left+(gap.width-w)/2),Math.round(gap.top-h/2));
       const edge=bar?.getBoundingClientRect().bottom;
-      if((hudPage418==='screen-team'||hudPage418==='screen-trade'||hudPage418==='screen-pension'||hudPage418==='screen-underground'||hudPage418==='screen-shop')&&edge>0&&edge<innerHeight/3)
+      if(dockScreens694.includes(hudPage418)&&edge>0&&edge<innerHeight/3)
         return FDC={...limit(Math.round((innerWidth-w)/2),Math.ceil(edge)),reserve:h+4};
       if(innerWidth<=640&&edge>0&&edge<innerHeight/3&&h<=38)
         return FDC=limit(8,Math.ceil(edge));
@@ -8229,7 +8230,7 @@ stGet('pcpOpenOnLoad').then(o=>{if(o.pcpOpenOnLoad&&Date.now()-o.pcpOpenOnLoad<2
 [data-pcp=minbar][data-mode]:not(.mini){border-color:rgba(128,158,255,.28)!important;
   background:linear-gradient(180deg,rgba(26,33,56,var(--pcp-op,.86)),rgba(20,25,43,var(--pcp-op,.86)))!important}
 [data-pcp=minbar][data-mode].mini{border-color:rgba(128,158,255,.28)!important;background:linear-gradient(135deg,#1c2440,#12172a)!important}
-body[data-pcp-dock694] :is(#screen-team,#screen-trade,#screen-pension,#screen-underground,#screen-shop).active::before{display:block;content:"";height:var(--pcp-gap694);position:sticky;top:var(--topbar-h,0px);background:var(--bg);z-index:29}
+body[data-pcp-dock694] :is(#${dockScreens694.join(',#')}).active::before{display:block;content:"";height:var(--pcp-gap694);position:sticky;top:var(--topbar-h,0px);background:var(--bg);z-index:29}
 #toasts[style*="--pcp-note734"]{top:var(--pcp-note734)}
 body[data-pcp-dock694] #screen-trade.active #trade-root>.ot-headonly{margin-top:0}
 body[data-pcp-dock694] #screen-trade.active :is(button,input,select,summary){scroll-margin-top:calc(var(--topbar-h,56px) + var(--pcp-gap694))}

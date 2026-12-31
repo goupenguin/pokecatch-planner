@@ -86,7 +86,22 @@ async function check(browser,width){
       await page.setViewportSize({width:390,height:844});await settle(page);
       await snapshots('rotate back',[...top,...controls]);
     }
-    console.log('PASS HUD694',engine,width,'quick, sticky, search, restore, 16 saves no style writes');
+    // A narrow top bar moves the mini HUD below the bar. It needs a
+    // reserved strip on every game-centre tab, including the first paint.
+    await page.evaluate(()=>{
+      real440.Game.S.adv.badges.push('Maître Kalos');
+      if(real440.CoinPusher3D)real440.CoinPusher3D.webgl=()=>false;
+      real440.Game.save();scrollTo(0,0);visit515('casino');
+    });
+    await page.locator('#cs-name').waitFor({state:'visible'});
+    for(const tab of ['slots','pachi','push','shop']){
+      const btn=page.locator('[data-cs-tab="'+tab+'"]');
+      await btn.tap();await settle(page);
+      await snapshots('casino '+tab,[...top,'#screen-casino .map-head','#cs-name','#cs-sum','#screen-casino .cs-tabs button']);
+      assert.equal(await page.locator('#screen-casino').getAttribute('data-tab'),tab);
+    }
+    await shot('casino');
+    console.log('PASS HUD694',engine,width,'quick, sticky, search, restore, casino tabs, 16 saves no style writes');
   });
 }
 (async()=>{
