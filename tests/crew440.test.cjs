@@ -34,6 +34,9 @@ const run=vm.runInNewContext('(async()=>{'+take('const settle214=target.startsWi
     '(friend472,team,keep=false)=>{'+guard.slice(guard.indexOf('const byFriend='),guard.indexOf('    try{'))+'return check}',ctx);
   ctx.check=makeCheck();
   const uid='f:demo:one',day='2026-12-25';
+  const core={};core.window=core.self=core;
+  vm.runInNewContext(fs.readFileSync('chrome/core.js','utf8'),core);
+  ctx.PCP.lendDayState773=core.PCP.lendDayState773;
   ctx.PCP.inputHash=u=>u;ctx.PCP.ugDate=()=>day;
   const checkLoan=makeCheck({day,local:new Map()},[{u:uid,borrowed:true}]);
   const read=ctx.arReadSave;

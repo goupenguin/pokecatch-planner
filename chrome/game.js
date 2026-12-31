@@ -13152,13 +13152,12 @@ function friendCard472(cell,offers){
 function friendOffers677(){
   const offers=new Map();
   try{
+    const list=cloudLiveList566();
+    if(!list)return offers;
     const root=globalThis.window?.wrappedJSObject||globalThis.window;
-    const list=root?.Cloud?.friends?.loaded&&Array.isArray(root.Cloud.friends.list)?root.Cloud.friends.list:
-      (freshBridge570()?bridgeFriends570.list:null);
-    const trainer=root?.Game?.S?.trainer;
-    if(trainer&&bridgeOwner570()!==PCP.ugOwner({seed:{since:trainer.since??'',id:trainer.id??''}}))return offers;
-    for(const f of list||[])if(f?.status==='accepted'&&Array.isArray(f.lend)){
-      for(const o of f.lend)if(o?.u!=null)offers.set('f:'+f.uid+':'+o.u,o);
+    const day=PCP.ugDate(typeof root?.Game?.time==='function'?root.Game.time():Date.now());
+    for(const f of list)if(f?.status==='accepted'&&f.uid!=null&&String(f.uid)&&Array.isArray(f.lend)){
+      for(const o of PCP.friendLendNow773(f.lend,day))if(o?.u!=null&&String(o.u))offers.set('f:'+f.uid+':'+o.u,o);
     }
   }catch(_){offers.clear()}
   return offers;
@@ -13184,13 +13183,15 @@ function localFriends662(owner,kind){
   if(kind==='directory'){
     if(!me||!refresh)return unavailable;
     const friends=[],loan=saveObject?.ugLend440,day=PCP.ugDate();
+    const loanState=loan?PCP.lendDayState773(loan,day,true):null;
     // Only a manual directory read reaches this branch. The isolated content
     // script already checked both the active trainer and this exact save.
     let fl;
-    if(loan?.day===day&&loan.counts)try{
+    if(loanState&&!loanState.missing)try{
       const source=JSON.parse(saveRaw);
-      if(source.fl?.day===day&&source.fl.used&&typeof source.fl.used==='object'&&
-         !Array.isArray(source.fl.used)&&PCP.ugOwner({seed:source.trainer})===owner)fl=source.fl;
+      const usedOk=loanState.rolled?source.fl?.used==null||typeof source.fl.used==='object'&&!Array.isArray(source.fl.used):
+        source.fl?.used&&typeof source.fl.used==='object'&&!Array.isArray(source.fl.used);
+      if(source.fl?.day===loan.day&&usedOk&&PCP.ugOwner({seed:source.trainer})===owner)fl=source.fl;
     }catch(_){/* Unavailable details remain unknown. */}
     for(const el of panel.querySelectorAll('.fr-row[data-fr-open]')){
       const id=el.dataset.frOpen,level=el.querySelector('.fr-fl .fg-hb span')?.textContent?.trim();
@@ -13200,23 +13201,28 @@ function localFriends662(owner,kind){
       const tier=+level,pts=pair?+pair[1]:null,nextPts=pair?Math.max(0,+pair[2]-pts):null;
       const group=PCP.inputHash(id);
       friends.push({name,group,tier,pts,nextPts,lendCount:null,
-        ...(fl?{today746:{day,used:Math.min(3,loan.counts[group]||0),
-          under:fl.under&&typeof fl.under==='object'&&!Array.isArray(fl.under)?!!fl.under[id]:null,
-          raid:[0,1,false,true].includes(fl.raid)?!!fl.raid:null}}:{})});
+        ...(fl?{today746:{day,used:loanState.rolled?0:Math.min(3,loanState.counts[group]||0),
+          under:loanState.rolled?false:fl.under&&typeof fl.under==='object'&&!Array.isArray(fl.under)?!!fl.under[id]:null,
+          raid:loanState.rolled?false:[0,1,false,true].includes(fl.raid)?!!fl.raid:null}}:{})});
     }
     return {ok:true,owner,friends,visibleOnly:true,nextIn};
   }
   const box=document.querySelector('#evt-pick.open #evt-lend:not([hidden])');
   if(kind!=='cards'||!box||box.closest('[hidden],[inert]')||!box.querySelector('.evt-lend-grid'))return unavailable;
   const cards=[],day=PCP.ugDate(),seen=new Set(),offers=friendOffers677();
+  const flState=PCP.lendDayState773(snap.ugLend440,day,true);
+  if(!flState)return unavailable;
   for(const cell of box.querySelectorAll('.evt-lend-grid .pc-cell[data-uid]')){
     const row=friendCard472(cell,offers);
-    if(!row||!Number.isInteger(row.i)||row.i<1||!Number.isInteger(row.l)||row.l<1||row.l>100||
-        row.r<0||!canBorrow472(row.uid,snap.ugLend440,day)||seen.has(row.uid))continue;
+    const from=row?.uid?.match(/^f:([^:\s]+):[^:\s]+$/)?.[1];
+    const hash=from?PCP.inputHash(row.uid):'';
+    const group=from?PCP.inputHash(from):'';
+    if(!from||!Number.isInteger(row.i)||row.i<1||!Number.isInteger(row.l)||row.l<1||row.l>100||
+        row.r<0||flState.used[hash]||flState.counts[group]>=3||seen.has(row.uid))continue;
     seen.add(row.uid);
-    const hash=PCP.inputHash(row.uid),old=snap.ugLend440?.copies?.[hash];
+    const old=flState.copies[hash];
     const sb=row.sb??(sameFriend472(row,old)?old.sb:undefined);
-    cards.push({key:'live:'+hash,group:PCP.inputHash(row.uid.split(':')[1]),i:row.i,l:row.l,r:row.r,
+    cards.push({key:'live:'+hash,group,i:row.i,l:row.l,r:row.r,
       s:row.s,sb:sb??10,...(row.taste?{taste:row.taste}:{}),tier:row.tier,bonus:[0,3,6,10,15][row.tier],visibleOnly:true,...(row.s&&sb==null?{unknownSb:true}:{})});
   }
   return {ok:true,owner,cards,visibleOnly:true,nextIn};
@@ -13227,21 +13233,26 @@ function friendSlots472(pk){
 function cloudFriendTier555(from,friend=null,context=null){
   if(!from)return -1;
   try{
+    if(globalThis.navigator?.onLine===false||globalThis.window?.ONLINE===0)return -1;
     const root=globalThis.window?.wrappedJSObject||globalThis.window;
-    const live=root?.Cloud?.friends?.loaded;
+    const fr=root?.Cloud?.friends,live=fr?.loaded===true;
+    if(live){
+      const t=root?.Game?.S?.trainer,owner=typeof bridgeOwner570==='function'?bridgeOwner570():null;
+      if(owner&&(root?.Game?.S&&(!t||!(t.since!=null&&t.since!==''||t.id!=null&&t.id!==''))||
+         t&&PCP.ugOwner({seed:{since:t.since??'',id:t.id??''}})!==owner))return -1;
+    }
     if(!friend){
-      const list=live?root.Cloud.friends.list:freshBridge570()?bridgeFriends570.list:null;
+      if(fr&&!live)return -1;
+      const list=live?fr.list:typeof freshBridge570==='function'&&freshBridge570()?bridgeFriends570.list:null;
       friend=list&&Array.from(list).find(x=>x?.status==='accepted'&&String(x.uid)===from);
     }
     if(!friend||friend.status!=='accepted'||String(friend.uid)!==from)return -1;
     if(!live&&Number.isInteger(friend.tier570)&&friend.tier570>=0&&friend.tier570<=4)return friend.tier570;
-    if(!Number.isFinite(+friend.pts))return -1;
     const levels=context?.levels||Array.from(root?.CONFIG?.FRIENDS?.LEVELS||friend.levels570||[1,15,40,80],Number);
     const fp=context?context.points():root?.Game?.S?root.Game.S.fl?.fp:
       typeof rawSave==='function'&&JSON.parse(rawSave()||'null')?.fl?.fp;
-    const points=pair=>friend.since&&Array.isArray(pair)&&pair[1]===friend.since&&Number.isFinite(+pair[0])?+pair[0]:0;
-    const total=+friend.pts+points(fp?.[from])+points(friend.fpIn);
-    return levels.filter(x=>total>=x).length;
+    const info=PCP.friendTier773(friend,fp,levels,root?.FriendGifts?.level);
+    return info?info.tier:-1;
   }catch(_){return -1}
 }
 function friendRows472(pk){
@@ -13285,14 +13296,20 @@ function sameFriend472(a,b,complete=false){
     (!a.taste||!b.taste||JSON.stringify(PCP.battleTaste403(a.taste))===JSON.stringify(PCP.battleTaste403(b.taste)));
 }
 function canBorrow472(uid,fl,day){
-  const from=uid.match(/^f:([^:\s]+):[^:\s]+$/)?.[1];
-  return !!from&&(!fl||fl.day===day&&!fl.used?.[PCP.inputHash(uid)]&&!(fl.counts?.[PCP.inputHash(from)]>=3));
+  const from=String(uid??'').match(/^f:([^:\s]+):[^:\s]+$/)?.[1];
+  if(!from)return false;
+  const state=PCP.lendDayState773(fl,day,false);
+  return !!state&&!state.used[PCP.inputHash(String(uid))]&&!(state.counts[PCP.inputHash(from)]>=3);
 }
-function verifyOffer472(list,m){
-  const [,from,id]=m.u.split(':');
-  const offer=list?.find(f=>f.status==='accepted'&&String(f.uid)===from)?.lend?.find(o=>String(o.u)===id);
+function verifyOffer472(list,m,day){
+  const [,from,id]=String(m?.u||'').split(':');
+  const root=globalThis.window?.wrappedJSObject||globalThis.window;
+  const targetDay=day||PCP.ugDate(typeof root?.Game?.time==='function'?root.Game.time():Date.now());
+  const friend=from&&id&&Array.isArray(list)?list.find(f=>f?.status==='accepted'&&String(f.uid)===from):null;
+  const lend=friend?PCP.friendLendNow773(friend.lend,targetDay):[];
+  const offer=lend.find(o=>String(o.u)===id);
   const offerSb=offer?.shiny&&offer.sb!=null&&Number.isFinite(+offer.sb)&&+offer.sb>=0?Math.min(20,Math.floor(+offer.sb)):undefined;
-  if(!offer||offer.id!==m.i||offer.level!==m.l||(offer.rank||0)!==m.r||!!offer.shiny!==!!m.s||
+  if(!offer||+offer.id!==m.i||+offer.level!==m.l||(+(offer.rank)||0)!==m.r||!!offer.shiny!==!!m.s||
      m.sb!=null&&offerSb!=null&&offerSb!==m.sb||
      m.taste&&offer.taste&&JSON.stringify(PCP.battleTaste403(m.taste))!==JSON.stringify(PCP.battleTaste403(offer.taste)))
     throw Error('好友借用状态已变化');
@@ -13344,14 +13361,12 @@ async function refreshFriendBridge570(force=false,deadline=Date.now()+rosterWait
 }
 function cloudLiveList566(){
   try{
-    if(navigator.onLine===false||globalThis.window?.ONLINE===0)return null;
+    if(globalThis.navigator?.onLine===false||globalThis.window?.ONLINE===0)return null;
     const root=globalThis.window?.wrappedJSObject||globalThis.window;
-    const fr=root?.Cloud?.friends;
-    if(fr){
-      const t=root.Game?.S?.trainer,owner=bridgeOwner570();
-      if(t&&owner&&PCP.ugOwner({seed:{since:t.since??'',id:t.id??''}})!==owner)return null;
-      return fr.loaded&&Array.isArray(fr.list)&&(root.Cloud?.user||fr.isTest)?fr.list:null;
-    }
+    const fr=root?.Cloud?.friends,t=root?.Game?.S?.trainer,owner=bridgeOwner570();
+    if(!owner||root?.Game?.S&&(!t||!(t.since!=null&&t.since!==''||t.id!=null&&t.id!==''))||
+       t&&PCP.ugOwner({seed:t})!==owner)return null;
+    if(fr)return fr.loaded===true&&Array.isArray(fr.list)&&(root.Cloud?.user||fr.isTest)?fr.list:null;
     return freshBridge570()?bridgeFriends570.list:null;
   }catch(err){swallow588('friend.list',err);return null}
 }
@@ -13399,30 +13414,31 @@ async function readRoster709(valid,deadline,canUseDom=false){
   return null;
 }
 function rosterDone709(status){return status==='ready'||status==='empty'}
-function cloudRead566(list,snap,bays,day){
+function cloudRead566(list,snap,bays,day,allowRollover=true){
   if(!Array.isArray(list))return null;
-  const fl=snap.ugLend440;
-  if(fl&&fl.day!==day)throw Error('好友记录换日，等待游戏同步');
+  const fl=snap.ugLend440,flState=PCP.lendDayState773(fl,day,allowRollover);
+  if(!flState)throw Error('好友记录换日，等待游戏同步');
   const allCards=[],byUid=new Map(),root=globalThis.window?.wrappedJSObject||globalThis.window;
   let points;
   const context={levels:Array.from(root?.CONFIG?.FRIENDS?.LEVELS||list[0]?.levels570||[1,15,40,80],Number),
     points:()=>points??=((root?.Game?.S??(typeof rawSave==='function'&&JSON.parse(rawSave()||'null')))?.fl?.fp||{})};
   for(const f of Array.from(list)){
-    if(!f||f.status!=='accepted')continue;
-    const lend=f.lend?Array.from(f.lend):[];
+    if(!f||f.status!=='accepted'||f.uid==null||!String(f.uid))continue;
+    const lend=PCP.friendLendNow773(f.lend,day);
     if(!lend.length)continue;
     const from=String(f.uid),tier=cloudFriendTier555(from,f,context);
     if(tier<0)return null;
     const bonus=[0,3,6,10,15][tier];
     for(const o of lend){
-      if(!o||o.u==null||!Number.isInteger(+o.id)||!Number.isInteger(+o.level))continue;
+      if(!o||o.u==null||!String(o.u)||!Number.isInteger(+o.id)||+o.id<1||
+         !Number.isInteger(+o.level)||+o.level<1||+o.level>100)continue;
       const uid='f:'+from+':'+o.u;
       if(byUid.has(uid))return null;
       if(root?.Game?.isLegend?.(+o.id)||root?.FriendLend?.regionOk?.(+o.id)===false)continue;
-      const s=+!!o.shiny;
+      const s=+!!o.shiny,r=Number.isInteger(+o.rank)&&+o.rank>=0&&+o.rank<=5?+o.rank:0;
       const sb=s&&o.sb!=null&&Number.isFinite(+o.sb)&&+o.sb>=0?Math.min(20,Math.floor(+o.sb)):undefined;
       const taste=PCP.loanTaste677(o.taste);
-      const card={uid,i:+o.id,l:+o.level,r:+o.rank||0,s,...(sb!==undefined?{sb}:{}),...(taste?{taste}:{}),tier,bonus};
+      const card={uid,i:+o.id,l:+o.level,r,s,...(sb!==undefined?{sb}:{}),...(taste?{taste}:{}),tier,bonus};
       allCards.push(card);
       byUid.set(uid,card);
     }
@@ -13432,7 +13448,7 @@ function cloudRead566(list,snap,bays,day){
     const cur=snap.eventTeams?.['under:'+bay]||[];
     for(const uid of cur){
       if(!String(uid).startsWith('f:'))continue;
-      const c=byUid.get(String(uid)),copy=fl?.copies?.[PCP.inputHash(String(uid))];
+      const c=byUid.get(String(uid)),copy=flState.copies[PCP.inputHash(String(uid))];
       if(!c||!copy||!sameFriend472(c,copy,true))continue;
       witness.set(String(uid),{bay,i:c.i,l:c.l,r:c.r,s:c.s,bonus:c.bonus});
     }
@@ -13443,7 +13459,7 @@ function cloudRead566(list,snap,bays,day){
     for(const c of allCards){
       const selected=curSet.has(c.uid);
       if(selected){
-        const copy=fl?.copies?.[PCP.inputHash(c.uid)];
+        const copy=flState.copies[PCP.inputHash(c.uid)];
         if(!copy||!sameFriend472(c,copy,true))
           throw Error('原队借宠或加成已变化，停止派遣');
       }
@@ -13456,7 +13472,7 @@ function cloudRead566(list,snap,bays,day){
 verifyLoansMem566=(held,snap,day)=>{
   const list=cloudLiveList566();
   if(!list)return false;
-  const mem=cloudRead566(list,snap,held.map(r=>r.bay),day);
+  const mem=cloudRead566(list,snap,held.map(r=>r.bay),day,false);
   if(!mem)return false;
   const fl=snap.ugLend440;
   for(const r of held){
@@ -15538,12 +15554,12 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     }
     return JSON.stringify(rows.sort());
   }
-  function matchesLoans740(guests,list,bonus){
+  function matchesLoans740(guests,list,bonus,day){
     for(const m of guests){
       const from=m.u.split(':')[1],f=list.find(x=>x?.status==='accepted'&&String(x.uid)===from);
       if(!f)return false;
       let offer;
-      try{offer=verifyOffer472([f],m)}catch(_){return false}
+      try{offer=verifyOffer472([f],m,day)}catch(_){return false}
       // Only split raids and underground use a numerical friendship bonus.
       // A retained story boss slot instead shows +1 friendship point.
       const tier=bonus?cloudFriendTier555(from,f):-1;
@@ -15566,7 +15582,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       a.text='请核对借宠 · 保留原队';
       if(!paused&&!pureAFK&&visible(pk))showFriend472(a);
     };
-    if(list&&!matchesLoans740(guests,list,bonus)){expire();return}
+    if(list&&!matchesLoans740(guests,list,bonus,a.day)){expire();return}
     // Read the decoded receipt, never the box or raw JSON. Reuse the keys on
     // subsequent saves and include all guests from the same lender in its cap.
     const claims=guests.map(m=>({m,key:PCP.inputHash(m.u),count:guests.filter(x=>x.group===m.group).length}));
@@ -15605,7 +15621,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
           const latest=await refreshFriendBridge570(true);
           if(!current()||!validEntry411(s)||!a.matches())return;
           if(again)continue;
-          if(latest?!matchesLoans740(guests,latest,bonus):known||lenderRows740(pk,groups)!==rows)expire();
+          if(latest?!matchesLoans740(guests,latest,bonus,a.day):known||lenderRows740(pk,groups)!==rows)expire();
         }while(again);
       }finally{checking=false}
     };
@@ -15692,7 +15708,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     }
     const inspect=(s,rows)=>{
       const fl=s.ugLend440;
-      if(fl&&fl.day!==day)throw Error('好友记录换日，等待游戏同步');
+      if(!PCP.lendDayState773(fl,day,false))throw Error('好友记录换日，等待游戏同步');
       const offers=PCP.lendOffers472(s,target,fl,rows,current,sp,day);
       const byKey=new Map(rows.map(x=>[anon507(x.uid),x.uid])),local=new Map();
       for(const m of offers){
@@ -15795,7 +15811,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     const origAll=new Set(Object.values(job.original535).flat().map(String));
     const inspectRow=(s,r,cardRows,current)=>{
       const target='under:'+r.bay,fl=s.ugLend440;
-      if(fl&&fl.day!==day)throw Error('好友记录换日，等待游戏同步');
+      if(!PCP.lendDayState773(fl,day,false))throw Error('好友记录换日，等待游戏同步');
       const others=rows.filter(p=>p!==r),reserved=new Set(others.flatMap(p=>p.team.map(String)));
       const pending=new Map();
       for(const p of others)if(p.guest){
@@ -15830,7 +15846,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       if(!memList0&&Date.now()>=rosterDeadline)throw Error('好友列表未加载完成，保留原队。请重试');
       if(!baseValid()||day!==PCP.ugDate()||job.owner!==bridgeOwner570())throw Error('地下配队已中断');
       if(navigator.onLine===false||window.ONLINE===0)throw Error('当前离线，无法核对好友，保留原队。请重试');
-      let mem0=memList0?cloudRead566(memList0,snap0,rows.map(r=>r.bay),day):null;
+      let mem0=memList0?cloudRead566(memList0,snap0,rows.map(r=>r.bay),day,false):null;
       let rawDomRows=null;
       if(mem0){
         memMode=true;witness=mem0.witness;
@@ -15940,7 +15956,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       let memAfter=null,rawAfter=null,witnessAfter=witness;
       if(memMode){
         const listAfter=cloudLiveList566()||await refreshFriendBridge570(true);
-        memAfter=listAfter?cloudRead566(listAfter,live,rows.map(r=>r.bay),day):null;
+        memAfter=listAfter?cloudRead566(listAfter,live,rows.map(r=>r.bay),day,false):null;
         if(!memAfter)throw Error('好友列表状态已变化，请重新配队');
         witnessAfter=memAfter.witness;
       }else if(openPk&&!domDisabled){
@@ -16046,7 +16062,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
           if(!same(current,probe.current)||probe.state!==context(curSnap))throw Error('好友次数或可用队员已变化，请重新配队');
           if(pick535.cmp){
             if(memMode){
-              const mList=cloudLiveList566()||await refreshFriendBridge570(true),mLive=mList?cloudRead566(mList,curSnap,rows.map(x=>x.bay),day):null;
+              const mList=cloudLiveList566()||await refreshFriendBridge570(true),mLive=mList?cloudRead566(mList,curSnap,rows.map(x=>x.bay),day,false):null;
               if(!mLive)throw Error('好友列表状态已变化，请重新配队');
               const guestObj=probe.local.get(pick535.cmp.offer);
               if(!guestObj||!PCP.heldMatch535(mLive.witness,r.bay,guestObj)||!canBorrow472(guestObj.u,curSnap.ugLend440,day))
@@ -16082,7 +16098,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
           let liveLocal=probe.local;
           if(!domDisabled){
             if(memMode){
-              const mList=cloudLiveList566()||await refreshFriendBridge570(true),mLive=mList?cloudRead566(mList,liveSnap,rows.map(x=>x.bay),day):null;
+              const mList=cloudLiveList566()||await refreshFriendBridge570(true),mLive=mList?cloudRead566(mList,liveSnap,rows.map(x=>x.bay),day,false):null;
               if(!mLive)throw Error('好友列表状态已变化，请重新配队');
               const liveInf=inspectRow(liveSnap,r,mLive.rowsFor(pkSlots),pkSlots);
               checkOffersFresh(liveInf.offers);
@@ -16226,20 +16242,20 @@ function ugGain514(cmp,goal,planned=false,detail=false){
            PCP.ugRoster(snap0,day).stamp()!==offer.stamp)throw Error('stale');
         const mem=cloudRead566(liveList,snap0,rows.map(r=>r.bay),day);
         if(!mem||offerSig689(offer,snap0,mem)!==sig)throw Error('changed');
-        const fl=snap0.ugLend440;
-        if(fl&&fl.day!==day)throw Error('day');
+        const fl=snap0.ugLend440,flState0=PCP.lendDayState773(fl,day,true);
+        if(!flState0)throw Error('day');
         const deadline=Date.now()+14000,view0=friendView507(snap0,anon507);
         const ver=B.runtime.getManifest().version,baseUrl=B.runtime.getURL('data/');
         const bayInfos=[],missed=[],cached=new Map();
         const origAll=new Set(rows.flatMap(r=>(snap0.eventTeams?.['under:'+r.bay]||[]).map(String)));
         const inspectRow=(s,r,cardRows,cur)=>{
-          const target='under:'+r.bay,fl0=s.ugLend440;
+          const target='under:'+r.bay,fl0=s.ugLend440,counts0=PCP.lendDayState773(fl0,day,true)?.counts;
           const others=rows.filter(p=>p!==r),reserved=new Set(others.flatMap(p=>p.team.map(String)));
           const offers0=PCP.lendOffers472(s,target,fl0,cardRows,cur,sp,day);
           const byKey=new Map(cardRows.map(x=>[anon507(x.uid),x.uid])),local=new Map();
           for(const m of offers0){
             const u=byKey.get(m.u),from=u?.split(':')[1];
-            if(!from||reserved.has(u)||(fl0?.counts?.[PCP.inputHash(from)]||0)>=3)continue;
+            if(!from||reserved.has(u)||(counts0?.[PCP.inputHash(from)]||0)>=3)continue;
             local.set(m.u,{...m,u});
           }
           return {offers:offers0.filter(m=>local.has(m.u)),local,reserved};
@@ -16292,7 +16308,8 @@ function ugGain514(cmp,goal,planned=false,detail=false){
           if(!cmp?.better&&!data?.res?.compared514)throw Error('incomplete');
           probes.push({...PCP.loanTurns689(r,data.res,local,cur,note,live,probes.length,rows.length),local});
         }
-        const best=PCP.jointDepartures689(probes,live.ugLend440?.counts,
+        const liveCounts=PCP.lendDayState773(live.ugLend440,day,true)?.counts;
+        const best=PCP.jointDepartures689(probes,liveCounts,
           {priorityGroups:priorityFriends633.groups,faces736:live.god736?.faces,bases689:rows.map(r=>r.team)});
         if(!best||!valid())return;
         published617=publishUnified568(offer,rows,best,probes,live,sp,sig,readOnly689&&!task.onDone);
@@ -16380,7 +16397,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     if(PCP.inputHash(from)!==m.group||!Number.isInteger(used)||used<0||used>=3||
        !list.some(f=>f.status==='accepted'&&String(f.uid)===from&&f.since))return null;
     try{
-      const o=verifyOffer472(list,m);
+      const o=verifyOffer472(list,m,day);
       if(m.s&&(o.sb==null||!Number.isFinite(+o.sb)||+o.sb<0||Math.min(20,Math.floor(+o.sb))!==m.sb)||
          JSON.stringify(PCP.battleTaste403(o.taste))!==JSON.stringify(PCP.battleTaste403(m.taste)))return null;
       return used;
@@ -18086,7 +18103,7 @@ let liveEta33;
             (fl.counts?.[points.group]??0)!==points.used))throw Error('本关好友计分状态已变化');
         if(!keep&&selected.length){
           const list=liveList();
-          if(list){for(const m of selected)verifyOffer472(list,m)}
+          if(list){for(const m of selected)verifyOffer472(list,m,friend472.day)}
           else if(!witnessed546()&&!ugReplacingLoan565)throw Error('借宠待核实');
         }
         for(const [group,guests] of byFriend){
@@ -18149,7 +18166,7 @@ let liveEta33;
               // verify their IDs. In isolated worlds watch for a changed lender instead.
               const list=liveList();
               if(list){
-                for(const m of team)if(m.borrowed)verifyOffer472(list,m);
+                for(const m of team)if(m.borrowed)verifyOffer472(list,m,friend472.day);
               }else{
                 try{
                   if(!friendTab472(picker,'lend'))throw Error('无法核对好友借用');
@@ -18304,7 +18321,7 @@ let liveEta33;
            m.bonus!==[0,3,6,10,15][cloudFriendTier555(from)])return false;
         const verify=()=>{
           const friends=(window.wrappedJSObject||window).Cloud?.friends;
-          const offer=verifyOffer472(friends?.loaded?friends.list:null,m);
+          const offer=verifyOffer472(friends?.loaded?friends.list:null,m,loan.day);
           if(!!m.taste!==!!PCP.loanTaste677(offer.taste))throw Error('好友借用状态已变化');
         };
         verify();checkOffer=verify;

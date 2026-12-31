@@ -80,6 +80,7 @@ const bridge=P.friendPage662(owner,'local',ctx);
 assert.equal(bridge.list[0].tier570,4);
 assert(!JSON.stringify(bridge).includes('private'));assert(!JSON.stringify(bridge).includes('secret'));
 vm.runInContext([part('const busyCell620=','async function refreshFriendBridge570'),
+ part('function cloudLiveList566(', '// A missing badge is not a zero.'),
  part('function cloudRead566','verifyLoansMem566='),
  part('function lendRows440','function solveLend440'),
  'globalThis.read677={friendRows472,lendRows440,cloudRead566,sameFriend472,install:b=>bridgeFriends570=b}'].join('\n'),ctx);

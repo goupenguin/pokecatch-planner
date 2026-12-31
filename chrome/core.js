@@ -1100,17 +1100,75 @@ function sameSaveOwner702(a,b){
   return !!(a&&b&&(a.id!=null&&a.id!==''||a.since!=null&&a.since!=='')&&
     (a.id??'')===(b.id??'')&&(a.since??'')===(b.since??''));
 }
+const {isParisDay773,friendLendNow773,friendTier773,isPlain:plainObj773}=friendPage662(null,'rules',null);
+// Distinguish valid Paris-day rollover (fl.day < day with complete save shape)
+// from missing/corrupt/future records. Rollover clears daily usage and never
+// trusts stale copies; execution guards pass allowRollover=false.
+const emptyObj773=Object.freeze({});
+const missingLend773=Object.freeze({used:emptyObj773,counts:emptyObj773,copies:emptyObj773,rolled:false,missing:true});
+const rolledLend773=Object.freeze({used:emptyObj773,counts:emptyObj773,copies:emptyObj773,rolled:true,missing:false});
+function lendDayState773(fl,day=ugDate(),allowRollover=false){
+  if(!isParisDay773(day))return null;
+  if(fl==null)return missingLend773;
+  if(!plainObj773(fl)||!isParisDay773(fl.day)||fl.day>day)return null;
+  if(fl.day===day){
+    if(fl.used!=null&&!plainObj773(fl.used)||fl.counts!=null&&!plainObj773(fl.counts)||
+       fl.copies!=null&&!plainObj773(fl.copies))return null;
+    return fl.used&&fl.counts&&fl.copies?fl:{day,used:fl.used||emptyObj773,counts:fl.counts||emptyObj773,copies:fl.copies||emptyObj773,rolled:false,missing:false};
+  }
+  if(!allowRollover||!plainObj773(fl.used)||!plainObj773(fl.counts)||!plainObj773(fl.copies))return null;
+  return rolledLend773;
+}
 // Shared by the embedded panel, the background reader and the userscript.
 // chrome.scripting serializes this function. Keep it free of module bindings.
 // No FriendLend.total/offers/lock calls: they can initialise or mutate Game.S.fl.
 function friendPage662(owner,kind,root=window){
+  // executeScript copies this function alone. Use its pure rules in both worlds.
+  const isPlain=v=>!!v&&typeof v==='object'&&!Array.isArray(v);
+  const parisDayRe773=/^\d{4}-\d{2}-\d{2}$/;
+  let lastParisDay773;
+  function isParisDay773(day){
+    if(typeof day!=='string')return false;
+    if(day===lastParisDay773)return true;
+    if(!parisDayRe773.test(day))return false;
+    const ms=Date.parse(day+'T12:00:00Z');
+    if(!Number.isFinite(ms)||new Date(ms).toISOString().slice(0,10)!==day)return false;
+    lastParisDay773=day;
+    return true;
+  }
+  // Match official 0.6.401 FriendLend.lentNow: drop expired (e<=day) and future
+  // (f>day) offers, and map newly active .i to .id while keeping legacy .id items.
+  function friendLendNow773(lend,day){
+    if(!Array.isArray(lend)||!isParisDay773(day))return [];
+    const out=[];
+    for(const o of lend){
+      if(!isPlain(o))continue;
+      if(o.e!=null&&(!isParisDay773(o.e)||o.e<=day))continue;
+      if(o.f!=null&&(!isParisDay773(o.f)||o.f>day))continue;
+      out.push(o.i?{...o,id:o.i}:o);
+    }
+    return out;
+  }
+  // Official FriendLend.total treats omitted/null pts as 0 while rejecting corrupt values.
+  function friendTier773(friend,fp=null,levels=null,giftLevel=null){
+    if(!friend||friend.status!=='accepted'||friend.uid==null||!String(friend.uid))return null;
+    const rawPts=friend.pts;
+    if(rawPts!=null&&(typeof rawPts==='boolean'||typeof rawPts==='object'||
+       typeof rawPts==='string'&&!rawPts.trim()||!Number.isFinite(+rawPts)||+rawPts<0))return null;
+    const from=String(friend.uid),base=rawPts==null?0:+rawPts;
+    const points=pair=>friend.since&&Array.isArray(pair)&&pair[1]===friend.since&&Number.isFinite(+pair[0])?+pair[0]:0;
+    const pts=Math.max(0,Math.floor(base+points(fp?.[from])+points(friend.fpIn)));
+    const lv=Array.isArray(levels)&&levels.length?levels:[1,15,40,80];
+    const gl=typeof giftLevel==='function'?giftLevel(pts):null;
+    const tier=Number.isInteger(gl)&&gl>=0&&gl<=4?gl:lv.filter(n=>pts>=n).length;
+    return tier>=0&&tier<=4?{pts,tier,base}:null;
+  }
+  if(root===null&&kind==='rules')return {isParisDay773,friendLendNow773,friendTier773,isPlain};
   const offline={ok:false};
   try{
     if(!owner||root.navigator?.onLine===false||root.ONLINE===0)return offline;
     const game=root.Game,save=game?.S,trainer=save?.trainer,fr=root.Cloud?.friends;
-    if(kind==='local'&&fr?.loaded===false)return {ok:false,status:'loading'};
-    if(!trainer||!(trainer.since!=null&&trainer.since!==''||trainer.id!=null&&trainer.id!=='')||
-       !fr?.loaded||!Array.isArray(fr.list)||!root.Cloud?.user&&!fr.isTest)return offline;
+    if(!trainer||!(trainer.since!=null&&trainer.since!==''||trainer.id!=null&&trainer.id!==''))return offline;
     // Same input and digest as ugOwner / inputHash, never copy identifiers out.
     function hash(text){
       let first=0x811c9dc5,second=0x9e3779b1;
@@ -1121,41 +1179,38 @@ function friendPage662(owner,kind,root=window){
       return (first>>>0).toString(36)+(second>>>0).toString(36);
     }
     if(hash(JSON.stringify([trainer.since??'',trainer.id??'']))!==owner)return offline;
+    if(kind==='local'&&fr?.loaded===false)return {ok:false,status:'loading'};
+    if(!fr?.loaded||!Array.isArray(fr.list)||!root.Cloud?.user&&!fr.isTest)return offline;
     const wait=fr.nextIn;
     const nextIn=Number.isFinite(wait)&&wait>=0&&wait<=10800000?Math.ceil(wait):null;
+    const now=typeof game.time==='function'?game.time():Date.now();
+    const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'}).format(now);
     const fl=save.fl,levels=Array.from(root.CONFIG?.FRIENDS?.LEVELS||[1,15,40,80],Number);
     const friends=[],cards=[],list=[],counts=new Map(),bonuses=[0,3,6,10,15];
     const fields=['atk','def','spa','spd','spe'];
-    const used=fl?.used||{};
-    let today746;
-    if(kind==='directory'||kind==='cards'&&Object.keys(used).length){
-      const now=typeof game.time==='function'?game.time():Date.now();
-      const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'}).format(now);
-      if(kind==='cards'&&fl?.day!==day)return offline;
-      if(fl?.day===day&&fl.used&&typeof fl.used==='object'&&!Array.isArray(fl.used)){
-        today746=day;
-        for(const uid of Object.keys(used)){
-          const from=uid.match(/^f:([^:\s]+):[^:\s]+$/)?.[1];
-          if(from)counts.set(from,(counts.get(from)||0)+1);
-        }
-      }
+    const hasUsed=fl?.used!==undefined,usedOK=!hasUsed||isPlain(fl.used);
+    const dated=fl?.day!=null,valid=fl==null||isPlain(fl)&&usedOK&&
+      (dated?isParisDay773(fl.day)&&fl.day<=day:!hasUsed||!Object.keys(fl.used).length);
+    if(!valid&&kind==='cards')return offline;
+    const flRolled=valid&&dated&&fl.day<day;
+    const today746=valid&&dated&&(flRolled||hasUsed)?day:null;
+    const used=today746&&!flRolled?fl.used:{};
+    for(const uid of Object.keys(used)){
+      const from=uid.match(/^f:([^:\s]+):[^:\s]+$/)?.[1];
+      if(from)counts.set(from,(counts.get(from)||0)+1);
     }
     for(const f of fr.list){
-      if(f?.status!=='accepted'||f.uid==null||!String(f.uid))continue;
-      const from=String(f.uid),fp=fl?.fp?.[from],input=f.fpIn;
-      const points=pair=>f.since&&Array.isArray(pair)&&pair[1]===f.since&&Number.isFinite(+pair[0])?+pair[0]:0;
-      const pts=Math.max(0,Math.floor((Number.isFinite(+f.pts)?+f.pts:0)+points(fp)+points(input)));
-      const level=root.FriendGifts?.level?.(pts);
-      const tier=Number.isInteger(level)&&level>=0&&level<=4?level:levels.filter(n=>pts>=n).length;
-      if(tier>4)continue;
-      const offered=Array.isArray(f.lend)?f.lend:[];
+      const info=friendTier773(f,fl?.fp,levels,root.FriendGifts?.level);
+      if(!info)continue;
+      const {pts,tier,base:basePts}=info,from=String(f.uid),input=f.fpIn;
+      const offered=friendLendNow773(f.lend,day);
       const group=hash(from);
       if(kind==='directory'){
         friends.push({group,name:String(f.name||'').split('#')[0].slice(0,24),tier,pts,
           nextPts:Math.max(0,(levels[tier]??80)-pts),lendCount:offered.length,
           ...(today746&&f.since?{today746:{day:today746,used:Math.min(3,counts.get(from)||0),
-            under:fl.under&&typeof fl.under==='object'&&!Array.isArray(fl.under)?!!fl.under[from]:null,
-            raid:[0,1,false,true].includes(fl.raid)?!!fl.raid:null}}:{})});
+            under:flRolled?false:fl.under&&typeof fl.under==='object'&&!Array.isArray(fl.under)?!!fl.under[from]:null,
+            raid:flRolled?false:[0,1,false,true].includes(fl.raid)?!!fl.raid:null}}:{})});
         continue;
       }
       const lend=[];
@@ -1182,7 +1237,7 @@ function friendPage662(owner,kind,root=window){
         cards.push({key:'live:'+hash(raw),group,i:+o.id,l:+o.level,r:rank,s,sb:sb??10,tier,bonus:bonuses[tier],...flavor});
       }
       if(kind==='local'&&lend.length)list.push({uid:from,status:'accepted',name:String(f.name||'').split('#')[0].slice(0,24),tier570:tier,
-        pts:Number.isFinite(+f.pts)?+f.pts:null,since:f.since||null,
+        pts:basePts,since:f.since||null,
         fpIn:Array.isArray(input)?[+input[0]||0,input[1]]:null,levels570:levels,lend});
     }
     if(kind==='local')return {ok:true,owner,list};
@@ -1561,8 +1616,8 @@ function syncedEventSlots560(saved,slots,ownSet=null){
   return j===d.length;
 }
 function ugLendOffers440(snap,bay,fl,visible,selected,sp,day=ugDate()){
-  const under=snap?.under;
-  if(!day||under?.day!==day||fl&&fl.day!==day||!Number.isInteger(bay)||bay<0||
+  const under=snap?.under,flState=lendDayState773(fl,day,true);
+  if(!flState||under?.day!==day||!Number.isInteger(bay)||bay<0||
      !ugOwner(snap)||!Array.isArray(visible)||!Array.isArray(selected)||selected.length>3)return [];
   const slots=under.slots||[],extra=Math.max(0,Math.min(3,Math.floor(+under.extra||0))),size=Math.max(1+extra,slots.length);
   const perDay=8+Math.min(2,extra),sent=Math.max(0,Math.floor(+under.sent||0)),activeBays=ugResolveSlots(slots,size).active;
@@ -1582,8 +1637,8 @@ function ugLendOffers440(snap,bay,fl,visible,selected,sp,day=ugDate()){
   for(const row of visible){
     const uid=String(row?.uid),from=uid.match(lendId440)?.[1],key=inputHash(uid);
     if(!from||seen.has(uid)||row.locked||occupied.has(uid)||under.used?.[uid]||
-       fl?.used?.[key]||fl?.counts?.[inputHash(from)]>=3||![0,3,6,10,15].includes(row.bonus))continue;
-    const active=wanted.length===1,copy=fl?.copies?.[key];
+       flState.used[key]||flState.counts[inputHash(from)]>=3||![0,3,6,10,15].includes(row.bonus))continue;
+    const active=wanted.length===1,copy=flState.copies[key];
     if(active?uid!==String(wanted[0])||!copy||!row.selected:row.selected)continue;
     const m=active?copy:row,info=sp?.[m.i];
     if(!info||info.L||!(+info.b<=limit)||!Number.isInteger(m.i)||!Number.isInteger(m.l)||m.l<1||m.l>100||
@@ -1599,9 +1654,10 @@ function ugLendOffers440(snap,bay,fl,visible,selected,sp,day=ugDate()){
 // Only native, unlocked cards or a visibly selected copy are usable. Keep
 // the mapping to the real UID in this picker, never in a plan or a backup.
 function lendOffers472(snap,target,fl,rows,selected,sp,day=ugDate()){
-  if(!day||!ugOwner(snap)||!Array.isArray(rows)||!Array.isArray(selected)||selected.length>6||
+  const flState=lendDayState773(fl,day,true);
+  if(!flState||!ugOwner(snap)||!Array.isArray(rows)||!Array.isArray(selected)||selected.length>6||
      !/^(?:zone:\d+|(?:league|raid):(?:kanto|johto|hoenn|sinnoh|unova|kalos)|under:\d+)$/.test(target)||
-     fl&&fl.day!==day||target.startsWith('zone:')&&bossLoanIssue774(+target.slice(5),snap))return [];
+     target.startsWith('zone:')&&bossLoanIssue774(+target.slice(5),snap))return [];
   const saved=snap.eventTeams?.[target]||[],isUg=target.startsWith('under:'),raid=target.startsWith('raid:');
   const ownSet560=slotMembers689(snap);
   if(selected.length>(isUg?3:6)||!syncedEventSlots560(saved,selected,ownSet560)||
@@ -1621,9 +1677,9 @@ function lendOffers472(snap,target,fl,rows,selected,sp,day=ugDate()){
   // Filter before ranking. Locked rows and the DOM order cannot exclude later friends.
   for(const row of rows){
     const uid=String(row?.uid),from=uid.match(lendId440)?.[1],key=inputHash(uid);
-    if(!from||row.locked||occupied.has(uid)||fl?.used?.[key]||fl?.counts?.[inputHash(from)]>=3||
+    if(!from||row.locked||occupied.has(uid)||flState.used[key]||flState.counts[inputHash(from)]>=3||
        isUg&&snap.under?.used?.[uid]||!Number.isInteger(row.tier)||row.tier<0||row.tier>4)continue;
-    const active=selected.includes(uid),copy=fl?.copies?.[key],m=active?copy:row;
+    const active=selected.includes(uid),copy=flState.copies[key],m=active?copy:row;
     if(active!==!!row.selected||!m||!sp?.[m.i]||sp[m.i].L||m.i!==row.i||
        !Number.isInteger(m.i)||!Number.isInteger(m.l)||m.l<1||m.l>100||
        !Number.isInteger(m.r)||m.r<0||m.r>5||![0,1].includes(m.s)||
@@ -1634,7 +1690,7 @@ function lendOffers472(snap,target,fl,rows,selected,sp,day=ugDate()){
     const bonus=[0,3,6,10,15][row.tier];
     const ownerKey=inputHash(from);
     out.push({u:'lend440-'+key,i:m.i,l:m.l,r:m.r,s:m.s,...cleanSb559(m.s,row.sb??copy?.sb),borrowed:true,selected:active,
-      group:ownerKey,...(raid?{quota:3-(fl?.counts?.[ownerKey]||0)}:{}),
+      group:ownerKey,...(raid?{quota:3-(flState.counts[ownerKey]||0)}:{}),
       taste:active?copy.taste:loanTaste677(m.taste),bonus,statMult:raid?1+bonus/100:1});
   }
   return out;
@@ -5390,7 +5446,7 @@ G.PCP.wxEpoch739=wxEpoch739;
 G.PCP.tradeQuest736=(id,S)=>!!S.adv?.gifts?.[questById.get(id===637?636:id===612?610:id)];
 Object.assign(G.PCP,{isGod736,bossLoanIssue774,worldState736,wbDay736,refreshGod736,godBonus736});
 
-Object.assign(G.PCP,{sameSaveOwner702,loanTaste677,friendPage662,normalizePriorityFriends633,priorityGroups633,ugWallSeconds620,ugPeak611,tradePaidFee611,tradeCancelNote611,ugLendSave440,ugLendOffers440,ugLendPayout440,ugLendTotals689,lendOffers472,slotMembers689,syncedEventSlots560,ugResolveSlots,lowTide555,questItems,resetBox672,quickBox693,sameMonNoXp583,itemResetRules555,itemResetRows555,itemResetPlan555,wildOrdinalInfo556,wildDeadCandy561});
+Object.assign(G.PCP,{sameSaveOwner702,loanTaste677,isParisDay773,friendLendNow773,friendTier773,lendDayState773,friendPage662,normalizePriorityFriends633,priorityGroups633,ugWallSeconds620,ugPeak611,tradePaidFee611,tradeCancelNote611,ugLendSave440,ugLendOffers440,ugLendPayout440,ugLendTotals689,lendOffers472,slotMembers689,syncedEventSlots560,ugResolveSlots,lowTide555,questItems,resetBox672,quickBox693,sameMonNoXp583,itemResetRules555,itemResetRows555,itemResetPlan555,wildOrdinalInfo556,wildDeadCandy561});
 G.PCP.casinoStone='通关卡洛斯后 · 密阿雷市游戏城推币机：每 3,300 次合资格投币排入中央展示位，推入有效奖槽后获得';
 // The game tests teamMons().map(baseOf) when building the map.
 const stoneTeams=new WeakMap();
