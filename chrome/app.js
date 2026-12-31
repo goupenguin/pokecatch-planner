@@ -10459,7 +10459,7 @@ function tradeGuide107(){
   </section>${guide}`;
 }
 let TRADEANNO=null;function tradeAnnoCard(){if(TRADEANNO==null){TRADEANNO=true;try{const B0=globalThis.browser||globalThis.chrome;const f=o=>{const v=!(o&&o.pcpTradeAnno===false);if(v!==TRADEANNO){TRADEANNO=v;render()}};const q=globalThis.browser?B0.storage.local.get('pcpTradeAnno'):B0.storage.local.get('pcpTradeAnno',f);if(q&&q.then)q.then(f,()=>{})}catch(e){report588('trade.read',e)}}
-  return `<button class="chip" id="tradeanno" aria-pressed="${!!TRADEANNO}">异色交换助手 · ${TRADEANNO?'开':'关'}</button>`}
+  return `<button class="chip" id="tradeanno" aria-pressed="${!!TRADEANNO}" title="普通和异色上新只标记对应心愿单的报价">交换助手 · ${TRADEANNO?'开':'关'}</button>`}
 
 // Keep the full collection walk off the prediction path. A restored open card is rendered by wildPanel.
 pcpAppBus588.on(document,'toggle',e=>{

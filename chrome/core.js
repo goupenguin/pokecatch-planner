@@ -7968,7 +7968,12 @@ P.tradeReport72=(raw,D,now=Date.now())=>{
     if(!m.owned.has(id))missing.push(id);
     if(m.unlocked(id)&&id!==132)eligible.push(id);
   }
-  for(const id of eligible){const c=m.compare(id);if(c.hard)compare[id]=c}
+  // Live offer annotation only needs the selected shiny wishes. Daily
+  // recommendations, quota and the manual preview keep their full pools.
+  for(const {id} of m.wishes){
+    if(!m.candidates.has(id)||m.owned.has(id)||id===132||!m.unlocked(id))continue;
+    const c=m.compare(id);if(c.hard)compare[id]=c;
+  }
   return {wishRates:{normal:.032,shiny:.032*.2},stats:m.stats,daily:m.dailyPlan,minute:Math.floor(now/60000),compare,eligible,missing,left:m.left,caps:m.caps,side:m.side,
     recommend:m.recommend,wishes:m.wishes,trade:m.trade,safe:m.safe,
     rows:m.rows.filter(x=>x.shiny&&compare[x.id]&&x.missing).sort((a,b)=>a.at-b.at)};
