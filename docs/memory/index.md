@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|SIZE840 / SIZE765|安卓 安装包 无损 压缩 地下 首领 数据旧版兼容|scripts/deflate765.cjs scripts/classic-build.cjs chrome/calc.js|tests/size765.test.cjs tests/build-release755.test.cjs QA-SIZE765.md|
 |REL88 / UX839|关面板 立即点击 补发 触屏 键盘 产蛋位|chrome/game.js chrome/app.js|tests/nav444.ui.cjs tests/pen734.ui.cjs QA-REL88.md|
 |GAME836 / UX837|0.6.41 许愿 基拉祈 饲育屋 百变怪 双蛋 精英 阿尔宙斯 今日 设置|chrome/core.js chrome/pichu.js chrome/calc.js chrome/vx570-ui.js|tests/game836.official.cjs tests/mega736.cache.cjs tests/ux837.ui.cjs QA-GAME836.md|
 |UG762-E / UG838|地下 配队 暂留 已知洞窟 借宠 截止时间|chrome/compute.js chrome/game.js chrome/core.js|tests/ug762-depth.test.cjs tests/ug762-compare.cjs tests/ug-turbo566.ui.cjs QA-UG762-88.md|
@@ -24,6 +25,7 @@
 |UI767|界面 导航 首页 饲育屋 孵化屋 双蛋 喂果 下一窝 chrome/style.css|chrome/app.js chrome/hud-style.js chrome/pichu.js|tests/ui767.test.cjs tests/ui767.ui.cjs tests/reg749-pen.ui.cjs QA-UI767.md|
 
 |UI767-ANDROID|界面 导航 首页 饲育屋 孵化屋 双蛋 喂果 下一窝 chrome/style.css|chrome/app.js chrome/hud-style.js chrome/pichu.js|tests/ui767.test.cjs tests/ui767.ui.cjs tests/reg749-pen.ui.cjs tests/ff682-update.ui.cjs QA-UI767.md|
+|SIZE765|压缩 安卓 扩展 用户脚本 解压 损坏包 SLIM755|scripts/classic-build.cjs scripts/deflate765.cjs scripts/classic-pack.py chrome/calc.js|tests/build-release755.test.cjs tests/size748.test.cjs tests/size765.test.cjs QA-SIZE765.md|
 |BLOC758|能量方块 回放 寄养 培育屋 帮手 警告 缺员 动画|chrome/game.js chrome/core.js|tests/bloc758.official.cjs tests/bloc758.ui.cjs tests/pen734.ui.cjs tests/pen731-guard.ui.cjs QA-BLOC758.md|
 |REG753 REG755 REG756 REG757|测试 目标 页签 返回章节 读档 挂机 能耗 营地|chrome/game.js chrome/app.js|tests/return452.ui.cjs tests/away685.ui.cjs tests/vx637-camp.test.cjs tests/heat515.ui.cjs tests/vx640-goals.ui.cjs tests/pages443.ui.cjs tests/save466.test.cjs QA-REG753.md|
 |LEG758|地图 传说 首领 投球 命中 胜场 预计用时|chrome/game.js chrome/calc.js chrome/app.js|tests/leg758.ui.cjs tests/away736.official.cjs QA-LEG758.md|
@@ -342,19 +344,22 @@
 |今日收益|GAIN405 NAV405 PERF405 糖厂 逐只 层数 材料 换机|chrome/grad-view403.js chrome/graduation403.js chrome/candy-worker.js chrome/candy-engine.js|tests/daily405.test.cjs QA-4.0.5.md|
 |逐趟复核|SIM404 CANDY026 糖厂 断点 缓存 复核|chrome/cf.js chrome/candy-worker.js chrome/bg.js chrome/grad-view403.js|tests/replay404.test.cjs QA-4.0.4.md|
 |今日培养|GUIDE403 DELIVERY403 合练 方块 糖厂 普通 异色 当前实包|chrome/graduation403.js chrome/grad-view403.js chrome/cf.js chrome/evtworker.js scripts/classic-build.cjs|tests/graduate403.test.cjs QA-4.0.3.md|
-|引擎|战斗引擎 统一引擎 麻痹免疫 僵局 预计算 v0631|src/engine/engine-core.js scripts/precompute-static.cjs|tests/m0-m2.test.cjs|
-|糖厂|糖果工厂 糖厂 平均最优解 今日最优解 主队 保闪|src/core/solvers/candy-factory.js src/workers/sim-worker.js|tests/m0-m2.test.cjs tests/batch-b-m3-m7.test.cjs|
-|地下|地下 好友借用 掉落加成 晶洞 石板 化石|src/core/solvers/underground.js src/core/save-slim.js|tests/m0-m2.test.cjs tests/batch-b-m3-m7.test.cjs|
-|团战首领|异色团战 首领 好友借用 大比鸟 胜率 一队通吃|src/core/solvers/raid-boss.js src/core/solvers/team-legality.js|tests/m0-m2.test.cjs tests/batch-b-m3-m7.test.cjs|
-|异色|异色 狙击 全自动 默认模式 洛托姆 南瓜精 天气对比|src/core/solvers/shiny-snipe.js src/core/pichu.js|tests/m0-m2.test.cjs tests/batch-b-m3-m7.test.cjs|
-|存档|存档 换号 备份 三槽 本地快照 热更新 FriendLend|src/core/save-slim.js src/storage/local-vault.js src/core/remote-config.js src/workers/save-worker.js|tests/m0-m2.test.cjs tests/batch-b-m3-m7.test.cjs|
-|方块|方块 红蓝优先 16首领 cardStats 神秘糖 口味狙击|src/core/solvers/pokeblock.js|tests/m0-m2.test.cjs tests/batch-b-m3-m7.test.cjs|
-|对战塔|对战塔 爬塔 后备 最少经验糖 四周前瞻|src/core/solvers/battle-tower.js src/core/solvers/forecast.js|tests/m0-m2.test.cjs tests/perf-benchmark.test.cjs|
-|培养|培养指南 先培养谁 糖果预算 满级接力 一宠多用 绿线|src/core/solvers/cultivation.js src/core/stats-candy.js|tests/m0-m2.test.cjs tests/batch-b-m3-m7.test.cjs|
-|老虎机与前瞻|老虎机 极速停轮 弹珠 推币 前瞻 megaNext|src/core/casino-slot-planner.js src/content/slot-turbo.js src/core/solvers/forecast.js|tests/perf-benchmark.test.cjs tests/batch-b-m3-m7.test.cjs|
-|界面架构|高科技 面板 悬浮条 原生卡片 精灵图标 经典原版 构建|src/content/bootstrap.js src/content/hud.js src/content/sidebar-nav.js src/content/native-cards.js src/ui/mon-icon.js src/panel/panel-app.js src/panel/legacy-app.js scripts/build.cjs|tests/m0-m2.test.cjs tests/batch-b-m3-m7.test.cjs|
-|市场交换|市场 交易 交换建议 NPC上架|src/core/trade-advisor.js src/core/decisions.js|tests/batch-b-m3-m7.test.cjs|
-|性能缓存|性能 缓存 指纹 闲时深算 Worker|src/core/result-cache.js src/core/idle-scheduler.js src/bridge/actions.js src/background/bg-service.js|tests/m0-m2.test.cjs tests/perf-benchmark.test.cjs|
+|构建发布|构建 打包 三端 校验 隐私 损坏包 经典分支|scripts/build.cjs scripts/classic-build.cjs scripts/privacy-guard.cjs scripts/data445.cjs|tests/build-release755.test.cjs tests/data445.test.cjs tests/size748.test.cjs|
+|引擎|战斗引擎 统一引擎 麻痹免疫 僵局 预计算|chrome/calc.js chrome/core.js|tests/combat614.test.cjs tests/arc736.official.cjs|
+|糖厂|糖果工厂 糖厂 平均最优解 今日最优解 主队 保闪|chrome/cf.js chrome/candy-engine.js chrome/candy-worker.js|tests/cf736.test.cjs tests/cf725-order.test.cjs|
+|地下|地下 好友借用 掉落加成 晶洞 石板 化石|chrome/core.js chrome/compute.js chrome/game.js|tests/ug762-depth.test.cjs tests/ug745-floors.official.cjs|
+|团战首领|异色团战 首领 好友借用 大比鸟 胜率 一队通吃|chrome/calc.js chrome/boss-calc584.js chrome/team-switch630.js|tests/friend746.test.cjs tests/plan671-lineups.test.cjs|
+|异色|异色 狙击 全自动 默认模式 洛托姆 南瓜精 天气对比|chrome/app.js chrome/core.js chrome/game.js|tests/wild690.test.cjs tests/wild835.ui.cjs|
+|存档|存档 换号 备份 三槽 本地快照 热更新 FriendLend|chrome/save-worker.js chrome/game.js chrome/core.js|tests/backup441.test.cjs tests/ownership453.test.cjs|
+|方块|方块 红蓝优先 16首领 cardStats 神秘糖 口味狙击|chrome/bloc.js chrome/core.js|tests/bloc736.official.cjs tests/bloc758.ui.cjs|
+|对战塔|对战塔 爬塔 后备 最少经验糖 四周前瞻|chrome/tower.js chrome/tower-engine.js|tests/tower736.test.cjs tests/perf739-tower.test.cjs|
+|培养|培养指南 先培养谁 糖果预算 满级接力 一宠多用 绿线|chrome/graduation403.js chrome/grad-view403.js|tests/graduate403.test.cjs tests/grad466.test.cjs|
+|老虎机与前瞻|老虎机 极速停轮 弹珠 推币 前瞻 megaNext|chrome/game.js chrome/push425.js|tests/game761-casino.bench.cjs tests/reg750-casino.ui.cjs|
+|界面架构|高科技 面板 悬浮条 原生卡片 精灵图标 经典原版 构建|chrome/app.js chrome/vx570-ui.js chrome/game.js|tests/nav444.ui.cjs tests/ux837.ui.cjs|
+|市场交换|市场 交易 交换建议 NPC上架|chrome/trade428.js chrome/app.js|tests/trade733.ui.cjs tests/npc759-flicker.ui.cjs|
+|性能缓存|性能 缓存 指纹 闲时深算 Worker|chrome/cache.js chrome/idle416.js chrome/worker.js|tests/idle744.test.cjs tests/night689.test.cjs|
+
+- 历史归档：旧 v4 壳构建/校验后备与依赖旧 v4 API 的 `tests/m0-m2.test.cjs`、`tests/batch-b-m3-m7.test.cjs` 已从工作树移除，可由历史提交 `575cd4e2`（及标签 `v4.0.1`）查阅；仍有意义的源码卫生、三端一致、隐私拦截与损坏包拒收校验已迁至 `tests/build-release755.test.cjs`。
 
 - 反馈与进度见 [账本](../../REQUESTS.md) 和 [交接](../../HANDOVER.md)，按编号查询默认优先显示最新账本记录。
 - 机制见 [参考](../../AFK-REFERENCE.md) 与 [需求](../../REQUIREMENTS.md)。用 --kind 机制、需求、故障、测试、性能、源码、进度、验收 限定范围。故障与性能为关键词筛选。
