@@ -347,7 +347,7 @@ onmessage=async e=>{const m=e.data;if(!m)return;
             const extra=PCC.friendTeam746(bid,base.map(u=>rows.get(String(u))),lockedOffers,rule,m.friend746,
               result.team,replayOnce582,canReplay);
             if(extra)result.friend746=extra;
-          }catch(_){/* A missing optional replay leaves the verified lineup intact. */}
+          }catch(e){swallowWorker('worker.replay',e)}
         }else if(!only&&lockedOffers.length&&Date.now()<dl582-900){
           const pick=compareLoans(lockedOffers,true);
           if(pick?.team?.length===6&&pick.team.some(u=>priority.has(rows.get(String(u))?.group))){

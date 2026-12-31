@@ -8020,36 +8020,52 @@ C.UG_THEMES=['flooded','volcanic','crystal','dark','ancient','galleries','lush',
 C.ugThemePool=(...lists)=>{const T=C.UG_THEMES;
   for(let n=lists.length;n>=0;n--){const ban=new Set();for(const L of lists.slice(0,n))for(const x of (Array.isArray(L)?L:[L]))if(x)ban.add(x);
     const pool=T.filter(k=>!ban.has(k));if(pool.length)return pool}return T.slice()};
-C.ugBays=under=>{const U=under||{},slots=U.slots||[],next=U.next;const ids=new Set();
-  slots.forEach((s,i)=>ids.add(Number.isInteger(+s.bay)?+s.bay:i));
-  if(next&&typeof next==='object'&&!Array.isArray(next))Object.keys(next).forEach(k=>{if(/^\d+$/.test(k))ids.add(+k)});
-  if(Array.isArray(next))next.forEach((_,i)=>ids.add(i));
-  const getN=i=>{if(Array.isArray(next))return next[i]||null;if(!next||typeof next!=='object')return null;return next[i]??next[String(i)]??null};
-  let list=[...ids].sort((a,b)=>a-b);
-  if(!list.length)return [];
-  return list.map(i=>{const sl=slots.find((s,j)=>(Number.isInteger(+s.bay)?+s.bay:j)===i)||null;
-    return {bay:i,cur:sl&&sl.theme||null,next:getN(i),floor:sl&&sl.floor||null,active:!!(sl&&sl.theme),mons:(sl&&sl.mons)||[],end:sl&&sl.end||null}})};
-C.ugKnownThemes=under=>{const out=[];for(const b of C.ugBays(under)){if(b.cur)out.push({theme:b.cur,kind:'now',bay:b.bay,floor:b.floor,mons:b.mons,end:b.end});
-  if(b.next)out.push({theme:b.next,kind:'next',bay:b.bay})}return out};
-// 预测后面未掷好的几趟：只列候选池与等概率，不替游戏掷随机数。
-C.ugThemeForecast=(under,extra=3)=>{
-  const bays0=C.ugBays(under);const known=C.ugKnownThemes(under);
-  if(!bays0.length)return {bays:[],known:[],future:[],note:'empty'};
-  const state=bays0.map(b=>({bay:b.bay,cur:b.cur,next:b.next}));
-  const shownOf=skip=>state.filter(s=>s.bay!==skip).map(s=>s.cur||s.next).filter(Boolean);
-  const nextOf=skip=>state.filter(s=>s.bay!==skip&&s.next).map(s=>s.next);
-  const future=[];const label=n=>n===2?'二选一':n===3?'三选一':n===1?'已定':`${n} 选 1`;
-  // 先把「正在跑的」收完，让已掷好的 next 变成当前，再对下一次掷 next 列候选池
-  let guard=0;while(guard++<12){const act=state.find(s=>s.cur);if(!act)break;act.cur=null;
-    if(act.next){const T=act.next;act.cur=T;act.next=null;
-      const pool=C.ugThemePool([T],shownOf(act.bay),nextOf(act.bay));
-      future.push({bay:act.bay,after:T,pool:pool.slice(),prob:+(1/pool.length).toFixed(4),label:label(pool.length),step:known.length+future.length+1});
-      if(future.length>=extra)break;
-      // 不替游戏点名，下一轮若还要预测，假定仍未知 next（停在这一层分支）
-      break}}
-  if(!future.length){const bay=state[0];const pool=C.ugThemePool([],shownOf(bay.bay),nextOf(bay.bay));
-    future.push({bay:bay.bay,after:null,pool:pool.slice(),prob:+(1/pool.length).toFixed(4),label:label(pool.length),step:known.length+1})}
-  return {bays:bays0,known,future,note:known.length?'from-save':'no-queue'}};
+C.ugBays=under=>{
+  if(!under)return [];
+  const slots=Array.isArray(under.slots)?under.slots:[],next=under.next||{};
+  // Slot capacity, not the length of a sparse next queue, determines which
+  // bays participate. Older snapshots sometimes only recorded the queue.
+  const inferred=under.extra==null?Math.max(0,...Object.keys(next).filter(k=>/^[0-3]$/.test(k)).map(Number)):0;
+  const size=Math.max(1+Math.min(3,Math.max(0,Math.floor(+under.extra||inferred))),slots.length);
+  const assigned=G.PCP?.ugResolveSlots?.(slots,size)?.bays||slots.map((s,i)=>s?.bay??i);
+  const bays=Array.from({length:size},(_,bay)=>{
+    const sl=slots[assigned.indexOf(bay)];
+    return {bay,cur:sl?.theme||null,next:next[bay]||null,floor:sl?.floor||null,
+      active:!!sl,mons:sl?.mons||[],end:sl?.end||null};
+  });
+  // The client rerolls a duplicate on an idle bay only when another
+  // occupied bay or a lower numbered idle bay already displays that theme.
+  for(const r of bays)r.conflict=!!r.next&&bays.some(o=>o!==r&&(o.cur||o.next)===r.next&&(o.active||o.bay<r.bay));
+  return bays;
+};
+C.ugKnownThemes=(under,bays=C.ugBays(under))=>{
+  const out=[];
+  for(const b of bays){
+    if(b.cur)out.push({theme:b.cur,kind:'now',bay:b.bay,floor:b.floor,mons:b.mons,end:b.end});
+    if(b.next&&(b.active||!b.conflict))out.push({theme:b.next,kind:'next',bay:b.bay,waiting:b.active});
+  }
+  return out;
+};
+// Each branch asks what the client would draw if that bay were used first.
+// Sibling branches cannot be chained: a send immediately changes next[bay].
+C.ugThemeForecast=(under,source={})=>{
+  const bays=C.ugBays(under),known=C.ugKnownThemes(under,bays),future=[];
+  const server=!!source?.eggServer,unverified=!!source?.lockOnly||!server&&source?.localUnder689===false;
+  const note=unverified?'unknown-client':server?'server':known.length?'from-save':'no-queue';
+  if(!bays.length||unverified)return {bays,known,future,note};
+  for(const b of bays){
+    const others=bays.filter(o=>o!==b);
+    const shown=others.map(o=>o.cur||o.next).filter(Boolean),queued=others.map(o=>o.next).filter(Boolean);
+    const after=b.conflict?null:b.next;
+    // On reveal there is no previous map to exclude. On departure priority
+    // is just-used > displayed > queued; ugThemePool drops the last list first.
+    const pool=after?C.ugThemePool([after],shown,queued):C.ugThemePool(shown,queued);
+    if(!pool.length)continue;
+    future.push({bay:b.bay,step:1,after,waiting:b.active,reroll:b.conflict,
+      pool,prob:1/pool.length,label:pool.length+' 选 1'});
+  }
+  return {bays,known,future,note};
+};
 
 function expense304(m,r,l,rules){
   let big=0,xp=0;

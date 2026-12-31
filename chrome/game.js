@@ -9474,33 +9474,25 @@ function nurseryStrip422(valid){
     return {ok,withdrawn,message};
   }
   const extStore679=()=>(globalThis.browser||globalThis.chrome)?.storage?.local;
+  function savePenLoan679(entry){
+    MEM.pcpPenLoan679=entry;
+    const failed=()=>swallow588('pension.team.store');
+    try{extStore679()?.set({pcpPenLoan679:entry})?.catch?.(failed)}catch{failed()}
+  }
   function recordPenLoan679(ownerId,uids){
     if(!ownerId||!uids?.length)return;
     const day=PCP.ugDate(),prev=MEM.pcpPenLoan679;
     const base=prev&&prev.owner===ownerId&&prev.day===day&&Array.isArray(prev.uids)?prev.uids:[];
     const merged=[...new Set([...base,...uids.map(String)])].slice(0,4);
-    const entry={owner:ownerId,day,uids:merged,at:Date.now()};
-    MEM.pcpPenLoan679=entry;
-    try{extStore679()?.set({pcpPenLoan679:entry})?.catch?.(()=>{})}catch{}
+    savePenLoan679({owner:ownerId,day,uids:merged,at:Date.now()});
   }
   function clearPenLoan679(removedUids=null){
     const prev=MEM.pcpPenLoan679;
     if(!prev)return;
-    if(!removedUids){
-      MEM.pcpPenLoan679=null;
-      try{extStore679()?.set({pcpPenLoan679:null})?.catch?.(()=>{})}catch{}
-      return;
-    }
+    if(!removedUids)return savePenLoan679(null);
     const rm=new Set(removedUids.map(String));
     const left=(prev.uids||[]).filter(u=>!rm.has(String(u)));
-    if(!left.length){
-      MEM.pcpPenLoan679=null;
-      try{extStore679()?.set({pcpPenLoan679:null})?.catch?.(()=>{})}catch{}
-    }else{
-      const next={...prev,uids:left};
-      MEM.pcpPenLoan679=next;
-      try{extStore679()?.set({pcpPenLoan679:next})?.catch?.(()=>{})}catch{}
-    }
+    if(left.length!==prev.uids?.length)savePenLoan679(left.length?{...prev,uids:left}:null);
   }
   function activePenLoanMons679(snap){
     const loan=MEM.pcpPenLoan679;
@@ -9909,7 +9901,7 @@ function undergroundProgress(data){
   const get=keys=>new Promise(resolve=>{try{let done=false;const finish=x=>{if(!done){done=true;resolve(x||{})}};const p=globalThis.browser?B.storage.local.get(keys):B.storage.local.get(keys,finish);if(p&&p.then)p.then(finish,()=>finish({}))}catch(_){resolve({})}});
   let ugCalc=null,ugCalcSeen=false,ugMorning689=null,ugReadDay689='';
   const ugInvest150=services611.view('under',cleanup588,(file='evtworker.js')=>createPCPWorker(file),B.runtime.getURL('data/'),id=>species[id]?.n||'#'+id);
-  const ugCore565=s=>JSON.stringify([PCP.ugOwner(s),PCP.ugGoal(s),PCP.ugRuleStamp736(s),s?.under?.day,s?.under?.sent,s?.under?.seq,s?.under?.extra,Math.max(Number(s?.under?.best)||0,Number(s?.under?.top)||0),s?.under?.plateOpen,s?.under?.next,Object.keys(s?.under?.used||{}).filter(k=>s.under.used[k]).sort(),(s?.under?.slots||[]).map(x=>[x?.bay,x?.theme,x?.mons,x?.from||1,x?.end,x?.rc!=null]),s?.zoneTeam218,s?.candy?.run?.mons]);
+  const ugCore565=s=>JSON.stringify([PCP.ugOwner(s),PCP.ugGoal(s),PCP.gemKey745(s),PCP.ugRuleStamp736(s),s?.under?.day,s?.under?.sent,s?.under?.seq,s?.under?.extra,Math.max(Number(s?.under?.best)||0,Number(s?.under?.top)||0),s?.under?.plateOpen,s?.under?.next,Object.keys(s?.under?.used||{}).filter(k=>s.under.used[k]).sort(),(s?.under?.slots||[]).map(x=>[x?.bay,x?.theme,x?.mons,x?.from||1,x?.end,x?.rc!=null]),s?.zoneTeam218,s?.candy?.run?.mons]);
   const ugActive=()=>!pureAFK&&document.getElementById('screen-underground')?.classList.contains('active');
   let ugLoading=false,bayTask=null,previewTask=null;
   const previews=new Map();
@@ -10435,7 +10427,7 @@ function undergroundProgress(data){
     const warning=(reserved218?'<p>当前首领战留队 '+reserved218+' 只 · 不参与地下派遣</p>':'')+(raid.active&&rows.length?'<p style="color:#ffe29e">本期 '+escUg(species[raid.id]?.n||'传说超级团战')+' · '+escUg(raid.stage)+(raid.held.length?' · 已留队 '+raid.held.length+' 只':raid.released?' · 已允许本阶段主力下矿':' · 尚未读取出战队，请先核对主力')+'</p>':'');
     const order=(job||offer8)?.planEntry?.res?.fixedPlan252?.order224;
     const day=(job||offer8)?.planEntry?.res?.fixedPlan252?.day226;
-    const summary=day&&order&&!rows.some(r=>r.guest)&&order.bays.length===rows.length?'<div style="color:#a7f3d0;margin-bottom:6px">本批 '+day.exec.map(b=>(b+1)+'号').join(' → ')+' · '+'余下 '+day.path.length+' 趟预计'+escUg(PCP.ugGoals[(job||offer8).goal])+' '+PCP.ugAmount((job||offer8).goal,day.after)+'</div>':order&&order.bays.length===rows.length?'<div style="color:#a7f3d0;margin-bottom:6px">'+order.bays.map(b=>(b+1)+'号').join(' → ')+' · '+escUg(PCP.ugGoals[(job||offer8).goal])+' '+PCP.ugAmount((job||offer8).goal,order.before)+' → '+PCP.ugAmount((job||offer8).goal,order.after)+'</div>':'';
+    const summary=day&&order&&!rows.some(r=>r.guest)&&order.bays.length===rows.length?'<div style="color:#a7f3d0;margin-bottom:6px">本批 '+day.exec.map(b=>(b+1)+'号').join(' → ')+' · '+'换日前 '+(day.path.length-(day.miss||0))+' 趟预计'+escUg(PCP.ugGoals[(job||offer8).goal])+' '+PCP.ugAmount((job||offer8).goal,day.scheduled??day.after)+'</div>':order&&order.bays.length===rows.length?'<div style="color:#a7f3d0;margin-bottom:6px">'+order.bays.map(b=>(b+1)+'号').join(' → ')+' · '+escUg(PCP.ugGoals[(job||offer8).goal])+' '+PCP.ugAmount((job||offer8).goal,order.before)+' → '+PCP.ugAmount((job||offer8).goal,order.after)+'</div>':'';
     const result=job?.prepared&&job.joint535;
     const sequence=result?.bays689?'<div data-order689>派出顺序 '+result.bays689.map(b=>(b+1)+' 号').join(' → ')+' · 比过 '+result.checked689+' 种顺序</div>':'';
     const extra=result?'<div data-joint535 style="color:#a7f3d0;margin-bottom:6px">本批 '+rows.length+' 队 · 借 '+result.borrow+' 只 · '+
@@ -10444,7 +10436,11 @@ function undergroundProgress(data){
     const follow=job?.prepared&&!busy8&&rows.length===4?
       '<p data-follow689>'+(rows.some(r=>r.ids.includes(64602))?'会确认焰白酋雷姆离队。':'')+
       '四队出发后补车头，保留后五位顺序。只重置当前的巨人洞窟，临近闪光时保留进度。</p>':'';
-    const bodyHtml=warning+(sequence||rows.some(r=>r.guest||r.owned689)?'':summary)+extra+cards+follow+(note8?'<p role="status">'+escUg(note8)+'</p>':'');
+    const target=job?.prepared&&!job.done&&job.goal==='mega'&&job.planEntry?.res?.gem745;
+    const amount=target&&rows.length&&rows.every((r,i)=>r.fixed252?.seq===saveSnapshot?.under?.seq+i&&Number.isSafeInteger(r.value))?
+      rows.reduce((n,r)=>n+r.value,0):null;
+    const reward=amount!=null?'<p data-ug-ready745>'+escUg(PCP.gemNote745(undergroundSnap106(saveSnapshot),job.planEntry.res,amount))+'</p>':'';
+    const bodyHtml=warning+(sequence||rows.some(r=>r.guest||r.owned689)?'':summary)+extra+reward+cards+follow+(note8?'<p role="status">'+escUg(note8)+'</p>':'');
     const html=bodyHtml+buttons;
     const dup=panel8.querySelectorAll('[data-batch8=prepare]').length>1;
     const changed=panel8._html!==html||dup;
@@ -10938,7 +10934,13 @@ function undergroundProgress(data){
     else if(ugCalcSeen&&!ugLoading){
       const item=routeItem418(snap,roster);
       if(!item)cancelBays();
-      else if(bayTask?.basis!==item.basis)calculateBays(item);
+      else if(bayTask?.basis!==item.basis){
+        // Closing the picker can repaint the bays before the save reader sees
+        // the final replacement. Wait for its acknowledgement, not a timer.
+        const raw=rawSave();
+        if(raw&&raw!==saveRaw){offerSave('underground',false,raw);return}
+        calculateBays(item);
+      }
     }
     const goal=PCP.ugGoal(snap);
     const grid=document.querySelector('#screen-underground.active [data-ug-bays]');
@@ -11501,7 +11503,7 @@ function undergroundProgress(data){
     if(select?.tagName!=='SELECT'||!select.closest('#screen-underground.active [data-pcp-maximize]')||paused||pureAFK)return;
     e.stopPropagation();
     if(select.hasAttribute('data-ug-gem745')){
-      if(!select.disabled&&select.value!==ugGem745)chooseGem745(select.value);
+      if(!select.disabled&&select.value!==ugGem745){ugRequested=true;chooseGem745(select.value)}
     }else if(select.hasAttribute('data-ug-start602'))readStart602(select);
     else readGoal203(select);
   }
@@ -20590,13 +20592,20 @@ const now=Date.now();
   let tasteView724;
   // Box: only score intersecting cells, never scan or simulate the entire collection.
   (() => {
-    let host,io,frame=0,scrollTimer=0,index,loading,paintMons=null,paintDex;
-    const observed=new Set(),visible=visibleCells724,pending697=new Set();
+    let host,io,frame=0,scrollTimer=0,index,loading,paintMons=null,paintDex,keepScores=false;
+    const observed=new Map(),visible=visibleCells724,pending697=new Set();
+    // The quick list can temporarily cover a row that was just scored. Keep
+    // those existing scores only until the next normal viewport or data change.
+    const covered=new Set();
+    const clearCovered=()=>{
+      for(const el of covered)el.removeAttribute('data-pcp-native-score');
+      covered.clear();
+    };
     const cleanup=()=>{
-      io?.disconnect();layout.disconnect();motion697.disconnect();
+      io?.disconnect();keepScores=false;covered.clear();layout.disconnect();motion697.disconnect();
       if(scrollTimer){cancelRaw588(scrollTimer);scrollTimer=0}
       offGlobal588(window,'scroll',onScroll,true);
-      for(const el of observed)el.removeAttribute('data-pcp-native-score');
+      for(const el of observed.keys())el.removeAttribute('data-pcp-native-score');
       tasteView724?.(null,visible);
       teamPtrResume680.delete(queue);
       observed.clear();visible.clear();pending697.clear();host=null;index=null;paintMons=null;paintDex=null;
@@ -20610,10 +20619,11 @@ const now=Date.now();
       if(!pending697.size&&s?.mons&&paintMons===PCP.quickBox693(s.mons)&&sameDex693(s.dexShiny))return;
       if(!frame)frame=requestAnimationFrame(()=>{frame=0;paint()});
     };
-    function sampleVis(){
+    function sampleVis(e){
       if(!host?.isConnected||!io)return;
+      keepScores=e?.type==='pcp-quick-layout'&&!!document.querySelector('#screen-team .pcp-q679-tray:not([hidden])');
       io.disconnect();
-      for(const el of observed)if(el.isConnected)io.observe(el);
+      for(const el of observed.keys())if(el.isConnected)io.observe(el);
     }
     function onScroll(){
       if(!host?.isConnected||scrollTimer)return;
@@ -20628,19 +20638,25 @@ const now=Date.now();
     const layout=new NativeObserver(records=>{
       if(!host?.isConnected)return;
       let moved=false;
+      // A row-gap change moves existing cells between virtual blocks in one
+      // mutation batch. Keep their score and badge until visibility is sampled.
       const drop=el=>{
-        observed.delete(el);pending697.delete(el);
+        if(host.contains(el)&&el.dataset.uid&&observed.get(el)===el.dataset.uid){moved=true;return}
+        observed.delete(el);pending697.delete(el);covered.delete(el);
         if(visible.delete(el))tasteView724?.(null,[el]);
         el.removeAttribute('data-pcp-native-score');
         moved=true;
       };
       const attach=el=>{
-        if(!host.contains(el)||!el.dataset.uid){drop(el);return}
+        const uid=el.dataset.uid;
+        if(!host.contains(el)||!uid){drop(el);return}
+        if(observed.get(el)===uid){moved=true;return}
         // A recycled DOM node is still intersecting. Do not wait for another
         // intersection change, or let its previous occupant's score survive.
-        el.removeAttribute('data-pcp-native-score');
+        covered.delete(el);el.removeAttribute('data-pcp-native-score');
         if(visible.has(el))pending697.add(el);
-        if(!observed.has(el)){observed.add(el);moved=true}
+        if(!observed.has(el))moved=true;
+        observed.set(el,uid);
       };
       for(const r of records){
         if(r.type==='attributes'){
@@ -20659,14 +20675,17 @@ const now=Date.now();
       const s=saveSnapshot;
       if(host?.isConnected&&s?.seed&&!s.lockOnly&&!document.hidden&&syncInFlight578())return;
       if(!host?.isConnected||!s?.seed||s.lockOnly||saveApplied!==saveSequence||document.hidden||pureAFK||paused||dead()){
-        paintMons=null;for(const el of observed)el.removeAttribute('data-pcp-native-score');return;
+        paintMons=null;for(const el of observed.keys())el.removeAttribute('data-pcp-native-score');return;
       }
       if(!PCC.passengerData165()){
         if(!loading)loading=Promise.all(['species','bloc','evo'].map(loadDataOnce)).then(([species,bloc,evo])=>{PCC.setData({species,bloc,evo});paintMons=null;queue()}).catch(()=>{}).finally(()=>{loading=null});
         return;
       }
       const box=PCP.quickBox693(s.mons);
-      if(paintMons!==box||!sameDex693(s.dexShiny))for(const el of visible)pending697.add(el);
+      if(paintMons!==box||!sameDex693(s.dexShiny)){
+        clearCovered();
+        for(const el of visible)pending697.add(el);
+      }
       paintMons=box;paintDex=s.dexShiny||[];
       const cells=[];
       for(const el of pending697){
@@ -20703,11 +20722,17 @@ const now=Date.now();
         const enter=[],leave=[];
         for(const {target,isIntersecting} of entries){
           if(!observed.has(target))continue;
-          if(isIntersecting){if(!visible.has(target)){visible.add(target);pending697.add(target);enter.push(target)}}
-          else if(visible.delete(target)){
-            pending697.delete(target);target.removeAttribute('data-pcp-native-score');leave.push(target);
+          if(isIntersecting){
+            if(visible.has(target))continue;
+            visible.add(target);enter.push(target);
+            if(!covered.delete(target)||!target.hasAttribute('data-pcp-native-score'))pending697.add(target);
+          }else if(visible.delete(target)){
+            pending697.delete(target);leave.push(target);
+            if(keepScores&&target.hasAttribute('data-pcp-native-score'))covered.add(target);
+            else target.removeAttribute('data-pcp-native-score');
           }
         }
+        if(!keepScores)clearCovered();
         if(enter.length||leave.length)tasteView724?.(enter,leave);
         // A previously scored row can reappear when a quick list closes.
         // The observer has just sampled the layout. Reuse the current score
@@ -20718,7 +20743,7 @@ const now=Date.now();
       onGlobal588(window,'scroll',onScroll,{passive:true,capture:true});
       motion697.observe(host,{attributes:true,attributeOldValue:true,attributeFilter:['class']});
       layout.observe(host,{childList:true,subtree:true,attributeOldValue:true,attributeFilter:['data-uid']});
-      for(const el of host.querySelectorAll('.pc-cell[data-uid]'))observed.add(el);
+      for(const el of host.querySelectorAll('.pc-cell[data-uid]'))observed.set(el,el.dataset.uid);
       sampleVis();
     }
     onWin('resize',onScroll);
@@ -20734,7 +20759,8 @@ const now=Date.now();
     let tasteScope680='',tasteCache680=new WeakMap(),deferredQuick680=false,modalCloseObs680=null;
     let groups693=null,groupBox693=null,groupScope693='',goalRead693=0,quickOwner693='',grid693,slots693;
     let surplusBox693=null,surplusScope693='';
-    let pick695=null,shown695=null;
+    let pick695=null,shown695=null,shownPick695='';
+    const trayMarkup724=new WeakMap();
     try{tasteBadgeOn=localStorage.getItem('pcpPcTaste679')==='1'}catch(err){swallow588('filter.read',err)}
     const FLAV679={atk:'辣',spa:'涩',spd:'苦',def:'酸',spe:'甜'};
     const esc679=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -20820,12 +20846,14 @@ const now=Date.now();
       if(screen.dataset.pcpGrid697===mode)return;
       releaseGrid701?.();
       const fill=grid.firstElementChild;
-      if(fill?.classList.contains('vg-fill')&&fill.style.height){
-        grid.style.setProperty('--pcp-row701',fill.style.height);
+      if(fill?.classList.contains('vg-fill')&&fill.style.height&&!grid.style.gridTemplateRows){
+        // A custom property on the grid would be inherited by every sprite.
+        const height=fill.style.height;
+        grid.style.gridTemplateRows=height;
         const frame=rawFrame588(()=>releaseGrid701?.());
         releaseGrid701=()=>{
           cancelFrame588(frame);
-          grid.style.removeProperty('--pcp-row701');
+          if(grid.style.gridTemplateRows===height)grid.style.removeProperty('grid-template-rows');
           releaseGrid701=null;
         };
       }
@@ -20926,7 +20954,7 @@ const now=Date.now();
     };
     function bindGridObs(screen){
       gridObs.disconnect();
-      if(!screen||(!tasteBadgeOn&&!pickedUid)){deferredCells697=false;return}
+      if(!screen||(!tasteBadgeOn&&!pickedUid)){grid693=slots693=null;deferredCells697=false;return}
       const grid=grid693=screen.querySelector('#pc-grid'),slots=slots693=screen.querySelector('#team-slots');
       const options={childList:true,subtree:true,attributes:true,attributeOldValue:true,attributeFilter:['data-uid']};
       if(grid)gridObs.observe(grid,options);
@@ -20992,7 +21020,7 @@ const now=Date.now();
           #screen-team .pcp-tb679{position:absolute;left:2px;bottom:2px;z-index:3;pointer-events:none;padding:1px 4px;border-radius:4px;font:800 9.5px/1.15 system-ui,sans-serif;letter-spacing:0;white-space:nowrap;background:#0f172ae8;border:1px solid #475569;color:#cbd5e1}
           /* Let the native virtual grid measure row spacing. The level, XP bar,
              selection check and away overlay stay inside the original square. */
-          #screen-team[data-pcp-grid697] #pc-grid{grid-template-rows:var(--pcp-row701,none);padding-inline:6px;padding-bottom:20px;row-gap:19px}
+          #screen-team[data-pcp-grid697] #pc-grid{grid-template-rows:none;padding-inline:6px;padding-bottom:20px;row-gap:19px}
           #screen-team[data-pcp-grid697="taste"] #pc-grid{padding-inline:4px;padding-bottom:36px;row-gap:35px}
           /* A skipped cell must shrink with its column, even if its last
              painted intrinsic height was larger. Keep content-visibility. */
@@ -21150,25 +21178,26 @@ const now=Date.now();
       }
       if(row.childElementCount>tabs.length)row.lastElementChild.remove();
       const list=activeTab?groups[activeTab]:null;
-      tray.hidden=!activeTab;
+      if(tray.hidden===!!activeTab)tray.hidden=!activeTab;
       if(!activeTab&&tray.firstChild)tray.replaceChildren();
       if(list&&shown695!==list){
+        // Cache escaped markup by immutable group, never detached buttons or images.
         const GAME='https://pokecatch-online.app/assets/';
-        tray.innerHTML=list.length?list.slice(0,36).map(x=>
-          `<button type="button" class="pcp-q679-mon" data-quid679="${esc679(x.uid)}" data-qname679="${esc679(x.nm)}" data-sel="0">`+
+        if(!trayMarkup724.has(list))trayMarkup724.set(list,list.length?list.slice(0,36).map(x=>
+          `<button type="button" class="pcp-q679-mon" data-quid679="${esc679(x.uid)}" data-qname679="${esc679(x.nm)}" data-sel="0" aria-pressed="false">`+
           `<img src="${GAME}pokemon/${x.s?'shiny/':''}${x.id}.png" alt="">`+
           `<span>${x.s?'✨':''}${esc679(x.nm)} <small style="color:#93c5fd">${esc679(x.note)}</small></span></button>`
-        ).join(''):`<span style="color:#94a3b8;padding:2px 4px">当前没有符合该条件的个体 🎉</span>`;
+        ).join(''):`<span style="color:#94a3b8;padding:2px 4px">当前没有符合该条件的个体 🎉</span>`);
+        tray.innerHTML=trayMarkup724.get(list);shownPick695='';
       }
-      shown695=list;
-      if(list)for(const pill of tray.querySelectorAll('[data-quid679]')){
+      if(list&&shownPick695!==pickedUid)for(const pill of tray.querySelectorAll('[data-quid679]')){
         const sel=pill.dataset.quid679===pickedUid;
         if((pill.dataset.sel==='1')!==sel)pill.dataset.sel=sel?'1':'0';
         if(pill.getAttribute('aria-pressed')!==String(sel))pill.setAttribute('aria-pressed',String(sel));
       }
-      bindGridObs(screen);
-      if(tasteBadgeOn||pickedUid)stampVisibleCells();
-      else clearCellMarks();
+      shown695=list;shownPick695=pickedUid;
+      if(tasteBadgeOn||pickedUid){bindGridObs(screen);stampVisibleCells()}
+      else if(grid693||slots693){bindGridObs(screen);clearCellMarks()}
     }
     function syncQuickPage694(){
       raidHud416?.();
@@ -21523,7 +21552,7 @@ const now=Date.now();
   // A prediction alone is not a catch. Keep a small local receipt, never the save or the trainer ID.
   const receiptKey677='pcpAwayReceipt677',owner677=s=>PCP.inputHash(JSON.stringify([s.trainer.id,s.trainer.since,s.link?.side]));
   let pending677=false,read677=null;
-  try{pending677=!!localStorage.getItem(receiptKey677)}catch{}
+  try{pending677=!!localStorage.getItem(receiptKey677)}catch{swallow588('away.receipt.read')}
   function receipt677(raw,hit){
     const s=PCP.unpack(JSON.parse(raw)),id=hit.target;
     const prior=s.mons.filter(m=>+m.id===id&&!m.shiny);
@@ -22801,7 +22830,7 @@ const now=Date.now();
         try{
           const t=target685(captureState690({owner}).s);
           detail=tuneText699(clockJob699(t,history690(owner)))+'\n';
-        }catch{}
+        }catch{swallow588('away.clock.detail')}
         entries.textContent=detail+historyText690(owner);
       };
       toggle(false);

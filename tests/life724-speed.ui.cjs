@@ -9,7 +9,7 @@ const {DatabaseSync}=require('node:sqlite'),pw=require(process.env.PCP_PLAYWRIGH
 const setup=require('./heat515.ui.cjs'),[base,candidate='chrome']=process.argv.slice(2);
 const box=Number(process.env.BOX515=process.env.BOX515||1544),cpu=Number(process.env.CPU515||4);
 const repeat=Number(process.env.REPEAT724||12),pairs=Number(process.env.PAIRS724||2),width=Number(process.env.WIDTH724||390);
-const run=Date.now(),tag=process.env.TAG724||'local';
+const run=Date.now(),tag=process.env.TAG724||'local',track=process.env.COUNT724==='1';
 assert(base&&Number.isInteger(repeat)&&repeat>0&&Number.isInteger(pairs)&&pairs>0&&cpu>=1);
 // The same verified bundle and geometry must be used for both arms.
 // client673.expose also checks the exact file digest before loading each page.
@@ -42,9 +42,22 @@ async function trial(browser,db,arm,folder,pair){
       document.addEventListener('click',e=>{
         if(sample724?.start&&e.isTrusted&&e.target.closest('[data-qtab679]'))sample724.click=now();
       },true);
-      window.arm724=(name,on)=>{
+      window.arm724=(name,on,track)=>{
         const bar=document.querySelector('[data-pcp=pc-quick679]');
         const s=window.sample724={name,on};
+        // Count DOM changes on a separate pass, leaving the timing pass uninstrumented.
+        let gridWatch;
+        if(track){
+          s.scoreWrites=s.tasteAdds=s.tasteRemoves=0;
+          gridWatch=new MutationObserver(records=>{
+            for(const r of records){
+              if(r.type==='attributes'){s.scoreWrites++;continue}
+              for(const n of r.addedNodes)if(n.hasAttribute?.('data-pcp-taste679'))s.tasteAdds++;
+              for(const n of r.removedNodes)if(n.hasAttribute?.('data-pcp-taste679'))s.tasteRemoves++;
+            }
+          });
+          gridWatch.observe(document.getElementById('pc-grid'),{subtree:true,childList:true,attributes:true,attributeFilter:['data-pcp-native-score']});
+        }
         const done=()=>{
           if(!s.start||!s.click)return;
           const button=bar.querySelector('[data-qtab679="'+name+'"]');
@@ -62,7 +75,7 @@ async function trial(browser,db,arm,folder,pair){
               });
               if(cells.length&&cells.every(el=>el.dataset.pcpNativeScore&&
                !!el.querySelector('[data-pcp-taste679]')===(name==='tb'&&on))){
-                s.checked=now();s.count=cells.length;
+                s.checked=now();s.count=cells.length;gridWatch?.disconnect();
               }else requestAnimationFrame(visible);
             };
             visible();
@@ -88,13 +101,14 @@ async function trial(browser,db,arm,folder,pair){
     await p.waitForTimeout(650);
     const cost=async(name,on)=>{
       const tab=p.locator('[data-qtab679="'+name+'"]');
-      await p.evaluate(([name,on])=>arm724(name,on),[name,on]);
+      await p.evaluate(([name,on,track])=>arm724(name,on,track),[name,on,track]);
       await tab.tap();
       await p.waitForFunction(()=>!!sample724.checked);
       const s=await p.evaluate(()=>{const v=sample724;window.sample724=null;return v});
       assert(s.valid&&s.frame>=s.changed&&s.changed>=s.click&&s.click>=s.start,JSON.stringify(s));
       return {kind:name+(on?'+':'-'),first:s.changed-s.start,complete:s.frame-s.start,
-        visible:s.checked-s.start,count:s.count,handler:s.changed-s.click};
+        visible:s.checked-s.start,count:s.count,handler:s.changed-s.click,
+        scoreWrites:s.scoreWrites,tasteAdds:s.tasteAdds,tasteRemoves:s.tasteRemoves};
     };
     // One warmup pair per action. Save raw timings independently of the summary.
     for(let i=-1;i<repeat;i++)for(const name of (i%2?['train','tb']:['tb','train']))for(const on of [true,false]){
@@ -124,7 +138,8 @@ function report(values){
     for(const k of ['train+','train-','tb+','tb-'])for(const [arm,values] of Object.entries(arms)){
       const v=values.filter(x=>x.kind===k);
       assert.equal(v.length,repeat*pairs);
-      console.log(arm,k,v.length,JSON.stringify(Object.fromEntries(['first','complete','visible','handler'].map(x=>[x,report(v.map(q=>q[x]))]))));
+      const keys=track?['scoreWrites','tasteAdds','tasteRemoves']:['first','complete','visible','handler'];
+      console.log(arm,k,v.length,JSON.stringify(Object.fromEntries(keys.map(x=>[x,report(v.map(q=>q[x]))]))));
     }
   }finally{await b.close();db.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -95,7 +95,16 @@ function awards(){
       assert.deepEqual(row.gems,actual,'tier '+row.tier+' cursor '+start);
     }
   }
-  console.log('PASS 160 geode draws, 9 supreme types, floor 150+, world choices, Mega rewards and Arceus');
+  for(const cursor of [0,13,497]){
+    under.geodes[4]=129;under.opened[4]=cursor;
+    const snap={...slim(s),ugGoal:'mega',localUnder689:true};
+    const actual=Array.from({length:128},()=>U.openGeode(4,true)?.key);
+    for(const key of pool){
+      const p=PCP.gemTarget745({...snap,ugGem745:key.split(':')[0]},data.top);
+      assert.deepEqual(p.hits,actual.flatMap((v,i)=>key===v?[i+1]:[]),key+' cursor '+cursor);
+    }
+  }
+  console.log('PASS 160 mixed and 384 supreme geode draws, 9 types, floor 150+, world choices, Mega rewards and Arceus');
 }
 function favorites(){
   const s=make();

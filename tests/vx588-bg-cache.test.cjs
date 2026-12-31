@@ -170,7 +170,16 @@ async function compare(){
   equal(old.check(),next.check());
   await bench('cache.schedule (3 boss hits, 320 mons, 6 -> 3 key calls)',80,[old.run,next.run]);
   const start=now,posted=old.deferred();now=start;
-  equal(posted,next.deferred());now=start;
+  // Boss jobs now pass the owner to the local worker. Check both the first
+  // dispatch and the post-debounce account before comparing every other byte.
+  const expectedOwners=[{since:10,id:1},{since:10,id:3}];
+  assert.equal(posted.filter(m=>m.t==='run').length,expectedOwners.length);
+  const withOwners=posted.map(m=>{
+    if(m.t!=='run')return m;
+    assert.ok(!Object.hasOwn(m.snap,'seed'));
+    return {...m,snap:{seed:expectedOwners.shift(),...m.snap}};
+  });
+  equal(withOwners,next.deferred());now=start;
   const before=worker(true),after=worker(false),local=worker(false,false);
   const save={trainer:{id:1,since:10},adv:{chapter:1},stats:{battles:2},team:[1],updatedAt:now,
     mons:Array.from({length:320},(_,i)=>({uid:i+1,id:i+1,level:80,rank:2})),

@@ -1468,10 +1468,10 @@ function dispatchDay(snap,roster,shiny,fixed=false,planAt689){
       if(!uniform.has(key))uniform.set(key,Object.fromEntries(xs.map(x=>[x,1/xs.length])));
       return uniform.get(key);
     }
-    const seedState={batch:0,prizes:0,ready:zero,shown:live.map(x=>x?.theme||null),next:bays.map(b=>under.next?.[b]?[under.next[b]]:all),
+    const seedState={batch:0,immediate:0,prizes:0,ready:zero,shown:live.map(x=>x?.theme||null),next:bays.map(b=>under.next?.[b]?[under.next[b]]:all),
       plates:startPlates,used:0,t:0,rows:[],scheduled:0,target:0,mega:0,layers:0,legend:0,miss:0,wall:0};
     const cmp=(a,b)=>b.prizes-a.prizes||(Math.abs(a.scheduled-b.scheduled)>1e-7?b.scheduled-a.scheduled:0)||a.miss-b.miss||(Math.abs(a.target-b.target)>1e-7?b.target-a.target:0)||
-      (Math.abs(a.mega-b.mega)>1e-7?b.mega-a.mega:0)||Math.round(b.layers)-Math.round(a.layers)||
+      (Math.abs(a.mega-b.mega)>1e-7?b.mega-a.mega:0)||b.immediate-a.immediate||Math.round(b.layers)-Math.round(a.layers)||
       b.legend-a.legend||a.wall-b.wall||a.t-b.t;
     const feasible=best.map(r=>bays.map(b=>legal({bay:b},r.team)));
     function step(state,i,j,bay,override,reveal){
@@ -1511,7 +1511,7 @@ function dispatchDay(snap,roster,shiny,fixed=false,planAt689){
       const batch=state.batch+(!wave&&t+5*(i+1)<left?(f.known?.loot?.geo?.[4]||0):0);
       let earned=state.prizes;
       while(earned<prizes.length&&prizes[earned]<=batch)earned++;
-      return {batch,prizes:earned,ready,shown,next,plates:f.supply,used:state.used|(1<<j),t,rows:state.rows.concat(r),
+      return {batch,immediate:state.immediate+Number(!wave),prizes:earned,ready,shown,next,plates:f.supply,used:state.used|(1<<j),t,rows:state.rows.concat(r),
         scheduled:state.scheduled+(t+5*(i+1)<left?f.value:0),target:state.target+f.value,mega:state.mega+f.mega,layers:state.layers+Math.max(0,f.floor-f.start+1),
         legend:state.legend+f.legend,miss:state.miss+(t+5*(i+1)>=left?1:0),wall:Math.max(state.wall,ready[bay])}
     }
@@ -1741,6 +1741,51 @@ function dispatchDay(snap,roster,shiny,fixed=false,planAt689){
         if(!candidate||late()||cmp(candidate,winner)>=0)return;
         winner=candidate;return winner.rows;
       });
+      // A known batch has at most four unique idle caves. Optimize the
+      // selected trios jointly, including a different cave AND departure
+      // number. Earlier finish times of occupied bays cannot affect another
+      // idle, already revealed cave. The tail is priced again before adoption.
+      const open=idle.filter(b=>under.next?.[b]&&!live.some(r=>r?.theme===under.next[b])&&
+        !idle.some(x=>x<b&&under.next?.[x]===under.next[b]));
+      const width=Math.min(n,open.length);
+      if(rounds&&width>=2&&!late()&&5*width<left){
+        const rows=winner.rows,heads=rows.slice(0,width);
+        const allStarts=rounds>=2||prizes.length>0;
+        const cells=new Set(),choices=heads.map(r=>open.filter(b=>legal({bay:b},r.team)));
+        const permitted=heads.map(r=>allStarts?unlockedStarts:[r.start]);
+        let frontier=[{state:seedState,mask:0}],tested=0,complete=true;
+        for(let i=0;i<width&&!late();i++){
+          const next=new Map();
+          for(const {state,mask} of frontier)for(let j=0;j<width;j++){
+            if(state.used&(1<<j)||late())continue;
+            for(const bay of choices[j]){
+              if(mask&(1<<bay))continue;
+              const newMask=mask|(1<<bay),base=heads[j];
+              cells.add((i*4+j)*4+bay);
+              for(const start of permitted[j]){
+                if(late())break;
+                const child=step(state,i,j,bay,start===base.start?base:{...base,start});
+                if(!child||child.rows[i].wave||!child.rows[i].fixedChoice.known){complete=false;continue}
+                tested++;
+                const id=child.used+'/'+newMask+'/'+plateKey(child.plates);
+                const old=next.get(id);
+                if(!old||cmp(child,old.state)<0)next.set(id,{state:child,mask:newMask});
+              }
+            }
+          }
+          frontier=[...next.values()];
+        }
+        if(complete&&!late()&&frontier.length){
+          const direct=frontier.map(v=>v.state).sort(cmp)[0];
+          search.knownBatch745={teams:width,caves:open.length,starts:allStarts||unlockedStarts.length===1,
+            cells:cells.size,transitions:tested,value:direct.scheduled};
+          for(const {state} of frontier){
+            if(late())break;
+            const option=n===width?state:replay(state.rows.concat(rows.slice(width)));
+            if(option&&cmp(option,winner)<0)winner=option;
+          }
+        }
+      }
       policy(winner.rows,(i,j,b)=>{
         let state=seedState;
         for(let k=0;k<n;k++){
@@ -3306,14 +3351,27 @@ function ugTrainOne(snap,SH,b,teamU,start=1){const Cc=C();const team=teamU.map(u
     const t=Cc.tasteOf(m);if(t&&t.left>0&&t.ratio>1.002&&(t.stat==='atk'||t.stat==='spa'))opts.push([Cc0taste(m,t),{...m,_o:{...(m._o||{}),cm:1/t.ratio}},'taste']);
     for(const [txt,pm,kind] of opts){if(late())return;const d=dep(rep(pm))-base;if(d>0.5&&(!best||d>best.d))best={txt,d,kind,u:m.u,i:m.i}}});
   return best}
-// 后面「二选一 / 三选一」的候选：每一步里不管开到哪张，都不能用前面已经定下的几张（固定的几张 + 之前每一步所有候选）派过的宝可梦；
-// 同一步里的几个候选只会开出其中一张，所以它们之间可以用同一只。
-function ugFutureTeams(snap,SH,known,roster){const Cc=C();let fc=null;try{fc=Cc.ugThemeForecast?Cc.ugThemeForecast(snap.under||{},3):null}catch(e){fc=null}
-  if(!fc||!(fc.future||[]).length)return [];const ban=new Set();for(const p of known)for(const u of p.team)ban.add(String(u));const out=[];
-  for(const f of fc.future){const teams={};const stepUsed=new Set();
-    for(const b of f.pool||[]){if(late())break;const z=ugZoneExcl(roster,SH,[],b,ban,1);if(z){let tr=null;if(!late()){try{tr=ugTrainOne(snap,SH,b,z.team)}catch(e){J.optionalFailures++}}teams[b]={team:z.team,floor:z.floor,train:tr};z.team.forEach(u=>stepUsed.add(String(u)))}else teams[b]=null}
-    out.push({step:f.step,bay:f.bay,after:f.after,label:f.label,prob:f.prob,pool:(f.pool||[]).slice(),teams});stepUsed.forEach(u=>ban.add(u))}
-  return out}
+// Forecasts describe mutually exclusive first departures. Do not reserve a
+// hypothetical roster in a second branch or repeat a zone search for each bay.
+function ugFutureTeams(snap,SH,known,roster){
+  const forecast=C().ugThemeForecast?.(snap.under,snap);
+  if(!forecast?.future?.length)return [];
+  const ban=new Set(known.flatMap(p=>p.team.map(String))),cache=new Map();
+  return forecast.future.map(f=>{
+    const teams={};
+    for(const b of f.pool){
+      if(!cache.has(b)){
+        if(late())continue;
+        const z=ugZoneExcl(roster,SH,[],b,ban,1);
+        let train=null;
+        if(z&&!late())try{train=ugTrainOne(snap,SH,b,z.team)}catch(e){J.optionalFailures++}
+        cache.set(b,z?{team:z.team,floor:z.floor,train}:null);
+      }
+      teams[b]=cache.get(b);
+    }
+    return {...f,teams};
+  });
+}
 // 0.2.9.7 实战池隔离：图鉴收集用的宝可梦（同一物种多出来的低等级副本、没进化完又不是收藏/异色/升阶的）不进重计算。
 // 同一物种（普通、异色分开算）只留最强 2 只（阶 > 等级），收藏和在地下/培育屋的全部保留；已经有进化后物种的未进化、未升阶副本只算图鉴。练级建议（lv）和理论队（theo）仍看全部。
 const POOL=new WeakMap();

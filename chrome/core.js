@@ -517,7 +517,7 @@ function slim(raw,meta,reuse174=null){
     const guest=s?.mons?.find(m=>m?.lent);
     const loan=guest&&guest.uid==='f:'+guest.lent.from+':'+guest.lent.u?
       {u:guest.uid,i:guest.id,l:guest.level,r:guest.rank||0,s:+!!guest.shiny,...cleanSb559(guest.shiny,guest.sb),taste:guest.taste||null}:null;
-    return {...(loan?{loan520:loan}:{}),fb:Number.isFinite(s?.fb)&&s.fb>0&&s.fb<=.5?s.fb:0,trip:ugTripResult(s),theme:s&&(s.theme||s.key),bay:s?.bay,mons:(s&&s.mons||[]).map(m=>m.uid),floor:s&&(s.floor||s.best||(s.res&&s.res.floors)),from:s&&s.from||1,end:s&&s.end||null,start:s&&s.start||null,rc:s&&(s.recalled!=null?+s.recalled||1:autoRc?+s.start||1:null),...(lo?{loot:lo}:{})}}),next:S.under.next||null,gems:S.under.gems||{},...(Number.isSafeInteger(S.under.opened?.[4])&&S.under.opened[4]>=0?{opened4:S.under.opened[4]}:S.under.opened==null||Array.isArray(S.under.opened)&&S.under.opened.length<=4?{opened4:0}:{}),shown:S.under.shown||null,best:S.under.best||null,...(Number(S.under.top)>0?{top:Number(S.under.top)}:{} )}:null;
+    return {...(loan?{loan520:loan}:{}),fb:Number.isFinite(s?.fb)&&s.fb>0&&s.fb<=.5?s.fb:0,trip:ugTripResult(s),theme:s&&(s.theme||s.key),bay:s?.bay,mons:(s&&s.mons||[]).map(m=>m.uid),floor:s&&(s.floor||s.best||(s.res&&s.res.floors)),from:s&&s.from||1,end:s&&s.end||null,start:s&&s.start||null,rc:s&&(s.recalled!=null?+s.recalled||1:autoRc?+s.start||1:null),...(lo?{loot:lo}:{})}}),next:S.under.next||null,gems:S.under.gems||{},...(!client640?{}:Number.isSafeInteger(S.under.opened?.[4])&&S.under.opened[4]>=0?{opened4:S.under.opened[4]}:S.under.opened==null||Array.isArray(S.under.opened)&&S.under.opened.length<=4?{opened4:0}:{}),shown:S.under.shown||null,best:S.under.best||null,...(Number(S.under.top)>0?{top:Number(S.under.top)}:{} )}:null;
   if(under){
     if(client640){
       under.rules640=true;
@@ -1318,7 +1318,7 @@ const ugGoals=Object.freeze({legend:'传说宝石',direct:'仅算直掉的传说
 // unified monetary conversion (value), Arceus plates, and floor push; remove low-tier geode clutter.
 const ugVisibleGoals570=Object.freeze({
   legend:'🟠 橙色晶洞（传说宝石）',
-  mega:'💎 超级晶洞（至尊晶洞）',
+  mega:'💎 至尊晶洞',
   value:'💰 综合折钱（全道具折钱）',
   money:'🪙 金币',
   plate:'🪨 阿尔宙斯石板',
@@ -6287,7 +6287,7 @@ function gemNote745(s,result,nowCount){
   if(!goal||ugGoal(s)!=='mega')return '';
   const p=result?.gem745,name=(CS_TYPE_ZH[goal]||goal)+'系至尊宝石';
   if(p?.type!==goal)return name+' · 计算后看还差几个晶洞';
-  if(p.state==='other')return name+'不在地下奖池，可查当期阿尔宙斯的精英奖励。';
+  if(p.state==='other')return name+'不在地下奖池。请查首领精英奖励或阿尔宙斯当期可选属性。';
   if(p.state!=='local')return '开洞顺序未核实，只按至尊晶洞总数排队。';
   const first=p.hits[0];
   if(!first)return '接下来 128 个至尊晶洞未见'+name+'。';
@@ -6295,7 +6295,7 @@ function gemNote745(s,result,nowCount){
   const gap=first-p.own;
   const before=nowCount??p.batch;
   return name+' · 库存 '+p.own+'，还差 '+gap+' 个至尊晶洞'+
-    (Number.isSafeInteger(before)?'。本批预计 '+before+' 个，'+(before>=gap?'够开到目标。':'还差 '+(gap-before)+' 个。'):'。按开洞顺序计算。');
+    (Number.isSafeInteger(before)?'。本批预计 '+before+' 个'+(before>=gap?'，够开到目标。':before?'，还差 '+(gap-before)+' 个。':'。'):'。按开洞顺序计算。');
 }
 Object.assign(G.PCP,{gemKey745,gemTarget745,gemOptions745,gemNote745});
 function rewardUnderground174(s,p,d){

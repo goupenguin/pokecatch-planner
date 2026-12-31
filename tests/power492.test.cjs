@@ -288,10 +288,18 @@ async function testLowBatteryAndCharging() {
     ctx.globalThis = ctx;
     vm.runInNewContext(readBatSrc + '\n' + idleWireSrc, ctx);
 
-    // 5 min idle while getBattery() is still pending -> no work until resolved.
-    await clk.advance(300000);
+    // Battery access is lazy. The first eligible idle tick must request it,
+    // but may not launch a job before the answer arrives.
+    const after=ctx.PCPIdle416.AFTER;
+    assert.equal(after,10*60*1000);
+    await clk.advance(after-1);
+    assert.equal(resolveBattery,undefined);
+    assert.equal(jobStarted,0);
+    await clk.advance(1);
+    assert.equal(typeof resolveBattery,'function');
     assert.equal(jobStarted, 0, 'wait for pending battery before precomputation');
     // getBattery() resolves 10ms later with 12% discharging!
+    await clk.advance(10);assert.equal(jobStarted,0);
     resolveBattery(batObj);
     await flush();
 
@@ -319,17 +327,17 @@ async function testLowBatteryAndCharging() {
     assert.equal(jobAborted, 1, 'boundary 25% discharging immediately aborted running job');
     assert.equal(ctx.idleQueue416.state().running, '', 'running cleared immediately on abort');
 
-    // Hiding a tab cancels idle work and timers. Show starts a fresh five-minute interval.
+    // Hiding a tab cancels idle work and timers. Show starts a fresh idle interval.
     ctx.document.hidden=true;docT.dispatchEvent('visibilitychange');
     assert.equal(clk.count(),0);
     batObj.charging=true;batObj.dispatchEvent('chargingchange');
     await clk.advance(3600000);assert.equal(jobStarted,1);
     ctx.document.hidden=false;docT.dispatchEvent('visibilitychange');
-    await clk.advance(299999);assert.equal(jobStarted,1);
+    await clk.advance(after-1);assert.equal(jobStarted,1);
     await clk.advance(1);assert.equal(jobStarted,2);
     winT.dispatchEvent('pagehide');assert.equal(jobAborted,2);
     assert.equal(clk.count(),0);
-    winT.dispatchEvent('pageshow');await clk.advance(299999);
+    winT.dispatchEvent('pageshow');await clk.advance(after-1);
     assert.equal(jobStarted,2);await clk.advance(1);assert.equal(jobStarted,3);
     ctx.wildFastTimer=1;ctx.idleQueue416.changed();
     assert.equal(jobAborted,3);

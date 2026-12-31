@@ -12,7 +12,7 @@ function instrument(){
   const post=Worker.prototype.postMessage,seen=new WeakSet();
   Worker.prototype.postMessage=function(msg,...args){
     if(msg?.jobs?.some(q=>q.job?.k==='ugday')){
-      audit.jobs.push({key:msg.jobs.find(q=>q.job.k==='ugday').key,fixed:msg.jobs.some(q=>q.job.fixed252)});
+      audit.jobs.push({teams:msg.snap?.eventTeams,fixed:msg.jobs.some(q=>q.job.fixed252)});
       if(!seen.has(this)){
         seen.add(this);
         this.addEventListener('message',({data})=>{
@@ -30,16 +30,63 @@ function instrument(){
   }).observe(scope,{childList:true,subtree:true});
   addEventListener('pcp-save-ready',()=>audit.saves++);
 }
-async function native(browser){
+
+async function checkEdits(p){
+  // Preparing fills the native slots and stops at explicit confirmation.
+  // Cancelling preserves them for manual edits. No dispatch is allowed here.
+  await p.locator('[data-pcp-batch8] [data-batch8=prepare]').click();
+  await p.locator('[data-pcp-batch8] [data-batch8=send]').waitFor();
+  await p.locator('[data-pcp-batch8] [data-batch8=cancel]').click();
+  const key=await p.evaluate(()=>Object.keys(Game.S.eventTeams).find(k=>k.startsWith('under:')&&Game.S.eventTeams[k].length===3));
+  assert(key,'at least one prepared team');
+  const slot=p.locator('[data-ug-slot="'+key.split(':')[1]+'.0"]');
+  const read=()=>p.evaluate(key=>({
+    selected:Game.S.eventTeams[key],accepted:test633.live()?.eventTeams?.[key],
+    jobs:ug739.jobs.map(j=>j.teams?.[key]),settled:ug739.settled,sent:Game.S.under.sent,sends:ug739.sends
+  }),key);
+  const finalSave=()=>p.waitForFunction(key=>test633.ready()&&
+    JSON.stringify(test633.live()?.eventTeams?.[key])===JSON.stringify(Game.S.eventTeams[key]),key);
+  await finalSave();
+  for(const delay of [0,110]){
+    const before=await read();
+    assert.equal(before.selected.length,3);
+    await slot.click();
+    const picker=p.locator('#evt-pick.open');
+    await picker.waitFor();
+    await picker.locator('#evt-team > .slot').first().click();
+    if(delay)await p.waitForTimeout(delay);
+    const cell=picker.locator('#evt-pc .pc-cell:not(.off):not(.selected):not(.busy)').first();
+    await cell.click();
+    if(delay)await p.waitForTimeout(delay);
+    const expected=await picker.locator('#evt-team > .slot').evaluateAll(ns=>ns.map(n=>n.dataset.uid));
+    assert.equal(new Set(expected).size,3);assert(expected.every(Boolean));
+    assert.notDeepEqual(expected,before.selected);
+    await picker.locator('[data-evt-close]').first().click();
+    await picker.waitFor({state:'hidden'});
+    await finalSave();
+    await p.waitForFunction(n=>ug739.settled>n,before.settled);
+    await p.waitForTimeout(300);
+    const after=await read();
+    const posted=after.jobs.slice(before.jobs.length);
+    console.log('edit',delay,'ms',JSON.stringify({expected,accepted:after.accepted,posted,completed:after.settled-before.settled}));
+    assert.deepEqual(after.selected,expected);
+    assert.deepEqual(after.accepted,expected);
+    assert.deepEqual(posted,[expected],'only the final roster can start a worker');
+    assert.equal(after.settled,before.settled+1);
+    assert.equal(after.sends,0);
+    assert.equal(after.sent,before.sent);
+  }
+}
+async function native(browser,editing=false){
   const p=await open(browser,390,844);
   p.setDefaultTimeout(30000);
   try{
     await p.evaluate(instrument);
-    await p.evaluate(hash=>{
+    await p.evaluate(({hash,editing})=>{
       const a=client633,G=a.Game,S=G.S;
       if(!a.CONFIG.SOLO||a.Cloud.eggServer!==false||window.BUILD!=='4e68b45bee')throw Error('requires public 0.6.40');
       const script=document.createElement('script');script.type='application/json';script.src='/bundle/app.'+hash+'.js';document.head.append(script);
-      S.eventTeams={};S.under.sent=7;S.under.n=2;
+      S.eventTeams={};S.under.sent=editing?8:7;S.under.n=2;
       S.mons.forEach((m,i)=>Object.assign(m,{level:i<10?1:98,rank:i<10?0:3,xp:0}));
       Object.assign(S.mons[10],{level:98,id:493,reg:'sinnoh'});
       Object.assign(S.mons[11],{level:98,id:49302,reg:'sinnoh'});
@@ -52,7 +99,7 @@ async function native(browser){
       a.App.refresh=()=>a.Screens.underground.render();
       a.Screens.underground.enter();a.Screens.underground.render();
       G.save();observe739(document.querySelector('#ug-root'));
-    },selected.hash.slice(0,10));
+    },{hash:selected.hash.slice(0,10),editing});
     await inject(p,s=>s.replace('function publishSnapshot(force=false){','window.publish739=()=>publishSnapshot(true);function publishSnapshot(force=false){')
       .replace('window.test633={',`window.test633={
       live:()=>undergroundSnap106(snapshot20()),
@@ -60,9 +107,14 @@ async function native(browser){
     `));
     const toggle=p.locator('[data-pcp-ug-toggle]');
     await toggle.waitFor();
-    if(!await p.evaluate(()=>ug739.jobs.length))await toggle.click();
+    // With two trips left the native card warms the route without a click.
+    if(!editing&&!await p.evaluate(()=>ug739.jobs.length))await toggle.click();
     await p.waitForFunction(()=>ug739.settled>0);
     await p.waitForTimeout(500);
+    if(editing){
+      assert.deepEqual(await p.evaluate(()=>[Game.S.under.sent,ug739.jobs.length,ug739.settled]),[8,1,1]);
+      await checkEdits(p);assert.deepEqual(p.errors,[]);return;
+    }
     const samples=[],measure=async label=>{
       const [snapshot,sample]=await p.evaluate(label=>{
         const s=test633.live(),r=PCP.ugRoster(s),a=ug739,route=a.route,published=test633.publish();
@@ -167,15 +219,23 @@ async function panel(browser,samples){
       }
       await p.waitForTimeout(550);
       await p.waitForFunction(()=>!PCP_CACHE.progress().running);
-      const info=await p.evaluate(label=>{
+      const inspect=label=>p.evaluate(label=>{
         const a=ug739,K=PCP_CACHE,k=K.byTag.ugday,entry=K.byKey[k],s=current739,r=PCP.ugRoster(s);
+        const button=document.querySelector('[data-ug-previous739] [data-ug-recheck739]');
         const sample={label,count:a.jobs.length,settled:a.settled,paints:a.paints,keyChanged:a.key!==k,fixed:a.jobs.at(-1)?.fixed,
           cached:!!entry,ready:r.matches(entry,'ugday'),review:r.review739(entry,!!a.jobs.at(-1)?.fixed),
-          recheck:!!document.querySelector('[data-ug-previous739] [data-ug-recheck739]'),error:a.error||K.failed,stale:!!entry?.stale,
+          recheck:!!(button&&!button.hidden&&!button.disabled&&button.getClientRects().length),error:a.error||K.failed,stale:!!entry?.stale,
           deferred:!!document.querySelector('#stamp')?.dataset.deferred572};
         a.key=k;return sample;
       },label);
+      const info=await inspect(label);
       console.log('panel',JSON.stringify(info));rows.push(info);
+      if(label==='level'){
+        const recalc=p.locator('[data-ug-previous739] [data-ug-recheck739]');
+        await recalc.click({timeout:4000});
+        await p.waitForFunction(n=>ug739.settled>n&&!PCP_CACHE.progress().running,info.settled);
+        rows.push(await inspect('rechecked'));
+      }
     }
     assert.deepEqual(errors,[]);
     return rows;
@@ -202,9 +262,14 @@ function verify(rows,native){
         assert(row.recheck&&!row.prepare&&!row.quick,reason);
         assert.equal(row.active,'路线详情',reason);
       }else assert(row.cached&&!row.keyChanged&&!row.stale,reason);
-    }else if(native||label!=='outside'){
+    }else{
       assert(row.ready,reason);
       if(!native)assert(!row.deferred,reason);
+    }
+    if(!native){
+      if(history.has(label))assert(row.recheck,reason);
+      if(['money','outside','rechecked'].includes(label))assert(!row.recheck,reason);
+      if(label==='xpAgain')assert.equal(row.paints,rows.find(r=>r.label==='xp').paints,reason);
     }
     if(native){
       assert.equal(row.sends,0,reason);
@@ -218,6 +283,7 @@ function verify(rows,native){
 (async()=>{
   const browser=await play[process.argv[2]||'chromium'].launch({headless:true});
   try{
+    await native(browser,true);
     const {rows,samples}=await native(browser),report=await panel(browser,samples);
     verify(rows,true);verify(report,false);
   }finally{await browser.close()}
