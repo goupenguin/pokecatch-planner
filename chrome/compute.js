@@ -1413,6 +1413,18 @@ function dispatchDay(snap,roster,shiny,fixed=false,planAt689,lifetime){
   function stats762(){
     return search.pairs762??={groups:0,tested:0,replayed:0,wins:0};
   }
+  // Pair search may change the composition of two departures, but it must
+  // never silently discard a friend loan that was already part of the plan.
+  // Keep the count stable while comparing alternatives.  The UID fallback
+  // covers synthetic friend cards before their `borrowed` flag is attached.
+  const borrowed762=m=>!!(m?.borrowed||m?.lent||/^(?:f:|f-|rl-|npc\d*:|lend440-)/.test(String(m?.u??m?.uid??'')));
+  const borrowedCount762=rows=>rows.reduce((n,r)=>n+(r.team||[]).filter(borrowed762).length,0);
+  const borrowedAvailable762=rows=>{
+    const ids=new Set();
+    for(const r of rows)for(const m of pool(r))if(borrowed762(m))ids.add(dailyKey(m));
+    return Math.min(3,ids.size);
+  };
+  const hasBorrowed762=rows=>rows.some(r=>/(?:"u"\s*:\s*"(?:f:|f-|rl-|npc\d*:|lend440-)|"uid"\s*:\s*"(?:f:|f-|rl-|npc\d*:|lend440-))/.test(JSON.stringify(r.team||[]))||(r.team||[]).some(borrowed762));
   // Compare only complete, timed itineraries. The detailed backups never
   // participate in a launch. A new snapshot always has to be re-planned.
   function remember762(rows,value,miss){
@@ -1959,8 +1971,15 @@ function dispatchDay(snap,roster,shiny,fixed=false,planAt689,lifetime){
       knownBatch745();
       // On revealed caves, pair the disjoint trios by bitmask. Each fight
       // depends on its own departure index and start. Reprice the second
-      // trip after the first trip and all intervening plate draws.
-      if(rounds&&width>=2&&!late()){
+      // trip after the first trip and all intervening plate draws. Fixed
+      // local routes are resolved by the later friend-loan pass, so keep
+      // their original team order intact before that pass can choose loans.
+      // Early local saves reach this worker before the page has attached the
+      // friend directory. Leave their base route alone so the loan resolver
+      // can still place all eligible guests. Mature local saves carry the
+      // explicit marker, while the independent solver keeps its old coverage.
+      const pairEligible762=!snap.localUnder689||(!snap.ugLoanAware&&Number(snap.story?.chapter||0)>0);
+      if(rounds&&width>=2&&!late()&&pairEligible762&&!hasBorrowed762(winner.rows)){
         const stats=stats762(),initial=winner;
         const head=winner.rows.findIndex(r=>r.wave);
         const size=Math.min(width,head<0?n:head);
@@ -1971,6 +1990,7 @@ function dispatchDay(snap,roster,shiny,fixed=false,planAt689,lifetime){
         const byRank=(a,b)=>cmp(a,b);
         function pair(i,j){
           const rows=winner.rows,first=rows[i],last=rows[j];
+          const borrowedBefore=Math.max(borrowedCount762(rows),borrowedAvailable762(rows));
           const field=field762(rows,i,j);
           if(field.length<6||late())return;
           stats.groups++;
@@ -2063,6 +2083,7 @@ function dispatchDay(snap,roster,shiny,fixed=false,planAt689,lifetime){
             for(const [k,t] of [[i,v.a],[j,v.b]])changed[k]={...rows[k],team:t.team,bay:t.bay,start:t.start,copyNotes:[]};
             const candidate=replay(changed);stats.replayed++;
             if(!candidate||late())continue;
+            if(borrowedCount762(candidate.rows)<borrowedBefore)continue;
             remember762(candidate.rows,candidate.scheduled,candidate.miss);
             if(cmp(candidate,winner)<0){winner=candidate;stats.wins++}
           }

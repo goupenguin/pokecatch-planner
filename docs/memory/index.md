@@ -354,3 +354,4 @@
 - 运行版本取浏览器或已载入的脚本。解压版只重新载入已替换且版本更高的目录，脚本版在游戏页活动时检查。Firefox Nightly 的未签名包不保证浏览器自动安装。参见 [Firefox 更新](https://extensionworkshop.com/documentation/manage/updating-your-extension/)、[签名和分发](https://extensionworkshop.com/documentation/publish/signing-and-distribution-overview/)、[Chrome runtime](https://developer.chrome.com/docs/extensions/reference/api/runtime) 和 [脚本管理器元数据](https://www.tampermonkey.net/documentation.php#meta:updateURL)。
 - GAME761 · 游戏厅提速候选 f1fec1f1。双浏览器 0.6.401 合成测试通过，单次老虎机和弹珠台不重复扣款，耗时下降 6.4%–16.3%，未达 20% 目标。[QA-GAME761.md](../QA-GAME761.md)
 - REL82 · 6.5.82 候选 f841437a，合入 REG753、BLOC758、GAME761。详见 [QA-REL82.md](../QA-REL82.md)。
+- REL83 · 6.5.83 候选合入 UGFIX82、UG762、NIGHT689-Z、FEED759、NPC759、REG766、SHOP760。[QA-REL83.md](../QA-REL83.md)

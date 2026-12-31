@@ -10454,7 +10454,12 @@ function undergroundProgress(data){
       const {mons,dexShiny,dexCaught,dexLost,dexHere,dexNormal}=snap;
       lastRead535={raw,state,reuse:{mons,dex:{dexShiny,dexCaught,dexLost,dexHere,dexNormal}}};
     }
-    if(state.fl)Object.defineProperty(snap,'ugLend440',{value:PCP.ugLendSave440(state.fl)});
+    if(state.fl){
+      Object.defineProperty(snap,'ugLend440',{value:PCP.ugLendSave440(state.fl)});
+      // The worker receives a slim clone, so carry only the fact that the
+      // later friend-loan resolver must keep the original local route order.
+      snap.ugLoanAware=true;
+    }
     return snap;
   };
   const fresh8=(job,modal=null)=>ticket8===job&&(!job.groups633||job.groups633===priorityFriends633.groups)&&!stopped8&&!paused&&!pureAFK&&!dead()&&ugActive()&&!document.hidden&&
