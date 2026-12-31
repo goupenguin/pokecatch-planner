@@ -28,7 +28,8 @@ async function run(b,mode,change){
     const snapshot=()=>p.evaluate(()=>{
       const note=document.querySelector('[data-friend472]'),retry=document.querySelector('[data-pcp-resume="1"]');
       const r=note?.parentElement.getBoundingClientRect(),panel=document.querySelector('#evt-pick .evt-pick')?.getBoundingClientRect();
-      return {caption:note?.textContent,diff:document.querySelector('[data-plan640]')?.textContent||'',
+      const toast=document.querySelector('#toasts .toast')?.getBoundingClientRect();
+      return {toastClear:!toast||!r||r.top>=toast.bottom-1,caption:note?.textContent,diff:document.querySelector('[data-plan640]')?.textContent||'',
         retry:!!retry,fit:!!r&&!!panel&&r.left>=-1&&r.right<=innerWidth+1&&r.top>=-1&&r.bottom<=panel.top+1,
         reads:reads740,comparisons,gestures,started,sentPersonal,tab:document.querySelector('#evt-seg .on')?.dataset.tab};
     });
@@ -37,6 +38,7 @@ async function run(b,mode,change){
     if(process.env.PCP_USER740)assert(await p.evaluate(()=>!!window.__PCP_USERSCRIPT_3015_STABLE__));
     await p.evaluate(()=>{window.noisy740=0;const el=document.querySelector('[data-friend472]');
       new MutationObserver(()=>noisy740++).observe(el.parentElement,{childList:true,subtree:true,characterData:true})});
+    assert(initial.toastClear,JSON.stringify(initial));
     assert.equal(initial.comparisons,1);assert.equal(initial.tab,'pc');assert.equal(initial.retry,false);
     assert.equal(before[2],0);assert.deepEqual(before[0],before[1]);
     await p.evaluate(()=>{
@@ -120,6 +122,7 @@ async function run(b,mode,change){
     else{
       assert.match(end.caption,/核对借宠|借宠.*变化|借宠.*核实/);
       assert.doesNotMatch(end.caption,/估胜|已借入|好友收益|预计|金币|撤回/);
+      assert(end.toastClear,JSON.stringify(end));
       assert.equal(end.diff,'');assert.equal(end.retry,true);assert(end.fit,JSON.stringify(end));
       if(change==='bridge')assert.equal(end.reads-afterNoise.reads,1);
       if(shots&&change==='gone')await p.screenshot({path:path.join(shots,engine+'-'+width+'-'+mode+'.png')});

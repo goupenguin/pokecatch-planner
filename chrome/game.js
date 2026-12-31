@@ -13823,6 +13823,14 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     let top=y+layer.offsetHeight+4;
     const wake=wake440?.getBoundingClientRect();
     if(wake?.width&&wake.bottom>top&&(cur?.f.k==='ug'||wake.left<left+cw+4&&wake.right>left-4))top=wake.bottom+6;
+    // The native split picker reports a displaced member above the dialog.
+    // Keep that receipt visible without shifting the slots again on fade-out.
+    if(opening?.picker===roomPicker414&&opening.friend472){
+      const toast=el588('toasts'),a=opening.friend472;
+      if(a.width740!==w||a.height740!==h){a.width740=w;a.height740=h;a.offset740=0}
+      if(toast?.childElementCount)a.offset740=Math.max(a.offset740,toast.getBoundingClientRect().bottom-y+6);
+      top=Math.max(top,y+a.offset740);
+    }
     const room=Math.ceil(top+(roomHeight||chip.offsetHeight)+8)+'px';
     const moved=roomPicker414.style.getPropertyValue('--pcp-room')!==room;
     if(moved)roomPicker414.style.setProperty('--pcp-room',room);
@@ -14964,6 +14972,90 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     }
     return true;
   }
+  // A confirmed drag is a receipt for the slots, not a permanent loan.
+  // Native hides selected cards, so a missing card alone proves nothing.
+  function lenderRows740(pk,groups){
+    const rows=[];
+    for(const cell of pk.querySelectorAll('#evt-lend .evt-lend-grid .pc-cell[data-uid^="f:"]')){
+      const uid=cell.dataset.uid;
+      if(!groups.has(uid.split(':')[1]))continue;
+      const head=cell.closest('.evt-lend-grid').previousElementSibling;
+      rows.push([uid,head?.querySelector('.fg-hb span')?.textContent.trim()]);
+    }
+    return JSON.stringify(rows.sort());
+  }
+  function matchesLoans740(guests,list,bonus){
+    for(const m of guests){
+      const from=m.u.split(':')[1],f=list.find(x=>x?.status==='accepted'&&String(x.uid)===from);
+      if(!f)return false;
+      let offer;
+      try{offer=verifyOffer472([f],m)}catch(_){return false}
+      // Only split raids and underground use a numerical friendship bonus.
+      // A retained story boss slot instead shows +1 friendship point.
+      const tier=bonus?cloudFriendTier555(from,f):-1;
+      if((m.s&&Number(offer.sb??10)!==(m.sb??10))||
+         JSON.stringify(PCP.battleTaste403(PCP.loanTaste677(offer.taste)))!==JSON.stringify(PCP.battleTaste403(m.taste))||
+         bonus&&[0,3,6,10,15][tier]!==m.bonus)return false;
+    }
+    return true;
+  }
+  function watchLoans740(s,a){
+    const pk=s.picker,slots=friendSlots472(pk);
+    const guests=slots.filter(uid=>uid.startsWith('f:')).map(uid=>a.local.get('lend440-'+PCP.inputHash(uid)));
+    if(!guests.length||guests.some(m=>!m))return;
+    const groups=new Set(guests.map(m=>m.u.split(':')[1]));
+    const list=cloudLiveList566(),known=!!list,bonus=a.ug||a.daily;
+    const rows=known?null:lenderRows740(pk,groups);
+    const current=()=>s===opening&&s.friend472===a&&a.confirmed&&!s.cancelled&&pk===PKEL;
+    const expire=()=>{
+      a.watch740=a.save740=null;a.confirmed=false;a.diff640='';a.priority='';
+      a.text='请核对借宠 · 保留原队';
+      if(!paused&&!pureAFK&&visible(pk))showFriend472(a);
+    };
+    if(list&&!matchesLoans740(guests,list,bonus)){expire();return}
+    // Read the decoded receipt, never the box or raw JSON. Reuse the keys on
+    // subsequent saves and include all guests from the same lender in its cap.
+    const claims=guests.map(m=>({m,key:PCP.inputHash(m.u),count:guests.filter(x=>x.group===m.group).length}));
+    a.save740=()=>{
+      if(!current()||!snapshot20())return;
+      const fl=saveObject.ugLend440;
+      if(fl?.day===a.day&&claims.every(({m,key,count})=>!fl.used?.[key]&&
+         (fl.counts?.[m.group]||0)+count<=3&&sameFriend472(m,fl.copies?.[key])))return;
+      if(validEntry411(s)&&a.matches())expire();
+    };
+    let checking=false,again=false;
+    a.watch740=async records=>{
+      const slot=records.some(r=>r.target.id==='evt-team'||r.target.parentElement?.id==='evt-team'||
+        r.attributeName==='data-id'&&r.target.closest?.('#evt-team')||
+        r.target===pk&&[...r.addedNodes,...r.removedNodes].some(n=>n.id==='evt-team'));
+      const roster=records.some(r=>r.type==='childList'&&(
+        r.target.id==='evt-lend'||r.target.closest?.('#evt-lend .fg-hb,#evt-lendline,#evt-seg:not([hidden]) [data-tab="lend"]')||
+        [...r.addedNodes,...r.removedNodes].some(n=>n.id==='evt-lend'||n.dataset?.uid&&groups.has(n.dataset.uid.split(':')[1])))||
+        r.attributeName==='data-uid'&&r.target.closest?.('#evt-lend'));
+      if(!slot&&!roster||!current()||!validEntry411(s)||!a.matches())return;
+      if(slot){
+        const now=friendSlots472(pk);
+        if(now.length!==slots.length||now.some((uid,i)=>uid!==slots[i])||
+           guests.some(m=>!pk.querySelector('#evt-team .slot.lent[data-uid="'+CSS.escape(m.u)+'"] img[data-id="'+m.i+'"]'))){
+          expire();return;
+        }
+      }
+      if(!roster)return;
+      // One local read per native redraw. Never switch tabs, refresh the server,
+      // recalculate, or move a slot in response to a roster notification.
+      if(checking){again=true;return}
+      checking=true;
+      try{
+        do{
+          again=false;
+          const latest=await refreshFriendBridge570(true);
+          if(!current()||!validEntry411(s)||!a.matches())return;
+          if(again)continue;
+          if(latest?!matchesLoans740(guests,latest,bonus):known||lenderRows740(pk,groups)!==rows)expire();
+        }while(again);
+      }finally{checking=false}
+    };
+  }
   function showFriend472(a){
     pool.forEach(d=>d.style.display='none');
     if(opening?.friend472===a&&String(a?.text||'').startsWith('正在')&&active472!==a&&!a.filling617){
@@ -15714,90 +15806,6 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     supportPanel689(m).then(result=>send(result||{ok:false}),err=>{swallow588('friend.support',err);send({ok:false})});
     return true;
   });
-  // A confirmed drag is a receipt for the slots, not a permanent loan.
-  // Native hides selected cards, so a missing card alone proves nothing.
-  function lenderRows740(pk,groups){
-    const rows=[];
-    for(const cell of pk.querySelectorAll('#evt-lend .evt-lend-grid .pc-cell[data-uid^="f:"]')){
-      const uid=cell.dataset.uid;
-      if(!groups.has(uid.split(':')[1]))continue;
-      const head=cell.closest('.evt-lend-grid').previousElementSibling;
-      rows.push([uid,head?.querySelector('.fg-hb span')?.textContent.trim()]);
-    }
-    return JSON.stringify(rows.sort());
-  }
-  function matchesLoans740(guests,list,bonus){
-    for(const m of guests){
-      const from=m.u.split(':')[1],f=list.find(x=>x?.status==='accepted'&&String(x.uid)===from);
-      if(!f)return false;
-      let offer;
-      try{offer=verifyOffer472([f],m)}catch(_){return false}
-      // Only split raids and underground use a numerical friendship bonus.
-      // A retained story boss slot instead shows +1 friendship point.
-      const tier=bonus?cloudFriendTier555(from,f):-1;
-      if((m.s&&Number(offer.sb??10)!==(m.sb??10))||
-         JSON.stringify(PCP.battleTaste403(PCP.loanTaste677(offer.taste)))!==JSON.stringify(PCP.battleTaste403(m.taste))||
-         bonus&&[0,3,6,10,15][tier]!==m.bonus)return false;
-    }
-    return true;
-  }
-  function watchLoans740(s,a){
-    const pk=s.picker,slots=friendSlots472(pk);
-    const guests=slots.filter(uid=>uid.startsWith('f:')).map(uid=>a.local.get('lend440-'+PCP.inputHash(uid)));
-    if(!guests.length||guests.some(m=>!m))return;
-    const groups=new Set(guests.map(m=>m.u.split(':')[1]));
-    const list=cloudLiveList566(),known=!!list,bonus=a.ug||a.daily;
-    const rows=known?null:lenderRows740(pk,groups);
-    const current=()=>s===opening&&s.friend472===a&&a.confirmed&&!s.cancelled&&pk===PKEL;
-    const expire=()=>{
-      a.watch740=a.save740=null;a.confirmed=false;a.diff640='';a.priority='';
-      a.text='请核对借宠 · 保留原队';
-      if(!paused&&!pureAFK&&visible(pk))showFriend472(a);
-    };
-    if(list&&!matchesLoans740(guests,list,bonus)){expire();return}
-    // Read the decoded receipt, never the box or raw JSON. Reuse the keys on
-    // subsequent saves and include all guests from the same lender in its cap.
-    const claims=guests.map(m=>({m,key:PCP.inputHash(m.u),count:guests.filter(x=>x.group===m.group).length}));
-    a.save740=()=>{
-      if(!current()||!snapshot20())return;
-      const fl=saveObject.ugLend440;
-      if(fl?.day===a.day&&claims.every(({m,key,count})=>!fl.used?.[key]&&
-         (fl.counts?.[m.group]||0)+count<=3&&sameFriend472(m,fl.copies?.[key])))return;
-      if(validEntry411(s)&&a.matches())expire();
-    };
-    let checking=false,again=false;
-    a.watch740=async records=>{
-      const slot=records.some(r=>r.target.id==='evt-team'||r.target.parentElement?.id==='evt-team'||
-        r.attributeName==='data-id'&&r.target.closest?.('#evt-team')||
-        r.target===pk&&[...r.addedNodes,...r.removedNodes].some(n=>n.id==='evt-team'));
-      const roster=records.some(r=>r.type==='childList'&&(
-        r.target.id==='evt-lend'||r.target.closest?.('#evt-lend .fg-hb,#evt-lendline,#evt-seg:not([hidden]) [data-tab="lend"]')||
-        [...r.addedNodes,...r.removedNodes].some(n=>n.id==='evt-lend'||n.dataset?.uid&&groups.has(n.dataset.uid.split(':')[1])))||
-        r.attributeName==='data-uid'&&r.target.closest?.('#evt-lend'));
-      if(!slot&&!roster||!current()||!validEntry411(s)||!a.matches())return;
-      if(slot){
-        const now=friendSlots472(pk);
-        if(now.length!==slots.length||now.some((uid,i)=>uid!==slots[i])||
-           guests.some(m=>!pk.querySelector('#evt-team .slot.lent[data-uid="'+CSS.escape(m.u)+'"] img[data-id="'+m.i+'"]'))){
-          expire();return;
-        }
-      }
-      if(!roster)return;
-      // One local read per native redraw. Never switch tabs, refresh the server,
-      // recalculate, or move a slot in response to a roster notification.
-      if(checking){again=true;return}
-      checking=true;
-      try{
-        do{
-          again=false;
-          const latest=await refreshFriendBridge570(true);
-          if(!current()||!validEntry411(s)||!a.matches())return;
-          if(again)continue;
-          if(latest?!matchesLoans740(guests,latest,bonus):known||lenderRows740(pk,groups)!==rows)expire();
-        }while(again);
-      }finally{checking=false}
-    };
-  }
   function friendLane472(pk,f,ugRec){
     const s=opening;
     if(s?.picker!==pk||s.cancelled||!s.manual20||!PREF.mark||!fillOpenPicker||!f||ugPinned8)return false;
