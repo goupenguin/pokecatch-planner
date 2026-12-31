@@ -200,7 +200,12 @@ function open({g,wait,until,tag,loads}){
       await tap('.mp-go[data-zone="150"]');
       await check(()=>client677.Game.S.adv.zone?.id===150&&client677.App.current==='adventure','native start',4000);
       await dismissGuide();
-      if(await point('[data-pcp=minbar].mini [data-pcp=hud-tl]:nth-child(2)'))await tap('[data-pcp=minbar].mini [data-pcp=hud-tl]:nth-child(2)');
+      // Screen navigation precedes the first battle receipt. The clock can
+      // still be hidden or moving until the boss card has been mounted.
+      const expand='[data-pcp=minbar].mini [data-pcp=hud-tl][aria-label="显示悬浮条"]';
+      await check(()=>!!document.querySelector('[data-pcp=boss-live] [data-pcp=away-keep]'),'capture controls mounted');
+      const ready=await until(async()=>await point(expand,false)?'clock':await point('[data-pcp=away-keep]')&&'open','clock or open capture controls');
+      if(ready==='clock')await tap(expand);
       await until(()=>point('[data-pcp=away-keep]'),'unfolded away button');
     }catch(e){await report(e)}
   };
