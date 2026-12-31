@@ -89,6 +89,21 @@ module.exports=async({g,wait,until,mode,has,find,loads,active,activate,tag})=>{
     await h.click(has('cancel')?'document.querySelectorAll("button")[1]':'document.querySelector("button")');
     if(!has('pause')){
       await until(async()=>/已停止/.test(await helper()),'stopped');
+      if(has('back693')){
+        await h.shot('back693-'+tag+'-stopped');
+        assert(await g.js('document.hidden'));
+        await h.click('document.querySelector("a")');
+        if(has('script')){
+          // Script focus may be refused. Keep the actual game and timer
+          // rather than retrying activation or creating a new game.
+          await until(async()=>!await g.js('document.hidden')||(await helper().catch(()=>''))?.includes('手动切回原游戏页'),'return or manual fallback');
+          if(await g.js('document.hidden'))await activate(g);
+        }
+        await until(async()=>!await g.js('document.hidden'),'same game active');
+        if(!has('script'))await until(async()=>!(await find()),'timer closed');
+        assert.equal(await g.js('!!document.querySelector("[data-pcp=away-resume]")'),false);
+        assert.equal(await g.js('window.result677?.[1]||false'),false);
+      }
       await assertGame();console.log('PASS interrupted',tag);return;
     }
   }

@@ -1,4 +1,15 @@
 'use strict';
+// A slow tab lookup must not fan out into multiple activations or closes.
+// Release on failure too, so a later deliberate click can try again.
+function bindReturn693(view,link,go){
+  let pending=false;
+  link.onclick=async e=>{
+    e.preventDefault();
+    if(pending||link.hidden||view.closed||view.document.hidden)return;
+    pending=true;
+    try{await go()}finally{pending=false}
+  };
+}
 // The extension and the userscript share one state machine. Only the extension
 // owns browser tabs. Each command is bound to the document that started it.
 async function runAway677(host){
@@ -29,7 +40,7 @@ async function runAway677(host){
     host.send({pcp:'inspect310',op:'stop',token}).catch(()=>{});
     if(view.closed)return;
     title.textContent='筛选已停止';clock.textContent='—';cancel.hidden=true;
-    info.textContent=message+' 游戏页已保留。';link.textContent='回到游戏';link.hidden=false;
+    info.textContent=message+' 本次未关闭游戏页。';link.textContent='回到游戏';link.hidden=false;
   }
   function countdown(end,balls){
     stopped=true;clearTimeout(timer);
@@ -45,13 +56,14 @@ async function runAway677(host){
     countdown(end,balls);
   }
   cancel.onclick=()=>stop('已取消。');
-  link.onclick=async e=>{
-    e.preventDefault();
+  bindReturn693(view,link,async()=>{
     if(view.navigator.onLine===false){
       info.textContent='游戏需要联网校时，请连接网络后再返回。';return;
     }
-    try{await host.back()}catch{info.textContent='未能切换，请从原游戏入口返回。'}
-  };
+    try{
+      if(await host.back()===false)info.textContent='有多个游戏页，请手动选择要返回的标签页。';
+    }catch{info.textContent='未能切换，请从原游戏入口返回。'}
+  });
   try{
     if(host.timer){startClock(Date.now()+limit*60000,0);return}
     const prior=host.restore?.();
@@ -117,7 +129,7 @@ async function runVisible690(host){
   let turn=0,done=false,held=false,changing=false,wake;
   const recent=[],start=Date.now(),budget=660000+Math.max(10,host.limit)*60000;
   back.removeAttribute('href');back.tabIndex=0;back.setAttribute('role','button');
-  back.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();back.click()}};
+  back.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();if(!e.repeat)back.click()}};
   const sleep=ms=>new Promise(resolve=>{
     const timer=view.setTimeout(()=>{wake=null;resolve()},ms);
     wake=()=>{view.clearTimeout(timer);wake=null;resolve()};
@@ -142,14 +154,18 @@ async function runVisible690(host){
     done=true;wake?.();
     host.send({pcp:'visible690',op:'stop',token,turn}).catch(()=>{});
     if(view.closed)return;
-    title.textContent='不刷新捕获已停止';clock.textContent='—';info.textContent=msg+' 原游戏页已保留。';
+    title.textContent='不刷新捕获已停止';clock.textContent='—';info.textContent=msg+' 本次未关闭游戏页。';
     pause.hidden=stop.hidden=true;back.hidden=false;
   };
-  back.onclick=async e=>{
-    e.preventDefault();
-    try{await host.guard(false);await host.activate(true);await host.closeTimer()}
-    catch{info.textContent='请手动切回原游戏页。'}
-  };
+  bindReturn693(view,back,async()=>{
+    if(!done)return;
+    try{
+      await host.guard(false);
+      if(view.closed||doc.hidden)return;
+      await host.activate(true);
+      await host.closeTimer();
+    }catch{info.textContent='请手动切回原游戏页。'}
+  });
   stop.onclick=()=>finish('已停止。');
   pause.onclick=()=>{
     if(done||changing)return;
@@ -253,12 +269,18 @@ async function extensionAway677(){
     send:m=>tabs.sendMessage(game,m),
     async guard(active){
       const [games,current]=await Promise.all([list(),tabs.get(here.id)]);
+      if(!games.length)throw Error('找不到原游戏页。');
+      if(games.length!==1)throw Error('同时打开了多个游戏页，无法确定要切回哪一页。');
       const tab=games[0];
-      const pair=android?source?.id===game&&Number.isInteger(source.windowId)&&source.windowId===tab?.windowId&&
+      const pair=android?source?.id===game&&Number.isInteger(source.windowId)&&source.windowId===tab.windowId&&
         Number.isInteger(here.windowId)&&here.windowId===current.windowId&&current.id===here.id&&
-        tab?.incognito===current.incognito:tab?.windowId===current.windowId;
-      if(games.length!==1||tab.id!==game||tab.pinned||!pair||tab.active!==active||
-        current.active!==!active||tab.status!=='complete'||tab.discarded||tab.pendingUrl)throw Error('游戏页或活动标签已变化。');
+        tab.incognito===current.incognito:tab.windowId===current.windowId;
+      if(tab.id!==game||!pair)throw Error('原游戏页或所在窗口已变化。');
+      if(tab.pinned)throw Error('原游戏页已固定。');
+      if(tab.discarded)throw Error('浏览器已释放原游戏页。');
+      if(tab.pendingUrl||tab.status!=='complete')throw Error('原游戏页正在加载或跳转。');
+      if(tab.active!==active||current.active!==!active)
+        throw Error(active?'未能确认已切回原游戏页。':'当前标签已离开计时页。');
     },
     activate:active=>tabs.update(active?game:here.id,{active:true}),
     async finish(end,balls){
@@ -267,6 +289,8 @@ async function extensionAway677(){
     },
     async back(){
       const games=await list();
+      if(window.closed||document.hidden)return;
+      if(games.length>1)return false;
       if(games.length)await tabs.update(games[0].id,{active:true});
       else location.replace(origin);
     }
