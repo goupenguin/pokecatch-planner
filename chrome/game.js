@@ -23559,6 +23559,39 @@ const now=Date.now();
   const TZH={normal:'一般',fire:'火',water:'水',grass:'草',electric:'电',ice:'冰',fighting:'格斗',poison:'毒',ground:'地面',flying:'飞行',psychic:'超能力',bug:'虫',rock:'岩石',ghost:'幽灵',dragon:'龙',dark:'恶',steel:'钢',fairy:'妖精'};
   const dayL=()=>PCP.ugDate?PCP.ugDate():new Date().toLocaleDateString('en-CA');const todayKeys=()=>[dayL()];
   let DAY={},SNAP=null,PLAN=null,SPN={},blocProof416,towerIdle418;
+  // A new day file can arrive with no change in the saved party. Read just
+  // today's slot, once per observed event, also when the panel stays closed.
+  const nightReads689=new Map();
+  function readNight689(kind){
+    const s=saveSnapshot,V=globalThis.PCGraduateView;
+    if(!V?.adoptNight689||!globalThis.PCInvestView?.request||!s?.mons?.length||s.lockOnly||
+       dead()||paused||pureAFK||tabOwner.blocked||s.linkSide==='to'||!PCP.ugOwner(s))return;
+    const file=program8(),live=file?.day===dayL()&&file[kind];
+    const info=live?null:DAY;
+    if(!live&&(!info?.[kind]||info[kind].day!==dayL()))return;
+    const event=live||info[kind];
+    const key=[PCP.ugOwner(s),dayL(),kind==='bloc'?event.boss:live||event.type,event.taste].join('|');
+    const old=nightReads689.get(kind);
+    if(old?.key===key)return old.pending;
+    const job=PCInvestView.request(kind,s.program8===file?s:{...s,program8:file},info);
+    if(!job?.left||job.used)return;
+    const row={key};nightReads689.set(kind,row);
+    const sig=V.signature(job);
+    const valid=()=>{
+      if(dead()||paused||pureAFK||tabOwner.blocked||nightReads689.get(kind)!==row||dayL()!==job.day)return false;
+      const current=saveSnapshot,program=program8();
+      if(!current?.mons?.length||current.lockOnly||current.linkSide==='to')return false;
+      const actual=PCInvestView.request(kind,current.program8===program?current:{...current,program8:program},program?.[kind]?null:DAY);
+      return !!actual?.left&&V.signature(actual)===sig;
+    };
+    row.pending=V.adoptNight689(job,B.storage.local,valid).then(result=>!!result,()=>false)
+      .finally(()=>{row.pending=null});
+    return row.pending;
+  }
+  function readToday689(){
+    readNight689('candy');readNight689('bloc');
+  }
+  onWin('pcp-save-ready',readToday689);
   loadDataOnce('species').then(j=>{SPN=j.sp||{};showTower();if(native304){clear304();queueRaid8()}}).catch(()=>{});
   stGet(['pcpEvtDay','pcpSnap','pcpEvtPlan','pcpChecked403_bloc','pcpTower418']).then(o=>{towerIdle418??=o.pcpTower418;blocProof416=o.pcpChecked403_bloc;DAY=o.pcpEvtDay||{};SNAP=o.pcpSnap||null;PLAN=o.pcpEvtPlan||null;showTower()});
   try{window.__pcpOnCh((c,a)=>{if(a!=='local')return;if(c.pcpSnap)SNAP=c.pcpSnap.newValue;if(c.pcpEvtPlan)PLAN=c.pcpEvtPlan.newValue;if(c.pcpChecked403_bloc)blocProof416=c.pcpChecked403_bloc.newValue;if(c.pcpEvtDay)DAY=c.pcpEvtDay.newValue||{};if(c.pcpTower418)towerIdle418=c.pcpTower418.newValue;if((c.pcpTower418||c.pcpEvtPlan)&&towerBox)showTower()})}catch(err){swallow588('tower.sync',err)}
@@ -23578,13 +23611,19 @@ const now=Date.now();
     const taste=PCP.blocTaste81(SNAP,arg,DAY.bloc);
     if(PCP.checkedTeam403?.(SNAP,kind,arg,taste,blocProof416))return false;
     const req={pcp:'evtPlan',kind,bid:+arg,day:dayL(),taste};
-    try{
-      const p=globalThis.browser?B.runtime.sendMessage(req):B.runtime.sendMessage(req,()=>void B.runtime.lastError);
-      if(p?.catch)p.catch(()=>{});
-    }catch(err){swallow588('tower.sync',err)}
+    const send=hit=>{
+      if(hit||dead()||paused||pureAFK||document.hidden||ASK.get(kind)!==k||dayL()!==req.day||
+        !SNAP?.mons||PCP.eventSignature(SNAP,kind)!==sig)return;
+      try{
+        const p=globalThis.browser?B.runtime.sendMessage(req):B.runtime.sendMessage(req,()=>void B.runtime.lastError);
+        if(p?.catch)p.catch(()=>{});
+      }catch(err){swallow588('tower.sync',err)}
+    };
+    const pending=readNight689(kind);
+    if(pending)pending.then(send,()=>send(false));else send(false);
     return true;
   }
-  function save(kind,v){const old=DAY[kind];if(old&&JSON.stringify(old)===JSON.stringify(v))return;DAY={...DAY,[kind]:v};stSet({pcpEvtDay:DAY})}
+  function save(kind,v){const old=DAY[kind];if(old&&JSON.stringify(old)===JSON.stringify(v))return;DAY={...DAY,[kind]:v};stSet({pcpEvtDay:DAY});readNight689(kind)}
   window.__pcpSeeCandy=ty=>{
     if(!TZH[ty])return;
     const day=dayL();
@@ -24408,6 +24447,14 @@ const now=Date.now();
     const {create}=globalThis.PCPIdle416,view=globalThis.PCGraduateView;
     const store=B.storage.local,url=B.runtime.getURL('data/'),makeWorker=file=>createPCPWorker(file);
     const resume={};
+    const night=!!(view.warmNight689&&globalThis.PCF?.TYPES&&typeof CompressionStream==='function'&&typeof DecompressionStream==='function');
+    const rest689=15*60000,window689=9*3600000;
+    let nextReset689=0;
+    const due689=(now,idle)=>{
+      if(!night||idle<rest689)return false;
+      if(nextReset689<=now||nextReset689-now>25*3600000)nextReset689=PCP.resetAt479(now);
+      return now>=nextReset689-window689;
+    };
     let away=false,battery=null,selection=0,idlePassDoneAt583=0,idlePassDay583='';
     let nextPass707=0,passSeed707=null;
     function clearPass(){
@@ -24427,27 +24474,34 @@ const now=Date.now();
       // VX583: After completing 1 full prewarm pass during an uninterrupted idle/overnight stretch,
       // stop re-launching heavy Web Workers on every level-up or hourly tick until the user returns or a new game day starts.
       if(idlePassDoneAt583>0){
-        if(idlePassDay583===curDay583)return false;
+        if(idlePassDay583===curDay583&&(!nextPass707||Date.now()<nextPass707))return false;
         // Re-enable save checks before any job can start on the new day.
         clearPass();
       }
       const afk560=typeof pureAFK!=='undefined'?pureAFK:saving110();
-      if(away||document.hidden||paused||afk560||tabOwner.blocked||(panelActive&&idleMs<10*60*1000)||towerBusy||
+      if(document.hidden&&night&&!due689(Date.now(),idleMs)){
+        nextPass707=Math.max(Date.now()+Math.max(0,rest689-idleMs),PCP.resetAt479(Date.now())-window689);
+        return false;
+      }
+      if(away||document.hidden&&!due689(Date.now(),idleMs)||paused||afk560||tabOwner.blocked||(panelActive&&idleMs<10*60*1000)||towerBusy||
          // While actively using the panel (<10m idle), defer; after >=10m untouched,
          // silently precompute even if the floating panel remains open.
          wildFastTimer||roamBusy222||AUTO.who&&AUTO.who!=='hunt'&&AUTO.until>Date.now()||conflict103()||
          typeof priorityEncounter723==='function'&&priorityEncounter723(Date.now())||
-         document.querySelector('#evt-pick.open,#modal-root.open,#screen-casino.active,#screen-raid.active .rh-pn[data-pn],#screen-underground.active'))return false;
+          document.querySelector('#evt-pick.open,#modal-root.open,#screen-casino.active,#screen-raid.active .rh-pn[data-pn]')||
+          !due689(Date.now(),idleMs)&&document.querySelector('#screen-underground.active'))return false;
       const bat=readBattery220();
       bindPower(bat);
       return !pendingBattery489&&(!bat||bat.charging||bat.level>.25);
     }
-    function snapshot(){
+    function snapshot(idleMs){
       const s=saveSnapshot,owner=PCP.ugOwner(s);
       if(!owner||!s.mons?.length||s.lockOnly||s.rst?.battleShiny||s.rst?.raidBattle||s.linkSide==='to')return;
       const cycle=owner+'|'+dayL();
-      if(resume.cycle!==cycle){resume.cycle=cycle;resume.candy=null}
-      return {cycle,snap:s,program:program8(),info:DAY,selection};
+      if(resume.cycle!==cycle){resume.cycle=cycle;resume.candy=resume.night=null}
+      const nightReady=due689(Date.now(),idleMs);
+      return {cycle,snap:s,program:program8(),info:DAY,selection,nightReady,
+        nightOnly:document.hidden||nightReady&&!!document.querySelector('#screen-underground.active')};
     }
     const jobs=['bloc','candy'].map(kind=>({
       kind,
@@ -24508,6 +24562,15 @@ const now=Date.now();
       kind:'market',prepare:({snap})=>PCPIdle416.marketIdle577(snap,saveRaw,marketStamp578(snap)),
       run:(item,signal,valid)=>PCPIdle416.prepareMarketIdle577(item,{store,makeWorker,valid,signal})
     });
+    if(night)jobs.push({
+      kind:'night',overnight:true,
+      prepare:state=>state.nightReady?view.nightItem689(state.snap):null,
+      async run(item,signal,valid){
+        const bosses=item.jobs.bloc?(await loadDataOnce('bloc')).bosses:null;
+        if(!valid())return false;
+        return view.warmNight689(item,{store,url,makeWorker,signal,valid,resume,bosses});
+      }
+    });
     if(typeof view.precomputeDeep679==='function')jobs.push({
       kind:'candy-deep',
       prepare({snap,program,info}){
@@ -24521,11 +24584,14 @@ const now=Date.now();
       run:({job,preparedSig},signal,valid)=>view.precomputeDeep679(job,{preparedSig,plans:PLAN,store,url,makeWorker,signal,valid})
     });
     const root=document.documentElement;
-    function notify(status,kind){
+    function notify(status,kind,idleMs=0){
       if(dead())return;
       if(status==='idle'){
         idlePassDoneAt583=Date.now();idlePassDay583=typeof dayL==='function'?dayL():'';
         nextPass707=PCP.resetAt479?.(idlePassDoneAt583,idlePassDay583)||0;
+        if(night&&nextPass707&&!due689(idlePassDoneAt583,idleMs)){
+          nextPass707=Math.min(nextPass707,Math.max(nextPass707-window689,idlePassDoneAt583+Math.max(0,rest689-idleMs)));
+        }
         const seed=saveSnapshot?.seed;
         passSeed707=seed?{id:seed.id,since:seed.since}:null;
       }else if(status==='active')clearPass();
@@ -24544,7 +24610,7 @@ const now=Date.now();
         const seed=saveSnapshot?.seed;
         if(seed&&(seed.id!==passSeed707.id||seed.since!==passSeed707.since)){
           clearPass();
-          if(!away&&!document.hidden)idleQueue416.input();
+          if(!away&&(!document.hidden||night))idleQueue416.input();
         }
         return;
       }
@@ -24561,8 +24627,18 @@ const now=Date.now();
     const input=e=>{if(dead())idleQueue416.stop();else if(e.isTrusted)panelInput707?.()};
     function visibility(){
       if(dead())idleQueue416.stop();
-      else if(away||document.hidden)idleQueue416.suspend();
-      else idleQueue416.input();
+      else if(away||document.hidden&&!night)idleQueue416.suspend();
+      else{
+        if(night){
+          clearPass();
+          if(!document.hidden)readToday689();
+        }
+        if(document.hidden&&night){
+          idleQueue416.suspend();
+          nextPass707=Math.max(Date.now()+rest689,PCP.resetAt479(Date.now())-window689);
+        }
+        idleQueue416.input();
+      }
     }
     const hide=()=>{away=true;visibility()};
     const show=()=>{away=false;visibility()};

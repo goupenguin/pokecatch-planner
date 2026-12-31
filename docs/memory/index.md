@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|NIGHT-UG689|次日 夜间 巴黎 换日 静默 糖厂 方块 低电|chrome/idle416.js chrome/grad-view403.js chrome/evtworker.js chrome/game.js chrome/core.js chrome/app.js chrome/view140.js|tests/night689.test.cjs tests/night689.ui.cjs tests/night689-script.ui.cjs tests/idle707-rest.test.cjs QA-NIGHT-UG689.md|
 |TRADE733 HUD734|定向交换 交换助手 心愿单 标记 悬浮条 位置|chrome/game.js chrome/core.js chrome/app.js|QA-TRADE733.md tests/trade733.ui.cjs tests/trade733-board.ui.cjs|
 |FF682-R|安卓 Firefox Nightly 停用 旧版 切换 标识 迁移 升级|chrome/app.js chrome/bg.js scripts/classic-build.cjs|tests/legacy-update-bridge682.test.cjs tests/update431.test.cjs tests/ff682-update.ui.cjs QA-FF682-R.md|
 |REL77|6.5.77 收藏 配对 放入 地下 重算 合并|chrome/game.js chrome/core.js chrome/compute.js|QA-REL77.md QA-DEX729.md QA-PEN730.md QA-PEN731.md QA-UG689-Q.md|
