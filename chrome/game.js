@@ -10889,7 +10889,7 @@ function undergroundProgress(data){
     const candidate=ready&&currentSearch(entry)&&roster.matches(entry,'ugday')&&(useFixed?entry.res.fixedPlan252?.order224:!entry.res.fixedPlan252)?entry:null;
     const coreNow570=ready&&!candidate&&ugUnified568?.planEntry570&&ugUnified568.core570?ugCore565(snap):'';
     const cancelPlan570=coreNow570&&ugUnified568.planEntry570.tag==='ugday'&&coreNow570===ugUnified568.core570&&currentSearch(ugUnified568.planEntry570)&&
-      (useFixed||!ugUnified568.planEntry570.res?.fixedPlan252)&&roster.freshXp646(ugUnified568.planEntry570.res)&&
+      (useFixed||!ugUnified568.planEntry570.res?.fixedPlan252)&&roster.freshXp646(ugUnified568.planEntry570.res)&&roster.freshWindow689(ugUnified568.planEntry570.res)&&
       (ugUnified568.rows570||[]).length>0&&
       ugUnified568.rows570.every(r=>roster.canPick(r.b,r.bay)&&roster.valid(r.team,r.bay)&&
         r.team.every((u,idx)=>{const m=roster.byUid.get(String(u));return m&&JSON.stringify(ugStats514(m))===JSON.stringify(r.stats514?.[idx])}))?
@@ -10903,7 +10903,7 @@ function undergroundProgress(data){
     if(ready&&!ticket8&&ugUnified568?.manual689&&(!result||ugUnified568.manual689.wave)){
       const prior=ugUnified568,{entry}=prior.manual689;
       if(prior.owner===PCP.ugOwner(snap)&&prior.day===roster.day&&prior.goal===PCP.ugGoal(snap)&&!entry.stale&&
-         currentSearch(entry)&&(useFixed||!entry.res.fixedPlan252)&&roster.freshXp646(entry.res)){
+         currentSearch(entry)&&(useFixed||!entry.res.fixedPlan252)&&roster.freshXp646(entry.res)&&roster.freshWindow689(entry.res)){
         const saved=adoptedPlan689(prior,snap,roster);
         if(saved?.tag==='ugday')result=localDayPlan=saved;
         else wave689=saved;
@@ -10929,7 +10929,7 @@ function undergroundProgress(data){
     // and do not spawn a background multi-bay search while #evt-pick is open.
     const pickerOpen560=!!document.querySelector('#evt-pick.open');
     if(!result&&previous739&&ready&&!ticket8&&!busy8&&lastUgRoster?.day===PCP.ugDate()&&
-       (previous739.res?.ugSig!==roster.stamp()||!roster.freshXp646(previous739.res)))ugRequested=true;
+       (previous739.res?.ugSig!==roster.stamp()||!roster.freshXp646(previous739.res)||!roster.freshWindow689(previous739.res)))ugRequested=true;
     const trusted739=historical?null:result||null;
     if(trusted739!==ugShared8){ugShared8=trusted739;window.dispatchEvent(new Event('pcp-ug-shared8'))}
     // Last departures must be usable with the route details collapsed.
@@ -11040,7 +11040,7 @@ function undergroundProgress(data){
         list.dataset.pcpUgRoute='1';
         list.style.cssText='margin:6px 0;padding:8px 10px;border-radius:12px;background:linear-gradient(180deg,#171e36,#12172a);border:1px solid rgba(128,158,255,.26);box-shadow:0 6px 18px rgba(0,0,0,.3);color:#eef4ff;font:500 12.5px/1.5 -apple-system,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;font-variant-numeric:tabular-nums;box-sizing:border-box;min-width:0;max-width:100%;overflow-wrap:anywhere';
         list.innerHTML='<div style="display:flex;align-items:center;gap:6px;min-height:42px">'+
-          '<div style="flex:1;min-width:0"><b data-ug-summary style="color:#ffdf90"></b><div data-ug-progress hidden><span style="font-variant-numeric:tabular-nums"></span></div></div>'+
+          '<div style="flex:1;min-width:0;text-wrap:balance"><b data-ug-summary style="color:#ffdf90;word-break:keep-all"></b><div data-ug-progress hidden><span style="font-variant-numeric:tabular-nums"></span></div></div>'+
           '<button type="button" data-ug-recheck739 hidden>重算</button>'+
           '<button type="button" data-pcp-ug-toggle="1" style="flex:none;min-height:42px;touch-action:manipulation;border:1px solid #839df0;background:linear-gradient(180deg,#394e88,#2b3965);box-shadow:inset 0 1px 0 #ffffff1a;color:#f6f8ff;border-radius:10px;padding:2px 12px;font:600 13px/1.4 sans-serif;cursor:pointer"></button></div>'+
           '<div data-ug-gem-note745 hidden></div><div data-ug-teams></div><div data-ug-details hidden><div data-ug-odds441 hidden style="white-space:pre-line;margin:5px 0;color:#bcdff7;line-height:1.65"></div><div data-ug-itinerary></div><details data-ug-training><summary style="line-height:40px;cursor:pointer;color:#9beada">培养建议</summary><div></div></details><details data-ug-history><summary style="line-height:40px;cursor:pointer;color:#9beada">历史核对</summary></details></div>';

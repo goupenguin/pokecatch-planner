@@ -1854,7 +1854,20 @@ function ugRoster(snap,day=ugDate()){
     if(tag!=='ugday')return true;
     return freshXp646(result)&&validRoute739(result);
   }
+  // A roster can stay unchanged while the last profitable departure expires.
+  // Compare which trips still fit, not seconds remaining or collection times.
+  // A result for tomorrow is also checked before it is stored tonight.
+  function freshWindow689(result,now=Date.now()){
+    const prior=result?.search?.reset;
+    if(!prior?.departures||!Array.isArray(result.route))return true;
+    if(now>=prior.plannedAt&&now<prior.nextAt)return true;
+    if(now<prior.plannedAt&&ugDate(now)!==day)return true;
+    const live=ugReset479(result,under,now);
+    return !!live&&live.departures.length===prior.departures.length&&
+      live.departures.every((row,i)=>row.today===prior.departures[i]?.today);
+  }
   function validRoute739(result){
+    if(!freshWindow689(result))return false;
     const plan=result.plan;
     if(result.route){
       if(!Array.isArray(result.route)||result.route.length!==runs)return false;
@@ -1900,7 +1913,7 @@ function ugRoster(snap,day=ugDate()){
     const efficiency=elapsed?' · 每小时约 '+reward(result.income*3600/elapsed):'';
     return [ugDayLabel483(result,reset),(reset?.miss?'全路线 · ':'')+'预计 '+amount(floors)+' 层 · 并行约 '+duration(elapsed)+(delay?'（含换队 '+delay/60+' 分）':'')+efficiency,...lines].join('\n\n');
   }
-  return {day,current,perDay,runs,size,guard,get byUid(){return members()},bayOf,canPick,canFill,reason,can,pool,available,valid,unique,dailyKey,stamp,planStamp739,review739,fixedStamp646,freshXp646,bayStamp560,matches,itinerary};
+  return {day,current,perDay,runs,size,guard,get byUid(){return members()},bayOf,canPick,canFill,reason,can,pool,available,valid,unique,dailyKey,stamp,planStamp739,review739,fixedStamp646,freshXp646,freshWindow689,bayStamp560,matches,itinerary};
 }
 const wG=r=>(r=Math.imul(r^r>>>16,2146121005),r=Math.imul(r^r>>>15,2221713035),((r^r>>>16)>>>0)/4294967296);const wSpotCache=new Map();
 function wSpotZone(r,h){const Re=r.rare&&Math.floor(Date.parse(r.from)/864e5);if(!r.rare||h<Re)return r.zones[(Math.imul(h,2654435761)>>>0)%r.zones.length];
