@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|UGFIX82 UGFIX82-B|地下 配队 升级 经验 借宠 中止 徽章|chrome/game.js chrome/compute.js chrome/joint-loans.js|tests/ug-turbo566.ui.cjs QA-UGFIX82.md|
 |BLOC758|能量方块 回放 寄养 培育屋 帮手 警告 缺员 动画|chrome/game.js chrome/core.js|tests/bloc758.official.cjs tests/bloc758.ui.cjs tests/pen734.ui.cjs tests/pen731-guard.ui.cjs QA-BLOC758.md|
 |REG753 REG755 REG756 REG757|测试 目标 页签 返回章节 读档 挂机 能耗 营地|chrome/game.js chrome/app.js|tests/return452.ui.cjs tests/away685.ui.cjs tests/vx637-camp.test.cjs tests/heat515.ui.cjs tests/vx640-goals.ui.cjs tests/pages443.ui.cjs tests/save466.test.cjs QA-REG753.md|
 |LEG758|地图 传说 首领 投球 命中 胜场 预计用时|chrome/game.js chrome/calc.js chrome/app.js|tests/leg758.ui.cjs tests/away736.official.cjs QA-LEG758.md|
