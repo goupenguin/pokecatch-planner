@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器 · Nightly",
-  "version": "6.5.83",
-  "description": "地图和规划页显示传说首领还需几球、几胜和预计用时。自动和手选异色优先培育屋帮手。地下派完补车头，临近换日减少派队。减少地下、次日方块和盒子重复计算。修复活动菜单被关、计时连点和推币机按钮遮挡。",
+  "version": "6.5.84",
+  "description": "首页导航和培育屋信息层级优化，安卓小窗更新提示收紧。",
   "browser_specific_settings": {
     "gecko": {
       "id": "{b527ddfa-b202-4855-9cf2-3094e3c1ab10}",

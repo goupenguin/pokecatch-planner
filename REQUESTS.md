@@ -22,7 +22,7 @@ UGFIX82 · 地下配队时，没参与本批试算的成员涨经验不再打断
 
 UI767 · P1 · 基线 34f8010e，资讯 9b14770c。41a01fca、94ee3adf 统一导航和饲育屋预测。两浏览器各三尺寸检查 16 页，已验背包单独变化、换号、双蛋和待判色。未测真机、实档。[验证](QA-UI767.md) 316a4c6a ([ready] UI767 Player navigation, daily actions and per-egg nursery advice)
 
-UI767 · P1 · 基线 34f8010e，资讯 9b14770c。41a01fca、94ee3adf 统一导航和饲育屋预测。两浏览器各三尺寸检查 16 页，已验背包单独变化、换号、双蛋和待判色。另在 Android 16 模拟器临时安装 XPI，测五组导航和更新提示。未测真机、实档。[验证](QA-UI767.md) 1f9a8805 ([ready] UI767 Keep egg stats visible in small Android panels during update retries)
+UI767 · P1 · 基线 34f8010e，资讯 9b14770c。41a01fca、94ee3adf 统一导航和饲育屋预测。两浏览器各三尺寸检查 16 页，已验背包单独变化、换号、双蛋和待判色。另在 Android 16 模拟器临时安装 XPI，测五组导航和更新提示。6.5.84 已发布，未测真机、实档。[验证](QA-REL84.md) 1f9a8805 ([ready] UI767 Keep egg stats visible in small Android panels during update retries)
 
 BLOC758 · P0 · 基线 c14c79f0，资讯 92974a89。943146cd 已修寄养前提醒、下场缺员和飞行动画离页错误。公开 0.6.401 离线双浏览器三尺寸、实际 152 秒等待通过。未用真档。[证据](QA-BLOC758.md)
 
