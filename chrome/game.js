@@ -5098,7 +5098,7 @@ function tryNearby690(){
   const add=PCP.wildLockQueueAdd(q,lock,wildData,s,{now,automatic31:true});
   if(!add.added||add.replaced||add.active?.at!==lock.at)return false;
   if(hunt)huntStop('先抓沿途的异色',true);
-  const msg='全自动 · '+wildNm(pick.id)+' · '+(pick.miss?pick.reason:pick.info.reasons[0]||pick.reason);
+  const msg='全自动 · '+wildNm(pick.id)+' · '+(pick.support?'培育屋 · '+pick.support:pick.miss?pick.reason:pick.info.reasons[0]||pick.reason);
   persistWildLockQueue(add.queue,{rec:null,msg});
   wildLast=0;return true;
 }

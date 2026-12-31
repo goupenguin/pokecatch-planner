@@ -24,9 +24,9 @@ test('manual and automatic recommend available helpers ahead of other shinies, k
   const all=pick(s,rows,auto);
   assert.equal(all.length,6);
   assert.deepEqual(new Set(all.slice(0,3).map(p=>p.id)),new Set([120,151,108]));
-  assert(all.slice(0,3).every(p=>p.info.reasons[0].includes('孵化屋')));
+  assert(all.slice(0,3).every(p=>p.info.reasons[0].includes('培育屋')));
   assert.deepEqual(pick(s,rows,auto,empty,3),all.slice(0,3));
-  assert(!pick(snap({client640:false}),rows,auto).some(p=>p.info.reasons.join('').includes('孵化屋')));
+  assert(!pick(snap({client640:false}),rows,auto).some(p=>p.info.reasons.join('').includes('培育屋')));
   const late=row(108);late.entry.wildBefore=20;
   const banned=[late,...['candy','off','escape','full'].map(why=>({...row(132),shot:{ok:false,why}}))];
   assert.deepEqual(pick(s,[...banned,row(25)],auto).map(p=>p.id),[25]);
