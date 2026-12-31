@@ -28,6 +28,60 @@ function clock(){
 async function main(){
   assert.equal(AFTER,600000);
   {
+    // Background XP, level-ups and catches used to cancel the whole pass.
+    // Each card uses its own version. The two smaller jobs must get a turn
+    // before rechecking the older cards against the most recent roster.
+    const c=clock(),base=Date.parse('2026-12-30T23:30:00+08:00'),runs=[],levels=[],events=[];
+    const s={cycle:'a',nightOnly:true,snap:{seed:{id:'a',since:1},story:{unlocked:101},
+      mons:[{u:'a',i:1,l:20,r:3}],candy:{},bloc:{},under:{slots:[]}}};
+    const prep=({snap})=>PCGraduateView.nightItem689(snap,base+c.now());
+    const start=prep(s);
+    const cards={kind:'night',overnight:true,prepare:prep,run(item,signal,valid){
+      runs.push('night');
+      if(runs.length>1&&runs.includes('next-tower'))return true;
+      return new Promise(resolve=>{
+        let timer,n=0;
+        const step=()=>{
+          if(!valid())return resolve(false);
+          levels.push((valid.item||item).jobs.candy.snap.mons[0].l);
+          if(++n===114)return resolve(true);
+          timer=c.schedule(step,3000);
+        };
+        signal.addEventListener('abort',()=>{c.clear(timer);resolve(false)},{once:true});
+        step();
+      });
+    }};
+    const jobs=[cards,...['next-under','next-tower'].map(kind=>({kind,overnight:true,
+      prepare:()=>({key:kind,reset:base+3600000}),run(){runs.push(kind);return true}}))];
+    const q=create({...c,allow:()=>true,snapshot:()=>({...s}),notify:(a,b)=>events.push([a,b]),jobs});
+    await c.advance(AFTER);
+    const change=patch=>{s.snap={...s.snap,...patch};q.changed()};
+    change({mons:[{...s.snap.mons[0],x:10}]});assert.equal(prep(s).key,start.key);
+    for(let i=1;i<=10;i++){
+      await c.advance(30000);
+      const mons=[{...s.snap.mons[0],l:20+i}];
+      if(i>=5)mons.push({u:'b',l:1,i:10});
+      change({mons});
+    }
+    await c.advance(42000);
+    console.log('night growth',runs,levels.length,'cards,',events.filter(([e])=>e==='stop').length,'cancellations');
+    assert.deepEqual(runs,['night','next-under','next-tower']);
+    assert.equal(levels.length,114);assert.equal(levels.at(-1),30);
+    assert.deepEqual(q.state().pending,['night']);
+    assert.ok(!events.some(([e,k])=>e==='done'&&k==='night'));
+    await c.advance(60000);
+    assert.deepEqual(runs,['night','next-under','next-tower','night']);
+    assert.ok(q.state().finished.includes('night'));q.stop();assert.equal(c.count(),0);
+    for(const patch of [{lockOnly:true},{linkSide:'to'},{seed:{id:'b',since:1}},{candy:{run:{}}},{client640:true},
+      {eventTeams:{candy:['a']}},{under:{slots:[{mons:['a']}]}}]){
+      const input={...s},t=clock();
+      const test=create({...t,allow:()=>true,snapshot:()=>({...input}),jobs:[{...cards,run:()=>new Promise(()=>{})}]});
+      await t.advance(AFTER);assert.equal(test.state().running,'night');
+      input.snap={...s.snap,...patch};test.changed();
+      assert.equal(test.state().running,'',JSON.stringify(patch));test.stop();assert.equal(t.count(),0);
+    }
+  }
+  {
     const c=clock(),runs=[],events=[],s={cycle:'test',snap:{},nightOnly:true};
     const q=create({...c,allow:()=>true,snapshot:()=>s,notify:e=>events.push(e),jobs:[
       {kind:'night',overnight:true,prepare:()=>({key:'today+1',reset:8*3600000}),run(){runs.push('fail');throw Error('offline')}},

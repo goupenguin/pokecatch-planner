@@ -108,9 +108,12 @@ function create({now=Date.now,schedule=setTimeout,clear=clearTimeout,allow,snaps
         if(!same(previous,live)){
           try{
             const next=job.prepare(live);
-            // Only fixed underground jobs expose a separate growth key.
-            // Check XP on the actual shortlist before accepting the result.
-            if(next?.key!==item.key&&(!item.basis||next?.basis!==item.basis))return false;
+            // Overnight cards are individually versioned. Finish the current
+            // card, pass the new roster to the next one, then check gaps.
+            if(job.overnight&&item.nightScope689){
+              if(next?.nightScope689!==item.nightScope689)return false;
+              if(next.key!==item.key)valid.recheck=true;
+            }else if(next?.key!==item.key&&(!item.basis||next?.basis!==item.basis))return false;
             valid.item=next;
           }catch{return false}
           previous=live;
@@ -127,7 +130,9 @@ function create({now=Date.now,schedule=setTimeout,clear=clearTimeout,allow,snaps
         notify('start',job.kind);
         const result=await job.run(item,abort.signal,valid);
         if(!valid())return;
-        if(result){
+        if(valid.recheck){
+          retry.set(job.kind,now()+RECHECK);notify('deferred',job.kind);
+        }else if(result){
           completed.set(job.kind,valid.item?.key||item.key);retry.delete(job.kind);retried.delete(job.kind);checked.add(job.kind);
           cached=result==='hit';notify(cached?'hit':'done',job.kind);
         }else retry.set(job.kind,now()+RECHECK);
