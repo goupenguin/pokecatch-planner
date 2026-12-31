@@ -2,9 +2,9 @@
   "version": "6.5.79",
   "summary": "安卓 6.5.37 及更早版本先导出配置、停用旧版。Nightly 设置 → 从文件安装扩展，选下载的 .xpi，刷新游戏后导入配置。地下可看逐层对手和派遣收益，按目标属性攒至尊晶洞。修复重复计算、换队和交换心愿追踪。适配阿尔宙斯与饲育屋帮手，普通首领新增星标好友备选队。",
   "releaseNotes": "地下可看逐层对手和派遣收益，按目标属性攒至尊晶洞。修复重复计算、换队和交换心愿追踪。适配阿尔宙斯与饲育屋帮手，普通首领新增星标好友备选队。",
-  "sha256": "85be639faf0f4315c94f47c3aa918ad2bdfadd2df15ba0973756c4badba615d6",
-  "firefoxSha256": "61cee78b07cbdbfb6d9de5f3458e7c8923384d6fe9e1301adf4023b578a0f51a",
-  "userscriptSha256": "4bf6e486e997c021887c934767a414997e4d563cb6411820d66f1911e719d0e5",
+  "sha256": "923926a46208269ff27b7032a9d1495a7901fe844e70331a06dc7ce58174fd6c",
+  "firefoxSha256": "8e32f65cc306b40f1b464f32099958c5f3727e9547aef41deb1a9c44ac322046",
+  "userscriptSha256": "104eed14236f578188568427c8b529c465e46eb536b67a0a358b03a198d6cf64",
   "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
   "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
   "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
