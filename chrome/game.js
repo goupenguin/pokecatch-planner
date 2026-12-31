@@ -10751,7 +10751,12 @@ function undergroundProgress(data){
     if(busy8)return;
     if(action==='prepare'&&!ticket8&&offer8?.rows.length){
       if(!snapshot20()||conflict103())return;
-      cancelUnified568(false);
+      // If the identical preview is already simulating, finish its two
+      // jobs once. The normal preparation still re-reads the live roster,
+      // checks each per-bay memo key and verifies every native receipt.
+      const pending=ugUnifiedTask568;
+      if(pending?.stopLoan&&!pending.readOnly689&&pending.same762?.(offer8))pending.prepare762=offer8;
+      else cancelUnified568(false);
       savedRows689=null;
       ticket8=offer8;ticket8.groups633=priorityFriends633.groups;ugPinned8=ticket8;
       const summary=document.querySelector('#ug-root [data-ug-teams]');
@@ -10764,6 +10769,11 @@ function undergroundProgress(data){
     try{
       if(preOpen617)throw Error('请先关闭当前编队窗口');
       if(action==='prepare'){
+        const pending=ugUnifiedTask568;
+        if(pending?.prepare762===job){
+          note8='正在核对好友配队…';show8();
+          if(!await pending.done)throw Error('好友比较已停止或队伍有变化，保留原队');
+        }
         const initial=check8(job);
         if(initial.roster.stamp()!==job.stamp&&(!job.core565||ugCore565(initial.s)!==job.core565))throw Error('规划已更新');
         const joint=job.rows.length>0&&typeof batchFriends514==='function',probes=[];
@@ -16179,7 +16189,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     return offerSig689({...offer,stamp:prior.stamp},before,mem)===prior.sig?prior:null;
   }
   previewUnified568=(offer,snap,sp,onDone,readOnly689=false)=>{
-    const available=()=>!dead()&&!ugPinned8&&!paused&&!pureAFK&&(readOnly689||!document.hidden)&&!document.querySelector('#evt-pick.open');
+    const available=preparing=>!dead()&&(!ugPinned8||ugPinned8===preparing)&&!paused&&!pureAFK&&(readOnly689||!document.hidden)&&!document.querySelector('#evt-pick.open');
     if(!offer?.rows?.length||!snap||!sp||!available())return null;
     const rows=offer.rows,day=offer.day;
     const list0=cloudLiveList566();
@@ -16222,7 +16232,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     task.done=new Promise(resolve=>{task.resolve689=resolve});
     ugUnifiedTimer568=setTimeout(async()=>{
       ugUnifiedTimer568=0;
-      const valid=()=>task===ugUnifiedTask568&&!task.aborted&&available()&&PCP.ugDate()===day;
+      const valid=()=>task===ugUnifiedTask568&&!task.aborted&&available(task.prepare762)&&PCP.ugDate()===day;
       let published617=null;
       try{
         if(!valid())return;
@@ -16271,6 +16281,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
           if(hit)cached.set(tag,hit);else missed.push({tag,key,work});
         }
         if(missed.length){
+          task.same762=next=>offerSig689(next,snap0,mem)===sig;
           const got=await runLoanBatch566(task,snap0,missed,valid,deadline);
           for(const x of missed){
             const d=got.get(x.tag);

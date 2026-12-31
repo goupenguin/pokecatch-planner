@@ -17,6 +17,10 @@ async function prepare407(page){
     mock.mons=ids.map((id,i)=>({uid:i+1,id,level:100,rank:5,shiny:false,xp:0}));
     mock.team=[];mock.eventTeams={};
     Object.assign(mock.under,{day:'2026-12-31',n:92,best:392,extra:1,used:{},sent:7,slots:[],next:['flooded','industrial']});
+    if(full){
+      mock.fl={day:mock.under.day,under:{},used:{},copies:{}};
+      mock.adv.chapter=100;
+    }
     if(full)Object.assign(mock.under,{n:58,extra:3,sent:6,next:['flooded','dark','galleries','ancient']});
     store161();
     const root=document.querySelector('#ug-root'),screen=document.createElement('section');
