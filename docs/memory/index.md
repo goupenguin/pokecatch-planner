@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|REG757|推币机 手机 导航 遮挡 弹珠 触摸 回币|chrome/push425.js|tests/native474.ui.cjs tests/pachi446.ui.cjs tests/push437.ui.cjs tests/push444.ui.cjs tests/push474.ui.cjs tests/reg750-casino.ui.cjs QA-REG757.md|
 |REL81|6.5.81 派遣 车头 经验 盒子 计时 次日 方块|chrome/game.js chrome/calc.js chrome/compute.js chrome/away310.js|tests/ug689-dispatch.ui.cjs tests/ug689-first.test.cjs tests/back693.test.cjs tests/perf756-wallet.ui.cjs tests/night689.test.cjs QA-REL81.md|
 |PERF756 NAV444|导航 悬浮条 底栏 钱包 经验 箱子 格子 评分 可见 换号 位置 复用|chrome/game.js chrome/calc.js|tests/perf557.ui.cjs tests/perf756-wallet.ui.cjs tests/grid697-cells.ui.cjs tests/nav444.ui.cjs tests/life724-speed.ui.cjs QA-PERF756.md|
 |UG689-X|地下 首次 十趟 经验 等级 招式 血量 守卫 强度 内存|chrome/calc.js|tests/ug689-first.test.cjs tests/ug689-cold.test.cjs tests/ug689-grid.test.cjs QA-UG689-X.md|
