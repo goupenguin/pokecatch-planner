@@ -31,7 +31,7 @@ async function instrument(page){
       const q=create({...o,jobs:[task],now:()=>t,limited:()=>false,
         schedule(fn,ms){pending.set(++id,{fn,at:t+ms});return id},clear:k=>pending.delete(k)});
       const send=q.input;
-      q.input=()=>{logs.signals++;send()};
+      q.input=age=>{logs.signals++;send(age)};
       return q;
     };
     if(globalThis.PCPIdle416)PCPIdle416.create=wrap(PCPIdle416.create);
@@ -72,7 +72,9 @@ async function run(page,width){
   await tab.waitFor();
   await page.waitForTimeout(250);
   const before=await page.evaluate(()=>sample707());
-  const start=await page.evaluate(()=>advance707(10*60000+1));
+  const almost=await page.evaluate(()=>advance707(599999));
+  assert.equal(almost.run,'');
+  const start=await page.evaluate(()=>advance707(1));
   assert.equal(start.run,'probe','ten minutes '+JSON.stringify({before,start}));
   // A script event, wrong token or sibling frame cannot interrupt the job.
   await frame.evaluate(()=>{
@@ -91,6 +93,12 @@ async function run(page,width){
   assert.equal(touch.aborts,base?0:1,'touch '+JSON.stringify(touch));
   if(base){console.log('BASE',engine,width,'real panel touch, still running',touch.run);return}
   assert.equal(touch.run,'');assert.equal(touch.messages-protectedState.messages,1,'one touch = one message');
+  // A tap may yield several browser events. At most one more activity
+  // message marks the end of the gesture, without a recurring timer.
+  await page.waitForTimeout(1050);
+  const settled=await page.evaluate(()=>sample707());
+  assert(settled.messages-touch.messages<=1);
+  assert.equal(settled.aborts,1);
   assert.equal((await page.evaluate(()=>advance707(599999))).run,'');
   assert.equal((await page.evaluate(()=>advance707(1))).run,'probe');
   const low=await page.evaluate(()=>battery707(.25,false));
@@ -106,7 +114,7 @@ async function run(page,width){
   await frame.locator('#boxg .bcard').first().waitFor();
   await page.waitForFunction(()=>!sample707().run);
   const key=await page.evaluate(()=>sample707());
-  assert.equal(key.aborts,3);assert.equal(key.messages-touch.messages,1);
+  assert.equal(key.aborts,3);assert.equal(key.messages-settled.messages,1);
   assert.equal(await frame.locator('#box-pages').evaluate(el=>el.textContent.replace(/[,\s]/g,'').includes('1544')),true);
   console.log('PASS',engine,width,script?'userscript':'extension','touch, one message, 25% battery, charge, keyboard, manual box, stale inputs',key);
 }

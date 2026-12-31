@@ -5,6 +5,32 @@
 const fs=require('node:fs'),path=require('node:path');
 const root=path.resolve(__dirname,'../chrome');
 const data=k=>JSON.parse(fs.readFileSync(path.join(root,'data',k+'.json'),'utf8'));
+const {Worker,isMainThread,parentPort,workerData}=require('node:worker_threads');
+function undergroundWorkers(){
+  return Promise.all([false,true].map(all=>new Promise((resolve,reject)=>{
+    new Worker(__filename,{workerData:all}).once('message',resolve).once('error',reject);
+  })));
+}
+
+// The timed underground suites exercise both of the same production workers.
+// The separate Mega/endgame suite still verifies the entire file, including
+// all 14-day factory searches and 32-run native refinements.
+if(isMainThread&&process.argv.includes('--ug')){
+  if(!process.argv.includes('--check'))throw Error('--ug is only supported with --check');
+  undergroundWorkers().then(results=>{
+    const published=data('endgame565');
+    const keys=['ug','ugFloors','ugWaves','ugBench','ugTrips','ugTripKey'];
+    for(const [index,result] of results.entries()){
+      const tier=index?published.allMega:published;
+      if(JSON.stringify(Object.keys(result))!==JSON.stringify(keys))throw Error('unexpected underground tables');
+      for(const key of keys)if(JSON.stringify(tier[key])!==JSON.stringify(result[key]))
+        throw Error('endgame565.json out of date: '+(index?'allMega.':'')+key);
+    }
+    console.log('endgame565: both underground scopes match including trips, waves and bench');
+  });
+  return;
+}
+
 global.self=global;
 for(const f of ['core','calc','bloc','cf','graduation403'])require(path.join(root,f+'.js'));
 const {PCC:C,PCB:B,PCF:F,PCGraduate:G}=global;
@@ -18,13 +44,16 @@ const vm=require('node:vm');
 let _nativeRunner678=null;
 function nativeCandyRunner678(){
   if(_nativeRunner678)return _nativeRunner678;
-  const sandbox={console,Math,Date,Number,String,Boolean,Array,Object,Map,Set,WeakMap,Int32Array,Float64Array,Uint8Array,Uint16Array,Uint32Array,JSON,Reflect,Proxy,Error,TypeError,RangeError,RegExp,Symbol,Promise,structuredClone,performance,setTimeout,clearTimeout,CustomEvent:class{constructor(t,d){this.type=t;this.detail=d?.detail}}};
+  // Run only the four local engine modules in the same JS realm as the
+  // replay loop. Keep the simulated clock, random source and exports local.
+  const sandbox={performance,Math:Object.create(Math),Date:class extends Date{},
+    CustomEvent:class{constructor(t,d){this.type=t;this.detail=d?.detail}}};
   sandbox.self=sandbox.globalThis=sandbox.window=sandbox;
-  const ctx=vm.createContext(sandbox);
+  const params=['globalThis','self','window','module','Math','Date','CustomEvent'];
   for(const file of ['combat-core569.js','engine-data570.js','turn-order.js','candy-engine.js']){
     let src=fs.readFileSync(path.join(root,file),'utf8');
     if(file==='candy-engine.js')src+='\nself.giantEngine=giantEngine;\n';
-    vm.runInContext(src,ctx,{filename:file});
+    vm.compileFunction(src,params,{filename:file})(...params.map(k=>sandbox[k]));
   }
   const sortCandy654=(q,roll)=>Reflect.apply(Array.prototype.sort,q,[(a,b)=>b.spe-a.spe||roll()-0.5]);
   const {Game,Adventure,CONFIG,WEATHER,CandyRun}=sandbox.giantEngine;
@@ -178,7 +207,6 @@ function solveBloc(boss,includeAllMega,tastes){
 }
 
 // Each worker owns one scope's caches while the parent solves candy/bloc.
-const {Worker,isMainThread,parentPort,workerData}=require('node:worker_threads');
 function underground(all){
   const ids=Object.keys(D.species.sp).map(Number),sh=C.shinyCtx({dexShiny:ids});
   const taste=1+C.tasteGain(25),biomes=C.ugBiomes();
@@ -318,9 +346,7 @@ if(!isMainThread){
   parentPort.postMessage(underground(workerData));
   return;
 }
-const pending=[false,true].map(all=>new Promise((resolve,reject)=>{
-  new Worker(__filename,{workerData:all}).once('message',resolve).once('error',reject);
-}));
+const pending=undergroundWorkers();
 
 // Pass 1: split the original per-mode vote weights equally across both scopes.
 const votes=new Map();
@@ -424,7 +450,7 @@ function solveTier(includeAllMega,{ug:guide,raidCount},{candyTeams,blocTeams},un
 
   return {candy:candyTeams,bloc:blocTeams,...underground,cores};
 }
-Promise.all(pending).then(([open,all])=>{
+pending.then(([open,all])=>{
   const out={v:1,tastes,...solveTier(false,openGuides,modes[0],open),allMega:solveTier(true,allGuides,modes[1],all)};
   const {cores}=out;
   const file=path.join(root,'data','endgame565.json');

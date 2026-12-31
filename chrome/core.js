@@ -517,7 +517,7 @@ function slim(raw,meta,reuse174=null){
     const guest=s?.mons?.find(m=>m?.lent);
     const loan=guest&&guest.uid==='f:'+guest.lent.from+':'+guest.lent.u?
       {u:guest.uid,i:guest.id,l:guest.level,r:guest.rank||0,s:+!!guest.shiny,...cleanSb559(guest.shiny,guest.sb),taste:guest.taste||null}:null;
-    return {...(loan?{loan520:loan}:{}),fb:Number.isFinite(s?.fb)&&s.fb>0&&s.fb<=.5?s.fb:0,trip:ugTripResult(s),theme:s&&(s.theme||s.key),bay:s?.bay,mons:(s&&s.mons||[]).map(m=>m.uid),floor:s&&(s.floor||s.best||(s.res&&s.res.floors)),from:s&&s.from||1,end:s&&s.end||null,start:s&&s.start||null,rc:s&&(s.recalled!=null?+s.recalled||1:autoRc?+s.start||1:null),...(lo?{loot:lo}:{})}}),next:S.under.next||null,gems:S.under.gems||{},shown:S.under.shown||null,best:S.under.best||null,...(Number(S.under.top)>0?{top:Number(S.under.top)}:{} )}:null;
+    return {...(loan?{loan520:loan}:{}),fb:Number.isFinite(s?.fb)&&s.fb>0&&s.fb<=.5?s.fb:0,trip:ugTripResult(s),theme:s&&(s.theme||s.key),bay:s?.bay,mons:(s&&s.mons||[]).map(m=>m.uid),floor:s&&(s.floor||s.best||(s.res&&s.res.floors)),from:s&&s.from||1,end:s&&s.end||null,start:s&&s.start||null,rc:s&&(s.recalled!=null?+s.recalled||1:autoRc?+s.start||1:null),...(lo?{loot:lo}:{})}}),next:S.under.next||null,gems:S.under.gems||{},...(Number.isSafeInteger(S.under.opened?.[4])&&S.under.opened[4]>=0?{opened4:S.under.opened[4]}:S.under.opened==null||Array.isArray(S.under.opened)&&S.under.opened.length<=4?{opened4:0}:{}),shown:S.under.shown||null,best:S.under.best||null,...(Number(S.under.top)>0?{top:Number(S.under.top)}:{} )}:null;
   if(under){
     if(client640){
       under.rules640=true;
@@ -1111,13 +1111,17 @@ function friendPage662(owner,kind,root=window){
     const friends=[],cards=[],list=[],counts=new Map(),bonuses=[0,3,6,10,15];
     const fields=['atk','def','spa','spd','spe'];
     const used=fl?.used||{};
-    if(kind==='cards'&&Object.keys(used).length){
+    let today746;
+    if(kind==='directory'||kind==='cards'&&Object.keys(used).length){
       const now=typeof game.time==='function'?game.time():Date.now();
       const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'}).format(now);
-      if(fl.day!==day)return offline;
-      for(const uid of Object.keys(used)){
-        const from=uid.match(/^f:([^:\s]+):[^:\s]+$/)?.[1];
-        if(from)counts.set(from,(counts.get(from)||0)+1);
+      if(kind==='cards'&&fl?.day!==day)return offline;
+      if(fl?.day===day&&fl.used&&typeof fl.used==='object'&&!Array.isArray(fl.used)){
+        today746=day;
+        for(const uid of Object.keys(used)){
+          const from=uid.match(/^f:([^:\s]+):[^:\s]+$/)?.[1];
+          if(from)counts.set(from,(counts.get(from)||0)+1);
+        }
       }
     }
     for(const f of fr.list){
@@ -1132,7 +1136,10 @@ function friendPage662(owner,kind,root=window){
       const group=hash(from);
       if(kind==='directory'){
         friends.push({group,name:String(f.name||'').split('#')[0].slice(0,24),tier,pts,
-          nextPts:Math.max(0,(levels[tier]??80)-pts),lendCount:offered.length});
+          nextPts:Math.max(0,(levels[tier]??80)-pts),lendCount:offered.length,
+          ...(today746&&f.since?{today746:{day:today746,used:Math.min(3,counts.get(from)||0),
+            under:fl.under&&typeof fl.under==='object'&&!Array.isArray(fl.under)?!!fl.under[from]:null,
+            raid:[0,1,false,true].includes(fl.raid)?!!fl.raid:null}}:{})});
         continue;
       }
       const lend=[];
@@ -1408,18 +1415,19 @@ function ugStartSelection602(api,apply,listen){
 }
 // One preference for the game, planner and dispatch. In-flight storage reads
 // may resolve after a newer input. A delayed notification is a hint, not a value.
-function ugSelection201(api,apply,listen){
+function ugSelection201(api,apply,listen,gem=false){
+  const field=gem?'pcpUgGem745':'pcpUgGoal';
   let revision=0,writing=false,next=null,dirty=false;
   const read=()=>{
     const at=++revision;
-    const accept=o=>{if(at===revision&&!writing)apply(ugGoal({ugGoal:o?.pcpUgGoal}))};
+    const accept=o=>{if(at===revision&&!writing)apply(gem?gemChoice745(o?.[field]):ugGoal({ugGoal:o?.[field]}))};
     try{
-      if(globalThis.browser)api.storage.local.get('pcpUgGoal').then(accept,()=>{});
-      else api.storage.local.get('pcpUgGoal',accept);
+      if(globalThis.browser)api.storage.local.get(field).then(accept,()=>{});
+      else api.storage.local.get(field,accept);
     }catch(_){return false}
   };
   listen((changes,area)=>{
-    if(area!=='local'||!changes.pcpUgGoal)return;
+    if(area!=='local'||!changes[field])return;
     if(writing)dirty=true;else read();
   });
   read();
@@ -1435,13 +1443,13 @@ function ugSelection201(api,apply,listen){
       }
     };
     try{
-      const item={pcpUgGoal:value};
+      const item={[field]:value};
       if(globalThis.browser)api.storage.local.set(item).then(()=>finish(true),()=>finish(false));
       else api.storage.local.set(item,()=>finish(!api.runtime.lastError));
     }catch(_){finish(false)}
   }
   return value=>{
-    if(!Object.hasOwn(ugGoals,value))return;
+    if(gem?gemChoice745(value)!==value:!Object.hasOwn(ugGoals,value))return;
     ++revision;apply(value);
     if(writing)next=value;else write(value);
   };
@@ -1466,7 +1474,13 @@ function ugLendSave440(fl){
     copies[inputHash(uid)]={i:m.id,l:m.level,r:m.rank||0,s:+!!m.shiny,...cleanSb559(m.shiny,m.sb),
       taste:taste?{h:taste[0],up:{atk:taste[1],def:taste[2],spa:taste[3],spd:taste[4],spe:taste[5]}}:null};
   }
-  return {day:fl.day,used,counts,copies};
+  // Only completed ordinary zone IDs. League steps, raw lenders and
+  // friendship records are not part of the planner or synchronization state.
+  const steps=fl.steps;
+  const zones746=steps&&typeof steps==='object'&&!Array.isArray(steps)&&
+    fl.used&&typeof fl.used==='object'&&!Array.isArray(fl.used)?
+    Object.keys(steps).filter(k=>/^zone:[1-9]\d{0,6}$/.test(k)&&steps[k]).map(k=>+k.slice(5)):null;
+  return {day:fl.day,used,counts,copies,...(zones746?{zones746}:{})};
 }
 // Keep only numerical battle data for referenced guests. Never merge into mons.
 function zoneCopies507(S){
@@ -1657,10 +1671,10 @@ function programKey106(file){
   return file?JSON.stringify([file.day,file.mega,file.candy,file.candyReset,file.bloc,file.bosses,file.seed,file.gift,file.preview304]):'';
 }
 function ugArceus640(m){return isGod736(m?.i)}
-function ugRuleStamp736(s){
+function ugRuleStamp736(s,review=false){
   if(!s?.client640&&!s?.under?.rules640)return null;
   const g=s.god736;
-  return [s.under?.lootMask640,s.under?.megaReady,g?.bonus,g?.faces?.map(m=>[m.u,m.i,m.l,m.r,!!m.s,m.c,!!m.o,!!m.link89,m.b,battleTaste403(m.taste)])];
+  return [s.under?.lootMask640,s.under?.megaReady,g?.bonus,g?.faces?.map(m=>[m.u,m.i,review&&m.l>0&&m.l<100?1:m.l,m.r,!!m.s,m.c,!!m.o,!!m.link89,m.b,battleTaste403(m.taste)])];
 }
 function ugRoster(snap,day=ugDate()){
   const under=snap?.under||{},slots=under.slots||[],mons=snap?.mons||[];
@@ -1771,7 +1785,7 @@ function ugRoster(snap,day=ugDate()){
   const pool=theme=>available(bayOf(theme));
   const valid=(team,bay)=>runs>0&&Array.isArray(team)&&team.length===3&&new Set(team.map(String)).size===3&&
     team.every(uid=>!reason(uid,bay))&&(!modern||team.filter(uid=>ugArceus640(members().get(String(uid)))).length<=1);
-  let signature,growth646;
+  let signature,reviewKey739,growth646;
   const baySigs560=new Map();
   // Only a fixed route simulates level gains on the way down. XP is a
   // separate key so ordinary estimates and unrelated bays stay reusable.
@@ -1798,16 +1812,25 @@ function ugRoster(snap,day=ugDate()){
         return m&&(m.x??0)===row[1];
       }));
   }
-  function stamp(){
-    if(!signature){
+  // A previous route can remain visible through ordinary growth. Only the
+  // exact stamp and XP checks below can authorize a lineup or departure.
+  function rosterKey739(review){
       const nextThemes=Array.from({length:size},(_,bay)=>under.next?.[bay]||null);
       const resList=[...reserved].sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0);
       const st602=ugStart(snap);
-      signature='ug176:'+inputHash(JSON.stringify([ugOwner(snap),...(modern?['640',ugRuleStamp736(snap)]:[]),!!G.PCP.stoneCheck(null,'',snap).block,ugGoal(snap),guard.held,snap?.zoneTeam218,ugDexLimit(snap?.story),snap?.story?.unlocked,snap?.story?.badges,snap?.travelTo,snap?.linkSide??null,day,under.day,current,Object.keys(under.used||{}).filter(u=>under.used[u]).sort(),sent,under.seq,under.seqKnown252,under.plateRemaining252,under.plateOpen,extra,ugPeak611(under),under.shown,nextThemes,
+      const gem=gemKey745(snap);
+      return (review?'ugView739:':'ug176:')+inputHash(JSON.stringify([ugOwner(snap),...(gem?['gem:'+gem]:[]),...(modern?['640',ugRuleStamp736(snap,review)]:[]),!!G.PCP.stoneCheck(null,'',snap).block,ugGoal(snap),guard.held,snap?.zoneTeam218,ugDexLimit(snap?.story),snap?.story?.unlocked,snap?.story?.badges,snap?.travelTo,snap?.linkSide??null,day,under.day,current,Object.keys(under.used||{}).filter(u=>under.used[u]).sort(),sent,under.seq,under.seqKnown252,under.plateRemaining252,under.plateOpen,extra,ugPeak611(under),under.shown,nextThemes,
         slots.map((slot,i)=>[slotBays[i],slot?.theme,slot?.mons,slot?.from||1,slot?.end,slot?.rc!=null]),resList,[...candy],[...blocked],snap?.dexShiny||[],snap?.dexCaught||[],
-        mons.map(mon=>[mon.u,mon.i,mon.l,mon.r,!!mon.s,mon.c,!!mon.o,mon.w,battleTaste403(mon.taste),mon.b||null,mon.sb,mon._o,!!mon.borrowed,!!mon.lent,mon.statMult]),...(st602?['st602:'+st602]:[]) ]));
-    }
-    return signature;
+        mons.map(mon=>[mon.u,mon.i,review&&mon.l>0&&mon.l<100?1:mon.l,mon.r,!!mon.s,mon.c,!!mon.o,mon.w,battleTaste403(mon.taste),mon.b||null,mon.sb,mon._o,!!mon.borrowed,!!mon.lent,mon.statMult]),...(st602?['st602:'+st602]:[]) ]));
+  }
+  function stamp(){return signature??=rosterKey739(false)}
+  function planStamp739(){return reviewKey739??=rosterKey739(true)}
+  function review739(entry,fixed,search='standard'){
+    const r=entry?.res;
+    return !!(current&&runs&&entry?.tag==='ugday'&&!entry.stale&&!entry.partial&&!r?.err&&!r?.none&&
+      !r?.over&&!r?.budgetLimited&&r?.ugPlan739&&r.ugPlan739===planStamp739()&&
+      (r.search?.mode||'standard')===search&&!!r.fixedPlan252===!!fixed&&
+      Array.isArray(r.route)&&r.route.length===runs&&Array.isArray(r.plan)&&validRoute739(r));
   }
   function bayStamp560(bay){
     if(!baySigs560.has(bay)){
@@ -1824,7 +1847,9 @@ function ugRoster(snap,day=ugDate()){
     if(result.none)return true;
     if(tag.startsWith('ug|'))return valid(result.team,bayOf(tag.slice(3)));
     if(tag!=='ugday')return true;
-    if(!freshXp646(result))return false;
+    return freshXp646(result)&&validRoute739(result);
+  }
+  function validRoute739(result){
     const plan=result.plan;
     if(result.route){
       if(!Array.isArray(result.route)||result.route.length!==runs)return false;
@@ -1870,7 +1895,7 @@ function ugRoster(snap,day=ugDate()){
     const efficiency=elapsed?' · 每小时约 '+reward(result.income*3600/elapsed):'';
     return [ugDayLabel483(result,reset),(reset?.miss?'全路线 · ':'')+'预计 '+amount(floors)+' 层 · 并行约 '+duration(elapsed)+(delay?'（含换队 '+delay/60+' 分）':'')+efficiency,...lines].join('\n\n');
   }
-  return {day,current,perDay,runs,size,guard,get byUid(){return members()},bayOf,canPick,canFill,reason,can,pool,available,valid,unique,dailyKey,stamp,fixedStamp646,freshXp646,bayStamp560,matches,itinerary};
+  return {day,current,perDay,runs,size,guard,get byUid(){return members()},bayOf,canPick,canFill,reason,can,pool,available,valid,unique,dailyKey,stamp,planStamp739,review739,fixedStamp646,freshXp646,bayStamp560,matches,itinerary};
 }
 const wG=r=>(r=Math.imul(r^r>>>16,2146121005),r=Math.imul(r^r>>>15,2221713035),((r^r>>>16)>>>0)/4294967296);const wSpotCache=new Map();
 function wSpotZone(r,h){const Re=r.rare&&Math.floor(Date.parse(r.from)/864e5);if(!r.rare||h<Re)return r.zones[(Math.imul(h,2654435761)>>>0)%r.zones.length];
@@ -6222,11 +6247,62 @@ function fossilPerms174(trips){
   })();
   return out;
 }
+function geodeEvents174(s,t,a){
+  const tag='geode'+t;
+  return stream174(s,tag+':252',a,t===4?128:32,(R,i)=>{
+    let tier=t;
+    while(tier<3&&R(tag,i,tier)<[.1,.06,.03][tier])tier++;
+    const v=[tier,R(tag,i,9)*2**53];
+    if(t===4)v.push(R(tag,i,20)*2**53,R(tag,i,21)*2**53,Number(R(tag,i,22)<.1));
+    return v;
+  });
+}
+function gemChoice745(v){return CS_GEM_TYPES.includes(v)?v:''}
+function gemKey745(s){
+  if(s?.ugGoal!=='mega'||!gemChoice745(s.ugGem745))return '';
+  return [s.ugGem745,s.under?.opened4,s.under?.geodes?.[4]||0].join('/');
+}
+// Geode types belong to the opening sequence. A different cave can only
+// change how many positions we reach, never the type at a given position.
+function gemTarget745(s,top){
+  const type=gemChoice745(s?.ugGem745),u=s?.under;
+  if(!type||ugGoal(s)!=='mega'||!u)return null;
+  const own=Math.max(0,Math.floor(+u.geodes?.[4]||0));
+  const out={type,own,state:'unknown',hits:[]};
+  if(!top?.length||!s.client640)return out;
+  const at=top.indexOf(type+':4');
+  if(at<0){out.state='other';return out}
+  if(s.eggServer||!s.seed||!counter174(u.opened4))return out;
+  const rolls=geodeEvents174(s,4,u.opened4);
+  for(let i=0;i<rolls.length;i++)if(Math.floor(rolls[i][1]/2**53*top.length)===at)out.hits.push(i+1);
+  out.state='local';
+  return out;
+}
+function gemOptions745(selected){
+  return [['','不限属性'],...CS_GEM_TYPES.map(k=>[k,CS_TYPE_ZH[k]||k])].map(([k,name])=>
+    '<option value="'+k+'"'+(k===selected?' selected':'')+'>'+name+'</option>').join('');
+}
+function gemNote745(s,result,nowCount){
+  const goal=gemChoice745(s?.ugGem745);
+  if(!goal||ugGoal(s)!=='mega')return '';
+  const p=result?.gem745,name=(CS_TYPE_ZH[goal]||goal)+'系至尊宝石';
+  if(p?.type!==goal)return name+' · 计算后看还差几个晶洞';
+  if(p.state==='other')return name+'不在地下奖池，可查当期阿尔宙斯的精英奖励。';
+  if(p.state!=='local')return '开洞顺序未核实，只按至尊晶洞总数排队。';
+  const first=p.hits[0];
+  if(!first)return '接下来 128 个至尊晶洞未见'+name+'。';
+  if(first<=p.own)return name+' · 现有 '+p.own+' 个，按顺序开到第 '+first+' 个可得。';
+  const gap=first-p.own;
+  const before=nowCount??p.batch;
+  return name+' · 库存 '+p.own+'，还差 '+gap+' 个至尊晶洞'+
+    (Number.isSafeInteger(before)?'。本批预计 '+before+' 个，'+(before>=gap?'够开到目标。':'还差 '+(gap-before)+' 个。'):'。按开洞顺序计算。');
+}
+Object.assign(G.PCP,{gemKey745,gemTarget745,gemOptions745,gemNote745});
 function rewardUnderground174(s,p,d){
   const {done,open}=regions174(s,d),regions=done.length?done:Object.keys(d.by).filter(k=>open.has(k)&&s.story.unlocked>=d.by[k].first);
   const pool=[0,1,2,3].map(t=>[...new Set(regions.flatMap(k=>d.by[k].gems[t]))]);
   pool.push(d.top);
-  for(const m of s.mons)for(const gem of d.arceus[m.i]||[])if(!pool[3].includes(gem))pool[3].push(gem);
+  if(!s.client640)for(const m of s.mons)for(const gem of d.arceus[m.i]||[])if(!pool[3].includes(gem))pool[3].push(gem);
   const bits=d.stones.map(k=>Number(!!s.mega?.g?.[k])+2*Number(!!s.mega?.s?.[k]));
   const unlocked=done.includes('kalos'),missing=bits.some(x=>x!==3);
   // 0.6.313 rolls for the stone after incrementing opened[4]. Our cursor is still pre-open.
@@ -6236,14 +6312,7 @@ function rewardUnderground174(s,p,d){
   for(let t=4;t>=0;t--){
     const a=p.opened?.[t]??0;
     if(!counter174(a))continue;
-    const tag='geode'+t;
-    const events=stream174(s,tag+':252',a,t===4?128:32,(R,i)=>{
-      let tier=t;
-      while(tier<3&&R(tag,i,tier)<[.1,.06,.03][tier])tier++;
-      const v=[tier,R(tag,i,9)*2**53];
-      if(t===4)v.push(R(tag,i,20)*2**53,R(tag,i,21)*2**53,Number(R(tag,i,22)<.1));
-      return v;
-    });
+    const events=geodeEvents174(s,t,a);
     const gems=[];let nextUpgrade=null;
     for(let j=0;j<events.length;j++){
       const [up,r,roll,stone,shiny]=events[j];let tier=up;
@@ -6701,6 +6770,90 @@ G.PCP.ugPreview=ugPreview;
 G.PCP.ugClearedFloors=ugClearedFloors;
 G.PCP.ugDrops499=ugDrops499;
 G.PCP.ugPreviewChain=ugPreviewChain;
+// Only the revealed, ordered departures have a fixed map. The same view is
+// used in the game and in the planner. Nothing here starts a new simulation.
+G.PCP.ugFloors745=(()=>{
+  const size=10;
+  function reason(s,plan,index){
+    const u=s?.under;
+    if(!u||s.lockOnly||u.day!==ugDate())return '进度已变，等当前路线核对后查看';
+    if(s.eggServer||s.localUnder689!==true)return '服务器或未识别版本，无法预知逐层路线';
+    if(u.seqKnown252===false||!Number.isSafeInteger(u.seq)||u.seq<0||s.seed?.id==null||s.seed.since==null||!ugDexLimit(s.story))return '派遣序号或地图资料不全';
+    if(!Array.isArray(plan)||!Number.isInteger(index)||index<0||index>=plan.length)return '等待确认当前派遣顺序';
+    for(let i=0;i<=index;i++){
+      const row=plan[i],f=row?.fixed252;
+      if(!row?.b||row.wave||!u.next?.[row.bay])return '地图尚未揭晓，抽到后再看逐层路线';
+      if(u.next[row.bay]!==row.b||row.team?.length!==3||f?.seq!==u.seq+i||!Number.isInteger(row.start)||
+         !Number.isInteger(f?.floor)||f.floor<row.start-1||f.floor>1000)return '地图、队伍或顺序待核对';
+    }
+    return '';
+  }
+  function page(s,plan,index,action='focus',at=0){
+    const why=reason(s,plan,index);
+    if(why)return {why};
+    const {b,start,fixed252:f}=plan[index],last=Math.min(1000,f.floor+1);
+    let loot=f.loot;
+    if(loot?.seq!==f.seq||!Array.isArray(loot.rare)){
+      const steps=plan.slice(0,index+1).map(r=>({start:r.start,last:r.fixed252.floor}));
+      loot=ugPreviewChain(s,steps)?.[index];
+    }
+    const rare=new Map();
+    for(const [floor,tier] of loot?.rare||[]){
+      if(floor<start||floor>f.floor||tier!==3&&tier!==4)continue;
+      if(!rare.has(floor))rare.set(floor,[]);
+      rare.get(floor).push(tier);
+    }
+    const focus=[...rare.keys()];
+    if(!focus.length)for(let n=Math.ceil(start/10)*10;n<=last;n+=10)focus.push(n);
+    const first=focus[0]||start;
+    let from=action==='next'?at+size:action==='prev'?at-size:action==='first'?start:
+      action==='focus'&&at?focus.find(n=>n>at)||first:first;
+    from=Math.max(start,Math.min(last,from));
+    const end=Math.min(from+size-1,last);
+    const rows=G.PCC?.ugPlan252?.(b,ugDexLimit(s.story),start,s.seed,f.seq,end,from);
+    if(!rows)return {why:'地下对手资料暂不可用'};
+    return {start,from,end,last,loot:!!loot,first,focus,rare:rare.size,rows:rows.map((r,i)=>({
+      ...r,floor:from+i,stop:from+i>f.floor,drops:rare.get(from+i)||[]
+    }))};
+  }
+  const style='font:600 13px/1.4 system-ui;min-height:44px;padding:4px 8px;touch-action:manipulation;color:#e4f1ff;background:#273c61;border:1px solid #7195c6;border-radius:8px;cursor:pointer';
+  const button=(action,label,attrs='')=>'<button type="button" data-ug-page745="'+action+'" style="'+style+'" '+attrs+'>'+label+'</button>';
+  function entry(s,plan,index,label=''){
+    const why=reason(s,plan,index);
+    if(why)return '<div style="opacity:.86;font-size:12px">'+why+'</div>';
+    return '<div data-ug-floor745="'+index+'" style="margin-top:5px;white-space:normal">'+label+
+      button('toggle','逐层查看','aria-expanded="false"')+'<div data-ug-list745 hidden></div></div>';
+  }
+  function show(btn,s,plan,name,esc){
+    const box=btn.closest('[data-ug-floor745]'),list=box.querySelector('[data-ug-list745]'),toggle=box.querySelector('[data-ug-page745=toggle]');
+    const action=btn.dataset.ugPage745,close=action==='toggle'&&!list.hidden;
+    list.hidden=close;toggle.setAttribute('aria-expanded',String(!close));toggle.textContent=close?'逐层查看':'收起逐层';
+    if(close){list.replaceChildren();return}
+    const p=page(s,plan,+box.dataset.ugFloor745,action==='toggle'?'focus':action,action==='toggle'?0:+list.dataset.from);
+    if(p.why){list.textContent=p.why;return}
+    list.dataset.from=p.from;
+    const mon=(id,rank)=>'<span style="display:inline-block"><img alt="" loading="lazy" width="18" height="18" style="vertical-align:middle;image-rendering:pixelated" src="https://pokecatch-online.app/assets/pokemon/'+(+id)+'.png">'+esc(name(id))+(rank?'·'+rank+'阶':'')+'</span>';
+    const lines=p.rows.map(r=>{
+      const foes=[];
+      for(let i=0;i<r.foes.length;i+=2)foes.push(mon(r.foes[i],r.foes[i+1]));
+      if(r.camp)foes.push('营地');
+      if(r.guard!=null)foes.push('守卫前营地','守卫 '+mon(r.guard,r.guardRank));
+      const drops=r.drops.map(t=>t===4?'至尊晶洞':'传说晶洞').join('、');
+      return '<div data-ug-layer745="'+r.floor+'" style="border-top:1px solid #93b8e638;padding:4px 0;overflow-wrap:anywhere"><b>'+r.floor+' 层</b> '+
+        (r.stop?'<strong style="color:#ffbc9e">预计止步 · 不计掉落</strong>':drops?'<strong style="color:#ffdf80">'+drops+'</strong>':'')+
+        '<div>'+foes.join(' → ')+'</div></div>';
+    });
+    list.innerHTML='<div style="margin-top:4px;background:#17253f;color:#d7e6ff;border-radius:8px;padding:6px;font:500 13px/1.6 system-ui">'+
+      '<div style="display:flex;gap:4px;flex-wrap:wrap">'+(p.from>p.start?button('first','首层')+button('prev','上页'):'')+
+      (p.end<p.last?button('next','下页'):'')+
+      (p.focus.length>1||p.from!==p.first?button('focus',p.rare?'看掉落':'看守卫'):'')+'</div>'+
+      '<div aria-live="polite">'+(+plan[+box.dataset.ugFloor745].bay+1)+' 号位 · '+p.from+'–'+p.end+' 层 · 预计到 '+p.last+' 层'+
+      (!p.loot?' · 石板余量未知，无法核对掉落':!p.rare?' · 无至尊或传说晶洞':'')+'</div>'+lines.join('')+'</div>';
+    // Keep the controls visible in the native card's scroll area.
+    box.scrollIntoView?.({block:'nearest',inline:'nearest'});
+  }
+  return {entry,show,page};
+})();
 let eggMemo167;
 function eggWindows(s){
   if(!s?.seed||(!s.seed.since&&!s.seed.id)||!Number.isSafeInteger(s.eggLaid)||s.eggLaid<0)return [];
@@ -7950,16 +8103,24 @@ P.marketBlocks718=(data,from,until)=>{
   }
   return true;
 };
-P.marketSlice718=(data,from,until)=>{
+// A rolled "wish" is a source of offers. The player's actual stars also
+// include ordinary rolls of that exact form and colour, never mystery IDs.
+P.marketWishes740=wishes=>{
+  const keys=new Set();
+  for(const w of wishes||[])if(Number.isSafeInteger(w?.id)&&w.id>0)keys.add(w.shiny?-w.id:w.id);
+  return keys;
+};
+P.marketSlice718=(data,from,until,wishes)=>{
   const rows=[],hours=[];
   for(let h=Math.floor(from/marketHour718);h*marketHour718<until;h++)hours.push({at:h*marketHour718,level:climate221(h)});
+  if(wishes?.size===0)return {now:from,until,hours,rows};
   for(const {at:base,values:v} of data.blocks){
     if(base>=until)break;
     for(let i=0;i<v.length;i+=6){
       const at=base+v[i],end=at+v[i+1],flags=v[i+4];
       if(at>=until)break;
       // Keep still-live listings from the beginning of this hour.
-      if(end<=from)continue;
+      if(end<=from||wishes&&!wishes.has(flags&4?-v[i+2]:v[i+2]))continue;
       rows.push({at,end,tier:flags&3,id:v[i+2],shiny:!!(flags&4),wish:!!(flags&8),
         want:v[i+3],any:!!(flags&16),can:!!(flags&32),minScore:v[i+5]/100,missing:!!(flags&64)});
     }

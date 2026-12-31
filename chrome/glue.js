@@ -15,14 +15,24 @@ if(window.parent!==window&&PCP_TK){
   });
   window.addEventListener('DOMContentLoaded',()=>reply(0),{once:true});
   // Input inside the embedded planner does not bubble to the game window.
-  // Send only an activity signal. One gesture often emits several events.
-  let lastInput=-Infinity;
+  // Stop work on the first event. Coalesce a burst into one final signal
+  // with its age, so the ten-minute wait starts at the last real input.
+  let lastInput=-Infinity,pendingInput=null,latestInput=0;
+  function sendInput707(age){
+    window.parent.postMessage({pcp:'panel-input707',tk:PCP_TK,age},host);
+  }
   function input707(e){
     if(!e.isTrusted||document.hidden)return;
     const now=performance.now();
-    if(now-lastInput<1000)return;
-    lastInput=now;
-    window.parent.postMessage({pcp:'panel-input707',tk:PCP_TK},host);
+    if(now-lastInput>=1000){
+      if(pendingInput!==null){clearTimeout(pendingInput);pendingInput=null}
+      lastInput=now;sendInput707(0);return;
+    }
+    latestInput=now;
+    if(pendingInput===null)pendingInput=setTimeout(()=>{
+      pendingInput=null;
+      if(!document.hidden){lastInput=performance.now();sendInput707(lastInput-latestInput)}
+    },Math.ceil(1000-(now-lastInput)));
   }
   for(const type of ['pointerdown','pointermove','touchstart','touchmove','keydown','wheel','click'])
     window.addEventListener(type,input707,{capture:true,passive:true});

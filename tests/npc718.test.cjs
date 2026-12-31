@@ -71,9 +71,13 @@ async function check(share){
     const full=schedule221(save,species,market,now,240),data=cache.pcpMarket221Idle.data;
     assert.ok(PCP.marketBlocks718(data,now,now+4*H));
     assert.deepEqual(PCP.marketSlice718(data,now,now+4*H),full);
+    const stars=PCP.marketWishes740(save.tradeWish);
+    assert.deepEqual(PCP.marketSlice718(data,now,now+4*H,new Set()).rows,[]);
     for(const offset of [1,23*60000+123,H-1]){
       const from=now+offset,until=from+3*H;
       assert.deepEqual(PCP.marketSlice718(data,from,until).rows,full.rows.filter(r=>r.at<until&&r.end>from));
+      assert.deepEqual(PCP.marketSlice718(data,from,until,stars).rows,
+        full.rows.filter(r=>r.at<until&&r.end>from&&save.tradeWish.some(w=>w.id===r.id&&w.shiny===r.shiny)));
     }
     count+=full.rows.length;fullBytes+=bytes(full);packedBytes+=bytes(data);
   }

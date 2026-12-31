@@ -284,7 +284,7 @@ const schedule0=(snap,guides,meta,codeVer,opts={},prepared=null)=>{
   // shiny dex entries; preserve them in the worker snapshot too.
   // Reuse the same account-scoped key in the worker and in the foreground.
   const withOwner=need.some(({job})=>job.k==='story'||job.k.startsWith('boss')||job.goal?.startsWith('boss:')||job.scope==='boss');
-  const slim={...(withOwner?{seed:snap.seed}:{}),ugGoal:snap.ugGoal,...(snap.ugStart!=null?{ugStart:snap.ugStart}:{}),travelTo:snap.travelTo,linkSide:snap.linkSide,towerInput:snap.towerInput,bossWeather:snap.bossWeather,bossNight:!!snap.bossNight,mons:snap.mons.map(m=>({towerRegion:m.towerRegion??m.reg,u:m.u,i:m.i,l:m.l,r:m.r,s:m.s,c:m.c,o:m.o,x:m.x||0,b:m.b||null,taste:m.taste||null,fav:m.fav?1:0,w:m.w||'box',
+  const slim={...(withOwner?{seed:snap.seed}:{}),ugGoal:snap.ugGoal,...(snap.ugGem745?{ugGem745:snap.ugGem745}:{}),...(snap.ugStart!=null?{ugStart:snap.ugStart}:{}),travelTo:snap.travelTo,linkSide:snap.linkSide,towerInput:snap.towerInput,bossWeather:snap.bossWeather,bossNight:!!snap.bossNight,mons:snap.mons.map(m=>({towerRegion:m.towerRegion??m.reg,u:m.u,i:m.i,l:m.l,r:m.r,s:m.s,c:m.c,o:m.o,x:m.x||0,b:m.b||null,taste:m.taste||null,fav:m.fav?1:0,w:m.w||'box',
     ...(m.sb!=null?{sb:m.sb}:{}),...(m._o?{_o:m._o}:{}),...(m.statMult!=null?{statMult:m.statMult}:{}),
     ...(snap.client640&&m.god736!=null?{god736:m.god736,...(m.godAway736?{godAway736:true}:{})}:{}),
     ...(m.borrowed?{borrowed:true}:{}),...(m.lent?{lent:true}:{}),...(m.link89?{link89:true}:{})})),dexShiny:snap.dexShiny||[],dexCaught:snap.dexCaught||[],elite:snap.elite||null,cur:snap.cur||null,under:snap.under,story:snap.story||null,training:snap.training||null,team:snap.team,buddy:snap.buddy,mega:snap.mega};
@@ -323,7 +323,7 @@ const schedule0=(snap,guides,meta,codeVer,opts={},prepared=null)=>{
   Cache.gen=(Cache.gen||0)+1;softCancelWorkers(Cache.gen);Cache.queue=[];for(let i=0;i<need.length;i++)Cache.queue.push({base,snap:slim,ver,jobs:[{...need[i],expected:EXP[need[i].job.k]}]});
   pump();return {need:need.length,cached:jobs.length-need.length}};
 
-const sigOf=(snap,meta,codeVer)=>{try{const ver=PCJ.verOf(meta,codeVer);const st602=PCP.ugStart?.(snap)||0;if(snap&&snap._calcSig)return snap._calcSig+'|'+ver+'|'+PCP.ugDate()+'|'+PCP.ugGoal(snap)+(st602?'|s'+st602:'')+'|'+PCP.programKey106(snap.program8)+'|'+(snap.release106||'');return PCJ.keyOf({k:'lv',goal:'sig'},snap,PCC.shinyCtx(snap),ver)+'|'+PCP.ugRoster(snap).stamp()}catch(e){return null}};
+const sigOf=(snap,meta,codeVer)=>{try{const ver=PCJ.verOf(meta,codeVer);const st602=PCP.ugStart?.(snap)||0;if(snap&&snap._calcSig)return snap._calcSig+'|'+ver+'|'+PCP.ugDate()+'|'+PCP.ugGoal(snap)+'|'+PCP.gemKey745(snap)+(st602?'|s'+st602:'')+'|'+PCP.programKey106(snap.program8)+'|'+(snap.release106||'');return PCJ.keyOf({k:'lv',goal:'sig'},snap,PCC.shinyCtx(snap),ver)+'|'+PCP.ugRoster(snap).stamp()}catch(e){return null}};
 Cache.schedule=(snap,guides,meta,codeVer,opts={})=>{
   if(!snap||!G.PCJ)return {need:0,cached:0};
   const previous=Cache.lastArgs?.snap;

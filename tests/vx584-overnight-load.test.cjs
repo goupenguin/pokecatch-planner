@@ -395,7 +395,7 @@ function makeWatchHarness(overrides = {}) {
     const ctx = {
       PCP: w.scope.PCP,
       saveSnapshot: {seed: save.trainer},
-      PCPIdle416: { create(o) { opts = o; return { input() {}, changed() {}, state: () => ({ running: '', away: false, finished: [] }) }; } },
+      PCPIdle416: { AFTER:600000, create(o) { opts = o; return { input() {}, changed() {}, state: () => ({ running: '', away: false, finished: [] }) }; } },
       PCGraduateView: { precompute416() {} },
       B: { storage: { local: {} }, runtime: { getURL: x => x } },
       idleQueue416: null,
@@ -419,7 +419,8 @@ function makeWatchHarness(overrides = {}) {
       readBattery220: () => ({ level: 0.9, charging: true, addEventListener() {}, removeEventListener() {} })
     };
     vm.runInNewContext(gameSrc.slice(start, gameSrc.lastIndexOf('\n})();')), ctx);
-    assert.equal(opts.allow(300000), true, 'first idle pass allowed');
+    assert.equal(opts.allow(599999), false, 'wait ten full minutes');
+    assert.equal(opts.allow(600000), true, 'first idle pass allowed');
     opts.notify('idle');
     assert.equal(opts.allow(600000), false, 'after 1 completed pass, overnight re-thrashing is blocked');
     // Game day changes -> allows 1 fresh pass for new day
@@ -429,7 +430,8 @@ function makeWatchHarness(overrides = {}) {
     assert.equal(opts.allow(600000), false, 'blocked again after new-day pass');
     // User touches screen -> unlocks
     for (const fn of listeners.get('pointerdown') || []) fn({ isTrusted: true });
-    assert.equal(opts.allow(300000), true, 'user interaction resets overnight pass gate');
+    assert.equal(opts.allow(599999), false, 'input resets 10 min wait');
+    assert.equal(opts.allow(600000), true, 'user interaction resets overnight pass gate');
     console.log('PASS 4/6 idleQueue416 single-pass overnight gate + day rollover + user input reset');
   }
 

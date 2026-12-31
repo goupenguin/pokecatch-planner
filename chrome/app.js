@@ -2019,6 +2019,7 @@ function fallbackAlt(bid,size,rule,B,tag){const k=tag+'|'+(window.PCJ?[...B.keys
     const q=C.bossTeam(bid,pool,SH,size,[],rule||{});const t=q&&q.team?q.team.map(x=>x.m||x):[];if(t.length){const w=C.bossWin(bid,t,SH,400);v={team:t.map(m=>m.u),win:w.win,dealt:w.dealt,quick:1}}}catch(e){v=null}finally{C.setTiers(SNAP)}
   if(FBK.size>200)FBK.clear();FBK.set(k,{s:SNAP,v});return v}
 function bossPlanFor(bid,size,rule,elite,row=null,listPreview=false){
+  if(+bid===493&&SNAP.client640&&C.worldBattle736(SNAP).issue)return null;
   const suf=bid+'|'+size+(elite?'|e':''),tag='boss|'+suf,hit=cacheGet(tag);
   const res=hit?.res;
   if(!Array.isArray(res?.team)||!res.team.length||res.err||res.invalid||res.cut)return null;
@@ -2803,6 +2804,16 @@ function legendCaptureInfo(b,T){
 const LSTG={}; let LEGPL=null; function legPlaceOf(bid){if(!LEGPL&&D.legplaces)LEGPL=D.legplaces;if(!LEGPL){LEGPL={}; fetch((window.PCP_DATA_BASE||'data/')+'legplaces.json').then(r=>r.json()).then(j=>{LEGPL=j;D.legplaces=j; try{if(TAB==='bosses')render()}catch(e){report588('boss.render',e)}}).catch(e=>report588('boss.load',e)); return '';} const x=LEGPL[bid]||LEGPL[String(bid)]; return x&&x.place?x.place:'';}
 
 function legStage(bid,tier){
+  if(+bid===493&&SNAP?.client640){
+    const w=SNAP.world736,b=C.worldBattle736(SNAP);
+    if(!w?.n||w.stale)return {n:0,lab:'本期待同步',tip:b.issue};
+    if(w.stage==='shield')return {n:0,lab:'第一面护盾',tip:'击破护盾后开放普通捕获'};
+    if(w.stage!=='capture'||w.captureEnd<=Date.now())return {n:0,lab:'本期已结束',tip:b.issue};
+    if(w.two&&w.ready)return {n:0,lab:'第二面护盾',tip:b.issue};
+    if(b.stage==='done')return {n:8,lab:'已通关',tip:b.issue};
+    if(b.issue)return {n:0,lab:w.second?'属性待揭晓':'等待第二面护盾',tip:b.issue};
+    if(!b.elite)return {n:0,lab:'普通捕获',tip:'每胜投球一次，固定 1%，树果无效'};
+  }
   if(SNAP?.client640&&PCP.megaIds417.includes(+bid)){
     const e=SNAP.elite?.[bid];
     if(e?.cx?.caught)return {n:8,lab:'已通关',tip:'异色已经抓到'};
@@ -3669,7 +3680,7 @@ function bosses(mode){const G=D.guides;const isBloc=mode==='bloc',isRaid=mode===
   if(doneL.length&&(!isRaid||isBloc))h+=`<details class="card done-boss"><summary>✅ 已打完 ${doneL.length} 个（点开看）</summary><div class="done-list">${doneL.map(b=>`<span class="dmini">${sprImg(b.bid,false)}<b>${esc(b.title)}</b></span>`).join('')}</div></details>`;
   return h}
 // ---------- 地下 ----------
-let ugCache=null,ugPreference='legend',ugStartPref602=0,release106='',releaseRev106=0;
+let ugCache=null,ugPreference='legend',ugGem745='',ugStartPref602=0,release106='',releaseRev106=0;
 function applyRelease106(token){
   if(release106===(token||''))return;
   release106=token||'';
@@ -3701,6 +3712,14 @@ function setUgGoal(value){
   SNAP={...SNAP,ugGoal:goal};ugCache=null;
   if(TAB==='ug'||TAB==='home')render();
 }
+let chooseGem745=value=>setUgGem745(value);
+function setUgGem745(value){
+  if(ugGem745===value)return;
+  ugGem745=value;
+  if(!SNAP)return;
+  SNAP={...SNAP,ugGem745};ugCache=null;
+  if(ugPreference==='mega'&&(TAB==='ug'||TAB==='home'))render();
+}
 let chooseStart602=value=>setUgStart602(value);
 function setUgStart602(value){
   const st=PCP.ugStartPref602(value);
@@ -3717,6 +3736,7 @@ try{
   else api.storage.local.get('pcpRaidRelease106',read);
   api.storage.onChanged.addListener((c,a)=>{if(a==='local'&&c.pcpRaidRelease106){releaseRev106++;applyRelease106(c.pcpRaidRelease106.newValue)}});
   chooseGoal201=PCP.ugSelection201(api,setUgGoal,f=>api.storage.onChanged.addListener(f));
+  chooseGem745=PCP.ugSelection201(api,setUgGem745,f=>api.storage.onChanged.addListener(f),true);
   chooseStart602=PCP.ugStartSelection602(api,setUgStart602,f=>api.storage.onChanged.addListener(f));
 }catch(e){report588('bridge.raid',e)}
 pcpAppBus588.on(document,'click',e=>{
@@ -3749,6 +3769,8 @@ for(const name of ['input','change'])pcpAppBus588.on(document,name,e=>{
   if(el.id==='ug-resource'){
     if(el.value===ugPreference)return;
     ugDemand89=true;chooseGoal201(el.value);
+  }else if(el.id==='ug-gem745'){
+    if(el.value!==ugGem745){ugDemand89=true;chooseGem745(el.value)}
   }else if(el.id==='ug-start602'){
     const st=PCP.ugStartPref602(el.value);
     if(st===ugStartPref602)return;
@@ -3977,6 +3999,7 @@ function ugGoalCard(result){
   return `<section class="card goal86" data-order="地下派遣目标">
     ${guardCard106(guard)}
     <div class="ug-goals">${Object.entries(labels).map(([key,title])=>`<button class="chip" data-ug-goal="${key}" aria-pressed="${key===goal}">${title}</button>`).join('')}</div>
+    ${goal==='mega'&&SNAP.client640?`<label class="ug-gem745">优先属性 <select id="ug-gem745">${PCP.gemOptions745(ugGem745)}</select></label>${ugGem745?'<p class="sub" data-ug-gem-note745>'+esc(PCP.gemNote745(SNAP,result))+'</p>':''}`:''}
     <label class="ug-start-row602" style="display:flex;align-items:center;gap:6px;margin:6px 0 4px;flex-wrap:wrap"><span>全局固定起点</span><select id="ug-start602" aria-label="地下全局固定起始层" style="min-height:38px;padding:4px 8px;border-radius:8px">${ugStartOptions602(SNAP)}</select>${fixedSt602?`<small style="color:#ffd97d">已长期固定 ${fixedSt602} 层起</small>`:'<small class="sub">当前按目标自动择优</small>'}${Number(SNAP.under?.top)>0&&Number(SNAP.under?.best||0)<Number(SNAP.under.top)?`<small class="sub">· 新纪录 ${Number(SNAP.under?.best)||0} 层（0.6.34 前历史最高 ${Number(SNAP.under.top)} 层 · 已保留起点）</small>`:''}</label>
     ${t?`<p>${esc(PCP.ugDayLabel483(result,reset))}</p><div class="ug-goals">${Object.entries(labels).map(([key,title])=>`<b>${title} ${esc(size106(t[key]))}</b>`).join('')}</div>
     ${result.search?.tested?`<p>全天联合搜索 · 比较 ${result.search.tested} 种调整，采纳 ${result.search.accepted} 种。当前最佳估算，未证明全局最优。</p>`:''}
@@ -3992,10 +4015,17 @@ function ugGoalCard(result){
 }
 const UG_ICON={flooded:'🌊',volcanic:'🌋',crystal:'💎',dark:'🌑',ancient:'🏛️',galleries:'🖼️',lush:'🌿',industrial:'⚡',frozen:'❄️',ossuary:'🦴',hideout:'🕳️',meteor:'☄️'};
 const MOBILE=/Android/i.test(navigator.userAgent),UGHEAVY=['ug','ugday','cur','lv'];
-function ugEnsure(){if(!ugDemand89||document.hidden||fullRun||TAB!=='ug')return;try{const C0=window.PCP_CACHE;if(!C0||!window.PCJ||!SNAP||C0.failed||!ugView().current)return;PCJ.setData(D);const ver=(window.PCP_VERSION||'0')+'|calc-stage4-start1';
+function previousRoute739(roster){
+  const c=window.PCP_CACHE,entry=c?.byKey?.[c?.byTag?.ugday];
+  if(!entry?.res?.route||entry.partial)return null;
+  const fixed=SNAP.localUnder689&&!SNAP.eggServer&&SNAP.under?.seqKnown252!==false&&Number.isSafeInteger(SNAP.under?.seq);
+  return roster.review739(entry,fixed,SNAP.ugSearch)?entry:null;
+}
+function ugEnsure(recheck=false){if(!ugDemand89||document.hidden||fullRun||TAB!=='ug')return;try{const C0=window.PCP_CACHE;if(!C0||!window.PCJ||!SNAP||C0.failed||!ugView().current)return;PCJ.setData(D);const ver=(window.PCP_VERSION||'0')+'|calc-stage4-start1';
   // A complete dispatch route supersedes independent zone searches.
   const remaining=ugView().runs,prior=cacheGet('ugday')?.res;
-  const jobs=PCJ.allJobs(SNAP,D.guides).filter(j=>j.k==='cur'||remaining&&(j.k==='ugday'||j.k==='ug'&&prior&&!prior.route));
+  const previous=!recheck&&remaining&&previousRoute739(ugView());
+  const jobs=PCJ.allJobs(SNAP,D.guides).filter(j=>j.k==='cur'||remaining&&(j.k==='ugday'&&!previous||j.k==='ug'&&prior&&!prior.route));
   if(!jobs.length)return;
   if(C0.progress().running)return;const v2=PCJ.verOf(D.meta,ver),SH0=C.shinyCtx(SNAP),roster=ugView();
   if(jobs.every(job=>{const key=PCJ.keyOf(job,SNAP,SH0,v2,roster),hit=C0.get(key),tag=PCJ.tagOf(job);
@@ -4138,7 +4168,7 @@ function supportCard689(plan,roster){
   const owner=PCP.ugOwner(SNAP),goal=PCP.ugGoal(SNAP),day=roster.day,stamp=roster.stamp();
   if(!owner||!rows.length)return '';
   const xp689=SNAP.localUnder689?roster.fixedStamp646():null;
-  const key=JSON.stringify([stamp,xp689,rows]);
+  const key=JSON.stringify([stamp,plan.ugXp646,rows]);
   if((support689?.key!==key||Date.now()-support689.at>30000)&&!document.hidden){
     const state=support689={key,at:Date.now(),pending:true};
     const finish=result=>{
@@ -4187,20 +4217,37 @@ function supportCard689(plan,roster){
 }
 pcpAppBus588.on(document,'click',e=>{
   if(TAB==='ug'&&e.target.closest?.('[data-refresh-support689]')){support689=null;render()}
+  if(TAB==='ug'&&e.target.closest?.('[data-ug-recheck739]')){
+    flushDeferred572(true);ugEnsure(true);render();
+  }
+});
+pcpAppBus588.on(document,'click',e=>{
+  const btn=e.target.closest?.('[data-ug-page745]');
+  if(!btn||TAB!=='ug'||!ugDemand89||!btn.isConnected)return;
+  const route=cacheGet('ugday');
+  const ready=route?.res?.plan&&ugView().matches(route,'ugday');
+  PCP.ugFloors745.show(btn,ready?SNAP:null,route?.res?.plan,nm,esc);
 });
 function underground(){const all=SNAP.mons,roster=ugView();ugEnsure();
   const prog=window.PCP_CACHE?PCP_CACHE.progress():{running:false};
   ugCache={};for(const b of C.ugBiomes()){const result=cacheGet('ug|'+b)?.res;
     ugCache[b]={r100:result?.team?{team:result.team.map(monBy),floor:result.floor}:null}}
-  const day=ugDemand89?cacheGet('ugday'):null;
+  const exact=ugDemand89?cacheGet('ugday'):null;
+  const previous=ugDemand89&&!exact&&previousRoute739(roster);
+  const day=previous||exact;
   const slots=(SNAP.under&&SNAP.under.slots||[]).map(s=>({theme:s.theme,uids:s.mons||[],mons:(s.mons||[]).map(monBy).filter(Boolean),trip:s.trip,floor:s.floor,from:s.from||1,loot:s.loot||null,end:s.end||null,recalled:s.rc!=null,bay:s.bay}));
   const todayKeys=new Set();try{JSON.stringify([SNAP.under&&SNAP.under.next,SNAP.under&&SNAP.under.shown,(SNAP.under&&SNAP.under.slots||[]).map(s=>s&&s.theme)]).replace(/"(flooded|volcanic|crystal|dark|ancient|galleries|lush|industrial|frozen|ossuary|hideout|meteor)"/g,(_,k)=>todayKeys.add(k))}catch(e){report588('underground.read',e)}
   const active86=slots.filter(t=>!t.recalled&&t.end).sort((a,b)=>a.end-b.end);
   const first86=active86[0];
   const status86=roster.current?'<div class="status86"><b>今日可派 '+roster.runs+' 趟</b><span>'+(first86?(BIOME[first86.theme]||'地下')+' · '+ugTripStatus(first86):'暂无归来时间')+'</span></div>':'';
-  let h=status86+ugList301()+ugGoalCard(day?.res)+supportCard689(day?.res,roster)+(roster.current?`<button type="button" class="chip" data-ug-demand aria-expanded="${ugDemand89}">${ugDemand89?'收起规划':roster.runs?'展开计算地下路线':'展开计算在途预测'}</button>`:'')+`<details class="card ug-audit" data-local-summary="pcpUgAudit" data-fold="audit" hidden></details><button class="chip" data-jump="lv" data-goal="ug:all">地下培养路线</button>`+ugFailBox()+progFor(['ug','cur'],'正在算地下各区');let hDay='';
+  let h=status86+ugList301()+ugGoalCard(exact?.res)+supportCard689(exact?.res,roster)+(roster.current?`<button type="button" class="chip" data-ug-demand aria-expanded="${ugDemand89}">${ugDemand89?'收起规划':roster.runs?'展开计算地下路线':'展开计算在途预测'}</button>`:'')+`<details class="card ug-audit" data-local-summary="pcpUgAudit" data-fold="audit" hidden></details><button class="chip" data-jump="lv" data-goal="ug:all">地下培养路线</button>`+ugFailBox()+progFor(['ug','cur'],'正在算地下各区');let hDay='';
   const monTagS=m=>`${esc(nm(m.i))}（${m.l} 级 · ${m.r} 阶${m.s?' · 异色':''}）`;
-  if(day?.res.route?.length){hDay+=`<section class='card hero-card' style='white-space:pre-line'><p class="sub" style="margin:0 0 6px">全天自有队参考 · 后续批次的好友名额要等派遣时才能确认</p><label>每轮换队 <input id="ug-delay" type="number" min="0" max="60" inputmode="numeric" style="width:4em" value="${ugDelay()}"> 分钟</label><br>${esc(roster.itinerary(day.res,BIOME,mon=>nm(mon.i)+(mon.s?'✨':''),ugDelay()))}</section>`}
+  if(previous)hDay+='<div class="card" data-ug-previous739>等级或经验已变化。下方保留上次路线，配队前请按最新进度核对。 <button type="button" class="chip" data-ug-recheck739>重新核对</button></div>';
+  if(day?.res.route?.length){
+    const plan=day.res.plan||[];
+    const floors745=previous?'':plan.map((row,i)=>PCP.ugFloors745.entry(SNAP,plan,i,
+      '第 '+(+row.number||i+1)+' 场 · '+(+row.bay+1)+' 号位 · '+esc(BIOME[row.b]||row.b)+' ')).join('');
+    hDay+=`<section class='card hero-card' style='white-space:pre-line'><p class="sub" style="margin:0 0 6px">全天自有队参考 · 后续批次的好友名额要等派遣时才能确认</p><label>每轮换队 <input id="ug-delay" type="number" min="0" max="60" inputmode="numeric" style="width:4em" value="${ugDelay()}"> 分钟</label><br>${esc(roster.itinerary(day.res,BIOME,mon=>nm(mon.i)+(mon.s?'✨':''),ugDelay()))}${floors745}</section>`}
   else if(day&&day.res&&day.res.plan&&day.res.plan.length){const P=day.res.plan;const tot=P.reduce((a,p)=>a+(p.floor||0),0);
     const ztxt=(day.res.zones||P.map(p=>p.b)).map(b=>BIOME[b]||b).join('、');
     hDay+=`<section class="card hero-card"><h3>🗓️ 今天地下全天计划</h3>
@@ -11335,7 +11382,13 @@ function trainingPage140(){
     const box=document.createElement('span');box.innerHTML=sprImg(m.i,m.s,'face302');
     el.prepend(box);if(m.u!=null){Object.assign(el.dataset,{ugMember:m.u,form:m.i,sh:+!!m.s});el.tabIndex=0;el.setAttribute('role','button')}
   });
-  investView140.mount($('#main'),TAB,SNAP,CFST.day,CFST.plan,null,null,TWST.idle,reserve172());
+  const main=$('#main');
+  investView140.mount(main,TAB,SNAP,CFST.day,CFST.plan,null,null,TWST.idle,reserve172());
+  if(TAB==='tower'){
+    // Keep the opening team above the asynchronous training results on an idle hit too.
+    const card=main.querySelector(':scope > [data-pcp="training140"] ~ #towercard');
+    if(card)main.querySelector(':scope > [data-pcp="goals635"],:scope > [data-pcp="training140"]').before(card);
+  }
 }
 pcpAppBus588.on(window,'pcp-goal635',()=>{if(TAB==='tower'&&!document.hidden)render();else refreshQueue642()});
 function refreshQueue642(){
@@ -11611,7 +11664,12 @@ function fundamentalChange572(prev,next,tab){
   if(tab==='bloc')return prev.bloc?.played!==next.bloc?.played||prev.bloc?.runs!==next.bloc?.runs||prev.bloc?.last?.at!==next.bloc?.last?.at||!!prev.bloc?.run!==!!next.bloc?.run||JSON.stringify(prev.eventTeams?.bloc||[])!==JSON.stringify(next.eventTeams?.bloc||[]);
   if(tab==='candy')return prev.candy?.played!==next.candy?.played||prev.candy?.runs!==next.candy?.runs||prev.candy?.last?.at!==next.candy?.last?.at||!!prev.candy?.run!==!!next.candy?.run||JSON.stringify(prev.eventTeams?.candy||[])!==JSON.stringify(next.eventTeams?.candy||[]);
   if(tab==='tower')return prev.tower?.bestWeek!==next.tower?.bestWeek||prev.tower?.bestFloor!==next.tower?.bestFloor||prev.tower?.runFloor!==next.tower?.runFloor||prev.tower?.top!==next.tower?.top||JSON.stringify(prev.tower?.paid)!==JSON.stringify(next.tower?.paid);
-  if(tab==='ug')return prev.under?.day!==next.under?.day||prev.under?.sent!==next.under?.sent||prev.under?.seq!==next.under?.seq||(prev.under?.slots||[]).length!==(next.under?.slots||[]).length||JSON.stringify(prev.under?.next||[])!==JSON.stringify(next.under?.next||[]);
+  if(tab==='ug'){
+    if(!!prev.localUnder689!==!!next.localUnder689||!!prev.eggServer!==!!next.eggServer)return true;
+    if(prev._calcSig&&prev._calcSig===next._calcSig)return false;
+    const before=prev===SNAP?ugView():PCP.ugRoster(prev);
+    return before.planStamp739()!==PCP.ugRoster(next).planStamp739();
+  }
   if(['bosses','raids','bosscalc','megashiny630'].includes(tab)&&
     (prev.league89?.link!==next.league89?.link||prev.towerInput?.to!==next.towerInput?.to||
      JSON.stringify(prev.under?.slots?.map(x=>x?.mons))!==JSON.stringify(next.under?.slots?.map(x=>x?.mons))))return true;
@@ -11634,7 +11692,7 @@ function carryPanel638(prev,next){
 }
 function setSnap(s,src){if(!s||!s.mons)return;if(!dataReady){pendingSnap={s,src};return}
   if(emptyTimer590){clearTimeout(emptyTimer590);emptyTimer590=0}
-  s.ugGoal=ugPreference;s.ugStart=ugStartPref602;s.release106=release106;s.src=src||s.src||'';
+  s.ugGoal=ugPreference;s.ugGem745=ugGem745;s.ugStart=ugStartPref602;s.release106=release106;s.src=src||s.src||'';
   // P-04/P-07：优先复用 save-worker 预算的 _sig 与 _calcSig，避免 UI 主线程重复扫 900 只宝可梦；仅经验/金钱变化不取消后台重算
   const ownerChanged588=SNAP&&PCP.ugOwner(SNAP)!==PCP.ugOwner(s);
   const daySig=PCP.programKey106(s.program8),sig=(s._sig||snapSigLite(s))+'|'+daySig;if(SNAP&&!ownerChanged588&&sig===SNAPSIG&&src!=='manual'){if(!SNAP.readAt||s.readAt>=SNAP.readAt){
@@ -11654,6 +11712,11 @@ function setSnap(s,src){if(!s||!s.mons)return;if(!dataReady){pendingSnap={s,src}
   if(stable590&&!calcChanged&&
      (HEAVY_PLAN_TABS572.has(TAB)||TAB==='dex'||TAB==='mega'||TAB==='box'||breedStatic578||TAB==='giant'&&giantViewMode!=='box')){
     SNAPSIG=sig;
+    if(TAB==='ug'){
+      // Keep the exact new XP available to an explicit recheck, even if
+      // this background save requires no repaint or worker.
+      carryPanel638(SNAP,s);SNAP=s;refreshStamp435(s);return;
+    }
     if(TAB==='dex'||TAB==='box'){
       // The sorted cards don't show in-level XP. Their detail actions always
       // look up the UID against the latest snapshot, including inventory.
@@ -12949,9 +13012,8 @@ function towerCard(){if(!CFST.loaded||!SNAP?.mons)return '';
     const rawGameMs=r.gameMs||(r.actions?r.actions*2800:0);
     const estMin=rawGameMs>0?Math.max(1,Math.round(rawGameMs/spPace/60000)):0;
     const estTxt=estMin>0?` · 在线关动画估约 <b>${estMin>=60?Math.floor(estMin/60)+' 小时 '+(estMin%60)+' 分':estMin+' 分钟'}</b>`:'';
-    body=`<details data-fold="tower-sim"><summary>首层可上场 ${team.length} 只 · 后备 ${r.bench} 只 · 看完整战报</summary>
-      <p><b>入塔名单 ${r.roster.length} 只</b></p>
-      <p data-opening721>${team.map(m=>chip302(m)).join(' ')}</p>
+    body=`<p data-opening721><b>首层可上场 ${team.length} 只 · 后备 ${r.bench} 只</b><br>${team.map(m=>chip302(m)).join(' ')}</p>
+      <details data-fold="tower-sim"><summary>入塔名单 ${r.roster.length} 只 · 看完整战报</summary>
       ${r.bench?'<p class="sub">后备要等前面有空位才补入。换层后按新等级重新选。</p>':''}
       <details data-fold="tower-roster"><summary>代表趟过 ${r.floors.slice().sort((a,b)=>a-b)[Math.floor(r.samples/2)]} 层 · 上场 ${r.entered.length} 只 · 查看全名单</summary><p class="sub" data-roster721="${esc([week,r.signature,r.samples].join('|'))}"></p></details>`
       +`<p class="sub">存档周（${esc(r.week)}）重打中位 <b>${r.floor} 层</b>（${r.samples} 趟 · P10–P90：${r.range.join('–')} · 最高 ${Math.max(...r.floors)}${estTxt}）· 首层主题：${esc(th)}。</p>`

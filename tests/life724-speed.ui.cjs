@@ -11,7 +11,15 @@ const box=Number(process.env.BOX515=process.env.BOX515||1544),cpu=Number(process
 const repeat=Number(process.env.REPEAT724||12),pairs=Number(process.env.PAIRS724||2),width=Number(process.env.WIDTH724||390);
 const run=Date.now(),tag=process.env.TAG724||'local';
 assert(base&&Number.isInteger(repeat)&&repeat>0&&Number.isInteger(pairs)&&pairs>0&&cpu>=1);
-assert.equal(require('./client673.cjs').selected?.id,'06354');
+// The same verified bundle and geometry must be used for both arms.
+// client673.expose also checks the exact file digest before loading each page.
+const client=require('./client673.cjs').selected;
+if(process.env.PCP_CLIENT==='0640'){
+  assert.equal(client?.id,'0640');
+  assert.equal(client.version,'0.6.40');
+  assert.equal(client.build,'4e68b45bee');
+}else assert.equal(client?.id,'06354');
+console.log('CLIENT',client.version,client.hash);
 let fixture;
 async function trial(browser,db,arm,folder,pair){
   const dir=process.env.CHROME515=path.resolve(folder);

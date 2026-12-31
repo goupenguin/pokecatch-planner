@@ -5,9 +5,39 @@ const C={};
 const D={}; // 数据
 // Static indices are shared by all jobs in a long-lived worker.
 let bossIndex=new Map(), shinyForms174=new Map(),dexMemo174=null,effMat569=null;
+// The user-script builder also embeds this self-contained decoder.
+function decodeGrid748(raw,levels){
+  const delta=atob(raw),width=delta.length/levels;
+  if(!Number.isInteger(levels)||levels<1||!Number.isInteger(width)||width<1)throw Error('地下数据损坏');
+  const grid=new Uint8Array(delta.length);
+  for(let x=0,j=0;x<width;x++)for(let i=x,v=0;i<grid.length;i+=width)grid[i]=v+=delta.charCodeAt(j++);
+  return grid;
+}
+function unpackTables748(d){
+  if(d?.ug?.grid748!==undefined&&d.ug.grid748!==1)throw Error('地下数据格式不支持');
+  const boss=d?.boss,p=boss?.cand;
+  if(p?.planes748===undefined)return;
+  const fail=()=>{throw Error('首领数据损坏')};
+  if(p.planes748!==1||!Array.isArray(p.ids)||!Array.isArray(boss.bosses))fail();
+  const width=boss.bosses.length,n=p.ids.length*width;
+  if(!n||n>1<<20||typeof p.bytes!=='string'||p.bytes.length!==n*8)fail();
+  const bytes=Uint8Array.fromBase64?Uint8Array.fromBase64(p.bytes):atob(p.bytes),cand={};
+  if(bytes.length!==n*6)fail();
+  const read=typeof bytes==='string'?
+    i=>bytes.charCodeAt(i)+256*bytes.charCodeAt(i+n)+65536*bytes.charCodeAt(i+n*2):
+    i=>bytes[i]+256*bytes[i+n]+65536*bytes[i+n*2];
+  for(let i=0;i<p.ids.length;i++){
+    const id=p.ids[i];
+    if(typeof id!=='string'||!Number.isSafeInteger(+id)||+id<=0||String(+id)!==id||Object.hasOwn(cand,id))fail();
+    const row=cand[id]=new Array(width);
+    for(let j=0,k=i*width;j<width;j++,k++)row[j]=[read(k)/1e6,read(k+3*n)/100];
+  }
+  boss.cand=cand;
+}
 // Runtime entry points validate a complete dataset before publishing it.
 // Standalone grid benchmarks can still explicitly load just the grid tables.
 C.validateCombat=d=>{
+  unpackTables748(d);
   const {moves,bloc,species}=d;
   const fail=part=>{throw Error('战斗参数缺失或损坏 · '+part)};
   if(!moves?.mv?.length||!moves.learn||!bloc?.sp||!bloc.tc||!species?.sp||!species.regions)fail('招式或属性');
@@ -28,6 +58,7 @@ C.validateCombat=d=>{
   }
 };
 C.setData=d=>{
+  unpackTables748(d);
   panelTiers=null;
   lastPlan590=null;
   if(['bloc','moves','species','taste','evo','live','story'].some(k=>k in d&&d[k]!==D[k]))leagueMemo689=null;
@@ -836,6 +867,13 @@ function grid(b,id,mask=-1){
   // changed too, so even an unchanged ally can have a different cost.
   const s=!D.moves?.client640&&D.ug.biomes[b].cand[id];
   if(!s)return grids[key]=synthGrid562(b,id,mask);
+  if(D.ug.grid748===1){
+    const biome=D.ug.biomes[b],levels=D.ug.Q.length,bin=decodeGrid748(s,levels);
+    if(bin.length!==levels*(biome.wild.length+biome.guards.length))throw Error('地下数据损坏');
+    const a=new Float32Array(bin.length);
+    for(let i=0;i<bin.length;i++)a[i]=(bin[i]-190)/20;
+    return grids[key]=a;
+  }
   const bin=atob(s),a=new Float32Array(bin.length);for(let i=0;i<bin.length;i++)a[i]=(bin.charCodeAt(i)-190)/20;return grids[key]=a}
 let LQc=null,LQd=null,LQinv=null;
 const LQ=()=>{if(LQd!==D.ug){LQd=D.ug;LQc=D.ug.Q.map(Math.log);LQinv=new Float64Array(LQc.length-1);for(let i=0;i<LQinv.length;i++)LQinv[i]=1/(LQc[i+1]-LQc[i])}return LQc};
@@ -1508,8 +1546,10 @@ function ugPath252(b,limit,start,seed,seq){
   }return rows[f-start]}};
   if(ugPaths252.size>=128)ugPaths252.delete(ugPaths252.keys().next().value);ugPaths252.set(key,path);return path;
 }
-C.ugPlan252=(b,limit,start,seed,seq,end=1000)=>{const p=ugPath252(b,limit,start,seed,seq);if(!p)return null;
-  return Array.from({length:Math.max(0,Math.min(1000,end)-start+1)},(_,i)=>{const r=p.at(start+i);return {...r,foes:r.foes.slice()}})};
+C.ugPlan252=(b,limit,start,seed,seq,end=1000,from=start)=>{const p=ugPath252(b,limit,start,seed,seq);if(!p||!Number.isInteger(from)||from<start)return null;
+  // The RNG stream still starts at the departure floor. Only copy the requested page.
+  return Array.from({length:Math.max(0,Math.min(1000,end)-from+1)},(_,i)=>{const r=p.at(from+i);return {...r,foes:r.foes.slice()}})};
+C.ugPlan252.ready745=()=>!!(D.ug?.biomes&&D.bloc?.sp);
 const engUgMemo=new Map(),engUgFoeCache=new Map();
 let ugLastTeam=null;
 // Intern identical combat multipliers across starts and trials for this team.
@@ -5102,6 +5142,47 @@ function loanShortlist590(rows){
   for(let i=0;keep.size<24;i++)keep.add(rows[i]);
   return rows.filter(row=>keep.has(row));
 }
+// A voluntary friendship option uses only the five or six owned starters.
+// Both the five alone and the six with one guest must pass two complete replays.
+C.friendTeam746=(bid,base,offers,rule,input,regular,replay,canReplay)=>{
+  const zone=LZT[+bid],mode=C.zoneInfo(bid);
+  if(!zone||zone.wb||zone.mc||zone.ne||zone.mg||zone.rm||+bid===493||mode?.tier||mode?.chroma||rule?.elite||
+     input?.zone!==+zone.z||!Array.isArray(input.eligible)||![5,6].includes(base?.length)||
+     !D.species?.sp||!D.bloc?.sp)return null;
+  const family=i=>D.species.sp[i]?.b||i,foe=family(+bid);
+  const legal=m=>m&&m.u!=null&&Number.isInteger(m.i)&&D.bloc.sp[m.i]&&family(m.i)!==foe;
+  if(!base.every(m=>legal(m)&&!m.borrowed)||!C.teamLegal(base,rule))return null;
+  const quotas=new Map(input.eligible.filter(x=>x&&Number.isInteger(x.used)&&x.used>=0&&x.used<3).map(x=>[x.u,x.used]));
+  const current=offers.find(m=>regular.includes(m.u))?.group;
+  const guests=offers.filter(m=>legal(m)&&m.borrowed===true&&m.statMult===1&&!C.isLegend(m.i)&&quotas.has(m.u))
+    .sort((a,b)=>Number(a.group===current)-Number(b.group===current)||quotas.get(a.u)-quotas.get(b.u));
+  if(!guests.length)return null;
+  function check(team){
+    const ids=team.map(m=>m.u);
+    if(!canReplay(ids))return null;
+    const r=replay(ids,team),t=r?.trial;
+    if(t?.n!==4000||!Number.isInteger(t.wins)||t.wins<3998||t.wins>4000||
+       !Array.isArray(r.streams)||r.streams.length!==2||!r.streams.every(v=>v===1||v===1999/2000)||
+       Math.round(2000*(r.streams[0]+r.streams[1]))!==t.wins)return null;
+    return {ids,wins:t.wins,steps:t.meanWinSteps};
+  }
+  const five=[];
+  for(let j=5;j>=(base.length===5?5:0);j--){
+    const t=base.filter((_,i)=>i!==j);
+    if(!guests.some(m=>C.canAdd(t,m,rule)))continue;
+    const r=check(t);
+    if(r)five.push({...r,t});
+    if(r?.wins===4000&&guests.every(m=>C.canAdd(t,m,rule)))break;
+  }
+  five.sort((a,b)=>b.wins-a.wins||a.steps-b.steps);
+  for(const m of guests){
+    const row=five.find(({t})=>C.canAdd(t,m,rule));
+    if(!row)continue;
+    const six=check([...row.t,m]);
+    if(six)return {team:six.ids,borrowed:m.u,fiveWins:row.wins,wins:six.wins,n:4000};
+  }
+  return null;
+};
 // Anonymous, request-local comparison. Caller sets tiers and shiny context as for bossPlan.
 C.friends472=(bid,own,offers,sh,rule,base,deadline582=0,pace=null)=>{
   const id=+bid,bi=C.bossIdx(id);
