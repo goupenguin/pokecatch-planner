@@ -600,6 +600,7 @@ async function runEvtInline(kind,arg,snap,pace,deadline=Date.now()+28000,taste="
     return PCT.plan(snap,week,p,11,null,deadline);
   }
   await calcData();
+  globalThis.PCB?.useClient736?.(snap);globalThis.PCF?.useClient736?.(snap);
   const SH=PCC.shinyCtx(snap),shb=x=>SH.bonus(x)||0,t0=Date.now();
   const today=PCF.today(),attempt=snap.bloc?.played===today?Math.min(2,(snap.bloc.runs??1)+1):1;
   const roster=kind==='candy'?PCF.candyPool494(snap):snap.mons;

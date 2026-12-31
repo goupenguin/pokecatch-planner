@@ -27,7 +27,7 @@ function setup(chapter,allPlates=false){
 (async()=>{
   let tests=0,early=0;
   for(const [ch,completed] of [[81,false],[92,false],[100,false],[101,false],[101,true]]){
-    const s=setup(ch,completed),snap=PCP.slim(s);
+    const s=setup(ch,completed),snap=PCP.slim(s,{client640:official673.id==='0640'});
     assert(U.unlocked());assert(A.Mega.open());assert(U.gemPool()[4].length>0);
     assert.equal(G.regionDone('kalos'),ch>100);
     assert.equal(Boolean(PCP.stoneCheck(null,'',snap).block),ch<=100);

@@ -280,16 +280,24 @@ const schedule0=(snap,guides,meta,codeVer,opts={},prepared=null)=>{
   const B=G.browser||G.chrome;const base=B&&B.runtime&&B.runtime.getURL?B.runtime.getURL('data/'):(G.PCP_DATA_BASE||'data/');
   // shinyCtx uses capture date and trade origin when reconstructing legacy
   // shiny dex entries; preserve them in the worker snapshot too.
-  const slim={...(need.some(j=>j.job.k==='story')?{seed:snap.seed}:{}),ugGoal:snap.ugGoal,...(snap.ugStart!=null?{ugStart:snap.ugStart}:{}),travelTo:snap.travelTo,linkSide:snap.linkSide,towerInput:snap.towerInput,bossWeather:snap.bossWeather,bossNight:!!snap.bossNight,mons:snap.mons.map(m=>({towerRegion:m.towerRegion??m.reg,u:m.u,i:m.i,l:m.l,r:m.r,s:!!m.s,c:m.c,o:m.o,x:m.x||0,b:m.b||null,taste:m.taste||null,fav:m.fav?1:0,w:m.w||'box',
+  const slim={...(need.some(j=>j.job.k==='story')?{seed:snap.seed}:{}),ugGoal:snap.ugGoal,...(snap.ugStart!=null?{ugStart:snap.ugStart}:{}),travelTo:snap.travelTo,linkSide:snap.linkSide,towerInput:snap.towerInput,bossWeather:snap.bossWeather,bossNight:!!snap.bossNight,mons:snap.mons.map(m=>({towerRegion:m.towerRegion??m.reg,u:m.u,i:m.i,l:m.l,r:m.r,s:m.s,c:m.c,o:m.o,x:m.x||0,b:m.b||null,taste:m.taste||null,fav:m.fav?1:0,w:m.w||'box',
     ...(m.sb!=null?{sb:m.sb}:{}),...(m._o?{_o:m._o}:{}),...(m.statMult!=null?{statMult:m.statMult}:{}),
+    ...(snap.client640&&m.god736!=null?{god736:m.god736,...(m.godAway736?{godAway736:true}:{})}:{}),
     ...(m.borrowed?{borrowed:true}:{}),...(m.lent?{lent:true}:{}),...(m.link89?{link89:true}:{})})),dexShiny:snap.dexShiny||[],dexCaught:snap.dexCaught||[],elite:snap.elite||null,cur:snap.cur||null,under:snap.under,story:snap.story||null,training:snap.training||null,team:snap.team,buddy:snap.buddy,mega:snap.mega};
+  if(snap.client640){
+    slim.client640=true;
+    if(snap.god736)slim.god736=snap.god736;
+    if(snap.world736&&need.some(({job})=>PCJ.usesWorld736(job)))slim.world736=snap.world736;
+  }else if(snap.legacyBoss677)slim.legacyBoss677=true;
   if(roster){
     // The foreground and the worker must reserve the identical six members.
     slim.seed=snap.seed;
     if(snap.ugSearch)slim.ugSearch=snap.ugSearch;
     slim.release106=snap.release106;slim.zoneTeam218=snap.zoneTeam218;
     slim.program8=snap.program8?{day:snap.program8.day,mega:snap.program8.mega}:null;
-    slim.eventTeams=Object.fromEntries(Object.entries(snap.eventTeams||{}).filter(([key])=>key.startsWith('under:')||key==='zone:'+slim.program8?.mega));
+    if(snap.megaPick640)slim.megaPick640=snap.megaPick640;
+    const weekly=snap.client640?PCP.megaEvent417(snap.program8,snap.program8?.day,snap)?.id:slim.program8?.mega;
+    slim.eventTeams=Object.fromEntries(Object.entries(snap.eventTeams||{}).filter(([key])=>key.startsWith('under:')||key==='zone:'+weekly));
     slim.candy={run:{mons:snap.candy?.run?.mons||[]}};
   }
   // Preserve only requested zone presets. Without this the worker compares

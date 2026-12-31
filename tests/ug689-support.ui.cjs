@@ -69,7 +69,7 @@ async function showPanel(game,browser){
   }finally{await p.close()}
 }
 async function support(browser,fixed=false,change='',plates=false){
-  const transfer=plates==='transfer';
+  const transfer=plates==='transfer',modern=process.env.PCP_CLIENT==='0640';
   const width=390,height=844;
   const page=await open(browser,width,height);
   try{
@@ -78,7 +78,7 @@ async function support(browser,fixed=false,change='',plates=false){
       if(fixed){
         if(!a.CONFIG.SOLO||a.Cloud.eggServer!==false)throw Error('unexpected public mode');
         const script=document.createElement('script');script.type='application/json';
-        script.src='/bundle/app.a1d85fb417.js';document.head.append(script);
+        script.src=window.BUILD==='4e68b45bee'?'/bundle/app.89f6c77a6f.js':'/bundle/app.a1d85fb417.js';document.head.append(script);
       }
       const list=window.Cloud.friends.list.slice(0,4);
       list.forEach((friend,i)=>{
@@ -88,6 +88,9 @@ async function support(browser,fixed=false,change='',plates=false){
       S.fl.fp={guest3:[1,list[3].since]};
       S.fl.used={'f:guest3:p0':1,'f:guest3:old':1,'f:guest1:p0':1};
       S.under.extra=3;S.under.next.push('ancient');
+      // With the new loot table, sequence 3 optimally delays three bays.
+      // Use a four-bay first wave for this dispatch and panel fixture.
+      if(window.BUILD==='4e68b45bee')S.under.n=2;
       if(plates){
         S.under.n=6;S.seen[493]=1;
         if(plates==='transfer'){
@@ -137,6 +140,7 @@ async function support(browser,fixed=false,change='',plates=false){
       Worker.prototype.postMessage=function(msg,...args){
         if(msg?.jobs?.some(x=>x.job?.lend440))requests689.push(msg.jobs.map(({job:j})=>({
           bay:j.bay,turns:j.turns689,offers:j.lend440.offers.map(o=>[o.u,o.bonus,o.sb,o.taste]),
+          modern:!!msg.snap.client640&&!!msg.snap.under.rules640,
           leak:/LocalName|f:guest|guest[0-9]/.test(JSON.stringify(msg))
         })));
         return post.call(this,msg,...args);
@@ -169,17 +173,19 @@ async function support(browser,fixed=false,change='',plates=false){
     assert(result?.ok,JSON.stringify({result,requests:requests.length,errors:page.errors}));
     assert(!/guest|LocalName|trainer|seed|f:|lend440-/.test(JSON.stringify(result)));
     assert.equal(result.rows.length,4);
-    assert.equal(result.sequence,fixed?(transfer?2:plates?6:3):null);
+    assert.equal(result.sequence,fixed?(transfer?2:plates?6:modern?2:3):null);
     assert.equal(result.checked689,fixed?24:undefined);
     assert(requests.every(r=>r.turns===(fixed?4:undefined)));
     assert(result.borrow>0);
     assert.equal(requests.length,4);
+    if(fixed)assert(requests.every(r=>r.modern===modern));
     assert(requests.every(r=>!r.leak&&r.offers.length===(transfer?2:10)));
     assert.deepEqual([...new Set(requests[0].offers.map(o=>o[1]))].sort((a,b)=>a-b),transfer?[6,15]:[0,6,10,15]);
     if(transfer){
-      assert.match(result.transferNote689,/4 号队借宠后，队员调到 2 号队/);
-      assert.equal(result.gain,236);
-      assert.deepEqual(result.rows.map(r=>[r.bay,r.floor]),[[0,288],[3,293],[2,249],[1,280]]);
+      if(modern)assert.match(result.transferNote689,/1 号队借宠后，队员调到 2 号队。4 号队借宠后，队员调到 3 号队/);
+      else assert.match(result.transferNote689,/4 号队借宠后，队员调到 2 号队/);
+      assert.equal(result.gain,modern?243:236);
+      assert.deepEqual(result.rows.map(r=>[r.bay,r.floor]),modern?[[2,299],[3,280],[1,269],[0,260]]:[[0,288],[3,293],[2,249],[1,280]]);
     }
     assert.equal(result.rows.flatMap(r=>r.mons).filter(m=>m.borrowed&&m.bonus===15).length<=1,true);
     assert.deepEqual(await run(),result);
@@ -211,7 +217,8 @@ async function support(browser,fixed=false,change='',plates=false){
     }
     if(transfer){
       assert.equal(prepared.picks[1].team.includes('m20'),false);
-      assert(prepared.picks[3].team.includes('m20'));
+      assert(prepared.picks[modern?0:3].team.includes('m20'));
+      if(modern)assert(prepared.picks[2].team.includes('m12'));
       const note=page.locator('[data-joint535] [data-transfer689]').first();
       for(const [width,height] of [[1280,800],[820,1180],[390,844]]){
         await page.setViewportSize({width,height});

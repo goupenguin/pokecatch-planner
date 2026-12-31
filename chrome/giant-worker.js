@@ -36,8 +36,21 @@ function select(state){
   }
   return picked.sort((left,right)=>right.power-left.power||left.index-right.index);
 }
+// The legacy packaged candy mode loads its own Game implementation.
+const isGod736=Game.isArceus||((id)=>id===493||id>=49301&&id<=49317);
 function prepare(input){
-  const mons=input.mons.map(mon=>({uid:mon.u,id:mon.i,level:input.mode==="candy"?Math.min(100,mon.l):mon.l,xp:mon.x,rank:mon.r,shiny:!!mon.s,taste:mon.taste,ban:mon.b,fav:mon.fav}));
+  const modern=input.client640===true;
+  if(giantEngine.client640!==modern){
+    giantEngine.client640=modern;
+    self.PCPCombatCore569?.applyMoves736?.(giantEngine);
+  }
+  const list=input.mons.slice();
+  if(modern&&input.mode!=='candy'&&input.faces736?.length&&list.some(m=>isGod736(m.i))){
+    const seen=new Set(list.map(m=>m.u));
+    for(const face of input.faces736)if(!seen.has(face.u))list.push(face);
+  }
+  const mons=list.map(mon=>({uid:mon.u,id:mon.i,level:input.mode==="candy"?Math.min(100,mon.l):mon.l,xp:mon.x,rank:mon.r,shiny:!!mon.s,taste:mon.taste,ban:mon.b,fav:mon.fav,
+    ...(modern&&isGod736(mon.i)&&!String(mon.u).startsWith('f:')?{god736:mon.god736??input.god736??0}:{})}));
   const state=Object.assign(Game.freshState(),{mons,road:input.team,team:input.team,trainer:input.seed,wildN:input.wildN,autoSwitch:input.autoSwitch,buffs:input.buffs,items:input.items});
   const {stones,gifts,townAt,townAny}=input.giantContext||{};
   state.stonesFound=stones||{};
@@ -79,7 +92,7 @@ function simulate(base,row,byUid=new Map(base.mons.map((m,i)=>[m.uid,i])),until=
         ms+=stepMs;
         state.lastTick=clock+=stepMs;
         for(const event of batch){
-          if(event.type==='allyKo'&&event.uid===lead.uid)fainted=true;
+          if(event.type==='allyKo'&&(event.uid===lead.uid||state.adv.face?.uid===event.uid&&state.adv.face?.of===lead.uid))fainted=true;
           if(event.type==='waiting'||event.type==='noTeam')throw Error(event.type);
           if(event.type==='chapterEnd'||event.type==='defeat'){
             if(fainted)down++;

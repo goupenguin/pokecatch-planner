@@ -9,7 +9,7 @@ async function exercise(browser,scenario,width=390,height=844){
   const page=await open(browser,width,height);
   try{
     if(scenario==='zh'){
-      const strings=fs.readFileSync(path.join(process.env.PCP_DIST633,'public-06354-zh.js'),'utf8');
+      const strings=fs.readFileSync(path.join(process.env.PCP_DIST633,'public-'+(process.env.PCP_CLIENT||'06354')+'-zh.js'),'utf8');
       await page.evaluate(dict=>{
         const original=client633.UI.confirm;
         client633.UI.confirm=(html,label,cls)=>{

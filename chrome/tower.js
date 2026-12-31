@@ -1,6 +1,6 @@
 (function (root) {
   'use strict';
-  const build = 'c06-tower614';
+  const buildOf=snap=>snap.client640?'c06-tower736':'c06-tower614';
   // A saved battle tick changes every few seconds. Battle Tower combat ignores
   // DAYTIME/night bonus in 0.6.33+; only the UTC day (weekly theme) matters.
   function clockKey614(time){
@@ -22,10 +22,14 @@
     const x=pool[Math.floor(r*pool.length)];
     return {name:'Tower trainer',sprite:'tower',f:!!x[0],duo:!!x[1]};
   }
-  function engine252(math,date){
+  function engine252(math,date,modern=false){
     const e=root.createTowerEngine(math,date);
     e.STORY.selectTowerClass=arenaClass252;
-    return setForms432(e,formLearn252);
+    setForms432(e,formLearn252);
+    e.client640=modern===true;
+    if(e.client640)e.CONFIG.TOWER.SHINY={FLOORS:[201,211,221],STAT:15};
+    e.applyTowerRules736?.();
+    return e;
   }
   function setForms432(e,formLearn252){
     const {Game:g,FORMS:f,MOVES:m}=e;
@@ -47,11 +51,57 @@
   }
   // The offline compiler uses the same corrected inheritance and form rules.
   if(typeof module==='object'&&module.exports)Object.assign(module.exports,{
-    combatEngine432:(math=Math,date=Date)=>engine252(math,date),setForms432,formLearn252
+    combatEngine432:(math=Math,date=Date,modern=false)=>engine252(math,date,modern),setForms432,formLearn252
   });
-  let catalog;
-  const catalog721=()=>catalog ||= engine252(Math,Date);
-  const tower = () => catalog721().Tower;
+  const catalogs=[];
+  const catalog721=s=>catalogs[+(s?.client640===true)]??=engine252(Math,Date,s?.client640);
+  const tower = s => catalog721(s).Tower;
+  // Distinct R5 forms include residents outside the Tower pool. Older slim
+  // snapshots and standalone replays may lack the precomputed form list.
+  const god736=m=>(m.i===493||m.i>=49301&&m.i<=49317)&&!m.lent&&!m.borrowed&&!String(m.u).startsWith('f:');
+  const bonus736=n=>n===18?.2:n*.01;
+  function mastered736(snap){
+    if(snap.god736?.mastered)return snap.god736.mastered;
+    const forms=new Set();
+    for(const m of snap.mons)if(m.r>=5&&god736(m))forms.add(m.i);
+    return [...forms];
+  }
+  const godBonus736=snap=>snap.client640?snap.god736?.bonus??bonus736(mastered736(snap).length):0;
+  function quick736(snap){
+    const all=pool(snap),mons=all.filter(m=>m.l===100);
+    if(!mons.length)return null;
+    const out={...snap,mons};
+    if(snap.client640&&mons.some(god736)){
+      // The quick training list limits entrants, not the plates they can use.
+      out.towerForms736=[...new Set(all.filter(god736).map(m=>m.i))].sort((a,b)=>a-b);
+      if(!snap.god736?.mastered){
+        const mastered=mastered736(snap);
+        out.god736={mastered,count:mastered.length,bonus:bonus736(mastered.length)};
+      }
+    }
+    return out;
+  }
+  function trained736(snap,selected,upgrade){
+    let forms,added;
+    const mons=snap.mons.map(m=>{
+      if(!selected(m))return m;
+      const next=upgrade(m);
+      if(snap.client640&&next.r>=5&&god736(m)&&!(m.r>=5)){
+        forms??=new Set(mastered736(snap));
+        if(!forms.has(m.i)){
+          forms.add(m.i);
+          (added??=new Map()).set(m.i,m.u);
+        }else added?.delete(m.i); // two promotions of the same form give only one bonus
+      }
+      return next;
+    });
+    const out={...snap,mons};
+    if(added){
+      out.god736={...snap.god736,count:forms.size,mastered:[...forms],bonus:bonus736(forms.size)};
+      out.towerSupport736={promoted:new Set(added.values()),owners:new Set(mons.filter(god736).map(m=>m.u))};
+    }
+    return out;
+  }
   const weekKey = (time = Date.now()) => {
     const date = new Date(time);
     date.setUTCDate(date.getUTCDate() - (date.getUTCDay() + 6) % 7);
@@ -88,7 +138,7 @@
   const switchAt=snap=>Number.isSafeInteger(snap.towerSwitchAt)&&snap.towerSwitchAt>=1?snap.towerSwitchAt:null;
   const switching = snap => (snap.autoSwitch ?? snap.training?.autoSwitch) !== false;
   const shinyIds600=snap=>snap.mons.filter(m=>m.s).map(m=>m.i);
-  const inputs = (snap,available=pool(snap),shiny=shinyIds600(snap)) => JSON.stringify([build, clockKey614(snap.lastTick), snap.seed?.id, snap.seed?.since, switching(snap), switchAt(snap), snap.tower?.bestWeek,Math.floor((snap.tower?.bestFloor||0)/10),
+  const inputs = (snap,available=pool(snap),shiny=shinyIds600(snap)) => JSON.stringify([buildOf(snap), ...(snap.client640?[godBonus736(snap),snap.towerForms736,snap.god736?.mastered]:[]), clockKey614(snap.lastTick), snap.seed?.id, snap.seed?.since, switching(snap), switchAt(snap), snap.tower?.bestWeek,Math.floor((snap.tower?.bestFloor||0)/10),
       snap.towerInput?.chapter,snap.towerInput?.unlocked,snap.towerInput?.to,snap.dexShiny,shiny,
       available.map(mon => {
         const up=mon.taste?.up;
@@ -109,10 +159,10 @@
   // The native card, planner, background request and idle task must agree
   // on one roster and week. An idle write must never replace other events.
   const key418=(snap,week,ver,pace=2.5,sig=signature(snap))=>
-    ['tower',week,ver,build,sig,'p'+pace].join('|');
+    ['tower',week,ver,buildOf(snap),sig,'p'+pace].join('|');
   function valid418(r,snap,week,pace,sig,allowed721){
     const n=r?.samples;
-    if(!Number.isInteger(n)||n<1||n>11||r.autoSwitch!==true||r.switchAt!=null||r.model!==4||r.build!==build||r.kind!=='tower'||
+    if(!Number.isInteger(n)||n<1||n>11||r.autoSwitch!==true||r.switchAt!=null||r.model!==4||r.build!==buildOf(snap)||r.kind!=='tower'||
        r.week!==week||r.signature!==sig||r.pace!==pace||!Array.isArray(r.floors)||r.floors.length!==n||
        !r.floors.every(v=>Number.isInteger(v)&&v>=0)||!Array.isArray(r.range)||r.range.length!==2)return false;
     const sorted=r.floors.slice().sort((a,b)=>a-b),q=x=>sorted[Math.floor((n-1)*x)];
@@ -158,6 +208,8 @@
   function stateOf(engine, snap, prep583=null) {
     const state = engine.Game.freshState();
     state.trainer = {...snap.seed};
+    if(snap.client640)state.godBonus736=prep583?.godBonus736??godBonus736(snap);
+    if(snap.client640&&snap.towerForms736)state.towerForms736=snap.towerForms736;
     if (prep583) {
       state.dex = {...prep583.dex};
       state.autoSwitch = prep583.autoSwitch;
@@ -216,7 +268,7 @@
   function lineup721(snap,run,week){
     if(!run||run.week!==week||!validGoal635(run.floor)||run.floor!==snap?.tower?.runFloor||
        !Array.isArray(snap.mons)||!Array.isArray(run.mons)||!run.mons.length)return null;
-    const {Game:g,Tower,CONFIG}=catalog721(),uid=new Set(),sources=new Set(),groups=new Set(),unique=[];
+    const {Game:g,Tower,CONFIG}=catalog721(snap),uid=new Set(),sources=new Set(),groups=new Set(),unique=[];
     const group=id=>g.singleOf(id)||id;
     for(const m of run.mons){
       if(!m||m.uid==null||m.src==null||uid.has(m.uid)||sources.has(m.src)||!Number.isSafeInteger(m.id)||!g.DEX[m.id]||
@@ -229,6 +281,7 @@
     }
     const state=g.freshState(),level=Tower.levelOf(run.floor);
     state.adv={tower:{}};
+    if(snap.client640)state.godBonus736=godBonus736(snap);
     for(const id of snap.dexShiny||[])state.dex[id]={caught:1,shiny:true};
     // A tower copy gets the regional shiny bonus only while its original
     // is still owned. Without the source UID the game uses the guest bonus.
@@ -403,7 +456,7 @@
     // roster, dex, chapter, phase and seed gives the very same trial.
     let opening;
     const result=trial176(snap,week,seed,observe,until,preKey583?null:(run,clock,state)=>{
-      opening=JSON.stringify([snap.seed,week,seed,clockKey614(clock),switching(snap),switchAt(snap),snap.towerInput,state.dex,run.mons]);
+      opening=JSON.stringify([snap.seed,week,seed,!!snap.client640,state.godBonus736,clockKey614(clock),switching(snap),switchAt(snap),snap.towerInput,state.dex,run.mons]);
       const hit=openings176.get(opening);
       return hit&&structuredClone(hit);
     },null,session,prep583);
@@ -418,14 +471,14 @@
   let sharedTower575=null;
   function sessionC05(snap,week){
     const time=snap.lastTick||Date.now(),clock=time+Date.parse(week)-Date.parse(weekKey(time));
-    if(!sharedTower575){
+    if(!sharedTower575||sharedTower575.engine.client640!==(snap.client640===true)){
       const ctrl={stream:1,clock};
       const dice=Object.create(Math);
       dice.random=()=> (ctrl.stream=(Math.imul(ctrl.stream,1664525)+1013904223)>>>0)/4294967296;
       const engine=engine252(dice,class extends Date{
         constructor(...a){if(!a.length)super(ctrl.clock);else super(...a)}
         static now(){return ctrl.clock;}
-      });
+      },snap.client640);
       const {Game}=engine;
       indexTeam(engine);
       cacheTowerMoves140(Game);
@@ -570,7 +623,7 @@
         for (const id of shiny) dex[id] = {caught: 1, shiny: true};
         const DEX = session.engine.Game.DEX;
         prep583 = {
-          dex,
+          dex,godBonus736:godBonus736(snap),
           autoSwitch: switching(snap),
           mons: available.filter(mon => !DEX[mon.i]?.unique).map(mon => ({uid:mon.u, id:mon.i, level:mon.l, rank:mon.r,
             shiny:!!mon.s, taste:mon.taste, ban:mon.towerBan || mon.b, reg:mon.towerRegion}))
@@ -592,7 +645,7 @@
     const quantile = fraction => runs[Math.floor((samples-1)*fraction)].floor;
     const median = runs[Math.floor(samples/2)];
     const floor = (median.floor + quantile(.5))/2;
-    return {...median,roster:median.roster.slice(),team:median.team.slice(),ids:median.ids.slice(), kind:'tower', model:4, build, week, samples, floors, first418, range:[quantile(.1),quantile(.9)],
+    return {...median,roster:median.roster.slice(),team:median.team.slice(),ids:median.ids.slice(), kind:'tower', model:4, build:buildOf(snap), week, samples, floors, first418, range:[quantile(.1),quantile(.9)],
       autoSwitch:switching(snap), autoOrder:true, pace,
       floor, max:Math.max(...floors), observedBest:snap.tower?.bestWeek===week?(snap.tower.bestFloor||0):0, msCalc:Date.now()-start, at:Date.now()};
   }
@@ -612,7 +665,8 @@
   // so early batches never waste slots on low-BST fodder (e.g. Zigzagoon/Kakuna).
   let orderEngine577=null;
   function trainingOrder(snap,first){
-    const engine=orderEngine577??=engine252(Math,Date),state=stateOf(engine,snap);
+    if(!orderEngine577||orderEngine577.client640!==(snap.client640===true))orderEngine577=engine252(Math,Date,snap.client640);
+    const engine=orderEngine577,state=stateOf(engine,snap);
     const available=pool(snap).filter(m=>m.l<100||(m.r||0)<5);
     const by=new Map(available.map(m=>[m.u,m]));
     const opening=new Set(first.team);
@@ -840,14 +894,14 @@
     if(!r||r.rows.length<2||r.next.before===s.values.length||r.rows[0].hits===s.values.length)return r;
     return route640(r);
   }
-  root.PCT = {rankTraining640,route640,retarget640,week477,key418,complete418,report418,trainingSession:sessionC05,nextTarget,record635,validGoal635,group184:id=>catalog721().Game.singleOf(id)||id,lineup721,checkpoint184,compare184,trainingOrder,bpOf:f=>tower().bpOf(f),steps:f=>tower().steps(f),weekKey, signature, pool, plan, run, RULES:{SPEED_PACE:2.5}, set() {},
+  root.PCT = {quick736,trained736,rankTraining640,route640,retarget640,week477,key418,complete418,report418,trainingSession:sessionC05,nextTarget,record635,validGoal635,group184:id=>catalog721().Game.singleOf(id)||id,lineup721,checkpoint184,compare184,trainingOrder,bpOf:f=>tower().bpOf(f),steps:f=>tower().steps(f),weekKey, signature, pool, plan, run, RULES:{SPEED_PACE:2.5}, set() {},
     ZH:{normal:'一般',fire:'火',water:'水',grass:'草',electric:'电',ice:'冰',fighting:'格斗',poison:'毒',ground:'地面',flying:'飞行',psychic:'超能力',bug:'虫',rock:'岩石',ghost:'幽灵',dragon:'龙',dark:'恶',steel:'钢',fairy:'妖精'},
-    roster459,reasons721,weeks721,floorOf:(week, floor) => tower().floorOf(floor, week),
+    roster459,reasons721,weeks721,floorOf:(week, floor, snap={client640:root.PCP?.client640?.()}) => tower(snap).floorOf(floor, week),
     themeOf:theme478,
     poolOf:theme => tower().poolOf(theme).map(mon => mon.id),
     levelOf:floor => tower().levelOf(floor), isBoss:floor => tower().isBoss(floor),
     rankPtsOf:(floor, boss) => tower().rankPtsOf(floor, boss),
     ranksOf:(points, size) => tower().ranksOf(points, size),
     ready:() => typeof root.createTowerEngine === 'function',
-    best:(mons, bonus, options={}) => plan({mons, autoSwitch:options.autoSwitch, lastTick:options.lastTick}, options.week, options.pace, options.samples)};
+    best:(mons, bonus, options={}) => plan({mons,client640:options.client640??root.PCP?.client640?.(), autoSwitch:options.autoSwitch, lastTick:options.lastTick}, options.week, options.pace, options.samples)};
 })(globalThis);

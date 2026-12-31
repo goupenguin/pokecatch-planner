@@ -89,7 +89,7 @@ if(process.argv.includes('--measure')){
   return;
 }
 // The vector path must match each scalar without multiplying plates,
-// geodes or fossils. The composite value always protects fossil prices.
+// geodes or fossils. Revived fossils contribute no sale proceeds.
 for(const bonus of [0,3,6,10,15])for(const f of [149,150,151,230,350,572.75]){
   const ev=PCC.ugLootEV(f,start,mk(1).under),r=PCP.ugLendTotals689(ev,bonus);
   for(const k of ['money','shards','rare','exp','berry','evo','plate','fossil','value'])

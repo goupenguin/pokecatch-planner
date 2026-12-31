@@ -593,13 +593,15 @@ function tradeStock699(snap,D,now,match,sprite){
   for(const m of snap.pension?.mons||[])teamSet.add(String(m?.mon?.u??m?.mon?.uid??m?.u??m?.uid??m));
   const coreKeys = new Set((D.endgame565?.cores || []).map(([i, s]) => i + ':' + s));
   const tiersMap = D.species.market72?.tiers || {};
+  const tierOf = id => snap.client640 ? G.PCP.marketTier736(id, tiersMap, true) : tiersMap[id];
+  const normalScore = snap.client640 && D.market221?.score ? G.PCP.marketScores736(D.market221.score) : D.market221?.score;
   const baseOf = id => D.species.sp[id]?.b || id;
   const sScoreFn = G.PCP?.shinyScore563;
   // Build per-tier shinyScore arrays once for exact high-demand (>=2.5x) coverage %
   const tierScores = [[], [], []];
   if(sScoreFn){
-    for(const [k, t] of Object.entries(tiersMap)){
-      const id = +k;
+    for(const k of Object.keys(tiersMap)){
+      const id = +k, t = tierOf(id);
       if(id === 132 || t < 0 || t > 2) continue;
       tierScores[t].push(sScoreFn(id, now));
     }
@@ -625,14 +627,14 @@ function tradeStock699(snap,D,now,match,sprite){
     const sp = D.species.sp[rec.i];
     if(!sp || sp.x) continue;
     const bId = baseOf(rec.i);
-    const tier = tiersMap[bId];
+    const tier = tierOf(bId);
     if(!Number.isInteger(tier) || tier < 0 || tier > 2) continue;
     const sScore = rec.s && sScoreFn ? sScoreFn(bId, now) : 0;
     const pool = tierScores[tier];
     const dem3Pct = rec.s && pool.length > 1
       ? Math.round(100 * pool.filter(v => sScore / v >= 2.5).length / (pool.length - 1))
       : 0;
-    const nScore = +(D.market221?.score?.[bId] ?? D.species?.market72?.score?.[bId] ?? 0);
+    const nScore = +(normalScore?.[bId] ?? D.species?.market72?.score?.[bId] ?? 0);
     const isHot = rec.s ? (sScore >= 1.85 || dem3Pct >= 20) : (nScore >= 2.2);
     const score = rec.s
       ? (500 + sScore * 120 + dem3Pct * 2 + Math.min(surplus, 6) * 8)

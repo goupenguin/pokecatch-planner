@@ -20,6 +20,7 @@ onmessage=async e=>{const m=e.data;if(!m)return;
   // The panel sends its block tables once before requesting summaries.
   if(m.t==='data'){PCB.set(m.bloc);if(m.moves)PCB.setMoves(m.moves);blocDirect581=true;return}
   if(m.t==='blocSummary581'){
+    PCB.useClient736?.(m);
     if(!blocDirect581&&!PCB.ready())return;
     try{
       const bon=m.bonus||{};const shb=x=>bon[x.u]||0;
@@ -30,6 +31,9 @@ onmessage=async e=>{const m=e.data;if(!m)return;
     return;
   }
   if(m.t!=='run')return;try{const deadline=Math.min(Date.now()+28000,m.deadline||Infinity),snap=m.snap;if(!snap||!Array.isArray(snap.mons))throw new Error('nosnap');
+  // Graduation and training exit early. Select their rules before any table is loaded.
+  PCB.useClient736?.(snap);PCF.useClient736?.(snap);
+  if(m.invest||m.graduate403||m.taste680)PCC.setTiers?.(null,undefined,snap);
   if(m.taste680){
     if(!self.PCP)importScripts((self.__PCP_BASE||'')+'core.js');
     await ensure(m.base);
@@ -72,7 +76,7 @@ onmessage=async e=>{const m=e.data;if(!m)return;
     if(mode==='boss'){
       const curFoe=+snap.cur?.foe;
       const inBoss=curFoe>0&&PCC.bossIdx(curFoe)>=0;
-      const id=inBoss?curFoe:+(snap.program8?.mega||0);
+      const id=inBoss?curFoe:snap.client640?PCP.raidPriority105(snap,day).id:+(snap.program8?.mega||0);
       if(!id||PCC.bossIdx(id)<0)return finish('请先进入要比较的首领区域。');
       PCC.setTiers(snap);
       const ids=inBoss&&snap.zoneTeam218?.length?snap.zoneTeam218:PCC.raidIds417(snap,id);

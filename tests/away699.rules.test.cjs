@@ -6,6 +6,7 @@ assert(begin>=0&&end>begin,'missing calibration');
 const bank=new Map();
 const ctx={PCP:{inputHash:s=>s==='build|chrome'?'build:ext':'other'},bundle677:'build',api310:{runtime:{}},localStorage:{getItem:k=>bank.get(k),setItem:(k,v)=>{assert(k.startsWith('pcp.awayLog690.'));bank.set(k,v)}},legName:String};
 const code=(a,b)=>src.slice(src.indexOf('  function '+a+'('),src.indexOf('  '+b,src.indexOf('  function '+a+'(')));
+ctx.replayBundle736=()=>ctx.bundle677;
 vm.runInNewContext(code('count690','function close690('),ctx);
 const {tune699,choose699,observe699,record690,history690,historyText690,calibrate699,matchPlan699}=ctx;
 const j=()=>({owner:'a',id:150,zone:150,shiny:false,started:Date.now()-2200,mode:'fast',turn:3,minutes:30,before:0,round:2,

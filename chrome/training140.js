@@ -59,6 +59,7 @@ function compare(kind,base,after,o){
   return {delta,gain,score:after.score-base.score,mean:after.mean,gate:main?.impact>0?main:gates[0]};
 }
 const upgraded=m=>({...m,l:100,r:5});
+const trainedEvent736=(m,snap)=>snap?.client640?G.PCF.promoted736(snap,upgraded(m)):upgraded(m);
 const trainable=m=>(m.r||0)<5||m.l<100;
 // Restrict battles, never the legal team itself. Retain attack specialists.
 function screen(pool,ctx,protectedIds,limit=24){
@@ -98,7 +99,7 @@ function underTest(job,deadline){
   const spare=short.filter(x=>!front.includes(x)).sort((a,b)=>(scores.get(b.u)?.after||0)-(scores.get(a.u)?.after||0)).slice(0,5);
   outer:for(const m of [...front,...spare]){
     const variants=front.includes(m)?routes(m,job.stones,x=>ctx.bonus(x)):[['直接换入',m]];
-    if(trainable(m))variants.push(['五阶 100 级',upgraded(m)]);
+    if(trainable(m))variants.push(['五阶 100 级',trainedEvent736(m,snap)]);
     for(const [action,to] of variants)for(let j=0;j<3;j++){
       if(Date.now()>deadline-500)break outer;
       if(front.includes(m)&&front[j]!==m)continue;
@@ -159,7 +160,7 @@ function candyOptions({teams,play,base,order,job,deadline,shb,scores,rows}){
   }
   const multi=ids.map(u=>by.get(u)).filter(m=>m&&!m.protected&&trainable(m)).slice(0,5);
   for(const [i,m] of multi.entries())for(const x of multi.slice(0,i))
-    consider([m,x].map(v=>({m:v,to:upgraded(v),action:'五阶 100 级'})));
+    consider([m,x].map(v=>({m:v,to:trainedEvent736(v,job.snap),action:'五阶 100 级'})));
   for(const u of ids){
     const m=by.get(u);if(!m)continue;
     const options=routes(m,job.stones,shb);
@@ -175,20 +176,23 @@ function candyOptions({teams,play,base,order,job,deadline,shb,scores,rows}){
 }
 
 // Replay each prefix with identical seeds. Keep only steps that improve the current route.
-function used184(result,u){
-  return result.roster?.includes(u)&&result.entered?.some(([uid])=>uid===u);
+function used184(result,u,snap){
+  if(result.roster?.includes(u)&&result.entered?.some(([uid])=>uid===u))return true;
+  // A distinct R5 plate can strengthen the family's sole entrant from the bench.
+  const support=snap?.towerSupport736;
+  return support?.promoted.has(u)&&result.entered?.some(([uid])=>support.owners.has(uid));
 }
 function towerRoute(job,deadline,progress,session){
   const res=job.route174;
   return PCT.route640(res,(selected,u)=>{
     const trained=new Set(selected);trained.add(u);
-    const mons=job.snap.mons.map(m=>trained.has(m.u)?upgraded(m):m);
-    const snap={...job.snap,autoSwitch:true,towerSwitchAt:null,mons,lastTick:res.clock174};
+    const snap=PCT.trained736(job.snap,m=>trained.has(m.u),upgraded);
+    Object.assign(snap,{autoSwitch:true,towerSwitchAt:null,lastTick:res.clock174});
     session??=PCT.trainingSession?.(snap,job.arg);
     return seed=>{
       if(Date.now()>=deadline-500)throw Error('timeout');
       const trial=PCT.run(snap,job.arg,seed,null,deadline-250,session);
-      for(const uid of trained)if(!used184(trial,uid))return null;
+      for(const uid of trained)if(!used184(trial,uid,snap))return null;
       return trial.floor;
     };
   },progress);
@@ -224,11 +228,11 @@ function calculate(job,deadline,progress=()=>{}){
     if(record>Math.max(...values))return {kind,base,record,paid,rows:[],checked:0,total:order.length,rotation:first,uncalibrated184:true,next:{f:towerTarget}};
     history={first,values,clock:frozen,ids:order.map(m=>m.u)};
     trial=m=>{
-      const test={...snap,mons:snap.mons.map(x=>x.u===m.u?upgraded(x):x)};
+      const test=PCT.trained736(snap,x=>x.u===m.u,upgraded);
       const floors=[];
       for(let i=0;i<values.length;i++){
         const result=run(test,i);
-        if(!used184(result,m.u))return {...base,invalid184:true};
+        if(!used184(result,m.u,test))return {...base,invalid184:true};
         floors.push(result.floor);
       }
       return summarize(kind,floors,o);
@@ -279,12 +283,12 @@ function calculate(job,deadline,progress=()=>{}){
     }
     const current=teams.map((t,i)=>play(t,i));
     base=summarize(kind,current.flat(),o);
-    const ranked=bloc?B.best(+arg,taste,eligible.map(upgraded),shb,{rankOnly:true}):
-      eligible.map(m=>({u:m.u,v:F.trainingScore(upgraded(m),arg,shb,maxDex,Math.max(60,Math.floor(base.mean)+1))})).sort((a,b)=>b.v-a.v);
+    const ranked=bloc?B.best(+arg,taste,eligible.map(m=>trainedEvent736(m,snap)),shb,{rankOnly:true}):
+      eligible.map(m=>({u:m.u,v:F.trainingScore(trainedEvent736(m,snap),arg,shb,maxDex,Math.max(60,Math.floor(base.mean)+1))})).sort((a,b)=>b.v-a.v);
     order=[...new Set([...roster.filter(m=>trainable(m)&&(bloc||!m.protected)),...(ranked||[]).map(x=>by.get(x.u))])].filter(Boolean);
     if(!bloc)options={teams,play,order,job,deadline,shb,scores};
     trial=m=>{
-      const up=upgraded(m),lineups=[];
+      const up=trainedEvent736(m,snap),lineups=[];
       const values=teams.flatMap((team,i)=>{
         const own=team.indexOf(m),size=bloc?10:6;
         let best=null,chosen=null;

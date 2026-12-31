@@ -27,7 +27,7 @@ const script = new vm.Script(source.replace('G.PCC=C;', `
 const move = (base, extra={}) => ({base, pow:base ? 1 : 0, eff:base ? 1 : 0, acc:100, ...extra});
 function fight({size=1, elite=false, hp=1000, allyTypes=['normal'], bossTypes=['normal'],
                 attack=move(1), boss=move(0), counter=move(0), burst=move(10000),
-                status, samples=1}={}) {
+                status, samples=1, legacyBoss677=false}={}) {
   const team = Array.from({length:size}, (_,i) => ({i:10001+i,l:100}));
   const stats = {}, sp = {};
   for (const {i} of team) {
@@ -35,7 +35,7 @@ function fight({size=1, elite=false, hp=1000, allyTypes=['normal'], bossTypes=['
     sp[i] = [[],allyTypes];
   }
   const cfg = {bid:20001,bLv:100,bTy:bossTypes,bStats:{spe:100,atk:10,def:10},
-    bMaxHp:hp,bYn:1,pwr:1,ss:1,elRes:1,hurtDiv:8,burstKey:'fixture',isElite:elite};
+    bMaxHp:hp,bYn:1,pwr:1,ss:1,elRes:1,hurtDiv:8,burstKey:'fixture',isElite:elite,legacyBoss677};
   const env = {};
   script.runInNewContext(env);
   return env.sim({team,stats,sp,cfg,attack,boss,counter,burst,samples,status});
@@ -73,10 +73,11 @@ for (const size of [1,2,3,4,5,6]) {
     assert.equal(r.win,0);
   });
 }
-test('rage divisor stays fixed after first counter knocks out one ally', () => {
+for (const legacyBoss677 of [true,false]) test((legacyBoss677?'0.6.353 fixed':'0.6.354/0.6.40 live')+' rage divisor after a counter KO', () => {
   let first=true;
   const counter={pow:1,acc:100,eff:1,get base(){const hit=first; first=false; return hit?10000:1;}};
-  assert.equal(Math.round(fight({size:3,counter}).dealt*1000),4);
+  // Fixed divisor gives 2+2+2+2. Surviving members give 2+3+3.
+  assert.equal(Math.round(fight({size:3,counter,legacyBoss677}).dealt*1000),legacyBoss677?4:3);
 });
 
 for (const target of ['ally','boss']) {

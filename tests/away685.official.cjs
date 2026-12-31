@@ -3,7 +3,8 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('nod
 global.window=global.self=global;
 for(const f of ['combat-core569','core','calc'])require('../chrome/'+f+'.js');
 const {official,worker,verify}=require('./boss677.official.cjs');
-const {A,make,cold,ids}=official(),predict=worker();
+const {A,make,cold,ids,build}=official(),predict=worker();
+if(build.id==='0640')PCC.setTiers(null,null,{client640:true});
 const src=fs.readFileSync('chrome/game.js','utf8');
 const part=(a,b)=>src.slice(src.indexOf(a),src.indexOf(b,src.indexOf(a)));
 const guards=vm.runInNewContext('(()=>{'+part('  const owner685=', '  function check685(')+part('  function receipt685(', '  async function resume685(')+';return {target685,match685,receipt685}})()', {PCP,PCC});
@@ -34,7 +35,15 @@ for(const id of [150,492,382,645]){
 const s=make({id:150,chroma:true,step:2}),job=guards.target685(s);
 s.adv.battle.enemies[0].hp=1;
 let found=false;
-for(let i=0;i<1000;i++){
+// 0.6.40 keeps the same capture roll across time changes. Start the
+// disposable profile at its next successful serial for the first-ball case.
+const modern=build.id==='0640';
+if(modern){
+ const expected=PCP.bossForecast736({...s,client640:true},{mode:'fixed'});
+ assert(expected.first>0);
+ s.bossN=expected.serial+expected.first-2;
+}
+for(let i=0;i<(modern?1:1000);i++){
  s.lastTick++;
  if(!predict(JSON.stringify(s),5,true,false,true).elapsed)continue;
  const result=replay(s,5);

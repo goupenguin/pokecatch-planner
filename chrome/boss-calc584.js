@@ -53,7 +53,7 @@
     if(!entry)return ['normal'];
     if(entry.cat==='每日闪光团体战')return ['daily'];
     if(entry.cat==='章节超级团体战')return ['chapter'];
-    if(entry.cat==='传说超级团体战')return ['normal','elite1','elite2','elite3','elite4','elite5','chroma'];
+    if(entry.cat==='传说超级团体战'||entry.cat==='世界首领')return ['normal','elite1','elite2','elite3','elite4','elite5','chroma'];
     if(entry.cat==='传说首领'){
       const z=D?.boss?.z?.[entry.bid];
       if(C?.isDrive93?.(entry.bid))return ['normal','chroma'];
@@ -85,6 +85,7 @@
   }
 
   function listBosses(D,C,snap,nm){
+    if(snap)C?.ensureTiers?.(snap);
     const G0=D?.guides||{},out=[],seen=new Set();
     const label=id=>typeof nm==='function'?nm(id):String(id);
     const add=row=>{
@@ -101,7 +102,9 @@
       const st=(D?.mega?.stones||[]).find(x=>x.k===r.key);
       add({bid,title:(st&&st.megaZh)||label(bid),cat:'章节超级团体战',size:6,ruleKind:'plain',raidKey:r.key});
     }
-    for(const id of Object.keys(G0.legends||{}))add({bid:+id,title:label(+id),cat:'传说首领',size:6,ruleKind:'legend'});
+    // World-event data is snapshot-specific and has no static boss column.
+    if(snap?.client640)add({bid:493,title:label(493),cat:'世界首领',size:6,ruleKind:'legend'});
+    for(const id of Object.keys(G0.legends||{}))if(+id!==493)add({bid:+id,title:label(+id),cat:'传说首领',size:6,ruleKind:'legend'});
     // Add today's active daily shiny raid boss if present in program8
     try{
       const dailyRows=G.PCMega417?.daily?.(snap,snap?.program8,D)?.rows||[];
@@ -200,6 +203,19 @@
     return [0,false];
   }
 
+  function worldIssue736(C,bid,tier,team,snap){
+    if(+bid!==493)return '';
+    if(!snap?.client640||!C.worldIssue736)return '请先同步新版游戏，再试算阿尔宙斯。';
+    return C.worldIssue736(+bid,tier,team,snap.world736);
+  }
+  function worldNote736(w){
+    const names=G.PCPCombatCore569?.TYPE_ZH||G.PCP?.TYPE_ZH||{};
+    const order=w?.live||w?.types;
+    if(!order?.length)return '';
+    const types=order.map(t=>names[t]||t);
+    return w.live?'本场顺序为'+types.join(' → ')+'，从开场试算。':'本期属性为'+types.join('、')+'，出场顺序随机。';
+  }
+
   function sampleCount(samples,min=64){
     const n=Math.max(min,Math.round(+samples||2000));
     return n>2000?4000:n;
@@ -219,16 +235,18 @@
       const m=toSimMember(slots[k],k,isDaily);
       if(m){simTeam.push(m);slotIndices.push(k)}
     }
+    const [tier,chroma]=modeToTierChroma(mode,bid);
+    if(snap)C.ensureTiers?.(snap);
+    const issue=worldIssue736(C,bid,tier,simTeam,snap);
+    if(issue)return {ok:false,err:issue,issues:[issue]};
     if(!simTeam.length)return {ok:false,err:'请至少放入 1 只宝可梦',issues:['请至少放入 1 只宝可梦']};
     const issues=checkLegal(simTeam,entry,mode,C,D);
     const n=sampleCount(samples);
-    const [tier,chroma]=modeToTierChroma(mode,bid);
     const shObj=sh||(snap&&C.shinyCtx?C.shinyCtx(snap):{bonus:()=>0});
     const t0=performance.now();
     let res=null,opt=isDaily?{daily472:true}:{};
     if(trialSeed!=null)opt={...opt,trialSeed};
     try{
-      if(snap)C.ensureTiers?.(snap);
       if(!isDaily&&mode!=='chapter'&&typeof C.setBattleMode==='function'){
         if(!snap)C.setTiers?.(null);
         C.setBattleMode(+bid,tier,chroma);
@@ -240,7 +258,8 @@
     }
     const ms=performance.now()-t0;
     const ci=wilson95(res.wins,res.samples);
-    return {ok:true,...res,ci,ms,issues,teamSize:simTeam.length,loanCount:simTeam.filter(m=>m.borrowed).length,slotIndices};
+    const note=+bid===493&&tier?worldNote736(snap.world736):'';
+    return {ok:true,...res,ci,ms,issues,...(note?{note}:{}),teamSize:simTeam.length,loanCount:simTeam.filter(m=>m.borrowed).length,slotIndices};
   }
 
   // Win rate always comes first. At both stages,
@@ -275,6 +294,9 @@
     const targetIdx=Math.max(0,Math.min(5,loanSlotIdx));
     const inOrder=baseSlots.map((slot,k)=>toSimMember(slot,k,isDaily));
     const curTeam=inOrder.filter(Boolean);
+    if(snap)C.ensureTiers?.(snap);
+    const issue=worldIssue736(C,bid,tier,curTeam,snap);
+    if(issue)return {ok:false,err:issue,base:null,ranked:[],stats:{raw:offers.length,unique:0,screened:0,verified:0,ms:performance.now()-t0}};
     const fixed=inOrder.filter((m,k)=>m&&k!==targetIdx);
     const blocked=fixed.filter(m=>m.borrowed).length>=(isDaily?4:1)||
       fixed.some(m=>m.borrowed&&(D?.species?.sp?.[m.i]?.L||C.isLegend?.(m.i)));
@@ -287,7 +309,7 @@
     for(let idx=0;idx<offers.length;idx++){
       const o=offers[idx];
       if(!o||!Number.isInteger(+o.i)||+o.i<=0||otherKeys.has(o.key))continue;
-      if(D?.species?.sp?.[+o.i]?.L||C.isLegend?.(+o.i))continue;
+      if(D?.species?.sp?.[+o.i]?.L||C.isLegend?.(+o.i)||+bid===493&&G.PCP?.isGod736?.(o.i))continue;
       if(D?.bloc?.sp&&!D.bloc.sp[+o.i])continue;
       const lv=Math.round(clamp(o.l??o.level??100,1,100));
       const rk=Math.round(clamp(o.r??o.rank??0,0,5));
@@ -498,6 +520,9 @@
   function fillRecommended(ctx,entry){
     const {SNAP,C,D,SH,bossPlanFor}=ctx;
     if(!entry||!SNAP)return;
+    const [tier,chroma]=modeToTierChroma(state.mode,entry.bid);
+    C.ensureTiers?.(SNAP);
+    if(worldIssue736(C,entry.bid,tier,[],SNAP))return;
     // Mega jobs have no |e suffix. Only the current stage is cached.
     const elite=entry.ruleKind==='legend'&&state.mode!=='normal'?1:0;
     const rule=ruleOf(entry,state.mode,C);
@@ -509,14 +534,13 @@
       const chosen=cached?.anyBusy?cached.alt?.team:cached?.team;
       if(!cached?.stale&&chosen?.length){
         const resolved=chosen.map(m=>!m?.borrowed&&roster.byUid.get(String(m?.u??m)));
-        if(resolved.every(m=>m&&D?.bloc?.sp?.[m.i])&&C.teamLegal(resolved,rule))team=resolved;
+        if(resolved.every(m=>m&&D?.bloc?.sp?.[m.i])&&C.teamLegal(resolved,rule)&&
+          !worldIssue736(C,entry.bid,tier,resolved,SNAP))team=resolved;
       }
     }catch(_){swallow584('boss.recommend',_)}
     if(!team.length&&C?.bossTeam){
       try{
-        const pool=roster.pool.filter(m=>D?.bloc?.sp?.[m.i]);
-        const [tier,chroma]=modeToTierChroma(state.mode,entry.bid);
-        C.ensureTiers?.(SNAP);
+        const pool=roster.pool.filter(m=>D?.bloc?.sp?.[m.i]&&(entry.bid!==493||!G.PCP.isGod736(m.i)));
         if(state.mode!=='daily'&&state.mode!=='chapter')C.setBattleMode?.(entry.bid,tier,chroma);
         const q=C.bossTeam(entry.bid,pool,SH,6,[],rule);
         if(q?.team?.length)team=q.team.map(x=>x.m||x).filter(Boolean);
@@ -666,6 +690,10 @@
     setBaseline(r);
   }
 
+  function worldInputs736(snap){
+    const w=snap?.world736;
+    return w&&JSON.stringify([w.n,w.second,w.caught,w.type,w.types,w.hpx,w.live,w.phase]);
+  }
   // The calculator keeps its DOM while the save updates. Replace the
   // snapshot under the bound handlers and retain fields explicitly edited.
   let refreshOnOpen667=false;
@@ -677,13 +705,29 @@
     const old=root?.__bc584Ctx;
     const snap=ctx.SNAP,id=state.bid,roster=roster670(ctx);
     const prior=old&&roster670(old);
-    let changed=!old||old.SH?.reg!==ctx.SH?.reg||old.SH?.night!==ctx.SH?.night||
+    const clientChanged=!!old?.SNAP?.client640!==!!snap.client640;
+    let changed=!old||clientChanged||old.SH?.reg!==ctx.SH?.reg||old.SH?.night!==ctx.SH?.night||
+      old.SNAP?.god736?.bonus!==snap.god736?.bonus||
+      id===493&&worldInputs736(old.SNAP)!==worldInputs736(snap)||
       old.SH?.weather?.[id]!==ctx.SH?.weather?.[id]||
       old.C.bossStage('boss|'+id+'|6|e',old.SNAP)!==ctx.C.bossStage('boss|'+id+'|6|e',snap);
     if(old){
       Object.assign(old,ctx);
-      const list=root.__bc584Bosses;
+      const list=root.__bc584Bosses,prev=list.find(x=>x.bid===id);
       list.splice(0,list.length,...listBosses(ctx.D,ctx.C,snap,ctx.nm));
+      const next=list.find(x=>x.bid===id)||list[0];
+      if(next&&(next.bid!==id||id===493&&state.mode===prev?.defaultMode&&state.mode!==next.defaultMode)){
+        // Follow the actual challenge unless the player chose another preview.
+        state.bid=next.bid;
+        state.mode=next.defaultMode;
+        const modes=root.querySelector('#bc584-mode');
+        if(modes)modes.innerHTML=modeOptions736(next);
+        changed=true;
+      }
+      if(clientChanged){
+        const target=root.querySelector('#bc584-boss');
+        if(target)target.innerHTML=bossOptions736(list);
+      }
     }
     for(let i=0;i<6;i++){
       const slot=state.slots[i];
@@ -832,6 +876,7 @@
         <div class="bc584-meta"><small>${esc(entry?.title||'')} · ${esc(MODE_LABELS[state.mode]||state.mode)}</small><span>${esc(meta)}</span></div>
       </div>
       <div class="bc584-pace">模拟 ${esc(paceText(r))}${comparison?'<br>'+esc(comparison):''}</div>
+      ${r.note?'<div class="bc584-pace">'+esc(r.note)+'</div>':''}
       ${warn}
     </div>`;
   }
@@ -864,14 +909,17 @@
     const team=original.map((m,i)=>{
       const copy={u:String(i),i:m.i,l:m.l,r:m.r,s:m.s,b:m.b};
       if(m.borrowed)Object.assign(copy,{borrowed:true,statMult:m.statMult,sb:m.sb});
-      else if(m.s)copy.bonus667=SH.bonus(m);
+      else{
+        if(m.s)copy.bonus667=SH.bonus(m);
+        if(ctx.SNAP?.client640&&G.PCP?.isGod736?.(m.i))copy.god736=SH.god736?.bonus||0;
+      }
       if(m.taste){
         const [h,atk,def,spa,spd,spe]=G.PCP.battleTaste403(m.taste);
         copy.taste={h,up:{atk,def,spa,spd,spe}};
       }
       return copy;
     });
-    return {t:'bossSizes667',bid:entry.bid,tier,chroma,team,...(ctx.SNAP?.legacyBoss677?{legacyBoss677:true}:{}),night:!!SH.night,weather:SH.weather?.[entry.bid]||null};
+    return {t:'bossSizes667',bid:entry.bid,tier,chroma,team,...(ctx.SNAP?.client640?{client640:true}:ctx.SNAP?.legacyBoss677?{legacyBoss677:true}:{}),night:!!SH.night,weather:SH.weather?.[entry.bid]||null};
   }
   function costText667(row,delay){
     if(!row.wins)return '没打赢，无法估时';
@@ -1098,18 +1146,23 @@
     </div>`;
   }
 
-  function renderPage(ctx){
-    const list=listBosses(ctx.D,ctx.C,ctx.SNAP,ctx.nm);
-    const entry=ensureInit(ctx,list);
-    if(!entry)return '<section class="card"><h3>🧮 BOSS 胜率计算器</h3><p class="sub">等待游戏同步存档与首领数据…</p></section>';
+  function bossOptions736(list){
     const bq=(state.bossQuery||'').trim().toLowerCase();
     const filtered=bq?list.filter(b=>b.title.toLowerCase().includes(bq)||String(b.bid)===bq||b.cat.includes(bq)):list;
     const byCat=new Map();
     for(const b of filtered){if(!byCat.has(b.cat))byCat.set(b.cat,[]);byCat.get(b.cat).push(b)}
-    const bossOpts=[...byCat.entries()].map(([cat,arr])=>
-      `<optgroup label="${esc(cat)} (${arr.length})">${arr.map(b=>`<option value="${b.bid}"${b.bid===entry.bid?' selected':''}>${esc(b.title)}</option>`).join('')}</optgroup>`
-    ).join('');
-    const modeOpts=entry.modes.map(m=>`<option value="${m}"${m===state.mode?' selected':''}>${esc(MODE_LABELS[m]||m)}</option>`).join('');
+    return [...byCat.entries()].map(([cat,arr])=>
+      `<optgroup label="${esc(cat)} (${arr.length})">${arr.map(b=>`<option value="${b.bid}"${b.bid===state.bid?' selected':''}>${esc(b.title)}</option>`).join('')}</optgroup>`
+    ).join('')||`<option value="${state.bid}">无匹配首领</option>`;
+  }
+  function modeOptions736(entry){
+    return entry.modes.map(m=>`<option value="${m}"${m===state.mode?' selected':''}>${esc(MODE_LABELS[m]||m)}</option>`).join('');
+  }
+  function renderPage(ctx){
+    const list=listBosses(ctx.D,ctx.C,ctx.SNAP,ctx.nm);
+    const entry=ensureInit(ctx,list);
+    if(!entry)return '<section class="card"><h3>🧮 BOSS 胜率计算器</h3><p class="sub">等待游戏同步存档与首领数据…</p></section>';
+    const bossOpts=bossOptions736(list),modeOpts=modeOptions736(entry);
     const friendNote=friendNote662(ctx.SNAP);
 
     // Recompute if stale
@@ -1125,7 +1178,7 @@
       </div>
       <div class="bc584-target">
         <input type="search" id="bc584-bq" value="${esc(state.bossQuery)}" placeholder="筛选首领名/编号" aria-label="筛选首领">
-        <select id="bc584-boss" aria-label="选择目标首领">${bossOpts||`<option value="${entry.bid}">${esc(entry.title)}</option>`}</select>
+        <select id="bc584-boss" aria-label="选择目标首领">${bossOpts}</select>
         <select id="bc584-mode" aria-label="选择难度阶段">${modeOpts}</select>
         <select id="bc584-samples" aria-label="模拟场次">
           <option value="400"${state.samples===400?' selected':''}>快算 400 场</option>
@@ -1259,16 +1312,8 @@
       }
       if(t.id==='bc584-bq'){
         state.bossQuery=t.value;
-        const q=state.bossQuery.trim().toLowerCase();
-        const filtered=q?list.filter(b=>b.title.toLowerCase().includes(q)||String(b.bid)===q||b.cat.includes(q)):list;
         const sel=root.querySelector('#bc584-boss');
-        if(sel){
-          const byCat=new Map();
-          for(const b of filtered){if(!byCat.has(b.cat))byCat.set(b.cat,[]);byCat.get(b.cat).push(b)}
-          sel.innerHTML=[...byCat.entries()].map(([cat,arr])=>
-            `<optgroup label="${esc(cat)} (${arr.length})">${arr.map(b=>`<option value="${b.bid}"${b.bid===state.bid?' selected':''}>${esc(b.title)}</option>`).join('')}</optgroup>`
-          ).join('')||`<option value="${state.bid}">无匹配首领</option>`;
-        }
+        if(sel)sel.innerHTML=bossOptions736(list);
         return;
       }
       if(t.dataset.bc584Q!=null){
@@ -1307,7 +1352,7 @@
         state.mode=entry.defaultMode;
         state.loanRank=null;
         const modeSel=root.querySelector('#bc584-mode');
-        if(modeSel)modeSel.innerHTML=entry.modes.map(m=>`<option value="${m}"${m===state.mode?' selected':''}>${esc(MODE_LABELS[m]||m)}</option>`).join('');
+        if(modeSel)modeSel.innerHTML=modeOptions736(entry);
         if(!fillSavedZoneTeam(ctx,entry))fillRecommended(ctx,entry);
         refreshAllSlots(ctx,root);
         recompute(ctx,root,true,true);

@@ -304,7 +304,7 @@ function tradeDialog428({Observer,idOf,shiny,load,snapshot,request,active,syncin
     const base=id=>data.sp[id]?.b||id;
     const price=id=>m.special?.[id]||m.score[base(id)];
     const sPrice=id=>m?.shinyScore?.[base(id)]??shinyScore563(base(id),now);
-    const tier=Math.min(2,data.market72.tiers[base(give)]),available=caps.left[tier];
+    const tier=Math.min(2,P.marketTier736(base(give),data.market72.tiers,ctx.client640)),available=caps.left[tier];
     const concurrentFull=caps.concurrentLeft===0;
     const result=new Set();
     const offline=globalThis.navigator?.onLine===false;
@@ -381,7 +381,8 @@ function tradeDialog428({Observer,idOf,shiny,load,snapshot,request,active,syncin
     if(!s||s.linkSide||P.ugOwner(s)!==cache.owner)return;
     const [data,m]=prices,now=Date.now(),weather=climate(now),caps=P.tradeState107(s,data,now);
     const ledger=grid?null:globalThis.PCTradeView590?.ledger(s,data,now);
-    const ctx={data,m,weather,caps,ledger,trade:s.trade107,stock:cache.stock,short:!!grid,intro:modal.querySelector('.ot-pick-give'),now};
+    const ctx={data,m:s.client640?{...m,score:P.marketScores736(m.score)}:m,client640:s.client640,
+      weather,caps,ledger,trade:s.trade107,stock:cache.stock,short:!!grid,intro:modal.querySelector('.ot-pick-give'),now};
     if(!grid)compose(modal,ctx);
     else for(const node of seen)if(node.isConnected)compose(node,ctx);
     cache.drawn=s;cache.minute=Math.floor(now/60000);cache.offline=globalThis.navigator?.onLine===false;
