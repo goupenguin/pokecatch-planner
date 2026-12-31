@@ -8,7 +8,7 @@ if(!file){console.log('SKIP #55/76 optional local official fixture');process.exi
 const raw=fs.readFileSync(file);
 const hash=createHash('sha256').update(raw).digest('hex');
 const current=require('./client673.cjs').byHash(hash);
-const modern=current?.version==='0.6.40';
+const modern=current?.id==='0640';
 const source=raw.toString('utf8');
 let ctx={};
 function legacy(){
@@ -68,6 +68,15 @@ for(const chapter of [0,13,14,30,47,48,60,64,65,83,100,101]){
   for(const key of row.gems){assert.equal(U.openGeode(row.tier,true).key,key);gems++}
  }
 }
+{
+ const s=setup();
+ s.mons=[{id:49307,uid:1,level:100,rank:5,shiny:false,xp:0}];
+ assert.equal(U.gemKinds()[3].includes('poison:3'),!modern);
+ const pred=PCP.rewards174(PCP.slim(s,{client640:modern}),{opened:s.under.opened.slice()},D);
+ const row=pred.rows.find(r=>r.tier===3);
+ s.under.geodes[3]=8;
+ for(const key of row.gems){assert.equal(U.openGeode(3,true).key,key);gems++}
+}
 for(const [opened,miss,owned] of [[0],[8],[9],[39],[44],[39,0],[39,8],[39,9],[39,44],[39,null,'g'],[39,null,'s']]){
  const s=setup();
  s.under.opened[4]=opened;s.under.geodes[4]=128;
@@ -110,15 +119,16 @@ for(const start of [1,...config.START_FLOORS]){
 const categories=new Map();
 for(const row of L.ITEMS.filter(r=>r.kind==='item'))for(const id of row.of||[row.id])categories.set(id,category(row.id));
 const team=[64602,373,716].map((id,i)=>({id,uid:i+1,level:100,rank:5,shiny:i===1,xp:0}));
-async function trip({start=150,seq=0,seen=true,have=0,reserved=false,open=all,theme='ancient'}={}){
+async function trip({start=150,seq=0,seen=true,have=0,reserved=false,open=all,theme='ancient',extraMons=[],expectPlates=null}={}){
  const s=setup(101,open);
- s.mons=structuredClone(team);s.team=s.mons.map(t=>t.uid);
+ s.mons=structuredClone([...team,...extraMons]);s.team=team.map(t=>t.uid);
  s.under.n=seq;s.under.plates=Object.fromEntries(types.slice(0,have).map(k=>[k,1]));
  if(seen)s.seen[493]=1;
  if(reserved)s.under.slots=[{bay:0,theme:'flooded',mons:[],res:{loot:[[{k:'plate',type:types[have],t:1}]]}}];
  const snap=PCP.slim(s,{client640:modern});
  assert.equal(U.arceusOut(),snap.under.plateOpen);
- const actual=await U.simulate(s.mons,U.themeOf(theme),start,seq);
+ if(expectPlates!=null)assert.equal(snap.under.plateRemaining252,expectPlates);
+ const actual=await U.simulate(s.mons.slice(0,team.length),U.themeOf(theme),start,seq);
  const ref=U.lootSum({res:actual},actual.floors),pred=PCP.ugPreview(snap,start,actual.floors);
  assert.deepEqual(pred.geo,Array.from(ref.geodes));
  const totals={rare:0,plate:ref.plates.length,money:ref.money,shards:ref.shards,exp:0,evo:0,berry:0,fossil:ref.fossils.length};
@@ -132,6 +142,8 @@ async function trip({start=150,seq=0,seen=true,have=0,reserved=false,open=all,th
 const guard=setTimeout(()=>{throw Error("Official simulation did not finish")},60000);
 (async()=>{
  for(const op of [{},{seen:false},{have:17},{have:15,reserved:true},{have:16,reserved:true},
+  {have:16,extraMons:[{id:49317,uid:4,level:100,rank:5,shiny:true,xp:0}],expectPlates:modern?1:0},
+  {have:16,extraMons:[{id:49317,uid:4,level:100,rank:5,shiny:false,xp:0}],expectPlates:0},
   {open:['kanto']},{open:['kanto','johto']},{open:['kanto','johto','hoenn','sinnoh']}])await trip(op);
  for(const [i,start] of [1,...config.START_FLOORS].entries())await trip({start,seq:i+1,theme:['flooded','volcanic','crystal','dark','ancient','galleries'][i]});
  if(current)for(const {key} of config.THEMES.slice(6))await trip({theme:key,seq:trips+1});

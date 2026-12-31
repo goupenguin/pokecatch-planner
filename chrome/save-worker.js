@@ -583,7 +583,7 @@ function decodedSave(save){
       decodedPatch639={prev,next,indices};
       carryParty639(prev,next,indices);
       const facts=boxFacts547.get(prev);
-      if(facts&&indices.every(i=>prev[i]?.id===next[i]?.id&&prev[i]?.i===next[i]?.i))boxFacts547.set(next,facts);
+      if(facts&&indices.every(i=>prev[i]?.uid===next[i]?.uid&&prev[i]?.reg===next[i]?.reg))boxFacts547.set(next,facts);
       if(prev===favRows175&&indices.every(i=>!!prev[i]?.fav===!!next[i]?.fav&&(!next[i]?.fav||prev[i]?.uid===next[i]?.uid)))favRows175=next;
     }
   }

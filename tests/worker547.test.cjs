@@ -84,6 +84,27 @@ async function continuity(){
 }
 (async()=>{
   parserCases();await continuity();
+  // An XP-only update may reuse the form index. Colour, form, storage and
+  // client changes must produce exactly the same pool as a fresh decode.
+  const s=sample(801),w=make(1),row=s.mz.m[641];
+  row[1]=49317;
+  let id=0;
+  for(const [client640,shiny] of [[true,true],[true,false],[true,false],[false,true],[true,true],[true,false]]){
+    row[7].shiny=shiny;row[3]++;
+    const data=packet(s,++id,{client640,blocks639:true});
+    const warm=await w.run(data),cold=await make(1).run({...data,ack123:0});
+    assert.deepEqual(warm.snapshot.under,cold.snapshot.under);
+    assert.equal(warm.snapshot.under.plateAvailable441.includes('fairy'),client640&&shiny);
+  }
+  s.link={to:'johto',side:1};
+  for(const [uid,region] of [[642,1],[642,0],[642,1],[1642,1]]){
+    row[0]=uid;row[4]=region;
+    const data=packet(s,++id,{client640:true,blocks639:true});
+    const warm=await w.run(data),cold=await make(1).run({...data,ack123:0});
+    assert.deepEqual(warm.snapshot.under.regionBlocked,cold.snapshot.under.regionBlocked);
+    assert.equal(warm.snapshot.under.regionBlocked.includes(uid),region===1);
+  }
+  console.log('PASS plate ownership and regional availability across XP, colour, owner and version changes');
   for(const kind of ['front','tail','mixed']){
     const [old,now]=await compare(series(kind,16,800));
     if(kind!=='front'){
