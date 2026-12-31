@@ -13,7 +13,7 @@ const build=code=>{
   PCC.setData(D);return PCC;
 };
 const lazy=build(src),full=build(src.replace(sig,sig+'mask=-1;'));
-const sh={ugLimit:721,bonus:m=>m.s?.08:0};
+const sh={ugLimit:721,bonus:m=>m.s ? .08 : 0};
 const mons=Array.from({length:150},(_,i)=>({i:1+i%75*9,u:'x'+i,w:'box',s:+(i>=75),l:1+(17*i)%100,r:i%6,b:[]}));
 const score=(c,b,list,group,top,ws)=>{
   const all=group?{}:null;
@@ -35,5 +35,21 @@ for(const d of [{},{ug:{...D.ug,Q:D.ug.Q.map(q=>q*1.05)}},{ug:D.ug,moves:structu
     assert.equal(depth(lazy),depth(full));
   }
 }
+// A worker may stay alive when switching between the two public clients.
+// Compare the modern costs to a cold load with no legacy grids, including
+// unchanged allies that encounter a changed opponent.
+if(lazy.is640){
+  const fresh=build(src),ug=structuredClone(D.ug);
+  for(const row of Object.values(ug.biomes))row.cand={};
+  fresh.setData({ug});fresh.setTiers({client640:true});
+  const sample=[184,289,308,660,147,384,27,493,132,130].map((i,j)=>({...mons[j],i,l:100,r:5}));
+  const costs=c=>Object.keys(ug.biomes).map(b=>[score(c,b,sample,true,8),c.ugDepthFast(b,sample.slice(0,3),sh,75,32,7)]);
+  const old=costs(lazy),modern=costs(fresh);
+  assert.notDeepEqual(old,modern);
+  for(const active of [true,false,true,false]){
+    lazy.setTiers({client640:active});
+    assert.deepEqual(costs(lazy),active?modern:old);
+  }
+  console.log('PASS UG689 old → 0.6.40 → old, cold costs and shortlisted teams');
+}
 console.log('PASS UG689',cases,'full-grid rankings, scores, interpolation, modified rules and rebuilt data');
-
