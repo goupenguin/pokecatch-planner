@@ -6623,7 +6623,7 @@ function wildRow(row,view){
       <summary><span class="wild-title"><b>${esc(name)}</b><small class="${state}">${esc(state==='have'?'可留 +1':row.reason)}</small></span>
         ${reasons.length?'<span class="ws-reason">'+esc(reasons.join(' · '))+'</span>':''}
         <span class="wild-place">${route}</span>
-        <span class="ws-time">还差 ${rr.next.left} 只${esc(timing)}</span>
+        <span class="ws-time">还差 ${rr.next.left} 只野生${esc(timing)}</span>
         <span class="ws-sky">${esc(wildConditions(m.phase,m.wx,m.indoor))}</span>
         <span class="ws-odds" data-catch505="hit">${m.stages?.length>1?'若出此形态，':''}${esc(verdict)}</span>
         ${warning?'<span class="ws-risk">'+esc(warning)+'</span>':''}</summary>
@@ -6631,7 +6631,7 @@ function wildRow(row,view){
         ${esc([place,limits,entry].filter(Boolean).join(' · '))}${stageTxt(m)}
         ${info.heat>=2?'<br>交换热度参考异色行情，实际交换还要看个体和对方需求。':''}
         ${esc(familyStatus(id))} ${travelButton(m.ci)} ${PCP.huntIds.includes(id)?huntLink(id):''}</div>
-      </details><div class="wild-act">${action}${lead?'<button type="button" data-ws-more>自己挑</button>':''}</div></article>`;
+      </details><div class="wild-act">${action}${lead?'<button type="button" data-ws-more="'+period+'" aria-expanded="false">本期自选</button>':''}</div></article>`;
   }
   const sort=view.preview||wildMode!=='all'||row.candy561Info?'':wildNav719.sort;
   const metric=sort==='number'?'#'+wildDex722(id):sort==='rare'?
@@ -7022,7 +7022,11 @@ function huntCards(id){
 }
 pcpAppBus588.on(document,'click',e=>{
   if(e.target.closest('[data-pick-period]')){
-    defaultWild105();render();return;
+    // Switching views must not move a player from a later period back to #1.
+    if(!huntByPeriod||guide105){guide105=false;huntByPeriod=huntOpen=true}
+    else if(wildNav719.list){const i=WPERIOD;defaultWild105();WPERIOD=i}
+    else return;
+    render();return;
   }
   const b=e.target.closest('[data-special],[data-special-jump]');
   if(!b)return;
@@ -7058,7 +7062,7 @@ function huntMarkup(){
   const open=huntOpen,targets=PCP.huntIds;
   const missing=targets.filter(x=>!SNAP.dexShiny?.includes(x));
   const pref=PCP.autoPref(WQUEUE,SNAP);
-  const top=`<div class="switch105" role="group" aria-label="狙击方式与记录"><button data-pick-period aria-pressed="${huntByPeriod&&!guide105}">按期预约</button><button data-special="${id}" aria-pressed="${!huntByPeriod}">指定目标</button><button data-guide105 aria-pressed="${guide105}">记录与攻略</button></div>`;
+  const top=`<div class="switch105" role="group" aria-label="狙击方式与记录"><button data-pick-period aria-pressed="${huntByPeriod&&!guide105}">按期预约</button><button data-special="${id}" aria-pressed="${!huntByPeriod}">特殊目标</button><button data-guide105 aria-pressed="${guide105}">记录与攻略</button></div>`;
   if(huntByPeriod)return top;
   const cards=huntCards(id);
   const block=PCP.huntGate(SNAP,id),unlock=PCP.unlockRule(SNAP,id);
@@ -7159,11 +7163,8 @@ pcpAppBus588.on(document,'click',e=>{
   if(e.target.closest?.('[data-ws-gap]')&&wildView&&wildOwnerOk479(wildView)){
     wildView.findGap690=true;updateWildResults();return;
   }
-  if(e.target.closest?.('[data-ws-more]')&&wildView){
-    if(wildNav719.list){
-      const i=WPERIOD;defaultWild105();WPERIOD=i;render();return;
-    }
-    wildView.species717=null;wildView.more690=!wildView.more690;wildPage=0;updateWildResults();
+  if(e.target.closest?.('[data-ws-more][aria-expanded=true]')&&wildView){
+    wildView.species717=null;wildView.more690=false;wildPage=0;updateWildResults();
     document.getElementById('wild-results')?.scrollIntoView({block:'start'});return;
   }
   const priority=e.target.closest?.('[data-hunt-priority]');
@@ -7181,7 +7182,7 @@ pcpAppBus588.on(document,'click',e=>{
     commitWildLockQueue(PCP.syncAuto(next,SNAP,D.wild),{toast:patch.off?'已关闭自动补闪':'已开启自动补闪'});
     render();return;
   }
-  if(e.target.closest?.('[data-guide105]')){defaultWild105();guide105=true;render();return}
+  if(e.target.closest?.('[data-guide105]')){huntByPeriod=true;guide105=true;render();return}
   const first=e.target.closest?.('[data-first105]');
   if(first){
     const w=WQUEUE.wishes?.find(w=>!w.auto&&w.owner===JSON.stringify(SNAP.seed)&&w.created===+first.dataset.first105);
@@ -8054,6 +8055,13 @@ function wildPanel(){syncSnipeLog();const W=D.wild;if(!W||!SNAP)return '';const 
   const previous=typeof document!=='undefined'&&(!wildView||wildOwnerOk479(wildView))?document.getElementById('wildcard'):null;
   const expanded=id=>previous?.querySelector?.('[aria-controls="'+id+'"]')?.getAttribute('aria-expanded')==='true';
   const clearOpen=queueOpen&&wildNav719.clear===WQUEUE;
+  // syncAuto can populate the special-target list without a manual request.
+  // Its presence must not conceal what switching modes does to a booking.
+  const modeNote=!pref.autoPriority441?(qLen||manual105.length?'':modeHint):
+    manual105.length?'有手动指定的目标，暂不自动加排。':
+    !qLen?modeHint:activeLock?.smart690?'这是自动加排的目标，手动预约仍保留。':
+    activeLock?.at-SNAP.wildN<32?'预约已临近，全自动也会优先保留这次预约。':
+    '全自动可先抓更早出现的异色，保留你的预约。';
   const queueHtml=h+`<section data-wq-panel class="ws-head">
     <div class="ws-bar">${actions690}<button type="button" class="ws-toggle" data-ws-toggle="ws-queue" aria-controls="ws-queue" aria-expanded="${queueOpen}">${queueOpen?'收起队列':'我的队列'} <span data-wq-count>${qLen+manual105.length}</span></button></div>
     <div id="ws-queue" class="ws-tray" ${queueOpen?'':'hidden'}>
@@ -8063,7 +8071,7 @@ function wildPanel(){syncSnipeLog();const W=D.wild;if(!W||!SNAP)return '';const 
       ${total?(clearOpen?'<span role="alert">清空所有预约、指定目标并关闭自动补闪？</span><button data-wq-clear-back>保留队列</button><button data-wq-clear-confirm>确认清空</button>':'<button data-wq-clear>清空并关闭自动</button>'):''}</div>`:''}
     </div>
     ${!queueOpen&&!editing&&!wildNav719.list?activeRow719:activeRec&&!queueOpen&&status690.includes('class="warn"')?status690:''}
-    ${!queueOpen&&!qLen&&!wishes.length&&!editing&&!wildNav719.list?'<small class="ws-mode-note">'+modeHint+'</small>':''}
+    ${!queueOpen&&!editing&&!wildNav719.list&&modeNote?'<small class="ws-mode-note">'+modeNote+'</small>':''}
     ${!qLen?status690:''}
   </section>`;
   const owner=PCP.ugOwner(SNAP);
@@ -8081,16 +8089,17 @@ function wildPanel(){syncSnipeLog();const W=D.wild;if(!W||!SNAP)return '';const 
   const selecting=wildNav719.list&&!editing;
   h='<div id="hunt-periods" '+(huntByPeriod&&huntOpen?'':'hidden')+'>';
   if(editing)h+='<div class="edit105"><b>改选 · '+esc(wildName(editing.formId||editing.id))+' · 同一次遇怪</b><button data-wq-back>保留原预约</button></div>';
-  else if(selecting)h+='<div class="ws-choice-head"><button data-ws-home>‹ 返回总览</button><b>第 '+(WPERIOD+1)+' 期 · 选目标</b></div>';
-  h+='<div class="ws-tools'+(editing?' editing':'')+'">';
+  h+='<div class="ws-tools'+(editing?' editing':selecting?' choosing':'')+'">';
   // On the recommendation screen only the three chosen routes need labels,
   // rarity and family details. Build the sortable list on explicit request.
   const more690=selecting||!!(previous&&wildView?.more690&&wildView.period===WPERIOD&&wildView.reg===WREG);
   const smart690=!editing&&huntByPeriod&&!guide105&&wildMode==='all'&&!delay312&&wildSuggest690&&WFILT==='miss'&&WCATCH505;
   let preview690;
-  if(smart690&&!selecting){
+  if(smart690){
     const key=[WREG,WPERIOD,viewQ.updatedAt,viewQ.edit31,viewQ.items.map(x=>x.uid).join(','),pref.skip.join(',')].join('|');
-    if(memo.picks690?.key!==key){
+    // A manual list may reuse its own displayed picks, never those from
+    // another period. Do not rank an unvisited period just to open its list.
+    if(!selecting&&memo.picks690?.key!==key){
       const compact=[];
       for(const region of regs){
         if(!region.next||!shown.includes(region.reg))continue;
@@ -8103,7 +8112,7 @@ function wildPanel(){syncSnipeLog();const W=D.wild;if(!W||!SNAP)return '';const 
       const picks=PCP.wildPicks690(SNAP,D,viewQ,compact,{shot,shIdx,now,limit:3});
       memo.picks690={key,picks,compact};
     }
-    preview690=memo.picks690;
+    if(memo.picks690?.key===key)preview690=memo.picks690;
   }
   // Regions with different shiny rates can have different rolls in one
   // period, or share a roll across two different periods. Key by roll.
@@ -8318,7 +8327,8 @@ function wildPanel(){syncSnipeLog();const W=D.wild;if(!W||!SNAP)return '';const 
   const front=boardOpen?{html:''}:null;
   const results=!guide105&&(editing||huntByPeriod&&huntOpen)?wildResults(front):'';
   if(!boardOpen)h+=periodHtml;
-  h+=`<input type="search" id="wild-search" placeholder="搜本期名字、编号或地点" aria-label="搜宝可梦、编号、地点" value="${esc0(wildQuery)}" autocomplete="off" maxlength="48">
+  if(selecting)h+='<div class="ws-choice-head"><button type="button" data-ws-home data-ws-more aria-expanded="true" aria-label="返回总览">‹ 总览</button></div>';
+  h+=`<input type="search" id="wild-search" placeholder="${editing?'同次改选':wildMode==='all'?'第 '+(WPERIOD+1)+' 期':'跨期'} · 名字、编号或地点" aria-label="搜宝可梦、编号、地点" value="${esc0(wildQuery)}" autocomplete="off" maxlength="48">
     <button type="button" class="ws-toggle" data-ws-toggle="ws-filter" aria-controls="ws-filter" aria-expanded="${filterOpen}">筛选${activeFilters?' ·':''}</button>
     </div>
     <div id="ws-filter" class="ws-tray" ${filterOpen?'':'hidden'}>
@@ -10596,7 +10606,7 @@ pcpAppBus588.document.addEventListener('click',e=>{
     document.querySelector('[data-wq-panel],[data-wlock-card]')?.scrollIntoView({block:'center'});return;
   }
   const go=e.target.closest('[data-wq-open]');
-  const tab=e.target.closest('[data-wperiod]');
+  const tab=e.target.closest('[data-wperiod],.ws-lead [data-ws-more]');
   if(!go&&!tab)return;
   if(go&&!WQUEUE.items.some(x=>x.uid===go.dataset.editUid))return;
   const fromQueue=wildNav719.queue;
@@ -10605,7 +10615,7 @@ pcpAppBus588.document.addEventListener('click',e=>{
   huntByPeriod=true;huntOpen=true;wildMode='all';wildEdit=go?.dataset.editUid||null;
   if(go){WREG='all';wildQuery='';saveWildFilt('all');guide105=false;WCATCH505=true;delay312=0}
   if(typeof WCANDY561!=='undefined'&&WCANDY561){WCANDY561=false;WCATCH505=true}
-  WPERIOD=Math.max(0,Math.min(19,Number(go?.dataset.wqOpen??tab?.dataset.wperiod)||0));
+  WPERIOD=Math.max(0,Math.min(19,Number(go?.dataset.wqOpen??tab?.dataset.wperiod??tab?.dataset.wsMore)||0));
   wildPage=0;WLOCK_TOAST='';MSCROLL=false;render();
   requestAnimationFrame(()=>{
     const selected=document.querySelector('.edit105,.ws-period [aria-pressed=true]');
