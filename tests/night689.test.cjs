@@ -118,11 +118,11 @@ async function archives689(which,raw,morning){
   console.log('PASS NIGHT-UG689-U verified manual 12/32/256, larger and smaller histories, quota, corrupt receipt, gzip, scope');
 }
 async function refresh689(){
-  const morning=V.nightItem689(snap),which=V.nightCases689(morning,D.bloc.bosses)[0];
+  const morning=V.nightItem689(snap),which=V.nightCases689(morning,null)[0];
   assert.equal(which.kind,'candy');
   const run=async (s,options={})=>{
     const abort=new AbortController(),begin=performance.now(),before=trials;
-    const conf={...opts,signal:abort.signal,resume:{},bosses:D.bloc.bosses,...options};
+    const conf={...opts,signal:abort.signal,resume:{},bosses:null,...options};
     const backend=conf.store;
     let saved;
     conf.store={...backend,set:async patch=>{
@@ -254,7 +254,8 @@ async function compareChange689(night,bosses){
 }
 async function growth689(){
   const bosses=D.bloc.bosses,slots=[],sent=[],cases=V.nightCases689(V.nightItem689(snap),bosses);
-  const limit=full?cases.length:6,begin=performance.now();
+  const firstCandy=cases.findIndex(j=>j.kind==='candy');
+  const limit=full?cases.length:firstCandy+3,begin=performance.now();
   const before=structuredClone(snap),middle=structuredClone(snap);
   before.mons[0].l=99;
   before.mons[1].l=middle.mons[1].l=99;
@@ -319,7 +320,7 @@ async function growth689(){
     Object.assign(rows,saved);
   }
   now=first.reset+1;
-  for(let i=0;i<4;i++){
+  for(const i of [0,1,firstCandy,firstCandy+1]){
     const job=live(cases[i]),hit=await V.adoptNight689(job,store,valid);
     assert.ok(hit);await cold(job,hit);
   }
@@ -340,9 +341,14 @@ async function main(){
   assert.equal(V.nightItem689({...snap,bloc:{run:{}},candy:{run:{}}}),undefined);
   assert.equal(await V.adoptNight689(cases[0],store,opts.valid),undefined);
   const begin=performance.now(),abort=new AbortController();
-  const limit=full?114:4;
+  const firstCandy=cases.findIndex(j=>j.kind==='candy');
+  assert.equal(firstCandy,96);
+  assert.ok(cases.slice(firstCandy).every(j=>j.kind==='candy'));
+  const limit=full?114:firstCandy+2;
   const ops={...opts,bosses,signal:abort.signal,store:{...store,set:async patch=>{
-    await store.set(patch);if(writes===limit&&!full)abort.abort();
+    await store.set(patch);
+    if(writes===firstCandy)assert.equal(trials,0,'factory must not delay the last block');
+    if(writes===limit&&!full)abort.abort();
   }}};
   if(full)assert.equal(await V.warmNight689(night,ops),true);
   else await assert.rejects(V.warmNight689(night,ops),/night expired|interrupted/);
@@ -370,9 +376,10 @@ async function main(){
     const n=writes;
     assert.equal(await V.precompute416(job,{...opts,makeWorker:()=>assert.fail('warm worker')}),'hit');
     assert.equal(n,writes);
-    if(samples.length<4)samples.push({job,hit});
+    if(samples.filter(s=>s.job.kind===kind).length<2)samples.push({job,hit});
   }
   assert.equal(starts,beforeMorning);
+  assert.equal(samples.length,4);
   console.log('morning',{hits:limit,workers:starts-beforeMorning,avgMs:(latency/limit).toFixed(2),reads});
   for(const {job,hit} of samples){
     const {kind,snap}=job,proof='pcpChecked403_'+kind,slot='pcpGraduate403_'+kind;

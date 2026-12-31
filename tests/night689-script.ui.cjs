@@ -32,15 +32,15 @@ async function main(){
       Object.assign(s,{lastTick:Date.now(),team:s.mons.slice(0,6).map(m=>m.u),eventTeams:{},story:{unlocked:101,badges:['Maître Hoenn','Maître Kalos']},bloc:{},candy:{}});
       const api=window.browser||window.chrome,store=api.storage.local;
       const V=PCGraduateView,night=V.nightItem689(s),bosses=PCP_APP.data().bloc.bosses;
-      const [c,bloc]=V.nightCases689(night,bosses);
+      const jobs=V.nightCases689(night,bosses),bloc=jobs[0],c=jobs.find(j=>j.kind==='candy');
       const abort=new AbortController();let count=0;
       try{
         await V.warmNight689(night,{signal:abort.signal,resume:{},bosses,valid:()=>true,rest:async()=>{},url:api.runtime.getURL('data/'),
-          makeWorker:file=>new Worker(file),store:{get:k=>store.get(k),set:async data=>{await store.set(data);if(++count===2)abort.abort()}}});
+          makeWorker:file=>new Worker(file),store:{get:k=>store.get(k),set:async data=>{await store.set(data);if(++count===jobs.indexOf(c)+1)abort.abort()}}});
       }catch(err){if(!abort.signal.aborted)throw err}
       return {s,count,reset:night.reset,p:{day:night.day,candy:c.arg,bloc:{boss:bloc.arg,taste:bloc.taste}}};
     });
-    assert.equal(result.count,2);
+    assert.equal(result.count,97);
     const next=await launch();
     const hits=await next.evaluate(async({s,p,reset})=>{
       Date.now=()=>reset+10000;s.program8=p;s.lastTick=Date.now();

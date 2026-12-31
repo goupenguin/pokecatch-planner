@@ -1435,20 +1435,17 @@ function nightItem689(snap,now=Date.now(),boxes){
   return {reset,day,jobs,reserved,nightScope689,key:day+'|'+list.map(j=>signature(j,undefined,reserved)).join('|')};
 }
 function nightCases689(item,bosses){
-  const {candy,bloc}=item.jobs,all=[];
+  const {candy,bloc}=item.jobs;
   const types=candy?PCF.TYPES:[],ids=bloc?Object.keys(bosses||{}).map(Number):[];
   // Cover every type, boss and taste. Weekend ordering is only a hint from
   // the offline client. It never decides which card a live player sees.
   const order=Object.keys(tastes);
   if([0,6].includes(new Date(item.day+'T12:00Z').getUTCDay()))order.unshift(order.pop());
-  // Finish one boss at a time. Six tastes share the same attack templates
-  // and the next boss can release them. Candy types still alternate below.
+  // A factory type can need thousands of battles. Persist the short block
+  // jobs first so a suspended phone can already show every boss and taste.
+  // All six tastes of a boss share its attack templates.
   const blocks=ids.flatMap(arg=>order.map(taste=>({...bloc,taste,arg})));
-  for(let i=0;i<Math.max(blocks.length,types.length);i++){
-    if(types[i])all.push({...candy,arg:types[i],taste:null});
-    if(blocks[i])all.push(blocks[i]);
-  }
-  return all;
+  return blocks.concat(types.map(arg=>({...candy,arg,taste:null})));
 }
 async function warmNight689(item,{store,makeWorker,url,signal,valid,resume,bosses,rest}){
   const idle=G.PCPIdle416,workers=workers644(makeWorker);

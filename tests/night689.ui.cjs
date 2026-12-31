@@ -28,7 +28,7 @@ page407(async(page,errors)=>{
     if(!job)return {error:'night job absent'};
     const store=browser.storage.local,original=store.set,abort=new AbortController();
     const item=job.prepare({snap,nightReady:true}),all=V.nightCases689(item,(await (await fetch('/data/bloc.json')).json()).bosses);
-    const [c,b]=all;
+    const b=all[0],c=all.find(j=>j.kind==='candy');
     prep689.day=item.day;
     prep689.file={v:1,day:item.day,candy:{day:item.day,type:c.arg},bloc:{day:item.day,boss:b.arg,taste:b.taste}};
     prep689.reset=item.reset;
@@ -38,7 +38,7 @@ page407(async(page,errors)=>{
     let written=0;
     store.set=async patch=>{
       await original(patch);
-      if(Object.keys(patch).some(k=>k.startsWith('pcpNight689_'))&&++written===2)abort.abort();
+      if(Object.keys(patch).some(k=>k.startsWith('pcpNight689_'))&&++written===all.indexOf(c)+1)abort.abort();
     };
     try{await job.run(item,abort.signal,()=>!abort.signal.aborted)}
     catch(err){if(!abort.signal.aborted)throw err}
@@ -46,7 +46,7 @@ page407(async(page,errors)=>{
     return {written,workers:prep689.workers,trials:prep689.trials,proof:!!(setup407.pcpChecked403_candy||setup407.pcpChecked403_bloc)};
   });
   console.log('night',engine,start);
-  assert.equal(start.written,2);assert.ok(start.trials>=12);assert.equal(start.proof,false);
+  assert.equal(start.written,97);assert.ok(start.trials>=12);assert.equal(start.proof,false);
   const reboot=await page.evaluate(async()=>{
     const t=Date.now,shift=prep689.reset+3000-t();
     Date.now=()=>t()+shift;
