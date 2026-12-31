@@ -539,13 +539,14 @@ function bloc(job,D){
     for(const m of kept){refPool.push(m);extras.push(describe(m,own,D.whole403,snap))}
   }
   const allRows=[...board,...extras],rowMap=new Map(allRows.map(x=>[x.key,x]));
-  const todayPool=B.best(boss,taste,own.available,shb,{rankOnly:true})||[];
+  const box689=job.box689===snap?snap:null;
+  const todayPool=B.best(boss,taste,own.available,shb,{rankOnly:true,box689})||[];
   const prior=(snap.eventTeams?.bloc||[]).map(u=>own.byId.get(String(u))).filter(Boolean);
   const fast=(job.team||[]).map(u=>own.byId.get(String(u))).filter(Boolean);
   const fastValid=fast.length===10&&B.legal(fast)?fast:null;
   const a=blocArena({B,day:spec,shb,used,left:Math.max(1,left),replay:blocReplay600(job,D,B)});
   const primary=uniq([...todayPool.slice(0,36),...prior,...(fastValid||[])]);
-  const best0=left&&!fastValid?B.best(boss,taste,primary,shb,{today:day,attempt:used+1,cand:10}):null;
+  const best0=left&&!fastValid?B.best(boss,taste,primary,shb,{today:day,attempt:used+1,cand:10,box689}):null;
   const start=sortResult([a.evaluate(prior),fastValid&&a.evaluate(fastValid),a.evaluate(best0?.team)].filter(Boolean))[0];
   let base=a.search(primary,start,[],{rounds:1,width:12});
   const sources=board.map(x=>brief(x,egIdx));

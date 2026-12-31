@@ -725,12 +725,22 @@ function getSynthTc568(){
     }
   }
   synthTcSrc568=D.bloc?.tc;
-  return synthTc568={N,map,mat,ids:tys=>{
-    const n=tys?.length||0;
-    const t0=n>0?(map.get(tys[0])??-1):-1;
-    const t1=n>1?(map.get(tys[1])??-1):-1;
-    const t2=n>2?(map.get(tys[2])??-1):-1;
-    return [t0,t1,t2];
+  const effects=new Map();
+  return synthTc568={map,against:tys=>{
+    const key=tys.slice(0,3).join('|');
+    let out=effects.get(key);
+    if(out)return out;
+    out=new Float64Array(N);
+    for(let ti=0;ti<N;ti++){
+      let value=1;
+      for(let j=0;j<Math.min(3,tys.length);j++){
+        const index=map.get(tys[j]);
+        if(index!==undefined)value*=mat[ti*N+index];
+      }
+      out[ti]=value>4?4:value;
+    }
+    effects.set(key,out);
+    return out;
   }};
 }
 function pruneSynthMoves568(lr,tys,atk,spa,mvs,tc){
@@ -755,23 +765,36 @@ function pruneSynthMoves568(lr,tys,atk,spa,mvs,tc){
   for(const arr of buckets.values())for(const e of arr)out.push(e);
   return out;
 }
+// The same opponents recur across caves. Only the wild/guard multiplier
+// changes their base matchup. Keep one row for each identity and role.
+let synthRows689;
 function synthBiome562(b){
   let bc=synthBiomeCache562.get(b);
   if(bc&&bc.ug===D.ug&&bc.bloc===D.bloc)return bc;
   const B=D.ug?.biomes?.[b],R=D.ug?.rules,mvs=D.moves?.mv;
   if(!B||!mvs||!D.moves?.learn||!D.bloc?.sp)return null;
   const tc=getSynthTc568();
+  if(!synthRows689){
+    synthRows689=new Map();
+    for(const cave of Object.values(D.ug.biomes)){
+      for(const id of cave.wild)synthRows689.set('w'+id,null);
+      for(const id of cave.guards)synthRows689.set('g'+id,null);
+    }
+    let i=0;
+    for(const k of synthRows689.keys())synthRows689.set(k,{offset:3*i++,row:null});
+  }
   const foes=[...B.wild,...B.guards],nO=foes.length,gMult=R?.GUARD_MULT||2,fDmg=R?.FOE_DAMAGE||0.8;
   const rows=new Array(nO);
   for(let o=0;o<nO;o++){
     const fid=foes[o],fSp=D.bloc.sp[fid];
     if(!fSp){rows[o]=null;continue}
+    const shared=synthRows689.get((o>=B.wild.length?'g':'w')+fid);
+    if(shared.row){rows[o]=shared.row;continue}
     const sf=o>=B.wild.length?gMult:1,fb=fSp[0],fTy=fSp[1];
     const hp=Math.floor((2*fb[0]+110)*sf),atk=Math.floor((2*fb[1]+5)*sf),def=Math.floor((2*fb[2]+5)*sf),
       spa=Math.floor((2*fb[3]+5)*sf),spd=Math.floor((2*fb[4]+5)*sf),spe=Math.floor((2*fb[5]+5)*sf);
     const fm=pruneSynthMoves568(D.moves.learn[fid]||[],fTy,atk,spa,mvs,tc);
-    const [ft0,ft1,ft2]=tc.ids(fTy);
-    rows[o]={fid,atk,invDef:1/Math.max(1,def),invSpd:1/Math.max(1,spd),ft0,ft1,ft2,
+    rows[o]=shared.row={fid,atk,invDef:1/Math.max(1,def),invSpd:1/Math.max(1,spd),eff:tc.against(fTy),offset:shared.offset,
       fMaxHp:Math.max(1,Math.floor(hp*2.5*1.1)),fSpe:spe,fm,fDmg};
   }
   bc={ug:D.ug,bloc:D.bloc,nO,rows,tc};
@@ -781,19 +804,19 @@ function synthBiome562(b){
 function synthGrid562(b,id,mask,out){
   const Q=D.ug?.Q,sp=D.bloc?.sp?.[id],bc=synthBiome562(b);
   if(!bc||!Q||!sp)return null;
-  const nO=bc.nO,nQ=Q.length,rows=bc.rows,tc=bc.tc,N=tc.N,mat=tc.mat;
+  const nO=bc.nO,nQ=Q.length,rows=bc.rows,tc=bc.tc;
   let atkRec=synthAtkCache568.get(id);
   if(!atkRec||atkRec.bloc!==D.bloc||atkRec.moves!==D.moves){
     const aBase=sp[0],aTy=sp[1];
     const hp=Math.floor(2*aBase[0]+110),atk=Math.floor(2*aBase[1]+5),def=Math.floor(2*aBase[2]+5),
       spa=Math.floor(2*aBase[3]+5),spd=Math.floor(2*aBase[4]+5),spe=Math.floor(2*aBase[5]+5);
-    const [at0,at1,at2]=tc.ids(aTy);
     atkRec={bloc:D.bloc,moves:D.moves,aMaxHp0:Math.floor(hp*2.5*1.1),atk,invDef:1/Math.max(1,def),
-      invSpd:1/Math.max(1,spd),spe,at0,at1,at2,am:pruneSynthMoves568(D.moves.learn[id]||[],aTy,atk,spa,D.moves.mv,tc)};
+      invSpd:1/Math.max(1,spd),spe,eff:tc.against(aTy),am:pruneSynthMoves568(D.moves.learn[id]||[],aTy,atk,spa,D.moves.mv,tc),
+      pairs:new Float64Array(3*synthRows689.size)};
     if(synthAtkCache568.size>2048)synthAtkCache568.clear();
     synthAtkCache568.set(id,atkRec);
   }
-  const {aMaxHp0,atk:aAtk0,invDef:aInvDef,invSpd:aInvSpd,spe:aSpe0,at0,at1,at2,am}=atkRec;
+  const {aMaxHp0,atk:aAtk0,invDef:aInvDef,invSpd:aInvSpd,spe:aSpe0,eff:ae,am,pairs}=atkRec;
   // The shortlist usually needs only two neighboring strength rows. Keep
   // the same Float32 rounding as a complete grid and fill gaps on demand.
   out??=new Float32Array(nQ*nO);
@@ -803,19 +826,17 @@ function synthGrid562(b,id,mask,out){
   for(let o=0;o<nO;o++){
     const row=rows[o];
     if(!row){baseDa[o]=1;baseAcc[o]=1;baseDf[o]=1;baseFhp[o]=aMaxHp0;baseFspe[o]=aSpe0;continue}
-    const {atk:fAtk,invDef:fInvDef,invSpd:fInvSpd,ft0,ft1,ft2,fMaxHp,fSpe,fm,fDmg}=row;
+    const {atk:fAtk,invDef:fInvDef,invSpd:fInvSpd,eff:fe,fMaxHp,fSpe,fm,fDmg,offset}=row;
+    baseFhp[o]=fMaxHp;baseFspe[o]=fSpe;
+    if(pairs[offset]){
+      baseDa[o]=pairs[offset];baseAcc[o]=pairs[offset+1];baseDf[o]=pairs[offset+2];
+      continue;
+    }
     let bestA=0,accA=100;
     const isDitto=id===132&&row.fid!==132,srcA=isDitto?fm:am;
     for(let i=0;i<srcA.length;i++){
       const mv=srcA[i],ti=mv[0];
-      let eff=1;
-      if(ti>=0){
-        const base=ti*N;
-        if(ft0>=0)eff*=mat[base+ft0];
-        if(ft1>=0)eff*=mat[base+ft1];
-        if(ft2>=0)eff*=mat[base+ft2];
-        if(eff>4)eff=4;
-      }
+      const eff=ti<0?1:fe[ti];
       if(!eff)continue;
       const sc=(mv[2]*(mv[1]?fInvDef:fInvSpd)+mv[3])*eff;
       if(sc>bestA){bestA=sc;accA=mv[4]}
@@ -824,21 +845,14 @@ function synthGrid562(b,id,mask,out){
     let bestF=0;
     for(let i=0;i<fm.length;i++){
       const mv=fm[i],ti=mv[0];
-      let eff=1;
-      if(ti>=0){
-        const base=ti*N;
-        if(at0>=0)eff*=mat[base+at0];
-        if(at1>=0)eff*=mat[base+at1];
-        if(at2>=0)eff*=mat[base+at2];
-        if(eff>4)eff=4;
-      }
+      const eff=ti<0?1:ae[ti];
       if(!eff)continue;
       const sc=(mv[2]*(mv[1]?aInvDef:aInvSpd)+mv[3])*eff;
       if(sc>bestF)bestF=sc;
     }
     if(!bestF)bestF=((42*fAtk*aInvDef)+2)*0.98;
-    baseDa[o]=Math.max(1,bestA*critAvg);baseAcc[o]=accA*0.01;
-    baseDf[o]=Math.max(0.5,bestF*critAvg*fDmg);baseFhp[o]=fMaxHp;baseFspe[o]=fSpe;
+    baseDa[o]=pairs[offset]=Math.max(1,bestA*critAvg);baseAcc[o]=pairs[offset+1]=accA*0.01;
+    baseDf[o]=pairs[offset+2]=Math.max(0.5,bestF*critAvg*fDmg);
   }
   for(let q=0;q<nQ;q++){
     if(!(mask&(1<<q)))continue;
@@ -1598,7 +1612,7 @@ function ensureAllyCap570(al,idx){
 function resetUgEngCaches(){
   for(const k of Object.keys(grids))delete grids[k];
   plans.clear();costMemo.clear();sharedCosts176.clear();depthMemo.clear();depthPre.clear();depthSamples.clear();ugPoolMemo.clear();ugTblSrc=null;
-  synthBiomeCache562.clear();synthAtkCache568.clear();
+  synthBiomeCache562.clear();synthAtkCache568.clear();synthRows689=null;
   resetFoePool570();ugPaths252.clear();ugRolls689.clear();ugPathOwner252=null;ugMoves.clear();regionalWild.clear();regionalGuards.clear();engUgMemo.clear();ugLastTeam=null;engUgFoeCache.clear();
 }
 C.canEngUg=(b,team)=>!!(!C.compat&&D.ug&&D.ug.biomes&&D.ug.biomes[b]&&D.bloc&&D.bloc.sp&&D.bloc.tc&&D.moves&&D.moves.mv&&D.moves.learn&&Array.isArray(team)&&team.length>0&&team.every(m=>m&&D.bloc.sp[m.i]));
@@ -1713,13 +1727,23 @@ function livePair736(options,level,source,target,sourceMax,targetMax,gap,ug=fals
   if(!options.dynamic||level<options.maxLv&&!options.options.some(m=>m.dyn&&m.level<=level))return null;
   const max=level>=options.maxLv;
   return {best:max?options.optionsMax:options.options,finish:max?options.lethalMax:options.lethal,
-    source,target,sourceMax,targetMax,gap,level,ug};
+    source,target,sourceMax,targetMax,gap,level,ug,depends:options.hp689||0,range:null};
 }
 function liveMove736(pair,src,dst,hp,foeHp,scale){
   const {source:a,target:d,sourceMax:am,targetMax:dm,level,ug,gap}=pair,c=2*level/5+2;
+  // One move wins throughout (lower, upper]. A previous KO candidate
+  // becomes legal at its own threshold, so the lower bound stays open.
+  // Limit reuse to the same statuses and every HP-dependent multiplier.
+  const old=pair.range,mask=pair.depends;
+  // Flail/Reversal have six discrete bands. Ask the live rules for the
+  // exact power; Eruption/Water Spout and Crush Grip use continuous HP.
+  const band=mask&1?hp:mask&8?moveRules736.power736(9,0,0,hp,am,0,0,1):0;
+  const targetBand=mask&2?foeHp:mask&4?+(foeHp*2<=dm):0;
+  if(old&&src===old.src&&dst===old.dst&&scale===old.scale&&foeHp>old.lower&&foeHp<=old.upper&&
+     band===old.band&&targetBand===old.targetBand)return old.spec;
   const ap=src===1?a.atk*.75:a.atk,as=src===2?a.spa*.75:a.spa;
   const dp=Math.max(1,dst===3?d.def*.75:d.def),ds=Math.max(1,dst===4?d.spd*.75:d.spd);
-  let pick=null,boost=1,ko=false;
+  let pick=null,boost=1,ko=false,lower=0,upper=Infinity;
   if(scale){
     const finish=pair.finish;
     for(let i=0;i<finish.length;i++){
@@ -1729,7 +1753,9 @@ function liveMove736(pair,src,dst,hp,foeHp,scale){
       const base=(c*((ug?m.minPower:m.mPow)*mult)*(m.phys?ap:as)/(m.phys?dp:ds)/50+2)*
         (ug?m.stab:m.stab*m.wm)*m.eff*gap;
       const raw=Math.max(1,Math.floor(base*.85));
-      if((scale===1?raw:Math.max(1,Math.round(raw*scale)))>=foeHp){pick=m;boost=mult;ko=true;break}
+      const limit=scale===1?raw:Math.max(1,Math.round(raw*scale));
+      if(limit>=foeHp){pick=m;boost=mult;ko=true;upper=limit;break}
+      if(limit>lower)lower=limit;
     }
   }
   if(!pick){
@@ -1748,11 +1774,19 @@ function liveMove736(pair,src,dst,hp,foeHp,scale){
   }
   const atk=pick.phys?ap:as,def=pick.phys?dp:ds;
   const prior=pair.last;
-  if(prior&&prior.pick===pick&&prior.atk===atk&&prior.def===def&&prior.boost===boost&&prior.spec.ko736===ko)return prior.spec;
-  const spec=ug?ugSpec(pick,level,atk,def,gap,boost):engSpecFromOpt571(pick,c,atk,def,gap,boost);
-  spec.ko736=ko;
-  spec.boost736=boost;
-  pair.last={pick,atk,def,boost,spec};
+  let spec;
+  if(prior&&prior.pick===pick&&prior.atk===atk&&prior.def===def&&prior.boost===boost&&prior.spec.ko736===ko)spec=prior.spec;
+  else{
+    spec=ug?ugSpec(pick,level,atk,def,gap,boost):engSpecFromOpt571(pick,c,atk,def,gap,boost);
+    spec.ko736=ko;
+    spec.boost736=boost;
+    pair.last={pick,atk,def,boost,spec};
+  }
+  if(ug){
+    const slot=old||(pair.range={});
+    slot.src=src;slot.dst=dst;slot.scale=scale;slot.band=band;slot.targetBand=targetBand;
+    slot.lower=lower;slot.upper=upper;slot.spec=spec;
+  }
   return spec;
 }
 function ugMoveInfo(mv,level,eff,stab){
@@ -1862,7 +1896,14 @@ function ugOptions(id,lv,ban,ty,target,night=false){
     }
     if(!dom)lethalMax.push(m);
   }
-  opts={options,optionsMax,lethal,lethalMax,maxLv,dynamic:raw.some(m=>m.dyn)};
+  let hp689=0;
+  for(const m of raw){
+    if(m.dyn===7)hp689|=1;
+    if(m.dyn===9)hp689|=8;
+    if(m.dyn===8)hp689|=2;
+    if(m.dyn===4)hp689|=4;
+  }
+  opts={options,optionsMax,lethal,lethalMax,maxLv,dynamic:raw.some(m=>m.dyn),hp689};
   source.profiles.set(profile,opts);
   source.byTypes.set(target,opts);
   return opts;
@@ -2532,9 +2573,13 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
   // Statistical (non-fixed, non-growing) UG shuffles order every fight, so ally
   // slot order cannot affect outcomes. Canonicalize order for full cache reuse.
   if(!fixed&&!growing&&!changes&&K>1)allies.sort((a,b)=>a.key<b.key?-1:a.key>b.key?1:0);
-  const mk=[b,limit,start,seed,...allies.map(al=>al.key)].join(';')+(changes?'|forms:'+faces.map(a=>a.key).join(';'):'')+(fixed?'|local252:'+JSON.stringify([fixed.seed.since,fixed.seed.id,fixed.seq,!!sh?.ugCoin252]):'')+
+  // dispatchDay already memoizes every local trial (including equivalent
+  // orders) by immutable actor identity. Avoid a second full string key,
+  // result copy and three typed arrays for each of those single trials.
+  const one=fixed?.owned689===true&&N===1&&!samples&&!fixed.trace;
+  const mk=one?null:[b,limit,start,seed,...allies.map(al=>al.key)].join(';')+(changes?'|forms:'+faces.map(a=>a.key).join(';'):'')+(fixed?'|local252:'+JSON.stringify([fixed.seed.since,fixed.seed.id,fixed.seq,!!sh?.ugCoin252]):'')+
     (growing?'|xp:'+JSON.stringify([rules.mult,rules.cap,team.map(m=>ugIsBorrowed(m)?['b']:[m.x,m.r,m.taste,m.s,ugShinyBonus(m,sh)])]):'');
-  const hit=engUgMemo.get(mk);
+  const hit=one?null:engUgMemo.get(mk);
   if(hit?.meta.n===N&&(!samples||hit.floors)&&(!fixed?.trace||hit.meta.trace)){
     C.ugStats.hits++;
     if(samples)for(const floor of hit.floors)samples.push(floor);
@@ -2552,9 +2597,9 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
     if(metaOut)Object.assign(metaOut,{seconds:tSec/N,steps:tSt/N,koFloor:tKo/N,n:N,...(hit.meta.growth?{growth:true}:{})});
     C.ugStats.hits++;return total/N;
   }
-  const floors=N<=256?new Uint16Array(N):null;
-  const secs=N<=256?new Float64Array(N):null;
-  const stepArr=N<=256?new Uint32Array(N):null;
+  const floors=!one&&N<=256?new Uint16Array(N):null;
+  const secs=floors?new Float64Array(N):null;
+  const stepArr=floors?new Uint32Array(N):null;
   const prefix=hit?.floors&&hit.meta.n<N?hit:null;
   if(prefix){
     if(floors){
@@ -2576,13 +2621,15 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
   // opponents and the other two matchups stay valid across every lineup.
   const sharedFixed=fixedPath&&K===3;
   const map=sharedFixed?fixedMap218(b,limit,wild,guards,R,rankPow):K===3&&!fixed&&!growing&&N<=256&&N>=1&&Number.isInteger(start)&&start>0&&start<=UG_MAX_F&&E.MAX<=2?trialMap210(b,limit,start,seed,wild,guards,R,rankPow):null;
-  const teamKey=allies.map(a=>a.key).join(';');
-  if(ugLastTeam?.key!==teamKey)ugLastTeam={key:teamKey,allies,scales:new Map(),tables:[new Map(),new Map()]};
-  else allies=ugLastTeam.allies;
+  if(!map){
+    const teamKey=allies.map(a=>a.key).join(';');
+    if(ugLastTeam?.key!==teamKey)ugLastTeam={key:teamKey,allies,scales:new Map(),tables:[new Map(),new Map()]};
+    else allies=ugLastTeam.allies;
+  }
   const initial=allies,variants=growing?team.map(()=>new Map()):null;
   const groups=growing&&!map?new Map():null;
-  let encounters=ugLastTeam.tables;
-  const scales=ugLastTeam.scales;
+  let encounters=map?null:ugLastTeam.tables;
+  const scales=map?null:ugLastTeam.scales;
   const teamOrder252=K<=3?ugBufOrd252:new Int32Array(K);
   const aHp=K<=3?ugBufHp:new Int32Array(K),aSt=K<=3?ugBufSt:new Uint8Array(K),aSlp=K<=3?ugBufSlp:new Uint8Array(K),aBit=K<=3?ugBufBit:new Uint8Array(K),aCnf=K<=3?ugBufCnf:new Uint8Array(K),aPity=K<=3?ugBufPity:new Uint8Array(K),aSR=K<=3?ugBufSR:new Uint8Array(K),order=K<=3?ugBufOrd:new Int32Array(K);
   let [totFloors,totSec,totSteps,totKo]=prefix?.totals||[0,0,0,0];
@@ -2860,7 +2907,7 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
     if(C.tick&&(run&15)===15)C.tick();
     if(growing||changes){
       if(growing)progress=team.map(m=>m.x||0);
-      misses?.clear();allies=initial.slice();godBase=initial[godSlot];encounters=ugLastTeam.tables;
+      misses?.clear();allies=initial.slice();godBase=initial[godSlot];if(!map)encounters=ugLastTeam.tables;
     }
     pa=((seed>>>0)+Math.imul(run+1,2654435761))>>>0;if(!pa)pa=1;
     fa=(pa^0x9E3779B9)>>>0;if(!fa)fa=2;
@@ -2923,6 +2970,7 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
     if(samples)samples.push(cleared);
   }
   }
+  if(one){metaOut.seconds=totSec;metaOut.sameOrders689=sameOrders;return totFloors}
   const out={floor:totFloors/N,floors,secs,stepArr,totals:[totFloors,totSec,totSteps,totKo],meta:{...(fixed?.trace?{trace:fixed.trace}:{}),seconds:totSec/N,steps:totSteps/N,koFloor:totKo/N,n:N,...(growing?{growth:true}:{})}};
   if(fixed)out.meta.sameOrders689=sameOrders;
   if(!hit||N>hit.meta.n||fixed?.trace){
@@ -2935,7 +2983,7 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
 C.ugFixed252=(b,team,sh,start,seed,seq,trace=false,proof=null)=>{
   const path=ugPath252(b,sh?.ugLimit??721,start,seed,seq);
   if(!path||!C.canEngUg(b,team))return null;
-  const meta={},floor=engUgDepth(b,team,sh,start,1,7,null,meta,{seed,seq,path,trace:trace?[]:null});
+  const meta={},floor=engUgDepth(b,team,sh,start,1,7,null,meta,{seed,seq,path,owned689:!!(proof&&sh?.ugActors689),trace:trace?[]:null});
   if(proof&&!trace)proof.mask=meta.sameOrders689||1;
   return {floor,...(trace?{trace:meta.trace}:{}),reach:Math.min(1000,floor+1),seconds:meta.seconds,seq,model:'local252-estimate'};
 };
