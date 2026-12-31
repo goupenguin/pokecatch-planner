@@ -188,6 +188,10 @@
     const manual=plans?.[key]?.res;
     if(complete418(manual,snap,week,pace,sig,allowed721))return manual;
     if(idle?.key===key&&complete418(idle.res,snap,week,pace,sig,allowed721))return idle.res;
+    if(idle?.next?.key===key&&complete418(idle.next.res,snap,week,pace,sig,allowed721)){
+      const r=idle.next.res,target=nextTarget(snap,week);
+      return r.target===target?r:{...r,target};
+    }
     // A foreground attempt may finish a smaller batch on a slow device.
     // Keep its actual sample count visible. Idle work still requires eleven.
     return manual?.samples<11&&valid418(manual,snap,week,pace,sig,allowed721)?manual:null;
@@ -603,7 +607,7 @@
   // Retain three weeks for one immutable input, never multiple full boxes.
   let recentKey;
   const weeksCache721=new Map();
-  function simulate(snap, week, pace, samples, progress, deadline=Infinity,frame) {
+  function* simulate(snap, week, pace, samples, progress, deadline=Infinity,frame) {
     const start = Date.now();
     if (!Number.isSafeInteger(samples) || samples < 1) throw new Error('invalid samples');
     const {input:inp583,shiny,available}=frame;
@@ -616,8 +620,12 @@
     const runs = [], clock=()=>root.performance?.now?.()??Date.now(), t0=clock();
     for(let index=0;index<samples;index++){
       // Only count complete runs. Leave room for the final simulation.
-      if(index>0&&(clock()-t0)*(index+1)/index>18600)break;
-      if(index&&Date.now()+(clock()-t0)/index>=deadline-450)break;
+      if(frame.overnight){
+        if(Date.now()>=deadline-450)throw Error('timeout');
+      }else{
+        if(index>0&&(clock()-t0)*(index+1)/index>18600)break;
+        if(index&&Date.now()+(clock()-t0)/index>=deadline-450)break;
+      }
       if (!recent[index] && !session) {
         session = sessionC05(snap, week);
         const dex = {};
@@ -640,6 +648,7 @@
       if(index<32)recent[index]=result;
       progress?.(index+1);
       runs.push(result);
+      if(frame.overnight&&index+1<samples)yield index+1;
     }
     samples=runs.length;
     const floors = runs.map(result => result.floor),first418=runs[0];
@@ -652,10 +661,15 @@
       floor, max:Math.max(...floors), observedBest:snap.tower?.bestWeek===week?(snap.tower.bestFloor||0):0, msCalc:Date.now()-start, at:Date.now()};
   }
   function plan(snap, week = weekKey(snap.lastTick || Date.now()), pace = 2.5, samples = 11, progress, deadline) {
+    return planSteps689(snap,week,pace,samples,progress,deadline,false).next().value;
+  }
+  // Yield only between completed trials. All eleven trials share the same
+  // immutable inputs, prepared engine and roster as an ordinary plan().
+  function* planSteps689(snap,week,pace,samples,progress,deadline,overnight=true){
     // Fresh preparation assumes auto-switch on, never changes the game setting.
     const planned={...snap,autoSwitch:true,towerSwitchAt:null};
     const available=pool(planned),shiny=shinyIds600(planned),input=inputs(planned,available,shiny);
-    const result=simulate(planned,week,pace,samples,progress,deadline,{available,shiny,input});
+    const result=yield* simulate(planned,week,pace,samples,progress,deadline,{available,shiny,input,overnight});
     // The planner forces switching on, but the public signature describes the actual setting.
     const actualAutoSwitch=switching(snap);
     sigInput600=actualAutoSwitch&&switchAt(snap)==null?input:inputs(snap,available,shiny);
@@ -896,7 +910,7 @@
     if(!r||r.rows.length<2||r.next.before===s.values.length||r.rows[0].hits===s.values.length)return r;
     return route640(r);
   }
-  root.PCT = {quick736,trained736,place739,rankTraining640,route640,retarget640,week477,key418,complete418,report418,trainingSession:sessionC05,nextTarget,record635,validGoal635,group184:id=>catalog721().Game.singleOf(id)||id,lineup721,checkpoint184,compare184,trainingOrder,bpOf:f=>tower().bpOf(f),steps:f=>tower().steps(f),weekKey, signature, pool, plan, run, RULES:{SPEED_PACE:2.5}, set() {},
+  root.PCT = {planSteps689,quick736,trained736,place739,rankTraining640,route640,retarget640,week477,key418,complete418,report418,trainingSession:sessionC05,nextTarget,record635,validGoal635,group184:id=>catalog721().Game.singleOf(id)||id,lineup721,checkpoint184,compare184,trainingOrder,bpOf:f=>tower().bpOf(f),steps:f=>tower().steps(f),weekKey, signature, pool, plan, run, RULES:{SPEED_PACE:2.5}, set() {},
     ZH:{normal:'一般',fire:'火',water:'水',grass:'草',electric:'电',ice:'冰',fighting:'格斗',poison:'毒',ground:'地面',flying:'飞行',psychic:'超能力',bug:'虫',rock:'岩石',ghost:'幽灵',dragon:'龙',dark:'恶',steel:'钢',fairy:'妖精'},
     roster459,reasons721,weeks721,floorOf:(week, floor, snap={client640:root.PCP?.client640?.()}) => tower(snap).floorOf(floor, week),
     themeOf:theme478,

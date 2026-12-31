@@ -1,6 +1,15 @@
 /* Isolated event-team calculations. The caller owns cache and worker lifetime. */
 importScripts(...['combat-core569.js','calc.js','bloc.js','cf.js'].map(file=>(self.__PCP_BASE||'')+file));
 let loaded=null,base=null,tables403,blocDirect581=false;
+let towerSteps689;
+function advanceTower689(){
+  try{
+    if(!towerSteps689)throw Error('no tower session');
+    const step=towerSteps689.next();
+    if(step.done)towerSteps689=null;
+    postMessage(step.done?{t:'done',res:step.value}:{t:'done',completed:step.value});
+  }catch(err){towerSteps689=null;postMessage({t:'fail',err:String(err.message||err)})}
+}
 // The panel and the overnight pass must use exactly the same shortlist,
 // ordered team and battle seeds. The advice is independent of boss and taste.
 function blocSummary581(m,shb,progress,advice=true){
@@ -17,6 +26,7 @@ function blocSummary581(m,shb,progress,advice=true){
 }
 async function ensure(b){if(loaded&&base===b)return;const names=['species','evo','bloc','moves'];const values=await Promise.all(names.map(n=>fetch(b+n+'.json').then(r=>{if(!r.ok)throw new Error('data '+n);return r.json()})));const D=Object.fromEntries(names.map((n,i)=>[n,values[i]]));PCC.validateCombat(D);tables403=D;PCC.setData(D);PCB.set(D.bloc);PCB.setMoves(D.moves);PCF.set(D.bloc,D.moves,D.species,D.evo);base=b;loaded=true}
 onmessage=async e=>{const m=e.data;if(!m)return;
+  if(m.t==='towerStep689'){advanceTower689();return}
   // The panel sends its block tables once before requesting summaries.
   if(m.t==='data'){PCB.set(m.bloc);if(m.moves)PCB.setMoves(m.moves);blocDirect581=true;return}
   if(m.t==='blocSummary581'){
@@ -184,6 +194,10 @@ onmessage=async e=>{const m=e.data;if(!m)return;
     postMessage({t:'progress',label:'计算中：对战塔层数复算'});
     const week=/^\d{4}-\d{2}-\d{2}$/.test(arg)?arg:PCT.weekKey(snap.lastTick||Date.now());
     const pace=+m.pace||PCT.RULES.SPEED_PACE;
+    if(m.nightTower689){
+      towerSteps689=PCT.planSteps689(snap,week,pace,11,null,m.deadline);
+      advanceTower689();return;
+    }
     if(m.compare184){
       if(m.live&&!m.pairedOnly706){
         const lineup721=PCT.lineup721(snap,m.live.run,week);

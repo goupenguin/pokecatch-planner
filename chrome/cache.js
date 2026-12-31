@@ -26,7 +26,7 @@ function trimResults(){const keys=Object.keys(Cache.byKey);if(keys.length<=MAX_R
   for(const k of keys.slice(MAX_RESULTS))delete Cache.byKey[k];
   for(const [tag,key] of Object.entries(Cache.byTag))if(!Cache.byKey[key]){delete Cache.byTag[tag];Cache.rev=(Cache.rev||0)+1}}
 
-let morningEntry=null,nativeRoute176=null,idleBossCache579=null,idleBossSingle579=null;
+let morningRoute689=null,nativeRoute176=null,idleBossCache579=null,idleBossSingle579=null;
 function bossIdleKey579(tag,snap,codeVer,mode575){
   if(G.PCPIdle416?.bossIdleKey579)return G.PCPIdle416.bossIdleKey579(tag,snap,codeVer,mode575);
   const C=G.PCC,P=G.PCP;if(!C||!P||!snap||!tag)return '';
@@ -50,13 +50,14 @@ function matchIdleBoss579(tag,snap,codeVer,mode575){
 try{
   (G.browser||G.chrome)?.storage?.onChanged?.addListener((changes,area)=>{
     if(area==='local'&&changes.pcpRoute176v026)nativeRoute176=changes.pcpRoute176v026.newValue||null;
+    if(area==='local'&&changes.pcpMorningUg026)morningRoute689=changes.pcpMorningUg026.newValue||null;
     if(area==='local'&&changes.pcpBossCache579)idleBossCache579=changes.pcpBossCache579.newValue||null;
     if(area==='local'&&changes.pcpBossIdle575)idleBossSingle579=changes.pcpBossIdle575.newValue||null;
   });
 }catch{}
 function loadStore(){return new Promise(res=>{
   try{const B=G.browser||G.chrome;if(B&&B.storage&&B.storage.local){let dn=false;const cbk=o=>{if(dn)return;dn=true;const warm=o?.pcpMorningUg026;nativeRoute176??=o?.pcpRoute176v026;idleBossCache579??=o?.pcpBossCache579||null;idleBossSingle579??=o?.pcpBossIdle575||null;
-  if(warm&&warm.version===B.runtime?.getManifest?.().version&&warm.day===G.PCP?.ugDate?.())morningEntry=warm.entry;
+  morningRoute689??=warm||null;
   const c=o&&o[STORE_KEY];if(c?.v===Cache.v&&c.byKey){Cache.byKey=c.byKey;Cache.rev=(Cache.rev||0)+1;Cache.byTag=c.byTag||{};trimResults()}res()};const keys=[STORE_KEY,'pcpMorningUg026','pcpRoute176v026','pcpBossCache579','pcpBossIdle575'];const q=G.browser?B.storage.local.get(keys):B.storage.local.get(keys,cbk);if(q&&q.then)q.then(cbk,()=>cbk({}));setTimeout(()=>cbk({}),4000);return}}catch(e){}
   try{const raw=localStorage.getItem(STORE_KEY);if(raw){const c=JSON.parse(raw);if(c?.v===Cache.v&&c.byKey){Cache.byKey=c.byKey;Cache.rev=(Cache.rev||0)+1;Cache.byTag=c.byTag||{};trimResults()}}}catch(e){}
   res()})}
@@ -214,8 +215,8 @@ function pump(){
 
 Cache.invalidateAll=()=>{
   nativeRoute176=null;idleBossCache579=null;idleBossSingle579=null;
-  try{(G.browser||G.chrome)?.storage?.local?.remove?.(['pcpRoute176v026','pcpBossCache579','pcpBossIdle575'])?.catch?.(()=>{})}catch{}
-  morningEntry=null;
+  try{(G.browser||G.chrome)?.storage?.local?.remove?.(['pcpRoute176v026','pcpMorningUg026','pcpBossCache579','pcpBossIdle575'])?.catch?.(()=>{})}catch{}
+  morningRoute689=null;
   clearTimeout(retryTimer);clearTimeout(Cache.deb);Cache.pendingArgs=null;
   Cache.gen++;terminateWorkers();Cache.queue=[];Cache.lastArgs=null;
   Cache.byKey={};Cache.byTag={};Cache.rev=(Cache.rev||0)+1;
@@ -240,17 +241,17 @@ const schedule0=(snap,guides,meta,codeVer,opts={},prepared=null)=>{
     const sameRoute=e=>e&&(!e.res?.route||
       (e.res.search?.mode||'standard')===(snap.ugSearch||'standard')&&
       !!e.res.fixedPlan252===!!(job.fixed252&&snap.under?.seqKnown252!==false&&Number.isSafeInteger(snap.under?.seq)));
-    if(tag==='ugday'&&nativeRoute176&&nativeRoute176.version===codeVer&&nativeRoute176.day===PCP.ugDate()&&
-      nativeRoute176.owner&&nativeRoute176.owner===PCP.ugOwner(snap)&&!nativeRoute176.entry?.res?.budgetLimited&&
-      !nativeRoute176.entry?.res?.over&&sameRoute(nativeRoute176.entry)&&roster?.matches(nativeRoute176.entry,tag))morningEntry=nativeRoute176.entry;
-    if(tag==='ugday'&&sameRoute(morningEntry)&&roster?.matches(morningEntry,tag)&&!Cache.byKey[key]){
+    const morningEntry=tag==='ugday'&&roster&&!Cache.byKey[key]&&[nativeRoute176,morningRoute689].find(r=>
+      r&&r.version===codeVer&&r.day===roster?.day&&r.owner&&r.owner===PCP.ugOwner(snap)&&
+      !r.entry?.res?.budgetLimited&&!r.entry?.res?.over&&!r.entry?.res?.none&&Array.isArray(r.entry?.res?.route)&&
+      r.entry.res.route.length===roster.runs&&sameRoute(r.entry)&&roster.matches(r.entry,tag))?.entry;
+    if(morningEntry){
       // A morning route can seed a full plan, but lacks training and alternate zones.
       if(job.routeOnly||morningEntry.res.train)Cache.byKey[key]={...morningEntry,at:Date.now()};
       else if(morningEntry.res.route){
         Cache.byKey[key]={...morningEntry,at:Date.now(),partial:true};
         Cache.byTag[tag]=key;Cache.rev=(Cache.rev||0)+1;
       }
-      morningEntry=null;
     }
     if(job.k==='boss'&&job.noUps&&!Cache.byKey[key]){
       const idleBoss=matchIdleBoss579(tag,snap,codeVer,job.mode575||null);

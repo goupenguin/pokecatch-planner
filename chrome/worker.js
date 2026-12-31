@@ -25,6 +25,7 @@ PCJ.MOBILE=false;
 // the former 50% duty-cycle delay. Atomics.wait is available only on devices
 // that allow shared memory; it never blocks the page thread.
 let RUN_MS=phone?8:40,SLEEP_MS=phone?20:2;let last=Date.now(),lastPost=0,calls=0,curTag='',curGen=0,cancelGen=0;
+let nightPaced689=false,nightWait689=0;
 PCJ.setCancel(()=>curGen<cancelGen);
 let stage=0,stageEnd=1,stageStart=0,estimate=1,started=0,routeStage689=null;
 const routeSteps689=['筛选队员','试排队伍','复核替补','比较出发顺序','比较换队','核对路线'];
@@ -48,7 +49,15 @@ PCC.tick=()=>{
     const fraction=stage+(stageEnd-stage)*work/(work+estimate);
     postMessage({t:'prog',tag:curTag,calls,fraction,elapsed:now-started,th:!!ia,gen:curGen});
   }
-  if(now-last>=RUN_MS){if(ia){try{Atomics.wait(ia,0,0,SLEEP_MS)}catch(e){swallowWorker('worker.sleep',e)}}last=Date.now()}
+  if(now-last>=RUN_MS){
+    if(ia)try{
+      // Measure work between yields, including slower-than-average battles.
+      // This sleep is on the disposable route worker, never the game thread.
+      Atomics.wait(ia,0,0,nightPaced689?9*(now-last):SLEEP_MS);
+      if(nightPaced689)nightWait689+=Date.now()-now;
+    }catch(e){ia=null;swallowWorker('worker.sleep',e)}
+    last=Date.now();
+  }
 };
 const OPT_FILES=new Set(['obtainable','ug-ult']);
 async function fetchJson(url,optional){
@@ -419,6 +428,8 @@ onmessage=async e=>{const m=e.data;if(!m)return;
       const priority=j.job.k==='ugPicker'||j.job.k==='story'||j.job.k==='ug'||j.job.k==='ugday'||j.job.k==='cur'||j.job.k==='ugult'||j.job.scope==='ug'||j.job.goal?.startsWith('ug:');
       RUN_MS=m.background?12:j.job.k==='ugPicker'?120:priority?32:phone?18:40;
       SLEEP_MS=m.background?5:priority?1:phone?2:1;
+      nightPaced689=!!(m.background&&j.job.k==='ugday'&&j.job.routeOnly&&j.job.planAt689);
+      nightWait689=0;
       const room=Math.max(1,(m.deadline||started+28500)-started-700);
       // Raid verification includes independent full replays. Share the same
       // overall deadline without treating those as cheap roster lookups.
@@ -433,7 +444,8 @@ onmessage=async e=>{const m=e.data;if(!m)return;
       let res;try{res=PCJ.run(j.job,snapshot,m.ver,frame212)}catch(err){res={err:String(err&&err.message||err)}}
       finally{PCC.ugRouteStage689=null}
       if(m.gen<cancelGen)break;
-      postMessage({t:'done',key:j.key,tag:j.tag,res,gen:m.gen,calls,elapsed:(self.performance?.now()??Date.now())-jobStart,th:!!ia})}
+      postMessage({t:'done',key:j.key,tag:j.tag,res,gen:m.gen,calls,elapsed:(self.performance?.now()??Date.now())-jobStart,th:!!ia,
+        ...(nightPaced689?{waited689:nightWait689}:{})})}
     postMessage({t:'idle',id:m.id,gen:m.gen})}catch(err){postMessage({t:'fail',id:m.id,err:String(err&&err.message||err)})}};
 
 // Use the bundled battle sandbox only for final story candidates, never for

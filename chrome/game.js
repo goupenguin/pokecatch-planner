@@ -9899,7 +9899,7 @@ function undergroundProgress(data){
   const names=NB;
   let species={};loadDataOnce('species').then(d=>{species=d.sp||{}}).catch(()=>{});
   const get=keys=>new Promise(resolve=>{try{let done=false;const finish=x=>{if(!done){done=true;resolve(x||{})}};const p=globalThis.browser?B.storage.local.get(keys):B.storage.local.get(keys,finish);if(p&&p.then)p.then(finish,()=>finish({}))}catch(_){resolve({})}});
-  let ugCalc=null,ugCalcSeen=false;
+  let ugCalc=null,ugCalcSeen=false,ugMorning689=null,ugReadDay689='';
   const ugInvest150=services611.view('under',cleanup588,(file='evtworker.js')=>createPCPWorker(file),B.runtime.getURL('data/'),id=>species[id]?.n||'#'+id);
   const ugCore565=s=>JSON.stringify([PCP.ugOwner(s),PCP.ugGoal(s),PCP.ugRuleStamp736(s),s?.under?.day,s?.under?.sent,s?.under?.seq,s?.under?.extra,Math.max(Number(s?.under?.best)||0,Number(s?.under?.top)||0),s?.under?.plateOpen,s?.under?.next,Object.keys(s?.under?.used||{}).filter(k=>s.under.used[k]).sort(),(s?.under?.slots||[]).map(x=>[x?.bay,x?.theme,x?.mons,x?.from||1,x?.end,x?.rc!=null]),s?.zoneTeam218,s?.candy?.run?.mons]);
   const ugActive=()=>!pureAFK&&document.getElementById('screen-underground')?.classList.contains('active');
@@ -10138,12 +10138,19 @@ function undergroundProgress(data){
   const routeItem418=(snap,roster)=>PCPIdle416.route418(snap,roster,ugSearch,local252(),B.runtime.getManifest().version);
   idleUnder418={
     kind:'under',
+    next({snap}){
+      if(!snap.under||bayTask||busy8||ticket8)return;
+      return PCPIdle416.nextRoute689(undergroundSnap106(snap),ugSearch,local252(),B.runtime.getManifest().version);
+    },
     prepare({snap}){
       if(!snap.under||bayTask||busy8||ticket8)return;
       const source=undergroundSnap106(snap);
       return routeItem418(source,PCP.ugRoster(source));
     },
     run(item,opts){
+      if(item.reset)return PCPIdle416.prepareRoute418(item,{...opts,accept:(entry,latest)=>{
+        ugMorning689=PCPIdle416.record418(latest,entry);
+      }});
       const cached=[ugCalc?.byKey?.[ugCalc?.byTag?.ugday],localDayPlan];
       return PCPIdle416.prepareRoute418(item,{...opts,cached,accept:entry=>{localDayPlan=entry}});
     }
@@ -10218,20 +10225,29 @@ function undergroundProgress(data){
     }catch(_){fail()}
   }
   function loadBays(){
-    if(ugLoading||ugCalcSeen)return;
+    const day=PCP.ugDate();
+    if(ugLoading||ugReadDay689===day)return;
     ugLoading=true;
-    get(['pcpCalcCache026','pcpRoute176v026']).then(data=>{
+    get(['pcpCalcCache026','pcpRoute176v026','pcpMorningUg026']).then(data=>{
+      ugReadDay689=day;
+      ugMorning689=data.pcpMorningUg026||ugMorning689;
       const route=data.pcpRoute176v026;
-      if(route&&saveSnapshot?.mons&&!localDayPlan){
+      if(route?.day===day&&saveSnapshot?.mons){
         const snap=undergroundSnap106(saveSnapshot),item=routeItem418(snap,PCP.ugRoster(snap));
-        if(item&&(route.key===item.key||route.basis===item.basis)&&PCPIdle416.usable418(item,route.entry))localDayPlan=route.entry;
+        const hit=PCPIdle416.savedRoute689(item,route);
+        if(hit&&!PCPIdle416.usable418(item,localDayPlan))localDayPlan=hit;
       }
       if(!ugCalcSeen)ugCalc=data.pcpCalcCache026;
       ugCalcSeen=true;ugLoading=false;
       if(ugActive())paint().catch(()=>{});
     });
   }
-  try{window.__pcpOnCh((c,a)=>{if(a!=='local')return;if(c.pcpCalcCache026){ugCalcSeen=true;ugCalc=c.pcpCalcCache026.newValue}if(c.pcpCalcCache026&&ugActive()&&!paused)paint().catch(()=>{})})}catch(err){swallow588('ug.audit',err)}
+  try{window.__pcpOnCh((c,a)=>{
+    if(a!=='local')return;
+    if(c.pcpMorningUg026)ugMorning689=c.pcpMorningUg026.newValue||null;
+    if(c.pcpCalcCache026){ugCalcSeen=true;ugCalc=c.pcpCalcCache026.newValue}
+    if((c.pcpCalcCache026||c.pcpMorningUg026&&ugMorning689?.day===PCP.ugDate())&&ugActive()&&!paused)paint().catch(()=>{});
+  })}catch(err){swallow588('ug.audit',err)}
   
   let ugRequested=false,ugExpanded=false,ugRouteSig='',focus161=null;
   const escUg=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -10866,6 +10882,10 @@ function undergroundProgress(data){
         r.team.every((u,idx)=>{const m=roster.byUid.get(String(u));return m&&JSON.stringify(ugStats514(m))===JSON.stringify(r.stats514?.[idx])}))?
       ugUnified568.planEntry570:null;
     let result=ready&&(candidate||(currentSearch(localDayPlan)&&roster.matches(localDayPlan,'ugday')&&(useFixed||!localDayPlan.res.fixedPlan252)?localDayPlan:cancelPlan570));
+    if(ready&&!result&&!ticket8&&!busy8&&ugMorning689?.day===roster.day){
+      const saved=PCPIdle416.savedRoute689(routeItem418(snap,roster),ugMorning689);
+      if(saved)result=localDayPlan=saved;
+    }
     let wave689=null;
     if(ready&&!ticket8&&ugUnified568?.manual689&&(!result||ugUnified568.manual689.wave)){
       const prior=ugUnified568,{entry}=prior.manual689;
@@ -10894,7 +10914,7 @@ function undergroundProgress(data){
     // Wait for native idle bays and confirmed saves, never dispatch in paint().
     const last164=ready&&roster.current&&roster.runs<=2&&!!document.querySelector('#ug-root .ug-bay.idle');
     if(!(ugRequested||last164)||!ready||result||ticket8||busy8||pickerOpen560)cancelBays();
-    else if(ugCalcSeen){
+    else if(ugCalcSeen&&!ugLoading){
       const item=routeItem418(snap,roster);
       if(!item)cancelBays();
       else if(bayTask?.basis!==item.basis)calculateBays(item);
@@ -24771,7 +24791,10 @@ const now=Date.now();
     const {create}=globalThis.PCPIdle416,view=globalThis.PCGraduateView;
     const store=B.storage.local,url=B.runtime.getURL('data/'),makeWorker=file=>createPCPWorker(file);
     const resume={};
-    const night=!!(view.warmNight689&&globalThis.PCF?.TYPES&&typeof CompressionStream==='function'&&typeof DecompressionStream==='function');
+    const cardsNight689=!!(view.warmNight689&&globalThis.PCF?.TYPES&&typeof CompressionStream==='function'&&typeof DecompressionStream==='function');
+    const towerNight689=!!(globalThis.PCT?.report418&&PCPIdle416.nextTower689);
+    const routeNight689=typeof idleUnder418!=='undefined'&&!!idleUnder418?.next;
+    const night=cardsNight689||towerNight689||routeNight689;
     const rest689=15*60000,window689=9*3600000;
     let nextReset689=0;
     const due689=(now,idle)=>{
@@ -24779,6 +24802,11 @@ const now=Date.now();
       if(nextReset689<=now||nextReset689-now>25*3600000)nextReset689=PCP.resetAt479(now);
       return now>=nextReset689-window689;
     };
+    // Paris has already rolled over at 06:00/07:00 Beijing. A suspended
+    // Android tab may still have time to finish the tower before 08:00.
+    const towerTail689=now=>towerNight689&&now%86400000>=22*3600000;
+    const nightDue689=(now,idle)=>due689(now,idle)||idle>=rest689&&towerTail689(now);
+    const wake689=(now,idle)=>Math.max(now+Math.max(0,rest689-idle),towerTail689(now)?now:PCP.resetAt479(now)-window689);
     let away=false,battery=null,selection=0,idlePassDoneAt583=0,idlePassDay583='';
     let nextPass707=0,passSeed707=null;
     function clearPass(){
@@ -24803,17 +24831,17 @@ const now=Date.now();
         clearPass();
       }
       const afk560=typeof pureAFK!=='undefined'?pureAFK:saving110();
-      if(document.hidden&&night&&!due689(Date.now(),idleMs)){
-        nextPass707=Math.max(Date.now()+Math.max(0,rest689-idleMs),PCP.resetAt479(Date.now())-window689);
+      if(night&&(document.hidden||nightDue689(Date.now(),rest689))&&!nightDue689(Date.now(),idleMs)){
+        nextPass707=wake689(Date.now(),idleMs);
         return false;
       }
-      if(away||document.hidden&&!due689(Date.now(),idleMs)||paused||afk560||tabOwner.blocked||(panelActive&&idleMs<10*60*1000)||towerBusy||
+      if(away||document.hidden&&!nightDue689(Date.now(),idleMs)||paused||afk560||tabOwner.blocked||(panelActive&&idleMs<10*60*1000)||towerBusy||
          // While actively using the panel (<10m idle), defer; after >=10m untouched,
          // silently precompute even if the floating panel remains open.
          wildFastTimer||roamBusy222||AUTO.who&&AUTO.who!=='hunt'&&AUTO.until>Date.now()||conflict103()||
          typeof priorityEncounter723==='function'&&priorityEncounter723(Date.now())||
           document.querySelector('#evt-pick.open,#modal-root.open,#screen-casino.active,#screen-raid.active .rh-pn[data-pn]')||
-          !due689(Date.now(),idleMs)&&document.querySelector('#screen-underground.active'))return false;
+          !nightDue689(Date.now(),idleMs)&&document.querySelector('#screen-underground.active'))return false;
       const bat=readBattery220();
       bindPower(bat);
       return !pendingBattery489&&(!bat||bat.charging||bat.level>.25);
@@ -24823,9 +24851,9 @@ const now=Date.now();
       if(!owner||!s.mons?.length||s.lockOnly||s.rst?.battleShiny||s.rst?.raidBattle||s.linkSide==='to')return;
       const cycle=owner+'|'+dayL();
       if(resume.cycle!==cycle){resume.cycle=cycle;resume.candy=resume.night=null}
-      const nightReady=due689(Date.now(),idleMs);
-      return {cycle,snap:s,program:program8(),info:DAY,selection,nightReady,
-        nightOnly:document.hidden||nightReady&&!!document.querySelector('#screen-underground.active')};
+      const now=Date.now(),nightReady=due689(now,idleMs),towerReady=nightDue689(now,idleMs);
+      return {cycle,snap:s,program:program8(),info:DAY,selection,nightReady,towerReady,
+        nightOnly:document.hidden||nightReady||towerReady&&!!document.querySelector('#screen-underground.active')};
     }
     const jobs=['bloc','candy'].map(kind=>({
       kind,
@@ -24886,7 +24914,7 @@ const now=Date.now();
       kind:'market',prepare:({snap})=>PCPIdle416.marketIdle577(snap,saveRaw,marketStamp578(snap)),
       run:(item,signal,valid)=>PCPIdle416.prepareMarketIdle577(item,{store,makeWorker,valid,signal})
     });
-    if(night)jobs.push({
+    if(cardsNight689)jobs.push({
       kind:'night',overnight:true,
       prepare:state=>state.nightReady?view.nightItem689(state.snap):null,
       async run(item,signal,valid){
@@ -24894,6 +24922,17 @@ const now=Date.now();
         if(!valid())return false;
         return view.warmNight689(item,{store,url,makeWorker,signal,valid,resume,bosses});
       }
+    });
+    if(routeNight689)jobs.push({
+      kind:'next-under',overnight:true,
+      prepare:state=>state.nightReady?idleUnder418.next(state):null,
+      run:(item,signal,valid)=>idleUnder418.run(item,{store,makeWorker,url,signal,valid})
+    });
+    if(towerNight689)jobs.push({
+      kind:'next-tower',overnight:true,
+      prepare:state=>state.towerReady?PCPIdle416.nextTower689(state.snap,B.runtime.getManifest().version):null,
+      run:(item,signal,valid)=>PCPIdle416.prepareTower418(item,{store,makeWorker,url,signal,valid,
+        plans:PLAN,idle:towerIdle418,accept:report=>{towerIdle418=report}})
     });
     if(typeof view.precomputeDeep679==='function')jobs.push({
       kind:'candy-deep',
@@ -24908,6 +24947,7 @@ const now=Date.now();
       run:({job,preparedSig},signal,valid)=>view.precomputeDeep679(job,{preparedSig,plans:PLAN,store,url,makeWorker,signal,valid})
     });
     const root=document.documentElement;
+    let working689='';
     function notify(status,kind,idleMs=0){
       if(dead())return;
       if(status==='idle'){
@@ -24921,12 +24961,19 @@ const now=Date.now();
       }else if(status==='active')clearPass();
       if(status==='active'||status==='stop')delete root.dataset.pcpIdle;
       else root.dataset.pcpIdle=status==='start'?kind:status==='idle'?'ready':status+'-'+kind;
-      if((status==='done'||status==='hit'||status==='idle')&&typeof store?.set==='function'){
+      const stopped=status==='active'||status==='stop';
+      if((!stopped||working689)&&typeof store?.set==='function'){
         try{
           const st=idleQueue416?.state?.();
-          store.set({pcpIdleStatus575:{at:Date.now(),status,kind:kind||'',done:st?.finished||[],total:jobs.length}});
+          const finished=st?.finished||[],pending=st?.pending||[];
+          // The set of eligible jobs is only known at the end of the pass.
+          // Never count every registered module as a task for this player.
+          const total=status==='idle'?finished.length+pending.length:null;
+          store.set({pcpIdleStatus575:{at:Date.now(),status:status==='start'?'running':stopped?'paused':status,
+            kind:kind||working689,done:finished,total}})?.catch?.(err=>swallow588('idle.store',err));
         }catch(err){swallow588('idle.store',err)}
       }
+      working689=status==='start'?kind:'';
     }
     function changed(e){
       if(dead()){idleQueue416.stop();return}
@@ -24955,11 +25002,11 @@ const now=Date.now();
       else{
         if(night){
           clearPass();
-          if(!document.hidden)readToday689();
+          if(!document.hidden&&cardsNight689)readToday689();
         }
         if(document.hidden&&night){
           idleQueue416.suspend();
-          nextPass707=Math.max(Date.now()+rest689,PCP.resetAt479(Date.now())-window689);
+          nextPass707=wake689(Date.now(),0);
         }
         idleQueue416.input();
       }

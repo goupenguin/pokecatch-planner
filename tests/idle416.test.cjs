@@ -28,6 +28,16 @@ function clock(){
 async function main(){
   assert.equal(AFTER,300000);
   {
+    const c=clock(),runs=[],events=[],s={cycle:'test',snap:{},nightOnly:true};
+    const q=create({...c,allow:()=>true,snapshot:()=>s,notify:e=>events.push(e),jobs:[
+      {kind:'night',overnight:true,prepare:()=>({key:'today+1',reset:8*3600000}),run(){runs.push('fail');throw Error('offline')}},
+      {kind:'next-under',overnight:true,prepare:()=>({key:'ug',reset:8*3600000}),run(){runs.push('ok');return true}}
+    ]});
+    await c.advance(AFTER*2-1);assert.deepEqual(runs,['fail','ok']);assert(!events.includes('idle'));
+    await c.advance(901);assert.deepEqual(runs,['fail','ok','fail']);assert.equal(events.at(-1),'idle');
+    assert.deepEqual(q.state().pending,['night']);q.stop();
+  }
+  {
   const c=clock(),s={cycle:'owner|day',snap:{},selection:'a'};
   let scans=0,done=0;
   const batch=create({...c,allow:()=>true,snapshot:()=>s,jobs:[
@@ -51,7 +61,8 @@ async function main(){
     mobile.input();assert(!ready&&cancelled===1);
     await c.advance(AFTER);ready();ready=null;
     await c.advance(2300);resume(true);await flush();
-    await c.advance(6899);assert(!ready);await c.advance(1);assert(ready);
+    // One 2.3s slice and a 20.7s rest give a 10% background duty cycle.
+    await c.advance(9*2300-1);assert(!ready);await c.advance(1);assert(ready);
     ok=false;mobile.changed();assert(!ready&&cancelled===2);
     ok=true;await c.advance(60000);ready();assert.deepEqual(events,['first','second']);
     resume(true);await flush();mobile.stop();assert.equal(c.count(),0);

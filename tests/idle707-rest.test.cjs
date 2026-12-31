@@ -112,6 +112,12 @@ async function complete(q){
   }
   console.log('PASS day rollover interruption, suspended account switch, battery and same-day cache');
   if(!game.includes('nightItem689'))return;
+  {
+    const s=make('2026-12-30T23:10:00',true);
+    await s.advance(15*min-1);assert.deepEqual(s.runs,[]);
+    await s.advance(1);assert.deepEqual(s.runs,['next1'],'skip expiring jobs before the night window');
+    s.events.pagehide();
+  }
   for(const [start,delay] of [['2026-12-30T20:00:00',2*h],['2026-07-06T20:00:00',h],['2026-12-30T23:00:00',15*min]]){
     const s=make(start,true);
     s.ctx.document.hidden=true;s.events.visibilitychange();
