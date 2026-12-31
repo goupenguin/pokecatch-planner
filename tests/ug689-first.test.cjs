@@ -21,7 +21,7 @@ function fixture(k,modern){
       next:['ossuary','meteor','flooded','ancient']},ugGoal:'mega',ugSearch:'standard',ugStart:150,localUnder689:true};
 }
 function run(code,snap,id){
-  const metrics=global.first689={xp:0,threshold:0,rank:0,fights:0};
+  const metrics=global.first689={xp:0,threshold:0,rank:0,fights:0,costs:0};
   const hook=(at,add)=>{
     assert.equal(code.split(at).length,2,at);
     code=code.replace(at,()=>at+add);
@@ -30,6 +30,7 @@ function run(code,snap,id){
   hook('const candyCost=(level,rank,rules)=>','void(++first689.threshold)||');
   hook('const ap=src===1?a.atk*.75:a.atk,as=src===2?a.spa*.75:a.spa;','first689.rank++;');
   hook('const fight=(fid,fLv,sf,index)=>{','first689.fights++;');
+  hook('const ratio=foeHits*df*invAhp;','first689.costs++;');
   vm.runInThisContext(code,{filename:'calc.js'});
   PCJ.setData(structuredClone(data));
   const start=performance.now(),result=PCJ.run({k:'ugday',routeOnly:true,fixed252:true},structuredClone(snap),id);
@@ -43,6 +44,34 @@ function run(code,snap,id){
 const code=read(require.resolve('../chrome/calc.js'));
 const ref=process.argv.includes('--compare')?require('node:child_process').execFileSync(
   'git',['show','74ec2332:chrome/calc.js'],{encoding:'utf8',windowsHide:true,maxBuffer:8<<20}):null;
+function grids(source){
+  vm.runInThisContext(source.replace('G.PCC=C;','C.gridForTest=grid;G.PCC=C;'),{filename:'calc.js'});
+  const d=structuredClone(data);
+  PCC.setData(d);
+  PCC.setTiers({client640:true});
+  const seen=new Set(),bytes=[];
+  for(const id of [132,150,184,389,493,647,721]){
+    for(const [cave,{wild,guards}] of Object.entries(d.ug.biomes)){
+      const n=wild.length+guards.length;
+      // Request alternating bands, then all rows. A guard and an ordinary
+      // foe of the same species must remain distinct, including after a hit.
+      for(const mask of [3<<4,3,3<<8,-1]){
+        const g=PCC.gridForTest(cave,id,mask);
+        for(let i=0;i<d.ug.Q.length;i++)if(mask&(1<<i)){
+          const row=g.bands?Float32Array.from(g.index,k=>g.bands[i][k]):g.subarray(i*n,(i+1)*n);
+          assert.equal(row.length,n);assert(row.every(Number.isFinite));
+          bytes.push(Buffer.from(row.buffer,row.byteOffset,row.byteLength));
+          if(g.bands)seen.add(g.bands[i]);
+        }
+      }
+    }
+  }
+  if(seen.size)assert.equal(seen.size,7*d.ug.Q.length);
+  return require('node:crypto').createHash('sha256').update(Buffer.concat(bytes)).digest('hex');
+}
+const gridHash=grids(code);
+if(ref)assert.equal(gridHash,grids(ref));
+console.log('PASS UG689-X partial and full grids',gridHash);
 for(const [k,modern] of [[0,true],[1,true],[2,false]]){
   const s=fixture(k,modern),old=ref&&run(ref,s,'control'+k),current=run(code,s,'current'+k);
   if(old){
@@ -50,7 +79,10 @@ for(const [k,modern] of [[0,true],[1,true],[2,false]]){
     assert.equal(current.metrics.fights,old.metrics.fights);
     assert(current.metrics.xp<old.metrics.xp/10);
     assert(current.metrics.threshold<old.metrics.threshold/10);
-    if(modern)assert(current.metrics.rank<old.metrics.rank);
+    if(modern){
+      assert(current.metrics.rank<old.metrics.rank);
+      assert(current.metrics.costs<old.metrics.costs);
+    }
   }
   assert(current.metrics.xp>0&&current.metrics.threshold>0);
 }

@@ -781,57 +781,53 @@ function synthBiome562(b){
       for(const id of cave.guards)synthRows689.set('g'+id,null);
     }
     let i=0;
-    for(const k of synthRows689.keys())synthRows689.set(k,{offset:3*i++,row:null});
+    for(const k of synthRows689.keys())synthRows689.set(k,{index:i++,row:null});
   }
   const foes=[...B.wild,...B.guards],nO=foes.length,gMult=R?.GUARD_MULT||2,fDmg=R?.FOE_DAMAGE||0.8;
-  const rows=new Array(nO);
+  const rows=new Array(nO),index=new Uint32Array(nO);
   for(let o=0;o<nO;o++){
     const fid=foes[o],fSp=D.bloc.sp[fid];
-    if(!fSp){rows[o]=null;continue}
     const shared=synthRows689.get((o>=B.wild.length?'g':'w')+fid);
+    index[o]=shared.index;
+    if(!fSp){rows[o]=null;continue}
     if(shared.row){rows[o]=shared.row;continue}
     const sf=o>=B.wild.length?gMult:1,fb=fSp[0],fTy=fSp[1];
     const hp=Math.floor((2*fb[0]+110)*sf),atk=Math.floor((2*fb[1]+5)*sf),def=Math.floor((2*fb[2]+5)*sf),
       spa=Math.floor((2*fb[3]+5)*sf),spd=Math.floor((2*fb[4]+5)*sf),spe=Math.floor((2*fb[5]+5)*sf);
     const fm=pruneSynthMoves568(D.moves.learn[fid]||[],fTy,atk,spa,mvs,tc);
-    rows[o]=shared.row={fid,atk,invDef:1/Math.max(1,def),invSpd:1/Math.max(1,spd),eff:tc.against(fTy),offset:shared.offset,
+    rows[o]=shared.row={fid,atk,invDef:1/Math.max(1,def),invSpd:1/Math.max(1,spd),eff:tc.against(fTy),
       fMaxHp:Math.max(1,Math.floor(hp*2.5*1.1)),fSpe:spe,fm,fDmg};
   }
-  bc={ug:D.ug,bloc:D.bloc,nO,rows,tc};
+  bc={ug:D.ug,bloc:D.bloc,nO,rows,index,tc};
   synthBiomeCache562.set(b,bc);
   return bc;
 }
 function synthGrid562(b,id,mask,out){
   const Q=D.ug?.Q,sp=D.bloc?.sp?.[id],bc=synthBiome562(b);
   if(!bc||!Q||!sp)return null;
-  const nO=bc.nO,nQ=Q.length,rows=bc.rows,tc=bc.tc;
-  let atkRec=synthAtkCache568.get(id);
+  const {nO,rows,index,tc}=bc,nQ=Q.length;
+  let atkRec=out?.source||synthAtkCache568.get(id);
   if(!atkRec||atkRec.bloc!==D.bloc||atkRec.moves!==D.moves){
     const aBase=sp[0],aTy=sp[1];
     const hp=Math.floor(2*aBase[0]+110),atk=Math.floor(2*aBase[1]+5),def=Math.floor(2*aBase[2]+5),
       spa=Math.floor(2*aBase[3]+5),spd=Math.floor(2*aBase[4]+5),spe=Math.floor(2*aBase[5]+5);
     atkRec={bloc:D.bloc,moves:D.moves,aMaxHp0:Math.floor(hp*2.5*1.1),atk,invDef:1/Math.max(1,def),
       invSpd:1/Math.max(1,spd),spe,eff:tc.against(aTy),am:pruneSynthMoves568(D.moves.learn[id]||[],aTy,atk,spa,D.moves.mv,tc),
-      pairs:new Float64Array(3*synthRows689.size)};
+      pairs:new Float64Array(3*synthRows689.size),bands:[],filled:new Uint32Array(synthRows689.size)};
     if(synthAtkCache568.size>2048)synthAtkCache568.clear();
     synthAtkCache568.set(id,atkRec);
   }
-  const {aMaxHp0,atk:aAtk0,invDef:aInvDef,invSpd:aInvSpd,spe:aSpe0,eff:ae,am,pairs}=atkRec;
-  // The shortlist usually needs only two neighboring strength rows. Keep
-  // the same Float32 rounding as a complete grid and fill gaps on demand.
-  out??=new Float32Array(nQ*nO);
-  const {da:baseDa,acc:baseAcc,df:baseDf,hp:baseFhp,spe:baseFspe}=bc.scratch??={
-    da:new Float64Array(nO),acc:new Float64Array(nO),df:new Float64Array(nO),hp:new Float64Array(nO),spe:new Float64Array(nO)};
+  const {aMaxHp0,atk:aAtk0,invDef:aInvDef,invSpd:aInvSpd,spe:aSpe0,eff:ae,am,pairs,bands,filled}=atkRec;
+  // A wild opponent and a guard have distinct indices. The same role in
+  // two caves has identical costs, but the caves can order it differently.
+  // Keep the original Float32 rounding and a separate mask (zero is valid).
+  out??={source:atkRec,bands,index,filled689:0};
   const critAvg=0.925*(1+0.5/24);
   for(let o=0;o<nO;o++){
-    const row=rows[o];
-    if(!row){baseDa[o]=1;baseAcc[o]=1;baseDf[o]=1;baseFhp[o]=aMaxHp0;baseFspe[o]=aSpe0;continue}
-    const {atk:fAtk,invDef:fInvDef,invSpd:fInvSpd,eff:fe,fMaxHp,fSpe,fm,fDmg,offset}=row;
-    baseFhp[o]=fMaxHp;baseFspe[o]=fSpe;
-    if(pairs[offset]){
-      baseDa[o]=pairs[offset];baseAcc[o]=pairs[offset+1];baseDf[o]=pairs[offset+2];
-      continue;
-    }
+    const offset=index[o]*3,row=rows[o];
+    if(pairs[offset])continue;
+    if(!row){pairs[offset]=pairs[offset+1]=pairs[offset+2]=1;continue}
+    const {atk:fAtk,invDef:fInvDef,invSpd:fInvSpd,eff:fe,fm,fDmg}=row;
     let bestA=0,accA=100;
     const isDitto=id===132&&row.fid!==132,srcA=isDitto?fm:am;
     for(let i=0;i<srcA.length;i++){
@@ -851,21 +847,26 @@ function synthGrid562(b,id,mask,out){
       if(sc>bestF)bestF=sc;
     }
     if(!bestF)bestF=((42*fAtk*aInvDef)+2)*0.98;
-    baseDa[o]=pairs[offset]=Math.max(1,bestA*critAvg);baseAcc[o]=pairs[offset+1]=accA*0.01;
-    baseDf[o]=pairs[offset+2]=Math.max(0.5,bestF*critAvg*fDmg);
+    pairs[offset]=Math.max(1,bestA*critAvg);pairs[offset+1]=accA*0.01;
+    pairs[offset+2]=Math.max(0.5,bestF*critAvg*fDmg);
   }
   for(let q=0;q<nQ;q++){
     if(!(mask&(1<<q)))continue;
-    const r=Q[q],invR=1/r,aHp=Math.max(1,aMaxHp0*r),invAhp=1/aHp,aSpe=aSpe0*r,off=q*nO;
+    const r=Q[q],invR=1/r,aHp=Math.max(1,aMaxHp0*r),invAhp=1/aHp,aSpe=aSpe0*r;
+    const band=bands[q]??=new Float32Array(filled.length),bit=1<<q;
     for(let o=0;o<nO;o++){
-      const da=baseDa[o]*r,df=baseDf[o]*invR,acc=baseAcc[o];
-      const rawTurns=baseFhp[o]/(da>1?da:1);
+      const ix=index[o];
+      if(filled[ix]&bit)continue;
+      const offset=ix*3,row=rows[o],fSpe=row?row.fSpe:aSpe0;
+      const da=pairs[offset]*r,df=pairs[offset+2]*invR,acc=pairs[offset+1];
+      const rawTurns=(row?row.fMaxHp:aMaxHp0)/(da>1?da:1);
       let foeHits;
-      if(aSpe>baseFspe[o])foeHits=rawTurns<=0.85?Math.max(0,(1-acc)*0.85):Math.max(0,rawTurns-0.75)+(1-acc);
-      else if(aSpe<baseFspe[o])foeHits=Math.max(1,rawTurns+0.25)+(1-acc);
+      if(aSpe>fSpe)foeHits=rawTurns<=0.85?Math.max(0,(1-acc)*0.85):Math.max(0,rawTurns-0.75)+(1-acc);
+      else if(aSpe<fSpe)foeHits=Math.max(1,rawTurns+0.25)+(1-acc);
       else foeHits=Math.max(0.5,rawTurns-0.25)+(1-acc);
       const ratio=foeHits*df*invAhp;
-      out[off+o]=Math.log(ratio<1e-4?1e-4:ratio>25?25:ratio);
+      band[ix]=Math.log(ratio<1e-4?1e-4:ratio>25?25:ratio);
+      filled[ix]|=bit;
     }
   }
   out.filled689=(out.filled689||0)|mask;
@@ -894,6 +895,9 @@ const LQ=()=>{if(LQd!==D.ug){LQd=D.ug;LQc=D.ug.Q.map(Math.log);LQinv=new Float64
 // 花费表按 log(战力/对手)线性插值；x 直接传 log 值，省掉每次再算 log
 function costX(g,nO,o,x,lq){const n=lq.length;let i=0;if(x<=lq[0])i=0;else if(x>=lq[n-1])i=n-2;else{i=1;while(i<n-2&&x>lq[i+1])i++;if(x<=lq[1])i=0}
   let t=LQinv?(x-lq[i])*LQinv[i]:(x-lq[i])/(lq[i+1]-lq[i]);if(t<0)t=0;else if(t>1)t=1;
+  if(g.bands){
+    const k=g.index[o],a=g.bands[i][k],b=g.bands[i+1][k];return Math.exp(a+(b-a)*t);
+  }
   const a=g[i*nO+o],b=g[(i+1)*nO+o];return Math.exp(a+(b-a)*t)}
 
 // P-22: O(1) 闭式分段求值；可计价道具按游戏源码 SELL.RATE=0.25 与 SELL.VALUE 折算售价（避免用买价高估 4 倍）。
@@ -3049,8 +3053,15 @@ C.ugPool=(b,mons,sh,top=18,bestByUid=null,workspace=null)=>{
     let u=ugPoolMemo.get(pk);
     if(u===undefined){
       let s=0;
-      const offset=q*nO;
-      for(let oi=offset;oi<offset+nO;oi++)s+=Math.exp(g[oi]+(g[oi+nO]-g[oi])*t)*cm;
+      if(g.bands){
+        const lo=g.bands[q],hi=g.bands[q+1],idx=g.index;
+        for(let oi=0;oi<nO;oi++){
+          const k=idx[oi];s+=Math.exp(lo[k]+(hi[k]-lo[k])*t)*cm;
+        }
+      }else{
+        const offset=q*nO;
+        for(let oi=offset;oi<offset+nO;oi++)s+=Math.exp(g[oi]+(g[oi+nO]-g[oi])*t)*cm;
+      }
       u=s*invO;if(ugPoolMemo.size>=8192)ugPoolMemo.clear();ugPoolMemo.set(pk,u);
     }
     // A score belongs to a biome, never to the shared monster snapshot.
