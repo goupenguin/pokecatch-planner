@@ -30,6 +30,21 @@ const render=app.slice(app.indexOf('async function showPubBanner'),app.indexOf('
       });
       await page.screenshot({path:'dist/ff682/'+engine+'-'+width+'.png'});
       assert.ok(check.every(Boolean),JSON.stringify(check));
+      const compact=await page.evaluate(async()=>{
+        const box=document.getElementById('pubbanner'),d=box.querySelector('details');
+        d.querySelector('summary').click();
+        await showPubBanner();
+        const stable=d.open&&box.contains(d)&&d.innerText.includes('从文件安装');
+        browser.storage.local.get=async()=>({pcpPubError:true,pcpPubErrorReason:'network'});
+        await showPubBanner();
+        const retry=box.querySelector('#retry-pub431'),bounds=retry.getBoundingClientRect();
+        const canRetry=retry===document.elementFromPoint(bounds.left+8,bounds.top+12);
+        retry.disabled=true;retry.textContent='重试中…';
+        await showPubBanner();
+        return [stable,canRetry,!retry.disabled,retry.textContent==='立即重试',
+          box.clientHeight<=52,box.scrollWidth<=box.clientWidth,box.textContent.includes('5分钟后重试')];
+      });
+      assert.ok(compact.every(Boolean),JSON.stringify(compact));
       await page.close();console.log('PASS FF682',engine,width,height);
     }
   }finally{await browser.close()}

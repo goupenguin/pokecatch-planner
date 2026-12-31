@@ -289,10 +289,20 @@ header{position:sticky;top:0;z-index:40}
 header{background:linear-gradient(180deg,#1b2036,#141726)!important}
 #tabs{background:#1a1f33!important}
 #pubbanner{width:100%;min-width:0;overflow-wrap:anywhere}
-#pubbanner .pubban{font:500 13px/1.45 var(--ui,sans-serif);text-align:left;padding:6px 10px}
+#pubbanner .pubban{
+  display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;padding:2px 8px;margin-top:2px;
+  font:500 13px/1.4 var(--ui,sans-serif);text-align:left;border:1px solid #6c5d35;
+  border-radius:10px;background:#2b2925;color:#ffdf91
+}
+#pubbanner .pubban>span{flex:1 1 auto}
+#pubbanner .pubban details>summary{align-content:center;min-height:40px;cursor:pointer;font-weight:650}
+#pubbanner .pubban details[open]{flex:1 0 100%;max-height:min(160px,29dvh);overflow:auto;overscroll-behavior:contain}
+#pubbanner .pubban details[open]>summary{position:sticky;top:0;background:#2b2925}
+#pubbanner .pubban.pub-retry767{flex-wrap:nowrap;background:#1d2c41;border-color:#384c67;color:#d1e2f9}
+#pubbanner .pub-retry767>span{min-width:0;line-height:1.35}
+#pubbanner #retry-pub431{flex:none;min-height:40px;padding:3px 9px;color:#a0f2e2;background:transparent}
 #pubbanner .pubban small{display:block;color:#ffe9a6;font-size:12px}
 #pubbanner button,#pubbanner a{display:inline-flex;align-items:center;min-height:32px;padding:2px 5px;font:700 13px/1.35 var(--ui,sans-serif)}
-.pubban{margin:6px 0 0;padding:8px 12px;border-radius:10px;border:2px solid #ffcb0577;background:#2a2410;color:#ffe9a6;font-size:14px;line-height:1.45}
 .pubban a{color:#7ec8ff;font-weight:700}
 
 .slot.swapin{outline:2px solid #6ab0ff}
@@ -2784,6 +2794,14 @@ html[data-skin=native] body #main :is(input,select):focus-visible{outline:2px so
 #main .aid767 small{display:block;color:var(--muted);font-weight:400;font-size:12px}
 #main .aid767 img.spr{width:30px;height:30px;object-fit:contain}
 #main .pen-level767{color:var(--muted);font-size:12px;line-height:1.6}
+@media(max-height:580px) and (max-width:620px){
+  html[data-fit] body #tabs{padding-block:1px 3px}
+  html[data-fit] body #tabs .subtabs[data-group86]{padding-block:2px 0}
+  html[data-skin=native] body #main[data-page]>.next105{padding-block:7px;margin-block:1px 5px}
+  #main .pen-overview767 .pcp-clutch767{padding:9px 11px}
+  #main .pen-overview767 .pcp-clutch767 .nest-units767{margin-block:6px}
+  #main .pen-overview767 .pcp-clutch767 .nest-egg767{padding-block:7px}
+}
 #main .pen-now767>h3{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;border-top:1px solid var(--line);padding-top:11px}
 #main .pen-now767>h3 small{color:var(--muted);font-weight:500;font-size:13px}
 #main .pen-times767 [data-egg-end]{font-weight:700;font-variant-numeric:tabular-nums}
