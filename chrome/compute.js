@@ -2160,12 +2160,16 @@ function dispatchDay(snap,roster,shiny,fixed=false,planAt689,lifetime){
     return {number,bay,wave,b,odds,copyNotes:row.copyNotes,...(row.fixedChoice?{fixed252:row.fixedChoice.known||undefined,conditional252:{seq:row.fixedChoice.seq,value:row.fixedChoice.value,floor:row.fixedChoice.floor,seconds:row.fixedChoice.seconds,geo:row.fixedChoice.geo}}:{}),alternative,direct:result.direct,legend:result.legend,mega:result.mega,team:team.map(mon=>mon.u),floor:result.floor,koFloor,range:result.range,...result.stats308,expectedGeodes:result.expectedGeodes,value:result.mean,start:result.start,seconds,cleared};
   };
   if(!fixedComplete)report?.(4);
-  const route=best.map((r,i)=>evaluate(r,i,!(rounds&&!fixedComplete)));
+  // A partial roster cannot enter the all-day exchange search. Finish
+  // today's known trios here, even if there are no loan cards to compare.
+  const screenOnly=rounds&&!fixedComplete;
+  const refineDay=screenOnly&&best.length&&best.every(r=>r.team.length===3)&&!late();
+  const route=best.map((r,i)=>evaluate(r,i,!screenOnly||!refineDay&&!r.wave&&!!r.b&&r.team.length===3));
   if(fixedComplete||route.length>=2&&route[0]?.fixed252&&route[1]?.fixed252){
     const n=linkLoot499(snap,route,(r,loot)=>reward218(payout(r.floor,r.start),r.floor,loot));
     if(n)search.chained499=n;
   }
-  if(rounds&&!fixedComplete&&best.length&&best.every(r=>r.team.length===3)&&!late()){
+  if(refineDay&&!late()){
     search.before=sum(route);
     const screen=r=>score(r,r.team,r.b?8:4,r.start,83).value;
     const validate=r=>score(r,r.team,r.b?16:8,r.start,101).value;
@@ -2320,6 +2324,10 @@ function dispatchDay(snap,roster,shiny,fixed=false,planAt689,lifetime){
       const second=i===j?0:scoreExact(rows[j],rows[i].team,12,rows[j].start,5,false).mean-route[j].value;
       return {value:sum(route)-route[i].value+first.mean+second,miss:0};
     });
+  }else if(refineDay){
+    // If the budget ran out during screening, keep its chosen starts.
+    for(const [i,r] of best.entries())if(!r.wave&&r.b&&!r.fixedChoice&&!route[i].range)
+      route[i]=evaluate(r,i,true,route[i].start);
   }
   report?.(5);
   backups762(route);

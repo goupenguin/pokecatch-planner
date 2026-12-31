@@ -97,14 +97,21 @@ async function setup(browser,width,kind){
    return open(id,opt);
  };
  document.addEventListener('pointerdown',e=>{if(!e.isTrusted&&e.target.closest('#evt-pick'))trace.edits++},true);
+ window.slow776={sentAt:0,countAtThird:-1};
+ if(kind==='stop'){
+   window.holdStop776=true;
+   const lock=()=>window.holdStop776&&S.under.sent===1&&document.querySelectorAll('#ug-root [data-ug-go]').forEach(b=>{b.disabled=true});
+   new MutationObserver(lock).observe(document.querySelector('#ug-root'),{childList:true,subtree:true});
+ }
  document.addEventListener('click',e=>{
    const go=e.target.closest('[data-ug-go]');if(!go||go.dataset.continue514)return;
    window.times514.push(performance.now());
    if(kind==='failed'&&window.times514.length===2){e.preventDefault();e.stopImmediatePropagation()}
    if(kind==='slow'&&window.times514.length===2){
      e.preventDefault();e.stopImmediatePropagation();
-     setTimeout(()=>{go.dataset.continue514='1';go.click()},1850);
+     setTimeout(()=>{go.dataset.continue514='1';go.click();window.slow776.sentAt=performance.now()},1850);
    }
+   if(kind==='slow'&&window.times514.length===3)window.slow776.countAtThird=S.under.sent;
  },true);
  return a.Underground.unlocked();
  },{kind,n});
@@ -239,7 +246,12 @@ async function setup(browser,width,kind){
   await q('[data-batch8=cancel]').tap();
  }
  if(['failed','stop','changed','used'].includes(kind)){
-  await page.locator('[data-batch8=cancel]').waitFor({state:'hidden',timeout:25500});
+  await page.locator('[data-batch8=cancel]').waitFor({state:'hidden',timeout:kind==='stop'?5000:25500});
+  if(kind==='stop'){
+   await page.evaluate(()=>{window.holdStop776=false;real440.Screens.underground.render()});
+   await page.waitForTimeout(150);
+   assert.match((await state()).txt,/已确认派出 1 队.*中断/);
+  }
   const clicks=await page.evaluate(()=>window.times514.length);
   assert.equal((await state()).count,kind==='failed'||kind==='stop'?1:0);
   assert.equal(clicks,kind==='failed'?2:kind==='stop'?1:0);
@@ -247,12 +259,18 @@ async function setup(browser,width,kind){
  }
  await page.waitForFunction(n=>real440.Game.S.under.sent===n,n,{timeout:24000});
  await page.waitForFunction(n=>document.querySelector('[data-pcp-batch8]')?.textContent.includes('已派出 '+n+' 队'),n);
- if(kind==='slow'){const times=await page.evaluate(()=>window.times514);assert.ok(times[2]-times[1]>2800)}
+ if(kind==='slow'){
+  const {times,slow}=await page.evaluate(()=>({times:window.times514,slow:window.slow776}));
+  assert.equal(times.length,n);
+  assert.equal(slow.countAtThird,2);
+  assert.ok(slow.sentAt>0&&times[2]>=slow.sentAt&&times[2]-times[1]>=1800,JSON.stringify({times,slow}));
+ }
  const after=await state();
  if(kind==='quota')for(const {bay,ids} of after.slots)assert.deepEqual(ids,before.selected['under:'+bay],'departed lineup must match the optimum');
  assert.equal(after.slots.filter(x=>x.fb===.15).length,wanted);
  assert.equal(after.slots.filter(x=>x.ids.some(i=>i.startsWith('f:'))).length,wanted);
  assert.deepEqual(after.blocked,[]);assert.deepEqual(errors,[]);
+ await page.waitForFunction(()=>real440.Game.S.under.slots.every(s=>receipts520['pcpUgPending'+s.bay]?.start===s.start),null,{timeout:5000});
  const receipts=await page.evaluate(()=>real440.Game.S.under.slots.map(s=>{
    const p=receipts520['pcpUgPending'+s.bay];
    return {bay:s.bay,friend:p?.loanBonus520,range:p?.range,checked:p?.start===s.start&&p?.end===s.end,
