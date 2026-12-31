@@ -15587,6 +15587,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       eventTeams:Object.fromEntries(Object.entries(snap.eventTeams||{}).map(([k,ids])=>[k,ids.map(anon)]))};
     if(snap.client640){
       view.client640=true;
+      if(snap.client641)view.client641=true;
       if(snap.world736)view.world736=snap.world736;
       if(snap.megaPick640)view.megaPick640=snap.megaPick640;
       if(snap.bossN!=null)view.bossN=snap.bossN;

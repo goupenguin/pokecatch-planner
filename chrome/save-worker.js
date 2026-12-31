@@ -794,6 +794,7 @@ self.onmessage=async event=>{
       const snapshot=identical?{...lastLockSnapshot,readAt:Date.now()}:PCP.lockSnapshot(state,stable?lastLockSnapshot:null);
       const modern=m.client640??!!(state.megaRaid?.pick||state.wb?.fight?.types||Number.isFinite(state.bossN));
       if(modern)snapshot.client640=true;else delete snapshot.client640;
+      if(modern&&m.client641)snapshot.client641=true;else delete snapshot.client641;
       lastLockSource=state;lastLockSnapshot=snapshot;slimSource174=rosterHash174=null;
       rosterPatch639=decodedPatch639=null;
       const {mons,dexCaught,dexLost,dexHere,dexNormal,...live}=snapshot;
@@ -819,7 +820,7 @@ self.onmessage=async event=>{
           cxTries:cx?{[z.id]:{tries:cx.tries,caught:cx.caught}}:{}};
       }
       self.postMessage({type:'result',id:m.id,why:m.why,identical,...(reuse?{lockRef:lockBase.id,snapshot:live}:{snapshot}),
-        save:{adv:state.adv,trainer:state.trainer,stats:state.stats,buffs:state.buffs,...counters}});
+        save:{adv:state.adv,trainer:state.trainer,stats:state.stats,buffs:state.buffs,...(snapshot.client641?{client641:true}:{}),...counters}});
       return;
     }
     lastLockSource=lastLockSnapshot=lockBase=null;
@@ -879,6 +880,7 @@ self.onmessage=async event=>{
     const z445=save.adv?.zone;
     if(snapshot.client640){
       pageSave.client640=true;pageSave.bossN=D0.bossN??0;
+      if(snapshot.client641)pageSave.client641=true;
       const edition=snapshot.world736?.n||D0.wb?.fight?.n;
       if(+z445?.id===493&&edition!=null&&D0.wb?.tryEd!==edition)
         pageSave.legTries={...pageSave.legTries,493:0};

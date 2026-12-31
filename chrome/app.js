@@ -860,7 +860,7 @@ function health74(){
     <p>近一分钟${esc(r.timing)} ≥100 ms 共 ${Number(r.count)} 次，最多保留 24 次。<button data-mode74="status">刷新</button></p>
     ${r.nativePerfRestartHint?'<p><b>🚀 原生零空转配置已同步</b>：刷新游戏页面后，后台闪光全页扫描与天气粒子循环将彻底归零。</p>':''}
     ${selfCheckLine558()}
-    <small>渲染模式与游戏加速开关已统一收归上方「⚡ 常用设置直达」。已处理 ${+r.lazyImgs||0} 张图、已作用域化 ${+r.scopedRules||0} 条样式、已跳过 ${+r.hud||0} 次重复绘制。锁闪和队伍校验照常运行，绝不修改存档或游戏时钟。</small></details>`;
+    <small>在「显示与性能」里调整渲染模式与游戏加速。已处理 ${+r.lazyImgs||0} 张图、已作用域化 ${+r.scopedRules||0} 条样式、已跳过 ${+r.hud||0} 次重复绘制。锁闪和队伍校验照常运行，绝不修改存档或游戏时钟。</small></details>`;
 }
 pcpAppBus588.on(document,'click',e=>{
   if(e.target.closest?.('[data-selfcheck558]')){
@@ -1321,7 +1321,7 @@ const guide96=[
   ['怎么用','手动练级页按当前存档比较地图和队伍，结果只供参考。需要实际开始时，请回到游戏页面手动操作。'],
   ['闪光预约','先在闪光页设置目标，预约会保留。重要目标会在 HUD 和首页提示。'],
   ['刷石排队','规划页列出缺石目标、预计路线和队伍。进入游戏后请手动切图、选队和开战。'],
-  ['首领规划','首领页按当前存档显示胜率、还需场次、预计时间，以及所有已算队伍的测速结果。']
+  ['首领规划','悬浮条显示还需多少场和预计耗时。首领页列出胜率和所有已算队伍的秒数，标出最快队伍。切图、选队和开战请在游戏里确认。']
 ];
 function manual96(){return '<details class="more-home" data-fold="guide96"><summary>手动练级与规划说明</summary></details>'}
 function guideBody163(){
@@ -1435,16 +1435,18 @@ function training162(active,p,c,now){
   trainingView165={s:SNAP,stamp,html};return html;
 }
 function custom163(){return '<p class="sub">长期挂机、睡前值守、8 小时和 24 小时轮班已移除。这里保留手动练级、闪光预约、刷石排队和游戏城入口。</p><div class="chips-row"><button type="button" class="chip" data-t="farm">手动练级与收益</button><button type="button" class="chip" data-t="wild">闪光预约</button><button type="button" class="chip" data-t="mega">刷石排队</button><button type="button" class="chip" data-t="casino">游戏城</button></div>'}
-function dashboard7(){
+function dashboard7(day){
   const owner=owner7(),legacy=owner&&owner===hostKey7?host7:null;
   if(owner&&Date.now()-requested7>30000){requested7=Date.now();talk7('status')}
   const stale=legacy?.on||legacy?.interrupted||legacy?.cycle166||legacy?.slots164;
-  return `<section class="v7-panel cockpit7 plannerHome782" aria-label="规划入口">
-    <div class="plannerHome782-head"><div><strong>现在做什么</strong><small>只读规划 · 时间按北京时间显示</small></div>${stale?'<span class="pill warn">旧挂机状态已停用</span>':''}</div>
+  const shown=new Set(day.actions.slice(0,3).map(a=>a.tab));
+  const links=[['farm','手动练级'],['bosses','传说首领']];
+  if(window.PCP_UI570?.dailyCockpit&&!day.eggs)links.unshift(['breed','饲育屋']);
+  return `<section class="v7-panel cockpit7 plannerHome782" aria-label="常用功能直达">
+    ${stale?'<span class="pill warn">旧挂机状态已停用</span>':''}
     ${warning71?'<p role="alert">'+esc(warning71)+'</p>':''}
-    <p class="sub">长期挂机、睡前值守、8 小时和 24 小时轮班已经删除。规划器只展示结果，不自动换队，也不开战。</p>
-    <div class="plannerHome782-actions"><button type="button" class="chip" data-t="farm">🌱 手动练级</button><button type="button" class="chip" data-t="wild">✨ 闪光预约</button><button type="button" class="chip" data-t="mega">💎 刷石排队</button><button type="button" class="chip" data-t="bosses">👑 首领规划</button><button type="button" class="chip" data-game2111>🎰 游戏城</button></div>
-    <div class="plannerHome782-grid"><div><b>HUD 会显示</b><span>首领还需多少场、按最近实测速度预计多久完成</span></div><div><b>规划页会列出</b><span>所有已算队伍的秒数，最快队伍会单独标记</span></div><div><b>实际操作</b><span>切图、选队、开战和老虎机都由你在游戏里确认</span></div></div>
+    <div class="plannerHome782-actions">${links.filter(([tab])=>!shown.has(tab)).map(([tab,label])=>
+      '<button type="button" class="chip" data-t="'+tab+'">'+label+'</button>').join('')}<button type="button" class="chip" data-game2111>游戏城</button></div>
     ${manual96()}
   </section>`;
 }
@@ -1842,7 +1844,7 @@ function home(){
   }
   const cockpit=`
     ${age>30?`<div class="warn" data-save-age435>上次更新于 ${ago(age)}，请检查同步</div>`:''}
-    ${dashboard7()}`;
+    ${dashboard7(agenda)}`;
   const agendaHtml=forecastCard();
   const cockpit570=window.PCP_UI570?.dailyCockpit?.(SNAP,D,{now,name:nm,ugCurrent:ugView().current,actions:agenda.actions,lock:WLOCK,reserve:reserve172(),info:CFST.day,onQueue:updateOrder645,todayCandy:CFST.day?.candy?.type,todayBloc:CFST.day?.bloc?.boss})||'';
   homeParts212={token:blocks.token,cockpit570,quick:blocks.quick,cockpit,agendaHtml,todo:blocks.todo,owner:owner7(),day:PCP.ugDate(now),snap:SNAP};
@@ -8630,10 +8632,10 @@ function breed(){const B=D.breed,x=SNAP.pen734;const now=Date.now(),wish=PCP.wis
     '亲本放寄养位。每只寄养成员每 5 分钟给饲育屋 1 点，使用加速树果按每分钟 4 点，孵出每颗蛋加 250 点。异色寄养成员产出 5 倍家族经验。双蛋共用一个窝，分别判色和消耗靛莓果。':null;
   const eggs=(SNAP.eggs||[]).map(e=>{const left=Number(e.hatchAt)>0?Math.max(0,e.hatchAt-now):null;const start=+e.laidAt,end=+e.hatchAt;
     const bar=start>0&&end>start?meter(Math.floor(100*(now-start)/(end-start)),100,'孵化进度'):'';
-    return `<tr><td>${e.id?sprImg(e.id,e.shiny,'ag-face'):''}${+e.id===17201?'刺刺耳皮丘':esc(nm(e.id||'?'))}${e.shiny?' ✨':''}${e.two?' · 双蛋':''}${e.sd?' · 产蛋时 ×'+e.sd:''}${+e.id===490?'<br><small class="sub">任务蛋固定颜色 · 无需异色树果</small>':''}</td><td><span data-egg-start="${start||0}" data-egg-end="${end||0}">${left==null?'—':left<=0?'可以领了':cd(left)}</span>${bar}</td></tr>`}).join('')||'<tr><td colspan=2>培育屋里没有蛋</td></tr>';
+    return `<tr><td>${e.id?sprImg(e.id,e.shiny,'ag-face'):''}${+e.id===17201?'刺刺耳皮丘':esc(nm(e.id||'?'))}${e.shiny?' ✨':''}${e.two?' · 双蛋':''}${e.sd?' · 产蛋时 ×'+e.sd:''}${+e.id===490?'<br><small class="sub">任务蛋固定颜色 · 无需异色树果</small>':''}</td><td><span data-egg-start="${start||0}" data-egg-end="${end||0}">${left==null?'—':left<=0?'可以领了':cd(left)}</span>${bar}</td></tr>`}).join('')||'<tr><td colspan=2>暂无孵化中的蛋</td></tr>';
   return `<section class="card pen-now767"><div class="pen-overview767">${nest||'<div class="pen-wait767">'+esc(summary)+'</div>'}<div class="pen-info767">${state}</div></div>
   <h3>现在的蛋 <small>已占 ${held}/${capacity||'—'} 槽</small></h3>
-  <table class="pen-times767"><tr><th>蛋</th><th>剩余时间</th></tr>${eggs}</table><details><summary>培育规则与说明</summary><p class="sub">${esc(rules||String(B.note||'').split('不能下蛋')[0].replace(/^游戏源码：/,'按游戏里的规则：')+'花岩怪与洛托姆需完成对应事件后再检查产蛋资格。')}</p>
+  <table class="pen-times767${held?'':' empty86'}"><tr><th>蛋</th><th>剩余时间</th></tr>${eggs}</table><details><summary>培育规则与说明</summary><p class="sub">${esc(rules||String(B.note||'').split('不能下蛋')[0].replace(/^游戏源码：/,'按游戏里的规则：')+'花岩怪与洛托姆需完成对应事件后再检查产蛋资格。')}</p>
   <p>基础孵化 <b>${x?270:B.hatchMin} 分钟</b>。每 <b>${B.eggMin||240} 分钟</b>产 1 窝（与孵蛋器数量无关）；槽满时暂停下蛋。树果加速：${B.berries.map(x=>`<span class="mchip">${esc(x.zh)} <b>−${x.min}分</b></span>`).join('')}已开寄养位 ${SNAP.penSlots107??"待同步"} / ${B.slots}，孵化位 ${SNAP.incubators??"待同步"} / ${B.incubators}。</p>
   <p>异色蛋：基础 1/${Math.round(1/B.shiny)}；选中的产蛋亲本为异色 → 1/${Math.round(1/B.shinyParent)}；喂${B.belue}再×${B.belueMult}（每枚消耗一次，可预存 ${B.belueMax} 次）。</p>
   
@@ -9554,6 +9556,7 @@ const priorityUI633=(()=>{
     changed(value){if(!busy){prefs=PCP.normalizePriorityFriends633(value);paint()}}};
 })();
 // ---------- 提醒设置 ----------
+let settingsRead837;
 function reminderPage(){if(owner7()&&(Date.now()-requested7>30000||hostKey7&&hostKey7!==owner7())){requested7=Date.now();talk7('status')}const now=Date.now(),R=PCR.norm(window.PCP_REM);const ev=PCR.events(SNAP,R,{mega:D.mega,species:D.species},now).filter(e=>e.at>now-20*60000).slice(0,14);
   const labels={berry:'树果到期',egg:'蛋已孵化',daily:'每日刷新 · '+PCR.resetHM(now),weekly:'周二轮换 · '+PCR.resetHM(now,2),world:'世界首领开放',mega:'超级石可刷',trade:'交换报价到期'};
   const rows=PCR.KINDS.map(([k,name])=>`<label class="tg"><input type="checkbox" data-rk="${k}" ${R.on[k]?'checked':''}><span><b>${esc(labels[k]||name)}</b></span></label>`).join('');
@@ -9564,19 +9567,20 @@ function reminderPage(){if(owner7()&&(Date.now()-requested7>30000||hostKey7&&hos
   const opv=Math.round((+localStorage.getItem('pcpHudOp')||0.78)*100);
   const toggle=(id,label,on)=>`<label class="tg"><input type="checkbox" id="${id}" ${on?'checked':''}><span>${label}</span></label>`;
   const isUserscript=(window.browser||window.chrome)?.runtime?.id==='pcplanner-userscript';
-  let idle575=window.__pcpIdleStatus575||null;
+  const idle575=window.__pcpIdleStatus575||null,read=settingsRead837={};
   try{
     const stg=(window.browser||window.chrome)?.storage?.local;
     if(stg?.get){
       const onIdle575=r=>{
-        if(r&&r.pcpRender74&&r.pcpRender74!==window.__pcpRenderMode578){
+        if(read!==settingsRead837||TAB!=='rem')return;
+        if(!read.modeChanged&&r?.pcpRender74&&r.pcpRender74!==window.__pcpRenderMode578){
           window.__pcpRenderMode578=r.pcpRender74;
           try{localStorage.setItem('pcp-render74',r.pcpRender74)}catch(e){report588('mode.write',e)}
         }
-        if(r&&r.pcpIdleStatus575){
-          window.__pcpIdleStatus575=r.pcpIdleStatus575;
-          if(TAB==='rem'){const fresh=window.PCP_UI570?.settingsQuickHub?.(SNAP,{idle575:r.pcpIdleStatus575,health74:status74,renderMode:window.__pcpRenderMode578,version:PCP_VERSION_SAFE(),isUserscript});if(fresh){const cur=$('[data-settings570]');if(cur&&cur.outerHTML!==fresh)cur.outerHTML=fresh}}
-        }
+        if(r?.pcpIdleStatus575)window.__pcpIdleStatus575=r.pcpIdleStatus575;
+        window.PCP_UI570?.refreshQuick837?.($('[data-settings570]'),{
+          idle575:window.__pcpIdleStatus575,health74:status74,renderMode:read.modeChanged?null:window.__pcpRenderMode578
+        });
       };
       const keys578=['pcpIdleStatus575','pcpRender74'];
       const p=globalThis.browser?stg.get(keys578):stg.get(keys578,onIdle575);
@@ -9610,13 +9614,14 @@ pcpAppBus588.on(document,'click',e=>{
   const rBtn=e.target.closest?.('[data-s570-render]');
   if(rBtn){
     const mode=rBtn.dataset.s570Render;
+    if(settingsRead837)settingsRead837.modeChanged=true;
     window.__pcpRenderMode578=mode;
     try{localStorage.setItem('pcp-render74',mode)}catch(e){report588('mode.set',e)}
     try{(globalThis.browser||globalThis.chrome)?.storage?.local?.set?.({pcpRender74:mode})}catch(e){report588('mode.sync',e)}
     if(status74)status74={...status74,mode};
     if(window.parent!==window&&window.PCP_TK)
       window.parent.postMessage({pcp:'pilot7',tk:window.PCP_TK,action:'display',mode,owner:owner7()},'*');
-    render();return;
+    window.PCP_UI570.refreshQuick837(rBtn.closest('[data-settings570]'),{renderMode:mode});return;
   }
   const bBtn=e.target.closest?.('[data-s570-boost]');
   if(bBtn){
@@ -9625,7 +9630,7 @@ pcpAppBus588.on(document,'click',e=>{
     if(status74)status74={...status74,boost:on};
     if(window.parent!==window&&window.PCP_TK)
       window.parent.postMessage({pcp:'pilot7',tk:window.PCP_TK,action:'boost',on,owner:owner7()},'*');
-    render();return;
+    window.PCP_UI570.refreshQuick837(bBtn.closest('[data-settings570]'),{boost:on,health74:status74});return;
   }
   if(e.target.closest?.('[data-s570-export]')&&window.PCP_UI570){
     const txt=window.PCP_UI570.exportPrefs(SNAP),msg=$('[data-s570-prefmsg]');
@@ -10977,10 +10982,6 @@ function arrangeMobile86(main){
     const current=types?.querySelector('[aria-pressed=true],.on');
     if(current&&types)fold([types],'切换属性 · '+current.textContent,'candy-types86');
   }
-  if(TAB==='breed'){
-    const eggs=one('table');
-    if(eggs?.textContent.includes('培育屋里没有蛋'))eggs.classList.add('empty86');
-  }
   if(TAB==='wild'){
     const defaults=one('.hunt-defaults');
     if(defaults)for(const n of defaults.querySelectorAll(':scope>small,:scope>p'))if(!n.querySelector('input,button'))fold([n],'规则','hunt-default86');
@@ -11041,10 +11042,6 @@ function compact91(main){
   if(TAB==='wild'){
     const q=one('[data-wq-panel]');
     if(q&&q.parentElement)q.parentElement.prepend(q);
-  }
-  if(TAB==='breed'&&one('.empty86')){
-    const head=one('.empty86').closest('.card')?.querySelector('h3');
-    if(head)head.textContent='🥚 培育屋';
   }
 }
 // Keep the actual card elements registered by arrangeCards. Replacing a

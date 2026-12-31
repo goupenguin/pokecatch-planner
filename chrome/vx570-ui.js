@@ -419,7 +419,7 @@ function dailyCockpit(snap, D, ctx = {}){
       ? `在槽 ${eggs.length} 颗 · 最快 ${Math.max(1, Math.ceil((eggAt(nextEgg) - now) / 60000))} 分钟后孵出`
       : eggs.length
         ? `在槽 ${eggs.length} 颗蛋 · 孵化计时同步中`
-        : '培育屋暂无在槽蛋';
+        : '饲育屋暂无在槽蛋';
 
   // Row 5: Today's Highest-ROI Endgame Core (cached via PCEndgameView565.summarize)
   let roiTone = 'muted', roiText = '去终极培养查看毕业路线',trainingDone=false;
@@ -460,6 +460,11 @@ function dailyCockpit(snap, D, ctx = {}){
     expiringTrade||hasLock&&!planned.has('catch')&&!planned.has('book'),
     readyEggs>0&&!planned.has('egg'),!trainingDone];
   const row=r=>`<div class="ck570-row tone-${r.tone}"><span class="ck570-dot" aria-hidden="true"></span><div class="ck570-main"><b>${r.icon} ${r.name}</b><small>${esc(r.text)}</small></div><div class="ck570-acts">${r.btn}</div></div>`;
+  // The headline already opens the hunt when it is not in this warning.
+  if(show[2]&&ctx.actions&&(!hasLock||planned.has('catch')||planned.has('book'))){
+    rows[2].name='交换';
+    rows[2].btn='<button type="button" class="chip" data-t="trade">交换</button>';
+  }
   const top=rows.filter((_,i)=>show[i]);
   const more=rows.filter((_,i)=>!show[i]);
   const left=[candyRunning?'糖厂进行中':candyLeft?'糖厂剩 '+candyLeft+' 次':'',
@@ -891,12 +896,13 @@ panel.animate panel.close panel.layout panel.media panel.open pause.stop
 pilot.read pilot.tick raid.history raid.sim reset.map save.backup
 tower.sync trade.forecast trade.pref ug.audit wild.candy`.split(/\s+/));
 const diagNames590=new Set('Error TypeError RangeError SyntaxError ReferenceError AbortError QuotaExceededError SecurityError DataCloneError InvalidStateError NetworkError TimeoutError'.split(' '));
-function healthPill590(){
+function healthPill590(state){
   let entries;
   try{ entries=G.PCPD?.exportBundle?.()?.swallowed }catch{ return '' }
   if(!Array.isArray(entries))return '';
   const pill='align-self:flex-start;max-width:100%;box-sizing:border-box;padding:2px 7px;border-radius:9px;font-size:12px;line-height:1.5;overflow-wrap:anywhere;';
   if(!entries.length)return `<small data-health590 style="${pill}background:#12382e;color:#84efbc">后台静默异常: 0</small>`;
+  state.issues=entries.length;
   const labels=new Map();
   for(const e of entries){
     const tag=diagTags590.has(e?.tag)?e.tag:'未收录标签';
@@ -911,7 +917,7 @@ function priorityFriendsCard633(prefs, friends, message='', busy=false){
   const {mode,groups,labels}=prefs;
   const button=(action,text,extra='')=>`<button class="chip" type="button" data-priority633="${action}" ${extra}
     style="height:auto;white-space:normal;overflow-wrap:anywhere;max-width:100%;min-height:36px" ${busy?'disabled':''}>${text}</button>`;
-  const radio=(value,text)=>`<label style="display:flex;align-items:baseline;gap:6px;padding:6px 0">
+  const radio=(value,text)=>`<label class="friend-option837">
     <input type="radio" name="priority633" value="${value}" ${mode===value?'checked':''} ${busy?'disabled':''}><span>${text}</span></label>`;
   const locked=groups.map((g,i)=>button('remove',esc(labels[g]||'好友 '+(i+1))+' ✕',`data-index="${i}" aria-label="解锁 ${esc(labels[g]||'好友 '+(i+1))}"`)).join('');
   const directory=(friends||[]).map((f,i)=>{
@@ -930,10 +936,10 @@ function priorityFriendsCard633(prefs, friends, message='', busy=false){
     </div>`;
   }).join('');
   return `<section class="card" id="priority-friends633">
-    <h3>💖 锁定优先好友（刷好友度）</h3>
-    <p class="sub">先打开游戏里的好友页，再回来读取名单。锁定后，借宠时会优先考虑他们。名单只保存在本机。</p>
-    ${radio('prefer','💖 优先刷这几位（日常/地下优先用，高难打不过才换别人）')}
-    ${radio('only','🔒 只借这几位（其他人一概不借）')}
+    <h3>优先借用的好友</h3>
+    <p class="sub">先打开游戏好友页，再回来读取名单。选择只保存在本机。</p>
+    ${radio('prefer','优先借这几位，打不过再换人')}
+    ${radio('only','只借这几位')}
     <div style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0">${locked?locked+button('clear','清空全部'):'还没锁定好友，按原规则借用。'}</div>
     ${groups.length?'<p class="sub">每人每天最多借 3 只。普通首领抓到才加 1 点，同一关只能拿一次。地下有效返回每天每人限 1 点。当天首次带好友抓到非节庆团战目标，队中每位好友各加 1 点。重新读取名单可更新记录。</p>':''}
     ${button('read','🔄 读取游戏好友列表')}
@@ -941,15 +947,55 @@ function priorityFriendsCard633(prefs, friends, message='', busy=false){
     <div style="max-height:45vh;overflow:auto" data-directory633>${directory}</div>
   </section>`;
 }
-function settingsQuickHub(snap, ctx = {}){
-  const h74 = ctx.health74 || null;
-  const renderMode = h74?.mode || ctx.renderMode || (() => { try{ return localStorage.getItem('pcp-render74') || 'auto'; }catch(_){ return 'auto'; } })();
-  const boostOn = h74 && typeof h74.boost === 'boolean' ? h74.boost : (() => { try{ return localStorage.getItem('pcp-game-boost579') !== '0'; }catch(_){ return true; } })();
-  const boostNote = boostOn
+function idleText575(idle){
+  const idleAgeMin = idle?.at ? Math.max(0, Math.round((Date.now() - idle.at) / 60000)) : null;
+  const idleMap = { ug:'地下', under:'地下', bloc:'方块', candy:'糖厂', raid:'团战', boss:'首领', tower:'对战塔',
+    'tower-invest':'对战塔培养','candy-deep':'糖厂复核',market:'交换预报',night:'明日糖厂和方块','next-under':'明日地下','next-tower':'明日对战塔' };
+  const done = Array.isArray(idle?.done) ? new Set(idle.done).size : Number(idle?.done)||0;
+  const job = idleMap[idle?.kind] || '队伍';
+  const finished = idle?.total > 0 ? '已预热 '+done+'/'+idle.total+' 项' : '已完成 '+done+' 项';
+  return !idle ? '连续 10 分钟无操作后开始计算。触屏、使用键鼠或电量不足时暂停。'
+    : idle.status==='running' ? '正在算'+job+' · '+finished
+    : idle.status==='paused'||idle.status==='deferred' ? job+'已暂停 · '+finished
+    : idle.status==='hit' ? job+'已就绪 · 沿用本机结果'
+    : idle.total===0 ? '本次没有需要计算的任务'
+    : idleAgeMin==null ? finished : finished+' · '+(idleAgeMin === 0 ? '刚刚' : idleAgeMin + ' 分钟前');
+}
+function boostText837(boostOn,h74){
+  return boostOn
     ? (h74?.nativePerfRestartHint
         ? '已开启。刷新游戏后，后台将暂停闪光扫描特效和天气动画。'
         : '优先显示屏幕内的内容，减少战斗重绘和后台动画。')
     : '已关闭，使用游戏默认显示。';
+}
+// Readbacks may arrive after a tap. Never replace an open diagnostic,
+// a focused control or a successful backup message with a rebuilt card.
+function refreshQuick837(root,ctx){
+  if(!root)return;
+  const write=(sel,value)=>{
+    const el=root.querySelector(sel);
+    if(el&&el.textContent!==value)el.textContent=value;
+  };
+  const select=(attr,value)=>{
+    if(value==null)return;
+    for(const b of root.querySelectorAll('['+attr+']')){
+      const active=b.getAttribute(attr)===value;
+      if(b.classList.contains('on')!==active)b.classList.toggle('on',active);
+      if(b.getAttribute('aria-pressed')!==String(active))b.setAttribute('aria-pressed',String(active));
+    }
+  };
+  if(ctx.idle575)write('[data-s575-idle] small',idleText575(ctx.idle575));
+  if(ctx.renderMode)select('data-s570-render',ctx.health74?.mode||ctx.renderMode);
+  if(typeof ctx.boost==='boolean'){
+    select('data-s570-boost',ctx.boost?'1':'0');
+    write('[data-s579-boost-tile] small',boostText837(ctx.boost,ctx.health74));
+  }
+}
+function settingsQuickHub(snap, ctx = {}){
+  const h74 = ctx.health74 || null;
+  const renderMode = h74?.mode || ctx.renderMode || (() => { try{ return localStorage.getItem('pcp-render74') || 'auto'; }catch(_){ return 'auto'; } })();
+  const boostOn = h74 && typeof h74.boost === 'boolean' ? h74.boost : (() => { try{ return localStorage.getItem('pcp-game-boost579') !== '0'; }catch(_){ return true; } })();
+  const boostNote=boostText837(boostOn,h74);
   const localDex = Array.isArray(snap?.dexCaught) ? snap.dexCaught.length : (snap?.mons?.length || 0);
   const localShiny = Array.isArray(snap?.dexShiny) ? snap.dexShiny.length : (snap?.mons?.filter(m => m.s).length || 0);
   const localWild = snap?.wildN ?? '—';
@@ -961,31 +1007,26 @@ function settingsQuickHub(snap, ctx = {}){
   const st = sampler ? sampler.status() : { active: false, elapsedSec: 0 };
   const sampleLabel = st.active ? `⏹ 停止采样（已采 ${st.elapsedSec}s）` : '🩺 启动 5 分钟实机耗电/卡顿采样';
   const idle = ctx.idle575 || null;
-  const idleAgeMin = idle?.at ? Math.max(0, Math.round((Date.now() - idle.at) / 60000)) : null;
-  const idleMap = { ug:'地下', under:'地下', bloc:'方块', candy:'糖厂', raid:'团战', boss:'首领', tower:'对战塔',
-    'tower-invest':'对战塔培养','candy-deep':'糖厂复核',market:'交换预报',night:'明日糖厂和方块','next-under':'明日地下','next-tower':'明日对战塔' };
-  const done = Array.isArray(idle?.done) ? new Set(idle.done).size : Number(idle?.done)||0;
-  const job = idleMap[idle?.kind] || '队伍';
-  const finished = idle?.total > 0 ? '已预热 '+done+'/'+idle.total+' 项' : '已完成 '+done+' 项';
-  const idleTxt = !idle ? '连续 10 分钟无操作后开始计算。触屏、使用键鼠或电量不足时暂停。'
-    : idle.status==='running' ? '正在算'+job+' · '+finished
-    : idle.status==='paused'||idle.status==='deferred' ? job+'已暂停 · '+finished
-    : idle.status==='hit' ? job+'已就绪 · 沿用本机结果'
-    : idle.total===0 ? '本次没有需要计算的任务'
-    : idleAgeMin==null ? finished : finished+' · '+(idleAgeMin === 0 ? '刚刚' : idleAgeMin + ' 分钟前');
+  const idleTxt=idleText575(idle);
+  const health={},diagnostic=healthPill590(health);
   const verLabel = esc(ctx.version || G.PCP_VERSION || '5.5.0');
   const backupBtn = ctx.isUserscript ? '' : '<button type="button" class="chip" id="pcp-backups">存档备份</button>';
 
   return `<section class="card settings570" data-settings570="1">
-    <div class="ck570-head"><strong>⚡ 常用设置直达</strong><span class="ck570-stat">v${verLabel}</span></div>
+    <div class="ck570-head"><strong>显示与性能</strong><span class="ck570-stat">v${verLabel}</span></div>
     <div class="s570-grid">
-      <div class="s570-tile"><span>⚡ 渲染与省电模式</span><div class="s570-row"><button type="button" class="chip ${renderMode === 'auto' ? 'on' : ''}" data-s570-render="auto">自动</button><button type="button" class="chip ${renderMode === 'lite' ? 'on' : ''}" data-s570-render="lite">轻量省电</button><button type="button" class="chip ${renderMode === 'full' ? 'on' : ''}" data-s570-render="full">完整效果</button><button type="button" class="chip ${renderMode === 'safe' ? 'on' : ''}" data-s570-render="safe">极简</button></div></div>
-      <div class="s570-tile" data-s579-boost-tile><span>🚀 游戏加速</span><div class="s570-row"><button type="button" class="chip ${boostOn ? 'on' : ''}" data-s570-boost="1">开启</button><button type="button" class="chip ${!boostOn ? 'on' : ''}" data-s570-boost="0">关闭</button></div><small>${esc(boostNote)}</small></div>
-      <div class="s570-tile" data-s575-idle><span>🌙 闲时自动预热</span><small>${esc(idleTxt)}</small></div>
-      <div class="s570-tile"><span>☁️ 云端对照（只读）</span><small data-s570-syncdiff>${syncDiff}</small></div>
-      <div class="s570-tile"><span>🧰 偏好与存档备份（不含隐私）</span><div class="s570-row"><button type="button" class="chip" data-s570-export>导出配置</button><button type="button" class="chip" data-s570-import>导入配置</button>${backupBtn}</div><small data-s570-prefmsg></small></div>
-      <div class="s570-tile"><span>🩺 真机健康诊断</span>${healthPill590()}<div class="s570-row"><button type="button" class="chip" data-s570-sample>${sampleLabel}</button><button type="button" class="chip" data-s570-diag>复制脱敏诊断码</button></div><small data-s570-diagmsg></small></div>
+      <div class="s570-tile"><span>渲染与省电模式</span><div class="s570-row"><button type="button" class="chip ${renderMode === 'auto' ? 'on' : ''}" data-s570-render="auto" aria-pressed="${renderMode==='auto'}">自动</button><button type="button" class="chip ${renderMode === 'lite' ? 'on' : ''}" data-s570-render="lite" aria-pressed="${renderMode==='lite'}">轻量省电</button><button type="button" class="chip ${renderMode === 'full' ? 'on' : ''}" data-s570-render="full" aria-pressed="${renderMode==='full'}">完整效果</button><button type="button" class="chip ${renderMode === 'safe' ? 'on' : ''}" data-s570-render="safe" aria-pressed="${renderMode==='safe'}">极简</button></div></div>
+      <div class="s570-tile" data-s579-boost-tile><span>游戏加速</span><div class="s570-row"><button type="button" class="chip ${boostOn ? 'on' : ''}" data-s570-boost="1" aria-pressed="${boostOn}">开启</button><button type="button" class="chip ${!boostOn ? 'on' : ''}" data-s570-boost="0" aria-pressed="${!boostOn}">关闭</button></div><small>${esc(boostNote)}</small></div>
+      <div class="s570-tile" data-s575-idle><span>闲时自动预热</span><small>${esc(idleTxt)}</small></div>
     </div>
+    <details class="s570-tools" data-fold="tools837"${st.active||health.issues?' open':''}>
+      <summary>备份、云端对照与诊断${st.active?' · 正在采样':''}${health.issues?' · '+health.issues+' 项异常':''}</summary>
+      <div class="s570-grid">
+      <div class="s570-tile"><span>云端对照（只读）</span><small data-s570-syncdiff>${syncDiff}</small></div>
+      <div class="s570-tile"><span>配置与备份</span><div class="s570-row"><button type="button" class="chip" data-s570-export>导出配置</button><button type="button" class="chip" data-s570-import>导入配置</button>${backupBtn}</div><small data-s570-prefmsg></small></div>
+      <div class="s570-tile"><span>真机健康诊断</span>${diagnostic}<div class="s570-row"><button type="button" class="chip" data-s570-sample>${sampleLabel}</button><button type="button" class="chip" data-s570-diag>复制脱敏诊断码</button></div><small data-s570-diagmsg></small></div>
+      </div>
+    </details>
   </section>`;
 }
 
@@ -1000,7 +1041,7 @@ G.PCP_UI570 = {
   livingShinyCard679,
   exportPrefs,
   importPrefs,
-  settingsQuickHub,priorityFriendsCard633,
+  settingsQuickHub,refreshQuick837,priorityFriendsCard633,
   PREF_ALLOWLIST
 };
 })(typeof globalThis !== 'undefined' ? globalThis : self);
