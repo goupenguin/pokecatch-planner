@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|GAME836 / UX837|0.6.41 许愿 基拉祈 饲育屋 百变怪 双蛋 精英 阿尔宙斯 今日 设置|chrome/core.js chrome/pichu.js chrome/calc.js chrome/vx570-ui.js|tests/game836.official.cjs tests/mega736.cache.cjs tests/ux837.ui.cjs QA-GAME836.md|
 |REL87|PEN-UX834 ARC779 NIGHT775 REG770 闪光狙击 培育屋 夜间准备 世界首领|chrome/pichu.js chrome/grad-view403.js chrome/planner-store569.js|tests/night689.test.cjs tests/arc779-event-rules.test.cjs tests/arc779-event-rules.ui.cjs tests/pen734.ui.cjs tests/visible498.test.cjs QA-REL87.md|
 |WILD771|闪光狙击 切换训练家 捕获通知 延迟回执|chrome/app.js chrome/core.js chrome/game.js|tests/wild771.ui.cjs tests/wild690.runtime.cjs QA-WILD835.md|
 |WILD835|闪光狙击 七期预览 预约 改选 操作顺序 样式|chrome/app.js|tests/wild835.ui.cjs tests/wild690.bench.cjs tests/wild719.ui.cjs tests/wild722.ui.cjs QA-WILD835.md|
