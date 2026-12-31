@@ -11,7 +11,8 @@ assert(start>2);
 const html=boot.slice(start,boot.indexOf(String.fromCharCode(96),start));
 const game=client?expose(fixture('-app.js'),'real440'):(fs.readFileSync(process.env.PCP_PUBLIC_APP||'dist/public509-app.js','utf8')).replace(/,(?:Gt|Nt|qt)\(\)\}\(\)\}\)\(\);\s*$/,',window.real440=a}()})();');
 const native615=game.replace(/,(?:Ia\(\)\.catch\(Lt\)|Ua\(\)\.catch\(Aa\)|ft\(\)\.catch\(Ga\))\}\(\)\}\)\(\);\s*$/,',window.real440=t}()})();');
-assert(client?native615.includes('window.real440='+client.name+'}'): /window\.real440=(?:a|t)\}/.test(native615));
+if(client)assert(native615.trimEnd().endsWith('window.real440='+client.name+'}()})();'));
+else assert(/window\.real440=(?:a|t)\}/.test(native615));
 const engine=process.env.ENGINE407||'chromium';
 const content=fs.readFileSync('chrome/game.js','utf8').replace('function doses503(input,line,rules,useRare){','$&window.plans=(window.plans||0)+1;');
 async function run(kind,extra={}){
