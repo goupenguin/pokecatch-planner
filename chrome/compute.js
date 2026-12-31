@@ -2193,6 +2193,17 @@ function dispatchDay(snap,roster,shiny,fixed=false,planAt689,lifetime){
         // Re-establish the whole-trio optimum for the new roster, including
         // any additional early gem draw. Never apply only part of a swap.
         if(winner!==initial&&!late()&&!soft762())knownBatch745();
+        // With unrevealed trips left, speculative extra floors are a poor
+        // reason to replace an equally rewarding first wave. Keep its loan
+        // options unless the selected reward or actual launch window improves.
+        if(n>width&&winner!==initial&&winner.prizes===initial.prizes&&
+           winner.scheduled<=initial.scheduled+1e-7&&winner.miss>=initial.miss&&
+           winner.target<=initial.target+1e-7&&winner.mega<=initial.mega+1e-7&&
+           winner.immediate<=initial.immediate&&winner.legend<=initial.legend+1e-7){
+          winner=initial;
+          stats.wins=0;
+          stats.keptTiedWave=true;
+        }
       }
       policy(winner.rows,(i,j,b)=>{
         let state=seedState;
