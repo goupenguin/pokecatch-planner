@@ -81,6 +81,15 @@ function open({g,wait,until,tag,loads}){
     const selector='#tabs [data-screen="'+name+'"]';
     if(!await point(selector)&&['underground','trade'].includes(name)){
       await tap('#tabs [data-grp="activities"] .nav-grp-h');await wait(260);
+      if(name==='trade'&&process.argv.includes('sheet693')){
+        // Leave the menu open through the next background hunt tick. Opening
+        // it a second time would hide the accidental switch back to the map.
+        const screen=await evalPage(()=>client677.App.current);
+        assert.equal(screen,'adventure');
+        await wait(2300);
+        assert.equal(await evalPage(()=>client677.App.current),screen);
+        assert(await point(selector,false),'exchange stays clickable without reopening the menu');
+      }
     }
     await tap(selector);
     await until(()=>evalPage(n=>client677.App.current===n&&!!document.querySelector('#screen-'+n+'.active'),name),'screen '+name);

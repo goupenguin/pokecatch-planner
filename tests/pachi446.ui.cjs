@@ -4,13 +4,16 @@ const {execFileSync}=require('node:child_process');
 async function run(b,width,old){
  const p=await b.newPage({viewport:{width,height:width===390?844:width===820?1180:800}});
  try{
- const file=name=>old?execFileSync('git',['show','20a2792:chrome/'+name],{encoding:'utf8',maxBuffer:8e6}):fs.readFileSync('chrome/'+name,'utf8');
+ const errors=[];p.on('pageerror',e=>errors.push(e.message));
+ const file=name=>old?execFileSync('git',['show','20a2792:chrome/'+name],{windowsHide:true,encoding:'utf8',maxBuffer:8e6}):fs.readFileSync('chrome/'+name,'utf8');
  const g=file('game.js'),section=(from,to)=>g.slice(g.indexOf(from),g.indexOf(to,g.indexOf(from)));
  await p.setContent('<main id="screen-casino" class="active" data-tab="pachi"><div id="cs-root"><div class="cs-tabs"></div></div></main>');
  await p.addScriptTag({content:file('core.js')});
  if(!old&&process.env.PCP_SHOTS)await p.exposeFunction('shot446',()=>p.screenshot({fullPage:true,path:process.env.PCP_SHOTS+'/pachi-'+b.browserType().name()+width+'.png'}).then(()=>true));
  const r=await p.evaluate(async src=>{
-  const dead=()=>false,paused=false,pureAFK=false,shop438=null,push425=null,manual166=null,pending169=null,
+  // The about:blank fixture has no storage origin or saved budget.
+  const localStorage={getItem:()=>null};
+  const dead=()=>false,paused=false,pureAFK=false,shop438=null,push425=null,forecast426=null,manual166=null,pending169=null,
    casinoBatch164=()=>null,candyOwns166=()=>false,NativeObserver=MutationObserver,saveApplied=1,saveSequence=1;
   const c={stage:0,gauge:5,got:[],shotN:600,n:{mys:6},sess:{pachi:{balls:20,mid:1,items:{'rare-candy':2}}}};
   const update=()=>PCP.slim({trainer:{id:1,since:2},adv:{unlocked:84},casino:c});
@@ -50,6 +53,7 @@ async function run(b,width,old){
   c.n.mys++;saveSnapshot=update();render();
   return {count,detail,overflow,done,free,hit:box.textContent,stats};
  },section('  function sugar225','  function batch166')+section('  let preview105=0;',"  watchScreen('screen-casino'"));
+ assert.deepEqual(errors,[]);
  assert.equal(r.count,old?101:1);
  if(!old){
   assert.match(r.detail,/601 球.*第 7 次.*升级糖 2 颗.*中槽 1 次.*7\. .*补结算/s);

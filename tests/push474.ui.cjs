@@ -5,6 +5,7 @@ const assert=require('node:assert/strict'),play=require(process.env.PCP_PLAYWRIG
   const browser=await play[engine].launch({headless:true});
   try{
    const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true});
+   const errors=[];page.on('pageerror',e=>errors.push(e.message));
    await page.setContent('<main class="active" data-tab="push" id="screen-casino"><div id="cs-sum"><b>1,237</b></div><div class="cs-push"><button class="cs-uauto" aria-pressed="false"></button><button class="cs-uqty">×1</button><button class="cs-ulaunch"><b class="cs-ucost">10</b></button></div><section data-game425="push"><aside></aside></section></main>');
    for(const f of ['core','push425'])await page.addScriptTag({path:'chrome/'+f+'.js'});
    await page.evaluate(()=>{
@@ -15,13 +16,23 @@ const assert=require('node:assert/strict'),play=require(process.env.PCP_PLAYWRIG
     window.controller=PCP.push425({screen,box,owner:'one',forecast:f,snapshot:()=>snap.casino,refresh(){},guard:()=>''});
     screen.querySelector('.cs-ulaunch').onclick=()=>fires++;
    });
-   assert.equal(await page.locator('[data-aim440]').inputValue(),'items');
+   const aim=page.locator('[data-aim440]');
+   assert.equal(await aim.inputValue(),'value');
+   assert.equal(await page.evaluate(()=>forecast.target474().target),136);
+   await aim.selectOption('items');
+   assert.equal(await aim.inputValue(),'items');
    assert.equal(await page.locator('input:visible').count(),0);
-   for(const [pct,count] of [[10,12],[25,30],[50,61],[100,123]]){
-    const b=page.locator('[data-pct474="'+pct+'"]');await b.tap();
-    assert.equal(await b.getAttribute('aria-pressed'),'true');
-    assert.equal(await page.locator('[data-count425]').inputValue(),String(count));
-    assert.equal(await page.locator('[data-note425]').textContent(),count+' 枚 · '+(10*count).toLocaleString('zh-CN')+' 代币');
+   assert.equal(await page.locator('[data-budget474],[data-pct474],[data-all425]').count(),0);
+   assert.equal(await page.locator('[data-go425]').textContent(),'一键投完所有');
+   for(const coins of [0,9,10,19,20,11006,1237]){
+    await page.evaluate(n=>{snap.casino.coins=n;document.querySelector('#cs-sum b').textContent=n.toLocaleString('en-US')},coins);
+    assert.equal(await page.locator('[data-count425]').inputValue(),String(Math.floor(coins/10)));
+    assert.equal(await page.locator('[data-go425]').isDisabled(),coins<10);
+    assert.equal(await page.locator('[data-plan574]').isVisible(),coins>=10);
+    if(coins>=10){
+     assert.ok((await page.locator('[data-plan-eta574]').textContent()).includes('投完 '+coins.toLocaleString('zh-CN')+' 币'));
+     assert.match(await page.locator('[data-note425]').textContent(),/回币会继续投/);
+    }
    }
    const ok=await page.evaluate(()=>{
     const p=snap.casino.push,f=forecast,bar=document.querySelector('progress');
@@ -59,7 +70,7 @@ const assert=require('node:assert/strict'),play=require(process.env.PCP_PLAYWRIG
    const checks=await page.evaluate(()=>{
     let now=1000;
     Object.defineProperty(performance,'now',{value:()=>now});
-    const memory=new Map(),host=document.querySelector('section'),open=()=>PCP.pushForecast426(host,memory);
+    const memory=new Map(),host=document.querySelector('section'),open=()=>{const f=PCP.pushForecast426(host,memory);f.aim.value='items';return f};
     const sample=(played,mc,t,extra={})=>({seed:{id:17,since:2},casino:{push:{played,mc,gg:played%50,k:0,
       board474:{t,items:[[64,195,'it:gem:water.2',0],[208,140,'it:fire-stone',0],[208,157,'it:fire-stone',0],
         [208,174,'it:fire-stone',0],[208,191,'it:fire-stone',0]]},...extra}}});
@@ -99,7 +110,8 @@ const assert=require('node:assert/strict'),play=require(process.env.PCP_PLAYWRIG
     return a;
    });
    assert.deepEqual(checks,Array(21).fill(true));
-   console.log('PASS',engine,'percentage budgets, no keyboard, no launches, air drop, protection, Mega and account reset');
+   assert.deepEqual(errors,[]);
+   console.log('PASS',engine,'full wallet and item targeting, no keyboard, no launches, air drop, protection, Mega and account reset');
   }finally{await browser.close()}
  }
 })().catch(e=>{console.error(e);process.exitCode=1});

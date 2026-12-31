@@ -5,6 +5,9 @@ const play=require(process.env.PCP_PLAYWRIGHT||'playwright');
   const browser=await play[process.env.ENGINE407||'chromium'].launch({headless:true});
   try{
     const page=await browser.newPage({hasTouch:true});
+    // Stop before the first scheduled launch, even on a busy machine.
+    await page.clock.install({time:new Date(0)});
+    await page.clock.pauseAt(new Date(1000));
     const errors=[];
     page.on('pageerror',e=>errors.push(e.message));
     await page.setContent('<style>*{box-sizing:border-box}body{margin:0}section{width:min(620px,100vw - 62px);padding:5px 6px;border:1px solid;font:12px/1.5 system-ui;overflow-wrap:anywhere}</style>'+
@@ -25,33 +28,38 @@ const play=require(process.env.PCP_PLAYWRIGHT||'playwright');
     const toggle=page.locator('[data-pcp-cs-toggle]');
     for(const width of [320,360,375,390,412,430,540,820,1280]){
       await page.setViewportSize({width,height:844});
-      const verify=async()=>page.evaluate(()=>{
+      const verify=async(active=false)=>page.evaluate(active=>{
         const box=document.querySelector('section');
         const row=Array.from(box.querySelectorAll('input,button,select')).filter(x=>x.getClientRects().length).map(x=>{
           const r=x.getBoundingClientRect();
           return [r.top,r.width,r.height,x.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))];
         });
-        const active=box.querySelector('[data-budget474]').hidden;
+        const panel=box.querySelector('[data-push425]');
+        const go=box.querySelector('[data-go425]'),count=box.querySelector('[data-count425]');
+        const stop=box.querySelector('[data-stop425]'),aim=box.querySelector('[data-aim440]');
         const bands=new Set(row.map(([y])=>Math.round(y)));
-        return box.scrollWidth<=box.clientWidth+1&&row.length===(active?3:7)&&bands.size<=2&&
-          (active||row.slice(0,4).every(([y])=>Math.abs(y-row[0][0])<=2))&&
+        return box.scrollWidth<=box.clientWidth+1&&row.length===3&&bands.size<=2&&
+          !box.querySelector('[data-budget474],[data-pct474],[data-all425]')&&
+          panel.hasAttribute('data-running425')===active&&go.textContent===(active?'暂停':'一键投完所有')&&
+          !go.disabled&&!!stop.getClientRects().length===active&&aim.disabled===active&&
+          count.value==='20000'&&count.disabled===active&&
+          !box.querySelector('[data-plan574]').hidden&&
           row.every(([,w,h,hit])=>w>=36&&h>=40&&hit)&&!box.querySelector('input:not([type=hidden])');
-      });
+      },active);
       assert(await verify(),'fit '+width);
       await toggle.tap();assert.equal(await toggle.getAttribute('aria-expanded'),'true');
       assert(await page.locator('[data-awards426]').isVisible());assert(await verify(),'open '+width);
       await toggle.tap();assert.equal(await toggle.getAttribute('aria-expanded'),'false');
-      await page.evaluate(()=>{
-        document.querySelector('[data-all425]').click();
-        document.querySelector('[data-go425]').click();
-      });
-      assert(await verify(),'active '+width);
+      await page.locator('[data-go425]').tap();
+      assert(await verify(true),'active '+width);
       await page.locator('[data-stop425]').tap();
+      await page.clock.runFor(1000);
       assert(await verify(),'stopped '+width);
+      assert.match(await page.locator('[data-note425]').textContent(),/已停止/);
     }
     assert.equal(await page.evaluate(()=>{controller.destroy();return fires}),0);
     assert.equal(await page.locator('[data-push425], [data-pcp-cs-toggle]').count(),0);
     assert.deepEqual(errors,[]);
-    console.log('PASS 437 / 9 widths, touch targets, one percentage row, at most two action rows, awards, max, stop, teardown, zero launches');
+    console.log('PASS 437 / 9 widths, touch targets, one full-wallet action, at most two action rows, awards, max, stop, teardown, zero launches');
   }finally{await browser.close()}
 })().catch(e=>{console.error(e.stack?.slice(0,430));process.exitCode=1});

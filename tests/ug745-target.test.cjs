@@ -72,6 +72,53 @@ for(const [seq,currency,remaining] of [[0,'mega',0],[9,'money',3],[63,'legend',1
   assert(ans.search.scheduled>=best-1e-7);
 }
 console.log('PASS four selected trios vs 2304 exhaustive schedules with changing plate supply');
+// Search every ordered choice of four trios out of ten and all four known
+// caves. The fifth planned team can reach a second geode before the next
+// unknown map, securing the selected seventh draw without counting a guess.
+{
+  const x=structuredClone(s);
+  x.ugGem745='dragon';
+  const ids=[445,149,373,248,376,289,143,462,468,350,130,466,473,461,464,471,131,132,65,68,94,59,34,18,
+    3,6,9,25,150,644,643,386,38601,201,409,142,286,282,212,214,472,526,485,609,648,681,700,720];
+  x.mons=ids.map((i,j)=>({u:'m'+j,i,l:j<9?100:50+j%45,r:j<9?5-Number(j%7===0):j%4,s:0,w:'box',x:0}));
+  Object.assign(x.under,{extra:3,sent:0,slots:[],seq:76,geodes:[0,0,0,0,5],next:['ossuary','meteor','flooded','ancient']});
+  PCJ.setData({...data});
+  const ans=PCJ.run({k:'ugday',fixed252:true,routeOnly:true},x,'ten-trios');
+  assert(!ans.over&&!ans.budgetLimited);
+  assert.equal(ans.route.length,10);
+  assert.equal(new Set(ans.route.flatMap(r=>r.team)).size,30);
+  assert(PCP.ugRoster(x).matches({tag:'ugday',res:ans},'ugday'));
+  const sh={...PCC.shinyCtx(x),ugLimit:721,ugXp123:PCC.candyRules(x)};
+  const matrix=orders[0].map(i=>ans.route.map(r=>x.under.next.map(b=>{
+    const team=r.team.map(u=>x.mons.find(m=>m.u===u));
+    const f=PCC.ugFixed252(b,team,sh,150,x.seed,x.under.seq+i);
+    return PCP.ugPreview(x,150,f.floor,i).geo[4];
+  })));
+  let best=0,trials=0;
+  function visit(i,caves,used,total){
+    if(i===4){trials++;best=Math.max(best,total);return}
+    for(let j=0;j<10;j++)if(!(used&(1<<j)))visit(i+1,caves,used|(1<<j),total+matrix[i][j][caves[i]]);
+  }
+  for(const caves of orders)visit(0,caves,0,0);
+  assert.equal(trials,120960);
+  assert.equal(best,2);
+  assert.equal(ans.gem745.batch,best);
+  assert.equal(ans.gem745.earned,1);
+  assert.equal(ans.plan.reduce((n,r)=>n+r.fixed252.loot.geo[4],0),best);
+  assert.equal(ans.search.knownBatch745.value,best);
+  assert.equal(ans.search.knownBatch745.candidates,10);
+  console.log('PASS tenth-trip pool, selected type and 120960 exhaustive known departures');
+  x.ugStart=0;
+  Object.assign(x.under,{seq:30,plateOpen:true,plateRemaining252:4});
+  const free=PCJ.run({k:'ugday',fixed252:true,routeOnly:true},x,'free-starts');
+  assert(!free.over&&!free.budgetLimited);
+  assert.equal(free.search.knownBatch745.candidates,10);
+  assert(free.search.knownBatch745.starts);
+  assert(PCP.ugRoster(x).matches({tag:'ugday',res:free},'ugday'));
+  const drops=PCP.ugPreviewChain(x,free.plan.map(r=>({start:r.start,last:r.floor})));
+  assert.deepEqual(free.plan.map(r=>r.fixed252.loot),drops);
+  assert.equal(free.gem745.batch,drops.reduce((a,f)=>a+f.geo[4],0));
+}
 // Waiting for bay 2 pays four geodes later. Bay 1 can secure the missing
 // seventh draw now, but it cannot secure two more. No future roll is counted.
 PCC.ugFixed252=(b,t,sh,start,seed,seq,trace)=>({floor:b==='ossuary'?152:160,seconds:30,seq,...(trace?{trace:[]}:{})});
