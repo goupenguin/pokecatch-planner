@@ -5,13 +5,19 @@ const assert=require('node:assert/strict');
 const file=process.argv[2]||process.env.PCP_PUBLIC_APP;
 if(!file){console.log('SKIP optional UG762 public client');process.exit(0)}
 const client=require('./client673.cjs').client(file);
-const {setup,make,solve}=require('./ug762-cases.cjs');
+const {setup,make,solve,ids}=require('./ug762-cases.cjs');
 setup();
 const app=require('../scripts/audit-official569.cjs').loadOfficialBundle(file,{timeout:f=>setTimeout(f,0)}).win;
 const G=app.Game,U=app.Underground;
 (async()=>{
   let trips=0,floors=0,plans=0;
-  for(const s of [make(),make(['flooded','industrial'],92,'mega'),make(['flooded','industrial'],92,'legend')]){
+  const field=ids.concat([130,350,462,143,466,243]);
+  const cases=[make(),make(['flooded','industrial'],92,'mega'),make(['flooded','industrial'],92,'legend'),
+    make(['frozen','dark'],58,'depth','max',true,field.slice(0,12)),
+    make(['volcanic','flooded','crystal'],58,'legend','max',true,field.slice(0,9)),
+    make(['flooded','dark','galleries','ancient'],58,'legend','max',true,field.slice(0,12)),
+    make(['dark','flooded','galleries','ancient'],71,'mega','max',true,field)];
+  for(const s of cases){
     const r=solve(s);
     const S=G.reset(),regions=app.STORY.REGIONS.filter(x=>x.key&&x.dex&&!x.follows);
     for(const x of regions)x.open=true;
@@ -19,8 +25,10 @@ const G=app.Game,U=app.Underground;
       travel:{to:regions.map(x=>x.key)},under:{n:s.under.seq,top:392,geodes:[0,0,0,0,0],slots:[],opened:[0,0,0,0,0]},mega:{g:{},s:{}}});
     S.mons=s.mons.map(m=>({uid:m.u,id:m.i,level:m.l,rank:m.r,shiny:!!m.s,xp:m.x}));
     S.team=[];
-    assert.equal(r.search.pairs762.alternatives.length,2);
-    for(const option of [{...r.totals,head:r.plan},...r.search.pairs762.alternatives]){
+    assert.equal(r.plan.length,s.under.next.length);
+    if(s.ugSearch==='max')assert.equal(r.search.pairs762.allKnown,s.mons.length);
+    else assert.equal(r.search.pairs762.alternatives.length,2);
+    for(const option of [{...r.totals,head:r.plan},...(r.search.pairs762.alternatives||[])]){
       const used=new Set();let direct=0,mega=0;
       for(const [k,row] of option.head.entries()){
         for(const uid of row.team){assert(!used.has(uid));used.add(uid)}

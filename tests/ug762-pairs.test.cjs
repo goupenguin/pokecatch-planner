@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict');
 const {setup,make,solve,ids,now}=require('./ug762-cases.cjs');
 const D=setup();
-// Independent exhaustive oracle for two distinct, already revealed caves.
+// Exhaustive oracle for two departures among all revealed caves.
 // Visit every ordered legal lineup, without using the planner's shortlist,
 // dominance, battle proof, matching or route memo.
 function oracle(s,starts=[150]){
@@ -17,17 +17,25 @@ function oracle(s,starts=[150]){
       const mask=team.reduce((n,m)=>n|1<<members.indexOf(m),0);
       for(const start of starts){
         const f=PCC.ugFixed252(b,team,sh,start,s.seed,u.seq+k);
-        const g=PCP.ugPreview(s,start,f.floor,k).geo;
-        list.push({mask,keys:team.map(roster.dailyKey),value:PCP.ugPayout161(s.ugGoal,
-          {geode0:g[0],geode1:g[1],geode2:g[2],geode3:g[3],geode4:g[4]},f.floor)});
+        list.push({mask,keys:team.map(roster.dailyKey),start,last:f.floor});
       }
     }
     return list;
   }));
   let best=-Infinity,count=0;
-  for(let b=0;b<2;b++)for(const a of rows[0][b])for(const d of rows[1][1-b]){
-    if((a.mask&d.mask)||a.keys.some(k=>d.keys.includes(k)))continue;
-    best=Math.max(best,a.value+d.value);count++;
+  const scores=new Map();
+  for(const [i,first] of rows[0].entries())for(const [j,second] of rows[1].entries()){
+    if(i===j)continue;
+    for(const a of first)for(const d of second){
+      if((a.mask&d.mask)||a.keys.some(k=>d.keys.includes(k)))continue;
+      const key=[a.start,a.last,d.start,d.last].join('/');
+      if(!scores.has(key)){
+        const payout=PCP.ugPreviewChain(s,[a,d]).reduce((v,{geo:g},k)=>v+PCP.ugPayout161(s.ugGoal,
+          {geode0:g[0],geode1:g[1],geode2:g[2],geode3:g[3],geode4:g[4]},k?d.last:a.last),0);
+        scores.set(key,payout);
+      }
+      best=Math.max(best,scores.get(key));count++;
+    }
   }
   return {best,count};
 }
@@ -52,6 +60,27 @@ for(const [s,direct,mega] of [[A,6,0],[B,9,2],[{...B,ugGoal:'legend'},10,0]]){
   }
   console.log(s.ugGoal,s.under.seq,o,r.totals);
 }
+
+// Vary the number of visible caves, starting floors, plate supply and XP.
+let tested=0;
+for(const [bays,g,seq,left,start,n] of [
+  ['crystal industrial dark','legend',24,1,0,7],['flooded industrial','mega',92,1,0,6],
+  ['frozen dark ancient crystal','depth',122,2,150,7],['volcanic ossuary','legend',45,4,0,7],
+  ['frozen industrial','mega',82,3,75,7],['frozen flooded','legend',48,1,150,7]
+]){
+  const next=bays.split(' '),s=make(next,seq,g,'max',true,ids.slice(0,n));
+  Object.assign(s.under,{plateOpen:true,plateRemaining252:left,sent:8+Math.min(2,next.length-1)-2});
+  s.ugStart=start;
+  if(seq===48)s.mons.forEach((m,i)=>Object.assign(m,{l:91+i,r:3+i%2,s:i%2}));
+  const r=solve(s),o=oracle(s,start?[start]:[1,25,50,75,100,150]);
+  assert(!r.over&&!r.budgetLimited&&r.route.length===2);
+  assert.equal(r.search.pairs762.allKnown,n);
+  assert(Math.abs(o.best-r.search.pairs762.bestKnown)<1e-7);
+  assert(r.search.scheduled+1e-7>=o.best);
+  tested+=o.count;
+}
+assert.equal(tested,1584000);
+console.log('PASS automatic starts, order and plate carry-over',tested);
 
 // An alternative must differ in membership, not just in seating. It must
 // vanish at the cutoff and never overwrite the actionable recommendation.
