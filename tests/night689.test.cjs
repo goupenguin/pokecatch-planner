@@ -17,8 +17,9 @@ const mons=Array.from({length:full?1544:60},(_,j)=>({u:'u'+j,i:1+j*317%721,s:+(j
 const snap={seed:{id:'fixture689',since:1700000000000},lastTick:now,dexCaught:Array.from({length:721},(_,i)=>i+1),dexShiny:mons.filter(m=>m.s).map(m=>m.i),
   mons,team:mons.slice(100,106).map(m=>m.u),story:{unlocked:101,chapter:100,badges:['Maître Hoenn','Maître Kalos']},under:{slots:[]},eventTeams:{},items:{},candy:{},bloc:{},buddy:mons[0].u};
 let starts=0,stops=0,trials=0,reads=0,writes=0,boxes=0,events=0,blocHits=0;
-if(process.argv.includes('--640')){
+if(process.argv.includes('--640')||process.argv.includes('--641')){
   snap.client640=true;
+  if(process.argv.includes('--641'))snap.client641=true;
   PCB.useClient736(snap);PCF.useClient736(snap);PCC.setTiers(null,undefined,snap);
 }
 function runner(){
@@ -443,15 +444,44 @@ async function main(){
     if(writes===firstCandy)assert.equal(trials,0,'factory must not delay the last block');
     if(writes===limit&&!full)abort.abort();
   }}};
-  if(full)assert.equal(await V.warmNight689(night,ops),true);
-  else await assert.rejects(V.warmNight689(night,ops),/night expired|interrupted/);
-  assert.equal(starts,2);assert.equal(stops,starts);
+  const split=full&&process.argv.includes('--split');
+  const run=async(options)=>{
+    if(!split)return V.warmNight689(night,options);
+    let hit=true,checkpoints=0;
+    const progress={bloc:0,candy:0};
+    for(const kind of ['bloc','candy']){
+      const item=V.nightItem689(snap,now,new WeakMap(),kind);
+      assert.deepEqual(Object.keys(item.jobs),[kind]);
+      const other=kind==='bloc'?'candy':'bloc';
+      assert.equal(V.nightItem689({...snap,[other]:{run:{mons:['other']}}},now,undefined,kind).key,item.key);
+      const result=await V.warmNight689(item,{...options,durable:true,onCard:(k,n,key)=>{
+        assert.equal(k,kind);assert.equal(key,item.key);assert.equal(n,k==='bloc'?96:18);progress[k]++;
+      },store:{...options.store,set:async patch=>{
+        if(patch.pcpNightWork843){checkpoints++;rows.pcpNightWork843=structuredClone(patch.pcpNightWork843);return}
+        await options.store.set(patch);
+        if(patch.pcpNightWork843===null)delete rows.pcpNightWork843;
+      }}});
+      if(result!=='hit'){assert.equal(result,true);hit=false}
+    }
+    assert.deepEqual(progress,{bloc:96,candy:18});
+    if(hit)assert.equal(checkpoints,0);
+    console.log('split',progress,'checkpoint writes',checkpoints);
+    return hit?'hit':true;
+  };
+  if(full)assert.equal(await run(ops),true);
+  else await assert.rejects(run(ops),/night expired|interrupted/);
+  assert.equal(starts,split?3:2);assert.equal(stops,starts);
   assert.equal(writes,limit);assert.equal(Object.keys(rows).length,limit+1);
   assert.ok(Object.keys(rows).every(k=>k.startsWith('pcpNight689_')));
-  assert.equal(events,limit);assert.equal(boxes,1);
+  assert.equal(events,limit);assert.equal(boxes,split?2:1);
   console.log('night',{cases:limit,workers:starts,trials,boxes,ms:Math.round(performance.now()-begin),bytes:Buffer.byteLength(JSON.stringify(rows))});
-  if(full)assert.equal(await V.warmNight689(night,{...ops,makeWorker(){throw Error('unexpected worker')}}),'hit');
-  assert.equal(starts,2);
+  if(full){
+    const hash=require('node:crypto').createHash('sha256');
+    for(const k of Object.keys(rows).sort())hash.update(k).update(require('node:zlib').gunzipSync(Buffer.from(rows[k].data,'base64')));
+    console.log('unpacked digest',hash.digest('hex'));
+    assert.equal(await run({...ops,makeWorker(){throw Error('unexpected worker')}}),'hit');
+  }
+  assert.equal(starts,split?3:2);
   if(full&&process.argv.includes('--compare-change'))await compareChange689(night,bosses);
   const beforeMorning=starts;
   now=night.reset+10000;

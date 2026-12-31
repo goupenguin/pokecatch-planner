@@ -185,6 +185,45 @@ async function main(){
   await u.advance(AFTER);assert.equal(active,1);await u.advance(19499);assert.equal(active,1);
   await u.advance(1);assert.equal(active,0);
   await u.advance(1800);assert.deepEqual(r.state().finished,['skip']);r.stop();assert.equal(u.count(),0);
+  {
+    // A 32-run comparison can exceed 19.5 seconds while producing real
+    // results. That is different from a worker sending nothing at all.
+    const c=clock(),runs=[],done=[],events=[];
+    const job={kind:'long',paced:true,prepare:()=>({key:'first'}),run(item,signal,valid){
+      runs.push(c.now());
+      return new Promise(resolve=>{
+        let n=0;
+        function step(){
+          if(signal.aborted)return;
+          valid.progress?.();
+          if(++n===4){done.push(c.now());return resolve(true)}
+          c.schedule(step,10000);
+        }
+        c.schedule(step,10000);
+        signal.addEventListener('abort',()=>resolve(false),{once:true});
+      });
+    }};
+    const q=create({...c,jobs:[job],allow:()=>true,snapshot:()=>({cycle:'one'}),notify:(type,kind)=>events.push([type,kind])});
+    await c.advance(AFTER+40000);
+    assert.equal(done.length,1,'active factory must outlive a single worker timeout');
+    assert.deepEqual(q.state().finished,['long']);
+    assert.equal(runs.length,1);q.stop();assert.equal(c.count(),0);
+  }
+  {
+    const c=clock(),trace=[];
+    const q=create({...c,allow:()=>true,snapshot:()=>({cycle:'one'}),jobs:[
+      {kind:'stuck',paced:true,prepare:()=>({key:'stuck'}),run(item,signal){
+        trace.push('stuck');return new Promise(ok=>signal.addEventListener('abort',()=>ok(false),{once:true}));
+      }},
+      {kind:'short',prepare:()=>({key:'fast'}),run(){trace.push('short');return true}}
+    ]});
+    await c.advance(AFTER+21400);
+    assert.deepEqual(trace,['stuck','short']);
+    await c.advance(10*60000);
+    assert.deepEqual(trace,['stuck','short','stuck'],'one retry per unattended stretch, no starvation');
+    assert.deepEqual(q.state().pending,['stuck']);q.stop();assert.equal(c.count(),0);
+    console.log('PASS idle factory watchdog, stalled worker timeout and bounded retry');
+  }
   let terms=0,posts=0,late;
   const w={postMessage(m){posts++;this.onmessage({data:{t:'prog'}});this.onmessage({data:{t:'done',value:m}})},terminate(){terms++}};
   const abort=new AbortController();

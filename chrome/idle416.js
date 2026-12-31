@@ -88,19 +88,17 @@ function create({now=Date.now,schedule=setTimeout,clear=clearTimeout,allow,snaps
       if(checked.has(job.kind))continue;
       const due=retry.get(job.kind);
       if(due>now()){
-        if(job.overnight&&turn(job)<2)revisit=Math.min(revisit,due);
+        if(turn(job)<2)revisit=Math.min(revisit,due);
         continue;
       }
       let item;
       try{item=job.prepare(state)}catch{
         retry.set(job.kind,now()+RECHECK);
-        if(job.overnight){
-          attempts.set(job.kind,turn(job)+1);
-          if(turn(job)<2)revisit=Math.min(revisit,retry.get(job.kind));
-        }
+        attempts.set(job.kind,turn(job)+1);
+        if(turn(job)<2)revisit=Math.min(revisit,retry.get(job.kind));
         continue;
       }
-      if(!item?.key){checked.add(job.kind);retry.delete(job.kind);if(job.overnight)completed.delete(job.kind);continue}
+      if(!item?.key){checked.add(job.kind);retry.delete(job.kind);completed.delete(job.kind);continue}
       if(completed.get(job.kind)===item.key){checked.add(job.kind);continue}
       completed.delete(job.kind);retry.delete(job.kind);
       if(job.overnight){
@@ -129,11 +127,25 @@ function create({now=Date.now,schedule=setTimeout,clear=clearTimeout,allow,snaps
         }
         return true;
       };
-      r.deadline=schedule(()=>{
+      const defer=ms=>{
+        retry.set(job.kind,now()+ms);
+        if(!job.overnight)attempts.set(job.kind,turn(job)+1);
+      };
+      // A long factory comparison can keep making verified progress for
+      // minutes. Time out a silent worker, not a productive sequence of
+      // short batches. Do not reallocate a timer on every returned lineup.
+      const timeout=()=>{
         if(running!==r)return;
-        retry.set(job.kind,now()+RETRY);
+        const left=(r.until||0)-now();
+        if(left>0){r.deadline=schedule(timeout,left);return}
+        defer(RETRY);
         halt();notify('deferred',job.kind);arm(limited()?60000:900);
-      },job.overnight?Math.max(1,item.reset-now()):19500);
+      };
+      if(job.paced){
+        valid.progress=(sleep=0)=>{r.until=now()+19500+sleep};
+        valid.rest=nightPace689(abort.signal,now,schedule,clear,G.document,valid.progress);
+      }
+      r.deadline=schedule(timeout,job.overnight?Math.max(1,item.reset-now()):19500);
       let cached=false;
       try{
         notify('start',job.kind);
@@ -144,15 +156,15 @@ function create({now=Date.now,schedule=setTimeout,clear=clearTimeout,allow,snaps
         }else if(result){
           completed.set(job.kind,valid.item?.key||item.key);retry.delete(job.kind);checked.add(job.kind);
           cached=result==='hit';notify(cached?'hit':'done',job.kind);
-        }else retry.set(job.kind,now()+RECHECK);
+        }else defer(RECHECK);
       }catch{
-        if(running===r){retry.set(job.kind,now()+RETRY);notify('deferred',job.kind)}
+        if(running===r){defer(RETRY);notify('deferred',job.kind)}
       }finally{
         if(running===r){
           clear(r.deadline);running=null;abort.abort();
           // Card and tower work already includes its timed rests. Short
           // daylight jobs yield for nine times the elapsed work.
-          const delay=!cached&&!job.overnight?9*(now()-stamp):0;
+          const delay=!cached&&!job.overnight&&!job.paced?9*(now()-stamp):0;
           arm(cached?1:Math.max(900,delay));
         }
       }
@@ -198,7 +210,7 @@ function execute(makeWorker,file,message,signal,progress,reuse=false){
 }
 // Measure complete work slices, including the worker's runtime. Never accrue
 // unused credits during a long Android suspension. Input cancels the wait.
-function nightPace689(signal,clock=()=>performance.now(),timer=setTimeout,clear=clearTimeout,page=G.document){
+function nightPace689(signal,clock=()=>performance.now(),timer=setTimeout,clear=clearTimeout,page=G.document,progress){
   let since=clock(),frozen;
   // The tab can freeze between posting a job and receiving its result.
   // Deduct only a suspension reported by the browser, never a slow battle.
@@ -212,9 +224,11 @@ function nightPace689(signal,clock=()=>performance.now(),timer=setTimeout,clear=
   return async function rest(force=false){
     const busy=Math.max(0,(frozen??clock())-since);
     if(signal.aborted)throw Error('interrupted');
+    const wait=force||busy>=125?Math.ceil(busy*9):0;
+    progress?.(wait);
     if(!force&&busy<125)return;
-    if(busy>0)await new Promise((ok,no)=>{
-      const id=timer(()=>{signal.removeEventListener('abort',cancel);ok()},Math.ceil(busy*9));
+    if(wait>0)await new Promise((ok,no)=>{
+      const id=timer(()=>{signal.removeEventListener('abort',cancel);ok()},wait);
       function cancel(){clear(id);no(Error('interrupted'))}
       signal.addEventListener('abort',cancel,{once:true});
     });

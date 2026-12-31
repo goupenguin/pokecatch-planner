@@ -7648,6 +7648,13 @@ function syncSnipeLog(){
   }catch(e){report588('snipe.read',e)}
 }
 try{(globalThis.browser||globalThis.chrome).storage.onChanged.addListener((changes,area)=>{
+  if(area==='local'&&changes.pcpIdleStatus575?.newValue){
+    const idle575=window.__pcpIdleStatus575=changes.pcpIdleStatus575.newValue;
+    if(TAB==='rem'&&settingsRead837){
+      settingsRead837.idleChanged=true;
+      window.PCP_UI570?.refreshQuick837?.($('[data-settings570]'),{idle575});
+    }
+  }
   if(area==='local'&&changes.pcpPriorityFriends633){
     priorityUI633.changed(changes.pcpPriorityFriends633.newValue);
     if(TAB==='bosscalc')window.PCBossCalc584?.reloadFriends?.(bossCalcCtx584(),document.getElementById('bc584-root'));
@@ -9578,7 +9585,7 @@ function reminderPage(){if(owner7()&&(Date.now()-requested7>30000||hostKey7&&hos
           window.__pcpRenderMode578=r.pcpRender74;
           try{localStorage.setItem('pcp-render74',r.pcpRender74)}catch(e){report588('mode.write',e)}
         }
-        if(r?.pcpIdleStatus575)window.__pcpIdleStatus575=r.pcpIdleStatus575;
+        if(!read.idleChanged&&r?.pcpIdleStatus575)window.__pcpIdleStatus575=r.pcpIdleStatus575;
         window.PCP_UI570?.refreshQuick837?.($('[data-settings570]'),{
           idle575:window.__pcpIdleStatus575,health74:status74,renderMode:read.modeChanged?null:window.__pcpRenderMode578
         });

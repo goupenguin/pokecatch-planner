@@ -1452,7 +1452,7 @@ function nightCases689(item,bosses){
 // settled histories as a completed card, never a publishable recommendation.
 // Loading it still goes through replay404's ordered lineup and reward checks.
 const work843='pcpNightWork843';
-async function warmNight689(item,{store,makeWorker,url,signal,valid,resume,bosses,rest,durable=false}){
+async function warmNight689(item,{store,makeWorker,url,signal,valid,resume,bosses,rest,durable=false,onCard}){
   const idle=G.PCPIdle416,workers=workers644(makeWorker);
   rest??=idle.nightPace689(signal);
   const check=()=>{if(signal.aborted||!valid()||Date.now()>=item.reset)throw Error('night expired')};
@@ -1502,6 +1502,7 @@ async function warmNight689(item,{store,makeWorker,url,signal,valid,resume,bosse
         check();
         if(old?.id===id&&old.data&&(job.kind!=='bloc'||advice.ready)){
           if(pending[kind]?.id===id)pending[kind]=null;
+          onCard?.(kind,cases.length,active.key);
           continue;
         }
         // One unfinished comparison per event kind, in memory only.
@@ -1596,6 +1597,8 @@ async function warmNight689(item,{store,makeWorker,url,signal,valid,resume,bosse
         if(advice&&patch[advice.name])advice.ready=true;
         if(patch[work843]===null)draft=null;
         computed++;pending[kind]=null;
+        check();
+        onCard?.(kind,cases.length,active.key);
         await rest();
       }catch(err){
         check();
@@ -1694,6 +1697,7 @@ async function precompute416(job,{preparedSig,plans,store,makeWorker,url,signal,
   },signal))?.res;
   if(!valid()||res?.kind!==job.kind)return false;
   if(!bloc&&resume)resume.candy={key:stage,res};
+  if(!bloc&&valid.rest)await valid.rest();
   const extra={};
   if(picks.length){
     if(res.chosen?.keys?.join(',')===picks.join(',')&&!res.chosen.modeled&&Array.isArray(res.rows)&&
@@ -1707,7 +1711,7 @@ async function precompute416(job,{preparedSig,plans,store,makeWorker,url,signal,
     // A combined rehearsal must not change the ordinary card or its team.
     if(res.chosen)res={...res,chosen:null};
   }
-  const exact=job.kind==='candy'&&res.now?await replay416(job,res,12,{store,makeWorker,signal,valid,refine448:true,joint453:true}):null;
+  const exact=job.kind==='candy'&&res.now?await replay416(job,res,12,{store,makeWorker,signal,valid,rest:valid.rest,refine448:true,joint453:true}):null;
   if(!valid())return false;
   const proof=proof416(job,exact?.rows?.[0]||res.now,exact?.n||0,exact,res);
   if(!proof&&res.now)return false;
@@ -1737,7 +1741,8 @@ async function precomputeDeep679(job,{preparedSig,plans,store,makeWorker,url,sig
   },signal))?.res;
   if(!valid()||res?.kind!=='candy')return false;
   if(!res.now)return 'hit';
-  const exact=await replay416(job,res,32,{store,makeWorker,signal,valid,refine448:true,joint453:true});
+  if(valid.rest)await valid.rest();
+  const exact=await replay416(job,res,32,{store,makeWorker,signal,valid,rest:valid.rest,refine448:true,joint453:true});
   if(!valid()||!exact)return false;
   const proof=proof416(job,exact.rows?.[0]||res.now,exact.n||32,exact,res);
   return proof?saveCandy725(job,slot,key,res,exact,proof,store,valid):false;

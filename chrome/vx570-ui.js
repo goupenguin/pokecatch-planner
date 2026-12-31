@@ -954,6 +954,19 @@ function idleText575(idle){
   const done = Array.isArray(idle?.done) ? new Set(idle.done).size : Number(idle?.done)||0;
   const job = idleMap[idle?.kind] || '队伍';
   const finished = idle?.total > 0 ? '已预热 '+done+'/'+idle.total+' 项' : '已完成 '+done+' 项';
+  if(idle?.cards843){
+    if(!(idle.reset>Date.now()))return '已换日，打开时会核对今天的活动和队伍。';
+    const cards=[];
+    for(const [kind,label] of [['bloc','方块'],['candy','糖厂']]){
+      const c=idle.cards843[kind];
+      if(Number.isInteger(c?.count)&&Number.isInteger(c.total)&&c.count>0&&c.count<=c.total)
+        cards.push(label+' '+c.count+'/'+c.total);
+    }
+    if(cards.length){
+      const detail=idle.status==='running'?'正在算'+job:idle.status==='paused'||idle.status==='deferred'?'已暂停':finished;
+      return '明日'+cards.join(' · ')+' · '+detail;
+    }
+  }
   return !idle ? '连续 10 分钟无操作后开始计算。触屏、使用键鼠或电量不足时暂停。'
     : idle.status==='running' ? '正在算'+job+' · '+finished
     : idle.status==='paused'||idle.status==='deferred' ? job+'已暂停 · '+finished

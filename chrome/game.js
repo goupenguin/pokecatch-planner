@@ -24587,6 +24587,7 @@ const now=Date.now();
     const {create}=globalThis.PCPIdle416,view=globalThis.PCGraduateView;
     const store=B.storage.local,url=B.runtime.getURL('data/'),makeWorker=file=>createPCPWorker(file);
     const resume={},nightBoxes689=new WeakMap();
+    let cards843={},lastUpdate843=0;
     const cardsNight689=!!(view.warmNight689&&globalThis.PCF?.TYPES&&typeof CompressionStream==='function'&&typeof DecompressionStream==='function');
     const towerNight689=!!(globalThis.PCT?.report418&&PCPIdle416.nextTower689);
     const routeNight689=typeof idleUnder418!=='undefined'&&!!idleUnder418?.next;
@@ -24664,13 +24665,15 @@ const now=Date.now();
       const s=saveSnapshot,owner=PCP.ugOwner(s);
       if(!owner||!s.mons?.length||s.lockOnly||s.rst?.battleShiny||s.rst?.raidBattle||s.linkSide==='to')return;
       const cycle=owner+'|'+dayL();
-      if(resume.cycle!==cycle){resume.cycle=cycle;resume.candy=resume.night=null}
+      if(resume.cycle!==cycle){
+        resume.cycle=cycle;resume.candy=resume.night=null;cards843={};lastUpdate843=0;
+      }
       const now=Date.now(),nightReady=due689(now,idleMs),towerReady=nightDue689(now,idleMs);
       return {cycle,snap:s,program:program8(),info:DAY,selection,nightReady,towerReady,
         nightOnly:document.hidden||nightReady||towerReady&&!!document.querySelector('#screen-underground.active')};
     }
     const jobs=['bloc','candy'].map(kind=>({
-      kind,
+      kind,paced:kind==='candy',
       prepare({snap,program,info,selection}){
         const job=globalThis.PCInvestView.request(kind,snap.program8===program?snap:{...snap,program8:program},info);
         if(!job||typeof job==='string')return;
@@ -24719,12 +24722,12 @@ const now=Date.now();
       run:(item,signal,valid)=>PCPIdle416.prepareTower418(item,{store,makeWorker,url,signal,valid,
         plans:PLAN,idle:towerIdle418,accept:report=>{towerIdle418=report}})
     });
-    if(globalThis.PCPIdle416.towerInvest577)jobs.push({
+    if(globalThis.PCT?.key418&&globalThis.PCPIdle416.towerInvest577)jobs.push({
       kind:'tower-invest',prepare:({snap})=>PCPIdle416.towerInvest577(snap,B.runtime.getManifest().version),
       run:(item,signal,valid)=>PCPIdle416.prepareTowerInvest577(item,{store,makeWorker,url,signal,valid,
         plans:PLAN,idle:towerIdle418})
     });
-    if(globalThis.PCPIdle416.marketIdle577)jobs.push({
+    if(typeof marketStamp578==='function'&&globalThis.PCPIdle416.marketIdle577)jobs.push({
       kind:'market',prepare:({snap})=>PCPIdle416.marketIdle577(snap,saveRaw,marketStamp578(snap)),
       run:(item,signal,valid)=>PCPIdle416.prepareMarketIdle577(item,{store,makeWorker,valid,signal})
     });
@@ -24733,11 +24736,26 @@ const now=Date.now();
     // not invalidate another event's progress or share its retry budget.
     const tomorrow=kind=>({
       kind:'next-'+kind,overnight:true,
-      prepare:state=>state.nightReady?view.nightItem689(state.snap,Date.now(),nightBoxes689,kind):null,
+      prepare(state){
+        const item=state.nightReady&&view.nightItem689(state.snap,Date.now(),nightBoxes689,kind);
+        if(item?.jobs?.[kind])return item;
+        delete cards843[kind];
+      },
       async run(item,signal,valid){
         const bosses=item.jobs.bloc?(await loadDataOnce('bloc')).bosses:null;
         if(!valid())return false;
-        return view.warmNight689(item,{store,url,makeWorker,signal,valid,resume,bosses,durable:true});
+        let key,count=0;
+        const onCard=(mode,total,stamp)=>{
+          // Count only matching records already in storage. No team IDs,
+          // worker inputs or partial battles are exposed to the settings UI.
+          if(signal.aborted||mode!==kind||stamp!==(valid.item||item).key)return;
+          if(key!==stamp){key=stamp;count=0}
+          cards843[kind]={count:++count,total};
+          if(Date.now()-lastUpdate843>=15000){
+            lastUpdate843=Date.now();notify('start','next-'+kind);
+          }
+        };
+        return view.warmNight689(item,{store,url,makeWorker,signal,valid,resume,bosses,durable:true,onCard});
       }
     });
     if(cardsNight689)jobs.push(tomorrow('bloc'));
@@ -24754,7 +24772,7 @@ const now=Date.now();
     });
     if(cardsNight689)jobs.push(tomorrow('candy'));
     if(typeof view.precomputeDeep679==='function')jobs.push({
-      kind:'candy-deep',
+      kind:'candy-deep',paced:true,
       prepare({snap,program,info}){
         const bat=readBattery220();
         if(typeof smooth74!=='undefined'&&smooth74.limited()&&bat&&!bat.charging)return;
@@ -24793,7 +24811,9 @@ const now=Date.now();
           // Never count every registered module as a task for this player.
           const total=status==='idle'?finished.length+pending.length:null;
           store.set({pcpIdleStatus575:{at:Date.now(),status:status==='start'?'running':stopped?'paused':status,
-            kind:kind||working689,done:finished,total}})?.catch?.(err=>swallow588('idle.store',err));
+            kind:kind||working689,done:finished,total,
+            ...(nextReset689>Date.now()&&(cards843.bloc||cards843.candy)?{cards843:{...cards843},reset:nextReset689}:{})
+          }})?.catch?.(err=>swallow588('idle.store',err));
         }catch(err){swallow588('idle.store',err)}
       }
       working689=status==='start'?kind:'';
