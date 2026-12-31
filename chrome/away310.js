@@ -34,9 +34,12 @@ async function runAway677(host){
     await host.guard(active);
     ensure(doc.hidden===active||active&&host.extension,'已切换页面，未继续操作');
   }
+  const onOffline=()=>stop('网络已断开。');
+  view.addEventListener?.('offline',onOffline,{once:true});
   function stop(message){
     if(stopped||closing)return;
     stopped=true;
+    view.removeEventListener?.('offline',onOffline);
     host.send({pcp:'inspect310',op:'stop',token}).catch(()=>{});
     if(view.closed)return;
     title.textContent='筛选已停止';clock.textContent='—';cancel.hidden=true;
@@ -52,6 +55,7 @@ async function runAway677(host){
   }
   function startClock(end,balls){
     stopped=true;
+    view.removeEventListener?.('offline',onOffline);
     // Set the instructions once. The next tick must not erase a failed
     // return, an offline warning or a choice between open game tabs.
     info.textContent=(balls?'预计第 '+balls+' 球抓到，':'')+'北京时间 '+time(end)+' 后返回。'+(balls?'请联网返回，避免结算时长不足。':'这里只计时。');
@@ -79,11 +83,13 @@ async function runAway677(host){
     const until=Date.now()+595000;
     for(turn=1;turn<=30;turn++){
       ensure(Date.now()<until,'已到筛选时限。');
+      ensure(view.navigator?.onLine!==false,'网络已断开。');
       const start=Date.now();
       title.textContent='正在核对离线起点';
       clock.textContent=turn+' / 30';
       info.textContent='请保持计时页打开。找到后会离开游戏，预测可能失准。';
       await sleep(700);await guard(false);
+      ensure(view.navigator?.onLine!==false,'网络已断开。');
       const sample=await command('sample');
       if(sample.elapsed!=null){
         ensure(sample.elapsed>0&&sample.elapsed<=limit*60000&&Number.isSafeInteger(sample.balls)&&sample.balls>0&&(!first||sample.balls===1),'预测与目标不符。');
@@ -92,12 +98,13 @@ async function runAway677(host){
         const due=start+Math.max(45000,sample.elapsed+5000);
         title.textContent='预计第 '+sample.balls+' 球抓到';
         while(Date.now()-start<34000){
-          ensure(!doc.hidden);
+          ensure(!doc.hidden&&view.navigator?.onLine!==false,'网络已断开或已离开计时页。');
           clock.textContent=Math.ceil((34000-Date.now()+start)/1000)+' 秒';
           info.textContent='等待游戏保存稳定，随后自动离线。预计北京时间 '+time(due)+' 后可返回。';
           await sleep(1000);
         }
         await guard(false);
+        ensure(view.navigator?.onLine!==false,'网络已断开。');
         ensure(Date.now()<due,'已超过预计返回时刻。');
         await command('confirm');
         await guard(false);
@@ -209,7 +216,7 @@ async function runVisible690(host){
       const due=Math.max(hiddenAt+1300,aim?aim-prep:d.at+(hit?d.elapsed+1600:1280));
       let nextCheck=Date.now()+30000;
       for(;;){
-        ensure(true);
+        ensure(view.navigator?.onLine!==false,'网络已断开。');
         const seconds=Math.max(0,Math.ceil((due-Date.now())/1000));
         if(d.berry){
           const b=d.berry,t=Math.max(0,Math.ceil((b.end-Date.now())/1000));
