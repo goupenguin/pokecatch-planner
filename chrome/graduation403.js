@@ -4,7 +4,11 @@
 const key=m=>m.i+':'+Number(!!m.s), tag=m=>String(m.u), sum=a=>a.reduce((s,x)=>s+x,0),
   mean=a=>sum(a)/Math.max(1,a.length),uniq=a=>[...new Set(a)],
   item={atk:'taste-spicy',spa:'taste-dry',spe:'taste-sweet',def:'taste-sour',spd:'taste-bitter'};
-const compact=m=>({i:m.i,s:+!!m.s,u:m.u,l:m.l,r:m.r,w:m.w});
+function compact(m){
+  const row={i:m.i,s:+!!m.s,u:m.u,l:m.l,r:m.r,w:m.w};
+  if(m.pickType735)row.pickType735=true;
+  return row;
+}
 const TASTE_FULL=25-1e-6,TASTE_FED=9.5;
 const qualified=(m,k)=>m?.l>=100&&m?.r>=5&&+(m?.taste?.up?.[k]||0)>=TASTE_FULL;
 // Detect player-invested taste (> initial free 9.0377 roll) on another stat.
@@ -91,7 +95,8 @@ function owned(snap,allowed){
   const byKey=new Map(),available=[],byId=new Map();
   for(const m of snap.mons||[]){
     if(!m||m.u==null||String(m.u).startsWith('f:'))continue;
-    const can=allowed(m),k=key(m),v=(can?1e5:0)+metric(m)+Math.max(0,...Object.values(m.taste?.up||{}))/30;
+    // Keep the whole battle pool, but prefer a trainable copy of the same form.
+    const can=allowed(m),k=key(m),v=(can?1e5:0)+(m.pickType735?0:metric(m)+Math.max(0,...Object.values(m.taste?.up||{}))/30);
     if(!byKey.has(k)||byKey.get(k).v<v)byKey.set(k,{v,m,can});
     if(can){byId.set(tag(m),m);available.push(m)}
   }
@@ -169,7 +174,7 @@ function describe(ref,own,whole,snap){
   const full=now?target(now,ref.plus,ref.minus,snap):ref;
   const bw=busyWhere678(now);
   const busyBackAt=bw&&/^under\d+$/.test(bw)?(snap?.under?.slots?.[+bw.slice(5)]?.end||null):null;
-  return {key:key(ref),ref,now,full,can:!!x?.can,busyWhere:bw,busyBackAt,ready:qualified(now,ref.plus),where:whole.mons[ref.i]?.where||''};
+  return {key:key(ref),ref,now,full,can:!!x?.can&&!now?.pickType735,busyWhere:bw,busyBackAt,ready:qualified(now,ref.plus),where:whole.mons[ref.i]?.where||''};
 }
 function brief(x,egIdx=null){
   const otherTaste=x.now?otherTaste564(x.now,x.full.plus):null;
@@ -1184,7 +1189,7 @@ function roadSearch441(job,D){
   const builds=new Map(refs.map(m=>[key(m),m]));
   function resolve(x){
     const m=current(x.u);
-    if(!m||key(m)!==x.key)return null;
+    if(!m||m.pickType735||key(m)!==x.key)return null;
     const b=builds.get(x.key)||(open408(m,D.whole403,false,snap)&&(candy?F.supports140(m):!!D.bloc.sp[m.i]&&!!D.moves.learn[m.i])&&x.plus?target({i:m.i,s:+!!m.s,u:'ref:'+m.i+':'+Number(!!m.s),w:'box'},x.plus,x.minus,snap):null);
     if(!b||qualified(m,b.plus)||x.plus!==b.plus||x.minus!==b.minus)return null;
     return target(m,b.plus,b.minus,snap);

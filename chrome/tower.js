@@ -667,7 +667,7 @@
   function trainingOrder(snap,first){
     if(!orderEngine577||orderEngine577.client640!==(snap.client640===true))orderEngine577=engine252(Math,Date,snap.client640);
     const engine=orderEngine577,state=stateOf(engine,snap);
-    const available=pool(snap).filter(m=>m.l<100||(m.r||0)<5);
+    const available=pool(snap).filter(m=>!m.pickType735&&(m.l<100||(m.r||0)<5));
     const by=new Map(available.map(m=>[m.u,m]));
     const opening=new Set(first.team);
     const lateRank=new Map();
