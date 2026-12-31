@@ -68,6 +68,7 @@ async function setup(browser,width,kind){
      const byTag=new Map();
      for(const item of lendJobs){
        trace.sent.push(item.job.bay);
+       if(kind==='quota')(trace.origins??={})[JSON.stringify(item.job.lend440.base)]=item.job.bay;
        byTag.set(item.tag,item.job.bay);
      }
      if(!trace.faulted&&n>1&&trace.sent.length>=n){
@@ -109,6 +110,15 @@ async function setup(browser,width,kind){
  },{kind,n});
  assert.equal(init,true);
  for(const f of require('../chrome/manifest.json').content_scripts[0].js)await page.addScriptTag({path:'chrome/'+f});
+ if(kind==='quota')await page.evaluate(()=>{
+   const original=PCP.jointDepartures689;
+   PCP.jointDepartures689=function(probes,used,opts){
+     probe535.quota={bases:opts.bases689,used,pools:probes.map(p=>p.choices.map(x=>({
+       team:x.team.map(String),gain:x.gain,floors:x.floors,loot:x.loot,group:x.group,transfer:!!x.cmp?.transfer689,owned:!!x.owned689
+     })))};
+     return original.apply(this,arguments);
+   };
+ });
  await page.locator('[data-pcp-ug-toggle]').waitFor({state:'visible'});
  const q=s=>page.locator(s).first(),toggle=q('[data-pcp-ug-toggle]'),goal=q('[data-pcp-maximize] select');
  const done=()=>page.waitForFunction(()=>/路线详情|收起详情/.test(document.querySelector('[data-pcp-ug-toggle]')?.innerText),null,{timeout:15000});
@@ -151,14 +161,36 @@ async function setup(browser,width,kind){
  assert.deepEqual(trace.sent.slice().sort(),kind==='empty'?[]:Array.from({length:n},(_,i)=>i));
  if(n>1)assert.match(before.txt,new RegExp('本批 '+n+' 队 · 借 '+wanted+' 只'));
  if(kind==='quota'){
-   const sorted=trace.scored.sort((a,b)=>b[1]-a[1]);
-   assert.equal(sorted.length,2);
-   assert(sorted[0][1]>sorted[1][1]+100);
-   const top='under:'+sorted[0][0];
-   assert.notEqual(top,trace.opened[0].target,'the higher payoff bay must be visited second in this fixture');
-   assert(before.selected[top].some(u=>String(u).startsWith('f:')));
-   assert(before.txt.includes(Math.round(sorted[0][1]).toLocaleString('zh-CN')));
-   console.log('PASS joint quota goes to second bay',sorted.map(x=>Math.round(x[1])));
+   // Exhaust this fixture's *pairs*, independently of the production search.
+   // A loan frees an owned card for the other bay, so neither bay's isolated
+   // gain is an upper bound on the improvement to the whole batch.
+   const {pools,bases,used}=trace.quota;
+   assert.equal(pools.length,2);assert.deepEqual(Object.values(used),[2]);
+   const bays=bases.map(team=>trace.origins[JSON.stringify(team)]);
+   assert.deepEqual(bays.slice().sort(),[0,1]);
+   const legal=[];
+   for(const a of pools[0])for(const b of pools[1]){
+     const pair=[a,b],ids=pair.flatMap(p=>p.team);
+     if(new Set(ids).size!==6)continue;
+     const loans=pair.filter(p=>p.group);
+     if(loans.some(p=>used[p.group]!==2)||loans.length>1)continue;
+     const uses=pair.map((p,i)=>p.team.some(u=>bases[1-i].includes(u)));
+     if(uses[0]&&uses[1])continue;
+     const gain=a.gain+b.gain;
+     if(pair.some((p,i)=>p.transfer&&(!uses[1-i]||!pair[1-i].owned||gain<=0)))continue;
+     legal.push({pair,gain});
+   }
+   const optimum=Math.max(...legal.map(p=>p.gain));
+   const matches=legal.filter(({pair})=>pair.every((p,i)=>JSON.stringify(p.team)===JSON.stringify(before.selected['under:'+bays[i]])));
+   assert(matches.length&&matches.every(row=>Math.abs(row.gain-optimum)<1e-7),'prepared pair must attain the best legal total');
+   assert.equal(trace.scored.length,2);
+   assert(optimum>Math.max(...trace.scored.map(row=>row[1])),'the fixture must reward an actual cross-bay transfer');
+   const donor=matches[0].pair.findIndex(p=>p.group);
+   assert(donor>=0&&matches[0].pair[1-donor].owned);
+   assert(matches[0].pair[1-donor].team.some(u=>bases[donor].includes(u)));
+   assert.equal(trace.opened[0].target,'under:'+bays[donor]);
+   assert(before.txt.includes(Math.round(optimum).toLocaleString('zh-CN')));
+   console.log('PASS joint quota, legal pairs',legal.length,'best total',Math.round(optimum));
  }
  const ids=Object.entries(before.selected).filter(x=>x[0].startsWith('under:')).flatMap(x=>x[1]);
  assert.equal(ids.length,3*n);assert.equal(new Set(ids).size,3*n);
@@ -217,6 +249,7 @@ async function setup(browser,width,kind){
  await page.waitForFunction(n=>document.querySelector('[data-pcp-batch8]')?.textContent.includes('已派出 '+n+' 队'),n);
  if(kind==='slow'){const times=await page.evaluate(()=>window.times514);assert.ok(times[2]-times[1]>2800)}
  const after=await state();
+ if(kind==='quota')for(const {bay,ids} of after.slots)assert.deepEqual(ids,before.selected['under:'+bay],'departed lineup must match the optimum');
  assert.equal(after.slots.filter(x=>x.fb===.15).length,wanted);
  assert.equal(after.slots.filter(x=>x.ids.some(i=>i.startsWith('f:'))).length,wanted);
  assert.deepEqual(after.blocked,[]);assert.deepEqual(errors,[]);

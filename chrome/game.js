@@ -9996,6 +9996,12 @@ function fixedSupport689(snap,rows,r){
      offset<0||offset>=4||!Number.isSafeInteger(seq+offset))return {};
   return {fixed252:true,offset252:offset,...(rows.length>1&&rows.length<=4&&Number.isSafeInteger(seq+rows.length-1)?{turns689:rows.length}:{})};
 }
+function loanGem763(offer,s,cache){
+  if(offer.goal!=='mega'||!s.localUnder689||s.eggServer||!s.client640||s.under?.seqKnown252===false||
+     !PCP.gemKey745(s))return null;
+  const g=offer.planEntry?.res?.gem745??cache?.values().next().value?.res?.gem745;
+  return g?.state==='local'&&g.type===s.ugGem745&&g.own===(s.under.geodes?.[4]||0)?g:null;
+}
 function cancelUnified568(clearData=false){
   ugRead709=null;
   clearTimeout(ugUnifiedTimer568);ugUnifiedTimer568=0;
@@ -10506,7 +10512,7 @@ function undergroundProgress(data){
       if(!(PCP.resetAt479(now,job.day)-now>PCP.UG_PREP479*1000*(job.rows.length-job.done)))
         throw Error('换日前时间不足，已停止后续派遣，请重新配队');
     }
-    const raw566=rawSave(),key566=PCP.ugDate()+'|'+ugPreference+'|'+release106+'|'+(saveSnapshot?.zoneTeam218?.length||0);
+    const raw566=rawSave(),key566=PCP.ugDate()+'|'+ugPreference+'|'+ugGem745+'|'+release106+'|'+(saveSnapshot?.zoneTeam218?.length||0);
     let s,roster;
     if(raw566&&raw566===ugReadCache566.raw&&key566===ugReadCache566.key&&ugReadCache566.s&&ugReadCache566.roster){
       s=ugReadCache566.s;roster=ugReadCache566.roster;
@@ -10526,6 +10532,8 @@ function undergroundProgress(data){
       throw Error('派遣序号或昼夜变化，已停止并等待重算');
     if(expected?.platesLeft689!=null&&(!s.under.plateOpen||s.under.plateRemaining252!==expected.platesLeft689))
       throw Error('可用石板数量已变化，停止派遣并等待重算');
+    if(job.gemKey763&&PCP.gemKey745(s)!==job.gemKey763)
+      throw Error('至尊晶洞库存或开洞顺序已变化，请重新配队');
     const quotas=new Map(),remaining=job.rows.slice(job.done);
     if(!roster.unique(remaining.flatMap(r=>r.team)))throw Error('队员重复占位或同色阿尔宙斯重复派遣');
     for(const r of remaining)if(r.guest){
@@ -10786,8 +10794,9 @@ function undergroundProgress(data){
             if(probes.length&&p.state!==probes[0].state)throw Error('比较时队伍或好友次数已变化，保留原队');
             probes.push(p);
           }
-          const best=PCP.jointLoans535(probes.map(p=>p.choices),initial.s.ugLend440?.counts,{priorityGroups:priorityFriends633.groups,faces736:initial.s.god736?.faces});
+          const best=PCP.jointLoans535(probes.map(p=>p.choices),initial.s.ugLend440?.counts,{goal:job.goal,gem745:loanGem763(job,initial.s),priorityGroups:priorityFriends633.groups,faces736:initial.s.god736?.faces});
           if(!best)throw Error('本批借用次数或队员冲突，已保留原队');
+          if(best.earned763!=null)job.gemKey763=PCP.gemKey745(initial.s);
           job.joint535={gain:best.gain,borrow:best.borrow,floors:best.floors};
           for(const [i,r] of job.rows.entries()){
             const choice=best.picks[i];
@@ -11040,7 +11049,7 @@ function undergroundProgress(data){
          !plan.every((r,i)=>!r.wave&&r.bay===slots[i][0]&&roster.canPick(r.b,r.bay)&&roster.valid(r.team,r.bay)))return null;
       const order224=entry.res.fixedPlan252?.order224;
       manual.appliedStamp=stamp;
-      manual.wave={tag:'ugwave689',res:{goal,plan,...(order224?{fixedPlan252:{order224}}:{})}};
+      manual.wave={tag:'ugwave689',res:{goal,plan,gem745:entry.res.gem745,...(order224?{fixedPlan252:{order224}}:{})}};
     }
     const offer={owner:prior.owner,day:prior.day,goal:prior.goal,stamp,rows:manual.wave.res.plan};
     try{
@@ -15292,6 +15301,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       eventTeams:Object.fromEntries(Object.entries(snap.eventTeams||{}).map(([k,ids])=>[k,ids.map(anon)]))};
     if(snap.client640){
       view.client640=true;
+      if(snap.localUnder689&&PCP.gemKey745(snap))view.ugGem745=snap.ugGem745;
       if(snap.world736)view.world736=snap.world736;
       if(snap.megaPick640)view.megaPick640=snap.megaPick640;
       if(snap.bossN!=null)view.bossN=snap.bossN;
@@ -15341,7 +15351,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     if(fixed){
       const byId=actors82&&PCP.ugRoster(snap,day).byUid;
       const xp=byId?actors82.map(u=>byId.get(u)?.x??0):loanXP689(snap,day);
-      factors.push([under.seq,under.seqKnown252,story?.chapter,story?.unlocked,story?.badges,bossNight,xp]);
+      factors.push([under.seq,under.seqKnown252,PCP.gemKey745(snap),story?.chapter,story?.unlocked,story?.badges,bossNight,xp]);
     }
     const prefix=JSON.stringify(factors);
     const suffix=JSON.stringify([underKey,candy?.run?.mons]);
@@ -16003,8 +16013,9 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       }
       // Phase 2: Joint optimization across all bays (0 opens!).
       const best=PCP.jointDepartures689(probes,live.ugLend440?.counts,
-        {priorityGroups:priorityFriends633.groups,faces736:live.god736?.faces,bases689:rows.map(r=>r.team),open689:openIdx});
+        {goal:job.goal,gem745:loanGem763(job,live,cached),priorityGroups:priorityFriends633.groups,faces736:live.god736?.faces,bases689:rows.map(r=>r.team),open689:openIdx});
       if(!best)throw Error('本批借用次数或队员冲突，已保留原队');
+      if(best.earned763!=null)job.gemKey763=PCP.gemKey745(live);
       if(accepted&&best.picks.some((pick,i)=>!same(pick.team,accepted.byBay.get(rows[i].bay).team)||
         pick.cmp&&!probes[i].local.has(pick.cmp.offer)))throw Error('已选队伍或借宠已变化，请重新配队');
       job.joint535=loanSummary689(rows,best);
@@ -16160,7 +16171,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     const slots=offer.rows.map(r=>[r.bay,r.b,r.start,r.team,(s.eventTeams?.['under:'+r.bay]||[]).map(String)]);
     const cards=mem.allCards.map(c=>JSON.stringify([c.uid,c.i,c.l,c.r,c.s,c.sb,c.bonus,PCP.battleTaste403(c.taste)])).sort();
     const other=Object.entries(s.eventTeams||{}).filter(([k,v])=>v?.length&&!slots.some(([bay])=>k==='under:'+bay));
-    return PCP.inputHash(JSON.stringify([offer.owner,offer.day,offer.goal,offer.stamp,s.ugLend440,slots,cards,other,priorityInput633(),
+    return PCP.inputHash(JSON.stringify([offer.owner,offer.day,offer.goal,offer.stamp,PCP.gemKey745(s),s.ugLend440,slots,cards,other,priorityInput633(),
       s.eggServer,s.under?.megaReady,s.localUnder689,s.localUnder689?[s.bossNight,s.story?.chapter,s.story?.unlocked,s.story?.badges,loanXP689(s,offer.day)]:null]));
   }
   // Filling a previously empty bay with the exact proposed trio only
@@ -16308,7 +16319,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
           probes.push({...PCP.loanTurns689(r,data.res,local,cur,note,live,probes.length,rows.length),local});
         }
         const best=PCP.jointDepartures689(probes,live.ugLend440?.counts,
-          {priorityGroups:priorityFriends633.groups,faces736:live.god736?.faces,bases689:rows.map(r=>r.team)});
+          {goal:offer.goal,gem745:loanGem763(offer,live,cached),priorityGroups:priorityFriends633.groups,faces736:live.god736?.faces,bases689:rows.map(r=>r.team)});
         if(!best||!valid())return;
         published617=publishUnified568(offer,rows,best,probes,live,sp,sig,readOnly689&&!task.onDone);
         if(published617===ugUnified568&&offer.planEntry?.tag==='ugday'&&offer.planEntry.res){

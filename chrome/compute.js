@@ -3222,8 +3222,15 @@ function compareLend440(job,snap,roster,c,sh,rule){
       return out;
     };
     // The replay memo already knows every actor, including losing alternatives.
-    const withActors=result=>fixed689?{...result,actors82:[...identities.keys()]
-      .filter(m=>!m.borrowed&&m.l<100).map(m=>String(m.u))}:result;
+    const withActors=result=>{
+      if(!fixed689)return result;
+      const out={...result,actors82:[...identities.keys()].filter(m=>!m.borrowed&&m.l<100).map(m=>String(m.u))};
+      if(goal==='mega'&&snap.ugGem745&&(out.borrow440||out.compared514)){
+        const gem=PCP.gemTarget745(snap,D.rewards?.top);
+        if(gem?.state==='local')out.gem745=gem;
+      }
+      return out;
+    };
     if(!turns)return withActors(forTurn(offset,before,prior));
     const departures689=[];
     for(let turn=0;turn<turns;turn++){

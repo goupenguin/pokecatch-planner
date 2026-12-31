@@ -3,12 +3,32 @@
 'use strict';
 const eps=1e-9;
 const cmp=(a,b)=>Math.abs(a-b)<=eps?0:a-b;
-const better=(a,b)=>(a.priorityCount||0)-(b.priorityCount||0)||cmp(a.gain,b.gain)||cmp(a.floors,b.floors)||cmp(a.loot,b.loot)||
+const better=(a,b)=>(a.earned763||0)-(b.earned763||0)||(a.priorityCount||0)-(b.priorityCount||0)||cmp(a.gain,b.gain)||cmp(a.floors,b.floors)||cmp(a.loot,b.loot)||
   b.borrow-a.borrow||b.changed-a.changed||(a.known===b.known&&a.known?cmp(b.seconds,a.seconds):0);
+// Opening positions include stock. A target can be reached by several trips
+// together, and every departure and plate balance must have a known drop.
+function gemScore763(opts,inputs){
+  const g=opts?.gem745;
+  if(opts?.goal!=='mega'||g?.state!=='local'||!g.type||!Number.isSafeInteger(g.own)||g.own<0||
+     !Array.isArray(g.hits)||!g.hits.every((v,i)=>Number.isSafeInteger(v)&&v>(g.hits[i-1]||0)&&v<=128))return null;
+  const need=g.hits.filter(v=>v>g.own).map(v=>v-g.own);
+  const known=pool=>Array.isArray(pool)&&pool.every(p=>{
+    const x=p&&metric689(p),draw=x?.fixed252?.loot,n=draw?.geo?.[4];
+    return Number.isSafeInteger(n)&&n>=0&&n===x.value&&Number.isSafeInteger(draw.seq)&&draw.seq>=0&&draw.seq===x.fixed252.seq;
+  });
+  if(!need.length||!Array.isArray(inputs)||!inputs.every(p=>Array.isArray(p)?known(p):
+     p?.turns689?.every(known)&&(!p.plates689||p.plates689.every(v=>v.every(known)))))return null;
+  return count=>{
+    let i=0;
+    while(i<need.length&&need[i]<=count)i++;
+    return i;
+  };
+}
 // The same (bay, departure) list occurs in up to six permutations.
 // Its quota, priority and ordering are valid only for this single solve.
-function loanBatch535(used,opts){
+function loanBatch535(used,opts,inputs){
   const priority=opts?.priorityGroups?.length?new Set(opts.priorityGroups):null;
+  const earned=gemScore763(opts,inputs);
   const origins=new Map(),counts=new Map(),lists=new Map(),cards=new Map();
   // Keep physical IDs for UI transfers but share each owned Arceus
   // color's daily allowance across every order, bay and candidate.
@@ -29,7 +49,7 @@ function loanBatch535(used,opts){
     if(!Array.isArray(pool)||pool.length>(origins.size?21:17))return null;
     if(lists.has(pool))return lists.get(pool);
     const rows=[];
-    let integral=true;
+    let integral=true,maxGeodes=0;
     for(const r of pool){
       const team=r?.team;
       if(!Array.isArray(team)||team.length!==3||team[0]==null||team[1]==null||team[2]==null)return null;
@@ -55,16 +75,17 @@ function loanBatch535(used,opts){
       }
       const known=Number.isFinite(r.seconds)&&r.seconds>0;
       if(!Number.isInteger(r.gain)||Math.abs(r.gain)>=Number.MAX_SAFE_INTEGER/4)integral=false;
+      if(earned)maxGeodes=Math.max(maxGeodes,metric689(r).value);
       rows.push({r,a:card(a),b:card(b),c:card(c),quota,priorityCount:+!!(group&&priority?.has(group)),gain:r.gain,floors:r.floors,loot:r.loot,borrow:+!!group,
         changed:+!r.retained,seconds:known?r.seconds:0,known});
     }
     if(!rows.length)return null;
     rows.sort((a,b)=>better(b,a));
-    const entry={rows,integral};
+    const entry={rows,integral,maxGeodes};
     lists.set(pool,entry);
     return entry;
   }
-  return {priority,origins,prepare};
+  return {priority,origins,prepare,earned};
 }
 // With integral gains only the top gain can tie the upper bound. Keep a
 // separate, looser bound if any of the four lists has a fractional gain.
@@ -87,15 +108,19 @@ function limit535(entry,integral,p){
   return entry[key]=limit;
 }
 function jointLoans535(pools,used={},opts=null){
-  return solve535(pools,loanBatch535(used,opts),opts);
+  return solve535(pools,loanBatch535(used,opts,pools),opts);
 }
 function solve535(pools,batch,opts,incumbent=null){
   if(!Array.isArray(pools)||!pools.length||pools.length>4)return null;
-  const {priority,origins,prepare}=batch;
+  const {priority,origins,prepare,earned}=batch;
   const entries=Array.from(pools,prepare);
   if(entries.includes(null))return null;
   const integral=entries.every(x=>x.integral);
   const upper=entries.map(x=>limit535(x,integral,x.rows[0].priorityCount));
+  // The priority-constrained gain bound can exclude a better non-priority
+  // trio. Bound absolute geodes over every eligible row first.
+  const remaining=earned?[0,0,0,0,0]:null;
+  if(earned)for(let i=entries.length-1;i>=0;i--)remaining[i]=remaining[i+1]+entries[i].maxGeodes;
   // A priority lender with one use left cannot improve four bays. When the
   // cap binds, consider every placement of the remaining priority picks.
   // At most 16 patterns; this never prunes on which exact cards they use.
@@ -171,6 +196,10 @@ function solve535(pools,batch,opts,incumbent=null){
       (total.known&&best.known?cmp(best.seconds,s):0))>0;
   }
   function canImprove(i,total){
+    if(earned){
+      const possible=earned(total.geodes763+remaining[i]);
+      if(possible!==best.earned763)return possible>best.earned763;
+    }
     if(priority){
       let possible=total.priorityCount;
       for(let j=i;j<upper.length;j++)possible+=upper[j].priorityCount;
@@ -186,6 +215,7 @@ function solve535(pools,batch,opts,incumbent=null){
   function search(i,total){
     if(best&&!canImprove(i,total))return;
     if(i===choices.length){
+      if(earned)total.earned763=earned(total.geodes763);
       if(!best||better(total,best)>0){
         const order=origins.size?order689():null;
         if(!origins.size||order)best={...total,picks:picks.slice(),...(order?{order689:order}:{})};
@@ -199,9 +229,11 @@ function solve535(pools,batch,opts,incumbent=null){
       a.held=b.held=c.held=true;
       if(quota)quota.n++;
       picks.push(x.r);
-      search(i+1,{...(priority?{priorityCount:total.priorityCount+x.priorityCount}:{}),gain:total.gain+x.gain,floors:total.floors+x.floors,loot:total.loot+x.loot,
+      const next={...(priority?{priorityCount:total.priorityCount+x.priorityCount}:{}),gain:total.gain+x.gain,floors:total.floors+x.floors,loot:total.loot+x.loot,
         borrow:total.borrow+x.borrow,changed:total.changed+x.changed,seconds:total.seconds+x.seconds,
-        known:total.known&&x.known});
+        known:total.known&&x.known};
+      if(earned)next.geodes763=total.geodes763+metric689(x.r).value;
+      search(i+1,next);
       picks.pop();
       if(quota)quota.n--;
       a.held=b.held=c.held=false;
@@ -210,6 +242,7 @@ function solve535(pools,batch,opts,incumbent=null){
   }
   // Rule out a whole departure only if even its optimistic bound cannot
   // beat the incumbent. Otherwise preserve the standalone tie-breaking order.
+  if(earned)zero.geodes763=0;
   if(best&&!canImprove(0,zero))return null;
   best=null;
   search(0,zero);
@@ -378,7 +411,7 @@ function jointDepartures689(probes,used,opts){
   if(!probes.some(p=>p.turns689))return jointLoans535(probes.map(p=>p.choices),used,opts);
   if(probes.some(p=>p.turns689?.length!==n||p.turns689.some(pool=>!pool?.length)))return null;
   let best=null,checked=0;
-  const dispatch=[],pools=new Array(n),batch=loanBatch535(used,opts);
+  const dispatch=[],pools=new Array(n),batch=loanBatch535(used,opts,probes);
   const plates=probes.some(p=>p.supply689!=null)?platePaths689(probes):null;
   function solve(){
     const candidate=solve535(pools,batch,opts,best);
