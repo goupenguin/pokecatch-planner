@@ -1739,8 +1739,14 @@ function liveMove736(pair,src,dst,hp,foeHp,scale){
   // exact power; Eruption/Water Spout and Crush Grip use continuous HP.
   const band=mask&1?hp:mask&8?moveRules736.power736(9,0,0,hp,am,0,0,1):0;
   const targetBand=mask&2?foeHp:mask&4?+(foeHp*2<=dm):0;
-  if(old&&src===old.src&&dst===old.dst&&scale===old.scale&&foeHp>old.lower&&foeHp<=old.upper&&
-     band===old.band&&targetBand===old.targetBand)return old.spec;
+  // A fresh opponent brings the same pair back from a KO to an opening
+  // attack. Keep up to three proven ranges for discrete powers only.
+  for(let row=old,before=null;row;before=row,row=row.next){
+    if(src!==row.src||dst!==row.dst||scale!==row.scale||band!==row.band||targetBand!==row.targetBand||
+       !(foeHp>row.lower&&foeHp<=row.upper))continue;
+    if(before){before.next=row.next;row.next=old;pair.range=row}
+    return row.spec;
+  }
   const ap=src===1?a.atk*.75:a.atk,as=src===2?a.spa*.75:a.spa;
   const dp=Math.max(1,dst===3?d.def*.75:d.def),ds=Math.max(1,dst===4?d.spd*.75:d.spd);
   let pick=null,boost=1,ko=false,lower=0,upper=Infinity;
@@ -1783,7 +1789,12 @@ function liveMove736(pair,src,dst,hp,foeHp,scale){
     pair.last={pick,atk,def,boost,spec};
   }
   if(ug){
-    const slot=old||(pair.range={});
+    let slot=old;
+    if(!old||!(mask&3)){
+      slot=old?.next?.next||{};
+      if(old?.next)old.next.next=null;
+      slot.next=old;pair.range=slot;
+    }
     slot.src=src;slot.dst=dst;slot.scale=scale;slot.band=band;slot.targetBand=targetBand;
     slot.lower=lower;slot.upper=upper;slot.spec=spec;
   }
@@ -2688,7 +2699,7 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
       if(samples)samples.push(cleared);
     }
   }else{
-  let pa=1,fa=2,fixedDice=null,aliveN=K,steps=0,fCur=start,fightIdx=0,curRun=0,progress=null;
+  let pa=1,fa=2,fixedDice=null,aliveN=K,steps=0,fCur=start,fightIdx=0,curRun=0,progress=null,needed=null;
   const pRand=()=>{pa=pa+0x6D2B79F5|0;let t=Math.imul(pa^pa>>>15,1|pa);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)*2.3283064365386963e-10};
   const nextFa=()=>{fa=fa+0x6D2B79F5|0;let t=Math.imul(fa^fa>>>15,1|fa);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)*2.3283064365386963e-10};
   let fixedPos=0;
@@ -2871,13 +2882,15 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
     if(growing&&fHp<=0&&aliveN>0){
       let changed=false;
       for(let i=0;i<K;i++){
+        if(needed[i]===Infinity)continue;
         const old=changes&&i===godSlot?godBase:allies[i],m=team[i];let level=old.lv;
-        if(level>=rules.cap||ugIsBorrowed(m))continue;
-        progress[i]+=C.ugEarn123(fid,fLv,i===act);
-        while(level<rules.cap){
-          const need=candyCost(level,m.r||0,rules);
-          if(progress[i]<need)break;
-          progress[i]-=need;level++;
+        // Enemy species and level belong to this encounter. Only the
+        // participant bonus differs. Keep XP and level-ups per run.
+        progress[i]+=i===act?(encounter.activeXp??=C.ugEarn123(fid,fLv,true)):
+          (encounter.benchXp??=C.ugEarn123(fid,fLv,false));
+        while(level<rules.cap&&progress[i]>=needed[i]){
+          progress[i]-=needed[i];level++;
+          needed[i]=level<rules.cap?candyCost(level,m.r||0,rules):Infinity;
         }
         if(level===old.lv)continue;
         changed=true;
@@ -2906,7 +2919,10 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
     curRun=run;
     if(C.tick&&(run&15)===15)C.tick();
     if(growing||changes){
-      if(growing)progress=team.map(m=>m.x||0);
+      if(growing){
+        progress=team.map(m=>m.x||0);
+        needed=initial.map((a,i)=>a.lv<rules.cap&&!ugIsBorrowed(team[i])?candyCost(a.lv,team[i].r||0,rules):Infinity);
+      }
       misses?.clear();allies=initial.slice();godBase=initial[godSlot];if(!map)encounters=ugLastTeam.tables;
     }
     pa=((seed>>>0)+Math.imul(run+1,2654435761))>>>0;if(!pa)pa=1;
