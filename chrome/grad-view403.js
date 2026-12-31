@@ -112,6 +112,7 @@ function stock406(x,snap,C,nm){
     const users=x.gemUsers||[];
     const plan=users.length>1&&C.rankPlan726?.(users,snap.under?.gems,undefined,snap);
     for(const [i,m] of users.entries()){
+      if(m.pickType735){lines.push('阿尔宙斯请先选属性');continue}
       const row=plan?.rows?.[i];
       const k=row?.keys||C.gemKeys(m.i,undefined,snap),tier=['普通','少见','稀有','传说','至尊'][C.gemTier(m.i,snap)];
       const need=15-m.r*(m.r+1)/2;

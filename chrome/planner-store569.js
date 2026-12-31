@@ -120,7 +120,9 @@
 
       if (rankGap > 0) {
         const gInfo = gemNeedForNextRank(m, D, gems, snap);
-        if (gInfo.ready) {
+        if (m.pickType735) {
+          steps.push('先选属性，再核对升阶宝石');
+        } else if (gInfo.ready) {
           steps.push('立即可升 ' + ((m.r || 0) + 1) + ' 阶（宝石够 ' + gInfo.have + '/' + gInfo.needed + '）');
           canDoNow = true;
           costScore += gInfo.needed * 2;
@@ -199,7 +201,7 @@
   function project(snap, D, cache) {
     if (!snap) return null;
     const key = [
-      snap.seed?.id, snap.seed?.since, snap.updatedAt,
+      snap.seed?.id, snap.seed?.since, snap.updatedAt, !!snap.client640, JSON.stringify(snap.under?.gems),
       snap.under?.sent, cache?.ugRuns, cache?.ugCurrent, snap.program8?.day, snap.program8?.candy, snap.program8?.bloc?.boss,
       snap.items?.['rare-candy'], snap.items?.['mystery-candy']
     ].join('|');

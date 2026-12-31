@@ -55,7 +55,8 @@ function stockQuote638(x, snap, reserve=0, prior=null){
         notes.push('先练到 '+(100-price.rare)+' 级，再用 '+price.rare+' 颗神奇糖');
       notes.push('还差 '+Math.ceil(price.short).toLocaleString('zh-CN')+' 经验');
     }
-    if(m.r<5&&price.missing!==0)notes.push(price.missing==null?'宝石待核对':'缺 '+price.missing+' 颗升阶宝石');
+    if(m.pickType735)notes.push('先选属性');
+    else if(m.r<5&&price.missing!==0)notes.push(price.missing==null?'宝石待核对':'缺 '+price.missing+' 颗升阶宝石');
   }
   if(hasOtherPartial)notes.push('先决定是否保留原口味');
   else if(x.unknownTaste638)notes.push('口味用量待核对');

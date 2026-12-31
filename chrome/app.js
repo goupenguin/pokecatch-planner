@@ -981,6 +981,7 @@ function ugBuild302(s,pool,day){
   return {teams,index,roster,used};
 }
 function ugCare302(m,s){
+  if(m.pickType735)return ['先选属性'];
   const todo=[];
   if(m.l<100)todo.push(m.l+'→100级');
   if(m.r<5)todo.push(m.r+'→5阶');
@@ -998,7 +999,7 @@ function ugStamp302(s,day){
     !!PCP.stoneCheck(null,'',s).block,s.candy?.run?.mons,u?.day,u?.used,u?.sent,u?.extra,u?.regionBlocked,
     u?.slots?.map(x=>[x.bay,x.theme,x.mons]),u?.next,u?.gems,u?.geodes,
     ['mystery-candy','taste-spicy','taste-sour','taste-dry','taste-bitter','taste-sweet'].map(k=>stock[k]),
-    s.mons.map(m=>[m.u,m.i,m.l,m.r,m.s,m.c,m.w,m.o,m.taste,m.td,m.b,m._o])]);
+    s.mons.map(m=>[m.u,m.i,m.l,m.r,m.s,m.c,m.w,m.o,m.taste,m.td,m.b,m._o,m.pickType735])]);
 }
 function ugBody302(s){
   const pool=ugPool301(ugSource301()),day=PCP.ugDate(),stamp=ugStamp302(s,day);
@@ -1016,7 +1017,7 @@ function ugBody302(s){
     seen.add(String(m.u));
     const todo=ugCare302(m,s);
     notes.set(m,todo.join(' · ')||'已练满');
-    if(!todo.length||!m.s)return;
+    if(!todo.length||!m.s||m.pickType735)return;
     const cost=m.r<5?m.r+1:0,ready=!cost||sum(m.i,stock)>=cost;
     list.push({m,cost,ready,main:pool.main.has(+m.i)&&m===index.get(m.i+':1'),busy:m.w!=='box'});
   }
@@ -4492,6 +4493,7 @@ function lvGain(x,goal,o){if(!o)return null;
 function lvBoth(x,goal,T=levelTimes(x.m)){const m=x.m;let h='';
   if(m.l<100){const f=T.t.f;const g=lvGain(x,goal,x.lv);
     h+=`<div class="lvopt ${g?'':'no'}">📈 <b>练级</b>：练到 100 级${f&&!f.done&&!f.blocked?`，要 ${f.hm!=null?fh(f.hm):fh(f.hs)}`:''}。${g?'提升：'+g+'。':'对这个目标没有提升。'}</div>`}
+  if(m.pickType735)return h+'<div class="lvopt no">升阶前请先选属性。</div>';
   if(m.r<5){const gi=rankGem(m);const g=lvGain(x,goal,x.rk);
     h+=`<div class="lvopt ${g?'':'no'}">💎 <b>升阶</b>：升到 5 阶；下一阶需要 <b>${gi.need}</b> 颗${esc(gi.ty)}·${gi.tier}宝石（你有 ${gi.have} 颗）。每次升阶后回到 5 级，须重新练到 100 级。${g?'全部升完并练满以后的提升：'+g+'。':'全部升完并练满以后没有测到明显提升。'}</div>`}
   return h}
@@ -4533,6 +4535,7 @@ function trainingScoreText(mon){
   return `<small class="train-score" data-score-uid="${esc(mon.u)}">${scoreLabel(trainingScores().get(mon.u))}</small>`;
 }
 function scoreCost(mon){
+  if(mon.pickType735)return '请先选属性';
   const parts=[];
   if(mon.w!=='box')parts.push('先取回');
   if(mon.l<100)parts.push('先练到 100 级');
@@ -4605,7 +4608,8 @@ function dailyTraining(result,targets){
     }
     if(mon&&mon.w!=='box')todo.push('先取回');
     if(!mon||mon.l<100)todo.push('练到 100 级');
-    if(!mon||mon.r<5){
+    if(mon?.pickType735)todo.push('请先选属性');
+    else if(!mon||mon.r<5){
       const target=mon||{i:id,r:0},info=rankGem(target);
       const {paid,remaining,missing}=C.reserveRanks(target,gems,D,SNAP);
       const split=Object.entries(paid).map(([key,count])=>TYPEZ[key.split(':')[0]]+' '+count).join('、');
@@ -4661,6 +4665,7 @@ function trainingCost(s,targets){
   if(s.kind==='taste')return s.n>0?(s.label||'')+'口味糖 × '+s.n:'口味糖数量待核算';
   const m=s.catchFirst?{i:s.id,l:5,x:0,r:0}:targets.get(s.id);
   if(!m||!!m.s!==!!s.ownShiny&&!s.catchFirst||!Number.isInteger(m.r)||m.r<0||m.r>5||!(m.l>=1&&m.l<=100))return '个体待确认';
+  if(m.pickType735)return '请先选属性';
   let xp=C.xpTo(m,100),gems=0;
   for(let r=m.r+1;r<=5;r++){gems+=r;xp+=C.xpTo({l:5,x:0,r},100)}
   const gem=gems?rankGem(m):null;
@@ -4704,6 +4709,7 @@ function planBudgets(steps,targets){
     }
     const m=item.catchFirst?{i:s.id,l:5,r:0,x:0}:targets.get(s.id);
     if(!m||(!item.catchFirst&&!!m.s!==!!s.ownShiny)||!Number.isInteger(m.r)||m.r<0||m.r>5||!(m.l>=1&&m.l<=100))continue;
+    if(m.pickType735)continue;
     let xp=C.xpTo(m,100),n=0;
     for(let r=m.r+1;r<=5;r++){n+=r;xp+=C.xpTo({l:5,x:0,r},100)}
     const keys=C.gemKeys(m.i,D,SNAP),minutes=xp?60*C.hours(xp,false):0;
@@ -4861,7 +4867,8 @@ function trainingTheory(goal,expanded=false){if(goal.startsWith('ug:'))return ug
       else if(MEGA_RAID_L.includes(+i))actions.push(`等待传说超级团体战轮到 ${name}，挑战并获取异色 ${name}`);
       else actions.push(`获取异色 ${name}（${whereShort(i)}）`)}
     const rank=o?o.r:0;
-    if(rank<5){const g=rankGem({i:+i,r:rank});const total=(5*6-rank*(rank+1))/2;
+    if(o?.pickType735)actions.push('请先选属性，再核对升阶宝石');
+    else if(rank<5){const g=rankGem({i:+i,r:rank});const total=(5*6-rank*(rank+1))/2;
       actions.push(`将异色 ${name} 从 ${o?rank+' 阶':'获得后的实际阶数'} 升至 5 阶；假设从 ${rank} 阶起共需 ${total} 个${g.ty}${g.tier}宝石（当前同类合计 ${g.have} 个，其他成员也会使用）；每次升阶后回到 5 级，需重新练到 100 级`)}
     else if(o.l<100)actions.push(`将异色 ${name} 练至 100 级`);
     if(o&&D.taste){
@@ -4928,7 +4935,7 @@ function typeData(){if(TRM.typSnap===SNAP&&TRM.typ)return TRM.typ;const val=spec
 // 石头（宝石）用法：5 档各一块，按你手里该档宝石颗数从多到少排（同数再看未敲开的同档晶洞）
 function gemGuide(ar){const U=SNAP.under||{};const gems=U.gems||{};const geo=U.geodes||[];const sp=D.species.sp;const inAll=new Map(((ar&&ar.list)||[]).map(e=>[e.m.u,e.n]));
   const tiers=Array.from({length:5},()=>[]);
-  for(const mon of SNAP.mons)if(mon.w!=='pension'&&mon.r<5&&!coveredBase(mon.i,mon))tiers[gemTierOf(mon.i)]?.push(mon);
+  for(const mon of SNAP.mons)if(mon.w!=='pension'&&mon.r<5&&!mon.pickType735&&!coveredBase(mon.i,mon))tiers[gemTierOf(mon.i)]?.push(mon);
   const blocks=[0,1,2,3,4].map(t=>{const byType={};let n=0;for(const [k,v] of Object.entries(gems)){const p=String(k).split(':');if(+p[1]!==t||!(+v>0))continue;byType[p[0]]=(byType[p[0]]||0)+(+v);n+=+v}
     const by={};for(const m of tiers[t]){const ts=[...new Set(((sp[m.i]||{}).t||[]).map(x=>String(x).toLowerCase()))];const have=ts.reduce((a,ty)=>a+(+gems[ty+':'+t]||0),0);const need=m.r+1;
       const c={m,ts,have,need,ready:m.l>=100&&have>=need,enough:have>=need,boss:inAll.get(m.u)||0,v:pw(m.i,m,{level:100,rank:m.r+1})};const o=by[m.i];
@@ -8886,7 +8893,7 @@ function careInputs715(m,tab){
   const inputs=[!!SNAP.client640,m.i,!!m.s,m.l,m.r,m.b,m.taste,m.s?SH.bonus(m):0,m.td,items['mystery-candy'],
     items['taste-spicy'],items['taste-dry'],items['taste-bitter'],items['taste-sour'],items['taste-sweet']];
   if(tab===0){
-    if(m.r<5)inputs.push(!!SNAP.client640,SNAP.under?.gems);
+    if(m.r<5)inputs.push(!!SNAP.client640,m.pickType735,SNAP.under?.gems);
     if(m.l<100)inputs.push(m.x,items['rare-candy'],items['exp-candy-big'],items['exp-candy-xl'],
       items['exp-candy-m'],items['exp-candy-s'],SNAP.story?.unlocked,SNAP.story?.badges,SNAP.travelTo,SNAP.linkSide);
   }
@@ -8965,9 +8972,9 @@ function showBoxCare(view,el,m,snap){
   view.moves=D.moves;view.bloc=D.bloc;
   const id=m.i,rank=m.r,level=m.l,gems=snap.under?.gems||{};
   const careData={...D,moves:panelMoves736(snap),names:panelMoveNames736(snap)},goal=PCP.careDefault(m,snap,careData);
-  const keys=C.gemKeys(id,careData,snap),have=keys.reduce((n,k)=>n+(+gems[k]||0),0);
+  const keys=m.pickType735?[]:C.gemKeys(id,careData,snap),have=keys.reduce((n,k)=>n+(+gems[k]||0),0);
   const left=15-rank*(rank+1)/2,need=rank+1,tier=['普通','少见','稀有','传说','至尊'][C.gemTier(id,snap)];
-  const stone=!left?'已满阶':!keys.length||!tier?'宝石类型待核对':'还需升 '+(5-rank)+' 次 · 共 '+left+' 颗';
+  const stone=m.pickType735?'请先选属性':!left?'已满阶':!keys.length||!tier?'宝石类型待核对':'还需升 '+(5-rank)+' 次 · 共 '+left+' 颗';
   const plan=PCP.careTaste(m,snap,goal,careData);
   const oldFold=el.querySelector('[data-pcp=taste-preview]');
   oldFold?._stopTaste680?.();

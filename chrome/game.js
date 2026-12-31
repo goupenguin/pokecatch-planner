@@ -2809,6 +2809,10 @@ function profileSnapshot185(view){
       const matches=snap.mons.filter(m=>(!uid||String(m.u)===String(uid))&&m.i===id&&!!m.s===shiny&&m.r===rank);
       view.member=matches.length===1?matches[0]:null;
     }
+    if(view.member?.pickType735&&snap?.god736?.faces&&view.owner===PCP.ugOwner(snap)){
+      const member=snap.god736.faces.find(m=>m.u===view.member.u);
+      if(member&&member.i===view.member.i)view.member=member;
+    }
     const full=level===100,rankBtn=card.querySelector('.rk-btn');
     if(full&&view.wasTraining698&&rank<5){
       view.reached100=true;
@@ -2828,7 +2832,7 @@ function profileSnapshot185(view){
     const reason=!view.ready615||!view.owner||!snap||!dataPack?'正在读取资料':!view.member?'无法唯一识别宝可梦':
       view.identity!==target440(card)||view.owner!==PCP.ugOwner(snap)||reserve429.owner!==view.owner?'账号或宝可梦已变更':
       card.querySelector('.dc-tag.away')?'外出中':!level?'等级未同步':cappedLow680?'已达当前徽章上限':full?
-      (rank===5?'已满阶':rankBtn?(rankBtn.disabled||rankBtn.hidden?rankBtn.title||'暂不可升阶':''):(view.reached100?'':'暂不可升阶')):!line?'等级未同步':'';
+      (rank===5?'已满阶':view.member.pickType735?'请先选属性':rankBtn?(rankBtn.disabled||rankBtn.hidden?rankBtn.title||'暂不可升阶':''):(view.reached100?'':'暂不可升阶')):!line?'等级未同步':'';
     const text=view.job?(view.job.promoting?'升阶中…':'取消喂糖'):full?(rank===5?'满级':'升阶'):'一键喂糖';
     if(action.textContent!==text)action.textContent=text;
     const btnState=view.job?(view.job.promoting?'rank':'busy'):full?(rank===5?'max':'rank'):'feed';
@@ -2854,7 +2858,7 @@ function profileSnapshot185(view){
     const gtTile=card.querySelector('.gt-tile');
     const gtLocked=!gtTile||gtTile.dataset.gt==='lock';
     let gemNeed=rank<5?rank+1:0,gemHave=0,gemLabel='';
-    if(rank<5&&id&&dataPack?.species&&typeof calc.gemTier==='function'&&calc.gemTier(id,snap)!=null){
+    if(!m?.pickType735&&rank<5&&id&&dataPack?.species&&typeof calc.gemTier==='function'&&calc.gemTier(id,snap)!=null){
       const keys=calc.gemKeys(id,dataPack,snap);
       gemHave=keys.reduce((sum,k)=>sum+(snap?.under?.gems?.[k]||0),0);
       gemLabel=keys.map(k=>{const [t,ti]=k.split(':');return (GEM_TYPE679[t]||t)+(GEM_TIER679[ti]||'')+'宝石'}).join('/');
@@ -2887,7 +2891,7 @@ function profileSnapshot185(view){
     }else{
       tasteHtml=ws.open?'正在读取口味与彩虹预推…':'展开后查看推荐口味与对应方块库存';
     }
-    const pillTxt=canEvoDom?'▲ 可进化':canRkDom?'★ 可升阶':(rank<5&&gemNeed&&gemHave>=gemNeed&&level<100)?`R${rank} 宝石已齐`:
+    const pillTxt=m?.pickType735?'先选属性':canEvoDom?'▲ 可进化':canRkDom?'★ 可升阶':(rank<5&&gemNeed&&gemHave>=gemNeed&&level<100)?`R${rank} 宝石已齐`:
       tasteBadge?`R${rank} · ${tasteBadge}`:(level?`Lv.${level} · R${rank}`:'准备中');
     const sumSig=pillTxt+'|'+(ws.open?1:0);
     if(view.wsSumSig!==sumSig){
@@ -2900,7 +2904,9 @@ function profileSnapshot185(view){
     const sp=dataPack?.species?.sp||{};
     const targets=(id&&evoToMemo679?.get(id))||[];
     let evoTxt='当前形态无后续进化';
-    if(canEvoDom){
+    if(m?.pickType735){
+      evoTxt='在游戏中选择这只阿尔宙斯的属性';
+    }else if(canEvoDom){
       const tTitle=evoBtn.getAttribute('title')||'已达进化条件';
       evoTxt=`<b>${escWs679(tTitle)}</b> · 可直接点击右侧进化`;
     }else if(targets.length){
@@ -2919,11 +2925,11 @@ function profileSnapshot185(view){
       evoTxt=parts.join(' / ')+warn;
     }
     const remTo5=rank<5?(15-rank*(rank+1)/2):0;
-    const rkTxt=rank>=5?'<b>已满 5 阶</b> · 毕业阶位':
+    const rkTxt=m?.pickType735?'请先选属性，再核对升阶宝石':rank>=5?'<b>已满 5 阶</b> · 毕业阶位':
       gemLabel?`当前 <b>${rank} 阶</b> → ${rank+1} 阶需 ${gemNeed} 颗${escWs679(gemLabel)}（现 ${gemHave} 颗，${gemHave>=gemNeed?'<b style="color:#86efac">库存够</b>':'缺 '+(gemNeed-gemHave)+' 颗'}）<small>升满 5 阶累计还需 ${remTo5} 颗同系宝石${level<100?' · 满 100 级后解锁升阶按钮':''}</small>`:
       `当前 <b>${rank} 阶</b>${level<100?' · 满 100 级后可升阶':''}`;
     const feedReady=!view.action.disabled&&!full&&!view.job;
-    const lvTxt=full?`<b>Lv.100 满级</b> · ${rank>=5?'全部等级阶位毕业':'可前往下方升阶'}`:
+    const lvTxt=full?`<b>Lv.100 满级</b> · ${m?.pickType735?'待选属性':rank>=5?'全部等级阶位毕业':'可前往下方升阶'}`:
       `当前 <b>Lv.${level||'--'}</b> · ${escWs679(head)}${line&&level>=line?'（已到线）':''}<small>${escWs679(reason||feedNote554(view,snap||{items:{}},level||1,line||100,rank))}</small>`;
     const bodySig=[lvTxt,feedReady,evoTxt,canEvoDom,rkTxt,canRkDom,tasteHtml,gtLocked].join('||');
     if(view.wsBodySig===bodySig)return;
@@ -2931,10 +2937,10 @@ function profileSnapshot185(view){
     view.wsBody.innerHTML=
       `<div class="pcp-ws679-row"><span class="pcp-ws679-k">📈 升级</span><div class="pcp-ws679-v">${lvTxt}</div>`+
         `<button type="button" class="pcp-ws679-btn" data-ws679="feed" ${feedReady?'':'disabled'}>${full?'已满级':feedReady?'一键喂糖':'不可喂'}</button></div>`+
-      `<div class="pcp-ws679-row"><span class="pcp-ws679-k">🧬 进化</span><div class="pcp-ws679-v">${evoTxt}</div>`+
-        `<button type="button" class="pcp-ws679-btn gold" data-ws679="evo" ${canEvoDom?'':'disabled'}>${canEvoDom?'立即进化 ▸':targets.length?'未满条件':'终形态'}</button></div>`+
+      `<div class="pcp-ws679-row"><span class="pcp-ws679-k">🧬 ${m?.pickType735?'属性':'进化'}</span><div class="pcp-ws679-v">${evoTxt}</div>`+
+        `<button type="button" class="pcp-ws679-btn gold" data-ws679="evo" ${canEvoDom?'':'disabled'}>${m?.pickType735?'选属性 ▸':canEvoDom?'立即进化 ▸':targets.length?'未满条件':'终形态'}</button></div>`+
       `<div class="pcp-ws679-row"><span class="pcp-ws679-k">💎 升阶</span><div class="pcp-ws679-v">${rkTxt}</div>`+
-        `<button type="button" class="pcp-ws679-btn gold" data-ws679="rank" ${canRkDom?'':'disabled'}>${rank>=5?'已满5阶':canRkDom?(rankBtn?'立即升阶 ▸':'查看升阶'):level<100?'需100级':rankBtn?.disabled&&gemHave<gemNeed?'缺宝石':'暂不可用'}</button></div>`+
+        `<button type="button" class="pcp-ws679-btn gold" data-ws679="rank" ${canRkDom?'':'disabled'}>${m?.pickType735?'待选择':rank>=5?'已满5阶':canRkDom?(rankBtn?'立即升阶 ▸':'查看升阶'):level<100?'需100级':rankBtn?.disabled&&gemHave<gemNeed?'缺宝石':'暂不可用'}</button></div>`+
       `<div class="pcp-ws679-row"><span class="pcp-ws679-k">🍬 口味</span><div class="pcp-ws679-v">${tasteHtml}</div>`+
         `<button type="button" class="pcp-ws679-btn" data-ws679="taste" ${gtLocked?'disabled':''}>${tasteBtnTxt}</button></div>`;
   }
@@ -20522,7 +20528,7 @@ const now=Date.now();
         const m=s.mons[i];
         const uid=String(m.u);
         const nm=sp[m.i]?.n||('#'+m.i);
-        if(m.l>=100&&m.r<5&&(!m.w||m.w==='box')&&typeof PCC?.gemTier==='function'&&PCC.gemTier(m.i,s)!=null){
+        if(m.l>=100&&m.r<5&&!m.pickType735&&(!m.w||m.w==='box')&&typeof PCC?.gemTier==='function'&&PCC.gemTier(m.i,s)!=null){
           const keys=PCC.gemKeys(m.i,qData,s);
           const have=keys.reduce((sum,k)=>sum+(gems[k]||0),0);
           if(have>=m.r+1)rankup.push({uid,id:m.i,s:!!m.s,nm,r:m.r,l:m.l,note:`R${m.r}→${m.r+1}`});

@@ -75,12 +75,79 @@ async function check(p){
     throw e;
   }
 }
+async function pending(p){
+  await p.evaluate(()=>{
+    const {Game:G,Screens}=real440,s=G.S;
+    (s.mega||={g:{},s:{}}).r0=1;
+    s.mons[6]={...G.makeMon(493,100,{shiny:true}),id:493,shiny:true,uid:'face735',rank:0,xp:0,wbt:['normal','fire','fairy']};
+    s.under.gems={'normal:4':15,'fire:4':15,'fairy:4':15};
+    G.save();Screens.team.render();
+  });
+}
+async function choose(p){
+  const w=p.viewportSize().width,engine=p.context().browser().browserType().name();
+  const shot=async label=>{if(out)await p.screenshot({path:path.join(out,'face-'+engine+'-'+w+'-'+label+'.png')})};
+  const panel=p.locator('[data-pcp=workshop679]'),cap=p.locator('[data-qtab679=rankup]');
+  const uid='face735',type=w===390?'normal':w===820?'fire':'fairy';
+  const state=()=>p.evaluate(()=>{
+    const {Game:G,Underground:U}=real440,m=G.getMon('face735');
+    return {rank:m.rank||0,id:m.id,pending:!!m.wbt,locked:!!U.rankOf(m).why,gems:G.S.under.gems};
+  });
+  try{
+    await cap.waitFor();
+    const before=await state();
+    assert(before.pending&&before.locked);
+    assert.match(await cap.innerText(),/可升阶 0$/);
+    await p.locator('#pc-grid .pc-cell[data-uid="'+uid+'"]').click();
+    await panel.waitFor();
+    if(!await panel.evaluate(el=>el.open))await panel.locator('summary').tap();
+    await p.waitForFunction(()=>document.querySelector('[data-pcp=workshop679]')?.textContent.includes('请先选属性'));
+    assert(await panel.locator('[data-ws679=rank]').isDisabled());
+    assert(await p.locator('[data-pcp=feed503]').isDisabled());
+    assert.doesNotMatch(await panel.textContent(),/立即进化|库存够|可前往下方升阶/);
+    const open=panel.locator('[data-ws679=evo]');
+    assert.match(await open.innerText(),/选属性/);
+    await open.scrollIntoViewIfNeeded();
+    await shot('pending');
+    await open.tap();
+    const modal=p.locator('.wbp-modal');
+    await modal.waitFor();
+    assert.deepEqual(await state(),before);
+    await modal.locator('.wbp-w[data-k="'+type+'"]').tap();
+    assert.deepEqual(await state(),before);
+    await modal.locator('.gold:enabled').last().tap();
+    await p.waitForFunction(()=>!real440.Game.getMon('face735').wbt,null,{timeout:11000});
+    const current=await state();
+    assert.deepEqual(current,{...before,id:{normal:493,fire:49301,fairy:49317}[type],pending:false,locked:false});
+    await panel.waitFor();
+    if(!await panel.evaluate(el=>el.open))await panel.locator('summary').tap();
+    await p.waitForFunction(name=>document.querySelector('[data-pcp=workshop679]')?.textContent.includes(name),
+      {normal:'一般',fire:'火',fairy:'妖精'}[type]+'至尊宝石');
+    await panel.scrollIntoViewIfNeeded();await shot('chosen');
+    assert.doesNotMatch(await panel.textContent(),/先选属性/);
+    await p.locator('.mon-card .dc-x').tap();
+    await p.waitForFunction(()=>document.querySelector('[data-qtab679=rankup]')?.textContent.includes('可升阶 1'));
+    await cap.tap();
+    await p.locator('[data-quid679=face735]').waitFor();
+    console.log('PASS CHOICE735',engine,w,type,current.id);
+  }catch(e){
+    await shot('failure').catch(()=>{});
+    console.error(await p.evaluate(()=>({tab:document.querySelector('[data-qtab679=rankup]')?.textContent,
+      snap:window.__pcpFastSave?.(['mons'])?.mons?.find(m=>m.uid==='face735')?.wbt,
+      loaded:PCP.client640(),active:real440.App.current})));
+    console.error(await state().catch(()=>null),await panel.textContent({timeout:500}).catch(()=>null));
+    throw e;
+  }
+}
 let done=false;
 process.once('beforeExit',()=>{if(!done&&!process.exitCode)process.exitCode=1});
 (async()=>{
   for(const name of process.env.ENGINE407?[process.env.ENGINE407]:['chromium','firefox']){
     const b=await pw[name].launch({headless:true});
-    try{for(const w of [390,820,1280])await setup(b,w,check,prepare)}finally{await b.close()}
+    try{for(const w of [390,820,1280]){
+      await setup(b,w,check,prepare);
+      if(modern)await setup(b,w,choose,pending);
+    }}finally{await b.close()}
   }
   done=true;
 })().catch(e=>{console.error(e);process.exitCode=1});
