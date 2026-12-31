@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+
 |SHOP760|商店 卖垃圾 分类 保留 价格 回执|chrome/game.js chrome/core.js|tests/shop760-native.ui.cjs tests/ug736-mechanics.official.cjs QA-SHOP760.md|
 |REG766|推币机 商店 报价 闪烁 地下 拖放 选队|chrome/push425.js chrome/game.js|tests/shop438.ui.cjs tests/slot479.ui.cjs tests/friends472.ui.cjs QA-REG766.md|
 |NPC759|交换 NPC 上架 预报 防闪 心愿|chrome/game.js chrome/app.js|tests/npc759-flicker.ui.cjs tests/npc759-app.ui.cjs tests/npc737.ui.cjs QA-NPC759.md|
@@ -11,6 +12,8 @@
 |NIGHT689-Z|夜算 预计算 批量读取 经验 占用 糖厂 方块|chrome/game.js chrome/grad-view403.js|tests/night689-read.test.cjs tests/night689.test.cjs QA-NIGHT689-Z.md|
 |NIGHT689-Y|次日 预计算 夜间 升级 重复 进度 糖厂 方块 地下 对战塔|chrome/idle416.js chrome/grad-view403.js|tests/idle416.test.cjs tests/night689.test.cjs QA-NIGHT689-Y.md|
 |UG762|地下 双队 重排 候补 站位 晶洞 备选|chrome/compute.js chrome/calc.js chrome/core.js chrome/app.js chrome/game.js|tests/ug762-pairs.test.cjs tests/ug762-pairs.official.cjs tests/ug762-pairs.ui.cjs QA-UG762.md|
+
+|UI767|界面 导航 首页 饲育屋 孵化屋 双蛋 喂果 下一窝 chrome/style.css|chrome/app.js chrome/hud-style.js chrome/pichu.js|tests/ui767.test.cjs tests/ui767.ui.cjs tests/reg749-pen.ui.cjs QA-UI767.md| 316a4c6a ([ready] UI767 Player navigation, daily actions and per-egg nursery advice)
 |BLOC758|能量方块 回放 寄养 培育屋 帮手 警告 缺员 动画|chrome/game.js chrome/core.js|tests/bloc758.official.cjs tests/bloc758.ui.cjs tests/pen734.ui.cjs tests/pen731-guard.ui.cjs QA-BLOC758.md|
 |REG753 REG755 REG756 REG757|测试 目标 页签 返回章节 读档 挂机 能耗 营地|chrome/game.js chrome/app.js|tests/return452.ui.cjs tests/away685.ui.cjs tests/vx637-camp.test.cjs tests/heat515.ui.cjs tests/vx640-goals.ui.cjs tests/pages443.ui.cjs tests/save466.test.cjs QA-REG753.md|
 |LEG758|地图 传说 首领 投球 命中 胜场 预计用时|chrome/game.js chrome/calc.js chrome/app.js|tests/leg758.ui.cjs tests/away736.official.cjs QA-LEG758.md|

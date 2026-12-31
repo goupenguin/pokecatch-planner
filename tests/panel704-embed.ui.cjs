@@ -8,6 +8,9 @@ if(script)process.env.REF515='off';
 process.env.BOX515='1544';
 async function check(page){
   page.setDefaultTimeout(18000);
+  // The public client otherwise performs its own rank migration from a
+  // delayed adventure refresh mid-check. Finish fixture setup first.
+  await page.evaluate(()=>{real440.Mega?.rankBack?.()});
   if(script){
     await page.evaluate(()=>{delete window.browser});
     await page.addScriptTag({path:script});
