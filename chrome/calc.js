@@ -1384,19 +1384,51 @@ C.ugWild=(b,limit=721)=>{
 // SOLO expedition map: independent of team and combat RNG. Cache only the
 // prefix actually visited. IDs/ranks and camp/guard events follow the game's
 // ordering, including the camp draw on a guard floor and skipped start floors.
-const ugPaths252=new Map();let ugPathOwner252=null;
+const ugPaths252=new Map(),ugRolls689=new Map();let ugPathOwner252=null;
+// All candidate teams for the same departure consume the same stream, but
+// each starts at position zero and can consume a different number of rolls.
+function ugFightRolls689(seed,seq){
+  let stream=ugRolls689.get(seq);
+  if(stream)return stream;
+  const roll=G.PCP.ugDice252(seed,seq,'fight');
+  let values=new Float64Array(1024),end=0;
+  stream=index=>{
+    if(index===end){
+      if(end===values.length){
+        const larger=new Float64Array(end*2);larger.set(values);values=larger;
+      }
+      values[end++]=roll();
+    }
+    return values[index];
+  };
+  if(ugRolls689.size>=16)ugRolls689.delete(ugRolls689.keys().next().value);
+  ugRolls689.set(seq,stream);return stream;
+}
 C.ugPathStats252={generated:0,hits:0};
 function ugPath252(b,limit,start,seed,seq){
   if(!D.ug?.biomes?.[b]||![1,25,50,75,100,150].includes(start)||!seed||!Number.isSafeInteger(seq)||seq<0)return null;
   const owner=JSON.stringify([seed.since,seed.id]);
-  if(ugPathOwner252!==owner){ugPaths252.clear();ugPathOwner252=owner}
+  if(ugPathOwner252!==owner){ugPaths252.clear();ugRolls689.clear();ugPathOwner252=owner}
   const key=[b,limit,start,seq].join('|');let path=ugPaths252.get(key);
   if(path){C.ugPathStats252.hits++;ugPaths252.delete(key);ugPaths252.set(key,path);return path}
   const roll=G.PCP.ugDice252(seed,seq,'plan');if(!roll)return null;
   const R=D.ug.rules,F=R.FOE_RANKS,E=R.EXTRA_FIGHTS,wild=C.ugWild(b,limit),guards=C.ugGuards(b),rows=[];
   const pick=list=>list[Math.floor(roll()*list.length)];
-  let cursor=start-1;
-  path={at(f){while(cursor<f){const floor=++cursor;let low=0,high=0,frac=0;
+  let cursor=start-1,compiled=[],generation=foePool570.generation;
+  // Store indices outside the public plan. Their lifetime ends with this
+  // exact opponent pool. No member health or battle state is shared here.
+  const last=F.FROM+R.RANK_MAX*F.EVERY;
+  function opponents(f,pow){
+    if(generation!==foePool570.generation){compiled=[];generation=foePool570.generation}
+    if(compiled[f-start])return compiled[f-start];
+    const row=path.at(f),list=[],level=Math.min(100,Math.round(R.LV0+(f-1)*R.STEP));
+    const scale=f<=last?1:1+(f-last)*(F.AFTER||0);
+    for(let j=0;j<row.foes.length;j+=2)list.push(foePoolIndex570(row.foes[j],level,pow[row.foes[j+1]]*scale));
+    if(row.camp)list.push(-1);
+    if(row.guard!=null)list.push(-1,foePoolIndex570(row.guard,level,scale*R.GUARD_MULT*pow[row.guardRank]));
+    return compiled[f-start]=list;
+  }
+  path={opponents,at(f){while(cursor<f){const floor=++cursor;let low=0,high=0,frac=0;
     if(floor>=F.FROM){const x=(floor-F.FROM)/F.EVERY;low=Math.min(R.RANK_MAX,Math.floor(x));high=Math.min(R.RANK_MAX,low+1);frac=x>=R.RANK_MAX?1:x%1}
     const rank=()=>floor<F.FROM?0:(frac>=1||low===high||roll()<frac?high:low);
     const foes=[pick(wild),rank()];
@@ -1423,8 +1455,9 @@ function ugEncounterKey(scales,id,lv,mult){
 // Exact, bounded reuse across substitutions. One compiled ally may occur
 // in many teams. Neither HP, turn order nor status lives in this table.
 const allies176=new Map();
-const foePool570={byKey:new Map(),scales:new Map(),foes:[],foeDmg:NaN};
+const foePool570={byKey:new Map(),scales:new Map(),foes:[],foeDmg:NaN,generation:0};
 function resetFoePool570(){
+  foePool570.generation++;
   foePool570.byKey.clear();foePool570.scales.clear();foePool570.foes.length=0;foePool570.foeDmg=NaN;
   simMaps210.clear();fixedMaps218.clear();allies176.clear();ugLastTeam=null;
 }
@@ -1592,20 +1625,41 @@ function ugDomLethal(k,m){
   return k.minM>m.minM*UG_DOM_EPS&&k.mult>m.mult*UG_DOM_EPS;
 }
 function ugOptions(id,lv,ban,ty,target,night=false){
-  const key=(night?"night|":"")+id+'|'+ty+'|'+target+(ban?.length?'|'+lv+'|'+ban:'');
-  let opts=ugMoves.get(key);if(opts)return opts;
-  const raw=[];
-  // Options are shared across levels. Immune attacks still unlock Struggle.
-  let firstAttack=Infinity,maxLv=0;
-  const firstLearn=firstLearn504(id);
-  for(const [level,mv] of engLearnOf(id,lv,ban)){
-    if(mv[5]||mv[3]<=0)continue;
-    if(level<firstAttack)firstAttack=level;
-    const eff=clampEff(mv[1],target);
+  // Only the effectiveness of types this member actually knows can change
+  // the move frontier. Keep learn and accuracy ties in the original order.
+  const key=!night&&!ban?.length&&D.bloc.sp[id]?.[1]===ty?id:
+    (night?"night|":"")+id+'|'+ty+(ban?.length?'|'+lv+'|'+ban:'');
+  let source=ugMoves.get(key);
+  if(!source){
+    const types=[],learn=[];
+    let firstAttack=Infinity;
+    for(const [level,mv] of engLearnOf(id,lv,ban)){
+      if(mv[5]||mv[3]<=0)continue;
+      if(level<firstAttack)firstAttack=level;
+      const type=mv[1],stab=(ty.includes(type)?1.5:1)*(night&&(type==='dark'||type==='ghost')?1.1:1);
+      let ix=types.indexOf(type);
+      if(ix<0){ix=types.length;types.push(type)}
+      learn.push({ix,level,mv,stab,byEff:new Map()});
+    }
+    source={types,learn,firstAttack,byTypes:new WeakMap(),profiles:new Map()};
+    if(ugMoves.size>=1024)ugMoves.delete(ugMoves.keys().next().value);
+    ugMoves.set(key,source);
+  }
+  let opts=source.byTypes.get(target);
+  if(opts)return opts;
+  const {types,learn,firstAttack}=source,effs=types.map(t=>clampEff(t,target));
+  const profile=effs.join(',');
+  opts=source.profiles.get(profile);
+  if(opts){source.byTypes.set(target,opts);return opts}
+  const raw=[],firstLearn=firstLearn504(id);
+  let maxLv=0;
+  for(const step of learn){
+    const eff=effs[step.ix];
     if(!eff)continue;
-    if(level>maxLv)maxLv=level;
-    const stab=(ty.includes(mv[1])?1.5:1)*(night&&(mv[1]==='dark'||mv[1]==='ghost')?1.1:1);
-    raw.push(ugMoveInfo(mv,level,eff,stab));
+    if(step.level>maxLv)maxLv=step.level;
+    let info=step.byEff.get(eff);
+    if(!info){info=ugMoveInfo(step.mv,step.level,eff,step.stab);step.byEff.set(eff,info)}
+    raw.push(info);
   }
   const options=[];
   for(let i=0;i<raw.length;i++){
@@ -1639,8 +1693,9 @@ function ugOptions(id,lv,ban,ty,target,night=false){
     if(!dom)lethalMax.push(m);
   }
   opts={options,optionsMax,lethal,lethalMax,maxLv};
-  if(ugMoves.size>=4096)ugMoves.delete(ugMoves.keys().next().value);
-  ugMoves.set(key,opts);return opts;
+  source.profiles.set(profile,opts);
+  source.byTypes.set(target,opts);
+  return opts;
 }
 // For switching we need only the score. Avoid building all the attack
 // objects, status lists and per-status caches for the two idle teammates.
@@ -2302,19 +2357,21 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
   }
   C.ugStats.simulations++;
   const wild=C.ugWild(b,limit),guards=C.ugGuards(b),nw=wild.length,ng=guards.length;
-  const fixedPath=fixed?ugPath252(b,limit,start,fixed.seed,fixed.seq):null;
+  const fixedPath=fixed?.path||null;
   const R=R0,F=R.FOE_RANKS,E=R.EXTRA_FIGHTS,RMAX=R.RANK_MAX,RSTAT=R.RANK_STAT,FOE_DMG=R.FOE_DAMAGE;
   const wallBase=ugWallSteps[start]??ugWallSteps[1];
   const rpk=RMAX+'|'+RSTAT;
   let rankPow=ugRankPowCache.get(rpk);
   if(!rankPow){rankPow=new Float64Array(RMAX+1);for(let r=0;r<=RMAX;r++)rankPow[r]=Math.pow(RSTAT,r);ugRankPowCache.set(rpk,rankPow)}
-  const sharedFixed=fixedPath&&K===3&&!growing;
+  // A level change replaces just that member's compiled stats. Identical
+  // opponents and the other two matchups stay valid across every lineup.
+  const sharedFixed=fixedPath&&K===3;
   const map=sharedFixed?fixedMap218(b,limit,wild,guards,R,rankPow):K===3&&!fixed&&!growing&&N<=256&&N>=1&&Number.isInteger(start)&&start>0&&start<=UG_MAX_F&&E.MAX<=2?trialMap210(b,limit,start,seed,wild,guards,R,rankPow):null;
   const teamKey=allies.map(a=>a.key).join(';');
   if(ugLastTeam?.key!==teamKey)ugLastTeam={key:teamKey,allies,scales:new Map(),tables:[new Map(),new Map()]};
   else allies=ugLastTeam.allies;
   const initial=allies,variants=growing?team.map(()=>new Map()):null;
-  const groups=growing?new Map():null;
+  const groups=growing&&!map?new Map():null;
   let encounters=ugLastTeam.tables;
   const scales=ugLastTeam.scales;
   const teamOrder252=K<=3?ugBufOrd252:new Int32Array(K);
@@ -2378,7 +2435,8 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
   let pa=1,fa=2,fixedDice=null,aliveN=K,steps=0,fCur=start,fightIdx=0,curRun=0,progress=null;
   const pRand=()=>{pa=pa+0x6D2B79F5|0;let t=Math.imul(pa^pa>>>15,1|pa);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)*2.3283064365386963e-10};
   const nextFa=()=>{fa=fa+0x6D2B79F5|0;let t=Math.imul(fa^fa>>>15,1|fa);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)*2.3283064365386963e-10};
-  const fRand=fixed?()=>fixedDice():nextFa;
+  let fixedPos=0;
+  const fRand=fixed?()=>fixedDice(fixedPos++):nextFa;
   const shuffle252=arr=>{for(let i=K-1;i>0;i--){const j=(fRand()*(i+1))|0,t=arr[i];arr[i]=arr[j];arr[j]=t}};
   const healTeam=()=>{steps++;if(fixed){shuffle252(teamOrder252);shuffle252(order);for(let i=0;i<K;i++)order[i]=teamOrder252[i]}for(let i=0;i<K;i++){aHp[i]=allies[i].maxHp;aSt[i]=0;aSlp[i]=0;aBit[i]=0;aCnf[i]=0}aliveN=K};
   const pickActive=encounter=>{
@@ -2402,7 +2460,6 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
     if(fixed){shuffle252(teamOrder252);shuffle252(order);fRand()}else shuffle252(order);
     let encounter;
     if(map){
-      if(sharedFixed)index=map.index(fid,fLv,sf);
       encounter=map.foes[index];
       if(index>=allies[0].scores570.length||!allies[0].scores570[index]||index>=allies[1].scores570.length||!allies[1].scores570[index]||index>=allies[2].scores570.length||!allies[2].scores570[index])fill210(encounter,allies);
     }else{
@@ -2538,11 +2595,14 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
         }
         if(level===old.lv)continue;
         changed=true;
-        if(!variants[i].has(level))variants[i].set(level,ugCompileAlly({...m,l:level,_o:{...m._o,level}},sh,night,!!fixed));
+        if(!variants[i].has(level)){
+          const next=ugCompileAlly({...m,l:level,_o:{...m._o,level}},sh,night,!!fixed);
+          variants[i].set(level,map?intern176(next):next);
+        }
         allies[i]=variants[i].get(level);
         if(aHp[i]>0)aHp[i]+=allies[i].maxHp-old.maxHp;
       }
-      if(changed){
+      if(changed&&groups){
         const band=allies.map(x=>x.lv).join('/');
         if(!groups.has(band)){
           if(groups.size>=24)groups.delete(groups.keys().next().value);
@@ -2560,7 +2620,7 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
     }
     pa=((seed>>>0)+Math.imul(run+1,2654435761))>>>0;if(!pa)pa=1;
     fa=(pa^0x9E3779B9)>>>0;if(!fa)fa=2;
-    if(fixed)fixedDice=G.PCP.ugDice252(fixed.seed,fixed.seq,'fight');
+    if(fixed){fixedDice=ugFightRolls689(fixed.seed,fixed.seq);fixedPos=0}
     for(let i=0;i<K;i++){aHp[i]=allies[i].maxHp;aSt[i]=0;aSlp[i]=0;aBit[i]=0;aCnf[i]=0;aPity[i]=0;order[i]=teamOrder252[i]=i}
     aliveN=K;steps=0;fCur=start;fightIdx=0;
     let prevAlive=K,cleared=start-1,wallExtra=0,lastAt=0;
@@ -2568,7 +2628,15 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
     let pos=0;
     floors210:for(let f=start;f<=UG_MAX_F;f++){
       fCur=f;fightIdx=0;
-      if(path){
+      if(sharedFixed){
+        const sequence=fixedPath.opponents(f,rankPow);
+        for(let j=0;j<sequence.length;j++){
+          const ix=sequence[j];
+          if(ix<0){healTeam();continue}
+          const enemy=map.foes[ix].foe;
+          if(!fight(enemy.id,enemy.lv,0,ix))break floors210;
+        }
+      }else if(path){
         if(f>path.until)path.extend(Math.min(UG_MAX_F,f+15));
         for(;;){
           const idx=path.a[pos++];if(idx===-1)break;
@@ -2621,8 +2689,9 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
   return out.floor}
 // Do not present an approximate battle model as an exact official result.
 C.ugFixed252=(b,team,sh,start,seed,seq,trace=false,proof=null)=>{
-  if(!ugPath252(b,sh?.ugLimit??721,start,seed,seq)||!C.canEngUg(b,team))return null;
-  const meta={},floor=engUgDepth(b,team,sh,start,1,7,null,meta,{seed,seq,trace:trace?[]:null});
+  const path=ugPath252(b,sh?.ugLimit??721,start,seed,seq);
+  if(!path||!C.canEngUg(b,team))return null;
+  const meta={},floor=engUgDepth(b,team,sh,start,1,7,null,meta,{seed,seq,path,trace:trace?[]:null});
   if(proof&&!trace)proof.mask=meta.sameOrders689||1;
   return {floor,...(trace?{trace:meta.trace}:{}),reach:Math.min(1000,floor+1),seconds:meta.seconds,seq,model:'local252-estimate'};
 };
