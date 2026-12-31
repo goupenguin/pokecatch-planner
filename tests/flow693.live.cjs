@@ -2,7 +2,7 @@
 // Run through boss677.chrome.cjs with: keep runtime live first flow693 [script].
 // One temporary, proxy-blocked profile, one load and a single native save.
 const assert=require('node:assert/strict');
-const {official}=require('./boss677.official.cjs');
+
 function settings(fx){
   if(location.origin!=='https://pokecatch-online.app')return;
   localStorage.setItem('pokecatch-perf',JSON.stringify({reward:fx}));
@@ -19,8 +19,8 @@ function settings(fx){
     if(hit('[data-pcp-resume]'))flow693.switches++;
   },true);
 }
-function prepare(s){
-  const {A:a}=official(),G=a.Game;
+function prepare(s,a){
+  const G=a.Game;
   G.sandbox(s,()=>{
     s.trainer.name='Flow';
     // Keep the zone's original boss counter, enter it only after the team work.
@@ -71,7 +71,10 @@ function open({g,wait,until,tag,loads}){
     await shot('stop');throw err;
   };
   const dismissGuide=async()=>{
-    if(await point('.gd-tip-modal .gd-ok')){await tap('.gd-tip-modal .gd-ok');await wait(260)}
+    // The 0.6.40 update card can queue behind an open monster sheet.
+    for(const sel of ['.gd-tip-modal .gd-ok','.nw-modal .dc-x']){
+      if(await point(sel)){await tap(sel);await wait(280)}
+    }
   };
   const tab=async name=>{
     const selector='#tabs [data-screen="'+name+'"]';
@@ -142,7 +145,7 @@ function open({g,wait,until,tag,loads}){
       if(await evalPage(()=>!!document.querySelector('.rk-fx')))await tap('.rk-fx .rk-ok',13000);
       await wait(400);await dismissGuide();
       if(await point('.mon-modal .dc-x'))await tap('.mon-modal .dc-x');
-      await wait(280);await onTeam(initial);
+      await wait(280);await dismissGuide();await onTeam(initial);
       await drag('#team-slots .slot[data-uid="m0"]','#team-slots .slot[data-uid="m2"]');
       await onTeam(swapped);
       await verify('drag',{...base,...raised,team:swapped});
