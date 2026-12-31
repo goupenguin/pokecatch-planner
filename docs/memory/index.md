@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|PERF756 NAV444|导航 悬浮条 底栏 钱包 经验 箱子 格子 评分 可见 换号 位置 复用|chrome/game.js chrome/calc.js|tests/perf557.ui.cjs tests/perf756-wallet.ui.cjs tests/grid697-cells.ui.cjs tests/nav444.ui.cjs tests/life724-speed.ui.cjs QA-PERF756.md|
 |UG689-X|地下 首次 十趟 经验 等级 招式 血量 守卫 强度 内存|chrome/calc.js|tests/ug689-first.test.cjs tests/ug689-cold.test.cjs tests/ug689-grid.test.cjs QA-UG689-X.md|
 |UG754|地下 后排 首批 至尊晶洞 属性 预留 换日 一键派出 焰白酋雷姆 车头|chrome/compute.js chrome/core.js chrome/game.js|tests/ug745-target.test.cjs tests/ug689-window.ui.cjs tests/ug689-yield.test.cjs tests/ug689-dispatch.ui.cjs QA-UG754.md|
 |BACK693|PLAN693 AWAY690 计时 返回 连点 断网 结算 多标签 away309.html|chrome/away309.js chrome/away310.js|tests/back693.test.cjs tests/away690.live.cjs tests/boss677.chrome.cjs tests/boss677.firefox.cjs tests/boss677.browser-fixture.cjs tests/away699.android.test.cjs QA-BACK693.md|

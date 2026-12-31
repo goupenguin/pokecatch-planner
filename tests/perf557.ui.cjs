@@ -9,8 +9,17 @@ async function verifyEngine(engine){
     await setup(browser,390,async page=>{
       // On a tall team page the first box row can start below the viewport.
       // Scores are deliberately lazy. Give the browser a visible native cell.
+      await page.locator('[data-qtab679=train]').waitFor();
       await page.locator('#pc-grid .pc-cell[data-uid]').first().evaluate(el=>el.scrollIntoView({block:'center'}));
-      await page.waitForFunction(()=>window.score557>0&&document.querySelector('#pc-grid [data-pcp-native-score]'));
+      // Initial intersection callbacks can arrive in multiple batches. The
+      // first scored row does not mean the post-scroll viewport is ready.
+      await page.waitForFunction(()=>{
+        const cells=[...document.querySelectorAll('#pc-grid .pc-cell[data-uid]')].filter(el=>{
+          const r=el.getBoundingClientRect();
+          return r.width>0&&r.bottom>0&&r.top<innerHeight;
+        });
+        return window.score557>0&&cells.length>0&&cells.every(el=>el.dataset.pcpNativeScore);
+      });
       const res=await page.evaluate(async()=>{
         const sleep=ms=>new Promise(r=>setTimeout(r,ms));
         // 1. Verify zero html:has(...) or #screen-team:not(:has(...)) in planner styles

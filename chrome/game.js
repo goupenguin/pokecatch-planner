@@ -8614,6 +8614,10 @@ body[data-pcp-dock694] #screen-team .pc-sticky{top:calc(var(--topbar-h,0px) + va
   // Keep their detached UI from restarting work when sharing a JS world.
   (function sidebar408(){
     let tabs,observer,nav,toggle,legacy;
+    // The saved HUD position can arrive before the game mounts its bottom
+    // navigation or loads the stylesheet. Re-clamp on actual size changes.
+    const fit=()=>{if(!dead()&&!dg&&tabs?.isConnected&&innerWidth<=640){FDC=null;applyPos()}};
+    const resize=typeof ResizeObserver==='function'?observe588(ResizeObserver,fit):null;
     const get=k=>{try{return localStorage.getItem(k)==='1'}catch{return false}};
     const put=(k,v)=>{try{localStorage.setItem(k,v?'1':'0')}catch(err){swallow588('hud.store',err)}};
     const stopOld=()=>{
@@ -8659,6 +8663,8 @@ body[data-pcp-dock694] #screen-team .pc-sticky{top:calc(var(--topbar-h,0px) + va
         list.append(b);
       }
       tabs.append(toggle,nav);
+      resize?.disconnect();
+      if(resize)resize.observe(tabs);else fit();
       observer=new NativeObserver(mount);observer.observe(tabs,{childList:true});
     };
     mount();
@@ -20721,8 +20727,15 @@ const now=Date.now();
     if(!box)return;
     let positions=teamPositions724.get(box);
     if(!positions){
-      positions=new Map();
-      for(let i=0;i<mons.length;i++)positions.set(String(mons[i].u),i);
+      // A level or taste change invalidates quick groups, but the verified
+      // membership token still describes exactly the same UID positions.
+      const order=PCP.resetBox672(mons);
+      positions=teamPositions724.get(order);
+      if(!positions){
+        positions=new Map();
+        for(let i=0;i<mons.length;i++)positions.set(String(mons[i].u),i);
+        teamPositions724.set(order,positions);
+      }
       teamPositions724.set(box,positions);
     }
     return positions;
@@ -20735,6 +20748,9 @@ const now=Date.now();
   (() => {
     let host,io,frame=0,scrollTimer=0,index,loading,paintMons=null,paintDex,keepScores=false;
     const observed=new Map(),visible=visibleCells724,pending697=new Set();
+    // Only mounted cells retain a label. A new game snapshot must still pass
+    // the worker's membership checks and the individual non-XP comparison.
+    let labels756=new WeakMap(),order756,source756,owner756,dexRevision756=0;
     // The quick list can temporarily cover a row that was just scored. Keep
     // those existing scores only until the next normal viewport or data change.
     const covered=new Set();
@@ -20750,6 +20766,7 @@ const now=Date.now();
       tasteView724?.(null,visible);
       teamPtrResume680.delete(queue);
       observed.clear();visible.clear();pending697.clear();host=null;index=null;paintMons=null;paintDex=null;
+      labels756=new WeakMap();order756=source756=owner756=null;
       if(frame){cancelAnimationFrame(frame);frame=0}
     };
     // The number of registered shinies can stay constant when a region changes.
@@ -20757,7 +20774,8 @@ const now=Date.now();
     const queue=()=>{
       if(!host)return;
       const s=saveSnapshot;
-      if(!pending697.size&&s?.mons&&paintMons===PCP.quickBox693(s.mons)&&sameDex693(s.dexShiny))return;
+      if(!pending697.size&&s?.mons&&paintMons===PCP.quickBox693(s.mons)&&sameDex693(s.dexShiny)&&
+         source756===PCC.scoreSource756())return;
       if(!frame)frame=requestAnimationFrame(()=>{frame=0;paint()});
     };
     function sampleVis(e){
@@ -20778,13 +20796,18 @@ const now=Date.now();
     });
     const layout=new NativeObserver(records=>{
       if(!host?.isConnected)return;
-      let moved=false;
+      let moved=false,replaced;
       // A row-gap change moves existing cells between virtual blocks in one
       // mutation batch. Keep their score and badge until visibility is sampled.
       const drop=el=>{
         if(host.contains(el)&&el.dataset.uid&&observed.get(el)===el.dataset.uid){moved=true;return}
         observed.delete(el);pending697.delete(el);covered.delete(el);
-        if(visible.delete(el))tasteView724?.(null,[el]);
+        if(visible.delete(el)){
+          // The client replaces the whole cell when only its XP bar changes.
+          const label=labels756.get(el);
+          if(label)(replaced??=new Map()).set(String(label.mon.u),label);
+          tasteView724?.(null,[el]);
+        }
         el.removeAttribute('data-pcp-native-score');
         moved=true;
       };
@@ -20796,7 +20819,11 @@ const now=Date.now();
         // intersection change, or let its previous occupant's score survive.
         covered.delete(el);el.removeAttribute('data-pcp-native-score');
         if(visible.has(el))pending697.add(el);
-        if(!observed.has(el))moved=true;
+        if(!observed.has(el)){
+          moved=true;
+          const label=replaced?.get(uid);
+          if(label)labels756.set(el,label);
+        }
         observed.set(el,uid);
       };
       for(const r of records){
@@ -20822,8 +20849,13 @@ const now=Date.now();
         if(!loading)loading=Promise.all(['species','bloc','evo'].map(loadDataOnce)).then(([species,bloc,evo])=>{PCC.setData({species,bloc,evo});paintMons=null;queue()}).catch(()=>{}).finally(()=>{loading=null});
         return;
       }
-      const box=PCP.quickBox693(s.mons);
-      if(paintMons!==box||!sameDex693(s.dexShiny)){
+      const box=PCP.quickBox693(s.mons),source=PCC.scoreSource756(),sameDex=sameDex693(s.dexShiny);
+      if(paintMons!==box||!sameDex||source756!==source){
+        const order=PCP.resetBox672(s.mons),sameOwner=PCP.sameSaveOwner702(s.seed,owner756);
+        if(!sameOwner||source756!==source)index=null;
+        if(!paintMons||!sameOwner||order756!==order||source756!==source)labels756=new WeakMap();
+        if(!sameDex)dexRevision756++;
+        order756=order;source756=source;owner756=s.seed;
         clearCovered();
         for(const el of visible)pending697.add(el);
       }
@@ -20837,17 +20869,27 @@ const now=Date.now();
       if(pending697.size)queue();
       if(!cells.length)return;
       const positions=positions724(s.mons,box);
-      const members=cells.map(el=>s.mons?.[positions?.get(el.dataset.uid)]).filter(Boolean);
-      if(!members.length){
-        for(const el of cells)el.removeAttribute('data-pcp-native-score');
-        return;
-      }
-      index??=PCC.scoreIndex(window.PCGIANT_GLOBAL);
-      const {scores}=index(members,PCC.shinyCtx(s),true);
+      const members=[],dirty=[];
+      let shiny;
       for(const el of cells){
-        const m=s.mons[positions.get(el.dataset.uid)],v=m&&scores.get(m.u);
-        if(!v){el.removeAttribute('data-pcp-native-score');continue}
+        const m=s.mons?.[positions?.get(el.dataset.uid)],label=labels756.get(el);
+        if(!m){labels756.delete(el);el.removeAttribute('data-pcp-native-score');continue}
+        // Only shinies depend on the regional dex. Use the engine's exact
+        // bonus, even for a same-size replacement or a later scroll.
+        if(label&&PCP.sameMonNoXp583(label.mon,m)&&(!m.s||label.dex===dexRevision756||
+           label.bonus===(shiny??=PCC.shinyCtx(s)).bonus(m))){
+          label.mon=m;label.dex=dexRevision756;
+          if(el.dataset.pcpNativeScore!==label.tip)el.dataset.pcpNativeScore=label.tip;
+        }else{members.push(m);dirty.push(el)}
+      }
+      if(!members.length)return;
+      index??=PCC.scoreIndex(window.PCGIANT_GLOBAL);
+      const {scores}=index(members,shiny||PCC.shinyCtx(s),true);
+      for(const [i,el] of dirty.entries()){
+        const m=members[i],v=scores.get(m.u);
+        if(!v){labels756.delete(el);el.removeAttribute('data-pcp-native-score');continue}
         const tip='潜'+v.base.toFixed(0)+' 培'+v.training.toFixed(0);
+        labels756.set(el,{mon:m,tip,dex:dexRevision756,bonus:v.bonus});
         if(el.dataset.pcpNativeScore!==tip)el.dataset.pcpNativeScore=tip;
       }
     }
