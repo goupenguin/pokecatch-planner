@@ -59,35 +59,18 @@ process.env.ENGINE407=engine;
 
     await page.locator('[data-t=wild]:visible').first().tap();
     const box=page.locator('#wild-results');
-    await box.locator('[data-dead-candy561]').waitFor();
-    const rescueTxt=await box.innerText();
-    assert.doesNotMatch(rescueTxt,/30 糖/,'inaccurate 30 candy wording must be removed');
-    assert.match(rescueTxt,/重复异色可以换经验糖/);
-    assert.match(rescueTxt,/不投球、不入包/);assert.doesNotMatch(rescueTxt,/死号|死序号|转塘|必成/);
-    assert.match(rescueTxt,/同族经验|直升 Lv\./);
-
-    // Tap dedicated 🍬 死号转糖 tab -> shows ranked candy rows even under WFILT=miss
-    const candyTab=box.locator('[data-wcatch505="candy"]');
-    await candyTab.waitFor();
-    await candyTab.tap();
+    await page.locator('.ws-empty').first().waitFor();
+    assert.match(await page.locator('.ws-empty').first().innerText(),/抓不到.*巨人洞窟/s);
+    assert.equal(await page.locator('[data-dead-candy561],[data-wcatch505=candy],[data-wq-add]').count(),0);
+    await page.locator('.ws-empty [data-wcatch505=all]').first().tap();
     await box.locator('.wild-row').first().waitFor();
-    const rowTxt=await box.locator('.wild-row').first().innerText();
-    assert.match(rowTxt,/重复异色不投球，换同族经验糖/);
-    assert.match(rowTxt,/预约换糖/);
-
-    // One-click book candy target -> enters queue with 🍬 死号转糖 badge & no ⚠️ escape warning
-    await box.locator('.wild-row button[data-wq-add]').first().tap();
-    await page.locator('.wq-row').first().waitFor();
-    const qTxt=await page.locator('.wq-row').first().innerText();
-    assert.match(qTxt,/换经验糖/);
-    assert.match(qTxt,/预计不投球、不入包，换同族经验糖/);
-    assert.doesNotMatch(qTxt,/⚠️ 这次不会换经验糖/);
-
+    assert.equal(await box.locator('[data-wq-add]').count(),0);
+    assert.match(await box.innerText(),/抓不到/);
     const over=await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth);
     assert(over<=1,'no horizontal overflow: '+over);
     assert.deepEqual(errors,[]);
     await page.close();
-    console.log('PASS planner dead-shiny candy stop-loss tab, rescue & booking',engine);
+    console.log('PASS planner shows unavailable rows without candy booking',engine);
 
     // 2. Native #screen-adventure card [data-pcp="wild-native-guide"] on dead ordinal
     const setup=require('./heat515.ui.cjs');
@@ -121,7 +104,7 @@ process.env.ENGINE407=engine;
         }
         window.__pcpPaintWildNative556?.();
       },{deadAt,startWildN,allDex,completedMons});
-      await npage.waitForFunction(()=>document.querySelector('[data-pcp="wild-native-guide"]')?.textContent?.includes('换同族经验糖'));
+      await npage.waitForFunction(()=>document.querySelector('[data-pcp="wild-native-guide"]')?.textContent?.includes('金果也抓不到'));
       const nInfo=await npage.evaluate(deadAt=>{
         // The client timer may publish a newer countdown while the capture
         // data loads. Deliver both test frames in one task after it is ready.
@@ -146,9 +129,10 @@ process.env.ENGINE407=engine;
       assert.equal(nInfo.left,'80');
       assert.equal(nInfo.delta,1,'second countdown advances with the first without a rescan');
       assert.doesNotMatch(nInfo.text,/30 糖/);
-      assert.match(nInfo.text,/换同族经验糖.*不投球、不入包/);
-      assert.equal(nInfo.hasBtn,true,'native card shows jump-to-candy button');
-      console.log('PASS native #screen-adventure dead-shiny candy stop-loss guide',engine);
+      assert.match(nInfo.text,/金果也抓不到.*继续练级/);
+      assert.doesNotMatch(nInfo.text,/换同族经验糖|预约换糖/);
+      assert.equal(nInfo.hasBtn,false,'no candy button on native card');
+      console.log('PASS native #screen-adventure unavailable forecast without candy booking',engine);
     });
   }finally{
     await browser.close();

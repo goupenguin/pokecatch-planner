@@ -6189,9 +6189,20 @@ function findText842(){
   if(!v||v.query!==wildQuery.trim()||v.owner!==PCP.ugOwner(SNAP)||wildEdit||delay312)return '';
   if(!v.id)return v.matches.length?'<div class="ws-links">查最近可抓 '+v.matches.map(id=>`<button data-find842="${id}">${esc(wildName(id))}</button>`).join('')+'</div>':'';
   const target=wildName(v.id),title='最近可抓 · '+target;
+  if(v.explicit)return `<div class="ws-links"><button data-find842="${v.id}">跨期查找${esc(target)}和前身</button></div>`;
   if(!v.result)return '<small role="status">正在跨期查找 '+esc(target)+' 和可进化的前身…</small>';
+  const now=Date.now(),first=v.result.rows?.[0];
+  // A battle can advance while the player is reading the result. Recheck
+  // just this encounter, never the entire horizon on a passive update.
+  if(first&&v.until>now&&(v.snapshot!==SNAP||v.queue!==WQUEUE)&&v.checked!==SNAP&&SNAP.wildN>=v.snapshot.wildN){
+    v.checked=SNAP;
+    const live=PCP.wildFind842(SNAP,D.wild,D.species,D.wx,D.capture,D.evo,WQUEUE,{id:v.id,only:first,now});
+    if(live.rows[0]){
+      v.result=live;v.snapshot=SNAP;v.queue=WQUEUE;v.rechecked=true;
+    }
+  }
   const {rows,why,timed,scanned,uncertain}=v.result;
-  const row=rows?.[0],stale=v.snapshot!==SNAP||v.queue!==WQUEUE||v.until<=Date.now();
+  const row=rows?.[0],stale=v.snapshot!==SNAP||v.queue!==WQUEUE||v.until<=now;
   const retry=`<button type="button" data-find842="${v.id}">重新查找</button>`;
   if(stale)return `<div class="ws-links">${esc(title)} · 进度已变化 ${retry}</div>`;
   const note=uncertain?`<small>更早的第 ${uncertain.at} 只只有 ${capTxt(uncertain.prob)} 机会遇到可抓的目标形态，已跳过。</small>`:'';
@@ -6205,7 +6216,7 @@ function findText842(){
   const when=eta?'预计北京时间 '+eta.clock:'测速中，暂按当前环境估算';
   const btn=row.stages.length===1?`<button type="button" data-book842="${row.at}">预约${esc(choices[0])}</button>`:'';
   return `<div class="ws-match842" role="status" data-result842="${row.formId}">
-    <b>${esc(title)} · ${esc(what)}</b>
+    <b>${esc(v.rechecked?'已复核 · '+target:title)} · ${esc(what)}</b>
     <span>${esc(when)} · 还差 ${row.left.toLocaleString('zh-CN')} 只</span>
     <span>${esc(row.label)} · 第 ${row.part} 段 · ${esc(wildConditions(row.phase,row.wx,row.indoor))}</span>
     <small>${row.stages.length>1?'最低单球':'单球'} ${capTxt(Math.min(...row.stages.map(x=>x.odds)))} ＞ 门槛 ${(row.need*100).toFixed(1)}%。换图、变速或使用树果后需复核。${direct?'':'进化条件和材料另计。'}</small>
@@ -6219,7 +6230,7 @@ function searchWild842(id=0,extend=false,wait=0){
   stopFind842();
   const query=wildQuery.trim(),s=SNAP,owner=PCP.ugOwner(s);
   if(!owner||!query||wildEdit||delay312||TAB!=='wild'||!D.species?.sp)return paintFind842();
-  const norm=t=>String(t||'').normalize('NFKC').toLowerCase().replace(/[\s#]/g,'').replace(/^(异色|闪光)/,'').replace('多利米亚','多丽米亚');
+  const norm=t=>String(t||'').normalize('NFKC').toLowerCase().replace(/[\s#]/g,'').replace(/^(异色|闪光)/,'').replace('多利米亚','多丽米亚').replace('彩粉虫','粉蝶虫').replace('感叹号','!').replace('问号','?');
   const key=norm(query),matches=[];
   if(!id&&key){
     for(const [k,sp] of Object.entries(D.species.sp)){
@@ -6229,9 +6240,12 @@ function searchWild842(id=0,extend=false,wait=0){
     }
     if(!id&&matches.length===1)id=matches[0];
   }
-  const v=nearest842={query,id,matches,owner,snapshot:s,queue:WQUEUE};
+  // Collection-goal filters deliberately hide extra copies. Do not replace
+  // their result with an unsolicited recommendation for another copy.
+  const explicit=wait>0&&(WFILT==='goal'||WFILT==='keep2');
+  const v=nearest842={query,id,matches,owner,snapshot:s,queue:WQUEUE,explicit};
   paintFind842();
-  if(!id||!D.species.sp[id])return;
+  if(explicit||!id||!D.species.sp[id])return;
   v.timer=setTimeout(()=>{
     if(v!==nearest842||TAB!=='wild'||v.owner!==PCP.ugOwner(SNAP)||v.query!==wildQuery.trim())return;
     const current=v.snapshot=SNAP;
@@ -6730,10 +6744,9 @@ function wildRow(row,view){
     return `<article class="wild-row ws-pick${lead?' ws-lead':''}" data-wid="${id}" data-wstate="${state}" data-hit-period="${period}" data-ws-pick="${lead?'first':'alt'}">
       <span class="ws-face" data-number="#${wildDex722(id)}" aria-hidden="true">${sprImg(id,true)}</span><details data-fold="wp-${m.ci}-${part}-${at}">
       <summary><span class="wild-title"><b>${esc(name)}</b><small class="${state}">${esc(state==='have'?'可留 +1':row.reason)}</small></span>
-        ${tags842}${reasons.length?'<span class="ws-reason">'+esc(reasons.join(' · '))+'</span>':''}
+        <span class="ws-context842">${tags842}<span class="ws-sky">${esc(wildConditions(m.phase,m.wx,m.indoor))}</span></span>${reasons.length?'<span class="ws-reason">'+esc(reasons.join(' · '))+'</span>':''}
         <span class="wild-place">${route}</span>
         <span class="ws-time">还差 ${rr.next.left} 只${esc(timing)}</span>
-        <span class="ws-sky">${esc(wildConditions(m.phase,m.wx,m.indoor))}</span>
         <span class="ws-odds" data-catch505="hit">${m.stages?.length>1?'若出此形态，':''}${esc(verdict)}</span>
         ${warning?'<span class="ws-risk">'+esc(warning)+'</span>':''}</summary>
       <div>${esc(info.reasons.filter(t=>!reasons.includes(t)).join(' · '))}${info.reasons.length>reasons.length?'<br>':''}
@@ -6751,7 +6764,7 @@ function wildRow(row,view){
       <summary><span class="wild-title"><b>${esc(wildName(id))}</b>${metric?'<small class="ws-metric">'+metric+'</small>':''}<small class="${state}">${esc(state==='have'?label:reason842||label)}</small></span>
       ${tags842}${row.support753?'<span class="ws-reason" data-ws-helper>培育屋 · '+esc(row.support753)+'</span>':''}
       ${row.tags.label&&!limits?'<span class="wild-tag">'+esc(row.tags.label)+'</span>':''}
-      ${verdict?`<span class="wild-meta" data-catch505="${row.shot.why}">${m.stages?.length>1?'若出此形态，':''}${esc(verdict)}</span>`:''}
+      ${verdict?`<span class="wild-meta" data-catch505="${row.shot?.why||'unknown'}">${m.stages?.length>1?'若出此形态，':''}${esc(verdict)}</span>`:''}
       <span class="wild-meta">${period+1}期 · 还差 ${rr.next.left} 只 · ${esc(wildConditions(m.phase,m.wx,m.indoor))}</span>${!tags842&&limits?`<small class="condition103">${esc(limits)}</small>`:""}
       <span class="wild-place">${esc(m.label)} · 第${part}段${row.tier?' · '+row.tier:''}${row.via?'（可从'+esc(wildName(row.via))+'进化）':''}</span>
       </summary>
@@ -6830,7 +6843,8 @@ function wildSort719(list,view){
     time:(a,b)=>a.region.next.left-b.region.next.left,
     number:(a,b)=>wildDex722(a.id)-wildDex722(b.id)||a.id-b.id
   };
-  const compare=(a,b)=>Number(!a.shot?.ok)-Number(!b.shot?.ok)||by[sort](a,b);
+  const available=r=>r.shot?.why==='hit'&&wildReachable479(r,view.rewind,view.unlocked);
+  const compare=(a,b)=>(sort==='smart'&&Number(available(b))-Number(available(a)))||by[sort](a,b);
   if(wildNav719.routes||view.species717)return list.slice().sort(compare);
   // Collapse only equal forms at the same encounter. In the all-routes
   // view a late arrival must not mask a usable route to the same form.
@@ -6838,7 +6852,8 @@ function wildSort719(list,view){
   for(const r of list){
     const key=r.id+'|'+r.region.next.at,old=best.get(key);
     if(!old){best.set(key,r);continue}
-    const access=alreadyChecked?0:Number(wildReachable479(r,view.rewind,view.unlocked))-Number(wildReachable479(old,view.rewind,view.unlocked));
+    const access=alreadyChecked?0:Number(available(r))-Number(available(old))||
+      Number(wildReachable479(r,view.rewind,view.unlocked))-Number(wildReachable479(old,view.rewind,view.unlocked));
     if(access>0||!access&&compare(r,old)<0)best.set(key,r);
   }
   return [...best.values()].sort(compare);
@@ -6931,7 +6946,7 @@ function wildResults(front){
     return '<div class="ws-booked">'+sprImg(it.formId||it.id,!it.normal506)+'<div><b>已排 '+esc(wildName(it.formId||it.id))+'</b>'+note+'</div>'+view.periodButton719(it)+'</div>';
   }).join('')+'</div>':'';
   const nextFree=()=>{const i=wildView.nextFree719?.();return i>=0?'<button data-wperiod="'+i+'">'+(i<period?'前面可排':'下个可排')+' · 第 '+(i+1)+' 期</button>':''};
-  if(showBooked&&view.allBooked719&&!blocked690&&wildView.onlyHits){
+  if(showBooked&&view.allBooked719&&!blocked690&&(!wildNav719.list||!found.length)){
     PCP.stopWild521?.();
     return present(bookedHtml+'<div class="ws-links">'+nextFree()+'</div>',explain556);
   }
@@ -6987,7 +7002,10 @@ function wildResults(front){
       overview+rescue+(combo?'<details data-fold="wild-combo690" class="ws-note"><summary>比较等待和树果组合</summary>'+combo+'</details>':'')+explain556);
   }
   if(!found.length&&f)return tabs+explain556+'<p class="wild-none">这个时段没有符合筛选的地点</p>';
-  const tools=bookedHtml+overview+(sortable?wildSortBar719(view):'')+(wildNav719.list?'':quickWildFilters());
+  const unavailable=wildNav719.list&&!wildEdit&&!wildView.onlyHits&&!q&&!f&&found.length&&
+    !found.some(r=>r.shot?.why==='hit'&&wildReachable479(r,view.rewind,view.unlocked));
+  const notice=unavailable?'<div class="ws-empty">'+(off?'游戏已关闭捕捉。':full?'PC 仓库已满。':'本期所列路线暂无可抓目标。'+(view.unlocked>=83?'留在巨人洞窟继续练级。':'留在当前地图继续练级。'))+'</div>':'';
+  const tools=bookedHtml+overview+notice+(sortable?wildSortBar719(view):'')+(wildNav719.list?'':quickWildFilters());
   if(!found.length)return tabs+tools+explain556+combo+(wildEdit?'<p class="wild-none">此范围没有同次候选，原预约保留。</p>':wildFallback(q)||wildPeriodEmpty479(rows,view,q)||'<p class="wild-none">当前条件没有匹配地点</p>');
   return tabs+tools+(showAll&&!wildNav719.list?'<div class="ws-links"><button data-ws-more aria-expanded="true">返回推荐</button></div>':'')+`<div class="wild-result-head">${wildMode!=='all'?'未来 '+wildView.count+' 期':summary||'第 '+(period+1)+' 期'}${nav}</div>
     <div class="wild-grid">${found.slice(start,start+WILD_PAGE_SIZE).map(r=>wildRow(r,view)).join('')}</div>${pages>1?nav:''}${explain556}`;
@@ -7165,7 +7183,7 @@ function huntMarkup(){
     <div class="hunt-actions">
     <button id="hunt-act" type="button" ${queued||running||block?'disabled':''}>${queued||running?'已在队列':unlock?'排队解锁':'加入队列'}</button></div>
     ${choices?'<div class="wild-tabs">'+choices+'</div>':''}
-    <small>${choices?'点指定期数只尝试一次。':''}${pref.autoPriority441?(SNAP.client640||SNAP.pen734?'优先抓能在培育屋帮忙的异色，再补图鉴。':'临近时先补图鉴，没新增就找值得多留的异色。'):'优先完成预约。'}等天气、用背包树果，抓到后继续。</small>
+    <small>${choices?'点指定期数只尝试一次。':''}${pref.autoPriority441?'临近时先补稀有和图鉴缺口，最后才留 +1。':'优先完成预约。'}等天气、用背包树果，抓到后继续。</small>
     ${running?'':'<div class="rules105">'+info+'</div>'}
     ${cards}
     ${!running&&id===442?'<div>灵魂 '+Number(SNAP.items?.soul||0)+'/108 · 缺少 '+([92,93,94,200,429,302,353,354,355,356,477,292,425,426,478,479].filter(x=>!(SNAP.dexCaught||[]).includes(x)&&!(SNAP.dexLost||[]).includes(x)).map(x=>esc(nm(x))).join('、')||'无')+'</div>':''}
@@ -8164,6 +8182,8 @@ function wildPanel(){syncSnipeLog();const W=D.wild;if(!W||!SNAP)return '';const 
   // rarity and family details. Build the sortable list on explicit request.
   const more690=selecting||!!(previous&&wildView?.more690&&wildView.period===WPERIOD&&wildView.reg===WREG);
   const smart690=!editing&&huntByPeriod&&!guide105&&wildMode==='all'&&!delay312&&wildSuggest690&&WFILT==='miss'&&WCATCH505;
+  let goals842;
+  const order842=()=>goals842??=PCP.wildOrder842(SNAP,D,now,shIdx,new Set(qItems.filter(x=>!x.normal506).map(x=>x.formId||x.id)));
   let preview690;
   if(smart690&&!selecting){
     const key=[WREG,WPERIOD,viewQ.updatedAt,viewQ.edit31,viewQ.items.map(x=>x.uid).join(','),pref.skip.join(',')].join('|');
@@ -8177,15 +8197,14 @@ function wildPanel(){syncSnipeLog();const W=D.wild;if(!W||!SNAP)return '';const 
           compact.push({entry,region,id,part:entry.part,state:entry.shinyState||shIdx.stateOf(id),shot:result});
         }
       }
-      const picks=PCP.wildPicks690(SNAP,D,viewQ,compact,{shot,shIdx,now,limit:3});
-      memo.picks690={key,picks,compact};
+      const picks=PCP.wildPicks690(SNAP,D,viewQ,compact,{shot,shIdx,now,limit:3,order842:order842()});
+      memo.picks690={key,picks,compact,goals842};
     }
     preview690=memo.picks690;
+    goals842=preview690?.goals842;
   }
   // Regions with different shiny rates can have different rolls in one
   // period, or share a roll across two different periods. Key by roll.
-  let goals842;
-  const order842=()=>goals842??=PCP.wildOrder842(SNAP,D,now,shIdx,new Set(qItems.filter(x=>!x.normal506).map(x=>x.formId||x.id)));
   const samplesFor=i=>{
     const points=[...new Map(visibleHits.map(a=>a[i]).filter(Boolean).map(p=>[p.at,p])).values()];
     const booked=points.map(p=>qByAtMap.get(p.at)?.item).filter(Boolean);
@@ -8246,7 +8265,7 @@ function wildPanel(){syncSnipeLog();const W=D.wild;if(!W||!SNAP)return '';const 
         const {points,booked,free,samples,stop}=periodSummary(i);
         const state=booked.length?(free.length&&samples.length?'partial':'booked'):samples.length?'free':'empty';
         const shared=booked.length===1&&sharedPeriod722(booked[0],i);
-        const label=({booked:shared?'同第 '+shared+' 期':'已排 ✓',partial:'还有可抓',free:'预计可抓',empty:stop?'暂停':'暂无可抓'})[state];
+        const label=({booked:shared?'同第 '+shared+' 期':'已排 ✓',partial:'还有可抓',free:'可抓 · 未排',empty:stop?'暂停':'暂无可抓'})[state];
         // A faster region can have an impossible roll. Time the actual choices
         // or the reservations shown on this line, not an unrelated earlier roll.
         const left=samples.length?samples.map(x=>x.left):booked.length?booked.map(x=>x.at-n0+1):points.map(x=>x.left);

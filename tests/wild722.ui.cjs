@@ -131,7 +131,14 @@ const cases={
     await shot('mixed');
     assert.match(await loc(period(2)+' .ws-date').innerText(),/约34分/);
     const select=async n=>{
-      await tap(period(n));await wait('#ws-sort');await sort('time');
+      await tap(period(n));await wait('#ws-sort');
+      // A manual list now also shows earlier misses. Ask for catchable
+      // routes before checking the earliest reservable regional encounter.
+      if(await loc('[data-wcatch505=hit]').getAttribute('aria-pressed')==='false'){
+        if(!await loc('#ws-filter').isVisible())await tap('[data-ws-toggle=ws-filter]');
+        await tap('[data-wcatch505=hit]');
+      }
+      await sort('time');
       await tap('.wild-grid [data-wq-add]');await wait('.ws-board');
     };
     await select(2);assert.deepEqual((await items()).map(x=>x.at),[6021]);

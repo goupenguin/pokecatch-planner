@@ -3829,7 +3829,7 @@ function ordinaryPlan506(s,W,species,wx,capture,queue,options={}){
 function wildFind842(s,W,S,wx,capture,evo,q,opt={}){
   const n=s?.wildN,now=opt.now??Date.now(),target=+opt.id,only=opt.only,rows=[];
   const blocked=why=>({rows,why,scanned:0});
-  if(!s?.seed||s.lockOnly||!s.wildGifts||!Array.isArray(s.mons)||!Number.isSafeInteger(n)||n<0||
+  if(!s?.seed||!ugOwner(s)||s.lockOnly||!s.wildGifts||!Array.isArray(s.mons)||!s.mons.length||!Number.isSafeInteger(n)||n<0||
     !Number.isInteger(s.story?.unlocked)||!S?.sp?.[target]||!W?.key||!capture)return blocked('请先同步完整进度');
   if(!s.capture505?.on||s.huntCapture===false||s.capture505.shiny===false)return blocked('请先开启异色捕捉');
   if(s.capture505.full)return blocked('仓库已满，先腾出空位');
@@ -3837,9 +3837,20 @@ function wildFind842(s,W,S,wx,capture,evo,q,opt={}){
   const sources=new Set([target]),base=id=>S.sp[id]?.b||id;
   // A sibling, a different letter, a different pattern and a Mega are
   // never interchangeable. A route to a pre-evolution is not a free evolution.
-  for(const id of sources)for(const path of evo?.from?.[id]||[]){
-    if(S.sp[path.from]&&W.catch505?.kids?.[path.from]?.includes(id)&&id!==666)sources.add(+path.from);
+  // The evolution book stores the rule on the species. Use the exact
+  // directed edge too, so e.g. a large pumpkin keeps its own size.
+  const parents=new Map();
+  for(const [parent,children] of Object.entries(W.catch505?.kids||{})){
+    for(const child of children){
+      if(base(child)===666||!S.sp[parent])continue;
+      const rules=evo?.from?.[child]||evo?.from?.[base(child)];
+      if(!rules?.some(path=>+path.from===base(+parent)))continue;
+      if(child!==base(child)&&+parent===base(+parent))continue;
+      if(!parents.has(child))parents.set(child,[]);
+      parents.get(child).push(+parent);
+    }
   }
+  for(const id of sources)for(const parent of parents.get(id)||[])sources.add(parent);
   const possible=new Set([...sources].map(base));
   for(const [from,paths] of Object.entries(W.evo||{}))if(paths.some(([to])=>possible.has(base(to))))possible.add(+from);
   const R=mkRoll(W.key,s.seed.since,s.seed.id),forecast=wildForecast(R,n,W,s,s.wildPace,now);
@@ -3980,7 +3991,7 @@ function wildLockNormalize(raw,wildData,snap){
   if(!raw||typeof raw!=='object')return null;
   // Retire old candy-only routes before selecting a head. Keep an observed
   // battle solely for its receipt. A rewind must not recreate the old trip.
-  if(raw.candy561&&(!(raw.seenBattleAt>0)||snap?.wildN<raw.at))return null;
+  if(raw.candy561&&(!(raw.seenBattleAt>0)||snap?.wildN<=raw.at&&snap?.rst?.battleWk!==raw.at))return null;
   if(raw.ci==null||raw.at==null)return null;
   const ci=Number(raw.ci),at=Number(raw.at);
   if(!Number.isInteger(ci)||!Number.isInteger(at)||typeof raw.nm!=='string'||!raw.nm)return null;
@@ -9801,12 +9812,9 @@ function wildPicks690(s,D,q,rows,opt={}){
   const bookings=(q.items||[]).filter(x=>!x.candy561&&(!x.seed||x.seed===seed));
   const reserved=new Set(bookings.map(x=>x.at)),planned=new Set(bookings.filter(x=>!x.normal506).map(x=>x.formId||x.id));
   const idx=opt.shIdx||P.wildShinyIndex(s);
-  const order=wildOrder842(s,D,now,idx,planned);
+  const order=opt.order842||wildOrder842(s,D,now,idx,planned);
   const rewind=+(s.rst?.battleKind==='wild'&&s.rst?.battleWk===s.wildN-1);
-  const compare=(a,b)=>{
-    for(let i=0;i<a.rank.length;i++)if(a.rank[i]!==b.rank[i])return a.rank[i]-b.rank[i];
-    return 0;
-  };
+  const compare=(a,b)=>compareWild842(a.rank,b.rank);
   const byId=new Map();
   let keep;
   for(const row of rows){

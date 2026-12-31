@@ -67,3 +67,38 @@ test('retired candy reservations cannot route or displace a catch. Keep a sighti
  assert(seen?.seenBattleAt&&!seen.candy561&&seen.requireCatch505);
  assert.equal(P.wildDeadCandy561,undefined);
 });
+
+function search(id,patch={},options={},items=[]){
+ const s=snap([],[123],{wildN:5005});
+ s.wildPace={owner:P.ugOwner(s),ms:2000,n:s.wildN,at:now};
+ return P.wildFind842({...s,...patch},D.wild,D.species,D.wx,D.capture,D.evo,{items},{now,id,...options});
+}
+test('nearest Numel and Camerupt use the same earlier Route 112 with an exact wild ordinal',()=>{
+ const {rows:[r],timed,scanned}=search(322);
+ assert.equal(timed,true);assert.equal(scanned,30);
+ assert.deepEqual([r.at,r.formId,r.ci,r.part,r.nm,r.left,r.time],[5034,322,34,2,'Route 112',30,now+60000]);
+ assert.deepEqual(search(323).rows,[r]);assert(r.odds>r.need);
+ assert.deepEqual(search(323,{}, {only:r}).rows,[r]);
+ assert.equal(search(322,{}, {limit:29}).rows.length,0);
+ assert.equal(search(322,{}, {},[r]).rows[0].at,6021,'leave the earlier booking untouched');
+ assert.equal(search(323,{}, {only:r},[r]).rows.length,0);
+ assert.equal(search(322,{wildN:5035},{only:r}).rows.length,0);
+ assert.equal(search(322,{wildPace:null}).timed,false);
+ assert.equal(search(322,{wildPace:{owner:'foreign',n:5005,ms:2000,at:now}}).timed,false);
+ for(const patch of [{story:{unlocked:5}},{capture505:{on:false}},{capture505:{on:true,shiny:false}},
+    {capture505:{on:true,full:true}},{lockOnly:true},{mons:[]},{wildGifts:null}]){
+   const no=search(322,patch);assert.equal(no.rows.length,0);assert(no.why);assert.equal(no.scanned,0);
+ }
+});
+test('never promise a random final stage, the wrong punctuation, sibling, or a missing designer pattern',()=>{
+ const chance=search(412);
+ assert(chance.uncertain.prob>0&&chance.uncertain.prob<1);
+ assert.equal(chance.uncertain.at,52033);assert.equal(chance.rows[0].at,67414);
+ assert(!search(412,{}, {only:chance.uncertain}).rows.length);
+ assert.equal(search(20127).rows[0].formId,20127);
+ assert(!search(20126,{}, {only:search(20127).rows[0]}).rows.length);
+ assert(!search(66603).rows.length);assert(!search(67601).rows.length);
+ assert.match(search(610).why,/断牙/);
+ const earlier=search(322).rows[0];
+ for(const id of [321,324,134])assert(!search(id,{}, {only:earlier}).rows.length);
+});

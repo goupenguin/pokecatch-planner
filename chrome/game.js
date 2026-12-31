@@ -5080,6 +5080,7 @@ function retireNearby690(s,head,rec,now){
   if(!removed.removed?.smart690)return false;
   stopWildFastTimer();wildLast=0;
   persistWildLockQueue(removed.queue,{rec:null,msg:unavailable?'全自动暂停，等待可以捕获异色':'路线已变化，全自动重新挑选目标'});
+  if(captureTrip441?.to===head.ci)captureReturn441('这次抓不到',captureTrip441,true);
   if(!unavailable){
     // Do not immediately rebook a forecast that disagreed with the live route.
     nearby690.rejected={snapshot:s,head};
@@ -5325,7 +5326,11 @@ function wildLockTick(){
     if(res.notice)saveSnipeResults(S,res,now);
     const pOpts={rec:res.rec};
     if(res.notice){pOpts.notice=res.notice;pOpts.msg=res.notice.msg}
-    if(res.settled?.length||res.missed?.length)captureReturn441(res.settled?.length?(lock.normal506?'普通目标已结算':'闪光已结算'):'本期已结束');
+    if(res.settled?.length||res.missed?.length){
+      const missed=!lock.normal506&&(res.missed?.some(x=>x.item.uid===lock.uid)||
+        res.settled?.some(x=>x.item.uid===lock.uid&&['escaped','converted','disabled'].includes(x.rec?.outcome)));
+      captureReturn441(res.settled?.length?(lock.normal506?'普通目标已结算':'闪光已结算'):'本期已结束',undefined,missed);
+    }
     persistWildLockQueue(res.queue,pOpts);
     if(res.advanced&&wildLock&&!res.rec){
       wlLastTickSig='';
@@ -7554,10 +7559,16 @@ function captureStart441(s,to,reset=false){
 function captureLive441(trip){
   return !!trip&&trip.epoch===captureEpoch441&&trip.owner===PCP.ugOwner(saveSnapshot)&&captureScreen441();
 }
-function captureReturn441(reason,trip=captureTrip441){
+function captureReturn441(reason,trip=captureTrip441,missed=false){
   if(trip===captureTrip441)captureTrip441=null;
   if(!captureLive441(trip)||trip.from===trip.to||(saveSnapshot.story?.chapter??saveSnapshot.rst?.ch)!==trip.to||
      saveSnapshot.story.unlocked<trip.from||saveSnapshot.rst?.why||saveSnapshot.story.activity)return false;
+  // Only a confirmed planner trip may send the player home. A missed
+  // prediction on its own must never pull them out of a chosen map.
+  if(missed&&saveSnapshot.story.unlocked>=83){
+    if(trip.to===83)return false;
+    trip={...trip,from:83};
+  }
   home105(reason,null,{capture441:trip});
   return pending105?.detail?.capture441===trip;
 }

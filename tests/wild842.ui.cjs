@@ -31,8 +31,14 @@ async function check(browser,width,height){
    assert.equal(await page.evaluate(()=>document.activeElement.id),'wild-search');await inspect('numel');
    await query('喷火驼');await wait(result);assert.match(await text(result),/呆火驼 → 进化成 喷火驼/);
    assert.deepEqual(await items(),[]);await inspect('camerupt');
+   await page.evaluate(()=>{
+     const s=structuredClone(current690);s.wildN++;s.wildPace.n=s.wildN;
+     PCP_APP.setSnap(s,'manual');
+   });
+   await page.waitForFunction(()=>document.querySelector('#wild-nearest842')?.innerText.includes('还差 29 只'));
+   assert.deepEqual(await items(),[],'reading a live update must not book a target');
    await tap('[data-book842]');await wait('.wq-row.active');const [reserved]=await items();
-   assert.equal(reserved.at,5034);assert.equal(reserved.formId,322);assert(reserved.requireCatch505&&!reserved.candy561);
+   assert.equal(reserved.at,5034);assert.equal(reserved.startN,5006);assert.equal(reserved.formId,322);assert(reserved.requireCatch505&&!reserved.candy561);
    await query('322');await wait('.ws-match842');assert.equal((await items())[0].uid,reserved.uid);
    assert.equal(await page.locator('[data-book842="5034"]').count(),0);
    await query('');await tap('[data-wq-del]');await wait('.ws-lead');

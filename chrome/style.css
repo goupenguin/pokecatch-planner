@@ -2426,6 +2426,7 @@ body :is(button,summary,select,input):focus-visible{
 #wildcard .ws-match842 small{color:#c2d9db;font-size:12px}
 #wildcard .ws-match842 button{min-height:38px;justify-self:start}
 #wildcard [data-book842]{color:#10392e;background:#a0ebc4;font-weight:700}
+#wildcard .ws-context842{display:flex;align-items:center;gap:0 7px;flex-wrap:wrap}
 #wildcard .ws-tags842{display:flex;gap:3px 5px;flex-wrap:wrap;margin:3px 0}
 #wildcard .ws-tags842 small{display:inline-block;max-width:100%;box-sizing:border-box;font-size:12px;line-height:1.4;padding:1px 6px;border-radius:5px;color:#ffdf94;background:#ffdc5614;white-space:normal}
 #wildcard .wild-grid [data-catch505]{display:block;font-weight:650;color:#ffafa4}
@@ -2706,7 +2707,9 @@ html[data-fit] body #main #endgame565-card :is([data-action641],.eg565-tabs butt
 }
 @container (max-width:460px){
   #wildcard .ws-samples{gap:3px}
-  #wildcard .ws-board button{grid-template-columns:73px minmax(0,1fr) 56px}
+  #wildcard .ws-board .ws-state{font-size:12px}
+  #wildcard .ws-pick.ws-lead{padding-block:9px;row-gap:5px}
+  #wildcard .ws-board button{grid-template-columns:73px minmax(0,1fr) 64px}
   #wildcard .ws-head:not(:has([aria-expanded=true])) .wq-row.active{grid-template-columns:34px minmax(0,1fr) auto}
   #wildcard .ws-head:not(:has([aria-expanded=true])) .ws-edit{grid-template-columns:auto;grid-column:auto}
   #main #wildcard .ws-head:not(:has([aria-expanded=true])) .ws-edit button{font-size:12px;padding:5px}
@@ -2715,7 +2718,7 @@ html[data-fit] body #main #endgame565-card :is([data-action641],.eg565-tabs butt
 }
 @container (max-width:360px){
   #wildcard [data-ws-preview] img{width:24px;height:24px}
-  #wildcard .ws-board button{grid-template-columns:61px minmax(0,1fr) 52px}
+  #wildcard .ws-board button{grid-template-columns:61px minmax(0,1fr) 59px}
   #wildcard .ws-board .ws-date small{font-size:11px}
 }
 #wildcard :is(.ws-period,.ws-quick) button[aria-pressed=true]{background:#214a4c;color:#b3ffe7;border-color:#50c8ad}

@@ -4,10 +4,8 @@
 const assert=require('node:assert/strict');
 const setup=require('./heat515.ui.cjs'),play=require(process.env.PCP_PLAYWRIGHT||'playwright');
 const engine=process.env.ENGINE407||'chromium';
-// A completed dex can keep an extra helper. In 0.6.401 the synthetic
-// trainer has unlocked geodes, so Onix now outranks Scyther.
-const modern=require('./client673.cjs').selected?.id==='0640';
-const expected=modern?95:123;
+// Registered species without a living shiny now precede every +1 and helper.
+const expected=628;
 const ids=Object.keys(require('../chrome/data/species.json').sp).map(Number);
 process.env.BOX515='6';
 (async()=>{
@@ -26,7 +24,7 @@ process.env.BOX515='6';
       await setAuto(false);await pulse();assert.equal((await get()).items.length,0);
       await setAuto(true);await expectSmart();
       const [first]=(await get()).items;assert.equal(first.at,5034);assert.equal(first.formId,expected);
-      if(modern)assert.equal(await page.evaluate(id=>real440.Game.supportKey(id),first.formId),'geode');
+      assert.notEqual(first.formId,123,'a spare copy must wait');
       assert(first.requireCatch505&&!first.candy561);
       await pulse();await pulse();assert.equal((await get()).items.length,1);
       assert.equal(await page.evaluate(()=>saved690===localStorage.getItem('gachamon-save-v1')),true);
@@ -71,9 +69,9 @@ process.env.BOX515='6';
         same:saved690===localStorage.getItem('gachamon-save-v1'),writes:gameWrites690
       }));
       assert.equal(result.notice.seed,'42:offline','game receipt belongs to the trainer who booked it');
-      assert.match(result.notice.msg,modern?/已捕获 大岩蛇/:/已捕获 飞天螳螂/);
+      assert.match(result.notice.msg,/已捕获 勇士雄鹰/);
       assert(result.same);assert.equal(result.writes,0);
-      console.log('PASS WILD690 runtime',engine,'automatic keep +1, manual booking retained, cancel, disabled capture, re-enable, observed, caught, no planner save writes');
+      console.log('PASS WILD690 runtime',engine,'automatic recovery before +1, manual booking retained, cancel, disabled capture, re-enable, observed, caught, no planner save writes');
     }catch(error){
       console.error(await page.evaluate(()=>{
         const s=PCP.slim(real440.Game.S,{}),q=readQueue690();
