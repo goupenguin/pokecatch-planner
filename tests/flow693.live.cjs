@@ -1,5 +1,6 @@
 'use strict';
 // Run through boss677.chrome.cjs with: keep runtime live first flow693 [script] [tablet|desktop] [fx].
+// Stock Firefox with a temporary XPI: boss677.firefox.cjs keep first flow693 [tablet|desktop] [fx].
 // One temporary, proxy-blocked profile, one load and a single native save.
 const assert=require('node:assert/strict');
 
@@ -48,7 +49,7 @@ function prepare(s,a){
 function open({g,wait,until,tag,loads}){
   const evalPage=(fn,...args)=>g.js('('+fn+')(...'+JSON.stringify(args)+')');
   const check=(fn,label,ms)=>until(()=>evalPage(fn),label,ms);
-  const mouse=(type,x,y)=>g.send('Input.dispatchMouseEvent',{type,x,y,button:'left',buttons:type==='mouseReleased'?0:1,clickCount:1});
+  const mouse=g.mouse||((type,x,y)=>g.send('Input.dispatchMouseEvent',{type,x,y,button:'left',buttons:type==='mouseReleased'?0:1,clickCount:1}));
   const point=async(selector,scroll=true)=>{
     const p=await evalPage((sel,scroll)=>{
       const el=[...document.querySelectorAll(sel)].find(el=>el.offsetWidth&&el.offsetHeight&&!el.disabled);
@@ -199,7 +200,12 @@ function open({g,wait,until,tag,loads}){
       await tap('.mp-go[data-zone="150"]');
       await check(()=>client677.Game.S.adv.zone?.id===150&&client677.App.current==='adventure','native start',4000);
       await dismissGuide();
-      if(await point('[data-pcp=minbar].mini [data-pcp=hud-tl]:nth-child(2)'))await tap('[data-pcp=minbar].mini [data-pcp=hud-tl]:nth-child(2)');
+      // Screen navigation precedes the first battle receipt. The clock can
+      // still be hidden or moving until the boss card has been mounted.
+      const expand='[data-pcp=minbar].mini [data-pcp=hud-tl][aria-label="显示悬浮条"]';
+      await check(()=>!!document.querySelector('[data-pcp=boss-live] [data-pcp=away-keep]'),'capture controls mounted');
+      const ready=await until(async()=>await point(expand,false)?'clock':await point('[data-pcp=away-keep]')&&'open','clock or open capture controls');
+      if(ready==='clock')await tap(expand);
       await until(()=>point('[data-pcp=away-keep]'),'unfolded away button');
     }catch(e){await report(e)}
   };

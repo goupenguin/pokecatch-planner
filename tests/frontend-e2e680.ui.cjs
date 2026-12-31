@@ -83,11 +83,14 @@ async function bootRealPage(browser, opts = {}, gameSource) {
   }, { build: client.build, lite: !!opts.lite });
   await page.addStyleTag({ content: appCss });
   await page.addScriptTag({ content: appZh });
-  if (opts.stalledRank) await page.evaluate(() => {
+  if (opts.stalledRank) await page.evaluate(step => {
     // Delay only the official detail-card refresh. Reopening builds it synchronously.
     const interval = window.setInterval;
-    window.setInterval = (fn, ms, ...args) => interval(fn, ms === 500 ? 60000 : ms, ...args);
-  });
+    window.setInterval = (fn, ms, ...args) => {
+      if (step && ms === 500) (window.ticks693 ||= []).push(() => fn(...args));
+      return interval(fn, ms === 500 ? 60000 : ms, ...args);
+    };
+  }, opts.stalledRank === 'step');
   await page.addScriptTag({ content: appJs });
   await page.evaluate(cfg => {
     const a = real440, E = a.Game, s = E.load();

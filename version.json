@@ -1,12 +1,11 @@
 {
   "version": "6.5.80",
-  "summary": "安卓 6.5.37 及更早版本先导出配置、停用旧版。Nightly 设置 → 从文件安装扩展，选新 .xpi，刷新游戏再导入。找不到入口，到「关于 Firefox Nightly」连点徽标 7 次再返回设置。地下按换日前收益排队，错过出发时间会重排，无关经验变化不重算。夜间准备次日糖厂、方块、地下和对战塔。修复连续切页、首领换队、石板计数和推币机结算。",
-  "releaseNotes": "地下按换日前收益排队，错过出发时间会重排，无关经验变化不重算。夜间准备次日糖厂、方块、地下和对战塔。修复连续切页、首领换队、石板计数和推币机结算。",
-  "sha256": "39a7dc93233e65c1fafac753f10c5ed707d26dc8015cd5e1f182af45082fed6c",
-  "firefoxSha256": "52c3f920fc411e71d1949ea34d08853af26ce2af17ef73f800593513ca0af360",
-  "userscriptSha256": "3c88909516b1d9021d78ef8735525afe7529a005f3fbbcce7c5aa6a698aab1a4",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/4951a2480cdb3c93f7e3872a705d481150d0a3ad/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/4951a2480cdb3c93f7e3872a705d481150d0a3ad/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/4951a2480cdb3c93f7e3872a705d481150d0a3ad/pcplanner.user.js",
-  "revision": "4951a2480cdb3c93f7e3872a705d481150d0a3ad"
+  "summary": "安卓 6.5.37 及更早版本先导出配置、停用旧版。Nightly 设置 → 从文件安装扩展，选新 .xpi，刷新游戏再导入。找不到入口，到「关于 Firefox Nightly」连点徽标 7 次再返回设置。地下按换日前收益排队，错过出发时间会重排，无关经验变化不重算。夜间准备次日糖厂、方块、地下和对战塔。修复升阶按钮移位、连续切页、首领换队、石板计数和推币机结算。",
+  "releaseNotes": "地下按换日前收益排队，错过出发时间会重排，无关经验变化不重算。夜间准备次日糖厂、方块、地下和对战塔。修复升阶按钮移位、连续切页、首领换队、石板计数和推币机结算。",
+  "sha256": "4c8003af67044f522c9455321c9e536bd0065ef770a2a98f5440313e13cb320e",
+  "firefoxSha256": "1b9451b306b42e28e90c32fa4e85e0ff91402611a9d8412aaf0e225531be25a0",
+  "userscriptSha256": "c1ac4b93373949c8317965dec7b5fc5c81f0527c554f557a3674523baa240fb2",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }
