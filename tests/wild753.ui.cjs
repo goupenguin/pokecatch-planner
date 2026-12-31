@@ -66,6 +66,7 @@ async function check(browser,width,height){
    await tap(row+' [data-wq-open]');await loc('[data-wq-back]').waitFor();
    await tap('[data-wq-back]');assert.equal((await items())[0].uid,first.uid);
    await tap(row+' [data-wq-del]');await loc(row).waitFor({state:'detached'});assert.equal((await items()).length,0);
+   if(await loc('[data-ws-toggle=ws-queue]').getAttribute('aria-expanded')==='true')await tap('[data-ws-toggle=ws-queue]');
    await tap('.switch105 [data-special]');
    await tap('.hunt-tabs [data-special="446"]');
    await loc('.hunt-cards [data-special="446"]').waitFor();

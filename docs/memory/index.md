@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|WILD753|闪光狙击 培育屋 孵化屋 饲育屋 辅助 自动 手选 优先|chrome/app.js chrome/core.js chrome/game.js|tests/wild753.test.cjs tests/wild753.ui.cjs tests/wild753.official.cjs tests/wild753.bench.cjs tests/wild690.runtime.cjs QA-WILD753.md|
 |REL80 FF682-R|6.5.80 安卓 Firefox 旧版 文件安装 夜间 排队 产出|scripts/classic-build.cjs chrome/app.js|tests/legacy-update-bridge682.test.cjs tests/ff682-update.ui.cjs tests/night689.test.cjs QA-REL80.md|
 |UG689-W|地下 经验 换日 收益 候位 排队 重算 进度|chrome/core.js chrome/compute.js chrome/game.js|tests/ug689-window.ui.cjs tests/ug689-yield.test.cjs tests/clock483.test.cjs tests/plan646-ug-reuse.test.cjs QA-UG689-W.md|
 |JUMP693|PLAN693 面板 跳页 迟到 关闭 重开 设置 查找|chrome/game.js chrome/app.js|tests/jump693.ui.cjs tests/jump693-installed.ui.cjs tests/panel704-embed.ui.cjs tests/vx590-panel-coldstart.test.cjs tests/vx600-tab-switch-perf.test.cjs QA-JUMP693.md|
