@@ -1,6 +1,7 @@
 'use strict';
 // Real worker scripts and reward settlement, with no waiting between work slices.
 // --full uses the large synthetic box and all 114 events instead of a short smoke run.
+// Add --compare-change for an independent second run after a harmless capture.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{Worker}=require('node:worker_threads');
 const dir=path.resolve(process.env.CHROME515||'chrome');
 global.self=global.window=global;
@@ -170,6 +171,30 @@ async function refresh689(){
   assert.ok(other.count>0);
   console.log('PASS NIGHT-UG689-U fresh rankings, verified teams, changed member, new owner');
 }
+async function compareChange689(night,bosses){
+  const original=snap.mons,saved=structuredClone(rows);
+  const {createHash}=require('node:crypto'),{gunzipSync}=require('node:zlib');
+  snap.mons=original.concat({u:'tiny',i:10,l:1,r:0,s:0,w:'box',x:0});
+  const changed=V.nightItem689(snap);
+  assert.notEqual(changed.key,night.key);
+  async function run(tag){
+    const then=performance.now(),before=trials;
+    assert.equal(await V.warmNight689(changed,{...opts,bosses,resume:{}}),true);
+    const count=trials-before,ms=Math.round(performance.now()-then);
+    console.log(tag,count,'trials',ms,'ms');
+    const digest=Object.fromEntries(Object.entries(rows).map(([k,v])=>[k,
+      createHash('sha256').update(gunzipSync(Buffer.from(v.data,'base64'))).digest('hex')]));
+    return {digest,count};
+  }
+  const hit=await run('reused');
+  assert.equal(hit.count,0);
+  for(const key of Object.keys(rows))delete rows[key];
+  const cold=await run('independent');
+  assert.ok(cold.count>0);assert.equal(Object.keys(cold.digest).length,115);
+  assert.deepEqual(hit.digest,cold.digest);
+  for(const key of Object.keys(rows))delete rows[key];
+  Object.assign(rows,saved);snap.mons=original;
+}
 async function main(){
   const night=V.nightItem689(snap),bosses=D.bloc.bosses;
   const cases=V.nightCases689(night,bosses);
@@ -197,6 +222,8 @@ async function main(){
   console.log('night',{cases:limit,workers:starts,trials,boxes,ms:Math.round(performance.now()-begin),bytes:Buffer.byteLength(JSON.stringify(rows))});
   if(full)assert.equal(await V.warmNight689(night,{...ops,makeWorker(){throw Error('unexpected worker')}}),'hit');
   assert.equal(starts,2);
+  if(full&&process.argv.includes('--compare-change'))await compareChange689(night,bosses);
+  const beforeMorning=starts;
   now=night.reset+10000;
   let latency=0;
   const samples=[];
@@ -214,7 +241,8 @@ async function main(){
     assert.equal(n,writes);
     if(samples.length<4)samples.push({job,hit});
   }
-  console.log('morning',{hits:limit,workers:starts-2,avgMs:(latency/limit).toFixed(2),reads});
+  assert.equal(starts,beforeMorning);
+  console.log('morning',{hits:limit,workers:starts-beforeMorning,avgMs:(latency/limit).toFixed(2),reads});
   for(const {job,hit} of samples){
     const {kind,snap}=job,proof='pcpChecked403_'+kind,slot='pcpGraduate403_'+kind;
     const copy=structuredClone(snap);
