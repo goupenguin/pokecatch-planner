@@ -1,4 +1,5 @@
-|UI767|???? ???? ??? ?? ????|chrome/app.js chrome/style.css|tests/ui767.test.cjs tests/ui767.ui.cjs QA-UI767.md|
+|AWAY783|?? ?? ?? ?? ???? ????|chrome/game.js chrome/push425.js chrome/away310.js|tests/away783.test.cjs tests/away783.ui.cjs QA-AWAY783.md|
+|UI767|???? ???? ??? ?? ????|chrome/app.js|tests/panel704-embed.ui.cjs tests/panel704-reads.ui.cjs tests/panel704-start.test.cjs QA-UI767.md|
 # 项目知识入口
 
 从仓库根运行 python scripts/knowledge.py 糖厂 配队。多词取交集，无命中先拆词或换别名。默认只返回少量片段，路径与行号用于核实原件。历史记录不代表当前状态。
