@@ -2,6 +2,18 @@
 // Both real tab harnesses drive the public client on an isolated synthetic profile.
 // The native title, clock check, battle, visibility events and settlement run normally.
 const assert=require('node:assert/strict');
+async function checkReturn693(js,has){
+  const size=has('desktop')?[1280,800]:has('tablet')?[820,1180]:[390,844];
+  const layout=JSON.parse(await js(`(()=>{
+    const a=document.querySelector('a'),r=a.getBoundingClientRect();
+    return JSON.stringify({viewport:[innerWidth,innerHeight],overflow:document.documentElement.scrollWidth>innerWidth,
+      visible:r.top>=0&&r.bottom<=innerHeight&&r.left>=0&&r.right<=innerWidth&&r.height>=44,
+      height:r.height,hit:document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===a});
+  })()`));
+  if(!has('native'))assert.deepEqual(layout.viewport,size);
+  console.log('BACK693 layout',JSON.stringify(layout));
+  assert(layout.hit&&layout.visible&&!layout.overflow,JSON.stringify(layout));
+}
 module.exports=async({g,wait,until,mode,has,find,loads,active,activate,tag})=>{
   const start='document.querySelector("[data-pcp=away-keep]")',receipt='document.querySelector("[data-pcp=away-auto]")';
   await until(()=>g.js('!!('+start+')'),'no-reload button');
@@ -90,6 +102,7 @@ module.exports=async({g,wait,until,mode,has,find,loads,active,activate,tag})=>{
     if(!has('pause')){
       await until(async()=>/已停止/.test(await helper()),'stopped');
       if(has('back693')){
+        await checkReturn693(h.js,has);
         await h.shot('back693-'+tag+'-stopped');
         assert(await g.js('document.hidden'));
         await h.click('document.querySelector("a")');
@@ -186,3 +199,4 @@ module.exports=async({g,wait,until,mode,has,find,loads,active,activate,tag})=>{
   if(has('berry')&&!has('field')&&elapsed()>27000)assert(expired,'timer missed real berry expiry');
   console.log('PASS',tag,'loads',loads(),'manual switches',last,'button taps',buttons,'berry expired',expired);
 };
+module.exports.checkReturn693=checkReturn693;

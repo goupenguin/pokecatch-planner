@@ -9,16 +9,24 @@ const timerCode=source.slice(0,source.indexOf('if(/^(moz|chrome)-extension:'));
 assert(timerCode.includes('async function extensionAway677'));
 async function open(mode){
   const nodes=new Map(),el=()=>({style:{},hidden:false,before(){},removeAttribute(){},setAttribute(){}});
-  const doc={hidden:false,createElement:el,addEventListener(){},querySelector(key){
+  let now=Date.now(),tick,onVisible;
+  const doc={hidden:false,createElement:el,addEventListener(name,fn){if(name==='visibilitychange')onVisible=fn},querySelector(key){
     if(!nodes.has(key))nodes.set(key,el());
     return nodes.get(key);
   }};
-  const view={navigator:{onLine:true},closed:false,document:doc,addEventListener(){},setTimeout(){},clearTimeout(){}};
+  const view={navigator:{onLine:true},closed:false,document:doc,addEventListener(){},setTimeout(fn){tick=fn},clearTimeout(){tick=null}};
   const link=doc.querySelector('a'),click=()=>link.onclick({preventDefault(){}});
   link.hidden=true;link.click=click;
   const game={id:12,windowId:2,url:origin,active:false,status:'complete'};
   const timer={id:18,windowId:2,active:true,status:'complete'};
   const s={reads:0,stops:0,moves:[],closes:[],navigations:0,games:[game],game,timer,view,link,click};
+  s.writes={h1:0,strong:0,'#info':0};
+  for(const k of Object.keys(s.writes)){
+    let text;
+    Object.defineProperty(doc.querySelector(k),'textContent',{get(){return text},set(v){text=v;s.writes[k]++}});
+  }
+  s.step=()=>{const fn=tick;tick=null;now+=1000;assert(fn);fn()};
+  s.setVisible=v=>{doc.hidden=!v;onVisible();return !!tick};
   const wait=async()=>{s.reads++;await s.block;if(s.reject)throw Error('temporary failure')};
   const tabs={
     getCurrent:async()=>({...timer}),
@@ -30,10 +38,10 @@ async function open(mode){
   };
   const location={protocol:'chrome-extension:',hash:'#12,5,'+'0'.repeat(36)+',0'+(mode==='live'?',keep':''),
     replace(url){assert.equal(url,origin);s.navigations++}};
-  const ctx=vm.createContext({...view,window:view,browser:{tabs},location,
-    sessionStorage:{getItem:key=>key==='end677'&&mode==='restored'?JSON.stringify({end:Date.now()+1000,balls:1}):null,setItem(){}}});
+  const ctx=vm.createContext({...view,window:view,browser:{tabs},location,Date:class extends Date{static now(){return now}},
+    sessionStorage:{getItem:key=>key==='end677'&&mode==='restored'?JSON.stringify({end:now+60000,balls:1}):null,setItem(){}}});
   if(mode==='timer'){
-    location.hash='#12,5,'+(Date.now()+60000);
+    location.hash='#12,5,'+(now+60000);
     vm.runInContext(file('away309.js'),ctx);
   }else{
     vm.runInContext(timerCode,ctx);
@@ -73,6 +81,29 @@ async function open(mode){
     assert.equal(row.closes,Number(row.mode==='live'));
     assert.equal(row.reads,row.mode==='live'?3:1);
   }
+  for(const mode of ['timer','restored','script']){
+    const s=await open(mode),doc=s.view.document;
+    let blocked=0;
+    for(const repeat of [false,true])s.link.onkeydown({key:'Enter',repeat,preventDefault(){blocked++}});
+    assert.equal(blocked,1);
+    for(let i=0;i<59;i++)s.step();
+    console.log('countdown',mode,JSON.stringify(s.writes));
+    assert.equal(s.writes.strong,60);
+    assert.equal(s.writes.h1,1);
+    assert.equal(s.writes['#info'],Number(mode!=='timer'));
+    if(mode!=='timer'){
+      s.view.navigator.onLine=false;await s.click();
+      assert.match(doc.querySelector('#info').textContent,/连接网络/);
+    }
+    s.step();
+    assert.equal(doc.querySelector('strong').textContent,mode==='script'?'04:00':'00:00');
+    assert.equal(s.writes.h1,mode==='script'?1:2);
+    if(mode!=='timer')assert.match(doc.querySelector('#info').textContent,/连接网络/);
+    assert.equal(s.setVisible(false),false);
+    assert.equal(s.setVisible(true),mode==='script');
+    s.view.navigator.onLine=true;await s.click();
+    assert.deepEqual(s.moves,[12]);
+  }
   for(const mode of ['timer','script','restored','live']){
     const hidden=await open(mode);
     hidden.view.document.hidden=true;
@@ -106,6 +137,9 @@ async function open(mode){
   for(const mode of ['restored','live']){
     const multi=await open(mode);multi.games.unshift({...multi.game,id:42});await multi.burst(4);
     assert.deepEqual(multi.moves,[]);assert.deepEqual(multi.closes,[]);assert.equal(multi.navigations,0);
+    if(mode==='restored'){
+      multi.step();assert.match(multi.view.document.querySelector('#info').textContent,/多个游戏页/);
+    }
     multi.games.shift();await multi.click();assert.deepEqual(multi.moves,[12]);
   }
   const key=await open('live');

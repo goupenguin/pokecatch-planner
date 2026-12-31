@@ -42,20 +42,25 @@ async function runAway677(host){
     title.textContent='筛选已停止';clock.textContent='—';cancel.hidden=true;
     info.textContent=message+' 本次未关闭游戏页。';link.textContent='回到游戏';link.hidden=false;
   }
-  function countdown(end,balls){
-    stopped=true;clearTimeout(timer);
+  function countdown(end){
+    clearTimeout(timer);
     const seconds=Math.max(0,Math.ceil((end-Date.now())/1000));
     clock.textContent=[Math.floor(seconds/60),seconds%60].map(n=>String(n).padStart(2,'0')).join(':');
-    title.textContent=doc.title=seconds?'离线倒计时':'可以回游戏了';
-    info.textContent=(balls?'预计第 '+balls+' 球抓到，':'')+'北京时间 '+time(end)+' 后返回。'+(balls?'请联网返回，避免结算时长不足。':'这里只计时。');
-    link.hidden=false;cancel.hidden=true;
-    if(seconds&&!doc.hidden)timer=setTimeout(()=>countdown(end,balls),1000);
+    const label=seconds?'离线倒计时':'可以回游戏了';
+    if(title.textContent!==label)title.textContent=doc.title=label;
+    if(seconds&&!doc.hidden)timer=setTimeout(()=>countdown(end),1000);
   }
   function startClock(end,balls){
-    doc.addEventListener('visibilitychange',()=>countdown(end,balls));
-    countdown(end,balls);
+    stopped=true;
+    // Set the instructions once. The next tick must not erase a failed
+    // return, an offline warning or a choice between open game tabs.
+    info.textContent=(balls?'预计第 '+balls+' 球抓到，':'')+'北京时间 '+time(end)+' 后返回。'+(balls?'请联网返回，避免结算时长不足。':'这里只计时。');
+    link.hidden=false;cancel.hidden=true;
+    doc.addEventListener('visibilitychange',()=>countdown(end));
+    countdown(end);
   }
   cancel.onclick=()=>stop('已取消。');
+  link.onkeydown=e=>{if(e.key==='Enter'&&e.repeat)e.preventDefault()};
   bindReturn693(view,link,async()=>{
     if(view.navigator.onLine===false){
       info.textContent='游戏需要联网校时，请连接网络后再返回。';return;

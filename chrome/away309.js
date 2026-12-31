@@ -7,12 +7,14 @@ function render(){
   clearTimeout(timeout);
   const left=Math.max(0,Math.ceil((end-Date.now())/1000));
   clock.textContent=[Math.floor(left/60),left%60].map(n=>String(n).padStart(2,'0')).join(':');
-  document.title=title.textContent=left?'首领战 · '+minutes+' 分钟计时':'时间到 · 回游戏查看';
+  const label=left?'首领战 · '+minutes+' 分钟计时':'时间到 · 回游戏查看';
+  if(title.textContent!==label)document.title=title.textContent=label;
   if(left&&!document.hidden)timeout=setTimeout(render,1000);
 }
 const link=document.querySelector('a');
 document.querySelector('#when').textContent='预计返回（北京时间） '+new Date(end).toLocaleString('zh-CN',{hour12:false,timeZone:'Asia/Shanghai'});
 link.hidden=false;
+link.onkeydown=e=>{if(e.key==='Enter'&&e.repeat)e.preventDefault()};
 link.onclick=async event=>{
   event.preventDefault();
   if(returning||document.hidden||link.hidden)return;
