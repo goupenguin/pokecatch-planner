@@ -28,6 +28,28 @@ function clock(){
 async function main(){
   assert.equal(AFTER,600000);
   {
+    // An interrupted long route must not block the tower or keep the game
+    // waking up every minute throughout a night of continuous growth.
+    const c=clock(),runs=[],events=[],s={cycle:'continuous',nightOnly:true,snap:{level:1}};
+    const jobs=['night','next-under','next-tower'].map(kind=>({kind,overnight:true,
+      prepare:({snap})=>({key:kind+snap.level,reset:8*3600000,nightScope689:kind==='night'?'same':null}),
+      run(item,signal){
+        runs.push(kind);
+        if(kind!=='next-under')return true;
+        return new Promise(resolve=>signal.addEventListener('abort',()=>resolve(false),{once:true}));
+      }
+    }));
+    const q=create({...c,allow:()=>true,snapshot:()=>({...s}),notify:e=>events.push(e),jobs});
+    await c.advance(AFTER);
+    for(let i=2;i<20&&!events.includes('idle');i++){
+      await c.advance(30000);s.snap={level:i};q.changed();
+    }
+    console.log('night turns',runs);
+    assert.deepEqual(runs.slice(0,3),['night','next-under','next-tower']);
+    assert.ok(events.includes('idle'));assert.ok(runs.length<=6);
+    assert.ok(q.state().pending.includes('next-under'));q.stop();assert.equal(c.count(),0);
+  }
+  {
     // Background XP, level-ups and catches used to cancel the whole pass.
     // Each card uses its own version. The two smaller jobs must get a turn
     // before rechecking the older cards against the most recent roster.

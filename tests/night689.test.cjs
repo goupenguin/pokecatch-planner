@@ -254,6 +254,7 @@ async function compareChange689(night,bosses){
 }
 async function growth689(){
   const bosses=D.bloc.bosses,slots=[],sent=[],cases=V.nightCases689(V.nightItem689(snap),bosses);
+  const limit=full?cases.length:6,begin=performance.now();
   const before=structuredClone(snap),middle=structuredClone(snap);
   before.mons[0].l=99;
   before.mons[1].l=middle.mons[1].l=99;
@@ -274,29 +275,46 @@ async function growth689(){
     return worker;
   },store:{...store,set:async patch=>{
     slots.push(Object.keys(patch)[0]);await store.set(patch);
-    if(slots.length===6)abort.abort();
+    if(!full&&slots.length===limit)abort.abort();
   }}};
-  await assert.rejects(V.warmNight689(first,conf),/night expired|interrupted/);
-  assert.deepEqual(sent,[first.key,second.key,latest.key,latest.key,latest.key,latest.key]);
+  const work=V.warmNight689(first,conf);
+  if(full)assert.equal(await work,true);
+  else await assert.rejects(work,/night expired|interrupted/);
+  assert.deepEqual(sent,[first.key,second.key,...Array(limit-2).fill(latest.key)]);
   assert.equal(boxes,3);assert.equal(starts,2);assert.equal(stops,2);
+  console.log('growth pass',limit,'cards,',boxes,'transfers,',trials,'trials,',Math.round(performance.now()-begin),'ms');
   const then=now;
   now=first.reset+1;
-  for(let i=0;i<6;i++){
+  for(let i=0;i<limit;i++){
     const hit=await V.adoptNight689(live(cases[i]),store,valid);
     assert.equal(!!hit,i>=2,'only exact roster inputs can be adopted, case '+i);
     if(i===3)assert.ok(Array.isArray(hit.summary689?.adv));
   }
   now=then;
   const stop=new AbortController(),read=[],initial=events,oldTrials=trials;
-  await assert.rejects(V.warmNight689(latest,{...opts,bosses,resume:{},signal:stop.signal,store:{...store,
+  const refresh=V.warmNight689(latest,{...opts,bosses,resume:{},signal:stop.signal,store:{...store,
     async get(slot){
       if(!slot.includes('advice')&&!slots.includes(slot))stop.abort();
       return store.get(slot);
     },
     async set(patch){read.push(Object.keys(patch)[0]);await store.set(patch)}
-  }}),/night expired|interrupted/);
+  }});
+  if(full)assert.equal(await refresh,true);
+  else await assert.rejects(refresh,/night expired|interrupted/);
   assert.deepEqual(read,slots.slice(0,2));assert.equal(events-initial,2);
   console.log('night growth',slots.length,'cards,',initial,'events,',read.length,'refreshed,',trials-oldTrials,'new trials');
+  if(full){
+    const {gunzipSync}=require('node:zlib'),{createHash}=require('node:crypto');
+    const digests=()=>Object.fromEntries(Object.keys(rows).filter(k=>k.startsWith('pcpNight689_')).map(k=>[k,
+      createHash('sha256').update(gunzipSync(Buffer.from(rows[k].data,'base64'))).digest('hex')]));
+    const saved=structuredClone(rows),expected=digests(),beforeTrials=trials;
+    assert.equal(Object.keys(expected).length,115);
+    for(const key of Object.keys(rows))delete rows[key];
+    assert.equal(await V.warmNight689(latest,{...opts,bosses,resume:{}}),true);
+    assert.deepEqual(digests(),expected);
+    console.log('PASS NIGHT689-Y 115 unpacked results vs independent run,',trials-beforeTrials,'trials');
+    Object.assign(rows,saved);
+  }
   now=first.reset+1;
   for(let i=0;i<4;i++){
     const job=live(cases[i]),hit=await V.adoptNight689(job,store,valid);

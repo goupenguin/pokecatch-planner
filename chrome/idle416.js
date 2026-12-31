@@ -8,7 +8,8 @@ function swallow416(tag,err){try{globalThis.PCPD?.swallow?.(tag,err)}catch{retur
 const AFTER=10*60*1000,RECHECK=60000,RETRY=5*RECHECK;
 function create({now=Date.now,schedule=setTimeout,clear=clearTimeout,allow,snapshot,jobs,notify=()=>{},limited=()=>false,idle=null,notBefore=null}){
   let last=now(),timer=null,running=null,stopped=false,cycle='',ready=false;
-  const completed=new Map(),retry=new Map(),checked=new Set(),retried=new Set();
+  const completed=new Map(),retry=new Map(),checked=new Set(),attempts=new Map();
+  const overnight=jobs.filter(j=>j.overnight),turn=j=>attempts.get(j.kind)||0;
   let batch,idleId=null,resting=false;
   const same=(a,b)=>a?.cycle===b.cycle&&a.snap===b.snap&&a.info===b.info&&
     a.program===b.program&&a.selection===b.selection&&a.nightReady===b.nightReady&&a.towerReady===b.towerReady&&a.nightOnly===b.nightOnly;
@@ -42,7 +43,7 @@ function create({now=Date.now,schedule=setTimeout,clear=clearTimeout,allow,snaps
     last=Number.isFinite(age)&&age>0&&time>=last?Math.max(last,time-Math.min(1000,age)):time;
     if(!running&&!batch&&!ready&&!resting&&timer!==null)return;
     halt();
-    retried.clear();
+    attempts.clear();
     if(ready){ready=false;notify('active')}
     arm(AFTER);
   }
@@ -61,7 +62,7 @@ function create({now=Date.now,schedule=setTimeout,clear=clearTimeout,allow,snaps
     arm(1);
   }
   function suspend(){
-    halt();ready=false;notify('stop');
+    halt();attempts.clear();ready=false;notify('stop');
     if(timer!==null)clear(timer);
     timer=null;
   }
@@ -77,27 +78,35 @@ function create({now=Date.now,schedule=setTimeout,clear=clearTimeout,allow,snaps
     // Only skip a completed prefix within this pass over one immutable save.
     // A new pass rechecks even settings that live outside the save.
     if(!same(batch,state)){checked.clear();batch=state}
-    if(state.cycle!==cycle){cycle=state.cycle;completed.clear();retry.clear();retried.clear()}
+    if(state.cycle!==cycle){cycle=state.cycle;completed.clear();retry.clear();attempts.clear()}
     ready=true;
     let revisit=Infinity;
-    for(const job of jobs){
-      if(state.nightOnly&&!job.overnight)continue;
+    // A level-up can invalidate the route while it is running. Give every
+    // other overnight job a first turn before spending time on any retry.
+    const order=state.nightOnly?overnight.slice().sort((a,b)=>turn(a)-turn(b)):jobs;
+    for(const job of order){
       if(checked.has(job.kind))continue;
       const due=retry.get(job.kind);
       if(due>now()){
-        if(job.overnight&&!retried.has(job.kind))revisit=Math.min(revisit,due);
+        if(job.overnight&&turn(job)<2)revisit=Math.min(revisit,due);
         continue;
       }
-      if(due&&job.overnight)retried.add(job.kind);
       let item;
       try{item=job.prepare(state)}catch{
         retry.set(job.kind,now()+RECHECK);
-        if(job.overnight&&!retried.has(job.kind))revisit=Math.min(revisit,retry.get(job.kind));
+        if(job.overnight){
+          attempts.set(job.kind,turn(job)+1);
+          if(turn(job)<2)revisit=Math.min(revisit,retry.get(job.kind));
+        }
         continue;
       }
-      if(!item?.key){checked.add(job.kind);retry.delete(job.kind);continue}
+      if(!item?.key){checked.add(job.kind);retry.delete(job.kind);if(job.overnight)completed.delete(job.kind);continue}
       if(completed.get(job.kind)===item.key){checked.add(job.kind);continue}
       completed.delete(job.kind);retry.delete(job.kind);
+      if(job.overnight){
+        if(turn(job)>=2){retry.set(job.kind,now()+RECHECK);continue}
+        attempts.set(job.kind,turn(job)+1);
+      }
       const stamp=now(),abort=new AbortController();
       const r=running={cycle,abort,kind:job.kind};
       let previous=state;
@@ -133,7 +142,7 @@ function create({now=Date.now,schedule=setTimeout,clear=clearTimeout,allow,snaps
         if(valid.recheck){
           retry.set(job.kind,now()+RECHECK);notify('deferred',job.kind);
         }else if(result){
-          completed.set(job.kind,valid.item?.key||item.key);retry.delete(job.kind);retried.delete(job.kind);checked.add(job.kind);
+          completed.set(job.kind,valid.item?.key||item.key);retry.delete(job.kind);checked.add(job.kind);
           cached=result==='hit';notify(cached?'hit':'done',job.kind);
         }else retry.set(job.kind,now()+RECHECK);
       }catch{
@@ -152,7 +161,7 @@ function create({now=Date.now,schedule=setTimeout,clear=clearTimeout,allow,snaps
     batch=null;
     // One retry per unattended stretch, then let the host sleep until reset.
     if(Number.isFinite(revisit)){arm(revisit-now());return}
-    notify('idle','',idle);arm(5*RECHECK);
+    attempts.clear();notify('idle','',idle);arm(5*RECHECK);
   }
   arm(AFTER);
   return {input,changed,reschedule,suspend,stop,state:()=>({away:ready,running:running?.kind||'',finished:[...completed.keys()],
