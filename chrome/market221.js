@@ -91,7 +91,7 @@ const FN_MYST=fnvInit221('myst:');
 const FN_NEW=fnvInit221('new:');
 const FN_BAND=fnvInit221('band:');
 const FN_LACK=fnvInit221('lack:');
-// Since 0.6.40 the client ranks eligible species independently. Filtering
+// Both 0.6.354 and 0.6.40 rank eligible species independently. Filtering
 // a species out must not shuffle any of the surviving candidates.
 function stableOffer736(list,seed,skip,other){
   let best=-1,id;
@@ -108,9 +108,9 @@ function stableOffer736(list,seed,skip,other){
 function schedule221(S,data,market,now,minutes=180,scoreAt=now,inventoryAt=scoreAt){
   if(!S?.trainer?.id||!S.dex||!Array.isArray(S.mons)||S.link)
     throw Error(S?.link?'跨区连接中，暂不推算分区报价':'请先同步训练家、盒子与图鉴');
-  const modern=S.client640===true;
+  const modern=S.client640===true||S.market354===true;
   const {forms}=market,{sp}=data,tiers=data.market72.tiers;
-  const score=modern?globalThis.PCP.marketScores736(market.score):market.score;
+  const score=S.client640?globalThis.PCP.marketScores736(market.score):market.score;
   const base=id=>id<800?id:(sp[id]?.b||id);
   const normalArr=new Uint8Array(800),knownArr=new Uint8Array(800),tierArr=new Int8Array(800).fill(-1);
   const scoreArr=new Float64Array(800),sScoreArr=new Float64Array(800);
@@ -127,7 +127,7 @@ function schedule221(S,data,market,now,minutes=180,scoreAt=now,inventoryAt=score
   const ids=Object.keys(score).map(Number);
   const poolSet=new Set(ids);
   for(const id of ids){
-    if(id<800){tierArr[id]=globalThis.PCP.marketTier736(id,tiers,modern);scoreArr[id]=score[id];sScoreArr[id]=globalThis.PCP.shinyScore563(id,scoreAt)}
+    if(id<800){tierArr[id]=globalThis.PCP.marketTier736(id,tiers,S.client640);scoreArr[id]=score[id];sScoreArr[id]=globalThis.PCP.shinyScore563(id,scoreAt)}
   }
   const activeForms=forms||{};
   const wanted=(S.tradeWish||[]).filter(w=>w&&(poolSet.has(w.id)||activeForms[base(w.id)]?.includes(w.id)));
@@ -388,6 +388,7 @@ else self.onmessage=async ({data})=>{
     const at=data.compact718&&Number.isFinite(data.scoreAt)?data.scoreAt:now;
     const raw=PCP.unpack(JSON.parse(data.raw));
     raw.client640=data.client640===true;
+    raw.market354=data.market354===true;
     const board=schedule221(raw,species,market,now,clampMinutes221(data?.minutes),at,Date.now());
     postMessage(data.compact718?PCP.packMarket718(board):board);
   }catch(e){

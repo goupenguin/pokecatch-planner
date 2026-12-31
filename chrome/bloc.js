@@ -41,6 +41,7 @@ B.pool=mons=>(mons||[]).filter(B.available453);
 B.ITEM=K581?.TASTE_ITEM||{atk:'红色宝可方块',def:'黄色宝可方块',spa:'蓝色宝可方块',spd:'绿色宝可方块',spe:'粉红色宝可方块',all:'所有颜色宝可方块',rb:'彩虹宝可方块'};
 const stages=new Map(),searches689=new Map();
 B.set=d=>{
+  if(K581?.bloc736)d=K581.bloc736(d,modern736);
   searches689.clear();stages.clear();X=d;X._tk={};d.tk.forEach((k,i)=>X._tk[k]=i);X._mv={};X._bmv={};
   const spSet=new Set(d.cfg?.SPREAD||[]);
   for(const b of Object.keys(d.bosses)){
@@ -81,6 +82,7 @@ B.useClient736=snap=>{
   const modern=snap?.client640===true;
   if(modern===modern736)return;
   modern736=modern;
+  if(X)B.set(X);
   if(MD)B.setMoves(MD);
 };
 B.setMoves=d=>{
@@ -144,7 +146,7 @@ B.options433=(m,boss,general)=>{
   return {choices,open:index(open.key),general:index(common.key)};
 };
 function unit(m,shb,btypes){const s=X.sp[m.i];if(!s)return null;const lv=Math.min(100,m.l||1),rk=Math.min(X.rmax,Math.max(0,Math.floor(+m.r||0)));
-  const La=(1+(m.s?shb(m):0))*(1+(m.god736||0))*X.rs**rk;const st={};SK.forEach((k,i)=>{st[k]=k==='hp'?Math.floor((Math.floor(2*s[0][0]*lv/100)+lv+10)*La):Math.floor((Math.floor(2*s[0][i]*lv/100)+5)*La*tmult(m.taste,k))});
+  const La=(1+(m.s?shb(m):0))*(1+(modern736&&m.god736||0))*X.rs**rk;const st={};SK.forEach((k,i)=>{st[k]=k==='hp'?Math.floor((Math.floor(2*s[0][0]*lv/100)+lv+10)*La):Math.floor((Math.floor(2*s[0][i]*lv/100)+5)*La*tmult(m.taste,k))});
   const hp=Math.floor(st.hp*Math.min(X.hlm,1+X.hls*lv/100)*X.hpb);
   const br=X.best[m.i]&&X.best[m.i][X._tk[btypes.join('/')]];let mi=null;if(br)for(let j=0;j<br.length;j+=2){if(br[j]<=lv)mi=br[j+1];else break}
   let mv=mi==null?null:X.moves[mi];if(MD&&(m.b?.length||adjusted736.has(+m.i))){const p=pick(m.i,lv,m.b,btypes);mv=p?[p[0],p[1],p[2],p[3]]:null}if(!mv)return null;

@@ -101,6 +101,27 @@ async function test(){
   await g.js('document.querySelector("[aria-label=离线捕获目标]").value='+JSON.stringify(mode));
   console.log('ready',await g.js('['+btn+'.disabled,document.hidden,document.querySelector("[data-pcp=boss-live]").innerText.slice(-72)]'));
   await g.shot('boss677-'+label);
+  if(has('hud736')){
+    const card='document.querySelector("[data-pcp=boss-live]")';
+    const hint=await g.js(card+'.innerText');
+    assert.match(hint,/其他首领投球也占序号/);
+    assert.match(hint,plain?/预计第 \d+ 球/:/预计下一球/);
+    assert.doesNotMatch(hint,/每次投球独立估算/);
+    await g.click('document.querySelector("[data-pcp=away-start]")');
+    assert(await g.js('document.querySelector("[data-pcp=away-warning]").innerText.includes("刷新不会重抽")'));
+    assert(!await g.js('!!document.querySelector("[data-pcp=away-repeat]")'));
+    assert(await g.js(card+'.scrollWidth<='+card+'.clientWidth'));
+    await g.shot('boss736-'+label);
+    await g.click('document.querySelector("[data-pcp=away-cancel]")');
+    if(plain&&mode==='first'){
+      await g.click(btn);
+      await until(()=>g.js(card+'.innerText.includes("刷新不会重抽")'),'known miss');
+      assert.equal(loadCount,1);assert.equal((await tabs()).length,1);
+      assert.equal(await g.js("localStorage.getItem('pcpAwayReceipt677')"),null);
+    }
+    assert.deepEqual(errors,[]);
+    console.log('PASS fixed capture counter, refresh warning, single attempt and card width');return;
+  }
   const searchStart=Date.now();
   // Inspect the names of fields changed by a pending animation on the
   // isolated profile. Never log a save, individual monster or random state.

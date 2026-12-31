@@ -1005,7 +1005,7 @@ function legacyBossClient677(){
   if(!client?.known)return false;
   return bossClient677=client.version==='0.6.351'||client.version==='0.6.353';
 }
-// The audited expedition code in 0.6.354 defaults to SOLO even with
+// The audited expedition clients default to SOLO even with
 // network access. A live contrary signal always takes precedence. A preload
 // alone cannot establish which code is actually running in this tab.
 function localUnder689(){
@@ -1013,6 +1013,7 @@ function localUnder689(){
     const root=window.wrappedJSObject||window;
     if(root.Cloud?.eggServer===true||root.CONFIG?.SOLO===false)return false;
     const url=document.querySelector('script[src*="/bundle/app."]')?.src||'';
+    if(/\/bundle\/app\.89f6c77a6f\.js(?:[?#]|$)/.test(url))return !root.BUILD||root.BUILD==='4e68b45bee';
     if(/\/bundle\/app\.a1d85fb417\.js(?:[?#]|$)/.test(url))return !root.BUILD||root.BUILD==='94ea9c5723';
     return /app[.](?:4fd8e4e847|7babe62851|c278bcb03f|a81aa0cb63)[.]js(?:[?#]|$)/.test(url||clientSource558());
   }catch(_){return false}
@@ -1022,7 +1023,7 @@ function undergroundSnap106(s){
   const view={...s,ugGoal:ugPreference,ugStart:ugStartPref602,program8:program8(),release106};
   // The save worker keeps lending details on the local page record only.
   // Attach the matching revision without including it in serialized snapshots.
-  view.localUnder689=!s.eggServer&&localUnder689();
+  view.localUnder689=!s.eggServer&&localUnder689()&&!!s.client640===(PCP.client640?.()===true);
   const loans=s.ugLend440||(s===saveSnapshot&&saveObject?.ugLend440);
   if(loans)Object.defineProperty(view,'ugLend440',{value:loans});
   if(legacyBossClient677())view.legacyBoss677=true;
@@ -1258,6 +1259,26 @@ function hudNeedsLv516(){
   return !!(b&&!b.classList.contains('mini')&&!b.hasAttribute('data-disabled408')&&
     b.dataset.compact!=='1'&&b.dataset.story!=='1'&&b.dataset.mode!=='small');
 }
+// Read the game's local, public world snapshot only. Never carry the
+// contributor, user data or the complete storage record into a worker.
+let wbRaw736,wbData736;
+function worldCache736(){
+  let raw;
+  try{raw=localStorage.getItem('pc-wb-snap')}catch(_){return}
+  if(raw===wbRaw736)return wbData736;
+  wbRaw736=raw;wbData736=undefined;
+  if(!raw||raw.length>65536)return;
+  try{
+    const {first,ed}=JSON.parse(raw),s=ed?.s2;
+    if(!Number.isSafeInteger(first)||first<=0||!Number.isSafeInteger(ed?.n))return;
+    const num=x=>Number.isFinite(x)?x:0;
+    const list=(v,n)=>Array.isArray(v)?v.slice(0,n).map(num):undefined;
+    const type=t=>typeof t==='string'&&/^[a-z]{3,9}$/.test(t)?t:null;
+    return wbData736={first,ed:{n:ed.n,fallAt:num(ed.fallAt),boost:list(ed.boost,3),
+      s2:s?.at?{at:num(s.at),fallAt:num(s.fallAt),hp:num(s.hp),dealt:num(s.dealt),type:type(s.type),
+        types:Array.isArray(s.types)?s.types.slice(0,3).map(type):undefined,hpx:list(s.hpx,4)}:null}};
+  }catch(_){return}
+}
 function offerSave(why,force,raw=rawSave()){
   if(paused||!raw)return false;
   if(feedBusy576&&why!=='resync')return false;
@@ -1281,7 +1302,8 @@ function offerSave(why,force,raw=rawSave()){
     if(last&&last.id===saveSequence&&last.raw===raw&&last.lockOnly===pureAFK&&
        last.active===(!paused&&!pureAFK)&&last.rewards174===rewards174&&last.trace499===traceRequest499&&last.quiet110===quiet110&&last.needWildUp===needWildUp&&last.candy429===reserve429)return false;
   }
-  saveRaw=raw;const job={type:'save',client640:PCP.client640(),candy429:reserve429,pageHour221:new Date().getHours(),id:++saveSequence,raw,delta174:true,ref566:true,blocks639:true,rewards174,trace499:traceRequest499,device:navigator.userAgent.slice(0,60),why:why||'auto',active:!paused&&!pureAFK,lockOnly:pureAFK,quiet110,needWildUp,lockAck:lockBase?.id,patch123:why!=='resync'&&!saveFallback,ack123:saveApplied};
+  const client640=PCP.client640();
+  saveRaw=raw;const job={type:'save',client640,worldCache736:client640&&!pureAFK?worldCache736():undefined,candy429:reserve429,pageHour221:new Date().getHours(),id:++saveSequence,raw,delta174:true,ref566:true,blocks639:true,rewards174,trace499:traceRequest499,device:navigator.userAgent.slice(0,60),why:why||'auto',active:!paused&&!pureAFK,lockOnly:pureAFK,quiet110,needWildUp,lockAck:lockBase?.id,patch123:why!=='resync'&&!saveFallback,ack123:saveApplied};
   if(saveBusy)savePending=job;else sendSave(job);return true
 }
 function snapshot20(full=true){
@@ -1822,6 +1844,9 @@ function watchTick(){
     deferredWatch200=true;
     if(raw!==saveRaw)offerSave('auto',false,raw);
     return;
+  }
+  if(!pureAFK&&!saveBusy&&saveSnapshot?.client640&&(panelActive||saveSnapshot.worldLive)){
+    const before=wbRaw736;worldCache736();if(before!==wbRaw736&&offerSave('world',true,raw))return;
   }
   runReady200();
   const now=Date.now(),hr=Math.floor(now/3600000);
@@ -8839,7 +8864,8 @@ const rewardNative174=(()=>{
       if(future.length)lines.push('额外石　'+future.map(item).join('、'));
       if(fossil){
         const nth=v=>v?'第 '+v+' 只':'后 '+fossil.end+' 只未见';
-        lines.push('化石闪光 · 按领取顺序','基础 '+nth(fossil.normal)+'　双倍 '+nth(fossil.boost),'双倍地区　'+(double.map(k=>regions[k]).join('、')||'暂无'));
+        lines.push(s.client640?'化石闪光 · 城镇兑换和地下领奖共用顺序':'化石闪光 · 按领取顺序',
+          '基础 '+nth(fossil.normal)+'　双倍 '+nth(fossil.boost),'双倍地区　'+(double.map(k=>regions[k]).join('、')||'暂无'));
         if(q?.total){
           const best=q.best,order=ids=>ids.map(b=>(b+1)+' 号').join(' → ');
           const hits=best.shinyAt.map((i,j)=>'第 '+(i+1)+' 只 '+mon(best.shinyIds[j]));
@@ -9829,7 +9855,7 @@ function undergroundProgress(data){
   const get=keys=>new Promise(resolve=>{try{let done=false;const finish=x=>{if(!done){done=true;resolve(x||{})}};const p=globalThis.browser?B.storage.local.get(keys):B.storage.local.get(keys,finish);if(p&&p.then)p.then(finish,()=>finish({}))}catch(_){resolve({})}});
   let ugCalc=null,ugCalcSeen=false;
   const ugInvest150=services611.view('under',cleanup588,(file='evtworker.js')=>createPCPWorker(file),B.runtime.getURL('data/'),id=>species[id]?.n||'#'+id);
-  const ugCore565=s=>JSON.stringify([PCP.ugOwner(s),PCP.ugGoal(s),s?.under?.day,s?.under?.sent,s?.under?.seq,s?.under?.extra,Math.max(Number(s?.under?.best)||0,Number(s?.under?.top)||0),s?.under?.plateOpen,s?.under?.next,Object.keys(s?.under?.used||{}).filter(k=>s.under.used[k]).sort(),(s?.under?.slots||[]).map(x=>[x?.bay,x?.theme,x?.mons,x?.from||1,x?.end,x?.rc!=null]),s?.zoneTeam218,s?.candy?.run?.mons]);
+  const ugCore565=s=>JSON.stringify([PCP.ugOwner(s),PCP.ugGoal(s),PCP.ugRuleStamp736(s),s?.under?.day,s?.under?.sent,s?.under?.seq,s?.under?.extra,Math.max(Number(s?.under?.best)||0,Number(s?.under?.top)||0),s?.under?.plateOpen,s?.under?.next,Object.keys(s?.under?.used||{}).filter(k=>s.under.used[k]).sort(),(s?.under?.slots||[]).map(x=>[x?.bay,x?.theme,x?.mons,x?.from||1,x?.end,x?.rc!=null]),s?.zoneTeam218,s?.candy?.run?.mons]);
   const ugActive=()=>!pureAFK&&document.getElementById('screen-underground')?.classList.contains('active');
   let ugLoading=false,bayTask=null,previewTask=null;
   const previews=new Map();
@@ -10062,7 +10088,7 @@ function undergroundProgress(data){
       }catch(_){fail()}
     },300);
   }
-  function local252(){return !saveSnapshot?.eggServer&&localUnder689()}
+  function local252(){return !saveSnapshot?.eggServer&&localUnder689()&&!!saveSnapshot?.client640===(PCP.client640?.()===true)}
   const routeItem418=(snap,roster)=>PCPIdle416.route418(snap,roster,ugSearch,local252(),B.runtime.getManifest().version);
   idleUnder418={
     kind:'under',
@@ -13071,7 +13097,8 @@ function ugGain514(cmp,goal,planned=false,detail=false){
         if(mode==='mega'&&saveSnapshot.client640){
           // Viewing a tab does not count as choosing a weekly boss.
           const event=PCP.megaEvent417(program8(),v.day,saveSnapshot);
-          if(!event||event.slot!==v.day||event.id!==+edit.dataset.mrTeam||!event.left.includes(event.id))return;
+          if(!event||event.slot!==v.day||event.id!==+edit.dataset.mrTeam||!event.left.includes(event.id)||
+             saveSnapshot.story&&PCP.stoneCheck(null,'',saveSnapshot).block)return;
         }
         visit447=null;
         beginEdit447(edit,pane);
@@ -14745,8 +14772,20 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       'autoSwitch','linkSide','travelTo','items','patternZone'].map(k=>[k,snap[k]])),
       team:snap.team?.map(anon),
       eventTeams:Object.fromEntries(Object.entries(snap.eventTeams||{}).map(([k,ids])=>[k,ids.map(anon)]))};
+    if(snap.client640){
+      view.client640=true;
+      if(snap.world736)view.world736=snap.world736;
+      if(snap.megaPick640)view.megaPick640=snap.megaPick640;
+      if(snap.bossN!=null)view.bossN=snap.bossN;
+      if(snap.god736){
+        const {count,bonus,faces,mastered,normal}=snap.god736;
+        // Only slim, owned forms can transform. Do not forward a lender's UID.
+        view.god736={count,bonus,mastered,normal,faces:(faces||[]).filter(m=>!String(m.u).startsWith('f:')&&!m.borrowed&&!m.lent)};
+      }
+    }
     if(!view.league89?.link&&snap.towerInput?.to)view.towerInput={to:snap.towerInput.to};
-    if(snap.under)view.under={...snap.under,slots:(snap.under.slots||[]).map(slot=>({...slot,mons:(slot.mons||[]).map(anon)})),
+    if(snap.under)view.under={...snap.under,slots:(snap.under.slots||[]).map(slot=>({...slot,mons:(slot.mons||[]).map(anon),
+      ...(slot.loan520?{loan520:{...slot.loan520,u:anon(slot.loan520.u)}}:{})})),
       used:Object.fromEntries(Object.entries(snap.under.used||{}).map(([u,v])=>[anon(u),v]))};
     if(snap.zoneTeam218)view.zoneTeam218=snap.zoneTeam218.map(anon);
     return view;
@@ -14777,6 +14816,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     }
     const underKey=underground&&under?{day:under.day,sent:under.sent,extra:under.extra,best:Math.max(Number(under.best)||0,Number(under.top)||0),top:under.top,
       plateOpen:under.plateOpen,plateRemaining252:under.plateRemaining252,used:under.used,next:under.next,
+      rules640:under.rules640,lootMask640:under.lootMask640,megaReady:under.megaReady,
       regionBlocked:under.regionBlocked,slots:(under.slots||[]).map(row=>row?.mons)}:under?.slots?.map(row=>row?.mons);
     const fixed=underground&&(msg.jobs?.some(x=>x.job?.fixed252)||target==='under:batch'&&snap.localUnder689);
     const factors=[scope,target,input,rules];
@@ -14941,7 +14981,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     const target='under:'+bay;
     const core=s=>{
       const u=s.under||{},et=Object.fromEntries(Object.entries(s.eventTeams||{}).filter(([k])=>k!==target));
-      return JSON.stringify([u.day,u.sent,u.seq,u.extra,Math.max(Number(u.best)||0,Number(u.top)||0),u.plateOpen,u.plateRemaining252,u.next,u.regionBlocked,
+      return JSON.stringify([u.day,u.sent,u.seq,u.extra,Math.max(Number(u.best)||0,Number(u.top)||0),u.plateOpen,u.plateRemaining252,u.next,u.regionBlocked,PCP.ugRuleStamp736(s),
         Object.keys(u.used||{}).filter(k=>u.used[k]).sort(),(u.slots||[]).map(x=>[x?.bay,x?.theme,x?.mons,x?.from||1,x?.end,x?.rc!=null]),
         et,s.zoneTeam218,s.candy?.run?.mons,PCP.ugDexLimit(s.story),!!s.story?.badges?.includes('Forêt'),s.ugLend440,s.dexShiny||[]]);
     };
@@ -19422,7 +19462,8 @@ const now=Date.now();
     if(!z||z.id==null)return null;
     const zid=String(z.id),live=b?.zone!=null&&String(b.zone)===zid?b:null;
     const enemy=live?.enemies?.[0];
-    const foe=String(enemy?.id??z.foe??zid),elite=+(live?.elite||z.elite||0),chroma=+(live?.chroma||z.chroma||0);
+    // A world boss can change forms during a battle. Its counter and team stay on 493.
+    const foe=zid==='493'?zid:String(enemy?.id??z.foe??zid),elite=+(live?.elite||z.elite||0),chroma=+(live?.chroma||z.chroma||0);
     const mcap=!!z.mcap;
     return {zid,foe,elite,chroma,mcap,c2:chroma===2,key:legKey(zid,foe,elite,chroma)+(mcap?':mc':''),live,enemy};
   }
@@ -19486,6 +19527,15 @@ const now=Date.now();
       return {p:.01,pity:0,odds:null,buff:{mult:1,name:''}};
     }
     return legCatch(S,wb,raw,shiny,elite,chroma||(mega?1:0));
+  }
+  function legHint736(S,cc,tries){
+    if(S?.bossN==null||!S.client640||!PCP.bossForecast736||PCP.client640&&PCP.client640()!==true)return '';
+    const mode=cc.odds?.mega?'mega':cc.odds?.eligible?'legend':'fixed';
+    const f=PCP.bossForecast736(S,{mode,tries,mult:cc.buff.mult,rate:cc.p});
+    if(!f)return '';
+    const hit=n=>n===1?'下一球':n?'第 '+n+' 球':f.limit+' 球内未中';
+    const effect=mode==='legend'&&cc.buff.mult>1&&f.first!==f.base;
+    return (effect?'果效持续时预计'+hit(f.first)+'，无果时'+hit(f.base):'预计'+hit(f.first)+(f.first?'命中':''))+' · 其他首领投球也占序号';
   }
   function legEstimate658(cc,wins,done,sim,audit){
     const observed=done>=3,modeled=Number.isFinite(sim);
@@ -19569,13 +19619,14 @@ const now=Date.now();
     if(Z?.mcap){
       const c=legCnt(S,{mcap:true,zid});
       const cc=legProfile658(S,zid,foe,c.v,elite,chroma,false,true);
-      return [{icon:'🎯',txt:'普通捕捉 · '+nm+' · '+(c.caught?'已捕获':'投球 '+c.v+' 次 · 胜后每球 '+pctL(cc.p)+(cc.pity>0?'（含保底）':''))}];
+      const hint=!c.caught&&legHint736(S,cc,c.v);
+      return [{icon:'🎯',txt:'普通捕捉 · '+nm+' · '+(c.caught?'已捕获':'投球 '+c.v+' 次 · 胜后每球 '+pctL(cc.p)+(cc.pity>0?'（含保底）':'')+(hint?' · '+hint:''))}];
     }
     const kind=wb?'世界首领':elite&&!chroma?'精英 '+elite+' 档':'传说区域首领';
     if(elite&&!chroma){out.push({icon:'🎯',txt:kind+'：'+nm+'（精英战不抓宝可梦，只拿奖励）'});return out}
     if(chroma===1){out.push({icon:'🎯',txt:'异色战 · '+nm+' · 旧阶段记录，请以实际投球为准'});return out}
-    const h=LEG[legKey(zid,foe,elite,chroma)]||{};
-    const raw=chroma===2?Math.max(0,Math.floor(+(((S&&S.cxTries)||{})[zid]||{}).tries||0)):Math.max(0,Math.floor(+((S&&S.legTries)||{})[foe]||0));
+    const h=LEG[legKey(zid,wb?'493':foe,elite,chroma)]||{};
+    const raw=chroma===2?Math.max(0,Math.floor(+(((S&&S.cxTries)||{})[zid]||{}).tries||0)):Math.max(0,Math.floor(+((S&&S.legTries)||{})[wb?493:foe]||0));
     const cc=legProfile658(S,zid,foe,raw,elite,chroma,shiny,Z?.mcap);
     const tries=Math.max(0,h.rolls||0);
     const tracked=!!h.group92;
@@ -19595,8 +19646,10 @@ const now=Date.now();
     out.push({icon:'📊',txt:l2});
     const cyc=h.cyc||[];const avg=cyc.length?cyc.reduce((a,x)=>a+x,0)/cyc.length/1000:null;
     let l3=avg?'一轮约 '+avg.toFixed(1)+' 秒 · 约 '+Math.round(3600/avg)+' 轮/小时':'一轮多久：打满两轮后显示';
-    l3+=cc.odds?.eligible?' · 满 250 球未中后每球 +0.1% 保底':' · 每次投球独立估算';
+    const hint=legHint736(S,cc,raw);
+    l3+=cc.odds?.eligible?' · 满 250 球未中后每球 +0.1% 保底':hint?' · 刷新不会重抽':' · 每次投球独立估算';
     out.push({icon:'⏱️',txt:l3});
+    if(hint){out.push({icon:'⌛',txt:hint});return out}
     const estimate=legEstimate658(cc,wins,done,sim,audit575);
     let l4='尚无胜场，先看配队';
     if(estimate){
@@ -20935,13 +20988,22 @@ const now=Date.now();
     return found.length===1?found[0]:null;
   }
   function known677(){
-    return replayBundle736()===bundle677;
+    const url=replayBundle736(),build=globalThis.BUILD;
+    return !!url&&(!build||build===(url===bundle736?'4e68b45bee':'94ea9c5723'));
   }
   function replayRules736(zone,foe,chroma){
-    if(replayBundle736()!==bundle736)return {chroma685:chroma?PCC.awayChroma685(zone,foe):null};
+    const url=replayBundle736();
+    if(!url)throw Error('游戏版本尚未核对，保留游戏页');
+    if(url===bundle677)return {chroma685:chroma?PCC.awayKnobs736(zone,foe,true,false):null};
     const pair=PCC.awayKnobs736(zone,foe,chroma,true);
     if(!pair)throw Error('该首领的离线规则尚未核对，请保留游戏页');
     return {client640:true,knobs736:pair};
+  }
+  function checkFirst736(s,t){
+    const forecast=PCP.bossForecast736({trainer:s.trainer,bossN:s.bossN,client640:true},
+      {mode:t.shiny?'fixed':'legend',tries:t.shiny?0:s.legTries?.[t.id]??0,mult:t.shiny?1:legBuff(s).mult});
+    if(!forecast)throw Error('未能核对首领投球序号，已停止。');
+    if(forecast.first!==1)throw Error((t.shiny?'':'按当前果效，')+(forecast.first?'预计第 '+forecast.first+' 球才会命中':'接下来 '+forecast.limit+' 球预计都不会命中')+'。刷新不会重抽。');
   }
   function snapshot310(){
     if(!known677())throw Error('游戏版本尚未核对，保留游戏页');
@@ -21060,6 +21122,8 @@ const now=Date.now();
       if(!sameAway677(check().raw,x.raw)||!document.hidden||d.target!==x.target||d.start!==x.tick)throw Error('回放期间存档变化');
       if(d.elapsed!==null&&(!(d.elapsed>0)||!Number.isFinite(d.elapsed)||d.elapsed>j.minutes*60000||
         !Number.isSafeInteger(d.balls)||d.balls<1||j.first&&d.balls!==1))throw Error('回放结果不匹配');
+      if(d.elapsed===null&&replayBundle736()===bundle736)
+        throw Error('本次时限内预计未中。投球顺序固定，已保留游戏页。');
       j.retry=d.elapsed===null;
       j.hit=j.retry?null:{raw:x.raw,tick:x.tick,target:d.target,elapsed:d.elapsed,balls:d.balls};
       return {ok:true,elapsed:d.elapsed,balls:d.balls};
@@ -21112,7 +21176,7 @@ const now=Date.now();
       return;
     }
     // Invalidate on every start change, but budget one replay per battle and hour.
-    const round=[s.trainer?.id,s.trainer?.since,z.key,foe,h?.n92||0,legCnt(s,z).v,s.stats?.battles||0,Math.floor(start/3600000)].join('/');
+    const round=[s.trainer?.id,s.trainer?.since,z.key,foe,h?.n92||0,legCnt(s,z).v,s.bossN,s.stats?.battles||0,Math.floor(start/3600000)].join('/');
     if(job.round===round){
       if(job.start312!==start){
         job.cancel312?.();
@@ -21127,6 +21191,10 @@ const now=Date.now();
     const raw=rawSave();
     if(!raw||raw!==saveRaw||saveApplied!==saveSequence){
       job.summary.textContent='等待同步';job.round=null;return;
+    }
+    if(job.duration.value==='first'&&s.client640){
+      try{checkFirst736(s,{id:foe,shiny:z.c2})}
+      catch(err){job.summary.textContent=err.message;return}
     }
     job.summary.textContent='预测中…';
     let worker,expire;
@@ -21156,7 +21224,7 @@ const now=Date.now();
         const t=Math.max(1,Math.ceil(d.elapsed/1000));
         job.summary.textContent='刷新预测 · 北京时间 '+PCR.HM(d.start)+' 离线 · '+(d.elapsed==null?'超过 10 分钟':(t>=60?Math.floor(t/60)+'分':'')+(t%60?t%60+'秒':'')+'抓到');
       };
-      w.postMessage(replayInput685(raw,{window310:10}));
+      w.postMessage(replayInput685(raw,{window310:10,first:job.duration.value==='first'}));
     }).catch(fail);
   }
   // The official save may be wire-packed. Compare the original bytes for
@@ -21267,7 +21335,8 @@ const now=Date.now();
         if(job!==away306||run685||busy()||!select.isConnected||mode!==select.value||owner685(saveObject)!==t.owner)
           throw Error('操作或账号已变化，已停止。');
       }
-      launch685({...t,name:legName(t.id),mode,once,previous:0,until,round:0,rows:[]},s);
+      if(mode==='first'&&PCP.client640?.())checkFirst736(s,t);
+      launch685({...t,name:legName(t.id),mode,once:once||!!PCP.client640?.(),previous:0,until,round:0,rows:[]},s);
     }catch(err){job.errorUntil=Date.now()+7000;info.textContent=err.message}
     finally{job.starting686=false}
   }
@@ -21424,6 +21493,7 @@ const now=Date.now();
       if(!lease)throw Error('另一项操作尚未结束。');
       raw=rawSave();
       const input=replayInput685(raw,{window310:j.mode==='5'?5:10,first:j.mode==='first',safe685:true}),s=JSON.parse(input.raw);
+      if(input.client640&&!j.once)throw Error('首领投球顺序已固定，旧版连续刷新任务已停止。');
       match685(j,s);
       if(s.lastTick<j.min||s.lastTick<=j.previous||Math.abs(j.at-s.lastTick)>20000)throw Error('离线起点已变化。');
       const tick=s.lastTick,minutes=j.mode==='5'?5:10;
@@ -21447,6 +21517,7 @@ const now=Date.now();
       const time=new Date(tick+28800000).toISOString().slice(11,23);
       const rows=[time+'  ·  '+(hit?'预计第 '+d.balls+' 球，'+Math.ceil(d.elapsed/1000)+' 秒':d.balls?'预计 '+d.balls+' 球，未命中':'预计没有投球机会'),...j.rows].slice(0,3);
       ui.history.textContent=rows.join('\n');
+      if(input.client640&&!hit)return finish('本次时限内预计未中，刷新不会重抽首领球。请手动进入游戏。');
       due=hit?Math.max(j.at+21000,tick+d.elapsed+8000):Date.now()+2000;
       // Only the countdown changes between actions. Revalidate the entire
       // snapshot and title immediately before clicking, even after throttling.
@@ -21862,7 +21933,7 @@ const now=Date.now();
       }
       j.lastRound=now;
       j.disputed=!!(pair.adjacent&&choice.wait&&!choice.covered);
-      const skip=faster690(j,d,s,now);
+      const skip=req.client640?0:faster690(j,d,s,now);
       j.prediction=skip?null:d;j.backup=skip?null:choice.backup;j.wait=skip?null:choice.wait;
       const two=!!j.backup&&j.backup.balls!==d.balls;
       const label=two?d.balls+' 或 '+j.backup.balls:String(d.balls);
@@ -21874,7 +21945,12 @@ const now=Date.now();
         detail:skip?'按本次投球和切页速度估算，继续找约需 '+skip+' 秒，可能落空。':d.elapsed?timing+'到时回原页核实，预测可能落空。':'本次预计未抓到，等游戏保存后再试。'});
       // Use only the idle part of an already necessary short return. The game
       // clock stays untouched. A proposed instant never authorizes a long wait.
-      if(!j.wait&&j.empty<3&&j.turn<31&&j.round<30&&now<j.until&&now-j.hiddenAt<950){
+      if(req.client640&&!j.wait){
+        j.fixedMiss736=true;
+        result.title='本次时限内预计未中';
+        result.detail='首领投球顺序固定，先回游戏核对。';
+      }
+      if(!req.client640&&!j.wait&&j.empty<3&&j.turn<31&&j.round<30&&now<j.until&&now-j.hiddenAt<950){
         const planOpts={lag:model.lag,spread:model.spread,gap:model.gap,upper,prefer,
           limit:Math.min(125000,Math.max(45000,Math.round((model.pace||65000)*1.55))),
           scan:!!d.balls&&model.samples>0&&model.stable>=.3&&model.gap<=1000};
@@ -21966,6 +22042,9 @@ const now=Date.now();
               j.misses++;j.lastRound=null;j.calibrated=Date.now();j.resetTurn=j.turn;
               j.rows[0]+=' · 实际未中';
               j.anchor=null;
+            }else if(j.fixedMiss736){
+              show690(j,'本次时限内预计未中。首领投球顺序固定，换起点不会重抽。',s);
+              return {done:true};
             }else if(j.empty>=3||limit){
               show690(j,j.empty>=3?'连续 3 次预计无法投球，请检查队伍或选择更长时限。':'筛选已结束，未核实入包。',s);
               return {done:true};
@@ -22043,6 +22122,7 @@ const now=Date.now();
       if(search310&&search310.until>Date.now()||document.querySelector('body.titled,#modal-root.open,.cu-veil,.modal:not([hidden])'))
         throw Error('请先处理弹窗或结束其他操作。');
       const raw=rawSave(),s=JSON.parse(replaySave677(raw)),target=target685(s),mode=select.value;
+      if(mode==='first'&&PCP.client640?.())checkFirst736(s,target);
       if(target.zone!==+zone.zid||target.id!==+zone.foe||target.shiny!==!!zone.c2||
          !['5','10','first','fast'].includes(mode)||owner685(saveObject)!==target.owner||Math.abs(Date.now()-s.lastTick)>20000)
         throw Error('账号、目标或保存时间变了，请核对。');
@@ -22131,6 +22211,7 @@ const now=Date.now();
       };
       const scan=document.createElement('button');
       scan.type='button';scan.style.cssText=btn.style.cssText;
+      const fixed736=replayBundle736()===bundle736;
       const script=api310.runtime.id==='pcplanner-userscript';
       duration.add(new Option('第一球','first'));
       duration.add(new Option('尽快','fast'));
@@ -22141,7 +22222,7 @@ const now=Date.now();
         if(fast){
           job.cancel312?.();job.round=null;
           if(job.verified)summary.textContent='不刷新 · 保留原页，自动切回核实入包';
-        }else if(job.verified)preview312(job,parsedSave(),zone);
+        }else if(job.verified){job.round=null;preview312(job,parsedSave(),zone)}
       };
       scan.textContent=script?'筛选并离线':'自动筛选并关页';
       scan.onclick=async e=>{
@@ -22151,7 +22232,8 @@ const now=Date.now();
         try{
           job.cancel312?.();job.round=null;job.errorUntil=0;
           if(!tabOwner.tick()||AUTO.who&&AUTO.until>Date.now())throw Error('另一页或其他操作正在使用游戏');
-          const {key,tick,target}=snapshot310();
+          const {key,tick,target,raw}=snapshot310();
+          if(first&&PCP.client640?.())checkFirst736(JSON.parse(raw),{id:target,shiny:false});
           if(target!==+zone.foe||key!==awayKey677(s))throw Error('首领或队伍已变化，请等卡片更新');
           const token=crypto.randomUUID();
           const j=search310={key,tick,minutes,first,token,turn:0,until:Date.now()+600000};
@@ -22169,14 +22251,14 @@ const now=Date.now();
       duration.style.cssText='background:#203d55;color:white;border:1px solid #7297aa;border-radius:6px;padding:5px;font:inherit';
       scan.style.cssText+=';margin:0;padding:7px 9px';
       const auto=document.createElement('button');
-      auto.type='button';auto.textContent='刷新捕获';auto.dataset.pcp='away-start';auto.title='自动离线捕获，刷新前需选择次数';
+      auto.type='button';auto.textContent='刷新捕获';auto.dataset.pcp='away-start';auto.title=fixed736?'刷新一次，投球序号不变':'自动离线捕获，刷新前需选择次数';
       auto.style.cssText=scan.style.cssText+';background:#ffe08b;color:#172433';
       const warning=document.createElement('div');
       warning.dataset.pcp='away-warning';warning.id='pcp-away-warning';
       warning.style.cssText='margin:5px 0;padding:8px;border:1px solid #9e8051;border-radius:8px;background:#302b22;color:#ffe1a5;font:13px/1.5 system-ui';
       const warn=document.createElement('div');
       warn.setAttribute('role','alert');
-      warn.textContent='连续模式最多刷新 30 次，会增加服务器流量，可能触发风控。自动操作有账号风险，无法保证抓到。';
+      warn.textContent=fixed736?'首领投球顺序固定，刷新不会重抽。只刷新一次，自动操作有账号风险。':'连续模式最多刷新 30 次，会增加服务器流量，可能触发风控。自动操作有账号风险，无法保证抓到。';
       const actions=document.createElement('div');
       actions.style.cssText=row.style.cssText;
       const toggle=open=>{
@@ -22189,6 +22271,7 @@ const now=Date.now();
         toggle(warning.hidden);
       };
       for(const [id,text,color] of [['once','只刷新一次','#83ead2'],['repeat','连续刷新','#ffe08b'],['cancel','取消','#c0d6de']]){
+        if(id==='repeat'&&fixed736)continue;
         const choice=document.createElement('button');
         choice.type='button';choice.dataset.pcp='away-'+id;choice.textContent=text;
         choice.style.cssText=auto.style.cssText+';background:'+color;
@@ -22246,7 +22329,7 @@ const now=Date.now();
       el.prepend(summary,row,warning,fruit,caution);
       job.verified=known677();
       keep.disabled=auto.disabled=!job.verified;
-      help.textContent='不刷新捕获会切到计时页，保留原页，结算时自动切回。请保留两个标签页。切回前会尝试预选下一轮时机，按实际进度复核相邻毫秒。用本机记录校准切页延迟和投球节奏。尽快模式每轮最多预看 30 分钟，继续找可能错过已找到的机会。其余模式遇到符合条件的预测就等。刷新预测仅对刷新模式有效。刷新捕获可只刷新一次，或连续筛选最多 30 次。暂停后倒计时照走，点恢复才会自动返回。5、10 分钟从选中的离线起点算，第一球只看该起点后 10 分钟内首次投球。筛选时可能已经投过球。请保持前台联网。'+(zone.c2?'':'关页模式需自行返回。');
+      help.textContent=(fixed736?'各首领共用投球序号。刷新不会重抽，战斗耗时和树果过期仍会改变预测。不刷新捕获会保留游戏页和计时页，结算时自动切回。尽快模式最多预看 30 分钟，第一球只看 10 分钟内首次投球。请保持前台联网。':'不刷新捕获会切到计时页，保留原页，结算时自动切回。请保留两个标签页。切回前会尝试预选下一轮时机，按实际进度复核相邻毫秒。用本机记录校准切页延迟和投球节奏。尽快模式每轮最多预看 30 分钟，继续找可能错过已找到的机会。其余模式遇到符合条件的预测就等。刷新预测仅对刷新模式有效。刷新捕获可只刷新一次，或连续筛选最多 30 次。暂停后倒计时照走，点恢复才会自动返回。5、10 分钟从选中的离线起点算，第一球只看该起点后 10 分钟内首次投球。筛选时可能已经投过球。请保持前台联网。')+(zone.c2?'':'关页模式需自行返回。');
       if(job.verified)preview312(job,s,zone);
       else{scan.disabled=true;caution.hidden=true;duration.options[2].disabled=duration.options[3].disabled=true;summary.textContent='游戏版本未核对，仅可计时'}
     }
@@ -22402,8 +22485,9 @@ const now=Date.now();
       if(!c.caught){
         const cc=legProfile658(S,zone.zid,zone.foe,c.v,elite,chroma,!!zone.enemy?.shiny,zone.mcap);
         info.push('胜后每球 '+pctL(cc.p)+(cc.pity>0?'（含保底）':''));
-        const estimate=legEstimate658(cc,h.w92||0,h.n92||0,sim575,audit575);
-        info.push(estimate?estimate.tag+' · '+estimate.odds:'尚无胜场，先看配队');
+        const hint=legHint736(S,cc,c.v);
+        const estimate=!hint&&legEstimate658(cc,h.w92||0,h.n92||0,sim575,audit575);
+        info.push(hint||(estimate?estimate.tag+' · '+estimate.odds:'尚无胜场，先看配队'));
       }
     }
     const hp=enemy?.hp,full=enemy?.maxHp??enemy?.maxHP??enemy?.hpMax;
@@ -23110,7 +23194,8 @@ const now=Date.now();
           }
           remember(state.seg,frame);show(board);
         };
-        worker.postMessage({raw:saveRaw,now:tail,minutes:(until-tail)/60000,scoreAt:from,compact718:true,client640:saveSnapshot?.client640===true});
+        worker.postMessage({raw:saveRaw,now:tail,minutes:(until-tail)/60000,scoreAt:from,compact718:true,
+          client640:saveSnapshot?.client640===true,market354:PCP.clientCompat558?.()?.version==='0.6.354'});
       }catch{fail('请刷新交换页再试')}
     }
     function show(data){

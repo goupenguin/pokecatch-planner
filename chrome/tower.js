@@ -56,15 +56,51 @@
   const catalogs=[];
   const catalog721=s=>catalogs[+(s?.client640===true)]??=engine252(Math,Date,s?.client640);
   const tower = s => catalog721(s).Tower;
-  // Count all owned R5 forms, including those not eligible for this run.
-  // A training trial may have upgraded one member of an existing snapshot.
-  function godBonus736(snap){
-    if(!snap.client640)return 0;
-    let forms;
-    for(const m of snap.mons)if((m.i===493||m.i>=49301&&m.i<=49317)&&m.r>=5&&!m.lent&&!m.borrowed&&
-      !String(m.u).startsWith('f:'))(forms??=new Set()).add(m.i);
-    const n=forms?.size||0;
-    return n===18?.2:n*.01;
+  // Distinct R5 forms include residents outside the Tower pool. Older slim
+  // snapshots and standalone replays may lack the precomputed form list.
+  const god736=m=>(m.i===493||m.i>=49301&&m.i<=49317)&&!m.lent&&!m.borrowed&&!String(m.u).startsWith('f:');
+  const bonus736=n=>n===18?.2:n*.01;
+  function mastered736(snap){
+    if(snap.god736?.mastered)return snap.god736.mastered;
+    const forms=new Set();
+    for(const m of snap.mons)if(m.r>=5&&god736(m))forms.add(m.i);
+    return [...forms];
+  }
+  const godBonus736=snap=>snap.client640?snap.god736?.bonus??bonus736(mastered736(snap).length):0;
+  function quick736(snap){
+    const all=pool(snap),mons=all.filter(m=>m.l===100);
+    if(!mons.length)return null;
+    const out={...snap,mons};
+    if(snap.client640&&mons.some(god736)){
+      // The quick training list limits entrants, not the plates they can use.
+      out.towerForms736=[...new Set(all.filter(god736).map(m=>m.i))].sort((a,b)=>a-b);
+      if(!snap.god736?.mastered){
+        const mastered=mastered736(snap);
+        out.god736={mastered,count:mastered.length,bonus:bonus736(mastered.length)};
+      }
+    }
+    return out;
+  }
+  function trained736(snap,selected,upgrade){
+    let forms,added;
+    const mons=snap.mons.map(m=>{
+      if(!selected(m))return m;
+      const next=upgrade(m);
+      if(snap.client640&&next.r>=5&&god736(m)&&!(m.r>=5)){
+        forms??=new Set(mastered736(snap));
+        if(!forms.has(m.i)){
+          forms.add(m.i);
+          (added??=new Map()).set(m.i,m.u);
+        }else added?.delete(m.i); // two promotions of the same form give only one bonus
+      }
+      return next;
+    });
+    const out={...snap,mons};
+    if(added){
+      out.god736={...snap.god736,count:forms.size,mastered:[...forms],bonus:bonus736(forms.size)};
+      out.towerSupport736={promoted:new Set(added.values()),owners:new Set(mons.filter(god736).map(m=>m.u))};
+    }
+    return out;
   }
   const weekKey = (time = Date.now()) => {
     const date = new Date(time);
@@ -102,7 +138,7 @@
   const switchAt=snap=>Number.isSafeInteger(snap.towerSwitchAt)&&snap.towerSwitchAt>=1?snap.towerSwitchAt:null;
   const switching = snap => (snap.autoSwitch ?? snap.training?.autoSwitch) !== false;
   const shinyIds600=snap=>snap.mons.filter(m=>m.s).map(m=>m.i);
-  const inputs = (snap,available=pool(snap),shiny=shinyIds600(snap)) => JSON.stringify([buildOf(snap), ...(snap.client640?[godBonus736(snap)]:[]), clockKey614(snap.lastTick), snap.seed?.id, snap.seed?.since, switching(snap), switchAt(snap), snap.tower?.bestWeek,Math.floor((snap.tower?.bestFloor||0)/10),
+  const inputs = (snap,available=pool(snap),shiny=shinyIds600(snap)) => JSON.stringify([buildOf(snap), ...(snap.client640?[godBonus736(snap),snap.towerForms736,snap.god736?.mastered]:[]), clockKey614(snap.lastTick), snap.seed?.id, snap.seed?.since, switching(snap), switchAt(snap), snap.tower?.bestWeek,Math.floor((snap.tower?.bestFloor||0)/10),
       snap.towerInput?.chapter,snap.towerInput?.unlocked,snap.towerInput?.to,snap.dexShiny,shiny,
       available.map(mon => {
         const up=mon.taste?.up;
@@ -173,6 +209,7 @@
     const state = engine.Game.freshState();
     state.trainer = {...snap.seed};
     if(snap.client640)state.godBonus736=prep583?.godBonus736??godBonus736(snap);
+    if(snap.client640&&snap.towerForms736)state.towerForms736=snap.towerForms736;
     if (prep583) {
       state.dex = {...prep583.dex};
       state.autoSwitch = prep583.autoSwitch;
@@ -857,14 +894,14 @@
     if(!r||r.rows.length<2||r.next.before===s.values.length||r.rows[0].hits===s.values.length)return r;
     return route640(r);
   }
-  root.PCT = {rankTraining640,route640,retarget640,week477,key418,complete418,report418,trainingSession:sessionC05,nextTarget,record635,validGoal635,group184:id=>catalog721().Game.singleOf(id)||id,lineup721,checkpoint184,compare184,trainingOrder,bpOf:f=>tower().bpOf(f),steps:f=>tower().steps(f),weekKey, signature, pool, plan, run, RULES:{SPEED_PACE:2.5}, set() {},
+  root.PCT = {quick736,trained736,rankTraining640,route640,retarget640,week477,key418,complete418,report418,trainingSession:sessionC05,nextTarget,record635,validGoal635,group184:id=>catalog721().Game.singleOf(id)||id,lineup721,checkpoint184,compare184,trainingOrder,bpOf:f=>tower().bpOf(f),steps:f=>tower().steps(f),weekKey, signature, pool, plan, run, RULES:{SPEED_PACE:2.5}, set() {},
     ZH:{normal:'一般',fire:'火',water:'水',grass:'草',electric:'电',ice:'冰',fighting:'格斗',poison:'毒',ground:'地面',flying:'飞行',psychic:'超能力',bug:'虫',rock:'岩石',ghost:'幽灵',dragon:'龙',dark:'恶',steel:'钢',fairy:'妖精'},
-    roster459,reasons721,weeks721,floorOf:(week, floor, snap) => tower(snap).floorOf(floor, week),
+    roster459,reasons721,weeks721,floorOf:(week, floor, snap={client640:root.PCP?.client640?.()}) => tower(snap).floorOf(floor, week),
     themeOf:theme478,
     poolOf:theme => tower().poolOf(theme).map(mon => mon.id),
     levelOf:floor => tower().levelOf(floor), isBoss:floor => tower().isBoss(floor),
     rankPtsOf:(floor, boss) => tower().rankPtsOf(floor, boss),
     ranksOf:(points, size) => tower().ranksOf(points, size),
     ready:() => typeof root.createTowerEngine === 'function',
-    best:(mons, bonus, options={}) => plan({mons,client640:options.client640, autoSwitch:options.autoSwitch, lastTick:options.lastTick}, options.week, options.pace, options.samples)};
+    best:(mons, bonus, options={}) => plan({mons,client640:options.client640??root.PCP?.client640?.(), autoSwitch:options.autoSwitch, lastTick:options.lastTick}, options.week, options.pace, options.samples)};
 })(globalThis);

@@ -14,6 +14,13 @@ function local(file,build,server,solo){
    {BUILD:build,Cloud:{eggServer:server},CONFIG:{SOLO:solo}},{querySelector:()=>({src:source})},()=>source);
 }
 assert(local('a1d85fb417','94ea9c5723',false,true));
+assert(local('89f6c77a6f','4e68b45bee',false,true));
+assert(local('89f6c77a6f'));
+assert(!local('89f6c77a6f','94ea9c5723',false,true));
+assert(!local('89f6c77a6f','4e68b45bee',true,true));
+assert(!local('89f6c77a6f','4e68b45bee',false,false));
+assert(!new Function('window','document','clientSource558',mode+';return localUnder689()')(
+  {BUILD:'4e68b45bee'},{querySelector:()=>null},()=>'/bundle/app.89f6c77a6f.js'));
 assert(local('a1d85fb417'));
 for(const args of [['a1d85fb417','94ea9c5723',true,true],['a1d85fb417','94ea9c5723',false,false],
   ['a1d85fb417','new'],['unverified','94ea9c5723']])assert(!local(...args));

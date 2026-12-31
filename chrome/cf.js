@@ -64,6 +64,16 @@ const best176=new Map(),movesCache575=new Map();
 let tcMat575=null,spT1_575=null,spT2_575=null,typeIdx575=null;
 const gapPow575=K581?.LEVEL_GAP||Float64Array.from({length:201},(_,i)=>Math.pow(R.GAP,i-100));
 let modern736=false;
+// A proposed five-rank form counts once even if both colours are owned.
+// Project only the form on the proposed team, never the whole shortlist.
+F.promoted736=(snap,m)=>{
+  if(!snap?.client640||!(m.r>=5)||!(m.i===493||m.i>=49301&&m.i<=49317)||String(m.u).startsWith('f:'))return m;
+  const mastered=snap.god736?.mastered;
+  if(!mastered&&snap.god736)return m;
+  const count=mastered?(mastered.length+Number(!mastered.includes(m.i))):1;
+  const god736=count>=18 ? .20 : count*.01;
+  return m.god736===god736?m:{...m,god736};
+};
 F.useClient736=snap=>{
   const modern=snap?.client640===true;
   if(modern===modern736)return;
@@ -71,6 +81,7 @@ F.useClient736=snap=>{
   if(X&&MD)F.set(X,MD,SP,EV);
 };
 F.set=(bloc,moves,species,evo)=>{
+  if(K581?.bloc736)bloc=K581.bloc736(bloc,modern736);
   if(K581?.moveData736)moves=K581.moveData736(moves,modern736);
   best176.clear();movesCache575.clear();X=bloc;MD=moves;SP=species&&species.sp||species||{};EV=evo||{from:{}};POOL={};CACHE=new WeakMap();FOES.clear();enemyCache.clear();
   typeIdx575=Object.create(null);
@@ -170,7 +181,7 @@ function hit(a,d,mvs,mul){
 }
 let CACHE=new WeakMap();
 function foeUnit(id,floor){const lv=F.levelOf(floor),m=Math.pow(R.RANK_STAT,F.rankOf(floor))*F.multOf(floor);const st=stats(id,lv,m,null);return {id,lv,st,mvs:moves(id,lv,null)}}
-function allyUnit(m,shb){const lv=Math.min(100,m.l||1),rk=Math.min(R.RANK_MAX,Math.max(0,Math.floor(+m.r||0)));const mult=(1+(m.s?shb(m):0))*(1+(m.god736||0))*Math.pow(R.RANK_STAT,rk);
+function allyUnit(m,shb){const lv=Math.min(100,m.l||1),rk=Math.min(R.RANK_MAX,Math.max(0,Math.floor(+m.r||0)));const mult=(1+(m.s?shb(m):0))*(1+(modern736&&m.god736||0))*Math.pow(R.RANK_STAT,rk);
   return {u:m.u,id:m.i,lv,st:stats(m.i,lv,mult,m.taste),mvs:moves(m.i,lv,m.b),memo575:new Map()}}
 function duelK(a,foeId,floor){
   const k=floor*1000000+Number(foeId);
@@ -1251,7 +1262,10 @@ F.shortlist314=(snap,res,table,day,reference,held,trained)=>{
 F.experiment414=(snap,team,day,type,n=12,prefix)=>{
   const story=snap.story||{};
   if(![12,32,256].includes(n)||!team?.length||team.length>6)throw Error('candy input');
-  const mons=team.map(({u,i,l,r,s,taste,b,god736})=>({u,i,l:Math.min(100,l),r,s,taste,b,x:0,...(god736?{god736}:{})}));
+  const mons=team.map(m=>{
+    const {u,i,l,r,s,taste,b,god736}=F.promoted736(snap,m);
+    return {u,i,l:Math.min(100,l),r,s,taste,b,x:0,...(god736?{god736}:{})};
+  });
   return {mode:'candy',day,type,...(snap.client640?{client640:true,god736:snap.god736?.bonus||0}:{}),native224:true,floors313:true,paired403:n,light224:n===12,deep224:n===256,
     // Keep the real return chapter. Candy rewards use unlocked, as in replay404.
     mons,team:mons.map(m=>m.u),prefix404:prefix,seed:snap.seed,chapter:story.chapter||0,
@@ -1322,9 +1336,9 @@ F.replay404=(snap,mons,day,type,n,storage)=>{
   const P=G.PCP,owner=P?.ugOwner(snap);
   if(!owner||!Array.isArray(mons)||mons.length!==6||!F.legal(mons)||![12,32,256].includes(n))return null;
   const stats=['atk','def','spa','spd','spe'];
-  const sig=JSON.stringify(['candy-replay654.native',owner,day,type,F.maxDexFromSnap(snap),true,snap.client640,snap.god736?.bonus,
+  const sig=JSON.stringify(['candy-replay654.native',owner,day,type,F.maxDexFromSnap(snap),true,...(snap.client640?['640',snap.god736?.bonus]:[]),
     snap.buddy,snap.story?.unlocked,snap.story?.badges,snap.dexCaught,snap.dexShiny,
-    mons.map(m=>[m.u,m.i,m.l,m.r,!!m.s,m.god736,m.b||[],m.taste?.h,stats.map(k=>m.taste?.up?.[k]||0)])]);
+    mons.map(m=>[m.u,m.i,m.l,m.r,!!m.s,...(snap.client640?[F.promoted736(snap,m).god736]:[]),m.b||[],m.taste?.h,stats.map(k=>m.taste?.up?.[k]||0)])]);
   const key=P.inputHash(sig)+'-'+P.inputHash([...sig].reverse().join(''));
   const name='pcpCandyReplay404_'+key;
   const valid=(r,count)=>count>0&&count<=256&&F.settle314(mons,r,count);

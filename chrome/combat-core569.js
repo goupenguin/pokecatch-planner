@@ -405,9 +405,32 @@
     }
     return pair[modern?1:0];
   }
-  const replayVersions736 = new WeakMap(), compactVersions736 = new WeakMap();
+  const replayVersions736 = new WeakMap(), compactVersions736 = new WeakMap(), skillVersions736 = new WeakMap();
+  const changedMoves736=[['heat-crash','fire','phys',80,'高温重压'],['geomancy','fairy','spec',130,'大地掌控'],['crush-grip','normal','phys',120,'捏碎']];
+  // The guide includes status moves and uses a separate dictionary. Preserve
+  // its original indices so build-specific recommendations keep their keys.
+  function skillData736(table,modern=true){
+    if(!modern||!table?.dict||!table.rows)return table;
+    const hit=skillVersions736.get(table);
+    if(hit)return hit;
+    const dict=table.dict.slice(),rows={...table.rows},index=new Map(dict.map(([key],i)=>[key,i]));
+    for(const [key,,,,name] of changedMoves736)if(!index.has(key)){
+      index.set(key,dict.length);dict.push([key,name]);
+    }
+    for(const id of Object.keys(learn736)){
+      if(!rows[id])continue;
+      const [name,flat,off]=rows[id],before=[];
+      for(let i=0;i<flat.length;i+=2)before.push([flat[i],dict[flat[i+1]][0]]);
+      const after=revisedLearn736(+id,before);
+      if(after.every(([,key])=>index.has(key)))rows[id]=[name,after.flatMap(([lv,key])=>[lv,index.get(key)]),off];
+    }
+    const out={...table,dict,rows,client640:true};
+    skillVersions736.set(table,out);
+    return out;
+  }
   function applyMoves736(a) {
     const modern=a.client640===true;
+    species736(a.Game.DEX,modern);
     let pair=replayVersions736.get(a);
     if (!pair) {
       const cfg=a.CONFIG, dex=a.Game.DEX, changes=[];
@@ -437,7 +460,7 @@
     if (cached) return modern?cached.next:cached.old;
     if (!modern) return moves;
     const mv=moves.mv.slice(), learn={...moves.learn}, index=new Map(mv.map((r,i)=>[r[0],i]));
-    for (const [key,type,cat,pow,zh] of [['heat-crash','fire','phys',80,'高温重压'],['geomancy','fairy','spec',130,'大地掌控'],['crush-grip','normal','phys',120,'捏碎']]) {
+    for (const [key,type,cat,pow,zh] of changedMoves736) {
       const i=index.get(key)??mv.length;
       index.set(key,i);
       mv[i]=[key,type,cat,pow,100-20*((pow-40)/110),0,zh];
@@ -549,7 +572,7 @@
   }
 
   const api = Object.freeze({
-    dynamic736, power736, cure736, mean736, applyMoves736, moveData736, species736, bloc736,
+    dynamic736, power736, cure736, mean736, applyMoves736, moveData736, skillData736, species736, bloc736,
     rankScale590,
     chapterIndex590,
     levelCap590,

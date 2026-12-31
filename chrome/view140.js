@@ -544,8 +544,8 @@ function controller(makeWorker,url,name,portrait){
     }
     graduate?.stop();
     if(active==='tower'&&typeof job!=='string'&&!full){
-      const max=PCT.pool(s).filter(x=>x.l===100);
-      if(max.length){job.snap={...s,mons:max};job.quick=true}
+      const max=PCT.quick736(s);
+      if(max){job.snap=max;job.quick=true}
     }
     if(active==='tower'&&typeof job!=='string')job.reserve635=ctx.reserve635;
     const next=active==='tower'&&typeof job!=='string'?towerKey577(s,job):JSON.stringify(['v304',owner,active,active==='bloc'||active==='candy'?[s.mons.map(m=>[m.u,m.i,m.r,m.l,m.s,m.w,m.taste,m.b]),s.under?.gems,s.dexShiny,s.eventTeams?.[active],job.used]:null,typeof job==='string'?job:[job.day,job.arg,job.taste,
@@ -751,7 +751,7 @@ function matchesGoal642(job,saved){
   if(!entries)goalStamps642.set(s,entries={});
   const prev=entries[k];
   if(prev&&prev.tag===tag&&prev.mons===s.mons)return prev.stamp===saved.stamp;
-  if(k==='tower'&&saved.quick)job={...job,snap:{...s,mons:PCT.pool(s).filter(x=>x.l===100)},quick:true};
+  if(k==='tower'&&saved.quick)job={...job,snap:PCT.quick736(s)||s,quick:true};
   const stamp=goalStamp642(job);
   entries[k]={mons:s.mons,tag,stamp};
   return !!stamp&&stamp===saved.stamp;

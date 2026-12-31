@@ -810,8 +810,8 @@ const UG_EV_BANDS=[1,25,50,75,100,150,200,250];
 const UG_EV_TABLE=(()=>{
   const money=[150,300,450,600,800,1000,1000,1000],fight=[100,150,200,250,300,350,350,350],shards=[1,1,1,1,2,2,2,2],guard=[1,1,1,1,2,3,3,3];
   const entries=[['money',[800,765,730,709.5,653,617,617],0],['shards',[20,20,20,20,20,20,20],0],['rare',[2,2,6,6,12,12,12],1],['exp',[30,15,5,0,0,0,0],1],['exp',[0,15,15,10,5,0,0],1],['exp',[0,0,10,15,15,15,15],1],['exp',[0,0,0,0,10,15,15],1],['evo',[3,3,1.5,1.5,.5,.5,.5],1],['evo',[0,2,2,2,.7,.7,.7],1],['evo',[0,0,.25,.75,1,1,1],1],['evo',[0,.3,1.4,2.6,3,3,3],1],['berry',[8,8,8,4,4,2,2],1],['berry',[0,5,10,10,20,20,20],1],['berry',[0,0,0,.75,3,4.5,4.5],1],['geode0',[3.2,2.8,2,2,1,1,1],1],['geode1',[.6,2,2.8,3.2,2.8,2.8,2.8],1],['geode2',[0,0,1,1.6,2.8,3.4,3.4],1],['geode3',[0,0,0,0,.9,2.4,2.4],1],['geode4',[0,0,0,0,0,.1,.3],1],['fossil',[0,0,0,2,3,4,4],1],['plate',[0,.15,.6,.6,1.2,1.2,1.2],1]];
-  // 游戏源码 SELL.RATE=0.25：商店价×0.25；rare-candy=20000×0.25=5000，berry(cheri/pinap/lansat)=均5000/3，berry2=12000×0.25=3000，starf=40000×0.25=10000，fossil=40000×0.25=10000
-  const sellPrices=[0,0,5000,300,1800,12000,24000,25000,25000,125000,125000,5000/3,3000,10000,0,0,0,0,0,10000,0];
+  // 游戏源码 SELL.RATE=0.25：商店价×0.25；rare-candy=20000×0.25=5000，berry(cheri/pinap/lansat)=均5000/3，berry2=12000×0.25=3000，starf=40000×0.25=10000。地下化石在结算时直接复活，不能按背包里的化石道具折现。
+  const sellPrices=[0,0,5000,300,1800,12000,24000,25000,25000,125000,125000,5000/3,3000,10000,0,0,0,0,0,0,0];
   const keys=['money','shards','rare','exp','geode0','geode1','geode2','geode3','geode4','fossil','plate','berry','evo'];
   const norm=[],normNoPlate=[],normNoMega=[],normNoBoth=[],grd=[],grdNoPlate=[],grdNoMega=[],grdNoBoth=[];
   const buildVec=(b,isG,noPlate,noMega)=>{
@@ -2977,7 +2977,7 @@ C.dailyPair=(snap,bid,locked=new Set())=>{
 };
 C.bossTeam=(bid,mons,sh,size=6,exclude=[],rule={})=>{const bi=C.bossIdx(bid);if(bi<0&&!(D.bloc&&D.bloc.sp&&D.bloc.sp[+bid]))return null;const sp=D.species.sp,base=id=>(sp[id]&&sp[id].b)||id;const bb=base(+bid);const ex=new Set([+bid,...exclude]);
   const useEng=canEngSim(+bid);const c=[];
-  for(const m of mons){if(ex.has(m.i)||base(m.i)===bb)continue;if(rule.legNoShiny&&m.s&&sp[m.i]&&sp[m.i].L)continue;
+  for(const m of mons){if(m.godAway736||ex.has(m.i)||base(m.i)===bb)continue;if(rule.legNoShiny&&m.s&&sp[m.i]&&sp[m.i].L)continue;
     const u=useEng?engUnitOf(m,+bid,bi,sh):unitOf(m,bi,sh);if(!u)continue;c.push({m,off:u.off,def:u.def})}
   // Same-species candidates have identical legality; a candidate no stronger
   // on either axis can never improve a one-team search. Keep incomparable
@@ -3318,6 +3318,25 @@ const worldForm736=state=>{
   const i=worldTypes736.indexOf(state?.type);
   return i>0?49300+i:493;
 };
+const isArceus736=i=>i===493||i>=49301&&i<=49317;
+const worldReady736=(snap,w=snap?.world736)=>!!(w?.second&&(w.caught||snap.god736?.normal===18||
+  w.caught==null&&snap.dexCaught?.some(id=>+id===493)));
+const validTypes736=types=>Array.isArray(types)&&types.length===3&&types.every(t=>worldTypes736.includes(t));
+C.worldIssue736=(bid,tier,team,w=world736)=>{
+  if(+bid!==493)return '';
+  if(team?.some(m=>isArceus736(+(m.i??m.id))))return '阿尔宙斯的所有形态都不能挑战自己';
+  if(!tier)return '';
+  if(!validTypes736(w?.live)&&!(w?.types?validTypes736(w.types):worldTypes736.includes(w?.type)))
+    return '第二面护盾的属性尚未全部揭晓，暂不估算精英胜率';
+  return '';
+};
+function worldProgress736(snap){
+  const w=snap.world736,e=snap.elite?.[worldForm736(w)];
+  if(!worldReady736(snap)||C.worldIssue736(493,1,null,w))return 'normal';
+  if(e?.cx?.caught&&(!w.n||e.cx.ed===w.n))return 'done';
+  const best=w.types?.length&&w.n&&e?.ed!==w.n?0:+(e?.r?.t??e?.t)||0;
+  return best>=5?'capture':String(best+1);
+}
 const wbHp736=[1.6,1.41,1.25,1.11,1,1],wbPower736=[.505,.618,.767,.883,1,1];
 function elitePair736(data,tier,chroma){
   const row=data[1][tier-1]||data[1][0];
@@ -3402,7 +3421,7 @@ C.driveStage496=(bid,snap,mask=C.driveMask496(snap))=>{
   return snap.elite?.[649]?.cx?.caught?'capture':'locked';
 };
 function lztElitePair(v,tier,chroma){
-  if(client640&&v.wb)return C.worldPair736(tier,chroma,world736?.types,world736?.hpx,worldForm736(world736));
+  if(client640&&v.wb)return C.worldPair736(tier,chroma,validTypes736(world736?.live)?world736.live:world736?.types,world736?.hpx,worldForm736(world736));
   v=profile736(chroma&&driveChroma(v)?LZT[649]:v);
   const pair=chroma?v.c||v.n:!v.e?v.n:Array.isArray(v.e[0])?v.e[tier-1]:v.e;
   if(!legacyBoss677||!Array.isArray(v.p353))return pair;
@@ -3480,8 +3499,8 @@ C.bossRoster670=(s,id)=>{
     // PCP.slim marks the original in S.mons as 'candy'. Only its c: copy
     // is in the factory. This exception is specific to zone encounters.
     if(uid.startsWith('c:')||byUid.has(uid))continue;
-    if(blocked.has(uid)||m.w&&m.w!=='box'&&m.w!=='candy'){
-      if(blocked.has(uid)||m.w==='pension'||/^under\d+$/.test(m.w)){ideal.push(m);returning.add(uid)}
+    if(m.godAway736||blocked.has(uid)||m.w&&m.w!=='box'&&m.w!=='candy'){
+      if(m.godAway736||blocked.has(uid)||m.w==='pension'||/^under\d+$/.test(m.w)){ideal.push(m.godAway736?{...m,godAway736:false}:m);returning.add(uid)}
       continue;
     }
     byUid.set(uid,m);pool.push(m);ideal.push(m);
@@ -3573,6 +3592,7 @@ C.bossStage=(tag,snap)=>{
   const bid=+match[1],zone=LZT[bid];
   if(!snap)return null;
   if(zone&&driveChroma(zone))return bid+':'+C.driveStage496(bid,snap);
+  if(zone?.wb&&snap.client640)return bid+':'+worldProgress736(snap);
   if(!zone||zone.mc||zone.ne||zone.wb)return null;
   const caught=zone.mg||snap?.dexCaught?.some(id=>+id===+zone.z||+id===bid);
   if(!caught||(!zone.mg&&!tag.endsWith('|e')&&!tag.startsWith('lv|')))return bid+':normal';
@@ -3588,7 +3608,7 @@ C.roster91=snap=>{
   return keys91.get(snap);
 };
 C.BOSS_MODEL=14;
-C.bossModel677=snap=>snap?.legacyBoss677?13:C.BOSS_MODEL;
+C.bossModel677=snap=>snap?.client640?15:snap?.legacyBoss677?13:C.BOSS_MODEL;
 C.bossUsesClockNight559=(bid,elite)=>!!(LZT[+bid]?.rm&&!elite);
 C.bossMatches=(tag,snap,result)=>{
   const stage=C.bossStage(tag,snap);
@@ -3614,7 +3634,7 @@ C.ensureTiers=snap=>{
   const drives=snap.elite?.[649]?.cx?.caught?C.driveMask496(snap):0;
   const w=snap.world736;
   const key=JSON.stringify([snap.seed,snap.dexCaught,snap.elite,drives,C.bossModel677(snap),snap.client640===true,
-    w&&[w.n,!!w.second,w.types,w.hpx,w.type]]);
+    w&&[w.n,!!w.second,w.types,w.hpx,w.type,w.live,w.caught,snap.god736?.normal]]);
   if(panelTiers?.snap===snap&&panelTiers.key===key)return;
   C.setTiers(snap,drives);
   panelTiers={snap,key};
@@ -3622,7 +3642,7 @@ C.ensureTiers=snap=>{
 C.setTiers=(snap,drives,source=snap)=>{
   const modern=source?.client640===true,legacy=!modern&&!!source?.legacyBoss677;
   world736=modern?source?.world736:null;
-  const sig736=world736?JSON.stringify([world736.types,world736.hpx,world736.type]):'';
+  const sig736=world736?JSON.stringify([world736.types,world736.hpx,world736.type,world736.live]):'';
   if(legacy!==legacyBoss677||modern!==client640||sig736!==worldSig736){
     legacyBoss677=legacy;client640=modern;worldSig736=sig736;
     bossCfgCache.clear();engUnitCache.clear();
@@ -3633,15 +3653,20 @@ C.setTiers=(snap,drives,source=snap)=>{
   const E=snap.elite||{};const caught=new Set((snap.dexCaught||[]).map(Number));
   if(drives==null)drives=E[649]?.cx?.caught?C.driveMask496(snap):0;
   for(const [id,v,bi] of baseModes736.tiers){
-    if(v.wb&&!world736?.second)continue;
+    if(v.wb){
+      if(world736){
+        const stage=worldProgress736(source);
+        if(stage!=='normal')zm.set(bi,battleMode496(v,+stage||5,!+stage));
+      }
+      continue;
+    }
     if(v.ne){
       if(drives&&driveChroma(v)&&C.driveStage496(+id,snap,drives)==='capture')zm.set(bi,battleMode496(v,5,true));
       continue;
     }
     if(!v.mg&&!caught.has(+v.z)&&!caught.has(+id))continue;
-    const e=E[v.wb?worldForm736(world736):v.z]||{};
-    const reset=v.wb&&world736.types?.length&&world736.n!=null&&e.ed!==world736.n;
-    const best=reset?0:+(e.r?.t??e.t)||0;
+    const e=E[v.z]||{};
+    const best=+(e.r?.t??e.t)||0;
     zm.set(bi,battleMode496(v,Math.min(5,best+1),best>=5))}
   const newSig=C.tierKey();
   if(newSig!==ZMODE_SIG){ZMODE_SIG=newSig;bossCfgCache.clear();if(engUnitCache.size>32768)engUnitCache.clear()}};
@@ -3905,6 +3930,14 @@ function bossNight(bid,bi,sh){
   if(zone.ni||zone.z===488||zone.z===491)return true;
   if(zone.rm&&!zoneMode().get(bi)?.tier)return !!sh?.night;
   return false}
+// Every face keeps the same battle, HP, turn order and status. Only the
+// opponent's species, typing and moves are recompiled at a phase boundary.
+const wbOrders736=[[0,1,2],[1,2,0],[2,0,1],[0,2,1],[2,1,0],[1,0,2]];
+function worldFace736(cfg,type){
+  const id=worldForm736({type}),key=cfg.burstKey+'-'+type;
+  return {...cfg,bid:id,bTy:D.bloc.sp[id][1],burstKey:mvByKey(key)?key:cfg.burstKey,
+    ckPrefix579:cfg.ckPrefix579+id+'|'};
+}
 function bossModeCfg(bid,bi,team,opt,sh){
   const asDaily=!!(opt?.daily472||opt?.dailyPair);
   if(!asDaily&&+bid===493&&bi<0)bi=zoneIndex736(bid);
@@ -3947,6 +3980,13 @@ function bossModeCfg(bid,bi,team,opt,sh){
   const ctxMid579=(client640?'|640|'+(z?.wb?worldSig736:''):legacyBoss677?'|353|':'|354|')+bid+'|'+bMaxHp+'|'+pwrS+'|'+normPwrS+'|'+(isZone?1:0)+'|'+(bShiny?1:0)+'|'+(raidTypes?1:0)+'|'+(weather||'')+'|'+(tier||0)+'|'+(chroma?1:0)+'|'+(night?1:0)+'|';
   const cfg={bid,z,aura,dailyAura,legacyBoss677,bTy,bLv:100,tier,chroma,isElite,isZone,isWild,hpP,pwr,normPwr,bRank,bShiny,bYn,bStats,bMaxHp,ss,weather,wx:(isZone&&z.wd)||weather,raidTypes,night,
     hurtDiv:isElite?ENG_EL_HURT[tier]:60,elRes:isElite?ENG_EL_RES[tier]:1,burstKey,ctKey:isZone&&z.ct||null,ckPrefix579,ctxMid579};
+  if(client640&&z?.wb&&isElite){
+    const live=validTypes736(world736?.live),types=live?world736.live:world736?.types;
+    if(validTypes736(types)){
+      const faces=types.map(t=>worldFace736(cfg,t));
+      Object.assign(cfg,faces[0],{faces,live,limits:[1,2,3].map(j=>j===3?0:Math.max(1,Math.round(bMaxHp*(1-j/3))))});
+    }else if(!types&&worldTypes736.includes(world736?.type))Object.assign(cfg,worldFace736(cfg,world736.type));
+  }
   if(bossCfgCache.size>=4096)bossCfgCache.clear();bossCfgCache.set(ck,cfg);
   return cfg}
 function compileAlly(m,sh,cfg){
@@ -4050,7 +4090,8 @@ function buildBossBurstPool(cfg,allies){
     if(!isLast&&!dyn){
       let dom=false;
       for(let pi=0;pi<pool.length;pi++){
-        if(pool[pi].phys!==phys||pool[pi].dyn)continue;
+        if(pool[pi].phys!==phys)continue;
+        if(pool[pi].dyn)continue;
         const prev=pool[pi].sc;let ge=true;
         for(let q=0;q<nSc;q++){if(prev[q]<sc[q]){ge=false;break}}
         if(ge){dom=true;break}
@@ -4087,7 +4128,10 @@ function dailyGuest505(m){
 }
 function battleBonus472(m,sh){
   if(dailyGuest505(m))return ((m.s??m.shiny)?1+borrowedShinyBonus559(m):1)*(m.statMult??1)-1;
-  return m.s?sh.bonus(m):0;
+  const bonus=m.s?sh.bonus(m):0;
+  if(!client640||!isArceus736(m.i)||m.foe)return bonus;
+  const owned=m.god736!=null||sh.god736?.faces?.some(x=>String(x.u)===String(m.src??m.u));
+  return owned?(1+bonus)*(1+(m.god736??sh.god736.bonus))*(m.statMult||1)-1:bonus;
 }
 function engUnitOf(m,bid,bi,sh,o){
   if(!canEngSim(bid)||!D.bloc.sp[m.i])return null;
@@ -4097,13 +4141,22 @@ function engUnitOf(m,bid,bi,sh,o){
   const tSig=tasteSig(m.taste);
   // Other zones' progress cannot affect this matchup. Avoid hashing the
   // complete tier table for every member of every raid shortlist.
-  const mode=zoneMode().get(bi);
+  const mode=zoneMode().get(bid===493?zoneIndex736(bid):bi);
   const uk=(ov.dailyPair?'daily|':'')+(mode?.tier||0)+'|'+(+!!mode?.chroma)+'|'+(sh.weather?.[bid]||'')+'|'+(bossNight(bid,bi,sh)?1:0)+'|'+bid+'|'+m.i+'|'+lv+'|'+rk0+'|'+shB+'|'+(m.s?1:0)+'|'+tSig+'|'+(ov.taste||'')+'|'+(m.b&&m.b.length?m.b.join(','):'');
   const hit=engUnitCache.get(uk);if(hit)return hit;
   // Evaluate individual unit using marginal 6-slot aura (1 + (w-1)/6) so a
   // single non-shiny R5 mon is not penalized 4x as if 6 clones were fielded.
   const unitAura562=ov.dailyPair?1:(1+(entryWeight458(m)-1)/6);
   const cfg=bossModeCfg(bid,bi,[m],ov.dailyPair?ov:{...ov,unitAura562},sh);
+  let u;
+  if(cfg.faces){
+    const phase=cfg.faces.map(face=>unitMatch736(m,sh,face));
+    u={};
+    for(const k of ['off','def','hit','status','eff'])u[k]=(phase[0][k]+phase[1][k]+phase[2][k])/3;
+  }else u=unitMatch736(m,sh,cfg);
+  if(engUnitCache.size>=32768)engUnitCache.clear();engUnitCache.set(uk,u);return u;
+}
+function unitMatch736(m,sh,cfg){
   const al=compileLite(m,sh,cfg);
   const am=al.aBest[0];
   const dAlly=expectedHit458(am);
@@ -4138,7 +4191,8 @@ function engUnitOf(m,bid,bi,sh,o){
   const dBoss=(dNorm/6+0.3*dCnt+0.75*dBst)*cfg.pwr;
   const off=dAlly/cfg.bMaxHp+dotBonus;
   const def=(al.maxHp/Math.max(1,dBoss))*debuffDef;
-  const u={off,def,hit:am.eff===0?0:dAlly/cfg.bMaxHp,status:statusScore,eff:am.eff};if(engUnitCache.size>=32768)engUnitCache.clear();engUnitCache.set(uk,u);return u}
+  return {off,def,hit:am.eff===0?0:dAlly/cfg.bMaxHp,status:statusScore,eff:am.eff};
+}
 const stBest571=new Float64Array(7);
 const ebHp571=new Int32Array(6),ebSt571=new Uint8Array(6),ebSlp571=new Uint8Array(6),ebBit571=new Uint8Array(6),ebCnf571=new Uint8Array(6),ebPity571=new Uint8Array(6),ebSR571=new Uint8Array(6),ebAlive571=new Int32Array(6),ebQAct571=new Int32Array(7),ebQSpe571=new Float64Array(7),ebCur571=new Int32Array(1),ebInit571=new Int32Array(7),ebSpd571=new Float64Array(7),ebBurst571=new Int32Array(5);
 const BOSS_CKPT571=new Set([24,32,64,96,128,160,192,200,320,400,800]);
@@ -4271,11 +4325,20 @@ function bossRunTrials571(allies,K,N,seed,cfg,bImm,bConfSelf,bHurtDmg,partyHp,bu
   const stepInitK1=Math.imul(K+1,0x6D2B79F5);
   for(let i=0;i<K;i++){const al=allies[i];if(!al.liveA736&&al.lMax[0]<0)al.lethal(false,0,bMaxHp+1);if(!al.liveB736&&al.lMax[9]<0)al.lethal(true,0,al.maxHp+1)}
   let wins=state.wins,dealtSum=state.dealtSum,ran=state.ran,totalTurns=state.totalTurns,winSteps=state.winSteps,cursor=state.cursor,parts=state.parts,lossSteps=0;
+  const faces=state.faces;
   let t;
   for(let run=ran;run<N;run++){
     if(C.tick&&(run&63)===63)C.tick();
     cursor=(((seed|0)^Math.imul(run+1,0x9e3779b1))>>>0)||1;
     let bHp=bMaxHp,bSt=0,bSlp=0,bLost=0,bBit=0,bCap=0,bCnf=0,bLockCd=0,bRage=0,bPity=0,bSR=0;
+    let phase=0,limit=0,order;
+    if(faces){
+      // Use all six orders equally over each six consecutive samples.
+      // A revealed order is fixed for every replay of that battle.
+      order=wbOrders736[cfg.live?0:run%6];
+      const start=faces[order[0]];
+      allies=start.allies;bImm=start.imm;burstPool=start.pool;limit=cfg.limits[0];
+    }
     let aliveN=K,listed=K,anyPara=0;
     for(let i=0;i<K;i++){aliveIdx[i]=i;aHp[i]=allies[i].maxHp;aSt[i]=0;aSlp[i]=0;aBit[i]=0;aCnf[i]=0;aPity[i]=0;aSR[i]=0}
     let turn=0,calm=0,won=0,steps=0;
@@ -4346,7 +4409,10 @@ function bossRunTrials571(allies,K,N,seed,cfg,bImm,bConfSelf,bHurtDmg,partyHp,bu
                   d=(mv.base*cr*rl)|0;if(d<1)d=1;
                 }else{ebCur571[0]=cursor;d=bossRollMulti571(mv,1,bHp);cursor=ebCur571[0]}
                 if(d>0){
-                  calm=0;dealtHit=true;if(damage)damage[act]+=d<bHp?d:bHp;bHp-=d;if(bHp<=0){bHp=0;won=1;break}
+                  calm=0;dealtHit=true;
+                  if(d>bHp-limit)d=bHp-limit;
+                  if(damage)damage[act]+=d;
+                  bHp-=d;if(bHp<=0){won=1;break}
                   if(bSt===4&&mv.isFire){bSt=0;bSlp=0;bLost=0;bCap=0;bLockCd=3}
                   if(live&&moveRules736.cure736(mv.key,bSt)){if(bSt===3)bLockCd=3;bSt=bBit=bSlp=bLost=bCap=0}
                   if(mv.stCode){
@@ -4418,7 +4484,7 @@ function bossRunTrials571(allies,K,N,seed,cfg,bImm,bConfSelf,bHurtDmg,partyHp,bu
               if(keep){bLost++;skip=true}else{bSt=0;bSlp=0;bLost=0;bCap=0;bLockCd=3}}
             else if(bSt===5){bBit++;ebCur571[0]=cursor;if(bossU32_571()<1073741824)skip=true;cursor=ebCur571[0]}
           }
-          if(!skip&&bCnf>0){if(--bCnf>0){ebCur571[0]=cursor;const u=bossU32_571();cursor=ebCur571[0];if(u<1417339208){calm=0;bHp-=bConfSelf;if(bHp<=0){bHp=0;won=1;break}skip=true}}}
+          if(!skip&&bCnf>0){if(--bCnf>0){ebCur571[0]=cursor;const u=bossU32_571();cursor=ebCur571[0];if(u<1417339208){calm=0;bHp=Math.max(limit,bHp-bConfSelf);if(bHp<=0){won=1;break}skip=true}}}
           if(!skip&&bHp>0&&aliveN>0){
             if(listed!==aliveN){listed=0;for(let i=0;i<K;i++)if(aHp[i]>0)aliveIdx[listed++]=i}
             const nAl=listed;
@@ -4484,7 +4550,16 @@ function bossRunTrials571(allies,K,N,seed,cfg,bImm,bConfSelf,bHurtDmg,partyHp,bu
           }
           if(bSt!==0&&bHp>0){
             if(bSt===5){if(bBit>=(bCap>0?bCap:3)){bSt=0;bBit=0;bCap=0}}
-            else if(bSt===1||bSt===2){calm=0;bHp-=bHurtDmg;if(bHp<=0){bHp=0;won=1;break}if(++bBit>=4){bSt=0;bBit=0}}}}}
+            else if(bSt===1||bSt===2){calm=0;bHp=Math.max(limit,bHp-bHurtDmg);if(bHp<=0){won=1;break}if(++bBit>=4){bSt=0;bBit=0}}
+          }
+        }
+        // The original face takes the hit AND counters. The next action,
+        // even in this same turn, sees the new Judgment and immunities.
+        if(limit&&bHp<=limit){
+          const next=faces[order[++phase]];
+          allies=next.allies;bImm=next.imm;burstPool=next.pool;limit=cfg.limits[phase];
+        }
+      }
       if(bHp>0&&aliveN>0){
         if(bLockCd>0)bLockCd--;
         if(++calm>8||turn>200){
@@ -4523,11 +4598,44 @@ function bossPart590(m,sh){
   bossParts590.set(m,{id,lv,rk,s,bonus,taste,mult,ban,key});
   return key;
 }
+// Adventure evaluates only the first Arceus, independently of the
+// auto-switch preference. The party entered already, so its aura stays put.
+function bossFace736(m,sh,cfg){
+  const faces=sh.god736?.faces;
+  if(!faces?.length||dailyGuest505(m)||m.godAway736)return m;
+  const same=x=>String(x.u)===String(m.u);
+  const own=faces.find(same);
+  if(!own||!!own.s!==!!m.s)return m;
+  const candidates=faces.filter(x=>!same(x)&&!!x.s===!!m.s&&!!x.link89===!!own.link89&&
+    !x.godAway736&&D.bloc.sp[x.i]);
+  if(!candidates.length)return m;
+  const score=x=>{
+    const a=compileAlly(x,sh,cfg);
+    const at=(mv,src,dst,ty,lv,goal)=>{
+      if(!mv.pow||!mv.eff)return 0;
+      const power=mv.conditional736?.dyn===9?20:mv.pow;
+      const base=(2*lv/5+2)*power*(mv.phys?src.atk:src.spa)/Math.max(1,mv.phys?dst.def:dst.spd)/50+2;
+      const boost=mv.tl?1:(ty.includes(mv.type)?1.5:1)*wxMult(cfg.wx??cfg.weather,cfg.night,mv.type,cfg.raidTypes);
+      return Math.max(1,Math.floor(base*boost*mv.eff*ugGaps[100+lv-goal]*.925))*mv.acc/100;
+    };
+    return switchRatio736(a.maxHp,cfg.bMaxHp,
+      at(a.aBest[0],a.aStats,cfg.bStats,a.aTy,a.lv,cfg.bLv),
+      at(a.bBest[0],cfg.bStats,a.aStats,cfg.bTy,cfg.bLv,a.lv));
+  };
+  return pickGod736(m,m,candidates,score);
+}
 function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false){
   if(C.tick)C.tick();
   const bi=C.bossIdx(bid);if(!team||!team.length)return {win:0,dealt:0};
   const shx=typeof sh?.bonus==='function'?sh:(sh&&typeof sh==='object'?{...sh,bonus:EMPTY_SH.bonus}:EMPTY_SH);
   const cfg=bossModeCfg(bid,bi,team,opt,shx);
+  if(client640&&bid!==493&&shx.god736?.faces?.length){
+    const slot=team.findIndex(m=>isArceus736(m.i)&&!dailyGuest505(m));
+    if(slot>=0){
+      const selected=bossFace736(team[slot],shx,cfg);
+      if(selected!==team[slot]){team=team.slice();team[slot]=selected}
+    }
+  }
   const normPwr=cfg.normPwr??cfg.pwr;
   const N=Math.max(1,Math.min(n||SIMN,ENG_MAX_N));
   const K=team.length;
@@ -4626,6 +4734,11 @@ function engBossWin(bid,team,sh,n=SIMN,opt=null,floorWin=null,zc=3.5,sure=false)
   for(let i=1;i<=K;i++)if(speeds[initiative[i-1]]-speeds[initiative[i]]<=.0001){distinct=false;break}
 
   const state={wins:prefix?prefix.wins:0,dealtSum:prefix?prefix.dealtSum:0,ran:prefix?prefix.ran:0,totalTurns:prefix?prefix.totalTurns:0,winSteps:prefix?.winSteps||0,cursor:prefix?prefix.cursor:seed|0,parts,cut:false};
+  if(cfg.faces)state.faces=cfg.faces.map((face,i)=>{
+    if(!i)return {allies,imm:bImm,pool:burstPool};
+    const row=simTeam.map(m=>compileAlly(m,shx,face));
+    return {allies:row,imm:statusMask455(face.bTy),pool:buildBossBurstPool(face,row)};
+  });
   bossRunTrials571(allies,K,N,seed,cfg,bImm,bConfSelf,bHurtDmg,partyHp,burstPool,initiative,distinct,damage,checks,floorWin,zc,raidKey,!timed&&!damage&&N>64?subKey:null,state);
   if(state.cut){if(cutMemo.size>=BOSS_MEMO_MAX)cutMemo.delete(cutMemo.values().next().value);cutMemo.add(cutKey);return {win:-1,dealt:0,cut:true}}
   const {wins,dealtSum,ran,totalTurns,winSteps,cursor}=state;
@@ -4666,7 +4779,14 @@ C.dailyStrength472=(m,bid,sh)=>{
   return u?u.off*Math.min(1,u.def):0;
 };
 C.bossWin=(bid,team,sh,n,opt,floorWin,zc,sure)=>{const id=+bid;
-  const rule=opt?.daily472?C.BOSSRULE.daily:LZT[id]?.mg||zoneMode().get(C.bossIdx(id))?.tier?C.BOSSRULE.elite:C.BOSSRULE.plain;
+  const rule=opt?.daily472?C.BOSSRULE.daily:LZT[id]?.mg||zoneMode().get(zoneIndex736(id))?.tier?C.BOSSRULE.elite:C.BOSSRULE.plain;
+  if(client640&&team?.length){
+    if(id===493){
+      const reason=C.worldIssue736(id,zoneMode().get(zoneIndex736(id))?.tier,team);
+      if(reason)return {invalid:true,win:0,dealt:0,reason};
+    }
+    if(team.some(m=>m.godAway736))return {invalid:true,win:0,dealt:0,reason:'同色阿尔宙斯正在地下派遣'};
+  }
   if(!team?.length||team.length>6||!C.teamLegal(opt?.daily472?team.filter(m=>!m.npc):team,rule))return {invalid:true,win:0,dealt:0};
   if(canEngSim(id)&&team&&team.length&&team.every(m=>D.bloc.sp[m.i]))return engBossWin(id,team,sh,n,opt,floorWin,zc,sure);
   if(D.bloc||D.moves)return {invalid:true,reason:'missing-combat-data'};
@@ -4938,7 +5058,7 @@ function runSkillAudit496(spec,sh,id,bi,isDaily){
     const choices=[],active=[],open=[],general=[],restore=[],status=[];
     const damage=team.map((m,i)=>{
       if(isGuest(m,i)||m.i===132)return new Set();
-      const lv=Math.max(1,Math.min(100,+m.l||1)),plan=G.PCP.plan98(m),banned=new Set(m.b||[]);
+      const lv=Math.max(1,Math.min(100,+m.l||1)),plan=G.PCP.plan98(m,client640),banned=new Set(m.b||[]);
       if(!plan)throw Error('缺少招式表');
       const hit=new Set(engLearnOf(m.i,lv,null).filter(([l,mv])=>l<=lv&&mv[3]>0&&!mv[5]).map(([,mv])=>mv[0]));
       if(!hit.size)return hit;
@@ -5613,7 +5733,7 @@ C.bossPlan=(bid,mons,sh,size=6,rule={},g0=null,quickProbe583=false,current647=nu
   let best=C.bossWin(id,team,sh,HILL_N);
   const sp=D.species.sp,base=x=>(sp[x]&&sp[x].b)||x,bb=base(id);
   const useEng=canEngSim(id);const HILL_CAND=useEng?12:24;
-  const pool0=mons.filter(m=>m.i!==id&&base(m.i)!==bb&&(useEng?D.bloc.sp[m.i]:D.boss.cand[m.i]));
+  const pool0=mons.filter(m=>!m.godAway736&&m.i!==id&&base(m.i)!==bb&&(useEng?D.bloc.sp[m.i]:D.boss.cand[m.i]));
   // Multi-role candidate pool: value + raw DPS + durable bulk + status setters
   const byK=new Map();
   for(const m of pool0){

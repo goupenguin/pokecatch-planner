@@ -226,7 +226,16 @@ function snapBoxHash(snap,c){
   }
   return c.boxHash;
 }
+// A persistent worker can see several clients. Keep combat inputs in its
+// memo and the page's cache keys without including battle counters or XP.
+J.usesWorld736=job=>+(job.goal?.startsWith('boss:')?job.goal.slice(5):job.bid)===493;
+function rulesVersion736(job,snap,ver){
+  if(!snap?.client640||J.usesUgRoster(job))return ver; // UG stamps include these inputs.
+  const w=J.usesWorld736(job)&&snap.world736;
+  return ver+'|640|'+(snap.god736?.bonus||0)+(w?'|'+JSON.stringify([w.n,!!w.second,w.type,w.types,w.hpx]):'');
+}
 J.keyOf=(job,snap,SH,ver,roster,batch={})=>{
+  ver=rulesVersion736(job,snap,ver);
   const stage=C().bossStage(J.tagOf(job),snap);
   if(stage)ver+='|stage:'+stage;
   if(job.k==='ugPicker'&&job.lend440?.priorityFriends){
@@ -2204,7 +2213,7 @@ function compareLend440(job,snap,roster,c,sh,rule){
         // Composite shop prices still include expected item values.
         const {geo,totals252:t}=draw;
         ev={...ev,...t,geode0:geo[0],geode1:geo[1],geode2:geo[2],geode3:geo[3],geode4:geo[4],
-          value:ev.value+(t.money-ev.money)+10000*(t.fossil-ev.fossil)};
+          value:ev.value+(t.money-ev.money)};
       }
       known689.set(key,row={ev,draw,tiers:[]});
     }
@@ -3143,6 +3152,7 @@ function roster212(snap,cache){
   return cache.roster;
 }
 J.run=(job,snap,ver,cache)=>{DL=0;partial176=false;
+  ver=rulesVersion736(job,snap,ver);
   const frameCache=cache?.snapshot===snap&&snap?cache:null;
   const roster=J.usesUgRoster(job)?roster212(snap,frameCache):null;
   const stage=C().bossStage(J.tagOf(job),snap);

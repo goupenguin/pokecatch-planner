@@ -648,7 +648,7 @@ function forecast426(container,memory){
     if(session?.items&&typeof PCP.pushItemEconomy570==='function'){
       for(const [ik,cnt] of Object.entries(session.items)){
         const n=Number.isSafeInteger(cnt)&&cnt>0?cnt:0;
-        if(n)itemMoney570+=PCP.pushItemEconomy570(ik).sellMoney*n;
+        if(n)itemMoney570+=PCP.pushItemEconomy570(ik,snap).sellMoney*n;
       }
     }
     const itemEqCoins570=PCP.COIN_MONEY_EV570?itemMoney570/PCP.COIN_MONEY_EV570:0;

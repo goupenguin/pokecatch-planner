@@ -22,10 +22,12 @@ onmessage=async e=>{const m=e.data;if(!m)return;
     return;
   }
   if(m.t!=='run')return;try{const deadline=Math.min(Date.now()+28000,m.deadline||Infinity),snap=m.snap;if(!snap||!Array.isArray(snap.mons))throw new Error('nosnap');
+  // Graduation and training exit early. Select their rules before any table is loaded.
+  PCB.useClient736?.(snap);PCF.useClient736?.(snap);
+  if(m.invest||m.graduate403||m.taste680)PCC.setTiers?.(null,undefined,snap);
   if(m.taste680){
     if(!self.PCP)importScripts((self.__PCP_BASE||'')+'core.js');
     await ensure(m.base);
-    PCB.useClient736?.(snap);PCF.useClient736?.(snap);
     const {uid,builds,mode,day,bloc}=m,match=u=>String(u)===String(uid);
     const selected=snap.mons.find(x=>match(x.u));
     if(!selected||day!==PCP.ugDate()||!builds?.length||builds.length>4)throw Error('invalid taste comparison');
@@ -176,7 +178,6 @@ onmessage=async e=>{const m=e.data;if(!m)return;
     postMessage({t:'done',res});return;
   }
   await ensure(m.base);
-  PCB.useClient736?.(snap);PCF.useClient736?.(snap);
   const SH=PCC.shinyCtx(snap),shb=x=>SH.bonus(x)||0,t0=Date.now();let res;
   const taste=['atk','def','spa','spd','spe','all'].includes(m.taste)?m.taste:'atk';
   const today=PCF.today(),attempt=snap.bloc?.played===today?Math.min(2,(snap.bloc.runs??1)+1):1;

@@ -82,21 +82,81 @@ for(const id of builds){
  }
  assert(changes>0&&turns>0);
  const runRoster=ids.concat([150,382,486,716,157,143,289,184,660,308,130,94,6,445]);
- for(const auto of [true,false])for(const seed of [3,19]){
-   const s=data(a,runRoster,auto);
-   const input={...snap,mons:s.mons.map(m=>({u:m.uid,i:m.id,l:m.level,r:m.rank,s:m.shiny,w:'box'})),
-     seed:s.trainer,autoSwitch:auto,towerInput:{chapter:83,unlocked:100},dexShiny:[]};
-   const expected=a.Game.sandbox(s,()=>{
+ const nativeRun=(s,seed)=>a.Game.sandbox(s,()=>{
      assert(a.Adventure.startTower(true));next=dice(seed);a.Game.setDice(next);
      try{for(let j=0;j<10000&&s.adv.tower;j++){
        for(const ev of a.Adventure.tick())if(ev.type==='towerEnd')return [ev.floor,j+1];
      }}finally{a.Game.setDice(null)}
      throw Error('incomplete tower run');
    });
+ // Replay the automatic switching fixture with real shiny dex and taste effects.
+ const lineup=[10,13,150,384,382,383],sample={...snap,lastTick:Date.parse('2026-12-30T12:00Z'),dexShiny:[],
+   seed:{id:7,since:1},autoSwitch:false,tower:{bestFloor:55,bestWeek:week,paid:{[week]:55}},
+   mons:lineup.map((i,j)=>({u:j+1,i,l:100,r:5,s:j%2,w:'box',x:0,taste:{up:{spa:12},h:'atk'}}))};
+ a.Game.setClock(sample.lastTick);
+ const pairs=[false,true].map(auto=>Array.from({length:11},(_,i)=>{
+   const s=data(a,lineup,auto);
+   s.trainer=sample.seed;s.lastTick=sample.lastTick;
+   s.mons.forEach((m,j)=>{
+     Object.assign(m,{uid:j+1,taste:sample.mons[j].taste,shiny:!!(j%2)});
+     if(m.shiny)s.dex[m.id]={caught:1,shiny:true};
+   });
+   s.team=s.mons.map(m=>m.uid);a.Game.S.dex=s.dex;
+   s.adv.chapter=0;s.adv.unlocked=a.STORY.CHAPTERS.length;
+   return nativeRun(s,i+1)[0];
+ }));
+ assert.deepEqual(PCT.compare184(sample,week,null,Infinity,null,null,true).pairedFloors,pairs,'automatic switching');
+ a.Game.setClock(lastTick);
+ for(const auto of [true,false])for(const seed of [3,19]){
+   const s=data(a,runRoster,auto);
+   const input={...snap,mons:s.mons.map(m=>({u:m.uid,i:m.id,l:m.level,r:m.rank,s:m.shiny,w:'box'})),
+     seed:s.trainer,autoSwitch:auto,towerInput:{chapter:83,unlocked:100},dexShiny:[]};
+   const expected=nativeRun(s,seed);
    const traced=PCT.run(input,week,seed,()=>{}),fast=PCT.run(input,week,seed);
    assert.deepEqual([traced.floor,traced.actions],expected,'trace '+id+' '+seed+' '+auto);
    assert.deepEqual([fast.floor,fast.actions],expected,'fast '+id+' '+seed+' '+auto);
+   if(modern&&auto){
+     // These lower-level forms lose the family slot to the first member.
+     // A max-level search must keep their forms and all owned R5 bonuses.
+     const quick=PCT.quick736({...input,mons:input.mons.map((m,i)=>i&&i<18?{...m,l:70}:m)});
+     assert.equal(quick.mons.length,input.mons.length-17);
+     assert.deepEqual(quick.towerForms736,ids);
+     const restricted=PCT.run(quick,week,seed);
+     assert.deepEqual([restricted.floor,restricted.actions],expected,'limited roster + mastered forms');
+   }
    console.log('run',id,seed,auto,expected);
+ }
+ if(modern)for(const [mode,floor] of [['suspended',201],['active',221]]){
+   const s=data(a,runRoster,true);
+   const saved=a.Game.sandbox(s,()=>{
+     a.Tower.newRun().floor=floor;
+     if(mode==='active'){
+       next=dice(17);a.Game.setDice(next);
+       try{assert(a.Adventure.startTower(true));for(let i=0;i<5;i++)a.Adventure.tick()}finally{a.Game.setDice(null)}
+     }
+     return plain(s);
+   });
+   const live=PCT.checkpoint184(saved),input=PCP.slim(saved,{client640:true});
+   assert.equal(live.mode,mode);assert.equal(live.run.floor,floor);
+   const copy=plain(live),result=PCT.compare184(input,week,live);
+   assert.deepEqual(live,copy,'resume mutated the checkpoint');
+   const replay=(enabled,seed)=>{
+     const state=structuredClone(saved);state.autoSwitch=enabled;
+     return a.Game.sandbox(state,()=>{
+       const run=state.tower.run;
+       // Drop the native selector's previous UID index before loading each independent save.
+       a.Tower.newRun();state.tower.run=run;
+       if(mode==='active')a.Tower.resume();else assert(a.Adventure.startTower(true));
+       next=dice(seed);a.Game.setDice(next);
+       try{for(let j=0;j<10000&&state.adv.tower;j++){
+         for(const ev of a.Adventure.tick())if(ev.type==='towerEnd')return ev.floor;
+       }}finally{a.Game.setDice(null)}
+       throw Error('incomplete tower resume');
+     });
+   };
+   const expected=[true,false].map(enabled=>Array.from({length:11},(_,i)=>replay(enabled,i+1)));
+   assert.deepEqual(result.pairedFloors,expected,'tower resume '+mode);
+   console.log('PASS 22 resumes',mode,floor);
  }
  const old=PCT.signature({...snap,client640:false});
  assert.notEqual(PCT.signature({...snap,client640:true}),old);

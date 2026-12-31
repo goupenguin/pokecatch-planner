@@ -36,6 +36,8 @@ function select(state){
   }
   return picked.sort((left,right)=>right.power-left.power||left.index-right.index);
 }
+// The legacy packaged candy mode loads its own Game implementation.
+const isGod736=Game.isArceus||((id)=>id===493||id>=49301&&id<=49317);
 function prepare(input){
   const modern=input.client640===true;
   if(giantEngine.client640!==modern){
@@ -43,12 +45,12 @@ function prepare(input){
     self.PCPCombatCore569?.applyMoves736?.(giantEngine);
   }
   const list=input.mons.slice();
-  if(modern&&input.mode!=='candy'&&input.faces736?.length&&list.some(m=>Game.isArceus(m.i))){
+  if(modern&&input.mode!=='candy'&&input.faces736?.length&&list.some(m=>isGod736(m.i))){
     const seen=new Set(list.map(m=>m.u));
     for(const face of input.faces736)if(!seen.has(face.u))list.push(face);
   }
   const mons=list.map(mon=>({uid:mon.u,id:mon.i,level:input.mode==="candy"?Math.min(100,mon.l):mon.l,xp:mon.x,rank:mon.r,shiny:!!mon.s,taste:mon.taste,ban:mon.b,fav:mon.fav,
-    ...(modern&&Game.isArceus(mon.i)&&!String(mon.u).startsWith('f:')?{god736:mon.god736??input.god736??0}:{})}));
+    ...(modern&&isGod736(mon.i)&&!String(mon.u).startsWith('f:')?{god736:mon.god736??input.god736??0}:{})}));
   const state=Object.assign(Game.freshState(),{mons,road:input.team,team:input.team,trainer:input.seed,wildN:input.wildN,autoSwitch:input.autoSwitch,buffs:input.buffs,items:input.items});
   const {stones,gifts,townAt,townAny}=input.giantContext||{};
   state.stonesFound=stones||{};

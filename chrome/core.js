@@ -283,18 +283,15 @@ function pensionState734(S){
 }
 const isGod736=id=>+id===493||(+id>=49301&&+id<=49317);
 const godRows736=new WeakMap();
-function godState736(s,mons){
-  let rows=godRows736.get(mons);
-  if(!rows){
-    rows=[];
-    for(let i=0;i<mons.length;i++)if(isGod736(mons[i].i)&&!String(mons[i].u).startsWith('f:'))rows.push(i);
-    godRows736.set(mons,rows);
-  }
+function godState736(mons,rows,s){
+  godRows736.set(mons,rows);
   if(!rows.length)return;
-  const full=new Set(),away=new Set(),faces=[];
+  const full=new Set(),normal=new Set(),away=new Set(),faces=[];
+  for(const sl of s.under?.slots||[])for(const m of sl?.mons||[])if(m?.lent&&isGod736(m.id))away.add(!!m.shiny);
   for(const i of rows){
     const m=mons[i];
     if(m.r>=5)full.add(m.i);
+    if(!m.s)normal.add(m.i);
     if(m.w.startsWith('under'))away.add(!!m.s);
   }
   const count=full.size,bonus=count>=18?.20:count*.01;
@@ -304,26 +301,56 @@ function godState736(s,mons){
       m=mons[i]={...m,god736:bonus};
       if(away.has(!!m.s))m.godAway736=true;else delete m.godAway736;
     }
-    if(m.w==='box'&&!m.godAway736&&(!s.link||!!m.link89===(s.link.side!=='from')))faces.push(m);
+    if((m.w==='box'||m.w==='candy')&&!m.godAway736)faces.push(m);
   }
-  return {count,bonus,faces};
+  return {count,bonus,faces,mastered:[...full],normal:normal.size};
 }
-function worldState736(s,state){
-  const f=s.wb?.fight,b=s.adv?.battle?.enemies?.[0],sec=state?.second;
-  if(!f&&!sec&&!b?.trio&&!state?.phase)return;
-  const src=sec||f||{},valid=t=>t==='normal'||PLATE_TYPES252.includes(t);
+// The game's world event resets at 18:00 in Paris. Subtracting a fixed
+// number of hours from UTC would misclassify the two DST weekends.
+let wbClock736;
+function wbDay736(at){
+  wbClock736??=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Paris',hour:'2-digit',hourCycle:'h23'});
+  return wDayParis(at)-Number(+wbClock736.format(at)<18);
+}
+function worldState736(s,cache,now=Date.now()){
+  const wb=s.wb||{},f=wb.fight,b=s.adv?.battle?.enemies?.[0];
+  const first=Number(cache?.first||f?.first);
+  if(!f&&!b?.trio&&!first&&!cache?.phase)return;
+  const days=first>0&&first<864e13?wbDay736(now)-wbDay736(first):null;
+  const n=days!=null?Math.max(0,1+Math.floor(days/7)):+(cache?.n||f?.n)||0;
+  const day=days==null?+cache?.day||0:(days+7)%7;
+  const edition=cache?.ed?.n===n?cache.ed:cache?.phase?cache:null;
+  const saved=f?.n===n?f:null,fallAt=+(edition||saved)?.fallAt||0;
+  const sec=edition?.s2||edition?.second||(!edition&&saved?.s2?{...saved,fallAt:saved.s2}:null);
+  const second=!!(sec?.fallAt&&sec.fallAt<=now);
+  const captureEnd=fallAt?fallAt+(second?2:1)*864e5:0;
+  const stage=!n?'calm':fallAt&&now>=fallAt?(now<captureEnd?'capture':'over'):day<3?'shield':'gone';
+  const two=stage==='capture'&&!!sec&&!second;
+  const valid=t=>t==='normal'||PLATE_TYPES252.includes(t);
   const trio=v=>Array.isArray(v)&&v.length===3?v.map(t=>valid(t)?t:null):null;
-  const types=trio(src.types),live=trio(b?.trio);
-  const hpx=Array.isArray(src.hpx)&&src.hpx.length===4&&src.hpx.every(v=>Number.isFinite(v)&&v>0)?src.hpx.slice():null;
-  return {types,hpx,live,phase:live?Math.max(0,Math.min(2,b.ph|0)):0,type:valid(src.type)?src.type:types?.[0]||null,
-    n:+(state?.n||f?.n)||0,day:+state?.day||0,first:+(state?.first||f?.first)||0,second:!!(sec?.fallAt||!state&&f?.s2),
-    two:!!(sec&&!sec.fallAt),stage:state?.phase||'',fallAt:+(state?.fallAt||f?.fallAt)||0};
+  const live=Array.isArray(b?.trio)&&b.trio.length===3&&b.trio.every(isGod736)?
+    b.trio.map(i=>+i===493?'normal':PLATE_TYPES252[i-49301]):null;
+  const types=trio(sec?.types)||live,h=sec?.hpx;
+  const hpx=Array.isArray(h)&&h.length>=2&&h.length<=4&&h.every(v=>Number.isFinite(v)&&v>0)?h.slice():null;
+  const left=Math.max(0,(+sec?.hp||0)-Math.max(0,+sec?.dealt||0));
+  const bar=sec?.hp?Math.min(2,3-Math.ceil(left/(sec.hp/3))):0;
+  const type=types?.[two?bar:0]||types?.filter(Boolean).at(-1)||(valid(sec?.type)?sec.type:null);
+  const counter=two?wb.s2:wb,active=stage==='shield'||two;
+  const fresh=active&&counter?.ed===n&&counter.day===day;
+  const used=fresh?Object.keys(counter.used||{}).filter(u=>counter.used[u]):[];
+  const boost=two?1:+edition?.boost?.[day]||1;
+  return {types,hpx,live,phase:live?Math.max(0,Math.min(2,b.ph|0)):0,type,
+    n,day,first:first||0,second,two,stage,fallAt,captureEnd,used,boost,
+    left:active?Math.max(0,3-(fresh?+counter.n||0:0)):0,caught:!!n&&wb.caught===n};
 }
 function slim(raw,meta,reuse174=null){
   const S=unpack(raw)||{},changed639=reuse174?.changed639;
   const pen734=pensionState734(S);
   const client640=meta?.client640??(G.PCP.client640?.()??!!(pen734||S.wb?.fight?.types||S.megaRaid?.pick||Number.isFinite(S.bossN)));
   const mons=reuse174?.mons||(changed639?reuse174.rows.slice():[]);
+  const existing736=client640&&godRows736.get(reuse174?.mons||reuse174?.rows);
+  const gods=client640?(reuse174?.mons?existing736:changed639&&existing736?
+    existing736.filter(i=>!changed639.includes(i)):[]):null;
   const posted214=S.worldOuts?.length||S.tradeOut?currentOffers214(S):[];
   const linkTo=S.link?.to||null;
   if(!reuse174?.mons){
@@ -353,6 +380,7 @@ function slim(raw,meta,reuse174=null){
     if(!m.shiny&&!m.ot&&!m.lent&&Number.isSafeInteger(m.wk))mon.normalWk=m.wk;
     if(m.reg&&(where!=='pension'||linkTo))mon.towerRegion=m.reg;
     if(where!=='pension'&&m.ban?.length>40)mon.towerBan=m.ban.slice();
+    if(gods&&isGod736(mon.i)&&!m.lent&&!String(mon.u).startsWith('f:'))gods.push(index??mons.length);
     if(index===undefined)mons.push(mon);else mons[index]=mon;
   };
   const crMons=S.candy?.run?.mons;
@@ -371,7 +399,10 @@ function slim(raw,meta,reuse174=null){
     const old=reuse174?.old,rows=reuse174?.rows;
     for(let i=0;i<sMons.length;i++){
       const m=sMons[i];
-      if(old&&m===old[i]&&m?.uid&&rows[i]?.u===m.uid)mons.push(rows[i]);
+      if(old&&m===old[i]&&m?.uid&&rows[i]?.u===m.uid){
+        if(gods&&isGod736(m.id)&&!m.lent&&!String(m.uid).startsWith('f:'))gods.push(mons.length);
+        mons.push(rows[i]);
+      }
       else add(m,candyAway&&candyAway.has(String(m.uid))?'candy':'box');
     }
   }
@@ -383,7 +414,8 @@ function slim(raw,meta,reuse174=null){
   if(uSlots?.length)for(let j=0;j<uSlots.length;j++){const sm=uSlots[j]?.mons;if(sm?.length)for(let k=0;k<sm.length;k++)if(!sm[k]?.lent)add(sm[k],'under'+j)}
   }
   }
-  const god736=client640?godState736(S,mons):null;
+  if(gods&&changed639)gods.sort((a,b)=>a-b);
+  const god736=gods?godState736(mons,gods,S):null;
   const {dexShiny,dexCaught,dexLost,dexHere,dexNormal}=reuse174?.dex||wildDex(S);
   const mega={ready:{g:{},s:{}},g:{},s:{},n:{},q:{},r:{}};
   const sMega=S.mega;
@@ -473,7 +505,7 @@ function slim(raw,meta,reuse174=null){
   const readAt=Date.now(),todayDay=ugDate(readAt),hour=Number.isInteger(meta?.pageHour221)&&meta.pageHour221>=0&&meta.pageHour221<24?meta.pageHour221:new Date(readAt).getHours();
   const bossNight=(hour>=20||hour<8)&&!(S.adv?.chapter===0&&!S.adv?.unlocked);
   const bossWeather=zoneWeather(S.adv?.zone?.back??S.adv?.chapter??0,readAt,bossNight,S.roam);
-  return {v:1,...(client640?{client640:true,bossN:Math.max(0,Math.floor(+S.bossN||0)),world736:worldState736(S),...(god736?{god736}:{})}:{}),capture505:captureSettings505(S),patternZone:patternZone508(S),huntCapture:S.adv?.capture?.on!==false&&S.adv?.capture?.shiny!==false,towerInput:{chapter:S.adv?.chapter??0,unlocked:S.adv?.unlocked??0,to:S.link?.to||null},autoSwitch:S.autoSwitch!==false,readAt,bossNight,bossWeather,money:Number.isFinite(+S.money)?+S.money:null,lastTick:S.lastTick||null,savedAt435:validTime435(S.updatedAt),device:(meta&&meta.device)||'',mons,dexShiny,dexCaught,dexLost,dexHere,dexNormal,linkSide:(S.link&&S.link.side)||null,travelTo:Array.isArray(S.travel?.to)?S.travel.to.slice():[],roam:wildRoamSlim(S.roam,S.adv,S.buffs,S.link?.side),mega,battles,wildN,items,
+  return {v:1,...(client640?{client640:true,bossN:Math.max(0,Math.floor(+S.bossN||0)),world736:worldState736(S,meta?.worldCache736,readAt),...(god736?{god736}:{})}:{}),capture505:captureSettings505(S),patternZone:patternZone508(S),huntCapture:S.adv?.capture?.on!==false&&S.adv?.capture?.shiny!==false,towerInput:{chapter:S.adv?.chapter??0,unlocked:S.adv?.unlocked??0,to:S.link?.to||null},autoSwitch:S.autoSwitch!==false,readAt,bossNight,bossWeather,money:Number.isFinite(+S.money)?+S.money:null,lastTick:S.lastTick||null,savedAt435:validTime435(S.updatedAt),device:(meta&&meta.device)||'',mons,dexShiny,dexCaught,dexLost,dexHere,dexNormal,linkSide:(S.link&&S.link.side)||null,travelTo:Array.isArray(S.travel?.to)?S.travel.to.slice():[],roam:wildRoamSlim(S.roam,S.adv,S.buffs,S.link?.side),mega,battles,wildN,items,
     giantContext:{gifts:S.adv?.gifts||{},stones:S.stonesFound||{},townAt:S.adv?.townAt,townAny:S.adv?.townAny,keepDup:S.keepDup,buddyKo:S.buddy?.ko||0},
     ...((S.worldOuts?.length||S.tradeOut)?{tradeDeadlines214:posted214.map(o=>Math.round(+o.expires)).filter(t=>Number.isSafeInteger(t)&&t>0).sort((a,b)=>a-b)}:{}),
     trade107:{wishes:(Array.isArray(S.tradeWish)?S.tradeWish:[]).filter(w=>w&&Number.isInteger(w.id)).map(w=>({id:w.id,shiny:!!w.shiny})),
@@ -520,7 +552,7 @@ function slim(raw,meta,reuse174=null){
     legTries:Object.fromEntries(Object.entries(S.legTries||{}).filter(([k,v])=>/^\d+$/.test(k)&&Number.isFinite(+v)&&+v>=0).map(([k,v])=>[k,Math.floor(+v)])),
     ...(S.megaRaid?.pick&&/^\d{4}-\d\d-\d\d$/.test(S.megaRaid.pick.w)&&G.PCP.megaIds417.includes(S.megaRaid.pick.id)?
       {megaPick640:{w:S.megaRaid.pick.w,id:S.megaRaid.pick.id}}:{}),
-    badges:S.adv&&S.adv.badges?Object.keys(S.adv.badges).length:null,cur,elite:(S.elite&&typeof S.elite==='object')?Object.fromEntries(Object.entries(S.elite).filter(([k,v])=>v&&typeof v==='object').map(([k,v])=>[k,{mcCaught:!!v.mc?.caught||v.got?.[1]==='capture',...(v.mc?{mcTries:Math.max(0,Math.floor(+v.mc.tries||0))}:{}),t:Math.max(0,Math.min(5,+((v.r&&typeof v.r==='object')?v.r.t:v.t)||0)),cx:v.cx&&typeof v.cx==='object'?{tries:Math.max(0,Math.floor(+v.cx.tries||0)),won:!!v.cx.won,caught:!!v.cx.caught}:null}])):null,bloc:S.bloc&&typeof S.bloc==='object'?{runs:S.bloc.runs??null,ignoreLock:!!S.bloc.ignoreLock,played:typeof S.bloc.played==='string'?S.bloc.played:null,best:Number.isFinite(+S.bloc.best)?+S.bloc.best:null,last:S.bloc.last&&typeof S.bloc.last==='object'?{day:S.bloc.last.day||null,boss:+S.bloc.last.boss||null,taste:S.bloc.last.taste||null,step:+S.bloc.last.step||0,
+    badges:S.adv&&S.adv.badges?Object.keys(S.adv.badges).length:null,cur,elite:(S.elite&&typeof S.elite==='object')?Object.fromEntries(Object.entries(S.elite).filter(([k,v])=>v&&typeof v==='object').map(([k,v])=>[k,{...(client640&&isGod736(k)&&Number.isSafeInteger(v.ed)?{ed:v.ed}:{}),mcCaught:!!v.mc?.caught||v.got?.[1]==='capture',...(v.mc?{mcTries:Math.max(0,Math.floor(+v.mc.tries||0))}:{}),t:Math.max(0,Math.min(5,+((v.r&&typeof v.r==='object')?v.r.t:v.t)||0)),cx:v.cx&&typeof v.cx==='object'?{...(client640&&isGod736(k)&&Number.isSafeInteger(v.cx.ed)?{ed:v.cx.ed}:{}),tries:Math.max(0,Math.floor(+v.cx.tries||0)),won:!!v.cx.won,caught:!!v.cx.caught}:null}])):null,bloc:S.bloc&&typeof S.bloc==='object'?{runs:S.bloc.runs??null,ignoreLock:!!S.bloc.ignoreLock,played:typeof S.bloc.played==='string'?S.bloc.played:null,best:Number.isFinite(+S.bloc.best)?+S.bloc.best:null,last:S.bloc.last&&typeof S.bloc.last==='object'?{day:S.bloc.last.day||null,boss:+S.bloc.last.boss||null,taste:S.bloc.last.taste||null,step:+S.bloc.last.step||0,
       at:validTime435(S.bloc.last.at),team:Array.isArray(S.bloc.last.team)&&S.bloc.last.team.length===10?S.bloc.last.team.slice():null}:null}:null,candy:S.candy&&typeof S.candy==='object'?{runs:S.candy.runs??null,ignoreLock:!!S.candy.ignoreLock,played:typeof S.candy.played==='string'?S.candy.played:null,best:+S.candy.best||0,run:S.candy.run?{at:+S.candy.run.at||0,got:S.candy.run.got?Object.fromEntries(['exp-candy-xl','exp-candy-big','rare-candy'].map(k=>[k,Math.max(0,+S.candy.run.got[k]||0)])):null,from:+S.candy.run.from||1,day:S.candy.run.day||null,type:S.candy.run.type||null,floor:+S.candy.run.floor||0,ms:Math.max(0,Math.round(+S.candy.run.ms||0)),mons:(S.candy.run.mons||[]).map(m=>m.src).filter(x=>x!=null)}:null,last:S.candy.last&&typeof S.candy.last==='object'?{at:+S.candy.last.at||0,day:S.candy.last.day||null,type:S.candy.last.type||null,floor:+S.candy.last.floor||0,from:+S.candy.last.from||1,ms:Math.max(0,Math.round(+S.candy.last.ms||0)),got:S.candy.last.got&&typeof S.candy.last.got==='object'?Object.fromEntries(['exp-candy-xl','exp-candy-big','rare-candy'].map(k=>[k,+S.candy.last.got[k]||0])):null,team:Array.isArray(S.candy.last.team)?S.candy.last.team.map(String):[]}:null}:null,tower:S.tower&&typeof S.tower==='object'?{paid:Object.fromEntries(Object.entries(S.tower.paid||{}).filter(([key])=>/^\d{4}-\d{2}-\d{2}$/.test(key)).sort().slice(-2)),top:Math.max(0,Math.floor(+S.tower.top||0)),bestFloor:S.tower.best&&S.tower.best.week?Math.max(0,Math.floor(+S.tower.best.floor||0)):0,bestMs:S.tower.best&&Number.isFinite(+S.tower.best.ms)?Math.round(+S.tower.best.ms):null,bestWeek:S.tower.best&&S.tower.best.week||null,history:(S.tower.run?.log||S.tower.queue?.log||[]).filter(x=>Number.isInteger(x?.f)).slice(-50).map(x=>({floor:x.f,ko:x.ko?.length||0,injured:x.hp?.length||0})),bp:Math.max(0,Math.floor(+S.tower.bp||0)),runFloor:S.tower.run?Math.max(0,Math.floor(+S.tower.run.floor||0)):0}:null,casino:S.casino&&typeof S.casino==='object'?{meter160:{in:S.stats?.coinIn||0,out:S.stats?.coinOut||0,battles},ledger:csLedger(S.casino.sess?.pachi,S.casino),
       coins:slotCount481(S.items?.coin??0),sq:slotCounts484(S.casino.n),
       free:slotCount481(S.casino.free??0),bonus:slotCount481(S.casino.bonus??0),
@@ -818,6 +850,7 @@ function candyStamp150(snap,team){
   if(members.some(m=>!m||m.link89||String(m.u).startsWith('f:')||m.w&&m.w!=='box'&&m.w!=='team')||
      team.length!==6||new Set(team.map(String)).size!==6||G.PCF?.legal&&!G.PCF.legal(members))return null;
   return inputHash(JSON.stringify(['pool166',ugOwner(snap),ugDate(),ugDexLimit(snap.story),snap.dexShiny,
+    ...(snap.client640?['640',snap.god736?.bonus]:[]),
     members.map(x=>[x.u,x.i,x.l,x.r,!!x.s,battleTaste403(x.taste),x.b])]));
 }
 function candyRecent150(snap,row){
@@ -1537,7 +1570,7 @@ const lendItems440=['money','shards','rare','exp','berry','evo'];
 function ugLendPayout440(goal,ev,floor,bonus){
   const base=ugPayout161(goal,ev,floor);
   if(!bonus)return base;
-  if(goal==='value')return base+Math.max(0,base-ev.fossil*10000)*bonus/100;
+  if(goal==='value')return base*(1+bonus/100);
   return lendItems440.includes(goal)?base*(1+bonus/100):base;
 }
 // Price a whole drop once. The "legend" counter records direct drops,
@@ -1579,9 +1612,11 @@ function raidGuard106(s,day=ugDate()){
 function programKey106(file){
   return file?JSON.stringify([file.day,file.mega,file.candy,file.candyReset,file.bloc,file.bosses,file.seed,file.gift,file.preview304]):'';
 }
-function ugArceus640(m){
-  const i=m?.i;
-  return i===493||i>=49301&&i<=49317;
+function ugArceus640(m){return isGod736(m?.i)}
+function ugRuleStamp736(s){
+  if(!s?.client640&&!s?.under?.rules640)return null;
+  const g=s.god736;
+  return [s.under?.lootMask640,s.under?.megaReady,g?.bonus,g?.faces?.map(m=>[m.u,m.i,m.l,m.r,!!m.s,m.c,!!m.o,!!m.link89,m.b,battleTaste403(m.taste)])];
 }
 function ugRoster(snap,day=ugDate()){
   const under=snap?.under||{},slots=under.slots||[],mons=snap?.mons||[];
@@ -1667,14 +1702,15 @@ function ugRoster(snap,day=ugDate()){
   let supply;
   function canFill(bay){
     if(!runs)return false;
-    const a=supply??={entries:members().entries(),free:0,assigned:new Map()};
-    while(a.free+(a.assigned.get(bay)||0)<3){
+    const a=supply??={entries:members().entries(),free:0,assigned:new Map(),god:modern?new Set():null};
+    while(a.free+(a.assigned.get(bay)||0)+(a.god&&(a.god.has(null)||a.god.has(bay))?1:0)<3){
       if(!a.entries)return false;
       const next=a.entries.next();
       if(next.done){a.entries=null;return false}
       const [key,mon]=next.value,slot=reserved.get(key);
       if(restriction(mon,key,slot))continue;
-      if(slot==null)a.free++;
+      if(modern&&ugArceus640(mon))a.god.add(slot??null);
+      else if(slot==null)a.free++;
       else a.assigned.set(slot,(a.assigned.get(slot)||0)+1);
     }
     return true;
@@ -1723,7 +1759,7 @@ function ugRoster(snap,day=ugDate()){
       const nextThemes=Array.from({length:size},(_,bay)=>under.next?.[bay]||null);
       const resList=[...reserved].sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0);
       const st602=ugStart(snap);
-      signature='ug176:'+inputHash(JSON.stringify([ugOwner(snap),...(modern?['640',under.lootMask640,snap.god736?.bonus]:[]),!!G.PCP.stoneCheck(null,'',snap).block,ugGoal(snap),guard.held,snap?.zoneTeam218,ugDexLimit(snap?.story),snap?.story?.unlocked,snap?.story?.badges,snap?.travelTo,snap?.linkSide??null,day,under.day,current,Object.keys(under.used||{}).filter(u=>under.used[u]).sort(),sent,under.seq,under.seqKnown252,under.plateRemaining252,under.plateOpen,extra,ugPeak611(under),under.shown,nextThemes,
+      signature='ug176:'+inputHash(JSON.stringify([ugOwner(snap),...(modern?['640',ugRuleStamp736(snap)]:[]),!!G.PCP.stoneCheck(null,'',snap).block,ugGoal(snap),guard.held,snap?.zoneTeam218,ugDexLimit(snap?.story),snap?.story?.unlocked,snap?.story?.badges,snap?.travelTo,snap?.linkSide??null,day,under.day,current,Object.keys(under.used||{}).filter(u=>under.used[u]).sort(),sent,under.seq,under.seqKnown252,under.plateRemaining252,under.plateOpen,extra,ugPeak611(under),under.shown,nextThemes,
         slots.map((slot,i)=>[slotBays[i],slot?.theme,slot?.mons,slot?.from||1,slot?.end,slot?.rc!=null]),resList,[...candy],[...blocked],snap?.dexShiny||[],snap?.dexCaught||[],
         mons.map(mon=>[mon.u,mon.i,mon.l,mon.r,!!mon.s,mon.c,!!mon.o,mon.w,battleTaste403(mon.taste),mon.b||null,mon.sb,mon._o,!!mon.borrowed,!!mon.lent,mon.statMult]),...(st602?['st602:'+st602]:[]) ]));
     }
@@ -1733,7 +1769,7 @@ function ugRoster(snap,day=ugDate()){
     if(!baySigs560.has(bay)){
       const list=available(bay);
       const st602=ugStart(snap);
-      baySigs560.set(bay,'ugBay560:'+inputHash(JSON.stringify([ugOwner(snap),...(modern?['640',under.lootMask640,snap.god736?.bonus]:[]),!!G.PCP.stoneCheck(null,'',snap).block,ugGoal(snap),guard.held,snap?.zoneTeam218,ugDexLimit(snap?.story),snap?.story?.unlocked,snap?.story?.badges,snap?.travelTo,snap?.linkSide??null,day,under.day,current,sent,under.seq,under.seqKnown252,under.plateRemaining252,under.plateOpen,extra,ugPeak611(under),under.next?.[bay]||null,snap?.dexShiny||[],snap?.dexCaught||[],
+      baySigs560.set(bay,'ugBay560:'+inputHash(JSON.stringify([ugOwner(snap),...(modern?['640',ugRuleStamp736(snap)]:[]),!!G.PCP.stoneCheck(null,'',snap).block,ugGoal(snap),guard.held,snap?.zoneTeam218,ugDexLimit(snap?.story),snap?.story?.unlocked,snap?.story?.badges,snap?.travelTo,snap?.linkSide??null,day,under.day,current,sent,under.seq,under.seqKnown252,under.plateRemaining252,under.plateOpen,extra,ugPeak611(under),under.next?.[bay]||null,snap?.dexShiny||[],snap?.dexCaught||[],
         list.map(mon=>[mon.u,mon.i,mon.l,mon.r,!!mon.s,mon.c,!!mon.o,battleTaste403(mon.taste),mon.b||null,mon.sb,mon._o,!!mon.borrowed,!!mon.lent,mon.statMult]),...(st602?['st602:'+st602]:[])])));
     }
     return baySigs560.get(bay);
@@ -5193,13 +5229,13 @@ function tasteCompare680(fold,m,snap,plan,spawn,base,dayInfo,current){
   }
   status.textContent='点玩法试算，不会消耗糖果。';box.append(status);
 }
-const exports512={tasteCompare680,berryVisible510,berryGain510,berryStart510,berryReceipt510,huntActive,wildRoamSlim,patternZone508,normalCaught508,manualHunt506,ordinaryPlan506,ordinaryRecord506,ordinaryOverlap506,wildPreflight505,wildRescue516,wildCatcher505,wildChance505,wildShakes505,wildReason505,battleTaste403,checkedTeam403,savedCandy495,ugPeak308:r=>r?.trials308?' · 样本最高到 '+r.peak+' 层 · 到达 390 层 '+r.hits390+'/'+r.trials308+' 次':'',roamTarget222,roamStep222,ugAudit218,ugBranch218,resetAt479,ugReset479,ugDayLabel483,spotForecast2111,candyStamp150,candyRecent150,fieldMeter123,panelGate123,eventArrival,programKey106,raidGuard106,raidPriority105,shinyTier105,eventOpen104,wildRestriction,form103,stone103,raidStage103,wildGemDry,wildGemChance,wildGemStats,spotChance,raidChance,autoTargets,autoPref,setAutoPref,syncAuto,shinyOwned,huntRescue,rescueReason102,wildFamily102,encounterBest,instruments,instrumentHTML,careDefault,careTaste,careStatus95,huntWish,wildForecastEntry,wildForecast,wildSky,wildPattern,vivGroups,ugSelection201,ugStartFloors602,ugStartPref602,ugStart,ugStartSelection602,ugGoals,ugGoal,ugAmount,ugPayout161,wildProgress,raidBattle207,wildBattleSource,wildShinyEnemy,spotWindows,wildMeter,wildEta,unlockRule,huntGate,firstEvents,firstEventPlan,wildRouteAt,huntRoutes,huntIds,huntNames,huntBerry,huntCatch,huntBlock,huntMove,huntSearch,wildRegistered,wildRegionDone,lockSnapshot,wildPriority,wildSpecialNames,setWildRareIndex,rotomRoutes,rotomActive,wildGifts,SAVE_KEY,unpack,slim,validTime435,saveLabel435,saveClock435,applyClock435,ugDate,ugRoster,ugOwner,ugTeamKey,ugPair,ugSelection,ugDexLimit,eventSignature,inputHash,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildQueueOrder31,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile};
+const exports512={tasteCompare680,berryVisible510,berryGain510,berryStart510,berryReceipt510,huntActive,wildRoamSlim,patternZone508,normalCaught508,manualHunt506,ordinaryPlan506,ordinaryRecord506,ordinaryOverlap506,wildPreflight505,wildRescue516,wildCatcher505,wildChance505,wildShakes505,wildReason505,battleTaste403,checkedTeam403,savedCandy495,ugPeak308:r=>r?.trials308?' · 样本最高到 '+r.peak+' 层 · 到达 390 层 '+r.hits390+'/'+r.trials308+' 次':'',roamTarget222,roamStep222,ugAudit218,ugBranch218,resetAt479,ugReset479,ugDayLabel483,spotForecast2111,candyStamp150,candyRecent150,fieldMeter123,panelGate123,eventArrival,programKey106,raidGuard106,raidPriority105,shinyTier105,eventOpen104,wildRestriction,form103,stone103,raidStage103,wildGemDry,wildGemChance,wildGemStats,spotChance,raidChance,autoTargets,autoPref,setAutoPref,syncAuto,shinyOwned,huntRescue,rescueReason102,wildFamily102,encounterBest,instruments,instrumentHTML,careDefault,careTaste,careStatus95,huntWish,wildForecastEntry,wildForecast,wildSky,wildPattern,vivGroups,ugSelection201,ugStartFloors602,ugStartPref602,ugStart,ugStartSelection602,ugGoals,ugGoal,ugAmount,ugPayout161,wildProgress,raidBattle207,wildBattleSource,wildShinyEnemy,spotWindows,wildMeter,wildEta,unlockRule,huntGate,firstEvents,firstEventPlan,wildRouteAt,huntRoutes,huntIds,huntNames,huntBerry,huntCatch,huntBlock,huntMove,huntSearch,wildRegistered,wildRegionDone,lockSnapshot,wildPriority,wildSpecialNames,setWildRareIndex,rotomRoutes,rotomActive,wildGifts,SAVE_KEY,unpack,slim,validTime435,saveLabel435,saveClock435,applyClock435,ugDate,ugRoster,ugRuleStamp736,ugOwner,ugTeamKey,ugPair,ugSelection,ugDexLimit,eventSignature,inputHash,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildQueueOrder31,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile};
 if(G.PCP?.ugOwner&&G.PCP?.unpack&&G.PCP?.slim)Object.assign(G.PCP,exports512);
 else G.PCP=exports512;
 // Quest gifts unlock shiny trades even without a normal dex entry. Evolved
 // forms inherit the original quest when they have no separate quest record.
 G.PCP.tradeQuest736=(id,S)=>!!S.adv?.gifts?.[questById.get(id===637?636:id===612?610:id)];
-Object.assign(G.PCP,{isGod736,worldState736});
+Object.assign(G.PCP,{isGod736,worldState736,wbDay736});
 
 Object.assign(G.PCP,{sameSaveOwner702,loanTaste677,friendPage662,normalizePriorityFriends633,priorityGroups633,ugWallSeconds620,ugPeak611,tradePaidFee611,tradeCancelNote611,ugLendSave440,ugLendOffers440,ugLendPayout440,ugLendTotals689,lendOffers472,slotMembers689,syncedEventSlots560,ugResolveSlots,lowTide555,questItems,resetBox672,quickBox693,sameMonNoXp583,itemResetRules555,itemResetRows555,itemResetPlan555,wildOrdinalInfo556,wildDeadCandy561});
 G.PCP.casinoStone='通关卡洛斯后 · 密阿雷市游戏城推币机：每 3,300 次合资格投币排入中央展示位，推入有效奖槽后获得';
@@ -5721,6 +5757,37 @@ function legendCatch559(tries,mult=1,opts={}){
   return {tries:raw,eligible:true,pity,rate,q50:q50||1,q90:q90||1,mean:Math.round(mean)};
 }
 Object.assign(G.PCP,{GEM_SHARDS559,ugGemShards559,ugGemUsable559,LEGEND_PITY559,legendCatch559,legendBattles658,megaRate640,megaCapture640,megaOddsFromTries640});
+// Since 0.6.40 the serial advances on either a hit or a miss. A route
+// battle can change the time of a throw without changing its four rolls.
+let bossMemo736;
+G.PCP.bossForecast736=function(s,{mode='legend',tries=0,mult=1,rate=.01,limit=2048}={}){
+  if(!s?.client640)return null;
+  const seed=s.seed||s.trainer,n=s.bossN??0;
+  if(!seed?.id||seed.since==null||!Number.isSafeInteger(n)||n<0||!Number.isSafeInteger(n+limit)||
+     !Number.isSafeInteger(limit)||limit<1||limit>4096||!Number.isSafeInteger(tries)||tries<0||
+     !['legend','mega','fixed'].includes(mode)||!(rate>0&&rate<=1)||![1,1.25,1.5].includes(mult))return null;
+  if(mode!=='legend')mult=1;
+  const key=JSON.stringify([seed.id,seed.since,n,mode,tries,mult,rate,limit]);
+  if(key===bossMemo736?.key)return bossMemo736.value;
+  const roll=mkRoll(CS_HASH_KEY,seed.since,seed.id);
+  const odds=(t,m)=>mode==='legend'?legendRate658(t,m):mode==='mega'?megaRate640(t):rate;
+  let first=0,base=0,shakes=0;
+  for(let i=1;i<=limit&&!base;i++){
+    const chance=Math.pow(odds(tries+i-1,mult),.25);
+    let max=0,k=0;
+    for(;k<4;k++){
+      const v=roll('bosscatch',n+i,k);
+      if(v>=chance)break;
+      if(v>max)max=v;
+    }
+    if(i===1)shakes=Math.min(3,k);
+    if(k!==4)continue;
+    if(!first)first=i;
+    if(mult===1||max<Math.pow(odds(tries+i-1,1),.25))base=i;
+  }
+  const value=Object.freeze({first,base,shakes,limit,serial:n+1,rate:odds(tries,mult)});
+  bossMemo736={key,value};return value;
+};
 function csPushSkyPick(R,k,stones,mons){
   let r0=R('pushsky',k,0),kind='gem';
   if(r0<0.55)kind='gem';else if(r0<0.85)kind='stone';else kind='evo';
@@ -5816,7 +5883,14 @@ const SELL_PRICE570=Object.freeze({
   'helix-fossil':10000,'dome-fossil':10000,'old-amber':10000,'root-fossil':10000,'claw-fossil':10000,
   'skull-fossil':10000,'armor-fossil':10000,'cover-fossil':10000,'plume-fossil':10000,'jaw-fossil':10000,'sail-fossil':10000
 });
-function pushItemEconomy570(keyOrTag){
+// Only story trades are locked. The client tests dex registration, including
+// an evolved member no longer in the box, rather than "seen" or ownership.
+const tradeFossils736=Object.freeze({
+  'dome-fossil':[140,141],'helix-fossil':[138,139],'old-amber':[142],
+  'root-fossil':[345,346],'claw-fossil':[347,348],'skull-fossil':[408,409],
+  'armor-fossil':[410,411],'cover-fossil':[564,565],'plume-fossil':[566,567]
+});
+function pushItemEconomy570(keyOrTag,snap){
   const raw=String(keyOrTag||'');
   const id=raw.startsWith('it:')?raw.slice(3):raw;
   // Keep the shop price table intact but never budget the two protected candies as cash.
@@ -5831,6 +5905,16 @@ function pushItemEconomy570(keyOrTag){
     if(tier===4)return {sellMoney:0,coinEq:260,mustKeep:true,kind:'mega-gem'};
     if(tier===3)return {sellMoney:0,coinEq:180,mustKeep:true,kind:'orange-gem'};
     return {sellMoney:0,coinEq:tier===2?2:0.5,mustKeep:false,kind:'low-gem'};
+  }
+  if(snap?.client640&&Object.hasOwn(tradeFossils736,id)){
+    const [base,evolved]=tradeFossils736[id];
+    const registered=i=>snap.dex?.[i]||snap.dexCaught?.includes(i)||snap.dexLost?.includes(i)||snap.dexShiny?.includes(i);
+    // famIds only exposes evolutions whose region is open. The base
+    // registration is tested independently even in a different region.
+    const open=snap.capture505?.open||snap.travelTo||[];
+    if(!registered(base)&&!(evolved&&registered(evolved)&&
+        (base<=151||open.includes(base<=386?'hoenn':base<=493?'sinnoh':'unova'))))
+      return {sellMoney:0,coinEq:0,mustKeep:false,kind:'story-fossil'};
   }
   const sellMoney=Object.hasOwn(SELL_PRICE570,id)?SELL_PRICE570[id]:0;
   return {sellMoney,coinEq:sellMoney/COIN_MONEY_EV570,mustKeep:false,kind:sellMoney?'sellable':'other'};
@@ -6140,7 +6224,7 @@ function towerBase487(d,done){
   const info={all,families,baseOf};
   lists.set(key,info);return info;
 }
-function towerHistory174(version){return version==='0.6.351'||version==='0.6.353'||version==='0.6.354'}
+function towerHistory174(version){return version==='0.6.351'||version==='0.6.353'||version==='0.6.354'||version==='0.6.40'}
 G.PCP.towerHistory174=towerHistory174;
 function tower174(s,p,d,week,version){
   // openEgg consumes FIFO. Only catchUp appends earned milestones to the queue.
@@ -7376,7 +7460,7 @@ function audit7(s,log,now){
   return log;
 }
 const AUDITED_BUNDLES558=Object.freeze({
-  '89f6c77a6f':{ver:'0.6.40',rewards:false,odds:false,solo:false},
+  '89f6c77a6f':{ver:'0.6.40',rewards:true,odds:true,solo:false},
   'a1d85fb417':{ver:'0.6.354',rewards:true,odds:true,solo:false},
   'a8d6877e98':{ver:'0.6.353',rewards:true,odds:true,solo:false},
   'a01ad7ce1a':{ver:'0.6.351',rewards:true,odds:true,solo:false},
@@ -8116,7 +8200,11 @@ P.dailyTiles=(s,now=Date.now())=>{
     if(ready||left||!known)add('ug','ug','⛏️','地下',ready?'领'+ready:known?left:'待核',ready||!known?0:max,
       '地下通道 · 可领 '+ready+' 队 · '+(known?'还可派 '+left+' 趟':'派遣次数待同步'));
   }
-  if(s.worldLive&&badges.includes('Maître Sinnoh')){
+  if(s.world736?.n&&badges.includes('Maître Sinnoh')){
+    const w=s.world736;
+    if(w.left)add('world','raids','🌐',w.two?'二盾':'护盾',w.left,3,'阿尔宙斯 · '+(w.two?'第二面护盾':'第一面护盾')+'今天还可打 '+w.left+' 次');
+    if(w.stage==='capture'&&!w.caught&&w.captureEnd>now)add('worldCatch','raids','🌐','捕获','开放',0,'阿尔宙斯 · 距捕获结束约 '+Math.ceil((w.captureEnd-now)/60000)+' 分钟');
+  }else if(s.worldLive&&badges.includes('Maître Sinnoh')){
     worldHour201 ||= new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Paris',hour:'2-digit',hourCycle:'h23'});
     const hour=worldHour201.format(now);
     const d=(new Date(day).getUTCDay()+2-(Number(hour)<18?1:0))%7;
@@ -8856,11 +8944,11 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
  // Surplus Shiny Reverse 120m Trade Matcher + Move/Family Search Index.
  const livingCache679=new WeakMap();
  const searchCache679=new WeakMap();
- function searchHelper679(D){
+ function searchHelper679(D,modern){
    const sp=D?.species?.sp;
    if(!sp)return null;
-   const hit=searchCache679.get(sp);
-   if(hit&&hit.hasMoves===!!D?.moves?.mv&&hit.hasEvo===!!D?.evo?.from)return hit;
+   const s98=globalThis.PCP.skillsFor736(modern),hit=searchCache679.get(sp);
+   if(hit&&hit.moves===D?.moves&&hit.skills===s98&&hit.helper.hasEvo===!!D?.evo?.from)return hit.helper;
    const rules=keepRules601(D)||{roots:{},kids:{},mega:{},other:{},one:[489,17201],legend:[]};
    const famMembers=new Map(),famOrderMap=new Map();
    const rootOf=id=>{
@@ -8893,31 +8981,21 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
      const txt=ids.map(i=>sp[i]?.n||'').join(' ').toLowerCase().normalize('NFKC');
      famText.set(root,txt);
    }
-   const mvList=D?.moves?.mv||null,learnMap=D?.moves?.learn||null;
-   const s98=globalThis.PCP?.skills98||null;
-   const dictLen=Math.max(mvList?.length||0,s98?.dict?.length||0);
-   const moveDict=Array.from({length:dictLen},(_,i)=>{
-     const s=s98?.dict?.[i],m=mvList?.[i];
-     const key=String(s?.[0]||m?.[0]||'').toLowerCase();
-     const zh=String(s?.[1]||m?.[6]||key);
+   const moves=globalThis.PCPCombatCore569?.moveData736?.(D?.moves,!!s98?.client640)??D?.moves;
+   const mvList=moves?.mv,learnMap=moves?.learn;
+   const labels=(list,n)=>(list||[]).map(m=>{
+     const key=String(m[0]).toLowerCase(),zh=String(m[n]||key);
      return [key,zh,zh.toLowerCase().normalize('NFKC')];
    });
-   const getLearnArrs=id=>{
-     const out=[];
-     if(s98?.rows){
-       if(Array.isArray(s98.rows[id]?.[1]))out.push(s98.rows[id][1]);
-       else if(sp[id]?.b&&Array.isArray(s98.rows[sp[id].b]?.[1]))out.push(s98.rows[sp[id].b][1]);
-     }
-     if(learnMap){
-       if(Array.isArray(learnMap[id]))out.push(learnMap[id]);
-       else if(sp[id]?.b&&Array.isArray(learnMap[sp[id].b]))out.push(learnMap[sp[id].b]);
-     }
-     return out;
-   };
+   const skills=labels(s98?.dict,1),attacks=labels(mvList,6);
+   // Status and attack indices diverge near the end of these dictionaries.
    function matchMove(id,qNorm){
-     if(!qNorm||qNorm.length<2||!moveDict.length)return '';
-     for(const arr of getLearnArrs(id)){
-       for(let j=0;j<arr.length;j+=2){
+     if(!qNorm||qNorm.length<2)return '';
+     const base=sp[id]?.b;
+     for(let pass=0;pass<2;pass++){
+       const arr=pass?(learnMap?.[id]??learnMap?.[base]):(s98?.rows[id]?.[1]??s98?.rows[base]?.[1]);
+       const moveDict=pass?attacks:skills;
+       for(let j=0;j<(arr?.length||0);j+=2){
          const lv=arr[j],ix=arr[j+1],mv=moveDict[ix];
          if(!mv||!mv[1])continue;
          if(mv[2].includes(qNorm)||mv[0].includes(qNorm)){
@@ -8941,7 +9019,7 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
      return {ok:false,kind:'',hint:''};
    }
    const helper={hasMoves:!!mvList,hasEvo:!!D?.evo?.from,rootOf,famOrder:id=>famOrderMap.get(+id)||(+id*100),famMembers,matchMove,matchMon};
-   searchCache679.set(sp,helper);
+   searchCache679.set(sp,{moves:D?.moves,skills:s98,helper});
    return helper;
  }
  // Totals are static for a given roster, evolution table and set of open regions.
@@ -9418,10 +9496,15 @@ function nearAt690(s,D,q,now,{R,regs,buff,registered,shIdx,shot,forecast,at,left
 }
 Object.assign(P,{wildUses690,wildPicks690,nearWild690});
 })(typeof window!=='undefined'?window.PCP:globalThis.PCP);
+globalThis.PCP.skillsFor736=function(modern){
+  const P=globalThis.PCP,table=P.skills98;
+  if(typeof modern!=='boolean')modern=P.client640?.()??globalThis.PCC?.is640?.()??false;
+  return modern?globalThis.PCPCombatCore569?.skillData736?.(table)??table:table;
+};
 // Expand a static default only for the open card or the current lineup.
-globalThis.PCP.plan98=function(m){
+globalThis.PCP.plan98=function(m,modern){
   if(!m)return null;
-  const table=globalThis.PCP.skills98,entry=table.rows[m.i];
+  const table=globalThis.PCP.skillsFor736(modern),entry=table.rows[m.i];
   if(!entry)return null;
   const [name,learn,initial]=entry,seen=new Map(),lv=Math.min(100,+m.l||1);
   const off=table.enabled.includes(+m.i)?initial:[];
@@ -9435,7 +9518,9 @@ globalThis.PCP.plan98=function(m){
   for(let j=0;j<learn.length;j+=2){
     if(learn[j]>lv)continue;
     const ix=learn[j+1],[key,label]=table.dict[ix];
-    const optional=spare.includes(ix)?'可关':rare.includes(ix)?'备用':'';
+    // A full-HP comparison cannot justify disabling a conditional attack.
+    const conditional=table.client640&&globalThis.PCPCombatCore569.dynamic736(key);
+    const optional=conditional?'':spare.includes(ix)?'可关':rare.includes(ix)?'备用':'';
     const enable=override?!override.includes(key):!off.includes(ix);
     seen.set(key,{key,name:label||key,enable,optional});
   }

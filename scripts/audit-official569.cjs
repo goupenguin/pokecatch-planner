@@ -175,8 +175,11 @@ function undergroundRules(official, calcJs, ug) {
 function auditBundle(bundlePath) {
   const { win, src } = loadOfficialBundle(bundlePath);
   const core569 = require('../chrome/combat-core569.js');
-  const blocData = readJson('chrome/data/bloc.json');
-  const movesData = readJson('chrome/data/moves.json');
+  const modern = win.CONFIG?.ARCEUS_ALL_STAT != null;
+  const fullTables = modern || win.CONFIG?.VERSION === '0.6.354';
+  // Compare the same version-specific data that the calculator consumes.
+  const blocData = core569.bloc736(readJson('chrome/data/bloc.json'), modern);
+  const movesData = core569.moveData736(readJson('chrome/data/moves.json'), modern);
   const speciesData = readJson('chrome/data/species.json');
   const liveData = readJson('chrome/data/live.json');
   const coreJs = read('chrome/core.js');
@@ -196,10 +199,18 @@ function auditBundle(bundlePath) {
     if (m && m.stats) officialSp.set(String(id), m);
   }
   const statOrder = ['hp', 'atk', 'def', 'spa', 'spd', 'spe'];
-  let speciesChecked = 0, statDiffs = 0, typeDiffs = 0;
-  for (const [id, loc] of Object.entries(blocData.sp)) {
-    const off = officialSp.get(id);
-    if (!off) continue;
+  let speciesChecked = 0, statDiffs = 0, typeDiffs = 0, missingSpecies = 0;
+  const speciesIds = new Set(Object.keys(blocData.sp));
+  if (fullTables) for (const id of officialSp.keys()) speciesIds.add(id);
+  for (const id of speciesIds) {
+    const off = officialSp.get(id), loc = blocData.sp[id];
+    if (!off || !loc) {
+      if (fullTables) {
+        missingSpecies++;
+        diffs.push({ area: 'species.missing', id, missing: !loc ? 'local' : 'official' });
+      }
+      continue;
+    }
     speciesChecked++;
     const offStats = statOrder.map(k => off.stats?.[k]);
     if (offStats.every(Number.isFinite) && JSON.stringify(offStats) !== JSON.stringify(loc[0])) {
@@ -211,7 +222,7 @@ function auditBundle(bundlePath) {
       diffs.push({ area: 'species.types', id, local: loc[1], official: off.types });
     }
   }
-  summary.species = { localTotal: Object.keys(blocData.sp).length, officialMatched: speciesChecked, statDiffs, typeDiffs };
+  summary.species = { localTotal: Object.keys(blocData.sp).length, officialMatched: speciesChecked, statDiffs, typeDiffs, missingSpecies };
 
   // 2. 18x18 Type Chart parity (official TYPE_CHART vs bloc.json vs combat-core569 DEFAULT_EFF)
   let chartDiffs = 0;
@@ -238,13 +249,45 @@ function auditBundle(bundlePath) {
     ['oblivion-wing', 150],
     ['hyperspace-fury', 105]
   ];
-  let moveDiffs = 0;
+  let moveDiffs = 0, movesChecked = 0, learnsetsChecked = 0;
+  if (fullTables) {
+    // The compact table contains damaging, learnable moves only. Keep the
+    // level and order, since both affect which move is selected in battle.
+    const used = new Set();
+    const keys = new Set([...Object.keys(win.Game.DEX), ...Object.keys(movesData.learn)]);
+    for (const id of keys) {
+      const row = win.Game.DEX[id], flat = movesData.learn[id];
+      const official = row && (row.learnAll || []).filter(([, k]) => win.MOVES[k] && win.Game.movePower(k) > 0)
+        .map(([level, k]) => { used.add(k); return [level, k]; });
+      const local = flat && [];
+      if (flat) for (let i = 0; i < flat.length; i += 2) local.push([flat[i], movesData.mv[flat[i + 1]]?.[0]]);
+      if (JSON.stringify(local) !== JSON.stringify(official)) {
+        moveDiffs++;
+        diffs.push({ area: 'move.learn', id, local, official });
+      }
+      learnsetsChecked++;
+    }
+    for (const key of new Set([...used, ...locMoveByKey.keys()])) {
+      const m = locMoveByKey.get(key)?.m, off = used.has(key) && win.MOVES[key];
+      const local = m && [m[1], m[2], m[3], m[4], !!m[5]];
+      const official = off && [off.type, off.cat, win.Game.movePower(key), win.Game.moveAcc(key), win.CONFIG.MOVE_BLACKLIST.includes(key)];
+      if (!local || !official || !official.every((v, i) => i === 3 ? Math.abs(v - local[i]) < 1e-8 : v === local[i])) {
+        moveDiffs++;
+        diffs.push({ area: 'move.data', key, local, official });
+      }
+      movesChecked++;
+    }
+    if (locMoveByKey.size !== movesData.mv.length) {
+      moveDiffs++;
+      diffs.push({ area: 'move.duplicates', count: movesData.mv.length - locMoveByKey.size });
+    }
+  }
   for (const [key, expectedPow] of moveChecks) {
     const locEntry = locMoveByKey.get(key);
     const hasSrcOverride = new RegExp('["\']?' + key + '["\']?\\s*:\\s*\\{?[^}]{0,40}' + expectedPow).test(src);
-    if (locEntry && (locEntry.m[3] !== expectedPow || !hasSrcOverride)) {
+    if (!locEntry || locEntry.m[3] !== expectedPow || !hasSrcOverride) {
       moveDiffs++;
-      diffs.push({ area: 'move.power', key, hasSrcOverride, local: locEntry.m[3], expected: expectedPow });
+      diffs.push({ area: 'move.power', key, hasSrcOverride, local: locEntry?.m[3], expected: expectedPow });
     }
   }
   // Darkrai #491 learnset check: official runtime movesOf(491,28) + calc.js ENG_SM["491"] + combat-core569.js
@@ -263,7 +306,7 @@ function auditBundle(bundlePath) {
     moveDiffs++;
     diffs.push({ area: 'poison-gas.acc', official: offPoisonGasAcc, kernel: core569.RULES.poisonGasAcc });
   }
-  summary.moves = { localCount: movesData.mv.length, darkraiDarkVoid28: offHasDarkVoid28 && !offHasHypnosis && calcHasDarkVoid28, diffs: moveDiffs };
+  summary.moves = { localCount: movesData.mv.length, movesChecked, learnsetsChecked, darkraiDarkVoid28: offHasDarkVoid28 && !offHasHypnosis && calcHasDarkVoid28, diffs: moveDiffs };
 
   // 4. Outer rules parity, including Legendary Mega Chroma from 0.6.341.
   const megaData = readJson('chrome/data/mega.json');
@@ -275,7 +318,7 @@ function auditBundle(bundlePath) {
     legendPity250: src.includes('LEGEND_PITY') && core569.RULES.legendPityStart === 250,
     doubleSwitchHarmonic: src.includes('Math.log2') && read('chrome/tower-engine.js').includes('Pa566') && read('chrome/candy-engine.js').includes('Pa566'),
     towerAbove10: src.includes('ABOVE:10') && read('chrome/tower-engine.js').includes('ABOVE:10'),
-    ...(win.CONFIG?.ARCEUS_ALL_STAT != null ? legendaryZoneRules(win, calcJs) : legendaryMegaChromaRules(src, calcJs)),
+    ...(modern ? legendaryZoneRules(win, calcJs) : legendaryMegaChromaRules(src, calcJs)),
     ...undergroundRules(win.CONFIG?.UNDERGROUND, calcJs, readJson('chrome/data/ug.json'))
   };
   let ruleDiffs = 0;
@@ -318,6 +361,7 @@ if (require.main === module) {
       'species=' + report.summary.species.officialMatched + '/' + report.summary.species.localTotal,
       'typeChart=324/324(diffs=' + report.summary.typeChart.diffs + ')',
       'moves=' + report.summary.moves.localCount + '(diffs=' + report.summary.moves.diffs + ')',
+      'learnsets=' + report.summary.moves.learnsetsChecked,
       'rules=' + report.summary.rules.checked + '(diffs=' + report.summary.rules.diffs + ')',
       'drift=' + report.driftCount
     );

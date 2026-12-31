@@ -84,8 +84,33 @@ function compare(){
     }
     time+=7*86400000;
   }
+  // Owned includes pension residents and deployed members, never guests.
+  poster=73821;G.setClock(time);await R.loadWeek();
+  S.mons=[];S.elite={};S.megaRaid={};
+  S.pension.mons=[{mon:{uid:'p',id:382},sup:true}];
+  S.under={slots:[{mons:[{uid:'u',id:383},{uid:'f:1',id:384,lent:true}]}]};
+  compare();assert.deepEqual(Array.from(R.left()),[73821,73831]);
+  S.elite[73821]={got:{1:'capture'},t:5,cx:{caught:true}};
+  compare();assert.equal(R.chosen(),73831);
   assert.equal(PCP.megaRate640(249),.01);
   assert.equal(PCP.megaRate640(250),.011);
+  // A battle loss does not advance the counter. Independently propagate
+  // probabilities per number of failed throws instead of using a binomial.
+  for(const tries of [0,247,249,250,291,639,1239])for(const win of [.23,.5,.835]){
+    const q=PCP.legendBattles658(tries,1,win,true);
+    const a=new Float64Array(q.q90+2);a[0]=1;
+    let q50=0,q90=0;
+    for(let n=1;n<=q.q90+1;n++){
+      let left=0;
+      for(let i=n;i>=0;i--){
+        const miss=i?1-Math.min(1,.01+Math.max(0,tries+i-250)*.001):0;
+        a[i]=a[i]*(1-win)+(i?a[i-1]*win*miss:0);left+=a[i];
+      }
+      if(!q50&&left<=.5+1e-12)q50=n;
+      if(!q90&&left<=.1+1e-12)q90=n;
+    }
+    assert.deepEqual([q.q50,q.q90],[q50,q90]);tests++;
+  }
   // An independent exact enumerator for short routes, with a switch mid-run.
   for(const stage of [0,1,5,6])for(const tries of [0,249,840,1238])for(const shift of [0,3,12,17]){
     const main=[.8,.95,.7,.9,.85,1,.61],backup=[.9,.73,.99,.6,.4,1,.92];

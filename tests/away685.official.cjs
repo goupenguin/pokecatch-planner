@@ -35,7 +35,15 @@ for(const id of [150,492,382,645]){
 const s=make({id:150,chroma:true,step:2}),job=guards.target685(s);
 s.adv.battle.enemies[0].hp=1;
 let found=false;
-for(let i=0;i<1000;i++){
+// 0.6.40 keeps the same capture roll across time changes. Start the
+// disposable profile at its next successful serial for the first-ball case.
+const modern=build.id==='0640';
+if(modern){
+ const expected=PCP.bossForecast736({...s,client640:true},{mode:'fixed'});
+ assert(expected.first>0);
+ s.bossN=expected.serial+expected.first-2;
+}
+for(let i=0;i<(modern?1:1000);i++){
  s.lastTick++;
  if(!predict(JSON.stringify(s),5,true,false,true).elapsed)continue;
  const result=replay(s,5);

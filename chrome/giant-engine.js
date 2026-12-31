@@ -34,9 +34,10 @@ function roster736(){
   return godState736={state:$,n:$.mons.length,own,out,count:forms.size};
 }
 function godStat736(m){
-  if(!a.client640||m.foe||!isGod736(m.id)||!ls(m))return 0;
+  if(!a.client640||!m||m.foe||!isGod736(m.id)||!ls(m))return 0;
+  if(m.god736!=null)return m.god736;
   const count=roster736().count;
-  return m.god736??(count>=18?.20:count*.01);
+  return count>=18 ? .20 : count*.01;
 }
 function eligible736(m){
   if(!m)return false;
@@ -45,7 +46,7 @@ function eligible736(m){
   return adv?.event?true:adv?.league?Rr(m,adv.league.reg):adv?.zone?adv.zone.riddle||tr(m,adv.zone.id):Pr(m);
 }
 function godFaces736(m){
-  if(!a.client640||!isGod736(m.id))return [];
+  if(!a.client640||!isGod736(m?.id))return [];
   const own=roster736().own;
   return !own.includes(m)?[]:own.filter(x=>!!x.shiny===!!m.shiny&&eligible736(x)&&(!$.link||Pr(x)===Pr(m)));
 }

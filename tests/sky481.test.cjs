@@ -41,12 +41,12 @@ function hud(){
  LIVE=null;S={...S,lastTick:start};assert.match(fx()[0],/待同步/);assert.equal(loads,1);
 }
 async function replay(){
- const job={summary:{},el:{remove(){this.removed=true}}},workers=[],doc={hidden:false};
+ const job={summary:{},duration:{value:'5'},el:{remove(){this.removed=true}}},workers=[],doc={hidden:false};
  const create=async()=>{const w={terminate(){this.dead=true},postMessage(m){this.input=m}};workers.push(w);return w};
  const fx=new Function('createPCPWorker','document','away306',
- "let saveRaw,saveSequence=0,saveApplied=0,search310;const rawSave=()=>saveRaw,LEG={},legCnt=()=>({v:0});"+
+ "let saveRaw,saveSequence=0,saveApplied=0,search310,run685,live690;const rawSave=()=>saveRaw,LEG={},legCnt=()=>({v:0}),replayInput685=(raw,options)=>({raw,...options});"+
  "let tickBoss441,timer441,draw445,end441,label441,boss201,mini201;"+
- part('  function drop306(','  function show306(')+part('  function clearBoss201(','  function bossLive201(')+
+ part('  function drop306(','  // The official save may be wire-packed.')+part('  function clearBoss201(','  function bossLive201(')+
  'return {preview312,clearBoss201,advance(s){saveRaw=JSON.stringify(s);saveApplied=++saveSequence},reset(){search310=null},search(){search310={until:Date.now()+60000}}}')(create,doc,job);
  const update=async(lastTick,battles=1,id=1,foe='150')=>{
   const s={lastTick,stats:{battles},trainer:{id,since:1}};fx.advance(s);fx.preview312(job,s,{key:'test',foe});await Promise.resolve();

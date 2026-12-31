@@ -91,7 +91,16 @@ function document677({mode='5',live=false,retry=false,script=false,abort=false,p
   const {make}=official(),sim=worker();
   const seed=make({at:Date.now()-5000,tries:midPity?389:live&&!plain?820:0,chroma}),ticks=[];
   if(berry)seed.buffs.capture={key:'golden-razz-berry',until:Date.now()+23000};
-  for(let k=0;!live&&k<2000;k++){
+  const modern=selected.id==='0640';
+  if(modern&&!plain&&!retry){
+    // Set up a winning synthetic profile. Advancing the page clock alone
+    // never selects a new boss roll on 0.6.40.
+    const hit=global.PCP.bossForecast736({...seed,client640:true},{mode:chroma?'fixed':'legend',tries:seed.legTries?.[150]||0});
+    assert(hit.first>0);
+    seed.bossN=hit.serial+hit.first-2;
+  }
+  if(modern&&retry)throw Error('0.6.40 cannot reshuffle a miss by refreshing');
+  for(let k=0;!live&&k<(modern?1:2000);k++){
     const tick=Date.now()+500+k,d=sim(JSON.stringify({...seed,lastTick:tick}),mode==='5'?5:10,mode==='first');
     if(!d.elapsed&&retry&&!ticks.length)ticks.push(tick);
     if(d.elapsed&&(!retry||ticks.length===1)){ticks.push(tick);break}
