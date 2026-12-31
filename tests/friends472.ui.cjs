@@ -52,7 +52,7 @@ async function setup(browser,mode='legend',width=390,abort='',fixture={}){
    .replace('a.Screens.raid={teamLine:Y,','a.Screens.raid={bind530:J,teamLine:Y,'):
    read('game440.js').replace(',Nt()}()})();',',window.real440=a}()})();');
  if(current){
-   const binds=[...client.matchAll(/function (\w+)\((\w+)\)\{for\(const \w+ of \2\.querySelectorAll\("\[data-raid-slot\]"\)\)/g)];
+   const binds=[...client.matchAll(/function ([\w$]+)\(([\w$]+)\)\{for\(const [\w$]+ of \2\.querySelectorAll\("\[data-raid-slot\]"\)\)/g)];
    assert.equal(binds.length,1,'expected one native raid event binder');
    client=client.replace('.Screens.raid={teamLine:', '.Screens.raid={bind530:'+binds[0][1]+',teamLine:');
    assert(client.includes('.Screens.raid={bind530:'));

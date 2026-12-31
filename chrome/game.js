@@ -15771,7 +15771,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
         r.attributeName==='data-id'&&r.target.closest?.('#evt-team')||
         r.target===pk&&[...r.addedNodes,...r.removedNodes].some(n=>n.id==='evt-team'));
       const roster=records.some(r=>r.type==='childList'&&(
-        r.target.id==='evt-lend'||r.target.closest?.('#evt-lend .fg-hb,#evt-lendline,#evt-seg [data-tab="lend"]')||
+        r.target.id==='evt-lend'||r.target.closest?.('#evt-lend .fg-hb,#evt-lendline,#evt-seg:not([hidden]) [data-tab="lend"]')||
         [...r.addedNodes,...r.removedNodes].some(n=>n.id==='evt-lend'||n.dataset?.uid&&groups.has(n.dataset.uid.split(':')[1])))||
         r.attributeName==='data-uid'&&r.target.closest?.('#evt-lend'));
       if(!slot&&!roster||!current()||!validEntry411(s)||!a.matches())return;
