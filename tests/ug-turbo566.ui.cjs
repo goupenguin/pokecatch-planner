@@ -90,6 +90,9 @@ async function runScenario(browser, { name, isolated, kind, doSend = false }) {
   }, { day, version, buildTag: client?.build || (has0633 && !process.env.PCP_PUBLIC_APP ? 'e2057e16bb' : '9e78ef7b17') });
 
   await page.goto('https://pokecatch-online.app/');
+  if(kind==='flightLocal')await page.evaluate(hash=>{
+    const tag=document.createElement('script');tag.type='application/json';tag.src='/bundle/app.'+hash+'.js';document.head.append(tag);
+  },client.hash.slice(0,10));
   await page.addStyleTag({ content: css });
   await page.addScriptTag({ content: zh });
   if(kind.endsWith('Xp'))await page.evaluate(hash=>{
@@ -125,6 +128,9 @@ async function runScenario(browser, { name, isolated, kind, doSend = false }) {
       const m = list[0].lend[1], key = 'f:fA:z1';
       S.fl.copies[key] = { ...m, uid: key, xp: 0, lent: { from: 'fA', u: 'z1' } };
       S.eventTeams['under:0'] = [key, 'u0', 'u1'];
+    }
+    if(kind==='flightLocal'){
+      S.adv.layout=6;a.Adventure.ensure();
     }
     if(kind.startsWith('recover')){
       S.under.next=['flooded','crystal','ancient','volcanic'];
@@ -184,8 +190,16 @@ async function runScenario(browser, { name, isolated, kind, doSend = false }) {
     document.addEventListener('pointerdown', e => {
       if (!e.isTrusted && e.target?.closest?.('#evt-pick')) window.__t566.edits++;
     }, true);
+    // Hold only synthetic preview replies until the user presses Prepare.
+    // The workers still run the real battles, with their normal deadlines.
+    const gate762=kind.startsWith('flight')&&new Promise(resolve=>{window.finish762=resolve});
     const origPost = Worker.prototype.postMessage;
     Worker.prototype.postMessage = function(x, ...args) {
+      if(gate762&&x?.jobs?.some(j=>j.job?.lend440)){
+        if(kind==='flightLocal')__t566.local762=!!(x.snap.localUnder689&&x.jobs[0].job.fixed252);
+        const receive=this.onmessage;
+        this.onmessage=e=>gate762.then(()=>receive.call(this,e));
+      }
       if(kind.startsWith('recover')&&x?.jobs?.some(j=>j.job?.k==='ugPicker'&&!j.job.lend440)){
         window.__t566.workers++;
         if(kind==='recoverNormal')return origPost.call(this,x,...args);
@@ -262,8 +276,32 @@ async function runScenario(browser, { name, isolated, kind, doSend = false }) {
       if(process.env.PCP_SHOTS)await page.screenshot({path:path.join(process.env.PCP_SHOTS,name+'.png')});
     }
   }
+  const flight=kind.startsWith('flight');
+  if(flight)await page.waitForFunction(()=>__t566.workers===2);
   const t0 = Date.now();
   await prepare.tap();
+  if(flight){
+    const cancel=page.locator('[data-batch8=cancel]');
+    await cancel.waitFor({state:'visible'});
+    if(kind==='flightCancel')await cancel.tap();
+    await page.evaluate(kind=>{
+      const a=window.real440,S=a.Game.S;
+      if(kind==='flightWithdraw')a.Cloud.friends.list.forEach(f=>{f.lend=[]});
+      if(kind==='flightSwitch'){S.trainer.id++;a.Game.save()}
+      if(kind==='flightWild'){S.adv.battle={kind:'wild',enemies:[{uid:'w1',id:19,shiny:true}]};a.Game.save()}
+      window.finish762();
+    },kind);
+    if(kind==='flightLocal')assert(await page.evaluate(()=>__t566.local762));
+    if(kind!=='flight'&&kind!=='flightLocal'){
+      await cancel.waitFor({state:'hidden',timeout:8000});
+      const st=await page.evaluate(()=>({t:__t566,sent:real440.Game.S.under.sent}));
+      assert.equal(st.t.edits,0);assert.equal(st.sent,0);assert.equal(st.t.leaked,false);
+      assert.equal(await send.count(),0);assert.deepEqual(errors,[]);
+      await page.close();
+      console.log('PASS stopped before first edit',name);
+      return;
+    }
+  }
 
   if (['withdraw', 'priorGone', 'switch', 'wild', 'actorXp'].includes(kind)) {
     await page.waitForFunction(() => window.__t566.faulted, null, { timeout: 15000 });
@@ -366,6 +404,11 @@ async function runScenario(browser, { name, isolated, kind, doSend = false }) {
       }
       if(process.env.COLD709){
         for(const kind of process.env.COLD709.split(','))await runScenario(browser,{name:engine+'-'+kind,isolated:true,kind});
+        continue;
+      }
+      if(process.env.FLIGHT762){
+        for(const kind of process.env.FLIGHT762.split(','))await runScenario(browser,
+          {name:engine+'-'+kind,isolated:false,kind,doSend:kind==='flight'||kind==='flightLocal'?'dispatch':false});
         continue;
       }
       if(process.env.RECOVER612){
