@@ -19,10 +19,12 @@ function dispatchInputs646(snap,fixed){
     m.o,m.b,m._o,!!m.borrowed,!!m.lent,m.statMult]);
   return [state,party];
 }
-function reusableRoute176(snap,roster,sh,ver,fixed=false){
+function reusableRoute176(snap,roster,sh,ver,fixed=false,planAt689){
   // Full ordered input for dispatch, including per-bay eligibility and
   // reserved fighters. A fixed schedule also depends on remaining time.
-  if(typeof structuredClone!=='function')return dispatchDay(snap,roster,sh,fixed);
+  // An overnight worker has one job. Keep the predicted clock out of both
+  // live route caches and leave worker deadlines on the real wall clock.
+  if(planAt689!==undefined||typeof structuredClone!=='function')return dispatchDay(snap,roster,sh,fixed,planAt689);
   const key=JSON.stringify([ver,J.MOBILE,C().compat,roster.stamp(),fixed,dispatchInputs646(snap,fixed)]);
   const now=Date.now();
   const fresh=!fixed||route176&&now>=route176.at&&now-route176.at<30000&&
@@ -728,9 +730,9 @@ function assign218(matrix){
 }
 J.assign218=assign218;
 J.ugReset479=PCP.ugReset479;
-function refresh479(result,under){
+function refresh479(result,under,now){
   if(!result?.route||!result.search)return result;
-  const reset=J.ugReset479(result,under),search={...result.search,reset};
+  const reset=J.ugReset479(result,under,now),search={...result.search,reset};
   if(!reset||reset.miss)delete search.policy;
   const plan=result.fixedPlan252;
   if(reset)search.scheduled=reset.scheduled;else delete search.scheduled;
@@ -764,7 +766,7 @@ function linkLoot499(snap,route,score){
   }
   return chain.length;
 }
-function dispatchDay(snap,roster,shiny,fixed=false){
+function dispatchDay(snap,roster,shiny,fixed=false,planAt689){
   const goal=PCP.ugGoal(snap);
   const fixedStart602=PCP.ugStart(snap),peak=PCP.ugPeak611(snap.under);
   // Optional weights are used only in the read-only comparison worker.
@@ -1375,7 +1377,7 @@ function dispatchDay(snap,roster,shiny,fixed=false){
   }
   let day226=null;
   if(fixedComplete&&best.length&&best.length<=10&&best.every(r=>r.fixedChoice)&&!late()){
-    const now=Date.now(),left=(PCP.resetAt479(now)-now)/1000,n=best.length,all=dispatchThemes(calc),live= bays.map(b=>under.slots?.find(s=>s.bay===b));
+    const now=planAt689??Date.now(),left=(PCP.resetAt479(now)-now)/1000,n=best.length,all=dispatchThemes(calc),live= bays.map(b=>under.slots?.find(s=>s.bay===b));
     const idle=bays.filter(b=>!live[b]),zero=bays.map(b=>{
       const slot=live[b];
       if(!slot||slot.rc!=null)return 0;
@@ -1789,7 +1791,7 @@ function dispatchDay(snap,roster,shiny,fixed=false){
     // The online seed is unknown. Reassign the already validated parties to
     // parallel slots that can still depart, keeping the full original route
     // unless the independently timed, equally precise alternative wins.
-    const now=Date.now(),timed=route=>PCP.ugReset479({route},under,now);
+    const now=planAt689??Date.now(),timed=route=>PCP.ugReset479({route},under,now);
     let window=timed(finalRoute);
     if(window?.miss&&window.count&&!late()){
       search.beforeScheduled=window.scheduled;
@@ -3057,7 +3059,7 @@ const run0=(job,snap,ver,roster)=>{const Cc=C();J._ver=ver;if(job.k==='theo')ret
     const warm=job.warm?.route&&!!job.fixed252===!!job.warm.fixedPlan252&&
       (job.warm.search?.mode||'standard')===(snap.ugSearch||'standard')&&
       !job.warm.over&&!job.warm.budgetLimited&&roster.matches({tag:'ugday',res:job.warm},'ugday');
-    const joint=warm?job.warm:roster.current?reusableRoute176(snap,roster,SH,ver,!!job.fixed252):ugJointPlan(snap,SH,zones.length?zones:Cc.ugBiomes(),runs,[],roster);
+    const joint=warm?job.warm:roster.current?reusableRoute176(snap,roster,SH,ver,!!job.fixed252,job.planAt689):ugJointPlan(snap,SH,zones.length?zones:Cc.ugBiomes(),runs,[],roster);
     // In-game overlays only consume the dispatch route. The full planner
     // still computes alternate zones, upgrade advice and future branches.
     if(job.routeOnly&&joint.route){
@@ -3206,7 +3208,11 @@ function roster212(snap,cache){
 }
 J.run=(job,snap,ver,cache)=>{DL=0;partial176=false;
   const frameCache=cache?.snapshot===snap&&snap?cache:null;
-  const roster=J.usesUgRoster(job)?roster212(snap,frameCache):null;
+  const planned=job.planAt689!==undefined;
+  if(planned&&(job.k!=='ugday'||!job.routeOnly||job.warm||job.planAt689!==PCP.resetAt479(Date.now())||
+      snap?.under?.day!==PCP.ugDate(job.planAt689)||snap.under.sent!==0||!snap.under.used||Object.keys(snap.under.used).length))
+    throw Error('Invalid underground planning day');
+  const roster=planned?PCP.ugRoster(snap,snap.under.day):J.usesUgRoster(job)?roster212(snap,frameCache):null;
   const stage=C().bossStage(J.tagOf(job),snap);
   if(stage)ver+='|stage:'+stage;
   // Stale scheduled work may outlive a release, a capture or a save change.
@@ -3228,7 +3234,7 @@ J.run=(job,snap,ver,cache)=>{DL=0;partial176=false;
   const dk=dayKey211(snap,job,ver,roster);
   if(dk&&dk===day211?.key&&(!deadline||Date.now()<deadline)&&
      roster.matches({tag:'ugday',res:day211.value},'ugday'))return refresh479(structuredClone(day211.value),snap.under);
-  try{let r=run0(job,S,ver,roster);if(job.k==='ugday')r=refresh479(r,snap.under);if((expired||job.lend440&&partial176)&&r)r.budgetLimited=true;if(roster)r.ugSig=roster.stamp();
+  try{let r=run0(job,S,ver,roster);if(job.k==='ugday')r=refresh479(r,snap.under,job.planAt689);if((expired||job.lend440&&partial176)&&r)r.budgetLimited=true;if(roster)r.ugSig=roster.stamp();
     if(job.k==='ugday'&&job.fixed252&&(r?.fixedPlan252||r?.route?.some(row=>row.fixed252)))r.ugXp646=roster.fixedStamp646();
     if(dk&&r&&!r.err&&!r.over&&!r.none&&!expired&&!partial176&&!cancelFn?.()&&(!deadline||Date.now()<deadline))
       day211={key:dk,value:structuredClone(r)};

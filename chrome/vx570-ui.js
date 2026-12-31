@@ -951,12 +951,17 @@ function settingsQuickHub(snap, ctx = {}){
   const sampleLabel = st.active ? `⏹ 停止采样（已采 ${st.elapsedSec}s）` : '🩺 启动 5 分钟实机耗电/卡顿采样';
   const idle = ctx.idle575 || null;
   const idleAgeMin = idle?.at ? Math.max(0, Math.round((Date.now() - idle.at) / 60000)) : null;
-  const idleMap = { ug:'地下', bloc:'方块', candy:'糖厂', raid:'团战', boss:'首领', tower:'对战塔' };
-  const idleTxt = idle && idle.total > 0
-    ? (idle.status === 'running'
-        ? `后台预热中 · 正在算 ${idleMap[idle.kind] || idle.kind || '任务'}（${idle.done || 0}/${idle.total}）`
-        : `已预热 ${idle.done || 0}/${idle.total} 项（地下/方块/糖厂/团战/首领/对战塔）· ${idleAgeMin === 0 ? '刚刚' : idleAgeMin + ' 分钟前'}`)
-    : '闲置 5 分钟后开始计算。操作时或电量不足时暂停。';
+  const idleMap = { ug:'地下', under:'地下', bloc:'方块', candy:'糖厂', raid:'团战', boss:'首领', tower:'对战塔',
+    'tower-invest':'对战塔培养','candy-deep':'糖厂复核',market:'交换预报',night:'明日糖厂和方块','next-under':'明日地下','next-tower':'明日对战塔' };
+  const done = Array.isArray(idle?.done) ? new Set(idle.done).size : Number(idle?.done)||0;
+  const job = idleMap[idle?.kind] || '队伍';
+  const finished = idle?.total > 0 ? '已预热 '+done+'/'+idle.total+' 项' : '已完成 '+done+' 项';
+  const idleTxt = !idle ? '闲置 5 分钟后开始计算。操作时或电量不足时暂停。'
+    : idle.status==='running' ? '正在算'+job+' · '+finished
+    : idle.status==='paused'||idle.status==='deferred' ? job+'已暂停 · '+finished
+    : idle.status==='hit' ? job+'已就绪 · 沿用本机结果'
+    : idle.total===0 ? '本次没有需要计算的任务'
+    : idleAgeMin==null ? finished : finished+' · '+(idleAgeMin === 0 ? '刚刚' : idleAgeMin + ' 分钟前');
   const verLabel = esc(ctx.version || G.PCP_VERSION || '5.5.0');
   const backupBtn = ctx.isUserscript ? '' : '<button type="button" class="chip" id="pcp-backups">存档备份</button>';
 
