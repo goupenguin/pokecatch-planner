@@ -4,6 +4,8 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),cp=require('node:child_process');
 const {sample}=require('./worker547.bench.cjs');
 const previous='169f77c0';
+global.self=global;
+require('../chrome/tower.js');
 function part(text,begin,end){
   const i=text.indexOf(begin),j=text.indexOf(end,i+1);
   assert.ok(i>=0&&j>i,begin);return text.slice(i,j);
@@ -17,7 +19,7 @@ function create(before){
   const tower=part(source('tower'),'function checkpoint184(S){','function compare184(');
   const towerCode=part(game,'let live=null,snap=null,error=\'save\';',"fr.contentWindow.postMessage({pcp:'tower-point184'");
   const checkpoint=new Function('PCP','owner','rawSave',
-    tower+`const PCT={checkpoint184},saveSnapshot={seed:{id:72,since:33000}},paused=false,
+    tower+`const PCT={checkpoint184,weekKey:globalThis.PCT.weekKey},saveSnapshot={seed:{id:72,since:33000}},paused=false,
     document={hidden:false},conflict103=()=>false,e={data:{owner}};
     `+towerCode+'return {live,snap,error}').bind(null,PCP,owner);
   const allyCode=part(game,'function allies472(region,bid){','function normPri633(');
@@ -31,7 +33,7 @@ function create(before){
   return {counts,PCP,checkpoint,raid,ug,borrowed:fn=>ug(fn,true)};
 }
 const pair=[create(true),create(false)];
-const run={week:'2026-12-28',floor:12,mons:[{uid:2,src:2,id:2,level:55,hp:100}]};
+const run={week:PCT.weekKey(),floor:12,mons:[{uid:2,src:2,id:2,level:55,hp:100}]};
 const raw=sample(1544);
 raw.raids={botsV:3,botsBoss:{r:17},bots:{r:Array.from({length:6},(_,i)=>({mons:[{bot:true,id:i+1,level:51+i,rank:i%3}]}))}};
 raw.under={day:'day',sent:6,slots:[{bay:2,from:3,mons:[{uid:12},{uid:13},{uid:14}]}]};
@@ -47,6 +49,7 @@ for(const state of [raw,plain]){
       const prev=pair[i].counts.rows,r=apply();
       rows.push(pair[i].counts.rows-prev);return r;
     });
+    if(fn==='checkpoint'&&results[0]?.snap?.tower)results[0].snap.tower.runWeek=s.tower.run.week;
     assert.deepEqual(results[1],results[0],name+' page outcome');
     assert.ok(valid(results[1]),name+' expected action');
     if(packed){
@@ -68,6 +71,10 @@ for(const state of [raw,plain]){
   test('different bonus','borrowed',s=>guest(s).fb=.04,r=>typeof r==='string'&&r.includes('好友加成'));
   test('no tower','checkpoint',null,r=>r.error==='no-run');
   test('broken tower','checkpoint',s=>s.tower={run:{...run,floor:0}},r=>r.error==='checkpoint');
+  const old=structuredClone(state);old.tower={run:{...run,week:new Date(Date.parse(run.week)-604800000).toISOString().slice(0,10)}};
+  const stale=JSON.stringify(old),prev=pair[1].counts.rows;
+  assert.deepEqual(pair[1].checkpoint(()=>stale),{live:null,snap:null,error:'no-run'});
+  assert.equal(pair[1].counts.rows,prev,'old week must not decode the box');
   test('valid tower','checkpoint',s=>s.tower={run},r=>!r.error&&r.live.run.floor===12&&r.snap.mons.length>=1544,true);
   test('active tower','checkpoint',s=>{s.tower={run};s.adv.tower={};s.adv.nodes[0].tower=12},r=>r.live?.mode==='active',true);
   test('different tower owner','checkpoint',s=>{s.tower={run};s.trainer.id++},r=>r.error==='owner');
