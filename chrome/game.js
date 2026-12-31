@@ -726,9 +726,9 @@ function actionOwner(env){
   }
   // Both paths use the same short lease. An isolated extension context can
   // have Web Locks while the userscript in another window only has storage.
+  const current=(last,now)=>!!last?.id&&Number.isFinite(last.end)&&last.end>now&&last.end<=now+15000;
   function reserve(now){
-    const last=read();
-    const fresh=last&&Number.isFinite(last.end)&&last.end>now&&last.end<=now+15000;
+    const last=read(),fresh=current(last,now);
     // Losing a lease invalidates the running action even if no peer is left.
     if((fresh&&last.id!==env.id)||(held&&!fresh))return false;
     if(!fresh||last.end-now<6500){
@@ -747,7 +747,7 @@ function actionOwner(env){
       if(claim!==ticket)return;
       try{
         const last=read(),now=env.now();
-        if(!eligible()||last?.id!==env.id||!(last.end>now&&last.end<=now+15000))return drop();
+        if(!eligible()||last?.id!==env.id||!current(last,now))return drop();
         claim=null;held=true;env.notify(true);
       }catch(_){failed=true;drop()}
     });
@@ -776,12 +776,16 @@ function actionOwner(env){
       return held||confirm();
     }catch(_){failed=true;drop();return false}
   }
-  return {tick,leave(){away=true;drop()},enter(){away=false;next=0;tick()},get blocked(){return !held&&eligible()},get failed(){return failed}};
+  function other(){
+    try{const last=read();return current(last,env.now())&&last.id!==env.id}
+    catch(_){return true} // No speculative work until storage is readable.
+  }
+  return {tick,other,changed(){next=0;tick()},leave(){away=true;drop()},enter(){away=false;next=0;tick()},get blocked(){return !held&&eligible()},get failed(){return failed}};
 }
 const tabOwner=actionOwner({id:INST,locks:navigator.locks,store:()=>localStorage,now:()=>Date.now(),
   defer:fn=>rawTimer588(fn,0),
   dead,paused:()=>paused,hidden:()=>document.hidden,busy:()=>AUTO.who&&AUTO.until>Date.now(),
-  notify:()=>window.dispatchEvent(new Event('pcp-owner'))});
+  notify:held=>window.dispatchEvent(new CustomEvent('pcp-owner',{detail:held}))});
 function refreshOwner(){tabOwner.tick();window.dispatchEvent(new Event('pcp-owner'))}
 onGlobal588(window,'pagehide',tabOwner.leave);
 onGlobal588(window,'pageshow',tabOwner.enter);
@@ -789,7 +793,11 @@ onVis(refreshOwner,{pre:true});
 onGlobal588(window,'pcp-pause',refreshOwner);
 // Stop from either HUD. A resume is local and cannot restart the other page.
 onWin('storage',e=>{
-  if(e.key==='pcpPaused'&&e.newValue==='1'&&!paused&&e.storageArea===localStorage)setPaused(true,false);
+  const lease=e.key==='pcp.actions.1'||e.key===null;
+  if(!lease&&(e.key!=='pcpPaused'||e.newValue!=='1'||paused))return;
+  try{if(e.storageArea!==localStorage)return}catch(err){swallow588('game.owner',err);return}
+  if(lease)tabOwner.changed();
+  else setPaused(true,false);
 });
 onGlobal588(window,'pcp-owner',()=>{
   document.documentElement.toggleAttribute('data-pcp-waiting',tabOwner.blocked);
@@ -1736,11 +1744,11 @@ let stopBatch164=()=>{},raidNote88=()=>null,fillRaid88,tickPilot,checkPilot,pilo
 let deferredWatch200=false;
 function runReady200(){
   const alreadyRan=deferredWatch200;deferredWatch200=false;
-  if(paused||pureAFK||document.hidden||dead()||navigator.onLine===false||conflict103()||!snapshot20())return;
+  if(paused||pureAFK||document.hidden||dead()||navigator.onLine===false||conflict103()||!tabOwner.tick()||!snapshot20())return;
   // A preceding actor may take ownership, pause or request a fresh save.
   const current=saveSequence,serial=AUTO.serial,frame=snapshot20();
   const valid=()=>current===saveSequence&&frame===snapshot20()&&serial===AUTO.serial&&
-    !paused&&!pureAFK&&!document.hidden&&!dead()&&navigator.onLine!==false&&!conflict103();
+    !paused&&!pureAFK&&!document.hidden&&!dead()&&navigator.onLine!==false&&!conflict103()&&tabOwner.tick();
   // Wild handoff has priority over automatic map or team changes.
   if(!alreadyRan)window.__pcpWildLockPulse?.();
   if(!valid())return;
@@ -1752,6 +1760,11 @@ function runReady200(){
 function watchTick(){
   syncWatch();
   if(!watchPeriod||feedBusy576)return;
+  if(!tabOwner.tick()){
+    stopWildFastTimer();
+    return;
+  }
+  if(conflict103())return;
   if(watchPeriod===1000&&!pureAFK)smooth74.tick();
   const time=Date.now();
   // An idle timer already runs every five seconds. A slightly early callback
@@ -1762,8 +1775,7 @@ function watchTick(){
 
     if(pureAFK)tickClockAFK();
   }
-  if(tabOwner.tick())backupTick(time);
-  else if(pureAFK){stopWildFastTimer();return}
+  backupTick(time);
   if(pureAFK){
     window.__pcpFlow108?.pulse();
     if(wildFastTimer)return;
@@ -1836,7 +1848,11 @@ onWin('pcp-afk',e=>{if(e.detail)boundary200('切到仅锁闪')});
 onWin('offline',()=>boundary200('已断网'));
 onWin('pagehide',()=>boundary200('页面已离开'));
 onVis(()=>{if(document.hidden)boundary200('页面已隐藏')},{pre:true});
-onWin('pcp-owner',()=>{if(tabOwner.blocked&&AUTO.who)boundary200('控制权已转移')});
+onWin('pcp-owner',e=>{
+  if(tabOwner.blocked&&AUTO.who)boundary200('控制权已转移');
+  // Only a confirmed acquisition wakes the route. UI refresh events have no detail.
+  if(e.detail===true&&saveSnapshot&&!saveBusy&&saveApplied===saveSequence)window.__pcpFlow108?.wake('owner');
+});
 // An acknowledgement or a native dialog can arrive just after a 40 s tick.
 // Wake the existing clock; a DOM signal alone never grants an action.
 {
@@ -1847,7 +1863,7 @@ onWin('pcp-owner',()=>{if(tabOwner.blocked&&AUTO.who)boundary200('控制权已�
     if(next===blocked)return;
     blocked=next;
     if(next)boundary200(conflictMsg103);
-    else if(!paused&&!document.hidden&&navigator.onLine!==false)offerSave('conflict-end',false);
+    else if(!paused&&!document.hidden&&navigator.onLine!==false&&tabOwner.tick())offerSave('conflict-end',false);
     syncWatch();
   }
   const dialogs=observe588(window.MutationObserver,dialogChanged);
@@ -1882,7 +1898,7 @@ onWin('pcp-owner',()=>{if(tabOwner.blocked&&AUTO.who)boundary200('控制权已�
 // Coalesce delayed pulses. A game writing every tick must not starve the pilot.
 onWin('pcp-save-ready',()=>{
   if(deferredWatch200)queueMicrotask(()=>{
-    if(deferredWatch200&&saveApplied===saveSequence&&rawSave()===saveRaw)runReady200();
+    if(deferredWatch200&&saveApplied===saveSequence&&!conflict103()&&tabOwner.tick()&&rawSave()===saveRaw)runReady200();
   });
 });
 onGlobal588(window,'pcp-pause',syncWatch);
@@ -1890,7 +1906,7 @@ document.addEventListener('visibilitychange',()=>{
   syncWatch();
   if(document.hidden||dead())stopScheduler();
   else{
-    if(watchPeriod)offerSave('visible',false);
+    if(watchPeriod&&!conflict103()&&tabOwner.tick())offerSave('visible',false);
     startScheduler();
   }
 },window.pcpGameLifecycle588?.options);
@@ -5741,11 +5757,13 @@ window.__pcpCount782=()=>saveObject?.stats?.battles;
 cleanup588(()=>{delete window.__pcpHealthInput220;delete window.__pcpCount782});
 function recheck220(fromVis=false){
   if(dead()||document.hidden||paused||pureAFK||conflict103()||navigator.onLine===false||!tabOwner.tick())return;
+  if(saveBusy||saveApplied!==saveSequence)return;
   if(!fromVis||!watchPeriod)offerSave('resume220',false);
+  if(saveBusy||saveApplied!==saveSequence)return;
   if(pilot7?.on&&!pilotBusy7&&pilotReady7()&&saveSnapshot?.team?.length&&
      !window.__pcpWildHandoff?.().yield&&!AUTO.who)tickPilot?.();
 }
-onWin('online',()=>recheck220(false));
+// The route session checks the save, trainer and hour first on reconnect.
 onVis(()=>recheck220(true));
 function pilotLive7(){
   return !!(pilot7?.on&&pilot7.end>Date.now()&&pilot7.owner===PCP.ugOwner(saveSnapshot));
@@ -7424,7 +7442,7 @@ function routeSession108(){
   }
   function wake(source){
     epoch++;resetClock=true;
-    if(dead()||document.hidden||paused||navigator.onLine===false||conflict103())return;
+    if(dead()||document.hidden||paused||navigator.onLine===false||conflict103()||!tabOwner.tick())return;
     const raw=rawSave();
     if(!raw)return;
     const now=Date.now(),s=saveSnapshot,last=history.at(-1);
@@ -7515,8 +7533,20 @@ function routeSession108(){
     waiting:()=>!!sleeping,history:id=>history.filter(r=>r.owner===id).slice(-16).reverse().map(({at,to,from,kind,reason,outcome})=>({at,to,from,kind,reason,outcome}))};
 }
 window.__pcpFlow108=routeSession108();
-onWin('offline',()=>window.__pcpFlow108.suspend());
-onWin('online',()=>window.__pcpFlow108.wake('online'));
+let resumePilot220=null;
+onWin('offline',()=>{resumePilot220=null;window.__pcpFlow108.suspend()});
+onWin('online',()=>{
+  resumePilot220=null;
+  window.__pcpFlow108.wake('online');
+  if(saveBusy||saveApplied!==saveSequence)resumePilot220=pilot7?.on?pilot7:null;
+  else recheck220(true);
+});
+onWin('pcp-save-ready',()=>{
+  if(!resumePilot220||saveBusy||saveApplied!==saveSequence)return;
+  const same=resumePilot220===pilot7;
+  resumePilot220=null;
+  if(same&&!deferredWatch200)recheck220(true);
+});
 onWin('pageshow',e=>{if(e.persisted)window.__pcpFlow108.wake('pageshow')});
 // One small numeric receipt per trainer, shared by the extension panel and content script.
 let receipt164;
@@ -22083,6 +22113,7 @@ const now=Date.now();
     boss201?.remove();mini201?.remove();boss201=mini201=null;
   }
   function bossLive201(){
+    if(conflict103()||tabOwner.blocked)return clearBoss201();
     if(!document.hidden&&syncInFlight578())return;
     const S=parsedSave(),a=S?.adv;
     if(!a||paused||document.hidden||!snapshot20(false)||!S.trainer||navigator.onLine===false)return clearBoss201();
@@ -22188,6 +22219,7 @@ const now=Date.now();
   }
   for(const event of ['pcp-save-ready','pcp-lock-ready','online'])onWin(event,bossLive201);
   onWin('pcp-interrupt200',clearBoss201);
+  onWin('pcp-owner',bossLive201);
   onWin('pcp-afk',clearBoss201);
   onWin('pcp-hud-view',bossLive201);
   onVis(()=>{if(!dead())bossLive201()});
@@ -24634,7 +24666,9 @@ const now=Date.now();
       }
       // Both game and panel events reset the same clock. An open panel by
       // itself is not activity. Hidden tabs can only prepare overnight jobs.
-      if(away||document.hidden&&!night||paused||afk560||tabOwner.blocked||towerBusy||
+      if(away||document.hidden&&!night||paused||afk560||typeof saveBusy!=='undefined'&&saveBusy||
+         typeof saveApplied!=='undefined'&&saveApplied!==saveSequence||
+         tabOwner.blocked||tabOwner.other?.()||towerBusy||
          wildFastTimer||roamBusy222||AUTO.who&&AUTO.who!=='hunt'&&AUTO.until>Date.now()||conflict103()||
          typeof priorityEncounter723==='function'&&priorityEncounter723(Date.now())||
           document.querySelector('#evt-pick.open,#modal-root.open,#screen-casino.active,#screen-raid.active .rh-pn[data-pn]')||

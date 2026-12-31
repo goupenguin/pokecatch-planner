@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|AWAY783|多标签 接管 断线 跨小时 存档冲突 夜间 推币机|chrome/game.js chrome/push425.js|tests/away783.test.cjs tests/away783.ui.cjs tests/resume498.test.cjs QA-AWAY783.md|
 |SIZE840 / SIZE765|安卓 安装包 无损 压缩 地下 首领 数据旧版兼容|scripts/deflate765.cjs scripts/classic-build.cjs chrome/calc.js|tests/size765.test.cjs tests/build-release755.test.cjs QA-SIZE765.md|
 |REL88 / UX839|关面板 立即点击 补发 触屏 键盘 产蛋位|chrome/game.js chrome/app.js|tests/nav444.ui.cjs tests/pen734.ui.cjs QA-REL88.md|
 |GAME836 / UX837|0.6.41 许愿 基拉祈 饲育屋 百变怪 双蛋 精英 阿尔宙斯 今日 设置|chrome/core.js chrome/pichu.js chrome/calc.js chrome/vx570-ui.js|tests/game836.official.cjs tests/mega736.cache.cjs tests/ux837.ui.cjs QA-GAME836.md|
