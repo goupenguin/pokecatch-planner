@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|FLOW693|PLAN693 连续 喂糖 升阶 拖队 派遣 换队 捕获 交换 心愿|chrome/game.js|tests/flow693.live.cjs tests/boss677.browser-fixture.cjs tests/boss677.chrome.cjs tests/away690.live.cjs QA-FLOW693.md|
 |REL78|6.5.78 夜间 饲育屋 双蛋 交换 确认 安卓|chrome/game.js chrome/pichu.js chrome/grad-view403.js chrome/idle416.js|QA-REL78.md QA-NIGHT-UG689.md QA-PEN734.md QA-TRADE733.md QA-FF682-R.md|
 |PEN734|0.6.40 饲育屋 培育屋 寄养 辅助 百变怪 双蛋 经验 果汁 领回|chrome/app.js chrome/core.js chrome/pichu.js chrome/game.js|tests/pen734.official.cjs tests/pen734.ui.cjs QA-PEN734.md|
 |NIGHT-UG689|次日 夜间 巴黎 换日 静默 糖厂 方块 低电|chrome/idle416.js chrome/grad-view403.js chrome/evtworker.js chrome/game.js chrome/core.js chrome/app.js chrome/view140.js|tests/night689.test.cjs tests/night689.ui.cjs tests/night689-script.ui.cjs tests/idle707-rest.test.cjs QA-NIGHT-UG689.md|
