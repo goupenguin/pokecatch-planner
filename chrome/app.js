@@ -4288,9 +4288,12 @@ function underground(){const all=SNAP.mons,roster=ugView();ugEnsure();
   const monTagS=m=>`${esc(nm(m.i))}（${m.l} 级 · ${m.r} 阶${m.s?' · 异色':''}）`;
   if(day?.res.route?.length){
     const plan=day.res.plan||[];
+    const pairs=previous||ugDelay()?'':PCP.ugPairs762(day.res,PCP.ugReset479(day.res,SNAP.under),BIOME,uid=>{
+      const m=roster.byUid.get(String(uid));return m?(m.s?'✨':'')+nm(m.i)+'·'+m.r+'阶':'待核对';
+    },esc);
     const floors745=previous?'':plan.map((row,i)=>PCP.ugFloors745.entry(SNAP,plan,i,
       '第 '+(+row.number||i+1)+' 场 · '+(+row.bay+1)+' 号位 · '+esc(BIOME[row.b]||row.b)+' ')).join('');
-    hDay+=`<section class='card hero-card' style='white-space:pre-line'><p class="sub" style="margin:0 0 6px">全天自有队参考 · 后续批次的好友名额要等派遣时才能确认</p><label>每轮换队 <input id="ug-delay" type="number" min="0" max="60" inputmode="numeric" style="width:4em" value="${ugDelay()}"> 分钟</label><br>${esc(roster.itinerary(day.res,BIOME,mon=>nm(mon.i)+(mon.s?'✨':''),ugDelay()))}${floors745}</section>`}
+    hDay+=`<section class='card hero-card' style='white-space:pre-line'><p class="sub" style="margin:0 0 6px">全天自有队参考 · 后续批次的好友名额要等派遣时才能确认</p><label>每轮换队 <input id="ug-delay" type="number" min="0" max="60" inputmode="numeric" style="width:4em" value="${ugDelay()}"> 分钟</label><br>${esc(roster.itinerary(day.res,BIOME,mon=>nm(mon.i)+(mon.s?'✨':''),ugDelay()))}${floors745}${pairs}</section>`}
   else if(day&&day.res&&day.res.plan&&day.res.plan.length){const P=day.res.plan;const tot=P.reduce((a,p)=>a+(p.floor||0),0);
     const ztxt=(day.res.zones||P.map(p=>p.b)).map(b=>BIOME[b]||b).join('、');
     hDay+=`<section class="card hero-card"><h3>🗓️ 今天地下全天计划</h3>
