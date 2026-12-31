@@ -29,6 +29,9 @@ async function check(page){
     if(checkSource){
       // A Dex evolution link intentionally narrows the box to one form and color.
       await frame.locator('#tabs .main-tabs [data-t=dex]').click();
+      // Daily priorities can put Ivysaur beyond the first 36 entries.
+      // Search for it through the same control before opening the source box.
+      await frame.locator('#dex-find').fill('#002');
       await frame.locator('.chan570[data-prev699="1"][data-shiny699="0"]').first().click();
       await frame.locator('#boxg .bcard').first().waitFor();
       assert.equal(await frame.locator('#boxf').inputValue(),'source699');

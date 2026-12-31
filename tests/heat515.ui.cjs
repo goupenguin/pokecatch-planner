@@ -23,6 +23,8 @@ async function setup(browser,width,probe,beforeGame,beforeLoad,{oneOfflinePush=f
  });
  if(oneOfflinePush)assert.equal(client?.id,'06354','use the verified offline fixture');
  await page.addInitScript(({day,version,build,oneOfflinePush,nativeNetwork})=>{
+ // A packaged planner iframe needs its real WebExtension storage and runtime.
+ if(['chrome-extension:','moz-extension:'].includes(location.protocol))return;
  localStorage.setItem('pokecatch.dayfile',day);
  // All requests are intercepted offline. Simulate the native online flag.
  if(!nativeNetwork)Object.defineProperty(navigator,'onLine',{get:()=>true});

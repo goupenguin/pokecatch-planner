@@ -3921,7 +3921,13 @@ function mountPanel517(panel,query){
   timer=setTimeout(fail,20000);
   try{local()}catch(_){clear();timer=setTimeout(fail,0)}
 }
-function tellChrome(){try{fr&&fr.contentWindow&&fr.contentWindow.postMessage({pcp:'chrome',floatBar:!!tb},origin517)}catch(err){swallow588('bridge.panel',err)}try{window.__pcpWildSyncPanel&&window.__pcpWildSyncPanel()}catch(err){swallow588('hud.wild',err)}}
+function tellChrome(){
+  // The initial layout runs while the frame can still be about:blank.
+  // confirmed() sends the current layout and hunt state after the handshake.
+  if(fr?.dataset.health!=='ok')return;
+  try{fr.contentWindow?.postMessage({pcp:'chrome',floatBar:!!tb},origin517)}catch(err){swallow588('bridge.panel',err)}
+  try{window.__pcpWildSyncPanel?.()}catch(err){swallow588('hud.wild',err)}
+}
 function layout(){if(!fr)return;const {w}=view();const wide=w>=900;
   if(!wide||PREF.mode==='below'||!PREF.docked){
     const changed=fr.dataset.layout!=='card';
@@ -4814,7 +4820,8 @@ function huntStore(){
   try{if(hunt)sessionStorage.setItem(HUNT_KEY,JSON.stringify(hunt));else sessionStorage.removeItem(HUNT_KEY)}catch(err){swallow588('hunt.store',err)}
 }
 function huntSync(){
-  try{fr?.contentWindow?.postMessage({pcp:'hunt-state',tk:PCP_TK,state:huntState},origin517)}catch(err){swallow588('hunt.panel',err)}
+  if(fr?.dataset.health!=='ok')return;
+  try{fr.contentWindow?.postMessage({pcp:'hunt-state',tk:PCP_TK,state:huntState},origin517)}catch(err){swallow588('hunt.panel',err)}
 }
 function huntSay(msg,detail='',keys=[]){
   const next={id:hunt?.id||0,msg,detail,keys};
