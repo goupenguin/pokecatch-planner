@@ -1370,8 +1370,9 @@ function dispatchDay(snap,roster,shiny,fixed=false,planAt689,lifetime){
   const options762=[];
   // Reserve time for the actionable trace, policy, and worker response.
   // An optional deeper search must never invalidate an already verified day.
-  function soft762(){
-    if(!(deadline&&Date.now()+900>=deadline||DL&&checks+4096>=DL))return false;
+  const finishReserve762=450,searchReserve762=2*finishReserve762;
+  function soft762(reserve=searchReserve762){
+    if(!(deadline&&Date.now()+reserve>=deadline||DL&&checks+4096>=DL))return false;
     stats762().limited=true;
     return true;
   }
@@ -2023,7 +2024,10 @@ function dispatchDay(snap,roster,shiny,fixed=false,planAt689,lifetime){
             const row=dest(bay),out=[];
             if(!triples.has(bay))triples.set(bay,triples762(field,bay));
             for(const {team,mask} of triples.get(bay)){
-              if(soft762()||late()){incomplete=true;return []}
+              // Once the simulation budget expires, the multi-team table may
+              // combine already proven fights for half the remaining reserve.
+              // Never start a new trial here or certify a partial table.
+              if(soft762(whole?finishReserve762:searchReserve762)||late()){incomplete=true;return []}
               // For the same trio and remaining supply, retain its best
               // outcome and the strongest tradeoff in the other currency.
               const groups=new Map();
@@ -2031,9 +2035,10 @@ function dispatchDay(snap,roster,shiny,fixed=false,planAt689,lifetime){
                 const battleKey=k+'|'+start+'|'+row.b;
                 let first,seen;
                 for(const order of calc.ugOrders689){
-                  const party=first?[team[order[0]],team[order[1]],team[order[2]]]:team;
+                  const party=order===calc.ugOrders689[0]?team:[team[order[0]],team[order[1]],team[order[2]]];
                   const seat=memberId(party[0])+','+memberId(party[1])+','+memberId(party[2]);
                   const proven=battles210.get(battleKey)?.get(seat);
+                  if(whole&&!proven&&soft762()){incomplete=true;continue}
                   if(proven&&(proven===first||seen?.has(proven)))continue;
                   const f=previewScore(row,party,start,k,plates);
                   if(!f?.known){incomplete=true;break}
@@ -2161,12 +2166,12 @@ function dispatchDay(snap,roster,shiny,fixed=false,planAt689,lifetime){
             const next=new Map();
             let tick=0;
             for(const state of frontier){
-              if(!(tick++&31)&&(late()||soft762()))return;
+              if(!(tick++&31)&&(late()||soft762(finishReserve762)))return;
               for(const bay of open){
                 if(state.caves&1<<bay)continue;
                 const caves=state.caves|1<<bay;
                 const list=line(k,bay,state.plates);
-                if(soft762())return;
+                if(soft762(finishReserve762))return;
                 for(const t of list){
                   if(t.mask&state.used)continue;
                   transitions++;
@@ -2183,7 +2188,7 @@ function dispatchDay(snap,roster,shiny,fixed=false,planAt689,lifetime){
               }
               if(next.size>65536)return;
             }
-            if(!next.size||late()||soft762())return;
+            if(!next.size||late()||soft762(finishReserve762))return;
             frontier=[...next.values()];
           }
           const top=frontier.reduce((a,b)=>cmp(a,b)<=0?a:b);
