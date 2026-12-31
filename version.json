@@ -1,12 +1,11 @@
 {
-  "version": "6.5.78",
-  "summary": "安卓 6.5.37 及更早版本先导出配置、停用旧版。Nightly 设置 → 从文件安装扩展，选下载的 .xpi，刷新游戏后导入配置。闲置时提前算好次日糖厂和方块，换日核对后再用。饲育屋分开辅助位与亲本，支持双蛋。交换只标记普通和异色心愿，悬浮条避开按钮。安卓旧版补充迁移指引。",
-  "releaseNotes": "闲置时提前算好次日糖厂和方块，换日核对后再用。饲育屋分开辅助位与亲本，支持双蛋。交换只标记普通和异色心愿，悬浮条避开按钮。安卓旧版补充迁移指引。",
-  "sha256": "4c368a8b41710ae0faacb1e58f52487269f7369631cf39a4871aba59df55d11c",
-  "firefoxSha256": "b3d16ef25b3232b9c17f13e6af71a3c906eabbe4077d68fe27da02212e221295",
-  "userscriptSha256": "9b107ae12cda17015222a93878435221bc4c54649f2e130a4a80401bb9377c7d",
-  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/def449f1a908d4584a1c0af7a9b978f9e2c34ebc/pcplanner-chrome.zip",
-  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/def449f1a908d4584a1c0af7a9b978f9e2c34ebc/pcplanner-firefox-android-nightly.xpi",
-  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/def449f1a908d4584a1c0af7a9b978f9e2c34ebc/pcplanner.user.js",
-  "revision": "def449f1a908d4584a1c0af7a9b978f9e2c34ebc"
+  "version": "6.5.79",
+  "summary": "安卓 6.5.37 及更早版本先导出配置、停用旧版。Nightly 设置 → 从文件安装扩展，选下载的 .xpi，刷新游戏后导入配置。地下可看逐层对手和派遣收益，按目标属性攒至尊晶洞。修复重复计算、换队和交换心愿追踪。适配阿尔宙斯与饲育屋帮手，普通首领新增星标好友备选队。",
+  "releaseNotes": "地下可看逐层对手和派遣收益，按目标属性攒至尊晶洞。修复重复计算、换队和交换心愿追踪。适配阿尔宙斯与饲育屋帮手，普通首领新增星标好友备选队。",
+  "sha256": "46fdc234f1a61ed78633be216dbd88261a49bca93863c3eb0d06fa0b8b878a24",
+  "firefoxSha256": "8b5fbfcdf83072839fc6f5968d8035df47f6bcefeb6d8ed7fcdd0a5ae9498a0b",
+  "userscriptSha256": "743c1ac61c6fac8f0aef1e864750e3c192566b9e81f4924b481e5cb8c888f266",
+  "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
+  "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
+  "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
 }

@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Poke'Catch 规划器 · Nightly",
-  "version": "6.5.78",
-  "description": "闲置时提前算好次日糖厂和方块，换日核对后再用。饲育屋分开辅助位与亲本，支持双蛋。交换只标记普通和异色心愿，悬浮条避开按钮。安卓旧版补充迁移指引。",
+  "version": "6.5.79",
+  "description": "地下可看逐层对手和派遣收益，按目标属性攒至尊晶洞。修复重复计算、换队和交换心愿追踪。适配阿尔宙斯与饲育屋帮手，普通首领新增星标好友备选队。",
   "browser_specific_settings": {
     "gecko": {
       "id": "{b527ddfa-b202-4855-9cf2-3094e3c1ab10}",
