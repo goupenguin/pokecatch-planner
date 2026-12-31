@@ -7767,7 +7767,7 @@ function wildPanel(){syncSnipeLog();const W=D.wild;if(!W||!SNAP)return '';const 
   const manual105=wishes.filter(w=>!w.auto),auto105=wishes.filter(w=>w.auto);
   const pref=PCP.autoPref(viewQ,SNAP);
   const queueOpen=wildNav719.queue&&!editing;
-  const uses690=PCP.wildUses690(D,now);
+  const uses690=PCP.wildUses690(D,now,SNAP);
   const actions690=`<div class="queueOpts105 ws-modes" role="group" aria-label="狙击模式">
     <button type="button" data-hunt-priority="manual" aria-pressed="${!pref.autoPriority441}">预约优先</button>
     <button type="button" data-hunt-priority="auto" aria-pressed="${!!pref.autoPriority441}">全自动</button>

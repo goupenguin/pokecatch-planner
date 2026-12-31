@@ -561,12 +561,14 @@ function candyPlanLines648(snap,data,baseLines,mode,now=false,reserve=0){
   const left={...stock},rows=[],promote=[],rules=C.candyRules(snap,data);
   const team=new Set(snap.team||[]),gems={...snap.under?.gems};
   const pool=[],full=[];
+  const modern=snap.client640===true;
+  const totals=moveRules736?.statTotal735?.(data.species?.statTotal,modern)??data.species?.statTotal;
+  const forms=moveRules736?.bloc736?.(data.bloc,modern)?.sp??data.bloc?.sp;
   for(const mon of snap.mons||[]){
     if(mon.w!=='box'||mon.r<0||mon.r>5)continue;
     if(snap.team?.[0]===mon.u)continue;
     if(snap.partyOnly429&&(!team.has(mon.u)||mon.l>=100))continue;
-    const stats=data.bloc?.sp?.[mon.i]?.[0];
-    const power=stats?stats.reduce((sum,value)=>sum+value,0):data.species?.statTotal?.[mon.i]||0;
+    const power=totals?.[mon.i]??forms?.[mon.i]?.[0]?.reduce((sum,value)=>sum+value,0)??0;
     if(power<520&&!mon.fav&&!team.has(mon.u)&&!mon.r)continue;
     const priority=power+40*mon.s+30*mon.fav+25*Number(team.has(mon.u));
     if(mon.l===100&&[2,3,4].includes(mon.r))full.push({mon,priority});
