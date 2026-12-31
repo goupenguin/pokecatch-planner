@@ -10825,13 +10825,42 @@ function tradeGuide107(){
     ${state.patterns.length?'<p>彩粉蝶指定花纹 · '+names(state.patterns)+'</p>':''}
     <small>${PCP.tradeRule221}</small><p class="sub">打开游戏「交换 → 异色」可查看挂单时段与未来 48 小时的 NPC 预告。</p>
   </details>`:'<p>打开游戏「交换」页同步心愿单和今日额度。</p>';
-  const notices=!state?'':PCP.tradeNotes221(SNAP.trade107.offers).map(n=>
-    '<p class="'+(n.late?'warn':'sub')+'">'+names([n.id])+' · '+esc(n.text)+'</p>').join('')+
+  const notices=!state?'':PCP.tradeNotes221(SNAP.trade107.offers).map((n,i)=>
+    '<p class="'+(n.late?'warn':'sub')+'" data-trade-note759="'+i+'">'+names([n.id])+' · '+esc(n.text)+'</p>').join('')+
     (state.check.length?'<p class="warn">核对退回 · '+names(state.check)+'，等游戏结算后再使用。</p>':'');
   return `<section class="card trade699" data-order="异色交换">
     <h3>异色交换${state?'<small>在途 '+state.concurrentUsed+'/'+state.concurrentMax+'</small>':''}</h3>
     ${notices}${advice||'<p class="sub">没有可推荐的重复个体。</p>'}
   </section>${guide}`;
+}
+function refreshTradeNotes759(){
+  if(TAB!=='trade'||!SNAP?.trade107?.offers?.length)return false;
+  const card=document.querySelector('#main > section.trade699');
+  if(!card)return false;
+  const notes=PCP.tradeNotes221(SNAP.trade107.offers,Date.now());
+  const nodes=card.querySelectorAll(':scope > p[data-trade-note759]');
+  if(nodes.length!==notes.length)return false;
+  for(let i=0;i<notes.length;i++){
+    const n=notes[i],el=nodes[i],cls=n.late?'warn':'sub';
+    const txt=BJTXT(D.species?.sp?.[n.id]?.n||('#'+n.id))+' · '+BJTXT(n.text);
+    if(el.className!==cls)el.className=cls;
+    if(el.textContent!==txt)el.textContent=txt;
+  }
+  return true;
+}
+pcpEvery(refreshTradeNotes759,1000,()=>TAB==='trade'&&!!SNAP?.trade107?.offers?.some(o=>o?.npc409));
+function patchTradeCard759(oldEl,freshEl){
+  if(oldEl.childElementCount!==freshEl.childElementCount)return false;
+  const a=oldEl.children,b=freshEl.children;
+  for(let i=0;i<a.length;i++){
+    if(a[i].hasAttribute('data-trade-note759')&&b[i].hasAttribute('data-trade-note759'))continue;
+    if(!a[i].isEqualNode(b[i]))return false;
+  }
+  for(let i=0;i<a.length;i++)if(a[i].hasAttribute('data-trade-note759')){
+    if(a[i].className!==b[i].className)a[i].className=b[i].className;
+    if(a[i].textContent!==b[i].textContent)a[i].textContent=b[i].textContent;
+  }
+  return true;
 }
 let TRADEANNO=null;function tradeAnnoCard(){if(TRADEANNO==null){TRADEANNO=true;try{const B0=globalThis.browser||globalThis.chrome;const f=o=>{const v=!(o&&o.pcpTradeAnno===false);if(v!==TRADEANNO){TRADEANNO=v;render()}};const q=globalThis.browser?B0.storage.local.get('pcpTradeAnno'):B0.storage.local.get('pcpTradeAnno',f);if(q&&q.then)q.then(f,()=>{})}catch(e){report588('trade.read',e)}}
   return `<button class="chip" id="tradeanno" aria-pressed="${!!TRADEANNO}" title="普通和异色上新只标记对应心愿单的报价">交换助手 · ${TRADEANNO?'开':'关'}</button>`}
@@ -11162,9 +11191,11 @@ function paintPage503(main,html,sameContext){
     if(fresh===next&&retained)node=retained;
     else if(old&&!taken.has(old)){
       if(old.tagName==='DETAILS'&&fresh.tagName==='DETAILS'&&k&&fresh.dataset.fold!=='daily86')fresh.open=old.open;
-      if(k==='fold:checks520'||k==='fold:forecast558'||(raw578&&old._raw578===raw578)||old.isEqualNode(fresh)){
+      if(k==='fold:checks520'||k==='fold:forecast558'||(raw578&&old._raw578===raw578)||old.isEqualNode(fresh)||
+         (TAB==='trade'&&k==='ord:异色交换'&&patchTradeCard759(old,fresh))){
         node=old;
         if(k==='fold:forecast558'&&old.open)drawForecast558(old.querySelector('[data-forecast558]'));
+        if(raw578)old._raw578=raw578;
       }
       else if(old.nodeType===1&&fresh.nodeType===1&&old.tagName===fresh.tagName)keepImages503(old,fresh);
     }
@@ -11825,6 +11856,13 @@ function setSnap(s,src){if(!s||!s.mons)return;if(!dataReady){pendingSnap={s,src}
     clearDeferred572();SNAPSIG=sig;SNAP=s;
     updateRouteNotice739(s,calcChanged);
     refreshStamp435(s);return;
+  }
+  if(stable590&&!calcChanged&&TAB==='trade'&&JSON.stringify(SNAP.trade107)===JSON.stringify(s.trade107)){
+    carryPanel638(SNAP,s);
+    SNAPSIG=sig;SNAP=s;
+    refreshTradeNotes759();
+    refreshStamp435(s);
+    return;
   }
   if(stable590&&!calcChanged&&
      (HEAVY_PLAN_TABS572.has(TAB)||TAB==='dex'||TAB==='mega'||TAB==='box'||TAB==='breed'||TAB==='giant'&&giantViewMode!=='box')){
