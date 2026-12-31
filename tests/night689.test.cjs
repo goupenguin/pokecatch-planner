@@ -14,7 +14,11 @@ const mons=Array.from({length:full?1544:60},(_,j)=>({u:'u'+j,i:1+j*317%721,s:+(j
   w:j>=100&&j<106?'team':'box',x:0,taste:j<90?{n:3,h:'spe',up:{atk:20},sw:{}}:null}));
 const snap={seed:{id:'fixture689',since:1700000000000},lastTick:now,dexCaught:Array.from({length:721},(_,i)=>i+1),dexShiny:mons.filter(m=>m.s).map(m=>m.i),
   mons,team:mons.slice(100,106).map(m=>m.u),story:{unlocked:101,chapter:100,badges:['Maître Hoenn','Maître Kalos']},under:{slots:[]},eventTeams:{},items:{},candy:{},bloc:{},buddy:mons[0].u};
-let starts=0,stops=0,trials=0,reads=0,writes=0;
+let starts=0,stops=0,trials=0,reads=0,writes=0,boxes=0,events=0;
+if(process.argv.includes('--640')){
+  snap.client640=true;
+  PCB.useClient736(snap);PCF.useClient736(snap);PCC.setTiers(null,undefined,snap);
+}
 function runner(){
   const {parentPort,workerData:{dir,file,now}}=require('node:worker_threads');
   global.self=global;global.postMessage=m=>parentPort.postMessage(m);
@@ -26,7 +30,11 @@ function runner(){
 function makeWorker(file){
   starts++;
   const w=new Worker('('+runner+')()',{eval:true,workerData:{dir,file,now}});
-  const port={postMessage(m){if(m.experiment)trials+=m.experiment.paired403;w.postMessage(m)},terminate(){stops++;return w.terminate()}};
+  const port={postMessage(m){
+    if(m.experiment)trials+=m.experiment.paired403;
+    if(m.night689){events++;if(m.snap?.mons)boxes++}
+    w.postMessage(m);
+  },terminate(){stops++;return w.terminate()}};
   w.on('error',err=>{console.error(err);port.onerror?.(err)});w.on('message',data=>port.onmessage?.({data}));
   return port;
 }
@@ -51,7 +59,7 @@ async function cold(job,hit){
     worker.postMessage({t:'data',bloc:D.bloc,moves:D.moves});
     const tastes=['atk','def','spa','spd','spe','all'].map(k=>[k]);
     const data=await PCPIdle416.execute(()=>worker,'evtworker.js',{t:'blocSummary581',bid:arg,taste,today:day,attempt:1,
-      owner:PCP.ugOwner(snap),mons:snap.mons,tastes,bonus:Object.fromEntries(snap.mons.map(m=>[m.u,sh.bonus(m)||0]))},opts.signal);
+      owner:PCP.ugOwner(snap),client640:snap.client640,mons:snap.mons,tastes,bonus:Object.fromEntries(snap.mons.map(m=>[m.u,sh.bonus(m)||0]))},opts.signal);
     assert.deepEqual(json(hit.summary689),json(data.r));
   }else{
     const exact=await V.replay416(job,res,12,{...opts,refine448:true,joint453:true});
@@ -82,7 +90,8 @@ async function main(){
   assert.equal(starts,2);assert.equal(stops,starts);
   assert.equal(writes,limit);assert.equal(Object.keys(rows).length,limit+1);
   assert.ok(Object.keys(rows).every(k=>k.startsWith('pcpNight689_')));
-  console.log('night',{cases:limit,workers:starts,trials,ms:Math.round(performance.now()-begin),bytes:Buffer.byteLength(JSON.stringify(rows))});
+  assert.equal(events,limit);assert.equal(boxes,1);
+  console.log('night',{cases:limit,workers:starts,trials,boxes,ms:Math.round(performance.now()-begin),bytes:Buffer.byteLength(JSON.stringify(rows))});
   if(full)assert.equal(await V.warmNight689(night,{...ops,makeWorker(){throw Error('unexpected worker')}}),'hit');
   assert.equal(starts,2);
   now=night.reset+10000;

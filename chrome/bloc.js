@@ -39,9 +39,10 @@ B.available453=m=>!m.link89&&(!m.w||m.w==='box'||m.w==='team'||m.w==='candy')&&!
 B.pool=mons=>(mons||[]).filter(B.available453);
 // 游戏 loot()：每打空一档给当天口味的宝可方块 g 个，彩虹宝可方块 rb 个；全口味日分到 5 种颜色
 B.ITEM=K581?.TASTE_ITEM||{atk:'红色宝可方块',def:'黄色宝可方块',spa:'蓝色宝可方块',spd:'绿色宝可方块',spe:'粉红色宝可方块',all:'所有颜色宝可方块',rb:'彩虹宝可方块'};
-const stages=new Map(),searches689=new Map();
+const stages=new Map(),searches689=new Map(),boxes739=new Map();
 B.set=d=>{
-  searches689.clear();stages.clear();X=d;X._tk={};d.tk.forEach((k,i)=>X._tk[k]=i);X._mv={};X._bmv={};
+  if(K581?.bloc736)d=K581.bloc736(d,modern736);
+  boxes739.clear();searches689.clear();stages.clear();X=d;X._tk={};d.tk.forEach((k,i)=>X._tk[k]=i);X._mv={};X._bmv={};
   const spSet=new Set(d.cfg?.SPREAD||[]);
   for(const b of Object.keys(d.bosses)){
     const bt=d.bosses[b].t;
@@ -76,7 +77,30 @@ const tmult=(ta,k)=>K581?K581.tasteMult(ta,k,X.dis):(!ta||k==='hp'?1:1+tcurve((t
 B.tasteMult=tmult;
 // 一只宝可梦在这个玩法里的能力：游戏 statsOf / maxHp（不在冒险区域里时，血量乘 HP_BOOST）
 // 0.2.9.5：带「禁用技能」时按游戏 Game.bestMoveAgainst（源码 gs）逐行照搬来挑技能；没禁用就用预先算好的表（两者结果一样）
-let MD=null;B.setMoves=d=>{searches689.clear();MD=d;MD._L={}};B.movesReady=()=>!!MD;
+let MD=null,modern736=false,adjusted736=new Set();
+B.useClient736=snap=>{
+  const modern=snap?.client640===true;
+  if(modern===modern736)return;
+  modern736=modern;
+  if(X)B.set(X);
+  if(MD)B.setMoves(MD);
+};
+B.setMoves=d=>{
+  boxes739.clear();searches689.clear();
+  MD=K581?.moveData736?K581.moveData736(d,modern736):d;
+  MD._L={};
+  adjusted736=new Set();
+  // The historical best-move table is still valid for unchanged rows.
+  // Revisit only the updated learnsets, move power and revised species.
+  if(modern736&&K581?.moveData736){
+    const old=K581.moveData736(MD,false);
+    for(const [id,list] of Object.entries(MD.learn)){
+      if(list!==old.learn[id]||list.some((mi,j)=>j%2&&MD.mv[mi]!==old.mv[mi]))adjusted736.add(+id);
+    }
+    for(const id of [184,289,308,660])adjusted736.add(id);
+  }
+};
+B.movesReady=()=>!!MD;
 function learnOf(id,lv,ban){const row=MD.learn[id]||[];const out=[];for(let j=0;j<row.length;j+=2)out.push([row[j],row[j+1]]);
   if(!ban||!ban.length)return out;const bs=new Set(ban);const La=out.filter(([,mi])=>!bs.has(MD.mv[mi][0]));return La.some(([L,mi])=>L<=lv&&MD.mv[mi][3]>0)?La:out}
 function pick(id,lv,ban,ty){if(!MD)return null;const s=X.sp[id];if(!s)return null;const st=s[0],types=s[1];let best=null,bv=-1;
@@ -122,10 +146,10 @@ B.options433=(m,boss,general)=>{
   return {choices,open:index(open.key),general:index(common.key)};
 };
 function unit(m,shb,btypes){const s=X.sp[m.i];if(!s)return null;const lv=Math.min(100,m.l||1),rk=Math.min(X.rmax,Math.max(0,Math.floor(+m.r||0)));
-  const La=(1+(m.s?shb(m):0))*X.rs**rk;const st={};SK.forEach((k,i)=>{st[k]=k==='hp'?Math.floor((Math.floor(2*s[0][0]*lv/100)+lv+10)*La):Math.floor((Math.floor(2*s[0][i]*lv/100)+5)*La*tmult(m.taste,k))});
+  const La=(1+(m.s?shb(m):0))*(1+(modern736&&m.god736||0))*X.rs**rk;const st={};SK.forEach((k,i)=>{st[k]=k==='hp'?Math.floor((Math.floor(2*s[0][0]*lv/100)+lv+10)*La):Math.floor((Math.floor(2*s[0][i]*lv/100)+5)*La*tmult(m.taste,k))});
   const hp=Math.floor(st.hp*Math.min(X.hlm,1+X.hls*lv/100)*X.hpb);
   const br=X.best[m.i]&&X.best[m.i][X._tk[btypes.join('/')]];let mi=null;if(br)for(let j=0;j<br.length;j+=2){if(br[j]<=lv)mi=br[j+1];else break}
-  let mv=mi==null?null:X.moves[mi];if(m.b&&m.b.length&&MD){const p=pick(m.i,lv,m.b,btypes);mv=p?[p[0],p[1],p[2],p[3]]:null}if(!mv)return null;
+  let mv=mi==null?null:X.moves[mi];if(MD&&(m.b?.length||adjusted736.has(+m.i))){const p=pick(m.i,lv,m.b,btypes);mv=p?[p[0],p[1],p[2],p[3]]:null}if(!mv)return null;
   return {m,st,mv:{key:mv[0],type:mv[1],cat:mv[2],power:mv[3]},cat:mv[2]==='spec'?'spa':'atk',L:lv,stab:s[1].includes(mv[1])?1.5:1,hp,max:hp,ko:null,types:s[1]}}
 // team：按顺序的 10 只（快照里的宝可梦，带 u 编号）；day：{day:'YYYY-MM-DD',boss,taste}
 // One battle template per variant and boss. Only reuse synchronously, inside this search.
@@ -318,17 +342,57 @@ B.spread=(team,boss,taste,shb,n=24)=>{const r=DAYS(n).map(day=>B.plan(team,{day,
   const st=r.map(x=>x.step+(1-x.pct)).sort((a,b)=>a-b),dm=r.map(x=>x.dmg).sort((a,b)=>a-b);const q=(a,p)=>a[Math.min(a.length-1,Math.floor(p*(a.length-1)+.5))];const mid=k=>r.map(x=>x[k]).sort((a,b)=>a-b)[r.length>>1];
   return {med:q(st,.5),lo:st[0],hi:st[st.length-1],dmg:q(dm,.5),medStep:Math.floor(q(st,.5)),loStep:Math.floor(st[0]),hiStep:Math.floor(st[st.length-1]),allKo:r.filter(x=>x.allKo).length/r.length,got:mid('got'),rb:mid('rb'),dur:mid('dur')}};
 // 选 10 只：先按「单打一下的伤害 × 耐打程度」挑 20 个候选，再在候选里两两换人，按 n 天的平均档位（含当前档打掉的比例）找最好的一队
+// In an isolated overnight worker the same immutable snapshot is used for
+// the advice, the picker and the other tastes. Only reuse base stats and
+// learned moves for the current boss. Rank, order and rolls depend on taste.
+const nightUnits689=new WeakMap();
+function units689(box,boss){
+  if(!box)return new Map();
+  const previous=nightUnits689.get(box);
+  if(previous?.boss===boss&&previous.data===X&&previous.moves===MD&&previous.modern===modern736)return previous.units;
+  const units=new Map();
+  nightUnits689.set(box,{boss,data:X,moves:MD,modern:modern736,units});
+  return units;
+}
 B.best=(boss,taste,mons,shb,o={})=>{if(!X||!X.bosses[boss])return null;const size=X.cfg.TEAM,M0=bossAt(boss,0,taste);
-  // Only the HP and knockout time mutate. Keep templates local to this search.
-  const pool=mons,prepared=new Map();
-  const sc=pool.map(m=>{const c=unit(m,shb,M0.types);if(!c)return null;c.hits=[];c.incoming=[];prepared.set(m,c);const q=c.cat==='atk'?M0.stats.def:M0.stats.spd;const d=dmgF(c.L,c.mv.power,c.st[c.cat],q)*c.stab*Math.max(.25,eff(c.mv.type,M0.types));
+  // The worker receives fresh objects on every message. An exact combat
+  // input match can skip rebuilding and sorting all units. Save positions,
+  // not monster references, and keep separate slots for current/returning.
+  let boxKey;
+  if(o.today&&o.owner&&!o.rankOnly&&!o.box689){
+    boxKey=JSON.stringify([o.owner,o.today,o.attempt??1,boss,taste,o.cand||20,mons.map(m=>{
+      const t=m.taste,u=t?.up;
+      return [m.u,m.i,m.l,m.r,m.b,!!m.s,modern736&&m.god736,m.s&&X.sp[m.i]?shb(m):0,
+        t?.h,u?.atk||0,u?.def||0,u?.spa||0,u?.spd||0,u?.spe||0];
+    })]);
+    const hit=boxes739.get(boxKey);
+    if(hit){
+      if(o.deadline&&Date.now()>o.deadline-350)throw Error('timeout');
+      return {team:hit.ids.map(i=>mons[i]),res:{...hit.res}};
+    }
+  }
+  function remember(team,res){
+    if(boxKey&&res){
+      if(boxes739.size>=2)boxes739.delete(boxes739.keys().next().value);
+      boxes739.set(boxKey,{ids:team.map(m=>mons.indexOf(m)),res:{...res}});
+    }
+    return {team,res};
+  }
+  const pool=mons,prepared=units689(o.box689,boss);
+  const sc=pool.map(m=>{
+    let c=prepared.get(m);
+    if(!c){
+      c=unit(m,shb,M0.types);if(!c)return null;
+      c.hits=[];c.incoming=[];prepared.set(m,c);
+    }
+    const q=c.cat==='atk'?M0.stats.def:M0.stats.spd;const d=dmgF(c.L,c.mv.power,c.st[c.cat],q)*c.stab*Math.max(.25,eff(c.mv.type,M0.types));
     const tough=c.hp*Math.min(c.st.def,c.st.spd);return {m,v:d*Math.sqrt(tough)}}).filter(Boolean).sort((a,b)=>b.v-a.v);
   if(o.rankOnly)return sc.map(x=>x.m);
   // 0.4.1.6：必须是游戏真能编进去的队（同一只/超级进化/单一形态/莱希拉姆×焰白酋雷姆 等见 evLegal）
   const cand=sc.slice(0,o.cand||20).map(x=>x.m);if(!cand.length)return null;let team=[];for(const x of sc){const c=x.m;if(team.length>=size)break;if(evLegal([...team,c]))team.push(c)}if(!team.length)team=cand.slice(0,1);const N=o.days||8;
   // Only these ranked candidates plus the legal starting lineup can enter
-  // this search. Recompute that boundary even on a hit. Remap winners to
-  // live objects so an old snapshot can never donate a stale PC card.
+  // this search. If the box changed outside that boundary, a shortlist hit
+  // still avoids replaying the winning team.
   const extended=!!o.today&&cand.length===14&&team.length===size;
   let key689,short689,partial689=false;
   if(o.today&&o.owner){
@@ -342,7 +406,7 @@ B.best=(boss,taste,mons,shb,o={})=>{if(!X||!X.bosses[boss])return null;const siz
     const hit=searches689.get(key689);
     if(hit){
       if(o.deadline&&Date.now()>o.deadline-350)throw Error('timeout');
-      return {team:hit.ids.map(i=>short689[i]),res:{...hit.res}};
+      return remember(hit.ids.map(i=>short689[i]),{...hit.res});
     }
   }
   const scores=new Map(),ids=new Map(pool.map((x,i)=>[x,i]));
@@ -395,7 +459,7 @@ B.best=(boss,taste,mons,shb,o={})=>{if(!X||!X.bosses[boss])return null;const siz
     if(searches689.size>=6)searches689.delete(searches689.keys().next().value);
     searches689.set(key689,{ids:team.map(m=>short689.indexOf(m)),res:{...res}});
   }
-  return {team,res};
+  return partial689?{team,res}:remember(team,res);
 };
 // 方块禁招建议比较多名方块首领的平均相对伤害，不代表其他玩法的胜率。
 // 宝可方块用 bestMoveAgainst()：按种族值（不看口味）× 命中 × 属性挑，不看首领的防御/特防，命中也不影响方块伤害，所以可能挑到不是最痛的那招。

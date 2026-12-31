@@ -41,7 +41,14 @@ function select(state){
   return picked.sort((left,right)=>right.power-left.power||left.index-right.index);
 }
 function prepare(input){
-  const mons=input.mons.map(mon=>({uid:mon.u,id:mon.i,level:input.mode==="candy"?Math.min(100,mon.l):mon.l,xp:mon.x,rank:mon.r,shiny:!!mon.s,taste:mon.taste,ban:mon.b,fav:mon.fav}));
+  const modern=input.client640===true;
+  if(giantEngine.client640!==modern){
+    giantEngine.client640=modern;
+    self.PCPCombatCore569?.applyMoves736?.(giantEngine);
+  }
+  const mons=input.mons.map(mon=>({uid:mon.u,id:mon.i,level:input.mode==="candy"?Math.min(100,mon.l):mon.l,xp:mon.x,rank:mon.r,shiny:!!mon.s,taste:mon.taste,ban:mon.b,fav:mon.fav,
+    ...(modern&&(mon.i===493||mon.i>=49301&&mon.i<=49317)&&!String(mon.u).startsWith('f:')?
+       {god736:mon.god736??input.god736??0}:{})}));
   const state=Object.assign(Game.freshState(),{mons,road:input.team,team:input.team,trainer:input.seed,wildN:input.wildN,autoSwitch:input.autoSwitch,buffs:input.buffs,items:input.items});
   const {stones,gifts,townAt,townAny}=input.giantContext||{};
   state.stonesFound=stones||{};
@@ -116,7 +123,7 @@ let batch415=null;
 function batchKey415(x){
   // Native candy only. Tower opponents use day/type/floor and both XP rates
   // use currentRegion(unlocked). Keep chapter for the actual return to story.
-  return JSON.stringify(['native654',x.day,x.type,x.seed,x.autoSwitch,x.unlocked,x.badges,
+  return JSON.stringify(['native654',x.client640,x.god736,x.day,x.type,x.seed,x.autoSwitch,x.unlocked,x.badges,
     x.buddy,x.dexCaught,x.dexShiny,x.items,x.buffs,x.roam,x.giantContext]);
 }
 // A storage lookup and a worker message have different trust boundaries.
@@ -124,7 +131,7 @@ function batchKey415(x){
 // only a compact cache label, never a second copy of the trainer snapshot.
 function source450(x,scope){
   const text=JSON.stringify([scope,x.team,x.story?.paid,x.wildN,
-    x.mons.map(m=>[m.u,m.i,m.l,m.r,!!m.s,m.b||[],m.taste?.h,
+    x.mons.map(m=>[m.u,m.i,m.l,m.r,!!m.s,m.god736,m.b||[],m.taste?.h,
       ...['atk','spa','def','spd','spe'].map(k=>m.taste?.up?.[k]||0)])]);
   let a=0x811c9dc5,b=0x9e3779b1;
   for(let i=0;i<text.length;i++){

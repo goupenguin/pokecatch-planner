@@ -9,6 +9,7 @@ const tasteShort564={atk:'红·辣',spa:'蓝·涩',def:'黄·酸',spd:'绿·苦'
 const tasteItem564={atk:'taste-spicy',spa:'taste-dry',def:'taste-sour',spd:'taste-bitter',spe:'taste-sweet'};
 function deficit564(x){
   if(!x?.now)return '';
+  if(x.now.pickType735)return '请先选属性，再核对升阶宝石';
   const l=+x.now.l||0,r=+x.now.r||0,plus=x.plus,pName=tasteShort564[plus]||'口味';
   if(x.rewash&&x.otherTaste){
     const oName=tasteShort564[x.otherTaste.k]||x.otherTaste.k;
@@ -53,7 +54,7 @@ function hash(text){
 function signature(job,selected){
   const {snap:s,kind:k,day,arg,taste,used,left,held}=job;
   return hash(JSON.stringify([k==='bloc'?'moves565':'g565',!!job.includeFuture,G.PCP.eventSignature(s,k,selected,day),k,day,arg,taste,used,left,held,selected===undefined?s.eventTeams?.[k]:selected,
-    k==='candy'?s.candy?.last?.at:[s.bloc?.last?.at,s.bloc?.last?.team],s.story?.badges,s.story?.unlocked,s.under?.slots?.map(x=>x.mons),s.mons.filter(m=>m.td||m.protected).map(m=>[m.u,m.td,!!m.protected])]));
+    k==='candy'?s.candy?.last?.at:[s.bloc?.last?.at,s.bloc?.last?.team],s.story?.badges,s.story?.unlocked,s.under?.slots?.map(x=>x.mons),s.mons.filter(m=>m.td||m.protected||m.pickType735).map(m=>m.pickType735?[m.u,m.td,!!m.protected,true]:[m.u,m.td,!!m.protected])]));
 }
 // The published ranking compares completed builds. Inventory must never decide the result.
 function best406(rows,candy=false){
@@ -110,17 +111,18 @@ function stock406(x,snap,C,nm){
   if(x.input.gems&&C?.gemKeys){
     const bag={...snap.under?.gems};
     const users=x.gemUsers||[];
-    const plan=users.length>1&&C.rankPlan726?.(users,snap.under?.gems);
+    const plan=users.length>1&&C.rankPlan726?.(users,snap.under?.gems,undefined,snap);
     for(const [i,m] of users.entries()){
+      if(m.pickType735){lines.push('阿尔宙斯请先选属性');continue}
       const row=plan?.rows?.[i];
-      const k=row?.keys||C.gemKeys(m.i),tier=['普通','少见','稀有','传说','至尊'][C.gemTier(m.i)];
+      const k=row?.keys||C.gemKeys(m.i,undefined,snap),tier=['普通','少见','稀有','传说','至尊'][C.gemTier(m.i,snap)];
       const need=15-m.r*(m.r+1)/2;
       if(!need)continue;
       const available=row?.have??(tier&&k?.length&&snap.under?.gems?k.reduce((sum,key)=>sum+(Number.isSafeInteger(+bag[key])&&bag[key]>0?+bag[key]:0),0):null);
       const types=k.map(t=>type406[t.split(':')[0]]||'').filter(Boolean).join('或');
       lines.push(describe((users.length>1?nm(m)+' · ':'')+types+(tier||'')+'宝石',need,available)+(row?.manual?' · '+row.manual:''));
       if(!row&&users.length>1&&available!=null&&C.reserveRanks){
-        const paid=C.reserveRanks(m,bag);
+        const paid=C.reserveRanks(m,bag,undefined,snap);
         if(paid.missing)for(const key of k)bag[key]=0;
       }
     }
@@ -974,7 +976,7 @@ function screen(box,res,job,api){
       el.dataset.rank419=String(rank);
       add(pick,String(rank),'font:700 12px/1.1 system-ui;color:'+(rank<=3?'#ffdc84':'#b5c6da'));
     }
-    const cb=add(pick,'','','input');cb.type='checkbox';cb.checked=picks.has(x.key);cb.dataset.key403=x.key;
+    const cb=add(pick,'','','input');cb.type='checkbox';cb.disabled=!!x.now?.pickType735;cb.checked=!cb.disabled&&picks.has(x.key);cb.dataset.key403=x.key;
     cb.setAttribute('aria-label','选择'+nm(x));checks.push(cb);
     cb.onchange=()=>{if(cb.checked)picks.add(x.key);else picks.delete(x.key);remember();update()};
     const details=add(el,'',space,'details');
@@ -1340,7 +1342,9 @@ function nightCases689(item,bosses){
   // the offline client. It never decides which card a live player sees.
   const order=Object.keys(tastes);
   if([0,6].includes(new Date(item.day+'T12:00Z').getUTCDay()))order.unshift(order.pop());
-  const blocks=order.flatMap(taste=>ids.map(arg=>({...bloc,taste,arg})));
+  // Finish one boss at a time. Six tastes share the same attack templates
+  // and the next boss can release them. Candy types still alternate below.
+  const blocks=ids.flatMap(arg=>order.map(taste=>({...bloc,taste,arg})));
   for(let i=0;i<Math.max(blocks.length,types.length);i++){
     if(types[i])all.push({...candy,arg:types[i],taste:null});
     if(blocks[i])all.push(blocks[i]);
@@ -1351,7 +1355,7 @@ async function warmNight689(item,{store,makeWorker,url,signal,valid,resume,bosse
   const idle=G.PCPIdle416,workers=workers644(makeWorker);
   rest??=idle.nightPace689(signal);
   const check=()=>{if(signal.aborted||!valid()||Date.now()>=item.reset)throw Error('night expired')};
-  let computed=0,failed=0,advice;
+  let computed=0,failed=0,advice,sent;
   try{
     const cases=nightCases689(item,bosses);
     if(item.jobs.bloc){
@@ -1370,10 +1374,14 @@ async function warmNight689(item,{store,makeWorker,url,signal,valid,resume,bosse
         // replay prefixes after input without evicting today's 320 checkpoints.
         const partial=resume.night?.id===id?resume.night:(resume.night={id,rows:{}});
         if(!partial.res){
-          const m={...job,base:url,graduate403:true,picks:[],deep:false,advice689:!advice?.ready};
+          // This pass owns the worker. Bind it to the exact snapshot and
+          // day once; only the individual event inputs change thereafter.
+          const m={...job,base:url,graduate403:true,picks:[],deep:false,advice689:!advice?.ready,
+            nightKey689:item.key,snap:sent===job.snap?undefined:job.snap};
           const data=await idle.execute(workers.search,'evtworker.js',m,signal,null,true);
           check();
           if(data?.res?.kind!==job.kind)throw Error('night result');
+          sent=job.snap;
           partial.res=data.res;partial.summary=data.summary689;
           await rest();
         }
@@ -1405,7 +1413,7 @@ async function warmNight689(item,{store,makeWorker,url,signal,valid,resume,bosse
         check();
         // A single unavailable event must not block the other 113. Drop
         // terminated workers before asking the next one to handle a case.
-        workers.close();resume.night=null;failed++;
+        workers.close();sent=null;resume.night=null;failed++;
         swallow403('grad.night.case',err);
         await rest(true);
       }

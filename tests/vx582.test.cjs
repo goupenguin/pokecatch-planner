@@ -216,10 +216,13 @@ const SH = ctx.PCC.shinyCtx(snap);
   assert.equal(Object.keys(storeMem.pcpBossCache579.entries).length, 2);
   assert.equal(storeMem.pcpBossIdle575.tag, targets[0].tag, 'mirrorPrimary:false preserves primary');
 
-  // Strict validator hits on exact match and rejects weather / night / roster / version changes
+  // A fixed-time elite fight ignores clock changes. Roaming normal fights do not.
   const matched = ctx.PCPIdle416.matchBossCache579(storeMem.pcpBossCache579, storeMem.pcpBossIdle575, targets[0].tag, snap, ver, targets[0].mode575);
   assert(matched && matched.res.win === 0.999, 'exact match hits pcpBossCache579');
-  assert.equal(ctx.PCPIdle416.matchBossCache579(storeMem.pcpBossCache579, storeMem.pcpBossIdle575, targets[0].tag, { ...snap, bossNight: true }, ver, targets[0].mode575), null, 'night flip invalidates');
+  const nightSnap = { ...snap, bossNight: true };
+  assert.equal(ctx.PCPIdle416.matchBossCache579(storeMem.pcpBossCache579, storeMem.pcpBossIdle575, targets[0].tag, nightSnap, ver, targets[0].mode575), matched, 'fixed elite ignores the clock');
+  const roamingKey = s => ctx.PCPIdle416.bossIdleKey579('boss|243|6',s,ver);
+  assert.notEqual(roamingKey(snap),roamingKey(nightSnap),'normal roaming encounter changes at night');
   assert.equal(ctx.PCPIdle416.matchBossCache579(storeMem.pcpBossCache579, storeMem.pcpBossIdle575, targets[0].tag, { ...snap, bossWeather: { [targets[0].bid]: 'rain' } }, ver, targets[0].mode575), null, 'weather change invalidates');
   assert.equal(ctx.PCPIdle416.matchBossCache579(storeMem.pcpBossCache579, storeMem.pcpBossIdle575, targets[0].tag, snap, '5.3.0', targets[0].mode575), null, 'version change invalidates');
 

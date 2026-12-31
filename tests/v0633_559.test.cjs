@@ -22,7 +22,7 @@ PCJ.setData(D);
 
 // Optional head-to-head oracle against local dist/public-0633-app.js when present
 let APP = null;
-const officialPath = path.join(root, 'dist/public-0633-app.js');
+const officialPath = path.join(process.env.PCP_DIST633 || path.join(root, 'dist'), 'public-0633-app.js');
 if (fs.existsSync(officialPath)) {
   const src = fs.readFileSync(officialPath, 'utf8');
   const cut = src.indexOf(',t.Sfx=new Proxy');
@@ -193,8 +193,11 @@ if (fs.existsSync(officialPath)) {
   };
   const snap = PCP.slim(raw);
   assert.equal(snap.under.slots[0].loan520.sb, 14);
-  const snapZone = { ...snap, mons: snap.mons.map(m => ({ ...m, w: 'box' })) };
+  // A saved loan does not make two dispatched teammates available for a raid.
+  assert.deepEqual(PCC.zoneTeam164(snap, null, 144, 0), []);
+  const snapZone = { ...snap, under: { ...snap.under, slots: [] }, mons: snap.mons.map(m => ({ ...m, w: 'box' })) };
   const zTeam = PCC.zoneTeam164(snapZone, null, 144, 0);
+  assert.equal(zTeam.length,6);
   assert.equal(zTeam[5].sb, 18);
   const sh = PCC.shinyCtx(snap);
   assert.equal(sh.bonus(zTeam[5]), 0.18);

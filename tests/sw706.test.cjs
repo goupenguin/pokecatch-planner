@@ -24,8 +24,16 @@ const on=replay(true),off=replay(false);
 for(const r of [on,off])assert(PCF.settle314(s.mons,r,12));
 assert(gain('candy',on.floors,off.floors));
 console.log('candy',on.floors.join(),off.floors.join(),gain('candy',on.floors,off.floors));
-const pair=PCT.compare184(s,week,null,Infinity,null,null,true);
-assert.equal(pair.n,11);assert.equal(pair.mixedN,0);assert.equal(pair.auto,false);
-assert(gain('tower',pair.pairedFloors[1],pair.pairedFloors[0],s,week));
-console.log('tower',pair.pairedFloors.map(a=>a.join()),gain('tower',pair.pairedFloors[1],pair.pairedFloors[0],s,week));
-assert.deepEqual(pair.pairedFloors,PCT.compare184(s,week,null).pairedFloors);
+// Both native clients, replayed on V8 with the same generated roster and
+// paired draws. On 0.6.354, seed 4 loses one floor; 0.6.40 gains on every pair.
+for(const [client640,expected] of [
+  [false,[[59,61,69,72,66,72,66,69,70,62,66],[82,79,81,71,75,76,78,75,78,75,84]]],
+  [true, [[65,66,67,63,65,61,64,69,66,59,64],[75,70,79,72,76,69,72,79,74,75,75]]]
+]){
+  const snapshot={...s,client640},pair=PCT.compare184(snapshot,week,null,Infinity,null,null,true);
+  assert.equal(pair.n,11);assert.equal(pair.mixedN,0);assert.equal(pair.auto,false);
+  assert.deepEqual(pair.pairedFloors,expected);
+  assert.equal(gain('tower',pair.pairedFloors[1],pair.pairedFloors[0],snapshot,week),client640);
+  assert.deepEqual(pair.pairedFloors,PCT.compare184(snapshot,week,null).pairedFloors);
+  console.log('tower',client640?'0.6.40':'0.6.354',pair.pairedFloors.map(a=>a.join()));
+}

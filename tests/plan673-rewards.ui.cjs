@@ -43,7 +43,7 @@ async function run(b,width){
    s.tower={eggs:[]};
    a.Game.save();visit515('underground');window.dispatchEvent(new Event('pcp-save-ready'));
   },selected.hash.slice(0,10));
-  await save('#screen-underground [data-pcp=rewards174]',/化石闪光/,'ug');
+   await save('#screen-underground [data-pcp=rewards174]',selected.id==='0640'?/化石闪光.*城镇兑换和地下领奖共用顺序/:/化石闪光.*按领取顺序/,'ug');
   const expected=await p.evaluate(()=>{
    const a=real440,E=a.Game;
    a.Screens.underground.leave?.();

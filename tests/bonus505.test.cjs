@@ -1,6 +1,6 @@
 'use strict';
 // Offline synthetic positive-control suite for current source (#92 Underground E3/F1).
-// Compares 269315c (base) vs current build (fix) vs dist/public478-app.js (official 0.6.32).
+// Compare 269315c and 075c9e60 against official 0.6.32, then check current growth separately.
 // Touches no tracked files, reads no private saves, makes no network calls.
 
 const fs = require('node:fs');
@@ -15,7 +15,7 @@ const BASE_REF = '269315c';
 const readCurrent = rel => fs.readFileSync(path.join(ROOT,rel),'utf8');
 
 const readBase = rel => execFileSync('git', ['-C', ROOT, 'show', `${BASE_REF}:${rel}`], {
-  encoding: 'utf8', maxBuffer: 32 * 1024 * 1024
+  encoding: 'utf8', windowsHide: true, maxBuffer: 32 * 1024 * 1024
 });
 
 function makeSandboxWindow() {
@@ -42,7 +42,7 @@ function makeSandboxWindow() {
 }
 
 // 1. Load headless official engine from dist/public478-app.js (0.6.32)
-const appSrc = fs.readFileSync(path.join(DIST, 'public478-app.js'), 'utf8');
+const appSrc = fs.readFileSync(path.join(process.env.PCP_DIST633 || DIST, 'public478-app.js'), 'utf8');
 const sfxCut = appSrc.indexOf(',a.Sfx=new Proxy');
 assert.ok(sfxCut > 0, 'public478-app.js headless marker found');
 const appWin = makeSandboxWindow();
@@ -65,6 +65,12 @@ for (const name of ['bloc', 'moves', 'species', 'boss', 'ug', 'story', 'taste', 
 }
 
 const PATCHED = {calc:readCurrent('chrome/calc.js'),compute:readCurrent('chrome/compute.js')};
+// The 0.6.32 cave bonus and step clock changed in later clients. Keep their
+// original positive controls paired with the original planner implementation.
+const legacy505 = name => execFileSync('git',['-C',ROOT,'show','075c9e60:chrome/'+name+'.js'],{
+  encoding:'utf8',windowsHide:true,maxBuffer:32<<20
+});
+const SOURCES505 = {calc:legacy505('calc'),compute:legacy505('compute')};
 
 function loadBundle(calcSrc, compSrc, extraCalcHook = '') {
   const ctx = vm.createContext({
@@ -73,6 +79,7 @@ function loadBundle(calcSrc, compSrc, extraCalcHook = '') {
     Int8Array, Uint8Array, Int16Array, Uint16Array, Int32Array, Uint32Array, Float32Array, Float64Array
   });
   ctx.self = ctx.window = ctx.globalThis = ctx;
+  if(calcSrc!==BASE_CALC_SRC&&calcSrc!==SOURCES505.calc)vm.runInContext(readCurrent('chrome/combat-core569.js'),ctx);
   vm.runInContext(CORE_SRC, ctx);
   const hookedCalc = calcSrc.replace(
     'G.PCC=C;',
@@ -92,6 +99,7 @@ G.PCC=C;`
 
 const BASE = loadBundle(BASE_CALC_SRC, BASE_COMP_SRC);
 const FIX = loadBundle(PATCHED.calc, PATCHED.compute);
+const LEGACY505 = loadBundle(SOURCES505.calc, SOURCES505.compute);
 
 const KANTO_ALL = Array.from({ length: 151 }, (_, i) => i + 1);
 const KANTO_HALF = KANTO_ALL.slice(0, 76); // >= 50% of 146 non-legend Kanto shinies -> 10% bonus
@@ -356,7 +364,8 @@ check('T4-F1-borrowed-no-xp-growth', () => {
   assert.equal(metaBaseAllBor.growth, true, 'BASE wrongly leveled up borrowed Lv70 team');
   assert.equal(metaFixAllBor.growth, undefined, 'FIX does not mark borrowed-only Lv70 team as growing');
   assert.equal(dFixAllBor, dFixNoXp, 'FIX borrowed-only Lv70 with ugXp123 === without ugXp123 bit-for-bit');
-  assert.ok(dBaseAllBor > dFixAllBor + 1, `BASE inflated borrowed Lv70 depth (${dBaseAllBor.toFixed(2)} vs ${dFixAllBor.toFixed(2)})`);
+  const d505=LEGACY505.C.ugDepth('dark',borTeam70,{...LEGACY505.C.shinyCtx(snapK),ugXp123:LEGACY505.C.candyRules(snapK)},1,32,7);
+  assert.ok(dBaseAllBor>d505+1, `0.6.32 BASE inflated borrowed Lv70 depth (${dBaseAllBor} vs ${d505})`);
 
   // Mixed team: [owned Lv70, borrowed Lv70, owned Lv70] vs [owned Lv70, owned Lv70, owned Lv70]
   // + instrumented spy confirming 0 level-ups on borrowed slot and >0 on owned slots!
@@ -378,6 +387,7 @@ check('T4-F1-borrowed-no-xp-growth', () => {
   const dMixedNoXp = FIX.C.ugDepth('dark', [own70A, bor70B, own70C], shFixNoXp, 1, 32, 7);
   lvSpy.C.ugDepth('dark', [own70A, bor70B, own70C], { ...lvSpy.C.shinyCtx(snapK), ugXp123: lvSpy.C.candyRules(snapK) }, 1, 32, 7);
   assert.equal(metaAllOwn.growth, true);
+  assert.ok(dAllOwn>dFixAllBor+1,'current owned vs borrowed Lv70 must differ by over one floor');
   assert.equal(metaMixed.growth, true, 'mixed team still grows owned Lv70');
   assert.ok(lvSpy.ctx.__lvBySlot[0] > 0 && lvSpy.ctx.__lvBySlot[2] > 0, 'owned slots leveled up');
   assert.equal(lvSpy.ctx.__lvBySlot[1], 0, 'borrowed slot had ZERO level-ups');
@@ -465,6 +475,7 @@ check('T5-E3-electric-paralysis-immunity', () => {
 // T6: E3 — Night 1.1x Dark/Ghost bonus in non-fixed & fixed ugDepth + ugCoverageProbe
 // =========================================================================
 check('T6-E3-night-110-underground', () => {
+  const FIX=LEGACY505;
   // Official WEATHER.damageMult in cave
   const caveNode = { name: 'Souterrains', bg: 'cave' };
   APP.DAYTIME.force('day');
@@ -533,6 +544,7 @@ check('T6-E3-night-110-underground', () => {
 //          victory vs fled, exact steps) vs official dist/public478-app.js
 // =========================================================================
 check('T7-E3-stalemate-alignment', () => {
+  const PATCHED=SOURCES505;
   // Helper: run a single Underground trainer battle in official APP and record steps, outcome, XP
   function runOfficialStall({ allySpecs, foeId, foeLv, foeHpFrac = 1, foeHpMult = 1, foePower = 1, allyHpFracs = [1, 1, 1] }) {
     const st = APP.Game.freshState();
@@ -748,6 +760,7 @@ G.__testStall=function(sh,cfg){
 // T8: chrome/compute.js underground parameters & cache keys
 // =========================================================================
 check('T8-compute-params-and-cache-keys', () => {
+  const FIX=LEGACY505;
   const darkTeamMons = [
     { u: 'g1', i: 94, l: 100, r: 0, s: 0, w: 'box' },
     { u: 'g2', i: 609, l: 100, r: 0, s: 0, w: 'box' },
@@ -840,6 +853,43 @@ check('T8-compute-params-and-cache-keys', () => {
   assert.equal(!!FIX.CINT.sharedShiny(mutSnap).night, true, 'FIX sharedShiny refreshes on bossNight flip');
 
   return `cur non-fixed day=${fixCurDay.d.toFixed(2)}->night=${fixCurNight.d.toFixed(2)} (base stale=${baseCurNight.d.toFixed(2)}); cur Lv70 own=${resOwn70.d.toFixed(2)} vs bor=${resBor70.d.toFixed(2)}; ug/ugday/lv/ugult keys + ug flooded day=${ugDayRes.floor.toFixed(2)}->night=${ugNightRes.floor.toFixed(2)}`;
+});
+
+check('T9-current-cave-and-loan',()=>{
+  const team=[94,609,635].map((i,j)=>({u:'cur'+j,i,l:100,r:0,s:0,w:'box'}));
+  const day=makeSynthSnap([],{mons:team}),night={...day,bossNight:true};
+  const job={k:'cur',theme:'flooded',uids:team.map(x=>x.u),preview:true};
+  for(const modern of [false,true]){
+    const file=path.join(process.env.PCP_DIST633||DIST,'public-'+(modern?'0640':'06354')+'-app.js');
+    if(fs.existsSync(file)){
+      const A=require('../scripts/audit-official569.cjs').loadOfficialBundle(file,{timeout:t=>setTimeout(t,0)}).win;
+      const G=A.Game,ns=G.reset();
+      ns.adv={unlocked:A.STORY.CHAPTERS.length,chapter:50,badges:[A.CONFIG.UNDERGROUND.OPEN_BADGE]};
+      const ownMon=G.makeMon(248,50,{shiny:false});
+      const loan={uid:'f:friend:loan',id:248,level:50,xp:0,shiny:false,lent:{from:'friend',u:'loan'}};
+      ns.mons=[ownMon,loan];ns.team=ns.mons.map(m=>m.uid);
+      G.sandbox(ns,()=>{
+        assert(G.gainXp(ownMon,500000).levels>0&&ownMon.level>50);
+        assert.equal(G.gainXp(loan,500000).levels,0);
+        assert.deepEqual([loan.level,loan.xp],[50,0]);
+      });
+    }else console.log('SKIP optional loan XP check',path.basename(file));
+    day.client640=night.client640=modern;
+    FIX.C.setTiers(day);
+    const sh=FIX.C.shinyCtx(day),shNight=FIX.C.shinyCtx(night);
+    assert.equal(FIX.C.ugDepth('flooded',team,sh,1,48,7),FIX.C.ugDepth('flooded',team,shNight,1,48,7));
+    for(const q of [job,{k:'ug',b:'flooded'},{k:'ugday'},{k:'lv',goal:'ug:flooded'},{k:'ugult',mode:'obtainable'}])
+      assert.equal(FIX.J.keyOf(q,day,sh,'current'),FIX.J.keyOf(q,night,shNight,'current'),q.k);
+    const own=makeSynthSnap([],{client640:modern,mons:[248,445,635].map((i,j)=>({...team[j],i,l:70,x:500000})),
+      travelTo:[],story:{chapter:13,unlocked:13,badges:ALL_APP_BADGES}});
+    const lent={...own,mons:own.mons.map(m=>({...m,borrowed:true}))};
+    const cur={...job,theme:'dark'};
+    assert.notEqual(FIX.J.keyOf(cur,own,FIX.C.shinyCtx(own),'current'),FIX.J.keyOf(cur,lent,FIX.C.shinyCtx(lent),'current'));
+    const x=FIX.J.run(cur,own,'current'),y=FIX.J.run(cur,lent,'current');
+    assert.equal(x.growth,true);assert.equal(y.growth,undefined);
+    assert(x.d>y.d+1,'owned XP should increase current depth by over one floor');
+  }
+  return 'current clock does not affect UG. Own-only XP still separates the cache';
 });
 
 console.log(`\n=== SUMMARY ===\nPassed: ${passed}/${passed + failed}, Failed: ${failed}`);

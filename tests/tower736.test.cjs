@@ -1,0 +1,50 @@
+'use strict';
+const assert=require('node:assert/strict');
+global.self=global;
+for(const f of ['core','tower-engine','tower','cf','view140','training140'])require('../chrome/'+f+'.js');
+const week='2026-12-28',lastTick=Date.parse(week+'T06:10:00Z');
+PCP.client640=()=>true;
+assert.equal(PCT.floorOf(week,221).team.filter(m=>m[3]===15).length,3);
+assert.equal(PCT.floorOf(week,221,{client640:false}).team.filter(m=>m[3]===15).length,0);
+delete PCP.client640;
+const forms=[493,...Array.from({length:17},(_,i)=>49301+i)];
+const base={client640:true,lastTick,seed:{id:736,since:36},tower:{bestWeek:week,bestFloor:8},
+  mons:forms.map((i,n)=>({i,u:'m'+n,l:n===1?50:100,r:n===17?4:5,w:n===2?'pension':'box'})),
+  god736:{mastered:forms.slice(0,17),count:17,bonus:.17}};
+base.mons.push({i:49317,u:'other',r:4,l:100,s:true,w:'box'}, {i:493,u:'twin',r:4,l:100,s:true,w:'box'});
+const original=structuredClone(base),quick=PCT.quick736(base);
+assert.equal(quick.god736.bonus,.17);
+assert(quick.towerForms736.includes(49301)&&!quick.towerForms736.includes(49302));
+assert(quick.mons.every(x=>x.l===100&&x.w==='box'));
+const upgrade=m=>({...m,l:100,r:5});
+const promoted=PCT.trained736(quick,m=>m.u==='m17',upgrade);
+assert.equal(promoted.god736.count,18);
+assert.equal(promoted.god736.bonus,.20);
+assert(promoted.towerSupport736.promoted.has('m17'));
+assert.equal(PCT.trained736(quick,m=>m.u==='twin',upgrade).god736.bonus,.17);
+const double=PCT.trained736(quick,m=>m.i===49317,upgrade);
+assert.equal(double.god736.bonus,.20);
+assert.equal(double.towerSupport736.promoted.size,0);
+assert.deepEqual(base,original,'trial modified the original snapshot');
+assert.notEqual(PCT.signature(quick),PCT.signature({...quick,towerForms736:quick.towerForms736.slice(1)}));
+assert.notEqual(PCT.signature(quick),PCT.signature({...quick,god736:promoted.god736}));
+assert.equal(PCT.signature({...quick,client640:false}),PCT.signature({...quick,client640:false,god736:promoted.god736}));
+const cold=performance.now(),report=PCT.plan(quick,week),first=performance.now();
+const warm=PCT.plan(quick,week),last=performance.now();
+assert.equal(report.samples,11);
+assert(PCT.complete418(report,quick,week));
+assert(!PCT.complete418(report,promoted,week));
+assert(!PCT.complete418(report,{...quick,client640:false},week));
+assert.deepEqual(report.floors,warm.floors);
+assert.deepEqual(report.floors,Array.from({length:11},(_,i)=>PCT.run(quick,week,i+1,()=>{}).floor));
+console.log('11 modern tower trials, cold/warm ms',Math.round(first-cold),(last-first).toFixed(3));
+// Verify training only credits a new passive if a family member really fights.
+global.PCB={};global.PCC={shinyCtx:()=>({bonus:()=>0})};
+let entered='m0';
+Object.assign(PCT,{trainingSession:()=>({}),trainingOrder:s=>s.mons.filter(m=>m.u==='m17'||m.u==='twin'),
+  run:s=>({floor:s.god736.bonus===.20?130:120,roster:[entered],team:[entered],entered:[[entered,1]]})});
+const job={...PCInvestView.request('tower',quick),target635:125};
+assert.deepEqual(PCInvest.calculate(job,Infinity).rows.map(x=>x.u),['m17']);
+entered='non-Arceus';
+assert.deepEqual(PCInvest.calculate(job,Infinity).rows,[]);
+console.log('PASS 736 quick roster, distinct R5 forms, passive training and isolated reports');

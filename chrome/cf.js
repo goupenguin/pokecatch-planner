@@ -63,7 +63,26 @@ F.today=()=>G.PCP?.ugDate?G.PCP.ugDate():(_cfFmt581||(_cfFmt581=new Intl.DateTim
 const best176=new Map(),movesCache575=new Map();
 let tcMat575=null,spT1_575=null,spT2_575=null,typeIdx575=null;
 const gapPow575=K581?.LEVEL_GAP||Float64Array.from({length:201},(_,i)=>Math.pow(R.GAP,i-100));
+let modern736=false;
+// A proposed five-rank form counts once even if both colours are owned.
+// Project only the form on the proposed team, never the whole shortlist.
+F.promoted736=(snap,m)=>{
+  if(!snap?.client640||!(m.r>=5)||!(m.i===493||m.i>=49301&&m.i<=49317)||String(m.u).startsWith('f:'))return m;
+  const mastered=snap.god736?.mastered;
+  if(!mastered&&snap.god736)return m;
+  const count=mastered?(mastered.length+Number(!mastered.includes(m.i))):1;
+  const god736=G.PCP?.godBonus736?.(count)??(count>=18?.2:count*.01);
+  return m.god736===god736?m:{...m,god736};
+};
+F.useClient736=snap=>{
+  const modern=snap?.client640===true;
+  if(modern===modern736)return;
+  modern736=modern;
+  if(X&&MD)F.set(X,MD,SP,EV);
+};
 F.set=(bloc,moves,species,evo)=>{
+  if(K581?.bloc736)bloc=K581.bloc736(bloc,modern736);
+  if(K581?.moveData736)moves=K581.moveData736(moves,modern736);
   best176.clear();movesCache575.clear();X=bloc;MD=moves;SP=species&&species.sp||species||{};EV=evo||{from:{}};POOL={};CACHE=new WeakMap();FOES.clear();enemyCache.clear();
   typeIdx575=Object.create(null);
   F.TYPES.forEach((t,i)=>{typeIdx575[t]=i});
@@ -124,7 +143,7 @@ function moves(id,lv,ban){
     for(let j=0;j<row.length;j+=2){
       if(row[j]>lv)continue;
       const mv=MD.mv[row[j+1]];if(!mv||mv[5]||!(mv[3]>0))continue;
-      out.push({ti:typeIdx575[mv[1]]??-1,phys:mv[2]==='phys',pow:mv[3],stab:tys.includes(mv[1])?1.5:1,acc:Math.min(1,(mv[4]||100)/100),raw:mv});
+      out.push({ti:typeIdx575[mv[1]]??-1,phys:mv[2]==='phys',pow:modern736&&K581?.mean736?mv[3]*K581.mean736(mv[0]):mv[3],stab:tys.includes(mv[1])?1.5:1,acc:Math.min(1,(mv[4]||100)/100),raw:mv});
     }
     if(movesCache575.size>8192)movesCache575.clear();
     movesCache575.set(ck,out);return out;
@@ -133,7 +152,7 @@ function moves(id,lv,ban){
   for(let j=0;j<row.length;j+=2){
     if(row[j]>lv)continue;
     const mv=MD.mv[row[j+1]];if(!mv||mv[5]||!(mv[3]>0)||bs.has(mv[0]))continue;
-    out.push({ti:typeIdx575[mv[1]]??-1,phys:mv[2]==='phys',pow:mv[3],stab:tys.includes(mv[1])?1.5:1,acc:Math.min(1,(mv[4]||100)/100),raw:mv});
+    out.push({ti:typeIdx575[mv[1]]??-1,phys:mv[2]==='phys',pow:modern736&&K581?.mean736?mv[3]*K581.mean736(mv[0]):mv[3],stab:tys.includes(mv[1])?1.5:1,acc:Math.min(1,(mv[4]||100)/100),raw:mv});
   }
   if(!out.length)return moves(id,lv,null);
   return out;
@@ -162,7 +181,7 @@ function hit(a,d,mvs,mul){
 }
 let CACHE=new WeakMap();
 function foeUnit(id,floor){const lv=F.levelOf(floor),m=Math.pow(R.RANK_STAT,F.rankOf(floor))*F.multOf(floor);const st=stats(id,lv,m,null);return {id,lv,st,mvs:moves(id,lv,null)}}
-function allyUnit(m,shb){const lv=Math.min(100,m.l||1),rk=Math.min(R.RANK_MAX,Math.max(0,Math.floor(+m.r||0)));const mult=(1+(m.s?shb(m):0))*Math.pow(R.RANK_STAT,rk);
+function allyUnit(m,shb){const lv=Math.min(100,m.l||1),rk=Math.min(R.RANK_MAX,Math.max(0,Math.floor(+m.r||0)));const mult=(1+(m.s?shb(m):0))*(1+(modern736&&m.god736||0))*Math.pow(R.RANK_STAT,rk);
   return {u:m.u,id:m.i,lv,st:stats(m.i,lv,mult,m.taste),mvs:moves(m.i,lv,m.b),memo575:new Map()}}
 function duelK(a,foeId,floor){
   const k=floor*1000000+Number(foeId);
@@ -506,8 +525,17 @@ F.trainingScore=(m,type,shb,maxDex,ref)=>solo(allyUnit(m,shb),type,ref,maxDex);
 F.best=(mons,type,shb,o={})=>{
   if(!F.ready()||!o.today||o.reuse||o.exhaustive||o.baseline||o.quick||typeof structuredClone!=='function')
     return search176(mons,type,shb,o);
-  const key=JSON.stringify([type,o.today,o.last,o.seedIds,o.refF,o.cand,o.maxDex,F.DOUBLE,F.CAL,R,
-    mons.map(m=>[m.u,m.i,m.l,m.r,m.w,m.link89,m.taste,m.b,!!m.s,m.s&&F.available141(m)&&X.sp[m.i]&&MD.learn[m.i]?shb(m):0])]);
+  // Only a matching attempt's lineup and floor affect this search. Timing,
+  // rewards, feed counters and unavailable members cannot enter search176.
+  const last=o.last?.day===o.today&&o.last.type===type?o.last:null;
+  const rows=[];
+  for(const m of mons)if(F.available141(m)&&X.sp[m.i]&&MD.learn[m.i]){
+    const t=m.taste,u=t?.up;
+    rows.push([m.u,m.i,m.l,m.r,m.b,!!m.s,modern736&&m.god736,m.s?shb(m):0,
+      t?.h,u?.atk||0,u?.def||0,u?.spa||0,u?.spd||0,u?.spe||0]);
+  }
+  const key=JSON.stringify([o.owner,type,o.today,last?.team?.length===R.TEAM?last.team:null,last?.floor>0?last.floor:null,
+    o.seedIds,o.refF,o.cand,o.maxDex,F.DOUBLE,F.CAL,R,rows]);
   if(best176.has(key))return structuredClone(best176.get(key));
   const result=search176(mons,type,shb,o);
   if(result&&(!o.deadline||o.deadline-Date.now()>6000)){
@@ -1243,8 +1271,11 @@ F.shortlist314=(snap,res,table,day,reference,held,trained)=>{
 F.experiment414=(snap,team,day,type,n=12,prefix)=>{
   const story=snap.story||{};
   if(![12,32,256].includes(n)||!team?.length||team.length>6)throw Error('candy input');
-  const mons=team.map(({u,i,l,r,s,taste,b})=>({u,i,l:Math.min(100,l),r,s,taste,b,x:0}));
-  return {mode:'candy',day,type,native224:true,floors313:true,paired403:n,light224:n===12,deep224:n===256,
+  const mons=team.map(m=>{
+    const {u,i,l,r,s,taste,b,god736}=F.promoted736(snap,m);
+    return {u,i,l:Math.min(100,l),r,s,taste,b,x:0,...(god736?{god736}:{})};
+  });
+  return {mode:'candy',day,type,...(snap.client640?{client640:true,god736:snap.god736?.bonus||0}:{}),native224:true,floors313:true,paired403:n,light224:n===12,deep224:n===256,
     // Keep the real return chapter. Candy rewards use unlocked, as in replay404.
     mons,team:mons.map(m=>m.u),prefix404:prefix,seed:snap.seed,chapter:story.chapter||0,
     unlocked:story.unlocked||0,badges:story.badges||[],autoSwitch:true,
@@ -1314,9 +1345,9 @@ F.replay404=(snap,mons,day,type,n,storage)=>{
   const P=G.PCP,owner=P?.ugOwner(snap);
   if(!owner||!Array.isArray(mons)||mons.length!==6||!F.legal(mons)||![12,32,256].includes(n))return null;
   const stats=['atk','def','spa','spd','spe'];
-  const sig=JSON.stringify(['candy-replay654.native',owner,day,type,F.maxDexFromSnap(snap),true,
+  const sig=JSON.stringify(['candy-replay654.native',owner,day,type,F.maxDexFromSnap(snap),true,...(snap.client640?['640',snap.god736?.bonus]:[]),
     snap.buddy,snap.story?.unlocked,snap.story?.badges,snap.dexCaught,snap.dexShiny,
-    mons.map(m=>[m.u,m.i,m.l,m.r,!!m.s,m.b||[],m.taste?.h,stats.map(k=>m.taste?.up?.[k]||0)])]);
+    mons.map(m=>[m.u,m.i,m.l,m.r,!!m.s,...(snap.client640?[F.promoted736(snap,m).god736]:[]),m.b||[],m.taste?.h,stats.map(k=>m.taste?.up?.[k]||0)])]);
   const key=P.inputHash(sig)+'-'+P.inputHash([...sig].reverse().join(''));
   const name='pcpCandyReplay404_'+key;
   const valid=(r,count)=>count>0&&count<=256&&F.settle314(mons,r,count);

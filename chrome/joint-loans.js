@@ -10,8 +10,16 @@ const better=(a,b)=>(a.priorityCount||0)-(b.priorityCount||0)||cmp(a.gain,b.gain
 function loanBatch535(used,opts){
   const priority=opts?.priorityGroups?.length?new Set(opts.priorityGroups):null;
   const origins=new Map(),counts=new Map(),lists=new Map(),cards=new Map();
+  // Keep physical IDs for UI transfers but share each owned Arceus
+  // color's daily allowance across every order, bay and candidate.
+  const aliases=opts?.faces736?.length?new Map():null;
+  if(aliases){
+    const colors=[Symbol(),Symbol()];
+    for(const face of opts.faces736)if(!face.borrowed&&!face.lent)aliases.set(String(face.u),colors[+!!face.s]);
+  }
   // A card may appear in many rows and turns. Resolve its identity here once.
   const card=key=>{
+    if(aliases)key=aliases.get(key)??key;
     let slot=cards.get(key);
     if(!slot)cards.set(key,slot={held:false});
     return slot;
@@ -28,6 +36,7 @@ function loanBatch535(used,opts){
       const a=String(team[0]),b=String(team[1]),c=String(team[2]),group=r.group;
       if(!a||!b||!c||a===b||a===c||b===c||!Number.isFinite(r.gain)||
          !Number.isFinite(r.floors)||!Number.isFinite(r.loot))return null;
+      if(aliases&&Number(aliases.has(a))+Number(aliases.has(b))+Number(aliases.has(c))>1)continue;
       const loans=+a.startsWith('f:')+b.startsWith('f:')+c.startsWith('f:');
       if(loans!==Number(!!group)||group&&typeof group!=='string')return null;
       if(r.cmp?.transfer689){

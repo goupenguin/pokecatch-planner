@@ -13,7 +13,7 @@ const regression=read('tests/daily472.test.cjs').replace('const read=f=>','const
 new Function('require','__dirname','files',regression)(require,__dirname,files);
 const game=files['chrome/game.js'],calc=files['chrome/calc.js'];
 const rows=new Function('document',game.slice(game.indexOf('const busyCell620='),game.indexOf('function sameFriend472'))+';return friendRows472')({createElement:()=>({dataset:{},setAttribute(){},remove(){warning=null}})});
-const bonus=new Function("borrowedShinyBonus559",calc.slice(calc.indexOf('function dailyGuest505'),calc.indexOf('function engUnitOf'))+';return battleBonus472')(PCC.borrowedShinyBonus559);
+const bonus=new Function("borrowedShinyBonus559","client640",calc.slice(calc.indexOf('function dailyGuest505'),calc.indexOf('function engUnitOf'))+';return battleBonus472')(PCC.borrowedShinyBonus559,false);
 const sh={bonus:()=>.2};
 for(const tag of [{bot:true},{uid:'rl-f-u1-0'},{u:'rl-f-u1-0'},{borrowed:true},{npc:true}]){
   assert.equal(1+bonus({...tag,shiny:true,statMult:1.15},sh),1.1*1.15);

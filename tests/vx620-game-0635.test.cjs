@@ -32,7 +32,8 @@ const game=fs.readFileSync(path.join(root,'game.js'),'utf8')
   .replace('function solve161(pk){',`
     window.test620={fightOf,ugThemeOk565,pickerFloor514,locks161,friendSlots472,
       recommend(pk,mons){
-        SNAP={mons}; SP={}; worldStats=Object.fromEntries(mons.map(m=>[m.i,[100]]));
+        // Legacy shields still use both physical and special base stats.
+        SNAP={mons,client640:false}; SP={}; worldStats=Object.fromEntries(mons.map(m=>[m.i,[100,100]]));
         return recOf(fightOf(pk)).team;
       }};
     function solve161(pk){`)

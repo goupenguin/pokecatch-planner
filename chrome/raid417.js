@@ -9,7 +9,7 @@ function signature(s,id,day){
   if(!s?.mons?.length)return '';
   const zone=PCC.bossZone(+id),owner=PCP.ugOwner(s);
   if(!owner||s.lockOnly||!PCP.megaIds417.includes(+id))return '';
-  return PCP.inputHash(JSON.stringify([MODEL,owner,day,+id,PCC.bossSideStamp671(s,id),PCC.roster91(s),s.mons.map(m=>[m.w||'box',!!m.link89]),
+  return PCP.inputHash(JSON.stringify([MODEL,!!s.client640,owner,day,+id,PCC.bossSideStamp671(s,id),PCC.roster91(s),s.mons.map(m=>[m.w||'box',!!m.link89]),
     PCC.raidIds417(s,+id),PCC.zoneStamp507(s,+id),s.elite?.[zone]?.r?.t??s.elite?.[zone]?.t,s.elite?.[zone]?.mcCaught,s.elite?.[zone]?.cx?.caught,s.bossWeather?.[id],
     !!s.bossNight,s.story?.unlocked,s.story?.badges,s.travelTo,s.linkSide,s.under?.slots?.map(x=>x.mons),s.candy?.run?.mons]));
 }
@@ -451,7 +451,10 @@ function paint(host,rows,{name,id,snap,stage,asset,head,title,onSelect,teamHTML}
       if(out.length)add(detail,'span','换下 '+out.map(nm).join('、')+'，换上 '+into.map(nm).join('、'));
       else add(detail,'span','按上图顺序出战');
     }
-    if(i===5)add(detail,'span','每胜一场，异色捕获率 1%');
+    if(i===5){
+      const c=PCP.megaCapture640(snap,id,true);
+      add(detail,'span',c.caught?'异色已捕获':'异色已投 '+c.tries+' 球 · 下一球 '+Math.round(c.rate*1000)/10+'%'+(c.pity>0?'（含保底）':''));
+    }
     else if((progress?.r?.t??progress?.t)>i)add(detail,'span','已通过这一档');
     let extra;
     for(const p of plans){

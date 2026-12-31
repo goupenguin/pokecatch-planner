@@ -35,7 +35,7 @@ for(const mon of [spare,choice,unused]){
   assert.equal(PCPIdle416.usable418(item(s),entry),mon===unused);
   if(mon===unused){
     const fresh=solve(s,null),expected=structuredClone(res);
-    delete expected.search.checkedXp689;expected.ugXp646=PCP.ugRoster(s).fixedStamp646();
+    expected.ugXp646=PCP.ugRoster(s).fixedStamp646();
     assert.deepEqual(fresh,expected,'ignored XP must not affect any reported quantity');
     const old=structuredClone(entry);delete old.res.search.checkedXp689;
     assert(!PCPIdle416.usable418(item(s),old));

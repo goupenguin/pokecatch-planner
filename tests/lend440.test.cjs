@@ -38,7 +38,7 @@ for(const k of ['legend','direct','mega','geode2','geode1','geode0','plate','fos
   assert.equal(PCP.ugLendPayout440(k,ev,350,15),PCP.ugPayout161(k,ev,350));
 for(const k of ['money','shards','rare','exp','berry','evo'])
   assert.equal(PCP.ugLendPayout440(k,ev,350,15),ev[k]*1.15);
-assert.equal(PCP.ugLendPayout440('value',ev,350,15),ev.value+(ev.value-ev.fossil*10000)*15/100);
+assert.equal(PCP.ugLendPayout440('value',ev,350,15),ev.value*1.15);
 const job={k:'ugPicker',bay:0,b:'flooded',start:1,locked:[]},run=(j,snap=s)=>PCJ.run({...job,...j},snap,'lend440');
 const before=JSON.stringify(s),owned=run({}),base=ids;
 const compare=run({lend440:{base,slot:-1,offers}});

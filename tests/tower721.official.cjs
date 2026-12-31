@@ -3,7 +3,7 @@
 // The fixtures never enter a player's profile or contact the game.
 const assert=require('node:assert/strict');
 const {official}=require('./boss677.official.cjs');
-const {A}=official(),{Game:G,Tower:T}=A;
+const {A,build}=official(),{Game:G,Tower:T}=A;
 global.self=global;
 for(const file of ['core','tower-engine','tower'])require('../chrome/'+file+'.js');
 const plain=v=>JSON.parse(JSON.stringify(v)),clock=Date.parse('2026-12-30T16:00Z');
@@ -22,7 +22,7 @@ function sample(name,spec,extra=()=>{}){
   extra(s);
   G.sandbox(s,()=>{
     s.adv={tower:{},chapter:83,unlocked:100};
-    const run=T.newRun(),snap=PCP.slim(plain(s));
+    const run=T.newRun(),snap=PCP.slim(plain(s),{client640:build.id==='0640'});
     function verify(){
       snap.tower.runFloor=run.floor;
       const before=JSON.stringify(run),expected=Array.from(T.team(),id=>T.runMon(id));
@@ -81,4 +81,4 @@ sample('locations',[1,2,[25,50,false,0,{reg:'kanto2'}]],s=>{
 sample('same-overlevel',[[25,45],[25,100,true],[6,60],[6,61],1,2,3,4,5,7,8,9]);
 sample('taste',Array.from({length:18},(_,i)=>[i+1,80,i%3===0,i%2,{taste:{h:'spa',up:{spe:i,atk:9},sw:{}}}]));
 G.setClock(null);
-console.log('PASS 0.6.354 tower selection',checks,'states, 9 fixtures');
+console.log('PASS',build.version,'tower selection',checks,'states, 9 fixtures');

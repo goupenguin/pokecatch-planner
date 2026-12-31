@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict');
 const path=require('node:path');
 const {execFileSync}=require('node:child_process');
-const {chromium,firefox}=require('playwright');
+const {chromium,firefox}=require(process.env.PCP_PLAYWRIGHT||'playwright');
 const root=path.resolve(__dirname,'..');
 global.self=global;
 for(const f of ['core','calc','bloc','cf','graduation403'])require('../chrome/'+f+'.js');
@@ -37,9 +37,9 @@ for(const all of [false,true]){
 }
 console.log('PASS VX621A 24 legal teams, 36 distinct individuals per scope, both scopes and canonical tastes');
 const start=performance.now();
-execFileSync(process.execPath,['scripts/precompute-endgame565.cjs','--check'],{cwd:root,timeout:20000});
+execFileSync(process.execPath,['scripts/precompute-endgame565.cjs','--check','--ug'],{cwd:root,windowsHide:true,timeout:20000});
 const elapsed=performance.now()-start;
-console.log('PASS deterministic precompute --check '+Math.round(elapsed)+' ms (target <10000 ms)');
+console.log('PASS deterministic precompute --check --ug '+Math.round(elapsed)+' ms (target <10000 ms)');
 
 async function ui(launcher){
   const browser=await launcher.launch({headless:true});

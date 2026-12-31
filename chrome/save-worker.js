@@ -375,7 +375,7 @@ function parseSave(raw){
 // byte-for-byte comparison excluding validated root updatedAt.
 let slimSource174,rosterHash174,slimHour221,slimEpoch221,slimBlocks639;
 const traces488=new WeakMap(),drops499=new WeakMap(),boxFacts547=new WeakMap();
-let slimSave=null,slimDevice=null,slimSnapshot=null,slimSignature=null,slimCalcSig=null;
+let slimClient736,slimWorld736,slimSave=null,slimDevice=null,slimSnapshot=null,slimSignature=null,slimCalcSig=null;
 // 0.4.21 轻量内容指纹 + 0.4.25 P-21 拆分 calcSig（剔除仅影响显示的 XP/钱/场次/节点，避免挂机练级触发重算调度）
 const strH=new Map();
 function hs(s){let h=strH.get(s);if(h!==undefined)return h;let a=0x811c9dc5,b=0x9e3779b1;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=Math.imul(a^c,16777619);b=Math.imul(b^c,2246822519)}h=[a>>>0,b>>>0];if(strH.size>20000)strH.clear();strH.set(s,h);return h}
@@ -526,7 +526,7 @@ function fingerprints110(snap,quiet=false,worker174=false,blocks639=false,patch6
     if(worker174)rosterHash174={mons,a,b,c,d,marks,blocks};
   }
   const all={};for(const k in snap)if(k!=='mons'&&k!=='readAt'&&k!=='savedAt435'&&k!=='src'&&k!=='_sig'&&k!=='_calcSig')all[k]=snap[k];
-  const skip=new Set(['mons','readAt','savedAt435','src','_sig','_calcSig','money','battles','lastTick','pace','rst','wildN','capture505','items','buffs','eggs','eggLaid','eggProgress','eggTick','legTries','tradeDeadlines214','casino']);
+  const skip=new Set(['mons','readAt','savedAt435','src','_sig','_calcSig','money','battles','lastTick','pace','rst','wildN','bossN','capture505','items','buffs','eggs','eggLaid','eggProgress','eggTick','legTries','tradeDeadlines214','casino']);
   const rest={};for(const k in snap)if(!skip.has(k))rest[k]=snap[k];
   if(snap.story)rest.story={u:snap.story.unlocked,b:(snap.story.badges||[]).length,p:(snap.story.paid||[]).length,g:snap.story.gymLeader,a:snap.story.activity};
   if(worker174&&snap.dexHere&&Array.isArray(snap.dexCaught)){
@@ -677,6 +677,13 @@ function bossChroma445(state,foe){
   const v=state.elite?.[state.adv?.zone?.id];
   return v?.cxf?v.cxf[foe]:v?.cx;
 }
+function bossTarget736(state){
+  const {zone:z,battle:b}=state.adv||{},enemy=b?.enemies?.[0]?.id;
+  if(!z)return enemy;
+  if(+z.id===493)return 493;
+  // Wild encounters on the way to a boss never use the boss pity counter.
+  return (b?.zone!=null&&String(b.zone)===String(z.id)?enemy:null)??z.foe??z.id;
+}
 // Native postMessage clones its payload. The local fallback hands objects to
 // the page directly, so it must build a fresh counter map on every message.
 let eliteMemo588=null;
@@ -785,6 +792,8 @@ self.onmessage=async event=>{
       const stable=prev&&prev.fmt===state.fmt&&prev.mz===state.mz&&prev.mons===state.mons&&prev.dex===state.dex&&
         emptyOrSame(prev.under?.slots,state.under?.slots)&&emptyOrSame(prev.pension?.mons,state.pension?.mons)&&prev.trainer?.id===state.trainer?.id&&prev.trainer?.since===state.trainer?.since;
       const snapshot=identical?{...lastLockSnapshot,readAt:Date.now()}:PCP.lockSnapshot(state,stable?lastLockSnapshot:null);
+      const modern=m.client640??!!(state.megaRaid?.pick||state.wb?.fight?.types||Number.isFinite(state.bossN));
+      if(modern)snapshot.client640=true;else delete snapshot.client640;
       lastLockSource=state;lastLockSnapshot=snapshot;slimSource174=rosterHash174=null;
       rosterPatch639=decodedPatch639=null;
       const {mons,dexCaught,dexLost,dexHere,dexNormal,...live}=snapshot;
@@ -795,16 +804,18 @@ self.onmessage=async event=>{
       const z=state.adv?.zone,b=state.adv?.battle;
       let counters;
       if(z||b?.megaRaid||b?.raid||b?.zone!=null||b?.roam){
-        const foe=b?.enemies?.[0]?.id??z?.foe??z?.id,cx=bossChroma445(state,foe);
-        const key=b?.megaRaid||z?.mch,m=state.mega;
+        const foe=bossTarget736(state),cx=bossChroma445(state,foe);
+        const edition=state.wb?.fight?.n;
+        const key=b?.megaRaid||z?.mch,mega=state.mega;
         const zid=z?.id??b?.zone,etKey=zid!=null?'zone:'+zid:null;
-        const et=etKey&&Array.isArray(state.eventTeams?.[etKey])?{[etKey]:state.eventTeams[etKey].slice(0,6)}:null;
-        counters={...bossCounters441(state),team:state.team?.slice(0,6),road:state.road?.slice(0,6),
-          ...(et?{eventTeams:et}:{}),
+        const et=etKey&&Array.isArray(state.eventTeams?.[etKey])?{[etKey]:state.eventTeams[etKey].slice(0,6)}:
+          +zid===493&&Array.isArray(state.eventTeams?.wb)?{wb:state.eventTeams.wb.slice(0,6)}:null;
+        counters={...bossCounters441(state),...(modern?{client640:true,bossN:state.bossN??0}:{}),team:state.team?.slice(0,6),road:state.road?.slice(0,6),
+          ...(et?{eventTeams:et}:{}),...(z?{linkSide308:state.link?.side}:{}),
           ...(b?.roam?{bag166:{'master-ball':state.items?.['master-ball']}}:{}),
-          legTries:{[foe]:state.legTries?.[foe]},mega:key&&m&&typeof m==='object'?{
-            r:{[key]:m.r?.[key]},g:{[key]:m.g?.[key]},s:{[key]:m.s?.[key]},dry:{[key]:m.dry?.[key]}
-          }:m!=null&&typeof m!=='object'?m:{r:m?.r},
+          legTries:{[foe]:modern&&+foe===493&&edition!=null&&state.wb.tryEd!==edition?0:state.legTries?.[foe]},mega:key&&mega&&typeof mega==='object'?{
+            r:{[key]:mega.r?.[key]},g:{[key]:mega.g?.[key]},s:{[key]:mega.s?.[key]},dry:{[key]:mega.dry?.[key]}
+          }:mega!=null&&typeof mega!=='object'?mega:{r:mega?.r},
           cxTries:cx?{[z.id]:{tries:cx.tries,caught:cx.caught}}:{}};
       }
       self.postMessage({type:'result',id:m.id,why:m.why,identical,...(reuse?{lockRef:lockBase.id,snapshot:live}:{snapshot}),
@@ -813,12 +824,15 @@ self.onmessage=async event=>{
     }
     lastLockSource=lastLockSnapshot=lockBase=null;
     const epoch221=Math.floor(Date.now()/3600000);
-    if(save===slimSave&&m.device===slimDevice&&slimSnapshot&&slimHour221===m.pageHour221&&slimEpoch221===epoch221&&blocks639===slimBlocks639){
+    const worldKey736=m.worldCache736?JSON.stringify(m.worldCache736):'';
+    if(worldKey736===slimWorld736&&m.client640===slimClient736&&save===slimSave&&m.device===slimDevice&&slimSnapshot&&slimHour221===m.pageHour221&&slimEpoch221===epoch221&&blocks639===slimBlocks639){
       snapshot={...slimSnapshot,readAt:Date.now(),savedAt435:saveTime435};signature=slimSignature;calcSignature=slimCalcSig;
     }else{
       const now=decodedSave(save),old=slimSource174;
-      const match=old&&slimSnapshot&&old.trainer?.id===now.trainer?.id&&old.trainer?.since===now.trainer?.since;
+      const match=old&&m.client640===slimClient736&&slimSnapshot&&old.trainer?.id===now.trainer?.id&&old.trainer?.since===now.trainer?.since;
 
+      // Arceus mastery belongs to the current rules. Never carry those
+      // per-member bonuses into an older client via the unchanged-box path.
       const sameRun=match&&old.link?.to===now.link?.to&&sameSmall466(old.candy?.run,now.candy?.run);
       const sameStorage=sameRun&&sameSmall466(old.pension?.mons,now.pension?.mons)&&sameSmall466(old.under?.slots,now.under?.slots);
       const sameBox=sameStorage&&old.mons===now.mons;
@@ -826,15 +840,19 @@ self.onmessage=async event=>{
       // Patch only a known one-to-one prefix with an unchanged appended tail.
       const changed639=!sameBox&&sameStorage&&decodedPatch639&&decodedPatch639.prev===old.mons&&decodedPatch639.next===now.mons&&
         aligned639.has(slimSnapshot.mons)&&decodedPatch639.indices.every(i=>now.mons[i]?.uid&&now.mons[i].id)?decodedPatch639.indices:null;
-      snapshot=PCP.slim(now,{device:m.device,pageHour221:m.pageHour221},{drops499,boxFacts547,mons:sameBox?slimSnapshot.mons:null,
+      snapshot=PCP.slim(now,{device:m.device,pageHour221:m.pageHour221,client640:m.client640,worldCache736:m.worldCache736},{drops499,boxFacts547,mons:sameBox?slimSnapshot.mons:null,
         old:sameRun?old.mons:null,rows:slimSnapshot?.mons,aligned639,changed639,dex:match&&now.dex===old.dex?slimSnapshot:null});
-      if(changed639)patch639={prev:slimSnapshot.mons,next:snapshot.mons,indices:changed639};
+      // One new five-star form changes every owned Arceus, including the
+      // immutable daycare/underground tail. Let the ordinary delta path
+      // compare changed references on that rare transition.
+      if(changed639&&snapshot.god736?.bonus===slimSnapshot.god736?.bonus)
+        patch639={prev:slimSnapshot.mons,next:snapshot.mons,indices:changed639};
       snapshot.savedAt435=saveTime435;
       slimSource174=now;
       [signature,calcSignature]=fingerprints110(snapshot,!!m.quiet110,true,blocks639,patch639);
       if(patch639)carryParty639(patch639.prev,patch639.next,changed639);
       slimBlocks639=blocks639;
-      slimHour221=m.pageHour221;slimEpoch221=epoch221;slimSave=save;slimDevice=m.device;slimSnapshot=snapshot;slimSignature=signature;slimCalcSig=calcSignature;
+      slimWorld736=worldKey736;slimClient736=m.client640;slimHour221=m.pageHour221;slimEpoch221=epoch221;slimSave=save;slimDevice=m.device;slimSnapshot=snapshot;slimSignature=signature;slimCalcSig=calcSignature;
     }
     const sameOwner702=PCP.sameSaveOwner702(snapshot.seed,lastOwner702);
     if(!sameOwner702){wildReady=false;lvKey=null;smartPlan=null}
@@ -858,8 +876,14 @@ self.onmessage=async event=>{
     // 0.4.20：悬浮条传说统计要读捕捉次数、树果和活动队伍；异色精英捕捉战的次数记在 elite[区域].cx.tries
     const pageSave={candyRare:D0.candyRare,adv:save.adv,road:save.adv?.zone?D0.road?.slice(0,6):null,mega:save.mega??{},trainer:save.trainer,stats:save.stats,legTries:D0.legTries||save.legTries||{},buffs:D0.buffs||save.buffs||null,eventTeams:D0.eventTeams||save.eventTeams||null,cxTries};
     const z445=save.adv?.zone;
+    if(snapshot.client640){
+      pageSave.client640=true;pageSave.bossN=D0.bossN??0;
+      const edition=snapshot.world736?.n||D0.wb?.fight?.n;
+      if(+z445?.id===493&&edition!=null&&D0.wb?.tryEd!==edition)
+        pageSave.legTries={...pageSave.legTries,493:0};
+    }
     if(z445&&D0.elite?.[z445.id]?.cxf){
-      const cx=bossChroma445(D0,save.adv.battle?.enemies?.[0]?.id??z445.foe??z445.id);
+      const cx=bossChroma445(D0,bossTarget736(D0));
       pageSave.cxTries={...cxTries,[z445.id]:{tries:cx?.tries??0,caught:!!cx?.caught,won:!!cx?.won}};
     }
     if(z445||save.adv?.battle)Object.assign(pageSave,bossCounters441(D0));
@@ -917,6 +941,8 @@ self.onmessage=async event=>{
     const tradeKey=[D0.travel?.to,D0.worldDay,D0.tradeWish,D0.worldTaken?.length,D0.worldTaken?.at(-1)?.id,
       D0.tradeOut?.id,Array.isArray(D0.worldOuts)?D0.worldOuts.map(x=>x?.id):undefined,D0.link?.side,favorites175(D0.mons)];
     if(sole)tradeKey.push(sole.uid);
+    if(snapshot.client640||D0.shinyNew?.length)tradeKey.push(D0.shinyNew,snapshot.wildGifts,
+      D0.pension?.mons?.map(x=>[x.mon?.id,!!x.mon?.shiny,!!x.mon?.fav,!!(x.sup&&x.at&&x.at+(x.hold||21600000)>snapshot.readAt)]));
     pageSave.tradeKey72=JSON.stringify(tradeKey);
     if(save.adv?.zone?.id)pageSave.zoneAvailability220=[
       D0.mons?.length,D0.candy?.run?.mons?.map(m=>m?.src),D0.pension?.mons?.map(m=>m?.mon?.uid)

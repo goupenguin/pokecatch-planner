@@ -66,12 +66,12 @@ function flavor(m,D,C,s){
   else for(let i=0;i<hit.fill;i++)taste=C.feedTaste403(taste,plus).t;
   return {kind:'taste',next:{...m,taste},cost,text:(hit.n?'先用 '+hit.n+' 颗彩虹方块，再':'')+'喂'+title+'方块到 +20%'};
 }
-function training(m,rules,C,rank,gems,D){
+function training(m,rules,C,rank,gems,D,s){
   if(!rules||rules.cap<100)return null;
   const r=m.r+Number(rank),start=rank?{l:5,x:0,r}:m,cost={};
   if(rank){
-    if(C.gemTier(m.i)==null)return null;
-    const keys=C.gemKeys(m.i,D).sort((a,b)=>(gems[b]||0)-(gems[a]||0));
+    if(C.gemTier(m.i,s)==null)return null;
+    const keys=C.gemKeys(m.i,D,s).sort((a,b)=>(gems[b]||0)-(gems[a]||0));
     if(!keys.length)return null;
     let left=r;
     for(const k of keys){
@@ -93,7 +93,7 @@ function training(m,rules,C,rank,gems,D){
 }
 const cache=new WeakMap();
 function memo(s,D,C,opts){
-  const key=JSON.stringify([s.seed,!!s.legacyBoss677,s.bossNight,s.bossWeather,s.dexShiny,s.dexCaught,s.elite,s.travelTo,s.story,s.linkSide,s.league89?.link||s.towerInput?.to,s.under?.gems,s.under?.slots,s.candy?.run?.mons,
+  const key=JSON.stringify([s.seed,!!s.client640,!!s.legacyBoss677,s.bossNight,s.bossWeather,s.dexShiny,s.dexCaught,s.elite,s.travelTo,s.story,s.linkSide,s.league89?.link||s.towerInput?.to,s.under?.gems,s.under?.slots,s.candy?.run?.mons,
     Object.keys(labels).map(k=>s.items?.[k]),s.mons?.map(m=>[m.u,m.i,m.l,m.x,m.r,m.s,m.b,m.w,m.link89,m.lent,m.borrowed,m.taste,m.td,m.sb,m.statMult]),opts.friendCards]);
   let entry=cache.get(s);
   if(entry?.key!==key||entry.D!==D||entry.C!==C)cache.set(s,entry={key,D,C,plans:new Map()});
@@ -222,7 +222,7 @@ function solve(bid,s,D,C,opts){
         if(!flavors.has(m.u))flavors.set(m.u,flavor(m,D,C,s));
         const taste=flavors.get(m.u);
         const actions=[taste&&{...taste,next:{...m,taste:taste.next.taste}}];
-        if(m.l<100||m.r<5)actions.push(training(m,rules,C,m.l===100,gems,D));
+        if(m.l<100||m.r<5)actions.push(training(m,rules,C,m.l===100,gems,D,s));
         for(const a of actions){
           if(!a)continue;
           const trial=candidates.slice();trial[idx]=a.next;
