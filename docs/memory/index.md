@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|UG762-E / UG838|地下 配队 暂留 已知洞窟 借宠 截止时间|chrome/compute.js chrome/game.js chrome/core.js|tests/ug762-depth.test.cjs tests/ug762-compare.cjs tests/ug-turbo566.ui.cjs QA-UG762-88.md|
 |REL87|PEN-UX834 ARC779 NIGHT775 REG770 闪光狙击 培育屋 夜间准备 世界首领|chrome/pichu.js chrome/grad-view403.js chrome/planner-store569.js|tests/night689.test.cjs tests/arc779-event-rules.test.cjs tests/arc779-event-rules.ui.cjs tests/pen734.ui.cjs tests/visible498.test.cjs QA-REL87.md|
 |WILD771|闪光狙击 切换训练家 捕获通知 延迟回执|chrome/app.js chrome/core.js chrome/game.js|tests/wild771.ui.cjs tests/wild690.runtime.cjs QA-WILD835.md|
 |WILD835|闪光狙击 七期预览 预约 改选 操作顺序 样式|chrome/app.js|tests/wild835.ui.cjs tests/wild690.bench.cjs tests/wild719.ui.cjs tests/wild722.ui.cjs QA-WILD835.md|
