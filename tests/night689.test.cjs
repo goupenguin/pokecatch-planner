@@ -2,6 +2,7 @@
 // Real worker scripts and reward settlement, with no waiting between work slices.
 // --full uses the large synthetic box and all 114 events instead of a short smoke run.
 // Add --compare-change for an independent second run after a harmless capture.
+// --bloc-refresh checks one block case against a fresh worker after each change.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{Worker}=require('node:worker_threads');
 const dir=path.resolve(process.env.CHROME515||'chrome');
 global.self=global.window=global;
@@ -15,7 +16,7 @@ const mons=Array.from({length:full?1544:60},(_,j)=>({u:'u'+j,i:1+j*317%721,s:+(j
   w:j>=100&&j<106?'team':'box',x:0,taste:j<90?{n:3,h:'spe',up:{atk:20},sw:{}}:null}));
 const snap={seed:{id:'fixture689',since:1700000000000},lastTick:now,dexCaught:Array.from({length:721},(_,i)=>i+1),dexShiny:mons.filter(m=>m.s).map(m=>m.i),
   mons,team:mons.slice(100,106).map(m=>m.u),story:{unlocked:101,chapter:100,badges:['Maître Hoenn','Maître Kalos']},under:{slots:[]},eventTeams:{},items:{},candy:{},bloc:{},buddy:mons[0].u};
-let starts=0,stops=0,trials=0,reads=0,writes=0,boxes=0,events=0;
+let starts=0,stops=0,trials=0,reads=0,writes=0,boxes=0,events=0,blocHits=0;
 if(process.argv.includes('--640')){
   snap.client640=true;
   PCB.useClient736(snap);PCF.useClient736(snap);PCC.setTiers(null,undefined,snap);
@@ -46,6 +47,7 @@ function makeWorker(file){
     w.postMessage(m);
   },terminate(){stops++;return w.terminate()}};
   w.on('error',err=>{console.error(err);port.onerror?.(err)});w.on('message',data=>{
+    if(data.res?.reused752)blocHits++;
     if(data.actualTrials689!==undefined){trials+=data.actualTrials689;delete data.actualTrials689}
     port.onmessage?.({data});
   });
@@ -171,6 +173,59 @@ async function refresh689(){
   assert.ok(other.count>0);
   console.log('PASS NIGHT-UG689-U fresh rankings, verified teams, changed member, new owner');
 }
+async function blocRefresh752(){
+  const {gunzipSync}=require('node:zlib');
+  const box={...snap,candy:{run:{}}},bosses=D.bloc.bosses;
+  const unpack=card=>JSON.parse(gunzipSync(Buffer.from(card.data,'base64')));
+  async function run(input,old,expectHit=false,mode=''){
+    const signal=new AbortController(),before=blocHits;
+    let saved,attempts=0;
+    const storage={get:async name=>({[name]:name.includes('_advice_')?undefined:old}),set:async patch=>{
+      attempts++;
+      const [card,advice]=Object.values(patch);
+      if(mode==='quota'&&attempts===1){assert.ok(card.rank752);throw Error('full')}
+      saved={card,entry:unpack(card),advice:unpack(advice)};
+      signal.abort();
+    }};
+    const rest=async()=>{if(mode==='cancel')signal.abort()};
+    await assert.rejects(V.warmNight689(V.nightItem689(input),{...opts,resume:{},store:storage,
+      bosses,signal:signal.signal,rest}),/night expired|interrupted/);
+    assert.equal(blocHits-before,+expectHit);
+    assert.equal(attempts,mode==='quota'?2:mode==='cancel'?0:1);
+    if(mode!=='cancel')assert.equal(!!saved?.card.rank752,mode!=='quota');
+    return saved;
+  }
+  const base=await run(box),next=structuredClone(box);
+  next.mons.push({u:'tiny',i:10,l:1,r:0,s:0,w:'box',x:0});
+  const hit=await run(next,base.card,true),cold=await run(next);
+  assert.notEqual(hit.entry.key,base.entry.key);
+  assert.deepEqual(hit,cold);
+  assert.equal(hit.entry.summary689.rows.length,6);
+  const active=hit.entry.res.now.team[0].u;
+  for(const change of [{l:1},{w:'pension'},{b:['tackle']},{taste:{h:'spa',up:{spd:20}}}]){
+    const changed=structuredClone(next);
+    Object.assign(changed.mons.find(m=>m.u===active),change);
+    assert.deepEqual(await run(changed,base.card),await run(changed));
+  }
+  const missing=hit.entry.res.sources.concat(hit.entry.res.rows).find(x=>!x.now);
+  assert.ok(missing);
+  const captured={...next,mons:next.mons.concat({u:'wanted',i:missing.i,l:1,r:0,s:missing.s,w:'box',x:0})};
+  assert.deepEqual(await run(captured,base.card),await run(captured));
+  for(const change of [{seed:{id:'other',since:9}},{client640:!box.client640},{dexShiny:[]},
+    {eventTeams:{bloc:hit.entry.res.now.team.map(m=>m.u).reverse()}}])await run({...next,...change},base.card);
+  global.chrome={runtime:{getManifest:()=>({version:'new-release'})}};
+  try{await run(next,base.card)}finally{delete global.chrome}
+  const then=now;
+  now+=2*86400000; // the same storage slot on a different game day
+  try{await run(next,base.card)}finally{now=then}
+  for(const bad of [{rank752:undefined},{data:'*'},{id:'foreign'},{rank752:{...base.card.rank752,key:'stale'}}])
+    assert.deepEqual(await run(next,{...base.card,...bad}),cold);
+  const quota=await run(next,base.card,true,'quota');
+  assert.deepEqual(quota.entry,cold.entry);
+  assert.deepEqual(quota.advice,cold.advice);
+  assert.equal(await run(next,base.card,true,'cancel'),undefined);
+  console.log('PASS PERF752 full rankings, same results, training, party, account, rules, day, version, dex, corruption, quota and cancellation');
+}
 async function compareChange689(night,bosses){
   const original=snap.mons,saved=structuredClone(rows);
   const {createHash}=require('node:crypto'),{gunzipSync}=require('node:zlib');
@@ -186,10 +241,12 @@ async function compareChange689(night,bosses){
       createHash('sha256').update(gunzipSync(Buffer.from(v.data,'base64'))).digest('hex')]));
     return {digest,count};
   }
-  const hit=await run('reused');
+  const before=blocHits,hit=await run('reused');
   assert.equal(hit.count,0);
+  assert.equal(blocHits-before,96);
   for(const key of Object.keys(rows))delete rows[key];
   const cold=await run('independent');
+  assert.equal(blocHits-before,96);
   assert.ok(cold.count>0);assert.equal(Object.keys(cold.digest).length,115);
   assert.deepEqual(hit.digest,cold.digest);
   for(const key of Object.keys(rows))delete rows[key];
@@ -265,4 +322,5 @@ async function main(){
   }
   console.log('PASS NIGHT689 live team order, rewards, summaries, advice, expiry, account, attempt, restored proof, cancellation');
 }
-(process.argv.includes('--refresh')||process.argv.includes('--archive')?refresh689():main()).catch(err=>{console.error(err);process.exitCode=1});
+(process.argv.includes('--bloc-refresh')?blocRefresh752():
+  process.argv.includes('--refresh')||process.argv.includes('--archive')?refresh689():main()).catch(err=>{console.error(err);process.exitCode=1});

@@ -144,14 +144,19 @@ onmessage=async e=>{const m=e.data;if(!m)return;
     if(preview?preview!==current||m.used!==0||m.day!==PCP.ugDate(PCP.resetAt479(now,current)):current!==m.day)throw Error('expired-day');
     if(m.kind==='candy'&&!m.road441&&!tables.endgame565?.candy?.[m.arg])throw Error('missing-candy-reference');
     const box689=preview&&m.kind==='bloc'&&nightBox689?.snap===snap?snap:null;
-    const result=PCGraduate[m.kind]({...m,boss:+m.arg,box689},tables);
+    // Keep the large tables and the proof of the shortlist inside this
+    // worker. The caller sends only a digest, never a previous roster.
+    const blocMemo752=box689&&typeof m.rank752==='string'?{previous:m.rank752,
+      rules:nightBox689.rules752??=PCP.inputHash(JSON.stringify([m.base,tables.bloc,tables.moves,tables.species,
+        tables.whole403,tables.shortlist403,tables.endgame565,tables.live]))}:null;
+    const result=PCGraduate[m.kind]({...m,boss:+m.arg,box689,blocMemo752},tables);
     let summary689;
-    if(preview&&m.kind==='bloc'&&result.now){
+    if(preview&&m.kind==='bloc'&&(result.now||result.reused752)){
       const sh=PCC.shinyCtx(snap);
       summary689=blocSummary581({mons:snap.mons,bid:+m.arg,taste:m.taste,owner:PCP.ugOwner(snap),box689,
         today:m.day,attempt:1,tastes:['atk','def','spa','spd','spe','all'].map(k=>[k])},x=>sh.bonus(x)||0,null,m.advice689);
     }
-    postMessage({t:'done',res:result,summary689});return;
+    postMessage({t:'done',res:result,summary689,rank752:blocMemo752?.key});return;
   }
   if(m.kind==='prep304'){
     await ensure(m.base);
