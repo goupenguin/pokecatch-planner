@@ -1,10 +1,10 @@
 {
   "version": "6.5.81",
-  "summary": "安卓 6.5.37 及更早版本先导出配置、停用旧版。Nightly 设置 → 从文件安装扩展，选新 .xpi，刷新游戏再导入。找不到入口，到「关于 Firefox Nightly」连点徽标 7 次再返回设置。地下派一至四队时，确认焰白酋雷姆离队并在派完后补车头。临近换日只派来得及的队伍。减少地下和次日方块的重复计算。计时页连点只返回一次，断网提示不再闪过。同级涨经验不重算盒子评分。修复手机底栏晚出现时悬浮条挡住团战入口。",
-  "releaseNotes": "地下派一至四队时，确认焰白酋雷姆离队并在派完后补车头。临近换日只派来得及的队伍。减少地下和次日方块的重复计算。计时页连点只返回一次，断网提示不再闪过。同级涨经验不重算盒子评分。修复手机底栏晚出现时悬浮条挡住团战入口。",
-  "sha256": "4bf5bdaacda38baeff3435f604a476a78a61abd966ac1865444c4b2dd911ecff",
-  "firefoxSha256": "492ebf477a6be5b81cd9482c2a8a301aa7c83a528333508df7e54e7960e9f707",
-  "userscriptSha256": "fbd3e4a5c6147ef027d52732927297c4a32476d7a3eb36d8f1f4838ed7c32d2f",
+  "summary": "安卓 6.5.37 及更早版本先导出配置、停用旧版。Nightly 设置 → 从文件安装扩展，选新 .xpi，刷新游戏再导入。找不到入口，到「关于 Firefox Nightly」连点徽标 7 次再返回设置。地图和规划页显示传说首领还需几球、几胜和预计用时。自动和手选异色优先培育屋帮手。地下派完补车头，临近换日减少派队。减少地下、次日方块和盒子重复计算。修复活动菜单被关、计时连点和推币机按钮遮挡。",
+  "releaseNotes": "地图和规划页显示传说首领还需几球、几胜和预计用时。自动和手选异色优先培育屋帮手。地下派完补车头，临近换日减少派队。减少地下、次日方块和盒子重复计算。修复活动菜单被关、计时连点和推币机按钮遮挡。",
+  "sha256": "85f4223229d9f09de1722c676191890a9121601438212214ab239c2bac5e45d1",
+  "firefoxSha256": "b2834c6efdc8f2a9f597124550e8ec1c6c48d6fc1b511da71869c1371cfae26e",
+  "userscriptSha256": "0909c8764adace52c0964c978cc39d11ec7e20b62f7331b4e9789eb65cecb0ff",
   "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
   "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
   "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"

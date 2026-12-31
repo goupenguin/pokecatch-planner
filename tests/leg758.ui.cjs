@@ -50,7 +50,10 @@ async function run(browser,width,height){
      const s=structuredClone(G.S);s.adv.zone={id:150};s.adv.battle=null;s.legTries={150:tries};s.bossN=tries%27;s.buffs={};
      if(mult>1)s.buffs.capture={key:mult===1.5?'golden-razz-berry':'razz-berry',until:Date.now()+1e7};
      G.sandbox(s,()=>{
-       const mon=G.makeMon(150,100),f=PCP.bossForecast736({...s,client640:true},{tries,mult});
+       // This table exercises ordinary legendary pity. The native factory
+       // otherwise sometimes rolls a shiny, which is ineligible for pity.
+       const mon=G.makeMon(150,100,{shiny:false}),f=PCP.bossForecast736({...s,client640:true},{tries,mult});
+       if(mon.shiny!==false)throw Error('ordinary legendary fixture expected');
        if(A.catchProb({mon})!==f.rate)throw Error([tries,mult,A.catchProb({mon}),f.rate].join());for(let n=1;n<=f.first;n++){
          const r=A.tryCapture(mon,true);
          if(r.success!==(n===f.first))throw Error('throw mismatch '+tries+' '+mult+' '+n);
