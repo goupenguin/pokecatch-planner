@@ -165,8 +165,8 @@ function pushShop438(screen){
         hint=document.createElement('small');hint.dataset.pcp='exchange';hint.dataset.cash438='';
         name.parentElement.append(hint);
       }
-      cell.setAttribute('data-has-cash438','');
-      name.parentElement.setAttribute('data-has-cash438','');
+      cell.toggleAttribute('data-has-cash438',true);
+      if(name.parentElement!==cell)name.parentElement.toggleAttribute('data-has-cash438',true);
       if(hint.textContent!==text){
         hint.textContent=text;
         hint.style.color=cost>balance?'color-mix(in srgb,var(--text,#fff) 45%,#ffab23)':'color-mix(in srgb,var(--text,#fff) 45%,#19c18f)';
