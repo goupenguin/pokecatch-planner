@@ -9234,6 +9234,91 @@ function nurseryStrip422(valid){
     penMsg678=text||'';lastKey='';render();
     if(autoClearMs>0&&text)penMsgTimer678=setTimeout(()=>{penMsg678='';lastKey='';render()},autoClearMs);
   }
+  // BLOC758. The game pays and saves before the replay. A KO can end
+  // playback early, so 150 s + its 2 s resume grace is an upper bound,
+  // not a countdown. Only warn for a recent participant still selected.
+  function blocWait758(bloc,team,uid){
+    const last=bloc?.last,now=Date.now();
+    if(!Number.isSafeInteger(last?.at)||last.at>now||now-last.at>=152000||
+       !Array.isArray(last.team)||!last.team.length||last.team.length>10||!Array.isArray(team)||
+       last.team.some(id=>typeof id==='string'?!id.trim():!Number.isSafeInteger(id)||id<=0))return false;
+    const ids=new Set(last.team.map(String));
+    return ids.size===last.team.length&&ids.has(uid)&&team.some(id=>String(id)===uid)&&
+      last.day===bloc.played&&last.day===PCP.ugDate(now)&&last.day===PCP.ugDate(last.at)&&
+      Math.ceil((152000-(now-last.at))/1000);
+  }
+  function blocName758(m){
+    const id=m?.i??m?.id;
+    return (m?.s||m?.shiny?'异色':'')+(penData678?.species?.sp?.[id]?.n||parentTable?.species?.sp?.[id]?.n||'这只宝可梦');
+  }
+  function blocWarning758(m){
+    return blocName758(m)+'参加的方块战已结算，奖励不变。寄养后下场要补位。';
+  }
+  let picked758,drag758,bindings758;
+  function guardBloc758(e){
+    if(dead()||paused||pureAFK||document.hidden||e.defaultPrevented)return;
+    const t=e.target;
+    if(e.type==='keydown'&&(!['Enter',' '].includes(e.key)||!t.matches?.('.pen-guest,.ach-row,.pen-var')))return;
+    if(e.type==='pointerup'&&!document.body.classList.contains('mon-sorting'))return;
+    if(!t.closest?.('#pen-grid,#pen-res,#pen-sup,#pen-mini,.pen-helps')&&e.type!=='pointerup')return;
+    const screen=document.querySelector('#screen-pension.active');
+    if(!screen||conflict103())return;
+    let uid,drag;
+    const cell=t.closest?.('#pen-grid .pc-cell[data-uid]:not(.ug-out)');
+    if(e.type==='pointerup'){
+      drag=screen.querySelector('#pen-grid .pc-cell.dragging[data-uid]');
+      if(!drag||!document.querySelector('#pen-res .drop-over,#pen-sup .drop-over:not(.lock),#pen-mini .drop-over:not(.lock)'))return;
+      uid=drag.dataset.uid;
+      // The native drag controller eats the click immediately following a drop.
+      drag758=drag;
+      setTimeout(()=>{if(drag758===drag)drag758=null},0);
+    }else if(e.type==='pen-drop'){
+      uid=e.detail?.uid;
+    }else if(cell){
+      if(cell===drag758)return;
+      uid=cell.dataset.uid;
+      if(cell.matches('.help,#pen-grid.pen-full .pc-cell')){
+        picked758=cell.matches('.picked')?null:uid;
+        return;
+      }
+    }else if(t.closest('[data-put],[data-take]')){
+      // The virtual grid can recycle the selected cell while scrolling to
+      // the destination. The game's visible placement hint tracks selection.
+      uid=screen.querySelector('#pen-grid .pc-cell.picked')?.dataset.uid||
+        (document.querySelector('#pen-hint:not([hidden])')&&picked758);
+    }else{
+      const row=t.closest('.pen-helps .ach-row[role]');
+      if(!row)return;
+      if(row.closest('.pen-on'))uid=row.closest('.pen-helps').querySelector('.ach-row.next[data-in]')?.dataset.in;
+      else{
+        const variant=t.closest('.pen-var');
+        if(row.dataset.outUid||!row.dataset.in||(variant?!variant.matches('.on,.ask .pen-var'):row.dataset.both))return;
+        uid=variant?.dataset.mon||row.dataset.in;
+      }
+    }
+    if(!uid)return;
+    const raw=rawSave();
+    if(!raw)return;
+    let s;
+    try{s=raw===saveRaw&&snapshot20()||JSON.parse(raw)}catch{return}
+    const seed=s===saveSnapshot?s?.seed:s?.trainer;
+    const wait=blocWait758(s?.bloc,s?.eventTeams?.bloc,String(uid));
+    if(!wait||!PCP.sameSaveOwner702(saveSnapshot?.seed??seed,seed))return;
+    const m=(s===saveSnapshot?s:PCP.unpack(s)).mons?.find(x=>x&&String(x.u??x.uid)===String(uid));
+    if(!m||m.w&&m.w!=='box'&&m.w!=='candy'||s.team?.some(x=>String(x)===String(uid)))return;
+    // Confirmation only lets the original gesture through. No replayed click.
+    if(window.confirm(blocWarning758(m)+'\n建议等回放结束再寄养，最多还要等 '+wait+' 秒。仍要现在放入吗？')&&raw===rawSave()&&
+       screen.matches('.active')&&!dead()&&!paused&&!conflict103())return;
+    e.preventDefault();e.stopImmediatePropagation();
+    if(drag)drag.dispatchEvent(new PointerEvent('pointercancel',{bubbles:true,pointerId:e.pointerId}));
+  }
+  function bindBloc758(active){
+    if(active&&!bindings758)bindings758=['click','keydown','pointerup','pen-drop'].map(type=>onGlobal588(document,type,guardBloc758,true));
+    if(!active&&bindings758){
+      for(const remove of bindings758)remove();
+      bindings758=picked758=drag758=null;
+    }
+  }
   function clearPenFilters678(screen){
     if(!screen)return;
     const fav=screen.querySelector('#pc-fav.on');if(fav)fav.click();
@@ -9301,6 +9386,7 @@ function nurseryStrip422(valid){
         if(!row||+row.i!==m.i||+!!row.s!==m.s||row.link89||live.team.has(m.u)||live.borrowed.has(m.u)||
            row.w!==(i<count?'pension':'box')||i<count&&!!row.penSupport!==helper(m))stop('成员或位置已改变，请重新选择');
         if(i>=count&&(+row.l!==m.level||(+row.r||0)!==m.rank||!!row.noEgg!==m.noEgg))stop('培养状态已改变，请重新选择');
+        if(i>=count&&blocWait758(live.bloc,live.blocTeam,m.u))stop(blocWarning758(m)+'已暂停一键放入，等回放结束后再试。');
       }
       return !receipt||arrived;
     };
@@ -9420,7 +9506,8 @@ function nurseryStrip422(valid){
         if(residents.length!==source.pension.mons.length)return null;
         const team=new Set((snap.team||[]).map(String));
         previous=raw;
-        return latest={owner:PCP.ugOwner(snap),seed:snap.seed,rows,residents,team,borrowed,open:snap.penSlots107,pen734:snap.pen734};
+        return latest={owner:PCP.ugOwner(snap),seed:snap.seed,rows,residents,team,borrowed,open:snap.penSlots107,pen734:snap.pen734,
+          bloc:source.bloc,blocTeam:source.eventTeams?.bloc};
       }catch{return null}
     };
   }
@@ -9686,7 +9773,9 @@ function nurseryStrip422(valid){
   let lastActionPlan678=null;
   function render(){
     const screen=document.getElementById('screen-pension');
-    const top=!dead()&&!paused&&!pureAFK&&!document.hidden&&screen?.classList.contains('active')&&screen.querySelector('.pen-panel .pen-top');
+    const active=!dead()&&!paused&&!pureAFK&&!document.hidden&&screen?.classList.contains('active');
+    bindBloc758(active);
+    const top=active&&screen.querySelector('.pen-panel .pen-top');
     const input=top&&findSearch(screen),bar=input&&input.closest('.pc-sticky');
     const snap=top&&(saveSnapshot||MEM.pcpSnap);
     const canSearch=bar&&snap&&snapshot20()===snap&&!conflict103(),table=canSearch?parentTable:null;
@@ -9715,7 +9804,7 @@ function nurseryStrip422(valid){
       return;
     }
     const account=JSON.stringify([snap.seed?.id,snap.seed?.since]);
-    if(owner!==account){owner=account;expanded=false;lastKey='';penMsg678=''}
+    if(owner!==account){owner=account;expanded=false;lastKey='';penMsg678='';picked758=null}
     if(expanded===null)expanded=false;
     // The shell is stable. The countdown below has its own content key.
     // In the earlier layout the stage itself was .pen-top. Anchor before
@@ -25210,6 +25299,32 @@ const now=Date.now();
       }catch{fail()}
     },140);
   }
+  let blocStage758=null;
+  function blocMissing758(root){
+    // A reward's finish callback writes into the current stage, even after
+    // the game has disposed it. Stop only the outgoing stage's drop effects.
+    const stage=root?.querySelector('#bloc-root .bb-st')||null;
+    if(blocStage758&&blocStage758!==stage){
+      for(const item of blocStage758.querySelectorAll('img.bb-drop')){
+        for(const animation of item.getAnimations?.()||[])animation.cancel();
+        item.remove();
+      }
+    }
+    blocStage758=stage;
+    // BlocBoss.picked() filters unavailable members when the page opens.
+    // The stored preset can still contain ten IDs after a pension deposit.
+    const left=root?.querySelector('#bloc-root .bb-left'),host=left?.querySelector('.bb-eye > span');
+    const tiles=host&&left.querySelector('.bb-tiles');
+    const n=tiles?.children.length===10?tiles.querySelectorAll('.bb-tile.free').length:0;
+    if(!n||paused||dead()||pureAFK||document.hidden)return pcpSlotRegistry600.unmount('bloc758');
+    pcpSlotRegistry600.mount('bloc758',host,n,()=>{
+      const hint=document.createElement('strong');
+      hint.dataset.pcp='bloc758';hint.setAttribute('role','status');
+      hint.style.cssText='color:var(--yellow,#ffcc67);letter-spacing:normal;white-space:nowrap';
+      hint.textContent=' · 下场缺 '+n+' 只';
+      return hint;
+    });
+  }
   function trainingNative140(root){
     if(root&&!root.querySelector('.cr-hero,.cr-type,[data-cr-team],.tw-body .tw-card'))stop706();
     const s=saveSnapshot;
@@ -25437,13 +25552,14 @@ const now=Date.now();
   function bindRaid(){
     raidObserver.disconnect();
     const root=document.getElementById('raid-root');
+    blocMissing758(root?.closest('#screen-raid.active')?root:null);
     raidHud416?.();
     syncRaidRefresh8();
     if(root&&!document.hidden&&!paused&&!pureAFK&&root.closest('#screen-raid.active'))raidObserver.observe(root,{childList:true});
     showTower();scanRaid();queueRaid8();
   }
   onWin('pcp-save-ready',()=>{if(towerBox)showTower()});
-  watchScreen('screen-raid',bindRaid,'#raid-root');
+  watchScreen('screen-raid',bindRaid,'#raid-root,.bb-tiles');
   watchScreen('screen-tower',()=>{raidHud416?.();showTower();queueRaid8()},'#tower-root');
   onGlobal588(document,'click',event=>{if(event.target.closest?.('#screen-raid')){scanRaid();queueRaid8();requestAnimationFrame(showTower)}},true);
 
