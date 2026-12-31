@@ -9539,8 +9539,8 @@ const priorityUI633=(()=>{
     changed(value){if(!busy){prefs=PCP.normalizePriorityFriends633(value);paint()}}};
 })();
 // ---------- 提醒设置 ----------
-function reminderPage(){if(owner7()&&(Date.now()-requested7>30000||hostKey7&&hostKey7!==owner7())){requested7=Date.now();talk7('status')}const R=PCR.norm(window.PCP_REM);const ev=PCR.events(SNAP,R,{mega:D.mega,species:D.species},Date.now()).filter(e=>e.at>Date.now()-20*60000).slice(0,14);
-  const labels={berry:'树果到期',egg:'蛋已孵化',daily:'每日刷新 · '+PCR.resetHM(),weekly:'周二轮换 · '+PCR.resetHM(),world:'世界首领开放',mega:'超级石可刷',trade:'交换报价到期'};
+function reminderPage(){if(owner7()&&(Date.now()-requested7>30000||hostKey7&&hostKey7!==owner7())){requested7=Date.now();talk7('status')}const now=Date.now(),R=PCR.norm(window.PCP_REM);const ev=PCR.events(SNAP,R,{mega:D.mega,species:D.species},now).filter(e=>e.at>now-20*60000).slice(0,14);
+  const labels={berry:'树果到期',egg:'蛋已孵化',daily:'每日刷新 · '+PCR.resetHM(now),weekly:'周二轮换 · '+PCR.resetHM(now,2),world:'世界首领开放',mega:'超级石可刷',trade:'交换报价到期'};
   const rows=PCR.KINDS.map(([k,name])=>`<label class="tg"><input type="checkbox" data-rk="${k}" ${R.on[k]?'checked':''}><span><b>${esc(labels[k]||name)}</b></span></label>`).join('');
   const list=ev.map(e=>{
     const at=PCR.BJ(e.at),body=e.body.replace(/^((?:\d{1,2}\/\d{1,2} )?\d{2}:\d{2})：/, (match,prefix)=>at.endsWith(prefix)?'':match);
@@ -9572,7 +9572,7 @@ function reminderPage(){if(owner7()&&(Date.now()-requested7>30000||hostKey7&&hos
   const healthCard=health74();
   return `${quick570}${priorityUI633.html()}${healthCard?`<section class="card v7-panel">${healthCard}</section>`:''}<details class="card upcoming" data-fold="upcoming"><summary>即将提醒${ev.length?' · '+ev.length+' 条':''}</summary>${list||'<p class="sub">暂无提醒</p>'}</details><section class="card prefs"><h3>提醒</h3>
     <label class="tg">提前提醒<select id="leadmin">${[5,10,20,30].map(v=>`<option value="${v}"${R.leadMin===v?' selected':''}>${v} 分钟</option>`).join('')}</select></label>
-    <details data-fold="kinds"><summary>提醒项目 <small id="rem-count">${PCR.KINDS.filter(([k])=>R.on[k]).length} / ${PCR.KINDS.length}</small></summary><div class="tgl">${rows}</div></details>
+    <details data-fold="kinds"><summary>提醒项目 · 北京时间 <small id="rem-count">${PCR.KINDS.filter(([k])=>R.on[k]).length} / ${PCR.KINDS.length}</small></summary><div class="tgl">${rows}</div></details>
     <details data-fold="alerts"><summary>通知方式</summary>
       ${toggle('r-notify','系统通知',R.notify)}${toggle('r-banner','游戏顶部横幅',R.banner)}${toggle('r-ring','规划按钮角标',R.ring)}
       <button id="r-test">测试通知</button>
