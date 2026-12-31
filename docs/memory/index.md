@@ -4,6 +4,7 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|UG776|地下 自有队 不满全天 预报 回执 取消 慢响应|chrome/compute.js|tests/batch514.ui.cjs tests/ug762-pairs.official.cjs QA-UG776.md|
 |UG763|至尊宝石 借宠 优先好友 配队 库存 开洞 全批派遣|chrome/joint-loans.js chrome/compute.js chrome/game.js|tests/ug763-gem.test.cjs tests/ug763-gem.ui.cjs tests/batch514.ui.cjs QA-UG763.md|
 |UG762|地下 双队 重排 候补 站位 晶洞 备选|chrome/compute.js chrome/calc.js chrome/core.js chrome/app.js chrome/game.js|tests/ug762-pairs.test.cjs tests/ug762-pairs.official.cjs tests/ug762-pairs.ui.cjs QA-UG762.md|
 |BLOC758|能量方块 回放 寄养 培育屋 帮手 警告 缺员 动画|chrome/game.js chrome/core.js|tests/bloc758.official.cjs tests/bloc758.ui.cjs tests/pen734.ui.cjs tests/pen731-guard.ui.cjs QA-BLOC758.md|
