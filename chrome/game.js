@@ -9580,7 +9580,9 @@ function nurseryStrip422(valid){
     if(owner!==account){owner=account;expanded=false;lastKey='';penMsg678=''}
     if(expanded===null)expanded=false;
     // The shell is stable. The countdown below has its own content key.
-    const stage=top.closest('.pen-stage'),host=stage?.parentElement||top.parentElement;
+    // In the earlier layout the stage itself was .pen-top. Anchor before
+    // it in either shape so a full nursery cannot push actions under the tabs.
+    const stage=top.closest('.pen-stage')||top,host=stage.parentElement;
     box=pcpSlotRegistry600.mount('pension-eta',host,'pension-eta',()=>{
       lastKey='';
       const box=nativeHint('pension-eta');
@@ -9622,7 +9624,7 @@ function nurseryStrip422(valid){
         if(!e.target.closest?.('[data-pcp-pen-toggle]'))return;
         e.stopPropagation();expanded=!expanded;lastKey='';render();
       });
-      if(stage)host.insertBefore(box,stage);
+      host.insertBefore(box,stage);
       return box;
     });
     if(!box)return;
