@@ -1908,7 +1908,7 @@ function jobInputs(job,snap,ver,roster,frameCache){return JSON.stringify([job,ve
 function ugUltEngOn(){const Cc=C(),bs=Cc.ugBiomes();return !!(bs.length&&Cc.canEngUg&&Cc.canEngUg(bs[0],[{i:644,l:100,r:5,s:true}]))}
 function ugUltSig(mode,poolIds){
   const bs=C().ugBiomes();
-  return hash('daily-v4|'+(ugUltEngOn()?'eng|':'fast|')+mode+'|'+bs.join(',')+'|'+poolIds.join(',')+'|'+JSON.stringify(D.ug&&D.ug.rules||{}));
+  return hash((C().is640?.()?'daily-v4-640|':'daily-v4|')+(ugUltEngOn()?'eng|':'fast|')+mode+'|'+bs.join(',')+'|'+poolIds.join(',')+'|'+JSON.stringify(D.ug&&D.ug.rules||{}));
 }
 function ugUltTheory(mode,poolIds,noPrecomp){
   const sig=ugUltSig(mode,poolIds);
@@ -2066,7 +2066,7 @@ J.compareMissing=spec=>{
   return result;
 };
 function ugUltimate(job,snap,ver){
-  const Cc=C(),bs=Cc.ugBiomes(),SH=Cc.shinyCtx(snap),shK=shKey(SH)+'|'+SH.ugLimit+'|'+(SH.night?1:0);
+  const Cc=C(),bs=Cc.ugBiomes(),SH=Cc.shinyCtx(snap),shK=shKey(SH)+'|'+SH.ugLimit+'|'+(SH.night?1:0)+(Cc.is640?.()?'|640':'');
   const mode=job.mode==='all'?'all':'obtainable';
   const poolIds=J.ultimateIds(mode,job.ids);
   const th=ugUltTheory(mode,poolIds,!!job.noPrecomp);

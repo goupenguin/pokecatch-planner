@@ -32,13 +32,10 @@ C.setData=d=>{
   lastPlan590=null;
   if(['bloc','moves','species','taste','evo','live','story'].some(k=>k in d&&d[k]!==D[k]))leagueMemo689=null;
   if(['bloc','moves','species','taste','evo','live','farm','xp','story'].some(k=>k in d&&d[k]!==D[k]))storyCache.clear();
-  if(['ug','bloc','moves'].some(k=>k in d&&d[k]!==D[k])){
-    for(const k of Object.keys(grids))delete grids[k];
-    plans.clear();costMemo.clear();sharedCosts176.clear();depthMemo.clear();depthPre.clear();depthSamples.clear();ugPoolMemo.clear();ugTblSrc=null;
-    synthBiomeCache562.clear();synthAtkCache568.clear();
-    resetUgEngCaches();
-  }
-  if(['bloc','moves','boss','taste','species','evo'].some(k=>k in d&&d[k]!==D[k])){if(typeof resetBossCaches==='function')resetBossCaches();if(typeof resetUgEngCaches==='function')resetUgEngCaches()}Object.assign(D,d);if(d.boss)bossIndex=new Map(d.boss.bosses.map((id,i)=>[+id,i]));
+  const changeCombat=['bloc','moves','boss','taste','species','evo'].some(k=>k in d&&d[k]!==D[k]);
+  if(changeCombat)resetBossCaches();
+  if(changeCombat||d.ug&&d.ug!==D.ug)resetUgEngCaches();
+  Object.assign(D,d);if(d.boss)bossIndex=new Map(d.boss.bosses.map((id,i)=>[+id,i]));
   if(d.bloc?.tc)effMat569=G.PCPCombatCore569?.buildEffMatrix?G.PCPCombatCore569.buildEffMatrix(d.bloc.tc):null;
   if(d.species){
     // The ordinary regional dex also recognises Unown letters. The stat
@@ -811,7 +808,9 @@ function grid(b,id,mask=-1){
     if(!prior||prior.filled689===undefined||!(mask&~prior.filled689))return prior;
     return synthGrid562(b,id,mask&~prior.filled689,prior);
   }
-  const s=D.ug.biomes[b].cand[id];
+  // The packaged grids predate the changed species and moves. Opponents
+  // changed too, so even an unchanged ally can have a different cost.
+  const s=!D.moves?.client640&&D.ug.biomes[b].cand[id];
   if(!s)return grids[key]=synthGrid562(b,id,mask);
   const bin=atob(s),a=new Float32Array(bin.length);for(let i=0;i<bin.length;i++)a[i]=(bin.charCodeAt(i)-190)/20;return grids[key]=a}
 let LQc=null,LQd=null,LQinv=null;
@@ -1504,7 +1503,12 @@ function ensureAllyCap570(al,idx){
   const ns=new Float64Array(cap);ns.set(al.scores570);al.scores570=ns;
   const ni=new Uint8Array(cap);ni.set(al.instant570);al.instant570=ni;
 }
-function resetUgEngCaches(){resetFoePool570();ugPaths252.clear();ugPathOwner252=null;ugMoves.clear();regionalWild.clear();regionalGuards.clear();engUgMemo.clear();ugLastTeam=null;engUgFoeCache.clear()}
+function resetUgEngCaches(){
+  for(const k of Object.keys(grids))delete grids[k];
+  plans.clear();costMemo.clear();sharedCosts176.clear();depthMemo.clear();depthPre.clear();depthSamples.clear();ugPoolMemo.clear();ugTblSrc=null;
+  synthBiomeCache562.clear();synthAtkCache568.clear();
+  resetFoePool570();ugPaths252.clear();ugRolls689.clear();ugPathOwner252=null;ugMoves.clear();regionalWild.clear();regionalGuards.clear();engUgMemo.clear();ugLastTeam=null;engUgFoeCache.clear();
+}
 C.canEngUg=(b,team)=>!!(!C.compat&&D.ug&&D.ug.biomes&&D.ug.biomes[b]&&D.bloc&&D.bloc.sp&&D.bloc.tc&&D.moves&&D.moves.mv&&D.moves.learn&&Array.isArray(team)&&team.length>0&&team.every(m=>m&&D.bloc.sp[m.i]));
 function ugTasteMultOf(m,stat,o){
   const ta=m&&m.taste;let tm=1;
@@ -2722,35 +2726,35 @@ C.ugPool=(b,mons,sh,top=18,bestByUid=null,workspace=null)=>{
   const byS=new Map();
   let prepared=workspace?.get(mons);
   if(!prepared||prepared.top!==top||prepared.sh!==sh||prepared.all!==!!bestByUid){
-  let smFloor583=0;
-  if(!bestByUid&&mons.length>80){
-    const sms=[];
+    let smFloor583=0;
+    if(!bestByUid&&mons.length>80){
+      const sms=[];
+      for(let mi=0;mi<mons.length;mi++){
+        const m=mons[mi],o=m._o||EMPTY_O,sm=ugStatMult(m,sh,o);
+        const sp=D.bloc?.sp?.[m.i];
+        const bst=sp?sp[0][0]+sp[0][1]+sp[0][2]+sp[0][3]+sp[0][4]+sp[0][5]:450;
+        sms.push(sm*bst);
+      }
+      sms.sort((x,y)=>y-x);
+      if(sms.length>=48)smFloor583=sms[Math.min(sms.length-1,Math.max(48,top*3))]*0.62;
+    }
+    const rows=[],masks=new Map();
     for(let mi=0;mi<mons.length;mi++){
       const m=mons[mi],o=m._o||EMPTY_O,sm=ugStatMult(m,sh,o);
-      const sp=D.bloc?.sp?.[m.i];
-      const bst=sp?sp[0][0]+sp[0][1]+sp[0][2]+sp[0][3]+sp[0][4]+sp[0][5]:450;
-      sms.push(sm*bst);
+      if(smFloor583>0&&!m._o&&m.sb==null){
+        const sp=D.bloc?.sp?.[m.i];
+        const bst=sp?sp[0][0]+sp[0][1]+sp[0][2]+sp[0][3]+sp[0][4]+sp[0][5]:450;
+        if(sm*bst<smFloor583&&!ENG_SM[m.i])continue;
+      }
+      const cm=ugTasteCm(m,o),lx=Math.log(sm/1.75);
+      let q=0;
+      while(q<lq.length-2&&lx>lq[q+1])q++;
+      masks.set(m.i,(masks.get(m.i)||0)|(3<<q));
+      const t=Math.max(0,Math.min(1,(lx-lq[q])*LQinv[q]));
+      rows.push({m,sm,cm,q,t,key:m.i+'|'+sm+'|'+cm});
     }
-    sms.sort((x,y)=>y-x);
-    if(sms.length>=48)smFloor583=sms[Math.min(sms.length-1,Math.max(48,top*3))]*0.62;
-  }
-  const rows=[],masks=new Map();
-  for(let mi=0;mi<mons.length;mi++){
-    const m=mons[mi],o=m._o||EMPTY_O,sm=ugStatMult(m,sh,o);
-    if(smFloor583>0&&!m._o&&m.sb==null){
-      const sp=D.bloc?.sp?.[m.i];
-      const bst=sp?sp[0][0]+sp[0][1]+sp[0][2]+sp[0][3]+sp[0][4]+sp[0][5]:450;
-      if(sm*bst<smFloor583&&!ENG_SM[m.i])continue;
-    }
-    const cm=ugTasteCm(m,o),lx=Math.log(sm/1.75);
-    let q=0;
-    while(q<lq.length-2&&lx>lq[q+1])q++;
-    masks.set(m.i,(masks.get(m.i)||0)|(3<<q));
-    const t=Math.max(0,Math.min(1,(lx-lq[q])*LQinv[q]));
-    rows.push({m,sm,cm,q,t,key:m.i+'|'+sm+'|'+cm});
-  }
-  prepared={top,sh,all:!!bestByUid,rows,masks};
-  workspace?.set(mons,prepared);
+    prepared={top,sh,all:!!bestByUid,rows,masks};
+    workspace?.set(mons,prepared);
   }
   for(const {m,sm,cm,q,t,key} of prepared.rows){
     const g=grid(b,m.i,prepared.masks.get(m.i));if(!g)continue;
