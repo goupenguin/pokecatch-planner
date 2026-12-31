@@ -1,11 +1,21 @@
 /* Isolated event-team calculations. The caller owns cache and worker lifetime. */
 importScripts(...['combat-core569.js','calc.js','bloc.js','cf.js'].map(file=>(self.__PCP_BASE||'')+file));
 let loaded=null,base=null,tables403,blocDirect581=false;
+let towerSteps689;
+let nightBox689;
+function advanceTower689(){
+  try{
+    if(!towerSteps689)throw Error('no tower session');
+    const step=towerSteps689.next();
+    if(step.done)towerSteps689=null;
+    postMessage(step.done?{t:'done',res:step.value}:{t:'done',completed:step.value});
+  }catch(err){towerSteps689=null;postMessage({t:'fail',err:String(err.message||err)})}
+}
 // The panel and the overnight pass must use exactly the same shortlist,
 // ordered team and battle seeds. The advice is independent of boss and taste.
 function blocSummary581(m,shb,progress,advice=true){
   const pool=PCB.pool?PCB.pool(m.mons):m.mons;
-  const t=PCB.best(m.bid,m.taste||'atk',pool,shb,{days:4,cand:14,today:m.today,attempt:m.attempt,owner:m.owner});
+  const t=PCB.best(m.bid,m.taste||'atk',pool,shb,{days:4,cand:14,today:m.today,attempt:m.attempt,owner:m.owner,box689:m.box689});
   if(!t)return null;
   const rows=m.tastes.map(([k,zh],i)=>{
     progress?.(i+1);
@@ -17,9 +27,19 @@ function blocSummary581(m,shb,progress,advice=true){
 }
 async function ensure(b){if(loaded&&base===b)return;const names=['species','evo','bloc','moves'];const values=await Promise.all(names.map(n=>fetch(b+n+'.json').then(r=>{if(!r.ok)throw new Error('data '+n);return r.json()})));const D=Object.fromEntries(names.map((n,i)=>[n,values[i]]));PCC.validateCombat(D);tables403=D;PCC.setData(D);PCB.set(D.bloc);PCB.setMoves(D.moves);PCF.set(D.bloc,D.moves,D.species,D.evo);base=b;loaded=true}
 onmessage=async e=>{const m=e.data;if(!m)return;
+  // A snapshot is private to a single overnight worker. Never recover a
+  // missing input for an interactive calculation or a different game day.
+  if(m.t==='run'&&m.graduate403&&m.night689&&m.nightKey689){
+    if(m.snap)nightBox689={key:m.nightKey689,base:m.base,day:m.day,source:m.night689,snap:m.snap};
+    else if(nightBox689?.key===m.nightKey689&&nightBox689.base===m.base&&
+      nightBox689.day===m.day&&nightBox689.source===m.night689)m.snap=nightBox689.snap;
+    else nightBox689=null;
+  }else nightBox689=null;
+  if(m.t==='towerStep689'){advanceTower689();return}
   // The panel sends its block tables once before requesting summaries.
   if(m.t==='data'){PCB.set(m.bloc);if(m.moves)PCB.setMoves(m.moves);blocDirect581=true;return}
   if(m.t==='blocSummary581'){
+    PCB.useClient736?.(m);
     if(!blocDirect581&&!PCB.ready())return;
     try{
       const bon=m.bonus||{};const shb=x=>bon[x.u]||0;
@@ -30,6 +50,9 @@ onmessage=async e=>{const m=e.data;if(!m)return;
     return;
   }
   if(m.t!=='run')return;try{const deadline=Math.min(Date.now()+28000,m.deadline||Infinity),snap=m.snap;if(!snap||!Array.isArray(snap.mons))throw new Error('nosnap');
+  // Graduation and training exit early. Select their rules before any table is loaded.
+  PCB.useClient736?.(snap);PCF.useClient736?.(snap);
+  if(m.invest||m.graduate403||m.taste680)PCC.setTiers?.(null,undefined,snap);
   if(m.taste680){
     if(!self.PCP)importScripts((self.__PCP_BASE||'')+'core.js');
     await ensure(m.base);
@@ -72,7 +95,7 @@ onmessage=async e=>{const m=e.data;if(!m)return;
     if(mode==='boss'){
       const curFoe=+snap.cur?.foe;
       const inBoss=curFoe>0&&PCC.bossIdx(curFoe)>=0;
-      const id=inBoss?curFoe:+(snap.program8?.mega||0);
+      const id=inBoss?curFoe:snap.client640?PCP.raidPriority105(snap,day).id:+(snap.program8?.mega||0);
       if(!id||PCC.bossIdx(id)<0)return finish('请先进入要比较的首领区域。');
       PCC.setTiers(snap);
       const ids=inBoss&&snap.zoneTeam218?.length?snap.zoneTeam218:PCC.raidIds417(snap,id);
@@ -120,11 +143,12 @@ onmessage=async e=>{const m=e.data;if(!m)return;
     const now=Date.now(),current=PCP.ugDate(now);
     if(preview?preview!==current||m.used!==0||m.day!==PCP.ugDate(PCP.resetAt479(now,current)):current!==m.day)throw Error('expired-day');
     if(m.kind==='candy'&&!m.road441&&!tables.endgame565?.candy?.[m.arg])throw Error('missing-candy-reference');
-    const result=PCGraduate[m.kind]({...m,boss:+m.arg},tables);
+    const box689=preview&&m.kind==='bloc'&&nightBox689?.snap===snap?snap:null;
+    const result=PCGraduate[m.kind]({...m,boss:+m.arg,box689},tables);
     let summary689;
     if(preview&&m.kind==='bloc'&&result.now){
       const sh=PCC.shinyCtx(snap);
-      summary689=blocSummary581({mons:snap.mons,bid:+m.arg,taste:m.taste,owner:PCP.ugOwner(snap),
+      summary689=blocSummary581({mons:snap.mons,bid:+m.arg,taste:m.taste,owner:PCP.ugOwner(snap),box689,
         today:m.day,attempt:1,tastes:['atk','def','spa','spd','spe','all'].map(k=>[k])},x=>sh.bonus(x)||0,null,m.advice689);
     }
     postMessage({t:'done',res:result,summary689});return;
@@ -180,6 +204,10 @@ onmessage=async e=>{const m=e.data;if(!m)return;
     postMessage({t:'progress',label:'计算中：对战塔层数复算'});
     const week=/^\d{4}-\d{2}-\d{2}$/.test(arg)?arg:PCT.weekKey(snap.lastTick||Date.now());
     const pace=+m.pace||PCT.RULES.SPEED_PACE;
+    if(m.nightTower689){
+      towerSteps689=PCT.planSteps689(snap,week,pace,11,null,m.deadline);
+      advanceTower689();return;
+    }
     if(m.compare184){
       if(m.live&&!m.pairedOnly706){
         const lineup721=PCT.lineup721(snap,m.live.run,week);
@@ -198,11 +226,11 @@ onmessage=async e=>{const m=e.data;if(!m)return;
   const box=kind==='bloc'&&PCB.pool?PCB.pool(roster):roster.filter(PCF.available141);
   // 0.4.22-acc2：maxDex 提到外层——原来声明在 candy 分支块里，下面「完整队伍对比」也要用，有宝可梦不在箱子里时会 ReferenceError 导致整份结果失败
   const maxDex=kind==='candy'?((PCF.maxDexFromSnap&&PCF.maxDexFromSnap(snap))||721):721;
-  if(kind==='candy'){postMessage({t:'progress',label:'\u8ba1\u7b97\u4e2d\uff1a\u63a8\u8350\u961f\u4f0d'});const r=PCF.best(box,arg,shb,{maxDex,deadline,today:PCF.today(),last:snap.candy?.last});if(!r)throw new Error('nores');const cal=PCF.CAL||1,predF=Math.round(r.avg*cal);const rew=PCF.predictRewardsAvg&&Array.isArray(r.floors)&&r.floors.length?PCF.predictRewardsAvg(r.floors.map(x=>x*cal)):(PCF.predictRewards?PCF.predictRewards(predF):null);let time=null;try{if(PCF.estimateTime){const last=snap.candy&&snap.candy.last,spd=(snap.training&&+snap.training.speed)||1;const byU=new Map(snap.mons.map(x=>[String(x.u),x]));const lt=last&&Array.isArray(last.team)?last.team.map(u=>byU.get(String(u))).filter(Boolean):[];const pace=last&&PCF.paceFromLast?PCF.paceFromLast(last,lt.map(x=>PCF._ally(x,shb)),{maxDex}):null;const recU=r.team.map(u=>byU.get(String(u))).filter(Boolean).map(x=>PCF._ally(x,shb));time=PCF.estimateTime(recU,PCF.today(),arg,predF,{maxDex,pace,speed:spd});if(time&&pace)time.last={floor:pace.floor,ms:pace.ms,gameMin:pace.ms/60000,min:pace.ms/(time.speedPace||1)/60000,day:pace.day,type:pace.type}}}catch(_){time=null}const taste=PCF.tasteGain?PCF.tasteGain(r.team.map(u=>box.find(m=>String(m.u)===String(u))).filter(Boolean),arg,shb,{maxDex,deadline,today:PCF.today()}):null;res={kind,type:arg,top314:r.top.map(x=>x.u),specialists678:r.specialists678,wall679:r.wall679,team:r.team,avg:r.avg,lo:r.lo,hi:r.hi,cal:PCF.CAL,edge:r.edge,payout:r.payout,gaps:r.gaps,wave:r.wave,orders:r.orders,coverage:r.coverage,poolSize:r.poolSize,maxDex,rewards:rew,taste,time,floors:r.floors}}
+  if(kind==='candy'){postMessage({t:'progress',label:'\u8ba1\u7b97\u4e2d\uff1a\u63a8\u8350\u961f\u4f0d'});const r=PCF.best(box,arg,shb,{maxDex,deadline,today:PCF.today(),last:snap.candy?.last,owner:snap.seed&&[snap.seed.id,snap.seed.since]});if(!r)throw new Error('nores');const cal=PCF.CAL||1,predF=Math.round(r.avg*cal);const rew=PCF.predictRewardsAvg&&Array.isArray(r.floors)&&r.floors.length?PCF.predictRewardsAvg(r.floors.map(x=>x*cal)):(PCF.predictRewards?PCF.predictRewards(predF):null);let time=null;try{if(PCF.estimateTime){const last=snap.candy&&snap.candy.last,spd=(snap.training&&+snap.training.speed)||1;const byU=new Map(snap.mons.map(x=>[String(x.u),x]));const lt=last&&Array.isArray(last.team)?last.team.map(u=>byU.get(String(u))).filter(Boolean):[];const pace=last&&PCF.paceFromLast?PCF.paceFromLast(last,lt.map(x=>PCF._ally(x,shb)),{maxDex}):null;const recU=r.team.map(u=>byU.get(String(u))).filter(Boolean).map(x=>PCF._ally(x,shb));time=PCF.estimateTime(recU,PCF.today(),arg,predF,{maxDex,pace,speed:spd});if(time&&pace)time.last={floor:pace.floor,ms:pace.ms,gameMin:pace.ms/60000,min:pace.ms/(time.speedPace||1)/60000,day:pace.day,type:pace.type}}}catch(_){time=null}const taste=PCF.tasteGain?PCF.tasteGain(r.team.map(u=>box.find(m=>String(m.u)===String(u))).filter(Boolean),arg,shb,{maxDex,deadline,today:PCF.today()}):null;res={kind,type:arg,top314:r.top.map(x=>x.u),specialists678:r.specialists678,wall679:r.wall679,team:r.team,avg:r.avg,lo:r.lo,hi:r.hi,cal:PCF.CAL,edge:r.edge,payout:r.payout,gaps:r.gaps,wave:r.wave,orders:r.orders,coverage:r.coverage,poolSize:r.poolSize,maxDex,rewards:rew,taste,time,floors:r.floors}}
   else{const r=PCB.best(+arg,taste,box,shb,{days:4,cand:14,deadline,today,attempt,owner:snap.seed&&[snap.seed.id,snap.seed.since]});if(!r)throw new Error('nores');res={kind,bid:+arg,taste,attempt,team:r.team.map(x=>x.u),step:PCB.stepName(r.res.medStep,taste),dmg:r.res.dmg,got:r.res.got,rb:r.res.rb,dur:r.res.dur,tastes:{}};
     /* 0.4.23 方块线：每种当天口味各算一遍（口味会改首领能力、速度和档位表，全口味日档位完全不同），悬浮条按今天页面上认出的口味挑 */
     for(const k of [taste]){const s=r.res;if(s)res.tastes[k]={step:PCB.stepName(s.medStep,k),got:s.got,rb:s.rb,dur:s.dur,dmg:s.dmg}}}
   const all=PCF.returning453(roster,box);
-  if(all){if(kind==='candy')postMessage({t:'progress',label:'\u8ba1\u7b97\u4e2d\uff1a\u5b8c\u6574\u961f\u4f0d\u5bf9\u6bd4'});if(kind==='candy'){const ideal=PCF.best(all,arg,shb,{maxDex,deadline,today:PCF.today(),last:snap.candy?.last});if(ideal&&ideal.payout.mean>res.payout.mean&&ideal.team.some(u=>!box.some(mon=>String(mon.u)===String(u))))res.full={team:ideal.team,avg:ideal.avg}}else{const ideal=PCB.best(+arg,taste,all,shb,{days:4,cand:14,deadline,today,attempt,owner:snap.seed&&[snap.seed.id,snap.seed.since]});if(ideal&&ideal.team.some(u=>!box.some(mon=>String(mon.u)===String(u))))res.full={team:ideal.team.map(x=>x.u),step:PCB.stepName(ideal.res.medStep,taste)}}}
+  if(all){if(kind==='candy')postMessage({t:'progress',label:'\u8ba1\u7b97\u4e2d\uff1a\u5b8c\u6574\u961f\u4f0d\u5bf9\u6bd4'});if(kind==='candy'){const ideal=PCF.best(all,arg,shb,{maxDex,deadline,today:PCF.today(),last:snap.candy?.last,owner:snap.seed&&[snap.seed.id,snap.seed.since]});if(ideal&&ideal.payout.mean>res.payout.mean&&ideal.team.some(u=>!box.some(mon=>String(mon.u)===String(u))))res.full={team:ideal.team,avg:ideal.avg}}else{const ideal=PCB.best(+arg,taste,all,shb,{days:4,cand:14,deadline,today,attempt,owner:snap.seed&&[snap.seed.id,snap.seed.since]});if(ideal&&ideal.team.some(u=>!box.some(mon=>String(mon.u)===String(u))))res.full={team:ideal.team.map(x=>x.u),step:PCB.stepName(ideal.res.medStep,taste)}}}
   res.ms=Date.now()-t0;res.at=Date.now();postMessage({t:'done',res});
 }catch(err){postMessage({t:'fail',err:String(err&&err.message||err)})}};

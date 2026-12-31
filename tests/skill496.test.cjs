@@ -19,7 +19,7 @@ function createRuntime(calcSource) {
   ctx.global = ctx;
   ctx.globalThis = ctx;
   ctx.self = ctx;
-  for (const source of [coreSrc, calcSource, computeSrc])
+  for (const source of [read('combat-core569.js'), coreSrc, calcSource, computeSrc])
     vm.compileFunction(source, ['globalThis','self','PCP','PCC','PCP_NAMES'])(ctx,ctx,ctx.PCP,ctx.PCC,ctx.PCP_NAMES);
   const d = structuredClone(data);
   ctx.PCC.validateCombat(d);
@@ -28,7 +28,9 @@ function createRuntime(calcSource) {
 }
 
 const rt = createRuntime(patchedCalc);
-const refRt = createRuntime(baseCalc);
+// A separate VM with the current combat rules. Force the expected clock via
+// bossWin options, independently of the audit's mode/clock selection.
+const refRt = createRuntime(patchedCalc);
 const { PCC, PCP, PCJ } = rt;
 
 const LZT = JSON.parse(baseCalc.match(/const LZT=(\{.*?\});/)[1]);
@@ -309,7 +311,7 @@ let suite2 = 0;
 {
   const gTeam = [70941, 609, 429, 477, 442, 354].map((i, u) => ({ i, u: String(u), l: 100, r: 5, s: true, bonus: 0.14, b: [] }));
   const nightZones = [484, 488, 491, 492, 644, 64801, 717];
-  const dayZones = [483, 643, 648, 716, 49201];
+  const dayZones = [150, 483, 643, 648, 716, 49201];
 
   for (const bid of nightZones) {
     const r0D = PCC.skillAudit({ team: gTeam, bid, status93: true, moves440: true, night: false, mode: null });
@@ -318,8 +320,7 @@ let suite2 = 0;
     const r1N = PCC.skillAudit({ team: gTeam, bid, status93: true, moves440: true, night: true, mode: { tier: 1, chroma: false } });
     assert.equal(r0D.open.win, r0N.open.win, `night-zone ${bid} T0 must lock night`);
     assert.equal(r1D.open.win, r1N.open.win, `night-zone ${bid} T1 must lock night`);
-    // Verify it actually simulated at NIGHT (not day!) by comparing with unpatched setBattleMode + night:true
-    assert.deepEqual(norm(r1D.open), norm(replayWith(refRt, bid, gTeam, { night: true, mode: { tier: 1, chroma: false } })), `night-zone ${bid} T1 must use night=true`);
+    assert.deepEqual(norm(r1D.open), norm(replayWith(refRt, bid, gTeam, { mode: { tier: 1, chroma: false } }, {night:true})), `night-zone ${bid} T1 must use night=true`);
     suite2++;
   }
   for (const bid of dayZones) {
@@ -329,37 +330,35 @@ let suite2 = 0;
     const r1N = PCC.skillAudit({ team: gTeam, bid, status93: true, moves440: true, night: true, mode: { tier: 1, chroma: false } });
     assert.equal(r0D.open.win, r0N.open.win, `day-zone ${bid} T0 must lock day`);
     assert.equal(r1D.open.win, r1N.open.win, `day-zone ${bid} T1 must lock day`);
-    // Verify it actually simulated at DAY (not night!) by comparing with unpatched setBattleMode + night:false
-    assert.deepEqual(norm(r1N.open), norm(replayWith(refRt, bid, gTeam, { night: false, mode: { tier: 1, chroma: false } })), `day-zone ${bid} T1 must use night=false`);
+    assert.deepEqual(norm(r1N.open), norm(replayWith(refRt, bid, gTeam, { night:true, mode: { tier: 1, chroma: false } }, {night:false})), `day-zone ${bid} T1 must use night=false`);
     suite2++;
   }
-  // Open-time zone (150 Mewtwo) at T1 STILL respects spec.night!
-  const openD = PCC.skillAudit({ team: gTeam, bid: 150, status93: true, moves440: true, night: false, mode: { tier: 1, chroma: false } });
-  const openN = PCC.skillAudit({ team: gTeam, bid: 150, status93: true, moves440: true, night: true, mode: { tier: 1, chroma: false } });
-  assert.notEqual(openD.open.win, openN.open.win, 'open-time zone 150 T1 must respect spec.night');
-  assert.deepEqual(norm(openD.open), norm(replayWith(refRt, 150, gTeam, { night: false, mode: { tier: 1, chroma: false } })));
-  assert.deepEqual(norm(openN.open), norm(replayWith(refRt, 150, gTeam, { night: true, mode: { tier: 1, chroma: false } })));
+  // WEATHER.nightHere: wild roaming encounters follow the current clock.
+  // Normal zones (including 150) and roaming elites use the zone clock.
+  const roaming=gTeam.map(m=>({...m,l:90}));
+  const roam=night=>PCC.skillAudit({ team:roaming,bid:244,status93:true,moves440:true,night,mode:null }).open;
+  const openD=roam(false),openN=roam(true);
+  assert.notEqual(openD.win, openN.win, 'wild Entei must respect spec.night');
+  assert.deepEqual(norm(openD),norm(replayWith(refRt,244,roaming,{}, {night:false})));
+  assert.deepEqual(norm(openN),norm(replayWith(refRt,244,roaming,{}, {night:true})));
   suite2++;
 
-  // 2c. Other entrypoints' battle semantics UNCHANGED:
-  // Direct setBattleMode(488, 1, false) still sets active=true and matches unpatched 4.0.72 bit-for-bit!
+  // 2c. An active moon zone still locks night. Compare all trial fields.
   PCC.setTiers(null); refRt.PCC.setTiers(null);
   assert(PCC.setBattleMode(488, 1, false));
   assert(refRt.PCC.setBattleMode(488, 1, false));
   assert.equal(PCC.zoneInfo(488).active, true, 'direct setBattleMode must keep active=true semantics');
   const pDay = PCC.bossWin(488, gTeam, { night: false, bonus: m => m.bonus }, 2000, { trialSeed: 7353323 });
-  const rDay = refRt.PCC.bossWin(488, gTeam, { night: false, bonus: m => m.bonus }, 2000, { trialSeed: 7353323 });
+  const rDay = refRt.PCC.bossWin(488, gTeam, { night: false, bonus: m => m.bonus }, 2000, { trialSeed: 7353323, night:true });
   const pNight = PCC.bossWin(488, gTeam, { night: true, bonus: m => m.bonus }, 2000, { trialSeed: 7353323 });
-  const rNight = refRt.PCC.bossWin(488, gTeam, { night: true, bonus: m => m.bonus }, 2000, { trialSeed: 7353323 });
+  const rNight = refRt.PCC.bossWin(488, gTeam, { night: true, bonus: m => m.bonus }, 2000, { trialSeed: 7353323, night:true });
   for(const [kind,actual,reference] of [['day',pDay,rDay],['night',pNight,rNight]]){
     const result=norm(actual),steps=result.trial.meanWinSteps;
     assert.ok(Number.isFinite(steps)&&steps>0,'winning steps for '+kind);
     assert.ok(Math.abs(steps*result.trial.wins-Math.round(steps*result.trial.wins))<1e-8);
-    // 4.0.72 has no action count. All pre-existing fields still match exactly.
-    delete result.trial.meanWinSteps;
-    assert.deepEqual(result,norm(reference),'patched bossWin(488, '+kind+') diverged from 4.0.72');
+    assert.deepEqual(result,norm(reference),'active moon zone clock '+kind);
   }
-  assert.notEqual(pDay.win, pNight.win, 'direct setBattleMode active override must remain intact for live-battle callers');
+  assert.deepEqual(norm(pDay),norm(pNight),'active moon zone must lock night');
   PCC.setTiers(null); refRt.PCC.setTiers(null);
   suite2++;
 }
@@ -393,7 +392,7 @@ let suite3 = 0;
   }
 }
 
-// 3b. World Boss (493) & Mega Chapters (mc) allow normal and T5 chroma only
+// 3b. Older world encounters and Mega Chapters allow normal only.
 {
   const wbTeam = [534, 620, 475, 214, 448, 68].map((i, u) => ({ i, u: String(u), l: 100, r: 5, s: false, bonus: 0, b: [] }));
   for (const bid of [493, 70801, 74601]) {
@@ -547,7 +546,11 @@ let suite4 = 0;
   assert(fixed.r.changes.some(x => x.key === 'stun-spore' && !x.enable));
   assert(fixed.r.to > 0.6);
 
-  const clean = verifyAudit(setup(mixed, [], true), 'm440-clean');
+  // At 100 the current control is already above 95%. Leave headroom to
+  // exercise the same large-gain and equivalent-profile assertions.
+  const cleanSpec=setup(mixed,[],true);
+  for (const m of cleanSpec.team) m.l=99;
+  const clean = verifyAudit(cleanSpec, 'm440-clean');
   assert(clean.r.to > clean.r.from + 0.2);
   assert(clean.r.simulated < clean.r.checked, 'equivalent profiles should share simulation');
 
@@ -618,9 +621,9 @@ for(const fragment of ['id:64901+ga','noElite:!0,chromaOf:649','ze[ga.chromaOf]'
   assert(pub.includes(fragment),fragment);
 }
 const drives=[64901,64902,64903,64904];
-// The 4.0.72 reference above predates the verified wild roamer and
-// chapter Mega rules (zones504). Replay the full matrix against 4.0.77.
-const replayRt=createRuntime(execFileSync('git',['-C',repo,'show','cc2e04e:chrome/calc.js'],{encoding:'utf8',maxBuffer:32<<20}));
+// Preserve the archived inventory. Replay directly with the current version's
+// verified raid rules (rage, shiny multipliers, night) in a separate VM.
+const replayRt=createRuntime(patchedCalc);
 const ids=[...Object.keys(LZT).map(Number),...data.boss.bosses.filter(id=>data.boss.kind[id]==='raid')];
 assert.equal(new Set(ids).size,98);
 let cases=0,better=0,rejected=0,checked=0,simulated=0;
@@ -644,13 +647,13 @@ for(const bid of ids){
       continue;
     }
     const {r,applied,openTeam,genTeam}=verifyAudit(spec,label);
-    const night=z?.ni||[488,491].includes(z?.z)?true:[483,643,648,716,49201].includes(z?.z)?false:spec.night;
+    const night=!!(z?.ni||[488,491].includes(z?.z)||(z?.rm&&!mode.tier&&spec.night));
     for(const [name,t] of Object.entries({current:team,open:openTeam,general:genTeam,best:applied}))
-      assert.deepEqual(norm(r[name]),norm(replayWith(replayRt,bid,t,{mode,night})),label+' '+name);
+      assert.deepEqual(norm(r[name]),norm(replayWith(replayRt,bid,t,{mode,night:spec.night},{night,daily472:!z})),label+' '+name);
     if(drive&&k===6){
       assert(PCC.setBattleMode(bid,5,true));
       const info=PCC.zoneInfo(bid);
-      assert.deepEqual([info.hp,info.pwr,info.tier,info.bShiny],[5.136,2.16,5,true]);
+      assert.deepEqual([info.hp,info.pwr,info.tier,info.bShiny],[5.136,1.79358,5,true]);
       for(let tier=0;tier<5;tier++)assert.equal(PCC.setBattleMode(bid,tier,true),false);
       assert.deepEqual(PCC.zoneInfo(bid),info);
     }

@@ -3,7 +3,7 @@ const assert=require('node:assert/strict'),path=require('node:path');
 const pw=require(process.env.PCP_PLAYWRIGHT||'playwright'),setup=require('./heat515.ui.cjs');
 const engine=process.env.ENGINE407||'chromium',script=process.env.PCP_USER721;
 process.env.REF515=script?'off':'working';
-assert.equal(require('./client673.cjs').selected?.id,'06354');
+assert.ok(['06354','0640'].includes(require('./client673.cjs').selected?.id),'pinned tower client required');
 async function prepare(p){
   await p.evaluate(()=>{
     document.querySelectorAll('.title-fx,#title-screen').forEach(n=>n.remove());

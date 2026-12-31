@@ -115,9 +115,9 @@ function makeBudget(calc){
     if(!measured.has(goal)||result?.goal!==goal||!list?.length)return null;
     if(readOnly&&(previous?.list!==list||previous.data!==data))return null;
     const ids=new Set(list.map(x=>String(x.u)));
-    const sign=JSON.stringify([P.ugOwner(s),goal,reserve,s.under?.gems,s.story?.badges,s.story?.unlocked,s.linkSide,s.travelTo,
+    const sign=JSON.stringify([P.ugOwner(s),!!s.client640,goal,reserve,s.under?.gems,s.story?.badges,s.story?.unlocked,s.linkSide,s.travelTo,
       ['rare-candy','exp-candy-big','exp-candy-xl','exp-candy-m','exp-candy-s'].map(k=>s.items?.[k]),
-      s.mons.filter(m=>ids.has(String(m.u))).map(m=>[m.u,m.i,m.l,m.r,m.x,m.w])]);
+      s.mons.filter(m=>ids.has(String(m.u))).map(m=>[m.u,m.i,m.l,m.r,m.x,m.w,m.pickType735])]);
     if(previous?.list===list&&previous.data===data&&previous.sign===sign)return previous.value;
     if(readOnly)return null;
     const value=calc(s,list,goal,reserve,data);
@@ -197,6 +197,14 @@ function raidPath(stage,segments){
 }
 function raidWindow(report,seconds,cycle){
   if(![30,60,120].includes(cycle)||!Number.isFinite(seconds)||seconds<0||seconds>86400)return [];
+  if(report.counters640){
+    // For a fixed cycle the UI displays how many fights fit, even if caught early.
+    return timedWindow(report,seconds,Array(7).fill(cycle)).map(row=>{
+      const route=report.routes.find(r=>r.kind===(row.kind==='backup'?'released':row.kind==='trained'?'held':row.kind));
+      const before=row.kind==='backup'?Math.floor(Math.min(seconds,route.ready)/cycle):0;
+      return {...row,before,fights:before+Math.max(0,Math.floor((seconds-route.ready)/cycle))};
+    });
+  }
   const out=[];
   for(const r of report.routes){
     if(!Number.isFinite(r.ready)||r.ready<0)continue;
@@ -290,19 +298,71 @@ function agenda(s,options,stones){
   const missingStones=options?.missingStones??Number(!!stones?.some(x=>!P.ownCnt(s.mega,x.k,false)||!P.ownCnt(s.mega,x.k,true)));
   return plan(s,{...options,missingStones});
 }
+// Track only failed balls, not lost fights. A new team picks up each earlier
+// counter with its own probability mass. Truncate only below roundoff.
+function captureWindow640(tries,win,old){
+  const chances=[];
+  for(let left=1;left>1e-17;){
+    const p=P.megaRate640(tries+chances.length);
+    chances.push(p);left*=1-p;
+  }
+  const mass=old?.slice()||new Float64Array(chances.length);
+  let total=old?mass.reduce((a,b)=>a+b,0):0;
+  let last=old?mass.length-1:0;
+  return {
+    mass,
+    get total(){return total},
+    add(w){mass[0]+=w;total+=w},
+    step(){
+      if(total<=1e-16||!win)return 0;
+      let caught=0;
+      for(let i=last;i>=0;i--){
+        const won=mass[i]*win;if(!won)continue;
+        const gain=won*chances[i];
+        mass[i]-=won;caught+=gain;
+        if(i+1<mass.length)mass[i+1]+=won-gain;
+      }
+      if(last+1<mass.length)last++;
+      total=Math.max(0,total-caught);
+      return caught;
+    }
+  };
+}
 // Convolve stage entry time with a geometric waiting time. With a team
 // switch, keep progress but discard an unfinished fight at the boundary.
 function timedWindow(report,seconds,delays){
   if(!Number.isInteger(report.stage)||report.stage<0||report.stage>6||!Number.isFinite(seconds)||seconds<0||seconds>86400||
      delays?.length!==7||!Array.from(delays).every(x=>Number.isInteger(x)&&x>=3&&x<=300))return [];
   const out=[],stage=report.stage;
-  function run(rates,budget,state){
+  function run(rates,budget,state,carry){
     if(rates?.length!==7||!Array.from(rates).slice(stage).every(v=>Number.isFinite(v)&&v>=0&&v<=1))return null;
     const t=Math.floor(budget),done=Array(8).fill(0);
     done[7]=state[7];let attempts=0;
     let arr=new Float64Array(t+1),next=new Float64Array(t+1);
+    const pending={};
     for(let j=stage;j<=6;j++){
       const p=rates[j]*((j===0||j===6) ? .01:1),d=delays[j];
+      if(report.counters640&&(j===0||j===6)){
+        const cap=captureWindow640(report.counters640[j],rates[j],carry?.[j]);
+        if(!carry?.[j])cap.add(state[j]);
+        // Stage 0 can only start at time 0. At the final stage, group
+        // entries by remaining whole fights before the next switch.
+        if(j===6){
+          const buckets=new Float64Array(Math.floor(t/d)+1);
+          for(let i=0;i<=t;i++)if(arr[i])buckets[Math.floor((t-i)/d)]+=arr[i];
+          for(let n=buckets.length-1;n>=0;n--){
+            cap.add(buckets[n]);
+            if(n){attempts+=cap.total;done[7]+=cap.step()}
+          }
+        }else{
+          for(let i=d;i<=t&&cap.total>1e-16;i+=d){
+            attempts+=cap.total;next[i]+=cap.step();
+          }
+          [arr,next]=[next,arr];
+        }
+        done[j]=cap.total;pending[j]=cap.mass;
+        continue;
+      }
       arr[0]+=state[j];
       for(let i=0;i<=t;i++){
         const w=arr[i];arr[i]=0;
@@ -313,14 +373,14 @@ function timedWindow(report,seconds,delays){
       if(j===6){for(const w of next)done[7]+=w}
       else [arr,next]=[next,arr];
     }
-    return {done,attempts};
+    return {done,attempts,pending};
   }
   const init=Array(8).fill(0);init[stage]=1;
   for(const route of report.routes){
     if(!Number.isFinite(route.ready)||route.ready<0)continue;
     const time=Math.max(0,seconds-route.ready);
     const row=(kind,rates,prev=null,pick=null)=>{
-      const r=run(rates,time,prev?.done||init);if(!r)return null;
+      const r=run(rates,time,prev?.done||init,prev?.pending);if(!r)return null;
       return {kind,legend:route.legend,pick,before:Math.round(prev?.attempts||0),fights:Math.round((prev?.attempts||0)+r.attempts),
         shiny:Math.min(1,r.done[7]),unlocked:Math.min(1,r.done[6]+r.done[7])};
     };

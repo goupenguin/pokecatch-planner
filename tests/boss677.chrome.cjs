@@ -8,7 +8,7 @@ const root=path.resolve(process.env.PCP_SHOTS||process.env.PCP_DIST633||'dist/bo
 const has=x=>process.argv.includes(x),runtime=has('runtime'),packed=has('packed'),account=has('account');
 const timerOnly=has('timer'),blocked=has('blocked'),unknown=has('unknown');
 const probe=has('probe');
-const scriptURL=unknown?gameFile.replace('a1d85fb417','deadbeef00'):gameFile;
+const scriptURL=unknown?gameFile.replace(/app\.[a-f0-9]{10}\.js$/,'app.deadbeef00.js'):gameFile;
 const script=process.argv.includes('script'),mode=has('fast')?'fast':process.argv.includes('first')?'first':process.argv.includes('ten')?'10':'5';
 const retry=process.argv.includes('retry'),abort=process.argv.includes('abort'),cancel=process.argv.includes('cancel'),live=process.argv.includes('live');
 const outage=process.argv.includes('outage'),tablet=process.argv.includes('tablet'),desktop=process.argv.includes('desktop');
@@ -63,13 +63,14 @@ async function serve({requestId,request},id){
   if(url===host){type='text/html';content=body;loadCount++}
   else if(url===scriptURL){type='text/javascript';content=app}
   else if(url===host+'fixture.js'){type='text/javascript';content=fs.readFileSync('pcplanner.user.js','utf8')}
-  else if(url.startsWith(host)&&/\.(png|svg|webp|gif)$/.test(url)){type='image/png';content=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=','base64')}
+  else if(url.startsWith(host)&&/\.(png|svg|webp|gif)$/.test(new URL(url).pathname)){type='image/png';content=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=','base64')}
   else return call('Fetch.failRequest',{requestId,errorReason:'Failed'},id);
   await call('Fetch.fulfillRequest',{requestId,responseCode:200,responseHeaders:[{name:'Content-Type',value:type+';charset=utf-8'},{name:'Cache-Control',value:'no-store'}],body:Buffer.from(content).toString('base64')},id);
 }
 async function test(){
-  const plain=has('plain');
-  body=document677({mode,live,retry,script,abort,packed,runtime,account,plain,chroma:has('shiny'),berry:has('berry'),midPity:has('mid')}).replace(gameFile,scriptURL);
+  const plain=has('plain'),flow=has('flow693')?require('./flow693.live.cjs'):null;
+  if(flow)assert(runtime&&live&&has('keep')&&!has('shiny')&&!has('field'));
+  body=document677({mode,live,retry,script,abort,packed,runtime,account,plain,chroma:has('shiny'),berry:has('berry'),midPity:has('mid')},flow?.prepare).replace(gameFile,scriptURL);
   const target=await until(async()=>(await tabs()).find(t=>t.url==='about:blank'),'initial tab');
   const setup=async targetId=>{
     const h=await attach(targetId);
@@ -78,6 +79,7 @@ async function test(){
     return h;
   };
   const g=await setup(target.targetId);
+  if(flow)await g.send('Page.addScriptToEvaluateOnNewDocument',{source:'('+flow.settings+')('+has('fx')+')'});
   await g.send('Page.navigate',{url:host});
   if(has('keep')){
     assert(runtime&&live);g.tabId=target.targetId;
@@ -88,8 +90,11 @@ async function test(){
       await h.send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
       return h;
     };
+    const session=flow?.open({g,wait,until,tag:label,loads:()=>loadCount});
+    if(session)await session.beforeCapture();
     await require('./away690.live.cjs')({g,wait,until,mode,has,find,loads:()=>loadCount,tag:label,
       active:t=>t.js('!document.hidden'),activate:t=>call('Target.activateTarget',{targetId:t.tabId})});
+    if(session)await session.afterCapture();
     assert.deepEqual(errors,[]);return;
   }
   const btn=timerOnly&&!unknown?'[...document.querySelectorAll("[data-pcp=boss-live] button")].find(e=>e.textContent==="只计时")':
@@ -101,6 +106,27 @@ async function test(){
   await g.js('document.querySelector("[aria-label=离线捕获目标]").value='+JSON.stringify(mode));
   console.log('ready',await g.js('['+btn+'.disabled,document.hidden,document.querySelector("[data-pcp=boss-live]").innerText.slice(-72)]'));
   await g.shot('boss677-'+label);
+  if(has('hud736')){
+    const card='document.querySelector("[data-pcp=boss-live]")';
+    const hint=await g.js(card+'.innerText');
+    assert.match(hint,/其他首领投球也占序号/);
+    assert.match(hint,plain?/预计第 \d+ 球/:/预计下一球/);
+    assert.doesNotMatch(hint,/每次投球独立估算/);
+    await g.click('document.querySelector("[data-pcp=away-start]")');
+    assert(await g.js('document.querySelector("[data-pcp=away-warning]").innerText.includes("刷新不会重抽")'));
+    assert(!await g.js('!!document.querySelector("[data-pcp=away-repeat]")'));
+    assert(await g.js(card+'.scrollWidth<='+card+'.clientWidth'));
+    await g.shot('boss736-'+label);
+    await g.click('document.querySelector("[data-pcp=away-cancel]")');
+    if(plain&&mode==='first'){
+      await g.click(btn);
+      await until(()=>g.js(card+'.innerText.includes("刷新不会重抽")'),'known miss');
+      assert.equal(loadCount,1);assert.equal((await tabs()).length,1);
+      assert.equal(await g.js("localStorage.getItem('pcpAwayReceipt677')"),null);
+    }
+    assert.deepEqual(errors,[]);
+    console.log('PASS fixed capture counter, refresh warning, single attempt and card width');return;
+  }
   const searchStart=Date.now();
   // Inspect the names of fields changed by a pending animation on the
   // isolated profile. Never log a save, individual monster or random state.

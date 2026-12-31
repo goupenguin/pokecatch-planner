@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const { chromium, firefox } = require('playwright');
+const { chromium, firefox } = require(process.env.PCP_PLAYWRIGHT || 'playwright');
 
 const chrome = path.resolve(__dirname, '../chrome');
 const game = fs.readFileSync(path.join(chrome, 'game.js'), 'utf8').replace(/\r\n/g, '\n');
@@ -19,7 +19,7 @@ function section(start, end) {
 // and unrelated lifecycle dependencies are replaced with offline fixtures.
 const raid = section('function renderRaid8(){', 'function queueRaid8(){');
 const underground = section("const grid=document.querySelector('#screen-underground.active [data-ug-bays]')", 'let advice226=');
-const toggle = section("onWin('click',e=>{\n    if(e.target?.tagName!=='BUTTON')return;\n    const btn=e.target.closest?.('[data-pcp-ug-toggle]')", "watchScreen('screen-underground'");
+const toggle = section("onWin('click',e=>{\n    if(e.target?.tagName!=='BUTTON')return;\n    const btn=e.target.closest?.('[data-pcp-ug-toggle],[data-ug-recheck739]')", "watchScreen('screen-underground'");
 const hud = section("const mcss=document.createElement('style');mcss.setAttribute('data-pcp','minbar-style')", 'document.documentElement.appendChild(mcss);');
 const marks = section("const css=document.createElement('style');css.setAttribute('data-pcp','mark-style')", 'document.documentElement.append(css,layer);');
 const bar = section("Object.assign(line.style,{position:'fixed',left:'8px',top:'64px'", 'line.title=');
@@ -51,14 +51,19 @@ const fixture = `(() => {
   ${section('function clientSource558(){', '// Optional public signal')}
   ${section('const fmtUgDur=sec=>', '\n')}
   ${section('const ugSearchNames=', '\n')}
-  const snap={under:{best:150,slots:[]},ugStart:150}, ugStartPref602=150;
+  ${section('function localUnder689(){', 'function undergroundSnap106(')}
+  ${section('function local252(){', 'const routeItem418=')}
+  ${section('function fixedJob252(', "onWin('pcp-afk'")}
+  const snap={under:{best:150,slots:[],day:PCP.ugDate(),used:{},regionBlocked:[]},ugStart:150,
+    mons:[1,2,3].map(i=>({u:i,i,r:5,s:i===1}))}, ugStartPref602=150;
+  const ugGem745='',ugRead709=null,savedRows689=null,historical=false,reviewPlan739=null,wave689=null;
   const ticket8=null,busy8=false,ready=true,ugUnified568=null,ugUnifiedTask568=null;
   const mount8=noop, previewUnified568=null, state35=null, saveApplied=0, saveSequence=1;
-  const goal='legend', ugPreference=goal, roster={stamp:()=>'demo'}, names={ice:'冰雪洞穴'};
-  const species=raidData8.species.sp, box=new Map([1,2,3].map(i=>[String(i),{i,r:5,s:i===1}]));
-  const row={number:1,bay:0,b:'ice',start:150,team:[1,2,3],value:3,seconds:1500,cleared:90};
-  const result={res:{goal,route:[row]}}, offer8={rows:[row],stamp:'demo'}, ugShared8=result;
-  const reset483={count:1,scheduled:3,departures:[{today:true}]},plan=[],prediction=()=>'240 层',live252=false,daily226=null,bayTask=null;
+  const goal='legend', ugPreference=goal, roster=PCP.ugRoster(snap), names={ice:'冰雪洞穴'};
+  const species=raidData8.species.sp;
+  const row={number:1,bay:0,b:'ice',start:150,team:[1,2,3],value:3,seconds:1500,cleared:90,floor:239};
+  const result={res:{goal,route:[row],plan:[row]}}, offer8={rows:[row],stamp:roster.stamp()}, ugShared8=result,trusted739=result;
+  const reset483={count:1,scheduled:3,departures:[{today:true}]},live252=local252(),daily226=null,bayTask=null;
   let ugRequested=false,ugExpanded=false,ugSearch='standard',ugRouteSig='',localDayPlan=null;
   const invalidate8=noop,stopPreview=noop,cancelBays=noop,readGoal203=()=>false,readStart602=()=>false;
   const onWin=(...args)=>window.addEventListener(...args);
@@ -93,7 +98,9 @@ async function check(page) {
   const toggleBtn = page.locator(controls[3]);
   await toggleBtn.click();
   assert.equal(await toggleBtn.getAttribute('aria-expanded'), 'true');
-  assert.match(await page.locator('[data-ug-itinerary]').innerText(), /第1场/);
+  const itinerary = await page.locator('[data-ug-itinerary]').innerText();
+  assert.match(itinerary, /第1场/);
+  assert.match(itinerary, /平均到 240 层/);
   assert.match(await page.locator('[data-ug-team]').innerText(), /沼跃鱼/);
 
   const problems = await page.evaluate(({controls, surfaces}) => {

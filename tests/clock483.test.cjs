@@ -19,7 +19,19 @@ function check(){
     assert.equal((report.match(/预计来不及 · 第/g)||[]).length,2);
     for(const k of ['direct','legend','mega'])assert.equal(z.totals[k],r.route[0][k]);
     assert.equal(z.count,1);assert.equal(z.miss,2);
-    assert.equal(z.scheduled,r.route[0].value);assert.equal(z.scheduled,Object.keys(D.ug.biomes).length===12?(fixed?289:273.53125):(fixed?280:256.1015625));
+    assert.equal(z.scheduled,r.route[0].value);
+    if(fixed)assert.equal(z.scheduled,Object.keys(D.ug.biomes).length===12?289:280);
+    else{
+      // The old 273.53125 snapshot came from a 32-run screening estimate
+      // displacing a 48-run report. Check the actual final lineup independently.
+      const row=r.route[0],members=row.team.map(uid=>snap.mons.find(m=>String(m.u)===String(uid)));
+      const samples=[],meta={};
+      PCC.ugDepth(row.b,members,PCC.shinyCtx(snap),row.start,48,7,samples,meta);
+      assert.equal(samples.length,48);
+      assert.equal(z.scheduled,samples.reduce((a,b)=>a+b,0)/48);
+      assert.equal(row.seconds,meta.seconds);
+      assert(z.scheduled+1e-8>=r.search.beforeScheduled);
+    }
     assert.deepEqual(z.occupied,[0,1,2,3]);
     assert.equal(z.at,clock+60000);assert.equal(z.estimated,!fixed);
     assert.equal(z.freeAt,r.route[0].seconds+(fixed?5:0)-60);

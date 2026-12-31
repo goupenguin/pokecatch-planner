@@ -8,6 +8,7 @@ const read=f=>fs.readFileSync(path.join(process.env.PCP_OFFICIAL440||'dist/offic
 const {selected,expose}=require('./client673.cjs');
 async function setup(browser,mode='legend',width=390,abort='',fixture={}){
  const current=fixture.current&&selected;
+ const root=fixture.root||'chrome';
  const local=name=>fs.readFileSync(path.join(process.env.PCP_DIST633||'dist','public-'+current.id+name),'utf8');
  const errors=[];
  const page=await browser.newPage({viewport:{width,height:width<460?844:width<1000?1180:800},hasTouch:true,serviceWorkers:"block",...(browser.browserType().name()==='firefox'?{proxy:{server:'http://127.0.0.1:9'}}:{offline:true})});
@@ -17,7 +18,7 @@ async function setup(browser,mode='legend',width=390,abort='',fixture={}){
  page.on('pageerror',e=>errors.push(e.message));
  await page.route('**/*',r=>{let p=new URL(r.request().url()).pathname;
  if(r.request().url()==='https://pokecatch-online.app/')return r.fulfill({contentType:'text/html',body:'<!doctype html><html lang="zh-Hans" class="px"><head><meta charset="utf-8"></head><body>'+html+'</body></html>'});
- if(/^blob:|^data:/.test(r.request().url()))return r.continue();if(/^\/(?:data\/)?[\w.-]+\.(js|css|json)$/.test(p)&&fs.existsSync('chrome'+p))return r.fulfill({path:'chrome'+p});
+ if(/^blob:|^data:/.test(r.request().url()))return r.continue();if(/^\/(?:data\/)?[\w.-]+\.(js|css|json)$/.test(p)&&fs.existsSync(root+p))return r.fulfill({path:root+p});
  if(/\.(png|gif|webp)$/.test(p))return r.fulfill({status:200,body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=','base64'),contentType:'image/png'});
  return r.abort();
  });
@@ -51,7 +52,7 @@ async function setup(browser,mode='legend',width=390,abort='',fixture={}){
    .replace('a.Screens.raid={teamLine:Y,','a.Screens.raid={bind530:J,teamLine:Y,'):
    read('game440.js').replace(',Nt()}()})();',',window.real440=a}()})();');
  if(current){
-   const binds=[...client.matchAll(/function (\w+)\((\w+)\)\{for\(const \w+ of \2\.querySelectorAll\("\[data-raid-slot\]"\)\)/g)];
+   const binds=[...client.matchAll(/function ([\w$]+)\(([\w$]+)\)\{for\(const [\w$]+ of \2\.querySelectorAll\("\[data-raid-slot\]"\)\)/g)];
    assert.equal(binds.length,1,'expected one native raid event binder');
    client=client.replace('.Screens.raid={teamLine:', '.Screens.raid={bind530:'+binds[0][1]+',teamLine:');
    assert(client.includes('.Screens.raid={bind530:'));
@@ -72,13 +73,16 @@ async function setup(browser,mode='legend',width=390,abort='',fixture={}){
  return [E.regionDone('sinnoh'),a.FriendLend.offers().length,a.Cloud.friends.list.length];
  },{mode,solo:fixture.solo});
  assert.deepEqual(init,fixture.solo?[true,0,0]:mode==="raid"?[true,5,2]:[true,3,1]);
- for(const f of require('../chrome/manifest.json').content_scripts[0].js){
+ if(fixture.bundle){
+   await page.addScriptTag({path:path.resolve(fixture.bundle)});
+   await page.waitForFunction(()=>window.__PCP_USERSCRIPT_3015_STABLE__&&document.querySelector('[data-pcp=btn]'));
+ }else for(const f of require(path.resolve(root,'manifest.json')).content_scripts[0].js){
    if(f==='game.js'&&fixture.saveOnDrop){
      // Reproduce the native read beginning before the picker awaits its receipt.
      const source=fs.readFileSync('chrome/game.js','utf8'),point='await setTeamDrag(cell,slots()[to],check,step,zoneReceipt);';
      assert(source.includes(point));
      await page.addScriptTag({content:source.replace(point,point+"offerSave('set-team',false);window.drop479=(window.drop479||0)+1;")});
-   }else await page.addScriptTag({path:'chrome/'+f});
+   }else await page.addScriptTag({path:path.join(root,f)});
  }
 
  if(fixture.beforeOpen)await fixture.beforeOpen(page);

@@ -1061,6 +1061,9 @@ progress.pc-meter::-moz-progress-bar{border-radius:8px;background:linear-gradien
 .ag-hunts .ag-face{width:28px;height:28px;flex:none;object-fit:contain}
 
 .ug-goals{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(144px,100%),1fr));gap:7px}
+.ug-gem745{display:flex;align-items:center;gap:8px;margin:6px 0;flex-wrap:wrap}
+.ug-gem745 select{flex:1 1 110px;min-height:40px;padding:4px 8px;border-radius:8px}
+.goal86 [data-ug-previous739]:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;color:var(--warn,#ffdb82)}
 .ug-goals .chip{margin:0;min-height:38px;white-space:normal}
 .ug-goals [aria-pressed=true]{background:#ffdb82;color:#1b243d;border-color:#ffeec6;font-weight:700}
 .ug-goals b{padding:9px;background:#669fff18;border-radius:9px;font-variant-numeric:tabular-nums}

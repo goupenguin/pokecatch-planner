@@ -245,10 +245,13 @@ function doorFlags445(doors){
 const penLevels734=[[60,'slots'],[800,'eggs'],[2500,'support'],[6000,'slots'],[13000,'eggs'],[25000,'slots'],[44000,'eggs']];
 const penTypeXp734={36:['fairy','normal','dragon'],200:['ghost','dark','electric'],226:['water','ice','flying'],
   307:['fighting','psychic','steel'],322:['fire','rock','ground'],682:['grass','bug','poison']};
-function pensionState734(S){
+function pensionState734(S,noMegaSupport){
   const p=S.pension;
   if(!p||!(p.supIn||p.lvSeen||Number.isFinite(p.pts)||p.open?.support||p.mons?.some?.(x=>x?.sup)))return null;
-  const residents=Array.isArray(p.mons)?p.mons:[],helpers=residents.filter(r=>r?.sup&&r.mon);
+  const residents=Array.isArray(p.mons)?p.mons:[],slots=residents.filter(r=>r?.sup&&r.mon);
+  // The client returns these four formerly eligible forms on its first tick.
+  // Until its receipt arrives, keep them unavailable and omit their effects.
+  const helpers=noMegaSupport?slots.filter(r=>![71151,73021,75311,77191].includes(+r.mon.id)):slots;
   let pts=Number.isFinite(p.pts)?p.pts:Math.max(0,+S.stats?.hatched||0)*500;
   const opened={slots:1,eggs:1,support:1};
   for(const [threshold,kind] of penLevels734)if(++opened[kind]<=p.open?.[kind])pts=Math.max(pts,threshold);
@@ -264,9 +267,10 @@ function pensionState734(S){
     return {id:+m.id,shiny:!!m.shiny,rank:rank+Number(lift),until};
   });
   const result={lv,pts,next:penLevels734[lv-1]?.[0]??null,unlock:penLevels734[lv-1]?.[1]||'',
-    open:places('support',helpers.length),slots:places('slots',residents.length-helpers.length),eggs:places('eggs',p.eggs?.length||0),
+    open:places('support',helpers.length),slots:places('slots',residents.length-slots.length),eggs:places('eggs',p.eggs?.length||0),
     aid,mult:1,hatch:270,born:5,twin:0,juice:Math.max(0,Math.floor(+p.prep?.juice||0)),jv:+p.prep?.jv||.15,
     xp:[],fun:Array.isArray(p.fun)?p.fun.length:0};
+  if(helpers.length!==slots.length)result.returning=slots.length-helpers.length;
   for(const helper of aid){
     const a=helper.id===151?aid.find(x=>x!==helper):helper;
     if(!a)continue;
@@ -277,14 +281,113 @@ function pensionState734(S){
     else if(id===132&&a.shiny)result.mult=[1.03,1.05,1.08,1.12,1.18,1.25,1.30][r];
     else if([113,440,242].includes(id)){result.hatch=[265,260,250,240,230,210,210][r];result.twin=[5,7,10,13,16,20,25][r]}
     else if([241,115,517,765,71151].includes(id))result.born=[10,15,20,30,40,60,70][r];
-    else if(id===492||id===49201)result.autoFruit=[10,9,8,7,6,5,4][r];
+    else if(id===492||id===49201){
+      const interval=[10,9,8,7,6,5,4][r];
+      result.autoFruit=interval;
+      if(r>=5){
+        // Shaymin prioritizes Belue from rank five. The client lays a
+        // finished egg before feeding at an equal timestamp. While full
+        // it can still charge Belue, but cannot spend acceleration berries.
+        const untilFeed=Math.max(0,interval*60000-Math.max(0,+p.prep?.feed||0));
+        const goal=p.eggGoal>0?p.eggGoal:14400000;
+        const untilEgg=Math.round(14400000*(1-Math.min(1,Math.max(0,+p.egg||0)/goal)));
+        const held=p.eggs?.length>=result.eggs&&p.eggs.every(e=>e.hatchAt>0&&e.hatchAt-p.tick>=untilFeed);
+        result.autoBelueFrom=untilEgg<=untilFeed&&!held?2:1;
+      }
+    }
   }
   return result;
 }
+const isGod736=id=>+id===493||(+id>=49301&&+id<=49317);
+const godRows736=new WeakMap();
+const godBonus736=count=>count>=18?.2:count*.01;
+// Training proposals only change a handful of members. A second colour
+// of an already mastered plate must not contribute twice.
+function refreshGod736(snap,changed){
+  const prev=snap.god736;
+  if(!snap.client640||!changed?.length||prev&&!prev.mastered)return prev;
+  const full=new Set(prev?.mastered),byUid=new Map();
+  for(const m of changed){
+    if(!isGod736(m?.i)||m.borrowed||m.lent||String(m.u).startsWith('f:'))continue;
+    if(m.r>=5)full.add(m.i);
+    byUid.set(String(m.u),m);
+  }
+  if(!byUid.size)return prev;
+  const count=full.size,bonus=godBonus736(count);
+  const faces=(prev?.faces||[]).map(m=>({...byUid.get(String(m.u))||m,god736:bonus}));
+  return {...prev,faces,count,bonus,mastered:[...full]};
+}
+function godState736(mons,rows,s){
+  godRows736.set(mons,rows);
+  if(!rows.length)return;
+  const full=new Set(),normal=new Set(),away=new Set(),faces=[];
+  for(const sl of s.under?.slots||[])for(const m of sl?.mons||[])if(m?.lent&&isGod736(m.id))away.add(!!m.shiny);
+  for(const i of rows){
+    const m=mons[i];
+    if(m.r>=5)full.add(m.i);
+    if(!m.s)normal.add(m.i);
+    if(m.w.startsWith('under'))away.add(!!m.s);
+  }
+  const count=full.size,bonus=godBonus736(count);
+  for(const i of rows){
+    let m=mons[i];
+    if(m.god736!==bonus||!!m.godAway736!==away.has(!!m.s)){
+      m=mons[i]={...m,god736:bonus};
+      if(away.has(!!m.s))m.godAway736=true;else delete m.godAway736;
+    }
+    if((m.w==='box'||m.w==='candy')&&!m.godAway736)faces.push(m);
+  }
+  return {count,bonus,faces,mastered:[...full],normal:normal.size,away:(away.has(false)?1:0)|(away.has(true)?2:0)};
+}
+// The game's world event resets at 18:00 in Paris. Subtracting a fixed
+// number of hours from UTC would misclassify the two DST weekends.
+let wbClock736;
+function wbDay736(at){
+  wbClock736??=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Paris',hour:'2-digit',hourCycle:'h23'});
+  return wDayParis(at)-Number(+wbClock736.format(at)<18);
+}
+function worldState736(s,cache,now=Date.now(),normal=0){
+  const wb=s.wb||{},f=wb.fight,b=s.adv?.battle?.enemies?.[0];
+  const first=Number(cache?.first||f?.first);
+  if(!f&&!b?.trio&&!first&&!cache?.phase)return;
+  const days=first>0&&first<864e13?wbDay736(now)-wbDay736(first):null;
+  const n=days!=null?(now<first?0:Math.max(1,1+Math.floor(days/7))):+(cache?.n||f?.n)||0;
+  const day=days==null?+cache?.day||0:(days+7)%7;
+  const edition=cache?.ed?.n===n?cache.ed:cache?.phase&&cache.n===n?cache:null;
+  const saved=f?.n===n&&!cache?.first?f:null,fallAt=+(edition||saved)?.fallAt||0;
+  const sec=edition?.s2?.at?edition.s2:edition?.second||(!edition&&saved?.s2?{...saved,fallAt:saved.s2}:null);
+  const second=!!(sec?.fallAt&&sec.fallAt<=now);
+  const captureEnd=fallAt?fallAt+(second?2:1)*864e5:0;
+  const stage=!n?'calm':fallAt&&now>=fallAt?(now<captureEnd?'capture':'over'):day<3?'shield':'gone';
+  const two=stage==='capture'&&!!sec&&!second;
+  const caught=!!n&&wb.caught===n,ready=caught||normal===18;
+  const valid=t=>t==='normal'||PLATE_TYPES252.includes(t);
+  const trio=v=>Array.isArray(v)&&v.length===3?v.map(t=>valid(t)?t:null):null;
+  const live=Array.isArray(b?.trio)&&b.trio.length===3&&b.trio.every(isGod736)?
+    b.trio.map(i=>+i===493?'normal':PLATE_TYPES252[i-49301]):null;
+  const types=trio(sec?.types)||live,h=sec?.hpx;
+  const hpx=Array.isArray(h)&&h.length>=2&&h.length<=4&&h.every(v=>Number.isFinite(v)&&v>0)?h.slice():null;
+  const left=Math.max(0,(+sec?.hp||0)-Math.max(0,+sec?.dealt||0));
+  const bar=sec?.hp?Math.min(2,3-Math.ceil(left/(sec.hp/3))):0;
+  const type=types?.[two?bar:0]||types?.filter(Boolean).at(-1)||(valid(sec?.type)?sec.type:null);
+  const counter=two?wb.s2:wb,active=stage==='shield'||two;
+  const fresh=active&&counter?.ed===n&&counter.day===day;
+  const used=fresh?Object.keys(counter.used||{}).filter(u=>counter.used[u]):[];
+  const boost=two?1:+edition?.boost?.[day]||1;
+  const stale=!edition||stage==='over'&&!second&&!(cache?.at>=captureEnd);
+  return {types,hpx,live,phase:live?Math.max(0,Math.min(2,b.ph|0)):0,type,
+    n,day,first:first||0,second,two,stage,fallAt,captureEnd,used,boost,caught,ready,stale,
+    left:active&&!stale&&(!two||ready)?Math.max(0,3-(fresh?+counter.n||0:0)):0};
+}
 function slim(raw,meta,reuse174=null){
   const S=unpack(raw)||{},changed639=reuse174?.changed639;
-  const pen734=pensionState734(S);
+  const modern=meta?.client640??G.PCP.client640?.();
+  const pen734=pensionState734(S,meta?.noMegaSupport??G.PCP.client640?.noMegaSupport);
+  const client640=modern??!!(pen734||S.wb?.fight?.types||S.megaRaid?.pick||Number.isFinite(S.bossN));
   const mons=reuse174?.mons||(changed639?reuse174.rows.slice():[]);
+  const existing736=client640&&godRows736.get(reuse174?.mons||reuse174?.rows);
+  const gods=client640?(reuse174?.mons?existing736:changed639&&existing736?
+    existing736.filter(i=>!changed639.includes(i)):[]):null;
   const posted214=S.worldOuts?.length||S.tradeOut?currentOffers214(S):[];
   const linkTo=S.link?.to||null;
   if(!reuse174?.mons){
@@ -304,6 +407,7 @@ function slim(raw,meta,reuse174=null){
     }
     if(m.shiny&&m.wk!=null&&Number.isInteger(+m.wk))mon.wk=+m.wk;
     if(m.penCandy!=null&&Number.isFinite(+m.penCandy))mon.penCandy=+m.penCandy;
+    if(client640&&m.wbt&&isGod736(m.id))mon.pickType735=true;
     if(where==='pension'&&m.penSupport)mon.penSupport=true;
     if(m.ot)mon.o=1;
     if(m.tries!=null&&Number.isFinite(+m.tries)&&+m.tries>0)mon.tries=Math.floor(+m.tries);
@@ -314,6 +418,7 @@ function slim(raw,meta,reuse174=null){
     if(!m.shiny&&!m.ot&&!m.lent&&Number.isSafeInteger(m.wk))mon.normalWk=m.wk;
     if(m.reg&&(where!=='pension'||linkTo))mon.towerRegion=m.reg;
     if(where!=='pension'&&m.ban?.length>40)mon.towerBan=m.ban.slice();
+    if(gods&&isGod736(mon.i)&&!m.lent&&!String(mon.u).startsWith('f:'))gods.push(index??mons.length);
     if(index===undefined)mons.push(mon);else mons[index]=mon;
   };
   const crMons=S.candy?.run?.mons;
@@ -332,7 +437,10 @@ function slim(raw,meta,reuse174=null){
     const old=reuse174?.old,rows=reuse174?.rows;
     for(let i=0;i<sMons.length;i++){
       const m=sMons[i];
-      if(old&&m===old[i]&&m?.uid&&rows[i]?.u===m.uid)mons.push(rows[i]);
+      if(old&&m===old[i]&&m?.uid&&rows[i]?.u===m.uid){
+        if(gods&&isGod736(m.id)&&!m.lent&&!String(m.uid).startsWith('f:'))gods.push(mons.length);
+        mons.push(rows[i]);
+      }
       else add(m,candyAway&&candyAway.has(String(m.uid))?'candy':'box');
     }
   }
@@ -344,6 +452,8 @@ function slim(raw,meta,reuse174=null){
   if(uSlots?.length)for(let j=0;j<uSlots.length;j++){const sm=uSlots[j]?.mons;if(sm?.length)for(let k=0;k<sm.length;k++)if(!sm[k]?.lent)add(sm[k],'under'+j)}
   }
   }
+  if(gods&&changed639)gods.sort((a,b)=>a-b);
+  const god736=gods?godState736(mons,gods,S):null;
   const {dexShiny,dexCaught,dexLost,dexHere,dexNormal}=reuse174?.dex||wildDex(S);
   const mega={ready:{g:{},s:{}},g:{},s:{},n:{},q:{},r:{}};
   const sMega=S.mega;
@@ -412,8 +522,12 @@ function slim(raw,meta,reuse174=null){
     const guest=s?.mons?.find(m=>m?.lent);
     const loan=guest&&guest.uid==='f:'+guest.lent.from+':'+guest.lent.u?
       {u:guest.uid,i:guest.id,l:guest.level,r:guest.rank||0,s:+!!guest.shiny,...cleanSb559(guest.shiny,guest.sb),taste:guest.taste||null}:null;
-    return {...(loan?{loan520:loan}:{}),fb:Number.isFinite(s?.fb)&&s.fb>0&&s.fb<=.5?s.fb:0,trip:ugTripResult(s),theme:s&&(s.theme||s.key),bay:s?.bay,mons:(s&&s.mons||[]).map(m=>m.uid),floor:s&&(s.floor||s.best||(s.res&&s.res.floors)),from:s&&s.from||1,end:s&&s.end||null,start:s&&s.start||null,rc:s&&(s.recalled!=null?+s.recalled||1:autoRc?+s.start||1:null),...(lo?{loot:lo}:{})}}),next:S.under.next||null,gems:S.under.gems||{},shown:S.under.shown||null,best:S.under.best||null,...(Number(S.under.top)>0?{top:Number(S.under.top)}:{} )}:null;
+    return {...(loan?{loan520:loan}:{}),fb:Number.isFinite(s?.fb)&&s.fb>0&&s.fb<=.5?s.fb:0,trip:ugTripResult(s),theme:s&&(s.theme||s.key),bay:s?.bay,mons:(s&&s.mons||[]).map(m=>m.uid),floor:s&&(s.floor||s.best||(s.res&&s.res.floors)),from:s&&s.from||1,end:s&&s.end||null,start:s&&s.start||null,rc:s&&(s.recalled!=null?+s.recalled||1:autoRc?+s.start||1:null),...(lo?{loot:lo}:{})}}),next:S.under.next||null,gems:S.under.gems||{},...(!client640?{}:Number.isSafeInteger(S.under.opened?.[4])&&S.under.opened[4]>=0?{opened4:S.under.opened[4]}:S.under.opened==null||Array.isArray(S.under.opened)&&S.under.opened.length<=4?{opened4:0}:{}),shown:S.under.shown||null,best:S.under.best||null,...(Number(S.under.top)>0?{top:Number(S.under.top)}:{} )}:null;
   if(under){
+    if(client640){
+      under.rules640=true;
+      under.lootMask640=ugGate640(S.travel?.to,S.adv?.unlocked);
+    }
     const size=Math.max(1+under.extra,under.slots.length),{bays}=ugResolveSlots(under.slots,size);
     for(let i=0;i<under.slots.length;i++)under.slots[i].bay=bays[i];
     const region=reg=>reg==='kanto2'?'johto':['johto','hoenn','sinnoh','unova','kalos'].includes(reg)?reg:'kanto';
@@ -425,11 +539,12 @@ function slim(raw,meta,reuse174=null){
   }
   const zone=S.adv?.zone, battle=S.adv?.battle;
   const zoneBattle=!!(zone&&battle&&battle.zone!=null&&String(battle.zone)===String(zone.id));
-  const cur=zone&&typeof zone==='object'?{zone:String(zone.id??''),foe:String((zoneBattle?battle.enemies?.[0]?.id:null)??zone.foe??(+zone.id>=9000000?+zone.id-9000000:zone.id)??''),elite:Math.max(0,Math.min(5,Math.floor(+(zoneBattle?battle.elite:zone.elite)||0))),chroma:Math.max(0,Math.min(2,Math.floor(+(zoneBattle?battle.chroma:zone.chroma)||0))),inBattle:zoneBattle,...(zone.again?{again:true}:{})}:null;
+  const cur=zone&&typeof zone==='object'?{zone:String(zone.id??''),foe:String(client640&&+zone.id===493?493:(zoneBattle?battle.enemies?.[0]?.id:null)??zone.foe??(+zone.id>=9000000?+zone.id-9000000:zone.id)??''),elite:Math.max(0,Math.min(5,Math.floor(+(zoneBattle?battle.elite:zone.elite)||0))),chroma:Math.max(0,Math.min(2,Math.floor(+(zoneBattle?battle.chroma:zone.chroma)||0))),inBattle:zoneBattle,...(zone.again?{again:true}:{})}:null;
   const readAt=Date.now(),todayDay=ugDate(readAt),hour=Number.isInteger(meta?.pageHour221)&&meta.pageHour221>=0&&meta.pageHour221<24?meta.pageHour221:new Date(readAt).getHours();
   const bossNight=(hour>=20||hour<8)&&!(S.adv?.chapter===0&&!S.adv?.unlocked);
   const bossWeather=zoneWeather(S.adv?.zone?.back??S.adv?.chapter??0,readAt,bossNight,S.roam);
-  return {v:1,capture505:captureSettings505(S),patternZone:patternZone508(S),huntCapture:S.adv?.capture?.on!==false&&S.adv?.capture?.shiny!==false,towerInput:{chapter:S.adv?.chapter??0,unlocked:S.adv?.unlocked??0,to:S.link?.to||null},autoSwitch:S.autoSwitch!==false,readAt,bossNight,bossWeather,money:Number.isFinite(+S.money)?+S.money:null,lastTick:S.lastTick||null,savedAt435:validTime435(S.updatedAt),device:(meta&&meta.device)||'',mons,dexShiny,dexCaught,dexLost,dexHere,dexNormal,linkSide:(S.link&&S.link.side)||null,travelTo:Array.isArray(S.travel?.to)?S.travel.to.slice():[],roam:wildRoamSlim(S.roam,S.adv,S.buffs,S.link?.side),mega,battles,wildN,items,
+  const world736=client640?worldState736(S,meta?.worldCache736,readAt,god736?.normal):undefined;
+  return {v:1,...(client640?{client640:true,bossN:Math.max(0,Math.floor(+S.bossN||0)),world736,...(god736?{god736}:{})}:{}),capture505:captureSettings505(S),patternZone:patternZone508(S),huntCapture:S.adv?.capture?.on!==false&&S.adv?.capture?.shiny!==false,towerInput:{chapter:S.adv?.chapter??0,unlocked:S.adv?.unlocked??0,to:S.link?.to||null},autoSwitch:S.autoSwitch!==false,readAt,bossNight,bossWeather,money:Number.isFinite(+S.money)?+S.money:null,lastTick:S.lastTick||null,savedAt435:validTime435(S.updatedAt),device:(meta&&meta.device)||'',mons,dexShiny,dexCaught,dexLost,dexHere,dexNormal,linkSide:(S.link&&S.link.side)||null,travelTo:Array.isArray(S.travel?.to)?S.travel.to.slice():[],roam:wildRoamSlim(S.roam,S.adv,S.buffs,S.link?.side),mega,battles,wildN,items,
     giantContext:{gifts:S.adv?.gifts||{},stones:S.stonesFound||{},townAt:S.adv?.townAt,townAny:S.adv?.townAny,keepDup:S.keepDup,buddyKo:S.buddy?.ko||0},
     ...((S.worldOuts?.length||S.tradeOut)?{tradeDeadlines214:posted214.map(o=>Math.round(+o.expires)).filter(t=>Number.isSafeInteger(t)&&t>0).sort((a,b)=>a-b)}:{}),
     trade107:{wishes:(Array.isArray(S.tradeWish)?S.tradeWish:[]).filter(w=>w&&Number.isInteger(w.id)).map(w=>({id:w.id,shiny:!!w.shiny})),
@@ -473,9 +588,11 @@ function slim(raw,meta,reuse174=null){
       reroll:S.raids?.reroll?.to?{day:S.raids.reroll.day,from:S.raids.reroll.from,to:S.raids.reroll.to}:null,open:!!S.raids?.ignoreLock,done:REGS566.filter(k=>S.raids?.done?.[k+'|'+todayDay])},
     wbUsed:Object.keys(S.wb?.used||{}).filter(uid=>S.wb.used[uid]),
     eventTeams:S.eventTeams&&typeof S.eventTeams==='object'?Object.fromEntries(Object.entries(S.eventTeams).filter(([k,v])=>/^(league:[a-z]+|zone:\d+|under:\d+|raid:[a-z]+|wb|bloc|candy)$/.test(k)&&Array.isArray(v)).map(([k,v])=>[k,v.slice(0,k.startsWith('under:')?3:10)])): {},
-    legTries:Object.fromEntries(Object.entries(S.legTries||{}).filter(([k,v])=>/^\d+$/.test(k)&&Number.isFinite(+v)&&+v>=0).map(([k,v])=>[k,Math.floor(+v)])),
-    badges:S.adv&&S.adv.badges?Object.keys(S.adv.badges).length:null,cur,elite:(S.elite&&typeof S.elite==='object')?Object.fromEntries(Object.entries(S.elite).filter(([k,v])=>v&&typeof v==='object').map(([k,v])=>[k,{mcCaught:!!v.mc?.caught||v.got?.[1]==='capture',t:Math.max(0,Math.min(5,+((v.r&&typeof v.r==='object')?v.r.t:v.t)||0)),cx:v.cx&&typeof v.cx==='object'?{tries:Math.max(0,Math.floor(+v.cx.tries||0)),won:!!v.cx.won,caught:!!v.cx.caught}:null}])):null,bloc:S.bloc&&typeof S.bloc==='object'?{runs:S.bloc.runs??null,ignoreLock:!!S.bloc.ignoreLock,played:typeof S.bloc.played==='string'?S.bloc.played:null,best:Number.isFinite(+S.bloc.best)?+S.bloc.best:null,last:S.bloc.last&&typeof S.bloc.last==='object'?{day:S.bloc.last.day||null,boss:+S.bloc.last.boss||null,taste:S.bloc.last.taste||null,step:+S.bloc.last.step||0,
-      at:validTime435(S.bloc.last.at),team:Array.isArray(S.bloc.last.team)&&S.bloc.last.team.length===10?S.bloc.last.team.slice():null}:null}:null,candy:S.candy&&typeof S.candy==='object'?{runs:S.candy.runs??null,ignoreLock:!!S.candy.ignoreLock,played:typeof S.candy.played==='string'?S.candy.played:null,best:+S.candy.best||0,run:S.candy.run?{at:+S.candy.run.at||0,got:S.candy.run.got?Object.fromEntries(['exp-candy-xl','exp-candy-big','rare-candy'].map(k=>[k,Math.max(0,+S.candy.run.got[k]||0)])):null,from:+S.candy.run.from||1,day:S.candy.run.day||null,type:S.candy.run.type||null,floor:+S.candy.run.floor||0,ms:Math.max(0,Math.round(+S.candy.run.ms||0)),mons:(S.candy.run.mons||[]).map(m=>m.src).filter(x=>x!=null)}:null,last:S.candy.last&&typeof S.candy.last==='object'?{at:+S.candy.last.at||0,day:S.candy.last.day||null,type:S.candy.last.type||null,floor:+S.candy.last.floor||0,from:+S.candy.last.from||1,ms:Math.max(0,Math.round(+S.candy.last.ms||0)),got:S.candy.last.got&&typeof S.candy.last.got==='object'?Object.fromEntries(['exp-candy-xl','exp-candy-big','rare-candy'].map(k=>[k,+S.candy.last.got[k]||0])):null,team:Array.isArray(S.candy.last.team)?S.candy.last.team.map(String):[]}:null}:null,tower:S.tower&&typeof S.tower==='object'?{paid:Object.fromEntries(Object.entries(S.tower.paid||{}).filter(([key])=>/^\d{4}-\d{2}-\d{2}$/.test(key)).sort().slice(-2)),top:Math.max(0,Math.floor(+S.tower.top||0)),bestFloor:S.tower.best&&S.tower.best.week?Math.max(0,Math.floor(+S.tower.best.floor||0)):0,bestMs:S.tower.best&&Number.isFinite(+S.tower.best.ms)?Math.round(+S.tower.best.ms):null,bestWeek:S.tower.best&&S.tower.best.week||null,history:(S.tower.run?.log||S.tower.queue?.log||[]).filter(x=>Number.isInteger(x?.f)).slice(-50).map(x=>({floor:x.f,ko:x.ko?.length||0,injured:x.hp?.length||0})),bp:Math.max(0,Math.floor(+S.tower.bp||0)),runFloor:S.tower.run?Math.max(0,Math.floor(+S.tower.run.floor||0)):0}:null,casino:S.casino&&typeof S.casino==='object'?{meter160:{in:S.stats?.coinIn||0,out:S.stats?.coinOut||0,battles},ledger:csLedger(S.casino.sess?.pachi,S.casino),
+    legTries:Object.fromEntries(Object.entries(S.legTries||{}).filter(([k,v])=>/^\d+$/.test(k)&&Number.isFinite(+v)&&+v>=0&&!(+k===493&&world736?.n&&world736.n!==S.wb?.tryEd)).map(([k,v])=>[k,Math.floor(+v)])),
+    ...(S.megaRaid?.pick&&/^\d{4}-\d\d-\d\d$/.test(S.megaRaid.pick.w)&&G.PCP.megaIds417.includes(S.megaRaid.pick.id)?
+      {megaPick640:{w:S.megaRaid.pick.w,id:S.megaRaid.pick.id}}:{}),
+    badges:S.adv&&S.adv.badges?Object.keys(S.adv.badges).length:null,cur,elite:(S.elite&&typeof S.elite==='object')?Object.fromEntries(Object.entries(S.elite).filter(([k,v])=>v&&typeof v==='object').map(([k,v])=>[k,{...(client640&&isGod736(k)&&Number.isSafeInteger(v.ed)?{ed:v.ed}:{}),mcCaught:!!v.mc?.caught||v.got?.[1]==='capture',...(v.mc?{mcTries:Math.max(0,Math.floor(+v.mc.tries||0))}:{}),t:Math.max(0,Math.min(5,+((v.r&&typeof v.r==='object')?v.r.t:v.t)||0)),cx:v.cx&&typeof v.cx==='object'?{...(client640&&isGod736(k)&&Number.isSafeInteger(v.cx.ed)?{ed:v.cx.ed}:{}),tries:Math.max(0,Math.floor(+v.cx.tries||0)),won:!!v.cx.won,caught:!!v.cx.caught}:null}])):null,bloc:S.bloc&&typeof S.bloc==='object'?{runs:S.bloc.runs??null,ignoreLock:!!S.bloc.ignoreLock,played:typeof S.bloc.played==='string'?S.bloc.played:null,best:Number.isFinite(+S.bloc.best)?+S.bloc.best:null,last:S.bloc.last&&typeof S.bloc.last==='object'?{day:S.bloc.last.day||null,boss:+S.bloc.last.boss||null,taste:S.bloc.last.taste||null,step:+S.bloc.last.step||0,
+      at:validTime435(S.bloc.last.at),team:Array.isArray(S.bloc.last.team)&&S.bloc.last.team.length===10?S.bloc.last.team.slice():null}:null}:null,candy:S.candy&&typeof S.candy==='object'?{runs:S.candy.runs??null,ignoreLock:!!S.candy.ignoreLock,played:typeof S.candy.played==='string'?S.candy.played:null,best:+S.candy.best||0,run:S.candy.run?{at:+S.candy.run.at||0,got:S.candy.run.got?Object.fromEntries(['exp-candy-xl','exp-candy-big','rare-candy'].map(k=>[k,Math.max(0,+S.candy.run.got[k]||0)])):null,from:+S.candy.run.from||1,day:S.candy.run.day||null,type:S.candy.run.type||null,floor:+S.candy.run.floor||0,ms:Math.max(0,Math.round(+S.candy.run.ms||0)),mons:(S.candy.run.mons||[]).map(m=>m.src).filter(x=>x!=null)}:null,last:S.candy.last&&typeof S.candy.last==='object'?{at:+S.candy.last.at||0,day:S.candy.last.day||null,type:S.candy.last.type||null,floor:+S.candy.last.floor||0,from:+S.candy.last.from||1,ms:Math.max(0,Math.round(+S.candy.last.ms||0)),got:S.candy.last.got&&typeof S.candy.last.got==='object'?Object.fromEntries(['exp-candy-xl','exp-candy-big','rare-candy'].map(k=>[k,+S.candy.last.got[k]||0])):null,team:Array.isArray(S.candy.last.team)?S.candy.last.team.map(String):[]}:null}:null,tower:S.tower&&typeof S.tower==='object'?{paid:Object.fromEntries(Object.entries(S.tower.paid||{}).filter(([key])=>/^\d{4}-\d{2}-\d{2}$/.test(key)).sort().slice(-2)),top:Math.max(0,Math.floor(+S.tower.top||0)),bestFloor:S.tower.best&&S.tower.best.week?Math.max(0,Math.floor(+S.tower.best.floor||0)):0,bestMs:S.tower.best&&Number.isFinite(+S.tower.best.ms)?Math.round(+S.tower.best.ms):null,bestWeek:S.tower.best&&S.tower.best.week||null,history:(S.tower.run?.log||S.tower.queue?.log||[]).filter(x=>Number.isInteger(x?.f)).slice(-50).map(x=>({floor:x.f,ko:x.ko?.length||0,injured:x.hp?.length||0})),bp:Math.max(0,Math.floor(+S.tower.bp||0)),runFloor:S.tower.run?Math.max(0,Math.floor(+S.tower.run.floor||0)):0,...(S.tower.run&&/^\d{4}-\d{2}-\d{2}$/.test(S.tower.run.week||'')?{runWeek:S.tower.run.week}:{})}:null,casino:S.casino&&typeof S.casino==='object'?{meter160:{in:S.stats?.coinIn||0,out:S.stats?.coinOut||0,battles},ledger:csLedger(S.casino.sess?.pachi,S.casino),
       coins:slotCount481(S.items?.coin??0),sq:slotCounts484(S.casino.n),
       free:slotCount481(S.casino.free??0),bonus:slotCount481(S.casino.bonus??0),
       slotN:S.casino.n&&typeof S.casino.n==='object'&&('spins' in S.casino.n||'spent' in S.casino.n||'won' in S.casino.n)?
@@ -772,6 +889,7 @@ function candyStamp150(snap,team){
   if(members.some(m=>!m||m.link89||String(m.u).startsWith('f:')||m.w&&m.w!=='box'&&m.w!=='team')||
      team.length!==6||new Set(team.map(String)).size!==6||G.PCF?.legal&&!G.PCF.legal(members))return null;
   return inputHash(JSON.stringify(['pool166',ugOwner(snap),ugDate(),ugDexLimit(snap.story),snap.dexShiny,
+    ...(snap.client640?['640',snap.god736?.bonus]:[]),
     members.map(x=>[x.u,x.i,x.l,x.r,!!x.s,battleTaste403(x.taste),x.b])]));
 }
 function candyRecent150(snap,row){
@@ -792,7 +910,7 @@ function tuesday494(day){
   return raidTuesday494;
 }
 function raidSignature494(s,day,row){
-  const id=s.program8?.day===day&&s.program8.mega;
+  const id=s.program8?.day===day&&(s.client640?G.PCP.megaEvent417(s.program8,day,s)?.id:s.program8.mega);
   if(!id)return 'free';
   const team=s.eventTeams?.['zone:'+id];
   if(!Array.isArray(team)||!team.length||team.length>6)return 'free';
@@ -810,30 +928,42 @@ function candyInput495(s,team,links){
   return inputHash(JSON.stringify([true,s.buddy,ugDexLimit(s.story),team,s.candy?.run?.mons,s.story?.unlocked,s.story?.badges,
     s.candy?.runs,s.candy?.last?.day,s.candy?.last?.team,s.candy?.last?.floor,s.candy?.last?.type,s.candy?.played,links]));
 }
+// quickBox693 survives only a verified XP-only worker patch. Keep just the
+// shared roster digest here. Reservations, attempts and the chosen team
+// belong to each snapshot, not to the underlying box.
+const eventBoxes739=new WeakMap();
 function eventSignature(snap,kind,selected,day=ugDate()){
   if(!snap?.mons)return '';
   let row=eventInputs.get(snap);
-  if(!row||row.owner!==snap.seed?.id||row.since!==snap.seed?.since){
-    const links=[];
-    const base=inputHash(JSON.stringify([snap.seed?.since,snap.seed?.id,snap.dexShiny,snap.dexCaught,
-      snap.mons.map(m=>{if(m.link89)links.push(m.u);return [m.u,m.i,m.l,m.r,!!m.s,battleTaste403(m.taste),m.b,m.w||'box',!!m.link89,m.s?m.c:null,m.s?m.o:null]})]));
-    const prefix=base+'|replay412.cf681|';
-    row={owner:snap.seed?.id,since:snap.seed?.since,links,prefix,
-      bloc:base+'|'+(snap.bloc?.played||'')+'|'+(snap.bloc?.runs??''),
-      team:Array.isArray(snap.eventTeams?.candy)?Array.from(snap.eventTeams.candy):null,
-      candy:prefix+candyInput495(snap,snap.eventTeams?.candy,links)};
+  if(!row||row.mons!==snap.mons||row.owner!==snap.seed?.id||row.since!==snap.seed?.since){
+    const box=quickBox693(snap.mons),head=[snap.seed?.since,snap.seed?.id,snap.dexShiny,snap.dexCaught];
+    const header=JSON.stringify(head);
+    let memo=eventBoxes739.get(box);
+    if(!memo||memo.header!==header||memo.length!==snap.mons.length){
+      const links=[];
+      const members=snap.mons.map(m=>{
+        if(m.link89)links.push(m.u);
+        return [m.u,m.i,m.l,m.r,!!m.s,battleTaste403(m.taste),m.b,m.w||'box',!!m.link89,m.s?m.c:null,m.s?m.o:null];
+      });
+      memo={header,length:members.length,links,base:inputHash(JSON.stringify([...head,members]))};
+      if(box)eventBoxes739.set(box,memo);
+    }
+    const {base,links}=memo;
+    row={mons:snap.mons,owner:snap.seed?.id,since:snap.seed?.since,links,prefix:base+'|replay412.cf681|',
+      bloc:base+'|'+(snap.bloc?.played||'')+'|'+(snap.bloc?.runs??'')};
     eventInputs.set(snap,row);
   }
   // Day files and save-independent release tokens can change in place.
   // Keep the large roster hash, but always check the live reservation.
   if(kind==='candy'&&selected===undefined){
     const team=snap.eventTeams?.candy;
-    if(Array.isArray(team)?row.team?.length!==team.length||row.team.some((u,i)=>u!==team[i]):row.team!==null){
+    if(!row.candy||(Array.isArray(team)?row.team?.length!==team.length||row.team.some((u,i)=>u!==team[i]):row.team!==null)){
       row.team=Array.isArray(team)?Array.from(team):null;
       row.candy=row.prefix+candyInput495(snap,team,row.links);
     }
   }
-  const value=kind==='candy'&&selected!==undefined?row.prefix+candyInput495(snap,selected,row.links):row[kind];
+  let value=kind==='candy'&&selected!==undefined?row.prefix+candyInput495(snap,selected,row.links):row[kind];
+  if(value&&snap.client640)value+='|640:'+Number(snap.god736?.bonus||0);
   if(kind==='candy'&&tuesday494(day))return day+':432:'+value+'|raid494:'+raidSignature494(snap,day,row);
   return value&&day+':432:'+value;
 }
@@ -912,7 +1042,7 @@ function fieldMeter123(){
       const gain=new Set(s.dexShiny||[]).size-since.n;
       if(gain>0)s.collection123={hours,gain};
     }
-    const id=day?.mega,team=s.eventTeams?.['zone:'+id];
+    const id=s.client640?G.PCP.megaEvent417(day,day?.day,s)?.id:day?.mega,team=s.eventTeams?.['zone:'+id];
     const ctx=JSON.stringify([owner,day?.day,id,team,s.training?.speed,s.training?.autoSwitch]);
     if(scope!==ctx){reset();scope=ctx;samples=Array.from({length:7},()=>[])}
     if(!id||team?.length!==6||day.day!==ugDate(now)||String(id)!==s.cur?.zone||s.training?.paused||
@@ -986,13 +1116,17 @@ function friendPage662(owner,kind,root=window){
     const friends=[],cards=[],list=[],counts=new Map(),bonuses=[0,3,6,10,15];
     const fields=['atk','def','spa','spd','spe'];
     const used=fl?.used||{};
-    if(kind==='cards'&&Object.keys(used).length){
+    let today746;
+    if(kind==='directory'||kind==='cards'&&Object.keys(used).length){
       const now=typeof game.time==='function'?game.time():Date.now();
       const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'}).format(now);
-      if(fl.day!==day)return offline;
-      for(const uid of Object.keys(used)){
-        const from=uid.match(/^f:([^:\s]+):[^:\s]+$/)?.[1];
-        if(from)counts.set(from,(counts.get(from)||0)+1);
+      if(kind==='cards'&&fl?.day!==day)return offline;
+      if(fl?.day===day&&fl.used&&typeof fl.used==='object'&&!Array.isArray(fl.used)){
+        today746=day;
+        for(const uid of Object.keys(used)){
+          const from=uid.match(/^f:([^:\s]+):[^:\s]+$/)?.[1];
+          if(from)counts.set(from,(counts.get(from)||0)+1);
+        }
       }
     }
     for(const f of fr.list){
@@ -1007,7 +1141,10 @@ function friendPage662(owner,kind,root=window){
       const group=hash(from);
       if(kind==='directory'){
         friends.push({group,name:String(f.name||'').split('#')[0].slice(0,24),tier,pts,
-          nextPts:Math.max(0,(levels[tier]??80)-pts),lendCount:offered.length});
+          nextPts:Math.max(0,(levels[tier]??80)-pts),lendCount:offered.length,
+          ...(today746&&f.since?{today746:{day:today746,used:Math.min(3,counts.get(from)||0),
+            under:fl.under&&typeof fl.under==='object'&&!Array.isArray(fl.under)?!!fl.under[from]:null,
+            raid:[0,1,false,true].includes(fl.raid)?!!fl.raid:null}}:{})});
         continue;
       }
       const lend=[];
@@ -1186,7 +1323,7 @@ const ugGoals=Object.freeze({legend:'传说宝石',direct:'仅算直掉的传说
 // unified monetary conversion (value), Arceus plates, and floor push; remove low-tier geode clutter.
 const ugVisibleGoals570=Object.freeze({
   legend:'🟠 橙色晶洞（传说宝石）',
-  mega:'💎 超级晶洞（至尊晶洞）',
+  mega:'💎 至尊晶洞',
   value:'💰 综合折钱（全道具折钱）',
   money:'🪙 金币',
   plate:'🪨 阿尔宙斯石板',
@@ -1283,18 +1420,19 @@ function ugStartSelection602(api,apply,listen){
 }
 // One preference for the game, planner and dispatch. In-flight storage reads
 // may resolve after a newer input. A delayed notification is a hint, not a value.
-function ugSelection201(api,apply,listen){
+function ugSelection201(api,apply,listen,gem=false){
+  const field=gem?'pcpUgGem745':'pcpUgGoal';
   let revision=0,writing=false,next=null,dirty=false;
   const read=()=>{
     const at=++revision;
-    const accept=o=>{if(at===revision&&!writing)apply(ugGoal({ugGoal:o?.pcpUgGoal}))};
+    const accept=o=>{if(at===revision&&!writing)apply(gem?gemChoice745(o?.[field]):ugGoal({ugGoal:o?.[field]}))};
     try{
-      if(globalThis.browser)api.storage.local.get('pcpUgGoal').then(accept,()=>{});
-      else api.storage.local.get('pcpUgGoal',accept);
+      if(globalThis.browser)api.storage.local.get(field).then(accept,()=>{});
+      else api.storage.local.get(field,accept);
     }catch(_){return false}
   };
   listen((changes,area)=>{
-    if(area!=='local'||!changes.pcpUgGoal)return;
+    if(area!=='local'||!changes[field])return;
     if(writing)dirty=true;else read();
   });
   read();
@@ -1310,13 +1448,13 @@ function ugSelection201(api,apply,listen){
       }
     };
     try{
-      const item={pcpUgGoal:value};
+      const item={[field]:value};
       if(globalThis.browser)api.storage.local.set(item).then(()=>finish(true),()=>finish(false));
       else api.storage.local.set(item,()=>finish(!api.runtime.lastError));
     }catch(_){finish(false)}
   }
   return value=>{
-    if(!Object.hasOwn(ugGoals,value))return;
+    if(gem?gemChoice745(value)!==value:!Object.hasOwn(ugGoals,value))return;
     ++revision;apply(value);
     if(writing)next=value;else write(value);
   };
@@ -1341,7 +1479,13 @@ function ugLendSave440(fl){
     copies[inputHash(uid)]={i:m.id,l:m.level,r:m.rank||0,s:+!!m.shiny,...cleanSb559(m.shiny,m.sb),
       taste:taste?{h:taste[0],up:{atk:taste[1],def:taste[2],spa:taste[3],spd:taste[4],spe:taste[5]}}:null};
   }
-  return {day:fl.day,used,counts,copies};
+  // Only completed ordinary zone IDs. League steps, raw lenders and
+  // friendship records are not part of the planner or synchronization state.
+  const steps=fl.steps;
+  const zones746=steps&&typeof steps==='object'&&!Array.isArray(steps)&&
+    fl.used&&typeof fl.used==='object'&&!Array.isArray(fl.used)?
+    Object.keys(steps).filter(k=>/^zone:[1-9]\d{0,6}$/.test(k)&&steps[k]).map(k=>+k.slice(5)):null;
+  return {day:fl.day,used,counts,copies,...(zones746?{zones746}:{})};
 }
 // Keep only numerical battle data for referenced guests. Never merge into mons.
 function zoneCopies507(S){
@@ -1489,7 +1633,7 @@ const lendItems440=['money','shards','rare','exp','berry','evo'];
 function ugLendPayout440(goal,ev,floor,bonus){
   const base=ugPayout161(goal,ev,floor);
   if(!bonus)return base;
-  if(goal==='value')return base+Math.max(0,base-ev.fossil*10000)*bonus/100;
+  if(goal==='value')return base*(1+bonus/100);
   return lendItems440.includes(goal)?base*(1+bonus/100):base;
 }
 // Price a whole drop once. The "legend" counter records direct drops,
@@ -1531,6 +1675,12 @@ function raidGuard106(s,day=ugDate()){
 function programKey106(file){
   return file?JSON.stringify([file.day,file.mega,file.candy,file.candyReset,file.bloc,file.bosses,file.seed,file.gift,file.preview304]):'';
 }
+function ugArceus640(m){return isGod736(m?.i)}
+function ugRuleStamp736(s,review=false){
+  if(!s?.client640&&!s?.under?.rules640)return null;
+  const g=s.god736;
+  return [s.under?.lootMask640,s.under?.megaReady,g?.bonus,g?.faces?.map(m=>[m.u,m.i,review&&m.l>0&&m.l<100?1:m.l,m.r,!!m.s,m.c,!!m.o,!!m.link89,m.b,battleTaste403(m.taste)])];
+}
 function ugRoster(snap,day=ugDate()){
   const under=snap?.under||{},slots=under.slots||[],mons=snap?.mons||[];
   const current=!!day&&under.day===day&&!!under.used&&Array.isArray(under.regionBlocked);
@@ -1548,6 +1698,31 @@ function ugRoster(snap,day=ugDate()){
     const index=new Map();
     for(const mon of mons)if(mon?.u!=null)index.set(String(mon.u),mon);
     return byUid=index;
+  }
+  const modern=!!(under.rules640||snap?.client640);
+  // The client shares a daily departure among all owned forms of one
+  // color. The team itself may contain only one Arceus, regardless of color.
+  const colors=[Symbol(),Symbol()],rest=new Map();
+  const dailyKey=mon=>modern&&ugArceus640(mon)&&!mon.borrowed&&!mon.lent?colors[+!!mon.s]:String(mon.u);
+  function unique(ids){
+    const seen=new Set();
+    for(const uid of ids){
+      const key=String(uid),m=modern&&members().get(key),slot=m?dailyKey(m):key;
+      if(seen.has(slot))return false;
+      seen.add(slot);
+    }
+    return true;
+  }
+  function godRest(mon){
+    if(!modern||!ugArceus640(mon)||mon.borrowed||mon.lent)return null;
+    const color=!!mon.s;
+    if(!rest.has(color)){
+      const same=m=>ugArceus640(m)&&!!m.s===color;
+      const used=Object.keys(under.used||{}).some(id=>same(members().get(id)));
+      const out=!used&&slots.some(s=>same(s?.loan520)||(s?.mons||[]).some(u=>same(members().get(String(u)))));
+      rest.set(color,used?'同色阿尔宙斯今天已经出发过了':out?'同色阿尔宙斯正在地下派遣':null);
+    }
+    return rest.get(color);
   }
   const reserved=new Map(),themes=new Map();
   for(let bay=0;bay<size;bay++){
@@ -1581,7 +1756,7 @@ function ugRoster(snap,day=ugDate()){
     if(owner===-1)return '已在其他地下队伍中';
     if(owner!=null&&owner!==bay)return '已在地下队伍 '+(owner+1)+' 中';
     if(under.used[key])return '今天已经出发过了';
-    return null;
+    return godRest(mon);
   }
   const can=(uid,theme)=>runs>0&&!reason(uid,bayOf(theme));
   // This roster belongs to one snapshot and game day. An unreserved member
@@ -1590,14 +1765,15 @@ function ugRoster(snap,day=ugDate()){
   let supply;
   function canFill(bay){
     if(!runs)return false;
-    const a=supply??={entries:members().entries(),free:0,assigned:new Map()};
-    while(a.free+(a.assigned.get(bay)||0)<3){
+    const a=supply??={entries:members().entries(),free:0,assigned:new Map(),god:modern?new Set():null};
+    while(a.free+(a.assigned.get(bay)||0)+(a.god&&(a.god.has(null)||a.god.has(bay))?1:0)<3){
       if(!a.entries)return false;
       const next=a.entries.next();
       if(next.done){a.entries=null;return false}
       const [key,mon]=next.value,slot=reserved.get(key);
       if(restriction(mon,key,slot))continue;
-      if(slot==null)a.free++;
+      if(modern&&ugArceus640(mon))a.god.add(slot??null);
+      else if(slot==null)a.free++;
       else a.assigned.set(slot,(a.assigned.get(slot)||0)+1);
     }
     return true;
@@ -1612,8 +1788,9 @@ function ugRoster(snap,day=ugDate()){
     return pools.get(bay);
   }
   const pool=theme=>available(bayOf(theme));
-  const valid=(team,bay)=>runs>0&&Array.isArray(team)&&team.length===3&&new Set(team.map(String)).size===3&&team.every(uid=>!reason(uid,bay));
-  let signature,growth646;
+  const valid=(team,bay)=>runs>0&&Array.isArray(team)&&team.length===3&&new Set(team.map(String)).size===3&&
+    team.every(uid=>!reason(uid,bay))&&(!modern||team.filter(uid=>ugArceus640(members().get(String(uid)))).length<=1);
+  let signature,reviewKey739,growth646;
   const baySigs560=new Map();
   // Only a fixed route simulates level gains on the way down. XP is a
   // separate key so ordinary estimates and unrelated bays stay reusable.
@@ -1640,22 +1817,31 @@ function ugRoster(snap,day=ugDate()){
         return m&&(m.x??0)===row[1];
       }));
   }
-  function stamp(){
-    if(!signature){
+  // A previous route can remain visible through ordinary growth. Only the
+  // exact stamp and XP checks below can authorize a lineup or departure.
+  function rosterKey739(review){
       const nextThemes=Array.from({length:size},(_,bay)=>under.next?.[bay]||null);
       const resList=[...reserved].sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0);
       const st602=ugStart(snap);
-      signature='ug176:'+inputHash(JSON.stringify([ugOwner(snap),!!G.PCP.stoneCheck(null,'',snap).block,ugGoal(snap),guard.held,snap?.zoneTeam218,ugDexLimit(snap?.story),snap?.story?.unlocked,snap?.story?.badges,snap?.travelTo,snap?.linkSide??null,day,under.day,current,Object.keys(under.used||{}).filter(u=>under.used[u]).sort(),sent,under.seq,under.seqKnown252,under.plateRemaining252,under.plateOpen,extra,ugPeak611(under),under.shown,nextThemes,
+      const gem=gemKey745(snap);
+      return (review?'ugView739:':'ug176:')+inputHash(JSON.stringify([ugOwner(snap),...(gem?['gem:'+gem]:[]),...(modern?['640',ugRuleStamp736(snap,review)]:[]),!!G.PCP.stoneCheck(null,'',snap).block,ugGoal(snap),guard.held,snap?.zoneTeam218,ugDexLimit(snap?.story),snap?.story?.unlocked,snap?.story?.badges,snap?.travelTo,snap?.linkSide??null,day,under.day,current,Object.keys(under.used||{}).filter(u=>under.used[u]).sort(),sent,under.seq,under.seqKnown252,under.plateRemaining252,under.plateOpen,extra,ugPeak611(under),under.shown,nextThemes,
         slots.map((slot,i)=>[slotBays[i],slot?.theme,slot?.mons,slot?.from||1,slot?.end,slot?.rc!=null]),resList,[...candy],[...blocked],snap?.dexShiny||[],snap?.dexCaught||[],
-        mons.map(mon=>[mon.u,mon.i,mon.l,mon.r,!!mon.s,mon.c,!!mon.o,mon.w,battleTaste403(mon.taste),mon.b||null,mon.sb,mon._o,!!mon.borrowed,!!mon.lent,mon.statMult]),...(st602?['st602:'+st602]:[]) ]));
-    }
-    return signature;
+        mons.map(mon=>[mon.u,mon.i,review&&mon.l>0&&mon.l<100?1:mon.l,mon.r,!!mon.s,mon.c,!!mon.o,mon.w,battleTaste403(mon.taste),mon.b||null,mon.sb,mon._o,!!mon.borrowed,!!mon.lent,mon.statMult]),...(st602?['st602:'+st602]:[]) ]));
+  }
+  function stamp(){return signature??=rosterKey739(false)}
+  function planStamp739(){return reviewKey739??=rosterKey739(true)}
+  function review739(entry,fixed,search='standard'){
+    const r=entry?.res;
+    return !!(current&&runs&&entry?.tag==='ugday'&&!entry.stale&&!entry.partial&&!r?.err&&!r?.none&&
+      !r?.over&&!r?.budgetLimited&&r?.ugPlan739&&r.ugPlan739===planStamp739()&&
+      (r.search?.mode||'standard')===search&&!!r.fixedPlan252===!!fixed&&
+      Array.isArray(r.route)&&r.route.length===runs&&Array.isArray(r.plan)&&validRoute739(r));
   }
   function bayStamp560(bay){
     if(!baySigs560.has(bay)){
       const list=available(bay);
       const st602=ugStart(snap);
-      baySigs560.set(bay,'ugBay560:'+inputHash(JSON.stringify([ugOwner(snap),!!G.PCP.stoneCheck(null,'',snap).block,ugGoal(snap),guard.held,snap?.zoneTeam218,ugDexLimit(snap?.story),snap?.story?.unlocked,snap?.story?.badges,snap?.travelTo,snap?.linkSide??null,day,under.day,current,sent,under.seq,under.seqKnown252,under.plateRemaining252,under.plateOpen,extra,ugPeak611(under),under.next?.[bay]||null,snap?.dexShiny||[],snap?.dexCaught||[],
+      baySigs560.set(bay,'ugBay560:'+inputHash(JSON.stringify([ugOwner(snap),...(modern?['640',ugRuleStamp736(snap)]:[]),!!G.PCP.stoneCheck(null,'',snap).block,ugGoal(snap),guard.held,snap?.zoneTeam218,ugDexLimit(snap?.story),snap?.story?.unlocked,snap?.story?.badges,snap?.travelTo,snap?.linkSide??null,day,under.day,current,sent,under.seq,under.seqKnown252,under.plateRemaining252,under.plateOpen,extra,ugPeak611(under),under.next?.[bay]||null,snap?.dexShiny||[],snap?.dexCaught||[],
         list.map(mon=>[mon.u,mon.i,mon.l,mon.r,!!mon.s,mon.c,!!mon.o,battleTaste403(mon.taste),mon.b||null,mon.sb,mon._o,!!mon.borrowed,!!mon.lent,mon.statMult]),...(st602?['st602:'+st602]:[])])));
     }
     return baySigs560.get(bay);
@@ -1666,7 +1852,9 @@ function ugRoster(snap,day=ugDate()){
     if(result.none)return true;
     if(tag.startsWith('ug|'))return valid(result.team,bayOf(tag.slice(3)));
     if(tag!=='ugday')return true;
-    if(!freshXp646(result))return false;
+    return freshXp646(result)&&validRoute739(result);
+  }
+  function validRoute739(result){
     const plan=result.plan;
     if(result.route){
       if(!Array.isArray(result.route)||result.route.length!==runs)return false;
@@ -1676,7 +1864,7 @@ function ugRoster(snap,day=ugDate()){
         if(row.team.length&&!valid(row.team,row.bay))return false;
         for(const u of row.team)ids.push(String(u));
       }
-      if(new Set(ids).size!==ids.length)return false;
+      if(!unique(ids))return false;
     }
     if(!Array.isArray(plan)||plan.length>runs)return false;
     const planBays=new Set();
@@ -1684,7 +1872,7 @@ function ugRoster(snap,day=ugDate()){
       if(!item||!canPick(item.b,item.bay)||!valid(item.team,item.bay??bayOf(item.b)))return false;
       if(item.bay!=null){if(planBays.has(item.bay))return false;planBays.add(item.bay)}
     }
-    if(new Set(plan.flatMap(item=>item.team.map(String))).size!==3*plan.length)return false;
+    if(!unique(plan.flatMap(item=>item.team)))return false;
     return Object.entries(result.zoneExcl||{}).every(([theme,item])=>!item||valid(item.team,item.inPlan?(plan.find(row=>row.b===theme)?.bay??bayOf(theme)):bayOf(theme)))&&
       (result.future||[]).every(step=>Object.values(step.teams||{}).every(item=>!item||valid(item.team,null)));
   }
@@ -1712,7 +1900,7 @@ function ugRoster(snap,day=ugDate()){
     const efficiency=elapsed?' · 每小时约 '+reward(result.income*3600/elapsed):'';
     return [ugDayLabel483(result,reset),(reset?.miss?'全路线 · ':'')+'预计 '+amount(floors)+' 层 · 并行约 '+duration(elapsed)+(delay?'（含换队 '+delay/60+' 分）':'')+efficiency,...lines].join('\n\n');
   }
-  return {day,current,perDay,runs,size,guard,get byUid(){return members()},bayOf,canPick,canFill,reason,can,pool,available,valid,stamp,fixedStamp646,freshXp646,bayStamp560,matches,itinerary};
+  return {day,current,perDay,runs,size,guard,get byUid(){return members()},bayOf,canPick,canFill,reason,can,pool,available,valid,unique,dailyKey,stamp,planStamp739,review739,fixedStamp646,freshXp646,bayStamp560,matches,itinerary};
 }
 const wG=r=>(r=Math.imul(r^r>>>16,2146121005),r=Math.imul(r^r>>>15,2221713035),((r^r>>>16)>>>0)/4294967296);const wSpotCache=new Map();
 function wSpotZone(r,h){const Re=r.rare&&Math.floor(Date.parse(r.from)/864e5);if(!r.rare||h<Re)return r.zones[(Math.imul(h,2654435761)>>>0)%r.zones.length];
@@ -1839,22 +2027,32 @@ function predictWildShinies(R,wildN,rate,count=5,max=200000){
     const row=forecast100.get(diskKey);
     if(row?.length>1)memo={start:row[0],ats:row.slice(1)};
   }
-  const ats=memo&&wildN>=memo.start?memo.ats.filter(at=>at>=wildN):[];
+  // The live card looks ahead from the next shiny while the planner may
+  // still need today's first one. Keep both ends of one verified interval.
+  // Never bridge an unscanned gap or infer hits before a rewind.
+  const joined=memo&&wildN>=memo.start&&wildN<=memo.ats.at(-1)+1;
+  let from=0;
+  let ats=joined?memo.ats:[];
+  while(from<ats.length&&ats[from]<wildN)from++;
+  if(joined&&ats.length-from<limit)ats=ats.slice();
   let cur=ats.length?ats[ats.length-1]+1:wildN;
-  while(ats.length<limit){
+  while(ats.length-from<limit){
     let k=0;
     while(k<max&&!(R('wild',cur+k,0)<rate))k++;
     if(k>=max)break;
     ats.push(cur+k);
     cur+=k+1;
   }
-  if(key&&ats.length){
+  const result=ats.slice(from,from+limit).map(at=>({left:at-wildN+1,at}));
+  if(key&&ats.length&&(!joined||ats.length!==memo.ats.length||diskKey)){
+    let start=joined?memo.start:wildN;
+    if(ats.length>40)start=ats.splice(0,ats.length-40).at(-1)+1;
     if(!memo&&wildNextCache.size>=64)wildNextCache.delete(wildNextCache.keys().next().value);
-    wildNextCache.set(key,{start:wildN,ats});
-    if((!memo||wildN<memo.start||ats.at(-1)>memo.ats.at(-1))&&G.document)
-      forecast100.put(diskKey||'251:wild:'+inputHash(key),[wildN,...ats]);
+    wildNextCache.set(key,{start,ats});
+    if((!memo||start<memo.start||ats.at(-1)>memo.ats.at(-1))&&G.document)
+      forecast100.put(diskKey||'251:wild:'+inputHash(key),[start,...ats]);
   }
-  return ats.slice(0,limit).map(at=>({left:at-wildN+1,at}));
+  return result;
 }
 // 从章节开头进入时，目标小地图所覆盖的野生序号；训练家不占野生序号。
 // 0.4.24：游戏 Da() 进章时按当时的潮汐（每 3 小时涨落：floor(t/3h)%2===0 为退潮）和昼夜跳过 tide/day/night 段，
@@ -1864,12 +2062,21 @@ function wildIsNight(t){const h=new Date(Number.isFinite(+t)?+t:Date.now()).getH
 function wildRouteActive(r,t){if(!r)return false;if(r.tide&&(r.tide==='low')!==wildLowTide(t))return false;if((r.night||r.day)&&wildIsNight(t)!==!!r.night)return false;return true}
 const zoneClimates=[{"rain":7,"storm":1.5},{"rain":7,"snow":1,"storm":2},{"rain":9,"storm":2.5},{"rain":8,"snow":2,"storm":2},{"rain":8,"storm":2},{"rain":7,"storm":1.5},{"rain":6,"storm":2},{"rain":10,"storm":2.5},{"rain":2,"snow":1,"storm":0.5},null,null,null,null,null,{"rain":4,"storm":1},{"rain":6,"storm":1.5},{"rain":7,"storm":1.5},{"rain":7,"storm":1.5},{"rain":7,"storm":2},{"rain":2,"storm":0.5},{"rain":7,"snow":1,"storm":2},{"rain":2,"storm":0.5},{"rain":2},{"rain":7,"snow":2,"storm":2},{"rain":4,"snow":2,"storm":1},null,null,null,null,null,{"rain":4,"storm":1.5,"snow":4},{"rain":8,"sun":8,"storm":2},{"rain":5,"sun":3,"storm":1.5},{"rain":6,"sun":6,"storm":2},{"rain":4,"sun":7,"storm":1.5,"ash":4},{"sun":3,"rain":5,"storm":1.5},{"sand":6,"sun":7,"rain":1,"storm":0.5},{"rain":15,"sun":5,"storm":4.5},{"rain":8,"sun":5,"storm":2,"fog":3,"snow":1},{"rain":6,"sun":5,"storm":1.5},{"rain":3,"sun":1,"storm":1},{"rain":12,"sun":4,"storm":4},{"sun":3,"rain":1,"storm":0.5},null,null,null,null,null,{"rain":9,"sun":3.5,"storm":2.5},{"rain":16,"sun":4.75,"storm":5},{"rain":8,"sun":2.5,"snow":4,"storm":1.5},{"rain":12,"sun":3,"storm":1.5,"fog":1},{"rain":20,"sun":5.5,"storm":3,"fog":2},{"fog":6,"rain":6,"sun":1,"snow":2,"storm":1.5},{"sun":2.5,"rain":7,"storm":2.5},{"snow":16,"blizzard":17},{"rain":2,"sun":0.5},{"snow":8,"blizzard":1,"fog":1,"rain":3,"sun":0.5,"storm":1},{"sun":5,"rain":6,"storm":2.5},{"rain":3,"sun":0.5,"storm":1},null,null,null,null,null,{"rain":5,"sun":2.5,"snow":2,"storm":1.5,"ash":3,"sand":4},{"rain":7,"sun":6,"storm":1,"fog":4},{"rain":6,"sun":5,"storm":1},{"rain":10,"sun":3,"storm":2},{"sand":9,"sun":2},{"sand":4,"sun":6,"rain":6,"storm":1},{"rain":4,"storm":1,"sun":1},{"rain":4,"sun":4,"storm":1},{"snow":6,"rain":6,"blizzard":0.6,"sun":1},{"rain":14,"fog":2,"snow":4,"blizzard":0.3,"sun":1,"storm":0.5},{"rain":6,"sun":5,"storm":1},{"rain":2,"sun":2,"storm":0.5},null,null,null,null,null,null,{"rain":19,"sun":19,"storm":5,"fog":4},{"rain":9,"sun":7,"storm":2},{"rain":8,"sun":5,"storm":0.5},{"rain":11,"sun":8,"storm":2.5},{"sun":6,"rain":7,"storm":2.5,"sand":4},{"rain":7,"sun":5,"storm":2},{"sun":7,"rain":4,"storm":1},{"sand":10,"sun":4,"rain":4},{"rain":7,"fog":2,"storm":2,"sun":1},{"rain":9,"sun":5,"storm":1,"snow":4,"blizzard":1},{"rain":4,"sun":2},{"rain":13,"sun":3,"snow":3,"storm":1.5,"fog":4},{"fog":3,"rain":6,"sun":3,"storm":1},null,null,null,null,null,{"rain":4,"sun":3,"storm":0.5}];
 const zoneTerrain={forest:[151,251,386,640,492,49201],mountain:[250,483,484,643,644,384],beach:[494],prairie:[645,64101,64201,64501]};
+// Only the deterministic weather roll is shared. Keep roaming, night,
+// event unlocks and active berry checks live even within the same hour.
+const zoneRolls739=new Map();
 function zoneChance(key){
+  const cached=zoneRolls739.get(key);
+  if(cached!==undefined)return cached;
   let hash=2166136261;
   for(const char of key)hash=Math.imul(hash^char.charCodeAt(0),16777619);
   hash=Math.imul(hash^(hash>>>16),2246822507);
   hash=Math.imul(hash^(hash>>>13),3266489909);
-  return ((hash^(hash>>>16))>>>0)/4294967296}
+  const value=((hash^(hash>>>16))>>>0)/4294967296;
+  if(zoneRolls739.size>=4096)zoneRolls739.clear();
+  zoneRolls739.set(key,value);
+  return value;
+}
 function chapterSky(chapter,slot,night,climate){
   const key='ch'+chapter;
   let streak=0;
@@ -2376,20 +2583,44 @@ function huntBlock(s,id){
   if(s.huntCapture===false)return '请先开启异色捕获';
   return '';
 }
-// Incremental exact scan. Cache only shiny rolls, so a weather or dex change
-// rebuilds the affected pools without hashing millions of ordinary encounters.
+// Save messages can clone the same Pokédex while XP, money and battle
+// counters change. Compare the actual entries, including lost forms. Keep a
+// private copy so in-place edits cannot make an old registration look new.
+function huntRegistered739(cache,species,s){
+  const caught=s.dexCaught??[],lost=s.dexLost??[];
+  if(!Array.isArray(caught)||!Array.isArray(lost))return wildRegistered(species,s);
+  const last=cache.registered739;
+  const same=(a,b)=>{
+    if(a.length!==b.length)return false;
+    for(let i=0;i<a.length;i++)if(a[i]!==b[i])return false;
+    return true;
+  };
+  if(last?.species===species&&last.id===s.seed.id&&last.since===s.seed.since&&
+      same(last.caught,caught)&&same(last.lost,lost))return last.owned;
+  const owned=wildRegistered(species,s);
+  cache.registered739={species,id:s.seed.id,since:s.seed.since,caught:caught.slice(),lost:lost.slice(),owned};
+  return owned;
+}
+// Incremental exact scan. A weather or dex change rebuilds the affected pools
+// without hashing millions of ordinary encounters.
 function huntSearch(W,species,s,id,now,cache,budget=16000){
   const n=s.wildN;
   if(huntBlock(s,id))return {wait:true};
-  if((cache.hit||cache.noOptions)&&cache.snapshot===s&&cache.id===id&&cache.n===n&&now>=cache.built&&now<cache.validUntil)return cache.hit||{wait:true};
+  if(cache.huntW739!==W||cache.huntSpecies739!==species){
+    cache.huntW739=W;cache.huntSpecies739=species;
+    cache.signature=null;cache.hit=null;cache.noOptions=false;
+  }
+  if((cache.hit||cache.noOptions)&&cache.snapshot===s&&cache.id===id&&cache.n===n&&
+      cache.owner739===s.seed.id&&cache.since739===s.seed.since&&now>=cache.built&&now<cache.validUntil)return cache.hit||{wait:true};
   cache.noOptions=false;
   cache.snapshot=s;cache.id=id;cache.built=now;
+  cache.owner739=s.seed.id;cache.since739=s.seed.since;
   const R=mkRoll(W.key,s.seed.since,s.seed.id);
   const available=k=>s.items?.[k]>0||huntActive(s,huntBerry[k],now)?.key===k;
   const inventory=Object.keys(huntBerry).filter(available);
   const rules=huntRoutes.filter(r=>r.id===id&&r.chapter<=s.story.unlocked);
   const regs=[...new Set(rules.map(r=>W.ch.find(c=>c.i===r.chapter)?.reg))];
-  const owned=wildRegistered(species,s);
+  const owned=huntRegistered739(cache,species,s);
   const rates=regs.map(reg=>wildRate(W.shinyRate,wildRegionDone(species.regions[reg],owned),1));
   const factor=available('starf-berry')?2:1,ceiling=Math.max(...rates)*factor;
   const token=R._seedTag+'|'+ceiling;
@@ -4554,6 +4785,14 @@ const raidSkies={
  '37|Route 120':['absolite','storm'],'38|Sommet du Mont Mémoria':['glalitite','snow'],
  '39|Route 124':['sharpedonite','rain'],'55|Route 216':['abomasite','blizzard'],'55|Route 217':['abomasite','blizzard']
 };
+let tableTime739,tableEpoch739;
+function wxEpoch739(t0){
+  if(t0!==tableTime739){
+    tableEpoch739=Date.parse(String(t0).replace(' ','T')+':00+08:00');
+    tableTime739=t0;
+  }
+  return tableEpoch739;
+}
 function wildSky(ci,name,indoor,t,roam,table){
   if(indoor)return null;
   const slot=Math.floor(t/3600000);
@@ -4568,7 +4807,7 @@ function wildSky(ci,name,indoor,t,roam,table){
   const rec=table?.ch?.[ci]?.nodes?.[name];
   const series=raid?rec?.nat:rec?.eff;
   if(series&&table.t0){
-    const i=slot-Math.floor(Date.parse(table.t0.replace(' ','T')+':00+08:00')/3600000);
+    const i=slot-Math.floor(wxEpoch739(table.t0)/3600000);
     if(i>=0&&i<series.length)return calm(series[i]||null);
   }
   const climate=zoneClimates[ci],allowed=routeClimate[key]??'rain sun storm';
@@ -5006,16 +5245,18 @@ function stone103(s,st,sh){
   return ready==null?null:ready[st.k]||0;
 }
 function raidPriority105(s,day,zone){
-  const id=s?.program8?.day===day?Number(s.program8.mega):0;
-  const stage=raidStage103(s,day,zone||id);
+  const event=s?.client640?G.PCP.megaEvent417(s.program8,day,s):null;
+  const id=s?.client640?event?.slot===day?event.id||0:0:s?.program8?.day===day?Number(s.program8.mega):0;
+  const stage=event?.slot===day&&!id?(event.left?.length?'先在游戏里选择首领':'本期暂无可挑战首领'):
+    event?.slot===day&&!event.left.includes(id)?(s.elite?.[id]?.cx?.caught?'异色已捕获':'需先持有基础形态'):raidStage103(s,day,s?.client640?id:zone||id);
   const active=G.PCP.megaIds417.includes(id)&&!s?.lockOnly&&(!s?.story||!G.PCP.stoneCheck(null,'',s).block)&&/^(精英|普通捕获|异色捕获)/.test(stage);
   return {id,stage,active};
 }
 function raidStage103(s,day,zone){
   if(!day)return '等待日期同步';
   if(!tuesday494(day))return '本日未开放';
-  if(s?.program8?.day!==day||!s.program8.mega||!s.elite)return '等待活动与存档同步';
-  const v=s.elite[zone];
+  if(s?.program8?.day!==day||!s.program8.mega||!s.elite&&!s.client640)return '等待活动与存档同步';
+  const v=s.elite?.[zone];
   if(v?.cx?.caught)return '异色已捕获';
   if(!v?.mcCaught)return '普通捕获';
   return v.t>=5?'异色捕获':'精英 '+['I','II','III','IV','V'][v.t||0];
@@ -5113,9 +5354,15 @@ function tasteCompare680(fold,m,snap,plan,spawn,base,dayInfo,current){
   }
   status.textContent='点玩法试算，不会消耗糖果。';box.append(status);
 }
-const exports512={tasteCompare680,berryVisible510,berryGain510,berryStart510,berryReceipt510,huntActive,wildRoamSlim,patternZone508,normalCaught508,manualHunt506,ordinaryPlan506,ordinaryRecord506,ordinaryOverlap506,wildPreflight505,wildRescue516,wildCatcher505,wildChance505,wildShakes505,wildReason505,battleTaste403,checkedTeam403,savedCandy495,ugPeak308:r=>r?.trials308?' · 样本最高到 '+r.peak+' 层 · 到达 390 层 '+r.hits390+'/'+r.trials308+' 次':'',roamTarget222,roamStep222,ugAudit218,ugBranch218,resetAt479,ugReset479,ugDayLabel483,spotForecast2111,candyStamp150,candyRecent150,fieldMeter123,panelGate123,eventArrival,programKey106,raidGuard106,raidPriority105,shinyTier105,eventOpen104,wildRestriction,form103,stone103,raidStage103,wildGemDry,wildGemChance,wildGemStats,spotChance,raidChance,autoTargets,autoPref,setAutoPref,syncAuto,shinyOwned,huntRescue,rescueReason102,wildFamily102,encounterBest,instruments,instrumentHTML,careDefault,careTaste,careStatus95,huntWish,wildForecastEntry,wildForecast,wildSky,wildPattern,vivGroups,ugSelection201,ugStartFloors602,ugStartPref602,ugStart,ugStartSelection602,ugGoals,ugGoal,ugAmount,ugPayout161,wildProgress,raidBattle207,wildBattleSource,wildShinyEnemy,spotWindows,wildMeter,wildEta,unlockRule,huntGate,firstEvents,firstEventPlan,wildRouteAt,huntRoutes,huntIds,huntNames,huntBerry,huntCatch,huntBlock,huntMove,huntSearch,wildRegistered,wildRegionDone,lockSnapshot,wildPriority,wildSpecialNames,setWildRareIndex,rotomRoutes,rotomActive,wildGifts,SAVE_KEY,unpack,slim,validTime435,saveLabel435,saveClock435,applyClock435,ugDate,ugRoster,ugOwner,ugTeamKey,ugPair,ugSelection,ugDexLimit,eventSignature,inputHash,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildQueueOrder31,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile};
+const exports512={tasteCompare680,berryVisible510,berryGain510,berryStart510,berryReceipt510,huntActive,wildRoamSlim,patternZone508,normalCaught508,manualHunt506,ordinaryPlan506,ordinaryRecord506,ordinaryOverlap506,wildPreflight505,wildRescue516,wildCatcher505,wildChance505,wildShakes505,wildReason505,battleTaste403,checkedTeam403,savedCandy495,ugPeak308:r=>r?.trials308?' · 样本最高到 '+r.peak+' 层 · 到达 390 层 '+r.hits390+'/'+r.trials308+' 次':'',roamTarget222,roamStep222,ugAudit218,ugBranch218,resetAt479,ugReset479,ugDayLabel483,spotForecast2111,candyStamp150,candyRecent150,fieldMeter123,panelGate123,eventArrival,programKey106,raidGuard106,raidPriority105,shinyTier105,eventOpen104,wildRestriction,form103,stone103,raidStage103,wildGemDry,wildGemChance,wildGemStats,spotChance,raidChance,autoTargets,autoPref,setAutoPref,syncAuto,shinyOwned,huntRescue,rescueReason102,wildFamily102,encounterBest,instruments,instrumentHTML,careDefault,careTaste,careStatus95,huntWish,wildForecastEntry,wildForecast,wildSky,wildPattern,vivGroups,ugSelection201,ugStartFloors602,ugStartPref602,ugStart,ugStartSelection602,ugGoals,ugGoal,ugAmount,ugPayout161,wildProgress,raidBattle207,wildBattleSource,wildShinyEnemy,spotWindows,wildMeter,wildEta,unlockRule,huntGate,firstEvents,firstEventPlan,wildRouteAt,huntRoutes,huntIds,huntNames,huntBerry,huntCatch,huntBlock,huntMove,huntSearch,wildRegistered,wildRegionDone,lockSnapshot,wildPriority,wildSpecialNames,setWildRareIndex,rotomRoutes,rotomActive,wildGifts,SAVE_KEY,unpack,slim,validTime435,saveLabel435,saveClock435,applyClock435,ugDate,ugRoster,ugRuleStamp736,ugOwner,ugTeamKey,ugPair,ugSelection,ugDexLimit,eventSignature,inputHash,storyState,storyTargets,readLocalSave,mkRoll,predictGem,predictSpot,predictRaid,ownCnt,wildRate,wildActivePool,wildPoolOf,setWildMeta,wildVariantKey,wildRouteActive,wildLowTide,wildRoamWeather,wildBuffCtx,setWildBuff,getWildBuff,wildBuffPool,pickWildAt,wildStages,predictWildShiny,predictWildShinies,upcomingWild,upcomingWildNodes,wildShinyIndex,wildShinyState,WILD_FILTERS,wildFilterNorm,wildFilterMatch,predictWildRegions,wildEntryWindow,wildMinEntry,wildMaxEntry,wildLockTargetSpecies,wildLockGuide,wildLockHandoff,wildLockNormalize,wildLockReconcile,wildLockQueueNormalize,wildLockQueueActive,wildQueueOrder31,wildLockQueueMerge,wildLockQueueAdd,wildLockQueueRemove,wildLockQueueClear,wildLockQueueReconcile};
 if(G.PCP?.ugOwner&&G.PCP?.unpack&&G.PCP?.slim)Object.assign(G.PCP,exports512);
 else G.PCP=exports512;
+G.PCP.penReturn749=x=>x?.returning?x.returning+' 只超级进化宝可梦待退回电脑，预报已扣除辅助加成。':'';
+G.PCP.wxEpoch739=wxEpoch739;
+// Quest gifts unlock shiny trades even without a normal dex entry. Evolved
+// forms inherit the original quest when they have no separate quest record.
+G.PCP.tradeQuest736=(id,S)=>!!S.adv?.gifts?.[questById.get(id===637?636:id===612?610:id)];
+Object.assign(G.PCP,{isGod736,worldState736,wbDay736,refreshGod736,godBonus736});
 
 Object.assign(G.PCP,{sameSaveOwner702,loanTaste677,friendPage662,normalizePriorityFriends633,priorityGroups633,ugWallSeconds620,ugPeak611,tradePaidFee611,tradeCancelNote611,ugLendSave440,ugLendOffers440,ugLendPayout440,ugLendTotals689,lendOffers472,slotMembers689,syncedEventSlots560,ugResolveSlots,lowTide555,questItems,resetBox672,quickBox693,sameMonNoXp583,itemResetRules555,itemResetRows555,itemResetPlan555,wildOrdinalInfo556,wildDeadCandy561});
 G.PCP.casinoStone='通关卡洛斯后 · 密阿雷市游戏城推币机：每 3,300 次合资格投币排入中央展示位，推入有效奖槽后获得';
@@ -5556,17 +5803,51 @@ function stillMissing658(n,win,misses,start){
   }
   return miss/sum/misses[start];
 }
-function legendBattles658(tries,mult,win){
+// Normal and shiny forms have separate counters. Unlike ordinary legends,
+// these throws ignore berries and the rate can rise all the way to 100%.
+function megaRate640(t){return Math.min(1,.01+Math.max(0,t-249)*.001)}
+const megaCurves640=new Map();
+function megaCurve640(tries){
+  const start=Math.min(1239,Math.max(0,Math.floor(+tries||0)));
+  if(megaCurves640.has(start))return megaCurves640.get(start);
+  // Work relative to the current counter. The unconditional survival from
+  // zero is smaller than Number.MIN_VALUE near the last guaranteed throw.
+  const survival=[1];
+  let q50=0,q90=0,mean=0;
+  for(let i=0;survival[i]>1e-16;i++){
+    mean+=survival[i];
+    const left=survival[i]*(1-megaRate640(start+i));
+    survival.push(left);
+    if(!q50&&left<=.5)q50=i+1;
+    if(!q90&&left<=.1)q90=i+1;
+  }
+  const rate=megaRate640(start);
+  const result={survival,q50,q90,mean,rate};
+  if(megaCurves640.size>=16)megaCurves640.delete(megaCurves640.keys().next().value);
+  megaCurves640.set(start,result);
+  return result;
+}
+function megaCapture640(s,id,shiny=false){
+  const e=s?.elite?.[id],c=shiny?e?.cx:e?.mc;
+  const t=(shiny?s?.cxTries:s?.mcTries)?.[id]?.tries??c?.tries??(!shiny&&e?.mcTries);
+  return megaOddsFromTries640(t,!!s?.client640,!!(c?.caught||(!shiny&&e?.mcCaught)));
+}
+function megaOddsFromTries640(t,eligible=true,caught=false){
+  const tries=Number.isFinite(+t)?Math.max(0,Math.floor(+t)):0;
+  const {rate,q50,q90,mean}=megaCurve640(eligible?tries:0);
+  return {tries,rate,q50,q90,mean:Math.round(mean),pity:Math.max(0,rate-.01),caught,eligible,mega:true};
+}
+function legendBattles658(tries,mult,win,mega=false){
   if(!Number.isFinite(win)||win<=0||win>1||!Number.isFinite(tries)||tries<0||
      !Number.isFinite(mult)||mult<1||mult>1.5)return null;
-  const raw=Math.min(cap658,Math.floor(tries)),c=legendCurve658(mult);
+  const raw=mega?0:Math.min(cap658,Math.floor(tries)),c=mega?megaCurve640(tries):legendCurve658(mult);
   if(c.at===raw&&c.win===win)return c.result;
-  const rate=legendRate658(raw,mult);
+  const rate=mega?c.rate:legendRate658(raw,mult);
   function at(tail,min){
     if(win===1)return min;
     let lo=min,hi=Math.max(min,Math.ceil(Math.log(tail)/Math.log1p(-win*rate)));
     if(!Number.isSafeInteger(hi))return null;
-    if(hi<=LEGEND_PITY559.FROM-raw)return hi;
+    if(hi<=LEGEND_PITY559.FROM-(mega?tries:raw))return hi;
     while(lo<hi){
       const mid=lo+Math.floor((hi-lo)/2);
       if(stillMissing658(mid,win,c.survival,raw)<=tail+1e-12)hi=mid;
@@ -5574,10 +5855,10 @@ function legendBattles658(tries,mult,win){
     }
     return lo;
   }
-  const q50=at(.5,c.q50[raw]),q90=at(.1,c.q90[raw]);
+  const q50=at(.5,mega?c.q50:c.q50[raw]),q90=at(.1,mega?c.q90:c.q90[raw]);
   if(!q50||!q90)return null;
   c.at=raw;c.win=win;
-  return c.result=Object.freeze({q50,q90,mean:Math.round(c.mean[raw]/win)});
+  return c.result=Object.freeze({q50,q90,mean:Math.round((mega?c.mean:c.mean[raw])/win)});
 }
 function legendCatch559(tries,mult=1,opts={}){
   const raw=Math.max(0,Math.floor(+tries||0)),m=Number.isFinite(+mult)&&+mult>0?+mult:1;
@@ -5602,7 +5883,38 @@ function legendCatch559(tries,mult=1,opts={}){
   }
   return {tries:raw,eligible:true,pity,rate,q50:q50||1,q90:q90||1,mean:Math.round(mean)};
 }
-Object.assign(G.PCP,{GEM_SHARDS559,ugGemShards559,ugGemUsable559,LEGEND_PITY559,legendCatch559,legendBattles658});
+Object.assign(G.PCP,{GEM_SHARDS559,ugGemShards559,ugGemUsable559,LEGEND_PITY559,legendCatch559,legendBattles658,megaRate640,megaCapture640,megaOddsFromTries640});
+// Since 0.6.40 the serial advances on either a hit or a miss. A route
+// battle can change the time of a throw without changing its four rolls.
+let bossMemo736;
+G.PCP.bossForecast736=function(s,{mode='legend',tries=0,mult=1,rate=.01,limit=2048}={}){
+  if(!s?.client640)return null;
+  const seed=s.seed||s.trainer,n=s.bossN??0;
+  if(!seed?.id||seed.since==null||!Number.isSafeInteger(n)||n<0||!Number.isSafeInteger(n+limit)||
+     !Number.isSafeInteger(limit)||limit<1||limit>4096||!Number.isSafeInteger(tries)||tries<0||
+     !['legend','mega','fixed'].includes(mode)||!(rate>0&&rate<=1)||![1,1.25,1.5].includes(mult))return null;
+  if(mode!=='legend')mult=1;
+  const key=JSON.stringify([seed.id,seed.since,n,mode,tries,mult,rate,limit]);
+  if(key===bossMemo736?.key)return bossMemo736.value;
+  const roll=mkRoll(CS_HASH_KEY,seed.since,seed.id);
+  const odds=(t,m)=>mode==='legend'?legendRate658(t,m):mode==='mega'?megaRate640(t):rate;
+  let first=0,base=0,shakes=0;
+  for(let i=1;i<=limit&&!base;i++){
+    const chance=Math.pow(odds(tries+i-1,mult),.25);
+    let max=0,k=0;
+    for(;k<4;k++){
+      const v=roll('bosscatch',n+i,k);
+      if(v>=chance)break;
+      if(v>max)max=v;
+    }
+    if(i===1)shakes=Math.min(3,k);
+    if(k!==4)continue;
+    if(!first)first=i;
+    if(mult===1||max<Math.pow(odds(tries+i-1,1),.25))base=i;
+  }
+  const value=Object.freeze({first,base,shakes,limit,serial:n+1,rate:odds(tries,mult)});
+  bossMemo736={key,value};return value;
+};
 function csPushSkyPick(R,k,stones,mons){
   let r0=R('pushsky',k,0),kind='gem';
   if(r0<0.55)kind='gem';else if(r0<0.85)kind='stone';else kind='evo';
@@ -5698,7 +6010,14 @@ const SELL_PRICE570=Object.freeze({
   'helix-fossil':10000,'dome-fossil':10000,'old-amber':10000,'root-fossil':10000,'claw-fossil':10000,
   'skull-fossil':10000,'armor-fossil':10000,'cover-fossil':10000,'plume-fossil':10000,'jaw-fossil':10000,'sail-fossil':10000
 });
-function pushItemEconomy570(keyOrTag){
+// Only story trades are locked. The client tests dex registration, including
+// an evolved member no longer in the box, rather than "seen" or ownership.
+const tradeFossils736=Object.freeze({
+  'dome-fossil':[140,141],'helix-fossil':[138,139],'old-amber':[142],
+  'root-fossil':[345,346],'claw-fossil':[347,348],'skull-fossil':[408,409],
+  'armor-fossil':[410,411],'cover-fossil':[564,565],'plume-fossil':[566,567]
+});
+function pushItemEconomy570(keyOrTag,snap){
   const raw=String(keyOrTag||'');
   const id=raw.startsWith('it:')?raw.slice(3):raw;
   // Keep the shop price table intact but never budget the two protected candies as cash.
@@ -5713,6 +6032,16 @@ function pushItemEconomy570(keyOrTag){
     if(tier===4)return {sellMoney:0,coinEq:260,mustKeep:true,kind:'mega-gem'};
     if(tier===3)return {sellMoney:0,coinEq:180,mustKeep:true,kind:'orange-gem'};
     return {sellMoney:0,coinEq:tier===2?2:0.5,mustKeep:false,kind:'low-gem'};
+  }
+  if(snap?.client640&&Object.hasOwn(tradeFossils736,id)){
+    const [base,evolved]=tradeFossils736[id];
+    const registered=i=>snap.dex?.[i]||snap.dexCaught?.includes(i)||snap.dexLost?.includes(i)||snap.dexShiny?.includes(i);
+    // famIds only exposes evolutions whose region is open. The base
+    // registration is tested independently even in a different region.
+    const open=snap.capture505?.open||snap.travelTo||[];
+    if(!registered(base)&&!(evolved&&registered(evolved)&&
+        (base<=151||open.includes(base<=386?'hoenn':base<=493?'sinnoh':'unova'))))
+      return {sellMoney:0,coinEq:0,mustKeep:false,kind:'story-fossil'};
   }
   const sellMoney=Object.hasOwn(SELL_PRICE570,id)?SELL_PRICE570[id]:0;
   return {sellMoney,coinEq:sellMoney/COIN_MONEY_EV570,mustKeep:false,kind:sellMoney?'sellable':'other'};
@@ -5924,11 +6253,62 @@ function fossilPerms174(trips){
   })();
   return out;
 }
+function geodeEvents174(s,t,a){
+  const tag='geode'+t;
+  return stream174(s,tag+':252',a,t===4?128:32,(R,i)=>{
+    let tier=t;
+    while(tier<3&&R(tag,i,tier)<[.1,.06,.03][tier])tier++;
+    const v=[tier,R(tag,i,9)*2**53];
+    if(t===4)v.push(R(tag,i,20)*2**53,R(tag,i,21)*2**53,Number(R(tag,i,22)<.1));
+    return v;
+  });
+}
+function gemChoice745(v){return CS_GEM_TYPES.includes(v)?v:''}
+function gemKey745(s){
+  if(s?.ugGoal!=='mega'||!gemChoice745(s.ugGem745))return '';
+  return [s.ugGem745,s.under?.opened4,s.under?.geodes?.[4]||0].join('/');
+}
+// Geode types belong to the opening sequence. A different cave can only
+// change how many positions we reach, never the type at a given position.
+function gemTarget745(s,top){
+  const type=gemChoice745(s?.ugGem745),u=s?.under;
+  if(!type||ugGoal(s)!=='mega'||!u)return null;
+  const own=Math.max(0,Math.floor(+u.geodes?.[4]||0));
+  const out={type,own,state:'unknown',hits:[]};
+  if(!top?.length||!s.client640)return out;
+  const at=top.indexOf(type+':4');
+  if(at<0){out.state='other';return out}
+  if(s.eggServer||!s.seed||!counter174(u.opened4))return out;
+  const rolls=geodeEvents174(s,4,u.opened4);
+  for(let i=0;i<rolls.length;i++)if(Math.floor(rolls[i][1]/2**53*top.length)===at)out.hits.push(i+1);
+  out.state='local';
+  return out;
+}
+function gemOptions745(selected){
+  return [['','不限属性'],...CS_GEM_TYPES.map(k=>[k,CS_TYPE_ZH[k]||k])].map(([k,name])=>
+    '<option value="'+k+'"'+(k===selected?' selected':'')+'>'+name+'</option>').join('');
+}
+function gemNote745(s,result,nowCount){
+  const goal=gemChoice745(s?.ugGem745);
+  if(!goal||ugGoal(s)!=='mega')return '';
+  const p=result?.gem745,name=(CS_TYPE_ZH[goal]||goal)+'系至尊宝石';
+  if(p?.type!==goal)return name+' · 计算后看还差几个晶洞';
+  if(p.state==='other')return name+'不在地下奖池。请查首领精英奖励或阿尔宙斯当期可选属性。';
+  if(p.state!=='local')return '开洞顺序未核实，只按至尊晶洞总数排队。';
+  const first=p.hits[0];
+  if(!first)return '接下来 128 个至尊晶洞未见'+name+'。';
+  if(first<=p.own)return name+' · 现有 '+p.own+' 个，按顺序开到第 '+first+' 个可得。';
+  const gap=first-p.own;
+  const before=nowCount??p.batch;
+  return name+' · 库存 '+p.own+'，还差 '+gap+' 个至尊晶洞'+
+    (Number.isSafeInteger(before)?'。本批预计 '+before+' 个'+(before>=gap?'，够开到目标。':before?'，还差 '+(gap-before)+' 个。':'。'):'。按开洞顺序计算。');
+}
+Object.assign(G.PCP,{gemKey745,gemTarget745,gemOptions745,gemNote745});
 function rewardUnderground174(s,p,d){
   const {done,open}=regions174(s,d),regions=done.length?done:Object.keys(d.by).filter(k=>open.has(k)&&s.story.unlocked>=d.by[k].first);
   const pool=[0,1,2,3].map(t=>[...new Set(regions.flatMap(k=>d.by[k].gems[t]))]);
   pool.push(d.top);
-  for(const m of s.mons)for(const gem of d.arceus[m.i]||[])if(!pool[3].includes(gem))pool[3].push(gem);
+  if(!s.client640)for(const m of s.mons)for(const gem of d.arceus[m.i]||[])if(!pool[3].includes(gem))pool[3].push(gem);
   const bits=d.stones.map(k=>Number(!!s.mega?.g?.[k])+2*Number(!!s.mega?.s?.[k]));
   const unlocked=done.includes('kalos'),missing=bits.some(x=>x!==3);
   // 0.6.313 rolls for the stone after incrementing opened[4]. Our cursor is still pre-open.
@@ -5938,14 +6318,7 @@ function rewardUnderground174(s,p,d){
   for(let t=4;t>=0;t--){
     const a=p.opened?.[t]??0;
     if(!counter174(a))continue;
-    const tag='geode'+t;
-    const events=stream174(s,tag+':252',a,t===4?128:32,(R,i)=>{
-      let tier=t;
-      while(tier<3&&R(tag,i,tier)<[.1,.06,.03][tier])tier++;
-      const v=[tier,R(tag,i,9)*2**53];
-      if(t===4)v.push(R(tag,i,20)*2**53,R(tag,i,21)*2**53,Number(R(tag,i,22)<.1));
-      return v;
-    });
+    const events=geodeEvents174(s,t,a);
     const gems=[];let nextUpgrade=null;
     for(let j=0;j<events.length;j++){
       const [up,r,roll,stone,shiny]=events[j];let tier=up;
@@ -6022,7 +6395,7 @@ function towerBase487(d,done){
   const info={all,families,baseOf};
   lists.set(key,info);return info;
 }
-function towerHistory174(version){return version==='0.6.351'||version==='0.6.353'||version==='0.6.354'}
+function towerHistory174(version){return version==='0.6.351'||version==='0.6.353'||version==='0.6.354'||version==='0.6.40'||version==='0.6.401'}
 G.PCP.towerHistory174=towerHistory174;
 function tower174(s,p,d,week,version){
   // openEgg consumes FIFO. Only catchUp appends earned milestones to the queue.
@@ -6264,21 +6637,49 @@ function csPortfolio(lanes,balance,coins,ledger,signature,tokensOnly=false){
 }
 // Game 0.6.244. Only show endgame drop bands where the complete item pool is known.
 const ugWeights=[[800,765,730,709.5,653,617,617],[20,20,20,20,20,20,20],[2,2,6,6,12,12,12],[30,15,5,0,0,0,0],[0,15,15,10,5,0,0],[0,0,10,15,15,15,15],[0,0,0,0,10,15,15],[3,3,1.5,1.5,0.5,0.5,0.5],[0,2,2,2,0.7,0.7,0.7],[0,0,0.25,0.75,1,1,1],[0,0.3,1.4,2.6,3,3,3],[8,8,8,4,4,2,2],[0,5,10,10,20,20,20],[0,0,0,0.75,3,4.5,4.5],[3.2,2.8,2,2,1,1,1],[0.6,2,2.8,3.2,2.8,2.8,2.8],[0,0,1,1.6,2.8,3.4,3.4],[0,0,0,0,0.9,2.4,2.4],[0,0,0,0,0,0.1,0.3],[0,0,0,2,3,4,4],[0,0.15,0.6,0.6,1.2,1.2,1.2]];
+// 0.6.40. Keep the old indices so projected totals and old sealed slots
+// have one shape. No berries drop. Guardians now draw gold and use their
+// own weights. Only supreme geodes get a further increase at floor 250.
+const ugWall640=[
+  [806,774.8,743.4,720.55,673.3,636.8,636.8,636.8], [20,20,20,20,20,20,20,20],
+  [2.1,2.2,6.8,6.7,13.9,13.9,13.9,13.9], [31.9,16.5,5.6,0,0,0,0,0],
+  [0,16.5,16.9,11.2,5.8,0,0,0], [0,0,11.3,16.8,17.4,17.4,17.4,17.4],
+  [0,0,0,0,11.6,17.4,17.4,17.4], ...ugWeights.slice(7,11).map(v=>[...v,v[6]]),
+  [],[],[], ...ugWeights.slice(14,18).map(v=>[...v,v[6]]),
+  [0,0,0,0,0,.1,.3,.45], ...ugWeights.slice(19).map(v=>[...v,v[6]])
+];
+const ugBoss640=[
+  [2,3.2,4.4,3.68,6.7,6.55,6.55,6.55], [],
+  [2.3,2.5,8,7.9,17,16.9,16.9,16.9], [34.9,19,6.6,0,0,0,0,0],
+  [0,19,19.9,13.1,7.1,0,0,0], [0,0,13.3,19.6,21.3,21.2,21.2,21.2],
+  [0,0,0,0,14.2,21.2,21.2,21.2], ...ugWall640.slice(7,14),
+  [3.87,3.56,2.62,2.43,1.36,1.27,1.27,1.27], [.73,2.54,3.67,3.89,3.81,3.56,3.55,3.55],
+  [0,0,1.31,1.95,3.81,4.33,4.31,4.31], [0,0,0,0,1.22,3.06,3.04,3.04],
+  [0,0,0,0,0,.13,.38,.57], ...ugWall640.slice(19)
+];
+function ugGate640(travel,unlocked){
+  if(!Array.isArray(travel))return 7;
+  const has=(region,start)=>travel.includes(region)&&(unlocked==null||unlocked>=start);
+  const j=has('johto',14),h=has('hoenn',31),s=has('sinnoh',48);
+  return (j||s?1:0)|(j||h||s?2:0)|(s?4:0);
+}
 const ugPreviewMemo252=new Map(),ugPreviewPaths252=new Map(),ugWeights252Memo=new Map();let ugPreviewOwner252=null;
-const ugMoney252=[150,300,450,600,800,1000,1000],ugFight252=[100,150,200,250,300,350,350],ugShards252=[1,1,1,1,2,2,2],ugGuard252=[1,1,1,1,2,3,3];
-function ugLootGrid252(gate,open){
-  const key=gate.map(Number).join('')+Number(!!open);
+const ugMoney252=[150,300,450,600,800,1000,1000,1000],ugFight252=[100,150,200,250,300,350,350,350],ugShards252=[1,1,1,1,2,2,2,2],ugGuard252=[1,1,1,1,2,3,3,3];
+function ugLootGrid252(mask,open,modern=false,mega=true){
+  const key=mask+(open?8:0)+(modern?16:0)+(mega?32:0);
   if(ugWeights252Memo.has(key))return ugWeights252Memo.get(key);
-  const rows=Array.from({length:7},(_,b)=>[0,1].map(guard=>{
+  const rows=Array.from({length:modern?8:7},(_,b)=>[0,1].map(guard=>{
+    const table=modern?(guard?ugBoss640:ugWall640):ugWeights;
     const indices=[],weights=[];let total=0;
-    for(let i=guard?2:0;i<(open?21:20);i++){
-      if(i>=8&&i<=10&&!gate[i-8]||!ugWeights[i][b])continue;
-      indices.push(i);weights.push(ugWeights[i][b]);total+=ugWeights[i][b];
+    for(let i=guard&&!modern?2:0;i<(open?21:20);i++){
+      if(i>=8&&i<=10&&!(mask&(1<<(i-8)))||i===18&&!mega||!table[i][b])continue;
+      indices.push(i);weights.push(table[i][b]);total+=table[i][b];
     }
     return {indices,weights,total};
   }));
   ugWeights252Memo.set(key,rows);return rows;
 }
+G.PCP.ugLootGrid640=(opts={})=>ugLootGrid252(opts.lootMask640??7,opts.plateOpen!==false,true,opts.megaReady!==false);
 function ugPreview(s,start,last,offset=0,plateRemaining){
   if(!Number.isInteger(start)||start<1||start>1000||!Number.isFinite(last)||last<start-1)return null;
   if(!s?.seed||s.under?.seqKnown252===false||!Number.isSafeInteger(s.under?.seq)||s.under.seq<0||!Number.isSafeInteger(offset)||offset<0||!Number.isSafeInteger(s.under.seq+offset))return null;
@@ -6296,18 +6697,18 @@ function ugPreview(s,start,last,offset=0,plateRemaining){
   if(owner!==ugPreviewOwner252){ugPreviewMemo252.clear();ugPreviewPaths252.clear();ugPreviewOwner252=owner}
   // The save records actual opened regions separately from chapter progress.
   // Region-gated item categories change the denominator of every roll.
-  const opened=Array.isArray(s.travelTo)?s.travelTo:null;
-  const gate=opened?[opened.includes('johto')||opened.includes('sinnoh'),opened.includes('johto')||opened.includes('hoenn')||opened.includes('sinnoh'),opened.includes('sinnoh')]:[true,true,true];
-  const poolKey=gate.map(Number).join('');
+  const modern=!!(s.under.rules640||s.client640),mega=s.under.megaReady!==false;
+  const gate=s.under.lootMask640??ugGate640(s.travelTo,modern?s.story?.unlocked:null);
+  const poolKey=gate+(modern?8:0)+(mega?16:0);
   const memoKey=[seq,start,Math.min(1000,Math.floor(last)),String(open),knownPlates,poolKey].join(':');
   const cached=ugPreviewMemo252.get(memoKey);
   if(cached)return {...cached,geo:cached.geo.slice(),rare:cached.rare.map(x=>x.slice()),totals252:{...cached.totals252}};
   let R;
   const mult=1.2*({50:1.05,75:1.1,100:1.15,150:1.3}[start]||1);
   const totals=[0,0,0,0,0,0,0,0],geo=[0,0,0,0,0],rare=[];
-  const end=Math.min(1000,Math.floor(last)),key=forecast100.key(s,'ug252-r2:'+seq+':'+start+':'+Number(!!open)+':'+knownPlates+':'+poolKey);
+  const end=Math.min(1000,Math.floor(last)),key=forecast100.key(s,'ug252-r3:'+seq+':'+start+':'+Number(!!open)+':'+knownPlates+':'+poolKey);
   let remaining=knownPlates;
-  const prior=ugPreviewPaths252.get(key)||forecast100.get(key),grid=ugLootGrid252(gate,open);
+  const prior=ugPreviewPaths252.get(key)||forecast100.get(key),grid=ugLootGrid252(gate,open,modern,mega);
   let from=start;
   // Sparse per-floor deltas support several teams sharing one departure number.
   const events=[];
@@ -6323,7 +6724,7 @@ function ugPreview(s,start,last,offset=0,plateRemaining){
   for(let f=from;f<=end;f++){
     forecast100.stats.floors++;
     const event=[f,0,0,0,0,0,0,0,0];
-    const band=f>=200?6:f>=150?5:f>=100?4:f>=75?3:f>=50?2:f>=25?1:0;
+    const band=modern&&f>=250?7:f>=200?6:f>=150?5:f>=100?4:f>=75?3:f>=50?2:f>=25?1:0;
     let k=0;R??=mkRoll(CS_HASH_KEY,s.seed.since,s.seed.id);const tag=seq+':'+f,roll=()=>R('under',tag,k++);
     for(let guard=0;guard<=(f%10===0?1:0);guard++){
       const guaranteed=(guard?ugGuard252:ugFight252)[band]*mult;
@@ -6375,6 +6776,90 @@ G.PCP.ugPreview=ugPreview;
 G.PCP.ugClearedFloors=ugClearedFloors;
 G.PCP.ugDrops499=ugDrops499;
 G.PCP.ugPreviewChain=ugPreviewChain;
+// Only the revealed, ordered departures have a fixed map. The same view is
+// used in the game and in the planner. Nothing here starts a new simulation.
+G.PCP.ugFloors745=(()=>{
+  const size=10;
+  function reason(s,plan,index){
+    const u=s?.under;
+    if(!u||s.lockOnly||u.day!==ugDate())return '进度已变，等当前路线核对后查看';
+    if(s.eggServer||s.localUnder689!==true)return '服务器或未识别版本，无法预知逐层路线';
+    if(u.seqKnown252===false||!Number.isSafeInteger(u.seq)||u.seq<0||s.seed?.id==null||s.seed.since==null||!ugDexLimit(s.story))return '派遣序号或地图资料不全';
+    if(!Array.isArray(plan)||!Number.isInteger(index)||index<0||index>=plan.length)return '等待确认当前派遣顺序';
+    for(let i=0;i<=index;i++){
+      const row=plan[i],f=row?.fixed252;
+      if(!row?.b||row.wave||!u.next?.[row.bay])return '地图尚未揭晓，抽到后再看逐层路线';
+      if(u.next[row.bay]!==row.b||row.team?.length!==3||f?.seq!==u.seq+i||!Number.isInteger(row.start)||
+         !Number.isInteger(f?.floor)||f.floor<row.start-1||f.floor>1000)return '地图、队伍或顺序待核对';
+    }
+    return '';
+  }
+  function page(s,plan,index,action='focus',at=0){
+    const why=reason(s,plan,index);
+    if(why)return {why};
+    const {b,start,fixed252:f}=plan[index],last=Math.min(1000,f.floor+1);
+    let loot=f.loot;
+    if(loot?.seq!==f.seq||!Array.isArray(loot.rare)){
+      const steps=plan.slice(0,index+1).map(r=>({start:r.start,last:r.fixed252.floor}));
+      loot=ugPreviewChain(s,steps)?.[index];
+    }
+    const rare=new Map();
+    for(const [floor,tier] of loot?.rare||[]){
+      if(floor<start||floor>f.floor||tier!==3&&tier!==4)continue;
+      if(!rare.has(floor))rare.set(floor,[]);
+      rare.get(floor).push(tier);
+    }
+    const focus=[...rare.keys()];
+    if(!focus.length)for(let n=Math.ceil(start/10)*10;n<=last;n+=10)focus.push(n);
+    const first=focus[0]||start;
+    let from=action==='next'?at+size:action==='prev'?at-size:action==='first'?start:
+      action==='focus'&&at?focus.find(n=>n>at)||first:first;
+    from=Math.max(start,Math.min(last,from));
+    const end=Math.min(from+size-1,last);
+    const rows=G.PCC?.ugPlan252?.(b,ugDexLimit(s.story),start,s.seed,f.seq,end,from);
+    if(!rows)return {why:'地下对手资料暂不可用'};
+    return {start,from,end,last,loot:!!loot,first,focus,rare:rare.size,rows:rows.map((r,i)=>({
+      ...r,floor:from+i,stop:from+i>f.floor,drops:rare.get(from+i)||[]
+    }))};
+  }
+  const style='font:600 13px/1.4 system-ui;min-height:44px;padding:4px 8px;touch-action:manipulation;color:#e4f1ff;background:#273c61;border:1px solid #7195c6;border-radius:8px;cursor:pointer';
+  const button=(action,label,attrs='')=>'<button type="button" data-ug-page745="'+action+'" style="'+style+'" '+attrs+'>'+label+'</button>';
+  function entry(s,plan,index,label=''){
+    const why=reason(s,plan,index);
+    if(why)return '<div style="opacity:.86;font-size:12px">'+why+'</div>';
+    return '<div data-ug-floor745="'+index+'" style="margin-top:5px;white-space:normal">'+label+
+      button('toggle','逐层查看','aria-expanded="false"')+'<div data-ug-list745 hidden></div></div>';
+  }
+  function show(btn,s,plan,name,esc){
+    const box=btn.closest('[data-ug-floor745]'),list=box.querySelector('[data-ug-list745]'),toggle=box.querySelector('[data-ug-page745=toggle]');
+    const action=btn.dataset.ugPage745,close=action==='toggle'&&!list.hidden;
+    list.hidden=close;toggle.setAttribute('aria-expanded',String(!close));toggle.textContent=close?'逐层查看':'收起逐层';
+    if(close){list.replaceChildren();return}
+    const p=page(s,plan,+box.dataset.ugFloor745,action==='toggle'?'focus':action,action==='toggle'?0:+list.dataset.from);
+    if(p.why){list.textContent=p.why;return}
+    list.dataset.from=p.from;
+    const mon=(id,rank)=>'<span style="display:inline-block"><img alt="" loading="lazy" width="18" height="18" style="vertical-align:middle;image-rendering:pixelated" src="https://pokecatch-online.app/assets/pokemon/'+(+id)+'.png">'+esc(name(id))+(rank?'·'+rank+'阶':'')+'</span>';
+    const lines=p.rows.map(r=>{
+      const foes=[];
+      for(let i=0;i<r.foes.length;i+=2)foes.push(mon(r.foes[i],r.foes[i+1]));
+      if(r.camp)foes.push('营地');
+      if(r.guard!=null)foes.push('守卫前营地','守卫 '+mon(r.guard,r.guardRank));
+      const drops=r.drops.map(t=>t===4?'至尊晶洞':'传说晶洞').join('、');
+      return '<div data-ug-layer745="'+r.floor+'" style="border-top:1px solid #93b8e638;padding:4px 0;overflow-wrap:anywhere"><b>'+r.floor+' 层</b> '+
+        (r.stop?'<strong style="color:#ffbc9e">预计止步 · 不计掉落</strong>':drops?'<strong style="color:#ffdf80">'+drops+'</strong>':'')+
+        '<div>'+foes.join(' → ')+'</div></div>';
+    });
+    list.innerHTML='<div style="margin-top:4px;background:#17253f;color:#d7e6ff;border-radius:8px;padding:6px;font:500 13px/1.6 system-ui">'+
+      '<div style="display:flex;gap:4px;flex-wrap:wrap">'+(p.from>p.start?button('first','首层')+button('prev','上页'):'')+
+      (p.end<p.last?button('next','下页'):'')+
+      (p.focus.length>1||p.from!==p.first?button('focus',p.rare?'看掉落':'看守卫'):'')+'</div>'+
+      '<div aria-live="polite">'+(+plan[+box.dataset.ugFloor745].bay+1)+' 号位 · '+p.from+'–'+p.end+' 层 · 预计到 '+p.last+' 层'+
+      (!p.loot?' · 石板余量未知，无法核对掉落':!p.rare?' · 无至尊或传说晶洞':'')+'</div>'+lines.join('')+'</div>';
+    // Keep the controls visible in the native card's scroll area.
+    box.scrollIntoView?.({block:'nearest',inline:'nearest'});
+  }
+  return {entry,show,page};
+})();
 let eggMemo167;
 function eggWindows(s){
   if(!s?.seed||(!s.seed.since&&!s.seed.id)||!Number.isSafeInteger(s.eggLaid)||s.eggLaid<0)return [];
@@ -7230,7 +7715,10 @@ function audit7(s,log,now){
   return log;
 }
 const AUDITED_BUNDLES558=Object.freeze({
-  'a1d85fb417':{ver:'0.6.354',rewards:true,odds:true,solo:false},
+  '95b6422fe0':{ver:'0.6.401',build:'facbf5cb7b',rewards:true,odds:true,solo:false},
+  '279cf4dacc':{ver:'0.6.40',build:'4e68b45bee',rewards:true,odds:true,solo:false},
+  '89f6c77a6f':{ver:'0.6.40',build:'4e68b45bee',rewards:true,odds:true,solo:false},
+  'a1d85fb417':{ver:'0.6.354',build:'94ea9c5723',rewards:true,odds:true,solo:false},
   'a8d6877e98':{ver:'0.6.353',rewards:true,odds:true,solo:false},
   'a01ad7ce1a':{ver:'0.6.351',rewards:true,odds:true,solo:false},
   '443c0fff1a':{ver:'0.6.35',rewards:true,odds:true,solo:false},
@@ -7253,8 +7741,9 @@ const AUDITED_BUNDLES558=Object.freeze({
 function auditClient558(src='',buildTag='',domOk=true){
   const m=/(?:^|[/])app[.]([0-9a-zA-Z_-]+)[.]js(?:[?#]|$)/.exec(String(src||''));
   const hash=m?m[1]:'';
-  const rec=hash&&Object.hasOwn(AUDITED_BUNDLES558,hash)?AUDITED_BUNDLES558[hash]:null;
-  const buildVer=hash&&!rec?'':buildTag==='94ea9c5723'?'0.6.354':buildTag==='fcec65bbe0'?'0.6.353':buildTag==='ab134b0fa7'?'0.6.351':buildTag==='4683d5b759'?'0.6.35':buildTag==='e2057e16bb'?'0.6.332':buildTag==='2c808b8f01'?'0.6.33':buildTag==='9e78ef7b17'?'0.6.32':'';
+  const entry=hash&&Object.hasOwn(AUDITED_BUNDLES558,hash)?AUDITED_BUNDLES558[hash]:null;
+  const rec=entry?.build&&buildTag&&buildTag!==entry.build?null:entry;
+  const buildVer=hash&&!rec?'':buildTag==='facbf5cb7b'?'0.6.401':buildTag==='4e68b45bee'?'0.6.40':buildTag==='94ea9c5723'?'0.6.354':buildTag==='fcec65bbe0'?'0.6.353':buildTag==='ab134b0fa7'?'0.6.351':buildTag==='4683d5b759'?'0.6.35':buildTag==='e2057e16bb'?'0.6.332':buildTag==='2c808b8f01'?'0.6.33':buildTag==='9e78ef7b17'?'0.6.32':'';
   const knownBuild=!!buildVer;
   const known=!!rec||knownBuild;
   const driftBlock=!!hash&&!known&&domOk===false;
@@ -7457,7 +7946,11 @@ function weekForecast558(snap,data,weekMap,now=Date.now()){
   const lendUsed=snap?.ugLend440?.counts?Object.values(snap.ugLend440.counts).reduce((a,b)=>a+(+b||0),0):0;
   const giftLine=(nearReset?`距巴黎换日仅剩约 ${Math.max(1,Math.ceil(leftMs/60000))} 分钟（北京 ${resetBj}）：`:hasTueSoon?'临近周二传说超级团体战：':'每日好友礼物与借宠额度提醒：')+
     `每位好友每日最多可借 3 次${lendUsed?`（今日已记录借用 ${lendUsed} 次）`:''}；建议优先保留好友礼物互动与高亲密好友借宠名额给高难团战（第 6 档异色捕捉/精英）或地下冲层，未确认阵容前勿提前耗尽同好友额度。`;
-  const arceusNote='世界首领（阿尔宙斯）：官方 12 月 25 日已确认延期至下周，具体开启钟点与异色规则尚未公告，暂列未知排期且不混入当前已开放培养榜。';
+  const w736=snap?.world736;
+  const arceusNote=snap?.client640?(!w736?.n||w736.stale?'阿尔宙斯 · 本期进度待同步，打开游戏内世界首领页后再查看。':
+    '阿尔宙斯 · 第 '+w736.n+' 期 · '+(w736.left?(w736.two?'第二面':'第一面')+'护盾还可出战 '+w736.left+' 次':
+    w736.stage==='capture'?(!w736.ready?'先完成普通捕获战':w736.second?'可查看精英和异色进度':'等待第二面护盾进展'):w736.stage==='shield'?'今日出战次数已用完':'本期已结束')):
+    '世界首领（阿尔宙斯）· 以游戏世界首领页的当期进度为准。';
   return {
     today,
     resetBj,
@@ -7477,13 +7970,30 @@ Object.assign(P,{routes7,passengers,sessionStats,audit7,AUDITED_BUNDLES558,audit
 (function(P){
 const MINUTE=60000,quest=new Set([442,479,47901,47902,47903,47904,47905,636,637,610,611,612,17201]);
 const paris107=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris'});
+// The four base-stat revisions also change normal NPC prices. Keep the
+// verified old weights for the previous board and its existing forecasts.
+const marketValues736={184:0.7115826906440617,289:4.178569794048356,308:0.782147812117377,660:0.7680020089204495};
+const scores736=new WeakMap();
+function marketScores736(score){
+  if(!score)return score;
+  if(!scores736.has(score)){
+    const copy={...score};
+    for(const id in marketValues736)if(id in copy)copy[id]=marketValues736[id];
+    scores736.set(score,copy);
+  }
+  return scores736.get(score);
+}
+function marketTier736(id,tiers,modern){
+  return (+id===287||+id===288)&&tiers?.[id]!=null?(modern?1:2):tiers?.[id];
+}
+Object.assign(P,{marketScores736,marketTier736});
 function tradeState107(s,data,now=Date.now()){
   const day=paris107.format(now),state=s?.trade107||{},offers=state.offers||[];
   const caps=[2+['Maître Johto','Maître Sinnoh','Maître Kalos'].filter(k=>s?.story?.badges?.includes(k)).length,2,1];
   const counts=caps.map((_,i)=>state.day===day?Math.max(0,Math.floor(+state.used?.[i]||0)):0);
   const pending=[0,0,0],check=[];
   for(const o of offers){
-    const b=data.sp?.[o.id]?.b||o.id,raw=data.market72?.tiers?.[b];
+    const b=data.sp?.[o.id]?.b||o.id,raw=marketTier736(b,data.market72?.tiers,s?.client640);
     if(!Number.isInteger(raw)||raw<0||raw>5){check.push(o.id);continue}
     const t=Math.min(2,raw);
     if(o.day&&o.day!==day)continue;
@@ -7514,7 +8024,7 @@ function tradeLedger107(S,data,now=Date.now()){
   const day=paris107.format(now);
   const badges=(S&&S.adv&&Array.isArray(S.adv.badges))?S.adv.badges:[];
   const caps=[2+['Maître Johto','Maître Sinnoh','Maître Kalos'].filter(k=>badges.includes(k)).length,2,1];
-  const tierOf=id=>{const b=data?.sp?.[id]?.b||id,raw=data?.market72?.tiers?.[b];return Number.isInteger(raw)&&raw>=0&&raw<=5?Math.min(2,raw):-1};
+  const tierOf=id=>{const b=data?.sp?.[id]?.b||id,raw=marketTier736(b,data?.market72?.tiers,S?.client640);return Number.isInteger(raw)&&raw>=0&&raw<=5?Math.min(2,raw):-1};
   const sameDay=(S&&S.worldDay&&S.worldDay.d)===day;
   const used=sameDay&&S&&S.worldReset1912&&Array.isArray(S.worldDay?.ns)?S.worldDay.ns.slice(0,3).map(x=>Math.max(0,Math.floor(+x||0))):[0,0,0];
   const active=[0,0,0],completed=[0,0,0],expired=[0,0,0],cancelled=[0,0,0],sending=[0,0,0];
@@ -7601,16 +8111,24 @@ P.marketBlocks718=(data,from,until)=>{
   }
   return true;
 };
-P.marketSlice718=(data,from,until)=>{
+// A rolled "wish" is a source of offers. The player's actual stars also
+// include ordinary rolls of that exact form and colour, never mystery IDs.
+P.marketWishes740=wishes=>{
+  const keys=new Set();
+  for(const w of wishes||[])if(Number.isSafeInteger(w?.id)&&w.id>0)keys.add(w.shiny?-w.id:w.id);
+  return keys;
+};
+P.marketSlice718=(data,from,until,wishes)=>{
   const rows=[],hours=[];
   for(let h=Math.floor(from/marketHour718);h*marketHour718<until;h++)hours.push({at:h*marketHour718,level:climate221(h)});
+  if(wishes?.size===0)return {now:from,until,hours,rows};
   for(const {at:base,values:v} of data.blocks){
     if(base>=until)break;
     for(let i=0;i<v.length;i+=6){
       const at=base+v[i],end=at+v[i+1],flags=v[i+4];
       if(at>=until)break;
       // Keep still-live listings from the beginning of this hour.
-      if(end<=from)continue;
+      if(end<=from||wishes&&!wishes.has(flags&4?-v[i+2]:v[i+2]))continue;
       rows.push({at,end,tier:flags&3,id:v[i+2],shiny:!!(flags&4),wish:!!(flags&8),
         want:v[i+3],any:!!(flags&16),can:!!(flags&32),minScore:v[i+5]/100,missing:!!(flags&64)});
     }
@@ -7717,7 +8235,7 @@ P.npcOrders409=function(S,s,data,now=Date.now()){
   for(const row of queue){
     const when=paris107.format(Math.max(now,row.at));
     if(row.day&&row.day!==when)continue;
-    const base=data.sp[row.id]?.b||row.id,raw=data.market72?.tiers?.[base];
+    const base=data.sp[row.id]?.b||row.id,raw=marketTier736(base,data.market72?.tiers,s?.client640);
     if(!Number.isInteger(raw)||raw<0||raw>5){row.state='unknown';continue}
     const tier=Math.min(2,raw),key=when+'|'+tier,used=S.worldReset1912&&S.worldDay?.d===when?S.worldDay?.ns?.[tier]:0;
     if(!Number.isInteger(used)||used<0){row.state='unknown';continue}
@@ -7814,11 +8332,12 @@ P.tradeStats210=(ids,tier,recorded)=>{
   return groups;
 };
 function market72(raw,D,now=Date.now(),minutes=60,radar=false,daily=false){
-  const S=P.unpack(raw),data=D.species,{score,butterflies}=data.market72;
-  const sp=data.sp,base=id=>sp[id]?.b??id,tier=id=>data.market72.tiers[base(id)]??2;
-  const snap=P.slim(S),owned=new Set(snap.dexShiny||[]);
+  const S=P.unpack(raw),data=D.species,{butterflies}=data.market72;
+  const score=S.client640&&D.market221?.score?marketScores736(D.market221.score):data.market72.score;
+  const sp=data.sp,base=id=>sp[id]?.b??id,tier=id=>marketTier736(base(id),data.market72.tiers,S.client640)??2;
+  const snap=P.slim(S,{client640:S.client640}),owned=new Set(snap.dexShiny||[]);
   const normal=id=>S.dex?.[id]?.n===1||S.dex?.[base(id)]?.n===1;
-  const unlocked=id=>!quest.has(id)||id!==17201&&S.dex?.[id]?.n===1;
+  const unlocked=id=>!quest.has(id)||id!==17201&&(S.dex?.[id]?.n===1||S.client640&&P.tradeQuest736(id,S));
   // World offers include quest species even before the trainer may exchange them.
   const regions=new Set(['kanto',...(S.travel?.to||[])]);
   const region=id=>id<=151?'kanto':id<=251?'johto':id<=386?'hoenn':id<=493?'sinnoh':id<=649?'unova':'kalos';
@@ -7951,7 +8470,11 @@ P.dailyTiles=(s,now=Date.now())=>{
     if(ready||left||!known)add('ug','ug','⛏️','地下',ready?'领'+ready:known?left:'待核',ready||!known?0:max,
       '地下通道 · 可领 '+ready+' 队 · '+(known?'还可派 '+left+' 趟':'派遣次数待同步'));
   }
-  if(s.worldLive&&badges.includes('Maître Sinnoh')){
+  if(s.world736?.n&&!s.world736.stale&&badges.includes('Maître Sinnoh')){
+    const w=s.world736;
+    if(w.left)add('world','raids','🌐',w.two?'二盾':'护盾',w.left,3,'阿尔宙斯 · '+(w.two?'第二面护盾':'第一面护盾')+'今天还可打 '+w.left+' 次');
+    if(w.stage==='capture'&&!w.caught&&!(w.ready&&(w.two||w.second))&&w.captureEnd>now)add('worldCatch','raids','🌐','捕获','开放',0,'阿尔宙斯 · 距捕获结束约 '+Math.ceil((w.captureEnd-now)/60000)+' 分钟');
+  }else if(s.worldLive&&badges.includes('Maître Sinnoh')){
     worldHour201 ||= new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Paris',hour:'2-digit',hourCycle:'h23'});
     const hour=worldHour201.format(now);
     const d=(new Date(day).getUTCDay()+2-(Number(hour)<18?1:0))%7;
@@ -8155,11 +8678,37 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
    if(!Number.isFinite(date))return null;
    return new Date(date+((9-new Date(date).getUTCDay())%7)*86400000).toISOString().slice(0,10);
  }
- function megaEvent417(program,day=P.ugDate()){
+ // 0.6.40 announces a group via a single poster ID. The poster is not a pick.
+ const megaGroups640=[[71501,71502],[77191],[73801,73811],[73821,73831,73841]].map(x=>Object.freeze(x));
+ const megaBases640={71501:150,71502:150,77191:719,73801:380,73811:381,73821:382,73831:383,73841:384};
+ const megaOwned640=new WeakMap(),megaBaseIds640=new Set(Object.values(megaBases640));
+ function megaEvent417(program,day=P.ugDate(),s=null){
    if(!day||program?.day!==day)return null;
    const slot=megaSlot417(day);
    const id=+(slot===day?program.mega:program.preview304?.day===slot?program.preview304.id:0);
-   return slot&&megaIds417.includes(id)?{id,slot}:null;
+   if(!slot||!megaIds417.includes(id))return null;
+   if(!s?.client640)return {id,slot};
+   const ids=megaGroups640.find(g=>g.includes(id));
+   const mons=s.mons||[];
+   let owned=megaOwned640.get(mons);
+   if(!owned){
+     owned=new Set();
+     for(const m of mons)if(megaBaseIds640.has(+m.i)&&!m.lent&&!m.borrowed&&
+         !(typeof m.u==='string'&&m.u.startsWith('f:'))){
+       owned.add(+m.i);
+       if(owned.size===megaBaseIds640.size)break;
+     }
+     megaOwned640.set(mons,owned);
+   }
+   const ready=ids.filter(k=>owned.has(megaBases640[k]));
+   const left=ready.filter(k=>{
+     const e=s.elite?.[k];
+     return !e?.mcCaught||(+e.t||0)<5||!e.cx?.caught;
+   });
+   const pick=s.megaPick640,live=slot===day?+s.cur?.zone:0;
+   const chosen=ids.length===1?ids[0]:ids.includes(live)?live:
+     slot===day&&pick?.w===slot&&left.includes(pick.id)?pick.id:left.length===1?left[0]:null;
+   return {id:chosen,slot,ids,left,ready,poster:id};
  }
  function day8(data,day=P.ugDate()){
    if(!day||data?.v!==1||data.day!==day)return null;
@@ -8670,11 +9219,11 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
  // Surplus Shiny Reverse 120m Trade Matcher + Move/Family Search Index.
  const livingCache679=new WeakMap();
  const searchCache679=new WeakMap();
- function searchHelper679(D){
+ function searchHelper679(D,modern){
    const sp=D?.species?.sp;
    if(!sp)return null;
-   const hit=searchCache679.get(sp);
-   if(hit&&hit.hasMoves===!!D?.moves?.mv&&hit.hasEvo===!!D?.evo?.from)return hit;
+   const s98=globalThis.PCP.skillsFor736(modern),hit=searchCache679.get(sp);
+   if(hit&&hit.moves===D?.moves&&hit.skills===s98&&hit.helper.hasEvo===!!D?.evo?.from)return hit.helper;
    const rules=keepRules601(D)||{roots:{},kids:{},mega:{},other:{},one:[489,17201],legend:[]};
    const famMembers=new Map(),famOrderMap=new Map();
    const rootOf=id=>{
@@ -8707,31 +9256,21 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
      const txt=ids.map(i=>sp[i]?.n||'').join(' ').toLowerCase().normalize('NFKC');
      famText.set(root,txt);
    }
-   const mvList=D?.moves?.mv||null,learnMap=D?.moves?.learn||null;
-   const s98=globalThis.PCP?.skills98||null;
-   const dictLen=Math.max(mvList?.length||0,s98?.dict?.length||0);
-   const moveDict=Array.from({length:dictLen},(_,i)=>{
-     const s=s98?.dict?.[i],m=mvList?.[i];
-     const key=String(s?.[0]||m?.[0]||'').toLowerCase();
-     const zh=String(s?.[1]||m?.[6]||key);
+   const moves=globalThis.PCPCombatCore569?.moveData736?.(D?.moves,!!s98?.client640)??D?.moves;
+   const mvList=moves?.mv,learnMap=moves?.learn;
+   const labels=(list,n)=>(list||[]).map(m=>{
+     const key=String(m[0]).toLowerCase(),zh=String(m[n]||key);
      return [key,zh,zh.toLowerCase().normalize('NFKC')];
    });
-   const getLearnArrs=id=>{
-     const out=[];
-     if(s98?.rows){
-       if(Array.isArray(s98.rows[id]?.[1]))out.push(s98.rows[id][1]);
-       else if(sp[id]?.b&&Array.isArray(s98.rows[sp[id].b]?.[1]))out.push(s98.rows[sp[id].b][1]);
-     }
-     if(learnMap){
-       if(Array.isArray(learnMap[id]))out.push(learnMap[id]);
-       else if(sp[id]?.b&&Array.isArray(learnMap[sp[id].b]))out.push(learnMap[sp[id].b]);
-     }
-     return out;
-   };
+   const skills=labels(s98?.dict,1),attacks=labels(mvList,6);
+   // Status and attack indices diverge near the end of these dictionaries.
    function matchMove(id,qNorm){
-     if(!qNorm||qNorm.length<2||!moveDict.length)return '';
-     for(const arr of getLearnArrs(id)){
-       for(let j=0;j<arr.length;j+=2){
+     if(!qNorm||qNorm.length<2)return '';
+     const base=sp[id]?.b;
+     for(let pass=0;pass<2;pass++){
+       const arr=pass?(learnMap?.[id]??learnMap?.[base]):(s98?.rows[id]?.[1]??s98?.rows[base]?.[1]);
+       const moveDict=pass?attacks:skills;
+       for(let j=0;j<(arr?.length||0);j+=2){
          const lv=arr[j],ix=arr[j+1],mv=moveDict[ix];
          if(!mv||!mv[1])continue;
          if(mv[2].includes(qNorm)||mv[0].includes(qNorm)){
@@ -8755,7 +9294,7 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
      return {ok:false,kind:'',hint:''};
    }
    const helper={hasMoves:!!mvList,hasEvo:!!D?.evo?.from,rootOf,famOrder:id=>famOrderMap.get(+id)||(+id*100),famMembers,matchMove,matchMon};
-   searchCache679.set(sp,helper);
+   searchCache679.set(sp,{moves:D?.moves,skills:s98,helper});
    return helper;
  }
  // Totals are static for a given roster, evolution table and set of open regions.
@@ -8938,7 +9477,7 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
      if(!m||m.lent||m.borrowed||String(m.u).startsWith('f:')||!(m.s||m.shiny))continue;
      const id=+m.i,info=sp[id];
      if(!info||id===132||info.L||info.x||info.m)continue;
-     const bId=baseOf(id),tier=tiersMap[bId];
+     const bId=baseOf(id),tier=P.marketTier736(bId,tiersMap,snap.client640);
      if(!Number.isInteger(tier)||tier<0||tier>2)continue;
      const gKey=goalMode==='fam1'?('fam:'+helper.rootOf(id)):('id:'+id);
      let list=byGroup.get(gKey);
@@ -8961,7 +9500,7 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
      const keepMin=goalMode==='fam1'?1:goalMode==='live2'?(ev?.slotCap||2):1;
      const extras=ordered.slice(keepMin).filter(m=>!isProtected(m));
      for(const m of extras){
-       const id=+m.i,bId=baseOf(id),tier=Math.min(2,tiersMap[bId]);
+       const id=+m.i,bId=baseOf(id),tier=Math.min(2,P.marketTier736(bId,tiersMap,snap.client640));
        const iv=Number.isFinite(+m.iv)?Math.max(0,Math.min(1,+m.iv)):0.5;
        const rawScore=P.shinyScore563(bId,now);
        const effScore=rawScore*(0.9+0.2*iv);
@@ -8993,7 +9532,7 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
    for(let id=1;id<=721;id++){
      const info=sp[id];
      if(!info||id===132||info.L||info.x)continue;
-     const tier=tiersMap[id];
+     const tier=P.marketTier736(id,tiersMap,snap.client640);
      if(!Number.isInteger(tier)||tier<0||tier>2)continue;
      const reg=regOf(id);
      if(!living.reached(id)||tReg&&reg!==tReg||tQ&&!info.n.toLowerCase().normalize('NFKC').includes(tQ)&&String(id)!==tQ)continue;
@@ -9031,7 +9570,7 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
        walk(kids);
        let bestUp=null,worstDrop=null;
        for(const cid of desc){
-         const cTier=tiersMap[cid];
+         const cTier=P.marketTier736(cid,tiersMap,snap.client640);
          if(!Number.isInteger(cTier)||cTier<0||cTier>2)continue;
          const cRaw=P.shinyScore563(cid,now),cEff=cRaw*(0.9+0.2*sel.iv);
          const cRes=matchTargets(cEff,cid,cTier);
@@ -9057,11 +9596,13 @@ Object.assign(P,{presets8,rarity8,record8,rank8,choice8,atlas8});
 // Cache only the static relationships. Space, capture settings and weather are live.
 (function(P){
 'use strict';
-const indexes=new WeakMap();
-function wildUses690(D,now=Date.now()){
+const wildIndexes690=[new WeakMap(),new WeakMap()];
+function wildUses690(D,now=Date.now(),snap){
   const S=D.species,sp=S.sp,rules=D.wild?.catch505,eg=D.endgame565;
+  const modern=snap?.client640===true,indexes=wildIndexes690[+modern];
+  const totals=globalThis.PCPCombatCore569?.statTotal735?.(S.statTotal,modern)??S.statTotal;
   let index=indexes.get(S);
-  if(!index||index.eg!==eg||index.rules!==rules){
+  if(!index||index.eg!==eg||index.rules!==rules||index.totals!==totals){
     const teams=new Map(),forms=new Set(),mega=new Set();
     for(const ids of Object.values(rules?.mega||{}))for(const id of ids)mega.add(+id);
     for(const [id,base] of S.forms||S.shinyForms251||[])if(!mega.has(id)&&id<90000)forms.add(base);
@@ -9072,7 +9613,7 @@ function wildUses690(D,now=Date.now()){
         teams.get(id).add(label);
       }
     }
-    index={eg,rules,teams,forms,paths:new Map()};indexes.set(S,index);
+    index={eg,rules,teams,forms,totals,paths:new Map()};indexes.set(S,index);
   }
   const climate=P.shinyLast563(now);
   if(index.climate!==climate){index.values=new Map();index.climate=climate}
@@ -9089,7 +9630,7 @@ function wildUses690(D,now=Date.now()){
       }
       const targets=[...children,...megas].filter(i=>index.teams.has(i));
       const grad=targets.includes(id)?id:targets.sort((a,b)=>index.teams.get(b).size-index.teams.get(a).size)[0];
-      const power=i=>S.statTotal?.[i]||0;
+      const power=i=>totals?.[i]||0;
       // A different evolution branch's stats do not describe the team member.
       const strong=megas.has(grad)?[...children].find(i=>rules.mega[i]?.includes(grad)):
         grad||[...children].sort((a,b)=>power(b)-power(a))[0];
@@ -9122,7 +9663,7 @@ function wildPicks690(s,D,q,rows,opt={}){
   const reserved=new Set(bookings.map(x=>x.at)),planned=new Set(bookings.filter(x=>!x.normal506&&!x.candy561).map(x=>x.formId||x.id));
   const idx=opt.shIdx||P.wildShinyIndex(s),family=P.wildFamily102(D.wild,D.species,D.evo);
   let covered;
-  const use=wildUses690(D,now),best=P.encounterBest(D.wild,s.story.unlocked);
+  const use=wildUses690(D,now,s),best=P.encounterBest(D.wild,s.story.unlocked);
   const rewind=+(s.rst?.battleKind==='wild'&&s.rst?.battleWk===s.wildN-1);
   const compare=(a,b)=>{
     for(let i=0;i<a.rank.length;i++)if(a.rank[i]!==b.rank[i])return a.rank[i]-b.rank[i];
@@ -9232,10 +9773,15 @@ function nearAt690(s,D,q,now,{R,regs,buff,registered,shIdx,shot,forecast,at,left
 }
 Object.assign(P,{wildUses690,wildPicks690,nearWild690});
 })(typeof window!=='undefined'?window.PCP:globalThis.PCP);
+globalThis.PCP.skillsFor736=function(modern){
+  const P=globalThis.PCP,table=P.skills98;
+  if(typeof modern!=='boolean')modern=P.client640?.()??globalThis.PCC?.is640?.()??false;
+  return modern?globalThis.PCPCombatCore569?.skillData736?.(table)??table:table;
+};
 // Expand a static default only for the open card or the current lineup.
-globalThis.PCP.plan98=function(m){
+globalThis.PCP.plan98=function(m,modern){
   if(!m)return null;
-  const table=globalThis.PCP.skills98,entry=table.rows[m.i];
+  const table=globalThis.PCP.skillsFor736(modern),entry=table.rows[m.i];
   if(!entry)return null;
   const [name,learn,initial]=entry,seen=new Map(),lv=Math.min(100,+m.l||1);
   const off=table.enabled.includes(+m.i)?initial:[];
@@ -9249,7 +9795,9 @@ globalThis.PCP.plan98=function(m){
   for(let j=0;j<learn.length;j+=2){
     if(learn[j]>lv)continue;
     const ix=learn[j+1],[key,label]=table.dict[ix];
-    const optional=spare.includes(ix)?'可关':rare.includes(ix)?'备用':'';
+    // A full-HP comparison cannot justify disabling a conditional attack.
+    const conditional=table.client640&&globalThis.PCPCombatCore569.dynamic736(key);
+    const optional=conditional?'':spare.includes(ix)?'可关':rare.includes(ix)?'备用':'';
     const enable=override?!override.includes(key):!off.includes(ix);
     seen.set(key,{key,name:label||key,enable,optional});
   }

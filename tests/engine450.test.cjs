@@ -1,5 +1,6 @@
 'use strict';
-// Run from any directory with node tests/engine450.test.cjs (requires b85c40c).
+// Use --640 for the new rules. --historical keeps the original 4.x comparison
+// available, including its older signature powers and speed tie handling.
 const assert = require('node:assert/strict');
 const {execFileSync} = require('node:child_process');
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
@@ -11,10 +12,17 @@ require('../chrome/cf.js');
 function engine(ref) {
   const ctx = vm.createContext(vm.constants.DONT_CONTEXTIFY);
   function load(file) {
-    const source = ref
+    let source = ref
       ? execFileSync('git', ['show', ref + ':chrome/' + file],
-          {cwd: root, encoding: 'utf8', maxBuffer: 8 << 20})
+          {cwd: root, encoding: 'utf8', maxBuffer: 8 << 20, windowsHide: true})
       : fs.readFileSync(path.join(root, 'chrome', file), 'utf8');
+    // Game.setDice only accepts the exact function it registered. Observe
+    // each value inside that function so it never falls back to Math.random.
+    if (file === 'candy-engine.js') {
+      const token = '(_a>>>0)/4294967296};return r.add(ha),ha}';
+      assert.equal(source.split(token).length, 2);
+      source = source.replace(token, 'self.draw450(h,(_a>>>0)/4294967296)};return r.add(ha),ha}');
+    }
     vm.runInContext(source, ctx, {filename: file});
   }
   Object.assign(ctx, {self: ctx, onmessage: null, postMessage() {}, CustomEvent,
@@ -23,6 +31,10 @@ function engine(ref) {
   const {Game, Adventure} = vm.runInContext('giantEngine', ctx);
   const {awayDice, curHp} = Game, {step} = Adventure;
   let rows, offset, row;
+  ctx.draw450 = (seed, value) => {
+    row.draws.push(seed > 30000, value);
+    return value;
+  };
   // Preserve native 32-trial batches. Shift both streams equally across batches.
   Game.awayDice = function(seed) {
     const ambient = seed > 30000;
@@ -31,12 +43,7 @@ function engine(ref) {
       row = {seed: seed - 30000 + offset, draws: [], events: [], hp: 0, steps: 0};
       rows.push(row);
     } else assert.equal(seed + offset, row.seed);
-    const next = awayDice.call(this, seed + offset);
-    return () => {
-      const value = next();
-      row.draws.push(ambient, value);
-      return value;
-    };
+    return awayDice.call(this, seed + offset);
   };
   Game.curHp = function(mon) {
     row.hp++;
@@ -62,6 +69,7 @@ function engine(ref) {
     assert.equal(result.receipts.length, rows.length);
     for (const [i, r] of rows.entries()) {
       assert(r.hp > 0 && r.draws.length && r.events.includes('battleStart') && r.events.includes('towerEnd'));
+      assert(r.draws.includes(false), 'battle RNG was not installed');
       r.floor = result.floors[i];
       r.reward = result.receipts[i];
       r.events = JSON.stringify(r.events);
@@ -70,7 +78,7 @@ function engine(ref) {
   };
 }
 
-const old = engine('b85c40c'), current = engine();
+const old = engine(process.argv.includes('--historical') ? 'b85c40c' : '41fe10ed'), current = engine();
 const scenarios = [
   ['dragon', [483,483,716,132,382,471], true, false],
   ['electric', [483,716,382,471,132,483], true, true],
@@ -80,7 +88,7 @@ const scenarios = [
   const mons = ids.map((i,j) => ({u:'mock-'+j, i, l:96, r:4, s:j%2, w:'box',
     taste:{up:{spa:j+2}, h:'atk'}, b:ban && !j ? ['roar-of-time'] : []}));
   assert(PCF.legal(mons));
-  const snap = {seed:{id:7,since:1}, autoSwitch, story:{chapter:100,unlocked:101,badges:[]}};
+  const snap = {seed:{id:7,since:1}, client640:process.argv.includes('--640'), autoSwitch, story:{chapter:100,unlocked:101,badges:[]}};
   return PCF.experiment414(snap, mons, '2026-12-24', type, 32);
 });
 

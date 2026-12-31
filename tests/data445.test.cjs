@@ -63,8 +63,8 @@ invalid(reward.kids[1],0,999999,/rewards.json kids/);
 invalid(live.raids.find(r=>r.mega===70181),'power',1.138,/calc.js raid 70181/);
 invalid(live,'raids',live.raids.slice(1),/live.json raids count/);
 for(const engine of ['giant-engine.js','candy-engine.js']){
-  changed(engine,'power:.896,hp:7.4','power:1.138,hp:7.56',/MegaChapters/);
-  changed(engine,'power:.896,hp:7.4','power:(globalThis.__data445=1),hp:7.4',SyntaxError);
+  changed(engine,'power:.82,hp:7.4','power:1.138,hp:7.56',/MegaChapters/);
+  changed(engine,'power:.82,hp:7.4','power:(globalThis.__data445=1),hp:7.4',SyntaxError);
   assert.equal(globalThis.__data445,undefined);
 }
 changed('style.css','--bg:#12141c','--bg:invalid',/style.css --bg/);

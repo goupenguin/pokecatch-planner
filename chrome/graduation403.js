@@ -4,7 +4,11 @@
 const key=m=>m.i+':'+Number(!!m.s), tag=m=>String(m.u), sum=a=>a.reduce((s,x)=>s+x,0),
   mean=a=>sum(a)/Math.max(1,a.length),uniq=a=>[...new Set(a)],
   item={atk:'taste-spicy',spa:'taste-dry',spe:'taste-sweet',def:'taste-sour',spd:'taste-bitter'};
-const compact=m=>({i:m.i,s:+!!m.s,u:m.u,l:m.l,r:m.r,w:m.w});
+function compact(m){
+  const row={i:m.i,s:+!!m.s,u:m.u,l:m.l,r:m.r,w:m.w};
+  if(m.pickType735)row.pickType735=true;
+  return row;
+}
 const TASTE_FULL=25-1e-6,TASTE_FED=9.5;
 const qualified=(m,k)=>m?.l>=100&&m?.r>=5&&+(m?.taste?.up?.[k]||0)>=TASTE_FULL;
 // Detect player-invested taste (> initial free 9.0377 roll) on another stat.
@@ -19,18 +23,19 @@ function otherTaste564(m,plus){
   }
   return best;
 }
-function target(m,k,h){
+function target(m,k,h,snap){
   const down=m.taste?.h==='spe'&&k!=='spe'?'spe':h||(k==='atk'?'spa':'atk');
-  return {...m,l:100,r:5,taste:{h:down,up:{[k]:25},sw:{},n:25},plus:k,minus:down};
+  const full={...m,l:100,r:5,taste:{h:down,up:{[k]:25},sw:{},n:25},plus:k,minus:down};
+  return snap?.client640?G.PCF.promoted736(snap,full):full;
 }
 const metric=m=>m.l+101*(m.r||0);
 // Planning includes the announced Primal Groudon rotation (2026-12-29).
 // The expanded pool is for simulated builds only, never evidence of ownership.
 const raidMegas610=new Set([71501,71502,73801,73811,73821,73831,73841,77191]);
-function open408(m,whole,includeAllMega=false){
+function open408(m,whole,includeAllMega=false,snap){
   const src=whole.mons[m.i];
   if(!src||src.unconfirmed)return false;
-  if(m.s&&(src.noShiny||m.i===493||m.i>=49301&&m.i<=49317))return false;
+  if(m.s&&(src.noShiny||!snap?.client640&&(m.i===493||m.i>=49301&&m.i<=49317)))return false;
   return src.src!=='mega-raid'||m.i===73801||m.i===73821||m.i===73831||
     (includeAllMega===true&&raidMegas610.has(m.i));
 }
@@ -49,15 +54,15 @@ function endgameIndex565(D){
   }
   return m;
 }
-function collect(entries,whole,valid=()=>true,includeFuture=false,tastes565=null,includeAllMega=false){
+function collect(entries,whole,valid=()=>true,includeFuture=false,tastes565=null,includeAllMega=false,snap){
   const out=[],seen=new Set();
   for(const [i,k,p,h] of entries){
     const src=whole.mons[i];if(!src||src.unconfirmed&&!includeFuture)continue;
     const canon=tastes565?.[i];
     const pk=canon?canon[0]:k,ph=canon?canon[1]:h;
     for(const s of src.noShiny?[0]:[1,0]){
-      const m=target({i:+i,s,u:'ref:'+i+':'+s,w:'box'},pk,ph);
-      const open=open408(m,whole,includeAllMega);
+      const m=target({i:+i,s,u:'ref:'+i+':'+s,w:'box'},pk,ph,snap);
+      const open=open408(m,whole,includeAllMega,snap);
       if(!includeFuture&&!open||!valid(m)||seen.has(key(m)))continue;
       if(!open)m.future=true;
       seen.add(key(m));out.push(m);
@@ -90,7 +95,8 @@ function owned(snap,allowed){
   const byKey=new Map(),available=[],byId=new Map();
   for(const m of snap.mons||[]){
     if(!m||m.u==null||String(m.u).startsWith('f:'))continue;
-    const can=allowed(m),k=key(m),v=(can?1e5:0)+metric(m)+Math.max(0,...Object.values(m.taste?.up||{}))/30;
+    // Keep the whole battle pool, but prefer a trainable copy of the same form.
+    const can=allowed(m),k=key(m),v=(can?1e5:0)+(m.pickType735?0:metric(m)+Math.max(0,...Object.values(m.taste?.up||{}))/30);
     if(!byKey.has(k)||byKey.get(k).v<v)byKey.set(k,{v,m,can});
     if(can){byId.set(tag(m),m);available.push(m)}
   }
@@ -165,10 +171,10 @@ function buildCost406(snap,C,D){
 }
 function describe(ref,own,whole,snap){
   const x=own.byKey.get(key(ref)),now=x?.m;
-  const full=now?target(now,ref.plus,ref.minus):ref;
+  const full=now?target(now,ref.plus,ref.minus,snap):ref;
   const bw=busyWhere678(now);
   const busyBackAt=bw&&/^under\d+$/.test(bw)?(snap?.under?.slots?.[+bw.slice(5)]?.end||null):null;
-  return {key:key(ref),ref,now,full,can:!!x?.can,busyWhere:bw,busyBackAt,ready:qualified(now,ref.plus),where:whole.mons[ref.i]?.where||''};
+  return {key:key(ref),ref,now,full,can:!!x?.can&&!now?.pickType735,busyWhere:bw,busyBackAt,ready:qualified(now,ref.plus),where:whole.mons[ref.i]?.where||''};
 }
 function brief(x,egIdx=null){
   const otherTaste=x.now?otherTaste564(x.now,x.full.plus):null;
@@ -219,7 +225,7 @@ function permutations(team,visit){
 let lastBloc600;
 function blocReplay600(job,D,B){
   const {snap,day,boss,taste,used=0,left=1}=job;
-  const frame=JSON.stringify([snap.seed,day,boss,taste,used,left,job.ver,job.version,D.meta?.game?.version,
+  const frame=JSON.stringify([snap.seed,snap.client640,snap.god736?.mastered,day,boss,taste,used,left,job.ver,job.version,D.meta?.game?.version,
     snap.bossNight,snap.bossWeather,snap.dexShiny,D.bloc.cfg,D.bloc.bosses[boss],B.steps(taste)]);
   if(lastBloc600?.frame!==frame||lastBloc600.units.size>=4096||lastBloc600.data!==D.bloc||lastBloc600.moves!==D.moves||
      lastBloc600.battles!==D.bloc._bmv||lastBloc600.plan!==B.plan)
@@ -478,12 +484,12 @@ function bloc(job,D){
   const {snap,boss,taste,day,left=1,used=0}=job,{PCB:B,PCC:C}=G;
   const entries=D.shortlist403.bloc[boss],byDamage=new Map(entries.map(([i,k,s])=>[i,s]));
   const egIdx=endgameIndex565(D),tastes565=D.endgame565?.tastes||null;
-  const all=collect(entries,D.whole403,m=>!!D.bloc.sp[m.i]&&!!D.moves.learn[m.i],job.includeFuture,tastes565);
+  const all=collect(entries,D.whole403,m=>!!D.bloc.sp[m.i]&&!!D.moves.learn[m.i],job.includeFuture,tastes565,false,snap);
   const spec={day,boss,taste};
   if(!all.length||!day||!taste)throw Error('missing-day');
   const rank=m=>(byDamage.get(m.i)||0)*(m.s?1.2:1),sort=(a,b)=>rank(b)-rank(a);
   const refPool=all.slice().sort(sort);
-  const refKey=boss+'|'+taste+'|'+Number(!!job.includeFuture)+'|'+Number(!!job.deep)+'|'+all.length+'|'+(tastes565?'eg':'sl');
+  const refKey=(snap.client640?'640:'+(snap.god736?.mastered||[]).join()+':':'')+boss+'|'+taste+'|'+Number(!!job.includeFuture)+'|'+Number(!!job.deep)+'|'+all.length+'|'+(tastes565?'eg':'sl');
   let cachedRef=worldRef564.get(refKey),worldCount=0;
   if(!cachedRef){
     const world=blocArena({B,day:spec,shb:()=>.2,world:true,samples:job.deep?12:2});
@@ -497,27 +503,27 @@ function bloc(job,D){
   const {ref,win}=cachedRef;
   const own=owned(snap,m=>B.available453(m)&&!!D.bloc.sp[m.i]);
   const ctx=C.shinyCtx(snap),shb=m=>ctx.bonus(m)||0;
-  const board=ref.team.slice().sort(sort).map(m=>describe(m,own,D.whole403));
+  const board=ref.team.slice().sort(sort).map(m=>describe(m,own,D.whole403,snap));
   const usedKeys=new Set(board.map(x=>x.key));
-  const extras=refPool.filter(m=>!usedKeys.has(key(m))).map(m=>describe(m,own,D.whole403));
+  const extras=refPool.filter(m=>!usedKeys.has(key(m))).map(m=>describe(m,own,D.whole403,snap));
   const knownKeys=new Set([...usedKeys,...extras.map(x=>x.key)]);
   const foeTypes=D.bloc.bosses?.[boss]?.t||[],wantKeys=new Set(job.picks||[]);
   const minBlocDmg=entries.length?Math.min(...entries.map(e=>e[2]))*0.85:0;
   const extraOpen=[];
   for(const [k,info] of own.byKey){
-    if(knownKeys.has(k)||!open408(info.m,D.whole403)||!D.bloc.sp[info.m.i]||!D.moves.learn[info.m.i])continue;
+    if(knownKeys.has(k)||!open408(info.m,D.whole403,false,snap)||!D.bloc.sp[info.m.i]||!D.moves.learn[info.m.i])continue;
     if(!wantKeys.has(k)&&(!info.can||!(info.m.i>1000||job.deep)))continue;
     const cat=B.pick(info.m.i,100,[],foeTypes)?.cat==='spec'?'spa':'atk';
-    extraOpen.push(target({i:+info.m.i,s:+!!info.m.s,u:'ref:'+info.m.i+':'+Number(!!info.m.s),w:'box'},cat));
+    extraOpen.push(target({i:+info.m.i,s:+!!info.m.s,u:'ref:'+info.m.i+':'+Number(!!info.m.s),w:'box'},cat,undefined,snap));
     knownKeys.add(k);
   }
   for(const k of wantKeys){
     if(knownKeys.has(k))continue;
     const [iStr,sStr]=String(k).split(':'),id=+iStr,s=+sStr;
     if(!D.bloc.sp[id]||!D.moves.learn[id])continue;
-    const probe=target({i:id,s,u:'ref:'+id+':'+s,w:'box'},B.pick(id,100,[],foeTypes)?.cat==='spec'?'spa':'atk');
-    if(!job.includeFuture&&!open408(probe,D.whole403))continue;
-    if(!open408(probe,D.whole403))probe.future=true;
+    const probe=target({i:id,s,u:'ref:'+id+':'+s,w:'box'},B.pick(id,100,[],foeTypes)?.cat==='spec'?'spa':'atk',undefined,snap);
+    if(!job.includeFuture&&!open408(probe,D.whole403,false,snap))continue;
+    if(!open408(probe,D.whole403,false,snap))probe.future=true;
     extraOpen.push(probe);knownKeys.add(k);
   }
   if(extraOpen.length){
@@ -530,16 +536,17 @@ function bloc(job,D){
       kept.push(m);
     }
     kept.sort(sort);
-    for(const m of kept){refPool.push(m);extras.push(describe(m,own,D.whole403))}
+    for(const m of kept){refPool.push(m);extras.push(describe(m,own,D.whole403,snap))}
   }
   const allRows=[...board,...extras],rowMap=new Map(allRows.map(x=>[x.key,x]));
-  const todayPool=B.best(boss,taste,own.available,shb,{rankOnly:true})||[];
+  const box689=job.box689===snap?snap:null;
+  const todayPool=B.best(boss,taste,own.available,shb,{rankOnly:true,box689})||[];
   const prior=(snap.eventTeams?.bloc||[]).map(u=>own.byId.get(String(u))).filter(Boolean);
   const fast=(job.team||[]).map(u=>own.byId.get(String(u))).filter(Boolean);
   const fastValid=fast.length===10&&B.legal(fast)?fast:null;
   const a=blocArena({B,day:spec,shb,used,left:Math.max(1,left),replay:blocReplay600(job,D,B)});
   const primary=uniq([...todayPool.slice(0,36),...prior,...(fastValid||[])]);
-  const best0=left&&!fastValid?B.best(boss,taste,primary,shb,{today:day,attempt:used+1,cand:10}):null;
+  const best0=left&&!fastValid?B.best(boss,taste,primary,shb,{today:day,attempt:used+1,cand:10,box689}):null;
   const start=sortResult([a.evaluate(prior),fastValid&&a.evaluate(fastValid),a.evaluate(best0?.team)].filter(Boolean))[0];
   let base=a.search(primary,start,[],{rounds:1,width:12});
   const sources=board.map(x=>brief(x,egIdx));
@@ -558,7 +565,10 @@ function bloc(job,D){
     return {val,missing};
   }
   const trials=new Map();
-  const controls=allRows.filter(x=>x.can&&!x.ready&&!x.ref.future).sort((x,y)=>sort(x.ref,y.ref)).slice(0,10);
+  // A future reference team can reorder equal damage rows. Keep live training
+  // trials in the same order, since each successful trial can improve base.
+  const controls=allRows.filter(x=>x.can&&!x.ready&&!x.ref.future)
+    .sort((x,y)=>sort(x.ref,y.ref)||x.ref.i-y.ref.i||Number(!!y.ref.s)-Number(!!x.ref.s)).slice(0,10);
   for(const x of controls){
     const r=test([x]);trials.set(x.key,r);
     if(r.val){
@@ -930,7 +940,7 @@ function candy(job,D){
   const {PCF:F,PCC:C}=G,{snap,day,arg:type,left}=job;
   if(!F.TYPES.includes(type)||!day)throw Error('missing-day');
   const entries=D.shortlist403.candy[type],egIdx=endgameIndex565(D),tastes565=D.endgame565?.tastes||null;
-  const worldPool=collect(entries,D.whole403,F.supports140,job.includeFuture,tastes565);
+  const worldPool=collect(entries,D.whole403,F.supports140,job.includeFuture,tastes565,false,snap);
   const weights=new Map(entries.map(([id,k,s])=>[id,s]));
   const rank=m=>(weights.get(m.i)||0)*(m.s?1:.79);
   worldPool.sort((a,b)=>rank(b)-rank(a));
@@ -968,7 +978,7 @@ function candy(job,D){
     let best=null,bestScore=-1;
     for(const k of ['atk','spa','spe']){
       const down=k==='spe'?(stats[1]>=stats[3]?'spa':'atk'):(k==='atk'?'spa':'atk');
-      const m=target({i:id,s,u:'ref:'+id+':'+s,w:'box'},k,down);
+      const m=target({i:id,s,u:'ref:'+id+':'+s,w:'box'},k,down,snap);
       const sc=F.trainingScore(m,type,shb,maxDex,89);
       if(sc>bestScore){bestScore=sc;best=m}
     }
@@ -980,7 +990,7 @@ function candy(job,D){
   const extraOpen=[];
   if(!reused){
     for(const [k,info] of own.byKey){
-      if(knownKeys.has(k)||!open408(info.m,D.whole403))continue;
+      if(knownKeys.has(k)||!open408(info.m,D.whole403,false,snap))continue;
       if(!wantKeys.has(k)&&(!info.can||!(info.m.i>1000||job.deep)))continue;
       const m=buildOpen557(+info.m.i,+!!info.m.s,wantKeys.has(k));
       if(m){extraOpen.push(m);knownKeys.add(k)}
@@ -989,8 +999,8 @@ function candy(job,D){
   for(const k of wantKeys){
     if(knownKeys.has(k))continue;
     const [iStr,sStr]=String(k).split(':'),m=buildOpen557(+iStr,+sStr,true);
-    if(!m||!job.includeFuture&&!open408(m,D.whole403))continue;
-    if(!open408(m,D.whole403))m.future=true;
+    if(!m||!job.includeFuture&&!open408(m,D.whole403,false,snap))continue;
+    if(!open408(m,D.whole403,false,snap))m.future=true;
     extraOpen.push(m);knownKeys.add(k);
   }
   if(extraOpen.length){
@@ -1121,7 +1131,7 @@ function candy(job,D){
   const wall679=wb679?{foes:wb679.wallFoes.slice(0,3).map(x=>x.id),range:wb679.floorsRange,breakers:wb679.breakers.map(tag)}:null;
   let slate654=job.slate654;
   if(!slate654&&graduation654){
-    const quick=F.best(own.available,type,shb,{maxDex,today:day,last:snap.candy?.last});
+    const quick=F.best(own.available,type,shb,{maxDex,today:day,last:snap.candy?.last,owner:snap.seed&&[snap.seed.id,snap.seed.since]});
     const table=(D['candy-best']||D.candyBest)?.[maxDex]?.[type]?.obtainable;
     if(quick?.team?.length===6)slate654=F.shortlist314(snap,{type,maxDex,team:quick.team,top314:quick.top.map(x=>x.u),specialists678:quick.specialists678,wall679:quick.wall679||wall679},table,day,graduation654,job.held);
   }
@@ -1179,14 +1189,14 @@ function roadSearch441(job,D){
   const held=new Set((job.held||[]).map(String)),ctx=C.shinyCtx(snap),shb=m=>ctx.bonus(m)||0;
   const available=candy?snap.mons.filter(m=>F.available141(m)&&!held.has(tag(m))):B.pool(snap.mons);
   const live=new Map(available.map(m=>[tag(m),m])),current=u=>live.get(String(u));
-  const refs=collect(D.shortlist403[job.kind][arg],D.whole403,candy?F.supports140:m=>!!D.bloc.sp[m.i]&&!!D.moves.learn[m.i],false,D.endgame565?.tastes||null);
+  const refs=collect(D.shortlist403[job.kind][arg],D.whole403,candy?F.supports140:m=>!!D.bloc.sp[m.i]&&!!D.moves.learn[m.i],false,D.endgame565?.tastes||null,false,snap);
   const builds=new Map(refs.map(m=>[key(m),m]));
   function resolve(x){
     const m=current(x.u);
-    if(!m||key(m)!==x.key)return null;
-    const b=builds.get(x.key)||(open408(m,D.whole403)&&(candy?F.supports140(m):!!D.bloc.sp[m.i]&&!!D.moves.learn[m.i])&&x.plus?target({i:m.i,s:+!!m.s,u:'ref:'+m.i+':'+Number(!!m.s),w:'box'},x.plus,x.minus):null);
+    if(!m||m.pickType735||key(m)!==x.key)return null;
+    const b=builds.get(x.key)||(open408(m,D.whole403,false,snap)&&(candy?F.supports140(m):!!D.bloc.sp[m.i]&&!!D.moves.learn[m.i])&&x.plus?target({i:m.i,s:+!!m.s,u:'ref:'+m.i+':'+Number(!!m.s),w:'box'},x.plus,x.minus,snap):null);
     if(!b||qualified(m,b.plus)||x.plus!==b.plus||x.minus!==b.minus)return null;
-    return target(m,b.plus,b.minus);
+    return target(m,b.plus,b.minus,snap);
   }
   const done=q.done.map(resolve),initial=q.team.map(current);
   if(!left||initial.length!==capacity||initial.some(x=>!x)||!engine.legal(initial)||

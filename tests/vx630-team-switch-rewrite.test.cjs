@@ -38,9 +38,9 @@ async function exercise(){
     offerSave:noop,swallow588:(_,e)=>{throw e},rawSave:()=>null,undergroundSnap106:s=>s,
     saveSnapshot:{mons:own.map(u=>({u,w:'box'}))},openEventPicker:async()=>picker,
     friendCard472:t=>t&&{u:t.dataset.uid,tier:1},sameFriend472:(a,b)=>a.u===b?.u,
-    PCP:{ugOwner:window.PCP.ugOwner,syncedEventSlots560,slim:s=>s,ugRoster:()=>({canPick:()=>true,reason:()=>false,valid:()=>true}),
+    PCP:{...window.PCP,syncedEventSlots560,slim:s=>s,ugRoster:()=>({canPick:()=>true,reason:()=>false,valid:()=>true}),
       ugResolveSlots:()=>({active:new Set()}),inputHash:u=>u,ugLendSave440:()=>({copies:Object.fromEntries(local)})},
-    PCC:{isZoneBoss671:window.PCC.isZoneBoss671,bossRegion670:window.PCC.bossRegion670,BOSSRULE:{},teamLegal:ms=>new Set(ms.map(m=>m.u)).size===ms.length}
+    PCC:{...window.PCC,teamLegal:ms=>new Set(ms.map(m=>m.u)).size===ms.length}
   });
   for(const btn of document.querySelectorAll('[data-tab]'))btn.onclick=()=>{
     for(const b of document.querySelectorAll('[data-tab]'))b.classList.toggle('on',b===btn);

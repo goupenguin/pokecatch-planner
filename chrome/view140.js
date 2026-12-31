@@ -38,6 +38,7 @@ function tradeLedgerView590(snap,data,now){
   if(!t||!Array.isArray(t.offers)||typeof G.PCP?.tradeLedger107!=='function')return null;
   try{
     return G.PCP.tradeLedger107({
+      client640:snap.client640===true,
       adv:{badges:snap.story?.badges},worldDay:{d:t.day,ns:t.used},worldReset1912:Array.isArray(t.used),
       worldOuts:t.offers.map(o=>({mon:{id:o.id},day:o.day,expires:o.expires,status:o.status,
         sending:o.sending,settled:o.settled,accepted:o.accepted,cancelled:o.cancelled,rejected:o.rejected}))
@@ -370,7 +371,7 @@ function request(kind,snap,info,allowReceipt=false){
   const day=PCP.ugDate(),p=snap.program8?.day===day?snap.program8:{};
   const d=info?.[kind]?.day===day?info[kind]:null;
   const b=d?.boss?d:p.bloc,ev=kind==='tower'?{left:1,used:0}:PCP.eventDaily(snap,kind);
-  const arg=kind==='tower'?PCT.weekKey(snap.lastTick||Date.now()):kind==='candy'?d?.type||p.candy:b?.boss;
+  const arg=kind==='tower'?PCT.weekKey():kind==='candy'?d?.type||p.candy:b?.boss;
   const taste=kind==='bloc'?(b?.taste||(p.bloc?.boss===arg?p.bloc?.taste:null)):null;
   if(kind==='tower'&&!snap.tower?.bestWeek&&!snap.tower?.runFloor&&!(snap.story?.unlocked>47)&&!snap.story?.badges?.includes('Maître Hoenn'))return '对战塔尚未解锁。';
   if(kind==='candy'&&snap.candy?.run)return '挑战进行中，结束后再比较下一趟。';
@@ -419,9 +420,17 @@ async function progress150(host,snap){
 }
 
 
+function pendingTypes735(s){
+  let pending=null;
+  for(const m of s.god736?.faces||[])if(m.pickType735)(pending??=[]).push(m.u);
+  return pending;
+}
 function sampleKey635(s,job){
   const owner=PCP.ugOwner(s);
-  return JSON.stringify(['v418',owner,'tower',null,[job.day,job.arg,job.taste,job.used,job.bay,job.start,job.b,job.team,job.goal,job.choices,null,
+  // Choosing Normal changes eligibility without changing combat stats or ID.
+  // Use the indexed forms so a training refresh need not scan the box again.
+  const pending=pendingTypes735(s);
+  return JSON.stringify(['v418',owner,'tower',pending,[job.day,job.arg,job.taste,job.used,job.bay,job.start,job.b,job.team,job.goal,job.choices,null,
     ['goal640',PCT.signature(job.snap),job.snap.under?.gems,!!job.quick,s.tower?.bestWeek,s.tower?.bestFloor,s.tower?.paid]]]);
 }
 const towerKey577=(s,job)=>sampleKey635(s,job)+'|'+job.target635;
@@ -465,7 +474,9 @@ function controller(makeWorker,url,name,portrait){
       lastSamples635={key:job.sampleKey635,res};
     const by=new Map(job.snap.mons.map(x=>[String(x.u),x]));
     const old=res.members||[],changed=old.some(m=>{
-      const x=by.get(String(m.u));return !x||x.i!==m.i||x.l!==m.l||x.r!==m.r||x.w!==m.w||!!x.s!==!!m.s||m.t304!==undefined&&m.t304!==JSON.stringify(x.taste||null);
+      const x=by.get(String(m.u));return !x||x.i!==m.i||x.l!==m.l||x.r!==m.r||
+        (x.w!==m.w&&(job.kind!=='tower'||PCT.place739(x.w)!==PCT.place739(m.w)))||
+        !!x.s!==!!m.s||m.t304!==undefined&&m.t304!==JSON.stringify(x.taste||null);
     });
     if(!changed&&job.kind==='tower'&&res.kind==='tower')towerGoals642(job,res,by);
     if(summary&&job.kind===origin){
@@ -544,17 +555,18 @@ function controller(makeWorker,url,name,portrait){
     }
     graduate?.stop();
     if(active==='tower'&&typeof job!=='string'&&!full){
-      const max=PCT.pool(s).filter(x=>x.l===100);
-      if(max.length){job.snap={...s,mons:max};job.quick=true}
+      const max=PCT.quick736(s);
+      if(max){job.snap=max;job.quick=true}
     }
     if(active==='tower'&&typeof job!=='string')job.reserve635=ctx.reserve635;
     const next=active==='tower'&&typeof job!=='string'?towerKey577(s,job):JSON.stringify(['v304',owner,active,active==='bloc'||active==='candy'?[s.mons.map(m=>[m.u,m.i,m.r,m.l,m.s,m.w,m.taste,m.b]),s.under?.gems,s.dexShiny,s.eventTeams?.[active],job.used]:null,typeof job==='string'?job:[job.day,job.arg,job.taste,
-      active==='candy'?['gain311',job.held,s.under?.slots?.map(x=>x?.mons),s.mons.filter(m=>m.protected||m.link89||m.w&&m.w!=='box').map(m=>m.u),s.dexShiny,s.story?.unlocked]:job.used,job.bay,job.start,job.b,job.team,job.goal,job.choices,active==='under'?s.mons.map(m=>m.u):null,null]]);
+      active==='candy'?['gain311',job.held,s.under?.slots?.map(x=>x?.mons),s.mons.filter(m=>m.protected||m.link89||m.w&&m.w!=='box').map(m=>m.u),s.dexShiny,s.story?.unlocked]:job.used,job.bay,job.start,job.b,job.team,job.goal,job.choices,active==='under'?s.mons.map(m=>m.u):null,pendingTypes735(s)]]);
     if(active==='tower'&&typeof job!=='string'){
       // Only the final key component is the goal. All combat/owner/week,
       // roster, mode, gem and reward inputs must match before reusing trials.
       job.sampleKey635=next.slice(0,next.lastIndexOf('|'));
-      const priceStamp=JSON.stringify([job.reserve635,...['s','m','xl','big'].map(k=>s.items?.['exp-candy-'+k]),s.items?.['rare-candy']]);
+      // Update occupancy and available training goals without replaying battles.
+      const priceStamp=JSON.stringify([job.reserve635,...['s','m','xl','big'].map(k=>s.items?.['exp-candy-'+k]),s.items?.['rare-candy'],s.candy?.run?.mons]);
       if(priceStamp!==costKey635&&key===next&&cache.has(next)&&!running)show(cache.get(next),job);
       costKey635=priceStamp;
     }
@@ -737,7 +749,11 @@ function goalMember642(m){
   return m?.u&&!String(m.u).startsWith('f:')?PCP.inputHash(JSON.stringify([String(m.u),m.i,!!m.s])):null;
 }
 function goalStamp642(job){
-  if(job.kind==='tower')return PCP.inputHash(towerKey577(job.snap,job));
+  if(job.kind==='tower'){
+    // A Factory entrant can fight in the tower but cannot be trained in the box.
+    const occupied=job.snap.candy?.run?.mons;
+    return PCP.inputHash(towerKey577(job.snap,job)+(occupied?.length?'|'+JSON.stringify(occupied):''));
+  }
   return G.PCGraduateView?.signature?.(job);
 }
 // Slim roster rows are immutable within one snapshot. Pickers, held members,
@@ -746,12 +762,12 @@ function matchesGoal642(job,saved){
   const s=job.snap,k=job.kind;
   const tag=JSON.stringify([job.day,job.arg,job.taste,job.used,job.left,job.held,job.target635,saved.quick,
     s.eventTeams?.[k],s.under?.slots?.map(x=>x?.mons),s.autoSwitch,s.towerSwitchAt,
-    k==='tower'?[s.tower?.bestWeek,s.tower?.bestFloor,s.tower?.paid,s.under?.gems]:PCP.eventSignature(s,k)]);
+    k==='tower'?[s.tower?.bestWeek,s.tower?.bestFloor,s.tower?.paid,s.under?.gems,s.candy?.run?.mons]:PCP.eventSignature(s,k)]);
   let entries=goalStamps642.get(s);
   if(!entries)goalStamps642.set(s,entries={});
   const prev=entries[k];
   if(prev&&prev.tag===tag&&prev.mons===s.mons)return prev.stamp===saved.stamp;
-  if(k==='tower'&&saved.quick)job={...job,snap:{...s,mons:PCT.pool(s).filter(x=>x.l===100)},quick:true};
+  if(k==='tower'&&saved.quick)job={...job,snap:PCT.quick736(s)||s,quick:true};
   const stamp=goalStamp642(job);
   entries[k]={mons:s.mons,tag,stamp};
   return !!stamp&&stamp===saved.stamp;

@@ -173,7 +173,13 @@ const gameSrc = fs.readFileSync(path.join(ROOT, 'chrome/game.js'), 'utf8');
   assert.ok(injectedStyle.textContent.includes('.bag-grid .bag-cell'), 'bag-cell content-visibility injected');
   assert.ok(injectedStyle.textContent.includes('#screen-pokedex'), 'screen-pokedex selector fixed');
   assert.ok(injectedStyle.textContent.includes('will-change:auto!important'), 'will-change stripped in lite');
-  assert.ok(!injectedStyle.textContent.includes(':has('), 'planner injected CSS must contain zero :has()');
+  // GRID697 only skips an unscored box block with no open tooltip. Compare
+  // the entire selector so a global selector grouped with it also fails.
+  const relational = injectedStyle.textContent.replace(/\/\*[\s\S]*?\*\//g, '')
+    .split(/[{}]/).filter(rule => /:has\s*\(/i.test(rule)).map(rule => rule.trim());
+  assert.deepEqual(relational, [
+    'html[data-pcp-boost579] body:not(.mon-sorting) #screen-team[data-pcp-grid697] #pc-grid:not(.vg-flat)>.vg-block:not(:has(>[data-pcp-native-score],.tip-host:is(:hover,:focus-within,.open)))'
+  ], 'only the GRID697 block may use :has()');
 
   // Scoped :has() rules rewritten including adv-side
   assert.equal(mockRules[0].selectorText, '#app[data-pcp-adv557] > .topbar');

@@ -4,6 +4,21 @@
 
 |模块|检索词|源码入口|测试入口|
 |---|---|---|---|
+|REG749|塔 跨周 联结 自动换人 饲育屋 辅助 首闪|chrome/tower.js chrome/app.js chrome/game.js chrome/core.js chrome/pichu.js|tests/reg749-tower.ui.cjs tests/reg749-pen.ui.cjs tests/reg749-pen.official.cjs tests/sw708-controls.ui.cjs QA-REL79.md|
+|BUILD749|0.6.401 客户端 辅助 退回 孵蛋|chrome/core.js chrome/game.js chrome/save-worker.js|tests/client673.cjs tests/pen734.official.cjs tests/choice735.test.cjs tests/away736.official.cjs QA-REL79.md|
+|UG739 UG745|地下 重算 逐层 地图 轮换 至尊 属性 派遣|chrome/core.js chrome/calc.js chrome/compute.js chrome/game.js chrome/app.js|tests/ug739.ui.cjs tests/ug745-target.test.cjs tests/ug745-target.ui.cjs tests/ug745-theme.official.cjs tests/ug745-floors.official.cjs QA-REL79.md|
+|ARC736 FRIEND746 SW743|阿尔宙斯 护盾 捕获 好友 首领 换队 触控|chrome/core.js chrome/calc.js chrome/worker.js chrome/game.js|tests/arc736.official.cjs tests/world736.official.cjs tests/friend746.official.cjs tests/sw743-party.ui.cjs tests/sw743-boss.ui.cjs tests/sw743-events.ui.cjs|
+|PEN741 NPC737 NPC740|饲育屋 帮手 双蛋 交换 心愿 上下架|chrome/pichu.js chrome/outcomes.js chrome/game.js|tests/pen741.official.cjs tests/npc718-native.ui.cjs tests/perf739-trade-npc.ui.cjs|
+|IDLE744 PERF739 SIZE748 UX742 REG738 HISTORY747|闲置 预计算 压缩 包体 动线 回归|chrome/idle416.js chrome/glue.js chrome/cache.js scripts/classic-build.cjs|tests/idle744.test.cjs tests/size748.test.cjs tests/ux742-tower.ui.cjs tests/life724-speed.ui.cjs QA-REL79.md|
+|NIGHT-UG689-U NIGHT-UG689-V|夜间 续算 冻结 新增 升级 糖厂 回执 重排|chrome/grad-view403.js chrome/game.js chrome/idle416.js|tests/night689.test.cjs tests/idle707-rest.test.cjs tests/idle707-input.ui.cjs QA-NIGHT-UG689-U.md|
+|NIGHT-UG689-T|糖厂 地下 次日 状态 连续血量 替补 同速 随机数 预计算|chrome/candy-engine.js chrome/candy-worker.js|tests/night689-candy.test.cjs tests/engine450.test.cjs tests/perf434.test.cjs QA-NIGHT-UG689-T.md|
+|UG689-S NIGHT-UG689-S|地下 招式 临界值 血量 口味 传输 换号|chrome/calc.js chrome/grad-view403.js chrome/evtworker.js chrome/bloc.js chrome/graduation403.js|tests/ug689-cold.test.cjs tests/night689-transport.test.cjs tests/night689.test.cjs QA-UG689-S.md|
+|LOAN740|好友撤回 借宠 团战倍率 选队 原生提示|chrome/game.js|tests/loan740.ui.cjs tests/friends472.ui.cjs tests/friendcache507.ui.cjs QA-LOAN740.md|
+|STAT735|0.6.40 宝石 升阶 选属性 阿尔宙斯 请假王 种族值|chrome/core.js chrome/calc.js chrome/combat-core569.js chrome/game.js chrome/tower.js chrome/view140.js chrome/graduation403.js|tests/stats735.test.cjs tests/gems735.test.cjs tests/choice735.test.cjs tests/gems735.ui.cjs tests/bag726.official.cjs QA-STAT735.md|
+|NIGHT-UG689-ROUTE|地下 对战塔 换日 经验 中断 进度 夜间|chrome/idle416.js chrome/game.js chrome/cache.js chrome/worker.js chrome/evtworker.js chrome/tower.js chrome/vx570-ui.js|tests/night689-route.test.cjs tests/night689-route.ui.cjs tests/night689-status.ui.cjs QA-NIGHT-UG689-ROUTE.md|
+|UG689-R|地下 产出 顺序 石板 换日 快筛 精算 性能 0.6.40|chrome/compute.js chrome/calc.js|tests/ug689-yield.test.cjs tests/ug689-grid.test.cjs tests/clock483.test.cjs QA-UG689-R.md|
+|FLOW693|PLAN693 连续 喂糖 升阶 拖队 派遣 换队 捕获 交换 心愿|chrome/game.js|tests/flow693.live.cjs tests/boss677.browser-fixture.cjs tests/boss677.chrome.cjs tests/away690.live.cjs QA-FLOW693.md|
+|WAKE693|PLAN693 提醒 跨天 换日 夏令时 冬令时 周二 冻结 重连|chrome/app.js chrome/reminders.js|tests/wake693-clock.test.cjs tests/wake693-rem.ui.cjs tests/wake693.ui.cjs QA-WAKE693.md|
 |REL78|6.5.78 夜间 饲育屋 双蛋 交换 确认 安卓|chrome/game.js chrome/pichu.js chrome/grad-view403.js chrome/idle416.js|QA-REL78.md QA-NIGHT-UG689.md QA-PEN734.md QA-TRADE733.md QA-FF682-R.md|
 |PEN734|0.6.40 饲育屋 培育屋 寄养 辅助 百变怪 双蛋 经验 果汁 领回|chrome/app.js chrome/core.js chrome/pichu.js chrome/game.js|tests/pen734.official.cjs tests/pen734.ui.cjs QA-PEN734.md|
 |NIGHT-UG689|次日 夜间 巴黎 换日 静默 糖厂 方块 低电|chrome/idle416.js chrome/grad-view403.js chrome/evtworker.js chrome/game.js chrome/core.js chrome/app.js chrome/view140.js|tests/night689.test.cjs tests/night689.ui.cjs tests/night689-script.ui.cjs tests/idle707-rest.test.cjs QA-NIGHT-UG689.md|

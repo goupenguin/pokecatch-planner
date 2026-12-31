@@ -170,7 +170,16 @@ async function compare(){
   equal(old.check(),next.check());
   await bench('cache.schedule (3 boss hits, 320 mons, 6 -> 3 key calls)',80,[old.run,next.run]);
   const start=now,posted=old.deferred();now=start;
-  equal(posted,next.deferred());now=start;
+  // Boss jobs now pass the owner to the local worker. Check both the first
+  // dispatch and the post-debounce account before comparing every other byte.
+  const expectedOwners=[{since:10,id:1},{since:10,id:3}];
+  assert.equal(posted.filter(m=>m.t==='run').length,expectedOwners.length);
+  const withOwners=posted.map(m=>{
+    if(m.t!=='run')return m;
+    assert.ok(!Object.hasOwn(m.snap,'seed'));
+    return {...m,snap:{seed:expectedOwners.shift(),...m.snap}};
+  });
+  equal(withOwners,next.deferred());now=start;
   const before=worker(true),after=worker(false),local=worker(false,false);
   const save={trainer:{id:1,since:10},adv:{chapter:1},stats:{battles:2},team:[1],updatedAt:now,
     mons:Array.from({length:320},(_,i)=>({uid:i+1,id:i+1,level:80,rank:2})),
@@ -178,7 +187,14 @@ async function compare(){
   const data={type:'save',id:1,device:'test',version:'a',pageHour221:12,raw:JSON.stringify(save)};
   async function check(){
     const a=await before(data),b=await after(data);
-    equal(a,b);return b.save.cxTries;
+    // NPC718 protects the only standing member. This fixture has exactly
+    // one party UID. Compare the full result against the revised key.
+    const oldKey=JSON.parse(a.save.tradeKey72);
+    assert.deepEqual(oldKey,[null,null,null,null,null,null,null,null,[]]);
+    const tradeKey72=JSON.stringify([...oldKey,1]);
+    assert.equal(b.save.tradeKey72,tradeKey72);
+    equal({...a,save:{...a.save,tradeKey72}},b);
+    return b.save.cxTries;
   }
   const rows=await check();assert.equal(await check(),rows);
   (await local(data)).save.cxTries[1].tries=999;
@@ -193,6 +209,6 @@ async function compare(){
   save.trainer.since=11;save.adv.zone={id:1,foe:7};save.elite[1].cxf={7:{tries:33}};
   data.raw=JSON.stringify(save);assert.equal((await check())[1].tries,33);
   delete save.adv.zone;data.raw=JSON.stringify(save);assert.equal((await check())[1].tries,22);
-  console.log('PASS 100% fixture parity vs 30c19d3: deep equality and JSON bytes, timestamp, account, game day, device, version, zone and local fallback');
+  console.log('PASS 30c19d3 with NPC718 sole UID: deep equality and JSON bytes, timestamp, account, game day, device, version, zone and local fallback');
 }
 (async()=>{await background();await compare()})().catch(e=>{console.error(e);process.exitCode=1});

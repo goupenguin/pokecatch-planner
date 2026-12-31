@@ -1,5 +1,5 @@
 'use strict';
-// Optional differential test. Supply a locally held official 0.6.313, 0.6.351 or 0.6.353 JS file.
+// Optional differential test. Supply a local hash-pinned public client.
 // No downloads, actual saves, browser profile or persisted game state.
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const {createHash}=require('node:crypto');
@@ -8,6 +8,7 @@ if(!file){console.log('SKIP #55/76 optional local official fixture');process.exi
 const raw=fs.readFileSync(file);
 const hash=createHash('sha256').update(raw).digest('hex');
 const current=require('./client673.cjs').byHash(hash);
+const modern=current?.version==='0.6.40';
 const source=raw.toString('utf8');
 let ctx={};
 function legacy(){
@@ -60,7 +61,7 @@ let gems=0,stones=0,trips=0;
 for(const chapter of [0,13,14,30,47,48,60,64,65,83,100,101]){
  const s=setup(chapter);
  assert.deepEqual(Array.from(U.gemKinds()[4]),D.top);
- const pred=PCP.rewards174(PCP.slim(s),{opened:s.under.opened.slice()},D);
+ const pred=PCP.rewards174(PCP.slim(s,{client640:modern}),{opened:s.under.opened.slice()},D);
  for(const row of pred.rows){
   s.under.geodes[row.tier]=8;
   assert.equal(row.gems.length,8);
@@ -72,7 +73,7 @@ for(const [opened,miss,owned] of [[0],[8],[9],[39],[44],[39,0],[39,8],[39,9],[39
  s.under.opened[4]=opened;s.under.geodes[4]=128;
  if(miss!=null)s.under.stoneDry=miss;
  if(owned)s.mega[owned][D.stones[0]]=[0,1];
- const pred=PCP.rewards174(PCP.slim(s),{opened:s.under.opened.slice()},D);
+ const pred=PCP.rewards174(PCP.slim(s,{client640:modern}),{opened:s.under.opened.slice()},D);
  const actual=[];
  for(let at=1;at<=128;at++){
   const reward=U.openGeode(4,true).stone;
@@ -88,20 +89,21 @@ const category=id=>id==='rare-candy'?'rare':id.startsWith('exp-candy-')?'exp':id
 const columns=['money','shards','rare','exp','geode0','geode1','geode2','geode3','geode4','fossil','plate','berry','evo'];
 for(const start of [1,...config.START_FLOORS]){
  const total=Object.fromEntries(columns.map(k=>[k,0])),mult=config.LOOT_MULT*U.bonusOf(start);
- for(let depth=start;depth<=210;depth++){
+ for(let depth=start;depth<=(modern?280:210);depth++){
   const band=U.bandOf(depth);
   total.money+=L.FIGHT[band]*mult;
   if(depth%config.GUARD_EVERY===0)total.shards+=L.GUARD_SHARDS[band]*mult;
   for(const guard of depth%config.GUARD_EVERY===0?[false,true]:[false]){
-   const pool=L.ITEMS.filter(x=>x.w[band]>0&&(!guard||x.guard));
-   const sum=pool.reduce((n,x)=>n+x.w[band],0);
+   const weight=x=>(guard&&x.g||x.w)[band];
+   const pool=L.ITEMS.filter(x=>weight(x)>0&&(!guard||x.guard));
+   const sum=pool.reduce((n,x)=>n+weight(x),0);
    for(const item of pool){
     const key=item.kind==='item'?category(item.id):item.id;
-    const factor=key==='money'?L.MONEY[band]:key==='shards'?L.SHARDS[band]:1;
-    total[key]+=(guard?L.GUARD_ROLLS:L.WALL_ROLLS)*mult*item.w[band]/sum*factor;
+    const factor=key==='money'?L.MONEY[band]*(guard?L.GUARD_MULT:1):key==='shards'?L.SHARDS[band]:1;
+    total[key]+=(guard?L.GUARD_ROLLS:L.WALL_ROLLS)*mult*weight(item)/sum*factor;
    }
   }
-  const ev=PCC.ugLootEV(depth,start);
+  const ev=PCC.ugLootEV(depth,start,{rules640:modern});
   for(const key of columns)assert(Math.abs(total[key]-ev[key])<1e-7,[start,depth,key].join('/'));
  }
 }
@@ -114,7 +116,7 @@ async function trip({start=150,seq=0,seen=true,have=0,reserved=false,open=all,th
  s.under.n=seq;s.under.plates=Object.fromEntries(types.slice(0,have).map(k=>[k,1]));
  if(seen)s.seen[493]=1;
  if(reserved)s.under.slots=[{bay:0,theme:'flooded',mons:[],res:{loot:[[{k:'plate',type:types[have],t:1}]]}}];
- const snap=PCP.slim(s);
+ const snap=PCP.slim(s,{client640:modern});
  assert.equal(U.arceusOut(),snap.under.plateOpen);
  const actual=await U.simulate(s.mons,U.themeOf(theme),start,seq);
  const ref=U.lootSum({res:actual},actual.floors),pred=PCP.ugPreview(snap,start,actual.floors);

@@ -12,10 +12,16 @@ function pick(ids,extra={},p={},version=ver){
   return PCP.rewards174({...sample,...extra},p,d,week,version);
 }
 const history={dexShiny:[3,4]};
-for(const v of ['0.6.351','0.6.353','0.6.354'])assert.equal(pick([1,4,7],history,{},v)[0].size,1,v+' history');
+for(const v of ['0.6.351','0.6.353','0.6.354','0.6.40','0.6.401'])assert.equal(pick([1,4,7],history,{},v)[0].size,1,v+' history');
 for(const v of ['0.6.35','0.6.352','0.6.355',''])assert.equal(PCP.towerHistory174(v),false);
-for(const [hash,version] of [['a01ad7ce1a','0.6.351'],['a8d6877e98','0.6.353'],['a1d85fb417','0.6.354']]){
-  const a=PCP.auditClient558('/bundle/app.'+hash+'.js?new','unverified');
+for(const [hash,version,tag] of [['a01ad7ce1a','0.6.351'],['a8d6877e98','0.6.353'],['a1d85fb417','0.6.354','94ea9c5723'],
+    ['89f6c77a6f','0.6.40','4e68b45bee'],['279cf4dacc','0.6.40','4e68b45bee'],['95b6422fe0','0.6.401','facbf5cb7b']]){
+  const src='/bundle/app.'+hash+'.js?new';
+  const a=PCP.auditClient558(src,tag||'unverified');
+  if(tag){
+    const mixed=PCP.auditClient558(src,'unverified');
+    assert(!mixed.known&&!mixed.oddsKnown&&!mixed.rewardsAllowed,'mixed build '+hash);
+  }
   assert.equal(a.version,version);
   assert(a.rewardsAllowed&&a.oddsKnown&&!a.solo252);
   assert(!PCP.auditClient558('/bundle/app.'+hash+'1.js','fcec65bbe0').rewardsAllowed);

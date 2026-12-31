@@ -28,7 +28,7 @@ function make(start,night=false){
     Object.assign(ctx,{CompressionStream,DecompressionStream,PCF:{TYPES:['fire']},readToday689(){},
       smooth74:{limited:()=>false,noPrecompute:()=>ctx.safe},loadDataOnce:async()=>({bosses:{}})});
     Object.assign(ctx.PCGraduateView,{
-      nightItem689:s=>({key:'next'+s.seed.id,jobs:{bloc:true},reset:ctx.PCP.resetAt479(t)}),
+      nightItem689:s=>({key:'next'+s.seed.id+(s.mons[0].l===30?'':'.'+s.mons[0].l),jobs:{bloc:true},reset:ctx.PCP.resetAt479(t)}),
       warmNight689:(item,{valid,signal})=>{
         assert.ok(valid());runs.push(item.key);
         if(!ctx.hold)return true;
@@ -52,8 +52,11 @@ function make(start,night=false){
     save(id){ctx.saveSnapshot=snap(id);events['pcp-save-ready']({type:'pcp-save-ready'})},
     touch(){events.pointerdown({type:'pointerdown',isTrusted:true})}};
 }
+const threshold=(base?5:10)*min;
 async function complete(q){
-  await q.advance(5*min+901);
+  await q.advance(threshold-1);assert.deepEqual(q.runs,[]);
+  await q.advance(1);assert.deepEqual(q.runs,['bloc1']);
+  await q.advance(901);
   assert.deepEqual(q.runs,['bloc1','candy1']);assert.equal(q.writes.at(-1),'idle');assert.equal(q.pending.size,1);
 }
 (async()=>{
@@ -64,16 +67,16 @@ async function complete(q){
   assert.equal(q.runs.length,2);assert.equal(q.writes.filter(x=>x==='idle').length,1);
   if(base)assert.ok(count>=470);else assert.equal(count,0);
   console.log('PASS 8h virtual clock',count,'extra timer callbacks, 120 unrelated saves, one idle receipt');
-  q.save(2);await q.advance(5*min+901);
+  q.save(2);await q.advance(threshold+901);
   assert.equal(q.runs.length,base?2:4,'owner must not inherit prior rest');
   if(!base)assert.deepEqual(q.runs.slice(2),['bloc2','candy2']);
   q.touch();q.events.storage({pcpGradTarget441_bloc:{newValue:'target'}},'local');
-  await q.advance(5*min-1);assert.equal(q.runs.length,base?2:4);
+  await q.advance(threshold-1);assert.equal(q.runs.length,base?2:4);
   await q.advance(1000);assert.deepEqual(q.runs.slice(-1),base?['candy2']:['bloc2']);
   q.events.pagehide();assert.equal(q.pending.size,0);
   console.log('PASS account switch',base?'blocked before touch':'fresh cycle after idle','target change + pagehide');
   if(base)return;
-  for(const [start,wait] of [['2026-12-30T06:50:00',10*min],['2026-07-07T05:50:00',10*min],
+  for(const [start,wait] of [['2026-12-30T06:45:00',15*min],['2026-07-07T05:45:00',15*min],
         ['2026-03-29T07:00:00',day-h],['2026-10-25T06:00:00',day+h]]){
     const s=make(start),reset=s.now()+wait;await complete(s);
     assert.equal([...s.pending.values()][0].at,reset,'reset '+start);
@@ -84,7 +87,7 @@ async function complete(q){
   }
   console.log('PASS exact next Paris midnight, summer, winter, 23h/25h days, no duplicate work');
   {
-    const s=make('2026-12-30T06:50:00'),midnight=s.now()+10*min;await complete(s);
+    const s=make('2026-12-30T06:45:00'),midnight=s.now()+15*min;await complete(s);
     let aborted=0;
     s.ctx.PCGraduateView.precompute416=(_,opts)=>new Promise(resolve=>{
       opts.signal.addEventListener('abort',()=>{aborted++;resolve(false)},{once:true});
@@ -100,19 +103,25 @@ async function complete(q){
   {
     const s=make('2026-12-30T15:30:00');await complete(s);
     s.events.pagehide();s.save(2);assert.equal(s.pending.size,0,'a hidden tab stays asleep');
-    s.events.pageshow();await s.advance(5*min-1);assert.equal(s.runs.length,2);
+    s.events.pageshow();await s.advance(threshold-1);assert.equal(s.runs.length,2);
     s.battery.level=.25;s.events.levelchange();await s.advance(min);assert.equal(s.runs.length,2);
     s.battery.charging=true;s.events.chargingchange();await s.advance(min+902);
     assert.deepEqual(s.runs.slice(2),['bloc2','candy2']);
-    s.events.pagehide();s.events.pageshow();await s.advance(6*min);
+    s.events.pagehide();s.events.pageshow();await s.advance(threshold+min);
     assert.equal(s.writes.filter(x=>x==='idle').length,2,'no same-day wake just for showing a tab');
-    s.touch();await s.advance(5*min+901);
+    s.touch();await s.advance(threshold+901);
     assert.equal(s.runs.length,4,'same-day unchanged jobs stay cached after touching the page');
     assert.equal(s.writes.filter(x=>x==='idle').length,3);
   }
   console.log('PASS day rollover interruption, suspended account switch, battery and same-day cache');
   if(!game.includes('nightItem689'))return;
-  for(const [start,delay] of [['2026-12-30T20:00:00',2*h],['2026-07-06T20:00:00',h],['2026-12-30T23:00:00',15*min]]){
+  {
+    const s=make('2026-12-30T23:10:00',true);
+    await s.advance(threshold-1);assert.deepEqual(s.runs,[]);
+    await s.advance(1);assert.deepEqual(s.runs,['next1'],'skip expiring jobs before the night window');
+    s.events.pagehide();
+  }
+  for(const [start,delay] of [['2026-12-30T20:00:00',2*h],['2026-07-06T20:00:00',h],['2026-12-30T23:00:00',threshold]]){
     const s=make(start,true);
     s.ctx.document.hidden=true;s.events.visibilitychange();
     await s.advance(delay-1);assert.deepEqual(s.runs,[]);
@@ -125,6 +134,31 @@ async function complete(q){
     assert.equal([...s.pending.values()][0].at,s.ctx.PCP.resetAt479(s.now())-9*h);
     s.events.pagehide();assert.equal(s.pending.size,0);
   }
+  for(const start of ['2026-12-30T23:10:00','2026-07-06T23:10:00']){
+    for(const level of [30,31]){
+      const s=make(start,true);
+      s.ctx.document.hidden=true;s.events.visibilitychange();
+      await s.advance(threshold+2*min);
+      const reset=s.ctx.PCP.resetAt479(s.now()),review=reset-90*min;
+      assert.deepEqual(s.runs,['next1']);
+      const save=()=>{
+        const prev=s.ctx.saveSnapshot;
+        s.ctx.saveSnapshot={...prev,money:prev.money+1,mons:[{...prev.mons[0],l:level}]};
+        s.events['pcp-save-ready']({type:'pcp-save-ready'});
+      };
+      const before=s.wakes();
+      for(let i=0;i<180;i++){save();await s.advance(min)}
+      assert.equal(s.wakes(),before);assert.equal(s.pending.size,1);
+      await s.advance(review-s.now()-1);assert.deepEqual(s.runs,['next1']);
+      await s.advance(1);
+      const wanted=level===31?['next1','next1.31']:['next1'];
+      assert.deepEqual(s.runs,wanted,'a new level must update the morning board exactly once');
+      await s.advance(2*min);save();
+      assert.equal([...s.pending.values()][0].at,reset);
+      await s.advance(reset-s.now()+min);assert.deepEqual(s.runs,wanted);
+      s.events.pagehide();assert.equal(s.pending.size,0);
+    }
+  }
   {
     const s=make('2026-12-30T23:10:00',true);
     s.ctx.hold=true;s.ctx.document.querySelector=k=>k==='#screen-underground.active';
@@ -133,7 +167,8 @@ async function complete(q){
     s.ctx.safe=true;await s.advance(2*min);assert.deepEqual(s.runs,[]);
     s.ctx.safe=false;await s.advance(min);assert.deepEqual(s.runs,['next1']);
     s.touch();assert.equal(s.runs.at(-1),'aborted');
-    await s.advance(15*min);assert.equal(s.runs.at(-1),'next1');
+    await s.advance(threshold-1);assert.equal(s.runs.at(-1),'aborted');
+    await s.advance(1);assert.equal(s.runs.at(-1),'next1');
     s.save(2);assert.equal(s.runs.at(-1),'aborted');
     await s.advance(min);assert.equal(s.runs.at(-1),'next2');
     s.ctx.paused=true;s.events['pcp-pause']();assert.equal(s.runs.at(-1),'aborted');
@@ -151,5 +186,17 @@ async function complete(q){
     t+=500;const pause=rest();assert.equal(waiting.ms,4500);c.abort();await assert.rejects(pause,/interrupted/);
     assert.equal(cleared,true);
   }
-  console.log('PASS overnight 15min threshold, summer/winter, deep sleep, 10% work schedule, touch, account, low power, pause');
+  {
+    // A result can be delivered right after the tab thaws. The suspended
+    // hour was not an hour of calculations, and must not delay the next job.
+    const s=make('2026-12-31T23:10:00',true),c=new AbortController(),page=new EventTarget();
+    let t=0,waiting;
+    const rest=s.ctx.PCPIdle416.nightPace689(c.signal,()=>t,(fn,ms)=>{waiting={fn,ms};return 1},()=>{},page);
+    t+=85;page.dispatchEvent(new Event('freeze'));
+    t+=h;page.dispatchEvent(new Event('resume'));
+    t+=50;const task=rest();
+    assert.equal(waiting.ms,135*9);
+    t+=waiting.ms;waiting.fn();await task;c.abort();
+  }
+  console.log('PASS overnight 10min threshold, summer/winter, deep sleep, 10% work schedule, touch, account, low power, pause');
 })().catch(e=>{console.error(e);process.exitCode=1});

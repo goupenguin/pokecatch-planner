@@ -3,13 +3,15 @@
 'use strict';
 // VX590: route a swallowed error into diag569's zero-PII telemetry (best-effort).
 function swallow416(tag,err){try{globalThis.PCPD?.swallow?.(tag,err)}catch{return}}
-const AFTER=5*60*1000,RECHECK=60000;
+// The initial wait follows the last real input. Keep the existing retry
+// interval independent so a failure cannot cost another full idle period.
+const AFTER=10*60*1000,RECHECK=60000,RETRY=5*RECHECK;
 function create({now=Date.now,schedule=setTimeout,clear=clearTimeout,allow,snapshot,jobs,notify=()=>{},limited=()=>false,idle=null,notBefore=null}){
   let last=now(),timer=null,running=null,stopped=false,cycle='',ready=false;
-  const completed=new Map(),retry=new Map(),checked=new Set();
+  const completed=new Map(),retry=new Map(),checked=new Set(),retried=new Set();
   let batch,idleId=null,resting=false;
   const same=(a,b)=>a?.cycle===b.cycle&&a.snap===b.snap&&a.info===b.info&&
-    a.program===b.program&&a.selection===b.selection&&a.nightReady===b.nightReady&&a.nightOnly===b.nightOnly;
+    a.program===b.program&&a.selection===b.selection&&a.nightReady===b.nightReady&&a.towerReady===b.towerReady&&a.nightOnly===b.nightOnly;
   function arm(ms){
     if(stopped||timer!==null||idleId!==null)return;
     // The host can finish a whole game day of work. A single wall-clock
@@ -33,11 +35,14 @@ function create({now=Date.now,schedule=setTimeout,clear=clearTimeout,allow,snaps
   }
   // Input can arrive at pointer frequency. Keep one timer and check the
   // remaining time when it fires instead of rescheduling on every move.
-  function input(){
+  function input(age=0){
     if(stopped)return;
-    last=now();
+    const time=now();
+    // A delayed frame notification cannot undo a more recent game input.
+    last=Number.isFinite(age)&&age>0&&time>=last?Math.max(last,time-Math.min(1000,age)):time;
     if(!running&&!batch&&!ready&&!resting&&timer!==null)return;
     halt();
+    retried.clear();
     if(ready){ready=false;notify('active')}
     arm(AFTER);
   }
@@ -47,6 +52,13 @@ function create({now=Date.now,schedule=setTimeout,clear=clearTimeout,allow,snaps
     if(running&&!running.valid()){
       halt();ready=false;notify('stop');arm(RECHECK);
     }
+  }
+  // Move the existing wake-up after a completed pass. Do not interrupt
+  // workers, reset the input clock or poll the save while the tab sleeps.
+  function reschedule(){
+    if(!resting||stopped)return;
+    clear(timer);timer=null;resting=false;
+    arm(1);
   }
   function suspend(){
     halt();ready=false;notify('stop');
@@ -65,15 +77,27 @@ function create({now=Date.now,schedule=setTimeout,clear=clearTimeout,allow,snaps
     // Only skip a completed prefix within this pass over one immutable save.
     // A new pass rechecks even settings that live outside the save.
     if(!same(batch,state)){checked.clear();batch=state}
-    if(state.cycle!==cycle){cycle=state.cycle;completed.clear();retry.clear()}
+    if(state.cycle!==cycle){cycle=state.cycle;completed.clear();retry.clear();retried.clear()}
     ready=true;
+    let revisit=Infinity;
     for(const job of jobs){
       if(state.nightOnly&&!job.overnight)continue;
-      if(checked.has(job.kind)||(retry.get(job.kind)||0)>now())continue;
+      if(checked.has(job.kind))continue;
+      const due=retry.get(job.kind);
+      if(due>now()){
+        if(job.overnight&&!retried.has(job.kind))revisit=Math.min(revisit,due);
+        continue;
+      }
+      if(due&&job.overnight)retried.add(job.kind);
       let item;
-      try{item=job.prepare(state)}catch{retry.set(job.kind,now()+RECHECK);continue}
-      if(!item?.key){checked.add(job.kind);continue}
+      try{item=job.prepare(state)}catch{
+        retry.set(job.kind,now()+RECHECK);
+        if(job.overnight&&!retried.has(job.kind))revisit=Math.min(revisit,retry.get(job.kind));
+        continue;
+      }
+      if(!item?.key){checked.add(job.kind);retry.delete(job.kind);continue}
       if(completed.get(job.kind)===item.key){checked.add(job.kind);continue}
+      completed.delete(job.kind);retry.delete(job.kind);
       const stamp=now(),abort=new AbortController();
       const r=running={cycle,abort,kind:job.kind};
       let previous=state;
@@ -82,14 +106,20 @@ function create({now=Date.now,schedule=setTimeout,clear=clearTimeout,allow,snaps
         const live=snapshot(now()-last);
         if(live?.cycle!==state.cycle||live.nightOnly&&!job.overnight)return false;
         if(!same(previous,live)){
-          try{if(job.prepare(live)?.key!==item.key)return false}catch{return false}
+          try{
+            const next=job.prepare(live);
+            // Only fixed underground jobs expose a separate growth key.
+            // Check XP on the actual shortlist before accepting the result.
+            if(next?.key!==item.key&&(!item.basis||next?.basis!==item.basis))return false;
+            valid.item=next;
+          }catch{return false}
           previous=live;
         }
         return true;
       };
       r.deadline=schedule(()=>{
         if(running!==r)return;
-        retry.set(job.kind,now()+AFTER);
+        retry.set(job.kind,now()+RETRY);
         halt();notify('deferred',job.kind);arm(limited()?60000:900);
       },job.overnight?Math.max(1,item.reset-now()):19500);
       let cached=false;
@@ -98,26 +128,30 @@ function create({now=Date.now,schedule=setTimeout,clear=clearTimeout,allow,snaps
         const result=await job.run(item,abort.signal,valid);
         if(!valid())return;
         if(result){
-          completed.set(job.kind,item.key);retry.delete(job.kind);checked.add(job.kind);
+          completed.set(job.kind,valid.item?.key||item.key);retry.delete(job.kind);retried.delete(job.kind);checked.add(job.kind);
           cached=result==='hit';notify(cached?'hit':'done',job.kind);
         }else retry.set(job.kind,now()+RECHECK);
       }catch{
-        if(running===r){retry.set(job.kind,now()+AFTER);notify('deferred',job.kind)}
+        if(running===r){retry.set(job.kind,now()+RETRY);notify('deferred',job.kind)}
       }finally{
         if(running===r){
           clear(r.deadline);running=null;abort.abort();
-          // On mobile, allow three times the work duration for cooling down.
-          // A cache hit is cheap and doesn't delay the next item.
-          const delay=!cached&&limited()?Math.min(60000,3*(now()-stamp)):0;
+          // Card and tower work already includes its timed rests. Short
+          // daylight jobs yield for nine times the elapsed work.
+          const delay=!cached&&!job.overnight?9*(now()-stamp):0;
           arm(cached?1:Math.max(900,delay));
         }
       }
       return;
     }
-    batch=null;notify('idle','',idle);arm(5*RECHECK);
+    batch=null;
+    // One retry per unattended stretch, then let the host sleep until reset.
+    if(Number.isFinite(revisit)){arm(revisit-now());return}
+    notify('idle','',idle);arm(5*RECHECK);
   }
   arm(AFTER);
-  return {input,changed,suspend,stop,state:()=>({away:ready,running:running?.kind||'',finished:[...completed.keys()]})};
+  return {input,changed,reschedule,suspend,stop,state:()=>({away:ready,running:running?.kind||'',finished:[...completed.keys()],
+    pending:[...retry.keys()].filter(k=>!completed.has(k))})};
 }
 // Aborting during script loading also terminates the late worker.
 function execute(makeWorker,file,message,signal,progress,reuse=false){
@@ -150,10 +184,19 @@ function execute(makeWorker,file,message,signal,progress,reuse=false){
 }
 // Measure complete work slices, including the worker's runtime. Never accrue
 // unused credits during a long Android suspension. Input cancels the wait.
-function nightPace689(signal,clock=()=>performance.now(),timer=setTimeout,clear=clearTimeout){
-  let since=clock();
+function nightPace689(signal,clock=()=>performance.now(),timer=setTimeout,clear=clearTimeout,page=G.document){
+  let since=clock(),frozen;
+  // The tab can freeze between posting a job and receiving its result.
+  // Deduct only a suspension reported by the browser, never a slow battle.
+  if(page?.addEventListener&&!signal.aborted){
+    page.addEventListener('freeze',()=>{frozen??=clock()},{signal});
+    page.addEventListener('resume',()=>{
+      if(frozen==null)return;
+      since+=Math.max(0,clock()-Math.max(frozen,since));frozen=null;
+    },{signal});
+  }
   return async function rest(force=false){
-    const busy=Math.max(0,clock()-since);
+    const busy=Math.max(0,(frozen??clock())-since);
     if(signal.aborted)throw Error('interrupted');
     if(!force&&busy<125)return;
     if(busy>0)await new Promise((ok,no)=>{
@@ -200,10 +243,20 @@ function route418(snap,roster,search,fixed,ver){
   const basis=mode?[ver,day,owner,search,'sequence',roster.stamp()].join('|'):key;
   return {key,basis,snap,roster,search,fixed:mode,ver,day,owner};
 }
-function request418(item,base,deadline=Date.now()+19500){
+function nextRoute689(snap,search,fixed,ver,now=Date.now()){
+  const P=G.PCP,u=snap?.under;
+  if(!u||u.day!==P.ugDate(now)||!u.used||!snap.mons?.length||snap.lockOnly||snap.linkSide==='to')return;
+  const reset=P.resetAt479(now),day=P.ugDate(reset);
+  // Underground.today() resets only the daily allowance. A trip already in
+  // flight, its members, the next sequence and the visible caves all survive.
+  const copy={...snap,under:{...u,day,sent:0,used:{}}};
+  const item=route418(copy,P.ugRoster(copy,day),search,fixed,ver);
+  if(item)return {...item,reset};
+}
+function request418(item,base,deadline=item.reset||Date.now()+19500){
   const {snap,ver,search:ugSearch,fixed}=item;
-  return {t:'run',id:1,gen:1,base,deadline,ver,snap:{...snap,ugSearch},
-    jobs:[{tag:'ugday',job:{k:'ugday',routeOnly:true,fixed252:fixed}}]};
+  return {t:'run',id:1,gen:1,base,deadline,ver,snap:{...snap,ugSearch},...(item.reset?{background:true}:{}),
+    jobs:[{tag:'ugday',job:{k:'ugday',routeOnly:true,fixed252:fixed,...(item.reset?{planAt689:item.reset}:{})}}]};
 }
 function usable418(item,entry){
   const r=entry?.res;
@@ -215,47 +268,101 @@ function usable418(item,entry){
 function record418(item,entry){
   return {version:item.ver,day:item.day,owner:item.owner,key:item.key,basis:item.basis,entry};
 }
+function savedRoute689(item,record){
+  if(item&&record&&record.day===item.day&&record.version===item.ver&&record.owner===item.owner&&
+    (record.key===item.key||item.basis&&record.basis===item.basis)&&usable418(item,record.entry))return record.entry;
+}
 async function prepareRoute418(item,{store,makeWorker,url,valid,signal,cached,accept}){
-  const check=()=>{if(signal.aborted||!valid()||item.day!==G.PCP.ugDate())throw Error('地下条件已变化')};
-  check();
+  const check=()=>{
+    if(signal.aborted||!valid()||(item.reset?item.reset!==G.PCP.resetAt479(Date.now()):item.day!==G.PCP.ugDate()))throw Error('地下条件已变化');
+    return valid.item||item;
+  };
+  const slot=item.reset?'pcpMorningUg026':'pcpRoute176v026';
+  let live=check();
   for(const candidate of Array.isArray(cached)?cached:[cached]){
-    if(usable418(item,candidate)){accept(candidate);return 'hit'}
+    if(usable418(live,candidate)){accept(candidate,live);return 'hit'}
   }
   let previous;
-  try{previous=(await store.get('pcpRoute176v026'))?.pcpRoute176v026}catch(err){swallow416('idle.route.read',err)}
-  check();
-  if((previous?.key===item.key||item.basis&&previous?.basis===item.basis)&&usable418(item,previous.entry)){accept(previous.entry);return 'hit'}
-  const data=await execute(makeWorker,'worker.js',request418(item,url),signal);
-  check();
+  try{previous=await store.get(item.reset?slot:[slot,'pcpMorningUg026'])}catch(err){swallow416('idle.route.read',err)}
+  live=check();
+  const hit=savedRoute689(live,previous?.[slot])||(!item.reset&&savedRoute689(live,previous?.pcpMorningUg026));
+  if(hit){accept(hit,live);return 'hit'}
+  const data=await execute(makeWorker,'worker.js',request418(live,url),signal);
+  live=check();
   const entry={tag:'ugday',res:data?.res};
-  if(!usable418(item,entry))throw Error('地下路线未算完');
-  accept(entry);
-  try{await store.set({pcpRoute176v026:record418(item,entry)})}catch(err){swallow416('idle.route.store',err)}
+  if(!usable418(live,entry))throw Error('地下路线未算完');
+  if(item.reset)await store.set({[slot]:record418(live,entry)});
+  else try{await store.set({[slot]:record418(live,entry)})}catch(err){swallow416('idle.route.store',err)}
+  if(item.reset&&Number.isFinite(data.waited689)){
+    // Some Android workers cannot use shared memory. Account for any
+    // outstanding rest before the scheduler starts another simulation.
+    const remaining=Math.ceil((data.elapsed-data.waited689)*9-data.waited689);
+    if(remaining>0)await new Promise((resolve,reject)=>{
+      const done=()=>{signal.removeEventListener('abort',cancel);resolve()};
+      const id=setTimeout(done,remaining);
+      function cancel(){clearTimeout(id);reject(Error('interrupted'))}
+      signal.addEventListener('abort',cancel,{once:true});
+    });
+  }
+  const latest=check();
+  if(latest!==live&&!usable418(latest,entry))throw Error('地下成员已变化');
+  accept(entry,latest);
   return true;
 }
-function tower418(snap,ver){
+function tower418(snap,ver,reset){
   const T=G.PCT;
   if(!snap?.mons?.length||!snap.tower||snap.lockOnly||!G.PCP.ugOwner(snap)||!T?.key418)return;
   const week=T.weekKey(snap.lastTick||Date.now());
-  if(week!==T.weekKey())return;
+  if(week!==T.weekKey(reset))return;
   const sig=T.signature(snap);
   return {snap,week,ver,key:T.key418(snap,week,ver,2.5,sig),sig};
 }
-async function prepareTower418(item,{store,makeWorker,url,valid,signal,plans,idle,accept}){
+// Tower weeks start at 00:00 UTC. Paris midnight belongs to a different
+// clock, especially during the hour changes in March and October.
+function nextTower689(snap,ver,now=Date.now()){
+  if(!snap?.tower||snap.linkSide==='to')return;
+  const reset=(Math.floor(now/86400000)+1)*86400000;
+  const item=tower418({...snap,lastTick:reset},ver,reset);
+  if(item)return {...item,reset};
+}
+async function prepareTower418(item,{store,makeWorker,url,valid,signal,plans,idle,accept,rest}){
   const {snap,week,ver,key}=item,T=G.PCT;
-  const check=()=>{if(signal.aborted||!valid()||week!==T.weekKey())throw Error('塔的队伍或周次已变化')};
+  const check=()=>{if(signal.aborted||!valid()||week!==T.weekKey(item.reset)||
+    item.reset&&Date.now()>=item.reset)throw Error('塔的队伍或周次已变化')};
   check();
   // The queue prepares and checks the same immutable snapshot synchronously.
   // After the worker yields, complete418 must compute a fresh signature.
   const hit=T.report418(snap,week,ver,plans,idle,2.5,item.sig);
   if(hit?.samples===11)return 'hit';
-  const data=await execute(makeWorker,'evtworker.js',{t:'run',kind:'tower',arg:week,pace:2.5,
-    snap,base:url,deadline:Date.now()+19300},signal);
+  const request={t:'run',kind:'tower',arg:week,pace:2.5,snap,base:url,deadline:item.reset||Date.now()+19300};
+  let data;
+  if(item.reset){
+    rest??=nightPace689(signal);
+    // Transfer the box once. Further turns ask for one more completed trial.
+    const worker=await makeWorker('evtworker.js');
+    try{
+      for(let samples=1;samples<=11;samples++){
+        check();
+        const message=samples===1?{...request,nightTower689:true}:{t:'towerStep689'};
+        data=await execute(()=>worker,'evtworker.js',message,signal,null,true);
+        check();
+        if((samples===11?data?.res?.samples:data?.completed)!==samples)throw Error('塔的战报未算完');
+        await rest(samples===11);
+      }
+    }finally{worker.terminate()}
+  }else data=await execute(makeWorker,'evtworker.js',request,signal);
   check();
   if(!T.complete418(data?.res,snap,week))throw Error('塔的战报未算完');
-  const report={key,res:data.res};
-  accept(report);
-  try{await store.set({pcpTower418:report})}catch(err){swallow416('idle.tower.store',err)}
+  let report={key,res:data.res};
+  if(item.reset){
+    const live=idle?.next?.reset<=Date.now()?idle.next:idle;
+    report={...(live?.key?{key:live.key,res:live.res}:{}),next:{...report,reset:item.reset}};
+    await store.set({pcpTower418:report});
+  }else{
+    if(idle?.next?.reset>Date.now())report.next=idle.next;
+    try{await store.set({pcpTower418:report})}catch(err){swallow416('idle.tower.store',err)}
+  }
+  check();accept(report);
   return true;
 }
 // VX575/VX579: Idle precomputation for active legendary zone + top pending Elite/Chroma bosses.
@@ -269,8 +376,8 @@ function bossIdleKey579(tag,snap,ver,mode575){
   const stage=C.bossStage(tag,snap)||'';
   const mKey=mode575&&Number.isInteger(mode575.tier)?mode575.tier+':'+(mode575.chroma?1:0):'';
   const wx=snap.bossWeather?.[bid]||'';
-  const ni=snap.bossNight?1:0;
-  return [ver,day,owner,tag,stage,mKey,C.bossModel677?.(snap),C.roster91(snap),wx,ni,C.bossOwnStamp647?.(snap,bid)||'',C.bossSideStamp671?.(snap,bid)||''].join('|');
+  const ni=snap.bossNight&&C.bossUsesClockNight559?.(bid,mode575?.tier??tag.endsWith('|e'))?1:0;
+  return [ver,day,owner,tag,stage,mKey,C.bossModel677?.(snap),C.roster91(snap),wx,ni,C.bossOwnStamp647?.(snap,bid)||'',C.bossSideStamp671?.(snap,bid)||'',C.battleStamp736?.(snap,bid)||''].join('|');
 }
 function bossTargets579(snap,ver,limit=3){
   const C=G.PCC,P=G.PCP;
@@ -392,7 +499,8 @@ function marketIdle577(snap,raw,stamp,now=Date.now()){
   const owner=G.PCP.ugOwner(snap);
   if(!owner||!raw||!stamp||snap.lockOnly||snap.linkSide)return;
   const hour=Math.floor(now/3600000);
-  return {owner,raw,stamp,hour,now:hour*3600000,key:owner+'|'+hour+'|'+stamp};
+  return {owner,raw,stamp,hour,now:hour*3600000,key:owner+'|'+hour+'|'+stamp,
+    client640:snap.client640===true,market354:G.PCP.clientCompat558?.()?.version==='0.6.354'};
 }
 async function prepareMarketIdle577(item,{store,makeWorker,valid,signal}){
   const check=()=>{if(signal.aborted||!valid()||Math.floor(Date.now()/3600000)!==item.hour)throw Error('时段或存档已变化')};
@@ -411,7 +519,8 @@ async function prepareMarketIdle577(item,{store,makeWorker,valid,signal}){
     }else if(saved.key===item.key&&Array.isArray(old?.rows))return 'hit';
   }
   const request=keep.length?{now:item.now+keep.length*H,minutes:(4-keep.length)*60}:{now:item.now,minutes:240};
-  const next=await execute(makeWorker,'market221.js',{raw:item.raw,...request,compact718:true,scoreAt:item.now},signal);
+  const next=await execute(makeWorker,'market221.js',{raw:item.raw,...request,compact718:true,scoreAt:item.now,
+    client640:item.client640,market354:item.market354},signal);
   check();
   const data=Array.isArray(next?.rows)&&!keep.length?next:
     G.PCP.marketBlocks718(next,request.now,until)?{now:item.now,until,blocks:keep.concat(next.blocks)}:null;
@@ -419,5 +528,5 @@ async function prepareMarketIdle577(item,{store,makeWorker,valid,signal}){
   try{await store.set({[slot]:{key:item.key,hour:item.hour,owner:item.owner,stamp:item.stamp,at:Date.now(),data}})}catch(err){swallow416('idle.market.store',err)}
   return true;
 }
-G.PCPIdle416={create,execute,nightPace689,AFTER,blocPicks441,route418,request418,usable418,record418,prepareRoute418,tower418,prepareTower418,boss575,bossTargets579,prepareBoss575,bossIdleKey579,matchBossCache579,towerInvest577,prepareTowerInvest577,marketIdle577,prepareMarketIdle577};
+G.PCPIdle416={create,execute,nightPace689,AFTER,blocPicks441,route418,nextRoute689,savedRoute689,request418,usable418,record418,prepareRoute418,tower418,nextTower689,prepareTower418,boss575,bossTargets579,prepareBoss575,bossIdleKey579,matchBossCache579,towerInvest577,prepareTowerInvest577,marketIdle577,prepareMarketIdle577};
 })(globalThis);

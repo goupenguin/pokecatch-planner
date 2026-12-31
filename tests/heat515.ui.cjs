@@ -2,7 +2,7 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const read=f=>fs.readFileSync(path.join(process.env.PCP_OFFICIAL440||process.env.PCP_OFFICIAL||'dist/official453',f),'utf8');
-async function setup(browser,width,probe,beforeGame,beforeLoad,{oneOfflinePush=false}={}){
+async function setup(browser,width,probe,beforeGame,beforeLoad,{oneOfflinePush=false,nativeNetwork=false}={}){
  const errors=[];
  const dir=path.resolve(process.env.CHROME515||'chrome');
  const manifest=JSON.parse(fs.readFileSync(path.join(dir,'manifest.json'),'utf8'));
@@ -22,10 +22,10 @@ async function setup(browser,width,probe,beforeGame,beforeLoad,{oneOfflinePush=f
  return r.abort();
  });
  if(oneOfflinePush)assert.equal(client?.id,'06354','use the verified offline fixture');
- await page.addInitScript(({day,version,build,oneOfflinePush})=>{
+ await page.addInitScript(({day,version,build,oneOfflinePush,nativeNetwork})=>{
  localStorage.setItem('pokecatch.dayfile',day);
  // All requests are intercepted offline. Simulate the native online flag.
- Object.defineProperty(navigator,'onLine',{get:()=>true});
+ if(!nativeNetwork)Object.defineProperty(navigator,'onLine',{get:()=>true});
  window.ONLINE=1;window.BUILD=build;window.LANG_PICK={pref:'zh-Hans',lang:'zh-Hans',LANGS:['zh-Hans','fr']};window.Theme={on(){},get(){return 'dark'},pref:'dark',apply(){}};
  const sub=[],store={};window.browser={runtime:{id:'simulation',getURL:x=>location.origin+'/'+x,getManifest:()=>({version}),sendMessage:async()=>({}),onMessage:{addListener(){}}},storage:{onChanged:{addListener(f){sub.push(f)}},local:{get:async k=>Object.fromEntries([].concat(k).map(key=>[key,store[key]])),set:async values=>{Object.assign(store,values);for(const f of sub)f(Object.fromEntries(Object.entries(values).map(([k,v])=>[k,{newValue:v}])),'local')},remove:async()=>{}}}};
 
@@ -46,7 +46,7 @@ async function setup(browser,width,probe,beforeGame,beforeLoad,{oneOfflinePush=f
    blocked.push(type);e.preventDefault();e.stopImmediatePropagation();
   }
  },true);
- },{oneOfflinePush,version:manifest.version,build:client?.build||'9e78ef7b17',day:JSON.stringify({day:new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris'}).format(Date.now())})});
+ },{oneOfflinePush,nativeNetwork,version:manifest.version,build:client?.build||'9e78ef7b17',day:JSON.stringify({day:new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris'}).format(Date.now())})});
  await page.goto('https://pokecatch-online.app/',{waitUntil:'domcontentloaded'});
  await page.addStyleTag({content:client?fixture('.css'):read('game440.css')});
  await page.addScriptTag({content:client&&client.id!=='06351'?fixture('-zh.js'):read('zh440.js')});

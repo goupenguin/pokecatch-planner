@@ -31,6 +31,11 @@ for(const name of shared){
 }
 for(const name of ['core.js','calc.js','compute.js','save-worker.js'])assert.ok(shared.includes(name),name);
 const oldBundle=zlib.gzipSync(JSON.stringify(pack),{level:9}).toString('base64');
+const grid='data/ug.json';
+expected[grid]=crypto.createHash('sha256').update(files.get(grid)).digest('hex');
+const beforeGrid=zlib.gzipSync(JSON.stringify({...pack,[grid]:files.get(grid)}),{level:9}).length;
+const afterGrid=zlib.gzipSync(JSON.stringify(pack),{level:9}).length;
+assert.ok(beforeGrid-afterGrid>200000,'grid compression savings');
 const bytes=Buffer.byteLength(source),localBytes=Buffer.byteLength(scope);
 // Keep the measured baseline available to shallow checkouts. In a full tree,
 // verify the breakdown and asset inventory against the actual release blob.
@@ -108,7 +113,7 @@ async function smoke(engine){
       const update=await api.runtime.sendMessage({pcp:'checkPublicVersion',force:true});
       const {pcpPubUpdate}=await api.storage.local.get('pcpPubUpdate');
       return {hashes,cards,reply,update,version:pcpPubUpdate?.version,writes:window.saveWrites,save:localStorage.getItem('gachamon-save-v1')};
-    },shared);
+    },[...shared,grid]);
     assert.deepEqual(result.hashes,expected);
     assert.match(result.cards[0].key,/^live:[a-z0-9]+$/);
     assert.match(result.cards[0].group,/^[a-z0-9]+$/);

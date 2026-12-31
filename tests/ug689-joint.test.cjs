@@ -14,6 +14,24 @@ function local(file,build,server,solo){
    {BUILD:build,Cloud:{eggServer:server},CONFIG:{SOLO:solo}},{querySelector:()=>({src:source})},()=>source);
 }
 assert(local('a1d85fb417','94ea9c5723',false,true));
+assert(local('89f6c77a6f','4e68b45bee',false,true));
+assert(local('89f6c77a6f'));
+assert(local('279cf4dacc','4e68b45bee',false,true));
+assert(local('95b6422fe0','facbf5cb7b',false,true));
+assert(local('95b6422fe0'));
+assert(!local('95b6422fe0','4e68b45bee',false,true));
+assert(!local('279cf4dacc','facbf5cb7b',false,true));
+assert(!local('95b6422fe0','facbf5cb7b',true,true));
+assert(!local('95b6422fe0','facbf5cb7b',false,false));
+assert(!local('unknown','facbf5cb7b',false,true));
+assert(!local('279cf4dacc','94ea9c5723',false,true));
+assert(!local('279cf4dacc','4e68b45bee',true,true));
+assert(!local('279cf4dacc','4e68b45bee',false,false));
+assert(!local('89f6c77a6f','94ea9c5723',false,true));
+assert(!local('89f6c77a6f','4e68b45bee',true,true));
+assert(!local('89f6c77a6f','4e68b45bee',false,false));
+assert(!new Function('window','document','clientSource558',mode+';return localUnder689()')(
+  {BUILD:'4e68b45bee'},{querySelector:()=>null},()=>'/bundle/app.89f6c77a6f.js'));
 assert(local('a1d85fb417'));
 for(const args of [['a1d85fb417','94ea9c5723',true,true],['a1d85fb417','94ea9c5723',false,false],
   ['a1d85fb417','new'],['unverified','94ea9c5723']])assert(!local(...args));
@@ -37,6 +55,12 @@ assert(!spin({...snap,eventTeams:{'under:1':['f','g','h']}}).owned689?.some(r=>r
 const row=(team,gain=0,group='')=>({team:team.split(','),gain,group,floors:0,loot:0,seconds:5});
 const A=row('a,b,c'),B=row('d,e,f'),X=row('a,b,f:L:1',8,'L'),Y=row('d,e,c',6),cycle=row('a,b,f',9);
 const opts={bases689:[A.team,B.team],open689:1};
+const forms={faces736:[{u:'a',i:493},{u:'d',i:49301},{u:'g',i:49301,s:1}]};
+const second=row('g,e,f',4),bad=row('d,e,f',7);
+assert.equal(PCP.jointLoans535([[A],[bad]],{},forms),null);
+assert.deepEqual(PCP.jointLoans535([[A],[bad,second]],{},forms).picks,[A,second]);
+assert.equal(PCP.jointLoans535([[row('a,g,f')]],{},forms),null);
+assert.equal(PCP.jointLoans535([[A],[bad]],{}).gain,7);
 const legal=PCP.jointLoans535([[A,X,cycle],[B,Y]],{},opts);
 assert.equal(legal.gain,14);
 assert.deepEqual(legal.order689,[0,1]);

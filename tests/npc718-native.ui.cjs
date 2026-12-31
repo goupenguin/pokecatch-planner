@@ -3,7 +3,7 @@
 const assert=require('node:assert/strict'),path=require('node:path');
 const play=require(process.env.PCP_PLAYWRIGHT||'playwright');
 const setup=require('./heat515.ui.cjs');
-assert.equal(require('./client673.cjs').selected?.id,'06354');
+assert.ok(['06354','0640'].includes(require('./client673.cjs').selected?.id));
 const script=process.env.PCP_USER718;
 process.env.REF515=script?'off':'working';
 const engine=process.env.ENGINE407||'chromium';

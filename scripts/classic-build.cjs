@@ -11,7 +11,51 @@ const chrome=json('chrome/manifest.json'),firefox=json('manifests/firefox-classi
 const script='pcplanner.user.js',zip='pcplanner-chrome.zip',xpi='pcplanner-firefox-android-nightly.xpi';
 const panel=read('chrome/planner.html');
 const list=fs.readdirSync(path.join(root,'chrome'),{recursive:true}).map(p=>p.replaceAll('\\','/')).sort();
-function userScript(files){
+// Both distribution formats use the same encoder. Keep the editable and
+// hot-update JSON in its original representation.
+function packedTables748(files){
+  const ug='data/ug.json',boss='data/boss.json',source=files.get(ug);
+  const table=JSON.parse(source),levels=table.Q.length;
+  assert.ok(levels>0&&!Object.hasOwn(table,'grid748'),'unexpected underground format');
+  const grids=new Map();
+  for(const biome of Object.values(table.biomes))for(const raw of Object.values(biome.cand)){
+    const grid=Buffer.from(raw,'base64'),width=biome.wild.length+biome.guards.length;
+    assert.ok(width*levels===grid.length&&grid.toString('base64')===raw,'invalid underground grid');
+    // A first value and then adjacent Q differences, grouped by opponent.
+    const delta=Buffer.allocUnsafe(grid.length);
+    for(let x=0;x<width;x++)for(let i=x,j=x*levels;i<grid.length;i+=width,j++)
+      delta[j]=grid[i]-(i<width?0:grid[i-width]);
+    grids.set(raw,delta.toString('base64'));
+  }
+  const encoded=source.replace(/"([A-Za-z0-9+/]{80,}={0,2})"/g,(_,raw)=>{
+    assert.ok(grids.has(raw),'unexpected value outside underground grids');
+    return '"'+grids.get(raw)+'"';
+  });
+  const packed=JSON.parse(encoded);
+  for(const [area,biome] of Object.entries(table.biomes))for(const [id,raw] of Object.entries(biome.cand))
+    assert.equal(packed.biomes[area].cand[id],grids.get(raw),'underground row not encoded');
+  const extensions={[ug]:encoded.replace('{','{"grid748":1,'),[boss]:packBoss748(files.get(boss))};
+  return {extensions,encoded,levels};
+}
+function packBoss748(raw){
+  const table=JSON.parse(raw),ids=Object.keys(table.cand),width=table.bosses.length,n=ids.length*width;
+  // Split the two values per match into six byte planes. Never round a new
+  // data format into this one: fall back to the original JSON if necessary.
+  if(!n||n>1<<20)return raw;
+  const buf=Buffer.allocUnsafe(n*6);
+  for(let i=0;i<ids.length;i++){
+    const row=table.cand[ids[i]];
+    if(row.length!==width||!Number.isSafeInteger(+ids[i])||+ids[i]<=0||String(+ids[i])!==ids[i])return raw;
+    for(let j=0;j<width;j++)for(let f=0;f<2;f++){
+      if(row[j].length!==2)return raw;
+      const v=row[j][f],scale=f?100:1e6,u=Math.round(v*scale),k=i*width+j+f*n*3;
+      if(!Number.isSafeInteger(u)||u<0||u>0xffffff||!Object.is(u/scale,v))return raw;
+      buf[k]=u;buf[k+n]=u>>>8;buf[k+n*2]=u>>>16;
+    }
+  }
+  return JSON.stringify({...table,cand:{planes748:1,ids,bytes:buf.toString('base64')}});
+}
+function userScript(files,packed=packedTables748(files)){
   const content=chrome.content_scripts[0].js;
   // Keep static execution and the existing scope. For panel/worker copies record
   // UTF-16 source ranges and the API qualifiers removed only in the page realm.
@@ -41,8 +85,15 @@ function userScript(files){
     if(content.includes(f)&&!panel.includes('"'+f+'"')&&!['save-worker.js','farm-worker.js'].includes(f))continue;
     pack[f]=shared.get(f)??(f.endsWith('.png')?fs.readFileSync(path.join(root,'chrome',f)).toString('base64'):files.get(f));
   }
+  // Preserve the original grid JSON text in served user-script assets.
+  // Insert the same static decoder that the extension uses on first access.
+  const {levels,extensions,encoded}=packed;
+  pack['data/ug.json']=encoded;
+  pack['data/boss.json']=extensions['data/boss.json'];
+  const decoder=files.get('calc.js').match(/function decodeGrid748\([\s\S]*?\n\}/)?.[0];
+  assert.ok(decoder,'missing grid decoder');
   const bundle=zlib.gzipSync(JSON.stringify(pack),{level:9}).toString('base64');
-  const src=read('scripts/classic-user.template.js').replace('__VERSION__',version).replace('__BUNDLE__',()=>bundle).replace('__AWAY_CONTROLLER__',()=>files.get('away310.js')).replace('__LOCAL_CODE__',()=>scope);
+  const src=read('scripts/classic-user.template.js').replace('__VERSION__',version).replace('__BUNDLE__',()=>bundle).replace('__GRID_LEVELS__',String(levels)).replace('__GRID_DECODER__',()=>decoder).replace('__AWAY_CONTROLLER__',()=>files.get('away310.js')).replace('__LOCAL_CODE__',()=>scope);
   return ["// ==UserScript==","// @name         Poke'Catch 规划器","// @namespace    https://pokecatch-online.app/","// @version      "+version,
     "// @description  "+chrome.description,"// @match        https://pokecatch-online.app/*","// @updateURL    "+url+script,
     "// @downloadURL  "+url+script,"// @grant        none","// @run-at       document-idle","// @noframes","// ==/UserScript==","",src].join('\n');
@@ -84,8 +135,10 @@ function run(check,pin=false){
   const latest=files.get('app.js').match(/const plannerNotes=\[\s*\['([^']+)'/)?.[1];
   assert.equal(latest,version,'home release notes must match the installed package');
   for(const m of panel.matchAll(/(?:src|href)="([\w./-]+)"/g))assert.ok(list.includes(m[1]),m[1]);
-  const source=userScript(files);new vm.Script(source,{filename:script});
-  cp.execFileSync(process.env.PYTHON||(process.platform==='win32'?'python':'python3'),['scripts/classic-pack.py',...check?['--check']:[]],{cwd:root,stdio:'inherit'});
+  const packed=packedTables748(files);
+  const source=userScript(files,packed);new vm.Script(source,{filename:script});
+  cp.execFileSync(process.env.PYTHON||(process.platform==='win32'?'python':'python3'),['scripts/classic-pack.py',...check?['--check']:[]],
+    {cwd:root,stdio:'inherit',windowsHide:true,env:{...process.env,PCP_NODE:process.execPath}});
   if(!check)write(script,source);
   assert.equal(read(script)===source,true,'stale userscript');
   // 6.5.35 already reads only the first 112 characters of summary. A new
@@ -123,4 +176,10 @@ function run(check,pin=false){
 }
 module.exports=run;
 module.exports.userScript=userScript;
-if(require.main===module)run(process.argv.includes('--check')||process.argv.includes('--pin'),process.argv.includes('--pin'));
+module.exports.packedTables748=packedTables748;
+if(require.main===module){
+  if(process.argv.includes('--tables-only')){
+    const files=new Map(['data/ug.json','data/boss.json'].map(f=>[f,read('chrome/'+f)]));
+    process.stdout.write(JSON.stringify(packedTables748(files).extensions));
+  }else run(process.argv.includes('--check')||process.argv.includes('--pin'),process.argv.includes('--pin'));
+}

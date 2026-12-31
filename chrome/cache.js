@@ -26,7 +26,7 @@ function trimResults(){const keys=Object.keys(Cache.byKey);if(keys.length<=MAX_R
   for(const k of keys.slice(MAX_RESULTS))delete Cache.byKey[k];
   for(const [tag,key] of Object.entries(Cache.byTag))if(!Cache.byKey[key]){delete Cache.byTag[tag];Cache.rev=(Cache.rev||0)+1}}
 
-let morningEntry=null,nativeRoute176=null,idleBossCache579=null,idleBossSingle579=null;
+let morningRoute689=null,nativeRoute176=null,idleBossCache579=null,idleBossSingle579=null;
 function bossIdleKey579(tag,snap,codeVer,mode575){
   if(G.PCPIdle416?.bossIdleKey579)return G.PCPIdle416.bossIdleKey579(tag,snap,codeVer,mode575);
   const C=G.PCC,P=G.PCP;if(!C||!P||!snap||!tag)return '';
@@ -34,7 +34,8 @@ function bossIdleKey579(tag,snap,codeVer,mode575){
   const bid=+String(tag).split('|')[1]||0;
   const stage=C.bossStage(tag,snap)||'';
   const mKey=mode575&&Number.isInteger(mode575.tier)?mode575.tier+':'+(mode575.chroma?1:0):'';
-  return [codeVer,day,owner,tag,stage,mKey,C.bossModel677?.(snap),C.roster91(snap),snap.bossWeather?.[bid]||'',snap.bossNight?1:0,C.bossOwnStamp647?.(snap,bid)||'',C.bossSideStamp671?.(snap,bid)||''].join('|');
+  const ni=snap.bossNight&&C.bossUsesClockNight559?.(bid,mode575?.tier??tag.endsWith('|e'))?1:0;
+  return [codeVer,day,owner,tag,stage,mKey,C.bossModel677?.(snap),C.roster91(snap),snap.bossWeather?.[bid]||'',ni,C.bossOwnStamp647?.(snap,bid)||'',C.bossSideStamp671?.(snap,bid)||'',C.battleStamp736?.(snap,bid)||''].join('|');
 }
 function matchIdleBoss579(tag,snap,codeVer,mode575){
   if(G.PCPIdle416?.matchBossCache579)return G.PCPIdle416.matchBossCache579(idleBossCache579,idleBossSingle579,tag,snap,codeVer,mode575);
@@ -49,13 +50,14 @@ function matchIdleBoss579(tag,snap,codeVer,mode575){
 try{
   (G.browser||G.chrome)?.storage?.onChanged?.addListener((changes,area)=>{
     if(area==='local'&&changes.pcpRoute176v026)nativeRoute176=changes.pcpRoute176v026.newValue||null;
+    if(area==='local'&&changes.pcpMorningUg026)morningRoute689=changes.pcpMorningUg026.newValue||null;
     if(area==='local'&&changes.pcpBossCache579)idleBossCache579=changes.pcpBossCache579.newValue||null;
     if(area==='local'&&changes.pcpBossIdle575)idleBossSingle579=changes.pcpBossIdle575.newValue||null;
   });
 }catch{}
 function loadStore(){return new Promise(res=>{
   try{const B=G.browser||G.chrome;if(B&&B.storage&&B.storage.local){let dn=false;const cbk=o=>{if(dn)return;dn=true;const warm=o?.pcpMorningUg026;nativeRoute176??=o?.pcpRoute176v026;idleBossCache579??=o?.pcpBossCache579||null;idleBossSingle579??=o?.pcpBossIdle575||null;
-  if(warm&&warm.version===B.runtime?.getManifest?.().version&&warm.day===G.PCP?.ugDate?.())morningEntry=warm.entry;
+  morningRoute689??=warm||null;
   const c=o&&o[STORE_KEY];if(c?.v===Cache.v&&c.byKey){Cache.byKey=c.byKey;Cache.rev=(Cache.rev||0)+1;Cache.byTag=c.byTag||{};trimResults()}res()};const keys=[STORE_KEY,'pcpMorningUg026','pcpRoute176v026','pcpBossCache579','pcpBossIdle575'];const q=G.browser?B.storage.local.get(keys):B.storage.local.get(keys,cbk);if(q&&q.then)q.then(cbk,()=>cbk({}));setTimeout(()=>cbk({}),4000);return}}catch(e){}
   try{const raw=localStorage.getItem(STORE_KEY);if(raw){const c=JSON.parse(raw);if(c?.v===Cache.v&&c.byKey){Cache.byKey=c.byKey;Cache.rev=(Cache.rev||0)+1;Cache.byTag=c.byTag||{};trimResults()}}}catch(e){}
   res()})}
@@ -213,8 +215,8 @@ function pump(){
 
 Cache.invalidateAll=()=>{
   nativeRoute176=null;idleBossCache579=null;idleBossSingle579=null;
-  try{(G.browser||G.chrome)?.storage?.local?.remove?.(['pcpRoute176v026','pcpBossCache579','pcpBossIdle575'])?.catch?.(()=>{})}catch{}
-  morningEntry=null;
+  try{(G.browser||G.chrome)?.storage?.local?.remove?.(['pcpRoute176v026','pcpMorningUg026','pcpBossCache579','pcpBossIdle575'])?.catch?.(()=>{})}catch{}
+  morningRoute689=null;
   clearTimeout(retryTimer);clearTimeout(Cache.deb);Cache.pendingArgs=null;
   Cache.gen++;terminateWorkers();Cache.queue=[];Cache.lastArgs=null;
   Cache.byKey={};Cache.byTag={};Cache.rev=(Cache.rev||0)+1;
@@ -239,17 +241,17 @@ const schedule0=(snap,guides,meta,codeVer,opts={},prepared=null)=>{
     const sameRoute=e=>e&&(!e.res?.route||
       (e.res.search?.mode||'standard')===(snap.ugSearch||'standard')&&
       !!e.res.fixedPlan252===!!(job.fixed252&&snap.under?.seqKnown252!==false&&Number.isSafeInteger(snap.under?.seq)));
-    if(tag==='ugday'&&nativeRoute176&&nativeRoute176.version===codeVer&&nativeRoute176.day===PCP.ugDate()&&
-      nativeRoute176.owner&&nativeRoute176.owner===PCP.ugOwner(snap)&&!nativeRoute176.entry?.res?.budgetLimited&&
-      !nativeRoute176.entry?.res?.over&&sameRoute(nativeRoute176.entry)&&roster?.matches(nativeRoute176.entry,tag))morningEntry=nativeRoute176.entry;
-    if(tag==='ugday'&&sameRoute(morningEntry)&&roster?.matches(morningEntry,tag)&&!Cache.byKey[key]){
+    const morningEntry=tag==='ugday'&&roster&&!Cache.byKey[key]&&[nativeRoute176,morningRoute689].find(r=>
+      r&&r.version===codeVer&&r.day===roster?.day&&r.owner&&r.owner===PCP.ugOwner(snap)&&
+      !r.entry?.res?.budgetLimited&&!r.entry?.res?.over&&!r.entry?.res?.none&&Array.isArray(r.entry?.res?.route)&&
+      r.entry.res.route.length===roster.runs&&sameRoute(r.entry)&&roster.matches(r.entry,tag))?.entry;
+    if(morningEntry){
       // A morning route can seed a full plan, but lacks training and alternate zones.
       if(job.routeOnly||morningEntry.res.train)Cache.byKey[key]={...morningEntry,at:Date.now()};
       else if(morningEntry.res.route){
         Cache.byKey[key]={...morningEntry,at:Date.now(),partial:true};
         Cache.byTag[tag]=key;Cache.rev=(Cache.rev||0)+1;
       }
-      morningEntry=null;
     }
     if(job.k==='boss'&&job.noUps&&!Cache.byKey[key]){
       const idleBoss=matchIdleBoss579(tag,snap,codeVer,job.mode575||null);
@@ -280,16 +282,26 @@ const schedule0=(snap,guides,meta,codeVer,opts={},prepared=null)=>{
   const B=G.browser||G.chrome;const base=B&&B.runtime&&B.runtime.getURL?B.runtime.getURL('data/'):(G.PCP_DATA_BASE||'data/');
   // shinyCtx uses capture date and trade origin when reconstructing legacy
   // shiny dex entries; preserve them in the worker snapshot too.
-  const slim={...(need.some(j=>j.job.k==='story')?{seed:snap.seed}:{}),ugGoal:snap.ugGoal,...(snap.ugStart!=null?{ugStart:snap.ugStart}:{}),travelTo:snap.travelTo,linkSide:snap.linkSide,towerInput:snap.towerInput,bossWeather:snap.bossWeather,bossNight:!!snap.bossNight,mons:snap.mons.map(m=>({towerRegion:m.towerRegion??m.reg,u:m.u,i:m.i,l:m.l,r:m.r,s:!!m.s,c:m.c,o:m.o,x:m.x||0,b:m.b||null,taste:m.taste||null,fav:m.fav?1:0,w:m.w||'box',
+  // Reuse the same account-scoped key in the worker and in the foreground.
+  const withOwner=need.some(({job})=>job.k==='story'||job.k.startsWith('boss')||job.goal?.startsWith('boss:')||job.scope==='boss');
+  const slim={...(withOwner?{seed:snap.seed}:{}),ugGoal:snap.ugGoal,...(snap.ugGem745?{ugGem745:snap.ugGem745}:{}),...(snap.ugStart!=null?{ugStart:snap.ugStart}:{}),travelTo:snap.travelTo,linkSide:snap.linkSide,towerInput:snap.towerInput,bossWeather:snap.bossWeather,bossNight:!!snap.bossNight,mons:snap.mons.map(m=>({towerRegion:m.towerRegion??m.reg,u:m.u,i:m.i,l:m.l,r:m.r,s:m.s,c:m.c,o:m.o,x:m.x||0,b:m.b||null,taste:m.taste||null,fav:m.fav?1:0,w:m.w||'box',
     ...(m.sb!=null?{sb:m.sb}:{}),...(m._o?{_o:m._o}:{}),...(m.statMult!=null?{statMult:m.statMult}:{}),
+    ...(snap.client640&&m.god736!=null?{god736:m.god736,...(m.godAway736?{godAway736:true}:{})}:{}),
     ...(m.borrowed?{borrowed:true}:{}),...(m.lent?{lent:true}:{}),...(m.link89?{link89:true}:{})})),dexShiny:snap.dexShiny||[],dexCaught:snap.dexCaught||[],elite:snap.elite||null,cur:snap.cur||null,under:snap.under,story:snap.story||null,training:snap.training||null,team:snap.team,buddy:snap.buddy,mega:snap.mega};
+  if(snap.client640){
+    slim.client640=true;
+    if(snap.god736)slim.god736=snap.god736;
+    if(snap.world736&&need.some(({job})=>PCJ.usesWorld736(job)))slim.world736=snap.world736;
+  }else if(snap.legacyBoss677)slim.legacyBoss677=true;
   if(roster){
     // The foreground and the worker must reserve the identical six members.
     slim.seed=snap.seed;
     if(snap.ugSearch)slim.ugSearch=snap.ugSearch;
     slim.release106=snap.release106;slim.zoneTeam218=snap.zoneTeam218;
     slim.program8=snap.program8?{day:snap.program8.day,mega:snap.program8.mega}:null;
-    slim.eventTeams=Object.fromEntries(Object.entries(snap.eventTeams||{}).filter(([key])=>key.startsWith('under:')||key==='zone:'+slim.program8?.mega));
+    if(snap.megaPick640)slim.megaPick640=snap.megaPick640;
+    const weekly=snap.client640?PCP.megaEvent417(snap.program8,snap.program8?.day,snap)?.id:slim.program8?.mega;
+    slim.eventTeams=Object.fromEntries(Object.entries(snap.eventTeams||{}).filter(([key])=>key.startsWith('under:')||key==='zone:'+weekly));
     slim.candy={run:{mons:snap.candy?.run?.mons||[]}};
   }
   // Preserve only requested zone presets. Without this the worker compares
@@ -311,7 +323,7 @@ const schedule0=(snap,guides,meta,codeVer,opts={},prepared=null)=>{
   Cache.gen=(Cache.gen||0)+1;softCancelWorkers(Cache.gen);Cache.queue=[];for(let i=0;i<need.length;i++)Cache.queue.push({base,snap:slim,ver,jobs:[{...need[i],expected:EXP[need[i].job.k]}]});
   pump();return {need:need.length,cached:jobs.length-need.length}};
 
-const sigOf=(snap,meta,codeVer)=>{try{const ver=PCJ.verOf(meta,codeVer);const st602=PCP.ugStart?.(snap)||0;if(snap&&snap._calcSig)return snap._calcSig+'|'+ver+'|'+PCP.ugDate()+'|'+PCP.ugGoal(snap)+(st602?'|s'+st602:'')+'|'+PCP.programKey106(snap.program8)+'|'+(snap.release106||'');return PCJ.keyOf({k:'lv',goal:'sig'},snap,PCC.shinyCtx(snap),ver)+'|'+PCP.ugRoster(snap).stamp()}catch(e){return null}};
+const sigOf=(snap,meta,codeVer)=>{try{const ver=PCJ.verOf(meta,codeVer);const st602=PCP.ugStart?.(snap)||0;if(snap&&snap._calcSig)return snap._calcSig+'|'+ver+'|'+PCP.ugDate()+'|'+PCP.ugGoal(snap)+'|'+PCP.gemKey745(snap)+(st602?'|s'+st602:'')+'|'+PCP.programKey106(snap.program8)+'|'+(snap.release106||'');return PCJ.keyOf({k:'lv',goal:'sig'},snap,PCC.shinyCtx(snap),ver)+'|'+PCP.ugRoster(snap).stamp()}catch(e){return null}};
 Cache.schedule=(snap,guides,meta,codeVer,opts={})=>{
   if(!snap||!G.PCJ)return {need:0,cached:0};
   const previous=Cache.lastArgs?.snap;

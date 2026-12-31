@@ -7,7 +7,7 @@ const game=read('game.js');
 const empty=(game.match(/\bcatch\s*(?:\([^)]*\)\s*)?\{\s*\}/g)||[]).length;
 assert.ok(empty<=20,'empty catch count: '+empty);
 const tags=new Set();
-for(const [,arg] of game.replace('function swallow588(tag,err)','').matchAll(/\bswallow588\s*\(\s*([^,]+),/g)){
+for(const [,arg] of game.replace('function swallow588(tag,err)','').matchAll(/\bswallow588\s*\(\s*([^,)]*?)\s*[,)]/g)){
   assert.match(arg,/^(['"])[a-z][a-z0-9_.:-]{0,47}\1$/i,'static diagnostic tag');
   tags.add(arg.slice(1,-1));
 }

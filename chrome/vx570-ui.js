@@ -35,11 +35,11 @@ function stockQuote638(x, snap, reserve=0, prior=null){
   const done=valid&&m.r===5&&m.l===100;
   const price=done?{short:0,rare:0,missing:0}:valid&&items&&C?.trainingPrice172?.([m],snap,reserve);
   let split;
-  if(price?.missing>0&&!price.short&&!busy&&canFinishTasteNow&&prior?.paid&&C.rankPlan726&&C.gemKeys(prior.x.m.i).length>1&&
-      C.gemKeys(m.i).some(k=>prior.paid[k])){
+  if(price?.missing>0&&!price.short&&!busy&&canFinishTasteNow&&prior?.paid&&C.rankPlan726&&C.gemKeys(prior.x.m.i,undefined,snap).length>1&&
+      C.gemKeys(m.i,undefined,snap).some(k=>prior.paid[k])){
     const bag={...snap.under.gems};
     for(const [k,n] of Object.entries(prior.paid))bag[k]=(+bag[k]||0)+n;
-    const plan=C.rankPlan726([prior.x.m,m],bag);
+    const plan=C.rankPlan726([prior.x.m,m],bag,undefined,snap);
     if(plan&&plan.missing<price.missing){
       price.missing=plan.missing;
       split=plan;
@@ -55,7 +55,8 @@ function stockQuote638(x, snap, reserve=0, prior=null){
         notes.push('先练到 '+(100-price.rare)+' 级，再用 '+price.rare+' 颗神奇糖');
       notes.push('还差 '+Math.ceil(price.short).toLocaleString('zh-CN')+' 经验');
     }
-    if(m.r<5&&price.missing!==0)notes.push(price.missing==null?'宝石待核对':'缺 '+price.missing+' 颗升阶宝石');
+    if(m.pickType735)notes.push('先选属性');
+    else if(m.r<5&&price.missing!==0)notes.push(price.missing==null?'宝石待核对':'缺 '+price.missing+' 颗升阶宝石');
   }
   if(hasOtherPartial)notes.push('先决定是否保留原口味');
   else if(x.unknownTaste638)notes.push('口味用量待核对');
@@ -72,7 +73,7 @@ function stockQuote638(x, snap, reserve=0, prior=null){
 const stockItems641=['rare-candy','mystery-candy','exp-candy-big','exp-candy-xl','exp-candy-m','exp-candy-s',...Object.values(T_ITEM)];
 function stockKey641(snap,reserve,queue=false){
   const it=snap.items||{};
-  return JSON.stringify([reserve,snap.story?.unlocked,snap.story?.badges,snap.travelTo,snap.linkSide,
+  return JSON.stringify([!!snap.client640,reserve,snap.story?.unlocked,snap.story?.badges,snap.travelTo,snap.linkSide,
     snap.under?.gems,stockItems641.map(k=>it[k]),queue&&snap.candy?.run?.mons,queue&&snap.under?.slots?.map(s=>s?.mons)]);
 }
 function queueInput726(snap,reserve){
@@ -181,7 +182,7 @@ function passengerQueue645(snap,D,info,reserve){
 }
 // Choose complete replay plans first. Never add two independent deltas,
 // and never displace a user-pinned individual to make a pair fit.
-function spend641(x,entry,left,gems,used,prior){
+function spend641(x,entry,left,gems,used,prior,snap){
   if(entry.split726){
     const {rows,left:balance}=entry.split726;
     Object.assign(gems,balance);
@@ -203,7 +204,7 @@ function spend641(x,entry,left,gems,used,prior){
   }
   for(const k of ['big','xl','m','s','rare'])use(k==='rare'?'rare-candy':'exp-candy-'+k,entry.price[k]);
   use(T_ITEM[x.plus],x.fill);use('mystery-candy',x.rainbow);
-  if(x.m.r<5&&!entry.paid)entry.paid=G.PCC.reserveRanks(x.m,gems).paid;
+  if(x.m.r<5&&!entry.paid)entry.paid=G.PCC.reserveRanks(x.m,gems,undefined,snap).paid;
 }
 function remaining641(snap,left,gems){
   return {...snap,items:snap.items&&left,under:snap.under?.gems?{...snap.under,gems}:snap.under};
@@ -227,7 +228,7 @@ function measuredOrder642(plans,chosen,slots,q,snap,busy,reserve,prefix=null){
       const x=order[i],prior=rows[0]?.readyNow?rows[0]:null;
       const item=stockQuote638(x,prior?remaining641(snap,left,gems):snap,reserve,prior);
       item.prior=!!prior;item.pinned=q.pins.includes(queueId641(x));rows.push(item);
-      spend641(x,item,left,gems,used,prior);
+      spend641(x,item,left,gems,used,prior,snap);
     }
     const result={order,p,rows,left,gems,used};
     if(rows.every(r=>r.readyNow))return result;
@@ -319,7 +320,7 @@ function trainingQueue641(summary,snap,reserve=0,prefs=queuePrefs641(snap),evide
     const entry={...quote,pinned:!!pin&&pins.includes(queueId641(x)),prior};
     rows.push(entry);
     // Only earmark a complete step. A blocked plan never silently consumes stock.
-    spend641(x,entry,left,gems,used,first);
+    spend641(x,entry,left,gems,used,first,snap);
   }
   if(decision){
     const included=new Map(rows.map(r=>[r.x.goal642,r.readyNow]));
@@ -593,13 +594,15 @@ function tradeStock699(snap,D,now,match,sprite){
   for(const m of snap.pension?.mons||[])teamSet.add(String(m?.mon?.u??m?.mon?.uid??m?.u??m?.uid??m));
   const coreKeys = new Set((D.endgame565?.cores || []).map(([i, s]) => i + ':' + s));
   const tiersMap = D.species.market72?.tiers || {};
+  const tierOf = id => snap.client640 ? G.PCP.marketTier736(id, tiersMap, true) : tiersMap[id];
+  const normalScore = snap.client640 && D.market221?.score ? G.PCP.marketScores736(D.market221.score) : D.market221?.score;
   const baseOf = id => D.species.sp[id]?.b || id;
   const sScoreFn = G.PCP?.shinyScore563;
   // Build per-tier shinyScore arrays once for exact high-demand (>=2.5x) coverage %
   const tierScores = [[], [], []];
   if(sScoreFn){
-    for(const [k, t] of Object.entries(tiersMap)){
-      const id = +k;
+    for(const k of Object.keys(tiersMap)){
+      const id = +k, t = tierOf(id);
       if(id === 132 || t < 0 || t > 2) continue;
       tierScores[t].push(sScoreFn(id, now));
     }
@@ -625,14 +628,14 @@ function tradeStock699(snap,D,now,match,sprite){
     const sp = D.species.sp[rec.i];
     if(!sp || sp.x) continue;
     const bId = baseOf(rec.i);
-    const tier = tiersMap[bId];
+    const tier = tierOf(bId);
     if(!Number.isInteger(tier) || tier < 0 || tier > 2) continue;
     const sScore = rec.s && sScoreFn ? sScoreFn(bId, now) : 0;
     const pool = tierScores[tier];
     const dem3Pct = rec.s && pool.length > 1
       ? Math.round(100 * pool.filter(v => sScore / v >= 2.5).length / (pool.length - 1))
       : 0;
-    const nScore = +(D.market221?.score?.[bId] ?? D.species?.market72?.score?.[bId] ?? 0);
+    const nScore = +(normalScore?.[bId] ?? D.species?.market72?.score?.[bId] ?? 0);
     const isHot = rec.s ? (sScore >= 1.85 || dem3Pct >= 20) : (nScore >= 2.2);
     const score = rec.s
       ? (500 + sScore * 120 + dem3Pct * 2 + Math.min(surplus, 6) * 8)
@@ -913,9 +916,16 @@ function priorityFriendsCard633(prefs, friends, message='', busy=false){
   const locked=groups.map((g,i)=>button('remove',esc(labels[g]||'好友 '+(i+1))+' ✕',`data-index="${i}" aria-label="解锁 ${esc(labels[g]||'好友 '+(i+1))}"`)).join('');
   const directory=(friends||[]).map((f,i)=>{
     const on=groups.includes(f.group);
+    const today=f.today746,known=today&&today.day===globalThis.PCP?.ugDate?.();
+    const progress=known?[
+      today.used>=3?'今天 3/3 只已借完':'今天已借 '+today.used+'/3 只',
+      today.under==null?'地下未核实':today.under?'地下已得点':'地下尚未得点',
+      today.raid==null?'团战未核实':today.raid?'今日团战已结算':'今日团战尚未得点'
+    ].join(' · '):'今日借宠和得点记录未同步';
     return `<div style="display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px;padding:6px 0">
       <div style="overflow-wrap:anywhere"><b>${esc(f.name||'好友 '+(i+1))}</b> · Lv.${esc(f.tier)}
-      <div class="sub">${f.pts==null?'':esc(f.pts)+' 点 · '}${f.tier===4?'已满级':f.nextPts==null?'进度未显示':'差 '+esc(f.nextPts)+' 点升下级'}${f.lendCount==null?'':' · 借出 '+esc(f.lendCount)+' 只'}</div></div>
+      <div class="sub">${f.pts==null?'':esc(f.pts)+' 点 · '}${f.tier===4?'已满级':f.nextPts==null?'进度未显示':'差 '+esc(f.nextPts)+' 点升下级'}${f.lendCount==null?'':' · 借出 '+esc(f.lendCount)+' 只'}</div>
+      ${on?'<div class="sub" data-friend746>'+esc(progress)+'</div>':''}</div>
       ${button('toggle',on?'💖 已锁定':'☆ 锁定',`data-index="${i}" aria-pressed="${on}"`)}
     </div>`;
   }).join('');
@@ -925,6 +935,7 @@ function priorityFriendsCard633(prefs, friends, message='', busy=false){
     ${radio('prefer','💖 优先刷这几位（日常/地下优先用，高难打不过才换别人）')}
     ${radio('only','🔒 只借这几位（其他人一概不借）')}
     <div style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0">${locked?locked+button('clear','清空全部'):'还没锁定好友，按原规则借用。'}</div>
+    ${groups.length?'<p class="sub">每人每天最多借 3 只。普通首领抓到才加 1 点，同一关只能拿一次。地下有效返回每天每人限 1 点。当天首次带好友抓到非节庆团战目标，队中每位好友各加 1 点。重新读取名单可更新记录。</p>':''}
     ${button('read','🔄 读取游戏好友列表')}
     <div role="status" class="sub">${esc(message)}</div>
     <div style="max-height:45vh;overflow:auto" data-directory633>${directory}</div>
@@ -951,12 +962,17 @@ function settingsQuickHub(snap, ctx = {}){
   const sampleLabel = st.active ? `⏹ 停止采样（已采 ${st.elapsedSec}s）` : '🩺 启动 5 分钟实机耗电/卡顿采样';
   const idle = ctx.idle575 || null;
   const idleAgeMin = idle?.at ? Math.max(0, Math.round((Date.now() - idle.at) / 60000)) : null;
-  const idleMap = { ug:'地下', bloc:'方块', candy:'糖厂', raid:'团战', boss:'首领', tower:'对战塔' };
-  const idleTxt = idle && idle.total > 0
-    ? (idle.status === 'running'
-        ? `后台预热中 · 正在算 ${idleMap[idle.kind] || idle.kind || '任务'}（${idle.done || 0}/${idle.total}）`
-        : `已预热 ${idle.done || 0}/${idle.total} 项（地下/方块/糖厂/团战/首领/对战塔）· ${idleAgeMin === 0 ? '刚刚' : idleAgeMin + ' 分钟前'}`)
-    : '闲置 5 分钟后开始计算。操作时或电量不足时暂停。';
+  const idleMap = { ug:'地下', under:'地下', bloc:'方块', candy:'糖厂', raid:'团战', boss:'首领', tower:'对战塔',
+    'tower-invest':'对战塔培养','candy-deep':'糖厂复核',market:'交换预报',night:'明日糖厂和方块','next-under':'明日地下','next-tower':'明日对战塔' };
+  const done = Array.isArray(idle?.done) ? new Set(idle.done).size : Number(idle?.done)||0;
+  const job = idleMap[idle?.kind] || '队伍';
+  const finished = idle?.total > 0 ? '已预热 '+done+'/'+idle.total+' 项' : '已完成 '+done+' 项';
+  const idleTxt = !idle ? '连续 10 分钟无操作后开始计算。触屏、使用键鼠或电量不足时暂停。'
+    : idle.status==='running' ? '正在算'+job+' · '+finished
+    : idle.status==='paused'||idle.status==='deferred' ? job+'已暂停 · '+finished
+    : idle.status==='hit' ? job+'已就绪 · 沿用本机结果'
+    : idle.total===0 ? '本次没有需要计算的任务'
+    : idleAgeMin==null ? finished : finished+' · '+(idleAgeMin === 0 ? '刚刚' : idleAgeMin + ' 分钟前');
   const verLabel = esc(ctx.version || G.PCP_VERSION || '5.5.0');
   const backupBtn = ctx.isUserscript ? '' : '<button type="button" class="chip" id="pcp-backups">存档备份</button>';
 

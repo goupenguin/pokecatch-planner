@@ -620,7 +620,7 @@ function mountGameTradeHarness(gameSource,market221Source,{startNow,manualWorker
     cachedOffer(id){
       const owner=PCP.ugOwner(saveSnapshot),stamp=env.marketStamp578(saveSnapshot,now),hour=Math.floor(now/HOUR);
       return {pcpMarket221Idle:{owner,stamp,hour,key:owner+'|'+hour+'|'+stamp,
-        data:{now:hour*HOUR,until:(hour+4)*HOUR,hours:[],rows:[{id,at:now+1000,end:now+MIN,tier:0,shiny:true}]}}};
+        data:{now:hour*HOUR,until:(hour+4)*HOUR,hours:[],rows:[{id,at:now+1000,end:now+MIN,tier:0,shiny:id!==7}]}}};
     },
     setFailNextMarketJob:v=>{failNextMarketJob=v},
     setSave(uid,key,extra={}){
@@ -641,8 +641,8 @@ async function testAvatarsMysteryAndSearch(){
       until:payload.now+(payload.minutes||180)*MIN,
       hours:[],
       rows:[
-        {at:payload.now+1000,end:payload.now+MIN,tier:0,id:25,shiny:false,wish:false,missing:true},
-        {at:payload.now+2000,end:payload.now+60*MIN,tier:1,id:25,shiny:true,wish:true,missing:true},
+        {at:payload.now+1000,end:payload.now+MIN,tier:0,id:25,shiny:false,wish:true,missing:true},
+        {at:payload.now+2000,end:payload.now+60*MIN,tier:1,id:25,shiny:true,wish:false,missing:true},
         {at:payload.now+3000,end:payload.now+60*MIN,tier:2,id:66603,shiny:true,wish:true,missing:true},
         {at:payload.now+4000,end:payload.now+60*MIN,tier:2,id:0,shiny:true,wish:false,missing:false},
         {at:payload.now+5000,end:payload.now+60*MIN,tier:0,id:47901,shiny:false,wish:false,missing:false}
@@ -656,7 +656,17 @@ async function testAvatarsMysteryAndSearch(){
   await h.flush();
   const panel=sec.children.find(c=>c.tagName==='DIV');
   const list=panel.children[3];
+  assert.deepEqual(list.querySelectorAll('img').map(n=>n.dataset.id),['25','66603']);
+  assert.ok(list.children[0].querySelector('img').src.endsWith('/pokemon/shiny/25.png'));
+  const totals=panel.querySelector('[data-wish-totals]'),nextWish=panel.querySelector('[data-wish-next]');
+  assert.match(totals.textContent,/在架 0 · 待上架 2 · 已下架 0/);
+  assert.match(nextWish.textContent,/异色皮卡丘 上架/);
+  panel.querySelector('[data-wish-scope]').click();
   assert.equal(list.children.length,5);
+  assert.equal(list.children[0].querySelector('.ot-wish-ic'),null,'source wish is not a favourite');
+  assert.ok(list.children[1].querySelector('.ot-wish-ic'),'natural rolls matching a star count');
+  await h.advanceTo(t0+2001);
+  assert.match(totals.textContent,/在架 1 · 待上架 1 · 已下架 0/);
 
   // Row 0: normal Pikachu -> pokemon/25.png
   const img0=list.children[0].querySelector('img');
@@ -694,6 +704,8 @@ async function testAvatarsMysteryAndSearch(){
   h.tickIntervals();await h.flush();
   assert.match(list.children[0].textContent,/已下架/);
   assert.doesNotMatch(list.children[1].textContent,/已下架/);
+  assert.match(totals.textContent,/在架 2 · 待上架 0 · 已下架 0/);
+  assert.match(nextWish.textContent,/异色皮卡丘 下架/);
   assert.equal(h.workerLog.filter(w=>w.file==='market221.js').length,1);
   assert.equal(h.getNativeClicks(),0,'must never trigger native trade click');
 }

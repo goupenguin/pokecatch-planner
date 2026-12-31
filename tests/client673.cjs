@@ -1,7 +1,7 @@
 'use strict';
 // Local, unchanged public bundles only. An unknown hash must not be counted
 // as a verified client by an offline simulation or a browser fixture.
-const fs=require('node:fs'),assert=require('node:assert/strict'),{createHash}=require('node:crypto');
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{createHash}=require('node:crypto');
 const builds=[
  {id:'06351',version:'0.6.351',build:'ab134b0fa7',tail:'ft().catch(Ga)}()})();',name:'Os',
   hash:'a01ad7ce1a7f443b350689f72798802ebdee72b76c618d8e12c45731b1923ee4'},
@@ -10,7 +10,13 @@ const builds=[
  {id:'06354',version:'0.6.354',liveRage:true,build:'94ea9c5723',tail:'ht().catch(Ba)}()})();',name:'Rs',
   hash:'a1d85fb417e219a91033558c1585adf8fa86c87c79a43aa329e50549142d033f'},
  {id:'0640',version:'0.6.40',liveRage:true,build:'4e68b45bee',tail:'Dn().catch(ja)}()})();',name:'hs',
-  hash:'89f6c77a6ff3642bef1512f3d337ff2ad76332e9aac483d473001febdae752c1'}
+  hash:'89f6c77a6ff3642bef1512f3d337ff2ad76332e9aac483d473001febdae752c1'},
+ {id:'0640',version:'0.6.40',liveRage:true,build:'4e68b45bee',tail:'Gn().catch(ja)}()})();',name:'hs',
+  hash:'279cf4daccc126b521cc522d9eab0b46a28fc6f61db3fe986e8ccc383f02138b'},
+ // The fixture id selects the 0.6.40 battle family. Always use the pinned
+ // hash, actual version and matching boot for a particular client.
+ {id:'0640',version:'0.6.401',liveRage:true,build:'facbf5cb7b',tail:'An().catch(Ka)}()})();',name:'ds',
+  hash:'95b6422fe049dd5f13948a18e9efe90ca6c09f76d7edf0008c0235b67ff78336'}
 ];
 const digest=source=>createHash('sha256').update(source).digest('hex');
 const byHash=hash=>builds.find(b=>b.hash===hash);
@@ -19,11 +25,25 @@ function client(file){
  assert(found,'unrecognized offline client');
  return found;
 }
-const selected=builds.find(b=>b.id===process.env.PCP_CLIENT);
+const candidates=builds.filter(b=>b.id===process.env.PCP_CLIENT);
+const file=path.join(process.env.PCP_DIST633||'dist','public-'+process.env.PCP_CLIENT+'-app.js');
+const selected=candidates.length>1&&fs.existsSync(file)?client(file):candidates[0];
+if(selected)assert.equal(selected.id,process.env.PCP_CLIENT,'pinned version mismatch');
 if(process.env.PCP_CLIENT&&!selected)throw new Error('unsupported PCP_CLIENT '+process.env.PCP_CLIENT);
 function expose(source,prop){
  assert(selected&&digest(source)===selected.hash,'offline client/version mismatch');
  assert(source.trimEnd().endsWith(selected.tail),'unexpected offline client entry point');
  return source.slice(0,source.lastIndexOf(selected.tail))+'window.'+prop+'='+selected.name+'}()})();';
 }
-module.exports={client,byHash,selected,expose};
+// Paired switching depends on this week's enemies. Keep browser scenarios
+// reproducible and translate deadlines for workers on the real clock.
+function towerClock749(){
+ const now=Date.now,delta=Date.parse('2026-12-30T12:00:00Z')-now();
+ Date.now=()=>now()+delta;
+ const post=Worker.prototype.postMessage;
+ Worker.prototype.postMessage=function(m,...args){
+   if(m?.deadline)m={...m,deadline:m.deadline-delta};
+   return post.call(this,m,...args);
+ };
+}
+module.exports={client,byHash,selected,expose,towerClock749};

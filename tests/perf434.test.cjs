@@ -30,7 +30,7 @@ function engine(){
 const slow=engine(),fast=engine(),day='2026-12-24';
 const party=[483,483,382,716,94,471].map((i,j)=>({u:'test-'+j,i,l:98,r:4,s:j%2,w:'box',
   taste:{up:{spa:j*3+1},h:'atk'},b:j===0?['roar-of-time']:[]}));
-const snap={seed:{id:7,since:1},mons:party,autoSwitch:true,story:{unlocked:101,chapter:100,badges:['Maître Kalos']},
+const snap={seed:{id:7,since:1},mons:party,client640:process.argv.includes('--640'),autoSwitch:true,story:{unlocked:101,chapter:100,badges:['Maître Kalos']},
   dexCaught:[483,382,716],dexShiny:[483,716],items:{}};
 let trials=0,actions=0;
 const numbers=x=>structuredClone([x.floors,x.receipts,x.doubles]);

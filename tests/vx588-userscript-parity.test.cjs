@@ -1,22 +1,27 @@
 'use strict';
 const assert=require('node:assert/strict');
-const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),zlib=require('node:zlib');
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const {userScript}=require('../scripts/classic-build.cjs');
 const read=file=>fs.readFileSync(path.join(__dirname,'..',file),'utf8');
-const template=read('scripts/classic-user.template.js'),bg=read('chrome/bg.js');
+const root=path.join(__dirname,'..','chrome'),bg=read('chrome/bg.js');
+const files=new Map(fs.readdirSync(root,{recursive:true}).map(f=>f.replaceAll('\\','/'))
+  .filter(f=>/\.(js|css|html|json|woff2)$/.test(f)).map(f=>[f,read('chrome/'+f)]));
+// Use the production builder for the bundle, the decoder and shared source
+// offsets. Replace only the call that starts unrelated content scripts.
+const script=userScript(files),call='\nlocalCode600();\n';
+assert.equal(script.split(call).length,2);
+assert.ok(!/__GRID_DECODER__|__GRID_LEVELS__/.test(script),'grid decoder and levels must be embedded');
 const origin='https://pokecatch-online.app',saveKey='gachamon-save-v1';
-const bundle=zlib.gzipSync(JSON.stringify({'planner.html':'<head></head>'})).toString('base64');
 // Run both real background listeners, without starting unrelated background jobs.
 const start=bg.lastIndexOf('B.runtime.onMessage.addListener',bg.indexOf("m?.pcp!=='readFriends570'"));
 const end=bg.indexOf('// VX567:',start);
 assert.ok(start>0&&end>start);
 function launcher(background){
   const local='page.testApi=api;\n'+read('chrome/core.js')+'\n;'+(background?'(function(B){'+bg.slice(start,end)+'})(api);':'');
-  return new vm.Script(template.replace('__VERSION__','5.7.1').replace('__BUNDLE__',bundle)
-    .replace('__AWAY_CONTROLLER__',()=>read('chrome/away310.js'))
-    .replace('__LOCAL_CODE__',()=>local),{filename:'classic-user.template.js'});
+  return new vm.Script(script.replace(call,()=>'\n'+local+'\n'),{filename:'pcplanner.user.js'});
 }
 const standalone=launcher(false),withBg=launcher(true);
-console.log('PASS 1/6 substituted userscript template syntax with and without bg.js readers');
+console.log('PASS 1/6 production userscript bundle with and without bg.js readers');
 
 class StorageMock {
   writes=[];
@@ -26,7 +31,8 @@ class StorageMock {
 async function boot(script=standalone,wrapper){
   const storage=new StorageMock(),messages=[];
   const ctx=vm.createContext({
-    console,Blob,Response,DecompressionStream,atob,URL,URLSearchParams,fetch,structuredClone,
+    console,Blob,Response,DecompressionStream,atob,btoa,URL,URLSearchParams,structuredClone,
+    fetch:(url,options)=>{assert.match(String(url),/^blob:/);return fetch(url,options)},
     location:{origin,href:origin+'/'},navigator:{onLine:true},document:{documentElement:{dataset:{}},addEventListener(){}},
     localStorage:storage,addEventListener(type,fn){if(type==='message')messages.push(fn)},
     setTimeout:(fn,ms)=>setTimeout(fn,ms).unref()
@@ -112,7 +118,9 @@ async function main(){
   online(root);
   const replies=[],source={postMessage:(data,target)=>replies.push([structuredClone(data),target])};
   const frame={contentWindow:source,addEventListener(){}};
-  api.runtime.openPlanner403(frame,'?embed=1&tk=test-token&v=5.7.1');
+  api.runtime.openPlanner403(frame,'?embed=1&tk=test-token&v='+api.runtime.getManifest().version);
+  const grid=await frame._pcpLocal.get(api.runtime.getURL('data/ug.json'));
+  assert.ok(grid.ok&&await grid.text()===files.get('data/ug.json'),'planner must receive the original grid data');
   const request={origin,source,data:{pcp:'request-friends584',tk:'test-token',owner,requestId:'check'},stopImmediatePropagation(){}};
   const emit=event=>messages.forEach(fn=>fn(event));
   emit({...request,source:{}});emit({...request,origin:'https://example.org'});
