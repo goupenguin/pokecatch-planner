@@ -8,7 +8,7 @@ const width=Number(process.argv[2]||390),engine=process.env.ENGINE407||'chromium
  try{
   for(const action of (process.argv[3]||'friend,quick,slow,manual,close,owner,shiny,timeout').split(',')){
     const fixture=action==='friend'?{}:{solo:true,saveOnDrop:true,saveDelay:action==='quick'?90:action==='timeout'?2400:420};
-    const {page,errors,state}=await setup(browser,'under',width,'',fixture);
+    const {page,errors,state}=await setup(browser,'under',width,'',{...fixture,current:!!process.env.PCP_CLIENT});
     try{
       const pick=page.locator('#evt-pick.open'),chip=page.locator('[data-pcp=picker-marks] .pm-chip');
       const snapshot=()=>page.evaluate(()=>[...document.querySelectorAll('#evt-team >.slot[data-uid]')].map(x=>x.dataset.uid).filter(Boolean));
@@ -35,11 +35,14 @@ const width=Number(process.argv[2]||390),engine=process.env.ENGINE407||'chromium
         },action);
         if(['quick','slow'].includes(action)){
           await page.waitForFunction(()=>document.querySelector('.pm-chip')?.textContent.includes('尚未出发'),null,{timeout:9000});
+          assert.equal(await page.evaluate(()=>window.drop479),3,action);
           const [actual,saved]=await state();
           assert.equal(actual.length,3);assert.deepEqual(await snapshot(),actual);assert.deepEqual(actual,saved);
         }else{
           await page.waitForTimeout(action==='timeout'?2900:1200);
           assert.equal(await page.evaluate(()=>window.drop479),1,action);
+          const [actual,saved]=await state();
+          assert.equal(actual.length,1,action);assert.deepEqual(actual,saved);
           if(action==='timeout')assert.match(await chip.textContent(),/超时/);
         }
       }

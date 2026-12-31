@@ -180,7 +180,7 @@ async function blocRefresh752(){
   async function run(input,old,expectHit=false,mode=''){
     const signal=new AbortController(),before=blocHits;
     let saved,attempts=0;
-    const storage={get:async name=>({[name]:name.includes('_advice_')?undefined:old}),set:async patch=>{
+    const storage={get:async keys=>Object.fromEntries([keys].flat().map(name=>[name,name.includes('_advice_')?undefined:old])),set:async patch=>{
       attempts++;
       const [card,advice]=Object.values(patch);
       if(mode==='quota'&&attempts===1){assert.ok(card.rank752);throw Error('full')}
@@ -252,7 +252,81 @@ async function compareChange689(night,bosses){
   for(const key of Object.keys(rows))delete rows[key];
   Object.assign(rows,saved);snap.mons=original;
 }
+async function growth689(){
+  const bosses=D.bloc.bosses,slots=[],sent=[],cases=V.nightCases689(V.nightItem689(snap),bosses);
+  const limit=full?cases.length:6,begin=performance.now();
+  const before=structuredClone(snap),middle=structuredClone(snap);
+  before.mons[0].l=99;
+  before.mons[1].l=middle.mons[1].l=99;
+  const first=V.nightItem689(before),second=V.nightItem689(middle),latest=V.nightItem689(snap);
+  const expOnly=structuredClone(snap);expOnly.mons[4].x++;
+  const valid=()=>true,abort=new AbortController();
+  const conf={...opts,bosses,signal:abort.signal,valid,resume:{},makeWorker(file){
+    const worker=makeWorker(file),post=worker.postMessage;
+    worker.postMessage=m=>{
+      if(m.night689){
+        sent.push(m.nightKey689);
+        if(sent.length===1)valid.item=second;
+        if(sent.length===2)valid.item=latest;
+        if(sent.length===3)valid.item=V.nightItem689(expOnly);
+      }
+      return post(m);
+    };
+    return worker;
+  },store:{...store,set:async patch=>{
+    slots.push(Object.keys(patch)[0]);await store.set(patch);
+    if(!full&&slots.length===limit)abort.abort();
+  }}};
+  const work=V.warmNight689(first,conf);
+  if(full)assert.equal(await work,true);
+  else await assert.rejects(work,/night expired|interrupted/);
+  assert.deepEqual(sent,[first.key,second.key,...Array(limit-2).fill(latest.key)]);
+  assert.equal(boxes,3);assert.equal(starts,2);assert.equal(stops,2);
+  console.log('growth pass',limit,'cards,',boxes,'transfers,',trials,'trials,',Math.round(performance.now()-begin),'ms');
+  const then=now;
+  now=first.reset+1;
+  for(let i=0;i<limit;i++){
+    const hit=await V.adoptNight689(live(cases[i]),store,valid);
+    assert.equal(!!hit,i>=2,'only exact roster inputs can be adopted, case '+i);
+    if(i===3)assert.ok(Array.isArray(hit.summary689?.adv));
+  }
+  now=then;
+  const stop=new AbortController(),read=[],initial=events,oldTrials=trials;
+  const refresh=V.warmNight689(latest,{...opts,bosses,resume:{},signal:stop.signal,store:{...store,
+    async get(slot){
+      // The short run stops before the first unprepared slot. Exercise
+      // single-key fallback here and native batch reads in the full pass.
+      if(!full&&Array.isArray(slot))throw Error('single key');
+      if(!full&&!slot.includes('advice')&&!slots.includes(slot))stop.abort();
+      return store.get(slot);
+    },
+    async set(patch){read.push(Object.keys(patch)[0]);await store.set(patch)}
+  }});
+  if(full)assert.equal(await refresh,true);
+  else await assert.rejects(refresh,/night expired|interrupted/);
+  assert.deepEqual(read,slots.slice(0,2));assert.equal(events-initial,2);
+  console.log('night growth',slots.length,'cards,',initial,'events,',read.length,'refreshed,',trials-oldTrials,'new trials');
+  if(full){
+    const {gunzipSync}=require('node:zlib'),{createHash}=require('node:crypto');
+    const digests=()=>Object.fromEntries(Object.keys(rows).filter(k=>k.startsWith('pcpNight689_')).map(k=>[k,
+      createHash('sha256').update(gunzipSync(Buffer.from(rows[k].data,'base64'))).digest('hex')]));
+    const saved=structuredClone(rows),expected=digests(),beforeTrials=trials;
+    assert.equal(Object.keys(expected).length,115);
+    for(const key of Object.keys(rows))delete rows[key];
+    assert.equal(await V.warmNight689(latest,{...opts,bosses,resume:{}}),true);
+    assert.deepEqual(digests(),expected);
+    console.log('PASS NIGHT689-Y 115 unpacked results vs independent run,',trials-beforeTrials,'trials');
+    Object.assign(rows,saved);
+  }
+  now=first.reset+1;
+  for(let i=0;i<4;i++){
+    const job=live(cases[i]),hit=await V.adoptNight689(job,store,valid);
+    assert.ok(hit);await cold(job,hit);
+  }
+  console.log('PASS NIGHT689-Y two mid-card level-ups, XP, stale rejection, selective repair, exact teams, rewards and advice');
+}
 async function main(){
+  if(process.argv.includes('--growth'))return growth689();
   const night=V.nightItem689(snap),bosses=D.bloc.bosses;
   const cases=V.nightCases689(night,bosses);
   assert.equal(cases.length,114);assert.equal(new Set(cases.map(j=>[j.kind,j.arg,j.taste].join())).size,114);

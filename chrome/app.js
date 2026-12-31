@@ -430,7 +430,7 @@ pcpAppBus588.on(document,'click',e=>{
 if(!window.__pcpResetHooked){window.__pcpResetHooked=1;pcpAppBus588.on(document,'click',e=>{const b=e.target.closest&&e.target.closest('#pcpreset');if(!b||b.disabled||b.getAttribute('aria-disabled')==='true')return;const m=document.getElementById('pcpresetmsg');if(window.parent===window){if(m)m.textContent='在游戏页里打开规划器才能用。';return}RESETMSG={t:Date.now(),m:'正在点游戏的「进度」…'};if(m)m.textContent=RESETMSG.m;try{window.parent.postMessage({pcp:'reset'},'*')}catch(e){report588('bridge.reset',e)}const t0=RESETMSG.t;setTimeout(()=>{if(RESETMSG&&RESETMSG.t===t0){RESETMSG={t:Date.now(),m:'⚠️ 15 秒没收到游戏页的回应，已经停下。请刷新游戏页后再点一次。'};const mm=document.getElementById('pcpresetmsg');if(mm)mm.textContent=RESETMSG.m}},15000)});
   pcpAppBus588.on(window,'message',e=>{if(e.source!==window.parent||!e.data||e.data.pcp!=='resetst')return;const m=document.getElementById('pcpresetmsg');RESETMSG={t:Date.now(),m:(e.data.ok?'✅ ':'⚠️ ')+e.data.msg};if(m)m.textContent=RESETMSG.m})}
 const plannerNotes=[
-  ['6.5.82','地图和规划页显示传说首领还需几球、几胜和预计用时。自动和手选异色优先培育屋帮手。地下派完补车头，临近换日减少派队。减少地下、次日方块和盒子重复计算。修复活动菜单被关、计时连点和推币机按钮遮挡。'],
+  ['6.5.83','地图和规划页显示传说首领还需几球、几胜和预计用时。自动和手选异色优先培育屋帮手。地下派完补车头，临近换日减少派队。减少地下、次日方块和盒子重复计算。修复活动菜单被关、计时连点和推币机按钮遮挡。'],
   ['6.5.80','地下按换日前收益排队，错过出发时间会重排，无关经验变化不重算。夜间准备次日糖厂、方块、地下和对战塔。修复升阶按钮移位、连续切页、首领换队、石板计数和推币机结算。'],
   ['6.5.79','地下可看逐层对手和派遣收益，按目标属性攒至尊晶洞。修复重复计算、换队和交换心愿追踪。适配阿尔宙斯与饲育屋帮手，普通首领新增星标好友备选队。'],
   ['6.5.78','闲置时提前算好次日糖厂和方块，换日核对后再用。饲育屋分开辅助位与亲本，支持双蛋。交换只标记普通和异色心愿，悬浮条避开按钮。安卓旧版补充迁移指引。'],
@@ -4230,9 +4230,12 @@ function underground(){const all=SNAP.mons,roster=ugView();ugEnsure();
   const monTagS=m=>`${esc(nm(m.i))}（${m.l} 级 · ${m.r} 阶${m.s?' · 异色':''}）`;
   if(day?.res.route?.length){
     const plan=day.res.plan||[];
+    const pairs=previous||ugDelay()?'':PCP.ugPairs762(day.res,PCP.ugReset479(day.res,SNAP.under),BIOME,uid=>{
+      const m=roster.byUid.get(String(uid));return m?(m.s?'✨':'')+nm(m.i)+'·'+m.r+'阶':'待核对';
+    },esc);
     const floors745=previous?'':plan.map((row,i)=>PCP.ugFloors745.entry(SNAP,plan,i,
       '第 '+(+row.number||i+1)+' 场 · '+(+row.bay+1)+' 号位 · '+esc(BIOME[row.b]||row.b)+' ')).join('');
-    hDay+=`<section class='card hero-card' style='white-space:pre-line'><p class="sub" style="margin:0 0 6px">全天自有队参考 · 后续批次的好友名额要等派遣时才能确认</p><label>每轮换队 <input id="ug-delay" type="number" min="0" max="60" inputmode="numeric" style="width:4em" value="${ugDelay()}"> 分钟</label><br>${esc(roster.itinerary(day.res,BIOME,mon=>nm(mon.i)+(mon.s?'✨':''),ugDelay()))}${floors745}</section>`}
+    hDay+=`<section class='card hero-card' style='white-space:pre-line'><p class="sub" style="margin:0 0 6px">全天自有队参考 · 后续批次的好友名额要等派遣时才能确认</p><label>每轮换队 <input id="ug-delay" type="number" min="0" max="60" inputmode="numeric" style="width:4em" value="${ugDelay()}"> 分钟</label><br>${esc(roster.itinerary(day.res,BIOME,mon=>nm(mon.i)+(mon.s?'✨':''),ugDelay()))}${floors745}${pairs}</section>`}
   else if(day&&day.res&&day.res.plan&&day.res.plan.length){const P=day.res.plan;const tot=P.reduce((a,p)=>a+(p.floor||0),0);
     const ztxt=(day.res.zones||P.map(p=>p.b)).map(b=>BIOME[b]||b).join('、');
     hDay+=`<section class="card hero-card"><h3>🗓️ 今天地下全天计划</h3>
@@ -10760,13 +10763,42 @@ function tradeGuide107(){
     ${state.patterns.length?'<p>彩粉蝶指定花纹 · '+names(state.patterns)+'</p>':''}
     <small>${PCP.tradeRule221}</small><p class="sub">打开游戏「交换 → 异色」可查看挂单时段与未来 48 小时的 NPC 预告。</p>
   </details>`:'<p>打开游戏「交换」页同步心愿单和今日额度。</p>';
-  const notices=!state?'':PCP.tradeNotes221(SNAP.trade107.offers).map(n=>
-    '<p class="'+(n.late?'warn':'sub')+'">'+names([n.id])+' · '+esc(n.text)+'</p>').join('')+
+  const notices=!state?'':PCP.tradeNotes221(SNAP.trade107.offers).map((n,i)=>
+    '<p class="'+(n.late?'warn':'sub')+'" data-trade-note759="'+i+'">'+names([n.id])+' · '+esc(n.text)+'</p>').join('')+
     (state.check.length?'<p class="warn">核对退回 · '+names(state.check)+'，等游戏结算后再使用。</p>':'');
   return `<section class="card trade699" data-order="异色交换">
     <h3>异色交换${state?'<small>在途 '+state.concurrentUsed+'/'+state.concurrentMax+'</small>':''}</h3>
     ${notices}${advice||'<p class="sub">没有可推荐的重复个体。</p>'}
   </section>${guide}`;
+}
+function refreshTradeNotes759(){
+  if(TAB!=='trade'||!SNAP?.trade107?.offers?.length)return false;
+  const card=document.querySelector('#main > section.trade699');
+  if(!card)return false;
+  const notes=PCP.tradeNotes221(SNAP.trade107.offers,Date.now());
+  const nodes=card.querySelectorAll(':scope > p[data-trade-note759]');
+  if(nodes.length!==notes.length)return false;
+  for(let i=0;i<notes.length;i++){
+    const n=notes[i],el=nodes[i],cls=n.late?'warn':'sub';
+    const txt=BJTXT(D.species?.sp?.[n.id]?.n||('#'+n.id))+' · '+BJTXT(n.text);
+    if(el.className!==cls)el.className=cls;
+    if(el.textContent!==txt)el.textContent=txt;
+  }
+  return true;
+}
+pcpEvery(refreshTradeNotes759,1000,()=>TAB==='trade'&&!!SNAP?.trade107?.offers?.some(o=>o?.npc409));
+function patchTradeCard759(oldEl,freshEl){
+  if(oldEl.childElementCount!==freshEl.childElementCount)return false;
+  const a=oldEl.children,b=freshEl.children;
+  for(let i=0;i<a.length;i++){
+    if(a[i].hasAttribute('data-trade-note759')&&b[i].hasAttribute('data-trade-note759'))continue;
+    if(!a[i].isEqualNode(b[i]))return false;
+  }
+  for(let i=0;i<a.length;i++)if(a[i].hasAttribute('data-trade-note759')){
+    if(a[i].className!==b[i].className)a[i].className=b[i].className;
+    if(a[i].textContent!==b[i].textContent)a[i].textContent=b[i].textContent;
+  }
+  return true;
 }
 let TRADEANNO=null;function tradeAnnoCard(){if(TRADEANNO==null){TRADEANNO=true;try{const B0=globalThis.browser||globalThis.chrome;const f=o=>{const v=!(o&&o.pcpTradeAnno===false);if(v!==TRADEANNO){TRADEANNO=v;render()}};const q=globalThis.browser?B0.storage.local.get('pcpTradeAnno'):B0.storage.local.get('pcpTradeAnno',f);if(q&&q.then)q.then(f,()=>{})}catch(e){report588('trade.read',e)}}
   return `<button class="chip" id="tradeanno" aria-pressed="${!!TRADEANNO}" title="普通和异色上新只标记对应心愿单的报价">交换助手 · ${TRADEANNO?'开':'关'}</button>`}
@@ -11097,9 +11129,11 @@ function paintPage503(main,html,sameContext){
     if(fresh===next&&retained)node=retained;
     else if(old&&!taken.has(old)){
       if(old.tagName==='DETAILS'&&fresh.tagName==='DETAILS'&&k&&fresh.dataset.fold!=='daily86')fresh.open=old.open;
-      if(k==='fold:checks520'||k==='fold:forecast558'||(raw578&&old._raw578===raw578)||old.isEqualNode(fresh)){
+      if(k==='fold:checks520'||k==='fold:forecast558'||(raw578&&old._raw578===raw578)||old.isEqualNode(fresh)||
+         (TAB==='trade'&&k==='ord:异色交换'&&patchTradeCard759(old,fresh))){
         node=old;
         if(k==='fold:forecast558'&&old.open)drawForecast558(old.querySelector('[data-forecast558]'));
+        if(raw578)old._raw578=raw578;
       }
       else if(old.nodeType===1&&fresh.nodeType===1&&old.tagName===fresh.tagName)keepImages503(old,fresh);
     }
@@ -11760,6 +11794,13 @@ function setSnap(s,src){if(!s||!s.mons)return;if(!dataReady){pendingSnap={s,src}
     clearDeferred572();SNAPSIG=sig;SNAP=s;
     updateRouteNotice739(s,calcChanged);
     refreshStamp435(s);return;
+  }
+  if(stable590&&!calcChanged&&TAB==='trade'&&JSON.stringify(SNAP.trade107)===JSON.stringify(s.trade107)){
+    carryPanel638(SNAP,s);
+    SNAPSIG=sig;SNAP=s;
+    refreshTradeNotes759();
+    refreshStamp435(s);
+    return;
   }
   if(stable590&&!calcChanged&&
      (HEAVY_PLAN_TABS572.has(TAB)||TAB==='dex'||TAB==='mega'||TAB==='box'||TAB==='breed'||TAB==='giant'&&giantViewMode!=='box')){

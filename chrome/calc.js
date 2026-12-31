@@ -78,8 +78,11 @@ C.setData=d=>{
 // One table for profile feeding, party ETA, pension, and route costs.
 const YELLOW=Object.freeze([98,91,85,79,73,67]);
 const RED615=Object.freeze([null,null,96,89,83,77]);
+// A natural finish costs zero rare candies. Round a half candy down.
+const ORANGE759=Object.freeze(YELLOW.map((level,r)=>Math.ceil((level+(RED615[r]??100))/2)));
 C.YELLOW=YELLOW;
 C.RED615=RED615;
+C.ORANGE759=ORANGE759;
 const candyNames=['big','xl','m','s','rare'];
 C.candyText=dose=>candyNames.map((key,index)=>dose[key]?['特大','XL','M','S','神奇糖果'][index]+'×'+dose[key]:'').filter(Boolean).join(' → ');
 // Reserve both candidates against the same stock, including intermediate rank resets.
@@ -563,18 +566,35 @@ C.remainingCandy429=(held,cur,stock,rules)=>{
 
 // Keep one projection per consumer. The save worker never sorts the box.
 // The panel can still plan later batches using the remaining stock.
-C.partyView429=snap=>{
-  const wanted=new Set((snap.team||[]).slice(1,6)),mons=[];
-  if(wanted.size)for(const m of snap.mons||[]){
-    if(wanted.delete(m.u))mons.push(m);
-    if(!wanted.size)break;
+C.partyView429=(snap,positions)=>{
+  const wanted=new Set((snap.team||[]).slice(1,6).filter(u=>u!=null)),mons=[];
+  // Reuse only indices. Always take fresh rows and check every passenger ID.
+  const rows=snap.mons||[];
+  if(positions&&positions.length===wanted.size){
+    for(const i of positions){
+      const m=rows[i];
+      if(!m||!wanted.delete(m.u))break;
+      mons.push(m);
+    }
+    if(wanted.size){
+      for(const m of mons)wanted.add(m.u);
+      mons.length=0;
+    }
+  }
+  if(!mons.length){
+    if(positions)positions.length=0;
+    if(wanted.size)for(let i=0;i<rows.length;i++){
+      const m=rows[i];
+      if(wanted.delete(m.u)){mons.push(m);positions?.push(i)}
+      if(!wanted.size)break;
+    }
   }
   const {team,buddy,travelTo,story,linkSide,items,under}=snap;
   return {seed:snap.seed,team,buddy,travelTo,story,linkSide,items,under,mons,partyOnly429:true,...(snap.client640?{client640:true}:{})};
 };
 C.smartCandyCache=(mode='yellow')=>{
   let prior,context,plan,source;
-  const red=mode==='red';
+  const makePlan=mode==='red'?C.candyPlanRed615:mode==='orange'?C.candyPlanOrange759:null;
   return (snap,data,reserve=0)=>{
     const mons=snap.mons||[];
     const next=JSON.stringify([snap.seed?.id,snap.seed?.since,snap.team,snap.buddy,reserve,snap.partyOnly429,!!snap.client640,snap.travelTo,snap.linkSide,snap.story?.unlocked,snap.story?.badges,
@@ -587,7 +607,7 @@ C.smartCandyCache=(mode='yellow')=>{
       if(a.l<100&&a.x!==b.x&&plan.lines[a.r]!=null&&a.l>=plan.lines[a.r])same=false;
     }
     if(!same){
-      plan=red?C.candyPlanRed615(snap,data,false,reserve):C.candyPlan(snap,data,'yellow',false,reserve);
+      plan=makePlan?makePlan(snap,data,false,reserve):C.candyPlan(snap,data,'yellow',false,reserve);
       prior=mons.map(({u,i,r,l,s,fav,w,x,pickType735})=>({u,i,r,l,s,fav,w,x,pickType735}));
       context=next;source=data;
     }
@@ -671,6 +691,7 @@ function candyPlanLines648(snap,data,baseLines,mode,now=false,reserve=0){
 // never change the new level targets or bypass the rare-candy reserve.
 C.candyPlan=(snap,data=D,_legacy,now=false,reserve=0)=>candyPlanLines648(snap,data,YELLOW,'yellow',now,reserve);
 C.candyPlanRed615=(snap,data=D,now=false,reserve=0)=>candyPlanLines648(snap,data,RED615,'red',now,reserve);
+C.candyPlanOrange759=(snap,data=D,now=false,reserve=0)=>candyPlanLines648(snap,data,ORANGE759,'orange',now,reserve);
 function rng(seed){let a=seed>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 // ---- 异色加成（游戏源码 shinyStat：自己的异色 = 所属地区异色图鉴每满10%加2%，最多20%） ----
 C.shinyCtx=snap=>{
@@ -1581,6 +1602,7 @@ function ugEncounterKey(scales,id,lv,mult){
 // Exact, bounded reuse across substitutions. One compiled ally may occur
 // in many teams. Neither HP, turn order nor status lives in this table.
 const allies176=new Map();
+let actorSerial762=0;
 const foePool570={byKey:new Map(),scales:new Map(),foes:[],foeDmg:NaN,generation:0};
 function resetFoePool570(){
   foePool570.generation++;
@@ -1602,7 +1624,7 @@ function intern176(al){
   let old=allies176.get(al.key);
   if(old)return old;
   if(allies176.size>=512)allies176.delete(allies176.keys().next().value);
-  al.rows176=new Map();al.fastScore210=null;
+  al.rows176=new Map();al.fastScore210=null;al.serial762=++actorSerial762;
   al.scores570=new Float64Array(2048);al.instant570=new Uint8Array(2048);al.pairsArr579=[];
   allies176.set(al.key,al);
   return al;
@@ -2602,6 +2624,20 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
   // orders) by immutable actor identity. Avoid a second full string key,
   // result copy and three typed arrays for each of those single trials.
   const one=fixed?.owned689===true&&N===1&&!samples&&!fixed.trace;
+  // A change of payout goal can use the same proven fight. Paths already
+  // isolate owner, data, cave, dex limit, start and departure number. Only
+  // reuse fully compiled actors in their original order; never carry over
+  // an XP transition, form change, loot, timing decision or positional trace.
+  let repeated,key762;
+  if(one&&fixed.path&&K===3&&!growing&&!changes){
+    repeated=fixed.path.results762??=new Map();
+    key762=allies[0].serial762+','+allies[1].serial762+','+allies[2].serial762+(sh?.ugCoin252?'c':'');
+    const prev=repeated.get(key762);
+    if(prev){
+      C.ugStats.hits++;
+      metaOut.seconds=prev.seconds;metaOut.sameOrders689=prev.mask;return prev.floor;
+    }
+  }
   const mk=one?null:[b,limit,start,seed,...allies.map(al=>al.key)].join(';')+(changes?'|forms:'+faces.map(a=>a.key).join(';'):'')+(fixed?'|local252:'+JSON.stringify([fixed.seed.since,fixed.seed.id,fixed.seq,!!sh?.ugCoin252]):'')+
     (growing?'|xp:'+JSON.stringify([rules.mult,rules.cap,team.map(m=>ugIsBorrowed(m)?['b']:[m.x,m.r,m.taste,m.s,ugShinyBonus(m,sh)])]):'');
   const hit=one?null:engUgMemo.get(mk);
@@ -3000,7 +3036,13 @@ function engUgDepth(b,team,sh,start=1,n=64,seed=7,samples=null,metaOut=null,fixe
     if(samples)samples.push(cleared);
   }
   }
-  if(one){metaOut.seconds=totSec;metaOut.sameOrders689=sameOrders;return totFloors}
+  if(one){
+    if(repeated){
+      if(repeated.size>=128)repeated.delete(repeated.keys().next().value);
+      repeated.set(key762,{seconds:totSec,mask:sameOrders,floor:totFloors});
+    }
+    metaOut.seconds=totSec;metaOut.sameOrders689=sameOrders;return totFloors;
+  }
   const out={floor:totFloors/N,floors,secs,stepArr,totals:[totFloors,totSec,totSteps,totKo],meta:{...(fixed?.trace?{trace:fixed.trace}:{}),seconds:totSec/N,steps:totSteps/N,koFloor:totKo/N,n:N,...(growing?{growth:true}:{})}};
   if(fixed)out.meta.sameOrders689=sameOrders;
   if(!hit||N>hit.meta.n||fixed?.trace){
