@@ -28,7 +28,23 @@ async function scenario(bid,rebuild=false){
    document.addEventListener('click',e=>{
     if(e.target.closest('[data-zone],[data-mr-go],#evt-go'))trace448.battle++;
    },true);
-   document.addEventListener('pointerup',e=>{if(!e.isTrusted)trace448.drops++});
+   let down448=null;
+   document.addEventListener('pointerdown',e=>{
+    const cell=e.target.closest('.pc-cell');
+    down448=cell?{uid:cell.dataset.uid,x:e.clientX,y:e.clientY}:null;
+   },true);
+   document.addEventListener('pointerup',e=>{
+    if(!e.isTrusted)trace448.drops++;
+    const d=down448;down448=null;
+    if(!d||Math.hypot(e.clientX-d.x,e.clientY-d.y)>=8)return;
+    const slots=[...picker.querySelectorAll('#evt-team .slot')];
+    if(slots.some(s=>s.dataset.uid===d.uid))return;
+    const empty=slots.find(s=>!s.dataset.uid);
+    if(!empty)return;
+    empty.dataset.uid=d.uid;
+    mock.eventTeams[window.target]=slots.map(s=>s.dataset.uid).filter(Boolean).map(Number);
+    store161();
+   });
    browser.runtime.sendMessage=async m=>{
     if(m.pcp!=='bossPlan')return {};
     trace448.plans.push([m.bid,m.mega]);

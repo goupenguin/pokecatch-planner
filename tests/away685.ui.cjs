@@ -2,6 +2,8 @@
 // Offline, synthetic profile. Start with a battle open, then use the native title and catch-up.
 const pw=require(process.env.PCP_PLAYWRIGHT||'playwright'),fs=require('fs'),path=require('path'),assert=require('node:assert/strict');
 const {app,host,gameFile,document677}=require('./boss677.browser-fixture.cjs');
+const {selected}=require('./client673.cjs');
+const modern=selected?.id==='0640';
 const chrome=process.argv.includes('extension'),firefox=process.argv.includes('firefox'),stop=process.argv.includes('cancel');
 const shiny=process.argv.includes('shiny'),conflict=process.argv.includes('conflict');
 const root=path.join('dist','away685',process.argv.slice(2).filter(a=>/^[a-z0-9]+$/i.test(a)).join('-')||'script');
@@ -11,11 +13,17 @@ function titleFixture(){
  const {make,cold}=require('./boss677.official.cjs').official();
  const s=make({at:Date.now(),step:2,chroma:true});
  s.adv.battle.enemies[0].hp=1;
- for(let k=0;k<2000;k++){
+ if(modern){
+  const hit=global.PCP.bossForecast736({...s,client640:true},{mode:'fixed'});
+  assert(hit&&hit.first>0);
+  s.bossN=hit.serial+hit.first-2;
+ }
+ for(let k=0;k<(modern?1:2000);k++){
   s.lastTick++;
   if(cold(JSON.stringify(s),10000).elapsed){
    // Preserve the synthetic profile migrations performed by the first game load.
-   return 'G.load();Object.assign(G.S,'+JSON.stringify({adv:s.adv,lastTick:s.lastTick})+');G.save({idle:true});';
+   const patch={adv:s.adv,lastTick:s.lastTick,...(modern?{bossN:s.bossN}:{})};
+   return 'G.load();Object.assign(G.S,'+JSON.stringify(patch)+');G.save({idle:true});';
   }
  }
  throw Error('no matching synthetic title fixture');
@@ -32,7 +40,7 @@ async function test(){
  let p,ws,loads=0;
  try{
   if(ffExt)ws=await install(port);
-  const body=document677({runtime:true,live:true,script:!chrome&&!ffExt,auto685:true,chroma:shiny});
+  const body=document677({runtime:true,live:true,script:!chrome&&!ffExt,auto685:true,chroma:shiny,plain:modern&&process.argv.includes('miss')});
   await ctx.route('**/*',r=>{
    const u=r.request().url();
    if(/^(?:chrome-extension|moz-extension|blob|data):/.test(u))return r.continue();
@@ -70,18 +78,25 @@ async function test(){
   const warning=p.locator('[data-pcp=away-warning]');
   {
     assert(await warning.isVisible());assert.equal(loads,1);
-    assert.match(await warning.innerText(),/30 次[\s\S]*流量[\s\S]*账号/);
+    if(modern){
+      assert.match(await warning.innerText(),/顺序固定[\s\S]*不会重抽[\s\S]*只刷新一次[\s\S]*账号/);
+      assert.equal(await warning.locator('[data-pcp=away-repeat]').count(),0);
+      assert(await warning.locator('[data-pcp=away-once]').isVisible());
+    }else{
+      assert.match(await warning.innerText(),/30 次[\s\S]*流量[\s\S]*账号/);
+      assert(await warning.locator('[data-pcp=away-repeat]').isVisible());
+    }
     await shots('warning',warning);
     await warning.locator('[data-pcp=away-cancel]').click();assert.equal(loads,1);
     assert(!await warning.isVisible());
     await start.click();
-    await warning.locator(process.argv.includes('once')?'[data-pcp=away-once]':'[data-pcp=away-repeat]').click();
+    await warning.locator(modern||process.argv.includes('once')?'[data-pcp=away-once]':'[data-pcp=away-repeat]').click();
   }
   await panel.waitFor();
   console.log('title',loads,await panel.innerText());
 
   if(process.argv.includes('directstop')||process.argv.includes('restore')){
-    assert.match(await panel.innerText(),/第 1 \/ 30 次/);
+    assert.match(await panel.innerText(),modern?/只刷新一次/:/第 1 \/ 30 次/);
     const end=panel.locator('[data-pcp=away-end]');
     assert(await end.isVisible());
     assert.match(await end.innerText(),/停止/);
@@ -106,6 +121,19 @@ async function test(){
       await p.reload({waitUntil:'domcontentloaded'});await p.waitForTimeout(1400);
       assert.equal(await panel.count(),0);assert.equal(loads,4);
       assert.equal(await p.evaluate(()=>sessionStorage.getItem('pcp.away685')),null);
+      if(modern){
+        // On 0.6.40+, even confirming a legacy multi-refresh record must stop without entering or reloading.
+        await p.evaluate(()=>{
+          const at=Date.now();
+          sessionStorage.setItem('pcp.away685',JSON.stringify({mode:'5',round:4,rows:[],until:at+500000,at,
+            name:'测试',id:150,once:false,shiny:false,previous:0}));
+        });
+        await p.reload({waitUntil:'domcontentloaded'});await panel.waitFor();
+        await panel.locator('[data-pcp=away-toggle]').click();
+        await p.waitForFunction(()=>/旧版连续刷新任务已停止/.test(document.querySelector('[data-pcp=away-auto]')?.innerText||''));
+        assert(await p.evaluate(()=>document.body.classList.contains('titled')));
+        assert.equal(loads,5);
+      }
     }
     return;
   }
@@ -159,10 +187,12 @@ async function test(){
   await p.waitForFunction(()=>/已核实入包|自动操作已停止/.test(document.querySelector('[data-pcp=away-auto]')?.innerText||''),null,{timeout:370000});
   console.log('result',loads,await panel.innerText());
   if(process.argv.includes('miss')){
-    assert.match(await panel.innerText(),/筛选结束/);assert.equal(loads,2);
+    assert.match(await panel.innerText(),modern?/刷新不会重抽/:/筛选结束/);assert.equal(loads,2);
+    if(modern)assert(await p.evaluate(()=>document.body.classList.contains('titled')));
     await p.waitForTimeout(2500);assert.equal(loads,2);return;
   }
   if(process.argv.includes('exhaust')){
+   assert(!modern,'0.6.40+ disables multi-refresh rerolls');
    assert.equal(loads,31);assert.match(await panel.innerText(),/筛选结束/);return;
   }
   if(process.argv.includes('winning'))assert.equal(loads,2);

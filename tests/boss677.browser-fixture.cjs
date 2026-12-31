@@ -13,9 +13,10 @@ const entry=selected.tail.split('(')[0];
 const app=expose(read('-app.js'),'client677').replace('window.client677='+selected.name+'}', 'window.client677='+selected.name+';window.start677='+entry+'}');
 const host='https://pokecatch-online.app/',gameFile=host+'bundle/app.'+selected.hash.slice(0,10)+'.js';
 assert(boot.includes(gameFile)&&boot.includes(selected.build)&&app.includes('window.start677='+entry+'}'));
-function settings(build){
+function settings(build,auto685){
   const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris'}).format(Date.now());
   localStorage.setItem('pokecatch.dayfile',JSON.stringify({day}));
+  if(auto685)localStorage.setItem('pokecatch.whatsnew',String(Date.now()));
   window.ONLINE=1;window.BUILD=build;window.LANG_PICK={pref:'fr',lang:'fr',LANGS:['fr']};
   window.Theme={on(){},get:()=> 'dark',pref:'dark',resolved:()=> 'dark',set(){},apply(){}};
 }
@@ -110,7 +111,7 @@ function document677({mode='5',live=false,retry=false,script=false,abort=false,p
   if(!live)assert.equal(ticks.length,retry?2:1);
   if(prepare){assert(runtime&&live);prepare(seed,A)}
   return '<!doctype html><html lang="fr" class="px"><meta charset=utf-8><style>'+css+'</style><body>'+shell+
-    '<script>('+settings+')('+JSON.stringify(selected.build)+')</script><script src="'+gameFile+'"></script><script>('+battle+')('+JSON.stringify({seed,ticks,change:abort,live,packed,runtime,account,auto685})+')</script>'+
+    '<script>('+settings+')('+JSON.stringify(selected.build)+','+!!auto685+')</script><script src="'+gameFile+'"></script><script>('+battle+')('+JSON.stringify({seed,ticks,change:abort,live,packed,runtime,account,auto685})+')</script>'+
     (script?'<script src="/fixture.js"></script>':'')+'</body></html>';
 }
 // Opt-in test-only observer. The game still chooses both clock readings and

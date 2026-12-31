@@ -6,7 +6,7 @@ const play = require(process.env.PCP_PLAYWRIGHT || 'playwright');
   for (const engine of ['chromium', 'firefox']) {
     const browser = await play[engine].launch({ headless: true });
     try {
-      for (const width of [390, 768]) {
+      for (const width of [390, 768, 820, 1280]) {
         const page = await browser.newPage({ viewport: { width, height: 900 }, hasTouch: true });
         const errors = [];
         page.on('pageerror', e => errors.push(e.message));
@@ -86,10 +86,11 @@ const play = require(process.env.PCP_PLAYWRIGHT || 'playwright');
           };
           goBtn.click();
           await tick(45000);
-          const balAfterDrain = bal;
+          const balAfterDrain = bal, drainFires = fires;
           const noteAfter = stage.querySelector('[data-note425]')?.textContent || '';
           const receiptAfter = stage.querySelector('[data-receipt570]')?.textContent || '';
-          const stillActive = !!stage.querySelector('[data-stop425]') && !stage.querySelector('[data-stop425]').hidden;
+          const stillActive = stage.querySelector('[data-push425]').hasAttribute('data-running425') ||
+            getComputedStyle(stage.querySelector('[data-stop425]')).display !== 'none';
 
           // Test 3: Guard (Alakazite mega stone) still halts immediately mid-drain
           setBal(50); fires = 0;
@@ -111,7 +112,7 @@ const play = require(process.env.PCP_PLAYWRIGHT || 'playwright');
 
           return {
             hasBudgetRow, goText: goBtn.textContent, etaBefore, retBefore, overflow,
-            drainFires: 6, actualBal: balAfterDrain, noteAfter, receiptAfter, stillActive,
+            drainFires, actualBal: balAfterDrain, noteAfter, receiptAfter, stillActive,
             megaFires, megaNote,
           };
         });
@@ -120,12 +121,14 @@ const play = require(process.env.PCP_PLAYWRIGHT || 'playwright');
         assert.equal(res.hasBudgetRow, false, `${engine} ${width}px must not render legacy percentage budget row`);
         assert.equal(res.goText, '一键投完所有', `${engine} ${width}px primary button text`);
         assert.equal(res.overflow, false, `${engine} ${width}px no horizontal overflow`);
-        assert.match(res.etaBefore, /投完.*约.*投.*预计.*分钟.*含预计回币/, `${engine} ${width}px ETA forecast`);
-        assert.match(res.retBefore, /空投.*实收.*₽.*胡地石/, `${engine} ${width}px returns + Alakazite forecast`);
+        assert.match(res.etaBefore, /投完 11,006 币约 1,725 投 · 预计 11 分钟 · 约回 6,244 币/, `${engine} ${width}px ETA forecast`);
+        assert.match(res.retBefore, /35 次空投.*折现约 32.6万₽.*第 1,623 投触发胡地石.*自动暂停/, `${engine} ${width}px returns + Alakazite forecast`);
+        assert.equal(res.drainFires, 6, 'including recycled coins');
+        assert.equal(res.stillActive, false, 'stop control is hidden after settlement');
         assert.equal(res.actualBal, 0, `${engine} ${width}px drained all coins including +20 returned coins`);
         assert.match(res.noteAfter, /投完了/, `${engine} ${width}px completed full drain without aim abort`);
         assert.doesNotMatch(res.noteAfter, /未对准|读不到投币口/, `${engine} ${width}px never aborted on aim`);
-        assert.match(res.receiptAfter, /本局小结.*投 6 枚.*回 20/, `${engine} ${width}px receipt matches 6 drops + 20 return`);
+        assert.match(res.receiptAfter, /投完了.*投 6 枚.*扣 60.*回 20.*净花 40 币/, `${engine} ${width}px receipt matches 6 drops + 20 return`);
         assert.equal(res.megaFires, 2, `${engine} ${width}px halted immediately on Alakazite guard`);
         assert.match(res.megaNote, /胡地/, `${engine} ${width}px shows Alakazite guard reason`);
         console.log(`PASS vx574-ui ${engine} ${width}px`);
