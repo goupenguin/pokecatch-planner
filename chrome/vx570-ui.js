@@ -35,11 +35,11 @@ function stockQuote638(x, snap, reserve=0, prior=null){
   const done=valid&&m.r===5&&m.l===100;
   const price=done?{short:0,rare:0,missing:0}:valid&&items&&C?.trainingPrice172?.([m],snap,reserve);
   let split;
-  if(price?.missing>0&&!price.short&&!busy&&canFinishTasteNow&&prior?.paid&&C.rankPlan726&&C.gemKeys(prior.x.m.i).length>1&&
-      C.gemKeys(m.i).some(k=>prior.paid[k])){
+  if(price?.missing>0&&!price.short&&!busy&&canFinishTasteNow&&prior?.paid&&C.rankPlan726&&C.gemKeys(prior.x.m.i,undefined,snap).length>1&&
+      C.gemKeys(m.i,undefined,snap).some(k=>prior.paid[k])){
     const bag={...snap.under.gems};
     for(const [k,n] of Object.entries(prior.paid))bag[k]=(+bag[k]||0)+n;
-    const plan=C.rankPlan726([prior.x.m,m],bag);
+    const plan=C.rankPlan726([prior.x.m,m],bag,undefined,snap);
     if(plan&&plan.missing<price.missing){
       price.missing=plan.missing;
       split=plan;
@@ -72,7 +72,7 @@ function stockQuote638(x, snap, reserve=0, prior=null){
 const stockItems641=['rare-candy','mystery-candy','exp-candy-big','exp-candy-xl','exp-candy-m','exp-candy-s',...Object.values(T_ITEM)];
 function stockKey641(snap,reserve,queue=false){
   const it=snap.items||{};
-  return JSON.stringify([reserve,snap.story?.unlocked,snap.story?.badges,snap.travelTo,snap.linkSide,
+  return JSON.stringify([!!snap.client640,reserve,snap.story?.unlocked,snap.story?.badges,snap.travelTo,snap.linkSide,
     snap.under?.gems,stockItems641.map(k=>it[k]),queue&&snap.candy?.run?.mons,queue&&snap.under?.slots?.map(s=>s?.mons)]);
 }
 function queueInput726(snap,reserve){
@@ -181,7 +181,7 @@ function passengerQueue645(snap,D,info,reserve){
 }
 // Choose complete replay plans first. Never add two independent deltas,
 // and never displace a user-pinned individual to make a pair fit.
-function spend641(x,entry,left,gems,used,prior){
+function spend641(x,entry,left,gems,used,prior,snap){
   if(entry.split726){
     const {rows,left:balance}=entry.split726;
     Object.assign(gems,balance);
@@ -203,7 +203,7 @@ function spend641(x,entry,left,gems,used,prior){
   }
   for(const k of ['big','xl','m','s','rare'])use(k==='rare'?'rare-candy':'exp-candy-'+k,entry.price[k]);
   use(T_ITEM[x.plus],x.fill);use('mystery-candy',x.rainbow);
-  if(x.m.r<5&&!entry.paid)entry.paid=G.PCC.reserveRanks(x.m,gems).paid;
+  if(x.m.r<5&&!entry.paid)entry.paid=G.PCC.reserveRanks(x.m,gems,undefined,snap).paid;
 }
 function remaining641(snap,left,gems){
   return {...snap,items:snap.items&&left,under:snap.under?.gems?{...snap.under,gems}:snap.under};
@@ -227,7 +227,7 @@ function measuredOrder642(plans,chosen,slots,q,snap,busy,reserve,prefix=null){
       const x=order[i],prior=rows[0]?.readyNow?rows[0]:null;
       const item=stockQuote638(x,prior?remaining641(snap,left,gems):snap,reserve,prior);
       item.prior=!!prior;item.pinned=q.pins.includes(queueId641(x));rows.push(item);
-      spend641(x,item,left,gems,used,prior);
+      spend641(x,item,left,gems,used,prior,snap);
     }
     const result={order,p,rows,left,gems,used};
     if(rows.every(r=>r.readyNow))return result;
@@ -319,7 +319,7 @@ function trainingQueue641(summary,snap,reserve=0,prefs=queuePrefs641(snap),evide
     const entry={...quote,pinned:!!pin&&pins.includes(queueId641(x)),prior};
     rows.push(entry);
     // Only earmark a complete step. A blocked plan never silently consumes stock.
-    spend641(x,entry,left,gems,used,first);
+    spend641(x,entry,left,gems,used,first,snap);
   }
   if(decision){
     const included=new Map(rows.map(r=>[r.x.goal642,r.readyNow]));

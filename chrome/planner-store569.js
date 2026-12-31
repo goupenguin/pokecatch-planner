@@ -39,22 +39,22 @@
     return null;
   }
 
-  function gemTierOf(id, D) {
-    if (G.PCC?.gemTier) return G.PCC.gemTier(id);
+  function gemTierOf(id, D, snap) {
+    if (G.PCC?.gemTier) return G.PCC.gemTier(id, snap);
     const sp = D?.species?.sp?.[id];
     if (!sp) return null;
     if (sp.leg || sp.myth) return 2;
     return 0;
   }
 
-  function gemNeedForNextRank(m, D, gems) {
+  function gemNeedForNextRank(m, D, gems, snap) {
     const r = m.r || 0;
     if (r >= 5) return { needed: 0, have: 0, tier: null, ready: true };
     const need = r + 1;
-    const tier = gemTierOf(m.i, D);
+    const tier = gemTierOf(m.i, D, snap);
     if (tier == null) return { needed: need, have: 0, tier: null, ready: false };
     const types = D?.bloc?.sp?.[m.i]?.[1] || D?.species?.sp?.[m.i]?.t || [];
-    const keys = G.PCC?.gemKeys ? G.PCC.gemKeys(m.i) : [...new Set(types.map(ty => String(ty).toLowerCase() + ':' + tier))];
+    const keys = G.PCC?.gemKeys ? G.PCC.gemKeys(m.i, D, snap) : [...new Set(types.map(ty => String(ty).toLowerCase() + ':' + tier))];
     let have = 0;
     for (const k of keys) have += itemQty(gems, k);
     return { needed: need, have, tier, ready: have >= need && (m.l || 1) >= 100 };
@@ -119,7 +119,7 @@
       let costScore = 0;
 
       if (rankGap > 0) {
-        const gInfo = gemNeedForNextRank(m, D, gems);
+        const gInfo = gemNeedForNextRank(m, D, gems, snap);
         if (gInfo.ready) {
           steps.push('立即可升 ' + ((m.r || 0) + 1) + ' 阶（宝石够 ' + gInfo.have + '/' + gInfo.needed + '）');
           canDoNow = true;

@@ -320,7 +320,7 @@ function calculate(job,deadline,progress=()=>{}){
     let after;
     try{after=trial(m)}catch(e){if(e.message==='timeout')break;throw e}
     const r=m.r||0,need=15-r*(r+1)/2;
-    const lack=snap.under?.gems&&PCC.gemTier(m.i)!=null?PCC.reserveRanks({...m,r},{...snap.under.gems}).missing:null;
+    const lack=snap.under?.gems&&PCC.gemTier(m.i,snap)!=null?PCC.reserveRanks({...m,r},{...snap.under.gems},undefined,snap).missing:null;
     rows.push({u:m.u,need,lack,...(tower?{group184:PCT.group184(m.i),values:after.values}:{}),lineups:after.lineups,...compare(kind,base,after,o)});
     if(tower){
       progress(start+rows.length);

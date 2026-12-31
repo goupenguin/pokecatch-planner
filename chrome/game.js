@@ -2820,8 +2820,8 @@ function profileSnapshot185(view){
     const gtTile=card.querySelector('.gt-tile');
     const gtLocked=!gtTile||gtTile.dataset.gt==='lock';
     let gemNeed=rank<5?rank+1:0,gemHave=0,gemLabel='';
-    if(rank<5&&id&&dataPack?.species&&typeof calc.gemTier==='function'&&calc.gemTier(id)!=null){
-      const keys=calc.gemKeys(id,dataPack);
+    if(rank<5&&id&&dataPack?.species&&typeof calc.gemTier==='function'&&calc.gemTier(id,snap)!=null){
+      const keys=calc.gemKeys(id,dataPack,snap);
       gemHave=keys.reduce((sum,k)=>sum+(snap?.under?.gems?.[k]||0),0);
       gemLabel=keys.map(k=>{const [t,ti]=k.split(':');return (GEM_TYPE679[t]||t)+(GEM_TIER679[ti]||'')+'宝石'}).join('/');
     }
@@ -20447,8 +20447,8 @@ const now=Date.now();
         const m=s.mons[i];
         const uid=String(m.u);
         const nm=sp[m.i]?.n||('#'+m.i);
-        if(m.l>=100&&m.r<5&&(!m.w||m.w==='box')&&typeof PCC?.gemTier==='function'&&PCC.gemTier(m.i)!=null){
-          const keys=PCC.gemKeys(m.i,qData);
+        if(m.l>=100&&m.r<5&&(!m.w||m.w==='box')&&typeof PCC?.gemTier==='function'&&PCC.gemTier(m.i,s)!=null){
+          const keys=PCC.gemKeys(m.i,qData,s);
           const have=keys.reduce((sum,k)=>sum+(gems[k]||0),0);
           if(have>=m.r+1)rankup.push({uid,id:m.i,s:!!m.s,nm,r:m.r,l:m.l,note:`R${m.r}→${m.r+1}`});
         }
@@ -20588,7 +20588,7 @@ const now=Date.now();
       const tasteScope=[owner,s.items?.['mystery-candy']||0,s.items?.['taste-spicy']||0,s.items?.['taste-dry']||0,s.items?.['taste-bitter']||0,s.items?.['taste-sour']||0,s.items?.['taste-sweet']||0].join('|');
       if(tasteScope!==tasteScope680){tasteScope680=tasteScope;tasteCache680=new WeakMap()}
       const box=PCP.quickBox693(s.mons);
-      const scope=JSON.stringify([tasteScope,s.under?.gems]);
+      const scope=JSON.stringify([tasteScope,!!s.client640,s.under?.gems]);
       if(box!==groupBox693||scope!==groupScope693){
         groups693=quickGroups693(s);groupBox693=box;groupScope693=scope;lastSig='';
       }
