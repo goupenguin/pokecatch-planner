@@ -143,7 +143,7 @@ function run(check,pin=false){
   assert.equal(read(script)===source,true,'stale userscript');
   // 6.5.35 already reads only the first 112 characters of summary. A new
   // panel cannot tell that installed copy how to move to the other ID.
-  const migration='安卓 6.5.37 及更早版本先导出配置、停用旧版。Nightly 设置 → 从文件安装扩展，选下载的 .xpi，刷新游戏后导入配置。';
+  const migration='安卓 6.5.37 及更早版本先导出配置、停用旧版。Nightly 设置 → 从文件安装扩展，选新 .xpi，刷新游戏再导入。找不到入口，到「关于 Firefox Nightly」连点徽标 7 次再返回设置。';
   const info={version,summary:migration+chrome.description,releaseNotes:chrome.description,sha256:sha(zip),firefoxSha256:sha(xpi),userscriptSha256:sha(script),zip:url+zip,xpi:url+xpi,userscript:url+script};
   pinned431(info,pin,check);
   if(process.argv.includes('--require-pin'))assert.ok(info.revision,'commit verified packages and run node scripts/classic-build.cjs --pin');

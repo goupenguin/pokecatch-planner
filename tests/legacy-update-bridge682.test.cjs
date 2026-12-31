@@ -41,6 +41,7 @@ async function checkOldClient(addonId,oldVer,legacy=false){
   assert.ok(banner.innerHTML.includes('v'+ver.version),'top banner must display latest version');
   assert.ok(banner.innerHTML.includes(base+syntheticVer.revision+'/pcplanner-firefox-android-nightly.xpi'));
   assert.match(banner.innerHTML,/从文件安装/);
+  assert.match(banner.innerHTML,/关于 Firefox Nightly.*徽标 7 次再返回设置/,'the hidden file picker must be discoverable even in the old 112-character banner');
   if(legacy)assert.match(banner.innerHTML,/导出配置.*停用.*刷新游戏/);
   else assert.doesNotMatch(banner.innerHTML,/停用旧版/);
 }
