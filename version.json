@@ -1,10 +1,10 @@
 {
-  "version": "6.5.84",
-  "summary": "安卓 6.5.37 及更早版本先导出配置、停用旧版。Nightly 设置 → 从文件安装扩展，选新 .xpi，刷新游戏再导入。找不到入口，到「关于 Firefox Nightly」连点徽标 7 次再返回设置。首页导航和培育屋信息层级优化，安卓小窗更新提示收紧。",
-  "releaseNotes": "首页导航和培育屋信息层级优化，安卓小窗更新提示收紧。",
-  "sha256": "b6eb178373a8a7bdbb030f9541b0e2c4afb2ee4abd7c33b51297e7adc0d8f07d",
-  "firefoxSha256": "cee4d6cbb4e7f6aa78371caab3c76420f17408994ae01190db44e263d1fdf535",
-  "userscriptSha256": "691ed0c6b8a8f2ddaa946ff4864d6b696662ed872159e61509a04766829c7c7c",
+  "version": "6.5.85",
+  "summary": "安卓 6.5.37 及更早版本先导出配置、停用旧版。Nightly 设置 → 从文件安装扩展，选新 .xpi，刷新游戏再导入。找不到入口，到「关于 Firefox Nightly」连点徽标 7 次再返回设置。移除无效的睡前值守、8 小时和 24 小时长期挂机及旧离线首领入口。首领 HUD 显示剩余场次和基于实测战斗速度的预计完成时间，规划页列出所有队伍耗时并标记最快队。保留手动练级、闪光预约、刷石排队、首领规划和自动老虎机。",
+  "releaseNotes": "移除无效的睡前值守、8 小时和 24 小时长期挂机及旧离线首领入口。首领 HUD 显示剩余场次和基于实测战斗速度的预计完成时间，规划页列出所有队伍耗时并标记最快队。保留手动练级、闪光预约、刷石排队、首领规划和自动老虎机。",
+  "sha256": "460d06bbd1f56526ddeb24ce1ca031e04277afcbd3026aa3aecced7be6867ef3",
+  "firefoxSha256": "d926e761d7434c085e2054a58711fcee4608de26145a1dd8e6c37cfec6f1e008",
+  "userscriptSha256": "f897bf5978ced674f72edfcfad3a1679ab5c9db05245ce1521826f482bd03007",
   "zip": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-chrome.zip",
   "xpi": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner-firefox-android-nightly.xpi",
   "userscript": "https://raw.githubusercontent.com/goupenguin/pokecatch-planner/main/pcplanner.user.js"
