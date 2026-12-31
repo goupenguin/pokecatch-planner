@@ -25261,9 +25261,9 @@ const now=Date.now();
     const nightDue689=(now,idle)=>due689(now,idle)||idle>=rest689&&towerTail689(now);
     const wake689=(now,idle)=>Math.max(now+Math.max(0,rest689-idle),towerTail689(now)?now:PCP.resetAt479(now)-window689);
     let away=false,battery=null,selection=0,idlePassDoneAt583=0,idlePassDay583='';
-    let nextPass707=0,passSeed707=null;
+    let nextPass707=0,passSeed707=null,review689=0;
     function clearPass(){
-      idlePassDoneAt583=nextPass707=0;idlePassDay583='';passSeed707=null;
+      idlePassDoneAt583=nextPass707=review689=0;idlePassDay583='';passSeed707=null;
     }
     const powerEvents=['levelchange','chargingchange'];
     function bindPower(b){
@@ -25277,8 +25277,8 @@ const now=Date.now();
       if(idleMs<rest689)return false;
       if(typeof smooth74!=='undefined'&&smooth74.noPrecompute())return false;
       const curDay583=typeof dayL==='function'?dayL():'';
-      // VX583: After completing 1 full prewarm pass during an uninterrupted idle/overnight stretch,
-      // stop re-launching heavy Web Workers on every level-up or hourly tick until the user returns or a new game day starts.
+      // Save changes during a completed pass share one wake-up, even if a
+      // training team gains many levels while the player is asleep.
       if(idlePassDoneAt583>0){
         if(idlePassDay583===curDay583&&(!nextPass707||Date.now()<nextPass707))return false;
         // Re-enable save checks before any job can start on the new day.
@@ -25407,8 +25407,11 @@ const now=Date.now();
       if(status==='idle'){
         idlePassDoneAt583=Date.now();idlePassDay583=typeof dayL==='function'?dayL():'';
         nextPass707=PCP.resetAt479?.(idlePassDoneAt583,idlePassDay583)||0;
+        review689=0;
         if(night&&nextPass707&&!due689(idlePassDoneAt583,idleMs)){
           nextPass707=Math.min(nextPass707,Math.max(nextPass707-window689,idlePassDoneAt583+Math.max(0,rest689-idleMs)));
+        }else if(night&&nextPass707-idlePassDoneAt583>90*60000){
+          review689=nextPass707-90*60000;
         }
         const seed=saveSnapshot?.seed;
         passSeed707=seed?{id:seed.id,since:seed.since}:null;
@@ -25436,6 +25439,11 @@ const now=Date.now();
         if(seed&&(seed.id!==passSeed707.id||seed.since!==passSeed707.since)){
           clearPass();
           if(!away&&(!document.hidden||night))idleQueue416.input();
+        }else if(seed&&review689){
+          // One timer, set only after a save. The queue compares the latest
+          // per-job keys at wake-up and skips all unchanged jobs.
+          nextPass707=Math.min(nextPass707,Math.max(Date.now()+1,review689));
+          review689=0;idleQueue416.reschedule();
         }
         return;
       }

@@ -9,6 +9,7 @@
 |ARC736 FRIEND746 SW743|阿尔宙斯 护盾 捕获 好友 首领 换队 触控|chrome/core.js chrome/calc.js chrome/worker.js chrome/game.js|tests/arc736.official.cjs tests/world736.official.cjs tests/friend746.official.cjs tests/sw743-party.ui.cjs tests/sw743-boss.ui.cjs tests/sw743-events.ui.cjs|
 |PEN741 NPC737 NPC740|饲育屋 帮手 双蛋 交换 心愿 上下架|chrome/pichu.js chrome/outcomes.js chrome/game.js|tests/pen741.official.cjs tests/npc718-native.ui.cjs tests/perf739-trade-npc.ui.cjs|
 |IDLE744 PERF739 SIZE748 UX742 REG738 HISTORY747|闲置 预计算 压缩 包体 动线 回归|chrome/idle416.js chrome/glue.js chrome/cache.js scripts/classic-build.cjs|tests/idle744.test.cjs tests/size748.test.cjs tests/ux742-tower.ui.cjs tests/life724-speed.ui.cjs QA-REL79.md|
+|NIGHT-UG689-U NIGHT-UG689-V|夜间 续算 冻结 新增 升级 糖厂 回执 重排|chrome/grad-view403.js chrome/game.js chrome/idle416.js|tests/night689.test.cjs tests/idle707-rest.test.cjs tests/idle707-input.ui.cjs QA-NIGHT-UG689-U.md|
 |NIGHT-UG689-T|糖厂 地下 次日 状态 连续血量 替补 同速 随机数 预计算|chrome/candy-engine.js chrome/candy-worker.js|tests/night689-candy.test.cjs tests/engine450.test.cjs tests/perf434.test.cjs QA-NIGHT-UG689-T.md|
 |UG689-S NIGHT-UG689-S|地下 招式 临界值 血量 口味 传输 换号|chrome/calc.js chrome/grad-view403.js chrome/evtworker.js chrome/bloc.js chrome/graduation403.js|tests/ug689-cold.test.cjs tests/night689-transport.test.cjs tests/night689.test.cjs QA-UG689-S.md|
 |LOAN740|好友撤回 借宠 团战倍率 选队 原生提示|chrome/game.js|tests/loan740.ui.cjs tests/friends472.ui.cjs tests/friendcache507.ui.cjs QA-LOAN740.md|
