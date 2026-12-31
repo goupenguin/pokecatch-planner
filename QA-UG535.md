@@ -1,4 +1,4 @@
-# QA-UG535 - Underground all-owned baseline gate
+# QA-UG535 - Underground all-owned baseline gate (6.5.86)
 
 ## Goal
 The underground planner solves the same batch twice. It first solves the all-owned candidate, then the candidate that may use friends. A friend is used only when the mixed candidate is strictly better in the objective order `gain -> floors -> loot`. A tie keeps the all-owned teams. Explicit friend-priority mode keeps the user choice.

@@ -1,4 +1,4 @@
-UG535 - P0 - 2026-12-31 - Underground friend selection now uses a full-batch all-owned baseline. Borrowing is allowed only when mixed output, depth, or loot is strictly higher. Implemented in e631d3f1 for 6.5.85. Evidence: QA-UG535.md. Real save, friend list, and Android handset remain untested.
+UG535 - P0 - 2026-12-31 - Underground friend selection now uses a full-batch all-owned baseline. Borrowing is allowed only when mixed output, depth, or loot is strictly higher. Implemented in e631d3f1 for 6.5.86. Evidence: QA-UG535.md. Real save, friend list, and Android handset remain untested.
 
 # 规划器跨窗口反馈登记
 

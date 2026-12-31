@@ -1,6 +1,6 @@
-## REL85 - 6.5.85 - 2026-12-31
+## REL86 - 6.5.86 - 2027-01-01
 
-Underground friend selection is now gated by a full-batch all-owned baseline in `e631d3f1`. `jointLoans535` and fixed-order `jointDepartures689` solve owned and mixed candidates with the same objective. Mixed wins only on a strict `gain -> floors -> loot` improvement. Ties keep owned teams. Explicit friend priority remains available. The underground UI shows both totals. See `QA-UG535.md`. Latest private save, real friend list, Android handset, and live dispatch remain untested.
+Underground friend selection is now gated by a full-batch all-owned baseline in `e631d3f1`. `jointLoans535` and fixed-order `jointDepartures689` solve owned and mixed candidates with the same objective. Mixed wins only on a strict `gain -> floors -> loot` improvement. Ties keep owned teams. Explicit friend priority remains available. The underground UI shows both totals. See `QA-UG535.md`. This is an urgent fix because 6.5.85 could borrow friends even when the player's own batch was at least as good. Latest private save, real friend list, Android handset, and live dispatch remain untested.
 
 ## REL84 · 6.5.84 · 2026-12-31 北京时间
 
