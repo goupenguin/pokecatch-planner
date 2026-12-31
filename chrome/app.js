@@ -8778,7 +8778,7 @@ function plateProgress441(exact){
   for(const [id,type] of forms441().plates){
     if(!type)return null;
     types.add(type);
-    if(exact.held.has(+id)||exact.spark.has(+id))owned.add(type);
+    if(exact.held.has(+id)||!SNAP.client640&&exact.spark.has(+id))owned.add(type);
   }
   let count=0;
   for(const type of types)if(owned.has(type))count++;

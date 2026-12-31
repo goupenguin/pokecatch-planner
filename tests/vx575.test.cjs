@@ -84,6 +84,7 @@ D.live.routes105 = D.route;
     { u: 'm6', i: 598, l: 100, r: 5, s: 1, w: 'box' }    // Ferrothorn
   ];
   const snap = {
+    client640: true,
     seed: { id: 'vx575-test', since: 1700000000000 },
     dexCaught: [...Array.from({ length: 721 }, (_, i) => i + 1), 72001],
     dexShiny: Array.from({ length: 500 }, (_, i) => i + 1),
@@ -94,23 +95,35 @@ D.live.routes105 = D.route;
     story: { unlocked: 100, chapter: 100 }
   };
   const sh = ctx.PCC.shinyCtx(snap);
-  // Without override: tier=5, chroma=false (Elite V) -> ~99%+
-  ctx.PCC.setTiers({ ...snap, elite: { 72001: { t: 4 } } });
-  const rEliteV = ctx.PCC.raidReplay91(72001, team, sh, 400);
-  // With explicit mode575 { tier: 5, chroma: true } -> ~60-75% (matches 5560.jpg 9W/4L!)
+  // 0.6.401 Adventure.startZone(72001, 5/6) gives 30331/27850 HP.
+  // The 13 historical fights above exercise the alarm, not a target win rate.
+  ctx.PCC.setTiers(snap);
+  const rEliteV = ctx.PCC.raidReplay91(72001, team, sh);
+  const eliteV = ctx.PCC.bossWin(72001, team, sh, 2000);
   ctx.PCC.setTiers({ ...snap, elite: { 72001: { t: 5 } } });
-  const rChroma = ctx.PCC.raidReplay91(72001, team, sh, 400);
+  const rChroma = ctx.PCC.raidReplay91(72001, team, sh);
+  const chroma = ctx.PCC.bossWin(72001, team, sh, 2000);
+  assert.deepEqual([rEliteV.trial.hp, rChroma.trial.hp], [30331, 27850]);
+  assert.deepEqual([rEliteV.trial.n, rChroma.trial.n], [4000, 4000]);
   assert.ok(rEliteV.win > 0.92, 'Elite V non-chroma should be >92%, got ' + rEliteV.win);
-  assert.ok(rChroma.win < rEliteV.win - 0.15, `Chroma (${rChroma.win}) must be substantially harder than Elite V (${rEliteV.win})`);
+  assert.ok(rChroma.streams.every((v, i) => v < rEliteV.streams[i]), 'Chroma must be harder in both independent replays');
+  assert.equal(ctx.PCP.winAudit575(9, 13, rEliteV.win).mismatch, true);
+  assert.equal(ctx.PCP.winAudit575(9, 13, rChroma.win).mismatch, false);
 
   // Verify PCJ.keyOf distinguishes mode575!
   const kV = ctx.PCJ.keyOf({ k: 'boss', bid: 72001, size: 6, elite: 1, mode575: { tier: 5, chroma: false } }, snap, sh, '5.3.0');
   const kC = ctx.PCJ.keyOf({ k: 'boss', bid: 72001, size: 6, elite: 1, mode575: { tier: 5, chroma: true } }, snap, sh, '5.3.0');
   assert.notEqual(kV, kC, 'PCJ.keyOf must separate 精英V and 精英✦ cache keys');
 
-  // Verify PCJ.run with explicit mode575 overrides stale elite[72001].t = 4
-  const runC = ctx.PCJ.run({ k: 'boss', bid: 72001, size: 6, elite: 1, rule: ctx.PCC.BOSSRULE.elite, mode575: { tier: 5, chroma: true } }, snap, '5.3.0');
-  assert.ok(runC.win < 0.85, 'PCJ.run with explicit chroma mode575 must simulate Elite✦, got win=' + runC.win);
+  // Same stale save, alternating modes. Compare the whole result to direct
+  // simulation of the same six at the requested difficulty, including a cache hit.
+  for (const [isChroma, expected] of [[true, chroma], [false, eliteV], [true, chroma]]) {
+    const run = ctx.PCJ.run({ k: 'boss', bid: 72001, size: 6, elite: 1, rule: ctx.PCC.BOSSRULE.elite, mode575: { tier: 5, chroma: isChroma } }, snap, '5.3.0');
+    assert.deepEqual(Array.from(run.team).sort(), snap.team.slice().sort());
+    assert.equal(run.win, expected.win);
+    assert.deepEqual({ ...run.trial }, { ...expected.trial });
+  }
+  assert.equal(snap.elite[72001].t, 4);
 
   console.log(`PASS 2/5 explicit mode575 override: 精英V=${(rEliteV.win*100).toFixed(1)}% vs 精英✦=${(rChroma.win*100).toFixed(1)}% (cache-key isolated)`);
 }

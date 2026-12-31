@@ -63,7 +63,7 @@ const setup=require('./heat515.ui.cjs');
      return out;
    });
    assert.ok(!selectors.some(s=>s.includes('#raid-root:has(')),JSON.stringify(selectors));
-   const expected=process.env.PCP_CLIENT==='06354'?'#raid-root.pn-on > :not(.rh-pn)':'#raid-root > .rh-pn ~ :not(.rh-pn)';
+   const expected=['06354','0640'].includes(process.env.PCP_CLIENT)?'#raid-root.pn-on > :not(.rh-pn)':'#raid-root > .rh-pn ~ :not(.rh-pn)';
    assert.ok(selectors.some(s=>s.includes(expected)),JSON.stringify(selectors));
    console.log('PASS casino540 native wallet changes without document invalidation');
   });

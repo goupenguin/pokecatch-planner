@@ -78,7 +78,7 @@ async function testCoinPusherRecycle() {
         assert.equal(stA.launches, 6, 'must drop all initial + returned coins (6 drops) even without canvas clock, got ' + JSON.stringify(stA));
         assert.equal(stA.coins, 0);
         assert.match(stA.note, /已投 6 枚（剩 0 币）/);
-        assert.match(stA.receipt, /本局小结：投 6 枚.*用时/);
+        assert.match(stA.receipt, /投完了 · 投 6 枚 · 扣 60 · 回 30（回币率 50%）· 净花 30 币 · 用时/);
 
         // Test B: Alakazite stone still halts one-click drain immediately
         await page.evaluate(() => {
@@ -171,9 +171,9 @@ function testUndergroundWiring() {
   new vm.Script(gameSrc, { filename: 'chrome/game.js' });
   new vm.Script(appSrc, { filename: 'chrome/app.js' });
   assert.ok(gameSrc.includes('let ugUnified568=null;'), 'game.js defines ugUnified568');
-  assert.ok(gameSrc.includes('已合入好友 · 与四区自动配队同源'), 'game.js displays unified friend-inclusive badge');
+  assert.ok(gameSrc.includes('✓ 已比较好友支援') && gameSrc.includes('自有队方案 · 自动配队时核对可借好友'), 'game.js displays unified friend-support badge');
   assert.ok(gameSrc.includes('dayReserved568'), 'game.js reserves other ugday bays in single-bay solver');
-  assert.ok(appSrc.includes('游戏内地下页点「自动配队」将自动合入好友'), 'app.js aligns planner ugday label');
+  assert.ok(appSrc.includes('data-ug-support689') && appSrc.includes('本轮好友支援'), 'app.js aligns planner ugday friend-support card');
   console.log('PASS vx568-ug unified display & single-bay ugday reservation wiring');
 }
 

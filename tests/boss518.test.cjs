@@ -39,6 +39,7 @@ function makeGlobals(extra = {}) {
 
 function loadCalc(withCompute = false) {
   const ctx = vm.createContext(makeGlobals());
+  vm.runInContext(readChrome('combat-core569.js'), ctx, { filename: 'combat-core569.js' });
   vm.runInContext(readChrome('core.js'), ctx, { filename: 'core.js' });
   vm.runInContext(readChrome('calc.js'), ctx, { filename: 'calc.js' });
   if (withCompute) {
@@ -103,20 +104,20 @@ const replay = (meanWinSteps, wins = 4000, streams = null, extra = {}) => {
 };
 
 // Shared synthetic squads against Zapdos (145) normal mode (no private saves).
-const BASE_SNAP = { dexCaught: [], elite: {}, mons: [] };
+const BASE_SNAP = { client640: true, dexCaught: [], elite: {}, mons: [] };
 // Both slowTeam and fastTeam win 2000/2000 & 4000/4000 & 512/512; fastTeam swaps Lapras (131) -> Rampardos (409).
 const SLOW_TEAM = [248, 473, 461, 464, 471, 131].map((i, k) => mon(i, 'm' + k, 100, 5));
 const FAST_TEAM = [248, 473, 461, 464, 471, 409].map((i, k) => mon(i, k === 5 ? 'm10' : 'm' + k, 100, 5));
-// Exact 3999/4000 team on Zapdos (145) normal (streams [0.9995, 1], faster meanWinSteps than SLOW_TEAM!).
+// Exact 3999/4000 team on Zapdos (145) normal (0.6.401 streams [1, 0.9995], faster meanWinSteps than SLOW_TEAM!).
 const TEAM_3999 = [
   mon(248, 't0', 100, 5),
   mon(473, 't1', 100, 5),
   mon(461, 't2', 100, 5),
-  mon(464, 't3', 59, 5),
-  mon(471, 't4', 59, 5),
-  mon(131, 't5', 50, 0)
+  mon(464, 't3', 51, 5),
+  mon(471, 't4', 51, 5),
+  mon(131, 't5', 95, 0)
 ];
-// Sub-100% real engine teams on Zapdos (145) normal for 2% protection (+1.975% blocked, +9.275% allowed).
+// Sub-100% real engine teams on Zapdos (145) normal for 2% protection (+1.6% blocked, +2.375% allowed).
 const SUB_TEAM = lv => [
   mon(248, `s${lv}_0`, 100, 5),
   mon(473, `s${lv}_1`, 100, 5),
@@ -224,18 +225,18 @@ const SUB_TEAM = lv => [
   ), false, '3999/4000 vs 3999/4000 never uses full-win speed tiebreak');
 
   // Real engine sub-100% 2% protection check on Zapdos (145) normal:
-  const rSub84 = C.raidReplay91(145, SUB_TEAM(84), sh);
-  const rSub86 = C.raidReplay91(145, SUB_TEAM(85), sh);
+  const rSub85 = C.raidReplay91(145, SUB_TEAM(85), sh);
+  const rSub86 = C.raidReplay91(145, SUB_TEAM(86), sh);
   const rSub88 = C.raidReplay91(145, SUB_TEAM(88), sh);
-  assert.ok(rSub86.win - rSub84.win > 0.01 && rSub86.win - rSub84.win < 0.02,
-    `expected +1%..+2% real gain, got ${(rSub86.win - rSub84.win).toFixed(5)}`);
-  assert.ok(rSub86.streams.every((v, i) => v > rSub84.streams[i]), 'both streams improve for lv86 vs lv84');
-  assert.equal(C.bossUpgrade514(rSub86, rSub84), false, 'real +1.975% gain on both streams blocked by 2% guard');
-  assert.ok(rSub88.win - rSub84.win >= 0.02 && rSub88.streams.every((v, i) => v > rSub84.streams[i]));
-  assert.equal(C.bossUpgrade514(rSub88, rSub84), true, 'real +9.275% gain on both streams allowed');
+  assert.ok(rSub86.win - rSub85.win > 0.01 && rSub86.win - rSub85.win < 0.02,
+    `expected +1%..+2% real gain, got ${(rSub86.win - rSub85.win).toFixed(5)}`);
+  assert.ok(rSub86.streams.every((v, i) => v > rSub85.streams[i]), 'both streams improve for lv86 vs lv85');
+  assert.equal(C.bossUpgrade514(rSub86, rSub85), false, 'real +1.6% gain on both streams blocked by 2% guard');
+  assert.ok(rSub88.win - rSub85.win >= 0.02 && rSub88.streams.every((v, i) => v > rSub85.streams[i]));
+  assert.equal(C.bossUpgrade514(rSub88, rSub85), true, 'real +2.375% gain on both streams allowed');
   console.log(
     `PASS 2/6 C.bossUpgrade514 real 4000/4000 (${rSlow91.trial.meanWinSteps.toFixed(2)} -> ${rFast91.trial.meanWinSteps.toFixed(2)}), ` +
-    `real 3999/4000 (${r3999.trial.meanWinSteps.toFixed(2)}), real 2% guard (+${((rSub86.win - rSub84.win) * 100).toFixed(2)}% blocked, +${((rSub88.win - rSub84.win) * 100).toFixed(2)}% allowed)`
+    `real 3999/4000 (${r3999.trial.meanWinSteps.toFixed(2)}), real 2% guard (+${((rSub86.win - rSub85.win) * 100).toFixed(2)}% blocked, +${((rSub88.win - rSub85.win) * 100).toFixed(2)}% allowed)`
   );
 
   // =========================================================================
@@ -359,11 +360,10 @@ const SUB_TEAM = lv => [
   // 5. chrome/worker.js real end-to-end: compare91 & friends472 (kind:'boss')
   // =========================================================================
   const worker = loadWorker();
-  const sub84 = SUB_TEAM(84), sub86 = SUB_TEAM(85), sub88 = SUB_TEAM(88);
+  const sub85 = SUB_TEAM(85), sub86 = SUB_TEAM(86), sub88 = SUB_TEAM(88);
   const wSnap = {
-    dexCaught: [],
-    elite: {},
-    mons: [...SLOW_TEAM, mon(409, 'm10', 100, 5), ...TEAM_3999, ...sub84, ...sub86, ...sub88]
+    ...BASE_SNAP,
+    mons: [...SLOW_TEAM, mon(409, 'm10', 100, 5), ...TEAM_3999, ...sub85, ...sub86, ...sub88]
   };
   const cmp91 = (current, plan) => worker.send({
     t: 'compare91',
@@ -395,11 +395,11 @@ const SUB_TEAM = lv => [
   assert.equal(cFrom3999.result.planTrial.wins, 4000);
   assert.equal(cFrom3999.result.upgrade, false, 'worker compare91 keeps 2% guard on 3999/4000 -> 4000/4000');
 
-  // 5c. compare91: real sub-100% 2% protection (+1.975% blocked, +9.275% allowed)
-  const cSubSmall = await cmp91(sub84, sub86);
-  assert.equal(cSubSmall.result.upgrade, false, 'worker compare91 blocks +1.975% gain');
-  const cSubBig = await cmp91(sub84, sub88);
-  assert.equal(cSubBig.result.upgrade, true, 'worker compare91 allows +9.275% gain on both streams');
+  // 5c. compare91: real sub-100% 2% protection (+1.6% blocked, +2.375% allowed)
+  const cSubSmall = await cmp91(sub85, sub86);
+  assert.equal(cSubSmall.result.upgrade, false, 'worker compare91 blocks +1.6% gain');
+  const cSubBig = await cmp91(sub85, sub88);
+  assert.equal(cSubBig.result.upgrade, true, 'worker compare91 allows +2.375% gain on both streams');
 
   // 5d. worker friends472 (kind:'boss'):
   const wf = (current, baseTeam, offers, snapObj) => worker.send({
@@ -415,7 +415,7 @@ const SUB_TEAM = lv => [
   });
 
   // Both 4000/4000: faster guest upgrades through worker friends472 + raidReplay91 + bossUpgrade514
-  const wfUp = await wf(SLOW_TEAM, SLOW_TEAM, [gFast], { dexCaught: [], elite: {}, mons: SLOW_TEAM });
+  const wfUp = await wf(SLOW_TEAM, SLOW_TEAM, [gFast], { ...BASE_SNAP, mons: SLOW_TEAM });
   assert.equal(wfUp.error, undefined);
   assert.equal(wfUp.result.retained, undefined, 'faster 4000/4000 guest should not be retained away');
   assert.equal(wfUp.result.borrowed, 'g_409');
@@ -446,14 +446,14 @@ const SUB_TEAM = lv => [
   assert(!lockedSlow.result.priorityFriend633);
   assert.deepEqual(lockedSlow.result.team,FAST_TEAM.map(m=>m.u));
   // Both 4000/4000: slower guest retained
-  const wfKeepSlow = await wf(FAST_TEAM, FAST_TEAM, [gSlow], { dexCaught: [], elite: {}, mons: FAST_TEAM });
+  const wfKeepSlow = await wf(FAST_TEAM, FAST_TEAM, [gSlow], { ...BASE_SNAP, mons: FAST_TEAM });
   assert.equal(wfKeepSlow.result.retained, true);
   assert.equal(wfKeepSlow.result.borrowed, null);
   assert.deepEqual(wfKeepSlow.result.team, FAST_TEAM.map(m => m.u));
 
   // Current is exact 3999/4000; guest upgrades to 4000/4000 (+0.025% < 2%):
   // worker MUST retain current due to 2% protection (3999/4000 is not full win)!
-  const wfKeep3999 = await wf(TEAM_3999, TEAM_3999, [gFast], { dexCaught: [], elite: {}, mons: TEAM_3999 });
+  const wfKeep3999 = await wf(TEAM_3999, TEAM_3999, [gFast], { ...BASE_SNAP, mons: TEAM_3999 });
   assert.equal(wfKeep3999.result.retained, true, 'worker friends472 keeps 3999/4000 when 4000/4000 gain is < 2%');
   assert.equal(wfKeep3999.result.borrowed, null);
   assert.equal(wfKeep3999.result.currentTrial.wins, 3999);

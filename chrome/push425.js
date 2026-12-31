@@ -1129,6 +1129,7 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
   function finish(text){
     dropAim();clearTimeout(timer);timer=null;
     if(run){
+      if(!quit&&!confirmed570(run))reconcile474();
       forecast?.budget510?.();
       message=line(run,text);
       settled=run.done>0&&!run.wait&&(!run.halt||run.halt==='已停止')&&
@@ -1184,6 +1185,9 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
       return;
     }
     r.wait=false;
+    // The save can arrive before the native balance changes. The earlier
+    // receipt check intentionally waits for both to show the same debit.
+    if(!confirmed570(r))reconcile474();
     if(r.halt)return finish(r.halt);
     if(!r.recycle&&r.done===r.limit)r.pause=false;
     if(r.waitLand582!==false){
@@ -1254,6 +1258,9 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
     if(!p||p.played!==b.played+r.done||p.paid!==b.paid+r.done*price||
       !Number.isSafeInteger(p.won)||p.won<b.won+(r.confirmedIncome||0)||c.coins!==amount)return;
     if(confirmed570(r)&&r.confirmedIncome===p.won-b.won)return;
+    // Other rewards may raise the wallet beyond the pusher's return. A
+    // return greater than the credited balance is never a verified payout.
+    if(b.coins+p.won-b.won-price*r.done>amount||!valid()||guard(owner)==='请核对训练家')return;
     r.receipt474=r.done;r.confirmedIncome=r.income=p.won-b.won;
     ledger={coins:amount,played:p.played,paid:p.paid,won:p.won};
     if(!run&&settled){message=line(r,settled.text);summary570(r)}
@@ -1294,7 +1301,9 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
     const count=()=>number(qty?.textContent.trim().replace(/^×/,''));
     const cost=()=>number(launch?.querySelector('.cs-ucost')?.textContent);
     const usable=b=>b?.isConnected&&!b.disabled&&b.getAttribute('aria-disabled')!=='true';
-    if(!usable(launch)||!usable(qty)||!quantities.includes(count())||cost()!==price*count())return finish('请核对发射单价');
+    const selected=count();
+    if(!usable(launch)||!usable(qty)||!quantities.includes(selected)||cost()!==price*selected)return finish('请核对发射单价');
+    if(r.armed&&r.armed!==selected)return stopNow('发射倍率已变化，请核对');
     let targetQty=quantities.includes(wantQty)?wantQty:1;
     if(targetQty>1&&r.qtyFixed582)targetQty=1;
     if(amount===null||amount<price*targetQty)targetQty=1;
@@ -1314,7 +1323,7 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
     const intact=()=>count()===targetQty&&cost()===price*targetQty&&usable(launch)&&usable(qty)&&launch===get('.cs-ulaunch')&&qty===get('.cs-uqty');
     if(!intact())return finish('请核对发射倍率与单价');
     if(total()!==amount||amount===null||amount<price*targetQty)return finish('请核对代币余额');
-    r.armed=true;
+    r.armed=targetQty;
     return {launch,qty:targetQty,intact};
   }
   function singleLaunch(r){
@@ -1335,6 +1344,8 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
       return;
     }
     if(r.pause||r.halt)return;
+    const why=reasons();
+    if(why&&why!=='同步中')return stopNow(why);
     if(landAt436){
       const left=Math.ceil(landAt436-performance.now());
       if(left>0)return schedule(left);
@@ -1354,6 +1365,7 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
         const nowDrain=performance.now();
         if(!r.drainUntil568){
           r.drainUntil568=nowDrain+3200;r.phase='等回币落袋';view();
+          if(!confirmed570(r)&&r.base)refresh();
           return schedule(350);
         }
         const leftDrain=r.drainUntil568-nowDrain;
@@ -1365,7 +1377,7 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
       return finish('投完了');
     }
     if(r.drainUntil568)r.drainUntil568=0;
-    const why=reasons(),now=performance.now();
+    const now=performance.now();
     if(why==='同步中'){
       if(!r.sync)r.sync=now;
       if(now-r.sync<5400){r.phase='正在同步';view();schedule(320);refresh();return}
@@ -1574,8 +1586,8 @@ function mount({screen,box,owner,guard,snapshot,refresh,forecast}){
   },update(snap574,session574){
     if(snap574)lastSnap574=snap574;
     if(session574)lastSession574=session574;
-    reconcile474();
     if(run)checkReceipt475();
+    reconcile474();
     view();
   },destroy(){
     quit=true;finish('');forecast?.destroy552?.();observer.disconnect();

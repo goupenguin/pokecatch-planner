@@ -373,6 +373,7 @@ onmessage=async e=>{const m=e.data;if(!m)return;
     return;
   }
   if(m.t==='compare91'){
+    const reply=payload=>postMessage(m.reqId582!=null?{...payload,reqId582:m.reqId582}:payload);
     try{
       await ensure(m.base,false,true);
       const s=m.snap,sh=PCC.shinyCtx(s),by=PCC.isZoneBoss671(m.bid)?PCC.bossRoster670(s,m.bid).byUid:
@@ -381,14 +382,14 @@ onmessage=async e=>{const m=e.data;if(!m)return;
       if(m.normal){if(!PCC.setBattleMode(+m.bid,0,false))throw Error('无法核对普通战斗')}
       else if(m.mode575&&Number.isInteger(m.mode575.tier))PCC.setBattleMode(+m.bid,m.mode575.tier,!!m.mode575.chroma);
       const evaluate=ids=>{
-        const team=ids.map(u=>by.get(String(u)));
-        if(ids.length!==6||new Set(team).size!==6||team.some(x=>!x))throw Error('队伍已变化');
+        const team=ids.map(u=>ids===m.plan&&m.guest?.borrowed&&m.guest.u===u&&String(u).startsWith('lend440-')?m.guest:by.get(String(u)));
+        if(ids.length!==6||new Set(team).size!==6||team.some(x=>!x)||m.rule&&!PCC.teamLegal(team,m.rule))throw Error('队伍已变化');
         return PCC.raidReplay91(m.bid,team,sh);
       };
       const a=evaluate(m.current),same=m.plan.length===6&&m.plan.every((u,i)=>String(u)===String(m.current[i]));
       const b=same?a:evaluate(m.plan),current=a.win,plan=b.win;
-      postMessage({result:{current,plan,currentTrial:a.trial,planTrial:b.trial,upgrade:!same&&PCC.bossUpgrade514(b,a)}});
-    }catch(e){postMessage({error:e.message})}
+      reply({result:{current,plan,currentTrial:a.trial,planTrial:b.trial,upgrade:!same&&PCC.bossUpgrade514(b,a)}});
+    }catch(e){reply({error:e.message})}
     return;
   }
   if(m.t==='league89'){

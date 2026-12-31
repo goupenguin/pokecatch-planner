@@ -19,14 +19,22 @@ assert.equal(live.pushAim474(board([[51,105,mega,0]]),null,380,600),null);
 const tags=[mid,near,mega,'it:gem:water.2','it:gem:fire.3','it:rare-candy','it:gem:water.0','it:gem:bug.1'];
 let seed=112510,changed=0,unique=0;
 const int=n=>(seed=(Math.imul(seed,1664525)+1013904223)>>>0)%n;
-const boards=[];
+const boards=[],lowerRules=require('./push-edge-fixture.cjs');
+let lowerSide=0,lowerAim=0,expectedShort=0,expectedLong=0,original=0;
 for(let i=0;i<12000;i++){
  const items=Array.from({length:i%83===0?32:i%9},()=>[int(2721)/10,int(2541)/10,tags[int(8)],int(4)]);
  const prior=old.pushAim474(board(items,0));
  const next=board(items.map(([x,y,id,z])=>[Math.min(272,Math.max(0,x+int(67)-33)),Math.min(254,y+int(25)),id,z]),i%6?4:8);
  const left=1+int(600);
  const a=old.pushAim474(next,prior),b=ref.pushAim474({...next,left},prior);
- assert.deepEqual(live.pushAim474(next,prior,Math.min(left,399),399),a);
+ original+=a?.target||0;
+ const rule=lowerRules(a,next.board474.items);
+ if(rule==='side')lowerSide++;
+ if(rule==='green')lowerAim++;
+ lowerRules(b,next.board474.items);
+ expectedShort+=a?.target||0;
+ expectedLong+=b?.target||0;
+ assert.deepEqual(live.pushAim474(next,prior,Math.min(left,399),399),a,'short '+i);
  assert.deepEqual(live.pushAim474(next,prior,left,600),b);
  if(a?.id!==b?.id)changed++;
  if(b?.drift)unique++;
@@ -41,5 +49,6 @@ for(let j=0;j<17;j++)for(const k of (j%2?[2,1,0]:[0,1,2])){
  if(!j)sums[k]=sum;
  assert.equal(sums[k],sum);
 }
-assert.equal(sums[0],sums[1]);
-console.log('PASS',boards.length,{changed,unique},'4.0.77 / short / long medians',times.map(t=>t.sort((a,b)=>a-b)[6].toFixed(3)));
+assert.deepEqual(sums,[original,expectedShort,expectedLong]);
+assert(lowerSide>300&&lowerAim>10);
+console.log('PASS',boards.length,{changed,unique,lowerSide,lowerAim},'4.0.77 / short / long medians',times.map(t=>t.sort((a,b)=>a-b)[6].toFixed(3)));

@@ -299,7 +299,20 @@ function pensionState734(S,noMegaSupport){
   return result;
 }
 const isGod736=id=>+id===493||(+id>=49301&&+id<=49317);
+// The same owned-form index feeds the battle bonus and underground plate pool.
 const godRows736=new WeakMap();
+function ownedPlates252(plates,mons,modern){
+  const result=new Set(plates);
+  const add=m=>{
+    const i=(m?.i??m?.id)-49301;
+    if(i>=0&&i<PLATE_TYPES252.length&&!(modern&&(m.s||m.shiny))&&
+       !m.lent&&!m.borrowed&&!String(m.u??m.uid).startsWith('f:'))result.add(PLATE_TYPES252[i]);
+  };
+  const rows=godRows736.get(mons);
+  if(rows){for(const i of rows)add(mons[i])}
+  else for(const m of mons||[])add(m);
+  return result;
+}
 const godBonus736=count=>count>=18?.2:count*.01;
 // Training proposals only change a handful of members. A second colour
 // of an already mastered plate must not contribute twice.
@@ -318,7 +331,6 @@ function refreshGod736(snap,changed){
   return {...prev,faces,count,bonus,mastered:[...full]};
 }
 function godState736(mons,rows,s){
-  godRows736.set(mons,rows);
   if(!rows.length)return;
   const full=new Set(),normal=new Set(),away=new Set(),faces=[];
   for(const sl of s.under?.slots||[])for(const m of sl?.mons||[])if(m?.lent&&isGod736(m.id))away.add(!!m.shiny);
@@ -385,9 +397,9 @@ function slim(raw,meta,reuse174=null){
   const pen734=pensionState734(S,meta?.noMegaSupport??G.PCP.client640?.noMegaSupport);
   const client640=modern??!!(pen734||S.wb?.fight?.types||S.megaRaid?.pick||Number.isFinite(S.bossN));
   const mons=reuse174?.mons||(changed639?reuse174.rows.slice():[]);
-  const existing736=client640&&godRows736.get(reuse174?.mons||reuse174?.rows);
-  const gods=client640?(reuse174?.mons?existing736:changed639&&existing736?
-    existing736.filter(i=>!changed639.includes(i)):[]):null;
+  const existing736=godRows736.get(reuse174?.mons||reuse174?.rows);
+  const gods=reuse174?.mons?existing736:changed639&&existing736?
+    existing736.filter(i=>!changed639.includes(i)):[];
   const posted214=S.worldOuts?.length||S.tradeOut?currentOffers214(S):[];
   const linkTo=S.link?.to||null;
   if(!reuse174?.mons){
@@ -453,7 +465,8 @@ function slim(raw,meta,reuse174=null){
   }
   }
   if(gods&&changed639)gods.sort((a,b)=>a-b);
-  const god736=gods?godState736(mons,gods,S):null;
+  if(gods&&!reuse174?.mons)godRows736.set(mons,gods);
+  const god736=client640&&gods?godState736(mons,gods,S):null;
   const {dexShiny,dexCaught,dexLost,dexHere,dexNormal}=reuse174?.dex||wildDex(S);
   const mega={ready:{g:{},s:{}},g:{},s:{},n:{},q:{},r:{}};
   const sMega=S.mega;
@@ -482,26 +495,8 @@ function slim(raw,meta,reuse174=null){
   const ownPlates=[];
   if(S.under?.plates&&typeof S.under.plates==='object')for(const k in S.under.plates)if(S.under.plates[k])ownPlates.push(k);
   // Plate availability affects random-draw consumption (empty pool consumes
-  // no extra rolls). Owned forms and all pending expedition plates reserve it.
-  const plateTypes252=PLATE_TYPES252;
-  const ownedPlateSet=new Set(ownPlates);
-  const addPlateForm=m=>{const i=(m?.id??m?.i)-49301;if(i>=0&&i<plateTypes252.length)ownedPlateSet.add(plateTypes252[i])};
-  // Only the save worker owns immutable decoded boxes. Cache the box portion
-  // alone. Active trips, other storage, new drops and owned plates stay live.
-  const facts=Array.isArray(S.mons)&&reuse174?.boxFacts547;
-  let box=facts?.get?.(S.mons);
-  if(!box&&facts){
-    const forms=new Set();
-    for(const m of S.mons){
-      const i=(m?.id??m?.i)-49301;
-      if(i>=0&&i<plateTypes252.length)forms.add(plateTypes252[i]);
-    }
-    box={forms};facts.set(S.mons,box);
-  }
-  if(box)for(const type of box.forms)ownedPlateSet.add(type);
-  else for(const m of S.mons||[])addPlateForm(m);
-  for(const x of S.pension?.mons||[])addPlateForm(x?.mon);
-  for(const sl of S.under?.slots||[])for(const m of sl?.mons||[])if(m&&!m.lent)addPlateForm(m);
+  // no extra rolls). Only normal forms consume plates since 0.6.40.
+  const ownedPlateSet=ownedPlates252(ownPlates,mons,client640);
   const unavailable252=new Set(ownedPlateSet);
   const drops499=(S.under?.slots||[]).map(slot=>{
     const x=ugDrops499(slot,reuse174?.drops499);
@@ -514,7 +509,7 @@ function slim(raw,meta,reuse174=null){
     }
     return {geodes:x.geo.slice(),plateGeodes,plates,shards:x.shards,direct:x.direct,money:x.money,candy:x.candy,items:{...x.items},fossils:x.list.length};
   });
-  const plateAvailable441=plateTypes252.filter(t=>!unavailable252.has(t));
+  const plateAvailable441=PLATE_TYPES252.filter(t=>!unavailable252.has(t));
   const plateRemaining252=plateAvailable441.length;
   const under=S.under?{stoneDry:Number.isFinite(S.under.stoneDry)?Math.max(0,Math.floor(S.under.stoneDry)):null,seq:Number.isSafeInteger(S.under.n)&&S.under.n>=0?S.under.n:0,seqKnown252:Number.isSafeInteger(S.under.n)&&S.under.n>=0,plateRemaining252,plateAvailable441,plateOpen:!!(S.wb?.live||S.seen?.[493]||S.dex?.[493]),geodes:Array.isArray(S.under.geodes)?S.under.geodes.map(x=>+x||0):null,used:S.under.used&&typeof S.under.used==='object'&&!Array.isArray(S.under.used)?S.under.used:null,sent:S.under.sent||0,extra:Math.max(0,Math.min(3,Math.floor(+S.under.extra||0))),day:S.under.day||null,plates:ownPlates,slots:(S.under.slots||[]).map((s,i)=>{const lo=drops499[i],autoRc=s&&s.recalled==null&&!s.res?.floors&&+s.res?.steps>200000;
     // The guest is never added to the player's roster. Keep just enough
@@ -531,10 +526,12 @@ function slim(raw,meta,reuse174=null){
     const size=Math.max(1+under.extra,under.slots.length),{bays}=ugResolveSlots(under.slots,size);
     for(let i=0;i<under.slots.length;i++)under.slots[i].bay=bays[i];
     const region=reg=>reg==='kanto2'?'johto':['johto','hoenn','sinnoh','unova','kalos'].includes(reg)?reg:'kanto';
-    if(box?.blocked&&S.link&&box.to===S.link.to)under.regionBlocked=box.blocked;
+    const facts=S.link&&Array.isArray(S.mons)&&reuse174?.boxFacts547;
+    const box=facts?.get?.(S.mons);
+    if(box&&box.to===S.link.to)under.regionBlocked=box.blocked;
     else{
       under.regionBlocked=S.link?(S.mons||[]).filter(mon=>(region(mon.reg)===S.link.to)!==('sinnoh'===S.link.to)).map(mon=>mon.uid):[];
-      if(box&&S.link){box.to=S.link.to;box.blocked=under.regionBlocked}
+      if(facts)facts.set(S.mons,{to:S.link.to,blocked:under.regionBlocked});
     }
   }
   const zone=S.adv?.zone, battle=S.adv?.battle;
@@ -5558,9 +5555,9 @@ G.PCP.ugDice252=(seed,seq,kind)=>{
   return ()=>{const n=((a+b)|0)+d|0;d=d+1|0;a=b^(b>>>9);b=c+(c<<3)|0;c=((c<<21)|(c>>>11))+n|0;return (n>>>0)/4294967296};
 };
 G.PCP.ugKnownSettlement252=(s,order=[])=>{
-  const plateTypes=['fire','water','grass','electric','ice','fighting','poison','ground','flying','psychic','bug','rock','ghost','dragon','dark','steel','fairy'];
-  const fallbackOwned=new Set(s?.under?.plates||[]);
-  for(const m of s?.mons||[]){const i=(m?.i??m?.id)-49301;if(i>=0&&i<plateTypes.length)fallbackOwned.add(plateTypes[i])}
+  // Modern receipts already classify duplicates. Only an old, unclassified
+  // plate needs the ownership fallback, which may involve an unindexed box.
+  let fallbackOwned;
   const claimed=new Set(),duplicates=new Set();
   const slots=(s?.under?.slots||[]).filter(x=>x.trip&&x.rc==null&&x.loot);
   // A partial bay order leaves the remaining slots in snapshot order.
@@ -5578,7 +5575,7 @@ G.PCP.ugKnownSettlement252=(s,order=[])=>{
       if(!Array.isArray(pair)||pair[0]==null)continue;
       const type=String(pair[0]),t=Math.max(0,Math.min(4,+(pair[1]??0)|0));
       if(claimed.has(type))duplicates.add(type);
-      if(claimed.has(type)||(!hasPlateGeo&&fallbackOwned.has(type)))geo[t]++;
+      if(claimed.has(type)||(!hasPlateGeo&&(fallbackOwned??=ownedPlates252(s?.under?.plates,s?.mons,s?.client640)).has(type)))geo[t]++;
       else{claimed.add(type);plates.push(type)}
     }
     const fb=Number.isFinite(x.fb)&&x.fb>0&&x.fb<=.5?x.fb:0;

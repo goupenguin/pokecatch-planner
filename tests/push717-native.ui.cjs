@@ -4,7 +4,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const setup=require('./heat515.ui.cjs'),play=require(process.env.PCP_PLAYWRIGHT||'playwright');
 const engine=process.env.ENGINE407||'chromium';
-process.env.PCP_CLIENT='06354';
+process.env.PCP_CLIENT||='06354';
 async function run(browser,width){
   await setup(browser,width,async p=>{
     p.setDefaultTimeout(13000);
@@ -18,6 +18,9 @@ async function run(browser,width){
       await p.touchscreen.tap(pt.x,pt.y);
     };
     await p.evaluate(()=>{
+      real440.Game.S.adv.badges.push('Maître Kalos');
+      if(!real440.Game.regionDone('kalos'))throw Error('pusher must be unlocked');
+      real440.Game.save();
       visit515('underground');visit515('casino');
       document.querySelector('[data-cs-tab="push"]').click();
       window.launched717=0;
@@ -35,6 +38,23 @@ async function run(browser,width){
       assert.ok(pt.visible,selector+' '+JSON.stringify(pt));
     }
     assert.deepEqual(await p.evaluate(()=>read717()),{launches:0,count:0,paid:0,won:0,coins:10});
+    if(width===390){
+      const link=async locked=>{
+        await p.evaluate(locked=>{
+          const game=real440.Game;
+          if(locked)game.S.link={side:'to'};else delete game.S.link;
+          game.save();
+          document.dispatchEvent(new Event('visibilitychange'));
+        },locked);
+        await p.waitForTimeout(1150);
+      };
+      await link(true);
+      await tap('[data-go425]');
+      await p.waitForTimeout(600);
+      assert.equal((await p.evaluate(()=>read717())).launches,0);
+      assert.match(await p.locator('[data-note425]').textContent(),/请核对训练家/);
+      await link(false);
+    }
     await tap('[data-go425]');
     await p.waitForFunction(()=>document.querySelector('[data-receipt570]')?.textContent.includes('回币率'));
     const info=await p.evaluate(()=>{
@@ -58,13 +78,15 @@ async function run(browser,width){
     assert.ok(await p.locator('[data-note425]').isVisible());
     await p.evaluate(()=>{
       const tab=name=>document.querySelector('[data-cs-tab="'+name+'"]').click();
-      tab('slots');tab('push');window.dispatchEvent(new Event('pcp-save-ready'));
+      tab('slots');tab('push');
+      if(document.getElementById('screen-casino').dataset.tab!=='push')throw Error('native push tab did not reopen');
+      window.dispatchEvent(new Event('pcp-save-ready'));
     });
     await p.waitForTimeout(1100);
     assert.deepEqual(await p.evaluate(()=>read717()),info.native);
     assert.equal(await p.locator('[data-go425]').count(),1);
     assert.equal(await p.locator('[data-receipt570]').count(),0);
-    console.log('PASS native push',engine,width,JSON.stringify(info.native));
+    console.log('PASS native push',require('./client673.cjs').selected.version,engine,width,JSON.stringify(info.native));
   },null,null,{oneOfflinePush:true});
 }
 (async()=>{

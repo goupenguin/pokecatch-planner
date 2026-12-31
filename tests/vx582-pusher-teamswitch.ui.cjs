@@ -1,5 +1,5 @@
 'use strict';
-// VX582 Dual-Browser End-to-End Verification (Chromium + Firefox) on REAL 0.6.332 game DOM:
+// VX582 Dual-Browser End-to-End Verification (Chromium + Firefox) on the pinned or legacy offline game DOM:
 // 1. 5600.png exact repro: Boss/Elite picker with 73 friend offers + empty 6 slots + 250ms background
 //    Giant Chasm XP/wild-catch saves -> never freezes on "正在合排 · 好友可借 73 只", fills all 6 slots!
 // 2. Worker error / null-result resilience -> chip immediately transitions out of "正在合排..." with retry button!
@@ -12,22 +12,27 @@ const play = require(process.env.PCP_PLAYWRIGHT || 'playwright');
 
 const root = path.resolve(__dirname, '..');
 const extDir = process.env.EXT517 ? path.resolve(process.env.EXT517) : path.join(root, 'chrome');
+const { selected: client, expose } = require('./client673.cjs');
+const readClient = suffix => fs.readFileSync(path.join(process.env.PCP_DIST633 || path.join(root, 'dist'), 'public-' + client.id + suffix), 'utf8');
 const has0633 = fs.existsSync(path.join(root, 'dist/public-0633-app.js')) &&
   fs.existsSync(path.join(root, 'dist/public-0633-boot.js')) &&
   fs.existsSync(path.join(root, 'dist/public-0633.css'));
 const readOff = f => fs.readFileSync(path.join(root, process.env.PCP_OFFICIAL440 || 'dist/official453', f), 'utf8');
 
 function extractAppHtml() {
-  const boot = has0633
+  const boot = client ? readClient('-boot.js').replaceAll('\r\n', '\n') : has0633
     ? fs.readFileSync(path.join(root, 'dist/public-0633-boot.js'), 'utf8')
     : readOff('fetch440-boot.js');
-  const marker = 'd=' + String.fromCharCode(96) + '\n  <div id="app">';
+  const marker = 'd=' + String.fromCharCode(96) + '\n  <div id="app"';
   const a = boot.indexOf(marker);
+  assert.ok(a > 0, 'boot html template');
+  if (client) assert.ok(boot.includes('app.' + client.hash.slice(0, 10) + '.js') && boot.includes(client.build), 'client and boot must match');
   const start = a + 3;
   return boot.slice(start, boot.indexOf(String.fromCharCode(96), start));
 }
 
 function loadClientCode() {
+  if (client) return expose(readClient('-app.js'), 'real440');
   const raw = fs.readFileSync(path.join(root, has0633 ? 'dist/public-0633-app.js' : 'dist/public509-app.js'), 'utf8');
   if (has0633) {
     const anchor = ',t.__seal()}()})();';
@@ -40,12 +45,13 @@ function loadClientCode() {
 
 async function openHarness(browser, width = 390) {
   const errors = [];
-  const page = await browser.newPage({ viewport: { width, height: 844 }, hasTouch: true, serviceWorkers: 'block' });
+  const page = await browser.newPage({ viewport: { width, height: 844 }, hasTouch: true, serviceWorkers: 'block',
+    ...(browser.browserType().name() === 'firefox' ? { proxy: { server: 'http://127.0.0.1:9' } } : { offline: true }) });
   page.setDefaultTimeout(15000);
   page.on('pageerror', e => errors.push(e.message));
   const html = extractAppHtml();
-  const css = has0633 ? fs.readFileSync(path.join(root, 'dist/public-0633.css'), 'utf8') : readOff('game440.css');
-  const zh = has0633 && fs.existsSync(path.join(root, 'dist/public-0633-zh.js'))
+  const css = client ? readClient('.css') : has0633 ? fs.readFileSync(path.join(root, 'dist/public-0633.css'), 'utf8') : readOff('game440.css');
+  const zh = client ? readClient('-zh.js') : has0633 && fs.existsSync(path.join(root, 'dist/public-0633-zh.js'))
     ? fs.readFileSync(path.join(root, 'dist/public-0633-zh.js'), 'utf8') : readOff('zh440.js');
   const appCode = loadClientCode();
 
@@ -56,7 +62,7 @@ async function openHarness(browser, width = 390) {
       return r.fulfill({
         contentType: 'text/html',
         body: '<!doctype html><html lang="zh-Hans" class="px"><head><meta charset="utf-8">' +
-          '<script src="https://pokecatch-online.app/bundle/' + (has0633 ? 'app.c66a5bfb29.js' : 'app.84d26a2ecc.js') + '"></script>' +
+          '<script src="https://pokecatch-online.app/bundle/' + (client ? 'app.' + client.hash.slice(0, 10) + '.js' : has0633 ? 'app.c66a5bfb29.js' : 'app.84d26a2ecc.js') + '"></script>' +
           '</head><body>' + html + '</body></html>'
       });
     }
@@ -96,17 +102,40 @@ async function openHarness(browser, width = 390) {
       }
     };
     window.__workerCreates582 = 0;
+    window.__checks750 = [];
+    window.__starts750 = 0;
+    document.addEventListener('click', e => {
+      if (e.target.closest('[data-lz-go],[data-raid-go],[data-mr-go],#evt-go,[data-evt-go]')) {
+        window.__starts750++;
+        e.preventDefault(); e.stopImmediatePropagation();
+      }
+    }, true);
     const OrigW = window.Worker;
     window.Worker = class extends OrigW {
       constructor(...args) {
         super(...args);
         window.__workerCreates582++;
       }
+      postMessage(msg, ...args) {
+        if (msg.t === 'friends472' || (msg.t === 'compare91' && msg.reqId582)) {
+          const entry = { type: msg.t, offers: msg.offers?.length, count: msg.snap.mons.length,
+            level: msg.snap.mons.find(m => m.u === 'adv1')?.l, id: msg.reqId582,
+            leaked: /f:fr|Test582/.test(JSON.stringify(msg)) };
+          window.__checks750.push(entry);
+          this.addEventListener('message', ({data}) => {
+            if (data.reqId582 === entry.id && data.result) {
+              entry.samples = [data.result.currentTrial?.n, (data.result.planTrial || data.result.trial)?.n];
+              entry.upgrade = data.result.upgrade;
+            }
+          });
+        }
+        return super.postMessage(msg, ...args);
+      }
     };
   }, {
     dayStr: day,
     version: JSON.parse(fs.readFileSync(path.join(extDir, 'manifest.json'), 'utf8')).version,
-    buildTag: has0633 ? 'e2057e16bb' : '9e78ef7b17'
+    buildTag: client ? client.build : has0633 ? 'e2057e16bb' : '9e78ef7b17'
   });
 
   await page.goto('https://pokecatch-online.app/');
@@ -195,11 +224,23 @@ async function runSuite(browser, engine) {
         caption: document.querySelector('[data-friend472]')?.textContent || '',
         slots: [...document.querySelectorAll('#evt-team > .slot[data-uid]')].map(e => e.dataset.uid),
         saved: JSON.parse(localStorage.getItem(real440.CONFIG.SAVE_KEY)).eventTeams['zone:150'] || [],
-        workers: window.__workerCreates582
+        workers: window.__workerCreates582, checks: window.__checks750, starts: window.__starts750,
+        actual: real440.Game.zoneTeam(150).slice()
       };
     }, t0);
     assert.equal(res1.slots.length, 6, 'all 6 boss slots must be filled: ' + JSON.stringify(res1));
     assert.deepEqual(res1.slots, res1.saved, 'saved slots must match UI');
+    assert.deepEqual(res1.actual, res1.saved, 'native party must match saved slots');
+    assert.equal(res1.starts, 0);
+    const [first, ...checks] = res1.checks;
+    assert.equal(first.offers, 73);
+    assert.deepEqual(first.samples, [4000, 4000]);
+    assert.ok(checks.length >= 1 && checks.length <= 2, JSON.stringify(res1));
+    assert.ok(checks.every(r => r.type === 'compare91' && r.count <= 12 && r.level > first.level));
+    assert.ok(!res1.checks.some(r => r.leaked));
+    assert.equal(new Set(res1.checks.map(r => r.id)).size, res1.checks.length);
+    assert.equal(checks.at(-1).upgrade, true);
+    assert.deepEqual(checks.at(-1).samples, [4000, 4000]);
     assert.doesNotMatch(res1.caption, /正在合排|战斗条件已变化|合排未完成/, JSON.stringify(res1));
     assert.match(res1.caption, /已(借入|选自有队).*未开战/, JSON.stringify(res1));
 
@@ -279,7 +320,7 @@ async function runSuite(browser, engine) {
     assert.equal(alaRes.maxBurst, 2, 'must fire symmetric x1 double-tap bursts (maxBurst=2)');
 
     assert.deepEqual(errors, [], 'zero page errors: ' + errors.join('; '));
-    console.log(`PASS vx582-ui ${engine} | 5600.png 73-friend boss=${res1.ms}ms (${res1.caption}) | story 6-slot switch=${storyRes.ms}ms | alakazite 2-tap=${alaRes.debits}/20`);
+    console.log(`PASS vx582-ui ${engine} ${client?.version || "legacy"} | replays=${checks.length} | 5600.png 73-friend boss=${res1.ms}ms (${res1.caption}) | story 6-slot switch=${storyRes.ms}ms | alakazite 2-tap=${alaRes.debits}/20`);
   } finally {
     await page.close();
   }

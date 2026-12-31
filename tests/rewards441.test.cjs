@@ -66,6 +66,26 @@ const held=sample(16).raw;
 held.mons.push({uid:49317,id:49317,level:100});
 const withGoal=s=>({...PCP.slim(s),ugGoal:'plate'});
 assert.equal(PCP.ugGoal(withGoal(held)),'legend');
+for(const modern of [false,true])for(const shiny of [false,true])for(const where of ['box','pension','under','loan']){
+ const s=sample(16).raw,m={uid:8,id:49317,level:100,rank:5,shiny};
+ if(where==='box')s.mons.push(m);
+ if(where==='pension')s.pension={mons:[{mon:m}]};
+ if(where==='under'||where==='loan')s.under.slots=[{bay:1,mons:[{...m,lent:where==='loan'}]}];
+ const read=()=>PCP.slim(s,{client640:modern});
+ const missing=where==='loan'||modern&&shiny;
+ const check=read();
+ assert.equal(check.under.plateRemaining252,+missing,where+' '+modern+' '+shiny);
+ assert.equal(PCP.ugGoal({...check,ugGoal:'plate'}),missing?'plate':'legend');
+ s.under.slots.push({bay:2,mons:[],res:{loot:[[{k:'plate',type:types[16],t:2}]]}});
+ const pl=read().under.slots.at(-1).loot;
+ assert.equal(pl.plateGeodes[2],+!missing);
+ assert.equal(pl.plates.length,+missing);
+ // Earlier snapshot formats only have the pending plate, without plateGeodes.
+ const prior={...check,under:{...check.under,slots:[{trip:true,bay:2,loot:{plates:[[types[16],2]]}}]}};
+ const settlement=PCP.ugKnownSettlement252(prior).total;
+ assert.equal(settlement.plates.length,+missing);
+ assert.equal(settlement.geo[2],+!missing);
+}
 const pending=sample(16).raw;
 pending.under.slots.push({bay:0,mons:[],res:{loot:[[{k:'plate',type:types[16],t:1}]]}});
 assert.equal(withGoal(pending).under.plates.length,16);

@@ -15217,7 +15217,7 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       if(String(a.text||'').startsWith('正在')){a.text='合排已中断 · 请重试';opening.done=true}
     }
   }
-  function bossTeamStable582(nextSnap,prevSnap,target,teamUids,slots,owner,day,f){
+  function bossTeamStable582(nextSnap,prevSnap,target,teamUids,slots,owner,day,f,change){
     if(!nextSnap||!prevSnap||PCP.ugOwner(nextSnap)!==owner||PCP.ugDate()!==day)return false;
     if(PCP.wildShinyEnemy(parsedSave()?.adv))return false;
     const prevSlots=(prevSnap.eventTeams?.[target]||[]).map(String);
@@ -15225,6 +15225,8 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     if(prevSlots.length!==nextSlots.length||prevSlots.some((u,i)=>u!==nextSlots[i]))return false;
     if(f?.k==='boss'&&!slots?.length&&JSON.stringify(nextSnap.team)!==JSON.stringify(prevSnap.team))return false;
     if(f?.k==='boss'&&(!!nextSnap.legacyBoss677!==!!prevSnap.legacyBoss677||
+       PCC.bossModel677(nextSnap)!==PCC.bossModel677(prevSnap)||
+       PCC.battleStamp736(nextSnap,f.bid)!==PCC.battleStamp736(prevSnap,f.bid)||
        PCC.bossSideStamp671(nextSnap,f.bid)!==PCC.bossSideStamp671(prevSnap,f.bid)||
        PCC.bossStage('boss|'+f.bid+'|6'+(f.elite?'|e':''),nextSnap)!==PCC.bossStage('boss|'+f.bid+'|6'+(f.elite?'|e':''),prevSnap)||
        nextSnap.bossNight!==prevSnap.bossNight||
@@ -15234,13 +15236,28 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     const zone=f?.k==='boss'&&PCC.isZoneBoss671(f.bid);
     const lookup=s=>zone?PCC.bossRoster670(s,f.bid).byUid:new Map((s.mons||[]).map(m=>[String(m.u),m]));
     const prevBy=lookup(prevSnap),nextBy=lookup(nextSnap);
-    const checkUids=new Set([...(teamUids||[]),...bossCurrent678(f,prevSnap,slots||[])].map(String).filter(u=>u&&!u.startsWith('f:')&&!u.startsWith('lend440-')));
-    for(const u of checkUids){
+    const current=bossCurrent678(f,prevSnap,slots||[]),proposal=new Set((teamUids||[]).map(String));
+    const fallback=change&&zone&&target.startsWith('zone:')&&!slots.length&&current.length===6;
+    const before=zone&&PCC.shinyCtx(prevSnap),after=zone&&PCC.shinyCtx(nextSnap);
+    let raised=false,forms=false;
+    for(const u of new Set([...proposal,...current.map(String)])){
+      if(!u||u.startsWith('f:')||u.startsWith('lend440-'))continue;
       const a=prevBy.get(u),b=nextBy.get(u);
-      if(!a||!b||a.i!==b.i||a.l!==b.l||a.r!==b.r||!!a.s!==!!b.s||a.w!==b.w||a.link89!==b.link89||
+      if(!a||!b||a.i!==b.i||a.r!==b.r||!!a.s!==!!b.s||a.w!==b.w||a.link89!==b.link89||
          zone&&JSON.stringify([a.b,a.taste,a.sb,a.c,a.o])!==JSON.stringify([b.b,b.taste,b.sb,b.c,b.o]))return false;
+      // A level gain outside the proposal invalidates the comparison.
+      // Only the implicit adventure party can request a fresh comparison.
+      if(a.l!==b.l){
+        if(!fallback||proposal.has(u)||!Number.isInteger(b.l)||b.l<=a.l||b.l>100)return false;
+        raised=true;
+      }
+      if(!zone)continue;
+      if(JSON.stringify(PCC.bossMember739(a,before))!==JSON.stringify(PCC.bossMember739(a.l===b.l?b:{...b,l:a.l},after)))return false;
+      forms||=PCP.isGod736(a.i);
     }
-    return true;
+    if(forms&&JSON.stringify(PCC.bossFaces739(before))!==JSON.stringify(PCC.bossFaces739(after)))return false;
+    if(raised)change.replay=true;
+    return !raised;
   }
   function ugBayStable565(nextSnap,prevSnap,bay,watchUids,slots,owner,day){
     if(!nextSnap||!prevSnap||PCP.ugOwner(nextSnap)!==owner||PCP.ugGoal(nextSnap)!==PCP.ugGoal(prevSnap)||PCP.ugStart(nextSnap)!==PCP.ugStart(prevSnap))return false;
@@ -16355,6 +16372,27 @@ function ugGain514(cmp,goal,planned=false,detail=false){
       a.text='正在重新加载合排数据 · 重试 1/1';showFriend472(a);
       startComparison709();
     };
+    // Use the warm worker, but never reuse a comparison or an editor lease.
+    // A late reply cannot satisfy another picker (including a reopened one).
+    function replay750(worker,live,ids){
+      const reqId582=++friendReqSeq582,wanted=new Set([...current,...ids].map(String));
+      const view=friendView507(live,anon),by=PCC.bossRoster670(live,f.bid).byUid;
+      view.mons=[...wanted].map(u=>by.get(u)).filter(Boolean);
+      const guest=offers.find(m=>ids.includes(m.u));
+      return new Promise(resolve=>{
+        const done=result=>{clearTimeout(timer);worker.removeEventListener('message',read);resolve(result)};
+        const read=({data})=>{
+          if(data?.reqId582!==reqId582)return;
+          const r=data.result;
+          const full=(t,w)=>t?.n===4000&&Number.isInteger(t.wins)&&t.wins>=0&&t.wins<=t.n&&t.wins/t.n===w;
+          done(!data.error&&r?.upgrade===true&&full(r.currentTrial,r.current)&&full(r.planTrial,r.plan)?r:null);
+        };
+        const timer=setTimeout(()=>done(null),2500);
+        worker.addEventListener('message',read);
+        worker.postMessage({t:'compare91',base,reqId582,snap:view,bid:f.bid,current,plan:ids,guest,rule,
+          normal:msg.normal,mode575:msg.mode575});
+      });
+    }
     const apply=async(data,cached=false)=>{
         if(a!==active472||!data||data.t==='prog'||data.t==='warmed566')return;
         // Underground reports gen on results, id on failure. Other pickers
@@ -16378,9 +16416,10 @@ function ugGain514(cmp,goal,planned=false,detail=false){
         if(data.error||data.t==='fail'||ug&&(data.res?.unverified507||data.res?.err)||(!ug&&!data.result)){fail();return}
         if(ug&&data.t!=='done')return;
         a.filling617=true;
+        const worker=a.worker;
         stopFriend472();
         try{
-          const cmp=ug?data.res?.borrow440:data.result;
+          let cmp=ug?data.res?.borrow440:data.result;
           a.priority=priorityTag633(cmp);
           const ids=ug?cmp?.better?cmp.team:ugRec.team:cmp.team;
           const team=ids?.map(u=>local.get(String(u))||monOf(u));
@@ -16390,18 +16429,35 @@ function ugGain514(cmp,goal,planned=false,detail=false){
               team.length!==s.size||count>1)||JSON.stringify(slots)!==JSON.stringify(friendSlots472(pk))){
             finish('队伍发生变化 · 已停止合排');return;
           }
-          let currentSnap=snapshot20();
-          if(!currentSnap&&saveApplied!==saveSequence){
-            await new Promise(r=>{const ok=()=>{clearTimeout(t);offGlobal588(window,'pcp-save-ready',ok);r()};const t=setTimeout(ok,600);onGlobal588(window,'pcp-save-ready',ok)});
+          let currentSnap,previous=snap,replays=0;
+          for(;;){
+            const zone=msg.kind==='boss'&&target.startsWith('zone:');
+            if(zone){
+              const raw=rawSave();
+              if(raw!==saveRaw)offerSave('pick',false,raw);
+            }
             currentSnap=snapshot20();
-            if(!valid()){finish('队伍发生变化 · 已停止合排');return}
+            if(!currentSnap&&saveApplied!==saveSequence){
+              await new Promise(r=>{const ok=()=>{clearTimeout(t);offGlobal588(window,'pcp-save-ready',ok);r()};const t=setTimeout(ok,600);onGlobal588(window,'pcp-save-ready',ok)});
+              currentSnap=snapshot20();
+            }
+            if(!valid()||zone&&(!saveRaw||rawSave()!==saveRaw)||JSON.stringify(slots)!==JSON.stringify(friendSlots472(pk))){
+              finish('队伍发生变化 · 已停止合排');return;
+            }
+            const change={};
+            if(currentSnap&&(currentSnap===previous||!zone&&key===friendKey507(owner,day,target,{...msg,snap:friendView507(currentSnap,anon)})||
+              (ug?ugBayStable565(currentSnap,snap,bay,[...(ugRec?.team||[]),...(ids||[])],slots,owner,day):
+                bossTeamStable582(currentSnap,previous,target,team.map(m=>m.u),slots,owner,day,f,change))))break;
+            if(!zone||!change.replay||!worker||worker!==friendWorker582||msg.capture||cmp.retained||++replays>2){
+              finish('战斗条件已变化 · 保留原队');return;
+            }
+            previous=currentSnap;
+            a.text='正在复核升级后的冒险队';showFriend472(a);
+            const result=await replay750(worker,previous,ids);
+            if(!result||worker!==friendWorker582||!valid()){finish('未确认新队优势 · 保留原队');return}
+            cmp={...cmp,currentWin:result.current,currentTrial:result.currentTrial,win:result.plan,trial:result.planTrial,ownedWin560:null,friend746:null};
           }
-          if(!currentSnap||currentSnap!==snap&&key!==friendKey507(owner,day,target,{...msg,snap:friendView507(currentSnap,anon)})&&
-             !(ug&&ugBayStable565(currentSnap,snap,bay,[...(ugRec?.team||[]),...(ids||[])],slots,owner,day))&&
-             !(!ug&&typeof bossTeamStable582==='function'&&bossTeamStable582(currentSnap,snap,target,team.map(m=>m.u),slots,owner,day,f))){
-            finish('战斗条件已变化 · 保留原队');return;
-          }
-          if(!cached&&(!ug||cmp?.better)&&!data.res?.partial)remember507(key,data);
+          if(!replays&&!cached&&(!ug||cmp?.better)&&!data.res?.partial)remember507(key,data);
           const q=cmp?.win??cmp?.estimate;
           const pace514=f.k==='boss'?PCC.bossPace514(cmp):
             f.k==='league'&&q===1&&Number.isFinite(cmp.turns)?' · 整轮平均 '+cmp.turns.toFixed(1)+' 回合':

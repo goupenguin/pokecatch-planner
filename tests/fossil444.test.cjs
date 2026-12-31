@@ -1,5 +1,5 @@
 'use strict';
-// #75. Synthetic training profiles only. Supply a local 0.6.313, 0.6.351, 0.6.353, 0.6.354 or 0.6.40 bundle for
+// #75. Synthetic training profiles only. Supply a local 0.6.313, 0.6.351, 0.6.353, 0.6.354, 0.6.40 or 0.6.401 bundle for
 // the full in-memory differential test. No profile, game page or network.
 const fs=require('node:fs'),assert=require('node:assert/strict'),vm=require('node:vm');
 global.self=global;
@@ -10,8 +10,8 @@ const pair=[[138,'kanto'],[140,'kanto']],other=[[345,'hoenn']];
 const dex=(ids,except=[])=>Object.fromEntries(ids.filter(i=>!except.includes(i)).map(i=>[i,{caught:1}]));
 const fixture=(ids=[],start=633)=>({trainer:{id:1,since:2},adv:{chapter:101,unlocked:101},mons:[],
   dex:dex(ids),under:{opened:[0,0,0,0,0],slots:[]},fossilN:start});
-function forecast(s,batches=[]){
-  const snapshot=PCP.slim(s),packet={fossil:s.fossilN??0,trips:batches.map((rows,i)=>[i,rows])};
+function forecast(s,batches=[],meta){
+  const snapshot=PCP.slim(s,meta),packet={fossil:s.fossilN??0,trips:batches.map((rows,i)=>[i,rows])};
   const before=JSON.stringify([snapshot,packet]);
   const value=PCP.rewards174(snapshot,packet,D);
   assert.equal(JSON.stringify([snapshot,packet]),before);
@@ -58,9 +58,11 @@ if(!file){console.log('SKIP optional official differential: pass a local game440
 const harness=fs.readFileSync(require.resolve('./rewards441.official.cjs'),'utf8');
 const end=harness.indexOf('// Check the two planner paths independently');
 assert(end>0);
-const {source,ctx,G,config,L,setup,regionList,current}=new Function('require','process',harness.slice(0,end)+
-  'return {source,ctx,G,config,L,setup,regionList,current}')(require,process);
-const [mark,ending,params]=current?.version==='0.6.40'
+const {source,ctx,G,config,L,setup,regionList,current,modern}=new Function('require','process',harness.slice(0,end)+
+  'return {source,ctx,G,config,L,setup,regionList,current,modern}')(require,process);
+const [mark,ending,params]=current?.version==='0.6.401'
+  ?['for(const Ca of G.fossils){const fn=s.nextFossil()','return bt}','(s,x,G,bt)']
+  :current?.version==='0.6.40'
   ?['for(const Na of q.fossils){const fn=n.nextFossil()','return yt}','(n,x,q,yt)']
   :current?.version==='0.6.354'
   ?['for(const Bt of wt.fossils){const fa=a.nextFossil()','return ze}','(a,i,wt,ze)']
@@ -77,7 +79,7 @@ assert.deepEqual(regions,['kanto','hoenn','sinnoh','unova','kalos']);
 let paid=0,claims=0;
 function check(s,rows){
   const index=s.fossilN??0;
-  const pred=forecast(s,[rows]);
+  const pred=forecast(s,[rows],{client640:modern});
   for(const k of regions)assert.equal(pred.double.includes(k),G.shinyRate(k)===1/1024);
   assert.equal(s.fossilN??0,index);
   const fossils=rows.map(([id,reg])=>({id,reg,lv:L.FOSSILS[reg].find(([i])=>i===id)[1]}));

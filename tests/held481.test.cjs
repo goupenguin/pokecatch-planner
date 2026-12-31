@@ -6,7 +6,7 @@ const D={};
 for(const n of ['species','bloc','evo','moves','live','taste','xp','shortlist403','whole403','boss','ug','wild','obtainable'])D[n]=require('../chrome/data/'+n+'.json');
 const {PCC:C,PCB:B,PCF:F,PCGraduate:G}=global,W=D.whole403;
 C.setData(D);B.set(D.bloc);B.setMoves(D.moves);F.set(D.bloc,D.moves,D.species,D.evo);
-const ids=Object.keys(D.species.sp).map(Number),open=new Set([...D.obtainable.ids,49317,73801,73821]);
+const ids=Object.keys(D.species.sp).map(Number),open=new Set([...D.obtainable.ids,49317,73801,73821,73831]);
 const shiny=i=>i!==90125&&i!==493&&!(i>=49301&&i<=49317);
 const keys=a=>a.flatMap(i=>open.has(i)?[i+':0',...(shiny(i)?[i+':1']:[])]:[]).sort();
 assert.equal(ids.length,910);
