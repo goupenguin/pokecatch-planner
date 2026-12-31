@@ -52,6 +52,7 @@ const lay=id=>{const egg=api.Ur([{mon:{id}}]);pen.eggs.push(egg);return egg};
 function verifySlots(s,eggs){
   const children=eggs.map(e=>({
     dataset:{egg:e.uid},classList:{contains:name=>name==='pen-egg'},
+    matches:selector=>selector.split(',').includes('.pen-egg'),
     hasAttribute(name){return name==='data-egg'||(name==='data-pcp-egg-shiny'&&!!this.shiny)},
     toggleAttribute(name,value){this.shiny=value}
   }));

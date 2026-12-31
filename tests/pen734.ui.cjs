@@ -10,7 +10,18 @@ async function run(b,name,w,h){
  const page=await open(b,w,h);
  const btn='[data-pcp-pen-ditto678]',hint='[data-pcp-pen-pair730]';
  const shot=async label=>{
+   const fit=await page.evaluate(()=>{
+     const bar=document.querySelector('[data-pcp=minbar]'),screen=document.getElementById('screen-pension');
+     const r=bar?.getBoundingClientRect(),box=document.getElementById('toasts')?.getBoundingClientRect();
+     const head=screen.querySelector('.map-head,.pen-head')?.getBoundingClientRect();
+     if(!r?.height||!box)return {missing:true};
+     return {bottom:r.bottom,top:box.top,title:head?.top,scroll:screen.scrollTop};
+   });
    if(out)await page.screenshot({path:path.join(out,'pen734-'+name+'-'+w+'-'+label+'.png')});
+   if(label!=='failure'){
+     assert(fit.top>=fit.bottom,'native confirmations must clear the clock '+JSON.stringify(fit));
+     if(label==='empty'&&!fit.scroll&&fit.title!=null)assert(fit.title>=fit.bottom,'title must clear the clock '+JSON.stringify(fit));
+   }
  };
  try{
   await page.evaluate(setupPension710);
