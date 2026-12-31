@@ -346,3 +346,4 @@
 - 正式合并前后运行 `node scripts/verify-release.cjs --require-pin`。完整克隆会比较指向的提交内的文件，无历史的源代码副本仍可复核本地包及清单。发布后再用 `python scripts/check-downloads.py` 逐个检查固定地址。旧版 Firefox 仍查原来的 updates.json 和主线 XPI，浏览器使用 SHA-256 校验。新面板核对同一版的清单后给出固定地址。脚本管理器的两个自动更新地址继续跟随主线。
 - 运行版本取浏览器或已载入的脚本。解压版只重新载入已替换且版本更高的目录，脚本版在游戏页活动时检查。Firefox Nightly 的未签名包不保证浏览器自动安装。参见 [Firefox 更新](https://extensionworkshop.com/documentation/manage/updating-your-extension/)、[签名和分发](https://extensionworkshop.com/documentation/publish/signing-and-distribution-overview/)、[Chrome runtime](https://developer.chrome.com/docs/extensions/reference/api/runtime) 和 [脚本管理器元数据](https://www.tampermonkey.net/documentation.php#meta:updateURL)。
 - GAME761 · 游戏厅提速候选 f1fec1f1。双浏览器 0.6.401 合成测试通过，单次老虎机和弹珠台不重复扣款，耗时下降 6.4%–16.3%，未达 20% 目标。[QA-GAME761.md](../QA-GAME761.md)
+- REL82 · 6.5.82 候选 f841437a，合入 REG753、BLOC758、GAME761。详见 [QA-REL82.md](../QA-REL82.md)。
