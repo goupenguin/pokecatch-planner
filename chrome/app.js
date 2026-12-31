@@ -2780,6 +2780,11 @@ function bossTier(bid,caught=new Set((SNAP?.dexCaught||[]).map(Number)),drives){
   const cx=e&&e.cx;if(cx&&cx.caught)return {elite:5,best,done:1,txt:'5 档和「捕捉 ✨」都打完了；再打还是按精英 V 的规则，每队最多 1 只传说或幻兽'};
   return {elite:5,best,txt:'5 档都打过了，现在是「捕捉 ✨」那一场（按精英 V 打），每队最多 1 只传说或幻兽'}}
 // 读取存档中的传说捕获尝试次数。
+function legEta758(b,p=availableBoss674(b.plan)){
+  const t=b.tier;
+  if(!b.isLeg||!t||b.cleared||t.done||t.drive==='locked'||t.elite&&!(t.best>=5))return '';
+  return C.legendEta758?.(SNAP,b.bid,!!t.elite,p)||'';
+}
 function legendCaptureInfo(b,T){
   if(SNAP?.client640&&PCP.megaIds417?.includes(+b.bid))return '<p class="sub">'+megaOdds640(b.bid)+'。'+megaOdds640(b.bid,true)+'。两阶段分别计数，树果不加成。</p>';
   if(T.drive==='locked')return '<p class="sub">卡带无精英档：需先捕获本体盖诺赛克特异色后才解锁卡带异色捕捉。</p>';
@@ -2798,6 +2803,8 @@ function legendCaptureInfo(b,T){
   if(rate==null)return '';
   const pityNote=lc?.eligible?(lc.pity>0?`（含保底 +${+(lc.pity*100).toFixed(1)}%）`:'（满 250 次未中后每次 +0.1% 保底）'):'';
   const attempts=q=>rate>=1?1:Math.ceil(Math.log1p(-q)/Math.log1p(-rate));
+  const forecast=legEta758(b);
+  if(forecast)return '<p class="sub">已投 '+count+' 次 · '+esc(forecast)+'。连续挑战本首领，其他首领投球也占序号。仅计战斗时间。</p>';
   const odds=rate>=1?'必定捕获':lc?.eligible?`计入 250 次未中后递增保底，再投 ${lc.q50} 次累计约达 50%，${lc.q90} 次约达 90%（平均约 ${lc.mean} 次）。`:rate>0?'同等条件下，再投 '+attempts(.5)+' 次累计约达 50%，'+attempts(.9)+' 次约达 90%。无固定必中次数。':'';
   return `<p class="sub">已投 ${count} 次 · 单次 ${capTxt(rate)}${mult>1?'（含树果）':''}${pityNote}。${odds}</p>`;
 }
@@ -2837,7 +2844,7 @@ function legOrderCard(L,filtered=false){
   const legs=L.filter(b=>b.isLeg&&b.bid!==493&&!b.cleared&&!b.roaming222&&b.tier?.drive!=='locked');
   // bossList creates new row objects when an owner, selection or cached
   // result changes. Equal percentages alone do not identify a lineup.
-  if(LEGORD&&LEGORD.snap===SNAP&&LEGORD.places===LEGPL&&LEGORD.ex===ex&&LEGORD.filtered===filtered&&
+  if(!SNAP?.buffs?.capture&&LEGORD&&LEGORD.snap===SNAP&&LEGORD.places===LEGPL&&LEGORD.ex===ex&&LEGORD.filtered===filtered&&
       LEGORD.legs.length===legs.length&&legs.every((b,i)=>LEGORD.legs[i]===b))return LEGORD.html;
   const B=bossBusy671(),rows=[];
   for(const b of legs){
@@ -2854,7 +2861,7 @@ function legOrderCard(L,filtered=false){
   rows.sort(bossOrder674);
   const GZ=Object.fromEntries(GENZ);
   const li=rows.slice(0,12).map(({b,full,rest,use},i)=>{
-    const where=legPlaceOf(b.bid)||GZ[b.gen]||'';
+    const eta=legEta758(b,use),where=legPlaceOf(b.bid)||GZ[b.gen]||'';
     const sub=full.anyBusy,preview=!ex&&sub;
     const waiting=sub&&bossNote674(full)===''&&bossNote674(rest)===''&&full.win>rest.win+.05;
     const team=use.team.slice(0,6).map(m=>sprImg(m.i,m.s,'sm')).join('');
@@ -2864,6 +2871,7 @@ function legOrderCard(L,filtered=false){
     return '<li class="lo-row'+(waiting?' lo-wait':'')+'" data-lo="'+b.bid+'"><span class="lo-n">'+(i+1)+'</span>'+
       sprImg(b.bid,false)+'<span class="lo-t"><b>'+esc(b.title)+'</b>'+legStageTag(b.bid,b.tier)+
       '<span class="lo-result">'+title+' · <b>'+esc(bossLabel674(use))+'</b></span>'+
+      (eta?'<small class="lo-compare">'+esc(eta)+'</small>':'')+
       (compare?'<small class="lo-compare">'+esc(compare)+'</small>':'')+
       '<span class="lo-team">'+team+'</span>'+meterHtml+
       (where?'<small class="lo-where">'+esc(where)+'</small>':'')+
@@ -3666,7 +3674,8 @@ function bosses(mode){const G=D.guides;const isBloc=mode==='bloc',isRaid=mode===
     for(const [gz,list] of secs){
     html+=`<section class="card bgen"><h3>${gz}</h3><div class="bgrid2">`+list.map(b=>{const p=availableBoss674(b.plan);
       const badge=!p?(b.cat==='世界首领'?'<span class="pill">点开看现场诊断</span>':!b.model?'<span class="pill">缺少可靠对战数据，暂不能配队</span>':String(b.bid)!==BOPEN?'<span class="pill">点开配队</span>':BOSSRUN()?'<span class="pill">配队中</span>':'<span class="pill">暂时没有可用配队</span>'):b.cat==='宝可方块首领'?'<span class="pill ok">口味档</span>':`<span class="pill ${bossNote674(p)?'':p.win<.5?'bad':'ok'}">${b.plan.anyBusy?'替补 ':''}${esc(bossLabel674(p))}</span>`;
-      return `<button class="bmini ${BOPEN===String(b.bid)?'sel':''} ${cant(b)?'weak':''}" data-bo="${b.bid}">${sprImg(b.bid,false)}<span class="bn">${esc(b.title)}${b.isLeg?legStageTag(b.bid,b.tier):''}</span><small class="bc">${esc(b.cat)}</small>${badge}</button>`}).join('');
+      const eta=legEta758(b,p);
+      return `<button class="bmini ${BOPEN===String(b.bid)?'sel':''} ${cant(b)?'weak':''}" data-bo="${b.bid}">${sprImg(b.bid,false)}<span class="bn">${esc(b.title)}${b.isLeg?legStageTag(b.bid,b.tier):''}</span><small class="bc">${esc(b.cat)}</small>${badge}${eta?'<small style="grid-column:1/-1;white-space:normal;line-height:1.4">'+esc(eta)+'</small>':''}</button>`}).join('');
     const ob=list.find(b=>String(b.bid)===BOPEN);if(ob)html+=bossDetail699(ob);
     html+='</div></section>';
     }

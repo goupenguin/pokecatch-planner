@@ -1320,6 +1320,7 @@ function snapshot20(full=true){
   if(full&&(saveSnapshot.lockOnly||!Array.isArray(saveSnapshot.mons)))return null;
   return saveSnapshot;
 }
+let mapPlan758;
 const parsedSave=()=>snapshot20(false)?saveObject:null;
 const syncInFlight578=()=>!paused&&!pureAFK&&!dead()&&!conflict103()&&saveApplied!==saveSequence&&!!saveSnapshot&&!!saveObject;
 function marketStamp578(snap,now=Date.now()){
@@ -13279,6 +13280,11 @@ function ugGain514(cmp,goal,planned=false,detail=false){
     try{B.storage.local.get(keys,values=>resolve(values||{}))}catch(_){resolve({})}
   });
   const esc=x=>String(x??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  mapPlan758=async(s,bid,elite)=>{
+    await ensure();
+    if(DIRTY||s!==snapshot20()||SNAP!==s)return null;
+    return recOf({k:'boss',bid,elite,key:'map758|'+bid});
+  };
   let PREF={mark:true,bossTip:true},SNAP=null,CACHE=null,SP=null,IDLE_BOSS579=null,IDLE_BOSS_ONE579=null;
   let EVTP=null,EVTD=null,verified403={},HUDMIN=false,hudExplicit414=false;
   const load=async()=>{
@@ -19604,7 +19610,30 @@ const now=Date.now();
   function queueMap(){
     if(mapRoot&&!mapFrame)mapFrame=rawFrame588(()=>{mapFrame=0;paintMap()});
   }
+  let eta758,request758=0;
+  async function paintLegend758(){
+    const seq=++request758,s=snapshot20(),button=mapRoot?.querySelector('[data-lz-team]');
+    const id=+button?.dataset.lzTeam,host=button?.closest('.lz-team'),shiny=button?.dataset.lzChroma==='1';
+    const show=text=>{
+      if(!text){eta758?.remove();return}
+      if(!eta758){
+        eta758=document.createElement('div');eta758.dataset.pcp='legend-eta';
+        eta758.style.cssText='width:100%;grid-column:1/-1;flex-basis:100%;box-sizing:border-box;padding:5px 0;font:600 13px/1.45 system-ui;white-space:normal;overflow-wrap:anywhere';
+      }
+      if(eta758.textContent!==text)eta758.textContent=text;
+      if(eta758.parentNode!==host)host.append(eta758);
+    };
+    if(!host||!s||!id||paused||pureAFK||document.hidden||dead()||!PCP.client640?.()||
+       !shiny&&+button.dataset.lzTier>0||s.elite?.[id]?.cx?.caught||!shiny&&s.dexCaught?.includes(id))return show('');
+    const hint=PCC.legendEta758(s,id,shiny,null);
+    if(!hint)return show('');
+    if(eta758?.parentNode!==host)show(hint);
+    const p=await mapPlan758?.(s,id,shiny);
+    if(seq===request758&&host.isConnected&&s===snapshot20())show(PCC.legendEta758(s,id,shiny,p)+' · 连打，其他首领投球也占序号');
+  }
+  try{window.__pcpOnCh((c,a)=>{if(a==='local'&&(c.pcpSnap||c.pcpCalcCache026||c.pcpBossCache579||c.pcpBossIdle575))queueMap()})}catch(err){swallow588('map.subscribe',err)}
   function paintMap(){
+    paintLegend758().catch(err=>swallow588('map.legend',err));
     if(mapRoot&&!document.hidden&&syncInFlight578())return;
     const ch=parsedSave()?.adv?.chapter;
     const action=mapRoot?.querySelector('.mp-act .mp-go[data-go="'+Number(ch)+'"]')?.closest('.mp-act');
@@ -19650,7 +19679,7 @@ const now=Date.now();
     mapWatch.disconnect();
     mapRoot=paused||pureAFK||dead()||document.hidden?null:document.querySelector('#screen-map.active');
     if(mapRoot){mapWatch.observe(mapRoot,{subtree:true,childList:true});queueMap()}
-    else{routeCard?.remove();mapNative?.removeAttribute('data-pcp-native-tip');mapNative=null}
+    else{request758++;eta758?.remove();routeCard?.remove();mapNative?.removeAttribute('data-pcp-native-tip');mapNative=null}
   }
   watchScreen('screen-map',bindMap);
   onWin('pcp-afk',bindMap);
